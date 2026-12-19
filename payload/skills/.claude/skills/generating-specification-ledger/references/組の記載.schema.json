@@ -1,0 +1,27 @@
+{
+  "title": "組の記載(組の記載/<案の組の番号>.json)の形",
+  "description": "step 5-2 が案の組ごとに一時フォルダへ書き、step 5-4 の実行者が読む、組の上流の記載と下流の記載の番号、場所、文。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["組の番号", "機能", "上流の工程", "下流の工程", "上流の記載", "下流の記載"],
+  "properties": {
+    "組の番号": { "type": "integer", "minimum": 1 },
+    "機能": { "type": "string", "minLength": 1 },
+    "上流の工程": { "type": "string", "minLength": 1 },
+    "下流の工程": { "type": "string", "minLength": 1 },
+    "上流の記載": { "type": "array", "items": { "$ref": "#/definitions/記載" } },
+    "下流の記載": { "type": "array", "items": { "$ref": "#/definitions/記載" } }
+  },
+  "definitions": {
+    "記載": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["番号", "場所", "文"],
+      "properties": {
+        "番号": { "type": "string", "minLength": 1 },
+        "場所": { "type": "string", "minLength": 1 },
+        "文": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

@@ -1,28 +1,31 @@
 #!/usr/bin/env node
-// 目的: 成果物の表示「仕様のトレーサビリティを作りました」を、書いた仕様のトレーサビリティのフォルダから作って標準出力に出す(「今回承認したもの」は、番号でつないだつながりとして人に聞かずに記録した承認の行を除く)。実行者は、この出力をそのままチャットに表示する
-// 引数: "<書いた仕様のトレーサビリティのフォルダ>" "<前のフォルダ または なし>"
-// 読むもの: <書いた仕様のトレーサビリティのフォルダ>/ の 記載の一覧.json、つながり.json、承認の記録.json、<前のフォルダ>/承認の記録.json
-// 書くもの: なし(標準出力に表示を出す)
-// 終了コード: 0 は出した。1 は入力の JSON が形に外れる。2 は引数の誤り
-import path from 'node:path';
-import { LAYERS, checkShape, fail, loadPrevious, readJson, waitingUpstream } from './ledger-lib.mjs';
+// 目的: 「仕様管理票を作りました」のチャットへの表示の行を、標準出力に出す。見出し「仕様管理票を作りました」と、書いたファイル 3 つのパス、要確認の件数、仕様の件数の行を持つ
+// 引数: "<仕様管理のフォルダ>" <要確認の件数> <仕様の件数> ["<変更なしのファイルのパス>"...](step 7-1 の変更なしの一覧のパスを 0 個以上)
+// 読むもの: なし
+// 書くもの: 標準出力に 6 行(1 行目は太字の見出し、2 行目から 4 行目が書いたファイル 3 つ、5 行目が要確認の件数、6 行目が仕様の件数)。変更なしのファイルの行は、パスの後ろに「(変更なし)」を添える。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 終了コード: 0 は表示を出した。2 は引数の誤り(件数が 0 以上の整数でない。変更なしのパスが 3 つのファイルのどれでもないときも 2)
+import { guard, isMain } from './ledger-db.mjs';
 
-if (process.argv.length !== 4) fail('引数が 2 つでない', 'node "<SKILL.md があるフォルダ>/scripts/show-result.mjs" "<書いた仕様のトレーサビリティのフォルダ>" "<前のフォルダ>" の形で実行する', 2);
-const [dest, prevDir] = process.argv.slice(2);
-for (const [s, f] of [['記載の一覧', '記載の一覧.json'], ['つながり', 'つながり.json'], ['承認の記録', '承認の記録.json']]) checkShape(s, path.join(dest, f));
-const ledger = readJson(path.join(dest, '記載の一覧.json'));
-const links = readJson(path.join(dest, 'つながり.json'));
-const approvals = readJson(path.join(dest, '承認の記録.json')).承認;
-const prev = loadPrevious(prevDir);
-const count = (f) => ledger.記載.filter(f).length;
-const waiting = waitingUpstream(ledger.記載, links.つながり, links.下流に無いと承認したもの).length;
-console.log([
-  '**仕様のトレーサビリティを作りました**',
-  `- 仕様のトレーサビリティのフォルダ: ${dest}`,
-  `- 記載: ${ledger.記載.length} 件(${LAYERS.map((l) => `${l} ${count((e) => e.工程 === l)}`).join('、')})`,
-  `- 前の回と比べた状態: 新しく出た ${count((e) => e.前の回と比べた状態 === '新しく出た')}、変わらない ${count((e) => e.前の回と比べた状態 === '変わらない')}、変わった ${count((e) => e.前の回と比べた状態 === '変わった')}、なくなった ${ledger.なくなった記載.length}`,
-  `- つながり: ${links.つながり.length} 件(番号 ${links.つながり.filter((l) => l.出どころ === '番号').length}、人が承認した案 ${links.つながり.filter((l) => l.出どころ === '人が承認した案').length})`,
-  `- 今回承認したもの: ${approvals.slice(prev ? prev.approvals.承認.length : 0).filter((a) => a.出どころ !== '番号').length} 件`,
-  `- 承認を待っている上流の記載: ${waiting} 件`,
-  `- 読めなかった資料: ${ledger.読めなかった資料.length} 件`,
-].join('\n'));
+export function resultLines(dir, needs, total, unchanged = []) {
+  // パスの終わりの区切り(「/」か「\」)を除き、「\」を「/」にそろえて、表示のパスの区切りを「/」にする
+  const base = String(dir).replace(/[\\/]+$/, '').split('\\').join('/');
+  // 変更なしのパスから、ファイルの名前(最後の「/」より後ろ)だけを取り出す
+  const same = new Set(unchanged.map((p) => String(p).split('\\').join('/').split('/').pop()));
+  const mark = (name) => `${base}/${name}${same.has(name) ? '(変更なし)' : ''}`;
+  return ['**仕様管理票を作りました**', `- spec.db: ${mark('spec.db')}`, `- spec.sql: ${mark('spec.sql')}`, `- 仕様管理票.html: ${mark('仕様管理票.html')}`, `- 要確認の件数: ${needs} 件`, `- 仕様の件数: ${total} 件`];
+}
+
+function main() {
+  const [dir, needs, total, ...unchanged] = process.argv.slice(2);
+  // 変更なしのパスは、書き出す 3 つのファイルの名前で終わるものだけを受ける。ほかの名前は引数の誤りとする
+  const names = ['spec.db', 'spec.sql', '仕様管理票.html'];
+  // 変更なしのパスは、「\」を「/」にそろえてから、ファイルの名前を見る
+  const badSame = unchanged.some((p) => !names.includes(String(p).split('\\').join('/').split('/').pop()));
+  if (!dir || badSame || !/^[0-9]+$/.test(needs ?? '') || !/^[0-9]+$/.test(total ?? '')) {
+    console.error('理由: 表示を出すスクリプトの引数が、"<仕様管理のフォルダ>" と 0 以上の整数 2 つ(要確認の件数、仕様の件数)と、書き出す 3 つのファイルのパス(変更なしの一覧。0 個以上)の形でない');
+    console.error('ユーザーが次にすること: node "<SKILL.md があるフォルダ>/scripts/show-result.mjs" "<仕様管理のフォルダ>" <要確認の件数> <仕様の件数> ["<変更なしのファイルのパス>"...] の形で、もう一度実行する');
+    process.exit(2);
+  }
+  console.log(resultLines(dir, Number(needs), Number(total), unchanged).join('\n'));
+}
+if (isMain(import.meta.url)) guard(main);

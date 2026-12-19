@@ -1,0 +1,110 @@
+#!/usr/bin/env node
+// 目的: step 5-4 の実行者が書いた、案の組 1 つのつながりの案の JSON のうち、共通の確かめ(check-shape.mjs の形と、check-links.mjs の番号および根拠の引用がそのファイルのその行にあること)が確かめない範囲を確かめる。確かめる範囲は、組の番号、根拠のファイルと行が番号の指す組の記載の欄「場所」と同じであること、つながりの案の上流の引用と下流の引用が同じ語であること、案の重なり、1 つの下流に 5 件以上の上流が当たる案がないこと、案なしの番号の一覧と決まらない問いの番号が組の記載にあること、組の記載のすべての番号が案か案なしの番号の一覧か決まらない問いに含まれること、欄「決まらない問い」が答え「決まらない」を持たないこと。--show を付けると、step 5-2 が一時フォルダの 組の記載/<組の番号>/組の記載.json に書くのと同じ、組の記載(番号、場所、文)を標準出力に出す
+// 引数: "<一時フォルダのパス>" <組の番号> か、"<一時フォルダのパス>" --show <組の番号>
+// 読むもの: <一時フォルダのパス>/spec.db の proposal_group、<一時フォルダのパス>/つながりの案/<組の番号>.json(--show のときは読まない)
+// 書くもの: 標準出力に「<組の番号>.json: 合う」の 1 行(--show のときは、組の記載の JSON)。外れたときは、標準エラーに「理由: 」(直す箇所の一覧)と「ユーザーが次にすること: 」で始まる 2 行
+// 終了コード: 0 は合う(--show は組の記載を出した)。1 は外れる箇所があるか、JSON として読めない。3 は欄「決まらない問い」が答え「決まらない」を持つ。2 は引数の誤りか、組の番号がないか、確かめる案のファイルがない
+import fs from 'node:fs';
+import path from 'node:path';
+import { LedgerError, guard, isMain, openWork } from './ledger-db.mjs';
+
+const MAX_UP_PER_DOWN = 5;
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+export function loadGroup(db, no) {
+  const rows = db.prepare('SELECT pair, feature, up_layer, down_layer, side, item_key, place, text FROM proposal_group WHERE group_no = ? ORDER BY rowid').all(no);
+  if (rows.length === 0) return null;
+  return {
+    組の番号: no, 機能: rows[0].feature, 上流の工程: rows[0].up_layer, 下流の工程: rows[0].down_layer,
+    up: rows.filter((r) => r.side === 'up').map((r) => ({ key: r.item_key, place: r.place, text: r.text })),
+    down: rows.filter((r) => r.side === 'down').map((r) => ({ key: r.item_key, place: r.place, text: r.text })),
+  };
+}
+
+// 実行者が読む、組の記載(番号、場所、文)。step 5-2 が組ごとに一時フォルダへ書く
+export const groupView = (no, group) => ({ 組の番号: no, 機能: group.機能, 上流の工程: group.上流の工程, 下流の工程: group.下流の工程, 上流の記載: group.up.map((x) => ({ 番号: x.key, 場所: x.place, 文: x.text })), 下流の記載: group.down.map((x) => ({ 番号: x.key, 場所: x.place, 文: x.text })) });
+
+// 欄「場所」(「<ファイルのパス> <行の番号> 行」の形)を、ファイルのパスと行の番号に分ける。分けられないときは null
+const splitPlace = (place) => {
+  const m = /^(.*) ([0-9]+) 行$/.exec(String(place));
+  return m ? { file: m[1], line: Number(m[2]) } : null;
+};
+
+// 案の JSON の、スキル独自の外れた箇所の一覧を返す。0 件なら合う。欄の形(check-shape.mjs)と、つながりの案、下流なしの案、上流なしの案の番号が組の記載にあること、根拠の引用がそのファイルのその行にあること(check-links.mjs)は、この関数が確かめない。この関数が確かめるのは、組の番号、根拠のファイルと行が番号の指す組の記載の場所と同じこと、つながりの案の 2 つの引用が同じ語であること、案の重なり、1 つの下流に当たる上流の件数、案なしの番号の一覧と決まらない問いの番号が組の記載にあること、組の記載のすべての番号が案か案なしの一覧か決まらない問いに入っていること、問いの答えが「決まらない」でないこと
+export function verifyProposals(data, group) {
+  const errors = [];
+  const need = (cond, msg) => { if (!cond) errors.push(msg); };
+  if (!isObj(data)) return ['案が組でない'];
+  need(String(data.組の番号) === String(group.組の番号), `欄「組の番号」が ${group.組の番号} でない`);
+  // 問いの答えが「決まらない」のときは、欄「決まらない問い」に、番号と問いを書く(答えを直して確かめ直す対象でなく、手順を中止する対象)
+  const arr = (name) => (Array.isArray(data[name]) ? data[name].filter(isObj) : []);
+  arr('決まらない問い').forEach((p, i) => { if (p.答え === '決まらない') errors.push(`決まらない問い[${i}] の番号 ${p.番号} の${p.問い}が「決まらない」`); });
+  const up = new Map(group.up.map((x) => [x.key, x]));
+  const down = new Map(group.down.map((x) => [x.key, x]));
+  // 根拠のファイルと行は、番号が指す組の記載の欄「場所」と同じ値とする
+  const sameAsPlace = (at, item, no, file, line) => {
+    const loc = item ? splitPlace(item.place) : null;
+    if (loc) need(file === loc.file && line === loc.line, `${at} の根拠のファイルと行(${file} ${line} 行)が、番号 ${no} の組の記載の場所(${item.place})と違う`);
+  };
+  const used = new Set();
+  const perDown = new Map();
+  const pairs = new Set();
+  arr('つながりの案').forEach((p, i) => {
+    const at = `つながりの案[${i}]`;
+    sameAsPlace(at, up.get(p.上流の番号), p.上流の番号, p.上流の根拠のファイル, p.上流の根拠の行);
+    sameAsPlace(at, down.get(p.下流の番号), p.下流の番号, p.下流の根拠のファイル, p.下流の根拠の行);
+    need(p.上流の根拠の引用 === p.下流の根拠の引用, `${at} の上流の根拠の引用と下流の根拠の引用が、同じ語でない`);
+    need(!pairs.has(`${p.上流の番号}\u0000${p.下流の番号}`), `${at} が、同じ組の案と重なる`);
+    pairs.add(`${p.上流の番号}\u0000${p.下流の番号}`);
+    perDown.set(p.下流の番号, (perDown.get(p.下流の番号) ?? 0) + 1);
+    used.add(p.上流の番号); used.add(p.下流の番号);
+  });
+  for (const [d, n] of perDown) need(n < MAX_UP_PER_DOWN, `下流 ${d} に ${n} 件の上流が当たる(${MAX_UP_PER_DOWN} 件以上の上流が当たる案は、当たらない)`);
+  arr('下流なしの案').forEach((p, i) => {
+    sameAsPlace(`下流なしの案[${i}]`, up.get(p.上流の番号), p.上流の番号, p.根拠のファイル, p.根拠の行);
+    used.add(p.上流の番号);
+  });
+  arr('上流なしの案').forEach((p, i) => {
+    sameAsPlace(`上流なしの案[${i}]`, down.get(p.下流の番号), p.下流の番号, p.根拠のファイル, p.根拠の行);
+    used.add(p.下流の番号);
+  });
+  const listed = (Array.isArray(data.案なしの番号の一覧) ? data.案なしの番号の一覧 : []).map((k) => ['案なしの番号の一覧', k]).concat(arr('決まらない問い').map((p) => ['決まらない問い', p.番号]));
+  for (const [name, k] of listed) { need(up.has(k) || down.has(k), `${name} の ${k} が、組の記載にない`); used.add(k); }
+  for (const k of [...up.keys(), ...down.keys()]) need(used.has(k), `組の記載の番号 ${k} が、どの案にも、案なしの番号の一覧にも、決まらない問いにもない`);
+  return errors;
+}
+
+function main() {
+  const args = process.argv.slice(2);
+  const show = args[1] === '--show';
+  const ok = show ? args.length === 3 : args.length === 2;
+  const no = Number(show ? args[2] : args[1]);
+  if (!ok || !Number.isInteger(no)) {
+    console.error('理由: 案を確かめるスクリプトの引数が、"<一時フォルダのパス>" と <組の番号>(か --show と <組の番号>)の形でない');
+    console.error('ユーザーが次にすること: node "<SKILL.md があるフォルダ>/scripts/check-link-proposals.mjs" "<一時フォルダのパス>" [--show] <組の番号> の形で、もう一度実行する');
+    process.exit(2);
+  }
+  const tmp = args[0];
+  const db = openWork(tmp);
+  const group = loadGroup(db, no);
+  db.close();
+  if (!group) {
+    console.error(`理由: 組の番号 ${no} が、案の組の一覧にない`);
+    console.error('ユーザーが次にすること: 案の組の一覧の組の番号で、もう一度実行する');
+    process.exit(2);
+  }
+  if (show) {
+    console.log(JSON.stringify(groupView(no, group)));
+    return;
+  }
+  const file = path.join(tmp, 'つながりの案', `${no}.json`);
+  if (!fs.existsSync(file)) throw new LedgerError(2, `${file} がない`, `step 5-4 で組 ${no} の案を ${file} に書いてから、もう一度実行する`);
+  let data;
+  try { data = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { throw new LedgerError(1, `${file} を JSON として読めない(${String(e.message).split('\n')[0]})`, '案を JSON の形で書き直してから、もう一度実行する'); }
+  const errors = verifyProposals(data, group);
+  // 結果に「決まらない」があるときは、直して確かめ直す対象でなく、その手順で中止する(終了コード 3)
+  if (errors.some((e) => e.includes('「決まらない」'))) throw new LedgerError(3, `${file} が「決まらない」を持つ(${errors.join('、')})`, '組を分けるか、依頼の範囲を狭めてから、もう一度実行する');
+  if (errors.length > 0) throw new LedgerError(1, `${file} が組の記載と合わない(${errors.join('、')})`, '外れた箇所を直せるときは、案を直してから、もう一度実行する。「決まらない」の値は、組を分けるか依頼の範囲を狭めてから、もう一度実行する');
+  console.log(`${no}.json: 合う`);
+}
+if (isMain(import.meta.url)) guard(main);

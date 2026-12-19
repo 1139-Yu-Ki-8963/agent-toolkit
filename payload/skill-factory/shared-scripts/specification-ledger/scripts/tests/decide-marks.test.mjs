@@ -1,0 +1,54 @@
+#!/usr/bin/env node
+// 目的: decide-marks.mjs が、疎通の印の全場合(疎通あり、抜け、書かないと承認済み、承認のあとの変更、問い合わせ中、消えた仕様、たどれない欄)の重さを固定の SQL だけで決め、たどれない欄の左に ✕ があり、AI の出力を読む箇所を持たないことを確かめる
+// 引数: なし
+// 読むもの: ../decide-marks.mjs
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { COLS, MARK_SQL, decideMarks, markOf, needCheck, summarize } from '../decide-marks.mjs';
+import { buildMarksScenario, tmpDir } from './ledger-fixture.mjs';
+
+const tmp = tmpDir('decide-marks-');
+try {
+  const { db, expected } = buildMarksScenario(path.join(tmp, 'a.db'));
+  const marks = decideMarks(db);
+  // 受入条件 3: 要件ごとに、6 列の重さが期待どおり
+  assert.equal(marks.size, Object.keys(expected).length);
+  for (const [req, want] of Object.entries(expected)) assert.deepEqual(marks.get(req), want, `${req} の 6 列(${COLS.join('、')})`);
+  // 受入条件 3: 空の欄(たどれない欄)は、同じ行の左の列に ✕ がある欄だけ
+  for (const [req, a] of marks) a.forEach((s, i) => { if (markOf(s) === '') assert.ok(a.slice(0, i).some(needCheck), `${req} の ${COLS[i]} が空なのに、左に ✕ がない`); });
+  // 印は 3 つのどれか
+  for (const a of marks.values()) for (const s of a) assert.ok(['●', '✕', ''].includes(markOf(s)));
+  assert.equal(markOf(0), '●', '書かないと承認済みも ●');
+  assert.equal(markOf(3), '✕');
+  assert.equal(markOf(2), '✕');
+  assert.equal(markOf(5), '');
+  // 受入条件 9 の件数: 要確認と仕様
+  assert.deepEqual(summarize(marks), { 要確認: 9, 仕様: 12 });
+  // 同じ DB なら、何度決めても同じ(固定の SQL だけで決める)
+  assert.deepEqual([...decideMarks(db)], [...marks]);
+  // 問い合わせの行を消すと、問い合わせ中の欄は疎通ありに戻る。承認の指紋が今と同じなら、変更の欄も疎通ありに戻る
+  db.prepare('DELETE FROM pending').run();
+  assert.deepEqual(decideMarks(db).get('REQ-0008'), [1, 1, 1, 1, 1, 1]);
+  db.prepare("UPDATE req_basic_link SET bd_fp = (SELECT fp FROM basic_design WHERE spec_no = 'BD-0005') WHERE req = 'REQ-0007'").run();
+  assert.deepEqual(decideMarks(db).get('REQ-0007'), [1, 1, 1, 1, 1, 1]);
+  // 「書かない」の承認は、承認したときの要件の指紋が今と違うと使わず ✕ になる
+  db.prepare("UPDATE no_downstream SET fp_at_approval = 'x' WHERE no = 'REQ-0003'").run();
+  assert.deepEqual(decideMarks(db).get('REQ-0003'), [4, 5, 5, 5, 5, 1]);
+  // 問い合わせ中は、たどれない欄(5)も ✕ にする
+  db.prepare("INSERT INTO pending(kind, col, req, question) VALUES('つながりの案', '詳細設計', 'REQ-0002', '案')").run();
+  assert.equal(decideMarks(db).get('REQ-0002')[1], 2);
+  db.close();
+
+  // 受入条件 4: 印を決める SQL が decide-marks.mjs にあり、ファイルと引数と AI の出力を読む箇所がない。SQL は文字を組み立てず、プレースホルダを使わない固定の文である
+  const src = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'decide-marks.mjs'), 'utf8');
+  for (const word of ['readFileSync', 'JSON.parse', 'process.argv', 'process.env', 'fetch(', 'child_process']) assert.ok(!src.includes(word), `decide-marks.mjs が ${word} を持たない`);
+  assert.ok(MARK_SQL.length >= 6 && MARK_SQL.every((s) => s.startsWith('CREATE TEMP VIEW') && !s.includes('${')));
+  assert.ok(src.includes('CREATE TEMP VIEW') && src.includes('v_mark_e2e'));
+  console.log('decide-marks.test.mjs: すべて合格');
+} finally {
+  fs.rmSync(tmp, { recursive: true, force: true });
+}

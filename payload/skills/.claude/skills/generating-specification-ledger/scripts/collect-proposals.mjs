@@ -1,66 +1,87 @@
 #!/usr/bin/env node
-// 目的: 組ごとのつながりの案と、変わったかもしれない組と、使えなくなったつながり(番号でつないだつながりは「中身が変わった」)と、上流に無いかを聞く記載を集め、人に承認してもらう候補を番号付きで 1 つの JSON にまとめる。案が「人が決める」の上流の記載は、下流に無いかを人に聞く候補にする。候補は、記載の文を持たず、キーと指紋と根拠だけを持つ
-// 引数: "<一時フォルダ>"
-// 読むもの: <一時フォルダ>/記載の一覧の下書き.json、つながりの下書き.json、使えなくなった承認の一覧.json、案-<組の番号>.json(案の材料-<組の番号>.json がある組)
-// 書くもの: <一時フォルダ>/承認の候補.json(標準出力に候補の件数と人が決めるの件数の JSON)
-// 終了コード: 0 は書いた。1 は入力の JSON が形に外れるか、組の案がない。2 は引数の誤り
+// 目的: step 5-4 が書いたつながりの案の JSON のすべてを読み、作業中の spec.db の pending の表に、問い合わせ中の案として書く。承認前の案は、つながりの表に書かない。人が前に却下した案(承認の記録に、同じ両端の指紋の却下がある案)は書かない
+// 引数: "<一時フォルダのパス>"
+// 読むもの: <一時フォルダのパス>/つながりの案/ の下の JSON のすべてと、<一時フォルダのパス>/spec.db の proposal_group、approval
+// 書くもの: <一時フォルダのパス>/spec.db の pending。標準出力に JSON({"つながりの案", "下流なしの案", "上流なしの案"}。書いた件数)。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 終了コード: 0 は書いた(案が 0 件でも 0)。1 は案の JSON を読めないか、組にない番号がある。2 は引数の誤り
 import fs from 'node:fs';
 import path from 'node:path';
-import { LAYERS, candidateId, checkShape, fail, readJson, writeJson } from './ledger-lib.mjs';
+import { LedgerError, contentHash, guard, isMain, openWork } from './ledger-db.mjs';
+import { reqOfSpec } from './assign-spec-numbers.mjs';
+import { loadGroup, verifyProposals } from './check-link-proposals.mjs';
+import { checkShape } from './shape-guard.mjs';
 
-if (process.argv.length !== 3) fail('引数が 1 つでない', 'node "<SKILL.md があるフォルダ>/scripts/collect-proposals.mjs" "<一時フォルダ>" の形で実行する', 2);
-const tmp = process.argv[2];
-checkShape('記載の一覧', path.join(tmp, '記載の一覧の下書き.json'));
-checkShape('使えなくなった承認の一覧', path.join(tmp, '使えなくなった承認の一覧.json'));
-checkShape('つながり', path.join(tmp, 'つながりの下書き.json'));
-const draft = readJson(path.join(tmp, 'つながりの下書き.json'));
-const ledger = readJson(path.join(tmp, '記載の一覧の下書き.json'));
-const stale = readJson(path.join(tmp, '使えなくなった承認の一覧.json')).使えなくなった;
-const cur = new Map(ledger.記載.map((e) => [e.キー, e]));
-// 空白の連続を 1 つにして、根拠を 1 行にする
-const one = (s) => String(s).replace(/\s+/g, ' ').trim();
-const cands = [];
-let humanCount = 0;
-const add = (c) => cands.push({ 識別: '', 番号: 0, 下流のキー: null, 下流の指紋: null, ...c });
-// 案の材料-<組の番号>.json の組の番号を数として取り出し、小さい順に処理する(文字の順だと 10 が 2 より前になる)
-const groups = fs.readdirSync(tmp).map((n) => /^案の材料-([0-9]+)\.json$/.exec(n)).filter(Boolean).map((m) => Number(m[1])).sort((a, b) => a - b);
-for (const n of groups) {
-  if (!fs.existsSync(path.join(tmp, `案-${n}.json`))) fail(`組 ${n} の案がない(案-${n}.json)`, '組ごとの案を書いてから、もう一度実行する', 1);
-  checkShape('つながりの案', path.join(tmp, `案-${n}.json`));
-  const plan = readJson(path.join(tmp, `案-${n}.json`));
-  const key = (x) => [x.上流のキー, x.下流のキー ?? ''].join('\n');
-  // 並びを入力の順に依らず同じにするため、キーの順に並べる
-  for (const x of [...plan.つながりの案].sort((a, b) => (key(a) < key(b) ? -1 : 1))) {
-    const u = cur.get(x.上流のキー); const d = cur.get(x.下流のキー);
-    add({ 種類: 'つながりの案', 上流のキー: u.キー, 下流のキー: d.キー, 上流の指紋: u.中身の指紋, 下流の指紋: d.中身の指紋, 根拠: one(`${x.ファイル}:${x.行} ${x.引用}`) });
+const cut = (s) => (String(s).length > 50 ? `${String(s).slice(0, 50)}…` : String(s));
+const COL = { 基本設計: '基本設計', 詳細設計: '詳細設計', コード: 'コード', 単体テスト: '単体テスト', 結合テスト: '結合テスト', 総合テスト: '総合テスト' };
+
+// 案の JSON を読んで、pending の行にする。承認の記録の却下と重なる案は書かない
+export function collectProposals(db, tmp) {
+  const dir = path.join(tmp, 'つながりの案');
+  const count = { つながりの案: 0, 下流なしの案: 0, 上流なしの案: 0 };
+  if (!fs.existsSync(dir)) return count;
+  const rejected = new Set(db.prepare("SELECT content_hash AS h FROM approval WHERE kind IN ('つながり却下', '下流なし却下', '上流なし却下')").all().map((r) => r.h));
+  const fpOf = db.prepare("SELECT fp FROM proposal_group WHERE group_no = ? AND item_key = ? LIMIT 1");
+  const ins = db.prepare('INSERT INTO pending(kind, col, req, up_no, down_no, question, detail) VALUES(?, ?, ?, ?, ?, ?, ?)');
+  // 組の番号の名前(1.json、2.json ...)のファイルだけを取り、「10.json」が「9.json」の後ろに来るよう、名前の数で小さい順に並べる
+  const files = fs.readdirSync(dir).filter((f) => /^[0-9]+\.json$/.test(f)).sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
+  db.exec('BEGIN');
+  try {
+    for (const f of files) {
+      const no = parseInt(f, 10);
+      const group = loadGroup(db, no);
+      if (!group) throw new LedgerError(1, `${path.join(dir, f)} の組の番号 ${no} が、案の組の一覧にない`, '案の組の一覧の組の番号で案を書き直してから、もう一度実行する');
+      let data;
+      try { data = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); } catch (e) { throw new LedgerError(1, `${path.join(dir, f)} を JSON として読めない(${String(e.message).split('\n')[0]})`, '案を JSON の形で書き直してから、もう一度実行する'); }
+      const up = new Map(group.up.map((x) => [x.key, x]));
+      const down = new Map(group.down.map((x) => [x.key, x]));
+      // step 5-4 の確かめ(形と、組の記載にある番号)を通らない案が混ざっても、このあとの書き込みで止まらないように、形と番号をもう一度確かめる
+      const errors = [...checkShape('つながりの案', data), ...verifyProposals(data, group)];
+      for (const [name, field, side] of [['つながりの案', '上流の番号', up], ['つながりの案', '下流の番号', down], ['下流なしの案', '上流の番号', up], ['上流なしの案', '下流の番号', down]]) {
+        if (data && Array.isArray(data[name])) data[name].forEach((p, i) => { if (!side.has(p?.[field])) errors.push(`${name}[${i}] の${field} ${p?.[field]} が、組の記載にない`); });
+      }
+      if (errors.length > 0) throw new LedgerError(1, `${path.join(dir, f)} が形に合わない(${errors.slice(0, 3).join('、')})`, 'check-link-proposals.mjs で案を確かめ直してから、もう一度実行する');
+      const col = COL[group.下流の工程];
+      const req = (key) => reqOfSpec(db, group.上流の工程, key);
+      for (const p of data.つながりの案) {
+        const u = up.get(p.上流の番号); const d = down.get(p.下流の番号);
+        const upFp = fpOf.get(no, u.key).fp; const downFp = fpOf.get(no, d.key).fp;
+        if (rejected.has(contentHash('つながり', u.key, upFp, d.key, downFp))) continue;
+        ins.run('つながりの案', col, req(u.key), u.key, d.key, `${u.place}「${cut(u.text)}」と ${d.place}「${cut(d.text)}」は、つながりますか(根拠の語: ${p.上流の根拠の引用})。`, JSON.stringify({ 組: no, 上流の工程: group.上流の工程, 下流の工程: group.下流の工程, 上流の指紋: upFp, 下流の指紋: downFp, 根拠の引用: p.上流の根拠の引用 }));
+        count.つながりの案++;
+      }
+      for (const p of data.下流なしの案) {
+        const u = up.get(p.上流の番号);
+        const upFp = fpOf.get(no, u.key).fp;
+        if (rejected.has(contentHash('下流なし', u.key, upFp, col))) continue;
+        ins.run('下流なしの案', col, req(u.key), u.key, null, `${u.place}「${cut(u.text)}」は、${group.下流の工程}に書かなくてよいですか(根拠の語: ${p.根拠の引用})。`, JSON.stringify({ 組: no, 上流の工程: group.上流の工程, 下流の工程: group.下流の工程, 上流の指紋: upFp, 根拠の引用: p.根拠の引用 }));
+        count.下流なしの案++;
+      }
+      for (const p of data.上流なしの案) {
+        const d = down.get(p.下流の番号);
+        const downFp = fpOf.get(no, d.key).fp;
+        if (rejected.has(contentHash('上流なし', d.key, downFp, col))) continue;
+        ins.run('上流なしの案', col, null, null, d.key, `${d.place}「${cut(d.text)}」は、上流の${group.上流の工程}に書かれなくてよいですか(根拠の語: ${p.根拠の引用})。`, JSON.stringify({ 組: no, 上流の工程: group.上流の工程, 下流の工程: group.下流の工程, 下流の指紋: downFp, 根拠の引用: p.根拠の引用 }));
+        count.上流なしの案++;
+      }
+    }
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
   }
-  for (const x of [...plan.下流に無い].sort((a, b) => (a.上流のキー < b.上流のキー ? -1 : 1))) {
-    const u = cur.get(x.上流のキー);
-    add({ 種類: '下流に無いの案', 上流のキー: u.キー, 上流の指紋: u.中身の指紋, 根拠: one(`${x.ファイル}:${x.行} ${x.引用}`) });
+  return count;
+}
+
+function main() {
+  const args = process.argv.slice(2);
+  if (args.length !== 1) {
+    console.error('理由: 案を問い合わせ中として書くスクリプトの引数が、"<一時フォルダのパス>" の 1 つでない');
+    console.error('ユーザーが次にすること: node "<SKILL.md があるフォルダ>/scripts/collect-proposals.mjs" "<一時フォルダのパス>" の形で、もう一度実行する');
+    process.exit(2);
   }
-  for (const x of [...plan.人が決める].sort((a, b) => (a.上流のキー < b.上流のキー ? -1 : 1))) {
-    const u = cur.get(x.上流のキー);
-    humanCount += 1;
-    add({ 種類: '人が決める', 上流のキー: u.キー, 上流の指紋: u.中身の指紋, 根拠: 'AI は、下流の候補から引き継いだ記載を決められなかった。承認すると、下流に引き継がれていないものとして記録する' });
-  }
+  const db = openWork(args[0]);
+  const c = collectProposals(db, args[0]);
+  db.close();
+  console.log(JSON.stringify(c));
 }
-for (const p of ledger.変わったかもしれない組) {
-  const old = ledger.なくなった記載.find((e) => e.キー === p.旧キー); const nw = cur.get(p.新キー);
-  add({ 種類: '変わったかもしれない', 上流のキー: old.キー, 下流のキー: nw.キー, 上流の指紋: old.中身の指紋, 下流の指紋: nw.中身の指紋, 根拠: one(`${p.文書}(${p.見出しの道筋 || '見出しなし'})の同じ見出しの中の、なくなった記載と新しく出た記載`) });
-}
-for (const s of stale.filter((x) => x.種類 === 'つながり' && cur.has(x.上流のキー) && cur.has(x.下流のキー))) {
-  const u = cur.get(s.上流のキー); const d = cur.get(s.下流のキー);
-  // 番号でつないだつながりの指紋が変わったものは「中身が変わった」、人が承認した案のつながりは「使えなくなった」として聞く
-  add({ 種類: s.出どころ === '番号' ? '中身が変わった' : '使えなくなった', 上流のキー: u.キー, 下流のキー: d.キー, 上流の指紋: u.中身の指紋, 下流の指紋: d.中身の指紋, 根拠: one(`前の回に承認したつながりで、${s.理由}`) });
-}
-// 上流に無いかを聞く候補: 基本設計と詳細設計の、欄「仕様でない」が false の記載のうち、隣の工程からのつながりがなく、上流に無いと承認したものでもなく、この回のほかの候補の下流側でもないもの
-const hasUp = new Set(draft.つながり.filter((l) => cur.has(l.上流のキー) && cur.has(l.下流のキー) && LAYERS.indexOf(cur.get(l.下流のキー).工程) === LAYERS.indexOf(cur.get(l.上流のキー).工程) + 1).map((l) => l.下流のキー));
-const approvedNoUp = new Set(draft.上流に無いと承認したもの.filter((n) => cur.get(n.下流のキー)?.中身の指紋 === n.下流の指紋).map((n) => n.下流のキー));
-const asked = new Set(cands.map((c) => c.下流のキー).filter(Boolean));
-for (const e of ledger.記載.filter((x) => x.工程 !== '要件' && !x.仕様でない && !hasUp.has(x.キー) && !approvedNoUp.has(x.キー) && !asked.has(x.キー))) {
-  add({ 種類: '上流に無い', 上流のキー: null, 上流の指紋: null, 下流のキー: e.キー, 下流の指紋: e.中身の指紋, 根拠: '上流の記載に引き継ぎ元がない。承認すると、下流の工程で足した仕様として記録する' });
-}
-cands.forEach((c, i) => { c.番号 = i + 1; c.識別 = candidateId(c.種類, c.上流のキー, c.下流のキー, c.上流の指紋, c.下流の指紋); });
-writeJson(path.join(tmp, '承認の候補.json'), { 版: '1', 候補: cands });
-checkShape('承認の候補', path.join(tmp, '承認の候補.json'));
-console.log(JSON.stringify({ 候補の件数: cands.length, 人が決めるの件数: humanCount }));
+if (isMain(import.meta.url)) guard(main);

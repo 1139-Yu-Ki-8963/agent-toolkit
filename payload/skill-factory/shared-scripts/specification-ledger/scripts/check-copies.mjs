@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 対象のスキル.json の各スキルが持つ specification-ledger の写しが、正本と 1 字も違わないかをバイト比較で確かめ、違う写しを 1 行ずつ出す。スキルの置き場は、リポジトリの根からの相対の場所で読み、リポジトリをどのフォルダに置いても同じ結果にする
 // 引数: なし。環境変数 SPEC_LEDGER_DIR で正本のフォルダを、環境変数 SPEC_LEDGER_ROOT でリポジトリの根を替えられる
-// 読むもの: <正本のフォルダ>/対象のスキル.json と、正本と各スキルのフォルダの、scripts の 3 本(extract-entries、load-ledger-db、pair-changed)とそのテスト 3 本と、references の 4 つの形のファイルとつながりの一覧 2 つ(12 ファイル)。リポジトリの根は、正本のフォルダから上へたどって最初に見つかる、.git があるフォルダとする
+// 読むもの: <正本のフォルダ>/対象のスキル.json と、正本と各スキルのフォルダの、scripts の 5 本(ledger-db、parse-sources、decide-marks、render-ledger-html、dump-ledger-sql)とそのテスト 5 本と、scripts/tests/ledger-fixture.mjs と、assets/ledger-template.html の 12 ファイル(スキルの項目「写すファイル」があるときは、その一覧。「追加で写すファイル」があるときは、そのファイルも)。リポジトリの根は、正本のフォルダから上へたどって最初に見つかる、.git があるフォルダとする
 // 書くもの: なし(標準出力に食い違う写しの一覧を出す)
 // 終了コード: 0 は、すべて同じ(0 本のスキルでも 0)。1 は、食い違う写しか、写しがないスキルがある。2 は、対象のスキル.json を読めないか、~ で始まるパスか絶対パスがあるか、リポジトリの根が見つからない
 import fs from 'node:fs';
@@ -9,9 +9,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const NAMES = ['extract-entries', 'load-ledger-db', 'pair-changed'];
-const SCHEMAS = ['文書の読み方の設定', '台帳', 'つながり', '承認の記録'];
-export const DEFAULT_FILES = [...NAMES.flatMap((n) => [`scripts/${n}.mjs`, `scripts/tests/${n}.test.mjs`]), ...SCHEMAS.map((n) => `references/${n}.schema.json`), 'references/つながり.つながり.json', 'references/文書の読み方の設定.つながり.json'];
+const NAMES = ['ledger-db', 'parse-sources', 'decide-marks', 'render-ledger-html', 'dump-ledger-sql'];
+export const DEFAULT_FILES = [...NAMES.flatMap((n) => [`scripts/${n}.mjs`, `scripts/tests/${n}.test.mjs`]), 'scripts/tests/ledger-fixture.mjs', 'assets/ledger-template.html'];
 // リポジトリの根の下で、スキルを探す場所。agent-home は、skill-factory の根にある、スキルの置き場へのリンク
 const BASES = ['', 'agent-home'];
 
@@ -53,7 +52,7 @@ export function run(dir, root) {
   }
   const lines = [];
   for (const e of list.スキル) {
-    const files = Array.isArray(e.写すファイル) ? e.写すファイル : DEFAULT_FILES;
+    const files = [...(Array.isArray(e.写すファイル) ? e.写すファイル : DEFAULT_FILES), ...(Array.isArray(e.追加で写すファイル) ? e.追加で写すファイル : [])];
     const found = BASES.map((b) => path.join(repoRoot, b, e.正本)).find((p) => fs.existsSync(p) && fs.statSync(p).isDirectory());
     if (!found) {
       const link = path.join(repoRoot, 'agent-home');

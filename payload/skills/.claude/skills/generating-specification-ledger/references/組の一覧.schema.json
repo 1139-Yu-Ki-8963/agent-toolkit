@@ -1,0 +1,24 @@
+{
+  "title": "組の一覧.json の形",
+  "description": "step 6-5 で make-answer-html.mjs が一時フォルダに書く、承認の候補を 10 件までに分けた組の一覧。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["組の一覧"],
+  "properties": {
+    "組の一覧": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["組の番号", "候補の番号の範囲", "候補の番号", "質問の文"],
+        "properties": {
+          "組の番号": { "type": "integer", "minimum": 1 },
+          "候補の番号の範囲": { "type": "string", "minLength": 1 },
+          "候補の番号": { "type": "array", "minItems": 1, "items": { "type": "integer", "minimum": 1 } },
+          "質問の文": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

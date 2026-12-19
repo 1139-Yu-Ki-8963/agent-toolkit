@@ -1,106 +1,175 @@
 #!/usr/bin/env node
-// 目的: write-results.mjs が、指摘に指紋と前の回と比べた状態を付けて 3 つのファイルを新しい日時のフォルダに書き(変わったかもしれない見出しの指摘も含む)、同じ中身なら書き直さず、中身が違うファイルがあるときに終了コード 3 と上書きするパスを出し、前の回の指摘を新しく出た、変わらない、なくなったで比べるかを確かめる
+// 目的: write-results.mjs が、spec.sql(spec.db の .dump と同じ文字)、仕様管理票.html、検査の指摘.sarif.json を直接書き、SARIF の results の件数が抜けの件数とずれの件数の合計と一致し(抜けとずれが 0 件のときもファイルを書く)、指摘ごとの通し番号 F001 から(properties の欄「番号」)と、前の回との状態 baselineState(new、unchanged、updated、absent)を持ち、承認のあとに変わった欄のモーダルが承認したときの中身と今の中身を持ち、中身が違うファイルがあって --overwrite がないときは書かずに終了コード 4、3 つとも中身が同じなら書かずに終了コード 3、同じ spec.db なら同じ中身になることを確かめる
 // 引数: なし
-// 読むもの: tests/loan-sample/ の文書
+// 読むもの: ../write-results.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
-import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { AJV_SKIP } from './ajv-skip.mjs';
-import { fileQuote } from '../fingerprint.mjs';
-import { inspect, mkTmp, rewrite, runNode } from './ledger-fixture.mjs';
+import { dumpLedgerSql } from '../dump-ledger-sql.mjs';
+import { openLedger } from '../ledger-db.mjs';
+import { verifyLedgerHtml } from '../render-ledger-html.mjs';
+import { buildSarif } from '../write-results.mjs';
+import { approveLink, buildBaseline, inputArgs, runScript, writeCleanProject } from './pipeline-helper.mjs';
+import { tmpDir, writeLoanSample } from './ledger-fixture.mjs';
 
-const cut = (d) => rewrite(path.join(d, '要件/貸出業務.md'), (t) => t.split('\n').filter((l) => !l.startsWith('| R-04')).join('\n'));
-test('write-results.mjs は、3 つのファイルを書き、合否、件数、指紋、前の回との違いを持たせる', { skip: AJV_SKIP }, () => {
-  const tmp = mkTmp('write-results');
-  try {
-    const { q } = inspect(tmp, { mutateDocs: cut });
-    const out = path.join(tmp, '検査');
-    const r1 = runNode('write-results.mjs', [q, out, '2026-12-18-110000']);
-    assert.equal(r1.status, 0, r1.stderr);
-    assert.deepEqual(fs.readdirSync(path.join(out, '2026-12-18-110000')).sort(), ['検査の報告.html', '検査の指摘.sarif.json', '検査の結果.json']);
-    const report = fs.readFileSync(path.join(out, '2026-12-18-110000', '検査の報告.html'), 'utf8');
-    assert.ok(report.slice(0, report.indexOf('</head>')).includes("localStorage.getItem('so-theme')"), '明るい表示と暗い表示の切り替えの JS を <head> の中に持つ');
-    const j1 = JSON.parse(fs.readFileSync(path.join(out, '2026-12-18-110000', '検査の結果.json'), 'utf8'));
-    assert.equal(j1.合否, '不合格');
-    assert.equal(j1.前の回との違い.前の回の検査, null);
-    assert.ok(j1.指摘.every((f) => f.前の回と比べた状態 === '新しく出た' && /^fileQuote\/v1:[0-9a-f]{32}$/.test(f.指紋)));
-    // 識別は 16 桁で重ならず、番号は F001 からの通し番号。指紋は、文書と引用だけから作る
-    assert.equal(new Set(j1.指摘.map((f) => f.識別)).size, j1.指摘.length);
-    assert.ok(j1.指摘.every((f, i) => /^[0-9a-f]{16}$/.test(f.識別) && f.番号 === `F${String(i + 1).padStart(3, '0')}`));
-    assert.ok(j1.指摘.every((f) => f.指紋 === fileQuote(f.文書, f.引用)));
-    // つながりの表と影響の範囲の 1 行ごとに、識別(16 桁)と通し番号(T001、I001 から)がある
-    assert.ok(j1.工程の間のつながりの表.every((r, i) => /^[0-9a-f]{16}$/.test(r.識別) && r.番号 === `T${String(i + 1).padStart(3, '0')}`));
-    assert.ok(j1.影響の範囲.every((r, i) => /^[0-9a-f]{16}$/.test(r.識別) && r.番号 === `I${String(i + 1).padStart(3, '0')}`));
-    // 今の文書にある記載の引用は、文書のその行の文字で、消えた記載(R-04)の引用は、仕様のトレーサビリティの中身
-    const live = j1.指摘.find((f) => f.今の文書にある);
-    assert.equal(live.引用, fs.readFileSync(path.join(tmp, '設計の文書', live.文書), 'utf8').split('\n')[live.行 - 1].trim());
-    assert.ok(j1.指摘.some((f) => !f.今の文書にある && f.キー === 'R-04'));
-    // SARIF の文は、種類とキーだけで、記載の文を持たない
-    const sarif = JSON.parse(fs.readFileSync(path.join(out, '2026-12-18-110000', '検査の指摘.sarif.json'), 'utf8'));
-    assert.ok(sarif.runs[0].results.every((x, i) => x.message.text.startsWith(`${j1.指摘[i].種類}: `) && !x.message.text.includes(j1.指摘[i].引用)));
-    // 同じ日時で同じ中身なら、書き直さない
-    const again = runNode('write-results.mjs', [q, out, '2026-12-18-110000']);
-    assert.equal(again.status, 0);
-    assert.equal(JSON.parse(again.stdout).変更なし, true);
-    // 中身の違うファイルがあるときは、書かずに終了コード 3
-    fs.appendFileSync(path.join(out, '2026-12-18-110000', '検査の報告.html'), '<!-- 手で直した -->');
-    const r3 = runNode('write-results.mjs', [q, out, '2026-12-18-110000']);
-    assert.equal(r3.status, 3);
-    assert.equal(JSON.parse(r3.stdout).上書きするパスの一覧.length, 1);
-    assert.equal(runNode('write-results.mjs', [q, out, '2026-12-18-110000', '--上書き']).status, 0);
-    // 次の回: 同じ指摘は変わらない。文書を直したあとの回は、なくなった指摘を出す
-    assert.equal(runNode('write-results.mjs', [q, out, '2026-12-18-120000']).status, 0);
-    const j2 = JSON.parse(fs.readFileSync(path.join(out, '2026-12-18-120000', '検査の結果.json'), 'utf8'));
-    assert.equal(j2.前の回との違い.前の回の検査, '2026-12-18-110000');
-    assert.ok(j2.指摘.every((f) => f.前の回と比べた状態 === '変わらない'));
-    // 前の回の SARIF が形のファイルに外れるときは、比べずに止まる
-    const prevSarif = path.join(out, '2026-12-18-120000', '検査の指摘.sarif.json');
-    const savedSarif = fs.readFileSync(prevSarif, 'utf8');
-    fs.writeFileSync(prevSarif, JSON.stringify({ version: '2.1.0' }));
-    const bad = runNode('write-results.mjs', [q, out, '2026-12-18-125000']);
-    assert.equal(bad.status, 1);
-    assert.match(bad.stderr, /検査の指摘.sarif.schema.json/);
-    fs.writeFileSync(prevSarif, savedSarif);
-    const tmp2 = mkTmp('write-results-ok');
-    try {
-      const clean = inspect(tmp2);
-      assert.equal(runNode('write-results.mjs', [clean.q, out, '2026-12-18-130000']).status, 0);
-      const j3 = JSON.parse(fs.readFileSync(path.join(out, '2026-12-18-130000', '検査の結果.json'), 'utf8'));
-      assert.equal(j3.合否, '合格');
-      assert.equal(j3.前の回との違い.なくなった指紋.length, j2.指摘.length);
-      // 前の回のフォルダは書き換えない
-      assert.equal(JSON.parse(fs.readFileSync(path.join(out, '2026-12-18-120000', '検査の結果.json'), 'utf8')).合否, '不合格');
-    } finally { fs.rmSync(tmp2, { recursive: true, force: true }); }
-    assert.equal(runNode('write-results.mjs', [q]).status, 2);
-    assert.equal(runNode('write-results.mjs', [q, out, 'あした']).status, 2);
-  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
-});
+const tmp = tmpDir('write-results-');
+const edit = (root, rel, from, to) => {
+  const f = path.join(root, rel);
+  const t = fs.readFileSync(f, 'utf8');
+  assert.ok(t.includes(from), `${rel} に ${from} がある`);
+  fs.writeFileSync(f, t.replace(from, to));
+};
+const upto = (root, spec) => {
+  for (const [name, args] of [['read-current-entries.mjs', [spec, ...inputArgs(root)]], ['check-layers.mjs', [spec]]]) {
+    const r = runScript(name, args);
+    assert.equal(r.status, 0, `${name}: ${r.stderr}`);
+  }
+};
+const names = ['spec.sql', '仕様管理票.html', '検査の指摘.sarif.json'];
+const bytes = (spec) => names.map((n) => fs.readFileSync(path.join(spec, n)));
+try {
+  // 1. 抜けとずれが 0 件でも、3 つのファイルを書く。results は空
+  const rootC = path.join(tmp, 'clean');
+  writeCleanProject(rootC);
+  const specC = path.join(tmp, 'specC');
+  buildBaseline(rootC, specC);
+  upto(rootC, specC);
+  const wc = runScript('write-results.mjs', [specC]);
+  assert.equal(wc.status, 0, wc.stderr);
+  const sarifC = JSON.parse(fs.readFileSync(path.join(specC, '検査の指摘.sarif.json'), 'utf8'));
+  assert.equal(sarifC.version, '2.1.0');
+  assert.deepEqual(sarifC.runs[0].results, [], '指摘 0 件でも、ファイルはある');
+  assert.equal(sarifC.runs[0].tool.driver.name, 'reconciling-specification-layers');
+  const outC = JSON.parse(wc.stdout);
+  assert.equal(outC.書いたファイルの一覧.length, 3);
+  assert.deepEqual(outC.変更なしのパスの一覧, []);
 
-test('write-results.mjs と check-outputs.mjs は、変わったかもしれない見出しを指摘 1 件として、件数、合否、SARIF、HTML に出し、欄がない見出しの指摘は外れにする', { skip: AJV_SKIP }, () => {
-  const tmp = mkTmp('write-results-head');
-  try {
-    const { q } = inspect(tmp, { mutateDocs: (d) => rewrite(path.join(d, '要件/貸出業務.md'), (t) => t.replace('会員証をなくしたときは', '会員証を紛失したときは').replace('退会した会員の', '退会済みの会員の')) });
-    const out = path.join(tmp, '検査');
-    assert.equal(runNode('write-results.mjs', [q, out, '2026-12-18-110000']).status, 0);
-    const dir = path.join(out, '2026-12-18-110000');
-    const j = JSON.parse(fs.readFileSync(path.join(dir, '検査の結果.json'), 'utf8'));
-    assert.equal(j.件数.変わったかもしれない見出し, 1);
-    assert.equal(j.合否, '不合格', '見出しだけの指摘でも不合格');
-    const f = j.指摘.find((x) => x.種類 === '変わったかもしれない見出し');
-    assert.ok(f.見出しの道筋 && f.古いキー.length === 2 && f.新しいキー.length === 2 && f.つながっていた相手のキー.length === 1);
-    assert.equal(f.今の文書にある, true);
-    const sarif = JSON.parse(fs.readFileSync(path.join(dir, '検査の指摘.sarif.json'), 'utf8'));
-    assert.ok(sarif.runs[0].results.some((x) => x.ruleId === '変わったかもしれない見出し'));
-    assert.ok(fs.readFileSync(path.join(dir, '検査の報告.html'), 'utf8').includes('<h2>変わったかもしれない見出し(1 件)</h2>'));
-    assert.equal(runNode('check-outputs.mjs', [dir]).status, 0);
-    // 見出しの指摘から、古いキーの欄を消すと、check-outputs.mjs が外れにする
-    delete f.古いキー;
-    fs.writeFileSync(path.join(dir, '検査の結果.json'), JSON.stringify(j, null, 2));
-    const bad = runNode('check-outputs.mjs', [dir]);
-    assert.equal(bad.status, 1);
-    assert.match(bad.stderr, /変わったかもしれない見出しの指摘/);
-  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
-});
+  // 2. 抜けとずれの件数 = results の件数。承認のあとに変わった欄のモーダルは、承認したときの中身と今の中身を持つ
+  const root = path.join(tmp, 'p');
+  writeLoanSample(root);
+  const spec = path.join(tmp, '仕様管理');
+  const dbFile = buildBaseline(root, spec);
+  assert.equal(approveLink(dbFile, 'req_basic_link', 'REQ-0001', 'BD-0001'), 1);
+  edit(root, 'docs/基本設計/貸出.md', '会員証と本のバーコードを読み取る', '会員証と本のバーコードを読み取って確かめる');
+  upto(root, spec);
+  const counts = JSON.parse(runScript('check-layers.mjs', [spec]).stdout).検査の結果;
+  const w1 = runScript('write-results.mjs', [spec]);
+  assert.equal(w1.status, 0, w1.stderr);
+  const sql = fs.readFileSync(path.join(spec, 'spec.sql'), 'utf8');
+  const html = fs.readFileSync(path.join(spec, '仕様管理票.html'), 'utf8');
+  const sarif = JSON.parse(fs.readFileSync(path.join(spec, '検査の指摘.sarif.json'), 'utf8'));
+  const results = sarif.runs[0].results;
+  assert.ok(counts.抜けの件数 > 0 && counts.ずれの件数 === 1);
+  assert.equal(results.length, counts.抜けの件数 + counts.ずれの件数, '受入条件 14: results の件数が、抜けとずれの件数の合計');
+  assert.equal(new Set(results.map((r) => r.partialFingerprints['fileQuoteTarget/v1'])).size, results.length);
+  for (const r of results) {
+    assert.ok(['spec-gap', 'spec-orphan', 'spec-drift', 'spec-pending'].includes(r.ruleId));
+    assert.equal(r.baselineState, 'new', '前の回に検査の結果がないので、すべて新しい');
+    assert.match(r.partialFingerprints['fileQuote/v1'], /^[0-9a-f]{16}$/);
+    assert.match(r.properties.番号, /^F[0-9]{3,}$/, '指摘ごとの人が読む通し番号');
+    assert.ok(r.message.text.length > 0);
+    assert.ok(r.locations[0].physicalLocation.artifactLocation.uri.length > 0);
+  }
+  const nums = results.map((r) => r.properties.番号);
+  assert.deepEqual([...nums].sort(), nums.map((_, i) => `F${String(i + 1).padStart(3, '0')}`), '番号は F001 から欠けずに並ぶ');
+  const dbr = openLedger(dbFile);
+  assert.equal(sql, dumpLedgerSql(dbr), '受入条件 13: spec.sql は spec.db の .dump と同じ文字');
+  dbr.close();
+  const v = verifyLedgerHtml(html);
+  assert.deepEqual(v.errors, [], '8 列、上の 1 行、外のファイルを読まない、表の外の文');
+  assert.equal(v.要確認, counts.要確認の件数);
+  assert.equal(v.仕様, counts.仕様の件数);
+  const modal = JSON.parse(/<script id="ledger-data" type="application\/json">(.*?)<\/script>/s.exec(html)[1]).detail['REQ-0001'].基本設計.map((x) => x[2]).join('\n');
+  assert.ok(modal.includes('承認したときの中身: B-01 | 貸出の受付画面で、会員証と本のバーコードを読み取る | 根拠: R-01'), `承認したときの中身: ${modal}`);
+  assert.ok(modal.includes('会員証と本のバーコードを読み取って確かめる'), '今の中身');
+  assert.ok(modal.includes('承認 2026-12-01 鈴木'), '承認した日と人');
+
+  // 3. 中身が違うファイルがあって --overwrite がないときは、書かずに終了コード 4 で、上書きするパスを出す
+  fs.writeFileSync(path.join(spec, '仕様管理票.html'), '古い中身');
+  const before = bytes(spec);
+  const w2 = runScript('write-results.mjs', [spec]);
+  assert.equal(w2.status, 4);
+  assert.deepEqual(w2.stdout.trim().split('\n'), [path.join(spec, '仕様管理票.html')]);
+  assert.deepEqual(bytes(spec), before, '書かない');
+  const w3 = runScript('write-results.mjs', [spec, '--overwrite']);
+  assert.equal(w3.status, 0, w3.stderr);
+  assert.deepEqual(JSON.parse(w3.stdout).書いたファイルの一覧, [path.join(spec, '仕様管理票.html')], '中身が違うファイルだけを書く');
+  assert.equal(JSON.parse(w3.stdout).変更なしのパスの一覧.length, 2);
+  assert.equal(fs.readFileSync(path.join(spec, '仕様管理票.html'), 'utf8'), html);
+  // 4. 3 つとも同じ中身のときは、書かずに終了コード 3(--overwrite の有無によらない)
+  for (const args of [[spec], [spec, '--overwrite']]) {
+    const w = runScript('write-results.mjs', args);
+    assert.equal(w.status, 3, args.join(' '));
+    assert.deepEqual(JSON.parse(w.stdout).書いたファイルの一覧, []);
+    assert.equal(JSON.parse(w.stdout).変更なしのパスの一覧.length, 3);
+  }
+  // 5. 同じ spec.db なら同じ中身。2 回目の回では、前の回の指摘にあるものが unchanged になる
+  upto(root, spec);
+  const w4 = runScript('write-results.mjs', [spec]);
+  assert.equal(w4.status, 4, 'spec.sql は、回が増えて変わる');
+  assert.equal(runScript('write-results.mjs', [spec, '--overwrite']).status, 0);
+  const second = JSON.parse(fs.readFileSync(path.join(spec, '検査の指摘.sarif.json'), 'utf8')).runs[0].results;
+  assert.equal(second.length, results.length);
+  assert.ok(second.every((r) => r.baselineState === 'unchanged'), '前の回と同じ指摘は unchanged');
+  assert.deepEqual(second.map((r) => r.properties.番号), nums, '前の回に同じ fpTarget の指摘があれば、前の回の番号を引き継ぐ');
+  edit(root, 'docs/要件/貸出業務.md', '| R-04 | 貸出の履歴を、会員が自分で見られる | 画面は別に決める |\n', '');
+  upto(root, spec);
+  assert.equal(runScript('write-results.mjs', [spec, '--overwrite']).status, 0);
+  const third = JSON.parse(fs.readFileSync(path.join(spec, '検査の指摘.sarif.json'), 'utf8')).runs[0].results;
+  assert.ok(third.some((r) => r.baselineState === 'new') && third.some((r) => r.baselineState === 'unchanged'));
+  // 前の回にあり今の回にない指摘は absent で、前の回の記録の中身(規則、引用、指紋)を持ち、results の最後に並ぶ
+  const absent = third.filter((r) => r.baselineState === 'absent');
+  assert.ok(absent.length > 0, '消えた要件の抜けは absent');
+  assert.deepEqual(third.slice(third.length - absent.length), absent, 'absent は最後');
+  const maxNo = Math.max(...nums.map((n) => Number(n.slice(1))));
+  for (const r of third) {
+    if (r.baselineState === 'new') assert.ok(Number(r.properties.番号.slice(1)) > maxNo, '新しい指摘の番号は、前の回までの最大の番号の次から');
+    else assert.ok(nums.includes(r.properties.番号), '引き継いだ指摘と absent は、前の回の番号');
+  }
+  assert.equal(new Set(third.map((r) => r.properties.番号)).size, third.length, '番号は重ならない');
+  for (const r of absent) {
+    assert.ok(r.ruleId && r.message.text && r.partialFingerprints['fileQuote/v1'] && r.partialFingerprints['fileQuoteTarget/v1']);
+    assert.ok(r.locations[0].physicalLocation.region.snippet.text.length > 0, '前の回の引用');
+  }
+  const thirdDb = openLedger(dbFile);
+  const thirdCounts = JSON.parse(thirdDb.prepare('SELECT reading_config AS j FROM run ORDER BY run_id DESC LIMIT 1').get().j).検査の結果;
+  thirdDb.close();
+  assert.equal(third.length - absent.length, thirdCounts.抜け + thirdCounts.ずれ, 'absent を除いた件数が、抜けとずれの合計');
+  // 4 つの状態: fpTarget が前の回にあり fp が違えば updated、同じなら unchanged、前の回にない指摘は new、今の回にない指摘は absent
+  const f = (t, fp) => ({ rule: 'spec-gap', file: 'a.md', line: 1, quote: 'q', message: 'm', fp, fpTarget: t });
+  const states = buildSarif([f('t1', 'x'), f('t2', 'y'), f('t3', 'z')], new Map([['t1', f('t1', 'old')], ['t2', f('t2', 'y')], ['t4', f('t4', 'w')], ['t5', null]])).runs[0].results.map((r) => r.baselineState);
+  assert.deepEqual(states, ['updated', 'unchanged', 'new', 'absent'], '指紋だけの古い回の指摘(t5)は、中身がないので absent に足さない');
+  assert.ok(buildSarif([f('t1', 'x')], null).runs[0].results.every((r) => r.baselineState === 'new'));
+
+  // 6. 受入条件: 同じ入力と同じ前の回なら、2 回独立に流しても同じ 3 つのファイル
+  const mk = (name) => {
+    const r = path.join(tmp, name, 'p');
+    writeLoanSample(r);
+    const s = path.join(tmp, name, '仕様管理');
+    const d = buildBaseline(r, s);
+    approveLink(d, 'req_basic_link', 'REQ-0001', 'BD-0001');
+    edit(r, 'docs/基本設計/貸出.md', '会員証と本のバーコードを読み取る', '会員証と本のバーコードを読み取って確かめる');
+    upto(r, s);
+    assert.equal(runScript('write-results.mjs', [s]).status, 0);
+    return s;
+  };
+  const a = mk('a');
+  const b = mk('b');
+  for (const n of names) assert.ok(fs.readFileSync(path.join(a, n)).equals(fs.readFileSync(path.join(b, n))), `${n} は、同じ入力なら同じ中身`);
+  assert.ok(!fs.readFileSync(path.join(a, '仕様管理票.html'), 'utf8').includes(tmp), '一時フォルダのパスを持たない');
+
+  // 7. 異常: 検査の結果がない spec.db、引数の誤り、node:sqlite を使えない版
+  const specN = path.join(tmp, 'specN');
+  buildBaseline(rootC, specN);
+  const noResult = runScript('write-results.mjs', [specN]);
+  assert.equal(noResult.status, 1);
+  assert.match(noResult.stderr, /理由: .*検査の結果がない/);
+  assert.equal(runScript('write-results.mjs', []).status, 2);
+  assert.equal(runScript('write-results.mjs', [spec, '--x']).status, 2);
+  assert.equal(runScript('write-results.mjs', [spec], { SPEC_LEDGER_NO_SQLITE: '1' }).status, 2);
+  console.log('write-results.test.mjs: すべて合格');
+} finally {
+  fs.rmSync(tmp, { recursive: true, force: true });
+}

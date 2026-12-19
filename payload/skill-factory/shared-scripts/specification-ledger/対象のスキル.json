@@ -1,9 +1,12 @@
 {
-  "説明": "specification-ledger の写しを持つスキルの一覧。共通の部分を直すときは、正本を先に直してから、写しを持つすべての skill に写す。写しを持つスキルのフォルダは、直接直さない。正本 の値は、スキルのフォルダを、リポジトリの根(正本のフォルダから上へたどって最初に見つかる .git があるフォルダ)からの相対の場所で書く。~ で始まるパスと絶対パスは書かない。写すファイルを省略したときは、scripts の 3 本とそのテストと、references の 4 つの形のファイルとつながりの一覧 2 つの 12 ファイルとする。",
+  "説明": "specification-ledger の写しを持つスキルの一覧。共通の部分を直すときは、正本を先に直してから、写しを持つすべての skill に写す。写しを持つスキルのフォルダは、直接直さない。正本 の値は、スキルのフォルダを、リポジトリの根(正本のフォルダから上へたどって最初に見つかる .git があるフォルダ)からの相対の場所で書く。~ で始まるパスと絶対パスは書かない。写すファイルを省略したときは、scripts の 5 本(ledger-db、parse-sources、decide-marks、render-ledger-html、dump-ledger-sql)とそのテストと、scripts/tests/ledger-fixture.mjs と、assets/ledger-template.html の 12 ファイルとする。項目「追加で写すファイル」は、そのスキルだけが写すファイルを足す。",
   "スキル": [
     {
       "名前": "generating-specification-ledger",
-      "正本": "payload/skills/.claude/skills/generating-specification-ledger"
+      "正本": "payload/skills/.claude/skills/generating-specification-ledger",
+      "追加で写すファイル": [
+        "references/文書の読み方の設定.schema.json"
+      ]
     },
     {
       "名前": "reconciling-specification-layers",

@@ -1,25 +1,35 @@
 #!/usr/bin/env node
-// 目的: make-sample.mjs が、見本のフォルダに表示の .txt と報告の HTML を書き、2 回流して 1 字も違わず、引数の誤りで終了コード 2 になるかを確かめる
+// 目的: make-sample.mjs が、見本のフォルダの 仕様管理/ に spec.db、spec.sql、仕様管理票.html を書き、何度流しても同じ中身で、日時と乱数を持たず、実在する名前を持たないことと、引数の誤りで終了コード 2 になることを確かめる
 // 引数: なし
-// 読むもの: tests/loan-sample/、tests/make-sample-input/
+// 読むもの: ../make-sample.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { test } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
-import { must, sh } from './test-helper.mjs';
+import { SCRIPTS } from './pipeline-helper.mjs';
+import { tmpDir } from './ledger-fixture.mjs';
 
-test('make-sample', { skip: AJV_SKIP }, () => {
-  const root = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sample-test-'));
-  try {
-    must(sh('make-sample.mjs', [path.join(root, 'a')]));
-    must(sh('make-sample.mjs', [path.join(root, 'b')]));
-    assert.deepEqual(fs.readdirSync(path.join(root, 'a')).sort(), ['仕様のトレーサビリティの報告.html', '仕様のトレーサビリティを作りました.txt']);
-    for (const f of fs.readdirSync(path.join(root, 'a'))) assert.equal(fs.readFileSync(path.join(root, 'a', f), 'utf8'), fs.readFileSync(path.join(root, 'b', f), 'utf8'), `${f} は同じ`);
-    assert.ok(fs.readFileSync(path.join(root, 'a', '仕様のトレーサビリティを作りました.txt'), 'utf8').startsWith('**仕様のトレーサビリティを作りました**'));
-    assert.equal(sh('make-sample.mjs').status, 2);
-  } finally { fs.rmSync(root, { recursive: true, force: true }); }
-});
+const tmp = tmpDir('make-sample-');
+try {
+  const run = (...args) => spawnSync(process.execPath, [path.join(SCRIPTS, 'make-sample.mjs'), ...args], { encoding: 'utf8' });
+  const a = run(path.join(tmp, 'a'));
+  assert.equal(a.status, 0, a.stderr);
+  assert.equal(run(path.join(tmp, 'b')).status, 0);
+  const names = ['spec.db', 'spec.sql', '仕様管理票.html'];
+  for (const n of names) {
+    assert.ok(fs.readFileSync(path.join(tmp, 'a', '仕様管理', n)).equals(fs.readFileSync(path.join(tmp, 'b', '仕様管理', n))), `${n} は、流すたびに同じ中身`);
+  }
+  const sql = fs.readFileSync(path.join(tmp, 'a', '仕様管理', 'spec.sql'), 'utf8');
+  assert.ok(sql.includes("INSERT INTO requirement VALUES('REQ-0001'"));
+  assert.ok(sql.includes('2026-01-01T00:00:00.000Z'), '日時は決まった値');
+  assert.ok(!sql.includes(tmp), '一時フォルダのパスを持たない');
+  const html = fs.readFileSync(path.join(tmp, 'a', '仕様管理', '仕様管理票.html'), 'utf8');
+  assert.ok(html.includes('要確認 7 件(仕様 7 件)'));
+  assert.equal(run().status, 2);
+  assert.equal(run(path.join(tmp, 'c'), 'x').status, 2);
+  console.log('make-sample.test.mjs: すべて合格');
+} finally {
+  fs.rmSync(tmp, { recursive: true, force: true });
+}

@@ -1,38 +1,103 @@
 #!/usr/bin/env node
-// 目的: decide-ask-mode.mjs が、候補の件数で聞き方(4 件まで、5 件から 10 件、11 件以上)を決め、10 件ずつの組に分け、0 件で終了コード 5、聞き直しで組の番号を続けるかを確かめる
+// 目的: decide-ask-mode.mjs が、pending の行と、承認したときの両端の指紋が今の中身と違う承認(聞き直し)を承認の候補に集め、候補の件数で聞き方(なし、ユーザー確認、番号付きの一覧、組)を決め、前の回がなく候補が 51 件以上のときに「初回で多いか」を「はい」にし、今の回で「今は決めない」と答えた候補を除くことを確かめる
 // 引数: なし
-// 読むもの: tests/loan-sample/、tests/make-sample-input/
+// 読むもの: ../decide-ask-mode.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { test } from 'node:test';
+import { askModeOf, collectCandidates } from '../decide-ask-mode.mjs';
+import { addRun, createLedger, openLedger } from '../ledger-db.mjs';
+import { runScript } from './pipeline-helper.mjs';
 import { AJV_SKIP } from './ajv-skip.mjs';
-import { INPUT, build, docArgs, firstHalf, mkWork, must, plan, readJson, secondHalf, sh } from './test-helper.mjs';
+import { buildMarksScenario, tmpDir } from './ledger-fixture.mjs';
 
-test('decide-ask-mode', { skip: AJV_SKIP }, () => {
-  const w = mkWork();
-  try {
-    firstHalf(w);
-    const fp = 'contentHash/v1:' + '0'.repeat(32);
-    const mk = (n) => ({ 版: '1', 候補: Array.from({ length: n }, (_, i) => ({ 識別: String(i).padStart(16, '0'), 番号: i + 1, 種類: 'つながりの案', 上流のキー: `U${i}`, 下流のキー: `D${i}`, 上流の指紋: fp, 下流の指紋: fp, 根拠: 'a:1 x' })) });
-    const run = (n, extra = []) => { fs.writeFileSync(path.join(w.tmp, '承認の候補.json'), JSON.stringify(mk(n))); return sh('decide-ask-mode.mjs', [w.tmp, ...extra]); };
-    assert.equal(run(0).status, 5);
-    assert.equal(JSON.parse(must(run(4)).stdout).聞き方, '4件まで');
-    assert.equal(JSON.parse(must(run(10)).stdout).聞き方, '5件から10件');
-    const big = JSON.parse(must(run(23)).stdout);
-    assert.equal(big.聞き方, '11件以上');
-    assert.deepEqual(big.質問の文の一覧.map((q) => q.組の番号), [1, 2, 3]);
-    assert.ok(big.質問の文の一覧[0].質問の文.includes('**候補-10**') && !big.質問の文の一覧[0].質問の文.includes('**候補-11**'));
-    const again = JSON.parse(must(run(23, ['--候補', '3,5'])).stdout);
-    assert.deepEqual(again.質問の文の一覧.map((q) => q.組の番号), [4]);
-    assert.equal(run(23, ['--候補', '99']).status, 2);
-    // 上流に無いの候補は、上流のキーを null にし、下流のキーに記載を置く。質問の文は、上流の記載を「なし」と書く
-    const text = readJson(path.join(w.tmp, '記載の一覧の下書き.json')).記載[0];
-    const noUp = { 版: '1', 候補: [{ 識別: '0'.repeat(16), 番号: 1, 種類: '上流に無い', 上流のキー: null, 下流のキー: text.キー, 上流の指紋: null, 下流の指紋: text.中身の指紋, 根拠: 'a:1 x' }] };
-    fs.writeFileSync(path.join(w.tmp, '承認の候補.json'), JSON.stringify(noUp));
-    const q = JSON.parse(must(sh('decide-ask-mode.mjs', [w.tmp])).stdout).質問の文の一覧[0].質問の文;
-    assert.ok(q.includes('- 上流の記載: なし') && q.includes(`- 下流の記載: ${text.キー} ${text.中身}`), q);
-  } finally { w.cleanup(); }
-});
+// 形の確かめは Ajv を使うので、.tools/ に Ajv 一式がそろわないときは、理由を出して飛ばす
+if (AJV_SKIP) {
+  console.log(`decide-ask-mode.test.mjs: 飛ばした(${AJV_SKIP})`);
+  process.exit(0);
+}
+const tmp = tmpDir('decide-ask-mode-');
+try {
+  // 件数と聞き方
+  const mode = [[0, 'なし'], [1, 'ユーザー確認'], [4, 'ユーザー確認'], [5, '番号付きの一覧'], [10, '番号付きの一覧'], [11, '組'], [60, '組']];
+  for (const [n, m] of mode) assert.equal(askModeOf(n), m, `${n} 件`);
+  const run = (work) => { const r = runScript('decide-ask-mode.mjs', [work]); assert.equal(r.status, 0, r.stderr); return JSON.parse(r.stdout); };
+  const make = (name, n, scenario = false) => {
+    const work = path.join(tmp, name);
+    fs.mkdirSync(work, { recursive: true });
+    let db;
+    if (scenario) {
+      db = buildMarksScenario(path.join(work, 'spec.db')).db;
+      db.exec('DELETE FROM pending');
+      db.exec("DELETE FROM req_basic_link WHERE origin = '承認'");
+      db.exec("DELETE FROM test_link WHERE origin = '承認'");
+    } else {
+      db = createLedger(path.join(work, 'spec.db'));
+      addRun(db, '{}');
+    }
+    for (let i = 1; i <= n; i++) db.prepare("INSERT INTO pending(kind, col, req, up_no, down_no, question, detail) VALUES('下流なしの案', '基本設計', ?, ?, NULL, ?, '{}')").run(i % 2 ? 'REQ-0001' : 'REQ-0002', `X-${i}`, `質問 ${i}`);
+    return { work, db };
+  };
+  for (const [n, m] of mode.slice(0, 5)) {
+    const { work, db } = make(`a${n}`, n);
+    db.close();
+    const out = run(work);
+    assert.equal(out.聞き方, m);
+    assert.equal(out.候補.length, n);
+    assert.equal(out.初回で多いか, 'いいえ');
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(work, '承認の候補の一覧.json'), 'utf8')), out, '一覧のファイルと標準出力が同じ');
+    if (n > 0) assert.deepEqual(out.候補.map((c) => c.候補の番号), Array.from({ length: n }, (_, i) => i + 1));
+    if (m === '番号付きの一覧') {
+      assert.match(out.質問の文, /承認 1,2 却下 3 今は決めない 4/);
+      assert.equal(out.質問の文.split('\n').length, n + 1, '見出しの行と、候補ごとの 1 行');
+      assert.match(out.質問の文, /\n1\. \[下流なしの案\] 質問 1\n/);
+    } else assert.equal(out.質問の文, undefined);
+  }
+  // 前の聞き方の答えの文は、候補の番号が変わるので、集め直すときに消す
+  const { work: wa, db: da } = make('stale', 1);
+  da.close();
+  fs.mkdirSync(path.join(wa, '答え'));
+  fs.writeFileSync(path.join(wa, '答え', '候補1.txt'), '承認する');
+  fs.writeFileSync(path.join(wa, '組の一覧.json'), '{}');
+  run(wa);
+  assert.ok(!fs.existsSync(path.join(wa, '答え')) && !fs.existsSync(path.join(wa, '組の一覧.json')));
+  // 候補の中身: 種類、機能、質問の文、元
+  const { work: w1, db: d1 } = make('b', 2, true);
+  d1.close();
+  const c1 = run(w1).候補[0];
+  assert.deepEqual([c1.種類, c1.機能, c1.質問の文, c1.元.表], ['下流なしの案', '貸出', '質問 1', 'pending']);
+  // 前の回がなく 51 件以上のとき「初回で多いか」が「はい」。50 件では、いいえ。前の回があるときは、51 件でも、いいえ
+  const { work: w50, db: d50 } = make('c50', 50); d50.close();
+  assert.equal(run(w50).初回で多いか, 'いいえ');
+  const { work: w51, db: d51 } = make('c51', 51);
+  d51.close();
+  assert.equal(run(w51).初回で多いか, 'はい', '回が 1 件(前の回がない)で、候補が 51 件');
+  const dbRun = openLedger(path.join(w51, 'spec.db'));
+  addRun(dbRun, '{}');
+  dbRun.close();
+  assert.equal(run(w51).初回で多いか, 'いいえ', '前の回があるとき');
+  // 今の回で「今は決めない」と答えた候補(detail に deferred)は、集めない
+  const { work: wd, db: dd } = make('d', 3);
+  dd.prepare("UPDATE pending SET detail = '{\"deferred\":true}' WHERE pending_id = 2").run();
+  dd.close();
+  assert.deepEqual(run(wd).候補.map((c) => c.質問の文), ['質問 1', '質問 3']);
+  // 承認したときの両端の指紋が今の中身と違う承認は、聞き直しの候補。使わずに、その分だけ聞き直す
+  const { db: ds } = buildMarksScenario(path.join(tmp, 's.db'));
+  ds.exec('DELETE FROM pending');
+  const stale = collectCandidates(ds);
+  const kinds = stale.map((c) => `${c.種類}|${c.元.表}|${c.元.上流}|${c.元.下流 ?? ''}`);
+  assert.deepEqual(kinds, ['聞き直し|req_basic_link|REQ-0007|BD-0005', '聞き直し|test_link|DD-00006|u12']);
+  assert.match(stale[0].質問の文, /承認したあとに記載が変わりました/);
+  assert.match(stale[0].質問の文, /BD-0005 の承認したときの文: 「残っていない」、今の文: 「BD-0005 の今の文」/);
+  // 「書かない」の承認で、承認したときの指紋が今と違うもの
+  ds.prepare("UPDATE no_downstream SET fp_at_approval = 'ちがう' WHERE no = 'REQ-0003'").run();
+  assert.ok(collectCandidates(ds).some((c) => c.元.表 === 'no_downstream' && c.元.上流 === 'REQ-0003' && /下流に書かない/.test(c.質問の文)));
+  ds.close();
+  assert.equal(runScript('decide-ask-mode.mjs', [path.join(tmp, 'ない')]).status, 1);
+  assert.equal(runScript('decide-ask-mode.mjs', []).status, 2);
+  console.log('decide-ask-mode.test.mjs: すべて合格');
+} finally {
+  fs.rmSync(tmp, { recursive: true, force: true });
+}

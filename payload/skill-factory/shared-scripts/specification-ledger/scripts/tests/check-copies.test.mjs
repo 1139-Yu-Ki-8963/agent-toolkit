@@ -13,8 +13,8 @@ import { fileURLToPath } from 'node:url';
 
 const source = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'check-copies.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-copies-'));
-const names = ['extract-entries', 'load-ledger-db', 'pair-changed'];
-const files = [...names.flatMap((n) => [`scripts/${n}.mjs`, `scripts/tests/${n}.test.mjs`]), ...['文書の読み方の設定', '台帳', 'つながり', '承認の記録'].map((n) => `references/${n}.schema.json`), 'references/つながり.つながり.json', 'references/文書の読み方の設定.つながり.json'];
+const names = ['ledger-db', 'parse-sources', 'decide-marks', 'render-ledger-html', 'dump-ledger-sql'];
+const files = [...names.flatMap((n) => [`scripts/${n}.mjs`, `scripts/tests/${n}.test.mjs`]), 'scripts/tests/ledger-fixture.mjs', 'assets/ledger-template.html'];
 const SKILL = 'payload/skills/.claude/skills/sample-skill';
 const put = (root, rel, text) => { const p = path.join(root, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); };
 // リポジトリ 1 つ分(.git、正本のフォルダ、check-copies.mjs の写し、スキル 1 本の写し)を、root の下に作る。環境変数は渡さず、リポジトリの中の check-copies.mjs を流す
@@ -57,10 +57,10 @@ try {
   assert.ok(viaLink.stdout.includes('本の写しは、すべて同じ'), 'リンクを通しても本体が動く: ' + viaLink.stdout);
 
   // 例 2: 写しの 1 つを 1 字だけ変えると、そのスキルとファイルを出して終了コード 1
-  put(moved, `${SKILL}/scripts/load-ledger-db.mjs`, '// scripts/load-ledger-db.mjs\n ');
+  put(moved, `${SKILL}/scripts/parse-sources.mjs`, '// scripts/parse-sources.mjs\n ');
   const r2 = runIn(path.join(moved, 'shared-scripts', 'specification-ledger'));
   assert.equal(r2.status, 1, '1 字違うとき');
-  assert.ok(r2.stdout.includes('sample-skill') && r2.stdout.includes('scripts/load-ledger-db.mjs'), r2.stdout);
+  assert.ok(r2.stdout.includes('sample-skill') && r2.stdout.includes('scripts/parse-sources.mjs'), r2.stdout);
 
   // 例 3: 対象のスキル.json に ~ で始まるパスか絶対パスがあると、終了コード 2 で、どの行かを標準エラーに出す
   for (const bad of ['~/example-home/payload/skills/.claude/skills/sample-skill', path.join(tmp, 'b', SKILL)]) {
@@ -108,6 +108,17 @@ try {
     assert.ok(outside.stderr.includes('SPEC_LEDGER_ROOT'), outside.stderr);
   }
 
+  // 項目「追加で写すファイル」があるスキルは、その一覧のファイルも確かめる。写しがないと 1、あって同じなら 0
+  const x = path.join(tmp, 'x');
+  const xCanon = makeRepo(x, [{ 名前: 'sample-skill', 正本: SKILL, 追加で写すファイル: ['references/形.schema.json'] }]);
+  put(xCanon, 'references/形.schema.json', '{}\n');
+  copySkill(x);
+  const noExtra = runIn(xCanon);
+  assert.equal(noExtra.status, 1, '追加で写すファイルの写しがないとき');
+  assert.ok(noExtra.stdout.includes('references/形.schema.json の写しがない'), noExtra.stdout);
+  put(x, `${SKILL}/references/形.schema.json`, '{}\n');
+  assert.equal(runIn(xCanon).status, 0, '追加で写すファイルの写しが同じとき');
+
   // 対象のスキル.json がないときは終了コード 2
   fs.rmSync(path.join(bCanon, '対象のスキル.json'));
   const missing = runIn(bCanon);
@@ -118,10 +129,12 @@ try {
   assert.deepEqual(real.map((s) => s.名前).sort(), ['generating-specification-ledger', 'reconciling-specification-layers']);
   const h = path.join(tmp, 'h');
   const hCanon = makeRepo(h, real);
-  for (const s of real) for (const f of files) put(h, `${s.正本}/${f}`, `// ${f}\n`);
+  for (const s of real) for (const f of s.追加で写すファイル ?? []) put(hCanon, f, `// ${f}\n`);
+  const filesOf = (s) => [...files, ...(s.追加で写すファイル ?? [])];
+  for (const s of real) for (const f of filesOf(s)) put(h, `${s.正本}/${f}`, `// ${f}\n`);
   assert.equal(runIn(hCanon).status, 0, '実際の 2 本の写しがすべて同じとき');
   for (const s of real) {
-    for (const f of files) {
+    for (const f of filesOf(s)) {
       put(h, `${s.正本}/${f}`, `// ${f}\n。`);
       const r = runIn(hCanon);
       assert.equal(r.status, 1, `${s.名前} の ${f} を 1 字変えたとき`);

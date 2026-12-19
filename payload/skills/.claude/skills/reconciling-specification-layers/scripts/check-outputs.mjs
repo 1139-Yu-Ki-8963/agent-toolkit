@@ -1,49 +1,74 @@
 #!/usr/bin/env node
-// 目的: 書いた結果のフォルダの 検査の結果.json と 検査の指摘.sarif.json を形のファイルで確かめ、件数、合否、SARIF の件数、指摘の識別が食い違わないかと、今の文書にある記載の指摘の引用が文書のその行にあるかを check-links.mjs で確かめ、検査の報告.html が外のファイルを読まない 1 ファイルかを確かめる
-// 引数: "<結果のフォルダ>"
-// 読むもの: 結果のフォルダの 検査の結果.json、検査の指摘.sarif.json、検査の報告.html、結果が指す仕様のトレーサビリティのフォルダの 文書の読み方の設定.json と設計の文書と、references/ の形のファイルとつながりの一覧
-// 書くもの: なし(引用の確かめのために、環境変数 TMPDIR の下に一時フォルダを作り、終わる前に消す)
-// 終了コード: 0 は合う。1 は外れ。2 は引数の誤り
+// 目的: 仕様管理のフォルダに書いた spec.db、spec.sql、仕様管理票.html、検査の指摘.sarif.json が決めた形に合うかを確かめる。4 つのファイルがあること、spec.sql が spec.db の .dump と同じ文字であること、仕様管理票.html が spec.db から作り直した中身と同じで、外のファイルへの参照を持たず、表の見出しが 8 列で、上の 1 行が「要確認 <件数> 件(仕様 <件数> 件)」の形で、欄の疎通の記号が ●、✕、空のどれかで空の欄は左の列に ✕ がある欄だけで、機能の行が要確認の多い順であること、検査の指摘.sarif.json が JSON として読め、SARIF 2.1.0 の形(references/検査の指摘.schema.json に合う。shape-guard.mjs 経由の check-shape.mjs と同じ確かめ(Ajv)で、必須の欄、型、空でないこと、決まった値の選択肢、閉じた形を確かめる)で、results のうち baselineState が absent でない件数が spec.db の今の回の検査の結果の抜けの件数とずれの件数の合計と一致し、spec.db から作り直した中身と同じであること
+// 引数: "<仕様管理のフォルダ>"
+// 読むもの: <仕様管理のフォルダ> の spec.db、spec.sql、仕様管理票.html、検査の指摘.sarif.json、../references/検査の指摘.schema.json、../.tools/node_modules(Ajv 一式)
+// 書くもの: 標準出力に JSON({"要確認の件数", "仕様の件数"})。外れたときは、標準エラーに「理由: 」(外れた箇所の一覧)と「ユーザーが次にすること: 」で始まる 2 行
+// 終了コード: 0 は決めた形に合う。1 は外れる箇所がある。2 は node:sqlite を使えない、または引数の誤り
 import fs from 'node:fs';
 import path from 'node:path';
-import os from 'node:os';
-import { run as runLinks } from './check-links.mjs';
-import { fail, readJson, shapeCheck, KINDS, SKILL_DIR } from './ledger-common.mjs';
+import { dumpLedgerSql } from './dump-ledger-sql.mjs';
+import { LedgerError, currentRunId, guard, isMain, requireSqlite } from './ledger-db.mjs';
+import { renderLedgerHtml, verifyLedgerHtml } from './render-ledger-html.mjs';
+import { evaluate, previousFindings, runJson } from './check-layers.mjs';
+import { dropCurrentView } from './read-current-entries.mjs';
+import { openSpecDb } from './check-inputs.mjs';
+import { buildSarif } from './write-results.mjs';
+import { checkShape } from './shape-guard.mjs';
 
-const [dir] = process.argv.slice(2);
-if (process.argv.length !== 3 || !dir) fail('引数が足りない', 'node scripts/check-outputs.mjs "<結果のフォルダ>" の形で実行する', 2);
-const names = ['検査の結果.json', '検査の指摘.sarif.json', '検査の報告.html'];
-for (const n of names) if (!fs.existsSync(path.join(dir, n))) fail(`結果のフォルダに ${n} がない`, '検査の結果を書く step からもう一度実行する');
-shapeCheck('検査の結果', path.join(dir, names[0]));
-shapeCheck('検査の指摘.sarif', path.join(dir, names[1]));
-const result = readJson(path.join(dir, names[0]));
-const sarif = readJson(path.join(dir, names[1]));
-const problems = [];
-const total = KINDS.reduce((n, k) => n + result.件数[k], 0);
-for (const k of KINDS) if (result.指摘.filter((f) => f.種類 === k).length !== result.件数[k]) problems.push(`件数の ${k} が指摘の一覧と合わない`);
-if ((total === 0) !== (result.合否 === '合格')) problems.push('合否が件数の合計と合わない');
-if (sarif.runs[0].results.length !== result.指摘.length) problems.push('SARIF の指摘の件数が検査の結果と合わない');
-// 種類が「変わったかもしれない見出し」の指摘は、見出しの道筋、古いキー、新しいキー、つながっていた相手のキーを持ち、古いキーと新しいキーが 1 件以上ある(形のファイルは、欄の有無を条件にした必須を持てないので、ここで確かめる)
-for (const f of result.指摘.filter((x) => x.種類 === '変わったかもしれない見出し')) {
-  if (typeof f.見出しの道筋 !== 'string' || !Array.isArray(f.古いキー) || !Array.isArray(f.新しいキー) || !Array.isArray(f.つながっていた相手のキー)) problems.push(`変わったかもしれない見出しの指摘 ${f.番号} が、見出しの道筋、古いキー、新しいキー、つながっていた相手のキーを持たない`);
-  else if (f.古いキー.length === 0 || f.新しいキー.length === 0) problems.push(`変わったかもしれない見出しの指摘 ${f.番号} の古いキーか新しいキーが 0 件である`);
+export function checkOutputs(dir) {
+  const errors = [];
+  const names = ['spec.db', 'spec.sql', '仕様管理票.html', '検査の指摘.sarif.json'];
+  const [dbFile, sqlFile, htmlFile, sarifFile] = names.map((n) => path.join(dir, n));
+  const missing = [dbFile, sqlFile, htmlFile, sarifFile].filter((f) => !fs.existsSync(f));
+  for (const f of missing) errors.push(`${f} がない`);
+  if (missing.length > 0) return { errors, 要確認: 0, 仕様: 0 };
+  let db;
+  try { db = openSpecDb(dbFile); } catch (e) { return { errors: [`${dbFile} を開けない(${e.reason ?? e.message})`], 要確認: 0, 仕様: 0 }; }
+  let needs = 0;
+  let total = 0;
+  try {
+    if (fs.readFileSync(sqlFile, 'utf8') !== dumpLedgerSql(db)) errors.push(`${sqlFile} が、${dbFile} の .dump の文字と違う`);
+    const runId = currentRunId(db);
+    const stored = runId === null ? {} : runJson(db, runId).検査の結果;
+    if (!stored) errors.push(`${dbFile} の今の回に、検査の結果がない`);
+    const r = evaluate(db);
+    const again = renderLedgerHtml(db).html;
+    const sarifAgain = `${JSON.stringify(buildSarif(r.findings, previousFindings(db, runId)), null, 2)}\n`;
+    dropCurrentView(db);
+    const html = fs.readFileSync(htmlFile, 'utf8');
+    const v = verifyLedgerHtml(html);
+    errors.push(...v.errors.map((m) => `${htmlFile}: ${m}`));
+    needs = v.要確認;
+    total = v.仕様;
+    if (again !== html) errors.push(`${htmlFile} が、${dbFile} から作り直した中身と違う`);
+    let sarif = null;
+    try { sarif = JSON.parse(fs.readFileSync(sarifFile, 'utf8')); } catch (e) { errors.push(`${sarifFile} を JSON として読めない(${String(e.message).split('\n')[0]})`); }
+    if (sarif !== null) {
+      // 書いた直後の形の確かめ。Ajv 一式が .tools/ にないときは、shape-guard.mjs が理由と次にすることを持つ誤りを投げて止まる
+      errors.push(...checkShape('検査の指摘', sarif).map((m) => `${sarifFile}${m}`));
+      const results = sarif?.runs?.[0]?.results;
+      const current = Array.isArray(results) ? results.filter((x) => x.baselineState !== 'absent') : results;
+      if (sarif.version !== '2.1.0' || !Array.isArray(results)) errors.push(`${sarifFile} が SARIF 2.1.0 の形(version と runs[0].results)でない`);
+      else {
+        if (stored && current.length !== stored.抜け + stored.ずれ) errors.push(`${sarifFile} の results の件数 ${current.length} が、検査の結果の抜け ${stored.抜け} 件とずれ ${stored.ずれ} 件の合計と違う(absent の結果を除いて数えた)`);
+        if (current.length !== r.findings.length) errors.push(`${sarifFile} の results の件数 ${current.length} が、spec.db から決め直した抜けとずれの合計 ${r.findings.length} 件と違う`);
+      }
+      if (fs.readFileSync(sarifFile, 'utf8') !== sarifAgain) errors.push(`${sarifFile} が、${dbFile} から作り直した中身と違う`);
+    }
+  } finally { db.close(); }
+  return { errors, 要確認: needs, 仕様: total };
 }
-// 同じ記載に 2 つ以上の指摘があると指紋が重なるので、指摘を区別するのは識別とする
-if (new Set(result.指摘.map((f) => f.識別)).size !== result.指摘.length) problems.push('識別が重なる指摘がある');
-const fps = new Set(result.指摘.map((f) => f.指紋));
-for (const r of sarif.runs[0].results) if (!fps.has(r.partialFingerprints['fileQuote/v1'])) problems.push('SARIF の指紋が検査の結果にない');
-// 今の文書にある記載の指摘は、引用が文書のその行にあるかを、つながりの一覧に沿って確かめる(消えた記載の指摘は、仕様のトレーサビリティの中身を引用にするので対象にしない)
-const config = readJson(path.join(result.仕様のトレーサビリティのフォルダ, '文書の読み方の設定.json'));
-const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-outputs-'));
-try {
-  const live = path.join(tmp, '今の文書にある指摘.json');
-  fs.writeFileSync(live, JSON.stringify({ 指摘: result.指摘.filter((f) => f.今の文書にある) }));
-  problems.push(...runLinks(path.join(SKILL_DIR, 'references', '検査の結果.つながり.json'), live, path.resolve(config.基準のフォルダ)).lines);
-} finally {
-  fs.rmSync(tmp, { recursive: true, force: true });
+
+function main() {
+  requireSqlite();
+  const args = process.argv.slice(2);
+  if (args.length !== 1) {
+    console.error('理由: 書いたファイルを確かめるスクリプトの引数が、"<仕様管理のフォルダ>" の 1 つでない');
+    console.error('ユーザーが次にすること: node "<SKILL.md があるフォルダ>/scripts/check-outputs.mjs" "<仕様管理のフォルダ>" の形で、もう一度実行する');
+    process.exit(2);
+  }
+  const r = checkOutputs(args[0]);
+  if (r.errors.length > 0) throw new LedgerError(1, `書いたファイルが決めた形に合わない(${r.errors.join('、')})`, '外れた箇所が指すファイルを確かめ、疎通、抜け、ずれを決める step から、もう一度実行する');
+  console.log(JSON.stringify({ 要確認の件数: r.要確認, 仕様の件数: r.仕様 }));
 }
-const html = fs.readFileSync(path.join(dir, names[2]), 'utf8');
-if (!html.includes(result.合否)) problems.push('検査の報告.html に合否がない');
-// 外のファイルを読む指定(src、link、url()、http の参照)を持たない
-if (/<script[^>]*\ssrc=|<link\b|url\(|(?:src|href)=["']https?:/i.test(html)) problems.push('検査の報告.html が外のファイルを読む');
-if (problems.length) fail(`書いた結果が食い違う(${problems.join(' / ')})`, '検査の結果を書く step からもう一度実行する');
+if (isMain(import.meta.url)) guard(main);

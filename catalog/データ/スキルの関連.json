@@ -1372,14 +1372,14 @@
   {
    "id": "R-115",
    "from": "generating-specification-ledger",
-   "output": "仕様のトレーサビリティのフォルダ",
+   "output": "仕様管理のフォルダ",
    "to": "reconciling-specification-layers",
-   "input": "仕様のトレーサビリティのフォルダ",
+   "input": "仕様管理のフォルダ",
    "path": null,
    "kind": "受け渡し",
    "required": false,
    "oneOf": null,
-   "evidence": "reconciling-specification-layers/SKILL.md:22 「仕様のトレーサビリティのフォルダ | ユーザーのチャット入力 | 任意 | 依頼の文面 | 既定の値を使う(値: 作業のフォルダの下の 仕様のトレーサビリティ/ のいちばん新しい日時のフォルダ、step 2-1)」"
+   "evidence": "reconciling-specification-layers/SKILL.md:22 「仕様管理のフォルダ | ユーザーのチャット入力 | 任意 | 依頼の文面 | 既定の値を使う(値: <作業フォルダ>/仕様管理/、step 2-1)」"
   }
  ]
 }

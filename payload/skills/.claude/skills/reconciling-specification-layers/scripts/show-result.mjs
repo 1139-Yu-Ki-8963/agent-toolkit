@@ -1,28 +1,29 @@
 #!/usr/bin/env node
-// 目的: 書いた結果のフォルダから、成果物の表示「検査の結果の表示」を、assets/手順の進め方/検査の結果の表示.md の型の 14 行(孤立、下流に無い、上流に無い、ずれ、変わったかもしれない、変わったかもしれない見出しの件数を含む)で標準出力に出す
-// 引数: "<結果のフォルダ>" "<作業のフォルダ>"
-// 読むもの: 結果のフォルダの 検査の結果.json
-// 書くもの: なし(標準出力に表示を出す)
-// 終了コード: 0 は出した。1 は検査の結果.json を読めない。2 は引数の誤り
-import path from 'node:path';
-import { fail, readJson, KINDS } from './ledger-common.mjs';
+// 目的: 「検査の結果」のチャットへの表示の行を、標準出力に出す。太字の見出し「仕様管理票を検査しました」(完了の 1 行)と、書いた 4 つのファイル(spec.db、spec.sql、仕様管理票.html、検査の指摘.sarif.json)のパス、要確認の件数、仕様の件数の行を持つ。書く前の中身と同じだったファイルは、パスの後ろに「(変更なし)」を添える
+// 引数: "<仕様管理のフォルダ>" <要確認の件数> <仕様の件数> [<変更なしのパス> ...]
+// 読むもの: なし
+// 書くもの: 標準出力に 7 行(1 行目は太字の見出し)。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 終了コード: 0 は表示を出した。2 は引数の誤り(件数が 0 以上の整数でない)
+import { guard, isMain } from './ledger-db.mjs';
 
-const [dir, work] = process.argv.slice(2);
-if (process.argv.length !== 4 || !dir || !work) fail('引数が足りない', 'node scripts/show-result.mjs "<結果のフォルダ>" "<作業のフォルダ>" の形で実行する', 2);
-const r = readJson(path.join(dir, '検査の結果.json'));
-// スキルが決めたパスは、作業のフォルダからの相対パスで書く
-const rel = (p) => path.relative(path.resolve(work), path.resolve(p)).split(path.sep).join('/');
-const n = (k) => r.指摘.filter((f) => f.前の回と比べた状態 === k).length;
-const tally = (k) => r.工程の間のつながりの表.filter((x) => x.届いた先 === k).length;
-const lines = [
-  '**仕様のトレーサビリティの検査の結果**',
-  `- 合否: ${r.合否}`,
-  ...KINDS.map((k) => `- ${k}: ${r.件数[k]} 件`),
-  `- 影響の範囲: ずれた記載と、変わったかもしれない記載と見出しの古いキー ${r.影響の範囲.length} 件から、下流の記載 ${new Set(r.影響の範囲.flatMap((x) => x.下流のキー)).size} 件`,
-  `- 承認済みの下流なし: ${r.承認済みの下流なし.length} 件`,
-  `- 承認済みの上流なし: ${r.承認済みの上流なし.length} 件`,
-  `- 要件の到達: 詳細設計まで ${tally('詳細設計まで')} 件、基本設計まで ${tally('基本設計まで')} 件、届いていない ${tally('届いていない')} 件`,
-  `- 前の回との違い: 新しく出た ${n('新しく出た')} 件、変わらない ${n('変わらない')} 件、変わった ${n('変わった')} 件、なくなった ${r.前の回との違い.なくなった指紋.length} 件`,
-  `- 検査の報告: ${rel(path.join(dir, '検査の報告.html'))}`,
-];
-process.stdout.write(lines.join('\n') + '\n');
+const NAMES = ['spec.db', 'spec.sql', '仕様管理票.html', '検査の指摘.sarif.json'];
+export function resultLines(dir, needs, total, unchanged = []) {
+  // 末尾の区切りを除き、Windows の区切り(\)を / にそろえて、表示のパスの区切りを / にする
+  const base = String(dir).replace(/[\\/]+$/, '').split('\\').join('/');
+  // 変更なしのパスも同じ区切りにそろえて、フォルダのパスと文字で比べられるようにする
+  const same = unchanged.map((p) => String(p).split('\\').join('/'));
+  // 変更なしのパスの一覧にこのファイルがあるときだけ、パスの後ろに「(変更なし)」を添える
+  const mark = (name) => (same.some((p) => p === `${base}/${name}` || p.endsWith(`/${name}`)) ? '(変更なし)' : '');
+  return ['**仕様管理票を検査しました**', ...NAMES.map((n) => `- ${n}: ${base}/${n}${mark(n)}`), `- 要確認の件数: ${needs} 件`, `- 仕様の件数: ${total} 件`];
+}
+
+function main() {
+  const [dir, needs, total, ...unchanged] = process.argv.slice(2);
+  if (!dir || !/^[0-9]+$/.test(needs ?? '') || !/^[0-9]+$/.test(total ?? '')) {
+    console.error('理由: 表示を出すスクリプトの引数が、"<仕様管理のフォルダ>" と 0 以上の整数 2 つ(要確認の件数、仕様の件数)で始まる形でない');
+    console.error('ユーザーが次にすること: node "<SKILL.md があるフォルダ>/scripts/show-result.mjs" "<仕様管理のフォルダ>" <要確認の件数> <仕様の件数> [<変更なしのパス> ...] の形で、もう一度実行する');
+    process.exit(2);
+  }
+  console.log(resultLines(dir, Number(needs), Number(total), unchanged).join('\n'));
+}
+if (isMain(import.meta.url)) guard(main);

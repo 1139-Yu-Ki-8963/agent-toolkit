@@ -1,0 +1,93 @@
+#!/usr/bin/env node
+// 目的: render-ledger-html.mjs が、表の見出し 8 列と、機能の行(要確認の多い順)と、上の 1 行「要確認 <件数> 件(仕様 <件数> 件)」を HTML に直接書き、外のファイルへの参照を持たず、表の外の文が題と上の 1 行と「探す」だけで、モーダルの中身(つながった記載、承認したときの中身と今の中身、読めなかった資料の理由、上流につながらない記載)を HTML の中に持つことを確かめる
+// 引数: なし
+// 読むもの: ../render-ledger-html.mjs、../../assets/ledger-template.html
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { COLS } from '../decide-marks.mjs';
+import { renderLedgerHtml, verifyLedgerHtml } from '../render-ledger-html.mjs';
+import { fingerprint } from '../ledger-db.mjs';
+import { buildMarksScenario, tmpDir } from './ledger-fixture.mjs';
+
+const tmp = tmpDir('render-ledger-html-');
+try {
+  const { db } = buildMarksScenario(path.join(tmp, 'a.db'));
+  // 承認したときの中身と今の中身(REQ-0007 の基本設計)を出せるよう、承認と、承認した回の文を持たせる
+  const old = '承認したときの BD-0005 の文';
+  db.prepare("INSERT INTO approval(approval_id, kind, approved_by, approved_at, answer_text, content_hash) VALUES(1, 'つながり', '鈴木', '2026-12-01', '承認', 'h')").run();
+  db.prepare("UPDATE req_basic_link SET approval_id = 1, bd_fp = ? WHERE req = 'REQ-0007'").run(fingerprint(old));
+  db.prepare("INSERT INTO run(ran_at, reading_config) VALUES('2026-12-01', '{}')").run();
+  db.prepare("INSERT INTO entry_version(spec_no, run_id, doc, line, heading, text, fp) VALUES('BD-0005', 2, 'docs/b.md', 1, '見出し', ?, ?)").run(old, fingerprint(old));
+  // script を閉じる文字の並びを持つ文があっても、HTML の中の JSON が壊れない
+  db.prepare("UPDATE requirement SET text = '危ない </script><b>文' WHERE spec_no = 'REQ-0001'").run();
+  const r = renderLedgerHtml(db, { css: ':root{--so-fg:#000}', themeJs: '/* so-theme */' });
+  const html = r.html;
+  assert.deepEqual([r.要確認, r.仕様], [9, 12]);
+  // 上の 1 行と題
+  assert.ok(html.includes('<p class="so-sub" id="meta">要確認 9 件(仕様 12 件)</p>'));
+  // 受入条件 2: 表の見出しが 8 列
+  const table = /<table id="main"[^>]*>(.*?)<\/table>/s.exec(html)[1];
+  const head = /<tr>(.*?)<\/tr>/s.exec(table)[1];
+  assert.deepEqual([...head.matchAll(/<th[^>]*>(?:<span>)?([^<]+)/g)].map((m) => m[1]), ['番号', '機能 / 仕様', ...COLS]);
+  // 受入条件 10: 機能の行は、要確認の多い順
+  const groups = [...table.matchAll(/<tr class="g"[^>]*><td><\/td><td>([^<]*)<\/td>(.*?)<\/tr>/gs)].map((m) => [m[1], [...m[2].matchAll(/<td class="m (ng|ok)">(✕|●)<\/td>/g)].map((x) => x[2])]);
+  assert.deepEqual(groups.map((g) => g[0]), ['貸出 要確認 8 件', '返却 要確認 1 件']);
+  assert.ok(groups.every((g) => g[1].length === 6));
+  assert.deepEqual(groups[1][1], ['✕', '✕', '✕', '✕', '✕', '✕'].map((x, i) => (i === 0 || i === 5 ? '✕' : '●')).map((x, i) => x), '返却: REQ-0002 の基本設計と総合テストが ✕、REQ-0003 は ●');
+  // 受入条件 7: 外のファイルへの参照がない(<script src>、<link>、<img>、@import、url()、http)
+  assert.ok(!/<script[^>]*\ssrc=|<link\s|<img\s|@import|url\(|https?:\/\//.test(html), '外のファイルへの参照');
+  // 受入条件 8: 表と script と style と dialog を除いた画面の文が、題と上の 1 行だけで、検索欄の「探す」を持つ
+  const visible = html.replace(/<style>.*?<\/style>/gs, '').replace(/<script[^>]*>.*?<\/script>/gs, '').replace(/<table.*?<\/table>/gs, '').replace(/<dialog.*?<\/dialog>/gs, '').replace(/<title>.*?<\/title>/s, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  assert.equal(visible, '仕様管理票 要確認 9 件(仕様 12 件)');
+  assert.ok(html.includes('placeholder="探す"'));
+  assert.ok(html.includes('/* so-theme */') && html.includes('--so-fg:#000'), '共通の CSS と切り替えの JS を入れる');
+  // JSON は壊れず、script を閉じる文字の並びを持たない
+  const json = /<script id="ledger-data" type="application\/json">(.*?)<\/script>/s.exec(html)[1];
+  const data = JSON.parse(json);
+  assert.ok(!json.includes('</script>'));
+  assert.equal(data.rows.find((x) => x[0] === 'REQ-0001')[2], '危ない </script><b>文');
+  assert.equal(data.rows.length, 12);
+  assert.deepEqual(data.rows.find((x) => x[0] === 'REQ-0007')[4], [3, 1, 1, 1, 1, 1]);
+  // モーダルの中身: ✕ の欄は、承認したときの中身と今の中身と、承認した日と人を持つ
+  const cell = data.detail['REQ-0007'].基本設計[0];
+  assert.equal(cell[0], 'BD-0005');
+  assert.ok(cell[2].includes('BD-0005 の今の文') && cell[2].includes(old) && cell[2].includes('2026-12-01') && cell[2].includes('鈴木'), cell[2]);
+  // 何が無いか
+  assert.ok(data.detail['REQ-0004'].詳細設計[0][2].includes('下流の詳細設計がない'));
+  assert.ok(data.detail['REQ-0002'].基本設計[0][2].includes('下流の基本設計がない'));
+  assert.ok(data.detail['REQ-0002'].コード[0][2].includes('たどれない'));
+  assert.ok(data.detail['REQ-0003'].基本設計[0][2].includes('書かないと承認済み'));
+  assert.ok(data.detail['REQ-0008'].基本設計.some((x) => x[2].includes('問い合わせ中')));
+  assert.ok(data.detail['REQ-0009'].基本設計[0][2].includes('文書から消えた'));
+  // 列の見出しのモーダル: 読めなかった資料の件数と理由、上流につながらない記載
+  assert.deepEqual(data.files.基本設計.find((x) => x[1] === '読めなかった'), ['docs/基本設計/画面一覧.docx', '読めなかった', '.docx は読めない']);
+  assert.deepEqual(data.unlinked.コード, [['src/b.ts', 1]]);
+  assert.ok(data.unlinked.基本設計.every((x) => x.length === 3));
+  assert.ok(data.unlinked.単体テスト.length === 0);
+  // 書いた HTML の確かめ: 合うときは外れが 0 件で、決まりから外れた HTML は、外れを挙げる
+  const v = verifyLedgerHtml(html);
+  assert.deepEqual(v.errors, []);
+  assert.deepEqual([v.要確認, v.仕様], [9, 12]);
+  const errsOf = (h) => verifyLedgerHtml(h).errors.join('、');
+  assert.match(errsOf(html.replace('要確認 9 件(仕様 12 件)</p>', '要確認 8 件(仕様 12 件)</p>')), /件数/);
+  assert.match(errsOf(html.replace('placeholder="探す"', 'placeholder="x"')), /探す/);
+  assert.match(errsOf(html.replace('<head>', '<head><link rel="stylesheet" href="a.css">')), /外のファイル/);
+  assert.match(errsOf(html.replace('<h1>仕様管理票</h1>', '<h1>仕様管理票</h1><p>余計な文</p>')), /表の外の文/);
+  assert.match(errsOf(html.replace('貸出 要確認 8 件', '貸出 要確認 0 件')), /要確認/);
+  assert.match(errsOf(html.replace('<th class="m" data-open="files:コード"><span>コード</span></th>', '')), /8 列/);
+  assert.match(errsOf(html.replace(/"ledger-data" type="application\/json">/, '"ledger-data" type="application/json">{"rows":[],')), /JSON|モーダル/);
+  // 同じ DB なら、同じ HTML
+  assert.equal(renderLedgerHtml(db, { css: ':root{--so-fg:#000}', themeJs: '/* so-theme */' }).html, html);
+  // 要件側の文だけが承認のあとに変わったとき、基本設計の行に、承認したときの要件の中身と今の中身が出る
+  const reqOld = db.prepare("SELECT v.text AS text FROM req_basic_link l JOIN entry_version v ON v.spec_no = l.req AND v.fp = l.req_fp WHERE l.req = 'REQ-0001'").get().text;
+  db.prepare("UPDATE requirement SET text = '要件だけ変えた文', fp = ? WHERE spec_no = 'REQ-0001'").run(fingerprint('要件だけ変えた文'));
+  const drifted = renderLedgerHtml(db, { css: ':root{--so-fg:#000}', themeJs: '/* so-theme */' }).html;
+  assert.ok(drifted.includes(`(上流 REQ-0001 が承認のあとに変わった。承認したときの中身: ${reqOld}。今の中身: 要件だけ変えた文)`));
+  db.close();
+  console.log('render-ledger-html.test.mjs: すべて合格');
+} finally {
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
