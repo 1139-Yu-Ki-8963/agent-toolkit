@@ -1,0 +1,88 @@
+#!/usr/bin/env node
+// 目的: build-result.mjs が、保存した生の結果の見本から、違反と要確認を別の kind と番号で持つ SARIF 形の結果を、同じ入力から同じ中身で作り、形のファイルに合うかを確かめる
+// 引数: なし
+// 読むもの: ./raw-sample/raw-sample.json、../build-result.mjs、../check-shape.mjs、../../references/アクセシビリティの検査結果.schema.json
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { build, fingerprintFile, successCriteria, targetText } from '../build-result.mjs';
+import { AJV_SKIP } from './ajv-skip.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const raw = JSON.parse(fs.readFileSync(path.join(here, 'raw-sample', 'raw-sample.json'), 'utf8'));
+const inputs = { 検査したタグ: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] };
+
+test('達成基準は、wcag412 を 4.1.2、wcag1410 を 1.4.10 に直し、版と等級のタグを除く', () => {
+  assert.deepEqual(successCriteria(['wcag2a', 'wcag412', 'wcag1410', 'wcag21aa', 'best-practice']), ['4.1.2', '1.4.10']);
+});
+
+test('http(s) の画面の指紋の「ファイル」は、ポートを除いたパスと問い合わせになり、file:// はそのまま使う', () => {
+  assert.equal(fingerprintFile('http://localhost:3000/orders?x=1#top'), '/orders?x=1');
+  assert.equal(fingerprintFile('file:///tmp/a.html'), 'file:///tmp/a.html');
+});
+
+test('iframe をまたぐ対象は、 >> でつなぐ', () => {
+  assert.equal(targetText([['iframe', '#a'], 'button']), 'iframe >> #a >> button');
+});
+
+test('見本から、違反 6 件と要確認 1 件と開けなかった画面 1 件を持ち、違反は V001 から、要確認は R001 から並ぶ', () => {
+  const run = build(inputs, raw).runs[0];
+  assert.deepEqual(run.properties.件数, { 違反: 6, 要確認: 1, 開けなかった画面: 1 });
+  assert.deepEqual(run.results.map((r) => r.properties.number), ['V001', 'V002', 'V003', 'V004', 'V005', 'V006', 'R001']);
+  assert.deepEqual(run.results.map((r) => r.kind), ['fail', 'fail', 'fail', 'fail', 'fail', 'fail', 'review']);
+  assert.equal(run.results[0].level, 'error');
+  assert.equal(run.results.at(-1).level, 'note');
+  assert.equal(run.properties.画面[1].開けた, false);
+  assert.equal(run.properties.画面[1].理由, 'HTTP 404');
+});
+
+test('同じ入力から、同じ中身の結果と、同じ指紋を作る。同じ要素を 2 つの規則が指すときは、指紋が同じで規則が違う', () => {
+  const a = JSON.stringify(build(inputs, raw));
+  const b = JSON.stringify(build(inputs, JSON.parse(JSON.stringify(raw))));
+  assert.equal(a, b);
+  const keys = build(inputs, raw).runs[0].results.map((r) => r.partialFingerprints['fileQuote/v1'] + r.ruleId);
+  assert.equal(new Set(keys).size, keys.length);
+});
+
+test('標準のスクリプトとして、一時フォルダの result.json を書き、形のファイルに合う', { skip: AJV_SKIP }, () => {
+  const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'build-result-'));
+  try {
+    fs.writeFileSync(path.join(tmp, 'inputs.json'), JSON.stringify(inputs));
+    fs.copyFileSync(path.join(here, 'raw-sample', 'raw-sample.json'), path.join(tmp, 'raw.json'));
+    const r = spawnSync(process.execPath, [path.join(here, '..', 'build-result.mjs'), '--tmp', tmp], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    const c = spawnSync(process.execPath, [path.join(here, '..', 'check-shape.mjs'), path.join(here, '..', '..', 'references', 'アクセシビリティの検査結果.schema.json'), path.join(tmp, 'result.json')], { encoding: 'utf8' });
+    assert.equal(c.status, 0, c.stderr);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('形に外れた結果(違反の kind が fail でも review でもない)は、check-shape.mjs が終了コード 1 にする', { skip: AJV_SKIP }, () => {
+  const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'build-result-bad-'));
+  try {
+    const bad = build(inputs, raw);
+    bad.runs[0].results[0].kind = 'pass';
+    fs.writeFileSync(path.join(tmp, 'result.json'), JSON.stringify(bad));
+    const c = spawnSync(process.execPath, [path.join(here, '..', 'check-shape.mjs'), path.join(here, '..', '..', 'references', 'アクセシビリティの検査結果.schema.json'), path.join(tmp, 'result.json')], { encoding: 'utf8' });
+    assert.equal(c.status, 1);
+    assert.match(c.stderr, /kind/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('引数がないときと、inputs.json がないときは、終了コード 2 と「理由: 」で止まる', () => {
+  const noArg = spawnSync(process.execPath, [path.join(here, '..', 'build-result.mjs')], { encoding: 'utf8' });
+  assert.equal(noArg.status, 2);
+  assert.match(noArg.stderr, /理由: /);
+  const noFile = spawnSync(process.execPath, [path.join(here, '..', 'build-result.mjs'), '--tmp', path.join(os.tmpdir(), 'axe-core-ない')], { encoding: 'utf8' });
+  assert.equal(noFile.status, 2);
+  assert.match(noFile.stderr, /ユーザーが次にすること: /);
+});

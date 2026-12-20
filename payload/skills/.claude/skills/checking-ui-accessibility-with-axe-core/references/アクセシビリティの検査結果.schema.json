@@ -1,0 +1,180 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "アクセシビリティの検査結果.json の形。SARIF 2.1.0 の使う部分を閉じた形で書いたもの",
+  "description": "画面に axe-core を実行した結果。build-result.mjs が書き、write-outputs.mjs が HTML にし、画面の直しと書き戻しのスキルが読む。違反 1 件は runs[0].results の 1 要素で、kind が fail。要確認 1 件も同じ形の 1 要素で、kind が review。ruleId が axe-core の規則の id、message.text が規則の短い説明(日本語)、level が重さ(違反の critical と serious は error、moderate と minor は warning、要確認は note)、locations[0].physicalLocation.artifactLocation.uri が画面の URL、locations[0].logicalLocations[0].fullyQualifiedName が要素の対象(CSS セレクタ。iframe と shadow DOM をまたぐときは ' >> ' でつなぐ)。規則の説明と helpUri と WCAG のタグは、同じ文を 2 か所に持たないため、runs[0].tool.driver.rules の 1 件にだけ持ち、結果は ruleId で指す。partialFingerprints の fileQuote/v1 は、fingerprint.mjs の fileQuote(<画面の URL か、http(s) のときはパスと問い合わせ>, <対象 + 空白 + 要素の html>) の値で、規則の番号は入れない。内容を決まった形にそろえた番号は partialFingerprints、人が読む通し番号は properties.number(違反は V001 から、要確認は R001 から)。runs[0].properties の 画面 は、開けなかった画面も持つ(開けなかった画面は 理由 を持つ)。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "version", "runs"],
+  "properties": {
+    "$schema": { "const": "https://json.schemastore.org/sarif-2.1.0.json" },
+    "version": { "const": "2.1.0" },
+    "runs": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tool", "results", "properties"],
+        "properties": {
+          "tool": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["driver"],
+            "properties": {
+              "driver": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["name", "version", "rules"],
+                "properties": {
+                  "name": { "const": "axe-core" },
+                  "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+                  "rules": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["id", "shortDescription", "fullDescription", "helpUri", "properties"],
+                      "properties": {
+                        "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+                        "shortDescription": { "$ref": "#/definitions/text" },
+                        "fullDescription": { "$ref": "#/definitions/text" },
+                        "helpUri": { "type": "string", "pattern": "^https://" },
+                        "properties": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": ["tags"],
+                          "properties": {
+                            "tags": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["ruleId", "kind", "level", "message", "locations", "partialFingerprints", "properties"],
+              "properties": {
+                "ruleId": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+                "kind": { "enum": ["fail", "review"] },
+                "level": { "enum": ["error", "warning", "note"] },
+                "message": { "$ref": "#/definitions/text" },
+                "locations": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 1,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["physicalLocation", "logicalLocations"],
+                    "properties": {
+                      "physicalLocation": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["artifactLocation"],
+                        "properties": {
+                          "artifactLocation": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["uri"],
+                            "properties": { "uri": { "type": "string", "minLength": 1 } }
+                          }
+                        }
+                      },
+                      "logicalLocations": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 1,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": ["fullyQualifiedName", "kind"],
+                          "properties": {
+                            "fullyQualifiedName": { "type": "string", "minLength": 1 },
+                            "kind": { "const": "element" }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "partialFingerprints": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["fileQuote/v1"],
+                  "properties": { "fileQuote/v1": { "type": "string", "pattern": "^fileQuote/v1:[0-9a-f]{32}$" } }
+                },
+                "properties": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["number", "画面", "impact", "達成基準", "html", "概要"],
+                  "properties": {
+                    "number": { "type": "string", "pattern": "^[VR][0-9]{3,}$" },
+                    "画面": { "type": "string", "pattern": "^S[0-9]+$" },
+                    "impact": { "enum": ["critical", "serious", "moderate", "minor", null] },
+                    "達成基準": { "type": "array", "items": { "type": "string", "pattern": "^[1-4]\\.[0-9]+\\.[0-9]+$" } },
+                    "html": { "type": "string", "minLength": 1 },
+                    "概要": { "type": ["string", "null"], "minLength": 1 }
+                  }
+                }
+              }
+            }
+          },
+          "properties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["検査したタグ", "画面", "件数"],
+            "properties": {
+              "検査したタグ": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+              "画面": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["id", "url", "開けた", "理由", "ページの題名", "最終のURL", "実行した規則の数", "違反の数", "要確認の数"],
+                  "properties": {
+                    "id": { "type": "string", "pattern": "^S[0-9]+$" },
+                    "url": { "type": "string", "minLength": 1 },
+                    "開けた": { "type": "boolean" },
+                    "理由": { "type": ["string", "null"], "minLength": 1 },
+                    "ページの題名": { "type": ["string", "null"], "minLength": 1 },
+                    "最終のURL": { "type": ["string", "null"], "minLength": 1 },
+                    "実行した規則の数": { "type": "integer", "minimum": 0 },
+                    "違反の数": { "type": "integer", "minimum": 0 },
+                    "要確認の数": { "type": "integer", "minimum": 0 }
+                  }
+                }
+              },
+              "件数": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["違反", "要確認", "開けなかった画面"],
+                "properties": {
+                  "違反": { "type": "integer", "minimum": 0 },
+                  "要確認": { "type": "integer", "minimum": 0 },
+                  "開けなかった画面": { "type": "integer", "minimum": 0 }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "text": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text"],
+      "properties": { "text": { "type": "string", "minLength": 1 } }
+    }
+  }
+}

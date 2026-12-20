@@ -1,0 +1,293 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "書き戻しの案.json の形",
+  "description": "make-plan.mjs が、仕分け結果と判断の結果から作る、ユーザーに見せる案。案の識別は、単位と種類から作り、中身が変わっても同じになる。内容のハッシュは、案の中身(決定の記録に書く規則か、消す規則)の sha256 で、承認が今の中身に当たるかを決める。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "作った日時",
+    "案"
+  ],
+  "properties": {
+    "作った日時": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$"
+    },
+    "案": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "識別",
+          "番号",
+          "単位",
+          "種類",
+          "規則の番号",
+          "写し先",
+          "移す先",
+          "決定の記録に書く規則",
+          "消す規則",
+          "根拠",
+          "内容のハッシュ"
+        ],
+        "properties": {
+          "識別": {
+            "type": "string",
+            "pattern": "^plan-[0-9a-f]{16}$"
+          },
+          "番号": {
+            "type": "string",
+            "pattern": "^P[0-9]{3,}$"
+          },
+          "単位": {
+            "type": "string",
+            "minLength": 1
+          },
+          "種類": {
+            "enum": [
+              "規則の追加",
+              "規則の強化",
+              "機械へ移す",
+              "剪定"
+            ]
+          },
+          "規則の番号": {
+            "type": "string",
+            "minLength": 1
+          },
+          "写し先": {
+            "enum": [
+              "color",
+              "radius",
+              "spacing",
+              "font-size",
+              "inline-style",
+              "なし"
+            ]
+          },
+          "移す先": {
+            "enum": [
+              "lint",
+              "axe-core",
+              "vrt",
+              "なし"
+            ]
+          },
+          "決定の記録に書く規則": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "頭の語",
+                  "番号",
+                  "見出し",
+                  "規則の文",
+                  "出典",
+                  "重さ",
+                  "確かめる場所",
+                  "合格の例",
+                  "違反の例",
+                  "トークン",
+                  "番号の由来",
+                  "採らなかった決まり"
+                ],
+                "properties": {
+                  "頭の語": {
+                    "enum": [
+                      "Colors",
+                      "Typography",
+                      "Layout",
+                      "Elevation",
+                      "Shapes",
+                      "Motion",
+                      "Components",
+                      "Accessibility"
+                    ]
+                  },
+                  "番号": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "見出し": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^(?:Colors|Typography|Layout|Elevation|Shapes|Motion|Components|Accessibility)-[0-9]{2,}$"
+                  },
+                  "規則の文": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "出典": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "文書の id",
+                      "ファイル",
+                      "行",
+                      "文"
+                    ],
+                    "properties": {
+                      "文書の id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "pattern": "^S[0-9]+$"
+                      },
+                      "ファイル": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "minLength": 1
+                      },
+                      "行": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 1
+                      },
+                      "文": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  "重さ": {
+                    "enum": [
+                      "直す",
+                      "できれば直す"
+                    ]
+                  },
+                  "確かめる場所": {
+                    "enum": [
+                      "コード",
+                      "画面",
+                      "コードと画面"
+                    ]
+                  },
+                  "決まりの対象": {
+                    "type": "string",
+                    "pattern": "^.*$"
+                  },
+                  "合格の例": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "違反の例": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "例文の出どころ": {
+                    "enum": [
+                      "元の文から作った",
+                      "実行者が書いた"
+                    ]
+                  },
+                  "トークン": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^(?:(?:colors|rounded|spacing)(?:\\.[A-Za-z0-9_-]+)+|(?:typography|components)(?:\\.[A-Za-z0-9_-]+){2,})$"
+                    }
+                  },
+                  "番号の由来": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^(?:新規|既にある規則 [A-Za-z]+-[0-9]{2,}|部品の決定 D[0-9]+|画面の見た目の決定 D[0-9]+)$"
+                  },
+                  "採らなかった決まり": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "文書の id",
+                        "ファイル",
+                        "行",
+                        "文",
+                        "採らなかった理由"
+                      ],
+                      "properties": {
+                        "文書の id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "pattern": "^S[0-9]+$"
+                        },
+                        "ファイル": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1
+                        },
+                        "行": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 1
+                        },
+                        "文": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "採らなかった理由": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "消す規則": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "根拠": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "回数",
+              "箇所数",
+              "回の識別"
+            ],
+            "properties": {
+              "回数": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "箇所数": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "回の識別": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "minItems": 1
+              }
+            }
+          },
+          "内容のハッシュ": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    }
+  }
+}

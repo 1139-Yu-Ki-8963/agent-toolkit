@@ -104,6 +104,47 @@
         "検査のスクリプトを呼ぶ PostToolUse hook の登録"
       ]
     ],
+    "checking-ui-accessibility-with-axe-core": [
+      [
+        "ファイル",
+        "アクセシビリティの検査結果.json",
+        "画面ごとの、WCAG の A と AA の規則に当たる違反と要確認の一覧"
+      ],
+      [
+        "ファイル",
+        "アクセシビリティの検査結果.html",
+        "人が読む検査結果"
+      ]
+    ],
+    "reconciling-ui-screenshots": [
+      [
+        "ファイル",
+        "e2e/screens/<画面>/vrt/基準.json",
+        "基準の画像の記録と承認の記録"
+      ],
+      [
+        "ファイル",
+        "e2e/reports/見た目の差/結果.json",
+        "画面と幅と配色ごとの、比べた結果"
+      ],
+      [
+        "ファイル",
+        "e2e/reports/見た目の差/見た目の差のレポート.html",
+        "前の写真、今の写真、差の画像を並べた報告"
+      ]
+    ],
+    "managing-design-md-rules-from-review-findings": [
+      [
+        "ファイル",
+        "書き戻しの案.html",
+        "人が読む、書き戻しと剪定の案"
+      ],
+      [
+        "ファイル",
+        "DESIGN.mdの決定の記録.json",
+        "承認した案を書き戻した決定の記録"
+      ]
+    ],
     "checking-ui-against-design-md": [
       [
         "ファイル",

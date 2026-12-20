@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>画面の axe-core によるアクセシビリティの検査の案内</title>
+<style>:root{--fg:#1f1e1d;--sub:#55544f;--line:#e5e2da;--bg:#fff;--side:#faf9f5;--accent:#22548f}*{box-sizing:border-box}html,body{height:100%}body{margin:0;display:flex;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;font-size:14px;color:var(--fg);background:var(--bg)}#toc{flex:0 0 240px;border-right:1px solid var(--line);background:var(--side);padding:16px 12px;overflow:auto}#toc h1{font-size:15px;margin:0 0 4px}#toc p{font-size:12px;color:var(--sub);margin:0 0 12px}#toc button{display:block;width:100%;text-align:left;font:inherit;padding:8px 10px;margin:2px 0;border:0;border-radius:6px;background:transparent;cursor:pointer;color:var(--fg)}#toc button:hover{background:#efede6}#toc button.on{background:#e8f0fb;font-weight:600}main{flex:1;overflow:auto;padding:20px 24px;background:#eef0f3}.sec{display:none;background:#fff;border:1px solid #9aa1ab;border-radius:10px;padding:16px 20px}.sec.on{display:block}.sec>h2{margin:0 0 12px;font-size:18px}h3{font-size:15px;margin:18px 0 6px}ul{padding-left:20px}li{margin:4px 0;line-height:1.6}code{font-family:ui-monospace,Menlo,monospace;font-size:13px}pre{background:var(--side);border-radius:6px;padding:10px;overflow:auto;white-space:pre-wrap}.card{border-top:1px solid var(--line);padding:8px 0;margin:10px 0}.card h3{margin:6px 0}dl{display:grid;grid-template-columns:7em 1fr;gap:4px 12px;margin:6px 0}dt{color:var(--sub)}dd{margin:0}iframe.sample{width:100%;height:520px;border:0;border-radius:6px}#bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}#bar button{font:inherit;font-size:13px;padding:4px 10px;border:1px solid #c9c5bb;border-radius:6px;background:var(--side);cursor:pointer}#bar span{font-size:12px;color:var(--sub)}#wrap{overflow:auto;cursor:grab;border-radius:6px;height:calc(100vh - 120px)}#wrap.drag{cursor:grabbing;user-select:none}#map{padding:24px 24px 40px;display:inline-block;width:max-content}.row{display:flex;align-items:center}.kids{display:flex;flex-direction:column;margin-left:28px}.kids>.row{position:relative;padding:4px 0 4px 20px}.kids>.row:before{content:"";position:absolute;left:0;top:50%;width:20px;border-top:1.5px solid #b8b4aa}.kids>.row:after{content:"";position:absolute;left:0;top:0;bottom:0;border-left:1.5px solid #b8b4aa}.kids>.row:first-child:after{top:50%}.kids>.row:last-child:after{bottom:50%}.kids>.row:only-child:after{display:none}.n{border:1px solid #c9c5bb;border-radius:8px;padding:6px 10px;background:#fff;max-width:380px;line-height:1.45}.n.has{cursor:pointer}.n.has:hover{border-color:#6b6a65}.n .c{display:inline-block;width:16px;color:#8a867c;font-size:12px}.n .s{display:block;font-size:12px;color:var(--sub);margin-top:2px;font-weight:400}.t-skill{background:#1f1e1d;color:#fff;border-color:#1f1e1d;font-weight:600}.t-skill .s,.t-skill .c{color:#d8d5cc}.t-branch{background:#e6f4ea;border-color:#8cc29b;font-weight:600}.t-phase{background:#e8f0fb;border-color:#9fbbe0}.t-file{background:#f4f2ec;font-family:ui-monospace,Menlo,monospace;font-size:13px}.t-none{color:#8a867c;border-style:dashed}.lead{color:var(--sub);line-height:1.7;margin:0 0 12px}.scroll{overflow-x:auto}table.t{border-collapse:collapse;width:100%;margin:6px 0}table.t th,table.t td{border:0;border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;line-height:1.5}table.t th{background:var(--side);font-weight:600;white-space:nowrap}details{margin:8px 0}summary{cursor:pointer;color:var(--accent)}pre.copy{white-space:pre;font-size:12px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}.smp{display:flex;flex-direction:column;gap:6px;text-align:left;font:inherit;padding:12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}.smp:hover{border-color:var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.08)}.smp:disabled{cursor:default;opacity:.6}.smp .kind{align-self:flex-start;font-size:11px;font-weight:600;color:var(--accent);background:#e8f0fb;border-radius:4px;padding:1px 6px}.smp code{word-break:break-all}.smp .meta{font-size:12px;color:var(--sub)}#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:24px;z-index:10}#modal[hidden]{display:none}#modal .box{background:#fff;border-radius:10px;width:min(1100px,100%);height:min(88vh,900px);display:flex;flex-direction:column;overflow:hidden}.mhead{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line)}.mhead button{font:inherit;padding:4px 12px;border:1px solid #c9c5bb;border-radius:6px;background:var(--side);cursor:pointer}#mb{flex:1;overflow:auto}#mb iframe{width:100%;height:100%;border:0}#mb pre{margin:0;border:0;border-radius:0;min-height:100%}@media (max-width:720px){body{flex-direction:column}#toc{flex:none;border-right:0;border-bottom:1px solid var(--line)}main{padding:16px}}</style><style>:root {
+  --sv-bg: #F3F4F6;
+  --sv-surface: #FFFFFF;
+  --sv-bar: #F9FAFB;
+  --sv-fg: #1F2937;
+  --sv-sub: #4B5563;
+  --sv-none: #6B7280;
+  --sv-line: #D1D5DB;
+  --sv-th: #F3F4F6;
+  --sv-accent: #1D4ED8;
+  --sv-chat-bg: #111315;
+  --sv-bubble: #1E2126;
+  --sv-bubble-fg: #E8EAED;
+  --sv-bubble-line: #3A3F47;
+  --sv-bubble-th: #262A30;
+  --sv-secret-bg: #FEF3C7;
+  --sv-secret-fg: #78350F;
+}
+.sv-root { background: var(--sv-bg); color: var(--sv-fg); font-family: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif; font-size: 14px; line-height: 1.8; border: 1px solid var(--sv-line); border-radius: 8px; overflow: hidden; }
+.sv-root *, .sv-root *::before, .sv-root *::after { box-sizing: border-box; }
+.sv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 14px; background: var(--sv-bar); border-bottom: 1px solid var(--sv-line); color: var(--sv-sub); font-size: 13px; line-height: 1.5; }
+.sv-kicon { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 4px; border-radius: 4px; background: var(--sv-th); color: var(--sv-accent); font-family: ui-monospace, Menlo, monospace; font-size: 12px; font-weight: 700; }
+.sv-fname { font-family: ui-monospace, Menlo, monospace; color: var(--sv-fg); word-break: break-all; }
+.sv-tag { padding: 0 8px; border: 1px solid var(--sv-line); border-radius: 999px; background: var(--sv-surface); font-size: 12px; }
+.sv-extra, .sv-note { color: var(--sv-sub); font-size: 12px; }
+.sv-note { margin-left: auto; }
+.sv-toggle { display: inline-flex; margin-left: auto; gap: 0; }
+.sv-note + .sv-toggle { margin-left: 8px; }
+.sv-toggle button { min-height: 36px; padding: 0 14px; border: 1px solid var(--sv-line); background: var(--sv-surface); color: var(--sv-fg); font: inherit; font-size: 13px; cursor: pointer; }
+.sv-toggle button:first-child { border-radius: 6px 0 0 6px; }
+.sv-toggle button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
+.sv-toggle button[aria-pressed="true"] { background: var(--sv-accent); border-color: var(--sv-accent); color: #FFFFFF; }
+.sv-toggle button:focus-visible { outline: 2px solid var(--sv-accent); outline-offset: 2px; }
+.sv-body { max-width: 860px; margin: 0 auto; padding: 16px; }
+.sv-pane[hidden] { display: none; }
+.sv-doc { background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; padding: 20px 24px; font-size: 14px; line-height: 1.8; }
+.sv-doc h1 { font-size: 24px; line-height: 1.4; margin: 0 0 12px; }
+.sv-doc h2 { font-size: 18px; line-height: 1.5; margin: 24px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--sv-line); }
+.sv-doc h3 { font-size: 15px; line-height: 1.5; margin: 18px 0 8px; }
+.sv-doc h4 { font-size: 14px; margin: 14px 0 6px; }
+.sv-doc p { margin: 8px 0; }
+.sv-doc ul, .sv-doc ol { margin: 8px 0; padding-left: 24px; }
+.sv-doc hr { border: 0; border-top: 1px solid var(--sv-line); margin: 16px 0; }
+.sv-doc code, .sv-jcard code { font-family: ui-monospace, Menlo, monospace; font-size: 13px; background: var(--sv-th); padding: 1px 5px; border-radius: 4px; }
+.sv-code { margin: 10px 0; padding: 12px 14px; background: var(--sv-th); border: 1px solid var(--sv-line); border-radius: 6px; overflow-x: auto; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.6; white-space: pre; }
+.sv-code code { background: none; padding: 0; }
+.sv-tablewrap { overflow-x: auto; margin: 10px 0; }
+.sv-doc table, .sv-jtable table { border-collapse: collapse; width: 100%; font-size: 13px; line-height: 1.6; }
+.sv-doc th, .sv-doc td, .sv-jtable th, .sv-jtable td { border: 1px solid var(--sv-line); padding: 6px 10px; text-align: left; vertical-align: top; }
+.sv-doc th, .sv-jtable th { background: var(--sv-th); font-weight: 700; }
+.sv-front { margin: 0 0 16px; }
+.sv-front th { width: 140px; }
+.sv-jtable table { font-size: 12.5px; }
+.sv-raw { margin: 0; padding: 16px; background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; overflow-x: auto; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.6; white-space: pre; }
+.sv-jcard { background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; padding: 12px 16px; margin-bottom: 12px; }
+.sv-jcard .sv-jcard { margin: 10px 0 0; background: var(--sv-bar); }
+.sv-jhead { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.sv-k { color: var(--sv-accent); font-family: ui-monospace, Menlo, monospace; font-size: 13px; font-weight: 700; }
+.sv-count { color: var(--sv-sub); font-size: 12px; }
+.sv-kv { display: flex; gap: 14px; padding: 2px 0; }
+.sv-kv .sv-k { min-width: 120px; flex: none; }
+.sv-v { word-break: break-word; }
+.sv-none { color: var(--sv-none); }
+.sv-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sv-chip { padding: 0 10px; border: 1px solid var(--sv-line); border-radius: 999px; background: var(--sv-th); font-size: 13px; }
+.sv-tree { list-style: none; margin: 0; padding: 14px 16px; background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 2; }
+.sv-node { display: flex; align-items: center; gap: 8px; }
+.sv-ico { display: inline-flex; width: 16px; justify-content: center; color: var(--sv-sub); }
+.sv-dir { color: var(--sv-accent); font-weight: 700; }
+.sv-secret { padding: 0 8px; border-radius: 999px; background: var(--sv-secret-bg); color: var(--sv-secret-fg); font-family: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif; font-size: 12px; line-height: 1.6; }
+.sv-lines { background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; padding: 10px 0; overflow-x: auto; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.7; }
+.sv-line { display: flex; white-space: pre; }
+.sv-ln { flex: none; width: 48px; padding-right: 12px; text-align: right; color: var(--sv-none); user-select: none; }
+.sv-lt { padding-right: 16px; }
+.sv-k-chat { background: var(--sv-chat-bg); }
+.sv-k-chat .sv-bar { background: var(--sv-bubble); border-color: var(--sv-bubble-line); color: var(--sv-bubble-fg); }
+.sv-k-chat .sv-fname, .sv-k-chat .sv-extra, .sv-k-chat .sv-note { color: var(--sv-bubble-fg); }
+.sv-k-chat .sv-tag { background: var(--sv-bubble-th); border-color: var(--sv-bubble-line); color: var(--sv-bubble-fg); }
+.sv-chat { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
+.sv-msg { display: flex; gap: 12px; align-items: flex-start; }
+.sv-ai { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: var(--sv-accent); color: #FFFFFF; font-size: 12px; font-weight: 700; }
+.sv-bubble { min-width: 0; flex: 1; background: var(--sv-bubble); color: var(--sv-bubble-fg); border: 1px solid var(--sv-bubble-line); border-radius: 12px; padding: 14px 18px; }
+.sv-bubble.sv-doc { border-color: var(--sv-bubble-line); }
+.sv-bubble th, .sv-bubble td { border-color: var(--sv-bubble-line); }
+.sv-bubble th { background: var(--sv-bubble-th); }
+.sv-bubble code, .sv-bubble .sv-code { background: var(--sv-bubble-th); border-color: var(--sv-bubble-line); }
+.sv-bubble h2 { border-bottom-color: var(--sv-bubble-line); }
+.sv-bubble hr { border-top-color: var(--sv-bubble-line); }
+.sv-frame { display: block; width: 100%; height: 520px; border: 0; background: #FFFFFF; }
+</style></head><body>
+<nav id="toc"><h1>画面の axe-core によるアクセシビリティの検査</h1><p><code>checking-ui-accessibility-with-axe-core</code></p><button type="button" data-k="s0" class="on">skill構成のマインドマップ</button><button type="button" data-k="s1">skill出力の見本</button><button type="button" data-k="s2">skillスクリプトの一覧</button><button type="button" data-k="s3">skillを使う前に</button></nav>
+<main>
+<section id="s0" class="sec on"><h2>skill構成のマインドマップ</h2>
+<div id="bar"><button type="button" id="ex">すべて広げる</button><button type="button" id="co">最初に戻す</button><span>枠をクリックで広げる。ドラッグで動かす。</span></div><div id="wrap"><div id="map"></div></div>
+</section>
+<section id="s1" class="sec"><h2>skill出力の見本</h2>
+<p class="lead">このスキルが書く最終出力の見本は 2 個ある(HTML 1、JSON 1)。テストの架空の入力で、このスキルのスクリプトを流して作った。カードを押すと、その見本を開く。</p>
+<div class="grid"><button type="button" class="smp" data-i="0"><span class="kind">HTML</span><code>アクセシビリティの検査結果.html</code><span class="meta">426 行</span></button><button type="button" class="smp" data-i="1"><span class="kind">JSON</span><code>アクセシビリティの検査結果.json</code><span class="meta">459 行</span></button></div>
+<div id="modal" hidden><div class="box" role="dialog" aria-modal="true"><div class="mhead"><code id="mt"></code><button type="button" id="mx">閉じる</button></div><div id="mb"></div></div></div>
+<script type="application/json" id="smpdata">[{"rel":"アクセシビリティの検査結果.html","html":true,"kind":"html","text":"\u003c!doctype html>\n\u003chtml lang=\"ja\">\n\u003chead>\n\u003cmeta charset=\"utf-8\">\n\u003cmeta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\u003ctitle>アクセシビリティの検査結果\u003c/title>\n\u003cstyle>\n/* DESIGN.md から scripts/build-css.mjs が作ったファイル。手で直さない */\n\n:root {\n  color-scheme: light;\n  --so-font: \"Noto Sans JP\", \"Hiragino Sans\", system-ui, sans-serif;\n  --so-mono: ui-monospace, Menlo, monospace;\n  --so-accent: #1f4e8c;\n  --so-accent-soft: #e8eef7;\n  --so-on-accent: #ffffff;\n  --so-fg: #1f2328;\n  --so-sub: #5b6470;\n  --so-bg: #eef0f3;\n  --so-surface: #ffffff;\n  --so-line: #9aa1ab;\n  --so-line-row: #e3e6ea;\n  --so-th: #f0f2f5;\n  --so-code: #eef1f5;\n  --so-fix: #b42318;\n  --so-fix-bg: #fdecea;\n  --so-warn: #8a5300;\n  --so-warn-bg: #fff4e0;\n  --so-ok: #166c2f;\n  --so-ok-bg: #e6f4ea;\n  --so-space-2xs: 2px;\n  --so-space-xs: 4px;\n  --so-space-sm: 8px;\n  --so-space-md: 12px;\n  --so-space-lg: 16px;\n  --so-space-xl: 20px;\n  --so-space-2xl: 24px;\n  --so-space-3xl: 32px;\n  --so-radius-sm: 6px;\n  --so-radius-md: 10px;\n  --so-radius-full: 999px;\n  --so-text-h1: 24px;\n  --so-weight-h1: 700;\n  --so-leading-h1: 1.4;\n  --so-text-h2: 19px;\n  --so-weight-h2: 700;\n  --so-leading-h2: 1.4;\n  --so-text-h3: 16px;\n  --so-weight-h3: 600;\n  --so-leading-h3: 1.5;\n  --so-text-body: 15px;\n  --so-weight-body: 400;\n  --so-leading-body: 1.7;\n  --so-text-menu: 14px;\n  --so-weight-menu: 400;\n  --so-leading-menu: 1.7;\n  --so-text-caption: 13px;\n  --so-weight-caption: 400;\n  --so-leading-caption: 1.6;\n  --so-text-code: 13px;\n  --so-weight-code: 400;\n  --so-leading-code: 1.5;\n}\n\n@media (prefers-color-scheme: dark) {\n  :root:not([data-theme=\"light\"]) {\n    color-scheme: dark;\n    --so-accent: #8fb3ec;\n    --so-accent-soft: #26344a;\n    --so-on-accent: #16181c;\n    --so-fg: #e6e8eb;\n    --so-sub: #a2a9b3;\n    --so-bg: #0f1114;\n    --so-surface: #181b20;\n    --so-line: #5a626d;\n    --so-line-row: #2a2f36;\n    --so-th: #20242a;\n    --so-code: #20242a;\n    --so-fix: #ff9a8f;\n    --so-fix-bg: #3d2220;\n    --so-warn: #f2b866;\n    --so-warn-bg: #3b2c12;\n    --so-ok: #7fd49a;\n    --so-ok-bg: #173525;\n  }\n}\n\n:root[data-theme=\"dark\"] {\n  color-scheme: dark;\n  --so-accent: #8fb3ec;\n  --so-accent-soft: #26344a;\n  --so-on-accent: #16181c;\n  --so-fg: #e6e8eb;\n  --so-sub: #a2a9b3;\n  --so-bg: #0f1114;\n  --so-surface: #181b20;\n  --so-line: #5a626d;\n  --so-line-row: #2a2f36;\n  --so-th: #20242a;\n  --so-code: #20242a;\n  --so-fix: #ff9a8f;\n  --so-fix-bg: #3d2220;\n  --so-warn: #f2b866;\n  --so-warn-bg: #3b2c12;\n  --so-ok: #7fd49a;\n  --so-ok-bg: #173525;\n}\n\nbody {\n  margin: 0;\n  font-family: var(--so-font);\n  font-size: 15px;\n  font-weight: 400;\n  line-height: 1.7;\n  color: var(--so-fg);\n  background: var(--so-bg);\n}\n\nh1 {\n  font-size: 24px;\n  font-weight: 700;\n  line-height: 1.4;\n}\n\nh2 {\n  font-size: 19px;\n  font-weight: 700;\n  line-height: 1.4;\n}\n\nh3 {\n  font-size: 16px;\n  font-weight: 600;\n  line-height: 1.5;\n}\n\na {\n  color: var(--so-accent);\n}\n\n.so-sub {\n  font-size: 13px;\n  line-height: 1.6;\n  color: var(--so-sub);\n}\n\n.so-card {\n  background: var(--so-surface);\n  border: 1px solid var(--so-line);\n  border-radius: var(--so-radius-md);\n  padding: 16px 20px;\n}\n\n.so-tag {\n  display: inline-block;\n  font-size: 13px;\n  font-weight: 600;\n  padding: 2px 12px;\n  border-radius: var(--so-radius-full);\n}\n\n.so-tag-fix {\n  color: var(--so-fix);\n  background: var(--so-fix-bg);\n}\n\n.so-tag-warn {\n  color: var(--so-warn);\n  background: var(--so-warn-bg);\n}\n\n.so-tag-ok {\n  color: var(--so-ok);\n  background: var(--so-ok-bg);\n}\n\n.so-btn, .so-btn-primary {\n  font: inherit;\n  font-size: 15px;\n  min-height: 44px;\n  padding: 0 20px;\n  border-radius: var(--so-radius-sm);\n  cursor: pointer;\n}\n\n.so-btn {\n  color: var(--so-fg);\n  background: var(--so-surface);\n  border: 1px solid var(--so-line);\n}\n\n.so-btn-primary {\n  color: var(--so-on-accent);\n  background: var(--so-accent);\n  border: 1px solid var(--so-accent);\n  font-weight: 600;\n}\n\n.so-theme-toggle {\n  position: fixed;\n  top: var(--so-space-md);\n  right: var(--so-space-md);\n  z-index: 10;\n  min-width: 44px;\n  padding: 0;\n}\n\n.so-code {\n  display: inline-block;\n  max-width: 100%;\n  overflow-x: auto;\n  white-space: nowrap;\n  vertical-align: bottom;\n  font-family: var(--so-mono);\n  font-size: 13px;\n  line-height: 1.5;\n  padding: 2px 8px;\n  border-radius: var(--so-radius-sm);\n  background: var(--so-code);\n}\n\n.so-table {\n  border-collapse: collapse;\n  font-size: 14px;\n  border: 0;\n}\n\n.so-table th {\n  font-size: 13px;\n  font-weight: 600;\n  color: var(--so-sub);\n  background: var(--so-th);\n  padding: 8px 12px;\n  text-align: left;\n  border-bottom: 1px solid var(--so-line-row);\n}\n\ntd {\n  background: var(--so-surface);\n}\n\n.so-table td {\n  padding: 8px 12px;\n  border-top: 1px solid var(--so-line-row);\n  background: var(--so-surface);\n}\n\n.so-nav a {\n  display: block;\n  font-size: 14px;\n  padding: 8px 12px;\n  border-radius: var(--so-radius-sm);\n  color: var(--so-fg);\n  text-decoration: none;\n}\n\n.so-nav a:hover, .so-nav a.on {\n  color: var(--so-accent);\n  background: var(--so-accent-soft);\n}\n\n.so-nav a.on {\n  font-weight: 600;\n}\n\n.so-card .so-card:not([data-so-keep]) {\n  background: transparent;\n  border: 0;\n  border-top: 1px solid var(--so-line-row);\n  border-radius: 0;\n  padding: var(--so-space-md) 0 0;\n}\n\n.so-card .so-table {\n  border: 0;\n}\n\n.so-nav{display:flex;flex-direction:column;gap:var(--so-space-xs);margin:var(--so-space-md) 0}\n.pre-wrap{white-space:pre-wrap}\npre.so-code{overflow-x:auto;margin:0 0 var(--so-space-sm)}\nmain{max-width:960px;margin:0 auto;padding:var(--so-space-lg)}\n\u003c/style>\n\u003cscript>\n/* 明るい表示と暗い表示の切り替えのボタン。skill-output.css の写しと一緒に、出力の HTML の \u003chead> の中に写す。手で直さない */\n(() => {\n  const root = document.documentElement;\n  try { const saved = localStorage.getItem('so-theme'); if (saved === 'light' || saved === 'dark') root.dataset.theme = saved; } catch {}\n  const mq = matchMedia('(prefers-color-scheme: dark)');\n  const now = () => root.dataset.theme || (mq.matches ? 'dark' : 'light');\n  const add = () => {\n    const btn = document.createElement('button');\n    btn.type = 'button';\n    btn.className = 'so-btn so-theme-toggle';\n    btn.setAttribute('aria-label', '明るい表示と暗い表示を切り替える');\n    const show = () => { btn.textContent = now() === 'dark' ? '☀' : '☾'; };\n    btn.addEventListener('click', () => {\n      root.dataset.theme = now() === 'dark' ? 'light' : 'dark';\n      try { localStorage.setItem('so-theme', root.dataset.theme); } catch {}\n      show();\n    });\n    mq.addEventListener('change', show);\n    show();\n    document.body.appendChild(btn);\n  };\n  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);\n})();\n\n\u003c/script>\n\u003c/head>\n\u003cbody>\n\u003cmain>\n\u003ch1>アクセシビリティの検査結果\u003c/h1>\n\u003cp class=\"so-sub\">axe-core 4.14.1 / 検査したタグ wcag2a、wcag2aa、wcag21a、wcag21aa、wcag22aa\u003c/p>\n\u003cdiv class=\"so-card\">\n\u003cp>違反 \u003cstrong>6\u003c/strong> 件 / 要確認 \u003cstrong>1\u003c/strong> 件 / 開けなかった画面 \u003cstrong>1\u003c/strong> 件(画面 2 件)\u003c/p>\n\u003c/div>\n\u003cnav class=\"so-nav\" aria-label=\"画面の一覧\">\n\u003ca href=\"#S1\">S1 http://localhost:3000/orders\u003c/a>\n\u003ca href=\"#S2\">S2 http://localhost:3000/missing\u003c/a>\n\u003c/nav>\n\u003ch2 id=\"S1\">S1 注文の一覧\u003c/h2>\n\u003cp class=\"so-sub\">http://localhost:3000/orders\u003c/p>\n\u003cp class=\"so-sub\">実行した規則 64 件 / 違反 6 件 / 要確認 1 件\u003c/p>\n\n\u003ch3>違反(6 件)\u003c/h3>\n\u003cdiv class=\"so-card\" id=\"V001\">\n\u003cp>\u003cspan class=\"so-tag so-tag-fix\">致命的\u003c/span> \u003cstrong>V001\u003c/strong> ボタンには認識可能なテキストが存在しなければなりません\u003c/p>\n\u003cp class=\"so-sub\">規則 \u003ca href=\"https://dequeuniversity.com/rules/axe/4.14/button-name?application=playwright&amp;lang=ja\">button-name\u003c/a> / WCAG 4.1.2\u003c/p>\n\u003cp class=\"so-sub\">要素の対象\u003c/p>\n\u003cp>\u003ccode class=\"so-code\">button\u003c/code>\u003c/p>\n\u003cp class=\"so-sub\">要素の html\u003c/p>\n\u003cpre class=\"so-code\">&lt;button&gt;&lt;/button&gt;\u003c/pre>\n\u003cp class=\"so-sub\">axe-core の指摘\u003c/p>\n\u003cpre class=\"so-code pre-wrap\">次のいずれかを修正します:\n  要素内にスクリーン・リーダーが認識可能なテキストが存在しません\n  aria-label属性が存在しない、または空です\n  aria-labelledby属性が存在しない、存在しない要素を参照している、または空の要素を参照しています\n  要素にtitle属性が指定されていません\n  要素に暗黙の（包含された）&lt;label&gt;が存在しません\n  要素に明示的な&lt;label&gt;が存在しません\n  要素のデフォルトのセマンティクスはrole=&quot;none&quot;またはrole=&quot;presentation&quot;で上書きされませんでした\u003c/pre>\n\u003c/div>\n\u003cdiv class=\"so-card\" id=\"V002\">\n\u003cp>\u003cspan class=\"so-tag so-tag-fix\">致命的\u003c/span> \u003cstrong>V002\u003c/strong> 画像には代替テキストがなければなりません\u003c/p>\n\u003cp class=\"so-sub\">規則 \u003ca href=\"https://dequeuniversity.com/rules/axe/4.14/image-alt?application=playwright&amp;lang=ja\">image-alt\u003c/a> / WCAG 1.1.1\u003c/p>\n\u003cp class=\"so-sub\">要素の対象\u003c/p>\n\u003cp>\u003ccode class=\"so-code\">img\u003c/code>\u003c/p>\n\u003cp class=\"so-sub\">要素の html\u003c/p>\n\u003cpre class=\"so-code\">&lt;img src=&quot;data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==&quot;&gt;\u003c/pre>\n\u003cp class=\"so-sub\">axe-core の指摘\u003c/p>\n\u003cpre class=\"so-code pre-wrap\">次のいずれかを修正します:\n  要素にalt属性が指定されていません\n  aria-label属性が存在しない、または空です\n  aria-labelledby属性が存在しない、存在しない要素を参照している、または空の要素を参照しています\n  要素にtitle属性が指定されていません\n  要素のデフォルトのセマンティクスはrole=&quot;none&quot;またはrole=&quot;presentation&quot;で上書きされませんでした\u003c/pre>\n\u003c/div>\n\u003cdiv class=\"so-card\" id=\"V003\">\n\u003cp>\u003cspan class=\"so-tag so-tag-fix\">致命的\u003c/span> \u003cstrong>V003\u003c/strong> フォーム要素にはラベルがなければなりません\u003c/p>\n\u003cp class=\"so-sub\">規則 \u003ca href=\"https://dequeuniversity.com/rules/axe/4.14/label?application=playwright&amp;lang=ja\">label\u003c/a> / WCAG 4.1.2\u003c/p>\n\u003cp class=\"so-sub\">要素の対象\u003c/p>\n\u003cp>\u003ccode class=\"so-code\">#memo\u003c/code>\u003c/p>\n\u003cp class=\"so-sub\">要素の html\u003c/p>\n\u003cpre class=\"so-code\">&lt;input type=&quot;text&quot; id=&quot;memo&quot;&gt;\u003c/pre>\n\u003cp class=\"so-sub\">axe-core の指摘\u003c/p>\n\u003cpre class=\"so-code pre-wrap\">次のいずれかを修正します:\n  要素に暗黙の（包含された）&lt;label&gt;が存在しません\n  要素に明示的な&lt;label&gt;が存在しません\n  aria-label属性が存在しない、または空です\n  aria-labelledby属性が存在しない、存在しない要素を参照している、または空の要素を参照しています\n  要素にtitle属性が指定されていません\n  要素にplaceholder属性が指定されていません\n  要素のデフォルトのセマンティクスはrole=&quot;none&quot;またはrole=&quot;presentation&quot;で上書きされませんでした\u003c/pre>\n\u003c/div>\n\u003cdiv class=\"so-card\" id=\"V004\">\n\u003cp>\u003cspan class=\"so-tag so-tag-fix\">重大\u003c/span> \u003cstrong>V004\u003c/strong> 要素は色のコントラスト比（最低限）の閾値を満たしていなければなりません\u003c/p>\n\u003cp class=\"so-sub\">規則 \u003ca href=\"https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=playwright&amp;lang=ja\">color-contrast\u003c/a> / WCAG 1.4.3\u003c/p>\n\u003cp class=\"so-sub\">要素の対象\u003c/p>\n\u003cp>\u003ccode class=\"so-code\">p:nth-child(6)\u003c/code>\u003c/p>\n\u003cp class=\"so-sub\">要素の html\u003c/p>\n\u003cpre class=\"so-code\">&lt;p style=&quot;color:#bbbbbb;background:#ffffff&quot;&gt;薄い文字の説明&lt;/p&gt;\u003c/pre>\n\u003cp class=\"so-sub\">axe-core の指摘\u003c/p>\n\u003cpre class=\"so-code pre-wrap\">次のいずれかを修正します:\n  要素のコントラスト比が不十分です 1.91（前景色: #bbbbbb、背景色: #ffffff、フォントサイズ: 12.0pt (16px)、フォントの太さ: normal）。コントラスト比4.5:1を必要とします\u003c/pre>\n\u003c/div>\n\u003cdiv class=\"so-card\" id=\"V005\">\n\u003cp>\u003cspan class=\"so-tag so-tag-fix\">重大\u003c/span> \u003cstrong>V005\u003c/strong> ドキュメントにはナビゲーションを補助するために&lt;title&gt;要素がなければなりません\u003c/p>\n\u003cp class=\"so-sub\">規則 \u003ca href=\"https://dequeuniversity.com/rules/axe/4.14/document-title?application=playwright&amp;lang=ja\">document-title\u003c/a> / WCAG 2.4.2\u003c/p>\n\u003cp class=\"so-sub\">要素の対象\u003c/p>\n\u003cp>\u003ccode class=\"so-code\">html\u003c/code>\u003c/p>\n\u003cp class=\"so-sub\">要素の html\u003c/p>\n\u003cpre class=\"so-code\">&lt;html&gt;\u003c/pre>\n\u003cp class=\"so-sub\">axe-core の指摘\u003c/p>\n\u003cpre class=\"so-code pre-wrap\">次のいずれかを修正します:\n  ドキュメントに空ではない&lt;title&gt;要素が存在しません\u003c/pre>\n\u003c/div>\n\u003cdiv class=\"so-card\" id=\"V006\">\n\u003cp>\u003cspan class=\"so-tag so-tag-fix\">重大\u003c/span> \u003cstrong>V006\u003c/strong> &lt;html&gt;要素にはlang属性がなければなりません\u003c/p>\n\u003cp class=\"so-sub\">規則 \u003ca href=\"https://dequeuniversity.com/rules/axe/4.14/html-has-lang?application=playwright&amp;lang=ja\">html-has-lang\u003c/a> / WCAG 3.1.1\u003c/p>\n\u003cp class=\"so-sub\">要素の対象\u003c/p>\n\u003cp>\u003ccode class=\"so-code\">html\u003c/code>\u003c/p>\n\u003cp class=\"so-sub\">要素の html\u003c/p>\n\u003cpre class=\"so-code\">&lt;html&gt;\u003c/pre>\n\u003cp class=\"so-sub\">axe-core の指摘\u003c/p>\n\u003cpre class=\"so-code pre-wrap\">次のいずれかを修正します:\n  &lt;html&gt;要素にlang属性が指定されていません\u003c/pre>\n\u003c/div>\n\u003ch3>要確認(1 件)\u003c/h3>\n\u003cp class=\"so-sub\">axe-core が自動では決められなかった項目です。人が画面を見て、違反かどうかを決めます。\u003c/p>\n\u003cdiv class=\"so-card\" id=\"R001\">\n\u003cp>\u003cspan class=\"so-tag\">重大\u003c/span> \u003cstrong>R001\u003c/strong> 要素は色のコントラスト比（最低限）の閾値を満たしていなければなりません\u003c/p>\n\u003cp class=\"so-sub\">規則 \u003ca href=\"https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=playwright&amp;lang=ja\">color-contrast\u003c/a> / WCAG 1.4.3\u003c/p>\n\u003cp class=\"so-sub\">要素の対象\u003c/p>\n\u003cp>\u003ccode class=\"so-code\">p:nth-child(7)\u003c/code>\u003c/p>\n\u003cp class=\"so-sub\">要素の html\u003c/p>\n\u003cpre class=\"so-code\">&lt;p style=&quot;color:#000;background-image:linear-gradient(#fff,#eee)&quot;&gt;背景が画像の文字&lt;/p&gt;\u003c/pre>\n\u003cp class=\"so-sub\">axe-core の指摘\u003c/p>\n\u003cpre class=\"so-code pre-wrap\">次のいずれかを修正します:\n  背景グラデーションのため、要素の背景色を判定できません\u003c/pre>\n\u003c/div>\n\u003ch2 id=\"S2\">S2 http://localhost:3000/missing\u003c/h2>\n\u003cp class=\"so-sub\">http://localhost:3000/missing\u003c/p>\n\u003cdiv class=\"so-card\">\u003cp>\u003cspan class=\"so-tag so-tag-fix\">開けなかった\u003c/span> HTTP 404\u003c/p>\u003c/div>\n\u003c/main>\n\u003c/body>\n\u003c/html>\n"},{"rel":"アクセシビリティの検査結果.json","html":false,"kind":"json","text":"{\n  \"$schema\": \"https://json.schemastore.org/sarif-2.1.0.json\",\n  \"version\": \"2.1.0\",\n  \"runs\": [\n    {\n      \"tool\": {\n        \"driver\": {\n          \"name\": \"axe-core\",\n          \"version\": \"4.14.1\",\n          \"rules\": [\n            {\n              \"id\": \"button-name\",\n              \"shortDescription\": {\n                \"text\": \"ボタンには認識可能なテキストが存在しなければなりません\"\n              },\n              \"fullDescription\": {\n                \"text\": \"ボタンに認識可能なテキストが存在することを確認してください\"\n              },\n              \"helpUri\": \"https://dequeuniversity.com/rules/axe/4.14/button-name?application=playwright&lang=ja\",\n              \"properties\": {\n                \"tags\": [\n                  \"cat.name-role-value\",\n                  \"wcag2a\",\n                  \"wcag412\",\n                  \"section508\",\n                  \"section508.22.a\",\n                  \"TTv5\",\n                  \"TT6.a\",\n                  \"EN-301-549\",\n                  \"EN-9.4.1.2\",\n                  \"ACT\",\n                  \"RGAAv4\",\n                  \"RGAA-11.9.1\"\n                ]\n              }\n            },\n            {\n              \"id\": \"color-contrast\",\n              \"shortDescription\": {\n                \"text\": \"要素は色のコントラスト比（最低限）の閾値を満たしていなければなりません\"\n              },\n              \"fullDescription\": {\n                \"text\": \"前景色と背景色のコントラストがWCAG 2のAAコントラスト比（最低限）のしきい値を満たすことを確認してください\"\n              },\n              \"helpUri\": \"https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=playwright&lang=ja\",\n              \"properties\": {\n                \"tags\": [\n                  \"cat.color\",\n                  \"wcag2aa\",\n                  \"wcag143\",\n                  \"TTv5\",\n                  \"TT13.c\",\n                  \"EN-301-549\",\n                  \"EN-9.1.4.3\",\n                  \"ACT\",\n                  \"RGAAv4\",\n                  \"RGAA-3.2.1\"\n                ]\n              }\n            },\n            {\n              \"id\": \"document-title\",\n              \"shortDescription\": {\n                \"text\": \"ドキュメントにはナビゲーションを補助するために\u003ctitle>要素がなければなりません\"\n              },\n              \"fullDescription\": {\n                \"text\": \"各HTMLドキュメントに空ではない\u003ctitle>要素が含まれていることを確認してください\"\n              },\n              \"helpUri\": \"https://dequeuniversity.com/rules/axe/4.14/document-title?application=playwright&lang=ja\",\n              \"properties\": {\n                \"tags\": [\n                  \"cat.text-alternatives\",\n                  \"wcag2a\",\n                  \"wcag242\",\n                  \"TTv5\",\n                  \"TT12.a\",\n                  \"EN-301-549\",\n                  \"EN-9.2.4.2\",\n                  \"ACT\",\n                  \"RGAAv4\",\n                  \"RGAA-8.5.1\"\n                ]\n              }\n            },\n            {\n              \"id\": \"html-has-lang\",\n              \"shortDescription\": {\n                \"text\": \"\u003chtml>要素にはlang属性がなければなりません\"\n              },\n              \"fullDescription\": {\n                \"text\": \"すべてのHTMLドキュメントにlang属性が存在することを確認してください\"\n              },\n              \"helpUri\": \"https://dequeuniversity.com/rules/axe/4.14/html-has-lang?application=playwright&lang=ja\",\n              \"properties\": {\n                \"tags\": [\n                  \"cat.language\",\n                  \"wcag2a\",\n                  \"wcag311\",\n                  \"TTv5\",\n                  \"TT11.a\",\n                  \"EN-301-549\",\n                  \"EN-9.3.1.1\",\n                  \"ACT\",\n                  \"RGAAv4\",\n                  \"RGAA-8.3.1\"\n                ]\n              }\n            },\n            {\n              \"id\": \"image-alt\",\n              \"shortDescription\": {\n                \"text\": \"画像には代替テキストがなければなりません\"\n              },\n              \"fullDescription\": {\n                \"text\": \"\u003cimg>要素に代替テキストが存在する、またはnoneまたはpresentationのロールが存在することを確認してください\"\n              },\n              \"helpUri\": \"https://dequeuniversity.com/rules/axe/4.14/image-alt?application=playwright&lang=ja\",\n              \"properties\": {\n                \"tags\": [\n                  \"cat.text-alternatives\",\n                  \"wcag2a\",\n                  \"wcag111\",\n                  \"section508\",\n                  \"section508.22.a\",\n                  \"TTv5\",\n                  \"TT7.a\",\n                  \"TT7.b\",\n                  \"EN-301-549\",\n                  \"EN-9.1.1.1\",\n                  \"ACT\",\n                  \"RGAAv4\",\n                  \"RGAA-1.1.1\"\n                ]\n              }\n            },\n            {\n              \"id\": \"label\",\n              \"shortDescription\": {\n                \"text\": \"フォーム要素にはラベルがなければなりません\"\n              },\n              \"fullDescription\": {\n                \"text\": \"すべてのフォーム要素にラベルが存在することを確認してください\"\n              },\n              \"helpUri\": \"https://dequeuniversity.com/rules/axe/4.14/label?application=playwright&lang=ja\",\n              \"properties\": {\n                \"tags\": [\n                  \"cat.forms\",\n                  \"wcag2a\",\n                  \"wcag412\",\n                  \"section508\",\n                  \"section508.22.n\",\n                  \"TTv5\",\n                  \"TT5.c\",\n                  \"EN-301-549\",\n                  \"EN-9.4.1.2\",\n                  \"ACT\",\n                  \"RGAAv4\",\n                  \"RGAA-11.1.1\"\n                ]\n              }\n            }\n          ]\n        }\n      },\n      \"results\": [\n        {\n          \"ruleId\": \"button-name\",\n          \"kind\": \"fail\",\n          \"level\": \"error\",\n          \"message\": {\n            \"text\": \"ボタンには認識可能なテキストが存在しなければなりません\"\n          },\n          \"locations\": [\n            {\n              \"physicalLocation\": {\n                \"artifactLocation\": {\n                  \"uri\": \"http://localhost:3000/orders\"\n                }\n              },\n              \"logicalLocations\": [\n                {\n                  \"fullyQualifiedName\": \"button\",\n                  \"kind\": \"element\"\n                }\n              ]\n            }\n          ],\n          \"partialFingerprints\": {\n            \"fileQuote/v1\": \"fileQuote/v1:cbcf91e1628c01c1fa0c52f3b900750e\"\n          },\n          \"properties\": {\n            \"number\": \"V001\",\n            \"画面\": \"S1\",\n            \"impact\": \"critical\",\n            \"達成基準\": [\n              \"4.1.2\"\n            ],\n            \"html\": \"\u003cbutton>\u003c/button>\",\n            \"概要\": \"次のいずれかを修正します:\\n  要素内にスクリーン・リーダーが認識可能なテキストが存在しません\\n  aria-label属性が存在しない、または空です\\n  aria-labelledby属性が存在しない、存在しない要素を参照している、または空の要素を参照しています\\n  要素にtitle属性が指定されていません\\n  要素に暗黙の（包含された）\u003clabel>が存在しません\\n  要素に明示的な\u003clabel>が存在しません\\n  要素のデフォルトのセマンティクスはrole=\\\"none\\\"またはrole=\\\"presentation\\\"で上書きされませんでした\"\n          }\n        },\n        {\n          \"ruleId\": \"image-alt\",\n          \"kind\": \"fail\",\n          \"level\": \"error\",\n          \"message\": {\n            \"text\": \"画像には代替テキストがなければなりません\"\n          },\n          \"locations\": [\n            {\n              \"physicalLocation\": {\n                \"artifactLocation\": {\n                  \"uri\": \"http://localhost:3000/orders\"\n                }\n              },\n              \"logicalLocations\": [\n                {\n                  \"fullyQualifiedName\": \"img\",\n                  \"kind\": \"element\"\n                }\n              ]\n            }\n          ],\n          \"partialFingerprints\": {\n            \"fileQuote/v1\": \"fileQuote/v1:7c69b69da1cd7f2ca28357e5a4ff70d7\"\n          },\n          \"properties\": {\n            \"number\": \"V002\",\n            \"画面\": \"S1\",\n            \"impact\": \"critical\",\n            \"達成基準\": [\n              \"1.1.1\"\n            ],\n            \"html\": \"\u003cimg src=\\\"data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==\\\">\",\n            \"概要\": \"次のいずれかを修正します:\\n  要素にalt属性が指定されていません\\n  aria-label属性が存在しない、または空です\\n  aria-labelledby属性が存在しない、存在しない要素を参照している、または空の要素を参照しています\\n  要素にtitle属性が指定されていません\\n  要素のデフォルトのセマンティクスはrole=\\\"none\\\"またはrole=\\\"presentation\\\"で上書きされませんでした\"\n          }\n        },\n        {\n          \"ruleId\": \"label\",\n          \"kind\": \"fail\",\n          \"level\": \"error\",\n          \"message\": {\n            \"text\": \"フォーム要素にはラベルがなければなりません\"\n          },\n          \"locations\": [\n            {\n              \"physicalLocation\": {\n                \"artifactLocation\": {\n                  \"uri\": \"http://localhost:3000/orders\"\n                }\n              },\n              \"logicalLocations\": [\n                {\n                  \"fullyQualifiedName\": \"#memo\",\n                  \"kind\": \"element\"\n                }\n              ]\n            }\n          ],\n          \"partialFingerprints\": {\n            \"fileQuote/v1\": \"fileQuote/v1:064002c67ce0fa4c3cb414636772a424\"\n          },\n          \"properties\": {\n            \"number\": \"V003\",\n            \"画面\": \"S1\",\n            \"impact\": \"critical\",\n            \"達成基準\": [\n              \"4.1.2\"\n            ],\n            \"html\": \"\u003cinput type=\\\"text\\\" id=\\\"memo\\\">\",\n            \"概要\": \"次のいずれかを修正します:\\n  要素に暗黙の（包含された）\u003clabel>が存在しません\\n  要素に明示的な\u003clabel>が存在しません\\n  aria-label属性が存在しない、または空です\\n  aria-labelledby属性が存在しない、存在しない要素を参照している、または空の要素を参照しています\\n  要素にtitle属性が指定されていません\\n  要素にplaceholder属性が指定されていません\\n  要素のデフォルトのセマンティクスはrole=\\\"none\\\"またはrole=\\\"presentation\\\"で上書きされませんでした\"\n          }\n        },\n        {\n          \"ruleId\": \"color-contrast\",\n          \"kind\": \"fail\",\n          \"level\": \"error\",\n          \"message\": {\n            \"text\": \"要素は色のコントラスト比（最低限）の閾値を満たしていなければなりません\"\n          },\n          \"locations\": [\n            {\n              \"physicalLocation\": {\n                \"artifactLocation\": {\n                  \"uri\": \"http://localhost:3000/orders\"\n                }\n              },\n              \"logicalLocations\": [\n                {\n                  \"fullyQualifiedName\": \"p:nth-child(6)\",\n                  \"kind\": \"element\"\n                }\n              ]\n            }\n          ],\n          \"partialFingerprints\": {\n            \"fileQuote/v1\": \"fileQuote/v1:d3aba58d1df075b68c23804201dbecb9\"\n          },\n          \"properties\": {\n            \"number\": \"V004\",\n            \"画面\": \"S1\",\n            \"impact\": \"serious\",\n            \"達成基準\": [\n              \"1.4.3\"\n            ],\n            \"html\": \"\u003cp style=\\\"color:#bbbbbb;background:#ffffff\\\">薄い文字の説明\u003c/p>\",\n            \"概要\": \"次のいずれかを修正します:\\n  要素のコントラスト比が不十分です 1.91（前景色: #bbbbbb、背景色: #ffffff、フォントサイズ: 12.0pt (16px)、フォントの太さ: normal）。コントラスト比4.5:1を必要とします\"\n          }\n        },\n        {\n          \"ruleId\": \"document-title\",\n          \"kind\": \"fail\",\n          \"level\": \"error\",\n          \"message\": {\n            \"text\": \"ドキュメントにはナビゲーションを補助するために\u003ctitle>要素がなければなりません\"\n          },\n          \"locations\": [\n            {\n              \"physicalLocation\": {\n                \"artifactLocation\": {\n                  \"uri\": \"http://localhost:3000/orders\"\n                }\n              },\n              \"logicalLocations\": [\n                {\n                  \"fullyQualifiedName\": \"html\",\n                  \"kind\": \"element\"\n                }\n              ]\n            }\n          ],\n          \"partialFingerprints\": {\n            \"fileQuote/v1\": \"fileQuote/v1:34634615c444e8ff5a11e8a0dc422a56\"\n          },\n          \"properties\": {\n            \"number\": \"V005\",\n            \"画面\": \"S1\",\n            \"impact\": \"serious\",\n            \"達成基準\": [\n              \"2.4.2\"\n            ],\n            \"html\": \"\u003chtml>\",\n            \"概要\": \"次のいずれかを修正します:\\n  ドキュメントに空ではない\u003ctitle>要素が存在しません\"\n          }\n        },\n        {\n          \"ruleId\": \"html-has-lang\",\n          \"kind\": \"fail\",\n          \"level\": \"error\",\n          \"message\": {\n            \"text\": \"\u003chtml>要素にはlang属性がなければなりません\"\n          },\n          \"locations\": [\n            {\n              \"physicalLocation\": {\n                \"artifactLocation\": {\n                  \"uri\": \"http://localhost:3000/orders\"\n                }\n              },\n              \"logicalLocations\": [\n                {\n                  \"fullyQualifiedName\": \"html\",\n                  \"kind\": \"element\"\n                }\n              ]\n            }\n          ],\n          \"partialFingerprints\": {\n            \"fileQuote/v1\": \"fileQuote/v1:34634615c444e8ff5a11e8a0dc422a56\"\n          },\n          \"properties\": {\n            \"number\": \"V006\",\n            \"画面\": \"S1\",\n            \"impact\": \"serious\",\n            \"達成基準\": [\n              \"3.1.1\"\n            ],\n            \"html\": \"\u003chtml>\",\n            \"概要\": \"次のいずれかを修正します:\\n  \u003chtml>要素にlang属性が指定されていません\"\n          }\n        },\n        {\n          \"ruleId\": \"color-contrast\",\n          \"kind\": \"review\",\n          \"level\": \"note\",\n          \"message\": {\n            \"text\": \"要素は色のコントラスト比（最低限）の閾値を満たしていなければなりません\"\n          },\n          \"locations\": [\n            {\n              \"physicalLocation\": {\n                \"artifactLocation\": {\n                  \"uri\": \"http://localhost:3000/orders\"\n                }\n              },\n              \"logicalLocations\": [\n                {\n                  \"fullyQualifiedName\": \"p:nth-child(7)\",\n                  \"kind\": \"element\"\n                }\n              ]\n            }\n          ],\n          \"partialFingerprints\": {\n            \"fileQuote/v1\": \"fileQuote/v1:fe2d0fe5cb7440cb1fed73ad073233dc\"\n          },\n          \"properties\": {\n            \"number\": \"R001\",\n            \"画面\": \"S1\",\n            \"impact\": \"serious\",\n            \"達成基準\": [\n              \"1.4.3\"\n            ],\n            \"html\": \"\u003cp style=\\\"color:#000;background-image:linear-gradient(#fff,#eee)\\\">背景が画像の文字\u003c/p>\",\n            \"概要\": \"次のいずれかを修正します:\\n  背景グラデーションのため、要素の背景色を判定できません\"\n          }\n        }\n      ],\n      \"properties\": {\n        \"検査したタグ\": [\n          \"wcag2a\",\n          \"wcag2aa\",\n          \"wcag21a\",\n          \"wcag21aa\",\n          \"wcag22aa\"\n        ],\n        \"画面\": [\n          {\n            \"id\": \"S1\",\n            \"url\": \"http://localhost:3000/orders\",\n            \"開けた\": true,\n            \"理由\": null,\n            \"ページの題名\": \"注文の一覧\",\n            \"最終のURL\": \"http://localhost:3000/orders\",\n            \"実行した規則の数\": 64,\n            \"違反の数\": 6,\n            \"要確認の数\": 1\n          },\n          {\n            \"id\": \"S2\",\n            \"url\": \"http://localhost:3000/missing\",\n            \"開けた\": false,\n            \"理由\": \"HTTP 404\",\n            \"ページの題名\": null,\n            \"最終のURL\": null,\n            \"実行した規則の数\": 0,\n            \"違反の数\": 0,\n            \"要確認の数\": 0\n          }\n        ],\n        \"件数\": {\n          \"違反\": 6,\n          \"要確認\": 1,\n          \"開けなかった画面\": 1\n        }\n      }\n    }\n  ]\n}\n"}]</script>
+</section>
+<section id="s2" class="sec"><h2>skillスクリプトの一覧</h2>
+<div class="card"><h3><code>scripts/build-result.mjs</code></h3><dl><dt>何をするか</dt><dd>raw.json(axe-core の生の結果)を、SARIF 形の検査結果 JSON に整形し、違反と要確認の 1 件ごとに、番号(V001、R001)と指紋(fileQuote/v1)と達成基準を付けて result.json に書く</dd><dt>使う step</dt><dd>手順 4</dd><dt>読むもの</dt><dd>&lt;一時フォルダ&gt;/inputs.json、&lt;一時フォルダ&gt;/raw.json</dd><dt>書くもの</dt><dd>&lt;一時フォルダ&gt;/result.json</dd></dl></div>
+<div class="card"><h3><code>scripts/check-shape.mjs</code></h3><dl><dt>何をするか</dt><dd>確かめる JSON が、形のファイル(JSON Schema)に合うかを Ajv で確かめる。形のファイル自体が、閉じた形と必須の欄と空でない文字列を持つかも確かめる</dd><dt>使う step</dt><dd>手順 2 から手順 5</dd><dt>読むもの</dt><dd>引数の 2 ファイル</dd><dt>書くもの</dt><dd>なし(外れを 1 件 1 行で標準エラーに出す)</dd></dl></div>
+<div class="card"><h3><code>scripts/decide-inputs.mjs</code></h3><dl><dt>何をするか</dt><dd>依頼から取った画面の URL、e2e/ のフォルダ、ログインの状態のファイル、出力先、前の回の結果から、検査の入力を決めて一時フォルダの inputs.json に書く</dd><dt>使う step</dt><dd>手順 2</dd><dt>読むもの</dt><dd>&lt;e2e/ のフォルダ&gt;/info/準備情報.json(パスの URL を解決するときだけ)、ログインの状態のファイル、前の回の結果 JSON</dd><dt>書くもの</dt><dd>&lt;一時フォルダ&gt;/inputs.json。--tmp がないときは、環境変数 TMPDIR の下に一時フォルダを作る。標準出力に 1 行の JSON({ &quot;tmp&quot;: &quot;&lt;一時フォルダ&gt;&quot;, &quot;画面の数&quot;: &lt;数&gt;, &quot;既存の結果&quot;: &lt;true か false&gt; })</dd></dl></div>
+<div class="card"><h3><code>scripts/fingerprint.mjs</code></h3><dl><dt>何をするか</dt><dd>指摘の指紋(ファイルと引用から作る fileQuote/v1)を作り、前の回と今の回の SARIF を指紋で比べて、指摘の増減を報告する</dd><dt>使う step</dt><dd>なし(ほかのスクリプトが読む)</dd><dt>読むもの</dt><dd>compare のとき、引数の JSON のファイル</dd><dt>書くもの</dt><dd>なし(標準出力に指紋 1 行か、比べた結果の JSON を出す)</dd></dl></div>
+<div class="card"><h3><code>scripts/load-ajv.mjs</code></h3><dl><dt>何をするか</dt><dd>Ajv 一式(ajv、ajv-formats、ajv-keywords)を .tools から読み、ほかのスクリプトが import して使えるようにする部品</dd><dt>使う step</dt><dd>なし(ほかのスクリプトが読む)</dd><dt>読むもの</dt><dd>&lt;このファイルの親の親&gt;/.tools/node_modules(環境変数があるときはそのフォルダの node_modules)</dd><dt>書くもの</dt><dd>なし</dd></dl></div>
+<div class="card"><h3><code>scripts/make-sample.mjs</code></h3><dl><dt>何をするか</dt><dd>保存した生の結果の見本(scripts/tests/raw-sample/raw-sample.json)から、検査結果の JSON と HTML の見本を、ブラウザを使わずに作る</dd><dt>使う step</dt><dd>なし(見本を作るコマンド)</dd><dt>読むもの</dt><dd>scripts/tests/raw-sample/raw-sample.json、assets/skill-output.css、assets/skill-output-theme.js</dd><dt>書くもの</dt><dd>&lt;見本のフォルダ&gt;/アクセシビリティの検査結果.json、&lt;見本のフォルダ&gt;/アクセシビリティの検査結果.html</dd></dl></div>
+<div class="card"><h3><code>scripts/run-axe.mjs</code></h3><dl><dt>何をするか</dt><dd>inputs.json の画面を、ツールのフォルダの playwright の chromium で 1 つずつ開き、@axe-core/playwright の new AxeBuilder({ page }).withTags(&lt;検査したタグ&gt;).analyze() を日本語の文言で実行して、違反と要確認の生の結果を raw.json に書く</dd><dt>使う step</dt><dd>手順 3</dd><dt>読むもの</dt><dd>&lt;一時フォルダ&gt;/inputs.json、&lt;ツールのフォルダ&gt;/node_modules の playwright、@axe-core/playwright、axe-core(locales/ja.json)、ログインの状態のファイル</dd><dt>書くもの</dt><dd>&lt;一時フォルダ&gt;/raw.json</dd></dl></div>
+<div class="card"><h3><code>scripts/show-summary.mjs</code></h3><dl><dt>何をするか</dt><dd>result.json と write-status.json から、画面ごとの違反と要確認の件数、書いた 2 ファイルのパス、前の回の結果があるときの増減を、チャットに出す文面にして標準出力に出し、一時フォルダを消す</dd><dt>使う step</dt><dd>手順 6</dd><dt>読むもの</dt><dd>&lt;一時フォルダ&gt;/inputs.json、&lt;一時フォルダ&gt;/result.json、&lt;一時フォルダ&gt;/write-status.json、前の回の結果 JSON(inputs.json に前の回の結果があるときだけ)</dd><dt>書くもの</dt><dd>なし(標準出力に文面を出す)。&lt;一時フォルダ&gt; を消す</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/ajv-skip.mjs</code></h3><dl><dt>何をするか</dt><dd>Ajv 一式(ajv、ajv-formats、ajv-keywords)が .tools/ にそろうかを、load-ajv.mjs が読めるかで決め、Ajv を使うテストが飛ばす理由を出す部品</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>load-ajv.mjs が読む .tools/node_modules(環境変数 SKILL_DATA_CHECK_TOOLS があるときはそのフォルダ)</dd><dt>書くもの</dt><dd>なし</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/build-result.test.mjs</code></h3><dl><dt>何をするか</dt><dd>build-result.mjs が、保存した生の結果の見本から、違反と要確認を別の kind と番号で持つ SARIF 形の結果を、同じ入力から同じ中身で作り、形のファイルに合うかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>./raw-sample/raw-sample.json、../build-result.mjs、../check-shape.mjs、../../references/アクセシビリティの検査結果.schema.json</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/check-shape.test.mjs</code></h3><dl><dt>何をするか</dt><dd>check-shape.mjs の終了コードが、合う JSON で 0、外れで 1、閉じていない形のファイルで 1、読めないファイルと引数の誤りで 2 になり、外れの行が場所と直し方を持つかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/decide-inputs.test.mjs</code></h3><dl><dt>何をするか</dt><dd>decide-inputs.mjs が、URL とパスから画面の一覧を決め、準備情報の稼働中の URL でパスを URL にし、足りない入力と読めないファイルで終了コード 2 になるかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>../decide-inputs.mjs</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/fingerprint.test.mjs</code></h3><dl><dt>何をするか</dt><dd>fingerprint.mjs の指紋が、空白と区切りの違いで変わらず、compare が 4 つの状態と古い記録を出し、入力の違いで 1 か 2 になるかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/intermediate-schemas.test.mjs</code></h3><dl><dt>何をするか</dt><dd>一時フォルダの JSON(inputs.json、raw.json、write-status.json)の形のファイルが、スクリプトが書く中身に合い、欄の抜けと決まった値の外の値を外れにするかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>../../references/ の 3 つの形のファイル、./raw-sample/raw-sample.json、../decide-inputs.mjs</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/load-ajv.test.mjs</code></h3><dl><dt>何をするか</dt><dd>load-ajv.mjs が、Ajv 一式を読めるときに 3 つの部品を返し、.tools がないときと node_modules が空のときに理由とユーザーが次にすることを持つ Error を投げるかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/make-sample.test.mjs</code></h3><dl><dt>何をするか</dt><dd>make-sample.mjs が、ブラウザなしで見本の JSON と HTML を書き、2 回作った中身が同じで、スキルの samples/ の見本と同じで、JSON が形のファイルに合うかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>../make-sample.mjs、../../samples/アクセシビリティの検査結果.html、../../references/アクセシビリティの検査結果.schema.json</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/run-axe.test.mjs</code></h3><dl><dt>何をするか</dt><dd>run-axe.mjs が、違反を持つ見本の HTML を chromium で開いて axe-core を実行し、違反と要確認を raw.json に書き、開けない画面があるときは終了コード 1、tmp がないときは 2 になるかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>./violations-sample/index.html、../../.tools/node_modules の playwright と chromium</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/show-summary.test.mjs</code></h3><dl><dt>何をするか</dt><dd>show-summary.mjs が、画面ごとの件数と 2 ファイルのパスと、前の回があるときの増減を出し、終わったあとに一時フォルダを消し、読めないときは一時フォルダを残して終了コード 2 で止まるかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>./raw-sample/raw-sample.json、../show-summary.mjs、../build-result.mjs</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/write-outputs.test.mjs</code></h3><dl><dt>何をするか</dt><dd>write-outputs.mjs が、結果の JSON と HTML を出力先に書き、同じ中身では書かず、中身が違う既存のファイルがあるときは確認なしに上書きせず(終了コード 3)、HTML の中の値を逸脱せずに出し、違反と要確認を別の章に出すかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>./raw-sample/raw-sample.json、../write-outputs.mjs、../build-result.mjs、../../assets/</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/write-outputs.mjs</code></h3><dl><dt>何をするか</dt><dd>result.json から、違反と要確認を別の章に出す 1 ファイルの HTML を作り、出力先に結果の JSON と HTML を書く。出力先に中身の違う同名のファイルがあるときは、書かずに上書きの確認が要ると伝える。中身が同じファイルは書かない</dd><dt>使う step</dt><dd>手順 5</dd><dt>読むもの</dt><dd>&lt;一時フォルダ&gt;/inputs.json、&lt;一時フォルダ&gt;/result.json、assets/skill-output.css、assets/skill-output-theme.js、出力先にある同名のファイル</dd><dt>書くもの</dt><dd>&lt;出力先&gt;/アクセシビリティの検査結果.json、&lt;出力先&gt;/アクセシビリティの検査結果.html、&lt;一時フォルダ&gt;/write-status.json</dd></dl></div>
+</section>
+<section id="s3" class="sec"><h2>skillを使う前に</h2>
+<p class="lead">このスキルの目的: 画面のアクセシビリティの違反を、直す前に WCAG の観点で見つける<br>この章は、このスキルを初めて動かす前に、使う人がすることを 4 つにまとめる。上から順に確かめれば、動かしている途中で止まらずに済む。</p>
+<h3>1. 入れるもの</h3>
+<p>スキルのコマンドは、次のツールで動く。ないときは、スキルが最初に入れるかを聞いて止まる。</p>
+<div class="scroll"><table class="t"><tr><th>ツール</th><th>区分</th><th>版</th></tr><tr><td>node</td><td>前提</td><td>―</td></tr><tr><td>npm</td><td>前提</td><td>―</td></tr><tr><td>playwright</td><td>スキルごとのツール</td><td>1.65.1</td></tr><tr><td>axe-core</td><td>スキルごとのツール</td><td>4.14.1</td></tr><tr><td>@axe-core/playwright</td><td>スキルごとのツール</td><td>4.14.1</td></tr><tr><td>ajv</td><td>スキルごとのツール</td><td>8.20.0</td></tr><tr><td>ajv-formats</td><td>スキルごとのツール</td><td>3.0.1</td></tr><tr><td>ajv-keywords</td><td>スキルごとのツール</td><td>5.1.0</td></tr></table></div>
+<details><summary>OS ごとの入れ方を開く</summary><div class="scroll"><table class="t"><tr><th>OS</th><th>ツール</th><th>入れるコマンド</th></tr><tr><td>macOS</td><td>node</td><td><code>brew --version &amp;&amp; brew install node</code></td></tr><tr><td>Linux</td><td>node</td><td><code>brew --version &amp;&amp; brew install node</code></td></tr><tr><td>Windows</td><td>node</td><td><code>winget install OpenJS.NodeJS.LTS</code></td></tr><tr><td>macOS</td><td>npm</td><td><code>brew --version &amp;&amp; brew install node</code></td></tr><tr><td>Linux</td><td>npm</td><td><code>brew --version &amp;&amp; brew install node</code></td></tr><tr><td>Windows</td><td>npm</td><td><code>winget install OpenJS.NodeJS.LTS</code></td></tr><tr><td>すべての OS</td><td>playwright</td><td><code>npm install --prefix &quot;&lt;ツールのフォルダ&gt;&quot; playwright@1.65.1 &amp;&amp; node &quot;&lt;ツールのフォルダ&gt;/node_modules/playwright/cli.js&quot; install chromium</code></td></tr><tr><td>すべての OS</td><td>axe-core</td><td><code>npm install --prefix &quot;&lt;ツールのフォルダ&gt;&quot; axe-core@4.14.1</code></td></tr><tr><td>すべての OS</td><td>@axe-core/playwright</td><td><code>npm install --prefix &quot;&lt;ツールのフォルダ&gt;&quot; @axe-core/playwright@4.14.1</code></td></tr><tr><td>すべての OS</td><td>ajv</td><td><code>npm install --prefix &quot;&lt;ツールのフォルダ&gt;&quot; ajv@8.20.0</code></td></tr><tr><td>すべての OS</td><td>ajv-formats</td><td><code>npm install --prefix &quot;&lt;ツールのフォルダ&gt;&quot; ajv-formats@3.0.1</code></td></tr><tr><td>すべての OS</td><td>ajv-keywords</td><td><code>npm install --prefix &quot;&lt;ツールのフォルダ&gt;&quot; ajv-keywords@5.1.0</code></td></tr></table></div></details>
+<h3>2. 許すもの</h3>
+<p>Claude Code の権限の設定(settings.json の permissions.allow)に、次の 4 行を追加する。追加すると、スキルがコマンドを実行するたびに許可を聞かない。</p><details><summary>追加する 4 行を開く</summary><pre class="copy">"Bash(node --version)",
+"Bash(npm --version)",
+"Bash(node -e \"const f=require('fs'),p=require('path'),m=p.join(process.argv[1],'node_modules'),d=p.join(m,process.argv[2]);let ok=false;try{ok=f.existsSync(p.join(d,process.argv[3]))&amp;&amp;JSON.parse(f.readFileSync(p.join(d,'package.json'),'utf8')).version===process.argv[4]&amp;&amp;f.existsSync(require(p.join(m,'playwright')).chromium.executablePath())}catch{}process.exit(ok?0:1)\":*)",
+"Bash(node -e \"const f=require('fs'),p=require('path'),d=p.join(process.argv[1],'node_modules',process.argv[2]);process.exit(f.existsSync(p.join(d,process.argv[3]))&amp;&amp;JSON.parse(f.readFileSync(p.join(d,'package.json'),'utf8')).version===process.argv[4]?0:1)\":*)"</pre><p>なし</p></details>
+<h3>3. スキルが触るファイル</h3>
+<p>動かす前に、スキルが書くファイルと消すファイルを知っておくための表。大事なファイルが入っていれば、先に写しを取る。</p>
+<div class="scroll"><table class="t"><tr><th>扱い</th><th>名前</th><th>場所</th></tr><tr><td>書く</td><td>検査結果の JSON</td><td><code>&lt;出力先のフォルダ&gt;/アクセシビリティの検査結果.json</code></td></tr><tr><td>書く</td><td>検査結果の HTML</td><td><code>&lt;出力先のフォルダ&gt;/アクセシビリティの検査結果.html</code></td></tr><tr><td>書く</td><td>ツールのフォルダ</td><td><code>.tools/</code></td></tr><tr><td>書いて消す</td><td>一時フォルダ</td><td><code>&lt;OS の一時フォルダ&gt;/axe-core-&lt;乱数&gt;/</code></td></tr><tr><td>書いて消す</td><td>検査の入力</td><td><code>&lt;一時フォルダのパス&gt;/inputs.json</code></td></tr><tr><td>書いて消す</td><td>axe-core の生の結果</td><td><code>&lt;一時フォルダのパス&gt;/raw.json</code></td></tr><tr><td>書いて消す</td><td>整形した検査結果</td><td><code>&lt;一時フォルダのパス&gt;/result.json</code></td></tr><tr><td>書いて消す</td><td>書いた結果の記録</td><td><code>&lt;一時フォルダのパス&gt;/write-status.json</code></td></tr><tr><td>読むだけ</td><td>ログインの状態のファイル</td><td>依頼で渡す</td></tr><tr><td>読むだけ</td><td>前の回の結果</td><td>依頼で渡す</td></tr></table></div>
+<p>この表にないファイルとフォルダは、スキルは触らない。</p>
+<h3>4. 止まる所</h3>
+<p>なし</p>
+</section>
+</main>
+<script>(function (g) {
+  'use strict';
+  var KIND_LABEL = { md: 'ファイル md', json: 'ファイル JSON', folder: 'フォルダ', chat: 'チャット', text: 'ファイル', html: 'ファイル' };
+  var KIND_ICON = { md: 'M', json: '{}', folder: '▸', chat: '●', text: '≡', html: '<>' };
+  var TOGGLE = { md: 1, json: 1, folder: 1 };
+
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function detect(text) {
+    var t = String(text == null ? '' : text);
+    var s = t.trim();
+    if (s.charAt(0) === '{' || s.charAt(0) === '[') {
+      try { JSON.parse(s); return 'json'; } catch (e) { /* JSON ではない */ }
+    }
+    if (/^.*(├──|└──)/m.test(t)) return 'folder';
+    if (/^#{1,6}\s/m.test(t) || /^\s*\|?\s*:?-{3,}:?\s*\|/m.test(t)) return 'md';
+    return 'text';
+  }
+
+  // ---- md ----
+  function inline(raw) {
+    var s = esc(raw);
+    var codes = [];
+    s = s.replace(/`([^`]+)`/g, function (m, c) { codes.push(c); return '\u0000' + (codes.length - 1) + '\u0000'; });
+    s = s.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/\u0000(\d+)\u0000/g, function (m, i) { return '<code>' + codes[+i] + '</code>'; });
+    return s;
+  }
+
+  function splitRow(line) {
+    var t = line.trim();
+    if (t.charAt(0) === '|') t = t.slice(1);
+    if (t.charAt(t.length - 1) === '|' && t.charAt(t.length - 2) !== '\\') t = t.slice(0, -1);
+    return t.split(/(?<!\\)\|/).map(function (c) { return c.trim().replace(/\\\|/g, '|'); });
+  }
+  function isSep(line) { return /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/.test(line) && line.indexOf('-') >= 0; }
+
+  function mdToHtml(text) {
+    var lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+    var out = [];
+    var i = 0;
+    if (lines[0] && lines[0].trim() === '---') {
+      var j = 1;
+      while (j < lines.length && lines[j].trim() !== '---') j++;
+      if (j < lines.length) {
+        var rows = [];
+        for (var k = 1; k < j; k++) {
+          var m = /^([^:\s][^:]*):\s*(.*)$/.exec(lines[k]);
+          if (m) rows.push('<tr><th>' + inline(m[1]) + '</th><td>' + inline(m[2]) + '</td></tr>');
+        }
+        out.push('<table class="sv-front"><tbody>' + rows.join('') + '</tbody></table>');
+        i = j + 1;
+      }
+    }
+    var para = [];
+    function flush() {
+      if (para.length) { out.push('<p>' + para.map(inline).join('<br>') + '</p>'); para = []; }
+    }
+    var stack = [];
+    function closeLists(to) {
+      while (stack.length > to) out.push('</li></' + stack.pop().tag + '>');
+    }
+    for (; i < lines.length; i++) {
+      var line = lines[i];
+      var fence = /^\s*```/.exec(line);
+      if (fence) {
+        flush(); closeLists(0);
+        var buf = [];
+        i++;
+        while (i < lines.length && !/^\s*```/.test(lines[i])) { buf.push(lines[i]); i++; }
+        out.push('<pre class="sv-code"><code>' + esc(buf.join('\n')) + '</code></pre>');
+        continue;
+      }
+      if (/^\s*$/.test(line)) { flush(); closeLists(0); continue; }
+      var h = /^(#{1,4})\s+(.*)$/.exec(line);
+      if (h) { flush(); closeLists(0); out.push('<h' + h[1].length + '>' + inline(h[2]) + '</h' + h[1].length + '>'); continue; }
+      if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { flush(); closeLists(0); out.push('<hr>'); continue; }
+      if (line.trim().charAt(0) === '|' && i + 1 < lines.length && isSep(lines[i + 1])) {
+        flush(); closeLists(0);
+        var head = splitRow(line);
+        var body = [];
+        i += 2;
+        while (i < lines.length && lines[i].trim().charAt(0) === '|') { body.push(splitRow(lines[i])); i++; }
+        i--;
+        out.push('<div class="sv-tablewrap"><table><thead><tr>' + head.map(function (c) { return '<th>' + inline(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+          body.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + inline(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>');
+        continue;
+      }
+      var li = /^(\s*)([-*]|\d+\.)\s+(.*)$/.exec(line);
+      if (li) {
+        flush();
+        var indent = li[1].replace(/\t/g, '    ').length;
+        var tag = /\d/.test(li[2]) ? 'ol' : 'ul';
+        while (stack.length && stack[stack.length - 1].indent > indent) out.push('</li></' + stack.pop().tag + '>');
+        if (stack.length && stack[stack.length - 1].indent === indent && stack[stack.length - 1].tag !== tag) {
+          out.push('</li></' + stack.pop().tag + '>');
+        }
+        if (stack.length && stack[stack.length - 1].indent === indent) {
+          out.push('</li><li>');
+        } else {
+          stack.push({ indent: indent, tag: tag });
+          out.push('<' + tag + '><li>');
+        }
+        out.push(inline(li[3]));
+        continue;
+      }
+      closeLists(0);
+      para.push(line.trim());
+    }
+    flush(); closeLists(0);
+    return out.join('');
+  }
+
+  // ---- json ----
+  function isScalar(v) { return v === null || typeof v !== 'object'; }
+  function cell(v) {
+    if (v === null || v === undefined) return '<span class="sv-none">なし</span>';
+    if (typeof v === 'object') return '<code>' + esc(JSON.stringify(v)) + '</code>';
+    return esc(v);
+  }
+  function jsonValue(v, level) {
+    if (isScalar(v)) return '<div class="sv-kv"><span class="sv-v">' + cell(v) + '</span></div>';
+    if (Array.isArray(v)) {
+      if (v.length && v.every(function (x) { return x && typeof x === 'object' && !Array.isArray(x); })) {
+        var cols = [];
+        v.forEach(function (o) { Object.keys(o).forEach(function (k) { if (cols.indexOf(k) < 0) cols.push(k); }); });
+        return '<div class="sv-tablewrap sv-jtable"><table><thead><tr>' + cols.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+          v.map(function (o) { return '<tr>' + cols.map(function (c) { return '<td>' + (Object.prototype.hasOwnProperty.call(o, c) ? cell(o[c]) : '<span class="sv-none">なし</span>') + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+      }
+      if (v.every(isScalar)) {
+        return '<div class="sv-chips">' + v.map(function (x) { return '<span class="sv-chip">' + cell(x) + '</span>'; }).join('') + '</div>';
+      }
+      return '<pre class="sv-code"><code>' + esc(JSON.stringify(v, null, 2)) + '</code></pre>';
+    }
+    if (level >= 4) return '<pre class="sv-code"><code>' + esc(JSON.stringify(v, null, 2)) + '</code></pre>';
+    return jsonObject(v, level);
+  }
+  function headCount(v) {
+    return Array.isArray(v) ? '<span class="sv-count">' + v.length + ' 件</span>' : '';
+  }
+  function jsonObject(o, level) {
+    var keys = Object.keys(o);
+    var scalars = keys.filter(function (k) { return isScalar(o[k]); });
+    var html = '';
+    if (scalars.length) {
+      html += '<div class="sv-jcard sv-l' + level + '"><div class="sv-kvs">' + scalars.map(function (k) {
+        return '<div class="sv-kv"><span class="sv-k">' + esc(k) + '</span><span class="sv-v">' + cell(o[k]) + '</span></div>';
+      }).join('') + '</div></div>';
+    }
+    keys.forEach(function (k) {
+      if (isScalar(o[k])) return;
+      var nextLevel = Array.isArray(o[k]) ? level : level + 1;
+      html += '<div class="sv-jcard sv-l' + level + '"><div class="sv-jhead"><span class="sv-k">' + esc(k) + '</span>' + headCount(o[k]) + '</div>' + jsonValue(o[k], nextLevel) + '</div>';
+    });
+    return html;
+  }
+  function jsonToHtml(text) {
+    var v;
+    try { v = JSON.parse(text); } catch (e) { return '<pre class="sv-code"><code>' + esc(text) + '</code></pre>'; }
+    if (isScalar(v)) return '<div class="sv-jcard sv-l1">' + jsonValue(v, 1) + '</div>';
+    if (Array.isArray(v)) return '<div class="sv-jcard sv-l1"><div class="sv-jhead"><span class="sv-k">(最上位)</span>' + headCount(v) + '</div>' + jsonValue(v, 1) + '</div>';
+    return jsonObject(v, 1);
+  }
+
+  // ---- folder ----
+  function folderParse(text) {
+    var items = [];
+    String(text).replace(/\r\n?/g, '\n').split('\n').forEach(function (line) {
+      if (!line.trim()) return;
+      var prefix = /^[│├└─\s ]*/.exec(line)[0];
+      var name = line.slice(prefix.length).trim();
+      if (!name) return;
+      items.push({ depth: Math.floor(prefix.length / 4), name: name, dir: /\/$/.test(name), secret: /\.env$/.test(name) });
+    });
+    return items;
+  }
+  function folderToHtml(text) {
+    var items = folderParse(text);
+    return '<ul class="sv-tree">' + items.map(function (it) {
+      return '<li class="sv-node" style="padding-left:' + (it.depth * 20) + 'px"><span class="sv-ico ' + (it.dir ? 'sv-dir' : 'sv-file') + '">' + (it.dir ? '▸' : '·') + '</span><span class="sv-name">' + esc(it.name) + '</span>' +
+        (it.secret ? '<span class="sv-secret">秘密の値</span>' : '') + '</li>';
+    }).join('') + '</ul>';
+  }
+  function folderCounts(text) {
+    var items = folderParse(text);
+    var d = items.filter(function (x) { return x.dir; }).length;
+    return { dirs: d, files: items.length - d };
+  }
+
+  // ---- text ----
+  function textToHtml(text) {
+    var lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+    return '<div class="sv-lines">' + lines.map(function (l, i) {
+      return '<div class="sv-line"><span class="sv-ln">' + (i + 1) + '</span><span class="sv-lt">' + esc(l) + '</span></div>';
+    }).join('') + '</div>';
+  }
+
+  function bar(kind, name, note, extra, toggle) {
+    return '<div class="sv-bar"><span class="sv-kicon">' + esc(KIND_ICON[kind]) + '</span>' +
+      '<span class="sv-fname">' + esc(name || '') + '</span>' +
+      '<span class="sv-tag">' + esc(KIND_LABEL[kind]) + '</span>' +
+      (extra ? '<span class="sv-extra">' + esc(extra) + '</span>' : '') +
+      (note ? '<span class="sv-note">' + esc(note) + '</span>' : '') +
+      (toggle ? '<span class="sv-toggle"><button type="button" data-sv="view" aria-pressed="true">整えた表示</button><button type="button" data-sv="raw" aria-pressed="false">元の文字</button></span>' : '') +
+      '</div>';
+  }
+
+  function toHtml(data) {
+    data = data || {};
+    var text = data.text == null ? '' : String(data.text);
+    var kind = data.kind || detect(text);
+    if (!KIND_LABEL[kind]) kind = detect(text);
+    var extra = '';
+    var body;
+    if (kind === 'html') {
+      body = '<iframe class="sv-frame" sandbox="allow-scripts" srcdoc="' + esc(text) + '"></iframe>';
+    } else if (kind === 'chat') {
+      body = '<div class="sv-chat"><div class="sv-msg"><span class="sv-ai">AI</span><div class="sv-bubble sv-doc">' + mdToHtml(text) + '</div></div></div>';
+    } else if (kind === 'text') {
+      extra = 'md、JSON、フォルダの木のどれでもないので、文字のまま出します';
+      body = '<div class="sv-body">' + textToHtml(text) + '</div>';
+    } else {
+      var view = kind === 'md' ? '<div class="sv-doc">' + mdToHtml(text) + '</div>' : kind === 'json' ? jsonToHtml(text) : folderToHtml(text);
+      if (kind === 'folder') { var c = folderCounts(text); extra = 'フォルダ ' + c.dirs + '、ファイル ' + c.files; }
+      body = '<div class="sv-body"><div class="sv-pane" data-pane="view">' + view + '</div><div class="sv-pane" data-pane="raw" hidden><pre class="sv-raw">' + esc(text) + '</pre></div></div>';
+    }
+    return '<div class="sv-root sv-k-' + kind + '">' + bar(kind, data.name, data.note, extra, !!TOGGLE[kind]) + body + '</div>';
+  }
+
+  function render(el, data) {
+    el.innerHTML = toHtml(data);
+    var root = el.querySelector('.sv-root');
+    if (!root) return;
+    var buttons = root.querySelectorAll('.sv-toggle button');
+    Array.prototype.forEach.call(buttons, function (b) {
+      b.addEventListener('click', function () {
+        var want = b.getAttribute('data-sv');
+        Array.prototype.forEach.call(buttons, function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
+        Array.prototype.forEach.call(root.querySelectorAll('.sv-pane'), function (p) {
+          if (p.getAttribute('data-pane') === want) p.removeAttribute('hidden'); else p.setAttribute('hidden', '');
+        });
+      });
+    });
+  }
+
+  g.SampleViewer = { detect: detect, toHtml: toHtml, render: render };
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script>
+var D={"n":"checking-ui-accessibility-with-axe-core","s":"画面の axe-core によるアクセシビリティの検査","t":"skill","k":[{"n":"一言で","s":"","t":"branch","k":[{"n":"何をするか","s":"ブラウザで開いた画面に axe-core を実行し、WCAG の A と AA の規則に当たる違反の一覧と、axe-core が自動では決められなかった要確認の一覧を、スキーマ付きの JSON と人が読む HTML に書き、画面ごとの件数をチャットに表示する。","t":"","k":[]},{"n":"目的","s":"画面のアクセシビリティの違反を、直す前に WCAG の観点で見つける","t":"","k":[]},{"n":"発動する場面","s":"発動する場面は、動いているアプリの画面の URL か、e2e/ の準備がある画面のパスを添えて、「/orders の画面のアクセシビリティの違反を axe-core で検査して」のように依頼されたとき。","t":"","k":[]},{"n":"発動しない場面","s":"発動しない場面は、違反の直し、検査結果の書き戻し、見た目の崩れの検査、色や余白の決まりとの突き合わせ。","t":"","k":[]}]},{"n":"入力","s":"","t":"branch","k":[{"n":"検査する画面","s":"必須。ユーザーのチャット入力。依頼の文面の URL(http://、https://、file://)か、/ から始まるパス(1 つ以上)","t":"","k":[]},{"n":"e2e/ のフォルダ","s":"任意。ユーザーのチャット入力。依頼の文面のパス","t":"","k":[]},{"n":"ログインの状態のファイル","s":"任意。既存のファイル。依頼の文面のパス(Playwright の storageState の JSON)","t":"","k":[]},{"n":"出力先のフォルダ","s":"任意。ユーザーのチャット入力。依頼の文面のパス","t":"","k":[]},{"n":"前の回の結果","s":"任意。既存のファイル。依頼の文面のパス(前の回の アクセシビリティの検査結果.json)","t":"","k":[]}]},{"n":"出力","s":"","t":"branch","k":[{"n":"検査結果の JSON","s":"ファイル。\u003c出力先のフォルダ>/アクセシビリティの検査結果.json","t":"","k":[]},{"n":"検査結果の HTML","s":"ファイル。\u003c出力先のフォルダ>/アクセシビリティの検査結果.html","t":"","k":[]},{"n":"検査の概要","s":"チャットへの表示(成果物の表示)。見出し「アクセシビリティの検査結果(axe-core)」と、画面ごとの違反と要確認の件数、2 ファイルのパス","t":"","k":[]},{"n":"ツールのフォルダ","s":"フォルダ。.tools/(直下に .gitignore、package.json、package-lock.json、node_modules/)","t":"","k":[]}]},{"n":"フロー","s":"","t":"branch","k":[{"n":"phase 1 前提ツールの確かめとインストール","s":"step 手順 1","t":"phase","k":[]},{"n":"phase 2 検査の入力の確定","s":"step 手順 2","t":"phase","k":[]},{"n":"phase 3 画面の検査","s":"step 手順 3","t":"phase","k":[]},{"n":"phase 4 検査結果の整形と形の確かめ","s":"step 手順 4","t":"phase","k":[]},{"n":"phase 5 検査結果の書き出し","s":"step 手順 5","t":"phase","k":[]},{"n":"phase 6 検査の概要の報告","s":"step 手順 6","t":"phase","k":[]}]},{"n":"リファレンス","s":"","t":"branch","k":[{"n":"axe-core の生の結果.schema.json","s":"","t":"file","k":[]},{"n":"アクセシビリティの検査結果.schema.json","s":"","t":"file","k":[]},{"n":"書いた結果の記録.schema.json","s":"","t":"file","k":[]},{"n":"検査の入力.schema.json","s":"","t":"file","k":[]}]},{"n":"スクリプト","s":"","t":"branch","k":[{"n":"build-result.mjs","s":"raw.json(axe-core の生の結果)を、SARIF 形の検査結果 JSON に整形し、違反と要確認の 1 件ごとに、番号(V001、R001)と指紋(fileQuote/v1)と達成基準を付けて result.json に書く。step 手順 4","t":"file","k":[{"n":"tests/build-result.test.mjs","s":"build-result.mjs が、保存した生の結果の見本から、違反と要確認を別の kind と番号で持つ SARIF 形の結果を、同じ入力から同じ中身で作り、形のファイルに合うかを確かめる","t":"file","k":[]}]},{"n":"check-shape.mjs","s":"確かめる JSON が、形のファイル(JSON Schema)に合うかを Ajv で確かめる。形のファイル自体が、閉じた形と必須の欄と空でない文字列を持つかも確かめる。step 手順 2 から手順 5","t":"file","k":[{"n":"tests/check-shape.test.mjs","s":"check-shape.mjs の終了コードが、合う JSON で 0、外れで 1、閉じていない形のファイルで 1、読めないファイルと引数の誤りで 2 になり、外れの行が場所と直し方を持つかを確かめる","t":"file","k":[]}]},{"n":"decide-inputs.mjs","s":"依頼から取った画面の URL、e2e/ のフォルダ、ログインの状態のファイル、出力先、前の回の結果から、検査の入力を決めて一時フォルダの inputs.json に書く。step 手順 2","t":"file","k":[{"n":"tests/decide-inputs.test.mjs","s":"decide-inputs.mjs が、URL とパスから画面の一覧を決め、準備情報の稼働中の URL でパスを URL にし、足りない入力と読めないファイルで終了コード 2 になるかを確かめる","t":"file","k":[]}]},{"n":"fingerprint.mjs","s":"指摘の指紋(ファイルと引用から作る fileQuote/v1)を作り、前の回と今の回の SARIF を指紋で比べて、指摘の増減を報告する。step なし(ほかのスクリプトが読む)","t":"file","k":[{"n":"tests/fingerprint.test.mjs","s":"fingerprint.mjs の指紋が、空白と区切りの違いで変わらず、compare が 4 つの状態と古い記録を出し、入力の違いで 1 か 2 になるかを確かめる","t":"file","k":[]}]},{"n":"load-ajv.mjs","s":"Ajv 一式(ajv、ajv-formats、ajv-keywords)を .tools から読み、ほかのスクリプトが import して使えるようにする部品。step なし(ほかのスクリプトが読む)","t":"file","k":[{"n":"tests/load-ajv.test.mjs","s":"load-ajv.mjs が、Ajv 一式を読めるときに 3 つの部品を返し、.tools がないときと node_modules が空のときに理由とユーザーが次にすることを持つ Error を投げるかを確かめる","t":"file","k":[]}]},{"n":"make-sample.mjs","s":"保存した生の結果の見本(scripts/tests/raw-sample/raw-sample.json)から、検査結果の JSON と HTML の見本を、ブラウザを使わずに作る。step なし(見本を作るコマンド)","t":"file","k":[{"n":"tests/make-sample.test.mjs","s":"make-sample.mjs が、ブラウザなしで見本の JSON と HTML を書き、2 回作った中身が同じで、スキルの samples/ の見本と同じで、JSON が形のファイルに合うかを確かめる","t":"file","k":[]}]},{"n":"run-axe.mjs","s":"inputs.json の画面を、ツールのフォルダの playwright の chromium で 1 つずつ開き、@axe-core/playwright の new AxeBuilder({ page }).withTags(\u003c検査したタグ>).analyze() を日本語の文言で実行して、違反と要確認の生の結果を raw.json に書く。step 手順 3","t":"file","k":[{"n":"tests/run-axe.test.mjs","s":"run-axe.mjs が、違反を持つ見本の HTML を chromium で開いて axe-core を実行し、違反と要確認を raw.json に書き、開けない画面があるときは終了コード 1、tmp がないときは 2 になるかを確かめる","t":"file","k":[]}]},{"n":"show-summary.mjs","s":"result.json と write-status.json から、画面ごとの違反と要確認の件数、書いた 2 ファイルのパス、前の回の結果があるときの増減を、チャットに出す文面にして標準出力に出し、一時フォルダを消す。step 手順 6","t":"file","k":[{"n":"tests/show-summary.test.mjs","s":"show-summary.mjs が、画面ごとの件数と 2 ファイルのパスと、前の回があるときの増減を出し、終わったあとに一時フォルダを消し、読めないときは一時フォルダを残して終了コード 2 で止まるかを確かめる","t":"file","k":[]}]},{"n":"write-outputs.mjs","s":"result.json から、違反と要確認を別の章に出す 1 ファイルの HTML を作り、出力先に結果の JSON と HTML を書く。出力先に中身の違う同名のファイルがあるときは、書かずに上書きの確認が要ると伝える。中身が同じファイルは書かない。step 手順 5","t":"file","k":[{"n":"tests/write-outputs.test.mjs","s":"write-outputs.mjs が、結果の JSON と HTML を出力先に書き、同じ中身では書かず、中身が違う既存のファイルがあるときは確認なしに上書きせず(終了コード 3)、HTML の中の値を逸脱せずに出し、違反と要確認を別の章に出すかを確かめる","t":"file","k":[]}]},{"n":"tests/ajv-skip.mjs","s":"Ajv 一式(ajv、ajv-formats、ajv-keywords)が .tools/ にそろうかを、load-ajv.mjs が読めるかで決め、Ajv を使うテストが飛ばす理由を出す部品","t":"file","k":[]},{"n":"tests/intermediate-schemas.test.mjs","s":"一時フォルダの JSON(inputs.json、raw.json、write-status.json)の形のファイルが、スクリプトが書く中身に合い、欄の抜けと決まった値の外の値を外れにするかを確かめる","t":"file","k":[]},{"n":"tests/raw-sample/raw-sample.json","s":"","t":"file","k":[]},{"n":"tests/violations-sample/index.html","s":"","t":"file","k":[]}]},{"n":"ほかのファイル","s":"","t":"branch","k":[{"n":"assets/guide/構成.md","s":"","t":"file","k":[]},{"n":"assets/skill-output-theme.js","s":"","t":"file","k":[]},{"n":"assets/skill-output.css","s":"","t":"file","k":[]},{"n":"samples/アクセシビリティの検査結果.html","s":"","t":"file","k":[]}]}]};
+var open={};function key(p){return p.join(".")}function build(nd,p,d){var r=document.createElement("div");r.className="row";var b=document.createElement("div");b.className="n t-"+(d==0?"skill":nd.t||"");b.setAttribute("data-so-keep","");var c=document.createElement("span");c.className="c";if(nd.k.length){b.className+=" has";c.textContent=open[key(p)]?"\u25be":"\u25b8"}b.appendChild(c);b.appendChild(document.createTextNode(nd.n));if(nd.s){var s=document.createElement("span");s.className="s";s.textContent=nd.s;b.appendChild(s)}r.appendChild(b);if(nd.k.length){b.addEventListener("click",function(ev){ev.stopPropagation();open[key(p)]=!open[key(p)];draw()});if(open[key(p)]){var k=document.createElement("div");k.className="kids";nd.k.forEach(function(ch,i){k.appendChild(build(ch,p.concat(i),d+1))});r.appendChild(k)}}return r}function draw(){var m=document.getElementById("map");m.textContent="";m.appendChild(build(D,[0],0))}function walk(nd,p,f){f(p,nd);nd.k.forEach(function(ch,i){walk(ch,p.concat(i),f)})}function reset(){open={};open["0"]=true}document.getElementById("ex").addEventListener("click",function(){walk(D,[0],function(p,n){if(n.k.length)open[key(p)]=true});draw()});document.getElementById("co").addEventListener("click",function(){reset();draw()});var w=document.getElementById("wrap"),dr=null;w.addEventListener("mousedown",function(e){if(e.target.closest(".n"))return;dr={x:e.clientX,y:e.clientY,l:w.scrollLeft,t:w.scrollTop};w.classList.add("drag")});window.addEventListener("mousemove",function(e){if(!dr)return;w.scrollLeft=dr.l-(e.clientX-dr.x);w.scrollTop=dr.t-(e.clientY-dr.y)});window.addEventListener("mouseup",function(){dr=null;w.classList.remove("drag")});reset();draw();document.querySelectorAll("#toc button").forEach(function(b){b.addEventListener("click",function(){document.querySelectorAll("#toc button").forEach(function(x){x.classList.toggle("on",x===b)});document.querySelectorAll(".sec").forEach(function(s){s.classList.toggle("on",s.id===b.dataset.k)});document.querySelector("main").scrollTop=0;window.scrollTo(0,0)})});var sd=document.getElementById("smpdata");if(sd){var S=JSON.parse(sd.textContent),M=document.getElementById("modal"),MB=document.getElementById("mb");function shut(){M.hidden=true;MB.textContent=""}document.querySelectorAll(".smp").forEach(function(b){b.addEventListener("click",function(){var x=S[+b.dataset.i];document.getElementById("mt").textContent=x.rel;MB.textContent="";SampleViewer.render(MB,{name:x.rel,kind:x.kind,text:x.text});M.hidden=false;MB.scrollTop=0})});document.getElementById("mx").addEventListener("click",shut);M.addEventListener("click",function(e){if(e.target===M)shut()});document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!M.hidden)shut()})}
+</script>
+</body></html>

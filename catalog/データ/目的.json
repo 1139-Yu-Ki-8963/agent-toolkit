@@ -124,13 +124,13 @@
     },
     {
       "name": "表示した画面を検査して、指摘を書き戻す",
-      "line": "ブラウザで表示した画面を、axe-core で WCAG(世界基準のアクセシビリティの規格)の観点で検査し、前回の画面の写真と今の画面の写真を比べる VRT で見た目の差を見つけ、繰り返し出た指摘を DESIGN.md と検査の規則に書き戻す。3 本とも、まだ作っていない。",
+      "line": "ブラウザで表示した画面を、axe-core で WCAG(世界基準のアクセシビリティの規格)の観点で検査し、前回の画面の写真と今の画面の写真を比べる VRT で見た目の差を見つけ、繰り返し出た指摘を、DESIGN.md の決定の記録に書き戻す。",
       "target": "UI",
       "folder": "skills",
       "flow": [
         "checking-ui-accessibility-with-axe-core",
-        "checking-ui-visual-changes",
-        "writing-back-ui-review-findings"
+        "reconciling-ui-screenshots",
+        "managing-design-md-rules-from-review-findings"
       ],
       "rules": []
     },

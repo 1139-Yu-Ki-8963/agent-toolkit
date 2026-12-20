@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>アクセシビリティの検査結果</title>
+<style>
+/* DESIGN.md から scripts/build-css.mjs が作ったファイル。手で直さない */
+
+:root {
+  color-scheme: light;
+  --so-font: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif;
+  --so-mono: ui-monospace, Menlo, monospace;
+  --so-accent: #1f4e8c;
+  --so-accent-soft: #e8eef7;
+  --so-on-accent: #ffffff;
+  --so-fg: #1f2328;
+  --so-sub: #5b6470;
+  --so-bg: #eef0f3;
+  --so-surface: #ffffff;
+  --so-line: #9aa1ab;
+  --so-line-row: #e3e6ea;
+  --so-th: #f0f2f5;
+  --so-code: #eef1f5;
+  --so-fix: #b42318;
+  --so-fix-bg: #fdecea;
+  --so-warn: #8a5300;
+  --so-warn-bg: #fff4e0;
+  --so-ok: #166c2f;
+  --so-ok-bg: #e6f4ea;
+  --so-space-2xs: 2px;
+  --so-space-xs: 4px;
+  --so-space-sm: 8px;
+  --so-space-md: 12px;
+  --so-space-lg: 16px;
+  --so-space-xl: 20px;
+  --so-space-2xl: 24px;
+  --so-space-3xl: 32px;
+  --so-radius-sm: 6px;
+  --so-radius-md: 10px;
+  --so-radius-full: 999px;
+  --so-text-h1: 24px;
+  --so-weight-h1: 700;
+  --so-leading-h1: 1.4;
+  --so-text-h2: 19px;
+  --so-weight-h2: 700;
+  --so-leading-h2: 1.4;
+  --so-text-h3: 16px;
+  --so-weight-h3: 600;
+  --so-leading-h3: 1.5;
+  --so-text-body: 15px;
+  --so-weight-body: 400;
+  --so-leading-body: 1.7;
+  --so-text-menu: 14px;
+  --so-weight-menu: 400;
+  --so-leading-menu: 1.7;
+  --so-text-caption: 13px;
+  --so-weight-caption: 400;
+  --so-leading-caption: 1.6;
+  --so-text-code: 13px;
+  --so-weight-code: 400;
+  --so-leading-code: 1.5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --so-accent: #8fb3ec;
+    --so-accent-soft: #26344a;
+    --so-on-accent: #16181c;
+    --so-fg: #e6e8eb;
+    --so-sub: #a2a9b3;
+    --so-bg: #0f1114;
+    --so-surface: #181b20;
+    --so-line: #5a626d;
+    --so-line-row: #2a2f36;
+    --so-th: #20242a;
+    --so-code: #20242a;
+    --so-fix: #ff9a8f;
+    --so-fix-bg: #3d2220;
+    --so-warn: #f2b866;
+    --so-warn-bg: #3b2c12;
+    --so-ok: #7fd49a;
+    --so-ok-bg: #173525;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --so-accent: #8fb3ec;
+  --so-accent-soft: #26344a;
+  --so-on-accent: #16181c;
+  --so-fg: #e6e8eb;
+  --so-sub: #a2a9b3;
+  --so-bg: #0f1114;
+  --so-surface: #181b20;
+  --so-line: #5a626d;
+  --so-line-row: #2a2f36;
+  --so-th: #20242a;
+  --so-code: #20242a;
+  --so-fix: #ff9a8f;
+  --so-fix-bg: #3d2220;
+  --so-warn: #f2b866;
+  --so-warn-bg: #3b2c12;
+  --so-ok: #7fd49a;
+  --so-ok-bg: #173525;
+}
+
+body {
+  margin: 0;
+  font-family: var(--so-font);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.7;
+  color: var(--so-fg);
+  background: var(--so-bg);
+}
+
+h1 {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h2 {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h3 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+a {
+  color: var(--so-accent);
+}
+
+.so-sub {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--so-sub);
+}
+
+.so-card {
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+  border-radius: var(--so-radius-md);
+  padding: 16px 20px;
+}
+
+.so-tag {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 2px 12px;
+  border-radius: var(--so-radius-full);
+}
+
+.so-tag-fix {
+  color: var(--so-fix);
+  background: var(--so-fix-bg);
+}
+
+.so-tag-warn {
+  color: var(--so-warn);
+  background: var(--so-warn-bg);
+}
+
+.so-tag-ok {
+  color: var(--so-ok);
+  background: var(--so-ok-bg);
+}
+
+.so-btn, .so-btn-primary {
+  font: inherit;
+  font-size: 15px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: var(--so-radius-sm);
+  cursor: pointer;
+}
+
+.so-btn {
+  color: var(--so-fg);
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+}
+
+.so-btn-primary {
+  color: var(--so-on-accent);
+  background: var(--so-accent);
+  border: 1px solid var(--so-accent);
+  font-weight: 600;
+}
+
+.so-theme-toggle {
+  position: fixed;
+  top: var(--so-space-md);
+  right: var(--so-space-md);
+  z-index: 10;
+  min-width: 44px;
+  padding: 0;
+}
+
+.so-code {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: nowrap;
+  vertical-align: bottom;
+  font-family: var(--so-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 2px 8px;
+  border-radius: var(--so-radius-sm);
+  background: var(--so-code);
+}
+
+.so-table {
+  border-collapse: collapse;
+  font-size: 14px;
+  border: 0;
+}
+
+.so-table th {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--so-sub);
+  background: var(--so-th);
+  padding: 8px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--so-line-row);
+}
+
+td {
+  background: var(--so-surface);
+}
+
+.so-table td {
+  padding: 8px 12px;
+  border-top: 1px solid var(--so-line-row);
+  background: var(--so-surface);
+}
+
+.so-nav a {
+  display: block;
+  font-size: 14px;
+  padding: 8px 12px;
+  border-radius: var(--so-radius-sm);
+  color: var(--so-fg);
+  text-decoration: none;
+}
+
+.so-nav a:hover, .so-nav a.on {
+  color: var(--so-accent);
+  background: var(--so-accent-soft);
+}
+
+.so-nav a.on {
+  font-weight: 600;
+}
+
+.so-card .so-card:not([data-so-keep]) {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--so-line-row);
+  border-radius: 0;
+  padding: var(--so-space-md) 0 0;
+}
+
+.so-card .so-table {
+  border: 0;
+}
+
+.so-nav{display:flex;flex-direction:column;gap:var(--so-space-xs);margin:var(--so-space-md) 0}
+.pre-wrap{white-space:pre-wrap}
+pre.so-code{overflow-x:auto;margin:0 0 var(--so-space-sm)}
+main{max-width:960px;margin:0 auto;padding:var(--so-space-lg)}
+</style>
+<script>
+/* 明るい表示と暗い表示の切り替えのボタン。skill-output.css の写しと一緒に、出力の HTML の <head> の中に写す。手で直さない */
+(() => {
+  const root = document.documentElement;
+  try { const saved = localStorage.getItem('so-theme'); if (saved === 'light' || saved === 'dark') root.dataset.theme = saved; } catch {}
+  const mq = matchMedia('(prefers-color-scheme: dark)');
+  const now = () => root.dataset.theme || (mq.matches ? 'dark' : 'light');
+  const add = () => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'so-btn so-theme-toggle';
+    btn.setAttribute('aria-label', '明るい表示と暗い表示を切り替える');
+    const show = () => { btn.textContent = now() === 'dark' ? '☀' : '☾'; };
+    btn.addEventListener('click', () => {
+      root.dataset.theme = now() === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('so-theme', root.dataset.theme); } catch {}
+      show();
+    });
+    mq.addEventListener('change', show);
+    show();
+    document.body.appendChild(btn);
+  };
+  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+})();
+
+</script>
+</head>
+<body>
+<main>
+<h1>アクセシビリティの検査結果</h1>
+<p class="so-sub">axe-core 4.14.1 / 検査したタグ wcag2a、wcag2aa、wcag21a、wcag21aa、wcag22aa</p>
+<div class="so-card">
+<p>違反 <strong>6</strong> 件 / 要確認 <strong>1</strong> 件 / 開けなかった画面 <strong>1</strong> 件(画面 2 件)</p>
+</div>
+<nav class="so-nav" aria-label="画面の一覧">
+<a href="#S1">S1 http://localhost:3000/orders</a>
+<a href="#S2">S2 http://localhost:3000/missing</a>
+</nav>
+<h2 id="S1">S1 注文の一覧</h2>
+<p class="so-sub">http://localhost:3000/orders</p>
+<p class="so-sub">実行した規則 64 件 / 違反 6 件 / 要確認 1 件</p>
+
+<h3>違反(6 件)</h3>
+<div class="so-card" id="V001">
+<p><span class="so-tag so-tag-fix">致命的</span> <strong>V001</strong> ボタンには認識可能なテキストが存在しなければなりません</p>
+<p class="so-sub">規則 <a href="https://dequeuniversity.com/rules/axe/4.14/button-name?application=playwright&amp;lang=ja">button-name</a> / WCAG 4.1.2</p>
+<p class="so-sub">要素の対象</p>
+<p><code class="so-code">button</code></p>
+<p class="so-sub">要素の html</p>
+<pre class="so-code">&lt;button&gt;&lt;/button&gt;</pre>
+<p class="so-sub">axe-core の指摘</p>
+<pre class="so-code pre-wrap">次のいずれかを修正します:
+  要素内にスクリーン・リーダーが認識可能なテキストが存在しません
+  aria-label属性が存在しない、または空です
+  aria-labelledby属性が存在しない、存在しない要素を参照している、または空の要素を参照しています
+  要素にtitle属性が指定されていません
+  要素に暗黙の（包含された）&lt;label&gt;が存在しません
+  要素に明示的な&lt;label&gt;が存在しません
+  要素のデフォルトのセマンティクスはrole=&quot;none&quot;またはrole=&quot;presentation&quot;で上書きされませんでした</pre>
+</div>
+<div class="so-card" id="V002">
+<p><span class="so-tag so-tag-fix">致命的</span> <strong>V002</strong> 画像には代替テキストがなければなりません</p>
+<p class="so-sub">規則 <a href="https://dequeuniversity.com/rules/axe/4.14/image-alt?application=playwright&amp;lang=ja">image-alt</a> / WCAG 1.1.1</p>
+<p class="so-sub">要素の対象</p>
+<p><code class="so-code">img</code></p>
+<p class="so-sub">要素の html</p>
+<pre class="so-code">&lt;img src=&quot;data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==&quot;&gt;</pre>
+<p class="so-sub">axe-core の指摘</p>
+<pre class="so-code pre-wrap">次のいずれかを修正します:
+  要素にalt属性が指定されていません
+  aria-label属性が存在しない、または空です
+  aria-labelledby属性が存在しない、存在しない要素を参照している、または空の要素を参照しています
+  要素にtitle属性が指定されていません
+  要素のデフォルトのセマンティクスはrole=&quot;none&quot;またはrole=&quot;presentation&quot;で上書きされませんでした</pre>
+</div>
+<div class="so-card" id="V003">
+<p><span class="so-tag so-tag-fix">致命的</span> <strong>V003</strong> フォーム要素にはラベルがなければなりません</p>
+<p class="so-sub">規則 <a href="https://dequeuniversity.com/rules/axe/4.14/label?application=playwright&amp;lang=ja">label</a> / WCAG 4.1.2</p>
+<p class="so-sub">要素の対象</p>
+<p><code class="so-code">#memo</code></p>
+<p class="so-sub">要素の html</p>
+<pre class="so-code">&lt;input type=&quot;text&quot; id=&quot;memo&quot;&gt;</pre>
+<p class="so-sub">axe-core の指摘</p>
+<pre class="so-code pre-wrap">次のいずれかを修正します:
+  要素に暗黙の（包含された）&lt;label&gt;が存在しません
+  要素に明示的な&lt;label&gt;が存在しません
+  aria-label属性が存在しない、または空です
+  aria-labelledby属性が存在しない、存在しない要素を参照している、または空の要素を参照しています
+  要素にtitle属性が指定されていません
+  要素にplaceholder属性が指定されていません
+  要素のデフォルトのセマンティクスはrole=&quot;none&quot;またはrole=&quot;presentation&quot;で上書きされませんでした</pre>
+</div>
+<div class="so-card" id="V004">
+<p><span class="so-tag so-tag-fix">重大</span> <strong>V004</strong> 要素は色のコントラスト比（最低限）の閾値を満たしていなければなりません</p>
+<p class="so-sub">規則 <a href="https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=playwright&amp;lang=ja">color-contrast</a> / WCAG 1.4.3</p>
+<p class="so-sub">要素の対象</p>
+<p><code class="so-code">p:nth-child(6)</code></p>
+<p class="so-sub">要素の html</p>
+<pre class="so-code">&lt;p style=&quot;color:#bbbbbb;background:#ffffff&quot;&gt;薄い文字の説明&lt;/p&gt;</pre>
+<p class="so-sub">axe-core の指摘</p>
+<pre class="so-code pre-wrap">次のいずれかを修正します:
+  要素のコントラスト比が不十分です 1.91（前景色: #bbbbbb、背景色: #ffffff、フォントサイズ: 12.0pt (16px)、フォントの太さ: normal）。コントラスト比4.5:1を必要とします</pre>
+</div>
+<div class="so-card" id="V005">
+<p><span class="so-tag so-tag-fix">重大</span> <strong>V005</strong> ドキュメントにはナビゲーションを補助するために&lt;title&gt;要素がなければなりません</p>
+<p class="so-sub">規則 <a href="https://dequeuniversity.com/rules/axe/4.14/document-title?application=playwright&amp;lang=ja">document-title</a> / WCAG 2.4.2</p>
+<p class="so-sub">要素の対象</p>
+<p><code class="so-code">html</code></p>
+<p class="so-sub">要素の html</p>
+<pre class="so-code">&lt;html&gt;</pre>
+<p class="so-sub">axe-core の指摘</p>
+<pre class="so-code pre-wrap">次のいずれかを修正します:
+  ドキュメントに空ではない&lt;title&gt;要素が存在しません</pre>
+</div>
+<div class="so-card" id="V006">
+<p><span class="so-tag so-tag-fix">重大</span> <strong>V006</strong> &lt;html&gt;要素にはlang属性がなければなりません</p>
+<p class="so-sub">規則 <a href="https://dequeuniversity.com/rules/axe/4.14/html-has-lang?application=playwright&amp;lang=ja">html-has-lang</a> / WCAG 3.1.1</p>
+<p class="so-sub">要素の対象</p>
+<p><code class="so-code">html</code></p>
+<p class="so-sub">要素の html</p>
+<pre class="so-code">&lt;html&gt;</pre>
+<p class="so-sub">axe-core の指摘</p>
+<pre class="so-code pre-wrap">次のいずれかを修正します:
+  &lt;html&gt;要素にlang属性が指定されていません</pre>
+</div>
+<h3>要確認(1 件)</h3>
+<p class="so-sub">axe-core が自動では決められなかった項目です。人が画面を見て、違反かどうかを決めます。</p>
+<div class="so-card" id="R001">
+<p><span class="so-tag">重大</span> <strong>R001</strong> 要素は色のコントラスト比（最低限）の閾値を満たしていなければなりません</p>
+<p class="so-sub">規則 <a href="https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=playwright&amp;lang=ja">color-contrast</a> / WCAG 1.4.3</p>
+<p class="so-sub">要素の対象</p>
+<p><code class="so-code">p:nth-child(7)</code></p>
+<p class="so-sub">要素の html</p>
+<pre class="so-code">&lt;p style=&quot;color:#000;background-image:linear-gradient(#fff,#eee)&quot;&gt;背景が画像の文字&lt;/p&gt;</pre>
+<p class="so-sub">axe-core の指摘</p>
+<pre class="so-code pre-wrap">次のいずれかを修正します:
+  背景グラデーションのため、要素の背景色を判定できません</pre>
+</div>
+<h2 id="S2">S2 http://localhost:3000/missing</h2>
+<p class="so-sub">http://localhost:3000/missing</p>
+<div class="so-card"><p><span class="so-tag so-tag-fix">開けなかった</span> HTTP 404</p></div>
+</main>
+</body>
+</html>

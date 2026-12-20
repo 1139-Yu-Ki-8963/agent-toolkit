@@ -1,0 +1,238 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "仕分け結果.json の形",
+  "description": "classify-repeats.mjs が、指摘の回の記録と書き戻しの記録から決めた、単位ごとの回数と状態。判断を頼む項目の閉じた選択肢(規則の候補、トークンの候補)も持つ。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "基準",
+    "単位",
+    "規則の候補",
+    "トークンの候補"
+  ],
+  "properties": {
+    "基準": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "繰り返しの回数",
+        "剪定の回数"
+      ],
+      "properties": {
+        "繰り返しの回数": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "剪定の回数": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "単位": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "単位",
+          "出どころ",
+          "規則の文",
+          "回数",
+          "箇所数",
+          "回の識別",
+          "最初の回",
+          "最後の回",
+          "状態",
+          "状態の理由",
+          "既にある規則の番号",
+          "重さ",
+          "確かめる場所",
+          "違反の例",
+          "書き戻しの記録の最新の件"
+        ],
+        "properties": {
+          "単位": {
+            "type": "string",
+            "minLength": 1
+          },
+          "出どころ": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "checking-ui-against-design-md",
+                "lint",
+                "axe-core",
+                "vrt"
+              ]
+            },
+            "minItems": 1
+          },
+          "規則の文": {
+            "type": "string",
+            "minLength": 1
+          },
+          "回数": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "箇所数": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "回の識別": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "最初の回": {
+            "type": "string",
+            "minLength": 1
+          },
+          "最後の回": {
+            "type": "string",
+            "minLength": 1
+          },
+          "状態": {
+            "enum": [
+              "1 回だけ",
+              "書き戻す",
+              "機械へ移す",
+              "剪定する",
+              "変更なし"
+            ]
+          },
+          "状態の理由": {
+            "type": "string",
+            "minLength": 1
+          },
+          "既にある規則の番号": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "重さ": {
+            "enum": [
+              "直す",
+              "できれば直す"
+            ]
+          },
+          "確かめる場所": {
+            "enum": [
+              "コード",
+              "画面",
+              "コードと画面"
+            ]
+          },
+          "違反の例": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ファイル",
+              "行",
+              "引用"
+            ],
+            "properties": {
+              "ファイル": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1
+              },
+              "行": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1
+              },
+              "引用": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1
+              }
+            }
+          },
+          "書き戻しの記録の最新の件": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "種類",
+                  "回の識別",
+                  "規則の番号",
+                  "写し先",
+                  "移した先"
+                ],
+                "properties": {
+                  "種類": {
+                    "enum": [
+                      "書き戻した",
+                      "移した",
+                      "剪定した"
+                    ]
+                  },
+                  "回の識別": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "規則の番号": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1
+                  },
+                  "写し先": {
+                    "enum": [
+                      "color",
+                      "radius",
+                      "spacing",
+                      "font-size",
+                      "inline-style",
+                      "なし"
+                    ]
+                  },
+                  "移した先": {
+                    "enum": [
+                      "lint",
+                      "axe-core",
+                      "vrt",
+                      "なし"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "規則の候補": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "トークンの候補": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

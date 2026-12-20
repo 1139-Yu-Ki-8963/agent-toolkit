@@ -1,0 +1,108 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "captures",
+    "outDir",
+    "fixedTime",
+    "startHeight",
+    "maxHeight",
+    "maxShots",
+    "initScript",
+    "settleScript",
+    "animationScript",
+    "environmentScript"
+  ],
+  "properties": {
+    "captures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "repeat",
+          "url",
+          "width",
+          "scheme",
+          "user",
+          "masks"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "repeat": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 200,
+            "maximum": 3000
+          },
+          "scheme": {
+            "enum": [
+              "light",
+              "dark"
+            ]
+          },
+          "user": {
+            "type": "string",
+            "minLength": 1
+          },
+          "masks": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "outDir": {
+      "type": "string",
+      "minLength": 1
+    },
+    "fixedTime": {
+      "type": "string",
+      "minLength": 1
+    },
+    "startHeight": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "maxHeight": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "maxShots": {
+      "type": "integer",
+      "minimum": 2
+    },
+    "initScript": {
+      "type": "string",
+      "minLength": 1
+    },
+    "settleScript": {
+      "type": "string",
+      "minLength": 1
+    },
+    "animationScript": {
+      "type": "string",
+      "minLength": 1
+    },
+    "environmentScript": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

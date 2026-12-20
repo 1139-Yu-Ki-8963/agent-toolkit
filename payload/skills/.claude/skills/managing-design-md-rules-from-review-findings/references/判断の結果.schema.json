@@ -1,0 +1,156 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "判断の結果.json の形",
+  "description": "実行者が、読まないと決まらない事実について決めた結果。原因の規則の番号は、仕分け結果の規則の候補の 1 つか、なし、決まらないとする。トークンは、仕分け結果のトークンの候補から選ぶ。規則の文と合格の例は、案に載せる 1 文ずつの文の欄である。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "書き戻し",
+    "写し先"
+  ],
+  "properties": {
+    "書き戻し": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "単位",
+          "頭の語",
+          "原因の規則の番号",
+          "根拠",
+          "規則の文",
+          "合格の例",
+          "トークン"
+        ],
+        "properties": {
+          "単位": {
+            "type": "string",
+            "minLength": 1
+          },
+          "頭の語": {
+            "enum": [
+              "Colors",
+              "Typography",
+              "Layout",
+              "Elevation",
+              "Shapes",
+              "Motion",
+              "Components",
+              "Accessibility"
+            ]
+          },
+          "原因の規則の番号": {
+            "type": "string",
+            "minLength": 1
+          },
+          "根拠": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "ファイル",
+                  "行",
+                  "引用"
+                ],
+                "properties": {
+                  "ファイル": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "行": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "引用": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "規則の文": {
+            "type": "string",
+            "minLength": 1
+          },
+          "合格の例": {
+            "type": "string",
+            "minLength": 1
+          },
+          "トークン": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "写し先": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "単位",
+          "写し先",
+          "規則の文",
+          "根拠"
+        ],
+        "properties": {
+          "単位": {
+            "type": "string",
+            "minLength": 1
+          },
+          "写し先": {
+            "enum": [
+              "color",
+              "radius",
+              "spacing",
+              "font-size",
+              "inline-style",
+              "なし",
+              "決まらない"
+            ]
+          },
+          "規則の文": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "根拠": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ファイル",
+              "行",
+              "引用"
+            ],
+            "properties": {
+              "ファイル": {
+                "type": "string",
+                "minLength": 1
+              },
+              "行": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "引用": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

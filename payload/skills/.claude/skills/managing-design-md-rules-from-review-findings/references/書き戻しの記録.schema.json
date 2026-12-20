@@ -1,0 +1,89 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "書き戻しの記録.json の形",
+  "description": "apply-writeback.mjs が、承認した案を書いたときに、追記だけで書く記録。classify-repeats.mjs は、単位ごとの最新の件で、次の状態を決める。回の識別は、その案を作ったときの最新の回である。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "記録"
+  ],
+  "properties": {
+    "記録": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "識別",
+          "番号",
+          "単位",
+          "種類",
+          "回の識別",
+          "回の日時",
+          "規則の番号",
+          "写し先",
+          "移した先",
+          "決めた日"
+        ],
+        "properties": {
+          "識別": {
+            "type": "string",
+            "pattern": "^rec-[0-9a-f]{16}$"
+          },
+          "番号": {
+            "type": "string",
+            "pattern": "^W[0-9]{3,}$"
+          },
+          "単位": {
+            "type": "string",
+            "minLength": 1
+          },
+          "種類": {
+            "enum": [
+              "書き戻した",
+              "移した",
+              "剪定した"
+            ]
+          },
+          "回の識別": {
+            "type": "string",
+            "minLength": 1
+          },
+          "回の日時": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$"
+          },
+          "規則の番号": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "写し先": {
+            "enum": [
+              "color",
+              "radius",
+              "spacing",
+              "font-size",
+              "inline-style",
+              "なし"
+            ]
+          },
+          "移した先": {
+            "enum": [
+              "lint",
+              "axe-core",
+              "vrt",
+              "なし"
+            ]
+          },
+          "決めた日": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          }
+        }
+      }
+    }
+  }
+}

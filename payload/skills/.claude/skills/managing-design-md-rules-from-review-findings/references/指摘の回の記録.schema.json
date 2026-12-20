@@ -1,0 +1,122 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "指摘の回の記録.json の形",
+  "description": "繰り返しを数えるために、4 つの出どころの指摘を回ごとに正規化して残す記録。collect-findings.mjs が追記だけで書く。回の識別は、出どころと、元の結果の中身の sha256 の先頭 16 桁から作り、同じ結果を 2 回取り込んでも回は増えない。指摘の識別は、ファイルと引用から作る指紋で、ファイルか引用がない指摘は、ファイルの代わりに単位を使って作る。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "回"
+  ],
+  "properties": {
+    "回": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "回の識別",
+          "出どころ",
+          "日時",
+          "元のファイル",
+          "指摘"
+        ],
+        "properties": {
+          "回の識別": {
+            "type": "string",
+            "pattern": "^(ui|lint|axe|vrt)-[0-9a-f]{16}$"
+          },
+          "出どころ": {
+            "enum": [
+              "checking-ui-against-design-md",
+              "lint",
+              "axe-core",
+              "vrt"
+            ]
+          },
+          "日時": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$"
+          },
+          "元のファイル": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "指摘": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "識別",
+                "番号",
+                "単位",
+                "規則の文",
+                "重さ",
+                "ファイル",
+                "行",
+                "引用",
+                "画面の指摘",
+                "文"
+              ],
+              "properties": {
+                "識別": {
+                  "type": "string",
+                  "pattern": "^fileQuote/v1:[0-9a-f]{32}$"
+                },
+                "番号": {
+                  "type": "string",
+                  "pattern": "^F[0-9]{3,}$"
+                },
+                "単位": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "規則の文": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "重さ": {
+                  "enum": [
+                    "直す",
+                    "できれば直す"
+                  ]
+                },
+                "ファイル": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1
+                },
+                "行": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1
+                },
+                "引用": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1
+                },
+                "画面の指摘": {
+                  "type": "boolean"
+                },
+                "文": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,239 @@
+{
+  "axeVersion": "4.14.1",
+  "screens": [
+    {
+      "id": "S1",
+      "url": "http://localhost:3000/orders",
+      "opened": true,
+      "reason": null,
+      "title": "注文の一覧",
+      "finalUrl": "http://localhost:3000/orders",
+      "ranRules": 64,
+      "violations": [
+        {
+          "id": "button-name",
+          "impact": "critical",
+          "help": "ボタンには認識可能なテキストが存在しなければなりません",
+          "description": "ボタンに認識可能なテキストが存在することを確認してください",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/button-name?application=playwright&lang=ja",
+          "tags": [
+            "cat.name-role-value",
+            "wcag2a",
+            "wcag412",
+            "section508",
+            "section508.22.a",
+            "TTv5",
+            "TT6.a",
+            "EN-301-549",
+            "EN-9.4.1.2",
+            "ACT",
+            "RGAAv4",
+            "RGAA-11.9.1"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "button"
+              ],
+              "html": "<button></button>",
+              "impact": "critical",
+              "failureSummary": "次のいずれかを修正します:\n  要素内にスクリーン・リーダーが認識可能なテキストが存在しません\n  aria-label属性が存在しない、または空です\n  aria-labelledby属性が存在しない、存在しない要素を参照している、または空の要素を参照しています\n  要素にtitle属性が指定されていません\n  要素に暗黙の（包含された）<label>が存在しません\n  要素に明示的な<label>が存在しません\n  要素のデフォルトのセマンティクスはrole=\"none\"またはrole=\"presentation\"で上書きされませんでした"
+            }
+          ]
+        },
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "要素は色のコントラスト比（最低限）の閾値を満たしていなければなりません",
+          "description": "前景色と背景色のコントラストがWCAG 2のAAコントラスト比（最低限）のしきい値を満たすことを確認してください",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=playwright&lang=ja",
+          "tags": [
+            "cat.color",
+            "wcag2aa",
+            "wcag143",
+            "TTv5",
+            "TT13.c",
+            "EN-301-549",
+            "EN-9.1.4.3",
+            "ACT",
+            "RGAAv4",
+            "RGAA-3.2.1"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "p:nth-child(6)"
+              ],
+              "html": "<p style=\"color:#bbbbbb;background:#ffffff\">薄い文字の説明</p>",
+              "impact": "serious",
+              "failureSummary": "次のいずれかを修正します:\n  要素のコントラスト比が不十分です 1.91（前景色: #bbbbbb、背景色: #ffffff、フォントサイズ: 12.0pt (16px)、フォントの太さ: normal）。コントラスト比4.5:1を必要とします"
+            }
+          ]
+        },
+        {
+          "id": "document-title",
+          "impact": "serious",
+          "help": "ドキュメントにはナビゲーションを補助するために<title>要素がなければなりません",
+          "description": "各HTMLドキュメントに空ではない<title>要素が含まれていることを確認してください",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/document-title?application=playwright&lang=ja",
+          "tags": [
+            "cat.text-alternatives",
+            "wcag2a",
+            "wcag242",
+            "TTv5",
+            "TT12.a",
+            "EN-301-549",
+            "EN-9.2.4.2",
+            "ACT",
+            "RGAAv4",
+            "RGAA-8.5.1"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "html"
+              ],
+              "html": "<html>",
+              "impact": "serious",
+              "failureSummary": "次のいずれかを修正します:\n  ドキュメントに空ではない<title>要素が存在しません"
+            }
+          ]
+        },
+        {
+          "id": "html-has-lang",
+          "impact": "serious",
+          "help": "<html>要素にはlang属性がなければなりません",
+          "description": "すべてのHTMLドキュメントにlang属性が存在することを確認してください",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/html-has-lang?application=playwright&lang=ja",
+          "tags": [
+            "cat.language",
+            "wcag2a",
+            "wcag311",
+            "TTv5",
+            "TT11.a",
+            "EN-301-549",
+            "EN-9.3.1.1",
+            "ACT",
+            "RGAAv4",
+            "RGAA-8.3.1"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "html"
+              ],
+              "html": "<html>",
+              "impact": "serious",
+              "failureSummary": "次のいずれかを修正します:\n  <html>要素にlang属性が指定されていません"
+            }
+          ]
+        },
+        {
+          "id": "image-alt",
+          "impact": "critical",
+          "help": "画像には代替テキストがなければなりません",
+          "description": "<img>要素に代替テキストが存在する、またはnoneまたはpresentationのロールが存在することを確認してください",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/image-alt?application=playwright&lang=ja",
+          "tags": [
+            "cat.text-alternatives",
+            "wcag2a",
+            "wcag111",
+            "section508",
+            "section508.22.a",
+            "TTv5",
+            "TT7.a",
+            "TT7.b",
+            "EN-301-549",
+            "EN-9.1.1.1",
+            "ACT",
+            "RGAAv4",
+            "RGAA-1.1.1"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "img"
+              ],
+              "html": "<img src=\"data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==\">",
+              "impact": "critical",
+              "failureSummary": "次のいずれかを修正します:\n  要素にalt属性が指定されていません\n  aria-label属性が存在しない、または空です\n  aria-labelledby属性が存在しない、存在しない要素を参照している、または空の要素を参照しています\n  要素にtitle属性が指定されていません\n  要素のデフォルトのセマンティクスはrole=\"none\"またはrole=\"presentation\"で上書きされませんでした"
+            }
+          ]
+        },
+        {
+          "id": "label",
+          "impact": "critical",
+          "help": "フォーム要素にはラベルがなければなりません",
+          "description": "すべてのフォーム要素にラベルが存在することを確認してください",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/label?application=playwright&lang=ja",
+          "tags": [
+            "cat.forms",
+            "wcag2a",
+            "wcag412",
+            "section508",
+            "section508.22.n",
+            "TTv5",
+            "TT5.c",
+            "EN-301-549",
+            "EN-9.4.1.2",
+            "ACT",
+            "RGAAv4",
+            "RGAA-11.1.1"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "#memo"
+              ],
+              "html": "<input type=\"text\" id=\"memo\">",
+              "impact": "critical",
+              "failureSummary": "次のいずれかを修正します:\n  要素に暗黙の（包含された）<label>が存在しません\n  要素に明示的な<label>が存在しません\n  aria-label属性が存在しない、または空です\n  aria-labelledby属性が存在しない、存在しない要素を参照している、または空の要素を参照しています\n  要素にtitle属性が指定されていません\n  要素にplaceholder属性が指定されていません\n  要素のデフォルトのセマンティクスはrole=\"none\"またはrole=\"presentation\"で上書きされませんでした"
+            }
+          ]
+        }
+      ],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "要素は色のコントラスト比（最低限）の閾値を満たしていなければなりません",
+          "description": "前景色と背景色のコントラストがWCAG 2のAAコントラスト比（最低限）のしきい値を満たすことを確認してください",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=playwright&lang=ja",
+          "tags": [
+            "cat.color",
+            "wcag2aa",
+            "wcag143",
+            "TTv5",
+            "TT13.c",
+            "EN-301-549",
+            "EN-9.1.4.3",
+            "ACT",
+            "RGAAv4",
+            "RGAA-3.2.1"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "p:nth-child(7)"
+              ],
+              "html": "<p style=\"color:#000;background-image:linear-gradient(#fff,#eee)\">背景が画像の文字</p>",
+              "impact": "serious",
+              "failureSummary": "次のいずれかを修正します:\n  背景グラデーションのため、要素の背景色を判定できません"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S2",
+      "url": "http://localhost:3000/missing",
+      "opened": false,
+      "reason": "HTTP 404",
+      "title": null,
+      "finalUrl": null,
+      "ranRules": 0,
+      "violations": [],
+      "incomplete": []
+    }
+  ]
+}

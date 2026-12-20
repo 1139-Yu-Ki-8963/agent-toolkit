@@ -1,0 +1,961 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "DESIGN.mdの決定の記録.schema.json",
+  "title": "DESIGN.mdの決定の記録.json の形",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "値",
+    "部品",
+    "プロジェクト",
+    "出典",
+    "既にある DESIGN.md",
+    "ルールの文書のトークン",
+    "規則",
+    "消す規則",
+    "入れなかった決まり",
+    "雛形",
+    "規則の番号の最大"
+  ],
+  "properties": {
+    "値": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "決定の番号",
+          "値の使いみち",
+          "トークンの名前",
+          "値",
+          "値の内容の番号",
+          "根拠",
+          "使われた回数",
+          "決めた日"
+        ],
+        "properties": {
+          "決定の番号": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^D[0-9]+$"
+          },
+          "値の使いみち": {
+            "type": "string",
+            "minLength": 1
+          },
+          "トークンの名前": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?:(?:colors|rounded|spacing)(?:\\.[A-Za-z0-9_-]+)+|(?:typography|components)(?:\\.[A-Za-z0-9_-]+){2,})$"
+          },
+          "値": {
+            "type": "string",
+            "minLength": 1
+          },
+          "値の内容の番号": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^v-[0-9a-f]{16}$",
+            "description": "画面の見た目の現状調査結果の値の「内容の番号」"
+          },
+          "根拠": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "ファイル",
+                  "行",
+                  "引用"
+                ],
+                "properties": {
+                  "ファイル": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "行": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "引用": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "使われた回数": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "決めた日": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          }
+        }
+      }
+    },
+    "部品": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "決定の番号",
+          "タグ",
+          "まとまりの内容の番号",
+          "作り",
+          "根拠",
+          "決めた日"
+        ],
+        "properties": {
+          "決定の番号": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^D[0-9]+$"
+          },
+          "タグ": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "まとまりの内容の番号": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^g-[0-9a-f]{16}$",
+            "description": "画面の見た目の現状調査結果の部品のまとまりの「内容の番号」"
+          },
+          "作り": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "作りの名前",
+                "タグ",
+                "種類の属性",
+                "クラス",
+                "区分",
+                "別のまとまりに移った",
+                "部品の内容の番号"
+              ],
+              "properties": {
+                "作りの名前": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "タグ": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[a-z][a-z0-9-]*$"
+                },
+                "種類の属性": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1
+                },
+                "クラス": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "区分": {
+                  "enum": [
+                    "基本",
+                    "変種",
+                    "画面専用",
+                    "使わない"
+                  ]
+                },
+                "別のまとまりに移った": {
+                  "type": "boolean"
+                },
+                "部品の内容の番号": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^p-[0-9a-f]{16}$",
+                  "description": "画面の見た目の現状調査結果の部品の「内容の番号」"
+                }
+              }
+            },
+            "minItems": 1
+          },
+          "根拠": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "ファイル",
+                  "行",
+                  "引用"
+                ],
+                "properties": {
+                  "ファイル": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "行": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "引用": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "決めた日": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          }
+        }
+      }
+    },
+    "プロジェクト": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "description",
+        "Overview の文"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "Overview の文": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "文書の id",
+              "ファイル",
+              "文"
+            ],
+            "properties": {
+              "文書の id": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^S[0-9]+$"
+              },
+              "ファイル": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1
+              },
+              "文": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "出典": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "文書の id",
+          "題名",
+          "場所",
+          "version",
+          "状態"
+        ],
+        "properties": {
+          "文書の id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^S[0-9]+$"
+          },
+          "題名": {
+            "type": "string",
+            "minLength": 1
+          },
+          "場所": {
+            "type": "string",
+            "minLength": 1
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "状態": {
+            "enum": [
+              "新規",
+              "版更新",
+              "作り直さない",
+              "雛形を使う",
+              "決定の記録"
+            ]
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "既にある DESIGN.md": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "形",
+        "出典",
+        "規則の最大の番号",
+        "sha256"
+      ],
+      "properties": {
+        "形": {
+          "enum": [
+            "なし",
+            "前の版の形",
+            "front matter のトークンの形",
+            "文章の形"
+          ]
+        },
+        "出典": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "文書の id",
+              "題名",
+              "場所",
+              "version"
+            ],
+            "properties": {
+              "文書の id": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^S[0-9]+$"
+              },
+              "題名": {
+                "type": "string",
+                "minLength": 1
+              },
+              "場所": {
+                "type": "string",
+                "minLength": 1
+              },
+              "version": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "規則の最大の番号": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "Colors",
+            "Typography",
+            "Layout",
+            "Elevation",
+            "Shapes",
+            "Motion",
+            "Components",
+            "Accessibility"
+          ],
+          "properties": {
+            "Colors": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "Typography": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "Layout": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "Elevation": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "Shapes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "Motion": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "Components": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "Accessibility": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "sha256": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?:[0-9a-f]{64}|なし)$"
+        }
+      }
+    },
+    "ルールの文書のトークン": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "トークンの名前",
+          "値",
+          "出典"
+        ],
+        "properties": {
+          "トークンの名前": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?:(?:colors|rounded|spacing)(?:\\.[A-Za-z0-9_-]+)+|(?:typography|components)(?:\\.[A-Za-z0-9_-]+){2,})$"
+          },
+          "値": {
+            "type": "string",
+            "minLength": 1
+          },
+          "出典": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "文書の id",
+              "ファイル",
+              "文"
+            ],
+            "properties": {
+              "文書の id": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^S[0-9]+$"
+              },
+              "ファイル": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1
+              },
+              "文": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "規則": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "頭の語",
+          "番号",
+          "見出し",
+          "規則の文",
+          "出典",
+          "重さ",
+          "確かめる場所",
+          "合格の例",
+          "違反の例",
+          "トークン",
+          "番号の由来",
+          "採らなかった決まり"
+        ],
+        "properties": {
+          "頭の語": {
+            "enum": [
+              "Colors",
+              "Typography",
+              "Layout",
+              "Elevation",
+              "Shapes",
+              "Motion",
+              "Components",
+              "Accessibility"
+            ]
+          },
+          "番号": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "見出し": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?:Colors|Typography|Layout|Elevation|Shapes|Motion|Components|Accessibility)-[0-9]{2,}$"
+          },
+          "規則の文": {
+            "type": "string",
+            "minLength": 1
+          },
+          "出典": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "文書の id",
+              "ファイル",
+              "行",
+              "文"
+            ],
+            "properties": {
+              "文書の id": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^S[0-9]+$"
+              },
+              "ファイル": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1
+              },
+              "行": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1
+              },
+              "文": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "重さ": {
+            "enum": [
+              "直す",
+              "できれば直す"
+            ]
+          },
+          "確かめる場所": {
+            "enum": [
+              "コード",
+              "画面",
+              "コードと画面"
+            ]
+          },
+          "決まりの対象": {
+            "type": "string",
+            "pattern": "^.*$"
+          },
+          "合格の例": {
+            "type": "string",
+            "minLength": 1
+          },
+          "違反の例": {
+            "type": "string",
+            "minLength": 1
+          },
+          "例文の出どころ": {
+            "enum": [
+              "元の文から作った",
+              "実行者が書いた"
+            ]
+          },
+          "トークン": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^(?:(?:colors|rounded|spacing)(?:\\.[A-Za-z0-9_-]+)+|(?:typography|components)(?:\\.[A-Za-z0-9_-]+){2,})$"
+            }
+          },
+          "番号の由来": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?:新規|既にある規則 [A-Za-z]+-[0-9]{2,}|部品の決定 D[0-9]+|画面の見た目の決定 D[0-9]+)$"
+          },
+          "採らなかった決まり": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "文書の id",
+                "ファイル",
+                "行",
+                "文",
+                "採らなかった理由"
+              ],
+              "properties": {
+                "文書の id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^S[0-9]+$"
+                },
+                "ファイル": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1
+                },
+                "行": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1
+                },
+                "文": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "採らなかった理由": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "消す規則": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^[A-Za-z]+-[0-9]{2,}$"
+      }
+    },
+    "入れなかった決まり": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "文書の id",
+          "ファイル",
+          "行",
+          "文",
+          "入れなかった理由"
+        ],
+        "properties": {
+          "文書の id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^S[0-9]+$"
+          },
+          "ファイル": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "行": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "文": {
+            "type": "string",
+            "minLength": 1
+          },
+          "入れなかった理由": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "雛形": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "状態",
+            "文書の id",
+            "場所",
+            "version"
+          ],
+          "properties": {
+            "状態": {
+              "enum": [
+                "使う",
+                "作り直さない"
+              ]
+            },
+            "文書の id": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^S[0-9]+$"
+            },
+            "場所": {
+              "type": "string",
+              "minLength": 1
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "規則の番号の最大": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "Colors",
+        "Typography",
+        "Layout",
+        "Elevation",
+        "Shapes",
+        "Motion",
+        "Components",
+        "Accessibility"
+      ],
+      "properties": {
+        "Colors": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "Typography": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "Layout": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "Elevation": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "Shapes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "Motion": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "Components": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "Accessibility": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "画面に出た部品の見た目": {
+      "type": "array",
+      "description": "画面で測った見た目のうち、人が使うと選んだもの。部品の使いみちごとに 1 件まで。画面の測定を持たない結果から決めた記録は、この項目を持たない",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "決定の番号",
+          "使いみち",
+          "標準のタグ",
+          "タグ",
+          "クラス",
+          "種類の属性",
+          "作りの名前",
+          "見た目の番号",
+          "見た目",
+          "回数",
+          "画面のパス",
+          "決めているcss",
+          "決めた日"
+        ],
+        "properties": {
+          "決定の番号": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^D[0-9]+$"
+          },
+          "使いみち": {
+            "enum": [
+              "画面の題名",
+              "ボタン",
+              "入力欄",
+              "選択欄",
+              "メッセージの欄",
+              "一覧の表",
+              "一覧の見出しのセル",
+              "一覧のセル",
+              "ページ送りのリンク"
+            ]
+          },
+          "標準のタグ": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "タグ": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "クラス": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "種類の属性": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "作りの名前": {
+            "type": "string",
+            "minLength": 1
+          },
+          "見た目の番号": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^m-[0-9a-f]{16}$",
+            "description": "使いみち、タグ、種類の属性、クラス、見た目の 10 の欄から作る番号。画面の見た目の現状調査結果の測定が変わらなければ変わらない"
+          },
+          "見た目": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "背景の色",
+              "文字の色",
+              "書体",
+              "文字の大きさ",
+              "文字の太さ",
+              "行の高さ",
+              "内側の余白",
+              "外側の余白",
+              "枠線",
+              "角の丸み"
+            ],
+            "properties": {
+              "背景の色": {
+                "type": "string",
+                "minLength": 1
+              },
+              "文字の色": {
+                "type": "string",
+                "minLength": 1
+              },
+              "書体": {
+                "type": "string",
+                "minLength": 1
+              },
+              "文字の大きさ": {
+                "type": "string",
+                "minLength": 1
+              },
+              "文字の太さ": {
+                "type": "string",
+                "minLength": 1
+              },
+              "行の高さ": {
+                "type": "string",
+                "minLength": 1
+              },
+              "内側の余白": {
+                "type": "string",
+                "minLength": 1
+              },
+              "外側の余白": {
+                "type": "string",
+                "minLength": 1
+              },
+              "枠線": {
+                "type": "string",
+                "minLength": 1
+              },
+              "角の丸み": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "回数": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "画面のパス": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "決めているcss": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "ファイル",
+                "種類"
+              ],
+              "properties": {
+                "ファイル": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "種類": {
+                  "enum": [
+                    "案件の css",
+                    "外の css",
+                    "style 属性"
+                  ]
+                }
+              }
+            }
+          },
+          "決めた日": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          }
+        }
+      }
+    }
+  }
+}

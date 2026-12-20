@@ -1,0 +1,141 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "repo",
+    "screens",
+    "mode",
+    "widths",
+    "schemes",
+    "user"
+  ],
+  "properties": {
+    "repo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "answer",
+        "quote"
+      ],
+      "properties": {
+        "answer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "screens": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "answers",
+        "quote"
+      ],
+      "properties": {
+        "answers": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "mode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "answer",
+        "quote"
+      ],
+      "properties": {
+        "answer": {
+          "enum": [
+            "比べる",
+            "基準を作る",
+            "基準を作り直す",
+            "ない",
+            "決まらない"
+          ]
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "widths": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "answers",
+        "quote"
+      ],
+      "properties": {
+        "answers": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 200,
+            "maximum": 3000
+          }
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "schemes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "answers",
+        "quote"
+      ],
+      "properties": {
+        "answers": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "light",
+              "dark",
+              "決まらない"
+            ]
+          }
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "user": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "answer",
+        "quote"
+      ],
+      "properties": {
+        "answer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

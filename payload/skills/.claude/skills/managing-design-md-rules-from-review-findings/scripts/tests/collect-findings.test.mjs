@@ -1,0 +1,109 @@
+#!/usr/bin/env node
+// 目的: collect-findings.mjs が、3 つの出どころの指摘を回に正規化して追記し、同じ結果を 2 回取り込まず、数えない指摘を外し、今のファイルと合わない引用と日付の形の外れを止めるかを確かめる
+// 引数: なし
+// 読むもの: なし(見本の部品を make-sample.mjs から読む)
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
+import { collect, lintUnit, uiFoldersIn } from '../collect-findings.mjs';
+import { DESIGN_MD, writeExternal, writeProject, writeSarif } from '../make-sample.mjs';
+import { StopError, readJson, writeJson } from '../common.mjs';
+
+const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'collect-test-'));
+test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+const ruleLines = { 'Colors-01': DESIGN_MD.split('\n').findIndex((l) => l.startsWith('### Colors-01:')) + 1 };
+const fresh = (name) => { const p = path.join(tmp, name); writeProject(p); return { project: p, rec: path.join(p, 'ui-review-writeback') }; };
+const css = { ruleId: 'Colors-01', file: 'src/a.css', line: 2, quote: 'color: #333333;' };
+
+test('lintUnit は、引用符の中と色の値と数値を <値> にして、同じ種類の違反を同じ単位にする', () => {
+  assert.equal(lintUnit('Unexpected value "#ABCDEF" for property "color"'), 'Unexpected value "<値>" for property "<値>"');
+  assert.equal(lintUnit('font-size 13px は使えない'), 'font-size <値> は使えない');
+  assert.equal(lintUnit('color #333 は使えない'), lintUnit('color #444444 は使えない'));
+});
+
+test('突き合わせの指摘の一覧を回に取り込み、同じ結果をもう一度渡しても回は増えない', { skip: AJV_SKIP }, () => {
+  const { project, rec } = fresh('a');
+  const folder = writeSarif(project, '2026-12-18-1030', 1, [css], ruleLines);
+  const first = collect(project, rec, { ui: [folder] });
+  assert.equal(first.追加した回.length, 1);
+  const run = readJson(path.join(rec, '指摘の回の記録.json')).回[0];
+  assert.equal(run.日時, '2026-12-18T10:30');
+  assert.equal(run.指摘[0].単位, 'Colors-01');
+  assert.equal(run.指摘[0].番号, 'F001');
+  assert.equal(run.元のファイル, path.join('ui-check-results', '2026-12-18-1030', '指摘の一覧.json'));
+  const second = collect(project, rec, { ui: [folder] });
+  assert.deepEqual(second, { 追加した回: [], 既にあった回: first.追加した回 });
+  assert.equal(readJson(path.join(rec, '指摘の回の記録.json')).回.length, 1);
+});
+
+test('前の回の写しと、直さないと決めた指摘は、数えない', { skip: AJV_SKIP }, () => {
+  const { project, rec } = fresh('b');
+  const folder = writeSarif(project, '2026-12-18-1030', 1, [css, { ...css, file: 'src/b.css', quote: 'color: #444444;' }], ruleLines);
+  const file = path.join(folder, '指摘の一覧.json');
+  const sarif = readJson(file);
+  sarif.runs[0].results[0].properties['前の回との比較'] = 'なくなった';
+  sarif.runs[0].results[1].properties['直さない記録との照合'] = '直さないと決めた';
+  writeJson(file, sarif);
+  collect(project, rec, { ui: [folder] });
+  assert.equal(readJson(path.join(rec, '指摘の回の記録.json')).回[0].指摘.length, 0);
+});
+
+test('今のファイルにない引用は止め、--除く で外せる。日付の形でない結果のフォルダは止める', { skip: AJV_SKIP }, () => {
+  const { project, rec } = fresh('c');
+  const folder = writeSarif(project, '2026-12-18-1030', 1, [{ ...css, quote: 'color: #999999;' }], ruleLines);
+  assert.throws(() => collect(project, rec, { ui: [folder] }), (e) => e instanceof StopError && e.code === 1 && /--除く ui-/.test(e.fix));
+  const id = e0(() => collect(project, rec, { ui: [folder] })).fix.match(/ui-[0-9a-f]{16}/)[0];
+  assert.deepEqual(collect(project, rec, { ui: [folder], 除く: [id] }).追加した回, []);
+  const bad = path.join(project, 'ui-check-results', 'latest');
+  fs.mkdirSync(bad, { recursive: true });
+  assert.throws(() => collect(project, rec, { ui: [bad] }), (e) => e instanceof StopError && e.code === 2);
+});
+
+function e0(f) { try { f(); } catch (e) { return e; } return null; }
+
+test('axe-core の外部の検査の指摘を、単位つきの回に取り込む', { skip: AJV_SKIP }, () => {
+  const { project, rec } = fresh('d');
+  const file = path.join(project, 'axe.json');
+  writeExternal(file, '2026-12-18T11:00', 'color-contrast');
+  const r = collect(project, rec, { external: [file] });
+  assert.match(r.追加した回[0], /^axe-[0-9a-f]{16}$/);
+  const run = readJson(path.join(rec, '指摘の回の記録.json')).回[0];
+  assert.equal(run.出どころ, 'axe-core');
+  assert.equal(run.指摘[0].画面の指摘, true);
+});
+
+test('lint の検査は、check-file.mjs の標準エラーの行を読み、lint の仕組みがないときは止まる', { skip: AJV_SKIP }, () => {
+  const { project, rec } = fresh('e');
+  assert.throws(() => collect(project, rec, { lint: true }), (e) => e instanceof StopError && e.code === 2 && /setting-up-design-md-lint-hook/.test(e.fix));
+  fs.mkdirSync(path.join(project, '.design-md-lint'));
+  fs.writeFileSync(path.join(project, '.design-md-lint', 'check-file.mjs'), [
+    "import fs from 'node:fs';",
+    "const f = JSON.parse(fs.readFileSync(0, 'utf8')).tool_input.file_path;",
+    "const rel = f.split('/src/')[1];",
+    "if (rel === 'a.css') { console.error('DESIGN.md の規則の違反が 1 件ある。'); console.error(`- src/a.css:2:3 Unexpected value \"#333333\" for property \"color\"`); process.exit(2); }",
+    '',
+  ].join('\n'));
+  const r = collect(project, rec, { lint: true });
+  assert.match(r.追加した回[0], /^lint-/);
+  const run = readJson(path.join(rec, '指摘の回の記録.json')).回[0];
+  assert.equal(run.指摘.length, 1);
+  assert.equal(run.指摘[0].単位, 'lint:Unexpected value "<値>" for property "<値>"');
+  assert.equal(run.指摘[0].引用, 'color: #333333;');
+});
+
+test('--ui-root は、結果の置き場の直下の、日時の名前で指摘の一覧.json を持つフォルダだけを、名前の順に取り込む。0 件のときは止まる', { skip: AJV_SKIP }, () => {
+  const { project, rec } = fresh('f');
+  writeSarif(project, '2026-12-19-0900', 2, [{ ...css, file: 'src/b.css', quote: 'color: #444444;' }], ruleLines);
+  writeSarif(project, '2026-12-18-1030', 1, [css], ruleLines);
+  fs.mkdirSync(path.join(project, 'ui-check-results', 'memo'), { recursive: true });
+  const root = path.join(project, 'ui-check-results');
+  assert.deepEqual(uiFoldersIn(root).map((p) => path.basename(p)), ['2026-12-18-1030', '2026-12-19-0900']);
+  assert.equal(collect(project, rec, { uiRoot: [root] }).追加した回.length, 2);
+  assert.deepEqual(readJson(path.join(rec, '指摘の回の記録.json')).回.map((r) => r.日時), ['2026-12-18T10:30', '2026-12-19T09:00']);
+  assert.throws(() => collect(project, rec, { uiRoot: [path.join(project, 'ない')] }), (e) => e instanceof StopError && e.code === 2);
+});

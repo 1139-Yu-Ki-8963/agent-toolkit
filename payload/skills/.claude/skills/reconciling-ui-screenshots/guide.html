@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>画面の見た目の差の検査の案内</title>
+<style>:root{--fg:#1f1e1d;--sub:#55544f;--line:#e5e2da;--bg:#fff;--side:#faf9f5;--accent:#22548f}*{box-sizing:border-box}html,body{height:100%}body{margin:0;display:flex;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;font-size:14px;color:var(--fg);background:var(--bg)}#toc{flex:0 0 240px;border-right:1px solid var(--line);background:var(--side);padding:16px 12px;overflow:auto}#toc h1{font-size:15px;margin:0 0 4px}#toc p{font-size:12px;color:var(--sub);margin:0 0 12px}#toc button{display:block;width:100%;text-align:left;font:inherit;padding:8px 10px;margin:2px 0;border:0;border-radius:6px;background:transparent;cursor:pointer;color:var(--fg)}#toc button:hover{background:#efede6}#toc button.on{background:#e8f0fb;font-weight:600}main{flex:1;overflow:auto;padding:20px 24px;background:#eef0f3}.sec{display:none;background:#fff;border:1px solid #9aa1ab;border-radius:10px;padding:16px 20px}.sec.on{display:block}.sec>h2{margin:0 0 12px;font-size:18px}h3{font-size:15px;margin:18px 0 6px}ul{padding-left:20px}li{margin:4px 0;line-height:1.6}code{font-family:ui-monospace,Menlo,monospace;font-size:13px}pre{background:var(--side);border-radius:6px;padding:10px;overflow:auto;white-space:pre-wrap}.card{border-top:1px solid var(--line);padding:8px 0;margin:10px 0}.card h3{margin:6px 0}dl{display:grid;grid-template-columns:7em 1fr;gap:4px 12px;margin:6px 0}dt{color:var(--sub)}dd{margin:0}iframe.sample{width:100%;height:520px;border:0;border-radius:6px}#bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}#bar button{font:inherit;font-size:13px;padding:4px 10px;border:1px solid #c9c5bb;border-radius:6px;background:var(--side);cursor:pointer}#bar span{font-size:12px;color:var(--sub)}#wrap{overflow:auto;cursor:grab;border-radius:6px;height:calc(100vh - 120px)}#wrap.drag{cursor:grabbing;user-select:none}#map{padding:24px 24px 40px;display:inline-block;width:max-content}.row{display:flex;align-items:center}.kids{display:flex;flex-direction:column;margin-left:28px}.kids>.row{position:relative;padding:4px 0 4px 20px}.kids>.row:before{content:"";position:absolute;left:0;top:50%;width:20px;border-top:1.5px solid #b8b4aa}.kids>.row:after{content:"";position:absolute;left:0;top:0;bottom:0;border-left:1.5px solid #b8b4aa}.kids>.row:first-child:after{top:50%}.kids>.row:last-child:after{bottom:50%}.kids>.row:only-child:after{display:none}.n{border:1px solid #c9c5bb;border-radius:8px;padding:6px 10px;background:#fff;max-width:380px;line-height:1.45}.n.has{cursor:pointer}.n.has:hover{border-color:#6b6a65}.n .c{display:inline-block;width:16px;color:#8a867c;font-size:12px}.n .s{display:block;font-size:12px;color:var(--sub);margin-top:2px;font-weight:400}.t-skill{background:#1f1e1d;color:#fff;border-color:#1f1e1d;font-weight:600}.t-skill .s,.t-skill .c{color:#d8d5cc}.t-branch{background:#e6f4ea;border-color:#8cc29b;font-weight:600}.t-phase{background:#e8f0fb;border-color:#9fbbe0}.t-file{background:#f4f2ec;font-family:ui-monospace,Menlo,monospace;font-size:13px}.t-none{color:#8a867c;border-style:dashed}.lead{color:var(--sub);line-height:1.7;margin:0 0 12px}.scroll{overflow-x:auto}table.t{border-collapse:collapse;width:100%;margin:6px 0}table.t th,table.t td{border:0;border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;line-height:1.5}table.t th{background:var(--side);font-weight:600;white-space:nowrap}details{margin:8px 0}summary{cursor:pointer;color:var(--accent)}pre.copy{white-space:pre;font-size:12px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}.smp{display:flex;flex-direction:column;gap:6px;text-align:left;font:inherit;padding:12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}.smp:hover{border-color:var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.08)}.smp:disabled{cursor:default;opacity:.6}.smp .kind{align-self:flex-start;font-size:11px;font-weight:600;color:var(--accent);background:#e8f0fb;border-radius:4px;padding:1px 6px}.smp code{word-break:break-all}.smp .meta{font-size:12px;color:var(--sub)}#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:24px;z-index:10}#modal[hidden]{display:none}#modal .box{background:#fff;border-radius:10px;width:min(1100px,100%);height:min(88vh,900px);display:flex;flex-direction:column;overflow:hidden}.mhead{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line)}.mhead button{font:inherit;padding:4px 12px;border:1px solid #c9c5bb;border-radius:6px;background:var(--side);cursor:pointer}#mb{flex:1;overflow:auto}#mb iframe{width:100%;height:100%;border:0}#mb pre{margin:0;border:0;border-radius:0;min-height:100%}@media (max-width:720px){body{flex-direction:column}#toc{flex:none;border-right:0;border-bottom:1px solid var(--line)}main{padding:16px}}</style><style>:root {
+  --sv-bg: #F3F4F6;
+  --sv-surface: #FFFFFF;
+  --sv-bar: #F9FAFB;
+  --sv-fg: #1F2937;
+  --sv-sub: #4B5563;
+  --sv-none: #6B7280;
+  --sv-line: #D1D5DB;
+  --sv-th: #F3F4F6;
+  --sv-accent: #1D4ED8;
+  --sv-chat-bg: #111315;
+  --sv-bubble: #1E2126;
+  --sv-bubble-fg: #E8EAED;
+  --sv-bubble-line: #3A3F47;
+  --sv-bubble-th: #262A30;
+  --sv-secret-bg: #FEF3C7;
+  --sv-secret-fg: #78350F;
+}
+.sv-root { background: var(--sv-bg); color: var(--sv-fg); font-family: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif; font-size: 14px; line-height: 1.8; border: 1px solid var(--sv-line); border-radius: 8px; overflow: hidden; }
+.sv-root *, .sv-root *::before, .sv-root *::after { box-sizing: border-box; }
+.sv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 14px; background: var(--sv-bar); border-bottom: 1px solid var(--sv-line); color: var(--sv-sub); font-size: 13px; line-height: 1.5; }
+.sv-kicon { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 4px; border-radius: 4px; background: var(--sv-th); color: var(--sv-accent); font-family: ui-monospace, Menlo, monospace; font-size: 12px; font-weight: 700; }
+.sv-fname { font-family: ui-monospace, Menlo, monospace; color: var(--sv-fg); word-break: break-all; }
+.sv-tag { padding: 0 8px; border: 1px solid var(--sv-line); border-radius: 999px; background: var(--sv-surface); font-size: 12px; }
+.sv-extra, .sv-note { color: var(--sv-sub); font-size: 12px; }
+.sv-note { margin-left: auto; }
+.sv-toggle { display: inline-flex; margin-left: auto; gap: 0; }
+.sv-note + .sv-toggle { margin-left: 8px; }
+.sv-toggle button { min-height: 36px; padding: 0 14px; border: 1px solid var(--sv-line); background: var(--sv-surface); color: var(--sv-fg); font: inherit; font-size: 13px; cursor: pointer; }
+.sv-toggle button:first-child { border-radius: 6px 0 0 6px; }
+.sv-toggle button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
+.sv-toggle button[aria-pressed="true"] { background: var(--sv-accent); border-color: var(--sv-accent); color: #FFFFFF; }
+.sv-toggle button:focus-visible { outline: 2px solid var(--sv-accent); outline-offset: 2px; }
+.sv-body { max-width: 860px; margin: 0 auto; padding: 16px; }
+.sv-pane[hidden] { display: none; }
+.sv-doc { background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; padding: 20px 24px; font-size: 14px; line-height: 1.8; }
+.sv-doc h1 { font-size: 24px; line-height: 1.4; margin: 0 0 12px; }
+.sv-doc h2 { font-size: 18px; line-height: 1.5; margin: 24px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--sv-line); }
+.sv-doc h3 { font-size: 15px; line-height: 1.5; margin: 18px 0 8px; }
+.sv-doc h4 { font-size: 14px; margin: 14px 0 6px; }
+.sv-doc p { margin: 8px 0; }
+.sv-doc ul, .sv-doc ol { margin: 8px 0; padding-left: 24px; }
+.sv-doc hr { border: 0; border-top: 1px solid var(--sv-line); margin: 16px 0; }
+.sv-doc code, .sv-jcard code { font-family: ui-monospace, Menlo, monospace; font-size: 13px; background: var(--sv-th); padding: 1px 5px; border-radius: 4px; }
+.sv-code { margin: 10px 0; padding: 12px 14px; background: var(--sv-th); border: 1px solid var(--sv-line); border-radius: 6px; overflow-x: auto; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.6; white-space: pre; }
+.sv-code code { background: none; padding: 0; }
+.sv-tablewrap { overflow-x: auto; margin: 10px 0; }
+.sv-doc table, .sv-jtable table { border-collapse: collapse; width: 100%; font-size: 13px; line-height: 1.6; }
+.sv-doc th, .sv-doc td, .sv-jtable th, .sv-jtable td { border: 1px solid var(--sv-line); padding: 6px 10px; text-align: left; vertical-align: top; }
+.sv-doc th, .sv-jtable th { background: var(--sv-th); font-weight: 700; }
+.sv-front { margin: 0 0 16px; }
+.sv-front th { width: 140px; }
+.sv-jtable table { font-size: 12.5px; }
+.sv-raw { margin: 0; padding: 16px; background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; overflow-x: auto; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.6; white-space: pre; }
+.sv-jcard { background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; padding: 12px 16px; margin-bottom: 12px; }
+.sv-jcard .sv-jcard { margin: 10px 0 0; background: var(--sv-bar); }
+.sv-jhead { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.sv-k { color: var(--sv-accent); font-family: ui-monospace, Menlo, monospace; font-size: 13px; font-weight: 700; }
+.sv-count { color: var(--sv-sub); font-size: 12px; }
+.sv-kv { display: flex; gap: 14px; padding: 2px 0; }
+.sv-kv .sv-k { min-width: 120px; flex: none; }
+.sv-v { word-break: break-word; }
+.sv-none { color: var(--sv-none); }
+.sv-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sv-chip { padding: 0 10px; border: 1px solid var(--sv-line); border-radius: 999px; background: var(--sv-th); font-size: 13px; }
+.sv-tree { list-style: none; margin: 0; padding: 14px 16px; background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 2; }
+.sv-node { display: flex; align-items: center; gap: 8px; }
+.sv-ico { display: inline-flex; width: 16px; justify-content: center; color: var(--sv-sub); }
+.sv-dir { color: var(--sv-accent); font-weight: 700; }
+.sv-secret { padding: 0 8px; border-radius: 999px; background: var(--sv-secret-bg); color: var(--sv-secret-fg); font-family: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif; font-size: 12px; line-height: 1.6; }
+.sv-lines { background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; padding: 10px 0; overflow-x: auto; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.7; }
+.sv-line { display: flex; white-space: pre; }
+.sv-ln { flex: none; width: 48px; padding-right: 12px; text-align: right; color: var(--sv-none); user-select: none; }
+.sv-lt { padding-right: 16px; }
+.sv-k-chat { background: var(--sv-chat-bg); }
+.sv-k-chat .sv-bar { background: var(--sv-bubble); border-color: var(--sv-bubble-line); color: var(--sv-bubble-fg); }
+.sv-k-chat .sv-fname, .sv-k-chat .sv-extra, .sv-k-chat .sv-note { color: var(--sv-bubble-fg); }
+.sv-k-chat .sv-tag { background: var(--sv-bubble-th); border-color: var(--sv-bubble-line); color: var(--sv-bubble-fg); }
+.sv-chat { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
+.sv-msg { display: flex; gap: 12px; align-items: flex-start; }
+.sv-ai { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: var(--sv-accent); color: #FFFFFF; font-size: 12px; font-weight: 700; }
+.sv-bubble { min-width: 0; flex: 1; background: var(--sv-bubble); color: var(--sv-bubble-fg); border: 1px solid var(--sv-bubble-line); border-radius: 12px; padding: 14px 18px; }
+.sv-bubble.sv-doc { border-color: var(--sv-bubble-line); }
+.sv-bubble th, .sv-bubble td { border-color: var(--sv-bubble-line); }
+.sv-bubble th { background: var(--sv-bubble-th); }
+.sv-bubble code, .sv-bubble .sv-code { background: var(--sv-bubble-th); border-color: var(--sv-bubble-line); }
+.sv-bubble h2 { border-bottom-color: var(--sv-bubble-line); }
+.sv-bubble hr { border-top-color: var(--sv-bubble-line); }
+.sv-frame { display: block; width: 100%; height: 520px; border: 0; background: #FFFFFF; }
+</style></head><body>
+<nav id="toc"><h1>画面の見た目の差の検査</h1><p><code>reconciling-ui-screenshots</code></p><button type="button" data-k="s0" class="on">skill構成のマインドマップ</button><button type="button" data-k="s1">skill出力の見本</button><button type="button" data-k="s2">skillスクリプトの一覧</button><button type="button" data-k="s3">skillを使う前に</button></nav>
+<main>
+<section id="s0" class="sec on"><h2>skill構成のマインドマップ</h2>
+<div id="bar"><button type="button" id="ex">すべて広げる</button><button type="button" id="co">最初に戻す</button><span>枠をクリックで広げる。ドラッグで動かす。</span></div><div id="wrap"><div id="map"></div></div>
+</section>
+<section id="s1" class="sec"><h2>skill出力の見本</h2>
+<p class="lead">このスキルが書く最終出力の見本は 2 個ある(テキスト 1、HTML 1)。テストの架空の入力で、このスキルのスクリプトを流して作った。カードを押すと、その見本を開く。</p>
+<div class="grid"><button type="button" class="smp" data-i="0"><span class="kind">テキスト</span><code>差のある画面と差の画像の一覧.txt</code><span class="meta">15 行</span></button><button type="button" class="smp" data-i="1"><span class="kind">HTML</span><code>見た目の差のレポート.html</code><span class="meta">343 行</span></button></div>
+<div id="modal" hidden><div class="box" role="dialog" aria-modal="true"><div class="mhead"><code id="mt"></code><button type="button" id="mx">閉じる</button></div><div id="mb"></div></div></div>
+<script type="application/json" id="smpdata">[{"rel":"差のある画面と差の画像の一覧.txt","html":false,"kind":"chat","text":"**差のある画面と差の画像の一覧**\n- 件数: 差あり 2 件、同じ 1 件、そのほか 0 件(全 3 件)\n- 報告: e2e/reports/見た目の差/見た目の差のレポート.html\n\n**R002 /orders/1(幅 320px、light)**\n- 状態: 差あり\n- 違う画素: 3360(5.25%)\n- 差の画像: e2e/reports/見た目の差/差の画像/orders-1-b60554-320px-light.png\n- 今の写真: e2e/reports/見た目の差/今の写真/orders-1-b60554-320px-light.png\n\n**R003 /orders/2(幅 320px、light)**\n- 状態: 大きさが違う\n- 違う画素: 0(0.00%)\n- 差の画像: なし(大きさが違うので、差の画像を作れない)\n- 今の写真: e2e/reports/見た目の差/今の写真/orders-2-79174f-320px-light.png\n"},{"rel":"見た目の差のレポート.html","html":true,"kind":"html","text":"\u003c!doctype html>\n\u003chtml lang=\"ja\">\n\u003chead>\n\u003cmeta charset=\"utf-8\">\n\u003cmeta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n\u003ctitle>見た目の差のレポート\u003c/title>\n\u003cstyle>\n/* DESIGN.md から scripts/build-css.mjs が作ったファイル。手で直さない */\n\n:root {\n  color-scheme: light;\n  --so-font: \"Noto Sans JP\", \"Hiragino Sans\", system-ui, sans-serif;\n  --so-mono: ui-monospace, Menlo, monospace;\n  --so-accent: #1f4e8c;\n  --so-accent-soft: #e8eef7;\n  --so-on-accent: #ffffff;\n  --so-fg: #1f2328;\n  --so-sub: #5b6470;\n  --so-bg: #eef0f3;\n  --so-surface: #ffffff;\n  --so-line: #9aa1ab;\n  --so-line-row: #e3e6ea;\n  --so-th: #f0f2f5;\n  --so-code: #eef1f5;\n  --so-fix: #b42318;\n  --so-fix-bg: #fdecea;\n  --so-warn: #8a5300;\n  --so-warn-bg: #fff4e0;\n  --so-ok: #166c2f;\n  --so-ok-bg: #e6f4ea;\n  --so-space-2xs: 2px;\n  --so-space-xs: 4px;\n  --so-space-sm: 8px;\n  --so-space-md: 12px;\n  --so-space-lg: 16px;\n  --so-space-xl: 20px;\n  --so-space-2xl: 24px;\n  --so-space-3xl: 32px;\n  --so-radius-sm: 6px;\n  --so-radius-md: 10px;\n  --so-radius-full: 999px;\n  --so-text-h1: 24px;\n  --so-weight-h1: 700;\n  --so-leading-h1: 1.4;\n  --so-text-h2: 19px;\n  --so-weight-h2: 700;\n  --so-leading-h2: 1.4;\n  --so-text-h3: 16px;\n  --so-weight-h3: 600;\n  --so-leading-h3: 1.5;\n  --so-text-body: 15px;\n  --so-weight-body: 400;\n  --so-leading-body: 1.7;\n  --so-text-menu: 14px;\n  --so-weight-menu: 400;\n  --so-leading-menu: 1.7;\n  --so-text-caption: 13px;\n  --so-weight-caption: 400;\n  --so-leading-caption: 1.6;\n  --so-text-code: 13px;\n  --so-weight-code: 400;\n  --so-leading-code: 1.5;\n}\n\n@media (prefers-color-scheme: dark) {\n  :root:not([data-theme=\"light\"]) {\n    color-scheme: dark;\n    --so-accent: #8fb3ec;\n    --so-accent-soft: #26344a;\n    --so-on-accent: #16181c;\n    --so-fg: #e6e8eb;\n    --so-sub: #a2a9b3;\n    --so-bg: #0f1114;\n    --so-surface: #181b20;\n    --so-line: #5a626d;\n    --so-line-row: #2a2f36;\n    --so-th: #20242a;\n    --so-code: #20242a;\n    --so-fix: #ff9a8f;\n    --so-fix-bg: #3d2220;\n    --so-warn: #f2b866;\n    --so-warn-bg: #3b2c12;\n    --so-ok: #7fd49a;\n    --so-ok-bg: #173525;\n  }\n}\n\n:root[data-theme=\"dark\"] {\n  color-scheme: dark;\n  --so-accent: #8fb3ec;\n  --so-accent-soft: #26344a;\n  --so-on-accent: #16181c;\n  --so-fg: #e6e8eb;\n  --so-sub: #a2a9b3;\n  --so-bg: #0f1114;\n  --so-surface: #181b20;\n  --so-line: #5a626d;\n  --so-line-row: #2a2f36;\n  --so-th: #20242a;\n  --so-code: #20242a;\n  --so-fix: #ff9a8f;\n  --so-fix-bg: #3d2220;\n  --so-warn: #f2b866;\n  --so-warn-bg: #3b2c12;\n  --so-ok: #7fd49a;\n  --so-ok-bg: #173525;\n}\n\nbody {\n  margin: 0;\n  font-family: var(--so-font);\n  font-size: 15px;\n  font-weight: 400;\n  line-height: 1.7;\n  color: var(--so-fg);\n  background: var(--so-bg);\n}\n\nh1 {\n  font-size: 24px;\n  font-weight: 700;\n  line-height: 1.4;\n}\n\nh2 {\n  font-size: 19px;\n  font-weight: 700;\n  line-height: 1.4;\n}\n\nh3 {\n  font-size: 16px;\n  font-weight: 600;\n  line-height: 1.5;\n}\n\na {\n  color: var(--so-accent);\n}\n\n.so-sub {\n  font-size: 13px;\n  line-height: 1.6;\n  color: var(--so-sub);\n}\n\n.so-card {\n  background: var(--so-surface);\n  border: 1px solid var(--so-line);\n  border-radius: var(--so-radius-md);\n  padding: 16px 20px;\n}\n\n.so-tag {\n  display: inline-block;\n  font-size: 13px;\n  font-weight: 600;\n  padding: 2px 12px;\n  border-radius: var(--so-radius-full);\n}\n\n.so-tag-fix {\n  color: var(--so-fix);\n  background: var(--so-fix-bg);\n}\n\n.so-tag-warn {\n  color: var(--so-warn);\n  background: var(--so-warn-bg);\n}\n\n.so-tag-ok {\n  color: var(--so-ok);\n  background: var(--so-ok-bg);\n}\n\n.so-btn, .so-btn-primary {\n  font: inherit;\n  font-size: 15px;\n  min-height: 44px;\n  padding: 0 20px;\n  border-radius: var(--so-radius-sm);\n  cursor: pointer;\n}\n\n.so-btn {\n  color: var(--so-fg);\n  background: var(--so-surface);\n  border: 1px solid var(--so-line);\n}\n\n.so-btn-primary {\n  color: var(--so-on-accent);\n  background: var(--so-accent);\n  border: 1px solid var(--so-accent);\n  font-weight: 600;\n}\n\n.so-theme-toggle {\n  position: fixed;\n  top: var(--so-space-md);\n  right: var(--so-space-md);\n  z-index: 10;\n  min-width: 44px;\n  padding: 0;\n}\n\n.so-code {\n  display: inline-block;\n  max-width: 100%;\n  overflow-x: auto;\n  white-space: nowrap;\n  vertical-align: bottom;\n  font-family: var(--so-mono);\n  font-size: 13px;\n  line-height: 1.5;\n  padding: 2px 8px;\n  border-radius: var(--so-radius-sm);\n  background: var(--so-code);\n}\n\n.so-table {\n  border-collapse: collapse;\n  font-size: 14px;\n  border: 0;\n}\n\n.so-table th {\n  font-size: 13px;\n  font-weight: 600;\n  color: var(--so-sub);\n  background: var(--so-th);\n  padding: 8px 12px;\n  text-align: left;\n  border-bottom: 1px solid var(--so-line-row);\n}\n\ntd {\n  background: var(--so-surface);\n}\n\n.so-table td {\n  padding: 8px 12px;\n  border-top: 1px solid var(--so-line-row);\n  background: var(--so-surface);\n}\n\n.so-nav a {\n  display: block;\n  font-size: 14px;\n  padding: 8px 12px;\n  border-radius: var(--so-radius-sm);\n  color: var(--so-fg);\n  text-decoration: none;\n}\n\n.so-nav a:hover, .so-nav a.on {\n  color: var(--so-accent);\n  background: var(--so-accent-soft);\n}\n\n.so-nav a.on {\n  font-weight: 600;\n}\n\n.so-card .so-card:not([data-so-keep]) {\n  background: transparent;\n  border: 0;\n  border-top: 1px solid var(--so-line-row);\n  border-radius: 0;\n  padding: var(--so-space-md) 0 0;\n}\n\n.so-card .so-table {\n  border: 0;\n}\n\n.wrap{max-width:1100px;margin:0 auto;padding:var(--so-space-3xl) var(--so-space-lg)}.cards{display:grid;gap:var(--so-space-lg)}.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:var(--so-space-md)}.shots figure{margin:0}.shots img{max-width:100%;height:auto;border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-surface)}.shots figcaption{font-size:var(--so-text-caption);color:var(--so-sub)}.so-table{width:100%}\n\u003c/style>\n\u003cscript>\n/* 明るい表示と暗い表示の切り替えのボタン。skill-output.css の写しと一緒に、出力の HTML の \u003chead> の中に写す。手で直さない */\n(() => {\n  const root = document.documentElement;\n  try { const saved = localStorage.getItem('so-theme'); if (saved === 'light' || saved === 'dark') root.dataset.theme = saved; } catch {}\n  const mq = matchMedia('(prefers-color-scheme: dark)');\n  const now = () => root.dataset.theme || (mq.matches ? 'dark' : 'light');\n  const add = () => {\n    const btn = document.createElement('button');\n    btn.type = 'button';\n    btn.className = 'so-btn so-theme-toggle';\n    btn.setAttribute('aria-label', '明るい表示と暗い表示を切り替える');\n    const show = () => { btn.textContent = now() === 'dark' ? '☀' : '☾'; };\n    btn.addEventListener('click', () => {\n      root.dataset.theme = now() === 'dark' ? 'light' : 'dark';\n      try { localStorage.setItem('so-theme', root.dataset.theme); } catch {}\n      show();\n    });\n    mq.addEventListener('change', show);\n    show();\n    document.body.appendChild(btn);\n  };\n  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);\n})();\n\n\u003c/script>\n\u003c/head>\n\u003cbody>\n\u003cmain class=\"wrap\">\n\u003ch1>見た目の差のレポート\u003c/h1>\n\u003cp class=\"so-sub\">動作: 比べる。環境: darwin、ブラウザ 150.0.1、画素比 1、ja-JP、Asia/Tokyo\u003c/p>\n\u003cp>\u003cspan class=\"so-tag so-tag-ok\">同じ 1 件\u003c/span> \u003cspan class=\"so-tag so-tag-fix\">差あり 2 件\u003c/span> \u003cspan class=\"so-tag so-tag-warn\">そのほか 0 件\u003c/span>\u003c/p>\n\u003ch2>画面ごとの状態\u003c/h2>\n\u003cdiv class=\"so-card\">\u003ctable class=\"so-table\">\u003cthead>\u003ctr>\u003cth>番号\u003c/th>\u003cth>画面\u003c/th>\u003cth>幅\u003c/th>\u003cth>配色\u003c/th>\u003cth>状態\u003c/th>\u003cth>違う画素\u003c/th>\u003cth>備考\u003c/th>\u003c/tr>\u003c/thead>\u003ctbody>\n\u003ctr>\u003ctd>R001\u003c/td>\u003ctd>/orders\u003c/td>\u003ctd>320px\u003c/td>\u003ctd>light\u003c/td>\u003ctd>\u003cspan class=\"so-tag so-tag-ok\">同じ\u003c/span>\u003c/td>\u003ctd>0(0.00%)\u003c/td>\u003ctd>差なし\u003c/td>\u003c/tr>\n\u003ctr>\u003ctd>R002\u003c/td>\u003ctd>/orders/1\u003c/td>\u003ctd>320px\u003c/td>\u003ctd>light\u003c/td>\u003ctd>\u003cspan class=\"so-tag so-tag-fix\">差あり\u003c/span>\u003c/td>\u003ctd>3360(5.25%)\u003c/td>\u003ctd>違う画素 3360(5.25%)\u003c/td>\u003c/tr>\n\u003ctr>\u003ctd>R003\u003c/td>\u003ctd>/orders/2\u003c/td>\u003ctd>320px\u003c/td>\u003ctd>light\u003c/td>\u003ctd>\u003cspan class=\"so-tag so-tag-fix\">大きさが違う\u003c/span>\u003c/td>\u003ctd>0(0.00%)\u003c/td>\u003ctd>基準は 320x200、今は 320x260\u003c/td>\u003c/tr>\n\u003c/tbody>\u003c/table>\u003c/div>\n\u003ch2>差のある画面\u003c/h2>\n\u003cdiv class=\"cards\">\n\u003csection class=\"so-card\" id=\"R002\">\n\u003ch3>R002 /orders/1(幅 320px、明るい配色)\u003c/h3>\n\u003cp>違う画素 3360(5.25%)\u003c/p>\n\u003cp class=\"so-sub\">違う画素を囲む箱: x 20、y 20、幅 140、高さ 24\u003c/p>\n\u003cdiv class=\"shots\">\n\u003cfigure>\u003cimg alt=\"前の写真(基準の画像)\" src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUAAAADICAYAAACZBDirAAACeUlEQVR4Ae3BwUkDAQAEwHVJQzbk92rK9xpKJyJYgLaQx0EIOzMf3z+/fwEY1ACMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAo2652OfXPfCsx3kEXqUBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYNQtF3ucRwDeQQMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIz6Bx+tCjzxrM6XAAAAAElFTkSuQmCC\">\u003cfigcaption>前の写真(基準の画像)\u003c/figcaption>\u003c/figure>\n\u003cfigure>\u003cimg alt=\"今の写真\" src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUAAAADICAYAAACZBDirAAACjUlEQVR4Ae3BsUkEAQAEwHW5QAuxArPvHzMrsAcRDDR40AYMDA5UdmZuXl7fPgMwqAEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARh052ePDfeCnLk/Pgd/SAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzDqyMkuT88B+A8agFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFFHTvZxvAf43u31LvwdDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMOrIyW6vdwH4DxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGPUF39oOV1ozO1EAAAAASUVORK5CYII=\">\u003cfigcaption>今の写真\u003c/figcaption>\u003c/figure>\n\u003cfigure>\u003cimg alt=\"差の画像(違う画素が赤)\" src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUAAAADICAYAAACZBDirAAACa0lEQVR4Ae3BwQ3CQAADsBDYf+MrrMCjEkKx/TjnvAMwqAEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARr1ysz6fgW9d5wR+pQEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUQ3AqAZg1Cs3u84JwD9oAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUR9F7wuCiaVxnAAAAABJRU5ErkJggg==\">\u003cfigcaption>差の画像(違う画素が赤)\u003c/figcaption>\u003c/figure>\n\u003c/div>\n\u003c/section>\n\u003csection class=\"so-card\" id=\"R003\">\n\u003ch3>R003 /orders/2(幅 320px、明るい配色)\u003c/h3>\n\u003cp>基準は 320x200、今は 320x260\u003c/p>\n\n\u003cdiv class=\"shots\">\n\u003cfigure>\u003cimg alt=\"前の写真(基準の画像)\" src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUAAAADICAYAAACZBDirAAACeUlEQVR4Ae3BwUkDAQAEwHVJQzbk92rK9xpKJyJYgLaQx0EIOzMf3z+/fwEY1ACMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAo2652OfXPfCsx3kEXqUBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYNQtF3ucRwDeQQMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIz6Bx+tCjzxrM6XAAAAAElFTkSuQmCC\">\u003cfigcaption>前の写真(基準の画像)\u003c/figcaption>\u003c/figure>\n\u003cfigure>\u003cimg alt=\"今の写真\" src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUAAAAEECAYAAABZWe3QAAADJUlEQVR4Ae3BwUkDAQAEwHVJQzbk92rK9xpKJyJYgLaQx0EIOzMf3z+/fwEY1ACMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAo2652OfXPfCsx3kEXqUBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYNQtF3ucRwDeQQMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUQ3AqAZgVAMwqgEY1QCMagBGNQCjGoBRDcCoBmBUAzCqARjVAIxqAEY1AKMagFENwKgGYFQDMKoBGNUAjGoARjUAoxqAUQ3AqH8YUAq0Ck5kpwAAAABJRU5ErkJggg==\">\u003cfigcaption>今の写真\u003c/figcaption>\u003c/figure>\n\n\u003c/div>\n\u003c/section>\n\u003c/div>\n\u003c/main>\n\u003c/body>\n\u003c/html>\n"}]</script>
+</section>
+<section id="s2" class="sec"><h2>skillスクリプトの一覧</h2>
+<div class="card"><h3><code>scripts/check-links.mjs</code></h3><dl><dt>何をするか</dt><dd>確かめる JSON の番号の欄と引用の欄が、基準フォルダのファイルにあるかを、つながりの一覧に沿って確かめる</dd><dt>使う step</dt><dd>なし(ほかのスクリプトが読む)</dd><dt>読むもの</dt><dd>引数の 2 ファイルと、つながりの一覧が指す基準フォルダの下のファイル</dd><dt>書くもの</dt><dd>なし(外れを 1 件 1 行で標準エラーに出す)</dd></dl></div>
+<div class="card"><h3><code>scripts/check-masks.mjs</code></h3><dl><dt>何をするか</dt><dd>実行者が書いた隠す箇所の記入 masks-answer.json を、形、安定しない画面すべてへの答え、隠す箇所の根拠の引用(ファイルの行に引用があること)、セレクタの文字で確かめ、確かめた記入を masks.json に書く</dd><dt>使う step</dt><dd>4-1</dd><dt>読むもの</dt><dd>&lt;一時フォルダ&gt;/masks-answer.json、&lt;一時フォルダ&gt;/result/結果.json、references/隠す箇所の記入.schema.json と .つながり.json、根拠のファイル(&lt;アプリのリポジトリ&gt;の下)</dd><dt>書くもの</dt><dd>&lt;一時フォルダ&gt;/masks.json と、&lt;一時フォルダ&gt;/masks-rounds.json(隠す箇所を決めて合った回数。確かめに合ったときだけ)</dd></dl></div>
+<div class="card"><h3><code>scripts/check-shape.mjs</code></h3><dl><dt>何をするか</dt><dd>確かめる JSON が、形のファイル(JSON Schema)に合うかを Ajv で確かめる。形のファイル自体が、閉じた形と必須の欄と空でない文字列を持つかも確かめる</dd><dt>使う step</dt><dd>なし(ほかのスクリプトが読む)</dd><dt>読むもの</dt><dd>引数の 2 ファイル</dd><dt>書くもの</dt><dd>なし(外れを 1 件 1 行で標準エラーに出す)</dd></dl></div>
+<div class="card"><h3><code>scripts/compare-shots.mjs</code></h3><dl><dt>何をするか</dt><dd>撮った写真を、基準の画像と pixelmatch で比べ(基準を作るときは、2 回開いて撮った写真が同じかを比べ)、撮影の計画の写真ごとの状態、差の画像、今の写真を、比べた結果 結果.json に書く</dd><dt>使う step</dt><dd>3-2</dd><dt>読むもの</dt><dd>&lt;一時フォルダ&gt;/plan.json、&lt;一時フォルダ&gt;/shots.json、&lt;一時フォルダ&gt;/shots/ の写真、&lt;アプリのリポジトリ&gt;/e2e/screens/&lt;画面&gt;/vrt/ の基準の記録と基準の画像</dd><dt>書くもの</dt><dd>&lt;一時フォルダ&gt;/result/結果.json、&lt;一時フォルダ&gt;/result/今の写真/&lt;写真の名前&gt;.png、&lt;一時フォルダ&gt;/result/差の画像/&lt;写真の名前&gt;.png(差のある写真だけ)</dd></dl></div>
+<div class="card"><h3><code>scripts/load-ajv.mjs</code></h3><dl><dt>何をするか</dt><dd>Ajv 一式(ajv、ajv-formats、ajv-keywords)を .tools から読み、ほかのスクリプトが import して使えるようにする部品</dd><dt>使う step</dt><dd>なし(ほかのスクリプトが読む)</dd><dt>読むもの</dt><dd>&lt;このファイルの親の親&gt;/.tools/node_modules(環境変数があるときはそのフォルダの node_modules)</dd><dt>書くもの</dt><dd>なし</dd></dl></div>
+<div class="card"><h3><code>scripts/make-sample.mjs</code></h3><dl><dt>何をするか</dt><dd>見本を作るコマンド。架空の画面 3 つ(同じ、差あり、大きさが違う)の写真を作り、このスキルのスクリプト(compare-shots、render-report、show-results)を流して、報告の HTML とチャットの表示の見本を書く</dd><dt>使う step</dt><dd>なし(見本を作るコマンド)</dd><dt>読むもの</dt><dd>このスキルのスクリプト</dd><dt>書くもの</dt><dd>&lt;見本のフォルダ&gt;/見た目の差のレポート.html、&lt;見本のフォルダ&gt;/差のある画面と差の画像の一覧.txt。作業用の一時フォルダ(環境変数 TMPDIR の下。終わる前に消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/plan-captures.mjs</code></h3><dl><dt>何をするか</dt><dd>確定した依頼と、アプリのリポジトリの e2e/ の準備と、既にある基準の記録から、撮る写真の一覧(撮影の計画)と、e2e/ の準備の情報を決める</dd><dt>使う step</dt><dd>2-3、4-2</dd><dt>読むもの</dt><dd>&lt;一時フォルダ&gt;/confirmed-request.json、&lt;一時フォルダ&gt;/masks.json(あるとき)、&lt;アプリのリポジトリ&gt;/e2e/ の e2e.config.ts、lib/run-e2e.mjs、info/準備情報.json、lib/users.mjs(あるとき)、node_modules の e2e と @e2e-dev/web の package.json、screens/&lt;画面&gt;/vrt/基準.json(あるとき)</dd><dt>書くもの</dt><dd>&lt;一時フォルダ&gt;/kit.json(準備の情報)、&lt;一時フォルダ&gt;/plan.json(撮影の計画)。標準出力に plan.json の中身</dd></dl></div>
+<div class="card"><h3><code>scripts/read-request.mjs</code></h3><dl><dt>何をするか</dt><dd>実行者が書いた依頼の記入 request.json を、形のファイルと、依頼の文 request.txt の引用で確かめ、既定の値を入れた確定した依頼 confirmed-request.json を書く</dd><dt>使う step</dt><dd>2-2</dd><dt>読むもの</dt><dd>&lt;一時フォルダ&gt;/request.txt、&lt;一時フォルダ&gt;/request.json、references/依頼の記入.schema.json</dd><dt>書くもの</dt><dd>&lt;一時フォルダ&gt;/confirmed-request.json(標準出力にも同じ中身を出す)</dd></dl></div>
+<div class="card"><h3><code>scripts/render-report.mjs</code></h3><dl><dt>何をするか</dt><dd>比べた結果から、前の写真と今の写真と差の画像を埋め込んだ 1 ファイルの HTML の報告(--kind result)か、書く基準の画像を見せる見るだけの HTML(--kind preview)を書く</dd><dt>使う step</dt><dd>4-3(--kind preview)、5-1(--kind result)</dd><dt>読むもの</dt><dd>&lt;一時フォルダ&gt;/result/結果.json と、その写真と差の画像、&lt;一時フォルダ&gt;/plan.json、&lt;アプリのリポジトリ&gt;/e2e/ の基準の画像、preview のときは &lt;一時フォルダ&gt;/baseline-set.json、assets/skill-output.css、assets/skill-output-theme.js</dd><dt>書くもの</dt><dd>result は &lt;一時フォルダ&gt;/result/見た目の差のレポート.html。preview は &lt;一時フォルダ&gt;/baseline-preview.html</dd></dl></div>
+<div class="card"><h3><code>scripts/run-capture.mjs</code></h3><dl><dt>何をするか</dt><dd>撮影の計画の写真を、e2e/ の lib/run-e2e.mjs で一時のテストを流して撮り、写真と撮った写真の一覧 shots.json を一時フォルダに書き、一時のテストを消す</dd><dt>使う step</dt><dd>3-1</dd><dt>読むもの</dt><dd>&lt;一時フォルダ&gt;/plan.json、assets/capture.e2e.ts、&lt;アプリのリポジトリ&gt;/e2e/ の準備</dd><dt>書くもの</dt><dd>&lt;一時フォルダ&gt;/job.json、&lt;一時フォルダ&gt;/shots/&lt;写真の名前&gt;.&lt;回&gt;.png と .json、&lt;一時フォルダ&gt;/shots.json、e2e/cases/vrt-&lt;乱数&gt;/capture.e2e.ts(流したあとに消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/show-results.mjs</code></h3><dl><dt>何をするか</dt><dd>比べた結果から、差のある画面と差の画像の一覧と、差のほかの状態の画面の一覧を、チャットに表示する文にする</dd><dt>使う step</dt><dd>5-4</dd><dt>読むもの</dt><dd>&lt;一時フォルダ&gt;/result/結果.json</dd><dt>書くもの</dt><dd>なし(標準出力に表示する文を出す)</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/ajv-skip.mjs</code></h3><dl><dt>何をするか</dt><dd>Ajv 一式(ajv、ajv-formats、ajv-keywords)が .tools/ にそろうかを、load-ajv.mjs が読めるかで決め、Ajv を使うテストが飛ばす理由を出す部品</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>load-ajv.mjs が読む .tools/node_modules(環境変数 SKILL_DATA_CHECK_TOOLS があるときはそのフォルダ)</dd><dt>書くもの</dt><dd>なし</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/check-links.test.mjs</code></h3><dl><dt>何をするか</dt><dd>check-links.mjs の終了コードが、番号と引用がつながるときに 0、つながらないときに 1、つながりの一覧の形の違いと引数の誤りで 2 になり、外れの行が場所と直し方を持つかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/check-masks.test.mjs</code></h3><dl><dt>何をするか</dt><dd>check-masks.mjs が、合う記入で masks.json を書いて 0、答えの抜け、引用の違い、危ないセレクタで 1、答えが「いいえ」か「決まらない」のとき 3、材料がないとき 2 で終わるかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/check-shape.test.mjs</code></h3><dl><dt>何をするか</dt><dd>check-shape.mjs の終了コードが、合う JSON で 0、外れで 1、閉じていない形のファイルで 1、読めないファイルと引数の誤りで 2 になり、外れの行が場所と直し方を持つかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/compare-shots.test.mjs</code></h3><dl><dt>何をするか</dt><dd>compare-shots.mjs が、小さな PNG で、同じ、差あり(差の画像と箱つき)、大きさが違う、基準なし、環境が違う、安定しない、撮れないの 7 つの状態を決め、結果の終了コードを返すかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/fixtures.mjs</code></h3><dl><dt>何をするか</dt><dd>テストが使う、形のファイルに合う比べた結果、撮影の計画、基準の記録の見本を作る部品</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>なし</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/load-ajv.test.mjs</code></h3><dl><dt>何をするか</dt><dd>load-ajv.mjs が、Ajv 一式を読めるときに 3 つの部品を返し、.tools がないときと node_modules が空のときに理由とユーザーが次にすることを持つ Error を投げるかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/make-kit.mjs</code></h3><dl><dt>何をするか</dt><dd>テストが使う、アプリのリポジトリの e2e/ の準備(設定、実行のスクリプト、準備情報、利用者なし)を、一時フォルダに組む部品。node_modules は、環境変数 VRT_TEST_E2E_NODE_MODULES のフォルダへのリンクにする</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>tests/sample-app/server.mjs</dd><dt>書くもの</dt><dd>&lt;repo&gt;/app/server.mjs、&lt;repo&gt;/e2e/ の下の設定とスクリプトと準備情報、&lt;repo&gt;/e2e/node_modules(リンク)</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/make-sample.test.mjs</code></h3><dl><dt>何をするか</dt><dd>make-sample.mjs が、架空の入力で見本(報告の HTML とチャットの表示の文)を書き、2 回流しても同じ中身になるかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/pipeline.test.mjs</code></h3><dl><dt>何をするか</dt><dd>実際のブラウザで、基準の作成(安定しない画面の検出、隠す箇所の確かめ、承認、書き込み)から、同じ版との比べ(差なし)、見た目を変えた版との比べ(差の検出、差の画像、報告の書き込み)までを、スクリプトの順に通しで流して確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>環境変数 VRT_TEST_E2E_NODE_MODULES(e2e の道具を持つ node_modules のパス。ないときは飛ぶ)</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/plan-captures.test.mjs</code></h3><dl><dt>何をするか</dt><dd>plan-captures.mjs が、e2e/ の準備と確定した依頼から、画面と幅と配色の組ごとの撮影の計画を書き、利用者の名前が一覧にないとき 1、e2e/ の準備がないとき 2 で終わるかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/read-request.test.mjs</code></h3><dl><dt>何をするか</dt><dd>read-request.mjs が、合う依頼の記入で確定した依頼(既定の値入り)を書いて 0、引用が依頼の文にないときと / で始まらない画面で 1、ファイルがないときに 2 で終わるかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/render-report.test.mjs</code></h3><dl><dt>何をするか</dt><dd>render-report.mjs が、比べた結果から、画像を埋め込んだ外のファイルを読まない 1 ファイルの HTML(共通の CSS と切り替えのボタンの JS を持つ)を書き、基準の確認の HTML を入力欄なしで書くかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/run-capture.test.mjs</code></h3><dl><dt>何をするか</dt><dd>run-capture.mjs が、撮る写真の一覧と記録から job と撮った写真の一覧を作ること(部品のテスト)と、実際のブラウザで、時刻と乱数とアニメーションを持つ画面を 2 回開いても同じ写真になり、見た目を変えた版では写真が変わることを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>環境変数 VRT_TEST_E2E_NODE_MODULES(e2e の道具を持つ node_modules のパス。ないときは、ブラウザのテストを飛ばす)</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/sample-app/server.mjs</code></h3><dl><dt>何をするか</dt><dd>スクリプトの頭に説明がない</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>なし</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/show-results.test.mjs</code></h3><dl><dt>何をするか</dt><dd>show-results.mjs が、差のある画面ごとに状態と違う画素と差の画像のパスを持つ塊と、比べられなかった画面の一覧を表示する文にするかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/vrt-lib.test.mjs</code></h3><dl><dt>何をするか</dt><dd>vrt-lib.mjs の、画面の名前と識別が同じ入力で同じ値になること、PNG の比べが同じと差ありと大きさ違いを見分けること、形の確かめが外れを返すことを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/write-baseline.test.mjs</code></h3><dl><dt>何をするか</dt><dd>write-baseline.mjs が、書く一覧を決め、承認の答えと識別が合うときだけ基準の画像と基準の記録(番号、隠す箇所、承認の記録)を書き、既にある基準を作るときと環境が違うときと根拠のない隠す箇所のときに書かないかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/tests/write-results.test.mjs</code></h3><dl><dt>何をするか</dt><dd>write-results.mjs が、報告のフォルダを新しく書いて 0、中身が同じなら書かずに 3、中身が違うときは許しなしで 4、許しありで置き換えて 0、材料がないとき 2 で終わるかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
+<div class="card"><h3><code>scripts/vrt-lib.mjs</code></h3><dl><dt>何をするか</dt><dd>ほかのスクリプトが import して使う共通の部品。画面の名前、識別、SHA-256、JSON の読み書き、PNG の比べ、中止の表示、形の確かめを持つ。</dd><dt>使う step</dt><dd>なし(ほかのスクリプトが読む)</dd><dt>読むもの</dt><dd>&lt;このファイルの親の親&gt;/.tools/node_modules の pixelmatch と pngjs(環境変数 VRT_TOOLS があるときは、そのフォルダの node_modules)</dd><dt>書くもの</dt><dd>なし</dd></dl></div>
+<div class="card"><h3><code>scripts/write-baseline.mjs</code></h3><dl><dt>何をするか</dt><dd>基準の画像を書く前に、書く写真の一覧と写真の集まりの識別を決め(--prepare)、ユーザーの承認の文と識別が合うときだけ、基準の画像と基準の記録(隠す箇所と承認の記録を含む)を書く(--apply)</dd><dt>使う step</dt><dd>4-3(--prepare)、4-5(--apply)</dd><dt>読むもの</dt><dd>&lt;一時フォルダ&gt;/plan.json、&lt;一時フォルダ&gt;/result/結果.json、&lt;一時フォルダ&gt;/shots.json、&lt;一時フォルダ&gt;/masks.json(あるとき)、baseline-set.json(--apply のとき)、&lt;アプリのリポジトリ&gt;/e2e/screens/&lt;画面&gt;/vrt/ の既にある基準の記録</dd><dt>書くもの</dt><dd>--prepare は &lt;一時フォルダ&gt;/baseline-set.json。--apply は &lt;アプリのリポジトリ&gt;/e2e/screens/&lt;画面&gt;/vrt/&lt;幅&gt;px-&lt;配色&gt;.png と 基準.json(中身が同じファイルは書かない)</dd></dl></div>
+<div class="card"><h3><code>scripts/write-results.mjs</code></h3><dl><dt>何をするか</dt><dd>比べた結果のフォルダ(結果.json、報告の HTML、今の写真、差の画像)を、アプリのリポジトリの e2e/reports/見た目の差/ に書く。既にあって中身が同じなら書かず、中身が違うときは、上書きの許しがあるときだけ置き換える</dd><dt>使う step</dt><dd>5-2(--overwrite なし)、5-5(--overwrite)</dd><dt>読むもの</dt><dd>&lt;一時フォルダ&gt;/plan.json、&lt;一時フォルダ&gt;/result/ の下のすべてのファイル、&lt;アプリのリポジトリ&gt;/e2e/reports/見た目の差/ の下の既にあるファイル</dd><dt>書くもの</dt><dd>&lt;アプリのリポジトリ&gt;/e2e/reports/見た目の差/ の下(--overwrite のときは、既にあるフォルダを消して書き直す)</dd></dl></div>
+</section>
+<section id="s3" class="sec"><h2>skillを使う前に</h2>
+<p class="lead">このスキルの目的: デザインや CSS を変えたあとの画面の見た目の変化を見逃さないために、前回の画面の写真(基準の画像)と今の画面の写真を比べ、差のある画面と差の画像の一覧を出す。画面の直しは行わない。<br>この章は、このスキルを初めて動かす前に、使う人がすることを 4 つにまとめる。上から順に確かめれば、動かしている途中で止まらずに済む。</p>
+<h3>1. 入れるもの</h3>
+<p>スキルのコマンドは、次のツールで動く。ないときは、スキルが最初に入れるかを聞いて止まる。</p>
+<div class="scroll"><table class="t"><tr><th>ツール</th><th>区分</th><th>版</th></tr><tr><td>node</td><td>前提</td><td>―</td></tr><tr><td>npm</td><td>前提</td><td>―</td></tr><tr><td>pixelmatch</td><td>スキルごとのツール</td><td>8.0.0</td></tr><tr><td>pngjs</td><td>スキルごとのツール</td><td>7.0.0</td></tr><tr><td>ajv</td><td>スキルごとのツール</td><td>8.20.0</td></tr><tr><td>ajv-formats</td><td>スキルごとのツール</td><td>3.0.1</td></tr><tr><td>ajv-keywords</td><td>スキルごとのツール</td><td>5.1.0</td></tr></table></div>
+<details><summary>OS ごとの入れ方を開く</summary><div class="scroll"><table class="t"><tr><th>OS</th><th>ツール</th><th>入れるコマンド</th></tr><tr><td>macOS</td><td>node</td><td><code>brew --version &amp;&amp; brew install node</code></td></tr><tr><td>Linux</td><td>node</td><td><code>brew --version &amp;&amp; brew install node</code></td></tr><tr><td>Windows</td><td>node</td><td><code>winget install OpenJS.NodeJS.LTS</code></td></tr><tr><td>macOS</td><td>npm</td><td><code>brew --version &amp;&amp; brew install node</code></td></tr><tr><td>Linux</td><td>npm</td><td><code>brew --version &amp;&amp; brew install node</code></td></tr><tr><td>Windows</td><td>npm</td><td><code>winget install OpenJS.NodeJS.LTS</code></td></tr><tr><td>すべての OS</td><td>pixelmatch</td><td><code>npm install --prefix &quot;&lt;ツールのフォルダ&gt;&quot; pixelmatch@8.0.0</code></td></tr><tr><td>すべての OS</td><td>pngjs</td><td><code>npm install --prefix &quot;&lt;ツールのフォルダ&gt;&quot; pngjs@7.0.0</code></td></tr><tr><td>すべての OS</td><td>ajv</td><td><code>npm install --prefix &quot;&lt;ツールのフォルダ&gt;&quot; ajv@8.20.0</code></td></tr><tr><td>すべての OS</td><td>ajv-formats</td><td><code>npm install --prefix &quot;&lt;ツールのフォルダ&gt;&quot; ajv-formats@3.0.1</code></td></tr><tr><td>すべての OS</td><td>ajv-keywords</td><td><code>npm install --prefix &quot;&lt;ツールのフォルダ&gt;&quot; ajv-keywords@5.1.0</code></td></tr></table></div></details>
+<h3>2. 許すもの</h3>
+<p>Claude Code の権限の設定(settings.json の permissions.allow)に、次の 7 行を追加する。追加すると、スキルがコマンドを実行するたびに許可を聞かない。</p><details><summary>追加する 7 行を開く</summary><pre class="copy">"Bash(node --version)",
+"Bash(npm --version)",
+"Bash(node -e \"const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','pixelmatch');process.exit(f.existsSync(p.join(d,'index.js'))&amp;&amp;require(p.join(d,'package.json')).version==='8.0.0'?0:1)\":*)",
+"Bash(node -e \"const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','pngjs');process.exit(f.existsSync(p.join(d,'lib','png.js'))&amp;&amp;require(p.join(d,'package.json')).version==='7.0.0'?0:1)\":*)",
+"Bash(node -e \"const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv');process.exit(f.existsSync(p.join(d,'dist','ajv.js'))&amp;&amp;require(p.join(d,'package.json')).version==='8.20.0'?0:1)\":*)",
+"Bash(node -e \"const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv-formats');process.exit(f.existsSync(p.join(d,'dist','index.js'))&amp;&amp;require(p.join(d,'package.json')).version==='3.0.1'?0:1)\":*)",
+"Bash(node -e \"const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv-keywords');process.exit(f.existsSync(p.join(d,'dist','index.js'))&amp;&amp;require(p.join(d,'package.json')).version==='5.1.0'?0:1)\":*)"</pre><p>なし</p></details>
+<h3>3. スキルが触るファイル</h3>
+<p>動かす前に、スキルが書くファイルと消すファイルを知っておくための表。大事なファイルが入っていれば、先に写しを取る。</p>
+<div class="scroll"><table class="t"><tr><th>扱い</th><th>名前</th><th>場所</th></tr><tr><td>書く</td><td>基準の画像</td><td><code>動作が「基準を作る」か「基準を作り直す」のときだけ。&lt;e2e&gt;/screens/&lt;画面&gt;/vrt/&lt;幅&gt;px-&lt;配色&gt;.png</code></td></tr><tr><td>書く</td><td>基準の記録</td><td><code>動作が「基準を作る」か「基準を作り直す」のときだけ。&lt;e2e&gt;/screens/&lt;画面&gt;/vrt/基準.json</code></td></tr><tr><td>書く</td><td>見た目の差の報告</td><td><code>動作が「比べる」のときだけ。&lt;e2e&gt;/reports/見た目の差/</code></td></tr><tr><td>書く</td><td>比べた結果</td><td><code>&lt;e2e&gt;/reports/見た目の差/結果.json</code></td></tr><tr><td>書く</td><td>見た目の差のレポート</td><td><code>&lt;e2e&gt;/reports/見た目の差/見た目の差のレポート.html</code></td></tr><tr><td>書く</td><td>今の写真</td><td><code>&lt;e2e&gt;/reports/見た目の差/今の写真/</code></td></tr><tr><td>書く</td><td>差の画像</td><td><code>&lt;e2e&gt;/reports/見た目の差/差の画像/</code></td></tr><tr><td>書く</td><td>ツールのフォルダ</td><td><code>&lt;SKILL.md があるフォルダの実体&gt;/.tools/</code></td></tr><tr><td>書いて消す</td><td>一時フォルダ</td><td><code>&lt;OS の一時フォルダ&gt;/reconciling-ui-screenshots-&lt;乱数&gt;/</code></td></tr><tr><td>書いて消す</td><td>依頼の記入</td><td><code>&lt;一時フォルダのパス&gt;/request.json と request.txt</code></td></tr><tr><td>書いて消す</td><td>確定した依頼</td><td><code>&lt;一時フォルダのパス&gt;/confirmed-request.json</code></td></tr><tr><td>書いて消す</td><td>準備の情報</td><td><code>&lt;一時フォルダのパス&gt;/kit.json</code></td></tr><tr><td>書いて消す</td><td>撮影の計画</td><td><code>&lt;一時フォルダのパス&gt;/plan.json</code></td></tr><tr><td>書いて消す</td><td>撮影の指示</td><td><code>&lt;一時フォルダのパス&gt;/job.json</code></td></tr><tr><td>書いて消す</td><td>撮った写真</td><td><code>&lt;一時フォルダのパス&gt;/shots/</code></td></tr><tr><td>書いて消す</td><td>撮った写真の一覧</td><td><code>&lt;一時フォルダのパス&gt;/shots.json</code></td></tr><tr><td>書いて消す</td><td>比べた結果の一式</td><td><code>&lt;一時フォルダのパス&gt;/result/</code></td></tr><tr><td>書いて消す</td><td>隠す箇所の記入</td><td><code>&lt;一時フォルダのパス&gt;/masks-answer.json、masks.json、masks-rounds.json</code></td></tr><tr><td>書いて消す</td><td>書く基準の一覧</td><td><code>&lt;一時フォルダのパス&gt;/baseline-set.json</code></td></tr><tr><td>書いて消す</td><td>基準の確認のページ</td><td><code>&lt;一時フォルダのパス&gt;/baseline-preview.html</code></td></tr><tr><td>書いて消す</td><td>承認の答え</td><td><code>&lt;一時フォルダのパス&gt;/answer.txt</code></td></tr><tr><td>書いて消す</td><td>一時のテスト</td><td><code>&lt;e2e&gt;/cases/vrt-&lt;乱数&gt;/capture.e2e.ts</code></td></tr><tr><td>読むだけ</td><td>E2E テストの準備の一式</td><td>依頼で渡す</td></tr><tr><td>読むだけ</td><td>基準の記録と基準の画像</td><td>依頼で渡す</td></tr></table></div>
+<p>この表にないファイルとフォルダは、スキルは触らない。</p>
+<h3>4. 止まる所</h3>
+<p>スキルが止まって使う人を待つ所は 3 か所ある(中止 0、選択 3、質問 0)。止まったときは、表示された理由を、この一覧で引く。</p><details><summary>止まる所の一覧を開く</summary><div class="scroll"><table class="t"><tr><th>step</th><th>止まり方</th><th>理由</th><th>使う人がすること</th></tr><tr><td>1-2</td><td>選択</td><td>不足しているスキルごとのツールを入れるかをユーザーに聞く</td><td>選択肢を 1 つ選ぶ</td></tr><tr><td>4-4</td><td>選択</td><td>基準の画像を書いてよいかをユーザーに聞く</td><td>選択肢を 1 つ選ぶ</td></tr><tr><td>5-3</td><td>選択</td><td>既にある報告のフォルダを消して書き直すかをユーザーに聞く</td><td>選択肢を 1 つ選ぶ</td></tr></table></div></details>
+</section>
+</main>
+<script>(function (g) {
+  'use strict';
+  var KIND_LABEL = { md: 'ファイル md', json: 'ファイル JSON', folder: 'フォルダ', chat: 'チャット', text: 'ファイル', html: 'ファイル' };
+  var KIND_ICON = { md: 'M', json: '{}', folder: '▸', chat: '●', text: '≡', html: '<>' };
+  var TOGGLE = { md: 1, json: 1, folder: 1 };
+
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function detect(text) {
+    var t = String(text == null ? '' : text);
+    var s = t.trim();
+    if (s.charAt(0) === '{' || s.charAt(0) === '[') {
+      try { JSON.parse(s); return 'json'; } catch (e) { /* JSON ではない */ }
+    }
+    if (/^.*(├──|└──)/m.test(t)) return 'folder';
+    if (/^#{1,6}\s/m.test(t) || /^\s*\|?\s*:?-{3,}:?\s*\|/m.test(t)) return 'md';
+    return 'text';
+  }
+
+  // ---- md ----
+  function inline(raw) {
+    var s = esc(raw);
+    var codes = [];
+    s = s.replace(/`([^`]+)`/g, function (m, c) { codes.push(c); return '\u0000' + (codes.length - 1) + '\u0000'; });
+    s = s.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/\u0000(\d+)\u0000/g, function (m, i) { return '<code>' + codes[+i] + '</code>'; });
+    return s;
+  }
+
+  function splitRow(line) {
+    var t = line.trim();
+    if (t.charAt(0) === '|') t = t.slice(1);
+    if (t.charAt(t.length - 1) === '|' && t.charAt(t.length - 2) !== '\\') t = t.slice(0, -1);
+    return t.split(/(?<!\\)\|/).map(function (c) { return c.trim().replace(/\\\|/g, '|'); });
+  }
+  function isSep(line) { return /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/.test(line) && line.indexOf('-') >= 0; }
+
+  function mdToHtml(text) {
+    var lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+    var out = [];
+    var i = 0;
+    if (lines[0] && lines[0].trim() === '---') {
+      var j = 1;
+      while (j < lines.length && lines[j].trim() !== '---') j++;
+      if (j < lines.length) {
+        var rows = [];
+        for (var k = 1; k < j; k++) {
+          var m = /^([^:\s][^:]*):\s*(.*)$/.exec(lines[k]);
+          if (m) rows.push('<tr><th>' + inline(m[1]) + '</th><td>' + inline(m[2]) + '</td></tr>');
+        }
+        out.push('<table class="sv-front"><tbody>' + rows.join('') + '</tbody></table>');
+        i = j + 1;
+      }
+    }
+    var para = [];
+    function flush() {
+      if (para.length) { out.push('<p>' + para.map(inline).join('<br>') + '</p>'); para = []; }
+    }
+    var stack = [];
+    function closeLists(to) {
+      while (stack.length > to) out.push('</li></' + stack.pop().tag + '>');
+    }
+    for (; i < lines.length; i++) {
+      var line = lines[i];
+      var fence = /^\s*```/.exec(line);
+      if (fence) {
+        flush(); closeLists(0);
+        var buf = [];
+        i++;
+        while (i < lines.length && !/^\s*```/.test(lines[i])) { buf.push(lines[i]); i++; }
+        out.push('<pre class="sv-code"><code>' + esc(buf.join('\n')) + '</code></pre>');
+        continue;
+      }
+      if (/^\s*$/.test(line)) { flush(); closeLists(0); continue; }
+      var h = /^(#{1,4})\s+(.*)$/.exec(line);
+      if (h) { flush(); closeLists(0); out.push('<h' + h[1].length + '>' + inline(h[2]) + '</h' + h[1].length + '>'); continue; }
+      if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { flush(); closeLists(0); out.push('<hr>'); continue; }
+      if (line.trim().charAt(0) === '|' && i + 1 < lines.length && isSep(lines[i + 1])) {
+        flush(); closeLists(0);
+        var head = splitRow(line);
+        var body = [];
+        i += 2;
+        while (i < lines.length && lines[i].trim().charAt(0) === '|') { body.push(splitRow(lines[i])); i++; }
+        i--;
+        out.push('<div class="sv-tablewrap"><table><thead><tr>' + head.map(function (c) { return '<th>' + inline(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+          body.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + inline(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>');
+        continue;
+      }
+      var li = /^(\s*)([-*]|\d+\.)\s+(.*)$/.exec(line);
+      if (li) {
+        flush();
+        var indent = li[1].replace(/\t/g, '    ').length;
+        var tag = /\d/.test(li[2]) ? 'ol' : 'ul';
+        while (stack.length && stack[stack.length - 1].indent > indent) out.push('</li></' + stack.pop().tag + '>');
+        if (stack.length && stack[stack.length - 1].indent === indent && stack[stack.length - 1].tag !== tag) {
+          out.push('</li></' + stack.pop().tag + '>');
+        }
+        if (stack.length && stack[stack.length - 1].indent === indent) {
+          out.push('</li><li>');
+        } else {
+          stack.push({ indent: indent, tag: tag });
+          out.push('<' + tag + '><li>');
+        }
+        out.push(inline(li[3]));
+        continue;
+      }
+      closeLists(0);
+      para.push(line.trim());
+    }
+    flush(); closeLists(0);
+    return out.join('');
+  }
+
+  // ---- json ----
+  function isScalar(v) { return v === null || typeof v !== 'object'; }
+  function cell(v) {
+    if (v === null || v === undefined) return '<span class="sv-none">なし</span>';
+    if (typeof v === 'object') return '<code>' + esc(JSON.stringify(v)) + '</code>';
+    return esc(v);
+  }
+  function jsonValue(v, level) {
+    if (isScalar(v)) return '<div class="sv-kv"><span class="sv-v">' + cell(v) + '</span></div>';
+    if (Array.isArray(v)) {
+      if (v.length && v.every(function (x) { return x && typeof x === 'object' && !Array.isArray(x); })) {
+        var cols = [];
+        v.forEach(function (o) { Object.keys(o).forEach(function (k) { if (cols.indexOf(k) < 0) cols.push(k); }); });
+        return '<div class="sv-tablewrap sv-jtable"><table><thead><tr>' + cols.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+          v.map(function (o) { return '<tr>' + cols.map(function (c) { return '<td>' + (Object.prototype.hasOwnProperty.call(o, c) ? cell(o[c]) : '<span class="sv-none">なし</span>') + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+      }
+      if (v.every(isScalar)) {
+        return '<div class="sv-chips">' + v.map(function (x) { return '<span class="sv-chip">' + cell(x) + '</span>'; }).join('') + '</div>';
+      }
+      return '<pre class="sv-code"><code>' + esc(JSON.stringify(v, null, 2)) + '</code></pre>';
+    }
+    if (level >= 4) return '<pre class="sv-code"><code>' + esc(JSON.stringify(v, null, 2)) + '</code></pre>';
+    return jsonObject(v, level);
+  }
+  function headCount(v) {
+    return Array.isArray(v) ? '<span class="sv-count">' + v.length + ' 件</span>' : '';
+  }
+  function jsonObject(o, level) {
+    var keys = Object.keys(o);
+    var scalars = keys.filter(function (k) { return isScalar(o[k]); });
+    var html = '';
+    if (scalars.length) {
+      html += '<div class="sv-jcard sv-l' + level + '"><div class="sv-kvs">' + scalars.map(function (k) {
+        return '<div class="sv-kv"><span class="sv-k">' + esc(k) + '</span><span class="sv-v">' + cell(o[k]) + '</span></div>';
+      }).join('') + '</div></div>';
+    }
+    keys.forEach(function (k) {
+      if (isScalar(o[k])) return;
+      var nextLevel = Array.isArray(o[k]) ? level : level + 1;
+      html += '<div class="sv-jcard sv-l' + level + '"><div class="sv-jhead"><span class="sv-k">' + esc(k) + '</span>' + headCount(o[k]) + '</div>' + jsonValue(o[k], nextLevel) + '</div>';
+    });
+    return html;
+  }
+  function jsonToHtml(text) {
+    var v;
+    try { v = JSON.parse(text); } catch (e) { return '<pre class="sv-code"><code>' + esc(text) + '</code></pre>'; }
+    if (isScalar(v)) return '<div class="sv-jcard sv-l1">' + jsonValue(v, 1) + '</div>';
+    if (Array.isArray(v)) return '<div class="sv-jcard sv-l1"><div class="sv-jhead"><span class="sv-k">(最上位)</span>' + headCount(v) + '</div>' + jsonValue(v, 1) + '</div>';
+    return jsonObject(v, 1);
+  }
+
+  // ---- folder ----
+  function folderParse(text) {
+    var items = [];
+    String(text).replace(/\r\n?/g, '\n').split('\n').forEach(function (line) {
+      if (!line.trim()) return;
+      var prefix = /^[│├└─\s ]*/.exec(line)[0];
+      var name = line.slice(prefix.length).trim();
+      if (!name) return;
+      items.push({ depth: Math.floor(prefix.length / 4), name: name, dir: /\/$/.test(name), secret: /\.env$/.test(name) });
+    });
+    return items;
+  }
+  function folderToHtml(text) {
+    var items = folderParse(text);
+    return '<ul class="sv-tree">' + items.map(function (it) {
+      return '<li class="sv-node" style="padding-left:' + (it.depth * 20) + 'px"><span class="sv-ico ' + (it.dir ? 'sv-dir' : 'sv-file') + '">' + (it.dir ? '▸' : '·') + '</span><span class="sv-name">' + esc(it.name) + '</span>' +
+        (it.secret ? '<span class="sv-secret">秘密の値</span>' : '') + '</li>';
+    }).join('') + '</ul>';
+  }
+  function folderCounts(text) {
+    var items = folderParse(text);
+    var d = items.filter(function (x) { return x.dir; }).length;
+    return { dirs: d, files: items.length - d };
+  }
+
+  // ---- text ----
+  function textToHtml(text) {
+    var lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+    return '<div class="sv-lines">' + lines.map(function (l, i) {
+      return '<div class="sv-line"><span class="sv-ln">' + (i + 1) + '</span><span class="sv-lt">' + esc(l) + '</span></div>';
+    }).join('') + '</div>';
+  }
+
+  function bar(kind, name, note, extra, toggle) {
+    return '<div class="sv-bar"><span class="sv-kicon">' + esc(KIND_ICON[kind]) + '</span>' +
+      '<span class="sv-fname">' + esc(name || '') + '</span>' +
+      '<span class="sv-tag">' + esc(KIND_LABEL[kind]) + '</span>' +
+      (extra ? '<span class="sv-extra">' + esc(extra) + '</span>' : '') +
+      (note ? '<span class="sv-note">' + esc(note) + '</span>' : '') +
+      (toggle ? '<span class="sv-toggle"><button type="button" data-sv="view" aria-pressed="true">整えた表示</button><button type="button" data-sv="raw" aria-pressed="false">元の文字</button></span>' : '') +
+      '</div>';
+  }
+
+  function toHtml(data) {
+    data = data || {};
+    var text = data.text == null ? '' : String(data.text);
+    var kind = data.kind || detect(text);
+    if (!KIND_LABEL[kind]) kind = detect(text);
+    var extra = '';
+    var body;
+    if (kind === 'html') {
+      body = '<iframe class="sv-frame" sandbox="allow-scripts" srcdoc="' + esc(text) + '"></iframe>';
+    } else if (kind === 'chat') {
+      body = '<div class="sv-chat"><div class="sv-msg"><span class="sv-ai">AI</span><div class="sv-bubble sv-doc">' + mdToHtml(text) + '</div></div></div>';
+    } else if (kind === 'text') {
+      extra = 'md、JSON、フォルダの木のどれでもないので、文字のまま出します';
+      body = '<div class="sv-body">' + textToHtml(text) + '</div>';
+    } else {
+      var view = kind === 'md' ? '<div class="sv-doc">' + mdToHtml(text) + '</div>' : kind === 'json' ? jsonToHtml(text) : folderToHtml(text);
+      if (kind === 'folder') { var c = folderCounts(text); extra = 'フォルダ ' + c.dirs + '、ファイル ' + c.files; }
+      body = '<div class="sv-body"><div class="sv-pane" data-pane="view">' + view + '</div><div class="sv-pane" data-pane="raw" hidden><pre class="sv-raw">' + esc(text) + '</pre></div></div>';
+    }
+    return '<div class="sv-root sv-k-' + kind + '">' + bar(kind, data.name, data.note, extra, !!TOGGLE[kind]) + body + '</div>';
+  }
+
+  function render(el, data) {
+    el.innerHTML = toHtml(data);
+    var root = el.querySelector('.sv-root');
+    if (!root) return;
+    var buttons = root.querySelectorAll('.sv-toggle button');
+    Array.prototype.forEach.call(buttons, function (b) {
+      b.addEventListener('click', function () {
+        var want = b.getAttribute('data-sv');
+        Array.prototype.forEach.call(buttons, function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
+        Array.prototype.forEach.call(root.querySelectorAll('.sv-pane'), function (p) {
+          if (p.getAttribute('data-pane') === want) p.removeAttribute('hidden'); else p.setAttribute('hidden', '');
+        });
+      });
+    });
+  }
+
+  g.SampleViewer = { detect: detect, toHtml: toHtml, render: render };
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script>
+var D={"n":"reconciling-ui-screenshots","s":"画面の見た目の差の検査","t":"skill","k":[{"n":"一言で","s":"","t":"branch","k":[{"n":"何をするか","s":"画面の見た目の差を見つけるために、アプリのリポジトリの e2e/ の準備でブラウザを開いて画面の写真を撮り、前回の写真(基準の画像)と pixelmatch で比べ、差のある画面と差の画像の一覧と、前の写真と今の写真と差の画像を並べた HTML の報告を出す。写真は、時刻、乱数、アニメーション、画面の大きさを固定して撮る。基準の画像は、ユーザーの承認を得てから書く。","t":"","k":[]},{"n":"目的","s":"デザインや CSS を変えたあとの画面の見た目の変化を見逃さないために、前回の画面の写真(基準の画像)と今の画面の写真を比べ、差のある画面と差の画像の一覧を出す。画面の直しは行わない。","t":"","k":[]},{"n":"発動する場面","s":"発動する場面は、「/orders の見た目の差を、前回の写真と比べて見つけて」「/orders の基準の画像を作って」と依頼されたとき。","t":"","k":[]},{"n":"発動しない場面","s":"発動しない場面は、画面の崩れを直す依頼、アクセシビリティの検査、DESIGN.md との突き合わせ、E2E テストの準備を作る依頼。","t":"","k":[]}]},{"n":"入力","s":"","t":"branch","k":[{"n":"アプリのリポジトリのパス","s":"任意。ユーザーのチャット入力。依頼の文面(e2e/ を持つリポジトリのパス 1 つ)","t":"","k":[]},{"n":"動作","s":"任意。ユーザーのチャット入力。依頼の文面(比べる、基準を作る、基準を作り直すのどれか)","t":"","k":[]},{"n":"画面のパスの一覧","s":"任意。ユーザーのチャット入力。依頼の文面(/ で始まるアプリの公開パス。値の例: /orders)","t":"","k":[]},{"n":"画面の幅の一覧","s":"任意。ユーザーのチャット入力。依頼の文面(「\u003c数>px」で書いた幅)","t":"","k":[]},{"n":"配色の一覧","s":"任意。ユーザーのチャット入力。依頼の文面(明るい配色、暗い配色)","t":"","k":[]},{"n":"ログインする利用者","s":"任意。ユーザーのチャット入力。依頼の文面(\u003ce2e>/lib/users.mjs の利用者の名前 1 つ、または「なし」)","t":"","k":[]},{"n":"E2E テストの準備の一式","s":"必須。既存のファイル。\u003ce2e> の e2e.config.ts、lib/run-e2e.mjs、info/準備情報.json、lib/users.mjs(あるとき)と、node_modules の e2e と @e2e-dev/web(setting-up-e2e-test-harness が作る)","t":"","k":[]},{"n":"基準の記録と基準の画像","s":"任意。既存のファイル。\u003ce2e>/screens/\u003c画面>/vrt/ の 基準.json と \u003c幅>px-\u003c配色>.png","t":"","k":[]}]},{"n":"出力","s":"","t":"branch","k":[{"n":"基準の画像","s":"ファイル。動作が「基準を作る」か「基準を作り直す」のときだけ。\u003ce2e>/screens/\u003c画面>/vrt/\u003c幅>px-\u003c配色>.png(中身が同じときは書かない。既にあって中身が違うときは、承認を得てから書く)","t":"","k":[]},{"n":"基準の記録","s":"ファイル。動作が「基準を作る」か「基準を作り直す」のときだけ。\u003ce2e>/screens/\u003c画面>/vrt/基準.json(環境、項目の識別と番号、隠す箇所、承認の記録を持つ。承認の記録は追記だけとする)","t":"","k":[]},{"n":"見た目の差の報告","s":"フォルダ。動作が「比べる」のときだけ。\u003ce2e>/reports/見た目の差/(既にあって中身が違うときは、聞いてから消して書き直す)","t":"","k":[]},{"n":"比べた結果","s":"ファイル。\u003ce2e>/reports/見た目の差/結果.json(状態ごとの件数と、画面と幅と配色ごとの状態、違う画素の数、違う画素を囲む範囲の座標、写真のパスを持つ)","t":"","k":[]},{"n":"見た目の差のレポート","s":"ファイル。\u003ce2e>/reports/見た目の差/見た目の差のレポート.html(前の写真、今の写真、差の画像を埋め込んだ 1 ファイルの HTML)","t":"","k":[]},{"n":"今の写真","s":"フォルダ。\u003ce2e>/reports/見た目の差/今の写真/(今回撮った写真)","t":"","k":[]},{"n":"差の画像","s":"フォルダ。\u003ce2e>/reports/見た目の差/差の画像/(差のある写真だけ。違う画素が赤)","t":"","k":[]},{"n":"差のある画面と差の画像の一覧","s":"チャットへの表示(成果物の表示)。見出し「差のある画面と差の画像の一覧」(行の決まりは scripts/show-results.mjs が持つ)","t":"","k":[]},{"n":"ユーザーへの完了の報告","s":"チャットへの表示(ユーザーへの完了の報告)。完了の 1 行と、出力の種類が「ファイル」と「フォルダ」の最終出力ごとの名前とパス","t":"","k":[]},{"n":"ツールのフォルダ","s":"フォルダ。\u003cSKILL.md があるフォルダの実体>/.tools/(直下に .gitignore、package.json、package-lock.json、node_modules/)","t":"","k":[]}]},{"n":"フロー","s":"","t":"branch","k":[{"n":"phase 1 前提ツールの準備","s":"step 1-1 から 1-3","t":"phase","k":[{"n":"step 1-1 前提ツールがあるかを探す [固定]","s":"","t":"","k":[]},{"n":"step 1-2 不足しているスキルごとのツールを入れるかをユーザーに聞く [ユーザー確認]","s":"","t":"","k":[]},{"n":"step 1-3 不足しているスキルごとのツールを入れる [固定]","s":"","t":"","k":[]}]},{"n":"phase 2 入力の確定","s":"step 2-1 から 2-4","t":"phase","k":[{"n":"step 2-1 一時フォルダを作る [固定]","s":"","t":"","k":[]},{"n":"step 2-2 依頼を読み取る [AI]","s":"","t":"","k":[]},{"n":"step 2-3 撮影の計画を作る [固定]","s":"","t":"","k":[]},{"n":"step 2-4 依頼の記入の外れを直す [やり直し]","s":"","t":"","k":[]}]},{"n":"phase 3 写真の撮影と比べ","s":"step 3-1 から 3-2","t":"phase","k":[{"n":"step 3-1 画面の写真を撮る [固定]","s":"","t":"","k":[]},{"n":"step 3-2 撮った写真を比べる [固定]","s":"","t":"","k":[]}]},{"n":"phase 4 基準の画像の作成","s":"step 4-1 から 4-5","t":"phase","k":[{"n":"step 4-1 写真が安定しない画面の隠す箇所を決める [AI]","s":"","t":"","k":[]},{"n":"step 4-2 隠す箇所を入れて撮影の計画を作り直す [固定]","s":"","t":"","k":[]},{"n":"step 4-3 書く基準の一覧を決め、確認の HTML を書く [固定]","s":"","t":"","k":[]},{"n":"step 4-4 基準の画像を書いてよいかをユーザーに聞く [ユーザー確認]","s":"","t":"","k":[]},{"n":"step 4-5 承認と識別が合うときだけ基準の画像を書く [固定]","s":"","t":"","k":[]}]},{"n":"phase 5 差の報告","s":"step 5-1 から 5-5","t":"phase","k":[{"n":"step 5-1 報告の HTML を書く [固定]","s":"","t":"","k":[]},{"n":"step 5-2 報告のフォルダを書く [固定]","s":"","t":"","k":[]},{"n":"step 5-3 既にある報告のフォルダを消して書き直すかをユーザーに聞く [ユーザー確認]","s":"","t":"","k":[]},{"n":"step 5-4 差のある画面と差の画像の一覧を表示する [固定]","s":"","t":"","k":[]},{"n":"step 5-5 報告のフォルダを消して書き直す [固定]","s":"","t":"","k":[]}]},{"n":"phase 6 中間成果物の削除と完了の報告","s":"step 6-1 から 6-2","t":"phase","k":[{"n":"step 6-1 中間成果物を消す [固定]","s":"","t":"","k":[]},{"n":"step 6-2 完了を報告する [固定]","s":"","t":"","k":[]}]}]},{"n":"リファレンス","s":"","t":"branch","k":[{"n":"依頼の記入.schema.json","s":"","t":"file","k":[]},{"n":"判断の基準.md","s":"動作の見分け。依頼の動作を、比べる、基準を作る、基準を作り直すのどれかに決める問いと基準。step 2-2 / 配色の見分け。依頼の配色を、明るい配色と暗い配色に決める問いと基準。step 2-2 / 依頼の記入の形。依頼の記入の JSON の形と、入力と結果の例。step 2-2 / 隠す箇所の問い。写真が安定しない画面に、実行のたびに値が変わる表示を描く要素があるかを決める問いと基準。step 4-1 / 隠す箇所の記入の形。隠す箇所の記入の JSON の形と、入力と結果の例。step 4-1","t":"file","k":[]},{"n":"基準の記録.schema.json","s":"","t":"file","k":[]},{"n":"撮った写真の一覧.schema.json","s":"","t":"file","k":[]},{"n":"撮影の指示.schema.json","s":"","t":"file","k":[]},{"n":"撮影の計画.schema.json","s":"","t":"file","k":[]},{"n":"撮影の記録.schema.json","s":"","t":"file","k":[]},{"n":"書く基準の一覧.schema.json","s":"","t":"file","k":[]},{"n":"比べた結果.schema.json","s":"","t":"file","k":[]},{"n":"準備の情報.schema.json","s":"","t":"file","k":[]},{"n":"確定した依頼.schema.json","s":"","t":"file","k":[]},{"n":"隠す箇所の決めの回数.schema.json","s":"","t":"file","k":[]},{"n":"隠す箇所の記入.schema.json","s":"","t":"file","k":[]},{"n":"隠す箇所の記入.つながり.json","s":"","t":"file","k":[]}]},{"n":"スクリプト","s":"","t":"branch","k":[{"n":"check-links.mjs","s":"確かめる JSON の番号の欄と引用の欄が、基準フォルダのファイルにあるかを、つながりの一覧に沿って確かめる。step なし(ほかのスクリプトが読む)","t":"file","k":[{"n":"tests/check-links.test.mjs","s":"check-links.mjs の終了コードが、番号と引用がつながるときに 0、つながらないときに 1、つながりの一覧の形の違いと引数の誤りで 2 になり、外れの行が場所と直し方を持つかを確かめる","t":"file","k":[]}]},{"n":"check-masks.mjs","s":"実行者が書いた隠す箇所の記入 masks-answer.json を、形、安定しない画面すべてへの答え、隠す箇所の根拠の引用(ファイルの行に引用があること)、セレクタの文字で確かめ、確かめた記入を masks.json に書く。step 4-1","t":"file","k":[{"n":"tests/check-masks.test.mjs","s":"check-masks.mjs が、合う記入で masks.json を書いて 0、答えの抜け、引用の違い、危ないセレクタで 1、答えが「いいえ」か「決まらない」のとき 3、材料がないとき 2 で終わるかを確かめる","t":"file","k":[]}]},{"n":"check-shape.mjs","s":"確かめる JSON が、形のファイル(JSON Schema)に合うかを Ajv で確かめる。形のファイル自体が、閉じた形と必須の欄と空でない文字列を持つかも確かめる。step なし(ほかのスクリプトが読む)","t":"file","k":[{"n":"tests/check-shape.test.mjs","s":"check-shape.mjs の終了コードが、合う JSON で 0、外れで 1、閉じていない形のファイルで 1、読めないファイルと引数の誤りで 2 になり、外れの行が場所と直し方を持つかを確かめる","t":"file","k":[]}]},{"n":"compare-shots.mjs","s":"撮った写真を、基準の画像と pixelmatch で比べ(基準を作るときは、2 回開いて撮った写真が同じかを比べ)、撮影の計画の写真ごとの状態、差の画像、今の写真を、比べた結果 結果.json に書く。step 3-2","t":"file","k":[{"n":"tests/compare-shots.test.mjs","s":"compare-shots.mjs が、小さな PNG で、同じ、差あり(差の画像と箱つき)、大きさが違う、基準なし、環境が違う、安定しない、撮れないの 7 つの状態を決め、結果の終了コードを返すかを確かめる","t":"file","k":[]}]},{"n":"load-ajv.mjs","s":"Ajv 一式(ajv、ajv-formats、ajv-keywords)を .tools から読み、ほかのスクリプトが import して使えるようにする部品。step なし(ほかのスクリプトが読む)","t":"file","k":[{"n":"tests/load-ajv.test.mjs","s":"load-ajv.mjs が、Ajv 一式を読めるときに 3 つの部品を返し、.tools がないときと node_modules が空のときに理由とユーザーが次にすることを持つ Error を投げるかを確かめる","t":"file","k":[]}]},{"n":"make-sample.mjs","s":"見本を作るコマンド。架空の画面 3 つ(同じ、差あり、大きさが違う)の写真を作り、このスキルのスクリプト(compare-shots、render-report、show-results)を流して、報告の HTML とチャットの表示の見本を書く。step なし(見本を作るコマンド)","t":"file","k":[{"n":"tests/make-sample.test.mjs","s":"make-sample.mjs が、架空の入力で見本(報告の HTML とチャットの表示の文)を書き、2 回流しても同じ中身になるかを確かめる","t":"file","k":[]}]},{"n":"plan-captures.mjs","s":"確定した依頼と、アプリのリポジトリの e2e/ の準備と、既にある基準の記録から、撮る写真の一覧(撮影の計画)と、e2e/ の準備の情報を決める。step 2-3、4-2","t":"file","k":[{"n":"tests/plan-captures.test.mjs","s":"plan-captures.mjs が、e2e/ の準備と確定した依頼から、画面と幅と配色の組ごとの撮影の計画を書き、利用者の名前が一覧にないとき 1、e2e/ の準備がないとき 2 で終わるかを確かめる","t":"file","k":[]}]},{"n":"read-request.mjs","s":"実行者が書いた依頼の記入 request.json を、形のファイルと、依頼の文 request.txt の引用で確かめ、既定の値を入れた確定した依頼 confirmed-request.json を書く。step 2-2","t":"file","k":[{"n":"tests/read-request.test.mjs","s":"read-request.mjs が、合う依頼の記入で確定した依頼(既定の値入り)を書いて 0、引用が依頼の文にないときと / で始まらない画面で 1、ファイルがないときに 2 で終わるかを確かめる","t":"file","k":[]}]},{"n":"render-report.mjs","s":"比べた結果から、前の写真と今の写真と差の画像を埋め込んだ 1 ファイルの HTML の報告(--kind result)か、書く基準の画像を見せる見るだけの HTML(--kind preview)を書く。step 4-3(--kind preview)、5-1(--kind result)","t":"file","k":[{"n":"tests/render-report.test.mjs","s":"render-report.mjs が、比べた結果から、画像を埋め込んだ外のファイルを読まない 1 ファイルの HTML(共通の CSS と切り替えのボタンの JS を持つ)を書き、基準の確認の HTML を入力欄なしで書くかを確かめる","t":"file","k":[]}]},{"n":"run-capture.mjs","s":"撮影の計画の写真を、e2e/ の lib/run-e2e.mjs で一時のテストを流して撮り、写真と撮った写真の一覧 shots.json を一時フォルダに書き、一時のテストを消す。step 3-1","t":"file","k":[{"n":"tests/run-capture.test.mjs","s":"run-capture.mjs が、撮る写真の一覧と記録から job と撮った写真の一覧を作ること(部品のテスト)と、実際のブラウザで、時刻と乱数とアニメーションを持つ画面を 2 回開いても同じ写真になり、見た目を変えた版では写真が変わることを確かめる","t":"file","k":[]}]},{"n":"show-results.mjs","s":"比べた結果から、差のある画面と差の画像の一覧と、差のほかの状態の画面の一覧を、チャットに表示する文にする。step 5-4","t":"file","k":[{"n":"tests/show-results.test.mjs","s":"show-results.mjs が、差のある画面ごとに状態と違う画素と差の画像のパスを持つ塊と、比べられなかった画面の一覧を表示する文にするかを確かめる","t":"file","k":[]}]},{"n":"vrt-lib.mjs","s":"ほかのスクリプトが import して使う共通の部品。画面の名前、識別、SHA-256、JSON の読み書き、PNG の比べ、中止の表示、形の確かめを持つ。。step なし(ほかのスクリプトが読む)","t":"file","k":[{"n":"tests/vrt-lib.test.mjs","s":"vrt-lib.mjs の、画面の名前と識別が同じ入力で同じ値になること、PNG の比べが同じと差ありと大きさ違いを見分けること、形の確かめが外れを返すことを確かめる","t":"file","k":[]}]},{"n":"write-baseline.mjs","s":"基準の画像を書く前に、書く写真の一覧と写真の集まりの識別を決め(--prepare)、ユーザーの承認の文と識別が合うときだけ、基準の画像と基準の記録(隠す箇所と承認の記録を含む)を書く(--apply)。step 4-3(--prepare)、4-5(--apply)","t":"file","k":[{"n":"tests/write-baseline.test.mjs","s":"write-baseline.mjs が、書く一覧を決め、承認の答えと識別が合うときだけ基準の画像と基準の記録(番号、隠す箇所、承認の記録)を書き、既にある基準を作るときと環境が違うときと根拠のない隠す箇所のときに書かないかを確かめる","t":"file","k":[]}]},{"n":"write-results.mjs","s":"比べた結果のフォルダ(結果.json、報告の HTML、今の写真、差の画像)を、アプリのリポジトリの e2e/reports/見た目の差/ に書く。既にあって中身が同じなら書かず、中身が違うときは、上書きの許しがあるときだけ置き換える。step 5-2(--overwrite なし)、5-5(--overwrite)","t":"file","k":[{"n":"tests/write-results.test.mjs","s":"write-results.mjs が、報告のフォルダを新しく書いて 0、中身が同じなら書かずに 3、中身が違うときは許しなしで 4、許しありで置き換えて 0、材料がないとき 2 で終わるかを確かめる","t":"file","k":[]}]},{"n":"tests/ajv-skip.mjs","s":"Ajv 一式(ajv、ajv-formats、ajv-keywords)が .tools/ にそろうかを、load-ajv.mjs が読めるかで決め、Ajv を使うテストが飛ばす理由を出す部品","t":"file","k":[]},{"n":"tests/fixtures.mjs","s":"テストが使う、形のファイルに合う比べた結果、撮影の計画、基準の記録の見本を作る部品","t":"file","k":[]},{"n":"tests/make-kit.mjs","s":"テストが使う、アプリのリポジトリの e2e/ の準備(設定、実行のスクリプト、準備情報、利用者なし)を、一時フォルダに組む部品。node_modules は、環境変数 VRT_TEST_E2E_NODE_MODULES のフォルダへのリンクにする","t":"file","k":[]},{"n":"tests/pipeline.test.mjs","s":"実際のブラウザで、基準の作成(安定しない画面の検出、隠す箇所の確かめ、承認、書き込み)から、同じ版との比べ(差なし)、見た目を変えた版との比べ(差の検出、差の画像、報告の書き込み)までを、スクリプトの順に通しで流して確かめる","t":"file","k":[]},{"n":"tests/sample-app/server.mjs","s":"","t":"file","k":[]}]},{"n":"ほかのファイル","s":"","t":"branch","k":[{"n":"assets/capture.e2e.ts","s":"","t":"file","k":[]},{"n":"assets/guide/構成.md","s":"","t":"file","k":[]},{"n":"assets/skill-output-theme.js","s":"","t":"file","k":[]},{"n":"assets/skill-output.css","s":"","t":"file","k":[]},{"n":"assets/合格の条件.md","s":"","t":"file","k":[]},{"n":"samples/差のある画面と差の画像の一覧.txt","s":"","t":"file","k":[]},{"n":"samples/見た目の差のレポート.html","s":"","t":"file","k":[]}]}]};
+var open={};function key(p){return p.join(".")}function build(nd,p,d){var r=document.createElement("div");r.className="row";var b=document.createElement("div");b.className="n t-"+(d==0?"skill":nd.t||"");b.setAttribute("data-so-keep","");var c=document.createElement("span");c.className="c";if(nd.k.length){b.className+=" has";c.textContent=open[key(p)]?"\u25be":"\u25b8"}b.appendChild(c);b.appendChild(document.createTextNode(nd.n));if(nd.s){var s=document.createElement("span");s.className="s";s.textContent=nd.s;b.appendChild(s)}r.appendChild(b);if(nd.k.length){b.addEventListener("click",function(ev){ev.stopPropagation();open[key(p)]=!open[key(p)];draw()});if(open[key(p)]){var k=document.createElement("div");k.className="kids";nd.k.forEach(function(ch,i){k.appendChild(build(ch,p.concat(i),d+1))});r.appendChild(k)}}return r}function draw(){var m=document.getElementById("map");m.textContent="";m.appendChild(build(D,[0],0))}function walk(nd,p,f){f(p,nd);nd.k.forEach(function(ch,i){walk(ch,p.concat(i),f)})}function reset(){open={};open["0"]=true}document.getElementById("ex").addEventListener("click",function(){walk(D,[0],function(p,n){if(n.k.length)open[key(p)]=true});draw()});document.getElementById("co").addEventListener("click",function(){reset();draw()});var w=document.getElementById("wrap"),dr=null;w.addEventListener("mousedown",function(e){if(e.target.closest(".n"))return;dr={x:e.clientX,y:e.clientY,l:w.scrollLeft,t:w.scrollTop};w.classList.add("drag")});window.addEventListener("mousemove",function(e){if(!dr)return;w.scrollLeft=dr.l-(e.clientX-dr.x);w.scrollTop=dr.t-(e.clientY-dr.y)});window.addEventListener("mouseup",function(){dr=null;w.classList.remove("drag")});reset();draw();document.querySelectorAll("#toc button").forEach(function(b){b.addEventListener("click",function(){document.querySelectorAll("#toc button").forEach(function(x){x.classList.toggle("on",x===b)});document.querySelectorAll(".sec").forEach(function(s){s.classList.toggle("on",s.id===b.dataset.k)});document.querySelector("main").scrollTop=0;window.scrollTo(0,0)})});var sd=document.getElementById("smpdata");if(sd){var S=JSON.parse(sd.textContent),M=document.getElementById("modal"),MB=document.getElementById("mb");function shut(){M.hidden=true;MB.textContent=""}document.querySelectorAll(".smp").forEach(function(b){b.addEventListener("click",function(){var x=S[+b.dataset.i];document.getElementById("mt").textContent=x.rel;MB.textContent="";SampleViewer.render(MB,{name:x.rel,kind:x.kind,text:x.text});M.hidden=false;MB.scrollTop=0})});document.getElementById("mx").addEventListener("click",shut);M.addEventListener("click",function(e){if(e.target===M)shut()});document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!M.hidden)shut()})}
+</script>
+</body></html>
