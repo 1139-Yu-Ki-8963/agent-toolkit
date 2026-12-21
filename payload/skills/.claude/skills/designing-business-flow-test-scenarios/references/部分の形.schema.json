@@ -481,6 +481,109 @@
           }
         }
       }
+    },
+    "情報の項目の対応": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "項目",
+          "満たす",
+          "区分",
+          "出どころ"
+        ],
+        "properties": {
+          "項目": {
+            "type": "string",
+            "minLength": 1
+          },
+          "満たす": {
+            "enum": [
+              "はい",
+              "いいえ"
+            ]
+          },
+          "区分": {
+            "enum": [
+              "業務の資料",
+              "詳細設計"
+            ]
+          },
+          "出どころ": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "ファイル",
+                "見出し"
+              ],
+              "properties": {
+                "ファイル": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "見出し": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "情報の項目の指摘": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "項目",
+          "場所",
+          "ファイル",
+          "行",
+          "問題",
+          "直し方の案",
+          "確かめる相手",
+          "影響"
+        ],
+        "properties": {
+          "項目": {
+            "type": "string",
+            "minLength": 1
+          },
+          "場所": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ファイル": {
+            "type": "string",
+            "minLength": 1
+          },
+          "行": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "問題": {
+            "type": "string",
+            "minLength": 1
+          },
+          "直し方の案": {
+            "type": "string",
+            "minLength": 1
+          },
+          "確かめる相手": {
+            "type": "string",
+            "minLength": 1
+          },
+          "影響": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
     }
   }
 }
