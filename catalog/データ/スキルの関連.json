@@ -1368,6 +1368,18 @@
    "required": false,
    "oneOf": null,
    "evidence": "reconciling-specification-layers/SKILL.md:22 「仕様管理のフォルダ | ユーザーのチャット入力 | 任意 | 依頼の文面 | 既定の値を使う(値: <作業フォルダ>/仕様管理/、step 2-1)」"
+  },
+  {
+   "id": "R-117",
+   "from": "checking-ui-against-design-md",
+   "output": "指摘の一覧.json",
+   "to": "managing-design-md-rules-from-review-findings",
+   "input": "突き合わせの結果の置き場",
+   "path": "<結果のフォルダ>/指摘の一覧.json",
+   "kind": "受け渡し",
+   "required": false,
+   "oneOf": null,
+   "evidence": "managing-design-md-rules-from-review-findings/SKILL.md:27 「突き合わせの結果の置き場 | ユーザーのチャット入力 | 任意 | 依頼の文面にある、checking-ui-against-design-md の結果のフォルダ…の置き場のパス」、checking-ui-against-design-md/SKILL.md:47 「結果のフォルダ/指摘の一覧.json」"
   }
  ]
 }

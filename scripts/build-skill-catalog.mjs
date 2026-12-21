@@ -229,7 +229,7 @@ ${T.phases.filter((p) => POS[p.name]).map((p) => phaseButton(p.name, ` style="le
 // ---- ② スキルと規約の一覧(目的から探すページ) ----
 // 設計は catalog/設計書/、データは catalog/データ/ が持つ。目的の流れの矢印と「ほかに受け取る」は、
 // catalog/データ/スキルの関連.json から作る(catalog/設計書/06-作り方と確かめ方.md)。
-const goalsConf = readData("目的.json"), relConf = readData("スキルの関連.json"), outConf = readData("スキルの出力.json"), ruleConf = readData("規約の説明.json");
+const goalsConf = readData("目的.json"), relConf = readData("スキルの関連.json"), outConf = readData("スキルの出力.json"), ruleConf = readData("規約の説明.json"), placeConf = readData("置き場所.json");
 const warnings = [];
 const KINDS = ["受け渡し", "戻る", "次に使う", "部品として使う"];
 
@@ -272,6 +272,23 @@ rels.forEach((r, i) => {
   };
   Object.keys(next).forEach((n) => visit(n, []));
 }
+
+// 置き場所: 名前に / を持たない出力は、置き場所.json に、置き場所の型を持つ(聞く、既存を直す、決まった場所、聞かない)
+const PLACE_TYPES = ["聞く", "既存を直す", "決まった場所", "聞かない"];
+const isLooseOut = (x) => (x[0] === "ファイル" || x[0] === "フォルダ") && !x[1].includes("/");
+const placeOf = (skill, name) => {
+  const e = ((placeConf.placements || {})[skill] || []).find((p) => p.names.includes(name));
+  return e ? { t: e.type, i: e.item || "", d: e.default || "", p: e.path || "" } : null;
+};
+Object.entries(outConf.outputs).forEach(([skill, outs]) => {
+  outs.filter(isLooseOut).forEach((x) => { if (!placeOf(skill, x[1])) errors.push(`置き場所.json に、スキル ${skill} の出力「${x[1]}」の置き場所がありません。`); });
+});
+Object.entries(placeConf.placements || {}).forEach(([skill, list]) => list.forEach((e) => {
+  if (!PLACE_TYPES.includes(e.type)) errors.push(`置き場所.json のスキル ${skill} の型「${e.type}」が、${PLACE_TYPES.join("、")} のどれでもありません。`);
+  if ((e.type === "聞く" || e.type === "既存を直す") && !e.item) errors.push(`置き場所.json のスキル ${skill} の型「${e.type}」が、入力の項目 item を持っていません。`);
+  if (e.type === "決まった場所" && !e.path) errors.push(`置き場所.json のスキル ${skill} の型「決まった場所」が、path を持っていません。`);
+  e.names.forEach((n) => { if (!(outConf.outputs[skill] || []).some((x) => x[1] === n)) errors.push(`置き場所.json のスキル ${skill} の出力「${n}」が、スキルの出力.json にありません。`); });
+}));
 
 // 出力と規約の説明のキーが、folders のスキルと規約にあるか
 Object.keys(outConf.outputs).filter((n) => !skillInfo[n]).forEach((n) => errors.push(`スキルの出力.json のスキル ${n} が、skill-catalog.json の folders にありません。`));
@@ -376,7 +393,7 @@ const pageDomains = (goalsConf.targets || []).map((t) => ({ name: t.name, line: 
     });
     const other = groups.map((gr) => `${compact(gr.outs).join("/")}(${uniq(gr.froms).join(" か ")} から)`).join("、");
     const otherFull = groups.map((gr) => `${uniq(gr.outs).join("/")}(${uniq(gr.froms).join(" か ")} から)`).join("、");
-    return { s: it.s, ja: si.ja, fig: si.fig, only: it.only, get, getFull, dn, other, otherFull, outs: outConf.outputs[it.s] || [] };
+    return { s: it.s, ja: si.ja, fig: si.fig, only: it.only, get, getFull, dn, other, otherFull, outs: (outConf.outputs[it.s] || []).map((o) => { const pl = isLooseOut(o) ? placeOf(it.s, o[1]) : null; return pl ? [o[0], o[1], o[2], o[3] || "", pl] : o; }) };
   });
   const rules = (g.rules || []).map((nm) => {
     const r = goalRuleInfo[nm], extra = (ruleConf.rules || {})[nm];
@@ -636,6 +653,8 @@ html:not(.kb) :focus-visible{outline:none !important}
 button.prow{cursor:pointer}
 .pn{flex:1;min-width:0;overflow-wrap:anywhere}
 .prow.final .pn{font-weight:700}
+.pnote{padding:0 8px 4px 36px;font-size:12px;line-height:1.6;color:var(--sub)}
+.prow.warn .pn{color:#9A3412;font-weight:700}
 .sno{flex:none;font-size:11px;line-height:18px;padding:0 8px;border-radius:9px;background:#E5E7EB;color:#374151}
 .pcol h4{margin:6px 0 0;font-size:13px}
 .pcol .foot{margin:0;font-size:12px;color:var(--sub)}
@@ -886,7 +905,7 @@ function setMulti(di, gi, item) {
   var m = document.getElementById("d-multi"); m.textContent = "";
   m.hidden = !item || item.goals.length < 2;
   if (m.hidden) return;
-  m.appendChild(el("span", null, "「" + ITEM[item.id].ja + "」は " + item.goals.length + " つの目的に入っています:"));
+  m.appendChild(el("span", null, "「" + ITEM[item.id].ja + "」は " + item.goals.length + " つの目的で使われています:"));
   var row = el("div", "abtn");
   item.goals.forEach(function (p) {
     var b = el("button", "ag", D[p[0]].goals[p[1]].name); b.type = "button";
@@ -1283,11 +1302,24 @@ function placeColumn(g, finals) {
     });
   }
   draw(top, 0);
-  if (loose.length) {
-    var none = el("div", "prow"); none.style.paddingLeft = "8px";
-    none.appendChild(icon("folder", 18)); none.appendChild(el("span", "pn", "(置き場所の記載なし)")); tree.appendChild(none);
-    loose.forEach(function (e) { fileRow(tree, e, e.x[1], 1); });
-  }
+  var groups = [];
+  loose.forEach(function (e) {
+    var pl = e.x[4] || { t: "聞かない", i: "", d: "", p: "" }, key = [pl.t, pl.i, pl.d, pl.p].join("|");
+    var gr = groups.filter(function (g2) { return g2.key === key; })[0];
+    if (!gr) { gr = { key: key, pl: pl, list: [] }; groups.push(gr); }
+    gr.list.push(e);
+  });
+  groups.forEach(function (gr) {
+    var pl = gr.pl, head = el("div", "prow" + (pl.t === "聞かない" ? " warn" : "")); head.style.paddingLeft = "8px";
+    head.appendChild(icon("folder", 18));
+    var text = pl.t === "聞く" ? "ユーザーが決める置き場所(実行のとき「" + pl.i + "」を聞く)"
+      : pl.t === "既存を直す" ? "ユーザーが渡した、直す対象(「" + pl.i + "」)"
+      : pl.t === "決まった場所" ? pl.p
+      : "(・_・;) 置き場所を聞かれません。スキルの設計ミスの疑い";
+    head.appendChild(el("span", pl.t === "決まった場所" ? "pn mono" : "pn", text)); tree.appendChild(head);
+    if (pl.t === "聞く" && pl.d) tree.appendChild(el("div", "pnote", "答えがないとき: " + pl.d));
+    gr.list.forEach(function (e) { fileRow(tree, e, e.x[1], 1); });
+  });
   col.appendChild(el("h3", null, "置き場所"));
   if (tree.childNodes.length) col.appendChild(tree);
   if (chats.length) {

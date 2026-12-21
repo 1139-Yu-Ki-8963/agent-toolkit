@@ -224,3 +224,16 @@ test("目的を 1 件も持たない対象は、止めない", () => {
   const r = checkWith((j) => { j.targets.push({ name: "運用の仮", line: "", group: "開発の外" }); }, "目的.json");
   assert.equal(r.code, 0, r.out);
 });
+
+test("置き場所.json にない、名前に / を持たない出力を止める", () => {
+  const r = checkWith((j) => { delete j.placements["checking-ui-against-design-md"]; }, "置き場所.json");
+  assert.equal(r.code, 1);
+  assert.match(r.out, /置き場所.json に、スキル checking-ui-against-design-md の出力「指摘の一覧.json」の置き場所がありません/);
+});
+
+test("置き場所の型が 4 つのどれでもないときと、入力の項目がない「聞く」を止める", () => {
+  const r = checkWith((j) => { const e = j.placements["checking-ui-against-design-md"]; e[0].type = "記載なし"; j.placements["fixing-ui-against-design-md"][2].item = ""; }, "置き場所.json");
+  assert.equal(r.code, 1);
+  assert.match(r.out, /型「記載なし」が、聞く、既存を直す、決まった場所、聞かない のどれでもありません/);
+  assert.match(r.out, /型「聞く」が、入力の項目 item を持っていません/);
+});
