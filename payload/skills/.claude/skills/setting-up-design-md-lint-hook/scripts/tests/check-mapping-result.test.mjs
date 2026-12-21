@@ -9,13 +9,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { consistency } from '../check-mapping-result.mjs';
 import { extract } from '../extract-design-tokens.mjs';
 import { SAMPLE_DESIGN } from '../make-sample.mjs';
 import { AJV_SKIP } from './ajv-skip.mjs';
 
-const SCRIPT = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'check-mapping-result.mjs');
+const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'check-mapping-result.mjs');
 const tokens = extract(SAMPLE_DESIGN);
 const c = tokens.規則[0];
 const row = (over = {}) => ({ 規則の番号: c.番号, ファイル: 'DESIGN.md', 行: c.行, 引用: c.見出し, 答え: 'はい', 写し先: 'color', 根拠: '色の値を限る', ...over });

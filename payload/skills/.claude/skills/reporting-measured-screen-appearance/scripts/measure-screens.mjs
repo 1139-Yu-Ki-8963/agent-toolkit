@@ -15,6 +15,15 @@ export function candidates(users, group) {
   return group === null ? users : users.filter((u) => u.role === group);
 }
 
+// どの利用者でも開けなかった画面の理由。利用者ごとの応答の状態と、最後に表示された画面のパスと見出しを持ち、全員が応答 500 のときは、画面の開き方による見込みを添える
+export function missedReason(reasons, states, last) {
+  let text = `どの利用者でも開けなかった(${reasons.join('。')})`;
+  if (states.length > 0) text += `。利用者ごとの応答の状態: ${states.map((x) => `${x.名前}=${x.状態}`).join('、')}`;
+  if (last) text += `。最後に表示された画面のパス: ${last.パス ?? 'なし'}、見出し: ${last.見出し ? `「${last.見出し}」` : 'なし'}`;
+  if (states.length > 0 && states.every((x) => x.状態 === 500)) text += '。権限でなく、画面の開き方(引数が要る、別の画面から開くなど)による見込み。画面のパスに要る引数を付けて渡すと測れる';
+  return text;
+}
+
 // 一時フォルダの JSON を、形のファイル(references/)で確かめる。外れたときは、外れの行を持つ Error を投げる
 function mustFit(schemaName, file) {
   const r = checkShape(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references', `${schemaName}.schema.json`), file);
@@ -37,6 +46,8 @@ async function main(argv) {
     n += 1;
     const tried = [];
     const reasons = [];
+    const states = [];
+    let last = null;
     let done = null;
     const list = candidates(users, s.group);
     if (list.length === 0) reasons.push(s.group === null ? 'ログインできる利用者が e2e/ にいない' : `権限のグループ「${s.group}」の利用者が e2e/ にいない`);
@@ -46,13 +57,15 @@ async function main(argv) {
       const r = await openScreen({ e2eDir: e2e, screen: s.画面のパス, user: u.name, outDir: path.join(temp, '測定'), name, projectDir: project });
       if (r.code === 0) { done = { u, name, r }; break; }
       reasons.push(`${u.name}: ${r.reason}`);
+      states.push({ 名前: u.name, 状態: r.result?.応答の状態 ?? 0 });
+      if (r.result) last = { パス: r.result.最終のパス, 見出し: r.最後の見出し };
       fs.rmSync(path.join(temp, '測定', `${name}.json`), { force: true });
       fs.rmSync(path.join(temp, '測定', `${name}.png`), { force: true });
     }
     if (done) {
       shot.push({ 画面のパス: s.画面のパス, 利用者: { 名前: done.u.name, 権限のグループ: s.group ?? done.u.role ?? null, 根拠: s.根拠 }, 最終のパス: done.r.result.最終のパス, 幅: done.r.result.幅, 高さ: done.r.result.高さ, 測った要素の数: done.r.result.要素.length, 結果ファイル: `測定/${done.name}.json`, 写真ファイル: `測定/${done.name}.png` });
     } else {
-      missed.push({ 画面のパス: s.画面のパス, 理由: `どの利用者でも開けなかった(${reasons.join('。')})`, 試した利用者: tried });
+      missed.push({ 画面のパス: s.画面のパス, 理由: missedReason(reasons, states, last), 試した利用者: tried });
     }
   }
   fs.writeFileSync(path.join(temp, '測定の一覧.json'), `${JSON.stringify({ 測った画面: shot, 測れなかった画面: missed }, null, 2)}\n`);

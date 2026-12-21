@@ -9,13 +9,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { buildConfigs } from '../generate-lint-config.mjs';
 import { extract } from '../extract-design-tokens.mjs';
 import { SAMPLE_DESIGN } from '../make-sample.mjs';
 import { AJV_SKIP } from './ajv-skip.mjs';
 
-const SCRIPT = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'generate-lint-config.mjs');
+const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'generate-lint-config.mjs');
 const tokens = extract(SAMPLE_DESIGN);
 const plan = (names) => ({ ツール: names.map((n) => ({ 名前: n, 種類: n === 'eslint' ? ['jsx-tsx'] : n === 'htmlhint' ? ['html'] : ['css', 'html'], 規則: [] })), tailwind: { 版: '4', entryのCSS: 'src/app.css' } });
 const mapping = (to) => ({ 規則: [{ 規則の番号: 'Colors-01', 答え: 'はい', 写し先: to }] });

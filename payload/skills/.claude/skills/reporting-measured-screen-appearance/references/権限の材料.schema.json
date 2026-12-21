@@ -117,6 +117,27 @@
                     "type": "string",
                     "pattern": "^[\\s\\S]*$"
                   }
+                },
+                "当たった鍵": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "種類",
+                      "値"
+                    ],
+                    "properties": {
+                      "種類": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "値": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
                 }
               }
             }

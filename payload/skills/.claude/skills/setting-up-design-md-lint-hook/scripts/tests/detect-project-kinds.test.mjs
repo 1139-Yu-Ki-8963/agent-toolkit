@@ -9,10 +9,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { detect } from '../detect-project-kinds.mjs';
 
-const SCRIPT = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'detect-project-kinds.mjs');
+const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'detect-project-kinds.mjs');
 const mk = (files, pkg) => {
   const d = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'dk-'));
   for (const [n, b] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(d, n)), { recursive: true }); fs.writeFileSync(path.join(d, n), b); }

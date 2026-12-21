@@ -8,10 +8,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { plan, TABLE } from '../plan-lint.mjs';
 import { AJV_SKIP } from './ajv-skip.mjs';
 
-const HERE = path.dirname(new URL(import.meta.url).pathname);
+const HERE = path.dirname(fileURLToPath(import.meta.url));
 const table = TABLE;
 const det = (kinds, extra = {}) => ({ 種類: kinds.map((名前) => ({ 名前, 件数: 1 })), 対応外: [], すでにあるパッケージ: {}, tailwind: { 版: 'なし', entryのCSS: null }, ...extra });
 

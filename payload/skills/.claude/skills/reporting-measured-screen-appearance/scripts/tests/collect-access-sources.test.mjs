@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AJV_SKIP } from './ajv-skip.mjs';
-import { MAX_LINES_PER_SCREEN, findLines } from '../collect-access-sources.mjs';
+import { MAX_LINES_PER_SCREEN, buildKeys, findLines, normalizeWord, readRouteContext } from '../collect-access-sources.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SAMPLE = path.join(HERE, 'sample-app');
@@ -51,4 +51,24 @@ test('コマンドは、準備情報の権限のグループと利用者と候�
   assert.deepEqual(m.画面ごとの候補の行[1].候補, []);
   assert.ok(!JSON.stringify(m).includes('PASSWORD'));
   assert.equal(spawnSync(process.execPath, [path.join(HERE, '..', 'collect-access-sources.mjs'), root], { encoding: 'utf8' }).status, 2);
+});
+
+test('機能 ID だけで書いた認可の設計書の行が、公開のパスの頭を除いたパスと、道筋の定義の名前と、そろえた最後の語で候補に入る。関係のない機能 ID は入らない', () => {
+  const root = path.join(tmp, 'keys');
+  fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'docs', '認可の設計.md'), ['# 認可(架空)', '', '- 店員は、ORD_S001 を開ける。', '- 店長は、ORD_S010 を開ける。', '- 店長は、sales/web/ords001 の取消を開ける。', '- 店員は、/sales/ords001 の一覧を開ける。'].join('\n'));
+  fs.writeFileSync(path.join(root, 'src', 'routes.tsx'), ["{ path: '/sales/ords001', lazy: () => import('./pages/sales/web/ords001.tsx') },", "{ path: '/sales/ords010', lazy: () => import('./pages/sales/web/ords010.tsx') },"].join('\n'));
+  const info = { categories: { 画面: { facts: [{ name: '公開パスの頭', value: '/app', evidence: [] }, { name: '画面の道筋の定義', value: 'src/routes.tsx', evidence: [{ source: { file: 'src/routes.tsx', line: 1 } }] }] } } };
+  const ctx = readRouteContext(root, info);
+  assert.equal(ctx.公開のパスの頭, '/app');
+  const keys = buildKeys('/app/sales/ords001', ctx);
+  assert.deepEqual(keys.map((k) => k.種類), ['画面のパス', '公開のパスの頭を除いたパス', '道筋の定義の名前', '道筋の定義の名前', '最後の語をそろえた鍵']);
+  assert.ok(keys.some((k) => k.値 === 'ords001' && k.種類 === '道筋の定義の名前') && keys.some((k) => k.値 === 'pages/sales/web/ords001'));
+  const cand = findLines(root, ['/app/sales/ords001'], ctx)[0].候補;
+  assert.deepEqual(cand.map((c) => c.行), [3, 5, 6]);
+  assert.ok(cand[0].当たった鍵.some((k) => k.種類 === '最後の語をそろえた鍵' && k.値 === 'ords001'));
+  assert.ok(cand[2].当たった鍵.some((k) => k.種類 === '公開のパスの頭を除いたパス'));
+  assert.ok(!cand.some((c) => c.引用.includes('ORD_S010')));
+  assert.equal(normalizeWord('ORD_S001'), 'ords001');
 });

@@ -7,11 +7,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { guard } from '../guard-shape.mjs';
 import { AJV_SKIP } from './ajv-skip.mjs';
 
-const MODULE = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'guard-shape.mjs');
+const MODULE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'guard-shape.mjs');
 
 test('形に合う登録結果は、外れの行を持たない', { skip: AJV_SKIP }, () => {
   assert.deepEqual(guard('登録結果', { 変更: true, パス: '.claude/settings.json' }), []);

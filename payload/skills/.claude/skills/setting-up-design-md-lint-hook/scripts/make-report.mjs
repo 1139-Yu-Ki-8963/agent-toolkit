@@ -31,6 +31,7 @@ export function makeReport(tokens, plan, mapping, register, verify) {
   lines.push(`すでにあったパッケージ(確かめた版と違う可能性がある): ${plan.すでにあるパッケージ.length ? plan.すでにあるパッケージ.map((p) => `${p.名前} ${p.版の指定}(確かめた版 ${p.確かめた版})`).join('、') : 'なし'}`);
   lines.push(`.claude/settings.json: ${register.変更 ? '登録を追加した' : '同じ登録が既にあり、変更なし'}`);
   lines.push(`hook の確かめ: ${verify.確かめた.length} 件中 ${ok} 件が期待の終了コード`);
+  if (verify.構文の誤りのファイル && verify.構文の誤りのファイル.length) lines.push(`構文の誤りで検査できないファイル: ${verify.構文の誤りのファイル.length}(${verify.構文の誤りのファイル.map((x) => `${x.ファイル}:${x.行}`).join('、')})`);
   return lines.join('\n');
 }
 

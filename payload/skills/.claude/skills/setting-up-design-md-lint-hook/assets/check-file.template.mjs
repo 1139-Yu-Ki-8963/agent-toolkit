@@ -3,12 +3,13 @@
 // 引数: なし(標準入力に PostToolUse の JSON を受け取る)
 // 読むもの: 標準入力の JSON、.design-md-lint/runner.json、検査するファイル、プロジェクトの node_modules の lint
 // 書くもの: なし(違反と、lint を動かせなかった理由を標準エラーに出す)
-// 終了コード: 0 は違反なし、対象外のファイル。1 は lint を動かせなかったか、出力を読めなかった(止めない)。2 は DESIGN.md の規則の違反(標準エラーを AI へ返す)
+// 終了コード: 0 は違反なし、対象外のファイル。1 は lint を動かせなかったか、出力を読めなかった(止めない)。2 は DESIGN.md の規則の違反か、CSS の構文の誤りで検査できないこと(標準エラーを AI へ返す)
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
-const HERE = path.dirname(new URL(import.meta.url).pathname);
+const HERE = path.dirname(fileURLToPath(import.meta.url));
 const slash = (p) => p.split(path.sep).join('/');
 
 let input = {};
@@ -24,6 +25,7 @@ if (rel.startsWith('..') || rel.split('/').includes('node_modules') || (rel.star
 const runner = JSON.parse(fs.readFileSync(path.join(HERE, 'runner.json'), 'utf8'));
 const ext = path.extname(file).slice(1).toLowerCase();
 const violations = [];
+const syntaxErrors = [];
 const errors = [];
 
 // stylelint は JSON を標準エラーに、htmlhint と eslint は標準出力に出すので、読める方を使う
@@ -42,7 +44,10 @@ for (const [name, t] of Object.entries(runner.ツール)) {
   if (name === 'stylelint') {
     const syntax = ext === 'scss' ? ['--custom-syntax', 'postcss-scss'] : ext === 'html' || ext === 'htm' ? ['--custom-syntax', 'postcss-html'] : [];
     const j = run('stylelint/bin/stylelint.mjs', ['--config', '.design-md-lint/stylelint.config.mjs', '--formatter', 'json', ...syntax, rel]);
-    for (const f of j || []) for (const w of f.warnings) if (rules.has(w.rule)) violations.push(`${rel}:${w.line}:${w.column} ${w.text}`);
+    for (const f of j || []) for (const w of f.warnings) {
+      if (w.rule === 'CssSyntaxError') syntaxErrors.push(`${rel}:${w.line}:${w.column} ${w.text}`);
+      else if (rules.has(w.rule)) violations.push(`${rel}:${w.line}:${w.column} ${w.text}`);
+    }
   } else if (name === 'htmlhint') {
     const j = run('htmlhint/bin/htmlhint', ['--config', '.design-md-lint/htmlhint.json', '--format', 'json', rel]);
     for (const f of j || []) for (const m of f.messages) if (rules.has(m.rule.id)) violations.push(`${rel}:${m.line}:${m.col} ${m.message}`);
@@ -52,10 +57,14 @@ for (const [name, t] of Object.entries(runner.ツール)) {
   }
 }
 
+if (syntaxErrors.length) {
+  console.error(`構文の誤りが ${syntaxErrors.length} 件ある。このファイルは構文の誤りのため、DESIGN.md の値の検査ができていない。構文の誤りを直す。`);
+  for (const v of syntaxErrors) console.error(`- ${v}`);
+}
 if (violations.length) {
   console.error(`DESIGN.md の規則の違反が ${violations.length} 件ある。DESIGN.md の値に直す。`);
   for (const v of violations) console.error(`- ${v}`);
-  process.exit(2);
 }
+if (syntaxErrors.length || violations.length) process.exit(2);
 if (errors.length) { for (const e of errors) console.error(`design-md-lint: ${e}`); process.exit(1); }
 process.exit(0);

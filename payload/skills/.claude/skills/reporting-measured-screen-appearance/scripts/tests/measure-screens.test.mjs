@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AJV_SKIP } from './ajv-skip.mjs';
-import { candidates } from '../measure-screens.mjs';
+import { candidates, missedReason } from '../measure-screens.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SAMPLE = path.join(HERE, 'sample-app');
@@ -57,4 +57,15 @@ test('実際のブラウザで、画面ごとに利用者を選んで測り、�
   assert.match(list.測れなかった画面[0].理由, /どの利用者でも開けなかった/);
   // 開けなかった試行の JSON と写真は残らない
   assert.deepEqual(fs.readdirSync(path.join(temp, '測定')).filter((f) => f.includes('nobody') || f.includes('-staff') && f.startsWith('002')), []);
+});
+
+test('開けなかった画面の理由は、利用者ごとの応答の状態と最後の画面のパスと見出しを持ち、全員が応答 500 のときだけ、画面の開き方による見込みを書く', () => {
+  const reasons = ['staff: 応答の状態が 500 だった', 'mgr: 応答の状態が 500 だった'];
+  const last = { パス: '/sales/ords001', 見出し: 'Internal Server Error' };
+  const all500 = missedReason(reasons, [{ 名前: 'staff', 状態: 500 }, { 名前: 'mgr', 状態: 500 }], last);
+  assert.match(all500, /利用者ごとの応答の状態: staff=500、mgr=500/);
+  assert.match(all500, /最後に表示された画面のパス: \/sales\/ords001、見出し: 「Internal Server Error」/);
+  assert.match(all500, /権限でなく、画面の開き方\(引数が要る、別の画面から開くなど\)による見込み。画面のパスに要る引数を付けて渡すと測れる/);
+  const mixed = missedReason(reasons, [{ 名前: 'staff', 状態: 500 }, { 名前: 'mgr', 状態: 403 }], last);
+  assert.ok(!mixed.includes('見込み'));
 });

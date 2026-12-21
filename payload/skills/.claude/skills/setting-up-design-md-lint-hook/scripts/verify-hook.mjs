@@ -45,6 +45,30 @@ export function samplesFor(runner, cat) {
   return s;
 }
 
+// プロジェクトの CSS(.css、.scss)のうち、検査のスクリプトが構文の誤りを出すファイルの、ファイルと最初の行を返す
+const SKIP_DIRS = new Set(['node_modules', '.git', '.design-md-lint', 'dist', 'build', '.next', 'coverage', 'vendor']);
+export function cssFiles(project) {
+  const out = [];
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (e.isDirectory()) { if (!SKIP_DIRS.has(e.name)) walk(path.join(dir, e.name)); } else if (/\.(css|scss)$/i.test(e.name)) out.push(path.join(dir, e.name));
+    }
+  };
+  walk(project);
+  return out.sort();
+}
+export function findSyntaxErrorFiles(project, checkFile) {
+  const found = [];
+  for (const file of cssFiles(project)) {
+    const input = JSON.stringify({ tool_name: 'Write', tool_input: { file_path: file }, cwd: project });
+    const r = spawnSync(process.execPath, [checkFile], { input, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: project } });
+    if (!/構文の誤りが \d+ 件ある/.test(r.stderr || '')) continue;
+    const m = (r.stderr || '').split('\n').map((l) => /^- (.+):(\d+):\d+ /.exec(l)).find(Boolean);
+    found.push({ ファイル: path.relative(project, file).split(path.sep).join('/'), 行: m ? Number(m[2]) : 1 });
+  }
+  return found;
+}
+
 function main() {
   const [project, tokensFile] = process.argv.slice(2);
   if (!tokensFile) { console.error('引数が 2 つない。プロジェクトのフォルダと値の JSON を渡す'); process.exit(2); }
@@ -74,6 +98,10 @@ function main() {
     fs.rmSync(sampleDir, { recursive: true, force: true });
   }
   const result = { 確かめた: checked, 飛ばした: [] };
+  if (runner.ツール.stylelint) {
+    const broken = findSyntaxErrorFiles(project, path.join(dir, 'check-file.mjs'));
+    if (broken.length) result.構文の誤りのファイル = broken;
+  }
   guardOrExit('確かめ結果', result, '出力');
   console.log(JSON.stringify(result));
   if (bad.length || !checked.length) { for (const b of bad) console.error(b); if (!checked.length) console.error('確かめられる見本が 0 件'); process.exit(1); }

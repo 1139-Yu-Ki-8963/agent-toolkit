@@ -9,11 +9,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { addRegistration, COMMAND, MATCHER } from '../register-hook.mjs';
 import { AJV_SKIP } from './ajv-skip.mjs';
 
-const SCRIPT = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'register-hook.mjs');
+const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'register-hook.mjs');
 const tmp = (t) => { const d = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rh-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
 
 test('空の設定に PostToolUse の登録を追加する', () => {

@@ -1,0 +1,97 @@
+#!/usr/bin/env node
+// 目的: プロジェクトに書く検査のスクリプト(assets/check-file.template.mjs の写し)が、日本語と空白を含むフォルダで動くことと、CSS の構文の誤りを違反として出して終了コード 2 で終わることと、構文の誤りがないファイルの DESIGN.md にない色を違反として出すことと、verify-hook.mjs が構文の誤りのファイルを数え、make-report.mjs が報告の行を出すことを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: assets/check-file.template.mjs、scripts/verify-hook.mjs、scripts/make-report.mjs、環境変数 DESIGN_MD_LINT_NODE_MODULES(実物の lint を入れた node_modules のパス。なければ実物のテストを飛ばす)
+// 書くもの: $TMPDIR の下の一時フォルダ(終わりに消す)
+// 終了コード: 0 は全件合格、1 は不合格あり
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { buildConfigs } from '../generate-lint-config.mjs';
+import { extract } from '../extract-design-tokens.mjs';
+import { findSyntaxErrorFiles, pickCategory } from '../verify-hook.mjs';
+import { makeReport } from '../make-report.mjs';
+import { SAMPLE_DESIGN } from '../make-sample.mjs';
+
+const tokens = extract(SAMPLE_DESIGN);
+const plan = { ツール: [{ 名前: 'stylelint', 種類: ['css'], 規則: [] }], tailwind: { 版: 'なし', entryのCSS: null } };
+const REAL = process.env.DESIGN_MD_LINT_NODE_MODULES;
+const bad = pickCategory(tokens);
+
+// 日本語と空白を含む名前のフォルダに、プロジェクトを作る
+function mkProject(t) {
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'cf-')));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const d = path.join(base, '日本語 の フォルダ');
+  fs.mkdirSync(path.join(d, '.design-md-lint'), { recursive: true });
+  for (const [n, b] of Object.entries(buildConfigs(tokens, plan, null))) fs.writeFileSync(path.join(d, '.design-md-lint', n), b);
+  return d;
+}
+
+function runCheck(d, file) {
+  const input = JSON.stringify({ tool_name: 'Write', tool_input: { file_path: file }, cwd: d });
+  return spawnSync(process.execPath, [path.join(d, '.design-md-lint', 'check-file.mjs')], { input, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: d } });
+}
+
+function fakeStylelint(d, body) {
+  const bin = path.join(d, 'node_modules', 'stylelint', 'bin');
+  fs.mkdirSync(bin, { recursive: true });
+  fs.writeFileSync(path.join(bin, 'stylelint.mjs'), body);
+}
+
+test('日本語と空白を含むフォルダでも、検査のスクリプトが runner.json を読んで違反を出す', (t) => {
+  const d = mkProject(t);
+  fakeStylelint(d, `console.error(JSON.stringify([{ source: 'a', warnings: [{ rule: 'declaration-property-value-allowed-list', line: 2, column: 3, text: '違反の文' }] }])); process.exit(2);\n`);
+  const f = path.join(d, 'a.css');
+  fs.writeFileSync(f, `.x {\n  ${bad.prop}: ${bad.bad};\n}\n`);
+  const r = runCheck(d, f);
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /a\.css:2:3 違反の文/);
+});
+
+test('CSS の構文の誤りを、ファイルと行と内容を持つ 1 件として標準エラーに出し、終了コード 2 で終わる', (t) => {
+  const d = mkProject(t);
+  fakeStylelint(d, `console.error(JSON.stringify([{ source: 'a', warnings: [{ rule: 'CssSyntaxError', line: 3, column: 3, text: 'Unknown word float-R (CssSyntaxError)' }] }])); process.exit(2);\n`);
+  const f = path.join(d, 'a.css');
+  fs.writeFileSync(f, '.x {\n  color: red;\n  float-R\n}\n');
+  const r = runCheck(d, f);
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /a\.css:3:3 Unknown word float-R/);
+  assert.match(r.stderr, /このファイルは構文の誤りのため、DESIGN\.md の値の検査ができていない/);
+});
+
+test('実物の stylelint で、構文の誤りのある CSS は終了コード 2 でその行を出し、構文の誤りのない CSS は DESIGN.md にない色の行を違反として出す', { skip: REAL ? false : '道具(lint の node_modules)がない' }, (t) => {
+  const d = mkProject(t);
+  fs.symlinkSync(REAL, path.join(d, 'node_modules'));
+  const broken = path.join(d, 'broken.css');
+  fs.writeFileSync(broken, '.x {\n  color: red;\n  float-R\n}\n');
+  const r1 = runCheck(d, broken);
+  assert.equal(r1.status, 2, r1.stderr);
+  assert.match(r1.stderr, /broken\.css:3:\d+ /);
+  assert.match(r1.stderr, /構文の誤りのため、DESIGN\.md の値の検査ができていない/);
+  const colorBad = path.join(d, 'color.css');
+  fs.writeFileSync(colorBad, `.x {\n  ${bad.prop}: ${bad.bad};\n}\n`);
+  const r2 = runCheck(d, colorBad);
+  assert.equal(r2.status, 2, r2.stderr);
+  assert.match(r2.stderr, /color\.css:2:\d+ /);
+  assert.ok(!r2.stderr.includes('構文の誤り'));
+});
+
+test('verify-hook は、構文の誤りのある CSS のファイルと行を数え、構文の誤りがなければ数えない。make-report は 0 件の行を出さない', { skip: REAL ? false : '道具(lint の node_modules)がない' }, (t) => {
+  const d = mkProject(t);
+  fs.symlinkSync(REAL, path.join(d, 'node_modules'));
+  const check = path.join(d, '.design-md-lint', 'check-file.mjs');
+  fs.mkdirSync(path.join(d, 'src'));
+  fs.writeFileSync(path.join(d, 'src', 'ok.css'), '.x { color: var(--c); }\n');
+  assert.deepEqual(findSyntaxErrorFiles(d, check), []);
+  fs.writeFileSync(path.join(d, 'src', 'broken.css'), '.x {\n  color: red;\n  float-R\n}\n');
+  const found = findSyntaxErrorFiles(d, check);
+  assert.deepEqual(found, [{ ファイル: 'src/broken.css', 行: 3 }]);
+  const p = { ツール: [], 入れるパッケージ: [], すでにあるパッケージ: [], 対応外: [] };
+  const base = { 確かめた: [{ 合否: '合格' }], 飛ばした: [] };
+  assert.doesNotMatch(makeReport(tokens, p, null, { 変更: true }, base), /構文の誤りで検査できないファイル/);
+  assert.match(makeReport(tokens, p, null, { 変更: true }, { ...base, 構文の誤りのファイル: found }), /構文の誤りで検査できないファイル: 1\(src\/broken\.css:3\)/);
+});

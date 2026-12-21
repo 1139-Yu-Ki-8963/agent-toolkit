@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { buildConfigs } from '../generate-lint-config.mjs';
 import { extract } from '../extract-design-tokens.mjs';
@@ -16,7 +17,7 @@ import { pickCategory, samplesFor } from '../verify-hook.mjs';
 import { SAMPLE_DESIGN } from '../make-sample.mjs';
 import { AJV_SKIP } from './ajv-skip.mjs';
 
-const SCRIPT = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'verify-hook.mjs');
+const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'verify-hook.mjs');
 const tokens = extract(SAMPLE_DESIGN);
 const plan = { ツール: [{ 名前: 'stylelint', 種類: ['css'], 規則: [] }], tailwind: { 版: 'なし', entryのCSS: null } };
 

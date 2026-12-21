@@ -18,6 +18,19 @@
         }
       }
     },
-    "飛ばした": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+    "飛ばした": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "構文の誤りのファイル": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ファイル", "行"],
+        "properties": {
+          "ファイル": { "type": "string", "minLength": 1 },
+          "行": { "type": "integer", "minimum": 1 }
+        }
+      }
+    }
   }
 }

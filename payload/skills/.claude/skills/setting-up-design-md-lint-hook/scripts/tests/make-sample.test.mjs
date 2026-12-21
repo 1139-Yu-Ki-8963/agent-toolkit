@@ -9,9 +9,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
-const SCRIPT = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'make-sample.mjs');
+const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'make-sample.mjs');
 const read = (d) => Object.fromEntries(['DESIGN.md', '値.json', '報告.txt', '.claude/settings.json', '.design-md-lint/runner.json', '.design-md-lint/stylelint.config.mjs'].map((f) => [f, fs.readFileSync(path.join(d, f), 'utf8')]));
 
 test('2 回流した見本の中身が 1 字も違わない', (t) => {
