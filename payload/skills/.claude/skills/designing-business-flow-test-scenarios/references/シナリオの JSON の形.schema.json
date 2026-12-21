@@ -34,6 +34,15 @@
         "$ref": "#/$defs/シナリオ"
       }
     },
+    "覆うべきもの": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["内部結合", "外部結合"],
+      "properties": {
+        "内部結合": { "type": "array", "items": { "$ref": "#/$defs/空でない文字列" } },
+        "外部結合": { "type": "array", "items": { "$ref": "#/$defs/空でない文字列" } }
+      }
+    },
     "節": {
       "type": "object",
       "additionalProperties": false,
@@ -214,7 +223,17 @@
         "識別": {
           "type": "string",
           "pattern": "^[0-9a-f]{16}$"
-        }
+        },
+        "区分": { "enum": ["内部結合", "外部結合"] },
+        "シナリオ文": { "type": "string", "minLength": 1 },
+        "受け渡すデータ": { "type": "string", "minLength": 1 },
+        "前のシナリオ": { "type": "array", "items": { "type": "string", "pattern": "^SC-[0-9]+$" } },
+        "次のシナリオ": { "type": "array", "items": { "type": "string", "pattern": "^SC-[0-9]+$" } },
+        "出典の区分": { "enum": ["業務の資料", "詳細設計"] },
+        "条件": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["名前", "値"], "properties": { "名前": { "type": "string", "minLength": 1 }, "値": { "type": "string", "minLength": 1 } } } },
+        "条件の文": { "type": "string", "minLength": 1 },
+        "業務の結果": { "type": "string", "minLength": 1 },
+        "覆うもの": { "type": "string", "minLength": 1 }
       }
     },
     "今回の状態": {

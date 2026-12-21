@@ -27,6 +27,16 @@ const specName = (list) => { const names = list.map((p) => baseName(p).replace(/
 // 文の中のバッククォートで囲んだ字は、バッククォートを出さずに <code> にする。タグの中と <script>、<style> の中は変えない
 const codeSpans = (html) => html.split(/(<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]*>)/).map((part, i) => (i % 2 ? part : part.replace(/`([^`]+)`/g, '<code class="so-code">$1</code>').replace(/`/g, ''))).join('');
 const DASH = '<span class="dash"></span>';
+// 工程ごとの、上の帯の色の名前と、観点の 1 行
+const STAGE_VIEW = {
+  結合: { cls: 'join', view: '機能と機能のあいだで、データが正しく渡るか(画面、WF、DB、外部 I/F)' },
+  総合: { cls: 'all', view: '業務の結果が、要件どおりになるか(請求、返金、状態、相手に届くもの)' },
+};
+// 結合のシナリオの区分。名前、印の字、印の色の名前、単位と確かめることの 1 文
+const KUBUNS = [
+  ['内部結合', '内', 'in', 'WF の経路 1 本か画面遷移 1 本。申請から最終承認の完了まで。確かめるのは、画面遷移と DB の更新内容'],
+  ['外部結合', '外', 'out', '外部 I/F・バッチとの連携 1 本。きっかけから、連携先のデータが更新されるまで。確かめるのは、スタブ、ログ、連携ファイル'],
+];
 // 文の中の「指摘-<番号>」を、指摘の行へのリンクに置き換える
 const fLink = (s) => esc(s).replace(/指摘-\d+/g, (n) => '<a href="#' + n + '">' + n + '</a>');
 // 文の中の 仮-番号、指摘-番号、SC-番号 に印を付ける
@@ -36,7 +46,7 @@ const rich = (s) => esc(stripDirs(s))
 const scLink = (id) => '<a class="mono" href="#' + id.toLowerCase() + '">' + esc(id) + '</a>';
 const srcText = (o) => baseName(o.ファイル) + ' ' + o.行の範囲 + ' 行';
 const foldTable = (n, label, html) => n > FOLD_ROWS ? '<details class="tmore"><summary>' + label + 'は ' + n + ' 行。先頭の ' + FOLD_ROWS + ' 行を出している(押すと全行を出す)</summary></details><div class="tclip">' + html + '</div>' : html;
-const table = (head, rows, cls) => '<div class="scroll"><table class="mx' + (cls ? ' ' + cls : '') + '"><thead><tr>' + head.map((h) => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + rows.join('') + '</tbody></table></div>';
+const table = (head, rows, cls, hcls) => '<div class="scroll"><table class="mx' + (cls ? ' ' + cls : '') + '"><thead><tr>' + head.map((h, i) => '<th' + (hcls && hcls[i] && /c-opt|ctr/.test(hcls[i]) ? ' class="' + hcls[i].split(' ').filter((c) => c === 'c-opt' || c === 'ctr').join(' ') + '"' : '') + '>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + rows.join('') + '</tbody></table></div>';
 
 function build(J) {
   const S = J.工程, N = J.節, st = N.今回の状態;
@@ -62,8 +72,19 @@ function page(J, S, N, st, scs, name) {
   const kpi = (label, n, sub, warn) => '<div class="kpi' + (warn ? ' warn' : '') + '"><div class="lbl">' + label + '</div><div class="num">' + n + ' <small>件</small></div><div class="sub">' + sub + '</div></div>';
 
   // ---------- 上の帯(どの画面にも出す) ----------
-  const band = '<div class="sec so-card scopebar" data-scope="band"><b class="sb-name">' + esc(name) + '</b><span class="pill">' + esc(S) + 'のシナリオ</span>'
-    + '<span class="sb-files">業務の資料: ' + J.業務の資料.map((b) => esc(baseName(b))).join('、') + '</span><span class="sb-next">次に作るテストケースの HTML: ' + esc(next) + '</span></div>';
+  const sv = STAGE_VIEW[S];
+  const band = '<div class="sec so-card scopebar"' + (sv ? ' data-stg="' + sv.cls + '"' : '') + ' data-scope="band"><b class="sb-name">' + esc(name) + '</b><span class="pill stg-pill">' + esc(S) + 'のシナリオ</span>'
+    + '<span class="sb-files">業務の資料: ' + J.業務の資料.map((b) => esc(baseName(b))).join('、') + '</span><span class="sb-next">次に作るテストケースの HTML: ' + esc(next) + '</span>'
+    + (sv ? '<span class="sb-view"><b>このシナリオで見ること:</b> ' + esc(sv.view) + '</span>' : '') + '</div>';
+
+  // ---------- 工程ごとの、欄の有無(JSON に欄があるときだけ、欄と列を出す) ----------
+  const hasK = S === '結合' && scs.some((x) => x.区分);
+  const joinList = S === '結合' && scs.some((x) => x.区分 || x.シナリオ文 || x.受け渡すデータ);
+  const allList = S === '総合' && scs.some((x) => x.条件 || x.条件の文 || x.シナリオ文 || x.業務の結果 || (x.前のシナリオ || []).length || (x.次のシナリオ || []).length);
+  const hasSrc = scs.some((x) => x.出典の区分);
+  const srcFilter = S === '結合' && hasSrc;
+  const hasMain = scs.some((x) => x.シナリオ文);
+  const kubunN = (k) => scs.filter((x) => x.区分 === k).length;
 
   // ---------- 今回の状態 ----------
   let nextText;
@@ -100,10 +121,10 @@ function page(J, S, N, st, scs, name) {
   allBiz.forEach((B) => B.items.forEach((x) => { bizOf[x.ID] = B; }));
   const domLabel = (d) => d || 'ドメインなし';
   const mainOf = (a) => a.filter((x) => x.種類 === '主要').length;
-  const countText = (a) => a.length + ' 件(主要 ' + mainOf(a) + '・例外 ' + (a.length - mainOf(a)) + ')';
+  const countText = (a) => hasK ? KUBUNS.filter(([k]) => a.some((x) => x.区分 === k)).map(([k]) => k + ' ' + a.filter((x) => x.区分 === k).length).join('・') || a.length + ' 件' : a.length + ' 件(主要 ' + mainOf(a) + '・例外 ' + (a.length - mainOf(a)) + ')';
   const bizLabel = (B) => B.b + (allBiz.filter((q) => q.b === B.b).length > 1 ? ' [' + domLabel(B.dom.d) + ']' : '');
-  const filterBar = '<div class="filters" data-so-keep>' + (hasDom ? '<label class="fl">ドメイン <select class="fsel f-dom" aria-label="ドメインで絞り込む"><option value="">すべて</option>' + doms.map((D) => '<option value="' + D.k + '">' + esc(domLabel(D.d)) + '(' + D.bizs.reduce((n, B) => n + B.items.length, 0) + ')</option>').join('') + '</select></label>' : '')
-    + '<label class="fl">業務 <select class="fsel f-biz" aria-label="業務で絞り込む"><option value="">すべて</option>' + allBiz.map((B) => '<option value="' + B.k + '" data-dom="' + B.dom.k + '">' + esc(bizLabel(B)) + '(' + B.items.length + ')</option>').join('') + '</select></label></div>';
+  const filterBar = (lead, tail) => '<div class="filters" data-so-keep>' + (lead || '') + (hasDom ?'<label class="fl">ドメイン <select class="fsel f-dom" aria-label="ドメインで絞り込む"><option value="">すべて</option>' + doms.map((D) => '<option value="' + D.k + '">' + esc(domLabel(D.d)) + '(' + D.bizs.reduce((n, B) => n + B.items.length, 0) + ')</option>').join('') + '</select></label>' : '')
+    + '<label class="fl">業務 <select class="fsel f-biz" aria-label="業務で絞り込む"><option value="">すべて</option>' + allBiz.map((B) => '<option value="' + B.k + '" data-dom="' + B.dom.k + '">' + esc(bizLabel(B)) + '(' + B.items.length + ')</option>').join('') + '</select></label>' + (tail || '') + '</div>';
   // 塊: ドメインがあるときは、ドメイン、業務の 2 段。bizBody(B) は業務の塊の中身(表)を返す
   const bizBlock = (B, body, head) => '<details class="grp bgrp" open data-dom="' + B.dom.k + '" data-biz="' + B.k + '"><summary><b>' + esc(B.b) + '</b><span class="gcount">' + head + '</span></summary>' + body + '</details>';
   const tiers = (bodyOf, headOf) => doms.map((D) => {
@@ -121,9 +142,78 @@ function page(J, S, N, st, scs, name) {
     + '<div class="fc-grid"><dl><dt>始まりの状態</dt><dd>' + rich(x.始まりの状態) + '</dd></dl><dl><dt>期待する業務の結果</dt><dd>' + rich(x.期待する業務の結果) + '</dd></dl></div>'
     + '<ol class="steps2">' + x.流れ.map((f, i) => '<li><span class="stn">' + (i + 1) + '</span><span class="pill">' + esc(f.種類) + '</span><span class="stx">' + rich(f.名前) + '<span class="who">(' + esc(stripDirs(f.担い手)) + ')</span></span><span class="src">' + esc(srcText(f.出典)) + '</span></li>').join('') + '</ol>'
     + '</div></td></tr>';
-  const scnBody = '<div class="cards-head"><h2>シナリオ</h2><span class="sub">' + scs.length + ' 件(主要 ' + nMain + '、例外 ' + nExc + ')。業務' + (hasDom ? 'とドメイン' : '') + 'ごとの塊で並べている。1 件を押すと、流れが開く。</span></div>' + filterBar
-    + '<div class="groups">' + tiers((B) => table(['ID', '名前', '種類', '担い手', '段の数', '仮の番号'], B.items.map((x) => scRow(x) + flowCard(x)), 'scn'), (B) => countText(B.items)) + '</div>';
-  const scnPage = '<section class="view" id="scn" hidden><div class="sec so-card">' + scnBody + '</div></section>';
+  // ---------- 一覧の列(JSON に欄があるときだけ、新しい列を出す。欄がない古い JSON は、今の列のまま) ----------
+  const kPill = (x) => { const e = KUBUNS.find(([k]) => k === x.区分); return e ? '<span class="kpill"><span class="ticon ti-' + e[2] + '">' + e[1] + '</span> ' + esc(e[0]) + '</span>' : DASH; };
+  const srcPill = (x) => x.出典の区分 ? '<span class="srcpill sp-' + (x.出典の区分 === '詳細設計' ? 'dd' : 'biz') + '">' + esc(x.出典の区分) + '</span>' : DASH;
+  const tmpCell = (x) => x.仮の番号.length ? x.仮の番号.map((n) => '<span class="tmp">仮-' + n + '</span>').join(' ') : DASH;
+  const chainCell = (x) => { const p = x.前のシナリオ || [], n = x.次のシナリオ || []; return p.length || n.length ? (p.length ? '<div>前: ' + p.map(scLink).join('、') + '</div>' : '') + (n.length ? '<div>次: ' + n.map(scLink).join('、') + '</div>' : '') : 'なし'; };
+  const condText = (x) => x.条件の文 || (x.条件 || []).map((c) => c.値).join('・');
+  let layout = null;
+  if (joinList) {
+    layout = { cls: 'scn-join', cols: [{ h: 'ID', c: (x) => esc(x.ID), cls: 'nw mono' }]
+      .concat(hasK ? [{ h: '区分', c: kPill, cls: 'nw' }] : [])
+      .concat([{ h: hasMain ? 'どこから → どこへ' : '名前', c: (x) => rich(x.シナリオ文 || x.名前) }])
+      .concat(scs.some((x) => x.受け渡すデータ) ? [{ h: '受け渡すデータ', c: (x) => (x.受け渡すデータ ? rich(x.受け渡すデータ) : DASH), cls: 'c-opt' }] : [])
+      .concat([{ h: '渡った先で確かめる登録・表示', c: (x) => rich(x.期待する業務の結果), cls: 'c-opt' }])
+      .concat(hasSrc ? [{ h: '出典', c: srcPill, cls: 'nw c-opt' }] : [])
+      .concat([{ h: '仮', c: tmpCell, cls: 'nw' }]) };
+  } else if (allList) {
+    layout = { cls: 'scn-all', cols: [{ h: 'ID', c: (x) => esc(x.ID), cls: 'nw mono' }, { h: '誰が', c: (x) => esc(stripDirs(x.担い手)), cls: 'nw' }]
+      .concat(scs.some((x) => x.条件の文 || x.条件) ? [{ h: 'どんな状態で(条件)', c: (x) => (condText(x) ? esc(condText(x)) : DASH) }] : [])
+      .concat([{ h: hasMain ? '何をして' : '名前', c: (x) => rich(x.シナリオ文 || x.名前) }, { h: '確かめる業務の結果', c: (x) => rich(x.業務の結果 || x.期待する業務の結果) }])
+      .concat(scs.some((x) => (x.前のシナリオ || []).length || (x.次のシナリオ || []).length) ? [{ h: '業務の連なり', c: chainCell, cls: 'nw c-opt' }] : [])
+      .concat(hasSrc ? [{ h: '出典', c: srcPill, cls: 'nw c-opt' }] : []) };
+  }
+  const layoutRow = (x) => '<tr class="scn-row" data-sc="' + esc(x.ID) + '"' + (x.区分 ? ' data-k="' + esc(x.区分) + '"' : '') + (x.出典の区分 ? ' data-src="' + esc(x.出典の区分) + '"' : '') + ' id="' + esc(x.ID.toLowerCase()) + '" tabindex="0" role="button" aria-expanded="false" aria-controls="flow-' + esc(x.ID) + '">'
+    + layout.cols.map((c) => '<td' + (c.cls ? ' class="' + c.cls + '"' : '') + '>' + c.c(x) + '</td>').join('') + '</tr>';
+  const stepList = (x) => '<ol class="steps2">' + x.流れ.map((f, i) => '<li><span class="stn">' + (i + 1) + '</span><span class="pill">' + esc(f.種類) + '</span><span class="stx">' + rich(f.名前) + '<span class="who">(' + esc(stripDirs(f.担い手)) + ')</span></span><span class="src">' + esc(srcText(f.出典)) + '</span></li>').join('') + '</ol>';
+  const layoutFlow = (x) => joinList
+    ? '<tr class="scn-flow" id="flow-' + esc(x.ID) + '" hidden><td colspan="' + layout.cols.length + '"><div class="flowcard"><div class="fc-grid fc-grid3"><dl><dt>始点</dt><dd>' + rich(x.始まりの状態) + '</dd></dl><dl><dt>終点</dt><dd>' + rich(x.流れ[x.流れ.length - 1].名前) + '</dd></dl><dl><dt>確かめること</dt><dd>' + rich(x.期待する業務の結果) + '</dd></dl></div>' + stepList(x) + '</div></td></tr>'
+    : flowCard(x).replace('colspan="6"', 'colspan="' + layout.cols.length + '"');
+
+  // ---------- 結合: シナリオの区分の欄 ----------
+  const covered = (k, item) => scs.some((x) => x.区分 === k && x.覆うもの === item);
+  const kubunKinds = hasK ? KUBUNS.filter(([k]) => kubunN(k) > 0) : [];
+  const chips = (k) => { const items = (J.覆うべきもの && J.覆うべきもの[k]) || []; return items.length ? '<span class="chips">' + items.map((it) => (covered(k, it) ? '<span class="chip ok">' + esc(it) + '✓</span>' : '<span class="chip none">' + esc(it) + ' 無し</span>')).join('') + '</span>' : ''; };
+  const kubunCard = kubunKinds.length ? '<div class="sec so-card kub" data-scope="kubun"><div class="cards-head"><h2>シナリオの区分</h2><span class="sub">区分ごとの件数と、覆うべき経路と連携の覆い具合。押すと、その区分だけに絞る。</span></div><div class="kcards" data-so-keep>'
+    + kubunKinds.map(([k, ic, c, sent]) => '<button type="button" class="kcard" data-k="' + k + '" aria-pressed="false"><span class="kc-head"><span class="ticon ti-' + c + '">' + ic + '</span><b class="kc-name">' + k + '</b><span class="kc-n">' + kubunN(k) + ' <small>件</small></span></span><span class="kc-sent">' + esc(sent) + '</span>' + chips(k) + '</button>').join('') + '</div></div>' : '';
+  const kPills = hasK ? '<div class="kpills" role="group" aria-label="区分で絞り込む"><span class="lbl">区分</span><button type="button" class="kbtn" data-k="" aria-pressed="true">すべて ' + scs.length + '</button>' + kubunKinds.map(([k]) => '<button type="button" class="kbtn" data-k="' + k + '" aria-pressed="false">' + k + ' ' + kubunN(k) + '</button>').join('') + '</div>' : '';
+  const srcSelect = srcFilter ? '<label class="fl">出典 <select class="fsel f-src" aria-label="出典で絞り込む"><option value="">すべて</option>' + ['業務の資料', '詳細設計'].filter((s) => scs.some((x) => x.出典の区分 === s)).map((s) => '<option value="' + s + '">' + s + '(' + scs.filter((x) => x.出典の区分 === s).length + ')</option>').join('') + '</select></label>' : '';
+
+  // ---------- 総合: 業務ごとの「業務の結果と、結果を左右する条件」の欄 ----------
+  const condVal = (x, n) => { const c = (x.条件 || []).find((q) => q.名前 === n); return c ? c.値 : null; };
+  const condBlock = (B) => {
+    const rows = B.items.filter((x) => x.条件 || x.業務の結果);
+    if (!rows.length) return '';
+    const names = [];
+    rows.forEach((x) => (x.条件 || []).forEach((c) => { if (!names.includes(c.名前)) names.push(c.名前); }));
+    const results = [];
+    rows.forEach((x) => { if (x.業務の結果 && !results.includes(x.業務の結果)) results.push(x.業務の結果); });
+    // 列ごとに、2 件以上のシナリオが持つ値(最も多い値)を基準とし、基準と違う値を太字にする
+    const base = {};
+    names.forEach((n) => { const cnt = {}; rows.forEach((x) => { const v = condVal(x, n); if (v != null) cnt[v] = (cnt[v] || 0) + 1; }); const best = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]; base[n] = best && best[1] > 1 ? best[0] : null; });
+    const head = ['シナリオ'].concat(names, results.length ? ['業務の結果'] : []);
+    const trs = rows.map((x) => '<tr><td class="nw">' + scLink(x.ID) + '</td>' + names.map((n) => { const v = condVal(x, n); return '<td class="ctr">' + (v == null ? DASH : base[n] !== null && v !== base[n] ? '<b>' + esc(v) + '</b>' : esc(v)) + '</td>'; }).join('') + (results.length ? '<td>' + (x.業務の結果 ? esc(x.業務の結果) : DASH) + '</td>' : '') + '</tr>');
+    return '<div class="sec so-card cond-card" data-scope="cond" data-dom="' + B.dom.k + '" data-biz="' + B.k + '"><div class="cards-head"><h2>' + esc(B.b) + 'の業務の結果と、結果を左右する条件</h2>' + (names.length ? '<span class="sub">条件の組み合わせ 1 つが、シナリオ 1 件</span>' : '') + '</div>'
+      + (results.length ? '<div class="rchips" data-so-keep><span class="lbl">業務の結果</span>' + results.map((r) => '<span class="rchip">' + esc(r) + '</span>').join('') + '</div>' : '')
+      + table(head, trs, 'cond', head.map((h, i) => (i > 0 && i <= names.length ? 'ctr' : ''))) + '</div>';
+  };
+  const condCards = S === '総合' ? allBiz.map(condBlock).join('') : '';
+
+  // ---------- 業務の連なり(前と次のシナリオが続く並び) ----------
+  const byId = Object.fromEntries(scs.map((x) => [x.ID, x]));
+  const seenChain = new Set();
+  const chains = [];
+  scs.filter((x) => !(x.前のシナリオ || []).length && (x.次のシナリオ || []).length).forEach((s) => {
+    const ch = [];
+    for (let cur = s; cur && !seenChain.has(cur.ID); cur = byId[(cur.次のシナリオ || [])[0]]) { seenChain.add(cur.ID); ch.push(cur); }
+    if (ch.length >= 2) chains.push(ch);
+  });
+  const chainHtml = chains.length ? '<div class="chain" data-so-keep><span class="lbl">業務の連なり</span>' + chains.map((ch) => '<span class="chain-row">' + ch.map((x) => '<a class="cnode" href="#' + esc(x.ID.toLowerCase()) + '"><span class="mono">' + esc(x.ID) + '</span> ' + esc(stripDirs(x.名前)) + '</a>').join('<span class="arrow" aria-hidden="true">→</span>') + '</span>').join('') + '</div>' : '';
+
+  const scnBody = '<div class="cards-head"><h2>シナリオ</h2><span class="sub">' + scs.length + ' 件(主要 ' + nMain + '、例外 ' + nExc + ')。業務' + (hasDom ? 'とドメイン' : '') + 'ごとの塊で並べている。1 件を押すと、流れが開く。</span></div>' + filterBar(kPills, srcSelect)
+    + '<div class="groups">' + tiers((B) => layout ? table(layout.cols.map((c) => c.h), B.items.map((x) => layoutRow(x) + layoutFlow(x)), 'scn2' + (layout.cls ? ' ' + layout.cls : ''), layout.cols.map((c) => c.cls)) : table(['ID', '名前', '種類', '担い手', '段の数', '仮の番号'], B.items.map((x) => scRow(x) + flowCard(x)), 'scn'), (B) => countText(B.items)) + '</div>' + chainHtml;
+  const scnPage = '<section class="view" id="scn" hidden>' + kubunCard + condCards + '<div class="sec so-card">' + scnBody + '</div></section>';
 
   // ---------- 網羅の表 ----------
   const coverRow = (r, i) => '<tr data-r="' + i + '"><td>' + rich(r.確かめるべきもの) + '</td><td class="nw">' + esc(r.種類) + '</td><td class="ids">' + (r.シナリオ.length ? r.シナリオ.map(scLink).join(' ') : '<span class="miss">なし</span>') + '</td><td class="nw ' + (r.網羅 === '○' ? 'covered' : 'nospec') + '">' + esc(r.網羅) + '</td><td>' + (r.確かめていない理由 ? fLink(stripDirs(r.確かめていない理由)) : DASH) + '</td></tr>';
@@ -135,7 +225,7 @@ function page(J, S, N, st, scs, name) {
     return hasDom ? '<details class="grp dgrp" open data-dom="' + D.k + '"><summary><b>' + esc(domLabel(D.d)) + '</b><span class="gcount">業務 ' + D.bizs.length + '</span></summary>' + inner + '</details>' : inner;
   }).join('') + (loose.length ? '<details class="grp bgrp loose" open data-loose="1"><summary><b>どの業務のシナリオにも覆われていない行</b><span class="gcount">' + loose.length + ' 行(絞り込みが「すべて」のときだけ出す)</span></summary>' + table(coverHead, loose.map(([r, i]) => coverRow(r, i))) + '</details>' : '');
   const coverPage = pg('cover', '網羅の表', '確かめるべきもの ' + cover.length + ' 件のうち、シナリオで確かめている ' + ok + ' 件、確かめていない ' + ng + ' 件。確かめていない所は、足りない箇所と指摘を持つ。業務の塊で並べ、複数の業務のシナリオが覆う行は、それぞれの塊に出る。',
-    filterBar + '<div class="groups">' + coverGroups + '</div>');
+    filterBar() + '<div class="groups">' + coverGroups + '</div>');
 
   // ---------- シナリオの補足 ----------
   const tmpPage = pg('tmp', '仮に決めた点', '業務の資料に書かれていないので、シナリオを作るために仮に決めた点。確かめる相手に聞いて、業務の資料を直す。',
@@ -245,8 +335,31 @@ details.frow:target{outline:2px solid var(--so-accent)}
 .kind{justify-self:start;font-size:var(--so-text-caption);font-weight:var(--so-weight-h3);border-radius:var(--so-radius-full);border:1px solid var(--so-line);padding:var(--so-space-2xs) var(--so-space-md);white-space:nowrap}
 .k-欠落{background:var(--so-th);color:var(--so-fg)}.k-矛盾{background:var(--so-fix-bg);border-color:var(--so-fix-bg);color:var(--so-fix)}.k-曖昧{background:var(--so-accent-soft);border-color:var(--so-accent-soft);color:var(--so-accent)}
 .hk{font-size:var(--so-text-caption);font-weight:var(--so-weight-h3);border-radius:var(--so-radius-full);border:1px solid var(--so-line);padding:var(--so-space-2xs) var(--so-space-md);white-space:nowrap}.hk-range{background:var(--so-th);color:var(--so-fg)}.hk-ref{background:var(--so-th);border-color:var(--so-th);color:var(--so-sub)}
+:root{--stg-join:#1f3f7a;--stg-join-fill:#1f3f7a;--stg-all:#1b6a3a;--stg-all-fill:#1b6a3a;--ti-in:#2f5fb8;--ti-out:#8a5a1c}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--stg-join:#8fb3ec;--stg-join-fill:#2f5fb8;--stg-all:#7fd49a;--stg-all-fill:#1f7a45;--ti-in:#4a79d0;--ti-out:#b07a2c}}
+:root[data-theme="dark"]{--stg-join:#8fb3ec;--stg-join-fill:#2f5fb8;--stg-all:#7fd49a;--stg-all-fill:#1f7a45;--ti-in:#4a79d0;--ti-out:#b07a2c}
+.scopebar[data-stg="join"]{--stg:var(--stg-join);--stg-fill:var(--stg-join-fill)}.scopebar[data-stg="all"]{--stg:var(--stg-all);--stg-fill:var(--stg-all-fill)}
+.scopebar[data-stg]{border-left:4px solid var(--stg)}.scopebar{padding-right:calc(var(--so-space-lg) + 56px)}
+.stg-pill{background:var(--stg-fill,var(--so-th));border-color:var(--stg-fill,var(--so-line));color:#fff}
+.sb-view{flex:1 1 100%;font-size:var(--so-text-menu);overflow-wrap:anywhere}
+.ticon{display:inline-flex;align-items:center;justify-content:center;width:1.7em;height:1.7em;border-radius:var(--so-radius-sm);color:#fff;font-size:var(--so-text-caption);font-weight:var(--so-weight-h1);flex:none}.ti-in{background:var(--ti-in)}.ti-out{background:var(--ti-out)}
+.kub .cards-head{margin-bottom:var(--so-space-md)}.kcards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--so-space-md)}
+.kcard{font:inherit;text-align:left;display:flex;flex-direction:column;gap:var(--so-space-sm);min-width:0;padding:var(--so-space-md) var(--so-space-lg);border:1px solid var(--so-line);border-radius:var(--so-radius-md);background:var(--so-surface);color:var(--so-fg);cursor:pointer}
+.kcard[aria-pressed="true"]{border:2px solid var(--so-accent);padding:calc(var(--so-space-md) - 1px) calc(var(--so-space-lg) - 1px)}.kcard:focus-visible{outline:2px solid var(--so-accent);outline-offset:2px}
+.kc-head{display:flex;align-items:center;gap:var(--so-space-sm)}.kc-name{font-size:var(--so-text-body)}.kc-n{margin-left:auto;font-size:var(--so-text-h1);font-weight:var(--so-weight-h1);line-height:1}.kc-n small{font-size:var(--so-text-caption);font-weight:var(--so-weight-body);color:var(--so-sub)}
+.kc-sent{font-size:var(--so-text-caption);line-height:var(--so-leading-caption);color:var(--so-sub)}
+.chips{display:flex;flex-wrap:wrap;gap:var(--so-space-xs)}.chip{font-size:var(--so-text-caption);padding:0 var(--so-space-sm);border-radius:var(--so-radius-sm);white-space:nowrap}.chip.ok{background:var(--so-ok-bg);color:var(--so-ok)}.chip.none{background:var(--so-fix-bg);color:var(--so-fix);font-weight:var(--so-weight-h3)}
+.kpills{display:flex;flex-wrap:wrap;align-items:center;gap:var(--so-space-sm);margin-right:auto}
+.kbtn{font:inherit;font-size:var(--so-text-menu);min-height:36px;padding:0 var(--so-space-lg);border:1px solid var(--so-line);border-radius:var(--so-radius-full);background:var(--so-surface);color:var(--so-fg);cursor:pointer}.kbtn[aria-pressed="true"]{background:var(--so-accent);border-color:var(--so-accent);color:var(--so-on-accent);font-weight:var(--so-weight-h1)}
+.kpill{white-space:nowrap}
+.srcpill{font-size:var(--so-text-caption);border:1px solid var(--so-line);border-radius:var(--so-radius-full);padding:0 var(--so-space-md);white-space:nowrap}.sp-biz{background:var(--so-th)}.sp-dd{background:var(--so-warn-bg);border-color:var(--so-warn-bg);color:var(--so-warn)}
+.rchips{display:flex;flex-wrap:wrap;align-items:center;gap:var(--so-space-sm);margin:var(--so-space-sm) 0 var(--so-space-md)}.rchip{font-size:var(--so-text-menu);border:1px solid var(--so-line);border-radius:var(--so-radius-full);padding:0 var(--so-space-md)}
+.mx .ctr{text-align:center}.cond-card[hidden],.kub[hidden]{display:none}
+.chain{display:flex;flex-wrap:wrap;align-items:center;gap:var(--so-space-sm) var(--so-space-md);margin-top:var(--so-space-lg)}.chain-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--so-space-sm)}.cnode{border:1px solid var(--so-line);border-radius:var(--so-radius-sm);padding:var(--so-space-2xs) var(--so-space-md);font-size:var(--so-text-menu);color:var(--so-fg);text-decoration:none}.arrow{color:var(--so-sub)}
+.fc-grid3{grid-template-columns:repeat(3,minmax(0,1fr))}
+details.grp{margin-top:0;border-top:0;padding:0;font-size:var(--so-text-body);font-weight:var(--so-weight-body);letter-spacing:normal;color:var(--so-fg)}
 @media (max-width:1100px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:760px){details.dgrp>details.bgrp{margin-left:0}.mx.scn thead th{white-space:nowrap}.mx.scn th,.mx.scn td{padding:var(--so-space-sm) var(--so-space-xs)}.fl{width:100%}.fsel{flex:1;min-width:0}.layout{display:block}.side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--so-line);padding:var(--so-space-md) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.tocbtn{display:block;width:100%;min-height:44px;padding:0 var(--so-space-xl);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-surface);color:var(--so-fg);font-size:var(--so-text-body)}.side:not(.open) .sidebody{display:none}.side.open .sidebody{margin-top:var(--so-space-sm)}.page{padding:var(--so-space-lg) max(var(--so-space-lg),env(safe-area-inset-right,0px)) var(--so-space-3xl) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.scope-fields,.fc-grid{grid-template-columns:minmax(0,1fr)}.rec>div{grid-template-columns:minmax(0,1fr);gap:var(--so-space-2xs)}.fhead{display:none}details.frow>summary{grid-template-columns:5.5em minmax(0,1fr)}.fprob{grid-column:1/-1}.fplace,.fask{display:none}.flowcard{padding:var(--so-space-md)}.steps2 li{grid-template-columns:2em auto minmax(0,1fr)}.steps2 .src{grid-column:2/-1;text-align:left}.sb-next{margin-left:0}.mx.scn th:nth-child(4),.mx.scn td:nth-child(4),.mx.scn th:nth-child(5),.mx.scn td:nth-child(5){display:none}.mx.scn td{min-width:0}}
+@media (max-width:760px){.kcards,.fc-grid3{grid-template-columns:minmax(0,1fr)}.mx.scn2 .c-opt{display:none}.mx.scn2 th,.mx.scn2 td{padding:var(--so-space-sm) var(--so-space-xs)}.mx.scn2 td{min-width:0}details.dgrp>details.bgrp{margin-left:0}.mx.scn thead th{white-space:nowrap}.mx.scn th,.mx.scn td{padding:var(--so-space-sm) var(--so-space-xs)}.fl{width:100%}.fsel{flex:1;min-width:0}.layout{display:block}.side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--so-line);padding:var(--so-space-md) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.tocbtn{display:block;width:100%;min-height:44px;padding:0 var(--so-space-xl);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-surface);color:var(--so-fg);font-size:var(--so-text-body)}.side:not(.open) .sidebody{display:none}.side.open .sidebody{margin-top:var(--so-space-sm)}.page{padding:var(--so-space-lg) max(var(--so-space-lg),env(safe-area-inset-right,0px)) var(--so-space-3xl) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.scope-fields,.fc-grid{grid-template-columns:minmax(0,1fr)}.rec>div{grid-template-columns:minmax(0,1fr);gap:var(--so-space-2xs)}.fhead{display:none}details.frow>summary{grid-template-columns:5.5em minmax(0,1fr)}.fprob{grid-column:1/-1}.fplace,.fask{display:none}.flowcard{padding:var(--so-space-md)}.steps2 li{grid-template-columns:2em auto minmax(0,1fr)}.steps2 .src{grid-column:2/-1;text-align:left}.sb-next{margin-left:0}.mx.scn th:nth-child(4),.mx.scn td:nth-child(4),.mx.scn th:nth-child(5),.mx.scn td:nth-child(5){display:none}.mx.scn td{min-width:0}}
 `;
 const STYLE = SO_CSS + '\n' + CSS_BODY;
 
@@ -265,13 +378,21 @@ function show(){
  else if(/^指摘-\\d+$/.test(h)){v='findings';target=h;}
  document.querySelectorAll('.view').forEach(function(e){e.hidden=e.id!==v;});
  document.querySelectorAll('.side .item').forEach(function(a){var on=a.dataset.v===v;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
- if(v==='scn'&&target){var r=rows().filter(function(x){return x.dataset.sc===target;})[0];if(r){document.querySelectorAll('.fsel').forEach(function(x){x.value='';});filt();var g=r.closest('details.bgrp');if(g)g.open=true;var gd=r.closest('details.dgrp');if(gd)gd.open=true;setOpen(r,true);r.scrollIntoView();}}
+ if(v==='scn'&&target){var r=rows().filter(function(x){return x.dataset.sc===target;})[0];if(r){document.querySelectorAll('.fsel').forEach(function(x){x.value='';});setK('');var g=r.closest('details.bgrp');if(g)g.open=true;var gd=r.closest('details.dgrp');if(gd)gd.open=true;setOpen(r,true);r.scrollIntoView();}}
  else if(v==='findings'&&target){var d=document.getElementById(target);if(d){d.open=true;d.scrollIntoView();}}
  else window.scrollTo(0,0);
  var side=document.querySelector('.side');side.classList.remove('open');var b=side.querySelector('.tocbtn');if(b)b.setAttribute('aria-expanded','false');
 }
+function curK(){var b=document.querySelector('.kbtn[aria-pressed="true"]');return b?b.dataset.k:'';}
+function setK(k){
+ document.querySelectorAll('.kbtn').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.k===k));});
+ document.querySelectorAll('.kcard').forEach(function(c){c.setAttribute('aria-pressed',String(k!==''&&c.dataset.k===k));});
+ filt();
+}
 function filt(){
  var d=document.querySelector('.f-dom'),dv=d?d.value:'',bv=document.querySelector('.f-biz').value;
+ var kv=curK(),sf=document.querySelector('.f-src'),sv=sf?sf.value:'';
+ rows().forEach(function(r){var off=(kv!==''&&r.dataset.k!==kv)||(sv!==''&&r.dataset.src!==sv);r.hidden=off;var f=document.getElementById('flow-'+r.dataset.sc);if(f)f.hidden=off||r.getAttribute('aria-expanded')!=='true';});
  document.querySelectorAll('.f-biz option[data-dom]').forEach(function(o){var off=dv!==''&&o.dataset.dom!==dv;o.hidden=off;o.disabled=off;});
  if(bv&&dv){var o=document.querySelector('.f-biz option[value="'+bv+'"]');if(o&&o.dataset.dom!==dv){bv='';document.querySelectorAll('.f-biz').forEach(function(x){x.value='';});}}
  document.querySelectorAll('details.grp').forEach(function(g){
@@ -279,8 +400,11 @@ function filt(){
   if(g.dataset.loose)off=dv!==''||bv!=='';
   else if(g.classList.contains('dgrp'))off=(dv!==''&&g.dataset.dom!==dv)||(bv!==''&&g.querySelector('.bgrp[data-biz="'+bv+'"]')===null);
   else off=(dv!==''&&g.dataset.dom!==dv)||(bv!==''&&g.dataset.biz!==bv);
+  if(!off&&!g.classList.contains('dgrp')&&g.querySelector('.scn-row')&&!g.querySelector('.scn-row:not([hidden])'))off=true;
   g.hidden=off;
  });
+ document.querySelectorAll('details.dgrp').forEach(function(g){if(!g.hidden&&g.querySelector('.scn-row')&&!g.querySelector('.scn-row:not([hidden])'))g.hidden=true;});
+ document.querySelectorAll('.cond-card').forEach(function(c){c.hidden=(dv!==''&&c.dataset.dom!==dv)||(bv!==''&&c.dataset.biz!==bv);});
 }
 document.addEventListener('change',function(e){
  var t=e.target;if(!t.classList||!t.classList.contains('fsel'))return;
@@ -292,6 +416,8 @@ document.addEventListener('change',function(e){
 document.addEventListener('click',function(e){
  if(!e.target.closest)return;
  var b=e.target.closest('.tocbtn');if(b){var n=b.closest('.side');n.classList.toggle('open');b.setAttribute('aria-expanded',n.classList.contains('open')?'true':'false');return;}
+ var kb=e.target.closest('.kbtn');if(kb){setK(kb.dataset.k);return;}
+ var kc=e.target.closest('.kcard');if(kc){setK(kc.getAttribute('aria-pressed')==='true'?'':kc.dataset.k);return;}
  var r=e.target.closest('.scn-row');if(r&&!e.target.closest('a')){toggle(r);}
 });
 document.addEventListener('keydown',function(e){

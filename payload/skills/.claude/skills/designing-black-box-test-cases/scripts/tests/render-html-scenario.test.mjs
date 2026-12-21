@@ -59,8 +59,9 @@ for (const stage of ['結合', '総合']) {
     assert.deepEqual(options(html).map((o) => o[1]), ['すべて'].concat(scenarioJson(stage).シナリオ.map((s) => s.ID + ' ' + s.名前)));
     assert.equal(options(html)[0][0], '');
     const band = (html.match(/<div class="sec so-card scopebar"[\s\S]*?<\/div>/) || [''])[0];
-    assert.ok(band.includes('テストベース: シナリオ-' + stage + '.json(シナリオ 5 件)'), band);
-    assert.ok(band.includes('<a class="sb-link scn-link" href="シナリオ-' + stage + '.html">シナリオの HTML を開く</a>'), band);
+    assert.ok(band.includes('元にしたシナリオ: シナリオ-' + stage + '.json(シナリオ 5 件)'), band);
+    assert.ok(!/<a[ >]/.test(band), '帯は、ほかのファイルへのリンクを持たない: ' + band);
+    assert.ok(band.includes('このテストで見ること:'), band);
     const summary = JSON.parse(html.match(/<script id="summary"[^>]*>([\s\S]*?)<\/script>/)[1]);
     assert.equal(summary.total, 12);
     assert.equal('scenarios' in summary, false);
@@ -70,7 +71,7 @@ for (const stage of ['結合', '総合']) {
 test('シナリオの JSON が同じフォルダにないときは、選択の項目が ID だけで、件数は、テストケースが持つシナリオの数になる', () => {
   const { html } = render('no-scn-file', withCases('結合'), false);
   assert.deepEqual(options(html).map((o) => o[1]), ['すべて', 'SC-001', 'SC-002', 'SC-003', 'SC-004', 'SC-005']);
-  assert.ok(html.includes('テストベース: シナリオ-結合.json(シナリオ 5 件)'));
+  assert.ok(html.includes('元にしたシナリオ: シナリオ-結合.json(シナリオ 5 件)'));
 });
 
 test('シナリオのファイルを持たない JSON(単体の見本)の HTML は、列「シナリオ」、選択、帯のテストベースの文、シナリオの HTML のリンク、SC- の字を持たず、切り替えもない', () => {
@@ -80,7 +81,7 @@ test('シナリオのファイルを持たない JSON(単体の見本)の HTML �
     const { html } = render('plain-' + n.replace(/\.json$/, ''), JSON.parse(fs.readFileSync(path.join(skill, 'scripts', 'tests', '見本の JSON', n), 'utf8')));
     noSwitch(html);
     assert.equal(listHead(html), ',ID,確かめること,結果,実施日,実施者,');
-    for (const bad of ['scn-select', 'scn-pick', 'scn-link', 'シナリオの HTML を開く', 'テストベース: ', 'c-scn', 'SC-0']) assert.ok(!html.includes(bad), n + ' の HTML に「' + bad + '」がある');
+    for (const bad of ['scn-select', 'scn-pick', 'scn-link', 'シナリオの HTML を開く', '元にしたシナリオ: ', 'c-scn', 'SC-0']) assert.ok(!html.includes(bad), n + ' の HTML に「' + bad + '」がある');
   }
 });
 

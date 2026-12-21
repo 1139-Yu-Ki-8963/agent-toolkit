@@ -102,7 +102,8 @@ test('「テストケース」のページの上に、名前、工程、テス�
   const band = (v.match(/<div class="sec so-card scopebar"[\s\S]*?<\/div>/) || [''])[0];
   assert.ok(band, '帯がある');
   assert.ok(v.indexOf('scopebar') < v.indexOf('class="kpis sum"'), '集計の上にある');
-  assert.equal(text(band), '受注一覧画面 ほか 1 本 ' + S + 'テスト 受注一覧画面.md、受注登録画面.md 確かめる範囲を見る');
+  const VIEW = { 結合: ' このテストで見ること: 機能と機能のあいだで、データが正しく渡るか(画面、WF、DB、外部 I/F)', 総合: ' このテストで見ること: 業務の結果が、要件どおりになるか(請求、返金、状態、相手に届くもの)' }[S] || '';
+  assert.equal(text(band), '受注一覧画面 ほか 1 本 ' + S + 'テスト 受注一覧画面.md、受注登録画面.md 確かめる範囲を見る' + VIEW);
   assert.ok(band.includes('<a class="sb-link" href="#state-' + S + '">確かめる範囲を見る</a>'));
 });
 

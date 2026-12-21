@@ -26,7 +26,7 @@ try {
   assert.equal(first.status, 0, first.stderr);
   assert.deepEqual(fs.readdirSync(dir).sort(), ['テスト仕様書-結合.html', 'テスト仕様書.html'], '見本のフォルダに HTML だけがある');
   const join = fs.readFileSync(path.join(dir, 'テスト仕様書-結合.html'), 'utf8');
-  assert.ok(join.includes('class="biz-group"') && join.includes('シナリオの HTML を開く'), '結合の見本は、業務ごとの塊とシナリオの HTML へのリンクを持つ');
+  assert.ok(join.includes('class="biz-group"') && join.includes('元にしたシナリオ: '), '結合の見本は、業務ごとの塊と、元にしたシナリオの文を持つ');
   const one = html(dir);
   assert.ok(one.includes('data-stat="消化率"') && one.includes('TC-003'), '結果入りの見本から作った HTML である');
   assert.equal(run(dir).status, 0);

@@ -71,7 +71,12 @@ for (const [f, n] of [['すべて', total]].concat(RESULTS.map((r) => [r, counts
 const listPart = (html.match(/<table[^>]*data-sec="一覧"[\s\S]*?<\/table>/) || [''])[0];
 const hasScn = typeof doc.シナリオのファイル === 'string';
 const hasBiz = hasScn && cases.some((c) => c.業務);
-const wantCols = ['ID'].concat(hasBiz ? ['業務'] : [], hasScn ? ['シナリオ'] : [], ['確かめること', '結果', '実施日', '実施者']);
+// 結合と総合で、テストケースが欄 テストの種類 を持つ JSON は、列「種類」を持つ。結合は列「実施方法」、総合は列名「確かめる業務の結果」と、シナリオの JSON が条件を持つときの列「条件の組み合わせ」を持つ
+const hasType = stage !== '単体' && (doc.テストケース || []).some((c) => c.テストの種類);
+const hasMethod = hasType && stage === '結合' && (doc.テストケース || []).some((c) => c.実施方法);
+let hasCond = false;
+if (hasType && stage === '総合' && doc.シナリオのファイル) { try { const S0 = JSON.parse(fs.readFileSync(path.join(path.dirname(path.resolve(jsonPath)), doc.シナリオのファイル), 'utf8')); hasCond = (S0.シナリオ || []).some((x) => x.条件の文 || x.条件); } catch (e) { /* シナリオの JSON がないときは、条件の列を持たない */ } }
+const wantCols = ['ID'].concat(hasType ? ['種類'] : [], hasBiz ? ['業務'] : [], hasScn ? ['シナリオ'] : [], hasCond ? ['条件の組み合わせ'] : [], [hasType && stage === '総合' ? '確かめる業務の結果' : '確かめること'], hasMethod ? ['実施方法'] : [], ['結果', '実施日', '実施者']);
 const rowHtml = listPart.match(/<tr class="tc-row"[\s\S]*?<\/tr>/g) || [];
 // 業務を持つ JSON の一覧は、業務ごとの塊で並ぶ。塊の並びは HTML のとおりとし、塊の中は JSON の順とする
 const groupBizList = [...listPart.matchAll(/<tbody class="biz-group" data-biz="([^"]*)">/g)].map((m) => m[1].replace(/&amp;/g, '&'));
@@ -138,18 +143,29 @@ if (hasScn) {
   if (!options.length || options[0][0] !== '' || options[0][1] !== 'すべて') problems.push('選択: シナリオの選択の先頭が「すべて」でない');
   if (options.slice(1).map((o) => o[0]).sort().join(',') !== scnIds.slice().sort().join(',')) problems.push('選択: シナリオの選択の項目が、テストケースが持つシナリオの ID(' + scnIds.join('、') + ')と違う');
   for (const [v, label] of options.slice(1)) if (!label.startsWith(v)) problems.push('選択: 項目「' + label + '」が、ID「' + v + '」で始まらない');
-  const m = bandHtml.match(/テストベース: ([^(<]*)\(シナリオ (\d+) 件\)/);
-  if (!m || m[1] !== doc.シナリオのファイル) problems.push('帯: 上の帯に「テストベース: ' + doc.シナリオのファイル + '(シナリオ <件数> 件)」がない');
+  const m = bandHtml.match(/元にしたシナリオ: ([^(<]*)\(シナリオ (\d+) 件\)/);
+  if (!m || m[1] !== doc.シナリオのファイル) problems.push('帯: 上の帯に「元にしたシナリオ: ' + doc.シナリオのファイル + '(シナリオ <件数> 件)」がない');
   else {
     let want = scnIds.length;
     try { const S0 = JSON.parse(fs.readFileSync(path.join(path.dirname(path.resolve(jsonPath)), doc.シナリオのファイル), 'utf8')); if (Array.isArray(S0.シナリオ)) want = S0.シナリオ.length; } catch (e) { /* シナリオの JSON がないときは、テストケースが持つシナリオの数で比べる */ }
     if (+m[2] !== want) problems.push('帯: 上の帯のシナリオが ' + m[2] + ' 件で、' + want + ' 件でない');
   }
-  if (!bandHtml.includes('<a class="sb-link scn-link" href="シナリオ-' + stage + '.html">シナリオの HTML を開く</a>')) problems.push('リンク: 上の帯に、シナリオ-' + stage + '.html を開くリンク「シナリオの HTML を開く」がない');
+  if (/<a[ >]/.test(bandHtml)) problems.push('リンク: 上の帯に、ほかのファイルへのリンクがある(帯は字だけで出す)');
 } else {
   if (selectHtml || bizSelectHtml || /data-sec="業務ごとの件数"|biz-group|c-biz/.test(html)) problems.push('選択: シナリオのファイルを持たない JSON の HTML に、シナリオの選択がある');
-  if (bandHtml.includes('テストベース: ') || bandHtml.includes('シナリオの HTML を開く')) problems.push('帯: シナリオのファイルを持たない JSON の HTML の帯に、シナリオの文かリンクがある');
+  if (bandHtml.includes('元にしたシナリオ: ') || bandHtml.includes('シナリオの HTML を開く')) problems.push('帯: シナリオのファイルを持たない JSON の HTML の帯に、シナリオの文かリンクがある');
 }
+// テストの種類を持つ結合と総合の JSON だけ、欄「テストの種類」のカードと、種類の件数付きの切り替えと、今回の状態の種類ごとの表を持つ(持たない JSON は、この 3 つを持たない)
+const typeNames = [...new Set((doc.テストケース || []).map((c) => c.テストの種類).filter(Boolean))];
+const cardN = (html.match(/<button type="button" class="tcard"/g) || []).length;
+const pillN = (html.match(/<button type="button" class="tbtn"/g) || []).length;
+const typeTable = (html.match(/<table[^>]*data-sec="種類ごとの件数"[\s\S]*?<\/table>/) || [''])[0];
+if (hasType) {
+  if (cardN !== typeNames.length) problems.push('カード: 欄「テストの種類」のカードが ' + cardN + ' 枚で、種類の数 ' + typeNames.length + ' 個でない');
+  if (pillN !== typeNames.length + 1) problems.push('切り替え: 種類の切り替えが ' + pillN + ' 個で、すべてと種類 ' + typeNames.length + ' 個の合計 ' + (typeNames.length + 1) + ' 個でない');
+  if (!typeTable) problems.push('表: 今回の状態に、テストの種類ごとの件数と結果の表がない');
+  else for (const n of typeNames) { const cs = (doc.テストケース || []).filter((c) => c.テストの種類 === n); const want = '<td>' + n.replace(/&/g, '&amp;') + '</td><td class="num">' + cs.length + '</td>' + RESULTS.map((r) => '<td class="num">' + cs.filter((c) => c.結果.結果 === r).length + '</td>').join(''); if (!typeTable.includes('<tr>' + want + '</tr>')) problems.push('表: 種類ごとの表の「' + n + '」の行が、JSON から求めた件数と違う'); }
+} else if (cardN || pillN || typeTable || /class="tcards/.test(html)) problems.push('カード: テストの種類を持たない JSON の HTML に、種類のカードか切り替えか表がある');
 if (/class="sw[ "]|data-s="/.test(html)) problems.push('切り替え: サイドバーに、単体・結合・総合の切り替えがある');
 const frowN = (html.match(/<details class="frow"/g) || []).length;
 if (frowN !== S.テストベースへの指摘.length) problems.push('件数: 指摘が ' + frowN + ' 件で、JSON の ' + S.テストベースへの指摘.length + ' 件でない');
