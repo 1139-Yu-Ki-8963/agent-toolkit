@@ -354,10 +354,19 @@ goalsConf.goals.forEach((g) => {
   if (!g.target) errors.push(`目的.json の目的「${g.name}」が、対象 target を持っていません。`);
   else if (!targetNames.has(g.target)) errors.push(`目的.json の目的「${g.name}」の対象「${g.target}」が、targets にありません。`);
 });
+// サブカテゴリー(stages): 対象の中の目的を、サブカテゴリーの順(基礎を整える、単発で使う、ハーネスの設計と設定)に並べて、小見出しを出す
+const stageList = goalsConf.stages || [];
+if (!stageList.length) errors.push("目的.json が、サブカテゴリーの一覧 stages を持っていません。");
+goalsConf.goals.forEach((g) => {
+  if (!g.stage) errors.push(`目的.json の目的「${g.name}」が、サブカテゴリー stage を持っていません。`);
+  else if (!stageList.some((s) => s.name === g.stage)) errors.push(`目的.json の目的「${g.name}」のサブカテゴリー「${g.stage}」が、stages にありません。`);
+});
+const stageRank = (g) => Math.max(0, stageList.findIndex((s) => s.name === g.stage));
+const stageLine = (g) => (stageList.find((s) => s.name === g.stage) || {}).line || "";
 const allGoals = goalsConf.goals;
 // 自作でない物(本体、公式、外部製)は、payload にスキルのフォルダがないので、物.json の項目を、目的の流れの 1 歩として置ける
 const officialItem = (id) => T.items.find((x) => x.id === id && x.src !== "自作");
-const pageDomains = (goalsConf.targets || []).map((t) => ({ name: t.name, line: t.line, group: t.group, goals: allGoals.filter((g) => g.target === t.name).map((g) => {
+const pageDomains = (goalsConf.targets || []).map((t) => ({ name: t.name, line: t.line, group: t.group, goals: allGoals.filter((g) => g.target === t.name).sort((a, b) => stageRank(a) - stageRank(b)).map((g) => {
   const items = g.flow.map((x) => typeof x === "string" ? { s: x, only: "" } : x.human ? { human: x.human, changes: x.changes || [], only: x.only || "" } : { s: x.s, only: x.only || "" });
   let n = 0;
   items.forEach((it) => { if (it.s) { it.num = String(++n); if (!skillInfo[it.s] && !officialItem(it.s)) errors.push(`目的.json の目的「${g.name}」のスキル ${it.s} が、skill-catalog.json の folders にも、物.json の自作でない物にもありません。`); } });
@@ -413,7 +422,7 @@ const pageDomains = (goalsConf.targets || []).map((t) => ({ name: t.name, line: 
   (g.finals || []).filter((n) => !skillOuts.some((o) => o[1] === n)).forEach((n) => errors.push(`目的.json の ${g.name} の finals の「${n}」は、流れのスキルの出力にありません。`));
   const lastStep = [...steps].reverse().find((s) => s.s);
   const finals = g.finals ? g.finals.map((n) => skillOuts.find((o) => o[1] === n)).filter(Boolean) : lastStep ? lastStep.outs : [];
-  return { name: g.name, line: g.line, after, steps, finals, rules, rulesNote: "この目的の作業で守る規約です。" };
+  return { name: g.name, line: g.line, stage: g.stage || "", stageLine: stageLine(g), after, steps, finals, rules, rulesNote: "この目的の作業で守る規約です。" };
 }) })).filter((d) => d.goals.length);
 folders.filter((f) => !goalsConf.excludeFolders.includes(f.dir)).forEach((f) => {
   f.skills.filter((s) => !shownSkills.has(s.name)).forEach((s) => errors.push(`スキル ${s.name}(${f.dir})が、目的.json のどの目的にもありません。`));
@@ -548,6 +557,9 @@ h2{margin:0;font-size:20px;line-height:1.4}
 .lg-grp{display:flex;flex-direction:column;gap:12px}
 .lg-ch{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:0 0 6px;font-size:22px;line-height:1.5}
 .lg-ch span{font-size:14px;font-weight:400;color:var(--sub)}
+.lg-st{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin:18px 0 8px;padding-left:12px;border-left:4px solid #1B2A41;font-size:15px;line-height:1.6;color:var(--ink)}
+.lg-st span{font-size:13px;font-weight:400;color:var(--sub)}
+.lg-grp>.lg-st:first-of-type{margin-top:8px}
 .lg-item{background:#E9EDF4;border-radius:18px}
 .lg-item.on{background:#DCE6FA}
 .lg-row{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;width:100%;box-sizing:border-box;padding:24px 28px;color:var(--ink);border-radius:18px;cursor:pointer;user-select:text;-webkit-user-select:text}
@@ -1050,8 +1062,10 @@ function renderGoals(focusT) {
     if (!rows.length) return;
     shownN += rows.length;
     var grp = el("section", "lg-grp"), ch = el("h2", "lg-ch"); ch.appendChild(document.createTextNode(d.name)); ch.appendChild(el("span", null, d.line)); grp.appendChild(ch);
+    var lastStage = null;
     rows.forEach(function (gi) {
       var g = d.goals[gi], on = !!sel && sel[0] === di && sel[1] === gi, item = el("div", "lg-item" + (on ? " on" : ""));
+      if (g.stage && g.stage !== lastStage) { lastStage = g.stage; var sh = el("h3", "lg-st", g.stage); if (g.stageLine) sh.appendChild(el("span", null, g.stageLine)); grp.appendChild(sh); }
       var row = el("div", "lg-row"), b = el("button", "lg-end"), tx = el("span", "lg-tx"), nm = el("span", "lg-nm"), s = g.steps.filter(function (x) { return !x.human; }).length;
       var cnt = [s ? "スキル " + s : "", g.rules.length ? "規約 " + g.rules.length : ""].filter(Boolean).join("・");
       // 流れに、出どころが公式の物(公式のプラグイン)を持つ目的には、公式の印を付ける

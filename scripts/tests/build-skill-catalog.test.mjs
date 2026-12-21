@@ -237,3 +237,10 @@ test("置き場所の型が 4 つのどれでもないときと、入力の項�
   assert.match(r.out, /型「記載なし」が、聞く、既存を直す、決まった場所、聞かない のどれでもありません/);
   assert.match(r.out, /型「聞く」が、入力の項目 item を持っていません/);
 });
+
+test("サブカテゴリー stage を持たない目的と、stages にないサブカテゴリーを止める", () => {
+  const r = checkWith((j) => { delete goalsOf(j)[0].stage; goalsOf(j)[1].stage = "ない段階"; }, "目的.json");
+  assert.equal(r.code, 1);
+  assert.match(r.out, /が、サブカテゴリー stage を持っていません/);
+  assert.match(r.out, /サブカテゴリー「ない段階」が、stages にありません/);
+});
