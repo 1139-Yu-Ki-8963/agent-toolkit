@@ -185,6 +185,7 @@ function scenarioInfo(J, dir) {
   const bizOrder = [];
   const cond = {};
   const prev = {};
+  const result = {};
   let total = null;
   try {
     const S = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
@@ -195,6 +196,7 @@ function scenarioInfo(J, dir) {
         if (typeof x.名前 === 'string') names[x.ID] = stripDirs(x.名前);
         const ct = x.条件の文 || (Array.isArray(x.条件) ? x.条件.map(c => c.値).join('・') : '');
         if (ct) cond[x.ID] = stripDirs(ct);
+        if (typeof x.業務の結果 === 'string' && x.業務の結果 !== '') result[x.ID] = stripDirs(x.業務の結果);
         if (Array.isArray(x.前のシナリオ) && x.前のシナリオ.length) prev[x.ID] = x.前のシナリオ.slice();
         if (typeof x.業務 === 'string' && x.業務 !== '') { bizOf[x.ID] = x.業務; if (!bizOrder.includes(x.業務)) bizOrder.push(x.業務); }
       });
@@ -206,7 +208,7 @@ function scenarioInfo(J, dir) {
   ids.sort((a, b) => parseInt(a.slice(3), 10) - parseInt(b.slice(3), 10));
   if (total === null) total = ids.length;
   const hasBiz = J.テストケース.some(c => c.業務);
-  return { file, html: 'シナリオ-' + J.工程 + '.html', total, names, cond, prev, ids, bizOf, bizOrder: hasBiz ? bizOrder : [], hasBiz };
+  return { file, html: 'シナリオ-' + J.工程 + '.html', total, names, cond, prev, result, ids, bizOf, bizOrder: hasBiz ? bizOrder : [], hasBiz };
 }
 function toDoc(J, file, dir) {
   const S = J.工程, N = J.節;
@@ -363,7 +365,9 @@ function listHtml(S, cases, scn, tx) {
   const typeOf = c => (tx ? tx.list.find(x => x.name === c.type) : null);
   const typeCell = c => { const x = typeOf(c); return x ? '<span class="tpill"><span class="ticon ti-' + x.idx + '">' + esc(x.mark) + '</span> ' + esc(x.short) + '</span>' : DASH; };
   const condCell = c => (scn && scn.cond[c.scenario]) ? esc(scn.cond[c.scenario]) : DASH;
-  const checkCell = c => esc(c.check) + (tx && S === '総合' && scn && scn.prev[c.scenario] ? ' <span class="prevsc">(前のシナリオ: ' + scn.prev[c.scenario].map(esc).join('、') + ')</span>' : '');
+  // 総合で、すべてのテストケースのシナリオが業務の結果を持つときだけ、列の名前を「確かめる業務の結果」にし、シナリオの業務の結果を出す。ほかは、列の名前を「確かめること」にし、テストケースの確かめることを出す
+  const resCol = !!(tx && S === '総合' && scn && cases.length && cases.every(c => scn.result[c.scenario]));
+  const checkCell = c => (resCol ? esc(scn.result[c.scenario]) : esc(c.check)) + (tx && S === '総合' && scn && scn.prev[c.scenario] ? ' <span class="prevsc">(前のシナリオ: ' + scn.prev[c.scenario].map(esc).join('、') + ')</span>' : '');
   // 列の定義。1 列が、見出し、1 行のセルを作る関数、セルの class を持つ。欄がないときは、その列を出さない
   const cols = [
     { h: 'ID', c: c => '<a class="mono" href="#' + esc(tcId(S, c.id)) + '">' + esc(c.id) + '</a>', cls: 'nw' },
@@ -371,7 +375,7 @@ function listHtml(S, cases, scn, tx) {
     ...(biz ? [{ h: '業務', c: c => esc(c.biz), cls: 'nw c-biz' }] : []),
     ...(scn ? [{ h: 'シナリオ', c: c => esc(c.scenario), cls: 'nw c-scn mono' }] : []),
     ...(tx && tx.cond ? [{ h: '条件の組み合わせ', c: condCell, cls: 'c-cond' }] : []),
-    { h: tx && S === '総合' ? '確かめる業務の結果' : '確かめること', c: checkCell, cls: 'ck' },
+    { h: resCol ? '確かめる業務の結果' : '確かめること', c: checkCell, cls: 'ck' },
     ...(tx && tx.method ? [{ h: '実施方法', c: c => (c.method ? esc(c.method) : DASH), cls: 'nw c-method' }] : []),
     { h: '結果', c: pill, cls: 'nw c-res' },
     { h: '実施日', c: c => esc(c.date), cls: 'nw c-date' },
@@ -384,7 +388,7 @@ function listHtml(S, cases, scn, tx) {
     : '<tbody>' + cases.map(row).join('') + '</tbody>';
   return typePills + picks + '<div class="filters" role="group" aria-label="結果で絞り込む">' + buttons + '</div>'
     + '<p class="sub">表示 <b class="shown">' + cases.length + '</b> 件(全 ' + cases.length + ' 件)</p>'
-    + '<div class="scroll tlist"><table class="mx tcl" data-sec="一覧"><thead><tr>' + cols.map(x => '<th>' + x.h + '</th>').join('') + '</tr></thead>' + body + '</table></div>'
+    + '<div class="scroll tlist"><table class="mx tcl' + (S === '単体' ? '' : ' tfit') + '" data-sec="一覧"><thead><tr>' + cols.map(x => '<th>' + x.h + '</th>').join('') + '</tr></thead>' + body + '</table></div>'
     + '<p class="sub none-row"' + (cases.length ? ' hidden' : '') + '>この結果のテストケースはありません</p>';
 }
 
@@ -467,7 +471,7 @@ function renderStage(doc, bases, store) {
   if (tx && tx.cond && !(doc.scn && Object.keys(doc.scn.cond).length)) tx.cond = false;
   const sv = STAGE_VIEW[S];
   const RESN = ['合格', '不合格', '保留', '実行前'];
-  const typeCards = tx ? '<div class="sec so-card tcards-sec" data-scope="types"><div class="cards-head"><h2>テストの種類</h2><span class="sub">' + esc(S) + 'テスト計画書の ' + tx.list.length + ' つのテストごとに、件数と進み具合を出す。押すと、その種類だけに絞る。</span></div><div class="tcards" data-so-keep>'
+  const typeCards = tx ? '<div class="sec so-card tcards-sec" data-scope="types"><div class="cards-head"><h2>テストの種類</h2><span class="sub">' + tx.list.length + ' つのテストの種類ごとに、件数と進み具合を出す。押すと、その種類だけに絞る。</span></div><div class="tcards" data-so-keep>'
     + tx.list.map(x => '<button type="button" class="tcard" data-t="' + esc(x.name) + '" aria-pressed="false"><span class="tc-head"><span class="ticon ti-' + x.idx + '">' + esc(x.mark) + '</span><b class="tc-name">' + esc(x.name) + '</b></span>'
       + (x.sentence ? '<span class="tc-sent">' + esc(x.sentence) + '</span>' : '')
       + '<span class="tc-foot"><span class="tc-n">' + x.count + ' <small>件</small></span>' + (x.methods.length ? '<span class="mpill">' + esc(x.methods.join('・')) + '</span>' : '') + '</span>'
@@ -889,11 +893,13 @@ details.fgroup{border-top:1px solid var(--so-line-row)}details.fgroup>summary{pa
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--stg-join:#8fb3ec;--stg-join-fill:#2f5fb8;--stg-all:#7fd49a;--stg-all-fill:#1f7a45}}
 :root[data-theme="dark"]{--stg-join:#8fb3ec;--stg-join-fill:#2f5fb8;--stg-all:#7fd49a;--stg-all-fill:#1f7a45}
 .scopebar[data-stg="join"]{--stg:var(--stg-join);--stg-fill:var(--stg-join-fill)}.scopebar[data-stg="all"]{--stg:var(--stg-all);--stg-fill:var(--stg-all-fill)}
-.scopebar[data-stg]{border-left:4px solid var(--stg)}.scopebar{padding-right:calc(var(--so-space-lg) + 56px)}
+.scopebar[data-stg]{border-left:4px solid var(--stg)}.so-theme-toggle{position:absolute;top:var(--so-space-md);right:var(--so-space-md)}
+@media (min-width:761px){.page{padding-top:calc(var(--so-space-md) * 2 + 44px)}}
 .stg-pill{background:var(--stg-fill,var(--so-th));border-color:var(--stg-fill,var(--so-line));color:#fff}
 .sb-view{flex:1 1 100%;font-size:var(--so-text-menu);overflow-wrap:anywhere}
 @media (max-width:1100px){.kpis.sum{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media (max-width:760px){.layout{display:block}.side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--so-line);padding:var(--so-space-md) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.tocbtn{display:block;width:100%;min-height:44px;padding:0 var(--so-space-xl);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-surface);color:var(--so-fg);font-size:var(--so-text-body)}.side:not(.open) .sidebody{display:none}.side.open .sidebody{margin-top:var(--so-space-sm)}.page{padding:var(--so-space-lg) max(var(--so-space-lg),env(safe-area-inset-right,0px)) var(--so-space-3xl) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.kpis,.kpis.sum,.grid2{grid-template-columns:repeat(2,minmax(0,1fr))}.scope-fields{grid-template-columns:minmax(0,1fr)}.rec>div{grid-template-columns:minmax(0,1fr);gap:var(--so-space-2xs)}.fhead{display:none}details.frow>summary{grid-template-columns:5.5em minmax(0,1fr)}.fprob{grid-column:1/-1}.fplace,.fask{display:none}.mbody{--mpx:var(--so-space-lg);--mk:3.75rem}.mmeta{display:flex;flex-wrap:wrap}.kv colgroup{display:none}.kv,.kv>tbody,.kv>tbody>tr,.kv>tbody>tr>th,.kv>tbody>tr>td{display:block;width:auto}.kv>tbody>tr>th{border-bottom:0;padding-bottom:var(--so-space-2xs)}}
+@media (min-width:1280px){.tcl.tfit td,.tcl.tfit th{min-width:0;padding-left:var(--so-space-sm);padding-right:var(--so-space-sm)}.tcl.tfit td.ck{min-width:9em}.tcl.tfit td.c-cond{min-width:7em}.tcl.tfit td.c-type{min-width:7.5em}.tcl.tfit td.c-type,.tcl.tfit td.c-type *,.tcl.tfit td.c-method,.tcl.tfit td.c-tester{white-space:normal}.tcl.tfit .tpill{white-space:normal}}
+@media (max-width:760px){.layout{padding-top:calc(var(--so-space-md) * 2 + 44px)}.layout{display:block}.side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--so-line);padding:var(--so-space-md) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.tocbtn{display:block;width:100%;min-height:44px;padding:0 var(--so-space-xl);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-surface);color:var(--so-fg);font-size:var(--so-text-body)}.side:not(.open) .sidebody{display:none}.side.open .sidebody{margin-top:var(--so-space-sm)}.page{padding:var(--so-space-lg) max(var(--so-space-lg),env(safe-area-inset-right,0px)) var(--so-space-3xl) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.kpis,.kpis.sum,.grid2{grid-template-columns:repeat(2,minmax(0,1fr))}.scope-fields{grid-template-columns:minmax(0,1fr)}.rec>div{grid-template-columns:minmax(0,1fr);gap:var(--so-space-2xs)}.fhead{display:none}details.frow>summary{grid-template-columns:5.5em minmax(0,1fr)}.fprob{grid-column:1/-1}.fplace,.fask{display:none}.mbody{--mpx:var(--so-space-lg);--mk:3.75rem}.mmeta{display:flex;flex-wrap:wrap}.kv colgroup{display:none}.kv,.kv>tbody,.kv>tbody>tr,.kv>tbody>tr>th,.kv>tbody>tr>td{display:block;width:auto}.kv>tbody>tr>th{border-bottom:0;padding-bottom:var(--so-space-2xs)}}
 `;
 const STYLE = SO_CSS + '\n' + CSS_BODY;
 const CSS_EXTRA = '';

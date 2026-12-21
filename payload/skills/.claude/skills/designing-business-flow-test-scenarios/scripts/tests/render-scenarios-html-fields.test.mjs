@@ -33,14 +33,18 @@ test('結合(新しい欄あり): 帯は濃い青の線と印と観点の 1 行�
 test('結合(新しい欄あり): 欄「シナリオの区分」の 2 枚のカードが、件数と 1 文と覆い具合(✓と無し)を持ち、切り替えが件数付きである', { skip: AJV_SKIP }, () => {
   const html = make(newJson('結合'), 'join');
   assert.equal((html.match(/<button type="button" class="kcard"/g) || []).length, 2);
-  for (const s of ['承認の順✓', '差戻し✓', '引戻し 無し', '取止め 無し', '否認✓', '倉庫のシステム✓', '会計のシステム 無し', '夜間の請求バッチ✓']) assert.ok(html.includes(s), s);
+  for (const s of ['承認の順✓', '差戻し✓', '引戻し 無し', '取止め✓', '否認 無し', '倉庫のシステム✓', '会計のシステム 無し']) assert.ok(html.includes(s), s);
   assert.ok(html.includes('WF の経路 1 本か画面遷移 1 本。申請から最終承認の完了まで。確かめるのは、画面遷移と DB の更新内容'));
-  for (const s of ['すべて 5', '内部結合 3', '外部結合 2']) assert.ok(html.includes('>' + s + '</button>'), s);
+  for (const s of ['すべて 5', '内部結合 4', '外部結合 1']) assert.ok(html.includes('>' + s + '</button>'), s);
   assert.ok(html.indexOf('class="kcards"') < html.indexOf('class="kpills"'), '区分の欄が、一覧の上にある');
   assert.equal(head(html), ',ID,区分,どこから → どこへ,受け渡すデータ,渡った先で確かめる登録・表示,出典,仮,');
   assert.ok(html.includes('class="srcpill sp-dd">詳細設計</span>'));
   assert.ok(html.includes('<dt>始点</dt>') && html.includes('<dt>終点</dt>') && html.includes('<dt>確かめること</dt>'));
-  assert.ok(html.includes('受注 </b><span class="gcount">内部結合 3・外部結合 2') || html.includes('内部結合 3・外部結合 2'), '業務の塊の頭に、区分ごとの件数がある');
+  assert.ok(html.includes('<span class="gcount">内部結合 4・外部結合 1</span>'), '業務の塊の頭に、区分ごとの件数がある');
+  // 列「どこから → どこへ」は、流れの最初の段と最後の段の名前。シナリオ文は、開いた行の一番上に出す
+  assert.ok(html.includes('<td>受注登録の画面 → 受注登録 API</td>') && html.includes('<td>承認の画面 → 倉庫システムへの出荷指示メール</td>'));
+  assert.ok(html.includes('<p class="scn-sentence">承認の画面で上長が差し戻すと、受注の内容と差戻しの理由が営業担当の案件一覧に渡り、受注の状態が差戻しになる</p>'));
+  assert.ok(html.indexOf('class="scn-sentence"') < html.indexOf('class="fc-grid fc-grid3"'), 'シナリオ文が、始点の上にある');
 });
 
 test('総合(新しい欄あり): 帯は濃い緑、業務の結果と条件の欄は、基準と違う条件の値を太字にし、一覧は新しい列と業務の連なりを持つ', { skip: AJV_SKIP }, () => {
@@ -48,11 +52,11 @@ test('総合(新しい欄あり): 帯は濃い緑、業務の結果と条件の�
   assert.ok(bandOf(html).includes('data-stg="all"') && bandOf(html).includes('このシナリオで見ること:</b> 業務の結果が、要件どおりになるか(請求、返金、状態、相手に届くもの)'));
   assert.ok(html.includes('受注の業務の結果と、結果を左右する条件') && html.includes('条件の組み合わせ 1 つが、シナリオ 1 件'));
   const cond = html.match(/<table class="mx cond">[\s\S]*?<\/table>/)[0];
-  assert.ok(cond.includes('<b>後</b>') && cond.includes('<b>無い</b>') && cond.includes('<b>する</b>'));
-  assert.ok(!cond.includes('<b>前</b>'), '多数の値は太字にしない');
+  assert.ok(cond.includes('<b>差戻し</b>') && cond.includes('<b>判断前</b>') && cond.includes('<b>承認待ち</b>'));
+  assert.ok(!cond.includes('<b>承認</b>') && !cond.includes('<b>取り消さない</b>'), '多数の値は太字にしない');
   assert.equal(head(html), ',ID,誰が,どんな状態で(条件),何をして,確かめる業務の結果,業務の連なり,出典,');
-  assert.ok(html.includes('前: <a class="mono" href="#sc-001">SC-001</a>') && html.includes('次: <a class="mono" href="#sc-004">SC-004</a>'));
-  assert.ok(html.includes('class="chain"') && html.includes('SC-001</span> 受注登録から出荷まで'));
+  assert.ok(html.includes('前: <a class="mono" href="#sc-001">SC-001</a>') && html.includes('次: <a class="mono" href="#sc-005">SC-005</a>'));
+  assert.ok(html.includes('class="chain"') && html.includes('SC-001</span> 受注登録から出荷まで') && html.includes('SC-005</span> 出荷のあとの取消の拒否'));
 });
 
 test('欄のない古い JSON: 区分の欄、条件の欄、新しい列、連なりを書かず、今の列で書くが、帯の色と観点の 1 行は書く', { skip: AJV_SKIP }, () => {

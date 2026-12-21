@@ -74,9 +74,9 @@ const hasBiz = hasScn && cases.some((c) => c.業務);
 // 結合と総合で、テストケースが欄 テストの種類 を持つ JSON は、列「種類」を持つ。結合は列「実施方法」、総合は列名「確かめる業務の結果」と、シナリオの JSON が条件を持つときの列「条件の組み合わせ」を持つ
 const hasType = stage !== '単体' && (doc.テストケース || []).some((c) => c.テストの種類);
 const hasMethod = hasType && stage === '結合' && (doc.テストケース || []).some((c) => c.実施方法);
-let hasCond = false;
-if (hasType && stage === '総合' && doc.シナリオのファイル) { try { const S0 = JSON.parse(fs.readFileSync(path.join(path.dirname(path.resolve(jsonPath)), doc.シナリオのファイル), 'utf8')); hasCond = (S0.シナリオ || []).some((x) => x.条件の文 || x.条件); } catch (e) { /* シナリオの JSON がないときは、条件の列を持たない */ } }
-const wantCols = ['ID'].concat(hasType ? ['種類'] : [], hasBiz ? ['業務'] : [], hasScn ? ['シナリオ'] : [], hasCond ? ['条件の組み合わせ'] : [], [hasType && stage === '総合' ? '確かめる業務の結果' : '確かめること'], hasMethod ? ['実施方法'] : [], ['結果', '実施日', '実施者']);
+let hasCond = false, hasResult = false;
+if (hasType && stage === '総合' && doc.シナリオのファイル) { try { const S0 = JSON.parse(fs.readFileSync(path.join(path.dirname(path.resolve(jsonPath)), doc.シナリオのファイル), 'utf8')); hasCond = (S0.シナリオ || []).some((x) => x.条件の文 || x.条件); hasResult = (doc.テストケース || []).length > 0 && (doc.テストケース || []).every((c) => (S0.シナリオ || []).some((x) => x.ID === c.シナリオ && x.業務の結果)); } catch (e) { /* シナリオの JSON がないときは、条件の列を持たず、列の名前は「確かめること」 */ } }
+const wantCols = ['ID'].concat(hasType ? ['種類'] : [], hasBiz ? ['業務'] : [], hasScn ? ['シナリオ'] : [], hasCond ? ['条件の組み合わせ'] : [], [hasResult ? '確かめる業務の結果' : '確かめること'], hasMethod ? ['実施方法'] : [], ['結果', '実施日', '実施者']);
 const rowHtml = listPart.match(/<tr class="tc-row"[\s\S]*?<\/tr>/g) || [];
 // 業務を持つ JSON の一覧は、業務ごとの塊で並ぶ。塊の並びは HTML のとおりとし、塊の中は JSON の順とする
 const groupBizList = [...listPart.matchAll(/<tbody class="biz-group" data-biz="([^"]*)">/g)].map((m) => m[1].replace(/&amp;/g, '&'));

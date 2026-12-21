@@ -148,11 +148,13 @@ function page(J, S, N, st, scs, name) {
   const tmpCell = (x) => x.仮の番号.length ? x.仮の番号.map((n) => '<span class="tmp">仮-' + n + '</span>').join(' ') : DASH;
   const chainCell = (x) => { const p = x.前のシナリオ || [], n = x.次のシナリオ || []; return p.length || n.length ? (p.length ? '<div>前: ' + p.map(scLink).join('、') + '</div>' : '') + (n.length ? '<div>次: ' + n.map(scLink).join('、') + '</div>' : '') : 'なし'; };
   const condText = (x) => x.条件の文 || (x.条件 || []).map((c) => c.値).join('・');
+  // 結合の列「どこから → どこへ」は、流れの最初の段の名前と最後の段の名前(段が 1 つのときは、その段の名前だけ)
+  const fromTo = (x) => { const a = x.流れ[0].名前, b = x.流れ[x.流れ.length - 1].名前; return x.流れ.length > 1 ? rich(a) + ' → ' + rich(b) : rich(a); };
   let layout = null;
   if (joinList) {
     layout = { cls: 'scn-join', cols: [{ h: 'ID', c: (x) => esc(x.ID), cls: 'nw mono' }]
       .concat(hasK ? [{ h: '区分', c: kPill, cls: 'nw' }] : [])
-      .concat([{ h: hasMain ? 'どこから → どこへ' : '名前', c: (x) => rich(x.シナリオ文 || x.名前) }])
+      .concat([{ h: 'どこから → どこへ', c: fromTo }])
       .concat(scs.some((x) => x.受け渡すデータ) ? [{ h: '受け渡すデータ', c: (x) => (x.受け渡すデータ ? rich(x.受け渡すデータ) : DASH), cls: 'c-opt' }] : [])
       .concat([{ h: '渡った先で確かめる登録・表示', c: (x) => rich(x.期待する業務の結果), cls: 'c-opt' }])
       .concat(hasSrc ? [{ h: '出典', c: srcPill, cls: 'nw c-opt' }] : [])
@@ -168,7 +170,7 @@ function page(J, S, N, st, scs, name) {
     + layout.cols.map((c) => '<td' + (c.cls ? ' class="' + c.cls + '"' : '') + '>' + c.c(x) + '</td>').join('') + '</tr>';
   const stepList = (x) => '<ol class="steps2">' + x.流れ.map((f, i) => '<li><span class="stn">' + (i + 1) + '</span><span class="pill">' + esc(f.種類) + '</span><span class="stx">' + rich(f.名前) + '<span class="who">(' + esc(stripDirs(f.担い手)) + ')</span></span><span class="src">' + esc(srcText(f.出典)) + '</span></li>').join('') + '</ol>';
   const layoutFlow = (x) => joinList
-    ? '<tr class="scn-flow" id="flow-' + esc(x.ID) + '" hidden><td colspan="' + layout.cols.length + '"><div class="flowcard"><div class="fc-grid fc-grid3"><dl><dt>始点</dt><dd>' + rich(x.始まりの状態) + '</dd></dl><dl><dt>終点</dt><dd>' + rich(x.流れ[x.流れ.length - 1].名前) + '</dd></dl><dl><dt>確かめること</dt><dd>' + rich(x.期待する業務の結果) + '</dd></dl></div>' + stepList(x) + '</div></td></tr>'
+    ? '<tr class="scn-flow" id="flow-' + esc(x.ID) + '" hidden><td colspan="' + layout.cols.length + '"><div class="flowcard">' + (x.シナリオ文 ? '<p class="scn-sentence">' + rich(x.シナリオ文) + '</p>' : '') + '<div class="fc-grid fc-grid3"><dl><dt>始点</dt><dd>' + rich(x.始まりの状態) + '</dd></dl><dl><dt>終点</dt><dd>' + rich(x.流れ[x.流れ.length - 1].名前) + '</dd></dl><dl><dt>確かめること</dt><dd>' + rich(x.期待する業務の結果) + '</dd></dl></div>' + stepList(x) + '</div></td></tr>'
     : flowCard(x).replace('colspan="6"', 'colspan="' + layout.cols.length + '"');
 
   // ---------- 結合: シナリオの区分の欄 ----------
@@ -339,7 +341,9 @@ details.frow:target{outline:2px solid var(--so-accent)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--stg-join:#8fb3ec;--stg-join-fill:#2f5fb8;--stg-all:#7fd49a;--stg-all-fill:#1f7a45;--ti-in:#4a79d0;--ti-out:#b07a2c}}
 :root[data-theme="dark"]{--stg-join:#8fb3ec;--stg-join-fill:#2f5fb8;--stg-all:#7fd49a;--stg-all-fill:#1f7a45;--ti-in:#4a79d0;--ti-out:#b07a2c}
 .scopebar[data-stg="join"]{--stg:var(--stg-join);--stg-fill:var(--stg-join-fill)}.scopebar[data-stg="all"]{--stg:var(--stg-all);--stg-fill:var(--stg-all-fill)}
-.scopebar[data-stg]{border-left:4px solid var(--stg)}.scopebar{padding-right:calc(var(--so-space-lg) + 56px)}
+.scopebar[data-stg]{border-left:4px solid var(--stg)}.so-theme-toggle{position:absolute;top:var(--so-space-md);right:var(--so-space-md)}
+.scn-sentence{margin:0;font-size:var(--so-text-body);overflow-wrap:anywhere}
+@media (min-width:761px){.page{padding-top:calc(var(--so-space-md) * 2 + 44px)}}
 .stg-pill{background:var(--stg-fill,var(--so-th));border-color:var(--stg-fill,var(--so-line));color:#fff}
 .sb-view{flex:1 1 100%;font-size:var(--so-text-menu);overflow-wrap:anywhere}
 .ticon{display:inline-flex;align-items:center;justify-content:center;width:1.7em;height:1.7em;border-radius:var(--so-radius-sm);color:#fff;font-size:var(--so-text-caption);font-weight:var(--so-weight-h1);flex:none}.ti-in{background:var(--ti-in)}.ti-out{background:var(--ti-out)}
@@ -359,7 +363,7 @@ details.frow:target{outline:2px solid var(--so-accent)}
 .fc-grid3{grid-template-columns:repeat(3,minmax(0,1fr))}
 details.grp{margin-top:0;border-top:0;padding:0;font-size:var(--so-text-body);font-weight:var(--so-weight-body);letter-spacing:normal;color:var(--so-fg)}
 @media (max-width:1100px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:760px){.kcards,.fc-grid3{grid-template-columns:minmax(0,1fr)}.mx.scn2 .c-opt{display:none}.mx.scn2 th,.mx.scn2 td{padding:var(--so-space-sm) var(--so-space-xs)}.mx.scn2 td{min-width:0}details.dgrp>details.bgrp{margin-left:0}.mx.scn thead th{white-space:nowrap}.mx.scn th,.mx.scn td{padding:var(--so-space-sm) var(--so-space-xs)}.fl{width:100%}.fsel{flex:1;min-width:0}.layout{display:block}.side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--so-line);padding:var(--so-space-md) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.tocbtn{display:block;width:100%;min-height:44px;padding:0 var(--so-space-xl);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-surface);color:var(--so-fg);font-size:var(--so-text-body)}.side:not(.open) .sidebody{display:none}.side.open .sidebody{margin-top:var(--so-space-sm)}.page{padding:var(--so-space-lg) max(var(--so-space-lg),env(safe-area-inset-right,0px)) var(--so-space-3xl) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.scope-fields,.fc-grid{grid-template-columns:minmax(0,1fr)}.rec>div{grid-template-columns:minmax(0,1fr);gap:var(--so-space-2xs)}.fhead{display:none}details.frow>summary{grid-template-columns:5.5em minmax(0,1fr)}.fprob{grid-column:1/-1}.fplace,.fask{display:none}.flowcard{padding:var(--so-space-md)}.steps2 li{grid-template-columns:2em auto minmax(0,1fr)}.steps2 .src{grid-column:2/-1;text-align:left}.sb-next{margin-left:0}.mx.scn th:nth-child(4),.mx.scn td:nth-child(4),.mx.scn th:nth-child(5),.mx.scn td:nth-child(5){display:none}.mx.scn td{min-width:0}}
+@media (max-width:760px){.layout{padding-top:calc(var(--so-space-md) * 2 + 44px)}.kcards,.fc-grid3{grid-template-columns:minmax(0,1fr)}.mx.scn2 .c-opt{display:none}.mx.scn2 th,.mx.scn2 td{padding:var(--so-space-sm) var(--so-space-xs)}.mx.scn2 td{min-width:0}details.dgrp>details.bgrp{margin-left:0}.mx.scn thead th{white-space:nowrap}.mx.scn th,.mx.scn td{padding:var(--so-space-sm) var(--so-space-xs)}.fl{width:100%}.fsel{flex:1;min-width:0}.layout{display:block}.side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--so-line);padding:var(--so-space-md) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.tocbtn{display:block;width:100%;min-height:44px;padding:0 var(--so-space-xl);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-surface);color:var(--so-fg);font-size:var(--so-text-body)}.side:not(.open) .sidebody{display:none}.side.open .sidebody{margin-top:var(--so-space-sm)}.page{padding:var(--so-space-lg) max(var(--so-space-lg),env(safe-area-inset-right,0px)) var(--so-space-3xl) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.scope-fields,.fc-grid{grid-template-columns:minmax(0,1fr)}.rec>div{grid-template-columns:minmax(0,1fr);gap:var(--so-space-2xs)}.fhead{display:none}details.frow>summary{grid-template-columns:5.5em minmax(0,1fr)}.fprob{grid-column:1/-1}.fplace,.fask{display:none}.flowcard{padding:var(--so-space-md)}.steps2 li{grid-template-columns:2em auto minmax(0,1fr)}.steps2 .src{grid-column:2/-1;text-align:left}.sb-next{margin-left:0}.mx.scn th:nth-child(4),.mx.scn td:nth-child(4),.mx.scn th:nth-child(5),.mx.scn td:nth-child(5){display:none}.mx.scn td{min-width:0}}
 `;
 const STYLE = SO_CSS + '\n' + CSS_BODY;
 

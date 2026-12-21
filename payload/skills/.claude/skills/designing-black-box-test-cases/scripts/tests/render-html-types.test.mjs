@@ -20,7 +20,7 @@ test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const make = (json, name) => { const out = path.join(tmp, name + '.html'); const r = spawnSync(process.execPath, [render, json, out, '--yes'], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return fs.readFileSync(out, 'utf8'); };
 const typed = (s) => path.join(here, '種類の見本', `テストケース-${s}.json`);
 const bandOf = (html) => html.match(/<div class="sec so-card scopebar"[\s\S]*?<\/div>/)[0];
-const head = (html) => (html.match(/<table class="mx tcl"[\s\S]*?<\/thead>/) || [''])[0].replace(/<[^>]+>/g, ',').replace(/,+/g, ',');
+const head = (html) => (html.match(/<table class="mx tcl[^"]*"[\s\S]*?<\/thead>/) || [''])[0].replace(/<[^>]+>/g, ',').replace(/,+/g, ',');
 const pressed = (html) => (html.match(/<button type="button" class="tbtn"[^>]*>[^<]*<\/button>/g) || []).map((b) => b.replace(/<[^>]+>/g, ''));
 
 test('結合: 帯と、欄「テストの種類」の 3 枚のカードと、件数付きの切り替えと、列「種類」「実施方法」と、種類ごとの表と、モーダルの行を書く', { skip: AJV_SKIP }, () => {
@@ -47,6 +47,18 @@ test('総合: 4 枚のカードと、列「条件の組み合わせ」「確か�
   assert.deepEqual(pressed(html), ['すべて 12', '業務シナリオ 4', '業務の連なり 3', '状態の移り変わり 3', '操作をしてよい人 2']);
   assert.equal(head(html), ',ID,種類,業務,シナリオ,条件の組み合わせ,確かめる業務の結果,結果,実施日,実施者,');
   assert.ok(html.includes('(前のシナリオ: SC-001)'));
+  // 列「確かめる業務の結果」は、シナリオの JSON の業務の結果を出す。カードの文に、計画書の名前を入れない
+  assert.ok(html.includes('<td class="ck">出荷され、当月の請求に載る</td>'));
+  assert.ok(html.includes('4 つのテストの種類ごとに、件数と進み具合を出す。押すと、その種類だけに絞る。') && !html.match(/<div class="sec so-card tcards-sec"[\s\S]*?<\/button><\/div><\/div>/)[0].includes('テスト計画書'));
+});
+
+test('総合: シナリオの JSON が同じフォルダにないときは、列の名前を「確かめること」にして、テストケースの確かめることを出し、列「条件の組み合わせ」を書かない', { skip: AJV_SKIP }, () => {
+  const dir = path.join(tmp, 'no-scn'); fs.mkdirSync(dir, { recursive: true });
+  fs.copyFileSync(typed('総合'), path.join(dir, 'テストケース-総合.json'));
+  const html = make(path.join(dir, 'テストケース-総合.json'), 'no-scn');
+  assert.equal(head(html), ',ID,種類,業務,シナリオ,確かめること,結果,実施日,実施者,');
+  assert.ok(html.includes('受注登録の画面で登録すると、受注登録 API に受注の内容が渡り、受注が作られる'));
+  assert.ok(!html.includes('出荷され、当月の請求に載る</td>'));
 });
 
 test('欄のない古い結合の JSON と単体の JSON: カード、切り替え、種類の列と表を書かず、今の列で書く', { skip: AJV_SKIP }, () => {
