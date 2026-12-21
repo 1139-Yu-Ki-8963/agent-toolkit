@@ -16,7 +16,7 @@ after(() => worlds.forEach((w) => w.cleanup()));
 const TWO_LINES = /^理由: [^\n]+\nユーザーが次にすること: [^\n]+\n$/;
 const mk = () => { const w = world('write-list-files'); worlds.push(w); return w; };
 
-test('最初の照合は、指摘の一覧.html だけを書き、書いた行を 1 行出し、指摘の一覧.md を書かない', { skip: AJV_SKIP }, () => {
+test('最初の突き合わせは、指摘の一覧.html だけを書き、書いた行を 1 行出し、指摘の一覧.md を書かない', { skip: AJV_SKIP }, () => {
   const w = mk();
   const r = round(w);
   assert.equal(checkAndWrite(w, r, [finding(w, 'Colors-01', 3)]).status, 0);

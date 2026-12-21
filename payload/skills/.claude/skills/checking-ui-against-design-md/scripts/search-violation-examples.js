@@ -61,7 +61,7 @@ function patternsOf(bad) {
   return out;
 }
 
-// ボタンの位置の決まりは、違反の例のコードを持たないことが多く、CSS の行だけではその指定がボタンを入れる要素に当たると分からない。大きな CSS で照合者が見落とさないように、位置を決める指定のうち、ボタンを持つ要素に当たる行を、使う場所と一緒に出す。
+// ボタンの位置の決まりは、違反の例のコードを持たないことが多く、CSS の行だけではその指定がボタンを入れる要素に当たると分からない。大きな CSS でレビュアーが見落とさないように、位置を決める指定のうち、ボタンを持つ要素に当たる行を、使う場所と一緒に出す。
 // 見た目のファイル(STYLE_FILE)は、設定の JSON の「スタイル」の拡張子のファイルとする。
 const PLACING = /(?<![\w-])(text-align|float|justify-content|justify-self|align-self|align-items|margin(?:-left|-right|-inline[\w-]*)?)\s*:\s*([^;{}]+)/gi;
 // 開きタグの属性。引用符、波括弧の式 {}、テンプレートの区切り(設定の JSON の「テンプレートの区切り」)の中の ">" (onClick={() => …} や <?php … ?> など)でタグが終わったとみなさないため、まとめて読む。
@@ -128,7 +128,7 @@ function elementAt(text, at, tag) {
   return text.slice(at, at + 2000);
 }
 
-// クラスか id を持つ要素のうち、中にボタンがある箇所を、ボタンの文字が違うものから 3 件まで返す。最初の 1 件だけだと、同じクラスを「戻る」と「登録」に使う共通の CSS で、「登録」の違反を照合者が見ないため。
+// クラスか id を持つ要素のうち、中にボタンがある箇所を、ボタンの文字が違うものから 3 件まで返す。最初の 1 件だけだと、同じクラスを「戻る」と「登録」に使う共通の CSS で、「登録」の違反をレビュアーが見ないため。
 // 画面のファイルの開きタグを、タグの名前、位置、属性の名前と値の組にする(ファイルごとに 1 回だけ読む)。
 const tagCache = new WeakMap();
 function openTags(screen) {
@@ -168,7 +168,7 @@ function isPlacementRule(rule) {
 }
 
 function buttonPlacementHits(rules, files) {
-  // 照合の束は、確かめる場所が「画面」の規則もコードの照合に渡すので、確かめる場所では絞らない。
+  // 突き合わせの束は、確かめる場所が「画面」の規則もコードの突き合わせに渡すので、確かめる場所では絞らない。
   const targets = rules.filter(isPlacementRule);
   if (targets.length === 0) return [];
   // コメントの中のボタンを拾わないため、HTML のコメントは、行の番号を保って改行だけにする。
@@ -218,7 +218,7 @@ function search(rules, files) {
       for (const t of targets) if (t.res.some((re) => re.test(text))) hits.push({ rule_id: t.id, file, line: i + 1, text: text.trim().slice(0, 200) });
     });
   }
-  // 照合する人が、挙げた行の 1 件ずつに答えを返すので、当たった行は、件数の上限を持たずにすべて返す。
+  // 突き合わせる人が、挙げた行の 1 件ずつに答えを返すので、当たった行は、件数の上限を持たずにすべて返す。
   return [...hits, ...buttonPlacementHits(rules, files)];
 }
 

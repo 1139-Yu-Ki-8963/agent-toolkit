@@ -35,7 +35,7 @@ export function compareInput(rec, file) {
   return file;
 }
 
-// 今の回の指摘に指紋が当たらなかった記録(candidates)のうち、場所がなくなっているものを返す。場所の決まらない記録(画面の場所)は、照合者が確かめるので、消さない。ファイルを持つ記録は、今回照合したファイルなら引用が今もあるかを見て、照合していないファイルなら、ファイルがあるかを見る
+// 今の回の指摘に指紋が当たらなかった記録(candidates)のうち、場所がなくなっているものを返す。場所の決まらない記録(画面の場所)は、レビュアーが確かめるので、消さない。ファイルを持つ記録は、今回突き合わせたファイルなら引用が今もあるかを見て、突き合わせていないファイルなら、ファイルがあるかを見る
 export function goneRecords(rec, candidates, { root, checked, readText = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } } }) {
   const candidate = new Set(candidates.map((c) => c.指紋));
   const out = [];

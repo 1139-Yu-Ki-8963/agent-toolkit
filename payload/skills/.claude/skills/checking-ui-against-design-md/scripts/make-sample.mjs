@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: テストの架空の入力(DESIGN.md、照合者 2 人の返り値)で、merge-findings.js、compare-findings.mjs、write-list-json.mjs、rank-options.js、write-recommendations.mjs、write-list-files.mjs、show-result.mjs を、本物の順に流し、指摘の一覧.json(SARIF 2.1.0)と指摘の一覧.html と調べ終わりの文の見本を書く(見本を作るコマンド)。同じ入力からは、いつも同じ中身を書く(一時フォルダのパスは、見本の中で /work/my-app と /work/ui-check-results/my-app/2026-12-04-1030 に置き換える)
+// 目的: テストの架空の入力(DESIGN.md、レビュアー 2 人の返り値)で、merge-findings.js、compare-findings.mjs、write-list-json.mjs、rank-options.js、write-recommendations.mjs、write-list-files.mjs、show-result.mjs を、本物の順に流し、指摘の一覧.json(SARIF 2.1.0)と指摘の一覧.html と調べ終わりの文の見本を書く(見本を作るコマンド)。同じ入力からは、いつも同じ中身を書く(一時フォルダのパスは、見本の中で /work/my-app と /work/ui-check-results/my-app/2026-12-04-1030 に置き換える)
 // 引数: "<見本のフォルダ>"
 // 読むもの: 同じフォルダのスクリプト
 // 書くもの: <見本のフォルダ>/指摘の一覧.json、<見本のフォルダ>/指摘の一覧.html、<見本のフォルダ>/調べ終わりの文.txt。環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行

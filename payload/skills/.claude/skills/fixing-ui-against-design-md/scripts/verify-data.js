@@ -80,7 +80,7 @@ function sarifQuotes(sarif, project) {
     const start = loc.region.startLine;
     const end = Number.isInteger(loc.region.endLine) ? loc.region.endLine : start;
     if (start > lines.length) { out.push(`${at}/region/startLine: ${uri} は ${lines.length} 行で、${start} 行がない。直し方: checking-ui-against-design-md で調べ直す`); return; }
-    if (!rangeHas(lines, start, end, loc.region.snippet.text)) out.push(`${at}/region/snippet/text: ${uri} の ${start} 行から ${end} 行に引用がない。直し方: ファイルが照合のあとに変わっている。checking-ui-against-design-md で調べ直す`);
+    if (!rangeHas(lines, start, end, loc.region.snippet.text)) out.push(`${at}/region/snippet/text: ${uri} の ${start} 行から ${end} 行に引用がない。直し方: ファイルが突き合わせのあとに変わっている。checking-ui-against-design-md で調べ直す`);
   });
   return out;
 }

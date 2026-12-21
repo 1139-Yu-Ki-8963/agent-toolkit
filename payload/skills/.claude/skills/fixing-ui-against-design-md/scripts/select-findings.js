@@ -15,7 +15,7 @@ const [jsonPath, replyPath, outPath] = process.argv.slice(2);
 // 読んだ配列を次の行で入れる
 let list;
 // 読めないか SARIF の指摘の一覧でない json を、返事の誤りの 1 と分けて、終了コード 2 で返す
-const bye = (why) => { console.error(`${why}: ${jsonPath}\n理由: ${jsonPath} を読めないか、指摘の一覧の形と違う。\nユーザーが次にすること: checking-ui-against-design-md で照合し、指摘の一覧のフォルダを確かめてから、もう一度依頼する。`); process.exit(2); };
+const bye = (why) => { console.error(`${why}: ${jsonPath}\n理由: ${jsonPath} を読めないか、指摘の一覧の形と違う。\nユーザーが次にすること: checking-ui-against-design-md で突き合わせ、指摘の一覧のフォルダを確かめてから、もう一度依頼する。`); process.exit(2); };
 let listBuf;
 try { listBuf = fs.readFileSync(jsonPath); } catch { bye("json を読めない"); }
 // SARIF の結果を、旧欄の指摘の配列にする
@@ -35,7 +35,7 @@ if (!selJson) {
   try { end = JSON.parse(fs.readFileSync(path.join(path.dirname(path.resolve(jsonPath)), "照合の記録", "確定した入力.json"), "utf8"))["終わり方"]; } catch { end = null; }
   if (end === "修正まで") { const html = path.join(path.dirname(path.resolve(jsonPath)), path.basename(jsonPath) === "指摘の一覧.json" ? "指摘の一覧.html" : "調べ直しの結果.html"); console.error(`理由: 終わり方が「修正まで」の一覧は、文の返事を受け付けない。\nユーザーが次にすること: ${html} の「直す指摘を選ぶ」で直す指摘を選び、「選んだ結果を保存」で、同じフォルダに 直す指摘の選択.json を保存してから、もう一度「直して」と頼む。`); process.exit(1); }
 }
-// 一覧の JSON の結果ごとの 勧める案(照合のスキルが決めてもらう指摘に書いた案の番号)を、番号から引く表に入れる
+// 一覧の JSON の結果ごとの 勧める案(突き合わせのスキルが決めてもらう指摘に書いた案の番号)を、番号から引く表に入れる
 const rec = {};
 for (const r of JSON.parse(listBuf.toString("utf8")).runs[0].results) if (Number.isInteger(r.properties.勧める案)) rec[r.properties.number] = r.properties.勧める案;
 // 番号が一覧にあるかと、重さと案の数を引くために、番号から指摘を引く表を作る

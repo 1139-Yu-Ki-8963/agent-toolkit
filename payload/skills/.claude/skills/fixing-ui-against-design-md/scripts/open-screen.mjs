@@ -120,7 +120,7 @@ export async function openScreen(opts) {
     }
     const jsonPath = path.join(outDir, `${name}.json`);
     fs.writeFileSync(jsonPath, `${JSON.stringify(result, null, 2)}\n`);
-    return { code: reason === null ? 0 : 1, result, jsonPath, photoPath, reason };
+    return { code: reason === null ? 0 : 1, result, jsonPath, photoPath, reason, 最後の見出し: raw.状態 ? (raw.状態.見出し ?? null) : null };
   } finally {
     fs.rmSync(testDir, { recursive: true, force: true });
     fs.rmSync(jobPath, { force: true });

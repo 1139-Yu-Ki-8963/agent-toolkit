@@ -19,7 +19,7 @@ const folder = path.resolve(argv[0]);
 try { fs.readdirSync(folder); } catch { stop(2, `${folder} を読めない。`, 'checking-ui-against-design-md の結果のフォルダを確かめてから、もう一度依頼する。'); }
 const target = findTarget(folder);
 let buf;
-try { buf = fs.readFileSync(target); } catch { stop(2, `直す対象の一覧 ${target} を読めない。`, 'checking-ui-against-design-md で照合し、指摘の一覧のフォルダを確かめてから、もう一度依頼する。'); }
+try { buf = fs.readFileSync(target); } catch { stop(2, `直す対象の一覧 ${target} を読めない。`, 'checking-ui-against-design-md で突き合わせ、指摘の一覧のフォルダを確かめてから、もう一度依頼する。'); }
 const dir = path.dirname(target);
 const html = path.join(dir, path.basename(target) === '指摘の一覧.json' ? '指摘の一覧.html' : '調べ直しの結果.html');
 const selPath = path.join(dir, '直す指摘の選択.json');

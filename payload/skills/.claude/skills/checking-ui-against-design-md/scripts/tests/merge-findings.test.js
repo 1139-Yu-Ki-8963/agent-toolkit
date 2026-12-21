@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: merge-findings.js の照合者の指摘のまとめ方、single(1 人だけが指摘なら true)、重さ、通し番号、件数と、呼び出しの誤りのときの終了コード 2 と標準エラーの 2 行を確かめる
+// 目的: merge-findings.js のレビュアーの指摘のまとめ方、single(1 人だけが指摘なら true)、重さ、通し番号、件数と、呼び出しの誤りのときの終了コード 2 と標準エラーの 2 行を確かめる
 // 引数: なし(node で直接実行するか、node --test で実行する)
 // 読むもの: 1 つ上の merge-findings.js
 // 書くもの: 環境変数 TMPDIR の下(なければ /tmp)の一時フォルダ(終わる前に消す)
@@ -107,7 +107,7 @@ const gc = gr.status === 0 ? JSON.parse(gr.stdout) : {};
 const dropped = fs.existsSync(gd) ? JSON.parse(fs.readFileSync(gd, "utf8")) : [];
 t("案がすべて定義のない変数の指摘を外し、外した指摘.json と dropped に出す", dropped.length === 1 && dropped[0].rule_id === "Elevation-01" && dropped[0].undefined_vars.includes("--nothing") && gc.dropped === 1 && !gm.some((x) => x.rule_id === "Elevation-01"));
 t("案が 1 つに減った指摘は decision_needed を false にし、fix_after を文字列にする", (() => { const o = path.join(D, "one.json"); run(["--design", design, "--css-vars", vars, "--out", o, w("3-1.json", [{ ...k, file: "x.css", line: 3, quote: "c", decision_needed: true, fix_after: ["color: var(--gold);", "color: var(--neutral);"] }])]); const x = JSON.parse(fs.readFileSync(o, "utf8"))[0]; return x.decision_needed === false && x.fix_after === "color: var(--gold);"; })());
-t("束 1 と束 2 の同じ照合者の指摘を、2 人の指摘にしない", (() => { const o = path.join(D, "who.json"); run(["--design", design, "--out", o, w("1-2.json", [{ ...k, file: "x.css", line: 3, quote: "c" }]), w("2-2b-2.json", [{ ...k, file: "x.css", line: 3, quote: "c" }])]); return JSON.parse(fs.readFileSync(o, "utf8"))[0].single === true; })());
+t("束 1 と束 2 の同じレビュアーの指摘を、2 人の指摘にしない", (() => { const o = path.join(D, "who.json"); run(["--design", design, "--out", o, w("1-2.json", [{ ...k, file: "x.css", line: 3, quote: "c" }]), w("2-2b-2.json", [{ ...k, file: "x.css", line: 3, quote: "c" }])]); return JSON.parse(fs.readFileSync(o, "utf8"))[0].single === true; })());
 t("まとめたあとの指摘に、同じファイルの重なる行の同じ直しが 2 件ない", (() => { const { duplicates } = require(path.join(__dirname, "..", "check-findings.js")); return duplicates(gm).length === 0; })());
 fs.writeFileSync(path.join(src, "Form.tsx"), ["const inputStyle = {", "  padding: '10px 12px',", "  border: '1px solid var(--line)',", "  borderRadius: 8,", "}", "export default function Form() {", "  return (", "    <div>", "      <p style={{ fontWeight: 700 }}>a</p>", "      <p style={{ fontWeight: 700 }}>b</p>", "      <h1 style={{ fontWeight: 800, fontSize: 18 }}>t</h1>", "    </div>", "  )", "}"].join("\n"));
 const ff = path.join(src, "Form.tsx");
@@ -173,7 +173,7 @@ const styled = (s) => s.replace("<span ", '<span style="width: 16px;" ');
 const sameDecl = mergeIcon("icon-style", [icon("Colors-01", styled(named)), icon("Colors-02", styled(reachable))], [icon("Colors-01", styled(named))]);
 t("宣言が同じで属性が違う案の 2 つの規則は、2 件に分ける", sameDecl.length === 2 && sameDecl.every((x) => !x.related_rules));
 const joined = mergeIcon("icon-both", [icon("Colors-01", [named, both]), icon("Colors-02", both)], [icon("Colors-01", named)]);
-t("違う規則をまとめた related_rules の 1 件ずつが、その規則の照合者の問題の文(problem)を持つ", joined.length === 1 && typeof joined[0].related_rules[0].problem === "string" && joined[0].related_rules[0].problem !== "");
+t("違う規則をまとめた related_rules の 1 件ずつが、その規則のレビュアーの問題の文(problem)を持つ", joined.length === 1 && typeof joined[0].related_rules[0].problem === "string" && joined[0].related_rules[0].problem !== "");
 t("両方の違反を消す共通の案があるときは、1 件にまとめ、共通の案だけを残す", joined.length === 1 && joined[0].fix_after === both && joined[0].decision_needed === false && joined[0].related_rules[0].rule_id === "Colors-02");
 const { reindent } = require(path.join(__dirname, "..", "merge-findings.js"));
 t("案の各行の字下げを、fix_before の 1 行目の字下げにそろえる", reindent("      border: 0,\n        color: red,", "    border: 1px,") === "    border: 0,\n      color: red,");

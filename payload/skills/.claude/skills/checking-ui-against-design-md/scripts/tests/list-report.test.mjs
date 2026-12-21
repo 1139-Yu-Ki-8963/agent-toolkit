@@ -23,8 +23,8 @@ const mk = () => { const w = world('list-report'); worlds.push(w); return w; };
 const THEME_SCRIPT = `<script>${fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), '..', '..', 'assets', 'skill-output-theme.js'), 'utf8')}</script>`;
 const withoutTheme = (html) => html.replace(THEME_SCRIPT, '');
 const chapters = (html) => [...html.matchAll(/<section id="ch\d+"><h2>([^<]*)<\/h2>/g)].map((m) => m[1]);
-const FIRST_CHAPTERS = ['照合の入力', '件数のまとめ', '指摘', '合格', '直さないと決めた', '直さないと決めた箇所への、別の決まりの指摘', '決めてもらうこと', '画面で確かめていない規則', '直し方の案を出せなかった箇所', 'DESIGN.md の形に合わない点', '当たらなくなった直さない記録'];
-const RECHECK_CHAPTERS = ['照合の入力', '件数のまとめ', '直った', '範囲の外', '直さないと決めた', '直さないと決めた箇所への、別の決まりの指摘', '規則が消えた', '新しく出た(直しで書き換えた行)', '新しく出た(書き換えていない行)', '残っている', '決めてもらうこと', '画面で確かめていない規則', '直し方の案を出せなかった箇所', 'DESIGN.md の形に合わない点', '当たらなくなった直さない記録'];
+const FIRST_CHAPTERS = ['突き合わせの入力', '件数のまとめ', '指摘', '合格', '直さないと決めた', '直さないと決めた箇所への、別の決まりの指摘', '決めてもらうこと', '画面で確かめていない規則', '直し方の案を出せなかった箇所', 'DESIGN.md の形に合わない点', '当たらなくなった直さない記録'];
+const RECHECK_CHAPTERS = ['突き合わせの入力', '件数のまとめ', '直った', '範囲の外', '直さないと決めた', '直さないと決めた箇所への、別の決まりの指摘', '規則が消えた', '新しく出た(直しで書き換えた行)', '新しく出た(書き換えていない行)', '残っている', '決めてもらうこと', '画面で確かめていない規則', '直し方の案を出せなかった箇所', 'DESIGN.md の形に合わない点', '当たらなくなった直さない記録'];
 const SELECTION_SHAPE = path.join(path.dirname(new URL(import.meta.url).pathname), '..', '..', 'references', '直す指摘の選択.schema.json');
 
 function firstRound(w, extra = []) {
@@ -37,7 +37,7 @@ function firstRound(w, extra = []) {
   return r;
 }
 
-test('最初の照合の HTML は、雛形の章が並び、決めてもらうことの勧める案と理由を持ち、Markdown のファイルを書かない', { skip: AJV_SKIP }, () => {
+test('最初の突き合わせの HTML は、雛形の章が並び、決めてもらうことの勧める案と理由を持ち、Markdown のファイルを書かない', { skip: AJV_SKIP }, () => {
   const w = mk();
   firstRound(w);
   const html = fs.readFileSync(path.join(w.results, '指摘の一覧.html'), 'utf8');
@@ -60,7 +60,7 @@ test('調べ直しの HTML は、章が雛形の並びで、直さないと決�
   assert.deepEqual(chapters(html), RECHECK_CHAPTERS);
   assert.match(html, /新しく出た\(書き換えていない行\): 1 件/);
   assert.match(html, /残り: 3 件/);
-  assert.match(html, /、直していないが、今回の照合では見つからなかった/);
+  assert.match(html, /、直していないが、今回の突き合わせでは見つからなかった/);
 });
 
 test('HTML は、画面「直す指摘を選ぶ」と保存のボタンを持ち、外を読む要素を持たず、script が node --check を通り、一覧の版は一覧のバイトの sha256(64 桁)である', { skip: AJV_SKIP }, () => {
@@ -179,7 +179,7 @@ test('指摘が 0 件の HTML は、章「指摘」と章「決めてもらう�
   assert.equal(renderHtml(buildModel(r.tmp)).includes('<!doctype html>'), true);
 });
 
-test('照合する人で分かれた指摘と、直したあとの見た目と、変更の組の 2 件目からの変更と、決まらなかった箇所を、一覧の HTML と選ぶ画面に出す', { skip: AJV_SKIP }, () => {
+test('突き合わせる人で分かれた指摘と、直したあとの見た目と、変更の組の 2 件目からの変更と、決まらなかった箇所を、一覧の HTML と選ぶ画面に出す', { skip: AJV_SKIP }, () => {
   const w = mk();
   const r = round(w);
   const abs = path.join(w.proj, 'a.css');
@@ -194,14 +194,14 @@ test('照合する人で分かれた指摘と、直したあとの見た目と�
   const done = renderAll(w, r);
   assert.equal(done.status, 0, done.stderr);
   const html = fs.readFileSync(path.join(w.results, '指摘の一覧.html'), 'utf8');
-  assert.match(html, /照合する人で分かれた: 1 人は「当たる」\(色が違う。\)、もう 1 人は「当たらない」\(決まりの対象の外の行。\)/);
+  assert.match(html, /突き合わせる人で分かれた: 1 人は「当たる」\(色が違う。\)、もう 1 人は「当たらない」\(決まりの対象の外の行。\)/);
   assert.doesNotMatch(html, /1 人だけが指摘/);
   assert.match(html, /直したあとの見た目: 見出しの文字は中央寄せのまま/);
   assert.match(html, /同じ直しで変えるほかの場所 1: <code class="so-code">b\.css<\/code> の直す前/);
   assert.match(html, /<h2>決まらなかった箇所<\/h2>/);
   assert.match(html, /Colors-01 .*a.css:7.* 規則の文だけでは決まらない。/);
   // 選ぶ画面は、分かれた指摘を、ほかの指摘と同じに選べる(直す・直さないを選ぶ行を持つ)。
-  assert.match(html, /【照合する人で分かれた】1 人は「当たる」/);
+  assert.match(html, /【突き合わせる人で分かれた】1 人は「当たる」/);
   const list = JSON.parse(fs.readFileSync(r.listFile, 'utf8')).runs[0];
   assert.equal(list.results[0].properties['照合する人で分かれた'].当たらない, '決まりの対象の外の行。');
   assert.equal(list.properties.決まらなかった箇所.length, 1);

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: next.mjs の step の定義が流れ.md の step とそろい、行き先が流れ.md か SKILL.md の step を指すことと、偽のスクリプトを持つ一時のスキルのフォルダで、確定した入力.json と画面のファイルと当てる節の組.json と照合/ から引数を作って続けて実行し、SKILL.md の step で止まること、終了コードと調べ直しかで行き先を分けること、値を次の step に渡すこと、スクリプトの中止の 2 行を写すこと、呼び出しの誤りと足りない値で終了コード 2 になることを確かめる
+// 目的: next.mjs の step の定義が流れ.md の step とそろい、行き先が流れ.md か SKILL.md の step を指すことと、偽のスクリプトを持つ一時のスキルのフォルダで、確定した入力.json と画面のファイルと当てる節の組.json と突き合わせ/ から引数を作って続けて実行し、SKILL.md の step で止まること、終了コードと調べ直しかで行き先を分けること、値を次の step に渡すこと、スクリプトの中止の 2 行を写すこと、呼び出しの誤りと足りない値で終了コード 2 になることを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の next.mjs、2 つ上の SKILL.md と assets/手順の進め方/流れ.md
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -105,11 +105,11 @@ test('5-3 は組の JSON のファイルを渡し、5-4 と続けて、置く先
   assert.equal(values(c)['置く先の CSS のファイル'], 'src/global.css');
 });
 
-test('6-4 は、終了コード 1 で形の崩れた照合者を標準エラーから値にして 6-5 で止まり、0 なら 6-7、7-1、8-1、8-2、8-3、8-4、8-5 と続けて 8-6 で止まり、8-4 の書いた行のパスを一覧のファイルにする', () => {
+test('6-4 は、終了コード 1 で形の崩れたレビュアーを標準エラーから値にして 6-5 で止まり、0 なら 6-7、7-1、8-1、8-2、8-3、8-4、8-5 と続けて 8-6 で止まり、8-4 の書いた行のパスを一覧のファイルにする', () => {
   let c = setup({ 'check-findings.js': [{ code: 1, stderr: `${'X'}/1-2.json: 項目 file がない。直し方: 直す\n` }] });
   let r = run(c, '6-4');
   assert.equal(outOf(r)['次の step'], '6-5', r.stderr);
-  assert.deepEqual(values(c)['形の崩れた照合者'], [{ ファイル: 'X/1-2.json', 理由: '項目 file がない。直し方: 直す' }]);
+  assert.deepEqual(values(c)['形の崩れたレビュアー'], [{ ファイル: 'X/1-2.json', 理由: '項目 file がない。直し方: 直す' }]);
   assert.deepEqual(calls(c)[0].args.slice(-2), [path.join(c.tmp, '照合', '1-1.json'), path.join(c.tmp, '照合', '1-2.json')]);
   c = setup({ 'merge-findings.js': [{ code: 0, stdout: '{"total":3,"excluded":0,"dropped":0,"by_weight":{},"by_section":{}}\n' }], 'compare-findings.mjs': [{ code: 0, stdout: '{"remaining_count":3}\n' }], 'write-list-files.mjs': [{ code: 0, stdout: '書いた: R/指摘の一覧.md\n書いた: R/指摘の一覧.html\n' }], 'check-written-files.mjs': [{ code: 0, stdout: '禁止語の確かめ: 飛ばした(textlint がない)\n確かめた: 3 ファイル\n' }] });
   r = run(c, '6-4');
@@ -124,10 +124,10 @@ test('6-4 は、終了コード 1 で形の崩れた照合者を標準エラー�
   assert.equal(calls(c)[4].args.includes('--measured'), false);
 });
 
-test('6-6 は、--retried を付けて形の崩れた照合者のファイルだけを確かめ、1 回目の外れは 6-5 へ戻し、2 回目の外れで、スクリプトの中止の 2 行を写して中止する(起動し直すのは 2 回まで)', () => {
-  const twice = '理由: 照合者の返り値が、起動し直しても決めた形と違う(X/1-2.json: まだ違う)。\nユーザーが次にすること: 照合の委任の指示文を確かめてから、もう一度依頼する。\n';
+test('6-6 は、--retried を付けて形の崩れたレビュアーのファイルだけを確かめ、1 回目の外れは 6-5 へ戻し、2 回目の外れで、スクリプトの中止の 2 行を写して中止する(起動し直すのは 2 回まで)', () => {
+  const twice = '理由: レビュアーの返り値が、起動し直しても決めた形と違う(X/1-2.json: まだ違う)。\nユーザーが次にすること: 突き合わせの委任の指示文を確かめてから、もう一度依頼する。\n';
   const c = setup({ 'check-findings.js': [{ code: 1, stderr: `X/1-2.json: まだ違う\n${twice}` }] });
-  let r = run(c, '6-6', '--set', '形の崩れた照合者=[{"ファイル":"X/1-2.json","理由":"r"}]');
+  let r = run(c, '6-6', '--set', '形の崩れたレビュアー=[{"ファイル":"X/1-2.json","理由":"r"}]');
   assert.equal(r.status, 0, r.stderr);
   assert.equal(outOf(r)['次の step'], '6-5');
   assert.deepEqual(calls(c)[0].args.slice(-2), ['--retried', 'X/1-2.json']);
@@ -163,7 +163,7 @@ test('SKILL.md の step の番号、足りない値、一時フォルダがな�
   assert.equal(r.status, 2);
   r = run(c, '6-6');
   assert.equal(r.status, 2);
-  assert.match(r.stderr, /^足りない値: 形の崩れた照合者。/);
+  assert.match(r.stderr, /^足りない値: 形の崩れたレビュアー。/);
   fs.rmSync(path.join(c.tmp, '確定した入力.json'));
   r = run(c, '3-1');
   assert.equal(r.status, 2);

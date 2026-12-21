@@ -16,7 +16,7 @@ import { world, round, finding, checkAndWrite, renderAll, run, readJson } from '
 const worlds = [];
 after(() => worlds.forEach((w) => w.cleanup()));
 const TWO_LINES = /^理由: [^\n]+\nユーザーが次にすること: [^\n]+\n$/;
-// 最初の照合を書いた世界(lines の行に Colors-01 の指摘。decide の行は決めてもらう指摘)
+// 最初の突き合わせを書いた世界(lines の行に Colors-01 の指摘。decide の行は決めてもらう指摘)
 function made(lines = [3, 5], decide = [], urls = []) {
   const w = world('make-fix-request');
   worlds.push(w);

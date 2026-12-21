@@ -14,7 +14,7 @@ export const NEW_FIXED = '新しく出た(直しで書き換えた行)';
 export const NEW_OTHER = '新しく出た(書き換えていない行)';
 export const TOOL_NAME = 'checking-ui-against-design-md';
 export const SARIF_SCHEMA = 'https://json.schemastore.org/sarif-2.1.0.json';
-export const NOT_FOUND_NOTE = '直していないが、今回の照合では見つからなかった';
+export const NOT_FOUND_NOTE = '直していないが、今回の突き合わせでは見つからなかった';
 export const CHANGED_NOTE = '規則か重さが変わった';
 
 export const squash = (t) => String(t ?? '').replace(/\s+/g, ' ').trim();
@@ -81,11 +81,11 @@ export function resultFromFinding(f, root) {
     ...(f.kind === 'replace' && String(f.fix_before ?? '') !== '' ? { fix_before: f.fix_before } : {}),
     ...(f.kind === 'insert' && String(f.insert_after ?? '') !== '' ? { insert_after: f.insert_after } : {}),
     fix_after: f.fix_after,
-    fix_reason: String(f.fix_reason ?? '') !== '' ? f.fix_reason : '直し方の理由が、照合者の返り値に書かれていない',
+    fix_reason: String(f.fix_reason ?? '') !== '' ? f.fix_reason : '直し方の理由が、レビュアーの返り値に書かれていない',
     decision_needed: f.decision_needed === true,
     checked_by: Array.isArray(f.checked_by) && f.checked_by.length > 0 ? f.checked_by : ['code'],
   };
-  // 直したあとの見た目と、変更の組の 2 件目からの変更は、照合者が返したときだけ持つ。
+  // 直したあとの見た目と、変更の組の 2 件目からの変更は、レビュアーが返したときだけ持つ。
   if (f.after_look !== undefined) p.after_look = f.after_look;
   if (Array.isArray(f.other_changes) && f.other_changes.some((g) => g.length > 0)) p.other_changes = f.other_changes.map((g) => g.map((c) => ({ file: c.file, before: c.before, occurrence: c.occurrence ?? 1, after: c.after })));
   // 1 人だけが「当たる」とし、もう 1 人が「当たらない」とした指摘は、両方の理由を持つ。

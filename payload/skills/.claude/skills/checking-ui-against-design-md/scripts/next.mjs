@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 手順の進め方のスクリプトとして、assets/手順の進め方/流れ.md の step(スクリプトを実行して終了コードで次へ進むだけの step)を、渡された番号の step から順に実行し、SKILL.md にある step か中止で止まって、次の step の番号と、変わった値と、実行したコマンドと、チャットに出す行を JSON で出す
 // 引数: "<一時フォルダのパス>" <step の番号> [--set <値の名前>=<値>]...(値が [ か { で始まるときは JSON として読む。値が空のときは、その値を捨てる)。テストのときだけ、環境変数 CHECKING_UI_AGAINST_DESIGN_MD_SKILL_DIR で、スクリプトを読むスキルのフォルダを差し替える
-// 読むもの: <一時フォルダのパス>/確定した入力.json(step 2-3 が書く)、<一時フォルダのパス>/画面のファイルと当てる節の組.json(step 5-2 が書く)、<一時フォルダのパス>/手順の進め方の値.json、<一時フォルダのパス>/照合/ の返り値のファイルの一覧、各 step のスクリプトの出力
+// 読むもの: <一時フォルダのパス>/確定した入力.json(step 2-3 が書く)、<一時フォルダのパス>/画面のファイルと当てる節の組.json(step 5-2 が書く)、<一時フォルダのパス>/手順の進め方の値.json、<一時フォルダのパス>/突き合わせ/ の返り値のファイルの一覧、各 step のスクリプトの出力
 // 書くもの: <一時フォルダのパス>/手順の進め方の値.json、各 step のスクリプトが書くもの。標準出力に JSON({"次の step", "値", "実行したコマンド", "表示"})。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は SKILL.md の step で止まった。1 は中止した。2 は呼び出しの誤り(SKILL.md の step の番号か、流れ.md にない番号を渡した、値が足りない。標準エラーに、足りない値の名前と渡し方)
 import fs from 'node:fs';
@@ -60,7 +60,7 @@ function makeCtx(tmp, values) {
       if (!Array.isArray(pairs) || pairs.some((p) => !p || typeof p.file !== 'string')) throw new Error(`${file} が、file を持つ組の配列でない`);
       return pairs.map((p) => p.file);
     },
-    // 照合者の返り値のファイルは、step 6-2 の指示文が決めた <一時フォルダのパス>/照合/<束の番号>-<照合者の番号>.json
+    // レビュアーの返り値のファイルは、step 6-2 の指示文が決めた <一時フォルダのパス>/突き合わせ/<束の番号>-<レビュアーの番号>.json
     returnFiles() {
       const dir = path.join(tmp, '照合');
       return fs.existsSync(dir) ? fs.readdirSync(dir).filter((n) => n.endsWith('.json')).sort().map((n) => path.join(dir, n)) : [];
@@ -80,7 +80,7 @@ function makeCtx(tmp, values) {
   return ctx;
 }
 
-// check-findings.js の標準エラーの「<パス>.json: <理由>」の行から、形の崩れた照合者を取り出す(「理由: 」と「ユーザーが次にすること: 」の行は除く)
+// check-findings.js の標準エラーの「<パス>.json: <理由>」の行から、形の崩れたレビュアーを取り出す(「理由: 」と「ユーザーが次にすること: 」の行は除く)
 const brokenOf = (stderr) => lines(stderr).filter((l) => !l.startsWith('理由: ') && !l.startsWith('ユーザーが次にすること: ')).map((l) => l.match(/^(.+?\.json): (.*)$/)).filter(Boolean).map((m) => ({ ファイル: m[1], 理由: m[2] }));
 
 const s = (name) => path.join(skillDir(), 'scripts', name);
@@ -119,14 +119,14 @@ export const STEPS = {
   '6-4': {
     script: 'check-findings.js',
     args: (c) => ['--root', c.input('プロジェクトのフォルダ'), '--css-vars', t(c, 'CSSの変数.json'), '--bundles', t(c, '照合の束の一覧.json'), ...c.returnFiles()],
-    // 終了コード 1 と 3 の標準エラーの「<パス>: <理由>」の行のファイルを書いた照合者を、形の崩れた照合者にする
-    read: (c, r) => c.set('形の崩れた照合者', r.status === 0 ? [] : brokenOf(r.stderr)),
+    // 終了コード 1 と 3 の標準エラーの「<パス>: <理由>」の行のファイルを書いたレビュアーを、形の崩れたレビュアーにする
+    read: (c, r) => c.set('形の崩れたレビュアー', r.status === 0 ? [] : brokenOf(r.stderr)),
     next: { 0: '6-7', 1: '6-5', 3: '6-5' },
   },
   '6-6': {
     script: 'check-findings.js',
     args: (c) => {
-      const broken = c.need('形の崩れた照合者');
+      const broken = c.need('形の崩れたレビュアー');
       // --retried を付けると、終了コード 1 のときに、check-findings.js が中止の 2 行を出す
       return ['--root', c.input('プロジェクトのフォルダ'), '--css-vars', t(c, 'CSSの変数.json'), '--bundles', t(c, '照合の束の一覧.json'), '--retried', ...broken.map((x) => x.ファイル)];
     },
@@ -138,7 +138,7 @@ export const STEPS = {
       c.set('起動し直した回数', n);
       return n < 2 ? '6-5' : undefined;
     },
-    read: (c, r) => c.set('形の崩れた照合者', r.status === 1 ? brokenOf(r.stderr) : []),
+    read: (c, r) => c.set('形の崩れたレビュアー', r.status === 1 ? brokenOf(r.stderr) : []),
   },
   '6-7': {
     script: 'merge-findings.js',

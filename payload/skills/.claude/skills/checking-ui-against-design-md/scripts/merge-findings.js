@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 照合者 2 人の指摘(返り値の「判定」の「当たる」の指摘と、「指摘」の指摘)をまとめ、single(1 人だけが指摘なら true)と、split(1 人だけが指摘し、もう 1 人が同じ挙げた行を「当たらない」と答えたなら true。split_yes と split_no に両方の理由を持つ)と、案ごとの直したあとの見た目(after_look)と変更の組の 2 件目からの変更(other_changes)と、「決まらない」と答えられ「当たる」と答えた人がいない行(決まらなかった箇所)と、重さと規則の行の番号と通し番号を付け、重さごとと DESIGN.md の節ごとの件数を数える。まとめ方は次のとおり。渡したパスの重なりを除いて読み、今の DESIGN.md にない規則の番号(「(消した規則)」の番号を含む)の指摘を外して、外した件数を excluded に出す。file をプロジェクトのフォルダからの相対パスにそろえ、CSS の変数の一覧にない変数を書く案を外し、同じ規則の指摘のうち、ファイルの行の範囲が重なる指摘と、同じオブジェクト(同じ変数や同じ要素の style)に宣言を追加する指摘と、画面で同じ要素をセレクタの違いだけで指す指摘を 1 件にまとめて案を合わせ、違う規則の指摘は、同じ箇所で共通する案があるときだけ、共通する案だけを残して 1 件にまとめる(related_rules)。案の各行の字下げは、fix_before の 1 行目の字下げにそろえる。案は、空白の並びか、名前と値の組(`color: var(--x)` のような)が同じものを 1 つにし、案を合わせたときは、理由の文を案の数に合わせる。同じ箇所に違う直しのほかの指摘があるときは、互いの番号を same_place_numbers に書く。案が 1 つも残らない指摘は、外した指摘の JSON に書き、その件数を dropped に出す
-// 引数: --design "<DESIGN.md のパス>" --out "<まとめた指摘の JSON>" [--root "<プロジェクトのフォルダ>"] [--css-vars "<CSS の変数の一覧の JSON>"] [--dropped "<外した指摘の JSON>"] [--scope "<部品の規則の対象の JSON>"] [--out-of-scope "<対象の外の指摘の JSON>"] [--undecided "<決まらなかった箇所の JSON>"] "<照合者の返り値のファイルのパス>"...
-// 読むもの: <DESIGN.md のパス>、<CSS の変数の一覧の JSON>、<部品の規則の対象の JSON>(make-bundles.mjs が書く。部品の規則の指摘のうち、規則の対象の要素の行の範囲と重ならないコードの指摘を、対象の外の指摘に分ける)、照合者の返り値のファイル
+// 目的: レビュアー 2 人の指摘(返り値の「判定」の「当たる」の指摘と、「指摘」の指摘)をまとめ、single(1 人だけが指摘なら true)と、split(1 人だけが指摘し、もう 1 人が同じ挙げた行を「当たらない」と答えたなら true。split_yes と split_no に両方の理由を持つ)と、案ごとの直したあとの見た目(after_look)と変更の組の 2 件目からの変更(other_changes)と、「決まらない」と答えられ「当たる」と答えた人がいない行(決まらなかった箇所)と、重さと規則の行の番号と通し番号を付け、重さごとと DESIGN.md の節ごとの件数を数える。まとめ方は次のとおり。渡したパスの重なりを除いて読み、今の DESIGN.md にない規則の番号(「(消した規則)」の番号を含む)の指摘を外して、外した件数を excluded に出す。file をプロジェクトのフォルダからの相対パスにそろえ、CSS の変数の一覧にない変数を書く案を外し、同じ規則の指摘のうち、ファイルの行の範囲が重なる指摘と、同じオブジェクト(同じ変数や同じ要素の style)に宣言を追加する指摘と、画面で同じ要素をセレクタの違いだけで指す指摘を 1 件にまとめて案を合わせ、違う規則の指摘は、同じ箇所で共通する案があるときだけ、共通する案だけを残して 1 件にまとめる(related_rules)。案の各行の字下げは、fix_before の 1 行目の字下げにそろえる。案は、空白の並びか、名前と値の組(`color: var(--x)` のような)が同じものを 1 つにし、案を合わせたときは、理由の文を案の数に合わせる。同じ箇所に違う直しのほかの指摘があるときは、互いの番号を same_place_numbers に書く。案が 1 つも残らない指摘は、外した指摘の JSON に書き、その件数を dropped に出す
+// 引数: --design "<DESIGN.md のパス>" --out "<まとめた指摘の JSON>" [--root "<プロジェクトのフォルダ>"] [--css-vars "<CSS の変数の一覧の JSON>"] [--dropped "<外した指摘の JSON>"] [--scope "<部品の規則の対象の JSON>"] [--out-of-scope "<対象の外の指摘の JSON>"] [--undecided "<決まらなかった箇所の JSON>"] "<レビュアーの返り値のファイルのパス>"...
+// 読むもの: <DESIGN.md のパス>、<CSS の変数の一覧の JSON>、<部品の規則の対象の JSON>(make-bundles.mjs が書く。部品の規則の指摘のうち、規則の対象の要素の行の範囲と重ならないコードの指摘を、対象の外の指摘に分ける)、レビュアーの返り値のファイル
 // 書くもの: <まとめた指摘の JSON>、<外した指摘の JSON>、<対象の外の指摘の JSON>(--scope を付けたとき)。標準出力に件数の JSON({total, excluded, dropped, out_of_scope(--scope を付けたときだけ), by_weight, by_section})。止まったときは、標準出力に誤りの 1 行と、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は正常。2 は呼び出しの誤りか、ファイルを読めないか、まとめた指摘の形が崩れた
 const fs = require("fs");
@@ -17,14 +17,14 @@ const SECTIONS = ["Colors", "Typography", "Layout", "Elevation", "Shapes", "Moti
 
 function keyOf(f) {
   if ("url" in f) {
-    // 1 つの数で書いた照合者と配列で書いた照合者の指摘を、同じ鍵にするため、幅を小さい順に並べる。
+    // 1 つの数で書いたレビュアーと配列で書いたレビュアーの指摘を、同じ鍵にするため、幅を小さい順に並べる。
     const widths = (Array.isArray(f.width) ? f.width : [f.width]).slice().sort((a, b) => a - b);
     // 推し量ったファイルは回によって変わるので鍵に入れない。セレクタのない写真の指摘どうしを写真の中の場所で見分けるため、selector が空のときだけ photo_area を鍵に入れる。
     return JSON.stringify(["screen", f.rule_id, f.url, widths, f.selector, f.selector ? "" : squash(f.photo_area)]);
   }
   // 追加する直しは引用が空で、引用で見分けられないため、置く先のファイルと位置の行で鍵を作る。
   if (f.kind === "insert") return JSON.stringify(["insert", f.rule_id, f.file, f.insert_after]);
-  // 直すと行がずれるので行の番号を鍵に入れず、照合者ごとに写した quote の空白の並びが違っても同じ箇所を 1 件にまとめるため、空白の並びをそろえた quote と occurrence で鍵を作る。
+  // 直すと行がずれるので行の番号を鍵に入れず、レビュアーごとに写した quote の空白の並びが違っても同じ箇所を 1 件にまとめるため、空白の並びをそろえた quote と occurrence で鍵を作る。
   return JSON.stringify(["code", f.rule_id, f.file, squash(f.quote), f.occurrence]);
 }
 
@@ -36,7 +36,7 @@ function reindent(option, before) {
   const widths = lines.filter((l) => l.trim() !== "").map((l) => l.match(/^[ \t]*/)[0].length);
   // 行どうしの字下げの差を残すため、最も浅い字下げだけを除く。
   const cut = Math.min(...widths);
-  // 照合者ごとに字下げが違う案を同じ書き方にするため、直す前のコードの 1 行目の字下げを追加する。
+  // レビュアーごとに字下げが違う案を同じ書き方にするため、直す前のコードの 1 行目の字下げを追加する。
   return lines.map((l) => (l.trim() === "" ? "" : indent + l.slice(cut))).join("\n");
 }
 
@@ -75,7 +75,7 @@ function readDesign(designPath) {
     // 下調べが、合格の例の引用の文字の並びにも当たる行を挙げるため、合格の例を読む。
     const good = line.match(/^-\s*合格の例:\s*(.+)$/);
     if (good && current) current.good = good[1];
-    // 照合する人に、規則が当たる画面の部分を渡すため、決まりの対象の行(あるときだけ)を読む。
+    // 突き合わせる人に、規則が当たる画面の部分を渡すため、決まりの対象の行(あるときだけ)を読む。
     const scope = line.match(/^-\s*決まりの対象:\s*(.+)$/);
     if (scope && current) current.scope = scope[1].trim();
   });
@@ -99,7 +99,7 @@ function toRel(file, root) {
   const r = path.relative(root, f);
   // 「../」の長い相対パスにしないため、プロジェクトのフォルダの外のパスは、区切りを「/」にした絶対パスのまま返す。
   if (r.startsWith("..") || path.isAbsolute(r)) return f.split(path.sep).join("/");
-  // 照合者が絶対パスと相対パスのどちらで書いても同じ指摘にするため、区切りが「/」の相対パスにそろえる。
+  // レビュアーが絶対パスと相対パスのどちらで書いても同じ指摘にするため、区切りが「/」の相対パスにそろえる。
   return r.split(path.sep).join("/");
 }
 
@@ -117,7 +117,7 @@ function fullPath(f, root) {
 }
 
 function spanOf(f, root, cache) {
-  // 照合者が引いた行が違っても、同じ違反を 1 件にまとめるため、引用の行と、fix_before がある行を合わせた範囲を出す。
+  // レビュアーが引いた行が違っても、同じ違反を 1 件にまとめるため、引用の行と、fix_before がある行を合わせた範囲を出す。
   let start = f.line;
   let end = f.line + lineCount(f.quote) - 1;
   if (!f.file || squash(f.fix_before) === "") return [start, end];
@@ -128,7 +128,7 @@ function spanOf(f, root, cache) {
   let best = -1;
   for (let s = 0; s + k <= lines.length; s++) {
     if (!squash(lines.slice(s, s + k).join("\n")).includes(want)) continue;
-    // 同じコードが 2 か所にあるときに、照合者が指した箇所を選ぶため、指摘の行に最も近い位置を残す。
+    // 同じコードが 2 か所にあるときに、レビュアーが指した箇所を選ぶため、指摘の行に最も近い位置を残す。
     if (best < 0 || Math.abs(s + 1 - f.line) < Math.abs(best + 1 - f.line)) best = s;
   }
   if (best >= 0) {
@@ -138,7 +138,7 @@ function spanOf(f, root, cache) {
   return [start, end];
 }
 
-// occurrence は照合者の書き違いがあり、違うと 2 か所が 1 件にまとまるか別の箇所を直すので、引用が line の行から始まるときは、ファイルから数え直す。
+// occurrence はレビュアーの書き違いがあり、違うと 2 か所が 1 件にまとまるか別の箇所を直すので、引用が line の行から始まるときは、ファイルから数え直す。
 function recountOccurrence(f, root, cache) {
   const quote = String(f.quote ?? "").replace(/\r\n/g, "\n");
   if (!f.file || quote === "" || !(f.line >= 1)) return;
@@ -235,12 +235,12 @@ function unionList(values) {
 function combine(members) {
   const withOptions = members.filter((m) => m.options.length > 0);
   const who = new Set(members.flatMap((m) => [...m.who]));
-  // 調べ直しの突き合わせで、どの照合者の引き方でも同じ指摘とするため、塊の指摘の鍵をすべて残す。
+  // 調べ直しの突き合わせで、どのレビュアーの引き方でも同じ指摘とするため、塊の指摘の鍵をすべて残す。
   const keys = unionList(members.map((m) => m.key));
   const span = [Math.min(...members.map((m) => m.span[0])), Math.max(...members.map((m) => m.span[1]))];
   if (withOptions.length === 0) return { dropped: true, members, who, keys, span };
   const size = (m) => (isScreen(m.f) ? selectorsOf(m.f).length : m.span[1] - m.span[0]);
-  // 代表の直しが、ほかの照合者の直す箇所を覆うため、大きさが最も大きい指摘(同じ大きさなら先の指摘)を代表にする。
+  // 代表の直しが、ほかのレビュアーの直す箇所を覆うため、大きさが最も大きい指摘(同じ大きさなら先の指摘)を代表にする。
   const rep = withOptions.reduce((a, b) => (size(b) > size(a) ? b : a));
   const seen = new Set();
   const options = [];
@@ -259,7 +259,7 @@ function combine(members) {
   let reason = rep.f.fix_reason;
   // 代表の理由の文が、合わせたあとの案の数と食い違わないようにするため、案を 2 件以上の指摘から合わせたか、案の数が変わったときは、理由の文を作り直す。
   if (sources.length !== 1 || optionsOf(sources[0].f).length !== options.length) {
-    reason = `直し方の案は ${options.length} つとする(照合者の案を合わせた)。${unionList(sources.map((m) => squash(m.f.fix_reason))).join(" ")}`;
+    reason = `直し方の案は ${options.length} つとする(レビュアーの案を合わせた)。${unionList(sources.map((m) => squash(m.f.fix_reason))).join(" ")}`;
   } else {
     reason = sources[0].f.fix_reason;
   }
@@ -314,7 +314,7 @@ function merge(lists, rules, opts = {}) {
         if (opts.defined) {
           const u = undefinedVars(shown, opts.defined);
           undef.push(...u);
-          // 案を合わせる前に外し、ほかの照合者の正しい案を残すため、定義のない変数を書く案だけを外す。
+          // 案を合わせる前に外し、ほかのレビュアーの正しい案を残すため、定義のない変数を書く案だけを外す。
           if (u.length > 0) return;
         }
         options.push(shown);
@@ -347,7 +347,7 @@ function merge(lists, rules, opts = {}) {
     if (isScreen(a.f)) return samePlaceOnScreen(a.f, b.f);
     if (a.f.file !== b.f.file) return false;
     if (uncovered(a, b)) return false;
-    // 照合者が引いた行が違っても 2 件に分けないため、行の範囲が重なれば同じ違反とする。
+    // レビュアーが引いた行が違っても 2 件に分けないため、行の範囲が重なれば同じ違反とする。
     if (overlap(a, b)) return true;
     // 追加する位置(オブジェクトの 1 行目か途中の行か)だけが違う指摘を 1 件にするため、同じオブジェクトの中で両方が宣言を追加する直しなら、同じ違反とする。
     return a.block !== null && a.block === b.block && isInsertion(a.f, a.options) && isInsertion(b.f, b.options);
@@ -446,7 +446,7 @@ function merge(lists, rules, opts = {}) {
   // 0 件の重さも件数に出すため、重さごとの件数を 0 で始める。
   for (const w of WEIGHT_ORDER) counts.by_weight[w] = 0;
   const findings = merged.map((f, i) => {
-    // 指摘の一覧の項目を、照合者の返す項目と、まとめで付けた項目だけにするため、数えるためだけに持った節を外す。
+    // 指摘の一覧の項目を、レビュアーの返す項目と、まとめで付けた項目だけにするため、数えるためだけに持った節を外す。
     const { section, ...rest } = f;
     counts.by_weight[f.weight]++;
     counts.by_section[section] = (counts.by_section[section] || 0) + 1;
@@ -465,7 +465,7 @@ function merge(lists, rules, opts = {}) {
   }
   const d = duplicates(findings);
   if (d.length > 0) throw new Error(`同じ直しの指摘が 2 件ある(番号 ${d.map((x) => x.join(" と ")).join("、")})`);
-  // 「決まらない」と答えた行のうち、「当たる」と答えた照合者がいない行は、黙って捨てずに、決まらなかった箇所として残す(人が確かめる)。
+  // 「決まらない」と答えた行のうち、「当たる」と答えたレビュアーがいない行は、黙って捨てずに、決まらなかった箇所として残す(人が確かめる)。
   const undecided = [];
   if (opts.judgments) {
     const claimed = new Set(items.map((i) => i.hit).filter(Boolean));
@@ -485,7 +485,7 @@ function merge(lists, rules, opts = {}) {
 }
 
 function whoOf(file, index) {
-  // SKILL.md は返り値を <束の番号>-<照合者の番号>.json に書くので、束が違っても同じ照合者の指摘を 2 人の指摘にしないため、名前の末尾の番号を照合者とする。
+  // SKILL.md は返り値を <束の番号>-<レビュアーの番号>.json に書くので、束が違っても同じレビュアーの指摘を 2 人の指摘にしないため、名前の末尾の番号をレビュアーとする。
   const m = path.basename(file).match(/-(\d+)\.json$/);
   return m ? m[1] : `file-${index + 1}`;
 }
@@ -503,7 +503,7 @@ function parseArgs(argv) {
     else if (argv[i] === "--undecided") a.undecided = argv[++i];
     else a.files.push(argv[i]);
   }
-  if (!a.design || !a.out || a.files.length === 0) throw new Error("--design、--out と、照合者の返り値のファイルが 1 つ以上要る");
+  if (!a.design || !a.out || a.files.length === 0) throw new Error("--design、--out と、レビュアーの返り値のファイルが 1 つ以上要る");
   return a;
 }
 
@@ -517,7 +517,7 @@ function main() {
       if (!data || typeof data.vars !== "object" || data.vars === null) throw new Error(`${a.cssVars} が CSS の変数の一覧の形でない`);
       defined = new Set(Object.keys(data.vars));
     }
-    // 照合者ごとの判定を、挙げた行の鍵から引けるように持つ(「照合する人で分かれた」と、決まらなかった箇所を決めるため)。
+    // レビュアーごとの判定を、挙げた行の鍵から引けるように持つ(「照合する人で分かれた」と、決まらなかった箇所を決めるため)。
     const judgments = new Map();
     const lists = [...new Set(a.files)].map((f, i) => {
       const ret = readReturn(JSON.parse(fs.readFileSync(f, "utf8")));

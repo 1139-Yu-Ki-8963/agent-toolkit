@@ -144,7 +144,7 @@ test('色の比は、背景が不透明な要素だけ数で出し、透明な�
   assert.equal(hex.page_background, '#ffffff');
 });
 
-test('照合は、画面ごとに 3 つの幅で撮り、同じ利用者で開き、測った値.json に書く。開けない画面があるときは、終了コード 1 の理由を返す', { skip: AJV_SKIP }, async () => {
+test('突き合わせは、画面ごとに 3 つの幅で撮り、同じ利用者で開き、測った値.json に書く。開けない画面があるときは、終了コード 1 の理由を返す', { skip: AJV_SKIP }, async () => {
   const t = dir('check');
   listOf(t);
   setup(t, access([['/a', '店長']]));
@@ -235,7 +235,7 @@ test('コマンドで 後 を実行すると、直したあとに開けなくな
   assert.match(r.stderr, /理由: 直したあとに開けなくなった画面がある/);
 });
 
-test('実際のブラウザで、照合は、画面ごとに 3 つの幅で写真を撮り、測った値.json に要素ごとの見た目と色の比を書く', { skip: SKIP_BROWSER || AJV_SKIP, timeout: 900000 }, async () => {
+test('実際のブラウザで、突き合わせは、画面ごとに 3 つの幅で写真を撮り、測った値.json に要素ごとの見た目と色の比を書く', { skip: SKIP_BROWSER || AJV_SKIP, timeout: 900000 }, async () => {
   if (!process.env.PLAYWRIGHT_BROWSERS_PATH) process.env.PLAYWRIGHT_BROWSERS_PATH = path.join(os.homedir(), 'Library', 'Caches', 'ms-playwright');
   const root = prepareApp();
   const t = dir('realcheck');

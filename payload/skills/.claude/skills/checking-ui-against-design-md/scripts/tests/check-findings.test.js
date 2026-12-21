@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-findings.js の照合者の返り値の形、insert の置く先、定義のない CSS の変数、--merged の同じ直しの検証と、--retried で形の崩れたファイルがあるときの標準エラーの 2 行と、呼び出しの誤りのときの終了コード 2 と標準エラーの 2 行を確かめる
+// 目的: check-findings.js のレビュアーの返り値の形、insert の置く先、定義のない CSS の変数、--merged の同じ直しの検証と、--retried で形の崩れたファイルがあるときの標準エラーの 2 行と、呼び出しの誤りのときの終了コード 2 と標準エラーの 2 行を確かめる
 // 引数: なし(node で直接実行するか、node --test で実行する)
 // 読むもの: 1 つ上の check-findings.js
 // 書くもの: 環境変数 TMPDIR の下(なければ /tmp)の一時フォルダ(終わる前に消す)
@@ -79,7 +79,7 @@ t("--root で、相対パスの file をプロジェクトのフォルダから�
   const broken = w("r2.json", [missing]);
   const rv = run(["--css-vars", vars, "--retried", w("r0.json", [{ ...code, fix_after: "color: var(--neutral);" }]), broken, ok2]);
   const first = rv.stderr.split("\n")[0];
-  t("--retried で形の崩れたファイルがあると終了コード 1 で、外れの行に続けて、標準エラーに理由とユーザーが次にすることの 2 行を出す", rv.status === 1 && first === `${path.join(D, "r0.json")}: 1 件目の fix_after の案 1 が、定義のない CSS の変数 --neutral を書く。直し方: 案の CSS の変数を、CSS の変数の一覧にある名前に直す` && rv.stderr.endsWith(`理由: 照合者の返り値が、起動し直しても決めた形と違う(${rv.stderr.split("\n").slice(0, 2).join(" / ")})。\nユーザーが次にすること: 照合の委任の指示文を確かめてから、もう一度依頼する。\n`));
+  t("--retried で形の崩れたファイルがあると終了コード 1 で、外れの行に続けて、標準エラーに理由とユーザーが次にすることの 2 行を出す", rv.status === 1 && first === `${path.join(D, "r0.json")}: 1 件目の fix_after の案 1 が、定義のない CSS の変数 --neutral を書く。直し方: 案の CSS の変数を、CSS の変数の一覧にある名前に直す` && rv.stderr.endsWith(`理由: レビュアーの返り値が、起動し直しても決めた形と違う(${rv.stderr.split("\n").slice(0, 2).join(" / ")})。\nユーザーが次にすること: 突き合わせの委任の指示文を確かめてから、もう一度依頼する。\n`));
   t("--retried がないときは、形の崩れたファイルの外れの行だけを標準エラーに出し、理由の行を出さない", (() => { const r = run([broken]); return r.status === 1 && r.stderr.includes("直し方: ") && !r.stderr.includes("理由: "); })());
   const r3 = run(["--css-vars", vars, "--retried", w("r3.json", [{ ...code, fix_after: "color: var(--neutral);" }])]);
   t("--retried で定義のない CSS の変数を書く案だけがあるときは、終了コード 3 のままで、理由の行を出さない", r3.status === 3 && !r3.stderr.includes("理由: "));

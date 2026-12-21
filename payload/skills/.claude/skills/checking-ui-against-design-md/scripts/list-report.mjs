@@ -256,7 +256,7 @@ function findingBlock(f, model, st) {
   else lines.push(...bullet(`直し方の案: 直す前 ${codeRef(f.fix_before, st, extra)}、直した後 ${codeRef(optionsOf(f)[0] ?? '', st, extra)}、理由: ${safeProse(f.fix_reason)}`, extra));
   if (f.decision_needed !== true) lines.push(...lookLines(f, 0, st, extra));
   lines.push(`- 確かめ方: ${checkedBy(f)}`);
-  if (f.split === true) lines.push(`- 照合する人で分かれた: 1 人は「当たる」(${safeProse(f.split_yes)})、もう 1 人は「当たらない」(${safeProse(f.split_no)})`);
+  if (f.split === true) lines.push(`- 突き合わせる人で分かれた: 1 人は「当たる」(${safeProse(f.split_yes)})、もう 1 人は「当たらない」(${safeProse(f.split_no)})`);
   else if (f.single === true) lines.push('- 1 人だけが指摘');
   return lines;
 }
@@ -304,7 +304,7 @@ function renderBody(model) {
   const chapter = (name, body) => L.push('', `## ${name}`, '', ...(body.length > 0 ? body : ['なし']));
   L.push(recheck ? `# 調べ直しの結果(${input.調べ直しの回} 回目)` : `# ${FIRST_NAME}`);
 
-  // 照合の入力
+  // 突き合わせの入力
   const designPath = relProject(project, input['DESIGN.md のパス']);
   const urls = input['画面のパスの一覧'] ?? [];
   const prevVer = recheck && input['前の回の DESIGN.md の版'] && input['前の回の DESIGN.md の版'] !== input['DESIGN.md の版'] ? `(前の回の版: ${input['前の回の DESIGN.md の版']})` : '';
@@ -315,10 +315,10 @@ function renderBody(model) {
     `- 範囲: ${input.調べる範囲}`,
     `- 入口のファイルか: ${input.入口のファイルか}`,
     `- 画面: ${joinList(urls)}`,
-    `- 照合した画面のファイル: ${joinList(checkedFiles)}`,
+    `- 突き合わせた画面のファイル: ${joinList(checkedFiles)}`,
   ];
   if (recheck) head1.push(`- 直した画面のファイル: ${joinList((input.直した画面のファイルの一覧 ?? []).map((p) => relProject(project, p)))}`, `- 前の回の一覧: ${input['前の回の一覧の json']}`);
-  chapter('照合の入力', head1);
+  chapter('突き合わせの入力', head1);
 
   const of = (label) => list.filter((f) => f.display === label);
   const newFixed = of(NEW_FIXED);
@@ -354,7 +354,7 @@ function renderBody(model) {
   };
   if (recheck) {
     chapter('直った', of('直った').map(item));
-    chapter('範囲の外', of('範囲の外').map((f) => `${item(f)}(今回照合していないファイルか画面のパス)`));
+    chapter('範囲の外', of('範囲の外').map((f) => `${item(f)}(今回突き合わせていないファイルか画面のパス)`));
     chapter('直さないと決めた', notFix.map(item));
     chapter(OTHER, other.map(otherLine));
     chapter('規則が消えた', of('規則が消えた').map(item));
@@ -604,7 +604,7 @@ export function renderHtml(model, md = renderBody(model)) {
   });
   // 画面「直す指摘を選ぶ」には、残っている指摘と新しく出た指摘だけを出す(直った、範囲の外、直さないと決めた、別の決まりの指摘、規則が消えたは、選べない)。
   const findings = list.filter((f) => SELECTABLE_LABELS.has(f.display)).map((f) => {
-    return { number: f.number, weight: f.weight, place: placeKey(f), viewpoint: oneLine(f.rule_viewpoint), problem: `${f.split === true ? `【照合する人で分かれた】1 人は「当たる」(${oneLine(f.split_yes)})、もう 1 人は「当たらない」(${oneLine(f.split_no)})。` : ''}${oneLine(f.problem)}`, decision_needed: f.decision_needed === true, options: f.decision_needed === true ? optionsOf(f).map((o) => oneLine(o)) : [], recommended: f.recommended ?? 1 };
+    return { number: f.number, weight: f.weight, place: placeKey(f), viewpoint: oneLine(f.rule_viewpoint), problem: `${f.split === true ? `【突き合わせる人で分かれた】1 人は「当たる」(${oneLine(f.split_yes)})、もう 1 人は「当たらない」(${oneLine(f.split_no)})。` : ''}${oneLine(f.problem)}`, decision_needed: f.decision_needed === true, options: f.decision_needed === true ? optionsOf(f).map((o) => oneLine(o)) : [], recommended: f.recommended ?? 1 };
   });
   const data = JSON.stringify({ listName: model.listName, listVersion: model.listVersion, approvals: model.approvals, findings }).replace(/</g, '\\u003c');
   const selectPane = `<section id="select"><h2>直す指摘を選ぶ</h2><p>指摘ごとに「直す」か「直さない」を選び、「選んだ結果を保存」を押してください。保存したファイル「直す指摘の選択.json」は、この HTML と同じフォルダに、名前を変えずに置きます。</p>${findings.length === 0 ? '<p>選べる指摘は 0 件です。</p>' : ''}<div id="form"></div><button class="so-btn-primary" id="save" type="button">選んだ結果を保存</button><div id="msg"></div></section>`;

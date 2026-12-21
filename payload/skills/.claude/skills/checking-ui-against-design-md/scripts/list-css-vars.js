@@ -51,7 +51,7 @@ function collect(root) {
   for (const file of walk(root, []).sort()) {
     const found = varsInText(fs.readFileSync(file, "utf8"));
     if (found.length > 0) files++;
-    // 照合者がファイルを見つけられるようにするため、区切りが「/」の、プロジェクトのフォルダからの相対パスにする。
+    // レビュアーがファイルを見つけられるようにするため、区切りが「/」の、プロジェクトのフォルダからの相対パスにする。
     const rel = path.relative(root, file).split(path.sep).join("/");
     // 同じ名前を 2 か所で定義していても、両方を残す。
     for (const v of found) (vars[v.name] = vars[v.name] || []).push({ file: rel, line: v.line, value: v.value });

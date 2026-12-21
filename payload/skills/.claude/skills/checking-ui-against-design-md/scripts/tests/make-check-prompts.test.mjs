@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: make-check-prompts.mjs が、照合の束ごとに照合者 2 人分の指示文を、references/照合の委任.md の空欄 12 個を埋めて章「照合者が返す書式」の全文を続けた形で書くことと、章がないとき、空欄が埋まらないとき、束の一覧の形が違うときに終了コード 1、読めないときと呼び出しの誤りで終了コード 2 と 2 行を出すことを確かめる
+// 目的: make-check-prompts.mjs が、突き合わせの束ごとにレビュアー 2 人分の指示文を、references/照合の委任.md の空欄 12 個を埋めて章「レビュアーが返す書式」の全文を続けた形で書くことと、章がないとき、空欄が埋まらないとき、束の一覧の形が違うときに終了コード 1、読めないときと呼び出しの誤りで終了コード 2 と 2 行を出すことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の make-check-prompts.mjs、2 つ上の references/照合の委任.md
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -57,7 +57,7 @@ test('指示文は、規則ごとの決まりの対象を書き(行がない規�
   assert.ok(p.includes('other_changes') && p.includes('after_look'));
 });
 
-test('束ごとに照合者 2 人分の指示文を書き、空欄 13 個を埋めて返す書式の章を続ける', () => {
+test('束ごとにレビュアー 2 人分の指示文を書き、空欄 13 個を埋めて返す書式の章を続ける', () => {
   const tmp = setup();
   const r = run(tmp);
   assert.equal(r.status, 0, r.stderr);
@@ -79,7 +79,7 @@ test('束ごとに照合者 2 人分の指示文を書き、空欄 13 個を埋�
   const ret = slash(path.join(tmp, '照合', '1-2.json'));
   assert.ok(p.includes(`\n   ${ret}\n`));
   assert.ok(p.includes(`「書いた: ${ret}」の 1 行だけ`));
-  const formatAt = reference.indexOf('## 照合者が返す書式');
+  const formatAt = reference.indexOf('## レビュアーが返す書式');
   assert.ok(p.trimEnd().endsWith(reference.slice(formatAt).trimEnd()));
   assert.ok(read(tmp, '1-1.md').includes(slash(path.join(tmp, '照合', '1-1.json'))));
   const q = read(tmp, '2-1.md');
@@ -108,14 +108,14 @@ const stop = (r, code, reason) => {
 
 test('空欄が埋まらないときは、終了コード 1 で中止する', () => {
   const tmp = setup({ leader: {} });
-  stop(run(tmp), 1, '照合の委任の指示文の空欄が埋まらない(束 1 の空欄 <置く先の CSS のファイルか「なし」> の値が決まらない)');
+  stop(run(tmp), 1, '突き合わせの委任の指示文の空欄が埋まらない(束 1 の空欄 <置く先の CSS のファイルか「なし」> の値が決まらない)');
   assert.ok(!fs.existsSync(path.join(tmp, '指示文')));
   // 規則の一覧にない番号は、節の名前が決まらないので、埋まらない空欄とする。
   stop(run(setup({ bundles: [{ ...BUNDLES[1], code_rules: ['Motion-09'] }] })), 1, '<節の名前と規則の番号の一覧>');
 });
 
 test('束の一覧の形が違うときは、終了コード 1 で中止する', () => {
-  stop(run(setup({ bundles: [] })), 1, '照合の束の一覧の形が違う(照合の束の一覧が 1 件以上の配列でない)');
+  stop(run(setup({ bundles: [] })), 1, '突き合わせの束の一覧の形が違う(突き合わせの束の一覧が 1 件以上の配列でない)');
   stop(run(setup({ bundles: [{ number: 1, code_rules: [], screen_rules: [], files: [], hits: [] }] })), 1, '1 件目の束の files が');
 });
 
@@ -127,10 +127,10 @@ test('照合の委任.md の章がないときは、終了コード 1 で中止�
   const copy = path.join(skill, 'scripts', 'make-check-prompts.mjs');
   fs.copyFileSync(script, copy);
   const ref = path.join(skill, 'references', '照合の委任.md');
-  fs.writeFileSync(ref, reference.slice(0, reference.indexOf('## 照合者が返す書式')));
-  stop(run(setup(), copy), 1, '章「照合者が返す書式」がない');
-  fs.writeFileSync(ref, reference.replace('## 照合の委任の指示文', '## 別の章'));
-  stop(run(setup(), copy), 1, '章「照合の委任の指示文」がない');
+  fs.writeFileSync(ref, reference.slice(0, reference.indexOf('## レビュアーが返す書式')));
+  stop(run(setup(), copy), 1, '章「レビュアーが返す書式」がない');
+  fs.writeFileSync(ref, reference.replace('## 突き合わせの委任の指示文', '## 別の章'));
+  stop(run(setup(), copy), 1, '章「突き合わせの委任の指示文」がない');
 });
 
 test('読めないときと呼び出しの誤りは、終了コード 2', () => {

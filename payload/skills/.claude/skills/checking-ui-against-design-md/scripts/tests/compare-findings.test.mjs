@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: compare-findings.mjs が、今の回のまとめた指摘と前の回の一覧を指紋で突き合わせて、前の回と比べた状態(新しく出た、変わらない、変わった、なくなった)と、直さないと決めた箇所の一覧との照合を付けることを確かめる。直さないと決めた記録が、コードが変わらない限り、調べ直しを重ねても残り、引用がなくなったときだけ消えることも確かめる
+// 目的: compare-findings.mjs が、今の回のまとめた指摘と前の回の一覧を指紋で突き合わせて、前の回と比べた状態(新しく出た、変わらない、変わった、なくなった)と、直さないと決めた箇所の一覧との突き合わせを付けることを確かめる。直さないと決めた記録が、コードが変わらない限り、調べ直しを重ねても残り、引用がなくなったときだけ消えることも確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の compare-findings.mjs ほか、helper.mjs が流すスクリプト
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -24,7 +24,7 @@ const record = (n, line, rule, extra = {}) => {
   return { 指摘の番号: n, 引用: quote, 規則: rule, 理由: '決まりの外', 指紋: fileQuote('a.css', quote), 決めた日: '2026-12-01', ファイル: 'a.css', 行: line, ...extra };
 };
 
-test('最初の照合は、すべて新しく出たで、番号は 1 から付き、直さない記録との照合はなしになる', { skip: AJV_SKIP }, () => {
+test('最初の突き合わせは、すべて新しく出たで、番号は 1 から付き、直さない記録との照合はなしになる', { skip: AJV_SKIP }, () => {
   const w = mk();
   const r = round(w);
   const out = checkAndWrite(w, r, [finding(w, 'Colors-01', 3), finding(w, 'Layout-01', 5)]);
@@ -73,7 +73,7 @@ test('前の回にあって今回ない結果は、なくなったで、前の�
   assert.equal(label(num(2, 'b.css')), '範囲の外');
   assert.equal(label(num(7)), '直った');
   assert.equal(label(num(9)), '残っている');
-  assert.equal(displayOf(rs.find((x) => x.properties.number === num(9)).properties).note, '直していないが、今回の照合では見つからなかった');
+  assert.equal(displayOf(rs.find((x) => x.properties.number === num(9)).properties).note, '直していないが、今回の突き合わせでは見つからなかった');
   assert.equal(label(num(11)), '規則が消えた');
   assert.equal(label(num(14)), '残っている');
   const added = byLine(rs, 12);

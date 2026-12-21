@@ -51,7 +51,7 @@ export function buildSarif(env) {
     直し方の案を出せなかった箇所: dropped.map((d) => ({
       ruleId: d.rule_id, ...(d.file ? { file: d.file } : {}), ...(Number.isInteger(d.line) && d.line >= 1 ? { line: d.line } : {}), problem: d.problem, undefined_vars: d.undefined_vars ?? [],
     })),
-    // 「決まらない」と答えられ、「当たる」と答えた照合者がいない行は、人が確かめるため、一覧に残す(1 件もないときは欄を持たない)。
+    // 「決まらない」と答えられ、「当たる」と答えたレビュアーがいない行は、人が確かめるため、一覧に残す(1 件もないときは欄を持たない)。
     ...(undecided.length > 0 ? { 決まらなかった箇所: undecided.map((u) => ({ ruleId: u.rule_id, file: u.file, line: u.line, reason: u.reason })) } : {}),
     'DESIGN.md の形に合わない点': design.mismatches ?? [],
     当たらなくなった直さない記録: compared.当たらなくなった直さない記録,

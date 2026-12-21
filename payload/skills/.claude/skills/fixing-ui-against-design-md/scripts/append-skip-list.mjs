@@ -23,7 +23,7 @@ if (typeof plan?.project !== 'string' || plan.project === '' || typeof plan?.fol
 
 const listPath = findTarget(path.resolve(plan.folder));
 const sarif = readSarif(listPath);
-if (sarif === null) stop(2, `指摘の一覧 ${listPath} を読めないか、JSON として読めない。`, 'checking-ui-against-design-md で照合し、指摘の一覧のフォルダを確かめてから、もう一度返事をする。');
+if (sarif === null) stop(2, `指摘の一覧 ${listPath} を読めないか、JSON として読めない。`, 'checking-ui-against-design-md で突き合わせ、指摘の一覧のフォルダを確かめてから、もう一度返事をする。');
 const results = new Map(sarif.runs[0].results.map((r) => [r.properties.number, r]));
 
 const target = path.join(plan.project, 'ui-check-results', '直さないと決めた箇所の一覧.json');

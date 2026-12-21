@@ -19,7 +19,7 @@ const cwd = process.cwd();
 const slash = (p) => p.split(path.sep).join('/');
 
 // 指摘の一覧の run の properties「プロジェクトのフォルダ」の値を返す。読めないときと、値がないときは null。
-// checking-ui-against-design-md のプロジェクトのフォルダが git の最上位のフォルダの下のフォルダ(例: frontend)のときも、指摘の file の相対パスと直さないと決めた箇所の一覧の場所を、照合と同じフォルダから決めるために、.git より先にこの値を使う
+// checking-ui-against-design-md のプロジェクトのフォルダが git の最上位のフォルダの下のフォルダ(例: frontend)のときも、指摘の file の相対パスと直さないと決めた箇所の一覧の場所を、突き合わせと同じフォルダから決めるために、.git より先にこの値を使う
 function sarifProject(file) {
   const v = readSarif(file)?.runs?.[0]?.properties?.['プロジェクトのフォルダ'];
   return typeof v === 'string' && v.trim() !== '' ? v.trim() : null;

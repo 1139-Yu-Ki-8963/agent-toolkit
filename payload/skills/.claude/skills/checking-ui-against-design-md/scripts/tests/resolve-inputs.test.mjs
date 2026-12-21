@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: resolve-inputs.mjs が、最初の照合で既定の値と結果の置き場と結果のフォルダと DESIGN.md の版を決め、調べ直しで前の回の照合の入力と回と前の回の一覧の json を読み、直さないと決めた箇所の一覧の行を読むことと、DESIGN.md がないとき、結果のフォルダが既にあるとき、前の回の一覧がないときに終了コード 1 と標準エラーの 2 行で止まることを確かめる
+// 目的: resolve-inputs.mjs が、最初の突き合わせで既定の値と結果の置き場と結果のフォルダと DESIGN.md の版を決め、調べ直しで前の回の突き合わせの入力と回と前の回の一覧の json を読み、直さないと決めた箇所の一覧の行を読むことと、DESIGN.md がないとき、結果のフォルダが既にあるとき、前の回の一覧がないときに終了コード 1 と標準エラーの 2 行で止まることを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の resolve-inputs.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -26,7 +26,7 @@ const NOT_FIX = { 指摘の番号: 12, ファイル: 'sample.html', 行: 42, 引
 const RECORDS = JSON.stringify({ 記録: [NOT_FIX], 場所の決まらない記録: [] });
 fs.writeFileSync(path.join(proj, 'ui-check-results', '直さないと決めた箇所の一覧.json'), RECORDS);
 
-test('部品の関数: 開始日時、結果の置き場、照合の入力、直さないと決めた箇所の行', { skip: AJV_SKIP }, () => {
+test('部品の関数: 開始日時、結果の置き場、突き合わせの入力、直さないと決めた箇所の行', { skip: AJV_SKIP }, () => {
   assert.equal(startedAt(new Date(2026, 11, 4, 9, 5)), '2026-12-04-0905');
   assert.equal(resultPlace('/w/repo/app', '/w/repo'), path.join('/w', 'ui-check-results', 'repo', 'app'));
   assert.deepEqual(readCheckInputs(JSON.stringify({ runs: [{ properties: { プロジェクトのフォルダ: '/p', 'DESIGN.md のパス': 'DESIGN.md', 'DESIGN.md の版': 'aaa', 範囲: 'src', 入口のファイルか: true, 画面: [], 照合した画面のファイル: ['src/a.tsx'] } }] })), { プロジェクトのフォルダ: '/p', 'DESIGN.md': 'DESIGN.md', 'DESIGN.md の版': 'aaa', 範囲: 'src', 入口のファイルか: '入口のファイル', 画面: [], 照合した画面のファイル: ['src/a.tsx'] });
@@ -58,7 +58,7 @@ test('直さないと決めた箇所の一覧.json は、読んだ配列を出�
   assert.equal(out().status, 1, '前の版の形(配列)は、形に合わない');
 });
 
-test('最初の照合は、既定の値を入れ、結果のフォルダを置き場の下の開始日時にし、DESIGN.md の版を出す', { skip: AJV_SKIP }, () => {
+test('最初の突き合わせは、既定の値を入れ、結果のフォルダを置き場の下の開始日時にし、DESIGN.md の版を出す', { skip: AJV_SKIP }, () => {
   const r = run(proj, '--project', proj, '--screen', 'http://localhost:3000/login');
   assert.equal(r.status, 0, r.stderr);
   const x = JSON.parse(r.stdout);
@@ -73,7 +73,7 @@ test('最初の照合は、既定の値を入れ、結果のフォルダを置�
   assert.equal(x.直さないと決めた箇所の一覧.length, 1);
 });
 
-test('調べ直しは、前の回の照合の入力を読み、回と前の回の一覧の json を決める', { skip: AJV_SKIP }, () => {
+test('調べ直しは、前の回の突き合わせの入力を読み、回と前の回の一覧の json を決める', { skip: AJV_SKIP }, () => {
   const results = path.join(tmp, 'results', '2026-12-04-1030');
   fs.mkdirSync(path.join(results, '調べ直し-2'), { recursive: true });
   const list = (props) => JSON.stringify({ runs: [{ results: [], properties: props }] });

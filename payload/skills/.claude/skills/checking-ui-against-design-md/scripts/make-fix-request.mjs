@@ -64,7 +64,7 @@ export function main(argv) {
 
     // 読む直前に、一覧が形に合うかを確かめる(引用は、読んだ直後のファイルとの確かめなので、ここでは見ない)
     const shape = runShape(LIST_SHAPE, listFile);
-    if (shape.code !== 0) throw new Stop(1, `${slash(listFile)} が指摘の一覧の形に合わない(${shape.lines.slice(0, 3).join(' / ')})。`, '照合し直して一覧を作り直してから、もう一度実行する。');
+    if (shape.code !== 0) throw new Stop(1, `${slash(listFile)} が指摘の一覧の形に合わない(${shape.lines.slice(0, 3).join(' / ')})。`, '突き合わせ直して一覧を作り直してから、もう一度実行する。');
     const bytes = fs.readFileSync(listFile);
     const sarif = JSON.parse(bytes.toString('utf8'));
     const screens = sarif.runs?.[0]?.properties?.画面 ?? [];

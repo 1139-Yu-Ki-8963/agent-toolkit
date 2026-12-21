@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "直さないと決めた箇所の一覧.json の形",
-  "description": "直さないと決めた指摘の記録。fixing-ui-against-design-md が書き、checking-ui-against-design-md が読む。照合の突き合わせは指紋(fileQuote/v1)で行い、規則の番号は指紋に入れない。ファイルと行が決まる指摘は「記録」に、画面の指摘でファイルか行が決まらないもの(引用は「<URL> の <写真の中の場所か部品のセレクタ>」)は「場所の決まらない記録」に置く。直し skill は、指摘の一覧の指紋を、そのまま指紋の欄に写す。今の回で当たらなくなった記録は、checking-ui-against-design-md が指摘の一覧の run の properties の「当たらなくなった直さない記録」に出し、この一覧から消す。",
+  "description": "直さないと決めた指摘の記録。fixing-ui-against-design-md が書き、checking-ui-against-design-md が読む。突き合わせの突き合わせは指紋(fileQuote/v1)で行い、規則の番号は指紋に入れない。ファイルと行が決まる指摘は「記録」に、画面の指摘でファイルか行が決まらないもの(引用は「<URL> の <写真の中の場所か部品のセレクタ>」)は「場所の決まらない記録」に置く。直し skill は、指摘の一覧の指紋を、そのまま指紋の欄に写す。今の回で当たらなくなった記録は、checking-ui-against-design-md が指摘の一覧の run の properties の「当たらなくなった直さない記録」に出し、この一覧から消す。",
   "type": "object",
   "additionalProperties": false,
   "required": [

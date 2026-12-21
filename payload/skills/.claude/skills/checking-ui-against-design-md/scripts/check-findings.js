@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// 目的: 照合者の返り値の JSON(「判定」の配列と「指摘」の配列を持つオブジェクト)の形(判定ごとの答えの値と理由と、「当たる」のときだけ指摘の欄を持つこと、--bundles があるときは、挙げた行のすべてに答えがあり、挙げた行にない行に答えていないこと、変更の組の 2 件目からの変更の before がファイルにあること、直したあとの見た目を持つこと、前の文を消すだけの直しの後の文が空の文字列でよいことを含む。指摘だけの配列は前の形として読む)(kind が insert の指摘の file がプロジェクトのフォルダの下にあるかと、insert_after が空でないときは、その行が file にちょうど 1 回あるかと、--root があるときは、引用が file の line の行からの行にあるかを含む)と、直し方の案の CSS の変数が CSS の変数の一覧にあるかを検証し、--merged のときは同じ直しの指摘が 2 件ないかも検証する
-// 引数: [--root "<プロジェクトのフォルダ>"] [--css-vars "<CSS の変数の一覧の JSON>"] [--bundles "<照合の束の一覧の JSON>"](返り値のファイルの名前「<束の番号>-<照合者の番号>.json」の束の挙げた行のすべてに答えがあるかを確かめる) [--merged] [--retried](step 6-6 で、起動し直した照合者の返り値を確かめるときだけ付ける) "<返り値のファイルのパス>"...
-// 読むもの: 返り値のファイル、<CSS の変数の一覧の JSON>、<照合の束の一覧の JSON>、kind が insert の指摘の置く先のファイル
-// 書くもの: なし(標準エラーに、形の崩れたファイルごとの「<パス>: <欄の場所と理由>。直し方: <直し方>」の行。--retried で形の崩れたファイルがあるときは、標準エラーにさらに「理由: 照合者の返り値が、起動し直しても決めた形と違う(<外れの行を「 / 」で並べた文>)。」と「ユーザーが次にすること: 照合の委任の指示文を確かめてから、もう一度依頼する。」の 2 行。合格のときは、標準出力に「形が合う: <件数> 件」。呼び出しの誤りのときは、標準出力に誤りの 1 行と、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行)
+// 目的: レビュアーの返り値の JSON(「判定」の配列と「指摘」の配列を持つオブジェクト)の形(判定ごとの答えの値と理由と、「当たる」のときだけ指摘の欄を持つこと、--bundles があるときは、挙げた行のすべてに答えがあり、挙げた行にない行に答えていないこと、変更の組の 2 件目からの変更の before がファイルにあること、直したあとの見た目を持つこと、前の文を消すだけの直しの後の文が空の文字列でよいことを含む。指摘だけの配列は前の形として読む)(kind が insert の指摘の file がプロジェクトのフォルダの下にあるかと、insert_after が空でないときは、その行が file にちょうど 1 回あるかと、--root があるときは、引用が file の line の行からの行にあるかを含む)と、直し方の案の CSS の変数が CSS の変数の一覧にあるかを検証し、--merged のときは同じ直しの指摘が 2 件ないかも検証する
+// 引数: [--root "<プロジェクトのフォルダ>"] [--css-vars "<CSS の変数の一覧の JSON>"] [--bundles "<突き合わせの束の一覧の JSON>"](返り値のファイルの名前「<束の番号>-<レビュアーの番号>.json」の束の挙げた行のすべてに答えがあるかを確かめる) [--merged] [--retried](step 6-6 で、起動し直したレビュアーの返り値を確かめるときだけ付ける) "<返り値のファイルのパス>"...
+// 読むもの: 返り値のファイル、<CSS の変数の一覧の JSON>、<突き合わせの束の一覧の JSON>、kind が insert の指摘の置く先のファイル
+// 書くもの: なし(標準エラーに、形の崩れたファイルごとの「<パス>: <欄の場所と理由>。直し方: <直し方>」の行。--retried で形の崩れたファイルがあるときは、標準エラーにさらに「理由: レビュアーの返り値が、起動し直しても決めた形と違う(<外れの行を「 / 」で並べた文>)。」と「ユーザーが次にすること: 突き合わせの委任の指示文を確かめてから、もう一度依頼する。」の 2 行。合格のときは、標準出力に「形が合う: <件数> 件」。呼び出しの誤りのときは、標準出力に誤りの 1 行と、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行)
 // 終了コード: 0 は正常。1 は形の崩れたファイルがある。2 は呼び出しの誤り。3 は形は合い、定義のない CSS の変数を書く案だけがある
 const fs = require("fs");
 const path = require("path");
@@ -39,7 +39,7 @@ function lookProblemOf(item) {
   return null;
 }
 
-// 照合する人が返す指摘は、直したあとの見た目を、案ごとに必ず持つ。
+// 突き合わせる人が返す指摘は、直したあとの見た目を、案ごとに必ず持つ。
 function lookRequiredOf(item) {
   return "after_look" in item ? null : "after_look(直したあとの見た目)がない";
 }
@@ -118,7 +118,7 @@ function problemOf(item) {
 }
 
 function squash(text) {
-  // 照合者ごとに写した文字列の空白の並びが違っても、同じ文字列とするため、空白の連なりを 1 つの空白にする。
+  // レビュアーごとに写した文字列の空白の並びが違っても、同じ文字列とするため、空白の連なりを 1 つの空白にする。
   return String(text ?? "").replace(/[ \t\r\n]+/g, " ").trim();
 }
 
@@ -160,7 +160,7 @@ function varProblemOf(item, defined) {
 }
 
 function placeKey(f) {
-  // 1 つの数で書いた照合者と配列で書いた照合者の指摘を、同じ鍵にするため、幅を小さい順に並べる。
+  // 1 つの数で書いたレビュアーと配列で書いたレビュアーの指摘を、同じ鍵にするため、幅を小さい順に並べる。
   const widths = (Array.isArray(f.width) ? f.width : [f.width]).slice().sort((a, b) => a - b);
   return JSON.stringify([f.url, widths, f.selector, f.selector ? "" : squash(f.photo_area)]);
 }
@@ -194,7 +194,7 @@ function sameFix(a, b) {
   const set = (f) => JSON.stringify(optionsOf(f).map(strictKey).sort());
   if (set(a) !== set(b)) return false;
   if ("url" in a) return placeKey(a) === placeKey(b);
-  // 照合者の返り値は line_end を持たないため、line_end がないときは line を行の範囲の終わりとする。
+  // レビュアーの返り値は line_end を持たないため、line_end がないときは line を行の範囲の終わりとする。
   const end = (f) => (Number.isInteger(f.line_end) ? f.line_end : f.line);
   return a.file === b.file && a.line <= end(b) && b.line <= end(a);
 }
@@ -223,7 +223,7 @@ function insertProblemOf(item, root) {
   return hits === 1 ? null : `insert_after の行が ${item.file} に ${hits} 回ある(1 回であること)`;
 }
 
-// 指摘の引用が、そのファイルの line の行から始まる行にあるか。推し量ったファイルの指摘と、引用のない指摘と、kind が insert の指摘は、見ない。一覧の JSON を書く step 8-1 の確かめが、同じ確かめで一覧を止めるので、照合者の返り値の段階で、行の書き違いを直させる
+// 指摘の引用が、そのファイルの line の行から始まる行にあるか。推し量ったファイルの指摘と、引用のない指摘と、kind が insert の指摘は、見ない。一覧の JSON を書く step 8-1 の確かめが、同じ確かめで一覧を止めるので、レビュアーの返り値の段階で、行の書き違いを直させる
 function quoteProblemOf(item, root) {
   if (item.kind === "insert" || !item.file || squash(item.quote) === "" || !(item.line >= 1) || item.file_guessed === true) return null;
   const full = path.isAbsolute(item.file) ? item.file : path.join(root || process.cwd(), item.file);
@@ -240,14 +240,14 @@ function hitKey(ruleId, file, line) {
   return JSON.stringify([String(ruleId), String(file).split(path.sep).join("/"), Number(line)]);
 }
 
-// 照合の束の一覧(make-bundles.mjs が書く)から、束の番号ごとの、挙げた行の鍵の集まりを作る。
+// 突き合わせの束の一覧(make-bundles.mjs が書く)から、束の番号ごとの、挙げた行の鍵の集まりを作る。
 function expectedFromBundles(bundles) {
   const out = new Map();
   for (const b of Array.isArray(bundles) ? bundles : []) out.set(b.number, new Set((b.hits ?? []).map((h) => hitKey(h.rule_id, h.file, h.line))));
   return out;
 }
 
-// 照合する人の返り値のファイルの中身を、判定の配列と指摘の配列にする。返り値は {"判定": [...], "指摘": [...]}。判定の「当たる」の件が持つ指摘(finding)は、「指摘」の配列の指摘と同じに扱い、挙げた行の鍵を hit_key に付ける。指摘だけの配列(前の形)は、判定を持たない返り値として読む。
+// 突き合わせる人の返り値のファイルの中身を、判定の配列と指摘の配列にする。返り値は {"判定": [...], "指摘": [...]}。判定の「当たる」の件が持つ指摘(finding)は、「指摘」の配列の指摘と同じに扱い、挙げた行の鍵を hit_key に付ける。指摘だけの配列(前の形)は、判定を持たない返り値として読む。
 function readReturn(data) {
   if (Array.isArray(data)) return { judgments: [], findings: data, legacy: true };
   if (!data || typeof data !== "object" || !Array.isArray(data["判定"]) || !Array.isArray(data["指摘"])) return { form: "返り値が、配列「判定」と配列「指摘」を持つオブジェクトでない" };
@@ -349,7 +349,7 @@ function main() {
     if (a.cssVars) defined = readVars(a.cssVars);
     if (a.bundles) {
       const expected = expectedFromBundles(JSON.parse(fs.readFileSync(a.bundles, "utf8")));
-      // 返り値のファイルの名前「<束の番号>-<照合者の番号>.json」の束の番号で、その束の挙げた行を引く。
+      // 返り値のファイルの名前「<束の番号>-<レビュアーの番号>.json」の束の番号で、その束の挙げた行を引く。
       expectedFor = (file) => { const m = path.basename(file).match(/^(\d+)-\d+\.json$/); return m && expected.has(Number(m[1])) ? expected.get(Number(m[1])) : null; };
     }
   } catch (e) {
@@ -371,10 +371,10 @@ function main() {
   }
   for (const l of out) console.error(l);
   if (broken > 0) {
-    // 起動し直した照合者の返り値も形が崩れたときは、手順の進め方 next.mjs が起動し直しの回数を数え、2 回を超えたときに中止の表示に写す 2 行を出す。
+    // 起動し直したレビュアーの返り値も形が崩れたときは、手順の進め方 next.mjs が起動し直しの回数を数え、2 回を超えたときに中止の表示に写す 2 行を出す。
     if (a.retried) {
-      console.error(`理由: 照合者の返り値が、起動し直しても決めた形と違う(${out.join(" / ")})。`);
-      console.error("ユーザーが次にすること: 照合の委任の指示文を確かめてから、もう一度依頼する。");
+      console.error(`理由: レビュアーの返り値が、起動し直しても決めた形と違う(${out.join(" / ")})。`);
+      console.error("ユーザーが次にすること: 突き合わせの委任の指示文を確かめてから、もう一度依頼する。");
     }
     process.exit(1);
   }

@@ -16,7 +16,7 @@ after(() => worlds.forEach((w) => w.cleanup()));
 const mk = () => { const w = world('write-list-json'); worlds.push(w); return w; };
 const TWO_LINES = /\n?理由: [^\n]+\nユーザーが次にすること: [^\n]+\n$/;
 
-test('最初の照合は、SARIF 2.1.0 の一覧を書き、結果が規則の番号、場所、指紋、番号を持ち、run の properties が照合の入力を持つ', { skip: AJV_SKIP }, () => {
+test('最初の突き合わせは、SARIF 2.1.0 の一覧を書き、結果が規則の番号、場所、指紋、番号を持ち、run の properties が突き合わせの入力を持つ', { skip: AJV_SKIP }, () => {
   const w = mk();
   const r = round(w, { pairs: ['a.css', 'b.css'] });
   const out = checkAndWrite(w, r, [finding(w, 'Colors-01', 3)]);

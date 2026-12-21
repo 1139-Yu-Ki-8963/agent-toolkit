@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: show-result.mjs が、一覧の JSON(SARIF)から、調べ終わりの文(最初の照合の指摘が 1 件以上と 0 件、調べ直し)を作り、確定した入力がないときと一覧を読めないときに標準エラーの 2 行で止まることを確かめる
+// 目的: show-result.mjs が、一覧の JSON(SARIF)から、調べ終わりの文(最初の突き合わせの指摘が 1 件以上と 0 件、調べ直し)を作り、確定した入力がないときと一覧を読めないときに標準エラーの 2 行で止まることを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の show-result.mjs、helper.mjs が流すスクリプト
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -16,7 +16,7 @@ after(() => worlds.forEach((w) => w.cleanup()));
 const mk = () => { const w = world('show-result'); worlds.push(w); return w; };
 const TWO_LINES = /^理由: [^\n]+\nユーザーが次にすること: [^\n]+\n$/;
 
-test('最初の照合で指摘が 1 件以上のときは、重さごとの行と決めてもらうことと件数を出す', { skip: AJV_SKIP }, () => {
+test('最初の突き合わせで指摘が 1 件以上のときは、重さごとの行と決めてもらうことと件数を出す', { skip: AJV_SKIP }, () => {
   const w = mk();
   const r = round(w);
   assert.equal(checkAndWrite(w, r, [finding(w, 'Colors-01', 3), finding(w, 'Colors-02', 5, { decision_needed: true, fix_after: ['案 1 の文', '案 2 の文'] })]).status, 0);
@@ -32,7 +32,7 @@ test('最初の照合で指摘が 1 件以上のときは、重さごとの行�
   assert.ok(lines.some((l) => l.startsWith('2. 案 1:')) && lines.some((l) => l.includes('おすすめ: 案 1(')));
 });
 
-test('最初の照合で指摘が 0 件のときは、3 行だけを出す', { skip: AJV_SKIP }, () => {
+test('最初の突き合わせで指摘が 0 件のときは、3 行だけを出す', { skip: AJV_SKIP }, () => {
   const w = mk();
   const r = round(w);
   checkAndWrite(w, r, []);

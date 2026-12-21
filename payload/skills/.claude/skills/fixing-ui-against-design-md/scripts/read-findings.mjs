@@ -16,7 +16,7 @@ const stop = (code, reason, next, lines = []) => { for (const l of lines) consol
 const argv = process.argv.slice(2);
 if (argv.length !== 3 || !argv[0] || !argv[1] || !argv[2]) stop(2, 'read-findings.mjs の引数が、指摘の一覧のフォルダと直さないと決めた箇所の一覧のパスとプロジェクトのフォルダの 3 つでない。', 'node "<SKILL.md があるフォルダ>/scripts/read-findings.mjs" "<指摘の一覧のフォルダ>" "<直さないと決めた箇所の一覧のパス>" "<プロジェクトのフォルダ>" の形で、もう一度実行する。');
 const [folder, skipPath, project] = argv;
-const NEXT = 'checking-ui-against-design-md で照合し、指摘の一覧のフォルダを確かめてから、もう一度依頼する。';
+const NEXT = 'checking-ui-against-design-md で突き合わせ、指摘の一覧のフォルダを確かめてから、もう一度依頼する。';
 const bad = (what, lines) => stop(1, `${what} を読めないか、指摘の一覧の形かつながりと違う。`, NEXT, lines);
 
 const target = findTarget(folder);

@@ -36,7 +36,7 @@ const call = (tmp) => {
   try { return { code: main(tmp === undefined ? [] : [tmp]), stdout: out.join(''), stderr: err.join('') }; } finally { process.stdout.write = so; process.stderr.write = se; }
 };
 
-test('最初の照合は、指摘の一覧の json と html がどちらもあれば、終了コード 0 と「確かめた: 2 ファイル」を出す', () => {
+test('最初の突き合わせは、指摘の一覧の json と html がどちらもあれば、終了コード 0 と「確かめた: 2 ファイル」を出す', () => {
   const r = call(make().tmp);
   assert.equal(r.code, 0, r.stderr);
   assert.equal(r.stdout, '確かめた: 2 ファイル\n');

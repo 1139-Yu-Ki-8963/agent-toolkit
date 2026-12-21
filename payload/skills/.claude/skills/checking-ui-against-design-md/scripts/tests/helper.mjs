@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: テストが使う部品。架空のプロジェクトと DESIGN.md と一時フォルダを作り、まとめた指摘から一覧の JSON までの本物のスクリプトを順に流す(最初の照合と調べ直しの両方)
+// 目的: テストが使う部品。架空のプロジェクトと DESIGN.md と一時フォルダを作り、まとめた指摘から一覧の JSON までの本物のスクリプトを順に流す(最初の突き合わせと調べ直しの両方)
 // 引数: なし(部品。テストが読み込む)
 // 読むもの: 1 つ上のフォルダのスクリプト
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(world.cleanup() で消す)
@@ -38,7 +38,7 @@ export function world(prefix = 'ui-test') {
   return w;
 }
 
-// 照合者の返り値の 1 件(file は絶対パス)
+// レビュアーの返り値の 1 件(file は絶対パス)
 export function finding(w, id, line, over = {}) {
   const file = over.file ?? 'a.css';
   const quote = over.quote ?? `x${line}: v${line};`;
@@ -53,7 +53,7 @@ export function run(script, ...args) {
   return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 }
 
-// 1 回の照合の一時フォルダと確定した入力を作る。pairs は照合した画面のファイル(プロジェクトの下の相対パス)。recheck を渡すと調べ直し
+// 1 回の突き合わせの一時フォルダと確定した入力を作る。pairs は照合した画面のファイル(プロジェクトの下の相対パス)。recheck を渡すと調べ直し
 export function round(w, { pairs = ['a.css'], urls = [], recheck = false, fixed = [] } = {}) {
   w.rounds += 1;
   const tmp = path.join(w.base, `tmp-${w.rounds}`);
@@ -74,7 +74,7 @@ export function round(w, { pairs = ['a.css'], urls = [], recheck = false, fixed 
   return { tmp, input, target, listFile: path.join(target, recheck ? '調べ直しの結果.json' : '指摘の一覧.json') };
 }
 
-// 照合者 2 人の返り値を書き、まとめて(merge-findings.js)、突き合わせ(compare-findings.mjs)、一覧の JSON を書く(write-list-json.mjs)。途中で止まったら、その結果を返す
+// レビュアー 2 人の返り値を書き、まとめて(merge-findings.js)、突き合わせ(compare-findings.mjs)、一覧の JSON を書く(write-list-json.mjs)。途中で止まったら、その結果を返す
 export function checkAndWrite(w, r, findings) {
   for (const who of ['1-1', '1-2']) fs.writeFileSync(path.join(r.tmp, '照合', `${who}.json`), JSON.stringify(findings));
   const m = run('merge-findings.js', '--design', w.design, '--root', w.proj, '--out', path.join(r.tmp, 'まとめた指摘.json'), '--dropped', path.join(r.tmp, '外した指摘.json'), path.join(r.tmp, '照合', '1-1.json'), path.join(r.tmp, '照合', '1-2.json'));

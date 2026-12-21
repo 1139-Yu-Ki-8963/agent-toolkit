@@ -38,7 +38,7 @@ test('2 種類の記録を 1 つにした一時ファイルは、compare が読�
   assert.deepEqual(out.古い記録.map((x) => x.指紋), [fileQuote('a.css', 'q2'), fileQuote('a.css', 'http://localhost:3000 の 右上')]);
 });
 
-test('当たらなくなった記録は、引用がファイルからなくなったか、ファイルがなくなった記録だけで、場所の決まらない記録と、照合していないファイルの記録は残す', () => {
+test('当たらなくなった記録は、引用がファイルからなくなったか、ファイルがなくなった記録だけで、場所の決まらない記録と、突き合わせていないファイルの記録は残す', () => {
   const r = { 記録: [located('あり'), located('なし'), { ...located('なし'), ファイル: 'b.css' }, { ...located('x'), ファイル: 'gone.css' }], 場所の決まらない記録: [rec('http://localhost:3000 の 右上')] };
   const texts = { [path.join('/p', 'a.css')]: 'ここに  あり がある', [path.join('/p', 'b.css')]: '中身', [path.join('/p', 'gone.css')]: null };
   const readText = (f) => (f in texts ? texts[f] : null);
