@@ -35,11 +35,11 @@ function upDrift(S, upNo, approvedFp, now) {
 function prepare(db) {
   return {
     reqs: db.prepare('SELECT r.spec_no, r.status, r.doc, r.line, r.text, r.fp, f.name AS feature FROM requirement r LEFT JOIN feature f ON f.id = r.feature ORDER BY r.spec_no').all(),
-    bdOf: db.prepare('SELECT l.bd, l.req_fp, l.bd_fp, l.approval_id, b.status, b.doc, b.line, b.text, b.fp FROM req_basic_link l LEFT JOIN basic_design b ON b.spec_no = l.bd WHERE l.req = ? ORDER BY l.bd'),
-    ddOf: db.prepare('SELECT y.dd, y.bd_fp, y.dd_fp, y.approval_id, d.status, d.doc, d.line, d.text, d.fp FROM basic_detail_link y LEFT JOIN detailed_design d ON d.spec_no = y.dd WHERE y.bd = ? ORDER BY y.dd'),
-    symOf: db.prepare('SELECT c.sym_key, c.sym_fp, c.dd_fp, c.approval_id, s.file, s.line, s.name, s.fp FROM detail_code_link c LEFT JOIN code_symbol s ON s.sym_key = c.sym_key WHERE c.dd = ? ORDER BY c.sym_key'),
+    bdOf: db.prepare("SELECT l.bd, l.req_fp, l.bd_fp, l.approval_id, b.status, b.doc, b.line, b.text, b.fp FROM req_basic_link l LEFT JOIN basic_design b ON b.spec_no = l.bd WHERE l.req = ? AND l.state = '有効' ORDER BY l.bd"),
+    ddOf: db.prepare("SELECT y.dd, y.bd_fp, y.dd_fp, y.approval_id, d.status, d.doc, d.line, d.text, d.fp FROM basic_detail_link y LEFT JOIN detailed_design d ON d.spec_no = y.dd WHERE y.bd = ? AND y.state = '有効' ORDER BY y.dd"),
+    symOf: db.prepare("SELECT c.sym_key, c.sym_fp, c.dd_fp, c.approval_id, s.file, s.line, s.name, s.fp FROM detail_code_link c LEFT JOIN code_symbol s ON s.sym_key = c.sym_key WHERE c.dd = ? AND c.state = '有効' ORDER BY c.sym_key"),
     testOf: db.prepare('SELECT file, line, name FROM test_case WHERE ref_no = ? AND level = ? ORDER BY file, line'),
-    testLinkOf: db.prepare('SELECT k.test_fp, k.spec_fp, k.approval_id, t.file, t.line, t.name, t.fp FROM test_link k LEFT JOIN test_case t ON t.test_key = k.test_key WHERE k.spec_no = ? AND k.level = ? ORDER BY k.test_key'),
+    testLinkOf: db.prepare("SELECT k.test_fp, k.spec_fp, k.approval_id, t.file, t.line, t.name, t.fp FROM test_link k LEFT JOIN test_case t ON t.test_key = k.test_key WHERE k.spec_no = ? AND k.level = ? AND k.state = '有効' ORDER BY k.test_key"),
     ndOf: db.prepare('SELECT approved_by, approved_at, fp_at_approval FROM no_downstream WHERE no = ? AND layer = ? LIMIT 1'),
     pendOf: db.prepare('SELECT kind, question FROM pending WHERE req = ? AND col = ? ORDER BY pending_id'),
     version: { get: (() => { const s = db.prepare('SELECT text FROM entry_version WHERE spec_no = ? AND fp = ? ORDER BY run_id DESC LIMIT 1'); return (a, b) => s.get(a, b); })() },
@@ -103,11 +103,11 @@ function filesAndUnlinked(db) {
     files[c] = db.prepare('SELECT path, status, reason FROM source_file WHERE layer = ? ORDER BY path').all(c).map((x) => [x.path, x.status, x.reason ?? '']);
   }
   const unlinked = {
-    コード: db.prepare('SELECT s.file AS file, COUNT(*) AS n FROM code_symbol s WHERE NOT EXISTS(SELECT 1 FROM detail_code_link c WHERE c.sym_key = s.sym_key) GROUP BY s.file ORDER BY n DESC, s.file').all().map((x) => [x.file, Number(x.n)]),
-    基本設計: db.prepare("SELECT b.spec_no, b.doc, b.line, b.text FROM basic_design b WHERE b.status = '有効' AND NOT EXISTS(SELECT 1 FROM req_basic_link l WHERE l.bd = b.spec_no) ORDER BY b.spec_no").all().map((x) => [x.spec_no, place(x.doc, x.line), x.text]),
-    詳細設計: db.prepare("SELECT d.spec_no, d.doc, d.line, d.text FROM detailed_design d WHERE d.status = '有効' AND NOT EXISTS(SELECT 1 FROM basic_detail_link y WHERE y.dd = d.spec_no) ORDER BY d.spec_no").all().map((x) => [x.spec_no, place(x.doc, x.line), x.text]),
+    コード: db.prepare("SELECT s.file AS file, COUNT(*) AS n FROM code_symbol s WHERE NOT EXISTS(SELECT 1 FROM detail_code_link c WHERE c.sym_key = s.sym_key AND c.state = '有効') GROUP BY s.file ORDER BY n DESC, s.file").all().map((x) => [x.file, Number(x.n)]),
+    基本設計: db.prepare("SELECT b.spec_no, b.doc, b.line, b.text FROM basic_design b WHERE b.status = '有効' AND NOT EXISTS(SELECT 1 FROM req_basic_link l WHERE l.bd = b.spec_no AND l.state = '有効') ORDER BY b.spec_no").all().map((x) => [x.spec_no, place(x.doc, x.line), x.text]),
+    詳細設計: db.prepare("SELECT d.spec_no, d.doc, d.line, d.text FROM detailed_design d WHERE d.status = '有効' AND NOT EXISTS(SELECT 1 FROM basic_detail_link y WHERE y.dd = d.spec_no AND y.state = '有効') ORDER BY d.spec_no").all().map((x) => [x.spec_no, place(x.doc, x.line), x.text]),
   };
-  const unlinkedTests = db.prepare("SELECT t.level, t.file, t.line, t.name FROM test_case t WHERE t.ref_no IS NULL AND NOT EXISTS(SELECT 1 FROM test_link k WHERE k.test_key = t.test_key) ORDER BY t.level, t.file, t.line").all();
+  const unlinkedTests = db.prepare("SELECT t.level, t.file, t.line, t.name FROM test_case t WHERE t.ref_no IS NULL AND NOT EXISTS(SELECT 1 FROM test_link k WHERE k.test_key = t.test_key AND k.state = '有効') ORDER BY t.level, t.file, t.line").all();
   for (const lv of ['単体', '結合', '総合']) unlinked[`${lv}テスト`] = unlinkedTests.filter((x) => x.level === lv).map((x) => ['なし', `${x.file} ${x.line} 行`, x.name]);
   return { files, unlinked };
 }

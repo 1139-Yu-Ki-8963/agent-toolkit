@@ -15,10 +15,10 @@ import { put, tmpDir } from './ledger-fixture.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const tmp = tmpDir('ledger-db-');
 try {
-  // spec.db を作ると、版 1 と、番号の数え始めを持つ
+  // spec.db を作ると、版 2 と、番号の数え始めを持つ
   const file = path.join(tmp, '仕様管理', 'spec.db');
   const db = createLedger(file);
-  assert.equal(db.prepare("SELECT value FROM db_meta WHERE key = 'schema_version'").get().value, '1');
+  assert.equal(db.prepare("SELECT value FROM db_meta WHERE key = 'schema_version'").get().value, '2');
   const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all().map((r) => r.name);
   for (const t of ['approval', 'basic_design', 'code_symbol', 'db_meta', 'detail_code_link', 'detailed_design', 'entry_version', 'feature', 'no_downstream', 'no_upstream', 'pending', 'req_basic_link', 'basic_detail_link', 'requirement', 'run', 'source_file', 'test_case', 'test_link']) assert.ok(tables.includes(t), `表 ${t} がある`);
 
@@ -95,6 +95,41 @@ try {
   const ok = spawnSync(process.execPath, ['--input-type=module', '-e', `import { sqliteAvailable } from ${JSON.stringify(path.join(HERE, '..', 'ledger-db.mjs'))}; console.log(sqliteAvailable);`], { encoding: 'utf8' });
   assert.equal(ok.stdout.trim(), 'true');
   assert.ok(!/SQLite is an experimental/.test(ok.stderr), ok.stderr);
+  // 前の版(版 1)の spec.db は、列 state がないので、版を言う理由を持つ誤りで止まる(列を足して読み進めず、spec.db を変えない)
+  const v1 = path.join(tmp, '版1', 'spec.db');
+  const v1db = createLedger(v1);
+  v1db.prepare("UPDATE db_meta SET value = '1' WHERE key = 'schema_version'").run();
+  v1db.close();
+  const v1Before = fs.readFileSync(v1);
+  assert.throws(() => openLedger(v1), (x) => x instanceof LedgerError && x.code === 1 && x.reason.includes('schema_version 1') && x.reason.includes('スキルの版(2)') && x.next.length > 0);
+  assert.ok(fs.readFileSync(v1).equals(v1Before), '止まったあとも、前の版の spec.db は 1 バイトも変わらない');
+  // 4 つのつながりの表は、列 state(既定「有効」)を持つ
+  const sdb = createLedger(path.join(tmp, 'state', 'spec.db'));
+  for (const t of ['req_basic_link', 'basic_detail_link', 'detail_code_link', 'test_link']) {
+    const col = sdb.prepare(`PRAGMA table_info(${t})`).all().find((c) => c.name === 'state');
+    assert.ok(col, `${t} が列 state を持つ`);
+    assert.equal(col.dflt_value, "'有効'");
+    assert.equal(col.notnull, 1);
+  }
+  // 仕様を「削除」にすると、同じ処理の中で、その仕様を端に持つつながりの state が「端の仕様を削除」になり、行は残る。ほかのつながりは変わらない
+  const run2 = addRun(sdb, '{}');
+  const mk = (layer, no) => { const e = { doc: 'd.md', line: 1, heading: 'h', text: no, fp: fingerprint(no) }; insertSpec(sdb, layer, no, e, run2); };
+  mk('要件', 'REQ-0001'); mk('基本設計', 'BD-0001'); mk('基本設計', 'BD-0002'); mk('詳細設計', 'DD-00001');
+  sdb.prepare("INSERT INTO req_basic_link(req, bd, req_fp, bd_fp, origin, approval_id) VALUES('REQ-0001', 'BD-0001', 'a', 'b', '承認', 1), ('REQ-0001', 'BD-0002', 'a', 'c', '番号', NULL)").run();
+  sdb.prepare("INSERT INTO basic_detail_link(bd, dd, bd_fp, dd_fp, origin, approval_id) VALUES('BD-0001', 'DD-00001', 'b', 'd', '承認', 2)").run();
+  sdb.prepare("INSERT INTO detail_code_link(dd, sym_key, dd_fp, sym_fp, origin, approval_id) VALUES('DD-00001', 'f', 'd', 'e', '番号', NULL)").run();
+  sdb.prepare("INSERT INTO test_link(spec_no, level, test_key, spec_fp, test_fp, origin, approval_id) VALUES('DD-00001', '単体', 'u', 'd', 'x', '承認', 3)").run();
+  setSpecStatus(sdb, '基本設計', 'BD-0001', '削除');
+  const states = (t) => sdb.prepare(`SELECT state FROM ${t} ORDER BY rowid`).all().map((r) => r.state);
+  assert.deepEqual(states('req_basic_link'), ['端の仕様を削除', '有効']);
+  assert.deepEqual(states('basic_detail_link'), ['端の仕様を削除']);
+  assert.deepEqual(states('detail_code_link'), ['有効']);
+  setSpecStatus(sdb, '詳細設計', 'DD-00001', '削除');
+  assert.deepEqual(states('detail_code_link'), ['端の仕様を削除']);
+  assert.deepEqual(states('test_link'), ['端の仕様を削除']);
+  assert.equal(Number(sdb.prepare('SELECT COUNT(*) AS n FROM req_basic_link').get().n), 2, '行は消さない');
+  assert.equal(sdb.prepare('SELECT approval_id FROM req_basic_link ORDER BY rowid').get().approval_id, 1, '承認の履歴(approval_id)を残す');
+  sdb.close();
   console.log('ledger-db.test.mjs: すべて合格');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

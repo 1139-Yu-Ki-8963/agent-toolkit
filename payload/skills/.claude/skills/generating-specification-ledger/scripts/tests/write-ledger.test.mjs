@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { openLedger } from '../ledger-db.mjs';
 import { dumpLedgerSql } from '../dump-ledger-sql.mjs';
-import { inputArgs, prepare, runScript } from './pipeline-helper.mjs';
+import { answerAll, inputArgs, prepare, runScript } from './pipeline-helper.mjs';
 import { tmpDir } from './ledger-fixture.mjs';
 
 const tmp = tmpDir('write-ledger-');
@@ -19,6 +19,12 @@ try {
   prepare(root, work, 'link');
   const out = path.join(tmp, '仕様管理');
   const names = ['spec.db', 'spec.sql', '仕様管理票.html'];
+  // 人の答えがない項目(上流か下流のつながりがなく、答えもない記載)が残るときは、何も書かずに、終了コード 1 で止まる
+  const early = runScript('write-ledger.mjs', [work, out]);
+  assert.equal(early.status, 1);
+  assert.ok(early.stderr.includes('人の答えがまだない項目がある') && early.stderr.includes('上流か下流のつながりがなく'), early.stderr);
+  assert.ok(!fs.existsSync(out), '外れたときは、何も書かない');
+  answerAll(work);
   // 初回: 3 つのファイルを書く
   const r1 = runScript('write-ledger.mjs', [work, out]);
   assert.equal(r1.status, 0, r1.stderr);
@@ -42,6 +48,7 @@ try {
   // 受入条件 13 と同じ入力で同じ中身: 別の作業フォルダから流しても、同じ HTML と spec.sql
   const work2 = path.join(tmp, 'work2');
   prepare(path.join(tmp, 'p2'), work2, 'link');
+  answerAll(work2);
   const out2 = path.join(tmp, '仕様管理2');
   assert.equal(runScript('write-ledger.mjs', [work2, out2]).status, 0);
   for (const n of names.slice(1)) assert.equal(fs.readFileSync(path.join(out2, n), 'utf8'), fs.readFileSync(path.join(out, n), 'utf8'), n);
@@ -51,6 +58,7 @@ try {
   assert.equal(runScript('parse-sources.mjs', [work3, ...inputArgs(root), '--prev', path.join(out, 'spec.db')]).status, 0);
   assert.equal(runScript('assign-spec-numbers.mjs', [work3]).status, 0);
   assert.equal(runScript('link-by-number.mjs', [work3]).status, 0);
+  answerAll(work3);
   const before = names.map((n) => fs.readFileSync(path.join(out, n)));
   const r3 = runScript('write-ledger.mjs', [work3, out]);
   assert.equal(r3.status, 4);

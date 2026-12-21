@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { openLedger } from '../ledger-db.mjs';
 import { TARGET, makeLargeFixture } from './make-large-fixture.mjs';
-import { inputArgs, runScript } from './pipeline-helper.mjs';
+import { answerAll, inputArgs, runScript } from './pipeline-helper.mjs';
 import { AJV_SKIP } from './ajv-skip.mjs';
 import { tmpDir } from './ledger-fixture.mjs';
 
@@ -33,12 +33,13 @@ try {
       ['assign-spec-numbers.mjs', [work]],
       ['link-by-number.mjs', [work]],
       ['find-unlinked-groups.mjs', [work]],
-      ['decide-ask-mode.mjs', [work]],
-      ['apply-answers.mjs', [work]],
+      ['answer-all', [work]],
       ['write-ledger.mjs', [work, path.join(tmp, '仕様管理'), '--overwrite']],
     ];
     const outs = {};
     for (const [name, args] of steps) {
+      // 上流か下流のつながりがなく答えもない記載の候補は、すべて「却下」と答え、候補が 0 件になるまで、聞いて反映することをくり返す
+      if (name === 'answer-all') { outs[name] = answerAll(work); continue; }
       const r = runScript(name, args);
       assert.equal(r.status, 0, `${name}: ${r.stderr}`);
       outs[name] = r.stdout;
@@ -57,7 +58,7 @@ try {
   assert.equal(links.基本設計と詳細設計, fx.詳細設計);
   assert.ok(links.詳細設計とコード > 17000 && links.詳細設計と単体テスト > 9000 && links.基本設計と結合テスト > 3500 && links.要件と総合テスト > 2400);
   assert.equal(JSON.parse(first.outs['find-unlinked-groups.mjs']).案を出す組 !== undefined, true);
-  assert.equal(JSON.parse(first.outs['decide-ask-mode.mjs']).聞き方, 'なし');
+  assert.ok(first.outs['answer-all'] >= 1, 'つながりのない記載の候補を聞いて、全件に答えた');
   assert.ok(first.ms <= LIMIT_MS, `解析から HTML の作成まで ${first.ms} ms が、上限 ${LIMIT_MS} ms を超えた`);
   const check = runScript('check-written-ledger.mjs', [path.join(tmp, '仕様管理')]);
   assert.equal(check.status, 0, check.stderr);

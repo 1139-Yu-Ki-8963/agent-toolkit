@@ -43,7 +43,7 @@ try {
   // 流し直すと、組を作り直す(同じ結果)
   assert.deepEqual(JSON.parse(runScript('find-unlinked-groups.mjs', [work]).stdout), out);
 
-  // 上流が 65 件、下流の候補が 70 件のとき: 上流は 30、30、5 件の 3 組に分け、下流の候補は 60 件までにする
+  // 上流が 65 件、下流の候補が 70 件のとき: 上流は 30 件ずつ、下流は 60 件ずつに分け、上流の組と下流の組のすべての組み合わせを組にして、1 件も落とさない
   const db = createLedger(path.join(tmp, 'b.db'));
   const run = addRun(db, JSON.stringify(DEFAULT_READING));
   const f = featureId(db, '予約');
@@ -59,8 +59,10 @@ try {
   db.prepare("INSERT INTO no_upstream(no, layer, fp_at_approval) VALUES('k1', '総合テスト', 'fp1')").run();
   const big = findUnlinkedGroups(db);
   const e2e = big.案の組の一覧.filter((g) => g.下流の工程 === '総合テスト');
-  assert.deepEqual(e2e.map((g) => g.上流の記載の件数), [30, 30, 4], '65 件から承認済みの 1 件を除いた 64 件を、30、30、4 件に分ける');
-  assert.deepEqual(e2e.map((g) => g.下流の記載の件数), [60, 60, 60], '下流の候補は 60 件まで(承認済みの k1 を除いた 69 件のうち)');
+  assert.deepEqual(e2e.map((g) => g.上流の記載の件数), [30, 30, 30, 30, 4, 4], '65 件から承認済みの 1 件を除いた 64 件を、30、30、4 件に分ける');
+  assert.deepEqual(e2e.map((g) => g.下流の記載の件数), [60, 9, 60, 9, 60, 9], '承認済みの k1 を除いた 69 件を、60 件と 9 件に分ける');
+  const downKeys = new Set(db.prepare("SELECT item_key FROM proposal_group WHERE down_layer = '総合テスト' AND side = 'down'").all().map((x) => x.item_key));
+  assert.equal(downKeys.size, 69, '上流につながらない下流の記載は、1 件も落とさずに、組に入る');
   assert.ok(!db.prepare("SELECT 1 FROM proposal_group WHERE item_key = 'REQ-0001' AND down_layer = '総合テスト'").get());
   assert.ok(!db.prepare("SELECT 1 FROM proposal_group WHERE item_key = 'k1'").get());
   assert.ok(db.prepare("SELECT 1 FROM proposal_group WHERE item_key = 'REQ-0002'").get());

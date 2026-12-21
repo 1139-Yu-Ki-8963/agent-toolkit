@@ -3,12 +3,13 @@
 // 引数: "<一時フォルダのパス>" "<仕様管理のフォルダ>" [--overwrite]
 // 読むもの: <一時フォルダのパス>/spec.db、<仕様管理のフォルダ> の spec.db、spec.sql、仕様管理票.html(あるときだけ)、../assets/ledger-template.html、../assets/skill-output.css、../assets/skill-output-theme.js
 // 書くもの: <仕様管理のフォルダ>/spec.db、spec.sql、仕様管理票.html(中身が違うものだけ)。一時フォルダの spec.db の entry_now と proposal_group を消す。標準出力に JSON({"書いたファイルの一覧", "変更なしの一覧"})。終了コード 4 のときは、上書きするパスを標準出力に 1 行ずつ出す。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は書いた(すべて同じ中身で書かなかったときも 0)。1 は作業中の spec.db か雛形を読めないか、書けない。2 は引数の誤り。4 は上書きするファイルがあり、--overwrite がない
+// 終了コード: 0 は書いた(すべて同じ中身で書かなかったときも 0)。1 は作業中の spec.db か雛形を読めないか、書けないか、人の答えがまだない項目がある(印が有効のつながりで両端の指紋が今と違うもの、上流か下流のつながりがなく答えもない記載、答えを待つ候補。何も書かない)。2 は引数の誤り。4 は上書きするファイルがあり、--overwrite がない
 import fs from 'node:fs';
 import path from 'node:path';
 import { LedgerError, guard, isMain, openLedger, openWork } from './ledger-db.mjs';
 import { dumpLedgerSql } from './dump-ledger-sql.mjs';
 import { renderLedgerHtml } from './render-ledger-html.mjs';
+import { findOpenItems } from './check-ledger-ready.mjs';
 
 const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } };
 // 標準出力に出すパスの区切りを、OS によらず / にそろえて、実行者が同じ文字列を受け取れるようにするため
@@ -16,6 +17,12 @@ const posix = (p) => p.split(path.sep).join('/');
 
 export function writeLedger(tmp, outDir, overwrite) {
   const work = openWork(tmp);
+  // 書き出す前の確かめ: 人の答えがない項目が 1 件でもあるときは、何も書かずに外れとして止まる
+  const open = findOpenItems(work);
+  if (open.length > 0) {
+    work.close();
+    throw new LedgerError(1, `人の答えがまだない項目がある(${open.join('。')})`, '承認の候補を集めて聞く step(step 6-1 から)に戻り、答えをもらってから、もう一度実行する');
+  }
   // 作業の途中の表(今回解析した記載、案の組)は、最終の spec.db に入れない
   work.exec('DROP TABLE IF EXISTS entry_now');
   work.exec('DROP TABLE IF EXISTS proposal_group');

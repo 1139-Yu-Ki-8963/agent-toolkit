@@ -80,7 +80,7 @@ try {
   odb.close();
   const oldVer = runScript('check-inputs.mjs', [path.join(tmp, 'old'), ...inputArgs(root)]);
   assert.equal(oldVer.status, 1);
-  assert.match(oldVer.stderr, /理由: spec\.db の版 9 がスキルの版 1 と違う/);
+  assert.match(oldVer.stderr, /理由: spec\.db の版 9 がスキルの版 2 と違う/);
   assert.match(oldVer.stderr, /ユーザーが次にすること: /);
   // 引数の誤り
   assert.equal(runScript('check-inputs.mjs', []).status, 2);

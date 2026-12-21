@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 仕様管理票の疎通の印を、固定の SQL だけで決める部品。要件 1 件ごとに、基本設計、詳細設計、コード、単体テスト、結合テスト、総合テストの 6 列の重さを返す。AI の出力を読む箇所を持たない。重さは ✕=4、△(承認のあとの変更)=3、？(問い合わせ中)=2、●=1、ー(書かないと承認済み)=0 とし、上流の列に疎通がないために下流をたどれない欄は 5 とする
+// 目的: 仕様管理票の疎通の印を、固定の SQL だけで決める部品。要件 1 件ごとに、基本設計、詳細設計、コード、単体テスト、結合テスト、総合テストの 6 列の重さを返す。AI の出力を読む箇所を持たない。重さは ✕=4、△(承認のあとの変更)=3、？(問い合わせ中)=2、●=1、ー(書かないと承認済み)=0 とし、上流の列に疎通がないために下流をたどれない欄は 5 とする。つながりの表は、列 state が「有効」の行だけを使い、端の仕様が削除のつながりを疎通に数えない
 // 引数: なし(import して使う。直接実行すると何もせず終了コード 0 で終わる)
 // 読むもの: 引数の DB の requirement、basic_design、detailed_design、code_symbol、test_case、req_basic_link、basic_detail_link、detail_code_link、test_link、no_downstream、pending
 // 書くもの: DB の temp の view 11 本(一時のもので、DB のファイルには残らない)
@@ -19,10 +19,10 @@ export const MARK_SQL = [
   `CREATE TEMP VIEW IF NOT EXISTS v_raw_bd AS
    SELECT r.spec_no AS req, CASE
      WHEN r.status <> '有効' THEN 4
-     WHEN NOT EXISTS(SELECT 1 FROM req_basic_link l WHERE l.req = r.spec_no) THEN
+     WHEN NOT EXISTS(SELECT 1 FROM req_basic_link l WHERE l.req = r.spec_no AND l.state = '有効') THEN
        CASE WHEN EXISTS(SELECT 1 FROM no_downstream n WHERE n.no = r.spec_no AND n.layer = '基本設計' AND n.fp_at_approval = r.fp) THEN 0 ELSE 4 END
      ELSE (SELECT MAX(CASE WHEN b.spec_no IS NULL OR b.status <> '有効' THEN 4 WHEN l.bd_fp <> b.fp OR l.req_fp <> r.fp THEN 3 ELSE 1 END)
-           FROM req_basic_link l LEFT JOIN basic_design b ON b.spec_no = l.bd WHERE l.req = r.spec_no) END AS raw,
+           FROM req_basic_link l LEFT JOIN basic_design b ON b.spec_no = l.bd WHERE l.req = r.spec_no AND l.state = '有効') END AS raw,
      EXISTS(SELECT 1 FROM pending p WHERE p.req = r.spec_no AND p.col = '基本設計') AS pend
    FROM requirement r`,
   `CREATE TEMP VIEW IF NOT EXISTS v_mark_bd AS
@@ -34,11 +34,11 @@ export const MARK_SQL = [
      WHEN EXISTS(SELECT 1 FROM no_downstream n WHERE n.no = r.spec_no AND n.layer = '基本設計' AND n.fp_at_approval = r.fp) THEN 0
      ELSE (SELECT MAX(CASE
          WHEN b.spec_no IS NULL OR b.status <> '有効' THEN -1
-         WHEN NOT EXISTS(SELECT 1 FROM basic_detail_link y WHERE y.bd = l.bd) THEN
+         WHEN NOT EXISTS(SELECT 1 FROM basic_detail_link y WHERE y.bd = l.bd AND y.state = '有効') THEN
            CASE WHEN EXISTS(SELECT 1 FROM no_downstream n WHERE n.no = l.bd AND n.layer = '詳細設計' AND n.fp_at_approval = b.fp) THEN 0 ELSE 4 END
          ELSE (SELECT MAX(CASE WHEN d.spec_no IS NULL OR d.status <> '有効' THEN 4 WHEN y.dd_fp <> d.fp OR y.bd_fp <> b.fp THEN 3 ELSE 1 END)
-               FROM basic_detail_link y LEFT JOIN detailed_design d ON d.spec_no = y.dd WHERE y.bd = l.bd) END)
-       FROM req_basic_link l LEFT JOIN basic_design b ON b.spec_no = l.bd WHERE l.req = r.spec_no) END AS raw,
+               FROM basic_detail_link y LEFT JOIN detailed_design d ON d.spec_no = y.dd WHERE y.bd = l.bd AND y.state = '有効') END)
+       FROM req_basic_link l LEFT JOIN basic_design b ON b.spec_no = l.bd WHERE l.req = r.spec_no AND l.state = '有効') END AS raw,
      EXISTS(SELECT 1 FROM pending p WHERE p.req = r.spec_no AND p.col = '詳細設計') AS pend
    FROM requirement r`,
   `CREATE TEMP VIEW IF NOT EXISTS v_mark_dd AS
@@ -46,13 +46,13 @@ export const MARK_SQL = [
   // コードの列。基本設計と詳細設計の有効な道ごとに見る。道がないときは、詳細設計の列が ー なら ー、そのほかはたどれない
   `CREATE TEMP VIEW IF NOT EXISTS v_raw_code AS
    SELECT r.spec_no AS req, (SELECT MAX(CASE
-         WHEN NOT EXISTS(SELECT 1 FROM detail_code_link c WHERE c.dd = d.spec_no) THEN
+         WHEN NOT EXISTS(SELECT 1 FROM detail_code_link c WHERE c.dd = d.spec_no AND c.state = '有効') THEN
            CASE WHEN EXISTS(SELECT 1 FROM no_downstream n WHERE n.no = d.spec_no AND n.layer = 'コード' AND n.fp_at_approval = d.fp) THEN 0 ELSE 4 END
          ELSE (SELECT MAX(CASE WHEN s.sym_key IS NULL OR c.sym_fp <> s.fp OR c.dd_fp <> d.fp THEN 3 ELSE 1 END)
-               FROM detail_code_link c LEFT JOIN code_symbol s ON s.sym_key = c.sym_key WHERE c.dd = d.spec_no) END)
+               FROM detail_code_link c LEFT JOIN code_symbol s ON s.sym_key = c.sym_key WHERE c.dd = d.spec_no AND c.state = '有効') END)
        FROM req_basic_link l JOIN basic_design b ON b.spec_no = l.bd AND b.status = '有効'
-       JOIN basic_detail_link y ON y.bd = b.spec_no JOIN detailed_design d ON d.spec_no = y.dd AND d.status = '有効'
-       WHERE l.req = r.spec_no) AS raw,
+       JOIN basic_detail_link y ON y.bd = b.spec_no AND y.state = '有効' JOIN detailed_design d ON d.spec_no = y.dd AND d.status = '有効'
+       WHERE l.req = r.spec_no AND l.state = '有効') AS raw,
      EXISTS(SELECT 1 FROM pending p WHERE p.req = r.spec_no AND p.col = 'コード') AS pend
    FROM requirement r`,
   `CREATE TEMP VIEW IF NOT EXISTS v_mark_code AS
@@ -67,15 +67,15 @@ export const MARK_SQL = [
   `CREATE TEMP VIEW IF NOT EXISTS v_raw_unit AS
    SELECT r.spec_no AS req, (SELECT MAX(CASE
          WHEN EXISTS(SELECT 1 FROM test_case t WHERE t.ref_no = d.spec_no AND t.level = '単体') THEN 1
-         WHEN EXISTS(SELECT 1 FROM test_link k WHERE k.spec_no = d.spec_no AND k.level = '単体') THEN
+         WHEN EXISTS(SELECT 1 FROM test_link k WHERE k.spec_no = d.spec_no AND k.state = '有効' AND k.level = '単体') THEN
            (SELECT MAX(CASE WHEN t.test_key IS NULL OR t.fp <> k.test_fp OR k.spec_fp <> d.fp THEN 3 ELSE 1 END)
-            FROM test_link k LEFT JOIN test_case t ON t.test_key = k.test_key WHERE k.spec_no = d.spec_no AND k.level = '単体')
-         WHEN NOT EXISTS(SELECT 1 FROM detail_code_link c WHERE c.dd = d.spec_no) THEN
+            FROM test_link k LEFT JOIN test_case t ON t.test_key = k.test_key WHERE k.spec_no = d.spec_no AND k.state = '有効' AND k.level = '単体')
+         WHEN NOT EXISTS(SELECT 1 FROM detail_code_link c WHERE c.dd = d.spec_no AND c.state = '有効') THEN
            CASE WHEN EXISTS(SELECT 1 FROM no_downstream n WHERE n.no = d.spec_no AND n.layer = 'コード' AND n.fp_at_approval = d.fp) THEN 0 ELSE -1 END
          ELSE 4 END)
        FROM req_basic_link l JOIN basic_design b ON b.spec_no = l.bd AND b.status = '有効'
-       JOIN basic_detail_link y ON y.bd = b.spec_no JOIN detailed_design d ON d.spec_no = y.dd AND d.status = '有効'
-       WHERE l.req = r.spec_no) AS raw,
+       JOIN basic_detail_link y ON y.bd = b.spec_no AND y.state = '有効' JOIN detailed_design d ON d.spec_no = y.dd AND d.status = '有効'
+       WHERE l.req = r.spec_no AND l.state = '有効') AS raw,
      EXISTS(SELECT 1 FROM pending p WHERE p.req = r.spec_no AND p.col = '単体テスト') AS pend
    FROM requirement r`,
   `CREATE TEMP VIEW IF NOT EXISTS v_mark_unit AS
@@ -90,11 +90,11 @@ export const MARK_SQL = [
   `CREATE TEMP VIEW IF NOT EXISTS v_raw_integ AS
    SELECT r.spec_no AS req, (SELECT MAX(CASE
          WHEN EXISTS(SELECT 1 FROM test_case t WHERE t.ref_no = b.spec_no AND t.level = '結合') THEN 1
-         WHEN EXISTS(SELECT 1 FROM test_link k WHERE k.spec_no = b.spec_no AND k.level = '結合') THEN
+         WHEN EXISTS(SELECT 1 FROM test_link k WHERE k.spec_no = b.spec_no AND k.state = '有効' AND k.level = '結合') THEN
            (SELECT MAX(CASE WHEN t.test_key IS NULL OR t.fp <> k.test_fp OR k.spec_fp <> b.fp THEN 3 ELSE 1 END)
-            FROM test_link k LEFT JOIN test_case t ON t.test_key = k.test_key WHERE k.spec_no = b.spec_no AND k.level = '結合')
+            FROM test_link k LEFT JOIN test_case t ON t.test_key = k.test_key WHERE k.spec_no = b.spec_no AND k.state = '有効' AND k.level = '結合')
          ELSE 4 END)
-       FROM req_basic_link l JOIN basic_design b ON b.spec_no = l.bd AND b.status = '有効' WHERE l.req = r.spec_no) AS raw,
+       FROM req_basic_link l JOIN basic_design b ON b.spec_no = l.bd AND b.status = '有効' WHERE l.req = r.spec_no AND l.state = '有効') AS raw,
      EXISTS(SELECT 1 FROM pending p WHERE p.req = r.spec_no AND p.col = '結合テスト') AS pend
    FROM requirement r`,
   `CREATE TEMP VIEW IF NOT EXISTS v_mark_integ AS
@@ -110,9 +110,9 @@ export const MARK_SQL = [
      WHEN r.status <> '有効' THEN 4
      WHEN EXISTS(SELECT 1 FROM pending p WHERE p.req = r.spec_no AND p.col = '総合テスト') THEN 2
      WHEN EXISTS(SELECT 1 FROM test_case t WHERE t.ref_no = r.spec_no AND t.level = '総合') THEN 1
-     WHEN EXISTS(SELECT 1 FROM test_link k WHERE k.spec_no = r.spec_no AND k.level = '総合') THEN
+     WHEN EXISTS(SELECT 1 FROM test_link k WHERE k.spec_no = r.spec_no AND k.state = '有効' AND k.level = '総合') THEN
        (SELECT MAX(CASE WHEN t.test_key IS NULL OR t.fp <> k.test_fp OR k.spec_fp <> r.fp THEN 3 ELSE 1 END)
-        FROM test_link k LEFT JOIN test_case t ON t.test_key = k.test_key WHERE k.spec_no = r.spec_no AND k.level = '総合')
+        FROM test_link k LEFT JOIN test_case t ON t.test_key = k.test_key WHERE k.spec_no = r.spec_no AND k.state = '有効' AND k.level = '総合')
      ELSE 4 END AS sev
    FROM requirement r`,
 ];

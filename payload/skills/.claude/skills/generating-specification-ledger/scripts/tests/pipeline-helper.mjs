@@ -5,6 +5,7 @@
 // 書くもの: 呼び出し側が渡したフォルダの下の見本のファイルと作業中の spec.db
 // 終了コード: 0 は正常
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMain } from '../ledger-db.mjs';
@@ -14,7 +15,7 @@ export const SCRIPTS = path.join(path.dirname(fileURLToPath(import.meta.url)), '
 export const NOW = '2026-01-01T00:00:00.000Z';
 // スクリプトを引数なしの環境で子のプロセスとして流す。日時と承認した人は決まった値にする
 export function runScript(name, args = [], env = {}) {
-  return spawnSync(process.execPath, [path.join(SCRIPTS, name), ...args], { encoding: 'utf8', env: { ...process.env, SPEC_LEDGER_NOW: NOW, SPEC_LEDGER_APPROVER: 'テストの承認者', ...env } });
+  return spawnSync(process.execPath, [path.join(SCRIPTS, name), ...args], { encoding: 'utf8', maxBuffer: 1024 * 1024 * 1024, env: { ...process.env, SPEC_LEDGER_NOW: NOW, SPEC_LEDGER_APPROVER: 'テストの承認者', ...env } });
 }
 export const inputArgs = (root) => ['--docs', path.join(root, 'docs'), '--code', path.join(root, 'src'), '--tests', path.join(root, 'tests')];
 // 小さい見本を root に書き、作業フォルダ work を、stage(parse、assign、link)まで進める
@@ -26,5 +27,28 @@ export function prepare(root, work, stage = 'link') {
     const r = runScript(name, args);
     if (r.status !== 0) throw new Error(`${name} が終了コード ${r.status}: ${r.stderr}`);
   }
+}
+// 承認の候補のすべてに、同じ答え(既定は「却下」)を出し、候補が 0 件になるまで、聞いて反映することをくり返す。聞き方(ユーザー確認、番号付きの一覧、組)ごとの答えの文を、スクリプトが読む形で書く。くり返した回数を返す
+export function answerAll(work, word = '却下') {
+  for (let round = 0; round < 20; round++) {
+    const asked = runScript('decide-ask-mode.mjs', [work]);
+    if (asked.status !== 0) throw new Error(`decide-ask-mode.mjs が終了コード ${asked.status}: ${asked.stderr}`);
+    const list = JSON.parse(asked.stdout);
+    if (list.聞き方 === 'なし') return round;
+    const dir = path.join(work, '答え');
+    fs.mkdirSync(dir, { recursive: true });
+    // 聞き方が「組」のときは、標準出力が候補を持たないので、候補の一覧のファイルから読む
+    const nos = JSON.parse(fs.readFileSync(path.join(work, '承認の候補の一覧.json'), 'utf8')).候補.map((c) => c.候補の番号);
+    if (list.聞き方 === 'ユーザー確認') for (const n of nos) fs.writeFileSync(path.join(dir, `候補${n}.txt`), `${word}する`);
+    else if (list.聞き方 === '番号付きの一覧') fs.writeFileSync(path.join(dir, '全件.txt'), `${word} ${Math.min(...nos)}-${Math.max(...nos)}`);
+    else {
+      const made = runScript('make-answer-html.mjs', [work]);
+      if (made.status !== 0) throw new Error(`make-answer-html.mjs が終了コード ${made.status}: ${made.stderr}`);
+      for (const g of JSON.parse(fs.readFileSync(path.join(work, '組の一覧.json'), 'utf8')).組の一覧) fs.writeFileSync(path.join(dir, `組${g.組の番号}.txt`), `${word} ${g.候補の番号.join(',')}`);
+    }
+    const applied = runScript('apply-answers.mjs', [work]);
+    if (applied.status !== 0) throw new Error(`apply-answers.mjs が終了コード ${applied.status}: ${applied.stdout}${applied.stderr}`);
+  }
+  throw new Error('20 回聞いても、候補が 0 件にならない');
 }
 if (isMain(import.meta.url)) process.exit(0);

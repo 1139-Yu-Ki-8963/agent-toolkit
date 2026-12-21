@@ -30,24 +30,24 @@ const cut = (s) => (String(s ?? '').length > 80 ? `${String(s).slice(0, 80)}…`
 const DRIFT_SQL = {
   reqBasic: `SELECT l.req AS a, l.bd AS b, r.doc AS adoc, r.line AS aline, r.text AS atext, b.doc AS bdoc, b.line AS bline, b.text AS btext, (l.bd_fp <> b.fp) AS bchg
     FROM req_basic_link l JOIN requirement r ON r.spec_no = l.req AND r.status = '有効' JOIN basic_design b ON b.spec_no = l.bd AND b.status = '有効'
-    WHERE l.req_fp <> r.fp OR l.bd_fp <> b.fp ORDER BY l.req, l.bd`,
+    WHERE l.state = '有効' AND (l.req_fp <> r.fp OR l.bd_fp <> b.fp) ORDER BY l.req, l.bd`,
   basicDetail: `SELECT l.bd AS a, l.dd AS b, r.doc AS adoc, r.line AS aline, r.text AS atext, b.doc AS bdoc, b.line AS bline, b.text AS btext, (l.dd_fp <> b.fp) AS bchg
     FROM basic_detail_link l JOIN basic_design r ON r.spec_no = l.bd AND r.status = '有効' JOIN detailed_design b ON b.spec_no = l.dd AND b.status = '有効'
-    WHERE l.bd_fp <> r.fp OR l.dd_fp <> b.fp ORDER BY l.bd, l.dd`,
+    WHERE l.state = '有効' AND (l.bd_fp <> r.fp OR l.dd_fp <> b.fp) ORDER BY l.bd, l.dd`,
   code: `SELECT c.dd AS a, c.sym_key AS b, d.doc AS adoc, d.line AS aline, d.text AS atext, s.file AS bdoc, s.line AS bline, s.name AS bname, (s.sym_key IS NULL) AS gone, (s.sym_key IS NOT NULL AND c.sym_fp <> s.fp) AS bchg
     FROM detail_code_link c JOIN detailed_design d ON d.spec_no = c.dd AND d.status = '有効' LEFT JOIN code_symbol s ON s.sym_key = c.sym_key
-    WHERE s.sym_key IS NULL OR c.sym_fp <> s.fp OR c.dd_fp <> d.fp ORDER BY c.dd, c.sym_key`,
+    WHERE c.state = '有効' AND (s.sym_key IS NULL OR c.sym_fp <> s.fp OR c.dd_fp <> d.fp) ORDER BY c.dd, c.sym_key`,
   unit: `SELECT k.spec_no AS a, k.test_key AS b, d.doc AS adoc, d.line AS aline, d.text AS atext, t.file AS bdoc, t.line AS bline, t.name AS bname, (t.test_key IS NULL) AS gone, (t.test_key IS NOT NULL AND k.test_fp <> t.fp) AS bchg
     FROM test_link k JOIN detailed_design d ON d.spec_no = k.spec_no AND d.status = '有効' LEFT JOIN test_case t ON t.test_key = k.test_key
-    WHERE k.level = '単体' AND (t.test_key IS NULL OR k.test_fp <> t.fp OR k.spec_fp <> d.fp)
+    WHERE k.level = '単体' AND k.state = '有効' AND (t.test_key IS NULL OR k.test_fp <> t.fp OR k.spec_fp <> d.fp)
       AND NOT EXISTS(SELECT 1 FROM test_case x WHERE x.ref_no = k.spec_no AND x.level = k.level) ORDER BY k.spec_no, k.test_key`,
   integ: `SELECT k.spec_no AS a, k.test_key AS b, d.doc AS adoc, d.line AS aline, d.text AS atext, t.file AS bdoc, t.line AS bline, t.name AS bname, (t.test_key IS NULL) AS gone, (t.test_key IS NOT NULL AND k.test_fp <> t.fp) AS bchg
     FROM test_link k JOIN basic_design d ON d.spec_no = k.spec_no AND d.status = '有効' LEFT JOIN test_case t ON t.test_key = k.test_key
-    WHERE k.level = '結合' AND (t.test_key IS NULL OR k.test_fp <> t.fp OR k.spec_fp <> d.fp)
+    WHERE k.level = '結合' AND k.state = '有効' AND (t.test_key IS NULL OR k.test_fp <> t.fp OR k.spec_fp <> d.fp)
       AND NOT EXISTS(SELECT 1 FROM test_case x WHERE x.ref_no = k.spec_no AND x.level = k.level) ORDER BY k.spec_no, k.test_key`,
   e2e: `SELECT k.spec_no AS a, k.test_key AS b, d.doc AS adoc, d.line AS aline, d.text AS atext, t.file AS bdoc, t.line AS bline, t.name AS bname, (t.test_key IS NULL) AS gone, (t.test_key IS NOT NULL AND k.test_fp <> t.fp) AS bchg
     FROM test_link k JOIN requirement d ON d.spec_no = k.spec_no AND d.status = '有効' LEFT JOIN test_case t ON t.test_key = k.test_key
-    WHERE k.level = '総合' AND (t.test_key IS NULL OR k.test_fp <> t.fp OR k.spec_fp <> d.fp)
+    WHERE k.level = '総合' AND k.state = '有効' AND (t.test_key IS NULL OR k.test_fp <> t.fp OR k.spec_fp <> d.fp)
       AND NOT EXISTS(SELECT 1 FROM test_case x WHERE x.ref_no = k.spec_no AND x.level = k.level) ORDER BY k.spec_no, k.test_key`,
 };
 const WHERE_SPEC = {
@@ -55,7 +55,7 @@ const WHERE_SPEC = {
   BD: 'SELECT doc, line, text FROM basic_design WHERE spec_no = ?',
   DD: 'SELECT doc, line, text FROM detailed_design WHERE spec_no = ?',
 };
-const PENDING_SQL = "SELECT p.pending_id AS id, p.kind AS kind, p.col AS col, p.req AS req, p.up_no AS up_no, p.question AS question FROM pending p JOIN requirement r ON r.spec_no = p.req AND r.status = '有効' ORDER BY p.pending_id";
+const PENDING_SQL = "SELECT p.pending_id AS id, p.kind AS kind, p.col AS col, p.req AS req, p.up_no AS up_no, p.question AS question, p.detail AS detail FROM pending p LEFT JOIN requirement r ON r.spec_no = p.req AND r.status = '有効' WHERE p.kind = '同じ仕様か' OR r.spec_no IS NOT NULL ORDER BY p.pending_id";
 
 // createCurrentView の後の db から、抜けとずれの指摘の一覧を返す(並びは、ファイル、行、指す欄の順)
 export function collectFindings(db, marks) {
@@ -72,10 +72,14 @@ export function collectFindings(db, marks) {
     });
   }
   for (const p of db.prepare(PENDING_SQL).all()) {
+    // 指摘の場所は、「同じ仕様か」では、今の文書の記載(問い合わせの欄 cur の 1 件目)、それ以外では、問い合わせ中の仕様の場所とする
+    let detail = {};
+    try { detail = JSON.parse(p.detail ?? '{}') ?? {}; } catch { detail = {}; }
+    const cur = p.kind === '同じ仕様か' && Array.isArray(detail.cur) ? detail.cur[0] : null;
     const loc = WHERE_SPEC[String(p.up_no).split('-')[0]] ? db.prepare(WHERE_SPEC[String(p.up_no).split('-')[0]]).get(p.up_no) : null;
-    const q = reqs.find((x) => x.spec_no === p.req);
-    const at = loc ?? q;
-    out.push({ rule: 'spec-pending', file: at.doc ?? '', line: at.line, quote: at.text ?? '', target: `${p.req}:${p.col ?? ''}:${p.up_no ?? ''}:${p.kind}`, message: `${p.req} の${p.col ?? ''}に、同じ仕様かの問い合わせ中(${p.kind})がある: ${cut(p.question)}` });
+    const at = cur ?? loc ?? reqs.find((x) => x.spec_no === p.req) ?? { doc: '', line: null, text: '' };
+    const subject = p.req ?? p.up_no ?? '';
+    out.push({ rule: 'spec-pending', file: at.doc ?? '', line: at.line, quote: at.text ?? '', target: `${subject}:${p.col ?? ''}:${p.up_no ?? ''}:${p.kind}`, message: `${subject} の${p.col ?? ''}に、同じ仕様かの問い合わせ中(${p.kind})がある: ${cut(p.question)}` });
   }
   const drift = (sql, aLabel, bLabel, isCode) => {
     for (const x of db.prepare(sql).all()) {

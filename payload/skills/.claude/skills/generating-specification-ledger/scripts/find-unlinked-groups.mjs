@@ -15,37 +15,38 @@ const CHUNK = 30;
 const DOWN_LIMIT = 60;
 const NO_FEATURE = '(機能なし)';
 const place = (doc, line) => `${doc} ${line} 行`;
+const chunks = (xs, n) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, (i + 1) * n));
 // 対ごとの固定の文。上流は、下流につながらず、「書かない」の承認もない記載。下流は、上流につながらず、「上流がない」の承認もない記載
-const PAIRS = [
+export const PAIRS = [
   {
     name: '要件と基本設計', up: '要件', down: '基本設計',
-    upSql: "SELECT r.spec_no AS key, r.doc AS doc, r.line AS line, r.text AS text, r.fp AS fp FROM requirement r WHERE r.status = '有効' AND NOT EXISTS(SELECT 1 FROM req_basic_link l WHERE l.req = r.spec_no) AND NOT EXISTS(SELECT 1 FROM no_downstream n WHERE n.no = r.spec_no AND n.layer = '基本設計' AND n.fp_at_approval = r.fp) ORDER BY r.spec_no",
-    downSql: "SELECT b.spec_no AS key, b.doc AS doc, b.line AS line, b.text AS text, b.fp AS fp FROM basic_design b WHERE b.status = '有効' AND NOT EXISTS(SELECT 1 FROM req_basic_link l WHERE l.bd = b.spec_no) AND NOT EXISTS(SELECT 1 FROM no_upstream n WHERE n.no = b.spec_no AND n.layer = '基本設計' AND n.fp_at_approval = b.fp) ORDER BY b.spec_no",
+    upSql: "SELECT r.spec_no AS key, r.doc AS doc, r.line AS line, r.text AS text, r.fp AS fp FROM requirement r WHERE r.status = '有効' AND NOT EXISTS(SELECT 1 FROM req_basic_link l WHERE l.req = r.spec_no AND l.state = '有効') AND NOT EXISTS(SELECT 1 FROM no_downstream n WHERE n.no = r.spec_no AND n.layer = '基本設計' AND n.fp_at_approval = r.fp) ORDER BY r.spec_no",
+    downSql: "SELECT b.spec_no AS key, b.doc AS doc, b.line AS line, b.text AS text, b.fp AS fp FROM basic_design b WHERE b.status = '有効' AND NOT EXISTS(SELECT 1 FROM req_basic_link l WHERE l.bd = b.spec_no AND l.state = '有効') AND NOT EXISTS(SELECT 1 FROM no_upstream n WHERE n.no = b.spec_no AND n.layer = '基本設計' AND n.fp_at_approval = b.fp) ORDER BY b.spec_no",
   },
   {
     name: '基本設計と詳細設計', up: '基本設計', down: '詳細設計',
-    upSql: "SELECT b.spec_no AS key, b.doc AS doc, b.line AS line, b.text AS text, b.fp AS fp FROM basic_design b WHERE b.status = '有効' AND NOT EXISTS(SELECT 1 FROM basic_detail_link y WHERE y.bd = b.spec_no) AND NOT EXISTS(SELECT 1 FROM no_downstream n WHERE n.no = b.spec_no AND n.layer = '詳細設計' AND n.fp_at_approval = b.fp) ORDER BY b.spec_no",
-    downSql: "SELECT d.spec_no AS key, d.doc AS doc, d.line AS line, d.text AS text, d.fp AS fp FROM detailed_design d WHERE d.status = '有効' AND NOT EXISTS(SELECT 1 FROM basic_detail_link y WHERE y.dd = d.spec_no) AND NOT EXISTS(SELECT 1 FROM no_upstream n WHERE n.no = d.spec_no AND n.layer = '詳細設計' AND n.fp_at_approval = d.fp) ORDER BY d.spec_no",
+    upSql: "SELECT b.spec_no AS key, b.doc AS doc, b.line AS line, b.text AS text, b.fp AS fp FROM basic_design b WHERE b.status = '有効' AND NOT EXISTS(SELECT 1 FROM basic_detail_link y WHERE y.bd = b.spec_no AND y.state = '有効') AND NOT EXISTS(SELECT 1 FROM no_downstream n WHERE n.no = b.spec_no AND n.layer = '詳細設計' AND n.fp_at_approval = b.fp) ORDER BY b.spec_no",
+    downSql: "SELECT d.spec_no AS key, d.doc AS doc, d.line AS line, d.text AS text, d.fp AS fp FROM detailed_design d WHERE d.status = '有効' AND NOT EXISTS(SELECT 1 FROM basic_detail_link y WHERE y.dd = d.spec_no AND y.state = '有効') AND NOT EXISTS(SELECT 1 FROM no_upstream n WHERE n.no = d.spec_no AND n.layer = '詳細設計' AND n.fp_at_approval = d.fp) ORDER BY d.spec_no",
   },
   {
     name: '詳細設計とコード', up: '詳細設計', down: 'コード',
-    upSql: "SELECT d.spec_no AS key, d.doc AS doc, d.line AS line, d.text AS text, d.fp AS fp FROM detailed_design d WHERE d.status = '有効' AND NOT EXISTS(SELECT 1 FROM detail_code_link c WHERE c.dd = d.spec_no) AND NOT EXISTS(SELECT 1 FROM no_downstream n WHERE n.no = d.spec_no AND n.layer = 'コード' AND n.fp_at_approval = d.fp) ORDER BY d.spec_no",
-    downSql: "SELECT s.sym_key AS key, s.file AS doc, s.line AS line, s.name AS text, s.fp AS fp FROM code_symbol s WHERE NOT EXISTS(SELECT 1 FROM detail_code_link c WHERE c.sym_key = s.sym_key) AND NOT EXISTS(SELECT 1 FROM no_upstream n WHERE n.no = s.sym_key AND n.layer = 'コード' AND n.fp_at_approval = s.fp) ORDER BY s.sym_key",
+    upSql: "SELECT d.spec_no AS key, d.doc AS doc, d.line AS line, d.text AS text, d.fp AS fp FROM detailed_design d WHERE d.status = '有効' AND NOT EXISTS(SELECT 1 FROM detail_code_link c WHERE c.dd = d.spec_no AND c.state = '有効') AND NOT EXISTS(SELECT 1 FROM no_downstream n WHERE n.no = d.spec_no AND n.layer = 'コード' AND n.fp_at_approval = d.fp) ORDER BY d.spec_no",
+    downSql: "SELECT s.sym_key AS key, s.file AS doc, s.line AS line, s.name AS text, s.fp AS fp FROM code_symbol s WHERE NOT EXISTS(SELECT 1 FROM detail_code_link c WHERE c.sym_key = s.sym_key AND c.state = '有効') AND NOT EXISTS(SELECT 1 FROM no_upstream n WHERE n.no = s.sym_key AND n.layer = 'コード' AND n.fp_at_approval = s.fp) ORDER BY s.sym_key",
   },
   {
     name: '詳細設計と単体テスト', up: '詳細設計', down: '単体テスト',
-    upSql: "SELECT d.spec_no AS key, d.doc AS doc, d.line AS line, d.text AS text, d.fp AS fp FROM detailed_design d WHERE d.status = '有効' AND NOT EXISTS(SELECT 1 FROM test_case t WHERE t.ref_no = d.spec_no AND t.level = '単体') AND NOT EXISTS(SELECT 1 FROM test_link k WHERE k.spec_no = d.spec_no AND k.level = '単体') AND NOT EXISTS(SELECT 1 FROM no_downstream n WHERE n.no = d.spec_no AND n.layer = '単体テスト' AND n.fp_at_approval = d.fp) ORDER BY d.spec_no",
-    downSql: "SELECT t.test_key AS key, t.file AS doc, t.line AS line, t.name AS text, t.fp AS fp FROM test_case t WHERE t.level = '単体' AND t.ref_no IS NULL AND NOT EXISTS(SELECT 1 FROM test_link k WHERE k.test_key = t.test_key) AND NOT EXISTS(SELECT 1 FROM no_upstream n WHERE n.no = t.test_key AND n.layer = '単体テスト' AND n.fp_at_approval = t.fp) ORDER BY t.test_key",
+    upSql: "SELECT d.spec_no AS key, d.doc AS doc, d.line AS line, d.text AS text, d.fp AS fp FROM detailed_design d WHERE d.status = '有効' AND NOT EXISTS(SELECT 1 FROM test_case t WHERE t.ref_no = d.spec_no AND t.level = '単体') AND NOT EXISTS(SELECT 1 FROM test_link k WHERE k.spec_no = d.spec_no AND k.level = '単体' AND k.state = '有効') AND NOT EXISTS(SELECT 1 FROM no_downstream n WHERE n.no = d.spec_no AND n.layer = '単体テスト' AND n.fp_at_approval = d.fp) ORDER BY d.spec_no",
+    downSql: "SELECT t.test_key AS key, t.file AS doc, t.line AS line, t.name AS text, t.fp AS fp FROM test_case t WHERE t.level = '単体' AND t.ref_no IS NULL AND NOT EXISTS(SELECT 1 FROM test_link k WHERE k.test_key = t.test_key AND k.state = '有効') AND NOT EXISTS(SELECT 1 FROM no_upstream n WHERE n.no = t.test_key AND n.layer = '単体テスト' AND n.fp_at_approval = t.fp) ORDER BY t.test_key",
   },
   {
     name: '基本設計と結合テスト', up: '基本設計', down: '結合テスト',
-    upSql: "SELECT b.spec_no AS key, b.doc AS doc, b.line AS line, b.text AS text, b.fp AS fp FROM basic_design b WHERE b.status = '有効' AND NOT EXISTS(SELECT 1 FROM test_case t WHERE t.ref_no = b.spec_no AND t.level = '結合') AND NOT EXISTS(SELECT 1 FROM test_link k WHERE k.spec_no = b.spec_no AND k.level = '結合') AND NOT EXISTS(SELECT 1 FROM no_downstream n WHERE n.no = b.spec_no AND n.layer = '結合テスト' AND n.fp_at_approval = b.fp) ORDER BY b.spec_no",
-    downSql: "SELECT t.test_key AS key, t.file AS doc, t.line AS line, t.name AS text, t.fp AS fp FROM test_case t WHERE t.level = '結合' AND t.ref_no IS NULL AND NOT EXISTS(SELECT 1 FROM test_link k WHERE k.test_key = t.test_key) AND NOT EXISTS(SELECT 1 FROM no_upstream n WHERE n.no = t.test_key AND n.layer = '結合テスト' AND n.fp_at_approval = t.fp) ORDER BY t.test_key",
+    upSql: "SELECT b.spec_no AS key, b.doc AS doc, b.line AS line, b.text AS text, b.fp AS fp FROM basic_design b WHERE b.status = '有効' AND NOT EXISTS(SELECT 1 FROM test_case t WHERE t.ref_no = b.spec_no AND t.level = '結合') AND NOT EXISTS(SELECT 1 FROM test_link k WHERE k.spec_no = b.spec_no AND k.level = '結合' AND k.state = '有効') AND NOT EXISTS(SELECT 1 FROM no_downstream n WHERE n.no = b.spec_no AND n.layer = '結合テスト' AND n.fp_at_approval = b.fp) ORDER BY b.spec_no",
+    downSql: "SELECT t.test_key AS key, t.file AS doc, t.line AS line, t.name AS text, t.fp AS fp FROM test_case t WHERE t.level = '結合' AND t.ref_no IS NULL AND NOT EXISTS(SELECT 1 FROM test_link k WHERE k.test_key = t.test_key AND k.state = '有効') AND NOT EXISTS(SELECT 1 FROM no_upstream n WHERE n.no = t.test_key AND n.layer = '結合テスト' AND n.fp_at_approval = t.fp) ORDER BY t.test_key",
   },
   {
     name: '要件と総合テスト', up: '要件', down: '総合テスト',
-    upSql: "SELECT r.spec_no AS key, r.doc AS doc, r.line AS line, r.text AS text, r.fp AS fp FROM requirement r WHERE r.status = '有効' AND NOT EXISTS(SELECT 1 FROM test_case t WHERE t.ref_no = r.spec_no AND t.level = '総合') AND NOT EXISTS(SELECT 1 FROM test_link k WHERE k.spec_no = r.spec_no AND k.level = '総合') AND NOT EXISTS(SELECT 1 FROM no_downstream n WHERE n.no = r.spec_no AND n.layer = '総合テスト' AND n.fp_at_approval = r.fp) ORDER BY r.spec_no",
-    downSql: "SELECT t.test_key AS key, t.file AS doc, t.line AS line, t.name AS text, t.fp AS fp FROM test_case t WHERE t.level = '総合' AND t.ref_no IS NULL AND NOT EXISTS(SELECT 1 FROM test_link k WHERE k.test_key = t.test_key) AND NOT EXISTS(SELECT 1 FROM no_upstream n WHERE n.no = t.test_key AND n.layer = '総合テスト' AND n.fp_at_approval = t.fp) ORDER BY t.test_key",
+    upSql: "SELECT r.spec_no AS key, r.doc AS doc, r.line AS line, r.text AS text, r.fp AS fp FROM requirement r WHERE r.status = '有効' AND NOT EXISTS(SELECT 1 FROM test_case t WHERE t.ref_no = r.spec_no AND t.level = '総合') AND NOT EXISTS(SELECT 1 FROM test_link k WHERE k.spec_no = r.spec_no AND k.level = '総合' AND k.state = '有効') AND NOT EXISTS(SELECT 1 FROM no_downstream n WHERE n.no = r.spec_no AND n.layer = '総合テスト' AND n.fp_at_approval = r.fp) ORDER BY r.spec_no",
+    downSql: "SELECT t.test_key AS key, t.file AS doc, t.line AS line, t.name AS text, t.fp AS fp FROM test_case t WHERE t.level = '総合' AND t.ref_no IS NULL AND NOT EXISTS(SELECT 1 FROM test_link k WHERE k.test_key = t.test_key AND k.state = '有効') AND NOT EXISTS(SELECT 1 FROM no_upstream n WHERE n.no = t.test_key AND n.layer = '総合テスト' AND n.fp_at_approval = t.fp) ORDER BY t.test_key",
   },
 ];
 export const PAIR_DEFS = PAIRS.map((p) => ({ name: p.name, up: p.up, down: p.down }));
@@ -54,9 +55,9 @@ export const PAIR_DEFS = PAIRS.map((p) => ({ name: p.name, up: p.up, down: p.dow
 function featureFinder(db) {
   const name = new Map(db.prepare('SELECT spec_no, f.name AS name FROM requirement r JOIN feature f ON f.id = r.feature').all().map((r) => [r.spec_no, r.name]));
   const bd = new Map();
-  for (const r of db.prepare('SELECT bd, req FROM req_basic_link ORDER BY rowid').all()) if (!bd.has(r.bd) && name.has(r.req)) bd.set(r.bd, name.get(r.req));
+  for (const r of db.prepare("SELECT bd, req FROM req_basic_link WHERE state = '有効' ORDER BY rowid").all()) if (!bd.has(r.bd) && name.has(r.req)) bd.set(r.bd, name.get(r.req));
   const dd = new Map();
-  for (const r of db.prepare('SELECT dd, bd FROM basic_detail_link ORDER BY rowid').all()) if (!dd.has(r.dd) && bd.has(r.bd)) dd.set(r.dd, bd.get(r.bd));
+  for (const r of db.prepare("SELECT dd, bd FROM basic_detail_link WHERE state = '有効' ORDER BY rowid").all()) if (!dd.has(r.dd) && bd.has(r.bd)) dd.set(r.dd, bd.get(r.bd));
   const stems = new Map();
   for (const r of db.prepare("SELECT r.doc AS doc, f.name AS name FROM requirement r JOIN feature f ON f.id = r.feature WHERE r.status = '有効' GROUP BY r.doc, f.name").all()) {
     // 文書のファイル名から、拡張子(最後の「.」以降)と、名前の頭の連番(数字と、続く「_」か「-」)を除き、機能の名前の手がかりにする
@@ -85,15 +86,20 @@ export function findUnlinkedGroups(db) {
     // 機能の名前の文字の順に並べ、同じ入力で組の番号が同じになるようにする
     for (const f of [...byFeature.keys()].sort()) {
       const { up, down } = byFeature.get(f);
-      if (up.length === 0 && (f === NO_FEATURE || down.length === 0)) continue;
-      // 機能を決められなかった下流の記載は、どの機能の組でも候補にする(件数の上限まで)
-      const candidates = [...down, ...(f === NO_FEATURE ? [] : (byFeature.get(NO_FEATURE)?.down ?? []))].slice(0, DOWN_LIMIT);
-      const chunks = up.length === 0 ? [[]] : Array.from({ length: Math.ceil(up.length / CHUNK) }, (_, i) => up.slice(i * CHUNK, (i + 1) * CHUNK));
-      for (const chunk of chunks) {
-        no++;
-        for (const it of chunk) ins.run(no, pair.name, f, pair.up, pair.down, 'up', it.key, place(it.doc, it.line), it.text, it.fp);
-        for (const it of candidates) ins.run(no, pair.name, f, pair.up, pair.down, 'down', it.key, place(it.doc, it.line), it.text, it.fp);
-        out.push({ 組の番号: no, 機能: f, 上流の工程: pair.up, 下流の工程: pair.down, 上流の記載の件数: chunk.length, 下流の記載の件数: candidates.length });
+      // 機能を決められなかった下流の記載は、どの機能の組でも候補にする。機能を決められなかった下流の記載だけの組も作り、上流につながらない下流の記載を 1 件も落とさない
+      const downs = [...down, ...(f === NO_FEATURE ? [] : (byFeature.get(NO_FEATURE)?.down ?? []))];
+      if (up.length === 0 && downs.length === 0) continue;
+      // 機能を決められなかった下流の記載は、上流を持つほかの機能の組が、すべて候補に持つので、そのときは、この機能の組を作らない
+      if (f === NO_FEATURE && up.length === 0 && [...byFeature].some(([k, v]) => k !== NO_FEATURE && v.up.length > 0)) continue;
+      const upChunks = up.length === 0 ? [[]] : chunks(up, CHUNK);
+      const downChunks = downs.length === 0 ? [[]] : chunks(downs, DOWN_LIMIT);
+      for (const upChunk of upChunks) {
+        for (const downChunk of downChunks) {
+          no++;
+          for (const it of upChunk) ins.run(no, pair.name, f, pair.up, pair.down, 'up', it.key, place(it.doc, it.line), it.text, it.fp);
+          for (const it of downChunk) ins.run(no, pair.name, f, pair.up, pair.down, 'down', it.key, place(it.doc, it.line), it.text, it.fp);
+          out.push({ 組の番号: no, 機能: f, 上流の工程: pair.up, 下流の工程: pair.down, 上流の記載の件数: upChunk.length, 下流の記載の件数: downChunk.length });
+        }
       }
     }
   }

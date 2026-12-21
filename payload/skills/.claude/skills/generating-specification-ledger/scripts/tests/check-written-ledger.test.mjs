@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { prepare, runScript } from './pipeline-helper.mjs';
+import { answerAll, prepare, runScript } from './pipeline-helper.mjs';
 import { tmpDir } from './ledger-fixture.mjs';
 
 const tmp = tmpDir('check-written-ledger-');
@@ -15,6 +15,7 @@ try {
   const root = path.join(tmp, 'p');
   const work = path.join(tmp, 'work');
   prepare(root, work, 'link');
+  answerAll(work);
   const out = path.join(tmp, '仕様管理');
   assert.equal(runScript('write-ledger.mjs', [work, out]).status, 0);
   const ok = runScript('check-written-ledger.mjs', [out]);

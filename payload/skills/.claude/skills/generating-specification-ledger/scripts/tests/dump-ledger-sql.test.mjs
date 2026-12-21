@@ -36,7 +36,7 @@ try {
   assert.equal(lines[1], 'BEGIN TRANSACTION;');
   assert.equal(lines.at(-2), 'COMMIT;');
   assert.equal(lines.at(-1), '');
-  assert.ok(lines.includes("INSERT INTO db_meta VALUES('schema_version','1');"));
+  assert.ok(lines.includes("INSERT INTO db_meta VALUES('schema_version','2');"));
   assert.ok(lines.includes("INSERT INTO approval VALUES(1,'つながり','鈴木','2026-12-01',unistr('承認\\u000a''する'''),'h',NULL);"));
   assert.ok(lines.includes("INSERT INTO feature VALUES(1,'貸出');"));
   // 表の定義は、索引より前にある

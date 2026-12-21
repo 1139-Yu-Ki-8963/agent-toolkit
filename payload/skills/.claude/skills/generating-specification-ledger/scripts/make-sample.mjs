@@ -27,11 +27,34 @@ try {
     ['parse-sources.mjs', work, '--docs', path.join(root, 'docs'), '--code', path.join(root, 'src'), '--tests', path.join(root, 'tests')],
     ['assign-spec-numbers.mjs', work],
     ['link-by-number.mjs', work],
+    ['answer-all', work],
     ['write-ledger.mjs', work, dest, '--overwrite'],
     ['check-written-ledger.mjs', dest],
   ];
+  // 上流か下流のつながりがなく答えもない記載の候補に、すべて「却下する」と答える(見本では、つながりのない記載を ✕ のまま残す)。候補が 0 件になるまで、聞いて反映することをくり返す
+  const answerAll = (w) => {
+    for (let round = 0; round < 20; round++) {
+      const asked = run('decide-ask-mode.mjs', w);
+      if (asked.status !== 0) return asked;
+      const list = JSON.parse(fs.readFileSync(path.join(w, '承認の候補の一覧.json'), 'utf8'));
+      if (list.聞き方 === 'なし') return asked;
+      const dir = path.join(w, '答え');
+      fs.mkdirSync(dir, { recursive: true });
+      const nos = list.候補.map((c) => c.候補の番号);
+      if (list.聞き方 === 'ユーザー確認') for (const n of nos) fs.writeFileSync(path.join(dir, `候補${n}.txt`), '却下する');
+      else if (list.聞き方 === '番号付きの一覧') fs.writeFileSync(path.join(dir, '全件.txt'), `却下 ${nos.join(',')}`);
+      else {
+        const made = run('make-answer-html.mjs', w);
+        if (made.status !== 0) return made;
+        for (const g of JSON.parse(fs.readFileSync(path.join(w, '組の一覧.json'), 'utf8')).組の一覧) fs.writeFileSync(path.join(dir, `組${g.組の番号}.txt`), `却下 ${g.候補の番号.join(',')}`);
+      }
+      const applied = run('apply-answers.mjs', w);
+      if (applied.status !== 0) return applied;
+    }
+    return { status: 1, stdout: '', stderr: '20 回聞いても、候補が 0 件にならない' };
+  };
   for (const [name, ...args] of steps) {
-    const r = run(name, ...args);
+    const r = name === 'answer-all' ? answerAll(args[0]) : run(name, ...args);
     if (r.status !== 0) {
       console.error(`見本を作る途中の ${name} が終了コード ${r.status} で終わった: ${(r.stderr || r.stdout).split('\n')[0]}`);
       process.exit(name === 'check-written-ledger.mjs' ? 1 : 2);

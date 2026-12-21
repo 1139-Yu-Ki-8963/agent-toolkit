@@ -22,7 +22,7 @@ if (process.env.SPEC_LEDGER_NO_SQLITE !== '1') {
   try { sqlite = await import('node:sqlite'); } catch { sqlite = null; } finally { process.emitWarning = original; }
 }
 export const sqliteAvailable = sqlite !== null;
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 export const LAYERS = ['要件', '基本設計', '詳細設計'];
 export const TEST_LEVELS = ['単体', '結合', '総合'];
 // 仕様の番号の形。番号は振り直さず、使い回さない
@@ -75,10 +75,10 @@ const SCHEMA_SQL = [
   'CREATE TABLE test_case(test_key TEXT PRIMARY KEY, level TEXT NOT NULL, file TEXT NOT NULL, line INTEGER, name TEXT, fp TEXT, ref_raw TEXT, ref_no TEXT)',
   'CREATE TABLE source_file(path TEXT NOT NULL, layer TEXT NOT NULL, status TEXT NOT NULL, lines INTEGER NOT NULL, reason TEXT, PRIMARY KEY(path, layer))',
   'CREATE TABLE entry_version(spec_no TEXT NOT NULL, run_id INTEGER NOT NULL, doc TEXT, line INTEGER, heading TEXT, text TEXT, fp TEXT, PRIMARY KEY(spec_no, run_id))',
-  'CREATE TABLE req_basic_link(req TEXT NOT NULL, bd TEXT NOT NULL, req_fp TEXT, bd_fp TEXT, origin TEXT NOT NULL, approval_id INTEGER)',
-  'CREATE TABLE basic_detail_link(bd TEXT NOT NULL, dd TEXT NOT NULL, bd_fp TEXT, dd_fp TEXT, origin TEXT NOT NULL, approval_id INTEGER)',
-  'CREATE TABLE detail_code_link(dd TEXT NOT NULL, sym_key TEXT NOT NULL, dd_fp TEXT, sym_fp TEXT, origin TEXT NOT NULL, approval_id INTEGER)',
-  'CREATE TABLE test_link(spec_no TEXT NOT NULL, level TEXT NOT NULL, test_key TEXT NOT NULL, spec_fp TEXT, test_fp TEXT, origin TEXT NOT NULL, approval_id INTEGER)',
+  "CREATE TABLE req_basic_link(req TEXT NOT NULL, bd TEXT NOT NULL, req_fp TEXT, bd_fp TEXT, origin TEXT NOT NULL, approval_id INTEGER, state TEXT NOT NULL DEFAULT '有効')",
+  "CREATE TABLE basic_detail_link(bd TEXT NOT NULL, dd TEXT NOT NULL, bd_fp TEXT, dd_fp TEXT, origin TEXT NOT NULL, approval_id INTEGER, state TEXT NOT NULL DEFAULT '有効')",
+  "CREATE TABLE detail_code_link(dd TEXT NOT NULL, sym_key TEXT NOT NULL, dd_fp TEXT, sym_fp TEXT, origin TEXT NOT NULL, approval_id INTEGER, state TEXT NOT NULL DEFAULT '有効')",
+  "CREATE TABLE test_link(spec_no TEXT NOT NULL, level TEXT NOT NULL, test_key TEXT NOT NULL, spec_fp TEXT, test_fp TEXT, origin TEXT NOT NULL, approval_id INTEGER, state TEXT NOT NULL DEFAULT '有効')",
   'CREATE TABLE approval(approval_id INTEGER PRIMARY KEY, kind TEXT NOT NULL, approved_by TEXT, approved_at TEXT, answer_text TEXT, content_hash TEXT NOT NULL, subject TEXT)',
   'CREATE TABLE no_downstream(no TEXT NOT NULL, layer TEXT NOT NULL, fp_at_approval TEXT, approved_by TEXT, approved_at TEXT, approval_id INTEGER)',
   'CREATE TABLE no_upstream(no TEXT NOT NULL, layer TEXT NOT NULL, fp_at_approval TEXT, approved_by TEXT, approved_at TEXT, approval_id INTEGER)',
@@ -221,7 +221,16 @@ export const allSpecs = (db, layer) => db.prepare(SPEC_SQL[layer].all).all();
 export const getSpec = (db, layer, no) => db.prepare(SPEC_SQL[layer].get).get(no);
 export const insertSpec = (db, layer, no, e, runId) => db.prepare(SPEC_SQL[layer].insert).run(no, e.doc_no ?? null, '有効', runId, e.feature ?? null, e.doc, e.line, e.heading, e.text, e.fp);
 export const updateSpec = (db, layer, no, e) => db.prepare(SPEC_SQL[layer].update).run(e.doc_no ?? null, e.feature ?? null, e.doc, e.line, e.heading, e.text, e.fp, no);
-export const setSpecStatus = (db, layer, no, status) => db.prepare(SPEC_SQL[layer].status).run(status, no);
+// つながりの表の列 state の値。端の仕様が「削除」になったつながりは、行を消さずに(承認の履歴を残すため)、この値にする
+export const LINK_STATE = { 有効: '有効', 端の仕様を削除: '端の仕様を削除' };
+// つながりの表ごとの、仕様の番号を持つ端の列。同じ番号が、どの表のどの端にも現れ得るので、6 つの端のすべてを見る
+const LINK_ENDS = [['req_basic_link', 'req'], ['req_basic_link', 'bd'], ['basic_detail_link', 'bd'], ['basic_detail_link', 'dd'], ['detail_code_link', 'dd'], ['test_link', 'spec_no']];
+// 仕様の状態を変える。状態を「削除」にしたときは、同じ処理の中で、その仕様を端に持つつながりの state を「端の仕様を削除」にする(行は消さない)
+export function setSpecStatus(db, layer, no, status) {
+  db.prepare(SPEC_SQL[layer].status).run(status, no);
+  if (status !== '削除') return;
+  for (const [table, col] of LINK_ENDS) db.prepare(`UPDATE ${table} SET state = ? WHERE ${col} = ? AND state = ?`).run(LINK_STATE.端の仕様を削除, no, LINK_STATE.有効);
+}
 export function addEntryVersion(db, runId, no, e) {
   db.prepare('INSERT OR REPLACE INTO entry_version(spec_no, run_id, doc, line, heading, text, fp) VALUES(?, ?, ?, ?, ?, ?, ?)').run(no, runId, e.doc, e.line, e.heading, e.text, e.fp);
 }

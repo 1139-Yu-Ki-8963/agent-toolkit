@@ -30,6 +30,13 @@ export function listFiles(dir) {
 }
 
 // ---- 設計の文書 ----
+// 表の区切りの行か。行のすべての欄が、前後の空白、あってもなくてもよい「:」、1 つ以上の「-」、あってもなくてもよい「:」だけでできた行とする(「-」が 1 つの欄も区切りとする)
+export function isSeparatorRow(line) {
+  const t = String(line).trim();
+  if (!t.startsWith('|') && !t.includes('|')) return false;
+  const cells = t.replace(/^\|/, '').replace(/\|$/, '').split('|');
+  return cells.length >= 1 && cells.every((c) => /^\s*:?-+:?\s*$/.test(c));
+}
 // 1 つの文書を、見出しの下の 1 文(段落の 1 文か、箇条書きの 1 項目か、表の 1 行)の記載に切る
 export function parseDoc(text, reading, baseName) {
   const lines = text.replace(/\r\n?/g, '\n').split('\n');
@@ -81,9 +88,8 @@ export function parseDoc(text, reading, baseName) {
     if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)) { lastList = null; continue; }
     if (l.trim().startsWith('|')) {
       // 表: 見出しの行(次の行が区切り)と区切りの行は、記載にしない
-      // 表の区切りの行(---|---)を記載にせず、区切りの行の上にある見出しの行も記載から外すため
-      const sep = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
-      if (sep.test(l) || (lines[i + 1] && sep.test(lines[i + 1]))) { lastList = null; continue; }
+      // 表の区切りの行(例: |---|:-:|、|-|-|)を記載にせず、区切りの行のすぐ上にある見出しの行も記載から外すため
+      if (isSeparatorRow(l) || (lines[i + 1] && isSeparatorRow(lines[i + 1]))) { lastList = null; continue; }
       add(i + 1, l.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim()).join(' | '));
       lastList = null;
       continue;

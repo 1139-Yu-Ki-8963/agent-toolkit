@@ -9,6 +9,7 @@ import path from 'node:path';
 import { LAYERS, LedgerError, addRun, allSpecs, ensureWorkTables, guard, isMain, openLedger, requireSqlite } from './ledger-db.mjs';
 import { parseArgs, parseSources } from './parse-sources.mjs';
 import { openSpecDb, resolveReading } from './check-inputs.mjs';
+import { inquiryOf, matchEntries } from './match-entries.mjs';
 
 // ---- 今の文書と結び付けた仕様の見え方(一時の表) ----
 // requirement、basic_design、detailed_design と同じ名前の temp の表を作り、今の文書の中身(結び付いた記載)に置き換えて見せる。疎通の記号を決める固定の SQL と HTML の組み立ては、同じ名前の表を読むので、temp の表があるあいだは、今の文書と比べた結果になる。main の表は変えない
@@ -25,7 +26,7 @@ const VIEW_FILL = [
      CASE WHEN e.entry_id IS NOT NULL THEN e.heading ELSE r.heading END, CASE WHEN e.entry_id IS NOT NULL THEN e.text ELSE r.text END,
      CASE WHEN e.entry_id IS NOT NULL THEN e.fp ELSE r.fp END
    FROM main.requirement r LEFT JOIN main.entry_now e ON e.layer = '要件' AND e.spec_no = r.spec_no
-   LEFT JOIN (SELECT DISTINCT up_no FROM main.pending WHERE kind = '同じ仕様か') p ON p.up_no = r.spec_no`,
+   LEFT JOIN (SELECT DISTINCT json_extract(j.value, '$.spec_no') AS up_no FROM main.pending q, json_each(q.detail, '$.prev') j WHERE q.kind = '同じ仕様か') p ON p.up_no = r.spec_no`,
   `INSERT INTO temp.basic_design SELECT r.spec_no, CASE WHEN e.entry_id IS NOT NULL THEN e.doc_no ELSE r.doc_no END,
      CASE WHEN r.status <> '有効' THEN r.status WHEN e.entry_id IS NOT NULL OR p.up_no IS NOT NULL THEN '有効' ELSE '削除' END,
      r.created_run, r.feature,
@@ -33,7 +34,7 @@ const VIEW_FILL = [
      CASE WHEN e.entry_id IS NOT NULL THEN e.heading ELSE r.heading END, CASE WHEN e.entry_id IS NOT NULL THEN e.text ELSE r.text END,
      CASE WHEN e.entry_id IS NOT NULL THEN e.fp ELSE r.fp END
    FROM main.basic_design r LEFT JOIN main.entry_now e ON e.layer = '基本設計' AND e.spec_no = r.spec_no
-   LEFT JOIN (SELECT DISTINCT up_no FROM main.pending WHERE kind = '同じ仕様か') p ON p.up_no = r.spec_no`,
+   LEFT JOIN (SELECT DISTINCT json_extract(j.value, '$.spec_no') AS up_no FROM main.pending q, json_each(q.detail, '$.prev') j WHERE q.kind = '同じ仕様か') p ON p.up_no = r.spec_no`,
   `INSERT INTO temp.detailed_design SELECT r.spec_no, CASE WHEN e.entry_id IS NOT NULL THEN e.doc_no ELSE r.doc_no END,
      CASE WHEN r.status <> '有効' THEN r.status WHEN e.entry_id IS NOT NULL OR p.up_no IS NOT NULL THEN '有効' ELSE '削除' END,
      r.created_run, r.feature,
@@ -41,7 +42,7 @@ const VIEW_FILL = [
      CASE WHEN e.entry_id IS NOT NULL THEN e.heading ELSE r.heading END, CASE WHEN e.entry_id IS NOT NULL THEN e.text ELSE r.text END,
      CASE WHEN e.entry_id IS NOT NULL THEN e.fp ELSE r.fp END
    FROM main.detailed_design r LEFT JOIN main.entry_now e ON e.layer = '詳細設計' AND e.spec_no = r.spec_no
-   LEFT JOIN (SELECT DISTINCT up_no FROM main.pending WHERE kind = '同じ仕様か') p ON p.up_no = r.spec_no`,
+   LEFT JOIN (SELECT DISTINCT json_extract(j.value, '$.spec_no') AS up_no FROM main.pending q, json_each(q.detail, '$.prev') j WHERE q.kind = '同じ仕様か') p ON p.up_no = r.spec_no`,
 ];
 const VIEW_DROP = ['DROP TABLE IF EXISTS temp.requirement', 'DROP TABLE IF EXISTS temp.basic_design', 'DROP TABLE IF EXISTS temp.detailed_design'];
 
@@ -56,19 +57,14 @@ export function createCurrentView(db) {
 }
 
 // ---- 今の記載と仕様の結び付け ----
-const group = (rows, keyOf) => {
-  const m = new Map();
-  for (const r of rows) { const k = keyOf(r); if (!m.has(k)) m.set(k, []); m.get(k).push(r); }
-  return m;
-};
-const cut = (s) => (String(s).length > 60 ? `${String(s).slice(0, 60)}…` : String(s));
 // 仕様がつながる要件の番号(問い合わせ中の疎通の記号を、その要件の行に付けるため)。なければ null
 function reqOfSpec(db, layer, no) {
   if (layer === '要件') return no;
-  if (layer === '基本設計') return db.prepare('SELECT req FROM req_basic_link WHERE bd = ? LIMIT 1').get(no)?.req ?? null;
-  return db.prepare('SELECT l.req AS req FROM basic_detail_link y JOIN req_basic_link l ON l.bd = y.bd WHERE y.dd = ? LIMIT 1').get(no)?.req ?? null;
+  if (layer === '基本設計') return db.prepare("SELECT req FROM req_basic_link WHERE bd = ? AND state = '有効' LIMIT 1").get(no)?.req ?? null;
+  return db.prepare("SELECT l.req AS req FROM basic_detail_link y JOIN req_basic_link l ON l.bd = y.bd AND l.state = '有効' WHERE y.dd = ? AND y.state = '有効' LIMIT 1").get(no)?.req ?? null;
 }
 
+// 結び付けの決め方(文の指紋、文書の番号と文の重なり、同じ仕様かの問い合わせ)は、仕様管理票を作るスキルの番号の振りと同じ、match-entries.mjs の 1 つの処理が決める。ここでは、結び付いた記載に前の番号を書き、問い合わせる組を pending に書くだけで、新しい番号を振らず、仕様の表を変えない
 export function matchCurrent(db) {
   const count = { 引き継いだ件数: 0, 変わったかもしれない組の件数: 0, 今の文書にない仕様の件数: 0, 番号のない新しい記載の件数: 0 };
   const setNo = db.prepare('UPDATE entry_now SET spec_no = ? WHERE entry_id = ?');
@@ -79,38 +75,16 @@ export function matchCurrent(db) {
     db.exec('UPDATE entry_now SET spec_no = NULL');
     for (const layer of LAYERS) {
       const cur = db.prepare('SELECT entry_id, doc, line, heading, text, fp, doc_no FROM entry_now WHERE layer = ? ORDER BY entry_id').all(layer);
-      const prevs = allSpecs(db, layer).filter((s) => s.status === '有効');
-      const usedCur = new Set();
-      const usedPrev = new Set();
-      const carry = (c, p) => { setNo.run(p.spec_no, c.entry_id); usedCur.add(c.entry_id); usedPrev.add(p.spec_no); count.引き継いだ件数++; };
-      // 1. 文の指紋が同じ記載。前の回と今の回の件数が違うときは、番号の順に組にし、余りは結び付けない
-      const prevByFp = group(prevs, (p) => p.fp);
-      for (const [fp, cs] of group(cur, (c) => c.fp)) {
-        const ps = prevByFp.get(fp) ?? [];
-        for (let i = 0; i < Math.min(cs.length, ps.length); i++) carry(cs[i], ps[i]);
-      }
-      // 2. 文書の番号が同じ記載(1 件と 1 件だけ)。文が変わっていても同じ仕様とし、変わりは承認のあとの変更として疎通の記号に出る
-      const prevByNo = group(prevs.filter((p) => !usedPrev.has(p.spec_no) && p.doc_no), (p) => p.doc_no);
-      for (const [no, cs] of group(cur.filter((c) => !usedCur.has(c.entry_id) && c.doc_no), (c) => c.doc_no)) {
-        const ps = prevByNo.get(no) ?? [];
-        if (cs.length === 1 && ps.length === 1) carry(cs[0], ps[0]);
-      }
-      // 3. 同じ文書の同じ見出しの中で、残った記載が 1 件と 1 件の組だけ、変わったかもしれない組として問い合わせ中にする(同じ仕様かは、generating-specification-ledger が人に聞く)
-      const prevByHead = group(prevs.filter((p) => !usedPrev.has(p.spec_no)), (p) => `${p.doc}\u0000${p.heading}`);
-      for (const [k, cs] of group(cur.filter((c) => !usedCur.has(c.entry_id)), (c) => `${c.doc}\u0000${c.heading}`)) {
-        const ps = prevByHead.get(k) ?? [];
-        if (cs.length !== 1 || ps.length !== 1) continue;
-        const [c] = cs;
-        const [p] = ps;
-        const question = `前の回の ${p.spec_no}「${cut(p.text)}」(${p.doc} ${p.line} 行)と、今の「${cut(c.text)}」(${c.doc} ${c.line} 行)は、同じ仕様ですか(同じ見出しの 1 件と 1 件の組)。`;
-        const detail = { layer, form: '同じ見出しの 1 件と 1 件の組', prev: { spec_no: p.spec_no, doc: p.doc, line: p.line, text: p.text, fp: p.fp }, cur: { entry_id: c.entry_id, doc: c.doc, line: c.line, text: c.text, fp: c.fp } };
-        addPending.run(layer === '要件' ? '基本設計' : layer, reqOfSpec(db, layer, p.spec_no), p.spec_no, question, JSON.stringify(detail));
-        usedCur.add(c.entry_id);
-        usedPrev.add(p.spec_no);
+      const prevs = allSpecs(db, layer).filter((x) => x.status === '有効');
+      const m = matchEntries(prevs, cur);
+      for (const { cur: c, prev: p } of m.carries) { setNo.run(p.spec_no, c.entry_id); count.引き継いだ件数++; }
+      for (const q of m.inquiries) {
+        const { question, detail } = inquiryOf(layer, q.form, q.prevs, q.curs);
+        addPending.run(layer === '要件' ? '基本設計' : layer, reqOfSpec(db, layer, q.prevs[0].spec_no), q.prevs[0].spec_no, question, JSON.stringify(detail));
         count.変わったかもしれない組の件数++;
       }
-      count.今の文書にない仕様の件数 += prevs.filter((p) => !usedPrev.has(p.spec_no)).length;
-      count.番号のない新しい記載の件数 += cur.filter((c) => !usedCur.has(c.entry_id)).length;
+      count.今の文書にない仕様の件数 += m.gone.length;
+      count.番号のない新しい記載の件数 += m.fresh.length;
     }
     db.exec('COMMIT');
   } catch (e) {
@@ -138,10 +112,10 @@ export function linkByNumber(db, form) {
   const count = Object.fromEntries(PAIR_NAMES.map((n) => [n, 0]));
   db.exec('BEGIN');
   try {
-    db.exec("DELETE FROM req_basic_link WHERE origin = '番号'");
-    db.exec("DELETE FROM basic_detail_link WHERE origin = '番号'");
-    db.exec("DELETE FROM detail_code_link WHERE origin = '番号'");
-    db.exec("DELETE FROM test_link WHERE origin = '番号'");
+    db.exec("DELETE FROM req_basic_link WHERE origin = '番号' AND state = '有効'");
+    db.exec("DELETE FROM basic_detail_link WHERE origin = '番号' AND state = '有効'");
+    db.exec("DELETE FROM detail_code_link WHERE origin = '番号' AND state = '有効'");
+    db.exec("DELETE FROM test_link WHERE origin = '番号' AND state = '有効'");
     db.exec('UPDATE code_symbol SET ref_no = NULL');
     db.exec('UPDATE test_case SET ref_no = NULL');
     const req = indexLayer(db, '要件');

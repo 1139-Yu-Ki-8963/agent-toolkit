@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_READING, createLedger, fingerprint, openLedger } from '../ledger-db.mjs';
-import { parseDoc, parseSources, scanFunctions, scanTests } from '../parse-sources.mjs';
+import { isSeparatorRow, parseDoc, parseSources, scanFunctions, scanTests } from '../parse-sources.mjs';
 import { put, tmpDir, writeLoanSample } from './ledger-fixture.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'parse-sources.mjs');
@@ -124,6 +124,19 @@ try {
   assert.equal(run().status, 2);
   assert.equal(run(w, '--docs', 'a').status, 2);
   assert.equal(run(w, '--ほか', 'a').status, 2);
+  // 表の区切りの行が「:-:」「:--|--:」「-」の形でも、区切りの行と、そのすぐ上の見出しの行は記載にならず、データの行だけが記載になる
+  for (const sep of ['|:-:|---|', '|:--|--:|', '|-|-|']) {
+    const head = '| 番号 | 項目 |';
+    const rows = parseDoc(['# 機能', '', head, sep, '| R-01 | 1 行目のデータ |', '| R-02 | 2 行目のデータ |', ''].join('\n'), DEFAULT_READING, 'f');
+    assert.deepEqual(rows.map((e) => e.text), ['R-01 | 1 行目のデータ', 'R-02 | 2 行目のデータ'], `区切りの行 ${sep}`);
+    assert.deepEqual(rows.map((e) => e.doc_no), ['R-01', 'R-02']);
+  }
+  // 区切りの行は、すべての欄が「前後の空白、あってもなくてもよい :、1 つ以上の -、あってもなくてもよい :」の行だけ。欄に文字がある行は、区切りの行にしない
+  assert.equal(isSeparatorRow('| :-: | --- |'), true);
+  assert.equal(isSeparatorRow('|-|'), true);
+  assert.equal(isSeparatorRow('| - | 本文 |'), false);
+  assert.equal(isSeparatorRow('| 番号 | 項目 |'), false);
+  assert.equal(isSeparatorRow('|  |  |'), false);
   console.log('parse-sources.test.mjs: すべて合格');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

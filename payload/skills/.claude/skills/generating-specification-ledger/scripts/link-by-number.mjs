@@ -28,10 +28,10 @@ export function linkByNumber(db) {
   const count = Object.fromEntries(PAIR_NAMES.map((n) => [n, 0]));
   db.exec('BEGIN');
   try {
-    db.exec("DELETE FROM req_basic_link WHERE origin = '番号'");
-    db.exec("DELETE FROM basic_detail_link WHERE origin = '番号'");
-    db.exec("DELETE FROM detail_code_link WHERE origin = '番号'");
-    db.exec("DELETE FROM test_link WHERE origin = '番号'");
+    db.exec("DELETE FROM req_basic_link WHERE origin = '番号' AND state = '有効'");
+    db.exec("DELETE FROM basic_detail_link WHERE origin = '番号' AND state = '有効'");
+    db.exec("DELETE FROM detail_code_link WHERE origin = '番号' AND state = '有効'");
+    db.exec("DELETE FROM test_link WHERE origin = '番号' AND state = '有効'");
     db.exec('UPDATE code_symbol SET ref_no = NULL');
     db.exec('UPDATE test_case SET ref_no = NULL');
     const req = indexLayer(db, '要件');

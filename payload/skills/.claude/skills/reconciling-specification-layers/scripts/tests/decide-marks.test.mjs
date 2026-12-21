@@ -41,6 +41,12 @@ try {
   // 問い合わせ中は、たどれない欄(5)も ✕ にする
   db.prepare("INSERT INTO pending(kind, col, req, question) VALUES('つながりの案', '詳細設計', 'REQ-0002', '案')").run();
   assert.equal(decideMarks(db).get('REQ-0002')[1], 2);
+  // 列 state が「端の仕様を削除」のつながりは、疎通に数えない
+  db.prepare("UPDATE req_basic_link SET state = '端の仕様を削除' WHERE req = 'REQ-0001'").run();
+  assert.deepEqual(decideMarks(db).get('REQ-0001').slice(0, 3), [4, 5, 5], '基本設計の列は抜け、下流はたどれない');
+  db.prepare("UPDATE req_basic_link SET state = '有効' WHERE req = 'REQ-0001'").run();
+  db.prepare("UPDATE detail_code_link SET state = '端の仕様を削除' WHERE dd = 'DD-00001'").run();
+  assert.equal(decideMarks(db).get('REQ-0001')[2], 4, 'コードの列は、有効なつながりがないので抜け');
   db.close();
 
   // 受入条件 4: 印を決める SQL が decide-marks.mjs にあり、ファイルと引数と AI の出力を読む箇所がない。SQL は文字を組み立てず、プレースホルダを使わない固定の文である
