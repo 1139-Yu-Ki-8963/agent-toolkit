@@ -170,6 +170,22 @@ test('【3】check-info-items.mjs は、止める項目が満たされないと�
   assert.ok(r2.stderr.includes('業務の一覧と業務の結果'));
 });
 
+test('【1】check-info-items.mjs は、止める判定を、満たさない項目の指摘の確かめより先にする。経路と外部 I/F の一覧がどちらも無く、指摘も書いていない対応表は、終了コード 3 で止まる', { skip: AJV_SKIP }, () => {
+  const { dir, toc } = setup('stop-first');
+  const t = goodTable(toc);
+  t['対応'][0]['満たす項目'] = ['各段で登録・更新・表示されるデータ'];
+  t['満たさない項目の指摘'] = [];
+  const r = runCheck(dir, toc, t);
+  assert.equal(r.status, 3, r.stderr);
+  assert.ok(r.stderr.includes('承認や画面遷移の経路') && r.stderr.includes('外部 I/F とバッチの一覧'));
+  assert.ok(!r.stderr.includes('指摘が無い'), '止めるときは、指摘が無いことを外れにしない');
+  // 見出しや項目の名前の外れは、止める判定より先に、終了コード 1
+  const bad = goodTable(toc);
+  bad['対応'][0]['満たす項目'] = ['無い項目'];
+  bad['満たさない項目の指摘'] = [];
+  assert.equal(runCheck(dir, toc, bad).status, 1);
+});
+
 // ---------- 【5】記録をシナリオの JSON に入れる ----------
 test('【5】assemble-part.mjs(部分の番号 1)は、情報の項目の記録.json があるとき、部分の JSON に 情報の項目の対応 と 情報の項目の指摘 を入れ、ないときは入れない', { skip: AJV_SKIP }, () => {
   const { dir, toc } = setup('asm');
