@@ -153,8 +153,7 @@
       "folder": "skills",
       "flow": [
         "designing-business-flow-test-scenarios",
-        "designing-black-box-test-cases",
-        "designing-experience-based-test-cases"
+        "designing-black-box-test-cases"
       ],
       "rules": []
     },

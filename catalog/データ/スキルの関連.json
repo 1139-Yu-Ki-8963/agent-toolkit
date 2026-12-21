@@ -254,18 +254,6 @@
    "evidence": "automating-e2e-test-execution/SKILL.md:110 「テストケースの md | 既存のファイル | 必須 | …(designing-black-box-test-cases の形の、人が承認した 15 列の元の md」"
   },
   {
-   "id": "R-023",
-   "from": "designing-black-box-test-cases",
-   "output": "テストケースの JSON",
-   "to": "designing-experience-based-test-cases",
-   "input": "ブラックボックスの md",
-   "path": "<出力先のフォルダ>/テストケース-<工程>.json",
-   "kind": "受け渡し",
-   "required": true,
-   "oneOf": null,
-   "evidence": "designing-experience-based-test-cases/SKILL.md:20 「ブラックボックスの md | 既存のファイル | 必須 | 決まった場所 `<出力先のフォルダ>/テストケース-<工程>.md`」"
-  },
-  {
    "id": "R-024",
    "from": "designing-black-box-test-cases",
    "output": "テストケースの JSON",

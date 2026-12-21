@@ -31,7 +31,6 @@
         { "name": "testing-ui-with-worst-case-data", "ja": "最悪のデータで画面の崩れを見る", "cat": "UI" },
         { "name": "designing-business-flow-test-scenarios", "ja": "業務の流れから結合と総合のテストシナリオを作る", "cat": "テスト" },
         { "name": "designing-black-box-test-cases","ja": "ブラックボックスのテストケースを作る", "stage": "テスト 1", "cat": "テスト" },
-        { "name": "designing-experience-based-test-cases", "ja": "経験ベースのテストケースを作る", "stage": "テスト 2", "cat": "テスト" },
         { "name": "generating-e2e-users-template", "ja": "E2E の利用者のファイルを書く", "cat": "テスト" },
         { "name": "setting-up-e2e-test-harness", "ja": "E2E テストを実行する仕組みを作る", "cat": "テスト", "stage": "テスト 3" },
         { "name": "setting-up-test-case-provisional-values", "ja": "テストケースの仮に決めた点を使う人と決める", "cat": "テスト" },

@@ -25,7 +25,6 @@
     {"id":"/code-review","kind":"スキル","src":"本体","ja":"差分のバグと規約違反を見る","desc":"Claude Code に最初から入っている。","note":"設計書との一致は見ない","allPhases":false,"phases":["製造","運用・保守"],"cat":"コード","views":["レビュー"]},
     {"id":"/eval-builder","kind":"スキル","src":"本体","ja":"コードレビューの改善が効くかを計測する","desc":"Claude Code に最初から入っている(公開ベータ、v2.1.347 以降)。過去の PR に /code-review を当てて、REVIEW.md の改善が効くかを計測する。","note":"Claude サブスクリプションが要る。API キーでは使えない","allPhases":false,"phases":["製造","運用・保守"],"cat":"コード","views":["レビュー"]},
     {"id":"designing-black-box-test-cases","kind":"スキル","src":"自作","ja":"ブラックボックスのテストケースを作る","note":"テストベース(設計書)の欠落、矛盾、曖昧も挙げる","allPhases":false,"phases":["単体テスト","結合テスト","総合テスト"],"cat":"テスト","views":["作る","レビュー","突き合わせ"]},
-    {"id":"designing-experience-based-test-cases","kind":"スキル","src":"自作","ja":"経験ベースのテストケースを作る","allPhases":false,"phases":["単体テスト","結合テスト","総合テスト"],"cat":"テスト","views":["作る"]},
     {"id":"testing-ui-with-worst-case-data","kind":"スキル","src":"自作","ja":"最悪のデータで画面の崩れを見る","allPhases":false,"phases":["単体テスト"],"cat":"UI","views":["流す","記録"]},
     {"id":"setting-up-e2e-test-harness","kind":"スキル","src":"自作","ja":"E2E テストを実行する仕組みを作る","allPhases":false,"phases":["総合テスト"],"cat":"テスト","views":["作る"]},
     {"id":"setting-up-test-case-provisional-values","kind":"スキル","src":"自作","ja":"テストケースの仮に決めた点を使う人と決める","allPhases":false,"phases":["単体テスト","結合テスト","総合テスト"],"cat":"テスト","views":["作る","突き合わせ"]},
