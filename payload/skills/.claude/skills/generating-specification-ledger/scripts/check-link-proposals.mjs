@@ -1,20 +1,45 @@
 #!/usr/bin/env node
-// 目的: step 5-4 の実行者が書いた、案の組 1 つのつながりの案の JSON のうち、共通の確かめ(check-shape.mjs の形と、check-links.mjs の番号および根拠の引用がそのファイルのその行にあること)が確かめない範囲を確かめる。確かめる範囲は、組の番号、根拠のファイルと行が番号の指す組の記載の欄「場所」と同じであること、つながりの案の上流の引用と下流の引用が同じ語であること、案の重なり、1 つの下流に 5 件以上の上流が当たる案がないこと、案なしの番号の一覧と決まらない問いの番号が組の記載にあること、組の記載のすべての番号が案か案なしの番号の一覧か決まらない問いに含まれること、欄「決まらない問い」が答え「決まらない」を持たないこと。--show を付けると、step 5-2 が一時フォルダの 組の記載/<組の番号>/組の記載.json に書くのと同じ、組の記載(番号、場所、文)を標準出力に出す
+// 目的: step 5-4 の実行者が書いた、案の組 1 つのつながりの案の JSON のうち、共通の確かめ(check-shape.mjs の形と、check-links.mjs の番号および根拠の引用がそのファイルのその行にあること)が確かめない範囲を確かめる。確かめる範囲は、組の番号、根拠のファイルと行が番号の指す組の記載の欄「場所」と同じであること、つながりの案の上流の引用と下流の引用が同じ語であること、案の重なり、1 つの下流に 5 件以上の上流が当たる案がないこと、案なしの番号の一覧と決まらない問いの番号が組の記載にあること、組の記載のすべての番号が案か案なしの番号の一覧か決まらない問いに含まれること、下流の文が識別子(仕様の番号か文書の番号)で上流を名指しているときは、その下流のつながりの案が名指した上流だけに当たり、引用にできる識別子があれば案が 1 件以上あること、欄「決まらない問い」が答え「決まらない」を持たないこと。--show を付けると、step 5-2 が一時フォルダの 組の記載/<組の番号>/組の記載.json に書くのと同じ、組の記載(番号、場所、文)を標準出力に出す
 // 引数: "<一時フォルダのパス>" <組の番号> か、"<一時フォルダのパス>" --show <組の番号>
-// 読むもの: <一時フォルダのパス>/spec.db の proposal_group、<一時フォルダのパス>/つながりの案/<組の番号>.json(--show のときは読まない)
+// 読むもの: <一時フォルダのパス>/spec.db の proposal_group、仕様の表、run、<一時フォルダのパス>/つながりの案/<組の番号>.json(--show のときは読まない)
 // 書くもの: 標準出力に「<組の番号>.json: 合う」の 1 行(--show のときは、組の記載の JSON)。外れたときは、標準エラーに「理由: 」(直す箇所の一覧)と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は合う(--show は組の記載を出した)。1 は外れる箇所があるか、JSON として読めない。3 は欄「決まらない問い」が答え「決まらない」を持つ。2 は引数の誤りか、組の番号がないか、確かめる案のファイルがない
 import fs from 'node:fs';
 import path from 'node:path';
-import { LedgerError, guard, isMain, openWork } from './ledger-db.mjs';
+import { DEFAULT_READING, LedgerError, guard, isMain, openWork } from './ledger-db.mjs';
 
 const MAX_UP_PER_DOWN = 5;
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+const SPEC_TABLE = { 要件: 'requirement', 基本設計: 'basic_design', 詳細設計: 'detailed_design' };
+
+// 下流の文が識別子で名指した上流。キーは下流のキー、値は { ups: 上流の仕様の番号の一覧, ids: 文に書かれた識別子の一覧 }。名指しのない下流は持たない。識別子は、上流の工程の有効な仕様の番号か文書の番号で、下流が自分の文頭に持つ文書の番号は数えない
+export function namedUpstreams(db, upLayer, downLayer, downs) {
+  const runRow = db.prepare('SELECT reading_config FROM run ORDER BY run_id DESC LIMIT 1').get();
+  const form = (runRow ? JSON.parse(runRow.reading_config).文書の番号の形 : null) ?? DEFAULT_READING.文書の番号の形;
+  // 番号でつなぐ処理(link-by-number.mjs)と同じ切り出し方にする(前は英数字と「-」でつながらず、後ろは数字が続かない)
+  const tokenRe = new RegExp(`(?<![A-Za-z0-9-])(?:REQ-[0-9]{4,}|BD-[0-9]{4,}|DD-[0-9]{5,}|${form})(?![0-9])`, 'g');
+  const ids = new Map();
+  const add = (id, no) => { if (!id) return; if (!ids.has(id)) ids.set(id, []); ids.get(id).push(no); };
+  for (const u of db.prepare(`SELECT spec_no, doc_no FROM ${SPEC_TABLE[upLayer]} WHERE status = '有効' ORDER BY spec_no`).all()) { add(u.spec_no, u.spec_no); add(u.doc_no, u.spec_no); }
+  const own = SPEC_TABLE[downLayer] ? db.prepare(`SELECT doc_no FROM ${SPEC_TABLE[downLayer]} WHERE spec_no = ?`) : null;
+  const out = new Map();
+  for (const d of downs) {
+    let text = String(d.text ?? '');
+    const head = own?.get(d.key)?.doc_no;
+    const at = head ? text.indexOf(head) : -1;
+    if (at >= 0 && at <= 1) text = text.slice(at + head.length);
+    const hit = [...new Set(text.match(tokenRe) ?? [])].filter((t) => ids.has(t));
+    if (hit.length > 0) out.set(d.key, { ups: [...new Set(hit.flatMap((t) => ids.get(t)))].sort(), ids: hit });
+  }
+  return out;
+}
 
 export function loadGroup(db, no) {
   const rows = db.prepare('SELECT pair, feature, up_layer, down_layer, side, item_key, place, text FROM proposal_group WHERE group_no = ? ORDER BY rowid').all(no);
   if (rows.length === 0) return null;
   return {
+    名指し: namedUpstreams(db, rows[0].up_layer, rows[0].down_layer, rows.filter((r) => r.side === 'down').map((r) => ({ key: r.item_key, text: r.text }))),
     組の番号: no, 機能: rows[0].feature, 上流の工程: rows[0].up_layer, 下流の工程: rows[0].down_layer,
     up: rows.filter((r) => r.side === 'up').map((r) => ({ key: r.item_key, place: r.place, text: r.text })),
     down: rows.filter((r) => r.side === 'down').map((r) => ({ key: r.item_key, place: r.place, text: r.text })),
@@ -49,8 +74,11 @@ export function verifyProposals(data, group) {
   const used = new Set();
   const perDown = new Map();
   const pairs = new Set();
+  const named = group.名指し ?? new Map();
   arr('つながりの案').forEach((p, i) => {
     const at = `つながりの案[${i}]`;
+    const n = named.get(p.下流の番号);
+    if (n) need(n.ups.includes(p.上流の番号), `${at} の下流 ${p.下流の番号} の文は ${n.ids.join('、')} を名指している。名指した上流(${n.ups.join('、')})とだけつなぐ`);
     sameAsPlace(at, up.get(p.上流の番号), p.上流の番号, p.上流の根拠のファイル, p.上流の根拠の行);
     sameAsPlace(at, down.get(p.下流の番号), p.下流の番号, p.下流の根拠のファイル, p.下流の根拠の行);
     need(p.上流の根拠の引用 === p.下流の根拠の引用, `${at} の上流の根拠の引用と下流の根拠の引用が、同じ語でない`);
@@ -60,6 +88,11 @@ export function verifyProposals(data, group) {
     used.add(p.上流の番号); used.add(p.下流の番号);
   });
   for (const [d, n] of perDown) need(n < MAX_UP_PER_DOWN, `下流 ${d} に ${n} 件の上流が当たる(${MAX_UP_PER_DOWN} 件以上の上流が当たる案は、当たらない)`);
+  // 名指した上流が組にあり、その上流の文にも同じ識別子がある(根拠の引用にできる)下流は、案を 1 件以上持つ
+  for (const [d, n] of named) {
+    const quotable = group.up.some((u) => n.ups.includes(u.key) && n.ids.some((id) => String(u.text).includes(id)));
+    if (quotable) need(arr('つながりの案').some((p) => p.下流の番号 === d && n.ups.includes(p.上流の番号)), `下流 ${d} の文が ${n.ids.join('、')} を名指しているのに、名指した上流とのつながりの案がない`);
+  }
   arr('下流なしの案').forEach((p, i) => {
     sameAsPlace(`下流なしの案[${i}]`, up.get(p.上流の番号), p.上流の番号, p.根拠のファイル, p.根拠の行);
     used.add(p.上流の番号);

@@ -78,6 +78,11 @@ export function writeLoanSample(root) {
   put(root, 'tests/e2e/loan.spec.ts', ["test('[REQ-0001] 会員が本を借りられる', () => {", '  run();', '});', ''].join('\n'));
 }
 
+// どの工程にも読んだファイルがある状態にする(読んだファイルがない工程は、対象外になる)
+export function addParsedSources(db) {
+  for (const [p, l] of [['docs/要件.md', '要件'], ['docs/基本設計.md', '基本設計'], ['docs/詳細設計.md', '詳細設計'], ['src/a.ts', 'コード'], ['tests/u.test.ts', '単体テスト'], ['tests/i.test.ts', '結合テスト'], ['tests/e.test.ts', '総合テスト']]) db.prepare("INSERT INTO source_file(path, layer, status, lines, reason) VALUES(?, ?, '解析した', 10, NULL)").run(p, l);
+}
+
 // 疎通の印の全場合を持つ DB。要件ごとの、期待する 6 列の重さを返す
 export function buildMarksScenario(file) {
   const db = createLedger(file);
@@ -144,7 +149,7 @@ export function buildMarksScenario(file) {
   test('単体', 'u12', null);
   db.prepare("INSERT INTO test_link(spec_no, level, test_key, spec_fp, test_fp, origin, approval_id) VALUES('DD-00006', '単体', 'u12', ?, 'x', '承認', NULL)").run(fpOf['DD-00006']);
   db.prepare("INSERT INTO source_file(path, layer, status, lines, reason) VALUES('docs/基本設計/画面一覧.docx', '基本設計', '読めなかった', 0, '.docx は読めない')").run();
-  db.prepare("INSERT INTO source_file(path, layer, status, lines, reason) VALUES('docs/要件.md', '要件', '解析した', 10, NULL)").run();
+  addParsedSources(db);
   db.prepare("INSERT INTO code_symbol(sym_key, file, line, name, fp, ref_raw, ref_no) VALUES('src/b.ts::free', 'src/b.ts', 1, 'free', 'f', NULL, NULL)").run();
   const expected = {
     'REQ-0001': [1, 1, 1, 1, 1, 1],

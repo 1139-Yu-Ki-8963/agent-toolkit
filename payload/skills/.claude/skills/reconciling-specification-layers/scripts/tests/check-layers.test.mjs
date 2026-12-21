@@ -43,7 +43,7 @@ const invariants = (marks) => {
   for (const [req, a] of marks) {
     assert.equal(a.length, 6, req);
     a.forEach((s, i) => {
-      assert.ok(['●', '✕', ''].includes(markOf(s)), `${req} の ${COLS[i]} の疎通の記号`);
+      assert.ok(['●', '−', '✕', '', '対象外'].includes(markOf(s)), `${req} の ${COLS[i]} の疎通の記号`);
       if (markOf(s) === '') assert.ok(a.slice(0, i).some(needCheck), `${req} の ${COLS[i]} が空なのに、左の列に ✕ がない`);
     });
   }
@@ -68,6 +68,56 @@ try {
   assert.equal(e1.抜け, gapCells, '抜けは、重さ 4 の欄(抜けが始まった列)だけを数える。重さ 5(たどれない欄)は数えない');
   assert.equal(e1.findings.filter((f) => f.rule === 'spec-gap').length, gapCells);
   assert.ok([...e1.marks.values()].some((a) => a.includes(5)), '見本は、たどれない欄を持つ');
+  // 読んだファイルが 1 本もない工程は対象外で、その列の抜けも指摘も出さない
+  {
+    const r2 = path.join(tmp, 'na');
+    writeLoanSample(r2);
+    const s2 = path.join(tmp, '仕様管理na');
+    buildBaseline(r2, s2);
+    fs.rmSync(path.join(r2, 'tests/integration'), { recursive: true });
+    flow(r2, s2);
+    const na = evalOf(s2);
+    for (const a of na.marks.values()) assert.equal(a[4], 6, '結合テストの列は対象外');
+    assert.deepEqual(na.findings.filter((f) => f.target.endsWith(':結合テスト') || /結合テスト/.test(f.message)), []);
+  }
+  // 途中の工程(詳細設計、基本設計)のフォルダがないときは、その工程の抜けもずれも出さない。最初からない場合と、前の回にはあって消えた場合の両方
+  for (const [dir, col] of [['詳細設計', 1], ['基本設計', 0]]) {
+    for (const when of ['最初から', '前の回のあと']) {
+      const r3 = path.join(tmp, `na-${dir}-${when}`);
+      writeLoanSample(r3);
+      const s3 = path.join(tmp, `仕様管理-${dir}-${when}`);
+      if (when === '最初から') fs.rmSync(path.join(r3, 'docs', dir), { recursive: true });
+      const specDb = buildBaseline(r3, s3);
+      if (when === '前の回のあと') {
+        // 承認済みのつながりを持つ工程が消える
+        const db = openLedger(specDb);
+        db.exec("UPDATE req_basic_link SET req_fp = req_fp || 'x'");
+        db.exec("UPDATE basic_detail_link SET bd_fp = bd_fp || 'x'");
+        db.close();
+        fs.rmSync(path.join(r3, 'docs', dir), { recursive: true });
+      }
+      flow(r3, s3);
+      const got = evalOf(s3);
+      const label = `${dir}がない(${when})`;
+      for (const a of got.marks.values()) assert.equal(a[col], 6, `${label}の列は対象外`);
+      assert.deepEqual(got.findings.filter((f) => f.rule === 'spec-orphan' || f.target.endsWith(`:${dir}`) || f.message.includes(dir)).map((f) => f.message), [], label);
+    }
+  }
+  // 承認済みのつながりを持つ工程(コード)が消えても、対象外になり、ずれにしない
+  {
+    const r4 = path.join(tmp, 'na-code');
+    writeCleanProject(r4);
+    const s4 = path.join(tmp, '仕様管理-na-code');
+    const specDb = buildBaseline(r4, s4);
+    assert.ok(approveLink(specDb, 'detail_code_link', 'DD-00001') > 0, '承認済みのコードのつながりがある');
+    // フォルダは残し、中のファイルだけをなくす
+    fs.rmSync(path.join(r4, 'src'), { recursive: true });
+    fs.mkdirSync(path.join(r4, 'src'));
+    flow(r4, s4);
+    const got = evalOf(s4);
+    for (const a of got.marks.values()) assert.equal(a[2], 6, 'コードの列は対象外');
+    assert.deepEqual(got.findings.filter((f) => /関数|コード/.test(f.message)).map((f) => f.message), []);
+  }
   // 回のテーブルに、4 つの件数と指紋が書かれる(受入条件 14 が指摘の件数を数える元)
   assert.deepEqual({ ...e1.run.検査の結果, 指紋: undefined }, { 要確認: baseSum.要確認, 仕様: baseSum.仕様, 抜け: e1.抜け, ずれ: 0, 指紋: undefined });
   assert.equal(e1.run.検査の結果.指紋.length, new Set(e1.findings.map((f) => f.fpTarget)).size);

@@ -13,7 +13,7 @@ import { decideMarks } from '../decide-marks.mjs';
 import { insertUnansweredPending } from '../find-unanswered-items.mjs';
 import { inputArgs, prepare, runScript } from './pipeline-helper.mjs';
 import { AJV_SKIP } from './ajv-skip.mjs';
-import { put, tmpDir } from './ledger-fixture.mjs';
+import { addParsedSources, put, tmpDir } from './ledger-fixture.mjs';
 
 // 形の確かめは Ajv を使うので、.tools/ に Ajv 一式がそろわないときは、理由を出して飛ばす
 if (AJV_SKIP) {
@@ -92,6 +92,7 @@ try {
     fs.mkdirSync(w, { recursive: true });
     const db = createLedger(path.join(w, 'spec.db'));
     const run = addRun(db, JSON.stringify(DEFAULT_READING));
+    addParsedSources(db);
     for (let i = 1; i <= n; i++) {
       const no = `REQ-${String(i).padStart(4, '0')}`;
       db.prepare("INSERT INTO requirement(spec_no, doc_no, status, created_run, feature, doc, line, heading, text, fp) VALUES(?, NULL, '有効', ?, NULL, 'd.md', ?, 'h', ?, ?)").run(no, run, i, `要件 ${i}`, `fp${i}`);

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: find-unlinked-groups.mjs が、番号でつながらなかった記載を、機能 1 つの、隣り合う工程の 6 つの対ごとの案の組にまとめ、1 つの組の上流の記載を 30 件までに分け、下流の候補を 60 件までにし、人が「書かない」「上流がない」と承認した記載を除き、すべてつながっているときは組を 0 件にすることを確かめる
+// 目的: find-unlinked-groups.mjs が、番号でつながらなかった記載を、機能 1 つの、隣り合う工程の 6 つの対ごとの案の組にまとめ、対象外の工程の対を作らず、下流が名指した上流とだけつなぐ案を通し、1 つの組の上流の記載を 30 件までに分け、下流の候補を 60 件までにし、人が「書かない」「上流がない」と承認した記載を除き、すべてつながっているときは組を 0 件にすることを確かめる
 // 引数: なし
 // 読むもの: ../find-unlinked-groups.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -9,9 +9,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DEFAULT_READING, addRun, createLedger, featureId, fingerprint, insertSpec } from '../ledger-db.mjs';
 import { findUnlinkedGroups } from '../find-unlinked-groups.mjs';
+import { loadGroup, namedUpstreams, verifyProposals } from '../check-link-proposals.mjs';
+import { findUnansweredItems } from '../find-unanswered-items.mjs';
+import { collectCandidates } from '../decide-ask-mode.mjs';
 import { inputArgs, prepare, runScript } from './pipeline-helper.mjs';
 import { AJV_SKIP } from './ajv-skip.mjs';
-import { buildMarksScenario, tmpDir } from './ledger-fixture.mjs';
+import { addParsedSources, buildMarksScenario, tmpDir } from './ledger-fixture.mjs';
 
 // 形の確かめは Ajv を使うので、.tools/ に Ajv 一式がそろわないときは、理由を出して飛ばす
 if (AJV_SKIP) {
@@ -47,6 +50,7 @@ try {
   const db = createLedger(path.join(tmp, 'b.db'));
   const run = addRun(db, JSON.stringify(DEFAULT_READING));
   const f = featureId(db, '予約');
+  addParsedSources(db);
   for (let i = 1; i <= 65; i++) {
     const text = `予約の要件 ${i}`;
     insertSpec(db, '要件', `REQ-${String(i).padStart(4, '0')}`, { doc_no: null, feature: f, doc: 'docs/要件/01_予約.md', line: i, heading: 'h', text, fp: fingerprint(text) }, run);
@@ -73,6 +77,43 @@ try {
   for (const sql of ['DELETE FROM pending', 'DELETE FROM req_basic_link', 'DELETE FROM basic_detail_link', 'DELETE FROM detail_code_link', 'DELETE FROM test_link', 'DELETE FROM no_downstream', 'DELETE FROM requirement', 'DELETE FROM basic_design', 'DELETE FROM detailed_design', 'DELETE FROM code_symbol', 'DELETE FROM test_case']) full.exec(sql);
   assert.deepEqual(findUnlinkedGroups(full), { 案の組の一覧: [], 案を出す組: 'なし' });
   full.close();
+  // 下流の文が識別子で名指した上流とだけつなぐ。番号が重なる文書の番号(P-02 が 2 件)と、別の番号の単体テストがある上流も含める
+  const n = createLedger(path.join(tmp, 'n.db'));
+  const nrun = addRun(n, JSON.stringify(DEFAULT_READING));
+  addParsedSources(n);
+  const dd = (no, docNo, doc, text) => insertSpec(n, '詳細設計', no, { doc_no: docNo, feature: null, doc, line: 3, heading: 'h', text, fp: fingerprint(text) }, nrun);
+  dd('DD-00001', 'P-01', 'docs/詳細設計/返却.md', 'P-01 返却日の入力欄にカレンダーを開く');
+  dd('DD-00002', 'P-02', 'docs/詳細設計/返却.md', 'P-02 返却ボタンで返却日を確かめる');
+  const utest = (key, name, ref) => n.prepare("INSERT INTO test_case(test_key, level, file, line, name, fp, ref_raw, ref_no) VALUES(?, '単体', 'tests/unit/r.test.ts', 1, ?, ?, ?, ?)").run(key, name, key, ref, ref);
+  utest('t1', '返却日が未来日ならエラー(P-02 の手順 1)', null);
+  utest('t0', 'P-02 の既存のテスト', 'DD-00002');
+  const groupsOf = () => findUnlinkedGroups(n).案の組の一覧.filter((g) => g.下流の工程 === '単体テスト').map((g) => loadGroup(n, g.組の番号)).filter((g) => g.down.some((d) => d.key === 't1'));
+  const [g2] = groupsOf();
+  assert.deepEqual(g2.名指し.get('t1'), { ups: ['DD-00002'], ids: ['P-02'] });
+  assert.ok(g2.up.some((u) => u.key === 'DD-00002'), '名指した上流は、番号でつながったテストがあっても、組に入る');
+  const link = (up) => ({ 上流の番号: up, 下流の番号: 't1', 上流の根拠のファイル: 'docs/詳細設計/返却.md', 上流の根拠の行: 3, 上流の根拠の引用: '返却日', 下流の根拠のファイル: 'tests/unit/r.test.ts', 下流の根拠の行: 1, 下流の根拠の引用: '返却日' });
+  const proposal = (ups) => ({ 組の番号: g2.組の番号, つながりの案: ups.map(link), 下流なしの案: [], 上流なしの案: [], 案なしの番号の一覧: [...g2.up.map((u) => u.key).filter((k) => !ups.includes(k)), ...(ups.length ? [] : ['t1'])], 決まらない問い: [] });
+  assert.deepEqual(verifyProposals(proposal(['DD-00002']), g2), []);
+  assert.match(verifyProposals(proposal(['DD-00001']), g2).join('、'), /名指した上流\(DD-00002\)とだけつなぐ/);
+  assert.match(verifyProposals(proposal([]), g2).join('、'), /名指した上流とのつながりの案がない/);
+  // 番号の後ろに「-1」や「-手順1」が続くテストの名前も、名指しになる
+  for (const name of ['P-02-1 未来日はエラー', 'P-02-手順1']) assert.deepEqual(namedUpstreams(n, '詳細設計', '単体テスト', [{ key: 'x', text: name }]).get('x')?.ups, ['DD-00002'], name);
+  // 同じ文書の番号が 2 件あるときは、その 2 件だけが名指しになる
+  dd('DD-00003', 'P-02', 'docs/詳細設計/予約.md', 'P-02 予約を取り消す');
+  assert.deepEqual(groupsOf()[0].名指し.get('t1').ups, ['DD-00002', 'DD-00003']);
+  // 対象外の工程の対は、案の組を作らず、人にも聞かない
+  n.prepare("DELETE FROM source_file WHERE layer = '単体テスト'").run();
+  assert.deepEqual(findUnlinkedGroups(n).案の組の一覧.filter((g) => g.下流の工程 === '単体テスト'), []);
+  assert.deepEqual(findUnansweredItems(n).filter((x) => x.down === '単体テスト'), []);
+  n.prepare("INSERT INTO pending(kind, col, req, up_no, down_no, question, detail) VALUES('下流なしの案', '単体テスト', NULL, 'DD-00001', NULL, 'q', '{}')").run();
+  assert.deepEqual(collectCandidates(n), []);
+  // 承認したときと中身が違うつながりも、対象外の工程のものは聞き直さない
+  const aid = Number(n.prepare("INSERT INTO approval(kind, approved_by, approved_at, answer_text, content_hash, subject) VALUES('つながり', '鈴木', '2026-12-01', '承認する', 'h', 'test_link')").run().lastInsertRowid);
+  n.prepare("INSERT INTO test_link(spec_no, level, test_key, spec_fp, test_fp, origin, approval_id) VALUES('DD-00002', '単体', 't0', 'old', 'old', '承認', ?)").run(aid);
+  assert.deepEqual(collectCandidates(n), []);
+  addParsedSources({ prepare: (sql) => ({ run: (p, l) => { if (l === '単体テスト') n.prepare(sql).run(p, l); } }) });
+  assert.deepEqual(collectCandidates(n).map((c) => c.種類), ['下流なしの案', '聞き直し'], '工程があれば、聞き直す');
+  n.close();
   // step 5-2 は、案の組ごとに、実行者が読む組の記載のファイルを書く
   const root2 = path.join(tmp, 'p2');
   const work2 = path.join(tmp, 'w2');

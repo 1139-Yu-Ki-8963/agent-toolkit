@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// 目的: 上流か下流のつながりがなく、承認も、却下の答えも、今は決めないの答えもない記載(上流なしか下流なしの答えを持たない記載)を、作業中の spec.db から見つける部品。対象は、有効な仕様、関数、テストケースのすべて。つながりの案を出す組に入らなかった記載と、AI の案のどれにも入らなかった記載も、この部品が見つける。decide-ask-mode.mjs が、見つけた記載を「上流なし」か「下流なし」の候補として pending の表に書いて人に聞き、check-ledger-ready.mjs が、答えのない記載が 1 件でもあれば書き出しを止める
+// 目的: 上流か下流のつながりがなく、承認も、却下の答えも、今は決めないの答えもない記載(上流なしか下流なしの答えを持たない記載)を、作業中の spec.db から見つける部品。対象は、有効な仕様、関数、テストケースのすべて。ただし、上流か下流の工程が対象外(読んだファイルが 1 本もない)の対は見ない。つながりの案を出す組に入らなかった記載と、AI の案のどれにも入らなかった記載も、この部品が見つける。decide-ask-mode.mjs が、見つけた記載を「上流なし」か「下流なし」の候補として pending の表に書いて人に聞き、check-ledger-ready.mjs が、答えのない記載が 1 件でもあれば書き出しを止める
 // 引数: なし(import して使う。直接実行すると何もせず終了コード 0 で終わる)
-// 読むもの: 引数の DB の find-unlinked-groups.mjs の PAIRS が決める仕様の表、code_symbol、test_case、つながりの表、no_downstream、no_upstream、approval、pending
+// 読むもの: 引数の DB の source_file、find-unlinked-groups.mjs の PAIRS が決める仕様の表、code_symbol、test_case、つながりの表、no_downstream、no_upstream、approval、pending
 // 書くもの: insertUnansweredPending が、pending の表に「下流なしの案」と「上流なしの案」の行を書く(findUnansweredItems は書かない)
 // 終了コード: 0 は正常
 import { contentHash, isMain } from './ledger-db.mjs';
-import { PAIRS } from './find-unlinked-groups.mjs';
+import { pairsInUse } from './find-unlinked-groups.mjs';
 import { reqOfSpec } from './assign-spec-numbers.mjs';
 
 const cut = (s) => (String(s).length > 50 ? `${String(s).slice(0, 50)}…` : String(s));
@@ -21,7 +21,7 @@ export function findUnansweredItems(db) {
   // 承認したときの指紋が今と違う「書かない」の承認は、聞き直しの候補が持つので、ここでは数えない
   const hasApproval = (table, key, layer) => db.prepare(`SELECT 1 FROM ${table} WHERE no = ? AND layer = ? LIMIT 1`).get(key, layer) !== undefined;
   const out = [];
-  for (const pair of PAIRS) {
+  for (const pair of pairsInUse(db)) {
     for (const [side, sql] of [['up', pair.upSql], ['down', pair.downSql]]) {
       for (const it of db.prepare(sql).all()) {
         const col = pair.down;

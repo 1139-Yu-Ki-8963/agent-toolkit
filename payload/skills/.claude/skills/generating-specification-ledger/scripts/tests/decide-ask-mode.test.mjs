@@ -11,7 +11,7 @@ import { askModeOf, collectCandidates } from '../decide-ask-mode.mjs';
 import { addRun, createLedger, openLedger } from '../ledger-db.mjs';
 import { runScript } from './pipeline-helper.mjs';
 import { AJV_SKIP } from './ajv-skip.mjs';
-import { buildMarksScenario, tmpDir } from './ledger-fixture.mjs';
+import { addParsedSources, buildMarksScenario, tmpDir } from './ledger-fixture.mjs';
 import { insertUnansweredPending } from '../find-unanswered-items.mjs';
 
 // 形の確かめは Ajv を使うので、.tools/ に Ajv 一式がそろわないときは、理由を出して飛ばす
@@ -37,6 +37,7 @@ try {
     } else {
       db = createLedger(path.join(work, 'spec.db'));
       addRun(db, '{}');
+      addParsedSources(db);
     }
     for (let i = 1; i <= n; i++) db.prepare("INSERT INTO pending(kind, col, req, up_no, down_no, question, detail) VALUES('下流なしの案', '基本設計', ?, ?, NULL, ?, '{}')").run(i % 2 ? 'REQ-0001' : 'REQ-0002', `X-${i}`, `質問 ${i}`);
     // 案に入らなかった記載の候補は、「今は決めない」の答えを出した扱いにして、足した件数の候補だけを数える

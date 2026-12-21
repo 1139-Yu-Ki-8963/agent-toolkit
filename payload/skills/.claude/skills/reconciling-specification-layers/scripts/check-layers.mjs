@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// 目的: spec.db の今の回について、疎通、抜け、ずれを固定の SQL だけで決め、結果を run の reading_config(JSON)の欄「検査の結果」に、指摘 1 件ごとの番号、指紋、規則、ファイル、行、引用、文を欄「指摘の記録」に書く(次の回が、なくなった指摘を前の回の中身で報告に出すために使う)。番号は、人が読む通し番号 F001 から(3 桁以上)で、前の回に同じ fpTarget の指摘があれば前の回の番号を引き継ぎ、なければ、前の回までの最大の番号の次の番号にする(振り直さず、使い回さない)。疎通の記号は decide-marks.mjs の固定の SQL で要件 1 件の 6 列(基本設計、詳細設計、コード、単体テスト、結合テスト、総合テスト)ごとに決める。抜けは、抜けが始まった列でだけ数え(上流の列の抜けでたどれない欄は数えない)、要件が今の文書から消えた孤立は、要件 1 件を抜け 1 件に数える。ずれは、承認したときの両端の指紋が今の中身と違うつながり 1 つと、同じ仕様かの問い合わせ中 1 件をそれぞれ 1 件に数える。AI の出力を読む箇所を持たない。指摘の指紋は、ファイルと空白をそろえた引用から作る fileQuote/v1 と、指す欄かつながりを足した fileQuoteTarget/v1 の 2 つで、規則の番号を入れない
+// 目的: spec.db の今の回について、疎通、抜け、ずれを固定の SQL だけで決め、結果を run の reading_config(JSON)の欄「検査の結果」に、指摘 1 件ごとの番号、指紋、規則、ファイル、行、引用、文を欄「指摘の記録」に書く(次の回が、なくなった指摘を前の回の中身で報告に出すために使う)。番号は、人が読む通し番号 F001 から(3 桁以上)で、前の回に同じ fpTarget の指摘があれば前の回の番号を引き継ぎ、なければ、前の回までの最大の番号の次の番号にする(振り直さず、使い回さない)。疎通の記号は decide-marks.mjs の固定の SQL で要件 1 件の 6 列(基本設計、詳細設計、コード、単体テスト、結合テスト、総合テスト)ごとに決める。抜けは、抜けが始まった列でだけ数え(上流の列の抜けでたどれない欄は数えない)、要件が今の文書から消えた孤立は、要件 1 件を抜け 1 件に数える。ずれは、承認したときの両端の指紋が今の中身と違うつながり 1 つと、同じ仕様かの問い合わせ中 1 件をそれぞれ 1 件に数える。読んだファイルが 1 本もない工程(対象外)は、抜けにもずれにも数えない(「同じ仕様か」の問い合わせは数える)。AI の出力を読む箇所を持たない。指摘の指紋は、ファイルと空白をそろえた引用から作る fileQuote/v1 と、指す欄かつながりを足した fileQuoteTarget/v1 の 2 つで、規則の番号を入れない
 // 引数: "<仕様管理のフォルダ>"
 // 読むもの: <仕様管理のフォルダ>/spec.db(今の回を足したもの)
 // 書くもの: <仕様管理のフォルダ>/spec.db の run の reading_config(今の回の行の欄「検査の結果」と欄「指摘の記録」)。標準出力に JSON({"検査の結果": {"要確認の件数", "仕様の件数", "抜けの件数", "ずれの件数"}})。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は決めて書いた(抜けとずれが 0 件のときも 0)。1 は spec.db に今の回がないか、結果を書けない。2 は node:sqlite を使えない、または引数の誤り
 import path from 'node:path';
-import { COLS, decideMarks, summarize } from './decide-marks.mjs';
+import { COLS, absentCols, decideMarks, summarize } from './decide-marks.mjs';
 import { LedgerError, currentRunId, fingerprint, guard, isMain, normText, requireSqlite } from './ledger-db.mjs';
 import { createCurrentView, dropCurrentView } from './read-current-entries.mjs';
 import { openSpecDb } from './check-inputs.mjs';
@@ -71,7 +71,9 @@ export function collectFindings(db, marks) {
       if (s === 4) out.push({ rule: 'spec-gap', file: q.doc ?? '', line: q.line, quote: q.text ?? '', target: `${q.spec_no}:${COLS[i]}`, message: GAP_TEXT[COLS[i]](q.spec_no) });
     });
   }
+  const absent = absentCols(db);
   for (const p of db.prepare(PENDING_SQL).all()) {
+    if (p.kind !== '同じ仕様か' && absent.has(p.col)) continue;
     // 指摘の場所は、「同じ仕様か」では、今の文書の記載(問い合わせの欄 cur の 1 件目)、それ以外では、問い合わせ中の仕様の場所とする
     let detail = {};
     try { detail = JSON.parse(p.detail ?? '{}') ?? {}; } catch { detail = {}; }
@@ -81,7 +83,9 @@ export function collectFindings(db, marks) {
     const subject = p.req ?? p.up_no ?? '';
     out.push({ rule: 'spec-pending', file: at.doc ?? '', line: at.line, quote: at.text ?? '', target: `${subject}:${p.col ?? ''}:${p.up_no ?? ''}:${p.kind}`, message: `${subject} の${p.col ?? ''}に、同じ仕様かの問い合わせ中(${p.kind})がある: ${cut(p.question)}` });
   }
+  // aLabel と bLabel の工程のどちらかが対象外のつながりは、指摘にしない
   const drift = (sql, aLabel, bLabel, isCode) => {
+    if (absent.has(aLabel) || absent.has(bLabel === '関数' ? 'コード' : bLabel)) return;
     for (const x of db.prepare(sql).all()) {
       const bChanged = Number(x.bchg) === 1;
       const gone = Number(x.gone ?? 0) === 1;

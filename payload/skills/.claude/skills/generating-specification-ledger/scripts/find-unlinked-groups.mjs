@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 番号でつながらなかった記載を、機能 1 つの、隣り合う工程の対(要件と基本設計、基本設計と詳細設計、詳細設計とコード、詳細設計と単体テスト、基本設計と結合テスト、要件と総合テスト)ごとの「案の組」にまとめる。案の組は、下流につながらない上流の記載(人が「書かない」と承認したものを除く)か、上流につながらない下流の記載(人が「上流がない」と承認したものを除く)を持つ。1 つの組が持つ上流の記載は 30 件までとし、超えるときは組を分ける。1 つの組が持つ下流の候補は 60 件までとし、超えた分の下流の記載は、その回の組に入れず、その組の案の対象にしない(並びの先頭の 60 件だけを持つ)。組の中身は、作業中の spec.db の proposal_group の表に書く
+// 目的: 番号でつながらなかった記載を、機能 1 つの、隣り合う工程の対(要件と基本設計、基本設計と詳細設計、詳細設計とコード、詳細設計と単体テスト、基本設計と結合テスト、要件と総合テスト)ごとの「案の組」にまとめる。案の組は、下流につながらない上流の記載(人が「書かない」と承認したものを除く)か、上流につながらない下流の記載(人が「上流がない」と承認したものを除く)を持つ。1 つの組が持つ上流の記載は 30 件までとし、超えるときは組を分ける。1 つの組が持つ下流の候補は 60 件までとし、超えた分は組を分ける。下流の文が識別子で上流を名指しているときは、その下流を名指した上流の機能の組に入れ、名指された上流は、つながりがあっても組に入れる(「書かない」と承認した上流は除く)。上流か下流の工程が対象外(読んだファイルが 1 本もない)の対は、組を作らない。組の中身は、作業中の spec.db の proposal_group の表に書く
 // 引数: "<一時フォルダのパス>" [--docs "<設計の文書のフォルダ>" --code "<コードのフォルダ>" --tests "<テストのフォルダ>"](3 つは、そろえて付けるか、すべて付けない)
 // 読むもの: 3 つのフォルダの下の、組の記載の欄「場所」が指すファイル(3 つを付けたときだけ)、<一時フォルダのパス>/spec.db の仕様の表、code_symbol、test_case、つながりの表、no_downstream、no_upstream、feature
 // 書くもの: <一時フォルダのパス>/spec.db の proposal_group(実行のたびに作り直す)と、<一時フォルダのパス>/組の記載/<組の番号>/組の記載.json(案の組ごとに 1 つ。実行のたびに作り直す。step 5-4 の実行者が読む、組の記載)と、3 つのフォルダを付けたときだけ、組の記載の欄「場所」が指すファイルの写し(<一時フォルダのパス>/組の記載/<組の番号>/<場所のファイルのパス>。check-links.mjs が、根拠の引用がそのファイルのその行にあるかを確かめる元)。標準出力に JSON({"案の組の一覧": [{"組の番号", "機能", "上流の工程", "下流の工程", "上流の記載の件数", "下流の記載の件数"}], "案を出す組": "あり" か "なし"})。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -7,7 +7,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { guard, isMain, openWork } from './ledger-db.mjs';
-import { groupView, loadGroup } from './check-link-proposals.mjs';
+import { groupView, loadGroup, namedUpstreams } from './check-link-proposals.mjs';
+import { absentCols } from './decide-marks.mjs';
 import { LedgerError } from './ledger-db.mjs';
 import { checkShape } from './shape-guard.mjs';
 
@@ -50,6 +51,14 @@ export const PAIRS = [
   },
 ];
 export const PAIR_DEFS = PAIRS.map((p) => ({ name: p.name, up: p.up, down: p.down }));
+// 上流と下流の工程のどちらも対象外でない対。対象外の工程は、案を出さず、人にも聞かない
+export function pairsInUse(db) {
+  const absent = absentCols(db);
+  return PAIRS.filter((p) => !absent.has(p.up) && !absent.has(p.down));
+}
+const SPEC_TABLE = { 要件: 'requirement', 基本設計: 'basic_design', 詳細設計: 'detailed_design' };
+// 名指されうる上流。有効で、この下流の工程に「書かない」と承認されていないもの
+const namableSql = (table) => `SELECT x.spec_no AS key, x.doc AS doc, x.line AS line, x.text AS text, x.fp AS fp FROM ${table} x WHERE x.status = '有効' AND NOT EXISTS(SELECT 1 FROM no_downstream n WHERE n.no = x.spec_no AND n.layer = ? AND n.fp_at_approval = x.fp)`;
 
 // 機能の名前の引き方。要件の機能、要件につながる基本設計と詳細設計の機能、それ以外は、ファイルのパスが機能の名前か要件の文書の名前を含むかで決める
 function featureFinder(db) {
@@ -78,11 +87,26 @@ export function findUnlinkedGroups(db) {
   const ins = db.prepare('INSERT INTO proposal_group(group_no, pair, feature, up_layer, down_layer, side, item_key, place, text, fp) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
   const out = [];
   let no = 0;
-  for (const pair of PAIRS) {
+  for (const pair of pairsInUse(db)) {
     const byFeature = new Map();
     const slot = (f) => { if (!byFeature.has(f)) byFeature.set(f, { up: [], down: [] }); return byFeature.get(f); };
-    for (const it of db.prepare(pair.upSql).all()) slot(upFeature(pair, it)).up.push(it);
-    for (const it of db.prepare(pair.downSql).all()) slot(ff.guess(it.doc) ?? NO_FEATURE).down.push(it);
+    const ups = db.prepare(pair.upSql).all();
+    for (const it of ups) slot(upFeature(pair, it)).up.push(it);
+    const downItems = db.prepare(pair.downSql).all();
+    const named = namedUpstreams(db, pair.up, pair.down, downItems);
+    const namable = new Map(db.prepare(namableSql(SPEC_TABLE[pair.up])).all(pair.down).map((x) => [x.key, x]));
+    const listed = new Set(ups.map((x) => x.key));
+    for (const it of downItems) {
+      const features = new Set();
+      for (const key of named.get(it.key)?.ups ?? []) {
+        const u = namable.get(key);
+        if (!u) continue;
+        const f = upFeature(pair, u);
+        features.add(f);
+        if (!listed.has(key)) { listed.add(key); slot(f).up.push(u); }
+      }
+      for (const f of features.size > 0 ? features : [ff.guess(it.doc) ?? NO_FEATURE]) slot(f).down.push(it);
+    }
     // 機能の名前の文字の順に並べ、同じ入力で組の番号が同じになるようにする
     for (const f of [...byFeature.keys()].sort()) {
       const { up, down } = byFeature.get(f);

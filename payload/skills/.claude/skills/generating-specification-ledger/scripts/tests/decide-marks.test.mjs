@@ -21,8 +21,9 @@ try {
   // 受入条件 3: 空の欄(たどれない欄)は、同じ行の左の列に ✕ がある欄だけ
   for (const [req, a] of marks) a.forEach((s, i) => { if (markOf(s) === '') assert.ok(a.slice(0, i).some(needCheck), `${req} の ${COLS[i]} が空なのに、左に ✕ がない`); });
   // 印は 3 つのどれか
-  for (const a of marks.values()) for (const s of a) assert.ok(['●', '✕', ''].includes(markOf(s)));
-  assert.equal(markOf(0), '●', '書かないと承認済みも ●');
+  for (const a of marks.values()) for (const s of a) assert.ok(['●', '−', '✕', ''].includes(markOf(s)));
+  assert.equal(markOf(0), '−', '書かないと承認済みは − で、● と分ける');
+  assert.equal(markOf(6), '対象外');
   assert.equal(markOf(3), '✕');
   assert.equal(markOf(2), '✕');
   assert.equal(markOf(5), '');
@@ -48,6 +49,39 @@ try {
   db.prepare("UPDATE detail_code_link SET state = '端の仕様を削除' WHERE dd = 'DD-00001'").run();
   assert.equal(decideMarks(db).get('REQ-0001')[2], 4, 'コードの列は、有効なつながりがないので抜け');
   db.close();
+
+  // 「書かない」の承認は、単体テスト、結合テスト、総合テストの列でも − になる
+  {
+    const { db: d2 } = buildMarksScenario(path.join(tmp, 'b.db'));
+    const approve = (no, layer, table) => d2.prepare(`INSERT INTO no_downstream(no, layer, fp_at_approval, approved_by, approved_at, approval_id) SELECT spec_no, ?, fp, '鈴木', '2026-12-01', NULL FROM ${table} WHERE spec_no = ?`).run(layer, no);
+    approve('REQ-0002', '総合テスト', 'requirement');
+    assert.equal(decideMarks(d2).get('REQ-0002')[5], 0);
+    d2.prepare("DELETE FROM test_case WHERE test_key IN ('i1', 'u1')").run();
+    approve('BD-0001', '結合テスト', 'basic_design');
+    approve('DD-00001', '単体テスト', 'detailed_design');
+    assert.deepEqual(decideMarks(d2).get('REQ-0001'), [1, 1, 1, 0, 0, 1]);
+    // 基本設計へのつながりがある要件では、「基本設計を書かない」の古い承認を下流に引き継がない
+    approve('REQ-0001', '基本設計', 'requirement');
+    assert.deepEqual(decideMarks(d2).get('REQ-0001').slice(0, 2), [1, 1]);
+    d2.close();
+  }
+  // 読んだファイルが 1 本もない工程は対象外(6)で、要確認に数えない
+  {
+    const { db: d3 } = buildMarksScenario(path.join(tmp, 'c.db'));
+    d3.prepare("DELETE FROM source_file WHERE layer = '結合テスト'").run();
+    const m = decideMarks(d3);
+    for (const a of m.values()) assert.equal(a[4], 6);
+    // 読めなかったファイルだけの工程も対象外。コードがない工程では、単体テストの抜けを単体テストの列で数える
+    d3.prepare("UPDATE source_file SET status = '読めなかった' WHERE layer = 'コード'").run();
+    assert.deepEqual(decideMarks(d3).get('REQ-0006'), [1, 1, 6, 4, 6, 1]);
+    // 上流の工程がない下流の欄は、たどれないの空のままで、✕ にしない
+    d3.prepare("DELETE FROM source_file WHERE layer = '基本設計'").run();
+    d3.prepare('DELETE FROM req_basic_link').run();
+    assert.deepEqual(decideMarks(d3).get('REQ-0001'), [6, 5, 6, 5, 6, 1]);
+    // 「同じ仕様か」の問い合わせは、置く列が対象外でも、残る最初の列に出す
+    assert.equal(decideMarks(d3).get('REQ-0008')[1], 2);
+    d3.close();
+  }
 
   // 受入条件 4: 印を決める SQL が decide-marks.mjs にあり、ファイルと引数と AI の出力を読む箇所がない。SQL は文字を組み立てず、プレースホルダを使わない固定の文である
   const src = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'decide-marks.mjs'), 'utf8');
