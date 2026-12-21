@@ -84,10 +84,15 @@ test('実際のブラウザで、開ける画面を測り、権限がない利�
   assert.equal(plain.見た目.背景の色.css.種類, '案件の css');
   assert.ok(fs.statSync(a.photoPath).size > 1000);
   assert.ok(a.result.要素.some((e) => e.独自のタグ && e.タグ === 'x-button'));
+  // 戻り値の欄「最後の見出し」は、結果の JSON の欄を増やさず、開けた画面の動きも変えない
+  assert.equal(typeof a.最後の見出し, 'string');
+  assert.ok(!('最後の見出し' in a.result));
+  assert.ok(!('最後の見出し' in JSON.parse(fs.readFileSync(a.jsonPath, 'utf8'))));
 
   const b = await openScreen({ e2eDir: e2e, screen: '/admin/users', user: staff, outDir: out, name: 'admin-staff', projectDir: root });
   assert.equal(b.code, 1);
   assert.match(b.reason, /403|権限/);
+  assert.equal(typeof b.最後の見出し, 'string');
   const c = await openScreen({ e2eDir: e2e, screen: '/admin/users', user: manager, outDir: out, name: 'admin-manager', projectDir: root });
   assert.equal(c.code, 0, c.reason);
   for (const u of [staff, manager]) {
