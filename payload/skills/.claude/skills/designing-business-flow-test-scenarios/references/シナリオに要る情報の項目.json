@@ -1,5 +1,5 @@
 {
-  "説明": "シナリオに要る情報の項目の定義。同じ内容を、AI が読む references/シナリオに要る情報の項目.md が持つ。2 つの項目名と無いときの扱いが合うことは、scripts/tests/info-items-definition.test.mjs が確かめる",
+  "説明": "シナリオに要る情報の項目の定義。同じ内容を、AI が読む references/シナリオに要る情報の項目.md が持つ。2 つの項目名と無いときの扱いが合うことは、scripts/tests/info-items.test.mjs が確かめる",
   "結合": {
     "項目": [
       {

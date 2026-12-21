@@ -90,7 +90,8 @@ for (const f of toc['ファイル']) {
     else if (own) row = { ファイル: f['パス'], 見出し: h['名前'], 行の範囲: h['行の範囲'], 分け方: '範囲', 決め手になった文: own['決め手になった文'] };
     else {
       const [a, b] = h['行の範囲'].split('-').map(Number);
-      const body = lines.slice(a, (b || a)).find((l) => !symbolOnly(l));
+      // 見出しの行(「#」で始まる行)も、本文の行に数えない
+      const body = lines.slice(a, (b || a)).find((l) => !symbolOnly(l) && !/^\s*#/.test(l));
       row = { ファイル: f['パス'], 見出し: h['名前'], 行の範囲: h['行の範囲'], 分け方: '参照', 決め手になった文: body ? body.trim() : h['名前'] };
     }
     rows.push(row);

@@ -117,7 +117,7 @@ test('【3】check-info-items.mjs は、対応表が通ったとき、項目ご�
   assert.equal(own['分け方'], '範囲');
   assert.equal(own['決め手になった文'], goodTable(toc)['対応'][0]['決め手になった文']);
   assert.ok(split['見出しの分け方'].some((x) => x['分け方'] === '参照'), '満たさない見出しは参照');
-  assert.ok(split['見出しの分け方'].filter((x) => x['分け方'] === '参照').every((x) => !/^[\s\-|:]*$/.test(x['決め手になった文']) && /[\p{L}\p{N}]/u.test(x['決め手になった文'])), '参照の決め手の文は、記号だけの行でない');
+  assert.ok(split['見出しの分け方'].filter((x) => x['分け方'] === '参照').every((x) => !/^[\s\-|:]*$/.test(x['決め手になった文']) && /[\p{L}\p{N}]/u.test(x['決め手になった文']) && !x['決め手になった文'].startsWith('#')), '参照の決め手の文は、記号だけの行でも、見出しの行でもない');
   assert.equal(node('check-piece.mjs', path.join(dir, '見出しの分け方.json'), toc).status, 0);
   const rec = read(path.join(dir, '情報の項目の記録.json'));
   assert.deepEqual(rec['情報の項目の対応'].map((x) => [x['項目'], x['満たす']]), defs['結合']['項目'].map((d) => [d['項目'], ['承認や画面遷移の経路', '外部 I/F とバッチの一覧'].includes(d['項目']) ? 'はい' : 'いいえ']));
