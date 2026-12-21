@@ -367,7 +367,7 @@ const allGoals = goalsConf.goals;
 // 自作でない物(本体、公式、外部製)は、payload にスキルのフォルダがないので、物.json の項目を、目的の流れの 1 歩として置ける
 const officialItem = (id) => T.items.find((x) => x.id === id && x.src !== "自作");
 const pageDomains = (goalsConf.targets || []).map((t) => ({ name: t.name, line: t.line, group: t.group, goals: allGoals.filter((g) => g.target === t.name).sort((a, b) => stageRank(a) - stageRank(b)).map((g) => {
-  const items = g.flow.map((x) => typeof x === "string" ? { s: x, only: "" } : x.human ? { human: x.human, changes: x.changes || [], only: x.only || "" } : { s: x.s, only: x.only || "" });
+  const items = g.flow.map((x) => typeof x === "string" ? { s: x, only: "", prep: false } : x.human ? { human: x.human, changes: x.changes || [], only: x.only || "", prep: x.prep === true } : { s: x.s, only: x.only || "", prep: x.prep === true });
   let n = 0;
   items.forEach((it) => { if (it.s) { it.num = String(++n); if (!skillInfo[it.s] && !officialItem(it.s)) errors.push(`目的.json の目的「${g.name}」のスキル ${it.s} が、skill-catalog.json の folders にも、物.json の自作でない物にもありません。`); } });
   const numOf = (s) => { const it = items.find((x) => x.s === s); return it ? it.num : null; };
@@ -387,7 +387,7 @@ const pageDomains = (goalsConf.targets || []).map((t) => ({ name: t.name, line: 
       }
       if (!get) dn = between.some((r) => r.kind === "次に使う") ? "受け渡しなし(次に使う)" : g.separate ? "受け渡しなし(別々に使う)" : "受け渡しなし";
     }
-    if (it.human) return { human: it.human, only: it.only, get, getFull, dn, outs: it.changes };
+    if (it.human) return { human: it.human, only: it.only, prep: it.prep, get, getFull, dn, outs: it.changes };
     shownSkills.add(it.s);
     const si = skillInfo[it.s] || (officialItem(it.s) ? { ja: officialItem(it.s).ja, fig: "" } : { ja: it.s, fig: "" });
     if (!outConf.outputs[it.s] && !officialItem(it.s)) errors.push(`スキルの出力.json に、スキル ${it.s} の出力がありません。`);
@@ -402,7 +402,7 @@ const pageDomains = (goalsConf.targets || []).map((t) => ({ name: t.name, line: 
     });
     const other = groups.map((gr) => `${compact(gr.outs).join("/")}(${uniq(gr.froms).join(" か ")} から)`).join("、");
     const otherFull = groups.map((gr) => `${uniq(gr.outs).join("/")}(${uniq(gr.froms).join(" か ")} から)`).join("、");
-    return { s: it.s, ja: si.ja, fig: si.fig, only: it.only, get, getFull, dn, other, otherFull, outs: (outConf.outputs[it.s] || []).map((o) => { const pl = isLooseOut(o) ? placeOf(it.s, o[1]) : null; return pl ? [o[0], o[1], o[2], o[3] || "", pl] : o; }) };
+    return { s: it.s, ja: si.ja, fig: si.fig, only: it.only, prep: it.prep, get, getFull, dn, other, otherFull, outs: (outConf.outputs[it.s] || []).map((o) => { const pl = isLooseOut(o) ? placeOf(it.s, o[1]) : null; return pl ? [o[0], o[1], o[2], o[3] || "", pl] : o; }) };
   });
   const rules = (g.rules || []).map((nm) => {
     const r = goalRuleInfo[nm], extra = (ruleConf.rules || {})[nm];
@@ -559,6 +559,9 @@ h2{margin:0;font-size:20px;line-height:1.4}
 .lg-ch span{font-size:14px;font-weight:400;color:var(--sub)}
 .lg-st{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin:18px 0 8px;padding-left:12px;border-left:4px solid #1B2A41;font-size:15px;line-height:1.6;color:var(--ink)}
 .lg-st span{font-size:13px;font-weight:400;color:var(--sub)}
+.prep-t{display:inline-block;margin-left:6px;padding:1px 8px;font-size:12px;font-weight:700;line-height:1.6;color:#7A3410;background:#FCE7D2;border-radius:999px;vertical-align:middle}
+.lg-step.prep{background:#F4F6FA;border-style:dashed}
+.step.prep{border-style:dashed}
 .lg-grp>.lg-st:first-of-type{margin-top:8px}
 .lg-item{background:#E9EDF4;border-radius:18px}
 .lg-item.on{background:#DCE6FA}
@@ -979,7 +982,7 @@ function goalDetail(di, gi) {
   var g = D[di].goals[gi], p = el("div", "lg-det"), n = 0;
   var sec = el("div", "lg-sec"), steps = el("div", "lg-steps"); sec.appendChild(el("h3", null, "使う順"));
   g.steps.forEach(function (st) {
-    var row = el("div", "lg-step"), nm = el("span", "lg-sn");
+    var row = el("div", "lg-step" + (st.prep ? " prep" : "")), nm = el("span", "lg-sn");
     if (st.human) {
       row.appendChild(el("span", "lg-no h", "人")); nm.textContent = st.human;
       nm.appendChild(el("small", "t", "使う人の作業" + (st.only ? "・" + st.only : "")));
@@ -989,6 +992,7 @@ function goalDetail(di, gi) {
       if (ITEM[st.s] && ITEM[st.s].licOk) { nm.appendChild(document.createTextNode(" ")); nm.appendChild(okOf(ITEM[st.s])); }
       nm.appendChild(el("small", null, st.s + (st.only ? "・" + st.only : "")));
     }
+    if (st.prep) { var pt = el("span", "prep-t", "共通準備"); pt.title = "この目的の主な作業ではない。先に済ませる準備"; nm.appendChild(document.createTextNode(" ")); nm.appendChild(pt); }
     row.appendChild(nm);
     if (!st.human && ITEM[st.s] && ITEM[st.s].url) { var sl = srcLinkOf(ITEM[st.s]); sl.className = "guide lg-sl"; row.appendChild(sl); }
     steps.appendChild(row);
@@ -1238,13 +1242,14 @@ function flowColumn(g, finals) {
     else if (st.dn) link.appendChild(el("div", null, st.dn));
     if (st.other) { var o = el("div", null, "ほかに受け取る: " + st.other); o.title = "ほかに受け取る: " + st.otherFull; link.appendChild(o); }
     if (link.childNodes.length) col.appendChild(link);
-    var card = el("div", "step" + (st.human ? " human" : "")), top = el("div", "stop"), no = el("span", "no"), nm = el("div", "snm");
+    var card = el("div", "step" + (st.human ? " human" : "") + (st.prep ? " prep" : "")), top = el("div", "stop"), no = el("span", "no"), nm = el("div", "snm");
     if (st.human) no.appendChild(icon("person", 18)); else no.textContent = String(++n);
     nm.appendChild(el("span", "ja", st.human || st.ja)); nm.appendChild(el("span", st.human ? "sid" : "sid mono", st.human ? "使う人の作業" : st.s));
     var it = st.human ? null : ITEM[st.s];
     if (it && it.mark) nm.appendChild(markOf(it));
     if (it && it.licOk) nm.appendChild(okOf(it));
     if (it) { var wk = el("span", "wk"); wk.appendChild(el("span", "tag", "工程")); wk.appendChild(el("span", null, phaseText(it))); nm.appendChild(wk); }
+    if (st.prep) { var pt2 = el("span", "prep-t", "共通準備"); pt2.title = "この目的の主な作業ではない。先に済ませる準備"; nm.appendChild(pt2); }
     if (st.only) nm.appendChild(el("span", "on", st.only));
     top.appendChild(no); top.appendChild(nm);
     if (st.fig) { var ga = el("a", "guide", "案内を開く"); ga.href = st.fig; top.appendChild(ga); }

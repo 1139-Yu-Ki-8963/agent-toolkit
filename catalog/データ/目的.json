@@ -118,9 +118,25 @@
       "flow": [
         "reporting-repository-design-inventory",
         {
-          "s": "reporting-measured-screen-appearance",
-          "only": "E2E の準備(setting-up-e2e-test-harness)ができているときだけ"
+          "s": "generating-e2e-users-template",
+          "prep": true
         },
+        {
+          "human": "users.env にパスワードを入れる",
+          "prep": true,
+          "changes": [
+            [
+              "ファイル",
+              "e2e/secrets/users.env",
+              "利用者ごとのパスワードを追記する"
+            ]
+          ]
+        },
+        {
+          "s": "setting-up-e2e-test-harness",
+          "prep": true
+        },
+        "reporting-measured-screen-appearance",
         "generating-design-decision-record",
         "generating-design-md-and-system-html",
         "setting-up-design-md-lint-hook"
@@ -134,6 +150,25 @@
       "stage": "単発で使う",
       "folder": "skills",
       "flow": [
+        {
+          "s": "generating-e2e-users-template",
+          "prep": true
+        },
+        {
+          "human": "users.env にパスワードを入れる",
+          "prep": true,
+          "changes": [
+            [
+              "ファイル",
+              "e2e/secrets/users.env",
+              "利用者ごとのパスワードを追記する"
+            ]
+          ]
+        },
+        {
+          "s": "setting-up-e2e-test-harness",
+          "prep": true
+        },
         "checking-ui-against-design-md",
         "fixing-ui-against-design-md",
         {
@@ -234,7 +269,8 @@
       "flow": [
         {
           "s": "generating-e2e-users-template",
-          "only": "点検の道が DB のときだけ"
+          "only": "点検の道が DB のときだけ",
+          "prep": true
         },
         {
           "human": "users.env にパスワードを入れる",
@@ -245,11 +281,13 @@
               "e2e/secrets/users.env",
               "利用者ごとのパスワードを追記する"
             ]
-          ]
+          ],
+          "prep": true
         },
         {
           "s": "setting-up-e2e-test-harness",
-          "only": "点検の道が DB のときだけ"
+          "only": "点検の道が DB のときだけ",
+          "prep": true
         },
         "testing-ui-with-worst-case-data"
       ],
