@@ -1,14 +1,18 @@
 #!/usr/bin/env node
 // 目的: シナリオ 1 件の流れの最初の段の出典から、業務の資料の見出しの名前とフォルダの名前を決まりの表のとおりに読み取り、欄「業務」と欄「ドメイン」の値を返す。AI は、この 2 欄の名前を作らない。
-// 引数: なし(require して使う。export: takeBusiness(root, source, allFiles) と、同じ値を検査する expectedFields(root, scenario, allFiles))
+// 引数: なし(require して使う。export: takeBusiness(root, source, allFiles, designated) と、同じ値を検査する expectedFields(root, scenario, allFiles, designated)。designated は、依頼の文の「業務の指定」の語の配列(無いときは空の配列))
 // 読むもの: 出典のファイル(業務の資料)
 // 書くもの: なし
 // 終了コード: なし(require して使う)
 //
 // 決まりの表(references/シナリオの割り出しの決まり.md の章「業務とドメインの取り方」と同じ):
-// 業務: 出典の見出しから上の見出しへたどり、最初に見つかった「<名前>の業務フロー」「<名前>の業務の流れ」「<名前>の業務」の見出しの <名前>。見出しの先頭の番号(「1 」「2.1 」)は、除いて照らす。
-//       見つからないときは、ファイルの最初の見出し(深さ 1)から、末尾の「の業務フロー」「の業務の流れ」「の業務」「の状態の移り変わり」「の状態遷移」「のフロー」「の流れ」「のユースケース」「のシーケンス」を除いた名前。
-//       見出しがないファイルは、ファイル名から拡張子を除いた名前とし、取れなかった印(取れた: false)を返す。
+// 業務: 業務の指定があるときは、出典のファイルのパスか、出典の見出しから上の見出しの名前に、指定の語を持つとき、その語。
+//       指定がないとき(か、指定の語に当たらないとき)は、出典のファイルの種類で決める。種類は、共通のフォルダより下のパスで見分ける。
+//         業務の流れの資料(フォルダの名前かファイルの名前に、flow、業務フロー、業務の流れ の語を持つもの): ファイルの最初の見出しから、末尾の「の業務フロー」「の業務の流れ」「の業務」「の状態の移り変わり」「の状態遷移」「のフロー」「の流れ」「のユースケース」「のシーケンス」を除いた名前。
+//         シーケンスの資料(sequence、シーケンス の語を持つフォルダの下): 見出しから取らない。同じファイル名の業務の流れの資料がちょうど 1 つあるときは、その最初の見出しから取る。
+//         設計書(設計、design の語を持つもの): 見出しから取らない。
+//         ほかの資料: 出典の見出しから上の見出しへたどり、最初に見つかった「<名前>の業務フロー」「<名前>の業務の流れ」「<名前>の業務」の見出しの <名前>。見つからないときは、ファイルの最初の見出し(深さ 1)から、上の語尾を除いた名前。
+//       見出しの先頭の番号(「1 」「2.1 」)は、除いて照らす。取れないファイルは、ファイル名から拡張子を除いた名前とし、取れなかった印(取れた: false)を返す。
 // ドメイン: 出典の見出しから上の見出しへたどり、最初に見つかった「<名前>ドメイン」の見出しの <名前>(末尾の「の」は除く)。
 //       見つからないときは、業務の資料のすべてのファイルの共通のフォルダより下で、出典のファイルがある最初のフォルダの名前。共通のフォルダの直下のファイルは、空の文字列。
 'use strict';
@@ -58,7 +62,31 @@ function commonDir(files) {
   return first.slice(0, n);
 }
 
-function takeBusiness(root, source, allFiles) {
+// 業務の資料の種類。共通のフォルダより下のパスで、業務の流れの資料(flow)、シーケンスの資料(sequence)、設計書(design)、ほか(other)に分ける
+const FLOW_RE = /flow|業務フロー|業務の流れ/i;
+const SEQ_RE = /sequence|シーケンス/i;
+const DESIGN_RE = /設計|design/i;
+function kindOf(file, allFiles) {
+  const base = commonDir(allFiles);
+  const rel = String(file).split(path.sep).join('/').split('/').filter((x) => x && x !== '.').slice(base.length);
+  const dirs = rel.slice(0, -1);
+  const name = rel[rel.length - 1] || '';
+  if (dirs.some((d) => SEQ_RE.test(d)) || SEQ_RE.test(name)) return 'sequence';
+  if (FLOW_RE.test(rel.join('/'))) return 'flow';
+  if (DESIGN_RE.test(rel.join('/'))) return 'design';
+  return 'other';
+}
+// ファイルの最初の見出しから、語尾を除いた名前を取る。見出しがないときは null
+function firstHeadingName(root, file) {
+  let text = null;
+  try { text = fs.readFileSync(path.resolve(root, file), 'utf8'); } catch { return null; }
+  const h = headingsOf(text)[0];
+  if (!h) return null;
+  const n = stripNum(h.name);
+  return n.replace(TAIL, '') || n;
+}
+
+function takeBusiness(root, source, allFiles, designated = []) {
   const file = source['ファイル'];
   let text = null;
   try { text = fs.readFileSync(path.resolve(root, file), 'utf8'); } catch { text = null; }
@@ -66,11 +94,22 @@ function takeBusiness(root, source, allFiles) {
   const start = Number(String(source['行の範囲']).split('-')[0]) || 1;
   const chain = chainAt(heads, start);
   let business = null;
-  for (const h of chain) { const m = stripNum(h.name).match(BUSINESS_HEAD); if (m) { business = m[1]; break; } }
   let taken = true;
+  const baseName = path.basename(file).replace(/\.[^.]+$/, '');
+  // 業務の指定があるときは、指定の語を先に使う
+  for (const d of designated) if (String(file).includes(d) || chain.some((h) => h.name.includes(d))) { business = d; break; }
   if (business === null) {
-    const h1 = heads.find((h) => h.depth === 1) || heads[0];
-    if (h1) { const n = stripNum(h1.name); business = n.replace(TAIL, '') || n; } else { business = path.basename(file).replace(/\.[^.]+$/, ''); taken = false; }
+    const kind = kindOf(file, allFiles);
+    if (kind === 'flow') {
+      business = firstHeadingName(root, file);
+    } else if (kind === 'sequence') {
+      const same = allFiles.filter((f) => f !== file && path.basename(f) === path.basename(file) && kindOf(f, allFiles) === 'flow');
+      if (same.length === 1) business = firstHeadingName(root, same[0]);
+    } else if (kind === 'other') {
+      for (const h of chain) { const m = stripNum(h.name).match(BUSINESS_HEAD); if (m) { business = m[1]; break; } }
+      if (business === null) { const h1 = heads.find((h) => h.depth === 1) || heads[0]; if (h1) { const n = stripNum(h1.name); business = n.replace(TAIL, '') || n; } }
+    }
+    if (business === null) { business = baseName; taken = false; }
   }
   let domain = null;
   for (const h of chain) { const m = stripNum(h.name).match(DOMAIN_HEAD); if (m) { domain = m[1]; break; } }
@@ -84,9 +123,9 @@ function takeBusiness(root, source, allFiles) {
 }
 
 // シナリオ 1 件の欄「業務」と欄「ドメイン」の正しい値は、流れの最初の段の出典(流れが空のときはシナリオの出典の最初)から取る
-function expectedFields(root, scenario, allFiles) {
+function expectedFields(root, scenario, allFiles, designated = []) {
   const src = (scenario['流れ'] && scenario['流れ'][0] && scenario['流れ'][0]['出典']) || (scenario['出典'] && scenario['出典'][0]);
-  return takeBusiness(root, src, allFiles);
+  return takeBusiness(root, src, allFiles, designated);
 }
 
 module.exports = { takeBusiness, expectedFields };

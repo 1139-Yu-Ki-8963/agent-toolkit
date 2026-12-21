@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 目的: 業務の資料(ファイルかフォルダ)の見出しの目次を、references/目次の形.schema.json の形の JSON で作り、全文を読まずに、業務の流れの見出しだけを選べるようにする。
-// 引数: "<業務の資料のパス>"... [--out "<目次を書くファイルのパス>"](ファイルかフォルダ。フォルダは下の .md と .txt を、パスの順にすべて数える)
+// 引数: "<業務の資料のパス>"... [--out "<目次を書くファイルのパス>"] [--business "<業務の指定の語を、読点でつないだ文字列>"](ファイルかフォルダ。フォルダは下の .md と .txt を、パスの順にすべて数える)
 // 読むもの: 引数のファイルと、フォルダの下の .md と .txt のファイル、references/目次の形.schema.json(--out があるときだけ)
 // 書くもの: --out があるときは、同じ目次の JSON をそのファイルにも書き、書いた直後に形のファイルで確かめる。標準出力に、目次の JSON(ファイルごとのパスと行の数と、見出しごとの行の範囲、深さ、名前、流れの語の有無)を出す
 // 終了コード: 0 は目次を出した。1 は読めないパスがあるか、読むファイルが 0 件か、見出しが 0 件か、書いた目次が形のファイルに合わない。2 は引数の誤り
@@ -14,6 +14,10 @@ const paths = process.argv.slice(2);
 let outFile = null;
 const oi = paths.indexOf('--out');
 if (oi >= 0) { outFile = paths[oi + 1]; paths.splice(oi, 2); }
+// 業務の指定があるときは、パスか見出しの名前に指定の語を持つ資料の見出しだけを、目次に残す
+let designated = [];
+const bi = paths.indexOf('--business');
+if (bi >= 0) { designated = String(paths[bi + 1] || '').split(/[、,，]/).map((x) => x.trim()).filter(Boolean); paths.splice(bi, 2); }
 if (paths.length === 0 || paths.some((p) => !p) || outFile === '' || outFile === undefined) {
   console.error('理由: 引数が、node make-toc.mjs <業務の資料のパス>... の形でない\nユーザーが次にすること: 業務の資料のパスを 1 つ以上渡して、もう一度実行する');
   process.exit(2);
@@ -67,6 +71,17 @@ for (const file of files) {
     return { 行の範囲: `${h.line}-${end}`, 深さ: h.depth, 名前: h.name, 流れの語: FLOW_WORDS.some((w) => h.name.includes(w)) };
   });
   toc['ファイル'].push({ パス: file, 行の数: lines.length, 見出し: headings });
+}
+if (designated.length > 0) {
+  for (const f of toc['ファイル']) {
+    const pathHit = designated.some((d) => f['パス'].includes(d));
+    f['見出し'] = f['見出し'].filter((h) => pathHit || designated.some((d) => h['名前'].includes(d)));
+  }
+  toc['ファイル'] = toc['ファイル'].filter((f) => f['見出し'].length > 0);
+  if (toc['ファイル'].length === 0) {
+    console.error('理由: 業務の指定「' + designated.join('、') + '」を、パスか見出しの名前に持つ業務の資料の見出しが 0 件\nユーザーが次にすること: 業務の指定の語が、業務の資料のパスか見出しの名前にあるかを確かめてから、もう一度実行する');
+    process.exit(1);
+  }
 }
 if (toc['ファイル'].every((f) => f['見出し'].length === 0)) {
   console.error('理由: 業務の資料のどのファイルにも見出し(行頭の「#」)が 0 件で、範囲の見出しを選べない\nユーザーが次にすること: 業務の資料に見出しを付けてから、もう一度実行する');

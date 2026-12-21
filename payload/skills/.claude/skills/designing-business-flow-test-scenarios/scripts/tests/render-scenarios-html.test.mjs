@@ -75,9 +75,11 @@ for (const stage of ['結合', '総合', '販売と在庫']) {
     for (const w of others) assert.ok(!side.includes(w), `サイドバーに ${w} がある`);
   });
 
-  test(`${stage}: シナリオの一覧の見出しは ID、名前、種類、担い手、段の数、仮の番号。1 行ごとに、閉じた流れの行がある`, { skip: AJV_SKIP }, () => {
-    const head = html.match(/<table class="mx scn">[\s\S]*?<\/thead>/)[0].replace(/<[^>]+>/g, ',').replace(/,+/g, ',');
-    assert.equal(head, ',ID,名前,種類,担い手,段の数,仮の番号,');
+  test(`${stage}: シナリオの一覧の見出しは、JSON の新しい欄の列。1 行ごとに、閉じた流れの行がある`, { skip: AJV_SKIP }, () => {
+    const head = html.match(/<table class="mx scn[^"]*">[\s\S]*?<\/thead>/)[0].replace(/<[^>]+>/g, ',').replace(/,+/g, ',');
+    // 見本の JSON は、工程ごとの新しい欄を持つので、一覧は新しい列(結合は 区分 から 出典 まで、総合は 誰が から 出典 まで)
+    const want = shown === '結合' ? ',ID,区分,どこから → どこへ,受け渡すデータ,渡った先で確かめる登録・表示,出典,仮,' : ',ID,誰が,どんな状態で(条件),何をして,確かめる業務の結果,業務の連なり,出典,';
+    assert.equal(head, want);
     assert.equal((html.match(/<tr class="scn-row"[^>]*aria-expanded="false"/g) || []).length, json['シナリオ'].length);
     assert.equal((html.match(/<tr class="scn-flow"[^>]* hidden>/g) || []).length, json['シナリオ'].length);
   });
@@ -98,7 +100,9 @@ test('業務の絞り込みの選択は「すべて」と「<業務>(<件数>)�
   for (const b of ['受注', '返品', '出荷', '棚卸']) assert.ok(bar.includes(`${b}(${count('業務', b)})`), `${b} の選択がない`);
   for (const d of ['販売', '在庫']) assert.ok(bar.includes(`${d}(${count('ドメイン', d)})`), `${d} の選択がない`);
   assert.ok(bar.includes('<option value="">すべて</option>'));
-  assert.ok(html.includes('<summary><b>受注</b><span class="gcount">4 件(主要 2・例外 2)</span></summary>'));
+  // 見本の JSON は区分を持つので、塊の頭は、区分ごとの件数
+  assert.ok(html.includes('<summary><b>受注</b><span class="gcount">内部結合 4</span></summary>'));
+  assert.ok(html.includes('<summary><b>出荷</b><span class="gcount">外部結合 1</span></summary>'));
   assert.equal((html.match(/<details class="grp dgrp"/g) || []).length, 4); // シナリオの表と網羅の表に、ドメインの塊が 2 つずつ
   const single = fs.readFileSync(path.join(tmp, '結合.html'), 'utf8');
   assert.ok(!single.includes('f-dom') || !/<select class="fsel f-dom"/.test(single), 'ドメインがないのに、ドメインの選択がある');

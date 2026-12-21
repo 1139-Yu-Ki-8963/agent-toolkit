@@ -12,7 +12,9 @@ const nodePath = require('path');
 const { validateScenarios } = require('./check-scenarios.js');
 const { expectedFields } = require('./take-business.js');
 
-const SCENARIO_ORDER = ['ID', '名前', '種類', '業務', 'ドメイン', '担い手', '流れ', '始まりの状態', '期待する業務の結果', '出典', '仮の番号'];
+const SCENARIO_ORDER = ['ID', '名前', '種類', '業務', 'ドメイン', '担い手', '流れ', '始まりの状態', '期待する業務の結果', '出典', '仮の番号', 'シナリオ文', '区分', '受け渡すデータ', '条件', '業務の結果', '前のシナリオ', '次のシナリオ', '出典の区分', '覆うもの'];
+// AI が書く、工程ごとの欄(結合は 区分 と 受け渡すデータ、総合は 条件 と 業務の結果 と 前のシナリオ と 次のシナリオ)と、全工程の欄 シナリオ文 と 出典の区分(書かないときは「業務の資料」)
+const EXTRA_FIELDS = ['シナリオ文', '区分', '受け渡すデータ', '条件', '業務の結果', '前のシナリオ', '次のシナリオ', '出典の区分', '覆うもの'];
 
 const fail = (code, reason, next) => {
   process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${next}\n`);
@@ -43,13 +45,16 @@ async function main() {
   const partsDir = take('--parts-dir');
   const yes = (() => { const i = args.indexOf('--yes'); if (i < 0) return false; args.splice(i, 1); return true; })();
   const root = take('--root') || process.cwd();
+  // 業務の指定(依頼の文の「業務の指定」の語を、読点でつないだ文字列)。あるときは、欄「業務」を、指定の語を先に使って決める
+  const businessArg = take('--business');
+  const designated = (businessArg || '').split(/[、,，]/).map((x) => x.trim()).filter(Boolean);
   if (partsDir !== null && args.length === 2) {
     // 部分の JSON は、フォルダの中の シナリオの部分-<番号>.json を、番号の小さい順に読む
     // 番号の大きさ順に並べるのは、「2 の次が 10」になるように、ファイル名の数字を数として比べるため
     const names = fs.readdirSync(partsDir).filter((f) => /^シナリオの部分-\d+\.json$/.test(f)).sort((a, b) => parseInt(a.replace(/\D+/, ''), 10) - parseInt(b.replace(/\D+/, ''), 10));
     args.push(...names.map((f) => require('path').join(partsDir, f)));
   }
-  if (args.length < 3 || !['結合', '総合'].includes(args[1]) || prevPath === '' || root === '' || partsDir === '') {
+  if (args.length < 3 || !['結合', '総合'].includes(args[1]) || prevPath === '' || root === '' || partsDir === '' || businessArg === '') {
     fail(2, '引数が、node write-scenarios-json.js <出力の JSON のパス> <結合か総合> <部分の JSON のパス>... [--prev <前の回の JSON のパス>] の形でない', '引数をこの形にそろえて、もう一度実行する');
   }
   const [outPath, stage, ...partPaths] = args;
@@ -118,11 +123,12 @@ async function main() {
     if (!old) added.push(id);
     const used = new Set();
     for (const k of raw['仮'] || []) { if (!labelNum.has(k)) problems.push(`シナリオ ${raw['名前']}: 仮に決めた点に無い key: ${k}`); else used.add(labelNum.get(k)); }
-    const text = JSON.stringify([raw['名前'], raw['流れ'], raw['始まりの状態'], raw['期待する業務の結果'], raw['担い手']]);
+    const text = JSON.stringify([raw['名前'], raw['流れ'], raw['始まりの状態'], raw['期待する業務の結果'], raw['担い手'], raw['シナリオ文'], raw['受け渡すデータ'], raw['条件'], raw['業務の結果']]);
     for (const [k, n] of labelNum) if (text.includes(JSON.stringify(k).slice(1, -1))) used.add(n);
-    const body = relabel({ ID: id, 名前: raw['名前'], 種類: raw['種類'], 担い手: raw['担い手'], 流れ: raw['流れ'], 始まりの状態: raw['始まりの状態'], 期待する業務の結果: raw['期待する業務の結果'], 出典: raw['出典'] });
+    const body = relabel({ ID: id, 名前: raw['名前'], 種類: raw['種類'], 担い手: raw['担い手'], 流れ: raw['流れ'], 始まりの状態: raw['始まりの状態'], 期待する業務の結果: raw['期待する業務の結果'], 出典: raw['出典'], ...Object.fromEntries(EXTRA_FIELDS.filter((k) => raw[k] !== undefined).map((k) => [k, raw[k]])) });
+    if (body['出典の区分'] === undefined) body['出典の区分'] = '業務の資料';
     body['仮の番号'] = [...used].sort((a, b) => a - b);
-    const bd = expectedFields(root, body, allFilesForBusiness);
+    const bd = expectedFields(root, body, allFilesForBusiness, designated);
     body['業務'] = bd['業務'];
     body['ドメイン'] = bd['ドメイン'];
     if (!bd['取れた']) noBusinessFiles.add(body['流れ'][0]['出典']['ファイル']);
@@ -131,6 +137,9 @@ async function main() {
   }
   const scenarios = [...finalScenarios.values()].sort((a, b) => num(a['ID']) - num(b['ID']));
   const finalIds = new Set(scenarios.map((s) => s['ID']));
+  // 欄 前のシナリオ と 次のシナリオ に書かれたシナリオの名前は、同じ JSON にあるシナリオの ID に置き換える。同じ JSON に無いときは、つながる先の名前のまま残す
+  const idByName = new Map(scenarios.map((s) => [s['名前'], s['ID']]));
+  for (const s of scenarios) for (const k of ['前のシナリオ', '次のシナリオ']) if (Array.isArray(s[k])) s[k] = s[k].map((n) => idByName.get(n) || n);
 
   // ---- 仮に決めた点: シナリオから指されるものだけを残す ----
   const referenced = new Set(scenarios.flatMap((s) => s['仮の番号']));
@@ -213,6 +222,7 @@ async function main() {
     工程: stage,
     業務の資料: baseFiles,
     確かめる範囲: scope,
+    ...(designated.length > 0 ? { 業務の指定: designated } : {}),
     シナリオ: scenarios,
     節: {
       今回の状態: {
@@ -279,7 +289,8 @@ async function main() {
     process.stdout.write(JSON.stringify({ 上書きするパス: [outPath] }) + '\n');
     process.exit(3);
   }
-  if (!unchanged) fs.writeFileSync(outPath, text);
+  // 出力先のフォルダが無ければ、書く前に作る(render-scenarios-html.js と同じ)
+  if (!unchanged) { fs.mkdirSync(nodePath.dirname(nodePath.resolve(outPath)), { recursive: true }); fs.writeFileSync(outPath, text); }
   const provisionalNumbers = Object.fromEntries([...labelNum.entries()]);
   process.stdout.write(JSON.stringify({ 書いた: outPath, 変更なし: unchanged, シナリオ: scenarios.length, 追加したシナリオ: added, 仮: provisionalNumbers, 指摘: findingList.map((f) => f['番号']), 網羅: { '○': coverage.filter((r) => r['網羅'] === '○').length, '×': coverage.filter((r) => r['網羅'] === '×').length } }) + '\n');
 }

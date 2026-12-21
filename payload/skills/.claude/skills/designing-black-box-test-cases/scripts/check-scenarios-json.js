@@ -54,7 +54,13 @@ function assignIdentities(rows, kind) {
   });
 }
 
-function validate(obj) {
+// 工程ごとの欄。結合は 区分 と 受け渡すデータ を必ず持ち、総合の欄を持たない。総合はその逆。シナリオ文は、全工程で必ず持つ
+const JOIN_FIELDS = ['区分', '受け渡すデータ'];
+const ALL_FIELDS = ['条件', '業務の結果', '前のシナリオ', '次のシナリオ'];
+const ALL_OPTIONAL = ['条件の文'];
+
+// opts.stageRules が false のとき(古い JSON を開く画面の描画)は、工程ごとの欄の確かめを行わない
+function validate(obj, opts = {}) {
   const errors = [];
   const err = (p, m) => errors.push(`${p}: ${m}`);
   if (!isObj(obj)) return ['(全体): オブジェクトでない'];
@@ -67,6 +73,12 @@ function validate(obj) {
   scenarios.forEach((sc, i) => {
     const p = `シナリオ[${i}]`;
     if (!isObj(sc)) return;
+    if (opts.stageRules !== false) {
+      if (blank(sc['シナリオ文'])) err(`${p}.シナリオ文`, 'シナリオ文が無いか空(全工程で必ず持つ)');
+      const [need, forbid] = obj['工程'] === '結合' ? [JOIN_FIELDS, ALL_FIELDS.concat(ALL_OPTIONAL)] : obj['工程'] === '総合' ? [ALL_FIELDS, JOIN_FIELDS] : [[], []];
+      for (const k of need) if (sc[k] === undefined) err(`${p}.${k}`, `${obj['工程']}のシナリオに、欄 ${k} が無い`);
+      for (const k of forbid) if (sc[k] !== undefined) err(`${p}.${k}`, `${obj['工程']}のシナリオに、${obj['工程'] === '結合' ? '総合' : '結合'}の欄 ${k} がある`);
+    }
     if (isStr(sc.ID)) { if (scenarioIds.has(sc.ID)) err(`${p}.ID`, `ID が重複している: ${sc.ID}`); scenarioIds.add(sc.ID); }
     for (const n of A(sc['仮の番号'])) if (isInt(n)) scenarioPhases.push(n);
   });
@@ -141,22 +153,22 @@ function validate(obj) {
 }
 
 // 形のファイルで形を確かめ(check-shape.mjs)、合ったときだけ validate を通す。外れを 1 件 1 行の配列で返す
-function validateFile(jsonPath) {
+function validateFile(jsonPath, opts = {}) {
   const r = spawnSync(process.execPath, [path.join(__dirname, 'check-shape.mjs'), path.join(__dirname, '..', 'references', 'シナリオの JSON の形.schema.json'), jsonPath], { encoding: 'utf8' });
   if (r.status !== 0) {
     const lines = (r.stderr || '').split('\n').filter(Boolean);
     return lines.length ? lines : ['形の確かめを実行できない(終了コード ' + r.status + ')'];
   }
-  return validate(JSON.parse(fs.readFileSync(jsonPath, 'utf8')));
+  return validate(JSON.parse(fs.readFileSync(jsonPath, 'utf8')), opts);
 }
 
 // 組み立てたオブジェクトを、一時フォルダのファイルに書いて validateFile を通す(テストと、メモリの中の JSON を確かめるスクリプトが使う)
-function validateObject(obj) {
+function validateObject(obj, opts = {}) {
   const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'scenarios-json-'));
   try {
     const p = path.join(dir, 'シナリオ.json');
     fs.writeFileSync(p, JSON.stringify(obj));
-    return validateFile(p);
+    return validateFile(p, opts);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }
 

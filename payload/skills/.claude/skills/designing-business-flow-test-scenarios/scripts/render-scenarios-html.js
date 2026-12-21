@@ -27,6 +27,8 @@ const specName = (list) => { const names = list.map((p) => baseName(p).replace(/
 // 文の中のバッククォートで囲んだ字は、バッククォートを出さずに <code> にする。タグの中と <script>、<style> の中は変えない
 const codeSpans = (html) => html.split(/(<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]*>)/).map((part, i) => (i % 2 ? part : part.replace(/`([^`]+)`/g, '<code class="so-code">$1</code>').replace(/`/g, ''))).join('');
 const DASH = '<span class="dash"></span>';
+// 欄 受け渡すデータ と 業務の結果 は、文字列の配列。画面では読点でつなぐ(文字列 1 つの JSON も、1 件の配列として読む)
+const asList = (v) => (Array.isArray(v) ? v : (v ? [v] : []));
 // 工程ごとの、上の帯の色の名前と、観点の 1 行
 const STAGE_VIEW = {
   結合: { cls: 'join', view: '機能と機能のあいだで、データが正しく渡るか(画面、WF、DB、外部 I/F)' },
@@ -146,7 +148,10 @@ function page(J, S, N, st, scs, name) {
   const kPill = (x) => { const e = KUBUNS.find(([k]) => k === x.区分); return e ? '<span class="kpill"><span class="ticon ti-' + e[2] + '">' + e[1] + '</span> ' + esc(e[0]) + '</span>' : DASH; };
   const srcPill = (x) => x.出典の区分 ? '<span class="srcpill sp-' + (x.出典の区分 === '詳細設計' ? 'dd' : 'biz') + '">' + esc(x.出典の区分) + '</span>' : DASH;
   const tmpCell = (x) => x.仮の番号.length ? x.仮の番号.map((n) => '<span class="tmp">仮-' + n + '</span>').join(' ') : DASH;
-  const chainCell = (x) => { const p = x.前のシナリオ || [], n = x.次のシナリオ || []; return p.length || n.length ? (p.length ? '<div>前: ' + p.map(scLink).join('、') + '</div>' : '') + (n.length ? '<div>次: ' + n.map(scLink).join('、') + '</div>' : '') : 'なし'; };
+  // つながる先が、同じ JSON にあるシナリオの ID ならリンクにし、ないときは、書かれた名前のまま出す
+  const idSet = new Set(scs.map((x) => x.ID));
+  const ref = (v) => (idSet.has(v) ? scLink(v) : esc(v));
+  const chainCell = (x) => { const p = x.前のシナリオ || [], n = x.次のシナリオ || []; return p.length || n.length ? (p.length ? '<div>前: ' + p.map(ref).join('、') + '</div>' : '') + (n.length ? '<div>次: ' + n.map(ref).join('、') + '</div>' : '') : 'なし'; };
   const condText = (x) => x.条件の文 || (x.条件 || []).map((c) => c.値).join('・');
   // 結合の列「どこから → どこへ」は、流れの最初の段の名前と最後の段の名前(段が 1 つのときは、その段の名前だけ)
   const fromTo = (x) => { const a = x.流れ[0].名前, b = x.流れ[x.流れ.length - 1].名前; return x.流れ.length > 1 ? rich(a) + ' → ' + rich(b) : rich(a); };
@@ -155,14 +160,14 @@ function page(J, S, N, st, scs, name) {
     layout = { cls: 'scn-join', cols: [{ h: 'ID', c: (x) => esc(x.ID), cls: 'nw mono' }]
       .concat(hasK ? [{ h: '区分', c: kPill, cls: 'nw' }] : [])
       .concat([{ h: 'どこから → どこへ', c: fromTo }])
-      .concat(scs.some((x) => x.受け渡すデータ) ? [{ h: '受け渡すデータ', c: (x) => (x.受け渡すデータ ? rich(x.受け渡すデータ) : DASH), cls: 'c-opt' }] : [])
+      .concat(scs.some((x) => x.受け渡すデータ) ? [{ h: '受け渡すデータ', c: (x) => (asList(x.受け渡すデータ).length ? rich(asList(x.受け渡すデータ).join('、')) : DASH), cls: 'c-opt' }] : [])
       .concat([{ h: '渡った先で確かめる登録・表示', c: (x) => rich(x.期待する業務の結果), cls: 'c-opt' }])
       .concat(hasSrc ? [{ h: '出典', c: srcPill, cls: 'nw c-opt' }] : [])
       .concat([{ h: '仮', c: tmpCell, cls: 'nw' }]) };
   } else if (allList) {
     layout = { cls: 'scn-all', cols: [{ h: 'ID', c: (x) => esc(x.ID), cls: 'nw mono' }, { h: '誰が', c: (x) => esc(stripDirs(x.担い手)), cls: 'nw' }]
       .concat(scs.some((x) => x.条件の文 || x.条件) ? [{ h: 'どんな状態で(条件)', c: (x) => (condText(x) ? esc(condText(x)) : DASH) }] : [])
-      .concat([{ h: hasMain ? '何をして' : '名前', c: (x) => rich(x.シナリオ文 || x.名前) }, { h: '確かめる業務の結果', c: (x) => rich(x.業務の結果 || x.期待する業務の結果) }])
+      .concat([{ h: hasMain ? '何をして' : '名前', c: (x) => rich(x.シナリオ文 || x.名前) }, { h: '確かめる業務の結果', c: (x) => rich(asList(x.業務の結果).join('、') || x.期待する業務の結果) }])
       .concat(scs.some((x) => (x.前のシナリオ || []).length || (x.次のシナリオ || []).length) ? [{ h: '業務の連なり', c: chainCell, cls: 'nw c-opt' }] : [])
       .concat(hasSrc ? [{ h: '出典', c: srcPill, cls: 'nw c-opt' }] : []) };
   }
@@ -179,7 +184,7 @@ function page(J, S, N, st, scs, name) {
   const chips = (k) => { const items = (J.覆うべきもの && J.覆うべきもの[k]) || []; return items.length ? '<span class="chips">' + items.map((it) => (covered(k, it) ? '<span class="chip ok">' + esc(it) + '✓</span>' : '<span class="chip none">' + esc(it) + ' 無し</span>')).join('') + '</span>' : ''; };
   const kubunCard = kubunKinds.length ? '<div class="sec so-card kub" data-scope="kubun"><div class="cards-head"><h2>シナリオの区分</h2><span class="sub">区分ごとの件数と、覆うべき経路と連携の覆い具合。押すと、その区分だけに絞る。</span></div><div class="kcards" data-so-keep>'
     + kubunKinds.map(([k, ic, c, sent]) => '<button type="button" class="kcard" data-k="' + k + '" aria-pressed="false"><span class="kc-head"><span class="ticon ti-' + c + '">' + ic + '</span><b class="kc-name">' + k + '</b><span class="kc-n">' + kubunN(k) + ' <small>件</small></span></span><span class="kc-sent">' + esc(sent) + '</span>' + chips(k) + '</button>').join('') + '</div></div>' : '';
-  const kPills = hasK ? '<div class="kpills" role="group" aria-label="区分で絞り込む"><span class="lbl">区分</span><button type="button" class="kbtn" data-k="" aria-pressed="true">すべて ' + scs.length + '</button>' + kubunKinds.map(([k]) => '<button type="button" class="kbtn" data-k="' + k + '" aria-pressed="false">' + k + ' ' + kubunN(k) + '</button>').join('') + '</div>' : '';
+  const kPills = hasK ? '<span class="kpills" role="group" aria-label="区分で絞り込む"><span class="lbl">区分</span><button type="button" class="kbtn" data-k="" aria-pressed="true">すべて ' + scs.length + '</button>' + kubunKinds.map(([k]) => '<button type="button" class="kbtn" data-k="' + k + '" aria-pressed="false">' + k + ' ' + kubunN(k) + '</button>').join('') + '</span>' : '';
   const srcSelect = srcFilter ? '<label class="fl">出典 <select class="fsel f-src" aria-label="出典で絞り込む"><option value="">すべて</option>' + ['業務の資料', '詳細設計'].filter((s) => scs.some((x) => x.出典の区分 === s)).map((s) => '<option value="' + s + '">' + s + '(' + scs.filter((x) => x.出典の区分 === s).length + ')</option>').join('') + '</select></label>' : '';
 
   // ---------- 総合: 業務ごとの「業務の結果と、結果を左右する条件」の欄 ----------
@@ -190,12 +195,12 @@ function page(J, S, N, st, scs, name) {
     const names = [];
     rows.forEach((x) => (x.条件 || []).forEach((c) => { if (!names.includes(c.名前)) names.push(c.名前); }));
     const results = [];
-    rows.forEach((x) => { if (x.業務の結果 && !results.includes(x.業務の結果)) results.push(x.業務の結果); });
+    rows.forEach((x) => asList(x.業務の結果).forEach((r) => { if (!results.includes(r)) results.push(r); }));
     // 列ごとに、2 件以上のシナリオが持つ値(最も多い値)を基準とし、基準と違う値を太字にする
     const base = {};
     names.forEach((n) => { const cnt = {}; rows.forEach((x) => { const v = condVal(x, n); if (v != null) cnt[v] = (cnt[v] || 0) + 1; }); const best = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]; base[n] = best && best[1] > 1 ? best[0] : null; });
     const head = ['シナリオ'].concat(names, results.length ? ['業務の結果'] : []);
-    const trs = rows.map((x) => '<tr><td class="nw">' + scLink(x.ID) + '</td>' + names.map((n) => { const v = condVal(x, n); return '<td class="ctr">' + (v == null ? DASH : base[n] !== null && v !== base[n] ? '<b>' + esc(v) + '</b>' : esc(v)) + '</td>'; }).join('') + (results.length ? '<td>' + (x.業務の結果 ? esc(x.業務の結果) : DASH) + '</td>' : '') + '</tr>');
+    const trs = rows.map((x) => '<tr><td class="nw">' + scLink(x.ID) + '</td>' + names.map((n) => { const v = condVal(x, n); return '<td class="ctr">' + (v == null ? DASH : base[n] !== null && v !== base[n] ? '<b>' + esc(v) + '</b>' : esc(v)) + '</td>'; }).join('') + (results.length ? '<td>' + (asList(x.業務の結果).length ? esc(asList(x.業務の結果).join('、')) : DASH) + '</td>' : '') + '</tr>');
     return '<div class="sec so-card cond-card" data-scope="cond" data-dom="' + B.dom.k + '" data-biz="' + B.k + '"><div class="cards-head"><h2>' + esc(B.b) + 'の業務の結果と、結果を左右する条件</h2>' + (names.length ? '<span class="sub">条件の組み合わせ 1 つが、シナリオ 1 件</span>' : '') + '</div>'
       + (results.length ? '<div class="rchips" data-so-keep><span class="lbl">業務の結果</span>' + results.map((r) => '<span class="rchip">' + esc(r) + '</span>').join('') + '</div>' : '')
       + table(head, trs, 'cond', head.map((h, i) => (i > 0 && i <= names.length ? 'ctr' : ''))) + '</div>';
@@ -440,7 +445,7 @@ if (require.main === module) {
   const [jsonPath, outPath] = args;
   let J;
   try { J = JSON.parse(fs.readFileSync(jsonPath, 'utf8')); } catch (e) { fail(jsonPath + ' を読めない(' + (e.code || e.message) + ')', 'シナリオの JSON のパスと中身の書き方を確かめてから、もう一度実行する'); }
-  const errors = validateFile(jsonPath);
+  const errors = validateFile(jsonPath, { stageRules: false });
   if (errors.length) fail(jsonPath + ' が、シナリオの JSON の形から外れている。\n' + errors.join('\n'), 'node check-scenarios-json.js で外れた箇所を確かめて直してから、もう一度実行する');
   const html = build(J);
   try { fs.mkdirSync(path.dirname(path.resolve(outPath)), { recursive: true }); fs.writeFileSync(outPath, html); } catch (e) { fail(outPath + ' を書けない(' + e.code + ')', '出力する HTML のフォルダに書けるかを確かめてから、もう一度実行する'); }

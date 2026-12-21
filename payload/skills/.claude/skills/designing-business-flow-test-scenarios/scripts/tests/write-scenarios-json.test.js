@@ -22,7 +22,11 @@ test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', cwd: skill });
 const part = (stage) => path.join(skill, 'scripts', 'tests', '受注の見本', `部分-${stage}.json`);
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
-const writePart = (name, obj) => { const p = path.join(tmp, name); fs.writeFileSync(p, JSON.stringify(obj)); return p; };
+// この関数で書く部分の JSON は、結合のシナリオ。工程ごとの欄(シナリオ文、区分、受け渡すデータ)を持たないシナリオには、この欄を足してから書く
+const writePart = (name, obj) => {
+  const filled = { ...obj, シナリオ: (obj['シナリオ'] || []).map((s) => (s['シナリオ文'] ? s : { ...s, シナリオ文: `${s['名前']}で、データが渡る`, 区分: '内部結合', 受け渡すデータ: ['データ'] })) };
+  const p = path.join(tmp, name); fs.writeFileSync(p, JSON.stringify(filled)); return p;
+};
 const flow = fs.readFileSync(path.join(skill, 'scripts', 'tests', '受注の見本', '業務の資料', '受注の業務フロー.md'), 'utf8');
 
 for (const stage of ['結合', '総合']) {

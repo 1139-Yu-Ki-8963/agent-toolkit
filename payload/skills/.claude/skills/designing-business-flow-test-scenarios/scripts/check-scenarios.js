@@ -58,7 +58,7 @@ function validateScenarios(obj, root) {
       if (a < 1 || b < a || b > info.lines) err(`${sp}.行の範囲`, `ファイルの行(1〜${info.lines})の外か、終了行が開始行より小さい: ${src['行の範囲']}`);
     });
     // 業務とドメインは、出典の業務の資料から決まった取り方で取った値と同じ(AI が名前を作らない)
-    const want = expectedFields(root, sc, allFiles);
+    const want = expectedFields(root, sc, allFiles, Array.isArray(obj && obj['業務の指定']) ? obj['業務の指定'] : []);
     if (sc['業務'] !== want['業務']) err(`${p}.業務`, `出典から取った業務の名前(${want['業務']})と違う: ${JSON.stringify(sc['業務'])}`);
     if (sc['ドメイン'] !== want['ドメイン']) err(`${p}.ドメイン`, `出典から取ったドメインの名前(${JSON.stringify(want['ドメイン'])})と違う: ${JSON.stringify(sc['ドメイン'])}`);
     if (!want['取れた']) noBusiness.add(((sc['流れ'] && sc['流れ'][0] && sc['流れ'][0]['出典']) || sc['出典'][0])['ファイル']);

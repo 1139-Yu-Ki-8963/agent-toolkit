@@ -10,7 +10,12 @@ const fs = require('fs');
 const path = require('path');
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
-const scenarioJson = (stage = '結合') => Object.assign(clone(JSON.parse(fs.readFileSync(path.join(__dirname, '受注の見本', 'シナリオ-結合.json'), 'utf8'))), { 工程: stage });
+// 総合のとき(結合の見本を、工程だけ総合にして使うとき)は、結合の欄 区分 と 受け渡すデータ を、総合の欄 条件、業務の結果、前のシナリオ、次のシナリオ に置き換える
+const scenarioJson = (stage = '結合') => {
+  const o = Object.assign(clone(JSON.parse(fs.readFileSync(path.join(__dirname, '受注の見本', 'シナリオ-結合.json'), 'utf8'))), { 工程: stage });
+  if (stage === '総合') for (const s of o.シナリオ) { delete s.区分; delete s.受け渡すデータ; s.条件 = [{ 名前: '上長の判断', 値: '承認' }]; s.業務の結果 = [String(s.期待する業務の結果).replace(/。.*$/, '')]; s.前のシナリオ = []; s.次のシナリオ = []; }
+  return o;
+};
 
 const noResult = () => ({ 結果: '実行前', 実際の結果: [], 判定: '', 実施日: '', 実施者: '', 実施した環境: '', 証跡: [], 保留の理由: '', 修正の提案: [] });
 const pre = (role, screen, url, data, phases = {}) => ({ 実施する利用者: { 役割: role, 仮の番号: phases.role || [] }, 開始する画面: { 名前: screen, URL: url, 仮の番号: phases.screen || [] }, 事前のデータ: { 内容: data, 仮の番号: phases.data || [] } });

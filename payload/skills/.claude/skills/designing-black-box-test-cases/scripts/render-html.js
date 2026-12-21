@@ -196,7 +196,9 @@ function scenarioInfo(J, dir) {
         if (typeof x.名前 === 'string') names[x.ID] = stripDirs(x.名前);
         const ct = x.条件の文 || (Array.isArray(x.条件) ? x.条件.map(c => c.値).join('・') : '');
         if (ct) cond[x.ID] = stripDirs(ct);
-        if (typeof x.業務の結果 === 'string' && x.業務の結果 !== '') result[x.ID] = stripDirs(x.業務の結果);
+        // 業務の結果は、文字列の配列(1 件以上)。複数あるときは、読点でつなぐ
+        const rs = (Array.isArray(x.業務の結果) ? x.業務の結果 : [x.業務の結果]).filter((r) => typeof r === 'string' && r !== '');
+        if (rs.length) result[x.ID] = rs.map(stripDirs).join('、');
         if (Array.isArray(x.前のシナリオ) && x.前のシナリオ.length) prev[x.ID] = x.前のシナリオ.slice();
         if (typeof x.業務 === 'string' && x.業務 !== '') { bizOf[x.ID] = x.業務; if (!bizOrder.includes(x.業務)) bizOrder.push(x.業務); }
       });

@@ -188,7 +188,8 @@
           "始まりの状態",
           "期待する業務の結果",
           "出典",
-          "覆う"
+          "覆う",
+          "シナリオ文"
         ],
         "properties": {
           "名前": {
@@ -302,6 +303,74 @@
               "type": "string",
               "minLength": 1
             }
+          },
+          "シナリオ文": {
+            "type": "string",
+            "minLength": 1
+          },
+          "区分": {
+            "enum": [
+              "内部結合",
+              "外部結合"
+            ]
+          },
+          "受け渡すデータ": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "条件": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "名前",
+                "値"
+              ],
+              "properties": {
+                "名前": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "値": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "業務の結果": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "前のシナリオ": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "次のシナリオ": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "出典の区分": {
+            "enum": [
+              "業務の資料",
+              "詳細設計"
+            ]
           }
         }
       }

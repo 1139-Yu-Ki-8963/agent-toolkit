@@ -70,13 +70,20 @@ const scRows = scs.map((sc) => scRowsAll.find((r) => r.includes('data-sc="' + sc
 const flowRows = scs.map((sc) => flowRowsAll.find((r) => r.includes('id="flow-' + sc.ID + '"')) || '');
 if (scRowsAll.length !== scs.length) problems.push('件数: シナリオの一覧の行が ' + scRowsAll.length + ' 行で、JSON の ' + scs.length + ' 件でない');
 if (flowRowsAll.length !== scs.length) problems.push('件数: 流れの行が ' + flowRowsAll.length + ' 行で、JSON の ' + scs.length + ' 件でない');
-const head = ((scnView.match(/<thead>[\s\S]*?<\/thead>/) || [''])[0]).replace(/<[^>]+>/g, ',').replace(/,+/g, ',');
-if (head !== ',ID,名前,種類,担い手,段の数,仮の番号,') problems.push('列: シナリオの一覧の見出しが「' + head + '」で、ID、名前、種類、担い手、段の数、仮の番号でない');
+const head = ((scnView.match(/<table class="mx scn[^"]*">[\s\S]*?<\/thead>/) || [''])[0]).replace(/<[^>]+>/g, ',').replace(/,+/g, ',');
+// 一覧の列は、JSON の欄で決まる。結合で 区分 か シナリオ文 か 受け渡すデータ を持つ JSON と、総合で条件、シナリオ文、業務の結果、前後のシナリオのどれかを持つ JSON は、新しい列。ほかは、今の列
+const any = (f) => scs.some(f);
+const newJoin = doc['工程'] === '結合' && any((x) => x['区分'] || x['シナリオ文'] || x['受け渡すデータ']);
+const newAll = doc['工程'] === '総合' && any((x) => x['条件'] || x['条件の文'] || x['シナリオ文'] || x['業務の結果'] || (x['前のシナリオ'] || []).length || (x['次のシナリオ'] || []).length);
+let wantCols = ['ID', '名前', '種類', '担い手', '段の数', '仮の番号'];
+if (newJoin) wantCols = ['ID'].concat(any((x) => x['区分']) ? ['区分'] : [], ['どこから → どこへ'], any((x) => x['受け渡すデータ']) ? ['受け渡すデータ'] : [], ['渡った先で確かめる登録・表示'], any((x) => x['出典の区分']) ? ['出典'] : [], ['仮']);
+if (newAll) wantCols = ['ID', '誰が'].concat(any((x) => x['条件の文'] || x['条件']) ? ['どんな状態で(条件)'] : [], [any((x) => x['シナリオ文']) ? '何をして' : '名前', '確かめる業務の結果'], any((x) => (x['前のシナリオ'] || []).length || (x['次のシナリオ'] || []).length) ? ['業務の連なり'] : [], any((x) => x['出典の区分']) ? ['出典'] : []);
+if (head !== ',' + wantCols.join(',') + ',') problems.push('列: シナリオの一覧の見出しが「' + head + '」で、' + wantCols.join('、') + ' でない');
 scs.forEach((sc, i) => {
   const r = scRows[i] || '', f = flowRows[i] || '';
   if (!r) problems.push('並び: 一覧に ' + sc.ID + ' の行がない');
   const cells = r.match(/<td/g) || [];
-  if (cells.length !== 6) problems.push('列: 一覧の ' + (i + 1) + ' 行目が ' + cells.length + ' 列で、6 列でない');
+  if (cells.length !== wantCols.length) problems.push('列: 一覧の ' + (i + 1) + ' 行目が ' + cells.length + ' 列で、' + wantCols.length + ' 列でない');
   const steps = (f.match(/<li><span class="stn">/g) || []).length;
   if (steps !== sc.流れ.length) problems.push('件数: ' + sc.ID + ' の流れの段が ' + steps + ' 段で、JSON の ' + sc.流れ.length + ' 段でない');
   if (summary.steps && summary.steps[i] !== sc.流れ.length) problems.push('件数: summary の ' + sc.ID + ' の段が ' + summary.steps[i] + ' で、JSON の ' + sc.流れ.length + ' でない');
