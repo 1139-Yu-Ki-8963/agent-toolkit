@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
+import path from 'node:path';
 import { AJV_SKIP } from './ajv-skip.mjs';
 import { checkShape } from '../shape-guard.mjs';
 
@@ -14,7 +15,10 @@ if (AJV_SKIP) {
   console.log(`shape-guard.test.mjs: 飛ばした(${AJV_SKIP})`);
   process.exit(0);
 }
-const before = fs.readdirSync(process.env.TMPDIR || os.tmpdir()).filter((f) => f.startsWith('shape-guard-')).length;
+// このテスト専用の一時フォルダを TMPDIR にして、並列に流れるほかのテストが作る一時のファイルを数えない
+const own = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'shape-guard-test-'));
+process.env.TMPDIR = own;
+const before = fs.readdirSync(own).length;
 const rule = { id: 'spec-gap', name: 'spec-gap', shortDescription: { text: '仕様につながる記載がない' }, properties: { 種類: '抜け' } };
 const result = {
   ruleId: 'spec-gap',
@@ -45,7 +49,8 @@ assert.match(checkShape('検査の指摘', withResult({ locations: [{ physicalLo
 const noRule = withResult({});
 delete noRule.runs[0].results[0].message;
 assert.match(checkShape('検査の指摘', noRule).join(), /results\/0\/message: 必須の欄がない/);
-const after = fs.readdirSync(process.env.TMPDIR || os.tmpdir()).filter((f) => f.startsWith('shape-guard-')).length;
+const after = fs.readdirSync(own).length;
 assert.equal(after, before, '一時のファイルを残さない');
 assert.throws(() => checkShape('ない形', sarif([])), /ENOENT|形の確かめを行えない/);
+fs.rmSync(own, { recursive: true, force: true });
 console.log('shape-guard.test.mjs: すべて合格');

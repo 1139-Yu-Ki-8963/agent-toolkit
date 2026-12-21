@@ -15,7 +15,10 @@ if (AJV_SKIP) {
   console.log(`shape-guard.test.mjs: 飛ばした(${AJV_SKIP})`);
   process.exit(0);
 }
-const before = fs.readdirSync(process.env.TMPDIR || os.tmpdir()).filter((f) => f.startsWith('shape-guard-')).length;
+// このテスト専用の一時フォルダを TMPDIR にして、並列に流れるほかのテストが作る一時のファイルを数えない
+const own = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'shape-guard-test-'));
+process.env.TMPDIR = own;
+const before = fs.readdirSync(own).length;
 const link = { 上流の番号: 'a', 下流の番号: 'b', 上流の根拠のファイル: 'u.md', 上流の根拠の行: 1, 上流の根拠の引用: 'c', 下流の根拠のファイル: 'd.md', 下流の根拠の行: 2, 下流の根拠の引用: 'c' };
 const ok = { 組の番号: 1, つながりの案: [link], 下流なしの案: [], 上流なしの案: [], 案なしの番号の一覧: [], 決まらない問い: [] };
 assert.deepEqual(checkShape('つながりの案', ok), []);
@@ -33,7 +36,8 @@ assert.match(checkShape('組の一覧', { 組の一覧: [] }).join(), /配列の
 const rec = { 組の番号: 1, 機能: 'f', 上流の工程: '要件', 下流の工程: '基本設計', 上流の記載: [{ 番号: 'REQ-0001', 場所: 'a.md 1 行', 文: 'x' }], 下流の記載: [] };
 assert.deepEqual(checkShape('組の記載', rec), []);
 assert.match(checkShape('組の記載', { ...rec, 上流の記載: [{ 番号: 'REQ-0001', 場所: '', 文: 'x' }] }).join(), /上流の記載\/0\/場所: 文字列が 1 文字未満/);
-const after = fs.readdirSync(process.env.TMPDIR || os.tmpdir()).filter((f) => f.startsWith('shape-guard-')).length;
+const after = fs.readdirSync(own).length;
 assert.equal(after, before, '一時のファイルを残さない');
 assert.throws(() => checkShape('ない形', ok), /ENOENT|形の確かめを行えない/);
+fs.rmSync(own, { recursive: true, force: true });
 console.log('shape-guard.test.mjs: すべて合格');
