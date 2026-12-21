@@ -107,32 +107,57 @@
       "separate": true
     },
     {
-      "name": "画面を DESIGN.md で照合して直す",
-      "line": "画面の見た目の現状調査結果とルールの文書から決定の記録を作り、DESIGN.md とデザインシステムの HTML を作り、DESIGN.md の規則を lint の規則に写して Claude Code の hook に登録し、画面を照合して頼んだ指摘だけを直す。",
+      "name": "プロジェクトにデザインの仕組み(DESIGN.md と lint の hook)を入れる",
+      "line": "画面の見た目の現状を調べ、動いている画面で測って補い、ルールの文書から決定の記録を作り、DESIGN.md とデザインシステムの HTML を作り、DESIGN.md の値を lint の規則に写して Claude Code の hook に登録する。",
       "target": "UI",
       "folder": "skills",
       "flow": [
         "reporting-repository-design-inventory",
-        "reporting-measured-screen-appearance",
+        {
+          "s": "reporting-measured-screen-appearance",
+          "only": "E2E の準備(setting-up-e2e-test-harness)ができているときだけ"
+        },
         "generating-design-decision-record",
         "generating-design-md-and-system-html",
-        "setting-up-design-md-lint-hook",
-        "checking-ui-against-design-md",
-        "fixing-ui-against-design-md"
+        "setting-up-design-md-lint-hook"
       ],
       "rules": []
     },
     {
-      "name": "表示した画面を検査して、指摘を書き戻す",
-      "line": "ブラウザで表示した画面を、axe-core で WCAG(世界基準のアクセシビリティの規格)の観点で検査し、前回の画面の写真と今の画面の写真を比べる VRT で見た目の差を見つけ、繰り返し出た指摘を、DESIGN.md の決定の記録に書き戻す。",
+      "name": "画面を DESIGN.md と規格で検査して直す",
+      "line": "画面を DESIGN.md で照合して頼んだ指摘だけを直し、ブラウザで表示した画面を axe-core で WCAG(世界基準のアクセシビリティの規格)の観点で検査し、前回の画面の写真と比べて見た目の差を見つける。",
       "target": "UI",
       "folder": "skills",
       "flow": [
-        "checking-ui-accessibility-with-axe-core",
-        "reconciling-ui-screenshots",
+        "checking-ui-against-design-md",
+        "fixing-ui-against-design-md",
+        {
+          "s": "checking-ui-accessibility-with-axe-core",
+          "only": "照合を流さなくても単独で使える"
+        },
+        {
+          "s": "reconciling-ui-screenshots",
+          "only": "照合を流さなくても単独で使える"
+        }
+      ],
+      "rules": [],
+      "after": [
+        "プロジェクトにデザインの仕組み(DESIGN.md と lint の hook)を入れる"
+      ]
+    },
+    {
+      "name": "繰り返し出た画面の指摘を DESIGN.md の規則に反映する仕組みを取り入れる",
+      "line": "画面の検査で繰り返し出た指摘を数え、DESIGN.md の決定の記録に規則を加える案、lint の規則へ移す案、使われなくなった規則を消す案を作り、承認された案だけを決定の記録に書く。",
+      "target": "UI",
+      "folder": "skills",
+      "flow": [
         "managing-design-md-rules-from-review-findings"
       ],
-      "rules": []
+      "rules": [],
+      "after": [
+        "プロジェクトにデザインの仕組み(DESIGN.md と lint の hook)を入れる",
+        "画面を DESIGN.md と規格で検査して直す"
+      ]
     },
     {
       "name": "変えたコードをレビューして、レビューの改善が効くかを計測する",
