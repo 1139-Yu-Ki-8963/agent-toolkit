@@ -1362,7 +1362,7 @@
       "output": "仕様管理のフォルダ",
       "input": "仕様管理のフォルダ",
       "path": null,
-      "evidence": "reconciling-specification-layers/SKILL.md:22 「仕様管理のフォルダ | ユーザーのチャット入力 | 任意 | 依頼の文面 | 既定の値を使う(値: <作業フォルダ>/仕様管理/、step 2-1)」",
+      "evidence": "reconciling-specification-layers/SKILL.md:23 「仕様管理のフォルダ | ユーザーのチャット入力 | 任意 | 依頼の文面 | 既定の値を使う(値: <作業フォルダ>/仕様管理/、step 2-1)」",
       "from": "generating-specification-ledger",
       "to": "reconciling-specification-layers",
       "kind": "受け渡し",
