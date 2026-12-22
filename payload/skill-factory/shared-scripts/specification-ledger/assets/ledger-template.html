@@ -22,7 +22,7 @@ tr.g td{background:var(--so-th);font-weight:var(--so-weight-h3)}
 [data-open],tr.g{cursor:pointer}
 th[data-open] span,td.no span{text-decoration:underline dotted;text-underline-offset:3px}
 [data-open]:hover,tr.g:hover td{background:var(--so-accent-soft)}
-.ok{color:var(--so-ok)}.ng{color:var(--so-fix);font-weight:var(--so-weight-h3)}
+.ok{color:var(--so-ok)}.na{color:var(--so-sub)}.ng{color:var(--so-fix);font-weight:var(--so-weight-h3)}
 dialog{border:1px solid var(--so-line);border-radius:var(--so-radius-md);background:var(--so-surface);color:var(--so-fg);padding:var(--so-space-lg) var(--so-space-xl);max-width:min(900px,calc(100vw - var(--so-space-3xl)));width:100%}
 dialog::backdrop{background:color-mix(in srgb,var(--so-fg) 35%,transparent)}
 dialog h2{margin:0 0 var(--so-space-sm)}
@@ -45,21 +45,25 @@ dialog form{text-align:right;margin-top:var(--so-space-md)}
 <script>
 const DATA = JSON.parse(document.getElementById('ledger-data').textContent);
 const COLS = DATA.cols;
-// 重さ 5 は、上流に疎通がないために下流をたどれない欄。表に出す印は ● と ✕ の 2 つで、たどれない欄は空にする
-const LABEL = { 5: '上流に疎通がないため、たどれない', 4: '疎通なし', 3: '承認のあとに変わった', 2: '同じ仕様かを聞いている', 1: '疎通あり', 0: '書かないと承認済み' };
+// 重さ 5 はたどれない欄で空にする。重さ 6 は読んだファイルが 1 本もない工程の欄で「対象外」、重さ 0 は書かないと承認済みで「−」を出す
+const LABEL = { 6: 'この工程のファイルがないため、対象外', 5: '上流に疎通がないため、たどれない', 4: '疎通なし', 3: '承認のあとに変わった', 2: '同じ仕様かを聞いている', 1: '疎通あり', 0: '書かないと承認済み' };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const needCheck = (s) => s >= 2 && s <= 4;
-const disp = (s) => (needCheck(s) ? ['✕', 'ng'] : s === 5 ? ['', ''] : ['●', 'ok']);
+const disp = (s) => (needCheck(s) ? ['✕', 'ng'] : s === 5 ? ['', 'ok'] : s === 6 ? ['対象外', 'na'] : s === 0 ? ['−', 'ok'] : ['●', 'ok']);
 const rows = DATA.rows;
 const groups = {};
 for (const r of rows) (groups[r[1]] = groups[r[1]] || []).push(r);
 const opened = new Set();
 const main = document.getElementById('main');
 const q = document.getElementById('q');
-const groupCell = (rs, i) => (rs.some((r) => needCheck(r[4][i])) ? '<td class="m ng">✕</td>' : '<td class="m ok">●</td>');
+const groupCell = (rs, i) => {
+  const sevs = rs.map((r) => r[4][i]);
+  const [m, cls] = disp(sevs.find(needCheck) ?? [1, 0, 6].find((s) => sevs.includes(s)) ?? 5);
+  return `<td class="m ${cls}">${m}</td>`;
+};
 function render() {
   const word = q.value.trim();
-  const hit = (r) => (word || r[4].some(needCheck)) && (!word || r[0].includes(word) || r[2].includes(word));
+  const hit = (r) => !word || r[0].includes(word) || r[2].includes(word);
   const gs = Object.entries(groups).map(([g, rs]) => [g, rs, rs.filter((r) => r[4].some(needCheck)).length]).sort((a, b) => b[2] - a[2] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   let html = `<tr><th>番号</th><th data-open="files:要件"><span>機能 / 仕様</span></th>${COLS.map((c) => `<th class="m" data-open="files:${c}"><span>${c}</span></th>`).join('')}</tr>`;
   for (const [g, rs, n] of gs) {

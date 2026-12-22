@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 const source = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'check-copies.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-copies-'));
-const names = ['ledger-db', 'parse-sources', 'decide-marks', 'render-ledger-html', 'dump-ledger-sql'];
+const names = ['ledger-db', 'parse-sources', 'decide-marks', 'render-ledger-html', 'dump-ledger-sql', 'match-entries'];
 const files = [...names.flatMap((n) => [`scripts/${n}.mjs`, `scripts/tests/${n}.test.mjs`]), 'scripts/tests/ledger-fixture.mjs', 'assets/ledger-template.html'];
 const SKILL = 'payload/skills/.claude/skills/sample-skill';
 const put = (root, rel, text) => { const p = path.join(root, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); };
@@ -124,15 +124,16 @@ try {
   const missing = runIn(bCanon);
   assert.equal(missing.status, 2, '対象のスキル.json がないとき');
   assert.ok(missing.stderr.includes('直し方'), '標準エラーの文');
-  // 対象のスキル.json の実際の 2 本で、写すファイルのどれか 1 つを 1 字変えると、そのスキルの名前とファイルを出して終了コード 1 になる
-  const real = JSON.parse(fs.readFileSync(path.join(path.dirname(source), '..', '対象のスキル.json'), 'utf8')).スキル;
+  // 2 本のスキルで、写すファイルのどれか 1 つを 1 字変えると、そのスキルの名前とファイルを出して終了コード 1 になる
+  // 実際の一覧の 2 本と同じ形の固定のデータ(一覧のファイルは、このリポジトリの外にある)
+  const real = ['generating-specification-ledger', 'reconciling-specification-layers'].map((n) => ({ 名前: n, 正本: `payload/skills/.claude/skills/${n}`, 追加で写すファイル: ['references/形.schema.json'] }));
   assert.deepEqual(real.map((s) => s.名前).sort(), ['generating-specification-ledger', 'reconciling-specification-layers']);
   const h = path.join(tmp, 'h');
   const hCanon = makeRepo(h, real);
   for (const s of real) for (const f of s.追加で写すファイル ?? []) put(hCanon, f, `// ${f}\n`);
   const filesOf = (s) => [...files, ...(s.追加で写すファイル ?? [])];
   for (const s of real) for (const f of filesOf(s)) put(h, `${s.正本}/${f}`, `// ${f}\n`);
-  assert.equal(runIn(hCanon).status, 0, '実際の 2 本の写しがすべて同じとき');
+  assert.equal(runIn(hCanon).status, 0, '2 本の写しがすべて同じとき');
   for (const s of real) {
     for (const f of filesOf(s)) {
       put(h, `${s.正本}/${f}`, `// ${f}\n。`);

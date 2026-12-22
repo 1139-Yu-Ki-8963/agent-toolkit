@@ -7,13 +7,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COLS, decideMarks, needCheck, summarize } from './decide-marks.mjs';
+import { COLS, absentCols, decideMarks, markOf, needCheck, summarize } from './decide-marks.mjs';
 import { isMain } from './ledger-db.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 // 仕様の文に含まれる < > & " を HTML の文字に置き換え、文が表の構造を壊さないようにするため
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const NO_FEATURE = '(機能なし)';
+const approvedAt = (nd) => `承認 ${nd.approved_at ?? ''} ${nd.approved_by ?? ''}`.trimEnd();
 const place = (doc, line) => (doc ? `${doc} ${line} 行` : 'なし');
 
 // 今の中身と、承認したときの中身の違いを、中身の列に書く文にする
@@ -35,11 +36,11 @@ function upDrift(S, upNo, approvedFp, now) {
 function prepare(db) {
   return {
     reqs: db.prepare('SELECT r.spec_no, r.status, r.doc, r.line, r.text, r.fp, f.name AS feature FROM requirement r LEFT JOIN feature f ON f.id = r.feature ORDER BY r.spec_no').all(),
-    bdOf: db.prepare('SELECT l.bd, l.req_fp, l.bd_fp, l.approval_id, b.status, b.doc, b.line, b.text, b.fp FROM req_basic_link l LEFT JOIN basic_design b ON b.spec_no = l.bd WHERE l.req = ? ORDER BY l.bd'),
-    ddOf: db.prepare('SELECT y.dd, y.bd_fp, y.dd_fp, y.approval_id, d.status, d.doc, d.line, d.text, d.fp FROM basic_detail_link y LEFT JOIN detailed_design d ON d.spec_no = y.dd WHERE y.bd = ? ORDER BY y.dd'),
-    symOf: db.prepare('SELECT c.sym_key, c.sym_fp, c.dd_fp, c.approval_id, s.file, s.line, s.name, s.fp FROM detail_code_link c LEFT JOIN code_symbol s ON s.sym_key = c.sym_key WHERE c.dd = ? ORDER BY c.sym_key'),
+    bdOf: db.prepare("SELECT l.bd, l.req_fp, l.bd_fp, l.approval_id, b.status, b.doc, b.line, b.text, b.fp FROM req_basic_link l LEFT JOIN basic_design b ON b.spec_no = l.bd WHERE l.req = ? AND l.state = '有効' ORDER BY l.bd"),
+    ddOf: db.prepare("SELECT y.dd, y.bd_fp, y.dd_fp, y.approval_id, d.status, d.doc, d.line, d.text, d.fp FROM basic_detail_link y LEFT JOIN detailed_design d ON d.spec_no = y.dd WHERE y.bd = ? AND y.state = '有効' ORDER BY y.dd"),
+    symOf: db.prepare("SELECT c.sym_key, c.sym_fp, c.dd_fp, c.approval_id, s.file, s.line, s.name, s.fp FROM detail_code_link c LEFT JOIN code_symbol s ON s.sym_key = c.sym_key WHERE c.dd = ? AND c.state = '有効' ORDER BY c.sym_key"),
     testOf: db.prepare('SELECT file, line, name FROM test_case WHERE ref_no = ? AND level = ? ORDER BY file, line'),
-    testLinkOf: db.prepare('SELECT k.test_fp, k.spec_fp, k.approval_id, t.file, t.line, t.name, t.fp FROM test_link k LEFT JOIN test_case t ON t.test_key = k.test_key WHERE k.spec_no = ? AND k.level = ? ORDER BY k.test_key'),
+    testLinkOf: db.prepare("SELECT k.test_fp, k.spec_fp, k.approval_id, t.file, t.line, t.name, t.fp FROM test_link k LEFT JOIN test_case t ON t.test_key = k.test_key WHERE k.spec_no = ? AND k.level = ? AND k.state = '有効' ORDER BY k.test_key"),
     ndOf: db.prepare('SELECT approved_by, approved_at, fp_at_approval FROM no_downstream WHERE no = ? AND layer = ? LIMIT 1'),
     pendOf: db.prepare('SELECT kind, question FROM pending WHERE req = ? AND col = ? ORDER BY pending_id'),
     version: { get: (() => { const s = db.prepare('SELECT text FROM entry_version WHERE spec_no = ? AND fp = ? ORDER BY run_id DESC LIMIT 1'); return (a, b) => s.get(a, b); })() },
@@ -47,26 +48,32 @@ function prepare(db) {
   };
 }
 
-function detailOf(S, q) {
+function detailOf(S, q, absent) {
   const D = Object.fromEntries(COLS.map((c) => [c, []]));
+  // 対象外の列は、ほかの中身を出さず、対象外の 1 行だけにする
+  const closeAbsent = () => { for (const c of absent) D[c] = [[q.spec_no, 'なし', 'この工程のファイルがないため、対象外']]; return D; };
   if (q.status !== '有効') {
     for (const c of COLS) D[c].push([q.spec_no, place(q.doc, q.line), 'この要件は、今の文書にない(文書から消えた仕様)']);
-    return D;
+    return closeAbsent();
   }
+  const approved = (no, layer, fp) => { const n = S.ndOf.get(no, layer); return n && n.fp_at_approval === fp ? n : null; };
+  const bds = S.bdOf.all(q.spec_no);
   const nd = S.ndOf.get(q.spec_no, '基本設計');
   const ndOk = nd && nd.fp_at_approval === q.fp;
-  if (ndOk) for (const c of COLS.slice(0, 4)) D[c].push([q.spec_no, `承認 ${nd.approved_at ?? ''} ${nd.approved_by ?? ''}`.trimEnd(), '書かないと承認済み']);
-  else if (nd) D.基本設計.push([q.spec_no, `承認 ${nd.approved_at ?? ''} ${nd.approved_by ?? ''}`.trimEnd(), '「書かない」と承認したあとに、要件の中身が変わった。承認は使わない']);
+  if (ndOk && !bds.length) for (const c of COLS.slice(0, 5)) D[c].push([q.spec_no, approvedAt(nd), '書かないと承認済み']);
+  else if (nd && !ndOk) D.基本設計.push([q.spec_no, approvedAt(nd), '「書かない」と承認したあとに、要件の中身が変わった。承認は使わない']);
   const testRows = (no, level, col, fp) => {
     const rows = S.testOf.all(no, level).map((x) => [no, `${x.file} ${x.line} 行`, x.name]);
     for (const k of S.testLinkOf.all(no, level)) {
       const stale = !k.name || k.fp !== k.test_fp || k.spec_fp !== fp;
       rows.push([no, k.file ? `${k.file} ${k.line} 行` : 'なし', `${k.name ?? 'テストが今の文書にない'}${stale ? '(承認のあとに変わった)' : '(承認した)'}`]);
     }
-    if (!rows.length) rows.push([no, 'なし', `${no} の番号を持つ${level}テストがない`]);
+    if (!rows.length) {
+      const ok = approved(no, col, fp);
+      rows.push(ok ? [no, approvedAt(ok), '書かないと承認済み'] : [no, 'なし', `${no} の番号を持つ${level}テストがない`]);
+    }
     D[col].push(...rows);
   };
-  const bds = S.bdOf.all(q.spec_no);
   for (const l of bds) {
     const bd = l.status === null ? null : { fp: l.fp, text: l.text };
     if (!bd || l.status !== '有効') { D.基本設計.push([l.bd, 'なし', `${l.bd} は、今の文書にない`]); continue; }
@@ -76,13 +83,16 @@ function detailOf(S, q) {
     const bdNd = S.ndOf.get(l.bd, '詳細設計');
     if (!dds.length) {
       const ok = bdNd && bdNd.fp_at_approval === l.fp;
-      for (const c of ['詳細設計', 'コード', '単体テスト']) D[c].push([l.bd, ok ? `承認 ${bdNd.approved_at ?? ''} ${bdNd.approved_by ?? ''}`.trimEnd() : 'なし', ok ? '書かないと承認済み' : `${l.bd} の下流の詳細設計がない`]);
+      for (const c of ['詳細設計', 'コード', '単体テスト']) D[c].push([l.bd, ok ? approvedAt(bdNd) : 'なし', ok ? '書かないと承認済み' : `${l.bd} の下流の詳細設計がない`]);
     }
     for (const x of dds) {
       if (x.status !== '有効') { D.詳細設計.push([x.dd, 'なし', `${x.dd} は、今の文書にない`]); continue; }
       D.詳細設計.push([x.dd, place(x.doc, x.line), withDrift(null, S, x.dd, x.dd_fp, { fp: x.fp, text: x.text }, x.approval_id) + upDrift(S, l.bd, x.bd_fp, { fp: l.fp, text: l.text })]);
       const ss = S.symOf.all(x.dd);
-      if (!ss.length) D.コード.push([x.dd, 'なし', `${x.dd} の番号を持つ関数がない`]);
+      if (!ss.length) {
+        const ok = approved(x.dd, 'コード', x.fp);
+        D.コード.push(ok ? [x.dd, approvedAt(ok), '書かないと承認済み'] : [x.dd, 'なし', `${x.dd} の番号を持つ関数がない`]);
+      }
       for (const s of ss) D.コード.push([x.dd, s.file ? `${s.file} ${s.line} 行` : 'なし', s.name ? `関数 ${s.name}${s.fp !== s.sym_fp ? '(承認のあとに変わった)' : ''}` : '関数が今のコードにない']);
       testRows(x.dd, '単体', '単体テスト', x.fp);
     }
@@ -92,34 +102,51 @@ function detailOf(S, q) {
     for (const c of ['詳細設計', 'コード', '単体テスト', '結合テスト']) D[c].push([q.spec_no, 'なし', '上流の基本設計がないため、たどれない']);
   }
   testRows(q.spec_no, '総合', '総合テスト', q.fp);
-  for (const c of COLS) for (const p of S.pendOf.all(q.spec_no, c)) D[c].push([q.spec_no, 'なし', `問い合わせ中(${p.kind}): ${p.question ?? ''}`]);
+  closeAbsent();
+  const first = COLS.find((c) => !absent.has(c));
+  for (const c of COLS) {
+    for (const p of S.pendOf.all(q.spec_no, c)) {
+      const to = absent.has(c) ? (p.kind === '同じ仕様か' ? first : null) : c;
+      if (to) D[to].push([q.spec_no, 'なし', `問い合わせ中(${p.kind}): ${p.question ?? ''}`]);
+    }
+  }
   return D;
 }
 
 // 列の見出しを押したときの、解析したファイルと、上流につながらない記載
-function filesAndUnlinked(db) {
+function filesAndUnlinked(db, absent) {
   const files = {};
   for (const c of ['要件', ...COLS]) {
     files[c] = db.prepare('SELECT path, status, reason FROM source_file WHERE layer = ? ORDER BY path').all(c).map((x) => [x.path, x.status, x.reason ?? '']);
   }
   const unlinked = {
-    コード: db.prepare('SELECT s.file AS file, COUNT(*) AS n FROM code_symbol s WHERE NOT EXISTS(SELECT 1 FROM detail_code_link c WHERE c.sym_key = s.sym_key) GROUP BY s.file ORDER BY n DESC, s.file').all().map((x) => [x.file, Number(x.n)]),
-    基本設計: db.prepare("SELECT b.spec_no, b.doc, b.line, b.text FROM basic_design b WHERE b.status = '有効' AND NOT EXISTS(SELECT 1 FROM req_basic_link l WHERE l.bd = b.spec_no) ORDER BY b.spec_no").all().map((x) => [x.spec_no, place(x.doc, x.line), x.text]),
-    詳細設計: db.prepare("SELECT d.spec_no, d.doc, d.line, d.text FROM detailed_design d WHERE d.status = '有効' AND NOT EXISTS(SELECT 1 FROM basic_detail_link y WHERE y.dd = d.spec_no) ORDER BY d.spec_no").all().map((x) => [x.spec_no, place(x.doc, x.line), x.text]),
+    コード: db.prepare("SELECT s.file AS file, COUNT(*) AS n FROM code_symbol s WHERE NOT EXISTS(SELECT 1 FROM detail_code_link c WHERE c.sym_key = s.sym_key AND c.state = '有効') GROUP BY s.file ORDER BY n DESC, s.file").all().map((x) => [x.file, Number(x.n)]),
+    基本設計: db.prepare("SELECT b.spec_no, b.doc, b.line, b.text FROM basic_design b WHERE b.status = '有効' AND NOT EXISTS(SELECT 1 FROM req_basic_link l WHERE l.bd = b.spec_no AND l.state = '有効') ORDER BY b.spec_no").all().map((x) => [x.spec_no, place(x.doc, x.line), x.text]),
+    詳細設計: db.prepare("SELECT d.spec_no, d.doc, d.line, d.text FROM detailed_design d WHERE d.status = '有効' AND NOT EXISTS(SELECT 1 FROM basic_detail_link y WHERE y.dd = d.spec_no AND y.state = '有効') ORDER BY d.spec_no").all().map((x) => [x.spec_no, place(x.doc, x.line), x.text]),
   };
-  const unlinkedTests = db.prepare("SELECT t.level, t.file, t.line, t.name FROM test_case t WHERE t.ref_no IS NULL AND NOT EXISTS(SELECT 1 FROM test_link k WHERE k.test_key = t.test_key) ORDER BY t.level, t.file, t.line").all();
+  const unlinkedTests = db.prepare("SELECT t.level, t.file, t.line, t.name FROM test_case t WHERE t.ref_no IS NULL AND NOT EXISTS(SELECT 1 FROM test_link k WHERE k.test_key = t.test_key AND k.state = '有効') ORDER BY t.level, t.file, t.line").all();
   for (const lv of ['単体', '結合', '総合']) unlinked[`${lv}テスト`] = unlinkedTests.filter((x) => x.level === lv).map((x) => ['なし', `${x.file} ${x.line} 行`, x.name]);
+  // 上流の工程が対象外の記載は、つなぐ先がないので、一覧に出さない
+  if (absent.has('基本設計')) { unlinked.詳細設計 = []; unlinked.結合テスト = []; }
+  if (absent.has('詳細設計')) { unlinked.コード = []; unlinked.単体テスト = []; }
   return { files, unlinked };
 }
 
-// 表の見出しと機能の行(印は、機能の中のどれかの要件が ✕ なら ✕、なければ ●)。client の render と同じ並びと文字にする
+// 機能の行の欄の印。✕、●、−、対象外、空の順に強い
+const groupCell = (rs, i) => {
+  const sevs = rs.map((r) => r[4][i]);
+  const sev = sevs.find(needCheck) ?? [1, 0, 6].find((s) => sevs.includes(s)) ?? 5;
+  return `<td class="m ${needCheck(sev) ? 'ng' : sev === 6 ? 'na' : 'ok'}">${markOf(sev)}</td>`;
+};
+
+// 表の見出しと機能の行。client の render と同じ並びと文字にする
 export function renderTableHtml(rows) {
   const groups = new Map();
   for (const r of rows) { if (!groups.has(r[1])) groups.set(r[1], []); groups.get(r[1]).push(r); }
   const gs = [...groups.entries()].map(([g, rs]) => [g, rs, rs.filter((r) => r[4].some(needCheck)).length]).sort((a, b) => b[2] - a[2] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   let html = `<tr><th>番号</th><th data-open="files:要件"><span>機能 / 仕様</span></th>${COLS.map((c) => `<th class="m" data-open="files:${c}"><span>${c}</span></th>`).join('')}</tr>`;
   for (const [g, rs, n] of gs) {
-    html += `<tr class="g" data-g="${esc(g)}"><td></td><td>${esc(g)} 要確認 ${n} 件</td>${COLS.map((c, i) => (rs.some((r) => needCheck(r[4][i])) ? '<td class="m ng">✕</td>' : '<td class="m ok">●</td>')).join('')}</tr>`;
+    html += `<tr class="g" data-g="${esc(g)}"><td></td><td>${esc(g)} 要確認 ${n} 件</td>${COLS.map((c, i) => groupCell(rs, i)).join('')}</tr>`;
   }
   return html;
 }
@@ -130,14 +157,15 @@ export function renderLedgerHtml(db, opts = {}) {
   const themeJs = opts.themeJs ?? fs.readFileSync(path.join(HERE, '..', 'assets', 'skill-output-theme.js'), 'utf8');
   const marks = decideMarks(db);
   const S = prepare(db);
+  const absent = absentCols(db);
   const detail = {};
   const rows = [];
   for (const q of S.reqs) {
     const sevs = marks.get(q.spec_no) ?? [4, 4, 4, 4, 4, 4];
     rows.push([q.spec_no, q.feature ?? NO_FEATURE, q.text ?? '', place(q.doc, q.line), sevs]);
-    detail[q.spec_no] = detailOf(S, q);
+    detail[q.spec_no] = detailOf(S, q, absent);
   }
-  const { files, unlinked } = filesAndUnlinked(db);
+  const { files, unlinked } = filesAndUnlinked(db, absent);
   const data = { cols: COLS, rows, files, unlinked, detail };
   const s = summarize(marks);
   // JSON の中の「<」は、script を閉じる文字の並びにならないよう、文字列「\u003c」に置き換える。行の区切りの文字 U+2028 と U+2029 も、文字列「\u2028」「\u2029」に置き換える(置き換えないと script の中で文字列が切れる)
@@ -175,10 +203,10 @@ export function verifyLedgerHtml(html) {
     total = data.rows.length;
     for (const r of data.rows) {
       const a = r[4];
-      need(Array.isArray(a) && a.length === 6 && a.every((x) => Number.isInteger(x) && x >= 0 && x <= 5), `${r[0]} の印が 6 列の 0 から 5 の整数でない`);
+      need(Array.isArray(a) && a.length === 6 && a.every((x) => Number.isInteger(x) && x >= 0 && x <= 6), `${r[0]} の印が 6 列の 0 から 6 の整数でない`);
       if (!Array.isArray(a)) continue;
       if (a.some(needCheck)) needs++;
-      a.forEach((x, i) => { if (x === 5) need(a.slice(0, i).some(needCheck), `${r[0]} の ${COLS[i]} が空なのに、左の列に ✕ がない`); });
+      a.forEach((x, i) => { if (x === 5) need(a.slice(0, i).some((y) => needCheck(y) || y === 6), `${r[0]} の ${COLS[i]} が空なのに、左の列に ✕ も対象外もない`); });
     }
     if (mm) need(Number(mm[1]) === needs && Number(mm[2]) === total, `上の 1 行の件数(${mm[1]}、${mm[2]})が、表の要確認 ${needs} 件、仕様 ${total} 件と違う`);
     // 機能の行(class が g の行)から、機能の名前と要確認の件数と、その行の 6 つの欄の印を取り出す
@@ -192,8 +220,8 @@ export function verifyLedgerHtml(html) {
       const name = g[1].replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
       const rs = byFeature.get(name);
       need(rs !== undefined && rs.filter((r) => r[4].some(needCheck)).length === Number(g[2]), `機能「${name}」の要確認の件数が、表と違う`);
-      // 機能の行の欄の印(✕ か ●)と、欄の色の種類(ng か ok)を取り出す
-      const cells = [...g[3].matchAll(/<td class="m (ng|ok)">(✕|●)<\/td>/g)].map((m) => m[2]);
+      // 機能の行の欄の印(✕、●、−、対象外、空)と、欄の色の種類(ng、ok、na)を取り出す
+      const cells = [...g[3].matchAll(/<td class="m (ng|ok|na)">(✕|●|−|対象外|)<\/td>/g)].map((m) => m[2]);
       need(cells.length === 6, `機能「${name}」の欄の印が 6 つでない`);
     }
   }

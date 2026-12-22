@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: render-ledger-html.mjs が、表の見出し 8 列と、機能の行(要確認の多い順)と、上の 1 行「要確認 <件数> 件(仕様 <件数> 件)」を HTML に直接書き、外のファイルへの参照を持たず、表の外の文が題と上の 1 行と「探す」だけで、モーダルの中身(つながった記載、承認したときの中身と今の中身、読めなかった資料の理由、上流につながらない記載)を HTML の中に持つことを確かめる
+// 目的: render-ledger-html.mjs が、表の見出し 8 列と、機能の行(要確認の多い順)と、上の 1 行「要確認 <件数> 件(仕様 <件数> 件)」を HTML に直接書き、外のファイルへの参照を持たず、表の外の文が題と上の 1 行と「探す」だけで、モーダルの中身(つながった記載、承認したときの中身と今の中身、読めなかった資料の理由、上流につながらない記載)を HTML の中に持つことを確かめる。画面で機能の行を開くと要確認が 0 件の機能でも要件の行がすべて出て、検索の語があるときは語に当たる行だけが出ることも確かめる
 // 引数: なし
 // 読むもの: ../render-ledger-html.mjs、../../assets/ledger-template.html
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 import { COLS } from '../decide-marks.mjs';
 import { renderLedgerHtml, verifyLedgerHtml } from '../render-ledger-html.mjs';
 import { fingerprint } from '../ledger-db.mjs';
@@ -33,10 +34,10 @@ try {
   const head = /<tr>(.*?)<\/tr>/s.exec(table)[1];
   assert.deepEqual([...head.matchAll(/<th[^>]*>(?:<span>)?([^<]+)/g)].map((m) => m[1]), ['番号', '機能 / 仕様', ...COLS]);
   // 受入条件 10: 機能の行は、要確認の多い順
-  const groups = [...table.matchAll(/<tr class="g"[^>]*><td><\/td><td>([^<]*)<\/td>(.*?)<\/tr>/gs)].map((m) => [m[1], [...m[2].matchAll(/<td class="m (ng|ok)">(✕|●)<\/td>/g)].map((x) => x[2])]);
+  const groups = [...table.matchAll(/<tr class="g"[^>]*><td><\/td><td>([^<]*)<\/td>(.*?)<\/tr>/gs)].map((m) => [m[1], [...m[2].matchAll(/<td class="m (ng|ok|na)">(✕|●|−|対象外|)<\/td>/g)].map((x) => x[2])]);
   assert.deepEqual(groups.map((g) => g[0]), ['貸出 要確認 8 件', '返却 要確認 1 件']);
   assert.ok(groups.every((g) => g[1].length === 6));
-  assert.deepEqual(groups[1][1], ['✕', '✕', '✕', '✕', '✕', '✕'].map((x, i) => (i === 0 || i === 5 ? '✕' : '●')).map((x, i) => x), '返却: REQ-0002 の基本設計と総合テストが ✕、REQ-0003 は ●');
+  assert.deepEqual(groups[1][1], ['✕', '−', '−', '−', '−', '✕'], '返却: REQ-0002 の基本設計と総合テストが ✕、ほかは REQ-0003 の書かないと承認済み');
   // 受入条件 7: 外のファイルへの参照がない(<script src>、<link>、<img>、@import、url()、http)
   assert.ok(!/<script[^>]*\ssrc=|<link\s|<img\s|@import|url\(|https?:\/\//.test(html), '外のファイルへの参照');
   // 受入条件 8: 表と script と style と dialog を除いた画面の文が、題と上の 1 行だけで、検索欄の「探す」を持つ
@@ -86,6 +87,36 @@ try {
   db.prepare("UPDATE requirement SET text = '要件だけ変えた文', fp = ? WHERE spec_no = 'REQ-0001'").run(fingerprint('要件だけ変えた文'));
   const drifted = renderLedgerHtml(db, { css: ':root{--so-fg:#000}', themeJs: '/* so-theme */' }).html;
   assert.ok(drifted.includes(`(上流 REQ-0001 が承認のあとに変わった。承認したときの中身: ${reqOld}。今の中身: 要件だけ変えた文)`));
+  // ない工程は「対象外」、「書かない」の承認は「−」を出し、書いた HTML の確かめに合格する
+  db.prepare("DELETE FROM source_file WHERE layer = '結合テスト'").run();
+  const na = renderLedgerHtml(db, { css: ':root{--so-fg:#000}', themeJs: '/* so-theme */' }).html;
+  assert.deepEqual(verifyLedgerHtml(na).errors, []);
+  assert.ok(na.includes('<td class="m na">対象外</td>'));
+  const naData = JSON.parse(/<script id="ledger-data" type="application\/json">(.*?)<\/script>/s.exec(na)[1]);
+  assert.deepEqual(naData.detail['REQ-0004'].結合テスト, [['REQ-0004', 'なし', 'この工程のファイルがないため、対象外']]);
+  assert.equal(naData.rows.find((x) => x[0] === 'REQ-0003')[4][0], 0);
+  // 機能の全部の欄が「書かない」の承認なら、機能の行も −
+  db.prepare("UPDATE requirement SET feature = (SELECT id FROM feature WHERE name = '返却') WHERE spec_no = 'REQ-0003'").run();
+  db.prepare("DELETE FROM requirement WHERE spec_no = 'REQ-0002'").run();
+  const only = renderLedgerHtml(db, { css: ':root{--so-fg:#000}', themeJs: '/* so-theme */' }).html;
+  assert.match(only, /返却 要確認 0 件<\/td><td class="m ok">−<\/td>/);
+  // 画面の動き: 要確認が 0 件の機能を開いても要件の行がすべて出る。検索の語があるときは、語に当たる行だけが出る
+  const els = {};
+  const on = {};
+  const el = (id) => (els[id] ??= { value: '', innerHTML: '', textContent: '', addEventListener(t, f) { on[`${id}:${t}`] = f; } });
+  const data2 = /<script id="ledger-data" type="application\/json">(.*?)<\/script>/s.exec(only)[1];
+  el('ledger-data').textContent = data2;
+  vm.runInNewContext(/<script>\s*(const DATA.*?)<\/script>/s.exec(only)[1], { document: { getElementById: el, addEventListener(t, f) { on[`document:${t}`] = f; } } });
+  const shownNos = () => [...els.main.innerHTML.matchAll(/data-open="row:([^"]+)"/g)].map((m) => m[1]);
+  const nosOf = (g) => JSON.parse(data2).rows.filter((x) => x[1] === g).map((x) => x[0]);
+  const open = (g) => on['document:click']({ target: { closest: (s) => (s === 'tr.g' ? { dataset: { g } } : null) } });
+  assert.deepEqual(shownNos(), []);
+  open('返却');
+  assert.ok(nosOf('返却').length > 0);
+  assert.deepEqual(shownNos(), nosOf('返却'));
+  els.q.value = nosOf('貸出')[0];
+  on['q:input']();
+  assert.deepEqual(shownNos(), [nosOf('貸出')[0]]);
   db.close();
   console.log('render-ledger-html.test.mjs: すべて合格');
 } finally {

@@ -1,11 +1,13 @@
 #!/usr/bin/env node
-// 目的: 対象のスキル.json の各スキルが持つ skill-data-check の写しが、正本と 1 字も違わないかをバイト比較で確かめ、違う写しを 1 行ずつ出す。スキルの置き場は、リポジトリの根からの相対の場所で読み、リポジトリをどのフォルダに置いても同じ結果にする
+// 目的: 共通ファイルの一覧の各スキルが持つ skill-data-check の写しが、正本と 1 字も違わないかをバイト比較で確かめ、違う写しを 1 行ずつ出す。スキルの置き場は、リポジトリの根からの相対の場所で読み、リポジトリをどのフォルダに置いても同じ結果にする
 // 引数: なし。環境変数 SKILL_DATA_CHECK_DIR で正本のフォルダを、環境変数 SKILL_DATA_CHECK_ROOT でリポジトリの根を替えられる
-// 読むもの: <正本のフォルダ>/対象のスキル.json と、正本と各スキルのフォルダの scripts の 4 本とそのテストと tests/ajv-skip.mjs。リポジトリの根は、正本のフォルダから上へたどって最初に見つかる、.git があるフォルダとする
+// 読むもの: agent-home の catalog/非公開/catalog.sql と、正本と各スキルのフォルダの scripts の 4 本とそのテストと tests/ajv-skip.mjs。リポジトリの根は、正本のフォルダから上へたどって最初に見つかる、.git があるフォルダとする
 // 書くもの: なし(標準出力に食い違う写しの一覧を出す)
 // 終了コード: 0 は、すべて同じ(0 本のスキルでも 0)。1 は、食い違う写しか、写しがないスキルがある。2 は、対象のスキル.json を読めないか、~ で始まるパスか絶対パスがあるか、リポジトリの根が見つからない
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
+import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -31,10 +33,25 @@ export function findRoot(dir) {
   }
 }
 
+// 一覧は、フォルダに 対象のスキル.json があればそれを使い、なければ agent-home の catalog/非公開/catalog.sql の 'skill-data-check' を使う
+function readList(dir) {
+  const local = path.join(dir, '対象のスキル.json');
+  if (fs.existsSync(local)) return JSON.parse(fs.readFileSync(local, 'utf8'));
+  // リポジトリの根の agent-home(なければ根そのもの)の catalog を読む
+  let root = dir;
+  while (!fs.existsSync(path.join(root, '.git')) && path.dirname(root) !== root) root = path.dirname(root);
+  const catalog = process.env.SHARED_FILES_CATALOG || ['agent-home', ''].map((b) => path.join(root, b, 'catalog/非公開/catalog.sql')).find((p) => fs.existsSync(p)) || local;
+  if (catalog === local) return JSON.parse(fs.readFileSync(local, 'utf8'));
+  const db = new DatabaseSync(':memory:');
+  db.exec(fs.readFileSync(catalog, 'utf8'));
+  const head = JSON.parse(db.prepare('SELECT body FROM shared_file WHERE name = ?').get('skill-data-check').body);
+  return { ...head, スキル: db.prepare('SELECT i.name, u.body FROM shared_use u JOIN item i ON i.id = u.item_id WHERE u.shared = ? ORDER BY u.seq').all('skill-data-check').map((r) => ({ 名前: r.name, ...JSON.parse(r.body) })) };
+}
+
 export function run(dir, root) {
   let list;
-  try { list = JSON.parse(fs.readFileSync(path.join(dir, '対象のスキル.json'), 'utf8')); }
-  catch (e) { return { code: 2, lines: [`読めない: ${e.message}。直し方: 正本のフォルダの 対象のスキル.json を確かめる`] }; }
+  try { list = readList(dir); }
+  catch (e) { return { code: 2, lines: [`読めない: ${e.message}。直し方: agent-home の catalog/非公開/catalog.sql を確かめる`] }; }
   if (!list || !Array.isArray(list.スキル)) {
     return { code: 2, lines: ['読めない: 対象のスキル.json に スキル の配列がない。直し方: { "スキル": [] } の形にする'] };
   }
