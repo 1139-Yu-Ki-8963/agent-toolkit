@@ -82,20 +82,22 @@ try {
     assert.ok(!r3.stderr.includes('sample-skill:'), '相対のパスの行は出さない');
   }
 
-  // agent-home の下にスキルがある根(skill-factory の形)でも、同じ相対の場所で見つかる
+  // skill-home の下にスキルがある根(skill-factory の形)でも、同じ相対の場所で見つかる
   const d = path.join(tmp, 'd');
   const dCanon = makeRepo(d, [{ 名前: 'sample-skill', 正本: SKILL }]);
-  fs.mkdirSync(path.join(d, 'agent-home'), { recursive: true });
-  copySkill(path.join(d, 'agent-home'));
-  assert.equal(runIn(dCanon).status, 0, 'agent-home の下のスキル');
+  fs.mkdirSync(path.join(d, 'skill-home'), { recursive: true });
+  put(d, 'shared-files.local.json', JSON.stringify({ bases: ['skill-home'] }));
+  copySkill(path.join(d, 'skill-home'));
+  assert.equal(runIn(dCanon).status, 0, 'skill-home の下のスキル');
 
-  // 根の agent-home のリンクが切れているときは、終了コード 1 で、リンクが切れていることを原因の候補として出す
+  // 根の skill-home のリンクが切れているときは、終了コード 1 で、リンクが切れていることを原因の候補として出す
   const g = path.join(tmp, 'g');
   const gCanon = makeRepo(g, [{ 名前: 'sample-skill', 正本: SKILL }]);
-  fs.symlinkSync(path.join(tmp, 'ない-agent-home'), path.join(g, 'agent-home'));
+  fs.symlinkSync(path.join(tmp, 'ない-skill-home'), path.join(g, 'skill-home'));
+  put(g, 'shared-files.local.json', JSON.stringify({ bases: ['skill-home'] }));
   const broken = runIn(gCanon);
   assert.equal(broken.status, 1, 'リンクが切れているとき');
-  assert.ok(broken.stdout.includes('agent-home のリンクが切れている'), broken.stdout);
+  assert.ok(broken.stdout.includes('skill-home のリンクが切れている'), broken.stdout);
 
   // 環境変数 SCREEN_MEASURE_DIR で正本のフォルダを、SCREEN_MEASURE_ROOT で根を替えられる
   const e = path.join(tmp, 'e');

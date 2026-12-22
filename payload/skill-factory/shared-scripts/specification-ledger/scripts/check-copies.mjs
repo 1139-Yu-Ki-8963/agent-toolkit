@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 共通ファイルの一覧の各スキルが持つ specification-ledger の写しが、正本と 1 字も違わないかをバイト比較で確かめ、違う写しを 1 行ずつ出す。スキルの置き場は、リポジトリの根からの相対の場所で読み、リポジトリをどのフォルダに置いても同じ結果にする
 // 引数: なし。環境変数 SPEC_LEDGER_DIR で正本のフォルダを、環境変数 SPEC_LEDGER_ROOT でリポジトリの根を替えられる
-// 読むもの: agent-home の catalog/非公開/catalog.sql と、正本と各スキルのフォルダの、scripts の 6 本(ledger-db、parse-sources、decide-marks、render-ledger-html、dump-ledger-sql、match-entries)とそのテスト 6 本と、scripts/tests/ledger-fixture.mjs と、assets/ledger-template.html の 14 ファイル(スキルの項目「写すファイル」があるときは、その一覧。「追加で写すファイル」があるときは、そのファイルも)。リポジトリの根は、正本のフォルダから上へたどって最初に見つかる、.git があるフォルダとする
+// 読むもの: 正本のフォルダの 対象のスキル.json(ないときは、リポジトリの根の shared-files.local.json が指す一覧)と、正本と各スキルのフォルダの、scripts の 6 本(ledger-db、parse-sources、decide-marks、render-ledger-html、dump-ledger-sql、match-entries)とそのテスト 6 本と、scripts/tests/ledger-fixture.mjs と、assets/ledger-template.html の 14 ファイル(スキルの項目「写すファイル」があるときは、その一覧。「追加で写すファイル」があるときは、そのファイルも)。リポジトリの根は、正本のフォルダから上へたどって最初に見つかる、.git があるフォルダとする
 // 書くもの: なし(標準出力に食い違う写しの一覧を出す)
 // 終了コード: 0 は、すべて同じ(0 本のスキルでも 0)。1 は、食い違う写しか、写しがないスキルがある。2 は、対象のスキル.json を読めないか、~ で始まるパスか絶対パスがあるか、リポジトリの根が見つからない
 import fs from 'node:fs';
@@ -13,8 +13,11 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const NAMES = ['ledger-db', 'parse-sources', 'decide-marks', 'render-ledger-html', 'dump-ledger-sql', 'match-entries'];
 export const DEFAULT_FILES = [...NAMES.flatMap((n) => [`scripts/${n}.mjs`, `scripts/tests/${n}.test.mjs`]), 'scripts/tests/ledger-fixture.mjs', 'assets/ledger-template.html'];
-// リポジトリの根の下で、スキルを探す場所。agent-home は、skill-factory の根にある、スキルの置き場へのリンク
-const BASES = ['', 'agent-home'];
+// この PC だけの設定。リポジトリの根の shared-files.local.json に、一覧のファイル(catalog)と、根のほかにスキルを探すフォルダ(bases)を、根からの相対の場所で書く。ファイルがなければ、根の下だけを探す
+function readSetting(root) {
+  const file = path.join(root, 'shared-files.local.json');
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+}
 
 // ~ で始まるパスと、絶対パス(/ で始まるものと、ドライブ名で始まるもの)
 export function isAbsoluteOrHome(p) {
@@ -33,15 +36,15 @@ export function findRoot(dir) {
   }
 }
 
-// 一覧は、フォルダに 対象のスキル.json があればそれを使い、なければ agent-home の catalog/非公開/catalog.sql の 'specification-ledger' を使う
+// 一覧は、フォルダに 対象のスキル.json があればそれを使い、なければ設定の catalog が指すファイルの 'specification-ledger' を使う
 function readList(dir) {
   const local = path.join(dir, '対象のスキル.json');
   if (fs.existsSync(local)) return JSON.parse(fs.readFileSync(local, 'utf8'));
-  // リポジトリの根の agent-home(なければ根そのもの)の catalog を読む
   let root = dir;
   while (!fs.existsSync(path.join(root, '.git')) && path.dirname(root) !== root) root = path.dirname(root);
-  const catalog = process.env.SHARED_FILES_CATALOG || ['agent-home', ''].map((b) => path.join(root, b, 'catalog/非公開/catalog.sql')).find((p) => fs.existsSync(p)) || local;
-  if (catalog === local) return JSON.parse(fs.readFileSync(local, 'utf8'));
+  const set = readSetting(root).catalog;
+  const catalog = process.env.SHARED_FILES_CATALOG || (set && path.join(root, set));
+  if (!catalog || !fs.existsSync(catalog)) return JSON.parse(fs.readFileSync(local, 'utf8'));
   const db = new DatabaseSync(':memory:');
   db.exec(fs.readFileSync(catalog, 'utf8'));
   const head = JSON.parse(db.prepare('SELECT body FROM shared_file WHERE name = ?').get('specification-ledger').body);
@@ -51,7 +54,7 @@ function readList(dir) {
 export function run(dir, root) {
   let list;
   try { list = readList(dir); }
-  catch (e) { return { code: 2, lines: [`読めない: ${e.message}。直し方: agent-home の catalog/非公開/catalog.sql を確かめる`] }; }
+  catch (e) { return { code: 2, lines: [`読めない: ${e.message}。直し方: 正本のフォルダの 対象のスキル.json か、リポジトリの根の shared-files.local.json が指す一覧を確かめる`] }; }
   if (!list || !Array.isArray(list.スキル)) {
     return { code: 2, lines: ['読めない: 対象のスキル.json に スキル の配列がない。直し方: { "スキル": [] } の形にする'] };
   }
@@ -67,14 +70,14 @@ export function run(dir, root) {
   if (!repoRoot) {
     return { code: 2, lines: ['リポジトリの根が見つからない: 正本のフォルダの上に .git があるフォルダがない。直し方: 環境変数 SPEC_LEDGER_ROOT に、リポジトリの根のフォルダを指定する'] };
   }
+  const bases = readSetting(repoRoot).bases ?? [];
   const lines = [];
   for (const e of list.スキル) {
     const files = [...(Array.isArray(e.写すファイル) ? e.写すファイル : DEFAULT_FILES), ...(Array.isArray(e.追加で写すファイル) ? e.追加で写すファイル : [])];
-    const found = BASES.map((b) => path.join(repoRoot, b, e.正本)).find((p) => fs.existsSync(p) && fs.statSync(p).isDirectory());
+    const found = ['', ...bases].map((b) => path.join(repoRoot, b, e.正本)).find((p) => fs.existsSync(p) && fs.statSync(p).isDirectory());
     if (!found) {
-      const link = path.join(repoRoot, 'agent-home');
-      const broken = fs.lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink() && !fs.existsSync(link);
-      lines.push(`${e.名前}: スキルのフォルダ ${e.正本} が、リポジトリの根 ${repoRoot} の下にない(写しがない)` + (broken ? `。原因の候補: 根の agent-home のリンクが切れている(リンク先 ${fs.readlinkSync(link)} がこの PC にない)。直し方: この PC の agent-home のフォルダを指すリンクに作り直す` : ''));
+      const broken = bases.map((b) => path.join(repoRoot, b)).find((l) => fs.lstatSync(l, { throwIfNoEntry: false })?.isSymbolicLink() && !fs.existsSync(l));
+      lines.push(`${e.名前}: スキルのフォルダ ${e.正本} が、リポジトリの根 ${repoRoot} の下にない(写しがない)` + (broken ? `。原因の候補: 根の ${path.basename(broken)} のリンクが切れている(リンク先 ${fs.readlinkSync(broken)} がこの PC にない)。直し方: この PC のスキルの置き場を指すリンクに作り直す` : ''));
       continue;
     }
     for (const rel of files) {
