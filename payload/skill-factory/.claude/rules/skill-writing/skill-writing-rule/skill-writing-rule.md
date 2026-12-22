@@ -82,7 +82,7 @@ paths:
 | 前提ツール | スキルが実行するコマンドのうち、OS に標準で入っておらず、別に入れるもの |
 | 前提 | 前提ツールのうち、node、npm、git |
 | スキルごとのツール | 前提ツールのうち、前提を除くもの |
-| 正本のフォルダ | スキルの正本の置き場。`agent-home/payload/skills/.claude/skills/` と `agent-home/skills/` の下のスキルのフォルダ |
+| 正本のフォルダ | スキルの正本の置き場。`<正本のリポジトリ>/payload/skills/.claude/skills/` と `<正本のリポジトリ>/skills/` の下のスキルのフォルダ。`<正本のリポジトリ>` は、skill-factory の根の設定ファイル `shared-files.local.json` の `bases` の値の名前のフォルダ |
 | 作業のフォルダ | skill-factory の `output/<開始日時>/` のフォルダ。スキルを作る段階のスキルが成果物を置く。雛形の全スキル共通の決まりの語「作業フォルダ」(依頼の文で指定されたフォルダ)とは別のもの |
 | ツールのフォルダ | スキルごとのツールの置き場。`SKILL.md` があるフォルダ(シンボリックリンクのときは、そのリンク先のフォルダ)の直下の `.tools/` |
 | セッションの環境の情報 | AI の実行環境が会話の開始時に示す情報。Platform(`darwin`、`linux`、`win32`)を持つ |
@@ -409,7 +409,7 @@ Anthropic の Agent Skills の文書が定める、どのスキルも満たす�
 - 採用した理由(`assets/手順の進め方/` と `assets/guide/構成.md`): 2026-12-11 に、ユーザーは、規則「SKILL.md の目的の文、手順、使い方の例の中身」の採用した理由(例の置き場)の指摘と発言のあとに、スクリプトを実行して終了コードで次へ進むだけの step を手順の進め方のスクリプトに移す案と、人向けにだけ使う表を guide.html の元のデータに移す案を採った。実行者は、`SKILL.md` を読むたびに、実行者が使わない表と step を読まずに済む。
 - 採用しなかった理由(`assets/手順の進め方/` と `assets/guide/構成.md`): 「人向けの表と、スクリプトを実行するだけの step を `SKILL.md` に残す」形では、setting-up-e2e-testing の `SKILL.md` のように、実行者が使わない行を毎回読み込む。「`references/` に置く」形では、規則「リファレンスに外に出してよい理由」の、実行者が step で読むリファレンスの決まりと食い違う。
 - 採用した理由(手順の進め方の語): 2026-12-17 に、ユーザーは、旧名の語が人に意味が伝わらないとして、規約の語ごと「手順の進め方」に言い換えるよう指示した。
-- 追従させた成果物(手順の進め方の語の言い換え): skill-factory の checking-skill-with-template、designing-skill-phases、designing-skill-test-cases、designing-skill-test-scenarios、drafting-skill-with-template、fixing-skill、fixing-test-plan、generating-skill-guide、publishing-skills-to-public-repo、revising-skill-writing-rule、testing-skill-with-template と、agent-home の payload/skills の automating-e2e-test-execution、checking-ui-against-design-md、fixing-ui-against-design-md、generating-design-decision-record、generating-design-md-and-system-html、running-skill-verification、setting-up-e2e-test-data、setting-up-e2e-test-harness、testing-ui-with-worst-case-data。追従の作業は、スキルのファイルの語とフォルダの名前の置き換えと、guide.html のスキル generating-skill-guide による作り直しである。
+- 追従させた成果物(手順の進め方の語の言い換え): skill-factory の checking-skill-with-template、designing-skill-phases、designing-skill-test-cases、designing-skill-test-scenarios、drafting-skill-with-template、fixing-skill、fixing-test-plan、generating-skill-guide、publishing-skills-to-public-repo、revising-skill-writing-rule、testing-skill-with-template と、正本のリポジトリの payload/skills の automating-e2e-test-execution、checking-ui-against-design-md、fixing-ui-against-design-md、generating-design-decision-record、generating-design-md-and-system-html、running-skill-verification、setting-up-e2e-test-data、setting-up-e2e-test-harness、testing-ui-with-worst-case-data。追従の作業は、スキルのファイルの語とフォルダの名前の置き換えと、guide.html のスキル generating-skill-guide による作り直しである。
 - 直下の `tests/` は、スキル designing-skill-test-cases、designing-skill-test-scenarios、testing-skill-with-template が書くテスト計画書と判定の記録の置き場とする。直下の `tests/`、`構成の案.md`、`依頼の一覧.md` は、正本のフォルダに移すファイルに入らない。
 - 採用した理由(テストの見本のフォルダ): 2026-12-10 に、ユーザーは、テストの見本のファイルの扱いを規約集で決めるよう指摘した。テストが入力に使うアプリのコードのような見本は、スクリプトの頭の説明を持たない形のまま置くほうが、見本として使える。
 - 採用しなかった理由(テストの見本のフォルダ): 「テストの見本のフォルダを許さない」案では、テストが入力の見本をテストの中の文字列で持ち、見本の形のファイルを読む処理を確かめられない。
@@ -615,12 +615,12 @@ Anthropic の Agent Skills の文書が定める、どのスキルも満たす�
 - `SKILL.md`、リファレンス、スクリプトは、次の 7 種類を持たない。
   - ユーザーのホームのフォルダから始まる絶対パス
   - スキルを書いた人のユーザー名(照合する環境の環境変数 `USER` の値)
-  - スキルを書いた人の作業用のリポジトリの名前(語 `agent-home`)
+  - スキルを書いた人の作業用のリポジトリの名前(語は、skill-factory の根の設定ファイル `shared-files.local.json` の `bases` の値)
   - ホームを表す記号(チルダ)とスラッシュで始まるパス
   - メールアドレスの形の語(英数字と点の並びの間にアットマークがあり、アットマークの後ろに英字を含む語)。逆斜線の直後から始まる並び(スクリプトの文字列の `\n@media` のようなエスケープ)は、この語に入れない。
   - 行末の CR(復帰の文字)
   - 電話番号
-- 採用した理由: 7 種類のうち電話番号を除く 6 種類は、スキル publishing-skills-to-public-repo(skill-factory の `.claude/skills/publishing-skills-to-public-repo/SKILL.md`)の step 4-1「混入を探す」が公開の前に探す 6 種類と同じとし、書くときの照合と公開の前の照合の合否を揃える。step 4-1 は、ユーザー名を環境変数 `USER` の値で探し、作業用のリポジトリの名前を語 `agent-home` で探す。
+- 採用した理由: 7 種類のうち電話番号を除く 6 種類は、スキル publishing-skills-to-public-repo(skill-factory の `.claude/skills/publishing-skills-to-public-repo/SKILL.md`)の step 4-1「混入を探す」が公開の前に探す 6 種類と同じとし、書くときの照合と公開の前の照合の合否を揃える。step 4-1 は、ユーザー名を環境変数 `USER` の値で探し、作業用のリポジトリの名前をskill-factory の根の設定ファイル `shared-files.local.json` の `bases` の値の語で探す。
 - 採用しなかった理由: 「公開の前の照合だけで探す」案では、書くときに違反が見つからない。
 
 ### 規則11-3:スキルのファイルに書く見えない文字
