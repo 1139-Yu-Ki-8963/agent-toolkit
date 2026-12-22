@@ -620,7 +620,7 @@ Anthropic の Agent Skills の文書が定める、どのスキルも満たす�
   - メールアドレスの形の語(英数字と点の並びの間にアットマークがあり、アットマークの後ろに英字を含む語)。逆斜線の直後から始まる並び(スクリプトの文字列の `\n@media` のようなエスケープ)は、この語に入れない。
   - 行末の CR(復帰の文字)
   - 電話番号
-- 採用した理由: 7 種類のうち電話番号を除く 6 種類は、スキル publishing-skills-to-public-repo(skill-factory の `.claude/skills/publishing-skills-to-public-repo/SKILL.md`)の step 4-1「混入を探す」が公開の前に探す 6 種類と同じとし、書くときの照合と公開の前の照合の合否を揃える。step 4-1 は、ユーザー名を環境変数 `USER` の値で探し、作業用のリポジトリの名前をskill-factory の根の設定ファイル `shared-files.local.json` の `bases` の値の語で探す。
+- 採用した理由: 7 種類のうち電話番号を除く 6 種類は、スキル publishing-skills-to-public-repo(skill-factory の `.claude/skills/publishing-skills-to-public-repo/SKILL.md`)の step 4-1「混入を探す」が公開の前に探す 6 種類と同じとし、書くときの照合と公開の前の照合の合否を揃える。step 4-1 は、ユーザー名を環境変数 `USER` の値で探し、作業用のリポジトリの名前を、skill-factory の根の設定ファイル `shared-files.local.json` の `bases` の値の語で探す。
 - 採用しなかった理由: 「公開の前の照合だけで探す」案では、書くときに違反が見つからない。
 
 ### 規則11-3:スキルのファイルに書く見えない文字
