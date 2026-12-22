@@ -9,12 +9,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { AJV_SKIP } from './ajv-skip.mjs';
+import test from 'node:test';
 import { checkShape } from '../shape-guard.mjs';
 
-if (AJV_SKIP) {
-  console.log(`shape-guard.test.mjs: 飛ばした(${AJV_SKIP})`);
-  process.exit(0);
-}
+// Ajv を使う処理を通るので、.tools/ に Ajv 一式がそろわないときは飛ばす
+test('shape-guard', { skip: AJV_SKIP }, async () => {
 // このテスト専用の一時フォルダを TMPDIR にして、並列に流れるほかのテストが作る一時のファイルを数えない
 const own = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'shape-guard-test-'));
 process.env.TMPDIR = own;
@@ -25,7 +24,7 @@ const result = {
   level: 'error',
   message: { text: 'REQ-0001 につながる基本設計がない' },
   locations: [{ physicalLocation: { artifactLocation: { uri: 'docs/要件/貸出.md' }, region: { startLine: 7, snippet: { text: '会員は本を借りられる' } } } }],
-  partialFingerprints: { 'fileQuote/v1': '0123456789abcdef', 'fileQuoteTarget/v1': 'fedcba9876543210' },
+  partialFingerprints: { 'fileQuote/v1': 'fileQuote/v1:0123456789abcdef0123456789abcdef', 'fileQuoteTarget/v1': 'fedcba9876543210' },
   baselineState: 'new',
   properties: { 番号: 'F001' },
 };
@@ -33,7 +32,8 @@ const sarif = (results) => ({ version: '2.1.0', runs: [{ tool: { driver: { name:
 const withResult = (patch) => sarif([{ ...result, ...patch }]);
 assert.deepEqual(checkShape('検査の指摘', sarif([])), [], '抜けとずれが 0 件でも合う');
 assert.deepEqual(checkShape('検査の指摘', sarif([result])), []);
-assert.deepEqual(checkShape('検査の指摘', sarif([{ ...result, locations: [], baselineState: 'absent', properties: undefined }])), [], '場所と番号を持たない absent の結果も合う');
+assert.deepEqual(checkShape('検査の指摘', sarif([{ ...result, locations: [], baselineState: 'absent' }])), [], '場所を持たない absent の結果も合う');
+assert.match(checkShape('検査の指摘', sarif([{ ...result, properties: undefined }])).join(), /properties: 必須の欄がない/);
 assert.match(checkShape('検査の指摘', { ...sarif([]), version: '2.0.0' }).join(), /\/version: /);
 assert.match(checkShape('検査の指摘', { version: '2.1.0' }).join(), /runs: 必須の欄がない/);
 assert.match(checkShape('検査の指摘', null).join(), /値の型が object でない/);
@@ -54,3 +54,4 @@ assert.equal(after, before, '一時のファイルを残さない');
 assert.throws(() => checkShape('ない形', sarif([])), /ENOENT|形の確かめを行えない/);
 fs.rmSync(own, { recursive: true, force: true });
 console.log('shape-guard.test.mjs: すべて合格');
+});

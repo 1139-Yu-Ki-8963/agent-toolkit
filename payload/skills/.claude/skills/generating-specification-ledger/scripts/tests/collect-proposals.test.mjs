@@ -10,13 +10,11 @@ import path from 'node:path';
 import { contentHash, openLedger } from '../ledger-db.mjs';
 import { prepare, runScript } from './pipeline-helper.mjs';
 import { AJV_SKIP } from './ajv-skip.mjs';
+import test from 'node:test';
 import { put, tmpDir } from './ledger-fixture.mjs';
 
-// 形の確かめは Ajv を使うので、.tools/ に Ajv 一式がそろわないときは、理由を出して飛ばす
-if (AJV_SKIP) {
-  console.log(`collect-proposals.test.mjs: 飛ばした(${AJV_SKIP})`);
-  process.exit(0);
-}
+// Ajv を使う処理を通るので、.tools/ に Ajv 一式がそろわないときは飛ばす
+test('collect-proposals', { skip: AJV_SKIP }, async () => {
 const tmp = tmpDir('collect-proposals-');
 try {
   const root = path.join(tmp, 'p');
@@ -87,3 +85,4 @@ try {
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
+});

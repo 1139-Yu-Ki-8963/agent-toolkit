@@ -10,7 +10,10 @@ import path from 'node:path';
 import { openLedger } from '../ledger-db.mjs';
 import { approveLink, buildBaseline, reconcile, writeCleanProject } from './pipeline-helper.mjs';
 import { tmpDir } from './ledger-fixture.mjs';
+import { test } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 
+test('changed-content-drift の確かめ', { skip: AJV_SKIP }, async () => {
 const tmp = tmpDir('changed-content-drift-');
 const edit = (root, rel, from, to) => {
   const f = path.join(root, rel);
@@ -90,3 +93,4 @@ try {
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
+});

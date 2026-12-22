@@ -56,7 +56,7 @@ try {
   for (const [name, ...args] of steps) {
     const r = name === 'answer-all' ? answerAll(args[0]) : run(name, ...args);
     if (r.status !== 0) {
-      console.error(`見本を作る途中の ${name} が終了コード ${r.status} で終わった: ${(r.stderr || r.stdout).split('\n')[0]}`);
+      console.error(`見本を作る途中の ${name} が終了コード ${r.status} で終わった: ${(r.stderr || r.stdout).split('\n')[0]}。直し方: 表示された理由を直してから、もう一度実行する`);
       process.exit(name === 'check-written-ledger.mjs' ? 1 : 2);
     }
   }

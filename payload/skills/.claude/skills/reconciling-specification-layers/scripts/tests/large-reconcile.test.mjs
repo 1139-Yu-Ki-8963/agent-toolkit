@@ -11,13 +11,11 @@ import { openLedger } from '../ledger-db.mjs';
 import { TARGET, makeLargeFixture } from './make-large-fixture.mjs';
 import { buildBaseline, inputArgs, runScript } from './pipeline-helper.mjs';
 import { tmpDir } from './ledger-fixture.mjs';
+import test from 'node:test';
 import { AJV_SKIP } from './ajv-skip.mjs';
 
-// 書いた検査の指摘の形の確かめは Ajv を使うので、.tools/ に Ajv 一式がそろわないときは、理由を出して飛ばす
-if (AJV_SKIP) {
-  console.log(`large-reconcile.test.mjs: 飛ばした(${AJV_SKIP})`);
-  process.exit(0);
-}
+// Ajv を使う処理を通るので、.tools/ に Ajv 一式がそろわないときは飛ばす
+test('large-reconcile', { skip: AJV_SKIP }, async () => {
 // 読み直しからクエリと HTML の作成までの上限の時間(要件定義書の章 4 の「かけてよい時間」)
 const LIMIT_MS = 5 * 60 * 1000;
 const tmp = tmpDir('large-reconcile-');
@@ -47,7 +45,7 @@ try {
   const flow = () => {
     const t0 = Date.now();
     const outs = {};
-    for (const [name, args] of [['check-inputs.mjs', [spec, ...inputArgs(root)]], ['read-current-entries.mjs', [spec, ...inputArgs(root)]], ['check-layers.mjs', [spec]], ['write-results.mjs', [spec, '--overwrite']], ['check-outputs.mjs', [spec]]]) {
+    for (const [name, args] of [['check-inputs.mjs', [spec, ...inputArgs(root)]], ['read-current-entries.mjs', [spec, ...inputArgs(root), '--overwrite']], ['check-layers.mjs', [spec]], ['write-results.mjs', [spec, '--overwrite']], ['check-outputs.mjs', [spec, ...inputArgs(root)]]]) {
       const r = runScript(name, args);
       assert.ok([0, 3].includes(r.status), `${name}: ${r.stderr}`);
       outs[name] = r.stdout;
@@ -87,3 +85,4 @@ try {
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
+});

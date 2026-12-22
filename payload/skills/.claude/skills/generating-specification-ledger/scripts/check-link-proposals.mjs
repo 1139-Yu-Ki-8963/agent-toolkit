@@ -3,7 +3,7 @@
 // 引数: "<一時フォルダのパス>" <組の番号> か、"<一時フォルダのパス>" --show <組の番号>
 // 読むもの: <一時フォルダのパス>/spec.db の proposal_group、仕様の表、run、<一時フォルダのパス>/つながりの案/<組の番号>.json(--show のときは読まない)
 // 書くもの: 標準出力に「<組の番号>.json: 合う」の 1 行(--show のときは、組の記載の JSON)。外れたときは、標準エラーに「理由: 」(直す箇所の一覧)と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は合う(--show は組の記載を出した)。1 は外れる箇所があるか、JSON として読めない。3 は欄「決まらない問い」が答え「決まらない」を持つ。2 は引数の誤りか、組の番号がないか、確かめる案のファイルがない
+// 終了コード: 0 は合う(--show は組の記載を出した)。1 は外れる箇所があるか、JSON として読めない。2 は引数の誤りか、組の番号がないか、確かめる案のファイルがないか、欄「決まらない問い」が答え「決まらない」を持つ
 import fs from 'node:fs';
 import path from 'node:path';
 import { DEFAULT_READING, LedgerError, guard, isMain, openWork } from './ledger-db.mjs';
@@ -135,8 +135,8 @@ function main() {
   let data;
   try { data = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { throw new LedgerError(1, `${file} を JSON として読めない(${String(e.message).split('\n')[0]})`, '案を JSON の形で書き直してから、もう一度実行する'); }
   const errors = verifyProposals(data, group);
-  // 結果に「決まらない」があるときは、直して確かめ直す対象でなく、その手順で中止する(終了コード 3)
-  if (errors.some((e) => e.includes('「決まらない」'))) throw new LedgerError(3, `${file} が「決まらない」を持つ(${errors.join('、')})`, '組を分けるか、依頼の範囲を狭めてから、もう一度実行する');
+  // 結果に「決まらない」があるときは、直して確かめ直す対象でなく、その手順で中止する(終了コード 2)
+  if (errors.some((e) => e.includes('「決まらない」'))) throw new LedgerError(2, `${file} が「決まらない」を持つ(${errors.join('、')})`, '組を分けるか、依頼の範囲を狭めてから、もう一度実行する');
   if (errors.length > 0) throw new LedgerError(1, `${file} が組の記載と合わない(${errors.join('、')})`, '外れた箇所を直せるときは、案を直してから、もう一度実行する。「決まらない」の値は、組を分けるか依頼の範囲を狭めてから、もう一度実行する');
   console.log(`${no}.json: 合う`);
 }

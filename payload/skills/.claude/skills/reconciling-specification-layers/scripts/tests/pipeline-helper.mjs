@@ -61,10 +61,10 @@ export function reconcile(root, specDir, { overwrite = true, env = {} } = {}) {
   const out = {};
   const steps = [
     ['check-inputs.mjs', [specDir, ...inputArgs(root)]],
-    ['read-current-entries.mjs', [specDir, ...inputArgs(root)]],
+    ['read-current-entries.mjs', [specDir, ...inputArgs(root), '--overwrite']],
     ['check-layers.mjs', [specDir]],
     ['write-results.mjs', [specDir, ...(overwrite ? ['--overwrite'] : [])]],
-    ['check-outputs.mjs', [specDir]],
+    ['check-outputs.mjs', [specDir, ...inputArgs(root)]],
   ];
   for (const [name, args] of steps) {
     const r = runScript(name, args, env);

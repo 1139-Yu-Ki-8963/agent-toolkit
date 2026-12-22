@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: apply-answers.mjs が、人の答え(ユーザー確認の選択肢、番号付きの一覧の答え、組ごとの答え)を、承認は approval の表に追記だけで残し(承認した中身のハッシュを持つ)、承認したつながりは両端の指紋と approval_id を添えてつながりの表に書き、却下は残して聞き直さず、「今は決めない」は pending に残して今の回で聞き直さず、「同じ仕様」と承認した記載は前の番号を引き継ぎ、読めない答えの候補だけを残して終了コード 3 で終わることを確かめる
+// 目的: apply-answers.mjs が、人の答え(ユーザー確認の選択肢、番号付きの一覧の答え、組ごとの答え)を、承認は approval の表に追記だけで残し(承認した中身のハッシュを持つ)、承認したつながりは両端の指紋と approval_id を添えてつながりの表に書き、却下は残して聞き直さず、「今は決めない」は pending に残して今の回で聞き直さず、「同じ仕様」と承認した記載は前の番号を引き継ぎ、読めない答えの候補だけを残して、その番号を標準出力に出すことを確かめる
 // 引数: なし
 // 読むもの: ../apply-answers.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -13,13 +13,11 @@ import { decideMarks } from '../decide-marks.mjs';
 import { insertUnansweredPending } from '../find-unanswered-items.mjs';
 import { inputArgs, prepare, runScript } from './pipeline-helper.mjs';
 import { AJV_SKIP } from './ajv-skip.mjs';
+import test from 'node:test';
 import { addParsedSources, put, tmpDir } from './ledger-fixture.mjs';
 
-// 形の確かめは Ajv を使うので、.tools/ に Ajv 一式がそろわないときは、理由を出して飛ばす
-if (AJV_SKIP) {
-  console.log(`apply-answers.test.mjs: 飛ばした(${AJV_SKIP})`);
-  process.exit(0);
-}
+// Ajv を使う処理を通るので、.tools/ に Ajv 一式がそろわないときは飛ばす
+test('apply-answers', { skip: AJV_SKIP }, async () => {
 // 案に入らなかった記載の候補(decide-ask-mode.mjs が足す)を、「今は決めない」の答えを出した扱いにして、確かめたい候補だけを聞く
 const deferUnanswered = (w) => { const d = openLedger(path.join(w, 'spec.db')); insertUnansweredPending(d); d.prepare(`UPDATE pending SET detail = '{"deferred":true}' WHERE detail LIKE '%"組":null%'`).run(); d.close(); };
 const tmp = tmpDir('apply-answers-');
@@ -52,9 +50,9 @@ try {
   const ask = JSON.parse(ok(runScript('decide-ask-mode.mjs', [work])).stdout);
   assert.equal(ask.聞き方, 'ユーザー確認');
   assert.deepEqual(ask.候補.map((c) => c.種類), ['つながりの案', '下流なしの案', '下流なしの案', '上流なしの案']);
-  // 答えがない候補は、読めない候補として終了コード 3
+  // 答えがない候補は、読めない候補として終了コード 0
   const none = runScript('apply-answers.mjs', [work]);
-  assert.equal(none.status, 3);
+  assert.equal(none.status, 0);
   assert.deepEqual(JSON.parse(none.stdout).読めない候補の番号, [1, 2, 3, 4]);
   answer(work, '候補1', '承認する');
   answer(work, '候補2', '却下する');
@@ -113,7 +111,7 @@ try {
   const w5b = synth('w5b', 5);
   answer(w5b, '全件', 'よく分かりません');
   const un = runScript('apply-answers.mjs', [w5b]);
-  assert.equal(un.status, 3);
+  assert.equal(un.status, 0);
   assert.equal(q(w5b, 'SELECT COUNT(*) AS n FROM approval')[0].n, 0, '読めない答えは、何も反映しない');
   const w11 = synth('w11', 11);
   const made = ok(runScript('make-answer-html.mjs', [w11]));
@@ -121,7 +119,7 @@ try {
   assert.ok(made.stdout.startsWith('**承認の候補を組に分けました**'));
   answer(w11, '組1', '承認 1-10');
   const part = runScript('apply-answers.mjs', [w11]);
-  assert.equal(part.status, 3);
+  assert.equal(part.status, 0);
   assert.deepEqual(JSON.parse(part.stdout).読めない候補の番号, [11], '答えのない組 2 の候補だけが、読めない');
   assert.equal(q(w11, "SELECT COUNT(*) AS n FROM no_downstream WHERE layer = '基本設計'")[0].n, 10, '読める組の答えは反映する');
   // 読めない候補を聞き直す step 6-1 は、残りの候補だけを集める
@@ -129,7 +127,7 @@ try {
   answer(w11, '全件', '却下 1');
   assert.equal(JSON.parse(ok(runScript('decide-ask-mode.mjs', [w11])).stdout).聞き方, 'ユーザー確認');
   answer(w11, '候補1', 'はい');
-  assert.equal(runScript('apply-answers.mjs', [w11]).status, 3, '選択肢の名前でない答えは、読めない');
+  assert.equal(runScript('apply-answers.mjs', [w11]).status, 0, '選択肢の名前でない答えは、読めない');
   answer(w11, '候補1', '却下する');
   assert.equal(JSON.parse(ok(runScript('apply-answers.mjs', [w11])).stdout).却下した件数, 1);
 
@@ -229,3 +227,4 @@ try {
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
+});

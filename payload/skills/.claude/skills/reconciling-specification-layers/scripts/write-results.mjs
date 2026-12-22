@@ -12,6 +12,7 @@ import { renderLedgerHtml } from './render-ledger-html.mjs';
 import { RULES, evaluate, previousFindings, runJson } from './check-layers.mjs';
 import { dropCurrentView } from './read-current-entries.mjs';
 import { openSpecDb } from './check-inputs.mjs';
+import { fileQuote } from './fingerprint.mjs';
 
 export const TOOL_NAME = 'reconciling-specification-layers';
 // 指摘 1 件を SARIF の結果 1 件にする
@@ -22,24 +23,34 @@ const toResult = (f, state) => ({
   locations: f.file ? [{ physicalLocation: { artifactLocation: { uri: f.file }, region: f.line ? { startLine: f.line, ...(f.quote ? { snippet: { text: f.quote } } : {}) } : undefined } }] : [],
   partialFingerprints: { 'fileQuote/v1': f.fp, 'fileQuoteTarget/v1': f.fpTarget },
   baselineState: state,
-  // 人が読む通し番号 F001 から。番号を持たない古い回の記録の absent の結果は、番号の欄を持たない
-  ...(f.番号 ? { properties: { 番号: f.番号 } } : {}),
+  // 人が読む通し番号 F001 から
+  properties: { 番号: f.番号 },
 });
+// 前の版が 16 桁の 16 進で書いた引用の指紋は、今の作り方で作り直す(引用が同じ指摘を updated にせず、absent の結果を形のファイルに合わせる)
+// 前の版の記録のコードの引用は、工程の名前を先頭に持つので、名前を外してから作り直す
+const currentForm = (old) => {
+  if (!/^[0-9a-f]{16}$/.test(old.fp ?? '')) return old;
+  const code = old.rule === 'spec-drift' && !/\.(md|markdown|txt)$/i.test(old.file ?? '');
+  const quote = code ? String(old.quote ?? '').replace(/^(関数|単体テスト|結合テスト|総合テスト) /, '') : old.quote;
+  return { ...old, quote, fp: fileQuote(old.file, quote) };
+};
 // 検査の指摘(SARIF 2.1.0)を組み立てる。prev は、前の回の指摘の記録(キーは fpTarget。なければ null)。
 // 前の回と比べた状態は、前の回にない指摘が new、前の回に fpTarget があり引用の指紋 fp が違う指摘が updated、両方同じ指摘が unchanged、
 // 前の回にあり今の回にない指摘が absent(前の回の記録の中身で、results の最後に足す)
 export function buildSarif(findings, prev) {
   const results = findings.map((f) => {
     const old = prev === null ? undefined : prev.get(f.fpTarget);
-    const state = prev === null || !prev.has(f.fpTarget) ? 'new' : old && old.fp !== f.fp ? 'updated' : 'unchanged';
+    const state = prev === null || !prev.has(f.fpTarget) ? 'new' : old && currentForm(old).fp !== f.fp ? 'updated' : 'unchanged';
     return toResult(f, state);
   });
   if (prev !== null) {
     const now = new Set(findings.map((f) => f.fpTarget));
+    // 番号を持たない古い回の記録の absent の結果には、今ある番号の最大の次から振る
+    let max = Math.max(0, ...[...findings, ...prev.values()].map((x) => Number(/^F([0-9]+)$/.exec(x?.番号 ?? '')?.[1] ?? 0)));
     // 今の回にない指摘のうち、中身を持つ記録だけを結果にする(指紋だけを持つ古い回の指摘は、規則と引用が分からないので足せない)
     // 同じ spec.db なら同じ並びの SARIF になるように、absent の結果を fpTarget の文字の順に並べる(Map の並びは記録を読んだ順で、回ごとに変わり得る)
     for (const [target, old] of [...prev.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
-      if (!now.has(target) && old) results.push(toResult({ ...old, fpTarget: target }, 'absent'));
+      if (!now.has(target) && old) results.push(toResult({ ...currentForm(old), 番号: old.番号 ?? `F${String(++max).padStart(3, '0')}`, fpTarget: target }, 'absent'));
     }
   }
   const rules = Object.entries(RULES).map(([id, r]) => ({ id, name: id, shortDescription: { text: r.text }, properties: { 種類: r.kind } }));

@@ -12,15 +12,13 @@ import { spawnSync } from 'node:child_process';
 import { verifyProposals } from '../check-link-proposals.mjs';
 import { AJV_SKIP } from './ajv-skip.mjs';
 import { inputArgs, prepare, runScript } from './pipeline-helper.mjs';
+import test from 'node:test';
 import { put, tmpDir } from './ledger-fixture.mjs';
 
+// Ajv を使う処理を通るので、.tools/ に Ajv 一式がそろわないときは飛ばす
+test('check-link-proposals', { skip: AJV_SKIP }, async () => {
 const SKILL = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const runNode = (name, args) => spawnSync(process.execPath, [path.join(SKILL, 'scripts', name), ...args], { encoding: 'utf8' });
-// 形の確かめは Ajv を使うので、.tools/ に Ajv 一式がそろわないときは、理由を出して飛ばす
-if (AJV_SKIP) {
-  console.log(`check-link-proposals.test.mjs: 飛ばした(${AJV_SKIP})`);
-  process.exit(0);
-}
 const tmp = tmpDir('check-link-proposals-');
 try {
   // 純粋な確かめ
@@ -39,7 +37,7 @@ try {
   assert.match(errs((d) => { d.組の番号 = 4; }), /組の番号/);
   assert.match(errs((d) => { d.つながりの案.push({ ...d.つながりの案[0] }); }), /重なる/);
   assert.match(errs((d) => { d.案なしの番号の一覧.push('Z'); }), /案なしの番号の一覧 の Z が、組の記載にない/);
-  assert.match(errs((d) => { d.決まらない問い = [{ 番号: 'Z', 問い: '問い 2', 答え: '決まらない' }]; }), /決まらない問い の Z が、組の記載にない/);
+  assert.match(errs((d) => { d.決まらない問い = [{ 番号: 'Z', 問い: '問い 1', 答え: '決まらない' }]; }), /決まらない問い の Z が、組の記載にない/);
   // 1 つの下流に 5 件の上流が当たる案は、当たらない
   const wide = { 組の番号: 1, up: ['a', 'b', 'c', 'd', 'e'].map((k) => ({ key: k, place: 'p', text: `共通 ${k}` })), down: [{ key: 'D', place: 'q', text: '共通の文' }] };
   const five = { 組の番号: 1, つながりの案: wide.up.map((u) => ({ 上流の番号: u.key, 下流の番号: 'D', 上流の根拠のファイル: 'p', 上流の根拠の行: 1, 上流の根拠の引用: '共通', 下流の根拠のファイル: 'q', 下流の根拠の行: 1, 下流の根拠の引用: '共通' })), 下流なしの案: [], 上流なしの案: [], 案なしの番号の一覧: [], 決まらない問い: [] };
@@ -74,10 +72,10 @@ try {
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /理由: .*BD-0004/);
   assert.match(bad.stderr, /ユーザーが次にすること: /);
-  // 結果に「決まらない」があるときは、終了コード 3(直して確かめ直す対象でなく、中止)
-  fs.writeFileSync(file, JSON.stringify({ ...empty, 案なしの番号の一覧: ['REQ-0006', 'REQ-0007', 'BD-0004', 'REQ-0005'], 決まらない問い: [{ 番号: 'REQ-0003', 問い: '問い 3', 答え: '決まらない' }] }));
+  // 結果に「決まらない」があるときは、終了コード 2(直して確かめ直す対象でなく、中止)
+  fs.writeFileSync(file, JSON.stringify({ ...empty, 案なしの番号の一覧: ['REQ-0006', 'REQ-0007', 'BD-0004', 'REQ-0005'], 決まらない問い: [{ 番号: 'REQ-0003', 問い: '問い 1', 答え: '決まらない' }] }));
   const undecided = runScript('check-link-proposals.mjs', [work, '1']);
-  assert.equal(undecided.status, 3);
+  assert.equal(undecided.status, 2);
   assert.match(undecided.stderr, /ユーザーが次にすること: /);
   // 共通の確かめ: 形(check-shape.mjs)と番号(check-links.mjs)は、同じ案と組のフォルダで確かめる
   {
@@ -128,3 +126,4 @@ try {
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
+});

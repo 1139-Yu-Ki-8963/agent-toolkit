@@ -11,7 +11,10 @@ import { openLedger } from '../ledger-db.mjs';
 import { findUnansweredItems } from '../find-unanswered-items.mjs';
 import { answerAll, inputArgs, prepare, runScript } from './pipeline-helper.mjs';
 import { put, tmpDir } from './ledger-fixture.mjs';
+import { test } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 
+test('unlinked-downstream-rows の確かめ', { skip: AJV_SKIP }, async () => {
 const tmp = tmpDir('unlinked-downstream-');
 const must = (r, what) => { assert.equal(r.status, 0, `${what}: ${r.stdout}${r.stderr}`); return r; };
 try {
@@ -68,3 +71,4 @@ try {
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
+});

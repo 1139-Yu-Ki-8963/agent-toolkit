@@ -40,6 +40,7 @@ export function quoteValue(v) {
     const body = s.replace(/'/g, "''").replace(/\\/g, '\\\\').replace(/[\u0000-\u001f]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
     return `unistr('${body}')`;
   }
+  // SQL の文字列の中の「'」は、2 つ重ねて書く
   return `'${s.replace(/'/g, "''")}'`;
 }
 

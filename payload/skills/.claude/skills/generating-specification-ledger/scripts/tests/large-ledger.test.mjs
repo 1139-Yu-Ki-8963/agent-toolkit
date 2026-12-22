@@ -11,15 +11,13 @@ import { openLedger } from '../ledger-db.mjs';
 import { TARGET, makeLargeFixture } from './make-large-fixture.mjs';
 import { answerAll, inputArgs, runScript } from './pipeline-helper.mjs';
 import { AJV_SKIP } from './ajv-skip.mjs';
+import test from 'node:test';
 import { tmpDir } from './ledger-fixture.mjs';
 
+// Ajv を使う処理を通るので、.tools/ に Ajv 一式がそろわないときは飛ばす
+test('large-ledger', { skip: AJV_SKIP }, async () => {
 // 解析からクエリと HTML の作成までの上限の時間(要件定義書の章 4 の「かけてよい時間」)
 const LIMIT_MS = 5 * 60 * 1000;
-// 形の確かめは Ajv を使うので、.tools/ に Ajv 一式がそろわないときは、理由を出して飛ばす
-if (AJV_SKIP) {
-  console.log(`large-ledger.test.mjs: 飛ばした(${AJV_SKIP})`);
-  process.exit(0);
-}
 const tmp = tmpDir('large-ledger-');
 try {
   const root = path.join(tmp, 'project');
@@ -87,3 +85,4 @@ try {
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
+});

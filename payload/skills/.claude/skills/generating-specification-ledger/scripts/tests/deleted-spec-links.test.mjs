@@ -11,7 +11,10 @@ import { openLedger } from '../ledger-db.mjs';
 import { decideMarks } from '../decide-marks.mjs';
 import { answerAll, inputArgs, prepare, runScript } from './pipeline-helper.mjs';
 import { tmpDir } from './ledger-fixture.mjs';
+import { test } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 
+test('deleted-spec-links の確かめ', { skip: AJV_SKIP }, async () => {
 const tmp = tmpDir('deleted-spec-links-');
 const must = (r, what) => { assert.equal(r.status, 0, `${what}: ${r.stdout}${r.stderr}`); return r; };
 try {
@@ -60,3 +63,4 @@ try {
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
+});

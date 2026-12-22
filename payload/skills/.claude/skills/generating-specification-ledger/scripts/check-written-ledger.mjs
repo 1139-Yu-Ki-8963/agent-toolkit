@@ -1,14 +1,15 @@
 #!/usr/bin/env node
-// 目的: 仕様管理のフォルダに書いた spec.db、spec.sql、仕様管理票.html が決まりに合うかを確かめる。3 つのファイルがあること、spec.sql が spec.db の .dump と同じ文字であること、仕様管理票.html が spec.db から作り直した中身と同じで、外のファイルへの参照を持たず、表の見出しが 8 列で、上の 1 行が「要確認 <件数> 件(仕様 <件数> 件)」の形で、表の外の文が題と上の 1 行だけで、欄の印が ●、−、✕、対象外、空の欄のどれかで空の欄は左の列に ✕ か対象外の欄がある欄だけで、機能の行が要確認の多い順であること
+// 目的: 仕様管理のフォルダに書いた spec.db、spec.sql、仕様管理票.html と、あるときの 文書の読み方の設定.json が決まりに合うかを確かめる。3 つのファイルがあること、spec.sql が spec.db の .dump と同じ文字であること、仕様管理票.html が spec.db から作り直した中身と同じで、外のファイルへの参照を持たず、表の見出しが 8 列で、上の 1 行が「要確認 <件数> 件(仕様 <件数> 件)」の形で、表の外の文が題と上の 1 行だけで、欄の印が ●、−、✕、対象外、空の欄のどれかで空の欄は左の列に ✕ か対象外の欄がある欄だけで、機能の行が要確認の多い順であること
 // 引数: "<仕様管理のフォルダ>"
-// 読むもの: <仕様管理のフォルダ> の spec.db、spec.sql、仕様管理票.html
-// 書くもの: 標準出力に JSON({"要確認の件数", "仕様の件数"})。外れたときは、標準エラーに「理由: 」(外れた箇所の一覧)と「ユーザーが次にすること: 」で始まる 2 行
+// 読むもの: <仕様管理のフォルダ> の spec.db、spec.sql、仕様管理票.html、文書の読み方の設定.json、../references/文書の読み方の設定.schema.json、../.tools/node_modules(Ajv 一式)
+// 書くもの: 標準出力に JSON({"要確認の件数", "仕様の件数"})。外れたときは、標準エラーに「理由: 」(外れた箇所の一覧)と「ユーザーが次にすること: 」で始まる 2 行。環境変数 TMPDIR の下に、形を確かめる一時のファイルを作り、終わる前に消す
 // 終了コード: 0 は決まりに合う。1 は外れる箇所がある。2 は引数の誤り
 import fs from 'node:fs';
 import path from 'node:path';
 import { LedgerError, guard, isMain, openLedger } from './ledger-db.mjs';
 import { dumpLedgerSql } from './dump-ledger-sql.mjs';
 import { renderLedgerHtml, verifyLedgerHtml } from './render-ledger-html.mjs';
+import { checkShape } from './shape-guard.mjs';
 
 export function checkWritten(dir) {
   const errors = [];
@@ -27,6 +28,13 @@ export function checkWritten(dir) {
   const again = renderLedgerHtml(db);
   if (again.html !== html) errors.push(`${htmlFile} が、${dbFile} から作り直した中身と違う`);
   db.close();
+  // 文書の読み方の設定.json は、依頼の文か前の回の設定があるときだけ書くので、あるときだけ形を確かめる
+  const setting = path.join(dir, '文書の読み方の設定.json');
+  if (fs.existsSync(setting)) {
+    let raw = null;
+    try { raw = JSON.parse(fs.readFileSync(setting, 'utf8')); } catch (e) { errors.push(`${setting} を JSON として読めない(${String(e.message).split('\n')[0]})`); }
+    if (raw !== null) errors.push(...checkShape('文書の読み方の設定', raw).map((m) => `${setting}${m}`));
+  }
   return { errors, 要確認: v.要確認, 仕様: v.仕様 };
 }
 

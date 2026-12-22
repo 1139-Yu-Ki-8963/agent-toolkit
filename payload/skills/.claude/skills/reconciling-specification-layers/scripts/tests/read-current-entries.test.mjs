@@ -23,7 +23,7 @@ const edit = (root, rel, from, to) => {
 // 表の名前ごとに固定した SQL の文字列(文字を組み立てた SQL を使わない)
 const SPEC_TABLE_SQL = ['SELECT * FROM requirement ORDER BY spec_no', 'SELECT * FROM basic_design ORDER BY spec_no', 'SELECT * FROM detailed_design ORDER BY spec_no'];
 const rows = (db, sql) => db.prepare(sql).all().map((x) => ({ ...x }));
-const read = (specDir, root, env) => runScript('read-current-entries.mjs', [specDir, ...inputArgs(root)], env);
+const read = (specDir, root, env) => runScript('read-current-entries.mjs', [specDir, ...inputArgs(root), '--overwrite'], env);
 try {
   // 変えない入力: 今の回が 1 行増え、前の回の行が残り、仕様のテーブルが変わらず、疎通の記号の元になる結び付けがすべての記載に付く
   const root = path.join(tmp, 'p');
@@ -109,6 +109,14 @@ try {
   assert.equal(read(path.join(tmp, '空の仕様管理'), root3).status, 1);
   // 異常: node:sqlite を使えない版、引数の誤り
   assert.equal(read(spec3, root3, { SPEC_LEDGER_NO_SQLITE: '1' }).status, 2);
+  // --overwrite がないときは、書かずに終了コード 4 で spec.db のパスを出す
+  {
+    const before = fs.readFileSync(path.join(spec3, 'spec.db'));
+    const asked = runScript('read-current-entries.mjs', [spec3, ...inputArgs(root3)]);
+    assert.equal(asked.status, 4);
+    assert.equal(asked.stdout.trim(), path.join(spec3, 'spec.db'));
+    assert.deepEqual(fs.readFileSync(path.join(spec3, 'spec.db')), before);
+  }
   assert.equal(runScript('read-current-entries.mjs', []).status, 2);
   assert.equal(runScript('read-current-entries.mjs', [spec3, '--docs', 'a']).status, 2);
   console.log('read-current-entries.test.mjs: すべて合格');

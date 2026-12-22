@@ -2,7 +2,7 @@
 // 目的: 設計の文書(.md、.markdown、.txt)を見出しの下の 1 文ごとの記載に、コード(JavaScript と TypeScript)を関数に、テストをテストケースに切り、文の指紋と番号の書き方を付けて、作業中の spec.db の entry_now、code_symbol、test_case、source_file に書く。探す範囲は、設計の文書とコードとテストの各フォルダの下の全階層で、node_modules/、.git/、.tools/ と、名前が「.」で始まるファイルとフォルダは除く。読めない拡張子のファイルは、状態「読めなかった」と理由を source_file に残し、処理を止めない。要件の記載が 0 件のときだけ止まり(終了コード 1)、コードとテストが 0 件のときは、0 件のまま続ける
 // 引数: "<一時フォルダのパス>" --docs "<設計の文書のフォルダ>" --code "<コードのフォルダ>" --tests "<テストのフォルダ>" [--config "<文書の読み方の設定.json>"] [--prev "<前の回の spec.db>"]
 // 読むもの: 設計の文書、コード、テストのフォルダの下のファイル、設定のファイル、前の回の spec.db
-// 書くもの: <一時フォルダのパス>/spec.db(前の回の spec.db の写しに今の回を追加したもの。前の回がなければ新しい spec.db)。標準出力に JSON({"文書の記載の件数", "関数の件数", "テストケースの件数", "読めなかった資料の件数", "要件の記載の件数"})。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 書くもの: <一時フォルダのパス>/spec.db(前の回の spec.db の写しに今の回を追加したもの。前の回がなければ新しい spec.db)。標準出力に JSON({"文書の記載の件数", "関数の件数", "テストケースの件数", "読めなかった資料の件数", "要件の記載の件数"})。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行。設定のファイルを受けたときは、環境変数 TMPDIR の下に、形を確かめる一時のファイルを作り、終わる前に消す
 // 終了コード: 0 は書いた。1 は要件の記載が 0 件か、フォルダと前の回の spec.db を読めない。2 は引数の誤りか、node:sqlite を使えない
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,6 +18,7 @@ const SKIP_DIRS = new Set(['node_modules', '.git', '.tools']);
 export function listFiles(dir) {
   const out = [];
   const walk = (d) => {
+    // 同じフォルダの中身なら、ファイルを読む順と番号を振る順が毎回同じになるように、名前の文字の順に並べる
     for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
       if (e.name.startsWith('.') || SKIP_DIRS.has(e.name)) continue;
       const p = path.join(d, e.name);
@@ -34,11 +35,13 @@ export function listFiles(dir) {
 export function isSeparatorRow(line) {
   const t = String(line).trim();
   if (!t.startsWith('|') && !t.includes('|')) return false;
+  // 行の両端の「|」を外してから分け、端に空のセルができないようにする
   const cells = t.replace(/^\|/, '').replace(/\|$/, '').split('|');
   return cells.length >= 1 && cells.every((c) => /^\s*:?-+:?\s*$/.test(c));
 }
 // 1 つの文書を、見出しの下の 1 文(段落の 1 文か、箇条書きの 1 項目か、表の 1 行)の記載に切る
 export function parseDoc(text, reading, baseName) {
+  // 改行の形が違っても、行番号が同じになるようにそろえる
   const lines = text.replace(/\r\n?/g, '\n').split('\n');
   // 行の頭にある文書の番号を見つける正規表現。番号の前後の括弧(「[」「(」「(」「【」と、その閉じ)は付いていてもよい。番号の後ろは、行末か、空白か区切りの記号(「:」「、」「,」「.」「。」「-」「—」)が続くものだけとし、別の語の一部(例: R-01A)を番号にしない
   const numRe = new RegExp(`^[\\[(（【]?(${reading.文書の番号の形})[\\])）】]?(?=$|[\\s:：、,，.．。\\-—])`);
@@ -57,6 +60,7 @@ export function parseDoc(text, reading, baseName) {
   let inComment = false;
   const featureName = () => stack[depthWanted - 1] || firstHeading || baseName;
   const add = (line, raw) => {
+    // 空白の数の違いで指紋が変わらないように、連続する空白を 1 つにする
     const t = raw.replace(/\s+/g, ' ').trim();
     // 記号と空白だけの行(罫線や飾り)を、仕様の記載として数えないため
     if (t.length < 2 || !/[^\s\p{P}\p{S}]/u.test(t)) return null;
@@ -90,6 +94,7 @@ export function parseDoc(text, reading, baseName) {
       // 表: 見出しの行(次の行が区切り)と区切りの行は、記載にしない
       // 表の区切りの行(例: |---|:-:|、|-|-|)を記載にせず、区切りの行のすぐ上にある見出しの行も記載から外すため
       if (isSeparatorRow(l) || (lines[i + 1] && isSeparatorRow(lines[i + 1]))) { lastList = null; continue; }
+      // 表の行は、両端の「|」を外してセルに分け、区切りの書き方が違っても同じ文になるようにつなぎ直す
       add(i + 1, l.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim()).join(' | '));
       lastList = null;
       continue;
@@ -161,6 +166,7 @@ function implRefs(lines, start) {
   return refs;
 }
 export function scanFunctions(text) {
+  // 改行の形が違っても、関数の行番号と指紋が同じになるようにそろえる
   const lines = text.replace(/\r\n?/g, '\n').split('\n');
   const out = [];
   for (let i = 0; i < lines.length; i++) {
@@ -170,6 +176,7 @@ export function scanFunctions(text) {
     for (let r = 0; r < FN_RES.length && name === null; r++) {
       const m = FN_RES[r].exec(l);
       if (!m || NOT_NAMES.has(m[1])) continue;
+      // 2 番目の形は代入の文にも当たるので、関数を代入する行だけを関数の名前に数えるため
       if (r === 1 && !/=>|function\b/.test(l)) continue;
       name = m[1];
     }
@@ -184,6 +191,7 @@ export function scanFunctions(text) {
 const TEST_RE = /\b(?:test|it)(?:\.(?:only|skip|concurrent|todo))?\s*\(\s*(['"`])((?:\\.|(?!\1).)*)\1/;
 // テストの名前の [DD-00001] が書く番号の並び
 export function scanTests(text) {
+  // 改行の形が違っても、テストの行番号と指紋が同じになるようにそろえる
   const lines = text.replace(/\r\n?/g, '\n').split('\n');
   const out = [];
   for (let i = 0; i < lines.length; i++) {
@@ -193,6 +201,7 @@ export function scanTests(text) {
     if (!m) continue;
     const end = blockEnd(lines, i);
     const refs = [];
+    // テストの名前の角括弧の中の番号を、仕様への参照として拾う
     for (const b of m[2].matchAll(/\[([A-Za-z]{1,4}-[0-9]{1,6})\]/g)) refs.push(b[1]);
     out.push({ name: m[2], line: i + 1, fp: fingerprint(m[2] + lines.slice(i, end + 1).join('\n')), ref_raw: refs.join(',') });
     i = end;
@@ -297,6 +306,9 @@ export function parseArgs(argv, flags) {
   return { pos, named };
 }
 
+// 設定の形のファイルがあるスキルだけが、確かめの部品を読む
+const checkShape = ['../references/文書の読み方の設定.schema.json', './shape-guard.mjs'].every((p) => fs.existsSync(new URL(p, import.meta.url))) ? (await import('./shape-guard.mjs')).checkShape : null;
+
 function main() {
   const a = parseArgs(process.argv.slice(2), ['--docs', '--code', '--tests', '--config', '--prev']);
   if (!a || a.pos.length !== 1 || !a.named['--docs'] || !a.named['--code'] || !a.named['--tests']) {
@@ -307,6 +319,13 @@ function main() {
   const tmp = a.pos[0];
   const cfg = a.named['--config'] && a.named['--config'] !== 'なし' ? a.named['--config'] : null;
   const prev = a.named['--prev'] && a.named['--prev'] !== 'なし' ? a.named['--prev'] : null;
+  // 形のファイルを持つスキルは、設定のファイルを読む直前に確かめる
+  if (cfg && checkShape) {
+    let raw = null;
+    try { raw = JSON.parse(fs.readFileSync(cfg, 'utf8')); } catch { /* JSON として読めないときの理由は、readReadingConfig が出す */ }
+    const errors = raw === null ? [] : checkShape('文書の読み方の設定', raw);
+    if (errors.length > 0) throw new LedgerError(1, `文書の読み方の設定 ${cfg} が形に合わない(${errors.join('、')})`, '依頼の文の設定の値を直して、もう一度実行する');
+  }
   const reading = readReadingConfig(cfg);
   for (const [name, dir] of [['設計の文書', a.named['--docs']], ['コード', a.named['--code']], ['テスト', a.named['--tests']]]) {
     if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new LedgerError(1, `${name}のフォルダ ${dir} を読めない`, `${name}のフォルダのパスを確かめてから、もう一度実行する`);

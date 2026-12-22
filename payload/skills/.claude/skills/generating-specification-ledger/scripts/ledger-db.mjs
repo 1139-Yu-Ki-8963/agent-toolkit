@@ -16,6 +16,7 @@ if (process.env.SPEC_LEDGER_NO_SQLITE !== '1') {
   const original = process.emitWarning;
   process.emitWarning = (w, ...rest) => {
     const message = typeof w === 'string' ? w : (w && w.message) || '';
+    // node:sqlite を読み込むときの実験機能の警告は、利用者の操作を変えないので出さない
     if (/SQLite/.test(message)) return undefined;
     return original.call(process, w, ...rest);
   };
@@ -31,6 +32,7 @@ export const SPEC = {
   基本設計: { prefix: 'BD', width: 4, key: 'next_BD' },
   詳細設計: { prefix: 'DD', width: 5, key: 'next_DD' },
 };
+// 仕様の番号は、工程を表す接頭辞と、桁をそろえた数字の形とし、文書の独自の番号と取り違えないようにする
 export const SPEC_NO_PATTERN = /^(REQ-[0-9]{4,}|BD-[0-9]{4,}|DD-[0-9]{5,})$/;
 
 // 止まる理由を持つ誤り。code は 1(入力の誤り)か 2(node:sqlite を使えない)
@@ -48,13 +50,13 @@ export function exitWith(e) {
   console.error(`ユーザーが次にすること: ${e.next}`);
   process.exit(e.code);
 }
-// スクリプトの本体を包み、LedgerError だけを止まる理由として出す。ほかの誤りは、そのまま投げる
+// スクリプトの本体を包み、止まる理由を 2 行で出す。LedgerError でない誤りは、終了コード 1 にする
 export function guard(fn) {
   try {
     return fn();
   } catch (e) {
     if (e instanceof LedgerError) exitWith(e);
-    throw e;
+    exitWith(new LedgerError(1, `想定していない誤り(${String(e?.message ?? e).split('\n')[0]})`, '理由の文を確かめてから、もう一度実行する'));
   }
 }
 export function requireSqlite() {
@@ -259,9 +261,9 @@ const READING_KEYS = ['版', '文書のフォルダ', 'テストのフォルダ'
 // 設定のファイルを読み、欄ごとに既定の値を置き換えた読み方を返す。パスが null のときは、既定の値を返す。形が違うときは、止まる理由を投げる
 export function readReadingConfig(file) {
   if (file === null || file === undefined) return structuredClone(DEFAULT_READING);
-  const bad = (what) => new LedgerError(1, `文書の読み方の設定 ${file} が形に合わない(${what})`, '設定のファイルの欄の名前と値を、直してから、もう一度実行する');
+  const bad = (what) => new LedgerError(1, `文書の読み方の設定 ${file} が形に合わない(${what})`, '依頼の文で文書の読み方を指定して、もう一度実行する');
   let raw;
-  try { raw = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { throw new LedgerError(1, `文書の読み方の設定 ${file} を JSON として読めない(${String(e.message).split('\n')[0]})`, '設定のファイルを JSON の形に直してから、もう一度実行する'); }
+  try { raw = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { throw new LedgerError(1, `文書の読み方の設定 ${file} を JSON として読めない(${String(e.message).split('\n')[0]})`, '依頼の文で文書の読み方を指定して、もう一度実行する'); }
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) throw bad('全体が組でない');
   for (const k of Object.keys(raw)) if (!READING_KEYS.includes(k)) throw bad(`欄「${k}」は、決めた欄にない`);
   if (raw.版 !== undefined && raw.版 !== '1') throw bad('欄「版」が "1" でない');

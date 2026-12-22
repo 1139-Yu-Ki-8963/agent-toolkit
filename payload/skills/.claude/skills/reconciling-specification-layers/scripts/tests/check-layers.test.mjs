@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { COLS, decideMarks, markOf, needCheck, summarize } from '../decide-marks.mjs';
+import { fileQuote } from '../fingerprint.mjs';
 import { openLedger } from '../ledger-db.mjs';
 import { RULES, evaluate } from '../check-layers.mjs';
 import { dropCurrentView } from '../read-current-entries.mjs';
@@ -23,7 +24,7 @@ const edit = (root, rel, from, to) => {
   fs.writeFileSync(f, t.replace(from, to));
 };
 const flow = (root, spec) => {
-  for (const [name, args] of [['read-current-entries.mjs', [spec, ...inputArgs(root)]], ['check-layers.mjs', [spec]]]) {
+  for (const [name, args] of [['read-current-entries.mjs', [spec, ...inputArgs(root), '--overwrite']], ['check-layers.mjs', [spec]]]) {
     const r = runScript(name, args);
     assert.equal(r.status, 0, `${name}: ${r.stderr}`);
     if (name === 'check-layers.mjs') return JSON.parse(r.stdout).検査の結果;
@@ -125,7 +126,7 @@ try {
   assert.ok(e1.run.読んだ件数, '読んだ件数も残る');
   assert.deepEqual(e1.run.指摘の記録.map((x) => x.番号), e1.findings.map((_, i) => `F${String(i + 1).padStart(3, '0')}`), '指摘の記録は、人が読む通し番号 F001 から持つ');
   assert.deepEqual(e1.findings.map((f) => f.番号), e1.run.指摘の記録.map((x) => x.番号), '今の検査の指摘の番号は、記録の番号と同じ');
-  for (const f of e1.findings) assert.ok(RULES[f.rule] && f.message && f.fp.length === 16 && f.fpTarget.length === 16 && f.fp !== f.fpTarget);
+  for (const f of e1.findings) assert.ok(RULES[f.rule] && f.message && /^fileQuote\/v1:[0-9a-f]{32}$/.test(f.fp) && f.fp === fileQuote(f.file, f.quote) && f.fpTarget.length === 16 && f.fp !== f.fpTarget);
 
   // 2. 承認のあとに文が変わったつながり(承認したときの両端の指紋が今の中身と違う)は ✕ で、ずれ 1 件
   const root2 = path.join(tmp, 'p2');

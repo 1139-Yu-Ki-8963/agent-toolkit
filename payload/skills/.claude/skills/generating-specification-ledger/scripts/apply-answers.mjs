@@ -1,14 +1,15 @@
 #!/usr/bin/env node
-// 目的: 人の答え(答えの文のファイル)を読み、承認の候補ごとに、承認、却下、今は決めないを作業中の spec.db に反映する。承認は、approval の表に追記だけで残し(承認した中身のハッシュを持つ)、承認したつながりは、承認したときの両端の指紋と approval_id を添えて、つながりの表に書く。「同じ仕様」と承認した記載は前の番号を引き継ぎ、そうでない記載は新しい番号を振って前の番号を削除にし、番号を振った記載には番号でのつなぎを行う。却下は approval の表に残し、両端の指紋が同じ間は聞き直さない。「今は決めない」は、pending の表に残す。読める答えは反映し、読めない答えの候補だけを残して終了コード 3 で終わる
+// 目的: 人の答え(答えの文のファイル)を読み、承認の候補ごとに、承認、却下、今は決めないを作業中の spec.db に反映する。承認は、approval の表に追記だけで残し(承認した中身のハッシュを持つ)、承認したつながりは、承認したときの両端の指紋と approval_id を添えて、つながりの表に書く。「同じ仕様」と承認した記載は前の番号を引き継ぎ、そうでない記載は新しい番号を振って前の番号を削除にし、番号を振った記載には番号でのつなぎを行う。却下は approval の表に残し、両端の指紋が同じ間は聞き直さない。「今は決めない」は、pending の表に残す。読める答えは反映し、読めない答えの候補だけを残して、その番号を標準出力に出す
 // 引数: "<一時フォルダのパス>"
-// 読むもの: <一時フォルダのパス>/承認の候補の一覧.json、<一時フォルダのパス>/組の一覧.json(組のとき)、<一時フォルダのパス>/答え/ の下の答えの文のファイル、<一時フォルダのパス>/spec.db
-// 書くもの: <一時フォルダのパス>/spec.db の approval、つながりの表、no_downstream、no_upstream、pending、仕様の表、entry_version、entry_now.spec_no。標準出力に JSON({"承認した件数", "却下した件数", "決めなかった件数", "引き継いだ番号の件数", "新しく振った番号の件数"}。終了コード 3 のときは、欄「読めない候補の番号」も持つ)。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は反映した。1 は承認の候補の一覧か spec.db を読めない。2 は引数の誤り。3 は答えの文を読めない候補がある(読める答えは反映した。読めない候補の番号を標準出力に出す)
+// 読むもの: <一時フォルダのパス>/承認の候補の一覧.json、<一時フォルダのパス>/組の一覧.json(組のとき)、<一時フォルダのパス>/答え/ の下の答えの文のファイル、<一時フォルダのパス>/spec.db、../references/組の一覧.つながり.json
+// 書くもの: <一時フォルダのパス>/spec.db の approval、つながりの表、no_downstream、no_upstream、pending、仕様の表、entry_version、entry_now.spec_no。標準出力に JSON({"承認した件数", "却下した件数", "決めなかった件数", "引き継いだ番号の件数", "新しく振った番号の件数"}。読めない候補があるときは、欄「読めない候補の番号」も持つ)。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行。環境変数 TMPDIR の下に、形を確かめる一時のファイルを作り、終わる前に消す
+// 終了コード: 0 は反映した。1 は承認の候補の一覧、組の一覧、spec.db のどれかを読めないか形に合わないか、Ajv 一式を読めない。2 は引数の誤り
 import fs from 'node:fs';
 import path from 'node:path';
 import { LedgerError, approverName, contentHash, currentRunId, guard, isMain, openWork, overlapRatio, setSpecStatus, today } from './ledger-db.mjs';
 import { numberEntry } from './assign-spec-numbers.mjs';
 import { checkShape } from './shape-guard.mjs';
+import { checkGroupNumbers } from './check-group-numbers.mjs';
 import { linkByNumber } from './link-by-number.mjs';
 
 const CHOICE = { 承認する: '承認', 却下する: '却下', 今は決めない: '今は決めない' };
@@ -65,6 +66,8 @@ function readAnswers(tmp, list) {
       const raw = JSON.parse(fs.readFileSync(path.join(tmp, '組の一覧.json'), 'utf8'));
       const shape = checkShape('組の一覧', raw);
       if (shape.length > 0) throw new Error(`形に合わない: ${shape.join('、')}`);
+      const links = checkGroupNumbers(raw, tmp);
+      if (links.length > 0) throw new Error(`承認の候補の一覧にない番号がある: ${links.join('、')}`);
       groups = raw.組の一覧;
     } catch (e) { throw new LedgerError(1, `組の一覧を読めない(${String(e.message).split('\n')[0]})`, '候補を組に分ける step を行ってから、もう一度実行する'); }
     for (const g of groups) {
@@ -95,6 +98,7 @@ function resolveSame(db, runId, d, yes) {
   if (yes) {
     const pairs = [];
     for (const e of entries) for (const p of d.prev) pairs.push([overlapRatio(p.text, e.text), e, p]);
+    // 重なりの大きい組から結び付けて、似ている度合いの低い前の番号を引き継がないようにするため
     pairs.sort((x, y) => y[0] - x[0] || x[1].entry_id - y[1].entry_id);
     for (const [, e, p] of pairs) {
       if (used.has(e.entry_id) || usedPrev.has(p.spec_no)) continue;
@@ -236,7 +240,7 @@ function main() {
   db.close();
   if (unreadable.length > 0) {
     console.log(JSON.stringify({ ...count, 読めない候補の番号: unreadable }));
-    process.exit(3);
+    return;
   }
   console.log(JSON.stringify(count));
 }

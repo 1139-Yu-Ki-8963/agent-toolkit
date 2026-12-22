@@ -12,7 +12,12 @@ import { fileURLToPath } from 'node:url';
 import { DEFAULT_READING, createLedger, fingerprint, openLedger } from '../ledger-db.mjs';
 import { isSeparatorRow, parseDoc, parseSources, scanFunctions, scanTests } from '../parse-sources.mjs';
 import { put, tmpDir, writeLoanSample } from './ledger-fixture.mjs';
+import { test } from 'node:test';
 
+// Ajv 一式を読む部品があるスキルのフォルダでだけ読む(共通部品の置き場には、形のファイルも部品もない)
+const AJV_SKIP = fs.existsSync(new URL('./ajv-skip.mjs', import.meta.url)) ? (await import('./ajv-skip.mjs')).AJV_SKIP : false;
+
+test('parse-sources の確かめ', { skip: AJV_SKIP }, async () => {
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'parse-sources.mjs');
 const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
 const tmp = tmpDir('parse-sources-');
@@ -141,3 +146,4 @@ try {
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
+});

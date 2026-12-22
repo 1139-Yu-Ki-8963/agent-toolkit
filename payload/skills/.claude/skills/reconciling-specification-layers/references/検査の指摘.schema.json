@@ -3,9 +3,15 @@
   "description": "step 4-1 で write-results.mjs が仕様管理のフォルダに書く、検査の指摘(SARIF 2.1.0)。抜けとずれの 1 件につき results の 1 件を持ち、抜けとずれが 0 件のときは results が空になる。前の回にあって今の回にない指摘は、baselineState が absent の結果として results の最後に並ぶ。",
   "type": "object",
   "additionalProperties": false,
-  "required": ["version", "runs"],
+  "required": [
+    "version",
+    "runs"
+  ],
   "properties": {
-    "version": { "type": "string", "const": "2.1.0" },
+    "version": {
+      "type": "string",
+      "const": "2.1.0"
+    },
     "runs": {
       "type": "array",
       "minItems": 1,
@@ -13,40 +19,89 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["tool", "results"],
+        "required": [
+          "tool",
+          "results"
+        ],
         "properties": {
           "tool": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["driver"],
+            "required": [
+              "driver"
+            ],
             "properties": {
               "driver": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["name", "rules"],
+                "required": [
+                  "name",
+                  "rules"
+                ],
                 "properties": {
-                  "name": { "type": "string", "const": "reconciling-specification-layers" },
+                  "name": {
+                    "type": "string",
+                    "const": "reconciling-specification-layers"
+                  },
                   "rules": {
                     "type": "array",
                     "minItems": 1,
                     "items": {
                       "type": "object",
                       "additionalProperties": false,
-                      "required": ["id", "name", "shortDescription", "properties"],
+                      "required": [
+                        "id",
+                        "name",
+                        "shortDescription",
+                        "properties"
+                      ],
                       "properties": {
-                        "id": { "type": "string", "enum": ["spec-gap", "spec-orphan", "spec-drift", "spec-pending"] },
-                        "name": { "type": "string", "enum": ["spec-gap", "spec-orphan", "spec-drift", "spec-pending"] },
+                        "id": {
+                          "type": "string",
+                          "enum": [
+                            "spec-gap",
+                            "spec-orphan",
+                            "spec-drift",
+                            "spec-pending"
+                          ]
+                        },
+                        "name": {
+                          "type": "string",
+                          "enum": [
+                            "spec-gap",
+                            "spec-orphan",
+                            "spec-drift",
+                            "spec-pending"
+                          ]
+                        },
                         "shortDescription": {
                           "type": "object",
                           "additionalProperties": false,
-                          "required": ["text"],
-                          "properties": { "text": { "type": "string", "minLength": 1 } }
+                          "required": [
+                            "text"
+                          ],
+                          "properties": {
+                            "text": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          }
                         },
                         "properties": {
                           "type": "object",
                           "additionalProperties": false,
-                          "required": ["種類"],
-                          "properties": { "種類": { "type": "string", "enum": ["抜け", "ずれ"] } }
+                          "required": [
+                            "種類"
+                          ],
+                          "properties": {
+                            "種類": {
+                              "type": "string",
+                              "enum": [
+                                "抜け",
+                                "ずれ"
+                              ]
+                            }
+                          }
                         }
                       }
                     }
@@ -60,15 +115,45 @@
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["ruleId", "level", "message", "locations", "partialFingerprints", "baselineState"],
+              "required": [
+                "ruleId",
+                "level",
+                "message",
+                "locations",
+                "partialFingerprints",
+                "baselineState",
+                "properties"
+              ],
               "properties": {
-                "ruleId": { "type": "string", "enum": ["spec-gap", "spec-orphan", "spec-drift", "spec-pending"] },
-                "level": { "type": "string", "enum": ["error", "warning", "note"] },
+                "ruleId": {
+                  "type": "string",
+                  "enum": [
+                    "spec-gap",
+                    "spec-orphan",
+                    "spec-drift",
+                    "spec-pending"
+                  ]
+                },
+                "level": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warning",
+                    "note"
+                  ]
+                },
                 "message": {
                   "type": "object",
                   "additionalProperties": false,
-                  "required": ["text"],
-                  "properties": { "text": { "type": "string", "minLength": 1 } }
+                  "required": [
+                    "text"
+                  ],
+                  "properties": {
+                    "text": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
                 },
                 "locations": {
                   "type": "array",
@@ -76,30 +161,53 @@
                   "items": {
                     "type": "object",
                     "additionalProperties": false,
-                    "required": ["physicalLocation"],
+                    "required": [
+                      "physicalLocation"
+                    ],
                     "properties": {
                       "physicalLocation": {
                         "type": "object",
                         "additionalProperties": false,
-                        "required": ["artifactLocation"],
+                        "required": [
+                          "artifactLocation"
+                        ],
                         "properties": {
                           "artifactLocation": {
                             "type": "object",
                             "additionalProperties": false,
-                            "required": ["uri"],
-                            "properties": { "uri": { "type": "string", "minLength": 1 } }
+                            "required": [
+                              "uri"
+                            ],
+                            "properties": {
+                              "uri": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            }
                           },
                           "region": {
                             "type": "object",
                             "additionalProperties": false,
-                            "required": ["startLine"],
+                            "required": [
+                              "startLine"
+                            ],
                             "properties": {
-                              "startLine": { "type": "integer", "minimum": 1 },
+                              "startLine": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
                               "snippet": {
                                 "type": "object",
                                 "additionalProperties": false,
-                                "required": ["text"],
-                                "properties": { "text": { "type": "string", "minLength": 1 } }
+                                "required": [
+                                  "text"
+                                ],
+                                "properties": {
+                                  "text": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  }
+                                }
                               }
                             }
                           }
@@ -111,18 +219,42 @@
                 "partialFingerprints": {
                   "type": "object",
                   "additionalProperties": false,
-                  "required": ["fileQuote/v1", "fileQuoteTarget/v1"],
+                  "required": [
+                    "fileQuote/v1",
+                    "fileQuoteTarget/v1"
+                  ],
                   "properties": {
-                    "fileQuote/v1": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
-                    "fileQuoteTarget/v1": { "type": "string", "pattern": "^[0-9a-f]{16}$" }
+                    "fileQuote/v1": {
+                      "type": "string",
+                      "pattern": "^fileQuote/v1:[0-9a-f]{32}$"
+                    },
+                    "fileQuoteTarget/v1": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{16}$"
+                    }
                   }
                 },
-                "baselineState": { "type": "string", "enum": ["new", "updated", "unchanged", "absent"] },
+                "baselineState": {
+                  "type": "string",
+                  "enum": [
+                    "new",
+                    "updated",
+                    "unchanged",
+                    "absent"
+                  ]
+                },
                 "properties": {
                   "type": "object",
                   "additionalProperties": false,
-                  "required": ["番号"],
-                  "properties": { "番号": { "type": "string", "pattern": "^F[0-9]{3,}$" } }
+                  "required": [
+                    "番号"
+                  ],
+                  "properties": {
+                    "番号": {
+                      "type": "string",
+                      "pattern": "^F[0-9]{3,}$"
+                    }
+                  }
                 }
               }
             }

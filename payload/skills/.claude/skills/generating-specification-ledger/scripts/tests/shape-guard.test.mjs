@@ -9,12 +9,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { AJV_SKIP } from './ajv-skip.mjs';
+import test from 'node:test';
 import { checkShape } from '../shape-guard.mjs';
 
-if (AJV_SKIP) {
-  console.log(`shape-guard.test.mjs: 飛ばした(${AJV_SKIP})`);
-  process.exit(0);
-}
+// Ajv を使う処理を通るので、.tools/ に Ajv 一式がそろわないときは飛ばす
+test('shape-guard', { skip: AJV_SKIP }, async () => {
 // このテスト専用の一時フォルダを TMPDIR にして、並列に流れるほかのテストが作る一時のファイルを数えない
 const own = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'shape-guard-test-'));
 process.env.TMPDIR = own;
@@ -41,3 +40,4 @@ assert.equal(after, before, '一時のファイルを残さない');
 assert.throws(() => checkShape('ない形', ok), /ENOENT|形の確かめを行えない/);
 fs.rmSync(own, { recursive: true, force: true });
 console.log('shape-guard.test.mjs: すべて合格');
+});

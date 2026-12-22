@@ -11,7 +11,10 @@ import { openLedger } from '../ledger-db.mjs';
 import { findOpenItems } from '../check-ledger-ready.mjs';
 import { answerAll, prepare } from './pipeline-helper.mjs';
 import { tmpDir } from './ledger-fixture.mjs';
+import { test } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 
+test('check-ledger-ready の確かめ', { skip: AJV_SKIP }, async () => {
 const tmp = tmpDir('check-ledger-ready-');
 try {
   const work = path.join(tmp, 'work');
@@ -44,3 +47,4 @@ try {
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
+});

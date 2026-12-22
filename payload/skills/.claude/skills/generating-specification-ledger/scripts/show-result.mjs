@@ -21,6 +21,7 @@ function main() {
   const names = ['spec.db', 'spec.sql', '仕様管理票.html'];
   // 変更なしのパスは、「\」を「/」にそろえてから、ファイルの名前を見る
   const badSame = unchanged.some((p) => !names.includes(String(p).split('\\').join('/').split('/').pop()));
+  // 件数の引数は数字だけを受け、値が入っていない呼び出しを止める
   if (!dir || badSame || !/^[0-9]+$/.test(needs ?? '') || !/^[0-9]+$/.test(total ?? '')) {
     console.error('理由: 表示を出すスクリプトの引数が、"<仕様管理のフォルダ>" と 0 以上の整数 2 つ(要確認の件数、仕様の件数)と、書き出す 3 つのファイルのパス(変更なしの一覧。0 個以上)の形でない');
     console.error('ユーザーが次にすること: node "<SKILL.md があるフォルダ>/scripts/show-result.mjs" "<仕様管理のフォルダ>" <要確認の件数> <仕様の件数> ["<変更なしのファイルのパス>"...] の形で、もう一度実行する');

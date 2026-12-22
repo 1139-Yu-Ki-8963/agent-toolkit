@@ -10,13 +10,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { SCRIPTS } from './pipeline-helper.mjs';
 import { tmpDir } from './ledger-fixture.mjs';
+import test from 'node:test';
 import { AJV_SKIP } from './ajv-skip.mjs';
 
-// 書いた検査の指摘の形の確かめは Ajv を使うので、.tools/ に Ajv 一式がそろわないときは、理由を出して飛ばす
-if (AJV_SKIP) {
-  console.log(`make-sample.test.mjs: 飛ばした(${AJV_SKIP})`);
-  process.exit(0);
-}
+// Ajv を使う処理を通るので、.tools/ に Ajv 一式がそろわないときは飛ばす
+test('make-sample', { skip: AJV_SKIP }, async () => {
 const tmp = tmpDir('make-sample-');
 try {
   const run = (...args) => spawnSync(process.execPath, [path.join(SCRIPTS, 'make-sample.mjs'), ...args], { encoding: 'utf8' });
@@ -54,3 +52,4 @@ try {
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
+});

@@ -1,0 +1,59 @@
+{
+  "title": "文書の読み方の設定.json の形",
+  "description": "工程ごとの文書のフォルダと、単体、結合、総合のテストのフォルダと、機能の単位にする見出しの深さと、文書の番号の形。書いていない欄は、既定の値を使う。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [],
+  "properties": {
+    "版": {
+      "const": "1"
+    },
+    "文書のフォルダ": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "要件": {
+          "type": "string",
+          "minLength": 1
+        },
+        "基本設計": {
+          "type": "string",
+          "minLength": 1
+        },
+        "詳細設計": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "テストのフォルダ": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "単体": {
+          "type": "string",
+          "minLength": 1
+        },
+        "結合": {
+          "type": "string",
+          "minLength": 1
+        },
+        "総合": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "見出しの深さ": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 6
+    },
+    "文書の番号の形": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

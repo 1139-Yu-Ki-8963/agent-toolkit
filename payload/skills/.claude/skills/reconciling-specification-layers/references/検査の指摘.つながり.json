@@ -1,0 +1,12 @@
+{
+  "つながり": [
+    { "種類": "引用", "配列": "/引用", "ファイルの欄": "ファイル", "行の欄": "行", "引用の欄": "引用" }
+  ],
+  "引用の元": {
+    "配列": "/runs/0/results",
+    "番号の欄": "/properties/番号",
+    "ファイルの欄": "/locations/0/physicalLocation/artifactLocation/uri",
+    "行の欄": "/locations/0/physicalLocation/region/startLine",
+    "引用の欄": "/locations/0/physicalLocation/region/snippet/text"
+  }
+}

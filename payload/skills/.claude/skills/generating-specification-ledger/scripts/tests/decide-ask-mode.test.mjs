@@ -12,13 +12,11 @@ import { addRun, createLedger, fingerprint, openLedger } from '../ledger-db.mjs'
 import { runScript } from './pipeline-helper.mjs';
 import { AJV_SKIP } from './ajv-skip.mjs';
 import { addParsedSources, buildMarksScenario, tmpDir } from './ledger-fixture.mjs';
+import test from 'node:test';
 import { insertUnansweredPending } from '../find-unanswered-items.mjs';
 
-// 形の確かめは Ajv を使うので、.tools/ に Ajv 一式がそろわないときは、理由を出して飛ばす
-if (AJV_SKIP) {
-  console.log(`decide-ask-mode.test.mjs: 飛ばした(${AJV_SKIP})`);
-  process.exit(0);
-}
+// Ajv を使う処理を通るので、.tools/ に Ajv 一式がそろわないときは飛ばす
+test('decide-ask-mode', { skip: AJV_SKIP }, async () => {
 const tmp = tmpDir('decide-ask-mode-');
 try {
   // 件数と聞き方
@@ -139,3 +137,4 @@ try {
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
+});

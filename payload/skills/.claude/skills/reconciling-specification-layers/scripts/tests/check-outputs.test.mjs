@@ -9,13 +9,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { buildBaseline, inputArgs, reconcile, runScript } from './pipeline-helper.mjs';
 import { tmpDir, writeLoanSample } from './ledger-fixture.mjs';
+import test from 'node:test';
 import { AJV_SKIP } from './ajv-skip.mjs';
 
-// 書いた検査の指摘の形の確かめは Ajv を使うので、.tools/ に Ajv 一式がそろわないときは、理由を出して飛ばす
-if (AJV_SKIP) {
-  console.log(`check-outputs.test.mjs: 飛ばした(${AJV_SKIP})`);
-  process.exit(0);
-}
+// Ajv を使う処理を通るので、.tools/ に Ajv 一式がそろわないときは飛ばす
+test('check-outputs', { skip: AJV_SKIP }, async () => {
 const tmp = tmpDir('check-outputs-');
 try {
   const root = path.join(tmp, 'p');
@@ -30,7 +28,7 @@ try {
   // 外れる箇所ごとに、1 つのファイルだけを壊して、理由にそのファイルが出る
   const names = ['spec.sql', '仕様管理票.html', '検査の指摘.sarif.json'];
   const good = Object.fromEntries(names.map((n) => [n, fs.readFileSync(path.join(spec, n), 'utf8')]));
-  const check = () => runScript('check-outputs.mjs', [spec]);
+  const check = () => runScript('check-outputs.mjs', [spec, ...inputArgs(root)]);
   const broken = (name, text, pattern) => {
     fs.writeFileSync(path.join(spec, name), text);
     const r = check();
@@ -75,3 +73,4 @@ try {
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
+});

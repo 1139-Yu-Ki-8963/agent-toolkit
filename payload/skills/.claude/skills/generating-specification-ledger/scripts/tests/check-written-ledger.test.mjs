@@ -9,7 +9,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { answerAll, prepare, runScript } from './pipeline-helper.mjs';
 import { tmpDir } from './ledger-fixture.mjs';
+import { test } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 
+test('check-written-ledger の確かめ', { skip: AJV_SKIP }, async () => {
 const tmp = tmpDir('check-written-ledger-');
 try {
   const root = path.join(tmp, 'p');
@@ -56,3 +59,4 @@ try {
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
+});

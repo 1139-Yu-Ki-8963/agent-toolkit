@@ -3,7 +3,7 @@
 // 引数: "<一時フォルダのパス>" "<仕様管理のフォルダ>" [--overwrite]
 // 読むもの: <一時フォルダのパス>/spec.db、<仕様管理のフォルダ> の spec.db、spec.sql、仕様管理票.html(あるときだけ)、../assets/ledger-template.html、../assets/skill-output.css、../assets/skill-output-theme.js
 // 書くもの: <仕様管理のフォルダ>/spec.db、spec.sql、仕様管理票.html(中身が違うものだけ)。一時フォルダの spec.db の entry_now と proposal_group を消す。標準出力に JSON({"書いたファイルの一覧", "変更なしの一覧"})。終了コード 4 のときは、上書きするパスを標準出力に 1 行ずつ出す。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は書いた(すべて同じ中身で書かなかったときも 0)。1 は作業中の spec.db か雛形を読めないか、書けないか、人の答えがまだない項目がある(印が有効のつながりで両端の指紋が今と違うもの、上流か下流のつながりがなく答えもない記載、答えを待つ候補。何も書かない)。2 は引数の誤り。4 は上書きするファイルがあり、--overwrite がない
+// 終了コード: 0 は書いた。3 はすべて同じ中身で書かなかった。1 は作業中の spec.db か雛形を読めないか、書けないか、人の答えがまだない項目がある(印が有効のつながりで両端の指紋が今と違うもの、上流か下流のつながりがなく答えもない記載、答えを待つ候補。何も書かない)。2 は引数の誤り。4 は上書きするファイルがあり、--overwrite がない
 import fs from 'node:fs';
 import path from 'node:path';
 import { LedgerError, guard, isMain, openLedger, openWork } from './ledger-db.mjs';
@@ -69,5 +69,9 @@ function main() {
     process.exit(4);
   }
   console.log(JSON.stringify({ 書いたファイルの一覧: r.wrote.map(posix), 変更なしの一覧: r.unchanged.map(posix) }));
+  // 書くファイルがすべて同じ中身だったときは、終了コード 3 で、書かなかったことを呼び出した側に伝える
+  if (r.wrote.length === 0) process.exitCode = 3;
+  // 書くファイルがすべて同じ中身だったときは、終了コード 3 で、書かなかったことを呼び出した側に伝える
+  if (r.wrote.length === 0) process.exitCode = 3;
 }
 if (isMain(import.meta.url)) guard(main);

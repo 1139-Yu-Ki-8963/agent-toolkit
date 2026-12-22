@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// 目的: 今の設計の文書(.md、.markdown、.txt)、コード(JavaScript と TypeScript の関数)、テスト(JavaScript と TypeScript のテストケース)を読み直し、spec.db に今の回を追加する。前の回の行を残して run に 1 行を足し、code_symbol、test_case、source_file を今の読み直しの結果にし、今の記載を entry_now に書く。今の記載と spec.db の仕様は、文の指紋が同じ記載、文書の番号(doc_no)が同じ記載、同じ文書の同じ見出しの中の 1 件と 1 件の組(変わったかもしれない組。pending に「同じ仕様か」の問い合わせとして書く)の順に結び付け、結び付かない記載は、番号のない新しい記載として entry_now に残す。新しい番号を振らず、requirement、basic_design、detailed_design の行を変えない。コードの関数の直前のコメント `// @impl DD-00001`、単体テストの名前の `[DD-00001]`、結合テストの名前の基本設計の番号、総合テストの名前の要件の番号と、文書の中の上流の番号を読み、番号でつないだつながり(origin が「番号」)を作り直す(人が承認したつながりは変えない)。今の回の読んだ件数は run の reading_config(JSON)の欄「読んだ件数」に書く。今の回は 1 つの取引として spec.db と同じフォルダの一時のファイルに作り、成功したときだけ spec.db と置き換える
-// 引数: "<仕様管理のフォルダ>" --docs "<設計の文書のフォルダ>" --code "<コードのフォルダ>" --tests "<テストのフォルダ>"
+// 目的: 今の設計の文書(.md、.markdown、.txt)、コード(JavaScript と TypeScript の関数)、テスト(JavaScript と TypeScript のテストケース)を読み直し、spec.db に今の回を追加する。前の回の行を残して run に 1 行を足し、code_symbol、test_case、source_file を今の読み直しの結果にし、今の記載を entry_now に書く。今の記載と spec.db の仕様は、文の指紋が同じ記載、文書の番号(doc_no)が同じ記載、同じ文書の同じ見出しの中の 1 件と 1 件の組(変わったかもしれない組。pending に「同じ仕様か」の問い合わせとして書く)の順に結び付け、結び付かない記載は、番号のない新しい記載として entry_now に残す。新しい番号を振らず、requirement、basic_design、detailed_design の行を変えない。コードの関数の直前のコメント `// @impl DD-00001`、単体テストの名前の `[DD-00001]`、結合テストの名前の基本設計の番号、総合テストの名前の要件の番号と、文書の中の上流の番号を読み、番号でつないだつながり(origin が「番号」)を作り直す(人が承認したつながりは変えない)。今の回の読んだ件数は run の reading_config(JSON)の欄「読んだ件数」に書く。今の回は 1 つの取引として spec.db と同じフォルダの一時のファイルに作り、成功したときだけ spec.db と置き換える。結び付けは、仕様管理票を作るスキルの番号の振りと同じ決め方(文の指紋が同じなら同じ番号、文書の番号が同じで文の重なりが 0.5 以上なら引き継ぎ、決まらない形は「同じ仕様か」の問い合わせ)で行い、新しい番号を振らず、承認と番号を変えない。探す範囲は、設計の文書のフォルダの下の .md、.markdown、.txt のファイルと、コードとテストのフォルダの下の .js、.jsx、.mjs、.cjs、.ts、.tsx のファイルで、どれも全階層とし、node_modules/、.git/、.tools/ と、名前が「.」で始まるファイルとフォルダを除く。設計の文書の要件の記載が 0 件のときは spec.db を変えずに止まり、コードとテストが 0 件のときは 0 件のまま続ける
+// 引数: "<仕様管理のフォルダ>" --docs "<設計の文書のフォルダ>" --code "<コードのフォルダ>" --tests "<テストのフォルダ>" [--overwrite]
 // 読むもの: <仕様管理のフォルダ>/spec.db、設計の文書、コード、テストのフォルダの下のファイル
 // 書くもの: <仕様管理のフォルダ>/spec.db(今の回を足したもの)。途中の一時のファイル <仕様管理のフォルダ>/.spec.db.<プロセスの番号>.work(終わる前に消す)。標準出力に JSON({"今の回": {"回の番号", "工程ごとの読んだ件数", "読めなかった資料の件数"}})。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は今の回を書いた。1 は要件の記載が 0 件か、フォルダを読めないか、spec.db に今の回を書けない。2 は node:sqlite を使えない、または引数の誤り
+// 終了コード: 0 は今の回を書いた。1 は要件の記載が 0 件か、フォルダを読めないか、spec.db に今の回を書けない。2 は node:sqlite を使えない、または引数の誤り。4 は spec.db があり、--overwrite がない(書かずに、上書きするパスを標準出力に出す)
 import fs from 'node:fs';
 import path from 'node:path';
 import { LAYERS, LedgerError, addRun, allSpecs, ensureWorkTables, guard, isMain, openLedger, requireSqlite } from './ledger-db.mjs';
@@ -108,6 +108,7 @@ function indexLayer(db, layer) {
 }
 // 今の文書の仕様(createCurrentView の後は今の中身)と、今のコード、テストに書かれた番号から、origin が「番号」のつながりを作り直す。人が承認したつながり(origin が「承認」)は残し、同じ組を番号で重ねてつながない
 export function linkByNumber(db, form) {
+  // 前後が英数字の文字列を番号と取り違えないように、否定の先読みと後読みで番号の語だけを拾う
   const tokenRe = new RegExp(`(?<![A-Za-z0-9-])(?:REQ-[0-9]{4,}|BD-[0-9]{4,}|DD-[0-9]{5,}|${form})(?![0-9])`, 'g');
   const count = Object.fromEntries(PAIR_NAMES.map((n) => [n, 0]));
   db.exec('BEGIN');
@@ -128,6 +129,7 @@ export function linkByNumber(db, form) {
         const own = d.doc_no;
         let first = true;
         for (const m of String(d.text ?? '').matchAll(tokenRe)) {
+          // 文の先頭(区切りの記号 1 文字の後ろまで)にある自分の番号は、ほかの仕様への参照でないので飛ばす
           if (first && own && m[0] === own && m.index <= 1) { first = false; continue; }
           first = false;
           const u = up.resolve(m[0]);
@@ -208,10 +210,12 @@ export function readCurrent(db, { docsDir, codeDir, testsDir, reading }) {
 
 function main() {
   requireSqlite();
-  const a = parseArgs(process.argv.slice(2), ['--docs', '--code', '--tests']);
+  const argv = process.argv.slice(2);
+  const overwrite = argv.includes('--overwrite');
+  const a = parseArgs(argv.filter((x) => x !== '--overwrite'), ['--docs', '--code', '--tests']);
   if (!a || a.pos.length !== 1 || !a.named['--docs'] || !a.named['--code'] || !a.named['--tests']) {
     console.error('理由: 今の文書、コード、テストを読み直すスクリプトの引数が、"<仕様管理のフォルダ>" と --docs、--code、--tests の組でない');
-    console.error('ユーザーが次にすること: node "<SKILL.md があるフォルダ>/scripts/read-current-entries.mjs" "<仕様管理のフォルダ>" --docs "<設計の文書のフォルダ>" --code "<コードのフォルダ>" --tests "<テストのフォルダ>" の形で、もう一度実行する');
+    console.error('ユーザーが次にすること: node "<SKILL.md があるフォルダ>/scripts/read-current-entries.mjs" "<仕様管理のフォルダ>" --docs "<設計の文書のフォルダ>" --code "<コードのフォルダ>" --tests "<テストのフォルダ>" [--overwrite] の形で、もう一度実行する');
     process.exit(2);
   }
   const specDir = a.pos[0];
@@ -219,6 +223,12 @@ function main() {
   const readable = (d) => { try { return fs.statSync(d).isDirectory() && (fs.readdirSync(d), true); } catch { return false; } };
   for (const [name, dir] of [['設計の文書', a.named['--docs']], ['コード', a.named['--code']], ['テスト', a.named['--tests']]]) {
     if (!readable(dir)) throw new LedgerError(1, `今の文書、コード、テストを読めない(${dir})`, `${name}のフォルダのパスを確かめてから、もう一度実行する`);
+  }
+  // 今の回を追加すると spec.db の中身が必ず変わるので、使う人の確認(--overwrite)がないときは、書かずに上書きするパスを出す
+  if (!overwrite && fs.existsSync(specDb)) {
+    console.log(specDb);
+    process.exitCode = 4;
+    return;
   }
   const first = openSpecDb(specDb);
   let reading;

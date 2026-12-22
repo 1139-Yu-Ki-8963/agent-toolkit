@@ -185,6 +185,7 @@ export function verifyLedgerHtml(html) {
   // 仕様の文の中の URL は、参照に数えないので、詳細の JSON を除いて見る
   const shell = html.replace(/<script id="ledger-data"[^>]*>.*?<\/script>/s, '');
   need(!/<script[^>]*\ssrc=|<link\s|<img\s|@import|url\(|https?:\/\//.test(shell), '外のファイルへの参照がある');
+  // 埋め込んだ詳細の JSON を取り出して、spec.db の中身と比べるため
   const dm = /<script id="ledger-data" type="application\/json">(.*?)<\/script>/s.exec(html);
   let data = null;
   try { data = dm ? JSON.parse(dm[1]) : null; } catch { data = null; }
@@ -192,8 +193,10 @@ export function verifyLedgerHtml(html) {
   // 書き出した HTML から、表(id が main の table)の中身、先頭の行(見出し)、見出しの文字、上の 1 行の文を取り出し、決まりの形に合うかを見る。タグの中の属性は読み飛ばし、見出しの文字だけを取る
   const table = /<table id="main"[^>]*>(.*?)<\/table>/s.exec(html)?.[1] ?? '';
   const head = /<tr>(.*?)<\/tr>/s.exec(table)?.[1] ?? '';
+  // 列の数と並びを確かめるために、見出しの行から列の名前を取り出す
   const heads = [...head.matchAll(/<th[^>]*>(?:<span>)?([^<]+)/g)].map((m) => m[1]);
   need(JSON.stringify(heads) === JSON.stringify(['番号', '機能 / 仕様', ...COLS]), `表の見出しが 8 列(番号、機能 / 仕様、${COLS.join('、')})でない: ${heads.join('、')}`);
+  // 画面の上の件数の表示から、要確認の件数と仕様の件数を取り出す
   const meta = /<p class="so-sub" id="meta">([^<]*)<\/p>/.exec(html)?.[1] ?? '';
   const mm = /^要確認 ([0-9]+) 件\(仕様 ([0-9]+) 件\)$/.exec(meta);
   need(mm !== null, `上の 1 行が「要確認 <件数> 件(仕様 <件数> 件)」の形でない: ${meta}`);

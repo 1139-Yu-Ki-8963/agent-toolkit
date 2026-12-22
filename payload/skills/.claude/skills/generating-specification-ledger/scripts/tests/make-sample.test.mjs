@@ -10,7 +10,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { SCRIPTS } from './pipeline-helper.mjs';
 import { tmpDir } from './ledger-fixture.mjs';
+import { test } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 
+test('make-sample の確かめ', { skip: AJV_SKIP }, async () => {
 const tmp = tmpDir('make-sample-');
 try {
   const run = (...args) => spawnSync(process.execPath, [path.join(SCRIPTS, 'make-sample.mjs'), ...args], { encoding: 'utf8' });
@@ -33,3 +36,4 @@ try {
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
+});

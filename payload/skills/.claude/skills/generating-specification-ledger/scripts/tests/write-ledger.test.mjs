@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: write-ledger.mjs が、作業中の spec.db から spec.db(回を追加)、spec.sql(.dump と同じ文字)、仕様管理票.html を最終の置き場に直接書き、中身が同じファイルを書かず、違うファイルがあって --overwrite がないときに書かずに終了コード 4 で上書きするパスを出し、途中の表を最終の spec.db に入れず、前の回の行を残すことを確かめる
+// 目的: write-ledger.mjs が、作業中の spec.db から spec.db(回を追加)、spec.sql(.dump と同じ文字)、仕様管理票.html を最終の置き場に直接書き、中身が同じファイルを書かず、すべて同じときは終了コード 3 になり、すべて同じときは終了コード 3 になり、違うファイルがあって --overwrite がないときに書かずに終了コード 4 で上書きするパスを出し、途中の表を最終の spec.db に入れず、前の回の行を残すことを確かめる
 // 引数: なし
 // 読むもの: ../write-ledger.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -11,7 +11,10 @@ import { openLedger } from '../ledger-db.mjs';
 import { dumpLedgerSql } from '../dump-ledger-sql.mjs';
 import { answerAll, inputArgs, prepare, runScript } from './pipeline-helper.mjs';
 import { tmpDir } from './ledger-fixture.mjs';
+import { test } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 
+test('write-ledger の確かめ', { skip: AJV_SKIP }, async () => {
 const tmp = tmpDir('write-ledger-');
 try {
   const root = path.join(tmp, 'p');
@@ -43,7 +46,7 @@ try {
   assert.ok(html.includes('<p class="so-sub" id="meta">要確認 7 件(仕様 7 件)</p>'));
   // 同じ中身を書き直しても、書かない(全件が変更なし)
   const r2 = runScript('write-ledger.mjs', [work, out]);
-  assert.equal(r2.status, 0, r2.stderr);
+  assert.equal(r2.status, 3, r2.stderr);
   assert.deepEqual(JSON.parse(r2.stdout), { 書いたファイルの一覧: [], 変更なしの一覧: j1.書いたファイルの一覧 });
   // 受入条件 13 と同じ入力で同じ中身: 別の作業フォルダから流しても、同じ HTML と spec.sql
   const work2 = path.join(tmp, 'work2');
@@ -84,3 +87,4 @@ try {
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
+});

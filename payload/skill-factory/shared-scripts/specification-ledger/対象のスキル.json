@@ -10,7 +10,10 @@
   },
   {
    "名前": "reconciling-specification-layers",
-   "正本": "payload/skills/.claude/skills/reconciling-specification-layers"
+   "正本": "payload/skills/.claude/skills/reconciling-specification-layers",
+   "追加で写すファイル": [
+    "references/文書の読み方の設定.schema.json"
+   ]
   }
  ]
 }

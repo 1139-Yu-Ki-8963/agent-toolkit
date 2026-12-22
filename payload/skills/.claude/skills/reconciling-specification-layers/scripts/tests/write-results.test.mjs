@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { dumpLedgerSql } from '../dump-ledger-sql.mjs';
+import { fileQuote } from '../fingerprint.mjs';
 import { openLedger } from '../ledger-db.mjs';
 import { verifyLedgerHtml } from '../render-ledger-html.mjs';
 import { buildSarif } from '../write-results.mjs';
@@ -22,7 +23,7 @@ const edit = (root, rel, from, to) => {
   fs.writeFileSync(f, t.replace(from, to));
 };
 const upto = (root, spec) => {
-  for (const [name, args] of [['read-current-entries.mjs', [spec, ...inputArgs(root)]], ['check-layers.mjs', [spec]]]) {
+  for (const [name, args] of [['read-current-entries.mjs', [spec, ...inputArgs(root), '--overwrite']], ['check-layers.mjs', [spec]]]) {
     const r = runScript(name, args);
     assert.equal(r.status, 0, `${name}: ${r.stderr}`);
   }
@@ -67,7 +68,12 @@ try {
   for (const r of results) {
     assert.ok(['spec-gap', 'spec-orphan', 'spec-drift', 'spec-pending'].includes(r.ruleId));
     assert.equal(r.baselineState, 'new', '前の回に検査の結果がないので、すべて新しい');
-    assert.match(r.partialFingerprints['fileQuote/v1'], /^[0-9a-f]{16}$/);
+    assert.match(r.partialFingerprints['fileQuote/v1'], /^fileQuote\/v1:[0-9a-f]{32}$/);
+    // 前の版の 16 桁の指紋を持つ記録は、今の形に直して比べる
+    const legacy = { fpTarget: 'a'.repeat(16), fp: 'b'.repeat(16), rule: 'spec-gap', file: 'docs/a.md', line: 1, quote: 'りんご', message: 'm' };
+    const now = { ...legacy, fp: fileQuote('docs/a.md', 'りんご') };
+    assert.equal(buildSarif([now], new Map([[legacy.fpTarget, legacy]])).runs[0].results[0].baselineState, 'unchanged');
+    assert.equal(buildSarif([], new Map([[legacy.fpTarget, legacy]])).runs[0].results[0].partialFingerprints['fileQuote/v1'], now.fp);
     assert.match(r.properties.番号, /^F[0-9]{3,}$/, '指摘ごとの人が読む通し番号');
     assert.ok(r.message.text.length > 0);
     assert.ok(r.locations[0].physicalLocation.artifactLocation.uri.length > 0);
