@@ -111,7 +111,12 @@ function withCasesRaw(stage = '結合') {
 
 const { enrichCases } = require('./enrich-fixtures.js');
 // スクリプトが作る欄(識別、シナリオの識別、引用、指紋、指摘の状態)を足した、テストケースの JSON
-const withCases = (stage = '結合') => enrichCases(withCasesRaw(stage), scenarioJson(stage));
+const withCases = (stage = '結合') => {
+  const o = enrichCases(withCasesRaw(stage), scenarioJson(stage));
+  // テストの種類は、結合と総合のテストケースの必須の欄
+  o.テストケース.forEach((c) => { c.テストの種類 = stage === '総合' ? '業務シナリオ' : 'インターフェーステスト'; });
+  return o;
+};
 
 module.exports = { scenarioJson, withCases };
 

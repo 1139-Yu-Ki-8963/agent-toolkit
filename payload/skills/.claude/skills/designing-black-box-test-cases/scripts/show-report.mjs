@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 書いたテストケースの JSON(と前の回の JSON)から、チャットの報告の文面を、assets/手順の進め方/チャットの報告の表示.md の形で出す
 // 引数: "<テストケースの JSON のパス>" "<テスト仕様書の HTML のパス>" "<HTML の確かめの結果の 1 行>" [--prev "<前の回の JSON のパス>"] [--json-unchanged] [--html-unchanged] [--note "<選び方の補足>"]
-// 読むもの: テストケースの JSON、--prev の JSON
+// 読むもの: テストケースの JSON、--prev の JSON、references/テストの種類.md(結合のときだけ)
 // 書くもの: なし(標準出力に報告の文面を出す)
 // 終了コード: 0 は出した。2 は引数か JSON の誤り(標準エラーに「理由:」と「ユーザーが次にすること:」の 2 行)
 import fs from 'node:fs';
@@ -72,5 +72,10 @@ if (out.length === 0) lines.push('- どの候補にも入らなかった見出�
 else {
   const parts = out.map(r => `${r['確かめるべきもの'].replace(/^工程の単位: /, '')}${(r['確かめていない理由'].match(/[(（].*[)）]/) || [''])[0]}`);
   lines.push(`- どの候補にも入らなかった見出し: ${parts.join('、')}(${jsonPath} の \`節.網羅\`)`);
+}
+if (cur['工程'] === '結合') {
+  const table = fs.readFileSync(new URL('../references/テストの種類.md', import.meta.url), 'utf8');
+  const names = (table.split(/^## 結合$/m)[1] || '').split(/^## /m)[0].split('\n').filter(l => l.startsWith('|')).slice(2).map(l => l.split('|')[1].trim());
+  lines.push(`- テストケースが 0 件のテストの種類: ${list(names.filter(n => !cur['テストケース'].some(c => c['テストの種類'] === n)))}`);
 }
 process.stdout.write(lines.join('\n') + '\n');

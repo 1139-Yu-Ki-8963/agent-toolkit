@@ -59,7 +59,24 @@ const JOIN_FIELDS = ['区分', '受け渡すデータ'];
 const ALL_FIELDS = ['条件', '業務の結果', '前のシナリオ', '次のシナリオ'];
 const ALL_OPTIONAL = ['条件の文'];
 
-// opts.stageRules が false のとき(古い JSON を開く画面の描画)は、工程ごとの欄の確かめを行わない
+// パスを、基準のフォルダから解決した絶対パスにする。ファイルがあるときは、リンクをたどった先にする(相対と絶対の書き方の違いで比べ誤らないため)
+function realOf(base, p) {
+  const abs = path.resolve(base, String(p));
+  try { return fs.realpathSync(abs); } catch (e) { return abs; }
+}
+// ファイルが、一覧のパス(ファイルかフォルダ)に当たるか
+const isUnder = (base, list, file) => { const f = realOf(base, file); return A(list).some((b) => { const d = realOf(base, b); return f === d || f.startsWith(d.endsWith(path.sep) ? d : d + path.sep); }); };
+// 結合の欄 出典の区分 は必須。「詳細設計」は、トップの欄 詳細設計の資料 のファイルの出典を 1 件以上、「業務の資料」は、業務の資料(詳細設計の資料を除く)の出典を 1 件以上持つ
+function checkSourceKind(obj, sc, p, err, base) {
+  const kind = sc['出典の区分'];
+  if (kind === undefined) { err(`${p}.出典の区分`, '結合のシナリオに、欄 出典の区分 が無い'); return; }
+  const files = A(sc['出典']).map((o) => O(o)['ファイル']).filter(isStr);
+  const detail = (f) => isUnder(base, obj['詳細設計の資料'], f);
+  if (kind === '詳細設計' && !files.some(detail)) err(`${p}.出典`, '出典の区分が「詳細設計」なのに、出典にトップの欄 詳細設計の資料 のファイルと行の範囲がない');
+  if (kind === '業務の資料' && !files.some((f) => !detail(f) && isUnder(base, obj['業務の資料'], f))) err(`${p}.出典`, '出典の区分が「業務の資料」なのに、出典に業務の資料のファイルがない');
+}
+
+// opts.stageRules が false のとき(古い JSON を開く画面の描画)は、工程ごとの欄の確かめを行わない。opts.root は、資料の相対パスを解くフォルダ(ないときは、今のフォルダ)
 function validate(obj, opts = {}) {
   const errors = [];
   const err = (p, m) => errors.push(`${p}: ${m}`);
@@ -77,6 +94,7 @@ function validate(obj, opts = {}) {
       if (blank(sc['シナリオ文'])) err(`${p}.シナリオ文`, 'シナリオ文が無いか空(全工程で必ず持つ)');
       const [need, forbid] = obj['工程'] === '結合' ? [JOIN_FIELDS, ALL_FIELDS.concat(ALL_OPTIONAL)] : obj['工程'] === '総合' ? [ALL_FIELDS, JOIN_FIELDS] : [[], []];
       for (const k of need) if (sc[k] === undefined) err(`${p}.${k}`, `${obj['工程']}のシナリオに、欄 ${k} が無い`);
+      if (obj['工程'] === '結合') checkSourceKind(obj, sc, p, err, opts.root || process.cwd());
       for (const k of forbid) if (sc[k] !== undefined) err(`${p}.${k}`, `${obj['工程']}のシナリオに、${obj['工程'] === '結合' ? '総合' : '結合'}の欄 ${k} がある`);
     }
     if (isStr(sc.ID)) { if (scenarioIds.has(sc.ID)) err(`${p}.ID`, `ID が重複している: ${sc.ID}`); scenarioIds.add(sc.ID); }
@@ -180,7 +198,7 @@ function linkErrors(jsonPath, baseDir) {
   return lines.length ? lines : ['つながりの確かめを実行できない(終了コード ' + r.status + ')'];
 }
 
-module.exports = { validate, validateFile, validateObject, identityOf, assignIdentities, canonical };
+module.exports = { validate, validateFile, validateObject, identityOf, assignIdentities, canonical, isUnder };
 
 if (require.main === module) {
   const args = process.argv.slice(2);
@@ -196,7 +214,7 @@ if (require.main === module) {
     process.exit(1);
   }
   // 形(Ajv)と形で書けない決まり、基準のフォルダがあるときは引用の確かめの順に確かめる
-  const errors = validateFile(args[0]);
+  const errors = validateFile(args[0], { root: args[1] });
   if (errors.length === 0 && args.length === 2) errors.push(...linkErrors(args[0], args[1]));
   if (errors.length > 0) {
     process.stderr.write('理由: シナリオの JSON の形から外れた箇所が ' + errors.length + ' 件ある\n' + errors.join('\n') + '\nユーザーが次にすること: 上の行の箇所を直してから、もう一度実行する\n');

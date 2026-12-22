@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: テストケースの JSON(テストケース-<工程>.json と、結果入りの テストケース-結果-<番号>.json)の、形のファイル(references/テストケースの JSON の形.schema.json)で書けない決まり(ID と識別の重複、先に行うテストケースの循環、仮の番号と指摘の番号と ID が節にあること、網羅の ○ と × と理由の食い違い、扱いごとの決まり、識別の作り方)を確かめる。直接実行すると、先に check-shape.mjs で形(欄の抜け、型、決まった値の外)を確かめる
+// 目的: テストケースの JSON(テストケース-<工程>.json と、結果入りの テストケース-結果-<番号>.json)の、形のファイル(references/テストケースの JSON の形.schema.json)で書けない決まり(ID と識別の重複、先に行うテストケースの循環、仮の番号と指摘の番号と ID が節にあること、網羅の ○ と × と理由の食い違い、扱いごとの決まり、識別の作り方、結合と総合のテストケースのテストの種類)を確かめる。直接実行すると、先に check-shape.mjs で形(欄の抜け、型、決まった値の外)を確かめる
 // 引数: <テストケースの JSON のパス> [<引用の基準のフォルダ>]
-// 読むもの: 引数の JSON と、check-shape.mjs と references/テストケースの JSON の形.schema.json。基準のフォルダがあるときは、references/テストケースの JSON の形.つながり.json と check-links.mjs と、基準のフォルダの下の引用のファイルも読む
+// 読むもの: 引数の JSON と、check-shape.mjs と references/テストケースの JSON の形.schema.json と references/テストの種類.md。基準のフォルダがあるときは、references/テストケースの JSON の形.つながり.json と check-links.mjs と、基準のフォルダの下の引用のファイルも読む
 // 書くもの: なし(外れを標準エラーに 1 行 1 件で出す。問題がなければ標準出力に「問題なし:」で始まる 1 行を出す)
 // 終了コード: 0 は問題なし。1 は外れがあるか、JSON を読めない。2 は引数の誤り
 // export: validate(obj) は、形が合った JSON の外れの文字列の配列を返す。identityOf(種類, 行) と assignIdentities(行の配列, 種類) は識別を作る。validateFile(パス) は、形の確かめ(check-shape.mjs)のあとに validate を通した外れの配列を返す。validateObject(オブジェクト) は、同じ確かめをメモリの中の JSON に行う
@@ -15,6 +15,13 @@ const HANDLINGS = ['見出し', '空の行', '決まりを挙げた', '決まり
 const OUT_OF_SCOPE = ['ホワイトボックステスト', '経験ベースの技法', '受け入れテスト', '移行と業務(運用など)の領域', 'システム統合テスト(結合に仮に置いた)'];
 const TECHNIQUES = ['境界値分析', '同値分割法', 'デシジョンテーブルテスト', '状態遷移テスト', '直交表', 'シナリオテスト'];
 const ID_RE = /^TC-\d+$/;
+const TYPE_FILE = path.join(__dirname, '..', 'references', 'テストの種類.md');
+// 工程(結合か総合)の表の列「種類」の値の配列。単体は、表がないので null
+function typeNamesOf(stage) {
+  if (stage !== '結合' && stage !== '総合') return null;
+  const part = (fs.readFileSync(TYPE_FILE, 'utf8').split(new RegExp('^## ' + stage + '$', 'm'))[1] || '').split(/^## /m)[0];
+  return part.split('\n').filter((l) => /^\|/.test(l)).slice(2).map((l) => l.split('|')[1].trim());
+}
 const FINDING_RE = /^指摘-\d+$/;
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -69,9 +76,15 @@ function validate(obj) {
   const ids = new Set();
   const priorOf = new Map();
   const phaseRefs = new Set();
+  const typeNames = typeNamesOf(obj['工程']);
   cases.forEach((tc, i) => {
     const p = `テストケース[${i}]`;
     if (!isObj(tc)) return;
+    if (typeNames) {
+      const t = tc['テストの種類'];
+      if (t === undefined) err(`${p}.テストの種類`, `${obj['工程']}のテストケースは、この欄が必須。references/テストの種類.md の${obj['工程']}の表の種類の名前を書く`);
+      else if (!typeNames.includes(t)) err(`${p}.テストの種類`, `references/テストの種類.md の${obj['工程']}の表にない名前: ${JSON.stringify(t)}(${typeNames.join('、')} のどれかを書く)`);
+    }
     if (isStr(tc.ID)) {
       if (ids.has(tc.ID)) err(`${p}.ID`, `ID が重複している: ${tc.ID}`);
       ids.add(tc.ID);

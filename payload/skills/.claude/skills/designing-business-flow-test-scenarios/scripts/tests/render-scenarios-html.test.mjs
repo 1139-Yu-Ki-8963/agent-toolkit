@@ -51,12 +51,12 @@ for (const stage of ['結合', '総合', '販売と在庫']) {
     for (const f of json['節']['業務の資料への指摘']) assert.ok(html.includes(`id="指摘-${f['番号']}"`), `指摘-${f['番号']} がない`);
   });
 
-  test(`${stage}: サイドバーの頭は、小さい字「シナリオ」、名前、工程の印と回の印で、項目は 今回の状態、シナリオ、網羅の表 と まとまり「シナリオの補足」と 記録、読み方`, { skip: AJV_SKIP }, () => {
+  test(`${stage}: サイドバーの頭は、小さい字「シナリオ」、名前、工程の印で、項目は 概要、シナリオ、網羅の表 と まとまり「シナリオの補足」と 記録、読み方`, { skip: AJV_SKIP }, () => {
     const side = html.match(/<nav class="side"[\s\S]*?<\/nav>/)[0];
     assert.ok(side.includes('<div class="stitle">シナリオ</div>'));
-    assert.ok(side.includes(`<div class="ssub"><span class="spill">${shown}</span><span class="spill">1 回目</span></div>`));
+    assert.ok(side.includes(`<div class="ssub"><span class="spill">${shown}</span></div>`));
     const items = [...side.matchAll(/<a class="item[^"]*" href="#(\w+)"[^>]*><span>([^<]*)<\/span>(?:<span class="cnt[^"]*">(\d+)<\/span>)?/g)].map((m) => `${m[2]}:${m[3] ?? ''}`);
-    assert.deepEqual(items, ['今回の状態:', `シナリオ:${json['シナリオ'].length}`, `網羅の表:${json['節']['網羅'].length}`, `仮に決めた点:${json['節']['仮に決めた点'].length}`, `足りない箇所:${json['節']['足りない箇所'].length}`, `業務の資料への指摘:${json['節']['業務の資料への指摘'].length}`, `読んだ範囲:${json['節']['読んだ範囲']['ファイル'].length}`, '記録:', '読み方:']);
+    assert.deepEqual(items, ['概要:', `シナリオ:${json['シナリオ'].length}`, `網羅の表:${json['節']['網羅'].length}`, `仮に決めた点:${json['節']['仮に決めた点'].length}`, `足りない箇所:${json['節']['足りない箇所'].length}`, `業務の資料への指摘:${json['節']['業務の資料への指摘'].length}`, `読んだ範囲:${json['節']['読んだ範囲']['ファイル'].length}`, '記録:', '読み方:']);
     assert.ok(side.indexOf('<div class="grp">シナリオの補足</div>') > side.indexOf('網羅の表'));
     assert.ok(side.indexOf('<div class="sfoot">') > side.indexOf('読んだ範囲'));
   });
@@ -77,8 +77,8 @@ for (const stage of ['結合', '総合', '販売と在庫']) {
 
   test(`${stage}: シナリオの一覧の見出しは、JSON の新しい欄の列。1 行ごとに、閉じた流れの行がある`, { skip: AJV_SKIP }, () => {
     const head = html.match(/<table class="mx scn[^"]*">[\s\S]*?<\/thead>/)[0].replace(/<[^>]+>/g, ',').replace(/,+/g, ',');
-    // 見本の JSON は、工程ごとの新しい欄を持つので、一覧は新しい列(結合は 区分 から 出典 まで、総合は 誰が から 出典 まで)
-    const want = shown === '結合' ? ',ID,区分,どこから → どこへ,受け渡すデータ,渡った先で確かめる登録・表示,出典,仮,' : ',ID,誰が,どんな状態で(条件),何をして,確かめる業務の結果,業務の連なり,出典,';
+    // 見本の JSON は、工程ごとの新しい欄を持つので、一覧は新しい列(結合は シナリオ文 から 出典 まで、総合は シナリオ文、出典、前後に連結するシナリオ)
+    const want = shown === '結合' ? ',ID,シナリオ文,区分,出典,' : ',ID,シナリオ文,出典,前後に連結するシナリオ,';
     assert.equal(head, want);
     assert.equal((html.match(/<tr class="scn-row"[^>]*aria-expanded="false"/g) || []).length, json['シナリオ'].length);
     assert.equal((html.match(/<tr class="scn-flow"[^>]* hidden>/g) || []).length, json['シナリオ'].length);

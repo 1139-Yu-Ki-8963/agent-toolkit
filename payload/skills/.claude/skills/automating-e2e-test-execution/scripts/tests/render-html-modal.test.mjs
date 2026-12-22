@@ -110,9 +110,7 @@ for (const w of [1280, 375]) {
     assert.ok(Math.abs(m.bandTop - m.bodyTop) <= 1 && m.bandH > 0, '中身を下へ動かしたあとも、帯がモーダルの上にある(帯の上端 ' + m.bandTop + '、モーダルの中身の上端 ' + m.bodyTop + ')');
     assert.ok(m.dlgOver <= 1, 'モーダルの中身が、横に ' + m.dlgOver + 'px はみ出す');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'ページが横にはみ出す');
-    // 一覧の、実行前の行の実施日と実施者の欄
-    const cells = await page.evaluate((id) => { const r = document.querySelector('.tc-row[data-case$="' + id.toLowerCase() + '"]'); return [r.querySelector('.c-date').textContent.trim(), r.querySelector('.c-tester').textContent.trim()]; }, d.テストケース[0].ID);
-    assert.deepEqual(cells, ['', ''], '一覧の実行前の行の実施日と実施者は空');
+    assert.equal(await page.evaluate(() => document.querySelectorAll('.tc-row .c-date, .tc-row .c-tester, .tc-row .c-method').length), 0, '一覧に、実施方法、実施日、実施者の列を書かない');
     assert.ok(!/実施(日|者)\s*なし/.test(await page.evaluate(() => document.querySelector('#mbody').innerText)), '「なし」と出さない');
     await ctx.close();
   });

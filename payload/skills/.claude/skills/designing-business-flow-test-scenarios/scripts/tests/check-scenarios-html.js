@@ -14,6 +14,10 @@
 // 5. サイドバーと本文に、単体・結合・総合の切り替えがないか
 // 6. 見える文にバッククォートの字がないか
 // 7. 幅 375px と 1280px で、サイドバーの項目ごとの画面が横にはみ出さず、高さが 20,000px を超えないか
+// 8. <title> とサイドバーの名前が、業務の名前(なければ業務の資料の名前)か
+// 9. 読み込んだときに 1 行目が閉じているか。選べる値が 1 つ以下の絞り込みがないか。区分のカードがないか。総合の条件の欄が一覧より後ろにあるか
+// 10. 幅 1280px で、見えている表の見出しのセルが 1 行か(class が wrapok の列を除く)
+// 11. 見える文に、流す人向けの言葉(もう一度流す、回目、前の回、スキルを流し直す、チャットで伝える)がないか
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -74,10 +78,11 @@ const head = ((scnView.match(/<table class="mx scn[^"]*">[\s\S]*?<\/thead>/) || 
 // 一覧の列は、JSON の欄で決まる。結合で 区分 か シナリオ文 か 受け渡すデータ を持つ JSON と、総合で条件、シナリオ文、業務の結果、前後のシナリオのどれかを持つ JSON は、新しい列。ほかは、今の列
 const any = (f) => scs.some(f);
 const newJoin = doc['工程'] === '結合' && any((x) => x['区分'] || x['シナリオ文'] || x['受け渡すデータ']);
-const newAll = doc['工程'] === '総合' && any((x) => x['条件'] || x['条件の文'] || x['シナリオ文'] || x['業務の結果'] || (x['前のシナリオ'] || []).length || (x['次のシナリオ'] || []).length);
+const newAll = doc['工程'] === '総合';
+const linked = any((x) => (x['前のシナリオ'] || []).length || (x['次のシナリオ'] || []).length);
 let wantCols = ['ID', '名前', '種類', '担い手', '段の数', '仮の番号'];
-if (newJoin) wantCols = ['ID'].concat(any((x) => x['区分']) ? ['区分'] : [], ['どこから → どこへ'], any((x) => x['受け渡すデータ']) ? ['受け渡すデータ'] : [], ['渡った先で確かめる登録・表示'], any((x) => x['出典の区分']) ? ['出典'] : [], ['仮']);
-if (newAll) wantCols = ['ID', '誰が'].concat(any((x) => x['条件の文'] || x['条件']) ? ['どんな状態で(条件)'] : [], [any((x) => x['シナリオ文']) ? '何をして' : '名前', '確かめる業務の結果'], any((x) => (x['前のシナリオ'] || []).length || (x['次のシナリオ'] || []).length) ? ['業務の連なり'] : [], any((x) => x['出典の区分']) ? ['出典'] : []);
+if (newJoin) wantCols = ['ID', 'シナリオ文'].concat(any((x) => x['区分']) ? ['区分'] : [], any((x) => x['出典の区分']) ? ['出典'] : [], linked ? ['前後に連結するシナリオ'] : []);
+if (newAll) wantCols = ['ID', any((x) => x['シナリオ文']) ? 'シナリオ文' : '名前', '出典', '前後に連結するシナリオ'];
 if (head !== ',' + wantCols.join(',') + ',') problems.push('列: シナリオの一覧の見出しが「' + head + '」で、' + wantCols.join('、') + ' でない');
 scs.forEach((sc, i) => {
   const r = scRows[i] || '', f = flowRows[i] || '';
@@ -96,6 +101,22 @@ for (const m of html.matchAll(/href="#([^"]*)"/g)) {
   const h = decodeURIComponent(m[1]);
   if (!(views.includes(h) || ids.has(h))) problems.push('リンク: #' + h + ' の先がない');
 }
+
+// ---------- 8. 表題 ----------
+const unesc = (t) => String(t).replace(/<wbr>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+let names = (doc['業務の指定'] || []).filter(Boolean);
+if (!names.length) names = [...new Set(scs.map((x) => x.業務).filter(Boolean))];
+if (!names.length) { const files = doc['業務の資料'].map((p) => path.basename(p).replace(/\.[^.]+$/, '')); names = [files.length >= 2 ? files[0] + ' ほか ' + (files.length - 1) + ' 本' : files[0]]; }
+else names = [names.length >= 4 ? names[0] + ' ほか ' + (names.length - 1) + ' 業務' : names.join('・')];
+const title = unesc((html.match(/<title>([^<]*)<\/title>/) || ['', ''])[1]);
+if (title !== names[0] + 'のシナリオ(' + doc['工程'] + ')') problems.push('表題: <title> が「' + title + '」で、「' + names[0] + 'のシナリオ(' + doc['工程'] + ')」でない');
+const sname = unesc((html.match(/<div class="sname"[^>]*>([\s\S]*?)<\/div>/) || ['', ''])[1]);
+if (sname !== names[0]) problems.push('表題: サイドバーの名前が「' + sname + '」で、「' + names[0] + '」でない');
+
+// ---------- 9. 区分のカードと、条件の欄の位置 ----------
+if (/data-scope="kubun"|class="kcard"/.test(scnView)) problems.push('区分: シナリオの区分のカードがある');
+const condAt = scnView.indexOf('data-scope="cond"');
+if (condAt >= 0 && condAt < scnView.indexOf('class="scn-row"')) problems.push('並び: 総合の条件の欄が、シナリオの一覧より前にある');
 
 // ---------- 5. 単体・結合・総合の切り替えがない ----------
 const sideHtml = (html.match(/<nav class="side"[\s\S]*?<\/nav>/) || [''])[0];
@@ -128,6 +149,10 @@ function loadPlaywright() {
     const ctx = await browser.newContext({ viewport: { width: w, height: 900 } });
     const page = await ctx.newPage();
     await page.goto(url);
+    const firstOpen = await page.evaluate(() => { const r = document.querySelector('.scn-row'); return !!r && r.getAttribute('aria-expanded') === 'true'; });
+    if (firstOpen) problems.push('開閉(' + w + 'px): ページを開いたときに、1 行目が開いている');
+    const few = await page.evaluate(() => Array.from(document.querySelectorAll('.fsel')).filter((e) => Array.from(e.options).filter((o) => o.value).length < 2).map((e) => e.getAttribute('aria-label')).concat(Array.from(document.querySelectorAll('.kpills')).filter((e) => e.querySelectorAll('.kbtn:not([data-k=""])').length < 2).map(() => '区分で絞り込む')));
+    if (few.length) problems.push('絞り込み(' + w + 'px): 選べる値が 1 つ以下の絞り込みがある(' + [...new Set(few)].join('、') + ')');
     // 4. 1 行を押すと流れが開き、もう一度押すと閉じる(最初に開いた行は、押して閉じてから確かめる)
     const target = scs[scs.length - 1].ID;
     await page.evaluate(() => { document.querySelectorAll('.scn-row').forEach((r) => { if (r.getAttribute('aria-expanded') === 'true') r.click(); }); });
@@ -143,7 +168,10 @@ function loadPlaywright() {
     // 塊と絞り込み: 各シナリオの行が、自分の業務(とドメイン)の塊の中にあり、業務を選ぶとその業務の行だけが見え、ドメインを選ぶと業務の選択が、そのドメインの業務だけになる
     await page.evaluate(() => { location.hash = 'scn'; });
     await page.waitForTimeout(30);
-    const hasDom = scs.some((sc) => sc.ドメイン !== '');
+    // 業務の名前が 1 つだけのときと、同じ名前の業務が 2 つ以上のドメインに出るときは、ドメインの段を出さない
+    const bizNames = [...new Set(scs.map((x) => x.業務))];
+    const flat = bizNames.length === 1 || bizNames.some((b) => new Set(scs.filter((x) => x.業務 === b).map((x) => x.ドメイン)).size > 1);
+    const hasDom = !flat && scs.some((sc) => sc.ドメイン !== '');
     const place = await page.evaluate(() => Array.from(document.querySelectorAll('#scn .scn-row')).map((r) => ({ id: r.dataset.sc, biz: (r.closest('details.bgrp').querySelector('summary b') || {}).textContent, dom: r.closest('details.dgrp') ? r.closest('details.dgrp').querySelector('summary b').textContent : null })));
     for (const sc of scs) {
       const q = place.find((x) => x.id === sc.ID);
@@ -152,7 +180,6 @@ function loadPlaywright() {
       if (!hasDom && q && q.dom !== null) problems.push('塊(' + w + 'px): ドメインがないのに、ドメインの塊がある');
     }
     const visibleRows = () => page.evaluate(() => Array.from(document.querySelectorAll('#scn .scn-row')).filter((r) => r.getClientRects().length > 0).map((r) => r.dataset.sc).sort());
-    const bizNames = [...new Set(scs.map((x) => x.業務))];
     if (bizNames.length >= 2) {
       const first = await page.evaluate(() => Array.from(document.querySelectorAll('#scn .f-biz option')).filter((o) => o.value).map((o) => ({ v: o.value, t: o.textContent })));
       const want = scs.filter((x) => x.業務 === bizNames[0]).map((x) => x.ID).sort();
@@ -167,7 +194,7 @@ function loadPlaywright() {
         if (all.length !== scs.length) problems.push('絞り込み(' + w + 'px): 「すべて」に戻しても、見える行が ' + all.length + ' 行で、' + scs.length + ' 件でない');
       }
     }
-    if (hasDom) {
+    if (hasDom && new Set(scs.map((x) => x.ドメイン || 'ドメインなし')).size >= 2) {
       const doms = await page.evaluate(() => Array.from(document.querySelectorAll('#scn .f-dom option')).filter((o) => o.value).map((o) => ({ v: o.value, t: o.textContent })));
       const names = [...new Set(scs.map((x) => x.ドメイン || 'ドメインなし'))];
       const opt = doms.find((o) => o.t.startsWith(names[0] + '('));
@@ -177,9 +204,9 @@ function loadPlaywright() {
         const want = scs.filter((x) => (x.ドメイン || 'ドメインなし') === names[0]).map((x) => x.ID).sort();
         const got = await visibleRows();
         if (JSON.stringify(got) !== JSON.stringify(want)) problems.push('絞り込み(' + w + 'px): ドメイン「' + names[0] + '」を選ぶと、見える行が ' + got.join('、') + ' で、' + want.join('、') + ' でない');
-        const bizOpts = await page.evaluate(() => Array.from(document.querySelectorAll('#scn .f-biz option')).filter((o) => o.value && !o.disabled).map((o) => o.textContent.replace(/\(\d+\)$/, '')));
+        const bizOpts = bizNames.length < 2 ? null : await page.evaluate(() => Array.from(document.querySelectorAll('#scn .f-biz option')).filter((o) => o.value && !o.disabled).map((o) => o.textContent.replace(/\(\d+\)$/, '')));
         const wantBiz = [...new Set(scs.filter((x) => (x.ドメイン || 'ドメインなし') === names[0]).map((x) => x.業務))].sort();
-        if (JSON.stringify(bizOpts.slice().sort()) !== JSON.stringify(wantBiz)) problems.push('絞り込み(' + w + 'px): ドメイン「' + names[0] + '」を選んだときの業務の選択が ' + bizOpts.join('、') + ' で、' + wantBiz.join('、') + ' でない');
+        if (bizOpts && JSON.stringify(bizOpts.slice().sort()) !== JSON.stringify(wantBiz)) problems.push('絞り込み(' + w + 'px): ドメイン「' + names[0] + '」を選んだときの業務の選択が ' + bizOpts.join('、') + ' で、' + wantBiz.join('、') + ' でない');
         await page.selectOption('#scn .f-dom', '');
       }
     }
@@ -193,6 +220,15 @@ function loadPlaywright() {
       const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth, h: document.documentElement.scrollHeight }));
       if (m.sw > m.iw + 1) problems.push('横はみ出し(' + w + 'px): 画面「' + v + '」の幅が ' + m.sw + 'px で、画面の幅 ' + m.iw + 'px を超える');
       if (m.h > MAX_HEIGHT) problems.push('高さ(' + w + 'px): 画面「' + v + '」の高さが ' + m.h + 'px で、' + MAX_HEIGHT + 'px を超える');
+      // 10. 見出しのセルが 1 行か。11. 流す人向けの言葉がないか
+      const seen = await page.evaluate((wide) => {
+        const lines = (el) => { const range = document.createRange(), tops = []; const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n; while ((n = walk.nextNode())) { if (!n.textContent.trim()) continue; range.selectNodeContents(n); for (const r of range.getClientRects()) if (!tops.some((t) => Math.abs(t - r.top) < r.height / 2)) tops.push(r.top); } return tops.length; };
+        const wrapped = wide ? Array.from(document.querySelectorAll('.view:not([hidden]) table thead th:not(.wrapok)')).filter((th) => th.getClientRects().length > 0 && lines(th) > 1).map((th) => th.textContent) : [];
+        const text = document.body.innerText;
+        return { wrapped, words: ['もう一度流す', '回目', '前の回', 'スキルを流し直す', 'チャットで伝える'].filter((x) => text.includes(x)) };
+      }, w === 1280);
+      for (const h of seen.wrapped) problems.push('見出し(' + w + 'px): 画面「' + v + '」の見出しのセル「' + h + '」が、1 行に収まっていない');
+      for (const x of seen.words) problems.push('文(' + w + 'px): 画面「' + v + '」の見える文に「' + x + '」がある');
       if (shots) await page.screenshot({ path: path.join(shots, v + '-' + w + '.png'), fullPage: true });
     }
     await ctx.close();

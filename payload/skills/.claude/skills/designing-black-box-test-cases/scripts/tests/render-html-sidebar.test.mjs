@@ -126,7 +126,7 @@ test('実施前の行のモーダルは、実施日、実施者、ブラウザ�
   }
   assert.ok(html.includes(".dash::after{content:'–'"), '「–」は CSS で出す(文の中に「-」だけの値を置かない)');
   const listRow = html.match(/<tr class="tc-row"[^>]*data-kind="実行前"[\s\S]*?<\/tr>/)[0];
-  assert.ok(/<td class="nw c-date"><\/td><td class="nw c-tester"><\/td>/.test(listRow), '一覧の表の実施日と実施者の欄は、空のまま');
+  assert.ok(listRow && !/c-date|c-tester/.test(listRow), '一覧の表は、実施日と実施者の欄を持たない');
 });
 
 // ブラウザの中で動く関数。要素の字を、折り返した行ごとに分けて返す

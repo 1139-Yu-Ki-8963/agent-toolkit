@@ -6,13 +6,14 @@
 // 終了コード: 0 は問題なし。1 は問題あり(標準出力に 1 行 1 件、標準エラーに「理由:」と「ユーザーが次にすること:」の 2 行)。2 は呼び出しの誤り。3 は Playwright がない。4 は JSON か HTML を読めないか、形が違う、または画像を書けない。5 はブラウザを起動できない。6 は時間切れかブラウザの停止
 //
 // 確かめること
-// 1. 集計の箱の件数と割合、絞り込みのボタンの件数付きの表示、一覧の行の数と列の数、モーダルの中身の数が、JSON と同じか
+// 1. 概要の画面の集計の箱の件数と割合、絞り込みのボタンの件数付きの表示、一覧の行の数と列の数、モーダルの中身の数が、JSON と同じか
 // 2. サイドバーの項目の件数と、各画面の表の行の数が、JSON の節と同じか
 // 3. ページ内のリンク(#...)の先があるか
 // 4. 見える文(ページとモーダルの innerText)にバッククォートの字がないか
 // 5. モーダルの頭が、ID、確かめること、対象、結果の札、実施日、実施者、実施した環境の順に並び、# の URL から直に開けるか
 // 6. 幅 375px と 1280px で、サイドバーの項目ごとの画面とモーダルが横にはみ出さず、高さが 20,000px を超えないか
-// 7. トップの欄 シナリオのファイル を持つ JSON だけ、一覧に列「シナリオ」(テストケースが欄 業務 を持つときは、列「業務」と、業務ごとの塊と、業務の選択と、今回の状態の業務ごとの表も)と、シナリオで絞り込む選択と、上の帯のテストベースの文とシナリオの HTML を開くリンクがあり、選択が行を絞るか。シナリオのファイルを持たない JSON は、この 3 つを持たないか。どちらも、サイドバーに単体・結合・総合の切り替えがないか
+// 7. トップの欄 シナリオのファイル を持つ JSON だけ、一覧に列「シナリオ」(テストケースが欄 業務 を持つときは、業務ごとの塊と、業務の選択と、概要の業務ごとの表も。列「業務」と、見える塊の頭の行は、業務が 2 つ以上のときだけ)と、シナリオで絞り込む選択と、上の帯のテストベースの文とシナリオの HTML を開くリンクがあり、選択が行を絞るか。シナリオのファイルを持たない JSON は、この 3 つを持たないか。どちらも、サイドバーに単体・結合・総合の切り替えがないか
+// 8. 幅 1280px で、見えている表の見出しのセルと、一覧の種類の印が 1 行に収まるか。見える文に、流す人向けの語(もう一度流す、回目、前の回、スキルを流し直す、チャットで伝える)がないか
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -24,6 +25,7 @@ const MAX_HEIGHT = 20000; // 開いたときのままの画面の高さの上限
 const STEP_MS = +process.env.CHECK_HTML_STEP_MS || 60000; // 開く、切り替える、測る、撮るの 1 回ごとの時間の上限(テストでは環境変数で小さくする)
 const PW_MS = STEP_MS + 5000; // Playwright の上限は、within より後に切れるようにする(止まった画面を、within の文で返すため)
 const RESULTS = ['合格', '不合格', '保留', '実行前'];
+const BANNED = ['もう一度流す', '回目', '前の回', 'スキルを流し直す', 'チャットで伝える'];
 const args = process.argv.slice(2);
 if (!(args.length === 2 || (args.length === 4 && args[2] === '--screens'))) {
   process.stderr.write('理由: 引数が、node check-html.js <テストケースの JSON のパス> <HTML のパス> [--screens <画像を書くフォルダ>] の形でない\nユーザーが次にすること: 引数をこの形にそろえて、もう一度実行する\n');
@@ -56,7 +58,8 @@ const pct = (n, d) => (d === 0 ? 'なし' : Math.round((n / d) * 100) + '%');
 const done = counts.合格 + counts.不合格;
 if (summary.total !== total) problems.push('件数: summary の全件が ' + summary.total + ' 件で、JSON の ' + total + ' 件でない');
 for (const r of RESULTS) if (!summary.counts || summary.counts[r] !== counts[r]) problems.push('件数: summary の ' + r + ' が JSON の ' + counts[r] + ' 件でない');
-const statBox = (label) => (html.match(new RegExp('<div class="kpi" data-stat="' + label + '">([\\s\\S]*?)</div></div>')) || [null, null])[1];
+const overview = (html.match(new RegExp('<section class="view" id="state-' + stage + '"[\\s\\S]*?</section>')) || [''])[0];
+const statBox = (label) => (overview.match(new RegExp('<div class="kpi" data-stat="' + label + '">([\\s\\S]*?)</div></div>')) || [null, null])[1];
 const statText = (label) => { const b = statBox(label); return b ? b.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() : null; };
 const wantStat = { 全件: total + ' 件 全件の ' + pct(total, total), 消化率: pct(done, total) + ' ' + done + ' / ' + total + ' 件', 合格率: pct(counts.合格, done) + ' ' + counts.合格 + ' / ' + done + ' 件' };
 for (const r of RESULTS) wantStat[r] = counts[r] + ' 件 全件の ' + pct(counts[r], total);
@@ -71,12 +74,13 @@ for (const [f, n] of [['すべて', total]].concat(RESULTS.map((r) => [r, counts
 const listPart = (html.match(/<table[^>]*data-sec="一覧"[\s\S]*?<\/table>/) || [''])[0];
 const hasScn = typeof doc.シナリオのファイル === 'string';
 const hasBiz = hasScn && cases.some((c) => c.業務);
-// 結合と総合で、テストケースが欄 テストの種類 を持つ JSON は、列「種類」を持つ。結合は列「実施方法」、総合は列名「確かめる業務の結果」と、シナリオの JSON が条件を持つときの列「条件の組み合わせ」を持つ
+// 業務の塊が 2 つ以上のときだけ、列「業務」と、見える塊の頭の行がある
+const multiBiz = hasBiz && new Set(cases.map((c) => c.業務 || '')).size > 1;
+// 結合と総合で、テストケースが欄 テストの種類 を持つ JSON は、列「種類」を持つ。総合は列名「確かめる業務の結果」と、シナリオの JSON が条件を持つときの列「条件の組み合わせ」を持つ
 const hasType = stage !== '単体' && (doc.テストケース || []).some((c) => c.テストの種類);
-const hasMethod = hasType && stage === '結合' && (doc.テストケース || []).some((c) => c.実施方法);
 let hasCond = false, hasResult = false;
 if (hasType && stage === '総合' && doc.シナリオのファイル) { try { const S0 = JSON.parse(fs.readFileSync(path.join(path.dirname(path.resolve(jsonPath)), doc.シナリオのファイル), 'utf8')); hasCond = (S0.シナリオ || []).some((x) => x.条件の文 || x.条件); hasResult = (doc.テストケース || []).length > 0 && (doc.テストケース || []).every((c) => (S0.シナリオ || []).some((x) => x.ID === c.シナリオ && x.業務の結果)); } catch (e) { /* シナリオの JSON がないときは、条件の列を持たず、列の名前は「確かめること」 */ } }
-const wantCols = ['ID'].concat(hasType ? ['種類'] : [], hasBiz ? ['業務'] : [], hasScn ? ['シナリオ'] : [], hasCond ? ['条件の組み合わせ'] : [], [hasResult ? '確かめる業務の結果' : '確かめること'], hasMethod ? ['実施方法'] : [], ['結果', '実施日', '実施者']);
+const wantCols = ['ID'].concat(hasType ? ['種類'] : [], multiBiz ? ['業務'] : [], hasScn ? ['シナリオ'] : [], hasCond ? ['条件の組み合わせ'] : [], [hasResult ? '確かめる業務の結果' : '確かめること'], ['結果']);
 const rowHtml = listPart.match(/<tr class="tc-row"[\s\S]*?<\/tr>/g) || [];
 // 業務を持つ JSON の一覧は、業務ごとの塊で並ぶ。塊の並びは HTML のとおりとし、塊の中は JSON の順とする
 const groupBizList = [...listPart.matchAll(/<tbody class="biz-group" data-biz="([^"]*)">/g)].map((m) => m[1].replace(/&amp;/g, '&'));
@@ -87,7 +91,7 @@ if (hasBiz) {
   ordered = groupBizList.flatMap((b) => cases.filter((c) => (c.業務 || '') === b));
   for (const b of groupBizList) {
     const want = cases.filter((c) => (c.業務 || '') === b).length;
-    const head = (listPart.match(new RegExp('<tbody class="biz-group" data-biz="' + b + '"><tr class="biz-head"><th colspan="\\d+">[^<]*<span class="biz-n">(\\d+)</span> 件</th>')) || [])[1];
+    const head = (listPart.match(new RegExp('<tbody class="biz-group" data-biz="' + b + '"><tr class="biz-head"' + (multiBiz ? '' : ' hidden') + '><th colspan="\\d+">[^<]*<span class="biz-n">(\\d+)</span> 件</th>')) || [])[1];
     if (+head !== want) problems.push('塊: 業務「' + b + '」の塊の頭の件数が ' + head + ' で、' + want + ' 件でない');
   }
 } else if (/biz-group|biz-head/.test(listPart)) problems.push('塊: 業務を持たない JSON の一覧に、業務ごとの塊がある');
@@ -96,7 +100,7 @@ rowHtml.forEach((r, i) => {
   const n = (r.match(/<td/g) || []).length;
   if (n !== wantCols.length) problems.push('列: 一覧の ' + (i + 1) + ' 行目が ' + n + ' 列で、' + wantCols.length + ' 列(' + wantCols.join('、') + ')でない');
   if (hasScn && ordered[i] && !new RegExp('<td class="nw c-scn mono">' + (ordered[i].シナリオ || '') + '</td>').test(r)) problems.push('列: 一覧の ' + (i + 1) + ' 行目の列「シナリオ」が、JSON の ' + (ordered[i].シナリオ || '(なし)') + ' でない');
-  if (hasBiz && ordered[i] && !r.includes('<td class="nw c-biz">' + (ordered[i].業務 || '').replace(/&/g, '&amp;') + '</td>')) problems.push('列: 一覧の ' + (i + 1) + ' 行目の列「業務」が、JSON の ' + (ordered[i].業務 || '(なし)') + ' でない');
+  if (multiBiz && ordered[i] && !r.includes('<td class="nw c-biz">' + (ordered[i].業務 || '').replace(/&/g, '&amp;') + '</td>')) problems.push('列: 一覧の ' + (i + 1) + ' 行目の列「業務」が、JSON の ' + (ordered[i].業務 || '(なし)') + ' でない');
   if (ordered[i] && !r.includes('<a class="mono" href="#' + tcHash(ordered[i].ID) + '">')) problems.push('並び: 一覧の ' + (i + 1) + ' 行目の ID が、JSON の ' + (ordered[i] && ordered[i].ID) + ' のリンクでない');
 });
 const heads = (listPart.match(/<thead>[\s\S]*?<\/thead>/) || [''])[0].replace(/<[^>]+>/g, ',').replace(/,+/g, ',');
@@ -128,9 +132,10 @@ if (hasScn) {
     const bo = [...bizSelectHtml.matchAll(/<option value="([^"]*)">([^<]*)<\/option>/g)].map((m) => [m[1], m[2]]);
     if (!bo.length || bo[0][0] !== '' || bo[0][1] !== 'すべて') problems.push('選択: 業務の選択の先頭が「すべて」でない');
     for (const b of groupBizList) { const want = cases.filter((c) => (c.業務 || '') === b).length; if (!bo.some((o) => o[0] === b && o[1] === b + '(' + want + ')')) problems.push('選択: 業務の選択に「' + b + '(' + want + ')」がない'); }
+    if (!multiBiz && !/<label class="scn-pick" hidden>業務 /.test(html)) problems.push('選択: 業務が 1 つだけなのに、業務の選択が隠れていない');
     if (bo.length !== groupBizList.length + 1) problems.push('選択: 業務の選択の項目が ' + (bo.length - 1) + ' 個で、業務の数 ' + groupBizList.length + ' 個でない');
     const rowsOfBiz = [...html.matchAll(/<table[^>]*data-sec="業務ごとの件数"[\s\S]*?<\/table>/g)];
-    if (rowsOfBiz.length !== 1) problems.push('表: 今回の状態に、業務ごとの件数と結果の表がない');
+    if (rowsOfBiz.length !== 1) problems.push('表: 概要に、業務ごとの件数と結果の表がない');
     else {
       const t = rowsOfBiz[0][0];
       for (const b of groupBizList) {
@@ -155,15 +160,17 @@ if (hasScn) {
   if (selectHtml || bizSelectHtml || /data-sec="業務ごとの件数"|biz-group|c-biz/.test(html)) problems.push('選択: シナリオのファイルを持たない JSON の HTML に、シナリオの選択がある');
   if (bandHtml.includes('元にしたシナリオ: ') || bandHtml.includes('シナリオの HTML を開く')) problems.push('帯: シナリオのファイルを持たない JSON の HTML の帯に、シナリオの文かリンクがある');
 }
-// テストの種類を持つ結合と総合の JSON だけ、欄「テストの種類」のカードと、種類の件数付きの切り替えと、今回の状態の種類ごとの表を持つ(持たない JSON は、この 3 つを持たない)
-const typeNames = [...new Set((doc.テストケース || []).map((c) => c.テストの種類).filter(Boolean))];
+// テストの種類を持つ結合と総合の JSON だけ、種類の件数付きの切り替えと、概要の種類ごとの表を持つ。種類のカードは、どの JSON も持たない。
+// 結合は、テストの種類.md の表にある種類が、テストケースが 0 件でも出る
+const tableNames = () => { const t = fs.readFileSync(path.join(__dirname, '..', 'references', 'テストの種類.md'), 'utf8'); const part = (t.split(/^## 結合$/m)[1] || '').split(/^## /m)[0]; return part.split('\n').filter((l) => /^\|/.test(l)).slice(2).map((l) => l.split('|')[1].trim()); };
+const typeNames = [...new Set([...(hasType && stage === '結合' ? tableNames() : []), ...(doc.テストケース || []).map((c) => c.テストの種類).filter(Boolean)])];
 const cardN = (html.match(/<button type="button" class="tcard"/g) || []).length;
 const pillN = (html.match(/<button type="button" class="tbtn"/g) || []).length;
 const typeTable = (html.match(/<table[^>]*data-sec="種類ごとの件数"[\s\S]*?<\/table>/) || [''])[0];
 if (hasType) {
-  if (cardN !== typeNames.length) problems.push('カード: 欄「テストの種類」のカードが ' + cardN + ' 枚で、種類の数 ' + typeNames.length + ' 個でない');
+  if (cardN) problems.push('カード: テストの種類のカードが ' + cardN + ' 枚ある(カードは出さない)');
   if (pillN !== typeNames.length + 1) problems.push('切り替え: 種類の切り替えが ' + pillN + ' 個で、すべてと種類 ' + typeNames.length + ' 個の合計 ' + (typeNames.length + 1) + ' 個でない');
-  if (!typeTable) problems.push('表: 今回の状態に、テストの種類ごとの件数と結果の表がない');
+  if (!typeTable) problems.push('表: 概要に、テストの種類ごとの件数と結果の表がない');
   else for (const n of typeNames) { const cs = (doc.テストケース || []).filter((c) => c.テストの種類 === n); const want = '<td>' + n.replace(/&/g, '&amp;') + '</td><td class="num">' + cs.length + '</td>' + RESULTS.map((r) => '<td class="num">' + cs.filter((c) => c.結果.結果 === r).length + '</td>').join(''); if (!typeTable.includes('<tr>' + want + '</tr>')) problems.push('表: 種類ごとの表の「' + n + '」の行が、JSON から求めた件数と違う'); }
 } else if (cardN || pillN || typeTable || /class="tcards/.test(html)) problems.push('カード: テストの種類を持たない JSON の HTML に、種類のカードか切り替えか表がある');
 if (/class="sw[ "]|data-s="/.test(html)) problems.push('切り替え: サイドバーに、単体・結合・総合の切り替えがある');
@@ -229,6 +236,24 @@ if (!pw) {
     const oneLine = ['.m-result', '.m-date', '.m-who', '.m-env'].map((k) => { const e = q(k); const lh = parseFloat(getComputedStyle(e).lineHeight) || 24; return e.getBoundingClientRect().height <= lh * 1.5; });
     return { objectFull: row.width >= inner - 1, oneLine, inOrder, id: q('.m-id').textContent, title: q('.m-title').textContent, resultText: q('.m-result').textContent.trim().replace(/実行していない$/, ''), date: q('.m-date').textContent.trim(), who: q('.m-who').textContent.trim(), env: q('.m-env').textContent.trim(), titleTag: q('.m-title').tagName, tools: !!tools && tools.querySelectorAll('button').length === 4 || (!!tools && tools.querySelectorAll('button').length === 3), backtick: document.getElementById('tcdlg').innerText.includes('`') };
   };
+  // 見えている表の見出しのセルと、一覧の種類の印の行の数を数える。文字の箱が縦に重ならないものを別の行とする
+  const wrapped = () => {
+    const lines = (e) => {
+      const range = document.createRange();
+      range.selectNodeContents(e);
+      let n = 0, bottom = -Infinity;
+      for (const r of [...range.getClientRects()].filter((x) => x.width > 0 && x.height > 0).sort((a, b) => a.top - b.top)) {
+        if (r.top >= bottom - 2) n++;
+        bottom = Math.max(bottom, r.bottom);
+      }
+      return n;
+    };
+    const out = [];
+    document.querySelectorAll('.page thead th').forEach((th) => { if (th.getClientRects().length && lines(th) > 1) out.push('表の見出し「' + th.textContent.trim() + '」'); });
+    document.querySelectorAll('.page .tcl .tpill').forEach((p) => { if (p.getClientRects().length && lines(p) > 1) out.push('種類の印「' + p.textContent.trim() + '」'); });
+    return [...new Set(out)];
+  };
+  const bannedIn = (text, label, w) => BANNED.filter((b) => text.includes(b)).forEach((b) => problems.push('文: ' + w + 'px の ' + label + ' の見える文に、「' + b + '」がある'));
   const views = [...html.matchAll(/<a class="item[^"]*" href="#([^"]+)"/g)].map((m) => m[1]);
   for (const w of WIDTHS) {
     const page = await within(w + 'px の画面を作る', browser.newPage({ viewport: { width: w, height: 900 } }));
@@ -249,6 +274,8 @@ if (!pw) {
       report('画面「' + v + '」', r);
       const txt = await within(w + 'px の #' + v + ' の文を読む', page.evaluate(() => document.body.innerText));
       if (txt.includes('`')) problems.push('バッククォート: ' + w + 'px の画面「' + v + '」の見える文に、バッククォートの字が出る');
+      bannedIn(txt, '画面「' + v + '」', w);
+      if (w === 1280) (await within(w + 'px の #' + v + ' の行の数を数える', page.evaluate(wrapped))).forEach((x) => problems.push('折り返し: ' + w + 'px の画面「' + v + '」で、' + x + ' が 1 行に収まらない'));
     }
     await page.evaluate((v) => { location.hash = v; }, 'cases-' + stage);
     await page.waitForTimeout(30);
@@ -306,6 +333,7 @@ if (!pw) {
       if (c.結果.結果 === '保留' && !holdBox) problems.push('モーダル: 保留の ' + c.ID + ' に、保留の箱がない');
       const stepRows = await page.evaluate(() => document.querySelectorAll('#mbody table.steps tbody tr').length);
       if (stepRows !== c.手順.length) problems.push('件数: ' + c.ID + ' の手順の表が ' + stepRows + ' 行で、JSON の ' + c.手順.length + ' 行でない');
+      bannedIn(await page.evaluate(() => document.getElementById('tcdlg').innerText), c.ID + ' のモーダル', w);
       report(c.ID + ' のモーダル', await within(w + 'px の ' + c.ID + ' を測る', page.evaluate(measure)));
       if (shots && c === cases[0]) await within(w + 'px のモーダルを撮る', page.screenshot({ path: path.join(shots, 'モーダル-' + w + '.png'), timeout: PW_MS }));
     }

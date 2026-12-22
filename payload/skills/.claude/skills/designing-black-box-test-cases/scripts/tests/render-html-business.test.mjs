@@ -50,7 +50,9 @@ test('結合: 業務の選択に「<業務>(<件数>)」があり、一覧は業
 });
 
 test('結合: 業務を選ぶと、シナリオの選択がその業務のシナリオだけになり、行が業務で絞られ、結果のボタンと重なり、塊の頭の件数が追う', { skip }, async () => {
-  const { out } = render('cascade', withCases('結合'));
+  const J = withCases('結合');
+  J.テストケース[0].結果 = { 結果: '合格', 実際の結果: ['期待どおりに動いた'], 判定: '一致', 実施日: '2026-01-15', 実施者: 'テストを行う人', 実施した環境: '検証の環境', 証跡: [], 保留の理由: '', 修正の提案: [] };
+  const { out } = render('cascade', J);
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   await page.goto('file://' + out + '#cases-結合');
   const shown = () => page.evaluate(() => [...document.querySelectorAll('.tc-row')].filter((r) => !r.hidden).length);
@@ -69,7 +71,7 @@ test('結合: 業務を選ぶと、シナリオの選択がその業務のシナ
   await page.selectOption('.biz-select', '受注');
   assert.equal(await page.inputValue('.sc-select'), '', '業務を変えると、その業務にないシナリオの選択は「すべて」に戻る');
   assert.deepEqual(await scOpts(), ['', 'SC-001', 'SC-003', 'SC-004', 'SC-005']);
-  assert.equal(await shown(), 8);
+  assert.equal(await shown(), 7, '実行前のボタンを押したままなので、合格の 1 件は出ない');
   await page.selectOption('.sc-select', 'SC-004');
   assert.equal(await shown(), 2);
   await page.selectOption('.biz-select', '');

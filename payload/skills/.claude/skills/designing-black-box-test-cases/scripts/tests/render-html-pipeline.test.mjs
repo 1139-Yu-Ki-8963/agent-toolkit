@@ -52,6 +52,7 @@ const run = (() => {
   assert.equal(node(script('take-scenario-parts.js'), path.join(dir, 'シナリオ-結合.json'), part1).status, 0);
   const full = withCases('結合');
   for (const c of full.テストケース) delete c.業務;
+  full.テストケース[0].結果 = { 結果: '合格', 実際の結果: ['期待どおりに動いた'], 判定: '一致', 実施日: '2026-01-15', 実施者: 'テストを行う人', 実施した環境: '検証の環境', 証跡: [], 保留の理由: '', 修正の提案: [] };
   const cases = path.join(dir, 'cases.json');
   fs.writeFileSync(cases, JSON.stringify(casesPart(full)));
   const out = path.join(dir, 'テストケース-結合.json');

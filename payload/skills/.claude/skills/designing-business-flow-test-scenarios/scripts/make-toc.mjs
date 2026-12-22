@@ -14,7 +14,9 @@ const paths = process.argv.slice(2);
 let outFile = null;
 const oi = paths.indexOf('--out');
 if (oi >= 0) { outFile = paths[oi + 1]; paths.splice(oi, 2); }
-// 業務の指定があるときは、パスか見出しの名前に指定の語を持つ資料の見出しと、本文に指定の語が 3 回以上出る資料の見出しを、目次に残す(設計書のように、名前に業務の語を持たない資料を落とさないため)
+// 業務の指定があるときは、指定の語ごとに「業務のページ」(フォルダの下から見つけたファイルのうち、最初の見出しの名前から通し番号を除いた表題が、指定の語と同じもの。
+// なければ、表題に指定の語を持つもの)を決める。業務のページがある語は、ファイルとして渡したファイル、業務のページ、すぐ上のフォルダの名前とファイル名が業務のページと同じファイルの、全部の見出しを残す。
+// 業務のページがない語は、ほかのファイルのうち、パスに指定の語を持つか本文に指定の語が 3 回以上出るファイルの全部の見出しと、指定の語を名前に持つ見出しを残す(設計書のように、名前に業務の語を持たない資料を落とさないため)
 let designated = [];
 const bi = paths.indexOf('--business');
 if (bi >= 0) { designated = String(paths[bi + 1] || '').split(/[、,，]/).map((x) => x.trim()).filter(Boolean); paths.splice(bi, 2); }
@@ -24,6 +26,8 @@ if (paths.length === 0 || paths.some((p) => !p) || outFile === '' || outFile ===
 }
 
 const files = [];
+// ファイルとして渡したパス(フォルダの下から見つけたファイルと分ける)
+const given = new Set();
 const walk = (p) => {
   const st = fs.statSync(p);
   if (st.isDirectory()) {
@@ -37,7 +41,7 @@ const walk = (p) => {
 try {
   for (const p of paths) {
     const st = fs.statSync(p);
-    if (st.isFile()) files.push(p);
+    if (st.isFile()) { files.push(p); given.add(p); }
     else walk(p);
   }
 } catch (e) {
@@ -73,16 +77,31 @@ for (const file of files) {
   toc['ファイル'].push({ パス: file, 行の数: lines.length, 見出し: headings });
 }
 if (designated.length > 0) {
+  // 表題は、ファイルの最初の見出しの名前から、先頭の通し番号を除いた名前
+  const titleOf = (f) => (f['見出し'].length > 0 ? f['見出し'][0]['名前'].replace(/^\d+(?:\.\d+)*[.\s　]+/, '') : '');
+  // 鍵は、すぐ上のフォルダの名前とファイル名(パスの最後の 2 つの部分)
+  const keyOf = (f) => path.resolve(f['パス']).split(path.sep).slice(-2).join('/');
+  const found = toc['ファイル'].filter((f) => !given.has(f['パス']));
+  const pages = [];
+  const missing = [];
+  for (const d of designated) {
+    let hit = found.filter((f) => titleOf(f) === d);
+    if (hit.length === 0) hit = found.filter((f) => titleOf(f).includes(d));
+    if (hit.length === 0) missing.push(d);
+    pages.push(...hit);
+  }
+  const keys = new Set(pages.map(keyOf));
+  const whole = new Set(pages.length > 0 ? toc['ファイル'].filter((f) => given.has(f['パス']) || pages.includes(f) || keys.has(keyOf(f))) : []);
   for (const f of toc['ファイル']) {
+    if (whole.has(f)) continue;
     // 本文に指定の語が 3 回以上出る資料は、見出しの名前に指定の語がなくても、全部の見出しを残す
-    const body = fs.readFileSync(f['パス'], 'utf8');
-    const textHit = designated.some((d) => body.split(d).length - 1 >= 3);
-    const pathHit = designated.some((d) => f['パス'].includes(d)) || textHit;
-    f['見出し'] = f['見出し'].filter((h) => pathHit || designated.some((d) => h['名前'].includes(d)));
+    const body = missing.length > 0 ? fs.readFileSync(f['パス'], 'utf8') : '';
+    const pathHit = missing.some((d) => f['パス'].includes(d) || body.split(d).length - 1 >= 3);
+    f['見出し'] = f['見出し'].filter((h) => pathHit || missing.some((d) => h['名前'].includes(d)));
   }
   toc['ファイル'] = toc['ファイル'].filter((f) => f['見出し'].length > 0);
   if (toc['ファイル'].length === 0) {
-    console.error('理由: 業務の指定「' + designated.join('、') + '」を、パスか見出しの名前に持つか、本文に 3 回以上持つ業務の資料の見出しが 0 件\nユーザーが次にすること: 業務の指定の語が、業務の資料のパスか見出しの名前にあるかを確かめてから、もう一度実行する');
+    console.error('理由: 業務の指定「' + designated.join('、') + '」を、表題かパスか見出しの名前に持つか、本文に 3 回以上持つ業務の資料の見出しが 0 件\nユーザーが次にすること: 業務の指定の語が、業務の資料のパスか見出しの名前にあるかを確かめてから、もう一度実行する');
     process.exit(1);
   }
 }

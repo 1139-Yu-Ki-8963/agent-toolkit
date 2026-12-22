@@ -109,8 +109,11 @@ for (const sample of samples) {
     const base = shape(fs.readFileSync(path.join(dir, 'out', 'テスト仕様書.html'), 'utf8'));
     const cur = shape(fs.readFileSync(now, 'utf8'));
     assert.ok(base.sidebar.length >= 10 && base.views.length >= 10, '基準の版から、サイドバーの項目と画面を取り出せた');
-    assert.deepEqual(cur.sidebar, base.sidebar);
-    assert.deepEqual(cur.views, base.views);
+    // 今の版で名前を変えた画面「概要」(基準の版は「今回の状態」)は、読み替えて比べる
+    const renamed = (list) => list.map((x) => x.replace(/今回の状態/g, '概要')).sort();
+    assert.deepEqual(cur.sidebar, renamed(base.sidebar));
+    // 種類ごとの表は、欄 テストの種類 を持つ今の版だけにある
+    assert.deepEqual(cur.views.map((x) => x.replace(' / h3 テストの種類ごとの件数と結果', '')).sort(), renamed(base.views));
     for (const h of [fs.readFileSync(path.join(dir, "out", "テスト仕様書.html"), "utf8"), fs.readFileSync(now, "utf8")]) assert.ok(!/class="sw[ "]|data-s="/.test(h), "サイドバーに、単体・結合・総合の切り替えがない");
   });
 }

@@ -97,8 +97,11 @@ export function casesFromTable(text, stageFallback = '結合') {
   });
   // 識別は、対象とテスト観点と確かめることとテスト技法から、スクリプトが作る値(スクリプトの検査が確かめる)
   const ids = assignIdentities(cases, 'テストケース');
-  const withIds = cases.map((c, i) => ({ ID: c.ID, 識別: ids[i], ...c }));
-  return { 工程: stageOf(text, stageFallback), テストベース: ['docs/設計.md'], 確かめる範囲: '見本の範囲', テスト環境: '', テストケース: withIds, 節: {} };
+  const stage = stageOf(text, stageFallback);
+  const typeOf = { 結合: { テストの種類: 'インターフェーステスト' }, 総合: { テストの種類: '業務シナリオ' } }[stage];
+  // テストの種類は、結合と総合のテストケースの必須の欄
+  const withIds = cases.map((c, i) => ({ ID: c.ID, 識別: ids[i], ...typeOf, ...c }));
+  return { 工程: stage, テストベース: ['docs/設計.md'], 確かめる範囲: '見本の範囲', テスト環境: '', テストケース: withIds, 節: {} };
 }
 
 // 表の字を、欄の名前と値の組の配列にする。空の字の承認は「未承認」にする

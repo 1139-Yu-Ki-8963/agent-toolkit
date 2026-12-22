@@ -84,7 +84,9 @@ export function caseJsonFromRows(rows, stage = '結合') {
   const used = [...new Set(list.flatMap((t) => [...t.前提条件.実施する利用者.仮の番号, ...t.前提条件.開始する画面.仮の番号, ...t.前提条件.事前のデータ.仮の番号]))].sort((a, b) => a - b);
   // 識別は、対象とテスト観点と確かめることとテスト技法から、スクリプトが作る値(スクリプトの検査が確かめる)
   const ids = assignIdentities(list, 'テストケース');
-  const cases = list.map((c, i) => ({ ID: c.ID, 識別: ids[i], ...c }));
+  const typeOf = { 結合: { テストの種類: 'インターフェーステスト' }, 総合: { テストの種類: '業務シナリオ' } }[stage];
+  // テストの種類は、結合と総合のテストケースの必須の欄
+  const cases = list.map((c, i) => ({ ID: c.ID, 識別: ids[i], ...typeOf, ...c }));
   const sec = sections(used);
   const pIds = assignIdentities(sec.仮に決めた点, '仮');
   sec.仮に決めた点 = sec.仮に決めた点.map((r, i) => ({ 番号: r.番号, 識別: pIds[i], ...r }));

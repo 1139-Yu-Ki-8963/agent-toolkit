@@ -51,7 +51,7 @@ for (const stage of ['結合', '総合']) {
     const { html } = render('with-' + stage, J);
     for (const bad of ['id="scn-', 'data-v="scn"', 'details.scn', 'scnflow', '"scenarios"', 'scn|']) assert.ok(!html.includes(bad), '「' + bad + '」がある');
     noSwitch(html);
-    assert.equal(listHead(html), ',ID,業務,シナリオ,確かめること,結果,実施日,実施者,');
+    assert.equal(listHead(html), stage === '総合' ? ',ID,種類,業務,シナリオ,条件の組み合わせ,確かめる業務の結果,結果,' : ',ID,種類,業務,シナリオ,確かめること,結果,');
     assert.deepEqual(bizOptions(html), [['', 'すべて'], ...(stage === '総合' ? [['受注', '受注(4)'], ['出荷', '出荷(1)']] : [['受注', '受注(8)'], ['出荷', '出荷(4)']])]);
     assert.equal((html.match(/<tbody class="biz-group"/g) || []).length, 2);
     assert.equal((html.match(/<tr class="tc-row"/g) || []).length, stage === '総合' ? 5 : 12);
@@ -80,7 +80,7 @@ test('シナリオのファイルを持たない JSON(単体の見本)の HTML �
   for (const n of samples) {
     const { html } = render('plain-' + n.replace(/\.json$/, ''), JSON.parse(fs.readFileSync(path.join(skill, 'scripts', 'tests', '見本の JSON', n), 'utf8')));
     noSwitch(html);
-    assert.equal(listHead(html), ',ID,確かめること,結果,実施日,実施者,');
+    assert.equal(listHead(html), ',ID,確かめること,結果,');
     for (const bad of ['scn-select', 'scn-pick', 'scn-link', 'シナリオの HTML を開く', '元にしたシナリオ: ', 'c-scn', 'SC-0']) assert.ok(!html.includes(bad), n + ' の HTML に「' + bad + '」がある');
   }
 });
@@ -100,7 +100,9 @@ for (const [stage, label] of [['結合', '結合のシナリオを元にした�
 }
 
 test('結合: シナリオの選択で SC-003 を選ぶと、SC-003 のテストケースだけが出て、結果のボタンと重なり、「すべて」に戻すと全件が出る', { skip }, async () => {
-  const { out } = render('pick', withCases('結合'));
+  const J = withCases('結合');
+  J.テストケース[0].結果 = { 結果: '合格', 実際の結果: ['期待どおりに動いた'], 判定: '一致', 実施日: '2026-01-15', 実施者: 'テストを行う人', 実施した環境: '検証の環境', 証跡: [], 保留の理由: '', 修正の提案: [] };
+  const { out } = render('pick', J);
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   await page.goto('file://' + out + '#cases-結合');
   const shown = () => page.evaluate(() => [...document.querySelectorAll('.tc-row')].filter((r) => !r.hidden).map((r) => r.querySelector('.c-scn').textContent));

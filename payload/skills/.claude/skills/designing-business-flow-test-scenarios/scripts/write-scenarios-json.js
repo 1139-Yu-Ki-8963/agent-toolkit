@@ -1,19 +1,19 @@
 #!/usr/bin/env node
 // 目的: AI が書いた部分の JSON を束ねて、シナリオに ID(SC-<番号>)、仮に決めた点に番号、指摘に番号を振り、網羅の表を作り、形とシナリオの決まりを通ったときだけ、シナリオの JSON(シナリオ-<工程>.json)を書く。前の回の JSON があるときは、前のシナリオの ID と番号を変えず、新しいシナリオを足す。
-// 引数: "<出力の JSON のパス>" "<工程(結合か総合)>" "<部分の JSON のパス>"... か --parts-dir "<部分の JSON があるフォルダ>"(フォルダの シナリオの部分-<番号>.json を番号の順に読む) [--prev "<前の回の JSON のパス>"] [--root "<業務の資料の相対パスを解くフォルダ>"] [--yes](既にある出力の JSON を、中身が違っても上書きする)
+// 引数: "<出力の JSON のパス>" "<工程(結合か総合)>" "<部分の JSON のパス>"... か --parts-dir "<部分の JSON があるフォルダ>"(フォルダの シナリオの部分-<番号>.json を番号の順に読む) [--prev "<前の回の JSON のパス>"] [--root "<業務の資料の相対パスを解くフォルダ>"] [--detail "<詳細設計の資料のパス(ファイルかフォルダ)>"]...(依頼の詳細設計の資料のパス。トップの欄 詳細設計の資料 に書き、そのファイルは 業務の資料 に入れない) [--yes](既にある出力の JSON を、中身が違っても上書きする)
 // 読むもの: 部分の JSON(形は references/シナリオの割り出しの決まり.md の章「部分の JSON の形」。部分の番号 1 の部分は、欄 情報の項目の対応 と 情報の項目の指摘 を持てる)、前の回の JSON、`出典` が指す業務の資料
 // 書くもの: 出力の JSON(形は references/シナリオの JSON の形.md。形と決まりを通ったときだけ。既にある同じ中身の JSON は書かない。既にある違う中身の JSON は --yes があるときだけ上書きする)。形を確かめるために OS の一時フォルダの下に write-scenarios-json-<乱数> を作り、終わる前に消す。標準出力に、振った番号を持つ JSON を 1 つ出す(書かなかったときは、欄 変更なし が true、上書きの確認が要るときは、上書きするパスの一覧を出す)
 // 終了コード: 0 は書けたか、既にある出力と同じ中身で書かなかった。1 は部分か前の回の JSON を読めないか、形か決まりに外れがあり、何も書かなかった。2 は引数の誤り。3 は既にある違う中身の出力があり、--yes がないので書かなかった(標準出力に上書きするパスを出す)
 'use strict';
 const fs = require('fs');
-const { validateFile, assignIdentities } = require('./check-scenarios-json.js');
+const { validateFile, assignIdentities, isUnder } = require('./check-scenarios-json.js');
 const os = require('os');
 const nodePath = require('path');
 const { validateScenarios } = require('./check-scenarios.js');
 const { expectedFields } = require('./take-business.js');
 
 const SCENARIO_ORDER = ['ID', '名前', '種類', '業務', 'ドメイン', '担い手', '流れ', '始まりの状態', '期待する業務の結果', '出典', '仮の番号', 'シナリオ文', '要素', '区分', '受け渡すデータ', '条件', '条件の文', '業務の結果', '前のシナリオ', '次のシナリオ', '出典の区分', '覆うもの'];
-// AI が書く、工程ごとの欄(結合は 区分 と 受け渡すデータ、総合は 条件 と 業務の結果 と 前のシナリオ と 次のシナリオ)と、全工程の欄 シナリオ文 と 出典の区分(書かないときは「業務の資料」)
+// AI が書く、工程ごとの欄(結合は 区分 と 受け渡すデータ、総合は 条件 と 業務の結果 と 前のシナリオ と 次のシナリオ)と、全工程の欄 シナリオ文 と 出典の区分(結合は必須。総合は、書かないときは「業務の資料」)
 const EXTRA_FIELDS = ['シナリオ文', '要素', '区分', '受け渡すデータ', '条件', '条件の文', '業務の結果', '前のシナリオ', '次のシナリオ', '出典の区分', '覆うもの'];
 
 const fail = (code, reason, next) => {
@@ -45,6 +45,9 @@ async function main() {
   const partsDir = take('--parts-dir');
   const yes = (() => { const i = args.indexOf('--yes'); if (i < 0) return false; args.splice(i, 1); return true; })();
   const root = take('--root') || process.cwd();
+  // 詳細設計の資料のパス。1 件ごとに --detail を付けて渡す
+  const detailArgs = [];
+  for (let v = take('--detail'); v !== null; v = take('--detail')) detailArgs.push(v);
   // 業務の指定(依頼の文の「業務の指定」の語を、読点でつないだ文字列)。あるときは、欄「業務」を、指定の語を先に使って決める
   const businessArg = take('--business');
   const designated = (businessArg || '').split(/[、,，]/).map((x) => x.trim()).filter(Boolean);
@@ -54,7 +57,7 @@ async function main() {
     const names = fs.readdirSync(partsDir).filter((f) => /^シナリオの部分-\d+\.json$/.test(f)).sort((a, b) => parseInt(a.replace(/\D+/, ''), 10) - parseInt(b.replace(/\D+/, ''), 10));
     args.push(...names.map((f) => require('path').join(partsDir, f)));
   }
-  if (args.length < 3 || !['結合', '総合'].includes(args[1]) || prevPath === '' || root === '' || partsDir === '' || businessArg === '') {
+  if (args.length < 3 || !['結合', '総合'].includes(args[1]) || prevPath === '' || root === '' || partsDir === '' || businessArg === '' || detailArgs.includes('')) {
     fail(2, '引数が、node write-scenarios-json.js <出力の JSON のパス> <結合か総合> <部分の JSON のパス>... [--prev <前の回の JSON のパス>] の形でない', '引数をこの形にそろえて、もう一度実行する');
   }
   const [outPath, stage, ...partPaths] = args;
@@ -111,7 +114,9 @@ async function main() {
 
   // ---- シナリオ: ID を振る ----
   // 業務とドメインは、AI が決めず、take-business.js が出典の業務の資料から取る
-  const allFilesForBusiness = [...new Set([...((prev && prev['業務の資料']) || []), ...read['ファイル'].map((r) => r['テストベースのファイル'])])];
+  const detailPaths = [...new Set([...((prev && prev['詳細設計の資料']) || []), ...detailArgs])];
+  // 業務の資料は、読んだファイルから、詳細設計の資料のファイルを除いたもの
+  const allFilesForBusiness = [...new Set([...((prev && prev['業務の資料']) || []), ...read['ファイル'].map((r) => r['テストベースのファイル'])])].filter((f) => !isUnder(root, detailPaths, f));
   const noBusinessFiles = new Set();
   const prevScenarios = (prev && prev['シナリオ']) || [];
   const byName = new Map(prevScenarios.map((s) => [s['名前'], s]));
@@ -131,7 +136,8 @@ async function main() {
     const text = JSON.stringify([raw['名前'], raw['流れ'], raw['始まりの状態'], raw['期待する業務の結果'], raw['担い手'], raw['シナリオ文'], raw['受け渡すデータ'], raw['条件'], raw['業務の結果'], raw['要素'], raw['条件の文']]);
     for (const [k, n] of labelNum) if (text.includes(JSON.stringify(k).slice(1, -1))) used.add(n);
     const body = relabel({ ID: id, 名前: raw['名前'], 種類: raw['種類'], 担い手: raw['担い手'], 流れ: raw['流れ'], 始まりの状態: raw['始まりの状態'], 期待する業務の結果: raw['期待する業務の結果'], 出典: raw['出典'], ...Object.fromEntries(EXTRA_FIELDS.filter((k) => raw[k] !== undefined).map((k) => [k, raw[k]])) });
-    if (body['出典の区分'] === undefined) body['出典の区分'] = '業務の資料';
+    // 結合は、出典の区分を埋めない(書かれていないときは、check-scenarios-json.js が外れにする)
+    if (stage === '総合' && body['出典の区分'] === undefined) body['出典の区分'] = '業務の資料';
     body['仮の番号'] = [...used].sort((a, b) => a - b);
     const bd = expectedFields(root, body, allFilesForBusiness, designated);
     body['業務'] = bd['業務'];
@@ -243,10 +249,10 @@ async function main() {
   const kept = [...nowNums].filter((n) => prevNums.has(n)).sort((a, b) => a - b).map(tag);
   const gained = [...nowNums].filter((n) => !prevNums.has(n)).sort((a, b) => a - b).map(tag);
   const lost = [...prevNums].filter((n) => !nowNums.has(n)).sort((a, b) => a - b).map(tag);
-  const baseFiles = [...new Set([...((prev && prev['業務の資料']) || []), ...read['ファイル'].map((r) => r['テストベースのファイル'])])];
   const out = {
     工程: stage,
-    業務の資料: baseFiles,
+    業務の資料: allFilesForBusiness,
+    ...(detailPaths.length > 0 ? { 詳細設計の資料: detailPaths } : {}),
     確かめる範囲: scope,
     ...(designated.length > 0 ? { 業務の指定: designated } : {}),
     シナリオ: scenarios,
@@ -303,7 +309,7 @@ async function main() {
   try {
     const tmpJson = nodePath.join(tmpDir, 'シナリオ.json');
     fs.writeFileSync(tmpJson, JSON.stringify(out));
-    shape = validateFile(tmpJson);
+    shape = validateFile(tmpJson, { root });
   } finally { fs.rmSync(tmpDir, { recursive: true, force: true }); }
   const rules = shape.length > 0 ? [] : validateScenarios(out, root);
   const all = [...shape, ...rules];

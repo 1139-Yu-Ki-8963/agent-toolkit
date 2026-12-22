@@ -66,34 +66,34 @@ test('結果入りの見本が、ある', () => { assert.ok(base); });
 
 test('サイドバーの頭の見出しは、テストベースが 1 本のときはファイル名(フォルダと拡張子なし)、3 本のときは「ほか 2 本」で出る', () => {
   const one = head(render(docWith(['docs/a/受注一覧画面.md'], '')).html);
-  assert.deepEqual(one, { title: 'テスト仕様書', name: '受注一覧画面', sub: S + ' 1 回目' });
+  assert.deepEqual(one, { title: 'テスト仕様書', name: '受注一覧画面', sub: S });
   const three = head(render(docWith(['docs/a/受注一覧画面.md', 'docs/b/受注登録画面.md', 'docs/受注詳細画面.md'], '')).html);
-  assert.deepEqual(three, { title: 'テスト仕様書', name: '受注一覧画面 ほか 2 本', sub: S + ' 1 回目' });
+  assert.deepEqual(three, { title: 'テスト仕様書', name: '受注一覧画面 ほか 2 本', sub: S });
 });
 
-test('サイドバーの頭の 3 行目は、工程の印(枠の付いた小さい印)と回の印で、単体・結合・総合の切り替えを出さない', () => {
+test('サイドバーの頭の 3 行目は、工程の印(枠の付いた小さい印)だけで、単体・結合・総合の切り替えを出さない', () => {
   const { html } = render(docWith(['docs/a/受注一覧画面.md'], ''));
   const side = (html.match(/<nav class="side"[\s\S]*?<\/nav>/) || [''])[0];
   const ssub = (side.match(/<div class="ssub">([\s\S]*?)<\/div>/) || [])[1] || '';
-  assert.deepEqual([...ssub.matchAll(/<span class="pill[^"]*">([^<]*)<\/span>/g)].map((m) => m[1]), [S, '1 回目']);
+  assert.deepEqual([...ssub.matchAll(/<span class="pill[^"]*">([^<]*)<\/span>/g)].map((m) => m[1]), [S]);
   assert.ok(!/class="sw[ "]|data-s="/.test(html), '切り替えのリンクが、HTML に残っている');
   for (const other of ['単体', '結合', '総合'].filter((x) => x !== S)) assert.ok(!side.includes('>' + other + '<'), '工程の名前「' + other + '」が、サイドバーに出ている');
 });
 
-test('範囲の枠に、すべてのテストベースのファイル名(フォルダなし)と、確かめる範囲の全文と、回が出る。テスト環境が空のときは「まだ流していない」と出る', () => {
+test('範囲の枠に、すべてのテストベースのファイル名(フォルダなし)と、確かめる範囲の全文が出て、回は出ない。テスト環境が空のときは「未実施」と出る', () => {
   const { html } = render(docWith(['docs/a/受注一覧画面.md', 'docs/b/受注登録画面.md', 'docs/受注詳細画面.md'], ''));
   const card = (view(html, 'state-' + S).match(/<div class="sec so-card scope"[\s\S]*?(?=<div class="sec so-card">)/) || [''])[0];
-  assert.ok(card, '「今回の状態」の本体の枠の前に、範囲の枠がある');
+  assert.ok(card, '「概要」の本体の枠の前に、範囲の枠がある');
   const t = text(card);
   assert.match(t, new RegExp('^このテスト仕様書の範囲 受注一覧画面 ほか 2 本 ' + S + 'テスト'));
   for (const f of ['受注一覧画面.md', '受注登録画面.md', '受注詳細画面.md']) assert.ok(t.includes(f), f + ' が出る');
   assert.ok(!t.includes('docs/'), 'フォルダを出さない');
-  assert.ok(t.includes('回 1 回目'), '回が出る');
-  assert.ok(t.includes('テスト環境 まだ流していない'));
+  assert.ok(!t.includes('1 回目'), '回は出ない');
+  assert.ok(t.includes('テスト環境 未実施'));
   assert.ok(t.includes('確かめる範囲 ' + RANGE), '確かめる範囲の全文が出る');
   const withEnv = text(view(render(docWith(['docs/a.md'], 'staging(検証用)')).html, 'state-' + S));
-  assert.ok(withEnv.includes('テスト環境 staging(検証用)') && !withEnv.includes('まだ流していない'));
-  assert.ok(view(html, 'state-' + S).includes('次にすること') || view(html, 'state-' + S).includes('class="kpis"'), '今の「今回の状態」の中身が、枠の下に残る');
+  assert.ok(withEnv.includes('テスト環境 staging(検証用)') && !withEnv.includes('テスト環境 未実施'));
+  assert.ok(view(html, 'state-' + S).includes('class="kpis"'), '件数の箱が、枠の下にある');
 });
 
 test('「テストケース」のページの上に、名前、工程、テストベースのファイル名、「確かめる範囲を見る」のリンクを持つ帯が出る', () => {
@@ -101,7 +101,7 @@ test('「テストケース」のページの上に、名前、工程、テス�
   const v = view(html, 'cases-' + S);
   const band = (v.match(/<div class="sec so-card scopebar"[\s\S]*?<\/div>/) || [''])[0];
   assert.ok(band, '帯がある');
-  assert.ok(v.indexOf('scopebar') < v.indexOf('class="kpis sum"'), '集計の上にある');
+  assert.ok(v.indexOf('scopebar') < v.indexOf('data-sec="一覧"'), '一覧の上にある');
   const VIEW = { 結合: ' このテストで見ること: 機能と機能のあいだで、データが正しく渡るか(画面、WF、DB、外部 I/F)', 総合: ' このテストで見ること: 業務の結果が、要件どおりになるか(請求、返金、状態、相手に届くもの)' }[S] || '';
   assert.equal(text(band), '受注一覧画面 ほか 1 本 ' + S + 'テスト 受注一覧画面.md、受注登録画面.md 確かめる範囲を見る' + VIEW);
   assert.ok(band.includes('<a class="sb-link" href="#state-' + S + '">確かめる範囲を見る</a>'));

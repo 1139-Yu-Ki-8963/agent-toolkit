@@ -1,6 +1,6 @@
 {
   "title": "テストケースの JSON の形",
-  "description": "designing-black-box-test-cases が書くテストケースの JSON(テストケース-<工程>.json、結果入りはテストケース-結果-<工程>.json)の欄と決まった値。designing-black-box-test-cases、setting-up-test-case-provisional-values、setting-up-e2e-test-data、automating-e2e-test-execution の 4 つのスキルが、同じ中身で持つ。欄の説明は references/テストケースの JSON の形.md が持つ。ID の重複、先に行うテストケースの循環、仮の番号と指摘の番号が節にあること、網羅の ○ と × と理由の食い違い、識別の重複と作り方の食い違い、開始する画面の URL と仮の番号が両方空のことは、形では外せないので、scripts/check-test-cases-json.js が確かめる。引用が、ファイルの行にあることは、references/テストケースの JSON の形.つながり.json を読む scripts/check-links.mjs が確かめる。",
+  "description": "designing-black-box-test-cases が書くテストケースの JSON(テストケース-<工程>.json、結果入りはテストケース-結果-<工程>.json)の欄と決まった値。designing-black-box-test-cases、setting-up-test-case-provisional-values、setting-up-e2e-test-data、automating-e2e-test-execution の 4 つのスキルが、同じ中身で持つ。欄の説明は references/テストケースの JSON の形.md が持つ。ID の重複、先に行うテストケースの循環、仮の番号と指摘の番号が節にあること、網羅の ○ と × と理由の食い違い、識別の重複と作り方の食い違い、開始する画面の URL と仮の番号が両方空のこと、結合と総合のテストケースが欄 テストの種類 を持ち、その値が references/テストの種類.md の工程の表にあることは、形では外せないので、scripts/check-test-cases-json.js が確かめる。引用が、ファイルの行にあることは、references/テストケースの JSON の形.つながり.json を読む scripts/check-links.mjs が確かめる。",
   "type": "object",
   "additionalProperties": false,
   "required": [

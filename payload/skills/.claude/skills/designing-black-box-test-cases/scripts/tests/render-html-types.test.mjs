@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: render-html.js が、欄 テストの種類 と 実施方法 を持つ結合と総合の JSON から、帯の工程の色と観点の 1 行と「元にしたシナリオ」の字、欄「テストの種類」のカード、種類の件数付きの切り替えと列「種類」、今回の状態の種類ごとの表、モーダルの行を書き、欄のない古い JSON と単体の JSON には書かないことを確かめる
+// 目的: render-html.js が、欄 テストの種類 と 実施方法 を持つ結合と総合の JSON から、帯の工程の色と観点の 1 行と「元にしたシナリオ」の字、種類の件数付きの切り替えと列「種類」、概要の種類ごとの表、モーダルの行を書き、単体の JSON には書かず、欄のない結合の JSON は書かないことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ../render-html.js、種類の見本/(テストケースの JSON とシナリオの JSON、結合と総合)、受注の見本/テストケース-結合.json(古い形)、見本の JSON/テストケース-単体.json
+// 読むもの: ../render-html.js、種類の見本/(テストケースの JSON とシナリオの JSON、結合と総合)、受注の見本/テストケース-結合.json(欄を除いて使う)、見本の JSON/テストケース-単体.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import assert from 'node:assert/strict';
@@ -23,16 +23,15 @@ const bandOf = (html) => html.match(/<div class="sec so-card scopebar"[\s\S]*?<\
 const head = (html) => (html.match(/<table class="mx tcl[^"]*"[\s\S]*?<\/thead>/) || [''])[0].replace(/<[^>]+>/g, ',').replace(/,+/g, ',');
 const pressed = (html) => (html.match(/<button type="button" class="tbtn"[^>]*>[^<]*<\/button>/g) || []).map((b) => b.replace(/<[^>]+>/g, ''));
 
-test('結合: 帯と、欄「テストの種類」の 3 枚のカードと、件数付きの切り替えと、列「種類」「実施方法」と、種類ごとの表と、モーダルの行を書く', { skip: AJV_SKIP }, () => {
+test('結合: 帯と、件数付きの切り替えと、列「種類」と、種類ごとの表と、モーダルの行を書く', { skip: AJV_SKIP }, () => {
   const html = make(typed('結合'), 'join');
   const band = bandOf(html);
   assert.ok(band.includes('data-stg="join"') && band.includes('結合テスト</span>') && band.includes('元にしたシナリオ: シナリオ-結合.json(シナリオ 5 件)'));
   assert.ok(band.includes('このテストで見ること:</b> 機能と機能のあいだで、データが正しく渡るか(画面、WF、DB、外部 I/F)'));
   assert.ok(!/<a[ >]/.test(band), '帯はリンクを持たない');
-  assert.equal((html.match(/<button type="button" class="tcard"/g) || []).length, 3);
-  assert.ok(html.includes('画面・バックエンド・DB の連携。API の要求と応答、DB の更新結果、エラー処理を、正常系と異常系で'));
+  assert.ok(!html.includes('class="tcard"'), '種類のカードは出さない');
   assert.deepEqual(pressed(html), ['すべて 9', 'インターフェース 4', '画面の業務の流れ 4', 'バッチ・外部 I/F 1']);
-  assert.equal(head(html), ',ID,種類,業務,シナリオ,確かめること,実施方法,結果,実施日,実施者,');
+  assert.equal(head(html), ',ID,種類,シナリオ,確かめること,結果,');
   assert.ok(html.includes('自動(E2E)') && html.includes('手動(スタブ)'));
   const t = html.match(/<table[^>]*data-sec="種類ごとの件数"[\s\S]*?<\/table>/)[0];
   assert.ok(t.includes('<tr><td>インターフェーステスト</td><td class="num">4</td><td class="num">0</td><td class="num">1</td><td class="num">0</td><td class="num">3</td></tr>'));
@@ -40,32 +39,34 @@ test('結合: 帯と、欄「テストの種類」の 3 枚のカードと、件
   assert.ok(html.includes('<th>テストの種類</th><td>インターフェーステスト</td>') && html.includes('<th>実施方法</th><td>自動(E2E)</td>'));
 });
 
-test('総合: 4 枚のカードと、列「条件の組み合わせ」「確かめる業務の結果」を書き、業務の連なりのシナリオに「(前のシナリオ: <ID>)」を添え、列「実施方法」は書かない', { skip: AJV_SKIP }, () => {
+test('総合: 列「条件の組み合わせ」「確かめる業務の結果」を書き、業務の連なりのシナリオに「(前のシナリオ: <ID>)」を添え、列「実施方法」は書かない', { skip: AJV_SKIP }, () => {
   const html = make(typed('総合'), 'all');
   assert.ok(bandOf(html).includes('data-stg="all"'));
-  assert.equal((html.match(/<button type="button" class="tcard"/g) || []).length, 4);
   assert.deepEqual(pressed(html), ['すべて 5', '業務シナリオ 2', '業務の連なり 1', '状態の移り変わり 1', '操作をしてよい人 1']);
-  assert.equal(head(html), ',ID,種類,業務,シナリオ,条件の組み合わせ,確かめる業務の結果,結果,実施日,実施者,');
+  assert.equal(head(html), ',ID,種類,シナリオ,条件の組み合わせ,確かめる業務の結果,結果,');
   assert.ok(html.includes('(前のシナリオ: SC-001)'));
-  // 列「確かめる業務の結果」は、シナリオの JSON の業務の結果を出す。カードの文に、計画書の名前を入れない
+  // 列「確かめる業務の結果」は、シナリオの JSON の業務の結果を出す
   assert.ok(html.includes('<td class="ck">出荷され、当月の請求に載る</td>'));
-  assert.ok(html.includes('4 つのテストの種類ごとに、件数と進み具合を出す。押すと、その種類だけに絞る。') && !html.match(/<div class="sec so-card tcards-sec"[\s\S]*?<\/button><\/div><\/div>/)[0].includes('テスト計画書'));
 });
 
 test('総合: シナリオの JSON が同じフォルダにないときは、列の名前を「確かめること」にして、テストケースの確かめることを出し、列「条件の組み合わせ」を書かない', { skip: AJV_SKIP }, () => {
   const dir = path.join(tmp, 'no-scn'); fs.mkdirSync(dir, { recursive: true });
   fs.copyFileSync(typed('総合'), path.join(dir, 'テストケース-総合.json'));
   const html = make(path.join(dir, 'テストケース-総合.json'), 'no-scn');
-  assert.equal(head(html), ',ID,種類,業務,シナリオ,確かめること,結果,実施日,実施者,');
+  assert.equal(head(html), ',ID,種類,シナリオ,確かめること,結果,');
   assert.ok(html.includes('受注の登録から出荷までの業務の結果が要件どおりになる'));
   assert.ok(!html.includes('出荷され、当月の請求に載る</td>'));
 });
 
-test('欄のない古い結合の JSON と単体の JSON: カード、切り替え、種類の列と表を書かず、今の列で書く', { skip: AJV_SKIP }, () => {
-  const old = make(path.join(here, '受注の見本', 'テストケース-結合.json'), 'old');
+test('単体の JSON: カード、切り替え、種類の列と表を書かず、今の列で書く。欄 テストの種類 のない結合の JSON は、書かない', { skip: AJV_SKIP }, () => {
   const plain = make(path.join(here, '見本の JSON', 'テストケース-単体.json'), 'plain');
-  for (const html of [old, plain]) for (const bad of ['class="tcard"', 'class="tbtn"', 'tcards', '種類ごとの件数', '<th>種類</th>', '<th>実施方法</th>']) assert.ok(!html.includes(bad), bad);
-  assert.equal(head(old), ',ID,業務,シナリオ,確かめること,結果,実施日,実施者,');
-  assert.ok(bandOf(old).includes('data-stg="join"'), '結合の帯は、色と観点の 1 行を持つ');
+  for (const bad of ['class="tcard"', 'class="tbtn"', 'tcards', '種類ごとの件数', '<th>種類</th>', '<th>実施方法</th>']) assert.ok(!plain.includes(bad), bad);
   assert.ok(!bandOf(plain).includes('data-stg') && !bandOf(plain).includes('このテストで見ること'), '単体の帯は、今のまま');
+  const old = JSON.parse(fs.readFileSync(path.join(here, '受注の見本', 'テストケース-結合.json'), 'utf8'));
+  for (const c of old.テストケース) delete c.テストの種類;
+  const file = path.join(tmp, 'テストケース-結合.json');
+  fs.writeFileSync(file, JSON.stringify(old));
+  const r = spawnSync(process.execPath, [render, file, path.join(tmp, 'old.html')], { encoding: 'utf8' });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /テストの種類: 結合のテストケースは、この欄が必須/);
 });
