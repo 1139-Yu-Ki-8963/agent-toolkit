@@ -3,7 +3,7 @@
 // 引数: "<一時フォルダのパス>" "<部分の番号>"
 // 読むもの: <一時フォルダのパス>/束の一覧.json、束の見出しがある業務の資料(今のフォルダから解く)、references/行の表の決まり.json
 // 書くもの: <一時フォルダのパス>/束-<部分の番号>-行の下書き.json(欄 ファイル と 行)。標準出力に、書いたパスと行の件数の JSON を出す
-// 終了コード: 0 は書けた。1 は束か業務の資料を読めないか、拾う行が 1 件もない。2 は引数の誤り
+// 終了コード: 0 は書けた。1 は束か業務の資料を読めないか、拾う行もコードフェンスもない。2 は引数の誤り
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -70,7 +70,9 @@ const out = {
   ファイル: [...ranges].map(([file, r]) => ({ テストベースのファイル: file, 行の数: load(file).lines.length, 読んだ行の範囲: `${r.join('、')} 行` })),
   行: [...rows.values()],
 };
-if (out['行'].length === 0) die(1, `束の範囲の見出し(${out['ファイル'].map((x) => `${x['テストベースのファイル']} の ${x['読んだ行の範囲']}`).join('、')})に、拾える行が 1 件もない`, '業務の流れを箇条書きか表で書いてから、もう一度実行する');
+// コードフェンスの中の図だけで流れを書いた束は、図を本文から拾うので止めない
+const fenced = bundle['見出し'].some((h) => { const [a, b] = h['行の範囲'].split('-').map(Number); return load(h['ファイル']).lines.slice(a - 1, b || a).some((l) => /^\s*(`{3,}|~{3,})/.test(l)); });
+if (out['行'].length === 0 && !fenced) die(1, `束の範囲の見出し(${out['ファイル'].map((x) => `${x['テストベースのファイル']} の ${x['読んだ行の範囲']}`).join('、')})に、拾える行が 1 件もない`, '業務の流れを箇条書きか表で書いてから、もう一度実行する');
 const file = path.join(dir, `束-${n}-行の下書き.json`);
 fs.writeFileSync(file, JSON.stringify(out, null, 2) + '\n');
 process.stdout.write(JSON.stringify({ 書いた: file, 行の件数: out['行'].length }) + '\n');

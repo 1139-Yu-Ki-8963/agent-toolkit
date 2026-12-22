@@ -168,7 +168,7 @@ test('【5】形のファイルは、条件と業務の結果と受け渡すデ�
 
 test('【5】write-scenarios-json.js は、前のシナリオと次のシナリオの名前を、同じ JSON にあるシナリオの ID に置き換え、同じ JSON にないときは名前のまま残す。出典の区分を書かないときは「業務の資料」にする', { skip: AJV_SKIP }, () => {
   const part = read(fixture('部分-総合.json'));
-  part['シナリオ'][0]['次のシナリオ'] = ['出荷のあとの取消の拒否', '別の業務の返品'];
+  part['シナリオ'][0]['次のシナリオ'] = ['出荷した受注の請求への引き継ぎ', '別の業務の返品'];
   const p = path.join(tmp, 'part-link.json');
   fs.writeFileSync(p, JSON.stringify(part));
   const out = path.join(tmp, 'link.json');
@@ -176,8 +176,8 @@ test('【5】write-scenarios-json.js は、前のシナリオと次のシナリ�
   assert.equal(r.status, 0, r.stderr);
   const j = read(out);
   const byName = Object.fromEntries(j['シナリオ'].map((s) => [s['名前'], s]));
-  assert.deepEqual(byName['受注登録から出荷まで']['次のシナリオ'], [byName['出荷のあとの取消の拒否']['ID'], '別の業務の返品']);
-  assert.deepEqual(byName['出荷のあとの取消の拒否']['前のシナリオ'], [byName['受注登録から出荷まで']['ID']]);
+  assert.deepEqual(byName['受注登録から出荷まで']['次のシナリオ'], [byName['出荷した受注の請求への引き継ぎ']['ID'], '別の業務の返品']);
+  assert.deepEqual(byName['出荷した受注の請求への引き継ぎ']['前のシナリオ'], [byName['受注登録から出荷まで']['ID']]);
   assert.ok(j['シナリオ'].every((s) => s['出典の区分'] === '業務の資料'));
 });
 

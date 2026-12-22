@@ -81,3 +81,14 @@ test('拾う行が 1 件もない束は、終了コード 1 で理由を出し�
   assert.ok(!fs.existsSync(path.join(d, '束-2-行の下書き.json')));
   fs.rmSync(d, { recursive: true, force: true });
 });
+
+test('図だけで流れを書いた束は、行が 0 件でも終了コード 0 で下書きを書く', () => {
+  const d = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rows-fig-'));
+  const doc = path.join(d, '図.md');
+  fs.writeFileSync(doc, '## 1 流れ\n\n```mermaid\nflowchart LR\n  A --> B\n```\n');
+  fs.writeFileSync(path.join(d, '束の一覧.json'), JSON.stringify([{ 部分の番号: 2, 見出し: [{ ファイル: doc, 見出し: '1 流れ', 行の範囲: '1-6' }] }]));
+  const r = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'extract-rows.mjs'), d, '2'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(fs.existsSync(path.join(d, '束-2-行の下書き.json')));
+  fs.rmSync(d, { recursive: true, force: true });
+});

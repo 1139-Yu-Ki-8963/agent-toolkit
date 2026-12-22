@@ -25,7 +25,7 @@ test('見本のフォルダの目次が、ファイルの順に、見出しご�
   assert.equal(r.status, 0, r.stderr);
   const toc = JSON.parse(r.stdout);
   assert.ok(toc['ファイル'][0]['パス'].endsWith('受注の業務フロー.md') && toc['ファイル'][0]['行の数'] === 17);
-  assert.deepEqual(toc['ファイル'][0]['見出し'][1], { 行の範囲: '3-8', 深さ: 2, 名前: '1 受注の流れ', 流れの語: true });
+  assert.deepEqual(toc['ファイル'][0]['見出し'][1], { 行の範囲: '3-9', 深さ: 2, 名前: '1 受注の流れ', 流れの語: true });
   assert.deepEqual(toc['ファイル'][0]['見出し'][3], { 行の範囲: '15-17', 深さ: 2, 名前: '3 変更履歴', 流れの語: false });
   assert.ok(toc['ファイル'][1]['パス'].endsWith('受注の状態の移り変わり.md') && toc['ファイル'][1]['行の数'] === 15);
   assert.deepEqual(toc['ファイル'][1]['見出し'][2], { 行の範囲: '7-15', 深さ: 2, 名前: '2 移り変わりの表', 流れの語: true });
