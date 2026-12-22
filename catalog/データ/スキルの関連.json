@@ -546,7 +546,7 @@
       "output": "修正の結果",
       "input": "段階のスキルの最後の表示の文",
       "path": null,
-      "evidence": "updating-skill-factory-ui-state/references/段階のスキルの表示と state.json の値の対応表.md:65 「`**修正の結果**` と、その下の行(fixing-markdown-document の修正の結果の表示。…) | fixing-markdown-document」",
+      "evidence": "updating-skill-factory-ui-state/references/段階のスキルの表示と state.json の値の対応表.md:65 「`**修正の結果**` と、その下の行(fixing-text-with-rules の修正の結果の表示。…) | fixing-text-with-rules」",
       "from": "fixing-text-with-rules",
       "to": "updating-skill-factory-ui-state",
       "kind": "受け渡し",
