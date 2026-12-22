@@ -86,10 +86,8 @@ function page(J, S, N, scs, name) {
     + '<span class="sb-files">業務の資料: ' + J.業務の資料.map((b) => esc(baseName(b))).join('、') + '</span><span class="sb-next">次に作るテストケースの HTML: ' + esc(next) + '</span>'
     + (sv ? '<span class="sb-view"><b>このシナリオで見ること:</b> ' + esc(sv.view) + '</span>' : '') + '</div>';
 
-  // ---------- 工程ごとの、欄の有無(JSON に欄があるときだけ、欄と列を出す) ----------
+  // ---------- 工程ごとの、欄の有無(区分、出典、連結の列は、JSON に値があるときだけ出す) ----------
   const hasK = S === '結合' && scs.some((x) => x.区分);
-  const joinList = S === '結合' && scs.some((x) => x.区分 || x.シナリオ文 || x.受け渡すデータ);
-  const allList = S === '総合';
   const hasLink = scs.some((x) => (x.前のシナリオ || []).length || (x.次のシナリオ || []).length);
   const hasSrc = scs.some((x) => x.出典の区分);
   const srcFilter = S === '結合' && hasSrc;
@@ -140,14 +138,7 @@ function page(J, S, N, scs, name) {
   }).join('');
 
   // ---------- シナリオ ----------
-  const scRow = (x) => '<tr class="scn-row" data-sc="' + esc(x.ID) + '" id="' + esc(x.ID.toLowerCase()) + '" tabindex="0" role="button" aria-expanded="false" aria-controls="flow-' + esc(x.ID) + '"><td class="nw mono">' + esc(x.ID) + '</td><td>' + rich(x.名前) + '</td><td class="nw">' + esc(x.種類) + '</td><td>' + esc(stripDirs(x.担い手)) + '</td><td class="num-r">' + x.流れ.length + '</td><td class="nw">'
-    + (x.仮の番号.length ? x.仮の番号.map((n) => '<span class="tmp">仮-' + n + '</span>').join(' ') : DASH) + '</td></tr>';
-  const flowCard = (x) => '<tr class="scn-flow" id="flow-' + esc(x.ID) + '" hidden><td colspan="6"><div class="flowcard">'
-    + '<div class="fc-head"><span class="mono">' + esc(x.ID) + '</span><b>' + rich(x.名前) + '</b><span class="pill">' + esc(x.種類) + '</span></div>'
-    + '<div class="fc-grid"><dl><dt>始まりの状態</dt><dd>' + rich(x.始まりの状態) + '</dd></dl><dl><dt>期待する業務の結果</dt><dd>' + rich(x.期待する業務の結果) + '</dd></dl></div>'
-    + '<ol class="steps2">' + x.流れ.map((f, i) => '<li><span class="stn">' + (i + 1) + '</span><span class="pill">' + esc(f.種類) + '</span><span class="stx">' + rich(f.名前) + '<span class="who">(' + esc(stripDirs(f.担い手)) + ')</span></span><span class="src">' + esc(srcText(f.出典)) + '</span></li>').join('') + '</ol>'
-    + '</div></td></tr>';
-  // ---------- 一覧の列(JSON に欄があるときだけ、新しい列を出す。欄がない古い JSON は、今の列のまま) ----------
+  // ---------- 一覧の列(欄がない古い JSON も、同じ列。欄がないシナリオは、名前を出す) ----------
   const kPill = (x) => { const e = KUBUNS.find(([k]) => k === x.区分); return e ? '<span class="kpill"><span class="ticon ti-' + e[2] + '">' + e[1] + '</span> ' + esc(e[0]) + '</span>' : DASH; };
   const srcPill = (x) => x.出典の区分 ? '<span class="srcpill sp-' + (x.出典の区分 === '詳細設計' ? 'dd' : 'biz') + '">' + esc(x.出典の区分) + '</span>' : DASH;
   // つながる先が、同じ JSON にあるシナリオの ID ならリンクにし、ないときは、書かれた名前のまま出す
@@ -155,14 +146,14 @@ function page(J, S, N, scs, name) {
   const ref = (v) => (idSet.has(v) ? scLink(v) : esc(v));
   const chainCell = (x) => { const p = x.前のシナリオ || [], n = x.次のシナリオ || []; return p.length || n.length ? (p.length ? '<div>前: ' + p.map(ref).join('、') + '</div>' : '') + (n.length ? '<div>次: ' + n.map(ref).join('、') + '</div>' : '') : 'なし'; };
   const sentence = (x) => rich(x.シナリオ文 || x.名前);
-  let layout = null;
-  if (joinList) {
+  let layout;
+  if (S === '結合') {
     // 幅 760px 以下では、3 列目から後ろ(c-opt)を出さない
     layout = { cls: 'scn-join', cols: [{ h: 'ID', c: (x) => esc(x.ID), cls: 'nw mono' }, { h: 'シナリオ文', c: sentence }]
       .concat(hasK ? [{ h: '区分', c: kPill, cls: 'nw c-opt' }] : [])
       .concat(hasSrc ? [{ h: '出典', c: srcPill, cls: 'nw c-opt' }] : [])
       .concat(hasLink ? [{ h: '前後に連結するシナリオ', c: chainCell, cls: 'chaincol c-opt' }] : []) };
-  } else if (allList) {
+  } else {
     layout = { cls: 'scn-all', cols: [{ h: 'ID', c: (x) => esc(x.ID), cls: 'nw mono' }, { h: hasMain ? 'シナリオ文' : '名前', c: sentence },
       { h: '出典', c: (x) => srcPill({ 出典の区分: x.出典の区分 || '業務の資料' }), cls: 'nw' }, { h: '前後に連結するシナリオ', c: chainCell, cls: 'chaincol' }] };
   }
@@ -171,7 +162,7 @@ function page(J, S, N, scs, name) {
   const stepList = (x) => '<ol class="steps2">' + x.流れ.map((f, i) => '<li><span class="stn">' + (i + 1) + '</span><span class="pill">' + esc(f.種類) + '</span><span class="stx">' + rich(f.名前) + '<span class="who">(' + esc(stripDirs(f.担い手)) + ')</span></span><span class="src">' + esc(srcText(f.出典)) + '</span></li>').join('') + '</ol>';
   const flowRow = (x, body) => '<tr class="scn-flow" id="flow-' + esc(x.ID) + '" hidden><td colspan="' + layout.cols.length + '"><div class="flowcard">' + body + stepList(x) + '</div></td></tr>';
   const field = (dt, dd) => '<dl><dt>' + dt + '</dt><dd>' + dd + '</dd></dl>';
-  const layoutFlow = (x) => joinList
+  const layoutFlow = (x) => S === '結合'
     ? flowRow(x, '<div class="fc-grid fc-grid3">' + field('始点', rich(x.始まりの状態)) + field('終点', rich(x.流れ[x.流れ.length - 1].名前)) + field('受け渡すデータ', asList(x.受け渡すデータ).length ? rich(asList(x.受け渡すデータ).join('、')) : '-') + '</div>'
       + field('受け渡し後の期待結果', rich(x.期待する業務の結果)))
     : flowRow(x, '<div class="fc-head"><span class="mono">' + esc(x.ID) + '</span><b>' + rich(x.名前) + '</b><span class="pill">' + esc(x.種類) + '</span></div>'
@@ -218,7 +209,7 @@ function page(J, S, N, scs, name) {
   const grouped = allBiz.length >= 2 ? '。業務' + (hasDom ? 'とドメイン' : '') + 'ごとの塊で並べている。' : '';
   const scnLead = S === '結合' ? scs.length + ' 件' + grouped : scs.length + ' 件(主要 ' + nMain + '、例外 ' + nExc + ')' + (grouped || '。') + '1 件を押すと、流れが開く。';
   const scnBody = '<div class="cards-head"><h2>シナリオ</h2><span class="sub">' + scnLead + '</span></div>' + filterBar(kPills, srcSelect)
-    + '<div class="groups">' + tiers((B) => layout ? table(layout.cols.map((c) => c.h), B.items.map((x) => layoutRow(x) + layoutFlow(x)), 'scn2' + (layout.cls ? ' ' + layout.cls : ''), layout.cols.map((c) => c.cls)) : table(['ID', '名前', '種類', '担い手', '段の数', '仮の番号'], B.items.map((x) => scRow(x) + flowCard(x)), 'scn'), (B) => countText(B.items)) + '</div>' + chainHtml;
+    + '<div class="groups">' + tiers((B) => table(layout.cols.map((c) => c.h), B.items.map((x) => layoutRow(x) + layoutFlow(x)), 'scn2 ' + layout.cls, layout.cols.map((c) => c.cls)), (B) => countText(B.items)) + '</div>' + chainHtml;
   const scnPage = '<section class="view" id="scn" hidden><div class="sec so-card">' + scnBody + '</div>' + condCards + '</section>';
 
   // ---------- 網羅の表 ----------
@@ -363,7 +354,7 @@ details.frow:target{outline:2px solid var(--so-accent)}
 .fc-grid3{grid-template-columns:repeat(3,minmax(0,1fr))}
 details.grp{margin-top:0;border-top:0;padding:0;font-size:var(--so-text-body);font-weight:var(--so-weight-body);letter-spacing:normal;color:var(--so-fg)}
 @media (max-width:1100px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:760px){.layout{padding-top:calc(var(--so-space-md) * 2 + 44px)}.fc-grid3{grid-template-columns:minmax(0,1fr)}.mx.scn2 .c-opt{display:none}.mx.scn2 th,.mx.scn2 td{padding:var(--so-space-sm) var(--so-space-xs)}.mx.scn2 td{min-width:0}.mx.scn2 th.chaincol,.mx.scn2 td.chaincol{width:5.5em;min-width:5.5em}details.dgrp>details.bgrp{margin-left:0}.mx.scn thead th{white-space:nowrap}.mx.scn th,.mx.scn td{padding:var(--so-space-sm) var(--so-space-xs)}.fl{width:100%}.fsel{flex:1;min-width:0}.layout{display:block}.side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--so-line);padding:var(--so-space-md) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.tocbtn{display:block;width:100%;min-height:44px;padding:0 var(--so-space-xl);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-surface);color:var(--so-fg);font-size:var(--so-text-body)}.side:not(.open) .sidebody{display:none}.side.open .sidebody{margin-top:var(--so-space-sm)}.page{padding:var(--so-space-lg) max(var(--so-space-lg),env(safe-area-inset-right,0px)) var(--so-space-3xl) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.scope-fields,.fc-grid{grid-template-columns:minmax(0,1fr)}.rec>div{grid-template-columns:minmax(0,1fr);gap:var(--so-space-2xs)}.fhead{display:none}details.frow>summary{grid-template-columns:5.5em minmax(0,1fr)}.fprob{grid-column:1/-1}.fplace,.fask{display:none}.flowcard{padding:var(--so-space-md)}.steps2 li{grid-template-columns:2em auto minmax(0,1fr)}.steps2 .src{grid-column:2/-1;text-align:left}.sb-next{margin-left:0}.mx.scn th:nth-child(4),.mx.scn td:nth-child(4),.mx.scn th:nth-child(5),.mx.scn td:nth-child(5){display:none}.mx.scn td{min-width:0}}
+@media (max-width:760px){.layout{padding-top:calc(var(--so-space-md) * 2 + 44px)}.fc-grid3{grid-template-columns:minmax(0,1fr)}.mx.scn2 .c-opt{display:none}.mx.scn2 th,.mx.scn2 td{padding:var(--so-space-sm) var(--so-space-xs)}.mx.scn2 td{min-width:0}.mx.scn2 th.chaincol,.mx.scn2 td.chaincol{width:5.5em;min-width:5.5em}details.dgrp>details.bgrp{margin-left:0}.fl{width:100%}.fsel{flex:1;min-width:0}.layout{display:block}.side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--so-line);padding:var(--so-space-md) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.tocbtn{display:block;width:100%;min-height:44px;padding:0 var(--so-space-xl);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-surface);color:var(--so-fg);font-size:var(--so-text-body)}.side:not(.open) .sidebody{display:none}.side.open .sidebody{margin-top:var(--so-space-sm)}.page{padding:var(--so-space-lg) max(var(--so-space-lg),env(safe-area-inset-right,0px)) var(--so-space-3xl) max(var(--so-space-lg),env(safe-area-inset-left,0px))}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.scope-fields,.fc-grid{grid-template-columns:minmax(0,1fr)}.rec>div{grid-template-columns:minmax(0,1fr);gap:var(--so-space-2xs)}.fhead{display:none}details.frow>summary{grid-template-columns:5.5em minmax(0,1fr)}.fprob{grid-column:1/-1}.fplace,.fask{display:none}.flowcard{padding:var(--so-space-md)}.steps2 li{grid-template-columns:2em auto minmax(0,1fr)}.steps2 .src{grid-column:2/-1;text-align:left}.sb-next{margin-left:0}}
 `;
 const STYLE = SO_CSS + '\n' + CSS_BODY;
 

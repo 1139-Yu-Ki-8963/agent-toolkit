@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: render-scenarios-html.js が、新しい任意の欄(区分、シナリオ文、受け渡すデータ、前と次のシナリオ、出典の区分、条件、業務の結果、覆うもの、覆うべきもの)を持つ JSON から、帯の工程の色と観点の 1 行、結合の区分の切り替えと一覧と詳細、総合の「業務の結果と、結果を左右する条件」の欄と業務の連なりを書き、欄のない古い JSON では、それらを書かないことを確かめる
+// 目的: render-scenarios-html.js が、新しい任意の欄(区分、シナリオ文、受け渡すデータ、前と次のシナリオ、出典の区分、条件、業務の結果、覆うもの、覆うべきもの)を持つ JSON から、帯の工程の色と観点の 1 行、結合の区分の切り替えと一覧と詳細、総合の「業務の結果と、結果を左右する条件」の欄と業務の連なりを書き、欄のない古い JSON では、それらを書かず同じ形の一覧にすることを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: ../render-scenarios-html.js、新しい欄の見本/シナリオ-結合.json、新しい欄の見本/シナリオ-総合.json、受注の見本/シナリオ-結合.json(古い形)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -63,17 +63,19 @@ test('総合(新しい欄あり): 帯は濃い緑、一覧は 4 列、詳細は�
   assert.ok(html.includes('class="chain"'));
 });
 
-test('欄のない古い JSON: 区分の欄、条件の欄、新しい列、連なりを書かず、今の列で書くが、帯の色と観点の 1 行は書く', { skip: AJV_SKIP }, () => {
-  const html = make(path.join(here, '古い形の見本', 'シナリオ-結合.json'), 'old');
-  for (const bad of ['class="kcard"', 'class="kpills"', 'class="sec so-card cond-card"', 'class="chain"', '<table class="mx scn2']) assert.ok(!html.includes(bad), bad);
-  assert.ok(html.includes('<th>ID</th><th>名前</th><th>種類</th><th>担い手</th><th>段の数</th><th>仮の番号</th>'));
+test('欄のない古い JSON: 区分の切り替え、条件の欄、連なりを書かず、一覧は ID とシナリオ文(名前)の列だけで、帯の色と観点の 1 行は書く', { skip: AJV_SKIP }, () => {
+  const json = path.join(here, '古い形の見本', 'シナリオ-結合.json');
+  const html = make(json, 'old');
+  for (const bad of ['class="kcard"', 'class="kpills"', 'class="sec so-card cond-card"', 'class="chain"', 'どこから → どこへ', '渡った先で確かめる', '<th>仮</th>', '<th>段の数</th>']) assert.ok(!html.includes(bad), bad);
+  assert.equal(head(html), ',ID,シナリオ文,');
+  for (const sc of JSON.parse(fs.readFileSync(json, 'utf8'))['シナリオ']) assert.ok(html.includes('<td class="nw mono">' + sc['ID'] + '</td><td>'), sc['ID']);
   assert.ok(bandOf(html).includes('data-stg="join"'));
 });
 
-test('欄のない古い JSON: 検査(check-scenarios-json.js)は、工程ごとの欄が無いことを外れにし、画面の描画は、今の見た目で開く', { skip: AJV_SKIP }, () => {
+test('欄のない古い JSON: 検査(check-scenarios-json.js)は、工程ごとの欄が無いことを外れにし、画面の描画は開く', { skip: AJV_SKIP }, () => {
   const old = path.join(here, '古い形の見本', 'シナリオ-結合.json');
   const r = spawnSync(process.execPath, [path.join(here, '..', 'check-scenarios-json.js'), old], { encoding: 'utf8' });
   assert.equal(r.status, 1);
   for (const k of ['シナリオ文', '区分', '受け渡すデータ']) assert.ok(r.stderr.includes(k), k + ' が外れの行にない');
-  assert.ok(make(old, 'old2').includes('<table class="mx scn">'));
+  assert.ok(make(old, 'old2').includes('<table class="mx scn2 scn-join">'));
 });

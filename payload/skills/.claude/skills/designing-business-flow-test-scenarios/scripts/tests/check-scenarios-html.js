@@ -7,7 +7,7 @@
 //
 // 確かめること
 // 1. HTML に埋めたデータが JSON と同じか。サイドバーの項目の件数と、各画面の表の行の数が、JSON の節と同じか
-// 2. シナリオの一覧の行の数と、段の数の列が、JSON と同じか。流れの行の段の数が、JSON の流れの数と同じか。一覧の列が ID、名前、種類、担い手、段の数、仮の番号か
+// 2. シナリオの一覧の行の数と、流れの行の段の数が、JSON の流れの数と同じか。一覧の列が、工程の決まった列か
 // 2b. 各シナリオの行が、自分の業務(とドメイン)の塊の中にあるか。業務を選ぶとその業務の行だけが見え、ドメインを選ぶと業務の選択がそのドメインの業務だけになるか
 // 3. ページ内のリンク(#...)の先があるか
 // 4. 1 行を押すと、その下に流れが開き、もう一度押すと閉じるか
@@ -75,14 +75,11 @@ const flowRows = scs.map((sc) => flowRowsAll.find((r) => r.includes('id="flow-' 
 if (scRowsAll.length !== scs.length) problems.push('件数: シナリオの一覧の行が ' + scRowsAll.length + ' 行で、JSON の ' + scs.length + ' 件でない');
 if (flowRowsAll.length !== scs.length) problems.push('件数: 流れの行が ' + flowRowsAll.length + ' 行で、JSON の ' + scs.length + ' 件でない');
 const head = ((scnView.match(/<table class="mx scn[^"]*">[\s\S]*?<\/thead>/) || [''])[0]).replace(/<[^>]+>/g, ',').replace(/,+/g, ',');
-// 一覧の列は、JSON の欄で決まる。結合で 区分 か シナリオ文 か 受け渡すデータ を持つ JSON と、総合で条件、シナリオ文、業務の結果、前後のシナリオのどれかを持つ JSON は、新しい列。ほかは、今の列
+// 一覧の列は、工程で決まる。区分、出典、連結の列は、JSON に値があるときだけ(総合の出典と連結は、いつも出す)
 const any = (f) => scs.some(f);
-const newJoin = doc['工程'] === '結合' && any((x) => x['区分'] || x['シナリオ文'] || x['受け渡すデータ']);
-const newAll = doc['工程'] === '総合';
-const linked = any((x) => (x['前のシナリオ'] || []).length || (x['次のシナリオ'] || []).length);
-let wantCols = ['ID', '名前', '種類', '担い手', '段の数', '仮の番号'];
-if (newJoin) wantCols = ['ID', 'シナリオ文'].concat(any((x) => x['区分']) ? ['区分'] : [], any((x) => x['出典の区分']) ? ['出典'] : [], linked ? ['前後に連結するシナリオ'] : []);
-if (newAll) wantCols = ['ID', any((x) => x['シナリオ文']) ? 'シナリオ文' : '名前', '出典', '前後に連結するシナリオ'];
+const wantCols = doc['工程'] === '総合'
+  ? ['ID', any((x) => x['シナリオ文']) ? 'シナリオ文' : '名前', '出典', '前後に連結するシナリオ']
+  : ['ID', 'シナリオ文'].concat(any((x) => x['区分']) ? ['区分'] : [], any((x) => x['出典の区分']) ? ['出典'] : [], any((x) => (x['前のシナリオ'] || []).length || (x['次のシナリオ'] || []).length) ? ['前後に連結するシナリオ'] : []);
 if (head !== ',' + wantCols.join(',') + ',') problems.push('列: シナリオの一覧の見出しが「' + head + '」で、' + wantCols.join('、') + ' でない');
 scs.forEach((sc, i) => {
   const r = scRows[i] || '', f = flowRows[i] || '';

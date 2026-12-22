@@ -138,3 +138,34 @@ test('詳細設計の資料を読んだ範囲に書いても、業務の資料�
   assert.ok(!json['業務の資料'].includes(detail) && json['業務の資料'].length > 0);
   assert.equal(json['詳細設計の資料'].length, 1);
 });
+
+test('--detail にフォルダを渡した 2 回目の流しは、前の回の業務の資料にあった詳細設計のファイルを残さない', { skip: AJV_SKIP }, () => {
+  const root = path.join(scripts, '..');
+  const folder = 'scripts/tests/新しい欄の見本/詳細設計';
+  const detail = folder + '/受注の承認の定義.md';
+  const part = read(path.join(here, '受注の見本', '部分-結合.json'));
+  part['読んだ範囲']['ファイル'].push({ テストベースのファイル: detail, 行の数: 5, 読んだ行の範囲: '1-5' });
+  const input = path.join(tmp, 'second-part.json'), first = path.join(tmp, 'first.json'), second = path.join(tmp, 'second.json');
+  fs.writeFileSync(input, JSON.stringify(part));
+  const write = (...args) => spawnSync(process.execPath, [path.join(scripts, 'write-scenarios-json.js'), ...args, '--root', root], { encoding: 'utf8' });
+  let r = write(first, '結合', input);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(read(first)['業務の資料'].includes(detail), '1 回目は --detail がないので、業務の資料に入る');
+  r = write(second, '結合', input, '--prev', first, '--detail', folder);
+  assert.equal(r.status, 0, r.stderr);
+  const json = read(second);
+  assert.ok(!json['業務の資料'].includes(detail) && json['業務の資料'].length > 0);
+  assert.deepEqual(json['詳細設計の資料'], [folder]);
+});
+
+test('「詳細設計」の出典に行の範囲がないと、外れになる', { skip: AJV_SKIP }, () => {
+  const { validateObject } = createRequire(import.meta.url)('../check-scenarios-json.js');
+  const json = { ...fixture('受注の見本', '結合'), 詳細設計の資料: ['設計'] };
+  const sc = json['シナリオ'][0];
+  sc['出典の区分'] = '詳細設計';
+  for (const source of [{ ファイル: '設計/a.md', 見出し: 'x' }, { ファイル: '設計/a.md', 見出し: 'x', 行の範囲: '' }]) {
+    const c = structuredClone(json);
+    c['シナリオ'][0]['出典'].push(source);
+    assert.match(validateObject(c).join('\n'), /行の範囲/);
+  }
+});
