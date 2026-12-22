@@ -51,6 +51,10 @@
                 "plan": {
                   "type": "integer",
                   "minimum": 1
+                },
+                "value": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               }
             },

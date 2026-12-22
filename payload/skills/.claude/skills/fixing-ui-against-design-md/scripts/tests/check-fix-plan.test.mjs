@@ -378,7 +378,7 @@ test('直しが新しく書く入力の上限は 3', () => {
   ]) {
     const r = limitRun(before, after, name);
     assert.equal(r.status, 3, `${after}: ${r.stderr}`);
-    assert.match(r.stderr, /件目\(番号 1\)が (maxlength|min|max|pattern) .+ を新しく書く/);
+    assert.match(r.stderr, /件目\(番号 1\)が、根拠のある値でも指定された値でもない (maxlength|min|max|pattern) .+ を書く/);
   }
 });
 

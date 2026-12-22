@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 直しの案の JSON と確かめのコマンドの結果から、step 3-10 の直しの報告(成果物の表示)を作って標準出力に出す。表示の行の決まりは assets/手順の進め方/直しの報告.md
 // 引数: "<一時フォルダのパス>" --checks '<確かめのコマンドの結果の JSON の配列>'(配列の要素は {"command": "<コマンド>", "code": <終了コード>}。実行しなかったときは [])
-// 読むもの: <一時フォルダのパス>/直しの案.json、写真の一覧.json と 写真の判定.json(あるときだけ)
+// 読むもの: <一時フォルダのパス>/直しの案.json、写真の一覧.json と 写真の判定.json と 選んだ指摘.json(あるときだけ)
 // 書くもの: なし(標準出力に直しの報告の行。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
 // 終了コード: 0 は表示を出した。2 は呼び出しの誤りか、直しの案の JSON を読めないか、形が違う
 import fs from 'node:fs';
@@ -76,6 +76,13 @@ const stale = p.unresolved.filter((u) => u.reason === NOT_FOUND);
 const limited = p.unresolved.filter((u) => u.reason === LIMIT_REASON);
 const unknown = p.unresolved.filter((u) => u.reason !== NOT_FOUND && u.reason !== LIMIT_REASON);
 const skipHow = (us) => `直さないときは、「${Math.min(...us.map((u) => u.number))} は直さない(理由)」の形で、番号と理由を返事に書いてください。`;
+const selected = readOpt('選んだ指摘.json');
+const valueNeeded = arr(selected?.value_needed);
+if (valueNeeded.length) {
+  out.push(`入力の上限の値が要るため、直していない指摘: ${join(valueNeeded)}`);
+  out.push(`直すときは、値を決めて「${valueNeeded[0]} は (値) で直して」の形で返事をしてください。`);
+}
+if (arr(selected?.manual_needed).length) out.push(`値の決まらない箇所を手で直すため、直していない指摘: ${join(selected.manual_needed)}`);
 if (stale.length) {
   out.push('直す前の文がファイルに見つからず、直していない指摘があります。');
   for (const u of stale) out.push(`${u.number}. ${u.where}。理由: ${u.reason}`);

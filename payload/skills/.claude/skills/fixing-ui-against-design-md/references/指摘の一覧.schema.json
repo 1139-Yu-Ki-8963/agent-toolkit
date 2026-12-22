@@ -398,6 +398,38 @@
                     "decision_needed": {
                       "type": "boolean"
                     },
+                    "値が要る": {
+                      "enum": [
+                        "値",
+                        "手"
+                      ]
+                    },
+                    "上限の根拠": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "file",
+                          "line",
+                          "quote"
+                        ],
+                        "properties": {
+                          "file": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "line": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "quote": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    },
                     "勧める案": {
                       "type": "integer",
                       "minimum": 1

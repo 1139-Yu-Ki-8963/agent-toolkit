@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 // 目的: レビュアー 2 人の指摘(返り値の「判定」の「当たる」の指摘と、「指摘」の指摘)をまとめ、single(1 人だけが指摘なら true)と、split(1 人だけが指摘し、もう 1 人が同じ挙げた行を「当たらない」と答えたなら true。split_yes と split_no に両方の理由を持つ)と、案ごとの直したあとの見た目(after_look)と変更の組の 2 件目からの変更(other_changes)と、「決まらない」と答えられ「当たる」と答えた人がいない行(決まらなかった箇所)と、重さと規則の行の番号と通し番号を付け、重さごとと DESIGN.md の節ごとの件数を数える。まとめ方は次のとおり。渡したパスの重なりを除いて読み、今の DESIGN.md にない規則の番号(「(消した規則)」の番号を含む)の指摘を外して、外した件数を excluded に出す。file をプロジェクトのフォルダからの相対パスにそろえ、CSS の変数の一覧にない変数を書く案を外し、同じ規則の指摘のうち、ファイルの行の範囲が重なる指摘と、同じオブジェクト(同じ変数や同じ要素の style)に宣言を追加する指摘と、画面で同じ要素をセレクタの違いだけで指す指摘を 1 件にまとめて案を合わせ、違う規則の指摘は、同じ箇所で共通する案があるときだけ、共通する案だけを残して 1 件にまとめる(related_rules)。案の各行の字下げは、fix_before の 1 行目の字下げにそろえる。案は、空白の並びか、名前と値の組(`color: var(--x)` のような)が同じものを 1 つにし、案を合わせたときは、理由の文を案の数に合わせる。同じ箇所に違う直しのほかの指摘があるときは、互いの番号を same_place_numbers に書く。案が 1 つも残らない指摘は、外した指摘の JSON に書き、その件数を dropped に出す
 // 引数: --design "<DESIGN.md のパス>" --out "<まとめた指摘の JSON>" [--root "<プロジェクトのフォルダ>"] [--css-vars "<CSS の変数の一覧の JSON>"] [--dropped "<外した指摘の JSON>"] [--scope "<部品の規則の対象の JSON>"] [--out-of-scope "<対象の外の指摘の JSON>"] [--undecided "<決まらなかった箇所の JSON>"] "<レビュアーの返り値のファイルのパス>"...
-// 読むもの: <DESIGN.md のパス>、<CSS の変数の一覧の JSON>、<部品の規則の対象の JSON>(make-bundles.mjs が書く。部品の規則の指摘のうち、規則の対象の要素の行の範囲と重ならないコードの指摘を、対象の外の指摘に分ける)、レビュアーの返り値のファイル
+// 読むもの: <DESIGN.md のパス>、<CSS の変数の一覧の JSON>、<部品の規則の対象の JSON>(make-bundles.mjs が書く。部品の規則の指摘のうち、規則の対象の要素の行の範囲と重ならないコードの指摘を、対象の外の指摘に分ける)、レビュアーの返り値のファイル、案の上限の値の根拠(limit_evidence)が指すファイル
 // 書くもの: <まとめた指摘の JSON>、<外した指摘の JSON>、<対象の外の指摘の JSON>(--scope を付けたとき)。標準出力に件数の JSON({total, excluded, dropped, out_of_scope(--scope を付けたときだけ), by_weight, by_section})。止まったときは、標準出力に誤りの 1 行と、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は正常。2 は呼び出しの誤りか、ファイルを読めないか、まとめた指摘の形が崩れた
 const fs = require("fs");
 const path = require("path");
 const { problemOf, squash, optionsOf, undefinedVars, optionKey, strictKey, otherPlace, duplicates, readReturn, hitKey } = require("./check-findings.js");
+const { PLACEHOLDER, addedLimits, gate } = require("./limit-values.js");
+// 入力の上限の決まりの指摘を見分ける語
+const LIMIT_RULE = /maxlength|minlength|入力桁数|(入力|文字)[^。]{0,10}(桁数|文字数|上限)/i;
 // 止まるときは、前からの標準出力の 1 行に加えて、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行を出す(手順の進め方 next.mjs と実行者が、中止の表示に写す)。
 const stopWith = (line) => { console.log(line); console.error(`理由: ${line}。`); console.error(`ユーザーが次にすること: スキルのフォルダに scripts/merge-findings.js があるかと、DESIGN.md を読めるかを確かめてから、もう一度依頼する。`); };
 
@@ -284,6 +287,41 @@ function inTargets(f, targets, root) {
   return targets.some((x) => x.rule_id === f.rule_id && toRel(x.file, root) === f.file && f.line <= x.line_end && x.line <= end);
 }
 
+// 案の並びを、上限の値の根拠で確かめる。見た目の「80文字」「80桁」は、値を {値} にした案では言い換える
+function gateOptions(before, options, metaOf, root, isLimit) {
+  const input = options.map((o) => {
+    const m = metaOf.get(strictKey(o));
+    return { after: o, others: m?.others ?? [], evidence: m?.evidence ?? [], look: m?.look };
+  });
+  const res = gate(before, input, root, isLimit);
+  const meta = new Map();
+  for (const item of res.items) {
+    let look = item.look;
+    for (const v of item.replaced ?? []) {
+      if (typeof look !== "string" || !/^\d+$/.test(v)) continue;
+      look = look.replace(new RegExp(`(?<![\\d.])${v}\\s*(文字|桁)(?!数)`, "g"), "指定した$1数");
+    }
+    meta.set(strictKey(item.after), { look, others: item.others, evidence: item.evidence });
+  }
+  return { ...res, options: res.items.map((i) => i.after), meta };
+}
+
+// 同じ案が重なるときは、根拠を合わせる
+function addMeta(map, k, v) {
+  const had = map.get(k);
+  if (!had) map.set(k, v);
+  else if (v.evidence.length > 0) map.set(k, { ...had, evidence: [...had.evidence, ...v.evidence] });
+}
+
+function isLimitRule(f, rule) {
+  return LIMIT_RULE.test(`${f.rule_quote ?? ""}\n${rule.id}: ${rule.text}`);
+}
+
+// 上限の位置に {値} がある案があるか
+function hasHole(before, options, meta) {
+  return options.some((o) => [{ before, after: o }, ...(meta.get(strictKey(o))?.others ?? [])].some((p) => addedLimits(p.before, p.after).some((x) => x.value === PLACEHOLDER)));
+}
+
 function merge(lists, rules, opts = {}) {
   const byId = new Map(rules.map((r) => [r.id, r]));
   const cache = new Map();
@@ -318,7 +356,7 @@ function merge(lists, rules, opts = {}) {
           if (u.length > 0) return;
         }
         options.push(shown);
-        if (!meta.has(strictKey(shown))) meta.set(strictKey(shown), { look: typeof looks[idx] === "string" ? looks[idx] : undefined, others: Array.isArray(f.other_changes) && Array.isArray(f.other_changes[idx]) ? f.other_changes[idx] : [] });
+        addMeta(meta, strictKey(shown), { look: typeof looks[idx] === "string" ? looks[idx] : undefined, others: Array.isArray(f.other_changes) && Array.isArray(f.other_changes[idx]) ? f.other_changes[idx] : [], evidence: Array.isArray(f.limit_evidence?.[idx]) ? f.limit_evidence[idx] : [] });
       });
       if (!isScreen(f)) recountOccurrence(f, opts.root, cache);
       const span = isScreen(f) ? [f.line, f.line] : spanOf(f, opts.root, cache);
@@ -358,6 +396,16 @@ function merge(lists, rules, opts = {}) {
     undefined_vars: unionList(c.members.flatMap((m) => m.undef)),
   }));
   const kept = clusters.filter((c) => !c.dropped);
+  // 違う規則の案は、値を確かめたあとの形で比べる(根拠のない 80 と 100 が、どちらも {値} の同じ直しになるため)
+  for (const c of kept) {
+    const metaOf = new Map();
+    for (const m of [c.rep, ...c.members]) for (const [k, v] of m.meta ?? []) addMeta(metaOf, k, v);
+    const res = gateOptions(c.rep.f.fix_before ?? "", c.options, metaOf, opts.root, isLimitRule(c.rep.f, byId.get(c.rep.f.rule_id)));
+    c.rawCount = c.options.length;
+    c.options = res.options;
+    c.meta = res.meta;
+    c.conflicts = res.conflicts;
+  }
   const samePlaceOfFix = (a, b) => isScreen(a.rep.f) === isScreen(b.rep.f) &&
     (isScreen(a.rep.f) ? samePlaceOnScreen(a.rep.f, b.rep.f) : a.rep.f.file === b.rep.f.file && overlap(a, b) && !otherPlace(a.rep.f, b.rep.f));
   const ruleOrder = (c) => [sectionOrder(byId.get(c.rep.f.rule_id).section), ruleNumber(c.rep.f.rule_id)];
@@ -377,11 +425,25 @@ function merge(lists, rules, opts = {}) {
   }
   const merged = bundles.map(({ members: group, common }) => {
     const main = group[0];
-    const options = main.options.filter((o) => common.has(strictKey(o)));
+    const shared = main.options.filter((o) => common.has(strictKey(o)));
+    // 案ごとの見た目と 2 件目からの変更と根拠は、塊の指摘から、案の鍵で探す。
+    const metaOf = new Map();
+    for (const c of group) for (const [k, v] of c.meta) addMeta(metaOf, k, v);
+    const before = main.rep.f.fix_before ?? "";
+    const gated = gateOptions(before, shared, metaOf, opts.root, group.some((c) => isLimitRule(c.rep.f, byId.get(c.rep.f.rule_id))));
+    const options = gated.options;
+    const conflicts = [...group.flatMap((c) => c.conflicts), ...gated.conflicts];
     let reason = main.rep.f.fix_reason;
-    if (options.length !== main.options.length) {
+    if (shared.length !== main.options.length) {
       reason = `直し方の案は ${options.length} つとする(まとめた規則のすべてに共通する案だけを残した)。${unionList(group.map((c) => squash(c.rep.f.fix_reason))).join(" ")}`;
     }
+    if (options.length < main.rawCount && (main.options.length < main.rawCount || options.length < shared.length)) reason = `直し方の案は ${options.length} つとする(値の決まらない案と、同じになった案を外した)。`;
+    const hole = hasHole(before, options, gated.meta);
+    if (conflicts.length > 0) {
+      const places = unionList(conflicts.flatMap((c) => c.evidence.map((e) => `${e.file}:${e.line}`)));
+      reason = `入力の上限の値の定義が 2 つ以上あって値が違うので、値は人が決める(定義: ${places.join("、")})。`;
+    } else if (gated.needs && hole) reason = "入力の上限の値の、確かめられる定義がないので、値は人が決める。";
+    else if (gated.needs) reason = `${reason}案に値の決まらない箇所が残るので、手で直す。`;
     const rule = byId.get(main.rep.f.rule_id);
     const related = [];
     for (const c of group.slice(1)) {
@@ -394,11 +456,8 @@ function merge(lists, rules, opts = {}) {
     const who = new Set(group.flatMap((c) => [...c.who]));
     const span = [Math.min(...group.map((c) => c.span[0])), Math.max(...group.map((c) => c.span[1]))];
     const checked = unionList(group.flatMap((c) => c.rep.f.checked_by || []));
-    // 案ごとの見た目と 2 件目からの変更は、代表の指摘、塊のほかの指摘、塊の指摘をまとめる前の指摘の順に、案の鍵で探す。
-    const metaOf = new Map();
-    for (const c of group) for (const m of [c.rep, ...c.members]) for (const [k, v] of m.meta ?? []) if (!metaOf.has(k)) metaOf.set(k, v);
-    const metas = options.map((o) => metaOf.get(strictKey(o)));
-    const { after_look: _look, other_changes: _others, ...mainRest } = main.rep.f;
+    const metas = options.map((o) => gated.meta.get(strictKey(o)));
+    const { after_look: _look, other_changes: _others, limit_evidence: _evidence, ...mainRest } = main.rep.f;
     const finding = {
       ...mainRest,
       // すべての案が見た目を持つときだけ、after_look を書く(前の形の返り値は持たない)。変更の組の 2 件目からの変更は、1 件でもあるときだけ書く。
@@ -412,7 +471,9 @@ function merge(lists, rules, opts = {}) {
       weight,
       single: who.size < 2,
       // 同じ直しの確かめで重なりを見るため、行の範囲の終わりを付ける。
-      line_end: isScreen(main.rep.f) ? main.rep.f.line : span[1],
+      line_end: !isScreen(main.rep.f) ? span[1] : main.rep.f.file && main.rep.f.line >= 1 && squash(main.rep.f.quote) !== "" ? main.rep.f.line + lineCount(main.rep.f.quote) - 1 : main.rep.f.line,
+      ...(gated.needs ? { needs_value: gated.needs } : {}),
+      ...(gated.basis.length > 0 ? { limit_basis: gated.basis } : {}),
       section: rule.section,
     };
     // 1 人だけが「当たる」とし、もう 1 人が同じ挙げた行を「当たらない」とした指摘は、「照合する人で分かれた」として、両方の理由を残す。「決まらない」と答えたもう 1 人は、分かれた数に入れない。

@@ -63,6 +63,8 @@ function toFinding(res, rules) {
     insert_after: typeof p.insert_after === "string" ? p.insert_after : "",
     fingerprint: res.partialFingerprints ? res.partialFingerprints["fileQuote/v1"] : "",
     status: "",
+    needs_value: p["値が要る"] || null,
+    limit_basis: Array.isArray(p["上限の根拠"]) ? p["上限の根拠"] : [],
   };
   if (Array.isArray(p.related_rules)) {
     f.related_rules = p.related_rules.map((id) => {

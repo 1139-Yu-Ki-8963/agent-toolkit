@@ -85,6 +85,8 @@ export function resultFromFinding(f, root) {
     decision_needed: f.decision_needed === true,
     checked_by: Array.isArray(f.checked_by) && f.checked_by.length > 0 ? f.checked_by : ['code'],
   };
+  if (f.needs_value) p['値が要る'] = f.needs_value;
+  if (Array.isArray(f.limit_basis) && f.limit_basis.length > 0) p['上限の根拠'] = f.limit_basis.map((e) => ({ file: e.file, line: e.line, quote: e.quote }));
   // 直したあとの見た目と、変更の組の 2 件目からの変更は、レビュアーが返したときだけ持つ。
   if (f.after_look !== undefined) p.after_look = f.after_look;
   if (Array.isArray(f.other_changes) && f.other_changes.some((g) => g.length > 0)) p.other_changes = f.other_changes.map((g) => g.map((c) => ({ file: c.file, before: c.before, occurrence: c.occurrence ?? 1, after: c.after })));
@@ -178,6 +180,8 @@ export function findingView(res, rules, records = []) {
   if (p.勧める案 !== undefined) { f.recommended = p.勧める案; f.recommend_reason = p.勧める理由 ?? ''; }
   if (p.after_look !== undefined) f.after_look = p.after_look;
   if (p.other_changes) f.other_changes = p.other_changes;
+  if (p['値が要る']) f.needs_value = p['値が要る'];
+  if (p['上限の根拠']) f.limit_basis = p['上限の根拠'];
   if (p['照合する人で分かれた']) { f.split = true; f.split_yes = p['照合する人で分かれた'].当たる; f.split_no = p['照合する人で分かれた'].当たらない; }
   if (p.same_place_numbers) f.same_place_numbers = p.same_place_numbers;
   if (p.related_rules) f.related_rules = p.related_rules.map((id) => ({ rule_id: id, rule_line: rule(id).line, rule_viewpoint: `${id}: ${rule(id).text}`, rule_quote: rule(id).text, weight: rule(id).weight }));

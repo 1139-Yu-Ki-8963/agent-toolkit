@@ -53,7 +53,7 @@ export function appendApprovals(file, approvals) {
   return added;
 }
 
-// 承認 1 件を、つながりの一覧で確かめる。承認の fix と skip の番号が、一覧(listFile)の番号にある。案の番号が案の数の中にある
+// 承認 1 件を、つながりの一覧で確かめる。承認の fix と skip の番号が、一覧(listFile)の番号にある。案の番号が案の数の中にある。手で直す指摘が fix になく、値が要る指摘だけが value を持つ
 export function checkApproval(approval, listFile) {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-approval-'));
   try {
@@ -67,7 +67,12 @@ export function checkApproval(approval, listFile) {
     const byNumber = new Map(results.map((x) => [x.properties.number, x]));
     approval.fix.forEach((f, i) => {
       const res = byNumber.get(f.number);
-      if (!res || f.plan === undefined) return;
+      if (!res) return;
+      const need = res.properties['値が要る'];
+      if (need === '手') lines.push(`/fix/${i}: 指摘 ${f.number} は、値の決まらない箇所を手で直す指摘なので、直す指摘にできない。直し方: fix から除く`);
+      else if (need === '値' && f.value === undefined) lines.push(`/fix/${i}/value: 指摘 ${f.number} は値が要るのに value がない。直し方: 値を指定する`);
+      else if (!need && f.value !== undefined) lines.push(`/fix/${i}/value: 指摘 ${f.number} は値が要らないのに value がある。直し方: value を除く`);
+      if (f.plan === undefined) return;
       const options = Array.isArray(res.properties.fix_after) ? res.properties.fix_after.length : 0;
       if (f.plan > options) lines.push(`/fix/${i}/plan: 案の番号 ${f.plan} が、指摘 ${f.number} の案の数 ${options} を超える。直し方: 案の番号を直す`);
     });

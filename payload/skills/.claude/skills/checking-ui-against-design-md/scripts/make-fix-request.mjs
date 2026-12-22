@@ -3,7 +3,7 @@
 // 引数: "<結果のフォルダ>" [--answer "<ユーザーの答えの文>"] [<番号>...](番号は数字だけ。--answer と番号は一緒に使えない)
 // 読むもの: 直す対象の一覧の JSON(勧める案を持つ)、同じフォルダの 直す指摘の選択.json
 // 書くもの: 直す対象の一覧と同じフォルダの 直す指摘の選択.json(承認を追記したときだけ)。標準出力に、依頼の文か、利用者に頼む行(終了コード 3、4、5 のとき)。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は依頼の文を出した。1 は止めた(今の一覧と合う承認がない、承認の確かめに合わない、渡せない番号がある)。2 は呼び出しの誤り(数字でない引数、一覧がない)。3 は承認がなく、選べる指摘が 11 件以上(標準出力の行を利用者に出す)。4 は承認がなく、選べる指摘が 10 件以下(標準出力の質問をチャットで聞く)。5 は答えを読めない(標準出力の理由を添えて、もう一度聞く)
+// 終了コード: 0 は依頼の文を出した。1 は止めた(今の一覧と合う承認がない、承認の確かめに合わない、渡せない番号がある)。2 は呼び出しの誤り(数字でない引数、一覧がない)。3 は承認がなく、選べる指摘が 11 件以上か、番号を渡して残りが値の要る指摘と手で直す指摘だけ(標準出力の行を利用者に出す)。4 は承認がなく、選べる指摘が 10 件以下(標準出力の質問をチャットで聞く)。5 は答えを読めない(標準出力の理由を添えて、もう一度聞く)
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -36,7 +36,7 @@ export function questionText(items, html) {
   const lines = ['直す指摘の番号を、次の一覧から選んで、「全部直して」、「1、3 を直して。9 は案 2」、「4 は直さない(理由)」のどれかの形で答えてください。決めてもらう指摘(案が 2 つ以上ある指摘)を直すときは、「決めてもらう指摘は、勧める案で」か「9 は案 2」を添えてください。'];
   for (const e of items) {
     const where = e.file ? `${e.file}${e.line ? `:${e.line}` : ''}` : e.url ?? '';
-    lines.push(`${e.number}. ${e.weight} ${where} ${e.rule_id} ${e.problem}${e.decision_needed ? `(決めてもらう指摘。案 ${e.options} つ。勧める案: 案 ${e.recommended ?? 1})` : ''}`);
+    lines.push(`${e.number}. ${e.weight} ${where} ${e.rule_id} ${e.problem}${e.decision_needed ? `(決めてもらう指摘。案 ${e.options} つ。勧める案: 案 ${e.recommended ?? 1})` : ''}${e.needs_value === '値' ? `(値が要る指摘。「${e.number} は (値) で直して」の形で値を添える)` : e.needs_value === '手' ? '(値の決まらない箇所を手で直す指摘。番号で頼めない)' : ''}`);
   }
   lines.push(`一覧の HTML: ${html}`);
   return lines.join('\n');
@@ -99,7 +99,14 @@ export function main(argv) {
       const allowed = new Set(view.filter((f) => f.display === NEW_FIXED).map((f) => f.number));
       const notAllowed = numbers.filter((n) => !allowed.has(n));
       if (notAllowed.length > 0) throw new Stop(1, `番号 ${notAllowed.join('、')} は、最新の調べ直しの結果で、表示が「${NEW_FIXED}」の指摘でない。`, reread);
-      const approval = { 一覧: listName, 一覧の版: version, 承認した日: today(), fix: numbers.map((number) => ({ number })), skip: [], 勧める案で: true, 選んだもの: 'checking-ui-against-design-md の step 9-5' };
+      const needOf = new Map(view.map((f) => [f.number, f.needs_value]));
+      const rest = numbers.filter((n) => !needOf.get(n));
+      if (rest.length === 0) {
+        const valued = numbers.filter((n) => needOf.get(n) === '値');
+        process.stdout.write(`残りは値を人が決める指摘だけなので、直しを頼みません。${valued.length > 0 ? `指摘 ${valued.join('、')} は、値を決めて「${valued[0]} は (値) で直して」の形で頼んでください。` : '値の決まらない箇所は手で直してください。'}\n`);
+        return 3;
+      }
+      const approval = { 一覧: listName, 一覧の版: version, 承認した日: today(), fix: rest.map((number) => ({ number })), skip: [], 勧める案で: true, 選んだもの: 'checking-ui-against-design-md の step 9-5' };
       verify(approval);
       appendApprovals(selFile, [approval]);
       process.stdout.write(`${request}\n`);

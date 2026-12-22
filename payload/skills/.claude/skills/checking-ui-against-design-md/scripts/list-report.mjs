@@ -255,6 +255,8 @@ function findingBlock(f, model, st) {
   if (f.decision_needed === true) lines.push(`- 直し方の案: 決めてもらうことの ${f.number} を見る。`);
   else lines.push(...bullet(`直し方の案: 直す前 ${codeRef(f.fix_before, st, extra)}、直した後 ${codeRef(optionsOf(f)[0] ?? '', st, extra)}、理由: ${safeProse(f.fix_reason)}`, extra));
   if (f.decision_needed !== true) lines.push(...lookLines(f, 0, st, extra));
+  if (f.needs_value === '値') lines.push(`- 値: 入力の上限の値は人が決める。値を決めて「${f.number} は (値) で直して」の形で返事をする。`);
+  else if (f.needs_value === '手') lines.push(`- 値: 値は人が決める。案の値の決まらない箇所は返事の値では埋められないので、手で直すか、「${f.number} は直さない(理由)」と返事をする。`);
   lines.push(`- 確かめ方: ${checkedBy(f)}`);
   if (f.split === true) lines.push(`- 突き合わせる人で分かれた: 1 人は「当たる」(${safeProse(f.split_yes)})、もう 1 人は「当たらない」(${safeProse(f.split_no)})`);
   else if (f.single === true) lines.push('- 1 人だけが指摘');
@@ -526,11 +528,15 @@ data.findings.forEach(function (f) {
     });
     card.appendChild(sel);
   }
+  if (f.needs_value === '\\u5024') {
+    card.appendChild(el('div', { 'class': 'so-sub' }, '入力の上限の値(値を入れないと、直す対象に入りません)'));
+    card.appendChild(el('input', { type: 'number', min: '1', id: 'v' + f.number }));
+  } else if (f.needs_value) card.appendChild(el('div', { 'class': 'so-sub' }, '値の決まらない箇所を手で直す指摘です。直す対象に入りません。'));
   form.appendChild(card);
 });
 function msg(text, bad) { var m = document.getElementById('msg'); m.textContent = text; m.className = bad ? 'err' : ''; }
 function collect() {
-  var fix = [], skip = [], errs = [];
+  var fix = [], skip = [], errs = [], wrong = [];
   data.findings.forEach(function (f) {
     var picked = document.querySelector('input[name="d' + f.number + '"]:checked');
     if (picked && picked.value === 'skip') {
@@ -539,10 +545,16 @@ function collect() {
     } else {
       var item = { number: f.number };
       if (f.decision_needed) item.plan = Number(document.getElementById('p' + f.number).value);
+      if (f.needs_value === '\\u5024') {
+        var input = document.getElementById('v' + f.number), v = input.value.trim();
+        if (v === '' && !(input.validity && input.validity.badInput)) return;
+        if (!/^[1-9][0-9]*$/.test(v)) { wrong.push(f.number); return; }
+        item.value = Number(v);
+      } else if (f.needs_value) return;
       fix.push(item);
     }
   });
-  return { fix: fix, skip: skip, errs: errs };
+  return { fix: fix, skip: skip, errs: errs, wrong: wrong };
 }
 function download(text) {
   var a = el('a', { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: '直す指摘の選択.json' });
@@ -552,6 +564,7 @@ function download(text) {
 document.getElementById('save').addEventListener('click', function () {
   var c = collect();
   if (c.errs.length > 0) { msg('直さない指摘 ' + c.errs.join('、') + ' の理由が空です。理由を書いてください。', true); return; }
+  if (c.wrong.length > 0) { msg('指摘 ' + c.wrong.join('、') + ' の値が 1 以上の整数でありません。', true); return; }
   c.fix.sort(function (a, b) { return a.number - b.number; });
   var d = new Date();
   function two(n) { return (n < 10 ? '0' : '') + n; }
@@ -604,7 +617,7 @@ export function renderHtml(model, md = renderBody(model)) {
   });
   // 画面「直す指摘を選ぶ」には、残っている指摘と新しく出た指摘だけを出す(直った、範囲の外、直さないと決めた、別の決まりの指摘、規則が消えたは、選べない)。
   const findings = list.filter((f) => SELECTABLE_LABELS.has(f.display)).map((f) => {
-    return { number: f.number, weight: f.weight, place: placeKey(f), viewpoint: oneLine(f.rule_viewpoint), problem: `${f.split === true ? `【突き合わせる人で分かれた】1 人は「当たる」(${oneLine(f.split_yes)})、もう 1 人は「当たらない」(${oneLine(f.split_no)})。` : ''}${oneLine(f.problem)}`, decision_needed: f.decision_needed === true, options: f.decision_needed === true ? optionsOf(f).map((o) => oneLine(o)) : [], recommended: f.recommended ?? 1 };
+    return { number: f.number, weight: f.weight, place: placeKey(f), viewpoint: oneLine(f.rule_viewpoint), problem: `${f.split === true ? `【突き合わせる人で分かれた】1 人は「当たる」(${oneLine(f.split_yes)})、もう 1 人は「当たらない」(${oneLine(f.split_no)})。` : ''}${oneLine(f.problem)}`, decision_needed: f.decision_needed === true, options: f.decision_needed === true ? optionsOf(f).map((o) => oneLine(o)) : [], recommended: f.recommended ?? 1, needs_value: f.needs_value ?? null };
   });
   const data = JSON.stringify({ listName: model.listName, listVersion: model.listVersion, approvals: model.approvals, findings }).replace(/</g, '\\u003c');
   const selectPane = `<section id="select"><h2>直す指摘を選ぶ</h2><p>指摘ごとに「直す」か「直さない」を選び、「選んだ結果を保存」を押してください。保存したファイル「直す指摘の選択.json」は、この HTML と同じフォルダに、名前を変えずに置きます。</p>${findings.length === 0 ? '<p>選べる指摘は 0 件です。</p>' : ''}<div id="form"></div><button class="so-btn-primary" id="save" type="button">選んだ結果を保存</button><div id="msg"></div></section>`;

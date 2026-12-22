@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 3-2 で AI が書いた直しの案の JSON を、形、status と reason の選択肢、直しの組の json があるか、fixes の番号が直しの組の numbers にあるか、選んだ指摘との件数と番号の食い違いと、変更の組(選んだ案の 2 件目からの変更)のすべての変更が直しの組にあること(同じ箇所の指摘をまとめた組は、変更の直す前の文を含み、指定の増減か並びが合えばよい)と、直したあとの見た目が plan の looks にあることで確かめ、直しを当てた写しで、まとめた組の前の文、同じイベントの処理の重なり、直しが新しく書く入力の上限(maxlength、minlength、max、min、pattern)がないこと、タグと括弧のつり合い(タグのつり合いを見る拡張子は、共通の設定の JSON の「マークアップ」「部品」「テンプレート」の拡張子。テンプレートの拡張子では、テンプレートの区切りの中を空白にしてから数える)、書くだけの名前を確かめる(step 3-2)
+// 目的: step 3-2 で AI が書いた直しの案の JSON を、形、status と reason の選択肢、直しの組の json があるか、fixes の番号が直しの組の numbers にあるか、選んだ指摘との件数と番号の食い違いと、変更の組(選んだ案の 2 件目からの変更)のすべての変更が直しの組にあること(同じ箇所の指摘をまとめた組は、変更の直す前の文を含み、指定の増減か並びが合えばよい)と、直したあとの見た目が plan の looks にあることで確かめ、直しを当てた写しで、まとめた組の前の文、同じイベントの処理の重なり、直しが新しく書く入力の上限(maxlength、minlength、max、min、pattern)の値が、定義の根拠を持つ案の値か、利用者が指定した値であること、タグと括弧のつり合い(タグのつり合いを見る拡張子は、共通の設定の JSON の「マークアップ」「部品」「テンプレート」の拡張子。テンプレートの拡張子では、テンプレートの区切りの中を空白にしてから数える)、書くだけの名前を確かめる(step 3-2)
 // 引数: "<一時フォルダのパス>"(直しの案の JSON の形は、references/直し方の決まりと書く形.md の「直しの案の JSON の形」の章が書く)
 // 読むもの: スキルのフォルダの assets/画面のファイルの書き方.json(タグのつり合いを見る拡張子と、テンプレートの区切り)、<一時フォルダのパス>/直しの案.json、<一時フォルダのパス>/選んだ指摘.json、<一時フォルダのパス>/直す前の文.json(あるとき)、選んだ指摘の中身.json(まとめた組を確かめるとき)、直しの案の JSON の files の edits が指す直しの組の json と、files の path の画面のファイル(直しは、一時フォルダの写しに当てる)
 // 書くもの: <一時フォルダのパス>/残った箇所.json(指摘の行の範囲の中に直す前の文が残る箇所)と、<一時フォルダのパス>/写し-<ファイルの何件目>.<拡張子>(確かめたあとに消す)(外れた箇所ごとに、箇所と直し方の行を標準エラーに出す。合格のときは標準出力に「合格: 」で始まる 1 行を出す。終了コード 1 と 2 と 3 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行を出す)
@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { PLACEHOLDER, addedLimits, evidenceProblem } from './limit-values.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const stop = (code, reason, next) => { console.error(`理由: ${reason}`); console.error(`ユーザーが次にすること: ${next}`); process.exit(code); };
@@ -258,29 +259,28 @@ const norm = (s) => String(s).replace(/\s+/g, ' ').trim();
 const oneLine = (s) => norm(s).slice(0, 60);
 // イベントの処理(onclick="…"、onClick={…})を、同じ文ごとに数える
 const handlers = (s) => { const m = {}; for (const x of String(s).matchAll(/\bon[A-Za-z]+\s*=\s*(?:"[^"]*"|'[^']*'|\{[^{}]*\})/g)) { const k = x[0].replace(/\s+/g, ' '); m[k] = (m[k] || 0) + 1; } return m; };
-// 直しが新しく書く入力の上限を見つける。属性の名前と値の組を、前の文にある分だけ 1 対 1 で消し込む
-const LIMIT = /(?<![\w.-])(?:(maxlength|minlength)\s*[=:]\s*\{?\s*|(max|min|pattern)=\{?\s*)(?=["'\w\[^.\-/$])(?:"([^"]*)"|'([^']*)'|([^\s>;,{}"')]*))/gi;
-const NOT_INPUT = /format|convert|^(progress|meter)$/i;
-const limits = (s) => {
-  const src = String(s ?? '');
-  const out = [];
-  for (const m of src.matchAll(LIMIT)) {
-    const name = (m[1] ?? m[2]).toLowerCase();
-    if (m[2]) {
-      const tag = [...src.slice(0, m.index).matchAll(/<([A-Za-z][\w.:-]*)/g)].at(-1)?.[1];
-      if (tag && NOT_INPUT.test(tag)) continue;
-    }
-    out.push([name, m[3] ?? m[4] ?? m[5].replace(/\/$/, '')]);
-  }
-  return out;
+// 番号ごとに書いてよい上限。指摘の案と 2 件目からの変更が足す上限のうち、指定された値か、定義の根拠を持つ値
+const allowedLimits = (n) => {
+  const x = found.find((y) => y?.number === n);
+  if (!x) return [];
+  const afters = Array.isArray(x.fix_after) ? x.fix_after : [x.fix_after];
+  const pairs = [...afters.map((after) => [x.fix_before ?? '', after]), ...(x.other_changes ?? []).flat().map((c) => [c.before, c.after])];
+  return pairs.flatMap(([before, after]) => addedLimits(before, after))
+    .filter((l) => l.value === String(x.user_value) || (x.limit_basis ?? []).some((e) => evidenceProblem(e, l.value, plan.project) === null))
+    .map((l) => `${l.name} ${l.value}`);
 };
+const holesIn = (s) => String(s ?? '').split(PLACEHOLDER).length - 1;
 files.forEach((f, fi) => {
   (editsOf.get(fi) ?? []).forEach((e, k) => {
-    const had = limits(e?.before).map((x) => x.join(' '));
-    for (const [name, value] of limits(e?.after)) {
-      const i = had.indexOf(`${name} ${value}`);
-      if (i >= 0) { had.splice(i, 1); continue; }
-      redo.push(`書き直す: ${f.edits} の ${k + 1} 件目(番号 ${(e.numbers ?? []).join('、')})が ${name} ${value} を新しく書く(直し方: 直しの組から ${name} を足す直しを除く。上限を足すことが目的の番号は、unresolved に理由「入力の上限の値は人が決める」で入れる)`);
+    const numbers = e?.numbers ?? [];
+    const where = `書き直す: ${f.edits} の ${k + 1} 件目(番号 ${numbers.join('、')})が`;
+    if (holesIn(e?.after) > holesIn(e?.before)) {
+      redo.push(`${where}、値の決まっていない ${PLACEHOLDER} を書く(直し方: 指定された値を書くか、直しの組から除く)`);
+      return;
+    }
+    const allowed = new Set(numbers.flatMap(allowedLimits));
+    for (const { name, value } of addedLimits(e?.before, e?.after)) {
+      if (!allowed.has(`${name} ${value}`)) redo.push(`${where}、根拠のある値でも指定された値でもない ${name} ${value} を書く(直し方: 選んだ指摘の案にある値だけを書き、ほかの上限は直しの組から除く。上限を足すことが目的で値がない番号は、unresolved に理由「入力の上限の値は人が決める」で入れる)`);
     }
   });
 });
