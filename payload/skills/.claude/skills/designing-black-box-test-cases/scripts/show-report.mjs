@@ -55,9 +55,13 @@ let moved;
 if (prev === null) moved = 'なし(この工程の 1 回目)';
 else if (prev['節']['見出しの分け方'].length === 0) moved = 'なし(前の回の JSON の `節.見出しの分け方` が空)';
 else {
-  const before = new Map(prev['節']['見出しの分け方'].map(r => [r['ファイル'] + '\n' + r['見出し'], r['分け方']]));
-  const diff = sec['見出しの分け方'].filter(r => before.has(r['ファイル'] + '\n' + r['見出し']) && before.get(r['ファイル'] + '\n' + r['見出し']) !== r['分け方'])
-    .map(r => `${r['ファイル']} の ${r['見出し']}(${before.get(r['ファイル'] + '\n' + r['見出し'])} → ${r['分け方']})`);
+  // 同じ名前の見出しは、ファイルの中の何個目か(行は行の順に並ぶ)で見分ける
+  const numbered = (rows) => { const seen = new Map(); return rows.map(r => { const name = r['ファイル'] + '\n' + r['見出し']; const n = (seen.get(name) || 0) + 1; seen.set(name, n); return { r, n, key: name + '\n' + n }; }); };
+  const before = new Map(numbered(prev['節']['見出しの分け方']).map(x => [x.key, x.r['分け方']]));
+  const now = numbered(sec['見出しの分け方']);
+  const many = new Set(now.filter(x => x.n > 1).map(x => x.r['ファイル'] + '\n' + x.r['見出し']));
+  const diff = now.filter(x => before.has(x.key) && before.get(x.key) !== x.r['分け方'])
+    .map(x => `${x.r['ファイル']} の ${x.r['見出し']}${many.has(x.r['ファイル'] + '\n' + x.r['見出し']) ? `の ${x.n} 個目` : ''}(${before.get(x.key)} → ${x.r['分け方']})`);
   moved = diff.length === 0 ? 'なし' : diff.join('、');
 }
 lines.push(`- 前の回と分け方が変わった見出し: ${moved}`);

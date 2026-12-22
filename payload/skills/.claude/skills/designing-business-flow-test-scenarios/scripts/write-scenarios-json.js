@@ -83,8 +83,15 @@ async function main() {
     candMap.set(r['名前'], { ...r, 番号: old ? old['番号'] : nextCand++ });
   }
   read['候補'] = [...candMap.values()];
-  const splitMap = new Map((prevRead0['見出しの分け方'] || []).map((r) => [`${r['ファイル']}\u0000${r['見出し']}`, r]));
-  for (const r of pick('見出しの分け方')) splitMap.set(`${r['ファイル']}\u0000${r['見出し']}`, { 指摘: '', ...r });
+  // 見出しの分け方は、見出し 1 つにつき 1 行。今回読んだファイルは今回の行に置き換え、読んでいないファイルは前の回の行を残す
+  const prevSplit = prevRead0['見出しの分け方'] || [];
+  const runSplit = pick('見出しの分け方').map((r) => ({ 指摘: '', ...r }));
+  const runFiles = new Set(runSplit.map((r) => r['ファイル']));
+  const keptSplit = prevSplit.filter((r) => !runFiles.has(r['ファイル']));
+  if (keptSplit.some((r) => !r['行の範囲'])) fail(1, '前の回の JSON の見出しの分け方が、行の範囲を持たない古い形である', '前の回の JSON を別のフォルダへ移すか名前を変えてから、シナリオを作り直す');
+  const fileOrder = [...new Set([...prevSplit, ...runSplit].map((r) => r['ファイル']))];
+  const startLine = (r) => Number(String(r['行の範囲']).split('-')[0]);
+  const splitRows = [...keptSplit, ...runSplit].sort((a, b) => fileOrder.indexOf(a['ファイル']) - fileOrder.indexOf(b['ファイル']) || startLine(a) - startLine(b));
 
   // 行の表は、ファイルと行番号ごとに、前の回の行に今回の行を重ねる(2 回目は、前の回に読んだ見出しを束に入れないため)
   const rowMap = new Map();
@@ -145,6 +152,13 @@ async function main() {
     if (!bd['取れた']) noBusinessFiles.add(body['流れ'][0]['出典']['ファイル']);
     finalScenarios.set(raw['名前'], Object.fromEntries(SCENARIO_ORDER.map((k) => [k, body[k]])));
     links.set(id, raw['覆う'] || []);
+  }
+  // 前の回のシナリオで今回書き直さないものも、check-scenarios.js と同じ指定で業務とドメインを取り直す
+  for (const s of prevScenarios) {
+    if (finalScenarios.get(s['名前']) !== s) continue;
+    if (designated.length === 1 && s['業務'] !== designated[0]) fail(1, `前の回の JSON に、業務の指定「${designated[0]}」と違う業務のシナリオがある(${s['ID']}: ${s['業務']})`, '出力先のフォルダを業務ごとに分けるか、前の回の JSON を移してから、もう一度頼む');
+    const bd = expectedFields(root, s, allFilesForBusiness, designated);
+    finalScenarios.set(s['名前'], { ...s, 業務: bd['業務'], ドメイン: bd['ドメイン'] });
   }
   const scenarios = [...finalScenarios.values()].sort((a, b) => num(a['ID']) - num(b['ID']));
   const finalIds = new Set(scenarios.map((s) => s['ID']));
@@ -274,7 +288,7 @@ async function main() {
       仮に決めた点: provisional,
       足りない箇所: missing,
       業務の資料への指摘: findingList,
-      読んだ範囲: { ...read, 見出しの分け方: [...splitMap.values()], ...(infoRows.size > 0 ? { 情報の項目の対応: [...infoRows.values()] } : {}) },
+      読んだ範囲: { ...read, 見出しの分け方: splitRows, ...(infoRows.size > 0 ? { 情報の項目の対応: [...infoRows.values()] } : {}) },
     },
   };
   // ---- 識別、引用、指紋、指摘の状態を足す ----

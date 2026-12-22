@@ -48,7 +48,7 @@ test('【2】read-request.mjs は、依頼の文の中の SKILL.md のパスと�
   assert.deepEqual(r['業務の資料のパス'], ['docs/受注の業務フロー.md']);
 });
 
-test('【2】make-toc.mjs の --business は、パスか見出しの名前に指定の語を持つ資料の見出しだけを残し、当たる見出しが 0 件のときは中止する', () => {
+test('【2】make-toc.mjs の --business は、パスか見出しの名前に指定の語を持つ資料の見出しを全部残し、当たる見出しが 0 件のときは中止する', () => {
   const docs = path.join(tmp, '資料');
   fs.mkdirSync(docs, { recursive: true });
   fs.writeFileSync(path.join(docs, '受注の業務フロー.md'), '# 受注の業務フロー\n\n## 登録の流れ\n本文\n');
@@ -57,7 +57,7 @@ test('【2】make-toc.mjs の --business は、パスか見出しの名前に指
   assert.equal(ok.status, 0, ok.stderr);
   const toc = JSON.parse(ok.stdout);
   const names = toc['ファイル'].flatMap((f) => f['見出し'].map((h) => h['名前']));
-  assert.deepEqual(names.sort(), ['受注の業務フロー', '登録の流れ', '返品の流れ'].sort(), 'パスに「受注」を持つファイルの見出しの全部と、見出しの名前に「返品」を持つ見出しだけが残る');
+  assert.deepEqual(names.sort(), ['受注の業務フロー', '登録の流れ', '共通', '返品の流れ', '在庫の流れ'].sort(), '残した資料の見出しは、全部残る');
   const none = node('make-toc.mjs', '--business', '出荷', docs);
   assert.equal(none.status, 1);
   assert.ok(none.stderr.includes('理由:') && none.stderr.includes('ユーザーが次にすること:') && none.stderr.includes('出荷'));
@@ -87,7 +87,7 @@ test('【3】takeBusiness は、業務の指定があるときは指定の語を
   assert.notEqual(design['業務'], '返品の画面設計');
   // 指定あり: 指定の語が、パスか見出しの名前にあるとき、その語
   assert.equal(takeBusiness(dir, src(files[3], '登録'), files, ['返品'])['業務'], '返品', '設計書でも、指定の語が見出しの名前にあれば、その語');
-  assert.equal(takeBusiness(dir, src(files[0], '登録の流れ'), files, ['出荷'])['業務'], '受注', '指定の語に当たらないときは、指定がないときの取り方');
+  assert.equal(takeBusiness(dir, src(files[0], '登録の流れ'), files, ['出荷'])['業務'], '出荷', '指定が 1 つのときは、出典に当たらなくても、指定した名前');
   assert.equal(takeBusiness(dir, src(files[0], '登録の流れ'), files, ['出荷', '受注'])['業務'], '受注', 'パスに指定の語を持つとき、その語');
 });
 

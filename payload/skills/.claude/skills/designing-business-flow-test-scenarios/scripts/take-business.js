@@ -6,15 +6,15 @@
 // 終了コード: なし(require して使う)
 //
 // 決まりの表(references/シナリオの割り出しの決まり.md の章「業務とドメインの取り方」と同じ):
-// 業務: 業務の指定があるときは、出典のファイルのパスか、出典の見出しから上の見出しの名前に、指定の語を持つとき、その語。
-//       指定がないとき(か、指定の語に当たらないとき)は、出典のファイルの種類で決める。種類は、共通のフォルダより下のパスで見分ける。
+// 業務: 業務の指定が 1 つのときは、必ずその語。2 つ以上のときは、出典のファイルのパスか、出典の見出しから上の見出しの名前に、指定の語を持つとき、その語。
+//       指定がないとき(か、2 つ以上の指定のどれにも当たらないとき)は、出典のファイルの種類で決める。種類は、共通のフォルダより下のパスで見分ける。
 //         業務の流れの資料(フォルダの名前かファイルの名前に、flow、業務フロー、業務の流れ の語を持つもの): ファイルの最初の見出しから、末尾の「の業務フロー」「の業務の流れ」「の業務」「の状態の移り変わり」「の状態遷移」「のフロー」「の流れ」「のユースケース」「のシーケンス」を除いた名前。
 //         シーケンスの資料(sequence、シーケンス の語を持つフォルダの下): 見出しから取らない。同じファイル名の業務の流れの資料がちょうど 1 つあるときは、その最初の見出しから取る。
 //         設計書(設計、design の語を持つもの): 見出しから取らない。
 //         ほかの資料: 出典の見出しから上の見出しへたどり、最初に見つかった「<名前>の業務フロー」「<名前>の業務の流れ」「<名前>の業務」の見出しの <名前>。見つからないときは、ファイルの最初の見出し(深さ 1)から、上の語尾を除いた名前。
 //       見出しの先頭の番号(「1 」「2.1 」)は、除いて照らす。取れないファイルは、ファイル名から拡張子を除いた名前とし、取れなかった印(取れた: false)を返す。
 // ドメイン: 出典の見出しから上の見出しへたどり、最初に見つかった「<名前>ドメイン」の見出しの <名前>(末尾の「の」は除く)。
-//       見つからないときは、業務の資料のすべてのファイルの共通のフォルダより下で、出典のファイルがある最初のフォルダの名前。共通のフォルダの直下のファイルは、空の文字列。
+//       見つからないときは、業務の資料のすべてのファイルの共通のフォルダより下で、出典のファイルがある最初のフォルダの名前(数字で始まるフォルダは飛ばす)。当たるフォルダがなければ、空の文字列。
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -96,8 +96,9 @@ function takeBusiness(root, source, allFiles, designated = []) {
   let business = null;
   let taken = true;
   const baseName = path.basename(file).replace(/\.[^.]+$/, '');
-  // 業務の指定があるときは、指定の語を先に使う
-  for (const d of designated) if (String(file).includes(d) || chain.some((h) => h.name.includes(d))) { business = d; break; }
+  // 業務の指定が 1 つのときは必ずその名前。2 つ以上のときは、当たる指定の語を先に使う
+  if (designated.length === 1) business = designated[0];
+  else for (const d of designated) if (String(file).includes(d) || chain.some((h) => h.name.includes(d))) { business = d; break; }
   if (business === null) {
     const kind = kindOf(file, allFiles);
     if (kind === 'flow') {
@@ -117,7 +118,8 @@ function takeBusiness(root, source, allFiles, designated = []) {
     const dir = String(file).split(path.sep).join('/').split('/').filter((x) => x && x !== '.');
     dir.pop();
     const base = commonDir(allFiles);
-    domain = dir.length > base.length ? dir[base.length] : '';
+    // 「01-手順」のように数字で始まるフォルダは、並び順の番号を持つ区切りで、ドメインではない
+    domain = dir.slice(base.length).find((d) => !/^[0-9０-９]/.test(d)) || '';
   }
   return { 業務: business, ドメイン: domain, 取れた: taken };
 }

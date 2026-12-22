@@ -106,6 +106,7 @@
         "required": [
           "ファイル",
           "見出し",
+          "行の範囲",
           "分け方",
           "決め手になった文"
         ],
@@ -115,6 +116,10 @@
             "minLength": 1
           },
           "見出し": {
+            "type": "string",
+            "minLength": 1
+          },
+          "行の範囲": {
             "type": "string",
             "minLength": 1
           },

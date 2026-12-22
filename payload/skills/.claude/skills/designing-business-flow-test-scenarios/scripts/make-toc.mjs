@@ -15,8 +15,9 @@ let outFile = null;
 const oi = paths.indexOf('--out');
 if (oi >= 0) { outFile = paths[oi + 1]; paths.splice(oi, 2); }
 // 業務の指定があるときは、指定の語ごとに「業務のページ」(フォルダの下から見つけたファイルのうち、最初の見出しの名前から通し番号を除いた表題が、指定の語と同じもの。
-// なければ、表題に指定の語を持つもの)を決める。業務のページがある語は、ファイルとして渡したファイル、業務のページ、すぐ上のフォルダの名前とファイル名が業務のページと同じファイルの、全部の見出しを残す。
-// 業務のページがない語は、ほかのファイルのうち、パスに指定の語を持つか本文に指定の語が 3 回以上出るファイルの全部の見出しと、指定の語を名前に持つ見出しを残す(設計書のように、名前に業務の語を持たない資料を落とさないため)
+// なければ、表題に指定の語を持つもの)を決める。業務のページがある語は、ファイルとして渡したファイル、業務のページ、すぐ上のフォルダの名前とファイル名が業務のページと同じファイル、
+// 領域のページ(業務のページのすぐ上のフォルダと同じ名前のファイルで、本文に指定の語が 3 回以上出るもの)の、全部の見出しを残す。
+// 業務のページがない語は、ほかのファイルのうち、パスに指定の語を持つか、本文に指定の語が 3 回以上出るか、指定の語を名前に持つ見出しがあるファイルを残し、その見出しを 1 つも落とさない(設計書のように、名前に業務の語を持たない資料を落とさないため)
 let designated = [];
 const bi = paths.indexOf('--business');
 if (bi >= 0) { designated = String(paths[bi + 1] || '').split(/[、,，]/).map((x) => x.trim()).filter(Boolean); paths.splice(bi, 2); }
@@ -84,20 +85,24 @@ if (designated.length > 0) {
   const found = toc['ファイル'].filter((f) => !given.has(f['パス']));
   const pages = [];
   const missing = [];
+  const areas = new Set();
+  const times = (f, d) => fs.readFileSync(f['パス'], 'utf8').split(d).length - 1;
   for (const d of designated) {
     let hit = found.filter((f) => titleOf(f) === d);
     if (hit.length === 0) hit = found.filter((f) => titleOf(f).includes(d));
     if (hit.length === 0) missing.push(d);
     pages.push(...hit);
+    // 領域のページ(例: 業務のページ 流れ/返品管理/返品.md に対する 決まり/返品管理.md)
+    const folders = new Set(hit.map((p) => path.basename(path.dirname(path.resolve(p['パス'])))));
+    for (const f of found) if (!hit.includes(f) && folders.has(path.basename(f['パス']).replace(/\.[^.]+$/, '')) && times(f, d) >= 3) areas.add(f);
   }
   const keys = new Set(pages.map(keyOf));
-  const whole = new Set(pages.length > 0 ? toc['ファイル'].filter((f) => given.has(f['パス']) || pages.includes(f) || keys.has(keyOf(f))) : []);
+  const whole = new Set(pages.length > 0 ? toc['ファイル'].filter((f) => given.has(f['パス']) || pages.includes(f) || areas.has(f) || keys.has(keyOf(f))) : []);
   for (const f of toc['ファイル']) {
     if (whole.has(f)) continue;
-    // 本文に指定の語が 3 回以上出る資料は、見出しの名前に指定の語がなくても、全部の見出しを残す
-    const body = missing.length > 0 ? fs.readFileSync(f['パス'], 'utf8') : '';
-    const pathHit = missing.some((d) => f['パス'].includes(d) || body.split(d).length - 1 >= 3);
-    f['見出し'] = f['見出し'].filter((h) => pathHit || missing.some((d) => h['名前'].includes(d)));
+    // 業務のページがない語で残すファイルは、見出しを 1 つも落とさない
+    const keep = missing.some((d) => f['パス'].includes(d) || times(f, d) >= 3 || f['見出し'].some((h) => h['名前'].includes(d)));
+    if (!keep) f['見出し'] = [];
   }
   toc['ファイル'] = toc['ファイル'].filter((f) => f['見出し'].length > 0);
   if (toc['ファイル'].length === 0) {

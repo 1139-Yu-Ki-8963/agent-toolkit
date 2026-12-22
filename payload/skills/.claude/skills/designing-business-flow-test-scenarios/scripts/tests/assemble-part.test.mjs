@@ -21,13 +21,13 @@ test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const put = (name, obj) => fs.writeFileSync(path.join(tmp, name), JSON.stringify(obj));
 const run = (n) => spawnSync(process.execPath, [script, tmp, String(n)], { encoding: 'utf8' });
 
-test('部分 1 は、確かめる範囲と、行の範囲を除いた見出しの分け方を持つ', { skip: AJV_SKIP }, () => {
+test('部分 1 は、確かめる範囲と、行の範囲を持つ見出しの分け方を持つ', { skip: AJV_SKIP }, () => {
   put('見出しの分け方.json', { 確かめる範囲: part['確かめる範囲'], 見出しの分け方: part['見出しの分け方'].map((r) => ({ ...r, 行の範囲: '1-2' })) });
   const r = run(1);
   assert.equal(r.status, 0, r.stderr);
   const out = JSON.parse(fs.readFileSync(r.stdout.trim(), 'utf8'));
   assert.equal(out['確かめる範囲'], part['確かめる範囲']);
-  assert.ok(out['見出しの分け方'].every((x) => !('行の範囲' in x)));
+  assert.ok(out['見出しの分け方'].every((x) => x['行の範囲'] === '1-2'));
 });
 const putSummary = (scenarios, cov, findings) => {
   put('シナリオの案.json', { シナリオ: scenarios, 仮に決めた点: part['仮に決めた点'] });

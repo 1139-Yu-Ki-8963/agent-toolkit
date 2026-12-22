@@ -15,12 +15,23 @@ const [dir, prevPath] = process.argv.slice(2);
 if (process.argv.length !== 4 || !dir || !prevPath) die(2, '引数が、node split-bundles.mjs <一時フォルダのパス> <前の回の JSON のパスかなし> の形でない', '引数をこの形にそろえて、もう一度実行する');
 const read = (p, what) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { return die(1, `${what} ${p} を JSON として読めない(${e.code || e.message})`, 'パスと中身を確かめてから、もう一度実行する'); } };
 const split = read(path.join(dir, '見出しの分け方.json'), '見出しの分け方');
+// 見出しは、ファイルと名前と、同じ名前の何個目か(行の順。範囲で絞る前の全部の見出しで数える)で見分ける
+const startLine = (r) => Number(String(r['行の範囲'] || '0').split('-')[0]);
+const keyed = (rows) => {
+  const count = new Map();
+  return [...rows].sort((a, b) => (a['ファイル'] === b['ファイル'] ? startLine(a) - startLine(b) : 0)).map((r) => {
+    const name = `${r['ファイル']}\u0000${r['見出し']}`;
+    count.set(name, (count.get(name) || 0) + 1);
+    return { row: r, key: `${name}\u0000${count.get(name)}` };
+  });
+};
 const done = new Set();
 if (prevPath !== 'なし') {
   const prev = read(prevPath, '前の回の JSON');
-  for (const r of (((prev['節'] || {})['読んだ範囲'] || {})['見出しの分け方'] || [])) if (r['分け方'] === '範囲') done.add(`${r['ファイル']}\u0000${r['見出し']}`);
+  for (const { row, key } of keyed(((prev['節'] || {})['読んだ範囲'] || {})['見出しの分け方'] || [])) if (row['分け方'] === '範囲') done.add(key);
 }
-const targets = split['見出しの分け方'].filter((r) => r['分け方'] === '範囲' && !done.has(`${r['ファイル']}\u0000${r['見出し']}`)).map((r) => {
+const fresh = new Set(keyed(split['見出しの分け方']).filter(({ row, key }) => row['分け方'] === '範囲' && !done.has(key)).map(({ row }) => row));
+const targets = split['見出しの分け方'].filter((r) => fresh.has(r)).map((r) => {
   const [a, b] = r['行の範囲'].split('-').map(Number);
   return { ファイル: r['ファイル'], 見出し: r['見出し'], 行の範囲: r['行の範囲'], 行の数: (b || a) - a + 1 };
 });

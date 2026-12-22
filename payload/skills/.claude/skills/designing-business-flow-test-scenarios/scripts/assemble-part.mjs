@@ -17,8 +17,8 @@ const read = (name) => { try { return JSON.parse(fs.readFileSync(path.join(dir, 
 let part;
 if (n === 1) {
   const s = read('見出しの分け方.json');
-  // 行の範囲は束を切るためだけの欄で、出力の JSON の見出しの分け方には入れない
-  part = { 確かめる範囲: s['確かめる範囲'], 見出しの分け方: s['見出しの分け方'].map(({ 行の範囲, ...rest }) => rest) };
+  // 行の範囲は、同じ名前の見出しを 1 つずつ見分けるため、出力の JSON の見出しの分け方にも残す
+  part = { 確かめる範囲: s['確かめる範囲'], 見出しの分け方: s['見出しの分け方'] };
   // 情報の項目の記録.json(check-info-items.mjs が書く)があるときは、情報の項目の対応と指摘を、部分の JSON に入れる
   if (fs.existsSync(path.join(dir, '情報の項目の記録.json'))) {
     const rec = read('情報の項目の記録.json');
