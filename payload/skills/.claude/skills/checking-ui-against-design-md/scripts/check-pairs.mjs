@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// 目的: step 5-2 で実行者が書いた、画面のファイルと当てる節の組の JSON を、形(配列、file が絶対パスであるファイル、file の重なり、sections が 8 つの頭の語の 1 つ以上で重ならない)と、当てる節が決まらないファイルの有無と、件数で確かめる
+// 目的: step 5-2 で実行者が書いた、画面のファイルと当てる節の組の JSON を、節の見出しの名前(例: Elevation & Depth)を頭の語にそろえてから、形(配列、file が絶対パスであるファイル、file の重なり、sections が 8 つの頭の語の 1 つ以上で重ならない)と、当てる節が決まらないファイルの有無と、件数で確かめる
 // 引数: "<一時フォルダのパス>"
 // 読むもの: <一時フォルダのパス>/画面のファイルと当てる節の組.json、<一時フォルダのパス>/確定した入力.json(調べる範囲)、組の file が指すファイルの有無
-// 書くもの: なし(標準出力の最後の行に要約の JSON {"画面のファイルの数"}。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
-// 終了コード: 0 は合格。1 は中止(形が違う、当てる節が決まらないファイルがある、画面のファイルが 0 件)。2 は呼び出しの誤りか、読むファイルを読めないか、思わぬ誤りで止まった
+// 書くもの: 節の名前を頭の語にそろえて変わった組があり、合格したときだけ、<一時フォルダのパス>/画面のファイルと当てる節の組.json を書き直す(標準出力の最後の行に要約の JSON {"画面のファイルの数"}。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
+// 終了コード: 0 は合格。1 は中止(形が違う、当てる節が決まらないファイルがある、画面のファイルが 0 件)。2 は呼び出しの誤りか、読むファイルを読めないか、書けないか、思わぬ誤りで止まった
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,6 +25,14 @@ const readJson = (file) => {
   }
 };
 const isText = (v) => typeof v === 'string' && v.trim() !== '';
+
+// 節の見出しの名前を、頭の語にそろえる。語の中の頭の語が 1 つで、それが最初の語のときだけそろえ、ほかはそのまま返す。
+export function headWord(s) {
+  if (typeof s !== 'string') return s;
+  const words = s.replace(/^#+\s*/, '').toLowerCase().split(/[\s&]+/);
+  const hits = HEAD_WORDS.filter((h) => words.includes(h.toLowerCase()));
+  return hits.length === 1 && hits[0].toLowerCase() === words[0] ? hits[0] : s;
+}
 
 // 組の配列を確かめ、形の違う点の一覧と、当てる節が決まらない件の一覧を返す。
 export function checkPairs(pairs) {
@@ -66,11 +74,25 @@ export function main(argv) {
     const input = readJson(path.join(tmp, INPUT_FILE));
     const pairs = readJson(path.join(tmp, PAIRS_FILE));
     const range = input?.調べる範囲 ?? 'なし';
+    let changed = false;
+    for (const p of Array.isArray(pairs) ? pairs : []) {
+      if (!Array.isArray(p?.sections)) continue;
+      const next = p.sections.map(headWord);
+      if (next.some((s, i) => s !== p.sections[i])) { p.sections = next; changed = true; }
+    }
     const { bad, undecided, count } = checkPairs(pairs);
     // 実行者の書き方の誤りを先に直してもらうため、形の違いを、当てる節が決まらないファイルより先に伝える。
     if (bad.length > 0) throw new Stop(1, `画面のファイルと当てる節の組の形が違う(${bad.join(' / ')})`, REWRITE);
     if (undecided.length > 0) throw new Stop(1, `画面のファイル ${undecided.map((u) => `${u.file} に当てる DESIGN.md の節が決まらない(${u.reason})`).join('。画面のファイル ')}`, '調べる範囲を、当てる節が決まる画面のファイルに絞って、もう一度依頼する。');
     if (count === 0) throw new Stop(1, `範囲の中に、画面のファイルがありません。範囲: ${range}`, '画面のファイルがある範囲を書いて、もう一度依頼する。');
+    if (changed) {
+      const file = path.join(tmp, PAIRS_FILE);
+      try {
+        fs.writeFileSync(file, `${JSON.stringify(pairs, null, 2)}\n`);
+      } catch (e) {
+        throw new Stop(2, `${file.split(path.sep).join('/')} を書けない(${e.code ?? e.message})`, '一時フォルダに書けるかを確かめてから、もう一度実行する。');
+      }
+    }
     process.stdout.write(JSON.stringify({ 画面のファイルの数: count }) + '\n');
     return 0;
   } catch (e) {

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: collect-access-sources.mjs の、文書の中の画面のパスを持つ行の取り出し(前後 2 行、上限)と、権限の材料.json の書き出し(権限のグループ、利用者、画面ごとの候補の行)を確かめる
+// 目的: collect-access-sources.mjs の、文書の中の画面のパスを持つ行の取り出し(前後 2 行、上限)と、つながりの行(見出しと識別子をたどった行、上限)と、権限の材料.json の書き出し(権限のグループ、利用者、画面ごとの候補の行)を確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: ../collect-access-sources.mjs と、同じフォルダの sample-app/(あるときだけ)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AJV_SKIP } from './ajv-skip.mjs';
-import { MAX_LINES_PER_SCREEN, buildKeys, findLines, normalizeWord, readRouteContext } from '../collect-access-sources.mjs';
+import { MAX_LINES_PER_SCREEN, MAX_LINKS_PER_LINE, buildKeys, findLines, normalizeWord, readRouteContext } from '../collect-access-sources.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SAMPLE = path.join(HERE, 'sample-app');
@@ -71,4 +71,46 @@ test('機能 ID だけで書いた認可の設計書の行が、公開のパス�
   assert.ok(cand[2].当たった鍵.some((k) => k.種類 === '公開のパスの頭を除いたパス'));
   assert.ok(!cand.some((c) => c.引用.includes('ORD_S010')));
   assert.equal(normalizeWord('ORD_S001'), 'ords001');
+});
+
+// 文書を一時フォルダに書き、画面 /a/list の最初の候補の行のつながりの行を「ファイル:行」で返す
+function links(name, docs, groups = ['店員', '店長']) {
+  const root = path.join(tmp, name);
+  fs.mkdirSync(root, { recursive: true });
+  for (const [file, lines] of Object.entries(docs)) fs.writeFileSync(path.join(root, file), lines.join('\n'));
+  const cand = findLines(root, ['/a/list'], { 権限のグループの名前: groups })[0].候補[0];
+  return cand.つながりの行.map((l) => `${l.ファイル}:${l.行}`).sort();
+}
+
+test('画面の行に権限のグループがないとき、見出しと識別子をたどった行が、つながりの行に集まる', () => {
+  assert.deepEqual(links('follow', {
+    'a.md': ['## SCR_LIST 一覧', '', '- パスは /a/list。', '- 別の話。'],
+    'b.md': ['| 画面 | 権限 |', '|---|---|', '| SCR_LIST | perm:list |', '| SCR_OTHER | perm:other |'],
+    'c.md': ['| `perm:list` | 店長 |', '| `perm:other` | 店員 |'],
+  }), ['a.md:1', 'b.md:3', 'c.md:1']);
+});
+
+test('上限を超えても定義の行が残り、識別子のない小見出しは親の見出しをたどる', () => {
+  const r = links('cap', {
+    'a.md': ['## SCR_LIST 一覧', '### 概要', '- パスは /a/list。'],
+    'b.md': Array.from({ length: 50 }, () => 'SCR_LIST は perm:list を使う。'),
+    'c.md': ['| `perm:list` | 店長 |'],
+  });
+  assert.equal(r.length, MAX_LINKS_PER_LINE);
+  assert.ok(r.includes('a.md:1') && r.includes('c.md:1'));
+});
+
+test('識別子が候補の行に直接あるときの定義の行、箇条書きの定義の行、権限のグループの名前を持つ直前の行が集まる', () => {
+  assert.deepEqual(links('direct', {
+    'a.md': ['店長が使う画面。', '| /a/list | perm:list |'],
+    'b.md': ['- `perm:list`: 一覧を見る', '- perm:other: 別の画面'],
+  }), ['a.md:1', 'b.md:1']);
+});
+
+test('識別子が小文字と - の形でも、コード表記の 1 語でも、たどる', () => {
+  assert.deepEqual(links('hyphen', {
+    'a.md': ['### scr-list(一覧)', '- パスは /a/list。'],
+    'b.md': ['| scr-list | `listview` |'],
+    'c.md': ['- `listview`: 店員が開ける'],
+  }), ['a.md:1', 'b.md:1', 'c.md:1']);
 });

@@ -304,3 +304,98 @@ test('括弧の名前を取り違えない: ] だけが増える直しは [] の
   assert.match(r.stderr, /括弧の開きと閉じのつり合いが変わる: \[\]\(前 0、後 1\)/);
   assert.ok(!/変わる: \(\)/.test(r.stderr), r.stderr);
 });
+
+// まとめた組: 番号 7 の変更と、同じ箇所を直す番号 8 を、1 つの置き換えの組にまとめる
+const makeMerged = ({ name = 'index.html', content, change, edit, other = null }) => {
+  const d = fs.mkdtempSync(path.join(tmp, 'merged-'));
+  const page = path.join(d, name);
+  fs.writeFileSync(page, content);
+  const e = path.join(d, '直しの組-1.json');
+  fs.writeFileSync(e, JSON.stringify([{ numbers: [7, 8], quote: edit.before, occurrence: 1, ...edit }]));
+  fs.writeFileSync(path.join(d, '直しの案.json'), JSON.stringify({ folder: '/r', project: d, files: [{ path: page, file: name, guessed: false, status: '書く', edits: e, fixes: [7, 8].map((n) => ({ number: n, line: 1, change: '変えた' })) }], unresolved: [], skip: [], no_recommended: [], skip_rows: [] }));
+  fs.writeFileSync(path.join(d, '選んだ指摘.json'), JSON.stringify({ fix: [7, 8], skip: [], plans: {}, changes: { 7: [{ file: name, occurrence: 1, ...change }] } }));
+  if (other) fs.writeFileSync(path.join(d, '選んだ指摘の中身.json'), JSON.stringify([{ number: 8, ...other }]));
+  return d;
+};
+const merged = (change, edit, extra = {}) => run(makeMerged({ content: `<div>\n  ${edit.before}\n</div>\n`, change, edit, ...extra }));
+
+test('まとめた組は、変更の before を含み、足す指定をすべて持てば 0、欠ければ 1', () => {
+  const before = '<p class="a b">x</p>';
+  const change = { before: 'class="a b"', after: 'class="a b c"' };
+  const good = merged(change, { before, after: '<p class="a b c" id="p">x</p>' });
+  assert.equal(good.status, 0, good.stderr);
+  const bad = merged(change, { before, after: '<p class="a b" id="p">x</p>' });
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /numbers に番号をまとめた組の before に変更の before を含め/);
+});
+
+test('ほかの番号が同じ名前の指定を足して組の after にあれば、値の違う指定は 0', () => {
+  const edit = { before: '.a { margin: 0; }', after: '.a { margin: 0; color: blue; }' };
+  const change = { before: '.a { margin: 0; }', after: '.a { margin: 0; color: red; }' };
+  const r = merged(change, edit, { other: { fix_before: '.a { margin: 0; }', fix_after: ['.a { margin: 0; color: blue; }'] } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(merged(change, edit).status, 1);
+});
+
+test('値が別のプロパティに付く、値の順が違う、並べ替えが抜けるまとめた組は 1', () => {
+  const style = '.a { margin: 4px 0; }';
+  assert.equal(merged({ before: style, after: '.a { margin: 4px 0; color: red; }' }, { before: style, after: '.a { margin: 4px 0; background: red; }' }).status, 1);
+  assert.equal(merged({ before: style, after: '.a { margin: 0 8px; }' }, { before: style, after: '.a { margin: 8px 0; }' }).status, 1);
+  assert.equal(merged({ before: 'class="a b"', after: 'class="b a"' }, { before: '<p class="a b">x</p>', after: '<p class="a b" id="p">x</p>' }).status, 1);
+});
+
+test('className、!important、style のオブジェクト、並べ替えとの併用の正しい直しは 0', () => {
+  for (const [change, edit] of [
+    [{ before: 'className="a"', after: 'className="a b"' }, { before: '<p className="a">x</p>', after: '<p className="b a" id="p">x</p>' }],
+    [{ before: 'color: red;', after: 'color: red !important;' }, { before: '.a { color: red; }', after: '.a { color: red !important; margin: 0; }' }],
+    [{ before: "style={{ color: 'red' }}", after: "style={{ color: 'blue' }}" }, { before: "<p style={{ color: 'red' }}>x</p>", after: "<p id=\"p\" style={{ color: 'blue' }}>x</p>" }],
+    [{ before: 'class="a b"', after: 'class="b a"' }, { before: '<p class="a b">x</p>', after: '<p class="b a c">x</p>' }],
+  ]) {
+    const r = merged(change, edit);
+    assert.equal(r.status, 0, `${change.after}: ${r.stderr}`);
+  }
+});
+
+const limitRun = (before, after, name = 'index.html') => run(build({ name, content: `<div>\n${before}\n</div>\n`, numbers: [1], edits: [{ numbers: [1], quote: before, occurrence: 1, before, after }] }));
+
+test('直しが新しく書く入力の上限は 3', () => {
+  for (const [before, after, name] of [
+    ['<input type="text">', '<input type="text" maxlength="20">'],
+    ['<input\n  type="number"\n>', '<input\n  type="number"\n  min="1"\n>'],
+    ['<input value={v} />', '<input value={v} max={100} />', 'a.jsx'],
+    ['<TextField label="x" />', '<TextField label="x" inputProps={{ maxLength: 8 }} />', 'a.jsx'],
+    ['<input type="text">', '<input type="text" pattern="[0-9]+">'],
+  ]) {
+    const r = limitRun(before, after, name);
+    assert.equal(r.status, 3, `${after}: ${r.stderr}`);
+    assert.match(r.stderr, /件目\(番号 1\)が (maxlength|min|max|pattern) .+ を新しく書く/);
+  }
+});
+
+test('前からある上限、上限でない書き方、書式の pattern は 0', () => {
+  for (const [before, after, name] of [
+    ['<input maxlength="10">', '<input maxlength="10" required>'],
+    ['<input maxlength=10>', '<input maxlength=10 required />'],
+    ['<p>x</p>', '<p data-max="3" style="max-width: 10px">x</p>'],
+    ['<progress value="1"></progress>', '<progress value="1" max="10"></progress>'],
+    ['<DatePicker />', '<DateFormat pattern="yyyy-MM-dd" />', 'a.jsx'],
+  ]) {
+    const r = limitRun(before, after, name);
+    assert.equal(r.status, 0, `${after}: ${r.stderr}`);
+  }
+});
+
+test('タグの属性の名前は、書くだけの名前に数えない', () => {
+  const before = 'export const A = () => <input />;';
+  const r = run(build({ name: 'a.jsx', content: `${before}\n`, numbers: [1], edits: [{ numbers: [1], quote: before, occurrence: 1, before, after: 'export const A = () => <input autoFocus={true} />;' }] }));
+  assert.equal(r.status, 0, r.stderr);
+});
+
+test('理由「入力の上限の値は人が決める」の unresolved は、url が空で width が空でも 0', () => {
+  const d = make();
+  const p = JSON.parse(fs.readFileSync(path.join(d, '直しの案.json'), 'utf8'));
+  p.unresolved[0] = { number: 12, url: '', width: [], where: 'src/a.html:3', guessed_file: 'なし', reason: '入力の上限の値は人が決める' };
+  fs.writeFileSync(path.join(d, '直しの案.json'), JSON.stringify(p));
+  const r = run(d);
+  assert.equal(r.status, 0, r.stderr);
+});

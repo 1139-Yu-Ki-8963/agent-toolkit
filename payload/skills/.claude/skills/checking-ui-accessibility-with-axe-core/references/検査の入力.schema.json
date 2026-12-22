@@ -16,11 +16,14 @@
         "required": ["id", "url"],
         "properties": {
           "id": { "type": "string", "pattern": "^S[0-9]+$" },
-          "url": { "type": "string", "pattern": "^(https?|file)://" }
+          "url": { "type": "string", "pattern": "^(https?|file)://" },
+          "パス": { "type": "string", "pattern": "^/" },
+          "別のurl": { "type": "string", "pattern": "^https?://" }
         }
       }
     },
     "ログインの状態": { "type": ["string", "null"], "minLength": 1 },
+    "e2eのフォルダ": { "type": ["string", "null"], "minLength": 1 },
     "出力先": { "type": "string", "minLength": 1 },
     "結果のJSON": { "type": "string", "minLength": 1 },
     "結果のHTML": { "type": "string", "minLength": 1 },

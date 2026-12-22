@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 値と、plan-lint.mjs の結果と、規則の仕分けと、settings.json の登録の結果と、hook の確かめの結果から、チャットに出す報告の文を作る
+// 目的: 値と、plan-lint.mjs の結果と、規則の仕分けと、settings.json の登録の結果と、hook の確かめの結果から、チャットに出す報告の文を作る。コードで確かめられない規則は、確かめる場所ごとに 1 行にまとめる
 // 引数: "<値の JSON>" "<plan-lint.mjs の結果の JSON>" "<規則の仕分けの JSON か、なしを表す - >" "<register-hook.mjs の結果の JSON>" "<verify-hook.mjs の結果の JSON>"
 // 読むもの: 引数の JSON、references/ の形のファイル(値、lintの計画、規則の仕分け結果、登録結果、確かめ結果)
 // 書くもの: なし(標準出力に報告の文)
@@ -12,17 +12,24 @@ export function makeReport(tokens, plan, mapping, register, verify) {
   const lines = [];
   const copied = mapping ? mapping.規則.filter((r) => r.答え === 'はい') : [];
   const notCopied = [];
+  const byPlace = new Map();
+  let notCopiedCount = 0;
   for (const r of tokens.規則) {
-    if (!r.候補) { notCopied.push(`${r.番号}(確かめる場所が「${r.確かめる場所}」で、コードでは確かめられない)`); continue; }
+    if (!r.候補) {
+      notCopiedCount++;
+      if (!byPlace.has(r.確かめる場所)) { byPlace.set(r.確かめる場所, { 場所: r.確かめる場所, 番号: [] }); notCopied.push(byPlace.get(r.確かめる場所)); }
+      byPlace.get(r.確かめる場所).番号.push(r.番号);
+      continue;
+    }
     const m = mapping && mapping.規則.find((x) => x.規則の番号 === r.番号);
-    if (!m || m.答え !== 'はい') notCopied.push(`${r.番号}(${m ? `答え: ${m.答え}。${m.根拠}` : '仕分けの結果がない'})`);
+    if (!m || m.答え !== 'はい') { notCopiedCount++; notCopied.push(`${r.番号}(${m ? `答え: ${m.答え}。${m.根拠}` : '仕分けの結果がない'})`); }
   }
   const ok = verify.確かめた.filter((c) => c.合否 === '合格').length;
   lines.push('DESIGN.md の値を lint に写し、PostToolUse hook に登録しました。');
   lines.push(`写した規則: ${copied.length} 件`);
   for (const r of copied) lines.push(`- ${r.規則の番号} → ${r.写し先}`);
-  lines.push(`写せなかった規則: ${notCopied.length} 件`);
-  for (const n of notCopied) lines.push(`- ${n}`);
+  lines.push(`写せなかった規則: ${notCopiedCount} 件`);
+  for (const n of notCopied) lines.push(typeof n === 'string' ? `- ${n}` : `- ${n.番号.join('、')}(確かめる場所が「${n.場所}」で、コードでは確かめられない)`);
   const groups = Object.entries(tokens.トークン).filter(([, v]) => Object.keys(v).length).map(([k]) => k);
   lines.push(`トークンの値から写した対象: ${groups.length ? groups.join('、') : 'なし'}`);
   lines.push(`使う lint: ${plan.ツール.length ? plan.ツール.map((t) => `${t.名前}(${t.種類.join('、')})`).join('、') : 'なし'}`);

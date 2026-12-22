@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-screen-access.mjs の、依頼のすべての画面を 1 回ずつ持つこと、権限のグループが準備情報の名前であること、引用が画面のパスを持つ 1 行であること、根拠が候補の行にあることを、外れを 1 で返して確かめる
+// 目的: check-screen-access.mjs の、依頼のすべての画面を 1 回ずつ持つこと、権限のグループが準備情報の名前であること、根拠が候補の行にあること、引用とつながりの行が候補の行のものと同じであることを、外れを 1 で返して確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: ../check-screen-access.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -29,8 +29,19 @@ test('画面の抜けと重なり、依頼にない画面、権限のグルー�
   assert.ok(dup.some((p) => /2 回ある/.test(p)));
   assert.ok(problems({ 判定した画面: [row], 決まらない画面: [] }, materials, []).some((p) => /依頼にない画面/.test(p)));
   assert.ok(problems({ 判定した画面: [{ ...row, 権限のグループ: '管理者' }], 決まらない画面: [] }, materials, ['/a']).some((p) => /権限のグループ「管理者」/.test(p)));
-  assert.ok(problems({ 判定した画面: [{ ...row, 引用: '店長は開ける' }], 決まらない画面: [] }, materials, ['/a']).some((p) => /画面のパス \/a を持たない/.test(p)));
+  assert.ok(problems({ 判定した画面: [{ ...row, 引用: '店長は開ける' }], 決まらない画面: [] }, materials, ['/a']).some((p) => /候補の行の引用と違う/.test(p)));
   assert.ok(problems({ 判定した画面: [{ ...row, 行: 9 }], 決まらない画面: [] }, materials, ['/a']).some((p) => /候補の行にない/.test(p)));
+  assert.ok(problems({ 判定した画面: [{ ...row, 画面のパス: '/b' }], 決まらない画面: [] }, materials, ['/b']).some((p) => /候補の行にない/.test(p)));
+});
+
+test('引用は画面のパスを持たなくてよく、つながりの行は候補の行のつながりの行と 3 つとも同じものだけを通す', () => {
+  const link = { ファイル: 'e.md', 行: 5, 引用: '| `perm:x` | 店長 |' };
+  const m = { 権限のグループ: [{ 名前: '店長' }], 画面ごとの候補の行: [{ 画面のパス: '/a', 候補: [{ ファイル: 'd.md', 行: 3, 引用: '| /a | `perm:x` |', つながりの行: [link] }] }] };
+  const r = { ...row, 引用: '| /a | `perm:x` |' };
+  const check = (links) => problems({ 判定した画面: [{ ...r, ...(links && { つながりの行: links }) }], 決まらない画面: [] }, m, ['/a']);
+  assert.deepEqual(check(), []);
+  assert.deepEqual(check([link]), []);
+  for (const bad of [{ ...link, ファイル: 'f.md' }, { ...link, 行: 6 }, { ...link, 引用: '| `perm:x` | 店員 |' }]) assert.match(check([link, bad])[0], /つながりの行\/1 が、その候補の行のつながりの行にない/);
 });
 
 test('コマンドは、外れのときに終了コード 1 で標準エラーに出し、引数が足りないときは 2', { skip: AJV_SKIP }, () => {

@@ -22,7 +22,9 @@
           "finalUrl": { "type": ["string", "null"], "minLength": 1 },
           "ranRules": { "type": "integer", "minimum": 0 },
           "violations": { "type": "array", "items": { "$ref": "#/definitions/rule" } },
-          "incomplete": { "type": "array", "items": { "$ref": "#/definitions/rule" } }
+          "incomplete": { "type": "array", "items": { "$ref": "#/definitions/rule" } },
+          "user": { "type": "string", "minLength": 1 },
+          "password": { "type": "boolean" }
         }
       }
     }

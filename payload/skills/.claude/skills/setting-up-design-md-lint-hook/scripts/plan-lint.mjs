@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: detect-project-kinds.mjs の結果と、このスクリプトが持つ lint の対応表から、入れる lint のツールとパッケージと版を決め、対応表にない種類を対応外に出す
-// 引数: "<detect-project-kinds.mjs の結果の JSON のファイル>"
-// 読むもの: 引数の JSON のファイル、references/検出結果.schema.json、references/lintの計画.schema.json
+// 目的: detect-project-kinds.mjs の結果と、このスクリプトが持つ lint の対応表から、入れる lint のツールとパッケージと版を決め、対応表にない種類を対応外に出す。規則の仕分けの結果があるときは、写す規則がない htmlhint を入れない
+// 引数: "<detect-project-kinds.mjs の結果の JSON のファイル>" ["<規則の仕分けの結果の JSON のファイル>"]
+// 読むもの: 引数の JSON のファイル、references/検出結果.schema.json、references/規則の仕分け結果.schema.json、references/lintの計画.schema.json
 // 書くもの: なし(標準出力に 1 行の JSON。引数の誤りは標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行)
 // 終了コード: 0 は決めた。1 は入力の JSON の形の違い。2 は引数の誤り。3 は lint を入れられる種類の画面のファイルが 0 件
 import fs from 'node:fs';
@@ -18,7 +18,10 @@ export const TABLE = {
   ],
 };
 
-export function plan(detected, table) {
+// 写し先の規則が 1 件もないと、呼ばれないツール(値は、要る写し先)
+const NEEDS_MAPPING = { htmlhint: 'inline-style' };
+
+export function plan(detected, table, mapping = null) {
   const 対応外 = [...detected.対応外];
   const blocked = new Set(対応外.map((x) => x.種類));
   const kinds = detected.種類.map((k) => k.名前).filter((k) => !blocked.has(k));
@@ -27,6 +30,8 @@ export function plan(detected, table) {
   for (const t of table.ツール) {
     const used = t.種類.filter((k) => kinds.includes(k));
     if (!used.length) continue;
+    const need = NEEDS_MAPPING[t.名前];
+    if (mapping && need && !mapping.規則.some((r) => r.写し先 === need && r.答え === 'はい')) continue;
     tools.push({ 名前: t.名前, 種類: used, 規則: t.規則 });
     for (const [n, v] of Object.entries(t.入れるパッケージ)) pkgs.set(n, v);
     for (const k of used) for (const [n, v] of Object.entries(t.種類ごとの追加のパッケージ[k] || {})) pkgs.set(n, v);
@@ -44,7 +49,7 @@ export function plan(detected, table) {
 }
 
 function main() {
-  const [file] = process.argv.slice(2);
+  const [file, mapFile] = process.argv.slice(2);
   if (!file) { console.error('理由: 引数がない。\nユーザーが次にすること: detect-project-kinds.mjs の結果の JSON のファイルを渡す。'); process.exit(2); }
   let detected;
   try { detected = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { console.error(`理由: ${file} を JSON として読めない(${e.message})。\nユーザーが次にすること: detect-project-kinds.mjs を実行し直す。`); process.exit(1); }
@@ -52,7 +57,12 @@ function main() {
     console.error('理由: 入力の JSON が、種類、対応外、すでにあるパッケージの欄を持たない。\nユーザーが次にすること: detect-project-kinds.mjs の出力をそのまま渡す。'); process.exit(1);
   }
   guardOrExit('検出結果', detected, '入力');
-  const result = plan(detected, TABLE);
+  let mapping = null;
+  if (mapFile) {
+    try { mapping = JSON.parse(fs.readFileSync(mapFile, 'utf8')); } catch (e) { console.error(`理由: ${mapFile} を JSON として読めない(${e.message})。\nユーザーが次にすること: 規則の仕分けの結果を書き直す。`); process.exit(1); }
+    guardOrExit('規則の仕分け結果', mapping, '入力');
+  }
+  const result = plan(detected, TABLE, mapping);
   if (!result.ツール.length) {
     const why = result.対応外.length ? result.対応外.map((x) => `${x.種類}: ${x.理由}`).join('、') : '画面のファイル(css、scss、html、jsx、tsx)が 0 件';
     console.error(`理由: lint を入れられる種類の画面のファイルがない(${why})。\nユーザーが次にすること: 対応表にある種類(css、scss、html、Tailwind v4 の jsx と tsx)の画面のファイルがあるプロジェクトで、もう一度実行する。`);

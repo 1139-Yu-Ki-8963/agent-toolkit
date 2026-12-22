@@ -28,6 +28,19 @@ test('html は stylelint と htmlhint と postcss-html を入れる', () => {
   assert.ok(p.入れるパッケージ.some((x) => x.名前 === 'postcss-html'));
 });
 
+test('仕分けの結果に style 属性の規則がなければ htmlhint が外れ、あれば入る', () => {
+  const m = (写し先, 答え) => ({ 規則: [{ 写し先, 答え }] });
+  for (const none of [m('color', 'はい'), m('inline-style', 'いいえ'), { 規則: [] }]) {
+    const p = plan(det(['html']), table, none);
+    assert.deepEqual(p.ツール.map((t) => t.名前), ['stylelint']);
+    assert.ok(!p.入れるパッケージ.some((x) => x.名前 === 'htmlhint'));
+    assert.deepEqual(p.対応外, []);
+  }
+  const p = plan(det(['html']), table, m('inline-style', 'はい'));
+  assert.deepEqual(p.ツール.map((t) => t.名前), ['stylelint', 'htmlhint']);
+  assert.ok(p.入れるパッケージ.some((x) => x.名前 === 'htmlhint'));
+});
+
 test('すでにあるパッケージは入れず、すでにあるパッケージに出す', () => {
   const p = plan(det(['css'], { すでにあるパッケージ: { stylelint: '^16.0.0' } }), table);
   assert.deepEqual(p.入れるパッケージ, []);

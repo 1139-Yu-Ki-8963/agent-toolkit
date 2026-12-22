@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: step 3-2 で AI が書いた直しの案の JSON を、形、status と reason の選択肢、直しの組の json があるか、fixes の番号が直しの組の numbers にあるか、選んだ指摘との件数と番号の食い違いと、変更の組(選んだ案の 2 件目からの変更)のすべての変更が直しの組にあることと、直したあとの見た目が plan の looks にあることで確かめ、直しを当てた写しで、まとめた組の前の文、同じイベントの処理の重なり、タグと括弧のつり合い(タグのつり合いを見る拡張子は、共通の設定の JSON の「マークアップ」「部品」「テンプレート」の拡張子。テンプレートの拡張子では、テンプレートの区切りの中を空白にしてから数える)、書くだけの名前を確かめる(step 3-2)
+// 目的: step 3-2 で AI が書いた直しの案の JSON を、形、status と reason の選択肢、直しの組の json があるか、fixes の番号が直しの組の numbers にあるか、選んだ指摘との件数と番号の食い違いと、変更の組(選んだ案の 2 件目からの変更)のすべての変更が直しの組にあること(同じ箇所の指摘をまとめた組は、変更の直す前の文を含み、指定の増減か並びが合えばよい)と、直したあとの見た目が plan の looks にあることで確かめ、直しを当てた写しで、まとめた組の前の文、同じイベントの処理の重なり、直しが新しく書く入力の上限(maxlength、minlength、max、min、pattern)がないこと、タグと括弧のつり合い(タグのつり合いを見る拡張子は、共通の設定の JSON の「マークアップ」「部品」「テンプレート」の拡張子。テンプレートの拡張子では、テンプレートの区切りの中を空白にしてから数える)、書くだけの名前を確かめる(step 3-2)
 // 引数: "<一時フォルダのパス>"(直しの案の JSON の形は、references/直し方の決まりと書く形.md の「直しの案の JSON の形」の章が書く)
-// 読むもの: スキルのフォルダの assets/画面のファイルの書き方.json(タグのつり合いを見る拡張子と、テンプレートの区切り)、<一時フォルダのパス>/直しの案.json、<一時フォルダのパス>/選んだ指摘.json、<一時フォルダのパス>/直す前の文.json(あるとき)、直しの案の JSON の files の edits が指す直しの組の json と、files の path の画面のファイル(直しは、一時フォルダの写しに当てる)
+// 読むもの: スキルのフォルダの assets/画面のファイルの書き方.json(タグのつり合いを見る拡張子と、テンプレートの区切り)、<一時フォルダのパス>/直しの案.json、<一時フォルダのパス>/選んだ指摘.json、<一時フォルダのパス>/直す前の文.json(あるとき)、選んだ指摘の中身.json(まとめた組を確かめるとき)、直しの案の JSON の files の edits が指す直しの組の json と、files の path の画面のファイル(直しは、一時フォルダの写しに当てる)
 // 書くもの: <一時フォルダのパス>/残った箇所.json(指摘の行の範囲の中に直す前の文が残る箇所)と、<一時フォルダのパス>/写し-<ファイルの何件目>.<拡張子>(確かめたあとに消す)(外れた箇所ごとに、箇所と直し方の行を標準エラーに出す。合格のときは標準出力に「合格: 」で始まる 1 行を出す。終了コード 1 と 2 と 3 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行を出す)
 // 終了コード: 0 は合格。1 は外れた箇所がある。2 は呼び出しの誤りか、読むファイルを読めない。3 は直しの組を書き直す箇所がある(標準エラーの「まとめ直す: 」と「書き直す: 」の行)
 import fs from 'node:fs';
@@ -29,8 +29,8 @@ const arr = (o, name) => {
   ng(name, `欄「${name}」が配列でない`, `欄「${name}」を配列にする(0 件のときは [])`);
   return [];
 };
-// unresolved の reason は、この 6 つの閉じた選択肢から選ぶ
-const REASONS = ['file が空', 'quote か fix_before が空', '推し量ったファイルを読めない', '推し量ったファイルに前の文も後の文もない', '直す前の文も直した後の文もファイルにない', '直した後の文がつり合いを崩す'];
+// unresolved の reason は、この 7 つの閉じた選択肢から選ぶ
+const REASONS = ['file が空', 'quote か fix_before が空', '推し量ったファイルを読めない', '推し量ったファイルに前の文も後の文もない', '直す前の文も直した後の文もファイルにない', '直した後の文がつり合いを崩す', '入力の上限の値は人が決める'];
 
 if (!plan || typeof plan !== 'object' || Array.isArray(plan)) stop(1, '直しの案.json がオブジェクトでない。', '「直しの案の JSON の形」の章の形で直しの案.json を書き直してから、もう一度実行する。');
 for (const k of ['folder', 'project']) if (!text(plan[k])) ng(k, `欄「${k}」が空でない文字の値でない`, `欄「${k}」に絶対パスを書く`);
@@ -103,6 +103,77 @@ for (const n of selSkip) if (!rows.some((r) => r?.number === n)) ng(`skip_rows`,
 const lf = (s) => String(s ?? '').replace(/\r\n/g, '\n').replace(/\r$/, '');
 const sameFile = (f, file) => f.file === file || path.resolve(plan.project ?? '', file) === f.path;
 const unresolvedNumbers = new Set(unresolved.map((u) => u?.number));
+
+// まとめた組の確かめ。文を指定の並びに分ける。style の値と属性の外の文は、宣言の分け方にかける
+const declUnits = (s) => {
+  const out = [];
+  let rest = String(s).replace(/!important/g, () => { out.push('!important'); return ' '; });
+  const found = [];
+  rest = rest.replace(/([\w-]+)\s*:\s*["']?([^;,{}<>"'\n!]+)["']?/g, (_, name, value) => { found.push(`${name}:${value.trim().replace(/\s+/g, ' ')}`); return ' '; });
+  return [...out, ...found, ...rest.split(/[\s;,<>"'{}()[\]]+/).filter(Boolean)];
+};
+// 属性の指定を先に取り、残りの文を宣言に分ける。指定は文の中の順に並べる。class の 1 語は、先頭に . を付けて、名前を持たない指定にする
+function units(s) {
+  const src = String(s ?? '');
+  const out = [];
+  let last = 0;
+  for (const m of src.matchAll(/(?<![\w-])([\w-]+)=(?:"([^"]*)"|'([^']*)')/g)) {
+    out.push(...declUnits(src.slice(last, m.index)));
+    const name = m[1], value = m[2] ?? m[3];
+    if (name === 'class' || name === 'className') out.push(...value.split(/\s+/).filter(Boolean).map((w) => `.${w}`));
+    else if (name === 'style') out.push(...declUnits(value));
+    else out.push(`${name}=${value}`);
+    last = m.index + m[0].length;
+  }
+  out.push(...declUnits(src.slice(last)));
+  return out;
+}
+const unitName = (u) => /^([\w-]+)[:=]/.exec(u)?.[1] ?? '';
+// 指定の増減(後の文の個数 - 前の文の個数)
+const unitDiff = (before, after) => {
+  const d = new Map();
+  for (const u of units(after)) d.set(u, (d.get(u) ?? 0) + 1);
+  for (const u of units(before)) d.set(u, (d.get(u) ?? 0) - 1);
+  return d;
+};
+const added = (d) => [...d].filter(([, n]) => n > 0).map(([u]) => u);
+const flat = (s) => lf(s).split('\n').map((l) => l.replace(/^\s+/, '')).join('\n');
+const spansOf = (s, q) => { const r = []; for (let i = q ? s.indexOf(q) : -1; i >= 0; i = s.indexOf(q, i + 1)) r.push([i, i + q.length]); return r; };
+const found = (() => { try { const v = JSON.parse(fs.readFileSync(path.join(tmp, '選んだ指摘の中身.json'), 'utf8')); return Array.isArray(v) ? v : []; } catch { return []; } })();
+// ほかの番号の指摘が足す指定(fix_before と、選んだ案の fix_after の差)
+const addedByOthers = (numbers) => new Set(numbers.flatMap((m) => {
+  const x = found.find((y) => y?.number === m);
+  if (!x) return [];
+  const fixAfter = Array.isArray(x.fix_after) ? x.fix_after[(sel?.plans?.[m] ?? 1) - 1] : x.fix_after;
+  return added(unitDiff(x.fix_before ?? '', fixAfter ?? ''));
+}));
+// 組 e(番号を 2 つ以上持つ)が、番号 n の変更 c を含むかを返す
+function merged(e, c, n, file) {
+  const others = e.numbers.filter((m) => m !== n);
+  if (e.kind === 'insert' || others.length === 0) return false;
+  let text;
+  try { text = flat(fs.readFileSync(file, 'utf8')); } catch { return false; }
+  const before = flat(e.before), quote = flat(e.quote);
+  const q = spansOf(text, quote)[(e.occurrence ?? 1) - 1];
+  const range = q && spansOf(text, before).find(([a, b]) => a < q[1] && q[0] < b);
+  const change = spansOf(text, flat(c.before))[(c.occurrence ?? 1) - 1];
+  if (!range || !change || change[0] < range[0] || change[1] > range[1]) return false;
+  const want = unitDiff(c.before, c.after), got = unitDiff(e.before, e.after);
+  const after = units(e.after);
+  if ([...want.values()].every((v) => v === 0)) {
+    let i = 0;
+    const order = units(c.after);
+    for (const u of after) if (u === order[i]) i++;
+    return i === order.length;
+  }
+  const byOthers = addedByOthers(others);
+  return [...want].every(([u, v]) => {
+    const g = got.get(u) ?? 0;
+    if (v > 0) return g >= v || (unitName(u) !== '' && [...byOthers].some((o) => unitName(o) === unitName(u) && after.includes(o)));
+    if (v < 0) return g <= v || byOthers.has(u);
+    return true;
+  });
+}
 files.forEach((f, i) => {
   for (const e of editsOf.get(i) ?? []) {
     for (const n of Array.isArray(e?.numbers) ? e.numbers : []) {
@@ -118,7 +189,8 @@ for (const n of selFix) {
   for (const c of wanted) {
     const at = files.findIndex((f) => sameFile(f, c.file));
     const hit = at < 0 ? null : (editsOf.get(at) ?? []).find((e) => Array.isArray(e?.numbers) && e.numbers.includes(n) && e.kind !== 'insert' && lf(e.quote) === lf(c.before) && lf(e.before) === lf(c.before) && (e.occurrence ?? 1) === (c.occurrence ?? 1) && lf(e.after) === lf(c.after));
-    if (!hit) ng(`番号 ${n}`, `変更の組の ${c.file} の変更(直す前「${lf(c.before).slice(0, 40)}」)が、files の直しの組に書かれていない`, `${c.file} の直しの組に、numbers に ${n} を持ち、quote と before が変更の before、occurrence が変更の occurrence、after が変更の after の置き換えの組を追加する。書けない変更があるときは、この指摘を unresolved に入れ、どのファイルの直しの組にも入れない`);
+    const together = !hit && at >= 0 && (editsOf.get(at) ?? []).some((e) => Array.isArray(e?.numbers) && e.numbers.includes(n) && merged(e, c, n, files[at].path));
+    if (!hit && !together) ng(`番号 ${n}`, `変更の組の ${c.file} の変更(直す前「${lf(c.before).slice(0, 40)}」)が、files の直しの組に書かれていない`, `${c.file} の直しの組に、numbers に ${n} を持ち、quote と before が変更の before、occurrence が変更の occurrence、after が変更の after の置き換えの組を追加する。書けない変更があるときは、この指摘を unresolved に入れ、どのファイルの直しの組にも入れない。同じ箇所をほかの指摘も直すときは、numbers に番号をまとめた組の before に変更の before を含め、after に変更が追加する指定をすべて持たせ、変更が消す指定を残さない。`);
   }
 }
 // 直したあとの見た目(sel.looks)は、plan の looks に、番号ごとに同じ文で持つ(写真の確かめが読むため)。
@@ -186,6 +258,33 @@ const norm = (s) => String(s).replace(/\s+/g, ' ').trim();
 const oneLine = (s) => norm(s).slice(0, 60);
 // イベントの処理(onclick="…"、onClick={…})を、同じ文ごとに数える
 const handlers = (s) => { const m = {}; for (const x of String(s).matchAll(/\bon[A-Za-z]+\s*=\s*(?:"[^"]*"|'[^']*'|\{[^{}]*\})/g)) { const k = x[0].replace(/\s+/g, ' '); m[k] = (m[k] || 0) + 1; } return m; };
+// 直しが新しく書く入力の上限を見つける。属性の名前と値の組を、前の文にある分だけ 1 対 1 で消し込む
+const LIMIT = /(?<![\w.-])(?:(maxlength|minlength)\s*[=:]\s*\{?\s*|(max|min|pattern)=\{?\s*)(?=["'\w\[^.\-/$])(?:"([^"]*)"|'([^']*)'|([^\s>;,{}"')]*))/gi;
+const NOT_INPUT = /format|convert|^(progress|meter)$/i;
+const limits = (s) => {
+  const src = String(s ?? '');
+  const out = [];
+  for (const m of src.matchAll(LIMIT)) {
+    const name = (m[1] ?? m[2]).toLowerCase();
+    if (m[2]) {
+      const tag = [...src.slice(0, m.index).matchAll(/<([A-Za-z][\w.:-]*)/g)].at(-1)?.[1];
+      if (tag && NOT_INPUT.test(tag)) continue;
+    }
+    out.push([name, m[3] ?? m[4] ?? m[5].replace(/\/$/, '')]);
+  }
+  return out;
+};
+files.forEach((f, fi) => {
+  (editsOf.get(fi) ?? []).forEach((e, k) => {
+    const had = limits(e?.before).map((x) => x.join(' '));
+    for (const [name, value] of limits(e?.after)) {
+      const i = had.indexOf(`${name} ${value}`);
+      if (i >= 0) { had.splice(i, 1); continue; }
+      redo.push(`書き直す: ${f.edits} の ${k + 1} 件目(番号 ${(e.numbers ?? []).join('、')})が ${name} ${value} を新しく書く(直し方: 直しの組から ${name} を足す直しを除く。上限を足すことが目的の番号は、unresolved に理由「入力の上限の値は人が決める」で入れる)`);
+    }
+  });
+});
+
 files.forEach((f, fi) => {
   const list = editsOf.get(fi);
   if (!Array.isArray(list)) return;
@@ -301,6 +400,8 @@ files.forEach((f, fi) => {
       for (const m of after.matchAll(/(?<![\w$.])[A-Za-z_$][\w$]*(?![\w$])/g)) {
         const name = m[0];
         if (RESERVED.has(name) || /^\s*:/.test(after.slice(m.index + name.length))) continue;
+        // タグの属性の名前(<input autoFocus={true}> の autoFocus)は、数えない
+        if (/^=(?![=>])/.test(after.slice(m.index + name.length)) && /<[A-Za-z][\w.:-]*\s(?:[^<>]|=>)*$/.test(after.slice(0, m.index))) continue;
         if (!wordRe(name).test(R.before)) added.add(name);
       }
     }

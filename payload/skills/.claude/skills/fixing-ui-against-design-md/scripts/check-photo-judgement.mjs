@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// 目的: 写真の判定.json(直す前と直したあとの写真を比べた、実行者の判定)が、形のファイルに合い、直したあとの写真がある画面ごとに判定を 1 件ずつ持ち、直した指摘のすべての番号がいずれかの判定の指摘の番号に入り、判定「崩れている」が指摘の番号を 1 件以上持つことを確かめる
+// 目的: 写真の判定.json(直す前と直したあとの写真を比べた、実行者の判定)が、形のファイルに合い、直したあとの写真がある画面ごとに判定を 1 件ずつ持ち、直した指摘のすべての番号がいずれかの判定の指摘の番号に入り、判定「崩れている」が指摘の番号を 1 件以上持つことを確かめる。確かめる前に、直す前と直したあとの写真が同じ画面の「崩れている」は「決まらない」に置き換える
 // 引数: "<一時フォルダのパス>"
-// 読むもの: <一時フォルダのパス>/写真の判定.json、写真の一覧.json、直しの案.json
-// 書くもの: なし(外れを 1 件 1 行で標準エラーに出す)
+// 読むもの: <一時フォルダのパス>/写真の判定.json、写真の一覧.json と、その画面の前の写真と後の写真、直しの案.json
+// 書くもの: <一時フォルダのパス>/写真の判定.json(判定を置き換えたときだけ。外れを 1 件 1 行で標準エラーに出す)
 // 終了コード: 0 は合う。1 は外れ。2 は呼び出しの誤りか、読めない
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,6 +16,18 @@ export function fixedNumbers(plan) {
   const out = new Set();
   for (const f of plan.files ?? []) if (f.status === '書く') for (const x of f.fixes ?? []) out.add(x.number);
   return [...out].sort((a, b) => a - b);
+}
+
+// 後の写真があり、前と後の写真が同じ(same が真)画面の「崩れている」を「決まらない」に置き換えた判定を返す。置き換えがないときは null
+export function settleSame(judgement, list, same) {
+  const shots = new Set(list.画面.filter((s) => s.後の写真 && same(s)).map((s) => s.画面のパス));
+  let changed = false;
+  const 判定 = judgement.判定.map((j) => {
+    if (j.判定 !== '崩れている' || !shots.has(j.画面のパス)) return j;
+    changed = true;
+    return { ...j, 判定: '決まらない', 理由: '直す前と直したあとの写真が同じで、直しが画面に出ていない' };
+  });
+  return changed ? { ...judgement, 判定 } : null;
 }
 
 // 外れの一覧を返す。空のとき合格
@@ -55,6 +67,13 @@ function main(argv) {
     list = JSON.parse(fs.readFileSync(path.join(tmp, '写真の一覧.json'), 'utf8'));
     plan = JSON.parse(fs.readFileSync(path.join(tmp, '直しの案.json'), 'utf8'));
   } catch (e) { return stop(2, `読めない(${String(e.message).split('\n')[0]})。`, '一時フォルダの 写真の一覧.json と 直しの案.json を確かめてから、もう一度実行する。'); }
+  // 写真を読めない画面は、同じでないとする
+  const same = (s) => { try { return fs.readFileSync(path.resolve(tmp, s.前の写真)).equals(fs.readFileSync(path.resolve(tmp, s.後の写真))); } catch { return false; } };
+  const settled = settleSame(judgement, list, same);
+  if (settled) {
+    judgement = settled;
+    fs.writeFileSync(path.join(tmp, '写真の判定.json'), JSON.stringify(judgement));
+  }
   const list2 = problems(judgement, list, plan);
   for (const p of list2) process.stderr.write(`${p}\n`);
   if (list2.length) return stop(1, '写真の判定.json が確かめに外れた(上の行)。', '上の行の直し方に沿って、写真の判定.json を直す。');

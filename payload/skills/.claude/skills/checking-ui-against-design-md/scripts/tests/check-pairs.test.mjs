@@ -70,3 +70,19 @@ test('読めないときと呼び出しの誤りは、終了コード 2', () => 
   stop(run([], null), 2, '確定した入力.json を JSON として読めない', 'step 2-3');
   stop(spawnSync(process.execPath, [script], { encoding: 'utf8' }), 2, '引数が 1 つでない', 'もう一度実行する');
 });
+
+test('節を見出しの名前で書いた組は、頭の語にそろえて書き直す', () => {
+  const r = run([{ file: a, sections: ['## Elevation & Depth', 'colors'] }, { file: b, sections: ['Shapes'] }]);
+  assert.equal(r.status, 0, r.stderr);
+  const saved = JSON.parse(fs.readFileSync(path.join(root, `t${n}`, '画面のファイルと当てる節の組.json'), 'utf8'));
+  assert.deepEqual(saved, [{ file: a, sections: ['Elevation', 'Colors'] }, { file: b, sections: ['Shapes'] }]);
+});
+
+test('2 つの節を 1 つの値に書いたものと、ない名前は、そのまま外れにして書き直さない', () => {
+  for (const bad of ['Colors & Typography', 'Depth', 'Depth & Elevation']) {
+    const pairs = [{ file: a, sections: [bad, 'Elevation & Depth'] }];
+    const r = run(pairs);
+    stop(r, 1, `「${bad}」が、`, 'step 5-2');
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, `t${n}`, '画面のファイルと当てる節の組.json'), 'utf8')), pairs);
+  }
+});

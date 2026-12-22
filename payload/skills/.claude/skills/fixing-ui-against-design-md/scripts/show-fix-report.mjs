@@ -71,13 +71,20 @@ out.push(`プロジェクトのフォルダ: ${p.project}`);
 out.push(`直したファイル: ${join(p.files.filter((f) => f.status === '書く' && !revertedFiles.includes(f.path)).map((f) => f.path))}`);
 // 直す前の文が見つからない指摘は、画面のファイルは決まっているので、画面のファイルを決められない指摘と分けて出す。
 const NOT_FOUND = '直す前の文も直した後の文もファイルにない';
+const LIMIT_REASON = '入力の上限の値は人が決める';
 const stale = p.unresolved.filter((u) => u.reason === NOT_FOUND);
-const unknown = p.unresolved.filter((u) => u.reason !== NOT_FOUND);
+const limited = p.unresolved.filter((u) => u.reason === LIMIT_REASON);
+const unknown = p.unresolved.filter((u) => u.reason !== NOT_FOUND && u.reason !== LIMIT_REASON);
 const skipHow = (us) => `直さないときは、「${Math.min(...us.map((u) => u.number))} は直さない(理由)」の形で、番号と理由を返事に書いてください。`;
 if (stale.length) {
   out.push('直す前の文がファイルに見つからず、直していない指摘があります。');
   for (const u of stale) out.push(`${u.number}. ${u.where}。理由: ${u.reason}`);
   out.push(`直すときは、上の文で調べ直してから、調べ直しの結果の番号で返事をしてください。${skipHow(stale)}`);
+}
+if (limited.length) {
+  out.push('入力の上限は値を人が決めるため、直していない指摘があります。');
+  for (const u of limited) out.push(`${u.number}. ${u.where}。理由: ${u.reason}`);
+  out.push(`直すときは、上限の値を決めて直してください。${skipHow(limited)}`);
 }
 if (unknown.length) {
   out.push('画面のファイルを決められず、直していない指摘があります。');

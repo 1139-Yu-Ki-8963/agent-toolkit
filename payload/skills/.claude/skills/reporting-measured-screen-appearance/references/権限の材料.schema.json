@@ -118,6 +118,32 @@
                     "pattern": "^[\\s\\S]*$"
                   }
                 },
+                "つながりの行": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "ファイル",
+                      "行",
+                      "引用"
+                    ],
+                    "properties": {
+                      "ファイル": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "行": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "引用": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                },
                 "当たった鍵": {
                   "type": "array",
                   "items": {

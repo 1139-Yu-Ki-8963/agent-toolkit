@@ -259,3 +259,21 @@ test('同じタグ、クラス、見た目の要素は 1 件にまとめて数�
   const g = groupElements([el('p', '#000000'), el('p', '#000000'), el('p', '#111111'), el('b', '#000000')]);
   assert.deepEqual(g.map((e) => [e.タグ, e.見た目.文字の色.値, e.数]), [['p', '#000000', 2], ['p', '#111111', 1], ['b', '#000000', 1]]);
 });
+
+test('SKILL.md が書く photograph-screens.mjs の動作の名前を、スクリプトがすべて受け付ける', () => {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const skill = fs.readFileSync(path.join(here, '..', '..', 'SKILL.md'), 'utf8');
+  const modes = [...new Set([...skill.matchAll(/photograph-screens\.mjs" (\S+)/g)].map((m) => m[1]))];
+  assert.ok(modes.length >= 2, modes.join('、'));
+  const dir = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'photograph-modes-'));
+  try {
+    for (const mode of modes) {
+      // prepare のほかは、画面のパスを 1 つ足すと、動作の名前が受け付けられたあとの誤りで止まる(ブラウザを開かない)。
+      const extra = mode === 'prepare' ? [] : ['/x'];
+      const r = spawnSync(process.execPath, [path.join(here, '..', 'photograph-screens.mjs'), mode, dir, dir, ...extra], { encoding: 'utf8' });
+      assert.ok(!r.stderr.includes('引数が、動作と 2 つのフォルダのパスの形でない'), `${mode}: ${r.stderr}`);
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

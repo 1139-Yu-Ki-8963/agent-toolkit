@@ -36,7 +36,7 @@ test('依頼の文面の相対パスは、作業フォルダからの絶対パ�
   const c = make(null);
   const r = run(path.join(c.repo, 'work'), c.results, '../frontend');
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(out(r), { プロジェクトのフォルダ: slash(path.join(c.repo, 'frontend')), 直さないと決めた箇所の一覧のパス: `${slash(path.join(c.repo, 'frontend'))}/ui-check-results/直さないと決めた箇所の一覧.json` });
+  assert.deepEqual(out(r), { プロジェクトのフォルダ: slash(path.join(c.repo, 'frontend')), 直さないと決めた箇所の一覧のパス: `${slash(path.join(c.repo, 'frontend'))}/ui-check-results/直さないと決めた箇所の一覧.json`, 画面のパスの一覧: [] });
 });
 
 test('依頼の文面にないときは、SARIF の run の properties「プロジェクトのフォルダ」の値を、.git より先に使う', () => {
@@ -82,4 +82,14 @@ test('引数がないか 3 つ以上は 2 で、2 行を出す', () => {
     assert.equal(r.status, 2);
     twoLines(r);
   }
+});
+
+test('SARIF の「画面」の / で始まる値が画面のパスの一覧になり、--screen があればその値になる(依頼の文面にフォルダがあるときも読む)', () => {
+  const c = make(null);
+  fs.writeFileSync(path.join(c.results, '指摘の一覧.json'), JSON.stringify({ version: '2.1.0', runs: [{ properties: { 画面: ['/login', 'http://localhost:3000/x', '/orders'] } }] }));
+  const work = path.join(c.repo, 'work');
+  assert.deepEqual(out(run(work, c.results)).画面のパスの一覧, ['/login', '/orders']);
+  assert.deepEqual(out(run(work, c.results, '../frontend')).画面のパスの一覧, ['/login', '/orders']);
+  assert.deepEqual(out(run(work, c.results, '--screen', '/a', '--screen', '/b')).画面のパスの一覧, ['/a', '/b']);
+  assert.equal(run(work, c.results, '--screen').status, 2);
 });

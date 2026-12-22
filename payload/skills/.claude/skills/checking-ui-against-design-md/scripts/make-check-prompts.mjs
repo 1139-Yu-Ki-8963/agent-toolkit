@@ -3,7 +3,7 @@
 // 引数: "<一時フォルダのパス>"
 // 読むもの: このスクリプトの 1 つ上のフォルダの references/照合の委任.md、<一時フォルダのパス>/照合の束の一覧.json、<一時フォルダのパス>/DESIGN.mdの規則の一覧.json(節の名前と、規則ごとの決まりの対象)、<一時フォルダのパス>/確定した入力.json(DESIGN.md のパス、直さないと決めた箇所の一覧)、<一時フォルダのパス>/測った値.json(あるときだけ。写真のパスの一覧)、<一時フォルダのパス>/手順の進め方の値.json(置く先の CSS のファイル)
 // 書くもの: <一時フォルダのパス>/指示文/<束の番号>-<レビュアーの番号>.md。標準出力の最後の行に要約の JSON {"指示文の数", "指示文のファイル": [<パス>]}。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は書いた。1 は中止(照合の委任.md の章がない、空欄が埋まらない、束の一覧の形が違う)。2 は呼び出しの誤りか、読むファイルを読めないか、書けないか、思わぬ誤りで止まった
+// 終了コード: 0 は書いた。1 は中止(画面のパスがあるのに 測った値.json がない、照合の委任.md の章がない、空欄が埋まらない、束の一覧の形が違う)。2 は呼び出しの誤りか、読むファイルを読めないか、書けないか、思わぬ誤りで止まった
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -154,7 +154,10 @@ export function makePrompts(tmp, reference) {
   const valuesFile = path.join(tmp, '手順の進め方の値.json');
   const leader = (fs.existsSync(valuesFile) ? readJson(valuesFile) : null) ?? {};
   const measuredFile = path.join(tmp, '測った値.json');
-  // 測った値.json は、画面のパスがあって step 6-1 を行ったときだけある。
+  // 測った値.json は、画面のパスがあって step 6-1 を行ったときだけある。画面のパスがあるのにないときは、写真なしの指示文を作らずに中止する。
+  if (Array.isArray(input?.画面のパスの一覧) && input.画面のパスの一覧.length > 0 && !fs.existsSync(measuredFile)) {
+    throw new Stop(1, `画面のパスがあるのに ${slash(measuredFile)} がない(画面の写真を撮れていない)`, 'step 6-1 の photograph-screens.mjs を成功させてから、もう一度実行する。');
+  }
   const measured = fs.existsSync(measuredFile) ? readJson(measuredFile) : null;
   const ruleList = Array.isArray(design?.rules) ? design.rules : [];
   // 節の名前は、DESIGN.md の節の見出しの「## 」のあとの全文(例: Elevation & Depth)で書く。見出しの全文がない一覧のときは、頭の語のまま書く。

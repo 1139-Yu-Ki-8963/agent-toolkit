@@ -12,7 +12,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { AJV_SKIP } from './ajv-skip.mjs';
-import { fixedNumbers, problems } from '../check-photo-judgement.mjs';
+import { fixedNumbers, problems, settleSame } from '../check-photo-judgement.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'check-photo-judgement.mjs');
 const base = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-photo-judgement-'));
@@ -56,4 +56,23 @@ test('コマンドは、合うときは終了コード 0、外れのときは 1 
   const shape = run(make({ 判定: [{ 画面のパス: '/a', 比べた所: 'x', 判定: '良い', 理由: 'y', 指摘の番号: [1] }] }));
   assert.equal(shape.status, 1);
   assert.equal(run().status, 2);
+});
+
+test('前と後の写真が同じ画面の「崩れている」だけを「決まらない」に置き換える', () => {
+  const judgement = { 判定: [ok('/a', [1], '崩れている'), ok('/b', [3], '崩れている')] };
+  const settled = settleSame(judgement, LIST, (s) => s.画面のパス === '/a');
+  assert.deepEqual(settled.判定.map((j) => j.判定), ['決まらない', '崩れている']);
+  assert.equal(settled.判定[0].理由, '直す前と直したあとの写真が同じで、直しが画面に出ていない');
+  assert.equal(settleSame(judgement, LIST, () => false), null);
+  assert.equal(settleSame({ 判定: [ok('/a', [1])] }, LIST, () => true), null);
+});
+
+test('コマンドは、写真のバイトが同じ画面の判定を書き直し、読めない写真は同じでないとする', { skip: AJV_SKIP }, () => {
+  const list = { 画面: [{ 画面のパス: '/a', 前の写真: '前-1.png', 後の写真: '後-1.png' }, { 画面のパス: '/b', 前の写真: '前-2.png', 後の写真: '後-2.png' }] };
+  const t = make({ 判定: [ok('/a', [1], '崩れている'), ok('/b', [3], '崩れている')] }, list);
+  for (const f of ['前-1.png', '後-1.png']) fs.writeFileSync(path.join(t, f), 'same');
+  const r = run(t);
+  assert.equal(r.status, 0, r.stderr);
+  const saved = JSON.parse(fs.readFileSync(path.join(t, '写真の判定.json'), 'utf8'));
+  assert.deepEqual(saved.判定.map((j) => j.判定), ['決まらない', '崩れている']);
 });

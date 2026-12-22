@@ -30,3 +30,10 @@ test('答えが「いいえ」の規則は、写せなかった規則に答え�
   assert.match(r, /Colors-01\(答え: いいえ。値を限る規則に当たらない\)/);
   assert.match(r, /同じ登録が既にあり、変更なし/);
 });
+
+test('コードで確かめられない規則は、確かめる場所ごとに 1 行にまとめ、件数は規則の数にする', () => {
+  const rule = (番号, 確かめる場所) => ({ 番号, 確かめる場所, 候補: false });
+  const t = { ...tokens, 規則: [rule('Layout-01', '画面'), rule('Layout-02', '文章'), rule('Layout-03', '画面')] };
+  const r = makeReport(t, plan, { 規則: [] }, { 変更: true }, verify);
+  assert.match(r, /写せなかった規則: 3 件\n- Layout-01、Layout-03\(確かめる場所が「画面」で、コードでは確かめられない\)\n- Layout-02\(確かめる場所が「文章」で、コードでは確かめられない\)\n/);
+});

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: make-check-prompts.mjs が、突き合わせの束ごとにレビュアー 2 人分の指示文を、references/照合の委任.md の空欄 12 個を埋めて章「レビュアーが返す書式」の全文を続けた形で書くことと、章がないとき、空欄が埋まらないとき、束の一覧の形が違うときに終了コード 1、読めないときと呼び出しの誤りで終了コード 2 と 2 行を出すことを確かめる
+// 目的: make-check-prompts.mjs が、突き合わせの束ごとにレビュアー 2 人分の指示文を、references/照合の委任.md の空欄 13 個を埋めて章「レビュアーが返す書式」の全文を続けた形で書くことと、章がないとき、空欄が埋まらないとき、束の一覧の形が違うときに終了コード 1、読めないときと呼び出しの誤りで終了コード 2 と 2 行を出すことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の make-check-prompts.mjs、2 つ上の references/照合の委任.md
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -174,4 +174,16 @@ test('部品の規則の対象の要素は、規則ごとに 1 行ずつ指示�
   const p = read(tmp, '1-1.md');
   assert.ok(p.includes('\n   Components-01(th で、クラス cell、head をすべて持つ要素): /app/src/a.tsx の 3 から 5 行目の <th class="cell head">\nComponents-02(td.num に当たる要素): 対象の要素なし\n'));
   assert.ok(p.includes('一覧にない要素(例: クラスのない th)は、その規則の違反にしないでください'));
+});
+
+test('画面のパスがあるのに 測った値.json がないときは、指示文を作らず終了コード 1 と 2 行', () => {
+  const tmp = setup({ skip: ['測った値.json'] });
+  fs.writeFileSync(path.join(tmp, '確定した入力.json'), JSON.stringify({ 'DESIGN.md のパス': '/app/DESIGN.md', 直さないと決めた箇所の一覧: [], 画面のパスの一覧: ['/login'] }));
+  const r = run(tmp);
+  assert.equal(r.status, 1, r.stderr);
+  const lines = r.stderr.trim().split('\n');
+  assert.equal(lines.length, 2, r.stderr);
+  assert.ok(lines[0].startsWith('理由: 画面のパスがあるのに ') && lines[0].includes(`${slash(path.join(tmp, '測った値.json'))} がない(画面の写真を撮れていない)`), lines[0]);
+  assert.equal(lines[1], 'ユーザーが次にすること: step 6-1 の photograph-screens.mjs を成功させてから、もう一度実行する。');
+  assert.ok(!fs.existsSync(path.join(tmp, '指示文')));
 });
