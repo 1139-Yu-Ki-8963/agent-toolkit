@@ -11,9 +11,9 @@ import { LedgerError, guard, isMain, openWork } from './ledger-db.mjs';
 import { reqOfSpec } from './assign-spec-numbers.mjs';
 import { insertUnansweredPending } from './find-unanswered-items.mjs';
 import { absentCols } from './decide-marks.mjs';
+import { excerpt } from './match-entries.mjs';
 
 export const ANSWER_HELP = '答えの書き方: 承認 1,2 却下 3 今は決めない 4(書かなかった番号は、今は決めない)';
-const cut = (s) => (String(s).length > 60 ? `${String(s).slice(0, 60)}…` : String(s));
 export const FIRST_MANY = 51;
 
 function oldText(db, no, fp) {
@@ -25,7 +25,7 @@ const STALE = [
   { 表: 'basic_detail_link', sql: "SELECT l.bd AS up, l.dd AS down, l.bd_fp AS upfp, l.dd_fp AS downfp, b.fp AS upnow, d.fp AS downnow, b.text AS uptext, d.text AS downtext, 'つながり' AS what FROM basic_detail_link l JOIN basic_design b ON b.spec_no = l.bd AND b.status = '有効' JOIN detailed_design d ON d.spec_no = l.dd AND d.status = '有効' WHERE l.origin = '承認' AND l.state = '有効' AND (l.bd_fp <> b.fp OR l.dd_fp <> d.fp)", layer: '基本設計' },
   { 表: 'detail_code_link', sql: "SELECT l.dd AS up, l.sym_key AS down, l.dd_fp AS upfp, l.sym_fp AS downfp, d.fp AS upnow, s.fp AS downnow, d.text AS uptext, s.name AS downtext, 'つながり' AS what FROM detail_code_link l JOIN detailed_design d ON d.spec_no = l.dd AND d.status = '有効' LEFT JOIN code_symbol s ON s.sym_key = l.sym_key WHERE l.origin = '承認' AND l.state = '有効' AND (l.dd_fp <> d.fp OR s.sym_key IS NULL OR l.sym_fp <> s.fp)", layer: '詳細設計' },
   { 表: 'test_link', sql: "SELECT k.level AS level, k.spec_no AS up, k.test_key AS down, k.spec_fp AS upfp, k.test_fp AS downfp, x.fp AS upnow, t.fp AS downnow, x.text AS uptext, t.name AS downtext, 'つながり' AS what FROM test_link k JOIN (SELECT spec_no, fp, text FROM requirement WHERE status = '有効' UNION ALL SELECT spec_no, fp, text FROM basic_design WHERE status = '有効' UNION ALL SELECT spec_no, fp, text FROM detailed_design WHERE status = '有効') x ON x.spec_no = k.spec_no LEFT JOIN test_case t ON t.test_key = k.test_key WHERE k.origin = '承認' AND k.state = '有効' AND (k.spec_fp <> x.fp OR t.test_key IS NULL OR k.test_fp <> t.fp)", layer: null },
-  { 表: 'no_downstream', sql: "SELECT n.layer AS layer2, n.no AS up, NULL AS down, n.fp_at_approval AS upfp, NULL AS downfp, x.fp AS upnow, NULL AS downnow, x.text AS uptext, NULL AS downtext, '下流に書かない' AS what FROM no_downstream n JOIN (SELECT spec_no, fp, text FROM requirement WHERE status = '有効' UNION ALL SELECT spec_no, fp, text FROM basic_design WHERE status = '有効' UNION ALL SELECT spec_no, fp, text FROM detailed_design WHERE status = '有効') x ON x.spec_no = n.no WHERE n.fp_at_approval <> x.fp", layer: null },
+  { 表: 'no_downstream', sql: "SELECT n.layer AS layer2, n.no AS up, NULL AS down, n.fp_at_approval AS upfp, NULL AS downfp, x.fp AS upnow, NULL AS downnow, x.text AS uptext, NULL AS downtext, n.layer || 'に書かない' AS what FROM no_downstream n JOIN (SELECT spec_no, fp, text FROM requirement WHERE status = '有効' UNION ALL SELECT spec_no, fp, text FROM basic_design WHERE status = '有効' UNION ALL SELECT spec_no, fp, text FROM detailed_design WHERE status = '有効') x ON x.spec_no = n.no WHERE n.fp_at_approval <> x.fp", layer: null },
   { 表: 'no_upstream', sql: "SELECT n.layer AS layer2, n.no AS up, NULL AS down, n.fp_at_approval AS upfp, NULL AS downfp, x.fp AS upnow, NULL AS downnow, x.text AS uptext, NULL AS downtext, '上流に書かない' AS what FROM no_upstream n JOIN (SELECT spec_no AS k, fp, text FROM basic_design WHERE status = '有効' UNION ALL SELECT spec_no, fp, text FROM detailed_design WHERE status = '有効' UNION ALL SELECT sym_key, fp, name FROM code_symbol UNION ALL SELECT test_key, fp, name FROM test_case) x ON x.k = n.no WHERE n.fp_at_approval <> x.fp", layer: null },
 ];
 
@@ -51,7 +51,7 @@ export function collectCandidates(db) {
   const deferredSet = new Set(deferred.filter(Boolean));
   for (const s of STALE) {
     for (const r of db.prepare(s.sql).all()) {
-      const 元 = { 表: s.表, 上流: r.up, 下流: r.down };
+      const 元 = { 表: s.表, 上流: r.up, 下流: r.down, ...(r.layer2 ? { 工程: r.layer2 } : {}) };
       if (deferredSet.has(JSON.stringify(元)) || staleLayers(s.表, r).some((c) => absent.has(c))) continue;
       // 上流の番号の前の部分(REQ-、BD-、DD-)で、上流の記載がどの工程の仕様かを決めるため
       const layer = s.layer ?? (/^REQ-/.test(r.up) ? '要件' : /^BD-/.test(r.up) ? '基本設計' : /^DD-/.test(r.up) ? '詳細設計' : null);
@@ -59,8 +59,8 @@ export function collectCandidates(db) {
       // 下流が文書の仕様の番号(REQ-、BD-、DD-で始まる)のときだけ、承認したときの文を探し、コードとテストの名前では探さないため
       const oldDown = r.down && /^(REQ|BD|DD)-/.test(r.down) ? oldText(db, r.down, r.downfp) : null;
       const parts = [`承認した「${r.what}」(${r.up}${r.down ? ` と ${r.down}` : ''})は、承認したあとに記載が変わりました`];
-      if (r.upfp !== r.upnow) parts.push(`${r.up} の承認したときの文: 「${old ? cut(old) : '残っていない'}」、今の文: 「${cut(r.uptext)}」`);
-      if (r.down && r.downfp !== r.downnow) parts.push(`${r.down} の承認したときの文: 「${oldDown ? cut(oldDown) : '残っていない'}」、今の文: 「${r.downtext ? cut(r.downtext) : '今の文書、コード、テストにない'}」`);
+      if (r.upfp !== r.upnow) parts.push(`${r.up} の承認したときの文: 「${old ? excerpt(old, [r.uptext]) : '残っていない'}」、今の文: 「${excerpt(r.uptext, old ? [old] : [])}」`);
+      if (r.down && r.downfp !== r.downnow) parts.push(`${r.down} の承認したときの文: 「${oldDown ? excerpt(oldDown, [r.downtext ?? '']) : '残っていない'}」、今の文: 「${r.downtext ? excerpt(r.downtext, oldDown ? [oldDown] : []) : '今の文書、コード、テストにない'}」`);
       cands.push({ 種類: '聞き直し', 機能: featureOf(layer ? reqOfSpec(db, layer, r.up) : null), 上流の記載: r.up, 下流の記載: r.down, 質問の文: `${parts.join('。')}。今の中身でも承認しますか。`, 元 });
     }
   }

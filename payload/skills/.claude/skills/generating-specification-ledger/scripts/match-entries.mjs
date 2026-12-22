@@ -25,13 +25,30 @@ const group = (rows, keyOf) => {
   for (const r of rows) { const k = keyOf(r); if (!m.has(k)) m.set(k, []); m.get(k).push(r); }
   return m;
 };
-const cut = (s) => (String(s).length > 60 ? `${String(s).slice(0, 60)}…` : String(s));
+// 質問の文に出す、記載の文の 60 字。60 字を超える文で、比べる相手の文(others)と違いが始まる所が後ろにあるときは、違いの少し前から出し、前を省いた文の頭に「...」を付ける
+const WIDTH = 60;
+const BEFORE = 10;
+export function excerpt(text, others = []) {
+  const s = Array.from(String(text));
+  if (s.length <= WIDTH) return s.join('');
+  // 相手が 2 件以上のときは、同じ文が先頭から最も長く続く相手との違いの位置を使う。全く同じ文の相手は比べない
+  let at = 0;
+  for (const other of others) {
+    if (String(other) === String(text)) continue;
+    const t = Array.from(String(other));
+    let i = 0;
+    while (i < s.length && s[i] === t[i]) i++;
+    at = Math.max(at, i);
+  }
+  const start = at > WIDTH - BEFORE ? at - BEFORE : 0;
+  return `${start ? '...' : ''}${s.slice(start, start + WIDTH).join('')}${start + WIDTH < s.length ? '…' : ''}`;
+}
 const place = (x) => `${x.doc} ${x.line} 行`;
 
 // 同じ仕様かの問い合わせの文と、pending の欄 detail に入れる中身
 export function inquiryOf(layer, form, prevs, curs) {
-  const list = (xs, withNo) => xs.map((x) => `${withNo ? `${x.spec_no} ` : ''}「${cut(x.text)}」(${place(x)})`).join('と、');
-  const question = `前の回の ${list(prevs, true)} と、今回の ${list(curs, false)} は、同じ仕様ですか(${form})。`;
+  const list = (xs, others, withNo) => xs.map((x) => `${withNo ? `${x.spec_no} ` : ''}「${excerpt(x.text, others.map((o) => o.text))}」(${place(x)})`).join('と、');
+  const question = `前の回の ${list(prevs, curs, true)} と、今回の ${list(curs, prevs, false)} は、同じ仕様ですか(${form})。`;
   const detail = { layer, form, prev: prevs.map((p) => ({ spec_no: p.spec_no, doc: p.doc, line: p.line, text: p.text, fp: p.fp })), cur: curs.map((c) => ({ entry_id: c.entry_id, doc: c.doc, line: c.line, text: c.text, fp: c.fp })) };
   return { question, detail };
 }

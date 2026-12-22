@@ -115,14 +115,14 @@ function restale(db, 元, yes, text, addApproval) {
   const t = 元.表;
   if (t === 'no_downstream' || t === 'no_upstream') {
     const upFp = itemFp(元.上流);
-    const row = db.prepare(t === 'no_downstream' ? 'SELECT layer FROM no_downstream WHERE no = ? LIMIT 1' : 'SELECT layer FROM no_upstream WHERE no = ? LIMIT 1').get(元.上流);
+    const row = db.prepare(t === 'no_downstream' ? 'SELECT layer FROM no_downstream WHERE no = ? AND layer = ? LIMIT 1' : 'SELECT layer FROM no_upstream WHERE no = ? AND layer = ? LIMIT 1').get(元.上流, 元.工程);
     if (!row) return false;
     if (yes) {
       const id = addApproval('聞き直し承認', text, contentHash(t, 元.上流, upFp, row.layer), subject);
-      db.prepare(t === 'no_downstream' ? 'UPDATE no_downstream SET fp_at_approval = ?, approved_by = ?, approved_at = ?, approval_id = ? WHERE no = ?' : 'UPDATE no_upstream SET fp_at_approval = ?, approved_by = ?, approved_at = ?, approval_id = ? WHERE no = ?').run(upFp, approverName(), today(), id, 元.上流);
+      db.prepare(t === 'no_downstream' ? 'UPDATE no_downstream SET fp_at_approval = ?, approved_by = ?, approved_at = ?, approval_id = ? WHERE no = ? AND layer = ?' : 'UPDATE no_upstream SET fp_at_approval = ?, approved_by = ?, approved_at = ?, approval_id = ? WHERE no = ? AND layer = ?').run(upFp, approverName(), today(), id, 元.上流, 元.工程);
     } else {
       addApproval('聞き直し却下', text, contentHash(t === 'no_downstream' ? '下流なし' : '上流なし', 元.上流, upFp, row.layer), subject);
-      db.prepare(t === 'no_downstream' ? 'DELETE FROM no_downstream WHERE no = ?' : 'DELETE FROM no_upstream WHERE no = ?').run(元.上流);
+      db.prepare(t === 'no_downstream' ? 'DELETE FROM no_downstream WHERE no = ? AND layer = ?' : 'DELETE FROM no_upstream WHERE no = ? AND layer = ?').run(元.上流, 元.工程);
     }
     return true;
   }

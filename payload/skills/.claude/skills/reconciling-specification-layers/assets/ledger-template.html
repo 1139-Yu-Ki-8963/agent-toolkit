@@ -63,7 +63,7 @@ const groupCell = (rs, i) => {
 };
 function render() {
   const word = q.value.trim();
-  const hit = (r) => (word || r[4].some(needCheck)) && (!word || r[0].includes(word) || r[2].includes(word));
+  const hit = (r) => !word || r[0].includes(word) || r[2].includes(word);
   const gs = Object.entries(groups).map(([g, rs]) => [g, rs, rs.filter((r) => r[4].some(needCheck)).length]).sort((a, b) => b[2] - a[2] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   let html = `<tr><th>番号</th><th data-open="files:要件"><span>機能 / 仕様</span></th>${COLS.map((c) => `<th class="m" data-open="files:${c}"><span>${c}</span></th>`).join('')}</tr>`;
   for (const [g, rs, n] of gs) {

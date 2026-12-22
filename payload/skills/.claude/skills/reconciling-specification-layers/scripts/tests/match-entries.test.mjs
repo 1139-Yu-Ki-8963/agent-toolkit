@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: match-entries.mjs が、今回の記載と前の回の仕様を、文の指紋が同じなら同じ番号、文書の番号が同じで文の重なりが 0.5 以上なら引き継ぎ、決まらない形は同じ仕様かの問い合わせ、残りは新しい記載と消えた仕様に結び付けることを確かめる
+// 目的: match-entries.mjs が、今回の記載と前の回の仕様を、文の指紋が同じなら同じ番号、文書の番号が同じで文の重なりが 0.5 以上なら引き継ぎ、決まらない形は同じ仕様かの問い合わせ、残りは新しい記載と消えた仕様に結び付けることを確かめる。問い合わせの文は、60 字を超える文で後ろだけが違うときに、違いの少し前から出すことも確かめる
 // 引数: なし
 // 読むもの: ../match-entries.mjs
 // 書くもの: なし
@@ -72,6 +72,24 @@ const nos = (xs) => xs.map((x) => x.spec_no ?? x.entry_id);
   assert.equal(q.detail.layer, '基本設計');
   assert.equal(q.detail.prev[0].spec_no, 'BD-0001');
   assert.equal(q.detail.cur[0].doc, 'a.md');
+}
+// 60 字を超える文で後ろだけが違うときは、違いの少し前から出し、前の文と今の文が違って見える。前を省いた文は「...」で始まる
+{
+  const head = '返却日は、貸出日から数えて14日以内の日付を入力する。'.repeat(3);
+  const before = `${head}延滞のときは、窓口で手続きする`;
+  const after = `${head}延滞のときは、Web で手続きする`;
+  const shown = (p, c) => [...inquiryOf('基本設計', FORM.同じ見出し, [prev('BD-0001', p)], [cur(c)]).question.matchAll(/「(.*?)」/g)].map((m) => m[1]);
+  const [a, b] = shown(before, after);
+  assert.notEqual(a, b);
+  assert.ok(a.startsWith('...') && a.includes('延滞のときは、窓口'), a);
+  assert.ok(b.startsWith('...') && b.includes('延滞のときは、Web'), b);
+  // 片方がもう片方の先頭の部分である長い文も、違って見える
+  const [c, d] = shown(head, `${head}ただし休館日を除く`);
+  assert.notEqual(c, d);
+  assert.ok(d.includes('ただし休館日を除く'), d);
+  // 違いが始まる所が前にあるときは、先頭から 60 字
+  const [e] = shown(`窓口${head}`, `Web${head}`);
+  assert.equal(e, `${`窓口${head}`.slice(0, 60)}…`);
 }
 // 同じ入力なら、同じ結果になる
 {

@@ -66,6 +66,10 @@
               "pending_id": {
                 "type": "integer"
               },
+              "工程": {
+                "type": "string",
+                "minLength": 1
+              },
               "上流": {
                 "type": "string",
                 "minLength": 1

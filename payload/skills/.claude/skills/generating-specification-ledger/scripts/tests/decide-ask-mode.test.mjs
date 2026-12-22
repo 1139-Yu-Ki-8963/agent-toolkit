@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: decide-ask-mode.mjs が、pending の行と、承認したときの両端の指紋が今の中身と違う承認(聞き直し)を承認の候補に集め、候補の件数で聞き方(なし、ユーザー確認、番号付きの一覧、組)を決め、前の回がなく候補が 51 件以上のときに「初回で多いか」を「はい」にし、今の回で「今は決めない」と答えた候補を除くことを確かめる
+// 目的: decide-ask-mode.mjs が、pending の行と、承認したときの両端の指紋が今の中身と違う承認(聞き直し)を承認の候補に集め、候補の件数で聞き方(なし、ユーザー確認、番号付きの一覧、組)を決め、前の回がなく候補が 51 件以上のときに「初回で多いか」を「はい」にし、今の回で「今は決めない」と答えた候補を除くことを確かめる。聞き直しの文が違いの少し前から出て工程の名前を持ち、答えが答えた工程だけに反映されることも確かめる
 // 引数: なし
 // 読むもの: ../decide-ask-mode.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { askModeOf, collectCandidates } from '../decide-ask-mode.mjs';
-import { addRun, createLedger, openLedger } from '../ledger-db.mjs';
+import { addRun, createLedger, fingerprint, openLedger } from '../ledger-db.mjs';
 import { runScript } from './pipeline-helper.mjs';
 import { AJV_SKIP } from './ajv-skip.mjs';
 import { addParsedSources, buildMarksScenario, tmpDir } from './ledger-fixture.mjs';
@@ -98,8 +98,41 @@ try {
   assert.match(stale[0].質問の文, /BD-0005 の承認したときの文: 「残っていない」、今の文: 「BD-0005 の今の文」/);
   // 「書かない」の承認で、承認したときの指紋が今と違うもの
   ds.prepare("UPDATE no_downstream SET fp_at_approval = 'ちがう' WHERE no = 'REQ-0003'").run();
-  assert.ok(collectCandidates(ds).some((c) => c.元.表 === 'no_downstream' && c.元.上流 === 'REQ-0003' && /下流に書かない/.test(c.質問の文)));
+  assert.ok(collectCandidates(ds).some((c) => c.元.表 === 'no_downstream' && c.元.上流 === 'REQ-0003' && /「[^」]+に書かない」/.test(c.質問の文)));
+  // 同じ仕様で工程が違う 2 つの「書かない」の聞き直しは、文が違い、答えは答えた工程だけに反映される
+  ds.exec('DELETE FROM no_downstream');
+  for (const layer of ['詳細設計', '結合テスト']) ds.prepare("INSERT INTO no_downstream(no, layer, fp_at_approval) VALUES('BD-0001', ?, 'ちがう')").run(layer);
+  const two = collectCandidates(ds).filter((c) => c.元.表 === 'no_downstream');
+  assert.equal(two.length, 2);
+  assert.notEqual(two[0].質問の文, two[1].質問の文);
+  assert.ok(two[0].質問の文.includes(`「${two[0].元.工程}に書かない」`) && two[1].質問の文.includes(`「${two[1].元.工程}に書かない」`));
+  // 後ろだけが違う長い文の聞き直しは、承認したときの文と今の文が違って見える
+  const head = '返却日は、貸出日から数えて14日以内の日付を入力する。'.repeat(3);
+  const before = `${head}延滞のときは、窓口で手続きする`;
+  const after = `${head}延滞のときは、Web で手続きする`;
+  ds.prepare("INSERT INTO entry_version(spec_no, run_id, doc, line, heading, text, fp) VALUES('BD-0005', 2, 'docs/b.md', 1, '見出し', ?, ?)").run(before, fingerprint(before));
+  ds.prepare("UPDATE req_basic_link SET bd_fp = ? WHERE req = 'REQ-0007'").run(fingerprint(before));
+  ds.prepare("UPDATE basic_design SET text = ?, fp = ? WHERE spec_no = 'BD-0005'").run(after, fingerprint(after));
+  const long = collectCandidates(ds).find((c) => c.元.表 === 'req_basic_link').質問の文;
+  const [, a, b] = /BD-0005 の承認したときの文: 「(.*?)」、今の文: 「(.*?)」/.exec(long);
+  assert.notEqual(a, b);
+  assert.ok(a.startsWith('...') && a.includes('延滞のときは、窓口'), a);
+  assert.ok(b.startsWith('...') && b.includes('延滞のときは、Web'), b);
   ds.close();
+  const wl = path.join(tmp, 'layers');
+  fs.mkdirSync(path.join(wl, '答え'), { recursive: true });
+  const dl = buildMarksScenario(path.join(wl, 'spec.db')).db;
+  dl.exec('DELETE FROM no_downstream');
+  for (const layer of ['詳細設計', '結合テスト']) dl.prepare("INSERT INTO no_downstream(no, layer, fp_at_approval) VALUES('BD-0001', ?, 'ちがう')").run(layer);
+  const cands = collectCandidates(dl).filter((c) => c.元.表 === 'no_downstream').map((c, i) => ({ ...c, 候補の番号: i + 1 }));
+  dl.close();
+  fs.writeFileSync(path.join(wl, '承認の候補の一覧.json'), JSON.stringify({ 候補: cands, 聞き方: 'ユーザー確認', 初回で多いか: 'いいえ' }));
+  for (const c of cands) fs.writeFileSync(path.join(wl, '答え', `候補${c.候補の番号}.txt`), c.元.工程 === '結合テスト' ? '却下する' : '承認する');
+  const applied = runScript('apply-answers.mjs', [wl]);
+  assert.equal(applied.status, 0, applied.stderr);
+  const after2 = openLedger(path.join(wl, 'spec.db'));
+  assert.deepEqual(after2.prepare("SELECT layer FROM no_downstream WHERE no = 'BD-0001'").all().map((x) => x.layer), ['詳細設計']);
+  after2.close();
   assert.equal(runScript('decide-ask-mode.mjs', [path.join(tmp, 'ない')]).status, 1);
   assert.equal(runScript('decide-ask-mode.mjs', []).status, 2);
   console.log('decide-ask-mode.test.mjs: すべて合格');
