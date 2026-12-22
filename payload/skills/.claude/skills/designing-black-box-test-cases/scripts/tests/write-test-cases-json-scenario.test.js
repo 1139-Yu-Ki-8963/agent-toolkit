@@ -52,7 +52,7 @@ for (const stage of ['結合', '総合']) {
     assert.deepEqual(validate(J), []);
     assert.equal('シナリオ' in J, false, 'トップに シナリオ の配列がある');
     assert.equal(J.シナリオのファイル, `シナリオ-${stage}.json`);
-    assert.equal(J.テストケース.length, 12);
+    assert.equal(J.テストケース.length, stage === '総合' ? 5 : 12);
     const ids = new Set(scenarioJson(stage).シナリオ.map((x) => x.ID));
     assert.ok(J.テストケース.every((tc) => ids.has(tc.シナリオ)), 'シナリオの JSON にない ID を持つテストケースがある');
     assert.equal(JSON.stringify(J.節).includes('"シナリオ"'), false, '節に 欄 シナリオ がある');

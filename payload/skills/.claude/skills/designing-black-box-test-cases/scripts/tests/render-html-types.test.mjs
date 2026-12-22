@@ -31,11 +31,11 @@ test('結合: 帯と、欄「テストの種類」の 3 枚のカードと、件
   assert.ok(!/<a[ >]/.test(band), '帯はリンクを持たない');
   assert.equal((html.match(/<button type="button" class="tcard"/g) || []).length, 3);
   assert.ok(html.includes('画面・バックエンド・DB の連携。API の要求と応答、DB の更新結果、エラー処理を、正常系と異常系で'));
-  assert.deepEqual(pressed(html), ['すべて 12', 'インターフェース 5', '画面の業務の流れ 5', 'バッチ・外部 I/F 2']);
+  assert.deepEqual(pressed(html), ['すべて 9', 'インターフェース 4', '画面の業務の流れ 4', 'バッチ・外部 I/F 1']);
   assert.equal(head(html), ',ID,種類,業務,シナリオ,確かめること,実施方法,結果,実施日,実施者,');
   assert.ok(html.includes('自動(E2E)') && html.includes('手動(スタブ)'));
   const t = html.match(/<table[^>]*data-sec="種類ごとの件数"[\s\S]*?<\/table>/)[0];
-  assert.ok(t.includes('<tr><td>インターフェーステスト</td><td class="num">5</td><td class="num">3</td><td class="num">1</td><td class="num">0</td><td class="num">1</td></tr>'));
+  assert.ok(t.includes('<tr><td>インターフェーステスト</td><td class="num">4</td><td class="num">0</td><td class="num">1</td><td class="num">0</td><td class="num">3</td></tr>'));
   assert.ok(html.indexOf('種類ごとの件数') < html.indexOf('業務ごとの件数と結果'), '種類の表は、業務ごとの表の上にある');
   assert.ok(html.includes('<th>テストの種類</th><td>インターフェーステスト</td>') && html.includes('<th>実施方法</th><td>自動(E2E)</td>'));
 });
@@ -44,7 +44,7 @@ test('総合: 4 枚のカードと、列「条件の組み合わせ」「確か�
   const html = make(typed('総合'), 'all');
   assert.ok(bandOf(html).includes('data-stg="all"'));
   assert.equal((html.match(/<button type="button" class="tcard"/g) || []).length, 4);
-  assert.deepEqual(pressed(html), ['すべて 12', '業務シナリオ 4', '業務の連なり 3', '状態の移り変わり 3', '操作をしてよい人 2']);
+  assert.deepEqual(pressed(html), ['すべて 5', '業務シナリオ 2', '業務の連なり 1', '状態の移り変わり 1', '操作をしてよい人 1']);
   assert.equal(head(html), ',ID,種類,業務,シナリオ,条件の組み合わせ,確かめる業務の結果,結果,実施日,実施者,');
   assert.ok(html.includes('(前のシナリオ: SC-001)'));
   // 列「確かめる業務の結果」は、シナリオの JSON の業務の結果を出す。カードの文に、計画書の名前を入れない
@@ -57,7 +57,7 @@ test('総合: シナリオの JSON が同じフォルダにないときは、列
   fs.copyFileSync(typed('総合'), path.join(dir, 'テストケース-総合.json'));
   const html = make(path.join(dir, 'テストケース-総合.json'), 'no-scn');
   assert.equal(head(html), ',ID,種類,業務,シナリオ,確かめること,結果,実施日,実施者,');
-  assert.ok(html.includes('受注登録の画面で登録すると、受注登録 API に受注の内容が渡り、受注が作られる'));
+  assert.ok(html.includes('受注の登録から出荷までの業務の結果が要件どおりになる'));
   assert.ok(!html.includes('出荷され、当月の請求に載る</td>'));
 });
 

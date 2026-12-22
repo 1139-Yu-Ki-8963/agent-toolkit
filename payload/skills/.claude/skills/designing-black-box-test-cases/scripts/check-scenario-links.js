@@ -1,13 +1,69 @@
 #!/usr/bin/env node
-// 目的: 結合か総合のテストケースの JSON で、すべてのテストケースが、元のシナリオの JSON(トップの欄 シナリオのファイル が指すファイル)の中のシナリオの ID(欄「シナリオ」)と、そのシナリオの業務の名前(欄「業務」)を持ち、すべてのシナリオが、テストケースを 1 件以上持つかを確かめる。単体の JSON(シナリオのファイルを持たない)は、シナリオを持たないことだけを確かめる
+// 目的: 結合か総合のテストケースの JSON で、すべてのテストケースが、元のシナリオの JSON(トップの欄 シナリオのファイル が指すファイル)の中のシナリオの ID(欄「シナリオ」)と、そのシナリオの業務の名前(欄「業務」)を持ち、すべてのシナリオが、テストケースを 1 件以上持つかを確かめる。テストケースの件数と中身が、章「テストケースの単位」に合うかも確かめる。単体の JSON(シナリオのファイルを持たない)は、シナリオを持たないことだけを確かめる
 // 引数: <テストケースの JSON のパス>
-// 読むもの: 引数の JSON と、そのトップの欄 シナリオのファイル が指す、同じフォルダのシナリオの JSON と、check-scenarios-json.js
+// 読むもの: 引数の JSON と、そのトップの欄 シナリオのファイル が指す、同じフォルダのシナリオの JSON と、check-scenarios-json.js と、pick-base-route.js
 // 書くもの: なし(外れを標準エラーに 1 行 1 件で出す。問題がなければ標準出力に「問題なし:」で始まる 1 行を出す)
 // 終了コード: 0 は問題なし。1 は外れがあるか、JSON を読めない。2 は引数の誤り
 // export: check(obj, scenarioObj) は、外れの文字列の配列を返す(外れがなければ空の配列)。scenarioObj は、シナリオの JSON を読んだ値(結合と総合のとき)
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const { pickBaseRoute } = require('./pick-base-route.js');
+
+const KINDS = ['きっかけ', '渡すデータ', '連携先の更新'];
+const KIND_RE = /^(?:画面の外:\s*)?(きっかけ|渡すデータ|連携先の更新): /;
+const FAILURE = '失敗の扱い：';
+const expected = (tc) => (Array.isArray(tc['手順']) ? tc['手順'] : []).map((x) => String((x && x['期待結果']) || '')).filter(Boolean);
+
+// テストケースの件数と中身が、references/シナリオからのテストケースの作り方.md の章「テストケースの単位」に合うかを確かめる
+function checkUnits(obj, scenarios) {
+  const errors = [];
+  const cases = obj['テストケース'].filter((tc) => tc && typeof tc === 'object');
+  const rows = (obj['節'] && obj['節']['仮に決めた点']) || [];
+  // 資料に無いことを置いた仮に決めた点は、シナリオの ID と、「」で囲んだ語の両方を持つ
+  const tentative = (id, word) => rows.some((r) => {
+    const text = [r['テストベースのどこが読めなかったか'], r['仮に決めた中身']].join(' ');
+    return new RegExp(id + '(?!\\d)').test(text) && text.includes('「' + word + '」');
+  });
+  const assigned = new Map(pickBaseRoute({ シナリオ: scenarios })['シナリオ'].map((r) => [r.ID, r]));
+  for (const sc of scenarios) {
+    if (!sc) continue;
+    const mine = cases.filter((tc) => tc['シナリオ'] === sc.ID);
+    if (mine.length === 0) continue; // 0 件は check が挙げる
+    const ids = mine.map((tc) => tc.ID).join('、');
+    if (obj['工程'] === '総合') {
+      if (mine.length !== 1) errors.push(`テストケース ${ids}: シナリオ ${sc.ID} のテストケースが ${mine.length} 件。総合は 1 シナリオに 1 件にまとめる`);
+      const texts = mine.flatMap(expected);
+      for (const c of sc['条件'] || []) {
+        if (!texts.some((t) => t.includes(c['値'])) && !tentative(sc.ID, c['名前'])) errors.push(`テストケース ${ids}: 条件「${c['名前']}」の値「${c['値']}」の言葉を持つ期待結果がない。条件の値で変わる値の期待結果を書くか、資料に無いときは ${sc.ID} と「${c['名前']}」を持つ仮に決めた点を置く`);
+      }
+    } else if (sc['区分'] === '内部結合') {
+      const want = assigned.get(sc.ID)['テストする対象'];
+      for (const t of want) {
+        const n = mine.filter((tc) => tc['対象'] === t).length;
+        if (n !== 1) errors.push(`テストケース ${ids}: シナリオ ${sc.ID} の「${t}」を対象にするテストケースが ${n} 件。欄「対象」をこの字にして 1 件にする`);
+      }
+      for (const tc of mine) if (!want.includes(tc['対象'])) errors.push(`テストケース ${tc.ID}: 対象「${tc['対象']}」は、シナリオ ${sc.ID} でテストケースにする段でない。このテストケースを消し、済んでいる段は事前のデータに書く(テストケースにする対象: ${want.join('、')})`);
+    } else if (sc['区分'] === '外部結合') {
+      const normal = mine.filter((tc) => !String(tc['対象']).startsWith(FAILURE));
+      const failure = mine.length - normal.length;
+      if (normal.length !== 1) errors.push(`テストケース ${ids}: シナリオ ${sc.ID} の正常のテストケースが ${normal.length} 件。外部結合は連携 1 本に 1 件にする`);
+      if (failure > 1) errors.push(`テストケース ${ids}: シナリオ ${sc.ID} の失敗の扱いのテストケースが ${failure} 件。1 件にまとめる`);
+      if (failure === 0 && !tentative(sc.ID, '失敗の扱い')) errors.push(`テストケース ${ids}: 失敗の扱いのテストケースがない。対象を「${FAILURE}<流れ>」にした 1 件を作るか、資料に無いときは ${sc.ID} と「失敗の扱い」を持つ仮に決めた点を置く`);
+      const kinds = new Set(normal.flatMap(expected).map((t) => (t.match(KIND_RE) || [])[1]));
+      for (const k of KINDS) if (normal.length && !kinds.has(k) && !tentative(sc.ID, k)) errors.push(`テストケース ${ids}: 「${k}: 」で始まる期待結果がない。期待結果を書くか、資料に無いときは ${sc.ID} と「${k}」を持つ仮に決めた点を置く`);
+    }
+  }
+  const byText = new Map();
+  for (const tc of cases) {
+    const key = [...new Set(expected(tc))].sort().join('\n');
+    if (!key) continue;
+    const other = byText.get(key);
+    if (other && other['シナリオ'] !== tc['シナリオ']) errors.push(`テストケース ${tc.ID}: 期待結果の文が、別のシナリオのテストケース ${other.ID} と全部同じ。そのシナリオで違う値を期待結果に書くか、同じことを確かめるならまとめ方を直す`);
+    else byText.set(key, tc);
+  }
+  return errors;
+}
 
 function check(obj, scenarioObj) {
   const errors = [];
@@ -41,6 +97,7 @@ function check(obj, scenarioObj) {
   }
   if (cases.length > 0) {
     for (const s of scenarios) if (s && !used.has(s.ID)) errors.push(`シナリオ ${s.ID}: 属するテストケースが 0 件`);
+    errors.push(...checkUnits(obj, scenarios));
   }
   return errors;
 }

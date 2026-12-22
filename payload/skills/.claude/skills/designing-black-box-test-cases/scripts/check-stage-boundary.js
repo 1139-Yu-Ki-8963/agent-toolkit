@@ -72,7 +72,7 @@ async function checkBoundary(obj, nameOrStage, opts = {}) {
   for (const tc of cases) {
     const id = idOf(tc), target = S(O(tc)['対象']);
     if (stage === '単体' && target.includes('→')) where(id, '単体のテストケースの対象「' + target + '」が「→」を持つ(移るところの受け渡しは結合で確かめる)');
-    if (stage === '結合' && !target.includes('→')) where(id, '結合のテストケースの対象「' + target + '」が「→」を持たない(1 つの機能の中のことは単体で確かめる)');
+    if (stage === '結合' && !/^(画面|処理|外部|終わりの状態|失敗の扱い)：/.test(target)) where(id, '結合のテストケースの対象「' + target + '」が、段(<種類>：<段の名前>)、流れ、終わりの状態、失敗の扱いのどの形でもない(1 つの機能の中のことは単体で確かめる)');
   }
 
   // 工程ごとの技法と、網羅の業務の流れ
@@ -87,7 +87,7 @@ async function checkBoundary(obj, nameOrStage, opts = {}) {
     }
     if (stage === '結合') {
       for (const r of tech) for (const t of ['境界値分析', '同値分割法']) if (used(r, t)) where('テスト技法の選定「' + cond(r) + '」', t + 'を「使った」にしている(値の範囲と端は単体で確かめる)');
-      if (!tech.some(r => used(r, 'シナリオテスト'))) where('テスト技法の選定', 'シナリオテストを「使った」のテスト条件がない(流れを通すテスト条件を 1 件作る)');
+      if (!tech.some(r => used(r, 'シナリオテスト'))) where('テスト技法の選定', 'シナリオテストを「使った」のテスト条件がない(結合のテスト条件は、テストケースの単位ごとにシナリオテストで作る)');
       const flows = new Set(cov.filter(r => r['種類'] === '移るところ').map(r => (S(r['確かめるべきもの']).match(/\((業務：[^()]*)\)\s*$/) || [])[1]).filter(Boolean));
       const main = kinds.filter(k => k === '業務の流れ(主要業務)').length;
       if (main < Math.max(1, flows.size)) where('網羅', '種類「業務の流れ(主要業務)」の行が ' + main + ' 行で、業務の流れ ' + Math.max(1, flows.size) + ' 本より少ない');

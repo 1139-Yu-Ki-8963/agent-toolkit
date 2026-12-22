@@ -52,10 +52,10 @@ for (const stage of ['結合', '総合']) {
     for (const bad of ['id="scn-', 'data-v="scn"', 'details.scn', 'scnflow', '"scenarios"', 'scn|']) assert.ok(!html.includes(bad), '「' + bad + '」がある');
     noSwitch(html);
     assert.equal(listHead(html), ',ID,業務,シナリオ,確かめること,結果,実施日,実施者,');
-    assert.deepEqual(bizOptions(html), [['', 'すべて'], ['受注', '受注(8)'], ['出荷', '出荷(4)']]);
+    assert.deepEqual(bizOptions(html), [['', 'すべて'], ...(stage === '総合' ? [['受注', '受注(4)'], ['出荷', '出荷(1)']] : [['受注', '受注(8)'], ['出荷', '出荷(4)']])]);
     assert.equal((html.match(/<tbody class="biz-group"/g) || []).length, 2);
-    assert.equal((html.match(/<tr class="tc-row"/g) || []).length, 12);
-    assert.equal((html.match(/<td class="nw c-scn mono">SC-00\d<\/td>/g) || []).length, 12);
+    assert.equal((html.match(/<tr class="tc-row"/g) || []).length, stage === '総合' ? 5 : 12);
+    assert.equal((html.match(/<td class="nw c-scn mono">SC-00\d<\/td>/g) || []).length, stage === '総合' ? 5 : 12);
     assert.deepEqual(options(html).map((o) => o[1]), ['すべて'].concat(scenarioJson(stage).シナリオ.map((s) => s.ID + ' ' + s.名前)));
     assert.equal(options(html)[0][0], '');
     const band = (html.match(/<div class="sec so-card scopebar"[\s\S]*?<\/div>/) || [''])[0];
@@ -63,7 +63,7 @@ for (const stage of ['結合', '総合']) {
     assert.ok(!/<a[ >]/.test(band), '帯は、ほかのファイルへのリンクを持たない: ' + band);
     assert.ok(band.includes('このテストで見ること:'), band);
     const summary = JSON.parse(html.match(/<script id="summary"[^>]*>([\s\S]*?)<\/script>/)[1]);
-    assert.equal(summary.total, 12);
+    assert.equal(summary.total, stage === '総合' ? 5 : 12);
     assert.equal('scenarios' in summary, false);
   });
 }
