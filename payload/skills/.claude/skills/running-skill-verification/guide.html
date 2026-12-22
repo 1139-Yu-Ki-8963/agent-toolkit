@@ -1,6 +1,351 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>スキルの検証の実行の案内</title>
-<style>:root{--fg:#1f1e1d;--sub:#55544f;--line:#e5e2da;--bg:#fff;--side:#faf9f5;--accent:#22548f}*{box-sizing:border-box}html,body{height:100%}body{margin:0;display:flex;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;font-size:14px;color:var(--fg);background:var(--bg)}#toc{flex:0 0 240px;border-right:1px solid var(--line);background:var(--side);padding:16px 12px;overflow:auto}#toc h1{font-size:15px;margin:0 0 4px}#toc p{font-size:12px;color:var(--sub);margin:0 0 12px}#toc button{display:block;width:100%;text-align:left;font:inherit;padding:8px 10px;margin:2px 0;border:0;border-radius:6px;background:transparent;cursor:pointer;color:var(--fg)}#toc button:hover{background:#efede6}#toc button.on{background:#e8f0fb;font-weight:600}main{flex:1;overflow:auto;padding:20px 24px;background:#eef0f3}.sec{display:none;background:#fff;border:1px solid #9aa1ab;border-radius:10px;padding:16px 20px}.sec.on{display:block}.sec>h2{margin:0 0 12px;font-size:18px}h3{font-size:15px;margin:18px 0 6px}ul{padding-left:20px}li{margin:4px 0;line-height:1.6}code{font-family:ui-monospace,Menlo,monospace;font-size:13px}pre{background:var(--side);border-radius:6px;padding:10px;overflow:auto;white-space:pre-wrap}.card{border-top:1px solid var(--line);padding:8px 0;margin:10px 0}.card h3{margin:6px 0}dl{display:grid;grid-template-columns:7em 1fr;gap:4px 12px;margin:6px 0}dt{color:var(--sub)}dd{margin:0}iframe.sample{width:100%;height:520px;border:0;border-radius:6px}#bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}#bar button{font:inherit;font-size:13px;padding:4px 10px;border:1px solid #c9c5bb;border-radius:6px;background:var(--side);cursor:pointer}#bar span{font-size:12px;color:var(--sub)}#wrap{overflow:auto;cursor:grab;border-radius:6px;height:calc(100vh - 120px)}#wrap.drag{cursor:grabbing;user-select:none}#map{padding:24px 24px 40px;display:inline-block;width:max-content}.row{display:flex;align-items:center}.kids{display:flex;flex-direction:column;margin-left:28px}.kids>.row{position:relative;padding:4px 0 4px 20px}.kids>.row:before{content:"";position:absolute;left:0;top:50%;width:20px;border-top:1.5px solid #b8b4aa}.kids>.row:after{content:"";position:absolute;left:0;top:0;bottom:0;border-left:1.5px solid #b8b4aa}.kids>.row:first-child:after{top:50%}.kids>.row:last-child:after{bottom:50%}.kids>.row:only-child:after{display:none}.n{border:1px solid #c9c5bb;border-radius:8px;padding:6px 10px;background:#fff;max-width:380px;line-height:1.45}.n.has{cursor:pointer}.n.has:hover{border-color:#6b6a65}.n .c{display:inline-block;width:16px;color:#8a867c;font-size:12px}.n .s{display:block;font-size:12px;color:var(--sub);margin-top:2px;font-weight:400}.t-skill{background:#1f1e1d;color:#fff;border-color:#1f1e1d;font-weight:600}.t-skill .s,.t-skill .c{color:#d8d5cc}.t-branch{background:#e6f4ea;border-color:#8cc29b;font-weight:600}.t-phase{background:#e8f0fb;border-color:#9fbbe0}.t-file{background:#f4f2ec;font-family:ui-monospace,Menlo,monospace;font-size:13px}.t-none{color:#8a867c;border-style:dashed}.lead{color:var(--sub);line-height:1.7;margin:0 0 12px}.scroll{overflow-x:auto}table.t{border-collapse:collapse;width:100%;margin:6px 0}table.t th,table.t td{border:0;border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;line-height:1.5}table.t th{background:var(--side);font-weight:600;white-space:nowrap}details{margin:8px 0}summary{cursor:pointer;color:var(--accent)}pre.copy{white-space:pre;font-size:12px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}.smp{display:flex;flex-direction:column;gap:6px;text-align:left;font:inherit;padding:12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}.smp:hover{border-color:var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.08)}.smp:disabled{cursor:default;opacity:.6}.smp .kind{align-self:flex-start;font-size:11px;font-weight:600;color:var(--accent);background:#e8f0fb;border-radius:4px;padding:1px 6px}.smp code{word-break:break-all}.smp .meta{font-size:12px;color:var(--sub)}#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:24px;z-index:10}#modal[hidden]{display:none}#modal .box{background:#fff;border-radius:10px;width:min(1100px,100%);height:min(88vh,900px);display:flex;flex-direction:column;overflow:hidden}.mhead{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line)}.mhead button{font:inherit;padding:4px 12px;border:1px solid #c9c5bb;border-radius:6px;background:var(--side);cursor:pointer}#mb{flex:1;overflow:auto}#mb iframe{width:100%;height:100%;border:0}#mb pre{margin:0;border:0;border-radius:0;min-height:100%}@media (max-width:720px){body{flex-direction:column}#toc{flex:none;border-right:0;border-bottom:1px solid var(--line)}main{padding:16px}}</style><style>:root {
+<style>/* DESIGN.md から scripts/build-css.mjs が作ったファイル。手で直さない */
+
+:root {
+  color-scheme: light;
+  --so-font: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif;
+  --so-mono: ui-monospace, Menlo, monospace;
+  --so-accent: #1f4e8c;
+  --so-accent-soft: #e8eef7;
+  --so-on-accent: #ffffff;
+  --so-fg: #1f2328;
+  --so-sub: #5b6470;
+  --so-bg: #eef0f3;
+  --so-surface: #ffffff;
+  --so-line: #9aa1ab;
+  --so-line-row: #e3e6ea;
+  --so-th: #f0f2f5;
+  --so-code: #eef1f5;
+  --so-fix: #b42318;
+  --so-fix-bg: #fdecea;
+  --so-warn: #8a5300;
+  --so-warn-bg: #fff4e0;
+  --so-ok: #166c2f;
+  --so-ok-bg: #e6f4ea;
+  --so-space-2xs: 2px;
+  --so-space-xs: 4px;
+  --so-space-sm: 8px;
+  --so-space-md: 12px;
+  --so-space-lg: 16px;
+  --so-space-xl: 20px;
+  --so-space-2xl: 24px;
+  --so-space-3xl: 32px;
+  --so-radius-sm: 6px;
+  --so-radius-md: 10px;
+  --so-radius-full: 999px;
+  --so-text-h1: 24px;
+  --so-weight-h1: 700;
+  --so-leading-h1: 1.4;
+  --so-text-h2: 19px;
+  --so-weight-h2: 700;
+  --so-leading-h2: 1.4;
+  --so-text-h3: 16px;
+  --so-weight-h3: 600;
+  --so-leading-h3: 1.5;
+  --so-text-body: 15px;
+  --so-weight-body: 400;
+  --so-leading-body: 1.7;
+  --so-text-menu: 14px;
+  --so-weight-menu: 400;
+  --so-leading-menu: 1.7;
+  --so-text-caption: 13px;
+  --so-weight-caption: 400;
+  --so-leading-caption: 1.6;
+  --so-text-code: 13px;
+  --so-weight-code: 400;
+  --so-leading-code: 1.5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --so-accent: #8fb3ec;
+    --so-accent-soft: #26344a;
+    --so-on-accent: #16181c;
+    --so-fg: #e6e8eb;
+    --so-sub: #a2a9b3;
+    --so-bg: #0f1114;
+    --so-surface: #181b20;
+    --so-line: #5a626d;
+    --so-line-row: #2a2f36;
+    --so-th: #20242a;
+    --so-code: #20242a;
+    --so-fix: #ff9a8f;
+    --so-fix-bg: #3d2220;
+    --so-warn: #f2b866;
+    --so-warn-bg: #3b2c12;
+    --so-ok: #7fd49a;
+    --so-ok-bg: #173525;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --so-accent: #8fb3ec;
+  --so-accent-soft: #26344a;
+  --so-on-accent: #16181c;
+  --so-fg: #e6e8eb;
+  --so-sub: #a2a9b3;
+  --so-bg: #0f1114;
+  --so-surface: #181b20;
+  --so-line: #5a626d;
+  --so-line-row: #2a2f36;
+  --so-th: #20242a;
+  --so-code: #20242a;
+  --so-fix: #ff9a8f;
+  --so-fix-bg: #3d2220;
+  --so-warn: #f2b866;
+  --so-warn-bg: #3b2c12;
+  --so-ok: #7fd49a;
+  --so-ok-bg: #173525;
+}
+
+body {
+  margin: 0;
+  font-family: var(--so-font);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.7;
+  color: var(--so-fg);
+  background: var(--so-bg);
+}
+
+h1 {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h2 {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h3 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+a {
+  color: var(--so-accent);
+}
+
+.so-sub {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--so-sub);
+}
+
+.so-card {
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+  border-radius: var(--so-radius-md);
+  padding: 16px 20px;
+}
+
+.so-tag {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 2px 12px;
+  border-radius: var(--so-radius-full);
+}
+
+.so-tag-fix {
+  color: var(--so-fix);
+  background: var(--so-fix-bg);
+}
+
+.so-tag-warn {
+  color: var(--so-warn);
+  background: var(--so-warn-bg);
+}
+
+.so-tag-ok {
+  color: var(--so-ok);
+  background: var(--so-ok-bg);
+}
+
+.so-btn, .so-btn-primary {
+  font: inherit;
+  font-size: 15px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: var(--so-radius-sm);
+  cursor: pointer;
+}
+
+.so-btn {
+  color: var(--so-fg);
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+}
+
+.so-btn-primary {
+  color: var(--so-on-accent);
+  background: var(--so-accent);
+  border: 1px solid var(--so-accent);
+  font-weight: 600;
+}
+
+.so-theme-toggle {
+  position: fixed;
+  top: var(--so-space-md);
+  right: var(--so-space-md);
+  z-index: 10;
+  min-width: 44px;
+  padding: 0;
+}
+
+.so-code {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: nowrap;
+  vertical-align: bottom;
+  font-family: var(--so-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 2px 8px;
+  border-radius: var(--so-radius-sm);
+  background: var(--so-code);
+}
+
+.so-table {
+  border-collapse: collapse;
+  font-size: 14px;
+  border: 0;
+}
+
+.so-table th {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--so-sub);
+  background: var(--so-th);
+  padding: 8px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--so-line-row);
+}
+
+td {
+  background: var(--so-surface);
+}
+
+.so-table td {
+  padding: 8px 12px;
+  border-top: 1px solid var(--so-line-row);
+  background: var(--so-surface);
+}
+
+.so-nav a {
+  display: block;
+  font-size: 14px;
+  padding: 8px 12px;
+  border-radius: var(--so-radius-sm);
+  color: var(--so-fg);
+  text-decoration: none;
+}
+
+.so-nav a:hover, .so-nav a.on {
+  color: var(--so-accent);
+  background: var(--so-accent-soft);
+}
+
+.so-nav a.on {
+  font-weight: 600;
+}
+
+.so-card .so-card:not([data-so-keep]) {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--so-line-row);
+  border-radius: 0;
+  padding: var(--so-space-md) 0 0;
+}
+
+.so-card .so-table {
+  border: 0;
+}
+</style><style>*,*::before,*::after{box-sizing:border-box}
+body{background:var(--so-bg);color:var(--so-fg);overflow-wrap:anywhere}
+.page{max-width:880px;margin:0 auto;padding:calc(var(--so-space-3xl) * 2) var(--so-space-lg) var(--so-space-3xl)}
+.paper{background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-md);padding:var(--so-space-3xl) calc(var(--so-space-3xl) * 2)}
+.head{display:flex;flex-wrap:wrap;gap:var(--so-space-xl);justify-content:space-between;align-items:flex-start;padding-bottom:var(--so-space-2xl)}
+.head-text{flex:1 1 320px;min-width:0}
+.skillname{margin:0;color:var(--so-sub);font-size:var(--so-text-caption)}
+.head h1{font-size:var(--so-text-h1);margin:var(--so-space-sm) 0}
+.purpose{margin:0}
+.marks{display:flex;gap:var(--so-space-sm)}
+.mark{position:relative}
+.mark>button{display:flex;flex-direction:column;align-items:center;gap:var(--so-space-xs);min-width:44px;min-height:44px;padding:var(--so-space-xs);border:0;border-radius:var(--so-radius-sm);background:transparent;color:var(--so-accent);font:inherit;font-size:var(--so-text-caption);font-weight:var(--so-weight-h2);cursor:pointer}
+.mark>button:focus-visible{outline:2px solid var(--so-accent);outline-offset:2px}
+.mark.off>button{color:var(--so-sub)}
+.mark svg{width:66px;height:66px;fill:none;stroke:currentColor;stroke-width:1.5}
+.mark.off svg{stroke:var(--so-line)}
+.mark svg text{fill:currentColor;stroke:none;font-family:var(--so-mono);font-size:9px;font-weight:var(--so-weight-h2);letter-spacing:1px}
+.mark.off svg text{fill:var(--so-sub)}
+.pop{position:absolute;top:100%;left:0;z-index:5;width:300px;max-width:calc(100vw - 2 * var(--so-space-lg));padding:var(--so-space-md) var(--so-space-lg);background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-md);text-align:left}
+.pop[hidden]{display:none}
+.pop h2{margin:0 0 var(--so-space-sm);font-size:var(--so-text-h3)}
+.pop p{margin:0 0 var(--so-space-sm);font-size:var(--so-text-caption)}
+.pop ul{margin:0;padding-left:var(--so-space-xl);color:var(--so-sub);font-size:var(--so-text-caption)}
+.chapter{border-top:1px solid var(--so-line-row);padding:var(--so-space-xl) 0}
+.chapter:last-child{padding-bottom:0}
+.chapter h2{font-size:var(--so-text-h2);margin:0 0 var(--so-space-md)}
+.chapter h3{font-size:var(--so-text-h3);margin:var(--so-space-lg) 0 var(--so-space-sm)}
+.chapter p{margin:var(--so-space-sm) 0}
+.note{color:var(--so-sub);font-size:var(--so-text-caption)}
+.ask{white-space:pre-wrap;margin:var(--so-space-sm) 0;padding:var(--so-space-md) var(--so-space-lg);background:var(--so-th);border-radius:var(--so-radius-sm)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:var(--so-space-md)}
+.cards .so-card{display:flex;flex-direction:column;align-items:flex-start;gap:var(--so-space-sm);min-width:0}
+.cards .so-card p{margin:0}
+.so-tag.kind{color:var(--so-accent);background:var(--so-accent-soft)}
+.fname{font-family:var(--so-mono);font-size:var(--so-text-code)}
+.tbl{width:100%}
+.tbl.so-table td,.tbl.so-table th{vertical-align:top}
+.tbl code,.tree code{font-family:var(--so-mono);font-size:var(--so-text-code)}
+.tree{background:var(--so-th);border-radius:var(--so-radius-sm);padding:var(--so-space-md) var(--so-space-lg);font-size:var(--so-text-caption)}
+.tree ul{list-style:none;margin:0;padding:0}
+.tree li{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,2fr) minmax(0,5fr);gap:var(--so-space-sm);padding:var(--so-space-2xs) 0}
+.phase{display:grid;grid-template-columns:minmax(0,14em) minmax(0,1fr);gap:var(--so-space-lg);border-top:1px solid var(--so-line-row);padding:var(--so-space-md) 0}
+.phase h3{margin:0}
+.chapter .phase h3{margin:0}
+.phase ol{list-style:none;margin:0;padding:0}
+.phase li{display:grid;grid-template-columns:3.5em minmax(0,1fr) auto;gap:var(--so-space-sm)}
+.num{color:var(--so-sub)}
+.confirm{color:var(--so-warn);font-weight:var(--so-weight-h2);font-size:var(--so-text-caption)}
+#modal{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:var(--so-space-lg);background:rgba(0,0,0,.45)}
+#modal[hidden]{display:none}
+#modal .box{display:flex;flex-direction:column;width:min(1100px,100%);height:min(88vh,900px);overflow:hidden;background:var(--so-surface);border-radius:var(--so-radius-md)}
+.mhead{display:flex;justify-content:space-between;align-items:center;gap:var(--so-space-md);padding:var(--so-space-sm) var(--so-space-md);border-bottom:1px solid var(--so-line-row)}
+#mb{flex:1;overflow:auto;min-height:0}
+#mb .sv-toggle button{min-height:44px}
+/* HTML の見本は、窓の見出しの下の残りの高さをすべて枠に使う。 */
+#mb{display:flex;flex-direction:column}
+#mb>.sv-root{flex:1 0 auto;display:flex;flex-direction:column}
+#mb .sv-frame{flex:1 1 0;height:auto;min-height:0}
+#mb>.sv-k-html{flex:1 1 0;min-height:0;border:0;border-radius:0}
+@media (max-width:640px){
+.page{padding-left:var(--so-space-sm);padding-right:var(--so-space-sm)}
+.paper{padding:var(--so-space-xl) var(--so-space-lg)}
+.phase{grid-template-columns:minmax(0,1fr);gap:var(--so-space-sm)}
+.tree li{grid-template-columns:minmax(0,1fr) auto}
+.tree li span:last-child{grid-column:1/-1;color:var(--so-sub)}
+.marks{position:relative}
+.mark{position:static}
+.tbl td:first-child,.tbl th:first-child{width:34%}
+}
+@media (min-width:641px){
+.mark:nth-child(n+2) .pop{left:auto;right:0}
+}
+@media (min-width:641px){
+.scripts td:first-child{white-space:nowrap}
+.scripts th:last-child{white-space:nowrap}
+}
+</style><style>:root {
   --sv-bg: #F3F4F6;
   --sv-surface: #FFFFFF;
   --sv-bar: #F9FAFB;
@@ -89,81 +434,56 @@
 .sv-bubble h2 { border-bottom-color: var(--sv-bubble-line); }
 .sv-bubble hr { border-top-color: var(--sv-bubble-line); }
 .sv-frame { display: block; width: 100%; height: 520px; border: 0; background: #FFFFFF; }
-</style></head><body>
-<nav id="toc"><h1>スキルの検証の実行</h1><p><code>running-skill-verification</code></p><button type="button" data-k="s0" class="on">skill構成のマインドマップ</button><button type="button" data-k="s1">skill出力の見本</button><button type="button" data-k="s2">skillスクリプトの一覧</button><button type="button" data-k="s3">skillを使う前に</button></nav>
-<main>
-<section id="s0" class="sec on"><h2>skill構成のマインドマップ</h2>
-<div id="bar"><button type="button" id="ex">すべて広げる</button><button type="button" id="co">最初に戻す</button><span>枠をクリックで広げる。ドラッグで動かす。</span></div><div id="wrap"><div id="map"></div></div>
+</style><script>/* 明るい表示と暗い表示の切り替えのボタン。skill-output.css の写しと一緒に、出力の HTML の <head> の中に写す。手で直さない */
+(() => {
+  const root = document.documentElement;
+  try { const saved = localStorage.getItem('so-theme'); if (saved === 'light' || saved === 'dark') root.dataset.theme = saved; } catch {}
+  const mq = matchMedia('(prefers-color-scheme: dark)');
+  const now = () => root.dataset.theme || (mq.matches ? 'dark' : 'light');
+  const add = () => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'so-btn so-theme-toggle';
+    btn.setAttribute('aria-label', '明るい表示と暗い表示を切り替える');
+    const show = () => { btn.textContent = now() === 'dark' ? '☀' : '☾'; };
+    btn.addEventListener('click', () => {
+      root.dataset.theme = now() === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('so-theme', root.dataset.theme); } catch {}
+      show();
+    });
+    mq.addEventListener('change', show);
+    show();
+    document.body.appendChild(btn);
+  };
+  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+})();
+</script></head><body>
+<main class="page"><div class="paper">
+<header class="head"><div class="head-text"><p class="skillname">skill名: <span class="so-code">running-skill-verification</span></p><h1>スキルの検証の実行</h1><p class="purpose">作り終えたスキルが、利用者が使うときと同じ呼ばれ方で期待どおりに動くかを、検証計画書のとおりに確かめる。</p></div><div class="marks"><div class="mark off"><button type="button" aria-expanded="false" aria-controls="pop0"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up0" d="M14 50a36 36 0 0 1 72 0" stroke="none"/><path id="dn0" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up0" startOffset="50%">SAFETY</textPath></text><path d="M38 49l8 8 16-17" stroke-width="4"/></svg><span>安全性</span></button><div class="pop" id="pop0" role="region" aria-label="安全性の認定" hidden><h2>安全性の認定</h2><p>まだ確かめていません。</p></div></div><div class="mark off"><button type="button" aria-expanded="false" aria-controls="pop1"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up1" d="M14 50a36 36 0 0 1 72 0" stroke="none"/><path id="dn1" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up1" startOffset="50%">QUALITY</textPath></text><path d="M50 36l4 9 10 1-8 7 2 10-8-5-8 5 2-10-8-7 10-1z" stroke-width="2.5"/></svg><span>品質</span></button><div class="pop" id="pop1" role="region" aria-label="品質の認定" hidden><h2>品質の認定</h2><p>まだ確かめていません。</p></div></div><div class="mark off"><button type="button" aria-expanded="false" aria-controls="pop2"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up2" d="M14 50a36 36 0 0 1 72 0" stroke="none"/><path id="dn2" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up2" startOffset="50%">TESTED</textPath></text><path d="M43 38v24l20-12z" stroke-width="3"/></svg><span>動作確認</span></button><div class="pop" id="pop2" role="region" aria-label="動作確認の認定" hidden><h2>動作確認の認定</h2><p>まだ確かめていません。</p></div></div></div></header>
+<section class="chapter"><h2>1. 依頼の例</h2>
+<div class="ask">この検証計画書で検証を進めて &lt;検証用のフォルダ&gt;/検証計画.md</div>
 </section>
-<section id="s1" class="sec"><h2>skill出力の見本</h2>
-<p class="lead">このスキルが書く最終出力の見本は 2 個ある(テキスト 1、HTML 1)。テストの架空の入力で、このスキルのスクリプトを流して作った。カードを押すと、その見本を開く。</p>
-<div class="grid"><button type="button" class="smp" data-i="0"><span class="kind">テキスト</span><code>回の結果.txt</code><span class="meta">7 行</span></button><button type="button" class="smp" data-i="1"><span class="kind">HTML</span><code>検証の報告.html</code><span class="meta">310 行</span></button></div>
-<div id="modal" hidden><div class="box" role="dialog" aria-modal="true"><div class="mhead"><code id="mt"></code><button type="button" id="mx">閉じる</button></div><div id="mb"></div></div></div>
-<script type="application/json" id="smpdata">[{"rel":"回の結果.txt","html":false,"text":"回の結果\n- 段階: 1(sample-listing)、回 2\n- 範囲: 画面 1 つ\n- 結果: 合格\n- 外れ: なし\n- 手順と違う動き: なし\n- 次にすること: 次の段階を流す\n"},{"rel":"検証の報告.html","html":true,"kind":"html","text":"\u003c!doctype html>\n\u003chtml lang=\"ja\">\u003chead>\u003cmeta charset=\"utf-8\">\u003cmeta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\u003ctitle>検証の報告\u003c/title>\n\u003cstyle>\n/* DESIGN.md から scripts/build-css.mjs が作ったファイル。手で直さない */\n\n:root {\n  color-scheme: light;\n  --so-font: \"Noto Sans JP\", \"Hiragino Sans\", system-ui, sans-serif;\n  --so-mono: ui-monospace, Menlo, monospace;\n  --so-accent: #1f4e8c;\n  --so-accent-soft: #e8eef7;\n  --so-on-accent: #ffffff;\n  --so-fg: #1f2328;\n  --so-sub: #5b6470;\n  --so-bg: #eef0f3;\n  --so-surface: #ffffff;\n  --so-line: #9aa1ab;\n  --so-line-row: #e3e6ea;\n  --so-th: #f0f2f5;\n  --so-code: #eef1f5;\n  --so-fix: #b42318;\n  --so-fix-bg: #fdecea;\n  --so-warn: #8a5300;\n  --so-warn-bg: #fff4e0;\n  --so-ok: #166c2f;\n  --so-ok-bg: #e6f4ea;\n  --so-space-2xs: 2px;\n  --so-space-xs: 4px;\n  --so-space-sm: 8px;\n  --so-space-md: 12px;\n  --so-space-lg: 16px;\n  --so-space-xl: 20px;\n  --so-space-2xl: 24px;\n  --so-space-3xl: 32px;\n  --so-radius-sm: 6px;\n  --so-radius-md: 10px;\n  --so-radius-full: 999px;\n  --so-text-h1: 24px;\n  --so-weight-h1: 700;\n  --so-leading-h1: 1.4;\n  --so-text-h2: 19px;\n  --so-weight-h2: 700;\n  --so-leading-h2: 1.4;\n  --so-text-h3: 16px;\n  --so-weight-h3: 600;\n  --so-leading-h3: 1.5;\n  --so-text-body: 15px;\n  --so-weight-body: 400;\n  --so-leading-body: 1.7;\n  --so-text-menu: 14px;\n  --so-weight-menu: 400;\n  --so-leading-menu: 1.7;\n  --so-text-caption: 13px;\n  --so-weight-caption: 400;\n  --so-leading-caption: 1.6;\n  --so-text-code: 13px;\n  --so-weight-code: 400;\n  --so-leading-code: 1.5;\n}\n\n@media (prefers-color-scheme: dark) {\n  :root:not([data-theme=\"light\"]) {\n    color-scheme: dark;\n    --so-accent: #8fb3ec;\n    --so-accent-soft: #26344a;\n    --so-on-accent: #16181c;\n    --so-fg: #e6e8eb;\n    --so-sub: #a2a9b3;\n    --so-bg: #0f1114;\n    --so-surface: #181b20;\n    --so-line: #5a626d;\n    --so-line-row: #2a2f36;\n    --so-th: #20242a;\n    --so-code: #20242a;\n    --so-fix: #ff9a8f;\n    --so-fix-bg: #3d2220;\n    --so-warn: #f2b866;\n    --so-warn-bg: #3b2c12;\n    --so-ok: #7fd49a;\n    --so-ok-bg: #173525;\n  }\n}\n\n:root[data-theme=\"dark\"] {\n  color-scheme: dark;\n  --so-accent: #8fb3ec;\n  --so-accent-soft: #26344a;\n  --so-on-accent: #16181c;\n  --so-fg: #e6e8eb;\n  --so-sub: #a2a9b3;\n  --so-bg: #0f1114;\n  --so-surface: #181b20;\n  --so-line: #5a626d;\n  --so-line-row: #2a2f36;\n  --so-th: #20242a;\n  --so-code: #20242a;\n  --so-fix: #ff9a8f;\n  --so-fix-bg: #3d2220;\n  --so-warn: #f2b866;\n  --so-warn-bg: #3b2c12;\n  --so-ok: #7fd49a;\n  --so-ok-bg: #173525;\n}\n\nbody {\n  margin: 0;\n  font-family: var(--so-font);\n  font-size: 15px;\n  font-weight: 400;\n  line-height: 1.7;\n  color: var(--so-fg);\n  background: var(--so-bg);\n}\n\nh1 {\n  font-size: 24px;\n  font-weight: 700;\n  line-height: 1.4;\n}\n\nh2 {\n  font-size: 19px;\n  font-weight: 700;\n  line-height: 1.4;\n}\n\nh3 {\n  font-size: 16px;\n  font-weight: 600;\n  line-height: 1.5;\n}\n\na {\n  color: var(--so-accent);\n}\n\n.so-sub {\n  font-size: 13px;\n  line-height: 1.6;\n  color: var(--so-sub);\n}\n\n.so-card {\n  background: var(--so-surface);\n  border: 1px solid var(--so-line);\n  border-radius: var(--so-radius-md);\n  padding: 16px 20px;\n}\n\n.so-tag {\n  display: inline-block;\n  font-size: 13px;\n  font-weight: 600;\n  padding: 2px 12px;\n  border-radius: var(--so-radius-full);\n}\n\n.so-tag-fix {\n  color: var(--so-fix);\n  background: var(--so-fix-bg);\n}\n\n.so-tag-warn {\n  color: var(--so-warn);\n  background: var(--so-warn-bg);\n}\n\n.so-tag-ok {\n  color: var(--so-ok);\n  background: var(--so-ok-bg);\n}\n\n.so-btn, .so-btn-primary {\n  font: inherit;\n  font-size: 15px;\n  min-height: 44px;\n  padding: 0 20px;\n  border-radius: var(--so-radius-sm);\n  cursor: pointer;\n}\n\n.so-btn {\n  color: var(--so-fg);\n  background: var(--so-surface);\n  border: 1px solid var(--so-line);\n}\n\n.so-btn-primary {\n  color: var(--so-on-accent);\n  background: var(--so-accent);\n  border: 1px solid var(--so-accent);\n  font-weight: 600;\n}\n\n.so-theme-toggle {\n  position: fixed;\n  top: var(--so-space-md);\n  right: var(--so-space-md);\n  z-index: 10;\n  min-width: 44px;\n  padding: 0;\n}\n\n.so-code {\n  display: inline-block;\n  max-width: 100%;\n  overflow-x: auto;\n  white-space: nowrap;\n  vertical-align: bottom;\n  font-family: var(--so-mono);\n  font-size: 13px;\n  line-height: 1.5;\n  padding: 2px 8px;\n  border-radius: var(--so-radius-sm);\n  background: var(--so-code);\n}\n\n.so-table {\n  border-collapse: collapse;\n  font-size: 14px;\n  border: 0;\n}\n\n.so-table th {\n  font-size: 13px;\n  font-weight: 600;\n  color: var(--so-sub);\n  background: var(--so-th);\n  padding: 8px 12px;\n  text-align: left;\n  border-bottom: 1px solid var(--so-line-row);\n}\n\ntd {\n  background: var(--so-surface);\n}\n\n.so-table td {\n  padding: 8px 12px;\n  border-top: 1px solid var(--so-line-row);\n  background: var(--so-surface);\n}\n\n.so-nav a {\n  display: block;\n  font-size: 14px;\n  padding: 8px 12px;\n  border-radius: var(--so-radius-sm);\n  color: var(--so-fg);\n  text-decoration: none;\n}\n\n.so-nav a:hover, .so-nav a.on {\n  color: var(--so-accent);\n  background: var(--so-accent-soft);\n}\n\n.so-nav a.on {\n  font-weight: 600;\n}\n\n.so-card .so-card:not([data-so-keep]) {\n  background: transparent;\n  border: 0;\n  border-top: 1px solid var(--so-line-row);\n  border-radius: 0;\n  padding: var(--so-space-md) 0 0;\n}\n\n.so-card .so-table {\n  border: 0;\n}\n\nbody{margin:0;background:var(--so-bg);color:var(--so-fg);font-family:var(--so-font);font-size:var(--so-text-body);line-height:var(--so-leading-body)}\nmain{max-width:960px;margin:0 auto;padding:var(--so-space-2xl) var(--so-space-lg);display:flex;flex-direction:column;gap:var(--so-space-xl)}\nh1{font-size:var(--so-text-h1);font-weight:var(--so-weight-h1);line-height:var(--so-leading-h1)}\nh1,h2{margin:0 0 var(--so-space-sm)}h2{font-size:var(--so-text-h2);font-weight:var(--so-weight-h2);line-height:var(--so-leading-h2)}\nh3{font-size:var(--so-text-h3);font-weight:var(--so-weight-h3);line-height:var(--so-leading-h3)}\n.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;background:var(--so-surface)}\nth,td{border:0;border-bottom:1px solid var(--so-line-row);padding:var(--so-space-sm) var(--so-space-md);text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:var(--so-th)}\n.badge{display:inline-block;padding:0 var(--so-space-sm);border-radius:var(--so-radius-full);white-space:nowrap}\n.ok{background:var(--so-ok-bg);color:var(--so-ok)}.fix{background:var(--so-fix-bg);color:var(--so-fix)}.warn{background:var(--so-warn-bg);color:var(--so-warn)}\npre{background:var(--so-code);padding:var(--so-space-sm);border-radius:var(--so-radius-sm);white-space:pre-wrap;font-family:var(--so-mono);font-size:var(--so-text-code)}\n\u003c/style>\n\u003cscript>\n/* 明るい表示と暗い表示の切り替えのボタン。skill-output.css の写しと一緒に、出力の HTML の \u003chead> の中に写す。手で直さない */\n(() => {\n  const root = document.documentElement;\n  try { const saved = localStorage.getItem('so-theme'); if (saved === 'light' || saved === 'dark') root.dataset.theme = saved; } catch {}\n  const mq = matchMedia('(prefers-color-scheme: dark)');\n  const now = () => root.dataset.theme || (mq.matches ? 'dark' : 'light');\n  const add = () => {\n    const btn = document.createElement('button');\n    btn.type = 'button';\n    btn.className = 'so-btn so-theme-toggle';\n    btn.setAttribute('aria-label', '明るい表示と暗い表示を切り替える');\n    const show = () => { btn.textContent = now() === 'dark' ? '☀' : '☾'; };\n    btn.addEventListener('click', () => {\n      root.dataset.theme = now() === 'dark' ? 'light' : 'dark';\n      try { localStorage.setItem('so-theme', root.dataset.theme); } catch {}\n      show();\n    });\n    mq.addEventListener('change', show);\n    show();\n    document.body.appendChild(btn);\n  };\n  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);\n})();\n\n\u003c/script>\u003c/head>\u003cbody>\u003cmain>\u003csection class=\"so-card\">\u003ch1>検証の報告\u003c/h1>\u003ch2>結論\u003c/h2>\u003cp>\u003cspan class=\"badge ok\">合格\u003c/span> 合格\u003c/p>\u003cp>流した回数: 2。直して流し直した回数: 1\u003c/p>\u003c/section>\u003csection class=\"so-card\">\u003ch2>段階ごとの合否と根拠\u003c/h2>\u003ch3>段階 1(sample-listing) \u003cspan class=\"badge ok\">合格\u003c/span>\u003c/h3>\u003cp>範囲: 画面 1 つ。流した回数: 2\u003c/p>\u003cdiv class=\"scroll\">\u003ctable>\u003cthead>\u003ctr>\u003cth>回\u003c/th>\u003cth>番号\u003c/th>\u003cth>期待値\u003c/th>\u003cth>合否\u003c/th>\u003cth>根拠\u003c/th>\u003c/tr>\u003c/thead>\u003ctbody>\u003ctr>\u003ctd>1(直す前)\u003c/td>\u003ctd>1\u003c/td>\u003ctd>skillが呼ばれた\u003c/td>\u003ctd>\u003cspan class=\"badge ok\">はい\u003c/span>\u003c/td>\u003ctd>会話の記録に呼んだ行がある\u003c/td>\u003c/tr>\u003ctr>\u003ctd>1(直す前)\u003c/td>\u003ctd>2\u003c/td>\u003ctd>一覧が 1 行を持つ\u003c/td>\u003ctd>\u003cspan class=\"badge fix\">いいえ\u003c/span>\u003c/td>\u003ctd>終了コード 1\u003c/td>\u003c/tr>\u003ctr>\u003ctd>2\u003c/td>\u003ctd>1\u003c/td>\u003ctd>skillが呼ばれた\u003c/td>\u003ctd>\u003cspan class=\"badge ok\">はい\u003c/span>\u003c/td>\u003ctd>会話の記録に呼んだ行がある\u003c/td>\u003c/tr>\u003ctr>\u003ctd>2\u003c/td>\u003ctd>2\u003c/td>\u003ctd>一覧が 1 行を持つ\u003c/td>\u003ctd>\u003cspan class=\"badge ok\">はい\u003c/span>\u003c/td>\u003ctd>終了コード 0\u003c/td>\u003c/tr>\u003c/tbody>\u003c/table>\u003c/div>\u003c/section>\u003csection class=\"so-card\">\u003ch2>外れの原因と直した箇所\u003c/h2>\u003ch3>回 1 の外れの直し\u003c/h3>\u003cp>原因: 番号 2 は skill\u003c/p>\u003cp>数え方が実行ごとに変わるため\u003c/p>\u003cdetails>\u003csummary>詳しい記録\u003c/summary>\u003ccode class=\"so-code\">sample-listing/SKILL.md\u003c/code>\u003c/details>\u003cp>前の文\u003c/p>\u003cpre>画面を数える。\u003c/pre>\u003cp>後の文\u003c/p>\u003cpre>画面の一覧のスクリプトを実行する。\u003c/pre>\u003c/section>\u003csection class=\"so-card\">\u003ch2>スキルを作る場所の決まりの直しの案\u003c/h2>\u003cp>なし\u003c/p>\u003c/section>\u003csection class=\"so-card\">\u003ch2>片付けで残ったもの\u003c/h2>\u003cp>なし\u003c/p>\u003c/section>\u003c/main>\u003c/body>\u003c/html>\n"}]</script>
+<section class="chapter"><h2>2. 出力の例</h2>
+<div class="cards"><div class="so-card" data-so-keep><span class="so-tag kind">チャット</span><span class="fname">回の結果.txt</span><button type="button" class="so-btn" data-sample="0">見本を見る</button></div><div class="so-card" data-so-keep><span class="so-tag kind">HTML</span><span class="fname">検証の報告.html</span><p>検証の報告</p><button type="button" class="so-btn" data-sample="1">見本を見る</button></div></div>
 </section>
-<section id="s2" class="sec"><h2>skillスクリプトの一覧</h2>
-<div class="card"><h3><code>scripts/add-answer.mjs</code></h3><dl><dt>何をするか</dt><dd>表にない質問の回答の行と直しの記録を追加した検証計画書の中身を作り、書いたあとに一致を確かめる</dd><dt>使う step</dt><dd>4-4(--verify なし)、4-5(--verify)</dd><dt>読むもの</dt><dd>&lt;一時フォルダのパス&gt;/計画.json と 回.json と 見分けの結果.json、検証計画書</dd><dt>書くもの</dt><dd>&lt;一時フォルダのパス&gt;/書く中身/検証計画書.md と 書く一覧.json。--verify では 計画.json と 回答の一覧.json。検証計画書は書かない</dd></dl></div>
-<div class="card"><h3><code>scripts/apply-fix.mjs</code></h3><dl><dt>何をするか</dt><dd>直しの判定の多数を数えて直したあとの中身を作り、書いたあとに一致を確かめて、直しを状態に記録する</dd><dt>使う step</dt><dd>6-3(--verify なし)、6-4(--verify)</dd><dt>読むもの</dt><dd>&lt;一時フォルダのパス&gt;/直しの結果.json と 直しの判定-&lt;番号&gt;.json と 計画.json と 回.json と 回の状況.json、検証計画書、コピーしたskill</dd><dt>書くもの</dt><dd>&lt;一時フォルダのパス&gt;/書く中身/ と 書く一覧.json と 回の状況.json。--verify では &lt;検証用のフォルダ&gt;/状態.json と &lt;一時フォルダのパス&gt;/計画.json</dd></dl></div>
-<div class="card"><h3><code>scripts/check-final-outputs.mjs</code></h3><dl><dt>何をするか</dt><dd>SKILL.md の最終出力の表の、出力の種類が「ファイル」と「フォルダ」の行を、作業フォルダの中身と比べる。</dd><dt>使う step</dt><dd>8-1</dd><dt>読むもの</dt><dd>&lt;SKILL.md のパス&gt;、&lt;作業フォルダ&gt; の下の、見分け方のパスのフォルダの中身</dd><dt>書くもの</dt><dd>なし(合わない行を標準エラーに出す)</dd></dl></div>
-<div class="card"><h3><code>scripts/check-fix.mjs</code></h3><dl><dt>何をするか</dt><dd>外れの原因と直しの案の形を確かめ、直しを写しに当てて前の回の出力で確かめ、直しの判定者への指示文を作る</dd><dt>使う step</dt><dd>6-1</dd><dt>読むもの</dt><dd>&lt;一時フォルダのパス&gt;/直しの結果.json と 外れの一覧.json と 直す先の一覧.json と 計画.json と 回.json と 回の状況.json、検証計画書、コピーしたskill、回のフォルダ、references/直しの判定者への指示.md</dd><dt>書くもの</dt><dd>&lt;一時フォルダのパス&gt;/確かめ/、直しの判定者への指示文.md、回の状況.json、直せないときは &lt;検証用のフォルダ&gt;/状態.json</dd></dl></div>
-<div class="card"><h3><code>scripts/check-stop.mjs</code></h3><dl><dt>何をするか</dt><dd>止まった文の見分けの結果を確かめ、次の step と、流す担当に送る回答を決める</dd><dt>使う step</dt><dd>4-3</dd><dt>読むもの</dt><dd>&lt;一時フォルダのパス&gt;/見分けの結果.json と 計画.json と 回.json、検証計画書</dd><dt>書くもの</dt><dd>&lt;一時フォルダのパス&gt;/次の回答.md と 回の状況.json</dd></dl></div>
-<div class="card"><h3><code>scripts/cleanup.mjs</code></h3><dl><dt>何をするか</dt><dd>直したコピーを検証用のフォルダに写してから、コピーしたskillを題材から消し、題材を戻して控えと突き合わせ、消せなかったコピーを検証の報告に書いて表示する</dd><dt>使う step</dt><dd>7-4</dd><dt>読むもの</dt><dd>&lt;一時フォルダのパス&gt;/計画.json、コピーしたskill、控えの一覧、題材、&lt;検証用のフォルダ&gt;/状態.json、assets/ の報告の型と skill-output.css</dd><dt>書くもの</dt><dd>&lt;検証用のフォルダ&gt;/直したコピー/ と 状態.json と 検証の報告.html。コピーしたskillのフォルダを消し、戻すコマンドで題材を戻す。標準出力に、消せなかったコピーがあるときだけ、表示の行を出す</dd></dl></div>
-<div class="card"><h3><code>scripts/collect-run.mjs</code></h3><dl><dt>何をするか</dt><dd>流した回の会話の記録と、skillが書いたファイルを検証用のフォルダの回のフォルダに写し、機械の条件を採点して、判定者への指示文を作る</dd><dt>使う step</dt><dd>5-1</dd><dt>読むもの</dt><dd>&lt;一時フォルダのパス&gt;/計画.json と 回.json と 回の状況.json と 回の開始の一覧.json、流す担当の会話の記録、題材、references/判定者への指示.md</dd><dt>書くもの</dt><dd>&lt;検証用のフォルダ&gt;/runs/&lt;回の番号&gt;/(会話の記録.jsonl、出力/、機械の採点.json ほか)、&lt;一時フォルダのパス&gt;/判定者への指示文.md と 回の状況.json</dd></dl></div>
-<div class="card"><h3><code>scripts/count-judges.mjs</code></h3><dl><dt>何をするか</dt><dd>判定者の返り値を読み、条件ごとの多数の判定を数える</dd><dt>使う step</dt><dd>5-3</dd><dt>読むもの</dt><dd>&lt;一時フォルダのパス&gt;/判定-&lt;番号&gt;.json と 回.json と 計画.json、回のフォルダの根拠のファイル</dd><dt>書くもの</dt><dd>&lt;一時フォルダのパス&gt;/判定の結果.json</dd></dl></div>
-<div class="card"><h3><code>scripts/edit-plan.mjs</code></h3><dl><dt>何をするか</dt><dd>検証計画書の回答の表と直しの記録の表に、行を追加する部品</dd><dt>使う step</dt><dd>なし(ほかのスクリプトが読む)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>なし</dd></dl></div>
-<div class="card"><h3><code>scripts/fix.mjs</code></h3><dl><dt>何をするか</dt><dd>直しの案を読み、直したあとの中身を作り、写しと前の回の出力で確かめる部品</dd><dt>使う step</dt><dd>なし(ほかのスクリプトが読む)</dd><dt>読むもの</dt><dd>呼んだスクリプトが渡すパスのファイル</dd><dt>書くもの</dt><dd>&lt;一時フォルダのパス&gt;/確かめ/</dd></dl></div>
-<div class="card"><h3><code>scripts/inspect-stop.mjs</code></h3><dl><dt>何をするか</dt><dd>流す担当の会話の記録を読み、文で止まったか、選択肢の質問で止まったかを調べる</dd><dt>使う step</dt><dd>4-2</dd><dt>読むもの</dt><dd>流す担当の会話の記録(環境変数 CLAUDE_CODE_SESSION_ID のセッションの subagents/agent-&lt;ID&gt;.jsonl)</dd><dt>書くもの</dt><dd>&lt;一時フォルダのパス&gt;/止まった文.md、選択肢の質問のときは 回の状況.json と &lt;検証用のフォルダ&gt;/状態.json の残った流す担当</dd></dl></div>
-<div class="card"><h3><code>scripts/make-prompt.mjs</code></h3><dl><dt>何をするか</dt><dd>合格したskillのコピーと元の差分を作るか、直しのプロンプトの理由の結果を確かめる</dd><dt>使う step</dt><dd>7-1(--diff)、7-2(--diff なし)</dd><dt>読むもの</dt><dd>&lt;一時フォルダのパス&gt;/計画.json と プロンプトの結果.json、&lt;検証用のフォルダ&gt;/状態.json、コピーしたskillと元のskill</dd><dt>書くもの</dt><dd>&lt;一時フォルダのパス&gt;/差分.json と プロンプトの試行.json</dd></dl></div>
-<div class="card"><h3><code>scripts/make-report.mjs</code></h3><dl><dt>何をするか</dt><dd>検証の報告の HTML を書き、元のスキルを直すプロンプトを標準出力に出す</dd><dt>使う step</dt><dd>7-3</dd><dt>読むもの</dt><dd>&lt;一時フォルダのパス&gt;/計画.json と プロンプトの結果.json、&lt;検証用のフォルダ&gt;/状態.json、コピーしたskillと元のskill、assets/skill-output.css と 検証の報告の型.html</dd><dt>書くもの</dt><dd>&lt;検証用のフォルダ&gt;/検証の報告.html</dd></dl></div>
-<div class="card"><h3><code>scripts/make-sample.mjs</code></h3><dl><dt>何をするか</dt><dd>架空の回の記録から、検証の報告の HTML の見本と、回の結果の表示の見本を書く</dd><dt>使う step</dt><dd>なし(見本を作るコマンド)</dd><dt>読むもの</dt><dd>assets/skill-output.css</dd><dt>書くもの</dt><dd>&lt;見本のフォルダ&gt;/検証の報告.html と 回の結果.txt</dd></dl></div>
-<div class="card"><h3><code>scripts/next-run.mjs</code></h3><dl><dt>何をするか</dt><dd>次に流す回(段階、skill、範囲、回の番号)を、検証用のフォルダの状態から決める</dd><dt>使う step</dt><dd>3-1</dd><dt>読むもの</dt><dd>&lt;一時フォルダのパス&gt;/計画.json、&lt;検証用のフォルダ&gt;/状態.json と runs/</dd><dt>書くもの</dt><dd>&lt;一時フォルダのパス&gt;/回.json、止める条件に当たったときは &lt;検証用のフォルダ&gt;/状態.json の止めた理由</dd></dl></div>
-<div class="card"><h3><code>scripts/plan.mjs</code></h3><dl><dt>何をするか</dt><dd>検証計画書を読む部品と、ほかのスクリプトが共通で使う部品(パスの確かめ、控えとの比べ、コマンドの実行、状態のファイル、段階の合否)を持つ</dd><dt>使う step</dt><dd>なし(ほかのスクリプトが読む)</dd><dt>読むもの</dt><dd>呼んだスクリプトが渡すパスのファイルとフォルダ</dd><dt>書くもの</dt><dd>呼んだスクリプトが渡すパスのファイルとフォルダ</dd></dl></div>
-<div class="card"><h3><code>scripts/prepare-run.mjs</code></h3><dl><dt>何をするか</dt><dd>題材を戻して控えと突き合わせ、外の状態を調べ、流す前に置くコマンドを実行して、流す担当への最初のメッセージを作る</dd><dt>使う step</dt><dd>3-2</dd><dt>読むもの</dt><dd>&lt;一時フォルダのパス&gt;/計画.json と 回.json、題材、控えの一覧</dd><dt>書くもの</dt><dd>題材(計画書のコマンドが書く)、&lt;一時フォルダのパス&gt;/最初のメッセージ.md と 回答の一覧.json と 回の開始の一覧.json と 回の状況.json、&lt;検証用のフォルダ&gt;/runs/&lt;回の番号&gt;/ と 状態.json</dd></dl></div>
-<div class="card"><h3><code>scripts/prompt.mjs</code></h3><dl><dt>何をするか</dt><dd>コピーしたskillと元のskillの差分と、直しのプロンプトの確かめと表示を持つ部品</dd><dt>使う step</dt><dd>なし(ほかのスクリプトが読む)</dd><dt>読むもの</dt><dd>呼んだスクリプトが渡すパスのファイル</dd><dt>書くもの</dt><dd>なし</dd></dl></div>
-<div class="card"><h3><code>scripts/read-plan.mjs</code></h3><dl><dt>何をするか</dt><dd>検証計画書を読み、流す前の前提(作業フォルダ、コピーしたskill、元のskill、題材と控えの一致)を確かめて、計画の内容を一時フォルダに書く</dd><dt>使う step</dt><dd>2-3</dd><dt>読むもの</dt><dd>検証計画書、題材のファイル、控えの一覧、コピーしたskillと元のskillのフォルダ</dd><dt>書くもの</dt><dd>&lt;一時フォルダのパス&gt;/計画.json、片付けまで終えた &lt;検証用のフォルダ&gt;/状態.json の名前の変更</dd></dl></div>
-<div class="card"><h3><code>scripts/read-request.mjs</code></h3><dl><dt>何をするか</dt><dd>依頼の文面から検証計画書のパスを 1 つ読み取り、開始の宣言に要る検証用のフォルダと題材を検証計画書から読む</dd><dt>使う step</dt><dd>2-1</dd><dt>読むもの</dt><dd>依頼の文面が指す検証計画書</dd><dt>書くもの</dt><dd>なし</dd></dl></div>
-<div class="card"><h3><code>scripts/report.mjs</code></h3><dl><dt>何をするか</dt><dd>検証の報告の HTML を組み立て、assets/ の型を埋める部品</dd><dt>使う step</dt><dd>なし(ほかのスクリプトが読む)</dd><dt>読むもの</dt><dd>assets/検証の報告の型.html と 採点の型.md(呼んだスクリプトが指す型)、assets/skill-output.css と skill-output-theme.js</dd><dt>書くもの</dt><dd>なし</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/add-answer.test.mjs</code></h3><dl><dt>何をするか</dt><dd>add-answer.mjs の終了コードと書く中身を確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/apply-fix.test.mjs</code></h3><dl><dt>何をするか</dt><dd>apply-fix.mjs の終了コードと書く中身を確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/check-final-outputs.test.mjs</code></h3><dl><dt>何をするか</dt><dd>check-final-outputs.mjs の終了コードが、合う場合に 0、合わない場合に 1、引数の誤りで 2 になるかを確かめる。</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/check-fix.test.mjs</code></h3><dl><dt>何をするか</dt><dd>check-fix.mjs の終了コードと書く中身を確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/check-stop.test.mjs</code></h3><dl><dt>何をするか</dt><dd>check-stop.mjs の終了コードと書く中身を確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/cleanup.test.mjs</code></h3><dl><dt>何をするか</dt><dd>cleanup.mjs の終了コードと書く中身を確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/collect-run.test.mjs</code></h3><dl><dt>何をするか</dt><dd>collect-run.mjs の終了コードと書く中身を確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/count-judges.test.mjs</code></h3><dl><dt>何をするか</dt><dd>count-judges.mjs の終了コードと書く中身を確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/edit-plan.test.mjs</code></h3><dl><dt>何をするか</dt><dd>edit-plan.mjs の終了コードと書く中身を確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/fix.test.mjs</code></h3><dl><dt>何をするか</dt><dd>fix.mjs の終了コードと書く中身を確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/fixture.mjs</code></h3><dl><dt>何をするか</dt><dd>テストが使う架空の題材、skill、検証計画書、流す担当の会話の記録を一時フォルダに作る部品</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(テストの終わりに消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/inspect-stop.test.mjs</code></h3><dl><dt>何をするか</dt><dd>inspect-stop.mjs の終了コードと書く中身を確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/make-prompt.test.mjs</code></h3><dl><dt>何をするか</dt><dd>make-prompt.mjs の終了コードと書く中身を確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/make-report.test.mjs</code></h3><dl><dt>何をするか</dt><dd>make-report.mjs の終了コードと書く中身を確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>../../assets/skill-output-theme.js</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/make-sample.test.mjs</code></h3><dl><dt>何をするか</dt><dd>make-sample.mjs の終了コードと書く中身を確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/next-run.test.mjs</code></h3><dl><dt>何をするか</dt><dd>next-run.mjs の終了コードと書く中身を確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/plan.test.mjs</code></h3><dl><dt>何をするか</dt><dd>plan.mjs の終了コードと書く中身を確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/prepare-run.test.mjs</code></h3><dl><dt>何をするか</dt><dd>prepare-run.mjs の終了コードと書く中身を確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/prompt.test.mjs</code></h3><dl><dt>何をするか</dt><dd>prompt.mjs の終了コードと書く中身を確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/read-plan.test.mjs</code></h3><dl><dt>何をするか</dt><dd>read-plan.mjs の終了コードと書く中身を確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/read-request.test.mjs</code></h3><dl><dt>何をするか</dt><dd>read-request.mjs の終了コードと書く中身を確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/report.test.mjs</code></h3><dl><dt>何をするか</dt><dd>report.mjs の終了コードと書く中身を確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/write-score.test.mjs</code></h3><dl><dt>何をするか</dt><dd>write-score.mjs の終了コードと書く中身を確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/write-score.mjs</code></h3><dl><dt>何をするか</dt><dd>回の合否を決め、採点の記録と状態を書き、回の結果の表示を標準出力に出す</dd><dt>使う step</dt><dd>5-5</dd><dt>読むもの</dt><dd>&lt;一時フォルダのパス&gt;/計画.json と 回.json と 回の状況.json と 判定の結果.json、assets/採点の型.md、回のフォルダの 機械の採点.json、&lt;検証用のフォルダ&gt;/状態.json</dd><dt>書くもの</dt><dd>&lt;検証用のフォルダ&gt;/runs/&lt;回の番号&gt;/採点.md、&lt;検証用のフォルダ&gt;/状態.json、&lt;一時フォルダのパス&gt;/外れの一覧.json と 直す先の一覧.json</dd></dl></div>
+<section class="chapter"><h2>3. 事前に必要なもの</h2>
+<table class="so-table tbl"><tbody><tr><td>検証計画書のパス</td><td>依頼の文に書く</td></tr></tbody></table>
 </section>
-<section id="s3" class="sec"><h2>skillを使う前に</h2>
-<p class="lead">このスキルの目的: 作り終えたスキルが、利用者が使うときと同じ呼ばれ方で期待どおりに動くかを、検証計画書のとおりに確かめる。<br>この章は、このスキルを初めて動かす前に、使う人がすることを 4 つにまとめる。上から順に確かめれば、動かしている途中で止まらずに済む。</p>
-<h3>1. 入れるもの</h3>
-<p>スキルのコマンドは、次のツールで動く。ないときは、スキルが最初に入れるかを聞いて止まる。</p>
-<div class="scroll"><table class="t"><tr><th>ツール</th><th>区分</th><th>版</th></tr><tr><td>node</td><td>その場面に必ずある</td><td>―</td></tr></table></div>
-<h3>2. 許すもの</h3>
-<p>Claude Code の権限の設定(settings.json の permissions.allow)に、次の 2 行を追加する。追加すると、スキルがコマンドを実行するたびに許可を聞かない。</p><details><summary>追加する 2 行を開く</summary><pre class="copy">"Bash(node -e \"require('fs').rmSync(process.argv[1],{recursive:true,force:true})\":*)",
-"Bash(node \"&lt;SKILL.md があるフォルダ&gt;/scripts/check-final-outputs.mjs\" \"&lt;SKILL.md があるフォルダ&gt;/SKILL.md\":*)"</pre><ul><li>&lt;SKILL.md があるフォルダ&gt; は、このスキルの SKILL.md があるフォルダの絶対パスに置き換える。</li></ul></details>
-<h3>3. スキルが触るファイル</h3>
-<p>動かす前に、スキルが書くファイルと消すファイルを知っておくための表。大事なファイルが入っていれば、先に写しを取る。</p>
-<div class="scroll"><table class="t"><tr><th>扱い</th><th>名前</th><th>場所</th></tr><tr><td>書く</td><td>検証用のフォルダ</td><td><code>&lt;検証用のフォルダ&gt;/</code></td></tr><tr><td>書く</td><td>検証の報告</td><td><code>&lt;検証用のフォルダ&gt;/検証の報告.html</code></td></tr><tr><td>書く</td><td>検証の状態</td><td><code>&lt;検証用のフォルダ&gt;/状態.json</code></td></tr><tr><td>書く</td><td>回の記録</td><td><code>&lt;検証用のフォルダ&gt;/runs/</code></td></tr><tr><td>書く</td><td>直したコピー</td><td><code>&lt;検証用のフォルダ&gt;/直したコピー/</code></td></tr><tr><td>書く</td><td>検証計画書</td><td><code>&lt;検証計画書のパス&gt;</code></td></tr><tr><td>書く</td><td>コピーしたskill</td><td><code>&lt;題材&gt;/.claude/skills/*/</code></td></tr><tr><td>書く</td><td>題材</td><td><code>&lt;題材&gt;/</code></td></tr><tr><td>書いて消す</td><td>一時フォルダ</td><td><code>&lt;OS の一時フォルダ&gt;/running-skill-verification-&lt;乱数&gt;/</code></td></tr><tr><td>書いて消す</td><td>計画の内容</td><td><code>&lt;一時フォルダのパス&gt;/計画.json</code></td></tr><tr><td>書いて消す</td><td>流す回</td><td><code>&lt;一時フォルダのパス&gt;/回.json</code></td></tr><tr><td>書いて消す</td><td>最初のメッセージと回の状況</td><td><code>&lt;一時フォルダのパス&gt;/最初のメッセージ.md、回答の一覧.json、回の開始の一覧.json、回の状況.json</code></td></tr><tr><td>書いて消す</td><td>止まった文と回答</td><td><code>&lt;一時フォルダのパス&gt;/止まった文.md、次の回答.md</code></td></tr><tr><td>書いて消す</td><td>見分けの結果</td><td><code>&lt;一時フォルダのパス&gt;/見分けの結果.json</code></td></tr><tr><td>書いて消す</td><td>判定の材料</td><td><code>&lt;一時フォルダのパス&gt;/判定者への指示文.md、判定-&lt;番号&gt;.json、判定の結果.json</code></td></tr><tr><td>書いて消す</td><td>直しの材料</td><td><code>&lt;一時フォルダのパス&gt;/外れの一覧.json、直す先の一覧.json</code></td></tr><tr><td>書いて消す</td><td>直しの結果</td><td><code>&lt;一時フォルダのパス&gt;/直しの結果.json</code></td></tr><tr><td>書いて消す</td><td>直しの確かめと判定</td><td><code>&lt;一時フォルダのパス&gt;/確かめ/、直しの判定者への指示文.md、直しの判定-&lt;番号&gt;.json</code></td></tr><tr><td>書いて消す</td><td>書く中身</td><td><code>&lt;一時フォルダのパス&gt;/書く中身/、書く一覧.json</code></td></tr><tr><td>書いて消す</td><td>差分</td><td><code>&lt;一時フォルダのパス&gt;/差分.json</code></td></tr><tr><td>書いて消す</td><td>プロンプトの結果</td><td><code>&lt;一時フォルダのパス&gt;/プロンプトの結果.json、プロンプトの試行.json</code></td></tr></table></div>
-<p>この表にないファイルとフォルダは、スキルは触らない。</p>
-<h3>4. 止まる所</h3>
+<section class="chapter"><h2>4. 実行中に確認されること(最大 0 回)</h2>
 <p>なし</p>
 </section>
-</main>
+<section class="chapter"><h2>5. 読み書きする場所</h2>
+<h3>実行後に残るファイル</h3><table class="so-table tbl"><thead><tr><th>いつ</th><th>名前</th><th>場所</th></tr></thead><tbody><tr><td>毎回</td><td>検証用のフォルダ</td><td><code>&lt;検証用のフォルダ&gt;/</code></td></tr><tr><td>毎回</td><td>検証の報告</td><td><code>&lt;検証用のフォルダ&gt;/検証の報告.html</code></td></tr><tr><td>毎回</td><td>検証の状態</td><td><code>&lt;検証用のフォルダ&gt;/状態.json</code></td></tr><tr><td>毎回</td><td>回の記録</td><td><code>&lt;検証用のフォルダ&gt;/runs/</code></td></tr><tr><td>毎回</td><td>直したコピー</td><td><code>&lt;検証用のフォルダ&gt;/直したコピー/</code></td></tr><tr><td>毎回</td><td>検証計画書</td><td><code>&lt;検証計画書のパス&gt;</code></td></tr><tr><td>毎回</td><td>コピーしたskill</td><td><code>&lt;題材&gt;/.claude/skills/*/</code></td></tr><tr><td>毎回</td><td>題材</td><td><code>&lt;題材&gt;/</code></td></tr></tbody></table><p class="note">作業用のファイルは、終わる前にスキルが消します。</p>
+</section>
+<section class="chapter"><h2>6. 処理の流れ</h2>
+<p class="note">8 つの段階、27 個の手順で動きます。印のある手順で、使う人の答えを待ちます。</p><div class="phase"><h3>1. 全スキル共通の決まりの読み込み</h3><ol><li><span class="num">1-1</span><span>全スキル共通の決まりを読む</span><span></span></li></ol></div><div class="phase"><h3>2. 入力の確定</h3><ol><li><span class="num">2-1</span><span>依頼を読み取る</span><span></span></li><li><span class="num">2-2</span><span>一時フォルダを作る</span><span></span></li><li><span class="num">2-3</span><span>検証計画書を読んで前提を確かめる</span><span></span></li></ol></div><div class="phase"><h3>3. 流す回の準備</h3><ol><li><span class="num">3-1</span><span>次に流す回を決める</span><span></span></li><li><span class="num">3-2</span><span>題材を戻して回を準備する</span><span></span></li></ol></div><div class="phase"><h3>4. 流し</h3><ol><li><span class="num">4-1</span><span>流す担当に段階を流させる</span><span></span></li><li><span class="num">4-2</span><span>流しの止まり方を調べる</span><span></span></li><li><span class="num">4-3</span><span>止まった文を見分ける</span><span></span></li><li><span class="num">4-4</span><span>検証計画書に回答の行を追加する</span><span></span></li><li><span class="num">4-5</span><span>書いた検証計画書を確かめる</span><span></span></li><li><span class="num">4-6</span><span>同じ流す担当に回答を送る</span><span></span></li></ol></div><div class="phase"><h3>5. 採点</h3><ol><li><span class="num">5-1</span><span>記録と出力を写して機械の条件を採点する</span><span></span></li><li><span class="num">5-2</span><span>判定者 2 人に判定させる</span><span></span></li><li><span class="num">5-3</span><span>判定の多数を数える</span><span></span></li><li><span class="num">5-4</span><span>判定者を 1 人追加する</span><span></span></li><li><span class="num">5-5</span><span>回ごとの結果をチャットに表示する</span><span></span></li></ol></div><div class="phase"><h3>6. 外れの直し</h3><ol><li><span class="num">6-1</span><span>外れの原因を決めて直しの案を作る</span><span></span></li><li><span class="num">6-2</span><span>直しを検証の規約と突き合わせて判定させる</span><span></span></li><li><span class="num">6-3</span><span>直しを当てる</span><span></span></li><li><span class="num">6-4</span><span>書いた直しを確かめる</span><span></span></li></ol></div><div class="phase"><h3>7. 報告と片付け</h3><ol><li><span class="num">7-1</span><span>コピーしたskillと元のskillの差分を作る</span><span></span></li><li><span class="num">7-2</span><span>直しのプロンプトの理由の文を作る</span><span></span></li><li><span class="num">7-3</span><span>元のスキルを直すプロンプトをチャットに表示する</span><span></span></li><li><span class="num">7-4</span><span>片付けで残ったものをチャットに表示する</span><span></span></li><li><span class="num">7-5</span><span>中間成果物を消す</span><span></span></li></ol></div><div class="phase"><h3>8. 最終出力の確認とユーザーへの完了の報告</h3><ol><li><span class="num">8-1</span><span>最終出力を確かめて完了を報告する</span><span></span></li></ol></div>
+</section>
+<section class="chapter"><h2>7. スクリプトの一覧</h2>
+<table class="so-table tbl scripts"><thead><tr><th>スクリプト</th><th>役割</th><th>使う手順</th></tr></thead><tbody><tr><td><code>add-answer.mjs</code></td><td>表にない質問の回答の行と直しの記録を追加した検証計画書の中身を作り、書いたあとに一致を確かめる</td><td>4-4、4-5</td></tr><tr><td><code>apply-fix.mjs</code></td><td>直しの判定の多数を数えて直したあとの中身を作り、書いたあとに一致を確かめて、直しを状態に記録する</td><td>6-3、6-4</td></tr><tr><td><code>check-final-outputs.mjs</code></td><td>SKILL.md の最終出力の表の、出力の種類が「ファイル」と「フォルダ」の行を、作業フォルダの中身と比べる。</td><td>8-1</td></tr><tr><td><code>check-fix.mjs</code></td><td>外れの原因と直しの案の形を確かめ、直しを写しに当てて前の回の出力で確かめ、直しの判定者への指示文を作る</td><td>6-1</td></tr><tr><td><code>check-stop.mjs</code></td><td>止まった文の見分けの結果を確かめ、次の step と、流す担当に送る回答を決める</td><td>4-3</td></tr><tr><td><code>cleanup.mjs</code></td><td>直したコピーを検証用のフォルダに写してから、コピーしたskillを題材から消し、題材を戻して控えと突き合わせ、消せなかったコピーを検証の報告に書いて表示する</td><td>7-4</td></tr><tr><td><code>collect-run.mjs</code></td><td>流した回の会話の記録と、skillが書いたファイルを検証用のフォルダの回のフォルダに写し、機械の条件を採点して、判定者への指示文を作る</td><td>5-1</td></tr><tr><td><code>count-judges.mjs</code></td><td>判定者の返り値を読み、条件ごとの多数の判定を数える</td><td>5-3</td></tr><tr><td><code>inspect-stop.mjs</code></td><td>流す担当の会話の記録を読み、文で止まったか、選択肢の質問で止まったかを調べる</td><td>4-2</td></tr><tr><td><code>make-prompt.mjs</code></td><td>合格したskillのコピーと元の差分を作るか、直しのプロンプトの理由の結果を確かめる</td><td>7-1、7-2</td></tr><tr><td><code>make-report.mjs</code></td><td>検証の報告の HTML を書き、元のスキルを直すプロンプトを標準出力に出す</td><td>7-3</td></tr><tr><td><code>next-run.mjs</code></td><td>次に流す回(段階、skill、範囲、回の番号)を、検証用のフォルダの状態から決める</td><td>3-1</td></tr><tr><td><code>prepare-run.mjs</code></td><td>題材を戻して控えと突き合わせ、外の状態を調べ、流す前に置くコマンドを実行して、流す担当への最初のメッセージを作る</td><td>3-2</td></tr><tr><td><code>read-plan.mjs</code></td><td>検証計画書を読み、流す前の前提(作業フォルダ、コピーしたskill、元のskill、題材と控えの一致)を確かめて、計画の内容を一時フォルダに書く</td><td>2-3</td></tr><tr><td><code>read-request.mjs</code></td><td>依頼の文面から検証計画書のパスを 1 つ読み取り、開始の宣言に要る検証用のフォルダと題材を検証計画書から読む</td><td>2-1</td></tr><tr><td><code>write-score.mjs</code></td><td>回の合否を決め、採点の記録と状態を書き、回の結果の表示を標準出力に出す</td><td>5-5</td></tr></tbody></table>
+</section>
+</div></main>
+<div id="modal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="mhead"><span class="fname" id="mt"></span><button type="button" class="so-btn" id="mx">閉じる</button></div><div id="mb"></div></div></div>
+<script type="application/json" id="smpdata">[{"rel":"回の結果.txt","kind":"chat","text":"回の結果\n- 段階: 1(sample-listing)、回 2\n- 範囲: 画面 1 つ\n- 結果: 合格\n- 外れ: なし\n- 手順と違う動き: なし\n- 次にすること: 次の段階を流す\n"},{"rel":"検証の報告.html","kind":"html","text":"\u003c!doctype html>\n\u003chtml lang=\"ja\">\u003chead>\u003cmeta charset=\"utf-8\">\u003cmeta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\u003ctitle>検証の報告\u003c/title>\n\u003cstyle>\n/* DESIGN.md から scripts/build-css.mjs が作ったファイル。手で直さない */\n\n:root {\n  color-scheme: light;\n  --so-font: \"Noto Sans JP\", \"Hiragino Sans\", system-ui, sans-serif;\n  --so-mono: ui-monospace, Menlo, monospace;\n  --so-accent: #1f4e8c;\n  --so-accent-soft: #e8eef7;\n  --so-on-accent: #ffffff;\n  --so-fg: #1f2328;\n  --so-sub: #5b6470;\n  --so-bg: #eef0f3;\n  --so-surface: #ffffff;\n  --so-line: #9aa1ab;\n  --so-line-row: #e3e6ea;\n  --so-th: #f0f2f5;\n  --so-code: #eef1f5;\n  --so-fix: #b42318;\n  --so-fix-bg: #fdecea;\n  --so-warn: #8a5300;\n  --so-warn-bg: #fff4e0;\n  --so-ok: #166c2f;\n  --so-ok-bg: #e6f4ea;\n  --so-space-2xs: 2px;\n  --so-space-xs: 4px;\n  --so-space-sm: 8px;\n  --so-space-md: 12px;\n  --so-space-lg: 16px;\n  --so-space-xl: 20px;\n  --so-space-2xl: 24px;\n  --so-space-3xl: 32px;\n  --so-radius-sm: 6px;\n  --so-radius-md: 10px;\n  --so-radius-full: 999px;\n  --so-text-h1: 24px;\n  --so-weight-h1: 700;\n  --so-leading-h1: 1.4;\n  --so-text-h2: 19px;\n  --so-weight-h2: 700;\n  --so-leading-h2: 1.4;\n  --so-text-h3: 16px;\n  --so-weight-h3: 600;\n  --so-leading-h3: 1.5;\n  --so-text-body: 15px;\n  --so-weight-body: 400;\n  --so-leading-body: 1.7;\n  --so-text-menu: 14px;\n  --so-weight-menu: 400;\n  --so-leading-menu: 1.7;\n  --so-text-caption: 13px;\n  --so-weight-caption: 400;\n  --so-leading-caption: 1.6;\n  --so-text-code: 13px;\n  --so-weight-code: 400;\n  --so-leading-code: 1.5;\n}\n\n@media (prefers-color-scheme: dark) {\n  :root:not([data-theme=\"light\"]) {\n    color-scheme: dark;\n    --so-accent: #8fb3ec;\n    --so-accent-soft: #26344a;\n    --so-on-accent: #16181c;\n    --so-fg: #e6e8eb;\n    --so-sub: #a2a9b3;\n    --so-bg: #0f1114;\n    --so-surface: #181b20;\n    --so-line: #5a626d;\n    --so-line-row: #2a2f36;\n    --so-th: #20242a;\n    --so-code: #20242a;\n    --so-fix: #ff9a8f;\n    --so-fix-bg: #3d2220;\n    --so-warn: #f2b866;\n    --so-warn-bg: #3b2c12;\n    --so-ok: #7fd49a;\n    --so-ok-bg: #173525;\n  }\n}\n\n:root[data-theme=\"dark\"] {\n  color-scheme: dark;\n  --so-accent: #8fb3ec;\n  --so-accent-soft: #26344a;\n  --so-on-accent: #16181c;\n  --so-fg: #e6e8eb;\n  --so-sub: #a2a9b3;\n  --so-bg: #0f1114;\n  --so-surface: #181b20;\n  --so-line: #5a626d;\n  --so-line-row: #2a2f36;\n  --so-th: #20242a;\n  --so-code: #20242a;\n  --so-fix: #ff9a8f;\n  --so-fix-bg: #3d2220;\n  --so-warn: #f2b866;\n  --so-warn-bg: #3b2c12;\n  --so-ok: #7fd49a;\n  --so-ok-bg: #173525;\n}\n\nbody {\n  margin: 0;\n  font-family: var(--so-font);\n  font-size: 15px;\n  font-weight: 400;\n  line-height: 1.7;\n  color: var(--so-fg);\n  background: var(--so-bg);\n}\n\nh1 {\n  font-size: 24px;\n  font-weight: 700;\n  line-height: 1.4;\n}\n\nh2 {\n  font-size: 19px;\n  font-weight: 700;\n  line-height: 1.4;\n}\n\nh3 {\n  font-size: 16px;\n  font-weight: 600;\n  line-height: 1.5;\n}\n\na {\n  color: var(--so-accent);\n}\n\n.so-sub {\n  font-size: 13px;\n  line-height: 1.6;\n  color: var(--so-sub);\n}\n\n.so-card {\n  background: var(--so-surface);\n  border: 1px solid var(--so-line);\n  border-radius: var(--so-radius-md);\n  padding: 16px 20px;\n}\n\n.so-tag {\n  display: inline-block;\n  font-size: 13px;\n  font-weight: 600;\n  padding: 2px 12px;\n  border-radius: var(--so-radius-full);\n}\n\n.so-tag-fix {\n  color: var(--so-fix);\n  background: var(--so-fix-bg);\n}\n\n.so-tag-warn {\n  color: var(--so-warn);\n  background: var(--so-warn-bg);\n}\n\n.so-tag-ok {\n  color: var(--so-ok);\n  background: var(--so-ok-bg);\n}\n\n.so-btn, .so-btn-primary {\n  font: inherit;\n  font-size: 15px;\n  min-height: 44px;\n  padding: 0 20px;\n  border-radius: var(--so-radius-sm);\n  cursor: pointer;\n}\n\n.so-btn {\n  color: var(--so-fg);\n  background: var(--so-surface);\n  border: 1px solid var(--so-line);\n}\n\n.so-btn-primary {\n  color: var(--so-on-accent);\n  background: var(--so-accent);\n  border: 1px solid var(--so-accent);\n  font-weight: 600;\n}\n\n.so-theme-toggle {\n  position: fixed;\n  top: var(--so-space-md);\n  right: var(--so-space-md);\n  z-index: 10;\n  min-width: 44px;\n  padding: 0;\n}\n\n.so-code {\n  display: inline-block;\n  max-width: 100%;\n  overflow-x: auto;\n  white-space: nowrap;\n  vertical-align: bottom;\n  font-family: var(--so-mono);\n  font-size: 13px;\n  line-height: 1.5;\n  padding: 2px 8px;\n  border-radius: var(--so-radius-sm);\n  background: var(--so-code);\n}\n\n.so-table {\n  border-collapse: collapse;\n  font-size: 14px;\n  border: 0;\n}\n\n.so-table th {\n  font-size: 13px;\n  font-weight: 600;\n  color: var(--so-sub);\n  background: var(--so-th);\n  padding: 8px 12px;\n  text-align: left;\n  border-bottom: 1px solid var(--so-line-row);\n}\n\ntd {\n  background: var(--so-surface);\n}\n\n.so-table td {\n  padding: 8px 12px;\n  border-top: 1px solid var(--so-line-row);\n  background: var(--so-surface);\n}\n\n.so-nav a {\n  display: block;\n  font-size: 14px;\n  padding: 8px 12px;\n  border-radius: var(--so-radius-sm);\n  color: var(--so-fg);\n  text-decoration: none;\n}\n\n.so-nav a:hover, .so-nav a.on {\n  color: var(--so-accent);\n  background: var(--so-accent-soft);\n}\n\n.so-nav a.on {\n  font-weight: 600;\n}\n\n.so-card .so-card:not([data-so-keep]) {\n  background: transparent;\n  border: 0;\n  border-top: 1px solid var(--so-line-row);\n  border-radius: 0;\n  padding: var(--so-space-md) 0 0;\n}\n\n.so-card .so-table {\n  border: 0;\n}\n\nbody{margin:0;background:var(--so-bg);color:var(--so-fg);font-family:var(--so-font);font-size:var(--so-text-body);line-height:var(--so-leading-body)}\nmain{max-width:960px;margin:0 auto;padding:var(--so-space-2xl) var(--so-space-lg);display:flex;flex-direction:column;gap:var(--so-space-xl)}\nh1{font-size:var(--so-text-h1);font-weight:var(--so-weight-h1);line-height:var(--so-leading-h1)}\nh1,h2{margin:0 0 var(--so-space-sm)}h2{font-size:var(--so-text-h2);font-weight:var(--so-weight-h2);line-height:var(--so-leading-h2)}\nh3{font-size:var(--so-text-h3);font-weight:var(--so-weight-h3);line-height:var(--so-leading-h3)}\n.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;background:var(--so-surface)}\nth,td{border:0;border-bottom:1px solid var(--so-line-row);padding:var(--so-space-sm) var(--so-space-md);text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:var(--so-th)}\n.badge{display:inline-block;padding:0 var(--so-space-sm);border-radius:var(--so-radius-full);white-space:nowrap}\n.ok{background:var(--so-ok-bg);color:var(--so-ok)}.fix{background:var(--so-fix-bg);color:var(--so-fix)}.warn{background:var(--so-warn-bg);color:var(--so-warn)}\npre{background:var(--so-code);padding:var(--so-space-sm);border-radius:var(--so-radius-sm);white-space:pre-wrap;font-family:var(--so-mono);font-size:var(--so-text-code)}\n\u003c/style>\n\u003cscript>\n/* 明るい表示と暗い表示の切り替えのボタン。skill-output.css の写しと一緒に、出力の HTML の \u003chead> の中に写す。手で直さない */\n(() => {\n  const root = document.documentElement;\n  try { const saved = localStorage.getItem('so-theme'); if (saved === 'light' || saved === 'dark') root.dataset.theme = saved; } catch {}\n  const mq = matchMedia('(prefers-color-scheme: dark)');\n  const now = () => root.dataset.theme || (mq.matches ? 'dark' : 'light');\n  const add = () => {\n    const btn = document.createElement('button');\n    btn.type = 'button';\n    btn.className = 'so-btn so-theme-toggle';\n    btn.setAttribute('aria-label', '明るい表示と暗い表示を切り替える');\n    const show = () => { btn.textContent = now() === 'dark' ? '☀' : '☾'; };\n    btn.addEventListener('click', () => {\n      root.dataset.theme = now() === 'dark' ? 'light' : 'dark';\n      try { localStorage.setItem('so-theme', root.dataset.theme); } catch {}\n      show();\n    });\n    mq.addEventListener('change', show);\n    show();\n    document.body.appendChild(btn);\n  };\n  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);\n})();\n\n\u003c/script>\u003c/head>\u003cbody>\u003cmain>\u003csection class=\"so-card\">\u003ch1>検証の報告\u003c/h1>\u003ch2>結論\u003c/h2>\u003cp>\u003cspan class=\"badge ok\">合格\u003c/span> 合格\u003c/p>\u003cp>流した回数: 2。直して流し直した回数: 1\u003c/p>\u003c/section>\u003csection class=\"so-card\">\u003ch2>段階ごとの合否と根拠\u003c/h2>\u003ch3>段階 1(sample-listing) \u003cspan class=\"badge ok\">合格\u003c/span>\u003c/h3>\u003cp>範囲: 画面 1 つ。流した回数: 2\u003c/p>\u003cdiv class=\"scroll\">\u003ctable>\u003cthead>\u003ctr>\u003cth>回\u003c/th>\u003cth>番号\u003c/th>\u003cth>期待値\u003c/th>\u003cth>合否\u003c/th>\u003cth>根拠\u003c/th>\u003c/tr>\u003c/thead>\u003ctbody>\u003ctr>\u003ctd>1(直す前)\u003c/td>\u003ctd>1\u003c/td>\u003ctd>skillが呼ばれた\u003c/td>\u003ctd>\u003cspan class=\"badge ok\">はい\u003c/span>\u003c/td>\u003ctd>会話の記録に呼んだ行がある\u003c/td>\u003c/tr>\u003ctr>\u003ctd>1(直す前)\u003c/td>\u003ctd>2\u003c/td>\u003ctd>一覧が 1 行を持つ\u003c/td>\u003ctd>\u003cspan class=\"badge fix\">いいえ\u003c/span>\u003c/td>\u003ctd>終了コード 1\u003c/td>\u003c/tr>\u003ctr>\u003ctd>2\u003c/td>\u003ctd>1\u003c/td>\u003ctd>skillが呼ばれた\u003c/td>\u003ctd>\u003cspan class=\"badge ok\">はい\u003c/span>\u003c/td>\u003ctd>会話の記録に呼んだ行がある\u003c/td>\u003c/tr>\u003ctr>\u003ctd>2\u003c/td>\u003ctd>2\u003c/td>\u003ctd>一覧が 1 行を持つ\u003c/td>\u003ctd>\u003cspan class=\"badge ok\">はい\u003c/span>\u003c/td>\u003ctd>終了コード 0\u003c/td>\u003c/tr>\u003c/tbody>\u003c/table>\u003c/div>\u003c/section>\u003csection class=\"so-card\">\u003ch2>外れの原因と直した箇所\u003c/h2>\u003ch3>回 1 の外れの直し\u003c/h3>\u003cp>原因: 番号 2 は skill\u003c/p>\u003cp>数え方が実行ごとに変わるため\u003c/p>\u003cdetails>\u003csummary>詳しい記録\u003c/summary>\u003ccode class=\"so-code\">sample-listing/SKILL.md\u003c/code>\u003c/details>\u003cp>前の文\u003c/p>\u003cpre>画面を数える。\u003c/pre>\u003cp>後の文\u003c/p>\u003cpre>画面の一覧のスクリプトを実行する。\u003c/pre>\u003c/section>\u003csection class=\"so-card\">\u003ch2>スキルを作る場所の決まりの直しの案\u003c/h2>\u003cp>なし\u003c/p>\u003c/section>\u003csection class=\"so-card\">\u003ch2>片付けで残ったもの\u003c/h2>\u003cp>なし\u003c/p>\u003c/section>\u003c/main>\u003c/body>\u003c/html>\n"}]</script>
 <script>(function (g) {
   'use strict';
   var KIND_LABEL = { md: 'ファイル md', json: 'ファイル JSON', folder: 'フォルダ', chat: 'チャット', text: 'ファイル', html: 'ファイル' };
@@ -415,8 +735,53 @@
   g.SampleViewer = { detect: detect, toHtml: toHtml, render: render };
 })(typeof window !== 'undefined' ? window : this);
 </script>
-<script>
-var D={"n":"running-skill-verification","s":"スキルの検証の実行","t":"skill","k":[{"n":"一言で","s":"","t":"branch","k":[{"n":"何をするか","s":"作り終えたスキルを検証計画書のとおりに題材で流して採点し、外れを直して流し直し、検証の報告の HTML と元のスキルを直すプロンプトを出す。","t":"","k":[]},{"n":"目的","s":"作り終えたスキルが、利用者が使うときと同じ呼ばれ方で期待どおりに動くかを、検証計画書のとおりに確かめる。","t":"","k":[]},{"n":"発動する場面","s":"発動する場面は、題材のフォルダで、検証計画書のパスを添えて検証を頼まれたとき。","t":"","k":[]},{"n":"発動しない場面","s":"発動しない場面は、検証計画書を書くとき、テスト計画書のテストを流すとき、元のスキルを直すとき、題材のセッションを開くとき、コピーしたskillを題材に置くとき。","t":"","k":[]}]},{"n":"入力","s":"","t":"branch","k":[{"n":"検証計画書のパス","s":"必須。ユーザーのチャット入力。依頼の文面","t":"","k":[]}]},{"n":"出力","s":"","t":"branch","k":[{"n":"検証用のフォルダ","s":"フォルダ。\u003c検証用のフォルダ>/(既にあるファイルと並べて書く)","t":"","k":[]},{"n":"検証の報告","s":"ファイル。\u003c検証用のフォルダ>/検証の報告.html","t":"","k":[]},{"n":"検証の状態","s":"ファイル。\u003c検証用のフォルダ>/状態.json","t":"","k":[]},{"n":"回の記録","s":"フォルダ。\u003c検証用のフォルダ>/runs/(既にあるファイルと並べて書く)","t":"","k":[]},{"n":"直したコピー","s":"フォルダ。\u003c検証用のフォルダ>/直したコピー/(既にあるファイルと並べて書く)","t":"","k":[]},{"n":"検証計画書","s":"ファイル。\u003c検証計画書のパス>(回答の行、直し、直しの記録)","t":"","k":[]},{"n":"コピーしたskill","s":"フォルダ。\u003c題材>/.claude/skills/*/(別のスキルを動かす作業用のフォルダ)","t":"","k":[]},{"n":"題材","s":"フォルダ。\u003c題材>/(既にあるファイルと並べて書く)","t":"","k":[]},{"n":"回ごとの結果","s":"チャットへの表示(成果物の表示)。見出し「回の結果」","t":"","k":[]},{"n":"元のスキルを直すプロンプト","s":"チャットへの表示(成果物の表示)。見出し「元のスキルを直すプロンプト」","t":"","k":[]},{"n":"片付けで残ったもの","s":"チャットへの表示(成果物の表示)。見出し「片付けで残ったもの」","t":"","k":[]},{"n":"ユーザーへの完了の報告","s":"チャットへの表示(ユーザーへの完了の報告)。完了の 1 行と、出力の種類が「ファイル」と「フォルダ」の最終出力ごとの名前とパス","t":"","k":[]}]},{"n":"フロー","s":"","t":"branch","k":[{"n":"phase 1 全スキル共通の決まりの読み込み","s":"step 1-1","t":"phase","k":[{"n":"step 1-1 全スキル共通の決まりを読む [固定]","s":"","t":"","k":[]}]},{"n":"phase 2 入力の確定","s":"step 2-1 から 2-3","t":"phase","k":[{"n":"step 2-1 依頼を読み取る [固定]","s":"","t":"","k":[]},{"n":"step 2-2 一時フォルダを作る [固定]","s":"","t":"","k":[]},{"n":"step 2-3 検証計画書を読んで前提を確かめる [固定]","s":"","t":"","k":[]}]},{"n":"phase 3 流す回の準備","s":"step 3-1 から 3-2","t":"phase","k":[{"n":"step 3-1 次に流す回を決める [固定]","s":"","t":"","k":[]},{"n":"step 3-2 題材を戻して回を準備する [固定]","s":"","t":"","k":[]}]},{"n":"phase 4 流し","s":"step 4-1 から 4-6","t":"phase","k":[{"n":"step 4-1 流す担当に段階を流させる [委任]","s":"","t":"","k":[]},{"n":"step 4-2 流しの止まり方を調べる [固定]","s":"","t":"","k":[]},{"n":"step 4-3 止まった文を見分ける [AI]","s":"","t":"","k":[]},{"n":"step 4-4 検証計画書に回答の行を追加する [固定]","s":"","t":"","k":[]},{"n":"step 4-5 書いた検証計画書を確かめる [固定]","s":"","t":"","k":[]},{"n":"step 4-6 同じ流す担当に回答を送る [委任]","s":"","t":"","k":[]}]},{"n":"phase 5 採点","s":"step 5-1 から 5-5","t":"phase","k":[{"n":"step 5-1 記録と出力を写して機械の条件を採点する [固定]","s":"","t":"","k":[]},{"n":"step 5-2 判定者 2 人に判定させる [委任]","s":"","t":"","k":[]},{"n":"step 5-3 判定の多数を数える [固定]","s":"","t":"","k":[]},{"n":"step 5-4 判定者を 1 人追加する [委任]","s":"","t":"","k":[]},{"n":"step 5-5 回ごとの結果をチャットに表示する [固定]","s":"","t":"","k":[]}]},{"n":"phase 6 外れの直し","s":"step 6-1 から 6-4","t":"phase","k":[{"n":"step 6-1 外れの原因を決めて直しの案を作る [AI]","s":"","t":"","k":[]},{"n":"step 6-2 直しを検証の規約と突き合わせて判定させる [委任]","s":"","t":"","k":[]},{"n":"step 6-3 直しを当てる [固定]","s":"","t":"","k":[]},{"n":"step 6-4 書いた直しを確かめる [固定]","s":"","t":"","k":[]}]},{"n":"phase 7 報告と片付け","s":"step 7-1 から 7-5","t":"phase","k":[{"n":"step 7-1 コピーしたskillと元のskillの差分を作る [固定]","s":"","t":"","k":[]},{"n":"step 7-2 直しのプロンプトの理由の文を作る [AI]","s":"","t":"","k":[]},{"n":"step 7-3 元のスキルを直すプロンプトをチャットに表示する [固定]","s":"","t":"","k":[]},{"n":"step 7-4 片付けで残ったものをチャットに表示する [固定]","s":"","t":"","k":[]},{"n":"step 7-5 中間成果物を消す [固定]","s":"","t":"","k":[]}]},{"n":"phase 8 最終出力の確認とユーザーへの完了の報告","s":"step 8-1","t":"phase","k":[{"n":"step 8-1 最終出力を確かめて完了を報告する [固定]","s":"","t":"","k":[]}]}]},{"n":"リファレンス","s":"","t":"branch","k":[{"n":"全スキル共通の決まり.md","s":"なし(ファイル全体)。どの step でも使う決まりと、最終出力の確認とユーザーへの完了の報告の手順。step すべて","t":"file","k":[]},{"n":"判定者への指示.md","s":"委任の指示文。判定者の指示文。step 5-2、5-4 / サブエージェントが返す書式。判定者の返す書式。step 5-2、5-4","t":"file","k":[]},{"n":"判断の基準と結果の形.md","s":"止まった文の見分け。見分けの問いと結果の形。step 4-3 / 外れの原因と直し。原因の問いと直しの形と結果の形。step 6-1 / 直しのプロンプトの文。理由の文の決まりと結果の形。step 7-2","t":"file","k":[]},{"n":"流す担当への回答.md","s":"委任の指示文。同じ流す担当への回答の指示文。step 4-6 / サブエージェントが返す書式。同じ流す担当への回答の返す書式。step 4-6","t":"file","k":[]},{"n":"流す担当への指示.md","s":"委任の指示文。流す担当の指示文。step 4-1 / サブエージェントが返す書式。流す担当の返す書式。step 4-1","t":"file","k":[]},{"n":"直しの判定者への指示.md","s":"委任の指示文。直しの判定者の指示文。step 6-2 / サブエージェントが返す書式。直しの判定者の返す書式。step 6-2","t":"file","k":[]}]},{"n":"スクリプト","s":"","t":"branch","k":[{"n":"add-answer.mjs","s":"表にない質問の回答の行と直しの記録を追加した検証計画書の中身を作り、書いたあとに一致を確かめる。step 4-4(--verify なし)、4-5(--verify)","t":"file","k":[{"n":"tests/add-answer.test.mjs","s":"add-answer.mjs の終了コードと書く中身を確かめる","t":"file","k":[]}]},{"n":"apply-fix.mjs","s":"直しの判定の多数を数えて直したあとの中身を作り、書いたあとに一致を確かめて、直しを状態に記録する。step 6-3(--verify なし)、6-4(--verify)","t":"file","k":[{"n":"tests/apply-fix.test.mjs","s":"apply-fix.mjs の終了コードと書く中身を確かめる","t":"file","k":[]}]},{"n":"check-final-outputs.mjs","s":"SKILL.md の最終出力の表の、出力の種類が「ファイル」と「フォルダ」の行を、作業フォルダの中身と比べる。。step 8-1","t":"file","k":[{"n":"tests/check-final-outputs.test.mjs","s":"check-final-outputs.mjs の終了コードが、合う場合に 0、合わない場合に 1、引数の誤りで 2 になるかを確かめる。","t":"file","k":[]}]},{"n":"check-fix.mjs","s":"外れの原因と直しの案の形を確かめ、直しを写しに当てて前の回の出力で確かめ、直しの判定者への指示文を作る。step 6-1","t":"file","k":[{"n":"tests/check-fix.test.mjs","s":"check-fix.mjs の終了コードと書く中身を確かめる","t":"file","k":[]}]},{"n":"check-stop.mjs","s":"止まった文の見分けの結果を確かめ、次の step と、流す担当に送る回答を決める。step 4-3","t":"file","k":[{"n":"tests/check-stop.test.mjs","s":"check-stop.mjs の終了コードと書く中身を確かめる","t":"file","k":[]}]},{"n":"cleanup.mjs","s":"直したコピーを検証用のフォルダに写してから、コピーしたskillを題材から消し、題材を戻して控えと突き合わせ、消せなかったコピーを検証の報告に書いて表示する。step 7-4","t":"file","k":[{"n":"tests/cleanup.test.mjs","s":"cleanup.mjs の終了コードと書く中身を確かめる","t":"file","k":[]}]},{"n":"collect-run.mjs","s":"流した回の会話の記録と、skillが書いたファイルを検証用のフォルダの回のフォルダに写し、機械の条件を採点して、判定者への指示文を作る。step 5-1","t":"file","k":[{"n":"tests/collect-run.test.mjs","s":"collect-run.mjs の終了コードと書く中身を確かめる","t":"file","k":[]}]},{"n":"count-judges.mjs","s":"判定者の返り値を読み、条件ごとの多数の判定を数える。step 5-3","t":"file","k":[{"n":"tests/count-judges.test.mjs","s":"count-judges.mjs の終了コードと書く中身を確かめる","t":"file","k":[]}]},{"n":"edit-plan.mjs","s":"検証計画書の回答の表と直しの記録の表に、行を追加する部品。step なし(ほかのスクリプトが読む)","t":"file","k":[{"n":"tests/edit-plan.test.mjs","s":"edit-plan.mjs の終了コードと書く中身を確かめる","t":"file","k":[]}]},{"n":"fix.mjs","s":"直しの案を読み、直したあとの中身を作り、写しと前の回の出力で確かめる部品。step なし(ほかのスクリプトが読む)","t":"file","k":[{"n":"tests/apply-fix.test.mjs","s":"apply-fix.mjs の終了コードと書く中身を確かめる","t":"file","k":[]},{"n":"tests/check-fix.test.mjs","s":"check-fix.mjs の終了コードと書く中身を確かめる","t":"file","k":[]},{"n":"tests/fix.test.mjs","s":"fix.mjs の終了コードと書く中身を確かめる","t":"file","k":[]},{"n":"tests/fixture.mjs","s":"テストが使う架空の題材、skill、検証計画書、流す担当の会話の記録を一時フォルダに作る部品","t":"file","k":[]}]},{"n":"inspect-stop.mjs","s":"流す担当の会話の記録を読み、文で止まったか、選択肢の質問で止まったかを調べる。step 4-2","t":"file","k":[{"n":"tests/inspect-stop.test.mjs","s":"inspect-stop.mjs の終了コードと書く中身を確かめる","t":"file","k":[]}]},{"n":"make-prompt.mjs","s":"合格したskillのコピーと元の差分を作るか、直しのプロンプトの理由の結果を確かめる。step 7-1(--diff)、7-2(--diff なし)","t":"file","k":[{"n":"tests/make-prompt.test.mjs","s":"make-prompt.mjs の終了コードと書く中身を確かめる","t":"file","k":[]}]},{"n":"make-report.mjs","s":"検証の報告の HTML を書き、元のスキルを直すプロンプトを標準出力に出す。step 7-3","t":"file","k":[{"n":"tests/make-report.test.mjs","s":"make-report.mjs の終了コードと書く中身を確かめる","t":"file","k":[]}]},{"n":"make-sample.mjs","s":"架空の回の記録から、検証の報告の HTML の見本と、回の結果の表示の見本を書く。step なし(見本を作るコマンド)","t":"file","k":[{"n":"tests/make-sample.test.mjs","s":"make-sample.mjs の終了コードと書く中身を確かめる","t":"file","k":[]}]},{"n":"next-run.mjs","s":"次に流す回(段階、skill、範囲、回の番号)を、検証用のフォルダの状態から決める。step 3-1","t":"file","k":[{"n":"tests/next-run.test.mjs","s":"next-run.mjs の終了コードと書く中身を確かめる","t":"file","k":[]}]},{"n":"plan.mjs","s":"検証計画書を読む部品と、ほかのスクリプトが共通で使う部品(パスの確かめ、控えとの比べ、コマンドの実行、状態のファイル、段階の合否)を持つ。step なし(ほかのスクリプトが読む)","t":"file","k":[{"n":"tests/edit-plan.test.mjs","s":"edit-plan.mjs の終了コードと書く中身を確かめる","t":"file","k":[]},{"n":"tests/plan.test.mjs","s":"plan.mjs の終了コードと書く中身を確かめる","t":"file","k":[]},{"n":"tests/read-plan.test.mjs","s":"read-plan.mjs の終了コードと書く中身を確かめる","t":"file","k":[]}]},{"n":"prepare-run.mjs","s":"題材を戻して控えと突き合わせ、外の状態を調べ、流す前に置くコマンドを実行して、流す担当への最初のメッセージを作る。step 3-2","t":"file","k":[{"n":"tests/prepare-run.test.mjs","s":"prepare-run.mjs の終了コードと書く中身を確かめる","t":"file","k":[]}]},{"n":"prompt.mjs","s":"コピーしたskillと元のskillの差分と、直しのプロンプトの確かめと表示を持つ部品。step なし(ほかのスクリプトが読む)","t":"file","k":[{"n":"tests/make-prompt.test.mjs","s":"make-prompt.mjs の終了コードと書く中身を確かめる","t":"file","k":[]},{"n":"tests/prompt.test.mjs","s":"prompt.mjs の終了コードと書く中身を確かめる","t":"file","k":[]}]},{"n":"read-plan.mjs","s":"検証計画書を読み、流す前の前提(作業フォルダ、コピーしたskill、元のskill、題材と控えの一致)を確かめて、計画の内容を一時フォルダに書く。step 2-3","t":"file","k":[{"n":"tests/read-plan.test.mjs","s":"read-plan.mjs の終了コードと書く中身を確かめる","t":"file","k":[]}]},{"n":"read-request.mjs","s":"依頼の文面から検証計画書のパスを 1 つ読み取り、開始の宣言に要る検証用のフォルダと題材を検証計画書から読む。step 2-1","t":"file","k":[{"n":"tests/read-request.test.mjs","s":"read-request.mjs の終了コードと書く中身を確かめる","t":"file","k":[]}]},{"n":"report.mjs","s":"検証の報告の HTML を組み立て、assets/ の型を埋める部品。step なし(ほかのスクリプトが読む)","t":"file","k":[{"n":"tests/make-report.test.mjs","s":"make-report.mjs の終了コードと書く中身を確かめる","t":"file","k":[]},{"n":"tests/report.test.mjs","s":"report.mjs の終了コードと書く中身を確かめる","t":"file","k":[]}]},{"n":"write-score.mjs","s":"回の合否を決め、採点の記録と状態を書き、回の結果の表示を標準出力に出す。step 5-5","t":"file","k":[{"n":"tests/write-score.test.mjs","s":"write-score.mjs の終了コードと書く中身を確かめる","t":"file","k":[]}]}]},{"n":"ほかのファイル","s":"","t":"branch","k":[{"n":"assets/guide/構成.md","s":"","t":"file","k":[]},{"n":"assets/skill-output-theme.js","s":"","t":"file","k":[]},{"n":"assets/skill-output.css","s":"","t":"file","k":[]},{"n":"assets/合格の条件.md","s":"","t":"file","k":[]},{"n":"assets/手順の進め方/回の結果.md","s":"","t":"file","k":[]},{"n":"assets/手順の進め方/片付けで残ったものの表示.md","s":"","t":"file","k":[]},{"n":"assets/手順の進め方/直しのプロンプトの表示.md","s":"","t":"file","k":[]},{"n":"assets/採点の型.md","s":"","t":"file","k":[]},{"n":"assets/検証の報告の型.html","s":"","t":"file","k":[]}]}]};
-var open={};function key(p){return p.join(".")}function build(nd,p,d){var r=document.createElement("div");r.className="row";var b=document.createElement("div");b.className="n t-"+(d==0?"skill":nd.t||"");b.setAttribute("data-so-keep","");var c=document.createElement("span");c.className="c";if(nd.k.length){b.className+=" has";c.textContent=open[key(p)]?"\u25be":"\u25b8"}b.appendChild(c);b.appendChild(document.createTextNode(nd.n));if(nd.s){var s=document.createElement("span");s.className="s";s.textContent=nd.s;b.appendChild(s)}r.appendChild(b);if(nd.k.length){b.addEventListener("click",function(ev){ev.stopPropagation();open[key(p)]=!open[key(p)];draw()});if(open[key(p)]){var k=document.createElement("div");k.className="kids";nd.k.forEach(function(ch,i){k.appendChild(build(ch,p.concat(i),d+1))});r.appendChild(k)}}return r}function draw(){var m=document.getElementById("map");m.textContent="";m.appendChild(build(D,[0],0))}function walk(nd,p,f){f(p,nd);nd.k.forEach(function(ch,i){walk(ch,p.concat(i),f)})}function reset(){open={};open["0"]=true}document.getElementById("ex").addEventListener("click",function(){walk(D,[0],function(p,n){if(n.k.length)open[key(p)]=true});draw()});document.getElementById("co").addEventListener("click",function(){reset();draw()});var w=document.getElementById("wrap"),dr=null;w.addEventListener("mousedown",function(e){if(e.target.closest(".n"))return;dr={x:e.clientX,y:e.clientY,l:w.scrollLeft,t:w.scrollTop};w.classList.add("drag")});window.addEventListener("mousemove",function(e){if(!dr)return;w.scrollLeft=dr.l-(e.clientX-dr.x);w.scrollTop=dr.t-(e.clientY-dr.y)});window.addEventListener("mouseup",function(){dr=null;w.classList.remove("drag")});reset();draw();document.querySelectorAll("#toc button").forEach(function(b){b.addEventListener("click",function(){document.querySelectorAll("#toc button").forEach(function(x){x.classList.toggle("on",x===b)});document.querySelectorAll(".sec").forEach(function(s){s.classList.toggle("on",s.id===b.dataset.k)});document.querySelector("main").scrollTop=0;window.scrollTo(0,0)})});var sd=document.getElementById("smpdata");if(sd){var S=JSON.parse(sd.textContent),M=document.getElementById("modal"),MB=document.getElementById("mb");function shut(){M.hidden=true;MB.textContent=""}document.querySelectorAll(".smp").forEach(function(b){b.addEventListener("click",function(){var x=S[+b.dataset.i];document.getElementById("mt").textContent=x.rel;MB.textContent="";SampleViewer.render(MB,{name:x.rel,kind:x.kind,text:x.text});M.hidden=false;MB.scrollTop=0})});document.getElementById("mx").addEventListener("click",shut);M.addEventListener("click",function(e){if(e.target===M)shut()});document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!M.hidden)shut()})}
+<script>(function () {
+  'use strict';
+  var marks = document.querySelectorAll('.mark>button');
+  function closeMarks(except) {
+    Array.prototype.forEach.call(marks, function (b) {
+      if (b === except) return;
+      b.setAttribute('aria-expanded', 'false');
+      document.getElementById(b.getAttribute('aria-controls')).hidden = true;
+    });
+  }
+  Array.prototype.forEach.call(marks, function (b) {
+    b.addEventListener('click', function () {
+      var pop = document.getElementById(b.getAttribute('aria-controls'));
+      closeMarks(b);
+      pop.hidden = !pop.hidden;
+      b.setAttribute('aria-expanded', String(!pop.hidden));
+    });
+  });
+  var data = document.getElementById('smpdata');
+  var modal = document.getElementById('modal');
+  var opener = null;
+  function shut() {
+    modal.hidden = true;
+    document.getElementById('mb').textContent = '';
+    if (opener) opener.focus();
+  }
+  if (data) {
+    var samples = JSON.parse(data.textContent);
+    Array.prototype.forEach.call(document.querySelectorAll('button[data-sample]'), function (b) {
+      b.addEventListener('click', function () {
+        var x = samples[Number(b.getAttribute('data-sample'))];
+        var body = document.getElementById('mb');
+        opener = b;
+        document.getElementById('mt').textContent = x.rel;
+        SampleViewer.render(body, { name: x.rel, kind: x.kind, text: x.text });
+        modal.hidden = false;
+        body.scrollTop = 0;
+        document.getElementById('mx').focus();
+      });
+    });
+    document.getElementById('mx').addEventListener('click', shut);
+    modal.addEventListener('click', function (e) { if (e.target === modal) shut(); });
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (modal && !modal.hidden) shut(); else closeMarks(null);
+  });
+})();
 </script>
 </body></html>

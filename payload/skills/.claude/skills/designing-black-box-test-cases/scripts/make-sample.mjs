@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// 目的: scripts/tests/見本の JSON の結果入りのテストケースの JSON(テストケース-結果-単体.json)と、scripts/tests/受注の見本のテストケースの JSON(テストケース-結合.json)から、render-html.js でテスト仕様書の HTML(単体と結合)を書く。
+// 目的: scripts/tests/見本の JSON の結果入りのテストケースの JSON(テストケース-結果-単体.json)と、scripts/tests/受注の見本のテストケースの JSON(テストケース-結合.json)から、render-html.js でテスト仕様書の HTML(単体と結合)を書き、単体の JSON から show-report.mjs でチャットの報告を書く。
 // 引数: "<見本のフォルダ>"
-// 読むもの: scripts/tests/見本の JSON/テストケース-結果-単体.json と scripts/tests/受注の見本/テストケース-結合.json と シナリオ-結合.json(読むだけで書き換えない)、render-html.js が読むもの(assets/skill-output.css)
-// 書くもの: <見本のフォルダ>/テスト仕様書.html と テスト仕様書-結合.html(フォルダがなければ作る)
+// 読むもの: scripts/tests/見本の JSON/テストケース-結果-単体.json と scripts/tests/受注の見本/テストケース-結合.json と シナリオ-結合.json(読むだけで書き換えない)、render-html.js と show-report.mjs が読むもの
+// 書くもの: <見本のフォルダ>/テスト仕様書.html と テスト仕様書-結合.html と チャットの報告.txt(フォルダがなければ作る)。環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 は書けた。1 は見本の JSON を読めないか、render-html.js が失敗した。2 は引数の誤り
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -35,4 +36,22 @@ for (const [source, name] of samples) {
     process.exit(1);
   }
   console.log(`書いた: ${target}`);
+}
+
+// HTML の確かめの結果の 1 行は、check-html.js が問題のないときに出す文と同じ形にする。
+const count = JSON.parse(fs.readFileSync(samples[0][0], 'utf8'))['テストケース'].length;
+const htmlCheck = `問題なし: docs/テスト仕様書-単体.html(テストケース ${count} 件、幅 375px と 1280px)`;
+// チャットの報告の見本。表示するパスが見本の架空の置き場になるように、一時フォルダの docs/ に写してから、show-report.mjs を流す。
+const work = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sample-chat-'));
+try {
+  fs.mkdirSync(path.join(work, 'docs'));
+  fs.copyFileSync(samples[0][0], path.join(work, 'docs', 'テストケース-単体.json'));
+  const report = execFileSync(process.execPath, [path.join(skill, 'scripts', 'show-report.mjs'), 'docs/テストケース-単体.json', 'docs/テスト仕様書-単体.html', htmlCheck], { cwd: work, stdio: ['ignore', 'pipe', 'inherit'] });
+  fs.writeFileSync(path.join(out, 'チャットの報告.txt'), report);
+  console.log(`書いた: ${path.join(out, 'チャットの報告.txt')}`);
+} catch (e) {
+  console.error(`チャットの報告の見本を書けない(${e.message.split('\n')[0]})。上の標準エラーの理由を直してから、もう一度実行してください。`);
+  process.exitCode = 1;
+} finally {
+  fs.rmSync(work, { recursive: true, force: true });
 }

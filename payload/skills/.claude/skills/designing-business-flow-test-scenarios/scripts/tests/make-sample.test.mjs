@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: make-sample.mjs が、見本のフォルダに、結合と総合のシナリオの HTML を 1 つずつ書き、引数がないときに終了コード 2 を返し、同じ入力から同じ中身を書くことを確かめる。
+// 目的: make-sample.mjs が、見本のフォルダに、結合と総合のシナリオの HTML を 1 つずつとチャットの報告を書き、引数がないときに終了コード 2 を返し、同じ入力から同じ中身を書くことを確かめる。
 // 引数: なし(node --test で実行する)
 // 読むもの: ../make-sample.mjs、../../scripts/tests/受注の見本/シナリオ-結合.json、../../scripts/tests/受注の見本/シナリオ-総合.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -28,6 +28,13 @@ test('見本のフォルダに、結合と総合の HTML を書き、2 回書い
     assert.ok(fs.existsSync(path.join(a, name)));
     assert.ok(fs.readFileSync(path.join(a, name)).equals(fs.readFileSync(path.join(b, name))), `${name} が実行ごとに違う`);
   }
+});
+
+test('チャットの報告の見本を、架空の置き場のパスで書く', { skip: AJV_SKIP }, () => {
+  const c = path.join(tmp, 'c');
+  assert.equal(run(c).status, 0);
+  const report = fs.readFileSync(path.join(c, 'チャットの報告.txt'), 'utf8');
+  assert.ok(report.startsWith('シナリオを作りました\n- シナリオの JSON: docs/シナリオ-結合.json\n') && !report.includes(tmp));
 });
 
 test('引数がないときは終了コード 2', () => assert.equal(run().status, 2));

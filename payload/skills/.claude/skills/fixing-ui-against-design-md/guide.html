@@ -1,6 +1,351 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DESIGN.md との画面の突き合わせの指摘の直しの案内</title>
-<style>:root{--fg:#1f1e1d;--sub:#55544f;--line:#e5e2da;--bg:#fff;--side:#faf9f5;--accent:#22548f}*{box-sizing:border-box}html,body{height:100%}body{margin:0;display:flex;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;font-size:14px;color:var(--fg);background:var(--bg)}#toc{flex:0 0 240px;border-right:1px solid var(--line);background:var(--side);padding:16px 12px;overflow:auto}#toc h1{font-size:15px;margin:0 0 4px}#toc p{font-size:12px;color:var(--sub);margin:0 0 12px}#toc button{display:block;width:100%;text-align:left;font:inherit;padding:8px 10px;margin:2px 0;border:0;border-radius:6px;background:transparent;cursor:pointer;color:var(--fg)}#toc button:hover{background:#efede6}#toc button.on{background:#e8f0fb;font-weight:600}main{flex:1;overflow:auto;padding:20px 24px;background:#eef0f3}.sec{display:none;background:#fff;border:1px solid #9aa1ab;border-radius:10px;padding:16px 20px}.sec.on{display:block}.sec>h2{margin:0 0 12px;font-size:18px}h3{font-size:15px;margin:18px 0 6px}ul{padding-left:20px}li{margin:4px 0;line-height:1.6}code{font-family:ui-monospace,Menlo,monospace;font-size:13px}pre{background:var(--side);border-radius:6px;padding:10px;overflow:auto;white-space:pre-wrap}.card{border-top:1px solid var(--line);padding:8px 0;margin:10px 0}.card h3{margin:6px 0}dl{display:grid;grid-template-columns:7em 1fr;gap:4px 12px;margin:6px 0}dt{color:var(--sub)}dd{margin:0}iframe.sample{width:100%;height:520px;border:0;border-radius:6px}#bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}#bar button{font:inherit;font-size:13px;padding:4px 10px;border:1px solid #c9c5bb;border-radius:6px;background:var(--side);cursor:pointer}#bar span{font-size:12px;color:var(--sub)}#wrap{overflow:auto;cursor:grab;border-radius:6px;height:calc(100vh - 120px)}#wrap.drag{cursor:grabbing;user-select:none}#map{padding:24px 24px 40px;display:inline-block;width:max-content}.row{display:flex;align-items:center}.kids{display:flex;flex-direction:column;margin-left:28px}.kids>.row{position:relative;padding:4px 0 4px 20px}.kids>.row:before{content:"";position:absolute;left:0;top:50%;width:20px;border-top:1.5px solid #b8b4aa}.kids>.row:after{content:"";position:absolute;left:0;top:0;bottom:0;border-left:1.5px solid #b8b4aa}.kids>.row:first-child:after{top:50%}.kids>.row:last-child:after{bottom:50%}.kids>.row:only-child:after{display:none}.n{border:1px solid #c9c5bb;border-radius:8px;padding:6px 10px;background:#fff;max-width:380px;line-height:1.45}.n.has{cursor:pointer}.n.has:hover{border-color:#6b6a65}.n .c{display:inline-block;width:16px;color:#8a867c;font-size:12px}.n .s{display:block;font-size:12px;color:var(--sub);margin-top:2px;font-weight:400}.t-skill{background:#1f1e1d;color:#fff;border-color:#1f1e1d;font-weight:600}.t-skill .s,.t-skill .c{color:#d8d5cc}.t-branch{background:#e6f4ea;border-color:#8cc29b;font-weight:600}.t-phase{background:#e8f0fb;border-color:#9fbbe0}.t-file{background:#f4f2ec;font-family:ui-monospace,Menlo,monospace;font-size:13px}.t-none{color:#8a867c;border-style:dashed}.lead{color:var(--sub);line-height:1.7;margin:0 0 12px}.scroll{overflow-x:auto}table.t{border-collapse:collapse;width:100%;margin:6px 0}table.t th,table.t td{border:0;border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;line-height:1.5}table.t th{background:var(--side);font-weight:600;white-space:nowrap}details{margin:8px 0}summary{cursor:pointer;color:var(--accent)}pre.copy{white-space:pre;font-size:12px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}.smp{display:flex;flex-direction:column;gap:6px;text-align:left;font:inherit;padding:12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}.smp:hover{border-color:var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.08)}.smp:disabled{cursor:default;opacity:.6}.smp .kind{align-self:flex-start;font-size:11px;font-weight:600;color:var(--accent);background:#e8f0fb;border-radius:4px;padding:1px 6px}.smp code{word-break:break-all}.smp .meta{font-size:12px;color:var(--sub)}#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:24px;z-index:10}#modal[hidden]{display:none}#modal .box{background:#fff;border-radius:10px;width:min(1100px,100%);height:min(88vh,900px);display:flex;flex-direction:column;overflow:hidden}.mhead{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line)}.mhead button{font:inherit;padding:4px 12px;border:1px solid #c9c5bb;border-radius:6px;background:var(--side);cursor:pointer}#mb{flex:1;overflow:auto}#mb iframe{width:100%;height:100%;border:0}#mb pre{margin:0;border:0;border-radius:0;min-height:100%}@media (max-width:720px){body{flex-direction:column}#toc{flex:none;border-right:0;border-bottom:1px solid var(--line)}main{padding:16px}}</style><style>:root {
+<style>/* DESIGN.md から scripts/build-css.mjs が作ったファイル。手で直さない */
+
+:root {
+  color-scheme: light;
+  --so-font: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif;
+  --so-mono: ui-monospace, Menlo, monospace;
+  --so-accent: #1f4e8c;
+  --so-accent-soft: #e8eef7;
+  --so-on-accent: #ffffff;
+  --so-fg: #1f2328;
+  --so-sub: #5b6470;
+  --so-bg: #eef0f3;
+  --so-surface: #ffffff;
+  --so-line: #9aa1ab;
+  --so-line-row: #e3e6ea;
+  --so-th: #f0f2f5;
+  --so-code: #eef1f5;
+  --so-fix: #b42318;
+  --so-fix-bg: #fdecea;
+  --so-warn: #8a5300;
+  --so-warn-bg: #fff4e0;
+  --so-ok: #166c2f;
+  --so-ok-bg: #e6f4ea;
+  --so-space-2xs: 2px;
+  --so-space-xs: 4px;
+  --so-space-sm: 8px;
+  --so-space-md: 12px;
+  --so-space-lg: 16px;
+  --so-space-xl: 20px;
+  --so-space-2xl: 24px;
+  --so-space-3xl: 32px;
+  --so-radius-sm: 6px;
+  --so-radius-md: 10px;
+  --so-radius-full: 999px;
+  --so-text-h1: 24px;
+  --so-weight-h1: 700;
+  --so-leading-h1: 1.4;
+  --so-text-h2: 19px;
+  --so-weight-h2: 700;
+  --so-leading-h2: 1.4;
+  --so-text-h3: 16px;
+  --so-weight-h3: 600;
+  --so-leading-h3: 1.5;
+  --so-text-body: 15px;
+  --so-weight-body: 400;
+  --so-leading-body: 1.7;
+  --so-text-menu: 14px;
+  --so-weight-menu: 400;
+  --so-leading-menu: 1.7;
+  --so-text-caption: 13px;
+  --so-weight-caption: 400;
+  --so-leading-caption: 1.6;
+  --so-text-code: 13px;
+  --so-weight-code: 400;
+  --so-leading-code: 1.5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --so-accent: #8fb3ec;
+    --so-accent-soft: #26344a;
+    --so-on-accent: #16181c;
+    --so-fg: #e6e8eb;
+    --so-sub: #a2a9b3;
+    --so-bg: #0f1114;
+    --so-surface: #181b20;
+    --so-line: #5a626d;
+    --so-line-row: #2a2f36;
+    --so-th: #20242a;
+    --so-code: #20242a;
+    --so-fix: #ff9a8f;
+    --so-fix-bg: #3d2220;
+    --so-warn: #f2b866;
+    --so-warn-bg: #3b2c12;
+    --so-ok: #7fd49a;
+    --so-ok-bg: #173525;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --so-accent: #8fb3ec;
+  --so-accent-soft: #26344a;
+  --so-on-accent: #16181c;
+  --so-fg: #e6e8eb;
+  --so-sub: #a2a9b3;
+  --so-bg: #0f1114;
+  --so-surface: #181b20;
+  --so-line: #5a626d;
+  --so-line-row: #2a2f36;
+  --so-th: #20242a;
+  --so-code: #20242a;
+  --so-fix: #ff9a8f;
+  --so-fix-bg: #3d2220;
+  --so-warn: #f2b866;
+  --so-warn-bg: #3b2c12;
+  --so-ok: #7fd49a;
+  --so-ok-bg: #173525;
+}
+
+body {
+  margin: 0;
+  font-family: var(--so-font);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.7;
+  color: var(--so-fg);
+  background: var(--so-bg);
+}
+
+h1 {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h2 {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h3 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+a {
+  color: var(--so-accent);
+}
+
+.so-sub {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--so-sub);
+}
+
+.so-card {
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+  border-radius: var(--so-radius-md);
+  padding: 16px 20px;
+}
+
+.so-tag {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 2px 12px;
+  border-radius: var(--so-radius-full);
+}
+
+.so-tag-fix {
+  color: var(--so-fix);
+  background: var(--so-fix-bg);
+}
+
+.so-tag-warn {
+  color: var(--so-warn);
+  background: var(--so-warn-bg);
+}
+
+.so-tag-ok {
+  color: var(--so-ok);
+  background: var(--so-ok-bg);
+}
+
+.so-btn, .so-btn-primary {
+  font: inherit;
+  font-size: 15px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: var(--so-radius-sm);
+  cursor: pointer;
+}
+
+.so-btn {
+  color: var(--so-fg);
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+}
+
+.so-btn-primary {
+  color: var(--so-on-accent);
+  background: var(--so-accent);
+  border: 1px solid var(--so-accent);
+  font-weight: 600;
+}
+
+.so-theme-toggle {
+  position: fixed;
+  top: var(--so-space-md);
+  right: var(--so-space-md);
+  z-index: 10;
+  min-width: 44px;
+  padding: 0;
+}
+
+.so-code {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: nowrap;
+  vertical-align: bottom;
+  font-family: var(--so-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 2px 8px;
+  border-radius: var(--so-radius-sm);
+  background: var(--so-code);
+}
+
+.so-table {
+  border-collapse: collapse;
+  font-size: 14px;
+  border: 0;
+}
+
+.so-table th {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--so-sub);
+  background: var(--so-th);
+  padding: 8px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--so-line-row);
+}
+
+td {
+  background: var(--so-surface);
+}
+
+.so-table td {
+  padding: 8px 12px;
+  border-top: 1px solid var(--so-line-row);
+  background: var(--so-surface);
+}
+
+.so-nav a {
+  display: block;
+  font-size: 14px;
+  padding: 8px 12px;
+  border-radius: var(--so-radius-sm);
+  color: var(--so-fg);
+  text-decoration: none;
+}
+
+.so-nav a:hover, .so-nav a.on {
+  color: var(--so-accent);
+  background: var(--so-accent-soft);
+}
+
+.so-nav a.on {
+  font-weight: 600;
+}
+
+.so-card .so-card:not([data-so-keep]) {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--so-line-row);
+  border-radius: 0;
+  padding: var(--so-space-md) 0 0;
+}
+
+.so-card .so-table {
+  border: 0;
+}
+</style><style>*,*::before,*::after{box-sizing:border-box}
+body{background:var(--so-bg);color:var(--so-fg);overflow-wrap:anywhere}
+.page{max-width:880px;margin:0 auto;padding:calc(var(--so-space-3xl) * 2) var(--so-space-lg) var(--so-space-3xl)}
+.paper{background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-md);padding:var(--so-space-3xl) calc(var(--so-space-3xl) * 2)}
+.head{display:flex;flex-wrap:wrap;gap:var(--so-space-xl);justify-content:space-between;align-items:flex-start;padding-bottom:var(--so-space-2xl)}
+.head-text{flex:1 1 320px;min-width:0}
+.skillname{margin:0;color:var(--so-sub);font-size:var(--so-text-caption)}
+.head h1{font-size:var(--so-text-h1);margin:var(--so-space-sm) 0}
+.purpose{margin:0}
+.marks{display:flex;gap:var(--so-space-sm)}
+.mark{position:relative}
+.mark>button{display:flex;flex-direction:column;align-items:center;gap:var(--so-space-xs);min-width:44px;min-height:44px;padding:var(--so-space-xs);border:0;border-radius:var(--so-radius-sm);background:transparent;color:var(--so-accent);font:inherit;font-size:var(--so-text-caption);font-weight:var(--so-weight-h2);cursor:pointer}
+.mark>button:focus-visible{outline:2px solid var(--so-accent);outline-offset:2px}
+.mark.off>button{color:var(--so-sub)}
+.mark svg{width:66px;height:66px;fill:none;stroke:currentColor;stroke-width:1.5}
+.mark.off svg{stroke:var(--so-line)}
+.mark svg text{fill:currentColor;stroke:none;font-family:var(--so-mono);font-size:9px;font-weight:var(--so-weight-h2);letter-spacing:1px}
+.mark.off svg text{fill:var(--so-sub)}
+.pop{position:absolute;top:100%;left:0;z-index:5;width:300px;max-width:calc(100vw - 2 * var(--so-space-lg));padding:var(--so-space-md) var(--so-space-lg);background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-md);text-align:left}
+.pop[hidden]{display:none}
+.pop h2{margin:0 0 var(--so-space-sm);font-size:var(--so-text-h3)}
+.pop p{margin:0 0 var(--so-space-sm);font-size:var(--so-text-caption)}
+.pop ul{margin:0;padding-left:var(--so-space-xl);color:var(--so-sub);font-size:var(--so-text-caption)}
+.chapter{border-top:1px solid var(--so-line-row);padding:var(--so-space-xl) 0}
+.chapter:last-child{padding-bottom:0}
+.chapter h2{font-size:var(--so-text-h2);margin:0 0 var(--so-space-md)}
+.chapter h3{font-size:var(--so-text-h3);margin:var(--so-space-lg) 0 var(--so-space-sm)}
+.chapter p{margin:var(--so-space-sm) 0}
+.note{color:var(--so-sub);font-size:var(--so-text-caption)}
+.ask{white-space:pre-wrap;margin:var(--so-space-sm) 0;padding:var(--so-space-md) var(--so-space-lg);background:var(--so-th);border-radius:var(--so-radius-sm)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:var(--so-space-md)}
+.cards .so-card{display:flex;flex-direction:column;align-items:flex-start;gap:var(--so-space-sm);min-width:0}
+.cards .so-card p{margin:0}
+.so-tag.kind{color:var(--so-accent);background:var(--so-accent-soft)}
+.fname{font-family:var(--so-mono);font-size:var(--so-text-code)}
+.tbl{width:100%}
+.tbl.so-table td,.tbl.so-table th{vertical-align:top}
+.tbl code,.tree code{font-family:var(--so-mono);font-size:var(--so-text-code)}
+.tree{background:var(--so-th);border-radius:var(--so-radius-sm);padding:var(--so-space-md) var(--so-space-lg);font-size:var(--so-text-caption)}
+.tree ul{list-style:none;margin:0;padding:0}
+.tree li{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,2fr) minmax(0,5fr);gap:var(--so-space-sm);padding:var(--so-space-2xs) 0}
+.phase{display:grid;grid-template-columns:minmax(0,14em) minmax(0,1fr);gap:var(--so-space-lg);border-top:1px solid var(--so-line-row);padding:var(--so-space-md) 0}
+.phase h3{margin:0}
+.chapter .phase h3{margin:0}
+.phase ol{list-style:none;margin:0;padding:0}
+.phase li{display:grid;grid-template-columns:3.5em minmax(0,1fr) auto;gap:var(--so-space-sm)}
+.num{color:var(--so-sub)}
+.confirm{color:var(--so-warn);font-weight:var(--so-weight-h2);font-size:var(--so-text-caption)}
+#modal{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:var(--so-space-lg);background:rgba(0,0,0,.45)}
+#modal[hidden]{display:none}
+#modal .box{display:flex;flex-direction:column;width:min(1100px,100%);height:min(88vh,900px);overflow:hidden;background:var(--so-surface);border-radius:var(--so-radius-md)}
+.mhead{display:flex;justify-content:space-between;align-items:center;gap:var(--so-space-md);padding:var(--so-space-sm) var(--so-space-md);border-bottom:1px solid var(--so-line-row)}
+#mb{flex:1;overflow:auto;min-height:0}
+#mb .sv-toggle button{min-height:44px}
+/* HTML の見本は、窓の見出しの下の残りの高さをすべて枠に使う。 */
+#mb{display:flex;flex-direction:column}
+#mb>.sv-root{flex:1 0 auto;display:flex;flex-direction:column}
+#mb .sv-frame{flex:1 1 0;height:auto;min-height:0}
+#mb>.sv-k-html{flex:1 1 0;min-height:0;border:0;border-radius:0}
+@media (max-width:640px){
+.page{padding-left:var(--so-space-sm);padding-right:var(--so-space-sm)}
+.paper{padding:var(--so-space-xl) var(--so-space-lg)}
+.phase{grid-template-columns:minmax(0,1fr);gap:var(--so-space-sm)}
+.tree li{grid-template-columns:minmax(0,1fr) auto}
+.tree li span:last-child{grid-column:1/-1;color:var(--so-sub)}
+.marks{position:relative}
+.mark{position:static}
+.tbl td:first-child,.tbl th:first-child{width:34%}
+}
+@media (min-width:641px){
+.mark:nth-child(n+2) .pop{left:auto;right:0}
+}
+@media (min-width:641px){
+.scripts td:first-child{white-space:nowrap}
+.scripts th:last-child{white-space:nowrap}
+}
+</style><style>:root {
   --sv-bg: #F3F4F6;
   --sv-surface: #FFFFFF;
   --sv-bar: #F9FAFB;
@@ -89,104 +434,56 @@
 .sv-bubble h2 { border-bottom-color: var(--sv-bubble-line); }
 .sv-bubble hr { border-top-color: var(--sv-bubble-line); }
 .sv-frame { display: block; width: 100%; height: 520px; border: 0; background: #FFFFFF; }
-</style></head><body>
-<nav id="toc"><h1>DESIGN.md との画面の突き合わせの指摘の直し</h1><p><code>fixing-ui-against-design-md</code></p><button type="button" data-k="s0" class="on">skill構成のマインドマップ</button><button type="button" data-k="s1">skill出力の見本</button><button type="button" data-k="s2">skillスクリプトの一覧</button><button type="button" data-k="s3">skillを使う前に</button></nav>
-<main>
-<section id="s0" class="sec on"><h2>skill構成のマインドマップ</h2>
-<div id="bar"><button type="button" id="ex">すべて広げる</button><button type="button" id="co">最初に戻す</button><span>枠をクリックで広げる。ドラッグで動かす。</span></div><div id="wrap"><div id="map"></div></div>
+</style><script>/* 明るい表示と暗い表示の切り替えのボタン。skill-output.css の写しと一緒に、出力の HTML の <head> の中に写す。手で直さない */
+(() => {
+  const root = document.documentElement;
+  try { const saved = localStorage.getItem('so-theme'); if (saved === 'light' || saved === 'dark') root.dataset.theme = saved; } catch {}
+  const mq = matchMedia('(prefers-color-scheme: dark)');
+  const now = () => root.dataset.theme || (mq.matches ? 'dark' : 'light');
+  const add = () => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'so-btn so-theme-toggle';
+    btn.setAttribute('aria-label', '明るい表示と暗い表示を切り替える');
+    const show = () => { btn.textContent = now() === 'dark' ? '☀' : '☾'; };
+    btn.addEventListener('click', () => {
+      root.dataset.theme = now() === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('so-theme', root.dataset.theme); } catch {}
+      show();
+    });
+    mq.addEventListener('change', show);
+    show();
+    document.body.appendChild(btn);
+  };
+  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+})();
+</script></head><body>
+<main class="page"><div class="paper">
+<header class="head"><div class="head-text"><p class="skillname">skill名: <span class="so-code">fixing-ui-against-design-md</span></p><h1>DESIGN.md との画面の突き合わせの指摘の直し</h1><p class="purpose">DESIGN.md との画面の突き合わせで出た指摘を、直す前と同じ物差しで調べ直せるようにするために、ユーザーが頼んだ指摘だけを、プロジェクトの今の書き方に合わせて直し、直したあとの画面を写真で確かめる。</p></div><div class="marks"><div class="mark off"><button type="button" aria-expanded="false" aria-controls="pop0"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up0" d="M14 50a36 36 0 0 1 72 0" stroke="none"/><path id="dn0" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up0" startOffset="50%">SAFETY</textPath></text><path d="M38 49l8 8 16-17" stroke-width="4"/></svg><span>安全性</span></button><div class="pop" id="pop0" role="region" aria-label="安全性の認定" hidden><h2>安全性の認定</h2><p>まだ確かめていません。</p></div></div><div class="mark off"><button type="button" aria-expanded="false" aria-controls="pop1"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up1" d="M14 50a36 36 0 0 1 72 0" stroke="none"/><path id="dn1" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up1" startOffset="50%">QUALITY</textPath></text><path d="M50 36l4 9 10 1-8 7 2 10-8-5-8 5 2-10-8-7 10-1z" stroke-width="2.5"/></svg><span>品質</span></button><div class="pop" id="pop1" role="region" aria-label="品質の認定" hidden><h2>品質の認定</h2><p>まだ確かめていません。</p></div></div><div class="mark off"><button type="button" aria-expanded="false" aria-controls="pop2"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up2" d="M14 50a36 36 0 0 1 72 0" stroke="none"/><path id="dn2" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up2" startOffset="50%">TESTED</textPath></text><path d="M43 38v24l20-12z" stroke-width="3"/></svg><span>動作確認</span></button><div class="pop" id="pop2" role="region" aria-label="動作確認の認定" hidden><h2>動作確認の認定</h2><p>まだ確かめていません。</p></div></div></div></header>
+<section class="chapter"><h2>1. 依頼の例</h2>
+<div class="ask">1、3、12 を直して。9 は案 2。4 は直さない(独自のフォーカスの表示を box-shadow で持つため)</div><div class="ask">全部直して。決めてもらう指摘は、勧める案で</div><div class="ask">../ui-check-results/my-app/2026-12-04-1030 の指摘を直して。</div><div class="ask">全部直して</div><div class="ask">1、3 を直して。9 は案 2</div><div class="ask">4 は直さない(理由)</div><div class="ask">修正まで</div>
 </section>
-<section id="s1" class="sec"><h2>skill出力の見本</h2>
-<p class="lead">このスキルが書く最終出力の見本は 2 個ある(CSS 1、JSON 1)。テストの架空の入力で、このスキルのスクリプトを流して作った。カードを押すと、その見本を開く。</p>
-<div class="grid"><button type="button" class="smp" data-i="0"><span class="kind">CSS</span><code>src/pages/login.css</code><span class="meta">8 行</span></button><button type="button" class="smp" data-i="1"><span class="kind">JSON</span><code>ui-check-results/直さないと決めた箇所の一覧.json</code><span class="meta">15 行</span></button></div>
-<div id="modal" hidden><div class="box" role="dialog" aria-modal="true"><div class="mhead"><code id="mt"></code><button type="button" id="mx">閉じる</button></div><div id="mb"></div></div></div>
-<script type="application/json" id="smpdata">[{"rel":"src/pages/login.css","html":false,"text":".login {\n  color: #1A1A1C;\n  border-radius: 8px;\n}\n.login input:focus {\n  outline: none;\n  box-shadow: 0 0 0 2px #1A1A1C;\n}\n"},{"rel":"ui-check-results/直さないと決めた箇所の一覧.json","html":false,"kind":"json","text":"{\n  \"記録\": [\n    {\n      \"指摘の番号\": 4,\n      \"ファイル\": \"src/pages/login.css\",\n      \"行\": 6,\n      \"引用\": \"outline: none;\",\n      \"規則\": \"Accessibility-03\",\n      \"理由\": \"独自のフォーカスの表示を box-shadow で持つため\",\n      \"指紋\": \"fileQuote/v1:903f67fd39846794e416206b143a80fc\",\n      \"決めた日\": \"2026-12-17\"\n    }\n  ],\n  \"場所の決まらない記録\": []\n}\n"}]</script>
+<section class="chapter"><h2>2. 出力の例</h2>
+<div class="cards"><div class="so-card" data-so-keep><span class="so-tag kind">ファイル</span><span class="fname">src/pages/login.css</span><button type="button" class="so-btn" data-sample="0">見本を見る</button></div><div class="so-card" data-so-keep><span class="so-tag kind">ファイル</span><span class="fname">ui-check-results/直さないと決めた箇所の一覧.json</span><button type="button" class="so-btn" data-sample="1">見本を見る</button></div></div>
 </section>
-<section id="s2" class="sec"><h2>skillスクリプトの一覧</h2>
-<div class="card"><h3><code>scripts/append-skip-list.mjs</code></h3><dl><dt>何をするか</dt><dd>直しの案の JSON の skip_rows の件を、指摘の一覧の指紋と場所と引用つきで、直さないと決めた箇所の一覧の JSON に追加する。前の回の件は残し、指紋と規則が同じ件は追加しない。書く前に、共通の確かめ(形、番号が一覧と DESIGN.md にあること、引用が画面のファイルのその行にあること)を行う(step 3-8)</dd><dt>使う step</dt><dd>3-8</dd><dt>読むもの</dt><dd>&lt;一時フォルダのパス&gt;/直しの案.json の folder と project と skip_rows、直しの案の folder の直す対象の SARIF の指摘の一覧、&lt;project&gt;/ui-check-results/直さないと決めた箇所の一覧.json(あるとき)、SARIF の DESIGN.md のパスのファイルと、場所が指す画面のファイル</dd><dt>書くもの</dt><dd>追加する件が 1 件以上で、確かめに合ったときだけ、&lt;project&gt;/ui-check-results/直さないと決めた箇所の一覧.json(フォルダがなければ作る。前の件を残し、追加する件を末尾に置く)。確かめのための候補を &lt;一時フォルダのパス&gt;/直さないと決めた箇所の一覧.json と &lt;一時フォルダのパス&gt;/追加する件.json に書く。標準出力に「書いた: &lt;パス&gt;」か「書かなかった: 追加する件が 0 件」の 1 行。終了コード 1 と 2 のときは、標準エラーに外れの行と、「理由: 」と「ユーザーが次にすること: 」で始まる 2 行</dd></dl></div>
-<div class="card"><h3><code>scripts/apply-fixes.js</code></h3><dl><dt>何をするか</dt><dd>画面のファイル 1 つの直しの組(置き換えの組と、CSS を追加する組)のすべての位置を、直す前の中身で決め(字下げだけが違う前の文は、行頭の空白を除いて比べ、後の文の字下げをそろえる)、同じ前の文、重なる前の文、同じオブジェクトの同じキーを見つけ、見つからず --write があるときは、位置の後ろの組から順に当てた全文をファイルに 1 回だけ書く。改行の違い(CRLF と LF)は無視して位置を決め、置き換えた範囲の外の改行は元のまま保ち、後の文の改行は範囲の先頭の行にそろえる。直しの組の json の形と結果の形は、references/直し方の決まりと書く形.md の「直しの組の json の形」と「apply-fixes.js の結果の形」の章</dd><dt>使う step</dt><dd>3-2</dd><dt>読むもの</dt><dd>&lt;画面のファイルのパス&gt;、&lt;直しの組の json のパス&gt;</dd><dt>書くもの</dt><dd>--write があり、重なりも位置の決まらない組もなく、「書く」の組が 1 つ以上あるときだけ &lt;画面のファイルのパス&gt;。標準出力に {&quot;edits&quot;,&quot;conflicts&quot;,&quot;written&quot;} の 1 行の JSON。終了コード 2 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行</dd></dl></div>
-<div class="card"><h3><code>scripts/check-final-outputs.mjs</code></h3><dl><dt>何をするか</dt><dd>SKILL.md の最終出力の表の、出力の種類が「ファイル」と「フォルダ」の行を、作業フォルダの中身と比べる。</dd><dt>使う step</dt><dd>4-1</dd><dt>読むもの</dt><dd>&lt;SKILL.md のパス&gt;、&lt;作業フォルダ&gt; の下の、見分け方のパスのフォルダの中身</dd><dt>書くもの</dt><dd>なし(合わない行を標準エラーに出す)</dd></dl></div>
-<div class="card"><h3><code>scripts/check-fix-plan.mjs</code></h3><dl><dt>何をするか</dt><dd>step 3-2 で AI が書いた直しの案の JSON を、形、status と reason の選択肢、直しの組の json があるか、fixes の番号が直しの組の numbers にあるか、選んだ指摘との件数と番号の食い違いと、変更の組(選んだ案の 2 件目からの変更)のすべての変更が直しの組にあること(同じ箇所の指摘をまとめた組は、変更の直す前の文を含み、指定の増減か並びが合えばよい)と、直したあとの見た目が plan の looks にあることで確かめ、直しを当てた写しで、まとめた組の前の文、同じイベントの処理の重なり、直しが新しく書く入力の上限(maxlength、minlength、max、min、pattern)の値が、定義の根拠を持つ案の値か、利用者が指定した値であること、タグと括弧のつり合い(タグのつり合いを見る拡張子は、共通の設定の JSON の「マークアップ」「部品」「テンプレート」の拡張子。テンプレートの拡張子では、テンプレートの区切りの中を空白にしてから数える)、書くだけの名前を確かめる(step 3-2)</dd><dt>使う step</dt><dd>3-2</dd><dt>読むもの</dt><dd>スキルのフォルダの assets/画面のファイルの書き方.json(タグのつり合いを見る拡張子と、テンプレートの区切り)、&lt;一時フォルダのパス&gt;/直しの案.json、&lt;一時フォルダのパス&gt;/選んだ指摘.json、&lt;一時フォルダのパス&gt;/直す前の文.json(あるとき)、選んだ指摘の中身.json(まとめた組を確かめるとき)、直しの案の JSON の files の edits が指す直しの組の json と、files の path の画面のファイル(直しは、一時フォルダの写しに当てる)</dd><dt>書くもの</dt><dd>&lt;一時フォルダのパス&gt;/残った箇所.json(指摘の行の範囲の中に直す前の文が残る箇所)と、&lt;一時フォルダのパス&gt;/写し-&lt;ファイルの何件目&gt;.&lt;拡張子&gt;(確かめたあとに消す)(外れた箇所ごとに、箇所と直し方の行を標準エラーに出す。合格のときは標準出力に「合格: 」で始まる 1 行を出す。終了コード 1 と 2 と 3 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行を出す)</dd></dl></div>
-<div class="card"><h3><code>scripts/check-links.mjs</code></h3><dl><dt>何をするか</dt><dd>確かめる JSON の番号の欄と引用の欄が、基準フォルダのファイルにあるかを、つながりの一覧に沿って確かめる</dd><dt>使う step</dt><dd>なし(ほかのスクリプトが実行する)</dd><dt>読むもの</dt><dd>引数の 2 ファイルと、つながりの一覧が指す基準フォルダの下のファイル</dd><dt>書くもの</dt><dd>なし(外れを 1 件 1 行で標準エラーに出す)</dd></dl></div>
-<div class="card"><h3><code>scripts/check-photo-judgement.mjs</code></h3><dl><dt>何をするか</dt><dd>写真の判定.json(直す前と直したあとの写真を比べた、実行者の判定)が、形のファイルに合い、直したあとの写真がある画面ごとに判定を 1 件ずつ持ち、直した指摘のすべての番号がいずれかの判定の指摘の番号に入り、判定「崩れている」が指摘の番号を 1 件以上持つことを確かめる。確かめる前に、直す前と直したあとの写真が同じ画面の「崩れている」は「決まらない」に置き換える</dd><dt>使う step</dt><dd>3-6</dd><dt>読むもの</dt><dd>&lt;一時フォルダのパス&gt;/写真の判定.json、写真の一覧.json と、その画面の前の写真と後の写真、直しの案.json</dd><dt>書くもの</dt><dd>&lt;一時フォルダのパス&gt;/写真の判定.json(判定を置き換えたときだけ。外れを 1 件 1 行で標準エラーに出す)</dd></dl></div>
-<div class="card"><h3><code>scripts/check-screen-access.mjs</code></h3><dl><dt>何をするか</dt><dd>画面の権限.json(AI が決めた、画面ごとの権限のグループと根拠)が、依頼のすべての画面を 1 回ずつ持ち、権限のグループが準備情報の権限のグループのどれかであり、根拠の引用が 1 行の文字列で、その画面のパスを持つ文書の行であることを確かめる(形とファイルの行の確かめは、check-shape.mjs と check-links.mjs が行う)</dd><dt>使う step</dt><dd>2-7</dd><dt>読むもの</dt><dd>引数の 2 ファイル</dd><dt>書くもの</dt><dd>なし(外れを 1 件 1 行で標準エラーに出す)</dd></dl></div>
-<div class="card"><h3><code>scripts/check-shape.mjs</code></h3><dl><dt>何をするか</dt><dd>確かめる JSON が、形のファイル(JSON Schema)に合うかを Ajv で確かめる。形のファイル自体が、閉じた形と必須の欄と空でない文字列を持つかも確かめる</dd><dt>使う step</dt><dd>なし(ほかのスクリプトが実行する)</dd><dt>読むもの</dt><dd>引数の 2 ファイル</dd><dt>書くもの</dt><dd>なし(外れを 1 件 1 行で標準エラーに出す)</dd></dl></div>
-<div class="card"><h3><code>scripts/collect-access-sources.mjs</code></h3><dl><dt>何をするか</dt><dd>画面ごとに開ける権限のグループを決める材料として、e2e/info/準備情報.json のアカウントの権限のグループと、その出典の行、e2e/lib/users.mjs の利用者(名前と権限のグループ)、アプリのリポジトリの文書(.md、.mdx、.txt、.adoc、.rst)の中で画面のパスを持つ行(前後 2 行つき)を、一時フォルダの 権限の材料.json に書く</dd><dt>使う step</dt><dd>なし(ほかのスクリプトが実行する)</dd><dt>読むもの</dt><dd>&lt;e2e/ のフォルダ&gt;/info/準備情報.json、&lt;e2e/ のフォルダ&gt;/lib/users.mjs(関数 listLoginUsers だけ)、アプリのリポジトリの文書</dd><dt>書くもの</dt><dd>&lt;一時フォルダのパス&gt;/権限の材料.json。標準出力に {&quot;権限のグループの数&quot;, &quot;利用者の数&quot;, &quot;候補の行の数&quot;} の 1 行の JSON。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行</dd></dl></div>
-<div class="card"><h3><code>scripts/find-project-folder.mjs</code></h3><dl><dt>何をするか</dt><dd>プロジェクトのフォルダ(依頼の文面の値。ないときは、直す対象の SARIF の指摘の一覧の run の properties「プロジェクトのフォルダ」の値。その値もないときは、作業フォルダから親へたどって最初に .git を持つフォルダ。それもないときは作業フォルダ)を絶対パスに決め、フォルダがあるかを確かめ、直さないと決めた箇所の一覧のパスと、画面のパスの一覧を決める(step 2-3)</dd><dt>使う step</dt><dd>2-3</dd><dt>読むもの</dt><dd>&lt;指摘の一覧のフォルダ&gt; の直す対象の SARIF の指摘の一覧(run の properties「プロジェクトのフォルダ」は依頼の文面の値がないときだけ、「画面」は --screen がないときだけ)、作業フォルダとその親のフォルダの .git があるか</dd><dt>書くもの</dt><dd>なし(標準出力に {&quot;プロジェクトのフォルダ&quot;: &quot;&lt;絶対パス&gt;&quot;, &quot;直さないと決めた箇所の一覧のパス&quot;: &quot;&lt;プロジェクトのフォルダ&gt;/ui-check-results/直さないと決めた箇所の一覧.json&quot;, &quot;画面のパスの一覧&quot;: [--screen の値。ないときは、SARIF の run の properties「画面」の / で始まる文字列。どちらもないときは空]} の 1 行の JSON。パスの区切りは /。終了コード 1 と 2 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)</dd></dl></div>
-<div class="card"><h3><code>scripts/find-selection.mjs</code></h3><dl><dt>何をするか</dt><dd>指摘の一覧のフォルダから、直す対象の一覧(回の数が最も大きい調べ直し-&lt;回&gt;/調べ直しの結果.json か、なければ 指摘の一覧.json)と同じフォルダの 直す指摘の選択.json を探し、読む直前に共通の確かめ(形と、承認の番号が一覧にあること)を行い、一覧の版が今の一覧と合う最後の承認があるかを確かめる(step 2-2)</dd><dt>使う step</dt><dd>2-2</dd><dt>読むもの</dt><dd>&lt;指摘の一覧のフォルダ&gt; の直下のフォルダの名前、直す対象の一覧の JSON、同じフォルダの 直す指摘の選択.json、同じフォルダの 照合の記録/確定した入力.json の「終わり方」</dd><dt>書くもの</dt><dd>なし(標準出力に、選択のファイルの絶対パス 1 行。終了コード 1 と 2 のときは、標準エラーに外れの行と、「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)</dd></dl></div>
-<div class="card"><h3><code>scripts/fingerprint.mjs</code></h3><dl><dt>何をするか</dt><dd>指摘の指紋(ファイルと引用から作る fileQuote/v1)を作り、前の回と今の回の SARIF を指紋で比べて、指摘の増減を報告する</dd><dt>使う step</dt><dd>なし(ほかのスクリプトが読む)</dd><dt>読むもの</dt><dd>compare のとき、引数の JSON のファイル</dd><dt>書くもの</dt><dd>なし(標準出力に指紋 1 行か、比べた結果の JSON を出す)</dd></dl></div>
-<div class="card"><h3><code>scripts/limit-values.js</code></h3><dl><dt>何をするか</dt><dd>直しで新しく書く入力の上限(maxlength、minlength、max、min、pattern)の値を、値の定義の根拠で確かめ、確かめられない値を {値} にする部品。上限の指定を読み取る(limitsIn)、増えた指定を出す(addedLimits)、根拠にできない理由を出す(evidenceProblem)、直し方の案の並びを確かめる(gate)。PLACEHOLDER は値の決まらない箇所に書く文字。ほかのスクリプトが読み込んで使う</dd><dt>使う step</dt><dd>なし(ほかのスクリプトが読む)</dd><dt>読むもの</dt><dd>根拠が指すファイル(evidenceProblem と gate が読む)</dd><dt>書くもの</dt><dd>なし</dd></dl></div>
-<div class="card"><h3><code>scripts/load-ajv.mjs</code></h3><dl><dt>何をするか</dt><dd>Ajv 一式(ajv、ajv-formats、ajv-keywords)を .tools から読み、ほかのスクリプトが import して使えるようにする部品</dd><dt>使う step</dt><dd>なし(ほかのスクリプトが読む)</dd><dt>読むもの</dt><dd>&lt;このファイルの親の親&gt;/.tools/node_modules(環境変数があるときはそのフォルダの node_modules)</dd><dt>書くもの</dt><dd>なし</dd></dl></div>
-<div class="card"><h3><code>scripts/make-sample.mjs</code></h3><dl><dt>何をするか</dt><dd>テストの架空の入力で apply-fixes.js を流し、直した画面のファイルと直さないと決めた箇所の一覧の見本を書く(見本を作るコマンド)</dd><dt>使う step</dt><dd>なし(見本を作るコマンド)</dd><dt>読むもの</dt><dd>なし(apply-fixes.js を子のプロセスで実行する)</dd><dt>書くもの</dt><dd>&lt;見本のフォルダ&gt;/src/pages/login.css、&lt;見本のフォルダ&gt;/ui-check-results/直さないと決めた箇所の一覧.json。環境変数 TMPDIR の下の一時フォルダ(直しの組の json を置き、終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/next.mjs</code></h3><dl><dt>何をするか</dt><dd>手順の進め方のスクリプトとして、assets/手順の進め方/流れ.md の step(スクリプトを実行して終了コードで次へ進むだけの step)を、渡された番号の step から順に実行し、SKILL.md にある step か中止で止まって、次の step の番号と、変わった値と、実行したコマンドと、チャットに出す行を JSON で出す</dd><dt>使う step</dt><dd>SKILL.md にない番号の step のすべて</dd><dt>読むもの</dt><dd>&lt;一時フォルダのパス&gt;/手順の進め方の値.json、各 step のスクリプトの出力</dd><dt>書くもの</dt><dd>&lt;一時フォルダのパス&gt;/手順の進め方の値.json、各 step のスクリプトが書くもの。標準出力に JSON({&quot;次の step&quot;, &quot;値&quot;, &quot;実行したコマンド&quot;, &quot;表示&quot;})。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行</dd></dl></div>
-<div class="card"><h3><code>scripts/open-screen.mjs</code></h3><dl><dt>何をするか</dt><dd>アプリのリポジトリの e2e/ の中に、画面を開いて測る一時のテストを 1 本書き、e2e/lib/run-e2e.mjs でそのテストだけを流し、画面の写真と、要素ごとの計算された見た目と、その値を決めている css を、指定の置き場に JSON と画像で書き、一時のテストを消す</dd><dt>使う step</dt><dd>なし(ほかのスクリプトが読む)</dd><dt>読むもの</dt><dd>&lt;e2e/ のフォルダ&gt;/lib/run-e2e.mjs と、e2e/lib/users.mjs(関数 listLoginUsers だけ。ID とパスワードは読み出さない)、&lt;アプリのリポジトリ&gt; の下の css のファイルの名前</dd><dt>書くもの</dt><dd>&lt;出力のフォルダ&gt;/&lt;出力の名前&gt;.json、&lt;出力のフォルダ&gt;/&lt;出力の名前&gt;.png、e2e/cases/screen-measure-&lt;乱数&gt;/measure.e2e.ts(流したあとに消す)、&lt;出力のフォルダ&gt;/.screen-measure-&lt;乱数&gt;.json と .raw の一時のファイル(流したあとに消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/photograph-screens.mjs</code></h3><dl><dt>何をするか</dt><dd>アプリのリポジトリの e2e/ のログインの状態で画面のパスを開き、画面の写真を撮って、一時フォルダの 写真の一覧.json と 写真/ に書く。4 つの動作を持つ。prepare は、写真を撮れる前提(画面のパス、e2e/、権限の材料)を確かめて 写真の一覧.json を書く。前と後は、画面ごとに、画面の権限.json の権限のグループの利用者を順に試して開き、直す前と直したあとの写真を 1 枚ずつ撮る(後は、前に開けた利用者で開く)。突き合わせは、画面ごとに、幅 1440、768、375 で写真を撮り、要素ごとの計算された見た目を測って、一時フォルダの 測った値.json に書く</dd><dt>使う step</dt><dd>2-6(prepare)、2-8(前)、3-5(後)</dd><dt>読むもの</dt><dd>&lt;プロジェクトのフォルダ&gt;/e2e/(lib/run-e2e.mjs と e2e.config.ts と lib/users.mjs の利用者の名前と権限のグループだけ。ID とパスワードは読み出さない)、&lt;一時フォルダのパス&gt;/画面の権限.json と 写真の一覧.json</dd><dt>書くもの</dt><dd>&lt;一時フォルダのパス&gt;/写真の一覧.json、&lt;一時フォルダのパス&gt;/写真/(前-&lt;番号&gt;.png、後-&lt;番号&gt;.png、突き合わせのときは &lt;画面の番号&gt;-&lt;幅&gt;.png)、突き合わせのときは &lt;一時フォルダのパス&gt;/測った値.json。prepare は、collect-access-sources.mjs が書く 権限の材料.json も書く。標準出力に 1 行の JSON。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行</dd></dl></div>
-<div class="card"><h3><code>scripts/read-findings.mjs</code></h3><dl><dt>何をするか</dt><dd>指摘の一覧のフォルダから直す対象の json(直下の 調べ直し-&lt;回&gt; のうち回の数が最も大きいフォルダに 調べ直しの結果.json があればそのファイル、なければ 指摘の一覧.json)を決め、読む直前に共通の確かめ(形、規則の番号が DESIGN.md にあること)と SARIF の場所の引用の確かめを行い、勧める案を読む md と、直さないと決めた箇所の一覧があるかを決める(step 2-4)</dd><dt>使う step</dt><dd>2-4</dd><dt>読むもの</dt><dd>&lt;指摘の一覧のフォルダ&gt; の直下のフォルダの名前、直す対象の json、&lt;直さないと決めた箇所の一覧のパス&gt;(あるときに形だけ)、SARIF の DESIGN.md のパスのファイルと、場所が指す画面のファイル</dd><dt>書くもの</dt><dd>なし(標準出力に {&quot;直す対象の json&quot;: &quot;&lt;パス&gt;&quot;, &quot;件数&quot;: &lt;結果の数&gt;, &quot;直さないと決めた箇所の一覧&quot;: &quot;&lt;パスか「なし」&gt;&quot;} の 1 行の JSON。終了コード 1 と 2 のときは、標準エラーに外れの行と、「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)</dd></dl></div>
-<div class="card"><h3><code>scripts/run-checks.mjs</code></h3><dl><dt>何をするか</dt><dd>直しの案の JSON の files に status が「書く」のファイルがあるときに、プロジェクトの package.json の scripts の build、typecheck、test のうちあるものを、この順に npm --prefix &quot;&lt;project&gt;&quot; run &lt;名前&gt; で実行し、確かめのコマンドの結果を出す(step 3-9)</dd><dt>使う step</dt><dd>3-9</dd><dt>読むもの</dt><dd>&lt;一時フォルダのパス&gt;/直しの案.json の project と files の status、&lt;project&gt;/package.json(あるとき)</dd><dt>書くもの</dt><dd>なし(確かめのコマンドが作るファイルは、プロジェクトの決まりのまま残す。標準出力に、確かめのコマンドの結果 [{&quot;command&quot;: &quot;&lt;コマンド&gt;&quot;, &quot;code&quot;: &lt;終了コード&gt;}] の 1 行の JSON。「書く」のファイルが 0 件か、package.json がないか、3 つの名前のどれもないときは []。終了コード 1 と 2 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)</dd></dl></div>
-<div class="card"><h3><code>scripts/sarif-findings.js</code></h3><dl><dt>何をするか</dt><dd>SARIF 2.1.0 の指摘の一覧(指摘の一覧.json か調べ直しの結果.json)から、直す対象の一覧を決め、指摘 1 件ごとの旧欄(number、weight、file、line、quote など)を作り直し、直す指摘の選択の承認 1 件を決める部品(ほかのスクリプトが読む)</dd><dt>使う step</dt><dd>なし(ほかのスクリプトが読む)</dd><dt>読むもの</dt><dd>なし(findTarget は指摘の一覧のフォルダの直下のフォルダの名前を読む)</dd><dt>書くもの</dt><dd>なし</dd></dl></div>
-<div class="card"><h3><code>scripts/screen-collect.mjs</code></h3><dl><dt>何をするか</dt><dd>画面を開いたブラウザの中で、要素ごとの計算された見た目と、その値を決めている css を集める部品(ページの中で動かす関数と、その結果を直す関数)</dd><dt>使う step</dt><dd>なし(ほかのスクリプトが読む)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>なし</dd></dl></div>
-<div class="card"><h3><code>scripts/select-findings.js</code></h3><dl><dt>何をするか</dt><dd>返事の文か、直す指摘の選択のファイル(承認の配列を持つ JSON)から、直す番号、選んだ案の番号、直さない番号と理由を取り出し、「勧める案で」の返事のときは一覧の JSON の勧める案を選んだ案に入れ、直す対象の SARIF の指摘の一覧から番号の指摘を抜き出して重さの重い順に並べ、選んだ指摘の中身と直す前の文を書く(step 3-1)</dd><dt>使う step</dt><dd>3-1</dd><dt>読むもの</dt><dd>&lt;直す対象の json のパス&gt;、&lt;返事のファイルのパス&gt;、返事が文のときの、直す対象の json と同じフォルダの 照合の記録/確定した入力.json、直す対象の json の結果ごとの 勧める案</dd><dt>書くもの</dt><dd>&lt;選んだ指摘の JSON のパス&gt;と、同じフォルダの 選んだ指摘の中身.json(直す番号と直さない番号の指摘の旧欄の配列。直す番号を先に、直さない番号を後に並べる)と、同じフォルダの 直す前の文.json(JSON は {&quot;&lt;番号&gt;&quot;: {&quot;line&quot;, &quot;before&quot;(指摘の fix_before)}}。kind が insert の指摘と、fix_before が空の指摘は入れない)(どれも終了コード 0 のときだけ)。標準出力にも同じ 1 行の JSON を出す。JSON は {&quot;fix&quot;: 重さが「直す」の番号を先に、同じ重さの中を番号の小さい順に並べた直す番号の配列, &quot;skip&quot;: [{&quot;number&quot;, &quot;reason&quot;(返事の括弧の中の理由。ないときは空の文字列)}], &quot;plans&quot;: {&quot;&lt;直す番号&gt;&quot;: &lt;選んだ案の番号&gt;}} と、選んだ案が 2 件目からの変更を持つ番号だけの &quot;changes&quot;({&quot;&lt;番号&gt;&quot;: [{&quot;file&quot;, &quot;before&quot;, &quot;occurrence&quot;, &quot;after&quot;}]}。選んだ案がないときは勧める案、なければ案 1)と、直したあとの見た目を持つ番号の &quot;looks&quot;({&quot;&lt;番号&gt;&quot;: &quot;&lt;直したあとの見た目の 1 文&gt;&quot;})と、「勧める案で」の返事のときだけ &quot;no_recommended&quot;(一覧の JSON に勧める案がないか、勧める案が案の数の範囲の外で、案 1 にした番号の配列)と、1 件以上のときだけの &quot;value_needed&quot;(値が要るのに直す番号にも直さない番号にもない番号の配列)と &quot;manual_needed&quot;(手で直す指摘の番号の配列)を持つ。終了コード 1 のときは、標準出力に「一覧にない番号: 」か「読み取れない返事: 」の行。終了コード 1 と 2 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行</dd></dl></div>
-<div class="card"><h3><code>scripts/settle-photo-check.mjs</code></h3><dl><dt>何をするか</dt><dd>写真の確かめの結果を確定する。判定「崩れている」の指摘の番号を含むファイル(直したあとに画面を開けなかったときは、書いたすべてのファイル)を、書く前に取っておいた元のファイルに戻し、直した行.json から戻したファイルと番号を除き、写真を結果のフォルダの 直しの写真/&lt;日時&gt;/ に写して、写真の一覧.json に戻した番号とファイルと写真の保存先を書く。写真の確かめをしていないときは、何もしない</dd><dt>使う step</dt><dd>3-7</dd><dt>読むもの</dt><dd>&lt;一時フォルダのパス&gt;/写真の一覧.json、写真の判定.json、直しの案.json、元のファイルの一覧.json、元のファイル/、写真/、直しの案の folder の直した行.json</dd><dt>書くもの</dt><dd>戻したファイル(判定「崩れている」のファイルだけ)、直しの案の folder の 直した行.json(戻した分を除く)、&lt;直しの案の folder&gt;/直しの写真/&lt;日時&gt;/、&lt;一時フォルダのパス&gt;/写真の一覧.json。標準出力に 1 行の JSON。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行</dd></dl></div>
-<div class="card"><h3><code>scripts/show-fix-report.mjs</code></h3><dl><dt>何をするか</dt><dd>直しの案の JSON と確かめのコマンドの結果から、step 3-10 の直しの報告(成果物の表示)を作って標準出力に出す。表示の行の決まりは assets/手順の進め方/直しの報告.md</dd><dt>使う step</dt><dd>3-10</dd><dt>読むもの</dt><dd>&lt;一時フォルダのパス&gt;/直しの案.json、写真の一覧.json と 写真の判定.json と 選んだ指摘.json(あるときだけ)</dd><dt>書くもの</dt><dd>なし(標準出力に直しの報告の行。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/ajv-skip.mjs</code></h3><dl><dt>何をするか</dt><dd>Ajv 一式(ajv、ajv-formats、ajv-keywords)が .tools/ にそろうかを、load-ajv.mjs が読めるかで決め、Ajv を使うテストが飛ばす理由を出す部品</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>load-ajv.mjs が読む .tools/node_modules(環境変数 SKILL_DATA_CHECK_TOOLS があるときはそのフォルダ)</dd><dt>書くもの</dt><dd>なし</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/append-skip-list.test.mjs</code></h3><dl><dt>何をするか</dt><dd>append-skip-list.mjs が、直しの案の skip_rows の件を、指摘の一覧の指紋(そのまま写す)と場所と引用と決めた日つきで、直さないと決めた箇所の一覧に追加し(前の件を残し、指紋と規則が同じ件は追加しない。場所の決まらない指摘は「場所の決まらない記録」に置く)、書く前に共通の確かめ(形、番号が一覧と DESIGN.md にあること、引用が画面のファイルのその行にあること)に外れた追加を 1 で止め、追加する件が 0 件のときは書かず、呼び出しの誤りは 2 で、1 と 2 で「理由: 」「ユーザーが次にすること: 」の 2 行を出すかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>このテストの 1 つ上の append-skip-list.mjs と、sarif-fixture.js</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/apply-fixes.test.js</code></h3><dl><dt>何をするか</dt><dd>apply-fixes.js が、直しの組の位置を直す前の中身で決め、同じ前の文、重なる前の文、同じキーを conflicts に出し、--write のときだけ全文を 1 回書くことと、引数と直しの組の json の誤りで終了コード 2 になり、標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行を出すことを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の apply-fixes.js</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/check-final-outputs.test.mjs</code></h3><dl><dt>何をするか</dt><dd>check-final-outputs.mjs の終了コードが、合う場合に 0、合わない場合に 1、引数の誤りで 2 になるかを確かめる。</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/check-fix-plan.test.mjs</code></h3><dl><dt>何をするか</dt><dd>check-fix-plan.mjs が、直しの案の JSON の形、status と reason の選択肢、直しの組の json があるか、fixes の番号が直しの組の numbers にあるか、選んだ指摘との番号の食い違いを見分け、まとめた組の前の文、同じイベントの処理、タグと括弧のつり合い、書くだけの名前で直しの組の書き直しを求め、合格は 0、外れは 1、呼び出しの誤りと読めないファイルは 2、書き直しは 3 で終わり、1 と 2 と 3 で「理由: 」「ユーザーが次にすること: 」の 2 行を出すかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>このテストの 1 つ上の check-fix-plan.mjs</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/check-links.test.mjs</code></h3><dl><dt>何をするか</dt><dd>check-links.mjs の終了コードが、番号と引用がつながるときに 0、つながらないときに 1、つながりの一覧の形の違いと引数の誤りで 2 になり、外れの行が場所と直し方を持つかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/check-photo-judgement.test.mjs</code></h3><dl><dt>何をするか</dt><dd>check-photo-judgement.mjs が、写真の判定.json を、形、画面ごとに 1 件の判定、直した指摘の番号が判定に入ること、判定「崩れている」が指摘の番号を持つことで確かめ、外れで終了コード 1、呼び出しの誤りで 2 になることを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の check-photo-judgement.mjs</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/check-screen-access.test.mjs</code></h3><dl><dt>何をするか</dt><dd>check-screen-access.mjs の、依頼のすべての画面を 1 回ずつ持つこと、権限のグループが準備情報の名前であること、引用が画面のパスを持つ 1 行であること、根拠が候補の行にあることを、外れを 1 で返して確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>../check-screen-access.mjs</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/check-shape.test.mjs</code></h3><dl><dt>何をするか</dt><dd>check-shape.mjs の終了コードが、合う JSON で 0、外れで 1、閉じていない形のファイルで 1、読めないファイルと引数の誤りで 2 になり、外れの行が場所と直し方を持つかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/collect-access-sources.test.mjs</code></h3><dl><dt>何をするか</dt><dd>collect-access-sources.mjs の、文書の中の画面のパスを持つ行の取り出し(前後 2 行、上限)と、権限の材料.json の書き出し(権限のグループ、利用者、画面ごとの候補の行)を確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>../collect-access-sources.mjs と、同じフォルダの sample-app/(あるときだけ)</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/final-outputs-table.test.mjs</code></h3><dl><dt>何をするか</dt><dd>SKILL.md の最終出力の表が、スクリプトの書くファイルと、突き合わせのスキルが書いたファイルと、写真の確かめの写真(直しの写真/)を持つ結果のフォルダを、共通のスクリプト check-final-outputs.mjs で確かめて合うことと、表にないファイルを置くと終了コード 1 になることを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の check-final-outputs.mjs、2 つ上の SKILL.md</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/find-project-folder.test.mjs</code></h3><dl><dt>何をするか</dt><dd>find-project-folder.mjs が、依頼の文面の値、SARIF の指摘の一覧の run の properties「プロジェクトのフォルダ」の値、.git を持つ親のフォルダ、作業フォルダの順にプロジェクトのフォルダを決め、相対パスを作業フォルダから決め、直さないと決めた箇所の一覧のパスを出し、ないフォルダは 1、呼び出しの誤りは 2 で、1 と 2 で「理由: 」「ユーザーが次にすること: 」の 2 行を出すかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>このテストの 1 つ上の find-project-folder.mjs</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/find-selection.test.mjs</code></h3><dl><dt>何をするか</dt><dd>find-selection.mjs が、直す対象の一覧と同じフォルダの 直す指摘の選択.json を探し、形とつながりに合い、一覧の版が今の一覧と合う最後の承認があればパスを出し(0)、合う承認がないか、形かつながりに外れれば 1、ないときは終わり方が「修正まで」なら 1、ほかは 3、引数の誤りは 2 になるかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の find-selection.mjs と sarif-findings.js</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/fingerprint.test.mjs</code></h3><dl><dt>何をするか</dt><dd>fingerprint.mjs の指紋が、空白と区切りの違いで変わらず、compare が 4 つの状態と古い記録を出し、入力の違いで 1 か 2 になるかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/limit-values.test.js</code></h3><dl><dt>何をするか</dt><dd>select-findings.js が、値の要る指摘を「全部直して」から除き、指定された値を案の {値} に入れることと、check-fix-plan.mjs が、根拠のある値と指定された値だけを通すことを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の select-findings.js と check-fix-plan.mjs、sarif-fixture.js</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/load-ajv.test.mjs</code></h3><dl><dt>何をするか</dt><dd>load-ajv.mjs が、Ajv 一式を読めるときに 3 つの部品を返し、.tools がないときと node_modules が空のときに理由とユーザーが次にすることを持つ Error を投げるかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/make-sample-date.test.mjs</code></h3><dl><dt>何をするか</dt><dd>make-sample.mjs が、流す日と時刻によらず、同じ中身の見本を作ることを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の make-sample.mjs</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/make-sample.test.mjs</code></h3><dl><dt>何をするか</dt><dd>make-sample.mjs が、見本のフォルダに直した画面のファイルと直さないと決めた箇所の一覧を、流すたびに同じ中身で書くことと、引数の誤りで終了コード 2 になることを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の make-sample.mjs と apply-fixes.js</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/next.test.mjs</code></h3><dl><dt>何をするか</dt><dd>next.mjs の step の定義が流れ.md の step とそろい、行き先が流れ.md か SKILL.md の step を指すことと、偽のスクリプトを持つ一時のスキルのフォルダで実行して SKILL.md の step で止まり、書いたファイルのパスを値に持つこと、中止の 2 行を写すこと、呼び出しの誤りで終了コード 2 になることを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の next.mjs、2 つ上の SKILL.md と assets/手順の進め方/流れ.md</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/open-screen.test.mjs</code></h3><dl><dt>何をするか</dt><dd>open-screen.mjs の、呼び出しの誤りでの終了コード 2、css のファイルの一覧、一時のテストの中身と、同じフォルダの sample-app と環境変数 SCREEN_MEASURE_E2E_NODE_MODULES がそろうときの実際のブラウザでの測定(開ける、権限がなく開けない、どの利用者でも開けない、外の css の値、元のファイルを残さない)を確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>../open-screen.mjs、同じフォルダの sample-app/(あるときだけ)、環境変数 SCREEN_MEASURE_E2E_NODE_MODULES のフォルダ(e2e の node_modules)</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/photograph-screens.test.mjs</code></h3><dl><dt>何をするか</dt><dd>photograph-screens.mjs が、写真を撮れない前提(画面のパスがない、e2e/ がない)で確かめをしないと写真の一覧.json に書くこと、画面を開く関数を差し替えたときに、権限のグループの利用者を順に試して前と後の写真を撮り、開けない画面があると確かめをしないこと、色の比を測った要素から作ること、呼び出しの誤りで終了コード 2 になることと、同じフォルダの sample-app/ と環境変数 SCREEN_MEASURE_E2E_NODE_MODULES がそろうときの実際のブラウザでの前と後の写真を確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>../photograph-screens.mjs、../../references/写真の一覧.schema.json、同じフォルダの sample-app/(あるときだけ)、環境変数 SCREEN_MEASURE_E2E_NODE_MODULES のフォルダ</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/read-findings.test.mjs</code></h3><dl><dt>何をするか</dt><dd>read-findings.mjs が、回の数が最も大きい調べ直しのフォルダの 調べ直しの結果.json か 指摘の一覧.json を直す対象の json に決め、読む直前の共通の確かめ(形、規則の番号が DESIGN.md にあること)と SARIF の場所の引用の確かめに外れた一覧と読めないファイルを 1 で止め、直さないと決めた箇所の一覧を出し、呼び出しの誤りを 2 で止め、1 と 2 で「理由: 」「ユーザーが次にすること: 」の 2 行を出すかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の read-findings.mjs と、sarif-fixture.js</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/run-checks.test.mjs</code></h3><dl><dt>何をするか</dt><dd>run-checks.mjs が、「書く」のファイルがあるときだけ、package.json の scripts の build、typecheck、test のうちあるものをこの順に実行して結果を出し、「書く」が 0 件か package.json がないときは [] を出し、読めない package.json と失敗したコマンドは 1、呼び出しの誤りは 2 で、1 と 2 で「理由: 」「ユーザーが次にすること: 」の 2 行を出すかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>このテストの 1 つ上の run-checks.mjs</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/sample-app/app/server.mjs</code></h3><dl><dt>何をするか</dt><dd>スクリプトの頭に説明がない</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>なし</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/sample-app/e2e/lib/run-e2e.mjs</code></h3><dl><dt>何をするか</dt><dd>スクリプトの頭に説明がない</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>なし</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/sample-app/e2e/lib/users.mjs</code></h3><dl><dt>何をするか</dt><dd>スクリプトの頭に説明がない</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>なし</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/sarif-findings.test.js</code></h3><dl><dt>何をするか</dt><dd>sarif-findings.js が、直す対象の一覧を回の数(数で比べる)で決め、一覧の版を sha256 の 16 進 64 桁で出し、SARIF の結果 1 件から旧欄(file、line、quote、rule_viewpoint、fix_before、related_rules、画面の欄、status)を作り、承認の配列から一覧の版と一覧の名前が合う最後の承認を決めることを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の sarif-findings.js と、sarif-fixture.js</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/sarif-fixture.js</code></h3><dl><dt>何をするか</dt><dd>テストが使う架空の SARIF 2.1.0 の指摘の一覧と、架空のプロジェクトのフォルダを作る部品(テストが読む。旧欄の指摘の配列から、形のファイルに合う SARIF を作る)</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>makeProject が、引数の親のフォルダの下にプロジェクトのフォルダ(DESIGN.md と src/a.css)を書く(親のフォルダは、呼び出すテストが作り、消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/screen-collect.test.mjs</code></h3><dl><dt>何をするか</dt><dd>screen-collect.mjs の、詳細度の計算、色の書き方の統一、スタイルシートの分類、画面が開けたかの判定、集めた要素の整え方が、決めた値を返すかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>../screen-collect.mjs</dd><dt>書くもの</dt><dd>なし</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/select-findings.test.js</code></h3><dl><dt>何をするか</dt><dd>select-findings.js が、返事のファイルの形ごとに直す番号、直さない番号と理由、選んだ案、勧める案がなく案 1 にした番号を出して選んだ指摘の JSON に書くことと、勧める案を直す対象の json の結果ごとの 勧める案 から読むことと、一覧にない番号と読み取れない返事で終了コード 1、引数と json と返事のファイルの誤りで終了コード 2 になり、止まるときに標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行を出すことを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の select-findings.js</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/settle-photo-check.test.mjs</code></h3><dl><dt>何をするか</dt><dd>settle-photo-check.mjs が、判定「崩れている」の指摘のファイルを元のファイルに戻し、直した行.json から戻した分を除き、写真を結果のフォルダに写し、写真の確かめをしていないときは何もしないことと、直したあとに開けなかった画面があるときは書いたすべてのファイルを戻すことを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の settle-photo-check.mjs</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/show-fix-report.test.mjs</code></h3><dl><dt>何をするか</dt><dd>show-fix-report.mjs が、直しの案の JSON と確かめのコマンドの結果から直しの報告の行を決まった順に出し、調べ直しを頼む 4 行を直したファイルが 0 件のときも出すことと、引数と JSON の誤りで終了コード 2 になり、標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行を出すことを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の show-fix-report.mjs</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/verify-data.test.js</code></h3><dl><dt>何をするか</dt><dd>verify-data.js が、共通の check-shape.mjs と check-links.mjs をこのスキルの形のファイルとつながりの一覧で実行して終了コードと外れの行を返し、基準フォルダ(DESIGN.md と 指摘の一覧.json をつなぎ、プロジェクトの直下をつなぐ)を作って消し、共通のスクリプトが確かめられない SARIF の場所の引用と、複数行の引用と絶対パスのファイルの引用を確かめることを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の verify-data.js と、sarif-fixture.js</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/write-fixes.test.mjs</code></h3><dl><dt>何をするか</dt><dd>write-fixes.mjs が、直しの案の JSON の status が「書く」のファイルだけを apply-fixes.js で書いて「書いた: 」の行を出すことと、1 件以上書いたときに直した行.json(target、fixed_numbers、変わった行だけの lines)を書くことと、書けないときに終了コード 1、呼び出しと JSON の誤りで終了コード 2 になり、標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行を出すことを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の write-fixes.mjs と apply-fixes.js</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/writing-forms-copy.test.mjs</code></h3><dl><dt>何をするか</dt><dd>画面のファイルの書き方の設定の JSON(assets/画面のファイルの書き方.json)が、reporting-repository-design-inventory の assets/画面のファイルの書き方.json と 1 字も違わない写しであることを確かめる。相手のスキルのフォルダ(同じ親のフォルダの下)がないときは、比べを飛ばす</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>このスキルと、同じ親のフォルダの下にある reporting-repository-design-inventory の assets/画面のファイルの書き方.json</dd><dt>書くもの</dt><dd>なし</dd></dl></div>
-<div class="card"><h3><code>scripts/verify-data.js</code></h3><dl><dt>何をするか</dt><dd>共通の確かめのスクリプト check-shape.mjs と check-links.mjs を、このスキルの形のファイルとつながりの一覧で子のプロセスとして実行する部品と、共通のスクリプトが確かめられない 2 つ(SARIF の入れ子の場所の引用、複数行の引用と絶対パスのファイルの引用)を確かめる部品(ほかのスクリプトが読む)</dd><dt>使う step</dt><dd>なし(ほかのスクリプトが読む)</dd><dt>読むもの</dt><dd>references/ の形のファイルとつながりの一覧、引数の JSON、SARIF の場所が指す画面のファイル</dd><dt>書くもの</dt><dd>withBase が環境変数 TMPDIR の下に一時フォルダを作り、関数を実行したあとに消す</dd></dl></div>
-<div class="card"><h3><code>scripts/write-fixes.mjs</code></h3><dl><dt>何をするか</dt><dd>直しの案の JSON の files のうち status が「書く」の画面のファイルごとに、apply-fixes.js を --write で実行して直しの組を書き、書けたかを確かめ、1 件以上書いたときは、直した番号と直した行を 直した行.json に記録する(書く前に、共通の確かめ(形)を行う)</dd><dt>使う step</dt><dd>3-4</dd><dt>読むもの</dt><dd>&lt;一時フォルダのパス&gt;/直しの案.json と、その files の edits が指す直しの組の json、files の path の画面のファイル。apply-fixes.js の出力(子のプロセスで実行する)。直しの案の folder の直下の 調べ直し-&lt;回&gt;/調べ直しの結果.json の名前(直す対象の一覧を決めるため)</dd><dt>書くもの</dt><dd>files の status が「書く」の画面のファイル(apply-fixes.js が書く)と、書く前の画面のファイルの写し(&lt;一時フォルダのパス&gt;/元のファイル/&lt;連番&gt; と 元のファイルの一覧.json)と、1 件以上書いたときの &lt;直しの案の folder&gt;/直した行.json({&quot;target&quot;, &quot;fixed_numbers&quot;, &quot;files&quot;: [{&quot;path&quot;, &quot;file&quot;, &quot;lines&quot;: [[始め, 終わり], ...]}]}。lines は、直した後の中身での、前の文から実際に変わった行。同じ target の記録が既にあるときは、前の fixed_numbers と、今回書いていない画面のファイルの組を残す)。標準出力に、書いたファイルごとの「書いた: &lt;パス&gt;」の行と、直した行.json を書いたときの「直した行の記録: &lt;パス&gt;」の行。止まるときは、標準エラーに「理由: 」(書けないファイルで止まったときは、それまでに書いたファイルのパスを持つ)と「ユーザーが次にすること: 」で始まる 2 行</dd></dl></div>
+<section class="chapter"><h2>3. 事前に必要なもの</h2>
+<table class="so-table tbl"><tbody><tr><td>node と npm</td><td>先に入れておく</td></tr><tr><td>直す指摘の番号</td><td>依頼の文に書く</td></tr><tr><td>指摘の一覧のフォルダ</td><td>依頼の文に書く</td></tr><tr><td>指摘の一覧</td><td>先に用意しておく</td></tr><tr><td>スキルごとの道具 3 個</td><td>初回にスキルが聞いてから入れる</td></tr></tbody></table>
 </section>
-<section id="s3" class="sec"><h2>skillを使う前に</h2>
-<p class="lead">このスキルの目的: DESIGN.md との画面の突き合わせで出た指摘を、直す前と同じ物差しで調べ直せるようにするために、ユーザーが頼んだ指摘だけを、プロジェクトの今の書き方に合わせて直し、直したあとの画面を写真で確かめる。<br>この章は、このスキルを初めて動かす前に、使う人がすることを 4 つにまとめる。上から順に確かめれば、動かしている途中で止まらずに済む。</p>
-<h3>1. 入れるもの</h3>
-<p>スキルのコマンドは、次のツールで動く。ないときは、スキルが最初に入れるかを聞いて止まる。</p>
-<div class="scroll"><table class="t"><tr><th>ツール</th><th>区分</th><th>版</th></tr><tr><td>node</td><td>前提</td><td>―</td></tr><tr><td>npm</td><td>前提</td><td>―</td></tr><tr><td>ajv</td><td>スキルごとのツール</td><td>8.20.0</td></tr><tr><td>ajv-formats</td><td>スキルごとのツール</td><td>3.0.1</td></tr><tr><td>ajv-keywords</td><td>スキルごとのツール</td><td>5.1.0</td></tr><tr><td>node</td><td>その場面に必ずある</td><td>―</td></tr></table></div>
-<details><summary>OS ごとの入れ方を開く</summary><div class="scroll"><table class="t"><tr><th>OS</th><th>ツール</th><th>入れるコマンド</th></tr><tr><td>macOS</td><td>node</td><td><code>brew --version &amp;&amp; brew install node</code></td></tr><tr><td>macOS</td><td>npm</td><td><code>brew --version &amp;&amp; brew install node</code></td></tr><tr><td>Linux</td><td>node</td><td><code>brew --version &amp;&amp; brew install node</code></td></tr><tr><td>Linux</td><td>npm</td><td><code>brew --version &amp;&amp; brew install node</code></td></tr><tr><td>Windows</td><td>node</td><td><code>winget install OpenJS.NodeJS.LTS</code></td></tr><tr><td>Windows</td><td>npm</td><td><code>winget install OpenJS.NodeJS.LTS</code></td></tr><tr><td>すべての OS</td><td>ajv</td><td><code>npm install --prefix &quot;&lt;ツールのフォルダ&gt;&quot; ajv@8.20.0</code></td></tr><tr><td>すべての OS</td><td>ajv-formats</td><td><code>npm install --prefix &quot;&lt;ツールのフォルダ&gt;&quot; ajv-formats@3.0.1</code></td></tr><tr><td>すべての OS</td><td>ajv-keywords</td><td><code>npm install --prefix &quot;&lt;ツールのフォルダ&gt;&quot; ajv-keywords@5.1.0</code></td></tr></table></div></details>
-<h3>2. 許すもの</h3>
-<p>Claude Code の権限の設定(settings.json の permissions.allow)に、次の 7 行を追加する。追加すると、スキルがコマンドを実行するたびに許可を聞かない。</p><details><summary>追加する 7 行を開く</summary><pre class="copy">"Bash(node --version)",
-"Bash(npm --version)",
-"Bash(node -e \"const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv');process.exit(f.existsSync(p.join(d,'dist','ajv.js'))&amp;&amp;require(p.join(d,'package.json')).version==='8.20.0'?0:1)\":*)",
-"Bash(node -e \"const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv-formats');process.exit(f.existsSync(p.join(d,'dist','index.js'))&amp;&amp;require(p.join(d,'package.json')).version==='3.0.1'?0:1)\":*)",
-"Bash(node -e \"const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv-keywords');process.exit(f.existsSync(p.join(d,'dist','index.js'))&amp;&amp;require(p.join(d,'package.json')).version==='5.1.0'?0:1)\":*)",
-"Bash(node -e \"require('fs').rmSync(process.argv[1],{recursive:true,force:true})\":*)",
-"Bash(node \"&lt;SKILL.md があるフォルダ&gt;/scripts/check-final-outputs.mjs\" \"&lt;SKILL.md があるフォルダ&gt;/SKILL.md\":*)"</pre><ul><li>&lt;SKILL.md があるフォルダ&gt; は、このスキルの SKILL.md があるフォルダの絶対パスに置き換える。</li></ul></details>
-<h3>3. スキルが触るファイル</h3>
-<p>動かす前に、スキルが書くファイルと消すファイルを知っておくための表。大事なファイルが入っていれば、先に写しを取る。</p>
-<div class="scroll"><table class="t"><tr><th>扱い</th><th>名前</th><th>場所</th></tr><tr><td>書く</td><td>直した画面のファイル</td><td><code>&lt;直した画面のファイルのパス&gt;</code></td></tr><tr><td>書く</td><td>直さないと決めた箇所の一覧のフォルダ</td><td><code>&lt;直さないと決めた箇所の一覧のパス&gt; のフォルダ</code></td></tr><tr><td>書く</td><td>直さないと決めた箇所の一覧</td><td><code>&lt;直さないと決めた箇所の一覧のパス&gt;</code></td></tr><tr><td>書く</td><td>直した行の記録</td><td><code>&lt;指摘の一覧のフォルダ&gt;/直した行.json</code></td></tr><tr><td>書く</td><td>直しの写真</td><td><code>&lt;指摘の一覧のフォルダ&gt;/直しの写真/</code></td></tr><tr><td>書く</td><td>結果のフォルダ</td><td><code>&lt;指摘の一覧のフォルダ&gt;/</code></td></tr><tr><td>書く</td><td>結果のフォルダの .gitignore</td><td><code>&lt;指摘の一覧のフォルダ&gt;/.gitignore</code></td></tr><tr><td>書く</td><td>調べ直しの結果</td><td><code>&lt;指摘の一覧のフォルダ&gt;/調べ直し-&lt;回&gt;/</code></td></tr><tr><td>書く</td><td>ツールのフォルダ</td><td><code>&lt;ツールのフォルダのパス&gt;/</code></td></tr><tr><td>書いて消す</td><td>一時フォルダ</td><td><code>&lt;OS の一時フォルダ&gt;/fixing-ui-against-design-md-&lt;乱数&gt;/</code></td></tr><tr><td>書いて消す</td><td>返事のファイル</td><td><code>&lt;一時フォルダのパス&gt;/返事.txt</code></td></tr><tr><td>書いて消す</td><td>直す前の文のファイル</td><td><code>&lt;一時フォルダのパス&gt;/直す前の文.json</code></td></tr><tr><td>書いて消す</td><td>選んだ指摘の JSON</td><td><code>&lt;一時フォルダのパス&gt;/選んだ指摘.json</code></td></tr><tr><td>書いて消す</td><td>選んだ指摘の中身</td><td><code>&lt;一時フォルダのパス&gt;/選んだ指摘の中身.json</code></td></tr><tr><td>書いて消す</td><td>直しの組の json</td><td><code>&lt;一時フォルダのパス&gt;/直しの組-&lt;直すファイルの何件目&gt;.json</code></td></tr><tr><td>書いて消す</td><td>直しの案の JSON</td><td><code>&lt;一時フォルダのパス&gt;/直しの案.json</code></td></tr><tr><td>書いて消す</td><td>追加する件の候補</td><td><code>&lt;一時フォルダのパス&gt;/直さないと決めた箇所の一覧.json と &lt;一時フォルダのパス&gt;/追加する件.json</code></td></tr><tr><td>書いて消す</td><td>直した行の候補</td><td><code>&lt;一時フォルダのパス&gt;/直した行の候補.json</code></td></tr><tr><td>書いて消す</td><td>権限の材料</td><td><code>&lt;一時フォルダのパス&gt;/権限の材料.json</code></td></tr><tr><td>書いて消す</td><td>画面の権限</td><td><code>&lt;一時フォルダのパス&gt;/画面の権限.json</code></td></tr><tr><td>書いて消す</td><td>写真の一覧</td><td><code>&lt;一時フォルダのパス&gt;/写真の一覧.json</code></td></tr><tr><td>書いて消す</td><td>写真</td><td><code>&lt;一時フォルダのパス&gt;/写真/前-&lt;番号&gt;.png と 後-&lt;番号&gt;.png</code></td></tr><tr><td>書いて消す</td><td>元のファイル</td><td><code>&lt;一時フォルダのパス&gt;/元のファイル/&lt;連番&gt; と 元のファイルの一覧.json</code></td></tr><tr><td>書いて消す</td><td>写真の判定</td><td><code>&lt;一時フォルダのパス&gt;/写真の判定.json</code></td></tr><tr><td>書いて消す</td><td>手順の進め方の値</td><td><code>&lt;一時フォルダのパス&gt;/手順の進め方の値.json</code></td></tr><tr><td>読むだけ</td><td>直す指摘の選択</td><td>依頼で渡す</td></tr><tr><td>読むだけ</td><td>指摘の一覧</td><td>依頼で渡す</td></tr><tr><td>読むだけ</td><td>直さないと決めた箇所の一覧</td><td>依頼で渡す</td></tr></table></div>
-<p>この表にないファイルとフォルダは、スキルは触らない。</p>
-<h3>4. 止まる所</h3>
-<p>スキルが止まって使う人を待つ所は 2 か所ある(中止 0、選択 2、質問 0)。止まったときは、表示された理由を、この一覧で引く。</p><details><summary>止まる所の一覧を開く</summary><div class="scroll"><table class="t"><tr><th>step</th><th>止まり方</th><th>理由</th><th>使う人がすること</th></tr><tr><td>1-3</td><td>選択</td><td>不足している前提ツールをインストールするかをユーザーに聞く</td><td>選択肢を 1 つ選ぶ</td></tr><tr><td>3-3</td><td>選択</td><td>画面のファイルを書き換えてよいかを聞く</td><td>選択肢を 1 つ選ぶ</td></tr></table></div></details>
+<section class="chapter"><h2>4. 実行中に確認されること(最大 3 回)</h2>
+<table class="so-table tbl"><thead><tr><th>確認されること</th></tr></thead><tbody><tr><td>不足している前提ツールをインストールするかをユーザーに聞く</td></tr><tr><td>依頼から読み取れなかった開始時の入力をユーザーに聞く</td></tr><tr><td>画面のファイルを書き換えてよいかを聞く</td></tr></tbody></table>
 </section>
-</main>
+<section class="chapter"><h2>5. 読み書きする場所</h2>
+<h3>実行後に残るファイル</h3><table class="so-table tbl"><thead><tr><th>いつ</th><th>名前</th><th>場所</th></tr></thead><tbody><tr><td>毎回</td><td>直した画面のファイル</td><td><code>&lt;直した画面のファイルのパス&gt;</code></td></tr><tr><td>毎回</td><td>直さないと決めた箇所の一覧のフォルダ</td><td><code>&lt;直さないと決めた箇所の一覧のパス&gt;</code></td></tr><tr><td>毎回</td><td>直さないと決めた箇所の一覧</td><td><code>&lt;直さないと決めた箇所の一覧のパス&gt;</code></td></tr><tr><td>毎回</td><td>直した行の記録</td><td><code>&lt;指摘の一覧のフォルダ&gt;/直した行.json</code></td></tr><tr><td>毎回</td><td>直しの写真</td><td><code>&lt;指摘の一覧のフォルダ&gt;/直しの写真/</code></td></tr><tr><td>毎回</td><td>結果のフォルダ</td><td><code>&lt;指摘の一覧のフォルダ&gt;/</code></td></tr><tr><td>毎回</td><td>結果のフォルダの .gitignore</td><td><code>&lt;指摘の一覧のフォルダ&gt;/.gitignore</code></td></tr><tr><td>毎回</td><td>調べ直しの結果</td><td><code>&lt;指摘の一覧のフォルダ&gt;/調べ直し-&lt;回&gt;/</code></td></tr><tr><td>初回だけ</td><td>ツールのフォルダ</td><td><code>&lt;ツールのフォルダのパス&gt;/</code></td></tr></tbody></table><p class="note">作業用のファイルは、終わる前にスキルが消します。</p><h3>e2e フォルダの使用箇所</h3><p class="note">このスキルが読む場所と書く場所です。ここにない場所は触りません。</p><div class="tree"><code>e2e/</code><ul><li><code>├── e2e.config.ts</code><strong>読む</strong><span>e2e の設定(e2e が直下を探す)</span></li><li><code>├── info/準備情報.json</code><strong>読む</strong><span>準備情報(AI とスクリプトが読む元のデータ。プロジェクトが持つ部品の一覧を含む)</span></li><li><code>├── lib/run-e2e.mjs</code><strong>読む</strong><span>e2e を呼ぶスクリプト</span></li><li><code>├── lib/users.mjs</code><strong>読む</strong><span>このアプリでの利用者の追加の仕方と消し方と、secrets/ の利用者を役割で引く部品</span></li><li><code>├── secrets/users.env</code><strong>読む</strong><span>既にある利用者(使う人が置く。スクリプトだけが読む)</span></li><li><code>├── secrets/generated.env</code><strong>読む</strong><span>追加した利用者の乱数のパスワード(使う人が実行するスクリプトが書く)</span></li><li><code>├── cases/screen-measure-&lt;乱数&gt;/**</code><strong>書いて消す</strong><span>画面を開いて測る一時のテスト(流したあとに消す)</span></li><li><code>├── work/.e2e/**</code><strong>書く</strong><span>e2e の output(ログインの状態、trace)</span></li><li><code>└── node_modules/**</code><strong>読む</strong><span>道具</span></li></ul></div>
+</section>
+<section class="chapter"><h2>6. 処理の流れ</h2>
+<p class="note">4 つの段階、24 個の手順で動きます。印のある手順で、使う人の答えを待ちます。</p><div class="phase"><h3>1. 全スキル共通の決まりの読み込みと前提ツールの準備</h3><ol><li><span class="num">1-1</span><span>全スキル共通の決まりを読む</span><span></span></li><li><span class="num">1-2</span><span>前提ツールがあるかを探す</span><span></span></li><li><span class="num">1-3</span><span>不足している前提ツールをインストールするかをユーザーに聞く</span><span class="confirm">確認</span></li><li><span class="num">1-4</span><span>不足している前提ツールをインストールする</span><span></span></li></ol></div><div class="phase"><h3>2. 入力の確定と、直す前の画面の写真</h3><ol><li><span class="num">2-1</span><span>依頼を読み取る</span><span></span></li><li><span class="num">2-2</span><span>依頼から読み取れなかった開始時の入力をユーザーに聞く</span><span class="confirm">確認</span></li><li><span class="num">2-3</span><span>プロジェクトのフォルダと直さないと決めた箇所の一覧のパスを決める</span><span></span></li><li><span class="num">2-4</span><span>指摘の一覧と直さないと決めた箇所の一覧を読む</span><span></span></li><li><span class="num">2-5</span><span>一時フォルダを作る</span><span></span></li><li><span class="num">2-6</span><span>画面の写真を撮れるかを確かめる</span><span></span></li><li><span class="num">2-7</span><span>画面ごとに開ける権限のグループを決める</span><span></span></li><li><span class="num">2-8</span><span>利用者を選んで画面を開き、直す前の写真を撮る</span><span></span></li></ol></div><div class="phase"><h3>3. 頼まれた指摘の直し</h3><ol><li><span class="num">3-1</span><span>返事の番号で指摘を選んで重さの順に並べる</span><span></span></li><li><span class="num">3-2</span><span>画面のファイルごとの直し方を決める</span><span></span></li><li><span class="num">3-3</span><span>画面のファイルを書き換えてよいかを聞く</span><span class="confirm">確認</span></li><li><span class="num">3-4</span><span>直しの案の画面のファイルを書く</span><span></span></li><li><span class="num">3-5</span><span>直したあとの画面の写真を撮る</span><span></span></li><li><span class="num">3-6</span><span>直す前と直したあとの写真を比べて判定する</span><span></span></li><li><span class="num">3-7</span><span>写真の確かめの結果を確定する</span><span></span></li><li><span class="num">3-8</span><span>直さないと決めた箇所の一覧に追加する</span><span></span></li><li><span class="num">3-9</span><span>確かめのコマンドを実行する</span><span></span></li><li><span class="num">3-10</span><span>直しの報告を表示する</span><span></span></li><li><span class="num">3-11</span><span>中間成果物を消す</span><span></span></li></ol></div><div class="phase"><h3>4. 最終出力の確認とユーザーへの完了の報告</h3><ol><li><span class="num">4-1</span><span>最終出力を確かめて完了を報告する</span><span></span></li></ol></div>
+</section>
+<section class="chapter"><h2>7. スクリプトの一覧</h2>
+<table class="so-table tbl scripts"><thead><tr><th>スクリプト</th><th>役割</th><th>使う手順</th></tr></thead><tbody><tr><td><code>find-project-folder.mjs</code></td><td>プロジェクトのフォルダ(依頼の文面の値。ないときは、直す対象の SARIF の指摘の一覧の run の properties「プロジェクトのフォルダ」の値。その値もないときは、作業フォルダから親へたどって最初に .git を持つフォルダ。それもないときは作業フォルダ)を絶対パスに決め、フォルダがあるかを確かめ、直さないと決めた箇所の一覧のパスと、画面のパスの一覧を決める(step 2-3)</td><td>2-3</td></tr><tr><td><code>find-selection.mjs</code></td><td>指摘の一覧のフォルダから、直す対象の一覧(回の数が最も大きい調べ直し-&lt;回&gt;/調べ直しの結果.json か、なければ 指摘の一覧.json)と同じフォルダの 直す指摘の選択.json を探し、読む直前に共通の確かめ(形と、承認の番号が一覧にあること)を行い、一覧の版が今の一覧と合う最後の承認があるかを確かめる(step 2-2)</td><td>2-2</td></tr><tr><td><code>read-findings.mjs</code></td><td>指摘の一覧のフォルダから直す対象の json(直下の 調べ直し-&lt;回&gt; のうち回の数が最も大きいフォルダに 調べ直しの結果.json があればそのファイル、なければ 指摘の一覧.json)を決め、読む直前に共通の確かめ(形、規則の番号が DESIGN.md にあること)と SARIF の場所の引用の確かめを行い、勧める案を読む md と、直さないと決めた箇所の一覧があるかを決める(step 2-4)</td><td>2-4</td></tr><tr><td><code>select-findings.js</code></td><td>返事の文か、直す指摘の選択のファイル(承認の配列を持つ JSON)から、直す番号、選んだ案の番号、直さない番号と理由を取り出し、「勧める案で」の返事のときは一覧の JSON の勧める案を選んだ案に入れ、直す対象の SARIF の指摘の一覧から番号の指摘を抜き出して重さの重い順に並べ、選んだ指摘の中身と直す前の文を書く(step 3-1)</td><td>3-1</td></tr><tr><td><code>check-fix-plan.mjs</code></td><td>step 3-2 で AI が書いた直しの案の JSON を、形、status と reason の選択肢、直しの組の json があるか、fixes の番号が直しの組の numbers にあるか、選んだ指摘との件数と番号の食い違いと、変更の組(選んだ案の 2 件目からの変更)のすべての変更が直しの組にあること(同じ箇所の指摘をまとめた組は、変更の直す前の文を含み、指定の増減か並びが合えばよい)と、直したあとの見た目が plan の looks にあることで確かめ、直しを当てた写しで、まとめた組の前の文、同じイベントの処理の重なり、直しが新しく書く入力の上限(maxlength、minlength、max、min、pattern)の値が、定義の根拠を持つ案の値か、利用者が指定した値であること、タグと括弧のつり合い(タグのつり合いを見る拡張子は、共通の設定の JSON の「マークアップ」「部品」「テンプレート」の拡張子。テンプレートの拡張子では、テンプレートの区切りの中を空白にしてから数える)、書くだけの名前を確かめる(step 3-2)</td><td>3-2</td></tr><tr><td><code>apply-fixes.js</code></td><td>画面のファイル 1 つの直しの組(置き換えの組と、CSS を追加する組)のすべての位置を、直す前の中身で決め(字下げだけが違う前の文は、行頭の空白を除いて比べ、後の文の字下げをそろえる)、同じ前の文、重なる前の文、同じオブジェクトの同じキーを見つけ、見つからず --write があるときは、位置の後ろの組から順に当てた全文をファイルに 1 回だけ書く。改行の違い(CRLF と LF)は無視して位置を決め、置き換えた範囲の外の改行は元のまま保ち、後の文の改行は範囲の先頭の行にそろえる。直しの組の json の形と結果の形は、references/直し方の決まりと書く形.md の「直しの組の json の形」と「apply-fixes.js の結果の形」の章</td><td>3-2</td></tr><tr><td><code>write-fixes.mjs</code></td><td>直しの案の JSON の files のうち status が「書く」の画面のファイルごとに、apply-fixes.js を --write で実行して直しの組を書き、書けたかを確かめ、1 件以上書いたときは、直した番号と直した行を 直した行.json に記録する(書く前に、共通の確かめ(形)を行う)</td><td>3-4</td></tr><tr><td><code>append-skip-list.mjs</code></td><td>直しの案の JSON の skip_rows の件を、指摘の一覧の指紋と場所と引用つきで、直さないと決めた箇所の一覧の JSON に追加する。前の回の件は残し、指紋と規則が同じ件は追加しない。書く前に、共通の確かめ(形、番号が一覧と DESIGN.md にあること、引用が画面のファイルのその行にあること)を行う(step 3-8)</td><td>3-8</td></tr><tr><td><code>run-checks.mjs</code></td><td>直しの案の JSON の files に status が「書く」のファイルがあるときに、プロジェクトの package.json の scripts の build、typecheck、test のうちあるものを、この順に npm --prefix &quot;&lt;project&gt;&quot; run &lt;名前&gt; で実行し、確かめのコマンドの結果を出す(step 3-9)</td><td>3-9</td></tr><tr><td><code>show-fix-report.mjs</code></td><td>直しの案の JSON と確かめのコマンドの結果から、step 3-10 の直しの報告(成果物の表示)を作って標準出力に出す。表示の行の決まりは assets/手順の進め方/直しの報告.md</td><td>3-10</td></tr><tr><td><code>check-final-outputs.mjs</code></td><td>SKILL.md の最終出力の表の、出力の種類が「ファイル」と「フォルダ」の行を、作業フォルダの中身と比べる。</td><td>4-1</td></tr><tr><td><code>check-screen-access.mjs</code></td><td>画面の権限.json(AI が決めた、画面ごとの権限のグループと根拠)が、依頼のすべての画面を 1 回ずつ持ち、権限のグループが準備情報の権限のグループのどれかであり、根拠の引用が 1 行の文字列で、その画面のパスを持つ文書の行であることを確かめる(形とファイルの行の確かめは、check-shape.mjs と check-links.mjs が行う)</td><td>2-7</td></tr><tr><td><code>photograph-screens.mjs</code></td><td>アプリのリポジトリの e2e/ のログインの状態で画面のパスを開き、画面の写真を撮って、一時フォルダの 写真の一覧.json と 写真/ に書く。4 つの動作を持つ。prepare は、写真を撮れる前提(画面のパス、e2e/、権限の材料)を確かめて 写真の一覧.json を書く。前と後は、画面ごとに、画面の権限.json の権限のグループの利用者を順に試して開き、直す前と直したあとの写真を 1 枚ずつ撮る(後は、前に開けた利用者で開く)。突き合わせは、画面ごとに、幅 1440、768、375 で写真を撮り、要素ごとの計算された見た目を測って、一時フォルダの 測った値.json に書く</td><td>2-6、2-8、3-5</td></tr><tr><td><code>check-photo-judgement.mjs</code></td><td>写真の判定.json(直す前と直したあとの写真を比べた、実行者の判定)が、形のファイルに合い、直したあとの写真がある画面ごとに判定を 1 件ずつ持ち、直した指摘のすべての番号がいずれかの判定の指摘の番号に入り、判定「崩れている」が指摘の番号を 1 件以上持つことを確かめる。確かめる前に、直す前と直したあとの写真が同じ画面の「崩れている」は「決まらない」に置き換える</td><td>3-6</td></tr><tr><td><code>settle-photo-check.mjs</code></td><td>写真の確かめの結果を確定する。判定「崩れている」の指摘の番号を含むファイル(直したあとに画面を開けなかったときは、書いたすべてのファイル)を、書く前に取っておいた元のファイルに戻し、直した行.json から戻したファイルと番号を除き、写真を結果のフォルダの 直しの写真/&lt;日時&gt;/ に写して、写真の一覧.json に戻した番号とファイルと写真の保存先を書く。写真の確かめをしていないときは、何もしない</td><td>3-7</td></tr><tr><td><code>next.mjs</code></td><td>手順の進め方のスクリプトとして、assets/手順の進め方/流れ.md の step(スクリプトを実行して終了コードで次へ進むだけの step)を、渡された番号の step から順に実行し、SKILL.md にある step か中止で止まって、次の step の番号と、変わった値と、実行したコマンドと、チャットに出す行を JSON で出す</td><td>SKILL.md にない番号の step のすべて</td></tr></tbody></table>
+</section>
+</div></main>
+<div id="modal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="mhead"><span class="fname" id="mt"></span><button type="button" class="so-btn" id="mx">閉じる</button></div><div id="mb"></div></div></div>
+<script type="application/json" id="smpdata">[{"rel":"src/pages/login.css","text":".login {\n  color: #1A1A1C;\n  border-radius: 8px;\n}\n.login input:focus {\n  outline: none;\n  box-shadow: 0 0 0 2px #1A1A1C;\n}\n"},{"rel":"ui-check-results/直さないと決めた箇所の一覧.json","kind":"json","text":"{\n  \"記録\": [\n    {\n      \"指摘の番号\": 4,\n      \"ファイル\": \"src/pages/login.css\",\n      \"行\": 6,\n      \"引用\": \"outline: none;\",\n      \"規則\": \"Accessibility-03\",\n      \"理由\": \"独自のフォーカスの表示を box-shadow で持つため\",\n      \"指紋\": \"fileQuote/v1:903f67fd39846794e416206b143a80fc\",\n      \"決めた日\": \"2026-12-17\"\n    }\n  ],\n  \"場所の決まらない記録\": []\n}\n"}]</script>
 <script>(function (g) {
   'use strict';
   var KIND_LABEL = { md: 'ファイル md', json: 'ファイル JSON', folder: 'フォルダ', chat: 'チャット', text: 'ファイル', html: 'ファイル' };
@@ -438,8 +735,53 @@
   g.SampleViewer = { detect: detect, toHtml: toHtml, render: render };
 })(typeof window !== 'undefined' ? window : this);
 </script>
-<script>
-var D={"n":"fixing-ui-against-design-md","s":"DESIGN.md との画面の突き合わせの指摘の直し","t":"skill","k":[{"n":"一言で","s":"","t":"branch","k":[{"n":"何をするか","s":"DESIGN.md との画面の突き合わせで出た指摘を、直す前と同じ物差しで調べ直せるようにするために、指摘の一覧から、ユーザーが番号で頼んだ指摘だけを、プロジェクトの今の書き方に合わせて小さく直し、直さないとした指摘を直さないと決めた箇所の一覧に残し、直しの報告と調べ直しの頼み方を出す。直したあとは、画面の写真で見た目を確かめてから報告する。","t":"","k":[]},{"n":"目的","s":"DESIGN.md との画面の突き合わせで出た指摘を、直す前と同じ物差しで調べ直せるようにするために、ユーザーが頼んだ指摘だけを、プロジェクトの今の書き方に合わせて直し、直したあとの画面を写真で確かめる。","t":"","k":[]},{"n":"発動する場面","s":"発動する場面は、checking-ui-against-design-md の指摘の一覧か調べ直しの結果に、「全部直して」「1、3 を直して。9 は案 2」「4 は直さない(理由)」と返事をしたときと、checking-ui-against-design-md の終わり方「修正まで」から、結果のフォルダの指摘を直す依頼で呼ばれたとき。","t":"","k":[]},{"n":"発動しない場面","s":"発動しない場面は、画面を DESIGN.md と突き合わせる依頼と調べ直す依頼(checking-ui-against-design-md)、画面の見た目の現状調査結果とルールの文書から決定の記録を作る依頼(generating-design-decision-record)、決定の記録から DESIGN.md を作る依頼(generating-design-md-and-system-html)、最悪のデータで UI を壊す依頼(testing-ui-with-worst-case-data)、UI の磨き込みの助言(emil-design-eng)、UI の案を複数作る依頼。","t":"","k":[]}]},{"n":"入力","s":"","t":"branch","k":[{"n":"直す指摘の番号","s":"必須。ユーザーのチャット入力。依頼の文面(checking-ui-against-design-md の調べ終わりの文か調べ直しの文への返事。「全部直して」、「1、3 を直して。9 は案 2」、「4 は直さない(理由)」、「7 は 80 で直して」(値が要る指摘の値)のどれかの形で、返事 1 つに番号が 0 個以上)。checking-ui-against-design-md の step 9-1 の依頼の文「\u003c結果のフォルダ> の指摘を直して。」は、番号を持たない。番号を持たない依頼のときは、直す指摘の選択のファイルで番号を決める","t":"","k":[]},{"n":"直す指摘の選択","s":"任意(終わり方が「修正まで」の一覧では必須)。既存のファイル。\u003c指摘の一覧のフォルダ> の直す対象の一覧と同じフォルダの 直す指摘の選択.json(checking-ui-against-design-md の HTML の「直す指摘を選ぶ」で保存したファイルか、step 9-3 が書いたファイル。形は references/直す指摘の選択.schema.json、番号のつながりは references/直す指摘の選択.つながり.json。承認は追記だけで残り、一覧の版が今の一覧と合う最後の承認だけを使う)。「修正まで」の一覧は、文の返事を受け付けない","t":"","k":[]},{"n":"画面のパス","s":"任意。ユーザーのチャット入力。依頼の文面の行「画面のパス: 」のあとの、/ で始まるパス(1 つ以上。空白か読点で区切る。checking-ui-against-design-md の step 9-1 の依頼の文が持つ)","t":"","k":[]},{"n":"指摘の一覧のフォルダ","s":"必須。ユーザーのチャット入力。依頼の文面(checking-ui-against-design-md の step 9-1 の依頼の文の \u003c結果のフォルダ> を含む)か、会話の中の checking-ui-against-design-md の調べ終わりの文の「一覧のファイル: 」の場所のフォルダ","t":"","k":[]},{"n":"プロジェクトのフォルダ","s":"任意。ユーザーのチャット入力。依頼の文面","t":"","k":[]},{"n":"指摘の一覧","s":"必須。既存のファイル。\u003c指摘の一覧のフォルダ>/指摘の一覧.json と、\u003c指摘の一覧のフォルダ>/調べ直し-\u003c回>/ の 調べ直しの結果.json(json は SARIF 2.1.0。形は references/指摘の一覧.schema.json、つながりは references/指摘の一覧.つながり.json。直す対象の json の選び方は step 2-4)","t":"","k":[]},{"n":"直さないと決めた箇所の一覧","s":"任意。既存のファイル。決まった場所 \u003cプロジェクトのフォルダ>/ui-check-results/直さないと決めた箇所の一覧.json(checking-ui-against-design-md が読む場所。依頼の文で変えられない。形は references/直さないと決めた箇所の一覧.schema.json、つながりは references/直さないと決めた箇所の一覧.つながり.json)","t":"","k":[]}]},{"n":"出力","s":"","t":"branch","k":[{"n":"直した画面のファイル","s":"ファイル。\u003c直した画面のファイルのパス>(直しの案の JSON の files の status が「書く」の件ごと)","t":"","k":[]},{"n":"直さないと決めた箇所の一覧のフォルダ","s":"フォルダ。\u003c直さないと決めた箇所の一覧のパス> のフォルダ(既にあるファイルと並べて書く)","t":"","k":[]},{"n":"直さないと決めた箇所の一覧","s":"ファイル。\u003c直さないと決めた箇所の一覧のパス>(JSON のオブジェクト。欄「記録」と「場所の決まらない記録」を持ち、前の回の件を残し、今回の件を追加する。1 件が指紋と決めた日を持つ)","t":"","k":[]},{"n":"直した行の記録","s":"ファイル。\u003c指摘の一覧のフォルダ>/直した行.json(1 件以上書いたときに、step 3-4 の write-fixes.mjs が書く。形は references/直した行.schema.json)","t":"","k":[]},{"n":"直しの写真","s":"フォルダ。\u003c指摘の一覧のフォルダ>/直しの写真/(既にあるファイルと並べて書く)(画面の写真の確かめをしたときだけ、step 3-7 の settle-photo-check.mjs が、直す前と直したあとの写真を、日時のフォルダの下に書く。結果のフォルダの直下の .gitignore が、git に入れない)","t":"","k":[]},{"n":"結果のフォルダ","s":"フォルダ。\u003c指摘の一覧のフォルダ>/(直下に、上の直した行の記録と直しの写真のほか、突き合わせのスキルが書いた 指摘の一覧.json、指摘の一覧.html、直す指摘の選択.json、調べ直し-* だけがある)","t":"","k":[]},{"n":"結果のフォルダの .gitignore","s":"ファイル。\u003c指摘の一覧のフォルダ>/.gitignore(突き合わせのスキルが書く。中身は *)","t":"","k":[]},{"n":"調べ直しの結果","s":"フォルダ。\u003c指摘の一覧のフォルダ>/調べ直し-\u003c回>/(既にあるファイルと並べて書く)(突き合わせのスキルが書く)","t":"","k":[]},{"n":"直しの報告","s":"チャットへの表示(成果物の表示)。1 行目「\u003c直した番号の一覧> を直しました。」か「\u003c直した番号の一覧> を直しました(写真で確かめていない)。」か「直した指摘は 0 件です。」","t":"","k":[]},{"n":"ユーザーへの完了の報告","s":"チャットへの表示(ユーザーへの完了の報告)。完了の 1 行と、出力の種類が「ファイル」と「フォルダ」の最終出力ごとの名前とパス","t":"","k":[]},{"n":"ツールのフォルダ","s":"フォルダ。\u003cツールのフォルダのパス>/(直下に .gitignore、package.json、package-lock.json、node_modules/)","t":"","k":[]}]},{"n":"フロー","s":"","t":"branch","k":[{"n":"phase 1 全スキル共通の決まりの読み込みと前提ツールの準備","s":"step 1-1 から 1-4","t":"phase","k":[{"n":"step 1-1 全スキル共通の決まりを読む [固定]","s":"","t":"","k":[]},{"n":"step 1-2 前提ツールがあるかを探す [固定]","s":"","t":"","k":[]},{"n":"step 1-3 不足している前提ツールをインストールするかをユーザーに聞く [ユーザー確認]","s":"","t":"","k":[]},{"n":"step 1-4 不足している前提ツールをインストールする [固定]","s":"","t":"","k":[]}]},{"n":"phase 2 入力の確定と、直す前の画面の写真","s":"step 2-1 から 2-8","t":"phase","k":[{"n":"step 2-1 依頼を読み取る [AI]","s":"","t":"","k":[]},{"n":"step 2-2 依頼から読み取れなかった開始時の入力をユーザーに聞く [固定]","s":"","t":"","k":[]},{"n":"step 2-3 プロジェクトのフォルダと直さないと決めた箇所の一覧のパスを決める [固定]","s":"","t":"","k":[]},{"n":"step 2-4 指摘の一覧と直さないと決めた箇所の一覧を読む [固定]","s":"","t":"","k":[]},{"n":"step 2-5 一時フォルダを作る [固定]","s":"","t":"","k":[]},{"n":"step 2-6 画面の写真を撮れるかを確かめる [固定]","s":"","t":"","k":[]},{"n":"step 2-7 画面ごとに開ける権限のグループを決める [AI]","s":"","t":"","k":[]},{"n":"step 2-8 利用者を選んで画面を開き、直す前の写真を撮る [固定]","s":"","t":"","k":[]}]},{"n":"phase 3 頼まれた指摘の直し","s":"step 3-1 から 3-11","t":"phase","k":[{"n":"step 3-1 返事の番号で指摘を選んで重さの順に並べる [固定]","s":"","t":"","k":[]},{"n":"step 3-2 画面のファイルごとの直し方を決める [AI]","s":"","t":"","k":[]},{"n":"step 3-3 画面のファイルを書き換えてよいかを聞く [ユーザー確認]","s":"","t":"","k":[]},{"n":"step 3-4 直しの案の画面のファイルを書く [固定]","s":"","t":"","k":[]},{"n":"step 3-5 直したあとの画面の写真を撮る [固定]","s":"","t":"","k":[]},{"n":"step 3-6 直す前と直したあとの写真を比べて判定する [AI]","s":"","t":"","k":[]},{"n":"step 3-7 写真の確かめの結果を確定する [固定]","s":"","t":"","k":[]},{"n":"step 3-8 直さないと決めた箇所の一覧に追加する [固定]","s":"","t":"","k":[]},{"n":"step 3-9 確かめのコマンドを実行する [固定]","s":"","t":"","k":[]},{"n":"step 3-10 直しの報告を表示する [固定]","s":"","t":"","k":[]},{"n":"step 3-11 中間成果物を消す [固定]","s":"","t":"","k":[]}]},{"n":"phase 4 最終出力の確認とユーザーへの完了の報告","s":"step 4-1","t":"phase","k":[{"n":"step 4-1 最終出力を確かめて完了を報告する [固定]","s":"","t":"","k":[]}]}]},{"n":"リファレンス","s":"","t":"branch","k":[{"n":"全スキル共通の決まり.md","s":"なし(ファイル全体)。どの step でも使う決まりと、最終出力の確認とユーザーへの完了の報告の手順。step すべて","t":"file","k":[]},{"n":"写真の一覧.schema.json","s":"","t":"file","k":[]},{"n":"写真の判定.schema.json","s":"","t":"file","k":[]},{"n":"写真の判定の決め方.md","s":"判断の基準。直す前と直したあとの写真を比べて、直したあとの見た目のとおりか、崩れているか、決まらないかを決める問いと、基準、当たる例、当たらない例、境目の例。step 3-6 / 結果の形。写真の判定.json の欄と書き方。step 3-6","t":"file","k":[]},{"n":"指摘の一覧.schema.json","s":"","t":"file","k":[]},{"n":"指摘の一覧.つながり.json","s":"","t":"file","k":[]},{"n":"権限のグループの決め方.md","s":"判断の基準。画面の権限のグループを、候補の行から決める問いと、基準、当たる例、当たらない例、境目の例。step 2-7 / 結果の形。画面の権限.json の欄と書き方。step 2-7","t":"file","k":[]},{"n":"権限の材料.schema.json","s":"","t":"file","k":[]},{"n":"画面の権限.schema.json","s":"","t":"file","k":[]},{"n":"画面の権限.つながり.json","s":"","t":"file","k":[]},{"n":"直さないと決めた箇所の一覧.schema.json","s":"","t":"file","k":[]},{"n":"直さないと決めた箇所の一覧.つながり.json","s":"","t":"file","k":[]},{"n":"直した行.schema.json","s":"","t":"file","k":[]},{"n":"直し方の決まりと書く形.md","s":"指摘の一覧の項目。SARIF の指摘の一覧から select-findings.js が作る旧欄と、SARIF の場所と、その使い道。step 2-4 / 直し方の判定の基準。画面のファイルの直し方と、同じ箇所の 2 件以上の直しのまとめ方を決める基準。step 3-2 / 直しの組の json の形。step 3-2 が書き、apply-fixes.js が読む直しの組の配列の形。step 3-2 / apply-fixes.js の結果の形。step 3-2 が読む apply-fixes.js の標準出力の JSON の形と終了コード。step 3-2 / 直しの案の JSON の形。step 3-2 が書く直しの案の JSON の欄と値。step 3-2 / 直す指摘の選択の形。直す指摘の選択.json の承認の使い方(一覧の版が合う最後の承認)と、形のファイルとのつながり。step 2-2、3-1 / 直した行の記録の形。write-fixes.mjs が書く 直した行.json の変わった行の決め方と、形のファイルとのつながり。step 3-4 / 直さないと決めた箇所の一覧の形。直さないと決めた箇所の一覧の JSON への追加の決め方(指紋の写し方、規則と理由、場所の決まらない記録)と、形のファイルとのつながり。step 3-2","t":"file","k":[]},{"n":"直す指摘の選択.schema.json","s":"","t":"file","k":[]},{"n":"直す指摘の選択.つながり.json","s":"","t":"file","k":[]}]},{"n":"スクリプト","s":"","t":"branch","k":[{"n":"append-skip-list.mjs","s":"直しの案の JSON の skip_rows の件を、指摘の一覧の指紋と場所と引用つきで、直さないと決めた箇所の一覧の JSON に追加する。前の回の件は残し、指紋と規則が同じ件は追加しない。書く前に、共通の確かめ(形、番号が一覧と DESIGN.md にあること、引用が画面のファイルのその行にあること)を行う(step 3-8)。step 3-8","t":"file","k":[{"n":"tests/append-skip-list.test.mjs","s":"append-skip-list.mjs が、直しの案の skip_rows の件を、指摘の一覧の指紋(そのまま写す)と場所と引用と決めた日つきで、直さないと決めた箇所の一覧に追加し(前の件を残し、指紋と規則が同じ件は追加しない。場所の決まらない指摘は「場所の決まらない記録」に置く)、書く前に共通の確かめ(形、番号が一覧と DESIGN.md にあること、引用が画面のファイルのその行にあること)に外れた追加を 1 で止め、追加する件が 0 件のときは書かず、呼び出しの誤りは 2 で、1 と 2 で「理由: 」「ユーザーが次にすること: 」の 2 行を出すかを確かめる","t":"file","k":[]}]},{"n":"apply-fixes.js","s":"画面のファイル 1 つの直しの組(置き換えの組と、CSS を追加する組)のすべての位置を、直す前の中身で決め(字下げだけが違う前の文は、行頭の空白を除いて比べ、後の文の字下げをそろえる)、同じ前の文、重なる前の文、同じオブジェクトの同じキーを見つけ、見つからず --write があるときは、位置の後ろの組から順に当てた全文をファイルに 1 回だけ書く。改行の違い(CRLF と LF)は無視して位置を決め、置き換えた範囲の外の改行は元のまま保ち、後の文の改行は範囲の先頭の行にそろえる。直しの組の json の形と結果の形は、references/直し方の決まりと書く形.md の「直しの組の json の形」と「apply-fixes.js の結果の形」の章。step 3-2","t":"file","k":[{"n":"tests/apply-fixes.test.js","s":"apply-fixes.js が、直しの組の位置を直す前の中身で決め、同じ前の文、重なる前の文、同じキーを conflicts に出し、--write のときだけ全文を 1 回書くことと、引数と直しの組の json の誤りで終了コード 2 になり、標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行を出すことを確かめる","t":"file","k":[]}]},{"n":"check-final-outputs.mjs","s":"SKILL.md の最終出力の表の、出力の種類が「ファイル」と「フォルダ」の行を、作業フォルダの中身と比べる。。step 4-1","t":"file","k":[{"n":"tests/check-final-outputs.test.mjs","s":"check-final-outputs.mjs の終了コードが、合う場合に 0、合わない場合に 1、引数の誤りで 2 になるかを確かめる。","t":"file","k":[]}]},{"n":"check-fix-plan.mjs","s":"step 3-2 で AI が書いた直しの案の JSON を、形、status と reason の選択肢、直しの組の json があるか、fixes の番号が直しの組の numbers にあるか、選んだ指摘との件数と番号の食い違いと、変更の組(選んだ案の 2 件目からの変更)のすべての変更が直しの組にあること(同じ箇所の指摘をまとめた組は、変更の直す前の文を含み、指定の増減か並びが合えばよい)と、直したあとの見た目が plan の looks にあることで確かめ、直しを当てた写しで、まとめた組の前の文、同じイベントの処理の重なり、直しが新しく書く入力の上限(maxlength、minlength、max、min、pattern)の値が、定義の根拠を持つ案の値か、利用者が指定した値であること、タグと括弧のつり合い(タグのつり合いを見る拡張子は、共通の設定の JSON の「マークアップ」「部品」「テンプレート」の拡張子。テンプレートの拡張子では、テンプレートの区切りの中を空白にしてから数える)、書くだけの名前を確かめる(step 3-2)。step 3-2","t":"file","k":[{"n":"tests/check-fix-plan.test.mjs","s":"check-fix-plan.mjs が、直しの案の JSON の形、status と reason の選択肢、直しの組の json があるか、fixes の番号が直しの組の numbers にあるか、選んだ指摘との番号の食い違いを見分け、まとめた組の前の文、同じイベントの処理、タグと括弧のつり合い、書くだけの名前で直しの組の書き直しを求め、合格は 0、外れは 1、呼び出しの誤りと読めないファイルは 2、書き直しは 3 で終わり、1 と 2 と 3 で「理由: 」「ユーザーが次にすること: 」の 2 行を出すかを確かめる","t":"file","k":[]}]},{"n":"check-links.mjs","s":"確かめる JSON の番号の欄と引用の欄が、基準フォルダのファイルにあるかを、つながりの一覧に沿って確かめる。step なし(ほかのスクリプトが実行する)","t":"file","k":[{"n":"tests/check-links.test.mjs","s":"check-links.mjs の終了コードが、番号と引用がつながるときに 0、つながらないときに 1、つながりの一覧の形の違いと引数の誤りで 2 になり、外れの行が場所と直し方を持つかを確かめる","t":"file","k":[]}]},{"n":"check-photo-judgement.mjs","s":"写真の判定.json(直す前と直したあとの写真を比べた、実行者の判定)が、形のファイルに合い、直したあとの写真がある画面ごとに判定を 1 件ずつ持ち、直した指摘のすべての番号がいずれかの判定の指摘の番号に入り、判定「崩れている」が指摘の番号を 1 件以上持つことを確かめる。確かめる前に、直す前と直したあとの写真が同じ画面の「崩れている」は「決まらない」に置き換える。step 3-6","t":"file","k":[{"n":"tests/check-photo-judgement.test.mjs","s":"check-photo-judgement.mjs が、写真の判定.json を、形、画面ごとに 1 件の判定、直した指摘の番号が判定に入ること、判定「崩れている」が指摘の番号を持つことで確かめ、外れで終了コード 1、呼び出しの誤りで 2 になることを確かめる","t":"file","k":[]}]},{"n":"check-screen-access.mjs","s":"画面の権限.json(AI が決めた、画面ごとの権限のグループと根拠)が、依頼のすべての画面を 1 回ずつ持ち、権限のグループが準備情報の権限のグループのどれかであり、根拠の引用が 1 行の文字列で、その画面のパスを持つ文書の行であることを確かめる(形とファイルの行の確かめは、check-shape.mjs と check-links.mjs が行う)。step 2-7","t":"file","k":[{"n":"tests/check-screen-access.test.mjs","s":"check-screen-access.mjs の、依頼のすべての画面を 1 回ずつ持つこと、権限のグループが準備情報の名前であること、引用が画面のパスを持つ 1 行であること、根拠が候補の行にあることを、外れを 1 で返して確かめる","t":"file","k":[]}]},{"n":"check-shape.mjs","s":"確かめる JSON が、形のファイル(JSON Schema)に合うかを Ajv で確かめる。形のファイル自体が、閉じた形と必須の欄と空でない文字列を持つかも確かめる。step なし(ほかのスクリプトが実行する)","t":"file","k":[{"n":"tests/check-shape.test.mjs","s":"check-shape.mjs の終了コードが、合う JSON で 0、外れで 1、閉じていない形のファイルで 1、読めないファイルと引数の誤りで 2 になり、外れの行が場所と直し方を持つかを確かめる","t":"file","k":[]}]},{"n":"collect-access-sources.mjs","s":"画面ごとに開ける権限のグループを決める材料として、e2e/info/準備情報.json のアカウントの権限のグループと、その出典の行、e2e/lib/users.mjs の利用者(名前と権限のグループ)、アプリのリポジトリの文書(.md、.mdx、.txt、.adoc、.rst)の中で画面のパスを持つ行(前後 2 行つき)を、一時フォルダの 権限の材料.json に書く。step なし(ほかのスクリプトが実行する)","t":"file","k":[{"n":"tests/collect-access-sources.test.mjs","s":"collect-access-sources.mjs の、文書の中の画面のパスを持つ行の取り出し(前後 2 行、上限)と、権限の材料.json の書き出し(権限のグループ、利用者、画面ごとの候補の行)を確かめる","t":"file","k":[]}]},{"n":"find-project-folder.mjs","s":"プロジェクトのフォルダ(依頼の文面の値。ないときは、直す対象の SARIF の指摘の一覧の run の properties「プロジェクトのフォルダ」の値。その値もないときは、作業フォルダから親へたどって最初に .git を持つフォルダ。それもないときは作業フォルダ)を絶対パスに決め、フォルダがあるかを確かめ、直さないと決めた箇所の一覧のパスと、画面のパスの一覧を決める(step 2-3)。step 2-3","t":"file","k":[{"n":"tests/find-project-folder.test.mjs","s":"find-project-folder.mjs が、依頼の文面の値、SARIF の指摘の一覧の run の properties「プロジェクトのフォルダ」の値、.git を持つ親のフォルダ、作業フォルダの順にプロジェクトのフォルダを決め、相対パスを作業フォルダから決め、直さないと決めた箇所の一覧のパスを出し、ないフォルダは 1、呼び出しの誤りは 2 で、1 と 2 で「理由: 」「ユーザーが次にすること: 」の 2 行を出すかを確かめる","t":"file","k":[]}]},{"n":"find-selection.mjs","s":"指摘の一覧のフォルダから、直す対象の一覧(回の数が最も大きい調べ直し-\u003c回>/調べ直しの結果.json か、なければ 指摘の一覧.json)と同じフォルダの 直す指摘の選択.json を探し、読む直前に共通の確かめ(形と、承認の番号が一覧にあること)を行い、一覧の版が今の一覧と合う最後の承認があるかを確かめる(step 2-2)。step 2-2","t":"file","k":[{"n":"tests/find-selection.test.mjs","s":"find-selection.mjs が、直す対象の一覧と同じフォルダの 直す指摘の選択.json を探し、形とつながりに合い、一覧の版が今の一覧と合う最後の承認があればパスを出し(0)、合う承認がないか、形かつながりに外れれば 1、ないときは終わり方が「修正まで」なら 1、ほかは 3、引数の誤りは 2 になるかを確かめる","t":"file","k":[]}]},{"n":"fingerprint.mjs","s":"指摘の指紋(ファイルと引用から作る fileQuote/v1)を作り、前の回と今の回の SARIF を指紋で比べて、指摘の増減を報告する。step なし(ほかのスクリプトが読む)","t":"file","k":[{"n":"tests/fingerprint.test.mjs","s":"fingerprint.mjs の指紋が、空白と区切りの違いで変わらず、compare が 4 つの状態と古い記録を出し、入力の違いで 1 か 2 になるかを確かめる","t":"file","k":[]}]},{"n":"limit-values.js","s":"直しで新しく書く入力の上限(maxlength、minlength、max、min、pattern)の値を、値の定義の根拠で確かめ、確かめられない値を {値} にする部品。上限の指定を読み取る(limitsIn)、増えた指定を出す(addedLimits)、根拠にできない理由を出す(evidenceProblem)、直し方の案の並びを確かめる(gate)。PLACEHOLDER は値の決まらない箇所に書く文字。ほかのスクリプトが読み込んで使う。step なし(ほかのスクリプトが読む)","t":"file","k":[{"n":"tests/limit-values.test.js","s":"select-findings.js が、値の要る指摘を「全部直して」から除き、指定された値を案の {値} に入れることと、check-fix-plan.mjs が、根拠のある値と指定された値だけを通すことを確かめる","t":"file","k":[]}]},{"n":"load-ajv.mjs","s":"Ajv 一式(ajv、ajv-formats、ajv-keywords)を .tools から読み、ほかのスクリプトが import して使えるようにする部品。step なし(ほかのスクリプトが読む)","t":"file","k":[{"n":"tests/load-ajv.test.mjs","s":"load-ajv.mjs が、Ajv 一式を読めるときに 3 つの部品を返し、.tools がないときと node_modules が空のときに理由とユーザーが次にすることを持つ Error を投げるかを確かめる","t":"file","k":[]}]},{"n":"make-sample.mjs","s":"テストの架空の入力で apply-fixes.js を流し、直した画面のファイルと直さないと決めた箇所の一覧の見本を書く(見本を作るコマンド)。step なし(見本を作るコマンド)","t":"file","k":[{"n":"tests/make-sample-date.test.mjs","s":"make-sample.mjs が、流す日と時刻によらず、同じ中身の見本を作ることを確かめる","t":"file","k":[]},{"n":"tests/make-sample.test.mjs","s":"make-sample.mjs が、見本のフォルダに直した画面のファイルと直さないと決めた箇所の一覧を、流すたびに同じ中身で書くことと、引数の誤りで終了コード 2 になることを確かめる","t":"file","k":[]}]},{"n":"next.mjs","s":"手順の進め方のスクリプトとして、assets/手順の進め方/流れ.md の step(スクリプトを実行して終了コードで次へ進むだけの step)を、渡された番号の step から順に実行し、SKILL.md にある step か中止で止まって、次の step の番号と、変わった値と、実行したコマンドと、チャットに出す行を JSON で出す。step SKILL.md にない番号の step のすべて","t":"file","k":[{"n":"tests/next.test.mjs","s":"next.mjs の step の定義が流れ.md の step とそろい、行き先が流れ.md か SKILL.md の step を指すことと、偽のスクリプトを持つ一時のスキルのフォルダで実行して SKILL.md の step で止まり、書いたファイルのパスを値に持つこと、中止の 2 行を写すこと、呼び出しの誤りで終了コード 2 になることを確かめる","t":"file","k":[]}]},{"n":"open-screen.mjs","s":"アプリのリポジトリの e2e/ の中に、画面を開いて測る一時のテストを 1 本書き、e2e/lib/run-e2e.mjs でそのテストだけを流し、画面の写真と、要素ごとの計算された見た目と、その値を決めている css を、指定の置き場に JSON と画像で書き、一時のテストを消す。step なし(ほかのスクリプトが読む)","t":"file","k":[{"n":"tests/open-screen.test.mjs","s":"open-screen.mjs の、呼び出しの誤りでの終了コード 2、css のファイルの一覧、一時のテストの中身と、同じフォルダの sample-app と環境変数 SCREEN_MEASURE_E2E_NODE_MODULES がそろうときの実際のブラウザでの測定(開ける、権限がなく開けない、どの利用者でも開けない、外の css の値、元のファイルを残さない)を確かめる","t":"file","k":[]}]},{"n":"photograph-screens.mjs","s":"アプリのリポジトリの e2e/ のログインの状態で画面のパスを開き、画面の写真を撮って、一時フォルダの 写真の一覧.json と 写真/ に書く。4 つの動作を持つ。prepare は、写真を撮れる前提(画面のパス、e2e/、権限の材料)を確かめて 写真の一覧.json を書く。前と後は、画面ごとに、画面の権限.json の権限のグループの利用者を順に試して開き、直す前と直したあとの写真を 1 枚ずつ撮る(後は、前に開けた利用者で開く)。突き合わせは、画面ごとに、幅 1440、768、375 で写真を撮り、要素ごとの計算された見た目を測って、一時フォルダの 測った値.json に書く。step 2-6(prepare)、2-8(前)、3-5(後)","t":"file","k":[{"n":"tests/photograph-screens.test.mjs","s":"photograph-screens.mjs が、写真を撮れない前提(画面のパスがない、e2e/ がない)で確かめをしないと写真の一覧.json に書くこと、画面を開く関数を差し替えたときに、権限のグループの利用者を順に試して前と後の写真を撮り、開けない画面があると確かめをしないこと、色の比を測った要素から作ること、呼び出しの誤りで終了コード 2 になることと、同じフォルダの sample-app/ と環境変数 SCREEN_MEASURE_E2E_NODE_MODULES がそろうときの実際のブラウザでの前と後の写真を確かめる","t":"file","k":[]}]},{"n":"read-findings.mjs","s":"指摘の一覧のフォルダから直す対象の json(直下の 調べ直し-\u003c回> のうち回の数が最も大きいフォルダに 調べ直しの結果.json があればそのファイル、なければ 指摘の一覧.json)を決め、読む直前に共通の確かめ(形、規則の番号が DESIGN.md にあること)と SARIF の場所の引用の確かめを行い、勧める案を読む md と、直さないと決めた箇所の一覧があるかを決める(step 2-4)。step 2-4","t":"file","k":[{"n":"tests/read-findings.test.mjs","s":"read-findings.mjs が、回の数が最も大きい調べ直しのフォルダの 調べ直しの結果.json か 指摘の一覧.json を直す対象の json に決め、読む直前の共通の確かめ(形、規則の番号が DESIGN.md にあること)と SARIF の場所の引用の確かめに外れた一覧と読めないファイルを 1 で止め、直さないと決めた箇所の一覧を出し、呼び出しの誤りを 2 で止め、1 と 2 で「理由: 」「ユーザーが次にすること: 」の 2 行を出すかを確かめる","t":"file","k":[]}]},{"n":"run-checks.mjs","s":"直しの案の JSON の files に status が「書く」のファイルがあるときに、プロジェクトの package.json の scripts の build、typecheck、test のうちあるものを、この順に npm --prefix \"\u003cproject>\" run \u003c名前> で実行し、確かめのコマンドの結果を出す(step 3-9)。step 3-9","t":"file","k":[{"n":"tests/run-checks.test.mjs","s":"run-checks.mjs が、「書く」のファイルがあるときだけ、package.json の scripts の build、typecheck、test のうちあるものをこの順に実行して結果を出し、「書く」が 0 件か package.json がないときは [] を出し、読めない package.json と失敗したコマンドは 1、呼び出しの誤りは 2 で、1 と 2 で「理由: 」「ユーザーが次にすること: 」の 2 行を出すかを確かめる","t":"file","k":[]}]},{"n":"sarif-findings.js","s":"SARIF 2.1.0 の指摘の一覧(指摘の一覧.json か調べ直しの結果.json)から、直す対象の一覧を決め、指摘 1 件ごとの旧欄(number、weight、file、line、quote など)を作り直し、直す指摘の選択の承認 1 件を決める部品(ほかのスクリプトが読む)。step なし(ほかのスクリプトが読む)","t":"file","k":[{"n":"tests/sarif-findings.test.js","s":"sarif-findings.js が、直す対象の一覧を回の数(数で比べる)で決め、一覧の版を sha256 の 16 進 64 桁で出し、SARIF の結果 1 件から旧欄(file、line、quote、rule_viewpoint、fix_before、related_rules、画面の欄、status)を作り、承認の配列から一覧の版と一覧の名前が合う最後の承認を決めることを確かめる","t":"file","k":[]}]},{"n":"screen-collect.mjs","s":"画面を開いたブラウザの中で、要素ごとの計算された見た目と、その値を決めている css を集める部品(ページの中で動かす関数と、その結果を直す関数)。step なし(ほかのスクリプトが読む)","t":"file","k":[{"n":"tests/screen-collect.test.mjs","s":"screen-collect.mjs の、詳細度の計算、色の書き方の統一、スタイルシートの分類、画面が開けたかの判定、集めた要素の整え方が、決めた値を返すかを確かめる","t":"file","k":[]}]},{"n":"select-findings.js","s":"返事の文か、直す指摘の選択のファイル(承認の配列を持つ JSON)から、直す番号、選んだ案の番号、直さない番号と理由を取り出し、「勧める案で」の返事のときは一覧の JSON の勧める案を選んだ案に入れ、直す対象の SARIF の指摘の一覧から番号の指摘を抜き出して重さの重い順に並べ、選んだ指摘の中身と直す前の文を書く(step 3-1)。step 3-1","t":"file","k":[{"n":"tests/select-findings.test.js","s":"select-findings.js が、返事のファイルの形ごとに直す番号、直さない番号と理由、選んだ案、勧める案がなく案 1 にした番号を出して選んだ指摘の JSON に書くことと、勧める案を直す対象の json の結果ごとの 勧める案 から読むことと、一覧にない番号と読み取れない返事で終了コード 1、引数と json と返事のファイルの誤りで終了コード 2 になり、止まるときに標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行を出すことを確かめる","t":"file","k":[]}]},{"n":"settle-photo-check.mjs","s":"写真の確かめの結果を確定する。判定「崩れている」の指摘の番号を含むファイル(直したあとに画面を開けなかったときは、書いたすべてのファイル)を、書く前に取っておいた元のファイルに戻し、直した行.json から戻したファイルと番号を除き、写真を結果のフォルダの 直しの写真/\u003c日時>/ に写して、写真の一覧.json に戻した番号とファイルと写真の保存先を書く。写真の確かめをしていないときは、何もしない。step 3-7","t":"file","k":[{"n":"tests/settle-photo-check.test.mjs","s":"settle-photo-check.mjs が、判定「崩れている」の指摘のファイルを元のファイルに戻し、直した行.json から戻した分を除き、写真を結果のフォルダに写し、写真の確かめをしていないときは何もしないことと、直したあとに開けなかった画面があるときは書いたすべてのファイルを戻すことを確かめる","t":"file","k":[]}]},{"n":"show-fix-report.mjs","s":"直しの案の JSON と確かめのコマンドの結果から、step 3-10 の直しの報告(成果物の表示)を作って標準出力に出す。表示の行の決まりは assets/手順の進め方/直しの報告.md。step 3-10","t":"file","k":[{"n":"tests/show-fix-report.test.mjs","s":"show-fix-report.mjs が、直しの案の JSON と確かめのコマンドの結果から直しの報告の行を決まった順に出し、調べ直しを頼む 4 行を直したファイルが 0 件のときも出すことと、引数と JSON の誤りで終了コード 2 になり、標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行を出すことを確かめる","t":"file","k":[]}]},{"n":"verify-data.js","s":"共通の確かめのスクリプト check-shape.mjs と check-links.mjs を、このスキルの形のファイルとつながりの一覧で子のプロセスとして実行する部品と、共通のスクリプトが確かめられない 2 つ(SARIF の入れ子の場所の引用、複数行の引用と絶対パスのファイルの引用)を確かめる部品(ほかのスクリプトが読む)。step なし(ほかのスクリプトが読む)","t":"file","k":[{"n":"tests/verify-data.test.js","s":"verify-data.js が、共通の check-shape.mjs と check-links.mjs をこのスキルの形のファイルとつながりの一覧で実行して終了コードと外れの行を返し、基準フォルダ(DESIGN.md と 指摘の一覧.json をつなぎ、プロジェクトの直下をつなぐ)を作って消し、共通のスクリプトが確かめられない SARIF の場所の引用と、複数行の引用と絶対パスのファイルの引用を確かめることを確かめる","t":"file","k":[]}]},{"n":"write-fixes.mjs","s":"直しの案の JSON の files のうち status が「書く」の画面のファイルごとに、apply-fixes.js を --write で実行して直しの組を書き、書けたかを確かめ、1 件以上書いたときは、直した番号と直した行を 直した行.json に記録する(書く前に、共通の確かめ(形)を行う)。step 3-4","t":"file","k":[{"n":"tests/write-fixes.test.mjs","s":"write-fixes.mjs が、直しの案の JSON の status が「書く」のファイルだけを apply-fixes.js で書いて「書いた: 」の行を出すことと、1 件以上書いたときに直した行.json(target、fixed_numbers、変わった行だけの lines)を書くことと、書けないときに終了コード 1、呼び出しと JSON の誤りで終了コード 2 になり、標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行を出すことを確かめる","t":"file","k":[]}]},{"n":"tests/ajv-skip.mjs","s":"Ajv 一式(ajv、ajv-formats、ajv-keywords)が .tools/ にそろうかを、load-ajv.mjs が読めるかで決め、Ajv を使うテストが飛ばす理由を出す部品","t":"file","k":[]},{"n":"tests/final-outputs-table.test.mjs","s":"SKILL.md の最終出力の表が、スクリプトの書くファイルと、突き合わせのスキルが書いたファイルと、写真の確かめの写真(直しの写真/)を持つ結果のフォルダを、共通のスクリプト check-final-outputs.mjs で確かめて合うことと、表にないファイルを置くと終了コード 1 になることを確かめる","t":"file","k":[]},{"n":"tests/sample-app/app/public/app.css","s":"","t":"file","k":[]},{"n":"tests/sample-app/app/server.mjs","s":"","t":"file","k":[]},{"n":"tests/sample-app/docs/認可の設計.md","s":"","t":"file","k":[]},{"n":"tests/sample-app/e2e/e2e.config.ts","s":"","t":"file","k":[]},{"n":"tests/sample-app/e2e/info/準備情報.json","s":"","t":"file","k":[]},{"n":"tests/sample-app/e2e/info/記録.json","s":"","t":"file","k":[]},{"n":"tests/sample-app/e2e/lib/auth.setup.e2e.ts","s":"","t":"file","k":[]},{"n":"tests/sample-app/e2e/lib/run-e2e.mjs","s":"","t":"file","k":[]},{"n":"tests/sample-app/e2e/lib/users.mjs","s":"","t":"file","k":[]},{"n":"tests/sample-app/e2e/package.json","s":"","t":"file","k":[]},{"n":"tests/sample-app/vendor/ui-kit/ui-kit.css","s":"","t":"file","k":[]},{"n":"tests/sarif-fixture.js","s":"テストが使う架空の SARIF 2.1.0 の指摘の一覧と、架空のプロジェクトのフォルダを作る部品(テストが読む。旧欄の指摘の配列から、形のファイルに合う SARIF を作る)","t":"file","k":[]},{"n":"tests/writing-forms-copy.test.mjs","s":"画面のファイルの書き方の設定の JSON(assets/画面のファイルの書き方.json)が、reporting-repository-design-inventory の assets/画面のファイルの書き方.json と 1 字も違わない写しであることを確かめる。相手のスキルのフォルダ(同じ親のフォルダの下)がないときは、比べを飛ばす","t":"file","k":[]}]},{"n":"ほかのファイル","s":"","t":"branch","k":[{"n":"assets/guide/構成.md","s":"","t":"file","k":[]},{"n":"assets/合格の条件.md","s":"","t":"file","k":[]},{"n":"assets/手順の進め方/流れ.md","s":"","t":"file","k":[]},{"n":"assets/手順の進め方/直しの報告.md","s":"","t":"file","k":[]},{"n":"assets/画面のファイルの書き方.json","s":"","t":"file","k":[]},{"n":"samples/直さない箇所の一覧.txt","s":"","t":"file","k":[]},{"n":"samples/直した画面のファイル.txt","s":"","t":"file","k":[]},{"n":"samples/直しの報告.txt","s":"","t":"file","k":[]}]}]};
-var open={};function key(p){return p.join(".")}function build(nd,p,d){var r=document.createElement("div");r.className="row";var b=document.createElement("div");b.className="n t-"+(d==0?"skill":nd.t||"");b.setAttribute("data-so-keep","");var c=document.createElement("span");c.className="c";if(nd.k.length){b.className+=" has";c.textContent=open[key(p)]?"\u25be":"\u25b8"}b.appendChild(c);b.appendChild(document.createTextNode(nd.n));if(nd.s){var s=document.createElement("span");s.className="s";s.textContent=nd.s;b.appendChild(s)}r.appendChild(b);if(nd.k.length){b.addEventListener("click",function(ev){ev.stopPropagation();open[key(p)]=!open[key(p)];draw()});if(open[key(p)]){var k=document.createElement("div");k.className="kids";nd.k.forEach(function(ch,i){k.appendChild(build(ch,p.concat(i),d+1))});r.appendChild(k)}}return r}function draw(){var m=document.getElementById("map");m.textContent="";m.appendChild(build(D,[0],0))}function walk(nd,p,f){f(p,nd);nd.k.forEach(function(ch,i){walk(ch,p.concat(i),f)})}function reset(){open={};open["0"]=true}document.getElementById("ex").addEventListener("click",function(){walk(D,[0],function(p,n){if(n.k.length)open[key(p)]=true});draw()});document.getElementById("co").addEventListener("click",function(){reset();draw()});var w=document.getElementById("wrap"),dr=null;w.addEventListener("mousedown",function(e){if(e.target.closest(".n"))return;dr={x:e.clientX,y:e.clientY,l:w.scrollLeft,t:w.scrollTop};w.classList.add("drag")});window.addEventListener("mousemove",function(e){if(!dr)return;w.scrollLeft=dr.l-(e.clientX-dr.x);w.scrollTop=dr.t-(e.clientY-dr.y)});window.addEventListener("mouseup",function(){dr=null;w.classList.remove("drag")});reset();draw();document.querySelectorAll("#toc button").forEach(function(b){b.addEventListener("click",function(){document.querySelectorAll("#toc button").forEach(function(x){x.classList.toggle("on",x===b)});document.querySelectorAll(".sec").forEach(function(s){s.classList.toggle("on",s.id===b.dataset.k)});document.querySelector("main").scrollTop=0;window.scrollTo(0,0)})});var sd=document.getElementById("smpdata");if(sd){var S=JSON.parse(sd.textContent),M=document.getElementById("modal"),MB=document.getElementById("mb");function shut(){M.hidden=true;MB.textContent=""}document.querySelectorAll(".smp").forEach(function(b){b.addEventListener("click",function(){var x=S[+b.dataset.i];document.getElementById("mt").textContent=x.rel;MB.textContent="";SampleViewer.render(MB,{name:x.rel,kind:x.kind,text:x.text});M.hidden=false;MB.scrollTop=0})});document.getElementById("mx").addEventListener("click",shut);M.addEventListener("click",function(e){if(e.target===M)shut()});document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!M.hidden)shut()})}
+<script>(function () {
+  'use strict';
+  var marks = document.querySelectorAll('.mark>button');
+  function closeMarks(except) {
+    Array.prototype.forEach.call(marks, function (b) {
+      if (b === except) return;
+      b.setAttribute('aria-expanded', 'false');
+      document.getElementById(b.getAttribute('aria-controls')).hidden = true;
+    });
+  }
+  Array.prototype.forEach.call(marks, function (b) {
+    b.addEventListener('click', function () {
+      var pop = document.getElementById(b.getAttribute('aria-controls'));
+      closeMarks(b);
+      pop.hidden = !pop.hidden;
+      b.setAttribute('aria-expanded', String(!pop.hidden));
+    });
+  });
+  var data = document.getElementById('smpdata');
+  var modal = document.getElementById('modal');
+  var opener = null;
+  function shut() {
+    modal.hidden = true;
+    document.getElementById('mb').textContent = '';
+    if (opener) opener.focus();
+  }
+  if (data) {
+    var samples = JSON.parse(data.textContent);
+    Array.prototype.forEach.call(document.querySelectorAll('button[data-sample]'), function (b) {
+      b.addEventListener('click', function () {
+        var x = samples[Number(b.getAttribute('data-sample'))];
+        var body = document.getElementById('mb');
+        opener = b;
+        document.getElementById('mt').textContent = x.rel;
+        SampleViewer.render(body, { name: x.rel, kind: x.kind, text: x.text });
+        modal.hidden = false;
+        body.scrollTop = 0;
+        document.getElementById('mx').focus();
+      });
+    });
+    document.getElementById('mx').addEventListener('click', shut);
+    modal.addEventListener('click', function (e) { if (e.target === modal) shut(); });
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (modal && !modal.hidden) shut(); else closeMarks(null);
+  });
+})();
 </script>
 </body></html>

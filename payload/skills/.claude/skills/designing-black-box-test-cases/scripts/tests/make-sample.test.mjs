@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: make-sample.mjs が、見本のフォルダにテスト仕様書の HTML(単体と結合)だけを書き、2 回流しても同じ中身になり、見本の JSON を書き換えず、引数がないときに終了コード 2 を返すかを確かめる。
+// 目的: make-sample.mjs が、見本のフォルダにテスト仕様書の HTML(単体と結合)とチャットの報告だけを書き、2 回流しても同じ中身になり、見本の JSON を書き換えず、引数がないときに終了コード 2 を返すかを確かめる。
 // 引数: なし
 // 読むもの: ../make-sample.mjs、scripts/tests/見本の JSON/テストケース-結果-単体.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -24,7 +24,9 @@ try {
   const dir = path.join(tmp, '見本');
   const first = run(dir);
   assert.equal(first.status, 0, first.stderr);
-  assert.deepEqual(fs.readdirSync(dir).sort(), ['テスト仕様書-結合.html', 'テスト仕様書.html'], '見本のフォルダに HTML だけがある');
+  assert.deepEqual(fs.readdirSync(dir).sort(), ['チャットの報告.txt', 'テスト仕様書-結合.html', 'テスト仕様書.html'], '見本のフォルダに HTML とチャットの報告だけがある');
+  const report = fs.readFileSync(path.join(dir, 'チャットの報告.txt'), 'utf8');
+  assert.ok(report.startsWith('テストケースを作りました\n- テストケースの JSON: docs/テストケース-単体.json\n') && !report.includes(tmp), '架空の置き場のパスを持つ');
   const join = fs.readFileSync(path.join(dir, 'テスト仕様書-結合.html'), 'utf8');
   assert.ok(join.includes('class="biz-group"') && join.includes('元にしたシナリオ: '), '結合の見本は、業務ごとの塊と、元にしたシナリオの文を持つ');
   const one = html(dir);

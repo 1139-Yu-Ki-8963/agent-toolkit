@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 定義の skills のすべてのスキルの assets/e2e-layout.json と scripts/e2e-layout.mjs が 1 字も違わないか、このスキルの SKILL.md の置き場の表が定義と合うか、assets/guide/e2e フォルダ.html が定義から作り直したものと 1 字も違わないか、定義の形が正しいかを確かめる。
+// 目的: 定義の skills のすべてのスキルの assets/e2e-layout.json が 1 字も違わないか、scripts/e2e-layout.mjs を持つスキルの間でスクリプトとテストが 1 字も違わないか、このスキルの SKILL.md の置き場の表が定義と合うか、定義の形が正しいかを確かめる。
 // 引数: なし(node --test で実行する)
-// 読むもの: 定義の skills のすべてのスキルの assets/e2e-layout.json、scripts/e2e-layout.mjs、このスキルの SKILL.md と assets/guide/e2e フォルダ.html
+// 読むもの: 定義の skills のすべてのスキルの assets/e2e-layout.json、scripts/e2e-layout.mjs、このスキルの SKILL.md
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test } from 'node:test';
@@ -11,32 +11,35 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { layout, guideFragment, placeTable, e2ePath, withPublicPrefix } from '../e2e-layout.mjs';
+import { layout, placeTable, e2ePath, withPublicPrefix } from '../e2e-layout.mjs';
 
 const skillDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const skillName = path.basename(skillDir);
 const skillsDir = path.dirname(skillDir);
-const SHARED = ['assets/e2e-layout.json', 'scripts/e2e-layout.mjs', 'scripts/tests/e2e-layout.test.mjs', 'assets/guide/e2e フォルダ.html'];
+const SHARED = ['scripts/e2e-layout.mjs', 'scripts/tests/e2e-layout.test.mjs'];
 const script = path.join(skillDir, 'scripts', 'e2e-layout.mjs');
 
-test('定義の skills のすべてのスキルの定義と、定義を読むスクリプトとテストと断片が 1 字も違わない', () => {
-  for (const rel of SHARED) {
-    const mine = fs.readFileSync(path.join(skillDir, rel));
-    for (const other of Object.keys(layout.skills)) {
-      const p = path.join(skillsDir, other, rel);
-      assert.ok(fs.existsSync(p), `${other}/${rel} がない`);
-      assert.ok(mine.equals(fs.readFileSync(p)), `${skillName} と ${other} の ${rel} の中身が違う`);
-    }
+function assertSame(rel, others) {
+  const mine = fs.readFileSync(path.join(skillDir, rel));
+  for (const other of others) {
+    const p = path.join(skillsDir, other, rel);
+    assert.ok(fs.existsSync(p), `${other}/${rel} がない`);
+    assert.ok(mine.equals(fs.readFileSync(p)), `${skillName} と ${other} の ${rel} の中身が違う`);
   }
+}
+
+test('定義の skills のすべてのスキルの定義が 1 字も違わない', () => {
+  assertSame('assets/e2e-layout.json', Object.keys(layout.skills));
+});
+
+test('定義を読むスクリプトを持つスキルの間で、スクリプトとテストが 1 字も違わない', () => {
+  const users = Object.keys(layout.skills).filter((s) => fs.existsSync(path.join(skillsDir, s, 'scripts', 'e2e-layout.mjs')));
+  for (const rel of SHARED) assertSame(rel, users);
 });
 
 test('SKILL.md の置き場の表が、定義のこのスキルの行と合う', () => {
   const r = spawnSync(process.execPath, [script, 'check', path.join(skillDir, 'SKILL.md')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
-});
-
-test('assets/guide/e2e フォルダ.html が、定義から作り直したものと 1 字も違わない', () => {
-  assert.equal(fs.readFileSync(path.join(skillDir, 'assets', 'guide', 'e2e フォルダ.html'), 'utf8'), guideFragment());
 });
 
 test('定義の形: 持ち主と扱いのスキルが決まった値で、プロジェクトの部品が置き場にあり、直下のファイルが 4 つ', () => {
@@ -72,7 +75,7 @@ test('e2ePath は定義の置き場だけを埋め、ないものは投げる', 
   assert.throws(() => e2ePath('/x/e2e', 'cases/<工程>/記録.json'));
 });
 
-test('table と check と guide のコマンドが表と断片を出し、表が違えば 1、引数の誤りは 2 で終わる', () => {
+test('table と check のコマンドが表を出し、表が違えば 1、引数の誤りは 2 で終わる', () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'e2e-layout-'));
   try {
     const t = spawnSync(process.execPath, [script, 'table', skillName], { encoding: 'utf8' });
@@ -81,9 +84,6 @@ test('table と check と guide のコマンドが表と断片を出し、表が
     fs.mkdirSync(dir);
     fs.writeFileSync(path.join(dir, 'SKILL.md'), `# x\n\ne2e フォルダの置き場:\n\n${placeTable(skillName)}\n| \`e2e/余分\` | x | x | 読む |\n`);
     assert.equal(spawnSync(process.execPath, [script, 'check', path.join(dir, 'SKILL.md')]).status, 1);
-    const out = path.join(tmp, 'g.html');
-    assert.equal(spawnSync(process.execPath, [script, 'guide', out]).status, 0);
-    assert.equal(fs.readFileSync(out, 'utf8'), guideFragment());
     assert.equal(spawnSync(process.execPath, [script]).status, 2);
     assert.equal(spawnSync(process.execPath, [script, 'table', 'no-such-skill']).status, 2);
   } finally {
