@@ -72,3 +72,8 @@ test('{ value: 80 } と [80, "文"] の形は、中の値だけを読む', () =>
   assert.deepEqual(read('maxLength: { value: {値} }'), [['{値}', '{値}']]);
   assert.deepEqual(read('maxlength: { message: "長い" }'), []);
 });
+
+test('上限のあとに「名前:」で始まる属性が続いても、上限を読み落とさない', () => {
+  const { limitsIn } = require('../limit-values.js');
+  for (const [s, v] of [['<input maxlength="80" :disabled="x">', '80'], ['<input maxlength=80 :class="c">', '80'], ['<input pattern="abc" :value="v">', 'abc'], ['<input pattern=[0-9]+>', '[0-9]+']]) assert.deepEqual(limitsIn(s).map((x) => x.value), [v], s);
+});

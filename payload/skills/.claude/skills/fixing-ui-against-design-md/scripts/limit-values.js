@@ -12,8 +12,8 @@ const PLACEHOLDER = "{値}";
 const VALUE = String.raw`(?:"([^"]*)"|'([^']*)'|(\{値\})|([^\s>;,{}"')]*))`;
 const AHEAD = String.raw`(?=\{値\}|["'\w\[^.\-/$])`;
 // 値の前の並び。{ value: 80 } は value の値、[80, "文"] は先頭の値を読む。ほかの名前の「名前:」は値にしない
-const BEFORE = String.raw`(?:(?:\{\s*)?\{[^{}]*?(?<![\w$])["']?value["']?\s*:\s*|\[\s*|\{?\s*(?!["']?[\w$]+["']?\s*:))`;
-const PLAIN = new RegExp(String.raw`(?<![\w.-])(?:(maxlength|minlength)\s*[=:]\s*${BEFORE}|(max|min|pattern)=${BEFORE})${AHEAD}${VALUE}`, "gid");
+const BEFORE = String.raw`(?:(?:\{\s*)?\{[^{}]*?(?<![\w$])["']?value["']?\s*:\s*|\{\s*(?!["']?[\w$]+["']?\s*:)|)`;
+const PLAIN = new RegExp(String.raw`(?<![\w.-])(?:(maxlength|minlength)(?:\s*:\s*\[\s*|\s*[=:]\s*${BEFORE})|(max|min|pattern)=${BEFORE})${AHEAD}${VALUE}`, "gid");
 // [maxlength]="…"、[attr.maxlength]="…"、setAttribute("maxlength", …) の形
 const BOUND = new RegExp(String.raw`\[(?:attr\.)?(maxlength|minlength)\]\s*=\s*\{?\s*${AHEAD}${VALUE}`, "gid");
 const SET = new RegExp(String.raw`setAttribute\(\s*["'](maxlength|minlength)["']\s*,\s*${AHEAD}${VALUE}`, "gid");
