@@ -91,7 +91,7 @@ paths:
 | リファレンスを外に出す理由 | 全スキル共通の決まり、委任の指示文、読まない実行がある資料、真似る完成例、判断の基準と結果の形(規約集 skill-writing-rule の規則「リファレンスに外に出してよい理由」の 5 つ) |
 | スクリプトの終了コード | 0 正常、1 指摘あり、2 呼び出しの誤り |
 | スクリプトの頭の見出し | 目的、引数、読むもの、書くもの、終了コード(シェバンの次の行から、この順に、1 行に 1 つ、「// <見出し>: <値>」の形で書く。値がないときは「なし」) |
-| 置き場 | 手順と作り方の決まり `SKILL.md`、人向けの案内 `guide.html`(スキル generating-skill-guide だけが作る)、全スキル共通の決まり `references/全スキル共通の決まり.md`、リファレンス `references/<主題の名前>.md`(外に出す理由のある md だけ)、スクリプトとテスト `scripts/` と `scripts/tests/`、スクリプトが出力に使う型 `assets/`(もとの形式のまま置く)、guide.html に追加する章の断片 `assets/guide/<章の名前>.html`、guide.html にだけ使う表と行 `assets/guide/構成.md`(実行者は読まない)、手順の進め方のスクリプトが行う step `assets/手順の進め方/流れ.md` と、スクリプトが出す表示の型 `assets/手順の進め方/<表示の型の名前>.md`(実行者は読まない)、結果の JSON の形のファイル `references/<形の名前>.schema.json` とつながりの一覧 `references/<形の名前>.つながり.json`(確かめのスクリプトが読む。`SKILL.md` の使用するリファレンスの表には入れない)、共通の確かめのスクリプトの写し `scripts/check-shape.mjs`、`scripts/check-links.mjs`、`scripts/fingerprint.mjs`、`scripts/load-ajv.mjs` と、そのテストと `scripts/tests/ajv-skip.mjs`(正本は `shared-scripts/skill-data-check/scripts/`)、スキルごとのツール `.tools/`、インストールの方法 `SKILL.md` の「## 前提ツール」の章、合格の条件 `assets/合格の条件.md`(実行者は読まない) |
+| 置き場 | 手順と作り方の決まり `SKILL.md`、人向けの案内 `guide.html`(スキル generating-skill-guide だけが作る)、全スキル共通の決まり `references/全スキル共通の決まり.md`、リファレンス `references/<主題の名前>.md`(外に出す理由のある md だけ)、スクリプトとテスト `scripts/` と `scripts/tests/`、スクリプトが出力に使う型 `assets/`(もとの形式のまま置く)、案内の認定 `assets/guide/認定.json`、guide.html にだけ使う表と行 `assets/guide/構成.md`(実行者は読まない)、手順の進め方のスクリプトが行う step `assets/手順の進め方/流れ.md` と、スクリプトが出す表示の型 `assets/手順の進め方/<表示の型の名前>.md`(実行者は読まない)、結果の JSON の形のファイル `references/<形の名前>.schema.json` とつながりの一覧 `references/<形の名前>.つながり.json`(確かめのスクリプトが読む。`SKILL.md` の使用するリファレンスの表には入れない)、共通の確かめのスクリプトの写し `scripts/check-shape.mjs`、`scripts/check-links.mjs`、`scripts/fingerprint.mjs`、`scripts/load-ajv.mjs` と、そのテストと `scripts/tests/ajv-skip.mjs`(正本は `shared-scripts/skill-data-check/scripts/`)、スキルごとのツール `.tools/`、インストールの方法 `SKILL.md` の「## 前提ツール」の章、合格の条件 `assets/合格の条件.md`(実行者は読まない) |
 | 対象を添えたときだけ使える語 | データ、ファイル、管理する、処理する、もの |
 
 チャットへの表示の種類:
@@ -717,6 +717,8 @@ step <戻る選択肢を持つ step の番号> から戻ったときは、「<�
 
 - 中間成果物
 - 流れ
+【確認の決め方を案内に出すスキルだけ】
+- 確認の決め方
 【ファイルを出すスキルだけ】
 - 見本を作るコマンド
 - 使用するスクリプト
@@ -742,6 +744,13 @@ step <戻る選択肢を持つ step の番号> から戻ったときは、「<�
 | 1 | 全スキル共通の決まりの読み込みと前提ツールの準備 | 1-1 から 1-4 |
 | 2 | <phase の名前。step「依頼を読み取る」から、作業の開始をユーザーに伝える宣言を出す step までの phase は「入力の確定」> | 2-1 から 2-<n。`assets/手順の進め方/流れ.md` の step も数える> |
 | <最後の phase の番号> | 最終出力の確認とユーザーへの完了の報告 | <最後の phase の番号>-1 |
+
+【確認の決め方を案内に出すスキルだけ】
+### 確認の決め方
+
+| step | 何を見て決めるか |
+|---|---|
+| <種別が「ユーザー確認」の step か、見出しが「ユーザーに聞く」で終わる step の番号> | <使う人が答えを決めるために見るものを 1 文> |
 
 【ファイルを出すスキルだけ】
 ## 見本を作るコマンド

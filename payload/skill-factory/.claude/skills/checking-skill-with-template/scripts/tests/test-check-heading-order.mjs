@@ -96,6 +96,7 @@ t(1, [w("bad-bracket", base.replace("[AI]", "[判断]"))], "の形でない", "6
 t(1, [w("sub", base.replace("パスを読み取る。", "#### 手順\n\nパスを読み取る。"))], "「#### 手順」がある(step は小見出しを持たない)", "step の小見出しは外れ");
 t(1, [w("flow-bad", base, { "assets/手順の進め方/流れ.md": FLOW.replace("### step 2-2 書く [固定]\n\n書く", "### step 2-2 書く [AI]\n\n書く") })], "流れ.md", "流れ.md の step が [固定] でない");
 t(1, [w("flow-toc", base, { "assets/手順の進め方/流れ.md": FLOW.replace("## 目次\n\n- step 2-2 書く [固定]\n\n", "") })], "「## 目次」でない", "流れ.md の目次の抜け");
+t(0, [w("layout-decide", base, { "assets/guide/構成.md": LAYOUT.replace("## 使用するリファレンス", "### 確認の決め方\n\n## 使用するリファレンス").replace("### 確認の決め方\n\n## 使用するリファレンス", "## 使用するリファレンス").replace(/(### 流れ\n)/, "$1\n### 確認の決め方\n"), "assets/手順の進め方/流れ.md": FLOW })], "", "構成.md の表「確認の決め方」は指摘なし");
 t(1, [w("layout-bad", base, { "assets/guide/構成.md": LAYOUT.replace("## 使用するリファレンス", "## メモ") })], "「## メモ」がある", "構成.md の雛形にない見出し");
 t(1, [w("no-phase", base.slice(0, base.indexOf("## phase 1")))], "## phase 1 <名前> | ", "phase の見出しがない");
 t(2, [join(D, "none.md")], "使い方", "ないファイルは呼び出しの誤り");

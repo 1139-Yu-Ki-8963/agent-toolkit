@@ -75,7 +75,7 @@ if (existsSync(FLOW)) {
 const R_LAYOUT = "雛形 skill-template の章「guide の構成の雛形」";
 const LAYOUT = join(base, "assets", "guide", "構成.md");
 if (existsSync(LAYOUT)) {
-  const G = ["## 目次", "### 中間成果物", "### 流れ", "## 見本を作るコマンド", "## 使用するスクリプト", "## 使用するリファレンス"];
+  const G = ["## 目次", "### 中間成果物", "### 流れ", "### 確認の決め方", "## 見本を作るコマンド", "## 使用するスクリプト", "## 使用するリファレンス"];
   const { out } = headings(readFileSync(LAYOUT, "utf8"));
   let g = 0;
   out.forEach(({ s, l }, i) => {

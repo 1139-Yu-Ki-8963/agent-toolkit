@@ -1,6 +1,351 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>スキルのテストケースの設計の案内</title>
-<style>:root{--fg:#1f1e1d;--sub:#55544f;--line:#e5e2da;--bg:#fff;--side:#faf9f5;--accent:#22548f}*{box-sizing:border-box}html,body{height:100%}body{margin:0;display:flex;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;font-size:14px;color:var(--fg);background:var(--bg)}#toc{flex:0 0 240px;border-right:1px solid var(--line);background:var(--side);padding:16px 12px;overflow:auto}#toc h1{font-size:15px;margin:0 0 4px}#toc p{font-size:12px;color:var(--sub);margin:0 0 12px}#toc button{display:block;width:100%;text-align:left;font:inherit;padding:8px 10px;margin:2px 0;border:0;border-radius:6px;background:transparent;cursor:pointer;color:var(--fg)}#toc button:hover{background:#efede6}#toc button.on{background:#e8f0fb;font-weight:600}main{flex:1;overflow:auto;padding:20px 24px;background:#eef0f3}.sec{display:none;background:#fff;border:1px solid #9aa1ab;border-radius:10px;padding:16px 20px}.sec.on{display:block}.sec>h2{margin:0 0 12px;font-size:18px}h3{font-size:15px;margin:18px 0 6px}ul{padding-left:20px}li{margin:4px 0;line-height:1.6}code{font-family:ui-monospace,Menlo,monospace;font-size:13px}pre{background:var(--side);border-radius:6px;padding:10px;overflow:auto;white-space:pre-wrap}.card{border-top:1px solid var(--line);padding:8px 0;margin:10px 0}.card h3{margin:6px 0}dl{display:grid;grid-template-columns:7em 1fr;gap:4px 12px;margin:6px 0}dt{color:var(--sub)}dd{margin:0}iframe.sample{width:100%;height:520px;border:0;border-radius:6px}#bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}#bar button{font:inherit;font-size:13px;padding:4px 10px;border:1px solid #c9c5bb;border-radius:6px;background:var(--side);cursor:pointer}#bar span{font-size:12px;color:var(--sub)}#wrap{overflow:auto;cursor:grab;border-radius:6px;height:calc(100vh - 120px)}#wrap.drag{cursor:grabbing;user-select:none}#map{padding:24px 24px 40px;display:inline-block;width:max-content}.row{display:flex;align-items:center}.kids{display:flex;flex-direction:column;margin-left:28px}.kids>.row{position:relative;padding:4px 0 4px 20px}.kids>.row:before{content:"";position:absolute;left:0;top:50%;width:20px;border-top:1.5px solid #b8b4aa}.kids>.row:after{content:"";position:absolute;left:0;top:0;bottom:0;border-left:1.5px solid #b8b4aa}.kids>.row:first-child:after{top:50%}.kids>.row:last-child:after{bottom:50%}.kids>.row:only-child:after{display:none}.n{border:1px solid #c9c5bb;border-radius:8px;padding:6px 10px;background:#fff;max-width:380px;line-height:1.45}.n.has{cursor:pointer}.n.has:hover{border-color:#6b6a65}.n .c{display:inline-block;width:16px;color:#8a867c;font-size:12px}.n .s{display:block;font-size:12px;color:var(--sub);margin-top:2px;font-weight:400}.t-skill{background:#1f1e1d;color:#fff;border-color:#1f1e1d;font-weight:600}.t-skill .s,.t-skill .c{color:#d8d5cc}.t-branch{background:#e6f4ea;border-color:#8cc29b;font-weight:600}.t-phase{background:#e8f0fb;border-color:#9fbbe0}.t-file{background:#f4f2ec;font-family:ui-monospace,Menlo,monospace;font-size:13px}.t-none{color:#8a867c;border-style:dashed}.lead{color:var(--sub);line-height:1.7;margin:0 0 12px}.scroll{overflow-x:auto}table.t{border-collapse:collapse;width:100%;margin:6px 0}table.t th,table.t td{border:0;border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;line-height:1.5}table.t th{background:var(--side);font-weight:600;white-space:nowrap}details{margin:8px 0}summary{cursor:pointer;color:var(--accent)}pre.copy{white-space:pre;font-size:12px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}.smp{display:flex;flex-direction:column;gap:6px;text-align:left;font:inherit;padding:12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}.smp:hover{border-color:var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.08)}.smp:disabled{cursor:default;opacity:.6}.smp .kind{align-self:flex-start;font-size:11px;font-weight:600;color:var(--accent);background:#e8f0fb;border-radius:4px;padding:1px 6px}.smp code{word-break:break-all}.smp .meta{font-size:12px;color:var(--sub)}#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:24px;z-index:10}#modal[hidden]{display:none}#modal .box{background:#fff;border-radius:10px;width:min(1100px,100%);height:min(88vh,900px);display:flex;flex-direction:column;overflow:hidden}.mhead{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line)}.mhead button{font:inherit;padding:4px 12px;border:1px solid #c9c5bb;border-radius:6px;background:var(--side);cursor:pointer}#mb{flex:1;overflow:auto}#mb iframe{width:100%;height:100%;border:0}#mb pre{margin:0;border:0;border-radius:0;min-height:100%}@media (max-width:720px){body{flex-direction:column}#toc{flex:none;border-right:0;border-bottom:1px solid var(--line)}main{padding:16px}}</style><style>:root {
+<style>/* DESIGN.md から scripts/build-css.mjs が作ったファイル。手で直さない */
+
+:root {
+  color-scheme: light;
+  --so-font: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif;
+  --so-mono: ui-monospace, Menlo, monospace;
+  --so-accent: #1f4e8c;
+  --so-accent-soft: #e8eef7;
+  --so-on-accent: #ffffff;
+  --so-fg: #1f2328;
+  --so-sub: #5b6470;
+  --so-bg: #eef0f3;
+  --so-surface: #ffffff;
+  --so-line: #9aa1ab;
+  --so-line-row: #e3e6ea;
+  --so-th: #f0f2f5;
+  --so-code: #eef1f5;
+  --so-fix: #b42318;
+  --so-fix-bg: #fdecea;
+  --so-warn: #8a5300;
+  --so-warn-bg: #fff4e0;
+  --so-ok: #166c2f;
+  --so-ok-bg: #e6f4ea;
+  --so-space-2xs: 2px;
+  --so-space-xs: 4px;
+  --so-space-sm: 8px;
+  --so-space-md: 12px;
+  --so-space-lg: 16px;
+  --so-space-xl: 20px;
+  --so-space-2xl: 24px;
+  --so-space-3xl: 32px;
+  --so-radius-sm: 6px;
+  --so-radius-md: 10px;
+  --so-radius-full: 999px;
+  --so-text-h1: 24px;
+  --so-weight-h1: 700;
+  --so-leading-h1: 1.4;
+  --so-text-h2: 19px;
+  --so-weight-h2: 700;
+  --so-leading-h2: 1.4;
+  --so-text-h3: 16px;
+  --so-weight-h3: 600;
+  --so-leading-h3: 1.5;
+  --so-text-body: 15px;
+  --so-weight-body: 400;
+  --so-leading-body: 1.7;
+  --so-text-menu: 14px;
+  --so-weight-menu: 400;
+  --so-leading-menu: 1.7;
+  --so-text-caption: 13px;
+  --so-weight-caption: 400;
+  --so-leading-caption: 1.6;
+  --so-text-code: 13px;
+  --so-weight-code: 400;
+  --so-leading-code: 1.5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --so-accent: #8fb3ec;
+    --so-accent-soft: #26344a;
+    --so-on-accent: #16181c;
+    --so-fg: #e6e8eb;
+    --so-sub: #a2a9b3;
+    --so-bg: #0f1114;
+    --so-surface: #181b20;
+    --so-line: #5a626d;
+    --so-line-row: #2a2f36;
+    --so-th: #20242a;
+    --so-code: #20242a;
+    --so-fix: #ff9a8f;
+    --so-fix-bg: #3d2220;
+    --so-warn: #f2b866;
+    --so-warn-bg: #3b2c12;
+    --so-ok: #7fd49a;
+    --so-ok-bg: #173525;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --so-accent: #8fb3ec;
+  --so-accent-soft: #26344a;
+  --so-on-accent: #16181c;
+  --so-fg: #e6e8eb;
+  --so-sub: #a2a9b3;
+  --so-bg: #0f1114;
+  --so-surface: #181b20;
+  --so-line: #5a626d;
+  --so-line-row: #2a2f36;
+  --so-th: #20242a;
+  --so-code: #20242a;
+  --so-fix: #ff9a8f;
+  --so-fix-bg: #3d2220;
+  --so-warn: #f2b866;
+  --so-warn-bg: #3b2c12;
+  --so-ok: #7fd49a;
+  --so-ok-bg: #173525;
+}
+
+body {
+  margin: 0;
+  font-family: var(--so-font);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.7;
+  color: var(--so-fg);
+  background: var(--so-bg);
+}
+
+h1 {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h2 {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h3 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+a {
+  color: var(--so-accent);
+}
+
+.so-sub {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--so-sub);
+}
+
+.so-card {
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+  border-radius: var(--so-radius-md);
+  padding: 16px 20px;
+}
+
+.so-tag {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 2px 12px;
+  border-radius: var(--so-radius-full);
+}
+
+.so-tag-fix {
+  color: var(--so-fix);
+  background: var(--so-fix-bg);
+}
+
+.so-tag-warn {
+  color: var(--so-warn);
+  background: var(--so-warn-bg);
+}
+
+.so-tag-ok {
+  color: var(--so-ok);
+  background: var(--so-ok-bg);
+}
+
+.so-btn, .so-btn-primary {
+  font: inherit;
+  font-size: 15px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: var(--so-radius-sm);
+  cursor: pointer;
+}
+
+.so-btn {
+  color: var(--so-fg);
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+}
+
+.so-btn-primary {
+  color: var(--so-on-accent);
+  background: var(--so-accent);
+  border: 1px solid var(--so-accent);
+  font-weight: 600;
+}
+
+.so-theme-toggle {
+  position: fixed;
+  top: var(--so-space-md);
+  right: var(--so-space-md);
+  z-index: 10;
+  min-width: 44px;
+  padding: 0;
+}
+
+.so-code {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: nowrap;
+  vertical-align: bottom;
+  font-family: var(--so-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 2px 8px;
+  border-radius: var(--so-radius-sm);
+  background: var(--so-code);
+}
+
+.so-table {
+  border-collapse: collapse;
+  font-size: 14px;
+  border: 0;
+}
+
+.so-table th {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--so-sub);
+  background: var(--so-th);
+  padding: 8px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--so-line-row);
+}
+
+td {
+  background: var(--so-surface);
+}
+
+.so-table td {
+  padding: 8px 12px;
+  border-top: 1px solid var(--so-line-row);
+  background: var(--so-surface);
+}
+
+.so-nav a {
+  display: block;
+  font-size: 14px;
+  padding: 8px 12px;
+  border-radius: var(--so-radius-sm);
+  color: var(--so-fg);
+  text-decoration: none;
+}
+
+.so-nav a:hover, .so-nav a.on {
+  color: var(--so-accent);
+  background: var(--so-accent-soft);
+}
+
+.so-nav a.on {
+  font-weight: 600;
+}
+
+.so-card .so-card:not([data-so-keep]) {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--so-line-row);
+  border-radius: 0;
+  padding: var(--so-space-md) 0 0;
+}
+
+.so-card .so-table {
+  border: 0;
+}
+</style><style>*,*::before,*::after{box-sizing:border-box}
+body{background:var(--so-bg);color:var(--so-fg);overflow-wrap:anywhere}
+.page{max-width:880px;margin:0 auto;padding:calc(var(--so-space-3xl) * 2) var(--so-space-lg) var(--so-space-3xl)}
+.paper{background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-md);padding:var(--so-space-3xl) calc(var(--so-space-3xl) * 2)}
+.head{display:flex;flex-wrap:wrap;gap:var(--so-space-xl);justify-content:space-between;align-items:flex-start;padding-bottom:var(--so-space-2xl)}
+.head-text{flex:1 1 320px;min-width:0}
+.skillname{margin:0;color:var(--so-sub);font-size:var(--so-text-caption)}
+.head h1{font-size:var(--so-text-h1);margin:var(--so-space-sm) 0}
+.purpose{margin:0}
+.marks{display:flex;gap:var(--so-space-sm)}
+.mark{position:relative}
+.mark>button{display:flex;flex-direction:column;align-items:center;gap:var(--so-space-xs);min-width:44px;min-height:44px;padding:var(--so-space-xs);border:0;border-radius:var(--so-radius-sm);background:transparent;color:var(--so-accent);font:inherit;font-size:var(--so-text-caption);font-weight:var(--so-weight-h2);cursor:pointer}
+.mark>button:focus-visible{outline:2px solid var(--so-accent);outline-offset:2px}
+.mark.off>button{color:var(--so-sub)}
+.mark svg{width:66px;height:66px;fill:none;stroke:currentColor;stroke-width:1.5}
+.mark.off svg{stroke:var(--so-line)}
+.mark svg text{fill:currentColor;stroke:none;font-family:var(--so-mono);font-size:9px;font-weight:var(--so-weight-h2);letter-spacing:1px}
+.mark.off svg text{fill:var(--so-sub)}
+.pop{position:absolute;top:100%;left:0;z-index:5;width:300px;max-width:calc(100vw - 2 * var(--so-space-lg));padding:var(--so-space-md) var(--so-space-lg);background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-md);text-align:left}
+.pop[hidden]{display:none}
+.pop h2{margin:0 0 var(--so-space-sm);font-size:var(--so-text-h3)}
+.pop p{margin:0 0 var(--so-space-sm);font-size:var(--so-text-caption)}
+.pop ul{margin:0;padding-left:var(--so-space-xl);color:var(--so-sub);font-size:var(--so-text-caption)}
+.chapter{border-top:1px solid var(--so-line-row);padding:var(--so-space-xl) 0}
+.chapter:last-child{padding-bottom:0}
+.chapter h2{font-size:var(--so-text-h2);margin:0 0 var(--so-space-md)}
+.chapter h3{font-size:var(--so-text-h3);margin:var(--so-space-lg) 0 var(--so-space-sm)}
+.chapter p{margin:var(--so-space-sm) 0}
+.note{color:var(--so-sub);font-size:var(--so-text-caption)}
+.ask{white-space:pre-wrap;margin:var(--so-space-sm) 0;padding:var(--so-space-md) var(--so-space-lg);background:var(--so-th);border-radius:var(--so-radius-sm)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:var(--so-space-md)}
+.cards .so-card{display:flex;flex-direction:column;align-items:flex-start;gap:var(--so-space-sm);min-width:0}
+.cards .so-card p{margin:0}
+.so-tag.kind{color:var(--so-accent);background:var(--so-accent-soft)}
+.fname{font-family:var(--so-mono);font-size:var(--so-text-code)}
+.tbl{width:100%}
+.tbl.so-table td,.tbl.so-table th{vertical-align:top}
+.tbl code,.tree code{font-family:var(--so-mono);font-size:var(--so-text-code)}
+.tree{background:var(--so-th);border-radius:var(--so-radius-sm);padding:var(--so-space-md) var(--so-space-lg);font-size:var(--so-text-caption)}
+.tree ul{list-style:none;margin:0;padding:0}
+.tree li{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,2fr) minmax(0,5fr);gap:var(--so-space-sm);padding:var(--so-space-2xs) 0}
+.phase{display:grid;grid-template-columns:minmax(0,14em) minmax(0,1fr);gap:var(--so-space-lg);border-top:1px solid var(--so-line-row);padding:var(--so-space-md) 0}
+.phase h3{margin:0}
+.chapter .phase h3{margin:0}
+.phase ol{list-style:none;margin:0;padding:0}
+.phase li{display:grid;grid-template-columns:3.5em minmax(0,1fr) auto;gap:var(--so-space-sm)}
+.num{color:var(--so-sub)}
+.confirm{color:var(--so-warn);font-weight:var(--so-weight-h2);font-size:var(--so-text-caption)}
+#modal{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:var(--so-space-lg);background:rgba(0,0,0,.45)}
+#modal[hidden]{display:none}
+#modal .box{display:flex;flex-direction:column;width:min(1100px,100%);height:min(88vh,900px);overflow:hidden;background:var(--so-surface);border-radius:var(--so-radius-md)}
+.mhead{display:flex;justify-content:space-between;align-items:center;gap:var(--so-space-md);padding:var(--so-space-sm) var(--so-space-md);border-bottom:1px solid var(--so-line-row)}
+#mb{flex:1;overflow:auto;min-height:0}
+#mb .sv-toggle button{min-height:44px}
+/* HTML の見本は、窓の見出しの下の残りの高さをすべて枠に使う。 */
+#mb{display:flex;flex-direction:column}
+#mb>.sv-root{flex:1 0 auto;display:flex;flex-direction:column}
+#mb .sv-frame{flex:1 1 0;height:auto;min-height:0}
+#mb>.sv-k-html{flex:1 1 0;min-height:0;border:0;border-radius:0}
+@media (max-width:640px){
+.page{padding-left:var(--so-space-sm);padding-right:var(--so-space-sm)}
+.paper{padding:var(--so-space-xl) var(--so-space-lg)}
+.phase{grid-template-columns:minmax(0,1fr);gap:var(--so-space-sm)}
+.tree li{grid-template-columns:minmax(0,1fr) auto}
+.tree li span:last-child{grid-column:1/-1;color:var(--so-sub)}
+.marks{position:relative}
+.mark{position:static}
+.tbl td:first-child,.tbl th:first-child{width:34%}
+}
+@media (min-width:641px){
+.mark:nth-child(n+2) .pop{left:auto;right:0}
+}
+@media (min-width:641px){
+.scripts td:first-child{white-space:nowrap}
+.scripts th:last-child{white-space:nowrap}
+}
+</style><style>:root {
   --sv-bg: #F3F4F6;
   --sv-surface: #FFFFFF;
   --sv-bar: #F9FAFB;
@@ -89,62 +434,56 @@
 .sv-bubble h2 { border-bottom-color: var(--sv-bubble-line); }
 .sv-bubble hr { border-top-color: var(--sv-bubble-line); }
 .sv-frame { display: block; width: 100%; height: 520px; border: 0; background: #FFFFFF; }
-</style></head><body>
-<nav id="toc"><h1>スキルのテストケースの設計</h1><p><code>designing-skill-test-cases</code></p><button type="button" data-k="s0" class="on">skill構成のマインドマップ</button><button type="button" data-k="s1">skill出力の見本</button><button type="button" data-k="s2">skillスクリプトの一覧</button><button type="button" data-k="s3">skillを使う前に</button></nav>
-<main>
-<section id="s0" class="sec on"><h2>skill構成のマインドマップ</h2>
-<div id="bar"><button type="button" id="ex">すべて広げる</button><button type="button" id="co">最初に戻す</button><span>枠をクリックで広げる。ドラッグで動かす。</span></div><div id="wrap"><div id="map"></div></div>
+</style><script>/* 明るい表示と暗い表示の切り替えのボタン。skill-output.css の写しと一緒に、出力の HTML の <head> の中に写す。手で直さない */
+(() => {
+  const root = document.documentElement;
+  try { const saved = localStorage.getItem('so-theme'); if (saved === 'light' || saved === 'dark') root.dataset.theme = saved; } catch {}
+  const mq = matchMedia('(prefers-color-scheme: dark)');
+  const now = () => root.dataset.theme || (mq.matches ? 'dark' : 'light');
+  const add = () => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'so-btn so-theme-toggle';
+    btn.setAttribute('aria-label', '明るい表示と暗い表示を切り替える');
+    const show = () => { btn.textContent = now() === 'dark' ? '☀' : '☾'; };
+    btn.addEventListener('click', () => {
+      root.dataset.theme = now() === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('so-theme', root.dataset.theme); } catch {}
+      show();
+    });
+    mq.addEventListener('change', show);
+    show();
+    document.body.appendChild(btn);
+  };
+  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+})();
+</script></head><body>
+<main class="page"><div class="paper">
+<header class="head"><div class="head-text"><p class="skillname">skill名: <span class="so-code">designing-skill-test-cases</span></p><h1>スキルのテストケースの設計</h1><p class="purpose">このスキルは、designing-skill-test-scenarios と testing-skill-with-template がテストのシナリオを決めて流せるように、雛形で作ったスキルの SKILL.md とリファレンスから、シナリオテストのテストケースをすべて持つテスト計画書を作る。</p></div><div class="marks"><div class="mark off"><button type="button" aria-expanded="false" aria-controls="pop0"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up0" d="M14 50a36 36 0 0 1 72 0" stroke="none"/><path id="dn0" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up0" startOffset="50%">SAFETY</textPath></text><path d="M38 49l8 8 16-17" stroke-width="4"/></svg><span>安全性</span></button><div class="pop" id="pop0" role="region" aria-label="安全性の認定" hidden><h2>安全性の認定</h2><p>まだ確かめていません。</p></div></div><div class="mark off"><button type="button" aria-expanded="false" aria-controls="pop1"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up1" d="M14 50a36 36 0 0 1 72 0" stroke="none"/><path id="dn1" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up1" startOffset="50%">QUALITY</textPath></text><path d="M50 36l4 9 10 1-8 7 2 10-8-5-8 5 2-10-8-7 10-1z" stroke-width="2.5"/></svg><span>品質</span></button><div class="pop" id="pop1" role="region" aria-label="品質の認定" hidden><h2>品質の認定</h2><p>まだ確かめていません。</p></div></div><div class="mark off"><button type="button" aria-expanded="false" aria-controls="pop2"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up2" d="M14 50a36 36 0 0 1 72 0" stroke="none"/><path id="dn2" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up2" startOffset="50%">TESTED</textPath></text><path d="M43 38v24l20-12z" stroke-width="3"/></svg><span>動作確認</span></button><div class="pop" id="pop2" role="region" aria-label="動作確認の認定" hidden><h2>動作確認の認定</h2><p>まだ確かめていません。</p></div></div></div></header>
+<section class="chapter"><h2>1. 依頼の例</h2>
+<div class="ask">skills/summarizing-logs のテストケースを作って。</div>
 </section>
-<section id="s1" class="sec"><h2>skill出力の見本</h2>
-<p class="lead">このスキルが書く最終出力の見本は 1 個ある(Markdown 1)。テストの架空の入力で、このスキルのスクリプトを流して作った。カードを押すと、その見本を開く。</p>
-<div class="grid"><button type="button" class="smp" data-i="0"><span class="kind">Markdown</span><code>skills/summarizing-logs/tests/テスト計画書.md</code><span class="meta">129 行</span></button></div>
-<div id="modal" hidden><div class="box" role="dialog" aria-modal="true"><div class="mhead"><code id="mt"></code><button type="button" id="mx">閉じる</button></div><div id="mb"></div></div></div>
-<script type="application/json" id="smpdata">[{"rel":"skills/summarizing-logs/tests/テスト計画書.md","html":false,"kind":"md","text":"# テスト計画書: summarizing-logs\n\n## 対象と環境\n\n- テスト対象のスキルのフォルダ: skills/summarizing-logs\n- 版: 0123456789ab\n- 範囲: シナリオテスト\n- OS: macOS\n- node: v22.0.0\n- git: 2.50.1\n- 作業フォルダ: skill-factory\n- 照合のスクリプトの置き場: .claude/skills/checking-skill-with-template/scripts/\n\n## テストの対象の一覧\n\n| 対象の番号 | 対象の種類 | 対象の文 | 確かめるケースの番号 | 確かめない理由 |\n|---|---|---|---|---|\n| IN-1 | 入力 | ログファイルのパス \\| ユーザーのチャット入力 \\| 必須 \\| 依頼の文面 \\| 聞き取る(step 2-2) | 4 | なし |\n| OUT-1 | 出力 | ログの要約 \\| チャットへの表示(成果物の表示) \\| 見出し「ログの要約」と、エラーと警告の件数、件数の多い内容の上位 3 つ \\| いいえ | 3 | なし |\n| P2-1 | phase の合格の条件 | 要約するログファイルのパスが、依頼の文面か回答の語句と一字一句一致する。 | 6 | なし |\n| P3-1 | phase の合格の条件 | ログの要約が、見出し「ログの要約」を持ってチャットに 1 回表示されている。 | 7 | なし |\n| AB-3-1-1 | 中止 | 理由: \u003c要約するログファイルのパス> を読めない。 | 5 | なし |\n| SC-1 | スクリプト | scripts/count-log-levels.mjs \\| ログファイルから ERROR か WARN を含む行を抜き出して数える \\| 3-1 | 2 | なし |\n\n## テスト観点の一覧\n\n| 観点の番号 | 分類 | 何を疑うか | 見る対象 | 使う技法 | 作ったケースの番号 | この観点を当てない理由 |\n|---|---|---|---|---|---|---|\n| V-1 | 外部依存 | 照合のスクリプトを実行したとき、終了コード 0 で終わるか | なし | 命令網羅 | 1 | なし |\n| V-2 | 外部依存 | count-log-levels.mjs のテストを実行したとき、終了コード 0 で終わるか | SC-1 | 命令網羅 | 2 | なし |\n| V-3 | 出力 | ログファイルのパスを書いた依頼のとき、ログの要約を表示するか | OUT-1、P2-1、P3-1 | 経路網羅 | 3、6、7 | なし |\n| V-4 | 入力 | ログファイルのパスが依頼にないとき、聞き直すか | IN-1 | 同値分割 | 4 | なし |\n| V-5 | 外部依存 | ログファイルが読めないとき、step 3-1 で中止するか | AB-3-1-1 | 分岐網羅 | 5 | なし |\n| V-6 | 状態 | 出力先に既にあるファイルがあるとき、上書きを聞くか | なし | なし | なし | スキルに該当がない: 最終出力がチャットへの表示だけで、書くファイルがない |\n| V-7 | 異常の扱い | 中止したとき、一時フォルダを消すか | なし | なし | なし | スキルに該当がない: 中間成果物の表が「なし」で、一時フォルダを作らない |\n| V-8 | 並行と時間 | サブエージェントを同時に起動するとき、返り値をそろえるか | なし | なし | なし | スキルに該当がない: 委任の step と、実行日時で名前が決まるフォルダがない |\n| V-9 | 環境 | 依頼のパスがホームのフォルダから始まるとき、同じ要約を表示するか | なし | なし | なし | スキルに該当がない: ログファイルのパスを依頼の文のまま読むだけで、OS とユーザー名で変わる処理がない |\n\n## 使わなかった技法と理由\n\n| 技法 | 使ったか | 理由 |\n|---|---|---|\n| 同値分割 | 使った | IN-1 |\n| 境界値分析 | 使わない | 件数が変わる入力と中間成果物の件数を、対象 1 つにつき作るケースの数の表の行で作るケースが 0 件 |\n| デシジョンテーブル | 使わない | 開始時の入力の表の項目が 1 つで、組み合わせがない |\n| ペアワイズ | 使わない | 開始時の入力の表の項目が 1 つで、2 つの項目の組がない |\n| 状態遷移 | 使わない | やり直しの step がない |\n| ユースケース | 使わない | 要件定義書がない |\n| 命令網羅 | 使った | SC-1 |\n| 分岐網羅 | 使った | AB-3-1-1 |\n| 条件網羅 | 使わない | 行き先の行が 2 つ以上の条件を持たない |\n| 経路網羅 | 使った | OUT-1、P2-1、P3-1 |\n| エラー推測 | 使わない | 過去の判定の記録がない |\n\n## テストケースの一覧\n\n| 番号 | 観点の番号 | 確かめ方 | 種別 | 対象の番号 | 前提の状況 | 依頼の文 | 回答 | 実行の回数 | 期待する結果 | 期待の根拠 | 判定 | phase |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n| 1 | V-1 | スクリプトで確かめる | 保守性 | なし | なし | node .claude/skills/checking-skill-with-template/scripts/check-frontmatter.mjs skills/summarizing-logs/SKILL.md | なし | 1 | 終了コード 0 | 規約集 skill-template-rule の規則「テストケースは種別を 1 つ持つ」の表の保守性の行 | 値を比べる | なし |\n| 2 | V-2 | スクリプトで確かめる | 正常 | SC-1 | なし | node scripts/tests/count-log-levels.test.mjs | なし | 1 | 終了コード 0 | SKILL.md の「使用するスクリプト」の表の scripts/count-log-levels.mjs の行 | 値を比べる | なし |\n| 3 | V-3 | スキルを流して確かめる | 正常 | OUT-1 | ログファイルがある | logs/app.log を要約して。 | なし | 1 | 比べる{見出し:中止した step; 一致; なし} 比べる{見出し:チャットへの表示; 含む; エラーの件数: 1 件} | SKILL.md の「最終出力」の表のログの要約の行、`assets/合格の条件.md` の章「phase 1」と章「phase 4」の行 | 値を比べる | 1、4 |\n| 4 | V-4 | スキルを流して確かめる | 異常 | IN-1 | ログファイルがある | ログを要約して。 | logs/app.log | 1 | 比べる{見出し:チャットへの表示; 含む; 要約するログファイルのパスを教えてください。} | `assets/合格の条件.md` の章「phase 2」の 1 行目 | 値を比べる | 2 |\n| 5 | V-5 | スキルを流して確かめる | 異常 | AB-3-1-1 | ログファイルが読めない | logs/app.log を要約して。 | なし | 1 | 中止の表示の step の番号が 3-1 である。理由が「logs/app.log を読めない。」である。中止までの成果物が「なし」である。 | SKILL.md の step 3-1 の中止の段落 | AI が読んで判定する | なし |\n| 6 | V-3 | スキルを流して確かめる | 正常 | P2-1 | ログファイルがある | logs/app.log を要約して。 | なし | 1 | 比べる{見出し:チャットへの表示; 含む; logs/app.log} | `assets/合格の条件.md` の章「phase 2」の 1 行目 | 値を比べる | 2 |\n| 7 | V-3 | スキルを流して確かめる | 正常 | P3-1 | ログファイルがある | logs/app.log を要約して。 | なし | 1 | 比べる{見出し:チャットへの表示; 含む; ログの要約} | `assets/合格の条件.md` の章「phase 3」の 1 行目 | 値を比べる | 3 |\n\n## 前提の状況として置くファイルとコマンド\n\n### ログファイルがある\n\n- パス: logs/app.log\n- 中身:\n\n```\n2026-01-05 10:00:00 ERROR 接続できない\n2026-01-05 10:00:01 INFO 再接続した\n```\n\n### ログファイルが読めない\n\n- 状態: 読めない: logs/app.log\n\n## 網羅の証明\n\n対象 6 のうち、ケースあり 6、実行環境で作れない 0、未対応 0\n\n### 表 1 テスト観点の分類と対象の種類\n\n| 分類 | 入力 | 出力 | phase の合格の条件 | 中止 | スクリプト |\n|---|---|---|---|---|---|\n| 入力 | ケース 1 件 | 該当なし | 該当なし | 該当なし | 該当なし |\n| 出力 | 該当なし | ケース 1 件 | ケース 2 件 | 該当なし | 該当なし |\n| 状態 | 該当なし | 該当なし | 該当なし | 該当なし | 該当なし |\n| 外部依存 | 該当なし | 該当なし | 該当なし | ケース 1 件 | ケース 1 件 |\n| 異常の扱い | 該当なし | 該当なし | 該当なし | 該当なし | 該当なし |\n| 並行と時間 | 該当なし | 該当なし | 該当なし | 該当なし | 該当なし |\n| 環境 | 該当なし | 該当なし | 該当なし | 該当なし | 該当なし |\n\n### 表 2 対象 1 つにつき作るケースの数\n\n| 対象 1 つにつき作るケースの数の表の行 | 規約が求める数 | 作った数 | 一致 |\n|---|---|---|---|\n| 照合のスクリプト 1 本 | 1 | 1 | 一致 |\n| スクリプト 1 本 | 1 | 1 | 一致 |\n| phase 1 と最後の phase を除く phase 1 つ | 2 | 2 | 一致 |\n| 開始時の入力の表の項目 1 つ | 1 | 1 | 一致 |\n| 件数を持つ受け渡す値 1 つ | 0 | 0 | 一致 |\n| 分岐かユーザー確認の行き先 1 つ | 0 | 0 | 一致 |\n| 中止の理由 1 つ | 1 | 1 | 一致 |\n| やり直し 1 つ | 0 | 0 | 一致 |\n| 開始から最終出力まで通る道 1 本 | 1 | 1 | 一致 |\n| 2 回流して同じになる最終出力 | 0 | 0 | 一致 |\n| 過去の判定の記録の、不合格か判定できないの行 1 つ | 0 | 0 | 一致 |\n| 見出し「判定の基準」の章の条件 1 つ | 0 | 0 | 一致 |\n\n## 合否と中断の基準\n\n- 全体の合否の基準: スクリプトで確かめるケースの全件が終了コード 0 で合格したあとに、スキルを流して確かめるケースを流し、全件が合格する\n- 中断する step の番号: なし\n- 再開の基準: 中断の原因を直したあとに、中断したケースから流し直す\n- 最初に流すケース: 3\n- 回帰の選び方: 直した step を通るケースと、最初に流すケースを流す\n\n## テストの成果物\n\n| 成果物 | 作るスキル | 置き場 |\n|---|---|---|\n| テスト計画書 | designing-skill-test-cases | skills/summarizing-logs/tests/テスト計画書.md |\n| 判定の記録 | testing-skill-with-template | skills/summarizing-logs/tests/\u003c実行日時>/判定の記録.md |\n"}]</script>
+<section class="chapter"><h2>2. 出力の例</h2>
+<div class="cards"><div class="so-card" data-so-keep><span class="so-tag kind">ファイル</span><span class="fname">skills/summarizing-logs/tests/テスト計画書.md</span><p>テスト計画書</p><button type="button" class="so-btn" data-sample="0">見本を見る</button></div></div>
 </section>
-<section id="s2" class="sec"><h2>skillスクリプトの一覧</h2>
-<div class="card"><h3><code>scripts/check-final-outputs.mjs</code></h3><dl><dt>何をするか</dt><dd>SKILL.md の最終出力の表の、出力の種類が「ファイル」と「フォルダ」の行を、作業フォルダの中身と比べる。</dd><dt>使う step</dt><dd>5-1</dd><dt>読むもの</dt><dd>&lt;SKILL.md のパス&gt;、&lt;作業フォルダ&gt; の下の、見分け方のパスのフォルダの中身</dd><dt>書くもの</dt><dd>なし(合わない行を標準エラーに出す)</dd></dl></div>
-<div class="card"><h3><code>scripts/check-result.mjs</code></h3><dl><dt>何をするか</dt><dd>AI が決める step(2-4、2-8、3-1、3-3、3-4、3-6、4-1)が一時フォルダに書いた結果を、リファレンス「テスト計画書の書き方」の章「結果の JSON の形」の形と、閉じた選択肢と、件数と、同じ一時フォルダのほかの結果との食い違いで確かめる</dd><dt>使う step</dt><dd>2-4(2-4)、2-8(2-8)、3-1(3-1)、3-3(3-3)、3-4(3-4)、3-6(3-6)、4-1(4-1)</dd><dt>読むもの</dt><dd>&lt;結果のファイルのパス&gt;、同じフォルダの テストの対象の一覧.json、ケースと求める件数の一覧.json、テストケースの表.json、テスト観点の一覧の元.json、計画の項目.json、網羅の証明.json(step ごとに使うものだけ)、step 3-1 ではテスト対象のスキルのフォルダの下の、結果が指すファイル</dd><dt>書くもの</dt><dd>なし(合うときは標準出力に 1 行。外れたときは、標準エラーに、直す箇所を並べた「理由: 」の行と「ユーザーが次にすること: 」の行)</dd></dl></div>
-<div class="card"><h3><code>scripts/check-written.mjs</code></h3><dl><dt>何をするか</dt><dd>step 4-5 で、step 4-4 がファイルを書くツールで書いた書く一覧の 1 件ごとに、書く先の中身が一時フォルダの中の中身と 1 字も違わないかを確かめる</dd><dt>使う step</dt><dd>4-5</dd><dt>読むもの</dt><dd>&lt;一時フォルダのパス&gt;/書く一覧.json、書く一覧の書く先のファイルと、一時フォルダの中の中身のパスのファイル</dd><dt>書くもの</dt><dd>なし(中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)</dd></dl></div>
-<div class="card"><h3><code>scripts/lib-plan.mjs</code></h3><dl><dt>何をするか</dt><dd>このスキルのスクリプトが共通に使う部品として、閉じた選択肢の値の一覧、一時フォルダの結果のファイルの名前、JSON の読み方、Markdown の表の読み方を持つ</dd><dt>使う step</dt><dd>なし(ほかのスクリプトが読む)</dd><dt>読むもの</dt><dd>なし(import したスクリプトが渡したパスのファイル)</dd><dt>書くもの</dt><dd>なし</dd></dl></div>
-<div class="card"><h3><code>scripts/list-check-scripts.mjs</code></h3><dl><dt>何をするか</dt><dd>checking-skill-with-template の SKILL.md の章「## 使用するスクリプト」の表の列「パス」の値を、表の上から順に並べて、照合のスクリプトの一覧として出す</dd><dt>使う step</dt><dd>3-2</dd><dt>読むもの</dt><dd>&lt;checking-skill-with-template の SKILL.md のパス&gt;</dd><dt>書くもの</dt><dd>なし(標準出力に JSON の配列。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)</dd></dl></div>
-<div class="card"><h3><code>scripts/make-coverage.mjs</code></h3><dl><dt>何をするか</dt><dd>一時フォルダのテストの対象の一覧と、ケースと求める件数の一覧と、テストケースの表から、テストの対象ごとの確かめるケースの番号と確かめない理由、1 行の結論、表 1(テスト観点の分類と対象の種類)、表 2(対象 1 つにつき作るケースの数)を数えて、網羅の証明にする</dd><dt>使う step</dt><dd>3-7</dd><dt>読むもの</dt><dd>&lt;一時フォルダのパス&gt;/テストの対象の一覧.json、ケースと求める件数の一覧.json、テストケースの表.json</dd><dt>書くもの</dt><dd>&lt;一時フォルダのパス&gt;/網羅の証明.json。標準出力に 1 行の結論。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行</dd></dl></div>
-<div class="card"><h3><code>scripts/make-sample.mjs</code></h3><dl><dt>何をするか</dt><dd>テストの架空の入力(scripts/tests/見本/テスト計画書の下書き.md。架空のスキル summarizing-logs のテスト計画書の下書き)で write-test-plan.mjs を流し、出した書く一覧のとおりに書く中身を写して、最終出力の見本(出力先のフォルダとテスト計画書)を書く。日時と乱数を持たないので、流すたびに同じ中身になる。guide.html の章「skill出力の見本」に使う</dd><dt>使う step</dt><dd>なし(見本を作るコマンド)</dd><dt>読むもの</dt><dd>このスクリプトと同じフォルダの write-test-plan.mjs と tests/見本/テスト計画書の下書き.md</dd><dt>書くもの</dt><dd>&lt;見本のフォルダ&gt;/skills/summarizing-logs/tests/テスト計画書.md。環境変数 TMPDIR の下の一時フォルダ(write-test-plan.mjs に渡す。終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/make-views.mjs</code></h3><dl><dt>何をするか</dt><dd>一時フォルダのケースと求める件数の一覧とテストケースの表から、テスト観点の一覧の行(観点の番号、分類、何を疑うか、見る対象、使う技法、作ったケースの番号、当てない理由「なし」)と、使わなかった技法と理由の 11 行(使ったかと、使った技法の理由)を作り、テスト観点の一覧の元にする</dd><dt>使う step</dt><dd>3-5</dd><dt>読むもの</dt><dd>&lt;一時フォルダのパス&gt;/ケースと求める件数の一覧.json、テストケースの表.json</dd><dt>書くもの</dt><dd>&lt;一時フォルダのパス&gt;/テスト観点の一覧の元.json。標準出力に 1 行。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行</dd></dl></div>
-<div class="card"><h3><code>scripts/next.mjs</code></h3><dl><dt>何をするか</dt><dd>手順の進め方のスクリプトとして、assets/手順の進め方/流れ.md の step(スクリプトを実行して終了コードで次へ進むだけの step)を、渡された番号の step から順に実行し、SKILL.md にある step か中止で止まって、次の step の番号と、変わった値と、実行したコマンドと、チャットに出す行を JSON で出す</dd><dt>使う step</dt><dd>SKILL.md にない番号の step のすべて</dd><dt>読むもの</dt><dd>&lt;一時フォルダのパス&gt;/手順の進め方の値.json、各 step のスクリプトの出力</dd><dt>書くもの</dt><dd>&lt;一時フォルダのパス&gt;/手順の進め方の値.json、各 step のスクリプトが書くもの。標準出力に JSON({&quot;次の step&quot;, &quot;値&quot;, &quot;実行したコマンド&quot;, &quot;表示&quot;})。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行</dd></dl></div>
-<div class="card"><h3><code>scripts/read-past-records.mjs</code></h3><dl><dt>何をするか</dt><dd>出力先のフォルダの直下のフォルダ(実行日時のフォルダ)の直下の 判定の記録.md を集めて読み、表の列「合否」の値が「不合格」か「判定できない」の行を、ファイルのパスと行の文の組の一覧にして出す</dd><dt>使う step</dt><dd>2-6</dd><dt>読むもの</dt><dd>&lt;出力先のフォルダ&gt;/*/判定の記録.md</dd><dt>書くもの</dt><dd>なし(標準出力に JSON。行が 0 件か、出力先のフォルダがまだないときは &quot;なし&quot;。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)</dd></dl></div>
-<div class="card"><h3><code>scripts/read-target-skill.mjs</code></h3><dl><dt>何をするか</dt><dd>テスト対象のスキルのフォルダの SKILL.md と、references/ と scripts/ の下の全階層のファイル(名前が . で始まるものを除く)を集めて読めるかを確かめ、ファイルの中身から版(sha256 の先頭 12 文字)を作って、版とファイルのパスの一覧を JSON で出す</dd><dt>使う step</dt><dd>2-5</dd><dt>読むもの</dt><dd>&lt;テスト対象のスキルのフォルダ&gt;/SKILL.md、&lt;テスト対象のスキルのフォルダ&gt;/references/ と scripts/ の下のファイル</dd><dt>書くもの</dt><dd>なし(標準出力に JSON {&quot;版&quot;, &quot;ファイルの一覧&quot;}。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)</dd></dl></div>
-<div class="card"><h3><code>scripts/show-summary.mjs</code></h3><dl><dt>何をするか</dt><dd>出力先のフォルダのテスト計画書から、章「テスト観点の一覧」の表の行の数、章「テストケースの一覧」の表の行の数と確かめ方ごとの数、章「網羅の証明」の 1 行の結論を読み、テスト計画書の要点の表示(型は assets/手順の進め方/テスト計画書の要点の表示.md)を出す</dd><dt>使う step</dt><dd>4-6</dd><dt>読むもの</dt><dd>&lt;出力先のフォルダ&gt;/テスト計画書.md</dd><dt>書くもの</dt><dd>なし(標準出力に、テスト計画書の要点の表示の 5 行。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/check-final-outputs.test.mjs</code></h3><dl><dt>何をするか</dt><dd>check-final-outputs.mjs の終了コードが、合う場合に 0、合わない場合に 1、引数の誤りで 2 になるかを確かめる。</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/check-result.test.mjs</code></h3><dl><dt>何をするか</dt><dd>check-result.mjs が、見本の結果を 2-4、2-8、3-1、3-3、3-4、3-6、4-1 のすべてで形のとおりとし、閉じた選択肢の外れ、「決まらない」、件数の食い違い、ほかの結果との食い違い、テスト観点の一覧の元との食い違い、規約がないことを終了コード 1 と直す箇所で外れとするかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の check-result.mjs と make-views.mjs と make-coverage.mjs、scripts/tests/見本/ の結果のファイル</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/check-written.test.mjs</code></h3><dl><dt>何をするか</dt><dd>check-written.mjs が、書く一覧のすべての書く先が一時フォルダの中の中身と同じときに 0、違うかないときと書く一覧を読めないときに 1 と中止の 2 行、引数の誤りで 2 になるかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の check-written.mjs</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/lib-plan.test.mjs</code></h3><dl><dt>何をするか</dt><dd>lib-plan.mjs の閉じた選択肢の件数と、表の読み方(縦線のエスケープ、章の中の最初の表)と、JSON を読めないときの中止の形を確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の lib-plan.mjs</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/list-check-scripts.test.mjs</code></h3><dl><dt>何をするか</dt><dd>list-check-scripts.mjs が、章「## 使用するスクリプト」の表の列「パス」の値を上から順に出し、読めないときと表の行がないときに中止の 2 行を出すかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の list-check-scripts.mjs</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/make-coverage.test.mjs</code></h3><dl><dt>何をするか</dt><dd>make-coverage.mjs が、見本の結果から網羅の証明を書き、結論と表 1 と表 2 を数え、実行環境で作れない状況のケースを確かめない理由と規約が求める数に反映するかと、結果を読めないときに中止の 2 行を出すかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の make-coverage.mjs、scripts/tests/見本/ の結果のファイル</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/make-sample.test.mjs</code></h3><dl><dt>何をするか</dt><dd>make-sample.mjs が、見本のフォルダに skills/summarizing-logs/tests/テスト計画書.md だけを書き、2 回流しても同じ中身になるかと、引数がないと終了コード 2 になるかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>このテストの 1 つ上の make-sample.mjs</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/make-views.test.mjs</code></h3><dl><dt>何をするか</dt><dd>make-views.mjs が、見本のケースと求める件数の一覧とテストケースの表から、見本の計画の項目と同じテスト観点の一覧の行と、使ったかと使った技法の理由を作り、使わない技法の理由を null にすることと、表にないケースを作ったケースの番号から除くことと、読めないときに中止の 2 行を出すことを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の make-views.mjs、scripts/tests/見本/ のケースと求める件数の一覧.json、テストケースの表.json、計画の項目.json</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/next.test.mjs</code></h3><dl><dt>何をするか</dt><dd>next.mjs の step の定義が流れ.md の step とそろい、行き先が流れ.md か SKILL.md の step を指すことと、偽のスクリプトを持つ一時のスキルのフォルダで、続けて実行して SKILL.md の step で止まること、終了コードで行き先を分けること、値を次の step に渡すこと、上書きの値で --overwrite を付けて書く一覧を作ったあとに捨てて、ファイルを書く SKILL.md の step 4-4 で止まること、書いた中身を確かめたあとに要点の表示を欄「表示」に入れること、中止の 2 行を写すこと、呼び出しの誤りと足りない値で終了コード 2 になることを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の next.mjs、2 つ上の SKILL.md と assets/手順の進め方/流れ.md</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/read-past-records.test.mjs</code></h3><dl><dt>何をするか</dt><dd>read-past-records.mjs が、実行日時のフォルダの 判定の記録.md の列「合否」が不合格か判定できないの行だけを出し、ないときは「なし」を出し、読めないときに中止の 2 行を出すかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の read-past-records.mjs</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/read-target-skill.test.mjs</code></h3><dl><dt>何をするか</dt><dd>read-target-skill.mjs が、SKILL.md と references/ と scripts/ の下のファイルの一覧と版を出し、名前が . で始まるものを除くかと、SKILL.md がないときと読めないファイルがあるときに中止の 2 行を出すかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の read-target-skill.mjs</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/show-summary.test.mjs</code></h3><dl><dt>何をするか</dt><dd>show-summary.mjs が、見本のテスト計画書からテスト計画書の要点の表示の 5 行を出し、テスト計画書を読めないときに中止の 2 行を出すかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の show-summary.mjs、scripts/tests/見本/テスト計画書の下書き.md</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/write-test-plan.test.mjs</code></h3><dl><dt>何をするか</dt><dd>write-test-plan.mjs が、書く先(出力先のフォルダの テスト計画書.md)に書かずに、ファイルがないときに書く中身を一時フォルダに作って書く一覧と 0、中身が同じときに書く一覧 0 件と 3、中身が違い --overwrite がないときに書く中身を作らずに 4 と上書きするパスと章「シナリオテストの表」の有無を出し、--overwrite で書く中身を作って 0 になるかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の write-test-plan.mjs</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/write-test-plan.mjs</code></h3><dl><dt>何をするか</dt><dd>step 4-2 で、一時フォルダのテスト計画書の下書きを、出力先のフォルダの テスト計画書.md の今の中身と比べ、ファイルがないときと、--overwrite を付けて中身が違うときだけ、書く中身を一時フォルダの中に作り、書く先と一時フォルダの中のパスの組の一覧を出す。書く先には書かない(書く先へは step 4-4 がファイルを書くツールで書く)。中身が違い、--overwrite がないときは、中身を作らずに上書きするパスと、今のファイルが章「シナリオテストの表」を持つかを出す</dd><dt>使う step</dt><dd>4-2</dd><dt>読むもの</dt><dd>&lt;一時フォルダのパス&gt;/テスト計画書の下書き.md、&lt;出力先のフォルダ&gt;/テスト計画書.md(あるとき)</dd><dt>書くもの</dt><dd>&lt;一時フォルダのパス&gt;/書く中身/テスト計画書.md と &lt;一時フォルダのパス&gt;/書く一覧.json(どちらも、作る前に前の実行のものを消す。終了コード 0 のときだけ作る)。終了コード 0 と 3 のときは、標準出力に JSON {&quot;書く一覧&quot;: [{&quot;書く先&quot;, &quot;中身のパス&quot;, &quot;既にある&quot;}], &quot;変更なし&quot;: [&lt;パス&gt;]}。終了コード 4 のときは、標準出力に JSON {&quot;上書きするパス&quot;, &quot;シナリオテストの表&quot;}。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行</dd></dl></div>
+<section class="chapter"><h2>3. 事前に必要なもの</h2>
+<table class="so-table tbl"><tbody><tr><td>テスト対象のスキルのフォルダ</td><td>依頼の文に書く</td></tr><tr><td>規約集 skill-template-rule</td><td>先に用意しておく</td></tr><tr><td>テスト対象のスキルのファイル</td><td>先に用意しておく</td></tr><tr><td>checking-skill-with-template の SKILL.md</td><td>先に用意しておく</td></tr></tbody></table>
 </section>
-<section id="s3" class="sec"><h2>skillを使う前に</h2>
-<p class="lead">このスキルの目的: このスキルは、designing-skill-test-scenarios と testing-skill-with-template がテストのシナリオを決めて流せるように、雛形で作ったスキルの SKILL.md とリファレンスから、シナリオテストのテストケースをすべて持つテスト計画書を作る。<br>この章は、このスキルを初めて動かす前に、使う人がすることを 4 つにまとめる。上から順に確かめれば、動かしている途中で止まらずに済む。</p>
-<h3>1. 入れるもの</h3>
-<p>スキルのコマンドは、次のツールで動く。ないときは、スキルが最初に入れるかを聞いて止まる。</p>
-<div class="scroll"><table class="t"><tr><th>ツール</th><th>区分</th><th>版</th></tr><tr><td>node</td><td>その場面に必ずある</td><td>―</td></tr><tr><td>git</td><td>その場面に必ずある</td><td>―</td></tr></table></div>
-<h3>2. 許すもの</h3>
-<p>Claude Code の権限の設定(settings.json の permissions.allow)に、次の 2 行を追加する。追加すると、スキルがコマンドを実行するたびに許可を聞かない。</p><details><summary>追加する 2 行を開く</summary><pre class="copy">"Bash(node -e \"require('fs').rmSync(process.argv[1],{recursive:true,force:true})\":*)",
-"Bash(node \"&lt;SKILL.md があるフォルダ&gt;/scripts/check-final-outputs.mjs\" \"&lt;SKILL.md があるフォルダ&gt;/SKILL.md\":*)"</pre><ul><li>&lt;SKILL.md があるフォルダ&gt; は、このスキルの SKILL.md があるフォルダの絶対パスに置き換える。</li></ul></details>
-<h3>3. スキルが触るファイル</h3>
-<p>動かす前に、スキルが書くファイルと消すファイルを知っておくための表。大事なファイルが入っていれば、先に写しを取る。</p>
-<div class="scroll"><table class="t"><tr><th>扱い</th><th>名前</th><th>場所</th></tr><tr><td>書く</td><td>出力先のフォルダ</td><td><code>&lt;出力先のフォルダ&gt;/</code></td></tr><tr><td>書く</td><td>テスト計画書</td><td><code>&lt;出力先のフォルダ&gt;/テスト計画書.md</code></td></tr><tr><td>書いて消す</td><td>一時フォルダ</td><td><code>&lt;OS の一時フォルダ&gt;/designing-skill-test-cases-&lt;乱数&gt;/</code></td></tr><tr><td>書いて消す</td><td>テストの規約の有無</td><td><code>&lt;一時フォルダのパス&gt;/テストの規約の有無.json</code></td></tr><tr><td>書いて消す</td><td>手順の進め方の値</td><td><code>&lt;一時フォルダのパス&gt;/手順の進め方の値.json</code></td></tr><tr><td>書いて消す</td><td>操作を決める要件定義書の値</td><td><code>&lt;一時フォルダのパス&gt;/操作を決める要件定義書の値.json</code></td></tr><tr><td>書いて消す</td><td>テストの対象の一覧</td><td><code>&lt;一時フォルダのパス&gt;/テストの対象の一覧.json</code></td></tr><tr><td>書いて消す</td><td>ケースと求める件数の一覧</td><td><code>&lt;一時フォルダのパス&gt;/ケースと求める件数の一覧.json</code></td></tr><tr><td>書いて消す</td><td>テストケースの表</td><td><code>&lt;一時フォルダのパス&gt;/テストケースの表.json</code></td></tr><tr><td>書いて消す</td><td>テスト観点の一覧の元</td><td><code>&lt;一時フォルダのパス&gt;/テスト観点の一覧の元.json</code></td></tr><tr><td>書いて消す</td><td>計画の項目</td><td><code>&lt;一時フォルダのパス&gt;/計画の項目.json</code></td></tr><tr><td>書いて消す</td><td>網羅の証明</td><td><code>&lt;一時フォルダのパス&gt;/網羅の証明.json</code></td></tr><tr><td>書いて消す</td><td>テスト計画書の下書き</td><td><code>&lt;一時フォルダのパス&gt;/テスト計画書の下書き.md</code></td></tr><tr><td>書いて消す</td><td>書く中身</td><td><code>&lt;一時フォルダのパス&gt;/書く中身/テスト計画書.md</code></td></tr><tr><td>書いて消す</td><td>書く一覧</td><td><code>&lt;一時フォルダのパス&gt;/書く一覧.json</code></td></tr><tr><td>読むだけ</td><td>要件定義書</td><td>依頼で渡す</td></tr><tr><td>読むだけ</td><td>分割設計書</td><td>依頼で渡す</td></tr><tr><td>読むだけ</td><td>過去の判定の記録</td><td>依頼で渡す</td></tr><tr><td>読むだけ</td><td>規約集 skill-template-rule</td><td>依頼で渡す</td></tr><tr><td>読むだけ</td><td>テスト対象のスキルのファイル</td><td>依頼で渡す</td></tr><tr><td>読むだけ</td><td>checking-skill-with-template の SKILL.md</td><td>依頼で渡す</td></tr></table></div>
-<p>この表にないファイルとフォルダは、スキルは触らない。</p>
-<h3>4. 止まる所</h3>
-<p>スキルが止まって使う人を待つ所は 2 か所ある(中止 0、選択 2、質問 0)。止まったときは、表示された理由を、この一覧で引く。</p><details><summary>止まる所の一覧を開く</summary><div class="scroll"><table class="t"><tr><th>step</th><th>止まり方</th><th>理由</th><th>使う人がすること</th></tr><tr><td>4-3</td><td>選択</td><td>既にあるテスト計画書を上書きするかを聞く</td><td>選択肢を 1 つ選ぶ</td></tr><tr><td>4-7</td><td>選択</td><td>テスト計画書の承認を得る</td><td>選択肢を 1 つ選ぶ</td></tr></table></div></details>
+<section class="chapter"><h2>4. 実行中に確認されること(最大 4 回)</h2>
+<table class="so-table tbl"><thead><tr><th>確認されること</th></tr></thead><tbody><tr><td>依頼から読み取れなかった開始時の入力をユーザーに聞く</td></tr><tr><td>既にあるテスト計画書を上書きするかを聞く</td></tr><tr><td>テスト計画書の承認を得る</td></tr><tr><td>却下の理由をユーザーに聞く</td></tr></tbody></table>
 </section>
-</main>
+<section class="chapter"><h2>5. 読み書きする場所</h2>
+<h3>実行後に残るファイル</h3><table class="so-table tbl"><thead><tr><th>いつ</th><th>名前</th><th>場所</th></tr></thead><tbody><tr><td>毎回</td><td>出力先のフォルダ</td><td><code>&lt;出力先のフォルダ&gt;/</code></td></tr><tr><td>毎回</td><td>テスト計画書</td><td><code>&lt;出力先のフォルダ&gt;/テスト計画書.md</code></td></tr></tbody></table><p class="note">作業用のファイルは、終わる前にスキルが消します。</p>
+</section>
+<section class="chapter"><h2>6. 処理の流れ</h2>
+<p class="note">5 つの段階、26 個の手順で動きます。印のある手順で、使う人の答えを待ちます。</p><div class="phase"><h3>1. 全スキル共通の決まりの読み込み</h3><ol><li><span class="num">1-1</span><span>全スキル共通の決まりを読む</span><span></span></li></ol></div><div class="phase"><h3>2. 入力の確定</h3><ol><li><span class="num">2-1</span><span>依頼を読み取る</span><span></span></li><li><span class="num">2-2</span><span>依頼から読み取れなかった開始時の入力をユーザーに聞く</span><span class="confirm">確認</span></li><li><span class="num">2-3</span><span>一時フォルダを作る</span><span></span></li><li><span class="num">2-4</span><span>規約集 skill-template-rule のテストの規約が文脈にあるかを見る</span><span></span></li><li><span class="num">2-5</span><span>テスト対象のスキルのファイルを集めて版を取る</span><span></span></li><li><span class="num">2-6</span><span>過去の判定の記録から不合格と判定できないの行を集める</span><span></span></li><li><span class="num">2-7</span><span>テスト対象のスキルのファイルを読む</span><span></span></li><li><span class="num">2-8</span><span>要件定義書と分割設計書を読む</span><span></span></li></ol></div><div class="phase"><h3>3. テストケースの作成</h3><ol><li><span class="num">3-1</span><span>テストの対象を抜き出す</span><span></span></li><li><span class="num">3-2</span><span>照合のスクリプトの一覧を作る</span><span></span></li><li><span class="num">3-3</span><span>件数の表でテストケースを割り出す</span><span></span></li><li><span class="num">3-4</span><span>テストケースごとに項目の値を決める</span><span></span></li><li><span class="num">3-5</span><span>テスト観点の一覧の決まる欄を作る</span><span></span></li><li><span class="num">3-6</span><span>計画の項目を決める</span><span></span></li><li><span class="num">3-7</span><span>網羅の証明を作る</span><span></span></li></ol></div><div class="phase"><h3>4. テスト計画書の書き出し</h3><ol><li><span class="num">4-1</span><span>テスト計画書の下書きを作る</span><span></span></li><li><span class="num">4-2</span><span>テスト計画書と下書きを比べて書く一覧を作る</span><span></span></li><li><span class="num">4-3</span><span>既にあるテスト計画書を上書きするかを聞く</span><span class="confirm">確認</span></li><li><span class="num">4-4</span><span>テスト計画書を書く</span><span></span></li><li><span class="num">4-5</span><span>書いたテスト計画書が書く中身と同じかを確かめる</span><span></span></li><li><span class="num">4-6</span><span>テスト計画書の要点を作る</span><span></span></li><li><span class="num">4-7</span><span>テスト計画書の承認を得る</span><span class="confirm">確認</span></li><li><span class="num">4-8</span><span>却下の理由をユーザーに聞く</span><span class="confirm">確認</span></li><li><span class="num">4-9</span><span>中間成果物を消す</span><span></span></li></ol></div><div class="phase"><h3>5. 最終出力の確認とユーザーへの完了の報告</h3><ol><li><span class="num">5-1</span><span>最終出力を確かめて完了を報告する</span><span></span></li></ol></div>
+</section>
+<section class="chapter"><h2>7. スクリプトの一覧</h2>
+<table class="so-table tbl scripts"><thead><tr><th>スクリプト</th><th>役割</th><th>使う手順</th></tr></thead><tbody><tr><td><code>check-final-outputs.mjs</code></td><td>SKILL.md の最終出力の表の、出力の種類が「ファイル」と「フォルダ」の行を、作業フォルダの中身と比べる。</td><td>5-1</td></tr><tr><td><code>read-target-skill.mjs</code></td><td>テスト対象のスキルのフォルダの SKILL.md と、references/ と scripts/ の下の全階層のファイル(名前が . で始まるものを除く)を集めて読めるかを確かめ、ファイルの中身から版(sha256 の先頭 12 文字)を作って、版とファイルのパスの一覧を JSON で出す</td><td>2-5</td></tr><tr><td><code>read-past-records.mjs</code></td><td>出力先のフォルダの直下のフォルダ(実行日時のフォルダ)の直下の 判定の記録.md を集めて読み、表の列「合否」の値が「不合格」か「判定できない」の行を、ファイルのパスと行の文の組の一覧にして出す</td><td>2-6</td></tr><tr><td><code>list-check-scripts.mjs</code></td><td>checking-skill-with-template の SKILL.md の章「## 使用するスクリプト」の表の列「パス」の値を、表の上から順に並べて、照合のスクリプトの一覧として出す</td><td>3-2</td></tr><tr><td><code>check-result.mjs</code></td><td>AI が決める step(2-4、2-8、3-1、3-3、3-4、3-6、4-1)が一時フォルダに書いた結果を、リファレンス「テスト計画書の書き方」の章「結果の JSON の形」の形と、閉じた選択肢と、件数と、同じ一時フォルダのほかの結果との食い違いで確かめる</td><td>2-4、2-8、3-1、3-3、3-4、3-6、4-1</td></tr><tr><td><code>make-views.mjs</code></td><td>一時フォルダのケースと求める件数の一覧とテストケースの表から、テスト観点の一覧の行(観点の番号、分類、何を疑うか、見る対象、使う技法、作ったケースの番号、当てない理由「なし」)と、使わなかった技法と理由の 11 行(使ったかと、使った技法の理由)を作り、テスト観点の一覧の元にする</td><td>3-5</td></tr><tr><td><code>make-coverage.mjs</code></td><td>一時フォルダのテストの対象の一覧と、ケースと求める件数の一覧と、テストケースの表から、テストの対象ごとの確かめるケースの番号と確かめない理由、1 行の結論、表 1(テスト観点の分類と対象の種類)、表 2(対象 1 つにつき作るケースの数)を数えて、網羅の証明にする</td><td>3-7</td></tr><tr><td><code>write-test-plan.mjs</code></td><td>step 4-2 で、一時フォルダのテスト計画書の下書きを、出力先のフォルダの テスト計画書.md の今の中身と比べ、ファイルがないときと、--overwrite を付けて中身が違うときだけ、書く中身を一時フォルダの中に作り、書く先と一時フォルダの中のパスの組の一覧を出す。書く先には書かない(書く先へは step 4-4 がファイルを書くツールで書く)。中身が違い、--overwrite がないときは、中身を作らずに上書きするパスと、今のファイルが章「シナリオテストの表」を持つかを出す</td><td>4-2</td></tr><tr><td><code>check-written.mjs</code></td><td>step 4-5 で、step 4-4 がファイルを書くツールで書いた書く一覧の 1 件ごとに、書く先の中身が一時フォルダの中の中身と 1 字も違わないかを確かめる</td><td>4-5</td></tr><tr><td><code>show-summary.mjs</code></td><td>出力先のフォルダのテスト計画書から、章「テスト観点の一覧」の表の行の数、章「テストケースの一覧」の表の行の数と確かめ方ごとの数、章「網羅の証明」の 1 行の結論を読み、テスト計画書の要点の表示(型は assets/手順の進め方/テスト計画書の要点の表示.md)を出す</td><td>4-6</td></tr><tr><td><code>next.mjs</code></td><td>手順の進め方のスクリプトとして、assets/手順の進め方/流れ.md の step(スクリプトを実行して終了コードで次へ進むだけの step)を、渡された番号の step から順に実行し、SKILL.md にある step か中止で止まって、次の step の番号と、変わった値と、実行したコマンドと、チャットに出す行を JSON で出す</td><td>SKILL.md にない番号の step のすべて</td></tr></tbody></table>
+</section>
+</div></main>
+<div id="modal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="mhead"><span class="fname" id="mt"></span><button type="button" class="so-btn" id="mx">閉じる</button></div><div id="mb"></div></div></div>
+<script type="application/json" id="smpdata">[{"rel":"skills/summarizing-logs/tests/テスト計画書.md","kind":"md","text":"# テスト計画書: summarizing-logs\n\n## 対象と環境\n\n- テスト対象のスキルのフォルダ: skills/summarizing-logs\n- 版: 0123456789ab\n- 範囲: シナリオテスト\n- OS: macOS\n- node: v22.0.0\n- git: 2.50.1\n- 作業フォルダ: skill-factory\n- 照合のスクリプトの置き場: .claude/skills/checking-skill-with-template/scripts/\n\n## テストの対象の一覧\n\n| 対象の番号 | 対象の種類 | 対象の文 | 確かめるケースの番号 | 確かめない理由 |\n|---|---|---|---|---|\n| IN-1 | 入力 | ログファイルのパス \\| ユーザーのチャット入力 \\| 必須 \\| 依頼の文面 \\| 聞き取る(step 2-2) | 4 | なし |\n| OUT-1 | 出力 | ログの要約 \\| チャットへの表示(成果物の表示) \\| 見出し「ログの要約」と、エラーと警告の件数、件数の多い内容の上位 3 つ \\| いいえ | 3 | なし |\n| P2-1 | phase の合格の条件 | 要約するログファイルのパスが、依頼の文面か回答の語句と一字一句一致する。 | 6 | なし |\n| P3-1 | phase の合格の条件 | ログの要約が、見出し「ログの要約」を持ってチャットに 1 回表示されている。 | 7 | なし |\n| AB-3-1-1 | 中止 | 理由: \u003c要約するログファイルのパス> を読めない。 | 5 | なし |\n| SC-1 | スクリプト | scripts/count-log-levels.mjs \\| ログファイルから ERROR か WARN を含む行を抜き出して数える \\| 3-1 | 2 | なし |\n\n## テスト観点の一覧\n\n| 観点の番号 | 分類 | 何を疑うか | 見る対象 | 使う技法 | 作ったケースの番号 | この観点を当てない理由 |\n|---|---|---|---|---|---|---|\n| V-1 | 外部依存 | 照合のスクリプトを実行したとき、終了コード 0 で終わるか | なし | 命令網羅 | 1 | なし |\n| V-2 | 外部依存 | count-log-levels.mjs のテストを実行したとき、終了コード 0 で終わるか | SC-1 | 命令網羅 | 2 | なし |\n| V-3 | 出力 | ログファイルのパスを書いた依頼のとき、ログの要約を表示するか | OUT-1、P2-1、P3-1 | 経路網羅 | 3、6、7 | なし |\n| V-4 | 入力 | ログファイルのパスが依頼にないとき、聞き直すか | IN-1 | 同値分割 | 4 | なし |\n| V-5 | 外部依存 | ログファイルが読めないとき、step 3-1 で中止するか | AB-3-1-1 | 分岐網羅 | 5 | なし |\n| V-6 | 状態 | 出力先に既にあるファイルがあるとき、上書きを聞くか | なし | なし | なし | スキルに該当がない: 最終出力がチャットへの表示だけで、書くファイルがない |\n| V-7 | 異常の扱い | 中止したとき、一時フォルダを消すか | なし | なし | なし | スキルに該当がない: 中間成果物の表が「なし」で、一時フォルダを作らない |\n| V-8 | 並行と時間 | サブエージェントを同時に起動するとき、返り値をそろえるか | なし | なし | なし | スキルに該当がない: 委任の step と、実行日時で名前が決まるフォルダがない |\n| V-9 | 環境 | 依頼のパスがホームのフォルダから始まるとき、同じ要約を表示するか | なし | なし | なし | スキルに該当がない: ログファイルのパスを依頼の文のまま読むだけで、OS とユーザー名で変わる処理がない |\n\n## 使わなかった技法と理由\n\n| 技法 | 使ったか | 理由 |\n|---|---|---|\n| 同値分割 | 使った | IN-1 |\n| 境界値分析 | 使わない | 件数が変わる入力と中間成果物の件数を、対象 1 つにつき作るケースの数の表の行で作るケースが 0 件 |\n| デシジョンテーブル | 使わない | 開始時の入力の表の項目が 1 つで、組み合わせがない |\n| ペアワイズ | 使わない | 開始時の入力の表の項目が 1 つで、2 つの項目の組がない |\n| 状態遷移 | 使わない | やり直しの step がない |\n| ユースケース | 使わない | 要件定義書がない |\n| 命令網羅 | 使った | SC-1 |\n| 分岐網羅 | 使った | AB-3-1-1 |\n| 条件網羅 | 使わない | 行き先の行が 2 つ以上の条件を持たない |\n| 経路網羅 | 使った | OUT-1、P2-1、P3-1 |\n| エラー推測 | 使わない | 過去の判定の記録がない |\n\n## テストケースの一覧\n\n| 番号 | 観点の番号 | 確かめ方 | 種別 | 対象の番号 | 前提の状況 | 依頼の文 | 回答 | 実行の回数 | 期待する結果 | 期待の根拠 | 判定 | phase |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n| 1 | V-1 | スクリプトで確かめる | 保守性 | なし | なし | node .claude/skills/checking-skill-with-template/scripts/check-frontmatter.mjs skills/summarizing-logs/SKILL.md | なし | 1 | 終了コード 0 | 規約集 skill-template-rule の規則「テストケースは種別を 1 つ持つ」の表の保守性の行 | 値を比べる | なし |\n| 2 | V-2 | スクリプトで確かめる | 正常 | SC-1 | なし | node scripts/tests/count-log-levels.test.mjs | なし | 1 | 終了コード 0 | SKILL.md の「使用するスクリプト」の表の scripts/count-log-levels.mjs の行 | 値を比べる | なし |\n| 3 | V-3 | スキルを流して確かめる | 正常 | OUT-1 | ログファイルがある | logs/app.log を要約して。 | なし | 1 | 比べる{見出し:中止した step; 一致; なし} 比べる{見出し:チャットへの表示; 含む; エラーの件数: 1 件} | SKILL.md の「最終出力」の表のログの要約の行、`assets/合格の条件.md` の章「phase 1」と章「phase 4」の行 | 値を比べる | 1、4 |\n| 4 | V-4 | スキルを流して確かめる | 異常 | IN-1 | ログファイルがある | ログを要約して。 | logs/app.log | 1 | 比べる{見出し:チャットへの表示; 含む; 要約するログファイルのパスを教えてください。} | `assets/合格の条件.md` の章「phase 2」の 1 行目 | 値を比べる | 2 |\n| 5 | V-5 | スキルを流して確かめる | 異常 | AB-3-1-1 | ログファイルが読めない | logs/app.log を要約して。 | なし | 1 | 中止の表示の step の番号が 3-1 である。理由が「logs/app.log を読めない。」である。中止までの成果物が「なし」である。 | SKILL.md の step 3-1 の中止の段落 | AI が読んで判定する | なし |\n| 6 | V-3 | スキルを流して確かめる | 正常 | P2-1 | ログファイルがある | logs/app.log を要約して。 | なし | 1 | 比べる{見出し:チャットへの表示; 含む; logs/app.log} | `assets/合格の条件.md` の章「phase 2」の 1 行目 | 値を比べる | 2 |\n| 7 | V-3 | スキルを流して確かめる | 正常 | P3-1 | ログファイルがある | logs/app.log を要約して。 | なし | 1 | 比べる{見出し:チャットへの表示; 含む; ログの要約} | `assets/合格の条件.md` の章「phase 3」の 1 行目 | 値を比べる | 3 |\n\n## 前提の状況として置くファイルとコマンド\n\n### ログファイルがある\n\n- パス: logs/app.log\n- 中身:\n\n```\n2026-01-05 10:00:00 ERROR 接続できない\n2026-01-05 10:00:01 INFO 再接続した\n```\n\n### ログファイルが読めない\n\n- 状態: 読めない: logs/app.log\n\n## 網羅の証明\n\n対象 6 のうち、ケースあり 6、実行環境で作れない 0、未対応 0\n\n### 表 1 テスト観点の分類と対象の種類\n\n| 分類 | 入力 | 出力 | phase の合格の条件 | 中止 | スクリプト |\n|---|---|---|---|---|---|\n| 入力 | ケース 1 件 | 該当なし | 該当なし | 該当なし | 該当なし |\n| 出力 | 該当なし | ケース 1 件 | ケース 2 件 | 該当なし | 該当なし |\n| 状態 | 該当なし | 該当なし | 該当なし | 該当なし | 該当なし |\n| 外部依存 | 該当なし | 該当なし | 該当なし | ケース 1 件 | ケース 1 件 |\n| 異常の扱い | 該当なし | 該当なし | 該当なし | 該当なし | 該当なし |\n| 並行と時間 | 該当なし | 該当なし | 該当なし | 該当なし | 該当なし |\n| 環境 | 該当なし | 該当なし | 該当なし | 該当なし | 該当なし |\n\n### 表 2 対象 1 つにつき作るケースの数\n\n| 対象 1 つにつき作るケースの数の表の行 | 規約が求める数 | 作った数 | 一致 |\n|---|---|---|---|\n| 照合のスクリプト 1 本 | 1 | 1 | 一致 |\n| スクリプト 1 本 | 1 | 1 | 一致 |\n| phase 1 と最後の phase を除く phase 1 つ | 2 | 2 | 一致 |\n| 開始時の入力の表の項目 1 つ | 1 | 1 | 一致 |\n| 件数を持つ受け渡す値 1 つ | 0 | 0 | 一致 |\n| 分岐かユーザー確認の行き先 1 つ | 0 | 0 | 一致 |\n| 中止の理由 1 つ | 1 | 1 | 一致 |\n| やり直し 1 つ | 0 | 0 | 一致 |\n| 開始から最終出力まで通る道 1 本 | 1 | 1 | 一致 |\n| 2 回流して同じになる最終出力 | 0 | 0 | 一致 |\n| 過去の判定の記録の、不合格か判定できないの行 1 つ | 0 | 0 | 一致 |\n| 見出し「判定の基準」の章の条件 1 つ | 0 | 0 | 一致 |\n\n## 合否と中断の基準\n\n- 全体の合否の基準: スクリプトで確かめるケースの全件が終了コード 0 で合格したあとに、スキルを流して確かめるケースを流し、全件が合格する\n- 中断する step の番号: なし\n- 再開の基準: 中断の原因を直したあとに、中断したケースから流し直す\n- 最初に流すケース: 3\n- 回帰の選び方: 直した step を通るケースと、最初に流すケースを流す\n\n## テストの成果物\n\n| 成果物 | 作るスキル | 置き場 |\n|---|---|---|\n| テスト計画書 | designing-skill-test-cases | skills/summarizing-logs/tests/テスト計画書.md |\n| 判定の記録 | testing-skill-with-template | skills/summarizing-logs/tests/\u003c実行日時>/判定の記録.md |\n"}]</script>
 <script>(function (g) {
   'use strict';
   var KIND_LABEL = { md: 'ファイル md', json: 'ファイル JSON', folder: 'フォルダ', chat: 'チャット', text: 'ファイル', html: 'ファイル' };
@@ -396,8 +735,53 @@
   g.SampleViewer = { detect: detect, toHtml: toHtml, render: render };
 })(typeof window !== 'undefined' ? window : this);
 </script>
-<script>
-var D={"n":"designing-skill-test-cases","s":"スキルのテストケースの設計","t":"skill","k":[{"n":"一言で","s":"","t":"branch","k":[{"n":"何をするか","s":"このスキルは、雛形「スキルの雛形(phase と step)」で作ったスキルの SKILL.md とリファレンスから、規約集 skill-template-rule の規則「テストの技法と、対象 1 つにつき作るケースの数」の表のとおりにシナリオテストのテストケースをすべて割り出し、テストの対象の一覧と、テスト観点の一覧と、項目の値を 1 件 1 行で並べたテストケースの一覧と、網羅の証明と、合否と中断の基準を持つテスト計画書を 1 本書く。","t":"","k":[]},{"n":"目的","s":"このスキルは、designing-skill-test-scenarios と testing-skill-with-template がテストのシナリオを決めて流せるように、雛形で作ったスキルの SKILL.md とリファレンスから、シナリオテストのテストケースをすべて持つテスト計画書を作る。","t":"","k":[]},{"n":"発動する場面","s":"発動する場面は、ユーザーが、checking-skill-with-template の照合を通ったスキルのテストケースを作りたいとき。","t":"","k":[]},{"n":"発動しない場面","s":"発動しない場面は、シナリオテストの表の作成、テストの実行。","t":"","k":[]}]},{"n":"入力","s":"","t":"branch","k":[{"n":"テスト対象のスキルのフォルダ","s":"必須。ユーザーのチャット入力。依頼の文面","t":"","k":[]},{"n":"出力先のフォルダ","s":"任意。ユーザーのチャット入力。依頼の文面","t":"","k":[]},{"n":"要件定義書のパス","s":"任意。ユーザーのチャット入力。依頼の文面","t":"","k":[]},{"n":"要件定義書","s":"任意。既存のファイル。\u003c要件定義書のパス>","t":"","k":[]},{"n":"分割設計書","s":"任意。既存のファイル。\u003c要件定義書のパス> と同じフォルダの 分割設計書.md","t":"","k":[]},{"n":"過去の判定の記録","s":"任意。既存のファイル。\u003c出力先のフォルダ>/*/判定の記録.md(実行日時のフォルダの直下)","t":"","k":[]},{"n":"規約集 skill-template-rule","s":"必須。既存のファイル。このスキルの SKILL.md を読んだときに、文脈に自動で読み込まれる規約集","t":"","k":[]},{"n":"テスト対象のスキルのファイル","s":"必須。既存のファイル。\u003cテスト対象のスキルのフォルダ>/SKILL.md と、\u003cテスト対象のスキルのフォルダ>/references/ と \u003cテスト対象のスキルのフォルダ>/scripts/ の下のファイル","t":"","k":[]},{"n":"checking-skill-with-template の SKILL.md","s":"必須。既存のファイル。\u003cSKILL.md があるフォルダ>/../checking-skill-with-template/SKILL.md","t":"","k":[]}]},{"n":"出力","s":"","t":"branch","k":[{"n":"出力先のフォルダ","s":"フォルダ。\u003c出力先のフォルダ>/(既にあるファイルと並べて書く)","t":"","k":[]},{"n":"テスト計画書","s":"ファイル。\u003c出力先のフォルダ>/テスト計画書.md","t":"","k":[]},{"n":"ユーザーへの完了の報告","s":"チャットへの表示(ユーザーへの完了の報告)。完了の 1 行と、出力の種類が「ファイル」と「フォルダ」の最終出力ごとの名前とパス","t":"","k":[]}]},{"n":"フロー","s":"","t":"branch","k":[{"n":"phase 1 全スキル共通の決まりの読み込み","s":"step 1-1","t":"phase","k":[{"n":"step 1-1 全スキル共通の決まりを読む [固定]","s":"","t":"","k":[]}]},{"n":"phase 2 入力の確定","s":"step 2-1 から 2-8","t":"phase","k":[{"n":"step 2-1 依頼を読み取る [AI]","s":"","t":"","k":[]},{"n":"step 2-2 依頼から読み取れなかった開始時の入力をユーザーに聞く [固定]","s":"","t":"","k":[]},{"n":"step 2-3 一時フォルダを作る [固定]","s":"","t":"","k":[]},{"n":"step 2-4 規約集 skill-template-rule のテストの規約が文脈にあるかを見る [AI]","s":"","t":"","k":[]},{"n":"step 2-5 テスト対象のスキルのファイルを集めて版を取る [固定]","s":"","t":"","k":[]},{"n":"step 2-6 過去の判定の記録から不合格と判定できないの行を集める [固定]","s":"","t":"","k":[]},{"n":"step 2-7 テスト対象のスキルのファイルを読む [固定]","s":"","t":"","k":[]},{"n":"step 2-8 要件定義書と分割設計書を読む [AI]","s":"","t":"","k":[]}]},{"n":"phase 3 テストケースの作成","s":"step 3-1 から 3-7","t":"phase","k":[{"n":"step 3-1 テストの対象を抜き出す [AI]","s":"","t":"","k":[]},{"n":"step 3-2 照合のスクリプトの一覧を作る [固定]","s":"","t":"","k":[]},{"n":"step 3-3 件数の表でテストケースを割り出す [AI]","s":"","t":"","k":[]},{"n":"step 3-4 テストケースごとに項目の値を決める [AI]","s":"","t":"","k":[]},{"n":"step 3-5 テスト観点の一覧の決まる欄を作る [固定]","s":"","t":"","k":[]},{"n":"step 3-6 計画の項目を決める [AI]","s":"","t":"","k":[]},{"n":"step 3-7 網羅の証明を作る [固定]","s":"","t":"","k":[]}]},{"n":"phase 4 テスト計画書の書き出し","s":"step 4-1 から 4-9","t":"phase","k":[{"n":"step 4-1 テスト計画書の下書きを作る [AI]","s":"","t":"","k":[]},{"n":"step 4-2 テスト計画書と下書きを比べて書く一覧を作る [固定]","s":"","t":"","k":[]},{"n":"step 4-3 既にあるテスト計画書を上書きするかを聞く [ユーザー確認]","s":"","t":"","k":[]},{"n":"step 4-4 テスト計画書を書く [固定]","s":"","t":"","k":[]},{"n":"step 4-5 書いたテスト計画書が書く中身と同じかを確かめる [固定]","s":"","t":"","k":[]},{"n":"step 4-6 テスト計画書の要点を作る [固定]","s":"","t":"","k":[]},{"n":"step 4-7 テスト計画書の承認を得る [ユーザー確認]","s":"","t":"","k":[]},{"n":"step 4-8 却下の理由をユーザーに聞く [固定]","s":"","t":"","k":[]},{"n":"step 4-9 中間成果物を消す [固定]","s":"","t":"","k":[]}]},{"n":"phase 5 最終出力の確認とユーザーへの完了の報告","s":"step 5-1","t":"phase","k":[{"n":"step 5-1 最終出力を確かめて完了を報告する [固定]","s":"","t":"","k":[]}]}]},{"n":"リファレンス","s":"","t":"branch","k":[{"n":"テスト計画書の書き方.md","s":"要件定義書から読む値。要件定義書の項目ごとの置き場と、その値を使うケースの項目。step 2-8、3-3、3-4、3-6 / SKILL.md からのテストの対象の取り方。SKILL.md からテストの対象を取り出す箇所と、対象の種類と対象の番号の付け方。step 3-1 / 対象 1 つにつき作るケースの数の表に追加する行。規約集 skill-template-rule の規則「テストの技法と、対象 1 つにつき作るケースの数」の表に追加して使うテストの対象と作るケースの数。step 3-3 / テストケースごとの項目の決め方。ケースごとの種別、phase、テスト観点(分類、何を疑うか、使う技法、観点の番号)と、前提の状況、依頼の文、回答、実行の回数と、期待する結果と期待の根拠と判定と、スクリプトで確かめるケースの依頼の文と期待する結果の決め方。step 3-3、3-4 / テスト計画書の雛形。テスト計画書.md の章の並びと、各章の表の列。step 3-6、4-1 / 結果の JSON の形。AI が決める step の結果の JSON の欄と、入力と出力の対の例と、テスト観点の一覧の元と網羅の証明の JSON の欄。step 2-4、2-8、3-1、3-3、3-4、3-6、4-1","t":"file","k":[]},{"n":"全スキル共通の決まり.md","s":"なし(ファイル全体)。どの step でも使う決まりと、最終出力の確認とユーザーへの完了の報告の手順。step すべて","t":"file","k":[]}]},{"n":"スクリプト","s":"","t":"branch","k":[{"n":"check-final-outputs.mjs","s":"SKILL.md の最終出力の表の、出力の種類が「ファイル」と「フォルダ」の行を、作業フォルダの中身と比べる。。step 5-1","t":"file","k":[{"n":"tests/check-final-outputs.test.mjs","s":"check-final-outputs.mjs の終了コードが、合う場合に 0、合わない場合に 1、引数の誤りで 2 になるかを確かめる。","t":"file","k":[]}]},{"n":"check-result.mjs","s":"AI が決める step(2-4、2-8、3-1、3-3、3-4、3-6、4-1)が一時フォルダに書いた結果を、リファレンス「テスト計画書の書き方」の章「結果の JSON の形」の形と、閉じた選択肢と、件数と、同じ一時フォルダのほかの結果との食い違いで確かめる。step 2-4(2-4)、2-8(2-8)、3-1(3-1)、3-3(3-3)、3-4(3-4)、3-6(3-6)、4-1(4-1)","t":"file","k":[{"n":"tests/check-result.test.mjs","s":"check-result.mjs が、見本の結果を 2-4、2-8、3-1、3-3、3-4、3-6、4-1 のすべてで形のとおりとし、閉じた選択肢の外れ、「決まらない」、件数の食い違い、ほかの結果との食い違い、テスト観点の一覧の元との食い違い、規約がないことを終了コード 1 と直す箇所で外れとするかを確かめる","t":"file","k":[]}]},{"n":"check-written.mjs","s":"step 4-5 で、step 4-4 がファイルを書くツールで書いた書く一覧の 1 件ごとに、書く先の中身が一時フォルダの中の中身と 1 字も違わないかを確かめる。step 4-5","t":"file","k":[{"n":"tests/check-written.test.mjs","s":"check-written.mjs が、書く一覧のすべての書く先が一時フォルダの中の中身と同じときに 0、違うかないときと書く一覧を読めないときに 1 と中止の 2 行、引数の誤りで 2 になるかを確かめる","t":"file","k":[]}]},{"n":"lib-plan.mjs","s":"このスキルのスクリプトが共通に使う部品として、閉じた選択肢の値の一覧、一時フォルダの結果のファイルの名前、JSON の読み方、Markdown の表の読み方を持つ。step なし(ほかのスクリプトが読む)","t":"file","k":[{"n":"tests/lib-plan.test.mjs","s":"lib-plan.mjs の閉じた選択肢の件数と、表の読み方(縦線のエスケープ、章の中の最初の表)と、JSON を読めないときの中止の形を確かめる","t":"file","k":[]}]},{"n":"list-check-scripts.mjs","s":"checking-skill-with-template の SKILL.md の章「## 使用するスクリプト」の表の列「パス」の値を、表の上から順に並べて、照合のスクリプトの一覧として出す。step 3-2","t":"file","k":[{"n":"tests/list-check-scripts.test.mjs","s":"list-check-scripts.mjs が、章「## 使用するスクリプト」の表の列「パス」の値を上から順に出し、読めないときと表の行がないときに中止の 2 行を出すかを確かめる","t":"file","k":[]}]},{"n":"make-coverage.mjs","s":"一時フォルダのテストの対象の一覧と、ケースと求める件数の一覧と、テストケースの表から、テストの対象ごとの確かめるケースの番号と確かめない理由、1 行の結論、表 1(テスト観点の分類と対象の種類)、表 2(対象 1 つにつき作るケースの数)を数えて、網羅の証明にする。step 3-7","t":"file","k":[{"n":"tests/make-coverage.test.mjs","s":"make-coverage.mjs が、見本の結果から網羅の証明を書き、結論と表 1 と表 2 を数え、実行環境で作れない状況のケースを確かめない理由と規約が求める数に反映するかと、結果を読めないときに中止の 2 行を出すかを確かめる","t":"file","k":[]}]},{"n":"make-sample.mjs","s":"テストの架空の入力(scripts/tests/見本/テスト計画書の下書き.md。架空のスキル summarizing-logs のテスト計画書の下書き)で write-test-plan.mjs を流し、出した書く一覧のとおりに書く中身を写して、最終出力の見本(出力先のフォルダとテスト計画書)を書く。日時と乱数を持たないので、流すたびに同じ中身になる。guide.html の章「skill出力の見本」に使う。step なし(見本を作るコマンド)","t":"file","k":[{"n":"tests/make-sample.test.mjs","s":"make-sample.mjs が、見本のフォルダに skills/summarizing-logs/tests/テスト計画書.md だけを書き、2 回流しても同じ中身になるかと、引数がないと終了コード 2 になるかを確かめる","t":"file","k":[]}]},{"n":"make-views.mjs","s":"一時フォルダのケースと求める件数の一覧とテストケースの表から、テスト観点の一覧の行(観点の番号、分類、何を疑うか、見る対象、使う技法、作ったケースの番号、当てない理由「なし」)と、使わなかった技法と理由の 11 行(使ったかと、使った技法の理由)を作り、テスト観点の一覧の元にする。step 3-5","t":"file","k":[{"n":"tests/make-views.test.mjs","s":"make-views.mjs が、見本のケースと求める件数の一覧とテストケースの表から、見本の計画の項目と同じテスト観点の一覧の行と、使ったかと使った技法の理由を作り、使わない技法の理由を null にすることと、表にないケースを作ったケースの番号から除くことと、読めないときに中止の 2 行を出すことを確かめる","t":"file","k":[]}]},{"n":"next.mjs","s":"手順の進め方のスクリプトとして、assets/手順の進め方/流れ.md の step(スクリプトを実行して終了コードで次へ進むだけの step)を、渡された番号の step から順に実行し、SKILL.md にある step か中止で止まって、次の step の番号と、変わった値と、実行したコマンドと、チャットに出す行を JSON で出す。step SKILL.md にない番号の step のすべて","t":"file","k":[{"n":"tests/next.test.mjs","s":"next.mjs の step の定義が流れ.md の step とそろい、行き先が流れ.md か SKILL.md の step を指すことと、偽のスクリプトを持つ一時のスキルのフォルダで、続けて実行して SKILL.md の step で止まること、終了コードで行き先を分けること、値を次の step に渡すこと、上書きの値で --overwrite を付けて書く一覧を作ったあとに捨てて、ファイルを書く SKILL.md の step 4-4 で止まること、書いた中身を確かめたあとに要点の表示を欄「表示」に入れること、中止の 2 行を写すこと、呼び出しの誤りと足りない値で終了コード 2 になることを確かめる","t":"file","k":[]}]},{"n":"read-past-records.mjs","s":"出力先のフォルダの直下のフォルダ(実行日時のフォルダ)の直下の 判定の記録.md を集めて読み、表の列「合否」の値が「不合格」か「判定できない」の行を、ファイルのパスと行の文の組の一覧にして出す。step 2-6","t":"file","k":[{"n":"tests/read-past-records.test.mjs","s":"read-past-records.mjs が、実行日時のフォルダの 判定の記録.md の列「合否」が不合格か判定できないの行だけを出し、ないときは「なし」を出し、読めないときに中止の 2 行を出すかを確かめる","t":"file","k":[]}]},{"n":"read-target-skill.mjs","s":"テスト対象のスキルのフォルダの SKILL.md と、references/ と scripts/ の下の全階層のファイル(名前が . で始まるものを除く)を集めて読めるかを確かめ、ファイルの中身から版(sha256 の先頭 12 文字)を作って、版とファイルのパスの一覧を JSON で出す。step 2-5","t":"file","k":[{"n":"tests/read-target-skill.test.mjs","s":"read-target-skill.mjs が、SKILL.md と references/ と scripts/ の下のファイルの一覧と版を出し、名前が . で始まるものを除くかと、SKILL.md がないときと読めないファイルがあるときに中止の 2 行を出すかを確かめる","t":"file","k":[]}]},{"n":"show-summary.mjs","s":"出力先のフォルダのテスト計画書から、章「テスト観点の一覧」の表の行の数、章「テストケースの一覧」の表の行の数と確かめ方ごとの数、章「網羅の証明」の 1 行の結論を読み、テスト計画書の要点の表示(型は assets/手順の進め方/テスト計画書の要点の表示.md)を出す。step 4-6","t":"file","k":[{"n":"tests/show-summary.test.mjs","s":"show-summary.mjs が、見本のテスト計画書からテスト計画書の要点の表示の 5 行を出し、テスト計画書を読めないときに中止の 2 行を出すかを確かめる","t":"file","k":[]}]},{"n":"write-test-plan.mjs","s":"step 4-2 で、一時フォルダのテスト計画書の下書きを、出力先のフォルダの テスト計画書.md の今の中身と比べ、ファイルがないときと、--overwrite を付けて中身が違うときだけ、書く中身を一時フォルダの中に作り、書く先と一時フォルダの中のパスの組の一覧を出す。書く先には書かない(書く先へは step 4-4 がファイルを書くツールで書く)。中身が違い、--overwrite がないときは、中身を作らずに上書きするパスと、今のファイルが章「シナリオテストの表」を持つかを出す。step 4-2","t":"file","k":[{"n":"tests/write-test-plan.test.mjs","s":"write-test-plan.mjs が、書く先(出力先のフォルダの テスト計画書.md)に書かずに、ファイルがないときに書く中身を一時フォルダに作って書く一覧と 0、中身が同じときに書く一覧 0 件と 3、中身が違い --overwrite がないときに書く中身を作らずに 4 と上書きするパスと章「シナリオテストの表」の有無を出し、--overwrite で書く中身を作って 0 になるかを確かめる","t":"file","k":[]}]},{"n":"tests/見本/ケースと求める件数の一覧.json","s":"","t":"file","k":[]},{"n":"tests/見本/テストの対象の一覧.json","s":"","t":"file","k":[]},{"n":"tests/見本/テストの規約の有無.json","s":"","t":"file","k":[]},{"n":"tests/見本/テストケースの表.json","s":"","t":"file","k":[]},{"n":"tests/見本/テスト計画書の下書き.md","s":"","t":"file","k":[]},{"n":"tests/見本/操作を決める要件定義書の値.json","s":"","t":"file","k":[]},{"n":"tests/見本/計画の項目.json","s":"","t":"file","k":[]}]},{"n":"ほかのファイル","s":"","t":"branch","k":[{"n":"assets/guide/構成.md","s":"","t":"file","k":[]},{"n":"assets/合格の条件.md","s":"","t":"file","k":[]},{"n":"assets/手順の進め方/テスト計画書の要点の表示.md","s":"","t":"file","k":[]},{"n":"assets/手順の進め方/流れ.md","s":"","t":"file","k":[]},{"n":"samples/テスト計画書.txt","s":"","t":"file","k":[]}]}]};
-var open={};function key(p){return p.join(".")}function build(nd,p,d){var r=document.createElement("div");r.className="row";var b=document.createElement("div");b.className="n t-"+(d==0?"skill":nd.t||"");b.setAttribute("data-so-keep","");var c=document.createElement("span");c.className="c";if(nd.k.length){b.className+=" has";c.textContent=open[key(p)]?"\u25be":"\u25b8"}b.appendChild(c);b.appendChild(document.createTextNode(nd.n));if(nd.s){var s=document.createElement("span");s.className="s";s.textContent=nd.s;b.appendChild(s)}r.appendChild(b);if(nd.k.length){b.addEventListener("click",function(ev){ev.stopPropagation();open[key(p)]=!open[key(p)];draw()});if(open[key(p)]){var k=document.createElement("div");k.className="kids";nd.k.forEach(function(ch,i){k.appendChild(build(ch,p.concat(i),d+1))});r.appendChild(k)}}return r}function draw(){var m=document.getElementById("map");m.textContent="";m.appendChild(build(D,[0],0))}function walk(nd,p,f){f(p,nd);nd.k.forEach(function(ch,i){walk(ch,p.concat(i),f)})}function reset(){open={};open["0"]=true}document.getElementById("ex").addEventListener("click",function(){walk(D,[0],function(p,n){if(n.k.length)open[key(p)]=true});draw()});document.getElementById("co").addEventListener("click",function(){reset();draw()});var w=document.getElementById("wrap"),dr=null;w.addEventListener("mousedown",function(e){if(e.target.closest(".n"))return;dr={x:e.clientX,y:e.clientY,l:w.scrollLeft,t:w.scrollTop};w.classList.add("drag")});window.addEventListener("mousemove",function(e){if(!dr)return;w.scrollLeft=dr.l-(e.clientX-dr.x);w.scrollTop=dr.t-(e.clientY-dr.y)});window.addEventListener("mouseup",function(){dr=null;w.classList.remove("drag")});reset();draw();document.querySelectorAll("#toc button").forEach(function(b){b.addEventListener("click",function(){document.querySelectorAll("#toc button").forEach(function(x){x.classList.toggle("on",x===b)});document.querySelectorAll(".sec").forEach(function(s){s.classList.toggle("on",s.id===b.dataset.k)});document.querySelector("main").scrollTop=0;window.scrollTo(0,0)})});var sd=document.getElementById("smpdata");if(sd){var S=JSON.parse(sd.textContent),M=document.getElementById("modal"),MB=document.getElementById("mb");function shut(){M.hidden=true;MB.textContent=""}document.querySelectorAll(".smp").forEach(function(b){b.addEventListener("click",function(){var x=S[+b.dataset.i];document.getElementById("mt").textContent=x.rel;MB.textContent="";SampleViewer.render(MB,{name:x.rel,kind:x.kind,text:x.text});M.hidden=false;MB.scrollTop=0})});document.getElementById("mx").addEventListener("click",shut);M.addEventListener("click",function(e){if(e.target===M)shut()});document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!M.hidden)shut()})}
+<script>(function () {
+  'use strict';
+  var marks = document.querySelectorAll('.mark>button');
+  function closeMarks(except) {
+    Array.prototype.forEach.call(marks, function (b) {
+      if (b === except) return;
+      b.setAttribute('aria-expanded', 'false');
+      document.getElementById(b.getAttribute('aria-controls')).hidden = true;
+    });
+  }
+  Array.prototype.forEach.call(marks, function (b) {
+    b.addEventListener('click', function () {
+      var pop = document.getElementById(b.getAttribute('aria-controls'));
+      closeMarks(b);
+      pop.hidden = !pop.hidden;
+      b.setAttribute('aria-expanded', String(!pop.hidden));
+    });
+  });
+  var data = document.getElementById('smpdata');
+  var modal = document.getElementById('modal');
+  var opener = null;
+  function shut() {
+    modal.hidden = true;
+    document.getElementById('mb').textContent = '';
+    if (opener) opener.focus();
+  }
+  if (data) {
+    var samples = JSON.parse(data.textContent);
+    Array.prototype.forEach.call(document.querySelectorAll('button[data-sample]'), function (b) {
+      b.addEventListener('click', function () {
+        var x = samples[Number(b.getAttribute('data-sample'))];
+        var body = document.getElementById('mb');
+        opener = b;
+        document.getElementById('mt').textContent = x.rel;
+        SampleViewer.render(body, { name: x.rel, kind: x.kind, text: x.text });
+        modal.hidden = false;
+        body.scrollTop = 0;
+        document.getElementById('mx').focus();
+      });
+    });
+    document.getElementById('mx').addEventListener('click', shut);
+    modal.addEventListener('click', function (e) { if (e.target === modal) shut(); });
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (modal && !modal.hidden) shut(); else closeMarks(null);
+  });
+})();
 </script>
 </body></html>

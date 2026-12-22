@@ -1,6 +1,351 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>スキル作成の規約の改訂の案内</title>
-<style>:root{--fg:#1f1e1d;--sub:#55544f;--line:#e5e2da;--bg:#fff;--side:#faf9f5;--accent:#22548f}*{box-sizing:border-box}html,body{height:100%}body{margin:0;display:flex;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;font-size:14px;color:var(--fg);background:var(--bg)}#toc{flex:0 0 240px;border-right:1px solid var(--line);background:var(--side);padding:16px 12px;overflow:auto}#toc h1{font-size:15px;margin:0 0 4px}#toc p{font-size:12px;color:var(--sub);margin:0 0 12px}#toc button{display:block;width:100%;text-align:left;font:inherit;padding:8px 10px;margin:2px 0;border:0;border-radius:6px;background:transparent;cursor:pointer;color:var(--fg)}#toc button:hover{background:#efede6}#toc button.on{background:#e8f0fb;font-weight:600}main{flex:1;overflow:auto;padding:20px 24px;background:#eef0f3}.sec{display:none;background:#fff;border:1px solid #9aa1ab;border-radius:10px;padding:16px 20px}.sec.on{display:block}.sec>h2{margin:0 0 12px;font-size:18px}h3{font-size:15px;margin:18px 0 6px}ul{padding-left:20px}li{margin:4px 0;line-height:1.6}code{font-family:ui-monospace,Menlo,monospace;font-size:13px}pre{background:var(--side);border-radius:6px;padding:10px;overflow:auto;white-space:pre-wrap}.card{border-top:1px solid var(--line);padding:8px 0;margin:10px 0}.card h3{margin:6px 0}dl{display:grid;grid-template-columns:7em 1fr;gap:4px 12px;margin:6px 0}dt{color:var(--sub)}dd{margin:0}iframe.sample{width:100%;height:520px;border:0;border-radius:6px}#bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}#bar button{font:inherit;font-size:13px;padding:4px 10px;border:1px solid #c9c5bb;border-radius:6px;background:var(--side);cursor:pointer}#bar span{font-size:12px;color:var(--sub)}#wrap{overflow:auto;cursor:grab;border-radius:6px;height:calc(100vh - 120px)}#wrap.drag{cursor:grabbing;user-select:none}#map{padding:24px 24px 40px;display:inline-block;width:max-content}.row{display:flex;align-items:center}.kids{display:flex;flex-direction:column;margin-left:28px}.kids>.row{position:relative;padding:4px 0 4px 20px}.kids>.row:before{content:"";position:absolute;left:0;top:50%;width:20px;border-top:1.5px solid #b8b4aa}.kids>.row:after{content:"";position:absolute;left:0;top:0;bottom:0;border-left:1.5px solid #b8b4aa}.kids>.row:first-child:after{top:50%}.kids>.row:last-child:after{bottom:50%}.kids>.row:only-child:after{display:none}.n{border:1px solid #c9c5bb;border-radius:8px;padding:6px 10px;background:#fff;max-width:380px;line-height:1.45}.n.has{cursor:pointer}.n.has:hover{border-color:#6b6a65}.n .c{display:inline-block;width:16px;color:#8a867c;font-size:12px}.n .s{display:block;font-size:12px;color:var(--sub);margin-top:2px;font-weight:400}.t-skill{background:#1f1e1d;color:#fff;border-color:#1f1e1d;font-weight:600}.t-skill .s,.t-skill .c{color:#d8d5cc}.t-branch{background:#e6f4ea;border-color:#8cc29b;font-weight:600}.t-phase{background:#e8f0fb;border-color:#9fbbe0}.t-file{background:#f4f2ec;font-family:ui-monospace,Menlo,monospace;font-size:13px}.t-none{color:#8a867c;border-style:dashed}.lead{color:var(--sub);line-height:1.7;margin:0 0 12px}.scroll{overflow-x:auto}table.t{border-collapse:collapse;width:100%;margin:6px 0}table.t th,table.t td{border:0;border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;line-height:1.5}table.t th{background:var(--side);font-weight:600;white-space:nowrap}details{margin:8px 0}summary{cursor:pointer;color:var(--accent)}pre.copy{white-space:pre;font-size:12px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}.smp{display:flex;flex-direction:column;gap:6px;text-align:left;font:inherit;padding:12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}.smp:hover{border-color:var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.08)}.smp:disabled{cursor:default;opacity:.6}.smp .kind{align-self:flex-start;font-size:11px;font-weight:600;color:var(--accent);background:#e8f0fb;border-radius:4px;padding:1px 6px}.smp code{word-break:break-all}.smp .meta{font-size:12px;color:var(--sub)}#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:24px;z-index:10}#modal[hidden]{display:none}#modal .box{background:#fff;border-radius:10px;width:min(1100px,100%);height:min(88vh,900px);display:flex;flex-direction:column;overflow:hidden}.mhead{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line)}.mhead button{font:inherit;padding:4px 12px;border:1px solid #c9c5bb;border-radius:6px;background:var(--side);cursor:pointer}#mb{flex:1;overflow:auto}#mb iframe{width:100%;height:100%;border:0}#mb pre{margin:0;border:0;border-radius:0;min-height:100%}@media (max-width:720px){body{flex-direction:column}#toc{flex:none;border-right:0;border-bottom:1px solid var(--line)}main{padding:16px}}</style><style>:root {
+<style>/* DESIGN.md から scripts/build-css.mjs が作ったファイル。手で直さない */
+
+:root {
+  color-scheme: light;
+  --so-font: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif;
+  --so-mono: ui-monospace, Menlo, monospace;
+  --so-accent: #1f4e8c;
+  --so-accent-soft: #e8eef7;
+  --so-on-accent: #ffffff;
+  --so-fg: #1f2328;
+  --so-sub: #5b6470;
+  --so-bg: #eef0f3;
+  --so-surface: #ffffff;
+  --so-line: #9aa1ab;
+  --so-line-row: #e3e6ea;
+  --so-th: #f0f2f5;
+  --so-code: #eef1f5;
+  --so-fix: #b42318;
+  --so-fix-bg: #fdecea;
+  --so-warn: #8a5300;
+  --so-warn-bg: #fff4e0;
+  --so-ok: #166c2f;
+  --so-ok-bg: #e6f4ea;
+  --so-space-2xs: 2px;
+  --so-space-xs: 4px;
+  --so-space-sm: 8px;
+  --so-space-md: 12px;
+  --so-space-lg: 16px;
+  --so-space-xl: 20px;
+  --so-space-2xl: 24px;
+  --so-space-3xl: 32px;
+  --so-radius-sm: 6px;
+  --so-radius-md: 10px;
+  --so-radius-full: 999px;
+  --so-text-h1: 24px;
+  --so-weight-h1: 700;
+  --so-leading-h1: 1.4;
+  --so-text-h2: 19px;
+  --so-weight-h2: 700;
+  --so-leading-h2: 1.4;
+  --so-text-h3: 16px;
+  --so-weight-h3: 600;
+  --so-leading-h3: 1.5;
+  --so-text-body: 15px;
+  --so-weight-body: 400;
+  --so-leading-body: 1.7;
+  --so-text-menu: 14px;
+  --so-weight-menu: 400;
+  --so-leading-menu: 1.7;
+  --so-text-caption: 13px;
+  --so-weight-caption: 400;
+  --so-leading-caption: 1.6;
+  --so-text-code: 13px;
+  --so-weight-code: 400;
+  --so-leading-code: 1.5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --so-accent: #8fb3ec;
+    --so-accent-soft: #26344a;
+    --so-on-accent: #16181c;
+    --so-fg: #e6e8eb;
+    --so-sub: #a2a9b3;
+    --so-bg: #0f1114;
+    --so-surface: #181b20;
+    --so-line: #5a626d;
+    --so-line-row: #2a2f36;
+    --so-th: #20242a;
+    --so-code: #20242a;
+    --so-fix: #ff9a8f;
+    --so-fix-bg: #3d2220;
+    --so-warn: #f2b866;
+    --so-warn-bg: #3b2c12;
+    --so-ok: #7fd49a;
+    --so-ok-bg: #173525;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --so-accent: #8fb3ec;
+  --so-accent-soft: #26344a;
+  --so-on-accent: #16181c;
+  --so-fg: #e6e8eb;
+  --so-sub: #a2a9b3;
+  --so-bg: #0f1114;
+  --so-surface: #181b20;
+  --so-line: #5a626d;
+  --so-line-row: #2a2f36;
+  --so-th: #20242a;
+  --so-code: #20242a;
+  --so-fix: #ff9a8f;
+  --so-fix-bg: #3d2220;
+  --so-warn: #f2b866;
+  --so-warn-bg: #3b2c12;
+  --so-ok: #7fd49a;
+  --so-ok-bg: #173525;
+}
+
+body {
+  margin: 0;
+  font-family: var(--so-font);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.7;
+  color: var(--so-fg);
+  background: var(--so-bg);
+}
+
+h1 {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h2 {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h3 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+a {
+  color: var(--so-accent);
+}
+
+.so-sub {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--so-sub);
+}
+
+.so-card {
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+  border-radius: var(--so-radius-md);
+  padding: 16px 20px;
+}
+
+.so-tag {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 2px 12px;
+  border-radius: var(--so-radius-full);
+}
+
+.so-tag-fix {
+  color: var(--so-fix);
+  background: var(--so-fix-bg);
+}
+
+.so-tag-warn {
+  color: var(--so-warn);
+  background: var(--so-warn-bg);
+}
+
+.so-tag-ok {
+  color: var(--so-ok);
+  background: var(--so-ok-bg);
+}
+
+.so-btn, .so-btn-primary {
+  font: inherit;
+  font-size: 15px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: var(--so-radius-sm);
+  cursor: pointer;
+}
+
+.so-btn {
+  color: var(--so-fg);
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+}
+
+.so-btn-primary {
+  color: var(--so-on-accent);
+  background: var(--so-accent);
+  border: 1px solid var(--so-accent);
+  font-weight: 600;
+}
+
+.so-theme-toggle {
+  position: fixed;
+  top: var(--so-space-md);
+  right: var(--so-space-md);
+  z-index: 10;
+  min-width: 44px;
+  padding: 0;
+}
+
+.so-code {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: nowrap;
+  vertical-align: bottom;
+  font-family: var(--so-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 2px 8px;
+  border-radius: var(--so-radius-sm);
+  background: var(--so-code);
+}
+
+.so-table {
+  border-collapse: collapse;
+  font-size: 14px;
+  border: 0;
+}
+
+.so-table th {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--so-sub);
+  background: var(--so-th);
+  padding: 8px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--so-line-row);
+}
+
+td {
+  background: var(--so-surface);
+}
+
+.so-table td {
+  padding: 8px 12px;
+  border-top: 1px solid var(--so-line-row);
+  background: var(--so-surface);
+}
+
+.so-nav a {
+  display: block;
+  font-size: 14px;
+  padding: 8px 12px;
+  border-radius: var(--so-radius-sm);
+  color: var(--so-fg);
+  text-decoration: none;
+}
+
+.so-nav a:hover, .so-nav a.on {
+  color: var(--so-accent);
+  background: var(--so-accent-soft);
+}
+
+.so-nav a.on {
+  font-weight: 600;
+}
+
+.so-card .so-card:not([data-so-keep]) {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--so-line-row);
+  border-radius: 0;
+  padding: var(--so-space-md) 0 0;
+}
+
+.so-card .so-table {
+  border: 0;
+}
+</style><style>*,*::before,*::after{box-sizing:border-box}
+body{background:var(--so-bg);color:var(--so-fg);overflow-wrap:anywhere}
+.page{max-width:880px;margin:0 auto;padding:calc(var(--so-space-3xl) * 2) var(--so-space-lg) var(--so-space-3xl)}
+.paper{background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-md);padding:var(--so-space-3xl) calc(var(--so-space-3xl) * 2)}
+.head{display:flex;flex-wrap:wrap;gap:var(--so-space-xl);justify-content:space-between;align-items:flex-start;padding-bottom:var(--so-space-2xl)}
+.head-text{flex:1 1 320px;min-width:0}
+.skillname{margin:0;color:var(--so-sub);font-size:var(--so-text-caption)}
+.head h1{font-size:var(--so-text-h1);margin:var(--so-space-sm) 0}
+.purpose{margin:0}
+.marks{display:flex;gap:var(--so-space-sm)}
+.mark{position:relative}
+.mark>button{display:flex;flex-direction:column;align-items:center;gap:var(--so-space-xs);min-width:44px;min-height:44px;padding:var(--so-space-xs);border:0;border-radius:var(--so-radius-sm);background:transparent;color:var(--so-accent);font:inherit;font-size:var(--so-text-caption);font-weight:var(--so-weight-h2);cursor:pointer}
+.mark>button:focus-visible{outline:2px solid var(--so-accent);outline-offset:2px}
+.mark.off>button{color:var(--so-sub)}
+.mark svg{width:66px;height:66px;fill:none;stroke:currentColor;stroke-width:1.5}
+.mark.off svg{stroke:var(--so-line)}
+.mark svg text{fill:currentColor;stroke:none;font-family:var(--so-mono);font-size:9px;font-weight:var(--so-weight-h2);letter-spacing:1px}
+.mark.off svg text{fill:var(--so-sub)}
+.pop{position:absolute;top:100%;left:0;z-index:5;width:300px;max-width:calc(100vw - 2 * var(--so-space-lg));padding:var(--so-space-md) var(--so-space-lg);background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-md);text-align:left}
+.pop[hidden]{display:none}
+.pop h2{margin:0 0 var(--so-space-sm);font-size:var(--so-text-h3)}
+.pop p{margin:0 0 var(--so-space-sm);font-size:var(--so-text-caption)}
+.pop ul{margin:0;padding-left:var(--so-space-xl);color:var(--so-sub);font-size:var(--so-text-caption)}
+.chapter{border-top:1px solid var(--so-line-row);padding:var(--so-space-xl) 0}
+.chapter:last-child{padding-bottom:0}
+.chapter h2{font-size:var(--so-text-h2);margin:0 0 var(--so-space-md)}
+.chapter h3{font-size:var(--so-text-h3);margin:var(--so-space-lg) 0 var(--so-space-sm)}
+.chapter p{margin:var(--so-space-sm) 0}
+.note{color:var(--so-sub);font-size:var(--so-text-caption)}
+.ask{white-space:pre-wrap;margin:var(--so-space-sm) 0;padding:var(--so-space-md) var(--so-space-lg);background:var(--so-th);border-radius:var(--so-radius-sm)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:var(--so-space-md)}
+.cards .so-card{display:flex;flex-direction:column;align-items:flex-start;gap:var(--so-space-sm);min-width:0}
+.cards .so-card p{margin:0}
+.so-tag.kind{color:var(--so-accent);background:var(--so-accent-soft)}
+.fname{font-family:var(--so-mono);font-size:var(--so-text-code)}
+.tbl{width:100%}
+.tbl.so-table td,.tbl.so-table th{vertical-align:top}
+.tbl code,.tree code{font-family:var(--so-mono);font-size:var(--so-text-code)}
+.tree{background:var(--so-th);border-radius:var(--so-radius-sm);padding:var(--so-space-md) var(--so-space-lg);font-size:var(--so-text-caption)}
+.tree ul{list-style:none;margin:0;padding:0}
+.tree li{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,2fr) minmax(0,5fr);gap:var(--so-space-sm);padding:var(--so-space-2xs) 0}
+.phase{display:grid;grid-template-columns:minmax(0,14em) minmax(0,1fr);gap:var(--so-space-lg);border-top:1px solid var(--so-line-row);padding:var(--so-space-md) 0}
+.phase h3{margin:0}
+.chapter .phase h3{margin:0}
+.phase ol{list-style:none;margin:0;padding:0}
+.phase li{display:grid;grid-template-columns:3.5em minmax(0,1fr) auto;gap:var(--so-space-sm)}
+.num{color:var(--so-sub)}
+.confirm{color:var(--so-warn);font-weight:var(--so-weight-h2);font-size:var(--so-text-caption)}
+#modal{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:var(--so-space-lg);background:rgba(0,0,0,.45)}
+#modal[hidden]{display:none}
+#modal .box{display:flex;flex-direction:column;width:min(1100px,100%);height:min(88vh,900px);overflow:hidden;background:var(--so-surface);border-radius:var(--so-radius-md)}
+.mhead{display:flex;justify-content:space-between;align-items:center;gap:var(--so-space-md);padding:var(--so-space-sm) var(--so-space-md);border-bottom:1px solid var(--so-line-row)}
+#mb{flex:1;overflow:auto;min-height:0}
+#mb .sv-toggle button{min-height:44px}
+/* HTML の見本は、窓の見出しの下の残りの高さをすべて枠に使う。 */
+#mb{display:flex;flex-direction:column}
+#mb>.sv-root{flex:1 0 auto;display:flex;flex-direction:column}
+#mb .sv-frame{flex:1 1 0;height:auto;min-height:0}
+#mb>.sv-k-html{flex:1 1 0;min-height:0;border:0;border-radius:0}
+@media (max-width:640px){
+.page{padding-left:var(--so-space-sm);padding-right:var(--so-space-sm)}
+.paper{padding:var(--so-space-xl) var(--so-space-lg)}
+.phase{grid-template-columns:minmax(0,1fr);gap:var(--so-space-sm)}
+.tree li{grid-template-columns:minmax(0,1fr) auto}
+.tree li span:last-child{grid-column:1/-1;color:var(--so-sub)}
+.marks{position:relative}
+.mark{position:static}
+.tbl td:first-child,.tbl th:first-child{width:34%}
+}
+@media (min-width:641px){
+.mark:nth-child(n+2) .pop{left:auto;right:0}
+}
+@media (min-width:641px){
+.scripts td:first-child{white-space:nowrap}
+.scripts th:last-child{white-space:nowrap}
+}
+</style><style>:root {
   --sv-bg: #F3F4F6;
   --sv-surface: #FFFFFF;
   --sv-bar: #F9FAFB;
@@ -89,56 +434,56 @@
 .sv-bubble h2 { border-bottom-color: var(--sv-bubble-line); }
 .sv-bubble hr { border-top-color: var(--sv-bubble-line); }
 .sv-frame { display: block; width: 100%; height: 520px; border: 0; background: #FFFFFF; }
-</style></head><body>
-<nav id="toc"><h1>スキル作成の規約の改訂</h1><p><code>revising-skill-writing-rule</code></p><button type="button" data-k="s0" class="on">skill構成のマインドマップ</button><button type="button" data-k="s1">skill出力の見本</button><button type="button" data-k="s2">skillスクリプトの一覧</button><button type="button" data-k="s3">skillを使う前に</button></nav>
-<main>
-<section id="s0" class="sec on"><h2>skill構成のマインドマップ</h2>
-<div id="bar"><button type="button" id="ex">すべて広げる</button><button type="button" id="co">最初に戻す</button><span>枠をクリックで広げる。ドラッグで動かす。</span></div><div id="wrap"><div id="map"></div></div>
+</style><script>/* 明るい表示と暗い表示の切り替えのボタン。skill-output.css の写しと一緒に、出力の HTML の <head> の中に写す。手で直さない */
+(() => {
+  const root = document.documentElement;
+  try { const saved = localStorage.getItem('so-theme'); if (saved === 'light' || saved === 'dark') root.dataset.theme = saved; } catch {}
+  const mq = matchMedia('(prefers-color-scheme: dark)');
+  const now = () => root.dataset.theme || (mq.matches ? 'dark' : 'light');
+  const add = () => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'so-btn so-theme-toggle';
+    btn.setAttribute('aria-label', '明るい表示と暗い表示を切り替える');
+    const show = () => { btn.textContent = now() === 'dark' ? '☀' : '☾'; };
+    btn.addEventListener('click', () => {
+      root.dataset.theme = now() === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('so-theme', root.dataset.theme); } catch {}
+      show();
+    });
+    mq.addEventListener('change', show);
+    show();
+    document.body.appendChild(btn);
+  };
+  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+})();
+</script></head><body>
+<main class="page"><div class="paper">
+<header class="head"><div class="head-text"><p class="skillname">skill名: <span class="so-code">revising-skill-writing-rule</span></p><h1>スキル作成の規約の改訂</h1><p class="purpose">スキル作成の規約の一式に決まりを追加する、直す、消す依頼を、置き場ごとに仕分けて既にある決まりと突き合わせてから、規約集 rule-writing-rule の規則「規約集を足す、直す、消す、分ける、まとめるときに守ること」のとおりの手順で書き換え、書き換え後の規約の一式と、書き換え後のスキルのファイルを残す。</p></div><div class="marks"><div class="mark off"><button type="button" aria-expanded="false" aria-controls="pop0"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up0" d="M14 50a36 36 0 0 1 72 0" stroke="none"/><path id="dn0" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up0" startOffset="50%">SAFETY</textPath></text><path d="M38 49l8 8 16-17" stroke-width="4"/></svg><span>安全性</span></button><div class="pop" id="pop0" role="region" aria-label="安全性の認定" hidden><h2>安全性の認定</h2><p>まだ確かめていません。</p></div></div><div class="mark off"><button type="button" aria-expanded="false" aria-controls="pop1"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up1" d="M14 50a36 36 0 0 1 72 0" stroke="none"/><path id="dn1" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up1" startOffset="50%">QUALITY</textPath></text><path d="M50 36l4 9 10 1-8 7 2 10-8-5-8 5 2-10-8-7 10-1z" stroke-width="2.5"/></svg><span>品質</span></button><div class="pop" id="pop1" role="region" aria-label="品質の認定" hidden><h2>品質の認定</h2><p>まだ確かめていません。</p></div></div><div class="mark off"><button type="button" aria-expanded="false" aria-controls="pop2"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up2" d="M14 50a36 36 0 0 1 72 0" stroke="none"/><path id="dn2" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up2" startOffset="50%">TESTED</textPath></text><path d="M43 38v24l20-12z" stroke-width="3"/></svg><span>動作確認</span></button><div class="pop" id="pop2" role="region" aria-label="動作確認の認定" hidden><h2>動作確認の認定</h2><p>まだ確かめていません。</p></div></div></div></header>
+<section class="chapter"><h2>1. 依頼の例</h2>
+<div class="ask">規約集 skill-writing-rule の規則「SKILL.md の語と行の繰り返し」の観点を「SKILL.md の語と行の重なり」に直して。規約の一式のフォルダは .claude/rules/skill-writing、スキルのフォルダは .claude/skills、設計書のパスは docs/design/rules/スキル作成の規約の設計書.md です。</div><div class="ask">規約集 skill-writing-rule の規則「SKILL.md の語と行の繰り返し」を消して。規約の一式のフォルダは .claude/rules/skill-writing、スキルのフォルダは .claude/skills、設計書のパスは docs/design/rules/スキル作成の規約の設計書.md です。</div>
 </section>
-<section id="s1" class="sec"><h2>skill出力の見本</h2>
-<p class="lead">このスキルが書く最終出力の見本は 9 個ある(Markdown 9)。テストの架空の入力で、このスキルのスクリプトを流して作った。カードを押すと、その見本を開く。</p>
-<div class="grid"><button type="button" class="smp" data-i="0"><span class="kind">Markdown</span><code>rules/rule-writing/rule-writing-rule.md</code><span class="meta">7 行</span></button><button type="button" class="smp" data-i="1"><span class="kind">Markdown</span><code>スキル/summarizing-logs/SKILL.md</code><span class="meta">10 行</span></button><button type="button" class="smp" data-i="2"><span class="kind">Markdown</span><code>スキル/summarizing-logs/references/全スキル共通の決まり.md</code><span class="meta">11 行</span></button><button type="button" class="smp" data-i="3"><span class="kind">Markdown</span><code>規約の一式/skill-template/skill-template.md</code><span class="meta">35 行</span></button><button type="button" class="smp" data-i="4"><span class="kind">Markdown</span><code>規約の一式/skill-template-completed-example/skill-completed-example.md</code><span class="meta">11 行</span></button><button type="button" class="smp" data-i="5"><span class="kind">Markdown</span><code>規約の一式/skill-template-rule/skill-template-rule.md</code><span class="meta">27 行</span></button><button type="button" class="smp" data-i="6"><span class="kind">Markdown</span><code>規約の一式/skill-writing-rule/skill-writing-rule.md</code><span class="meta">41 行</span></button><button type="button" class="smp" data-i="7"><span class="kind">Markdown</span><code>設計書/スキル作成の規約の設計書.md</code><span class="meta">12 行</span></button><button type="button" class="smp" data-i="8"><span class="kind">Markdown</span><code>設計書/消した規則の記録.md</code><span class="meta">16 行</span></button></div>
-<div id="modal" hidden><div class="box" role="dialog" aria-modal="true"><div class="mhead"><code id="mt"></code><button type="button" id="mx">閉じる</button></div><div id="mb"></div></div></div>
-<script type="application/json" id="smpdata">[{"rel":"rules/rule-writing/rule-writing-rule.md","html":false,"kind":"md","text":"# 規約集の書き方\n\n## 規約1:規約集を直すとき\n\n### 規則1-1:規約集を足す、直す、消す、分ける、まとめるときに守ること\n- 判定の仕方: AI の推論\n- 規則を追加するときと消すときは、同じ規約の規則の番号を 1 から空きなく振り直す。\n"},{"rel":"スキル/summarizing-logs/SKILL.md","html":false,"kind":"md","text":"---\nname: summarizing-logs\ndescription: ログファイルを読み、エラーと警告の要約をチャットに表示する。発動する場面は、ログファイル 1 本を調べるとき。\n---\n\n# ログの要約\n\n## 全体像\n\n- 目的: ログファイルのエラーと警告をまとめる。この文は、規約集 skill-writing-rule の規則「SKILL.md の使わない語」の語を持たない。\n"},{"rel":"スキル/summarizing-logs/references/全スキル共通の決まり.md","html":false,"kind":"md","text":"# 全スキル共通の決まり\n\n## 1. ツールの呼び方\n\n| 呼び方 | ないときの動作 |\n|---|---|\n| ファイルを読むツール | 中止する |\n\n## 2. ユーザーからの質問\n\n実行の途中のどの時点でも、ユーザーからの質問に回答する。\n"},{"rel":"規約の一式/skill-template/skill-template.md","html":false,"kind":"md","text":"# スキルの雛形(phase と step)\n\n## 適用する場面\n\nこの雛形は、phase と step で手順を書く形のスキルの作り方を決める文書です。\n\n## 決まった値の一覧\n\n| 項目 | 値 |\n|---|---|\n| 出力の種類 | ファイル、フォルダ、チャットへの表示 |\n\n## 全スキル共通の決まり\n\nスキルを書く人は、各スキルの `references/全スキル共通の決まり.md` に、次の全文をそのまま写す。\n\n````markdown\n# 全スキル共通の決まり\n\n## 1. ツールの呼び方\n\n| 呼び方 | ないときの動作 |\n|---|---|\n| ファイルを読むツール | 中止する |\n\n## 2. ユーザーからの質問\n\n実行の途中のどの時点でも、ユーザーからの質問に回答する。\n````\n\n## 雛形の本文\n\n````markdown\n# \u003c日本語名>\n````\n"},{"rel":"規約の一式/skill-template-completed-example/skill-completed-example.md","html":false,"kind":"md","text":"# スキルの雛形(phase と step)の完成例\n\n## 適用する場面\n\n雛形の形で `SKILL.md` を書くときの手本。\n\n## 完成例\n\n````markdown\n# ログの要約\n````\n"},{"rel":"規約の一式/skill-template-rule/skill-template-rule.md","html":false,"kind":"md","text":"# スキルの雛形\n\n## はじめに\n\n### この規約集について\n\nこの規約集は、雛形で作るスキルが守る規則を決める規約集です。\n\n## 規約1:この規約集で使う語の定義\n\nこの規約集を読むとき、書くとき。\n\n### 規則1-1:語は、次の定義の意味で使う\n- 判定の仕方: 機械的\n- この規約集は、次の表の語を、表の意味で使う。\n\n| 用語 | 意味 |\n|---|---|\n| phase | step のひとまとまり |\n\n## 規約2:phase\n\nphase に番号を付けるとき。\n\n### 規則2-1:phase と step の番号\n- 判定の仕方: 機械的\n- phase は、1 から空きなく並ぶ整数とする。規約集 skill-writing-rule の規則「SKILL.md の使わない語」も守る。\n"},{"rel":"規約の一式/skill-writing-rule/skill-writing-rule.md","html":false,"kind":"md","text":"# スキルの書き方\n\n## はじめに\n\n### この規約集について\n\nこの規約集は、スキルの書き方を決める規約集です。規約は、語の定義、SKILL.md の中身の順に並びます。\n\n### この規約集が満たすこと\n\n- 規則は、成果物を見れば合否が決まる文で書き、判定の仕方を持つ。\n- 同じことは、1 か所に 1 回だけ書く。\n\n## 規約1:この規約集で使う語の定義\n\nこの規約集を読むとき、書くとき。\n\n### 規則1-1:語は、次の定義の意味で使う\n- 判定の仕方: 機械的\n- この規約集は、次の表の語を、表の意味で使う。\n\n| 用語 | 意味 |\n|---|---|\n| スキル | 1 つの依頼を受け取り、最終出力を返す指示の全体 |\n| 最終出力 | スキルが終わったときに残る成果物 |\n\n## 規約2:SKILL.md が持つ中身\n\nSKILL.md に書く中身を決めるとき。\n\n### 規則2-1:SKILL.md の目的の行\n- 判定の仕方: 機械的\n- `SKILL.md` は、「目的:」で始まる行を持つ。\n\n### 規則2-2:SKILL.md の使わない語\n- 判定の仕方: 機械的\n- `SKILL.md` は、語「いろいろ」「様々」を持たない。\n\n### 規則2-3:SKILL.md の使い方の例\n- 判定の仕方: AI の推論\n- `SKILL.md` の使い方の例は、規則「SKILL.md の使わない語」の語を持たない、発動する依頼の文とする。\n"},{"rel":"設計書/スキル作成の規約の設計書.md","html":false,"kind":"md","text":"# スキル作成の規約の設計書\n\n## 目的\n\nスキル作成の規約の一式の決定を残す。\n\n## 決定の記録\n\n| 日付 | 決定したこと | 状態 |\n|---|---|---|\n| 2026-12-01 | 規約集 skill-writing-rule を作った。 | 決定 |\n| 2026-12-09 | 規約集 skill-writing-rule の規則「SKILL.md の語と行の繰り返し」の観点を「SKILL.md の使わない語」に直した。観点が規則の中身を言い表していないため | 決定 |\n"},{"rel":"設計書/消した規則の記録.md","html":false,"kind":"md","text":"# 消した規則の記録\n\n## 1 件の書き方\n\n1 件は、「### \u003c消した日> \u003c規約か雛形のファイル名> 規則「\u003c観点>」」の見出しと、消した規則の原文、理由、根拠にした事実、置き換え先、決めた人の項目を持つ。\n\n## 記録\n\n### 2026-12-01 skill-writing-rule 規則「SKILL.md の行の数」\n\n- 消した規則の原文:\n  > ### 規則2-9:SKILL.md の行の数\n- 理由: 上限に根拠がなかった。\n- 根拠にした事実: 実測の記録がない。\n- 置き換え先: なし。\n- 決めた人: AI の提案をユーザーが承認した。\n"}]</script>
+<section class="chapter"><h2>2. 出力の例</h2>
+<div class="cards"><div class="so-card" data-so-keep><span class="so-tag kind">ファイル</span><span class="fname">rules/rule-writing/rule-writing-rule.md</span><button type="button" class="so-btn" data-sample="0">見本を見る</button></div><div class="so-card" data-so-keep><span class="so-tag kind">ファイル</span><span class="fname">スキル/summarizing-logs/SKILL.md</span><button type="button" class="so-btn" data-sample="1">見本を見る</button></div><div class="so-card" data-so-keep><span class="so-tag kind">ファイル</span><span class="fname">スキル/summarizing-logs/references/全スキル共通の決まり.md</span><button type="button" class="so-btn" data-sample="2">見本を見る</button></div><div class="so-card" data-so-keep><span class="so-tag kind">ファイル</span><span class="fname">規約の一式/skill-template/skill-template.md</span><button type="button" class="so-btn" data-sample="3">見本を見る</button></div><div class="so-card" data-so-keep><span class="so-tag kind">ファイル</span><span class="fname">規約の一式/skill-template-completed-example/skill-completed-example.md</span><button type="button" class="so-btn" data-sample="4">見本を見る</button></div><div class="so-card" data-so-keep><span class="so-tag kind">ファイル</span><span class="fname">規約の一式/skill-template-rule/skill-template-rule.md</span><button type="button" class="so-btn" data-sample="5">見本を見る</button></div><div class="so-card" data-so-keep><span class="so-tag kind">ファイル</span><span class="fname">規約の一式/skill-writing-rule/skill-writing-rule.md</span><button type="button" class="so-btn" data-sample="6">見本を見る</button></div><div class="so-card" data-so-keep><span class="so-tag kind">ファイル</span><span class="fname">設計書/スキル作成の規約の設計書.md</span><button type="button" class="so-btn" data-sample="7">見本を見る</button></div><div class="so-card" data-so-keep><span class="so-tag kind">ファイル</span><span class="fname">設計書/消した規則の記録.md</span><p>消した規則の記録</p><button type="button" class="so-btn" data-sample="8">見本を見る</button></div></div>
 </section>
-<section id="s2" class="sec"><h2>skillスクリプトの一覧</h2>
-<div class="card"><h3><code>scripts/apply-change.mjs</code></h3><dl><dt>何をするか</dt><dd>変更の位置と書き直し後の規則の文と参照の一覧から、規約の一式の書き換え後の全文(参照の置き換え、規則の挿入か置き換えか削除、新しい規約か節、規則の番号の振り直し、新しい語の行)と、書き戻すスキルのファイルの全文(参照の置き換えと、雛形の章「全スキル共通の決まり」を変えたときの全スキル共通の決まりの写し)と、決定の記録の表に 1 行を追加した設計書の全文と、消すときは 1 件を追加した消した規則の記録の全文を作り、今の中身と比べて違うファイルだけを、書く中身として一時フォルダの中に作り、書く先の一覧を出す(最終出力の置き場には書かない。書くのは実行者がファイルを書くツールで行う)。--承認 がないときは、書く中身を作らずに上書きするパスを出す</dd><dt>使う step</dt><dd>4-1</dd><dt>読むもの</dt><dd>&lt;一時フォルダのパス&gt;/入力の一覧.json、変更の位置.json、書き直し後の規則の文.json、参照の一覧.json(ないときは「なし」とする)、規約の一式の 4 ファイル、参照のあるファイル、スキルの一式の全スキル共通の決まり.md、&lt;設計書のパス&gt;、消すときは &lt;設計書のパスのフォルダ&gt;/消した規則の記録.md</dd><dt>書くもの</dt><dd>&lt;一時フォルダのパス&gt;/書く中身/&lt;3 桁の番号&gt;/&lt;書く先のファイルの名前&gt;(書く先ごとの全文)、&lt;一時フォルダのパス&gt;/書き換えの結果.json({&quot;書く一覧&quot;: {&quot;書く先&quot;: 絶対パス, &quot;中身&quot;: 絶対パス}, &quot;変更なし&quot;: [パス]})と、標準出力に書く一覧の JSON。--承認 がないときは、標準出力に上書きするパスを 1 行に 1 つ。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行</dd></dl></div>
-<div class="card"><h3><code>scripts/check-final-outputs.mjs</code></h3><dl><dt>何をするか</dt><dd>SKILL.md の最終出力の表の、出力の種類が「ファイル」と「フォルダ」の行を、作業フォルダの中身と比べる。</dd><dt>使う step</dt><dd>5-1</dd><dt>読むもの</dt><dd>&lt;SKILL.md のパス&gt;、&lt;作業フォルダ&gt; の下の、見分け方のパスのフォルダの中身</dd><dt>書くもの</dt><dd>なし(合わない行を標準エラーに出す)</dd></dl></div>
-<div class="card"><h3><code>scripts/check-result.mjs</code></h3><dl><dt>何をするか</dt><dd>AI が決める step(3-2、3-3、3-4、3-6)が一時フォルダに書いた結果を、リファレンスの「結果の JSON の形」の章の形で確かめ、位置の行の番号と引用が置き場のファイルの行と一致するかを確かめる。step 3-2 で依頼が規約の一式を書き換える形でないときは、中止の理由を出す</dd><dt>使う step</dt><dd>3-2(3-2)、3-3(3-3)、3-4(3-4)、3-6(3-6)</dd><dt>読むもの</dt><dd>&lt;結果のファイルのパス&gt;、同じフォルダの入力の一覧.json(3-3、3-4、3-6)と変更の位置.json(3-4、3-6)、位置が指す規約の一式のファイル(3-3、3-4、3-6)</dd><dt>書くもの</dt><dd>なし(合わないときと中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)</dd></dl></div>
-<div class="card"><h3><code>scripts/check-written.mjs</code></h3><dl><dt>何をするか</dt><dd>実行者がファイルを書くツールで書いた最終出力のファイル(書き換えの結果.json の書く一覧の書く先)が、apply-change.mjs が一時フォルダの中に作った書く中身と 1 バイトも違わないかを確かめる</dd><dt>使う step</dt><dd>4-3</dd><dt>読むもの</dt><dd>&lt;一時フォルダのパス&gt;/書き換えの結果.json、書く一覧の書く先と中身のファイル</dd><dt>書くもの</dt><dd>なし(違うときと中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)</dd></dl></div>
-<div class="card"><h3><code>scripts/find-references.mjs</code></h3><dl><dt>何をするか</dt><dd>変更の位置から観点の対応表を作り、規約の一式の 4 ファイルとスキルの一式のファイルから、対応表の前の観点の「規則「&lt;前の観点&gt;」」を含むファイルと、消すときは「規則「&lt;消す規則の観点&gt;」」を含む行を集めて、参照の一覧に書く。対応表がなく、消すでもないときは、どちらも「なし」を書く</dd><dt>使う step</dt><dd>3-5</dd><dt>読むもの</dt><dd>&lt;一時フォルダのパス&gt;/入力の一覧.json、&lt;一時フォルダのパス&gt;/変更の位置.json、規約の一式の 4 ファイル、スキルの一式のファイル</dd><dt>書くもの</dt><dd>&lt;一時フォルダのパス&gt;/参照の一覧.json({&quot;観点の対応表&quot;: [{&quot;前&quot;, &quot;後&quot;}] か &quot;なし&quot;, &quot;参照のあるファイルの一覧&quot;: [パス] か &quot;なし&quot;, &quot;消す規則への参照の一覧&quot;: [{&quot;パス&quot;, &quot;行の番号&quot;, &quot;行&quot;}] か &quot;なし&quot;})。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行</dd></dl></div>
-<div class="card"><h3><code>scripts/find-rule-set.mjs</code></h3><dl><dt>何をするか</dt><dd>実行のフォルダ(このスクリプトを実行した今のフォルダ)を求め、規約の一式のフォルダの下の全階層から規約の一式の 4 ファイルを名前で探し、実行のフォルダの rules/rule-writing/rule-writing-rule.md があるかを確かめ、スキルのフォルダの直下のスキルごとに SKILL.md と references/ の下のファイルの一覧を作って、入力の一覧に書く</dd><dt>使う step</dt><dd>2-4</dd><dt>読むもの</dt><dd>&lt;規約の一式のフォルダ&gt; の下の全階層のファイルの名前、&lt;実行のフォルダ&gt;/rules/rule-writing/rule-writing-rule.md の有無、&lt;スキルのフォルダ&gt; の直下のフォルダの SKILL.md と references/ の下のファイルの名前</dd><dt>書くもの</dt><dd>&lt;一時フォルダのパス&gt;/入力の一覧.json({&quot;実行のフォルダ&quot;, &quot;規約の一式のパス&quot;: {&quot;規約集&quot;, &quot;雛形の規約集&quot;, &quot;雛形&quot;, &quot;完成例&quot;}, &quot;規約集 rule-writing-rule のパス&quot;, &quot;スキルの一式のファイルの一覧&quot;: [{&quot;スキルのフォルダ&quot;, &quot;ファイル&quot;: [パス]}]})。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行</dd></dl></div>
-<div class="card"><h3><code>scripts/lib-change.mjs</code></h3><dl><dt>何をするか</dt><dd>規約の一式の 1 ファイルの全文に、変更の位置と規則の文の変更(追加する、直す、消す、新しい規約か節、並べ方の文の直し、新しい語の行)を当て、規則の番号を振り直し、規則への参照を置き換え、雛形の章「全スキル共通の決まり」のコードブロックの中身を取り出す部品。find-references.mjs、check-result.mjs、show-plan.mjs、apply-change.mjs が import して使う</dd><dt>使う step</dt><dd>なし(ほかのスクリプトが読む)</dd><dt>読むもの</dt><dd>なし(呼ぶ元が渡した全文と JSON の値だけを使う)</dd><dt>書くもの</dt><dd>なし</dd></dl></div>
-<div class="card"><h3><code>scripts/make-sample.mjs</code></h3><dl><dt>何をするか</dt><dd>テストの架空の入力(scripts/tests/見本/ の架空の規約の一式、スキル summarizing-logs、設計書と、規則「SKILL.md の語と行の繰り返し」の観点を直す結果の JSON)で find-rule-set.mjs、find-references.mjs、apply-change.mjs を流し、apply-change.mjs が作った書く中身を書く先に写して、最終出力の見本(書き換え後の規約の一式、書き換え後のスキルのファイル、設計書の決定の記録)を見本のフォルダに書く。guide.html の章「skill出力の見本」に使う</dd><dt>使う step</dt><dd>なし(見本を作るコマンド)</dd><dt>読むもの</dt><dd>scripts/tests/見本/入力/ の下のファイル、scripts/tests/見本/結果/ の 3 つの JSON</dd><dt>書くもの</dt><dd>&lt;見本のフォルダ&gt;/ の下に、入力の写しを書き換えた規約の一式、スキル、設計書。環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/next.mjs</code></h3><dl><dt>何をするか</dt><dd>手順の進め方のスクリプトとして、assets/手順の進め方/流れ.md の step(スクリプトを実行して終了コードで次へ進むだけの step)を、渡された番号の step から順に実行し、SKILL.md にある step か中止で止まって、次の step の番号と、変わった値と、実行したコマンドと、チャットに出す行を JSON で出す</dd><dt>使う step</dt><dd>SKILL.md にない番号の step のすべて</dd><dt>読むもの</dt><dd>&lt;一時フォルダのパス&gt;/手順の進め方の値.json、各 step のスクリプトの出力</dd><dt>書くもの</dt><dd>&lt;一時フォルダのパス&gt;/手順の進め方の値.json、各 step のスクリプトが書くもの。標準出力に JSON({&quot;次の step&quot;, &quot;値&quot;, &quot;実行したコマンド&quot;, &quot;表示&quot;})。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行</dd></dl></div>
-<div class="card"><h3><code>scripts/show-plan.mjs</code></h3><dl><dt>何をするか</dt><dd>仕分けの結果、変更の位置、書き直し後の規則の文、参照の一覧と、置き場のファイルの今の文から、step 3-8 の質問の前に出す変更の案の文面を組み、標準出力に出す(文面の行の決まりは assets/手順の進め方/変更の案の表示.md)</dd><dt>使う step</dt><dd>3-7</dd><dt>読むもの</dt><dd>&lt;一時フォルダのパス&gt;/入力の一覧.json、仕分けの結果.json、変更の位置.json、書き直し後の規則の文.json、参照の一覧.json、置き場のファイル</dd><dt>書くもの</dt><dd>標準出力に変更の案の文面。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/apply-change.test.mjs</code></h3><dl><dt>何をするか</dt><dd>apply-change.mjs が、--承認 がないときに書く中身を作らずに 4 と上書きするパスを出し、--承認 で最終出力の置き場に書かずに、規約の一式、参照のあるスキルのファイル、設計書の順の書く一覧と書く中身を一時フォルダの中に作り、書く中身が、観点を直した規則と参照、消すときの番号の振り直しと消した規則の記録の 1 件、雛形の章「全スキル共通の決まり」を変えたときのスキルの写し、語の定義の表に追加した新しい語を持ち、設計書に「決定の記録」の表がないときに書く中身を作らずに 1 と中止の 2 行で終わるかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の apply-change.mjs、find-rule-set.mjs、find-references.mjs、見本/入力/ と見本/結果/ の下のファイル</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/check-final-outputs.test.mjs</code></h3><dl><dt>何をするか</dt><dd>check-final-outputs.mjs の終了コードが、合う場合に 0、合わない場合に 1、引数の誤りで 2 になるかを確かめる。</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>なし</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/check-result.test.mjs</code></h3><dl><dt>何をするか</dt><dd>check-result.mjs が、見本の結果の JSON で 0 で終わり、形に合わないときと「決まらない」を持つときに 1、依頼が規約の一式を書き換える形でないときに 3 と中止の 2 行、位置の引用が置き場のファイルの行と違うときに 1、引数の誤りで 2 で終わるかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の check-result.mjs と find-rule-set.mjs、見本/入力/ と見本/結果/ の下のファイル</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/check-written.test.mjs</code></h3><dl><dt>何をするか</dt><dd>check-written.mjs が、書く先がすべて書く中身と同じときに 0 で、1 バイトでも違うか書く先がないときに 1 と中止の 2 行で、引数がないときに 2 で終わるかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の check-written.mjs</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/find-references.test.mjs</code></h3><dl><dt>何をするか</dt><dd>find-references.mjs が、観点を直すときに前の観点の参照を持つファイルを集め、消すときに消す規則への参照の行を集め、どちらでもないときに「なし」を書き、読めないファイルで 1 と中止の 2 行で終わるかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の find-references.mjs と find-rule-set.mjs、見本/入力/ と見本/結果/ の下のファイル</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/find-rule-set.test.mjs</code></h3><dl><dt>何をするか</dt><dd>find-rule-set.mjs が、見本の入力で入力の一覧を書いて 0 で終わり、4 ファイルのどれかがないか 2 件以上あるとき、rule-writing-rule.md がないとき、スキルが 0 件のときに 1 と中止の 2 行で終わり、引数が足りないときに 2 で終わるかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の find-rule-set.mjs、見本/入力/ の下のファイル</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/lib-change.test.mjs</code></h3><dl><dt>何をするか</dt><dd>lib-change.mjs の、規則を追加する、直す、消す編集、新しい規約と並べ方の文の直し、新しい語の行、番号の振り直し、参照の置き換え、観点の対応表、全スキル共通の決まりのコードブロックの取り出し、今の文が、決めた形の全文と値になるかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の lib-change.mjs</dd><dt>書くもの</dt><dd>なし</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/make-sample.test.mjs</code></h3><dl><dt>何をするか</dt><dd>make-sample.mjs が、見本のフォルダに書き換え後の規約の一式とスキルのファイルと設計書を書いて 0 で終わり、2 回流して同じ中身になり、引数がないときに 2 で終わるかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の make-sample.mjs と、それが流すスクリプト、見本/ の下のファイル</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/next.test.mjs</code></h3><dl><dt>何をするか</dt><dd>next.mjs の step の定義が流れ.md の step とそろい、行き先が流れ.md か SKILL.md の step を指すことと、偽のスクリプトを持つ一時のスキルのフォルダで、終了コードで行き先を分けて SKILL.md の step で止まること、値と表示を出すこと、承認の値で --承認 を付けること、4-1 で書く一覧を出すこと、4-3 で書いた中身を確かめること、中止の 2 行を写すこと、呼び出しの誤りと足りない値で終了コード 2 になることを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の next.mjs、2 つ上の SKILL.md と assets/手順の進め方/流れ.md</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
-<div class="card"><h3><code>scripts/tests/show-plan.test.mjs</code></h3><dl><dt>何をするか</dt><dd>show-plan.mjs が、見本の結果の JSON で、見出し「変更の案」と 8 つの行と前の文と後の文と最後の 1 行を出し、依頼を変える案と消す規則への参照があるときに添える行を出し、材料を読めないときに 1、引数の誤りで 2 で終わるかを確かめる</dd><dt>使う step</dt><dd>なし(テスト)</dd><dt>読むもの</dt><dd>1 つ上の show-plan.mjs、find-rule-set.mjs、find-references.mjs、見本/入力/ と見本/結果/ の下のファイル</dd><dt>書くもの</dt><dd>環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)</dd></dl></div>
+<section class="chapter"><h2>3. 事前に必要なもの</h2>
+<table class="so-table tbl"><tbody><tr><td>変更の内容</td><td>依頼の文に書く</td></tr><tr><td>規約の一式のフォルダ</td><td>依頼の文に書く</td></tr><tr><td>スキルのフォルダ</td><td>依頼の文に書く</td></tr><tr><td>設計書のパス</td><td>依頼の文に書く</td></tr><tr><td>規約の一式</td><td>先に用意しておく</td></tr><tr><td>スキルの一式</td><td>先に用意しておく</td></tr><tr><td>規約集 rule-writing-rule</td><td>先に用意しておく</td></tr><tr><td>設計書</td><td>先に用意しておく</td></tr></tbody></table>
 </section>
-<section id="s3" class="sec"><h2>skillを使う前に</h2>
-<p class="lead">このスキルの目的: スキル作成の規約の一式に決まりを追加する、直す、消す依頼を、置き場ごとに仕分けて既にある決まりと突き合わせてから、規約集 rule-writing-rule の規則「規約集を足す、直す、消す、分ける、まとめるときに守ること」のとおりの手順で書き換え、書き換え後の規約の一式と、書き換え後のスキルのファイルを残す。<br>この章は、このスキルを初めて動かす前に、使う人がすることを 4 つにまとめる。上から順に確かめれば、動かしている途中で止まらずに済む。</p>
-<h3>1. 入れるもの</h3>
-<p>スキルのコマンドは、次のツールで動く。ないときは、スキルが最初に入れるかを聞いて止まる。</p>
-<div class="scroll"><table class="t"><tr><th>ツール</th><th>区分</th><th>版</th></tr><tr><td>node</td><td>その場面に必ずある</td><td>―</td></tr></table></div>
-<h3>2. 許すもの</h3>
-<p>Claude Code の権限の設定(settings.json の permissions.allow)に、次の 2 行を追加する。追加すると、スキルがコマンドを実行するたびに許可を聞かない。</p><details><summary>追加する 2 行を開く</summary><pre class="copy">"Bash(node -e \"require('fs').rmSync(process.argv[1],{recursive:true,force:true})\":*)",
-"Bash(node \"&lt;SKILL.md があるフォルダ&gt;/scripts/check-final-outputs.mjs\" \"&lt;SKILL.md があるフォルダ&gt;/SKILL.md\":*)"</pre><ul><li>&lt;SKILL.md があるフォルダ&gt; は、このスキルの SKILL.md があるフォルダの絶対パスに置き換える。</li></ul></details>
-<h3>3. スキルが触るファイル</h3>
-<p>動かす前に、スキルが書くファイルと消すファイルを知っておくための表。大事なファイルが入っていれば、先に写しを取る。</p>
-<div class="scroll"><table class="t"><tr><th>扱い</th><th>名前</th><th>場所</th></tr><tr><td>書く</td><td>書き換え後の規約の一式</td><td><code>&lt;規約の一式のフォルダ&gt; の下の規約集、雛形の規約集、雛形、完成例の 4 ファイル</code></td></tr><tr><td>書く</td><td>書き換え後のスキルのファイル</td><td><code>&lt;スキルのフォルダ&gt; の下の、step 4-2 で書き戻したファイル</code></td></tr><tr><td>書く</td><td>設計書の決定の記録</td><td><code>&lt;設計書のパス&gt;</code></td></tr><tr><td>書く</td><td>消した規則の記録</td><td><code>&lt;設計書のパスのフォルダ&gt;/消した規則の記録.md</code></td></tr><tr><td>書いて消す</td><td>一時フォルダ</td><td><code>&lt;OS の一時フォルダ&gt;/revising-skill-writing-rule-&lt;乱数&gt;/</code></td></tr><tr><td>書いて消す</td><td>入力の一覧</td><td><code>&lt;一時フォルダのパス&gt;/入力の一覧.json</code></td></tr><tr><td>書いて消す</td><td>手順の進め方の値</td><td><code>&lt;一時フォルダのパス&gt;/手順の進め方の値.json</code></td></tr><tr><td>書いて消す</td><td>仕分けの結果</td><td><code>&lt;一時フォルダのパス&gt;/仕分けの結果.json</code></td></tr><tr><td>書いて消す</td><td>変更の位置</td><td><code>&lt;一時フォルダのパス&gt;/変更の位置.json</code></td></tr><tr><td>書いて消す</td><td>規則の文の案</td><td><code>&lt;一時フォルダのパス&gt;/規則の文の案.json</code></td></tr><tr><td>書いて消す</td><td>参照の一覧</td><td><code>&lt;一時フォルダのパス&gt;/参照の一覧.json</code></td></tr><tr><td>書いて消す</td><td>書き直し後の規則の文</td><td><code>&lt;一時フォルダのパス&gt;/書き直し後の規則の文.json</code></td></tr><tr><td>書いて消す</td><td>書き換えの結果</td><td><code>&lt;一時フォルダのパス&gt;/書き換えの結果.json</code></td></tr><tr><td>書いて消す</td><td>書く中身</td><td><code>&lt;一時フォルダのパス&gt;/書く中身/</code></td></tr><tr><td>読むだけ</td><td>規約の一式</td><td>依頼で渡す</td></tr><tr><td>読むだけ</td><td>スキルの一式</td><td>依頼で渡す</td></tr><tr><td>読むだけ</td><td>規約集 rule-writing-rule</td><td>依頼で渡す</td></tr><tr><td>読むだけ</td><td>設計書</td><td>依頼で渡す</td></tr></table></div>
-<p>この表にないファイルとフォルダは、スキルは触らない。</p>
-<h3>4. 止まる所</h3>
-<p>スキルが止まって使う人を待つ所は 1 か所ある(中止 0、選択 1、質問 0)。止まったときは、表示された理由を、この一覧で引く。</p><details><summary>止まる所の一覧を開く</summary><div class="scroll"><table class="t"><tr><th>step</th><th>止まり方</th><th>理由</th><th>使う人がすること</th></tr><tr><td>3-8</td><td>選択</td><td>変更の案の承認を得る</td><td>選択肢を 1 つ選ぶ</td></tr></table></div></details>
+<section class="chapter"><h2>4. 実行中に確認されること(最大 2 回)</h2>
+<table class="so-table tbl"><thead><tr><th>確認されること</th></tr></thead><tbody><tr><td>依頼から読み取れなかった開始時の入力をユーザーに聞く</td></tr><tr><td>変更の案の承認を得る</td></tr></tbody></table>
 </section>
-</main>
+<section class="chapter"><h2>5. 読み書きする場所</h2>
+<h3>実行後に残るファイル</h3><table class="so-table tbl"><thead><tr><th>いつ</th><th>名前</th><th>場所</th></tr></thead><tbody><tr><td>毎回</td><td>書き換え後の規約の一式</td><td><code>&lt;規約の一式のフォルダ&gt;</code></td></tr><tr><td>毎回</td><td>書き換え後のスキルのファイル</td><td><code>&lt;スキルのフォルダ&gt;</code></td></tr><tr><td>毎回</td><td>設計書の決定の記録</td><td><code>&lt;設計書のパス&gt;</code></td></tr><tr><td>毎回</td><td>消した規則の記録</td><td><code>&lt;設計書のパスのフォルダ&gt;/消した規則の記録.md</code></td></tr></tbody></table><p class="note">作業用のファイルは、終わる前にスキルが消します。</p>
+</section>
+<section class="chapter"><h2>6. 処理の流れ</h2>
+<p class="note">5 つの段階、19 個の手順で動きます。印のある手順で、使う人の答えを待ちます。</p><div class="phase"><h3>1. 全スキル共通の決まりの読み込み</h3><ol><li><span class="num">1-1</span><span>全スキル共通の決まりを読む</span><span></span></li></ol></div><div class="phase"><h3>2. 入力の確定</h3><ol><li><span class="num">2-1</span><span>依頼を読み取る</span><span></span></li><li><span class="num">2-2</span><span>依頼から読み取れなかった開始時の入力をユーザーに聞く</span><span class="confirm">確認</span></li><li><span class="num">2-3</span><span>一時フォルダを作る</span><span></span></li><li><span class="num">2-4</span><span>規約の一式と規約集 rule-writing-rule とスキルの一式のファイルを探す</span><span></span></li></ol></div><div class="phase"><h3>3. 規約の一式の変更の案の作成</h3><ol><li><span class="num">3-1</span><span>規約の一式を読む</span><span></span></li><li><span class="num">3-2</span><span>依頼を仕分けて既にある決まりと突き合わせる</span><span></span></li><li><span class="num">3-3</span><span>置く位置と番号を決める</span><span></span></li><li><span class="num">3-4</span><span>置き場の形で文を書く</span><span></span></li><li><span class="num">3-5</span><span>参照のある行を検索して一覧にする</span><span></span></li><li><span class="num">3-6</span><span>規則の文の案から要らない対象への言及を除いて書き直す</span><span></span></li><li><span class="num">3-7</span><span>変更の案の文面を作る</span><span></span></li><li><span class="num">3-8</span><span>変更の案の承認を得る</span><span class="confirm">確認</span></li></ol></div><div class="phase"><h3>4. 変更の案の規約の一式とスキルのファイルと設計書への反映</h3><ol><li><span class="num">4-1</span><span>規約の一式とスキルのファイルと設計書の書く中身を作る</span><span></span></li><li><span class="num">4-2</span><span>規約の一式とスキルのファイルと設計書を書く</span><span></span></li><li><span class="num">4-3</span><span>書いたファイルが書く中身と同じかを確かめる</span><span></span></li><li><span class="num">4-4</span><span>全スキルとの照合の案内を表示する</span><span></span></li><li><span class="num">4-5</span><span>中間成果物を消す</span><span></span></li></ol></div><div class="phase"><h3>5. 最終出力の確認とユーザーへの完了の報告</h3><ol><li><span class="num">5-1</span><span>最終出力を確かめて完了を報告する</span><span></span></li></ol></div>
+</section>
+<section class="chapter"><h2>7. スクリプトの一覧</h2>
+<table class="so-table tbl scripts"><thead><tr><th>スクリプト</th><th>役割</th><th>使う手順</th></tr></thead><tbody><tr><td><code>check-final-outputs.mjs</code></td><td>SKILL.md の最終出力の表の、出力の種類が「ファイル」と「フォルダ」の行を、作業フォルダの中身と比べる。</td><td>5-1</td></tr><tr><td><code>find-rule-set.mjs</code></td><td>実行のフォルダ(このスクリプトを実行した今のフォルダ)を求め、規約の一式のフォルダの下の全階層から規約の一式の 4 ファイルを名前で探し、実行のフォルダの rules/rule-writing/rule-writing-rule.md があるかを確かめ、スキルのフォルダの直下のスキルごとに SKILL.md と references/ の下のファイルの一覧を作って、入力の一覧に書く</td><td>2-4</td></tr><tr><td><code>check-result.mjs</code></td><td>AI が決める step(3-2、3-3、3-4、3-6)が一時フォルダに書いた結果を、リファレンスの「結果の JSON の形」の章の形で確かめ、位置の行の番号と引用が置き場のファイルの行と一致するかを確かめる。step 3-2 で依頼が規約の一式を書き換える形でないときは、中止の理由を出す</td><td>3-2、3-3、3-4、3-6</td></tr><tr><td><code>find-references.mjs</code></td><td>変更の位置から観点の対応表を作り、規約の一式の 4 ファイルとスキルの一式のファイルから、対応表の前の観点の「規則「&lt;前の観点&gt;」」を含むファイルと、消すときは「規則「&lt;消す規則の観点&gt;」」を含む行を集めて、参照の一覧に書く。対応表がなく、消すでもないときは、どちらも「なし」を書く</td><td>3-5</td></tr><tr><td><code>show-plan.mjs</code></td><td>仕分けの結果、変更の位置、書き直し後の規則の文、参照の一覧と、置き場のファイルの今の文から、step 3-8 の質問の前に出す変更の案の文面を組み、標準出力に出す(文面の行の決まりは assets/手順の進め方/変更の案の表示.md)</td><td>3-7</td></tr><tr><td><code>apply-change.mjs</code></td><td>変更の位置と書き直し後の規則の文と参照の一覧から、規約の一式の書き換え後の全文(参照の置き換え、規則の挿入か置き換えか削除、新しい規約か節、規則の番号の振り直し、新しい語の行)と、書き戻すスキルのファイルの全文(参照の置き換えと、雛形の章「全スキル共通の決まり」を変えたときの全スキル共通の決まりの写し)と、決定の記録の表に 1 行を追加した設計書の全文と、消すときは 1 件を追加した消した規則の記録の全文を作り、今の中身と比べて違うファイルだけを、書く中身として一時フォルダの中に作り、書く先の一覧を出す(最終出力の置き場には書かない。書くのは実行者がファイルを書くツールで行う)。--承認 がないときは、書く中身を作らずに上書きするパスを出す</td><td>4-1</td></tr><tr><td><code>check-written.mjs</code></td><td>実行者がファイルを書くツールで書いた最終出力のファイル(書き換えの結果.json の書く一覧の書く先)が、apply-change.mjs が一時フォルダの中に作った書く中身と 1 バイトも違わないかを確かめる</td><td>4-3</td></tr><tr><td><code>next.mjs</code></td><td>手順の進め方のスクリプトとして、assets/手順の進め方/流れ.md の step(スクリプトを実行して終了コードで次へ進むだけの step)を、渡された番号の step から順に実行し、SKILL.md にある step か中止で止まって、次の step の番号と、変わった値と、実行したコマンドと、チャットに出す行を JSON で出す</td><td>SKILL.md にない番号の step のすべて</td></tr></tbody></table>
+</section>
+</div></main>
+<div id="modal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="mhead"><span class="fname" id="mt"></span><button type="button" class="so-btn" id="mx">閉じる</button></div><div id="mb"></div></div></div>
+<script type="application/json" id="smpdata">[{"rel":"rules/rule-writing/rule-writing-rule.md","kind":"md","text":"# 規約集の書き方\n\n## 規約1:規約集を直すとき\n\n### 規則1-1:規約集を足す、直す、消す、分ける、まとめるときに守ること\n- 判定の仕方: AI の推論\n- 規則を追加するときと消すときは、同じ規約の規則の番号を 1 から空きなく振り直す。\n"},{"rel":"スキル/summarizing-logs/SKILL.md","kind":"md","text":"---\nname: summarizing-logs\ndescription: ログファイルを読み、エラーと警告の要約をチャットに表示する。発動する場面は、ログファイル 1 本を調べるとき。\n---\n\n# ログの要約\n\n## 全体像\n\n- 目的: ログファイルのエラーと警告をまとめる。この文は、規約集 skill-writing-rule の規則「SKILL.md の使わない語」の語を持たない。\n"},{"rel":"スキル/summarizing-logs/references/全スキル共通の決まり.md","kind":"md","text":"# 全スキル共通の決まり\n\n## 1. ツールの呼び方\n\n| 呼び方 | ないときの動作 |\n|---|---|\n| ファイルを読むツール | 中止する |\n\n## 2. ユーザーからの質問\n\n実行の途中のどの時点でも、ユーザーからの質問に回答する。\n"},{"rel":"規約の一式/skill-template/skill-template.md","kind":"md","text":"# スキルの雛形(phase と step)\n\n## 適用する場面\n\nこの雛形は、phase と step で手順を書く形のスキルの作り方を決める文書です。\n\n## 決まった値の一覧\n\n| 項目 | 値 |\n|---|---|\n| 出力の種類 | ファイル、フォルダ、チャットへの表示 |\n\n## 全スキル共通の決まり\n\nスキルを書く人は、各スキルの `references/全スキル共通の決まり.md` に、次の全文をそのまま写す。\n\n````markdown\n# 全スキル共通の決まり\n\n## 1. ツールの呼び方\n\n| 呼び方 | ないときの動作 |\n|---|---|\n| ファイルを読むツール | 中止する |\n\n## 2. ユーザーからの質問\n\n実行の途中のどの時点でも、ユーザーからの質問に回答する。\n````\n\n## 雛形の本文\n\n````markdown\n# \u003c日本語名>\n````\n"},{"rel":"規約の一式/skill-template-completed-example/skill-completed-example.md","kind":"md","text":"# スキルの雛形(phase と step)の完成例\n\n## 適用する場面\n\n雛形の形で `SKILL.md` を書くときの手本。\n\n## 完成例\n\n````markdown\n# ログの要約\n````\n"},{"rel":"規約の一式/skill-template-rule/skill-template-rule.md","kind":"md","text":"# スキルの雛形\n\n## はじめに\n\n### この規約集について\n\nこの規約集は、雛形で作るスキルが守る規則を決める規約集です。\n\n## 規約1:この規約集で使う語の定義\n\nこの規約集を読むとき、書くとき。\n\n### 規則1-1:語は、次の定義の意味で使う\n- 判定の仕方: 機械的\n- この規約集は、次の表の語を、表の意味で使う。\n\n| 用語 | 意味 |\n|---|---|\n| phase | step のひとまとまり |\n\n## 規約2:phase\n\nphase に番号を付けるとき。\n\n### 規則2-1:phase と step の番号\n- 判定の仕方: 機械的\n- phase は、1 から空きなく並ぶ整数とする。規約集 skill-writing-rule の規則「SKILL.md の使わない語」も守る。\n"},{"rel":"規約の一式/skill-writing-rule/skill-writing-rule.md","kind":"md","text":"# スキルの書き方\n\n## はじめに\n\n### この規約集について\n\nこの規約集は、スキルの書き方を決める規約集です。規約は、語の定義、SKILL.md の中身の順に並びます。\n\n### この規約集が満たすこと\n\n- 規則は、成果物を見れば合否が決まる文で書き、判定の仕方を持つ。\n- 同じことは、1 か所に 1 回だけ書く。\n\n## 規約1:この規約集で使う語の定義\n\nこの規約集を読むとき、書くとき。\n\n### 規則1-1:語は、次の定義の意味で使う\n- 判定の仕方: 機械的\n- この規約集は、次の表の語を、表の意味で使う。\n\n| 用語 | 意味 |\n|---|---|\n| スキル | 1 つの依頼を受け取り、最終出力を返す指示の全体 |\n| 最終出力 | スキルが終わったときに残る成果物 |\n\n## 規約2:SKILL.md が持つ中身\n\nSKILL.md に書く中身を決めるとき。\n\n### 規則2-1:SKILL.md の目的の行\n- 判定の仕方: 機械的\n- `SKILL.md` は、「目的:」で始まる行を持つ。\n\n### 規則2-2:SKILL.md の使わない語\n- 判定の仕方: 機械的\n- `SKILL.md` は、語「いろいろ」「様々」を持たない。\n\n### 規則2-3:SKILL.md の使い方の例\n- 判定の仕方: AI の推論\n- `SKILL.md` の使い方の例は、規則「SKILL.md の使わない語」の語を持たない、発動する依頼の文とする。\n"},{"rel":"設計書/スキル作成の規約の設計書.md","kind":"md","text":"# スキル作成の規約の設計書\n\n## 目的\n\nスキル作成の規約の一式の決定を残す。\n\n## 決定の記録\n\n| 日付 | 決定したこと | 状態 |\n|---|---|---|\n| 2026-12-01 | 規約集 skill-writing-rule を作った。 | 決定 |\n| 2026-12-09 | 規約集 skill-writing-rule の規則「SKILL.md の語と行の繰り返し」の観点を「SKILL.md の使わない語」に直した。観点が規則の中身を言い表していないため | 決定 |\n"},{"rel":"設計書/消した規則の記録.md","kind":"md","text":"# 消した規則の記録\n\n## 1 件の書き方\n\n1 件は、「### \u003c消した日> \u003c規約か雛形のファイル名> 規則「\u003c観点>」」の見出しと、消した規則の原文、理由、根拠にした事実、置き換え先、決めた人の項目を持つ。\n\n## 記録\n\n### 2026-12-01 skill-writing-rule 規則「SKILL.md の行の数」\n\n- 消した規則の原文:\n  > ### 規則2-9:SKILL.md の行の数\n- 理由: 上限に根拠がなかった。\n- 根拠にした事実: 実測の記録がない。\n- 置き換え先: なし。\n- 決めた人: AI の提案をユーザーが承認した。\n"}]</script>
 <script>(function (g) {
   'use strict';
   var KIND_LABEL = { md: 'ファイル md', json: 'ファイル JSON', folder: 'フォルダ', chat: 'チャット', text: 'ファイル', html: 'ファイル' };
@@ -390,8 +735,53 @@
   g.SampleViewer = { detect: detect, toHtml: toHtml, render: render };
 })(typeof window !== 'undefined' ? window : this);
 </script>
-<script>
-var D={"n":"revising-skill-writing-rule","s":"スキル作成の規約の改訂","t":"skill","k":[{"n":"一言で","s":"","t":"branch","k":[{"n":"何をするか","s":"スキル作成の規約の一式(規約集、雛形の規約集、雛形、完成例)に決まりを追加する、直す、消す依頼を、規約集か雛形の規約集の規則、雛形、規約集の章「はじめに」、設計書、規約集にも雛形にもしないものに仕分けて既にある決まりと突き合わせ、置く位置の決定、置き場の形の文、規約か節の中の番号の振り直しと参照の修正、要らない対象への言及を除く書き直し、承認、反映までを規約集 rule-writing-rule の規則「規約集を足す、直す、消す、分ける、まとめるときに守ること」の手順で行う。","t":"","k":[]},{"n":"目的","s":"スキル作成の規約の一式に決まりを追加する、直す、消す依頼を、置き場ごとに仕分けて既にある決まりと突き合わせてから、規約集 rule-writing-rule の規則「規約集を足す、直す、消す、分ける、まとめるときに守ること」のとおりの手順で書き換え、書き換え後の規約の一式と、書き換え後のスキルのファイルを残す。","t":"","k":[]},{"n":"発動する場面","s":"発動する場面は、スキルの書き方の規約集に決まりを追加したい、直したい、消したいとき。","t":"","k":[]},{"n":"発動しない場面","s":"発動しない場面は、スキルの新規の作成や修正、既存のスキルと規約との照合、雛形の本文や完成例の文だけの変更。","t":"","k":[]}]},{"n":"入力","s":"","t":"branch","k":[{"n":"変更の内容","s":"必須。ユーザーのチャット入力。依頼の文面(追加する、直す、消したい決まりの文。追加する、直す、消すのどれかの語と、対象の規則の観点か置く位置があれば、それも)","t":"","k":[]},{"n":"規約の一式のフォルダ","s":"必須。ユーザーのチャット入力。依頼の文面","t":"","k":[]},{"n":"スキルのフォルダ","s":"必須。ユーザーのチャット入力。依頼の文面","t":"","k":[]},{"n":"設計書のパス","s":"必須。ユーザーのチャット入力。依頼の文面","t":"","k":[]},{"n":"規約の一式","s":"必須。既存のファイル。\u003c規約の一式のフォルダ> の下の 4 ファイル","t":"","k":[]},{"n":"スキルの一式","s":"必須。既存のファイル。\u003cスキルのフォルダ> の下のファイル","t":"","k":[]},{"n":"規約集 rule-writing-rule","s":"必須。既存のファイル。\u003c実行のフォルダ>/rules/rule-writing/rule-writing-rule.md","t":"","k":[]},{"n":"設計書","s":"必須。既存のファイル。\u003c設計書のパス>","t":"","k":[]}]},{"n":"出力","s":"","t":"branch","k":[{"n":"書き換え後の規約の一式","s":"ファイル。\u003c規約の一式のフォルダ> の下の規約集、雛形の規約集、雛形、完成例の 4 ファイル(書き換えなかったものを含む)","t":"","k":[]},{"n":"書き換え後のスキルのファイル","s":"ファイル。\u003cスキルのフォルダ> の下の、step 4-2 で書き戻したファイル","t":"","k":[]},{"n":"設計書の決定の記録","s":"ファイル。\u003c設計書のパス>(「決定の記録」の表に追加した行)","t":"","k":[]},{"n":"消した規則の記録","s":"ファイル。\u003c設計書のパスのフォルダ>/消した規則の記録.md(「記録」の章の末尾に追加した 1 件。変更の種類が「消す」のときだけ書く)","t":"","k":[]},{"n":"全スキルとの照合の案内","s":"チャットへの表示(成果物の表示)。見出し「全スキルとの照合の案内」と、照合を行うスキルの名前の 1 行","t":"","k":[]},{"n":"ユーザーへの完了の報告","s":"チャットへの表示(ユーザーへの完了の報告)。完了の 1 行と、出力の種類が「ファイル」と「フォルダ」の最終出力ごとの名前とパス","t":"","k":[]}]},{"n":"フロー","s":"","t":"branch","k":[{"n":"phase 1 全スキル共通の決まりの読み込み","s":"step 1-1","t":"phase","k":[{"n":"step 1-1 全スキル共通の決まりを読む [固定]","s":"","t":"","k":[]}]},{"n":"phase 2 入力の確定","s":"step 2-1 から 2-4","t":"phase","k":[{"n":"step 2-1 依頼を読み取る [AI]","s":"","t":"","k":[]},{"n":"step 2-2 依頼から読み取れなかった開始時の入力をユーザーに聞く [固定]","s":"","t":"","k":[]},{"n":"step 2-3 一時フォルダを作る [固定]","s":"","t":"","k":[]},{"n":"step 2-4 規約の一式と規約集 rule-writing-rule とスキルの一式のファイルを探す [固定]","s":"","t":"","k":[]}]},{"n":"phase 3 規約の一式の変更の案の作成","s":"step 3-1 から 3-8","t":"phase","k":[{"n":"step 3-1 規約の一式を読む [固定]","s":"","t":"","k":[]},{"n":"step 3-2 依頼を仕分けて既にある決まりと突き合わせる [AI]","s":"","t":"","k":[]},{"n":"step 3-3 置く位置と番号を決める [AI]","s":"","t":"","k":[]},{"n":"step 3-4 置き場の形で文を書く [AI]","s":"","t":"","k":[]},{"n":"step 3-5 参照のある行を検索して一覧にする [固定]","s":"","t":"","k":[]},{"n":"step 3-6 規則の文の案から要らない対象への言及を除いて書き直す [AI]","s":"","t":"","k":[]},{"n":"step 3-7 変更の案の文面を作る [固定]","s":"","t":"","k":[]},{"n":"step 3-8 変更の案の承認を得る [ユーザー確認]","s":"","t":"","k":[]}]},{"n":"phase 4 変更の案の規約の一式とスキルのファイルと設計書への反映","s":"step 4-1 から 4-5","t":"phase","k":[{"n":"step 4-1 規約の一式とスキルのファイルと設計書の書く中身を作る [固定]","s":"","t":"","k":[]},{"n":"step 4-2 規約の一式とスキルのファイルと設計書を書く [固定]","s":"","t":"","k":[]},{"n":"step 4-3 書いたファイルが書く中身と同じかを確かめる [固定]","s":"","t":"","k":[]},{"n":"step 4-4 全スキルとの照合の案内を表示する [固定]","s":"","t":"","k":[]},{"n":"step 4-5 中間成果物を消す [固定]","s":"","t":"","k":[]}]},{"n":"phase 5 最終出力の確認とユーザーへの完了の報告","s":"step 5-1","t":"phase","k":[{"n":"step 5-1 最終出力を確かめて完了を報告する [固定]","s":"","t":"","k":[]}]}]},{"n":"リファレンス","s":"","t":"branch","k":[{"n":"全スキル共通の決まり.md","s":"なし(ファイル全体)。どの step でも使う決まりと、最終出力の確認とユーザーへの完了の報告の手順。step すべて","t":"file","k":[]},{"n":"規約の改訂.md","s":"用語。規約の一式、スキルのフォルダ、スキルの一式、依頼の決まり、置き場、規則の番号、規則への参照の 7 語の意味。step 3-2 / 依頼の仕分けの基準。5 つの種類と当てはめる順、種類ごとの置き場、扱う決まりの数、変更の種類(追加する、直す、消す)、書き換える形か、追加する前に確かめる 6 つと、合わないときの依頼を変える案。step 3-2 / 置く位置と揃えるものの判定の基準。置き場の中の当たる規約か節と置く位置、番号、新しい規約か節と、揃えるもの(参照の修正の要否)と、形(規則か行)の決め方。step 3-3 / 文の決め方。置き場の形、観点、肯定の形、判定の仕方、使う語、新しい語、理由と数の根拠の書き先、決定の記録の行の形、消した規則の記録の 1 件。step 3-4 / 要らない対象への言及の基準。要らない対象への言及、否定や釈明で要らない対象を思い起こさせる表現、その残りの表現の 3 つの見つけ方。step 3-6 / 結果の JSON の形。AI が決める step の結果の JSON の欄と閉じた選択肢。step 3-2、3-3、3-4、3-6","t":"file","k":[]}]},{"n":"スクリプト","s":"","t":"branch","k":[{"n":"apply-change.mjs","s":"変更の位置と書き直し後の規則の文と参照の一覧から、規約の一式の書き換え後の全文(参照の置き換え、規則の挿入か置き換えか削除、新しい規約か節、規則の番号の振り直し、新しい語の行)と、書き戻すスキルのファイルの全文(参照の置き換えと、雛形の章「全スキル共通の決まり」を変えたときの全スキル共通の決まりの写し)と、決定の記録の表に 1 行を追加した設計書の全文と、消すときは 1 件を追加した消した規則の記録の全文を作り、今の中身と比べて違うファイルだけを、書く中身として一時フォルダの中に作り、書く先の一覧を出す(最終出力の置き場には書かない。書くのは実行者がファイルを書くツールで行う)。--承認 がないときは、書く中身を作らずに上書きするパスを出す。step 4-1","t":"file","k":[{"n":"tests/apply-change.test.mjs","s":"apply-change.mjs が、--承認 がないときに書く中身を作らずに 4 と上書きするパスを出し、--承認 で最終出力の置き場に書かずに、規約の一式、参照のあるスキルのファイル、設計書の順の書く一覧と書く中身を一時フォルダの中に作り、書く中身が、観点を直した規則と参照、消すときの番号の振り直しと消した規則の記録の 1 件、雛形の章「全スキル共通の決まり」を変えたときのスキルの写し、語の定義の表に追加した新しい語を持ち、設計書に「決定の記録」の表がないときに書く中身を作らずに 1 と中止の 2 行で終わるかを確かめる","t":"file","k":[]}]},{"n":"check-final-outputs.mjs","s":"SKILL.md の最終出力の表の、出力の種類が「ファイル」と「フォルダ」の行を、作業フォルダの中身と比べる。。step 5-1","t":"file","k":[{"n":"tests/check-final-outputs.test.mjs","s":"check-final-outputs.mjs の終了コードが、合う場合に 0、合わない場合に 1、引数の誤りで 2 になるかを確かめる。","t":"file","k":[]}]},{"n":"check-result.mjs","s":"AI が決める step(3-2、3-3、3-4、3-6)が一時フォルダに書いた結果を、リファレンスの「結果の JSON の形」の章の形で確かめ、位置の行の番号と引用が置き場のファイルの行と一致するかを確かめる。step 3-2 で依頼が規約の一式を書き換える形でないときは、中止の理由を出す。step 3-2(3-2)、3-3(3-3)、3-4(3-4)、3-6(3-6)","t":"file","k":[{"n":"tests/check-result.test.mjs","s":"check-result.mjs が、見本の結果の JSON で 0 で終わり、形に合わないときと「決まらない」を持つときに 1、依頼が規約の一式を書き換える形でないときに 3 と中止の 2 行、位置の引用が置き場のファイルの行と違うときに 1、引数の誤りで 2 で終わるかを確かめる","t":"file","k":[]}]},{"n":"check-written.mjs","s":"実行者がファイルを書くツールで書いた最終出力のファイル(書き換えの結果.json の書く一覧の書く先)が、apply-change.mjs が一時フォルダの中に作った書く中身と 1 バイトも違わないかを確かめる。step 4-3","t":"file","k":[{"n":"tests/check-written.test.mjs","s":"check-written.mjs が、書く先がすべて書く中身と同じときに 0 で、1 バイトでも違うか書く先がないときに 1 と中止の 2 行で、引数がないときに 2 で終わるかを確かめる","t":"file","k":[]}]},{"n":"find-references.mjs","s":"変更の位置から観点の対応表を作り、規約の一式の 4 ファイルとスキルの一式のファイルから、対応表の前の観点の「規則「\u003c前の観点>」」を含むファイルと、消すときは「規則「\u003c消す規則の観点>」」を含む行を集めて、参照の一覧に書く。対応表がなく、消すでもないときは、どちらも「なし」を書く。step 3-5","t":"file","k":[{"n":"tests/find-references.test.mjs","s":"find-references.mjs が、観点を直すときに前の観点の参照を持つファイルを集め、消すときに消す規則への参照の行を集め、どちらでもないときに「なし」を書き、読めないファイルで 1 と中止の 2 行で終わるかを確かめる","t":"file","k":[]}]},{"n":"find-rule-set.mjs","s":"実行のフォルダ(このスクリプトを実行した今のフォルダ)を求め、規約の一式のフォルダの下の全階層から規約の一式の 4 ファイルを名前で探し、実行のフォルダの rules/rule-writing/rule-writing-rule.md があるかを確かめ、スキルのフォルダの直下のスキルごとに SKILL.md と references/ の下のファイルの一覧を作って、入力の一覧に書く。step 2-4","t":"file","k":[{"n":"tests/find-rule-set.test.mjs","s":"find-rule-set.mjs が、見本の入力で入力の一覧を書いて 0 で終わり、4 ファイルのどれかがないか 2 件以上あるとき、rule-writing-rule.md がないとき、スキルが 0 件のときに 1 と中止の 2 行で終わり、引数が足りないときに 2 で終わるかを確かめる","t":"file","k":[]}]},{"n":"lib-change.mjs","s":"規約の一式の 1 ファイルの全文に、変更の位置と規則の文の変更(追加する、直す、消す、新しい規約か節、並べ方の文の直し、新しい語の行)を当て、規則の番号を振り直し、規則への参照を置き換え、雛形の章「全スキル共通の決まり」のコードブロックの中身を取り出す部品。find-references.mjs、check-result.mjs、show-plan.mjs、apply-change.mjs が import して使う。step なし(ほかのスクリプトが読む)","t":"file","k":[{"n":"tests/lib-change.test.mjs","s":"lib-change.mjs の、規則を追加する、直す、消す編集、新しい規約と並べ方の文の直し、新しい語の行、番号の振り直し、参照の置き換え、観点の対応表、全スキル共通の決まりのコードブロックの取り出し、今の文が、決めた形の全文と値になるかを確かめる","t":"file","k":[]}]},{"n":"make-sample.mjs","s":"テストの架空の入力(scripts/tests/見本/ の架空の規約の一式、スキル summarizing-logs、設計書と、規則「SKILL.md の語と行の繰り返し」の観点を直す結果の JSON)で find-rule-set.mjs、find-references.mjs、apply-change.mjs を流し、apply-change.mjs が作った書く中身を書く先に写して、最終出力の見本(書き換え後の規約の一式、書き換え後のスキルのファイル、設計書の決定の記録)を見本のフォルダに書く。guide.html の章「skill出力の見本」に使う。step なし(見本を作るコマンド)","t":"file","k":[{"n":"tests/make-sample.test.mjs","s":"make-sample.mjs が、見本のフォルダに書き換え後の規約の一式とスキルのファイルと設計書を書いて 0 で終わり、2 回流して同じ中身になり、引数がないときに 2 で終わるかを確かめる","t":"file","k":[]}]},{"n":"next.mjs","s":"手順の進め方のスクリプトとして、assets/手順の進め方/流れ.md の step(スクリプトを実行して終了コードで次へ進むだけの step)を、渡された番号の step から順に実行し、SKILL.md にある step か中止で止まって、次の step の番号と、変わった値と、実行したコマンドと、チャットに出す行を JSON で出す。step SKILL.md にない番号の step のすべて","t":"file","k":[{"n":"tests/next.test.mjs","s":"next.mjs の step の定義が流れ.md の step とそろい、行き先が流れ.md か SKILL.md の step を指すことと、偽のスクリプトを持つ一時のスキルのフォルダで、終了コードで行き先を分けて SKILL.md の step で止まること、値と表示を出すこと、承認の値で --承認 を付けること、4-1 で書く一覧を出すこと、4-3 で書いた中身を確かめること、中止の 2 行を写すこと、呼び出しの誤りと足りない値で終了コード 2 になることを確かめる","t":"file","k":[]}]},{"n":"show-plan.mjs","s":"仕分けの結果、変更の位置、書き直し後の規則の文、参照の一覧と、置き場のファイルの今の文から、step 3-8 の質問の前に出す変更の案の文面を組み、標準出力に出す(文面の行の決まりは assets/手順の進め方/変更の案の表示.md)。step 3-7","t":"file","k":[{"n":"tests/show-plan.test.mjs","s":"show-plan.mjs が、見本の結果の JSON で、見出し「変更の案」と 8 つの行と前の文と後の文と最後の 1 行を出し、依頼を変える案と消す規則への参照があるときに添える行を出し、材料を読めないときに 1、引数の誤りで 2 で終わるかを確かめる","t":"file","k":[]}]},{"n":"tests/見本/入力/rules/rule-writing/rule-writing-rule.md","s":"","t":"file","k":[]},{"n":"tests/見本/入力/スキル/summarizing-logs/SKILL.md","s":"","t":"file","k":[]},{"n":"tests/見本/入力/スキル/summarizing-logs/references/全スキル共通の決まり.md","s":"","t":"file","k":[]},{"n":"tests/見本/入力/規約の一式/skill-template/skill-template.md","s":"","t":"file","k":[]},{"n":"tests/見本/入力/規約の一式/skill-template-completed-example/skill-completed-example.md","s":"","t":"file","k":[]},{"n":"tests/見本/入力/規約の一式/skill-template-rule/skill-template-rule.md","s":"","t":"file","k":[]},{"n":"tests/見本/入力/規約の一式/skill-writing-rule/skill-writing-rule.md","s":"","t":"file","k":[]},{"n":"tests/見本/入力/設計書/スキル作成の規約の設計書.md","s":"","t":"file","k":[]},{"n":"tests/見本/入力/設計書/消した規則の記録.md","s":"","t":"file","k":[]},{"n":"tests/見本/結果/仕分けの結果.json","s":"","t":"file","k":[]},{"n":"tests/見本/結果/変更の位置.json","s":"","t":"file","k":[]},{"n":"tests/見本/結果/書き直し後の規則の文.json","s":"","t":"file","k":[]}]},{"n":"ほかのファイル","s":"","t":"branch","k":[{"n":"assets/guide/構成.md","s":"","t":"file","k":[]},{"n":"assets/合格の条件.md","s":"","t":"file","k":[]},{"n":"assets/手順の進め方/変更の案の表示.md","s":"","t":"file","k":[]},{"n":"assets/手順の進め方/流れ.md","s":"","t":"file","k":[]},{"n":"samples/全スキルとの照合の案内.txt","s":"","t":"file","k":[]},{"n":"samples/規約の一式の4ファイル.txt","s":"","t":"file","k":[]},{"n":"samples/設計書の決定の記録.txt","s":"","t":"file","k":[]}]}]};
-var open={};function key(p){return p.join(".")}function build(nd,p,d){var r=document.createElement("div");r.className="row";var b=document.createElement("div");b.className="n t-"+(d==0?"skill":nd.t||"");b.setAttribute("data-so-keep","");var c=document.createElement("span");c.className="c";if(nd.k.length){b.className+=" has";c.textContent=open[key(p)]?"\u25be":"\u25b8"}b.appendChild(c);b.appendChild(document.createTextNode(nd.n));if(nd.s){var s=document.createElement("span");s.className="s";s.textContent=nd.s;b.appendChild(s)}r.appendChild(b);if(nd.k.length){b.addEventListener("click",function(ev){ev.stopPropagation();open[key(p)]=!open[key(p)];draw()});if(open[key(p)]){var k=document.createElement("div");k.className="kids";nd.k.forEach(function(ch,i){k.appendChild(build(ch,p.concat(i),d+1))});r.appendChild(k)}}return r}function draw(){var m=document.getElementById("map");m.textContent="";m.appendChild(build(D,[0],0))}function walk(nd,p,f){f(p,nd);nd.k.forEach(function(ch,i){walk(ch,p.concat(i),f)})}function reset(){open={};open["0"]=true}document.getElementById("ex").addEventListener("click",function(){walk(D,[0],function(p,n){if(n.k.length)open[key(p)]=true});draw()});document.getElementById("co").addEventListener("click",function(){reset();draw()});var w=document.getElementById("wrap"),dr=null;w.addEventListener("mousedown",function(e){if(e.target.closest(".n"))return;dr={x:e.clientX,y:e.clientY,l:w.scrollLeft,t:w.scrollTop};w.classList.add("drag")});window.addEventListener("mousemove",function(e){if(!dr)return;w.scrollLeft=dr.l-(e.clientX-dr.x);w.scrollTop=dr.t-(e.clientY-dr.y)});window.addEventListener("mouseup",function(){dr=null;w.classList.remove("drag")});reset();draw();document.querySelectorAll("#toc button").forEach(function(b){b.addEventListener("click",function(){document.querySelectorAll("#toc button").forEach(function(x){x.classList.toggle("on",x===b)});document.querySelectorAll(".sec").forEach(function(s){s.classList.toggle("on",s.id===b.dataset.k)});document.querySelector("main").scrollTop=0;window.scrollTo(0,0)})});var sd=document.getElementById("smpdata");if(sd){var S=JSON.parse(sd.textContent),M=document.getElementById("modal"),MB=document.getElementById("mb");function shut(){M.hidden=true;MB.textContent=""}document.querySelectorAll(".smp").forEach(function(b){b.addEventListener("click",function(){var x=S[+b.dataset.i];document.getElementById("mt").textContent=x.rel;MB.textContent="";SampleViewer.render(MB,{name:x.rel,kind:x.kind,text:x.text});M.hidden=false;MB.scrollTop=0})});document.getElementById("mx").addEventListener("click",shut);M.addEventListener("click",function(e){if(e.target===M)shut()});document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!M.hidden)shut()})}
+<script>(function () {
+  'use strict';
+  var marks = document.querySelectorAll('.mark>button');
+  function closeMarks(except) {
+    Array.prototype.forEach.call(marks, function (b) {
+      if (b === except) return;
+      b.setAttribute('aria-expanded', 'false');
+      document.getElementById(b.getAttribute('aria-controls')).hidden = true;
+    });
+  }
+  Array.prototype.forEach.call(marks, function (b) {
+    b.addEventListener('click', function () {
+      var pop = document.getElementById(b.getAttribute('aria-controls'));
+      closeMarks(b);
+      pop.hidden = !pop.hidden;
+      b.setAttribute('aria-expanded', String(!pop.hidden));
+    });
+  });
+  var data = document.getElementById('smpdata');
+  var modal = document.getElementById('modal');
+  var opener = null;
+  function shut() {
+    modal.hidden = true;
+    document.getElementById('mb').textContent = '';
+    if (opener) opener.focus();
+  }
+  if (data) {
+    var samples = JSON.parse(data.textContent);
+    Array.prototype.forEach.call(document.querySelectorAll('button[data-sample]'), function (b) {
+      b.addEventListener('click', function () {
+        var x = samples[Number(b.getAttribute('data-sample'))];
+        var body = document.getElementById('mb');
+        opener = b;
+        document.getElementById('mt').textContent = x.rel;
+        SampleViewer.render(body, { name: x.rel, kind: x.kind, text: x.text });
+        modal.hidden = false;
+        body.scrollTop = 0;
+        document.getElementById('mx').focus();
+      });
+    });
+    document.getElementById('mx').addEventListener('click', shut);
+    modal.addEventListener('click', function (e) { if (e.target === modal) shut(); });
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (modal && !modal.hidden) shut(); else closeMarks(null);
+  });
+})();
 </script>
 </body></html>

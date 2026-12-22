@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeFixtureSkill } from '../make-sample.mjs';
-import { findSampleCommand } from '../generate-guide.mjs';
+import { e2eTree, findSampleCommand, schemaErrors } from '../generate-guide.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', 'generate-guide.mjs');
@@ -33,30 +33,129 @@ try {
     assert.equal(fs.readFileSync(path.join(tmp, 'g1.html'), 'utf8'), fs.readFileSync(path.join(tmp, 'g2.html'), 'utf8'));
   });
 
-  test('見本を作るコマンドがないときは、skill構成のマインドマップ、skillスクリプトの一覧、skillを使う前に、断片の章を持ち、skill出力の見本を持たない', () => {
+  const chapterTitles = (html) => [...html.matchAll(/<section class="chapter"><h2>(.*?)<\/h2>/g)].map((m) => m[1]);
+  const chapter = (html, n) => html.split('<section class="chapter">')[n].split('</section>')[0];
+
+  test('7 つの章を番号の順に持ち、中身がない章は「なし」と書き、目次と折りたたみを持たない', () => {
     const html = fs.readFileSync(path.join(tmp, 'g1.html'), 'utf8');
-    for (const t of ['skill構成のマインドマップ', 'skillスクリプトの一覧', 'skillを使う前に', '用語']) assert.ok(html.includes(`<h2>${t}</h2>`), t);
-    assert.ok(!html.includes('<h2>skill出力の見本</h2>'));
-    // 止まる所は、step、止まり方、理由、使う人がすることの 4 列の表に出す。
-    assert.ok(html.includes('<td>3-1</td><td>中止</td><td>&lt;ログファイルのパス&gt; を読めない。</td>'));
-    assert.ok(html.includes('<td>3-3</td><td>選択</td>'));
-    assert.ok(html.includes('<td>2-2</td><td>質問</td>'));
-    assert.ok(html.includes('<p class="lead">このスキルの目的: ログファイルのエラーと警告をまとめ、何がどれだけ起きているかを一目で分かるようにする。'), '章の頭にスキルの目的を出す');
-    assert.ok(html.includes('この章は、このスキルを初めて動かす前に、使う人がすることを 4 つにまとめる。'), '章の目的の文を持つ');
-    // 行の数はスキルの手順で変わるので、数の部分を数字の並びとして比べる。
-    assert.ok(/<details><summary>追加する [0-9]+ 行を開く<\/summary>/.test(html), '権限の行は開いて見る形にする');
-    assert.ok(html.includes('document.querySelector("main").scrollTop=0'), '目次で章を切り替えたら一番上から出す');
-    assert.ok(!html.includes('Bash(node:*)'), 'node 全体を通す形を出さない');
-    assert.ok(html.includes('"Bash(node \\"&lt;SKILL.md があるフォルダ&gt;/scripts/count-log-levels.mjs\\":*)"'), 'step が実行するスクリプトごとに、SKILL.md のコマンドと同じ二重引用符の形を、設定に写せる行で出す');
-    assert.ok(!html.includes('scripts/tests/count-log-levels.test.mjs:*'), 'テストは権限に入れない');
-    assert.ok(!html.includes('`'), 'SKILL.md のバッククォートを出さない');
-    assert.ok(html.includes('<td>書いて消す</td><td>数えた結果</td><td><code>&lt;一時フォルダ&gt;/数えた結果.json</code></td>'), '表の値から記号を除いて出す');
-    assert.ok(html.includes('<td>読むだけ</td><td>ログファイル</td>'));
-    assert.ok(html.includes('ログファイルから ERROR と WARN を含む行を数える。'));
+    assert.deepEqual(chapterTitles(html), ['1. 依頼の例', '2. 出力の例', '3. 事前に必要なもの', '4. 実行中に確認されること(最大 2 回)', '5. 読み書きする場所', '6. 処理の流れ', '7. スクリプトの一覧']);
+    assert.ok(chapter(html, 1).includes('<div class="ask">このログのエラーをまとめて</div><div class="ask">app.log の警告を数えて</div>'));
+    assert.ok(chapter(html, 2).includes('<p>なし</p>'));
+    assert.ok(chapter(html, 3).includes('<tr><td>ログファイル</td><td>先に用意しておく</td></tr>'));
+    assert.ok(chapter(html, 4).includes('<td>要約を表示するかを決める</td>') && !chapter(html, 4).includes('何を見て決めるか'));
+    assert.ok(!chapter(html, 5).includes('e2e フォルダの使用箇所'), 'e2e の定義を持たないスキルには小見出しを出さない');
+    assert.ok(chapter(html, 6).includes('3 つの段階、6 個の手順で動きます。'));
+    assert.equal(chapter(html, 6).split('class="confirm"').length - 1, 2);
+    assert.ok(chapter(html, 7).includes('<code>count-log-levels.mjs</code></td><td>ログファイルから ERROR と WARN を含む行を数える。</td><td>3-2</td>'));
+    assert.ok(html.includes('<p class="skillname">skill名: <span class="so-code">summarizing-logs</span></p><h1>ログの要約</h1>'));
+    assert.ok(!html.includes('<details') && !html.includes('<nav'), '折りたたみと目次を持たない');
     assert.ok(!html.includes(tmp), '一時フォルダのパスを持たない');
   });
 
-  test('見本を作るコマンドがあるときは、skill出力の見本の章に書かれたファイルを持ち、一時フォルダのパスを持たない', () => {
+  const fixture = (dir, edit, over) => {
+    const s = writeFixtureSkill(path.join(tmp, dir, 'summarizing-logs'), over);
+    const file = path.join(s, 'SKILL.md');
+    fs.writeFileSync(file, edit(fs.readFileSync(file, 'utf8')));
+    const r = run([s, path.join(tmp, dir + '.html')]);
+    assert.equal(r.status, 0, r.stderr);
+    return fs.readFileSync(path.join(tmp, dir + '.html'), 'utf8');
+  };
+
+  test('種別が [固定] でも見出しが「ユーザーに聞く」で終わる step は、章 4 の回数と行と、章 6 の印に数える', () => {
+    const html = fixture('q1', () => '---\nname: summarizing-logs\ndescription: 発動する場面は、「まとめて」と頼まれたとき。\n---\n\n# ログの要約\n\n## phase 1 準備\n\n### step 1-1 読めなかった値をユーザーに聞く [固定]\n\n### step 1-2 上書きをユーザーに聞く [ユーザー確認]\n\n### step 1-3 書く [固定]\n');
+    assert.ok(html.includes('4. 実行中に確認されること(最大 2 回)'));
+    assert.equal(chapter(html, 4).split('<tr><td>').length - 1, 2);
+    assert.equal(chapter(html, 6).split('class="confirm"').length - 1, 2);
+  });
+
+  test('実行後に残るファイルは、フォルダの行があっても、その中のファイルの行を落とさず、いつ、名前、場所を出す', () => {
+    const rows = '### 最終出力\n\n| 名前 | 出力の種類 | 見分け方 | 0 件でもよいか |\n|---|---|---|---|\n| 出力先のフォルダ | フォルダ | `<出力先>/` | いいえ |\n| 点検の記録 | ファイル | `<出力先>/記録.json` | はい(指摘があるとき) |\n| 点検の報告 | ファイル | 区分があるときだけ。`<出力先>/報告-<区分>.html` | はい |\n| ツールのフォルダ | フォルダ | `<ツールのフォルダのパス>/` | いいえ |\n';
+    const html = fixture('q2', (s) => s.replace(/### 最終出力\n[\s\S]*?(?=\n##)/, rows));
+    const five = chapter(html, 5);
+    assert.ok(five.includes('<th>いつ</th><th>名前</th><th>場所</th>'));
+    for (const want of ['<td>毎回</td><td>出力先のフォルダ</td>', '<td>毎回</td><td>点検の記録</td><td><code>&lt;出力先&gt;/記録.json</code></td>', '<td>区分があるとき</td><td>点検の報告</td>', '<td>初回だけ</td><td>ツールのフォルダ</td><td><code>&lt;ツールのフォルダのパス&gt;/</code></td>']) assert.ok(five.includes(want), want);
+  });
+
+  test('出力の例のカードの説明は、パスのファイル名が合う行の名前で、合う行がないカードは説明を持たない', () => {
+    const sample = '#!/usr/bin/env node\n// 目的: 見本を書く。\nimport fs from "node:fs";\nfs.writeFileSync(process.argv[2] + "/点検の報告-夜間.html", "<p>a</p>");\nfs.writeFileSync(process.argv[2] + "/ほか.html", "<p>b</p>");\n';
+    const html = fixture('q3', (s) => s.replace(/### 最終出力\n[\s\S]*?(?=\n##)/, '### 最終出力\n\n| 名前 | 出力の種類 | 見分け方 | 0 件でもよいか |\n|---|---|---|---|\n| 夜ごとの報告 | ファイル | `<出力先>/点検の報告-<区分>.html` | いいえ |\n') + '\n見本を作るコマンド: `node scripts/sample.mjs "<見本のフォルダ>"`\n', { 'scripts/sample.mjs': sample });
+    assert.ok(chapter(html, 2).includes('点検の報告-夜間.html</span><p>夜ごとの報告</p><button'));
+    assert.ok(chapter(html, 2).includes('ほか.html</span><button'));
+  });
+
+  test('依頼の例は、使い方の例の文を書いてあるとおりに先に出し、description の文と同じものは 1 回だけ出す', () => {
+    const html = fixture('q4', (s) => s + '\n## 使い方の例\n\n依頼の文の例:\n\n```text\ndocs/a.md をまとめて。出力先は docs/b/。\napp.log の警告を数えて\n```\n');
+    assert.ok(chapter(html, 1).includes('<div class="ask">docs/a.md をまとめて。出力先は docs/b/。</div><div class="ask">app.log の警告を数えて</div><div class="ask">このログのエラーをまとめて</div>'));
+    assert.equal(chapter(html, 1).split('app.log の警告を数えて').length - 1, 1);
+  });
+
+  test('使い方の例の「<項目>: <値>」の行は、前の依頼と同じ枠に入れる', () => {
+    const html = fixture('q6', (s) => s + '\n## 使い方の例\n\n```text\n/work/a を調べ直して。\nプロジェクトのフォルダ: /work/my-app\n```\n');
+    assert.ok(chapter(html, 1).includes('<div class="ask">/work/a を調べ直して。\nプロジェクトのフォルダ: /work/my-app</div>'));
+  });
+
+  test('事前に必要なものは、必須の行の項目の名前と、入力の種類ごとの決まった文を出す', () => {
+    const html = fixture('q5', (s) => s.replace(/### 開始時の入力\n[\s\S]*?(?=\n##)/, '### 開始時の入力\n\n| 項目 | 入力の種類 | 必須か任意か | 受け取り方 | 読み取れないときの動作 |\n|---|---|---|---|---|\n| 資料 | 既存のファイル | 必須 | 長い形の文 | 中止する |\n| 工程 | ユーザーのチャット入力 | 必須 | 長い形の文 | 聞き取る |\n| 版 | コマンドの結果 | 必須 | 長い形の文 | 中止する |\n| 名前 | ユーザーのチャット入力 | 任意 | 長い形の文 | 既定 |\n'));
+    const three = chapter(html, 3);
+    for (const want of ['<td>資料</td><td>先に用意しておく</td>', '<td>工程</td><td>依頼の文に書く</td>', '<td>版</td><td>スキルが自分で調べる</td>']) assert.ok(three.includes(want), want);
+    assert.ok(!three.includes('長い形の文') && !three.includes('<td>名前</td>'));
+  });
+
+  test('認定.json がないスキルは、3 つのマークを灰色で出し、確認済みに見せない', () => {
+    const html = fs.readFileSync(path.join(tmp, 'g1.html'), 'utf8');
+    assert.equal(html.split('<div class="mark off">').length - 1, 3);
+    assert.equal(html.split('<p>まだ確かめていません。</p>').length - 1, 3);
+    assert.ok(!html.includes('>VERIFIED<'));
+  });
+
+  test('認定.json の状態が確認済みのマークだけが、意味の文と根拠の行を出す。形が合わないときは 2', () => {
+    const mark = (状態, 根拠) => ({ 状態, 確かめた日: 状態 === '未確認' ? null : '2026-01-02', 根拠 });
+    const certs = { 安全性: mark('確認済み', ['根拠の行 A']), 品質: mark('未確認', []), 動作確認: mark('未確認', []) };
+    const s = writeFixtureSkill(path.join(tmp, 'm1', 'summarizing-logs'), { 'assets/guide/認定.json': JSON.stringify(certs) });
+    assert.equal(run([s, path.join(tmp, 'm1.html')]).status, 0);
+    const html = fs.readFileSync(path.join(tmp, 'm1.html'), 'utf8');
+    assert.equal(html.split('<div class="mark off">').length - 1, 2);
+    assert.equal(html.split('>VERIFIED<').length - 1, 1);
+    assert.ok(html.includes('<li>根拠の行 A</li>'));
+    for (const bad of ['{', JSON.stringify({ 安全性: certs.安全性 }), JSON.stringify({ ...certs, 安全性: mark('確認済み', []) })]) {
+      fs.writeFileSync(path.join(s, 'assets/guide/認定.json'), bad);
+      assert.equal(run([s, path.join(tmp, 'm2.html')]).status, 2, bad);
+    }
+  });
+
+  test('schemaErrors は、型、必須の欄、決まりにない欄の誤りを返す', () => {
+    const schema = { type: 'object', required: ['a'], additionalProperties: false, properties: { a: { type: 'string', minLength: 1 } } };
+    assert.deepEqual(schemaErrors({ a: 'x' }, schema), []);
+    assert.equal(schemaErrors({}, schema).length, 1);
+    assert.equal(schemaErrors({ a: 1 }, schema).length, 1);
+    assert.equal(schemaErrors({ a: 'x', b: 1 }, schema).length, 1);
+  });
+
+  test('使う step を持つスクリプトの頭に「目的:」がないときは 2 で、名前を出す', () => {
+    const s = writeFixtureSkill(path.join(tmp, 'n1', 'summarizing-logs'), { 'scripts/count-log-levels.mjs': 'console.log("{}");\n' });
+    const r = run([s, path.join(tmp, 'n1.html')]);
+    assert.equal(r.status, 2);
+    assert.ok(r.stderr.includes('scripts/count-log-levels.mjs'), r.stderr);
+  });
+
+  test('phase と step で書かないスキルは、「### 手順 <番号> <名前>」を 1 つの段階の手順として出す', () => {
+    const s = writeFixtureSkill(path.join(tmp, 'p1', 'summarizing-logs'), { 'SKILL.md': '---\nname: summarizing-logs\ndescription: 発動する場面は、「まとめて」と頼まれたとき。\n---\n\n# ログの要約\n\n## 手順\n\n### 手順 1 読む\n\n本文\n\n### 手順 2 書くかを聞く [ユーザー確認]\n\n本文\n' });
+    assert.equal(run([s, path.join(tmp, 'p1.html')]).status, 0);
+    const html = fs.readFileSync(path.join(tmp, 'p1.html'), 'utf8');
+    assert.ok(chapter(html, 6).includes('1 つの段階、2 個の手順で動きます。') && chapter(html, 6).includes('<h3>1. 手順</h3>'));
+    assert.ok(chapter(html, 4).includes('<td>書くかを聞く</td>'));
+  });
+
+  test('e2eTree は、このスキルが扱う置き場だけを扱いと一緒に出し、定義にないスキルは null', () => {
+    const p = (at, over) => ({ path: at, what: at + ' の中身', create: [], read: [], rewrite: [], delete: [], ...over });
+    const layout = { places: [p('lib/', { read: ['a'] }), p('lib/x.ts', { read: ['a'] }), p('work/**', { create: ['a'], delete: ['a'] }), p('reports/', { create: ['b'] })] };
+    const html = e2eTree(layout, 'a');
+    assert.ok(html.includes('lib/x.ts</code><strong>読む</strong>') && html.includes('work/**</code><strong>書いて消す</strong>'));
+    assert.ok(!html.includes('├── lib/</code>') && !html.includes('reports/'));
+    assert.equal(e2eTree(layout, 'c'), null);
+  });
+
+  test('見本を作るコマンドがあるときは、出力の例の章に書かれたファイルのカードを持ち、一時フォルダのパスを持たない', () => {
     const s2 = writeFixtureSkill(path.join(tmp, 'b', 'summarizing-logs'), {
       'scripts/sample.mjs': '#!/usr/bin/env node\n// 目的: 見本を書く。\n// 引数: "<見本のフォルダ>"\n// 読むもの: なし\n// 書くもの: <見本のフォルダ>/要約.txt\n// 終了コード: 0 は書けた\nimport fs from "node:fs";\nfs.writeFileSync(process.argv[2] + "/要約.txt", "エラー 2 件 <b>\\n場所 " + process.argv[2] + "\\n");\n',
     });
@@ -64,14 +163,12 @@ try {
     const r = run([s2, path.join(tmp, 'g3.html')]);
     assert.equal(r.status, 0, r.stderr);
     const html = fs.readFileSync(path.join(tmp, 'g3.html'), 'utf8');
-    assert.ok(html.includes('<h2>skill出力の見本</h2>'));
     // 見本の中身は、モーダルで開くための JSON に、< を \u003c にして持つ。
     const data = JSON.parse(html.match(/<script type="application\/json" id="smpdata">(.*?)<\/script>/)[1]);
     assert.deepEqual(data.map((x) => x.rel), ['要約.txt']);
     assert.ok(data[0].text.includes('エラー 2 件 <b>'));
     assert.ok(data[0].text.includes('場所 <見本のフォルダ>'));
-    assert.ok(html.includes('見本は 1 個ある(テキスト 1)'), '見本の数と種類を先に出す');
-    assert.ok(html.includes('<button type="button" class="smp" data-i="0">'), '見本はカードで並べる');
+    assert.ok(html.includes('<span class="fname">要約.txt</span>') && html.includes('data-sample="0">見本を見る</button>'), '見本はカードで並べる');
     assert.ok(html.includes('<div id="modal" hidden>'), '見本はモーダルで開く');
     assert.ok(!html.includes(os.tmpdir()) && !html.includes(tmp));
   });
@@ -90,16 +187,13 @@ try {
     const html = fs.readFileSync(path.join(tmp, 'v1.html'), 'utf8');
     assert.equal(count(html, `<style>${viewerCss}</style>`), 1);
     assert.equal(count(html, `<script>${viewerJs}</script>`), 1);
-    assert.ok(html.includes('SampleViewer.render(MB,'), 'モーダルの中身は部品が出す');
-    assert.ok(!html.includes('document.createElement("pre")'), '今の pre の出し方を持たない');
+    assert.ok(html.includes('SampleViewer.render('), 'モーダルの中身は部品が出す');
   });
 
   test('見本の章を持たない guide.html は、部品を持たない', () => {
     const html = fs.readFileSync(path.join(tmp, 'g1.html'), 'utf8');
     assert.ok(!html.includes(viewerCss) && !html.includes(viewerJs));
-    assert.ok(!html.includes('SampleViewer') && !html.includes('.sv-'));
-    assert.equal(count(html, '<style>'), 1);
-    assert.equal(count(html, '<script>'), 1);
+    assert.ok(!html.includes('id="smpdata"') && !html.includes('id="modal"'));
   });
 
   test('チャットの見本(samples/<出力の名前>.txt)に種類 chat、フォルダと md と JSON と拡張子のない見本に決まった種類が渡る', () => {
@@ -142,7 +236,7 @@ try {
     assert.equal(run(['--check', skill]).status, 1);
   });
 
-  test('guide.html 自身は、skill構成のマインドマップのファイルの枠に入らない', () => {
+  test('guide.html 自身は、--check の入力に入らない', () => {
     assert.equal(run([skill, path.join(skill, 'guide.html')]).status, 0);
     assert.equal(run(['--check', skill]).status, 0);
   });
@@ -202,62 +296,6 @@ try {
       fs.appendFileSync(path.join(s, 'SKILL.md'), `\n${line}`);
       assert.equal(run([s, path.join(tmp, `${k}.html`)]).status, 2, k);
     }
-  });
-
-  test('権限は、確かめのコマンドと手順の node のコマンドから作り、パッケージの名前と広い形を出さない', () => {
-    const s = writeFixtureSkill(path.join(tmp, 'h', 'summarizing-logs'));
-    const md = path.join(s, 'SKILL.md');
-    const text = fs.readFileSync(md, 'utf8')
-      .replace('## 前提ツール\n\nなし\n', [
-        '## 前提ツール', '',
-        '| ツール | 区分 | 版 | 有無を見るファイル | ツールの有無を確かめるコマンド | そのツールのコマンドを実行する step |',
-        '|---|---|---|---|---|---|',
-        '| node | 前提 | なし | なし | `node --version` | 3-2 |',
-        '| git | 前提 | なし | なし | `git --version` | 3-2 |',
-        '| sample-pkg | スキルごとのツール | 1.2.3 | `bin/sample` | `node -e "const f=\'<ツールのフォルダのパス>/node_modules/sample-pkg\';process.exit(require(\'fs\').existsSync(f+\'/bin/a\')||require(\'fs\').existsSync(f+\'/bin/b\')?0:1)"` | 3-2 |',
-        '',
-      ].join('\n'))
-      .replace('ログファイルを読めないときは、中止する。', 'コマンドを実行するツールで `node -e "console.log(require(\'fs\').realpathSync(process.argv[1]))" "<ログファイルのパス>"` を実行する。\nコマンドを実行するツールで `node "<ツールのフォルダのパス>/node_modules/sample-pkg/bin/a" "<ログファイルのパス>"` を実行する。\nコマンドを実行するツールで `node -e "<コード>"` を実行する。\n`node` で始まる 1 行のコマンドで探す。\nログファイルを読めないときは、中止する。');
-    fs.writeFileSync(md, text);
-    assert.equal(run([s, path.join(tmp, 'h.html')]).status, 0);
-    const html = fs.readFileSync(path.join(tmp, 'h.html'), 'utf8');
-    const part = html.slice(html.indexOf('<h3>2. 許すもの</h3>'), html.indexOf('<h3>3. スキルが触るファイル</h3>'));
-    // 権限は、設定に写せる「"Bash(…)",」の行で出す。
-    const pre = part.match(/<pre class="copy">([\s\S]*?)<\/pre>/)[1];
-    // 行は JSON の文字列なので、HTML の記号を戻して JSON として読む。読めることが、settings.json に写せることになる。
-    const un = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-    const perms = pre.split(',\n').map((x) => JSON.parse(un(x)));
-    assert.deepEqual(perms, [
-      'Bash(node --version)',
-      'Bash(git --version)',
-      'Bash(node -e "const f=\'&lt;ツールのフォルダのパス&gt;/node_modules/sample-pkg\';process.exit(require(\'fs\').existsSync(f+\'/bin/a\')||require(\'fs\').existsSync(f+\'/bin/b\')?0:1)")',
-      'Bash(node -e "console.log(require(\'fs\').realpathSync(process.argv[1]))":*)',
-      'Bash(node "&lt;ツールのフォルダのパス&gt;/node_modules/sample-pkg/bin/a":*)',
-      'Bash(node "&lt;SKILL.md があるフォルダ&gt;/scripts/count-log-levels.mjs":*)',
-    ].map(un));
-    assert.ok(part.includes('&lt;SKILL.md があるフォルダ&gt; は、'), '残した山かっこの置き換え方を書く');
-    assert.ok(part.includes('&lt;ツールのフォルダのパス&gt; は、'), '残した山かっこの置き換え方を書く');
-    assert.ok(!part.includes('Bash(sample-pkg'), 'パッケージの名前を出さない');
-  });
-
-  test('前方一致の形がほかの形を通すときは、通される側を出さない', () => {
-    const s = writeFixtureSkill(path.join(tmp, 'i', 'summarizing-logs'));
-    const md = path.join(s, 'SKILL.md');
-    fs.writeFileSync(md, fs.readFileSync(md, 'utf8').replace('選択肢を提示するツールで提示し、回答を待つ。', 'コマンドを実行するツールで `node "<SKILL.md があるフォルダ>/scripts/count-log-levels.mjs" --check "<ログファイルのパス>"` を実行する。\n選択肢を提示するツールで提示し、回答を待つ。'));
-    assert.equal(run([s, path.join(tmp, 'i.html')]).status, 0);
-    const html = fs.readFileSync(path.join(tmp, 'i.html'), 'utf8');
-    assert.ok(html.includes('"Bash(node \\"&lt;SKILL.md があるフォルダ&gt;/scripts/count-log-levels.mjs\\":*)"'));
-    assert.ok(!html.includes('count-log-levels.mjs" --check'));
-  });
-
-  test('閉じた二重引用符のあとに引用符のない山かっこが続くコマンドでも、二重引用符を閉じた権限の形にする', () => {
-    const s = writeFixtureSkill(path.join(tmp, 'q', 'summarizing-logs'));
-    const md = path.join(s, 'SKILL.md');
-    fs.writeFileSync(md, fs.readFileSync(md, 'utf8').replace('選択肢を提示するツールで提示し、回答を待つ。', 'コマンドを実行するツールで `node "<SKILL.md があるフォルダ>/scripts/count-log-levels.mjs" <ログファイルのパス>` を実行する。\n選択肢を提示するツールで提示し、回答を待つ。'));
-    assert.equal(run([s, path.join(tmp, 'q.html')]).status, 0);
-    const html = fs.readFileSync(path.join(tmp, 'q.html'), 'utf8');
-    assert.ok(html.includes('"Bash(node \\"&lt;SKILL.md があるフォルダ&gt;/scripts/count-log-levels.mjs\\":*)"'));
-    assert.ok(!html.includes('count-log-levels.mjs:*'), '閉じた二重引用符を外さない');
   });
 
   test('引数の誤りと SKILL.md がないときは 2', () => {

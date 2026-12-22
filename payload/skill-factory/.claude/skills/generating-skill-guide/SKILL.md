@@ -1,6 +1,6 @@
 ---
 name: generating-skill-guide
-description: スキルのフォルダの SKILL.md、スクリプトの頭の説明、見本を作るコマンドの出力、assets/guide/ の断片から、「skill構成のマインドマップ」「skill出力の見本」「skillスクリプトの一覧」「skillを使う前に」の章を持つ人向けの案内を、スクリプトを実行して、そのスキルの guide.html に 1 つの HTML で書く。発動する場面は、「スキルのフォルダの guide.html を作って」「このスキルの案内を作り直して」と頼まれたとき。発動しない場面は、スキルの中身を書くか直すこと、skill-factory の段階の図を描くこと、スキルの一覧の HTML を作ること。
+description: スキルのフォルダの SKILL.md、スクリプトの頭の説明、見本を作るコマンドの出力、assets/guide/ の表と認定.json から、「依頼の例」「出力の例」「事前に必要なもの」「実行中に確認されること」「読み書きする場所」「処理の流れ」「スクリプトの一覧」の章を持つ人向けの案内を、スクリプトを実行して、そのスキルの guide.html に 1 つの HTML で書く。発動する場面は、「スキルのフォルダの guide.html を作って」「このスキルの案内を作り直して」と頼まれたとき。発動しない場面は、スキルの中身を書くか直すこと、skill-factory の段階の図を描くこと、スキルの一覧の HTML を作ること。
 ---
 
 # スキルの案内の作成
@@ -47,7 +47,7 @@ description: スキルのフォルダの SKILL.md、スクリプトの頭の説�
 ## できないこと
 
 - 扱わない依頼: 対象のスキルの SKILL.md、リファレンス、スクリプトを書くか直す依頼、guide.html の文を手で直す依頼、2 つ以上のスキルの一覧の HTML を作る依頼
-- 扱えない入力: SKILL.md を持たないフォルダ、見本を作るコマンドの行が「node scripts/<名前> "<見本のフォルダ>"」の形でないスキル、見本を作るコマンドが失敗するスキル
+- 扱えない入力: SKILL.md を持たないフォルダ、使う step を持つスクリプトの頭に「// 目的:」の行がないスキル、`assets/guide/認定.json` の形が `references/認定.schema.json` に合わないスキル、見本を作るコマンドの行が「node scripts/<名前> "<見本のフォルダ>"」の形でないスキル、見本を作るコマンドが失敗するスキル
 
 ## 使い方の例
 
@@ -55,14 +55,6 @@ description: スキルのフォルダの SKILL.md、スクリプトの頭の説�
 
 ```text
 skills/designing-black-box-test-cases の guide.html を作って
-```
-
-スキルの案内の例:
-
-```text
-skills/designing-black-box-test-cases/guide.html
-左の目次: skill構成のマインドマップ、skill出力の見本、skillスクリプトの一覧、skillを使う前に
-右の中身: 目次で選んだ 1 つの章(skill構成のマインドマップは、一言で、入力、出力、フロー、リファレンス、スクリプトの枝を持つ図)
 ```
 
 見本を作るコマンド: `node scripts/make-sample.mjs "<見本のフォルダ>"`
@@ -78,7 +70,7 @@ skills/designing-black-box-test-cases/guide.html
 | パス | 役割 | 使う step |
 |---|---|---|
 | `scripts/check-final-outputs.mjs` | 最終出力の表の、出力の種類が「ファイル」と「フォルダ」の行を、作業フォルダの中身と比べる | 4-1 |
-| `scripts/generate-guide.mjs` | スキルのフォルダの SKILL.md、スクリプトの頭の説明、見本を作るコマンドの出力、assets/guide/ の断片から、人向けの案内 guide.html を作る。同じ入力からは、いつも 1 字も違わない HTML を作る | 3-1(引数 --check)、3-3(引数 書く先の guide.html のパス) |
+| `scripts/generate-guide.mjs` | スキルのフォルダの SKILL.md、スクリプトの頭の説明、見本を作るコマンドの出力、assets/guide/ の表と認定.json から、人向けの案内 guide.html を作る。同じ入力からは、いつも 1 字も違わない HTML を作る | 3-1(引数 --check)、3-3(引数 書く先の guide.html のパス) |
 | `scripts/make-sample.mjs` | 架空のスキル(ログの要約)を一時フォルダに書き、generate-guide.mjs を実行してその guide.html を作り、見本として書く。テストも、この架空のスキルを使う | なし(見本を作るコマンド) |
 
 ## 使用するリファレンス
@@ -191,7 +183,7 @@ skills/designing-black-box-test-cases/guide.html
 
 終了コードが 2 のときは、中止する。
 理由: <案内を作るスキルのフォルダ> の guide.html の中身を作れない(<標準エラーの行>)。
-ユーザーが次にすること: 標準エラーの行が指す SKILL.md の行か見本を作るコマンドを直してから、もう一度実行する。
+ユーザーが次にすること: 標準エラーの行が指す SKILL.md の行、見本を作るコマンド、スクリプトの頭の「// 目的:」の行、`assets/guide/認定.json` のどれかを直してから、もう一度実行する。
 中止までの成果物: なし
 
 終了コードが 0 なら「変更なし」を、1 なら「書く」を「書き換えの有無」にして終わる。

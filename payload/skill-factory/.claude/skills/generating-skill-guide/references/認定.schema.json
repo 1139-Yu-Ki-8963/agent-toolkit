@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "スキルの案内の認定",
+  "type": "object",
+  "required": ["安全性", "品質", "動作確認"],
+  "additionalProperties": false,
+  "properties": {
+    "安全性": { "$ref": "#/$defs/mark" },
+    "品質": { "$ref": "#/$defs/mark" },
+    "動作確認": { "$ref": "#/$defs/mark" }
+  },
+  "$defs": {
+    "mark": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": ["状態", "確かめた日", "根拠"],
+          "additionalProperties": false,
+          "properties": {
+            "状態": { "enum": ["確認済み"] },
+            "確かめた日": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+            "根拠": { "type": "array", "minItems": 1, "maxItems": 3, "items": { "type": "string", "minLength": 1 } }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["状態", "確かめた日", "根拠"],
+          "additionalProperties": false,
+          "properties": {
+            "状態": { "enum": ["未確認"] },
+            "確かめた日": { "type": ["string", "null"], "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+            "根拠": { "type": "array", "maxItems": 3, "items": { "type": "string", "minLength": 1 } }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -51,7 +51,7 @@ try {
     'references/見本.md': many(100, '# 見本\n\n## 目次\n\n- 見本\n\n## 見本\n\n'),
     'references/基準.md': '# 基準\n\n## 判定の基準\n\n- 基準: 架空\n',
     'scripts/a.mjs': HEAD, 'scripts/tests/test-a.mjs': HEAD, 'scripts/tests/見本のアプリ/index.js': 'x\n',
-    'assets/型.html': '<p></p>\n', 'assets/guide/用語.html': '<p></p>\n', '.tools/.gitignore': '*\n', 'LICENSE': 'MIT\n',
+    'assets/型.html': '<p></p>\n', 'assets/guide/認定.json': '{}\n', '.tools/.gitignore': '*\n', 'LICENSE': 'MIT\n',
   };
   const okTable = `${common}\n| \`references/見本.md\` | 見本 | 完成例 | 真似る完成例 | 見本 | 3-1 |\n| \`references/基準.md\` | 判定の基準 | 判定の基準 | 判断の基準と結果の形 | 基準 | 3-2 |`;
   const okSteps = 'assets/ の型はスクリプトが使うので、ファイルを読むツールで読まない。\n`scripts/a.mjs` が `assets/型.html` を読む。\n';
@@ -97,7 +97,7 @@ try {
   const r2 = run(bad);
   assert.equal(r2.status, 1, '外れがあれば 1');
   const want = [
-    'README.md', 'scripts/ の下に tests/ のほかのフォルダがある', 'assets/ の下に guide/ と 手順の進め方/ のほかのフォルダがある', 'assets/guide/ に、.html と 構成.md のほかのファイルかフォルダがある',
+    'README.md', 'scripts/ の下に tests/ のほかのフォルダがある', 'assets/ の下に guide/ と 手順の進め方/ のほかのフォルダがある', 'assets/guide/ に、構成.md と 認定.json のほかのファイルかフォルダがある',
     '.gitignore がない', '「違う章」が', '章の種類が「判定の基準」か「雛形」でない', '.md でないファイル', '行の数が 100 より少ない(11 行)', '使う step が「すべて」の行がある',
     'のどれでもない(便利だから)', 'どの step からも読まれていない', '表に、このファイルの行がない', 'assets/ のファイルを読ませている',
   ];
