@@ -1,471 +1,483 @@
 {
- "note": "一覧の画面 2 の「置き場所」の、名前に / を持たない出力の置き場所。スキルごとに、出力の名前 names と、置き場所の型 type を持つ。型は、聞く(実行のときにユーザーに聞いて決める。入力の項目 item と、答えがないときの既定 default)、既存を直す(ユーザーが渡した、直す対象のファイル。入力の項目 item)、決まった場所(スキルが固定している場所 path)、聞かない(聞く入力も固定の場所もない。スキルの設計ミスの疑いとして、顔文字で出す)の 4 つ。evidence は、SKILL.md の行と短い引用で、確かめた場所。",
- "placements": {
-  "checking-design-document-for-ai-input": [
-   {
-    "names": [
-     "AIへの入力の点検の結果-<日時>.html"
+  "note": "一覧の画面 2 の「置き場所」の、名前に / を持たない出力の置き場所。スキルごとに、出力の名前 names と、置き場所の型 type を持つ。型は、聞く(実行のときにユーザーに聞いて決める。入力の項目 item と、答えがないときの既定 default)、既存を直す(ユーザーが渡した、直す対象のファイル。入力の項目 item)、決まった場所(スキルが固定している場所 path)、聞かない(聞く入力も固定の場所もない。スキルの設計ミスの疑いとして、顔文字で出す)の 4 つ。evidence は、SKILL.md の行と短い引用で、確かめた場所。",
+  "placements": {
+    "reporting-textlint-findings": [
+      {
+        "names": [
+          "<対象名>-textlint-<日時>.html"
+        ],
+        "type": "聞く",
+        "item": "出力先",
+        "default": "なし",
+        "path": null,
+        "evidence": "SKILL.md:102 「デスクトップ、ダウンロード、場所を指定する の 3 択」"
+      }
     ],
-    "type": "聞く",
-    "item": "出力先のフォルダ",
-    "default": "最初の対象の設計書のフォルダ",
-    "path": null,
-    "evidence": "SKILL.md:20 「出力先のフォルダ」"
-   }
-  ],
-  "generating-specification-ledger": [
-   {
-    "names": [
-     "仕様管理票.html"
+    "checking-design-document-for-ai-input": [
+      {
+        "names": [
+          "AIへの入力の点検の結果-<日時>.html"
+        ],
+        "type": "聞く",
+        "item": "出力先のフォルダ",
+        "default": "最初の対象の設計書のフォルダ",
+        "path": null,
+        "evidence": "SKILL.md:20 「出力先のフォルダ」"
+      }
     ],
-    "type": "聞く",
-    "item": "仕様管理のフォルダ",
-    "default": "<作業フォルダ>/仕様管理/",
-    "path": null,
-    "evidence": "SKILL.md:31 「仕様管理のフォルダ」"
-   }
-  ],
-  "reconciling-specification-layers": [
-   {
-    "names": [
-     "仕様管理票.html"
+    "generating-specification-ledger": [
+      {
+        "names": [
+          "仕様管理票.html"
+        ],
+        "type": "聞く",
+        "item": "仕様管理のフォルダ",
+        "default": "<作業フォルダ>/仕様管理/",
+        "path": null,
+        "evidence": "SKILL.md:31 「仕様管理のフォルダ」"
+      }
     ],
-    "type": "聞く",
-    "item": "仕様管理のフォルダ",
-    "default": "<作業フォルダ>/仕様管理/",
-    "path": null,
-    "evidence": "SKILL.md:23 「仕様管理のフォルダ」"
-   },
-   {
-    "names": [
-     "検査の指摘.sarif.json"
+    "reconciling-specification-layers": [
+      {
+        "names": [
+          "仕様管理票.html"
+        ],
+        "type": "聞く",
+        "item": "仕様管理のフォルダ",
+        "default": "<作業フォルダ>/仕様管理/",
+        "path": null,
+        "evidence": "SKILL.md:23 「仕様管理のフォルダ」"
+      },
+      {
+        "names": [
+          "検査の指摘.sarif.json"
+        ],
+        "type": "聞く",
+        "item": "仕様管理のフォルダ",
+        "default": "<作業フォルダ>/仕様管理/",
+        "path": null,
+        "evidence": "SKILL.md:23 「仕様管理のフォルダ」"
+      }
     ],
-    "type": "聞く",
-    "item": "仕様管理のフォルダ",
-    "default": "<作業フォルダ>/仕様管理/",
-    "path": null,
-    "evidence": "SKILL.md:23 「仕様管理のフォルダ」"
-   }
-  ],
-  "designing-business-flow-test-scenarios": [
-   {
-    "names": [
-     "シナリオ-<工程>.json"
+    "designing-business-flow-test-scenarios": [
+      {
+        "names": [
+          "シナリオ-<工程>.json"
+        ],
+        "type": "聞く",
+        "item": "出力先のフォルダ",
+        "default": "1 件目の業務の資料があるフォルダ",
+        "path": null,
+        "evidence": "SKILL.md:40 「出力先のフォルダ」"
+      },
+      {
+        "names": [
+          "シナリオ-<工程>.html"
+        ],
+        "type": "聞く",
+        "item": "出力先のフォルダ",
+        "default": "1 件目の業務の資料があるフォルダ",
+        "path": null,
+        "evidence": "SKILL.md:40 「出力先のフォルダ」"
+      }
     ],
-    "type": "聞く",
-    "item": "出力先のフォルダ",
-    "default": "1 件目の業務の資料があるフォルダ",
-    "path": null,
-    "evidence": "SKILL.md:40 「出力先のフォルダ」"
-   },
-   {
-    "names": [
-     "シナリオ-<工程>.html"
+    "checking-detailed-design-against-basic-design": [
+      {
+        "names": [
+          "突き合わせの結果-<機能>-<日時>.html"
+        ],
+        "type": "聞く",
+        "item": "結果の HTML の出力先のフォルダ",
+        "default": "スキルを呼んだ作業のフォルダ",
+        "path": null,
+        "evidence": "SKILL.md:36 「結果の HTML の出力先のフォルダ」"
+      }
     ],
-    "type": "聞く",
-    "item": "出力先のフォルダ",
-    "default": "1 件目の業務の資料があるフォルダ",
-    "path": null,
-    "evidence": "SKILL.md:40 「出力先のフォルダ」"
-   }
-  ],
-  "checking-detailed-design-against-basic-design": [
-   {
-    "names": [
-     "突き合わせの結果-<機能>-<日時>.html"
+    "generating-design-decision-record": [
+      {
+        "names": [
+          "DESIGN.mdの決定の記録.json"
+        ],
+        "type": "聞く",
+        "item": "プロジェクトのフォルダ",
+        "default": "スキルを呼んだ作業のフォルダから上へ .git を探したフォルダ",
+        "path": null,
+        "evidence": "SKILL.md:28 「プロジェクトのフォルダ」"
+      }
     ],
-    "type": "聞く",
-    "item": "結果の HTML の出力先のフォルダ",
-    "default": "スキルを呼んだ作業のフォルダ",
-    "path": null,
-    "evidence": "SKILL.md:36 「結果の HTML の出力先のフォルダ」"
-   }
-  ],
-  "generating-design-decision-record": [
-   {
-    "names": [
-     "DESIGN.mdの決定の記録.json"
+    "generating-design-md-and-system-html": [
+      {
+        "names": [
+          "DESIGN.md"
+        ],
+        "type": "聞く",
+        "item": "プロジェクトのフォルダ",
+        "default": "スキルを呼んだ作業のフォルダで git rev-parse --show-toplevel の出力",
+        "path": null,
+        "evidence": "SKILL.md:30 「プロジェクトのフォルダ」"
+      },
+      {
+        "names": [
+          "デザインシステム.html"
+        ],
+        "type": "聞かない",
+        "item": null,
+        "default": null,
+        "path": null,
+        "evidence": "SKILL.md:41,43 「<結果のフォルダ>/」(入力の表に結果のフォルダの項目なし。SKILL.md:144 の scripts/decide-input.mjs が <プロジェクトのフォルダ>/design-system-results/<日時> を固定で決める)"
+      }
     ],
-    "type": "聞く",
-    "item": "プロジェクトのフォルダ",
-    "default": "スキルを呼んだ作業のフォルダから上へ .git を探したフォルダ",
-    "path": null,
-    "evidence": "SKILL.md:28 「プロジェクトのフォルダ」"
-   }
-  ],
-  "generating-design-md-and-system-html": [
-   {
-    "names": [
-     "DESIGN.md"
+    "checking-ui-accessibility-with-axe-core": [
+      {
+        "names": [
+          "アクセシビリティの検査結果.json"
+        ],
+        "type": "聞く",
+        "item": "出力先のフォルダ",
+        "default": "e2e/ のフォルダがあるときは <e2e/ のフォルダ>/reports/axe-core/、ないときは作業フォルダの axe-core-results/",
+        "path": null,
+        "evidence": "SKILL.md:28 「出力先のフォルダ」"
+      },
+      {
+        "names": [
+          "アクセシビリティの検査結果.html"
+        ],
+        "type": "聞く",
+        "item": "出力先のフォルダ",
+        "default": "e2e/ のフォルダがあるときは <e2e/ のフォルダ>/reports/axe-core/、ないときは作業フォルダの axe-core-results/",
+        "path": null,
+        "evidence": "SKILL.md:28 「出力先のフォルダ」"
+      }
     ],
-    "type": "聞く",
-    "item": "プロジェクトのフォルダ",
-    "default": "スキルを呼んだ作業のフォルダで git rev-parse --show-toplevel の出力",
-    "path": null,
-    "evidence": "SKILL.md:30 「プロジェクトのフォルダ」"
-   },
-   {
-    "names": [
-     "デザインシステム.html"
+    "managing-design-md-rules-from-review-findings": [
+      {
+        "names": [
+          "書き戻しの案.html"
+        ],
+        "type": "聞く",
+        "item": "記録の置き場",
+        "default": "<プロジェクトのフォルダ>/ui-review-writeback/(結果のフォルダは <記録の置き場>/<YYYY-MM-DD-HHMM>/)",
+        "path": null,
+        "evidence": "SKILL.md:30 「記録の置き場」"
+      },
+      {
+        "names": [
+          "DESIGN.mdの決定の記録.json"
+        ],
+        "type": "聞く",
+        "item": "プロジェクトのフォルダ",
+        "default": null,
+        "path": null,
+        "evidence": "SKILL.md:26 「プロジェクトのフォルダ」(必須。読み取れないときは聞き取る)"
+      }
     ],
-    "type": "聞かない",
-    "item": null,
-    "default": null,
-    "path": null,
-    "evidence": "SKILL.md:41,43 「<結果のフォルダ>/」(入力の表に結果のフォルダの項目なし。SKILL.md:144 の scripts/decide-input.mjs が <プロジェクトのフォルダ>/design-system-results/<日時> を固定で決める)"
-   }
-  ],
-  "checking-ui-accessibility-with-axe-core": [
-   {
-    "names": [
-     "アクセシビリティの検査結果.json"
+    "checking-ui-against-design-md": [
+      {
+        "names": [
+          "指摘の一覧.json"
+        ],
+        "type": "聞く",
+        "item": "結果のフォルダ",
+        "default": "<結果の置き場>/<YYYY-MM-DD-HHMM>/(結果の置き場は <git の最上位のフォルダの親>/ui-check-results/<...>/)",
+        "path": null,
+        "evidence": "SKILL.md:36 「結果のフォルダ」"
+      },
+      {
+        "names": [
+          "指摘の一覧.html"
+        ],
+        "type": "聞く",
+        "item": "結果のフォルダ",
+        "default": "<結果の置き場>/<YYYY-MM-DD-HHMM>/(結果の置き場は <git の最上位のフォルダの親>/ui-check-results/<...>/)",
+        "path": null,
+        "evidence": "SKILL.md:36 「結果のフォルダ」"
+      },
+      {
+        "names": [
+          "直す指摘の選択.json"
+        ],
+        "type": "聞く",
+        "item": "結果のフォルダ",
+        "default": "<結果の置き場>/<YYYY-MM-DD-HHMM>/(結果の置き場は <git の最上位のフォルダの親>/ui-check-results/<...>/)",
+        "path": null,
+        "evidence": "SKILL.md:36 「結果のフォルダ」"
+      }
     ],
-    "type": "聞く",
-    "item": "出力先のフォルダ",
-    "default": "e2e/ のフォルダがあるときは <e2e/ のフォルダ>/reports/axe-core/、ないときは作業フォルダの axe-core-results/",
-    "path": null,
-    "evidence": "SKILL.md:28 「出力先のフォルダ」"
-   },
-   {
-    "names": [
-     "アクセシビリティの検査結果.html"
+    "fixing-ui-against-design-md": [
+      {
+        "names": [
+          "直した画面のファイル"
+        ],
+        "type": "既存を直す",
+        "item": "指摘の一覧のフォルダ",
+        "default": null,
+        "path": null,
+        "evidence": "SKILL.md:49 「<直した画面のファイルのパス>」"
+      },
+      {
+        "names": [
+          "直さないと決めた箇所の一覧"
+        ],
+        "type": "決まった場所",
+        "item": null,
+        "default": null,
+        "path": "<プロジェクトのフォルダ>/ui-check-results/直さないと決めた箇所の一覧.json",
+        "evidence": "SKILL.md:43 「決まった場所」"
+      },
+      {
+        "names": [
+          "直した行.json"
+        ],
+        "type": "聞く",
+        "item": "指摘の一覧のフォルダ",
+        "default": null,
+        "path": null,
+        "evidence": "SKILL.md:40 「指摘の一覧のフォルダ」(出力は <指摘の一覧のフォルダ>/直した行.json、SKILL.md:52)"
+      }
     ],
-    "type": "聞く",
-    "item": "出力先のフォルダ",
-    "default": "e2e/ のフォルダがあるときは <e2e/ のフォルダ>/reports/axe-core/、ないときは作業フォルダの axe-core-results/",
-    "path": null,
-    "evidence": "SKILL.md:28 「出力先のフォルダ」"
-   }
-  ],
-  "managing-design-md-rules-from-review-findings": [
-   {
-    "names": [
-     "書き戻しの案.html"
+    "designing-black-box-test-cases": [
+      {
+        "names": [
+          "テストケース-<工程>.json",
+          "テスト仕様書.html"
+        ],
+        "type": "聞く",
+        "item": "出力先のフォルダ",
+        "default": "1 件目のテストベースのファイルがあるフォルダ",
+        "path": null,
+        "evidence": "SKILL.md:42 「| 出力先のフォルダ |」(依頼の文面、既定の値を使う)"
+      }
     ],
-    "type": "聞く",
-    "item": "記録の置き場",
-    "default": "<プロジェクトのフォルダ>/ui-review-writeback/(結果のフォルダは <記録の置き場>/<YYYY-MM-DD-HHMM>/)",
-    "path": null,
-    "evidence": "SKILL.md:30 「記録の置き場」"
-   },
-   {
-    "names": [
-     "DESIGN.mdの決定の記録.json"
+    "setting-up-test-case-provisional-values": [
+      {
+        "names": [
+          "テスト仕様書-<工程>-仮を決めた版-<番号>.html"
+        ],
+        "type": "聞く",
+        "item": "出力先のフォルダ",
+        "default": "テストケースの JSON があるフォルダ",
+        "path": null,
+        "evidence": "SKILL.md:29 「| 出力先のフォルダ |」(依頼の文面、既定の値を使う)"
+      }
     ],
-    "type": "聞く",
-    "item": "プロジェクトのフォルダ",
-    "default": null,
-    "path": null,
-    "evidence": "SKILL.md:26 「プロジェクトのフォルダ」(必須。読み取れないときは聞き取る)"
-   }
-  ],
-  "checking-ui-against-design-md": [
-   {
-    "names": [
-     "指摘の一覧.json"
+    "checking-skill-duplication": [
+      {
+        "names": [
+          "<スキル>-重複の検査-<日時>.html"
+        ],
+        "type": "聞く",
+        "item": "報告の出力先のフォルダ",
+        "default": null,
+        "path": null,
+        "evidence": "SKILL.md:18 「聞き取る(step 2-2)」"
+      }
     ],
-    "type": "聞く",
-    "item": "結果のフォルダ",
-    "default": "<結果の置き場>/<YYYY-MM-DD-HHMM>/(結果の置き場は <git の最上位のフォルダの親>/ui-check-results/<...>/)",
-    "path": null,
-    "evidence": "SKILL.md:36 「結果のフォルダ」"
-   },
-   {
-    "names": [
-     "指摘の一覧.html"
+    "scoring-skill-structure-and-danger": [
+      {
+        "names": [
+          "<スキル>-構造と危険の静的チェック-<日時>.html"
+        ],
+        "type": "聞く",
+        "item": "報告の出力先のフォルダ",
+        "default": null,
+        "path": null,
+        "evidence": "SKILL.md:18 「聞き取る(step 2-2)」"
+      }
     ],
-    "type": "聞く",
-    "item": "結果のフォルダ",
-    "default": "<結果の置き場>/<YYYY-MM-DD-HHMM>/(結果の置き場は <git の最上位のフォルダの親>/ui-check-results/<...>/)",
-    "path": null,
-    "evidence": "SKILL.md:36 「結果のフォルダ」"
-   },
-   {
-    "names": [
-     "直す指摘の選択.json"
+    "running-skill-verification": [
+      {
+        "names": [
+          "検証の報告.html",
+          "状態.json"
+        ],
+        "type": "聞かない",
+        "item": "検証計画書のパス(検証用のフォルダは計画書が挙げるパスから受け取る。場所を聞く入力の項目はない)",
+        "default": null,
+        "path": null,
+        "evidence": "SKILL.md:18 「検証計画書が挙げるパスを受け取る」、SKILL.md:25 検証計画書のパスのみ"
+      }
     ],
-    "type": "聞く",
-    "item": "結果のフォルダ",
-    "default": "<結果の置き場>/<YYYY-MM-DD-HHMM>/(結果の置き場は <git の最上位のフォルダの親>/ui-check-results/<...>/)",
-    "path": null,
-    "evidence": "SKILL.md:36 「結果のフォルダ」"
-   }
-  ],
-  "fixing-ui-against-design-md": [
-   {
-    "names": [
-     "直した画面のファイル"
+    "managing-session-tasks": [
+      {
+        "names": [
+          "一覧のファイル"
+        ],
+        "type": "聞く",
+        "item": "一覧のファイルのパス",
+        "default": "同じ会話でこのスキルが前に使った一覧のファイルのパス",
+        "path": null,
+        "evidence": "SKILL.md:17 「聞き取る(step 2-2)」"
+      }
     ],
-    "type": "既存を直す",
-    "item": "指摘の一覧のフォルダ",
-    "default": null,
-    "path": null,
-    "evidence": "SKILL.md:49 「<直した画面のファイルのパス>」"
-   },
-   {
-    "names": [
-     "直さないと決めた箇所の一覧"
+    "triaging-sessions": [
+      {
+        "names": [
+          "確認事項の一覧"
+        ],
+        "type": "聞く",
+        "item": "確認事項の一覧のパス",
+        "default": "設定の report_path",
+        "path": null,
+        "evidence": "SKILL.md:19 「| 確認事項の一覧のパス |」(任意、既定の値を使う)"
+      }
     ],
-    "type": "決まった場所",
-    "item": null,
-    "default": null,
-    "path": "<プロジェクトのフォルダ>/ui-check-results/直さないと決めた箇所の一覧.json",
-    "evidence": "SKILL.md:43 「決まった場所」"
-   },
-   {
-    "names": [
-     "直した行.json"
+    "defining-skill-requirements": [
+      {
+        "names": [
+          "要件定義書.md",
+          "聞き取りの記録.md"
+        ],
+        "type": "聞く",
+        "item": "要件定義書の出力先のフォルダ",
+        "default": null,
+        "path": null,
+        "evidence": "SKILL.md:23 「聞き取る(step 2-2)」"
+      }
     ],
-    "type": "聞く",
-    "item": "指摘の一覧のフォルダ",
-    "default": null,
-    "path": null,
-    "evidence": "SKILL.md:40 「指摘の一覧のフォルダ」(出力は <指摘の一覧のフォルダ>/直した行.json、SKILL.md:52)"
-   }
-  ],
-  "designing-black-box-test-cases": [
-   {
-    "names": [
-     "テストケース-<工程>.json",
-     "テスト仕様書.html"
+    "designing-skill-structure": [
+      {
+        "names": [
+          "分割設計書.md"
+        ],
+        "type": "聞く",
+        "item": "出力先のフォルダ",
+        "default": "要件定義書のパスのフォルダ",
+        "path": null,
+        "evidence": "SKILL.md:25 「| 出力先のフォルダ |」(任意、既定の値を使う)"
+      }
     ],
-    "type": "聞く",
-    "item": "出力先のフォルダ",
-    "default": "1 件目のテストベースのファイルがあるフォルダ",
-    "path": null,
-    "evidence": "SKILL.md:42 「| 出力先のフォルダ |」(依頼の文面、既定の値を使う)"
-   }
-  ],
-  "setting-up-test-case-provisional-values": [
-   {
-    "names": [
-     "テスト仕様書-<工程>-仮を決めた版-<番号>.html"
+    "designing-skill-phases": [
+      {
+        "names": [
+          "構成の案.md"
+        ],
+        "type": "聞く",
+        "item": "出力先のフォルダ",
+        "default": "<分割設計書のパスのフォルダ>/skills/<スキルの名前>/",
+        "path": null,
+        "evidence": "SKILL.md:30 「| 出力先のフォルダ |」(任意、既定の値を使う)"
+      }
     ],
-    "type": "聞く",
-    "item": "出力先のフォルダ",
-    "default": "テストケースの JSON があるフォルダ",
-    "path": null,
-    "evidence": "SKILL.md:29 「| 出力先のフォルダ |」(依頼の文面、既定の値を使う)"
-   }
-  ],
-  "checking-skill-duplication": [
-   {
-    "names": [
-     "<スキル>-重複の検査-<日時>.html"
+    "drafting-skill-with-template": [
+      {
+        "names": [
+          "SKILL.md"
+        ],
+        "type": "聞く",
+        "item": "出力先のフォルダ",
+        "default": null,
+        "path": null,
+        "evidence": "SKILL.md:36 「聞き取る(step 2-2)」"
+      }
     ],
-    "type": "聞く",
-    "item": "報告の出力先のフォルダ",
-    "default": null,
-    "path": null,
-    "evidence": "SKILL.md:18 「聞き取る(step 2-2)」"
-   }
-  ],
-  "scoring-skill-structure-and-danger": [
-   {
-    "names": [
-     "<スキル>-構造と危険の静的チェック-<日時>.html"
+    "fixing-skill": [
+      {
+        "names": [
+          "直したスキルのファイル"
+        ],
+        "type": "既存を直す",
+        "item": "対象のスキルのフォルダ",
+        "default": null,
+        "path": null,
+        "evidence": "SKILL.md:34 「対象のスキルのフォルダ」、46 「直したスキルのファイル」"
+      }
     ],
-    "type": "聞く",
-    "item": "報告の出力先のフォルダ",
-    "default": null,
-    "path": null,
-    "evidence": "SKILL.md:18 「聞き取る(step 2-2)」"
-   }
-  ],
-  "running-skill-verification": [
-   {
-    "names": [
-     "検証の報告.html",
-     "状態.json"
+    "designing-skill-test-cases": [
+      {
+        "names": [
+          "テスト計画書.md"
+        ],
+        "type": "聞く",
+        "item": "出力先のフォルダ",
+        "default": "<テスト対象のスキルのフォルダ>/tests/",
+        "path": null,
+        "evidence": "SKILL.md:37 「出力先のフォルダ」、51 「テスト計画書.md」"
+      }
     ],
-    "type": "聞かない",
-    "item": "検証計画書のパス(検証用のフォルダは計画書が挙げるパスから受け取る。場所を聞く入力の項目はない)",
-    "default": null,
-    "path": null,
-    "evidence": "SKILL.md:18 「検証計画書が挙げるパスを受け取る」、SKILL.md:25 検証計画書のパスのみ"
-   }
-  ],
-  "managing-session-tasks": [
-   {
-    "names": [
-     "一覧のファイル"
+    "designing-skill-test-scenarios": [
+      {
+        "names": [
+          "テスト計画書.md"
+        ],
+        "type": "既存を直す",
+        "item": "テスト計画書のパス",
+        "default": null,
+        "path": null,
+        "evidence": "SKILL.md:26 「テスト計画書のパス」、35 「<テスト計画書のパス>」"
+      }
     ],
-    "type": "聞く",
-    "item": "一覧のファイルのパス",
-    "default": "同じ会話でこのスキルが前に使った一覧のファイルのパス",
-    "path": null,
-    "evidence": "SKILL.md:17 「聞き取る(step 2-2)」"
-   }
-  ],
-  "triaging-sessions": [
-   {
-    "names": [
-     "確認事項の一覧"
+    "fixing-test-plan": [
+      {
+        "names": [
+          "テスト計画書.md"
+        ],
+        "type": "既存を直す",
+        "item": "テスト計画書のパス",
+        "default": "判定の記録の「- テスト計画書のパス:」の行の値",
+        "path": null,
+        "evidence": "SKILL.md:29 「テスト計画書のパス」、40 「直したテスト計画書」"
+      }
     ],
-    "type": "聞く",
-    "item": "確認事項の一覧のパス",
-    "default": "設定の report_path",
-    "path": null,
-    "evidence": "SKILL.md:19 「| 確認事項の一覧のパス |」(任意、既定の値を使う)"
-   }
-  ],
-  "defining-skill-requirements": [
-   {
-    "names": [
-     "要件定義書.md",
-     "聞き取りの記録.md"
+    "fixing-text-with-rules": [
+      {
+        "names": [
+          "直した文書"
+        ],
+        "type": "既存を直す",
+        "item": "対象のパス",
+        "default": null,
+        "path": null,
+        "evidence": "SKILL.md:18 「対象のパス」、54 「<対象のパス>が指すファイル」"
+      }
     ],
-    "type": "聞く",
-    "item": "要件定義書の出力先のフォルダ",
-    "default": null,
-    "path": null,
-    "evidence": "SKILL.md:23 「聞き取る(step 2-2)」"
-   }
-  ],
-  "designing-skill-structure": [
-   {
-    "names": [
-     "分割設計書.md"
+    "drawing-skill-factory-figure": [
+      {
+        "names": [
+          "<段階>-<順>-<図の種類>.svg"
+        ],
+        "type": "聞く",
+        "item": "出力先のフォルダ",
+        "default": null,
+        "path": null,
+        "evidence": "SKILL.md:21 「出力先のフォルダ」「聞き取る」、39 「<出力先のフォルダ>/<段階の番号>-…」"
+      }
     ],
-    "type": "聞く",
-    "item": "出力先のフォルダ",
-    "default": "要件定義書のパスのフォルダ",
-    "path": null,
-    "evidence": "SKILL.md:25 「| 出力先のフォルダ |」(任意、既定の値を使う)"
-   }
-  ],
-  "designing-skill-phases": [
-   {
-    "names": [
-     "構成の案.md"
+    "updating-skill-factory-ui-state": [
+      {
+        "names": [
+          "state.json"
+        ],
+        "type": "聞く",
+        "item": "出力先のフォルダ",
+        "default": null,
+        "path": null,
+        "evidence": "SKILL.md:23 「出力先のフォルダ」「聞き取る」、39 「<出力先のフォルダ>/state.json」"
+      }
     ],
-    "type": "聞く",
-    "item": "出力先のフォルダ",
-    "default": "<分割設計書のパスのフォルダ>/skills/<スキルの名前>/",
-    "path": null,
-    "evidence": "SKILL.md:30 「| 出力先のフォルダ |」(任意、既定の値を使う)"
-   }
-  ],
-  "drafting-skill-with-template": [
-   {
-    "names": [
-     "SKILL.md"
+    "revising-skill-writing-rule": [
+      {
+        "names": [
+          "規約の一式の 4 ファイル",
+          "設計書の決定の記録"
+        ],
+        "type": "既存を直す",
+        "item": "規約の一式のフォルダ(4 ファイル)、設計書のパス(決定の記録)",
+        "default": null,
+        "path": null,
+        "evidence": "SKILL.md:36 「規約の一式のフォルダ」、38 「設計書のパス」、48-50 出力の行"
+      }
     ],
-    "type": "聞く",
-    "item": "出力先のフォルダ",
-    "default": null,
-    "path": null,
-    "evidence": "SKILL.md:36 「聞き取る(step 2-2)」"
-   }
-  ],
-  "fixing-skill": [
-   {
-    "names": [
-     "直したスキルのファイル"
-    ],
-    "type": "既存を直す",
-    "item": "対象のスキルのフォルダ",
-    "default": null,
-    "path": null,
-    "evidence": "SKILL.md:34 「対象のスキルのフォルダ」、46 「直したスキルのファイル」"
-   }
-  ],
-  "designing-skill-test-cases": [
-   {
-    "names": [
-     "テスト計画書.md"
-    ],
-    "type": "聞く",
-    "item": "出力先のフォルダ",
-    "default": "<テスト対象のスキルのフォルダ>/tests/",
-    "path": null,
-    "evidence": "SKILL.md:37 「出力先のフォルダ」、51 「テスト計画書.md」"
-   }
-  ],
-  "designing-skill-test-scenarios": [
-   {
-    "names": [
-     "テスト計画書.md"
-    ],
-    "type": "既存を直す",
-    "item": "テスト計画書のパス",
-    "default": null,
-    "path": null,
-    "evidence": "SKILL.md:26 「テスト計画書のパス」、35 「<テスト計画書のパス>」"
-   }
-  ],
-  "fixing-test-plan": [
-   {
-    "names": [
-     "テスト計画書.md"
-    ],
-    "type": "既存を直す",
-    "item": "テスト計画書のパス",
-    "default": "判定の記録の「- テスト計画書のパス:」の行の値",
-    "path": null,
-    "evidence": "SKILL.md:29 「テスト計画書のパス」、40 「直したテスト計画書」"
-   }
-  ],
-  "fixing-text-with-rules": [
-   {
-    "names": [
-     "直した文書"
-    ],
-    "type": "既存を直す",
-    "item": "対象のパス",
-    "default": null,
-    "path": null,
-    "evidence": "SKILL.md:18 「対象のパス」、54 「<対象のパス>が指すファイル」"
-   }
-  ],
-  "drawing-skill-factory-figure": [
-   {
-    "names": [
-     "<段階>-<順>-<図の種類>.svg"
-    ],
-    "type": "聞く",
-    "item": "出力先のフォルダ",
-    "default": null,
-    "path": null,
-    "evidence": "SKILL.md:21 「出力先のフォルダ」「聞き取る」、39 「<出力先のフォルダ>/<段階の番号>-…」"
-   }
-  ],
-  "updating-skill-factory-ui-state": [
-   {
-    "names": [
-     "state.json"
-    ],
-    "type": "聞く",
-    "item": "出力先のフォルダ",
-    "default": null,
-    "path": null,
-    "evidence": "SKILL.md:23 「出力先のフォルダ」「聞き取る」、39 「<出力先のフォルダ>/state.json」"
-   }
-  ],
-  "revising-skill-writing-rule": [
-   {
-    "names": [
-     "規約の一式の 4 ファイル",
-     "設計書の決定の記録"
-    ],
-    "type": "既存を直す",
-    "item": "規約の一式のフォルダ(4 ファイル)、設計書のパス(決定の記録)",
-    "default": null,
-    "path": null,
-    "evidence": "SKILL.md:36 「規約の一式のフォルダ」、38 「設計書のパス」、48-50 出力の行"
-   }
-  ],
-  "exporting-slides-to-html": [
-   {
-    "names": [
-     "<資料の名前>スライド.html"
-    ],
-    "type": "聞く",
-    "item": "資料のフォルダ(出力は、その直下に置く)",
-    "default": null,
-    "path": null,
-    "evidence": "SKILL.md:23 「ユーザーに聞く」、14 「資料のフォルダの直下の」(入力の資料のフォルダの直下)"
-   }
-  ]
- }
+    "exporting-slides-to-html": [
+      {
+        "names": [
+          "<資料の名前>スライド.html"
+        ],
+        "type": "聞く",
+        "item": "資料のフォルダ(出力は、その直下に置く)",
+        "default": null,
+        "path": null,
+        "evidence": "SKILL.md:23 「ユーザーに聞く」、14 「資料のフォルダの直下の」(入力の資料のフォルダの直下)"
+      }
+    ]
+  }
 }

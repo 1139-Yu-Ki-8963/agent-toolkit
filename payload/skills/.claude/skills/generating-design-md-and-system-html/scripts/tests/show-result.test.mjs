@@ -26,7 +26,7 @@ test('result は、規則の件数と HTML と入れなかった決まりの件�
   const f = path.join(D, 'DESIGN.md');
   fs.writeFileSync(f, '### Colors-01: a\n### Components-02: (消した規則)\n### Components-03: b\n');
   const a = run('result', '--status', '書く', '--design', f, '--html', 'out/デザインシステム.html', '--excluded', '2', '--banned-line', '禁止語の確かめ: 飛ばした(textlint がない(/x/textlint.js))');
-  assert.deepEqual(a.stdout.trim().split('\n'), [`DESIGN.md を書きました。規則は 2 件です。DESIGN.md: ${f}`, 'デザインシステムの HTML: out/デザインシステム.html', 'DESIGN.md に入れなかった決まり: 2 件', '禁止語の確かめ: 飛ばした(textlint がない(/x/textlint.js))', '次は、checking-ui-against-design-md で、この DESIGN.md と画面を照合できます。']);
+  assert.deepEqual(a.stdout.trim().split('\n'), [`DESIGN.md を書きました。規則は 2 件です。DESIGN.md: ${f}`, 'デザインシステムの HTML: out/デザインシステム.html', 'DESIGN.md に入れなかった決まり: 2 件', '禁止語の確かめ: 飛ばした(textlint がない(/x/textlint.js))', '次は、checking-ui-against-design-md で、この DESIGN.md と画面を突き合わせできます。']);
   const same = run('result', '--status', '変更なし', '--design', f, '--html', 'h', '--excluded', '0').stdout.trim().split('\n');
   assert.match(same[0], /^DESIGN.md は、決定の記録から変わる箇所がなく、書き換えませんでした。/);
   assert.equal(same[3], '禁止語の確かめ: 対象なし(DESIGN.md を書き換えなかった)');

@@ -1,61 +1,160 @@
 {
-  "説明": "skill-data-check の写しを持つスキルの一覧。正本 の値は、スキルのフォルダを、リポジトリの根(正本のフォルダから上へたどって最初に見つかる .git があるフォルダ)からの相対の場所で書く。~ で始まるパスと絶対パスは書かない。写すファイルを省略したときは、scripts の 4 本とそのテストと tests/ajv-skip.mjs の 9 ファイルとする。fingerprint を持たないスキルは、写すファイルを 7 ファイルに絞る。",
-  "スキル": [
-    {
-      "名前": "reporting-repository-design-inventory",
-      "正本": "payload/skills/.claude/skills/reporting-repository-design-inventory",
-      "写すファイル": ["scripts/check-shape.mjs", "scripts/check-links.mjs", "scripts/load-ajv.mjs", "scripts/tests/check-shape.test.mjs", "scripts/tests/check-links.test.mjs", "scripts/tests/load-ajv.test.mjs", "scripts/tests/ajv-skip.mjs"]
-    },
-    {
-      "名前": "generating-design-decision-record",
-      "正本": "payload/skills/.claude/skills/generating-design-decision-record"
-    },
-    {
-      "名前": "generating-design-md-and-system-html",
-      "正本": "payload/skills/.claude/skills/generating-design-md-and-system-html",
-      "写すファイル": ["scripts/check-shape.mjs", "scripts/check-links.mjs", "scripts/load-ajv.mjs", "scripts/tests/check-shape.test.mjs", "scripts/tests/check-links.test.mjs", "scripts/tests/load-ajv.test.mjs", "scripts/tests/ajv-skip.mjs"]
-    },
-    {
-      "名前": "reporting-measured-screen-appearance",
-      "正本": "payload/skills/.claude/skills/reporting-measured-screen-appearance",
-      "写すファイル": ["scripts/check-shape.mjs", "scripts/check-links.mjs", "scripts/load-ajv.mjs", "scripts/tests/check-shape.test.mjs", "scripts/tests/check-links.test.mjs", "scripts/tests/load-ajv.test.mjs", "scripts/tests/ajv-skip.mjs"]
-    },
-    {
-      "名前": "checking-ui-against-design-md",
-      "正本": "payload/skills/.claude/skills/checking-ui-against-design-md"
-    },
-    {
-      "名前": "fixing-ui-against-design-md",
-      "正本": "payload/skills/.claude/skills/fixing-ui-against-design-md"
-    },
-    {
-      "名前": "setting-up-test-case-provisional-values",
-      "正本": "payload/skills/.claude/skills/setting-up-test-case-provisional-values"
-    },
-    {
-      "名前": "generating-specification-ledger",
-      "正本": "payload/skills/.claude/skills/generating-specification-ledger",
-      "写すファイル": ["scripts/check-shape.mjs", "scripts/check-links.mjs", "scripts/load-ajv.mjs", "scripts/tests/check-shape.test.mjs", "scripts/tests/check-links.test.mjs", "scripts/tests/load-ajv.test.mjs", "scripts/tests/ajv-skip.mjs"]
-    },
-    {
-      "名前": "reconciling-specification-layers",
-      "正本": "payload/skills/.claude/skills/reconciling-specification-layers"
-    },
-    {
-      "名前": "designing-business-flow-test-scenarios",
-      "正本": "payload/skills/.claude/skills/designing-business-flow-test-scenarios"
-    },
-    {
-      "名前": "designing-black-box-test-cases",
-      "正本": "payload/skills/.claude/skills/designing-black-box-test-cases"
-    },
-    {
-      "名前": "setting-up-e2e-test-data",
-      "正本": "payload/skills/.claude/skills/setting-up-e2e-test-data"
-    },
-    {
-      "名前": "automating-e2e-test-execution",
-      "正本": "payload/skills/.claude/skills/automating-e2e-test-execution"
-    }
-  ]
+ "説明": "skill-data-check の写しを持つスキルの一覧。正本 の値は、スキルのフォルダを、リポジトリの根(正本のフォルダから上へたどって最初に見つかる .git があるフォルダ)からの相対の場所で書く。~ で始まるパスと絶対パスは書かない。写すファイルを省略したときは、scripts の 4 本とそのテストと tests/ajv-skip.mjs の 9 ファイルとする。fingerprint を持たないスキルは、写すファイルを 7 ファイルに絞る。",
+ "スキル": [
+  {
+   "名前": "reporting-repository-design-inventory",
+   "正本": "payload/skills/.claude/skills/reporting-repository-design-inventory",
+   "写すファイル": [
+    "scripts/check-shape.mjs",
+    "scripts/check-links.mjs",
+    "scripts/load-ajv.mjs",
+    "scripts/tests/check-shape.test.mjs",
+    "scripts/tests/check-links.test.mjs",
+    "scripts/tests/load-ajv.test.mjs",
+    "scripts/tests/ajv-skip.mjs"
+   ]
+  },
+  {
+   "名前": "generating-design-decision-record",
+   "正本": "payload/skills/.claude/skills/generating-design-decision-record"
+  },
+  {
+   "名前": "generating-design-md-and-system-html",
+   "正本": "payload/skills/.claude/skills/generating-design-md-and-system-html",
+   "写すファイル": [
+    "scripts/check-shape.mjs",
+    "scripts/check-links.mjs",
+    "scripts/load-ajv.mjs",
+    "scripts/tests/check-shape.test.mjs",
+    "scripts/tests/check-links.test.mjs",
+    "scripts/tests/load-ajv.test.mjs",
+    "scripts/tests/ajv-skip.mjs"
+   ]
+  },
+  {
+   "名前": "reporting-measured-screen-appearance",
+   "正本": "payload/skills/.claude/skills/reporting-measured-screen-appearance",
+   "写すファイル": [
+    "scripts/check-shape.mjs",
+    "scripts/check-links.mjs",
+    "scripts/load-ajv.mjs",
+    "scripts/tests/check-shape.test.mjs",
+    "scripts/tests/check-links.test.mjs",
+    "scripts/tests/load-ajv.test.mjs",
+    "scripts/tests/ajv-skip.mjs"
+   ]
+  },
+  {
+   "名前": "checking-ui-against-design-md",
+   "正本": "payload/skills/.claude/skills/checking-ui-against-design-md"
+  },
+  {
+   "名前": "fixing-ui-against-design-md",
+   "正本": "payload/skills/.claude/skills/fixing-ui-against-design-md"
+  },
+  {
+   "名前": "setting-up-test-case-provisional-values",
+   "正本": "payload/skills/.claude/skills/setting-up-test-case-provisional-values"
+  },
+  {
+   "名前": "generating-specification-ledger",
+   "正本": "payload/skills/.claude/skills/generating-specification-ledger",
+   "写すファイル": [
+    "scripts/check-shape.mjs",
+    "scripts/check-links.mjs",
+    "scripts/load-ajv.mjs",
+    "scripts/tests/check-shape.test.mjs",
+    "scripts/tests/check-links.test.mjs",
+    "scripts/tests/load-ajv.test.mjs",
+    "scripts/tests/ajv-skip.mjs"
+   ]
+  },
+  {
+   "名前": "reconciling-specification-layers",
+   "正本": "payload/skills/.claude/skills/reconciling-specification-layers"
+  },
+  {
+   "名前": "designing-business-flow-test-scenarios",
+   "正本": "payload/skills/.claude/skills/designing-business-flow-test-scenarios"
+  },
+  {
+   "名前": "designing-black-box-test-cases",
+   "正本": "payload/skills/.claude/skills/designing-black-box-test-cases"
+  },
+  {
+   "名前": "setting-up-e2e-test-data",
+   "正本": "payload/skills/.claude/skills/setting-up-e2e-test-data"
+  },
+  {
+   "名前": "automating-e2e-test-execution",
+   "正本": "payload/skills/.claude/skills/automating-e2e-test-execution"
+  },
+  {
+   "名前": "setting-up-design-md-lint-hook",
+   "正本": "payload/skills/.claude/skills/setting-up-design-md-lint-hook",
+   "写すファイル": [
+    "scripts/check-shape.mjs",
+    "scripts/check-links.mjs",
+    "scripts/load-ajv.mjs",
+    "scripts/tests/check-shape.test.mjs",
+    "scripts/tests/check-links.test.mjs",
+    "scripts/tests/load-ajv.test.mjs",
+    "scripts/tests/ajv-skip.mjs"
+   ]
+  },
+  {
+   "名前": "setting-up-e2e-test-harness",
+   "正本": "payload/skills/.claude/skills/setting-up-e2e-test-harness",
+   "写すファイル": [
+    "scripts/check-shape.mjs",
+    "scripts/check-links.mjs",
+    "scripts/load-ajv.mjs",
+    "scripts/tests/check-shape.test.mjs",
+    "scripts/tests/check-links.test.mjs",
+    "scripts/tests/load-ajv.test.mjs",
+    "scripts/tests/ajv-skip.mjs"
+   ]
+  },
+  {
+   "名前": "checking-ui-accessibility-with-axe-core",
+   "正本": "payload/skills/.claude/skills/checking-ui-accessibility-with-axe-core",
+   "写すファイル": [
+    "scripts/check-shape.mjs",
+    "scripts/fingerprint.mjs",
+    "scripts/load-ajv.mjs",
+    "scripts/tests/check-shape.test.mjs",
+    "scripts/tests/fingerprint.test.mjs",
+    "scripts/tests/load-ajv.test.mjs",
+    "scripts/tests/ajv-skip.mjs"
+   ]
+  },
+  {
+   "名前": "reconciling-ui-screenshots",
+   "正本": "payload/skills/.claude/skills/reconciling-ui-screenshots",
+   "写すファイル": [
+    "scripts/check-shape.mjs",
+    "scripts/check-links.mjs",
+    "scripts/load-ajv.mjs",
+    "scripts/tests/check-shape.test.mjs",
+    "scripts/tests/check-links.test.mjs",
+    "scripts/tests/load-ajv.test.mjs",
+    "scripts/tests/ajv-skip.mjs"
+   ]
+  },
+  {
+   "名前": "managing-design-md-rules-from-review-findings",
+   "正本": "payload/skills/.claude/skills/managing-design-md-rules-from-review-findings",
+   "写すファイル": [
+    "scripts/check-shape.mjs",
+    "scripts/check-links.mjs",
+    "scripts/fingerprint.mjs",
+    "scripts/load-ajv.mjs",
+    "scripts/tests/check-shape.test.mjs",
+    "scripts/tests/check-links.test.mjs",
+    "scripts/tests/fingerprint.test.mjs",
+    "scripts/tests/load-ajv.test.mjs",
+    "scripts/tests/ajv-skip.mjs"
+   ]
+  }
+ ]
 }

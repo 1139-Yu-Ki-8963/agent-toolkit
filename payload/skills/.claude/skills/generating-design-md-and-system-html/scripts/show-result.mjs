@@ -28,7 +28,7 @@ function main(argv) {
   if (a.status === '書く' && !/^禁止語の確かめ: (?:通った|飛ばした\(.+\)|対象なし\(.+\))$/.test(a['banned-line'] ?? '')) return stop('--banned-line(step 5-4 の標準出力の「禁止語の確かめ:」で始まる行)がないか、決めた形でない。', 'step 5-4 の標準出力の「禁止語の確かめ:」で始まる行を、1 字も変えずに --banned-line に渡して、もう一度実行する。');
   const banned = a.status === '書く' ? a['banned-line'] : '禁止語の確かめ: 対象なし(DESIGN.md を書き換えなかった)';
   const head = a.status === '書く' ? `DESIGN.md を書きました。規則は ${countRules(text)} 件です。DESIGN.md: ${a.design}` : `DESIGN.md は、決定の記録から変わる箇所がなく、書き換えませんでした。DESIGN.md: ${a.design}`;
-  console.log([head, `デザインシステムの HTML: ${a.html}`, `DESIGN.md に入れなかった決まり: ${a.excluded} 件`, banned, '次は、checking-ui-against-design-md で、この DESIGN.md と画面を照合できます。'].join('\n'));
+  console.log([head, `デザインシステムの HTML: ${a.html}`, `DESIGN.md に入れなかった決まり: ${a.excluded} 件`, banned, '次は、checking-ui-against-design-md で、この DESIGN.md と画面を突き合わせできます。'].join('\n'));
   return 0;
 }
 

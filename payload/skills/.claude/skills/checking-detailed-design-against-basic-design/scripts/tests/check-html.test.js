@@ -42,7 +42,7 @@ try {
     { id: 'i1', verdict: '不一致', severity: '中', reason: '詳細設計では氏名の桁数の決まりが違う' },
     { id: 'i3', verdict: '不一致', severity: '重大', reason: '詳細設計にメールの必須の決まりがない' },
     { id: 'i4', verdict: '不一致', severity: '軽', reason: '詳細設計に住所の任意の決まりがない' },
-    { id: 'i5', verdict: '判定できない', severity: 'なし', reason: '照合する語句「年齢」が 9〜9 行目にない' },
+    { id: 'i5', verdict: '判定できない', severity: 'なし', reason: '突き合わせる語句「年齢」が 9〜9 行目にない' },
     { id: 'i6', verdict: '一致', severity: 'なし', reason: '詳細設計に電話を任意とする決まりがある' }
   ]);
   write('基本設計に無い仕様.json', [{ id: 'e1', viewpoint: 'v1', searched: '基本設計の入力項目の見出しを探し、なかった。' }]);

@@ -70,7 +70,7 @@ try {
   check(JSON.stringify(at('docs/会員登録画面.md', 10).viewpoints) === '["v1","v2"]', '深い見出しの下の行が、上の見出しの範囲に入らない');
   check(JSON.stringify(at('docs/会員登録画面.md', 16).viewpoints) === '["v3"]', 'NFD の見出しの範囲の行が、その観点を持たない');
   check(at('docs/会員登録画面.md', 23).viewpoint === '' && JSON.stringify(at('docs/会員登録画面.md', 23).viewpoints) === '[]', 'どの見出しの範囲にも入らない行が、観点なしの記載にならない');
-  check(at('docs/会員登録画面.md', 6).phrase === '| 氏名 | はい | 20 |', '照合する語句が、記載の最初の行にならない');
+  check(at('docs/会員登録画面.md', 6).phrase === '| 氏名 | はい | 20 |', '突き合わせる語句が、記載の最初の行にならない');
   check(!records.some((record) => /商品検索|詳細|png/.test(record.file)), '除いた資料、詳細設計の資料、読めない資料が記載になっている');
   check(first.stdout.includes('基本設計の資料 3 本、記載 11 件(観点なし 4 件)'), '標準出力の件数が合わない(' + first.stdout + ')');
   const again = fs.readFileSync(path.join(dir, '記載の場所.json'), 'utf8');
@@ -122,7 +122,7 @@ try {
   const pipelessRecords = pipeless.status === 0 ? read() : [];
   const pipelessRanges = pipelessRecords.map((record) => record.start + '-' + record.end).join(',');
   check(pipelessRanges === '2-2,5-5,6-6,7-7,11-11,13-14,16-17', '行頭に「|」の無い表で、見出しの行と区切りの行を除き、データの行が 1 行ずつ記載にならない(表の区切りの行の - が 1 個の表、列の数が合わない区切りの行、「|」の無い --- の行を含む)(' + pipelessRanges + ' ' + pipeless.stderr + ')');
-  check((pipelessRecords.find((record) => record.start === 5) || {}).phrase === '氏名 | 文字 | 20', '行頭に「|」の無い表のデータの行の照合する語句が、その行にならない');
+  check((pipelessRecords.find((record) => record.start === 5) || {}).phrase === '氏名 | 文字 | 20', '行頭に「|」の無い表のデータの行の突き合わせる語句が、その行にならない');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

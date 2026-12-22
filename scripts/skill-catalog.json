@@ -4,96 +4,423 @@
       "dir": "skills",
       "title": "単体で動くスキル",
       "rules": [
-        { "name": "commit-and-pr-writing-rule", "ja": "コミットと PR の書き方", "docs": ["commit-and-pr-writing/commit-and-pr-writing-rule.md"] }
+        {
+          "name": "commit-and-pr-writing-rule",
+          "ja": "コミットと PR の書き方",
+          "docs": [
+            "commit-and-pr-writing/commit-and-pr-writing-rule.md"
+          ]
+        }
       ],
       "groups": [
-        { "name": "仕様", "note": "設計書を点検する" },
-        { "name": "UI", "note": "DESIGN.md で照合し、崩れを見る" },
-        { "name": "テスト", "note": "テストケースを作り、E2E で流す" },
-        { "name": "文章", "note": "textlint と Markdown" },
-        { "name": "管理", "note": "スキルとセッションを見回り、成果を報告する" }
+        {
+          "name": "仕様",
+          "note": "設計書を点検する"
+        },
+        {
+          "name": "UI",
+          "note": "DESIGN.md で照合し、崩れを見る"
+        },
+        {
+          "name": "テスト",
+          "note": "テストケースを作り、E2E で流す"
+        },
+        {
+          "name": "文章",
+          "note": "textlint と Markdown"
+        },
+        {
+          "name": "管理",
+          "note": "スキルとセッションを見回り、成果を報告する"
+        }
       ],
       "skills": [
-        { "name": "checking-design-document-for-ai-input", "ja": "設計書を AI に渡せるか点検する", "stage": "設計の点検 1", "cat": "仕様" },
-        { "name": "checking-detailed-design-against-basic-design", "ja": "基本設計と詳細設計を突き合わせる", "stage": "設計の点検 2", "cat": "仕様" },
-        { "name": "generating-specification-ledger", "ja": "設計書、コード、テストから、仕様管理票を作る", "stage": "設計の台帳 1", "cat": "仕様" },
-        { "name": "reconciling-specification-layers", "ja": "仕様管理票を今の設計書、コード、テストと突き合わせ、抜けとずれを出す", "stage": "設計の台帳 2", "cat": "仕様" },
-        { "name": "reporting-repository-design-inventory", "ja": "画面の見た目の現状調査をする", "stage": "画面の照合 1", "cat": "UI" },
-        { "name": "reporting-measured-screen-appearance", "ja": "画面を開いて測った見た目を、現状調査結果に補う", "stage": "画面の照合 2", "cat": "UI" },
-        { "name": "generating-design-decision-record", "ja": "値の正本と部品の作りを人が決めて、決定の記録を作る", "stage": "画面の照合 3", "cat": "UI" },
-        { "name": "generating-design-md-and-system-html", "ja": "決定の記録から DESIGN.md とデザインシステムの HTML を作る", "stage": "画面の照合 4", "cat": "UI" },
-        { "name": "setting-up-design-md-lint-hook", "ja": "DESIGN.md の規則を lint の規則に写し、Claude Code の hook に登録する", "stage": "画面の照合 5", "cat": "UI" },
-        { "name": "checking-ui-against-design-md", "ja": "画面を DESIGN.md と照合する", "stage": "画面の照合 6", "cat": "UI" },
-        { "name": "fixing-ui-against-design-md", "ja": "照合の指摘を直す", "stage": "画面の照合 7", "cat": "UI" },
-        { "name": "checking-ui-accessibility-with-axe-core", "ja": "表示した画面を axe-core で検査する", "stage": "画面の検査 1", "cat": "UI" },
-        { "name": "reconciling-ui-screenshots", "ja": "VRT で、前回の画面の写真と今の画面の写真を比べる", "stage": "画面の検査 2", "cat": "UI" },
-        { "name": "managing-design-md-rules-from-review-findings", "ja": "繰り返し出た指摘を、DESIGN.md の決定の記録に反映する", "stage": "画面の検査 3", "cat": "UI" },
-        { "name": "testing-ui-with-worst-case-data", "ja": "最悪のデータで画面の崩れを見る", "cat": "UI" },
-        { "name": "designing-business-flow-test-scenarios", "ja": "業務の流れから結合と総合のテストシナリオを作る", "cat": "テスト" },
-        { "name": "designing-black-box-test-cases","ja": "ブラックボックスのテストケースを作る", "stage": "テスト 1", "cat": "テスト" },
-        { "name": "generating-e2e-users-template", "ja": "E2E の利用者のファイルを書く", "cat": "テスト" },
-        { "name": "setting-up-e2e-test-harness", "ja": "E2E テストを実行する仕組みを作る", "cat": "テスト", "stage": "テスト 3" },
-        { "name": "setting-up-test-case-provisional-values", "ja": "テストケースの仮に決めた点を使う人と決める", "cat": "テスト" },
-        { "name": "setting-up-e2e-test-data", "ja": "E2E テストのテストデータを計画する", "cat": "テスト" },
-        { "name": "automating-e2e-test-execution", "ja": "E2E テストを全行流す", "stage": "テスト 4", "cat": "テスト" },
-        { "name": "managing-textlint-banned-words", "ja": "Claude Code に textlint の仕組み(本体、禁止語の検査、2 つのフィルタ)を導入し、禁止語を管理する", "stage": "textlint 1", "cat": "文章" },
-        { "name": "converting-mermaid-md-to-html", "ja": "Mermaid の md を HTML にする", "cat": "文章" },
-        { "name": "checking-skill-duplication", "ja": "スキルの重複を調べる", "cat": "管理" },
-        { "name": "scoring-skill-structure-and-danger", "ja": "スキルの構造と危険を採点する", "cat": "管理" },
-        { "name": "running-skill-verification", "ja": "作り終えたスキルを検証計画書のとおりに流して採点する", "cat": "管理" },
-        { "name": "managing-session-tasks", "ja": "並行セッションのタスクをまとめる", "cat": "管理" },
-        { "name": "triaging-sessions", "ja": "セッションの状態を見回る", "cat": "管理" },
-        { "name": "reporting-daily-results", "ja": "本日の成果を報告する", "cat": "管理" }
+        {
+          "name": "checking-design-document-for-ai-input",
+          "ja": "設計書を AI に渡せるか点検する",
+          "stage": "設計の点検 1",
+          "cat": "仕様"
+        },
+        {
+          "name": "checking-detailed-design-against-basic-design",
+          "ja": "基本設計と詳細設計を突き合わせる",
+          "stage": "設計の点検 2",
+          "cat": "仕様"
+        },
+        {
+          "name": "generating-specification-ledger",
+          "ja": "設計書、コード、テストから、仕様管理票を作る",
+          "stage": "設計の台帳 1",
+          "cat": "仕様"
+        },
+        {
+          "name": "reconciling-specification-layers",
+          "ja": "仕様管理票を今の設計書、コード、テストと突き合わせ、抜けとずれを出す",
+          "stage": "設計の台帳 2",
+          "cat": "仕様"
+        },
+        {
+          "name": "reporting-repository-design-inventory",
+          "ja": "画面の見た目の現状調査をする",
+          "stage": "画面の照合 1",
+          "cat": "UI"
+        },
+        {
+          "name": "reporting-measured-screen-appearance",
+          "ja": "画面を開いて測った見た目を、現状調査結果に補う",
+          "stage": "画面の照合 2",
+          "cat": "UI"
+        },
+        {
+          "name": "generating-design-decision-record",
+          "ja": "値の正本と部品の作りを人が決めて、決定の記録を作る",
+          "stage": "画面の照合 3",
+          "cat": "UI"
+        },
+        {
+          "name": "generating-design-md-and-system-html",
+          "ja": "決定の記録から DESIGN.md とデザインシステムの HTML を作る",
+          "stage": "画面の照合 4",
+          "cat": "UI"
+        },
+        {
+          "name": "setting-up-design-md-lint-hook",
+          "ja": "DESIGN.md の規則を lint の規則に写し、Claude Code の hook に登録する",
+          "stage": "画面の照合 5",
+          "cat": "UI"
+        },
+        {
+          "name": "checking-ui-against-design-md",
+          "ja": "画面を DESIGN.md と照合する",
+          "stage": "画面の照合 6",
+          "cat": "UI"
+        },
+        {
+          "name": "fixing-ui-against-design-md",
+          "ja": "照合の指摘を直す",
+          "stage": "画面の照合 7",
+          "cat": "UI"
+        },
+        {
+          "name": "checking-ui-accessibility-with-axe-core",
+          "ja": "表示した画面を axe-core で検査する",
+          "stage": "画面の検査 1",
+          "cat": "UI"
+        },
+        {
+          "name": "reconciling-ui-screenshots",
+          "ja": "VRT で、前回の画面の写真と今の画面の写真を比べる",
+          "stage": "画面の検査 2",
+          "cat": "UI"
+        },
+        {
+          "name": "managing-design-md-rules-from-review-findings",
+          "ja": "繰り返し出た指摘を、DESIGN.md の決定の記録に反映する",
+          "stage": "画面の検査 3",
+          "cat": "UI"
+        },
+        {
+          "name": "testing-ui-with-worst-case-data",
+          "ja": "最悪のデータで画面の崩れを見る",
+          "cat": "UI"
+        },
+        {
+          "name": "designing-business-flow-test-scenarios",
+          "ja": "業務の流れから結合と総合のテストシナリオを作る",
+          "cat": "テスト"
+        },
+        {
+          "name": "designing-black-box-test-cases",
+          "ja": "ブラックボックスのテストケースを作る",
+          "stage": "テスト 1",
+          "cat": "テスト"
+        },
+        {
+          "name": "generating-e2e-users-template",
+          "ja": "E2E の利用者のファイルを書く",
+          "cat": "テスト"
+        },
+        {
+          "name": "setting-up-e2e-test-harness",
+          "ja": "E2E テストを実行する仕組みを作る",
+          "cat": "テスト",
+          "stage": "テスト 3"
+        },
+        {
+          "name": "setting-up-test-case-provisional-values",
+          "ja": "テストケースの仮に決めた点を使う人と決める",
+          "cat": "テスト"
+        },
+        {
+          "name": "setting-up-e2e-test-data",
+          "ja": "E2E テストのテストデータを計画する",
+          "cat": "テスト"
+        },
+        {
+          "name": "automating-e2e-test-execution",
+          "ja": "E2E テストを全行流す",
+          "stage": "テスト 4",
+          "cat": "テスト"
+        },
+        {
+          "name": "reporting-textlint-findings",
+          "ja": "Markdown を textlint で検査し、指摘の箇所に波線を引いた HTML を出す",
+          "stage": "textlint 2",
+          "cat": "文章"
+        },
+        {
+          "name": "managing-textlint-banned-words",
+          "ja": "Claude Code に textlint の仕組み(本体、禁止語の検査、2 つのフィルタ)を導入し、禁止語を管理する",
+          "stage": "textlint 1",
+          "cat": "文章"
+        },
+        {
+          "name": "converting-mermaid-md-to-html",
+          "ja": "Mermaid の md を HTML にする",
+          "cat": "文章"
+        },
+        {
+          "name": "checking-skill-duplication",
+          "ja": "スキルの重複を調べる",
+          "cat": "管理"
+        },
+        {
+          "name": "scoring-skill-structure-and-danger",
+          "ja": "スキルの構造と危険を採点する",
+          "cat": "管理"
+        },
+        {
+          "name": "running-skill-verification",
+          "ja": "作り終えたスキルを検証計画書のとおりに流して採点する",
+          "cat": "管理"
+        },
+        {
+          "name": "managing-session-tasks",
+          "ja": "並行セッションのタスクをまとめる",
+          "cat": "管理"
+        },
+        {
+          "name": "triaging-sessions",
+          "ja": "セッションの状態を見回る",
+          "cat": "管理"
+        },
+        {
+          "name": "reporting-daily-results",
+          "ja": "本日の成果を報告する",
+          "cat": "管理"
+        }
       ]
     },
     {
       "dir": "skill-factory",
       "title": "スキルを作る流れ",
       "rules": [
-        { "name": "behavior-rule", "ja": "回答とファイルが持つもの", "docs": ["behavior/behavior-rule.md"] },
-        { "name": "skill-making-flow-rule", "ja": "スキルを作る段階と進み方", "docs": ["skill-making-flow/skill-making-flow-rule.md"] },
-        { "name": "skill-verification-rule", "ja": "作ったスキルのプロジェクトでの検証", "docs": ["skill-verification/skill-verification-rule.md"], "extra": "雛形と完成例が 1 つある" },
-        { "name": "skill-or-rule", "ja": "スキルにするか規約にするか", "docs": ["skill-or-rule/skill-or-rule.md"] },
-        { "name": "text-writing-rule", "ja": "文章の書き方", "docs": ["text-writing/text-writing-rule.md"] },
-        { "name": "thinking-rule", "ja": "作業の進め方と考え方", "docs": ["thinking/thinking-rule.md"] },
-        { "name": "hook-writing-rule", "ja": "hook とスクリプトの書き方", "docs": ["hook-writing/hook-writing-rule/hook-writing-rule.md"], "extra": "雛形と完成例が 4 つある" },
-        { "name": "rule-writing-rule", "ja": "規約集の書き方", "docs": ["rule-writing/rule-writing-rule.md"] },
-        { "name": "skill-writing-rule", "ja": "スキルの書き方", "docs": ["skill-writing/skill-writing-rule/skill-writing-rule.md"], "extra": "雛形と完成例が 2 つある" }
+        {
+          "name": "behavior-rule",
+          "ja": "回答とファイルが持つもの",
+          "docs": [
+            "behavior/behavior-rule.md"
+          ]
+        },
+        {
+          "name": "skill-making-flow-rule",
+          "ja": "スキルを作る段階と進み方",
+          "docs": [
+            "skill-making-flow/skill-making-flow-rule.md"
+          ]
+        },
+        {
+          "name": "skill-verification-rule",
+          "ja": "作ったスキルのプロジェクトでの検証",
+          "docs": [
+            "skill-verification/skill-verification-rule.md"
+          ],
+          "extra": "雛形と完成例が 1 つある"
+        },
+        {
+          "name": "skill-or-rule",
+          "ja": "スキルにするか規約にするか",
+          "docs": [
+            "skill-or-rule/skill-or-rule.md"
+          ]
+        },
+        {
+          "name": "text-writing-rule",
+          "ja": "文章の書き方",
+          "docs": [
+            "text-writing/text-writing-rule.md"
+          ]
+        },
+        {
+          "name": "thinking-rule",
+          "ja": "作業の進め方と考え方",
+          "docs": [
+            "thinking/thinking-rule.md"
+          ]
+        },
+        {
+          "name": "hook-writing-rule",
+          "ja": "hook とスクリプトの書き方",
+          "docs": [
+            "hook-writing/hook-writing-rule/hook-writing-rule.md"
+          ],
+          "extra": "雛形と完成例が 4 つある"
+        },
+        {
+          "name": "rule-writing-rule",
+          "ja": "規約集の書き方",
+          "docs": [
+            "rule-writing/rule-writing-rule.md"
+          ]
+        },
+        {
+          "name": "skill-writing-rule",
+          "ja": "スキルの書き方",
+          "docs": [
+            "skill-writing/skill-writing-rule/skill-writing-rule.md"
+          ],
+          "extra": "雛形と完成例が 2 つある"
+        }
       ],
       "groups": [
-        { "name": "作る段階", "note": "段階 1〜8" },
-        { "name": "補助 ・ 文章", "note": "md の照合と直し" },
-        { "name": "補助 ・ 図と画面", "note": "段階の図、確認画面、スキルの案内" },
-        { "name": "補助 ・ 管理", "note": "規約の改訂" }
+        {
+          "name": "作る段階",
+          "note": "段階 1〜8"
+        },
+        {
+          "name": "補助 ・ 文章",
+          "note": "md の照合と直し"
+        },
+        {
+          "name": "補助 ・ 図と画面",
+          "note": "段階の図、確認画面、スキルの案内"
+        },
+        {
+          "name": "補助 ・ 管理",
+          "note": "規約の改訂"
+        }
       ],
       "skills": [
-        { "name": "defining-skill-requirements", "ja": "要件定義書を書く", "stage": "段階 1", "cat": "作る段階" },
-        { "name": "designing-skill-structure", "ja": "分割設計書を書く", "stage": "段階 2", "cat": "作る段階" },
-        { "name": "designing-skill-phases", "ja": "phase と step の構成を書く", "stage": "段階 3", "cat": "作る段階" },
-        { "name": "drafting-skill-with-template", "ja": "雛形でスキルを書く", "stage": "段階 4", "cat": "作る段階" },
-        { "name": "checking-skill-with-template", "ja": "雛形と規約で点検する", "stage": "段階 5", "cat": "作る段階" },
-        { "name": "fixing-skill", "ja": "指摘からスキルを直す", "stage": "段階 5", "cat": "作る段階" },
-        { "name": "designing-skill-test-cases", "ja": "テスト計画書を書く", "stage": "段階 6", "cat": "作る段階" },
-        { "name": "designing-skill-test-scenarios", "ja": "シナリオテストの表を追加する", "stage": "段階 7", "cat": "作る段階" },
-        { "name": "testing-skill-with-template", "ja": "スキルをテストする", "stage": "段階 8", "cat": "作る段階" },
-        { "name": "fixing-test-plan", "ja": "テスト計画書を直す", "stage": "段階 8", "cat": "作る段階" },
-        { "name": "checking-text-with-rules", "ja": "レビュアー 2 人が md と HTML を規約集に突き合わせる", "cat": "補助 ・ 文章" },
-        { "name": "fixing-text-with-rules", "ja": "Claude Code がレビュアーの指摘で md と HTML を直す", "cat": "補助 ・ 文章" },
-        { "name": "drawing-skill-factory-figure", "ja": "段階の図を描く", "cat": "補助 ・ 図と画面" },
-        { "name": "updating-skill-factory-ui-state", "ja": "確認画面の状態を書く", "cat": "補助 ・ 図と画面" },
-        { "name": "generating-skill-guide", "ja": "スキルの案内を作る", "cat": "補助 ・ 図と画面" },
-        { "name": "revising-skill-writing-rule", "ja": "スキル作成の規約を改訂する", "cat": "補助 ・ 管理" }
+        {
+          "name": "defining-skill-requirements",
+          "ja": "要件定義書を書く",
+          "stage": "段階 1",
+          "cat": "作る段階"
+        },
+        {
+          "name": "designing-skill-structure",
+          "ja": "分割設計書を書く",
+          "stage": "段階 2",
+          "cat": "作る段階"
+        },
+        {
+          "name": "designing-skill-phases",
+          "ja": "phase と step の構成を書く",
+          "stage": "段階 3",
+          "cat": "作る段階"
+        },
+        {
+          "name": "drafting-skill-with-template",
+          "ja": "雛形でスキルを書く",
+          "stage": "段階 4",
+          "cat": "作る段階"
+        },
+        {
+          "name": "checking-skill-with-template",
+          "ja": "雛形と規約で点検する",
+          "stage": "段階 5",
+          "cat": "作る段階"
+        },
+        {
+          "name": "fixing-skill",
+          "ja": "指摘からスキルを直す",
+          "stage": "段階 5",
+          "cat": "作る段階"
+        },
+        {
+          "name": "designing-skill-test-cases",
+          "ja": "テスト計画書を書く",
+          "stage": "段階 6",
+          "cat": "作る段階"
+        },
+        {
+          "name": "designing-skill-test-scenarios",
+          "ja": "シナリオテストの表を追加する",
+          "stage": "段階 7",
+          "cat": "作る段階"
+        },
+        {
+          "name": "testing-skill-with-template",
+          "ja": "スキルをテストする",
+          "stage": "段階 8",
+          "cat": "作る段階"
+        },
+        {
+          "name": "fixing-test-plan",
+          "ja": "テスト計画書を直す",
+          "stage": "段階 8",
+          "cat": "作る段階"
+        },
+        {
+          "name": "checking-text-with-rules",
+          "ja": "レビュアー 2 人が md と HTML を規約集に突き合わせる",
+          "cat": "補助 ・ 文章"
+        },
+        {
+          "name": "fixing-text-with-rules",
+          "ja": "Claude Code がレビュアーの指摘で md と HTML を直す",
+          "cat": "補助 ・ 文章"
+        },
+        {
+          "name": "drawing-skill-factory-figure",
+          "ja": "段階の図を描く",
+          "cat": "補助 ・ 図と画面"
+        },
+        {
+          "name": "updating-skill-factory-ui-state",
+          "ja": "確認画面の状態を書く",
+          "cat": "補助 ・ 図と画面"
+        },
+        {
+          "name": "generating-skill-guide",
+          "ja": "スキルの案内を作る",
+          "cat": "補助 ・ 図と画面"
+        },
+        {
+          "name": "revising-skill-writing-rule",
+          "ja": "スキル作成の規約を改訂する",
+          "cat": "補助 ・ 管理"
+        }
       ]
     },
     {
       "dir": "slide-creator-studio",
       "title": "スライドを作る",
       "rules": [
-        { "name": "slide-writing", "ja": "スライドの見た目と中身の原則", "docs": ["slide-writing/design-principles.md", "slide-writing/content-principles.md"], "labels": ["見た目の文書", "中身の文書"] }
+        {
+          "name": "slide-writing",
+          "ja": "スライドの見た目と中身の原則",
+          "docs": [
+            "slide-writing/design-principles.md",
+            "slide-writing/content-principles.md"
+          ],
+          "labels": [
+            "見た目の文書",
+            "中身の文書"
+          ]
+        }
       ],
       "skills": [
-        { "name": "creating-claude-design-slides", "ja": "Claude デザインでスライドを作る", "stage": "スライド 1" },
-        { "name": "exporting-slides-to-html", "ja": "スライドを 1 つの HTML にする", "stage": "スライド 2" }
+        {
+          "name": "creating-claude-design-slides",
+          "ja": "Claude デザインでスライドを作る",
+          "stage": "スライド 1"
+        },
+        {
+          "name": "exporting-slides-to-html",
+          "ja": "スライドを 1 つの HTML にする",
+          "stage": "スライド 2"
+        }
       ]
     },
     {
@@ -101,27 +428,95 @@
       "title": "AI 推進コンサル",
       "rules": [],
       "groups": [
-        { "name": "聞き取りと合意" },
-        { "name": "リポジトリの診断" },
-        { "name": "導入と測定" },
-        { "name": "記録" }
+        {
+          "name": "聞き取りと合意"
+        },
+        {
+          "name": "リポジトリの診断"
+        },
+        {
+          "name": "導入と測定"
+        },
+        {
+          "name": "記録"
+        }
       ],
       "skills": [
-        { "name": "consult-intake", "ja": "顧客課題を受け付けて振り分ける", "cat": "聞き取りと合意" },
-        { "name": "consult-hearing", "ja": "現場をヒアリングする", "cat": "聞き取りと合意" },
-        { "name": "consult-level-draft", "ja": "L1〜L5 の軌道を下書きする", "cat": "聞き取りと合意" },
-        { "name": "consult-level-agree", "ja": "レベルの目標を顧客と合意する", "cat": "聞き取りと合意" },
-        { "name": "consult-request-list", "ja": "現場への確認依頼を作る", "cat": "聞き取りと合意" },
-        { "name": "consult-wbs", "ja": "棚卸し表から WBS を作る", "cat": "聞き取りと合意" },
-        { "name": "consult-analyze", "ja": "顧客リポジトリを解析する", "cat": "リポジトリの診断" },
-        { "name": "consult-diagnose", "ja": "Claude Code の設定を診断する", "cat": "リポジトリの診断" },
-        { "name": "consult-ai-config-doctor", "ja": "設定を 6 領域で診断し処方する", "cat": "リポジトリの診断" },
-        { "name": "consult-repo-rules", "ja": "既存コードを規約にする", "cat": "リポジトリの診断" },
-        { "name": "consult-lint-setup", "ja": "文章品質の機械検査を入れる", "cat": "導入と測定" },
-        { "name": "consult-measure", "ja": "実測で昇格を判定する", "cat": "導入と測定" },
-        { "name": "setup-claude-multi-auth", "ja": "複数アカウントの切り替えを作る", "cat": "導入と測定" },
-        { "name": "consult-case", "ja": "事例を登録する", "cat": "記録" },
-        { "name": "consult-portal-update", "ja": "業務管理ポータルを更新する", "cat": "記録" }
+        {
+          "name": "consult-intake",
+          "ja": "顧客課題を受け付けて振り分ける",
+          "cat": "聞き取りと合意"
+        },
+        {
+          "name": "consult-hearing",
+          "ja": "現場をヒアリングする",
+          "cat": "聞き取りと合意"
+        },
+        {
+          "name": "consult-level-draft",
+          "ja": "L1〜L5 の軌道を下書きする",
+          "cat": "聞き取りと合意"
+        },
+        {
+          "name": "consult-level-agree",
+          "ja": "レベルの目標を顧客と合意する",
+          "cat": "聞き取りと合意"
+        },
+        {
+          "name": "consult-request-list",
+          "ja": "現場への確認依頼を作る",
+          "cat": "聞き取りと合意"
+        },
+        {
+          "name": "consult-wbs",
+          "ja": "棚卸し表から WBS を作る",
+          "cat": "聞き取りと合意"
+        },
+        {
+          "name": "consult-analyze",
+          "ja": "顧客リポジトリを解析する",
+          "cat": "リポジトリの診断"
+        },
+        {
+          "name": "consult-diagnose",
+          "ja": "Claude Code の設定を診断する",
+          "cat": "リポジトリの診断"
+        },
+        {
+          "name": "consult-ai-config-doctor",
+          "ja": "設定を 6 領域で診断し処方する",
+          "cat": "リポジトリの診断"
+        },
+        {
+          "name": "consult-repo-rules",
+          "ja": "既存コードを規約にする",
+          "cat": "リポジトリの診断"
+        },
+        {
+          "name": "consult-lint-setup",
+          "ja": "文章品質の機械検査を入れる",
+          "cat": "導入と測定"
+        },
+        {
+          "name": "consult-measure",
+          "ja": "実測で昇格を判定する",
+          "cat": "導入と測定"
+        },
+        {
+          "name": "setup-claude-multi-auth",
+          "ja": "複数アカウントの切り替えを作る",
+          "cat": "導入と測定"
+        },
+        {
+          "name": "consult-case",
+          "ja": "事例を登録する",
+          "cat": "記録"
+        },
+        {
+          "name": "consult-portal-update",
+          "ja": "業務管理ポータルを更新する",
+          "cat": "記録"
+        }
       ]
     }
   ]

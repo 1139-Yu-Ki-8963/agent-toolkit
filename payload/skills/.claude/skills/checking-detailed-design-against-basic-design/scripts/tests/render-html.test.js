@@ -39,7 +39,7 @@ try {
     cut('i6', 'v1', 4, '電話 任意'),
     cut('i7', 'v1', 5, '住所 必須'),
     cut('i8', 'v1', 6, '性別 任意'),
-    { id: 'i9', viewpoint: 'v1', file: 'docs/基本設計.md', start: 9, end: 9, phrase: '年齢', state: '判定できない', reason: '照合する語句「年齢」が 9〜9 行目にない', text: '' },
+    { id: 'i9', viewpoint: 'v1', file: 'docs/基本設計.md', start: 9, end: 9, phrase: '年齢', state: '判定できない', reason: '突き合わせる語句「年齢」が 9〜9 行目にない', text: '' },
     cut('i10', 'v1', 10, '生年月日'),
     cut('i11', 'v1', 11, '職業'),
     cut('i12', 'v3', 12, '完了の画面へ進む')
@@ -114,14 +114,14 @@ try {
   check(html.includes('<article class="diff" data-id="e1" data-items="e1" data-kind="基本設計に無い" data-severity="なし">'), '基本設計に無い仕様が差分にならない');
   check(html.includes('<pre class="source" data-kind="基本設計" data-file="docs/基本設計.md" data-start="3" data-end="3">メール &lt;必須&gt; &amp; &quot;半角&quot;\n&#39;重複不可&#39;</pre>'), '基本設計の原文が逃がした形で、場所を持って入っていない');
   check(html.includes('<pre class="source" data-kind="詳細設計" data-file="docs/詳細設計.md" data-start="20" data-end="20">確認の画面へ進む</pre>'), '基本設計に無い仕様の詳細設計の原文が切り出されていない');
-  check(/data-id="e2"[\s\S]*?<pre class="source" data-kind="詳細設計"><\/pre><\/div><\/div><p class="reason">理由: 基本設計のメッセージの見出しを探し、なかった。\(詳細設計の原文を切り出せない: 照合する語句「メール」が 10〜10 行目にない\)<\/p>/.test(html), '照合する語句がない引用の原文の欄が空にならないか、理由が添わない');
+  check(/data-id="e2"[\s\S]*?<pre class="source" data-kind="詳細設計"><\/pre><\/div><\/div><p class="reason">理由: 基本設計のメッセージの見出しを探し、なかった。\(詳細設計の原文を切り出せない: 突き合わせる語句「メール」が 10〜10 行目にない\)<\/p>/.test(html), '突き合わせる語句がない引用の原文の欄が空にならないか、理由が添わない');
   check(/data-id="e1"[\s\S]*?<span class="where">基本設計 なし<\/span><pre class="source" data-kind="基本設計"><\/pre>/.test(html), '基本設計に無い仕様の基本設計の欄が「なし」にならない');
   check(!/<article class="(diff|unknown)" data-id="(i1|i7)"/.test(html), '一致した記載が差分か確かめられないに出ている');
 
   check(ids(html, 'unknown') === 'i9,i10,i11', '確かめられなかった仕様が i9、i10、i11 でない(' + ids(html, 'unknown') + ')');
   check(html.includes('<details class="group" data-group="確かめられない"><summary>3 件</summary>'), '確かめられなかった仕様の件数の見出しが合わない');
-  check(/data-id="i8" data-items="i8" data-kind="詳細設計に無い" data-severity="軽">[\s\S]*?理由: [^<]*\(決定の記録の場所 docs\/議事録.md の 7〜7 行目 を切り出せない: 照合する語句「保留」が 7〜7 行目にない\)/.test(html), '決定の記録の場所を切り出せない不一致が、不一致のまま、切り出せないわけを理由に添えた形にならない');
-  check(/data-id="i9"[\s\S]*?理由: 照合する語句「年齢」が 9〜9 行目にない/.test(html), '基本設計の原文を切り出せない記載が切り出しの理由で「判定できない」にならない');
+  check(/data-id="i8" data-items="i8" data-kind="詳細設計に無い" data-severity="軽">[\s\S]*?理由: [^<]*\(決定の記録の場所 docs\/議事録.md の 7〜7 行目 を切り出せない: 突き合わせる語句「保留」が 7〜7 行目にない\)/.test(html), '決定の記録の場所を切り出せない不一致が、不一致のまま、切り出せないわけを理由に添えた形にならない');
+  check(/data-id="i9"[\s\S]*?理由: 突き合わせる語句「年齢」が 9〜9 行目にない/.test(html), '基本設計の原文を切り出せない記載が切り出しの理由で「判定できない」にならない');
   check(/data-id="i10"[\s\S]*?理由: 判定の結果がない/.test(html), '判定の結果がない記載が「判定できない」にならない');
   check(/data-id="i11"[\s\S]*?理由: 詳細設計の場所 docs\/詳細設計.md の 99〜99 行目 を切り出せない/.test(html), '行の範囲がファイルの外の詳細設計の場所が「判定できない」にならない');
 
@@ -236,7 +236,7 @@ try {
   check(splitHtml.includes('<tr class="count" data-name="システム振舞い / システム振舞い共通ルール" data-values="1,1,0,0">') && !splitHtml.includes('data-name="画面 / 画面遷移・レイアウト共通ルール"') && splitHtml.includes('<tr class="total" data-values="3,2,1,0">'), '2 つの工程成果物の観点を持つ記載が、先頭の観点の工程成果物の行で 1 件として数えられない');
   check(/data-id="a3"[\s\S]*?data-start="10"[\s\S]*?data-start="12"[\s\S]*?決定の記録 議事録.md の 3〜3 行目[\s\S]*?決定の記録 議事録.md の 5〜5 行目/.test(splitHtml), '2 つの詳細設計の場所と 2 つの決定の記録を持つ記載が、場所ごとに原文の枠を持たない');
   const a3Block = (splitHtml.match(/<article class="diff" data-id="a3"[\s\S]*?<\/article>/) || [''])[0];
-  check((a3Block.match(/data-kind="詳細設計" data-file="docs\/詳細設計.md" data-start="10"/g) || []).length === 1 && (a3Block.match(/data-kind="決定の記録" data-file="docs\/議事録.md" data-start="3"/g) || []).length === 1, '判定者が同じ行を照合する語句だけ変えて 2 組返したときに、原文の枠が 1 つにならない');
+  check((a3Block.match(/data-kind="詳細設計" data-file="docs\/詳細設計.md" data-start="10"/g) || []).length === 1 && (a3Block.match(/data-kind="決定の記録" data-file="docs\/議事録.md" data-start="3"/g) || []).length === 1, '判定者が同じ行を突き合わせる語句だけ変えて 2 組返したときに、原文の枠が 1 つにならない');
   const splitMaterial = (splitHtml.match(/<pre id="material">([\s\S]*?)<\/pre>/) || ['', ''])[1];
   check(splitMaterial.includes('  詳細設計: docs/詳細設計.md の 10〜10 行目「氏名 必須 20 桁」、docs/詳細設計.md の 12〜12 行目「メール 半角 100 桁まで」') && splitMaterial.includes('  決定の記録: docs/議事録.md の 3〜3 行目「電話は必須にすると決めた」、docs/議事録.md の 5〜5 行目「住所は暫定」'), 'AI に渡す材料が、詳細設計の場所と決定の記録のすべてを「、」で並べない');
 

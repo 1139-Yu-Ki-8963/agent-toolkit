@@ -1,39 +1,510 @@
 {
   "note": "「工程から探す」に載せる規約とスキルと、その種類、出どころ、工程、カテゴリー、観点。",
   "items": [
-    {"id":"behavior-rule","kind":"規約","src":"自作","ja":"回答とファイルが持つものを決める","desc":"根拠、変える範囲、見せる件数など 10 個の規則","allPhases":true,"phases":[],"cat":null,"views":["書き方"]},
-    {"id":"text-writing-rule","kind":"規約","src":"自作","ja":"文章の書き方","desc":"チャットにも当たるので常に読み込まれる","allPhases":true,"phases":[],"cat":null,"views":["書き方"]},
-    {"id":"thinking-rule","kind":"規約","src":"自作","ja":"作業の進め方と考え方","desc":"判定する、決める、直す、書くときの考え方","allPhases":true,"phases":[],"cat":null,"views":["書き方"]},
-    {"id":"commit-and-pr-writing-rule","kind":"規約","src":"自作","ja":"コミットと PR の書き方","allPhases":true,"phases":["製造"],"cat":"コード","views":["書き方","コミット"]},
-    {"id":"commit-commands","kind":"スキル","src":"公式","ja":"コミット、push、PR を作る","desc":"/commit、/commit-push-pr、/clean_gone","allPhases":true,"phases":["製造"],"cat":"コード","views":["コミット"]},
-    {"id":"feature-dev","kind":"スキル","src":"公式","ja":"機能を調べて設計してから作る","desc":"/feature-dev。要件の確認、コードの調査、質問、設計、実装、レビュー、まとめの 7 段階で進め、調査、設計、レビューの agent を使う","allPhases":false,"phases":["基本設計","詳細設計","製造"],"cat":"コード","views":["実装","作る","レビュー"]},
-    {"id":"checking-text-with-rules","kind":"スキル","src":"自作","ja":"レビュアー 2 人が md と HTML を規約集に突き合わせる","note":"文の書き方を見る。設計の中身は見ない","allPhases":true,"phases":[],"cat":null,"views":["レビュー"]},
-    {"id":"fixing-text-with-rules","kind":"スキル","src":"自作","ja":"Claude Code がレビュアーの指摘で md と HTML を直す","note":"文の書き方の指摘を直す。設計の中身の指摘は直さない","allPhases":true,"phases":[],"cat":null,"views":["直す"]},
-    {"id":"managing-textlint-banned-words","kind":"スキル","src":"自作","ja":"Claude Code に textlint の仕組み(本体、禁止語の検査、2 つのフィルタ)を導入し、禁止語を管理する","allPhases":true,"phases":[],"cat":null,"views":["作る"]},
-    {"id":"consult-lint-setup","kind":"スキル","src":"自作","ja":"文章の機械検査を入れる","allPhases":true,"phases":[],"cat":null,"views":["作る"]},
-    {"id":"converting-mermaid-md-to-html","kind":"スキル","src":"自作","ja":"Mermaid の md を HTML にする","allPhases":true,"phases":[],"cat":null,"views":["作る"]},
-    {"id":"checking-design-document-for-ai-input","kind":"スキル","src":"自作","ja":"設計書を AI に渡せるか点検する","allPhases":false,"phases":["基本設計","詳細設計"],"cat":"仕様","views":["レビュー"]},
-    {"id":"reporting-repository-design-inventory","kind":"スキル","src":"自作","ja":"画面の見た目の現状調査をする","allPhases":false,"phases":["基本設計","製造"],"cat":"UI","views":["記録"]},
-    {"id":"generating-design-decision-record","kind":"スキル","src":"自作","ja":"値の正本と部品の作りを人が決めて、決定の記録を作る","allPhases":false,"phases":["基本設計","製造"],"cat":"UI","views":["記録"]},
-    {"id":"generating-design-md-and-system-html","kind":"スキル","src":"自作","ja":"決定の記録から DESIGN.md とデザインシステムの HTML を作る","allPhases":false,"phases":["基本設計","製造"],"cat":"UI","views":["作る"]},
-    {"id":"checking-detailed-design-against-basic-design","kind":"スキル","src":"自作","ja":"基本設計と詳細設計を突き合わせる","allPhases":false,"phases":["詳細設計"],"cat":"仕様","views":["突き合わせ"]},
-    {"id":"generating-specification-ledger","kind":"スキル","src":"自作","ja":"設計書、コード、テストから、番号と仕様の疎通の表(仕様管理票)を作る","allPhases":false,"phases":["要件定義","基本設計","詳細設計"],"cat":"仕様","views":["作る","突き合わせ"]},
-    {"id":"reconciling-specification-layers","kind":"スキル","src":"自作","ja":"仕様管理票を今の設計書、コード、テストと突き合わせ、抜けとずれを出す","allPhases":false,"phases":["基本設計","詳細設計"],"cat":"仕様","views":["突き合わせ"]},
-    {"id":"checking-ui-against-design-md","kind":"スキル","src":"自作","ja":"画面を DESIGN.md と照合する","allPhases":false,"phases":["製造"],"cat":"UI","views":["レビュー"]},
-    {"id":"fixing-ui-against-design-md","kind":"スキル","src":"自作","ja":"照合の指摘を直す","allPhases":false,"phases":["製造"],"cat":"UI","views":["直す"]},
-    {"id":"consult-repo-rules","kind":"スキル","src":"自作","ja":"既存コードを規約にし、レビューとテストの仕組みを置く","note":"既存のコードがあるリポジトリで使う。新しく作るリポジトリのコーディング規約は、まだない","allPhases":false,"phases":["製造"],"cat":"コード","views":["書き方","作る"]},
-    {"id":"/code-review","kind":"スキル","src":"本体","ja":"差分のバグと規約違反を見る","desc":"Claude Code に最初から入っている。","note":"設計書との一致は見ない","allPhases":false,"phases":["製造","運用・保守"],"cat":"コード","views":["レビュー"]},
-    {"id":"/eval-builder","kind":"スキル","src":"本体","ja":"コードレビューの改善が効くかを計測する","desc":"Claude Code に最初から入っている(公開ベータ、v2.1.347 以降)。過去の PR に /code-review を当てて、REVIEW.md の改善が効くかを計測する。","note":"Claude サブスクリプションが要る。API キーでは使えない","allPhases":false,"phases":["製造","運用・保守"],"cat":"コード","views":["レビュー"]},
-    {"id":"designing-black-box-test-cases","kind":"スキル","src":"自作","ja":"ブラックボックスのテストケースを作る","note":"テストベース(設計書)の欠落、矛盾、曖昧も挙げる","allPhases":false,"phases":["単体テスト","結合テスト","総合テスト"],"cat":"テスト","views":["作る","レビュー","突き合わせ"]},
-    {"id":"testing-ui-with-worst-case-data","kind":"スキル","src":"自作","ja":"最悪のデータで画面の崩れを見る","allPhases":false,"phases":["単体テスト"],"cat":"UI","views":["流す","記録"]},
-    {"id":"setting-up-e2e-test-harness","kind":"スキル","src":"自作","ja":"E2E テストを実行する仕組みを作る","allPhases":false,"phases":["総合テスト"],"cat":"テスト","views":["作る"]},
-    {"id":"setting-up-test-case-provisional-values","kind":"スキル","src":"自作","ja":"テストケースの仮に決めた点を使う人と決める","allPhases":false,"phases":["単体テスト","結合テスト","総合テスト"],"cat":"テスト","views":["作る","突き合わせ"]},
-    {"id":"setting-up-e2e-test-data","kind":"スキル","src":"自作","ja":"E2E テストのテストデータを計画する","allPhases":false,"phases":["総合テスト"],"cat":"テスト","views":["作る","突き合わせ"]},
-    {"id":"automating-e2e-test-execution","kind":"スキル","src":"自作","ja":"E2E テストを全行流す","allPhases":false,"phases":["総合テスト"],"cat":"テスト","views":["実装","流す","直す","記録"]},
-    {"id":"setting-up-design-md-lint-hook","kind":"スキル","src":"自作","ja":"DESIGN.md の規則を lint の規則に写し、Claude Code の hook に登録する","desc":"DESIGN.md を持つプロジェクトに、HTML と CSS に合う lint を入れ、DESIGN.md の規則を lint の規則に写し、Claude Code の PostToolUse hook に登録して、ファイルを変えた直後に違反を止める。","allPhases":false,"phases":["製造"],"cat":"UI","views":["作る"]},
-    {"id":"checking-ui-accessibility-with-axe-core","kind":"スキル","src":"自作","ja":"表示した画面を axe-core で検査する","allPhases":false,"phases":["単体テスト"],"cat":"UI","views":["流す","レビュー"]},
-    {"id":"reconciling-ui-screenshots","kind":"スキル","src":"自作","ja":"VRT(前回の画面の写真と今の画面の写真を比べる検査)で、見た目の差を検査する","allPhases":false,"phases":["単体テスト"],"cat":"UI","views":["流す","レビュー"]},
-    {"id":"managing-design-md-rules-from-review-findings","kind":"スキル","src":"自作","ja":"繰り返し出た指摘を、DESIGN.md の決定の記録に反映する","allPhases":false,"phases":["単体テスト"],"cat":"UI","views":["直す"]},
-    {"id":"collecting-ui-review-findings","kind":"スキル","src":"未作成","ja":"画面の検査の指摘を、回ごとの履歴として集める","desc":"突き合わせの結果と、axe-core と VRT の検査結果を、回ごとの履歴にして、外部の検査の指摘.json の形で書く","allPhases":false,"phases":["単体テスト"],"cat":"UI","views":["直す"]}
+    {
+      "id": "behavior-rule",
+      "kind": "規約",
+      "src": "自作",
+      "ja": "回答とファイルが持つものを決める",
+      "desc": "根拠、変える範囲、見せる件数など 10 個の規則",
+      "allPhases": true,
+      "phases": [],
+      "cat": null,
+      "views": [
+        "書き方"
+      ]
+    },
+    {
+      "id": "text-writing-rule",
+      "kind": "規約",
+      "src": "自作",
+      "ja": "文章の書き方",
+      "desc": "チャットにも当たるので常に読み込まれる",
+      "allPhases": true,
+      "phases": [],
+      "cat": null,
+      "views": [
+        "書き方"
+      ]
+    },
+    {
+      "id": "thinking-rule",
+      "kind": "規約",
+      "src": "自作",
+      "ja": "作業の進め方と考え方",
+      "desc": "判定する、決める、直す、書くときの考え方",
+      "allPhases": true,
+      "phases": [],
+      "cat": null,
+      "views": [
+        "書き方"
+      ]
+    },
+    {
+      "id": "commit-and-pr-writing-rule",
+      "kind": "規約",
+      "src": "自作",
+      "ja": "コミットと PR の書き方",
+      "allPhases": true,
+      "phases": [
+        "製造"
+      ],
+      "cat": "コード",
+      "views": [
+        "書き方",
+        "コミット"
+      ]
+    },
+    {
+      "id": "commit-commands",
+      "kind": "スキル",
+      "src": "公式",
+      "ja": "コミット、push、PR を作る",
+      "desc": "/commit、/commit-push-pr、/clean_gone",
+      "allPhases": true,
+      "phases": [
+        "製造"
+      ],
+      "cat": "コード",
+      "views": [
+        "コミット"
+      ]
+    },
+    {
+      "id": "feature-dev",
+      "kind": "スキル",
+      "src": "公式",
+      "ja": "機能を調べて設計してから作る",
+      "desc": "/feature-dev。要件の確認、コードの調査、質問、設計、実装、レビュー、まとめの 7 段階で進め、調査、設計、レビューの agent を使う",
+      "allPhases": false,
+      "phases": [
+        "基本設計",
+        "詳細設計",
+        "製造"
+      ],
+      "cat": "コード",
+      "views": [
+        "実装",
+        "作る",
+        "レビュー"
+      ]
+    },
+    {
+      "id": "checking-text-with-rules",
+      "kind": "スキル",
+      "src": "自作",
+      "ja": "レビュアー 2 人が md と HTML を規約集に突き合わせる",
+      "note": "文の書き方を見る。設計の中身は見ない",
+      "allPhases": true,
+      "phases": [],
+      "cat": null,
+      "views": [
+        "レビュー"
+      ]
+    },
+    {
+      "id": "fixing-text-with-rules",
+      "kind": "スキル",
+      "src": "自作",
+      "ja": "Claude Code がレビュアーの指摘で md と HTML を直す",
+      "note": "文の書き方の指摘を直す。設計の中身の指摘は直さない",
+      "allPhases": true,
+      "phases": [],
+      "cat": null,
+      "views": [
+        "直す"
+      ]
+    },
+    {
+      "id": "managing-textlint-banned-words",
+      "kind": "スキル",
+      "src": "自作",
+      "ja": "Claude Code に textlint の仕組み(本体、禁止語の検査、2 つのフィルタ)を導入し、禁止語を管理する",
+      "allPhases": true,
+      "phases": [],
+      "cat": null,
+      "views": [
+        "作る"
+      ]
+    },
+    {
+      "id": "consult-lint-setup",
+      "kind": "スキル",
+      "src": "自作",
+      "ja": "文章の機械検査を入れる",
+      "allPhases": true,
+      "phases": [],
+      "cat": null,
+      "views": [
+        "作る"
+      ]
+    },
+    {
+      "id": "converting-mermaid-md-to-html",
+      "kind": "スキル",
+      "src": "自作",
+      "ja": "Mermaid の md を HTML にする",
+      "allPhases": true,
+      "phases": [],
+      "cat": null,
+      "views": [
+        "作る"
+      ]
+    },
+    {
+      "id": "checking-design-document-for-ai-input",
+      "kind": "スキル",
+      "src": "自作",
+      "ja": "設計書を AI に渡せるか点検する",
+      "allPhases": false,
+      "phases": [
+        "基本設計",
+        "詳細設計"
+      ],
+      "cat": "仕様",
+      "views": [
+        "レビュー"
+      ]
+    },
+    {
+      "id": "reporting-repository-design-inventory",
+      "kind": "スキル",
+      "src": "自作",
+      "ja": "画面の見た目の現状調査をする",
+      "allPhases": false,
+      "phases": [
+        "基本設計",
+        "製造"
+      ],
+      "cat": "UI",
+      "views": [
+        "記録"
+      ]
+    },
+    {
+      "id": "generating-design-decision-record",
+      "kind": "スキル",
+      "src": "自作",
+      "ja": "値の正本と部品の作りを人が決めて、決定の記録を作る",
+      "allPhases": false,
+      "phases": [
+        "基本設計",
+        "製造"
+      ],
+      "cat": "UI",
+      "views": [
+        "記録"
+      ]
+    },
+    {
+      "id": "generating-design-md-and-system-html",
+      "kind": "スキル",
+      "src": "自作",
+      "ja": "決定の記録から DESIGN.md とデザインシステムの HTML を作る",
+      "allPhases": false,
+      "phases": [
+        "基本設計",
+        "製造"
+      ],
+      "cat": "UI",
+      "views": [
+        "作る"
+      ]
+    },
+    {
+      "id": "checking-detailed-design-against-basic-design",
+      "kind": "スキル",
+      "src": "自作",
+      "ja": "基本設計と詳細設計を突き合わせる",
+      "allPhases": false,
+      "phases": [
+        "詳細設計"
+      ],
+      "cat": "仕様",
+      "views": [
+        "突き合わせ"
+      ]
+    },
+    {
+      "id": "generating-specification-ledger",
+      "kind": "スキル",
+      "src": "自作",
+      "ja": "設計書、コード、テストから、番号と仕様の疎通の表(仕様管理票)を作る",
+      "allPhases": false,
+      "phases": [
+        "要件定義",
+        "基本設計",
+        "詳細設計"
+      ],
+      "cat": "仕様",
+      "views": [
+        "作る",
+        "突き合わせ"
+      ]
+    },
+    {
+      "id": "reconciling-specification-layers",
+      "kind": "スキル",
+      "src": "自作",
+      "ja": "仕様管理票を今の設計書、コード、テストと突き合わせ、抜けとずれを出す",
+      "allPhases": false,
+      "phases": [
+        "基本設計",
+        "詳細設計"
+      ],
+      "cat": "仕様",
+      "views": [
+        "突き合わせ"
+      ]
+    },
+    {
+      "id": "checking-ui-against-design-md",
+      "kind": "スキル",
+      "src": "自作",
+      "ja": "画面を DESIGN.md と照合する",
+      "allPhases": false,
+      "phases": [
+        "製造"
+      ],
+      "cat": "UI",
+      "views": [
+        "レビュー"
+      ]
+    },
+    {
+      "id": "fixing-ui-against-design-md",
+      "kind": "スキル",
+      "src": "自作",
+      "ja": "照合の指摘を直す",
+      "allPhases": false,
+      "phases": [
+        "製造"
+      ],
+      "cat": "UI",
+      "views": [
+        "直す"
+      ]
+    },
+    {
+      "id": "consult-repo-rules",
+      "kind": "スキル",
+      "src": "自作",
+      "ja": "既存コードを規約にし、レビューとテストの仕組みを置く",
+      "note": "既存のコードがあるリポジトリで使う。新しく作るリポジトリのコーディング規約は、まだない",
+      "allPhases": false,
+      "phases": [
+        "製造"
+      ],
+      "cat": "コード",
+      "views": [
+        "書き方",
+        "作る"
+      ]
+    },
+    {
+      "id": "/code-review",
+      "kind": "スキル",
+      "src": "本体",
+      "ja": "差分のバグと規約違反を見る",
+      "desc": "Claude Code に最初から入っている。",
+      "note": "設計書との一致は見ない",
+      "allPhases": false,
+      "phases": [
+        "製造",
+        "運用・保守"
+      ],
+      "cat": "コード",
+      "views": [
+        "レビュー"
+      ]
+    },
+    {
+      "id": "/eval-builder",
+      "kind": "スキル",
+      "src": "本体",
+      "ja": "コードレビューの改善が効くかを計測する",
+      "desc": "Claude Code に最初から入っている(公開ベータ、v2.1.347 以降)。過去の PR に /code-review を当てて、REVIEW.md の改善が効くかを計測する。",
+      "note": "Claude サブスクリプションが要る。API キーでは使えない",
+      "allPhases": false,
+      "phases": [
+        "製造",
+        "運用・保守"
+      ],
+      "cat": "コード",
+      "views": [
+        "レビュー"
+      ]
+    },
+    {
+      "id": "designing-black-box-test-cases",
+      "kind": "スキル",
+      "src": "自作",
+      "ja": "ブラックボックスのテストケースを作る",
+      "note": "テストベース(設計書)の欠落、矛盾、曖昧も挙げる",
+      "allPhases": false,
+      "phases": [
+        "単体テスト",
+        "結合テスト",
+        "総合テスト"
+      ],
+      "cat": "テスト",
+      "views": [
+        "作る",
+        "レビュー",
+        "突き合わせ"
+      ]
+    },
+    {
+      "id": "testing-ui-with-worst-case-data",
+      "kind": "スキル",
+      "src": "自作",
+      "ja": "最悪のデータで画面の崩れを見る",
+      "allPhases": false,
+      "phases": [
+        "単体テスト"
+      ],
+      "cat": "UI",
+      "views": [
+        "流す",
+        "記録"
+      ]
+    },
+    {
+      "id": "setting-up-e2e-test-harness",
+      "kind": "スキル",
+      "src": "自作",
+      "ja": "E2E テストを実行する仕組みを作る",
+      "allPhases": false,
+      "phases": [
+        "総合テスト"
+      ],
+      "cat": "テスト",
+      "views": [
+        "作る"
+      ]
+    },
+    {
+      "id": "setting-up-test-case-provisional-values",
+      "kind": "スキル",
+      "src": "自作",
+      "ja": "テストケースの仮に決めた点を使う人と決める",
+      "allPhases": false,
+      "phases": [
+        "単体テスト",
+        "結合テスト",
+        "総合テスト"
+      ],
+      "cat": "テスト",
+      "views": [
+        "作る",
+        "突き合わせ"
+      ]
+    },
+    {
+      "id": "setting-up-e2e-test-data",
+      "kind": "スキル",
+      "src": "自作",
+      "ja": "E2E テストのテストデータを計画する",
+      "allPhases": false,
+      "phases": [
+        "総合テスト"
+      ],
+      "cat": "テスト",
+      "views": [
+        "作る",
+        "突き合わせ"
+      ]
+    },
+    {
+      "id": "automating-e2e-test-execution",
+      "kind": "スキル",
+      "src": "自作",
+      "ja": "E2E テストを全行流す",
+      "allPhases": false,
+      "phases": [
+        "総合テスト"
+      ],
+      "cat": "テスト",
+      "views": [
+        "実装",
+        "流す",
+        "直す",
+        "記録"
+      ]
+    },
+    {
+      "id": "setting-up-design-md-lint-hook",
+      "kind": "スキル",
+      "src": "自作",
+      "ja": "DESIGN.md の規則を lint の規則に写し、Claude Code の hook に登録する",
+      "desc": "DESIGN.md を持つプロジェクトに、HTML と CSS に合う lint を入れ、DESIGN.md の規則を lint の規則に写し、Claude Code の PostToolUse hook に登録して、ファイルを変えた直後に違反を止める。",
+      "allPhases": false,
+      "phases": [
+        "製造"
+      ],
+      "cat": "UI",
+      "views": [
+        "作る"
+      ]
+    },
+    {
+      "id": "checking-ui-accessibility-with-axe-core",
+      "kind": "スキル",
+      "src": "自作",
+      "ja": "表示した画面を axe-core で検査する",
+      "allPhases": false,
+      "phases": [
+        "単体テスト"
+      ],
+      "cat": "UI",
+      "views": [
+        "流す",
+        "レビュー"
+      ]
+    },
+    {
+      "id": "reconciling-ui-screenshots",
+      "kind": "スキル",
+      "src": "自作",
+      "ja": "VRT(前回の画面の写真と今の画面の写真を比べる検査)で、見た目の差を検査する",
+      "allPhases": false,
+      "phases": [
+        "単体テスト"
+      ],
+      "cat": "UI",
+      "views": [
+        "流す",
+        "レビュー"
+      ]
+    },
+    {
+      "id": "managing-design-md-rules-from-review-findings",
+      "kind": "スキル",
+      "src": "自作",
+      "ja": "繰り返し出た指摘を、DESIGN.md の決定の記録に反映する",
+      "allPhases": false,
+      "phases": [
+        "単体テスト"
+      ],
+      "cat": "UI",
+      "views": [
+        "直す"
+      ]
+    },
+    {
+      "id": "collecting-ui-review-findings",
+      "kind": "スキル",
+      "src": "未作成",
+      "ja": "画面の検査の指摘を、回ごとの履歴として集める",
+      "desc": "突き合わせの結果と、axe-core と VRT の検査結果を、回ごとの履歴にして、外部の検査の指摘.json の形で書く",
+      "allPhases": false,
+      "phases": [
+        "単体テスト"
+      ],
+      "cat": "UI",
+      "views": [
+        "直す"
+      ]
+    }
   ]
 }

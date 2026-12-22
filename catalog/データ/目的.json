@@ -394,6 +394,7 @@
       "folder": "skill-factory",
       "flow": [
         "managing-textlint-banned-words",
+        "reporting-textlint-findings",
         "checking-text-with-rules",
         "fixing-text-with-rules"
       ],

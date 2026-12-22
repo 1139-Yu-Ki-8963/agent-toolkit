@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 記載の場所の JSON の 1 件ごとに、ファイルの行の範囲を切り出し、照合する語句が範囲にあるかを確かめる。
+// 記載の場所の JSON の 1 件ごとに、ファイルの行の範囲を切り出し、突き合わせる語句が範囲にあるかを確かめる。
 // 使い方: node cut-source.js --base <リポジトリのフォルダ> --in <記載の場所の JSON> --out <書く JSON>
 // 終了コード: 0 正常、2 呼び出しの誤り
 'use strict';
@@ -37,7 +37,7 @@ function cut(base, place) {
   }
   const text = lines.slice(start - 1, end).join('\n');
   if (!place.phrase || !squash(text).includes(squash(place.phrase))) {
-    result.reason = '照合する語句「' + place.phrase + '」が ' + start + '〜' + end + ' 行目にない';
+    result.reason = '突き合わせる語句「' + place.phrase + '」が ' + start + '〜' + end + ' 行目にない';
     return result;
   }
   result.state = '切り出せた';

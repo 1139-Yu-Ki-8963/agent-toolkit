@@ -58,7 +58,7 @@ function cut(base, entry) {
   const end = Number(entry.end);
   if (!Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < start || end > lines.length) return Object.assign(result, { reason: '行の範囲 ' + entry.start + '〜' + entry.end + ' 行目がファイルの外にある' });
   const text = lines.slice(start - 1, end).join('\n');
-  if (!entry.phrase || !squash(text).includes(squash(entry.phrase))) return Object.assign(result, { reason: '照合する語句「' + entry.phrase + '」が ' + start + '〜' + end + ' 行目にない' });
+  if (!entry.phrase || !squash(text).includes(squash(entry.phrase))) return Object.assign(result, { reason: '突き合わせる語句「' + entry.phrase + '」が ' + start + '〜' + end + ' 行目にない' });
   return Object.assign(result, { state: CUT, text: text });
 }
 

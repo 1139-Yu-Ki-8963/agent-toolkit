@@ -31,7 +31,7 @@ t("/opt/ のような例外のパスを持つ行は、どの型も指摘しな�
 t("Markdown の本文の「# 」の行は、見出しなので指摘する", on("AWS", 4));
 t("Markdown のコードブロックの中の bash のコメントの行は、指摘しない", !on("AWS", 6));
 t("Python のファイルのコメントの行は、指摘しない", !(r.j && r.j.findings.some(f => f.file === "scripts/b.py")));
-t("型の照合は、大文字と小文字を区別しない(大文字の JDBC の接続文字列を指摘する)", on("JDBC", 8));
+t("型の突き合わせは、大文字と小文字を区別しない(大文字の JDBC の接続文字列を指摘する)", on("JDBC", 8));
 t("Google の API のキーは、行が your を持てば指摘せず、持たなければ指摘する", !on("Google", 9) && on("Google", 10));
 const home = skill("home-path", { "SKILL.md": "---\nname: home-path\ndescription: 見本。\n---\n/home/" + "hanako/x と /home/" + "other/x\n" });
 r = run([home], { USER: "hanako" });

@@ -835,7 +835,7 @@ const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
       await t('測り始めに、点検する範囲の見える列の見出し(th と role=columnheader)を集め、items.json の label にない見出しがあれば「止まる: 項目にない見出し <一覧>」で止まり、すべてあれば測り、見えない見出しと範囲の外の見出しは数えない', async () => {
         const site6 = path.join(tmp, 'site6'); fs.mkdirSync(site6);
         fs.writeFileSync(path.join(site6, 'h.html'), '<!doctype html><meta charset="utf-8"><table><thead><tr><th>氏名</th><th style="display:none">隠れた列</th><th> 所属 </th></tr></thead></table><div role="row"><span role="columnheader">金額</span></div><main><p>あ</p></main>');
-        // 照合の条件ごとに、同じ手順で測るため。
+        // 突き合わせの条件ごとに、同じ手順で測るため。
         const w6 = (labels, scope) => M.withPages({ tools: TOOLS, root: site6, page: 'h.html' }, visit => M.measureWith({ actualWidth: 800, height: 600, scope, name: '画面' }, visit, { conditions: ['normal'], labels }));
         assert.deepStrictEqual((await w6(['氏名', '所属', '金額'], 'body')).length, 6);
         await assert.rejects(() => w6(['氏名'], 'body'), e => e.stop === true && e.message === '止まる: 項目にない見出し 「所属」、「金額」');

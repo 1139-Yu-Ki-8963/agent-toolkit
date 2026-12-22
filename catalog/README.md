@@ -2,6 +2,8 @@
 
 このフォルダは、`payload/スキルと規約の一覧.html`(以下「一覧」)を作るための設計書とデータを持つ。一覧を作るスクリプトは `scripts/build-skill-catalog.mjs` で、このフォルダのデータを読む。
 
+公開先の `catalog/データ/` と `scripts/skill-catalog.json` は、元のリポジトリの DB から公開のコマンドが作る。直すときは、元のリポジトリで `node tools/catalog/catalog.mjs run "<SQL>"` を使う。
+
 ## 中身
 
 | パス | 中身 |

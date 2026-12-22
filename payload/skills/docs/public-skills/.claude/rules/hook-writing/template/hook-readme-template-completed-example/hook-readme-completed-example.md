@@ -23,7 +23,7 @@ paths:
 | checkLinks | ファイルの中の相対パスのリンク先が存在する | `.md` | なし | なし | `violation` | 「checkLinks: 結果を返す」と「checkLinks: 結果を返さない」 |
 | checkHookRequires | スクリプトの `require` の相対パスが、すべて `hooks/` の下を指す | `hooks/` の下の `.js` | 規約 hook-writing-rule の規則「hooks/ の中のどこに置くか」 | なし | `violation` | 「checkHookRequires: 結果を返す」と「checkHookRequires: 結果を返さない」 |
 | checkHookTests | README の検査の表の列「テスト」の名前が、すべてテストのファイルにある | `hooks/` の下の `.js` と README | 規約 hook-writing-rule の規則「スクリプト、README、点検の依頼の文が持つもの」 | なし | `violation` | 「checkHookTests: 結果を返す」と「checkHookTests: 結果を返さない」 |
-| requestRuleCheck | 変えたファイルに当たる規約のパスの一覧を作り、書く作業を終えたあとに、その一覧で別の照合者に照合させて直すことを AI に頼む | `.md` | 規約 thinking-rule の規則「AI は、規約に沿って文書を書く作業を、書いた AI とは別の照合が出したすべての指摘が直した状態か一覧に入った状態になったときに終える」 | request-rule-check.md | `prompt` | 「requestRuleCheck: 結果を返す」と「requestRuleCheck: 結果を返さない」 |
+| requestRuleCheck | 変えたファイルに当たる規約のパスの一覧を作り、書く作業を終えたあとに、その一覧で別のレビュアーに照合させて直すことを AI に頼む | `.md` | 規約 thinking-rule の規則「AI は、規約に沿って文書を書く作業を、書いた AI とは別の照合が出したすべての指摘が直した状態か一覧に入った状態になったときに終える」 | request-rule-check.md | `prompt` | 「requestRuleCheck: 結果を返す」と「requestRuleCheck: 結果を返さない」 |
 
 検査 requestRuleCheck が作る規約のパスの一覧は、次の 2 つを持つ。
 

@@ -91,7 +91,7 @@ function checkPlaces(repo, id, kind, found, issues) {
   const { places, phrases } = found;
   const name = kind + 'の場所';
   if (places.length === 0) return issues.push([id, name, '行がない', '「<相対パス> の <開始の行>〜<終了の行> 行目」か「なし」']);
-  if (places.length !== phrases.length) return issues.push([id, kind + 'の照合する語句', '組の行がそろわない', '場所の行と照合する語句の行を 1 組ずつ持つ']);
+  if (places.length !== phrases.length) return issues.push([id, kind + 'の照合する語句', '組の行がそろわない', '場所の行と突き合わせる語句の行を 1 組ずつ持つ']);
   if (places.includes('なし') && places.length > 1) issues.push([id, name, '「なし」とほかの場所が並ぶ', '「なし」は、組が 1 つだけのときに限る']);
   places.forEach((place, index) => {
     const phrase = phrases[index];

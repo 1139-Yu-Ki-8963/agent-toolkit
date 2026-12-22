@@ -1,4 +1,4 @@
--- 物の表と値を決める表の形。正本は catalog/データ/ の JSON で、
+-- 物の表と値を決める表の形。元は別のリポジトリの DB で、catalog/データ/ の JSON は公開のコマンドが作る。
 -- scripts/build-skill-catalog.mjs が、作るたびにメモリの上の SQLite へ読み込み、
 -- 主キーの重なりと、ほかの表を指す値(外部キー)を確かめる。DB のファイルは残さない。
 PRAGMA foreign_keys = ON;

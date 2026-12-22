@@ -1,6 +1,6 @@
 ---
 name: reporting-repository-design-inventory
-description: 画面のファイルを読んで、今使われている見た目の値と部品を、場所と回数付きで洗い出し、決まらないものを人に見せて、画面の見た目の現状調査結果を出力する。発動する場面は、「このリポジトリの画面の見た目の現状を調べて」「DESIGN.md を作る前に、今の画面の見た目を調べて」と頼まれたときと、画面のファイルが変わって画面の見た目の現状調査を流し直すとき。発動しない場面は、決定の記録の作成(generating-design-decision-record)、DESIGN.md とデザインシステムの HTML の作成(generating-design-md-and-system-html)、画面の照合(checking-ui-against-design-md)、照合の指摘の修正(fixing-ui-against-design-md)。
+description: 画面のファイルを読んで、今使われている見た目の値と部品を、場所と回数付きで洗い出し、決まらないものを人に見せて、画面の見た目の現状調査結果を出力する。発動する場面は、「このリポジトリの画面の見た目の現状を調べて」「DESIGN.md を作る前に、今の画面の見た目を調べて」と頼まれたときと、画面のファイルが変わって画面の見た目の現状調査を流し直すとき。発動しない場面は、決定の記録の作成(generating-design-decision-record)、DESIGN.md とデザインシステムの HTML の作成(generating-design-md-and-system-html)、画面の突き合わせ(checking-ui-against-design-md)、突き合わせの指摘の修正(fixing-ui-against-design-md)。
 ---
 
 # 画面の見た目の現状調査
@@ -41,7 +41,7 @@ description: 画面のファイルを読んで、今使われている見た目�
 
 ## できないこと
 
-- 扱わない依頼: DESIGN.md を作る依頼、デザインシステムの HTML を作る依頼、画面を DESIGN.md で照合する依頼、照合の指摘を直す依頼、プロジェクトのファイルを書き換える依頼
+- 扱わない依頼: DESIGN.md を作る依頼、デザインシステムの HTML を作る依頼、画面を DESIGN.md で突き合わせる依頼、突き合わせの指摘を直す依頼、プロジェクトのファイルを書き換える依頼
 - 扱えない入力: 画面のファイルがないプロジェクト。実行のときに組み立てるクラスと値、字下げで書く sass、2 MB を超えるファイルは、集めずに保留にする
 
 ## 使い方の例
