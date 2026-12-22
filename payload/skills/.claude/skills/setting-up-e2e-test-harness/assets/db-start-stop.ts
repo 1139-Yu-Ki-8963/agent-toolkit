@@ -20,7 +20,7 @@ export const <サービスの名前> = defineService({
     const db: Db = { kind: '<sqlite、postgres、mysql、sqlserver のどれか>', /* sqlite は file、postgres は psql、mysql は mysql、sqlserver は sqlcmd の、DB に入るコマンドの配列 */ };
     // 4. テスト専用の利用者(secrets/generated.env の利用者)を、役割ごとに lib/users.mjs の addUser で追加する(すでにあるときは、パスワードを入れ直す)。
     //    追加の仕方は、info/準備情報.json の アカウント.addMethod が「サービスが起動のときに」「e2e の seed で追加する」のどちらかで始まるときだけ、ここで呼ぶ。
-    //    secrets/users.env の利用者(既にある利用者。テストケースの md が字のまま書いたパスワードの持ち主を含む)は、作らず、パスワードを入れ直さない
+    //    secrets/users.env の利用者(既にある利用者。アプリの標準の文書が字のまま書いたパスワードの持ち主を含む)は、作らず、パスワードを入れ直さない
     //    (テスト用の環境にないときに、アプリの seed のファイルを中身を読まずにそのまま流して追加することは除く)。
     //    before を数える前に追加し、before と after に同じ利用者が入るようにする。
     //    アプリの管理の API か登録の API(API のサーバーが要る手段)で追加するときは、このサービスでは追加せず、件数を数える 5. から 7. も、

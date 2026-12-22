@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-users-env.mjs が、secrets の 2 つのファイルの形の問題と、呼び名に当たる利用者を JSON で出し、見張りの値(Fake- で始まる ID とパスワード)を出力に出さないことを確かめる
+// 目的: check-users-env.mjs が、secrets の 2 つのファイルの形の問題と、利用者を JSON で出し、見張りの値(Fake- で始まる ID とパスワード)を出力に出さないことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: このテストの 1 つ上の check-users-env.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -11,7 +11,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { readSecrets, inspectSecrets, rolesOf, userName } from '../check-users-env.mjs';
+import { readSecrets, inspectSecrets, userName } from '../check-users-env.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'check-users-env.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'users-env-test-'));
@@ -29,7 +29,6 @@ const three = (key, role, id = `Fake-${key}-id`, pw = `Fake-${key}-pw01`) => `E2
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
 // 見本の ID とパスワードの値が持つ字 Fake- が、出力に出ないことを確かめるため
 const quiet = (r) => assert.ok(!/Fake-/.test(r.stdout + r.stderr), `ID かパスワードの値が出力に出た:\n${r.stdout}`);
-const md = (rows) => { const p = path.join(tmp, `md-${n++}.md`); fs.writeFileSync(p, `# 結合のテストケース\n\n| ID | 前提条件 |\n|---|---|\n${rows.map(([id, who]) => `| ${id} | だれ: ${who}。画面: 一覧(/list)。データ: なし。 |`).join('\n')}\n`); return p; };
 
 test('3 行のそろった 2 つのファイルは、問題なしで、<名前> を名前の順に出す', () => {
   const dir = e2e(three('STORE_SOUTH', '南店の店員') + three('ADMIN', '管理者'), three('E2E_CLERK', '店員', 'e2e-clerk'));
@@ -65,33 +64,14 @@ test('3 行がそろわない既存の利用者は除き、除いた利用者ご
   assert.deepEqual(j.excluded, ['除いた利用者: ADMIN。足りない行: E2E_USER_ADMIN_ROLE', '除いた利用者: EMPTY。足りない行: E2E_USER_EMPTY_PASSWORD', '除いた利用者: ONLY。足りない行: E2E_USER_ONLY_ID、E2E_USER_ONLY_PASSWORD']);
   assert.deepEqual(j.problems.filter((x) => /ADMIN|EMPTY|ONLY/.test(x)), []);
   assert.ok(r.stderr.includes('除いた利用者: ADMIN。足りない行: E2E_USER_ADMIN_ROLE'), r.stderr);
-  // 除いた利用者の呼び名は、利用者のいない役割になる
-  assert.deepEqual(inspectSecrets(dir, md([['TC-1', '店員']])).roleUsers, { 店員: ['OK'] });
+  // 除いた利用者は、inspectSecrets の users に入らない
+  assert.deepEqual(inspectSecrets(dir).users, ['OK']);
 });
 
-test('md を渡すと、呼び名ごとに利用者を引き、利用者のいない役割と仮-番号の呼び名を出す', () => {
-  const dir = e2e(three('ADMIN', '管理者') + three('STORE_NORTH', '北店の店員'), three('E2E_CLERK', '店員', 'e2e-clerk'));
-  const m = md([['TC-1', '管理者'], ['TC-2', '北店の店員、店員か店長'], ['TC-3', '南店の店員'], ['TC-4', '仮-1 の利用者'], ['TC-5', 'ログインしていない'], ['TC-6', '店員(北店、南店)']]);
-  const r = run(dir, m);
-  quiet(r);
-  const j = JSON.parse(r.stdout);
-  assert.deepEqual(j.roleUsers, { 管理者: ['ADMIN'], 北店の店員: ['STORE_NORTH'], 店員か店長: ['E2E_CLERK'], 南店の店員: [], '店員(北店、南店)': [] });
-  assert.deepEqual(j.missingRoles, ['店長', '南店の店員', '店員(北店、南店)']);
-  assert.deepEqual(j.missingByName, { 店員か店長: ['店長'], 南店の店員: ['南店の店員'], '店員(北店、南店)': ['店員(北店、南店)'] });
-  assert.deepEqual(j.undecidedRoles, ['仮-1 の利用者']);
-});
-
-test('呼び名のままの _ROLE の利用者がいる「A か B」は、役割に分けない', () => {
-  const dir = e2e(three('EITHER', '店員か店長'));
-  const j = inspectSecrets(dir, md([['TC-1', '店員か店長']]));
-  assert.deepEqual([j.roleUsers, j.missingRoles], [{ 店員か店長: ['EITHER'] }, []]);
-});
-
-test('読み込みの関数: readSecrets は値を返し、rolesOf は括弧の外の「、」で分け、userName は英小文字と - にする', () => {
+test('読み込みの関数: readSecrets は値を返し、userName は英小文字と - にする', () => {
   const { users } = readSecrets(e2e(three('STORE_NORTH', '北店の店員')));
   assert.deepEqual(users.map((u) => [u.file, u.key, u.name, u.role]), [['users.env', 'STORE_NORTH', 'store-north', '北店の店員']]);
   assert.equal(users[0].password, 'Fake-STORE_NORTH-pw01');
-  assert.deepEqual(rolesOf('だれ: 管理者、店員(北店、南店)、ログインしていない。画面: 一覧。'), ['管理者', '店員(北店、南店)']);
   assert.equal(userName('E2E_STORE_NORTH'), 'e2e-store-north');
 });
 
@@ -110,12 +90,13 @@ test('--generated-only は、generated.env の利用者と、generated.env の�
 test('呼び出しの誤りは終了コード 2', () => {
   assert.equal(run().status, 2);
   assert.equal(run(path.join(tmp, 'ない')).status, 2);
+  // 2 つ目の引数は --generated-only だけを受ける
   assert.equal(run(e2e(null), path.join(tmp, 'ない.md')).status, 2);
-  assert.equal(run(e2e(null), md([]), 'x').status, 2);
+  assert.equal(run(e2e(null), '--generated-only', 'x').status, 2);
 });
 
 test('呼び出しの誤りは、標準エラーに、何が起きたかと直し方を出し、標準出力に出さない', () => {
-  for (const r of [run(), run(path.join(tmp, 'ない')), run(e2e(null), path.join(tmp, 'ない.md'))]) {
+  for (const r of [run(), run(path.join(tmp, 'ない')), run(e2e(null), 'x')]) {
     assert.equal(r.stdout, '');
     assert.match(r.stderr, /呼び出しの誤り: .+。直し方: /);
   }

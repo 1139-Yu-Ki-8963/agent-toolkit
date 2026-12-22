@@ -77,7 +77,7 @@ test('続けて実行して SKILL.md の step で止まり、次の step と終�
   assert.equal(values(c)['doctor の終了コード'], 0);
 });
 
-test('工程と元の md を渡さない引数で、3-3 と 4-7 と 5-27 と 5-34 と 6-1 を実行する', () => {
+test('アプリのリポジトリと e2e のパスだけの引数で、3-3 と 4-7 と 5-27 と 5-34 と 6-1 を実行する', () => {
   const c = setup({
     'prepare-e2e-workspace.mjs': [{ code: 0, stdout: JSON.stringify({ 書く先の比べた結果: [{ パス: path.join('x', 'e2e', 'info', '記録.json'), 結果: 'ない', この実行で書いた: true }] }) }],
     'check-preparation-users-and-env.mjs': [{ code: 3, stdout: JSON.stringify({ users: { users: ['CLERK'] }, running: null }) }],

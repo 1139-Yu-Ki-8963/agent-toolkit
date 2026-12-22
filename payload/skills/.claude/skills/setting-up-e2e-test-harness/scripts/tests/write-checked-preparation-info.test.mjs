@@ -54,40 +54,38 @@ const fresh = (current) => {
 
 test('形に合わないときは 1 で、違反を出し、何も書かない', () => {
   fresh('{"v":1}');
-  const r = run([draft, e2e, '結合', '/srv/md.md'], { FAKE_SHAPE: '1' });
+  const r = run([draft, e2e], { FAKE_SHAPE: '1' });
   assert.equal(r.status, 1, r.stderr);
   assert.deepEqual(JSON.parse(r.stdout)['準備情報の形の違反'], ['meta.version: 形に合わない']);
   assert.equal(fs.readFileSync(path.join(e2e, 'info', '準備情報.json'), 'utf8'), '{"v":1}');
 });
 
-test('工程と元の md を渡したときは、違う書く先を書き、verified が通れば 0 で、元の md を verified に渡す', () => {
+test('違う書く先を書き、verified が通れば 0 で、verified に工程の代わりの「-」を渡す', () => {
   fresh('{"v":1}');
-  const r = run([draft, e2e, '結合', '/srv/md.md']);
+  const r = run([draft, e2e]);
   assert.equal(r.status, 0, r.stderr);
   const j = JSON.parse(r.stdout);
   assert.deepEqual(j['書く先の比べた結果'].map((x) => [x['パス'], x['結果'], x['この実行で書いた']]), [['info/準備情報.json', '違う', true], ['reports/準備情報.html', 'ない', true]]);
   assert.deepEqual(j['警告'], ['根拠のファイル src/x.ts がない']);
   assert.equal(fs.readFileSync(path.join(e2e, 'info', '準備情報.json'), 'utf8'), '{"v":2}');
   const [vargs, cwd] = fs.readFileSync(log, 'utf8').split('|');
-  assert.equal(vargs, 'verified info/準備情報.json 結合 work/results/setup/report.json work/results/prep/report.json /srv/md.md');
+  assert.equal(vargs, 'verified info/準備情報.json - work/results/setup/report.json work/results/prep/report.json');
   assert.equal(fs.realpathSync(cwd), fs.realpathSync(e2e));
 });
 
-test('中身が同じ書く先は書かず、工程を渡さないときは verified に「-」を渡して 0、--after-try-fix は 5', () => {
+test('中身が同じ書く先は書かずに 0、--after-try-fix は 5', () => {
   fresh('{"v":2}');
   fs.mkdirSync(path.join(e2e, 'reports'));
   fs.writeFileSync(path.join(e2e, 'reports', '準備情報.html'), '<html>{"v":2}');
   const r = run([draft, e2e]);
   assert.equal(r.status, 0, r.stderr);
   assert.ok(JSON.parse(r.stdout)['書く先の比べた結果'].every((x) => x['結果'] === '同じ' && !x['この実行で書いた']));
-  assert.equal(fs.readFileSync(log, 'utf8').split('|')[0], 'verified info/準備情報.json - work/results/setup/report.json work/results/prep/report.json');
-  assert.equal(run([draft, e2e, '結合', '/srv/md.md', '--after-try-fix']).status, 5);
   assert.equal(run([draft, e2e, '--after-try-fix']).status, 5);
 });
 
 test('verified が通らないときは 3 と違反、作れないときと verified を実行できないときは 2 と理由', () => {
   fresh('{"v":1}');
-  const r = run([draft, e2e, '結合', '/srv/md.md'], { FAKE_VERIFIED_FAIL: '1' });
+  const r = run([draft, e2e], { FAKE_VERIFIED_FAIL: '1' });
   assert.equal(r.status, 3, r.stderr);
   assert.deepEqual(JSON.parse(r.stdout)['準備の確かめの違反'], ['データ.requiredData tc-1: 状態が合わない']);
   const b = run([draft, e2e], { FAKE_BROKEN: '1' });
@@ -98,7 +96,6 @@ test('verified が通らないときは 3 と違反、作れないときと veri
   assert.match(v.stderr, /^理由: 準備の確かめの結果と準備情報が合うかを確かめられない/m);
   assert.match(v.stderr, /^ユーザーが次にすること: /m);
   assert.equal(run([draft]).status, 2);
-  // 工程だけで元の md を渡さないときと、引数が多いときも、呼び出しの誤りとするため
-  assert.equal(run([draft, e2e, '結合']).status, 2);
-  assert.equal(run([draft, e2e, '結合', '/srv/md.md', 'x']).status, 2);
+  // 引数が多いときも、呼び出しの誤りとするため
+  assert.equal(run([draft, e2e, 'x']).status, 2);
 });

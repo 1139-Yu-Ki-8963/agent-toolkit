@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// 目的: このスキルの references/記録と準備の検査.md の章「準備の検査のコマンドと戻る phase」の最初の表の準備の検査のコマンドを、<e2e のフォルダ> で上から順にすべて実行し、検査ごとの終了コードと違反の行と戻る phase の文と、proposals の注記の行を JSON で出す。0 でない検査があっても、残りの検査を続ける
-// 引数: "<e2e のフォルダ>" [<工程> "<元の md の絶対パス>"](渡したときだけ、コマンドの <工程> と <元の md> を置き換える)。テストのときだけ、環境変数 PREP_CHECKS_REFERENCE で読む表の md を、PREP_CHECKS_CHECKER で確かめのスクリプトを差し替える
-// 読むもの: このスクリプトの 1 つ上の references/記録と準備の検査.md、準備の検査のコマンドが読むもの(<e2e のフォルダ> の下のファイル、元の md)
-// 書くもの: 準備の検査のコマンドが書くもの(<e2e のフォルダ>/work/results/ の下と work/logs/ の下)。標準出力に JSON({process(渡した工程か「なし」), checks: [{number, name, exitCode, returnPhase, commands: [{command, exitCode}], violations}], proposals, allPassed})
+// 目的: このスキルの references/記録と準備の検査.md の章「準備の検査のコマンドと戻る phase」の最初の表の準備の検査のコマンドを、<e2e のフォルダ> で上から順にすべて実行し、検査ごとの終了コードと違反の行と戻る phase の文を JSON で出す。0 でない検査があっても、残りの検査を続ける
+// 引数: "<e2e のフォルダ>"。テストのときだけ、環境変数 PREP_CHECKS_REFERENCE で読む表の md を、PREP_CHECKS_CHECKER で確かめのスクリプトを差し替える
+// 読むもの: このスクリプトの 1 つ上の references/記録と準備の検査.md、準備の検査のコマンドが読むもの(<e2e のフォルダ> の下のファイル)
+// 書くもの: 準備の検査のコマンドが書くもの(<e2e のフォルダ>/work/results/ の下と work/logs/ の下)。標準出力に JSON({checks: [{number, name, exitCode, returnPhase, commands: [{command, exitCode}], violations}], allPassed})
 // 終了コード: 0 はすべての準備の検査が 0。3 は 0 でない準備の検査がある(中止しない。違反は JSON の checks に入れる)。2 は呼び出しの誤りか、表を読めないか、確かめのスクリプトが終了コード 2 で終わった(標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,8 +15,8 @@ const abort = (reason, next) => {
   console.error(`ユーザーが次にすること: ${next}`);
   process.exit(2);
 };
-const [e2e, proc, md, ...extra] = process.argv.slice(2);
-if (!e2e || (proc !== undefined && !md) || proc === '' || extra.length > 0) abort('run-prep-checks.mjs の引数が足りないか多い', '"<e2e のフォルダ>" [<工程> "<元の md の絶対パス>"] を渡して、もう一度実行する。');
+const [e2e, ...extra] = process.argv.slice(2);
+if (!e2e || extra.length > 0) abort('run-prep-checks.mjs の引数が足りないか多い', '"<e2e のフォルダ>" だけを渡して、もう一度実行する。');
 if (!fs.existsSync(e2e)) abort(`${e2e} がない`, 'アプリのリポジトリのパスを確かめてから、もう一度依頼する。');
 const refPath = process.env.PREP_CHECKS_REFERENCE || path.join(here, '..', 'references', '記録と準備の検査.md');
 const checker = process.env.PREP_CHECKS_CHECKER || path.join(here, 'check-e2e-setup.mjs');
@@ -69,15 +69,12 @@ const tokenize = (s) => {
   if (has || cur) out.push(cur);
   return out;
 };
-// 工程と元の md を渡さないときは、置き換えない(このスキルの表のコマンドが、その山かっこを持たないため)
-const fill = (t) => (proc === undefined ? t : t.replaceAll('<元の md>', md).replaceAll('<工程>', proc));
 const mask = (text) => {
   const r = spawnSync(process.execPath, [maskScript, '--stdin', '--secrets', e2e], { input: text, encoding: 'utf8' });
   return r.status === 0 ? r.stdout : '(出力を伏せられなかったので、出さない)';
 };
 
 const checks = [];
-const proposals = [];
 for (const row of rows) {
   const done = { number: row.number, name: row.name, exitCode: 0, returnPhase: row.returnPhase, commands: [], violations: [] };
   for (const text of row.commands) {
@@ -87,22 +84,19 @@ for (const row of rows) {
     let args;
     if (isCheck) {
       cmd = process.execPath;
-      args = [checker, e2e, ...toks.slice(1).map(fill)];
+      args = [checker, e2e, ...toks.slice(1)];
     } else {
       cmd = toks[0] === 'node' ? process.execPath : toks[0];
-      args = toks.slice(1).map(fill);
+      args = toks.slice(1);
     }
     // maxBuffer(64 * 1024 * 1024): e2e の実行の出力、伏せた report.json、DB の行は、Node の既定の 1 MB を超えうるので、上限を上げて受ける
     const r = spawnSync(cmd, args, { cwd: e2e, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
     const code = r.status ?? 1;
-    const shown = fill(text).replace('<確かめ>', `node "<SKILL.md があるフォルダ>/scripts/check-e2e-setup.mjs" "${e2e}"`);
+    const shown = text.replace('<確かめ>', `node "<SKILL.md があるフォルダ>/scripts/check-e2e-setup.mjs" "${e2e}"`);
     done.commands.push({ command: shown, exitCode: code });
     if (isCheck && code === 2) {
       const first = `${r.stderr || ''}${r.stdout || ''}`.split(/\r?\n/).find((l) => l.trim()) || '出力なし';
       abort(`準備の検査のコマンドを実行できない(${first})`, '準備のファイルと lib/run-e2e.mjs があるかを確かめてから、もう一度依頼する。');
-    }
-    if (isCheck && toks[1] === 'proposals') {
-      for (const l of (r.stdout || '').split(/\r?\n/)) if (/^(承認が外れた提案|元の md で片づいた提案): /.test(l)) proposals.push(l);
     }
     if (code !== 0) {
       if (done.exitCode === 0) done.exitCode = code;
@@ -117,5 +111,5 @@ for (const row of rows) {
   checks.push(done);
 }
 const allPassed = checks.every((c) => c.exitCode === 0);
-console.log(JSON.stringify({ process: proc ?? 'なし', checks, proposals, allPassed }, null, 2));
+console.log(JSON.stringify({ checks, allPassed }, null, 2));
 process.exit(allPassed ? 0 : 3);

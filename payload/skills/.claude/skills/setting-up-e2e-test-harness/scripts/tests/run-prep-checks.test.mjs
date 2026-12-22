@@ -23,11 +23,10 @@ fs.mkdirSync(bin);
 // 偽の npm: 環境変数 FAKE_NPM_EXIT の終了コードで終わる。
 fs.writeFileSync(path.join(bin, 'npm'), '#!/usr/bin/env node\nconsole.log("npm " + process.argv.slice(2).join(" "));\nprocess.exit(Number(process.env.FAKE_NPM_EXIT || 0));\n');
 fs.chmodSync(path.join(bin, 'npm'), 0o755);
-// 偽の確かめ: 環境変数 FAKE_CHECK_FAIL に名前が入った確かめは 1、FAKE_CHECK_BROKEN の確かめは 2 で終わる。proposals は注記を出す。
+// 偽の確かめ: 環境変数 FAKE_CHECK_FAIL に名前が入った確かめは 1、FAKE_CHECK_BROKEN の確かめは 2 で終わる。
 const checker = path.join(tmp, 'checker.mjs');
 fs.writeFileSync(checker, [
   'const [, , , name, ...rest] = process.argv;',
-  'if (name === "proposals") console.log("承認が外れた提案: TC-001(前の承認「する」。元の文か直す案が変わった)");',
   'if ((process.env.FAKE_CHECK_BROKEN || "") === name) { console.error("呼び出しの誤り: " + name); process.exit(2); }',
   'if ((process.env.FAKE_CHECK_FAIL || "").split(",").includes(name)) { console.error("違反: " + name + " " + rest.join(" ")); process.exit(1); }',
   'console.log("合格: " + name);',
@@ -38,7 +37,7 @@ fs.writeFileSync(ref, [
   '| 番号 | 準備の検査 | コマンド | 0 でないときに戻る phase |', '|---|---|---|---|',
   '| 1 | pins | `<確かめ> pins` | phase 7 |',
   '| 3 | doctor | `npm run e2e -- doctor --json` | phase 7 |',
-  "| 6 | 突き合わせ | `<確かめ> table cases/<工程>/突き合わせ.md - '種類=^(一致\\|不一致)$'`、`<確かめ> proposals cases/<工程>/突き合わせ.md \"<元の md>\"` | phase 8 |",
+  "| 6 | 欄の形 | `<確かめ> table notes.md - '種類=^(一致\\|不一致)$'`、`<確かめ> info info/準備情報.json` | phase 8 |",
   '', '- 表の下の箇条の行。', '',
   '| 番号 | 準備の検査 | コマンド | 0 でないときに戻る phase |', '|---|---|---|---|',
   '| 12 | 準備情報の形 | `<確かめ> info info/準備情報.json` | phase 5 |',
@@ -49,20 +48,21 @@ const run = (args, env = {}) => spawnSync(process.execPath, [script, ...args], {
   env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, PREP_CHECKS_REFERENCE: ref, PREP_CHECKS_CHECKER: checker, ...env },
 });
 
-test('工程と元の md を渡して、すべての検査が 0 なら 0 で、最初の表の検査を全件実行し、proposals の注記を集める', () => {
-  const r = run([e2e, '結合', '/srv/md.md']);
+test('すべての検査が 0 なら 0 で、最初の表の検査を全件実行する', () => {
+  const r = run([e2e]);
   assert.equal(r.status, 0, r.stderr);
   const j = JSON.parse(r.stdout);
-  assert.equal(j.process, '結合');
+  assert.deepEqual(Object.keys(j), ['checks', 'allPassed']);
+  // 2 つ目の表の検査を実行しないことを確かめるため
   assert.deepEqual(j.checks.map((c) => c.number), [1, 3, 6]);
   assert.equal(j.checks[2].commands.length, 2);
-  assert.match(j.checks[2].commands[0].command, /cases\/結合\/突き合わせ\.md/);
-  assert.deepEqual(j.proposals, ['承認が外れた提案: TC-001(前の承認「する」。元の文か直す案が変わった)']);
+  // 表の中の \| は縦線の字にして、引用符の中を 1 つの引数にする
+  assert.match(j.checks[2].commands[0].command, /table notes\.md - '種類=\^\(一致\|不一致\)\$'/);
   assert.equal(j.allPassed, true);
 });
 
 test('0 でない検査があれば 3 で、残りの検査も実行し、違反の行と戻る phase の文を持つ', () => {
-  const r = run([e2e, '結合', '/srv/md.md'], { FAKE_CHECK_FAIL: 'pins', FAKE_NPM_EXIT: '1' });
+  const r = run([e2e], { FAKE_CHECK_FAIL: 'pins', FAKE_NPM_EXIT: '1' });
   assert.equal(r.status, 3, r.stderr);
   const j = JSON.parse(r.stdout);
   assert.equal(j.checks[0].exitCode, 1);
@@ -74,27 +74,15 @@ test('0 でない検査があれば 3 で、残りの検査も実行し、違反
   assert.equal(j.allPassed, false);
 });
 
-test('工程と元の md を渡さないときは、最初の表の検査を、山かっこを置き換えずに実行し、process を「なし」にする', () => {
-  const r = run([e2e]);
-  assert.equal(r.status, 0, r.stderr);
-  const j = JSON.parse(r.stdout);
-  assert.equal(j.process, 'なし');
-  // 2 つ目の表の検査を実行しないことを確かめるため
-  assert.deepEqual(j.checks.map((c) => c.number), [1, 3, 6]);
-  assert.match(j.checks[2].commands[0].command, /cases\/<工程>\/突き合わせ\.md/);
-});
-
 test('確かめのスクリプトが 2 で終わったら、2 で終わり、理由とユーザーが次にすることを出す', () => {
-  const r = run([e2e, '結合', '/srv/md.md'], { FAKE_CHECK_BROKEN: 'pins' });
+  const r = run([e2e], { FAKE_CHECK_BROKEN: 'pins' });
   assert.equal(r.status, 2);
   assert.match(r.stderr, /^理由: 準備の検査のコマンドを実行できない\(呼び出しの誤り: pins\)/m);
   assert.match(r.stderr, /^ユーザーが次にすること: /m);
 });
 
-test('引数が足りないときと、表を読めないときは 2', () => {
+test('引数の数が違うときと、表を読めないときは 2', () => {
   assert.equal(run([]).status, 2);
-  assert.equal(run([e2e, '結合']).status, 2);
-  assert.equal(run([e2e, '結合', '/srv/md.md', 'x']).status, 2);
-  assert.equal(run([e2e, '結合', '-'], { PREP_CHECKS_REFERENCE: path.join(tmp, 'ない.md') }).status, 2);
+  assert.equal(run([e2e, 'x']).status, 2);
+  assert.equal(run([e2e], { PREP_CHECKS_REFERENCE: path.join(tmp, 'ない.md') }).status, 2);
 });
-

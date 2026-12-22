@@ -19,14 +19,14 @@ after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
 const TIME = 'phase 2 入力の確定=2026-12-10T10:00=2026-12-10T10:05';
 
-test('工程を渡さない呼び出し: 初めは 4、書いたあとは 0、記録を info/記録.json にこのスキルの記録の初め(記録の検査を通る JSON)で書き、前の写しを作らない', () => {
+test('初めは 4、書いたあとは 0、記録を info/記録.json にこのスキルの記録の初め(記録の検査を通る JSON)で書く', () => {
   const app = path.join(tmp, 'app1');
   fs.mkdirSync(app);
   spawnSync('git', ['init', '-q', app]);
   let r = run('--compare', app, TIME);
   assert.equal(r.status, 4, r.stderr);
   const j = JSON.parse(r.stdout);
-  // 工程を渡さない呼び出しは、前の写しを比べないので、作業のフォルダと git の除外のファイルと記録の 3 つ
+  // 書く先は、作業のフォルダと git の除外のファイルと記録の 3 つ
   assert.equal(j.書く先の比べた結果.length, 3);
   assert.equal(j.追加する行.length, 5);
   assert.equal(j['git の除外のファイルが効く範囲'], 'このリポジトリだけ');
@@ -47,22 +47,6 @@ test('工程を渡さない呼び出し: 初めは 4、書いたあとは 0、�
   assert.equal(r.status, 0, r.stdout);
 });
 
-test('工程を渡す呼び出し: 記録は工程によらず info/記録.json に書き、前の写しを作る', () => {
-  const app = path.join(tmp, 'app2');
-  fs.mkdirSync(app);
-  spawnSync('git', ['init', '-q', app]);
-  let r = run('--compare', app, '結合', '/docs/結合.md', 'なし', TIME);
-  assert.equal(r.status, 4, r.stderr);
-  assert.equal(JSON.parse(r.stdout).書く先の比べた結果.length, 4);
-  r = run('--write', app, '結合', '/docs/結合.md', 'なし', TIME);
-  assert.equal(r.status, 0, r.stderr);
-  assert.ok(fs.existsSync(path.join(app, 'e2e', 'info', '記録.json')));
-  assert.equal(fs.existsSync(path.join(app, 'e2e', 'cases', '結合', '記録.json')), false);
-  assert.ok(fs.existsSync(path.join(app, 'e2e', 'work', '.e2e', '突き合わせ-結合.前.md')));
-  r = run('--compare', app, '結合', '/docs/結合.md', 'なし', TIME);
-  assert.equal(r.status, 0, r.stdout);
-});
-
 test('古い名前のファイルがあるときは、止めずに、欄「古い名前のファイル」を「ある」にし、移す手順を欄「移す手順」に入れる', () => {
   const app = path.join(tmp, 'app3');
   fs.mkdirSync(path.join(app, 'e2e', 'info'), { recursive: true });
@@ -80,7 +64,7 @@ test('古い名前のファイルがあるときは、止めずに、欄「古�
 test('git のリポジトリでないときは 1 と理由の 2 行', () => {
   const dir = path.join(tmp, 'notgit');
   fs.mkdirSync(dir);
-  const r = run('--compare', dir, '結合', '/docs/結合.md', 'なし');
+  const r = run('--compare', dir);
   if (spawnSync('git', ['-C', dir, 'rev-parse']).status === 0) return;
   assert.equal(r.status, 1);
   assert.match(r.stderr, /^理由: /m);
@@ -89,8 +73,8 @@ test('git のリポジトリでないときは 1 と理由の 2 行', () => {
 
 test('引数の誤りは 2', () => {
   assert.equal(run('--compare').status, 2);
-  assert.equal(run('--x', tmp, '結合', 'なし', 'なし').status, 2);
-  assert.equal(run('--compare', tmp, '結合', 'なし', 'なし', 'phase だけ').status, 2);
-  assert.equal(run('--compare', tmp, '結合', 'なし').status, 2);
-  assert.equal(run('--compare', tmp, TIME, '結合').status, 2);
+  assert.equal(run('--x', tmp).status, 2);
+  assert.equal(run('--compare', tmp, 'phase だけ=1').status, 2);
+  assert.equal(run('--compare', tmp, '結合', 'なし', 'なし').status, 2);
+  assert.equal(run('--compare', tmp, TIME, 'x').status, 2);
 });

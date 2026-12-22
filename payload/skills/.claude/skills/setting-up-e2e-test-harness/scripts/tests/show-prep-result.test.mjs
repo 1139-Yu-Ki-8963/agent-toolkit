@@ -26,7 +26,7 @@ const make = (values) => {
   return tmp;
 };
 const run = (tmp, ...args) => spawnSync(process.execPath, [script, tmp, ...args], { encoding: 'utf8' });
-const checks = { process: 'なし', checks: [{ name: 'pins', exitCode: 0 }, { name: 'setup', exitCode: 1 }], proposals: [] };
+const checks = { checks: [{ name: 'pins', exitCode: 0 }, { name: 'setup', exitCode: 1 }], allPassed: false };
 
 test('頭の 3 行、部品、除いた利用者、次に使うスキルの行を出し、提案の行を出さない', () => {
   const tmp = make({
