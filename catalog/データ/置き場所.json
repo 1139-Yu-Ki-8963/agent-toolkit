@@ -251,6 +251,7 @@
     "setting-up-test-case-provisional-values": [
       {
         "names": [
+          "テストケース-<工程>-仮を決めた版-<番号>.json",
           "テスト仕様書-<工程>-仮を決めた版-<番号>.html"
         ],
         "type": "聞く",

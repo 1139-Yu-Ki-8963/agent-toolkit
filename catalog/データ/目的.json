@@ -216,15 +216,22 @@
     },
     {
       "name": "テストケースを作る",
-      "line": "テストベースから、ブラックボックスと経験ベースの技法でテストケースの md と HTML を作る。",
+      "line": "単体はテストベースから、結合と総合はシナリオから、テストケースの JSON とテスト仕様書の HTML を作り、仮に決めた点を決める。",
       "target": "テスト",
       "stage": "基礎を整える",
       "folder": "skills",
       "flow": [
         "designing-business-flow-test-scenarios",
-        "designing-black-box-test-cases"
+        "designing-black-box-test-cases",
+        "setting-up-test-case-provisional-values"
       ],
-      "rules": []
+      "rules": [],
+      "finals": [
+        "テストケース-<工程>.json",
+        "テスト仕様書.html",
+        "テストケース-<工程>-仮を決めた版-<番号>.json",
+        "テスト仕様書-<工程>-仮を決めた版-<番号>.html"
+      ]
     },
     {
       "name": "E2E テストを流す",
@@ -233,8 +240,6 @@
       "stage": "単発で使う",
       "folder": "skills",
       "flow": [
-        "designing-black-box-test-cases",
-        "setting-up-test-case-provisional-values",
         "generating-e2e-users-template",
         {
           "human": "users.env にパスワードを入れる",
