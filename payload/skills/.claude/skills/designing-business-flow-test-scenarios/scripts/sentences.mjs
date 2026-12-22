@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: シナリオ文を整える部品(tidy、plain、nl、join)と、シナリオ文が references/シナリオ文の書き方.json の規則 S01 から S11 に合うかを確かめる部品(checkSentence)を、ほかのスクリプトに渡す
+// 目的: シナリオ文と欄「要素」が references/シナリオ文の書き方.json の決まりに合うかを確かめる部品(checkSentence)を、ほかのスクリプトに渡す
 // 引数: なし(import して使う部品。直接実行しても何もしない)
 // 読むもの: references/シナリオ文の書き方.json
 // 書くもの: なし
@@ -8,132 +8,59 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const rulesPath = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references', 'シナリオ文の書き方.json');
-const rules = JSON.parse(fs.readFileSync(rulesPath, 'utf8')).規則;
-const rule = (no) => rules.find((r) => r.番号 === no);
+const rules = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references', 'シナリオ文の書き方.json'), 'utf8'));
 
-const R07 = rule('S07');
-const jp = R07.日本語の文字;
-const spaceAfterJp = new RegExp(`(${jp})[ \\t\\u3000]+`, 'gu');
-const spaceBeforeJp = new RegExp(`[ \\t\\u3000]+(${jp})`, 'gu');
+// 同じ語を続けて、か「の」をはさんで重ねた並び(漢字かカタカナの 2 字以上)
+const REPEAT = /([\p{Script=Han}\p{Script=Katakana}ー]{2,})の?\1/u;
 
-// 日本語の文字の隣の空白を消す
-export function tidy(s) {
-  return String(s).replace(spaceAfterJp, '$1').replace(spaceBeforeJp, '$1');
-}
-
-// 括弧(全角と半角)とその中身を消してから、tidy する
-export function plain(s) {
-  let t = String(s);
-  let prev;
-  do {
-    prev = t;
-    t = t.replace(/（[^（）]*）|\([^()]*\)/g, '');
-  } while (t !== prev);
-  return tidy(t);
-}
-
-// 各要素を tidy して「・」でつなぐ
-export function nl(items) {
-  return items.map(tidy).join('・');
-}
-
-// 各要素を tidy して「、」でつなぐ
-export function join(items) {
-  return items.map(tidy).join('、');
-}
-
-const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-// 文の外れを、{番号, 内容, 直し方} の配列で返す。文末の【…】は、除いた本文で確かめる
-export function checkSentence(sentence, scenario = {}) {
+// 文の外れを、{内容, 直し方} の配列で返す。stage は「総合」か「結合」
+export function checkSentence(sentence, scenario = {}, stage) {
   const out = [];
-  const add = (no, 内容) => out.push({ 番号: no, 内容, 直し方: rule(no).直し方 });
-  const tail = new RegExp(`(?:${rule('S05').数えない末尾})+$`);
-  const body = String(sentence).replace(tail, '');
+  const add = (内容, 直し方) => out.push({ 内容, 直し方 });
+  // 仮に決めた点の参照は、最後の「。」のあとだけに置く
+  const body = String(sentence).replace(/(?:【[^【】]*】)+$/, '');
+  if (body.includes('【')) add('仮に決めた点の参照が文の中にある', '【<key>】は、最後の「。」のあとに付ける');
 
-  const r01 = rule('S01');
-  for (const c of r01.禁止の文字) if (body.includes(c)) add('S01', `文にコロン「${c}」がある`);
+  if (!body.endsWith('。')) add('文が「。」で終わらない', '文を「。」で終える');
+  else if (body.slice(0, -1).includes('。')) add('2 文以上ある', 'シナリオ文は 1 文にする');
+  if (body.length > rules.字数の上限) add(`${body.length} 字で、上限 ${rules.字数の上限} 字を超える`, '要素の語句を短くする');
+  const commas = body.split('、').length - 1;
+  if (commas > rules.読点の上限) add(`読点が ${commas} 個で、上限 ${rules.読点の上限} 個を超える`, '読点を減らす');
+  for (const c of rules.禁止の文字) if (body.includes(c)) add(`コロン「${c}」がある`, '「<項目>が<値>」のように言葉でつなぐ');
+  const dup = body.match(REPEAT);
+  if (dup) add(`同じ語「${dup[1]}」が重なっている`, '重なった語を 1 つにする');
+  for (const seq of rules.重なりの並び) if (body.includes(seq)) add(`並び「${seq}」がある`, '重なった字を 1 つにする');
+  for (const p of rules.資料にない言い方) if (body.includes(p)) add(`資料にない言い方「${p}」がある`, '資料が書く開始条件か条件の値を書く');
 
-  const r02 = rule('S02');
-  const conds = Array.isArray(scenario[r02.数える欄]) ? scenario[r02.数える欄].filter((c) => !r02.数えない値.includes(c?.値)) : [];
-  const toki = body.split(r02.要る語).length - 1;
-  if (conds.length > 0 && toki < conds.length) add('S02', `欄 条件が ${conds.length} 件あるのに、「${r02.要る語}」が ${toki} 個しかない`);
-
-  const r03 = rule('S03');
-  const pieces = body.split('。');
-  const endsWithPeriod = body.endsWith('。');
-  const sentences = endsWithPeriod ? pieces.slice(0, -1) : pieces;
-  if (!endsWithPeriod) add('S03', '文が「。」で終わらない');
-  sentences.forEach((p) => {
-    if (r03.許す語尾.some((a) => p.endsWith(a))) return;
-    const bad = r03.禁止の語尾.find((e) => p.endsWith(e));
-    if (bad) add('S03', `文「${p.slice(-12)}」が禁止の語尾「${bad}」で終わる`);
-    else add('S03', `文「${p.slice(-12)}」が許す語尾で終わらない`);
-  });
-  const termRe = new RegExp(`(${r03.許す語尾.map(escapeRe).join('|')})、(?!${r03.つないでよい並び})`, 'g');
-  for (const m of body.matchAll(termRe)) add('S03', `終止形「${m[1]}」のあとに「、」が続く`);
-
-  const r04 = rule('S04');
-  sentences.forEach((p) => {
-    if (p.length > r04.字数の上限) add('S04', `文「${p.slice(0, 12)}…」が ${p.length} 字で、上限 ${r04.字数の上限} 字を超える`);
-    const commas = p.split('、').length - 1;
-    if (commas > r04.読点の上限) add('S04', `文「${p.slice(0, 12)}…」の読点が ${commas} 個で、上限 ${r04.読点の上限} 個を超える`);
-  });
-
-  const r05 = rule('S05');
-  const pairs = r05.括弧の対;
-  sentences.forEach((p) => {
-    let opens = 0;
-    let depth = 0;
-    let nested = false;
-    for (const ch of p) {
-      if (pairs.some((q) => q[0] === ch)) { opens += 1; depth += 1; if (depth > 1) nested = true; }
-      else if (pairs.some((q) => q[1] === ch)) depth -= 1;
-    }
-    if (opens > r05.括弧の上限) add('S05', `文「${p.slice(0, 12)}…」の括弧が ${opens} 組あり、上限 ${r05.括弧の上限} 組を超える`);
-    if (nested) add('S05', `文「${p.slice(0, 12)}…」の括弧が入れ子になっている`);
-  });
-  for (const pat of r05.内部の記号) {
-    const m = body.match(new RegExp(pat));
-    if (m) add('S05', `内部の記号「${m[0]}」が文にある`);
+  const names = rules.要素の欄[stage] || [];
+  const parts = scenario.要素 || {};
+  for (const k of names) {
+    const v = typeof parts[k] === 'string' ? parts[k].trim() : '';
+    if (!v) add(`欄 要素 の ${k} が空`, `要素の ${k} を短い語句で書く`);
+    else if (!body.includes(v)) add(`要素の ${k}「${v}」が文にない`, '要素の語句を、1 字も変えずに文に入れる');
   }
 
-  const r06 = rule('S06');
-  const flat = body.replace(/[\p{P}\p{S}\s]/gu, '');
-  const n = r06.同じ語の長さ;
-  const seen = new Map();
-  let dup = null;
-  for (let i = 0; i + n <= flat.length && !dup; i += 1) {
-    const g = flat.slice(i, i + n);
-    if (seen.has(g) && i - seen.get(g) >= n) dup = g;
-    else if (!seen.has(g)) seen.set(g, i);
+  if (stage === '総合') {
+    if (!body.endsWith(rules.総合の文末)) add(`文が「${rules.総合の文末}」で終わらない`, 'どの業務の結果まで確かめるかを、「まで。」で終える');
+    const alpha = body.match(/[A-Za-zＡ-Ｚａ-ｚ]+/);
+    if (alpha) add(`英字「${alpha[0]}」がある`, '業務の言葉に置き換える');
+    for (const w of rules.総合で禁止の語) if (body.includes(w)) add(`語「${w}」がある`, '画面名、項目名、表の名前を、業務の言葉に置き換える');
+    for (const st of scenario.流れ || []) if (st?.種類 === '画面' && st.名前 && body.includes(st.名前)) add(`画面名「${st.名前}」がある`, '業務の言葉に置き換える');
+    // 要素を、ほかの欄に写した値と同じにする
+    same('担い手', scenario.担い手, parts.誰が);
+    same('始まりの状態', scenario.始まりの状態, parts.状態);
+    same('期待する業務の結果', scenario.期待する業務の結果, parts.結果まで);
   }
-  if (dup) add('S06', `同じ ${n} 字「${dup}」が 2 回ある`);
-
-  if (tidy(body) !== body) add('S07', '日本語の文字の隣に空白がある');
-
-  for (const seq of rule('S08').禁止の並び) if (body.includes(seq)) add('S08', `禁止の並び「${seq}」がある`);
-
-  for (const pair of rule('S09').語の組) {
-    if (String(scenario.名前 ?? '').includes(pair.語) && !body.replace(/。$/, '').endsWith(pair.文末)) {
-      add('S09', `名前が「${pair.語}」を持つのに、文末が「${pair.文末}」でない`);
-    }
-  }
-
-  const r10 = rule('S10');
-  if (scenario[r10.対象の欄] === r10.対象の値) {
-    const first = body.split('、')[0];
-    if (!r10.最初の句の終わり.some((e) => first.endsWith(e))) add('S10', `最初の句「${first}」が「と」か「とき」で終わらない`);
-  }
-
-  const r11 = rule('S11');
-  if (scenario[r11.対象の欄] === r11.対象の値 && scenario[r11.経路の欄] === r11.経路の値) {
-    const steps = Array.isArray(scenario.流れ) ? scenario.流れ : [];
-    for (const st of [steps[0], steps[steps.length - 1]]) {
-      const name = st?.名前;
-      if (name && r11.動詞の終わり.includes(name.slice(-1))) add('S11', `段の名前「${name}」が動詞の終わりで終わる`);
-    }
+  if (stage === '結合') {
+    const end = String(parts.渡った先 || '').trim();
+    if (end && !body.endsWith(`${end}。`)) add('文が、要素の「渡った先」で終わらない', '渡った先の結果で文を終える');
+    if (end && parts.どこへ && end.includes(parts.どこへ)) add('「渡った先」が「どこへ」を繰り返している', '渡った先には、そこで何が登録・表示・更新されるかを書く');
+    same('期待する業務の結果', scenario.期待する業務の結果, parts.渡った先);
+    if (parts.データ && scenario.受け渡すデータ && !scenario.受け渡すデータ.includes(parts.データ)) add('欄 受け渡すデータ が、要素の「データ」を持たない', '受け渡すデータに、要素の「データ」の語句を入れる');
   }
   return out;
+
+  function same(field, value, part) {
+    if (value !== undefined && part && value !== part) add(`欄 ${field} が、要素の語句「${part}」と違う`, `欄 ${field} に要素の語句を写す`);
+  }
 }

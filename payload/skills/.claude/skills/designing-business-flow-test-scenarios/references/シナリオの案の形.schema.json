@@ -202,6 +202,53 @@
               "業務の資料",
               "詳細設計"
             ]
+          },
+          "要素": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [],
+            "properties": {
+              "誰が": {
+                "type": "string",
+                "minLength": 1
+              },
+              "状態": {
+                "type": "string",
+                "minLength": 1
+              },
+              "行い": {
+                "type": "string",
+                "minLength": 1
+              },
+              "結果まで": {
+                "type": "string",
+                "minLength": 1
+              },
+              "どこから": {
+                "type": "string",
+                "minLength": 1
+              },
+              "データ": {
+                "type": "string",
+                "minLength": 1
+              },
+              "どこへ": {
+                "type": "string",
+                "minLength": 1
+              },
+              "渡った先": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "覆うもの": {
+            "type": "string",
+            "minLength": 1
+          },
+          "条件の文": {
+            "type": "string",
+            "minLength": 1
           }
         }
       }

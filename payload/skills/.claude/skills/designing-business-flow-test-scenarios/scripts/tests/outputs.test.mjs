@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 架空の受注の業務の資料から、結合と総合を 1 回ずつ流した出力のフォルダに、シナリオ-<工程>.json と シナリオ-<工程>.html だけができ、テストケース-<工程>.json と テスト仕様書-<工程>.html ができないこと、SKILL.md の最終出力の表のとおりであること、シナリオがすべて出典を持つこと、網羅の × が足りない箇所の行にあること、資料に無い差戻しの行き先が仮に決めた点になること、流し直しても ID が変わらないことを、書き込みのスクリプト(write-scenarios-json.js、write-html.mjs)の流しで確かめる。
+// 目的: 架空の受注の業務の資料から、結合と総合を 1 回ずつ流した出力のフォルダに、シナリオ-<工程>.json と シナリオ-<工程>.html だけができ、テストケース-<工程>.json と テスト仕様書-<工程>.html ができないこと、SKILL.md の最終出力の表のとおりであること、シナリオがすべて出典を持つこと、網羅の × が足りない箇所の行にあること、資料に無いことが仮に決めた点になること、流し直しても ID が変わらないことを、書き込みのスクリプト(write-scenarios-json.js、write-html.mjs)の流しで確かめる。
 // 引数: なし(node --test で実行する)
 // 読むもの: ../../SKILL.md、受注の見本/部分-結合.json、受注の見本/部分-総合.json、受注の見本/業務の資料/
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -55,7 +55,7 @@ for (const stage of ['結合', '総合']) {
 
   test(`${stage}: すべてのシナリオが出典を持ち、網羅の × が足りない箇所の行にあり、資料に無い差戻しの行き先が仮に決めた点になる`, { skip: AJV_SKIP }, () => {
     const json = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
-    assert.ok(json['シナリオ'].length >= 5);
+    assert.ok(json['シナリオ'].length >= (stage === '結合' ? 5 : 4));
     for (const sc of json['シナリオ']) {
       assert.ok(sc['出典'].length >= 1, `${sc['ID']} が出典を持たない`);
       assert.equal(sc['業務'], '受注', `${sc['ID']} が、資料から取った業務を持たない`);
@@ -65,9 +65,9 @@ for (const stage of ['結合', '総合']) {
     const crosses = json['節']['網羅'].filter((r) => r['網羅'] === '×');
     for (const row of crosses) assert.ok(json['節']['足りない箇所'].some((m) => m['名前'] === `${row['種類']}: ${row['確かめるべきもの']}` && row['確かめていない理由'].includes(m['指摘'])), `${row['確かめるべきもの']} の足りない箇所がない`);
     assert.ok(json['節']['網羅'].filter((r) => r['網羅'] === '○').every((r) => r['シナリオ'].length > 0));
-    const row = json['節']['仮に決めた点'].find((r) => r['テストベースのどこが読めなかったか'].includes('差戻し'));
-    assert.ok(row, '差戻しの行き先の仮に決めた点がない');
-    const sc = json['シナリオ'].find((s) => /差戻し/.test(s['名前']));
+    const row = json['節']['仮に決めた点'].find((r) => r['テストベースのどこが読めなかったか'].includes(stage === '結合' ? '差戻し' : '取り消そうと'));
+    assert.ok(row, '仮に決めた点がない');
+    const sc = json['シナリオ'].find((s) => (stage === '結合' ? /差戻し/ : /取消の拒否/).test(s['名前']));
     assert.ok(sc['仮の番号'].includes(row['番号']));
   });
 

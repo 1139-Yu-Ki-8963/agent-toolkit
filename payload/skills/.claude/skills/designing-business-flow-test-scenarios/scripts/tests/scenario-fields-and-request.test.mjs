@@ -184,13 +184,13 @@ test('【5】write-scenarios-json.js は、前のシナリオと次のシナリ�
 test('【5】仮に決めた点の key を、シナリオ文だけに書いても、仮-<番号> に置き換わり、仮に決めた点が 1 件以上になる', { skip: AJV_SKIP }, () => {
   const part = read(fixture('部分-結合.json'));
   // 差戻しのシナリオの key を、流れ、始まりの状態、期待する業務の結果から消し、シナリオ文にだけ残す
-  const s = part['シナリオ'].find((x) => x['名前'] === '上長の差戻し');
+  const s = part['シナリオ'].find((x) => x['名前'] === '上長の差戻しから申請し直して承認まで');
   const key = '仮-差戻しの行き先';
   s['流れ'].forEach((f) => { f['名前'] = f['名前'].replace(`(${key})`, ''); });
   s['期待する業務の結果'] = s['期待する業務の結果'].replace(`差戻しを知らせる相手は${key}。`, '差戻しを知らせる。');
   assert.ok(JSON.stringify([s['流れ'], s['期待する業務の結果'], s['始まりの状態'], s['名前'], s['担い手']]).includes(key) === false);
   assert.ok(s['シナリオ文'].includes(key));
-  const only = { ...part, シナリオ: part['シナリオ'].filter((x) => x['名前'] === '上長の差戻し').map((x) => ({ ...x, 覆う: [] })), 足りない箇所: [], 覆うべきもの: [] };
+  const only = { ...part, シナリオ: part['シナリオ'].filter((x) => x['名前'] === '上長の差戻しから申請し直して承認まで').map((x) => ({ ...x, 覆う: [] })), 足りない箇所: [], 覆うべきもの: [] };
   only['シナリオ'][0]['覆う'] = [];
   const p = path.join(tmp, 'part-key.json');
   fs.writeFileSync(p, JSON.stringify(only));

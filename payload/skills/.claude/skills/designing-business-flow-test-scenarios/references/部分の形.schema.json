@@ -40,70 +40,58 @@
                 "minLength": 1
               }
             }
-          },
-          "minItems": 1
+          }
         },
         "候補": {
+          "type": "array",
+          "maxItems": 0,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [],
+            "properties": {}
+          }
+        },
+        "行の表": {
           "type": "array",
           "items": {
             "type": "object",
             "additionalProperties": false,
             "required": [
-              "番号",
-              "名前",
-              "出典",
-              "中身の濃さ",
-              "扱い"
+              "ファイル",
+              "行番号",
+              "原文",
+              "分類"
             ],
             "properties": {
-              "番号": {
-                "type": "integer",
-                "minimum": 1
-              },
-              "名前": {
+              "ファイル": {
                 "type": "string",
                 "minLength": 1
               },
-              "出典": {
+              "行番号": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "原文": {
+                "type": "string",
+                "minLength": 1
+              },
+              "分類": {
                 "type": "array",
+                "minItems": 1,
                 "items": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "ファイル",
-                    "見出し",
-                    "行の範囲"
-                  ],
-                  "properties": {
-                    "ファイル": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "見出し": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "行の範囲": {
-                      "type": "string",
-                      "minLength": 1,
-                      "pattern": "^[0-9]+(-[0-9]+)?$"
-                    }
-                  }
-                },
-                "minItems": 1
+                  "enum": [
+                    "条件",
+                    "結果",
+                    "渡すもの",
+                    "承認の経路",
+                    "外部連携",
+                    "どれでもない"
+                  ]
+                }
               },
-              "中身の濃さ": {
-                "enum": [
-                  "決まりまで書かれている",
-                  "一部だけ",
-                  "名前だけ"
-                ]
-              },
-              "扱い": {
-                "enum": [
-                  "テストケースにした",
-                  "読んだが、テストケースにしていない"
-                ]
+              "足した": {
+                "type": "boolean"
               }
             }
           }
@@ -169,7 +157,8 @@
               "例外",
               "状態の移り変わり",
               "業務の流れ(主要業務)",
-              "業務の流れ(例外業務)"
+              "業務の流れ(例外業務)",
+              "移るところ"
             ]
           }
         }
@@ -371,6 +360,53 @@
               "業務の資料",
               "詳細設計"
             ]
+          },
+          "要素": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [],
+            "properties": {
+              "誰が": {
+                "type": "string",
+                "minLength": 1
+              },
+              "状態": {
+                "type": "string",
+                "minLength": 1
+              },
+              "行い": {
+                "type": "string",
+                "minLength": 1
+              },
+              "結果まで": {
+                "type": "string",
+                "minLength": 1
+              },
+              "どこから": {
+                "type": "string",
+                "minLength": 1
+              },
+              "データ": {
+                "type": "string",
+                "minLength": 1
+              },
+              "どこへ": {
+                "type": "string",
+                "minLength": 1
+              },
+              "渡った先": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "覆うもの": {
+            "type": "string",
+            "minLength": 1
+          },
+          "条件の文": {
+            "type": "string",
+            "minLength": 1
           }
         }
       }
@@ -581,6 +617,68 @@
           "影響": {
             "type": "string",
             "minLength": 1
+          }
+        }
+      }
+    },
+    "指摘": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "種類",
+          "場所",
+          "ファイル",
+          "行",
+          "問題",
+          "直し方の案",
+          "確かめる相手",
+          "影響"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "種類": {
+            "enum": [
+              "欠落",
+              "矛盾",
+              "曖昧"
+            ]
+          },
+          "場所": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ファイル": {
+            "type": "string",
+            "minLength": 1
+          },
+          "問題": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "。$"
+          },
+          "直し方の案": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "。$"
+          },
+          "確かめる相手": {
+            "type": "string",
+            "minLength": 1
+          },
+          "影響": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "。$"
+          },
+          "行": {
+            "type": "integer",
+            "minimum": 1
           }
         }
       }

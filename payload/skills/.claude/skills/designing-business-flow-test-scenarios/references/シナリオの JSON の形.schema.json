@@ -315,6 +315,45 @@
             "minLength": 1
           }
         },
+        "要素": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {
+            "誰が": {
+              "type": "string",
+              "minLength": 1
+            },
+            "状態": {
+              "type": "string",
+              "minLength": 1
+            },
+            "行い": {
+              "type": "string",
+              "minLength": 1
+            },
+            "結果まで": {
+              "type": "string",
+              "minLength": 1
+            },
+            "どこから": {
+              "type": "string",
+              "minLength": 1
+            },
+            "データ": {
+              "type": "string",
+              "minLength": 1
+            },
+            "どこへ": {
+              "type": "string",
+              "minLength": 1
+            },
+            "渡った先": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
         "覆うもの": {
           "type": "string",
           "minLength": 1
@@ -684,6 +723,50 @@
               },
               "読んだ行の範囲": {
                 "$ref": "#/$defs/空でない文字列"
+              }
+            }
+          }
+        },
+        "行の表": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ファイル",
+              "行番号",
+              "原文",
+              "分類"
+            ],
+            "properties": {
+              "ファイル": {
+                "type": "string",
+                "minLength": 1
+              },
+              "行番号": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "原文": {
+                "type": "string",
+                "minLength": 1
+              },
+              "分類": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "enum": [
+                    "条件",
+                    "結果",
+                    "渡すもの",
+                    "承認の経路",
+                    "外部連携",
+                    "どれでもない"
+                  ]
+                }
+              },
+              "足した": {
+                "type": "boolean"
               }
             }
           }

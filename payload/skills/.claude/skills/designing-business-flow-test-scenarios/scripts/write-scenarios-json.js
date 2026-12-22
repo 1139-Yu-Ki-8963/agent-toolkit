@@ -12,9 +12,9 @@ const nodePath = require('path');
 const { validateScenarios } = require('./check-scenarios.js');
 const { expectedFields } = require('./take-business.js');
 
-const SCENARIO_ORDER = ['ID', '名前', '種類', '業務', 'ドメイン', '担い手', '流れ', '始まりの状態', '期待する業務の結果', '出典', '仮の番号', 'シナリオ文', '区分', '受け渡すデータ', '条件', '業務の結果', '前のシナリオ', '次のシナリオ', '出典の区分', '覆うもの'];
+const SCENARIO_ORDER = ['ID', '名前', '種類', '業務', 'ドメイン', '担い手', '流れ', '始まりの状態', '期待する業務の結果', '出典', '仮の番号', 'シナリオ文', '要素', '区分', '受け渡すデータ', '条件', '条件の文', '業務の結果', '前のシナリオ', '次のシナリオ', '出典の区分', '覆うもの'];
 // AI が書く、工程ごとの欄(結合は 区分 と 受け渡すデータ、総合は 条件 と 業務の結果 と 前のシナリオ と 次のシナリオ)と、全工程の欄 シナリオ文 と 出典の区分(書かないときは「業務の資料」)
-const EXTRA_FIELDS = ['シナリオ文', '区分', '受け渡すデータ', '条件', '業務の結果', '前のシナリオ', '次のシナリオ', '出典の区分', '覆うもの'];
+const EXTRA_FIELDS = ['シナリオ文', '要素', '区分', '受け渡すデータ', '条件', '条件の文', '業務の結果', '前のシナリオ', '次のシナリオ', '出典の区分', '覆うもの'];
 
 const fail = (code, reason, next) => {
   process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${next}\n`);
@@ -83,6 +83,11 @@ async function main() {
   const splitMap = new Map((prevRead0['見出しの分け方'] || []).map((r) => [`${r['ファイル']}\u0000${r['見出し']}`, r]));
   for (const r of pick('見出しの分け方')) splitMap.set(`${r['ファイル']}\u0000${r['見出し']}`, { 指摘: '', ...r });
 
+  // 行の表は、ファイルと行番号ごとに、前の回の行に今回の行を重ねる(2 回目は、前の回に読んだ見出しを束に入れないため)
+  const rowMap = new Map();
+  for (const r of [...(prevRead0['行の表'] || []), ...parts.flatMap((p) => (p['読んだ範囲'] && p['読んだ範囲']['行の表']) || [])]) rowMap.set(`${r['ファイル']}\u0000${r['行番号']}`, r);
+  if (rowMap.size > 0) read['行の表'] = [...rowMap.values()];
+
   // ---- 仮に決めた点: ラベルに番号を振る ----
   const prevProv = prevSec['仮に決めた点'] || [];
   let nextProv = Math.max(prevMax['仮'] || 0, ...prevProv.map((r) => r['番号'])) + 1;
@@ -123,7 +128,7 @@ async function main() {
     if (!old) added.push(id);
     const used = new Set();
     for (const k of raw['仮'] || []) { if (!labelNum.has(k)) problems.push(`シナリオ ${raw['名前']}: 仮に決めた点に無い key: ${k}`); else used.add(labelNum.get(k)); }
-    const text = JSON.stringify([raw['名前'], raw['流れ'], raw['始まりの状態'], raw['期待する業務の結果'], raw['担い手'], raw['シナリオ文'], raw['受け渡すデータ'], raw['条件'], raw['業務の結果']]);
+    const text = JSON.stringify([raw['名前'], raw['流れ'], raw['始まりの状態'], raw['期待する業務の結果'], raw['担い手'], raw['シナリオ文'], raw['受け渡すデータ'], raw['条件'], raw['業務の結果'], raw['要素'], raw['条件の文']]);
     for (const [k, n] of labelNum) if (text.includes(JSON.stringify(k).slice(1, -1))) used.add(n);
     const body = relabel({ ID: id, 名前: raw['名前'], 種類: raw['種類'], 担い手: raw['担い手'], 流れ: raw['流れ'], 始まりの状態: raw['始まりの状態'], 期待する業務の結果: raw['期待する業務の結果'], 出典: raw['出典'], ...Object.fromEntries(EXTRA_FIELDS.filter((k) => raw[k] !== undefined).map((k) => [k, raw[k]])) });
     if (body['出典の区分'] === undefined) body['出典の区分'] = '業務の資料';
@@ -205,6 +210,17 @@ async function main() {
     findings.set(number, { 番号: number, 種類: '欠落', 場所: r['場所'], ファイル: r['ファイル'], 行: r['行'], 問題: r['問題'], 直し方の案: r['直し方の案'], 確かめる相手: r['確かめる相手'], 影響: r['影響'] });
     missing.push({ 種類: '情報の項目', 名前: name, テストベースのどこに書かれていなかったか: r['場所'], 確かめる相手: r['確かめる相手'], 指摘: `指摘-${number}` });
   }
+  // 足りない箇所の行を持たない指摘(承認のノードの表の「無い」「食い違い」、資料に処理の名前がない後続の業務など)。覆っている所の指摘も残す
+  const tiedPrev = new Set([...prevMissing.values()].map((r) => Number(r['指摘'].slice(3))));
+  const loosePrev = [...prevFindings.values()].filter((r) => !tiedPrev.has(r['番号']));
+  const pickFields = (n, r) => ({ 番号: n, 種類: r['種類'], 場所: r['場所'], ファイル: r['ファイル'], 行: r['行'], 問題: r['問題'], 直し方の案: r['直し方の案'], 確かめる相手: r['確かめる相手'], 影響: r['影響'] });
+  for (const r of pick('指摘')) {
+    const old = loosePrev.find((q) => q['ファイル'] === r['ファイル'] && q['問題'] === r['問題'] && !findings.has(q['番号']));
+    const number = old ? old['番号'] : nextFinding++;
+    findings.set(number, pickFields(number, r));
+  }
+  // 前の回の、行を持たない指摘は残す(読み直していない見出しの指摘を消さないため)
+  for (const r of loosePrev) if (!findings.has(r['番号'])) findings.set(r['番号'], pickFields(r['番号'], r));
   // 業務の名前を見出しから取れなかったファイルは、足りない箇所と指摘に置く
   for (const file of [...noBusinessFiles].sort()) {
     const name = `業務の名前: ${file}`;

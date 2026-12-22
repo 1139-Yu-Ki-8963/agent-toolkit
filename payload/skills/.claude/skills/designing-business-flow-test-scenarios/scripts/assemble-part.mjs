@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: AI が決めた結果の JSON を、write-scenarios-json.js が読む部分の JSON 1 つに束ねる。部分の番号が 1 のときは、見出しの分け方と確かめる範囲(と、情報の項目の記録.json があるときは、情報の項目の対応と指摘)から、2 以上のときは、その束の流れの候補の目録、シナリオの案、覆うべきものの案から作る。
+// 目的: AI が決めた結果の JSON を、write-scenarios-json.js が読む部分の JSON 1 つに束ねる。部分の番号が 1 のときは、見出しの分け方と確かめる範囲(と、情報の項目の記録.json があるときは、情報の項目の対応と指摘)から、束の番号のときは、その束の行の下書きと行の表から、束のあとの番号のときは、シナリオの案、覆うべきもの、指摘から作る。
 // 引数: "<一時フォルダのパス>" "<部分の番号(1 以上の整数)>"
-// 読むもの: references/部分の形.schema.json、部分の番号が 1 のときは <一時フォルダのパス>/見出しの分け方.json、2 以上のときは <一時フォルダのパス>/束-<番号>-候補.json、束-<番号>-シナリオ.json、束-<番号>-覆うべきもの.json
+// 読むもの: references/部分の形.schema.json、部分の番号が 1 のときは <一時フォルダのパス>/見出しの分け方.json、束の番号のときは 束-<番号>-行の下書き.json と 束-<番号>-行の表.json、束のあとの番号のときは シナリオの案.json、覆うべきもの.json、指摘.json(なくてもよい)
 // 書くもの: <一時フォルダのパス>/シナリオの部分-<部分の番号>.json(書いた直後に、形のファイルで確かめる)。標準出力に、書いたパスを 1 行出す
 // 終了コード: 0 は書けた。1 は読めないか、シナリオの覆うか足りない箇所の対象が、覆うべきものの key にないか、書いた JSON が形のファイルに合わない。2 は引数の誤り
 import fs from 'node:fs';
@@ -25,16 +25,23 @@ if (n === 1) {
     part['情報の項目の対応'] = rec['情報の項目の対応'] || [];
     part['情報の項目の指摘'] = rec['情報の項目の指摘'] || [];
   }
+} else if (fs.existsSync(path.join(dir, `束-${n}-行の下書き.json`))) {
+  // 束の部分。読んだファイルは下書きから、行の表は確かめに合った表から取る
+  const draft = read(`束-${n}-行の下書き.json`);
+  const table = read(`束-${n}-行の表.json`);
+  const rows = table['行'].map((r) => ({ ファイル: r['ファイル'], 行番号: r['行番号'], 原文: r['原文'], 分類: r['分類'], ...(r['足した'] ? { 足した: true } : {}) }));
+  part = { 読んだ範囲: { ファイル: draft['ファイル'], 候補: [], 行の表: rows } };
 } else {
-  const cand = read(`束-${n}-候補.json`);
-  const sc = read(`束-${n}-シナリオ.json`);
-  const cov = read(`束-${n}-覆うべきもの.json`);
+  // まとめの部分(全部の束のあとに 1 つ)
+  const sc = read('シナリオの案.json');
+  const cov = read('覆うべきもの.json');
+  const findings = fs.existsSync(path.join(dir, '指摘.json')) ? read('指摘.json')['指摘'] || [] : [];
   const keys = new Set(cov['覆うべきもの'].map((r) => r['key']));
   const bad = [];
   for (const s of sc['シナリオ']) for (const k of s['覆う']) if (!keys.has(k)) bad.push(`シナリオ ${s['名前']} の覆う: ${k}`);
   for (const r of (cov['足りない箇所'] || [])) if (!keys.has(r['対象'])) bad.push(`足りない箇所の対象: ${r['対象']}`);
-  if (bad.length > 0) die(1, `覆うべきものの key にない key がある(${bad.join(' / ')})`, '束-' + n + '-シナリオ.json か 束-' + n + '-覆うべきもの.json の key をそろえて直してから、もう一度実行する');
-  part = { 読んだ範囲: cand['読んだ範囲'], 覆うべきもの: cov['覆うべきもの'], シナリオ: sc['シナリオ'], 仮に決めた点: sc['仮に決めた点'] || [], 足りない箇所: cov['足りない箇所'] || [] };
+  if (bad.length > 0) die(1, `覆うべきものの key にない key がある(${bad.join(' / ')})`, 'シナリオの案.json か 覆うべきもの.json の key をそろえて直してから、もう一度実行する');
+  part = { 覆うべきもの: cov['覆うべきもの'], シナリオ: sc['シナリオ'], 仮に決めた点: sc['仮に決めた点'] || [], 足りない箇所: cov['足りない箇所'] || [], 指摘: findings };
 }
 const out = path.join(dir, `シナリオの部分-${n}.json`);
 fs.writeFileSync(out, JSON.stringify(part, null, 2) + '\n');

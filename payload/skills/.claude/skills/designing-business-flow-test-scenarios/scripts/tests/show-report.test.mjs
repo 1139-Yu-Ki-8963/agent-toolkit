@@ -19,10 +19,10 @@ test('見本の JSON から、9 行の報告の文面を出す', () => {
   const lines = r.stdout.trimEnd().split('\n');
   assert.equal(lines.length, 9);
   assert.equal(lines[0], 'シナリオを作りました');
-  assert.ok(lines[3].startsWith('- シナリオ: 5 件(追加したシナリオ: SC-001'));
-  assert.ok(lines[4].startsWith('- 網羅: 確かめている 9 件、確かめていない 1 件、全 10 件'));
+  assert.ok(lines[3].startsWith('- シナリオ: 6 件(追加したシナリオ: SC-001'));
+  assert.ok(lines[4].startsWith('- 網羅: 確かめている 4 件、確かめていない 1 件、全 5 件'));
   assert.equal(lines[5], '- 前の回との差: なし(この工程の 1 回目)');
-  assert.ok(lines[6].startsWith('- 足りない箇所: 1 件') && lines[7].startsWith('- 仮に決めた点: 2 件'));
+  assert.ok(lines[6].startsWith('- 足りない箇所: 1 件') && lines[7].startsWith('- 仮に決めた点: 3 件'));
 });
 test('読めない JSON は終了コード 1、引数の誤りは終了コード 2', () => {
   assert.equal(spawnSync(process.execPath, [script, 'なし.json', 'x.html'], { encoding: 'utf8' }).status, 1);

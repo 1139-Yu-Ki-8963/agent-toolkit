@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 依頼の文面(と、聞き取りの回答の文)から、業務の資料のパス、工程の選択、出力先のフォルダ、テストケースまでの依頼を読み取り、出力先の既定の値と、シナリオの JSON と HTML のパスを決めて、JSON で出す。
+// 目的: 依頼の文面(と、聞き取りの回答の文)から、業務の資料のパス、工程の選択、出力先のフォルダ、テストケースまでの依頼を読み取り(詳細設計の資料のパスも読み取る)、出力先の既定の値と、シナリオの JSON と HTML のパスを決めて、JSON で出す。
 // 引数: "<作業フォルダ>" "<依頼の文面>" [--answer "<聞き取りの回答の文>"]
 // 読むもの: 引数の文、業務の資料のパスが指すファイルかフォルダの有無(出力先の既定の値を決めるため)
 // 業務の指定(任意): 依頼の文の「<業務>と<業務>の結合の」「業務の指定は<業務>、<業務>」の業務を、読点、中黒、「と」で分けた文字列の配列(無いときは空の配列)。依頼の文の中の、SKILL.md のパスと、このスキルのフォルダのパスは、業務の資料のパスに数えない
@@ -36,8 +36,17 @@ function designated(text) {
   return out;
 }
 
+// 「詳細設計は <パス>、<パス>」の直後に並ぶパスは、詳細設計の資料のパスにする(区切りは、空白、読点、「と」)
+const DETAIL_RE = /詳細設計(?:の資料)?は[、,，]?/g;
+function detailStarts(text) {
+  return [...text.matchAll(DETAIL_RE)].map((m) => m.index + m[0].length);
+}
+
 function parse(text) {
   const business = [];
+  const detail = [];
+  const starts = detailStarts(text);
+  let detailEnd = -1;
   let output = null;
   let rest = text;
   for (const m of text.matchAll(PATH_RE)) {
@@ -45,19 +54,24 @@ function parse(text) {
     if (isSkillPath(p)) { rest = rest.replace(m[0], ' '); continue; }
     // 「出力先」の語の直後(6 字以内)のパスだけを、出力先のフォルダにする
     const before = text.slice(Math.max(0, m.index - 6), m.index);
-    if (before.includes('出力先')) output = p; else business.push(p);
+    const lead = starts.find((s) => s <= m.index && /^[\s「『]*$/.test(text.slice(s, m.index)));
+    const follows = detailEnd >= 0 && /^[\s、,，と」』「『]*$/.test(text.slice(detailEnd, m.index));
+    if (before.includes('出力先')) output = p;
+    else if (lead !== undefined || follows) { detail.push(p); detailEnd = m.index + p.length; }
+    else business.push(p);
     rest = rest.replace(m[0], ` ${m[0].slice(p.length)}`); // 拡張子のあとに続いた文字は、工程の語を探す文に残す
   }
   // 工程の語は、パスを除いた文で数える。「結合」「総合」のどちらか 1 つだけがあるときだけ値にする
   const words = ['結合', '総合'].filter((w) => rest.includes(w));
-  return { business, output, stage: words.length === 1 ? words[0] : null, cases: text.includes('テストケースまで'), designated: designated(rest) };
+  return { business, detail, output, stage: words.length === 1 ? words[0] : null, cases: text.includes('テストケースまで'), designated: designated(rest) };
 }
 
 const a = parse(request);
-const b = answer === null ? { business: [], output: null, stage: null, cases: false, designated: [] } : parse(answer);
+const b = answer === null ? { business: [], detail: [], output: null, stage: null, cases: false, designated: [] } : parse(answer);
 const designatedWords = a.designated.length > 0 ? a.designated : b.designated;
 const business = a.business.length > 0 ? a.business : b.business;
 const stage = a.stage || b.stage;
+const detail = a.detail.length > 0 ? a.detail : b.detail;
 const output = a.output || b.output;
 const cases = a.cases || b.cases;
 
@@ -80,6 +94,7 @@ if (business.length > 0) {
 }
 const out = {
   業務の資料のパス: business,
+  詳細設計の資料のパス: detail,
   業務の指定: designatedWords,
   工程の選択: stage,
   出力先のフォルダ: output,
