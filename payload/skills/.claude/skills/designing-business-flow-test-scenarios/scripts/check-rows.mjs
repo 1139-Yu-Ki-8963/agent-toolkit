@@ -39,11 +39,31 @@ for (const d of draft['行']) {
 }
 
 // 下書きの行のリンク先(1 段)。足した行は、このファイルの行だけにする
+// リンクの形は 2 つ: [名](相対パス#見出し) と、[名]({{< relref "/パス#見出し" >}})(絶対パスは、行のあるファイルから上のフォルダを順にたどり、パスの後ろの部分と同じ名前の .md か _index.md を探して解く)
 const linked = new Set();
+const resolveRelref = (from, target) => {
+  const segs = target.replace(/^\/+/, '').replace(/\/+$/, '').split('/').filter(Boolean);
+  for (let dir = path.dirname(from); ; dir = path.dirname(dir)) {
+    for (let k = 0; k < segs.length; k += 1) {
+      const rest = segs.slice(k).join('/');
+      for (const cand of [`${rest}.md`, `${rest}/_index.md`, `${rest}/index.md`]) {
+        const f = path.normalize(path.join(dir, cand));
+        if (fs.existsSync(f)) return f;
+      }
+    }
+    if (path.dirname(dir) === dir) return null;
+  }
+};
 for (const d of draft['行']) {
-  for (const m of d['原文'].matchAll(/\[[^\]]*\]\(<?([^)>#\s]*)[^)]*\)/g)) {
-    if (!m[1] || /^[a-z][a-z0-9+.-]*:/i.test(m[1])) continue;
-    let target = m[1];
+  for (const m of d['原文'].matchAll(/\[[^\]]*\]\(\s*(?:\{\{<?\s*(?:rel)?ref\s+"([^"]+)"\s*>?\}\}|<?([^)>#\s]*)[^)]*)\)/g)) {
+    if (m[1] !== undefined) {
+      const f = resolveRelref(d['ファイル'], m[1].split('#')[0]);
+      if (f) linked.add(f);
+      else if (m[1].startsWith('#')) linked.add(path.normalize(d['ファイル']));
+      continue;
+    }
+    if (!m[2] || /^[a-z][a-z0-9+.-]*:/i.test(m[2])) continue;
+    let target = m[2];
     try { target = decodeURI(target); } catch { /* 復号できない字は、そのまま使う */ }
     linked.add(path.normalize(path.join(path.dirname(d['ファイル']), target)));
   }

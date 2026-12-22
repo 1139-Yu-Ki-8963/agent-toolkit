@@ -92,3 +92,26 @@ test('図だけで流れを書いた束は、行が 0 件でも終了コード 0
   assert.ok(fs.existsSync(path.join(d, '束-2-行の下書き.json')));
   fs.rmSync(d, { recursive: true, force: true });
 });
+
+test('リンクの形 {{< relref "/パス#見出し" >}} の先のファイルの行も、足した行として通り、リンク先でないファイルの行は外れる', () => {
+  const d = path.join(tmp, 'relref');
+  fs.mkdirSync(path.join(d, 'docs', '返品'), { recursive: true });
+  fs.writeFileSync(path.join(d, '受注.md'), '## 1 受注の流れ\n\n- 返品は、[返品の流れ]({{< relref "/docs/返品/取消#1-取消" >}}) に示す。\n');
+  fs.writeFileSync(path.join(d, 'docs', '返品', '取消.md'), '- 受注を取り消す。\n');
+  fs.writeFileSync(path.join(d, 'docs', '無関係.md'), '- 関係ない行。\n');
+  fs.writeFileSync(path.join(d, '束の一覧.json'), JSON.stringify([{ 部分の番号: 2, 見出し: [{ ファイル: '受注.md', 見出し: '1 受注の流れ', 行の範囲: '1-3' }] }]));
+  const run = (script) => spawnSync(process.execPath, [path.join(scripts, script), d, '2'], { encoding: 'utf8', cwd: d, env: { ...process.env, SKILL_ROW_CHECK_LOG: log } });
+  const extracted = run('extract-rows.mjs');
+  assert.equal(extracted.status, 0, extracted.stderr);
+  const draft = JSON.parse(fs.readFileSync(path.join(d, '束-2-行の下書き.json'), 'utf8'))['行'].map(classify);
+  const check = (file, text) => {
+    const added = { ...classify({ ファイル: file, 行番号: 1, 原文: text }), 足した: true };
+    fs.writeFileSync(path.join(d, '束-2-行の表.json'), JSON.stringify({ 行: [...draft, added] }));
+    return run('check-rows.mjs');
+  };
+  const ok = check('docs/返品/取消.md', '- 受注を取り消す。');
+  assert.equal(ok.status, 0, ok.stderr);
+  const ng = check('docs/無関係.md', '- 関係ない行。');
+  assert.equal(ng.status, 1);
+  assert.match(ng.stderr, /リンク先にない/);
+});
