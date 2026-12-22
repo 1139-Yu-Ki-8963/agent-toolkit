@@ -735,7 +735,7 @@ ${recHtml}
   const recordPage = page('record', '記録', 'この画面の元にしたテストケースの JSON の、確かめる範囲。',
     '<dl class="rec"><div><dt>確かめる範囲</dt><dd>' + (doc.range ? esc(doc.range) : 'なし') + '</dd></div><div><dt>テスト環境</dt><dd>' + (doc.env ? esc(doc.env) : '記録なし') + '</dd></div>'
     + '<div><dt>テストベースのファイルの数</dt><dd>' + bases.length + ' ファイル</dd></div></dl>'
-    + '<details class="more"><summary>詳しい記録</summary><dl class="msec"><div><dt>テストベース</dt><dd><ul class="baselist">' + bases.map(b => '<li>' + esc(b) + '</li>').join('') + '</ul></dd></div></dl></details>');
+    + '<details class="more"><summary>詳しい記録</summary><dl class="msec"><div><dt>テストベース</dt><dd><ul class="baselist">' + bases.map(b => '<li>' + esc(baseName(b)) + '</li>').join('') + '</ul></dd></div></dl></details>');
 
   const pages = [statePage, casesPage, tmpPage, gapsPage, movesPage, tracePage, headsPage, matrixPage, techPage, outPage, recordPage].join('\n');
   const pageIds = ['state', 'cases', 'tmp', 'gaps'].concat(moveRows.length ? ['moves'] : [], ['trace'], heads ? ['heads'] : [], ['matrix', 'tech', 'out', 'record']).map(v => v + '-' + S);

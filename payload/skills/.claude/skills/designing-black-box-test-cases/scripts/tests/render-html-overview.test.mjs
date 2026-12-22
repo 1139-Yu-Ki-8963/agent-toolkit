@@ -136,7 +136,8 @@ test('check-html.js は、2 行になった表の見出しと、流す人向け�
   const ok = node(script('check-html.js'), json, out);
   assert.equal(ok.status, 0, ok.stdout + ok.stderr);
   const bad = out.replace(/\.html$/, '-bad.html');
-  fs.writeFileSync(bad, html.replace('<th class="ck">確かめること</th>', '<th class="ck">確かめること<br>(前の回)</th>'));
+  const two_lines = html.replace('<th class="ck">確かめること</th>', '<th class="ck">確かめること<br>(補足)</th>');
+  fs.writeFileSync(bad, two_lines.replace(/(<section class="view" id="state-結合"[\s\S]*?<p class="lead">)/, '$1前の回'));
   const r = node(script('check-html.js'), json, bad);
   assert.equal(r.status, 1, r.stdout + r.stderr);
   assert.match(r.stdout, /折り返し: /);

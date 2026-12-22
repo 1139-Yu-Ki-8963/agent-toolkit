@@ -17,7 +17,8 @@
 // 8. <title> とサイドバーの名前が、業務の名前(なければ業務の資料の名前)か
 // 9. 読み込んだときに 1 行目が閉じているか。選べる値が 1 つ以下の絞り込みがないか。区分のカードがないか。総合の条件の欄が一覧より後ろにあるか
 // 10. 幅 1280px で、見えている表の見出しのセルが 1 行か(class が wrapok の列を除く)
-// 11. 見える文に、流す人向けの言葉(もう一度流す、回目、前の回、スキルを流し直す、チャットで伝える)がないか
+// 11. 描くスクリプトが決まった文を書く所(サイドバーの頭、上の帯、範囲の枠、概要、記録、読み方の画面)の見える文に、流す人向けの言葉(もう一度流す、回目、前の回、スキルを流し直す、チャットで伝える)がないか
+// 12. 幅 375px で、総合の一覧の「シナリオ文」の列の幅が、表の幅の半分以上か
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -210,6 +211,13 @@ function loadPlaywright() {
     // 6. 見える文のバッククォート
     const ticks = await page.evaluate(() => document.body.innerText.includes('`'));
     if (ticks) problems.push('文(' + w + 'px): 見える文にバッククォートの字がある');
+    // 12. 幅 375px で、総合の一覧の「シナリオ文」の列が、表の幅の半分以上か
+    if (w === 375 && doc['工程'] === '総合') {
+      await page.evaluate(() => { location.hash = 'scn'; });
+      await page.waitForTimeout(30);
+      const thin = await page.evaluate(() => Array.from(document.querySelectorAll('#scn table.scn-all')).filter((t) => t.getClientRects().length > 0).map((t) => ({ col: Math.round(t.querySelectorAll('thead th')[1].getBoundingClientRect().width), all: Math.round(t.getBoundingClientRect().width) })).filter((x) => x.col < x.all / 2));
+      for (const x of thin) problems.push('列の幅(' + w + 'px): 総合の一覧の「シナリオ文」の列が ' + x.col + 'px で、表の幅 ' + x.all + 'px の半分より狭い');
+    }
     // 7. 項目ごとの画面の横はみ出しと高さ
     for (const v of views) {
       await page.evaluate((h) => { location.hash = h; }, v);
@@ -218,10 +226,11 @@ function loadPlaywright() {
       if (m.sw > m.iw + 1) problems.push('横はみ出し(' + w + 'px): 画面「' + v + '」の幅が ' + m.sw + 'px で、画面の幅 ' + m.iw + 'px を超える');
       if (m.h > MAX_HEIGHT) problems.push('高さ(' + w + 'px): 画面「' + v + '」の高さが ' + m.h + 'px で、' + MAX_HEIGHT + 'px を超える');
       // 10. 見出しのセルが 1 行か。11. 流す人向けの言葉がないか
+      // 流す人向けの言葉は、描くスクリプトが決まった文を書く所だけで探す(資料と JSON から来る文を出す所は探さない)
       const seen = await page.evaluate((wide) => {
         const lines = (el) => { const range = document.createRange(), tops = []; const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n; while ((n = walk.nextNode())) { if (!n.textContent.trim()) continue; range.selectNodeContents(n); for (const r of range.getClientRects()) if (!tops.some((t) => Math.abs(t - r.top) < r.height / 2)) tops.push(r.top); } return tops.length; };
         const wrapped = wide ? Array.from(document.querySelectorAll('.view:not([hidden]) table thead th:not(.wrapok)')).filter((th) => th.getClientRects().length > 0 && lines(th) > 1).map((th) => th.textContent) : [];
-        const text = document.body.innerText;
+        const text = Array.from(document.querySelectorAll('.side .stitle, .side .sname, .side .ssub, .scopebar, .view:not([hidden]) .scope, #state:not([hidden]), #record:not([hidden]), #guide:not([hidden])')).map((e) => e.innerText).join('\n');
         return { wrapped, words: ['もう一度流す', '回目', '前の回', 'スキルを流し直す', 'チャットで伝える'].filter((x) => text.includes(x)) };
       }, w === 1280);
       for (const h of seen.wrapped) problems.push('見出し(' + w + 'px): 画面「' + v + '」の見出しのセル「' + h + '」が、1 行に収まっていない');

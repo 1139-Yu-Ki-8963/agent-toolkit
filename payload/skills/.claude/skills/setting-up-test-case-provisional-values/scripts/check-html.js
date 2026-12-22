@@ -13,7 +13,7 @@
 // 5. モーダルの頭が、ID、確かめること、対象、結果の札、実施日、実施者、実施した環境の順に並び、# の URL から直に開けるか
 // 6. 幅 375px と 1280px で、サイドバーの項目ごとの画面とモーダルが横にはみ出さず、高さが 20,000px を超えないか
 // 7. トップの欄 シナリオのファイル を持つ JSON だけ、一覧に列「シナリオ」(テストケースが欄 業務 を持つときは、業務ごとの塊と、業務の選択と、概要の業務ごとの表も。列「業務」と、見える塊の頭の行は、業務が 2 つ以上のときだけ)と、シナリオで絞り込む選択と、上の帯のテストベースの文とシナリオの HTML を開くリンクがあり、選択が行を絞るか。シナリオのファイルを持たない JSON は、この 3 つを持たないか。どちらも、サイドバーに単体・結合・総合の切り替えがないか
-// 8. 幅 1280px で、見えている表の見出しのセルと、一覧の種類の印が 1 行に収まるか。見える文に、流す人向けの語(もう一度流す、回目、前の回、スキルを流し直す、チャットで伝える)がないか
+// 8. 幅 1280px で、見えている表の見出しのセルと、一覧の種類の印が 1 行に収まるか。描くスクリプトが決まった文を書く所(サイドバーの頭、上の帯、範囲の枠、概要、記録、読み方の画面)の見える文に、流す人向けの語(もう一度流す、回目、前の回、スキルを流し直す、チャットで伝える)がないか
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -274,7 +274,9 @@ if (!pw) {
       report('画面「' + v + '」', r);
       const txt = await within(w + 'px の #' + v + ' の文を読む', page.evaluate(() => document.body.innerText));
       if (txt.includes('`')) problems.push('バッククォート: ' + w + 'px の画面「' + v + '」の見える文に、バッククォートの字が出る');
-      bannedIn(txt, '画面「' + v + '」', w);
+      // 流す人向けの語は、描くスクリプトが決まった文を書く所だけで探す(資料と JSON から来る文を出す所は探さない)
+      const fixed = await within(w + 'px の #' + v + ' の決まった文を読む', page.evaluate(() => [...document.querySelectorAll('.side:not([hidden]) .stitle, .side:not([hidden]) .sname, .side:not([hidden]) .ssub, .view:not([hidden]) .scopebar, .view:not([hidden]) .scope, .view:not([hidden])[id^="state-"], .view:not([hidden])[id^="record-"], #guide:not([hidden])')].map((e) => e.innerText).join('\n')));
+      bannedIn(fixed, '画面「' + v + '」', w);
       if (w === 1280) (await within(w + 'px の #' + v + ' の行の数を数える', page.evaluate(wrapped))).forEach((x) => problems.push('折り返し: ' + w + 'px の画面「' + v + '」で、' + x + ' が 1 行に収まらない'));
     }
     await page.evaluate((v) => { location.hash = v; }, 'cases-' + stage);
@@ -333,7 +335,6 @@ if (!pw) {
       if (c.結果.結果 === '保留' && !holdBox) problems.push('モーダル: 保留の ' + c.ID + ' に、保留の箱がない');
       const stepRows = await page.evaluate(() => document.querySelectorAll('#mbody table.steps tbody tr').length);
       if (stepRows !== c.手順.length) problems.push('件数: ' + c.ID + ' の手順の表が ' + stepRows + ' 行で、JSON の ' + c.手順.length + ' 行でない');
-      bannedIn(await page.evaluate(() => document.getElementById('tcdlg').innerText), c.ID + ' のモーダル', w);
       report(c.ID + ' のモーダル', await within(w + 'px の ' + c.ID + ' を測る', page.evaluate(measure)));
       if (shots && c === cases[0]) await within(w + 'px のモーダルを撮る', page.screenshot({ path: path.join(shots, 'モーダル-' + w + '.png'), timeout: PW_MS }));
     }

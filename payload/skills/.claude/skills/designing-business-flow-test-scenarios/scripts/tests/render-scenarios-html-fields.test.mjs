@@ -53,7 +53,7 @@ test('総合(新しい欄あり): 帯は濃い緑、一覧は 4 列、詳細は�
   assert.ok(cond.includes('<th class="res">業務の結果</th>') && cond.includes('<td class="res">') && /<th class="ctr wrapok">/.test(cond));
   assert.ok(html.includes('.mx.cond .res{min-width:18em;text-align:left}'));
   assert.equal(head(html), ',ID,シナリオ文,出典,前後に連結するシナリオ,');
-  assert.ok(html.includes('<td class="chaincol">') && html.includes('.mx td.chaincol{min-width:9em}') && html.includes('.mx.scn2 td.chaincol{width:5.5em;min-width:5.5em}'));
+  assert.ok(html.includes('<td class="chaincol">') && html.includes('.mx td.chaincol{min-width:9em}') && html.includes('.mx.scn2 td.chaincol{width:5.5em;min-width:5.5em;white-space:normal;overflow-wrap:anywhere}'));
   assert.ok(html.includes('前: <a class="mono" href="#sc-001">SC-001</a>') && html.includes('次: <a class="mono" href="#sc-005">SC-005</a>'));
   const detail = html.match(/<tr class="scn-flow"[\s\S]*?<\/tr>/)[0];
   assert.deepEqual([...detail.matchAll(/<dt>([^<]*)<\/dt>/g)].map((m) => m[1]), ['誰が', 'どんな状態で', '確かめる業務の結果']);
