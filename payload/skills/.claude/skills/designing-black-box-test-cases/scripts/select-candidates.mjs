@@ -29,7 +29,14 @@ if (list.length === 0) out([], '候補がない');
 
 let suffix = '';
 if (words.length > 0) {
-  const hit = list.filter(c => words.some(w => `${c['番号']} ${c['名前']}`.includes(w)));
+  // 「候補-<数>」か「<英字>-<数>」(シナリオの ID など)の形の語は、番号の数が同じ候補だけに当てる(頭の 0 は数に含めない)。ほかの語は、番号と名前への部分一致で当てる
+  const matches = (c, w) => {
+    const m = w.match(/^(?:候補|[A-Za-z]+)-(\d+)$/);
+    if (!m) return `${c['番号']} ${c['名前']}`.includes(w);
+    const n = c['番号'].match(/(\d+)$/);
+    return n !== null && Number(n[1]) === Number(m[1]);
+  };
+  const hit = list.filter(c => words.some(w => matches(c, w)));
   if (hit.length > 0) out(hit.map(c => c['番号']), '依頼の文面で指定した');
   suffix = `(候補の指定「${words.join('」「')}」に当たる候補がない)`;
 }

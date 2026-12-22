@@ -54,3 +54,11 @@ test('--input-file でも同じ結果になり、引数の誤りは終了コー�
     }
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
+
+test('番号の形の指定は、番号の数が同じ候補だけに当たり、名前の語の指定は部分一致で当たる', () => {
+  const o = { ...base(), 候補の目録: [c(1, '画面：受注登録の画面', '決まりまで書かれている'), c(10, '処理：返品の受付', '一部だけ')] };
+  const picked = (w) => decide({ ...o, 候補の指定: [w] })['選んだ候補'];
+  assert.deepEqual(picked('候補-1'), ['候補-1']);
+  assert.deepEqual(picked('SC-010'), ['候補-10']);
+  assert.deepEqual(picked('返品'), ['候補-10']);
+});

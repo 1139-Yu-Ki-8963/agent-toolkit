@@ -115,3 +115,15 @@ test('リンクの形 {{< relref "/パス#見出し" >}} の先のファイル�
   assert.equal(ng.status, 1);
   assert.match(ng.stderr, /リンク先にない/);
 });
+
+test('「受け渡す」を持つ行は、後に続く業務へ渡す文として拾う', () => {
+  const d = path.join(tmp, 'handover');
+  fs.mkdirSync(d);
+  // 箇条書きの行は語がなくても拾うので、地の文の行で語を確かめる
+  fs.writeFileSync(path.join(d, '受注.md'), '## 1 受注の流れ\n\n- 受注の内容を、倉庫へ受け渡す。\n\n出荷の内容を、返品の担当へ受け渡す。\n');
+  fs.writeFileSync(path.join(d, '束の一覧.json'), JSON.stringify([{ 部分の番号: 2, 見出し: [{ ファイル: '受注.md', 見出し: '1 受注の流れ', 行の範囲: '1-5' }] }]));
+  const r = spawnSync(process.execPath, [path.join(scripts, 'extract-rows.mjs'), d, '2'], { encoding: 'utf8', cwd: d });
+  assert.equal(r.status, 0, r.stderr);
+  const draft = JSON.parse(fs.readFileSync(path.join(d, '束-2-行の下書き.json'), 'utf8'));
+  assert.deepEqual(draft['行'].map((x) => x['原文']), ['- 受注の内容を、倉庫へ受け渡す。', '出荷の内容を、返品の担当へ受け渡す。']);
+});

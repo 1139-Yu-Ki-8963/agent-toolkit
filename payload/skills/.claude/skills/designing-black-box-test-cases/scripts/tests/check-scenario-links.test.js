@@ -95,3 +95,27 @@ test('コマンド: 合格は終了コード 0、外れは 1、引数の誤り�
   assert.equal(run(noScn).status, 1);
   assert.equal(run().status, 2);
 });
+
+test('--only に渡した ID のシナリオだけを確かめる。並びが空か、無い ID があると外れる', () => {
+  const S = scenarioJson('総合');
+  S.シナリオ = S.シナリオ.slice(0, 2);
+  // 外した 3 件のシナリオを指す欄を、シナリオの JSON の形に合わせて除く
+  const kept = new Set(S.シナリオ.map((x) => x.ID));
+  for (const key of Object.keys(S.節.今回の状態)) if (/シナリオ$/.test(key)) S.節.今回の状態[key] = S.節.今回の状態[key].filter((x) => kept.has(x.ID || x));
+  for (const row of S.節.網羅) row.シナリオ = row.シナリオ.filter((x) => kept.has(x));
+  S.節.網羅 = S.節.網羅.filter((row) => row.網羅 !== '○' || row.シナリオ.length > 0);
+  const J = withCases('総合');
+  const id = S.シナリオ[0].ID;
+  J.テストケース = J.テストケース.filter((c) => c.シナリオ === id);
+  fs.writeFileSync(path.join(tmp, J.シナリオのファイル), JSON.stringify(S));
+  const file = path.join(tmp, 'テストケース-only.json');
+  fs.writeFileSync(file, JSON.stringify(J));
+  const run = (...a) => spawnSync(process.execPath, [script, file, ...a], { encoding: 'utf8' });
+  const ok = run('--only', id);
+  assert.equal(ok.status, 0, ok.stderr);
+  const all = run();
+  assert.equal(all.status, 1);
+  assert.match(all.stderr, /属するテストケースが 0 件/);
+  assert.match(run('--only', '').stderr, /並びが空/);
+  assert.match(run('--only', id + ',SC-099').stderr, /にない ID: SC-099/);
+});

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // 目的: 結合か総合のテストケースの JSON で、すべてのテストケースが、元のシナリオの JSON(トップの欄 シナリオのファイル が指すファイル)の中のシナリオの ID(欄「シナリオ」)と、そのシナリオの業務の名前(欄「業務」)を持ち、すべてのシナリオが、テストケースを 1 件以上持つかを確かめる。テストケースの件数と中身が、章「テストケースの単位」に合うかも確かめる。単体の JSON(シナリオのファイルを持たない)は、シナリオを持たないことだけを確かめる
-// 引数: <テストケースの JSON のパス>
+// 引数: <テストケースの JSON のパス> [--only <シナリオの ID をカンマで区切った並び>]。--only があるときは、その ID のシナリオだけを確かめの対象にする
 // 読むもの: 引数の JSON と、そのトップの欄 シナリオのファイル が指す、同じフォルダのシナリオの JSON と、check-scenarios-json.js と、pick-base-route.js
 // 書くもの: なし(外れを標準エラーに 1 行 1 件で出す。問題がなければ標準出力に「問題なし:」で始まる 1 行を出す)
 // 終了コード: 0 は問題なし。1 は外れがあるか、JSON を読めない。2 は引数の誤り
-// export: check(obj, scenarioObj) は、外れの文字列の配列を返す(外れがなければ空の配列)。scenarioObj は、シナリオの JSON を読んだ値(結合と総合のとき)
+// export: check(obj, scenarioObj, only) は、外れの文字列の配列を返す(外れがなければ空の配列)。scenarioObj は、シナリオの JSON を読んだ値(結合と総合のとき)
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -16,7 +16,7 @@ const FAILURE = '失敗の扱い：';
 const expected = (tc) => (Array.isArray(tc['手順']) ? tc['手順'] : []).map((x) => String((x && x['期待結果']) || '')).filter(Boolean);
 
 // テストケースの件数と中身が、references/シナリオからのテストケースの作り方.md の章「テストケースの単位」に合うかを確かめる
-function checkUnits(obj, scenarios) {
+function checkUnits(obj, scenarios, targets) {
   const errors = [];
   const cases = obj['テストケース'].filter((tc) => tc && typeof tc === 'object');
   const rows = (obj['節'] && obj['節']['仮に決めた点']) || [];
@@ -26,7 +26,8 @@ function checkUnits(obj, scenarios) {
     return new RegExp(id + '(?!\\d)').test(text) && text.includes('「' + word + '」');
   });
   const assigned = new Map(pickBaseRoute({ シナリオ: scenarios })['シナリオ'].map((r) => [r.ID, r]));
-  for (const sc of scenarios) {
+  // 固有の段はシナリオの全件から決め、確かめるのは対象のシナリオだけにする
+  for (const sc of targets) {
     if (!sc) continue;
     const mine = cases.filter((tc) => tc['シナリオ'] === sc.ID);
     if (mine.length === 0) continue; // 0 件は check が挙げる
@@ -65,7 +66,7 @@ function checkUnits(obj, scenarios) {
   return errors;
 }
 
-function check(obj, scenarioObj) {
+function check(obj, scenarioObj, only) {
   const errors = [];
   if (!obj || typeof obj !== 'object') return ['(全体): オブジェクトでない'];
   const cases = Array.isArray(obj['テストケース']) ? obj['テストケース'] : [];
@@ -82,6 +83,12 @@ function check(obj, scenarioObj) {
   if (scenarios.length === 0) errors.push(`シナリオのファイル ${obj['シナリオのファイル']}: シナリオを 1 件以上持つ JSON として読めない`);
   if (scenarioObj && scenarioObj['工程'] !== obj['工程']) errors.push(`シナリオのファイル ${obj['シナリオのファイル']}: 工程が「${scenarioObj['工程']}」で、テストケースの JSON の工程「${obj['工程']}」と違う`);
   const ids = new Set(scenarios.map((s) => s && s.ID));
+  let targets = scenarios;
+  if (only !== undefined) {
+    if (only.length === 0) errors.push('--only: シナリオの ID の並びが空。確かめるシナリオの ID をカンマで区切って渡す');
+    for (const id of only) if (!ids.has(id)) errors.push(`--only: シナリオの JSON ${obj['シナリオのファイル']} にない ID: ${id}`);
+    targets = scenarios.filter((s) => s && only.includes(s.ID));
+  }
   const used = new Set();
   for (const tc of cases) {
     const id = tc && tc.ID;
@@ -96,8 +103,8 @@ function check(obj, scenarioObj) {
     }
   }
   if (cases.length > 0) {
-    for (const s of scenarios) if (s && !used.has(s.ID)) errors.push(`シナリオ ${s.ID}: 属するテストケースが 0 件`);
-    errors.push(...checkUnits(obj, scenarios));
+    for (const s of targets) if (s && !used.has(s.ID)) errors.push(`シナリオ ${s.ID}: 属するテストケースが 0 件`);
+    errors.push(...checkUnits(obj, scenarios, targets));
   }
   return errors;
 }
@@ -107,7 +114,8 @@ module.exports = { check };
 if (require.main === module) {
   const args = process.argv.slice(2);
   const stop = (code, reason, next) => { process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${next}\n`); process.exit(code); };
-  if (args.length !== 1) stop(2, '引数が、node check-scenario-links.js <テストケースの JSON のパス> の形でない', '引数をこの形にそろえて、もう一度実行する');
+  const withOnly = args.length === 3 && args[1] === '--only';
+  if (args.length !== 1 && !withOnly) stop(2, '引数が、node check-scenario-links.js <テストケースの JSON のパス> [--only <シナリオの ID の並び>] の形でない', '引数をこの形にそろえて、もう一度実行する');
   let obj;
   try {
     obj = JSON.parse(fs.readFileSync(args[0], 'utf8'));
@@ -125,7 +133,8 @@ if (require.main === module) {
       errors.push(`シナリオの JSON ${sp} を読めない(${e.code || e.message})`);
     }
   }
-  errors.push(...check(obj, scenarioObj));
+  const only = withOnly ? args[2].split(',').map((x) => x.trim()).filter(Boolean) : undefined;
+  errors.push(...check(obj, scenarioObj, only));
   if (errors.length > 0) stop(1, 'テストケースとシナリオのつながりに外れが ' + errors.length + ' 件ある\n' + errors.join('\n'), '上の行の箇所を直してから、もう一度実行する');
   process.stdout.write(`問題なし: ${args[0]}\n`);
 }
