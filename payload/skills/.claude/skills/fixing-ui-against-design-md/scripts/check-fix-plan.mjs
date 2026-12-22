@@ -112,7 +112,7 @@ const declUnits = (s) => {
   rest = rest.replace(/([\w-]+)\s*:\s*["']?([^;,{}<>"'\n!]+)["']?/g, (_, name, value) => { found.push(`${name}:${value.trim().replace(/\s+/g, ' ')}`); return ' '; });
   return [...out, ...found, ...rest.split(/[\s;,<>"'{}()[\]]+/).filter(Boolean)];
 };
-// 属性の指定を先に取り、残りの文を宣言に分ける。指定は文の中の順に並べる。class の 1 語は、先頭に . を付けて、名前を持たない指定にする
+// 属性の指定を先に取り、残りの文を宣言に分ける。指定は文の中の順に並べる。class と className は、値の 1 語ずつを 1 指定にする
 function units(s) {
   const src = String(s ?? '');
   const out = [];
@@ -120,7 +120,7 @@ function units(s) {
   for (const m of src.matchAll(/(?<![\w-])([\w-]+)=(?:"([^"]*)"|'([^']*)')/g)) {
     out.push(...declUnits(src.slice(last, m.index)));
     const name = m[1], value = m[2] ?? m[3];
-    if (name === 'class' || name === 'className') out.push(...value.split(/\s+/).filter(Boolean).map((w) => `.${w}`));
+    if (name === 'class' || name === 'className') out.push(...value.split(/\s+/).filter(Boolean));
     else if (name === 'style') out.push(...declUnits(value));
     else out.push(`${name}=${value}`);
     last = m.index + m[0].length;

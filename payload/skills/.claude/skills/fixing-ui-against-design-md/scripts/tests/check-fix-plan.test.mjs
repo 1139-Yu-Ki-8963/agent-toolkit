@@ -337,6 +337,16 @@ test('ほかの番号が同じ名前の指定を足して組の after にあれ�
   assert.equal(merged(change, edit).status, 1);
 });
 
+test('変更が class の語だけの断片でも、属性ごと書いたまとめた組は 0', () => {
+  for (const [change, edit, other] of [
+    [{ before: 'text-gray-400', after: 'text-gray-700' }, { before: '<p className="text-gray-400 p-2">x</p>', after: '<p className="text-gray-700 p-4">x</p>' }, { fix_before: 'p-2', fix_after: 'p-4' }],
+    [{ before: 'md:flex', after: 'md:grid' }, { before: '<p class="md:flex p-2">x</p>', after: '<p class="md:grid p-4">x</p>' }, { fix_before: 'p-2', fix_after: 'p-4' }],
+  ]) {
+    const r = merged(change, edit, { other });
+    assert.equal(r.status, 0, `${change.after}: ${r.stderr}`);
+  }
+});
+
 test('値が別のプロパティに付く、値の順が違う、並べ替えが抜けるまとめた組は 1', () => {
   const style = '.a { margin: 4px 0; }';
   assert.equal(merged({ before: style, after: '.a { margin: 4px 0; color: red; }' }, { before: style, after: '.a { margin: 4px 0; background: red; }' }).status, 1);
