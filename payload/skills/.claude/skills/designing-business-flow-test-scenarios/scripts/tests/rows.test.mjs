@@ -69,3 +69,15 @@ test('依頼の「詳細設計は」のあとに並ぶパスは、業務の資�
   assert.deepEqual(j['業務の資料のパス'], ['docs/業務/']);
   assert.deepEqual(j['詳細設計の資料のパス'], ['docs/設計/wf.md', 'docs/設計/権限']);
 });
+
+test('拾う行が 1 件もない束は、終了コード 1 で理由を出し、下書きを書かない', () => {
+  const d = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rows-zero-'));
+  const doc = path.join(d, '地の文.md');
+  fs.writeFileSync(doc, '## 1 流れ\n\n受注担当者が受注を登録する。\n');
+  fs.writeFileSync(path.join(d, '束の一覧.json'), JSON.stringify([{ 部分の番号: 2, 見出し: [{ ファイル: doc, 見出し: '1 流れ', 行の範囲: '1-3' }] }]));
+  const r = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'extract-rows.mjs'), d, '2'], { encoding: 'utf8' });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /拾える行が 1 件もない/);
+  assert.ok(!fs.existsSync(path.join(d, '束-2-行の下書き.json')));
+  fs.rmSync(d, { recursive: true, force: true });
+});

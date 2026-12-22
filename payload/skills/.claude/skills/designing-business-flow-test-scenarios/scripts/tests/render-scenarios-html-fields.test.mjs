@@ -43,7 +43,7 @@ test('結合(新しい欄あり): 欄「シナリオの区分」の 2 枚のカ�
   assert.ok(html.includes('<span class="gcount">内部結合 4・外部結合 1</span>'), '業務の塊の頭に、区分ごとの件数がある');
   // 列「どこから → どこへ」は、流れの最初の段と最後の段の名前。シナリオ文は、開いた行の一番上に出す
   assert.ok(html.includes('<td>受注登録の画面 → 受注登録 API</td>') && html.includes('<td>承認の画面 → 倉庫システムへの出荷指示メール</td>'));
-  assert.ok(html.includes('<p class="scn-sentence">承認の画面で上長が差し戻すと、受注の内容と差戻しの理由が営業担当の案件一覧に渡り、受注の状態が差戻しになる</p>'));
+  assert.ok(html.includes('<p class="scn-sentence">承認の画面から、受注の内容と差戻しの理由が、処理を通って営業担当の案件一覧へ渡り、差戻しの受注が表示される。【<span class="tmp">仮-1</span>】</p>'));
   assert.ok(html.indexOf('class="scn-sentence"') < html.indexOf('class="fc-grid fc-grid3"'), 'シナリオ文が、始点の上にある');
 });
 
