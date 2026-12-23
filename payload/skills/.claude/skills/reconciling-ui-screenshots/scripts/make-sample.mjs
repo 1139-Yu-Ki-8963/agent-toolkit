@@ -16,7 +16,7 @@ const ENV = { platform: 'darwin', browserVersion: '150.0.1', devicePixelRatio: 1
 
 const run = (script, args) => {
   const r = spawnSync(process.execPath, [path.join(HERE, script), ...args], { encoding: 'utf8' });
-  if (r.status !== 0 && !(script === 'compare-shots.mjs' && r.status === 1)) die(2, `${script} が終了コード ${r.status} で終わった(${(r.stderr || '').split('\n')[0]})`, 'スクリプトの不具合なので、作者に伝える');
+  if (r.status !== 0 && !(script === 'compare-shots.mjs' && r.status === 1)) die(2, `${script} が終了コード ${r.status} で終わった(${(r.stderr || '').trim()})`, 'スクリプトの不具合なので、作者に伝える');
   return r.stdout;
 };
 

@@ -61,7 +61,7 @@ try {
   fs.writeFileSync(path.join(out, '仮を決めました.txt'), shown);
   console.log(`書いた: ${out}`);
 } catch (e) {
-  console.error(`理由: 流したスクリプトが失敗した(${e.message.split('\n')[0]})。`);
+  console.error(`理由: 流したスクリプトが失敗した(${e.message.trim()})。`);
   console.error('ユーザーが次にすること: 上の標準エラーの理由を直してから、もう一度実行してください。');
   process.exit(1);
 } finally {

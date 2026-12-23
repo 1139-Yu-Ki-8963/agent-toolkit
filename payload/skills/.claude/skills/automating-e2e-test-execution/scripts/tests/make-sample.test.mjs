@@ -41,3 +41,14 @@ test('引数がないときと余分な引数があるときは 2', () => {
   assert.equal(spawnSync(process.execPath, [script], { encoding: 'utf8' }).status, 2);
   assert.equal(spawnSync(process.execPath, [script, path.join(tmp, 'a'), 'b'], { encoding: 'utf8' }).status, 2);
 });
+
+test('render-html.js が失敗したときは、標準エラーの全部の行を出して 1', () => {
+  const dir = path.join(tmp, '失敗');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.copyFileSync(script, path.join(dir, 'make-sample.mjs'));
+  fs.writeFileSync(path.join(dir, 'render-html.js'), "console.error('理由: 形が違う'); console.error('理由: Ajv を入れていない'); process.exit(1);\n");
+  const r = spawnSync(process.execPath, [path.join(dir, 'make-sample.mjs'), path.join(dir, 'out')], { encoding: 'utf8' });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /形が違う/);
+  assert.match(r.stderr, /Ajv を入れていない/);
+});

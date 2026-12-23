@@ -20,6 +20,6 @@ fs.mkdirSync(path.join(e2e, 'info'), { recursive: true });
 fs.copyFileSync(path.join(here, '..', 'assets', '準備情報.json'), path.join(e2e, 'info', '準備情報.json'));
 const r = spawnSync(process.execPath, [path.join(here, 'build-preparation-info.mjs'), e2e], { encoding: 'utf8' });
 if (r.status !== 0) {
-  console.error(`build-preparation-info.mjs が終了コード ${r.status} で終わった(${(r.stdout + r.stderr).split('\n')[0]})。章「前提ツール」の eta と minisearch が入っているかを確かめてください。`);
+  console.error(`build-preparation-info.mjs が終了コード ${r.status} で終わった(${(r.stdout + r.stderr).trim()})。章「前提ツール」の eta と minisearch が入っているかを確かめてください。`);
   process.exit(2);
 }

@@ -22,7 +22,7 @@ const work = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'users-
 const run = (name, args) => {
   const r = spawnSync(process.execPath, [path.join(here, name), ...args], { encoding: 'utf8' });
   if (r.status !== 0) {
-    console.error(`${name} が終了コード ${r.status} で終わった(${(r.stderr || r.stdout).split('\n')[0]})。スクリプトを単独で流して直してください。`);
+    console.error(`${name} が終了コード ${r.status} で終わった(${(r.stderr || r.stdout).trim()})。スクリプトを単独で流して直してください。`);
     process.exit(2);
   }
   return r.stdout;

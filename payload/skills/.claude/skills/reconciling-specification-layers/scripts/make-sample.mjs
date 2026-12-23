@@ -34,7 +34,7 @@ try {
   const r = reconcile(root, dest);
   for (const [name, x] of Object.entries(r)) {
     if (x.status !== 0) {
-      console.error(`理由: 見本を作る途中の ${name} が終了コード ${x.status} で終わった(${(x.stderr || x.stdout).split('\n')[0]})`);
+      console.error(`理由: 見本を作る途中の ${name} が終了コード ${x.status} で終わった(${(x.stderr || x.stdout).trim()})`);
       console.error('ユーザーが次にすること: 見本のもとのスクリプトと scripts/tests/ のテストを確かめてから、もう一度実行する');
       process.exit(name === 'check-outputs.mjs' ? 1 : 2);
     }

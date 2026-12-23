@@ -128,7 +128,7 @@ function main(argv) {
     fs.writeFileSync(path.join(out, 'デザインシステム.html'), documentOf(project, '2026-12-04 10:30').html);
     return 0;
   } catch (e) {
-    return stop(1, `見本の途中のスクリプトが止まった(${String(e?.message ?? e).split('\n')[0]})。`, 'スクリプトとテストの入力を確かめてから、もう一度実行する。');
+    return stop(1, `見本の途中のスクリプトが止まった(${String(e?.message ?? e).trim()})。`, 'スクリプトとテストの入力を確かめてから、もう一度実行する。');
   }
 }
 

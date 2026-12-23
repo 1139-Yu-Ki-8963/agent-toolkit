@@ -134,7 +134,7 @@ export function saveProposed(tmp, result, date = '2026-12-04') {
 export function readRuleDocuments(out, tmp, docs = ['button', 'color'], overrides = {}) {
   const run = (script, args, okCodes = [0]) => {
     const r = spawnSync(process.execPath, [path.join(HERE, script), ...args], { encoding: 'utf8' });
-    return okCodes.includes(r.status) ? { ...r, ok: true } : { ...r, ok: false, why: `${script}(${(r.stderr || r.stdout).split('\n')[0]})` };
+    return okCodes.includes(r.status) ? { ...r, ok: true } : { ...r, ok: false, why: `${script}(${(r.stderr || r.stdout).trim()})` };
   };
   let r = run('read-existing-design.mjs', [out, tmp]);
   if (!r.ok) return r.why;
@@ -145,7 +145,7 @@ export function readRuleDocuments(out, tmp, docs = ['button', 'color'], override
     if (!r.ok) return r.why;
     // 引用の場所がフォルダの場所に左右されないように、プロジェクトのフォルダを作業のフォルダにして、相対パスで渡す。
     r = spawnSync(process.execPath, [path.join(HERE, 'read-rule-document.js'), `docs/${name}.md`, '--fallback', name, '--project', out, '--source', file], { encoding: 'utf8', cwd: out });
-    if (r.status !== 0) return `read-rule-document.js(${(r.stderr || r.stdout).split('\n')[0]})`;
+    if (r.status !== 0) return `read-rule-document.js(${(r.stderr || r.stdout).trim()})`;
     fs.writeFileSync(path.join(tmp, `rule-${n}.json`), r.stdout);
     // 終了コード 3 は、既にある DESIGN.md が同じ版の出典を持つので、決まりを取り出さない。
     r = run('compare-existing-source.mjs', [tmp, String(n)], [0, 3]);
@@ -188,7 +188,7 @@ function main(argv) {
     if (bad) return stop(1, `見本の結果を組み立てられない(${bad})。`, 'scripts/tests/sample/ の見本の入力を確かめてから、もう一度実行する。');
     write(out, result, tmp, '2026-12-04', { apply: true });
   } catch (e) {
-    return stop(1, `見本の決定を作れない(${String(e?.reason ?? e?.message ?? e).split('\n')[0]})。`, '見本のフォルダに書けるかを確かめてから、もう一度実行する。');
+    return stop(1, `見本の決定を作れない(${String(e?.reason ?? e?.message ?? e).trim()})。`, '見本のフォルダに書けるかを確かめてから、もう一度実行する。');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

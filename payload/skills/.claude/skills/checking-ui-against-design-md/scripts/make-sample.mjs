@@ -32,7 +32,7 @@ const FINDING = {
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sample-'));
 const node = (script, ...args) => spawnSync(process.execPath, [path.join(HERE, script), ...args], { encoding: 'utf8', env: { ...process.env, CHECKING_UI_AGAINST_DESIGN_MD_TODAY: '2026-12-04' } });
 const must = (r, name) => {
-  if (r.status !== 0) stop(1, `${name} が見本の入力で失敗した(${(r.stderr || r.stdout).split('\n')[0]})。`, `${name} のテストを流して直してから、もう一度実行する。`);
+  if (r.status !== 0) stop(1, `${name} が見本の入力で失敗した(${(r.stderr || r.stdout).trim()})。`, `${name} のテストを流して直してから、もう一度実行する。`);
   return r;
 };
 try {

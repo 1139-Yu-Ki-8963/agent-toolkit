@@ -15,5 +15,5 @@ if (!dir || extra.length > 0) { console.error('呼び出しの誤り: node scrip
 const out = path.join(dir, 'テスト仕様書-結合-1.html');
 fs.mkdirSync(dir, { recursive: true });
 const r = spawnSync(process.execPath, [path.join(here, 'render-html.js'), path.join(here, 'tests', '見本の JSON', 'テストケース-結果-1.json'), out], { encoding: 'utf8' });
-if (r.status !== 0) { console.error(`render-html.js が終了コード ${r.status} で終わった: ${(r.stderr || r.stdout).split('\n').find(Boolean) ?? '出力なし'}`); process.exit(1); }
+if (r.status !== 0) { console.error(`render-html.js が終了コード ${r.status} で終わった: ${(r.stderr || r.stdout).trim() || '出力なし'}`); process.exit(1); }
 console.log(`書いた: ${out}`);

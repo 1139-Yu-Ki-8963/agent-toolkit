@@ -50,7 +50,7 @@ try {
   fs.writeFileSync(path.join(out, 'チャットの報告.txt'), report);
   console.log(`書いた: ${path.join(out, 'チャットの報告.txt')}`);
 } catch (e) {
-  console.error(`チャットの報告の見本を書けない(${e.message.split('\n')[0]})。上の標準エラーの理由を直してから、もう一度実行してください。`);
+  console.error(`チャットの報告の見本を書けない(${e.message.trim()})。上の標準エラーの理由を直してから、もう一度実行してください。`);
   process.exitCode = 1;
 } finally {
   fs.rmSync(work, { recursive: true, force: true });
