@@ -537,6 +537,7 @@ function readRenamed(name, { flowFile, flowPattern, tableFile, tablePattern, fol
     if (followPattern) def['資料との対応']['総合'][2]['資料'] = [{ 種類: '業務の資料', パス: followPattern }];
   });
   const base = path.join(root, '入力', '資料', '業務');
+  fs.mkdirSync(path.dirname(path.join(base, flowFile)), { recursive: true });
   fs.renameSync(path.join(base, '返品の業務フロー.md'), path.join(base, flowFile));
   put(root, `入力/資料/業務/${tableFile}`, '# 返品\n\n| 条件 | 取る値 | その値で変わる業務の結果 | 根拠 |\n|---|---|---|---|\n| 返金の方法 | 現金 | 店で返す | 返品の決まり |\n| 返金の方法 | 振込 | 後で振り込む | 返品の決まり |\n');
   const dir = fs.mkdtempSync(path.join(root, 'tmp-'));
@@ -557,6 +558,14 @@ test('ページのパスの形から取り出した値を {業務} に当てて�
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(tables(), ['入力/資料/業務/条件の表/return.md']);
 });
+
+for (const [flowFile, flowPattern] of [['returnの業務フロー.md', '{流れ}の業務フロー.md'], ['return/flow.md', '{流れ}/flow.md']]) {
+  test(`業務のページが ${flowFile} のときも、パスの形から取り出した値で条件の表を読む`, () => {
+    const { r, tables } = readRenamed(flowPattern.replace(/[{}\/]/g, ''), { flowFile, flowPattern, tableFile: '条件の表/return.md', tablePattern: '条件の表/{業務}.md' });
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(tables(), ['入力/資料/業務/条件の表/return.md']);
+  });
+}
 
 test('業務の名前と同じ見出しの条件の表があるのに、読む表が決まらないときは止める', () => {
   const { r } = readRenamed('決まらない', { flowFile: 'return_flow.md', flowPattern: '{流れ}_flow.md', tableFile: '条件の表/henpin.md', tablePattern: '条件の表/{業務}.md' });
