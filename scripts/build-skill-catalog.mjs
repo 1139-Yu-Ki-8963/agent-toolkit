@@ -10,6 +10,7 @@
 //     4. 物の表を catalog/schema.sql の表に読み込めない(id の重なり、値を決める表にない値)。または、出どころが「自作」の物が payload にない
 //     5. 物が全工程にもどの工程にもない。観点が空。工程に置いた物が cat を持たない
 //     6. catalog/設計書/06-作り方と確かめ方.md の「--check が止める条件」に当たる(目的と関連と出力と規約の説明の食い違い、関連の輪、目的の絵の定義の誤り)
+//     7. 同じスキルの名前が、物の表(catalog/データ/物.json の ja)と目的の流れ(skill-catalog.json の folders の ja)で違う
 //   folders にない配布フォルダが payload に増えても、検知しない。
 // 環境変数 SAMPLE_VIEWER_DIR: 見本の表示の部品 sample-viewer.js と sample-viewer.css を読むフォルダ。
 //   ないときは、payload/skill-factory/.claude/skills/generating-skill-guide/assets/(公開の写し)から読む。
@@ -21,6 +22,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { checkScene, checkOutputs, sceneBody, FONT, WIDTH, HEIGHT } from "./goal-scene.mjs";
+import { checkSkillNames } from "./check-skill-names.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const payload = path.join(root, "payload");
@@ -185,6 +187,7 @@ T.items.forEach((it) => {
   if (it.src === "外部製")
     ["url", "licenseUrl"].filter((k) => it[k] && !/^https:\/\/[^\s"'<>]+$/.test(it[k])).forEach((k) => errors.push(`物.json の ${it.id} の ${k} が、https:// で始まる URL ではありません(リンクに使うので、https の URL だけを書けます)。`));
 });
+errors.push(...checkSkillNames(T.items, folders.flatMap((f) => f.skills)));
 
 // ページに埋める物。並びは、種類(規約が先)、出どころ、物の表の順。
 const rank = (list, name) => list.findIndex((x) => x.name === name);
@@ -502,9 +505,10 @@ a{color:var(--ac)}
 .pb.zero .c{background:transparent}
 .pb[aria-pressed="true"] .c{color:#FFFFFF;background:var(--ac);border-color:var(--ac)}
 .allrow{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid #E5E7EB;font-size:13px;color:var(--sub)}
+.pmain.start .allrow{justify-content:center}
 .allrow .pb{display:inline-flex;align-items:center;gap:6px;width:auto;height:44px;padding:0 16px;font-size:14px;border-radius:8px}
 .allrow .pb .c{position:static}
-.peek{flex:none;margin-left:auto;width:660px;max-width:100%;height:112px;overflow:hidden;padding:8px 16px;font-size:13px;line-height:1.6;color:var(--ink);background:#F3F4F6;border-radius:8px}
+.peek{margin:12px auto 0;width:660px;max-width:100%;height:112px;overflow:hidden;padding:8px 16px;font-size:13px;line-height:1.6;color:var(--ink);background:#F3F4F6;border-radius:8px}
 .peek p{margin:0}
 .peek .pk-t{font-size:14px;font-weight:700}
 .peek .pk-n{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -850,7 +854,8 @@ ${VIEWER_CSS}
 <button type="button" class="ag" id="fold" hidden>図をたたむ</button>
 <div class="maphd"><b id="maphd-b"></b><span>数字は、その工程で使う規約とスキルの数。点線は、左の設計を右のテストで確かめる組。</span></div>
 ${vmap}
-<div class="allrow">${phaseButton("*", "", true)}<span>どの工程でも守る規約と、どの工程でも使うスキル</span><div class="peek" id="peek"></div></div>
+<div class="allrow">${phaseButton("*", "", true)}<span>どの工程でも守る規約と、どの工程でも使うスキル</span></div>
+<div class="peek" id="peek"></div>
 </div>
 <nav class="band" id="band" aria-label="工程" hidden>
 <div class="bsteps">${T.phases.map((p) => phaseButton(p.name, "", true)).join(`<span class="bsep" aria-hidden="true">›</span>`)}</div>
@@ -1000,6 +1005,7 @@ function renderPhase() {
   var body = document.getElementById("phase-body"); body.textContent = "";
   var pr = phase === null || phase === "*" ? null : pairOf(phase), pair = pr && pr.name;
   var map = phase === null || mapOpen;
+  document.getElementById("pmain").classList.toggle("start", phase === null);
   document.getElementById("pmain").classList.toggle("folded", !map);
   document.getElementById("mapbox").hidden = !map;
   document.getElementById("band").hidden = map;
@@ -1513,7 +1519,7 @@ function fromBand(g, item) {
   var n = g.steps.filter(function (s) { return !s.human; }).map(function (s) { return s.s; }).indexOf(item.id) + 1;
   var box = el("div", "from-band"), p = el("p", null, item.phase === "*" ? "「全工程で使う物」の" : "工程「" + item.phase + "」の");
   p.appendChild(el("b", null, "「" + ITEM[item.id].ja + "」"));
-  if (n) { p.appendChild(document.createTextNode("から開きました。この目的の ")); p.appendChild(el("b", null, n + " 番目")); p.appendChild(document.createTextNode(" の手順で使います。")); }
+  if (n) { p.appendChild(document.createTextNode("から開きました。この目的の ")); p.appendChild(el("b", null, n + " 番目")); p.appendChild(document.createTextNode("の手順で使います。")); }
   else p.appendChild(document.createTextNode("から開きました。この目的で守る規約です。"));
   var go = el("button", null, n ? n + " 番目の手順へ進む" : "守る規約へ進む"); go.type = "button";
   go.addEventListener("click", function () {

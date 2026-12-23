@@ -279,3 +279,26 @@ test("架空の目的の絵が、出力の名前と合わないときと、最�
   assert.match(r.stderr, /「請求書を点検する」: 絵に描いた物「点検の結果」: 同じ名前の出力が無い/);
   assert.match(r.stderr, /「請求書を点検する」: 絵に描いた物「直した請求書」: 絵に入っていない/);
 });
+
+test("同じスキルの名前が、物の表と目的の流れで違うときは止める", () => {
+  // 架空のスキルを足すために、リポジトリの写しを作る
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "catalog-repo-"));
+  for (const d of ["payload", "scripts", "catalog"]) fs.cpSync(path.join(root, d), path.join(dir, d), { recursive: true });
+  const rewrite = (file, edit) => { const p = path.join(dir, file); const j = JSON.parse(fs.readFileSync(p, "utf8")); edit(j); fs.writeFileSync(p, JSON.stringify(j)); };
+  let folder;
+  rewrite("scripts/skill-catalog.json", (j) => {
+    folder = j.folders[0].dir;
+    j.folders[0].skills.push({ name: "checking-invoices", ja: "請求書を点検する", cat: j.folders[0].groups?.[0].name });
+  });
+  rewrite("catalog/データ/物.json", (j) => { j.items.push({ ...j.items.find((x) => x.kind === "スキル" && x.src === "自作"), id: "checking-invoices", ja: "請求書を点検して、合わない行を出す" }); });
+  const skill = path.join(dir, "payload", folder, ".claude/skills/checking-invoices");
+  fs.mkdirSync(skill, { recursive: true });
+  fs.writeFileSync(path.join(skill, "SKILL.md"), "---\nname: checking-invoices\ndescription: 請求書を点検する。\n---\n");
+  const env = { ...process.env };
+  delete env.CATALOG_DATA_DIR;
+  const r = spawnSync(process.execPath, [path.join(dir, "scripts/build-skill-catalog.mjs"), "--check"], { env, encoding: "utf8" });
+  fs.rmSync(dir, { recursive: true, force: true });
+  const out = r.stdout + r.stderr;
+  assert.equal(r.status, 1, out);
+  assert.ok(out.includes("スキル checking-invoices の名前が 2 つあります") && out.includes("「請求書を点検して、合わない行を出す」") && out.includes("「請求書を点検する」"), out);
+});
