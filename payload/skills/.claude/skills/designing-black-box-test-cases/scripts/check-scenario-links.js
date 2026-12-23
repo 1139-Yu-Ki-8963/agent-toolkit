@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 結合か総合のテストケースの JSON で、すべてのテストケースが、元のシナリオの JSON(トップの欄 シナリオのファイル が指すファイル)の中のシナリオの ID(欄「シナリオ」)と、そのシナリオの業務の名前(欄「業務」)を持ち、すべてのシナリオが、テストケースを 1 件以上持つかを確かめる。テストケースの件数と中身が、章「テストケースの単位」に合うかも確かめる。単体の JSON(シナリオのファイルを持たない)は、シナリオを持たないことだけを確かめる
+// 目的: 結合か総合のテストケースの JSON で、すべてのテストケースが、元のシナリオの JSON(トップの欄 シナリオのファイル が指すファイル)の中のシナリオの ID(欄「シナリオ」)と、そのシナリオの業務の名前(欄「業務」)を持ち、すべてのシナリオが、テストケースを 1 件以上持つかを確かめる。テストケースの件数と中身が、章「テストケースの単位」に合うかも確かめる。シナリオの JSON の決めごと「テストの種類」が「シナリオテストだけ」のときは、テストの種類「インターフェーステスト」のテストケースを外れにする。単体の JSON(シナリオのファイルを持たない)は、シナリオを持たないことだけを確かめる
 // 引数: <テストケースの JSON のパス> [--only <シナリオの ID をカンマで区切った並び>]。--only があるときは、その ID のシナリオだけを確かめの対象にする
 // 読むもの: 引数の JSON と、そのトップの欄 シナリオのファイル が指す、同じフォルダのシナリオの JSON と、check-scenarios-json.js と、pick-base-route.js
 // 書くもの: なし(外れを標準エラーに 1 行 1 件で出す。問題がなければ標準出力に「問題なし:」で始まる 1 行を出す)
@@ -8,7 +8,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { pickBaseRoute } = require('./pick-base-route.js');
+const { pickBaseRoute, scenarioTestsOnly } = require('./pick-base-route.js');
 
 const KINDS = ['きっかけ', '渡すデータ', '連携先の更新'];
 const KIND_RE = /^(?:画面の外:\s*)?(きっかけ|渡すデータ|連携先の更新): /;
@@ -16,16 +16,19 @@ const FAILURE = '失敗の扱い：';
 const expected = (tc) => (Array.isArray(tc['手順']) ? tc['手順'] : []).map((x) => String((x && x['期待結果']) || '')).filter(Boolean);
 
 // テストケースの件数と中身が、references/シナリオからのテストケースの作り方.md の章「テストケースの単位」に合うかを確かめる
-function checkUnits(obj, scenarios, targets) {
+function checkUnits(obj, scenarioObj, scenarios, targets) {
   const errors = [];
   const cases = obj['テストケース'].filter((tc) => tc && typeof tc === 'object');
+  if (scenarioTestsOnly(scenarioObj)) {
+    for (const tc of cases) if (tc['テストの種類'] === 'インターフェーステスト') errors.push(`テストケース ${tc.ID}: 決めごと「テストの種類」が「シナリオテストだけ」なので、インターフェーステストを作らない。欄「テストの種類」をシナリオテストにする`);
+  }
   const rows = (obj['節'] && obj['節']['仮に決めた点']) || [];
   // 資料に無いことを置いた仮に決めた点は、シナリオの ID と、「」で囲んだ語の両方を持つ
   const tentative = (id, word) => rows.some((r) => {
     const text = [r['テストベースのどこが読めなかったか'], r['仮に決めた中身']].join(' ');
     return new RegExp(id + '(?!\\d)').test(text) && text.includes('「' + word + '」');
   });
-  const assigned = new Map(pickBaseRoute({ シナリオ: scenarios })['シナリオ'].map((r) => [r.ID, r]));
+  const assigned = new Map(pickBaseRoute({ シナリオ: scenarios, テストの決めごと: scenarioObj && scenarioObj['テストの決めごと'] })['シナリオ'].map((r) => [r.ID, r]));
   // 固有の段はシナリオの全件から決め、確かめるのは対象のシナリオだけにする
   for (const sc of targets) {
     if (!sc) continue;
@@ -104,7 +107,7 @@ function check(obj, scenarioObj, only) {
   }
   if (cases.length > 0) {
     for (const s of targets) if (s && !used.has(s.ID)) errors.push(`シナリオ ${s.ID}: 属するテストケースが 0 件`);
-    errors.push(...checkUnits(obj, scenarios, targets));
+    errors.push(...checkUnits(obj, scenarioObj, scenarios, targets));
   }
   return errors;
 }

@@ -1,0 +1,173 @@
+{
+  "title": "流れの表の形",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "確かめる範囲",
+    "流れ"
+  ],
+  "properties": {
+    "確かめる範囲": {
+      "type": "string",
+      "minLength": 1
+    },
+    "流れ": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "番号",
+          "流れ",
+          "経路の種類",
+          "出どころ",
+          "申請の種類",
+          "段",
+          "承認する人",
+          "渡すもの",
+          "外部との連携",
+          "例か決まりがある",
+          "通常の扱い",
+          "出典"
+        ],
+        "properties": {
+          "番号": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "流れ": {
+            "type": "string",
+            "minLength": 1
+          },
+          "経路の種類": {
+            "enum": [
+              "承認の順",
+              "差戻し",
+              "引戻し",
+              "取止め",
+              "否認",
+              "保留",
+              "代理",
+              "画面遷移",
+              "外部連携",
+              "失敗",
+              "業務の結果"
+            ]
+          },
+          "出どころ": {
+            "enum": [
+              "業務の資料",
+              "詳細設計"
+            ]
+          },
+          "申請の種類": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$"
+          },
+          "段": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "名前",
+                "種類"
+              ],
+              "properties": {
+                "名前": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "種類": {
+                  "enum": [
+                    "画面",
+                    "処理",
+                    "外部"
+                  ]
+                }
+              }
+            }
+          },
+          "承認する人": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "渡すもの": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "外部との連携": {
+            "type": "boolean"
+          },
+          "例か決まりがある": {
+            "type": "boolean"
+          },
+          "通常の扱い": {
+            "type": "boolean"
+          },
+          "食い違い": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "相手",
+              "項目"
+            ],
+            "properties": {
+              "相手": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "項目": {
+                "type": "string",
+                "pattern": "^[\\s\\S]*$"
+              },
+              "指摘": {
+                "type": "string",
+                "pattern": "^[\\s\\S]*$"
+              }
+            }
+          },
+          "出典": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "ファイル",
+                "見出し",
+                "行の範囲"
+              ],
+              "properties": {
+                "ファイル": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "見出し": {
+                  "type": "string",
+                  "pattern": "^[\\s\\S]*$"
+                },
+                "行の範囲": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[0-9]+(-[0-9]+)?$"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { auditFile, launch, loadPlaywright } from './visual-check.mjs';
 
@@ -49,7 +49,7 @@ const run = (() => {
     fs.writeFileSync(f, l.join('\n') + '\n');
   }
   const part1 = path.join(dir, 'part1.json');
-  assert.equal(node(script('take-scenario-parts.js'), path.join(dir, 'シナリオ-結合.json'), part1).status, 0);
+  assert.equal(node(script('take-scenario-parts.js'), path.join(dir, 'シナリオ-結合.json'), part1, '--chosen', 'すべての候補').status, 0);
   const full = withCases('結合');
   for (const c of full.テストケース) delete c.業務;
   full.テストケース[0].結果 = { 結果: '合格', 実際の結果: ['期待どおりに動いた'], 判定: '一致', 実施日: '2026-01-15', 実施者: 'テストを行う人', 実施した環境: '検証の環境', 証跡: [], 保留の理由: '', 修正の提案: [] };
@@ -100,7 +100,7 @@ for (const width of [1280, 375]) {
   test(`幅 ${width}px: 業務とシナリオの 2 段の絞り込みと、結果の絞り込みが、組み合わせて効く`, { skip }, async () => {
     if (!fs.existsSync(run.html)) assert.equal(node(script('render-html.js'), run.out, run.html).status, 0);
     const page = await browser.newPage({ viewport: { width, height: 900 } });
-    await page.goto('file://' + run.html + '#cases-結合');
+    await page.goto(pathToFileURL(run.html).href + '#cases-結合');
     const shown = () => page.evaluate(() => [...document.querySelectorAll('.tc-row')].filter((r) => !r.hidden).length);
     const opts = () => page.evaluate(() => [...document.querySelector('.sc-select').options].map((o) => o.value));
     assert.equal(await shown(), 12);

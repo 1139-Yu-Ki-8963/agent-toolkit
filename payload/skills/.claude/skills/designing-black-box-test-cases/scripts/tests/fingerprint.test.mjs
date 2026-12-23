@@ -9,10 +9,10 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'fingerprint.mjs');
-const { fileQuote } = await import(script);
+const { fileQuote } = await import(pathToFileURL(script).href);
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'fingerprint-'));
 const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
 const w = (name, v) => { const p = path.join(tmp, name); fs.writeFileSync(p, typeof v === 'string' ? v : JSON.stringify(v)); return p; };

@@ -12,8 +12,8 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "流れの番号",
           "名前",
-          "種類",
           "担い手",
           "流れ",
           "始まりの状態",
@@ -23,15 +23,13 @@
           "シナリオ文"
         ],
         "properties": {
+          "流れの番号": {
+            "type": "integer",
+            "minimum": 1
+          },
           "名前": {
             "type": "string",
             "minLength": 1
-          },
-          "種類": {
-            "enum": [
-              "主要",
-              "例外"
-            ]
           },
           "担い手": {
             "type": "string",
@@ -139,12 +137,6 @@
             "type": "string",
             "minLength": 1
           },
-          "区分": {
-            "enum": [
-              "内部結合",
-              "外部結合"
-            ]
-          },
           "受け渡すデータ": {
             "type": "array",
             "minItems": 1,
@@ -196,12 +188,6 @@
               "type": "string",
               "minLength": 1
             }
-          },
-          "出典の区分": {
-            "enum": [
-              "業務の資料",
-              "詳細設計"
-            ]
           },
           "要素": {
             "type": "object",

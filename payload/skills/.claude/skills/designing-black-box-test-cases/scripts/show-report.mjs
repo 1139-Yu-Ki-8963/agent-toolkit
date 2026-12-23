@@ -1,18 +1,26 @@
 #!/usr/bin/env node
 // 目的: 書いたテストケースの JSON(と前の回の JSON)から、チャットの報告の文面を、assets/手順の進め方/チャットの報告の表示.md の形で出す
-// 引数: "<テストケースの JSON のパス>" "<テスト仕様書の HTML のパス>" "<HTML の確かめの結果の 1 行>" [--prev "<前の回の JSON のパス>"] [--json-unchanged] [--html-unchanged] [--note "<選び方の補足>"]
-// 読むもの: テストケースの JSON、--prev の JSON、references/テストの種類.md(結合のときだけ)
+// 引数: "<テストケースの JSON のパス>" "<テスト仕様書の HTML のパス>" "<HTML の確かめの結果の 1 行>" [--prev "<前の回の JSON のパス>"] [--json-unchanged] [--html-unchanged] [--note "<選び方の補足>"] [--root "<作業フォルダ>"(省くと今のフォルダ)] [--skip "<開かなかった設計書のパス>"]...
+// 読むもの: テストケースの JSON、--prev の JSON、references/テストの種類.md(結合のときだけ)、結合と総合は、同じフォルダのシナリオの JSON と、その欄「確定した置き場」が指すファイル
 // 書くもの: なし(標準出力に報告の文面を出す)
 // 終了コード: 0 は出した。2 は引数か JSON の誤り(標準エラーに「理由:」と「ユーザーが次にすること:」の 2 行)
 import fs from 'node:fs';
+import path from 'node:path';
+import { placesToHeadings } from './places-to-headings.mjs';
+import { createRequire } from 'node:module';
+
+const { scenarioTestsOnly } = createRequire(import.meta.url)('./pick-base-route.js');
 
 const fail = (reason, next) => { process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${next}\n`); process.exit(2); };
 const args = process.argv.slice(2);
 const pos = [];
-let prevPath = null, jsonUnchanged = false, htmlUnchanged = false, note = '';
+let prevPath = null, jsonUnchanged = false, htmlUnchanged = false, note = '', root = process.cwd();
+const skipped = [];
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--prev' && i + 1 < args.length) prevPath = args[++i];
   else if (args[i] === '--note' && i + 1 < args.length) note = args[++i];
+  else if (args[i] === '--root' && i + 1 < args.length) root = args[++i];
+  else if (args[i] === '--skip' && i + 1 < args.length) skipped.push(args[++i]);
   else if (args[i] === '--json-unchanged') jsonUnchanged = true;
   else if (args[i] === '--html-unchanged') htmlUnchanged = true;
   else pos.push(args[i]);
@@ -33,6 +41,27 @@ const ok = sec['網羅'].filter(r => r['網羅'] === '○').length;
 const ng = sec['網羅'].filter(r => r['網羅'] === '×').length;
 const candidatesLeft = sec['読んだ範囲']['候補'].filter(c => c['扱い'] === '読んだが、テストケースにしていない').length;
 const chosen = st['調べた候補'] + note;
+
+// 読んだファイルと行の数と、読むと決めた設計書の数。結合と総合は、シナリオの JSON の確定した置き場から見出しの単位で出し、単体は、テストベースのファイルを数える
+function readSummary() {
+  if (!cur['シナリオのファイル']) {
+    const files = sec['読んだ範囲']['ファイル'];
+    return `読んだファイル ${files.length} 件、${files.reduce((n, f) => n + f['行の数'], 0)} 行。読むと決めた設計書 ${cur['テストベース'].length} 件`;
+  }
+  const scenario = read(path.join(path.dirname(path.resolve(jsonPath)), cur['シナリオのファイル']));
+  if (!Array.isArray(scenario['確定した置き場'])) fail('シナリオの JSON に、欄「確定した置き場」がない', 'designing-business-flow-test-scenarios でシナリオを作り直してから、もう一度実行する');
+  const { headings, errors } = placesToHeadings(scenario['確定した置き場'], root);
+  if (errors.length) fail(`確定した置き場が、今の資料と合わない(${errors[0]})`, 'シナリオを作り直してから、もう一度実行する');
+  const ranges = new Map();
+  for (const h of headings) {
+    const [a, b = a] = h['行の範囲'].split('-').map(Number);
+    if (!ranges.has(h['ファイル'])) ranges.set(h['ファイル'], new Set());
+    for (let n = a; n <= b; n++) ranges.get(h['ファイル']).add(n);
+  }
+  const opened = [...ranges].filter(([file]) => !skipped.includes(file));
+  const designs = new Set(headings.filter((h) => h['種類'] === '詳細設計').map((h) => h['ファイル']));
+  return `読んだファイル ${opened.length} 件、${opened.reduce((n, [, set]) => n + set.size, 0)} 行。読むと決めた設計書 ${designs.size} 件`;
+}
 
 const lines = ['テストケースを作りました'];
 lines.push(`- テストケースの JSON: ${jsonPath}${jsonUnchanged ? '(変更なし)' : ''}`);
@@ -69,7 +98,7 @@ lines.push(`- テストベースへの指摘: ${jsonPath} の \`節.テストベ
 lines.push(`- 仮に決めた点: ${sec['仮に決めた点'].length} 件(${jsonPath} の \`節.仮に決めた点\`)`);
 lines.push(`- 足りない箇所: ${sec['足りない箇所'].length} 件(${jsonPath} の \`節.足りない箇所\`)`);
 lines.push(`- テストしない範囲: ${jsonPath} の \`節.テストしない範囲\``);
-lines.push(`- 読んだ範囲: テストベースの ${sec['読んだ範囲']['ファイル'].length} ファイルを最後の行まで読んだ(${jsonPath} の \`節.読んだ範囲\`)`);
+lines.push(`- 読んだ範囲: ${readSummary()}(${jsonPath} の \`節.読んだ範囲\`)`);
 lines.push(`- 読んだが、テストケースにしていない候補: ${candidatesLeft} 件(${jsonPath} の \`節.読んだ範囲\`)`);
 const out = sec['網羅'].filter(r => r['確かめていない理由'].startsWith('どの候補の流れにも入らなかった'));
 if (out.length === 0) lines.push('- どの候補にも入らなかった見出し: なし');
@@ -80,6 +109,9 @@ else {
 if (cur['工程'] === '結合') {
   const table = fs.readFileSync(new URL('../references/テストの種類.md', import.meta.url), 'utf8');
   const names = (table.split(/^## 結合$/m)[1] || '').split(/^## /m)[0].split('\n').filter(l => l.startsWith('|')).slice(2).map(l => l.split('|')[1].trim());
-  lines.push(`- テストケースが 0 件のテストの種類: ${list(names.filter(n => !cur['テストケース'].some(c => c['テストの種類'] === n)))}`);
+  // 決めごと「テストの種類」が「シナリオテストだけ」のときは、作らないインターフェーステストを 0 件の種類に数えない
+  const scenarioPath = path.join(path.dirname(path.resolve(jsonPath)), cur['シナリオのファイル'] || '');
+  const only = cur['シナリオのファイル'] && scenarioTestsOnly(read(scenarioPath));
+  lines.push(`- テストケースが 0 件のテストの種類: ${list(names.filter(n => !(only && n === 'インターフェーステスト') && !cur['テストケース'].some(c => c['テストの種類'] === n)))}`);
 }
 process.stdout.write(lines.join('\n') + '\n');

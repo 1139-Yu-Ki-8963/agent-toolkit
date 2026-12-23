@@ -1,138 +1,196 @@
 #!/usr/bin/env node
-// 目的: 依頼の文面(と、聞き取りの回答の文)から、業務の資料のパス、工程の選択、出力先のフォルダ、テストケースまでの依頼を読み取り(詳細設計の資料のパスも読み取る)、出力先の既定の値と、シナリオの JSON と HTML のパスを決めて、JSON で出す。
-// 引数: "<作業フォルダ>" "<依頼の文面>" [--answer "<聞き取りの回答の文>"]...(2 回尋ねたときは、回答の順に 2 つ)
-// 読むもの: 引数の文、業務の資料のパスが指すファイルかフォルダの有無(出力先の既定の値を決めるため)
-// 業務の指定: 依頼の文の「<業務>と<業務>の結合の」「<業務>の総合テストの」「業務の指定は<業務>、<業務>」の業務を、読点、中黒、「と」で分けた文字列の配列(無いときは空の配列)。業務の資料にフォルダがあって業務が読めないときは、足りない項目に「業務の指定」を挙げる。「すべて」と書かれたときは、空の配列にして、挙げない。
-// 詳細設計: パスの最後の名前に「詳細設計」を持つものは詳細設計の資料にする(業務の資料が 1 件も残らないときは、業務の資料のままにする)。依頼の文の中の、SKILL.md のパスと、このスキルのフォルダのパスは、業務の資料のパスに数えない
-// 書くもの: なし(標準出力に JSON を 1 つ出す。依頼の文面にない項目は null、パスの一覧は空の配列)
+// 目的: 依頼の文面(と、聞き取りの回答の文)から、入力の定義のパス、業務の名前、工程、出力先のフォルダ、テストケースまでの依頼を読み取り、シナリオの JSON と HTML のパスを決めて、JSON で出す。パスは空白とかっこを含めて読む。
+// 引数: "<作業フォルダ>" "<依頼の文面>" [--answer "<聞き取りの回答の文>"]...
+// 読むもの: 引数の文、入力の定義の候補のファイルの有無
+// 書くもの: なし(標準出力に JSON を 1 つ出す。依頼の文面にない項目は null)
 // 終了コード: 0 は読み取れた。2 は引数の誤り
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const fail = (msg, next) => { process.stderr.write(`理由: ${msg}\nユーザーが次にすること: ${next}\n`); process.exit(2); };
-const args = process.argv.slice(2);
-const answers = [];
-for (let ai = args.indexOf('--answer'); ai >= 0; ai = args.indexOf('--answer')) { answers.push(args[ai + 1]); args.splice(ai, 2); }
-const answer = answers.length > 0 ? answers.join('。\n') : null;
-if (args.length !== 2 || answers.includes(undefined)) fail('引数が、node read-request.mjs <作業フォルダ> <依頼の文面> [--answer <回答の文>] の形でない', '引数をこの形にそろえて、もう一度実行する');
-const [work, request] = args;
 
-// パスは、「/」か「\」か「¥」を含む語とする。語は、空白、読点、句点、括弧、かぎ括弧で終わる
-const PATH_RE = /[^\s、。,，「」『』()（）]*[\/\\¥][^\s、。,，「」『』()（）]*/g;
-// ファイルの拡張子(.md か .txt)の直後に日本語の助詞が続くときは、拡張子の後ろでパスを終える
-const EXT_RE = /^(.*?\.(?:md|txt))(?![A-Za-z0-9._\/\\¥-]).*$/i;
+// 欄の見出しの語。値の終わりは、句読点、改行、ほかの見出しの語とする
+const LABEL = {
+  定義: /(?:入力の定義|定義)(?:の\s*JSON)?(?:のパス)?\s*(?:は|[:：])\s*/g,
+  出力先: /出力先(?:のフォルダ)?\s*(?:は|[:：])\s*/g,
+  業務: /業務(?:の名前|の指定)?\s*(?:は|[:：])\s*/g,
+  工程: /工程\s*(?:は|[:：])\s*/g,
+};
+const NEXT_LABEL = /(?:入力の定義|定義(?:の\s*JSON|のパス)?|業務(?:の名前|の指定)?|工程|出力先(?:のフォルダ)?)\s*(?:は|[:：])/;
+const QUOTE = { '「': '」', '『': '』', '"': '"', '\'': '\'', '`': '`' };
 
-// このスキルのフォルダ。依頼の文の中の、SKILL.md のパスと、このスキルのフォルダのパスは、入力の資料のパスに数えない
-const SKILL_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const isSkillPath = (p) => /(^|[\/\\¥])SKILL\.md$/i.test(p) || p.includes('designing-business-flow-test-scenarios') || (path.isAbsolute(p) && path.resolve(p).startsWith(SKILL_DIR));
-// 業務の指定。「業務の指定は<業務>、<業務>」を先に読み、なければ「<業務>と<業務>の結合の」「<業務>の総合の」の <業務> を読む。語は、読点、中黒、「と」で分ける
-function designated(text) {
+// 値の後ろの言い添え(「で作って」「です」など)
+const TAIL = /\s*(?:(?:で|に|へ)?\s*(?:作って|作成して|出力して|書いて|出して)(?:ください)?|(?:で|を)?お願い(?:します|いたします)?|(?:に|と)して(?:ください)?|です|とする|にする|だけ|で)$/;
+export function cleanValue(s) {
+  let v = String(s).trim();
+  for (let next = v.replace(TAIL, '').trim(); next && next !== v; next = v.replace(TAIL, '').trim()) v = next;
+  return v;
+}
+const trimTail = cleanValue;
+
+// 読点で分かれた続きが、同じ出力先のフォルダの名前の一部かを返す
+function continuesPath(head, part, work) {
+  if (/[\/\\]\s*$/.test(head) || NEXT_LABEL.test(part) || /^\s*(?:結合|総合)/.test(part)) return false;
+  const seg = cleanValue(part);
+  if (!seg || /\.json$/i.test(seg)) return false;
+  return /[\/\\]/.test(seg) || !/[\p{Script=Hiragana}\s]/u.test(seg) || (work !== undefined && fs.existsSync(path.resolve(work, `${head.trim()}、${seg}`)));
+}
+
+// 読点で区切った並びを、出力先のフォルダの名前の続きをつないで返す
+function joinPaths(parts, work) {
   const out = [];
-  const add = (s) => s.split(/[、,，・･]|と/).map((x) => x.trim().replace(/(?:です|とする|にする|だけ|で)$/, '')).filter(Boolean).forEach((x) => { if (!out.includes(x)) out.push(x); });
-  const a = text.match(/業務の指定は([^。\n]+)/);
-  if (a) { add(a[1]); return out; }
-  const b = text.match(/([^\s。「」『』()（）]+?)の(?:結合|総合)(?:テスト)?の/);
-  // 「このフォルダの」「資料の」のように、業務の名前でない語は読まない
-  if (b) add(b[1].split(/から|[をにはがでもへ]/).pop());
-  return out.filter((x) => !/(?:フォルダ|ファイル|資料)$/.test(x));
-}
-const ALL = /^すべて(?:の業務)?$/;
-// 「すべて」は、業務の指定の位置に書かれたときだけ、全部の業務と読む(「資料をすべて読んで」は読まない)
-const saysAll = (text, words) => words.some((w) => ALL.test(w)) || /(?:業務|対象)(?:の指定)?は[「『]?すべて|すべての業務|「すべて」/.test(text);
-// 業務を尋ねた回答は、「返品」「返品と出荷です」のように名前だけのことがあるので、工程の語と言い添えを除いた残りを業務の名前にする
-function bareBusiness(text) {
-  return text.split(/[、,，・･。\s「」『』()（）]|と(?!する)/)
-    .map((x) => x.replace(/^(?:業務(?:の指定)?は|工程は)/, '').replace(/(?:(?:の業務)?(?:で|を)?お願いします|です|だけ|で|の業務)+$/, '').trim())
-    .filter((x) => x && !/^(?:の?(?:結合|総合)(?:テスト)?|テスト|シナリオ|候補|推奨|業務|資料|パス|工程|フォルダ|\d+)$/.test(x) && !/^の/.test(x));
+  for (const part of parts) {
+    const head = out.at(-1);
+    if (head !== undefined && /[\/\\]/.test(head) && continuesPath(head, part, work)) out[out.length - 1] = `${head}、${part}`;
+    else out.push(part);
+  }
+  return out;
 }
 
-// 「詳細設計は <パス>、<パス>」の直後に並ぶパスは、詳細設計の資料のパスにする(区切りは、空白、読点、「と」)
-const DETAIL_RE = /詳細設計(?:の資料)?は[、,，]?/g;
-function detailStarts(text) {
-  return [...text.matchAll(DETAIL_RE)].map((m) => m.index + m[0].length);
+// text の at の位置から、値を 1 つ取る。引用の記号で始まるときは、対の記号まで
+function valueAt(text, at, kind, work) {
+  const rest = text.slice(at);
+  const close = QUOTE[rest[0]];
+  if (close) {
+    const end = rest.indexOf(close, 1);
+    if (end > 0) return { value: rest.slice(1, end), from: at, to: at + end + 1 };
+  }
+  if (kind === '定義') {
+    const m = rest.match(/^[^\n]*?\.json(?![A-Za-z0-9])/i);
+    if (m) return { value: m[0].trim(), from: at, to: at + m[0].length };
+  }
+  const stop = rest.search(kind === '出力先' ? /[。\n]/ : /[。、\n]/);
+  let cut = stop < 0 ? rest : rest.slice(0, stop);
+  if (kind === '出力先') {
+    const parts = cut.split('、');
+    let taken = parts[0];
+    for (const part of parts.slice(1)) {
+      if (!continuesPath(taken, part, work)) break;
+      taken += `、${part}`;
+    }
+    cut = taken;
+  }
+  const label = cut.search(NEXT_LABEL);
+  if (label > 0) cut = cut.slice(0, label);
+  return { value: cut.trim(), from: at, to: at + cut.length };
 }
 
-function parse(text) {
-  const business = [];
-  const detail = [];
-  const starts = detailStarts(text);
-  let detailEnd = -1;
-  let output = null;
+function labeled(text, key, work) {
+  const m = [...text.matchAll(LABEL[key])][0];
+  return m ? { ...valueAt(text, m.index + m[0].length, key, work), from: m.index } : null;
+}
+
+export function parse(text, work) {
   let rest = text;
-  for (const m of text.matchAll(PATH_RE)) {
-    const p = m[0].replace(EXT_RE, '$1');
-    if (isSkillPath(p)) { rest = rest.replace(m[0], ' '); continue; }
-    // 「出力先」の語の直後(6 字以内)のパスだけを、出力先のフォルダにする
-    const before = text.slice(Math.max(0, m.index - 6), m.index);
-    const lead = starts.find((s) => s <= m.index && /^[\s「『]*$/.test(text.slice(s, m.index)));
-    const follows = detailEnd >= 0 && /^[\s、,，と」』「『]*$/.test(text.slice(detailEnd, m.index));
-    if (before.includes('出力先')) output = p;
-    else if (lead !== undefined || follows) { detail.push(p); detailEnd = m.index + p.length; }
-    else business.push(p);
-    rest = rest.replace(m[0], ` ${m[0].slice(p.length)}`); // 拡張子のあとに続いた文字は、工程の語を探す文に残す
+  const cut = (hit) => { rest = rest.slice(0, hit.from) + ' '.repeat(hit.to - hit.from) + rest.slice(hit.to); };
+  let definition = null;
+  let output = null;
+  const d = labeled(text, '定義');
+  if (d && /\.json$/i.test(d.value)) { definition = d.value; cut(d); }
+  const o = labeled(rest, '出力先', work);
+  if (o && o.value) { output = trimTail(o.value); cut(o); }
+  if (!definition) {
+    // 見出しの語が無いときは、引用の記号で囲んだ .json、次に、実在する .json、次に、空白を含まない .json
+    const quoted = [...rest.matchAll(/[「『"'`]([^」』"'`\n]+\.json)[」』"'`]/gi)][0];
+    const bare = [...rest.matchAll(/[^\s、。「」『』"'`]*\.json/gi)][0];
+    let hit = quoted ? { value: quoted[1], from: quoted.index, to: quoted.index + quoted[0].length } : null;
+    if (!hit && bare) {
+      const end = bare.index + bare[0].length;
+      // 空白を含むパスは、前の区切りから伸ばして、実在するいちばん長いものにする
+      const head = rest.slice(0, end).search(/[^。、\n]*$/);
+      for (let i = head; i <= bare.index && !hit; i++) {
+        const c = rest.slice(i, end).trim();
+        if (c && fs.existsSync(path.resolve(work, c))) hit = { value: c, from: i, to: end };
+      }
+      hit ??= { value: bare[0], from: bare.index, to: end };
+    }
+    if (hit) { definition = hit.value; cut(hit); }
   }
-  // 工程の語は、パスを除いた文で数える。「結合」「総合」のどちらか 1 つだけがあるときだけ値にする
-  const words = ['結合', '総合'].filter((w) => rest.includes(w));
-  const named = designated(rest);
-  return { business, detail, output, stage: words.length === 1 ? words[0] : null, cases: text.includes('テストケースまで'), designated: named.filter((x) => !ALL.test(x)), all: saysAll(rest, named), rest };
-}
-const isDir = (p) => {
-  if (/[\/\\¥]$/.test(p)) return true;
-  try { return fs.statSync(path.resolve(work, p)).isDirectory(); } catch { return false; }
-};
-
-const a = parse(request);
-const b = answer === null ? { business: [], detail: [], output: null, stage: null, cases: false, designated: [], all: false, rest: '' } : parse(answer);
-let business = a.business.length > 0 ? a.business : b.business;
-const stage = a.stage || b.stage;
-let detail = a.detail.length > 0 ? a.detail : b.detail;
-// パスの最後の名前に「詳細設計」を持つものは、詳細設計の資料にする。業務の資料が 1 件も残らないときは、そのままにする
-const isDetailName = (p) => p.replace(/[\/\\¥]+$/, '').split(/[\/\\¥]/).pop().includes('詳細設計');
-const moved = business.filter(isDetailName);
-if (moved.length > 0 && moved.length < business.length) {
-  business = business.filter((p) => !isDetailName(p));
-  detail = [...detail, ...moved];
-}
-const hasFolder = business.some(isDir);
-let designatedWords = a.designated.length > 0 ? a.designated : b.designated;
-let all = a.all || b.all;
-// 依頼の文で業務が読めず、資料がフォルダのときは、回答は業務を尋ねた答えなので、名前だけの回答も読む
-if (answer !== null && hasFolder && designatedWords.length === 0 && !all) {
-  const bare = bareBusiness(b.rest);
-  if (bare.some((w) => ALL.test(w))) all = true;
-  else designatedWords = bare;
-}
-if (all) designatedWords = [];
-const output = a.output || b.output;
-const cases = a.cases || b.cases;
-
-const missing = [];
-if (business.length === 0) missing.push('業務の資料のパス');
-if (!stage) missing.push('工程の選択');
-if (hasFolder && designatedWords.length === 0 && !all) missing.push('業務の指定');
-
-let finalOutput = null;
-if (business.length > 0) {
-  if (output) finalOutput = output;
+  const definitionEnd = definition ? text.indexOf(definition) + definition.length : -1;
+  let business = null;
+  let many = false;
+  const b = labeled(rest, '業務');
+  if (b && b.value) {
+    const v = cleanValue(b.value);
+    const parts = v.split(/[、,，・･]|と(?=[^\s])/).filter(Boolean);
+    many = parts.length > 1;
+    business = many ? null : v;
+    cut(b);
+  } else {
+    const m = rest.match(/([^\s、。「」『』()（）]+?)の(?:結合|総合)(?:テスト)?の/);
+    if (m) {
+      // 名前の中の「も」「に」などでは切らない。定義のパスの直後の助詞と、「定義で」のような言い添えだけを除く
+      let v = m[1].split(/から|を使って|を使い|(?:定義|資料|ファイル)(?:で|を|の)|を(?:基に|元に|もとに)?/).pop();
+      // 定義のパスの直後の言い添えは、まとまりとして除く。名前の中の 1 文字の助詞では切らない
+      const after = m.index - definitionEnd;
+      if (definitionEnd > 0 && after >= 0 && after <= 1) v = v.replace(/^(?:をもとに|を基に|を元に|に基づいて|に基づき|に沿って|に従って|に従い|を使って|を使い|を参照して|から|で|の|に|は)/, '');
+      if (v && !/(?:フォルダ|ファイル|資料|定義)$/.test(v)) {
+        many = /[・･]|.と./.test(v);
+        business = many ? null : v;
+      }
+    }
+  }
+  let stage = null;
+  const s = labeled(rest, '工程');
+  if (s && ['結合', '総合'].some((w) => s.value.startsWith(w))) stage = s.value.slice(0, 2);
   else {
-    // 出力先の既定の値は、1 件目の業務の資料があるフォルダ(1 件目がフォルダのときは、そのフォルダ)とする
-    const first = business[0];
-    finalOutput = isDir(first) ? first : path.dirname(first);
+    const words = ['結合', '総合'].filter((w) => rest.includes(w));
+    if (words.length === 1) stage = words[0];
   }
-  // 出力先のフォルダの末尾のスラッシュと円記号を除き、「出力先/」と「出力先」を同じフォルダとして扱うため、末尾の区切りを置き換える。
-  finalOutput = finalOutput.replace(/[\/\\¥]+$/, '') || '.';
+  return { definition, business, many, stage, output, cases: text.includes('テストケースまで'), rest };
 }
-const out = {
-  業務の資料のパス: business,
-  詳細設計の資料のパス: detail,
-  業務の指定: designatedWords,
-  工程の選択: stage,
-  出力先のフォルダ: output,
-  テストケースまでの依頼: cases ? '頼まれた' : '頼まれていない',
-  足りない項目: missing,
-  確定した出力先のフォルダ: finalOutput,
-  'シナリオの JSON のパス': finalOutput && stage ? path.join(finalOutput, `シナリオ-${stage}.json`) : null,
-  'シナリオの HTML のパス': finalOutput && stage ? path.join(finalOutput, `シナリオ-${stage}.html`) : null,
-};
-process.stdout.write(JSON.stringify(out, null, 2) + '\n');
+
+// 見出しの語を持たない回答は、尋ねた項目の値そのものとして読む
+function bare(answer, found, work) {
+  const out = {};
+  const lines = answer.split(/[。\n]/).flatMap((x) => joinPaths(x.split('、'), work));
+  for (const line of lines.map((x) => x.trim()).filter(Boolean)) {
+    const v = line.replace(/^[「『"'`](.*)[」』"'`]$/, '$1');
+    if (/\.json$/i.test(v)) out.definition ??= v;
+    else if (/^(?:結合|総合)(?:テスト)?$/.test(v)) out.stage ??= v.slice(0, 2);
+    else if (/[\/\\]/.test(v)) out.output ??= trimTail(v);
+    else if (!found.business) out.business ??= cleanValue(v).replace(/の業務$/, '');
+    else if (!found.output) out.output ??= v;
+  }
+  return out;
+}
+
+function main(argv) {
+  const args = [...argv];
+  const answers = [];
+  for (let i = args.indexOf('--answer'); i >= 0; i = args.indexOf('--answer')) answers.push(args.splice(i, 2)[1]);
+  if (args.length !== 2 || answers.includes(undefined)) fail('引数が、node read-request.mjs <作業フォルダ> <依頼の文面> [--answer <回答の文>] の形でない', '引数をこの形にそろえて、もう一度実行する');
+  const [work, request] = args;
+  const got = parse(request, work);
+  for (const answer of answers) {
+    const a = parse(answer, work);
+    const hasLabel = Object.values(LABEL).some((re) => new RegExp(re.source).test(answer));
+    const b = hasLabel ? {} : bare(answer, got, work);
+    for (const k of ['definition', 'business', 'stage', 'output']) got[k] ??= (hasLabel ? a[k] : b[k] ?? a[k]) ?? null;
+    got.cases ||= a.cases;
+  }
+  const output = got.output ? got.output.replace(/(?!^)[\/\\]+$/, '') : null;
+  const business = got.business && !/[\/\\]|^\.\.?$/.test(got.business) ? got.business : null;
+  const missing = [];
+  if (!got.definition) missing.push('入力の定義のパス');
+  if (!business) missing.push('業務の名前');
+  if (!got.stage) missing.push('工程');
+  if (!output) missing.push('出力先のフォルダ');
+  const folder = output && business ? path.join(output, business) : null;
+  const file = (ext) => (folder && got.stage ? path.join(folder, `シナリオ-${got.stage}.${ext}`) : null);
+  process.stdout.write(JSON.stringify({
+    入力の定義のパス: got.definition,
+    業務の名前: business,
+    業務が2つ以上: got.many && !business,
+    工程の選択: got.stage,
+    出力先のフォルダ: output,
+    テストケースまでの依頼: got.cases ? '頼まれた' : '頼まれていない',
+    足りない項目: missing,
+    書くフォルダ: folder,
+    'シナリオの JSON のパス': file('json'),
+    'シナリオの HTML のパス': file('html'),
+  }, null, 2) + '\n');
+}
+
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv.slice(2));

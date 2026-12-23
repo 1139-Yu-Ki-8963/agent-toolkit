@@ -89,9 +89,6 @@
                     "どれでもない"
                   ]
                 }
-              },
-              "足した": {
-                "type": "boolean"
               }
             }
           }
@@ -412,6 +409,10 @@
           "条件の文": {
             "type": "string",
             "minLength": 1
+          },
+          "流れの番号": {
+            "type": "integer",
+            "minimum": 1
           }
         }
       }
@@ -684,6 +685,243 @@
           "行": {
             "type": "integer",
             "minimum": 1
+          }
+        }
+      }
+    },
+    "数えた流れ": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "番号",
+          "流れ",
+          "数える",
+          "区分",
+          "種類",
+          "理由",
+          "出典"
+        ],
+        "properties": {
+          "番号": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "流れ": {
+            "type": "string",
+            "minLength": 1
+          },
+          "数える": {
+            "type": "boolean"
+          },
+          "区分": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$"
+          },
+          "種類": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$"
+          },
+          "理由": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$"
+          },
+          "出典": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "ファイル",
+                "見出し",
+                "行の範囲"
+              ],
+              "properties": {
+                "ファイル": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "見出し": {
+                  "type": "string",
+                  "pattern": "^[\\s\\S]*$"
+                },
+                "行の範囲": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[0-9]+(-[0-9]+)?$"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "入力の定義": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "パス",
+        "業務の名前"
+      ],
+      "properties": {
+        "パス": {
+          "type": "string",
+          "minLength": 1
+        },
+        "業務の名前": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "パスの中の値": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "値",
+          "中身",
+          "決まり方",
+          "根拠"
+        ],
+        "properties": {
+          "値": {
+            "type": "string",
+            "minLength": 1
+          },
+          "中身": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "決まり方": {
+            "type": "string",
+            "minLength": 1
+          },
+          "根拠": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "ファイル",
+                "行"
+              ],
+              "properties": {
+                "ファイル": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "行": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "確定した置き場": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "情報",
+          "種類",
+          "ファイル",
+          "見出し",
+          "行の範囲"
+        ],
+        "properties": {
+          "情報": {
+            "type": "string",
+            "minLength": 1
+          },
+          "種類": {
+            "enum": [
+              "業務の資料",
+              "詳細設計"
+            ]
+          },
+          "ファイル": {
+            "type": "string",
+            "minLength": 1
+          },
+          "見出し": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$"
+          },
+          "行の範囲": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[0-9]+(-[0-9]+)?$"
+          }
+        }
+      }
+    },
+    "テストの決めごと": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "決めごと",
+          "値",
+          "根拠"
+        ],
+        "properties": {
+          "決めごと": {
+            "type": "string",
+            "minLength": 1
+          },
+          "値": {
+            "type": "string",
+            "minLength": 1
+          },
+          "根拠": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "見つからない資料": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "情報",
+          "種類",
+          "パス",
+          "値"
+        ],
+        "properties": {
+          "情報": {
+            "type": "string",
+            "minLength": 1
+          },
+          "種類": {
+            "enum": [
+              "業務の資料",
+              "詳細設計"
+            ]
+          },
+          "パス": {
+            "type": "string",
+            "minLength": 1
+          },
+          "値": {
+            "type": "string",
+            "minLength": 1
           }
         }
       }

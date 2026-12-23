@@ -27,7 +27,7 @@ test('結合と総合の見本は外れなし', { skip: AJV_SKIP }, () => { asse
 
 test('形の外れ(Ajv): トップの欄、節、シナリオの欄、流れの欄、決まった値の外を、欄の場所つきで外れにする', { skip: AJV_SKIP }, () => {
   const schema = JSON.parse(fs.readFileSync(path.join(skill, 'references', 'シナリオの JSON の形.schema.json'), 'utf8'));
-  assert.deepEqual(schema.required, ['工程', '業務の資料', '確かめる範囲', 'シナリオ', '節']);
+  assert.deepEqual(schema.required, ['工程', '業務の資料', '確かめる範囲', 'シナリオ', '節', '入力の定義', 'パスの中の値', '確定した置き場', 'テストの決めごと', '数えた流れ']);
   assert.deepEqual([...schema.properties['節'].required].sort(), Object.keys(base()['節']).sort());
   let o = base(); o['テストベース'] = ['a.md']; has(validateObject(o), '/テストベース: 形にない欄がある');
   o = base(); delete o['業務の資料']; has(validateObject(o), '/業務の資料: 必須の欄がない');
@@ -96,4 +96,13 @@ test('CLI: 見本は終了コード 0、外れは 1 で理由とユーザーが�
   assert.ok(r1.stderr.includes('理由: ') && r1.stderr.includes('ユーザーが次にすること: '));
   assert.equal(run(path.join(tmp, 'ない.json')).status, 1);
   assert.equal(run().status, 2);
+});
+
+test('決めごとの抜けと選べない値、数えた流れとシナリオの食い違いを外れにする', { skip: AJV_SKIP }, () => {
+  let o = base(); o['テストの決めごと'].pop(); has(validateObject(o), 'テストの決めごと');
+  o = base(); o['テストの決めごと'][0]['値'] = '勝手な値'; has(validateObject(o), 'テストの決めごと');
+  o = base(); o['数えた流れ'][0]['シナリオ'] = o['数えた流れ'][1]['シナリオ']; has(validateObject(o), '数えた流れ');
+  o = base(); o['数えた流れ'][0]['シナリオ'] = 'SC-999'; has(validateObject(o), '数えた流れ');
+  o = base(); o['数えた流れ'].pop(); assert.ok(validateObject(o).length > 0, 'どの流れからも指されないシナリオが外れにならない');
+  o = base(); o['数えた流れ'][0] = { ...o['数えた流れ'][0], 数える: false, 理由: '', シナリオ: '' }; has(validateObject(o), '数えた流れ');
 });

@@ -142,7 +142,7 @@ function loadPlaywright() {
   let browser;
   try { browser = await pw.chromium.launch(); } catch (e) { fail('ブラウザを起動できない(' + String(e.message).split('\n')[0] + ')', 'PLAYWRIGHT_BROWSERS_PATH にブラウザの置き場を入れ、サンドボックスの外で、もう一度実行する', 5); }
   if (shots) { try { fs.mkdirSync(shots, { recursive: true }); } catch (e) { fail(shots + ' を作れない(' + e.code + ')', '画像を書くフォルダを確かめてから、もう一度実行する'); } }
-  const url = 'file://' + path.resolve(htmlPath);
+  const url = require('url').pathToFileURL(path.resolve(htmlPath)).href;
   for (const w of WIDTHS) {
     const ctx = await browser.newContext({ viewport: { width: w, height: 900 } });
     const page = await ctx.newPage();

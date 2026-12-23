@@ -24,7 +24,7 @@ const has = (node, target) => matches.some((m) => m['ノード'] === node && m['
 for (const n of nodes) {
   const where = `ノード「${n['ノード']}」`;
   for (const k of ['ノード', '順の位置', '分かれる条件', '差戻し先', '根拠']) if (blank(n[k])) err(where, `欄 ${k} が空`, '値がないときは「—」を書く');
-  for (const k of ['引戻し', '取止め', '代理']) {
+  for (const k of ['引戻し', '取止め', '否認', '保留', '代理']) {
     if (!['許可', '不許可', '—'].includes(n[k])) err(where, `欄 ${k} が「許可」「不許可」「—」のどれでもない`, '3 つのどれかにする');
     else if (n[k] === '許可' && !has(n['ノード'], k)) err(where, `「許可」の ${k} の照らし合わせがない`, `照らし合わせに、対象「${k}」の行を書く`);
   }

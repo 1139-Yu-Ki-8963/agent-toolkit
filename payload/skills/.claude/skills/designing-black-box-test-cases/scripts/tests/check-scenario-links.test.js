@@ -104,6 +104,7 @@ test('--only に渡した ID のシナリオだけを確かめる。並びが空
   for (const key of Object.keys(S.節.今回の状態)) if (/シナリオ$/.test(key)) S.節.今回の状態[key] = S.節.今回の状態[key].filter((x) => kept.has(x.ID || x));
   for (const row of S.節.網羅) row.シナリオ = row.シナリオ.filter((x) => kept.has(x));
   S.節.網羅 = S.節.網羅.filter((row) => row.網羅 !== '○' || row.シナリオ.length > 0);
+  S.数えた流れ = S.数えた流れ.filter((f) => kept.has(f.シナリオ));
   const J = withCases('総合');
   const id = S.シナリオ[0].ID;
   J.テストケース = J.テストケース.filter((c) => c.シナリオ === id);

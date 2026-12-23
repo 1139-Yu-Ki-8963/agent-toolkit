@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test, { after } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { AJV_SKIP } from './ajv-skip.mjs';
 
 const mod = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'load-ajv.mjs');
@@ -20,7 +20,7 @@ after(() => {
   if (saved === undefined) delete process.env.SKILL_DATA_CHECK_TOOLS;
   else process.env.SKILL_DATA_CHECK_TOOLS = saved;
 });
-const { loadAjv } = await import(mod);
+const { loadAjv } = await import(pathToFileURL(mod).href);
 
 // Ajv 一式を読めるかを確かめる部分だけが、.tools/ に Ajv 一式がそろわないときに飛ばされる
 test('.tools/ に Ajv 一式があるときは、3 つの部品を返し、Ajv が動く', { skip: AJV_SKIP }, () => {

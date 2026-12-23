@@ -20,8 +20,20 @@ test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const node = (script, args, cwd = skill) => spawnSync(process.execPath, [path.join(skill, 'scripts', script), ...args], { encoding: 'utf8', cwd });
 const part = (stage) => path.join(here, '受注の見本', `部分-${stage}.json`);
 
+test('同じ業務のフォルダに結合、総合、テストケースの出力があっても、最終出力の確かめに通る', () => {
+  const work = path.join(tmp, '同じフォルダ');
+  const out = path.join(work, '出力', '受注');
+  fs.mkdirSync(out, { recursive: true });
+  fs.mkdirSync(path.join(work, '.tools'));
+  for (const name of ['シナリオ-結合.json', 'シナリオ-結合.html', 'シナリオ-総合.json', 'シナリオ-総合.html', 'テストケース-結合.json', 'テスト仕様書-結合.html']) fs.writeFileSync(path.join(out, name), 'x');
+  for (const stage of ['結合', '総合']) {
+    const r = node('check-final-outputs.mjs', [path.join(skill, 'SKILL.md'), work, '出力先のフォルダ=出力', '業務の名前=受注', `工程=${stage}`, 'ツールのフォルダのパス=.tools']);
+    assert.equal(r.status, 0, r.stderr);
+  }
+});
+
 for (const stage of ['結合', '総合']) {
-  const out = path.join(tmp, stage);
+  const out = path.join(tmp, stage, '受注');
   fs.mkdirSync(out, { recursive: true });
   const jsonPath = path.join(out, `シナリオ-${stage}.json`);
   const htmlPath = path.join(out, `シナリオ-${stage}.html`);
@@ -45,7 +57,7 @@ for (const stage of ['結合', '総合']) {
   test(`${stage}: SKILL.md の最終出力の表の、ファイルとフォルダの行のとおりである`, { skip: AJV_SKIP }, () => {
     // 最終出力の表の行「ツールのフォルダ」は、ツールのフォルダがあることを求める
     fs.mkdirSync(path.join(tmp, '.tools'), { recursive: true });
-    const r = node('check-final-outputs.mjs', [path.join(skill, 'SKILL.md'), tmp, `出力先のフォルダ=${stage}`, `工程=${stage}`, 'ツールのフォルダのパス=.tools']);
+    const r = node('check-final-outputs.mjs', [path.join(skill, 'SKILL.md'), tmp, `出力先のフォルダ=${stage}`, '業務の名前=受注', `工程=${stage}`, 'ツールのフォルダのパス=.tools']);
     assert.equal(r.status, 0, r.stderr);
     // 最終出力の表のファイルの行は、シナリオの JSON とシナリオの HTML だけ(テストケースの JSON とテスト仕様書の HTML の行を持たない)
     const table = fs.readFileSync(path.join(skill, 'SKILL.md'), 'utf8').split('### 最終出力')[1].split('## できないこと')[0];

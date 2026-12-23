@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: AI が分類を付けた行の表が、下書きの行を 1 つも消さず、原文を変えず、どの行も分類を持ち、分類ごとの欄を埋めていることを確かめる。足した行は、下書きの行のリンク先の行と同じであることを確かめる。実行のたびに、結果を記録のファイルへ追記する。
-// 引数: "<一時フォルダのパス>" "<部分の番号>"
-// 読むもの: <一時フォルダのパス>/束-<部分の番号>-行の下書き.json、束-<部分の番号>-行の表.json、足した行のファイル、references/行の表の決まり.json
+// 目的: AI が分類を付けた行の表が、下書きの行を 1 つも消さず、原文を変えず、どの行も分類を持ち、分類ごとの欄を埋めていること、下書きにない行が無いことを確かめる。実行のたびに、結果を記録のファイルへ追記する。
+// 引数: "<一時フォルダのパス>" "<部分の番号>" "<作業フォルダ>"(束と行の表のファイルのパスを解くフォルダ。省くと今のフォルダ)
+// 読むもの: <一時フォルダのパス>/束-<部分の番号>-行の下書き.json、束-<部分の番号>-行の表.json、references/行の表の決まり.json
 // 書くもの: 記録のファイル(環境変数 SKILL_ROW_CHECK_LOG のパス。ないときは <スキルのフォルダ>/.tools/行の表の確かめの記録.jsonl)への追記。外れは標準エラーに 1 件 1 行で出す
 // 終了コード: 0 は合う。1 は外れがあるか、ファイルを読めない。2 は引数の誤り
 import fs from 'node:fs';
@@ -10,8 +10,8 @@ import { fileURLToPath } from 'node:url';
 import { maskLines } from './read-masked.mjs';
 
 const die = (code, reason, next) => { process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${next}\n`); process.exit(code); };
-const [dir, nStr] = process.argv.slice(2);
-if (process.argv.length !== 4 || !dir || !/^\d+$/.test(nStr)) die(2, '引数が、node check-rows.mjs <一時フォルダのパス> <部分の番号> の形でない', '引数をこの形にそろえて、もう一度実行する');
+const [dir, nStr, work = '.'] = process.argv.slice(2);
+if (![4, 5].includes(process.argv.length) || !dir || !/^\d+$/.test(nStr)) die(2, '引数が、node check-rows.mjs <一時フォルダのパス> <部分の番号> <作業フォルダ> の形でない', '引数をこの形にそろえて、もう一度実行する');
 const skill = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CLASSES = JSON.parse(fs.readFileSync(path.join(skill, 'references', '行の表の決まり.json'), 'utf8'))['分類'];
 const read = (name) => { try { return JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')); } catch (e) { return die(1, `${name} を JSON として読めない(${e.code || e.message})`, 'ファイルを書いてから、もう一度実行する'); } };
@@ -38,54 +38,16 @@ for (const d of draft['行']) {
   else if (r['原文'] !== d['原文']) err(id(d), '原文が下書きと違う', `原文を「${d['原文']}」に戻す`);
 }
 
-// 下書きの行のリンク先(1 段)。足した行は、このファイルの行だけにする
-// リンクの形は 2 つ: [名](相対パス#見出し) と、[名]({{< relref "/パス#見出し" >}})(絶対パスは、行のあるファイルから上のフォルダを順にたどり、パスの後ろの部分と同じ名前の .md か _index.md を探して解く)
-const linked = new Set();
-const resolveRelref = (from, target) => {
-  const segs = target.replace(/^\/+/, '').replace(/\/+$/, '').split('/').filter(Boolean);
-  for (let dir = path.dirname(from); ; dir = path.dirname(dir)) {
-    for (let k = 0; k < segs.length; k += 1) {
-      const rest = segs.slice(k).join('/');
-      for (const cand of [`${rest}.md`, `${rest}/_index.md`, `${rest}/index.md`]) {
-        const f = path.normalize(path.join(dir, cand));
-        if (fs.existsSync(f)) return f;
-      }
-    }
-    if (path.dirname(dir) === dir) return null;
-  }
-};
-for (const d of draft['行']) {
-  for (const m of d['原文'].matchAll(/\[[^\]]*\]\(\s*(?:\{\{<?\s*(?:rel)?ref\s+"([^"]+)"\s*>?\}\}|<?([^)>#\s]*)[^)]*)\)/g)) {
-    if (m[1] !== undefined) {
-      const f = resolveRelref(d['ファイル'], m[1].split('#')[0]);
-      if (f) linked.add(f);
-      else if (m[1].startsWith('#')) linked.add(path.normalize(d['ファイル']));
-      continue;
-    }
-    if (!m[2] || /^[a-z][a-z0-9+.-]*:/i.test(m[2])) continue;
-    let target = m[2];
-    try { target = decodeURI(target); } catch { /* 復号できない字は、そのまま使う */ }
-    linked.add(path.normalize(path.join(path.dirname(d['ファイル']), target)));
-  }
-  // 同じファイルの中の見出しへのリンク(#…)は、そのファイルを足す先にする
-  if (/\]\(#/.test(d['原文'])) linked.add(path.normalize(d['ファイル']));
-}
 const cache = new Map();
 const linesOf = (file) => {
   if (!cache.has(file)) {
     let lines = null;
-    try { lines = maskLines(fs.readFileSync(file, 'utf8')).lines; } catch { lines = null; }
+    try { lines = maskLines(fs.readFileSync(path.resolve(work, file), 'utf8')).lines; } catch { lines = null; }
     cache.set(file, lines);
   }
   return cache.get(file);
 };
-for (const r of rows) {
-  if (draftIds.has(id(r))) continue;
-  if (r['足した'] !== true) { err(id(r), '下書きにない行で、足した印がない', 'リンク先から足した行には "足した": true を書き、ほかの行は消す'); continue; }
-  if (!linked.has(path.normalize(String(r['ファイル'])))) { err(id(r), '下書きの行のリンク先にないファイルの行を足している', '下書きの行のリンク先(1 段)の行だけを足す'); continue; }
-  const lines = linesOf(r['ファイル']);
-  if (!lines || !filled(r['原文']) || lines[r['行番号'] - 1]?.trimEnd() !== r['原文']) err(id(r), '原文が、ファイルのその行と違う', 'ファイルの行を、行番号と 1 字も変えずに写す');
-}
+for (const r of rows) if (!draftIds.has(id(r))) err(id(r), '下書きにない行がある', '下書きの行だけにする');
 
 const need = {
   条件: ['名前', '結果の名前'],

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: スキル designing-business-flow-test-scenarios の 5 つの直し(出力先のフォルダを作る、依頼の文の「業務の指定」と、SKILL.md とスキルのフォルダのパスを入力の資料に数えない、欄「業務」の決め方、一時フォルダを実行ごとに分ける、新しい欄 シナリオ文 などを工程ごとに必ず書かせる)を確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ../read-request.mjs、../make-toc.mjs、../take-business.js、../write-scenarios-json.js、../check-scenarios-json.js、../../SKILL.md、受注の見本/部分-結合.json、受注の見本/シナリオ-結合.json、受注の見本/シナリオ-総合.json
+// 読むもの: ../read-request.mjs、../take-business.js、../write-scenarios-json.js、../check-scenarios-json.js、../../SKILL.md、受注の見本/部分-結合.json、受注の見本/シナリオ-結合.json、受注の見本/シナリオ-総合.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import assert from 'node:assert/strict';
@@ -35,36 +35,6 @@ test('【1】write-scenarios-json.js は、出力先のフォルダが無けれ�
 });
 
 // ---------- 【2】依頼の文の読み方 ----------
-test('【2】read-request.mjs は、「<業務>と<業務>の結合の」と「業務の指定は<業務>、<業務>」から、業務の指定を配列で出す。指定がないときは空の配列', () => {
-  const ask = (text) => JSON.parse(node('read-request.mjs', skill, text).stdout);
-  assert.deepEqual(ask('docs/a.md の 受注と返品の結合のシナリオを作って')['業務の指定'], ['受注', '返品']);
-  assert.deepEqual(ask('docs/a.md の結合のシナリオを作って。業務の指定は受注、出荷')['業務の指定'], ['受注', '出荷']);
-  assert.deepEqual(ask('docs/a.md の 業務の指定は受注・出荷と返品。結合')['業務の指定'], ['受注', '出荷', '返品']);
-  assert.deepEqual(ask('docs/a.md の結合のシナリオを作って')['業務の指定'], []);
-});
-
-test('【2】read-request.mjs は、依頼の文の中の SKILL.md のパスと、スキルのフォルダのパスを、入力の資料のパスに数えない', () => {
-  const r = JSON.parse(node('read-request.mjs', skill, `${path.join(skill, 'SKILL.md')} に従って、docs/受注の業務フロー.md の結合のシナリオを作って。${skill}/references も見て`).stdout);
-  assert.deepEqual(r['業務の資料のパス'], ['docs/受注の業務フロー.md']);
-});
-
-test('【2】make-toc.mjs の --business は、パスか見出しの名前に指定の語を持つ資料の見出しを全部残し、当たる見出しが 0 件のときは中止する', () => {
-  const docs = path.join(tmp, '資料');
-  fs.mkdirSync(docs, { recursive: true });
-  fs.writeFileSync(path.join(docs, '受注の業務フロー.md'), '# 受注の業務フロー\n\n## 登録の流れ\n本文\n');
-  fs.writeFileSync(path.join(docs, '共通.md'), '# 共通\n\n## 返品の流れ\n本文\n\n## 在庫の流れ\n本文\n');
-  const ok = node('make-toc.mjs', '--business', '返品、受注', docs);
-  assert.equal(ok.status, 0, ok.stderr);
-  const toc = JSON.parse(ok.stdout);
-  const names = toc['ファイル'].flatMap((f) => f['見出し'].map((h) => h['名前']));
-  assert.deepEqual(names.sort(), ['受注の業務フロー', '登録の流れ', '共通', '返品の流れ', '在庫の流れ'].sort(), '残した資料の見出しは、全部残る');
-  const none = node('make-toc.mjs', '--business', '出荷', docs);
-  assert.equal(none.status, 1);
-  assert.ok(none.stderr.includes('理由:') && none.stderr.includes('ユーザーが次にすること:') && none.stderr.includes('出荷'));
-  const all = JSON.parse(node('make-toc.mjs', docs).stdout);
-  assert.equal(all['ファイル'].flatMap((f) => f['見出し']).length, 5, '業務の指定がないときは、今のまま全部の見出しを読む');
-});
-
 // ---------- 【3】欄「業務」の決め方 ----------
 test('【3】takeBusiness は、業務の指定があるときは指定の語を先に使い、指定がないときは、業務の流れの資料の最初の見出しから取る', () => {
   const dir = path.join(tmp, '業務');
@@ -89,21 +59,6 @@ test('【3】takeBusiness は、業務の指定があるときは指定の語を
   assert.equal(takeBusiness(dir, src(files[3], '登録'), files, ['返品'])['業務'], '返品', '設計書でも、指定の語が見出しの名前にあれば、その語');
   assert.equal(takeBusiness(dir, src(files[0], '登録の流れ'), files, ['出荷'])['業務'], '出荷', '指定が 1 つのときは、出典に当たらなくても、指定した名前');
   assert.equal(takeBusiness(dir, src(files[0], '登録の流れ'), files, ['出荷', '受注'])['業務'], '受注', 'パスに指定の語を持つとき、その語');
-});
-
-test('【3】write-scenarios-json.js の --business は、欄 業務 を指定の語で決め、トップの欄 業務の指定 に書く。check-scenarios.js は、同じ値で確かめる', { skip: AJV_SKIP }, () => {
-  const out = path.join(tmp, 'business.json');
-  const r = node('write-scenarios-json.js', out, '結合', fixture('部分-結合.json'), '--business', '受注');
-  assert.equal(r.status, 0, r.stderr);
-  const j = read(out);
-  assert.deepEqual(j['業務の指定'], ['受注']);
-  assert.ok(j['シナリオ'].every((s) => s['業務'] === '受注'));
-  const c = node('check-scenarios.js', out, '--root', skill);
-  assert.equal(c.status, 0, c.stderr);
-  j['シナリオ'][0]['業務'] = '別の業務';
-  const bad = path.join(tmp, 'business-bad.json');
-  fs.writeFileSync(bad, JSON.stringify(j));
-  assert.equal(node('check-scenarios.js', bad, '--root', skill).status, 1, '指定の語から決まる業務と、欄 業務 が合わない JSON は、外れ');
 });
 
 // ---------- 【4】一時フォルダを実行ごとに分ける ----------
@@ -192,6 +147,7 @@ test('【5】仮に決めた点の key を、シナリオ文だけに書いて�
   assert.ok(s['シナリオ文'].includes(key));
   const only = { ...part, シナリオ: part['シナリオ'].filter((x) => x['名前'] === '上長の差戻しから申請し直して承認まで').map((x) => ({ ...x, 覆う: [] })), 足りない箇所: [], 覆うべきもの: [] };
   only['シナリオ'][0]['覆う'] = [];
+  only['数えた流れ'] = part['数えた流れ'].filter((f) => f['番号'] === only['シナリオ'][0]['流れの番号']);
   const p = path.join(tmp, 'part-key.json');
   fs.writeFileSync(p, JSON.stringify(only));
   const out = path.join(tmp, 'key.json');

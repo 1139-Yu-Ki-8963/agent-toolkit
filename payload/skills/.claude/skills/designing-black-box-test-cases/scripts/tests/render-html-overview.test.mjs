@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { AJV_SKIP } from './ajv-skip.mjs';
 import { launch, loadPlaywright } from './visual-check.mjs';
 
@@ -119,7 +119,7 @@ test('幅 761px 以上は表の見出しと種類の印が 1 行で、760px 以�
   const two = named(['受注', '出荷']);
   const { out } = render(two.J, two.sc);
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-  await page.goto('file://' + out + '#cases-結合');
+  await page.goto(pathToFileURL(out).href + '#cases-結合');
   const style = () => page.evaluate(() => ({ th: getComputedStyle(document.querySelector('.tcl thead th')).whiteSpace, pill: getComputedStyle(document.querySelector('.tcl .tpill')).whiteSpace, type: getComputedStyle(document.querySelector('.tcl td.c-type')).display, scn: getComputedStyle(document.querySelector('.tcl th.c-scn')).display }));
   assert.deepEqual(await style(), { th: 'nowrap', pill: 'nowrap', type: 'table-cell', scn: 'table-cell' });
   await page.setViewportSize({ width: 375, height: 900 });
@@ -160,7 +160,10 @@ test('結合と総合のテストケースは、テストの種類.md の表の�
 
 test('結合のチャットの報告は、テストケースが 0 件の種類の名前を出し、単体は出さない', () => {
   const dir = path.join(tmp, 'report'); fs.mkdirSync(dir, { recursive: true });
-  const run = (J) => { const f = path.join(dir, 'テストケース-' + J.工程 + '.json'); fs.writeFileSync(f, JSON.stringify(J)); const r = node(script('show-report.mjs'), f, path.join(dir, 'a.html'), '問題なし'); assert.equal(r.status, 0, r.stderr); return r.stdout; };
+  const S = scenarioJson('結合');
+  fs.writeFileSync(path.join(dir, 'シナリオ-結合.json'), JSON.stringify(S));
+  for (const p of S.確定した置き場) { fs.mkdirSync(path.dirname(path.join(dir, p.ファイル)), { recursive: true }); fs.writeFileSync(path.join(dir, p.ファイル), '行\n'.repeat(20)); }
+  const run = (J) => { const f = path.join(dir, 'テストケース-' + J.工程 + '.json'); fs.writeFileSync(f, JSON.stringify(J)); const r = node(script('show-report.mjs'), f, path.join(dir, 'a.html'), '問題なし', '--root', dir); assert.equal(r.status, 0, r.stderr); return r.stdout; };
   assert.match(run(withCases('結合')), /- テストケースが 0 件のテストの種類: .*シナリオテスト\(画面の業務の流れ\).*シナリオテスト\(バッチ・外部 I\/F\)/);
   assert.ok(!run(unit()).includes('0 件のテストの種類'));
 });

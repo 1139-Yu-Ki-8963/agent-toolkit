@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { launch, loadPlaywright } from './visual-check.mjs';
 
@@ -43,7 +43,7 @@ const render = (name, J) => {
 test('結合: 業務の選択に「<業務>(<件数>)」があり、一覧は業務ごとの塊で並び、塊の頭に業務の名前と件数がある', { skip }, async () => {
   const { out } = render('cascade-head', withCases('結合'));
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-  await page.goto('file://' + out + '#cases-結合');
+  await page.goto(pathToFileURL(out).href + '#cases-結合');
   assert.deepEqual(await page.evaluate(() => [...document.querySelector('.biz-select').options].map((o) => o.textContent)), ['すべて', '受注(8)', '出荷(4)']);
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.biz-head')].map((h) => h.textContent.replace(/\s+/g, ' ').trim())), ['受注 8 件', '出荷 4 件']);
   await page.close();
@@ -54,7 +54,7 @@ test('結合: 業務を選ぶと、シナリオの選択がその業務のシナ
   J.テストケース[0].結果 = { 結果: '合格', 実際の結果: ['期待どおりに動いた'], 判定: '一致', 実施日: '2026-01-15', 実施者: 'テストを行う人', 実施した環境: '検証の環境', 証跡: [], 保留の理由: '', 修正の提案: [] };
   const { out } = render('cascade', J);
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-  await page.goto('file://' + out + '#cases-結合');
+  await page.goto(pathToFileURL(out).href + '#cases-結合');
   const shown = () => page.evaluate(() => [...document.querySelectorAll('.tc-row')].filter((r) => !r.hidden).length);
   const scOpts = () => page.evaluate(() => [...document.querySelector('.sc-select').options].map((o) => o.value));
   const groups = () => page.evaluate(() => [...document.querySelectorAll('.biz-group')].map((g) => [g.dataset.biz, g.hidden, g.querySelector('.biz-n').textContent]));
@@ -85,10 +85,10 @@ test('結合: 業務を選ぶと、シナリオの選択がその業務のシナ
 test('結合: モーダルの前へと次へは、業務ごとの塊の表示の順に進む', { skip }, async () => {
   const { out } = render('modal-order', withCases('結合'));
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-  await page.goto('file://' + out + '#cases-結合');
+  await page.goto(pathToFileURL(out).href + '#cases-結合');
   const order = await page.evaluate(() => [...document.querySelectorAll('.tc-row')].map((r) => r.querySelector('a').textContent));
   assert.deepEqual(order, ['TC-001', 'TC-002', 'TC-007', 'TC-008', 'TC-009', 'TC-010', 'TC-011', 'TC-012', 'TC-003', 'TC-004', 'TC-005', 'TC-006']);
-  await page.goto('file://' + out + '#結合-tc-012');
+  await page.goto(pathToFileURL(out).href + '#結合-tc-012');
   await page.waitForSelector('dialog[open]');
   await page.click('#mnext');
   assert.equal(await page.textContent('.m-id'), 'TC-003');

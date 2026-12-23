@@ -56,7 +56,7 @@ for (const stage of ['結合', '総合', '販売と在庫']) {
     assert.ok(side.includes('<div class="stitle">シナリオ</div>'));
     assert.ok(side.includes(`<div class="ssub"><span class="spill">${shown}</span></div>`));
     const items = [...side.matchAll(/<a class="item[^"]*" href="#(\w+)"[^>]*><span>([^<]*)<\/span>(?:<span class="cnt[^"]*">(\d+)<\/span>)?/g)].map((m) => `${m[2]}:${m[3] ?? ''}`);
-    assert.deepEqual(items, ['概要:', `シナリオ:${json['シナリオ'].length}`, `網羅の表:${json['節']['網羅'].length}`, `仮に決めた点:${json['節']['仮に決めた点'].length}`, `足りない箇所:${json['節']['足りない箇所'].length}`, `業務の資料への指摘:${json['節']['業務の資料への指摘'].length}`, `読んだ範囲:${json['節']['読んだ範囲']['ファイル'].length}`, '記録:', '読み方:']);
+    assert.deepEqual(items, ['概要:', `シナリオ:${json['シナリオ'].length}`, `網羅の表:${json['節']['網羅'].length}`, `仮に決めた点:${json['節']['仮に決めた点'].length}`, `足りない箇所:${json['節']['足りない箇所'].length}`, `業務の資料への指摘:${json['節']['業務の資料への指摘'].length}`, `読んだ範囲:${json['節']['読んだ範囲']['ファイル'].length}`, `数えた流れと決めごと:${json['数えた流れ'].filter((f) => !f['数える']).length}`, '記録:', '読み方:']);
     assert.ok(side.indexOf('<div class="grp">シナリオの補足</div>') > side.indexOf('網羅の表'));
     assert.ok(side.indexOf('<div class="sfoot">') > side.indexOf('読んだ範囲'));
   });

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 同じ名前の見出しを 2 つ持つ架空の返品の資料で、scenario-headings.mjs、take-scenario-parts.js、make-trace.mjs の出力が、write-test-cases-json.js と check-stage-boundary.js を通ることと、pick-design-files.mjs が読むファイルを選ぶことを確かめる
+// 目的: 同じ名前の見出しを 2 つ持つ架空の返品の資料で、scenario-headings.mjs、take-scenario-parts.js、make-trace.mjs の出力が、write-test-cases-json.js と check-stage-boundary.js を通ることと、make-trace.mjs が、シナリオの出典に入らない参照の見出しの行の「候補の外」を通すことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: ../ の各スクリプト、./scenario-fixtures.js、./pipeline-helpers.js
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
@@ -58,14 +58,14 @@ test('scenario-headings.mjs は、同じ名前の見出しが 2 つあっても�
 
 test('take-scenario-parts.js は、行の範囲を写さず、行の範囲を持たない古いシナリオの JSON では止まって作り直しを案内する', () => {
   const part = path.join(tmp, 'b', 'part.json');
-  const r = run('take-scenario-parts.js', [put('b/シナリオ-結合.json', returnScenario()), part]);
+  const r = run('take-scenario-parts.js', [put('b/シナリオ-結合.json', returnScenario()), part, '--chosen', 'すべての候補']);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(load(part).節.見出しの分け方.length, 4);
   assert.ok(load(part).節.見出しの分け方.every((x) => !('行の範囲' in x)));
   const old = returnScenario();
   old.節.読んだ範囲.見出しの分け方.forEach((x) => { delete x.行の範囲; });
   const out = path.join(tmp, 'b', 'old-part.json');
-  const bad = run('take-scenario-parts.js', [put('b/old.json', old), out]);
+  const bad = run('take-scenario-parts.js', [put('b/old.json', old), out, '--chosen', 'すべての候補']);
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /行の範囲がない/);
   assert.match(bad.stderr, /作り直して/);
@@ -87,7 +87,7 @@ test('make-trace.mjs は、決まりの行だけから全行の表を書き、�
   assert.equal(trace.find((x) => x.開始行 === 5).原文, '上長が返品を承認する。');
 
   const part1 = path.join(tmp, dir, 'part1.json');
-  assert.equal(run('take-scenario-parts.js', [src, part1]).status, 0);
+  assert.equal(run('take-scenario-parts.js', [src, part1, '--chosen', 'すべての候補']).status, 0);
   const J = withCases('結合');
   J.テストベース = [FILE];
   const cases = casesPart(J);
@@ -112,8 +112,7 @@ test('make-trace.mjs は、見出しの行や空の行を決まりにすると�
     [rule(3, []), /見出しの行に、決まりの行がある/],
     [rule(4, []), /空の行の行に、決まりの行がある/],
     [{ ...rule(5, []), 扱い: '参照の見出しの決まり(候補の外)' }, /参照の見出しでない行/],
-    [{ ...rule(13, []), 扱い: '候補の外' }, /参照の見出しの決まり/],
-    [{ ...rule(5, []), 扱い: '決まりを含まない' }, /AI が書く扱いでない/],
+        [{ ...rule(5, []), 扱い: '決まりを含まない' }, /AI が書く扱いでない/],
     [rule(99, []), /行の番号でない/],
   ];
   for (const [row, message] of cases) {
@@ -139,18 +138,62 @@ test('make-trace.mjs は、一覧にない見出し(絞り込みで落ちた見�
   assert.deepEqual(problems.filter((p) => p.includes('見出し')), []);
 });
 
-test('pick-design-files.mjs は、シナリオが根拠にしたファイルだけを選び、根拠が 1 件も無いときは業務か段の名前をパスに持つファイルを選ぶ', () => {
-  for (const f of ['設計/返品の承認.md', '設計/受注登録の画面.md', '設計/在庫.md', 'extra/権限.md']) put('f/' + f, '# x\n');
-  const cwd = path.join(tmp, 'f');
+test('make-trace.mjs は、指されている参照の見出しでも、どのシナリオの出典にも入らない行は「候補の外」を通し、出典に入る行は外れにする', () => {
   const s = returnScenario();
-  s.シナリオ[0].出典 = [{ ファイル: '設計/在庫.md', 見出し: 'x', 行の範囲: '1' }];
-  const pick = (json, ...paths) => { const r = run('pick-design-files.mjs', [put('f/s.json', json), ...paths], cwd); assert.equal(r.status, 0, r.stderr); return JSON.parse(r.stdout); };
-  const bySource = pick(s, '設計', 'extra/権限.md');
-  assert.equal(bySource.選び方, '根拠');
-  assert.deepEqual(bySource.読むファイル, ['extra/権限.md', path.join('設計', '在庫.md')]);
-  assert.equal(bySource.読まないファイル.length, 2);
-  const byName = pick(returnScenario(), '設計');
-  assert.equal(byName.選び方, '名前');
-  assert.deepEqual(byName.読むファイル, [path.join('設計', '受注登録の画面.md')]);
-  assert.equal(run('pick-design-files.mjs', [path.join(cwd, 's.json')], cwd).status, 2);
+  const outside = { ...rule(13, []), 扱い: '候補の外', 決まり: null, 挙げた人: '' };
+  const ok = path.join(tmp, 'g', 'trace.json');
+  const r = run('make-trace.mjs', [put('g/シナリオ-結合.json', s), put('g/rules.json', { 行: [outside] }), ok]);
+  assert.equal(r.status, 0, r.stderr);
+  // 後ろの step の確かめ(束ねて書く確かめと、工程の範囲の確かめ)も通る
+  const part1 = path.join(tmp, 'g', 'part1.json');
+  assert.equal(run('take-scenario-parts.js', [path.join(tmp, 'g', 'シナリオ-結合.json'), part1, '--chosen', 'すべての候補']).status, 0);
+  const J = withCases('結合');
+  J.テストベース = [FILE];
+  const cases = casesPart(J);
+  cases.節.トレーサビリティ = [];
+  cases.節.網羅 = cases.節.網羅.filter((x) => x.網羅 === '○').concat([{ 確かめるべきもの: '工程の単位: 出荷', 種類: '工程の単位', テストケース: [], 網羅: '×', 確かめていない理由: 'どの候補の流れにも入らなかった(' + FILE + ':9)' }, { 確かめるべきもの: '工程の単位: 承認', 種類: '工程の単位', テストケース: [], 網羅: '×', 確かめていない理由: 'どの候補の流れにも入らなかった(' + FILE + ':5)' }]);
+  const merged = path.join(tmp, 'g', 'テストケース-結合.json');
+  const w = run('write-test-cases-json.js', [merged, part1, put('g/cases.json', cases), ok]);
+  assert.equal(w.status, 0, w.stderr);
+  const checked = run('check-stage-boundary.js', [merged]);
+  assert.equal(checked.status, 0, checked.stdout + checked.stderr);
+  for (const c of s.シナリオ) c.出典.push({ ファイル: FILE, 見出し: '承認', 行の範囲: '13' });
+  const out = path.join(tmp, 'h', 'trace.json');
+  const bad = run('make-trace.mjs', [put('h/シナリオ-結合.json', s), put('h/rules.json', { 行: [outside] }), out]);
+  assert.equal(bad.status, 1, bad.stdout);
+  assert.match(bad.stderr, /参照の見出しの決まり/);
+  assert.equal(fs.existsSync(out), false);
+});
+
+test('make-trace.mjs は、外側の見出しだけを持つ置き場の下の小見出しの行を、置き場の中として扱う。置き場の外の見出しの下は扱わない', async () => {
+  const file = 'docs/返品の受付.md';
+  put(file, ['# 返品の受付', '', '## 手順', '', '### 確認', '', '上長が返品を確認する。', '', '## 記録', '', '返品を記録する。', ''].join('\n'));
+  const s = returnScenario();
+  s.業務の資料 = [file];
+  s.節.読んだ範囲.見出しの分け方 = [{ ファイル: file, 見出し: '手順', 行の範囲: '3-8', 分け方: '範囲', 決め手になった文: '入力の定義の置き場', 指摘: '' }];
+  const src = put('i/シナリオ-結合.json', s);
+  const row = (line) => ({ ファイル: file, 行: line, 扱い: '候補の外', 決まり: null, 挙げた人: '', テストケース: [], 期待結果の導き方か理由: 'どの候補の出典にも入らない' });
+  const out = path.join(tmp, 'i', 'trace.json');
+  const r = run('make-trace.mjs', [src, put('i/rules.json', { 行: [row(7)] }), out]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /候補の外: 手順: docs\/返品の受付\.md:7\n/);
+  const J = withCases('結合');
+  J.テストベース = [file];
+  J.節.トレーサビリティ = load(out).節.トレーサビリティ;
+  J.節.見出しの分け方 = s.節.読んだ範囲.見出しの分け方.map(({ 行の範囲, ...rest }) => rest);
+  J.節.網羅 = J.節.網羅.concat([{ 確かめるべきもの: '工程の単位: 手順', 種類: '工程の単位', テストケース: [], 網羅: '×', 確かめていない理由: 'どの候補の流れにも入らなかった(' + file + ':7)' }]);
+  const { problems } = await checkBoundary(J, '結合', { baseDirs: [tmp] });
+  assert.deepEqual(problems.filter((p) => p.includes('見出し') || p.includes('候補の外')), []);
+  const bad = run('make-trace.mjs', [src, put('i/rules2.json', { 行: [row(11)] }), path.join(tmp, 'i', 'no.json')]);
+  assert.equal(bad.status, 1, bad.stdout);
+  assert.match(bad.stderr, /見出しの一覧にない見出しの下の行/);
+});
+
+test('take-scenario-parts.js は、定義の順に並んだ見出しの分け方を、ファイルの中の行の順にそろえる', () => {
+  const s = returnScenario();
+  s.節.読んだ範囲.見出しの分け方 = [HEADS[2], HEADS[0], HEADS[3], HEADS[1]].map((h) => ({ ...h }));
+  const out = path.join(tmp, 'j', 'part.json');
+  const r = run('take-scenario-parts.js', [put('j/シナリオ-結合.json', s), out, '--chosen', 'すべての候補']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(load(out).節.見出しの分け方.map((x) => x.見出し), HEADS.map((h) => h.見出し));
 });

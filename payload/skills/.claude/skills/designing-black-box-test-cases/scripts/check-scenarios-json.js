@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: シナリオの JSON(シナリオ-<工程>.json)の、形のファイル(references/シナリオの JSON の形.schema.json)で書けない決まり(ID と番号の重複、ID と番号が JSON の中にあること、網羅の ○ と × と理由の食い違い、識別の重複と作り方の食い違い)を確かめる。直接実行すると、先に check-shape.mjs で形(欄の抜け、型、決まった値の外)を確かめる
+// 目的: シナリオの JSON(シナリオ-<工程>.json)の、形のファイル(references/シナリオの JSON の形.schema.json)で書けない決まり(ID と番号の重複、ID と番号が JSON の中にあること、網羅の ○ と × と理由の食い違い、識別の重複と作り方の食い違い、数えた流れとシナリオの 1 対 1、テストの決めごとの全件)を確かめる。直接実行すると、先に check-shape.mjs で形(欄の抜け、型、決まった値の外)を確かめる
 // 引数: <シナリオの JSON のパス> [<引用の基準のフォルダ>]
-// 読むもの: 引数の JSON と、check-shape.mjs と references/シナリオの JSON の形.schema.json。基準のフォルダがあるときは、references/シナリオの JSON の形.つながり.json と check-links.mjs と、基準のフォルダの下の引用のファイルも読む
+// 読むもの: 引数の JSON と、check-shape.mjs と references/シナリオの JSON の形.schema.json と references/テストの決めごと.json。基準のフォルダがあるときは、references/シナリオの JSON の形.つながり.json と check-links.mjs と、基準のフォルダの下の引用のファイルも読む
 // 書くもの: なし(外れを標準エラーに 1 行 1 件で出す。問題がなければ標準出力に「問題なし:」で始まる 1 行を出す)
 // 終了コード: 0 は問題なし。1 は外れがあるか、JSON を読めない。2 は引数の誤り
 // export: validate(obj) は、形が合った JSON の外れの文字列の配列を返す。identityOf(種類, 行) と assignIdentities(行の配列, 種類) は識別を作る。validateFile(パス) は、形の確かめ(check-shape.mjs)のあとに validate を通した外れの配列を返す。validateObject(オブジェクト) は、同じ確かめをメモリの中の JSON に行う
@@ -106,6 +106,42 @@ function validate(obj, opts = {}) {
   for (const sc of scenarios) if (isObj(sc) && isStr(sc['識別'])) { if (seenScId.has(sc['識別'])) err('シナリオ', `識別が重複している: ${sc['識別']}`); seenScId.add(sc['識別']); }
 
   const idList = (v, p) => A(v).forEach((q, i) => { if (isStr(q) && SC_RE.test(q) && !scenarioIds.has(q)) err(`${p}[${i}]`, `トップの シナリオ に無い ID: ${q}`); });
+
+  // ---- テストの決めごと: 工程の決めごとの全件を、1 回ずつ持つ ----
+  const ruleDefs = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'references', 'テストの決めごと.json'), 'utf8'))[obj['工程']];
+  if (ruleDefs && Array.isArray(obj['テストの決めごと'])) {
+    const rows = obj['テストの決めごと'].map(O);
+    for (const d of ruleDefs) {
+      const hit = rows.filter((r) => r['決めごと'] === d['決めごと']);
+      if (hit.length !== 1) err('テストの決めごと', `決めごと「${d['決めごと']}」が ${hit.length} 件ある(1 件にする)`);
+      else if (!d['選べる値'].includes(hit[0]['値'])) err('テストの決めごと', `決めごと「${d['決めごと']}」の値が選べない: ${hit[0]['値']}`);
+    }
+    for (const r of rows) if (!ruleDefs.some((d) => d['決めごと'] === r['決めごと'])) err('テストの決めごと', `${obj['工程']}に無い決めごと: ${r['決めごと']}`);
+  }
+
+  // ---- 数えた流れ: 数える流れとシナリオは 1 対 1 ----
+  if (Array.isArray(obj['数えた流れ'])) {
+    const nums = new Set();
+    const used = new Map();
+    obj['数えた流れ'].map(O).forEach((f, i) => {
+      const p = `数えた流れ[${i}]`;
+      if (nums.has(f['番号'])) err(`${p}.番号`, `番号が重複している: ${f['番号']}`);
+      nums.add(f['番号']);
+      if (f['数える'] !== true) {
+        if (f['シナリオ'] !== '') err(`${p}.シナリオ`, '数えない流れに、シナリオがある');
+        if (blank(f['理由'])) err(`${p}.理由`, '数えない流れに、理由が無い');
+        return;
+      }
+      if (f['理由'] !== '') err(`${p}.理由`, '数える流れに、理由がある');
+      const sc = scenarios.find((x) => isObj(x) && x.ID === f['シナリオ']);
+      if (!sc) { err(`${p}.シナリオ`, `数える流れに当たるシナリオが無い: ${JSON.stringify(f['シナリオ'])}`); return; }
+      if (used.has(sc.ID)) err(`${p}.シナリオ`, `同じシナリオに、流れが 2 つ当たる: ${sc.ID}`);
+      used.set(sc.ID, f);
+      if (sc['種類'] !== f['種類']) err(`${p}.種類`, `シナリオ ${sc.ID} の種類と違う`);
+      if ((sc['区分'] ?? '') !== f['区分']) err(`${p}.区分`, `シナリオ ${sc.ID} の区分と違う`);
+    });
+    for (const sc of scenarios) if (isObj(sc) && !used.has(sc.ID)) err(`シナリオ(${sc.ID})`, '数えた流れに、このシナリオに当たる流れが無い');
+  }
 
   // ---- 指摘 ----
   const findings = A(sections['業務の資料への指摘']);

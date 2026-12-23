@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 業務の指定があるときの目次の絞り方、表題の業務の名前、業務の塊と絞り込み、概要の画面の文、資料の場所、見出しの折り返し、結合の出典の区分の決まりを確かめる
+// 目的: 業務の指定があるときの表題の業務の名前、業務の塊と絞り込み、概要の画面の文、資料の場所、見出しの折り返し、結合の出典の区分の決まりを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ../make-toc.mjs、../render-scenarios-html.js、../check-scenarios-json.js、販売と在庫の見本、受注の見本、新しい欄の見本のシナリオの JSON
+// 読むもの: ../render-scenarios-html.js、../check-scenarios-json.js、販売と在庫の見本、受注の見本、新しい欄の見本のシナリオの JSON
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import assert from 'node:assert/strict';
@@ -31,20 +31,6 @@ const render = (json) => {
 const titleOf = (html) => html.match(/<title>([^<]*)<\/title>/)[1];
 const viewOf = (html, id) => html.match(new RegExp('<section class="view" id="' + id + '"[\\s\\S]*?</section>'))[0];
 
-test('業務の指定があるときは、ファイルとして渡したファイル、表題が指定の語と同じページ、同じ鍵のファイルだけを残す', () => {
-  const root = path.join(tmp, 'toc');
-  const put = (rel, text) => { const p = path.join(root, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); return p; };
-  const whole = put('全体.md', '# 全体\n\n## 概要\n文\n');
-  put('流れ/甲/a.md', '# 2.1 受注\n\n## 手順\n文\n');
-  put('流れ/甲/b.md', '# 2.2 出荷\n文。受注の後に出荷する。\n');
-  put('流れ/乙/a.md', '# 2.3 受注の取消\n文\n');
-  put('順番/甲/a.md', '# 3.1 申請と承認のやり取り\n文\n');
-  const r = spawnSync(process.execPath, [path.join(scripts, 'make-toc.mjs'), '--business', '受注', whole, path.join(root, '流れ'), path.join(root, '順番')], { encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr);
-  const got = JSON.parse(r.stdout)['ファイル'].map((f) => path.relative(root, f['パス']));
-  assert.deepEqual(got, ['全体.md', '流れ/甲/a.md', '順番/甲/a.md']);
-});
-
 test('表題は、業務の指定の語、なければシナリオの業務の名前。4 つ以上は「ほか n 業務」', { skip: AJV_SKIP }, () => {
   const json = fixture('販売と在庫の見本', '結合');
   const html = render(json);
@@ -56,6 +42,7 @@ test('表題は、業務の指定の語、なければシナリオの業務の�
 test('業務が 1 つだけのときは、塊の見出しを隠し、業務の絞り込みを出さない。選べる値が 1 つの区分と出典の切り替えも出さない', { skip: AJV_SKIP }, () => {
   const json = fixture('受注の見本', '結合');
   json['シナリオ'] = json['シナリオ'].filter((x) => x['区分'] === '内部結合');
+  json['数えた流れ'] = json['数えた流れ'].filter((f) => json['シナリオ'].some((x) => x['ID'] === f['シナリオ']));
   Object.assign(json['節']['今回の状態'], { 追加したシナリオ: [] });
   const html = render({ ...json, 節: { ...json['節'], 網羅: [] } });
   assert.ok(html.includes('<summary hidden><b>受注</b>') && html.includes('details.grp>summary[hidden]{display:none}'));
@@ -122,40 +109,20 @@ test('相対パスと絶対パスの書き方が違っても、同じファイ�
   assert.match(validateObject(asDetail, { root }).join('\n'), /詳細設計の資料 のファイルと行の範囲がない/);
 });
 
-test('詳細設計の資料を読んだ範囲に書いても、業務の資料に入れず、詳細設計のシナリオが通る', { skip: AJV_SKIP }, () => {
+test('確定した置き場の種類が詳細設計のファイルは、業務の資料に入れず、詳細設計の資料に入れる', { skip: AJV_SKIP }, () => {
   const part = read(path.join(here, '受注の見本', '部分-結合.json'));
   const detail = 'scripts/tests/新しい欄の見本/詳細設計/受注の承認の定義.md';
-  part['読んだ範囲']['ファイル'].push({ テストベースのファイル: detail, 行の数: 5, 読んだ行の範囲: '1-5' });
+  part['確定した置き場'].push({ 情報: '各段で登録・更新・表示されるデータ', 種類: '詳細設計', ファイル: detail, 見出し: '', 行の範囲: '1-5' });
   const sc = part['シナリオ'][0];
   sc['出典の区分'] = '詳細設計';
   sc['出典'].push({ ファイル: detail, 見出し: '承認の経路', 行の範囲: '3-5' });
   const input = path.join(tmp, 'detail-part.json'), out = path.join(tmp, 'detail-out.json');
   fs.writeFileSync(input, JSON.stringify(part));
-  const root = path.join(scripts, '..');
-  const r = spawnSync(process.execPath, [path.join(scripts, 'write-scenarios-json.js'), out, '結合', input, '--root', root, '--detail', path.join(root, 'scripts/tests/新しい欄の見本/詳細設計')], { encoding: 'utf8', cwd: tmp });
+  const r = spawnSync(process.execPath, [path.join(scripts, 'write-scenarios-json.js'), out, '結合', input, '--root', path.join(scripts, '..')], { encoding: 'utf8', cwd: tmp });
   assert.equal(r.status, 0, r.stderr);
   const json = read(out);
   assert.ok(!json['業務の資料'].includes(detail) && json['業務の資料'].length > 0);
-  assert.equal(json['詳細設計の資料'].length, 1);
-});
-
-test('--detail にフォルダを渡した 2 回目の流しは、前の回の業務の資料にあった詳細設計のファイルを残さない', { skip: AJV_SKIP }, () => {
-  const root = path.join(scripts, '..');
-  const folder = 'scripts/tests/新しい欄の見本/詳細設計';
-  const detail = folder + '/受注の承認の定義.md';
-  const part = read(path.join(here, '受注の見本', '部分-結合.json'));
-  part['読んだ範囲']['ファイル'].push({ テストベースのファイル: detail, 行の数: 5, 読んだ行の範囲: '1-5' });
-  const input = path.join(tmp, 'second-part.json'), first = path.join(tmp, 'first.json'), second = path.join(tmp, 'second.json');
-  fs.writeFileSync(input, JSON.stringify(part));
-  const write = (...args) => spawnSync(process.execPath, [path.join(scripts, 'write-scenarios-json.js'), ...args, '--root', root], { encoding: 'utf8' });
-  let r = write(first, '結合', input);
-  assert.equal(r.status, 0, r.stderr);
-  assert.ok(read(first)['業務の資料'].includes(detail), '1 回目は --detail がないので、業務の資料に入る');
-  r = write(second, '結合', input, '--prev', first, '--detail', folder);
-  assert.equal(r.status, 0, r.stderr);
-  const json = read(second);
-  assert.ok(!json['業務の資料'].includes(detail) && json['業務の資料'].length > 0);
-  assert.deepEqual(json['詳細設計の資料'], [folder]);
+  assert.deepEqual(json['詳細設計の資料'], [detail]);
 });
 
 test('「詳細設計」の出典に行の範囲がないと、外れになる', { skip: AJV_SKIP }, () => {

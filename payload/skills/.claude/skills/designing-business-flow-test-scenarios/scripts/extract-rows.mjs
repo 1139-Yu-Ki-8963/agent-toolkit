@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 束の範囲の見出しの本文から、箇条書きの行、表のデータ行、後に続く業務へ渡すものを書いた文の行を、1 つ残らず拾い、行の表の下書きを書く。パスワードの字は read-masked.mjs と同じ決まりで伏せる。
-// 引数: "<一時フォルダのパス>" "<部分の番号>"
-// 読むもの: <一時フォルダのパス>/束の一覧.json、束の見出しがある業務の資料(今のフォルダから解く)、references/行の表の決まり.json
+// 引数: "<一時フォルダのパス>" "<部分の番号>" "<作業フォルダ>"(束と行の表のファイルのパスを解くフォルダ。省くと今のフォルダ)
+// 読むもの: <一時フォルダのパス>/束の一覧.json、束の見出しがある業務の資料(作業フォルダから解く)、references/行の表の決まり.json
 // 書くもの: <一時フォルダのパス>/束-<部分の番号>-行の下書き.json(欄 ファイル と 行。行は、番号(1 からの通し番号)、ファイル、行番号、原文)。標準出力に、書いたパスと行の件数の JSON を出す
 // 終了コード: 0 は書けた。1 は束か業務の資料を読めないか、拾う行もコードフェンスもない。2 は引数の誤り
 import fs from 'node:fs';
@@ -10,9 +10,9 @@ import { fileURLToPath } from 'node:url';
 import { maskLines } from './read-masked.mjs';
 
 const die = (code, reason, next) => { process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${next}\n`); process.exit(code); };
-const [dir, nStr] = process.argv.slice(2);
+const [dir, nStr, work = '.'] = process.argv.slice(2);
 const n = Number(nStr);
-if (process.argv.length !== 4 || !dir || !Number.isInteger(n)) die(2, '引数が、node extract-rows.mjs <一時フォルダのパス> <部分の番号> の形でない', '引数をこの形にそろえて、もう一度実行する');
+if (![4, 5].includes(process.argv.length) || !dir || !Number.isInteger(n)) die(2, '引数が、node extract-rows.mjs <一時フォルダのパス> <部分の番号> <作業フォルダ> の形でない', '引数をこの形にそろえて、もう一度実行する');
 const here = path.dirname(fileURLToPath(import.meta.url));
 const words = JSON.parse(fs.readFileSync(path.join(here, '..', 'references', '行の表の決まり.json'), 'utf8'))['後に続く業務へ渡すものを書いた文の語'];
 let bundles;
@@ -48,7 +48,7 @@ const cache = new Map();
 const load = (file) => {
   if (!cache.has(file)) {
     let text;
-    try { text = fs.readFileSync(file, 'utf8'); } catch (e) { die(1, `業務の資料 ${file} を読めない(${e.code || e.message})`, 'パスを確かめてから、もう一度実行する'); }
+    try { text = fs.readFileSync(path.resolve(work, file), 'utf8'); } catch (e) { die(1, `業務の資料 ${file} を読めない(${e.code || e.message})`, 'パスを確かめてから、もう一度実行する'); }
     const lines = maskLines(text).lines;
     cache.set(file, { lines, picked: picks(lines) });
   }

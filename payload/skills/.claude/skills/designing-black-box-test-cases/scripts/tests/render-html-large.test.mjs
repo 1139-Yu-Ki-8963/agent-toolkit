@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { launch, loadPlaywright } from './visual-check.mjs';
 
@@ -50,6 +50,7 @@ function build() {
     scenarios.push(s);
   }
   S.シナリオ = scenarios;
+  S.数えた流れ = scenarios.map((s, i) => ({ ...S.数えた流れ[i % baseScn.length], 番号: i + 1, 流れ: s.名前, シナリオ: s.ID }));
   refreshScenarioIdentities(S);
   const J = withCases('結合');
   const baseCases = J.テストケース;
@@ -88,7 +89,7 @@ test('幅 1280px で、開くまでと、業務で絞り込む操作と、モー
   assert.equal(r.status, 0, r.stderr);
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const t0 = Date.now();
-  await page.goto('file://' + out + '#cases-結合');
+  await page.goto(pathToFileURL(out).href + '#cases-結合');
   await page.waitForSelector('.tc-row');
   const open = Date.now() - t0;
   const t1 = Date.now();

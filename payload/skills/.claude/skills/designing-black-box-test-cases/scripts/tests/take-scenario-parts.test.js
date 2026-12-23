@@ -35,7 +35,7 @@ const run = (...a) => spawnSync(process.execPath, [take, ...a], { encoding: 'utf
 test('シナリオの JSON から、工程、テストベース、シナリオのファイル、シナリオの JSON が持つ節だけを持つ部分を書く。テストケース、シナリオの配列、網羅、確かめる範囲は持たない', () => {
   const src = put('シナリオ-結合.json', scenarioJson('結合'));
   const part = path.join(tmp, 'p', 'part.json');
-  const r = run(src, part);
+  const r = run(src, part, '--chosen', '依頼の文面で指定した');
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /^書いた: /);
   const P = JSON.parse(fs.readFileSync(part, 'utf8'));
@@ -57,7 +57,7 @@ test('--prev に前の回のテストケースの JSON を渡すと、同じフ�
   prevJ.節.テストベースへの指摘[0].番号 = 7;
   const prev = put('prev.json', prevJ);
   const part = path.join(tmp, 'p2', 'part.json');
-  const r = run(src, part, '--prev', prev);
+  const r = run(src, part, '--chosen', 'すべての候補', '--prev', prev);
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(JSON.parse(fs.readFileSync(part, 'utf8')).節.テストベースへの指摘.map((x) => x.same), [7]);
 });
@@ -66,11 +66,11 @@ test('2 回目の流し直しでも、部分とテストケースの部分を wr
   const src = put('流し直し/シナリオ-結合.json', scenarioJson('結合'));
   const first = path.join(tmp, '流し直し', 'テストケース-結合.json');
   const part1 = path.join(tmp, 'q', 'part1.json');
-  assert.equal(run(src, part1).status, 0);
+  assert.equal(run(src, part1, '--chosen', 'すべての候補').status, 0);
   const cases = put('q/cases.json', casesPart(withCases('結合')));
   assert.equal(spawnSync(process.execPath, [writer, first, part1, cases], { encoding: 'utf8' }).status, 0);
   const part2 = path.join(tmp, 'q', 'part2.json');
-  assert.equal(run(src, part2, '--prev', first).status, 0);
+  assert.equal(run(src, part2, '--chosen', 'すべての候補', '--prev', first).status, 0);
   const again = path.join(tmp, '流し直し', 'テストケース-結合-2.json');
   const r = spawnSync(process.execPath, [writer, again, part2, cases, '--prev', first], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
@@ -84,13 +84,26 @@ test('形が外れたシナリオの JSON と、引数の誤りは、部分を�
   const bad = scenarioJson('結合');
   delete bad.シナリオ[0].ID;
   const out = path.join(tmp, 'x.json');
-  const r = run(put('bad-scn.json', bad), out);
+  const r = run(put('bad-scn.json', bad), out, '--chosen', 'すべての候補');
   assert.equal(r.status, 1);
   assert.match(r.stderr, /^理由: /m);
   assert.match(r.stderr, /^ユーザーが次にすること: /m);
   assert.equal(fs.existsSync(out), false);
   const sample = path.join(__dirname, '見本の JSON', 'テストケース-単体.json');
-  assert.equal(run(sample, out).status, 1);
+  assert.equal(run(sample, out, '--chosen', 'すべての候補').status, 1);
   assert.equal(run().status, 2);
   assert.equal(run('a.json', 'b.json', '--prev').status, 2);
+});
+
+test('調べた候補の選び方は、引数 --chosen の値を書き、シナリオの JSON から写さない。--chosen がないと引数の誤りで止まる', () => {
+  const S = scenarioJson('結合');
+  assert.equal(S.節.今回の状態.調べた候補, 'すべての候補');
+  const src = put('chosen/シナリオ-結合.json', S);
+  const out = path.join(tmp, 'chosen', 'part.json');
+  assert.equal(run(src, out, '--chosen', '前の回の選択を引き継いだ').status, 0);
+  assert.equal(JSON.parse(fs.readFileSync(out, 'utf8')).節.今回の状態.調べた候補, '前の回の選択を引き継いだ');
+  const none = path.join(tmp, 'chosen', 'none.json');
+  assert.equal(run(src, none).status, 2);
+  assert.equal(run(src, none, '--chosen', '決まりにない値').status, 2);
+  assert.equal(fs.existsSync(none), false);
 });

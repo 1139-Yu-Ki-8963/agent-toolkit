@@ -18,10 +18,26 @@ const FINDING_KINDS = ['欠落', '矛盾', '曖昧'];
 function fail(msg, next) { process.stderr.write('理由: ' + msg + '\nユーザーが次にすること: ' + next + '\n'); process.exit(1); }
 // HTML の記号 & < > " は、画面にそのまま出すために、文字参照に置き換える
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-// パスの最後の「/」までのフォルダの部分を除き、ファイル名だけにする
-const baseName = (p) => String(p).replace(/^.*\//, '');
-// 文の中の「フォルダ/…/ファイル名.拡張子」は、ファイル名だけにする
-const stripDirs = (s) => String(s == null ? '' : s).replace(/(?:[^\s、。()()「」『』`<>|:/]+\/)+([^\s、。()()「」『』`<>|:/]+\.[A-Za-z0-9]+)(:\d+(?:-\d+)?)?/g, '$1$2');
+// 表に出すファイルの名前。パス → 名前。同じファイル名が 2 つ以上あるときは、見分けが付くところまで上のフォルダを付ける
+let shownNames = new Map();
+function displayNames(paths) {
+  const all = [...new Set(paths.filter((p) => typeof p === 'string' && p !== ''))];
+  const parts = (p) => p.split('/').filter(Boolean);
+  const tail = (p, n) => parts(p).slice(-n).join('/');
+  return new Map(all.map((p) => {
+    let n = 1;
+    while (n < parts(p).length && all.some((q) => q !== p && tail(q, n) === tail(p, n))) n++;
+    return [p, tail(p, n)];
+  }));
+}
+const pathsOf = (J) => [...(J.業務の資料 || []), ...(J.詳細設計の資料 || []), ...(J.確定した置き場 || []).map((p) => p.ファイル), ...(J.節.読んだ範囲.ファイル || []).map((r) => r.テストベースのファイル)];
+const baseName = (p) => shownNames.get(String(p)) ?? String(p).replace(/^.*\//, '');
+// 文の中の「フォルダ/…/ファイル名.拡張子」は、表に出す名前にする。JSON にあるパスは、空白とかっこを含んでいても先に置き換える
+const stripDirs = (s) => {
+  let text = String(s == null ? '' : s);
+  for (const [full, short] of [...shownNames].sort((a, b) => b[0].length - a[0].length)) if (full.includes('/')) text = text.split(full).join(short);
+  return text.replace(/(?:[^\s、。()()「」『』`<>|:/]+\/)+([^\s、。()()「」『』`<>|:/]+\.[A-Za-z0-9]+)(:\d+(?:-\d+)?)?/g, (all, file, line) => (shownNames.has(all) ? all : file + (line ?? '')));
+};
 // 業務の資料の名前。ファイル名から、フォルダと拡張子を除く。2 本以上のときは「<最初のファイル名> ほか <残りの本数> 本」。業務の名前が 1 つもないときの表題に使う
 const specName = (list) => { const names = list.map((p) => baseName(p).replace(/\.[^.]+$/, '')); return names.length >= 2 ? names[0] + ' ほか ' + (names.length - 1) + ' 本' : (names[0] || '業務の資料なし'); };
 // 表題にする名前。トップの欄「業務の指定」に語があればその語、なければシナリオの欄「業務」(出た順、重なりは 1 つ)。4 つ以上は「<最初の名前> ほか <残りの数> 業務」
@@ -62,6 +78,7 @@ const table = (head, rows, cls, hcls) => '<div class="scroll"><table class="mx' 
 function build(J) {
   const S = J.工程, N = J.節;
   const scs = J.シナリオ;
+  shownNames = displayNames(pathsOf(J));
   const html = codeSpans(page(J, S, N, scs, titleName(J)));
   return html;
 }
@@ -235,11 +252,19 @@ function page(J, S, N, scs, name) {
   const findingsPage = pg('findings', '業務の資料への指摘', 'この工程に影響のある指摘 ' + fRows.length + ' 件(' + FINDING_KINDS.map((k) => k + ' ' + kindN(k)).join('・') + ')。1 行を押すと、直し方の案と影響が開く。',
     fRows.length ? '<section class="flist"><div class="fhead"><span>番号</span><span>種類</span><span>場所</span><span>何が問題か</span><span>確かめる相手</span></div>' + fRows.map(fRowHtml).join('\n') + '</section>' : '<p class="sub">指摘はありません</p>');
   const splits = rd.見出しの分け方;
-  const nRange = splits.filter((r) => r.分け方 === '範囲').length;
-  const readPage = pg('read', '読んだ範囲', '業務の資料の ' + rd.ファイル.length + ' ファイルのうち、業務の流れの見出しだけを読んだ。読んだ候補 ' + rd.候補.length + ' 件、見出し ' + splits.length + ' 個(範囲 ' + nRange + '、参照 ' + (splits.length - nRange) + ')。',
-    '<h3>読んだファイル</h3>' + (rd.ファイル.length ? table(['業務の資料のファイル', '行の数', '読んだ行の範囲'], rd.ファイル.map((r) => '<tr><td><span class="path" title="' + esc(baseName(r.テストベースのファイル)) + '"><span class="pbase">' + esc(baseName(r.テストベースのファイル)) + '</span></span></td><td class="num-r">' + r.行の数 + '</td><td>' + esc(r.読んだ行の範囲) + '</td></tr>')) : '<p class="sub">なし</p>')
+  const readPage = pg('read', '読んだ範囲', '入力の定義が指す ' + rd.ファイル.length + ' ファイルの、確定した置き場の見出し ' + splits.length + ' 個を読んだ。読んだ候補 ' + rd.候補.length + ' 件。',
+    '<h3>読んだファイル</h3>' + (rd.ファイル.length ? table(['資料のファイル', '行の数', '読んだ行の範囲'], rd.ファイル.map((r) => '<tr><td><span class="path" title="' + esc(baseName(r.テストベースのファイル)) + '"><span class="pbase">' + esc(baseName(r.テストベースのファイル)) + '</span></span></td><td class="num-r">' + r.行の数 + '</td><td>' + esc(r.読んだ行の範囲) + '</td></tr>')) : '<p class="sub">なし</p>')
     + '<h3>読んだ候補</h3>' + (rd.候補.length ? foldTable(rd.候補.length, '候補の表', table(['候補', '書かれている所', '中身の濃さ', '扱い'], rd.候補.map((r) => '<tr><td>' + rich(r.名前) + '</td><td>' + r.出典.map((o) => '<div>' + esc(baseName(o.ファイル)) + '(' + esc(stripDirs(o.見出し)) + '、' + esc(o.行の範囲) + ')</div>').join('') + '</td><td class="nw">' + esc(r.中身の濃さ) + '</td><td>' + esc(r.扱い) + '</td></tr>'))) : '<p class="sub">なし</p>')
     + '<h3>見出しの分け方</h3>' + (splits.length ? foldTable(splits.length, '見出しの分け方の表', table(['業務の資料のファイル', '見出し', '分け方', '決め手になった文', '指摘'], splits.map((r) => '<tr><td><span class="path" title="' + esc(baseName(r.ファイル)) + '"><span class="pbase">' + esc(baseName(r.ファイル)) + '</span></span></td><td>' + esc(stripDirs(r.見出し)) + '</td><td class="nw"><span class="hk hk-' + (r.分け方 === '範囲' ? 'range' : 'ref') + '">' + esc(r.分け方) + '</span></td><td>' + rich(r.決め手になった文) + '</td><td class="nw">' + (r.指摘 ? fLink(r.指摘) : 'なし') + '</td></tr>'))) : '<p class="sub">見出しの行はない</p>'));
+
+  // ---------- 数えた流れと決めごと ----------
+  const counted = J.数えた流れ || [];
+  const dropped = counted.filter((x) => !x.数える);
+  const notFound = J.見つからない資料 || [];
+  const flowsPage = pg('flows', '数えた流れと決めごと', '数えた流れ ' + (counted.length - dropped.length) + ' 件、数えなかった流れ ' + dropped.length + ' 件。',
+    '<h3>数えなかった流れと理由</h3>' + (dropped.length ? foldTable(dropped.length, '数えなかった流れの表', table(['番号', '流れ', '理由', '出典'], dropped.map((x) => '<tr><td class="nw">' + x.番号 + '</td><td>' + rich(x.流れ) + '</td><td>' + rich(x.理由) + '</td><td>' + x.出典.map((o) => '<div>' + esc(srcText(o)) + '</div>').join('') + '</td></tr>'))) : '<p class="sub">なし</p>')
+    + '<h3>使った決めごと</h3>' + table(['決めごと', '値', '根拠'], (J.テストの決めごと || []).map((r) => '<tr><td>' + esc(r.決めごと) + '</td><td>' + esc(r.値) + '</td><td>' + esc(r.根拠) + '</td></tr>'))
+    + (notFound.length ? '<h3>見つからない資料</h3>' + table(['情報', '種類', 'パス', '値'], notFound.map((r) => '<tr><td>' + esc(r.情報) + '</td><td>' + esc(r.種類) + '</td><td>' + esc(r.パス) + '</td><td>' + esc(r.値) + '</td></tr>')) : ''));
 
   // ---------- 記録と読み方 ----------
   const recordPage = pg('record', '記録', 'この画面の元にしたシナリオの JSON の、確かめる範囲。',
@@ -254,14 +279,14 @@ function page(J, S, N, scs, name) {
   const side = '<nav class="side" aria-label="目次"><button type="button" class="tocbtn" aria-expanded="false">目次</button><div class="sidebody">'
     + '<div class="stitle">シナリオ</div><div class="sname" title="' + esc(name) + '">' + esc(name).replace(/([_-])/g, '$1<wbr>') + '</div><div class="ssub"><span class="spill">' + esc(S) + '</span></div>'
     + item('state', '概要', null, 'top') + item('scn', 'シナリオ', scs.length) + item('cover', '網羅の表', cover.length)
-    + '<div class="grp">シナリオの補足</div>' + item('tmp', '仮に決めた点', tmpRows.length) + item('gaps', '足りない箇所', gapRows.length) + item('findings', '業務の資料への指摘', fRows.length) + item('read', '読んだ範囲', rd.ファイル.length)
+    + '<div class="grp">シナリオの補足</div>' + item('tmp', '仮に決めた点', tmpRows.length) + item('gaps', '足りない箇所', gapRows.length) + item('findings', '業務の資料への指摘', fRows.length) + item('read', '読んだ範囲', rd.ファイル.length) + item('flows', '数えた流れと決めごと', dropped.length)
     + '<div class="sfoot">' + item('record', '記録', null, 'quiet') + item('guide', '読み方', null, 'quiet') + '</div></div></nav>';
 
-  const summary = { stage: S, scenarios: scs.length, main: nMain, exception: nExc, sections: { 網羅: cover.length, 仮に決めた点: tmpRows.length, 足りない箇所: gapRows.length, 業務の資料への指摘: fRows.length, '読んだ範囲-ファイル': rd.ファイル.length, '読んだ範囲-候補': rd.候補.length, 見出しの分け方: splits.length }, ids: scs.map((x) => x.ID), steps: scs.map((x) => x.流れ.length), pages: ['state', 'scn', 'cover', 'tmp', 'gaps', 'findings', 'read', 'record', 'guide'] };
+  const summary = { stage: S, scenarios: scs.length, main: nMain, exception: nExc, sections: { 網羅: cover.length, 仮に決めた点: tmpRows.length, 足りない箇所: gapRows.length, 業務の資料への指摘: fRows.length, '読んだ範囲-ファイル': rd.ファイル.length, '読んだ範囲-候補': rd.候補.length, 見出しの分け方: splits.length, 数えなかった流れ: dropped.length }, ids: scs.map((x) => x.ID), steps: scs.map((x) => x.流れ.length), pages: ['state', 'scn', 'cover', 'tmp', 'gaps', 'findings', 'read', 'flows', 'record', 'guide'] };
   // HTML の script の中に JSON を埋めるとき、「<」が閉じタグに読まれないように、「<」を文字の表記に置き換える。
   const data = JSON.stringify(J).replace(/</g, '\\u003c');
   return '<!doctype html>\n<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">\n<title>' + esc(name) + 'のシナリオ(' + esc(S) + ')</title>\n<style>\n' + STYLE + '\n</style>\n<script>\n' + SO_JS + '\n</script></head><body>\n<div class="layout">\n' + side + '\n<main class="page">\n' + band + '\n'
-    + [statePage, scnPage, coverPage, tmpPage, gapsPage, findingsPage, readPage, recordPage, guidePage].join('\n')
+    + [statePage, scnPage, coverPage, tmpPage, gapsPage, findingsPage, readPage, flowsPage, recordPage, guidePage].join('\n')
     + '\n</main></div>\n<script id="summary" type="application/json">' + JSON.stringify(summary).replace(/</g, '\\u003c') + '</script>\n<script id="data" type="application/json">' + data + '</script>\n<script>\n' + SCRIPT + '\n</script></body></html>\n';
 }
 
@@ -359,7 +384,7 @@ details.grp{margin-top:0;border-top:0;padding:0;font-size:var(--so-text-body);fo
 const STYLE = SO_CSS + '\n' + CSS_BODY;
 
 // ブラウザで動く部分。単体、結合、総合の切り替えは持たない
-const SCRIPT = `var VIEWS=['state','scn','cover','tmp','gaps','findings','read','record','guide'];
+const SCRIPT = `var VIEWS=['state','scn','cover','tmp','gaps','findings','read','flows','record','guide'];
 function rows(){return Array.prototype.slice.call(document.querySelectorAll('.scn-row'));}
 function setOpen(row,open){
  var f=document.getElementById('flow-'+row.dataset.sc);if(!f)return;

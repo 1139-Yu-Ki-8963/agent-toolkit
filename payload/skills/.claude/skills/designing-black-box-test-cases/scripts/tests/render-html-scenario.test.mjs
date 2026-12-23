@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { auditFile, launch, loadPlaywright } from './visual-check.mjs';
 
@@ -104,7 +104,7 @@ test('結合: シナリオの選択で SC-003 を選ぶと、SC-003 のテスト
   J.テストケース[0].結果 = { 結果: '合格', 実際の結果: ['期待どおりに動いた'], 判定: '一致', 実施日: '2026-01-15', 実施者: 'テストを行う人', 実施した環境: '検証の環境', 証跡: [], 保留の理由: '', 修正の提案: [] };
   const { out } = render('pick', J);
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-  await page.goto('file://' + out + '#cases-結合');
+  await page.goto(pathToFileURL(out).href + '#cases-結合');
   const shown = () => page.evaluate(() => [...document.querySelectorAll('.tc-row')].filter((r) => !r.hidden).map((r) => r.querySelector('.c-scn').textContent));
   await page.selectOption('.sc-select', 'SC-003');
   assert.deepEqual(await shown(), ['SC-003', 'SC-003', 'SC-003']);

@@ -69,3 +69,32 @@ test('別のシナリオのテストケースと、期待結果の文が全部�
   J.テストケース[6].手順 = J.テストケース[2].手順;
   has(check(J, scenarioJson('結合')), 'TC-007', 'TC-003', '全部同じ');
 });
+
+// 段ごとの 12 件を、シナリオごとに流れの 1 件にする
+const oneCasePerScenario = (J, S) => pickBaseRoute(S).シナリオ.map((r, i) => {
+  const mine = J.テストケース.filter((c) => c.シナリオ === r.ID);
+  return { ...mine[0], ID: 'TC-00' + (i + 1), 対象: r.テストする対象[0], テストの種類: 'シナリオテスト(画面の業務の流れ)', 先に行うテストケース: [], 手順: mine.flatMap((c) => c.手順) };
+});
+const testsOnly = (S) => Object.assign(S, { テストの決めごと: [{ 決めごと: 'テストの種類', 値: 'シナリオテストだけ', 根拠: '定義' }] });
+
+test('済んでいる段は、対象ごとに、流れの中でその対象より前の段だけを持つ', () => {
+  const r = pickBaseRoute({ シナリオ: [sc('SC-001', '主要', '受注', ['受付', '承認', '出荷']), sc('SC-002', '例外', '受注', ['受付', '差戻し', '通知'])] });
+  assert.deepEqual(r.シナリオ[0].済んでいる段, { '処理：受付': [], '処理：承認': ['受付'], '処理：出荷': ['受付', '承認'] });
+  assert.deepEqual(r.シナリオ[1].済んでいる段, { '処理：差戻し': ['受付'], '処理：通知': ['受付', '差戻し'] });
+});
+
+test('テストの種類が「シナリオテストだけ」のときは、内部結合も 1 シナリオに流れの 1 件になり、インターフェーステストは外れになる', () => {
+  const S = testsOnly(scenarioJson('結合'));
+  const r = pickBaseRoute(S);
+  for (const s of r.シナリオ) {
+    assert.equal(s.テストする対象.length, 1);
+    assert.equal(s.テストする対象[0], S.シナリオ.find((x) => x.ID === s.ID).流れ.map((d) => d.種類 + '：' + d.名前).join('→'));
+    assert.deepEqual(s.済んでいる段[s.テストする対象[0]], []);
+  }
+  const J = withCases('結合');
+  J.テストケース.forEach((c) => { c.テストの種類 = 'インターフェーステスト'; });
+  has(check(J, S), 'TC-001', 'インターフェーステスト');
+  const K = withCases('結合');
+  K.テストケース = oneCasePerScenario(K, S);
+  assert.deepEqual(check(K, S), []);
+});

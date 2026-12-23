@@ -44,7 +44,7 @@ for (const stage of ['結合', '総合']) {
     const dir = path.join(tmp, stage);
     const scn = put(path.join(dir, `シナリオ-${stage}.json`), scenarioJson(stage));
     const part1 = path.join(dir, 'part1.json');
-    assert.equal(node(take, scn, part1).status, 0);
+    assert.equal(node(take, scn, part1, '--chosen', 'すべての候補').status, 0);
     const out = path.join(dir, `テストケース-${stage}.json`);
     const r = node(writer, out, part1, put(path.join(dir, 'cases.json'), casesPart(withCases(stage))));
     assert.equal(r.status, 0, r.stderr);
@@ -68,7 +68,7 @@ test('部分が業務を書かなくても、スクリプトが、シナリオ�
   const dir = path.join(tmp, 'biz');
   const scn = put(path.join(dir, 'シナリオ-結合.json'), scenarioJson('結合'));
   const part1 = path.join(dir, 'part1.json');
-  assert.equal(node(take, scn, part1).status, 0);
+  assert.equal(node(take, scn, part1, '--chosen', 'すべての候補').status, 0);
   const full = withCases('結合');
   for (const c of full.テストケース) delete c.業務;
   const out = path.join(dir, 'テストケース-結合.json');
@@ -92,7 +92,7 @@ test('シナリオの JSON にない ID を持つテストケースがあると�
   const dir = path.join(tmp, 'bad');
   const scn = put(path.join(dir, 'シナリオ-結合.json'), scenarioJson('結合'));
   const part1 = path.join(dir, 'part1.json');
-  assert.equal(node(take, scn, part1).status, 0);
+  assert.equal(node(take, scn, part1, '--chosen', 'すべての候補').status, 0);
   const full = withCases('結合');
   full.テストケース[0].シナリオ = 'SC-099';
   const out = path.join(dir, 'テストケース-結合.json');

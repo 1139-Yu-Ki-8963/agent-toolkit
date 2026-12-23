@@ -14,6 +14,11 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 const scenarioJson = (stage = '結合') => {
   const o = Object.assign(clone(JSON.parse(fs.readFileSync(path.join(__dirname, '受注の見本', 'シナリオ-結合.json'), 'utf8'))), { 工程: stage });
   if (stage === '総合') for (const s of o.シナリオ) { delete s.区分; delete s.受け渡すデータ; s.条件 = [{ 名前: '受注の状態', 値: ({ 'SC-001': '承認待ち', 'SC-002': '出荷済み', 'SC-003': '差戻し', 'SC-004': '取消', 'SC-005': '出荷済み' })[s.ID] }]; s.業務の結果 = [String(s.期待する業務の結果).replace(/。.*$/, '')]; s.前のシナリオ = []; s.次のシナリオ = []; }
+  if (stage === '総合') {
+    // 決めごとと、数えた流れの区分は、総合の形にする
+    o.テストの決めごと = o.テストの決めごと.filter((d) => ['資料に例も決まりも無い流れ', '1 つの画面の中だけで終わる操作', '資料どうしが食い違う所'].includes(d.決めごと));
+    o.数えた流れ.forEach((f) => { f.区分 = ''; });
+  }
   return o;
 };
 

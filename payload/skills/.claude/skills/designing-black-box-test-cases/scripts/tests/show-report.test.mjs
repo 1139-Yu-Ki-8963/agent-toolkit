@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 // 目的: show-report.mjs が、見本の JSON から、チャットの報告の文面を、決まった行の順と件数で出すかを確かめる
 // 引数: なし
-// 読むもの: ../show-report.mjs、見本の JSON/テストケース-単体.json、見本の JSON/テストケース-結果-単体.json
-// 書くもの: なし
+// 読むもの: ../show-report.mjs、見本の JSON/テストケース-単体.json、見本の JSON/テストケース-結果-単体.json、./scenario-fixtures.js
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -43,4 +46,47 @@ test('引数の誤りと読めない JSON は、終了コード 2 と「理由:�
     assert.equal(r.status, 2);
     assert.match(r.stderr, /^理由: .*\nユーザーが次にすること: /);
   }
+});
+
+const { scenarioJson, withCases } = createRequire(import.meta.url)('./scenario-fixtures.js');
+const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'show-report-'));
+test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+// 結合のテストケースの JSON、シナリオの JSON、確定した置き場の資料を置いて、報告を出す
+const report = (name, change, ...extra) => {
+  const root = path.join(tmp, name);
+  const dir = path.join(root, 'out', '受注');
+  fs.mkdirSync(path.join(root, '設計'), { recursive: true });
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(root, '設計', '受注の画面.md'), '# 受注の画面\n\n## 入力\n\n受注の数を入れる。\n\n## 一覧\n\n受注を並べる。\n');
+  fs.writeFileSync(path.join(root, '設計', '出荷の画面.md'), '# 出荷の画面\n\n出荷の日を入れる。\n');
+  const S = scenarioJson('結合');
+  const place = (file, heading) => ({ 情報: '画面', 種類: '詳細設計', ファイル: file, 見出し: heading, 行の範囲: '1' });
+  S.確定した置き場 = [place('設計/受注の画面.md', '入力'), place('設計/出荷の画面.md', '出荷の画面')];
+  change(S);
+  fs.writeFileSync(path.join(dir, 'シナリオ-結合.json'), JSON.stringify(S));
+  const json = path.join(dir, 'テストケース-結合.json');
+  fs.writeFileSync(json, JSON.stringify(withCases('結合')));
+  const r = run(json, 'a.html', '問題なし', '--root', root, ...extra);
+  assert.equal(r.status, 0, r.stderr);
+  return r.stdout;
+};
+
+test('読んだ範囲の行は、単体ではテストベースの、結合では確定した置き場の見出しの、ファイルと行の数を出す', () => {
+  const unit = JSON.parse(fs.readFileSync(first, 'utf8'));
+  const lines = unit.節.読んだ範囲.ファイル.reduce((n, f) => n + f.行の数, 0);
+  assert.ok(run(first, 'a.html', '問題なし').stdout.includes(`- 読んだ範囲: 読んだファイル ${unit.節.読んだ範囲.ファイル.length} 件、${lines} 行。読むと決めた設計書 ${unit.テストベース.length} 件`));
+  assert.ok(report('all', () => {}).includes('- 読んだ範囲: 読んだファイル 2 件、7 行。読むと決めた設計書 2 件'));
+  assert.ok(report('skip', () => {}, '--skip', '設計/出荷の画面.md').includes('- 読んだ範囲: 読んだファイル 1 件、4 行。読むと決めた設計書 2 件'));
+});
+
+test('決めごと「テストの種類」が「シナリオテストだけ」のときは、0 件の種類にインターフェーステストを出さない', () => {
+  const zero = (out) => out.split('\n').find((l) => l.startsWith('- テストケースが 0 件のテストの種類'));
+  const only = (S) => { S.テストの決めごと = S.テストの決めごと.map((d) => (d.決めごと === 'テストの種類' ? { ...d, 値: 'シナリオテストだけ', 根拠: '定義' } : d)); };
+  assert.ok(!zero(report('only', only)).includes('インターフェーステスト'));
+});
+
+test('読むと決めた設計書の数は、置き場の種類が「詳細設計」のファイルの数で、業務の資料は読んだファイルと行には数える', () => {
+  const flow = (S) => { S.確定した置き場 = S.確定した置き場.map((p, i) => (i === 0 ? { ...p, 種類: '業務の資料' } : p)); };
+  assert.ok(report('flow', flow).includes('- 読んだ範囲: 読んだファイル 2 件、7 行。読むと決めた設計書 1 件'));
 });
