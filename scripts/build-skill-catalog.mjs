@@ -582,13 +582,13 @@ h2{margin:0;font-size:20px;line-height:1.4}
 .lg-row{display:flex;align-items:center;justify-content:space-between;gap:20px;width:100%;box-sizing:border-box;padding:24px 28px;font:inherit;text-align:left;color:var(--ink);background:none;border:0;border-radius:18px;cursor:pointer;user-select:text;-webkit-user-select:text}
 .rp-i,.rp-i *,button[data-out],button[data-out] *,.pvi,.pvi *{user-select:text;-webkit-user-select:text}
 .lg-row:hover{background:#DFE5EF}
-.lg-tx{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0}
+.lg-tx{display:flex;flex:1;flex-direction:column;align-items:flex-start;gap:8px;min-width:0;padding:0;font:inherit;text-align:left;color:inherit;background:none;border:0;cursor:pointer;user-select:text;-webkit-user-select:text}
 .lg-nm{font-size:18px;font-weight:700;line-height:1.6;overflow-wrap:anywhere}
 .lg-ln{font-size:15px;line-height:1.95;color:var(--sub)}
 .lg-tags{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .lg-tags .mk{font-size:12px;border-color:currentColor}
 .lg-n{padding:4px 12px;font-size:13px;line-height:1.5;color:var(--mid);white-space:nowrap;background:#D3DAE6;border-radius:999px}
-.lg-th{flex:none;width:280px;height:160px;overflow:hidden;background:#FFFFFF;border:1px solid var(--line);border-radius:10px}
+.lg-th{position:relative;display:block;flex:none;width:280px;height:160px;padding:0;overflow:hidden;background:#FFFFFF;border:1px solid var(--line);border-radius:10px;cursor:zoom-in}
 .lg-th svg,.gp-big svg{display:block;width:100%;height:100%}
 .lg-row mark{background:#FDE68A;color:inherit;border-radius:2px}
 .gp-head{display:flex;flex-direction:column;gap:16px;padding:16px 32px 0}
@@ -795,7 +795,7 @@ ${VIEWER_CSS}
 </aside>
 <div class="main">
 <header>
-<p class="lead">やりたいことか、Web 開発の工程から、使うスキルと守る規約を探せます。目的の行か、工程の物を押すと、絵と、関連するスキルと規約と、流れと、出力と置き場所が開きます。</p>
+<p class="lead">やりたいことか、Web 開発の工程から、使うスキルと守る規約を探せます。目的の行か、工程の物を押すと、絵と、関連するスキルと規約と、流れと、出力と置き場所が開きます。目的の行の絵を押すと、絵だけが大きく開きます。</p>
 <div class="entry"><button type="button" class="sw" id="sw-goal" aria-pressed="true">目的から探す</button><button type="button" class="sw" id="sw-phase" aria-pressed="false">工程から探す</button></div>
 <div class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg><label for="q">探す</label><input id="q" type="search" autocomplete="off" placeholder="目的、スキル、規約の名前(例: E2E、checking-ui)"></div>
 <p id="status" role="status" hidden></p>
@@ -997,18 +997,20 @@ function picEl(g) {
   svg.setAttribute("viewBox", "0 0 1120 640"); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", g.name + "の絵");
   use.setAttribute("href", "#" + g.pic); svg.appendChild(use); return svg;
 }
-var bigBack = null;
+var bigBack = null, bigUnder = null;
 function openBig(g, from) {
   bigBack = from;
   var body = document.getElementById("big-body"); body.textContent = ""; body.appendChild(picEl(g));
-  document.querySelector(".dlg").inert = true;
+  // 後ろに隠れる側(一覧か詳細)を操作できなくする
+  bigUnder = document.querySelector(document.getElementById("ov").hidden ? ".wrap" : ".dlg");
+  bigUnder.inert = true;
   document.getElementById("big").hidden = false;
   document.getElementById("big-close").focus();
 }
 function closeBig() {
   var big = document.getElementById("big");
   if (big.hidden) return false;
-  big.hidden = true; document.getElementById("big-body").textContent = ""; document.querySelector(".dlg").inert = false;
+  big.hidden = true; document.getElementById("big-body").textContent = ""; bigUnder.inert = false;
   if (bigBack) bigBack.focus();
   return true;
 }
@@ -1060,18 +1062,24 @@ function renderGoals(focusT) {
     rows.forEach(function (gi) {
       var g = d.goals[gi], item = el("div", "lg-item");
       if (g.stage && g.stage !== lastStage) { lastStage = g.stage; var sh = el("h3", "lg-st", g.stage); if (g.stageLine) sh.appendChild(el("span", null, g.stageLine)); grp.appendChild(sh); }
-      var b = el("button", "lg-row"), tx = el("span", "lg-tx"), nm = el("span", "lg-nm"), tags = el("span", "lg-tags"), s = g.steps.filter(function (x) { return !x.human; }).length;
+      var b = el("div", "lg-row"), tx = el("button", "lg-tx"), nm = el("span", "lg-nm"), tags = el("span", "lg-tags"), s = g.steps.filter(function (x) { return !x.human; }).length;
       var cnt = [s ? "スキル " + s : "", g.rules.length ? "規約 " + g.rules.length : ""].filter(Boolean).join("・");
       // 流れに、出どころが公式の物(公式のプラグイン)を持つ目的には、公式の印を付ける
       var mks = []; g.steps.forEach(function (x) { var it = !x.human && ITEM[x.s]; if (it && it.mark && !mks.some(function (m) { return m.mark === it.mark; })) mks.push(it); });
-      b.type = "button"; b.setAttribute("aria-haspopup", "dialog");
+      tx.type = "button"; tx.setAttribute("aria-haspopup", "dialog");
       markText(nm, g.name, q); tx.appendChild(nm); tx.appendChild(el("span", "lg-ln", g.line));
       mks.forEach(function (m) { tags.appendChild(markOf(m)); });
       if (cnt) tags.appendChild(el("span", "lg-n", cnt));
       tx.appendChild(tags); b.appendChild(tx);
-      if (g.pic) { var th = el("span", "lg-th"); th.appendChild(picEl(g)); b.appendChild(th); }
+      // 絵は別のボタンにして、詳細を開かずに大きく開く
+      if (g.pic) {
+        var th = el("button", "lg-th"); th.type = "button"; th.setAttribute("aria-haspopup", "dialog"); th.setAttribute("aria-label", g.name + "の絵を大きく開く");
+        th.appendChild(picEl(g)); th.appendChild(el("span", "gp-badge", "押すと大きくなる"));
+        (function (btn) { btn.addEventListener("click", function (e) { e.stopPropagation(); openBig(g, btn); }); })(th);
+        b.appendChild(th);
+      }
       // 名前と一言は、選んでコピーできる文字にする。文字を選び終えたときの押下では、開かない
-      (function (row) { row.addEventListener("click", function (e) { var sl = window.getSelection(); if (e.detail && sl && !sl.isCollapsed && row.contains(sl.anchorNode)) return; lastCard = row; open(di, gi); }); })(b);
+      (function (row, btn) { row.addEventListener("click", function (e) { var sl = window.getSelection(); if (e.detail && sl && !sl.isCollapsed && row.contains(sl.anchorNode)) return; lastCard = btn; open(di, gi); }); })(b, tx);
       item.appendChild(b); grp.appendChild(item);
     });
     root.appendChild(grp);
@@ -1429,7 +1437,7 @@ document.querySelectorAll("[data-ph]").forEach(function (b) { b.addEventListener
 document.getElementById("close").addEventListener("click", shut);
 document.getElementById("save").addEventListener("click", saveGoal);
 document.getElementById("scrim").addEventListener("click", shut);
-document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !document.getElementById("ov").hidden && !closeBig() && !closePreview()) shut(); });
+document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !closeBig() && !document.getElementById("ov").hidden && !closePreview()) shut(); });
 document.getElementById("big-close").addEventListener("click", closeBig);
 document.getElementById("big-scrim").addEventListener("click", closeBig);
 render();
