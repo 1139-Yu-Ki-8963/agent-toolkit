@@ -51,9 +51,10 @@ a{color:var(--ac)}
 .pb.zero .c{background:transparent}
 .pb[aria-pressed="true"] .c{color:#FFFFFF;background:var(--ac);border-color:var(--ac)}
 .allrow{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid #E5E7EB;font-size:13px;color:var(--sub)}
+.pmain.start .allrow{justify-content:center}
 .allrow .pb{display:inline-flex;align-items:center;gap:6px;width:auto;height:44px;padding:0 16px;font-size:14px;border-radius:8px}
 .allrow .pb .c{position:static}
-.peek{flex:none;margin-left:auto;width:660px;max-width:100%;height:112px;overflow:hidden;padding:8px 16px;font-size:13px;line-height:1.6;color:var(--ink);background:#F3F4F6;border-radius:8px}
+.peek{margin:12px auto 0;width:660px;max-width:100%;height:112px;overflow:hidden;padding:8px 16px;font-size:13px;line-height:1.6;color:var(--ink);background:#F3F4F6;border-radius:8px}
 .peek p{margin:0}
 .peek .pk-t{font-size:14px;font-weight:700}
 .peek .pk-n{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -538,7 +539,8 @@ html[data-export] .ov{position:static;display:block;padding:0}html[data-export] 
 <button type="button" class="pb zero" data-ph="受け入れテスト" aria-pressed="false" style="left:872px;top:8px">受け入れテスト<span class="c">0</span></button>
 <button type="button" class="pb" data-ph="運用・保守" aria-pressed="false" style="left:1048px;top:8px">運用・保守<span class="c">2</span></button>
 </div></div></div>
-<div class="allrow"><button type="button" class="pb" data-ph="*" aria-pressed="false">全工程で使う物<span class="c">10</span></button><span>どの工程でも守る規約と、どの工程でも使うスキル</span><div class="peek" id="peek"></div></div>
+<div class="allrow"><button type="button" class="pb" data-ph="*" aria-pressed="false">全工程で使う物<span class="c">10</span></button><span>どの工程でも守る規約と、どの工程でも使うスキル</span></div>
+<div class="peek" id="peek"></div>
 </div>
 <nav class="band" id="band" aria-label="工程" hidden>
 <div class="bsteps"><button type="button" class="pb" data-ph="要件定義" aria-pressed="false">要件定義<span class="c">1</span></button><span class="bsep" aria-hidden="true">›</span><button type="button" class="pb" data-ph="基本設計" aria-pressed="false">基本設計<span class="c">7</span></button><span class="bsep" aria-hidden="true">›</span><button type="button" class="pb" data-ph="詳細設計" aria-pressed="false">詳細設計<span class="c">5</span></button><span class="bsep" aria-hidden="true">›</span><button type="button" class="pb" data-ph="製造" aria-pressed="false">製造<span class="c">12</span></button><span class="bsep" aria-hidden="true">›</span><button type="button" class="pb" data-ph="単体テスト" aria-pressed="false">単体テスト<span class="c">7</span></button><span class="bsep" aria-hidden="true">›</span><button type="button" class="pb" data-ph="結合テスト" aria-pressed="false">結合テスト<span class="c">2</span></button><span class="bsep" aria-hidden="true">›</span><button type="button" class="pb" data-ph="総合テスト" aria-pressed="false">総合テスト<span class="c">5</span></button><span class="bsep" aria-hidden="true">›</span><button type="button" class="pb zero" data-ph="受け入れテスト" aria-pressed="false">受け入れテスト<span class="c">0</span></button><span class="bsep" aria-hidden="true">›</span><button type="button" class="pb" data-ph="運用・保守" aria-pressed="false">運用・保守<span class="c">2</span></button></div>
@@ -938,6 +940,7 @@ function renderPhase() {
   var body = document.getElementById("phase-body"); body.textContent = "";
   var pr = phase === null || phase === "*" ? null : pairOf(phase), pair = pr && pr.name;
   var map = phase === null || mapOpen;
+  document.getElementById("pmain").classList.toggle("start", phase === null);
   document.getElementById("pmain").classList.toggle("folded", !map);
   document.getElementById("mapbox").hidden = !map;
   document.getElementById("band").hidden = map;
@@ -1451,7 +1454,7 @@ function fromBand(g, item) {
   var n = g.steps.filter(function (s) { return !s.human; }).map(function (s) { return s.s; }).indexOf(item.id) + 1;
   var box = el("div", "from-band"), p = el("p", null, item.phase === "*" ? "「全工程で使う物」の" : "工程「" + item.phase + "」の");
   p.appendChild(el("b", null, "「" + ITEM[item.id].ja + "」"));
-  if (n) { p.appendChild(document.createTextNode("から開きました。この目的の ")); p.appendChild(el("b", null, n + " 番目")); p.appendChild(document.createTextNode(" の手順で使います。")); }
+  if (n) { p.appendChild(document.createTextNode("から開きました。この目的の ")); p.appendChild(el("b", null, n + " 番目")); p.appendChild(document.createTextNode("の手順で使います。")); }
   else p.appendChild(document.createTextNode("から開きました。この目的で守る規約です。"));
   var go = el("button", null, n ? n + " 番目の手順へ進む" : "守る規約へ進む"); go.type = "button";
   go.addEventListener("click", function () {
