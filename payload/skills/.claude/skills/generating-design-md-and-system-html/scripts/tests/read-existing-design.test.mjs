@@ -31,6 +31,9 @@ test('形を見分ける', () => {
   assert.equal(formOf('---\nradii: [4, 8]\n---\n'), '前の版の形');
   assert.equal(formOf('---\nversion: alpha\nspacing:\n  - 4\n  - 8\n---\n'), '前の版の形');
   assert.equal(formOf('---\ncolors:\n  primary: "#000000"\n---\n\n### 色-01: x\n'), '前の版の形');
+  // 名前が font-family のトークンの下に値が並ぶ形は、今の形。前の版の形は、font-family が値を直接持つ
+  assert.equal(formOf('---\nversion: alpha\ntypography:\n  font-family:\n    fontFamily: Example Sans\n  body-md:\n    fontSize: 15px\n---\n'), 'front matter のトークンの形');
+  assert.equal(formOf('---\ntypography:\n  font-family: Example Sans\n---\n'), '前の版の形');
   assert.equal(formOf('# デザインの決まり\n\n文だけ。\n'), '文章の形');
   assert.equal(formOf('---\n---\n\n文\n'), '文章の形');
 });
