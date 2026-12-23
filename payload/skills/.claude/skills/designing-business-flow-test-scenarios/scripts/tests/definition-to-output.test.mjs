@@ -504,6 +504,72 @@ test('業務の流れのページと同じ最初の見出しを持つ条件の�
   assert.ok(two.r.stderr.includes('2 件'), two.r.stderr);
 });
 
+// 業務の流れのページのファイルの名前が、業務の名前と違うプロジェクト(return.md と 条件の表/return.md)
+for (const [label, table] of [['{業務}', '条件の表/{業務}.md'], ['業務の流れのページから決まる値', '条件の表/{流れ}.md']]) {
+  test(`ファイルの名前が業務の名前と違っても、条件の表(パスの形は ${label})は業務のページに数えず、総合の条件の置き場に入る`, () => {
+    const { root } = packedFolder(`別の名前-${label}`, (def) => {
+      def['パスの中の値'].push({ 値: '{流れ}', 決まり方: '業務の流れのページから' });
+      for (const rows of Object.values(def['資料との対応'])) for (const row of rows) for (const d of row['資料']) if (d['パス'] === '{業務}の業務フロー.md') d['パス'] = '{流れ}.md';
+      def['資料との対応']['総合'][1]['資料'] = [{ 種類: '業務の資料', パス: table }];
+    });
+    const flow = path.join(root, '入力', '資料', '業務', '返品の業務フロー.md');
+    fs.renameSync(flow, path.join(root, '入力', '資料', '業務', 'return.md'));
+    put(root, '入力/資料/業務/条件の表/return.md', '# 返品\n\n| 条件 | 取る値 | その値で変わる業務の結果 | 根拠 |\n|---|---|---|---|\n| 返金の方法 | 現金 | 店で返す | 返品の決まり |\n| 返金の方法 | 振込 | 後で振り込む | 返品の決まり |\n');
+    put(root, '入力/資料/業務/条件の表/order.md', '# 受注\n');
+    for (const phase of ['結合', '総合']) {
+      const dir = fs.mkdtempSync(path.join(root, 'tmp-'));
+      put(dir, '値の選び.json', [{ 値: '{申請の種類}', 選び: [{ 中身: '通常', 根拠: [{ ファイル: '入力/資料/業務/return.md', 行: 5 }] }] }]);
+      const r = run(root, 'read-definition.mjs', dir, root, '入力/入力の定義.json', '返品', phase);
+      assert.equal(r.status, 0, r.stderr + r.stdout);
+      if (phase === '結合') continue;
+      const places = read(path.join(dir, '置き場.json'))['確定した置き場'].filter((p) => p.情報 === '業務の結果を変える条件');
+      assert.deepEqual([...new Set(places.map((p) => p.ファイル))], ['入力/資料/業務/条件の表/return.md']);
+    }
+  });
+}
+
+// 業務の流れのページと条件の表を置き換えた定義で、総合を読み、条件の置き場を返す
+function readRenamed(name, { flowFile, flowPattern, tableFile, tablePattern, followPattern }) {
+  const { root } = packedFolder(name, (def) => {
+    def['パスの中の値'].push({ 値: '{流れ}', 決まり方: '業務の流れのページから' });
+    for (const rows of Object.values(def['資料との対応'])) for (const row of rows) for (const d of row['資料']) if (d['パス'] === '{業務}の業務フロー.md') d['パス'] = flowPattern;
+    def['資料との対応']['総合'][1]['資料'] = [{ 種類: '業務の資料', パス: tablePattern }];
+    if (followPattern) def['資料との対応']['総合'][2]['資料'] = [{ 種類: '業務の資料', パス: followPattern }];
+  });
+  const base = path.join(root, '入力', '資料', '業務');
+  fs.renameSync(path.join(base, '返品の業務フロー.md'), path.join(base, flowFile));
+  put(root, `入力/資料/業務/${tableFile}`, '# 返品\n\n| 条件 | 取る値 | その値で変わる業務の結果 | 根拠 |\n|---|---|---|---|\n| 返金の方法 | 現金 | 店で返す | 返品の決まり |\n| 返金の方法 | 振込 | 後で振り込む | 返品の決まり |\n');
+  const dir = fs.mkdtempSync(path.join(root, 'tmp-'));
+  put(dir, '値の選び.json', [{ 値: '{申請の種類}', 選び: [{ 中身: '通常', 根拠: [{ ファイル: `入力/資料/業務/${flowFile}`, 行: 5 }] }] }]);
+  const r = run(root, 'read-definition.mjs', dir, root, '入力/入力の定義.json', '返品', '総合');
+  const tables = () => [...new Set(read(path.join(dir, '置き場.json'))['確定した置き場'].filter((p) => p.情報 === '業務の結果を変える条件').map((p) => p.ファイル))];
+  return { r, tables };
+}
+
+test('ほかの情報のパスに業務の名前で当たるファイルが無くても、条件の表は業務のページに数えない', () => {
+  const { r, tables } = readRenamed('後続なし', { flowFile: '返品の業務フロー.md', flowPattern: '{業務}の業務フロー.md', tableFile: '返品の条件.md', tablePattern: '{業務}の条件.md', followPattern: '{業務}.md' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(tables(), ['入力/資料/業務/返品の条件.md']);
+});
+
+test('ページのパスの形から取り出した値を {業務} に当てて、条件の表を読む', () => {
+  const { r, tables } = readRenamed('接尾あり', { flowFile: 'return_flow.md', flowPattern: '{流れ}_flow.md', tableFile: '条件の表/return.md', tablePattern: '条件の表/{業務}.md' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(tables(), ['入力/資料/業務/条件の表/return.md']);
+});
+
+test('業務の名前と同じ見出しの条件の表があるのに、読む表が決まらないときは止める', () => {
+  const { r } = readRenamed('決まらない', { flowFile: 'return_flow.md', flowPattern: '{流れ}_flow.md', tableFile: '条件の表/henpin.md', tablePattern: '条件の表/{業務}.md' });
+  assert.equal(r.status, 1, r.stdout);
+  assert.ok(r.stderr.includes('条件の表/henpin.md'), r.stderr);
+});
+
+test('ファイルの名前が業務の名前と違っても、ほかの情報から指された条件の表は業務のページに数える', () => {
+  const { r } = readRenamed('両方から指す', { flowFile: 'return.md', flowPattern: '{流れ}.md', tableFile: '条件の表/return.md', tablePattern: '条件の表/{業務}.md', followPattern: '条件の表/return.md' });
+  assert.equal(r.status, 1, r.stdout);
+  assert.ok(r.stderr.includes('2 件'), r.stderr);
+});
+
 const FOUR = ['業務の名前', '工程', 'この定義のファイル', '出力先のフォルダ'].map((情報) => ({ 情報, 必須: true }));
 
 test('チャットで渡す情報が 4 つだけの定義は、知らせも外れも出ない', async () => {

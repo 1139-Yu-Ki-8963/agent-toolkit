@@ -212,13 +212,16 @@ function main(argv) {
 
   // 業務のページは、ファイルの最初の見出しで引く
   let page = null;
+  let excluded = [];
   if (folders.業務の資料) {
     // 総合の「業務の結果を変える条件」だけが指すファイル(条件の表)は、業務の流れのページと同じ最初の見出しを持つので、ページに数えない
     const pointed = (isCondition) => new Set(Object.entries(def[F.mapping]).flatMap(([p, rows]) => rows
       .filter((r) => (p === CONDITION.phase && r.情報 === CONDITION.info) === isCondition)
-      .flatMap((r) => r.資料.filter((d) => d.種類 === '業務の資料').flatMap((d) => matchFiles(folders.業務の資料, d.パス, { [BUSINESS]: business }).map((m) => m.full)))));
+      // 条件の表は、{ } をどれも何にでも当たるものとして探す。ファイルの名前が業務の名前と違うプロジェクトでも見つけるためである
+      .flatMap((r) => r.資料.filter((d) => d.種類 === '業務の資料').flatMap((d) => matchFiles(folders.業務の資料, d.パス, isCondition ? {} : { [BUSINESS]: business }).map((m) => m.full)))));
     const elsewhere = pointed(false);
     const tables = new Set([...pointed(true)].filter((f) => !elsewhere.has(f)));
+    excluded = [...tables];
     const pages = walk(folders.業務の資料).filter((f) => !tables.has(f)).map((f) => ({ file: f, title: pageTitle(f) })).filter((x) => x.title && nfc(x.title.name) === nfc(business));
     if (pages.length === 0) errors.push(`業務「${business}」のページが、業務の資料のフォルダに無い(ファイルの最初の見出しが「${business}」か「${business}の業務フロー」のファイルを置く)`);
     else if (pages.length > 1) errors.push(`業務「${business}」のページが ${pages.length} 件ある(${pages.map((x) => show(x.file)).join('、')})。1 件にする`);
@@ -313,13 +316,27 @@ function main(argv) {
   }
   for (const name of used.filter((n) => how.get(n) === HOW.all)) values.set(name, candidatesOf(name));
 
+  // 業務のページから決める値。値を 1 つだけ持つ業務の資料のパスの形がページに当たれば、その中身を使い、ページのファイルの名前を後ろに置く
+  const fromPage = () => {
+    const out = docs.filter((x) => x.種類 === '業務の資料' && x.情報 !== CONDITION.info && holes(x.パス).length === 1)
+      .flatMap((x) => matchFiles(folders.業務の資料, x.パス).filter((m) => m.full === page.file).flatMap((m) => Object.values(m.got)));
+    return [...new Set([...out, path.basename(page.file).replace(/\.(md|txt)$/i, '')].map(nfc))];
+  };
   // 定義のパスの形に値を当てて、読むファイルと見出しを確定する
   const places = [];
   const notFound = [];
   for (const d of docs) {
     let combos = [{}];
     for (const h of holes(d.パス)) combos = combos.flatMap((c) => (values.get(h) ?? []).map((v) => ({ ...c, [h]: v })));
-    const results = combos.map((c) => ({ c, files: matchFiles(folders[d.種類], d.パス, c) }));
+    let results = combos.map((c) => ({ c, files: matchFiles(folders[d.種類], d.パス, c) }));
+    // 条件の表が業務の名前で見つからないときは、業務のページから決めた値を {業務} に当てる
+    if (phase === CONDITION.phase && d.情報 === CONDITION.info && holes(d.パス).includes(BUSINESS) && !results.some((r) => r.files.length)) {
+      const found = fromPage().map((v) => combos.map((c) => ({ c: { ...c, [BUSINESS]: v }, files: matchFiles(folders[d.種類], d.パス, { ...c, [BUSINESS]: v }) })))
+        .filter((rs) => rs.some((r) => r.files.length));
+      const hits = new Set(found.flatMap((rs) => rs.flatMap((r) => r.files.map((x) => x.full))));
+      if (found.length > 1 && hits.size > found[0].flatMap((r) => r.files).length) errors.push(`条件の表が 1 つに決まらない(${[...hits].map(show).join('、')})。パス「${d.パス}」に当たる表を 1 つにする`);
+      else if (found.length) results = found[0];
+    }
     const hit = results.filter((r) => r.files.length);
     const lost = (c) => notFound.push({ 情報: d.情報, 種類: d.種類, パス: d.パス, 値: Object.entries(c).map(([k, v]) => `${k}=${v}`).join('、') });
     for (const name of holes(d.パス)) for (const v of noFile.get(name) ?? []) lost({ [name]: v });
@@ -333,6 +350,11 @@ function main(argv) {
       if (res.errors) errors.push(...res.errors);
       else places.push(place);
     }
+  }
+  // 業務の名前を見出しに持つ条件の表があるのに、1 つも読まないまま進まないようにする
+  if (phase === CONDITION.phase && !places.some((p) => p.情報 === CONDITION.info)) {
+    const mine = excluded.filter((x) => nfc(pageTitle(x)?.name ?? '') === nfc(business));
+    if (mine.length) errors.push(`条件の表 ${mine.map(show).join('、')} を、定義のパスの形から決められない。パスの形を、業務のページのファイルの名前で表が決まる形にする`);
   }
   if (errors.length) report();
   // テストケースを書くときだけ読む情報の置き場は、確定した置き場に入れるが、読む範囲には入れない。見出しは分けてまとめ、読む範囲が広がらないようにする
