@@ -9,7 +9,7 @@
 //     3. 配布フォルダの規約の md(template を含むパスを除く)と、folders の rules の docs が 1 対 1 で合わない。または、規則を 1 つも取り出せない規約がある
 //     4. 物の表を catalog/schema.sql の表に読み込めない(id の重なり、値を決める表にない値)。または、出どころが「自作」の物が payload にない
 //     5. 物が全工程にもどの工程にもない。観点が空。工程に置いた物が cat を持たない
-//     6. catalog/設計書/06-作り方と確かめ方.md の「--check が止める条件」に当たる(目的と関連と出力と規約の説明の食い違い、関連の輪)
+//     6. catalog/設計書/06-作り方と確かめ方.md の「--check が止める条件」に当たる(目的と関連と出力と規約の説明の食い違い、関連の輪、目的の絵の定義の誤り)
 //   folders にない配布フォルダが payload に増えても、検知しない。
 // 環境変数 SAMPLE_VIEWER_DIR: 見本の表示の部品 sample-viewer.js と sample-viewer.css を読むフォルダ。
 //   ないときは、payload/skill-factory/.claude/skills/generating-skill-guide/assets/(公開の写し)から読む。
@@ -20,6 +20,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
+import { checkScene, sceneBody, FONT, WIDTH, HEIGHT } from "./goal-scene.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const payload = path.join(root, "payload");
@@ -428,6 +429,20 @@ folders.filter((f) => !goalsConf.excludeFolders.includes(f.dir)).forEach((f) => 
   f.skills.filter((s) => !shownSkills.has(s.name)).forEach((s) => errors.push(`スキル ${s.name}(${f.dir})が、目的.json のどの目的にもありません。`));
   f.rules.filter((r) => !shownRules.has(r.name)).forEach((r) => errors.push(`規約 ${r.name}(${f.dir})が、目的.json のどの目的の規約にもありません。`));
 });
+// 目的の絵: catalog/データ/目的の絵.json の場面の定義を、goal-scene.mjs で SVG にする。定義がない目的は、絵を持たない。
+// 絵は <symbol> に 1 回だけ置き、行、詳細、大きく開いた絵の 3 か所が <use> で指す
+const sceneConf = fs.existsSync(path.join(DATA, "目的の絵.json")) ? readData("目的の絵.json").scenes || {} : {};
+Object.keys(sceneConf).filter((n) => !allGoals.some((g) => g.name === n)).forEach((n) => errors.push(`目的の絵.json の「${n}」という目的が、目的.json にありません。`));
+const symbols = [];
+pageDomains.flatMap((d) => d.goals).forEach((g) => {
+  g.pic = "";
+  const def = sceneConf[g.name];
+  if (!def) return;
+  const bad = checkScene(g.name, def);
+  if (bad.length) { errors.push(...bad); return; }
+  g.pic = "sc-" + (symbols.length + 1);
+  symbols.push(`<symbol id="${g.pic}" viewBox="0 0 ${WIDTH} ${HEIGHT}"><g font-family="${FONT}">${sceneBody(g.name, def)}</g></symbol>`);
+});
 const nGoals = pageDomains.reduce((a, d) => a + d.goals.length, 0);
 const embed = (v) => JSON.stringify(v).replace(/</g, "\\u003c");
 
@@ -564,40 +579,35 @@ h2{margin:0;font-size:20px;line-height:1.4}
 .step.prep{border-style:dashed}
 .lg-grp>.lg-st:first-of-type{margin-top:8px}
 .lg-item{background:#E9EDF4;border-radius:18px}
-.lg-item.on{background:#DCE6FA}
-.lg-row{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;width:100%;box-sizing:border-box;padding:24px 28px;color:var(--ink);border-radius:18px;cursor:pointer;user-select:text;-webkit-user-select:text}
-.lg-nm,.lg-ln{cursor:text}
+.lg-row{display:flex;align-items:center;justify-content:space-between;gap:20px;width:100%;box-sizing:border-box;padding:24px 28px;font:inherit;text-align:left;color:var(--ink);background:none;border:0;border-radius:18px;cursor:pointer;user-select:text;-webkit-user-select:text}
 .rp-i,.rp-i *,button[data-out],button[data-out] *,.pvi,.pvi *{user-select:text;-webkit-user-select:text}
-.lg-item:not(.on) .lg-row:hover{background:#DFE5EF}
-.lg-tx{display:flex;flex-direction:column;gap:8px;min-width:0}
+.lg-row:hover{background:#DFE5EF}
+.lg-tx{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0}
 .lg-nm{font-size:18px;font-weight:700;line-height:1.6;overflow-wrap:anywhere}
 .lg-ln{font-size:15px;line-height:1.95;color:var(--sub)}
-.lg-item.on .lg-ln{color:var(--mid)}
-.lg-end{flex:none;display:flex;align-items:center;gap:12px;margin-top:2px;padding:0;font:inherit;color:inherit;background:none;border:0;cursor:pointer}
-.lg-end .mk,.lg-sn .mk{font-size:12px;border-color:currentColor}
+.lg-tags{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.lg-tags .mk{font-size:12px;border-color:currentColor}
 .lg-n{padding:4px 12px;font-size:13px;line-height:1.5;color:var(--mid);white-space:nowrap;background:#D3DAE6;border-radius:999px}
-.lg-item.on .lg-n{background:#FFFFFF}
-.lg-cv{flex:none;color:var(--sub);transition:transform .15s}
-.lg-item.on .lg-cv{transform:rotate(180deg);color:#1B2A41}
-@media (prefers-reduced-motion:reduce){.lg-cv{transition:none}}
+.lg-th{flex:none;width:280px;height:160px;overflow:hidden;background:#FFFFFF;border:1px solid var(--line);border-radius:10px}
+.lg-th svg,.gp-big svg{display:block;width:100%;height:100%}
 .lg-row mark{background:#FDE68A;color:inherit;border-radius:2px}
-.lg-det{display:flex;flex-direction:column;gap:24px;padding:0 28px 28px}
-.lg-det h3{margin:0;font-size:14px;line-height:1.5;color:var(--ac)}
-.lg-sec{display:flex;flex-direction:column;gap:14px}
-.lg-steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
-.lg-step{display:flex;gap:14px;align-items:flex-start;padding:18px;background:#FFFFFF;border-radius:14px}
-.lg-no{flex:none;width:30px;height:30px;border-radius:15px;background:#1B2A41;color:#FFFFFF;font-size:14px;font-weight:700;line-height:30px;text-align:center}
-.lg-no.h{background:#FFFFFF;color:var(--ink);border:1px dashed var(--sub);line-height:28px}
-.lg-sn{min-width:0;font-size:15px;font-weight:700;line-height:1.6;overflow-wrap:anywhere}
-.lg-sn small{display:block;margin-top:4px;font-family:"JetBrains Mono",monospace;font-size:12px;font-weight:400;line-height:1.6;color:var(--sub)}
-.lg-sn small.t{font-family:inherit}
-.lg-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 20px}
-.lg-rules{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 14px;min-width:0}
-.lg-rl{display:flex;gap:8px;align-items:center;font-size:15px;font-weight:700;line-height:1.8}
-.lg-none{font-size:15px;line-height:1.8;color:var(--mid)}
-.lg-open{flex:none;height:50px;padding:0 28px;font:inherit;font-size:15px;font-weight:700;color:#FFFFFF;background:var(--ac);border:0;border-radius:14px;cursor:pointer}
+.gp-head{display:flex;flex-direction:column;gap:16px;padding:16px 32px 0}
+.gp-top{display:grid;grid-template-columns:280px minmax(0,1fr);gap:24px;align-items:start}
+.gp-top.nopic{grid-template-columns:minmax(0,1fr)}
+.gp-big{position:relative;display:block;width:280px;height:160px;padding:0;overflow:hidden;background:#FFFFFF;border:1px solid var(--line);border-radius:10px;cursor:zoom-in}
+.gp-badge{position:absolute;bottom:6px;right:6px;padding:2px 10px;font-size:12px;font-weight:700;line-height:1.6;color:#FFFFFF;background:#1B2A41;border-radius:999px}
+.gp-rel{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,3fr);gap:24px;align-items:start;min-width:0}
+.gp-rel h3{margin:0 0 6px;font-size:14px;color:var(--ac)}
+.gp-rel ul{margin:0;padding:0;list-style:none;font-size:15px;line-height:1.9;overflow-wrap:anywhere}
+.gp-ov{position:fixed;inset:0;z-index:70;display:flex;overflow:auto;padding:16px}
+.gp-ov[hidden]{display:none}
+.gp-ov .scrim{position:fixed}
+.gp-box{position:relative;display:flex;flex-direction:column;align-items:flex-end;gap:8px;width:min(1120px,100%);margin:auto}
+.gp-box svg{display:block;width:100%;height:auto;aspect-ratio:1120/640;background:#FFFFFF}
+@media (max-width:860px){.gp-rel{grid-template-columns:minmax(0,1fr);gap:16px}}
+@media (max-width:640px){.gp-top{grid-template-columns:minmax(0,1fr)}.gp-big{max-width:100%;height:auto;aspect-ratio:7/4}}
 @media (max-width:1100px){.wrap.gm{grid-template-columns:220px minmax(0,1fr)}.wrap.gm .main{padding:32px 28px 56px}}
-@media (max-width:860px){.wrap.gm{display:block}.wrap.gm .side{position:static;height:auto;padding:14px 16px}.wrap.gm .side h1{margin:0 0 12px;padding:0}.wrap.gm .main{padding:20px 16px 40px;gap:20px}.wrap.gm header{grid-template-columns:minmax(0,1fr)}.wrap.gm .sw{flex:1}.lg-ri,.lg-rg{display:none}.lg-sel{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700}.lg-sel select{flex:1;min-width:0;height:44px;padding:0 10px;font:inherit;font-size:15px;font-weight:700;color:var(--ink);background:#FFFFFF;border:0;border-radius:10px}.lg-main{gap:28px}.lg-row{padding:18px 16px;gap:12px}.lg-det{padding:0 16px 18px}.lg-nm{font-size:16px}.lg-ln{font-size:14px}.lg-steps{grid-template-columns:minmax(0,1fr)}.lg-row{display:grid;grid-template-columns:minmax(0,1fr) auto}.lg-tx{display:contents}.lg-nm{grid-area:1/1}.lg-end{grid-area:1/2}.lg-ln{grid-area:2/1/3/3}}
+@media (max-width:860px){.wrap.gm{display:block}.wrap.gm .side{position:static;height:auto;padding:14px 16px}.wrap.gm .side h1{margin:0 0 12px;padding:0}.wrap.gm .main{padding:20px 16px 40px;gap:20px}.wrap.gm header{grid-template-columns:minmax(0,1fr)}.wrap.gm .sw{flex:1}.lg-ri,.lg-rg{display:none}.lg-sel{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700}.lg-sel select{flex:1;min-width:0;height:44px;padding:0 10px;font:inherit;font-size:15px;font-weight:700;color:var(--ink);background:#FFFFFF;border:0;border-radius:10px}.lg-main{gap:28px}.lg-row{flex-direction:column;align-items:flex-start;padding:18px 16px;gap:12px}.lg-nm{font-size:16px}.lg-ln{font-size:14px}.lg-th{width:100%;max-width:280px;height:auto;aspect-ratio:7/4}}
 :focus-visible{outline:3px solid var(--ac);outline-offset:2px}
 html:not(.kb) :focus-visible{outline:none !important}
 .ov{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:24px}
@@ -770,13 +780,14 @@ html[data-export] .ov{position:static;display:block;padding:0}html[data-export] 
 .pvi[aria-pressed="true"]{background:#DCE6FA}
 @media (max-width:860px){.pvs{border-bottom:0}}
 @media (max-width:860px){.fgrid,.two{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:560px){.dh{padding:20px 16px 16px}.made{padding:16px 16px 0}.two{padding:16px}.ocs{padding-left:0}.rules{padding:8px 16px 20px}.ov{padding:12px}}
+@media (max-width:560px){.dh{padding:20px 16px 16px}.made{padding:16px 16px 0}.gp-head{padding:12px 16px 0}.two{padding:16px}.ocs{padding-left:0}.rules{padding:8px 16px 20px}.ov{padding:12px}}
 </style>
 <style>
 ${VIEWER_CSS}
 </style>
 </head>
 <body>
+<svg xmlns="http://www.w3.org/2000/svg" id="scenes" width="0" height="0" style="position:absolute" aria-hidden="true">${symbols.join("\n")}</svg>
 <div class="wrap">
 <aside class="side">
 <h1>スキルと規約の一覧</h1>
@@ -784,7 +795,7 @@ ${VIEWER_CSS}
 </aside>
 <div class="main">
 <header>
-<p class="lead">やりたいことか、Web 開発の工程から、使うスキルと守る規約を探せます。目的の行かスキルを選ぶと、スキルを使う順と、受け渡すものと、出力と、守る規約が開きます。</p>
+<p class="lead">やりたいことか、Web 開発の工程から、使うスキルと守る規約を探せます。目的の行か、工程の物を押すと、絵と、関連するスキルと規約と、流れと、出力と置き場所が開きます。</p>
 <div class="entry"><button type="button" class="sw" id="sw-goal" aria-pressed="true">目的から探す</button><button type="button" class="sw" id="sw-phase" aria-pressed="false">工程から探す</button></div>
 <div class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg><label for="q">探す</label><input id="q" type="search" autocomplete="off" placeholder="目的、スキル、規約の名前(例: E2E、checking-ui)"></div>
 <p id="status" role="status" hidden></p>
@@ -811,6 +822,10 @@ ${vmap}
 <button type="button" class="x" id="close" aria-label="閉じる"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3 L15 15 M15 3 L3 15" stroke="#1F2937" stroke-width="2" stroke-linecap="round" fill="none"></path></svg></button></div>
 <div class="db" id="d-body"></div>
 </div>
+</div>
+<div class="gp-ov" id="big" hidden>
+<button type="button" class="scrim" id="big-scrim" aria-label="閉じる" tabindex="-1"></button>
+<div class="gp-box" role="dialog" aria-modal="true" aria-label="目的の絵"><button type="button" class="ag" id="big-close">閉じる</button><div id="big-body" style="width:100%"></div></div>
 </div>
 <script type="application/json" id="data">${embed(pageDomains)}</script>
 <script type="application/json" id="work">${embed(work)}</script>
@@ -954,7 +969,7 @@ function openSolo(id) {
   body.scrollTop = 0;
   document.getElementById("close").focus();
 }
-var sel = null, selT = null, listRows = [];
+var selT = null;
 // フォーカスの枠は、キーボードで操作しているときだけ出す。マウスで押したあとは、描き直しやモーダルの開閉でフォーカスが移っても、枠を出さない
 document.addEventListener("keydown", function (e) { if (e.key === "Tab" || e.key === "Enter" || e.key === " " || e.key.indexOf("Arrow") === 0) document.documentElement.classList.add("kb"); }, true);
 document.addEventListener("pointerdown", function () { document.documentElement.classList.remove("kb"); }, true);
@@ -976,63 +991,38 @@ function markText(parent, text, q) {
   }
   parent.appendChild(document.createTextNode(text.slice(at)));
 }
-var CHEV = '<svg class="lg-cv" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
-// 開いた目的の行の中身(使う順、守る規約、モーダルを開くボタン)
-function goalDetail(di, gi) {
-  var g = D[di].goals[gi], p = el("div", "lg-det"), n = 0;
-  var sec = el("div", "lg-sec"), steps = el("div", "lg-steps"); sec.appendChild(el("h3", null, "使う順"));
-  g.steps.forEach(function (st) {
-    var row = el("div", "lg-step" + (st.prep ? " prep" : "")), nm = el("span", "lg-sn");
-    if (st.human) {
-      row.appendChild(el("span", "lg-no h", "人")); nm.textContent = st.human;
-      nm.appendChild(el("small", "t", "使う人の作業" + (st.only ? "・" + st.only : "")));
-    } else {
-      row.appendChild(el("span", "lg-no", String(++n))); nm.textContent = st.ja;
-      if (ITEM[st.s] && ITEM[st.s].mark) { nm.appendChild(document.createTextNode(" ")); nm.appendChild(markOf(ITEM[st.s])); }
-      if (ITEM[st.s] && ITEM[st.s].licOk) { nm.appendChild(document.createTextNode(" ")); nm.appendChild(okOf(ITEM[st.s])); }
-      nm.appendChild(el("small", null, st.s + (st.only ? "・" + st.only : "")));
-    }
-    if (st.prep) { var pt = el("span", "prep-t", "共通準備"); pt.title = "この目的の主な作業ではない。先に済ませる準備"; nm.appendChild(document.createTextNode(" ")); nm.appendChild(pt); }
-    row.appendChild(nm);
-    if (!st.human && ITEM[st.s] && ITEM[st.s].url) { var sl = srcLinkOf(ITEM[st.s]); sl.className = "guide lg-sl"; row.appendChild(sl); }
-    steps.appendChild(row);
-  });
-  sec.appendChild(g.steps.length ? steps : el("div", "lg-none", "スキルなし(規約だけの目的)"));
-  p.appendChild(sec);
-  var foot = el("div", "lg-foot"), rs = el("div", "lg-rules"); rs.appendChild(el("h3", null, "守る規約"));
-  g.rules.forEach(function (r) { var rl = el("div", "lg-rl"); rl.appendChild(el("span", "kt kind-rule", "規約")); rl.appendChild(document.createTextNode(r.ja)); rs.appendChild(rl); });
-  if (!g.rules.length) rs.appendChild(el("div", "lg-none", "なし"));
-  foot.appendChild(rs);
-  var ob = el("button", "lg-open", "出力と置き場所を開く"); ob.type = "button";
-  ob.addEventListener("click", function () { lastCard = ob; open(di, gi); });
-  foot.appendChild(ob); p.appendChild(foot);
-  return p;
+// 目的の絵。定義は <symbol> に 1 つだけあり、ここでは指すだけ
+function picEl(g) {
+  var ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg"), use = document.createElementNS(ns, "use");
+  svg.setAttribute("viewBox", "0 0 1120 640"); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", g.name + "の絵");
+  use.setAttribute("href", "#" + g.pic); svg.appendChild(use); return svg;
 }
-// 目的の行を押すと、その行を開く。開いている行を押すと、閉じる。開く行は 1 つ
-function selectGoal(di, gi) {
-  var same = !!sel && sel[0] === di && sel[1] === gi, top0 = 0;
-  listRows.forEach(function (r) { if (r.di === di && r.gi === gi) top0 = r.row.getBoundingClientRect().top; });
-  sel = same ? null : [di, gi];
-  renderGoals();
-  // 上の行が閉じても、押した行が画面の同じ高さに残るように、ページを送る。描き直したあとも、押したボタンにフォーカスを戻す(枠は、キーボードで操作したときだけ出る)
-  listRows.forEach(function (r) { if (r.di === di && r.gi === gi) { r.b.focus({ preventScroll: true }); window.scrollBy(0, r.row.getBoundingClientRect().top - top0); } });
+var bigBack = null;
+function openBig(g, from) {
+  bigBack = from;
+  var body = document.getElementById("big-body"); body.textContent = ""; body.appendChild(picEl(g));
+  document.querySelector(".dlg").inert = true;
+  document.getElementById("big").hidden = false;
+  document.getElementById("big-close").focus();
+}
+function closeBig() {
+  var big = document.getElementById("big");
+  if (big.hidden) return false;
+  big.hidden = true; document.getElementById("big-body").textContent = ""; document.querySelector(".dlg").inert = false;
+  if (bigBack) bigBack.focus();
+  return true;
 }
 // 左の紺の列(対象)と、右の 1 列(対象ごとの目的の行)。D の 1 件は 1 つの対象で、目的を 1 件も持たない対象は D に入らない
 function renderGoals(focusT) {
-  var raw = document.getElementById("q").value.trim(), q = raw.toLowerCase(), total = 0, all = 0, shownN = 0, selShown = false;
+  var raw = document.getElementById("q").value.trim(), q = raw.toLowerCase(), total = 0, all = 0, shownN = 0;
   var root = document.getElementById("domains"), rail = document.getElementById("rail");
-  root.textContent = ""; rail.textContent = ""; listRows = [];
+  root.textContent = ""; rail.textContent = "";
   document.getElementById("status").hidden = true;
   if (selT !== null && !D[selT]) selT = null;
   var hits = D.map(function (d) {
     var r = []; d.goals.forEach(function (g, gi) { all++; if (goalHit(g, q)) r.push(gi); });
     total += r.length; return r;
   });
-  D.forEach(function (d, di) {
-    if ((selT !== null && selT !== di) || !hits[di].length) return;
-    if (sel && sel[0] === di && hits[di].indexOf(sel[1]) >= 0) selShown = true;
-  });
-  if (!selShown) sel = null;
   function railItem(label, n, di) {
     var b = el("button", "lg-ri" + (di === selT ? " on" : "") + (q && !n ? " zero" : ""));
     b.type = "button"; b.appendChild(document.createTextNode(label)); b.appendChild(el("span", null, String(n)));
@@ -1068,22 +1058,21 @@ function renderGoals(focusT) {
     var grp = el("section", "lg-grp"), ch = el("h2", "lg-ch"); ch.appendChild(document.createTextNode(d.name)); ch.appendChild(el("span", null, d.line)); grp.appendChild(ch);
     var lastStage = null;
     rows.forEach(function (gi) {
-      var g = d.goals[gi], on = !!sel && sel[0] === di && sel[1] === gi, item = el("div", "lg-item" + (on ? " on" : ""));
+      var g = d.goals[gi], item = el("div", "lg-item");
       if (g.stage && g.stage !== lastStage) { lastStage = g.stage; var sh = el("h3", "lg-st", g.stage); if (g.stageLine) sh.appendChild(el("span", null, g.stageLine)); grp.appendChild(sh); }
-      var row = el("div", "lg-row"), b = el("button", "lg-end"), tx = el("span", "lg-tx"), nm = el("span", "lg-nm"), s = g.steps.filter(function (x) { return !x.human; }).length;
+      var b = el("button", "lg-row"), tx = el("span", "lg-tx"), nm = el("span", "lg-nm"), tags = el("span", "lg-tags"), s = g.steps.filter(function (x) { return !x.human; }).length;
       var cnt = [s ? "スキル " + s : "", g.rules.length ? "規約 " + g.rules.length : ""].filter(Boolean).join("・");
       // 流れに、出どころが公式の物(公式のプラグイン)を持つ目的には、公式の印を付ける
       var mks = []; g.steps.forEach(function (x) { var it = !x.human && ITEM[x.s]; if (it && it.mark && !mks.some(function (m) { return m.mark === it.mark; })) mks.push(it); });
-      b.type = "button"; b.setAttribute("aria-expanded", String(on)); b.setAttribute("aria-label", g.name + mks.map(function (m) { return "、" + m.mark; }).join("") + "、" + cnt);
-      markText(nm, g.name, q); tx.appendChild(nm); tx.appendChild(el("span", "lg-ln", g.line)); row.appendChild(tx);
-      mks.forEach(function (m) { b.appendChild(markOf(m)); });
-      b.appendChild(el("span", "lg-n", cnt));
-      b.insertAdjacentHTML("beforeend", CHEV); row.appendChild(b);
-      // 名前と一言は、選んでコピーできる文字にする。文字を選び終えたときの押下では、開閉しない
-      row.addEventListener("click", function (e) { var sl = window.getSelection(); if (!e.target.closest("button") && sl && !sl.isCollapsed && row.contains(sl.anchorNode)) return; selectGoal(di, gi); });
-      listRows.push({ b: b, row: row, di: di, gi: gi }); item.appendChild(row);
-      if (on) item.appendChild(goalDetail(di, gi));
-      grp.appendChild(item);
+      b.type = "button"; b.setAttribute("aria-haspopup", "dialog");
+      markText(nm, g.name, q); tx.appendChild(nm); tx.appendChild(el("span", "lg-ln", g.line));
+      mks.forEach(function (m) { tags.appendChild(markOf(m)); });
+      if (cnt) tags.appendChild(el("span", "lg-n", cnt));
+      tx.appendChild(tags); b.appendChild(tx);
+      if (g.pic) { var th = el("span", "lg-th"); th.appendChild(picEl(g)); b.appendChild(th); }
+      // 名前と一言は、選んでコピーできる文字にする。文字を選び終えたときの押下では、開かない
+      (function (row) { row.addEventListener("click", function (e) { var sl = window.getSelection(); if (e.detail && sl && !sl.isCollapsed && row.contains(sl.anchorNode)) return; lastCard = row; open(di, gi); }); })(b);
+      item.appendChild(b); grp.appendChild(item);
     });
     root.appendChild(grp);
   });
@@ -1349,6 +1338,23 @@ function placeColumn(g, finals) {
   col.appendChild(el("p", "foot", "右の数字は、出す手順の番号。「人」は使う人の作業。"));
   return col;
 }
+// 詳細の画面の上の部分: 小さい絵と、関連するスキルと規約
+function topSection(g) {
+  var box = el("div", "gp-head"), top = el("div", "gp-top" + (g.pic ? "" : " nopic")), rel = el("div", "gp-rel");
+  if (g.pic) {
+    var big = el("button", "gp-big"); big.type = "button"; big.setAttribute("aria-label", g.name + "の絵を大きく開く");
+    big.appendChild(picEl(g)); big.appendChild(el("span", "gp-badge", "押すと大きくなる"));
+    big.addEventListener("click", function () { openBig(g, big); });
+    top.appendChild(big);
+  }
+  [["関連するスキル", g.steps.filter(function (s) { return !s.human; }).map(function (s) { return s.ja; })], ["関連する規約", g.rules.map(function (r) { return r.ja; })]].forEach(function (p) {
+    var sec = el("div"), ul = el("ul"); sec.appendChild(el("h3", null, p[0]));
+    (p[1].length ? p[1] : ["なし"]).forEach(function (n) { ul.appendChild(el("li", null, n)); });
+    sec.appendChild(ul); rel.appendChild(sec);
+  });
+  top.appendChild(rel); box.appendChild(top);
+  return box;
+}
 function open(di, gi, item) {
   var g = D[di].goals[gi], body = document.getElementById("d-body");
   closePreview();
@@ -1358,6 +1364,7 @@ function open(di, gi, item) {
   document.getElementById("d-line").textContent = g.line;
   document.getElementById("d-count").textContent = counts(g, true);
   body.textContent = "";
+  var top = topSection(g); body.appendChild(top);
   if (g.steps.length) {
     var finals = g.finals.map(function (x) { return x[1]; }), two = el("div", "two");
     body.appendChild(madeSection(g));
@@ -1400,6 +1407,8 @@ function saveGoal() {
   page.querySelectorAll('link[href*="fonts.g"]').forEach(function (e) { e.remove(); });
   ["#domains", "#rail", "#phase-body", "#d-body", "#d-multi"].forEach(function (q) { find(q).textContent = ""; });
   if (find("#pv")) find("#pv").remove();
+  find("#big").setAttribute("hidden", ""); find("#big-body").textContent = ""; find(".dlg").removeAttribute("inert");
+  page.querySelectorAll("#scenes symbol").forEach(function (e) { if (e.id !== g.pic) e.remove(); });
   find("#data").textContent = json([{ name: "", goals: [g] }]);
   // 工程から探すの物は、この目的のスキルの分だけを残す
   var work = JSON.parse(JSON.stringify(W)), mine = names(g).map(function (p) { return p[1]; });
@@ -1412,7 +1421,7 @@ function saveGoal() {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
 }
-function shut() { if (EXPORTED) return; closePreview(); document.getElementById("ov").hidden = true; if (lastCard && document.contains(lastCard)) lastCard.focus(); }
+function shut() { if (EXPORTED) return; closeBig(); closePreview(); document.getElementById("ov").hidden = true; if (lastCard && document.contains(lastCard)) lastCard.focus(); }
 document.getElementById("q").addEventListener("input", render);
 document.getElementById("sw-goal").addEventListener("click", function () { mode = "goal"; render(); });
 document.getElementById("sw-phase").addEventListener("click", function () { mode = "phase"; render(); });
@@ -1420,7 +1429,9 @@ document.querySelectorAll("[data-ph]").forEach(function (b) { b.addEventListener
 document.getElementById("close").addEventListener("click", shut);
 document.getElementById("save").addEventListener("click", saveGoal);
 document.getElementById("scrim").addEventListener("click", shut);
-document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !document.getElementById("ov").hidden && !closePreview()) shut(); });
+document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !document.getElementById("ov").hidden && !closeBig() && !closePreview()) shut(); });
+document.getElementById("big-close").addEventListener("click", closeBig);
+document.getElementById("big-scrim").addEventListener("click", closeBig);
 render();
 if (EXPORTED) open(0, 0);
 </script>

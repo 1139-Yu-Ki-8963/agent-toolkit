@@ -244,3 +244,23 @@ test("サブカテゴリー stage を持たない目的と、stages にないサ
   assert.match(r.out, /が、サブカテゴリー stage を持っていません/);
   assert.match(r.out, /サブカテゴリー「ない段階」が、stages にありません/);
 });
+
+// ---- 目的の絵 ----
+test("目的.json にない名前の絵と、区画からはみ出す絵を止める", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "catalog-data-"));
+  for (const f of fs.readdirSync(dataDir)) fs.copyFileSync(path.join(dataDir, f), path.join(dir, f));
+  const item = { t: "paper", z: 1, x: 200, y: 80, w: 100, h: 120 };
+  fs.writeFileSync(path.join(dir, "目的の絵.json"), JSON.stringify({ scenes: { "ない目的": { items: [item] }, "コミットと PR を作る": { items: [item] } } }));
+  const r = spawnSync(process.execPath, [script, "--check"], { env: { ...process.env, CATALOG_DATA_DIR: dir }, encoding: "utf8" });
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /「ない目的」という目的が、目的.json にありません/);
+  assert.match(r.stderr, /区画からはみ出しています/);
+});
+
+test("絵は <symbol> に 1 回だけ置き、「使う順」の欄と「出力と置き場所を開く」のボタンがない", () => {
+  const ids = [...listHtml.matchAll(/<symbol id="(sc-\d+)"/g)].map((m) => m[1]);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.equal(listHtml.includes("使う順\")"), false);
+  assert.equal(listHtml.includes("出力と置き場所を開く"), false);
+});
