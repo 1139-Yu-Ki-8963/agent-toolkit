@@ -15,7 +15,10 @@ const die = (code, reason, next) => { process.stderr.write(`理由: ${reason}\n�
 const [dir, work] = process.argv.slice(2);
 if (process.argv.length !== 4 || !dir || !work) die(2, '引数が、node split-bundles.mjs <一時フォルダのパス> <作業フォルダ> の形でない', '引数をこの形にそろえて、もう一度実行する');
 let places;
-try { places = JSON.parse(fs.readFileSync(path.join(dir, '置き場.json'), 'utf8'))['確定した置き場']; } catch (e) { die(1, `置き場.json を読めない(${e.code || e.message})`, '読む範囲を確定する step を実行してから、もう一度実行する'); }
+try {
+  const got = JSON.parse(fs.readFileSync(path.join(dir, '置き場.json'), 'utf8'));
+  places = got['確定した置き場'].filter((p) => !got['テストケースで読む情報']?.includes(p['情報']));
+} catch (e) { die(1, `置き場.json を読めない(${e.code || e.message})`, '読む範囲を確定する step を実行してから、もう一度実行する'); }
 const { headings, errors } = placesToHeadings(places, work);
 if (errors.length) die(1, errors.join(' / '), '読む範囲を確定する step をもう一度実行してから、もう一度実行する');
 const targets = headings.filter((h) => h.種類 === '業務の資料').map((h) => {

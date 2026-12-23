@@ -98,6 +98,8 @@ function main(args) {
   const table = JSON.parse(fs.readFileSync(tablePath, 'utf8'));
   let places;
   try { places = JSON.parse(fs.readFileSync(path.join(tmp, '置き場.json'), 'utf8')); } catch (e) { die(2, `置き場.json を読めない(${e.message})`, '読む範囲を確定する step を実行してから、もう一度実行する'); }
+  // テストケースで読む情報の置き場は読んでいないので、流れの出典にできない
+  places.確定した置き場 = places.確定した置き場.filter((p) => !places.テストケースで読む情報?.includes(p.情報));
   const errors = [];
   const flows = table.流れ;
   const numbers = new Set();

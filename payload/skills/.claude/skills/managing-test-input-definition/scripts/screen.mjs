@@ -139,6 +139,7 @@ ${phases}
 <p class="sub">チャットに入力する文の例</p>
 <ul id="samples"></ul>
 <h2>資料のフォルダ</h2>
+<p class="sub">相対パスは、入力の定義のファイルがあるフォルダから数える。絶対パスは、そのまま使う。</p>
 <div id="folders"></div>
 <h2>パスの中の値</h2>
 <ul id="values"></ul>

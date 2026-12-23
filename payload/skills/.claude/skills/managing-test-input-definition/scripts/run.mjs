@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 目的: 入力の定義を、確かめる、新しく作る、直す、画面を作り直す。定義を書き換えるのは、このスクリプトだけとする。
-// 引数: <確かめる|新しく作る|直す|画面を作り直す> <入力の定義のパス>。「直す」は、直しの JSON の配列を標準入力で受ける
+// 引数: <確かめる|新しく作る|直す|画面を作り直す> <この定義のファイル>。「直す」は、直しの JSON の配列を標準入力で受ける
 // 読むもの: 入力の定義、assets/言葉の一覧.json、assets/表示の名前.json、assets/skill-output.css、assets/skill-output-theme.js、隣のシナリオのスキルの references(あるときだけ)、作業フォルダのファイルの名前(定義がファイル名だけのとき)、資料のフォルダの下のファイルの有無(中身は読まない。相対パスは作業フォルダから数える)
 // 書くもの: 新しく作る、直すは、定義と、定義と同じフォルダの「入力の定義の確認.html」。画面を作り直すは、HTML だけ。確かめるは、何も書かない。書く途中だけ「<ファイル>.tmp-<pid>」を作り、終わる前に名前を付け替えるか消す
 // 終了コード: 0 は通った。1 は外れ(何も書かない)。2 は中止(引数の誤り、定義か直しが読めない、書けない)。3 は同じ名前の定義が 2 件以上ある(標準出力に「候補: <パス>」を 1 行ずつ出し、何も書かない)
@@ -76,7 +76,7 @@ export function run(action, defPath, stdin, cwd = process.cwd()) {
   } else {
     // 先頭の BOM は JSON.parse が受け付けないので、除いて読む
     try { def = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); }
-    catch (e) { throw new Stop(e.code === 'ENOENT' ? `定義が無い: ${found}` : `定義を JSON として読めない: ${e.message}`, '定義のパスと中身を確かめて、もう一度依頼する'); }
+    catch (e) { throw new Stop(e.code === 'ENOENT' ? `定義が無い: ${found}` : `定義を JSON として読めない: ${e.message}`, 'この定義のファイルと中身を確かめて、もう一度依頼する'); }
   }
   const errors = [];
   if (action === '直す') {
@@ -87,7 +87,7 @@ export function run(action, defPath, stdin, cwd = process.cwd()) {
     def = applied.def;
     errors.push(...applied.errors);
   }
-  const checked = validate(def, voc, cwd);
+  const checked = validate(def, voc, path.dirname(file));
   checked.notes.push(...staleNote(voc));
   errors.push(...checked.errors);
   if (errors.length) { const r = fail(errors); r.lines.push(...checked.notes); return r; }
@@ -108,7 +108,7 @@ export function run(action, defPath, stdin, cwd = process.cwd()) {
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [action, defPath, ...rest] = process.argv.slice(2);
   if (!ACTIONS.includes(action) || !defPath || rest.length) {
-    console.error(`理由: 引数が、node run.mjs <${ACTIONS.join('|')}> <定義のパス> の形でない\nユーザーが次にすること: することと定義のパスを添えて、もう一度依頼する`);
+    console.error(`理由: 引数が、node run.mjs <${ACTIONS.join('|')}> <この定義のファイル> の形でない\nユーザーが次にすること: することとこの定義のファイルを添えて、もう一度依頼する`);
     process.exit(2);
   }
   try {
@@ -119,7 +119,7 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
     process.exitCode = result.code;
   } catch (e) {
     const reason = e instanceof Stop ? e.message : `実行できない(${e.message})`;
-    console.error(`理由: ${reason}\nユーザーが次にすること: ${e.next ?? '定義のパスとフォルダの権限を確かめて、もう一度依頼する'}`);
+    console.error(`理由: ${reason}\nユーザーが次にすること: ${e.next ?? 'この定義のファイルとフォルダの権限を確かめて、もう一度依頼する'}`);
     process.exit(2);
   }
 }

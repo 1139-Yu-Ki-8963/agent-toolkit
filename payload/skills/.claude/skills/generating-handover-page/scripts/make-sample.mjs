@@ -2,7 +2,7 @@
 // 目的: 架空の一式(サンプル商店の返品の受付)を見本のフォルダに書き、説明の HTML を作って見本として置く
 // 引数: "<見本のフォルダ>"
 // 読むもの: assets/ のひな形と見た目の部品、references/一式の設定.schema.json、.tools/node_modules の Ajv、<見本のフォルダ> に書いた一式の設定と一式のファイルの有無
-// 書くもの: <見本のフォルダ>/ の下の、一式の設定.json、見本/、補足資料/、はじめにお読みください.html
+// 書くもの: <見本のフォルダ>/ の下の、一式の設定.json、見本/、補足資料/、これだけお読みください.html
 // 終了コード: 0 は書いた。1 は書けないか、Ajv がないか、見本の設定に外れがある。2 は引数の誤り
 import fs from 'node:fs';
 import path from 'node:path';
@@ -65,7 +65,7 @@ try {
   write('一式の設定.json', JSON.stringify(CONFIG, null, 2) + '\n');
   const { config, problems } = validate(path.join(out, '一式の設定.json'), out);
   if (problems.length) throw new Error(problems.join(' / '));
-  write('はじめにお読みください.html', render(config));
+  write('これだけお読みください.html', render(config));
 } catch (e) {
   console.error(`見本を書けない(${e.message})。`);
   console.error('ユーザーが次にすること: 見本を書くフォルダに書けるかと、前提ツール(Ajv)が入っているかを確かめてから、もう一度実行する。');

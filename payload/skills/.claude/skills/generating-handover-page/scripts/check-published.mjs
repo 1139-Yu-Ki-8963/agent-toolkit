@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // 目的: 一式のフォルダに置いた説明の HTML が、確かめに合格した HTML と同じ中身かを確かめる
 // 引数: "<確かめた HTML のパス>" "<一式のフォルダのパス>"
-// 読むもの: 確かめた HTML、<一式のフォルダ>/はじめにお読みください.html
+// 読むもの: 確かめた HTML、<一式のフォルダ>/これだけお読みください.html
 // 書くもの: なし
 // 終了コード: 0 は同じ中身。1 は置いたファイルがないか中身が違うか読めない。2 は引数の誤り
 import fs from 'node:fs';
 import path from 'node:path';
 
-const PAGE_NAME = 'はじめにお読みください.html';
+const PAGE_NAME = 'これだけお読みください.html';
 
 const stop = (code, reason, next) => {
   console.error(`理由: ${reason}`);

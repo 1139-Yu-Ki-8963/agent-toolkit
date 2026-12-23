@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { writeIdCaseSet, writeMatch } from './case-fixture.mjs';
+import { writeCaseSet, writeIdCaseSet, writeMatch } from './case-fixture.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'check-test-file-plan.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-test-file-plan-'));
@@ -90,8 +90,37 @@ test('突き合わせの提案の根拠が実行しない行の根拠で始ま�
   const r = run(make(TSUKI(rows)), PLAN());
   assert.equal(r.status, 1);
   assert.match(r.stderr, /突き合わせの提案\(TC-05\): .*「テストケースの手順を、この e2e の道具ではそのまま行えない」で始まる/);
-  assert.match(r.stderr, /突き合わせの提案\(TC-03\): .*「テストケースが値を決めていない」で始まる/);
+  assert.doesNotMatch(r.stderr, /TC-03/);
   assert.doesNotMatch(r.stderr, /突き合わせの提案\(TC-08\)/);
+});
+
+// 例(図書の貸し出しと返却): TC-01 は仮の番号を持たず、TC-02 は利用者が、TC-03 は事前のデータが仮の番号。
+const makePerson = () => {
+  const e2e = path.join(fs.mkdtempSync(path.join(tmp, 'lib-')), 'e2e');
+  const row = (id, who, data) => `| ${id} | 対象 | 観点 | こと | 技法 | だれ: ${who}。画面: 返却の一覧(/returns)。データ: ${data}。 | なし | 値 | 1. 押す。 | 1. 出る。 |  |  |  |  |  |`;
+  writeCaseSet(e2e, [row('TC-01', '司書', '貸し出し中の本が 1 冊ある'), row('TC-02', '利用者(仮-1)', '貸し出し中の本が 1 冊ある'), row('TC-03', '司書', '延滞中の本がある(仮-2)')]);
+  writeMatch(e2e, '結合', {});
+  return e2e;
+};
+const personPlan = (written, skipped) => ({ ...PLAN(), テストのファイル: written.map(file), 実行しない行: skipped });
+
+test('利用者か事前のデータが仮の番号の行が、実行しない行にないときは 1', () => {
+  const r = run(makePerson(), personPlan(['TC-01', 'TC-02', 'TC-03'], []));
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /元のテストケースの JSON の行\(TC-02\): .*仮の番号を持つのに、実行しない行にない/);
+  assert.match(r.stderr, /元のテストケースの JSON の行\(TC-03\): .*仮の番号を持つのに、実行しない行にない/);
+  assert.doesNotMatch(r.stderr, /TC-01/);
+});
+
+test('仮の番号を持つ行を実行しない行に入れ、持たない行のテストのファイルを書く案は 0', () => {
+  const r = run(makePerson(), personPlan(['TC-01'], ['TC-02', 'TC-03']));
+  assert.equal(r.status, 0, r.stderr);
+});
+
+test('値を決めていない提案だけを持つ行は、実行しない行になくても 0', () => {
+  const e2e = make(TSUKI('| TC-03 | 準備: 値(仮-1)。 | x | テストケースが値を決めていない(仮-1) | |\n'));
+  const r = run(e2e, { ...PLAN(), テストのファイル: [file('TC-03'), file('TC-05'), file('TC-08')], 実行しない行: [] });
+  assert.equal(r.status, 0, r.stderr);
 });
 
 test('実行しない行の提案の ID と、3 つの欄と、根拠の頭を見分ける', () => {

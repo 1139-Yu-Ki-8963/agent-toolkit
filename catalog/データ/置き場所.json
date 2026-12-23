@@ -505,7 +505,7 @@
     "generating-handover-page": [
       {
         "names": [
-          "はじめにお読みください.html"
+          "これだけお読みください.html"
         ],
         "type": "聞く",
         "item": "一式のフォルダのパス",

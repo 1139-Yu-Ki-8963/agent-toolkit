@@ -28,13 +28,13 @@ after(() => dirs.forEach((d) => fs.rmSync(d, { recursive: true, force: true })))
 
 function project(change) {
   const dir = temp();
-  fs.mkdirSync(path.join(dir, '資料', '返品'), { recursive: true });
-  fs.writeFileSync(path.join(dir, '資料', '返品', '業務フロー.md'), '# 返品\n');
+  // 資料は、定義のフォルダ(入力/)の下に置く
+  fs.mkdirSync(path.join(dir, '入力', '資料', '返品'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '入力', '資料', '返品', '業務フロー.md'), '# 返品\n');
   const def = createDefinition(voc);
   def[F.folders]['業務の資料'] = '資料';
   def[F.mapping]['結合'][0]['資料'].push({ '種類': '業務の資料', 'パス': '{業務}/業務フロー.md' });
   change?.(def);
-  fs.mkdirSync(path.join(dir, '入力'));
   fs.writeFileSync(path.join(dir, DEF), JSON.stringify(def));
   return dir;
 }
@@ -180,4 +180,18 @@ test('ファイル名だけの指定は、0 件、1 件、2 件以上で決ま�
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test('資料のフォルダの相対パスは、定義のファイルがあるフォルダから数え、条件の表と新しい 2 つの情報を持つ定義が外れ 0 件になる', () => {
+  const dir = temp();
+  fs.mkdirSync(path.join(dir, '入力', '資料'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '入力', '資料', '返品.md'), '# 返品\n');
+  const def = createDefinition(voc);
+  def['チャットで渡す情報'] = def['チャットで渡す情報'].filter((c) => c['必須']);
+  assert.deepEqual(def['チャットで渡す情報'].map((c) => c['情報']), ['業務の名前', '工程', 'この定義のファイル', '出力先のフォルダ']);
+  def[F.folders]['業務の資料'] = '資料';
+  for (const phase of ['結合', '総合']) for (const name of ['画面の項目と操作の名前', '状態の値']) def[F.mapping][phase].find((r) => r['情報'] === name)['資料'].push({ '種類': '業務の資料', 'パス': '返品.md' });
+  fs.writeFileSync(path.join(dir, DEF), JSON.stringify(def));
+  const r = run('確かめる', DEF, '', dir);
+  assert.equal(r.code, 0, text(r));
 });

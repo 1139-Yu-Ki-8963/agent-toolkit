@@ -128,7 +128,7 @@ export function render(c) {
   const main = pages.map(([title, chapters], p) => `<section class="page" id="page-${p + 1}" data-page><h1>${title}</h1>${chapters.map(([name, body], i) => `<section class="chapter" id="c${p + 1}-${i + 1}" data-chapter><h2><span class="num">${i + 1}</span><span>${esc(name)}</span></h2>${body(c)}</section>`).join('\n')}</section>`).join('\n');
   const read = (name) => fs.readFileSync(path.join(ASSETS, name), 'utf8').trimEnd();
   const parts = {
-    TITLE: `はじめにお読みください - ${esc(c.プロジェクトの名前)}`,
+    TITLE: `これだけお読みください - ${esc(c.プロジェクトの名前)}`,
     SKILL_OUTPUT_CSS: read('skill-output.css'),
     THEME_JS: read('skill-output-theme.js'),
     SIDE: side,

@@ -21,7 +21,7 @@ export function makeKit() {
   if (made.status !== 0) throw new Error(made.stderr);
   const configPath = path.join(dir, '一式の設定.json');
   const original = fs.readFileSync(configPath, 'utf8');
-  fs.rmSync(path.join(dir, 'はじめにお読みください.html'));
+  fs.rmSync(path.join(dir, 'これだけお読みください.html'));
   // 設定を書き換えて、そのパスを返す。引数がなければ元の設定
   const config = (change) => {
     const value = JSON.parse(original);

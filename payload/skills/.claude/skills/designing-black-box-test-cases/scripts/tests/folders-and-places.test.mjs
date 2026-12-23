@@ -174,3 +174,15 @@ test('出力先のフォルダの行は、直下のほかのファイルを確�
   const row = readFileSync(new URL('../../SKILL.md', import.meta.url), 'utf8').split('\n').find((l) => l.startsWith('| 出力先のフォルダ | フォルダ |'));
   assert.ok(row.includes('(既にあるファイルと並べて書く)'), row);
 });
+
+test('画面の項目と操作の名前と状態の値の置き場は、テストケースを書くときに読む見出しに出て、使い方が入力の読み方にある', () => {
+  put('docs/言葉.md', '# 画面の項目\n\n- 登録ボタン\n\n# 状態の値\n\n- 承認済み\n');
+  const json = put('out/言葉/シナリオ-結合.json', { 確定した置き場: [
+    { 情報: '画面の項目と操作の名前', 種類: '詳細設計', ファイル: 'docs/言葉.md', 見出し: '画面の項目' },
+    { 情報: '状態の値', 種類: '詳細設計', ファイル: 'docs/言葉.md', 見出し: '状態の値' },
+  ] });
+  const got = JSON.parse(ok(run('places-to-headings.mjs', json, root)));
+  assert.deepEqual(got.map((h) => [h.情報, h.行の範囲]), [[['画面の項目と操作の名前'], '1-4'], [['状態の値'], '5-7']]);
+  const rule = fs.readFileSync(path.join(here, '..', '..', 'references', 'シナリオからのテストケースの作り方.md'), 'utf8');
+  for (const name of ['画面の項目と操作の名前', '状態の値']) assert.ok(rule.includes(name), name);
+});

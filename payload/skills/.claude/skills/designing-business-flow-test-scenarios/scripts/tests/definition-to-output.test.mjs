@@ -57,7 +57,7 @@ function resolve(root, business, phase, dir = fs.mkdtempSync(path.join(root, 'tm
 function produce(root, business, out, flowsOf = flowTable) {
   const asked = JSON.parse(ok(root, 'read-request.mjs', root, `定義は 定義 (案).json、業務は${business}、工程は結合、出力先は ${out}/。`).stdout);
   assert.deepEqual(asked['足りない項目'], []);
-  const { dir, r } = resolve(root, business, '結合', undefined, asked['入力の定義のパス']);
+  const { dir, r } = resolve(root, business, '結合', undefined, asked['この定義のファイル']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
   ok(root, 'split-bundles.mjs', dir, root);
   ok(root, 'assemble-part.mjs', dir, '1');
@@ -455,4 +455,93 @@ test('総合の step 5-1 は、条件の表の形の外れで、直す資料を�
   const r = writeOverall(root);
   assert.equal(r.status, 1, r.stdout);
   assert.ok(r.stderr.includes('資料 資料/業務/受注の条件.md の条件の表を直してから'), r.stderr);
+});
+
+// 定義と資料を「入力/」にまとめた作業フォルダ。資料のフォルダは、定義のフォルダからの相対で書く
+function packedFolder(name, change) {
+  const root = workFolder(name);
+  fs.mkdirSync(path.join(root, '入力'));
+  fs.renameSync(path.join(root, '資料'), path.join(root, '入力', '資料'));
+  const def = structuredClone(example);
+  change?.(def);
+  put(root, '入力/入力の定義.json', def);
+  return { root, def };
+}
+function resolvePacked(root, phase) {
+  const dir = fs.mkdtempSync(path.join(root, 'tmp-'));
+  put(dir, '値の選び.json', [{ 値: '{申請の種類}', 選び: [{ 中身: '通常', 根拠: [{ ファイル: '入力/資料/業務/返品の業務フロー.md', 行: 5 }] }] }]);
+  return { dir, r: run(root, 'read-definition.mjs', dir, root, '入力/入力の定義.json', '返品', phase) };
+}
+const managingSkill = path.join(skill, '..', 'managing-test-input-definition');
+const checkByManaging = async (root, def) => {
+  const { validate } = await import(pathToFileURL(managing).href);
+  return validate(def, read(path.join(managingSkill, 'assets', '言葉の一覧.json')), path.join(root, '入力')).errors;
+};
+
+test('資料のフォルダの相対パスは、入力の定義のファイルがあるフォルダから数え、絶対パスはそのまま使う', async () => {
+  const { root, def } = packedFolder('定義の隣');
+  const { dir, r } = resolvePacked(root, '結合');
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.ok(read(path.join(dir, '置き場.json'))['確定した置き場'].every((p) => p.ファイル.startsWith('入力/資料/')), '確定した置き場は、作業フォルダから数えたパスで書く');
+  assert.deepEqual(await checkByManaging(root, def), []);
+  def['資料のフォルダ'] = { 業務の資料: path.join(root, '入力', '資料', '業務'), 詳細設計: path.join(root, '入力', '資料', '設計') };
+  put(root, '入力/入力の定義.json', def);
+  assert.equal(resolvePacked(root, '結合').r.status, 0);
+});
+
+test('業務の流れのページと同じ最初の見出しを持つ条件の表は、業務のページに数えず、総合の条件の置き場に入る', () => {
+  const { root } = packedFolder('条件の表', (def) => { def['資料との対応']['総合'][1]['資料'] = [{ 種類: '業務の資料', パス: '条件/{業務}.md' }]; });
+  put(root, '入力/資料/業務/条件/返品.md', '# 返品の業務フロー\n\n| 条件 | 取る値 | その値で変わる業務の結果 | 根拠 |\n|---|---|---|---|\n| 返金の方法 | 現金 | 店で返す | 返品の決まり |\n| 返金の方法 | 振込 | 後で振り込む | 返品の決まり |\n');
+  const joined = resolvePacked(root, '結合');
+  assert.equal(joined.r.status, 0, joined.r.stderr);
+  const all = resolvePacked(root, '総合');
+  assert.equal(all.r.status, 0, all.r.stderr);
+  const places = read(path.join(all.dir, '置き場.json'))['確定した置き場'];
+  assert.ok(places.some((p) => p.情報 === '業務の結果を変える条件' && p.ファイル === '入力/資料/業務/条件/返品.md'), JSON.stringify(places));
+  put(root, '入力/資料/業務/古い返品.md', '# 返品\n');
+  const two = resolvePacked(root, '総合');
+  assert.equal(two.r.status, 1);
+  assert.ok(two.r.stderr.includes('2 件'), two.r.stderr);
+});
+
+const FOUR = ['業務の名前', '工程', 'この定義のファイル', '出力先のフォルダ'].map((情報) => ({ 情報, 必須: true }));
+
+test('チャットで渡す情報が 4 つだけの定義は、知らせも外れも出ない', async () => {
+  const { root, def } = packedFolder('四つ', (d) => { d['チャットで渡す情報'] = FOUR; });
+  const { r } = resolvePacked(root, '結合');
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout)['知らせ'].filter((x) => x.includes('知らない')), []);
+  assert.deepEqual(await checkByManaging(root, def), []);
+});
+
+test('画面の項目と操作の名前と状態の値は、確定した置き場とシナリオの JSON に入り、読むファイルと読む範囲には入らない', { skip: AJV_SKIP }, async () => {
+  const names = ['画面の項目と操作の名前', '状態の値'];
+  const root = workFolder('テストケースで読む');
+  put(root, '資料/設計/言葉/項目.md', '# 画面の項目\n\n- 登録ボタン\n');
+  put(root, '資料/設計/言葉/状態.md', '# 状態の値\n\n- 承認済み\n');
+  const def = structuredClone(example);
+  def['資料との対応']['結合'].push({ 情報: names[0], 資料: [{ 種類: '詳細設計', パス: '言葉/項目.md' }] }, { 情報: names[1], 資料: [{ 種類: '詳細設計', パス: '言葉/状態.md' }] });
+  put(root, '定義 (案).json', def);
+  const { validate } = await import(pathToFileURL(managing).href);
+  assert.deepEqual(validate(def, read(path.join(managingSkill, 'assets', '言葉の一覧.json')), root).errors, []);
+  const { json } = produce(root, '受注', '出力');
+  assert.deepEqual(json['確定した置き場'].filter((p) => names.includes(p.情報)).map((p) => p.ファイル), ['資料/設計/言葉/項目.md', '資料/設計/言葉/状態.md']);
+  const scope = JSON.stringify(json['節']['読んだ範囲']['見出しの分け方']) + JSON.stringify(json['節']['読んだ範囲']['ファイル']);
+  assert.ok(!scope.includes('言葉/'), scope);
+  const missing = produce(workFolder('言葉の資料なし'), '受注', '出力').json;
+  for (const name of names) assert.ok(JSON.stringify(missing['節']['足りない箇所']).includes(name), name);
+});
+
+test('入力の定義を管理するスキルが新しく作った定義を、読む部品が知らせも外れもなしで読む', async () => {
+  const { createDefinition } = await import(pathToFileURL(managing).href);
+  const { root, def: written } = packedFolder('新しく作る');
+  const def = createDefinition(read(path.join(managingSkill, 'assets', '言葉の一覧.json')));
+  def['資料のフォルダ'] = written['資料のフォルダ'];
+  for (const [phase, rows] of Object.entries(def['資料との対応'])) rows[0]['資料'].push({ 種類: '業務の資料', パス: '{業務}の業務フロー.md' });
+  put(root, '入力/入力の定義.json', def);
+  for (const phase of ['結合', '総合']) {
+    const { r } = resolvePacked(root, phase);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(JSON.parse(r.stdout)['知らせ'], []);
+  }
 });

@@ -1,19 +1,17 @@
 #!/usr/bin/env node
 // 目的: AI が決めたテストのファイルの案の JSON を、形、元のテストケースの JSON の ID、テストのファイルのパス、実行しない行、実行しない行の提案、部品、決まらない行で確かめる(step 3-1)
 // 引数: "<e2e のフォルダ>" "<案の JSON>"(作業フォルダで実行する。案の JSON の形は、リファレンス references/書くファイルの形.md の「テストのファイルの案の JSON の形」の章が書く)
-// 読むもの: 案の JSON、<e2e のフォルダ>/cases/<工程>/テストケースの場所.json が指す元のテストケースの JSON(欄「ID」だけ)、戻ったときが false のときの <e2e のフォルダ>/cases/<工程>/突き合わせ.json(欄「テストケースの修正の提案」の欄「ID」と「根拠」だけ)、このスクリプトの 1 つ上の assets/e2e-layout.json
+// 読むもの: 案の JSON、<e2e のフォルダ>/cases/<工程>/テストケースの場所.json が指す元のテストケースの JSON(欄「ID」と欄「前提条件」だけ)、戻ったときが false のときの <e2e のフォルダ>/cases/<工程>/突き合わせ.json(欄「テストケースの修正の提案」の欄「ID」と「根拠」だけ)、このスクリプトの 1 つ上の assets/e2e-layout.json
 // 書くもの: なし(外れた箇所ごとに、箇所と直し方の行を標準エラーに出す。合格のときは標準出力に「合格: 」で始まる 1 行を出す。終了コード 1 と 2 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行を出す)
 // 終了コード: 0 は合格。1 は外れた箇所がある(決まらない行があるときを含む)。2 は呼び出しの誤りか、読むファイルを読めない
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { layout, e2ePath } from './e2e-layout.mjs';
 import { writable } from './check-triage-results.mjs';
-import { caseIds, placeFile, matchFile, MATCH_KEYS } from './test-cases.mjs';
+import { caseIds, undecidedPersonIds, placeFile, matchFile, MATCH_KEYS } from './test-cases.mjs';
 
-// 表「テストケースの修正の提案」に、この根拠で始まる行を持つ ID は、実行しない行に入る。
-export const SKIP_REASONS = ['テストケースの手順を、この e2e の道具ではそのまま行えない', 'テストケースが画面の URL を決めていない', 'テストケースが値を決めていない'];
-// このスキルが追加する提案は、手順か画面の URL の提案だけで、値の提案は setting-up-e2e-test-data が書く。
-export const PROPOSAL_REASONS = SKIP_REASONS.slice(0, 2);
+// 表「テストケースの修正の提案」に、この根拠で始まる行を持つ ID は、実行しない行に入る。このスキルが追加する提案の根拠も、この 2 つに限る。
+export const SKIP_REASONS = ['テストケースの手順を、この e2e の道具ではそのまま行えない', 'テストケースが画面の URL を決めていない'];
 const OWNER_LINE = layout.projectHeader[1];
 const NEXT_NG = '標準エラーの行が指す箇所を、テストケースの JSON と突き合わせとテストデータの計画で確かめ、テストのファイルの案を直してから、もう一度実行する。決まらない行は、その行のテストケースを designing-black-box-test-cases で直してから、もう一度依頼する。';
 
@@ -23,8 +21,9 @@ const text = (v) => typeof v === 'string' && v.trim() !== '';
 // 工程の名前が区切りの字を持たず . で始まらないことを確かめ、cases/<工程>/ の外のファイルを読まないため。
 export const stageOk = (v) => typeof v === 'string' && /^[^/\\.][^/\\]*$/.test(v);
 
-// 案の形と中身を確かめ、外れた箇所の行を errors に追加する。ids は元のテストケースの JSON の ID、proposals は突き合わせの提案の行(戻ったときが true のときは使わない)。
-export function checkPlan(r, ids, proposals, errors) {
+// 案の形と中身を確かめ、外れた箇所の行を errors に追加する。ids は元のテストケースの JSON の ID、proposals は突き合わせの提案の行、
+// noPerson は利用者か事前のデータが仮の番号の行の ID(proposals と noPerson は、戻ったときが true のときは使わない)。
+export function checkPlan(r, ids, proposals, noPerson, errors) {
   const stage = r.工程;
   const arr = (name) => {
     if (Array.isArray(r[name])) return r[name];
@@ -54,7 +53,7 @@ export function checkPlan(r, ids, proposals, errors) {
     const where = `実行しない行の提案[${k}](${p?.ID ?? 'ID なし'})`;
     if (!skips.includes(p?.ID)) ng(errors, where, `ID「${p?.ID}」が実行しない行にない`, 'その ID を実行しない行に追加するか、提案を外す');
     for (const x of ['元の文', '直す案', '根拠']) if (!text(p?.[x])) ng(errors, where, `${x}が空でない文字でない`, `${x}を書く`);
-    if (text(p?.根拠) && !PROPOSAL_REASONS.some((s) => p.根拠.startsWith(s))) ng(errors, where, `根拠が「${PROPOSAL_REASONS.join('」か「')}」で始まらない`, `根拠を「${PROPOSAL_REASONS.join('」か「')}」で始め、そのあとに理由を括弧で添える`);
+    if (text(p?.根拠) && !SKIP_REASONS.some((s) => p.根拠.startsWith(s))) ng(errors, where, `根拠が「${SKIP_REASONS.join('」か「')}」で始まらない`, `根拠を「${SKIP_REASONS.join('」か「')}」で始め、そのあとに理由を括弧で添える`);
   });
 
   parts.forEach((p, k) => {
@@ -72,6 +71,9 @@ export function checkPlan(r, ids, proposals, errors) {
       else if (n > 1) ng(errors, `元のテストケースの JSON の行(${id})`, 'テストのファイルと実行しない行の両方にある', 'どちらか 1 つにする');
     }
     if (parts.length > 0) ng(errors, '部品', '戻ったときが false なのに、部品が 0 件でない', '部品を [] にする(部品は step 3-15 から戻ったときだけ持つ)');
+    for (const id of noPerson) {
+      if (!skips.includes(id)) ng(errors, `元のテストケースの JSON の行(${id})`, '前提条件の「だれ:」の呼び名か「データ:」が仮の番号を持つのに、実行しない行にない', 'その ID を実行しない行に入れ、テストのファイルを案から外す');
+    }
     for (const row of proposals) {
       if (ids.includes(row.ID) && SKIP_REASONS.some((s) => row.根拠.startsWith(s)) && !skips.includes(row.ID)) {
         ng(errors, `突き合わせの提案(${row.ID})`, `表「テストケースの修正の提案」の根拠が「${SKIP_REASONS.find((s) => row.根拠.startsWith(s))}」で始まる行を持つのに、実行しない行にない`, 'その ID を実行しない行に入れ、テストのファイルを案から外す');
@@ -96,14 +98,16 @@ export function main(argv) {
     let ids;
     try { ids = caseIds(dir, r.工程); } catch (e) { stop(2, `${placeFile(dir, r.工程)} か、それが指す元のテストケースの JSON を読めない(${e.message})。`, 'e2e のフォルダと案の JSON の工程を確かめてから、もう一度実行する。'); }
     let proposals = [];
+    let noPerson = [];
     if (r.戻ったとき === false) {
+      noPerson = undecidedPersonIds(dir, r.工程);
       const place2 = matchFile(dir, r.工程);
       let j;
       try { j = JSON.parse(fs.readFileSync(place2, 'utf8')); } catch (e) { stop(2, `${place2} を JSON として読めない(${e.code ?? e.message})。`, 'setting-up-e2e-test-data でテスト準備をしてから、もう一度依頼する。'); }
       if (!Array.isArray(j?.[MATCH_KEYS.proposals])) stop(2, `${place2} に、欄「${MATCH_KEYS.proposals}」の配列がない。`, 'setting-up-e2e-test-data でテスト準備をしてから、もう一度依頼する。');
       proposals = j[MATCH_KEYS.proposals].map((p) => ({ ID: String(p?.ID ?? ''), 根拠: String(p?.根拠 ?? '') }));
     }
-    checkPlan(r, ids, proposals, errors);
+    checkPlan(r, ids, proposals, noPerson, errors);
   }
   for (const e of errors) console.error(e);
   if (errors.length > 0) stop(1, `テストのファイルの案が確かめに合わない(${errors.join('、')})。`, NEXT_NG);

@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { e2ePath } from './e2e-layout.mjs';
-import { caseJsonPath, loadCaseFile, rowsOf, preText, matchFile, sortTable, readJson, MATCH_KEYS, sortFile } from './test-cases.mjs';
+import { caseJsonPath, loadCaseFile, rowsOf, preText, matchFile, sortTable, readJson, MATCH_KEYS, sortFile, undecidedPerson } from './test-cases.mjs';
 
 const [stage, ...extra] = process.argv.slice(2);
 // 中止するときは、誤りの行のあとに、理由とユーザーが次にすることの 2 行を標準エラーに出す。<e2e のフォルダ> はカレントのフォルダ、<工程> は引数の値で埋める。
@@ -39,8 +39,6 @@ const LOGS = e2ePath('.', 'work/logs/**');
 let mdPath;
 try { mdPath = caseJsonPath('.', stage); } catch (e) { stop(e.message); }
 
-// 前提条件の「だれ:」の呼び名か「データ:」が仮-番号を持つか(テストケースが利用者かデータを決めていない行)。check-preparation-gates.mjs の untriedRows と同じ条件。
-const undecidedPerson = (pre) => /仮-\d+/.test(String(pre ?? '').match(/だれ: ([^。]+)。/)?.[1] ?? '') || /仮-\d+/.test(String(pre ?? '').match(/データ: (.+)。\s*$/)?.[1] ?? '');
 // 実行しない行の ID を返す。実行しない行は、突き合わせ.json の欄「テストケースの修正の提案」に、根拠が NOT_RUN のどれかで始まる提案の行を持つ行と、
 // 元のテストケースの JSON の欄「実施する利用者」か「事前のデータ」が仮の番号を持つ行(undecidedPerson。呼ぶ側が追加する)とする。
 // NOT_RUN は、手順をこの e2e の道具でそのまま行えない行と、開始する画面の URL をテストケースが決めていない行(仮の番号か括弧のない画面)の根拠の頭の語。

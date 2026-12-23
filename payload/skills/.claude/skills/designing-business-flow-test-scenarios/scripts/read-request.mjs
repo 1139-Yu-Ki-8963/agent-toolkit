@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 依頼の文面(と、聞き取りの回答の文)から、入力の定義のパス、業務の名前、工程、出力先のフォルダ、テストケースまでの依頼を読み取り、シナリオの JSON と HTML のパスを決めて、JSON で出す。パスは空白とかっこを含めて読む。
+// 目的: 依頼の文面(と、聞き取りの回答の文)から、この定義のファイル、業務の名前、工程、出力先のフォルダ、テストケースまでの依頼を読み取り、シナリオの JSON と HTML のパスを決めて、JSON で出す。パスは空白とかっこを含めて読む。
 // 引数: "<作業フォルダ>" "<依頼の文面>" [--answer "<聞き取りの回答の文>"]...
 // 読むもの: 引数の文、入力の定義の候補のファイルの有無
 // 書くもの: なし(標準出力に JSON を 1 つ出す。依頼の文面にない項目は null)
@@ -12,12 +12,12 @@ const fail = (msg, next) => { process.stderr.write(`理由: ${msg}\nユーザー
 
 // 欄の見出しの語。値の終わりは、句読点、改行、ほかの見出しの語とする
 const LABEL = {
-  定義: /(?:入力の定義|定義)(?:の\s*JSON)?(?:のパス)?\s*(?:は|[:：])\s*/g,
+  定義: /(?:入力の定義|定義)(?:の\s*JSON)?(?:のパス|のファイル)?\s*(?:は|[:：])\s*/g,
   出力先: /出力先(?:のフォルダ)?\s*(?:は|[:：])\s*/g,
   業務: /業務(?:の名前|の指定)?\s*(?:は|[:：])\s*/g,
   工程: /工程\s*(?:は|[:：])\s*/g,
 };
-const NEXT_LABEL = /(?:入力の定義|定義(?:の\s*JSON|のパス)?|業務(?:の名前|の指定)?|工程|出力先(?:のフォルダ)?)\s*(?:は|[:：])/;
+const NEXT_LABEL = /(?:入力の定義|定義(?:の\s*JSON|のパス|のファイル)?|業務(?:の名前|の指定)?|工程|出力先(?:のフォルダ)?)\s*(?:は|[:：])/;
 const QUOTE = { '「': '」', '『': '』', '"': '"', '\'': '\'', '`': '`' };
 
 // 値の後ろの言い添え(「で作って」「です」など)
@@ -120,9 +120,9 @@ export function parse(text, work) {
   } else {
     const m = rest.match(/([^\s、。「」『』()（）]+?)の(?:結合|総合)(?:テスト)?の/);
     if (m) {
-      // 名前の中の「も」「に」などでは切らない。定義のパスの直後の助詞と、「定義で」のような言い添えだけを除く
+      // 名前の中の「も」「に」などでは切らない。この定義のファイルの名前の直後の助詞と、「定義で」のような言い添えだけを除く
       let v = m[1].split(/から|を使って|を使い|(?:定義|資料|ファイル)(?:で|を|の)|を(?:基に|元に|もとに)?/).pop();
-      // 定義のパスの直後の言い添えは、まとまりとして除く。名前の中の 1 文字の助詞では切らない
+      // この定義のファイルの名前の直後の言い添えは、まとまりとして除く。名前の中の 1 文字の助詞では切らない
       const after = m.index - definitionEnd;
       if (definitionEnd > 0 && after >= 0 && after <= 1) v = v.replace(/^(?:をもとに|を基に|を元に|に基づいて|に基づき|に沿って|に従って|に従い|を使って|を使い|を参照して|から|で|の|に|は)/, '');
       if (v && !/(?:フォルダ|ファイル|資料|定義)$/.test(v)) {
@@ -173,14 +173,14 @@ function main(argv) {
   const output = got.output ? got.output.replace(/(?!^)[\/\\]+$/, '') : null;
   const business = got.business && !/[\/\\]|^\.\.?$/.test(got.business) ? got.business : null;
   const missing = [];
-  if (!got.definition) missing.push('入力の定義のパス');
+  if (!got.definition) missing.push('この定義のファイル');
   if (!business) missing.push('業務の名前');
   if (!got.stage) missing.push('工程');
   if (!output) missing.push('出力先のフォルダ');
   const folder = output && business ? path.join(output, business) : null;
   const file = (ext) => (folder && got.stage ? path.join(folder, `シナリオ-${got.stage}.${ext}`) : null);
   process.stdout.write(JSON.stringify({
-    入力の定義のパス: got.definition,
+    この定義のファイル: got.definition,
     業務の名前: business,
     業務が2つ以上: got.many && !business,
     工程の選択: got.stage,

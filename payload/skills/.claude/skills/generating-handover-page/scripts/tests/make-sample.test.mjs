@@ -18,7 +18,7 @@ after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 test('架空の一式と、合格する HTML を書く', { skip: AJV_SKIP }, () => {
   assert.equal(run('make-sample.mjs', [tmp]).status, 0);
-  const html = fs.readFileSync(path.join(tmp, 'はじめにお読みください.html'), 'utf8');
+  const html = fs.readFileSync(path.join(tmp, 'これだけお読みください.html'), 'utf8');
   assert.deepEqual(staticChecks(html, tmp).filter((r) => r.問題.length), []);
 });
 

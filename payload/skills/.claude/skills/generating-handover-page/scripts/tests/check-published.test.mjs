@@ -15,7 +15,7 @@ const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'handove
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const source = path.join(tmp, '元.html');
 const kit = path.join(tmp, '渡す 一式');
-const target = path.join(kit, 'はじめにお読みください.html');
+const target = path.join(kit, 'これだけお読みください.html');
 fs.mkdirSync(kit);
 fs.writeFileSync(source, '<p>返品</p>\n');
 

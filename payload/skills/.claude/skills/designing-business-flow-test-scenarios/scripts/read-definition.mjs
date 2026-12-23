@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 目的: 入力の定義の JSON を確かめ、定義のパスの形に、業務の名前から決めた値を当てて、読むファイルと見出し(確定した置き場)と、工程のテストの決めごとを確定する。読む範囲を、実行者の選び方で変えないようにする。
-// 引数: "<一時フォルダのパス>" "<作業フォルダ>" "<入力の定義のパス>" "<業務の名前>" "<工程(結合か総合)>" [--request "<依頼の文面>"] [--value "{名前}=中身"]...
+// 引数: "<一時フォルダのパス>" "<作業フォルダ>" "<この定義のファイル>" "<業務の名前>" "<工程(結合か総合)>" [--request "<依頼の文面>"] [--value "{名前}=中身"]...
 // 読むもの: 入力の定義、資料のフォルダの下のファイル、references/シナリオに要る情報の項目.json、references/テストの決めごと.json、<一時フォルダのパス>/値の選び.json(実行者が候補から選んだ値。[{"値": "{名前}", "選び": [{"中身": "…", "根拠": [{"ファイル": "…", "行": 1}]}]}])
 // 書くもの: 確定できたときだけ <一時フォルダのパス>/置き場.json。標準出力に、確定した結果か、選ぶ候補の JSON を 1 つ出す
 // 終了コード: 0 は確定した。1 は定義に外れがある(全件を標準エラーに出す)。6 は値の選びに外れがある(実行者が値の選び.json を直す。全件を標準エラーに出す)。2 は引数の誤りか、定義を読めない。3 は実行者が値を候補から選ぶ必要がある(標準出力に候補)。4 はチャットで渡す値が足りない(標準出力に名前)。5 は無いと止める情報の資料が無い
@@ -15,7 +15,9 @@ const F = { chat: 'チャットで渡す情報', folders: '資料のフォルダ
 const HOW = { chat: 'チャットで渡す', page: '業務の流れのページから', all: 'フォルダにあるものを全部' };
 const KINDS = ['業務の資料', '詳細設計'];
 const PHASES = ['結合', '総合'];
-const CHAT_NAMES = ['入力の定義のパス', '業務の名前', '工程', '出力先のフォルダ', 'テストケースまでの依頼'];
+const CHAT_NAMES = ['業務の名前', '工程', 'この定義のファイル', '出力先のフォルダ', 'テストケースまでの依頼'];
+// 業務の結果を変える条件の表を指す工程と情報。ここからだけ指すファイルは、業務のページに数えない
+const CONDITION = { phase: '総合', info: '業務の結果を変える条件' };
 const BUSINESS = '{業務}';
 
 const REF = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references');
@@ -90,7 +92,7 @@ function pageTitle(file) {
 }
 
 // 定義の形、名前、値、実在を確かめる。外れは errors に全件、知らない情報の名前は notices に積む
-function validate(def, items, rules, work, business) {
+function validate(def, items, rules, work, base, business) {
   const errors = [];
   const notices = [];
   const bad = (m) => errors.push(m);
@@ -110,7 +112,7 @@ function validate(def, items, rules, work, business) {
   for (const [kind, dir] of Object.entries(get(F.folders, isObj, 'オブジェクト', {}))) {
     if (!KINDS.includes(kind)) { bad(`${F.folders} の資料の種類「${kind}」は受け付けない(受け付ける種類: ${KINDS.join('、')})`); continue; }
     if (!isStr(dir)) { bad(`${F.folders} の「${kind}」のフォルダが文字列でない`); continue; }
-    const full = path.resolve(work, dir);
+    const full = path.resolve(base, dir);
     if (!fs.existsSync(full) || !fs.statSync(full).isDirectory()) bad(`${F.folders} の「${kind}」のフォルダ「${dir}」が無い`);
     else folders[kind] = full;
   }
@@ -196,13 +198,14 @@ function main(argv) {
     given[m[1]] = m[2];
   }
   const [tmp, work, defPath, business, phase] = args;
-  if (args.length !== 5 || !PHASES.includes(phase) || !business) die(2, '引数が、node read-definition.mjs <一時フォルダのパス> <作業フォルダ> <入力の定義のパス> <業務の名前> <結合か総合> の形でない', '引数をこの形にそろえて、もう一度実行する');
+  if (args.length !== 5 || !PHASES.includes(phase) || !business) die(2, '引数が、node read-definition.mjs <一時フォルダのパス> <作業フォルダ> <この定義のファイル> <業務の名前> <結合か総合> の形でない', '引数をこの形にそろえて、もう一度実行する');
   if (/[\/\\]|^\.\.?$/.test(business)) die(2, `業務の名前「${business}」に、フォルダの区切りが入っている`, '業務の名前を 1 つだけ書いて、もう一度頼む');
   let def;
-  try { def = JSON.parse(fs.readFileSync(path.resolve(work, defPath), 'utf8').replace(/^\uFEFF/, '')); } catch (e) { die(2, `入力の定義 ${defPath} を JSON として読めない(${e.code || e.message})`, '入力の定義のパスと中身を確かめてから、もう一度頼む'); }
+  try { def = JSON.parse(fs.readFileSync(path.resolve(work, defPath), 'utf8').replace(/^\uFEFF/, '')); } catch (e) { die(2, `入力の定義 ${defPath} を JSON として読めない(${e.code || e.message})`, 'この定義のファイルと中身を確かめてから、もう一度頼む'); }
   const items = ref('シナリオに要る情報の項目.json');
   const rules = ref('テストの決めごと.json');
-  const { errors, notices, folders } = validate(def, items, rules, work, business);
+  // 資料のフォルダの相対パスは、入力の定義のファイルがあるフォルダから数える
+  const { errors, notices, folders } = validate(def, items, rules, work, path.dirname(path.resolve(work, defPath)), business);
   const report = () => die(1, `入力の定義か値に外れが ${errors.length} 件ある\n${[...new Set(errors)].join('\n')}`, '入力の定義を直してから、もう一度頼む(定義の書き方は references/入力の定義の書き方.md)');
 
   const show = (full) => showFrom(work, full);
@@ -210,7 +213,13 @@ function main(argv) {
   // 業務のページは、ファイルの最初の見出しで引く
   let page = null;
   if (folders.業務の資料) {
-    const pages = walk(folders.業務の資料).map((f) => ({ file: f, title: pageTitle(f) })).filter((x) => x.title && nfc(x.title.name) === nfc(business));
+    // 総合の「業務の結果を変える条件」だけが指すファイル(条件の表)は、業務の流れのページと同じ最初の見出しを持つので、ページに数えない
+    const pointed = (isCondition) => new Set(Object.entries(def[F.mapping]).flatMap(([p, rows]) => rows
+      .filter((r) => (p === CONDITION.phase && r.情報 === CONDITION.info) === isCondition)
+      .flatMap((r) => r.資料.filter((d) => d.種類 === '業務の資料').flatMap((d) => matchFiles(folders.業務の資料, d.パス, { [BUSINESS]: business }).map((m) => m.full)))));
+    const elsewhere = pointed(false);
+    const tables = new Set([...pointed(true)].filter((f) => !elsewhere.has(f)));
+    const pages = walk(folders.業務の資料).filter((f) => !tables.has(f)).map((f) => ({ file: f, title: pageTitle(f) })).filter((x) => x.title && nfc(x.title.name) === nfc(business));
     if (pages.length === 0) errors.push(`業務「${business}」のページが、業務の資料のフォルダに無い(ファイルの最初の見出しが「${business}」か「${business}の業務フロー」のファイルを置く)`);
     else if (pages.length > 1) errors.push(`業務「${business}」のページが ${pages.length} 件ある(${pages.map((x) => show(x.file)).join('、')})。1 件にする`);
     else page = { file: pages[0].file, line: pages[0].title.line };
@@ -326,8 +335,11 @@ function main(argv) {
     }
   }
   if (errors.length) report();
-  const { headings } = placesToHeadings(places, work);
-  const confirmed = headings.flatMap((h) => h.情報.map((info) => ({ 情報: info, 種類: h.種類, ファイル: h.ファイル, 見出し: h.見出し, 行の範囲: h.行の範囲 })));
+  // テストケースを書くときだけ読む情報の置き場は、確定した置き場に入れるが、読む範囲には入れない。見出しは分けてまとめ、読む範囲が広がらないようにする
+  const later = items[phase].項目.filter((x) => x.読む時 === 'テストケースを書くとき').map((x) => x.項目);
+  const headings = placesToHeadings(places.filter((p) => !later.includes(p.情報)), work).headings;
+  const confirmed = [...headings, ...placesToHeadings(places.filter((p) => later.includes(p.情報)), work).headings]
+    .flatMap((h) => h.情報.map((info) => ({ 情報: info, 種類: h.種類, ファイル: h.ファイル, 見出し: h.見出し, 行の範囲: h.行の範囲 })));
 
   // 情報の項目ごとの、無いときの扱い
   const defs = items[phase];
@@ -348,13 +360,14 @@ function main(argv) {
     return { 決めごと: r.決めごと, 値: row ? row.値 : r.既定, 根拠: row ? row.根拠 || '入力の定義' : '既定' };
   });
   const lineCount = (file) => readHeadings(fs.readFileSync(path.resolve(work, file), 'utf8')).lineCount;
-  const files = [...new Set(confirmed.map((c) => c.ファイル))];
+  const files = [...new Set(headings.map((h) => h.ファイル))];
   const out = {
     入力の定義: { パス: defPath, 業務の名前: business },
     工程: phase,
     業務のページ: pageShown,
     パスの中の値: used.map((n) => ({ 値: n, 中身: values.get(n) ?? [], 決まり方: how.get(n), 根拠: evidence.get(n) ?? [] })),
     確定した置き場: confirmed,
+    テストケースで読む情報: later,
     テストの決めごと: decided,
     読んだファイル: files.map((f) => ({ テストベースのファイル: f, 行の数: lineCount(f), 読んだ行の範囲: `${headings.filter((h) => h.ファイル === f).map((h) => h.行の範囲).join('、')} 行` })),
     情報の項目の対応: defs.項目.map((x) => ({ 項目: x.項目, 満たす: met(x.項目) ? 'はい' : 'いいえ', 区分: x.出どころの区分, 出どころ: sourcesOf(x.項目) })),

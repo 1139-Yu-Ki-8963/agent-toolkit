@@ -15,7 +15,7 @@ const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'handove
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const source = path.join(tmp, '元.html');
 const kit = path.join(tmp, '渡す 一式');
-const target = path.join(kit, 'はじめにお読みください.html');
+const target = path.join(kit, 'これだけお読みください.html');
 fs.mkdirSync(kit);
 
 test('新しく書き、同じ中身は書かず、違う中身は確認が要る', () => {
@@ -24,7 +24,7 @@ test('新しく書き、同じ中身は書かず、違う中身は確認が要�
   assert.equal(fs.readFileSync(target, 'utf8'), '1');
   const same = run('publish-page.mjs', [source, kit]);
   assert.equal(same.status, 3);
-  assert.match(same.stdout, /はじめにお読みください\.html\(変更なし\)/);
+  assert.match(same.stdout, /これだけお読みください\.html\(変更なし\)/);
   fs.writeFileSync(source, '2');
   assert.equal(run('publish-page.mjs', [source, kit]).status, 4);
   assert.equal(fs.readFileSync(target, 'utf8'), '1', 'やめるときは、今の HTML が変わらない');

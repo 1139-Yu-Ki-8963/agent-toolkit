@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 目的: run.mjs が書いたあとに、定義と確認の画面があり、定義が JSON として読めるかを確かめる。
-// 引数: <新しく作る|直す|画面を作り直す|確かめる> <入力の定義のパス>
+// 引数: <新しく作る|直す|画面を作り直す|確かめる> <この定義のファイル>
 // 読むもの: 入力の定義、定義と同じフォルダの「入力の定義の確認.html」
 // 書くもの: なし
 // 終了コード: 0 は確かめに通った(確かめるは、見るものがない)。1 は通らない。2 は引数の誤り
@@ -10,7 +10,7 @@ import { SCREEN_NAME } from './field-names.mjs';
 
 const [action, defPath] = process.argv.slice(2);
 if (!['確かめる', '新しく作る', '直す', '画面を作り直す'].includes(action) || !defPath) {
-  console.error('理由: 引数が、node check-written.mjs <すること> <定義のパス> の形でない\nユーザーが次にすること: もう一度依頼する');
+  console.error('理由: 引数が、node check-written.mjs <すること> <この定義のファイル> の形でない\nユーザーが次にすること: もう一度依頼する');
   process.exit(2);
 }
 if (action !== '確かめる') {
