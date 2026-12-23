@@ -264,3 +264,18 @@ test("絵は <symbol> に 1 回だけ置き、「使う順」の欄と「出力�
   assert.equal(listHtml.includes("使う順\")"), false);
   assert.equal(listHtml.includes("出力と置き場所を開く"), false);
 });
+
+test("架空の目的の絵が、出力の名前と合わないときと、最終的なアウトプットが絵に無いときは止める", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "catalog-data-"));
+  for (const f of fs.readdirSync(dataDir)) fs.copyFileSync(path.join(dataDir, f), path.join(dir, f));
+  const edit = (file, change) => { const p = path.join(dir, file), j = JSON.parse(fs.readFileSync(p, "utf8")); change(j); fs.writeFileSync(p, JSON.stringify(j)); };
+  const id = JSON.parse(fs.readFileSync(path.join(dir, "物.json"), "utf8")).items.find((x) => x.src !== "自作" && x.id).id;
+  edit("目的.json", (j) => j.goals.push({ name: "請求書を点検する", line: "架空の目的", target: j.targets[0].name, stage: j.stages[0].name, flow: [id] }));
+  edit("スキルの出力.json", (j) => { j.outputs[id] = [["ファイル", "点検の報告.html", "報告", null], ["チャット", "直した請求書", "直した物", null]]; });
+  edit("目的の絵.json", (j) => { j.scenes["請求書を点検する"] = { items: [{ t: "paper", z: 3, x: 50, y: 80, w: 100, h: 120, out: "点検の結果" }] }; });
+  const r = spawnSync(process.execPath, [script, "--check"], { env: { ...process.env, CATALOG_DATA_DIR: dir }, encoding: "utf8" });
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /「請求書を点検する」: 絵に描いた物「点検の結果」: 同じ名前の出力が無い/);
+  assert.match(r.stderr, /「請求書を点検する」: 絵に描いた物「直した請求書」: 絵に入っていない/);
+});

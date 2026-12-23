@@ -20,7 +20,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
-import { checkScene, sceneBody, FONT, WIDTH, HEIGHT } from "./goal-scene.mjs";
+import { checkScene, checkOutputs, sceneBody, FONT, WIDTH, HEIGHT } from "./goal-scene.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const payload = path.join(root, "payload");
@@ -418,7 +418,7 @@ const pageDomains = (goalsConf.targets || []).map((t) => ({ name: t.name, line: 
   const covered = new Set(allGoals.filter((x) => after.includes(x.name)).flatMap((x) => x.flow.map((y) => typeof y === "string" ? y : y.s).filter(Boolean)));
   rels.filter((r) => flowSkills.includes(r.to) && !flowSkills.includes(r.from) && (r.kind === "受け渡し" || r.kind === "部品として使う") && !covered.has(r.from))
     .forEach((r) => errors.push(`目的「${g.name}」の ${r.to} は、流れの外の ${r.from} から「${r.output}」を受け取るが、${r.from} を流れに入れるか、${r.from} を持つ目的を after に挙げていません。`));
-  // 主な出力: finals があれば、その名前を書いた順に出し、なければ、流れの最後のスキルの出力を出す
+  // 最終的なアウトプット: finals があれば、その名前を書いた順に出し、なければ、流れの最後のスキルの出力を出す
   const skillOuts = steps.flatMap((s) => s.s ? s.outs : []);
   (g.finals || []).filter((n) => !skillOuts.some((o) => o[1] === n)).forEach((n) => errors.push(`目的.json の ${g.name} の finals の「${n}」は、流れのスキルの出力にありません。`));
   const lastStep = [...steps].reverse().find((s) => s.s);
@@ -439,9 +439,10 @@ pageDomains.flatMap((d) => d.goals).forEach((g) => {
   const def = sceneConf[g.name];
   if (!def) return;
   const bad = checkScene(g.name, def);
+  if (!bad.length) bad.push(...checkOutputs(g.name, def, g.steps.flatMap((s) => s.outs.map((o) => o[1])), g.finals.map((x) => x[1])));
   if (bad.length) { errors.push(...bad); return; }
   g.pic = "sc-" + (symbols.length + 1);
-  symbols.push(`<symbol id="${g.pic}" viewBox="0 0 ${WIDTH} ${HEIGHT}"><g font-family="${FONT}">${sceneBody(g.name, def)}</g></symbol>`);
+  symbols.push(`<symbol id="${g.pic}" viewBox="0 0 ${WIDTH} ${HEIGHT}"><g font-family="${FONT}">${sceneBody(g.name, def, g.steps.filter((s) => !s.human).length)}</g></symbol>`);
 });
 const nGoals = pageDomains.reduce((a, d) => a + d.goals.length, 0);
 const embed = (v) => JSON.stringify(v).replace(/</g, "\\u003c");
@@ -588,26 +589,32 @@ h2{margin:0;font-size:20px;line-height:1.4}
 .lg-tags{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .lg-tags .mk{font-size:12px;border-color:currentColor}
 .lg-n{padding:4px 12px;font-size:13px;line-height:1.5;color:var(--mid);white-space:nowrap;background:#D3DAE6;border-radius:999px}
-.lg-th{position:relative;display:block;flex:none;width:280px;height:160px;padding:0;overflow:hidden;background:#FFFFFF;border:1px solid var(--line);border-radius:10px;cursor:zoom-in}
-.lg-th svg,.gp-big svg{display:block;width:100%;height:100%}
+.lg-th,.gp-big{display:flex;flex:none;flex-direction:column;align-items:center;gap:6px;width:280px;padding:0;font:inherit;background:none;border:0;cursor:zoom-in}
+.pf{display:block;width:100%;height:160px;overflow:hidden;background:#FFFFFF;border:1px solid var(--line);border-radius:10px}
+.pf svg{display:block;width:100%;height:100%}
+.zl{display:flex;align-items:center;gap:4px;font-size:12px;font-weight:700;line-height:1.6;color:#1D4ED8}
 .lg-row mark{background:#FDE68A;color:inherit;border-radius:2px}
 .gp-head{display:flex;flex-direction:column;gap:16px;padding:16px 32px 0}
 .gp-top{display:grid;grid-template-columns:280px minmax(0,1fr);gap:24px;align-items:start}
 .gp-top.nopic{grid-template-columns:minmax(0,1fr)}
-.gp-big{position:relative;display:block;width:280px;height:160px;padding:0;overflow:hidden;background:#FFFFFF;border:1px solid var(--line);border-radius:10px;cursor:zoom-in}
-.gp-badge{position:absolute;bottom:6px;right:6px;padding:2px 10px;font-size:12px;font-weight:700;line-height:1.6;color:#FFFFFF;background:#1B2A41;border-radius:999px}
 .gp-rel{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,3fr);gap:24px;align-items:start;min-width:0}
 .gp-rel h3{margin:0 0 6px;font-size:14px;color:var(--ac)}
 .gp-rel ul{margin:0;padding:0;list-style:none;font-size:15px;line-height:1.9;overflow-wrap:anywhere}
 .gp-ov{position:fixed;inset:0;z-index:70;display:flex;overflow:auto;padding:16px}
 .gp-ov[hidden]{display:none}
-.gp-ov .scrim{position:fixed}
+.gp-ov .scrim{position:fixed;background:rgba(17,24,39,.85)}
 .gp-box{position:relative;display:flex;flex-direction:column;align-items:flex-end;gap:8px;width:min(1120px,100%);margin:auto}
-.gp-box svg{display:block;width:100%;height:auto;aspect-ratio:1120/640;background:#FFFFFF}
+#big-body{width:100%;overflow-x:auto}
+.gp-box svg{display:block;width:100%;min-width:980px;height:auto;aspect-ratio:1120/640;background:#FFFFFF}
+.gp-hint{align-self:flex-start;margin:0;font-size:13px;color:#FFFFFF}
+.gp-hint[hidden]{display:none}
+.gp-more{display:inline-flex;align-items:center;gap:6px;margin-top:4px;padding:4px 14px;font:inherit;font-size:13px;font-weight:700;color:var(--mid);background:#E9EDF4;border:0;border-radius:8px;cursor:pointer}
+.gp-more::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+.gp-more[aria-expanded=true]::after{transform:translateY(1px) rotate(225deg)}
 @media (max-width:860px){.gp-rel{grid-template-columns:minmax(0,1fr);gap:16px}}
-@media (max-width:640px){.gp-top{grid-template-columns:minmax(0,1fr)}.gp-big{max-width:100%;height:auto;aspect-ratio:7/4}}
+@media (max-width:640px){.gp-top{grid-template-columns:minmax(0,1fr)}.gp-big{max-width:100%}.pf{height:auto;aspect-ratio:7/4}}
 @media (max-width:1100px){.wrap.gm{grid-template-columns:220px minmax(0,1fr)}.wrap.gm .main{padding:32px 28px 56px}}
-@media (max-width:860px){.wrap.gm{display:block}.wrap.gm .side{position:static;height:auto;padding:14px 16px}.wrap.gm .side h1{margin:0 0 12px;padding:0}.wrap.gm .main{padding:20px 16px 40px;gap:20px}.wrap.gm header{grid-template-columns:minmax(0,1fr)}.wrap.gm .sw{flex:1}.lg-ri,.lg-rg{display:none}.lg-sel{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700}.lg-sel select{flex:1;min-width:0;height:44px;padding:0 10px;font:inherit;font-size:15px;font-weight:700;color:var(--ink);background:#FFFFFF;border:0;border-radius:10px}.lg-main{gap:28px}.lg-row{flex-direction:column;align-items:flex-start;padding:18px 16px;gap:12px}.lg-nm{font-size:16px}.lg-ln{font-size:14px}.lg-th{width:100%;max-width:280px;height:auto;aspect-ratio:7/4}}
+@media (max-width:860px){.wrap.gm{display:block}.wrap.gm .side{position:static;height:auto;padding:14px 16px}.wrap.gm .side h1{margin:0 0 12px;padding:0}.wrap.gm .main{padding:20px 16px 40px;gap:20px}.wrap.gm header{grid-template-columns:minmax(0,1fr)}.wrap.gm .sw{flex:1}.lg-ri,.lg-rg{display:none}.lg-sel{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700}.lg-sel select{flex:1;min-width:0;height:44px;padding:0 10px;font:inherit;font-size:15px;font-weight:700;color:var(--ink);background:#FFFFFF;border:0;border-radius:10px}.lg-main{gap:28px}.lg-row{flex-direction:column;align-items:flex-start;padding:18px 16px;gap:12px}.lg-nm{font-size:16px}.lg-ln{font-size:14px}.lg-th{width:100%;max-width:280px}.lg-th .pf{height:auto;aspect-ratio:7/4}}
 :focus-visible{outline:3px solid var(--ac);outline-offset:2px}
 html:not(.kb) :focus-visible{outline:none !important}
 .ov{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:24px}
@@ -825,7 +832,7 @@ ${vmap}
 </div>
 <div class="gp-ov" id="big" hidden>
 <button type="button" class="scrim" id="big-scrim" aria-label="閉じる" tabindex="-1"></button>
-<div class="gp-box" role="dialog" aria-modal="true" aria-label="目的の絵"><button type="button" class="ag" id="big-close">閉じる</button><div id="big-body" style="width:100%"></div></div>
+<div class="gp-box" role="dialog" aria-modal="true" aria-label="目的の絵"><button type="button" class="ag" id="big-close">閉じる</button><div id="big-body"></div><p class="gp-hint" id="big-hint" hidden>横に送って読む</p></div>
 </div>
 <script type="application/json" id="data">${embed(pageDomains)}</script>
 <script type="application/json" id="work">${embed(work)}</script>
@@ -997,7 +1004,17 @@ function picEl(g) {
   svg.setAttribute("viewBox", "0 0 1120 640"); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", g.name + "の絵");
   use.setAttribute("href", "#" + g.pic); svg.appendChild(use); return svg;
 }
+// 絵と、その下の「押すと大きくなる」を 1 つのボタンの中身にする
+function zoomBody(btn, g) {
+  var pf = el("span", "pf"), zl = el("span", "zl");
+  pf.appendChild(picEl(g));
+  zl.innerHTML = '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 1.5h4v4M12.5 1.5L8 6M5.5 12.5h-4v-4M1.5 12.5L6 8"/></svg>';
+  zl.appendChild(document.createTextNode("押すと大きくなる"));
+  btn.appendChild(pf); btn.appendChild(zl);
+}
 var bigBack = null, bigUnder = null;
+// 大きい絵が枠に収まらないときだけ「横に送って読む」を出す
+function bigHint() { var b = document.getElementById("big-body"); document.getElementById("big-hint").hidden = b.scrollWidth <= b.clientWidth; }
 function openBig(g, from) {
   bigBack = from;
   var body = document.getElementById("big-body"); body.textContent = ""; body.appendChild(picEl(g));
@@ -1005,6 +1022,7 @@ function openBig(g, from) {
   bigUnder = document.querySelector(document.getElementById("ov").hidden ? ".wrap" : ".dlg");
   bigUnder.inert = true;
   document.getElementById("big").hidden = false;
+  body.scrollLeft = 0; bigHint();
   document.getElementById("big-close").focus();
 }
 function closeBig() {
@@ -1074,7 +1092,7 @@ function renderGoals(focusT) {
       // 絵は別のボタンにして、詳細を開かずに大きく開く
       if (g.pic) {
         var th = el("button", "lg-th"); th.type = "button"; th.setAttribute("aria-haspopup", "dialog"); th.setAttribute("aria-label", g.name + "の絵を大きく開く");
-        th.appendChild(picEl(g)); th.appendChild(el("span", "gp-badge", "押すと大きくなる"));
+        zoomBody(th, g);
         (function (btn) { btn.addEventListener("click", function (e) { e.stopPropagation(); openBig(g, btn); }); })(th);
         b.appendChild(th);
       }
@@ -1212,7 +1230,7 @@ function closePreview() {
 }
 function madeSection(g) {
   var sec = el("div", "made"), head = el("div", "shead"), grid = el("div", "fgrid");
-  head.appendChild(el("h3", null, "主な出力")); head.appendChild(el("span", null, "この目的で受け取るもの。「見本を見る」があるものは、押すと見本が開きます。"));
+  head.appendChild(el("h3", null, "最終的なアウトプット")); head.appendChild(el("span", null, "この目的を終えたときに、手元に残るもの。「見本を見る」があるものは、押すと見本が開きます。"));
   g.finals.forEach(function (x) {
     var k = kindOf(x), b = pickable("fcard", x[1]), line = el("span", "kline");
     b.appendChild(picture(x));
@@ -1257,7 +1275,7 @@ function flowColumn(g, finals) {
     st.outs.slice().sort(function (a, b) { return rank(a) - rank(b); }).forEach(function (x) {
       var k = kindOf(x), b = pickable("oc", x[1]); b.title = x[2];
       b.appendChild(icon(k, 18)); b.appendChild(el("span", k === "chat" ? null : "mono", k === "chat" ? x[1] : lastPart(x[1])));
-      if (finals.indexOf(x[1]) >= 0) b.appendChild(el("span", "done", "主な出力"));
+      if (finals.indexOf(x[1]) >= 0) b.appendChild(el("span", "done", "最終的なアウトプット"));
       if (SAMPLES[x[3]]) { b.appendChild(sampleMark()); b.addEventListener("click", function () { openSample(x); }); }
       ocs.appendChild(b);
     });
@@ -1351,7 +1369,7 @@ function topSection(g) {
   var box = el("div", "gp-head"), top = el("div", "gp-top" + (g.pic ? "" : " nopic")), rel = el("div", "gp-rel");
   if (g.pic) {
     var big = el("button", "gp-big"); big.type = "button"; big.setAttribute("aria-label", g.name + "の絵を大きく開く");
-    big.appendChild(picEl(g)); big.appendChild(el("span", "gp-badge", "押すと大きくなる"));
+    zoomBody(big, g);
     big.addEventListener("click", function () { openBig(g, big); });
     top.appendChild(big);
   }
@@ -1359,6 +1377,13 @@ function topSection(g) {
     var sec = el("div"), ul = el("ul"); sec.appendChild(el("h3", null, p[0]));
     (p[1].length ? p[1] : ["なし"]).forEach(function (n) { ul.appendChild(el("li", null, n)); });
     sec.appendChild(ul); rel.appendChild(sec);
+    // 関連するスキルが 4 本以上のときは、先頭の 3 本だけを出し、残りはボタンで開く
+    if (p[0] === "関連するスキル" && p[1].length > 3) {
+      var rest = Array.prototype.slice.call(ul.children, 3), label = "ほか " + rest.length + " 本を開く", more = el("button", "gp-more", label);
+      var show = function (on) { rest.forEach(function (li) { li.hidden = !on; }); more.setAttribute("aria-expanded", String(on)); more.textContent = on ? "たたむ" : label; };
+      more.type = "button"; more.addEventListener("click", function () { show(more.getAttribute("aria-expanded") !== "true"); });
+      show(false); sec.appendChild(more);
+    }
   });
   top.appendChild(rel); box.appendChild(top);
   return box;
@@ -1440,6 +1465,7 @@ document.getElementById("scrim").addEventListener("click", shut);
 document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !closeBig() && !document.getElementById("ov").hidden && !closePreview()) shut(); });
 document.getElementById("big-close").addEventListener("click", closeBig);
 document.getElementById("big-scrim").addEventListener("click", closeBig);
+window.addEventListener("resize", function () { if (!document.getElementById("big").hidden) bigHint(); });
 render();
 if (EXPORTED) open(0, 0);
 </script>

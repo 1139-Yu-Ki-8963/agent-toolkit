@@ -2,6 +2,7 @@
 // 場面の定義が持つのは、どの形を、どの区画の、どこに置くかと、添え書きの文と位置だけ。
 // 定義: { items: [ { t: <形>, z: 1|2|3, x, y, w, h, ... } ] }。x と y は区画の左上からの位置(px)。
 // 文字(name, note)の x は行の中央、y は行の上端。
+// 出力を表す形(紙、フォルダ、吹き出し、ブラウザの窓、端末の窓、札)は、out に出力の名前(データの出力の名前そのまま)を持つ。出力を表さない形は持たない。
 
 export const WIDTH = 1120;
 export const HEIGHT = 640;
@@ -19,10 +20,10 @@ const ARROW_Y = 352, BAND = 22, BAND_IN = 16;
 // 形ごとに、場面の定義が持てる項目。ここにない項目(色や文字の大きさ)は止める
 const BOX = ["x", "y", "w", "h"];
 const KEYS = {
-  browser: BOX, paper: [...BOX, "lines", "rows"], folder: BOX, person: BOX, key: BOX, db: BOX, robot: BOX, magnifier: BOX,
-  bubble: [...BOX, "lines"], bang: ["x", "y", "d"], check: ["x", "y", "d"], arrow: ["x1", "y1", "x2", "y2"],
+  browser: [...BOX, "out"], paper: [...BOX, "lines", "rows", "out"], folder: [...BOX, "out"], person: BOX, key: BOX, db: BOX, robot: BOX, magnifier: BOX,
+  bubble: [...BOX, "lines", "out"], bang: ["x", "y", "d"], check: ["x", "y", "d"], arrow: ["x1", "y1", "x2", "y2"],
   bar: [...BOX, "color"], alert: BOX, cond: [...BOX, "text"], name: ["x", "y", "text", "warn"], note: ["x", "y", "lines", "small", "warn"],
-  panel: BOX, chip: [...BOX, "color"], terminal: BOX, ruler: BOX, swatches: BOX, options: [...BOX, "kind", "marks"], sign: ["x", "y", "d", "kind"], lens: ["x", "y", "d"], line: ["x1", "y1", "x2", "y2"],
+  panel: BOX, chip: [...BOX, "color", "out"], terminal: [...BOX, "out"], ruler: BOX, swatches: BOX, options: [...BOX, "kind", "marks"], sign: ["x", "y", "d", "kind"], lens: ["x", "y", "d"], line: ["x1", "y1", "x2", "y2"],
 };
 const SIGNS = new Set(["plus", "minus", "arrow", "both", "cross", "tick", "none", "a11y", "braces", "gear", "pencil", "empty"]);
 // 中に文字を置ける形
@@ -169,7 +170,7 @@ function checkItem(it, at) {
   const errors = [];
   Object.keys(it).filter((k) => k !== "t" && k !== "z" && !keys.includes(k)).forEach((k) => errors.push(`${at}: ${it.t} は項目「${k}」を持てません。`));
   if (![1, 2, 3].includes(it.z)) errors.push(`${at}: z は 1、2、3 のどれかです。`);
-  const optional = ["lines", "rows", "color", "small", "warn"];
+  const optional = ["lines", "rows", "color", "small", "warn", "out"];
   keys.filter((k) => !optional.includes(k) || (it.t === "note" && k === "lines")).forEach((k) => {
     if (k === "kind") { if (it.t === "sign" ? !SIGNS.has(it.kind) : !["check", "radio"].includes(it.kind)) errors.push(`${at}: ${it.t} の kind「${it.kind}」はありません。`); }
     else if (k === "marks") { if (!Array.isArray(it.marks) || !it.marks.length || it.marks.some((m) => m !== 0 && m !== 1)) errors.push(`${at}: marks は 1 と 0 の列です。`); }
@@ -178,6 +179,7 @@ function checkItem(it, at) {
     else if (typeof it[k] !== "number") errors.push(`${at}: ${it.t} の ${k} が数ではありません。`);
   });
   if (it.rows && (!Array.isArray(it.rows) || !it.rows.length || it.rows.some((r) => !ROWS.has(r)))) errors.push(`${at}: rows は ${[...ROWS].join("、")} の列です。`);
+  if ("out" in it && keys.includes("out") && (typeof it.out !== "string" || !it.out)) errors.push(`${at}: out は出力の名前の文字列です。`);
   if (it.color && !FILLS[it.color]) errors.push(`${at}: 色「${it.color}」はありません。`);
   return errors;
 }
@@ -217,17 +219,28 @@ export function checkScene(name, def) {
   return errors;
 }
 
+// 絵に描いた物を、目的の手順の出力(outputs)と最終的なアウトプット(finals)の名前と突き合わせる
+export function checkOutputs(name, def, outputs, finals) {
+  const items = def.items, at = `目的の絵「${name}」`;
+  const unknown = [...new Set(items.filter((it) => it.out && !outputs.includes(it.out)).map((it) => it.out))];
+  const shown = new Set(items.filter((it) => it.z === 3).map((it) => it.out));
+  return [
+    ...unknown.map((o) => `${at}: 絵に描いた物「${o}」: 同じ名前の出力が無い`),
+    ...[...new Set(finals)].filter((f) => !shown.has(f)).map((f) => `${at}: 絵に描いた物「${f}」: 絵に入っていない`),
+  ];
+}
+
 function bigArrow(from, to) {
   const x1 = from.x + from.w - 12, x2 = to.x + 14;
   return path(`M${x1} ${ARROW_Y}H${x2 - 14}`, { sw: 7 }) + path(`M${x2} ${ARROW_Y}L${x2 - 16} ${ARROW_Y - 13}V${ARROW_Y + 13}Z`, { fill: NAVY, sw: 2 });
 }
 
-// 場面の定義から SVG の中身(svg 要素の内側)を作る
-export function sceneBody(name, def) {
+// 場面の定義から SVG の中身(svg 要素の内側)を作る。skills は目的の手順のスキルの数
+export function sceneBody(name, def, skills = 1) {
   let out = rect(0, 0, WIDTH, HEIGHT, { fill: WHITE }) + text(32, 56, name, 22, { bold: true, anchor: "start" });
   ZONES.forEach((z, i) => {
     out += rect(z.x, ZONE_Y, z.w, ZONE_H, { fill: z.fill, rx: 18 }) + circle(z.x + 30, ZONE_Y + 30, 14, { fill: z.dot }) +
-      text(z.x + 30, ZONE_Y + 35, i + 1, 14, { bold: true, fill: WHITE }) + text(z.x + 52, ZONE_Y + 36, z.name, 16, { bold: true, anchor: "start" });
+      text(z.x + 30, ZONE_Y + 35, i + 1, 14, { bold: true, fill: WHITE }) + text(z.x + 52, ZONE_Y + 36, i === 0 && !skills ? "作業の前" : z.name, 16, { bold: true, anchor: "start" });
   });
   // 形を先に描き、文字をあとに描く
   const isWord = (it) => it.t === "name" || it.t === "note";
@@ -248,5 +261,5 @@ export function sceneBody(name, def) {
 }
 
 export const FONT = "'Noto Sans JP','Hiragino Sans','Yu Gothic',sans-serif";
-export const renderScene = (name, def) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}" font-family="${FONT}">${sceneBody(name, def)}</svg>`;
+export const renderScene = (name, def, skills) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}" font-family="${FONT}">${sceneBody(name, def, skills)}</svg>`;
