@@ -169,12 +169,42 @@ function loadTypes() {
 const splitBases = s => String(s || '').split('、').map(x => x.trim()).filter(Boolean);
 const baseCount = s => splitBases(s).length;
 // 文の中の「フォルダ/…/ファイル名.拡張子」は、ファイル名だけにする(フォルダの付いた場所は、「詳しい記録」の中だけに出す)
-const stripDirs = s => String(s == null ? '' : s).replace(/(?:[^\s、。()()「」『』`<>|:/]+\/)+([^\s、。()()「」『』`<>|:/]+\.[A-Za-z0-9]+)(:\d+(?:-\d+)?)?/g, '$1$2');
+const stripDirs = s => restoreShown(holdShown(String(s == null ? '' : s)).replace(/(?:[^\s、。()()「」『』`<>|:/]+\/)+([^\s、。()()「」『』`<>|:/]+\.[A-Za-z0-9]+)(:\d+(?:-\d+)?)?/g, (all, name, line = '') => name + line));
+// 同じ名前を持つ資料のパス(空白やかっこを含んでもよい)は、長い順に仮の印に置き換え、ファイル名だけにしたあとで表示の名前に戻す
+const holdShown = s => [...SHOWN.keys()].sort((a, b) => b.length - a.length).reduce((t, p, i) => t.split(p).join('\u0001' + i + '\u0001'), s);
+const restoreShown = s => { const keys = [...SHOWN.keys()].sort((a, b) => b.length - a.length); return s.replace(/\u0001(\d+)\u0001/g, (all, i) => SHOWN.get(keys[+i])); };
 // 実施した環境「<ブラウザの名前と版> / e2e <版>」を、ブラウザと E2E の道具に分ける。形が違う値は、全体をブラウザにする
 const splitEnv = v => { const m = String(v || '').match(/^(.*?)\s*\/\s*(e2e.*)$/); return m ? { browser: m[1].trim(), tool: m[2].trim() } : { browser: String(v || '').trim(), tool: '' }; };
 const baseName = p => String(p).replace(/^.*\//, '');
+// 同じファイルの名前を持つ資料が 2 つ以上あるときの、資料のパスごとの表示の名前(見分けが付くところまで上のフォルダを付けた名前)
+let SHOWN = new Map();
+function shownNames(paths) {
+  const groups = new Map();
+  for (const p of new Set(paths.filter(x => typeof x === 'string' && x !== '').map(String))) {
+    const k = baseName(p);
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(p);
+  }
+  const out = new Map();
+  for (const list of groups.values()) {
+    const parts = p => p.split('/').filter(x => x !== '' && x !== '.');
+    if (new Set(list.map(p => parts(p).join('/'))).size < 2) continue;
+    for (const p of list) {
+      const mine = parts(p);
+      let n = 2;
+      while (n < mine.length && list.some(q => parts(q).join('/') !== mine.join('/') && parts(q).slice(-n).join('/') === mine.slice(-n).join('/'))) n++;
+      out.set(p, mine.slice(-n).join('/'));
+    }
+  }
+  return out;
+}
+const materialName = p => SHOWN.get(String(p)) || baseName(p);
+const materialPaths = J => {
+  const N = J.節;
+  return [...J.テストベース, ...N.読んだ範囲.ファイル.map(x => x.テストベースのファイル), ...N.読んだ範囲.候補.flatMap(x => x.出典.map(o => o.ファイル)), ...N.見出しの分け方.map(x => x.ファイル), ...N.トレーサビリティ.map(x => x.ファイル), ...N.テストベースへの指摘.map(x => x.ファイル)];
+};
 // テスト仕様書の名前。テストベースのファイル名から、フォルダと拡張子を除く。2 本以上のときは「<最初のファイル名> ほか <残りの本数> 本」
-const specName = list => { const names = list.map(p => baseName(p).replace(/\.[^.]+$/, '')); return names.length >= 2 ? names[0] + ' ほか ' + (names.length - 1) + ' 本' : (names[0] || 'テストベースなし'); };
+const specName = list => { const names = list.map(p => materialName(p).replace(/\.[^.]+$/, '')); return names.length >= 2 ? names[0] + ' ほか ' + (names.length - 1) + ' 本' : (names[0] || 'テストベースなし'); };
 // 画面の名前。業務の名前があるときは中黒でつなぐ(4 つ以上は「<最初の名前> ほか <残りの数> 業務」)。ないときは、テストベースの名前
 const docName = d => { const biz = d.scn ? d.scn.bizOrder.filter(Boolean) : []; return biz.length >= 4 ? biz[0] + ' ほか ' + (biz.length - 1) + ' 業務' : biz.length ? biz.join('・') : specName(d.bases); };
 // 文の中のバッククォートで囲んだ字は、バッククォートを出さずに <code> にする。対にならない 1 字は消す。タグの中と <script>、<style> の中は変えない
@@ -250,7 +280,7 @@ function toDoc(J, file, dir) {
   const outScope = { head: ['範囲の外と決めたもの', '理由'], rows: N.テストしない範囲.map(x => [sd(x.範囲の外と決めたもの), sd(x.理由)]) };
   const read = [
     { head: ['テストベースのファイル', '行の数', '読んだ行の範囲'], rows: N.読んだ範囲.ファイル.map(x => [x.テストベースのファイル, String(x.行の数), x.読んだ行の範囲]) },
-    { head: ['候補', '書かれている所', '中身の濃さ', '扱い'], rows: N.読んだ範囲.候補.map(x => [sd(x.名前), x.出典.map(o => baseName(o.ファイル) + '(' + sd(o.見出し) + '、' + o.行の範囲 + ')').join('、'), x.中身の濃さ, x.扱い]) },
+    { head: ['候補', '書かれている所', '中身の濃さ', '扱い'], rows: N.読んだ範囲.候補.map(x => [sd(x.名前), x.出典.map(o => materialName(o.ファイル) + '(' + sd(o.見出し) + '、' + o.行の範囲 + ')').join('、'), x.中身の濃さ, x.扱い]) },
   ];
   const doc = { stage: S, file, base: J.テストベース.join('、'), bases: J.テストベース.slice(), range: sd(J.確かめる範囲), env: J.テスト環境, cases, proposals, coverage, trace, techs, tmp, heads, missing, outScope, read, scn };
   const findings = N.テストベースへの指摘.map(x => ({ n: x.番号, no: '指摘-' + x.番号, kind: x.種類, place: sd(x.場所), problem: sd(x.問題), fix: sd(x.直し方の案), ask: sd(x.確かめる相手), file: x.ファイル, line: x.行, impacts: { [S]: sd(x.影響) } })).sort((a, b) => a.n - b.n);
@@ -269,7 +299,7 @@ function expand(s, prefix) {
   return out;
 }
 // 資料の場所は、フォルダを除いたファイルの名前だけを出す(title も同じ)
-const pathHtml = f => { f = String(f); return '<span class="path" title="' + esc(baseName(f)) + '"><span class="pbase">' + esc(baseName(f)) + '</span></span>'; };
+const pathHtml = f => { const name = materialName(f); return '<span class="path" title="' + esc(name) + '"><span class="pbase">' + esc(name) + '</span></span>'; };
 const tcId = (stage, id) => stage + '-' + id.toLowerCase();
 // 今の工程の md にあるテストケースの ID(ない ID は、リンクにせず、印を付ける)
 let CUR_IDS = new Set();
@@ -481,11 +511,11 @@ function renderStage(doc, bases, store) {
   // 範囲の枠(概要の一番上)と、範囲の帯(テストケースの上)
   const scopeName = docName(doc), stageTest = esc(S) + 'テスト';
   const scopeCard = '<div class="sec so-card scope" data-scope="card"><div class="scope-head"><span class="lbl">このテスト仕様書の範囲</span><h2 class="scope-name">' + esc(scopeName) + '</h2><span class="pill">' + stageTest + '</span></div>'
-    + '<dl class="scope-fields"><div><dt>テストベース</dt><dd>' + doc.bases.map(b => '<span class="path-line">' + esc(baseName(b)) + '</span>').join('') + '</dd></div><div><dt>テスト環境</dt><dd>' + (doc.env ? esc(doc.env) : '未実施') + '</dd></div></dl>'
+    + '<dl class="scope-fields"><div><dt>テストベース</dt><dd>' + doc.bases.map(b => '<span class="path-line">' + esc(materialName(b)) + '</span>').join('') + '</dd></div><div><dt>テスト環境</dt><dd>' + (doc.env ? esc(doc.env) : '未実施') + '</dd></div></dl>'
     + '<div class="scope-range"><div class="lbl">確かめる範囲</div><p>' + (doc.range ? esc(doc.range) : 'なし') + '</p></div></div>';
   const scopeBand = '<div class="sec so-card scopebar"' + (sv ? ' data-stg="' + sv.cls + '"' : '') + ' data-scope="band"><b class="sb-name">' + esc(scopeName) + '</b><span class="pill' + (sv ? ' stg-pill' : '') + '">' + stageTest + '</span>' + (doc.scn
     ? '<span class="sb-files">元にしたシナリオ: ' + esc(doc.scn.file) + '(シナリオ ' + doc.scn.total + ' 件)</span>'
-    : '<span class="sb-files">' + doc.bases.map(b => esc(baseName(b))).join('、') + '</span><a class="sb-link" href="#state-' + esc(S) + '">確かめる範囲を見る</a>')
+    : '<span class="sb-files">' + doc.bases.map(b => esc(materialName(b))).join('、') + '</span><a class="sb-link" href="#state-' + esc(S) + '">確かめる範囲を見る</a>')
     + (sv ? '<span class="sb-view"><b>このテストで見ること:</b> ' + esc(sv.view) + '</span>' : '') + '</div>';
   // 業務ごとの件数と結果の内訳の表(シナリオのファイルと業務を持つ JSON だけ)
   const RES = ['合格', '不合格', '保留', '実行前'];
@@ -520,7 +550,7 @@ function renderStage(doc, bases, store) {
     // 同じ名前のリンクが 2 つ以上あるときだけ、名前の後ろに、そのファイルの名前(フォルダは除く)を小さい字で添える
     const nameN = {};
     c.evidenceItems.forEach(e => { nameN[e.name] = (nameN[e.name] || 0) + 1; });
-    const evid = c.evidenceItems.length ? '<ul class="files">' + c.evidenceItems.map(e => '<li><a href="../' + esc(e.path) + '">' + esc(e.name) + (nameN[e.name] > 1 ? '<span class="evfile">(' + esc(baseName(e.path)) + ')</span>' : '') + '</a></li>').join('') + '</ul>' : 'なし';
+    const evid = c.evidenceItems.length ? '<ul class="files">' + c.evidenceItems.map(e => '<li><a href="../' + esc(String(e.path).split('/').map(encodeURIComponent).join('/')) + '">' + esc(e.name) + (nameN[e.name] > 1 ? '<span class="evfile">(' + esc(baseName(e.path)) + ')</span>' : '') + '</a></li>').join('') + '</ul>' : 'なし';
     const recHtml = '<details class="more"><summary>詳しい記録</summary>'
       + kvTable('mrec', '<tbody>' + kvRow('E2E の道具', dash(env.tool)) + kvRow('ファイルの場所', files.length ? '<ul class="files">' + files.map(f => '<li><code class="so-code">' + esc(f) + '</code></li>').join('') + '</ul>' : 'なし')
       + kvRow('テスト観点', dash(c.viewpoint)) + kvRow('テスト技法', dash(c.technique)) + '</tbody>') + '</details>';
@@ -564,8 +594,8 @@ ${recHtml}
     : '<h2>決めた仮</h2>' + decidedTable + '<h2>まだ決まっていない仮</h2>' + (undecidedRows.length ? tmpTableOf(undecidedRows) : '<p class="sub">まだ決まっていない仮はない</p>');
   const tmpPage = page('tmp', '仮に決めた点', 'テストベースに書かれていないので、テストケースを作るために仮に決めた点。確かめる相手がテストを行う人以外の ' + others.length + ' 件は、テストベースを直す相手に確かめる。', tmpTable);
   const gapRows = doc.missing ? doc.missing.rows : [];
-  const gapsPage = page('gaps', '足りない箇所', 'テストベースに決まりがなく、テストケースを作れなかった所(テスト観点表のマス、結合の移るところ、見つからなかった工程の単位)。',
-    gapRows.length ? foldTable(gapRows.length, '足りない箇所の表', '<div class="scroll"><table class="mx"><thead><tr><th>観点表のマスか単位</th><th>テストベースのどこに書かれていなかったか</th><th>確かめる相手</th><th>指摘</th></tr></thead><tbody>' + gapRows.map(r => '<tr><td>' + esc(r[0]) + '</td><td>' + R(r[1]) + '</td><td>' + esc(r[2]) + '</td><td class="nw">' + (r[3] && r[3] !== 'なし' ? fLinks(r[3]) : 'なし') + '</td></tr>').join('') + '</tbody></table></div>') : '<p class="sub">足りない箇所はない</p>');
+  const gapsPage = page('gaps', '足りない箇所', 'テストベースに決まりがなく、テストケースを作れなかった所(テスト観点表のマス、結合の移るところ、見つからなかった工程の単位、業務の名前、情報の項目)。',
+    gapRows.length ? foldTable(gapRows.length, '足りない箇所の表', '<div class="scroll"><table class="mx"><thead><tr><th>足りないもの</th><th>テストベースのどこに書かれていなかったか</th><th>確かめる相手</th><th>指摘</th></tr></thead><tbody>' + gapRows.map(r => '<tr><td>' + esc(r[0]) + '</td><td>' + R(r[1]) + '</td><td>' + esc(r[2]) + '</td><td class="nw">' + (r[3] && r[3] !== 'なし' ? fLinks(r[3]) : 'なし') + '</td></tr>').join('') + '</tbody></table></div>') : '<p class="sub">足りない箇所はない</p>');
 
   // ---------- 網羅表 ----------
   const trace = doc.trace || [];
@@ -735,7 +765,7 @@ ${recHtml}
   const recordPage = page('record', '記録', 'この画面の元にしたテストケースの JSON の、確かめる範囲。',
     '<dl class="rec"><div><dt>確かめる範囲</dt><dd>' + (doc.range ? esc(doc.range) : 'なし') + '</dd></div><div><dt>テスト環境</dt><dd>' + (doc.env ? esc(doc.env) : '記録なし') + '</dd></div>'
     + '<div><dt>テストベースのファイルの数</dt><dd>' + bases.length + ' ファイル</dd></div></dl>'
-    + '<details class="more"><summary>詳しい記録</summary><dl class="msec"><div><dt>テストベース</dt><dd><ul class="baselist">' + bases.map(b => '<li>' + esc(baseName(b)) + '</li>').join('') + '</ul></dd></div></dl></details>');
+    + '<details class="more"><summary>詳しい記録</summary><dl class="msec"><div><dt>テストベース</dt><dd><ul class="baselist">' + bases.map(b => '<li>' + esc(materialName(b)) + '</li>').join('') + '</ul></dd></div></dl></details>');
 
   const pages = [statePage, casesPage, tmpPage, gapsPage, movesPage, tracePage, headsPage, matrixPage, techPage, outPage, recordPage].join('\n');
   const pageIds = ['state', 'cases', 'tmp', 'gaps'].concat(moveRows.length ? ['moves'] : [], ['trace'], heads ? ['heads'] : [], ['matrix', 'tech', 'out', 'record']).map(v => v + '-' + S);
@@ -1104,6 +1134,7 @@ const errors = validateFile(jsonPath);
 if (errors.length) fail(jsonPath + ' が、テストケースの JSON の形から外れている。\n' + errors.join('\n'), 'node check-test-cases-json.js で外れた箇所を確かめて直してから、もう一度実行する');
 loadViewTable();
 loadTypes();
+SHOWN = shownNames(materialPaths(J));
 const { doc: DOC, store: STORE } = toDoc(J, path.basename(jsonPath), path.dirname(path.resolve(jsonPath)));
 const html = codeSpans(renderPage([DOC], STORE, J));
 // 書く前に、今ある HTML と書く中身を比べる。同じ中身なら書かず、違う中身は --yes があるときだけ上書きする

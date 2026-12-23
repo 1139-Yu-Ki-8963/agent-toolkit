@@ -210,7 +210,7 @@ if (!pw) {
     fail('ブラウザを起動できない(' + String(e.message).split('\n')[0] + ')', 'サンドボックスの中で実行しているときは、サンドボックスの外で、もう一度実行する', 5);
   }
   if (shots) fs.mkdirSync(shots, { recursive: true });
-  const url = 'file://' + path.resolve(htmlPath);
+  const url = require('url').pathToFileURL(path.resolve(htmlPath)).href;
   // 横に動く枠(overflow が auto か scroll の要素)の外の要素が、枠をはみ出さないかを測る
   const measure = () => {
     const out = [];
