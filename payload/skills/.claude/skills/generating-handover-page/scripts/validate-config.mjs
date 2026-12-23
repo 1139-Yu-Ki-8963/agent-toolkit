@@ -13,7 +13,7 @@ import { loadAjv } from './load-ajv.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SCHEMA = path.join(HERE, '..', 'references', '一式の設定.schema.json');
 export const BANNED_WORDS = ['まだ', '残って', '確かめていない', '作成中'];
-export const REQUIRED_ITEMS = ['アプリの URL', 'DB', 'アプリのリポジトリのフォルダ'];
+export const REQUIRED_ITEMS = ['git', 'アプリ', 'テスト用の DB'];
 // http と https の URL の中の文字は、PC のパスとして判定しないので、先に取り除く
 const URL_PART = /https?:\/\/[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]+/g;
 // ホーム、一時フォルダ、Windows のドライブ(区切りは \ と / の両方)
@@ -79,21 +79,26 @@ export function validate(configPath, kitDir) {
 
   list(c.渡すスキル).forEach((skill, i) => {
     const s = rec(skill);
-    const onDemand = s.扱い === '必要なときに使う';
-    if (onDemand && s.頼み方の文 === undefined) add(`/渡すスキル/${i}/頼み方の文`, '扱いが「必要なときに使う」なのに欄がない', '頼み方の文を書く');
-    if (!onDemand && s.頼み方の文 !== undefined) add(`/渡すスキル/${i}/頼み方の文`, '扱いが「必要なときに使う」でないのに欄がある', '欄を消すか、扱いを直す');
+    const later = s.扱い === '実行のあとに使う';
+    if (later && s.頼み方 === undefined) add(`/渡すスキル/${i}/頼み方`, '扱いが「実行のあとに使う」なのに欄がない', '頼み方を書く');
+    if (!later && s.頼み方 !== undefined) add(`/渡すスキル/${i}/頼み方`, '扱いが「実行のあとに使う」でないのに欄がある', '欄を消すか、扱いを直す');
   });
 
   const scope = rec(c.確かめた範囲);
+  const kinds = list(c.見本の種類).map((x) => rec(x).名前);
+  kinds.forEach((name, i) => {
+    if (kinds.indexOf(name) !== i) add(`/見本の種類/${i}/名前`, `名前「${name}」が重なる`, '名前を 1 つにする');
+  });
   list(c.見本).forEach((sample, i) => {
     const s = rec(sample);
+    if (s.種類 !== undefined && !kinds.includes(s.種類)) add(`/見本/${i}/種類`, `見本の種類にない種類「${s.種類}」`, '見本の種類に同じ名前を足すか、種類を直す');
     if (s.工程 !== undefined && !list(scope.工程).includes(s.工程)) add(`/見本/${i}/工程`, `確かめた範囲にない工程「${s.工程}」`, '確かめた範囲の工程のどれかにする');
     if (s.業務の名前 !== undefined && !list(scope.業務).includes(s.業務の名前)) add(`/見本/${i}/業務の名前`, `確かめた範囲にない業務「${s.業務の名前}」`, '確かめた範囲の業務のどれかにする');
   });
 
   const paths = [
     ...list(c.見本).map((x, i) => [`/見本/${i}/パス`, rec(x).パス]),
-    ...list(c.補足資料).map((x, i) => [`/補足資料/${i}/パス`, rec(x).パス]),
+    ...list(c.補足資料).flatMap((x, i) => list(rec(x).パス).map((p, j) => [`/補足資料/${i}/パス/${j}`, p])),
     ...list(c.資料へのお願い).map((x, i) => [`/資料へのお願い/${i}/見本のパス`, rec(x).見本のパス]),
   ];
   for (const [ptr, rel] of paths) {

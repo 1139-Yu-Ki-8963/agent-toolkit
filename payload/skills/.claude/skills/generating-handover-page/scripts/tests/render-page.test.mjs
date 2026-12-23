@@ -26,38 +26,69 @@ test('合格の条件 5: 同じ設定を 2 回渡すと、同じ HTML ができ�
   assert.equal(make('a.html').html, make('b.html').html);
 });
 
-test('7 つの章が順に並び、見本は種類の順で新しいタブで開く', { skip: AJV_SKIP }, () => {
+// タグを除いた、表の行ごとのセルの文
+const rows = (html, cls) => {
+  const box = html.slice(html.indexOf(`<div class="box stack-table ${cls}">`)).split('</table>')[0];
+  return [...box.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map((r) => [...r[1].matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/g)].map((m) => m[1].replace(/<small>[\s\S]*?<\/small>|<[^>]*>/g, '')));
+};
+
+test('見本と同じ章立て、表の行と列、手順の数を持つ', { skip: AJV_SKIP }, () => {
   const { html } = make('a.html');
-  const titles = [...html.matchAll(/<span class="num">\d<\/span><span>([^<]+)<\/span>/g)].map((m) => m[1]);
-  assert.deepEqual(titles, ['渡すスキル', 'サンプル商店の返品の受付での見本', 'プロジェクトのための補足資料', '最初から最後までを実行するプロンプト', '使うツールと、使ってよいかの確認', '取り扱いと、実行のときの注意', '資料へのお願い']);
-  const links = [...html.matchAll(/<a class="so-card sample" href="([^"]+)" target="_blank" rel="noopener noreferrer"/g)].map((m) => decodeURIComponent(m[1]).split('/').pop());
-  assert.deepEqual(links, ['E2Eの結果.html', '返品.spec.js', 'テストケース.md', 'シナリオ.md']);
-  assert.ok(!html.includes('業務: '), '業務が 1 つのときは、業務の見出しを出さない');
+  const titles = [...html.matchAll(/data-chapter><h2>([^<]+)<\/h2>/g)].map((m) => m[1]);
+  assert.deepEqual(titles, ['1. お渡しする skill', '2. 「サンプル商店」の「返品」での見本', '3. 「サンプル商店」のための補足資料', '4. 最初から最後までを実行するプロンプト', '1. 使うツール', '2. 取り扱いと実行のときの注意', '3. 資料へのお願い']);
+  assert.deepEqual([...html.matchAll(/<p class="group">([^<]+)<\/p>/g)].map((m) => m[1]), ['テストを作る', 'E2E で流す']);
+  assert.equal([...html.matchAll(/data-skill>/g)].length, 8);
+  assert.equal([...html.matchAll(/class="arrow"/g)].length, 6);
+  const matrix = rows(html, 'matrix');
+  assert.deepEqual(matrix[0], ['', '結合テスト', '総合テスト']);
+  assert.deepEqual(matrix.slice(1).map((r) => r[0]), ['E2E の結果', 'E2E のテストコード', 'テストケース', 'シナリオ']);
+  assert.ok(matrix.every((r) => r.length === 3));
+  assert.deepEqual(rows(html, 'materials')[0], ['資料', '何のために要るか', '置く場所']);
+  assert.equal(rows(html, 'materials').length, 7);
+  assert.deepEqual(rows(html, 'need').map((r) => r[0]), ['用意するもの', 'OS', 'Claude Code', 'Node.js、npm', 'git', 'アプリ', 'テスト用の DB', 'psql']);
+  assert.deepEqual(rows(html, 'tools')[0], ['ツール', '何に使うか', '確かめた版', 'ライセンス', '出典']);
+  assert.equal([...html.matchAll(/data-step>/g)].length, 5);
+  assert.equal([...html.matchAll(/<div class="tree">/g)].length, 2);
+  assert.ok(!html.includes('class="job"'), '業務が 1 つのときは、業務の名前を出さない');
 });
 
-test('業務が 2 つ以上あるときは、業務の見出しで分ける', { skip: AJV_SKIP }, () => {
-  const { html } = make('c.html', (c) => { c.確かめた範囲.業務.push('交換'); c.見本[0].業務の名前 = '交換'; });
-  assert.ok(html.includes('<h4>業務: 返品</h4>') && html.includes('<h4>業務: 交換</h4>'));
+test('3 種類の扱いの skill は、それぞれの見た目で出る', { skip: AJV_SKIP }, () => {
+  const { html } = make('k.html');
+  const cards = [...html.matchAll(/<li class="(skill[^"]*)" data-skill>([\s\S]*?)<\/li>/g)];
+  const [done, run, , later] = cards;
+  assert.equal(done[1], 'skill done');
+  assert.ok(done[2].includes('<span class="tag">実施済み</span>'));
+  assert.equal(run[1], 'skill');
+  assert.ok(!run[2].includes('class="tag') && !run[2].includes('data-copy'));
+  assert.equal(later[1], 'skill later');
+  assert.ok(later[2].includes('<span class="tag after">実行のあとに使う</span>'));
+  assert.ok(later[2].includes('>頼み方をコピー(結合)</button>'));
+});
+
+test('業務が 2 つあるときは、見本の表のマスで業務を見分けられる', { skip: AJV_SKIP }, () => {
+  const { html } = make('c.html', (c) => { c.確かめた範囲.業務.push('交換'); c.見本.push({ ...c.見本[0], 業務の名前: '交換' }); });
+  assert.ok(html.includes('「返品」「交換」での見本'));
+  assert.ok(html.includes('<span class="job">業務: 返品</span>') && html.includes('<span class="job">業務: 交換</span>'));
 });
 
 test('</script> と <>& は文字として出し、値の中の {{ }} は置き換えない', { skip: AJV_SKIP }, () => {
   const { html } = make('d.html', (c) => { c.注意[0] = '</script><script>alert(1)</script> & {{MAIN}}'; });
   assert.ok(html.includes('&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt; &amp; {{MAIN}}'));
-  assert.equal(html.match(/<\/script>/g).length, 2);
+  assert.equal(html.match(/<\/script>/g).length, 1);
 });
 
 test('日本語と空白を含むパスは、URL の形にしたリンクから開ける', { skip: AJV_SKIP }, () => {
-  const { html } = make('a.html');
-  const target = /<a href="(\.\/%E8%A3%9C[^"]+)"/.exec(html)[1];
-  assert.ok(!target.includes(' '));
-  assert.ok(fs.existsSync(path.join(kit.dir, decodeURIComponent(target))));
+  fs.writeFileSync(path.join(kit.dir, '見本', '返品の 流れ.md'), 'x');
+  const { html } = make('s.html', (c) => { c.見本[0].パス = '見本/返品の 流れ.md'; });
+  const targets = [...html.matchAll(/<a href="(\.\/[^"]+)"/g)].map((m) => m[1]);
+  assert.ok(targets.every((t) => !t.includes(' ') && fs.existsSync(path.join(kit.dir, decodeURIComponent(t)))), targets.join(' '));
 });
 
-test('入力欄は、選べる値があるときは select、ないときは input にする', { skip: AJV_SKIP }, () => {
+test('入力欄は、選べる値があるときは切り替え、ないときは例を持つ入力欄にする', { skip: AJV_SKIP }, () => {
   const { html } = make('a.html');
-  assert.match(html, /<select data-field="工程"/);
-  assert.match(html, /<input type="text" data-field="アプリのリポジトリのパス"/);
-  assert.match(html, /data-slot="工程">【入れる値: 工程】<\/span>/);
+  assert.match(html, /<input type="radio" name="工程" data-field="工程" value="結合" autocomplete="off" checked>/);
+  assert.match(html, /<input type="text" data-field="アプリのリポジトリのパス"[^>]*placeholder="例: projects\/sample-shop">/);
+  assert.match(html, /data-slot="工程">\(工程\)<\/span>/);
   for (const [pre] of html.matchAll(/<pre[\s\S]*?<\/pre>/g)) assert.doesNotMatch(pre, /\{\{/);
 });
 
@@ -86,12 +117,3 @@ test('Ajv がないときは、理由と次にすることを 2 行で出し、�
   }
 });
 
-test('設置のプロンプトは、置くスキルのフォルダと、補足資料のパスと置く場所を持つ', { skip: AJV_SKIP }, () => {
-  const { html } = make('e.html', (c) => { c.渡すスキル[1].扱い = '実施済み。補足資料で渡す'; });
-  const [install, run] = [...html.matchAll(/<pre[\s\S]*?<\/pre>/g)].map((m) => m[0]);
-  assert.ok(install.includes('- generating-test-cases-sample'));
-  assert.ok(install.includes('- fixing-test-cases-sample'));
-  assert.ok(!install.includes('- setting-up-test-data-sample'));
-  assert.ok(install.includes('- 補足資料/店の 決まり/返品の 流れ.md → docs/業務 の下'));
-  assert.ok(!run.includes('置く補足資料'));
-});

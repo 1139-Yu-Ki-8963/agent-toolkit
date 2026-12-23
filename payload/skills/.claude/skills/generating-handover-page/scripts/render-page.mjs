@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 一式の設定の値をひな形に入れて、説明の HTML を作る
 // 引数: "<一式の設定のファイルのパス>" "<一式のフォルダのパス>" "<書く HTML のパス>"
-// 読むもの: 一式の設定のファイル、assets/page-template.html、assets/skill-output.css、assets/skill-output-theme.js、references/一式の設定.schema.json、.tools/node_modules の Ajv、設定が指すファイルとフォルダの有無
+// 読むもの: 一式の設定のファイル、assets/page-template.html、references/一式の設定.schema.json、.tools/node_modules の Ajv、設定が指すファイルとフォルダの有無
 // 書くもの: <書く HTML のパス>
 // 終了コード: 0 は書いた。1 は設定に外れがあるか、書けない。2 は引数の誤り
 import fs from 'node:fs';
@@ -10,132 +10,130 @@ import { fileURLToPath } from 'node:url';
 import { validate, PLACEHOLDER } from './validate-config.mjs';
 
 const ASSETS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets');
-const KINDS = ['E2E の結果', 'E2E のテストコード', 'テストケース', 'シナリオ'];
 const STAGES = ['結合', '総合'];
-const HANDLING = {
-  'プロンプトで流す': { kind: 'run', tag: 'mark-run', icon: '▶' },
-  '実施済み。補足資料で渡す': { kind: 'done', tag: 'so-tag-ok', icon: '✓' },
-  '必要なときに使う': { kind: 'need', tag: 'so-tag-warn', icon: '◇' },
-};
 
 // HTML の特殊文字を、タグや属性の区切りとしてでなく文字として出す
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+// 設定の文の `名前` は、ファイルやフォルダの名前の札にする
+const rich = (s) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
 // 日本語と空白を含むパスを、区切りを残して URL の形にする。先頭の ./ は、コロンを持つ名前を URL の種類と読ませないため
 const href = (rel) => './' + String(rel).split('/').map(encodeURIComponent).join('/');
 const newTab = 'target="_blank" rel="noopener noreferrer"';
 
-// 文書の絵。種類ごとに中の線を変える
-const GLYPHS = [
-  '<path d="M13 37l7 7 13-14"/>',
-  '<path d="M19 28l-7 8 7 8M29 28l7 8-7 8"/>',
-  '<path d="M12 29l3 3 5-5M24 30h12M12 42l3 3 5-5M24 43h12"/>',
-  '<circle cx="15" cy="29" r="3"/><circle cx="33" cy="45" r="3"/><path d="M18 29h12a4 4 0 0 1 0 8H18a4 4 0 0 0 0 8h12"/>',
-];
-const picture = (i) => `<svg viewBox="0 0 48 60" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h26l12 12v42H5z"/><path d="M31 3v12h12"/>${GLYPHS[i]}</svg>`;
-const WARNING = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 21h20z"/><path d="M12 10v5M12 18h.01"/></svg>';
+// cls を持つ表は、幅が狭いときに 1 行ずつの塊にする。行は、見出しのセルを {th} で渡せる
+const table = (head, rows, cls = '') => `<div class="box stack-table ${cls}"><table><thead><tr>${head.map((h) => `<th scope="col">${h.html ?? esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((cells) => `<tr>${cells.map((c, i) => (c.th !== undefined ? `<th scope="row">${c.th}</th>` : `<td data-label="${esc(head[i].label ?? head[i])}">${c}</td>`)).join('')}</tr>`).join('')}</tbody></table></div>`;
 
-const table = (head, rows) => `<table class="so-table rows"><thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.map((cells) => `<tr>${cells.map((c, i) => `<td data-label="${head[i]}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-
+// 渡すスキルは、区分ごとに 1 列の流れ図にする。番号は、並ぶ順に通して振る
 function skills(c) {
-  return `<ul class="stack">${c.渡すスキル.map((s, i) => {
-    const h = HANDLING[s.扱い];
-    const ask = s.頼み方の文 === undefined ? '' : `<div class="ask"><span class="so-sub">頼み方</span><span class="ask-text" id="ask-${i}">${esc(s.頼み方の文)}</span><button type="button" class="so-btn" data-copy="ask-${i}">コピー</button><span class="copy-status" role="status"></span></div>`;
-    return `<li class="so-card card-row kind-${h.kind}"><span class="so-tag mark ${h.tag}"><span aria-hidden="true">${h.icon}</span>${esc(s.扱い)}</span><div><p class="lead-line">${esc(s.説明)}</p><div class="meta"><span>できるもの <strong>${esc(s.できるものの名前)}</strong></span><span class="so-sub">${esc(s.区分)}</span><span class="path so-sub">${esc(s.フォルダの名前)}</span></div>${ask}</div></li>`;
-  }).join('')}</ul>`;
-}
-
-function samples(c) {
-  const many = c.確かめた範囲.業務.length > 1;
-  const row = (s) => `<li><a class="so-card sample" href="${esc(href(s.パス))}" ${newTab} data-sample>${picture(KINDS.indexOf(s.種類))}<span><strong>${esc(s.種類)}</strong><span class="path">${esc(s.パス)}</span><span class="so-sub">できる場所: ${esc(s.できる場所)}</span></span><span class="open">開く ↗</span></a></li>`;
-  // 読む人が工程ごとに同じ順で探せるように、見本を種類の一覧の順に並べる
-  const ordered = (list) => `<ul class="stack">${[...list].sort((a, b) => KINDS.indexOf(a.種類) - KINDS.indexOf(b.種類)).map(row).join('')}</ul>`;
-  return STAGES.map((stage) => {
-    const list = c.見本.filter((s) => s.工程 === stage);
-    if (list.length === 0) return '';
-    const body = many
-      ? c.確かめた範囲.業務.map((job) => {
-        const of = list.filter((s) => s.業務の名前 === job);
-        return of.length ? `<h4>業務: ${esc(job)}</h4>${ordered(of)}` : '';
-      }).join('')
-      : ordered(list);
-    return `<h3 class="stage"><span class="so-tag mark-run">${stage}</span>テスト</h3>${body}`;
+  const groups = [...new Set(c.渡すスキル.map((s) => s.区分))];
+  let number = 0;
+  return groups.map((group) => {
+    const cards = c.渡すスキル.filter((s) => s.区分 === group).map((s, at) => {
+      number += 1;
+      const done = s.扱い === '実施済み';
+      const later = s.扱い === '実行のあとに使う';
+      const tag = done ? '<span class="tag">実施済み</span>' : later ? '<span class="tag after">実行のあとに使う</span>' : '';
+      const asks = (s.頼み方 ?? []).map((a, i) => `<div class="ask"><button type="button" class="ask-button" data-copy="ask-${number}-${i}">頼み方をコピー${a.名前 ? `(${esc(a.名前)})` : ''}</button><span class="copy-status" role="status"></span><span id="ask-${number}-${i}" hidden>${esc(a.文)}</span></div>`).join('');
+      // 4 枚で折り返すので、行の先頭の矢印は、横に並ぶ幅では隠し、縦に並ぶ幅では出す
+      const arrow = at ? `<li class="arrow${at % 4 ? '' : ' row-start'}" aria-hidden="true">→</li>` : '';
+      return `${arrow}<li class="skill${done ? ' done' : ''}${later ? ' later' : ''}" data-skill><p class="skill-title"><span class="num">${number}</span><span>${esc(s.説明)}</span></p>${tag}<p class="folder">${esc(s.フォルダの名前)}</p>${asks}<p class="result">${rich(s.できるものの名前)}</p></li>`;
+    }).join('');
+    return `<p class="group">${esc(group)}</p><ol class="flow">${cards}</ol>`;
   }).join('');
 }
 
-function materials(c) {
-  const lead = '<p>この資料は、スキルがプロジェクトの資料に合わせて動くためのものです。</p>';
-  if (c.補足資料.length === 0) return `${lead}<p class="so-sub">なし</p>`;
-  return lead + table(['資料', '何のために要るか', '置く場所'], c.補足資料.map((m) => [
-    `<a href="${esc(href(m.パス))}" ${newTab}>${esc(m.名前)}</a><div class="path so-sub">${esc(m.パス)}</div>`,
-    `<span class="text">${esc(m.目的)}</span>`,
-    esc(m.置く場所),
-  ]));
+// ファイルは文書の絵に拡張子を書く。フォルダは絵を付けない
+function picture(rel) {
+  const ext = /\.([A-Za-z0-9]{1,4})$/.exec(rel)?.[1];
+  if (!ext) return '';
+  return `<svg viewBox="0 0 34 42" aria-hidden="true"><path d="M3 2h19l9 9v29H3z M22 2v9h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><rect x="0" y="24" width="28" height="11" rx="2" fill="currentColor"/><text x="14" y="32.5" text-anchor="middle" font-size="8" font-weight="700" fill="#fff">${esc(ext.toUpperCase())}</text></svg>`;
 }
 
-// 設定の文に書き忘れがあっても、設置のプロンプトだけでスキルと補足資料の設置が終わるように、置くものの一覧を必ず付ける
-function installList(c) {
-  const skillLines = c.渡すスキル.filter((s) => s.扱い !== '実施済み。補足資料で渡す').map((s) => `- ${s.フォルダの名前}`);
-  const materialLines = c.補足資料.map((m) => `- ${m.パス} → ${m.置く場所}`);
-  const groups = [['置くスキルのフォルダ(一式の中から探す):', skillLines], ['置く補足資料(一式の中のパス → 置く場所):', materialLines]];
-  return groups.filter(([, lines]) => lines.length).map(([title, lines]) => `\n\n${title}\n${lines.join('\n')}`).join('');
+function samples(c) {
+  const jobs = c.確かめた範囲.業務;
+  const stages = STAGES.filter((s) => c.確かめた範囲.工程.includes(s));
+  const link = (s) => `<div class="sample">${picture(s.パス)}<div>${jobs.length > 1 ? `<span class="job">業務: ${esc(s.業務の名前)}</span>` : ''}<a href="${esc(href(s.パス))}" ${newTab} data-sample>${esc(s.パス)}</a>${s.印 ? `<br><span class="tag">${esc(s.印)}</span>` : ''}</div></div>`;
+  const rows = c.見本の種類.filter((k) => c.見本.some((s) => s.種類 === k.名前)).map((k) => [
+    { th: `<span class="kind">${esc(k.名前)}${k.説明 ? `<small>${rich(k.説明)}</small>` : ''}</span>` },
+    ...stages.map((stage) => jobs.flatMap((job) => c.見本.filter((s) => s.種類 === k.名前 && s.工程 === stage && s.業務の名前 === job)).map(link).join('') || 'なし'),
+  ]);
+  const head = [{ html: '', label: '' }, ...stages.map((s) => ({ html: `<span class="stage${s === '総合' ? ' system' : ''}">${s}テスト</span>`, label: `${s}テスト` }))];
+  return table(head, rows, 'matrix');
 }
+
+function materials(c) {
+  const lead = `<p class="lead">skill が「${esc(c.プロジェクトの名前)}」の資料で動くために、こちらで用意した資料です。置く場所へは、4 章の設置のプロンプトが写します。</p>`;
+  if (c.補足資料.length === 0) return '<p class="lead">なし</p>';
+  return lead + table(['資料', '何のために要るか', '置く場所'], c.補足資料.map((m) => [
+    `<span class="chips">${m.名前.map((n) => `<code>${esc(n)}</code>`).join('')}</span>`,
+    `<span class="text">${rich(m.目的)}</span>`,
+    rich(m.置く場所),
+  ]), 'materials');
+}
+
+const step = (n, title, body = '') => `<div class="step" data-step><h3><span class="num">${n}</span><span>${title}</span></h3>${body ? `<div class="step-body">${body}</div>` : ''}</div>`;
+const LOOK = { ここに置く: 'tag here', 注意: 'tag warn', ふつう: 'tag' };
 
 function prompts(c) {
-  const need = `<h3>用意するもの</h3>${table(['名前', '条件'], c.用意するもの.map((x) => [`<strong>${esc(x.名前)}</strong>`, `<span class="text">${esc(x.条件)}</span>`]))}`;
-  const fields = c.入力する値.length === 0 ? '' : `<h3>入れる値</h3><div class="fields">${c.入力する値.map((v) => {
-    const control = v.選べる値
-      ? `<select data-field="${esc(v.名前)}" autocomplete="off"><option value="">選んでください</option>${v.選べる値.map((o) => `<option value="${esc(o)}">${esc(o)}</option>`).join('')}</select>`
-      : `<input type="text" data-field="${esc(v.名前)}" autocomplete="off" spellcheck="false">`;
-    return `<label>${esc(v.名前)}${control}</label>`;
-  }).join('')}</div>`;
+  const need = table(['用意するもの', '条件'], c.用意するもの.map((x) => [esc(x.名前), `<span class="text">${rich(x.条件)}</span>`]), 'need');
+  const trees = `<div class="trees">${c.フォルダの図.map((t) => `<div class="tree"><b>${esc(t.名前)}</b><p>${esc(t.説明)}</p><ul>${t.行.map((line) => `<li${(line.印 ?? []).some((m) => m.見た目 === 'ここに置く') ? ' class="here"' : ''}><span>${esc(line.パス)}</span>${(line.印 ?? []).map((m) => `<span class="${LOOK[m.見た目]}">${esc(m.文)}</span>`).join('')}</li>`).join('')}</ul></div>`).join('')}</div>`;
+  const fields = `<div class="fields">${c.入力する値.map((v) => (v.選べる値
+    ? `<fieldset class="field"><legend>${esc(v.名前)}</legend><div class="segment">${v.選べる値.map((o, i) => `<label><input type="radio" name="${esc(v.名前)}" data-field="${esc(v.名前)}" value="${esc(o)}" autocomplete="off"${i ? '' : ' checked'}><span>${esc(o)}</span></label>`).join('')}</div></fieldset>`
+    : `<label class="field"><span>${esc(v.名前)}</span><input type="text" data-field="${esc(v.名前)}" autocomplete="off" spellcheck="false"${v.例 ? ` placeholder="例: ${esc(v.例)}"` : ''}></label>`)).join('')}</div>`;
   const block = (key, i) => {
     // split の結果は、偶数番目が地の文、奇数番目が差し込みの名前
-    const body = c.プロンプト[key].split(PLACEHOLDER).map((part, n) => (n % 2 ? `<span class="slot" data-slot="${esc(part)}">【入れる値: ${esc(part)}】</span>` : esc(part))).join('') + (key === '設置' ? esc(installList(c)) : '');
-    return `<div class="so-card prompt"><div class="prompt-head"><h3>${i + 1}. ${key}のプロンプト</h3><span><span class="copy-status" role="status"></span> <button type="button" class="so-btn-primary" data-copy="prompt-${i}">コピー</button></span></div><pre id="prompt-${i}">${body}</pre></div>`;
+    const body = c.プロンプト[key].split(PLACEHOLDER).map((part, n) => (n % 2 ? `<span class="slot" data-slot="${esc(part)}">(${esc(part)})</span>` : esc(part))).join('');
+    return `<div class="prompt"><div class="prompt-copy"><button type="button" data-copy="prompt-${i}">コピー</button><span class="copy-status" role="status"></span></div><pre id="prompt-${i}">${body}</pre></div>`;
   };
-  return `${need}${fields}<div class="stack">${['設置', '実行'].map(block).join('')}</div>`;
+  return need + [
+    step(1, '一式のフォルダを、プロジェクトのフォルダの直下に置く', trees),
+    step(2, '値を入れる', fields),
+    step(3, '設置のプロンプトを、Claude Code に入力する', block('設置', 0)),
+    step(4, '一式のフォルダを、プロジェクトのフォルダの外へ出して、Claude Code を開き直す'),
+    step(5, '実行のプロンプトを、Claude Code に入力する', block('実行', 1)),
+  ].join('');
 }
 
 function tools(c) {
-  return table(['ツール', '用途', '確かめた版', 'ライセンス', '出典'], c.使うツール.map((t) => [
-    `<strong>${esc(t.名前)}</strong>`, `<span class="text">${esc(t.用途)}</span>`, esc(t.確かめた版), esc(t.ライセンス),
+  return table(['ツール', '何に使うか', '確かめた版', 'ライセンス', '出典'], c.使うツール.map((t) => [
+    `<strong>${esc(t.名前)}</strong>`, `<span class="text">${rich(t.用途)}</span>`, esc(t.確かめた版), esc(t.ライセンス),
     `<a href="${esc(t['出典の URL'])}" ${newTab}>${esc(t['出典の URL'])}</a>`,
-  ]));
+  ]), 'tools');
 }
 
-const notes = (c) => `<ul class="stack">${c.注意.map((n) => `<li class="so-card note">${WARNING}<span class="text">${esc(n)}</span></li>`).join('')}</ul>`;
+const notes = (c) => `<ul class="notes">${c.注意.map((n) => `<li class="text">${rich(n)}</li>`).join('')}</ul>`;
 
 function requests(c) {
-  if (c.資料へのお願い.length === 0) return '<p class="so-sub">なし</p>';
-  return `<ul class="stack">${c.資料へのお願い.map((r) => `<li class="so-card"><h3 class="change-title">${esc(r.見出し)}</h3><div class="change"><div><b>いま</b><span class="text">${esc(r.いま)}</span></div><span aria-hidden="true">→</span><div class="to"><b>お願い</b><span class="text">${esc(r.お願い)}</span></div></div><a href="${esc(href(r.見本のパス))}" ${newTab} data-sample>見本を開く ↗ <span class="path">${esc(r.見本のパス)}</span></a></li>`).join('')}</ul>`;
+  if (c.資料へのお願い.length === 0) return '<p class="lead">なし</p>';
+  return c.資料へのお願い.map((r) => `<div class="request" data-request><h3>${esc(r.見出し)}</h3>${table(['いま', 'お願い'], [[`<span class="text">${rich(r.いま)}</span>`, `<span class="text">${rich(r.お願い)}</span>`]])}<a href="${esc(href(r.見本のパス))}" ${newTab} data-sample>添える見本を開く</a></div>`).join('');
 }
 
 export function render(c) {
+  const jobs = c.確かめた範囲.業務.map((j) => `「${j}」`).join('');
+  const project = `「${c.プロジェクトの名前}」`;
   const pages = [
-    ['お渡しするもの', [
-      ['渡すスキル', skills],
-      [`${c.プロジェクトの名前}での見本`, samples],
-      ['プロジェクトのための補足資料', materials],
+    { title: 'お渡しするもの', menu: 'skill、見本、補足資料、プロンプト', lead: `<p>${esc(c.一式の説明)}${esc(c.確かめた日)} に、${esc(project)}の${esc(jobs)}で確かめました。</p>`, chapters: [
+      ['お渡しする skill', skills],
+      [`${project}の${jobs}での見本`, samples],
+      [`${project}のための補足資料`, materials],
       ['最初から最後までを実行するプロンプト', prompts],
-    ]],
-    ['注意事項(必ずお読みください)', [
-      ['使うツールと、使ってよいかの確認', tools],
-      ['取り扱いと、実行のときの注意', notes],
+    ] },
+    { title: '注意事項', menu: '必ずお読みください', lead: '', chapters: [
+      ['使うツール', tools],
+      ['取り扱いと実行のときの注意', notes],
       ['資料へのお願い', requests],
-    ]],
+    ] },
   ];
-  const side = `<p class="project">${esc(c.プロジェクトの名前)}</p><dl class="facts"><dt>確かめた日</dt><dd>${esc(c.確かめた日)}</dd><dt>業務</dt><dd>${esc(c.確かめた範囲.業務.join('、'))}</dd><dt>工程</dt><dd>${esc(STAGES.filter((s) => c.確かめた範囲.工程.includes(s)).join('、'))}</dd></dl><ol class="pages">${pages.map(([title, chapters], p) => `<li><a class="page-link" href="#page-${p + 1}">${title}</a><ol class="sub">${chapters.map(([name], i) => `<li><a href="#c${p + 1}-${i + 1}"><span>${i + 1}.</span><span>${esc(name)}</span></a></li>`).join('')}</ol></li>`).join('')}</ol>`;
-  const main = pages.map(([title, chapters], p) => `<section class="page" id="page-${p + 1}" data-page><h1>${title}</h1>${chapters.map(([name, body], i) => `<section class="chapter" id="c${p + 1}-${i + 1}" data-chapter><h2><span class="num">${i + 1}</span><span>${esc(name)}</span></h2>${body(c)}</section>`).join('\n')}</section>`).join('\n');
+  const side = `<p class="kit">${esc(c.一式の名前)}</p><p class="project">${esc(c.プロジェクトの名前)}</p>${pages.map((page, p) => `<a class="page-link" href="#page-${p + 1}"><b>${page.title}</b><small>${page.menu}</small></a>`).join('')}`;
+  const main = pages.map((page, p) => `<section class="page" id="page-${p + 1}" data-page><h1>${page.title}</h1>${page.lead}${page.chapters.map(([name, body], i) => `<section class="chapter" id="c${p + 1}-${i + 1}" data-chapter><h2>${i + 1}. ${esc(name)}</h2>${body(c)}</section>`).join('\n')}</section>`).join('\n');
   const read = (name) => fs.readFileSync(path.join(ASSETS, name), 'utf8').trimEnd();
   const parts = {
     TITLE: `これだけお読みください - ${esc(c.プロジェクトの名前)}`,
-    SKILL_OUTPUT_CSS: read('skill-output.css'),
-    THEME_JS: read('skill-output-theme.js'),
     SIDE: side,
     MAIN: main,
   };
   // 1 回の置き換えで入れるので、設定の値の中の {{ }} は置き換わらない
-  return read('page-template.html').replace(/\{\{(TITLE|SKILL_OUTPUT_CSS|THEME_JS|SIDE|MAIN)\}\}/g, (m, key) => parts[key]) + '\n';
+  return read('page-template.html').replace(/\{\{(TITLE|SIDE|MAIN)\}\}/g, (m, key) => parts[key]) + '\n';
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

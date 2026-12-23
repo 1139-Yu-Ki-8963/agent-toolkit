@@ -2,6 +2,10 @@
   "type": "object",
   "additionalProperties": false,
   "required": [
+    "一式の名前",
+    "一式の説明",
+    "見本の種類",
+    "フォルダの図",
     "プロジェクトの名前",
     "確かめた日",
     "確かめた範囲",
@@ -16,6 +20,102 @@
     "資料へのお願い"
   ],
   "properties": {
+    "一式の名前": {
+      "type": "string",
+      "minLength": 1
+    },
+    "一式の説明": {
+      "type": "string",
+      "minLength": 1
+    },
+    "見本の種類": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "名前"
+        ],
+        "properties": {
+          "名前": {
+            "type": "string",
+            "minLength": 1
+          },
+          "説明": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "フォルダの図": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "名前",
+          "説明",
+          "行"
+        ],
+        "properties": {
+          "名前": {
+            "type": "string",
+            "minLength": 1
+          },
+          "説明": {
+            "type": "string",
+            "minLength": 1
+          },
+          "行": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "パス"
+              ],
+              "properties": {
+                "パス": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "印": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "文",
+                      "見た目"
+                    ],
+                    "properties": {
+                      "文": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "見た目": {
+                        "type": "string",
+                        "enum": [
+                          "ここに置く",
+                          "注意",
+                          "ふつう"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "プロジェクトの名前": {
       "type": "string",
       "minLength": 1
@@ -88,13 +188,30 @@
             "type": "string",
             "enum": [
               "プロンプトで流す",
-              "実施済み。補足資料で渡す",
-              "必要なときに使う"
+              "実施済み",
+              "実行のあとに使う"
             ]
           },
-          "頼み方の文": {
-            "type": "string",
-            "minLength": 1
+          "頼み方": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "文"
+              ],
+              "properties": {
+                "名前": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "文": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
           }
         }
       }
@@ -109,8 +226,7 @@
           "工程",
           "種類",
           "業務の名前",
-          "パス",
-          "できる場所"
+          "パス"
         ],
         "properties": {
           "工程": {
@@ -122,12 +238,7 @@
           },
           "種類": {
             "type": "string",
-            "enum": [
-              "E2E の結果",
-              "E2E のテストコード",
-              "テストケース",
-              "シナリオ"
-            ]
+            "minLength": 1
           },
           "業務の名前": {
             "type": "string",
@@ -137,7 +248,7 @@
             "type": "string",
             "minLength": 1
           },
-          "できる場所": {
+          "印": {
             "type": "string",
             "minLength": 1
           }
@@ -157,8 +268,12 @@
         ],
         "properties": {
           "名前": {
-            "type": "string",
-            "minLength": 1
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
           },
           "目的": {
             "type": "string",
@@ -169,8 +284,12 @@
             "minLength": 1
           },
           "パス": {
-            "type": "string",
-            "minLength": 1
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
           }
         }
       }
@@ -217,6 +336,10 @@
               "type": "string",
               "minLength": 1
             }
+          },
+          "例": {
+            "type": "string",
+            "minLength": 1
           }
         }
       }
@@ -272,7 +395,7 @@
           "出典の URL": {
             "type": "string",
             "format": "uri",
-              "pattern": "^https:"
+            "pattern": "^https:"
           }
         }
       }

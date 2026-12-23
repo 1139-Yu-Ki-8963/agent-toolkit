@@ -74,7 +74,7 @@ test('合格の条件 6: ほかのファイルなしで開け、見本は新し�
       let copied = null;
       Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { copied = t; } } });
       const put = (name, value) => { const f = document.querySelector('[data-field="' + name + '"]'); f.value = value; f.dispatchEvent(new Event('change')); };
-      put('工程', '総合');
+      document.querySelector('input[value="総合"]').click();
       put('アプリのリポジトリのパス', 'sample-app');
       document.querySelector('[data-copy="prompt-1"]').click();
       await new Promise((r) => setTimeout(r, 100));
@@ -90,7 +90,7 @@ test('合格の条件 6: ほかのファイルなしで開け、見本は新し�
   }
 });
 
-test('空の値があるプロンプトは、コピーせずに、入れる値の名前を出す', { skip: browserSkip }, async () => {
+test('空の値があるプロンプトは、コピーせずに入れる値の名前を出し、頼み方と工程の値はコピーできる', { skip: browserSkip }, async () => {
   const browser = await openBrowser(findBrowser());
   try {
     const loaded = browser.waitFor('Page.loadEventFired');
@@ -99,52 +99,48 @@ test('空の値があるプロンプトは、コピーせずに、入れる値�
     const result = await browser.evaluate(`(async () => {
       let copied = null;
       Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { copied = t; } } });
-      const put = (name, value) => { const f = document.querySelector('[data-field="' + name + '"]'); f.value = value; f.dispatchEvent(new Event('change')); };
+      const put = (value) => { const f = document.querySelector('[data-field="アプリのリポジトリのパス"]'); f.value = value; f.dispatchEvent(new Event('input')); };
       const button = document.querySelector('[data-copy="prompt-1"]');
       const status = () => button.parentElement.querySelector('.copy-status').textContent;
-      const click = async () => { button.click(); await new Promise((r) => setTimeout(r, 100)); return { status: status(), copied }; };
-      const shown = [...document.querySelectorAll('pre')].map((p) => p.textContent).join(' ');
-      const empty = await click();
-      put('工程', '総合');
-      put('アプリのリポジトリのパス', '  ');
-      const blank = await click();
-      put('アプリのリポジトリのパス', 'sample-app');
+      const click = async (b) => { b.click(); await new Promise((r) => setTimeout(r, 100)); return { status: status(), copied }; };
+      const shown = document.getElementById('prompt-1').textContent;
+      const empty = await click(button);
+      put('  ');
+      const blank = await click(button);
+      put('sample-app');
       const cleared = status();
-      const done = await click();
-      return { shown, empty, blank, cleared, done };
+      const done = await click(button);
+      const ask = await click(document.querySelector('[data-copy^="ask-"]'));
+      return { shown, empty, blank, cleared, done, ask: ask.copied, shownPage: document.getElementById('page-1').hidden };
     })()`);
     assert.doesNotMatch(result.shown, /\{\{/);
-    assert.match(result.shown, /【入れる値: 工程】/);
-    assert.deepEqual(result.empty, { status: '「アプリのリポジトリのパス」「工程」を入れてから、コピーしてください', copied: null });
+    assert.match(result.shown, /返品の結合テスト/);
+    assert.deepEqual(result.empty, { status: '「アプリのリポジトリのパス」を入れてから、コピーしてください', copied: null });
     assert.deepEqual(result.blank, { status: '「アプリのリポジトリのパス」を入れてから、コピーしてください', copied: null });
     assert.equal(result.cleared, '');
     assert.equal(result.done.status, 'コピーしました');
-    assert.match(result.done.copied, /^sample-app で、総合テスト/);
-    assert.doesNotMatch(result.done.copied, /\{\{|入れる値/);
+    assert.match(result.done.copied, /sample-app に E2E テスト/);
+    assert.doesNotMatch(result.done.copied, /\{\{/);
+    assert.equal(result.ask, '出力/返品/テストケース-結合.json の仮の値を確定して。');
   } finally {
     await browser.close();
   }
 });
 
-test('目次の章の項目は、文字が枠の上下の中央にあり、番号と 1 行目がそろう', { skip: browserSkip }, async () => {
+test('メニューのボタンで、ページが切り替わる', { skip: browserSkip }, async () => {
   const browser = await openBrowser(findBrowser());
   try {
-    await browser.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
     const loaded = browser.waitFor('Page.loadEventFired');
     await browser.send('Page.navigate', { url: pathToFileURL(htmlPath).href });
     await loaded;
-    const items = await browser.evaluate(`[...document.querySelectorAll('.side .sub a')].map((a) => {
-      const lines = (el) => { const r = document.createRange(); r.selectNodeContents(el); return [...r.getClientRects()]; };
-      const [number, name] = [...a.children].map(lines);
-      const all = [...number, ...name];
-      const box = a.getBoundingClientRect();
-      const above = Math.min(...all.map((r) => r.top)) - box.top;
-      const below = box.bottom - Math.max(...all.map((r) => r.bottom));
-      return { lines: name.length, off: Math.abs(above - below), first: Math.abs(number[0].top - name[0].top) };
-    })`);
-    assert.equal(items.length, 7);
-    assert.ok(items.some((i) => i.lines === 1) && items.some((i) => i.lines > 1), JSON.stringify(items));
-    for (const i of items) assert.ok(i.off <= 2 && i.first <= 2, JSON.stringify(items));
+    const result = await browser.evaluate(`(async () => {
+      const shown = () => [...document.querySelectorAll('.page')].filter((p) => !p.hidden).map((p) => p.id + ':' + document.querySelector('.page-link[aria-current]').hash);
+      const first = shown();
+      document.querySelectorAll('.page-link')[1].click();
+      await new Promise((r) => setTimeout(r, 100));
+      return [first, shown()];
+    })()`);
+    assert.deepEqual(result, [['page-1:#page-1'], ['page-2:#page-2']]);
   } finally {
     await browser.close();
   }
