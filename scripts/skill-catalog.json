@@ -208,6 +208,11 @@
           "name": "reporting-daily-results",
           "ja": "本日の成果を報告する",
           "cat": "管理"
+        },
+        {
+          "name": "managing-test-input-definition",
+          "ja": "テストの入力の定義を管理する",
+          "cat": "テスト"
         }
       ]
     },

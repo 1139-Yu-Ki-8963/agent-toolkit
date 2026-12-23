@@ -479,6 +479,28 @@
         "path": null,
         "evidence": "SKILL.md:23 「ユーザーに聞く」、14 「資料のフォルダの直下の」(入力の資料のフォルダの直下)"
       }
+    ],
+    "managing-test-input-definition": [
+      {
+        "names": [
+          "入力の定義.json"
+        ],
+        "type": "聞く",
+        "item": "定義のパス",
+        "default": "なし",
+        "path": null,
+        "evidence": "SKILL.md:19 「定義のパス」"
+      },
+      {
+        "names": [
+          "入力の定義の確認.html"
+        ],
+        "type": "聞く",
+        "item": "定義のパス",
+        "default": "入力の定義と同じフォルダ",
+        "path": null,
+        "evidence": "SKILL.md:19 「定義のパス」"
+      }
     ]
   }
 }

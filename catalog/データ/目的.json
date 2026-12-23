@@ -221,6 +221,7 @@
       "stage": "基礎を整える",
       "folder": "skills",
       "flow": [
+        "managing-test-input-definition",
         "designing-business-flow-test-scenarios",
         "designing-black-box-test-cases",
         "setting-up-test-case-provisional-values"
