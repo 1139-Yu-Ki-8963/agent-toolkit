@@ -36,6 +36,8 @@ t("Google の API のキーは、行が your を持てば指摘せず、持た�
 const home = skill("home-path", { "SKILL.md": "---\nname: home-path\ndescription: 見本。\n---\n/home/" + "hanako/x と /home/" + "other/x\n" });
 r = run([home], { USER: "hanako" });
 t("Linux のホームのパスは、実行しているユーザーの名前のときだけ指摘する", r.j && r.j.findings.filter(f => f.item.includes("Linux")).length === 1);
+r = run([skill("regex", { "SKILL.md": "---\nname: regex\ndescription: 見本。\n---\n`s.replace(/~/g, x)`\n" })]);
+t("正規表現の中のチルダは、ホームのパスとして指摘しない", r.code === 0 && r.j.findings.length === 0);
 t("引数がないときは、終了コード 2", run([]).code === 2);
 t("SKILL.md のないフォルダは、終了コード 2", run([D]).code === 2);
 process.exit(fail);
