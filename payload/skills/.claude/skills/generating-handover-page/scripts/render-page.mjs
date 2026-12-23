@@ -87,7 +87,7 @@ function prompts(c) {
   };
   return need + [
     step(1, '一式のフォルダを、プロジェクトのフォルダの直下に置く', trees),
-    step(2, '値を入れる', fields),
+    step(2, '値を入れる', `${fields}<p class="hint">アプリのリポジトリのパスを入れると、コピーできます。</p>`),
     step(3, '設置のプロンプトを、Claude Code に入力する', block('設置', 0)),
     step(4, '一式のフォルダを、プロジェクトのフォルダの外へ出して、Claude Code を開き直す'),
     step(5, '実行のプロンプトを、Claude Code に入力する', block('実行', 1)),
@@ -95,7 +95,8 @@ function prompts(c) {
 }
 
 function tools(c) {
-  return table(['ツール', '何に使うか', '確かめた版', 'ライセンス', '出典'], c.使うツール.map((t) => [
+  const lead = '<p class="lead">skill は、次のツールを使います。どれも公開されているツールです。プロジェクトで使ってよいかを、実行の前に確認してください。</p>';
+  return lead + table(['ツール', '何に使うか', '確かめた版', 'ライセンス', '出典'], c.使うツール.map((t) => [
     `<strong>${esc(t.名前)}</strong>`, `<span class="text">${rich(t.用途)}</span>`, esc(t.確かめた版), esc(t.ライセンス),
     `<a href="${esc(t['出典の URL'])}" ${newTab}>${esc(t['出典の URL'])}</a>`,
   ]), 'tools');
@@ -103,9 +104,12 @@ function tools(c) {
 
 const notes = (c) => `<ul class="notes">${c.注意.map((n) => `<li class="text">${rich(n)}</li>`).join('')}</ul>`;
 
+// 添える見本は、「開く」の札と一式の中のパスを 1 つのリンクにする
+const attach = (rel) => `<li><a href="${esc(href(rel))}" ${newTab} data-sample><span class="tag here">開く</span><span class="attach-path">${esc(rel)}</span></a></li>`;
+
 function requests(c) {
   if (c.資料へのお願い.length === 0) return '<p class="lead">なし</p>';
-  return c.資料へのお願い.map((r) => `<div class="request" data-request><h3>${esc(r.見出し)}</h3>${table(['いま', 'お願い'], [[`<span class="text">${rich(r.いま)}</span>`, `<span class="text">${rich(r.お願い)}</span>`]])}<a href="${esc(href(r.見本のパス))}" ${newTab} data-sample>添える見本を開く</a></div>`).join('');
+  return c.資料へのお願い.map((r) => `<div class="request" data-request><h3>${esc(r.見出し)}</h3>${table(['いま', 'お願い'], [[`<span class="text">${rich(r.いま)}</span>`, `<span class="text">${rich(r.お願い)}</span>`]])}<ul class="attach">${r.見本のパス.map(attach).join('')}</ul></div>`).join('');
 }
 
 export function render(c) {
@@ -119,7 +123,7 @@ export function render(c) {
       ['最初から最後までを実行するプロンプト', prompts],
     ] },
     { title: '注意事項', menu: '必ずお読みください', lead: '', chapters: [
-      ['使うツール', tools],
+      ['使うツールと、使ってよいかの確認', tools],
       ['取り扱いと実行のときの注意', notes],
       ['資料へのお願い', requests],
     ] },

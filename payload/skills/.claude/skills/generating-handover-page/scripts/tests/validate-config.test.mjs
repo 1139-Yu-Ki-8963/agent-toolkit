@@ -29,9 +29,11 @@ const fails = (change, ...words) => {
 
 test('PC のパスの形を拾い、https の URL の中の文字は拾わない', () => {
   // テストの文の中に、実在の形のパスを直接書かないように、つないで作る
-  for (const p of [['', 'Users', 'x'], ['', 'home', 'x'], ['~', 'x'], ['', 'tmp', 'x'], ['', 'private', 'tmp', 'x'], ['', 'var', 'folders', 'x'], ['', 'private', 'var', 'x']]) {
+  for (const p of [['', 'Users', 'x'], ['', 'home', 'x'], ['', 'tmp', 'x'], ['', 'private', 'tmp', 'x'], ['', 'var', 'folders', 'x'], ['', 'private', 'var', 'x']]) {
     assert.equal(hasPcPath(`置き場は ${p.join('/')} です`), true, p.join('/'));
   }
+  assert.equal(hasPcPath(`~${'\\'}x`), true, '~ と \\');
+  for (const p of ['~/.pgpass', '~/projects/sample-shop']) assert.equal(hasPcPath(`${p} を使う`), false, p);
   assert.equal(hasPcPath(`C:${'\\'}work`), true, 'ドライブ文字');
   assert.equal(hasPcPath(`D:${'/'}work`), true, 'ドライブ文字と /');
   assert.equal(hasPcPath(`https://example.com/${'home'}/${'tmp'}/a`), false, 'URL');
@@ -49,6 +51,17 @@ test('合格の条件 2: ないパスを指すと、そのパスの外れを出�
 
 test('合格の条件 3: PC の絶対パスがあると外れを出す', { skip: AJV_SKIP }, () => {
   fails((c) => { c.注意.push(`置き場は ${['', 'Users', 'x', 'kit'].join('/')}`); }, '/注意/2', 'PC のパス');
+});
+
+test('~/ の値は通り、利用者の名前を含むホームのフォルダは外れのまま', { skip: AJV_SKIP }, () => {
+  const ok = check((c) => { c.注意.push('~/.pgpass を使う'); });
+  assert.equal(ok.status, 0, ok.stderr);
+  for (const root of ['Users', 'home']) fails((c) => { c.注意.push(['', root, 'x', '.pgpass'].join('/')); }, '/注意/2', 'PC のパス');
+});
+
+test('添える見本は、1 つずつパスを確かめる', { skip: AJV_SKIP }, () => {
+  fails((c) => { c.資料へのお願い[0].見本のパス[1] = '見本/ない.html'; }, '/資料へのお願い/0/見本のパス/1');
+  fails((c) => { c.資料へのお願い[0].見本のパス = []; }, '/資料へのお願い/0/見本のパス');
 });
 
 test('合格の条件 4: 扱いが 3 つの値のどれでもないと外れを出す', { skip: AJV_SKIP }, () => {

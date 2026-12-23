@@ -16,8 +16,8 @@ export const BANNED_WORDS = ['まだ', '残って', '確かめていない', '�
 export const REQUIRED_ITEMS = ['git', 'アプリ', 'テスト用の DB'];
 // http と https の URL の中の文字は、PC のパスとして判定しないので、先に取り除く
 const URL_PART = /https?:\/\/[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]+/g;
-// ホーム、一時フォルダ、Windows のドライブ(区切りは \ と / の両方)
-const PC_PATH = /\/Users\/|\/home\/|(?<![A-Za-z])[A-Za-z]:[\\/]|~[\\/]|\/tmp\/|\/private\/var\/|\/var\/folders\//;
+// ホーム、一時フォルダ、Windows のドライブ(区切りは \ と / の両方)。~/ は利用者とフォルダの名前を含まないので拾わない
+const PC_PATH = /\/Users\/|\/home\/|(?<![A-Za-z])[A-Za-z]:[\\/]|~\\|\/tmp\/|\/private\/var\/|\/var\/folders\//;
 // {{値の名前}} の形の差し込みを拾い、中の名前を取り出す
 export const PLACEHOLDER = /\{\{([^{}]*)\}\}/g;
 // < と > で囲んだ、日本語を含む書き方(受け取る AI に値が伝わらない)
@@ -99,7 +99,7 @@ export function validate(configPath, kitDir) {
   const paths = [
     ...list(c.見本).map((x, i) => [`/見本/${i}/パス`, rec(x).パス]),
     ...list(c.補足資料).flatMap((x, i) => list(rec(x).パス).map((p, j) => [`/補足資料/${i}/パス/${j}`, p])),
-    ...list(c.資料へのお願い).map((x, i) => [`/資料へのお願い/${i}/見本のパス`, rec(x).見本のパス]),
+    ...list(c.資料へのお願い).flatMap((x, i) => list(rec(x).見本のパス).map((p, j) => [`/資料へのお願い/${i}/見本のパス/${j}`, p])),
   ];
   // 説明のページは「置く場所へは、設置のプロンプトが写します」と書くので、補足資料のパスか、その上のフォルダが設置のプロンプトにあることを確かめる
   const setup = rec(c.プロンプト).設置;

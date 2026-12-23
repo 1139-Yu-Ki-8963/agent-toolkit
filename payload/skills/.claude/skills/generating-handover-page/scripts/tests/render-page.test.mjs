@@ -35,7 +35,7 @@ const rows = (html, cls) => {
 test('見本と同じ章立て、表の行と列、手順の数を持つ', { skip: AJV_SKIP }, () => {
   const { html } = make('a.html');
   const titles = [...html.matchAll(/data-chapter><h2>([^<]+)<\/h2>/g)].map((m) => m[1]);
-  assert.deepEqual(titles, ['1. お渡しする skill', '2. 「サンプル商店」の「返品」での見本', '3. 「サンプル商店」のための補足資料', '4. 最初から最後までを実行するプロンプト', '1. 使うツール', '2. 取り扱いと実行のときの注意', '3. 資料へのお願い']);
+  assert.deepEqual(titles, ['1. お渡しする skill', '2. 「サンプル商店」の「返品」での見本', '3. 「サンプル商店」のための補足資料', '4. 最初から最後までを実行するプロンプト', '1. 使うツールと、使ってよいかの確認', '2. 取り扱いと実行のときの注意', '3. 資料へのお願い']);
   assert.deepEqual([...html.matchAll(/<p class="group">([^<]+)<\/p>/g)].map((m) => m[1]), ['テストを作る', 'E2E で流す']);
   assert.equal([...html.matchAll(/data-skill>/g)].length, 8);
   assert.equal([...html.matchAll(/class="arrow"/g)].length, 6);
@@ -50,6 +50,23 @@ test('見本と同じ章立て、表の行と列、手順の数を持つ', { ski
   assert.equal([...html.matchAll(/data-step>/g)].length, 5);
   assert.equal([...html.matchAll(/<div class="tree">/g)].length, 2);
   assert.ok(!html.includes('class="job"'), '業務が 1 つのときは、業務の名前を出さない');
+});
+
+test('案内の 1 行と、ツールの表の上の 1 文を出す', { skip: AJV_SKIP }, () => {
+  const { html } = make('h.html');
+  assert.ok(html.includes('<p class="hint">アプリのリポジトリのパスを入れると、コピーできます。</p></div></div>'));
+  assert.ok(html.includes('<p class="lead">skill は、次のツールを使います。どれも公開されているツールです。プロジェクトで使ってよいかを、実行の前に確認してください。</p><div class="box stack-table tools">'));
+});
+
+test('添える見本が 2 つあるお願いは、「開く」の札とパスのリンクを 2 組出す', { skip: AJV_SKIP }, () => {
+  const { html } = make('o.html');
+  const list = html.slice(html.indexOf('<ul class="attach">')).split('</ul>')[0];
+  const items = [...list.matchAll(/<a href="[^"]+" target="_blank" rel="noopener noreferrer" data-sample><span class="tag here">開く<\/span><span class="attach-path">([^<]+)<\/span><\/a>/g)];
+  assert.deepEqual(items.map((m) => m[1]), ['見本/テスト仕様書-返品-結合.html', '見本/テスト仕様書-返品-総合.html']);
+});
+
+test('~/.pgpass は、そのまま出す', { skip: AJV_SKIP }, () => {
+  assert.ok(make('p.html').html.includes('<code>~/.pgpass</code>'));
 });
 
 test('3 種類の扱いの skill は、それぞれの見た目で出る', { skip: AJV_SKIP }, () => {
