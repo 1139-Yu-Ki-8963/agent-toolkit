@@ -1392,6 +1392,18 @@
       "kind": "受け渡し",
       "required": false,
       "oneOf": null
+    },
+    {
+      "id": "R-120",
+      "output": "references/シナリオに要る情報の項目.json",
+      "input": null,
+      "path": "../designing-business-flow-test-scenarios/references/シナリオに要る情報の項目.json",
+      "evidence": "managing-test-input-definition/scripts/run.mjs:18 「隣にシナリオのスキルがあるときだけ、言葉の一覧が古くなっていないかを知らせる」",
+      "from": "designing-business-flow-test-scenarios",
+      "to": "managing-test-input-definition",
+      "kind": "部品として使う",
+      "required": false,
+      "oneOf": null
     }
   ]
 }
