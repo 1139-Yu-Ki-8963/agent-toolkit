@@ -1,0 +1,787 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>渡す一式の説明の HTML の作成の案内</title>
+<style>/* DESIGN.md から scripts/build-css.mjs が作ったファイル。手で直さない */
+
+:root {
+  color-scheme: light;
+  --so-font: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif;
+  --so-mono: ui-monospace, Menlo, monospace;
+  --so-accent: #1f4e8c;
+  --so-accent-soft: #e8eef7;
+  --so-on-accent: #ffffff;
+  --so-fg: #1f2328;
+  --so-sub: #5b6470;
+  --so-bg: #eef0f3;
+  --so-surface: #ffffff;
+  --so-line: #9aa1ab;
+  --so-line-row: #e3e6ea;
+  --so-th: #f0f2f5;
+  --so-code: #eef1f5;
+  --so-fix: #b42318;
+  --so-fix-bg: #fdecea;
+  --so-warn: #8a5300;
+  --so-warn-bg: #fff4e0;
+  --so-ok: #166c2f;
+  --so-ok-bg: #e6f4ea;
+  --so-space-2xs: 2px;
+  --so-space-xs: 4px;
+  --so-space-sm: 8px;
+  --so-space-md: 12px;
+  --so-space-lg: 16px;
+  --so-space-xl: 20px;
+  --so-space-2xl: 24px;
+  --so-space-3xl: 32px;
+  --so-radius-sm: 6px;
+  --so-radius-md: 10px;
+  --so-radius-full: 999px;
+  --so-text-h1: 24px;
+  --so-weight-h1: 700;
+  --so-leading-h1: 1.4;
+  --so-text-h2: 19px;
+  --so-weight-h2: 700;
+  --so-leading-h2: 1.4;
+  --so-text-h3: 16px;
+  --so-weight-h3: 600;
+  --so-leading-h3: 1.5;
+  --so-text-body: 15px;
+  --so-weight-body: 400;
+  --so-leading-body: 1.7;
+  --so-text-menu: 14px;
+  --so-weight-menu: 400;
+  --so-leading-menu: 1.7;
+  --so-text-caption: 13px;
+  --so-weight-caption: 400;
+  --so-leading-caption: 1.6;
+  --so-text-code: 13px;
+  --so-weight-code: 400;
+  --so-leading-code: 1.5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --so-accent: #8fb3ec;
+    --so-accent-soft: #26344a;
+    --so-on-accent: #16181c;
+    --so-fg: #e6e8eb;
+    --so-sub: #a2a9b3;
+    --so-bg: #0f1114;
+    --so-surface: #181b20;
+    --so-line: #5a626d;
+    --so-line-row: #2a2f36;
+    --so-th: #20242a;
+    --so-code: #20242a;
+    --so-fix: #ff9a8f;
+    --so-fix-bg: #3d2220;
+    --so-warn: #f2b866;
+    --so-warn-bg: #3b2c12;
+    --so-ok: #7fd49a;
+    --so-ok-bg: #173525;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --so-accent: #8fb3ec;
+  --so-accent-soft: #26344a;
+  --so-on-accent: #16181c;
+  --so-fg: #e6e8eb;
+  --so-sub: #a2a9b3;
+  --so-bg: #0f1114;
+  --so-surface: #181b20;
+  --so-line: #5a626d;
+  --so-line-row: #2a2f36;
+  --so-th: #20242a;
+  --so-code: #20242a;
+  --so-fix: #ff9a8f;
+  --so-fix-bg: #3d2220;
+  --so-warn: #f2b866;
+  --so-warn-bg: #3b2c12;
+  --so-ok: #7fd49a;
+  --so-ok-bg: #173525;
+}
+
+body {
+  margin: 0;
+  font-family: var(--so-font);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.7;
+  color: var(--so-fg);
+  background: var(--so-bg);
+}
+
+h1 {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h2 {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h3 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+a {
+  color: var(--so-accent);
+}
+
+.so-sub {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--so-sub);
+}
+
+.so-card {
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+  border-radius: var(--so-radius-md);
+  padding: 16px 20px;
+}
+
+.so-tag {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 2px 12px;
+  border-radius: var(--so-radius-full);
+}
+
+.so-tag-fix {
+  color: var(--so-fix);
+  background: var(--so-fix-bg);
+}
+
+.so-tag-warn {
+  color: var(--so-warn);
+  background: var(--so-warn-bg);
+}
+
+.so-tag-ok {
+  color: var(--so-ok);
+  background: var(--so-ok-bg);
+}
+
+.so-btn, .so-btn-primary {
+  font: inherit;
+  font-size: 15px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: var(--so-radius-sm);
+  cursor: pointer;
+}
+
+.so-btn {
+  color: var(--so-fg);
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+}
+
+.so-btn-primary {
+  color: var(--so-on-accent);
+  background: var(--so-accent);
+  border: 1px solid var(--so-accent);
+  font-weight: 600;
+}
+
+.so-theme-toggle {
+  position: fixed;
+  top: var(--so-space-md);
+  right: var(--so-space-md);
+  z-index: 10;
+  min-width: 44px;
+  padding: 0;
+}
+
+.so-code {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: nowrap;
+  vertical-align: bottom;
+  font-family: var(--so-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 2px 8px;
+  border-radius: var(--so-radius-sm);
+  background: var(--so-code);
+}
+
+.so-table {
+  border-collapse: collapse;
+  font-size: 14px;
+  border: 0;
+}
+
+.so-table th {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--so-sub);
+  background: var(--so-th);
+  padding: 8px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--so-line-row);
+}
+
+td {
+  background: var(--so-surface);
+}
+
+.so-table td {
+  padding: 8px 12px;
+  border-top: 1px solid var(--so-line-row);
+  background: var(--so-surface);
+}
+
+.so-nav a {
+  display: block;
+  font-size: 14px;
+  padding: 8px 12px;
+  border-radius: var(--so-radius-sm);
+  color: var(--so-fg);
+  text-decoration: none;
+}
+
+.so-nav a:hover, .so-nav a.on {
+  color: var(--so-accent);
+  background: var(--so-accent-soft);
+}
+
+.so-nav a.on {
+  font-weight: 600;
+}
+
+.so-card .so-card:not([data-so-keep]) {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--so-line-row);
+  border-radius: 0;
+  padding: var(--so-space-md) 0 0;
+}
+
+.so-card .so-table {
+  border: 0;
+}
+</style><style>*,*::before,*::after{box-sizing:border-box}
+body{background:var(--so-bg);color:var(--so-fg);overflow-wrap:anywhere}
+.page{max-width:880px;margin:0 auto;padding:calc(var(--so-space-3xl) * 2) var(--so-space-lg) var(--so-space-3xl)}
+.paper{background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-md);padding:var(--so-space-3xl) calc(var(--so-space-3xl) * 2)}
+.head{display:flex;flex-wrap:wrap;gap:var(--so-space-xl);justify-content:space-between;align-items:flex-start;padding-bottom:var(--so-space-2xl)}
+.head-text{flex:1 1 320px;min-width:0}
+.skillname{margin:0;color:var(--so-sub);font-size:var(--so-text-caption)}
+.head h1{font-size:var(--so-text-h1);margin:var(--so-space-sm) 0}
+.purpose{margin:0}
+.marks{display:flex;gap:var(--so-space-sm)}
+.mark{position:relative}
+.mark>button{display:flex;flex-direction:column;align-items:center;gap:var(--so-space-xs);min-width:44px;min-height:44px;padding:var(--so-space-xs);border:0;border-radius:var(--so-radius-sm);background:transparent;color:var(--so-accent);font:inherit;font-size:var(--so-text-caption);font-weight:var(--so-weight-h2);cursor:pointer}
+.mark>button:focus-visible{outline:2px solid var(--so-accent);outline-offset:2px}
+.mark.off>button{color:var(--so-sub)}
+.mark svg{width:66px;height:66px;fill:none;stroke:currentColor;stroke-width:1.5}
+.mark.off svg{stroke:var(--so-line)}
+.mark svg text{fill:currentColor;stroke:none;font-family:var(--so-mono);font-size:9px;font-weight:var(--so-weight-h2);letter-spacing:1px}
+.mark.off svg text{fill:var(--so-sub)}
+.pop{position:absolute;top:100%;left:0;z-index:5;width:300px;max-width:calc(100vw - 2 * var(--so-space-lg));padding:var(--so-space-md) var(--so-space-lg);background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-md);text-align:left}
+.pop[hidden]{display:none}
+.pop h2{margin:0 0 var(--so-space-sm);font-size:var(--so-text-h3)}
+.pop p{margin:0 0 var(--so-space-sm);font-size:var(--so-text-caption)}
+.pop ul{margin:0;padding-left:var(--so-space-xl);color:var(--so-sub);font-size:var(--so-text-caption)}
+.chapter{border-top:1px solid var(--so-line-row);padding:var(--so-space-xl) 0}
+.chapter:last-child{padding-bottom:0}
+.chapter h2{font-size:var(--so-text-h2);margin:0 0 var(--so-space-md)}
+.chapter h3{font-size:var(--so-text-h3);margin:var(--so-space-lg) 0 var(--so-space-sm)}
+.chapter p{margin:var(--so-space-sm) 0}
+.note{color:var(--so-sub);font-size:var(--so-text-caption)}
+.ask{white-space:pre-wrap;margin:var(--so-space-sm) 0;padding:var(--so-space-md) var(--so-space-lg);background:var(--so-th);border-radius:var(--so-radius-sm)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:var(--so-space-md)}
+.cards .so-card{display:flex;flex-direction:column;align-items:flex-start;gap:var(--so-space-sm);min-width:0}
+.cards .so-card p{margin:0}
+.so-tag.kind{color:var(--so-accent);background:var(--so-accent-soft)}
+.fname{font-family:var(--so-mono);font-size:var(--so-text-code)}
+.tbl{width:100%}
+.tbl.so-table td,.tbl.so-table th{vertical-align:top}
+.tbl code,.tree code{font-family:var(--so-mono);font-size:var(--so-text-code)}
+.tree{background:var(--so-th);border-radius:var(--so-radius-sm);padding:var(--so-space-md) var(--so-space-lg);font-size:var(--so-text-caption)}
+.tree ul{list-style:none;margin:0;padding:0}
+.tree li{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,2fr) minmax(0,5fr);gap:var(--so-space-sm);padding:var(--so-space-2xs) 0}
+.phase{display:grid;grid-template-columns:minmax(0,14em) minmax(0,1fr);gap:var(--so-space-lg);border-top:1px solid var(--so-line-row);padding:var(--so-space-md) 0}
+.phase h3{margin:0}
+.chapter .phase h3{margin:0}
+.phase ol{list-style:none;margin:0;padding:0}
+.phase li{display:grid;grid-template-columns:3.5em minmax(0,1fr) auto;gap:var(--so-space-sm)}
+.num{color:var(--so-sub)}
+.confirm{color:var(--so-warn);font-weight:var(--so-weight-h2);font-size:var(--so-text-caption)}
+#modal{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:var(--so-space-lg);background:rgba(0,0,0,.45)}
+#modal[hidden]{display:none}
+#modal .box{display:flex;flex-direction:column;width:min(1100px,100%);height:min(88vh,900px);overflow:hidden;background:var(--so-surface);border-radius:var(--so-radius-md)}
+.mhead{display:flex;justify-content:space-between;align-items:center;gap:var(--so-space-md);padding:var(--so-space-sm) var(--so-space-md);border-bottom:1px solid var(--so-line-row)}
+#mb{flex:1;overflow:auto;min-height:0}
+#mb .sv-toggle button{min-height:44px}
+/* HTML の見本は、窓の見出しの下の残りの高さをすべて枠に使う。 */
+#mb{display:flex;flex-direction:column}
+#mb>.sv-root{flex:1 0 auto;display:flex;flex-direction:column}
+#mb .sv-frame{flex:1 1 0;height:auto;min-height:0}
+#mb>.sv-k-html{flex:1 1 0;min-height:0;border:0;border-radius:0}
+@media (max-width:640px){
+.page{padding-left:var(--so-space-sm);padding-right:var(--so-space-sm)}
+.paper{padding:var(--so-space-xl) var(--so-space-lg)}
+.phase{grid-template-columns:minmax(0,1fr);gap:var(--so-space-sm)}
+.tree li{grid-template-columns:minmax(0,1fr) auto}
+.tree li span:last-child{grid-column:1/-1;color:var(--so-sub)}
+.marks{position:relative}
+.mark{position:static}
+.tbl td:first-child,.tbl th:first-child{width:34%}
+}
+@media (min-width:641px){
+.mark:nth-child(n+2) .pop{left:auto;right:0}
+}
+@media (min-width:641px){
+.scripts td:first-child{white-space:nowrap}
+.scripts th:last-child{white-space:nowrap}
+}
+</style><style>:root {
+  --sv-bg: #F3F4F6;
+  --sv-surface: #FFFFFF;
+  --sv-bar: #F9FAFB;
+  --sv-fg: #1F2937;
+  --sv-sub: #4B5563;
+  --sv-none: #6B7280;
+  --sv-line: #D1D5DB;
+  --sv-th: #F3F4F6;
+  --sv-accent: #1D4ED8;
+  --sv-chat-bg: #111315;
+  --sv-bubble: #1E2126;
+  --sv-bubble-fg: #E8EAED;
+  --sv-bubble-line: #3A3F47;
+  --sv-bubble-th: #262A30;
+  --sv-secret-bg: #FEF3C7;
+  --sv-secret-fg: #78350F;
+}
+.sv-root { background: var(--sv-bg); color: var(--sv-fg); font-family: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif; font-size: 14px; line-height: 1.8; border: 1px solid var(--sv-line); border-radius: 8px; overflow: hidden; }
+.sv-root *, .sv-root *::before, .sv-root *::after { box-sizing: border-box; }
+.sv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 14px; background: var(--sv-bar); border-bottom: 1px solid var(--sv-line); color: var(--sv-sub); font-size: 13px; line-height: 1.5; }
+.sv-kicon { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 4px; border-radius: 4px; background: var(--sv-th); color: var(--sv-accent); font-family: ui-monospace, Menlo, monospace; font-size: 12px; font-weight: 700; }
+.sv-fname { font-family: ui-monospace, Menlo, monospace; color: var(--sv-fg); word-break: break-all; }
+.sv-tag { padding: 0 8px; border: 1px solid var(--sv-line); border-radius: 999px; background: var(--sv-surface); font-size: 12px; }
+.sv-extra, .sv-note { color: var(--sv-sub); font-size: 12px; }
+.sv-note { margin-left: auto; }
+.sv-toggle { display: inline-flex; margin-left: auto; gap: 0; }
+.sv-note + .sv-toggle { margin-left: 8px; }
+.sv-toggle button { min-height: 36px; padding: 0 14px; border: 1px solid var(--sv-line); background: var(--sv-surface); color: var(--sv-fg); font: inherit; font-size: 13px; cursor: pointer; }
+.sv-toggle button:first-child { border-radius: 6px 0 0 6px; }
+.sv-toggle button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
+.sv-toggle button[aria-pressed="true"] { background: var(--sv-accent); border-color: var(--sv-accent); color: #FFFFFF; }
+.sv-toggle button:focus-visible { outline: 2px solid var(--sv-accent); outline-offset: 2px; }
+.sv-body { max-width: 860px; margin: 0 auto; padding: 16px; }
+.sv-pane[hidden] { display: none; }
+.sv-doc { background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; padding: 20px 24px; font-size: 14px; line-height: 1.8; }
+.sv-doc h1 { font-size: 24px; line-height: 1.4; margin: 0 0 12px; }
+.sv-doc h2 { font-size: 18px; line-height: 1.5; margin: 24px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--sv-line); }
+.sv-doc h3 { font-size: 15px; line-height: 1.5; margin: 18px 0 8px; }
+.sv-doc h4 { font-size: 14px; margin: 14px 0 6px; }
+.sv-doc p { margin: 8px 0; }
+.sv-doc ul, .sv-doc ol { margin: 8px 0; padding-left: 24px; }
+.sv-doc hr { border: 0; border-top: 1px solid var(--sv-line); margin: 16px 0; }
+.sv-doc code, .sv-jcard code { font-family: ui-monospace, Menlo, monospace; font-size: 13px; background: var(--sv-th); padding: 1px 5px; border-radius: 4px; }
+.sv-code { margin: 10px 0; padding: 12px 14px; background: var(--sv-th); border: 1px solid var(--sv-line); border-radius: 6px; overflow-x: auto; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.6; white-space: pre; }
+.sv-code code { background: none; padding: 0; }
+.sv-tablewrap { overflow-x: auto; margin: 10px 0; }
+.sv-doc table, .sv-jtable table { border-collapse: collapse; width: 100%; font-size: 13px; line-height: 1.6; }
+.sv-doc th, .sv-doc td, .sv-jtable th, .sv-jtable td { border: 1px solid var(--sv-line); padding: 6px 10px; text-align: left; vertical-align: top; }
+.sv-doc th, .sv-jtable th { background: var(--sv-th); font-weight: 700; }
+.sv-front { margin: 0 0 16px; }
+.sv-front th { width: 140px; }
+.sv-jtable table { font-size: 12.5px; }
+.sv-raw { margin: 0; padding: 16px; background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; overflow-x: auto; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.6; white-space: pre; }
+.sv-jcard { background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; padding: 12px 16px; margin-bottom: 12px; }
+.sv-jcard .sv-jcard { margin: 10px 0 0; background: var(--sv-bar); }
+.sv-jhead { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.sv-k { color: var(--sv-accent); font-family: ui-monospace, Menlo, monospace; font-size: 13px; font-weight: 700; }
+.sv-count { color: var(--sv-sub); font-size: 12px; }
+.sv-kv { display: flex; gap: 14px; padding: 2px 0; }
+.sv-kv .sv-k { min-width: 120px; flex: none; }
+.sv-v { word-break: break-word; }
+.sv-none { color: var(--sv-none); }
+.sv-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sv-chip { padding: 0 10px; border: 1px solid var(--sv-line); border-radius: 999px; background: var(--sv-th); font-size: 13px; }
+.sv-tree { list-style: none; margin: 0; padding: 14px 16px; background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 2; }
+.sv-node { display: flex; align-items: center; gap: 8px; }
+.sv-ico { display: inline-flex; width: 16px; justify-content: center; color: var(--sv-sub); }
+.sv-dir { color: var(--sv-accent); font-weight: 700; }
+.sv-secret { padding: 0 8px; border-radius: 999px; background: var(--sv-secret-bg); color: var(--sv-secret-fg); font-family: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif; font-size: 12px; line-height: 1.6; }
+.sv-lines { background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; padding: 10px 0; overflow-x: auto; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.7; }
+.sv-line { display: flex; white-space: pre; }
+.sv-ln { flex: none; width: 48px; padding-right: 12px; text-align: right; color: var(--sv-none); user-select: none; }
+.sv-lt { padding-right: 16px; }
+.sv-k-chat { background: var(--sv-chat-bg); }
+.sv-k-chat .sv-bar { background: var(--sv-bubble); border-color: var(--sv-bubble-line); color: var(--sv-bubble-fg); }
+.sv-k-chat .sv-fname, .sv-k-chat .sv-extra, .sv-k-chat .sv-note { color: var(--sv-bubble-fg); }
+.sv-k-chat .sv-tag { background: var(--sv-bubble-th); border-color: var(--sv-bubble-line); color: var(--sv-bubble-fg); }
+.sv-chat { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
+.sv-msg { display: flex; gap: 12px; align-items: flex-start; }
+.sv-ai { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: var(--sv-accent); color: #FFFFFF; font-size: 12px; font-weight: 700; }
+.sv-bubble { min-width: 0; flex: 1; background: var(--sv-bubble); color: var(--sv-bubble-fg); border: 1px solid var(--sv-bubble-line); border-radius: 12px; padding: 14px 18px; }
+.sv-bubble.sv-doc { border-color: var(--sv-bubble-line); }
+.sv-bubble th, .sv-bubble td { border-color: var(--sv-bubble-line); }
+.sv-bubble th { background: var(--sv-bubble-th); }
+.sv-bubble code, .sv-bubble .sv-code { background: var(--sv-bubble-th); border-color: var(--sv-bubble-line); }
+.sv-bubble h2 { border-bottom-color: var(--sv-bubble-line); }
+.sv-bubble hr { border-top-color: var(--sv-bubble-line); }
+.sv-frame { display: block; width: 100%; height: 520px; border: 0; background: #FFFFFF; }
+</style><script>/* 明るい表示と暗い表示の切り替えのボタン。skill-output.css の写しと一緒に、出力の HTML の <head> の中に写す。手で直さない */
+(() => {
+  const root = document.documentElement;
+  try { const saved = localStorage.getItem('so-theme'); if (saved === 'light' || saved === 'dark') root.dataset.theme = saved; } catch {}
+  const mq = matchMedia('(prefers-color-scheme: dark)');
+  const now = () => root.dataset.theme || (mq.matches ? 'dark' : 'light');
+  const add = () => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'so-btn so-theme-toggle';
+    btn.setAttribute('aria-label', '明るい表示と暗い表示を切り替える');
+    const show = () => { btn.textContent = now() === 'dark' ? '☀' : '☾'; };
+    btn.addEventListener('click', () => {
+      root.dataset.theme = now() === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('so-theme', root.dataset.theme); } catch {}
+      show();
+    });
+    mq.addEventListener('change', show);
+    show();
+    document.body.appendChild(btn);
+  };
+  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+})();
+</script></head><body>
+<main class="page"><div class="paper">
+<header class="head"><div class="head-text"><p class="skillname">skill名: <span class="so-code">generating-handover-page</span></p><h1>渡す一式の説明の HTML の作成</h1><p class="purpose">スキルの一式を受け取る人が最初に読む説明の HTML を、一式の設定のファイルの値と決まったひな形から作る。章立て、言葉、見た目を毎回そろえる。</p></div><div class="marks"><div class="mark off"><button type="button" aria-expanded="false" aria-controls="pop0"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up0" d="M14 50a36 36 0 0 1 72 0" stroke="none"/><path id="dn0" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up0" startOffset="50%">SAFETY</textPath></text><path d="M38 49l8 8 16-17" stroke-width="4"/></svg><span>安全性</span></button><div class="pop" id="pop0" role="region" aria-label="安全性の認定" hidden><h2>安全性の認定</h2><p>まだ確かめていません。</p></div></div><div class="mark off"><button type="button" aria-expanded="false" aria-controls="pop1"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up1" d="M14 50a36 36 0 0 1 72 0" stroke="none"/><path id="dn1" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up1" startOffset="50%">QUALITY</textPath></text><path d="M50 36l4 9 10 1-8 7 2 10-8-5-8 5 2-10-8-7 10-1z" stroke-width="2.5"/></svg><span>品質</span></button><div class="pop" id="pop1" role="region" aria-label="品質の認定" hidden><h2>品質の認定</h2><p>まだ確かめていません。</p></div></div><div class="mark off"><button type="button" aria-expanded="false" aria-controls="pop2"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up2" d="M14 50a36 36 0 0 1 72 0" stroke="none"/><path id="dn2" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up2" startOffset="50%">TESTED</textPath></text><path d="M43 38v24l20-12z" stroke-width="3"/></svg><span>動作確認</span></button><div class="pop" id="pop2" role="region" aria-label="動作確認の認定" hidden><h2>動作確認の認定</h2><p>まだ確かめていません。</p></div></div></div></header>
+<section class="chapter"><h2>1. 依頼の例</h2>
+<div class="ask">渡す一式/一式の設定.json から、渡す一式/ の説明の HTML を作って。</div>
+</section>
+<section class="chapter"><h2>2. 出力の例</h2>
+<div class="cards"><div class="so-card" data-so-keep><span class="so-tag kind">HTML</span><span class="fname">はじめにお読みください.html</span><p>説明の HTML</p><button type="button" class="so-btn" data-sample="0">見本を見る</button></div></div>
+</section>
+<section class="chapter"><h2>3. 事前に必要なもの</h2>
+<table class="so-table tbl"><tbody><tr><td>node と npm</td><td>先に入れておく</td></tr><tr><td>スキルごとの道具 3 個</td><td>初回にスキルが聞いてから入れる</td></tr></tbody></table>
+</section>
+<section class="chapter"><h2>4. 実行中に確認されること(最大 3 回)</h2>
+<table class="so-table tbl"><thead><tr><th>確認されること</th><th>何を見て決めるか</th></tr></thead><tbody><tr><td>不足している前提ツールをインストールするかをユーザーに聞く</td><td>不足しているツールの名前と、入る先のフォルダを見て決める</td></tr><tr><td>依頼から読み取れなかった開始時の入力をユーザーに聞く</td><td>手元の一式の設定のファイルと、一式のフォルダのパスを答える</td></tr><tr><td>既にある説明の HTML を上書きするかをユーザーに聞く</td><td>一式のフォルダにある今の説明の HTML を残すかどうかで決める</td></tr></tbody></table>
+</section>
+<section class="chapter"><h2>5. 読み書きする場所</h2>
+<h3>実行後に残るファイル</h3><table class="so-table tbl"><thead><tr><th>いつ</th><th>名前</th><th>場所</th></tr></thead><tbody><tr><td>毎回</td><td>説明の HTML</td><td><code>&lt;一式のフォルダのパス&gt;/はじめにお読みください.html</code></td></tr><tr><td>初回だけ</td><td>ツールのフォルダ</td><td><code>&lt;ツールのフォルダのパス&gt;/</code></td></tr></tbody></table><p class="note">作業用のファイルは、終わる前にスキルが消します。</p>
+</section>
+<section class="chapter"><h2>6. 処理の流れ</h2>
+<p class="note">4 つの段階、17 個の手順で動きます。印のある手順で、使う人の答えを待ちます。</p><div class="phase"><h3>1. 全スキル共通の決まりの読み込みと前提ツールの準備</h3><ol><li><span class="num">1-1</span><span>全スキル共通の決まりを読む</span><span></span></li><li><span class="num">1-2</span><span>前提ツールがあるかを探す</span><span></span></li><li><span class="num">1-3</span><span>不足している前提ツールをインストールするかをユーザーに聞く</span><span class="confirm">確認</span></li><li><span class="num">1-4</span><span>不足している前提ツールをインストールする</span><span></span></li></ol></div><div class="phase"><h3>2. 入力の確定</h3><ol><li><span class="num">2-1</span><span>依頼を読み取る</span><span></span></li><li><span class="num">2-2</span><span>依頼から読み取れなかった開始時の入力をユーザーに聞く</span><span class="confirm">確認</span></li></ol></div><div class="phase"><h3>3. HTML の作成と確かめ</h3><ol><li><span class="num">3-1</span><span>一時フォルダを作る</span><span></span></li><li><span class="num">3-2</span><span>一式の設定を確かめる</span><span></span></li><li><span class="num">3-3</span><span>説明の HTML を一時フォルダに作る</span><span></span></li><li><span class="num">3-4</span><span>作った HTML を確かめる</span><span></span></li><li><span class="num">3-5</span><span>説明の HTML を一式のフォルダに置く</span><span></span></li><li><span class="num">3-6</span><span>既にある説明の HTML を上書きするかをユーザーに聞く</span><span class="confirm">確認</span></li><li><span class="num">3-7</span><span>説明の HTML を上書きする</span><span></span></li><li><span class="num">3-8</span><span>置いた説明の HTML を確かめる</span><span></span></li><li><span class="num">3-9</span><span>確かめの結果の報告をチャットに表示する</span><span></span></li><li><span class="num">3-10</span><span>中間成果物を消す</span><span></span></li></ol></div><div class="phase"><h3>4. 最終出力の確認とユーザーへの完了の報告</h3><ol><li><span class="num">4-1</span><span>最終出力を確かめて完了を報告する</span><span></span></li></ol></div>
+</section>
+<section class="chapter"><h2>7. スクリプトの一覧</h2>
+<table class="so-table tbl scripts"><thead><tr><th>スクリプト</th><th>役割</th><th>使う手順</th></tr></thead><tbody><tr><td><code>check-final-outputs.mjs</code></td><td>SKILL.md の最終出力の表の、出力の種類が「ファイル」と「フォルダ」の行を、作業フォルダの中身と比べる。</td><td>4-1</td></tr><tr><td><code>validate-config.mjs</code></td><td>一式の設定のファイルの形と値を確かめ、外れを全件出す</td><td>3-2</td></tr><tr><td><code>render-page.mjs</code></td><td>一式の設定の値をひな形に入れて、説明の HTML を作る</td><td>3-3</td></tr><tr><td><code>check-page.mjs</code></td><td>作った説明の HTML の、ページと章、リンクの先、コピーのボタン、外部の読み込み、PC のパス、書かない語、幅 375px と 1280px の横のはみ出しを確かめる</td><td>3-4</td></tr><tr><td><code>check-published.mjs</code></td><td>一式のフォルダに置いた説明の HTML が、確かめに合格した HTML と同じ中身かを確かめる</td><td>3-8</td></tr><tr><td><code>publish-page.mjs</code></td><td>確かめに合格した説明の HTML を、一式のフォルダの直下に置く。中身が同じファイルは書かない</td><td>3-5、3-7</td></tr></tbody></table>
+</section>
+</div></main>
+<div id="modal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="mhead"><span class="fname" id="mt"></span><button type="button" class="so-btn" id="mx">閉じる</button></div><div id="mb"></div></div></div>
+<script type="application/json" id="smpdata">[{"rel":"はじめにお読みください.html","kind":"html","text":"\u003c!doctype html>\n\u003chtml lang=\"ja\">\n\u003chead>\n\u003cmeta charset=\"utf-8\">\n\u003cmeta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\u003ctitle>はじめにお読みください - サンプル商店の返品の受付\u003c/title>\n\u003cstyle>\n/* DESIGN.md から scripts/build-css.mjs が作ったファイル。手で直さない */\n\n:root {\n  color-scheme: light;\n  --so-font: \"Noto Sans JP\", \"Hiragino Sans\", system-ui, sans-serif;\n  --so-mono: ui-monospace, Menlo, monospace;\n  --so-accent: #1f4e8c;\n  --so-accent-soft: #e8eef7;\n  --so-on-accent: #ffffff;\n  --so-fg: #1f2328;\n  --so-sub: #5b6470;\n  --so-bg: #eef0f3;\n  --so-surface: #ffffff;\n  --so-line: #9aa1ab;\n  --so-line-row: #e3e6ea;\n  --so-th: #f0f2f5;\n  --so-code: #eef1f5;\n  --so-fix: #b42318;\n  --so-fix-bg: #fdecea;\n  --so-warn: #8a5300;\n  --so-warn-bg: #fff4e0;\n  --so-ok: #166c2f;\n  --so-ok-bg: #e6f4ea;\n  --so-space-2xs: 2px;\n  --so-space-xs: 4px;\n  --so-space-sm: 8px;\n  --so-space-md: 12px;\n  --so-space-lg: 16px;\n  --so-space-xl: 20px;\n  --so-space-2xl: 24px;\n  --so-space-3xl: 32px;\n  --so-radius-sm: 6px;\n  --so-radius-md: 10px;\n  --so-radius-full: 999px;\n  --so-text-h1: 24px;\n  --so-weight-h1: 700;\n  --so-leading-h1: 1.4;\n  --so-text-h2: 19px;\n  --so-weight-h2: 700;\n  --so-leading-h2: 1.4;\n  --so-text-h3: 16px;\n  --so-weight-h3: 600;\n  --so-leading-h3: 1.5;\n  --so-text-body: 15px;\n  --so-weight-body: 400;\n  --so-leading-body: 1.7;\n  --so-text-menu: 14px;\n  --so-weight-menu: 400;\n  --so-leading-menu: 1.7;\n  --so-text-caption: 13px;\n  --so-weight-caption: 400;\n  --so-leading-caption: 1.6;\n  --so-text-code: 13px;\n  --so-weight-code: 400;\n  --so-leading-code: 1.5;\n}\n\n@media (prefers-color-scheme: dark) {\n  :root:not([data-theme=\"light\"]) {\n    color-scheme: dark;\n    --so-accent: #8fb3ec;\n    --so-accent-soft: #26344a;\n    --so-on-accent: #16181c;\n    --so-fg: #e6e8eb;\n    --so-sub: #a2a9b3;\n    --so-bg: #0f1114;\n    --so-surface: #181b20;\n    --so-line: #5a626d;\n    --so-line-row: #2a2f36;\n    --so-th: #20242a;\n    --so-code: #20242a;\n    --so-fix: #ff9a8f;\n    --so-fix-bg: #3d2220;\n    --so-warn: #f2b866;\n    --so-warn-bg: #3b2c12;\n    --so-ok: #7fd49a;\n    --so-ok-bg: #173525;\n  }\n}\n\n:root[data-theme=\"dark\"] {\n  color-scheme: dark;\n  --so-accent: #8fb3ec;\n  --so-accent-soft: #26344a;\n  --so-on-accent: #16181c;\n  --so-fg: #e6e8eb;\n  --so-sub: #a2a9b3;\n  --so-bg: #0f1114;\n  --so-surface: #181b20;\n  --so-line: #5a626d;\n  --so-line-row: #2a2f36;\n  --so-th: #20242a;\n  --so-code: #20242a;\n  --so-fix: #ff9a8f;\n  --so-fix-bg: #3d2220;\n  --so-warn: #f2b866;\n  --so-warn-bg: #3b2c12;\n  --so-ok: #7fd49a;\n  --so-ok-bg: #173525;\n}\n\nbody {\n  margin: 0;\n  font-family: var(--so-font);\n  font-size: 15px;\n  font-weight: 400;\n  line-height: 1.7;\n  color: var(--so-fg);\n  background: var(--so-bg);\n}\n\nh1 {\n  font-size: 24px;\n  font-weight: 700;\n  line-height: 1.4;\n}\n\nh2 {\n  font-size: 19px;\n  font-weight: 700;\n  line-height: 1.4;\n}\n\nh3 {\n  font-size: 16px;\n  font-weight: 600;\n  line-height: 1.5;\n}\n\na {\n  color: var(--so-accent);\n}\n\n.so-sub {\n  font-size: 13px;\n  line-height: 1.6;\n  color: var(--so-sub);\n}\n\n.so-card {\n  background: var(--so-surface);\n  border: 1px solid var(--so-line);\n  border-radius: var(--so-radius-md);\n  padding: 16px 20px;\n}\n\n.so-tag {\n  display: inline-block;\n  font-size: 13px;\n  font-weight: 600;\n  padding: 2px 12px;\n  border-radius: var(--so-radius-full);\n}\n\n.so-tag-fix {\n  color: var(--so-fix);\n  background: var(--so-fix-bg);\n}\n\n.so-tag-warn {\n  color: var(--so-warn);\n  background: var(--so-warn-bg);\n}\n\n.so-tag-ok {\n  color: var(--so-ok);\n  background: var(--so-ok-bg);\n}\n\n.so-btn, .so-btn-primary {\n  font: inherit;\n  font-size: 15px;\n  min-height: 44px;\n  padding: 0 20px;\n  border-radius: var(--so-radius-sm);\n  cursor: pointer;\n}\n\n.so-btn {\n  color: var(--so-fg);\n  background: var(--so-surface);\n  border: 1px solid var(--so-line);\n}\n\n.so-btn-primary {\n  color: var(--so-on-accent);\n  background: var(--so-accent);\n  border: 1px solid var(--so-accent);\n  font-weight: 600;\n}\n\n.so-theme-toggle {\n  position: fixed;\n  top: var(--so-space-md);\n  right: var(--so-space-md);\n  z-index: 10;\n  min-width: 44px;\n  padding: 0;\n}\n\n.so-code {\n  display: inline-block;\n  max-width: 100%;\n  overflow-x: auto;\n  white-space: nowrap;\n  vertical-align: bottom;\n  font-family: var(--so-mono);\n  font-size: 13px;\n  line-height: 1.5;\n  padding: 2px 8px;\n  border-radius: var(--so-radius-sm);\n  background: var(--so-code);\n}\n\n.so-table {\n  border-collapse: collapse;\n  font-size: 14px;\n  border: 0;\n}\n\n.so-table th {\n  font-size: 13px;\n  font-weight: 600;\n  color: var(--so-sub);\n  background: var(--so-th);\n  padding: 8px 12px;\n  text-align: left;\n  border-bottom: 1px solid var(--so-line-row);\n}\n\ntd {\n  background: var(--so-surface);\n}\n\n.so-table td {\n  padding: 8px 12px;\n  border-top: 1px solid var(--so-line-row);\n  background: var(--so-surface);\n}\n\n.so-nav a {\n  display: block;\n  font-size: 14px;\n  padding: 8px 12px;\n  border-radius: var(--so-radius-sm);\n  color: var(--so-fg);\n  text-decoration: none;\n}\n\n.so-nav a:hover, .so-nav a.on {\n  color: var(--so-accent);\n  background: var(--so-accent-soft);\n}\n\n.so-nav a.on {\n  font-weight: 600;\n}\n\n.so-card .so-card:not([data-so-keep]) {\n  background: transparent;\n  border: 0;\n  border-top: 1px solid var(--so-line-row);\n  border-radius: 0;\n  padding: var(--so-space-md) 0 0;\n}\n\n.so-card .so-table {\n  border: 0;\n}\n*, *::before, *::after { box-sizing: border-box; }\nhtml { scroll-behavior: smooth; }\n.layout { display: grid; grid-template-columns: 264px minmax(0, 1fr); align-items: start; }\n.side { position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: var(--so-space-2xl) var(--so-space-lg); background: var(--so-surface); border-right: 1px solid var(--so-line-row); }\n.side .project { margin: 0 0 var(--so-space-md); font-size: var(--so-text-h3); font-weight: var(--so-weight-h2); line-height: var(--so-leading-h3); overflow-wrap: anywhere; }\n.facts { margin: 0 0 var(--so-space-xl); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--so-space-2xs) var(--so-space-sm); font-size: var(--so-text-caption); line-height: var(--so-leading-caption); }\n.facts dt { color: var(--so-sub); }\n.facts dd { margin: 0; overflow-wrap: anywhere; }\n.side ol { list-style: none; margin: 0; padding: 0; font-size: var(--so-text-menu); }\n.side a { display: flex; align-items: center; gap: var(--so-space-sm); min-height: 44px; padding: var(--so-space-xs) var(--so-space-sm); border-radius: var(--so-radius-sm); color: var(--so-fg); text-decoration: none; overflow-wrap: anywhere; }\n.side a:hover { background: var(--so-accent-soft); }\n.side .page-link { font-weight: var(--so-weight-h2); }\n.side .page-link[aria-current=\"page\"] { background: var(--so-accent); color: var(--so-on-accent); }\n.side .sub a { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; align-items: baseline; padding-left: var(--so-space-xl); line-height: var(--so-leading-caption); }\n.side .sub a span:first-child { white-space: nowrap; }\n.side .sub { margin-bottom: var(--so-space-md); }\nmain { min-width: 0; max-width: 960px; width: 100%; margin: 0 auto; padding: var(--so-space-2xl) var(--so-space-3xl) var(--so-space-3xl); }\nmain h1 { margin: 0 calc(var(--so-space-3xl) + var(--so-space-2xl)) var(--so-space-2xl) 0; }\n.chapter { margin-bottom: var(--so-space-3xl); scroll-margin-top: var(--so-space-lg); }\n.chapter > h2 { display: flex; align-items: center; gap: var(--so-space-md); margin: 0 0 var(--so-space-lg); padding-bottom: var(--so-space-sm); border-bottom: 2px solid var(--so-accent); }\n.num { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: var(--so-radius-full); background: var(--so-accent); color: var(--so-on-accent); font-size: var(--so-text-menu); }\n.stack { display: grid; gap: var(--so-space-md); margin: 0; padding: 0; list-style: none; }\n.card-row { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: var(--so-space-lg); border-left-width: 6px; }\n.kind-run { border-left-color: var(--so-accent); }\n.kind-done { border-left-color: var(--so-ok); }\n.kind-need { border-left-color: var(--so-warn); }\n.mark { display: inline-flex; gap: var(--so-space-xs); align-items: baseline; align-self: start; justify-self: start; border-radius: var(--so-radius-md); }\n.mark-run { color: var(--so-accent); background: var(--so-accent-soft); }\n.lead-line { margin: 0 0 var(--so-space-sm); font-size: var(--so-text-h3); font-weight: var(--so-weight-h3); line-height: var(--so-leading-h3); }\n.meta { display: flex; flex-wrap: wrap; gap: var(--so-space-xs) var(--so-space-lg); align-items: center; }\n.path { font-family: var(--so-mono); font-size: var(--so-text-code); overflow-wrap: anywhere; }\n.ask { margin-top: var(--so-space-sm); display: flex; flex-wrap: wrap; gap: var(--so-space-sm); align-items: center; }\n.ask-text { flex: 1 1 240px; padding: var(--so-space-sm) var(--so-space-md); background: var(--so-code); border-radius: var(--so-radius-sm); white-space: pre-wrap; overflow-wrap: anywhere; }\n.stage { display: flex; align-items: center; gap: var(--so-space-sm); margin: var(--so-space-lg) 0 var(--so-space-sm); }\nh4 { margin: var(--so-space-md) 0 var(--so-space-sm); font-size: var(--so-text-body); }\n.sample { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: var(--so-space-lg); align-items: center; color: var(--so-fg); text-decoration: none; }\n.sample:hover, .sample:focus-visible { border-color: var(--so-accent); background: var(--so-accent-soft); }\n.sample svg { width: 48px; height: 60px; color: var(--so-accent); }\n.sample strong, .sample span { display: block; }\n.sample .open { color: var(--so-accent); font-size: var(--so-text-menu); white-space: nowrap; }\n.rows { width: 100%; table-layout: fixed; }\n.rows td, .rows th { vertical-align: top; overflow-wrap: anywhere; padding: var(--so-space-sm) var(--so-space-md); border-bottom: 1px solid var(--so-line-row); }\n.text { white-space: pre-line; overflow-wrap: anywhere; }\n.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--so-space-md); margin-bottom: var(--so-space-lg); }\n.fields label { display: grid; gap: var(--so-space-xs); font-weight: var(--so-weight-h3); overflow-wrap: anywhere; }\n.fields input, .fields select { width: 100%; min-height: 44px; padding: 0 var(--so-space-md); font: inherit; color: var(--so-fg); background: var(--so-surface); border: 1px solid var(--so-line); border-radius: var(--so-radius-sm); }\n.prompt { padding: 0; overflow: hidden; }\n.prompt-head { display: flex; justify-content: space-between; align-items: center; gap: var(--so-space-md); flex-wrap: wrap; padding: var(--so-space-sm) var(--so-space-lg); border-bottom: 1px solid var(--so-line-row); }\n.prompt-head h3 { margin: 0; }\n.prompt pre { margin: 0; padding: var(--so-space-lg); background: var(--so-code); white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--so-mono); font-size: var(--so-text-body); line-height: var(--so-leading-body); }\n.slot { background: var(--so-warn-bg); color: var(--so-warn); border-radius: var(--so-radius-sm); padding: 0 var(--so-space-2xs); }\n.slot.filled { background: var(--so-accent-soft); color: var(--so-accent); }\n.copy-status { font-size: var(--so-text-caption); color: var(--so-sub); }\n.note { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: var(--so-space-md); }\n.note svg { width: 24px; height: 24px; color: var(--so-warn); }\n.change { display: grid; grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr); gap: var(--so-space-md); align-items: stretch; margin-bottom: var(--so-space-sm); }\n.change > div { padding: var(--so-space-sm) var(--so-space-md); border-radius: var(--so-radius-sm); background: var(--so-code); }\n.change > div.to { background: var(--so-accent-soft); }\n.change > span { align-self: center; text-align: center; color: var(--so-accent); }\n.change b { display: block; font-size: var(--so-text-caption); color: var(--so-sub); }\n.change-title { margin: 0 0 var(--so-space-sm); }\n@media (max-width: 760px) {\n  .layout { display: block; }\n  .side { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--so-line); padding: var(--so-space-lg); }\n  .side .project { margin-right: calc(var(--so-space-3xl) + var(--so-space-2xl)); }\n  .side .sub { display: none; }\n  .side ol.pages { display: grid; gap: var(--so-space-xs); }\n  .side .page-link { border: 1px solid var(--so-line); }\n  main { padding: var(--so-space-xl) var(--so-space-lg); }\n  .card-row, .change { grid-template-columns: minmax(0, 1fr); gap: var(--so-space-sm); }\n  .change > span { transform: rotate(90deg); justify-self: center; }\n  .sample { grid-template-columns: 40px minmax(0, 1fr); gap: var(--so-space-md); }\n  .sample svg { width: 36px; height: 46px; }\n  .sample .open { grid-column: 2; }\n  .rows, .rows tbody, .rows tr, .rows td { display: block; width: 100%; }\n  .rows thead { display: none; }\n  .rows tr { border: 1px solid var(--so-line-row); border-radius: var(--so-radius-sm); margin-bottom: var(--so-space-sm); overflow: hidden; }\n  .rows td::before { content: attr(data-label); display: block; font-size: var(--so-text-caption); color: var(--so-sub); }\n}\n@media print { .side { position: static; height: auto; } .page[hidden] { display: block; } }\n\u003c/style>\n\u003cscript>\n/* 明るい表示と暗い表示の切り替えのボタン。skill-output.css の写しと一緒に、出力の HTML の \u003chead> の中に写す。手で直さない */\n(() => {\n  const root = document.documentElement;\n  try { const saved = localStorage.getItem('so-theme'); if (saved === 'light' || saved === 'dark') root.dataset.theme = saved; } catch {}\n  const mq = matchMedia('(prefers-color-scheme: dark)');\n  const now = () => root.dataset.theme || (mq.matches ? 'dark' : 'light');\n  const add = () => {\n    const btn = document.createElement('button');\n    btn.type = 'button';\n    btn.className = 'so-btn so-theme-toggle';\n    btn.setAttribute('aria-label', '明るい表示と暗い表示を切り替える');\n    const show = () => { btn.textContent = now() === 'dark' ? '☀' : '☾'; };\n    btn.addEventListener('click', () => {\n      root.dataset.theme = now() === 'dark' ? 'light' : 'dark';\n      try { localStorage.setItem('so-theme', root.dataset.theme); } catch {}\n      show();\n    });\n    mq.addEventListener('change', show);\n    show();\n    document.body.appendChild(btn);\n  };\n  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);\n})();\n\u003c/script>\n\u003c/head>\n\u003cbody>\n\u003cdiv class=\"layout\">\n\u003cnav class=\"side\" aria-label=\"目次\">\n\u003cp class=\"project\">サンプル商店の返品の受付\u003c/p>\u003cdl class=\"facts\">\u003cdt>確かめた日\u003c/dt>\u003cdd>2026-12-01\u003c/dd>\u003cdt>業務\u003c/dt>\u003cdd>返品\u003c/dd>\u003cdt>工程\u003c/dt>\u003cdd>結合、総合\u003c/dd>\u003c/dl>\u003col class=\"pages\">\u003cli>\u003ca class=\"page-link\" href=\"#page-1\">お渡しするもの\u003c/a>\u003col class=\"sub\">\u003cli>\u003ca href=\"#c1-1\">\u003cspan>1.\u003c/span>\u003cspan>渡すスキル\u003c/span>\u003c/a>\u003c/li>\u003cli>\u003ca href=\"#c1-2\">\u003cspan>2.\u003c/span>\u003cspan>サンプル商店の返品の受付での見本\u003c/span>\u003c/a>\u003c/li>\u003cli>\u003ca href=\"#c1-3\">\u003cspan>3.\u003c/span>\u003cspan>プロジェクトのための補足資料\u003c/span>\u003c/a>\u003c/li>\u003cli>\u003ca href=\"#c1-4\">\u003cspan>4.\u003c/span>\u003cspan>最初から最後までを実行するプロンプト\u003c/span>\u003c/a>\u003c/li>\u003c/ol>\u003c/li>\u003cli>\u003ca class=\"page-link\" href=\"#page-2\">注意事項(必ずお読みください)\u003c/a>\u003col class=\"sub\">\u003cli>\u003ca href=\"#c2-1\">\u003cspan>1.\u003c/span>\u003cspan>使うツールと、使ってよいかの確認\u003c/span>\u003c/a>\u003c/li>\u003cli>\u003ca href=\"#c2-2\">\u003cspan>2.\u003c/span>\u003cspan>取り扱いと、実行のときの注意\u003c/span>\u003c/a>\u003c/li>\u003cli>\u003ca href=\"#c2-3\">\u003cspan>3.\u003c/span>\u003cspan>資料へのお願い\u003c/span>\u003c/a>\u003c/li>\u003c/ol>\u003c/li>\u003c/ol>\n\u003c/nav>\n\u003cmain>\n\u003csection class=\"page\" id=\"page-1\" data-page>\u003ch1>お渡しするもの\u003c/h1>\u003csection class=\"chapter\" id=\"c1-1\" data-chapter>\u003ch2>\u003cspan class=\"num\">1\u003c/span>\u003cspan>渡すスキル\u003c/span>\u003c/h2>\u003cul class=\"stack\">\u003cli class=\"so-card card-row kind-run\">\u003cspan class=\"so-tag mark mark-run\">\u003cspan aria-hidden=\"true\">▶\u003c/span>プロンプトで流す\u003c/span>\u003cdiv>\u003cp class=\"lead-line\">返品の画面の設計書を、テストケースにする\u003c/p>\u003cdiv class=\"meta\">\u003cspan>できるもの \u003cstrong>テストケース\u003c/strong>\u003c/span>\u003cspan class=\"so-sub\">テストを作る\u003c/span>\u003cspan class=\"path so-sub\">generating-test-cases-sample\u003c/span>\u003c/div>\u003c/div>\u003c/li>\u003cli class=\"so-card card-row kind-done\">\u003cspan class=\"so-tag mark so-tag-ok\">\u003cspan aria-hidden=\"true\">✓\u003c/span>実施済み。補足資料で渡す\u003c/span>\u003cdiv>\u003cp class=\"lead-line\">返品の受付で使うデータを、登録する\u003c/p>\u003cdiv class=\"meta\">\u003cspan>できるもの \u003cstrong>テストデータ\u003c/strong>\u003c/span>\u003cspan class=\"so-sub\">テストの準備\u003c/span>\u003cspan class=\"path so-sub\">setting-up-test-data-sample\u003c/span>\u003c/div>\u003c/div>\u003c/li>\u003cli class=\"so-card card-row kind-need\">\u003cspan class=\"so-tag mark so-tag-warn\">\u003cspan aria-hidden=\"true\">◇\u003c/span>必要なときに使う\u003c/span>\u003cdiv>\u003cp class=\"lead-line\">指摘を受けたテストケースを、直す\u003c/p>\u003cdiv class=\"meta\">\u003cspan>できるもの \u003cstrong>直したテストケース\u003c/strong>\u003c/span>\u003cspan class=\"so-sub\">テストを直す\u003c/span>\u003cspan class=\"path so-sub\">fixing-test-cases-sample\u003c/span>\u003c/div>\u003cdiv class=\"ask\">\u003cspan class=\"so-sub\">頼み方\u003c/span>\u003cspan class=\"ask-text\" id=\"ask-2\">テストケースの指摘の一覧から、テストケースを直して。\u003c/span>\u003cbutton type=\"button\" class=\"so-btn\" data-copy=\"ask-2\">コピー\u003c/button>\u003cspan class=\"copy-status\" role=\"status\">\u003c/span>\u003c/div>\u003c/div>\u003c/li>\u003c/ul>\u003c/section>\n\u003csection class=\"chapter\" id=\"c1-2\" data-chapter>\u003ch2>\u003cspan class=\"num\">2\u003c/span>\u003cspan>サンプル商店の返品の受付での見本\u003c/span>\u003c/h2>\u003ch3 class=\"stage\">\u003cspan class=\"so-tag mark-run\">結合\u003c/span>テスト\u003c/h3>\u003cul class=\"stack\">\u003cli>\u003ca class=\"so-card sample\" href=\"./%E8%A6%8B%E6%9C%AC/%E7%B5%90%E5%90%88/%E8%BF%94%E5%93%81/E2E%E3%81%AE%E7%B5%90%E6%9E%9C.html\" target=\"_blank\" rel=\"noopener noreferrer\" data-sample>\u003csvg viewBox=\"0 0 48 60\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\">\u003cpath d=\"M5 3h26l12 12v42H5z\"/>\u003cpath d=\"M31 3v12h12\"/>\u003cpath d=\"M13 37l7 7 13-14\"/>\u003c/svg>\u003cspan>\u003cstrong>E2E の結果\u003c/strong>\u003cspan class=\"path\">見本/結合/返品/E2Eの結果.html\u003c/span>\u003cspan class=\"so-sub\">できる場所: docs/テスト の下\u003c/span>\u003c/span>\u003cspan class=\"open\">開く ↗\u003c/span>\u003c/a>\u003c/li>\u003cli>\u003ca class=\"so-card sample\" href=\"./%E8%A6%8B%E6%9C%AC/%E7%B5%90%E5%90%88/%E8%BF%94%E5%93%81/%E8%BF%94%E5%93%81.spec.js\" target=\"_blank\" rel=\"noopener noreferrer\" data-sample>\u003csvg viewBox=\"0 0 48 60\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\">\u003cpath d=\"M5 3h26l12 12v42H5z\"/>\u003cpath d=\"M31 3v12h12\"/>\u003cpath d=\"M19 28l-7 8 7 8M29 28l7 8-7 8\"/>\u003c/svg>\u003cspan>\u003cstrong>E2E のテストコード\u003c/strong>\u003cspan class=\"path\">見本/結合/返品/返品.spec.js\u003c/span>\u003cspan class=\"so-sub\">できる場所: docs/テスト の下\u003c/span>\u003c/span>\u003cspan class=\"open\">開く ↗\u003c/span>\u003c/a>\u003c/li>\u003cli>\u003ca class=\"so-card sample\" href=\"./%E8%A6%8B%E6%9C%AC/%E7%B5%90%E5%90%88/%E8%BF%94%E5%93%81/%E3%83%86%E3%82%B9%E3%83%88%E3%82%B1%E3%83%BC%E3%82%B9.md\" target=\"_blank\" rel=\"noopener noreferrer\" data-sample>\u003csvg viewBox=\"0 0 48 60\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\">\u003cpath d=\"M5 3h26l12 12v42H5z\"/>\u003cpath d=\"M31 3v12h12\"/>\u003cpath d=\"M12 29l3 3 5-5M24 30h12M12 42l3 3 5-5M24 43h12\"/>\u003c/svg>\u003cspan>\u003cstrong>テストケース\u003c/strong>\u003cspan class=\"path\">見本/結合/返品/テストケース.md\u003c/span>\u003cspan class=\"so-sub\">できる場所: docs/テスト の下\u003c/span>\u003c/span>\u003cspan class=\"open\">開く ↗\u003c/span>\u003c/a>\u003c/li>\u003c/ul>\u003ch3 class=\"stage\">\u003cspan class=\"so-tag mark-run\">総合\u003c/span>テスト\u003c/h3>\u003cul class=\"stack\">\u003cli>\u003ca class=\"so-card sample\" href=\"./%E8%A6%8B%E6%9C%AC/%E7%B7%8F%E5%90%88/%E8%BF%94%E5%93%81/%E3%82%B7%E3%83%8A%E3%83%AA%E3%82%AA.md\" target=\"_blank\" rel=\"noopener noreferrer\" data-sample>\u003csvg viewBox=\"0 0 48 60\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\">\u003cpath d=\"M5 3h26l12 12v42H5z\"/>\u003cpath d=\"M31 3v12h12\"/>\u003ccircle cx=\"15\" cy=\"29\" r=\"3\"/>\u003ccircle cx=\"33\" cy=\"45\" r=\"3\"/>\u003cpath d=\"M18 29h12a4 4 0 0 1 0 8H18a4 4 0 0 0 0 8h12\"/>\u003c/svg>\u003cspan>\u003cstrong>シナリオ\u003c/strong>\u003cspan class=\"path\">見本/総合/返品/シナリオ.md\u003c/span>\u003cspan class=\"so-sub\">できる場所: docs/テスト の下\u003c/span>\u003c/span>\u003cspan class=\"open\">開く ↗\u003c/span>\u003c/a>\u003c/li>\u003c/ul>\u003c/section>\n\u003csection class=\"chapter\" id=\"c1-3\" data-chapter>\u003ch2>\u003cspan class=\"num\">3\u003c/span>\u003cspan>プロジェクトのための補足資料\u003c/span>\u003c/h2>\u003cp>この資料は、スキルがプロジェクトの資料に合わせて動くためのものです。\u003c/p>\u003ctable class=\"so-table rows\">\u003cthead>\u003ctr>\u003cth scope=\"col\">資料\u003c/th>\u003cth scope=\"col\">何のために要るか\u003c/th>\u003cth scope=\"col\">置く場所\u003c/th>\u003c/tr>\u003c/thead>\u003ctbody>\u003ctr>\u003ctd data-label=\"資料\">\u003ca href=\"./%E8%A3%9C%E8%B6%B3%E8%B3%87%E6%96%99/%E5%BA%97%E3%81%AE%20%E6%B1%BA%E3%81%BE%E3%82%8A/%E8%BF%94%E5%93%81%E3%81%AE%20%E6%B5%81%E3%82%8C.md\" target=\"_blank\" rel=\"noopener noreferrer\">返品の流れ\u003c/a>\u003cdiv class=\"path so-sub\">補足資料/店の 決まり/返品の 流れ.md\u003c/div>\u003c/td>\u003ctd data-label=\"何のために要るか\">\u003cspan class=\"text\">返品の受付の順を、テストケースに反映する\u003c/span>\u003c/td>\u003ctd data-label=\"置く場所\">docs/業務 の下\u003c/td>\u003c/tr>\u003c/tbody>\u003c/table>\u003c/section>\n\u003csection class=\"chapter\" id=\"c1-4\" data-chapter>\u003ch2>\u003cspan class=\"num\">4\u003c/span>\u003cspan>最初から最後までを実行するプロンプト\u003c/span>\u003c/h2>\u003ch3>用意するもの\u003c/h3>\u003ctable class=\"so-table rows\">\u003cthead>\u003ctr>\u003cth scope=\"col\">名前\u003c/th>\u003cth scope=\"col\">条件\u003c/th>\u003c/tr>\u003c/thead>\u003ctbody>\u003ctr>\u003ctd data-label=\"名前\">\u003cstrong>アプリの URL\u003c/strong>\u003c/td>\u003ctd data-label=\"条件\">\u003cspan class=\"text\">手元で開ける返品の受付の画面\u003c/span>\u003c/td>\u003c/tr>\u003ctr>\u003ctd data-label=\"名前\">\u003cstrong>DB\u003c/strong>\u003c/td>\u003ctd data-label=\"条件\">\u003cspan class=\"text\">テスト用のデータを入れてよい DB\u003c/span>\u003c/td>\u003c/tr>\u003ctr>\u003ctd data-label=\"名前\">\u003cstrong>アプリのリポジトリのフォルダ\u003c/strong>\u003c/td>\u003ctd data-label=\"条件\">\u003cspan class=\"text\">sample-shop のフォルダ\u003c/span>\u003c/td>\u003c/tr>\u003c/tbody>\u003c/table>\u003ch3>入れる値\u003c/h3>\u003cdiv class=\"fields\">\u003clabel>工程\u003cselect data-field=\"工程\" autocomplete=\"off\">\u003coption value=\"\">選んでください\u003c/option>\u003coption value=\"結合\">結合\u003c/option>\u003coption value=\"総合\">総合\u003c/option>\u003c/select>\u003c/label>\u003clabel>アプリのリポジトリのパス\u003cinput type=\"text\" data-field=\"アプリのリポジトリのパス\" autocomplete=\"off\" spellcheck=\"false\">\u003c/label>\u003clabel>一式のフォルダのパス\u003cinput type=\"text\" data-field=\"一式のフォルダのパス\" autocomplete=\"off\" spellcheck=\"false\">\u003c/label>\u003c/div>\u003cdiv class=\"stack\">\u003cdiv class=\"so-card prompt\">\u003cdiv class=\"prompt-head\">\u003ch3>1. 設置のプロンプト\u003c/h3>\u003cspan>\u003cspan class=\"copy-status\" role=\"status\">\u003c/span> \u003cbutton type=\"button\" class=\"so-btn-primary\" data-copy=\"prompt-0\">コピー\u003c/button>\u003c/span>\u003c/div>\u003cpre id=\"prompt-0\">\u003cspan class=\"slot\" data-slot=\"一式のフォルダのパス\">【入れる値: 一式のフォルダのパス】\u003c/span> のスキルを \u003cspan class=\"slot\" data-slot=\"アプリのリポジトリのパス\">【入れる値: アプリのリポジトリのパス】\u003c/span> の .claude/skills に置いて、補足資料を置く場所に写して。\n\n置くスキルのフォルダ(一式の中から探す):\n- generating-test-cases-sample\n- fixing-test-cases-sample\n\n置く補足資料(一式の中のパス → 置く場所):\n- 補足資料/店の 決まり/返品の 流れ.md → docs/業務 の下\u003c/pre>\u003c/div>\u003cdiv class=\"so-card prompt\">\u003cdiv class=\"prompt-head\">\u003ch3>2. 実行のプロンプト\u003c/h3>\u003cspan>\u003cspan class=\"copy-status\" role=\"status\">\u003c/span> \u003cbutton type=\"button\" class=\"so-btn-primary\" data-copy=\"prompt-1\">コピー\u003c/button>\u003c/span>\u003c/div>\u003cpre id=\"prompt-1\">\u003cspan class=\"slot\" data-slot=\"アプリのリポジトリのパス\">【入れる値: アプリのリポジトリのパス】\u003c/span> で、\u003cspan class=\"slot\" data-slot=\"工程\">【入れる値: 工程】\u003c/span>テストのテストケースの作成から E2E の実行までを順に流して。\u003c/pre>\u003c/div>\u003c/div>\u003c/section>\u003c/section>\n\u003csection class=\"page\" id=\"page-2\" data-page>\u003ch1>注意事項(必ずお読みください)\u003c/h1>\u003csection class=\"chapter\" id=\"c2-1\" data-chapter>\u003ch2>\u003cspan class=\"num\">1\u003c/span>\u003cspan>使うツールと、使ってよいかの確認\u003c/span>\u003c/h2>\u003ctable class=\"so-table rows\">\u003cthead>\u003ctr>\u003cth scope=\"col\">ツール\u003c/th>\u003cth scope=\"col\">用途\u003c/th>\u003cth scope=\"col\">確かめた版\u003c/th>\u003cth scope=\"col\">ライセンス\u003c/th>\u003cth scope=\"col\">出典\u003c/th>\u003c/tr>\u003c/thead>\u003ctbody>\u003ctr>\u003ctd data-label=\"ツール\">\u003cstrong>サンプル操作ツール\u003c/strong>\u003c/td>\u003ctd data-label=\"用途\">\u003cspan class=\"text\">画面の操作を自動で行う\u003c/span>\u003c/td>\u003ctd data-label=\"確かめた版\">1.0.0\u003c/td>\u003ctd data-label=\"ライセンス\">サンプルライセンス\u003c/td>\u003ctd data-label=\"出典\">\u003ca href=\"https://example.com/sample-tool\" target=\"_blank\" rel=\"noopener noreferrer\">https://example.com/sample-tool\u003c/a>\u003c/td>\u003c/tr>\u003c/tbody>\u003c/table>\u003c/section>\n\u003csection class=\"chapter\" id=\"c2-2\" data-chapter>\u003ch2>\u003cspan class=\"num\">2\u003c/span>\u003cspan>取り扱いと、実行のときの注意\u003c/span>\u003c/h2>\u003cul class=\"stack\">\u003cli class=\"so-card note\">\u003csvg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\">\u003cpath d=\"M12 3 2 21h20z\"/>\u003cpath d=\"M12 10v5M12 18h.01\"/>\u003c/svg>\u003cspan class=\"text\">テスト用の DB で実行する。本番の DB では実行しない。\u003c/span>\u003c/li>\u003c/ul>\u003c/section>\n\u003csection class=\"chapter\" id=\"c2-3\" data-chapter>\u003ch2>\u003cspan class=\"num\">3\u003c/span>\u003cspan>資料へのお願い\u003c/span>\u003c/h2>\u003cul class=\"stack\">\u003cli class=\"so-card\">\u003ch3 class=\"change-title\">返品の理由の一覧\u003c/h3>\u003cdiv class=\"change\">\u003cdiv>\u003cb>いま\u003c/b>\u003cspan class=\"text\">理由の名前が画面ごとに違う\u003c/span>\u003c/div>\u003cspan aria-hidden=\"true\">→\u003c/span>\u003cdiv class=\"to\">\u003cb>お願い\u003c/b>\u003cspan class=\"text\">理由の名前を 1 つの一覧にそろえる\u003c/span>\u003c/div>\u003c/div>\u003ca href=\"./%E8%A6%8B%E6%9C%AC/%E7%B5%90%E5%90%88/%E8%BF%94%E5%93%81/%E3%83%86%E3%82%B9%E3%83%88%E3%82%B1%E3%83%BC%E3%82%B9.md\" target=\"_blank\" rel=\"noopener noreferrer\" data-sample>見本を開く ↗ \u003cspan class=\"path\">見本/結合/返品/テストケース.md\u003c/span>\u003c/a>\u003c/li>\u003c/ul>\u003c/section>\u003c/section>\n\u003c/main>\n\u003c/div>\n\u003cscript>\n(() => {\n  const pages = [...document.querySelectorAll('.page')];\n  const links = [...document.querySelectorAll('.page-link')];\n  const show = () => {\n    let id = '';\n    try { id = decodeURIComponent(location.hash.slice(1)); } catch {}\n    const target = id && document.getElementById(id);\n    const page = (target && target.closest('.page')) || pages[0];\n    pages.forEach((p) => { p.hidden = p !== page; });\n    links.forEach((a) => { if (a.hash === '#' + page.id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });\n    if (target && target !== page) target.scrollIntoView(); else window.scrollTo(0, 0);\n  };\n  window.addEventListener('hashchange', show);\n  show();\n\n  const fields = [...document.querySelectorAll('[data-field]')];\n  const fill = () => {\n    const values = new Map(fields.map((f) => [f.dataset.field, f.value]));\n    document.querySelectorAll('[data-slot]').forEach((el) => {\n      const raw = values.get(el.dataset.slot) || '';\n      const value = raw.trim() ? raw : '';\n      el.textContent = value || '【入れる値: ' + el.dataset.slot + '】';\n      el.classList.toggle('filled', value !== '');\n    });\n  };\n  const changed = () => { fill(); document.querySelectorAll('.copy-status').forEach((el) => { el.textContent = ''; }); };\n  fields.forEach((f) => { f.addEventListener('input', changed); f.addEventListener('change', changed); });\n  fill();\n\n  const legacyCopy = (text) => {\n    const area = document.createElement('textarea');\n    area.value = text;\n    document.body.appendChild(area);\n    area.select();\n    const ok = document.execCommand('copy');\n    area.remove();\n    return ok;\n  };\n  document.querySelectorAll('[data-copy]').forEach((button) => {\n    button.addEventListener('click', async () => {\n      const target = document.getElementById(button.dataset.copy);\n      const missing = [...new Set([...target.querySelectorAll('[data-slot]:not(.filled)')].map((el) => el.dataset.slot))];\n      if (missing.length) {\n        button.parentElement.querySelector('.copy-status').textContent = missing.map((name) => '「' + name + '」').join('') + 'を入れてから、コピーしてください';\n        return;\n      }\n      const text = target.textContent;\n      let ok = false;\n      try { await navigator.clipboard.writeText(text); ok = true; } catch { ok = legacyCopy(text); }\n      button.parentElement.querySelector('.copy-status').textContent = ok ? 'コピーしました' : 'コピーできません。文を選んでコピーしてください';\n    });\n  });\n})();\n\u003c/script>\n\u003c/body>\n\u003c/html>\n"}]</script>
+<script>(function (g) {
+  'use strict';
+  var KIND_LABEL = { md: 'ファイル md', json: 'ファイル JSON', folder: 'フォルダ', chat: 'チャット', text: 'ファイル', html: 'ファイル' };
+  var KIND_ICON = { md: 'M', json: '{}', folder: '▸', chat: '●', text: '≡', html: '<>' };
+  var TOGGLE = { md: 1, json: 1, folder: 1 };
+
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function detect(text) {
+    var t = String(text == null ? '' : text);
+    var s = t.trim();
+    if (s.charAt(0) === '{' || s.charAt(0) === '[') {
+      try { JSON.parse(s); return 'json'; } catch (e) { /* JSON ではない */ }
+    }
+    if (/^.*(├──|└──)/m.test(t)) return 'folder';
+    if (/^#{1,6}\s/m.test(t) || /^\s*\|?\s*:?-{3,}:?\s*\|/m.test(t)) return 'md';
+    return 'text';
+  }
+
+  // ---- md ----
+  function inline(raw) {
+    var s = esc(raw);
+    var codes = [];
+    s = s.replace(/`([^`]+)`/g, function (m, c) { codes.push(c); return '\u0000' + (codes.length - 1) + '\u0000'; });
+    s = s.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/\u0000(\d+)\u0000/g, function (m, i) { return '<code>' + codes[+i] + '</code>'; });
+    return s;
+  }
+
+  function splitRow(line) {
+    var t = line.trim();
+    if (t.charAt(0) === '|') t = t.slice(1);
+    if (t.charAt(t.length - 1) === '|' && t.charAt(t.length - 2) !== '\\') t = t.slice(0, -1);
+    return t.split(/(?<!\\)\|/).map(function (c) { return c.trim().replace(/\\\|/g, '|'); });
+  }
+  function isSep(line) { return /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/.test(line) && line.indexOf('-') >= 0; }
+
+  function mdToHtml(text) {
+    var lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+    var out = [];
+    var i = 0;
+    if (lines[0] && lines[0].trim() === '---') {
+      var j = 1;
+      while (j < lines.length && lines[j].trim() !== '---') j++;
+      if (j < lines.length) {
+        var rows = [];
+        for (var k = 1; k < j; k++) {
+          var m = /^([^:\s][^:]*):\s*(.*)$/.exec(lines[k]);
+          if (m) rows.push('<tr><th>' + inline(m[1]) + '</th><td>' + inline(m[2]) + '</td></tr>');
+        }
+        out.push('<table class="sv-front"><tbody>' + rows.join('') + '</tbody></table>');
+        i = j + 1;
+      }
+    }
+    var para = [];
+    function flush() {
+      if (para.length) { out.push('<p>' + para.map(inline).join('<br>') + '</p>'); para = []; }
+    }
+    var stack = [];
+    function closeLists(to) {
+      while (stack.length > to) out.push('</li></' + stack.pop().tag + '>');
+    }
+    for (; i < lines.length; i++) {
+      var line = lines[i];
+      var fence = /^\s*```/.exec(line);
+      if (fence) {
+        flush(); closeLists(0);
+        var buf = [];
+        i++;
+        while (i < lines.length && !/^\s*```/.test(lines[i])) { buf.push(lines[i]); i++; }
+        out.push('<pre class="sv-code"><code>' + esc(buf.join('\n')) + '</code></pre>');
+        continue;
+      }
+      if (/^\s*$/.test(line)) { flush(); closeLists(0); continue; }
+      var h = /^(#{1,4})\s+(.*)$/.exec(line);
+      if (h) { flush(); closeLists(0); out.push('<h' + h[1].length + '>' + inline(h[2]) + '</h' + h[1].length + '>'); continue; }
+      if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { flush(); closeLists(0); out.push('<hr>'); continue; }
+      if (line.trim().charAt(0) === '|' && i + 1 < lines.length && isSep(lines[i + 1])) {
+        flush(); closeLists(0);
+        var head = splitRow(line);
+        var body = [];
+        i += 2;
+        while (i < lines.length && lines[i].trim().charAt(0) === '|') { body.push(splitRow(lines[i])); i++; }
+        i--;
+        out.push('<div class="sv-tablewrap"><table><thead><tr>' + head.map(function (c) { return '<th>' + inline(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+          body.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + inline(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>');
+        continue;
+      }
+      var li = /^(\s*)([-*]|\d+\.)\s+(.*)$/.exec(line);
+      if (li) {
+        flush();
+        var indent = li[1].replace(/\t/g, '    ').length;
+        var tag = /\d/.test(li[2]) ? 'ol' : 'ul';
+        while (stack.length && stack[stack.length - 1].indent > indent) out.push('</li></' + stack.pop().tag + '>');
+        if (stack.length && stack[stack.length - 1].indent === indent && stack[stack.length - 1].tag !== tag) {
+          out.push('</li></' + stack.pop().tag + '>');
+        }
+        if (stack.length && stack[stack.length - 1].indent === indent) {
+          out.push('</li><li>');
+        } else {
+          stack.push({ indent: indent, tag: tag });
+          out.push('<' + tag + '><li>');
+        }
+        out.push(inline(li[3]));
+        continue;
+      }
+      closeLists(0);
+      para.push(line.trim());
+    }
+    flush(); closeLists(0);
+    return out.join('');
+  }
+
+  // ---- json ----
+  function isScalar(v) { return v === null || typeof v !== 'object'; }
+  function cell(v) {
+    if (v === null || v === undefined) return '<span class="sv-none">なし</span>';
+    if (typeof v === 'object') return '<code>' + esc(JSON.stringify(v)) + '</code>';
+    return esc(v);
+  }
+  function jsonValue(v, level) {
+    if (isScalar(v)) return '<div class="sv-kv"><span class="sv-v">' + cell(v) + '</span></div>';
+    if (Array.isArray(v)) {
+      if (v.length && v.every(function (x) { return x && typeof x === 'object' && !Array.isArray(x); })) {
+        var cols = [];
+        v.forEach(function (o) { Object.keys(o).forEach(function (k) { if (cols.indexOf(k) < 0) cols.push(k); }); });
+        return '<div class="sv-tablewrap sv-jtable"><table><thead><tr>' + cols.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+          v.map(function (o) { return '<tr>' + cols.map(function (c) { return '<td>' + (Object.prototype.hasOwnProperty.call(o, c) ? cell(o[c]) : '<span class="sv-none">なし</span>') + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+      }
+      if (v.every(isScalar)) {
+        return '<div class="sv-chips">' + v.map(function (x) { return '<span class="sv-chip">' + cell(x) + '</span>'; }).join('') + '</div>';
+      }
+      return '<pre class="sv-code"><code>' + esc(JSON.stringify(v, null, 2)) + '</code></pre>';
+    }
+    if (level >= 4) return '<pre class="sv-code"><code>' + esc(JSON.stringify(v, null, 2)) + '</code></pre>';
+    return jsonObject(v, level);
+  }
+  function headCount(v) {
+    return Array.isArray(v) ? '<span class="sv-count">' + v.length + ' 件</span>' : '';
+  }
+  function jsonObject(o, level) {
+    var keys = Object.keys(o);
+    var scalars = keys.filter(function (k) { return isScalar(o[k]); });
+    var html = '';
+    if (scalars.length) {
+      html += '<div class="sv-jcard sv-l' + level + '"><div class="sv-kvs">' + scalars.map(function (k) {
+        return '<div class="sv-kv"><span class="sv-k">' + esc(k) + '</span><span class="sv-v">' + cell(o[k]) + '</span></div>';
+      }).join('') + '</div></div>';
+    }
+    keys.forEach(function (k) {
+      if (isScalar(o[k])) return;
+      var nextLevel = Array.isArray(o[k]) ? level : level + 1;
+      html += '<div class="sv-jcard sv-l' + level + '"><div class="sv-jhead"><span class="sv-k">' + esc(k) + '</span>' + headCount(o[k]) + '</div>' + jsonValue(o[k], nextLevel) + '</div>';
+    });
+    return html;
+  }
+  function jsonToHtml(text) {
+    var v;
+    try { v = JSON.parse(text); } catch (e) { return '<pre class="sv-code"><code>' + esc(text) + '</code></pre>'; }
+    if (isScalar(v)) return '<div class="sv-jcard sv-l1">' + jsonValue(v, 1) + '</div>';
+    if (Array.isArray(v)) return '<div class="sv-jcard sv-l1"><div class="sv-jhead"><span class="sv-k">(最上位)</span>' + headCount(v) + '</div>' + jsonValue(v, 1) + '</div>';
+    return jsonObject(v, 1);
+  }
+
+  // ---- folder ----
+  function folderParse(text) {
+    var items = [];
+    String(text).replace(/\r\n?/g, '\n').split('\n').forEach(function (line) {
+      if (!line.trim()) return;
+      var prefix = /^[│├└─\s ]*/.exec(line)[0];
+      var name = line.slice(prefix.length).trim();
+      if (!name) return;
+      items.push({ depth: Math.floor(prefix.length / 4), name: name, dir: /\/$/.test(name), secret: /\.env$/.test(name) });
+    });
+    return items;
+  }
+  function folderToHtml(text) {
+    var items = folderParse(text);
+    return '<ul class="sv-tree">' + items.map(function (it) {
+      return '<li class="sv-node" style="padding-left:' + (it.depth * 20) + 'px"><span class="sv-ico ' + (it.dir ? 'sv-dir' : 'sv-file') + '">' + (it.dir ? '▸' : '·') + '</span><span class="sv-name">' + esc(it.name) + '</span>' +
+        (it.secret ? '<span class="sv-secret">秘密の値</span>' : '') + '</li>';
+    }).join('') + '</ul>';
+  }
+  function folderCounts(text) {
+    var items = folderParse(text);
+    var d = items.filter(function (x) { return x.dir; }).length;
+    return { dirs: d, files: items.length - d };
+  }
+
+  // ---- text ----
+  function textToHtml(text) {
+    var lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+    return '<div class="sv-lines">' + lines.map(function (l, i) {
+      return '<div class="sv-line"><span class="sv-ln">' + (i + 1) + '</span><span class="sv-lt">' + esc(l) + '</span></div>';
+    }).join('') + '</div>';
+  }
+
+  function bar(kind, name, note, extra, toggle) {
+    return '<div class="sv-bar"><span class="sv-kicon">' + esc(KIND_ICON[kind]) + '</span>' +
+      '<span class="sv-fname">' + esc(name || '') + '</span>' +
+      '<span class="sv-tag">' + esc(KIND_LABEL[kind]) + '</span>' +
+      (extra ? '<span class="sv-extra">' + esc(extra) + '</span>' : '') +
+      (note ? '<span class="sv-note">' + esc(note) + '</span>' : '') +
+      (toggle ? '<span class="sv-toggle"><button type="button" data-sv="view" aria-pressed="true">整えた表示</button><button type="button" data-sv="raw" aria-pressed="false">元の文字</button></span>' : '') +
+      '</div>';
+  }
+
+  function toHtml(data) {
+    data = data || {};
+    var text = data.text == null ? '' : String(data.text);
+    var kind = data.kind || detect(text);
+    if (!KIND_LABEL[kind]) kind = detect(text);
+    var extra = '';
+    var body;
+    if (kind === 'html') {
+      body = '<iframe class="sv-frame" sandbox="allow-scripts" srcdoc="' + esc(text) + '"></iframe>';
+    } else if (kind === 'chat') {
+      body = '<div class="sv-chat"><div class="sv-msg"><span class="sv-ai">AI</span><div class="sv-bubble sv-doc">' + mdToHtml(text) + '</div></div></div>';
+    } else if (kind === 'text') {
+      extra = 'md、JSON、フォルダの木のどれでもないので、文字のまま出します';
+      body = '<div class="sv-body">' + textToHtml(text) + '</div>';
+    } else {
+      var view = kind === 'md' ? '<div class="sv-doc">' + mdToHtml(text) + '</div>' : kind === 'json' ? jsonToHtml(text) : folderToHtml(text);
+      if (kind === 'folder') { var c = folderCounts(text); extra = 'フォルダ ' + c.dirs + '、ファイル ' + c.files; }
+      body = '<div class="sv-body"><div class="sv-pane" data-pane="view">' + view + '</div><div class="sv-pane" data-pane="raw" hidden><pre class="sv-raw">' + esc(text) + '</pre></div></div>';
+    }
+    return '<div class="sv-root sv-k-' + kind + '">' + bar(kind, data.name, data.note, extra, !!TOGGLE[kind]) + body + '</div>';
+  }
+
+  function render(el, data) {
+    el.innerHTML = toHtml(data);
+    var root = el.querySelector('.sv-root');
+    if (!root) return;
+    var buttons = root.querySelectorAll('.sv-toggle button');
+    Array.prototype.forEach.call(buttons, function (b) {
+      b.addEventListener('click', function () {
+        var want = b.getAttribute('data-sv');
+        Array.prototype.forEach.call(buttons, function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
+        Array.prototype.forEach.call(root.querySelectorAll('.sv-pane'), function (p) {
+          if (p.getAttribute('data-pane') === want) p.removeAttribute('hidden'); else p.setAttribute('hidden', '');
+        });
+      });
+    });
+  }
+
+  g.SampleViewer = { detect: detect, toHtml: toHtml, render: render };
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script>(function () {
+  'use strict';
+  var marks = document.querySelectorAll('.mark>button');
+  function closeMarks(except) {
+    Array.prototype.forEach.call(marks, function (b) {
+      if (b === except) return;
+      b.setAttribute('aria-expanded', 'false');
+      document.getElementById(b.getAttribute('aria-controls')).hidden = true;
+    });
+  }
+  Array.prototype.forEach.call(marks, function (b) {
+    b.addEventListener('click', function () {
+      var pop = document.getElementById(b.getAttribute('aria-controls'));
+      closeMarks(b);
+      pop.hidden = !pop.hidden;
+      b.setAttribute('aria-expanded', String(!pop.hidden));
+    });
+  });
+  var data = document.getElementById('smpdata');
+  var modal = document.getElementById('modal');
+  var opener = null;
+  function shut() {
+    modal.hidden = true;
+    document.getElementById('mb').textContent = '';
+    if (opener) opener.focus();
+  }
+  if (data) {
+    var samples = JSON.parse(data.textContent);
+    Array.prototype.forEach.call(document.querySelectorAll('button[data-sample]'), function (b) {
+      b.addEventListener('click', function () {
+        var x = samples[Number(b.getAttribute('data-sample'))];
+        var body = document.getElementById('mb');
+        opener = b;
+        document.getElementById('mt').textContent = x.rel;
+        SampleViewer.render(body, { name: x.rel, kind: x.kind, text: x.text });
+        modal.hidden = false;
+        body.scrollTop = 0;
+        document.getElementById('mx').focus();
+      });
+    });
+    document.getElementById('mx').addEventListener('click', shut);
+    modal.addEventListener('click', function (e) { if (e.target === modal) shut(); });
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (modal && !modal.hidden) shut(); else closeMarks(null);
+  });
+})();
+</script>
+</body></html>

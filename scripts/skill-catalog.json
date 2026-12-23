@@ -213,6 +213,11 @@
           "name": "managing-test-input-definition",
           "ja": "テストの入力の定義を管理する",
           "cat": "テスト"
+        },
+        {
+          "name": "generating-handover-page",
+          "ja": "渡す一式の説明の HTML を作る",
+          "cat": "管理"
         }
       ]
     },

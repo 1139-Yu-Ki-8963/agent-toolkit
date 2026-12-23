@@ -501,6 +501,18 @@
         "path": null,
         "evidence": "SKILL.md:19 「定義のパス」"
       }
+    ],
+    "generating-handover-page": [
+      {
+        "names": [
+          "はじめにお読みください.html"
+        ],
+        "type": "聞く",
+        "item": "一式のフォルダのパス",
+        "default": "なし",
+        "path": null,
+        "evidence": "SKILL.md:24 「一式のフォルダのパス」"
+      }
     ]
   }
 }

@@ -1,0 +1,34 @@
+#!/usr/bin/env node
+// 目的: テストが使う架空の一式を一時フォルダに作る部品
+// 引数: なし(import して makeKit() を呼ぶ)
+// 読むもの: ../make-sample.mjs
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(呼んだテストが消す)
+// 終了コード: 該当なし(import して使う部品)
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const SCRIPTS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const run = (name, args, env = {}) => spawnSync(process.execPath, [path.join(SCRIPTS, name), ...args], { encoding: 'utf8', env: { ...process.env, ...env }, timeout: 90000 });
+
+// 一式のフォルダの名前は、日本語と空白を含める
+export function makeKit() {
+  const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'handover-test-'));
+  const dir = path.join(tmp, '渡す 一式');
+  const made = run('make-sample.mjs', [dir]);
+  if (made.status !== 0) throw new Error(made.stderr);
+  const configPath = path.join(dir, '一式の設定.json');
+  const original = fs.readFileSync(configPath, 'utf8');
+  fs.rmSync(path.join(dir, 'はじめにお読みください.html'));
+  // 設定を書き換えて、そのパスを返す。引数がなければ元の設定
+  const config = (change) => {
+    const value = JSON.parse(original);
+    change?.(value);
+    const file = path.join(tmp, '設定.json');
+    fs.writeFileSync(file, JSON.stringify(value));
+    return file;
+  };
+  return { tmp, dir, config, remove: () => fs.rmSync(tmp, { recursive: true, force: true }) };
+}

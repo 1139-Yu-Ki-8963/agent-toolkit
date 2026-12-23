@@ -1,0 +1,108 @@
+#!/usr/bin/env node
+// 目的: validate-config.mjs が、合う設定を通し、外れ(ないパス、PC のパス、扱いの値、一式の外、差し込み、書かない語、欄の不足)を全件出すかを確かめる
+// 引数: なし
+// 読むもの: ../validate-config.mjs
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import test, { after } from 'node:test';
+import { hasPcPath } from '../validate-config.mjs';
+import { AJV_SKIP } from './ajv-skip.mjs';
+import { makeKit, run } from './kit.mjs';
+
+// Ajv がないときは、架空の一式を作れないので、一式を使うテストを飛ばす
+const kit = AJV_SKIP ? null : makeKit();
+after(() => kit?.remove());
+const check = (change) => run('validate-config.mjs', [kit.config(change), kit.dir]);
+const fails = (change, ...words) => {
+  const r = check(change);
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  for (const w of words) assert.ok(r.stderr.includes(w), `「${w}」が出る: ${r.stderr}`);
+  assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: /m);
+  return r.stderr;
+};
+
+test('PC のパスの形を拾い、https の URL の中の文字は拾わない', () => {
+  // テストの文の中に、実在の形のパスを直接書かないように、つないで作る
+  for (const p of [['', 'Users', 'x'], ['', 'home', 'x'], ['~', 'x'], ['', 'tmp', 'x'], ['', 'private', 'tmp', 'x'], ['', 'var', 'folders', 'x'], ['', 'private', 'var', 'x']]) {
+    assert.equal(hasPcPath(`置き場は ${p.join('/')} です`), true, p.join('/'));
+  }
+  assert.equal(hasPcPath(`C:${'\\'}work`), true, 'ドライブ文字');
+  assert.equal(hasPcPath(`D:${'/'}work`), true, 'ドライブ文字と /');
+  assert.equal(hasPcPath(`https://example.com/${'home'}/${'tmp'}/a`), false, 'URL');
+  assert.equal(hasPcPath('docs/業務 の下'), false);
+});
+
+test('合格の条件 1 の前提: 合う設定は通る', { skip: AJV_SKIP }, () => {
+  const r = check();
+  assert.equal(r.status, 0, r.stderr);
+});
+
+test('合格の条件 2: ないパスを指すと、そのパスの外れを出す', { skip: AJV_SKIP }, () => {
+  fails((c) => { c.見本[0].パス = '見本/ない見本.md'; }, '/見本/0/パス', '見本/ない見本.md');
+});
+
+test('合格の条件 3: PC の絶対パスがあると外れを出す', { skip: AJV_SKIP }, () => {
+  fails((c) => { c.注意.push(`置き場は ${['', 'Users', 'x', 'kit'].join('/')}`); }, '/注意/1', 'PC のパス');
+});
+
+test('合格の条件 4: 扱いが 3 つの値のどれでもないと外れを出す', { skip: AJV_SKIP }, () => {
+  fails((c) => { c.渡すスキル[0].扱い = '自動で流す'; }, '/渡すスキル/0/扱い', '自動で流す');
+});
+
+test('外れは全件を出す', { skip: AJV_SKIP }, () => {
+  fails((c) => {
+    delete c.確かめた日;
+    c.渡すスキル[0].扱い = '自動で流す';
+    c.見本[0].パス = '見本/ない.md';
+    c.連絡先 = 'x';
+  }, '/確かめた日', '/渡すスキル/0/扱い', '/見本/0/パス', '連絡先', '外れが 4 件');
+});
+
+test('.. とシンボリックリンクで一式の外へ出るパスは外れ', { skip: AJV_SKIP }, () => {
+  fs.writeFileSync(path.join(kit.tmp, '外.md'), 'x');
+  fails((c) => { c.補足資料[0].パス = '../外.md'; }, '/補足資料/0/パス', '外を指す');
+  fs.symlinkSync(path.join(kit.tmp, '外.md'), path.join(kit.dir, 'リンク.md'));
+  fails((c) => { c.補足資料[0].パス = 'リンク.md'; }, '外を指す');
+});
+
+test('宣言のない差し込み、使わない宣言、<日本語> は外れ', { skip: AJV_SKIP }, () => {
+  fails((c) => { c.プロンプト.設置 = '{{置き先}} に <この一式のフォルダ> を置いて。'; }, '宣言のない差し込み {{置き先}}', '<この一式のフォルダ>', 'どのプロンプトも使わない値「一式のフォルダのパス」');
+});
+
+test('書かない語は、欄の場所を出す', { skip: AJV_SKIP }, () => {
+  for (const word of ['まだ', '残って', '確かめていない', '作成中']) fails((c) => { c.注意[0] = `${word}の文`; }, '/注意/0', `「${word}」`);
+});
+
+test('頼み方の文は、必要なときに使うときだけ要る', { skip: AJV_SKIP }, () => {
+  fails((c) => { delete c.渡すスキル[2].頼み方の文; }, '/渡すスキル/2/頼み方の文');
+  fails((c) => { c.渡すスキル[0].頼み方の文 = 'x'; }, '/渡すスキル/0/頼み方の文');
+});
+
+test('用意するものの 3 行と、実在する日付が要る', { skip: AJV_SKIP }, () => {
+  fails((c) => { c.用意するもの.splice(1, 1); c.確かめた日 = '2026-13-40'; }, '「DB」の行がない', '/確かめた日');
+});
+
+test('引数が足りないときは 2', () => {
+  assert.equal(run('validate-config.mjs', []).status, 2);
+});
+
+test('Ajv がないときは、理由と次にすることを 2 行で出し、設定の外れにしない', () => {
+  const dir = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'handover-noajv-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'config.json'), '{}');
+    const script = fileURLToPath(new URL('../validate-config.mjs', import.meta.url));
+    const r = spawnSync(process.execPath, [script, path.join(dir, 'config.json'), dir], { encoding: 'utf8', env: { ...process.env, SKILL_DATA_CHECK_TOOLS: dir } });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /^理由: .*Ajv/m);
+    assert.match(r.stderr, /^ユーザーが次にすること: /m);
+    assert.doesNotMatch(r.stderr, /外れが/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

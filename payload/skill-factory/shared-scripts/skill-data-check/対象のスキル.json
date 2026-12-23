@@ -155,6 +155,17 @@
     "scripts/tests/load-ajv.test.mjs",
     "scripts/tests/ajv-skip.mjs"
    ]
+  },
+  {
+   "名前": "generating-handover-page",
+   "正本": "payload/skills/.claude/skills/generating-handover-page",
+   "写すファイル": [
+    "scripts/check-shape.mjs",
+    "scripts/load-ajv.mjs",
+    "scripts/tests/check-shape.test.mjs",
+    "scripts/tests/load-ajv.test.mjs",
+    "scripts/tests/ajv-skip.mjs"
+   ]
   }
  ]
 }

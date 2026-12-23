@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+{{SKILL_OUTPUT_CSS}}
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+.layout { display: grid; grid-template-columns: 264px minmax(0, 1fr); align-items: start; }
+.side { position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: var(--so-space-2xl) var(--so-space-lg); background: var(--so-surface); border-right: 1px solid var(--so-line-row); }
+.side .project { margin: 0 0 var(--so-space-md); font-size: var(--so-text-h3); font-weight: var(--so-weight-h2); line-height: var(--so-leading-h3); overflow-wrap: anywhere; }
+.facts { margin: 0 0 var(--so-space-xl); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--so-space-2xs) var(--so-space-sm); font-size: var(--so-text-caption); line-height: var(--so-leading-caption); }
+.facts dt { color: var(--so-sub); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.side ol { list-style: none; margin: 0; padding: 0; font-size: var(--so-text-menu); }
+.side a { display: flex; align-items: center; gap: var(--so-space-sm); min-height: 44px; padding: var(--so-space-xs) var(--so-space-sm); border-radius: var(--so-radius-sm); color: var(--so-fg); text-decoration: none; overflow-wrap: anywhere; }
+.side a:hover { background: var(--so-accent-soft); }
+.side .page-link { font-weight: var(--so-weight-h2); }
+.side .page-link[aria-current="page"] { background: var(--so-accent); color: var(--so-on-accent); }
+.side .sub a { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; align-items: baseline; padding-left: var(--so-space-xl); line-height: var(--so-leading-caption); }
+.side .sub a span:first-child { white-space: nowrap; }
+.side .sub { margin-bottom: var(--so-space-md); }
+main { min-width: 0; max-width: 960px; width: 100%; margin: 0 auto; padding: var(--so-space-2xl) var(--so-space-3xl) var(--so-space-3xl); }
+main h1 { margin: 0 calc(var(--so-space-3xl) + var(--so-space-2xl)) var(--so-space-2xl) 0; }
+.chapter { margin-bottom: var(--so-space-3xl); scroll-margin-top: var(--so-space-lg); }
+.chapter > h2 { display: flex; align-items: center; gap: var(--so-space-md); margin: 0 0 var(--so-space-lg); padding-bottom: var(--so-space-sm); border-bottom: 2px solid var(--so-accent); }
+.num { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: var(--so-radius-full); background: var(--so-accent); color: var(--so-on-accent); font-size: var(--so-text-menu); }
+.stack { display: grid; gap: var(--so-space-md); margin: 0; padding: 0; list-style: none; }
+.card-row { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: var(--so-space-lg); border-left-width: 6px; }
+.kind-run { border-left-color: var(--so-accent); }
+.kind-done { border-left-color: var(--so-ok); }
+.kind-need { border-left-color: var(--so-warn); }
+.mark { display: inline-flex; gap: var(--so-space-xs); align-items: baseline; align-self: start; justify-self: start; border-radius: var(--so-radius-md); }
+.mark-run { color: var(--so-accent); background: var(--so-accent-soft); }
+.lead-line { margin: 0 0 var(--so-space-sm); font-size: var(--so-text-h3); font-weight: var(--so-weight-h3); line-height: var(--so-leading-h3); }
+.meta { display: flex; flex-wrap: wrap; gap: var(--so-space-xs) var(--so-space-lg); align-items: center; }
+.path { font-family: var(--so-mono); font-size: var(--so-text-code); overflow-wrap: anywhere; }
+.ask { margin-top: var(--so-space-sm); display: flex; flex-wrap: wrap; gap: var(--so-space-sm); align-items: center; }
+.ask-text { flex: 1 1 240px; padding: var(--so-space-sm) var(--so-space-md); background: var(--so-code); border-radius: var(--so-radius-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
+.stage { display: flex; align-items: center; gap: var(--so-space-sm); margin: var(--so-space-lg) 0 var(--so-space-sm); }
+h4 { margin: var(--so-space-md) 0 var(--so-space-sm); font-size: var(--so-text-body); }
+.sample { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: var(--so-space-lg); align-items: center; color: var(--so-fg); text-decoration: none; }
+.sample:hover, .sample:focus-visible { border-color: var(--so-accent); background: var(--so-accent-soft); }
+.sample svg { width: 48px; height: 60px; color: var(--so-accent); }
+.sample strong, .sample span { display: block; }
+.sample .open { color: var(--so-accent); font-size: var(--so-text-menu); white-space: nowrap; }
+.rows { width: 100%; table-layout: fixed; }
+.rows td, .rows th { vertical-align: top; overflow-wrap: anywhere; padding: var(--so-space-sm) var(--so-space-md); border-bottom: 1px solid var(--so-line-row); }
+.text { white-space: pre-line; overflow-wrap: anywhere; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--so-space-md); margin-bottom: var(--so-space-lg); }
+.fields label { display: grid; gap: var(--so-space-xs); font-weight: var(--so-weight-h3); overflow-wrap: anywhere; }
+.fields input, .fields select { width: 100%; min-height: 44px; padding: 0 var(--so-space-md); font: inherit; color: var(--so-fg); background: var(--so-surface); border: 1px solid var(--so-line); border-radius: var(--so-radius-sm); }
+.prompt { padding: 0; overflow: hidden; }
+.prompt-head { display: flex; justify-content: space-between; align-items: center; gap: var(--so-space-md); flex-wrap: wrap; padding: var(--so-space-sm) var(--so-space-lg); border-bottom: 1px solid var(--so-line-row); }
+.prompt-head h3 { margin: 0; }
+.prompt pre { margin: 0; padding: var(--so-space-lg); background: var(--so-code); white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--so-mono); font-size: var(--so-text-body); line-height: var(--so-leading-body); }
+.slot { background: var(--so-warn-bg); color: var(--so-warn); border-radius: var(--so-radius-sm); padding: 0 var(--so-space-2xs); }
+.slot.filled { background: var(--so-accent-soft); color: var(--so-accent); }
+.copy-status { font-size: var(--so-text-caption); color: var(--so-sub); }
+.note { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: var(--so-space-md); }
+.note svg { width: 24px; height: 24px; color: var(--so-warn); }
+.change { display: grid; grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr); gap: var(--so-space-md); align-items: stretch; margin-bottom: var(--so-space-sm); }
+.change > div { padding: var(--so-space-sm) var(--so-space-md); border-radius: var(--so-radius-sm); background: var(--so-code); }
+.change > div.to { background: var(--so-accent-soft); }
+.change > span { align-self: center; text-align: center; color: var(--so-accent); }
+.change b { display: block; font-size: var(--so-text-caption); color: var(--so-sub); }
+.change-title { margin: 0 0 var(--so-space-sm); }
+@media (max-width: 760px) {
+  .layout { display: block; }
+  .side { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--so-line); padding: var(--so-space-lg); }
+  .side .project { margin-right: calc(var(--so-space-3xl) + var(--so-space-2xl)); }
+  .side .sub { display: none; }
+  .side ol.pages { display: grid; gap: var(--so-space-xs); }
+  .side .page-link { border: 1px solid var(--so-line); }
+  main { padding: var(--so-space-xl) var(--so-space-lg); }
+  .card-row, .change { grid-template-columns: minmax(0, 1fr); gap: var(--so-space-sm); }
+  .change > span { transform: rotate(90deg); justify-self: center; }
+  .sample { grid-template-columns: 40px minmax(0, 1fr); gap: var(--so-space-md); }
+  .sample svg { width: 36px; height: 46px; }
+  .sample .open { grid-column: 2; }
+  .rows, .rows tbody, .rows tr, .rows td { display: block; width: 100%; }
+  .rows thead { display: none; }
+  .rows tr { border: 1px solid var(--so-line-row); border-radius: var(--so-radius-sm); margin-bottom: var(--so-space-sm); overflow: hidden; }
+  .rows td::before { content: attr(data-label); display: block; font-size: var(--so-text-caption); color: var(--so-sub); }
+}
+@media print { .side { position: static; height: auto; } .page[hidden] { display: block; } }
+</style>
+<script>
+{{THEME_JS}}
+</script>
+</head>
+<body>
+<div class="layout">
+<nav class="side" aria-label="目次">
+{{SIDE}}
+</nav>
+<main>
+{{MAIN}}
+</main>
+</div>
+<script>
+(() => {
+  const pages = [...document.querySelectorAll('.page')];
+  const links = [...document.querySelectorAll('.page-link')];
+  const show = () => {
+    let id = '';
+    try { id = decodeURIComponent(location.hash.slice(1)); } catch {}
+    const target = id && document.getElementById(id);
+    const page = (target && target.closest('.page')) || pages[0];
+    pages.forEach((p) => { p.hidden = p !== page; });
+    links.forEach((a) => { if (a.hash === '#' + page.id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    if (target && target !== page) target.scrollIntoView(); else window.scrollTo(0, 0);
+  };
+  window.addEventListener('hashchange', show);
+  show();
+
+  const fields = [...document.querySelectorAll('[data-field]')];
+  const fill = () => {
+    const values = new Map(fields.map((f) => [f.dataset.field, f.value]));
+    document.querySelectorAll('[data-slot]').forEach((el) => {
+      const raw = values.get(el.dataset.slot) || '';
+      const value = raw.trim() ? raw : '';
+      el.textContent = value || '【入れる値: ' + el.dataset.slot + '】';
+      el.classList.toggle('filled', value !== '');
+    });
+  };
+  const changed = () => { fill(); document.querySelectorAll('.copy-status').forEach((el) => { el.textContent = ''; }); };
+  fields.forEach((f) => { f.addEventListener('input', changed); f.addEventListener('change', changed); });
+  fill();
+
+  const legacyCopy = (text) => {
+    const area = document.createElement('textarea');
+    area.value = text;
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    return ok;
+  };
+  document.querySelectorAll('[data-copy]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const target = document.getElementById(button.dataset.copy);
+      const missing = [...new Set([...target.querySelectorAll('[data-slot]:not(.filled)')].map((el) => el.dataset.slot))];
+      if (missing.length) {
+        button.parentElement.querySelector('.copy-status').textContent = missing.map((name) => '「' + name + '」').join('') + 'を入れてから、コピーしてください';
+        return;
+      }
+      const text = target.textContent;
+      let ok = false;
+      try { await navigator.clipboard.writeText(text); ok = true; } catch { ok = legacyCopy(text); }
+      button.parentElement.querySelector('.copy-status').textContent = ok ? 'コピーしました' : 'コピーできません。文を選んでコピーしてください';
+    });
+  });
+})();
+</script>
+</body>
+</html>

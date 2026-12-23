@@ -1,0 +1,320 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "プロジェクトの名前",
+    "確かめた日",
+    "確かめた範囲",
+    "渡すスキル",
+    "見本",
+    "補足資料",
+    "用意するもの",
+    "入力する値",
+    "プロンプト",
+    "使うツール",
+    "注意",
+    "資料へのお願い"
+  ],
+  "properties": {
+    "プロジェクトの名前": {
+      "type": "string",
+      "minLength": 1
+    },
+    "確かめた日": {
+      "type": "string",
+      "format": "date",
+      "minLength": 1
+    },
+    "確かめた範囲": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "業務",
+        "工程"
+      ],
+      "properties": {
+        "業務": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "工程": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "enum": [
+              "結合",
+              "総合"
+            ]
+          }
+        }
+      }
+    },
+    "渡すスキル": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "フォルダの名前",
+          "説明",
+          "できるものの名前",
+          "区分",
+          "扱い"
+        ],
+        "properties": {
+          "フォルダの名前": {
+            "type": "string",
+            "minLength": 1
+          },
+          "説明": {
+            "type": "string",
+            "minLength": 1
+          },
+          "できるものの名前": {
+            "type": "string",
+            "minLength": 1
+          },
+          "区分": {
+            "type": "string",
+            "minLength": 1
+          },
+          "扱い": {
+            "type": "string",
+            "enum": [
+              "プロンプトで流す",
+              "実施済み。補足資料で渡す",
+              "必要なときに使う"
+            ]
+          },
+          "頼み方の文": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "見本": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "工程",
+          "種類",
+          "業務の名前",
+          "パス",
+          "できる場所"
+        ],
+        "properties": {
+          "工程": {
+            "type": "string",
+            "enum": [
+              "結合",
+              "総合"
+            ]
+          },
+          "種類": {
+            "type": "string",
+            "enum": [
+              "E2E の結果",
+              "E2E のテストコード",
+              "テストケース",
+              "シナリオ"
+            ]
+          },
+          "業務の名前": {
+            "type": "string",
+            "minLength": 1
+          },
+          "パス": {
+            "type": "string",
+            "minLength": 1
+          },
+          "できる場所": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "補足資料": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "名前",
+          "目的",
+          "置く場所",
+          "パス"
+        ],
+        "properties": {
+          "名前": {
+            "type": "string",
+            "minLength": 1
+          },
+          "目的": {
+            "type": "string",
+            "minLength": 1
+          },
+          "置く場所": {
+            "type": "string",
+            "minLength": 1
+          },
+          "パス": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "用意するもの": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "名前",
+          "条件"
+        ],
+        "properties": {
+          "名前": {
+            "type": "string",
+            "minLength": 1
+          },
+          "条件": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "入力する値": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "名前"
+        ],
+        "properties": {
+          "名前": {
+            "type": "string",
+            "pattern": "^[^{}<>]+$"
+          },
+          "選べる値": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "プロンプト": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "設置",
+        "実行"
+      ],
+      "properties": {
+        "設置": {
+          "type": "string",
+          "minLength": 1
+        },
+        "実行": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "使うツール": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "名前",
+          "用途",
+          "確かめた版",
+          "ライセンス",
+          "出典の URL"
+        ],
+        "properties": {
+          "名前": {
+            "type": "string",
+            "minLength": 1
+          },
+          "用途": {
+            "type": "string",
+            "minLength": 1
+          },
+          "確かめた版": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ライセンス": {
+            "type": "string",
+            "minLength": 1
+          },
+          "出典の URL": {
+            "type": "string",
+            "format": "uri",
+              "pattern": "^https:"
+          }
+        }
+      }
+    },
+    "注意": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "資料へのお願い": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "見出し",
+          "いま",
+          "お願い",
+          "見本のパス"
+        ],
+        "properties": {
+          "見出し": {
+            "type": "string",
+            "minLength": 1
+          },
+          "いま": {
+            "type": "string",
+            "minLength": 1
+          },
+          "お願い": {
+            "type": "string",
+            "minLength": 1
+          },
+          "見本のパス": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}
