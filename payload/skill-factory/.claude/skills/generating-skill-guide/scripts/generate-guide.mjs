@@ -307,7 +307,14 @@ function askChapter(body, desc) {
   }
   const i = desc.indexOf('発動する場面は');
   const j = desc.indexOf('発動しない場面は');
-  const asks = [...new Set([...use, ...quoted(i < 0 ? '' : desc.slice(i, j > i ? j : undefined))])];
+  // 比べるときだけ、前後の空白と末尾の「。」を除く。出す文は、書いてあるとおりにする。
+  const key = (a) => a.trim().replace(/。+$/, '').trim();
+  const useKeys = use.map(key);
+  // description の文は、使い方の例のどれかの文に含まれるときは出さない。
+  const extra = quoted(i < 0 ? '' : desc.slice(i, j > i ? j : undefined)).filter((a) => !useKeys.some((u) => u.includes(key(a))));
+  const seen = new Map();
+  for (const a of [...use, ...extra]) if (!seen.has(key(a))) seen.set(key(a), a);
+  const asks = [...seen.values()];
   return asks.length ? asks.map((a) => `<div class="ask">${esc(a)}</div>`).join('') : NONE;
 }
 
@@ -348,14 +355,17 @@ function sampleChapter(samples, finals) {
       ?? (x.rel.endsWith('.txt') ? finals.find((r) => r['出力の種類'].startsWith('チャットへの表示') && `${r['名前']} ${r['見分け方']}`.includes(stem)) : undefined);
     const kind = x.text === null ? undefined : sampleKind(x, row);
     const label = kind === 'chat' ? 'チャット' : kind === 'html' ? 'HTML' : 'ファイル';
-    const text = named ? `<p>${esc(plain(named['名前']))}</p>` : '';
+    // ファイル名が合う行がないチャットの見本は、成果物の表示の行が 1 つだけのときに、その行の「名前」を説明にする。
+    const shown = finals.filter((r) => plain(r['出力の種類']) === 'チャットへの表示(成果物の表示)');
+    const described = named ?? (kind === 'chat' && shown.length === 1 ? shown[0] : undefined);
+    const text = described ? `<p>${esc(plain(described['名前']))}</p>` : '';
     const button = x.text === null ? '<p class="note">文字でないファイルなので、中身は出しません。</p>' : `<button type="button" class="so-btn" data-sample="${data.push({ rel: x.rel, kind, text: x.text }) - 1}">見本を見る</button>`;
     return `<div class="so-card" data-so-keep><span class="so-tag kind">${label}</span><span class="fname">${esc(x.rel)}</span>${text}${button}</div>`;
   });
   return { html: `<div class="cards">${cards.join('')}</div>`, data: data.length ? data : null };
 }
 
-// 3. 事前に必要なものは、前提ツールの区分「前提」の行、開始時の入力の必須の行、スキルごとのツールの個数。
+// 3. 事前に必要なものは、前提ツールの区分「前提」の行、開始時の入力の必須で入力の種類が「既存のファイル」の行、スキルごとのツールの個数。
 const HOW = { '既存のファイル': '先に用意しておく', 'ユーザーのチャット入力': '依頼の文に書く', 'コマンドの結果': 'スキルが自分で調べる' };
 
 function needChapter(body) {
@@ -367,7 +377,8 @@ function needChapter(body) {
   for (const r of rawTable(section(body, '### 開始時の入力')).filter((r) => plain(r['必須か任意か'] ?? '') === '必須')) {
     const kind = plain(r['入力の種類']);
     if (!Object.hasOwn(HOW, kind)) throw new UsageError(`開始時の入力の「${plain(r['項目'])}」の入力の種類「${kind}」に、出す文がない。${Object.keys(HOW).join('、')}のどれかにしてください。`);
-    rows.push([esc(plain(r['項目'])), HOW[kind]]);
+    // 依頼の文に書く値と、スキルが自分で調べる値は、使う前に用意するものではないので出さない。
+    if (kind === '既存のファイル') rows.push([esc(plain(r['項目'])), HOW[kind]]);
   }
   if (own) rows.push([`スキルごとの道具 ${own} 個`, '初回にスキルが聞いてから入れる']);
   return rows.length ? `<table class="so-table tbl"><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>` : NONE;
@@ -387,15 +398,19 @@ function confirmChapter(stepList, decide) {
 
 // 5. 実行後に残るファイル。最終出力の表の、ファイルとフォルダの行を 1 行も落とさずに出す。
 function leftFiles(body) {
-  const rows = rawTable(section(body, '### 最終出力')).filter((r) => /^(ファイル|フォルダ)/.test(plain(r['出力の種類']))).map((r) => {
-    const name = plain(r['名前']);
-    const how = r['見分け方'];
-    const place = (how.match(/`([^`]+)`/) || [])[1];
-    const cond = how.match(/^([^。`]*とき)だけ。/);
-    const when = name === 'ツールのフォルダ' ? '初回だけ' : cond ? plain(cond[1]) : '毎回';
-    return [esc(when), esc(name), place ? `<code>${esc(place)}</code>` : ''];
-  });
-  return table2(['いつ', '名前', '場所'], rows);
+  const rows = rawTable(section(body, '### 最終出力')).filter((r) => /^(ファイル|フォルダ)/.test(plain(r['出力の種類']))).map((r) => ({
+    kind: plain(r['出力の種類']),
+    name: plain(r['名前']),
+    place: (r['見分け方'].match(/`([^`]+)`/) || [])[1],
+    cond: plain((r['見分け方'].match(/^([^。`]*とき)だけ。/) || [])[1] || ''),
+  }));
+  // 条件を持つフォルダの下に書くファイルは、そのフォルダと同じときにだけ残る。重なるときは、パスが長いフォルダの条件を使う。
+  const folders = rows.filter((r) => r.kind.startsWith('フォルダ') && r.cond && r.place).sort((a, b) => b.place.length - a.place.length);
+  return table2(['いつ', '名前', '場所'], rows.map((r) => {
+    const above = r.place ? folders.find((d) => r.place.startsWith(d.place)) : undefined;
+    const when = r.name === 'ツールのフォルダ' ? '初回だけ' : r.cond || above?.cond || '毎回';
+    return [esc(when), esc(r.name), r.place ? `<code>${esc(r.place)}</code>` : ''];
+  }));
 }
 
 // e2e/ の決まりの定義のうち、このスキルが扱う置き場だけを木の形にする。定義にないスキルは null。
@@ -473,7 +488,7 @@ export function generate(dirArg) {
     ['依頼の例', askChapter(skill.body, desc)],
     ['出力の例', samples.html],
     ['事前に必要なもの', needChapter(skill.body)],
-    [`実行中に確認されること(最大 ${confirm.count} 回)`, confirm.html],
+    [confirm.count ? `実行中に確認されること(最大 ${confirm.count} 回)` : '実行中に確認されること', confirm.html],
     ['読み書きする場所', placeChapter(skill.body, skillDir, name)],
     ['処理の流れ', flowChapter(skill.body, stepList, phaseNames)],
     ['スクリプトの一覧', scripts],

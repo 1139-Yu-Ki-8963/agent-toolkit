@@ -94,11 +94,49 @@ try {
     assert.ok(chapter(html, 1).includes('<div class="ask">/work/a を調べ直して。\nプロジェクトのフォルダ: /work/my-app</div>'));
   });
 
-  test('事前に必要なものは、必須の行の項目の名前と、入力の種類ごとの決まった文を出す', () => {
+  test('事前に必要なものは、必須で入力の種類が既存のファイルの行だけを出す', () => {
     const html = fixture('q5', (s) => s.replace(/### 開始時の入力\n[\s\S]*?(?=\n##)/, '### 開始時の入力\n\n| 項目 | 入力の種類 | 必須か任意か | 受け取り方 | 読み取れないときの動作 |\n|---|---|---|---|---|\n| 資料 | 既存のファイル | 必須 | 長い形の文 | 中止する |\n| 工程 | ユーザーのチャット入力 | 必須 | 長い形の文 | 聞き取る |\n| 版 | コマンドの結果 | 必須 | 長い形の文 | 中止する |\n| 名前 | ユーザーのチャット入力 | 任意 | 長い形の文 | 既定 |\n'));
     const three = chapter(html, 3);
-    for (const want of ['<td>資料</td><td>先に用意しておく</td>', '<td>工程</td><td>依頼の文に書く</td>', '<td>版</td><td>スキルが自分で調べる</td>']) assert.ok(three.includes(want), want);
-    assert.ok(!three.includes('長い形の文') && !three.includes('<td>名前</td>'));
+    assert.ok(three.includes('<td>資料</td><td>先に用意しておく</td>'));
+    assert.ok(!three.includes('<td>工程</td>') && !three.includes('<td>版</td>') && !three.includes('長い形の文') && !three.includes('<td>名前</td>'));
+  });
+
+  const finalsOf = (rows) => (s) => s.replace(/### 最終出力\n[\s\S]*?(?=\n##)/, '### 最終出力\n\n| 名前 | 出力の種類 | 見分け方 | 0 件でもよいか |\n|---|---|---|---|\n' + rows);
+
+  test('条件を持つフォルダの下のパスの行は、同じ条件になり、外のパスの行は毎回、自分の条件がある行は自分の条件になる', () => {
+    const html = fixture('r1', finalsOf('| 点検の報告のフォルダ | フォルダ | 動作が「点検する」のときだけ。`<出力先>/点検の報告/` | はい |\n| 点検の結果 | ファイル | `<出力先>/点検の報告/結果.json` | はい |\n| 控え | ファイル | 控えを頼んだときだけ。`<出力先>/点検の報告/控え.md` | はい |\n| 一覧 | ファイル | `<出力先>/一覧.md` | いいえ |\n'));
+    const five = chapter(html, 5);
+    for (const want of ['<td>動作が「点検する」のとき</td><td>点検の結果</td>', '<td>控えを頼んだとき</td><td>控え</td>', '<td>毎回</td><td>一覧</td>']) assert.ok(five.includes(want), want);
+  });
+
+  test('数える step が 0 個のときは、章 4 の見出しに回数を付けず、本文は「なし」', () => {
+    const html = fixture('r3', () => '---\nname: summarizing-logs\ndescription: 発動する場面は、「まとめて」と頼まれたとき。\n---\n\n# ログの要約\n\n## phase 1 準備\n\n### step 1-1 書く [固定]\n');
+    assert.equal(chapterTitles(html)[3], '4. 実行中に確認されること');
+    assert.ok(chapter(html, 4).includes('<p>なし</p>') && !chapter(html, 4).includes('最大'));
+  });
+
+  test('依頼の例は、末尾の「。」だけが違う文を先の 1 つにし、使い方の例の文に含まれる description の文を出さない', () => {
+    const html = fixture('r4', () => '---\nname: summarizing-logs\ndescription: 発動する場面は、「点検の表を作って」「このログをまとめて」と頼まれたとき。\n---\n\n# ログの要約\n\n## 使い方の例\n\n```text\ndocs/点検の対象.md から点検の表を作って。\n結果を見せて。\n結果を見せて\n```\n');
+    assert.ok(chapter(html, 1).includes('<div class="ask">docs/点検の対象.md から点検の表を作って。</div><div class="ask">結果を見せて。</div><div class="ask">このログをまとめて</div>'), chapter(html, 1));
+    assert.equal(chapter(html, 1).split('class="ask"').length - 1, 3);
+  });
+
+  test('ファイル名が合わないチャットの見本の説明は、成果物の表示の行が 1 つのときだけ、その行の名前', () => {
+    const sample = { 'scripts/sample.mjs': '#!/usr/bin/env node\n// 目的: 見本を書く。\nimport fs from "node:fs";\nfs.writeFileSync(process.argv[2] + "/点検の表.txt", "a\\n");\n' };
+    const cmd = '\n見本を作るコマンド: `node scripts/sample.mjs "<見本のフォルダ>"`\n';
+    const one = '| 点検の表 | チャットへの表示(成果物の表示) | 見出し「点検の表」 | いいえ |\n';
+    const card = (dir, rows) => {
+      const html = fixture(dir, (s) => finalsOf(rows)(s) + cmd, sample);
+      assert.equal(JSON.parse(html.match(/<script type="application\/json" id="smpdata">(.*?)<\/script>/)[1])[0].kind, 'chat');
+      return chapter(html, 2);
+    };
+    assert.ok(card('r5', one).includes('点検の表.txt</span><p>点検の表</p><button'));
+    assert.ok(card('r6', one + '| 直した一覧 | チャットへの表示(成果物の表示) | 見出し「直した一覧」 | いいえ |\n').includes('点検の表.txt</span><button'));
+  });
+
+  test('必須の入力がチャット入力だけで前提ツールがないスキルは、章 3 が「なし」', () => {
+    const html = fixture('r2', () => '---\nname: summarizing-logs\ndescription: 発動する場面は、「まとめて」と頼まれたとき。\n---\n\n# ログの要約\n\n### 開始時の入力\n\n| 項目 | 入力の種類 | 必須か任意か | 受け取り方 | 読み取れないときの動作 |\n|---|---|---|---|---|\n| 工程 | ユーザーのチャット入力 | 必須 | 依頼の文面 | 聞き取る |\n');
+    assert.ok(chapter(html, 3).includes('<p>なし</p>') && !chapter(html, 3).includes('工程'));
   });
 
   test('認定.json がないスキルは、3 つのマークを灰色で出し、確認済みに見せない', () => {
