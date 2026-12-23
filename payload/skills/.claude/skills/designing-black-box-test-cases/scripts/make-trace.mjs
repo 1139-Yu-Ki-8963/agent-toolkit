@@ -41,7 +41,7 @@ for (const s of scenario['シナリオ'] || []) {
 }
 const isCited = (file, n) => (cited.get(file) || []).some(([a, b]) => n >= a && n <= b);
 
-// 見出しの判定は、シナリオのスキルの目次(make-toc.mjs)と同じで、コードブロックの中の「#」の行は、見出しにしない
+// 見出しの判定は、places-to-headings.mjs と同じで、コードブロックの中の「#」の行は、見出しにしない
 function headingLines(lines, levels) {
   const heads = new Map();
   let fence = '';
