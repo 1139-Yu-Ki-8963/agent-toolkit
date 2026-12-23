@@ -1,6 +1,6 @@
 # テストケースの JSON の形
 
-このファイルは、テストケースの JSON(`テストケース-<工程>.json`、結果入りは、designing-black-box-test-cases が書く `テストケース-<工程>-<番号>.json` と、automating-e2e-test-execution が書く `テストケース-結果-<番号>.json`)の欄、決まった値、空を許す欄と許さない欄を決める。形は `references/テストケースの JSON の形.schema.json` が持ち、`scripts/check-shape.mjs` が Ajv で確かめる。形で書けない決まり(下の節「検査が外れにするもの」)は `scripts/check-test-cases-json.js` が確かめ、引用がファイルの行にあることは `references/テストケースの JSON の形.つながり.json` を読む `scripts/check-links.mjs` が確かめる。どの検査も、外れを標準エラーに出して終了コード 1 を返す。値は、すべて架空の値で例を書く。
+このファイルは、テストケースの JSON(`テストケース-<工程>.json`、前の回の JSON が結果を持つときに designing-black-box-test-cases が書く JSON は `テストケース-<工程>-<番号>.json`、automating-e2e-test-execution が書く結果入りの JSON は `テストケース-結果-<番号>.json`)の欄、決まった値、空を許す欄と許さない欄を決める。形は `references/テストケースの JSON の形.schema.json` が持ち、`scripts/check-shape.mjs` が Ajv で確かめる。形で書けない決まり(下の節「検査が外れにするもの」)は `scripts/check-test-cases-json.js` が確かめ、引用がファイルの行にあることは `references/テストケースの JSON の形.つながり.json` を読む `scripts/check-links.mjs` が確かめる。どの検査も、外れを標準エラーに出して終了コード 1 を返す。値は、すべて架空の値で例を書く。
 
 ## 目次
 
