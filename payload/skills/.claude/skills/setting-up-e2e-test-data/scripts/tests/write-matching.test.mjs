@@ -66,6 +66,18 @@ test('突き合わせがないときは書き、同じ 3 つの行の承認を�
   assert.equal(JSON.parse(r.stdout).比べた結果, 'ない');
 });
 
+test('外部の行の URL が決まったら URL の提案の承認は写さず、同じ行の値の提案の承認は残す', () => {
+  const { e2e, casesPath, json, target } = setup('f');
+  fs.writeFileSync(casesPath, JSON.stringify(casesFromTable('# 結合のテストケース\n\n| ID | 前提条件 | 準備 | 手順 |\n|---|---|---|---|\n| TC-008 | だれ: 店長。画面: なし(外部: 確認メール)。データ: なし。 | 引き当てる数: 仮-3。確認URL: /confirm。 | 1. 準備した確認メールのリンクを押す。 |\n')));
+  const url = { ID: 'TC-008', 元の文: '準備した確認メールのリンクを押す。', 直す案: 'ブラウザのアドレス欄に「<決める値: 確認メールのリンクの URL>」を入れて開く。', 根拠: 'テストケースが画面の URL を決めていない(外部: 確認メール)。決める値がない' };
+  const value = DECISION.提案[2];
+  fs.writeFileSync(path.join(e2e, 'work', '.e2e', '突き合わせ-結合.前.json'), JSON.stringify({ ...PREV, テストケースの修正の提案: [{ ...url, 承認: 'する' }, { ...value, 承認: 'する' }] }));
+  fs.writeFileSync(json, JSON.stringify({ ...DECISION, 提案: [url, value] }));
+  const r = run(e2e, '結合', json, casesPath);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(fs.readFileSync(target, 'utf8')).テストケースの修正の提案.map((x) => x.承認), ['未承認', 'する']);
+});
+
 test('元の文か直す案が変わった行の承認は「未承認」に戻し、人が書き換える欄を持たず、決まった形の外の決定は書かずに終了コード 1 で止める', () => {
   const { e2e, casesPath, json, target } = setup('d');
   const changed = { ...DECISION, 提案: DECISION.提案.map((x) => (x.ID === 'TC-006' ? { ...x, 直す案: '注文の一覧に「取消済」と出る。' } : x)) };

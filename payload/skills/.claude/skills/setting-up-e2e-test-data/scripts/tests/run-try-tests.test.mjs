@@ -36,7 +36,7 @@ test('--from は、試しを書く行のファイルを書き、e2e を実行し
   assert.equal(r.status, 0, r.stderr);
   assert.equal(fs.readFileSync(path.join(e2e, 'cases', '結合', '試し-TC-001.e2e.ts'), 'utf8'), "import { test } from '../../lib/fixtures.ts';\n");
   assert.equal(fs.existsSync(path.join(e2e, 'cases', '結合', '試し-TC-002.e2e.ts')), false);
-  assert.equal(fs.readFileSync(path.join(e2e, 'work', 'logs', 'npm-args.txt'), 'utf8'), 'run e2e -- run --tag try --output work/results/try');
+  assert.equal(fs.readFileSync(path.join(e2e, 'work', 'logs', 'npm-args.txt'), 'utf8'), 'run e2e -- run --tag try --output work/results/try lib/ cases/結合/');
   assert.match(r.stdout, /試し 結合-TC-001/);
 });
 
@@ -45,7 +45,7 @@ test('--last-failed は、書かずに、落ちたテストだけを実行する
   const r = run({ FAKE_REPORT: '1' }, e2e, '結合', '--last-failed');
   assert.equal(r.status, 0, r.stderr);
   assert.equal(fs.existsSync(path.join(e2e, 'cases')), false);
-  assert.match(fs.readFileSync(path.join(e2e, 'work', 'logs', 'npm-args.txt'), 'utf8'), /--last-failed$/);
+  assert.match(fs.readFileSync(path.join(e2e, 'work', 'logs', 'npm-args.txt'), 'utf8'), / --tag try --output work\/results\/try --last-failed lib\/ cases\/結合\/$/);
 });
 
 test('report.json がないときは、終了コード 1 と理由の 2 行で止まる', () => {
@@ -70,7 +70,7 @@ test('試しを書く行が 0 本のときは、try-files を空で作り、タ�
   fs.writeFileSync(json, JSON.stringify({ 行: [{ ID: 'TC-002', 種類: '値を決めていない', アプリの実際: 'なし', 試しを書く: false }] }));
   const r = run({ FAKE_REPORT: '1' }, e2e, '結合', '--from', json);
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(fs.readFileSync(path.join(e2e, 'work', 'logs', 'npm-args.txt'), 'utf8'), 'run e2e -- run --tag prep --output work/results/try');
+  assert.equal(fs.readFileSync(path.join(e2e, 'work', 'logs', 'npm-args.txt'), 'utf8'), 'run e2e -- run --tag prep --output work/results/try lib/ cases/結合/');
   assert.deepEqual(fs.readdirSync(path.join(e2e, 'work', '.e2e', 'try-files')), []);
   assert.equal(fs.existsSync(path.join(e2e, 'cases', '結合')), false);
 });

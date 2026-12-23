@@ -46,7 +46,7 @@ if (mode === '--from') {
   if (failed.length > 0) stop(1, `${failed.join('、')} を書けない`, `${dir}/ に書けるかを確かめてから、もう一度依頼する`);
 }
 
-const args = ['run', 'e2e', '--', 'run', '--tag', tag, '--output', 'work/results/try', ...(mode === '--last-failed' ? ['--last-failed'] : [])];
+const args = ['run', 'e2e', '--', 'run', '--tag', tag, '--output', 'work/results/try', ...(mode === '--last-failed' ? ['--last-failed'] : []), 'lib/', `cases/${stage}/`];
 // 落ちた試しがあると e2e の終了コードは 0 でないので、終了コードでは止めず、結果のファイルの有無で見る
 const run = npm(args, e2e);
 const report = path.join('work', 'results', 'try', 'report.json');

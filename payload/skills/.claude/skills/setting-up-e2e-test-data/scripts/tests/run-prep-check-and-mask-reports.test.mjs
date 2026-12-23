@@ -22,6 +22,7 @@ fs.mkdirSync(bin);
 fs.writeFileSync(path.join(bin, 'npm'), [
   '#!/usr/bin/env node',
   'const fs = require("fs");',
+  'fs.writeFileSync("npm-args.txt", process.argv.slice(2).join(" "));',
   'if (!process.env.FAKE_NO_REPORT) { fs.mkdirSync("work/results/prep", { recursive: true }); fs.writeFileSync("work/results/prep/report.json", "{\\"prep\\": 1}\\n"); }',
   'if (process.env.FAKE_COUNTS) { fs.mkdirSync("work/logs", { recursive: true }); fs.writeFileSync("work/logs/counts.json", "{\\"n\\": 3}"); }',
   'process.exit(Number(process.env.FAKE_NPM_EXIT || 0));',
@@ -68,4 +69,16 @@ test('prep の report.json がないときは 2 と理由、引数がないと�
   assert.equal(run([]).status, 2);
   assert.equal(run([e2e, '結合']).status, 2);
   assert.equal(run([e2e, '--browsers-path']).status, 2);
+});
+
+test('prep:check は lib/ と、--stage の工程の置き場だけを実行する', () => {
+  const args = () => fs.readFileSync(path.join(e2e, 'npm-args.txt'), 'utf8');
+  fresh();
+  assert.equal(run([e2e]).status, 0);
+  assert.equal(args(), 'run prep:check -- lib/');
+  fresh();
+  const r = run([e2e, '--stage', '結合']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(args(), 'run prep:check -- lib/ cases/結合/');
+  assert.equal(run([e2e, '--stage']).status, 2);
 });

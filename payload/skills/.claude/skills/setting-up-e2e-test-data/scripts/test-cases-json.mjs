@@ -7,7 +7,7 @@
 // 表の形は、前の版の md の表と同じ列の名前と字にそろえる。前提条件は「だれ: <役割>。画面: <名前>(<URL か 仮-番号>)。データ: <内容>。」の 1 文、
 // 手順と期待結果は「<番号>. <文>」を <br> でつないだ字、承認の「未承認」は空の字にする。これで、前提条件の文を読む検査(whoNames、dataSentences、startOf)が同じ字を受ける。
 import fs from 'node:fs';
-import { validate } from './test-cases.mjs';
+import { validate, startOf } from './test-cases.mjs';
 
 export const CASE_COLS = ['ID', '対象', 'テスト観点', '確かめること', 'テスト技法', '前提条件', 'つながる前の行', '準備', '手順', '期待結果', '結果'];
 export const PLAN_COLS = ['ID', '作るデータ', '作るとき', '消すとき', '消し方', '読むデータ', 'fixture'];
@@ -83,12 +83,20 @@ export const rowHaystack = (row) => [...row, ...(row.raw ?? [])].join(' | ');
 export const URL_BASIS = 'テストケースが画面の URL を決めていない';
 export const urlDecided = (row, from, basis) => {
   if (from === '' || !basis.startsWith(URL_BASIS)) return false;
+  // 「なし(外部: …)」の行の元の文は、画面の名前でなく手順の文なので、startOf が手順と準備から読む URL で見分ける。仮の値を持つ URL が 1 つでもあれば、決まっていない
+  const cell = (name) => row[CASE_COLS.indexOf(name)] ?? '';
+  const start = startOf(cell('前提条件'), cell('手順'), cell('準備'));
+  const unsettled = (s) => /仮-\d+|<決める値/.test(s);
+  // startOf は URL の形の値だけを返すので、手順の「」と準備の「URL:」の生の値で、仮の値が残るかを見る
+  if (start.kind === 'external') return ![...cell('手順').matchAll(/「([^」]*)」/g), ...cell('準備').matchAll(/URL: ([^。]*)。/g)].some((m) => unsettled(m[1]));
+  // 「なし(外部: …)」の行の提案で、画面が URL を持つ画面に直された行は、元の文が画面の名前でないので、今の画面の括弧の中で見る
+  if (start.kind === 'url' && /^テストケースが画面の URL を決めていない[(（]外部[::]/.test(basis)) return !unsettled(cell('前提条件').match(/画面: ([^。]+)。/)?.[1] ?? '');
   const head = `画面: ${from}(`;
   const hay = rowHaystack(row);
   const at = hay.indexOf(head);
   if (at < 0) return false;
   const inner = hay.slice(at + head.length).split(')')[0];
-  return /^(https?:\/\/|\/)/.test(inner.trim()) && !/仮-\d+|<決める値/.test(inner);
+  return /^(https?:\/\/|\/)/.test(inner.trim()) && !unsettled(inner);
 };
 
 export function casesTable(obj) {

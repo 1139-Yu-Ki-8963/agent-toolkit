@@ -415,17 +415,17 @@ try {
   const ubr = run('undecided', '元/テストケース-括弧.json', M('括弧'));
   // undecided: 画面の URL を決めていない行の試しのテスト。例 8(注文の決済。仮-番号の画面の TC-021 に試しがある)は違反、
   // 例 9(図書の返却。括弧のない画面の BK-22 は試しを持たず、URL を決めた画面の TC-022 だけが試しを持つ)は違反なし。
-  w('work/.e2e/try-files/試し-TC-021.e2e.ts', "await screen.getByRole('link', '決済').tap();\n");
-  w('work/.e2e/try-files/試し-TC-022.e2e.ts', "await app.open('/refunds');\n");
+  w('work/.e2e/try-files/試し-結合-TC-021.e2e.ts', "await screen.getByRole('link', '決済').tap();\n");
+  w('work/.e2e/try-files/試し-結合-TC-022.e2e.ts', "await app.open('/refunds');\n");
   const ut = run('undecided', '元/テストケース-画面.json', M('画面'));
   // 出力の行を、一部の字「TC-021: 前提条件の「画面:」の URL」で見分けるため
-  check('undecided は画面の URL を決めていない行の試しのテストのファイルを出し、URL を決めた行の試しは出さない', ut.status === 1 && /TC-021: 前提条件の「画面:」の URL をテストケースが決めていない行に、試しのテストのファイル work\/\.e2e\/try-files\/試し-TC-021\.e2e\.ts がある/.test(ut.stdout) && !/TC-022: 前提条件/.test(ut.stdout), ut.stdout);
+  check('undecided は画面の URL を決めていない行の試しのテストのファイルを出し、URL を決めた行の試しは出さない', ut.status === 1 && /TC-021: 前提条件の「画面:」の URL をテストケースが決めていない行に、試しのテストのファイル work\/\.e2e\/try-files\/試し-結合-TC-021\.e2e\.ts がある/.test(ut.stdout) && !/TC-022: 前提条件/.test(ut.stdout), ut.stdout);
   rm('work/.e2e/try-files');
-  w('cases/単体/試し-BK-22.e2e.ts', "await screen.getByRole('link', '返却').tap();\n");
+  w('cases/結合/試し-BK-22.e2e.ts', "await screen.getByRole('link', '返却').tap();\n");
   const ut2 = run('undecided', '元/テストケース-括弧.json', M('括弧'));
   // 出力の行を、一部の字「BK-22: 前提条件の「画面:」の URL」で見分けるため
-  check('undecided は括弧のない画面の行の、cases/<工程>/ の下の試しのテストのファイルも出す', /BK-22: 前提条件の「画面:」の URL をテストケースが決めていない行に、試しのテストのファイル cases\/単体\/試し-BK-22\.e2e\.ts がある/.test(ut2.stdout), ut2.stdout);
-  rm('cases/単体/試し-BK-22.e2e.ts');
+  check('undecided は括弧のない画面の行の、cases/<工程>/ の下の試しのテストのファイルも出す', /BK-22: 前提条件の「画面:」の URL をテストケースが決めていない行に、試しのテストのファイル cases\/結合\/試し-BK-22\.e2e\.ts がある/.test(ut2.stdout), ut2.stdout);
+  rm('cases/結合/試し-BK-22.e2e.ts');
   // 出力の行を、一部の字「TC-024」で見分けるため
   check('undecided は括弧のない画面の行に、画面の URL の提案を求め、API だけの行は見ない', ubr.status === 1 && !/TC-024/.test(ubr.stdout) && !/BK-23/.test(ubr.stdout) && /BK-22: 列「前提条件の「画面:」」に、テストケースが決めていない値か画面の URL があり/.test(ubr.stdout) && /BK-22: 前提条件の「画面:」の URL をテストケースが決めていない行で/.test(ubr.stdout), ubr.stdout);
 
@@ -634,7 +634,7 @@ try {
   const ok = urls(MD1, GUIDE_URL, {
     'lib/auth.setup.e2e.ts': "await app.open('/login');\nawait app.open('/home');\n",
     'cases/結合/結合-TC-001.e2e.ts': "import { test } from '../../lib/fixtures.ts';\nimport { make } from '../../lib/data.ts';\n// app.open('/orders/9') はコメントなので拾わない\ntest('結合-TC-002 の名前を持つ題名', async () => {\n  await app.open('/orders?status=open');\n  await app.open(`/orders?status=open`);\n  await clearState();\n  await app.open('/login');\n});\n",
-    'work/.e2e/try-files/試し-TC-002.e2e.ts': "import { test } from '../../../lib/fixtures.ts';\nawait page.goto(`https://shop.example.com/orders/${order.id}`);\n",
+    'work/.e2e/try-files/試し-結合-TC-002.e2e.ts': "import { test } from '../../../lib/fixtures.ts';\nawait page.goto(`https://shop.example.com/orders/${order.id}`);\n",
     'cases/結合/準備の確かめ.e2e.ts': "describe('[準備] 結合-TC-003', () => {\n  test('読む手段で対象のデータを読める', async ({ services }) => { await services.db.countRows(); });\n});\n",
     'lib/fixtures.ts': "export const f = async ({ request }) => { await request.post('/api/orders'); };\n",
   });
@@ -731,11 +731,11 @@ try {
     'cases/単体/準備の確かめ.e2e.ts': "import { describe, expect } from 'e2e';\nimport { test } from '../../lib/fixtures.ts';\ndescribe('[準備] 単体-BK-02', { tags: ['prep'] }, () => {\n  test('読む手段で対象のデータを読める', async ({ services, oneBook }) => {\n    expect(await services.seed.countRows()).toBeTruthy();\n  });\n});\ndescribe(\"[準備] 単体-BK-03\", { tags: ['prep'] }, () => {\n  test('手順の最初の画面に対象のデータが出る', { session: 'librarian' }, async ({ app, lentBook }) => {\n    await app.open('/returns?shelf=a');\n  });\n});\n",
     // 結合の試しのファイルを、単体の BK-01 の、前提条件の画面を開かない試しのファイルに置き換えるため
     'cases/単体/試し-BK-01.e2e.ts': TRY.replace(/結合-TC-001/g, '単体-BK-01').replace(/TC-001/g, 'BK-01').replace("  // 前提条件の画面を開く。\n  await app.open('/orders?status=open');\n", "  // 前提条件の画面は仮-1 で、テストケースが URL を決めていないので開かない。\n").replace(/oneOrder/g, 'oneBook'),
-    'work/.e2e/try-files/試し-BK-03.e2e.ts': "import { test } from '../../../lib/fixtures.ts';\ntest('試し 単体-BK-03', async ({ app }) => {\n  await app.open('https://lib.example.com/returns?shelf=a');\n});\n",
+    'work/.e2e/try-files/試し-単体-BK-03.e2e.ts': "import { test } from '../../../lib/fixtures.ts';\ntest('試し 単体-BK-03', async ({ app }) => {\n  await app.open('https://lib.example.com/returns?shelf=a');\n});\n",
   }, '単体');
   check('urls は雛形のとおりに作った e2e のフォルダ(例 2)を合格にする', t2u.status === 0, t2u.stdout);
-  const tmp2 = urls(MD3, (d) => { d.categories.画面.screens = [scr('貸し出しの一覧', '/loans')]; }, { 'work/.e2e/try-files/試し-BK-01.e2e.ts': "await app.open('/loans');\n", 'cases/単体/試し-BK-01.e2e.ts': "await app.open('/loans');\n" }, '単体');
-  check('urls は「画面:」が仮-番号の行(貸し出しの一覧(仮-1))の試しのファイルが、準備情報の画面.screens の URL を開くと出す', tmp2.status === 1 && tmp2.stdout.includes('work/.e2e/try-files/試し-BK-01.e2e.ts:1: /loans(BK-01 が開いてよい URL: なし)') && tmp2.stdout.includes('cases/単体/試し-BK-01.e2e.ts:1: /loans(BK-01 が開いてよい URL: なし)'), tmp2.stdout);
+  const tmp2 = urls(MD3, (d) => { d.categories.画面.screens = [scr('貸し出しの一覧', '/loans')]; }, { 'work/.e2e/try-files/試し-単体-BK-01.e2e.ts': "await app.open('/loans');\n", 'cases/単体/試し-BK-01.e2e.ts': "await app.open('/loans');\n" }, '単体');
+  check('urls は「画面:」が仮-番号の行(貸し出しの一覧(仮-1))の試しのファイルが、準備情報の画面.screens の URL を開くと出す', tmp2.status === 1 && tmp2.stdout.includes('work/.e2e/try-files/試し-単体-BK-01.e2e.ts:1: /loans(BK-01 が開いてよい URL: なし)') && tmp2.stdout.includes('cases/単体/試し-BK-01.e2e.ts:1: /loans(BK-01 が開いてよい URL: なし)'), tmp2.stdout);
 
   // urls: 言い換えの違反。例 1(注文の一覧と詳細)は、文字列とテンプレートと正規表現で隠す書き方と、画面を差し替える呼び出し。
   const pz = urls(MD1, GUIDE_URL, {
@@ -814,7 +814,7 @@ try {
   const n2 = urls(MD3, null, {
     'lib/db.ts': "export async function open(o: { filename: string }) { return o; }\n",
     'lib/data.ts': "import { open } from './db.ts';\nexport async function readBook(id: string) { const db = await open({ filename: 'work/.e2e-db/test.db' }); return db; }\n",
-    'work/.e2e/try-files/試し-BK-03.e2e.ts': "let location = '返却の受付';\nlocation = '貸し出しの受付';\nconst shelf = book.location.replace('棚', '');\nawait app.open(`${process.env.E2E_BASE_URL}/returns?shelf=a`);\n",
+    'work/.e2e/try-files/試し-単体-BK-03.e2e.ts': "let location = '返却の受付';\nlocation = '貸し出しの受付';\nconst shelf = book.location.replace('棚', '');\nawait app.open(`${process.env.E2E_BASE_URL}/returns?shelf=a`);\n",
   }, '単体');
   check('urls はファイルの DB を開く部品の open({...}) と、本の場所の location と、ローカルの変数の location を違反にしない', n2.status === 0, n2.stdout);
   const n3 = urls(MD1, GUIDE_URL, { 'cases/結合/結合-TC-001.e2e.ts': "await app.open(process.env.E2E_BASE_URL + '/admin');\nconst ui = page; await ui.goto('/admin');\nawait (await context.newPage()).goto('/admin');\n" });
@@ -845,12 +845,12 @@ try {
     + '| BK-32 | だれ: 利用者。画面: なし(外部: ブラウザのアドレス欄)。データ: 本が 1 冊ある。 | 開く URL: /loans?state=open。 | 1. ブラウザのアドレス欄に、準備した URL を入れて開く。 2. ブラウザで開き直す。 | 2. 貸し出しの一覧が出る。 |\n'
     + '| MB-05 | だれ: ログインしていない。画面: なし(外部: 確認メール)。データ: 仮登録の会員が 1 人いる。 | 確認メールのリンク 1 つ(用意の仕方は仮-5)。 | 1. 準備した確認メールのリンクを押す。 | 1. 「登録しました」が出る。 |\n';
   const ex1 = urls(EXT, null, {
-    'work/.e2e/try-files/試し-BK-31.e2e.ts': "await app.open('/books');\nawait screen.getByRole('button', '借りる').tap();\n",
+    'work/.e2e/try-files/試し-単体-BK-31.e2e.ts': "await app.open('/books');\nawait screen.getByRole('button', '借りる').tap();\n",
     'cases/単体/試し-BK-32.e2e.ts': "await app.open('/loans?state=open');\nawait app.open('/loans?state=open');\n",
   }, '単体');
   check('urls は「なし(外部: …)」の行が、手順の「」と準備の「開く URL: 」でテストケースが決めた URL を開くのを合格にする', ex1.status === 0, ex1.stdout);
-  const ex2 = urls(EXT, null, { 'work/.e2e/try-files/試し-BK-31.e2e.ts': "await app.open('/admin');\n", 'cases/単体/単体-MB-05.e2e.ts': "await app.open('/members/confirm');\n" }, '単体');
-  check('urls は「なし(外部: …)」の行が、テストケースが決めていない URL を開くと出し、URL を決めていない行(確認メール)にどの URL も許さない', ex2.status === 1 && ex2.stdout.includes('work/.e2e/try-files/試し-BK-31.e2e.ts:1: /admin(BK-31 が開いてよい URL: /books)') && ex2.stdout.includes('cases/単体/単体-MB-05.e2e.ts:1: /members/confirm(MB-05 が開いてよい URL: なし)'), ex2.stdout);
+  const ex2 = urls(EXT, null, { 'work/.e2e/try-files/試し-単体-BK-31.e2e.ts': "await app.open('/admin');\n", 'cases/単体/単体-MB-05.e2e.ts': "await app.open('/members/confirm');\n" }, '単体');
+  check('urls は「なし(外部: …)」の行が、テストケースが決めていない URL を開くと出し、URL を決めていない行(確認メール)にどの URL も許さない', ex2.status === 1 && ex2.stdout.includes('work/.e2e/try-files/試し-単体-BK-31.e2e.ts:1: /admin(BK-31 が開いてよい URL: /books)') && ex2.stdout.includes('cases/単体/単体-MB-05.e2e.ts:1: /members/confirm(MB-05 が開いてよい URL: なし)'), ex2.stdout);
   rmCode();
   w('元/テストケース-外部.json', EXT);
   w(M('外部'), `| ID | 種類 |\n|---|---|\n| BK-31 | 一致 |\n| BK-32 | 一致 |\n| MB-05 | 値を決めていない |\n\n${PROPOSAL}| MB-05 | 確認メールのリンク 1 つ(用意の仕方は仮-5)。 | 確認メールのリンク 1 つ(<決める値: 確認メールのリンクの用意の仕方>)。 | テストケースが値を決めていない(仮-5)。決める値がない | |\n`);
@@ -858,16 +858,16 @@ try {
   // 出力の行を、一部の字「BK-3[12]」で見分けるため
   check('undecided は URL を決めた「なし(外部: …)」の行を見ず、URL を決めていない行に、画面の URL の根拠の提案を求める', ue1.status === 1 && !/BK-3[12]/.test(ue1.stdout) && /MB-05: 前提条件の「画面:」の URL をテストケースが決めていない行で/.test(ue1.stdout), ue1.stdout);
   w(M('外部'), `| ID | 種類 |\n|---|---|\n| BK-31 | 一致 |\n| BK-32 | 一致 |\n| MB-05 | 値を決めていない |\n\n${PROPOSAL}| MB-05 | 確認メールのリンク 1 つ(用意の仕方は仮-5)。 | 確認メールのリンク 1 つ(<決める値: 確認メールのリンクの用意の仕方>)。 | テストケースが値を決めていない(仮-5)。決める値がない | |\n| MB-05 | 1. 準備した確認メールのリンクを押す。 | 1. ブラウザのアドレス欄に「<決める値: 確認メールのリンクの URL>」を入れて開く。 | テストケースが画面の URL を決めていない(外部: 確認メール)。決める値がない | |\n`);
-  w('work/.e2e/try-files/試し-MB-05.e2e.ts', "await screen.getByRole('link', '登録').tap();\n");
+  w('work/.e2e/try-files/試し-結合-MB-05.e2e.ts', "await screen.getByRole('link', '登録').tap();\n");
   const ue2 = run('undecided', '元/テストケース-外部.json', M('外部'));
   // 出力の行を、一部の字「MB-05: 前提条件の「画面:」の URL」で見分けるため
-  check('undecided は URL を決めていない「なし(外部: …)」の行の試しのテストのファイルを出し、URL を決めた行の試しは出さない', ue2.status === 1 && /MB-05: 前提条件の「画面:」の URL をテストケースが決めていない行に、試しのテストのファイル work\/\.e2e\/try-files\/試し-MB-05\.e2e\.ts がある/.test(ue2.stdout) && !/BK-3[12]/.test(ue2.stdout) && !/提案の行がない|行で、表/.test(ue2.stdout), ue2.stdout);
+  check('undecided は URL を決めていない「なし(外部: …)」の行の試しのテストのファイルを出し、URL を決めた行の試しは出さない', ue2.status === 1 && /MB-05: 前提条件の「画面:」の URL をテストケースが決めていない行に、試しのテストのファイル work\/\.e2e\/try-files\/試し-結合-MB-05\.e2e\.ts がある/.test(ue2.stdout) && !/BK-3[12]/.test(ue2.stdout) && !/提案の行がない|行で、表/.test(ue2.stdout), ue2.stdout);
   rm('work/.e2e/try-files');
 
   // untriedRows: 「だれ:」の呼び名が仮-番号を持つ行は、試しを書かない。
   w(M('括弧の中'), `| ID | 種類 |\n|---|---|\n| TC-041 | 一致 |\n| BK-41 | 値を決めていない |\n\n${PROPOSAL}| BK-41 | だれ: 利用者(貸し出しを止められた利用者、作り方は仮-7)。 | だれ: 利用者(貸し出しを止められた利用者、作り方は<決める値: 貸し出しを止めた利用者の作り方>)。 | テストケースが値を決めていない(仮-7)。決める値がない | |\n`);
-  w('work/.e2e/try-files/試し-BK-41.e2e.ts', "await app.open('/books');\n");
-  w('work/.e2e/try-files/試し-TC-041.e2e.ts', "await app.open('/orders');\n");
+  w('work/.e2e/try-files/試し-結合-BK-41.e2e.ts', "await app.open('/books');\n");
+  w('work/.e2e/try-files/試し-結合-TC-041.e2e.ts', "await app.open('/orders');\n");
   const pt = run('undecided', '元/テストケース-括弧の中.json', M('括弧の中'));
   // 出力の行を、一部の字「BK-41: 前提条件の「だれ:」の呼び名か「データ:」が仮」で見分けるため
   check('undecided は「だれ:」の呼び名が仮-番号を持つ行の試しのテストのファイルを出し、ほかの行の試しは出さない', pt.status === 1 && /BK-41: 前提条件の「だれ:」の呼び名か「データ:」が仮-番号を持つ行\(テストケースが利用者かデータを決めていない行\)に、試しのテストのファイル/.test(pt.stdout) && !/TC-041/.test(pt.stdout), pt.stdout);
@@ -875,7 +875,7 @@ try {
   // 例 3(予約と確定): 「データ:」が仮-番号を持つ行も、試しを書かない。
   w('元/テストケース-データの仮.json', '| ID | 前提条件 | 準備 | 手順 | 期待結果 |\n|---|---|---|---|---|\n| RS-21 | だれ: 受付係。画面: 予約の一覧(/reservations)。データ: 確定前の予約が 仮-8 件ある。 | なし | 1. 押す。 | 1. 出る。 |\n');
   w(M('データの仮'), `| ID | 種類 |\n|---|---|\n| RS-21 | 値を決めていない |\n\n${PROPOSAL}| RS-21 | データ: 確定前の予約が 仮-8 件ある。 | データ: 確定前の予約が <決める値: 予約の件数> 件ある。 | テストケースが値を決めていない(仮-8)。決める値がない | |\n`);
-  w('cases/予約/試し-RS-21.e2e.ts', "await app.open('/reservations');\n");
+  w('cases/結合/試し-RS-21.e2e.ts', "await app.open('/reservations');\n");
   const pd = run('undecided', '元/テストケース-データの仮.json', M('データの仮'));
   // 出力の行を、一部の字「RS-21: 前提条件の「だれ:」の呼び名か「データ:」が仮」で見分けるため
   check('undecided は「データ:」が仮-番号を持つ行の試しのテストのファイルを出す', pd.status === 1 && /RS-21: 前提条件の「だれ:」の呼び名か「データ:」が仮-番号を持つ行/.test(pd.stdout), pd.stdout);
@@ -1030,6 +1030,42 @@ try {
   w('work/results/report/report-落ちた.json', JSON.stringify({ run: { status: 'failed', summary: { selected: 2, passed: 1, failed: 1, interrupted: 0, flaky: 0, skipped: 0 }, errors: [], results: [] } }));
   check('report は落ちたテストを持つ report を 1 にする', run('report', 'work/results/report/report-落ちた.json').status === 1);
 
+  // ── 試しのファイルの工程。単体と結合が同じ ID で違う URL を持ち、単体の試しのファイルが旧い名前で残る形。──
+  {
+    const md = (u) => `| ID | 前提条件 | 準備 | 手順 |\n|---|---|---|---|\n| TC-001 | だれ: 店長。画面: 注文(${u})。データ: なし。 | なし | 1. 押す。 |\n`;
+    w('元/テストケース-単体の注文.json', `# 単体のテストケース\n\n${md('/orders')}`);
+    w('cases/単体/テストケースの場所.json', JSON.stringify({ 'テストケースの JSON': path.join(tmp, '元/テストケース-単体の注文.json') }));
+    const unit = (u) => `test('試し 単体-TC-001 注文', async ({ app }) => { await app.open('${u}'); });\n`;
+    const go = (files) => urls(md('/users'), null, files);
+    let r = go({ 'work/.e2e/try-files/試し-TC-001.e2e.ts': unit('/orders'), 'work/.e2e/try-files/試し-結合-TC-001.e2e.ts': "await app.open('/users');\n" });
+    check('urls は同じ ID のほかの工程の旧い名前の試しのファイルを、その工程の行で確かめて合格にする', r.status === 0, r.stdout);
+    r = go({ 'work/.e2e/try-files/試し-単体-TC-001.e2e.ts': "await app.open('/users');\n" });
+    check('urls はほかの工程の試しのファイルの違う URL を、その工程の行の URL を示して出す', r.status === 1 && r.stdout.includes('試し-単体-TC-001.e2e.ts:1: /users(TC-001 が開いてよい URL: /orders)'), r.stdout);
+    r = go({ 'work/.e2e/try-files/試し-TC-001.e2e.ts': 'export {};\n' });
+    check('urls は工程の決まらない試しのファイルを違反にし、案内を出し、ファイルを残す', r.status === 1 && r.stdout.includes('試し-TC-001.e2e.ts: 試しのファイルの工程が決まらない') && fs.existsSync(path.join(tmp, 'work/.e2e/try-files/試し-TC-001.e2e.ts')), r.stdout);
+    rm('work/.e2e/try-files');
+    w('元/テストケース-仮の画面.json', '| ID | 前提条件 | 準備 | 手順 | 期待結果 |\n|---|---|---|---|---|\n| TC-001 | だれ: 店長。画面: 決済(仮-4)。データ: なし。 | なし | 1. 押す。 | 1. 出る。 |\n');
+    w(M('仮の画面'), `| ID | 種類 |\n|---|---|\n| TC-001 | 値を決めていない |\n\n${PROPOSAL}| TC-001 | 画面: 決済(仮-4)。 | 画面: 決済(<決める値: 決済の画面の URL>)。 | テストケースが画面の URL を決めていない(仮-4)。決める値がない | |\n`);
+    w('work/.e2e/try-files/試し-単体-TC-001.e2e.ts', unit('/orders'));
+    w('work/.e2e/try-files/試し-TC-001.e2e.ts', unit('/orders'));
+    w('cases/単体/試し-TC-001.e2e.ts', unit('/orders'));
+    r = run('undecided', '元/テストケース-仮の画面.json', M('仮の画面'));
+    check('undecided は同じ ID のほかの工程の試しのファイルを出さない', r.status === 0, r.stdout);
+    rm('work/.e2e/try-files');
+    rm('cases/単体/試し-TC-001.e2e.ts');
+    rm('cases/単体/テストケースの場所.json');
+  }
+
+  // try-files の、試し- で始まる名前のフォルダは読まない。
+  {
+    w('元/テストケース-フォルダ.json', '| ID | 前提条件 | 準備 | 手順 | 期待結果 |\n|---|---|---|---|---|\n| TC-001 | だれ: 店長。画面: 決済(仮-4)。データ: なし。 | なし | 1. 押す。 | 1. 出る。 |\n');
+    w(M('フォルダ'), `| ID | 種類 |\n|---|---|\n| TC-001 | 値を決めていない |\n\n${PROPOSAL}| TC-001 | 画面: 決済(仮-4)。 | 画面: 決済(<決める値: URL>)。 | テストケースが画面の URL を決めていない(仮-4)。決める値がない | |\n`);
+    w('work/.e2e/try-files/試し-結合-TC-001.e2e.ts/a.txt', '');
+    const r = run('undecided', '元/テストケース-フォルダ.json', M('フォルダ'));
+    check('undecided は試し- で始まるフォルダがあっても落ちない', r.status === 0, r.stdout);
+    rm('work/.e2e/try-files');
+  }
+
   // ── secrets: secrets/ の 2 つのファイルの _ID と _PASSWORD の 6 字以上の値を、info/、lib/、cases/、reports/、e2e.config.ts、work/.e2e/try-files/ から探す。──
   rmCode();
   sec(S1);
@@ -1159,6 +1195,10 @@ try {
   const tf = run('tryfiles');
   // 出力の行を、一部の字「cases/結合/試し-TC-001.e2e.ts」で見分けるため
   check('tryfiles は cases/<工程>/ の試しのファイルを出す', tf.status === 1 && /cases\/結合\/試し-TC-001\.e2e\.ts: 試しのファイルが残っている/.test(tf.stdout), tf.stdout);
+  w('cases/単体/試し-TC-001.e2e.ts', '');
+  const other = run('tryfiles', '結合');
+  check('tryfiles は、ほかの工程の残りにそう書き、この工程の行には書かない', other.status === 1 && /cases\/単体\/試し-TC-001\.e2e\.ts: 試しのファイルが残っている\(ほかの工程の残り/.test(other.stdout) && /cases\/結合\/試し-TC-001\.e2e\.ts: 試しのファイルが残っている(?!\()/.test(other.stdout), other.stdout);
+  rm('cases/単体/試し-TC-001.e2e.ts');
   rm('cases/結合/試し-TC-001.e2e.ts');
   w('work/.e2e/try-files/試し-TC-001.e2e.ts', '');
   check('tryfiles は cases/<工程>/ に試しのファイルがなければ合格にする(work/.e2e/try-files/ は見ない)', run('tryfiles').status === 0);
@@ -1262,6 +1302,7 @@ try {
   check('paths は、ログインの 2 つのパスごとの合格したテストがあると合格にする', run('paths', 'work/results/prep/report-paths.json', pInfo).status === 0, run('paths', 'work/results/prep/report-paths.json', pInfo).stdout);
   w('work/results/prep/report-paths-違う.json', report([[[PG, '/app/rooms を開ける'], 'failed'], [['[準備] テスト用の DB の操作', '/app/login を開ける'], 'passed']]));
   const pa = run('paths', 'work/results/prep/report-paths-違う.json', pInfo);
+  check('paths の直し方は、工程に絞った prep:check を案内する', pa.stdout.includes('npm run prep:check -- lib/ cases/<工程>/ を実行し直す'), pa.stdout);
   check('paths は、落ちたかテストのないパスを、直し方を添えて出す(別の群の同じ題名は数えない)', pa.status === 1 && /\/app\/rooms: テスト「\/app\/rooms を開ける」が failed/.test(pa.stdout) && /\/app\/login: 群「\[準備\] 画面のパス」に、テスト「\/app\/login を開ける」がない/.test(pa.stdout) && /直し方: .*公開パスの頭/.test(pa.stdout), pa.stdout);
   // 画面の一覧(画面.screens)の url も、:名前 を持たないものは、ログインの 2 つのパスと同じに、合格したテストを求める
   const sInfo = wi('info/準備情報-パス-画面.json', (d) => { d.categories.画面.facts[0].value = '/app'; d.categories.ログイン.urls = { loginUrl: v('/app/login'), homeUrl: v('/app/rooms') }; d.categories.画面.screens = [scr('部屋の詳細', '/app/rooms/:id'), scr('備品の一覧', '/app/items')]; });
@@ -1444,6 +1485,33 @@ docker(['compose', '-p', 'shop-e2e', 'down', '-v']);
     check('proposals は URL が仮のままで提案の行が消えると外れにする', r.status === 1 && /TC-003: 前の突き合わせの承認「する」の行が、消されて/.test(r.stdout), r.stdout);
     r = go('仮-2', row);
     check('proposals は URL が仮のままで承認の行が残るのを合格にする', r.status === 0, r.stdout);
+  }
+  // 「なし(外部: …)」の行の提案の元の文は手順の文で、URL を決めても行に残るので、手順の「」と準備の URL で片づいたかを見る。
+  {
+    const md = (prep) => `# 結合のテストケース\n\n| ID | 前提条件 | 準備 | 手順 |\n|---|---|---|---|\n| MB-05 | だれ: ログインしていない。画面: なし(外部: 確認メール)。データ: 会員が 1 人いる。 | ${prep} | 1. 準備した確認メールのリンクを押す。 |\n`;
+    const url = '| MB-05 | 準備した確認メールのリンクを押す。 | ブラウザのアドレス欄に「<決める値: 確認メールのリンクの URL>」を入れて開く。 | テストケースが画面の URL を決めていない(外部: 確認メール)。決める値がない | する |\n';
+    const value = '| MB-05 | 確認メールのリンク 1 つ(用意の仕方は仮-5)。 | 確認メールのリンク 1 つ(<決める値: 用意の仕方>)。 | テストケースが値を決めていない(仮-5)。決める値がない | する |\n';
+    const go = (prep, before, now) => { w('元/テストケース-外部の提案.json', md(prep)); w(P('外部の提案'), before); w(M('外部の提案'), now); return run('proposals', M('外部の提案'), P('外部の提案'), '元/テストケース-外部の提案.json'); };
+    let r = go('確認URL: /members/confirm。', PROPOSAL + url, PROPOSAL);
+    check('proposals は外部の行の URL が準備で決まった提案の行が消えたのを、片づいた提案にする', r.status === 0 && /元の JSON で片づいた提案: MB-05/.test(r.stdout), r.stdout);
+    r = go('確認URL: /members/confirm。', PROPOSAL + url, PROPOSAL + url);
+    check('proposals は外部の行の URL が決まったのに承認の行が残ると外れにする', r.status === 1 && /MB-05: 承認が「する」で/.test(r.stdout), r.stdout);
+    for (const prep of ['なし', '確認URL: 仮-5。一覧URL: /list。', '確認URL: <決める値: URL>。一覧URL: /list。', '確認URL: /members/confirm?token=仮-5。', '確認URL: /members/confirm/<決める値:token>。']) {
+      r = go(prep, PROPOSAL + url, PROPOSAL);
+      check(`proposals は外部の行の URL が決まっていないとき(準備「${prep}」)、消えた提案の行を外れにする`, r.status === 1 && /MB-05: 前の突き合わせの承認「する」の行が、消されて/.test(r.stdout), r.stdout);
+    }
+    r = go('確認メールのリンク 1 つ(用意の仕方は仮-5)。確認URL: /members/confirm。', PROPOSAL + url + value, PROPOSAL);
+    check('proposals は外部の行の URL が決まっても、同じ行の値の提案が消えると外れにする', r.status === 1 && /MB-05: 前の突き合わせの承認「する」の行が、消されて/.test(r.stdout) && /元の JSON で片づいた提案: MB-05/.test(r.stdout) && (r.stdout.match(/消されて/g) ?? []).length === 1, r.stdout);
+  }
+  // 「なし(外部: …)」の行の提案で、画面が URL を持つ画面に直された行も、片づいた提案にする。仮の値を持つ URL は、片づいていない。
+  {
+    const md = (u) => `# 結合のテストケース\n\n| ID | 前提条件 | 準備 | 手順 |\n|---|---|---|---|\n| MB-05 | だれ: ログインしていない。画面: 会員の確認(${u})。データ: 会員が 1 人いる。 | なし | 1. 準備した確認メールのリンクを押す。 |\n`;
+    const url = '| MB-05 | 準備した確認メールのリンクを押す。 | ブラウザのアドレス欄に「<決める値: 確認メールのリンクの URL>」を入れて開く。 | テストケースが画面の URL を決めていない(外部: 確認メール)。決める値がない | する |\n';
+    const go = (u) => { w('元/テストケース-外部の画面.json', md(u)); w(P('外部の画面'), PROPOSAL + url); w(M('外部の画面'), PROPOSAL); return run('proposals', M('外部の画面'), P('外部の画面'), '元/テストケース-外部の画面.json'); };
+    let r = go('/members/confirm');
+    check('proposals は外部の行の画面が URL を持つ画面に直されたら、片づいた提案にする', r.status === 0 && /元の JSON で片づいた提案: MB-05/.test(r.stdout), r.stdout);
+    r = go('/members/confirm、仮-5');
+    check('proposals は直された画面の括弧に仮の番号が残れば、消えた提案の行を外れにする', r.status === 1 && /MB-05: 前の突き合わせの承認「する」の行が、消されて/.test(r.stdout), r.stdout);
   }
   // 失敗の文は標準エラーに出し、最後の行が直し方を持ち、標準出力に失敗の文を出さない
   {

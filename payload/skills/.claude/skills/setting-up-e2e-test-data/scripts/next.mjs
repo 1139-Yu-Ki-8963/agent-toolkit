@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { TRY_UNKNOWN } from './e2e-layout.mjs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -157,6 +158,7 @@ const s = (name) => path.join(skillDir(), 'scripts', name);
 const overwriteLines = (stdout, json) => {
   const out = lines(stdout).filter((l) => /^(上書き|上書きするファイル|上書きするパス): /.test(l));
   if (json && Array.isArray(json['上書きするファイル'])) for (const p of json['上書きするファイル']) out.push(`上書きするファイル: ${p}`);
+  if (json && Array.isArray(json['工程が決まらない試しのファイル'])) for (const p of json['工程が決まらない試しのファイル']) out.push(`案内: ${p}: ${TRY_UNKNOWN}`);
   return out;
 };
 // read-masked.mjs の出力から、行の番号と見出しと「伏せた行:」の行を外して、元の字に戻す
@@ -316,7 +318,7 @@ export const STEPS = {
   },
   '7-19': {
     script: 'run-prep-check-and-mask-reports.mjs',
-    args: (c) => [c.e2e, ...c.browsersPath],
+    args: (c) => [c.e2e, '--stage', c.stage, ...c.browsersPath],
     read: (c, r) => {
       const j = tryJson(firstLine(r.stdout));
       if (j) c.set('prep:check の終了コード', j['prep:check の終了コード']);

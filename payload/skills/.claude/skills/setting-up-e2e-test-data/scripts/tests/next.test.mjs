@@ -66,7 +66,7 @@ test('続けて実行して SKILL.md の step で止まり、次の step と終�
     'run-e2e-doctor.mjs': [{ code: 0, stdout: JSON.stringify({ 'ブラウザの入れ方': '環境の置き場を使う: /opt/browsers', 'doctor の終了コード': 0 }) }],
     'run-login-setup.mjs': [{ code: 0, stdout: JSON.stringify({ 'setup の終了コード': 0, '実行の方法の確認の結果': null }) }],
   });
-  const r = run(c, '7-16', '--set', `アプリのリポジトリのパス=${c.app}`);
+  const r = run(c, '7-16', '--set', `アプリのリポジトリのパス=${c.app}`, '--set', '工程=結合');
   assert.equal(r.status, 0, r.stderr);
   const out = JSON.parse(r.stdout);
   assert.equal(out['次の step'], '7-20');
@@ -74,7 +74,7 @@ test('続けて実行して SKILL.md の step で止まり、次の step と終�
   assert.equal(out['値']['ブラウザの入れ方'], '環境の置き場を使う: /opt/browsers');
   assert.equal(out['値']['setup の終了コード'], 0);
   assert.deepEqual(calls(c)[1].args, [c.e2e, '--browsers-path', '/opt/browsers']);
-  assert.deepEqual(calls(c)[2].args, [c.e2e, '--browsers-path', '/opt/browsers']);
+  assert.deepEqual(calls(c)[2].args, [c.e2e, '--stage', '結合', '--browsers-path', '/opt/browsers']);
   assert.equal(values(c)['doctor の終了コード'], 0);
 });
 
@@ -280,3 +280,10 @@ test('--set 書く先の比べた結果に加える は、置き換えずにパ�
   assert.equal(values(c)['書く先の比べた結果に加える'], undefined);
 });
 
+
+test('8-9 は、工程が決まらない試しのファイルの案内を表示に出す', () => {
+  const c = setup({ 'finish-try-tests.mjs': [{ code: 0, stdout: JSON.stringify({ 比べた結果: [], 書いた: [], 工程が決まらない試しのファイル: ['work/.e2e/try-files/試し-TC-009.e2e.ts'] }) }] });
+  const r = run(c, '8-9', '--set', `アプリのリポジトリのパス=${c.app}`, '--set', '工程=結合');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(JSON.parse(r.stdout)['表示'].join('\n'), /^案内: work\/\.e2e\/try-files\/試し-TC-009\.e2e\.ts: 試しのファイルの工程が決まらない/);
+});

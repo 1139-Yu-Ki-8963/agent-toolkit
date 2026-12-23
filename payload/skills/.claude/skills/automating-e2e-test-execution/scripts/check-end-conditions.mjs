@@ -19,7 +19,7 @@ import { parseEnv } from 'node:util';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { maskText } from './read-masked.mjs';
-import { e2ePath } from './e2e-layout.mjs';
+import { e2ePath, tryFileOwner, TRY_UNKNOWN } from './e2e-layout.mjs';
 import { validateSort } from './check-sort-record-json.mjs';
 import { caseJsonPath, loadCaseFile, caseTable, sortTable, matchTables, placeFile, sortFile, matchFile, validate, heldRows } from './test-cases.mjs';
 
@@ -49,6 +49,7 @@ const SPLIT = '判定が割れたまま';
 const STATIC = path.join(path.dirname(fileURLToPath(import.meta.url)), 'check-test-files.mjs');
 class Unreadable extends Error {}
 let errors = [];
+const notes = [];
 const fail = (m) => errors.push(m);
 const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch (e) { throw new Unreadable(`読めない: ${p}(${e.code})`); } };
 const readJson = (p) => { const s = read(p); try { return JSON.parse(s); } catch { throw new Unreadable(`JSON の形でない: ${p}`); } };
@@ -416,8 +417,19 @@ const CONDITIONS = [
     if (typeof res.テスト環境 !== 'string' || res.テスト環境.trim() === '') fail(`${file}: 最上位の欄「テスト環境」が空`);
     for (const c of res.テストケース ?? []) if (c?.結果?.結果 !== '実行前' && String(c?.結果?.実施した環境 ?? '').trim() === '') fail(`${file}: ${c.ID}: 結果が ${c?.結果?.結果} なのに、実施した環境が空`);
   }],
-  // 試しのファイルの置き場がない。
-  ['試しのファイル', () => { if (fs.existsSync('work/.e2e/try-files')) fail('work/.e2e/try-files が残っている'); }],
+  // この工程の試しのファイルと、工程が決まらない試しのファイルがない。ほかの工程の試しのファイルは残す。
+  ['試しのファイル', () => {
+    const dir = 'work/.e2e/try-files';
+    for (const name of fs.existsSync(dir) ? fs.readdirSync(dir).sort() : []) {
+      if (!name.startsWith('試し-')) continue;
+      // フォルダは試しのファイルでないので、読まず、消さず、違反にもしないで案内だけを出す
+      if (fs.statSync(`${dir}/${name}`).isDirectory()) { notes.push(`案内: ${dir}/${name}: フォルダは試しのファイルでないので消さない。要らなければ e2e のフォルダの外に移す`); continue; }
+      if (!/^試し-.+\.e2e\.[a-z]+$/u.test(name)) continue;
+      const owner = tryFileOwner(name, fs.readFileSync(`${dir}/${name}`, 'utf8'));
+      if (!owner) fail(`${dir}/${name}: ${TRY_UNKNOWN}`);
+      else if (owner.stage === stage) fail(`${dir}/${name} が残っている${name.endsWith('.ts') ? '' : '(.ts でないので、このスキルは消さない。e2e のフォルダの外に移す)'}`);
+    }
+  }],
 ];
 
 // 条件を順にすべて確かめ、条件ごとの終了コードを決める。出力は、終わりにまとめて出す。
@@ -432,7 +444,7 @@ for (const [name, cond] of CONDITIONS) {
     errors.push(e.message);
     if (!reason) reason = `終わりの条件 ${name}: ${e.message}`;
   }
-  lines.push(...errors, `終わりの条件 ${name}: 終了コード ${code}`);
+  lines.push(...notes.splice(0), ...errors, `終わりの条件 ${name}: 終了コード ${code}`);
   codes.push(code);
 }
 // 呼び出しの誤りと不合格を分けて返すため、2 を 1 より先に見る。

@@ -8,13 +8,13 @@
 // accounts、needs、verified、urls、counts、passwords、paths、teardown、info は、引数の準備情報.json(info/準備情報.json。形は build-preparation-info.mjs の SCHEMA)を読む。
 // accounts、verified、secrets、passwords は、secrets/users.env と secrets/generated.env を check-users-env.mjs の readSecrets と inspectSecrets で読む(値は出さず、<名前>、呼び名、場所、数だけを出す)。
 // accounts と urls は、テストケースの JSON の引数に - を受け、JSON を渡さない形(setting-up-e2e-test-harness)で確かめる。verified は、工程の引数に - を受け、データ.requiredData の行を確かめない。
-// prep と verified は、任意の最後の引数でテストケースの JSON を受け、呼び名に当たる利用者のいない役割(inspectSecrets の missingRoles)の呼び名を持つ ID の群を求めない。
+// prep と verified は、任意の最後の引数でテストケースの JSON を受け、呼び名に当たる利用者のいない役割(inspectSecrets の missingRoles)の呼び名を持つ ID の群を求めない。accounts は、括弧の全角と半角だけが違う _ROLE の利用者がいる呼び名(inspectSecrets の widthByRole)を注記に出す。
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { readSecrets, inspectSecrets } from './check-users-env.mjs';
-import { e2ePath, withPublicPrefix } from './e2e-layout.mjs';
+import { e2ePath, withPublicPrefix, tryFileOwner, TRY_UNKNOWN } from './e2e-layout.mjs';
 import { jsonTables, readJsonFile, rowHaystack, urlDecided } from './test-cases-json.mjs';
 import { validatePlace, validatePlan, validateMatching } from './check-setup-json.mjs';
 
@@ -118,7 +118,7 @@ function dataSentences(pre) {
   return out.map((s) => s.trim()).filter((s) => s && s !== 'なし');
 }
 
-// ── URL を開く呼び出しの確かめ。3 本目の check-test-files.mjs と check-preparation-gates.mjs に、ここから checkOpenUrls までを同じ形で写す。──
+// ── URL を開く呼び出しの確かめ。check-test-files.mjs、check-preparation-gates.mjs、setting-up-e2e-test-harness の check-e2e-setup.mjs に、ここから checkOpenUrls までを同じ形で写す。──
 // 読むファイルの拡張子と、読むフォルダ(この中は node_modules と sessions も読む)。
 // .ts のほかの .mts、.js のような部品からの呼び出しも見るため
 const CODE_EXT = /\.(ts|mts|cts|tsx|js|mjs|cjs|jsx)$/;
@@ -441,7 +441,7 @@ function startUrls(cases, head = 'なし') {
 // 引数: stage は工程の語。cases はテストケースの JSON の行の { id, pre, steps, prep }(列「前提条件」「手順」「準備」の字)。
 // files は { path, text } の配列(path は e2e のフォルダからの / で区切ったパス。lib/auth.setup.e2e.ts も入れる)。
 // login は loginUrlsFrom の値({ login, home })。roots は読むフォルダ(既定は URL_ROOTS)。
-// ID の目印は、cases/<工程>/ の直下の <工程>-<ID>.e2e.* と 試し-<ID>.e2e.* と、work/.e2e/try-files/ の直下の 試し-<ID>.e2e.* のファイルの名前と、
+// ID の目印は、cases/<工程>/ の直下の <工程>-<ID>.e2e.* と 試し-<ID>.e2e.* と、work/.e2e/try-files/ の直下の持ち主の工程(tryFileOwner が決める)が stage の試しのファイルと、
 // cases/<工程>/準備の確かめ.e2e.* の中の describe('[準備] <工程>-<ID>' の呼び出しの括弧の中だけとする。
 // ID のある呼び出しは、その ID の「画面:」の URL 1 つと、clearState( か credentials.user( の呼び出しのあとのログインの画面だけを開いてよい。
 // lib/auth.setup.e2e.ts は、準備情報のログインの画面と、ログインのあとの最初の画面だけを開いてよい。ほかの呼び出しは、すべて違反。違反は、ファイルの 1 行に 1 つだけ出す。
@@ -461,7 +461,10 @@ function checkOpenUrls({ stage, cases, files, login, roots = URL_ROOTS }) {
   const caseDir = e2ePath('.', 'cases/<工程>/', { 工程: stage }).replace(/\/$/, '');
   const tryDir = e2ePath('.', 'work/.e2e/try-files/**').replace(/\/$/, '');
   // テストのファイルの ID を、置き場と名前の両方で決めるため(ほかの置き場の同じ名前のファイルは、共有の部品とする)
-  const byName = new RegExp(`^(?:${esc(caseDir)}/(?:${esc(stage)}|試し)|${esc(tryDir)}/試し)-(${alt})\\.e2e\\.[a-z]+$`, 'u');
+  const byName = new RegExp(`^${esc(caseDir)}/(?:${esc(stage)}|試し)-(${alt})\\.e2e\\.[a-z]+$`, 'u');
+  // try-files のファイルの ID は、持ち主の工程がこの工程のときだけ使うため
+  const tryName = (f) => (path.posix.dirname(f.path) === tryDir && /^試し-.+\.e2e\.[a-z]+$/u.test(path.posix.basename(f.path)) ? path.posix.basename(f.path) : null);
+  const tryId = (f) => { const o = tryName(f) ? tryFileOwner(tryName(f), f.text) : null; return o && o.stage === stage && ids.includes(o.id) ? o.id : undefined; };
   // ファイルの名前に ID を持たないファイルのうち、群ごとに ID を決めてよいファイルを限るため
   const prepFile = new RegExp(`^${esc(caseDir)}/準備の確かめ\\.e2e\\.[a-z]+$`, 'u');
   // 準備の確かめの群の ID を、群を作る呼び出しだけから決めるため(注記と文字列の中の字を目印にしない)
@@ -472,7 +475,8 @@ function checkOpenUrls({ stage, cases, files, login, roots = URL_ROOTS }) {
     const s = blankCode(f.text);
     const bare = blankCode(f.text, true);
     const auth = f.path === e2ePath('.', 'lib/auth.setup.e2e.ts');
-    const own = ids.length > 0 ? f.path.match(byName)?.[1] : undefined;
+    if (tryName(f) && !tryFileOwner(tryName(f), f.text)) out.push(`${f.path}: ${TRY_UNKNOWN}`);
+    const own = ids.length > 0 ? f.path.match(byName)?.[1] ?? tryId(f) : undefined;
     // 群を閉じたあとの最上段の呼び出しを、直前の群の ID のものとしないため
     const groups = !own && ids.length > 0 && prepFile.test(f.path) ? [...s.matchAll(mark)].map((m) => { const [a, b] = argsSpan(bare, s.indexOf('(', m.index)); return { a, b, id: m[2] }; }) : [];
     const said = new Set();
@@ -538,19 +542,22 @@ function undecidedRows(a, b, p) {
 // 前提条件の「画面:」の URL をテストケースが決めていない行(startOf の kind が undecided の行)と、前提条件の「だれ:」の呼び名か「データ:」が仮-番号を持つ行(テストケースが
 // 利用者かデータを決めていない行)が、試しのテストのファイルを持たないかを見る。試しのテストは、この行の始まりに届かないので書かず、その行は表「テストケースの修正の提案」だけで扱う。
 // 戻り値: 違反の行の配列。
-function untriedRows(a) {
+function untriedRows(a, stage) {
   // 列の位置を、ID、前提条件、手順、準備の順で受けるため
   const [ic, pc, sc, rc] = ['ID', '前提条件', '手順', '準備'].map((n) => a.cols.indexOf(n));
-  const caseDirs = fs.existsSync('cases') ? fs.readdirSync('cases').map((d) => `cases/${d}`).filter((d) => fs.statSync(d).isDirectory()) : [];
-  const names = [...caseDirs, 'work/.e2e/try-files'].flatMap((d) => (fs.existsSync(d) ? fs.readdirSync(d).map((f) => `${d}/${f}`) : []));
+  const ls = (d) => (fs.existsSync(d) ? fs.readdirSync(d).filter((n) => /^試し-.+\.e2e\.[a-z]+$/u.test(n) && fs.statSync(`${d}/${n}`).isFile()) : []);
+  // この工程の試しのファイルと ID の組。try-files のファイルは、持ち主の工程がこの工程のものだけを見る。
+  const tries = [
+    ...ls(`cases/${stage}`).map((n) => ({ file: `cases/${stage}/${n}`, id: n.match(/^試し-(.+)\.e2e\./u)[1] })),
+    ...ls('work/.e2e/try-files').map((n) => { const file = `work/.e2e/try-files/${n}`; const o = tryFileOwner(n, fs.readFileSync(file, 'utf8')); return { file, id: o?.stage === stage ? o.id : null }; }),
+  ];
   const out = [];
   for (const r of a.rows) {
     const pre = r[pc] ?? '';
     // 「だれ:」の呼び名か「データ:」の文が仮-番号を持つ行を、利用者かデータを決めていない行とするため
     const why = startOf(pre, r[sc] ?? '', r[rc] ?? '').kind === 'undecided' ? '前提条件の「画面:」の URL をテストケースが決めていない行' : [...whoNames(pre), pre.match(/データ: (.+)。\s*$/)?.[1] ?? ''].some((n) => /仮-\d+/.test(n)) ? '前提条件の「だれ:」の呼び名か「データ:」が仮-番号を持つ行(テストケースが利用者かデータを決めていない行)' : '';
     if (!why) continue;
-    // ID の字をそのままの字で当て、名前が 試し-<ID>.e2e.<拡張子> のファイルだけを見つけるため
-    for (const f of names.filter((n) => new RegExp(`/試し-${r[ic].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.e2e\\.[a-z]+$`, 'u').test(n))) out.push(`${r[ic]}: ${why}に、試しのテストのファイル ${f} がある(試しを書かず、修正の提案だけにする)`);
+    for (const f of tries.filter((t) => t.id === r[ic])) out.push(`${r[ic]}: ${why}に、試しのテストのファイル ${f.file} がある(試しを書かず、修正の提案だけにする)`);
   }
   return out;
 }
@@ -820,7 +827,7 @@ const COMMANDS = {
     }
   },
   // undecided <テストケースの JSON> <突き合わせ>: undecidedRows の確かめ(テストケースが値か画面の URL を決めていない行が、種類「値を決めていない」と、根拠の合う提案の行を持つ)と、
-  // 画面の URL を決めていない行が、試しのテストのファイル(cases/<工程>/ と work/.e2e/try-files/ の 試し-<ID>.e2e.*)を持たない確かめ。
+  // 画面の URL を決めていない行が、試しのテストのファイル(cases/<工程>/ の 試し-<ID>.e2e.* と work/.e2e/try-files/ の 試し-<工程>-<ID>.e2e.*)を持たない確かめ。
   undecided() {
     const [casesFile, match] = args;
     if (!casesFile || !match) usage('undecided <テストケースの JSON> <突き合わせ>');
@@ -828,7 +835,7 @@ const COMMANDS = {
     const b = table(match, '-');
     if ([['ID', a], ['前提条件', a], ['準備', a], ['手順', a], ['期待結果', a], ['種類', b], ['ID', b]].some(([n, t]) => col(t, n) < 0)) return;
     undecidedRows(a, b, loadTables(match).find((x) => x.head === 'テストケースの修正の提案')).forEach(fail);
-    untriedRows(a).forEach(fail);
+    untriedRows(a, readJsonFile(casesFile).工程).forEach(fail);
   },
   // accounts <テストケースの JSON か -> <準備情報.json>: 準備情報の アカウント.usersFile が e2e/secrets/users.env で、アカウント.addMethod が ADD_METHODS のどれかで始まる。
   // e2e.config.ts が ./lib/users.mjs から credentialsFromSecrets を読み、credentials: credentialsFromSecrets() を持ち、process.loadEnvFile を持たない(注記を除いたコードで見る)。
@@ -1022,7 +1029,9 @@ const COMMANDS = {
     const ic = col(t, 'ID');
     const pc = col(t, '前提条件');
     if (ic < 0 || pc < 0) return;
-    // 先に準備したほかの工程の置き場(cases/<ほかの工程>/)のファイルは、その工程の場所のファイルが指すテストケースの JSON の行で確かめる。
+    // try-files のファイルの持ち主の工程を引くため
+    const tryOwner = (f) => (path.posix.dirname(f.path) === 'work/.e2e/try-files' ? tryFileOwner(path.posix.basename(f.path), f.text) : null);
+    // 先に準備したほかの工程の置き場(cases/<ほかの工程>/)のファイルと、その工程の試しのファイルは、その工程の場所のファイルが指すテストケースの JSON の行で確かめる。
     // 場所のファイルか JSON を読めない置き場のファイルは、いまの工程の行で確かめる(ID を持たないので、URL を開くと違反になる)。
     for (const d of fs.existsSync('cases') ? fs.readdirSync('cases') : []) {
       if (d === stage) continue;
@@ -1031,7 +1040,7 @@ const COMMANDS = {
       if (!other) continue;
       const [oi, op] = [other.cols.indexOf('ID'), other.cols.indexOf('前提条件')];
       if (oi < 0 || op < 0) continue;
-      const theirs = files.filter((f) => f.path.startsWith(`cases/${d}/`));
+      const theirs = files.filter((f) => f.path.startsWith(`cases/${d}/`) || tryOwner(f)?.stage === d);
       checkOpenUrls({ stage: d, cases: casesOf(other, oi, op), files: theirs, login }).forEach(fail);
       for (const f of theirs) files.splice(files.indexOf(f), 1);
     }
@@ -1135,10 +1144,11 @@ const COMMANDS = {
     // 送信が止まっていることを確かめるため
     if (r.status !== 0 || !/Status: disabled/.test(r.stdout ?? '')) fail('e2e の telemetry の出力が「Status: disabled」を持たない');
   },
-  // tryfiles: cases/<工程>/ に、名前が「試し-」で始まるファイルがない。
+  // tryfiles [<工程>]: cases/<工程>/ に、名前が「試し-」で始まるファイルがない。<工程> を渡すと、ほかの工程の残りにそう書く。
   tryfiles() {
+    const [stage] = args;
     const dirs = fs.existsSync('cases') ? fs.readdirSync('cases').map((d) => `cases/${d}`).filter((d) => fs.statSync(d).isDirectory()) : [];
-    for (const d of dirs) for (const f of fs.readdirSync(d).filter((n) => n.startsWith('試し-'))) fail(`${d}/${f}: 試しのファイルが残っている`);
+    for (const d of dirs) for (const f of fs.readdirSync(d).filter((n) => n.startsWith('試し-'))) fail(`${d}/${f}: 試しのファイルが残っている${stage && d !== `cases/${stage}` ? '(ほかの工程の残り。その工程の準備で移すか、e2e のフォルダの外に移す)' : ''}`);
   },
   // crud <report.json>: 群「[準備] テスト用の DB の操作」が、題名の決まった 5 つのテストを持ち、群のテストがすべて合格している。
   crud() {
@@ -1261,7 +1271,7 @@ const FIX = {
   schema: '上の行が挙げた JSON の欄を、リファレンス「テストデータの計画と突き合わせの形」の決まった形に合わせて直す',
   table: '上の行が挙げた表のファイルの行と列を、リファレンス「テストデータの計画と突き合わせの形」の雛形に合わせて直す',
   report: 'e2e の実行の結果(report.json)の落ちたテストを、落ちた理由から直し、同じコマンドで実行し直す',
-  prep: '上の行が挙げた ID の群を、cases/<工程>/準備の確かめ.e2e.ts に追加するか直し、npm run prep:check を実行し直す',
+  prep: '上の行が挙げた ID の群を、cases/<工程>/準備の確かめ.e2e.ts に追加するか直し、npm run prep:check -- lib/ cases/<工程>/ を実行し直す',
   link: '上の行が挙げた ID の行の列「つながり」と、表「テストケースの修正の提案」の行を、リファレンス「テストデータの計画と突き合わせの形」に合わせて直す',
   undecided: '上の行が挙げた ID の種類と提案の行を直し、試しのファイルがあれば消す',
   accounts: '上の行が挙げた e2e.config.ts、lib/users.mjs、secrets/ のファイルを、リファレンス「準備のファイルの書き方」の章「lib/users.mjs の雛形」に合わせて直す',
@@ -1274,9 +1284,9 @@ const FIX = {
   passwords: '上の行が挙げた場所の題名か準備情報の値を変えるか、使う人にパスワードを変えてもらう',
   pins: 'package.json と package-lock.json と .npmrc の版を、^ と ~ のない同じ版にそろえて入れ直す',
   telemetry: 'lib/run-e2e.mjs と .config/e2e/telemetry.json を、利用データの送信を止める形に直す',
-  tryfiles: 'cases/<工程>/ の「試し-」で始まるファイルを work/.e2e/try-files/ に移す',
+  tryfiles: 'cases/<工程>/ の「試し-」で始まるファイルを work/.e2e/try-files/ に 試し-<工程>-<ID>.e2e.ts の名前で移し、import のパスの頭を ../../../lib/ にする',
   crud: '群「[準備] テスト用の DB の操作」の落ちたテストを、lib/data.ts とサービスから直して実行し直す',
-  paths: '上の行が挙げたパスを、アプリの設定で公開パスの頭を確かめて、info/準備情報.json の 画面.facts の行「公開パスの頭」と、画面.screens の url か ログイン.urls の 2 つの URL を、頭を含めた実際に開ける形に直し、npm run prep:check を実行し直す',
+  paths: '上の行が挙げたパスを、アプリの設定で公開パスの頭を確かめて、info/準備情報.json の 画面.facts の行「公開パスの頭」と、画面.screens の url か ログイン.urls の 2 つの URL を、頭を含めた実際に開ける形に直し、npm run prep:check -- lib/ cases/<工程>/ を実行し直す',
   teardown: 'lib/users.mjs の addUser と removeUsers の引数と、lib/services/ の呼び出しの順を、リファレンス「準備のファイルの書き方」に合わせて直す',
   info: '上の行が挙げた info/準備情報.json の欄を、リファレンス「準備情報の雛形」の形に合わせて直す',
   parts: '上の行が挙げたファイルの頭の行と、info/準備情報.json の欄「プロジェクトが持つ部品」を合わせて直す',

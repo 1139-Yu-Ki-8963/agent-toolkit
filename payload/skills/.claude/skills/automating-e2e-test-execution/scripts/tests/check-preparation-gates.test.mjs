@@ -119,7 +119,7 @@ function makeOk(dir) {
   w(dir, 'cases/結合/結合-TC-001.e2e.ts', "await app.open('/orders');\n");
   w(dir, 'lib/fixtures.ts', "import { order } from './services/order.ts';\nexport const oneOrder = order;\n");
   w(dir, 'lib/services/order.ts', `export const order = { id: 1 };\nexport const LIST_TABLES_QUERY = \`${QUERY}\`;\n`);
-  w(dir, 'work/.e2e/try-files/試し-TC-002.e2e.ts', 'await page.goto(`/orders/${order.id}`);\nawait app.clearState();\nawait app.open("/login");\n');
+  w(dir, 'work/.e2e/try-files/試し-結合-TC-002.e2e.ts', 'await page.goto(`/orders/${order.id}`);\nawait app.clearState();\nawait app.open("/login");\n');
 }
 
 try {
@@ -136,7 +136,7 @@ try {
     ['run', 'e2e', '--', 'telemetry'],
     ['run', 'e2e', '--', 'doctor', '--json'],
     ['run', 'e2e', '--', 'run', 'lib/auth.setup.e2e.ts', '--output', 'work/results/setup'],
-    ['run', 'prep:check'],
+    ['run', 'prep:check', '--', 'lib/', 'cases/結合/'],
   ];
   check('npm の引数の並び', JSON.stringify(calls()) === JSON.stringify(want), JSON.stringify(calls()));
   check('「A か B」の呼び名を、呼び名と役割だけで出し、当たる利用者のいない呼び名の行を出さない', r0.stdout.includes('呼び名の役割: 店員か店長: 店員、店長') && !r0.stdout.includes('当たる利用者のいない呼び名の行') && !r0.stdout.includes(SECRET), r0.stdout.trim());
@@ -157,6 +157,17 @@ try {
   check('ほかの工程と文が同じで ID が違う行があれば、アカウントは 1', code(s3, 'アカウント') === '1' && s3.includes('「返品が 1 件ある」は、テストケースの JSON の前提条件にない'), s3.trim());
   const s4 = twoStages('two-missing', (rows) => rows.splice(0, 1));
   check('いまの工程の行が抜けていれば、アカウントは 1', code(s4, 'アカウント') === '1' && s4.includes('「注文が 1 件ある」の行がない'), s4.trim());
+
+  // ほかの工程(単体)の、同じ ID で違う URL を持つ試しのファイル(旧い名前と新しい名前)は、結合の「URL で開く」で読まない。
+  const other = path.join(tmp, 'other-try');
+  makeOk(other);
+  w(other, 'work/.e2e/try-files/試し-TC-001.e2e.ts', "test('試し 単体-TC-001 返品を開く', async ({ app }) => {\n  await app.open('/returns');\n});\n");
+  w(other, 'work/.e2e/try-files/試し-単体-TC-002.e2e.ts', "await app.open('/returns');\n");
+  const otherRun = run(other, {}, '結合');
+  check('ほかの工程の試しのファイルがあっても、URL で開くは 0', code(otherRun.stdout, 'URL で開く') === '0', otherRun.stdout.trim());
+  w(other, 'work/.e2e/try-files/試し-TC-009.e2e.ts', 'export {};\n');
+  const unknownRun = run(other, {}, '結合');
+  check('工程の決まらない試しのファイルは、URL で開くが 1 で、案内を出し、ファイルを残す', code(unknownRun.stdout, 'URL で開く') === '1' && unknownRun.stdout.includes('試し-TC-009.e2e.ts: 試しのファイルの工程が決まらない') && fs.existsSync(path.join(other, 'work/.e2e/try-files/試し-TC-009.e2e.ts')), unknownRun.stdout.trim());
 
   // 正常(例 1 の続き): 「だれ:」の括弧の中の「、」は呼び名を分けない(setting-up-e2e-test-data の whoNames の写しで分ける)。
   const paren = path.join(tmp, 'paren');
@@ -352,7 +363,7 @@ try {
   replace(unused, '元/テストケース-結合.md', 'だれ: 店員か店長。画面: 注文の一覧', 'だれ: 管理者。画面: 注文の一覧');
   info(unused, (c) => { c.データ.requiredData[0].status = 'まだ'; });
   const ru = run(unused, { FAKE_PREP_IDS: 'TC-002' }, '結合');
-  check('当たる利用者のいない呼び名の行と、その ID の群と状態を求めず、準備の検査がすべて 0 で、dbFile が「なし」なので、当たる利用者のいない呼び名の行があっても終了コード 3', ru.status === 3 && ru.stderr === '' && code(ru.stdout, 'アカウント') === '0' && code(ru.stdout, '計画と prep') === '0', ru.stdout.trim());
+  check('当たる利用者のいない呼び名の行と、その ID の群と状態を求めず、準備の検査がすべて 0 で、dbFile が「なし」なので、当たる利用者のいない呼び名の行があっても終了コード 3', ru.status === 3 && ru.stderr === '' && code(ru.stdout, 'アカウント') === '0' && code(ru.stdout, '計画と prep') === '0', unknownRun.stdout.trim());
   check('当たる利用者のいない呼び名の行を、ID と呼び名で出す', ru.stdout.includes('当たる利用者のいない呼び名の行: TC-001: 管理者') && !/当たる利用者のいない呼び名の行: TC-002/.test(ru.stdout), ru.stdout.trim());
   // 指摘あり(例 9 の続き): 同じ準備で、users.env に管理者の利用者を置くと、群と状態とログインのテストを求める。
   w(unused, 'secrets/users.env', ADMIN);
@@ -398,10 +409,10 @@ try {
   const r14 = run(scr, {}, '結合');
   check('画面の仮-番号の行が提案を持ち、URL を開かないなら、突き合わせと URL で開くは 0', code(r14.stdout, '突き合わせ') === '0' && code(r14.stdout, 'URL で開く') === '0', r14.stdout.trim());
   // 指摘あり(例 6 の続き): 画面の仮-番号の TC-001 が、試しのテストのファイルを持つ。
-  w(scr, 'work/.e2e/try-files/試し-TC-001.e2e.ts', "await screen.getByRole('link', '注文').tap();\n");
+  w(scr, 'work/.e2e/try-files/試し-結合-TC-001.e2e.ts', "await screen.getByRole('link', '注文').tap();\n");
   const r14b = run(scr, {}, '結合');
-  check('突き合わせは 1 で、画面の URL を決めていない行の試しのテストのファイルを出す', code(r14b.stdout, '突き合わせ') === '1' && /TC-001: 前提条件の「画面:」の URL をテストケースが決めていない行に、試しのテストのファイル work\/\.e2e\/try-files\/試し-TC-001\.e2e\.ts がある/.test(r14b.stdout) && !/TC-002: 前提条件の「画面:」の URL を/.test(r14b.stdout), r14b.stdout.trim());
-  fs.rmSync(path.join(scr, 'work/.e2e/try-files/試し-TC-001.e2e.ts'));
+  check('突き合わせは 1 で、画面の URL を決めていない行の試しのテストのファイルを出す', code(r14b.stdout, '突き合わせ') === '1' && /TC-001: 前提条件の「画面:」の URL をテストケースが決めていない行に、試しのテストのファイル work\/\.e2e\/try-files\/試し-結合-TC-001\.e2e\.ts がある/.test(r14b.stdout) && !/TC-002: 前提条件の「画面:」の URL を/.test(r14b.stdout), r14b.stdout.trim());
+  fs.rmSync(path.join(scr, 'work/.e2e/try-files/試し-結合-TC-001.e2e.ts'));
 
   // 指摘あり(例 7: 注文の一覧): 括弧のない画面の行が、画面の URL の提案を持たない(準備の検査 6)。
   const bare = path.join(tmp, 'bare');

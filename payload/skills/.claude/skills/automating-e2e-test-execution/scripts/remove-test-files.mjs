@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// 目的: 「上書きと削除の一覧」の削除の件(試しのファイルの置き場 work/.e2e/try-files/ と、cases/<工程>/<工程>-<ID>.e2e.ts のテストのファイル)を消す(step 3-8)
-// 引数: <工程> "<消すパス>"...(<e2e のフォルダ> をカレントのフォルダにして実行する。消すパスは e2e のフォルダからのパスで、work/.e2e/try-files か cases/<工程>/<工程>-<ID>.e2e.ts の形だけを受ける)
+// 目的: 「上書きと削除の一覧」の削除の件(この工程の試しのファイル work/.e2e/try-files/試し-<工程>-<ID>.e2e.ts と、cases/<工程>/<工程>-<ID>.e2e.ts のテストのファイル)を消す(step 3-8)
+// 引数: <工程> "<消すパス>"...(<e2e のフォルダ> をカレントのフォルダにして実行する。消すパスは e2e のフォルダからのパスで、この工程の work/.e2e/try-files/ の試しのファイルか cases/<工程>/<工程>-<ID>.e2e.ts の形だけを受ける)
 // 読むもの: なし
 // 書くもの: 消すパスのファイルとフォルダを消す。標準出力に、消したパスごとの「消した: <パス>」の行。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 はすべて消した(はじめからないパスも消したとする)。1 は消せないパスがある。2 は呼び出しの誤り(消すパスが受ける形でない)
+// 終了コード: 0 はすべて消した(はじめからないパスも消したとする。try-files の .e2e.ts のファイルでない「試し-」のものは、消さずに「案内: 」の行を出す)。1 は消せないパスがある。2 は呼び出しの誤り(消すパスが受ける形でない)
 import fs from 'node:fs';
-import { e2ePath } from './e2e-layout.mjs';
+import { e2ePath, tryFileOwner } from './e2e-layout.mjs';
 
 const stop = (code, reason, next) => { console.error(`理由: ${reason}`); console.error(`ユーザーが次にすること: ${next}`); process.exit(code); };
 const [stage, ...paths] = process.argv.slice(2);
@@ -19,10 +19,27 @@ const CASES = e2ePath('', 'cases/<工程>/', { 工程: stage }).replace(/\/$/, '
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // テストのファイルの名前は <工程>-<ID>.e2e.ts で、ID は区切りの字を持たない。
 const TEST_FILE = new RegExp(`^${escape(CASES)}/${escape(stage)}-[^/\\\\]+\\.e2e\\.ts$`);
-const bad = paths.filter((p) => p.replace(/\/$/, '') !== TRY && !TEST_FILE.test(p));
-if (bad.length > 0) stop(2, `消すパス ${bad.join('、')} が、試しのファイルの置き場 ${TRY} か、テストのファイル ${CASES}/${stage}-<ID>.e2e.ts の形でない。`, '「上書きと削除の一覧」の削除の件のパスだけを渡して、もう一度実行する。');
+// 試しのファイルは、持ち主がこの工程のものだけを受ける。ないファイルは、名前がほかの工程のものでなければ、消したとする。
+const TRY_FILE = new RegExp(`^${escape(TRY)}/試し-[^/\\\\]+\\.e2e\\.ts$`, 'u');
+const ownTry = (p) => {
+  if (!TRY_FILE.test(p)) return false;
+  const exists = fs.existsSync(p);
+  const owner = tryFileOwner(p.slice(TRY.length + 1), exists ? fs.readFileSync(p, 'utf8') : '');
+  return owner ? owner.stage === stage : !exists;
+};
+// try-files の直下の「試し-」で始まるもののうち、.e2e.ts のファイルでないもの(ほかの拡張子のファイルとフォルダ)は、消さずに案内する
+const oddTry = (p) => {
+  const q = p.replace(/\/+$/, '');
+  if (!q.startsWith(`${TRY}/試し-`) || /[/\\]/.test(q.slice(TRY.length + 1))) return false;
+  return !TRY_FILE.test(q) || (fs.existsSync(q) && fs.statSync(q).isDirectory());
+};
+const odd = paths.filter(oddTry);
+const rest = paths.filter((p) => !odd.includes(p));
+const bad = rest.filter((p) => !ownTry(p) && !TEST_FILE.test(p));
+if (bad.length > 0) stop(2, `消すパス ${bad.join('、')} が、この工程の試しのファイル ${TRY}/試し-${stage}-<ID>.e2e.ts か、テストのファイル ${CASES}/${stage}-<ID>.e2e.ts の形でない。`, '「上書きと削除の一覧」の削除の件のパスだけを渡して、もう一度実行する。');
 const failed = [];
-for (const p of paths) {
+for (const p of odd) console.log(`案内: ${p}: 試しのファイルの形(試し-<工程>-<ID>.e2e.ts のファイル)でないので、消さない。要らなければ e2e のフォルダの外に移す`);
+for (const p of rest) {
   try { fs.rmSync(p, { recursive: true, force: true }); console.log(`消した: ${p}`); } catch (e) { failed.push(`${p}(${e.code ?? e.message})`); }
 }
 if (failed.length > 0) stop(1, `${failed.join('、')} を消せない。`, 'そのパスの権限を確かめてから、もう一度実行する。');

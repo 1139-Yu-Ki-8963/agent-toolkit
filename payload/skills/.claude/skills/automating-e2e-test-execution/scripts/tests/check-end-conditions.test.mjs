@@ -92,6 +92,21 @@ try {
   const r1 = run(ok, '結合');
   check('0 行の仕分けは合格', code(r1.stdout, '仕分け') === '0', r1.stdout.trim());
 
+  // ほかの工程の試しのファイルは、残っていても合格する。
+  const otherTry = path.join(tmp, 'other-try');
+  makeOk(otherTry);
+  w(otherTry, 'work/.e2e/try-files/試し-単体-TC-001.e2e.ts', 'export {};\n');
+  const rOther = run(otherTry, '結合');
+  check('ほかの工程の試しのファイルが残っていても、試しのファイルは 0', code(rOther.stdout, '試しのファイル') === '0', rOther.stdout.trim());
+
+  // try-files の、試し- で始まるフォルダは読まずに案内し、.ts でないこの工程の試しのファイルは、移す案内を付けて出す。
+  fs.mkdirSync(path.join(otherTry, 'work/.e2e/try-files/試し-結合-TC-002.e2e.ts'), { recursive: true });
+  const rDir = run(otherTry, '結合');
+  check('試し- で始まるフォルダがあっても落ちず、案内を出して 0', code(rDir.stdout, '試しのファイル') === '0' && rDir.stdout.includes('試し-結合-TC-002.e2e.ts: フォルダは試しのファイルでない'), rDir.stdout.trim() + rDir.stderr);
+  w(otherTry, 'work/.e2e/try-files/試し-結合-TC-001.e2e.js', '');
+  const rJs = run(otherTry, '結合');
+  check('.ts でないこの工程の試しのファイルは、移す案内を付けて 1', code(rJs.stdout, '試しのファイル') === '1' && rJs.stdout.includes('.ts でないので、このスキルは消さない'), rJs.stdout.trim());
+
   // 指摘あり: all-2 が落ち、仕分けが直していない行を持ち、expect がなく、秘密の値があり、試しのファイルの置き場が残る。
   const ng = path.join(tmp, 'ng');
   makeOk(ng);
@@ -100,6 +115,7 @@ try {
   w(ng, 'cases/結合/結合-TC-002.e2e.ts', `const p = '${SECRET}';\n`);
   w(ng, 'cases/結合/結合-TC-009.e2e.ts', "expect(1);\n");
   fs.mkdirSync(path.join(ng, 'work/.e2e/try-files'), { recursive: true });
+  fs.writeFileSync(path.join(ng, 'work/.e2e/try-files/試し-結合-TC-001.e2e.ts'), '');
   const r2 = run(ng, '結合');
   check('不合格があれば 1', r2.status === 1, `終了コード ${r2.status}`);
   check('all-2 の report と rows は 1', code(r2.stdout, 'all-2 の report') === '1' && code(r2.stdout, 'all-2 の rows') === '1', r2.stdout.trim());

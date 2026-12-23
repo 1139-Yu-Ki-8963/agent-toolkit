@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { caseJsonTextFromMd } from './case-fixture.mjs';
 import { writeIdCaseSet, writeMatch } from './case-fixture.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'list-overwrite-files.mjs');
@@ -31,14 +32,15 @@ const twoLines = (r) => assert.match(r.stderr, /^理由: .+\nユーザーが次�
 
 test('戻ったときが false: テストのファイルを上書きか削除に分け、試しのファイルの置き場、仕分け、実行の結果の 5 つのフォルダを出し、削除があるので 3', () => {
   const e2e = make();
-  for (const f of ['cases/結合/結合-TC-01.e2e.ts', 'cases/結合/結合-TC-08.e2e.ts', 'cases/結合/結合-TC-99.e2e.ts', 'cases/結合/仕分け.json', 'cases/結合/準備の確かめ.e2e.ts', 'cases/結合/試し-TC-01.e2e.ts', 'cases/単体/単体-TC-01.e2e.ts', 'work/.e2e/try-files/試し-TC-01.e2e.ts', 'work/results/all-1/report.json', 'work/results/retry/report.json', 'work/results/setup/report.json', 'work/results/prep/report.json']) w(path.join(e2e, f));
+  for (const f of ['cases/結合/結合-TC-01.e2e.ts', 'cases/結合/結合-TC-08.e2e.ts', 'cases/結合/結合-TC-99.e2e.ts', 'cases/結合/仕分け.json', 'cases/結合/準備の確かめ.e2e.ts', 'cases/結合/試し-TC-01.e2e.ts', 'cases/単体/単体-TC-01.e2e.ts', 'work/.e2e/try-files/試し-結合-TC-01.e2e.ts', 'work/.e2e/try-files/試し-単体-TC-01.e2e.ts', 'work/.e2e/try-files/試し-TC-08.e2e.ts', 'work/results/all-1/report.json', 'work/results/retry/report.json', 'work/results/setup/report.json', 'work/results/prep/report.json']) w(path.join(e2e, f));
   const r = run(e2e, '結合', plan(e2e, PLAN));
   assert.equal(r.status, 3, r.stderr);
+  assert.match(r.stderr, /^案内: work\/\.e2e\/try-files\/試し-TC-08\.e2e\.ts: 試しのファイルの工程が決まらない/m);
   assert.deepEqual(r.stdout.trim().split('\n'), [
     '上書き: cases/結合/結合-TC-01.e2e.ts',
     '削除: cases/結合/結合-TC-08.e2e.ts',
     '削除: cases/結合/結合-TC-99.e2e.ts',
-    '削除: work/.e2e/try-files/',
+    '削除: work/.e2e/try-files/試し-結合-TC-01.e2e.ts',
     '作り直し: cases/結合/仕分け.json',
     '上書き: work/results/all-1/',
     '上書き: work/results/retry/',
@@ -95,4 +97,19 @@ test('引数の誤り、読めない JSON、工程の食い違い、欄の形の
   assert.equal(r.status, 2);
   assert.match(r.stderr, /^理由: .*テストケースの場所\.json/m);
   twoLines(r);
+});
+
+test('.ts でない試しのファイルと、試し- で始まるフォルダは、削除の件にせず、標準エラーに案内を出す', () => {
+  const e2e = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'list-odd-'));
+  const put = (rel, s) => { fs.mkdirSync(path.dirname(path.join(e2e, rel)), { recursive: true }); fs.writeFileSync(path.join(e2e, rel), s); };
+  put('元.json', caseJsonTextFromMd('| ID | 前提条件 | つながる前の行 | 準備 | 手順 | 期待結果 |\n|---|---|---|---|---|---|\n| TC-001 | だれ: 店員。画面: 一覧(/a)。 | なし | なし | 1. 開く。 | 1. 出る。 |\n', '結合'));
+  put('cases/結合/テストケースの場所.json', JSON.stringify({ 'テストケースの JSON': path.join(e2e, '元.json') }));
+  put('案.json', JSON.stringify({ 工程: '結合', 戻ったとき: false, 実行しない行: [] }));
+  put('work/.e2e/try-files/試し-結合-TC-001.e2e.js', '');
+  put('work/.e2e/try-files/試し-控え/a.txt', '');
+  const r = run(e2e, '結合', '案.json');
+  fs.rmSync(e2e, { recursive: true, force: true });
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.match(r.stderr, /^案内: work\/\.e2e\/try-files\/試し-控え: 試しのファイルの形/m);
+  assert.match(r.stderr, /^案内: work\/\.e2e\/try-files\/試し-結合-TC-001\.e2e\.js: 試しのファイルの形/m);
 });

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: テストのファイルの案の JSON から、テストのファイルを書く前に上書きか消すか作り直すファイルとフォルダを探し、「上書きと削除の一覧」を出す(step 3-6)。探す範囲は、cases/<工程>/ の直下と、work/results/ の下の all-1/、all-2/、single/、repeat/、retry/ の 5 つのフォルダと、試しのファイルの置き場 work/.e2e/try-files/ だけとする
+// 目的: テストのファイルの案の JSON から(試しのファイルは、持ち主の工程がこの工程のものだけを削除の件にする)、テストのファイルを書く前に上書きか消すか作り直すファイルとフォルダを探し、「上書きと削除の一覧」を出す(step 3-6)。探す範囲は、cases/<工程>/ の直下と、work/results/ の下の all-1/、all-2/、single/、repeat/、retry/ の 5 つのフォルダと、試しのファイルの置き場 work/.e2e/try-files/ だけとする
 // 引数: <工程> "<案の JSON>"(<e2e のフォルダ> をカレントのフォルダにして実行する。案の JSON は、step 3-1 で check-test-file-plan.mjs が合格にした JSON)
 // 読むもの: 案の JSON(欄「戻ったとき」と「実行しない行」)、戻ったときが false のときの cases/<工程>/テストケースの場所.json が指す元のテストケースの JSON(欄「ID」だけ)、探す範囲のファイルとフォルダがあるか、このスクリプトの 1 つ上の assets/e2e-layout.json
 // 書くもの: なし(標準出力に、1 件 1 行で「<削除か上書きか作り直し>: <e2e のフォルダからのパス>」を出す。フォルダのパスは末尾に / を付ける。終了コード 2 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行を出す)
@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { e2ePath } from './e2e-layout.mjs';
+import { e2ePath, tryFileOwner, TRY_UNKNOWN } from './e2e-layout.mjs';
 import { caseIds, placeFile } from './test-cases.mjs';
 
 // 上書きする実行の結果のフォルダは、全行の実行、1 ファイルずつの実行、続けての実行、retries の実行の output だけとし、準備の検査の output(setup、prep)は残す。
@@ -47,7 +47,15 @@ export function main(argv) {
       found.push([ids.includes(id) && !skips.includes(id) ? '上書き' : '削除', rel]);
     }
     const tryDir = e2ePath('', 'work/.e2e/try-files/**');
-    if (fs.existsSync(tryDir)) found.push(['削除', tryDir]);
+    // この工程の試しのファイルだけを 1 件ずつ消す。工程が決まらないファイルは消さず、標準エラーに案内を出す。
+    for (const name of fs.existsSync(tryDir) ? fs.readdirSync(tryDir).sort() : []) {
+      const file = path.join(tryDir, name);
+      if (!name.startsWith('試し-')) continue;
+      if (!/\.e2e\.ts$/u.test(name) || !fs.statSync(file).isFile()) { console.error(`案内: ${file}: 試しのファイルの形(試し-<工程>-<ID>.e2e.ts のファイル)でないので、消さない。要らなければ e2e のフォルダの外に移す`); continue; }
+      const owner = tryFileOwner(name, fs.readFileSync(file, 'utf8'));
+      if (!owner) console.error(`案内: ${file}: ${TRY_UNKNOWN}`);
+      else if (owner.stage === stage) found.push(['削除', file]);
+    }
     const triage = e2ePath('', 'cases/<工程>/仕分け.json', { 工程: stage });
     if (fs.existsSync(triage)) found.push(['作り直し', triage]);
     const results = e2ePath('', 'work/results/**');

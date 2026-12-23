@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { layout, placeTable, e2ePath, withPublicPrefix } from '../e2e-layout.mjs';
+import { layout, placeTable, e2ePath, withPublicPrefix, tryFileOwner } from '../e2e-layout.mjs';
 
 const skillDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const skillName = path.basename(skillDir);
@@ -115,4 +115,13 @@ test('withPublicPrefix は、形が崩れた頭(/shop/、shop、空白を持つ�
   }
   assert.equal(withPublicPrefix('/shop/orders', '/shop/'), '/shop/orders');
   assert.equal(withPublicPrefix('/orders', undefined), '/orders');
+});
+
+test('tryFileOwner は、新しい名前は名前から、旧い名前は中のテスト名から工程を決め、決まらないときは null を返す', () => {
+  assert.deepEqual(tryFileOwner('試し-単体-TC-001.e2e.ts', "test('試し 結合-TC-001 一覧')"), { stage: '単体', id: 'TC-001' });
+  assert.deepEqual(tryFileOwner('試し-TC-001.e2e.ts', "test('試し 結合-TC-001 注文を取り消す(店員)');\ntest('試し 結合-TC-001 注文を取り消す(店長)')"), { stage: '結合', id: 'TC-001' });
+  assert.equal(tryFileOwner('試し-TC-001.e2e.ts', "// 試し-TC-001: 一覧\ntest('一覧を開く')"), null);
+  assert.equal(tryFileOwner('試し-TC-001.e2e.ts', "test('試し 結合-TC-0012 一覧')"), null);
+  assert.equal(tryFileOwner('試し-TC-001.e2e.ts', "test('試し 単体-TC-001 一覧'); test('試し 結合-TC-001 一覧')"), null);
+  assert.equal(tryFileOwner('結合-TC-001.e2e.ts', "test('試し 結合-TC-001 一覧')"), null);
 });

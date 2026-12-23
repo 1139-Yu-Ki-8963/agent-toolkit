@@ -315,7 +315,7 @@ try {
   w('info/準備情報-壊れ.json', '{ "meta": ');
   check('verified は JSON でない準備情報を 2 にする', run('verified', 'info/準備情報-壊れ.json', '結合', SETUP, PREP).status === 2);
   // ── urls: lib/、cases/、work/.e2e/try-files/ のコード。URL を開いてよいのは lib/auth.setup.e2e.ts の、準備情報の ログイン.urls の 2 つの URL だけ。──
-  const NOTE = 'lib/auth.setup.e2e.ts のほかのファイルは URL を開かない';
+  const NOTE = 'テストケースの ID を持たない部品は URL を開かない';
   // 雛形のとおりに作った e2e のフォルダ(DB のサービスと、secrets の利用者でログインする setup)は合格の形。
   const PREP_DATA = "import { randomBytes } from 'node:crypto';\nexport type Conn = { url: string };\nexport type Order = { id: string };\nexport function newTestId(slug: string): string {\n  return slug + randomBytes(3).toString('hex');\n}\nexport async function createOrder(conn: Conn, id: string): Promise<Order> { return { id }; }\n";
   const SERVICE = "import { defineService } from 'e2e';\nimport { createOrder, type Conn } from '../data.ts';\nimport { addUser, removeUsers } from '../users.mjs';\nexport const db = defineService({\n  async *start() {\n    const conn: Conn = { url: 'http://127.0.0.1:54329' };\n    await addUser();\n    yield { url: conn.url, createOrder: (id: string) => createOrder(conn, id) };\n    await removeUsers();\n  },\n});\n";
@@ -329,6 +329,24 @@ try {
   check('urls は準備情報のログインの画面(/signin)を auth.setup に許し、auth.setup が開く途中の画面を出す', a2.status === 1 && a2.stdout.includes('lib/auth.setup.e2e.ts:2: /loans(auth.setup が開いてよい URL: /signin、/books)') && !a2.stdout.includes('auth.setup.e2e.ts:1:') && !a2.stdout.includes('auth.setup.e2e.ts:3:'), a2.stdout);
   const a3 = urls((d) => { d.categories.ログイン.urls = {}; }, {});
   check('urls は準備情報のログイン.urls の URL の欄の抜けを出す', a3.status === 1 && a3.stdout.includes('準備情報.json に、ログイン.urls.loginUrl の値がない') && a3.stdout.includes('準備情報.json に、ログイン.urls.homeUrl の値がない'), a3.stdout);
+  // 準備した工程の置き場と、その工程の試しのファイルは、その工程のテストケースの URL を開いてよい。単体と結合が同じ ID で違う URL を持つ形。
+  {
+    const put = (p, s) => { fs.mkdirSync(path.dirname(path.join(tmp, p)), { recursive: true }); fs.writeFileSync(path.join(tmp, p), s); };
+    for (const [stage, url] of [['単体', '/orders'], ['結合', '/users']]) {
+      put(`元/テストケース-${stage}の画面.json`, JSON.stringify({ 工程: stage, テストケース: [{ ID: 'TC-001', 前提条件: { 実施する利用者: { 役割: '店員' }, 開始する画面: { 名前: '一覧', URL: url }, 事前のデータ: { 内容: 'なし' } }, 手順: [{ 手順: '開く。', 期待結果: '' }] }] }));
+      put(`cases/${stage}/テストケースの場所.json`, JSON.stringify({ 'テストケースの JSON': path.join(tmp, `元/テストケース-${stage}の画面.json`) }));
+    }
+    const open = (u) => `await app.open('${u}');\n`;
+    const ok = urls(null, { 'cases/単体/単体-TC-001.e2e.ts': open('/orders'), 'cases/結合/準備の確かめ.e2e.ts': `describe('[準備] 結合-TC-001', () => { ${open('/users')} });\n`, 'work/.e2e/try-files/試し-TC-001.e2e.ts': `test('試し 単体-TC-001 一覧', async ({ app }) => { ${open('/orders')} });\n`, 'work/.e2e/try-files/試し-結合-TC-001.e2e.ts': open('/users') });
+    check('urls - は準備した工程の置き場と試しのファイルを、その工程のテストケースで確かめて合格にする', ok.status === 0, ok.stdout);
+    const ng = urls(null, { 'cases/単体/単体-TC-001.e2e.ts': open('/users'), 'work/.e2e/try-files/試し-単体-TC-001.e2e.ts': open('/users'), 'lib/nav.ts': open('/orders'), 'cases/総合/総合-TC-001.e2e.ts': open('/orders'), 'work/.e2e/try-files/試し-TC-009.e2e.ts': 'export {};\n' });
+    check('urls - は違う URL と、lib/ と、場所のファイルのない置き場と、工程の決まらない試しのファイルを出す', ng.status === 1 && ['cases/単体/単体-TC-001.e2e.ts:1:', 'try-files/試し-単体-TC-001.e2e.ts:1:', 'lib/nav.ts:1:', 'cases/総合/総合-TC-001.e2e.ts:1:', '試し-TC-009.e2e.ts: 試しのファイルの工程が決まらない'].every((x) => ng.stdout.includes(x)), ng.stdout);
+    put('cases/総合/テストケースの場所.json', JSON.stringify({ 'テストケースの JSON': path.join(tmp, '元/ない.json') }));
+    const lost = urls(null, { 'cases/総合/総合-TC-001.e2e.ts': open('/orders') });
+    check('urls - は、テストケースの JSON を読めない理由を出す', lost.status === 1 && lost.stdout.includes('cases/総合/テストケースの場所.json: テストケースの JSON を読めない('), lost.stdout);
+    for (const p of ['cases/単体', 'cases/結合', 'cases/総合']) fs.rmSync(path.join(tmp, p), { recursive: true, force: true });
+    fs.rmSync(path.join(tmp, 'work/.e2e/try-files'), { recursive: true, force: true });
+  }
   check('urls は 1 つ目の引数が - でないと 2', run('urls', 'x.md', 'info/準備情報-URL.json').status === 2);
   // auth.setup のほかのファイルは、どの URL も開かない(lib/ の共有の部品、cases/、試しのファイル)。
   const u = urls(null, {
@@ -770,7 +788,7 @@ try {
   w('lib/auth.setup.e2e.ts', "import { test } from 'e2e';\ntest('clerk でログインする', async ({ app }) => {\n  await app.goto('/admin');\n});\n");
   const uu = run('urls', '-', 'info/準備情報-最小.json');
   // 出力の行を、一部の字「lib/準備の確かめ.e2e.ts:4」で見分けるため
-  check('urls - は、テストのファイルが開く URL と、auth.setup が開く準備情報にない URL を出す', uu.status === 1 && /lib\/準備の確かめ\.e2e\.ts:4: \/orders\(lib\/auth\.setup\.e2e\.ts のほかのファイルは URL を開かない\)/.test(uu.stdout) && /lib\/auth\.setup\.e2e\.ts:3: \/admin\(auth\.setup が開いてよい URL: \/login、\/orders\)/.test(uu.stdout), uu.stdout);
+  check('urls - は、テストのファイルが開く URL と、auth.setup が開く準備情報にない URL を出す', uu.status === 1 && /lib\/準備の確かめ\.e2e\.ts:4: \/orders\(テストケースの ID を持たない部品は URL を開かない\)/.test(uu.stdout) && /lib\/auth\.setup\.e2e\.ts:3: \/admin\(auth\.setup が開いてよい URL: \/login、\/orders\)/.test(uu.stdout), uu.stdout);
   rmCode();
 
   // crud
@@ -791,6 +809,7 @@ try {
   check('paths は、ログインの 2 つのパスごとの合格したテストがあると合格にする', run('paths', 'work/results/prep/report-paths.json', pInfo).status === 0, run('paths', 'work/results/prep/report-paths.json', pInfo).stdout);
   w('work/results/prep/report-paths-違う.json', report([[[PG, '/app/rooms を開ける'], 'failed'], [['[準備] テスト用の DB の操作', '/app/login を開ける'], 'passed']]));
   const pa = run('paths', 'work/results/prep/report-paths-違う.json', pInfo);
+  check('paths の直し方は、lib/ に絞った prep:check を案内する', pa.stdout.includes('npm run prep:check -- lib/ を実行し直す'), pa.stdout);
   check('paths は、落ちたかテストのないパスを、直し方を添えて出す(別の群の同じ題名は数えない)', pa.status === 1 && /\/app\/rooms: テスト「\/app\/rooms を開ける」が failed/.test(pa.stdout) && /\/app\/login: 群「\[準備\] 画面のパス」に、テスト「\/app\/login を開ける」がない/.test(pa.stdout) && /直し方: .*公開パスの頭/.test(pa.stdout), pa.stdout);
   // 画面の一覧(画面.screens)の url も、:名前 を持たないものは、ログインの 2 つのパスと同じに、合格したテストを求める
   const sInfo = wi('info/準備情報-パス-画面.json', (d) => { d.categories.画面.facts[0].value = '/app'; d.categories.ログイン.urls = { loginUrl: v('/app/login'), homeUrl: v('/app/rooms') }; d.categories.画面.screens = [scr('部屋の詳細', '/app/rooms/:id'), scr('備品の一覧', '/app/items')]; });

@@ -123,7 +123,7 @@ try {
   check('--prep で準備の検査 4 と 5 が合格なら終了コード 0', r.status === 0 && j && j.prep && j.prep.passed === true, `${r.status} ${r.stdout}`);
   check('--prep は setup、prep:check、実行し直しの順の引数で呼ぶ', JSON.stringify(r.calls) === JSON.stringify([
     ['run', 'e2e', '--', 'run', 'lib/auth.setup.e2e.ts', '--output', 'work/results/setup'],
-    ['run', 'prep:check'],
+    ['run', 'prep:check', '--', 'lib/', 'cases/結合/'],
     ['run', 'test:e2e', '--', '--last-failed', '--output', 'work/results/all-2'],
   ]), JSON.stringify(r.calls));
   check('--prep のログを書く', ['rerun-setup.txt', 'rerun-prep.txt'].every((n) => fs.existsSync(path.join(dir, 'work/logs', n))), fs.readdirSync(path.join(dir, 'work/logs')).join(','));
@@ -139,7 +139,7 @@ try {
   j = last(r);
   check('--outputs なしの --prep は、setup と prep:check だけを呼び、実行し直しをしない', r.status === 0 && j && j.prep && j.prep.passed === true && j.outputs.length === 0 && JSON.stringify(r.calls) === JSON.stringify([
     ['run', 'e2e', '--', 'run', 'lib/auth.setup.e2e.ts', '--output', 'work/results/setup'],
-    ['run', 'prep:check'],
+    ['run', 'prep:check', '--', 'lib/', 'cases/結合/'],
   ]), `${r.status} ${JSON.stringify(r.calls)} ${r.stdout}`);
 
   r = run(setup(), ['結合']);

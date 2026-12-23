@@ -164,7 +164,7 @@ if (prep) {
   for (const id of mdIds) { const n = planIds.filter((x) => x === id).length; if (n !== 1) violations.push(`${planPath}: ${id} の行が ${n} 行ある(1 行のはず)`); }
   for (const id of new Set(planIds)) if (!mdIds.includes(id)) violations.push(`${planPath}: ${id} はテストケースの JSON にない行`);
   for (const r of planT.rows) for (const n of ['作るデータ', '消し方', '読むデータ', 'fixture']) if (c[n] >= 0 && !(r[c[n]] ?? '')) violations.push(`${planPath}: ${r[c.ID] ?? r[0]} の列「${n}」が空`);
-  const prepRep = run('prep', PREP_REPORT, ['run', 'prep:check']);
+  const prepRep = run('prep', PREP_REPORT, ['run', 'prep:check', '--', 'lib/', `cases/${stage}/`]);
   violations.push(...report(PREP_REPORT, prepRep));
   for (const r of c.ID < 0 || c['作るデータ'] < 0 ? [] : planT.rows) {
     // データを作らない行には準備の群がないので、作るデータが「なし」の行を飛ばす。

@@ -36,7 +36,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
 import { maskText } from './read-masked.mjs';
-import { e2ePath, withPublicPrefix } from './e2e-layout.mjs';
+import { e2ePath, withPublicPrefix, tryFileOwner, TRY_UNKNOWN } from './e2e-layout.mjs';
 import { caseJsonPath, loadCaseFile, caseTable, startOf as startOfRow, placeFile } from './test-cases.mjs';
 
 const [stage] = process.argv.slice(2);
@@ -396,7 +396,7 @@ function startUrls(cases, head = 'なし') {
 // 引数: stage は工程の語。cases はテストケースの JSON の行の { id, pre, steps, prep }(列「前提条件」「手順」「準備」の字)。
 // files は { path, text } の配列(path は e2e のフォルダからの / で区切ったパス。lib/auth.setup.e2e.ts も入れる)。
 // login は loginUrlsFrom の値({ login, home })。roots は読むフォルダ(既定は URL_ROOTS)。
-// ID の目印は、cases/<工程>/ の直下の <工程>-<ID>.e2e.* と 試し-<ID>.e2e.* と、work/.e2e/try-files/ の直下の 試し-<ID>.e2e.* のファイルの名前と、
+// ID の目印は、cases/<工程>/ の直下の <工程>-<ID>.e2e.* と 試し-<ID>.e2e.* と、work/.e2e/try-files/ の直下の持ち主の工程(tryFileOwner が決める)が stage の試しのファイルと、
 // cases/<工程>/準備の確かめ.e2e.* の中の describe('[準備] <工程>-<ID>' の呼び出しの括弧の中だけとする。
 // ID のある呼び出しは、その ID の「画面:」の URL 1 つと、clearState( か credentials.user( の呼び出しのあとのログインの画面だけを開いてよい。
 // lib/auth.setup.e2e.ts は、準備情報のログインの画面と、ログインのあとの最初の画面だけを開いてよい。ほかの呼び出しは、すべて違反。違反は、ファイルの 1 行に 1 つだけ出す。
@@ -416,7 +416,10 @@ function checkOpenUrls({ stage, cases, files, login, roots = URL_ROOTS }) {
   const caseDir = e2ePath('.', 'cases/<工程>/', { 工程: stage }).replace(/\/$/, '');
   const tryDir = e2ePath('.', 'work/.e2e/try-files/**').replace(/\/$/, '');
   // テストのファイルの ID を、置き場と名前の両方で決めるため(ほかの置き場の同じ名前のファイルは、共有の部品とする)
-  const byName = new RegExp(`^(?:${esc(caseDir)}/(?:${esc(stage)}|試し)|${esc(tryDir)}/試し)-(${alt})\\.e2e\\.[a-z]+$`, 'u');
+  const byName = new RegExp(`^${esc(caseDir)}/(?:${esc(stage)}|試し)-(${alt})\\.e2e\\.[a-z]+$`, 'u');
+  // try-files のファイルの ID は、持ち主の工程がこの工程のときだけ使うため
+  const tryName = (f) => (path.posix.dirname(f.path) === tryDir && /^試し-.+\.e2e\.[a-z]+$/u.test(path.posix.basename(f.path)) ? path.posix.basename(f.path) : null);
+  const tryId = (f) => { const o = tryName(f) ? tryFileOwner(tryName(f), f.text) : null; return o && o.stage === stage && ids.includes(o.id) ? o.id : undefined; };
   // ファイルの名前に ID を持たないファイルのうち、群ごとに ID を決めてよいファイルを限るため
   const prepFile = new RegExp(`^${esc(caseDir)}/準備の確かめ\\.e2e\\.[a-z]+$`, 'u');
   // 準備の確かめの群の ID を、群を作る呼び出しだけから決めるため(注記と文字列の中の字を目印にしない)
@@ -427,7 +430,8 @@ function checkOpenUrls({ stage, cases, files, login, roots = URL_ROOTS }) {
     const s = blankCode(f.text);
     const bare = blankCode(f.text, true);
     const auth = f.path === e2ePath('.', 'lib/auth.setup.e2e.ts');
-    const own = ids.length > 0 ? f.path.match(byName)?.[1] : undefined;
+    if (tryName(f) && !tryFileOwner(tryName(f), f.text)) out.push(`${f.path}: ${TRY_UNKNOWN}`);
+    const own = ids.length > 0 ? f.path.match(byName)?.[1] ?? tryId(f) : undefined;
     // 群を閉じたあとの最上段の呼び出しを、直前の群の ID のものとしないため
     const groups = !own && ids.length > 0 && prepFile.test(f.path) ? [...s.matchAll(mark)].map((m) => { const [a, b] = argsSpan(bare, s.indexOf('(', m.index)); return { a, b, id: m[2] }; }) : [];
     const said = new Set();

@@ -41,6 +41,19 @@ export function withPublicPrefix(url, prefix) {
   return prefix + url;
 }
 
+// 試しのテストのファイルの持ち主の工程と ID を返す。名前が 試し-<工程>-<ID>.e2e.* のファイルは名前から、旧い名前 試し-<ID>.e2e.* のファイルは中のテスト名「試し <工程>-<ID>」から決める。
+// どちらでも決まらないとき(テスト名がないか、工程が 2 つ以上あるとき)と、名前が試しのファイルの形でないときは null。
+export function tryFileOwner(name, text = '') {
+  const rest = String(name).match(/^試し-(.+)\.e2e\.[a-z]+$/u)?.[1];
+  if (!rest) return null;
+  const named = rest.match(/^(単体|結合|総合)-(.+)$/u);
+  if (named) return { stage: named[1], id: named[2] };
+  const found = new Set([...String(text).matchAll(/['"`]試し (単体|結合|総合)-([^\s'"`()]+)/gu)].filter((m) => m[2] === rest).map((m) => m[1]));
+  return found.size === 1 ? { stage: [...found][0], id: rest } : null;
+}
+// 工程が決まらない試しのファイルの違反と案内の文。スキルは、このファイルを消さない。
+export const TRY_UNKNOWN = '試しのファイルの工程が決まらない(名前を 試し-<工程>-<ID>.e2e.ts に変えるか、e2e のフォルダの外に移す。同じ名前のファイルがあるときは、e2e のフォルダの外に移す)';
+
 export function verbsOf(place, skill) {
   return VERBS.filter(([key]) => place[key].includes(skill)).map(([, word]) => word);
 }
