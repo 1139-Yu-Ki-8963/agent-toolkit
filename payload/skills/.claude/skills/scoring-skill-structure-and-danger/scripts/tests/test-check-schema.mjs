@@ -37,6 +37,7 @@ r = run([skill("hint-ng", { "SKILL.md": "---\nname: hint-ng\ndescription: 見本
 t("argument-hint の役目のタグ(<system> など)は、XML のタグとする", items(r).includes("XML のタグ"));
 const out = join(D, "o.json");
 r = run([good, "--out", out]);
+t("調べを始めた日時と、スキルの中身のハッシュ値を JSON に書く", /^\d{4}-\d\d-\d\d-\d{4}$/.test(JSON.parse(readFileSync(out, "utf8")).started) && /^[0-9a-f]{12}$/.test(JSON.parse(readFileSync(out, "utf8")).content_hash));
 t("--out のときは、ファイルに JSON を書く", r.code === 0 && existsSync(out) && JSON.parse(readFileSync(out, "utf8")).script === "check-schema");
 const locked = skill("locked", { "SKILL.md": "---\nname: locked\n---\n" }); chmodSync(join(locked, "SKILL.md"), 0o000);
 t("SKILL.md を読めないときは、指摘ありの 1 でなく、終了コード 2", run([locked]).code === 2);

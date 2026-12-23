@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join, resolve, basename } from "node:path";
+import { contentHash } from "./content-hash.mjs";
 const A = process.argv.slice(2), oi = A.indexOf("--out"), OUT = oi >= 0 ? A[oi + 1] : "", DIR = A.find((a, i) => oi < 0 || (i !== oi && i !== oi + 1));
 if (!DIR || (oi >= 0 && !OUT) || A.length !== (oi >= 0 ? 3 : 1) || !existsSync(join(DIR, "SKILL.md"))) { console.error("使い方: node check-schema.mjs <調べるスキルのフォルダ> [--out <指摘の JSON のパス>]"); process.exit(2); } process.on("uncaughtException", e => { console.error(`調べられない: ${e.message}`); process.exit(2); });
 const F = [], SEV = { CRITICAL: "重大", HIGH: "重大", MEDIUM: "注意", LOW: "注意", INFO: "参考" }, M = "SKILL.md";
@@ -42,5 +43,7 @@ if (xo.length) add("XML のタグ", "HIGH", 15, LN[xo[0]], `name と description
 const fb = ["alwaysApply", "globs"].filter(k => k in V);
 if (fb.length) add("alwaysApply と globs", "HIGH", 15, LN[fb[0]], `フロントマターが、スキルでは使わないキー(${fb.join("、")})を持つ。`, `キー(${fb.join("、")})の行を消す。`);
 if ("metadata.version" in V && !/^(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})$/.test(V["metadata.version"])) add("metadata.version の形", "HIGH", 15, LN["metadata.version"], `metadata.version「${V["metadata.version"]}」が「1.2.3」の形でない。`, "metadata.version を、点で区切った 3 つの整数にする。");
-try { const R = JSON.stringify({ script: "check-schema", target: resolve(DIR), status: "済み", findings: F }, null, 2) + "\n"; if (OUT) writeFileSync(OUT, R); else process.stdout.write(R); } catch (e) { console.error(`指摘の JSON を書けない: ${e.message}`); process.exit(2); }
+let hash = null; try { hash = contentHash(DIR); } catch { hash = null; }
+const d = new Date(), pad = n => String(n).padStart(2, "0"), started = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
+try { const R = JSON.stringify({ script: "check-schema", target: resolve(DIR), status: "済み", started, content_hash: hash, findings: F }, null, 2) + "\n"; if (OUT) writeFileSync(OUT, R); else process.stdout.write(R); } catch (e) { console.error(`指摘の JSON を書けない: ${e.message}`); process.exit(2); }
 process.exitCode = F.length ? 1 : 0;

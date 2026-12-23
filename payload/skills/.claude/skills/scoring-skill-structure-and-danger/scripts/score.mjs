@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from "node:fs";
-import { join, basename, resolve } from "node:path";
-const A = process.argv.slice(2), oi = A.indexOf("--out"), ri = A.indexOf("--report-dir"), ti = A.indexOf("--time"), OUT = oi >= 0 ? A[oi + 1] : "", RD = ri >= 0 ? A[ri + 1] : "", TIME = ti >= 0 ? A[ti + 1] : "", X = new Set([oi, ri, ti].filter(v => v >= 0).flatMap(v => [v, v + 1])), P = A.filter((a, i) => !X.has(i)), DIR = P[0];
-if (P.length !== 1 || !OUT || !RD || (ti >= 0 && !/^\d{12}$/.test(TIME || "")) || !existsSync(DIR) || !statSync(DIR).isDirectory()) { console.error("使い方: node score.mjs <指摘の JSON のフォルダ> --out <点数の JSON のパス> --report-dir <報告の出力先のフォルダ> [--time <年月日時分の 12 桁>]"); process.exit(2); }
+import { readFileSync, writeFileSync, existsSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { join, basename, dirname, resolve, sep } from "node:path";
+const A = process.argv.slice(2), oi = A.indexOf("--out"), ri = A.indexOf("--report-dir"), ti = A.indexOf("--time"), si = A.indexOf("--result"), RES = si >= 0 ? A[si + 1] : "", OUT = oi >= 0 ? A[oi + 1] : "", RD = ri >= 0 ? A[ri + 1] : "", TIME = ti >= 0 ? A[ti + 1] : "", X = new Set([oi, ri, ti, si].filter(v => v >= 0).flatMap(v => [v, v + 1])), P = A.filter((a, i) => !X.has(i)), DIR = P[0];
+if (P.length !== 1 || !OUT || !RD || (si >= 0 && !RES) || (ti >= 0 && !/^\d{12}$/.test(TIME || "")) || !existsSync(DIR) || !statSync(DIR).isDirectory()) { console.error("使い方: node score.mjs <指摘の JSON のフォルダ> --out <点数の JSON のパス> --report-dir <報告の出力先のフォルダ> [--time <年月日時分の 12 桁>] [--result <結果の JSON の書き先>]"); process.exit(2); }
 let R;
 try { R = readdirSync(DIR).filter(f => f.endsWith(".json")).sort().map(f => JSON.parse(readFileSync(join(DIR, f), "utf8"))); } catch (e) { console.error(`指摘の JSON を読めない: ${e.message}`); process.exit(2); }
 const W = { 正しさ: 0.35, 見つけやすさ: 0.25, 信頼性: 0.25, 効率: 0.15 }, PASS = 70, KO = ["危険", "構造", "助言"], SO = ["重大", "注意", "参考"], SRC = { CRITICAL: "重大", HIGH: "重大", MEDIUM: "注意", LOW: "注意", INFO: "参考" }, ST = ["済み", "対象なし", "調べられなかった"];
@@ -16,10 +16,18 @@ const r1 = x => Number.isInteger(x * 4) && !Number.isInteger(x * 2) ? (Math.floo
 const dims = Object.entries(W).map(([name, weight]) => { const ded = all.filter(f => f.kind === "構造" && f.dimension === name).reduce((s, f) => s + Number(f.deduction), 0), score = Math.max(0, 100 - ded); return { name, weight, deduction: ded, score, weighted: r1(score * weight) }; });
 const raw = dims.reduce((s, d) => s + d.score * d.weight, 0), count = k => Object.fromEntries(SO.map(s => [s, all.filter(f => f.kind === k && f.severity === s).length])), sc = count("構造"), dc = count("危険"), ac = count("助言");
 const target = R[0].target, skill = basename(target), d = new Date(), pad = n => String(n).padStart(2, "0"), stamp = TIME || `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}${pad(d.getHours())}${pad(d.getMinutes())}`, name = `${skill}-構造と危険の静的チェック-${stamp}.html`;
-const st = { score: r1(raw), raw_score: raw, threshold: PASS, pass: raw >= PASS && sc.重大 === 0, dimensions: dims, counts: sc }, dg = { pass: dc.重大 === 0, counts: dc }, ng = R.filter(r => r.status === "調べられなかった").map(r => NAMES[r.script]);
+const DK = ["check-secrets", "check-unicode", "check-code-risk", "check-license", "check-dependencies", "ai-danger"], dr = R.filter(r => DK.includes(r.script)), miss = dr.filter(r => r.status === "調べられなかった");
+const st = { score: r1(raw), raw_score: raw, threshold: PASS, pass: raw >= PASS && sc.重大 === 0, dimensions: dims, counts: sc }, dg = { pass: dc.重大 === 0 && miss.length === 0, counts: dc }, ng = R.filter(r => r.status === "調べられなかった").map(r => NAMES[r.script]);
 const out = { skill, target, stamp, report: { dir: RD, path: join(resolve(RD), name), shown: `${RD.split("\\").join("/").replace(/\/+$/, "")}/${name}` }, names: NAMES, structure: st, danger: dg, advice: { counts: ac }, checks: R.map(r => ({ script: r.script, name: NAMES[r.script], status: r.status || "済み", findings: r.findings.length, ...(r.packages ? { packages: r.packages } : {}), ...(r.license !== undefined ? { license: r.license } : {}) })), metrics: R.flatMap(r => r.metrics || []), findings: all };
 const verdict = st.pass ? "合格" : "不合格";
 const text = ["構造の点数と危険の合否", `- 構造の点数: ${st.score.toFixed(1)} 点(合格ライン ${PASS} 点、${verdict})`, `- 危険の合否: ${dg.pass ? "合格" : "不合格"}(重大 ${dc.重大} 件、注意 ${dc.注意} 件、参考 ${dc.参考} 件)`, `- 構造の指摘: 重大 ${sc.重大} 件、注意 ${sc.注意} 件`, `- 道具ごとの読み込みの助言: ${ac.参考} 件`, `- 調べられなかった検査: ${ng.join("、") || "なし"}`, `- 報告の HTML: ${out.report.shown}`].join("\n");
 try { writeFileSync(OUT, JSON.stringify(out, null, 2) + "\n"); } catch (e) { console.error(`点数の JSON を書けない: ${e.message}`); process.exit(2); }
+if (RES) {
+  const s = R.find(r => r.script === "check-schema"), p = resolve(RES), up = existsSync(dirname(p)) ? realpathSync(dirname(p)) : "", tr = existsSync(target) ? realpathSync(target) : resolve(target), bad = all.filter(f => f.kind === "危険" && f.severity === "重大");
+  const ngWhy = !s || !s.started || !s.content_hash ? "check-schema の JSON に、調べを始めた日時か、スキルの中身のハッシュ値がない" : !up || up === tr || up.startsWith(tr + sep) || existsSync(p) ? `${p} が、調べるスキルのフォルダの外の、あるフォルダの下の、まだないファイルでない` : "";
+  if (ngWhy) { console.error(`結果の JSON を書けない: ${ngWhy}。`); process.exit(2); }
+  const res = { 種類: "危険", スキル: skill, 日時: s.started, スキルの中身のハッシュ値: s.content_hash, 合否: dg.pass ? "合格" : "不合格", 件数: { 合格: dr.filter(r => (r.status || "済み") === "済み" && !r.findings.some(f => f.kind === "危険" && f.severity === "重大")).length, 不合格: bad.length, 判定できない: miss.length, 未実施: dr.filter(r => r.status === "対象なし").length }, 指摘: [...bad.map(f => ({ 結果: "不合格", 理由: `${f.file}:${f.line}: ${f.item}: ${f.message}` })), ...miss.map(r => ({ 結果: "判定できない", 理由: `${NAMES[r.script]}を調べられなかった` }))] };
+  try { writeFileSync(p, JSON.stringify(res, null, 2) + "\n"); } catch (e) { console.error(`結果の JSON を書けない: ${e.message}`); process.exit(2); }
+}
 console.log(text);
 process.exitCode = all.length ? 1 : 0;
