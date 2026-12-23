@@ -188,6 +188,9 @@ T.items.forEach((it) => {
 
 // ページに埋める物。並びは、種類(規約が先)、出どころ、物の表の順。
 const rank = (list, name) => list.findIndex((x) => x.name === name);
+// 画面に出す説明は、1 文目だけにする。説明を持たない自作の規約は、規約の説明.json の 1 行の説明を使う
+const firstSentence = (d) => { const i = d.indexOf("。"); return i < 0 ? d : d.slice(0, i + 1); };
+const ruleLines = readData("規約の説明.json").rules || {};
 const pageItems = [...T.items]
   .sort((a, b) => rank(T.kinds, a.kind) - rank(T.kinds, b.kind) || rank(T.srcs, a.src) - rank(T.srcs, b.src))
   .map((it) => {
@@ -195,7 +198,7 @@ const pageItems = [...T.items]
     const src = T.srcs[rank(T.srcs, it.src)] || {};
     return {
       id: it.id, kind: it.kind, look: (T.kinds[rank(T.kinds, it.kind)] || {}).look, mark: src.mark || "", markLook: src.look || "",
-      ja: it.ja, desc: shortDesc(it.desc || (mine ? (it.kind === "規約" ? mine.about : mine.desc) : "")), note: it.note || "",
+      ja: it.ja, desc: firstSentence(shortDesc(it.desc || (mine ? (it.kind === "規約" ? (ruleLines[it.id] || {}).line || mine.about : mine.desc) : ""))), note: it.note || "",
       allPhases: it.allPhases === true, phases: it.phases || [], cat: it.cat || "", views: it.views || [],
       url: it.src === "外部製" ? it.url : "", licUrl: it.src === "外部製" ? it.licenseUrl : "", author: it.src === "外部製" ? it.author : "", licOk: it.src === "外部製" ? `${it.license}。${it.licenseChecked} に確認` : "",
       locLabel: it.src === "自作" || it.src === "未作成" || it.src === "配布前" ? "場所" : it.src === "外部製" ? "取得元" : "入れ方",
@@ -207,10 +210,9 @@ const work = { items: pageItems, phases: T.phases, cats: T.cats.map((c) => c.nam
 // V 字の図。工程のボタンの左上の位置(px)。ボタンは 128×56、枠は 1184×464。
 const POS = { 要件定義: [8, 8], 基本設計: [120, 132], 詳細設計: [232, 256], 製造: [344, 380], 単体テスト: [536, 380], 結合テスト: [648, 256], 総合テスト: [760, 132], 受け入れテスト: [872, 8], "運用・保守": [1048, 8] };
 T.phases.filter((p) => !POS[p.name]).forEach((p) => errors.push(`工程.json の ${p.name} の、V 字の図の位置がありません。scripts/build-skill-catalog.mjs の POS に追加してください。`));
-// 図は、この元の大きさで組み、CSS の transform: scale で縮める。選ぶ前は 0.88 倍、選んだあとは 0.635 倍(CSS の .vfit の --s)。
+// 図は、この元の大きさで組み、CSS の transform: scale で縮める。倍率は 0.88 倍(CSS の .vfit の --s)。工程を選んだあとは、図をたたんで細い帯を出す。
 // 画面に出る範囲は、枠の外のすき間 8px を除いた 1168×448。V の本体(要件定義から受け入れテストまで)の横の中心は、その範囲の 496px。
 const BODY_CX = (POS.要件定義[0] + POS.受け入れテスト[0] + 128) / 2 - 8;
-const SCALE_START = 0.88, SCALE_PICKED = 0.635;
 const phaseCount = (name) => pageItems.filter((it) => (name === "*" ? it.allPhases : it.phases.includes(name))).length;
 const phaseButton = (name, attrs, badge) => {
   const n = phaseCount(name);
@@ -219,10 +221,10 @@ const phaseButton = (name, attrs, badge) => {
 const FLOW_PATHS = ["M72 64 V160 H120", "M184 188 V284 H232", "M296 312 V408 H344", "M472 408 H536", "M664 408 H712 V312", "M776 284 H824 V188", "M888 160 H936 V64", "M1000 36 H1048"];
 const vmap = `<div class="vscroll"><div class="vfit"><div class="vmap">
 <svg width="1184" height="464" viewBox="0 0 1184 464" aria-hidden="true">
-<defs><marker id="ah" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#7A8599"></path></marker></defs>
-${FLOW_PATHS.map((d) => `<path d="${d}" fill="none" stroke="#7A8599" marker-end="url(#ah)"></path>`).join("\n")}
-${[[136, 872, 36], [248, 760, 160], [360, 648, 284]].map(([x1, x2, y]) => `<path d="M${x1} ${y} H${x2}" fill="none" stroke="#7A8599" stroke-dasharray="4 4"></path><text x="504" y="${y - 8}" text-anchor="middle">確かめる</text>`).join("\n")}
-<text x="504" y="428" text-anchor="middle">確かめる</text>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#7A8599"></path></marker><marker id="ah2" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#1D4ED8"></path></marker></defs>
+${FLOW_PATHS.map((d, i) => `<path d="${d}" fill="none" stroke="#7A8599" marker-end="url(#ah)"${i === 3 ? ` class="arrow" data-link="製造"` : ""}></path>`).join("\n")}
+${[[136, 872, 36, "要件定義"], [248, 760, 160, "基本設計"], [360, 648, 284, "詳細設計"]].map(([x1, x2, y, link]) => `<path d="M${x1} ${y} H${x2}" fill="none" stroke="#7A8599" stroke-dasharray="4 4" data-link="${link}"></path><text x="504" y="${y - 8}" text-anchor="middle" data-link="${link}">確かめる</text>`).join("\n")}
+<text x="504" y="428" text-anchor="middle" data-link="製造">確かめる</text>
 </svg>
 ${T.phases.filter((p) => POS[p.name]).map((p) => phaseButton(p.name, ` style="left:${POS[p.name][0]}px;top:${POS[p.name][1]}px"`, true)).join("\n")}
 </div></div></div>`;
@@ -475,19 +477,17 @@ a{color:var(--ac)}
 .sw[aria-pressed="true"]{background:#1F2937;border-color:#1F2937;color:#FFFFFF}
 .pmsg{margin:0;font-size:14px;line-height:1.7;color:var(--mid)}
 #phase-view{display:block}
-.pmain{display:grid;grid-template-columns:776px minmax(0,1fr);gap:20px;align-items:start}
-.pmain.start{display:flex;justify-content:center;padding:24px 0}
-.pmain.start #phase-body{display:none}
-.mapbox{min-width:0;background:var(--sf);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
-.pmain.start .mapbox{width:100%;max-width:1216px;padding:20px 16px}
+.pmain{display:flex;flex-direction:column;align-items:center;gap:16px;padding:24px 0}
+.pmain.folded{padding:4px 0}
+#phase-body{width:100%;max-width:1216px}
+.mapbox{position:relative;min-width:0;width:100%;max-width:1216px;background:var(--sf);border:1px solid var(--line);border-radius:10px;padding:20px 16px}
 .maphd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px;margin-bottom:10px}
-.maphd b{font-size:15px}
-.maphd span{font-size:12px;color:var(--sub)}
-.pmain.start .maphd b{font-size:17px}
-.pmain.start .maphd span{font-size:13px}
+.maphd b{font-size:17px}
+.maphd span{font-size:13px;color:var(--sub)}
+#fold{position:absolute;top:10px;right:16px;z-index:1;min-height:32px;font-size:13px;font-weight:700}
+#fold:not([hidden])~.maphd{padding-right:120px}
 .vscroll{overflow-x:auto;padding:12px;margin:-12px}
 .vfit{--s:0.88;--fs:14;--bd:22;--bo:10;--bf:13;position:relative;width:calc(1168px*var(--s));height:calc(448px*var(--s));margin-left:max(0px,calc(50% - 496px*var(--s)))}
-.vfit.sm{--s:0.635;--fs:11;--bd:18;--bo:8;--bf:11;margin-left:0}
 .vmap{position:absolute;left:calc(-8px*var(--s));top:calc(-8px*var(--s));width:1184px;height:464px;transform:scale(var(--s));transform-origin:0 0}
 .vmap svg{position:absolute;left:0;top:0}
 .vmap svg>path{stroke-width:calc(1.5px/var(--s))}
@@ -497,36 +497,70 @@ a{color:var(--ac)}
 .vmap .pb{position:absolute;display:flex;align-items:center;justify-content:center;font-size:calc(var(--fs)*1px/var(--s));border-width:calc(1.5px/var(--s));border-radius:calc(8px/var(--s))}
 .vmap .pb.pair{border-color:var(--ac);border-width:calc(2px/var(--s))}
 .pb .c{position:absolute;top:calc(var(--bo,8)*-1px/var(--s,1));right:calc(var(--bo,8)*-1px/var(--s,1));display:flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:calc(var(--bd,18)*1px/var(--s,1));height:calc(var(--bd,18)*1px/var(--s,1));padding:0 calc(5px/var(--s,1));font-size:calc(var(--bf,11)*1px/var(--s,1));font-weight:700;line-height:1;color:var(--ink);background:#E8EDF5;border:calc(1px/var(--s,1)) solid #BCC6D6;border-radius:calc(var(--bd,18)*.5px/var(--s,1))}
-.pb.zero{color:var(--sub);background:var(--bg);border:1.5px dashed #9BA6BB}
+.pb.zero:where(:not([aria-pressed="true"])){color:var(--sub);background:var(--bg);border:1.5px dashed #9BA6BB}
 .vmap .pb.zero{border-width:calc(1.5px/var(--s))}
 .pb.zero .c{background:transparent}
 .pb[aria-pressed="true"] .c{color:#FFFFFF;background:var(--ac);border-color:var(--ac)}
 .allrow{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid #E5E7EB;font-size:13px;color:var(--sub)}
-.pmain.start .allrow{justify-content:center}
 .allrow .pb{display:inline-flex;align-items:center;gap:6px;width:auto;height:44px;padding:0 16px;font-size:14px;border-radius:8px}
 .allrow .pb .c{position:static}
-.plist{display:none}
-.rp{background:var(--sf);border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.rp-h{padding:12px 16px;background:#E8EDF5;border-bottom:1px solid var(--line)}
-.rp-h h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;font-size:17px}
-.rp-h h2 span{font-size:12px;font-weight:400;color:var(--sub)}
-.rp-h p{margin:4px 0 0;font-size:12px;color:var(--sub)}
+.peek{flex:none;margin-left:auto;width:660px;max-width:100%;height:112px;overflow:hidden;padding:8px 16px;font-size:13px;line-height:1.6;color:var(--ink);background:#F3F4F6;border-radius:8px}
+.peek p{margin:0}
+.peek .pk-t{font-size:14px;font-weight:700}
+.peek .pk-n{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.peek .pk-p{color:var(--sub)}
+@media (hover:none){.peek{display:none}}
+.vmap .pb,.allrow .pb{transition:background-color .12s,border-color .12s,box-shadow .12s}
+@media (prefers-reduced-motion:reduce){.vmap .pb,.allrow .pb{transition:none}}
+.vmap .pb.hov,.allrow .pb.hov{box-shadow:0 6px 16px rgba(29,78,216,.28)}
+.vmap .pb.hov:not([aria-pressed="true"]),.allrow .pb.hov:not([aria-pressed="true"]){background:#DCE6FA;border-color:#1D4ED8}
+.vmap .pb.hpair{box-shadow:0 0 0 calc(1.5px/var(--s)) #1D4ED8}
+.vmap .pb.hpair:not([aria-pressed="true"]){background:#EEF3FD;border-color:#1D4ED8}
+.vmap svg>path.on{stroke:#1D4ED8;stroke-width:calc(3px/var(--s))}
+.vmap svg>path.arrow.on{marker-end:url(#ah2)}
+.vmap svg text.on{fill:#1D4ED8;font-weight:700}
+.pb.hit-some .c,.pb[aria-pressed="true"].hit-some .c{color:#FFFFFF;background:#1D4ED8;border-color:#1D4ED8}
+.pb.miss{opacity:.42}
+.hitline{width:100%;max-width:1216px;margin:12px auto -12px;padding:10px 20px;font-size:14px;line-height:1.7;background:#E9EDF4;border-radius:8px}
+.band{width:100%;max-width:1216px;display:flex;flex-direction:column;gap:8px;padding:10px 16px;background:var(--sf);border:1px solid var(--line);border-radius:10px}
+.bsteps{display:flex;flex-wrap:wrap;align-items:center;gap:6px 5px}
+.bsep{color:var(--sub)}
+.band .pb{display:inline-flex;align-items:center;gap:6px;width:auto;height:44px;padding:0 9px;font-size:13px;border-radius:8px}
+.band .pb .c{position:static}
+.band .pb.pair{border-color:#1D4ED8;border-width:2px}
+.brow{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}
+.rp{width:100%;max-width:1216px;padding:20px 24px;background:var(--sf);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;gap:12px}
+.rp-h h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;font-size:22px;font-weight:700}
+.rp-h h2 span{font-size:14px;font-weight:400;color:var(--sub)}
+.rp-h p{margin:6px 0 0;font-size:15px;color:var(--mid)}
 .rp-h p button{padding:0;font:inherit;font-weight:700;color:var(--ac);background:none;border:0;text-decoration:underline;cursor:pointer}
-.rp-g{display:grid;grid-template-columns:64px minmax(0,1fr);column-gap:8px;padding:3px 16px;border-top:1px solid #EEF1F6}
-.rp-h + .rp-g{border-top:0}
-.rp-n{padding-top:4px}
-.rp-n b{display:block;font-size:12px;line-height:1.5;color:var(--ac)}
-.rp-l{display:flex;flex-direction:column}
-.rp-i{display:flex;align-items:flex-start;gap:8px;width:100%;margin:0 0 0 -8px;padding:4px 8px;font:inherit;text-align:left;color:var(--ink);background:none;border:0;border-radius:6px;cursor:pointer}
-.rp-i:hover{background:var(--bg)}
-.rp-i .kt,.rp-i .mk{flex:none;margin-top:1px}
-.rp-nm{flex:1;min-width:0;font-size:13px;font-weight:700;line-height:1.5;overflow-wrap:anywhere}
-.rp-nm small{display:block;font-size:11px;font-weight:400;color:var(--sub)}
-.rp-cat{flex:none;margin-top:1px;padding:0 6px;font-size:11px;line-height:18px;color:var(--sub);white-space:nowrap;border:1px solid #BCC6D6;border-radius:4px}
-.rp-e{margin:0;padding:20px 16px;font-size:13px;line-height:1.7;color:var(--sub)}
-.rp-f{margin:4px 0 0;padding:8px 16px 10px;font-size:11px;line-height:1.6;color:var(--sub);border-top:1px solid #E5E7EB}
-@media (min-width:1264px){.pmain{margin:0 -24px}.vscroll{overflow:visible}}
-@media (max-width:1199px){.pmain{grid-template-columns:minmax(0,776px)}}
+.rp-h .rp-key{display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px;margin-top:10px;font-size:13px;color:var(--sub)}
+.rp-key>span{display:inline-flex;align-items:center;gap:6px}
+.rp-g{display:flex;flex-direction:column;gap:10px}
+.rp-n{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin:6px 0 0;padding-left:12px;border-left:4px solid #1B2A41}
+.rp-n b{font-size:15px}
+.rp-n span{font-size:13px;color:var(--sub)}
+.rp-i{display:flex;align-items:center;gap:20px;width:100%;padding:16px 20px;font:inherit;text-align:left;color:var(--ink);background:#E9EDF4;border:0;border-radius:16px;cursor:pointer}
+.rp-i:hover{background:#DFE5EF}
+.rp-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.rp-l1{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.rp-nm{font-size:17px;font-weight:700;line-height:1.6;overflow-wrap:anywhere}
+.rp-cat{flex:none;padding:0 6px;font-size:11px;line-height:18px;color:var(--sub);white-space:nowrap;border:1px solid #9BA6BB;border-radius:4px}
+.rp-d{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14px;line-height:1.7;color:var(--mid);overflow-wrap:anywhere}
+.rp-u{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:13px;line-height:1.6;color:var(--sub)}
+.rp-u b{color:#1D4ED8}
+.rp-pic{flex:none;width:140px;height:80px;overflow:hidden;background:#FFFFFF;border-radius:8px}
+.rp-pic svg{display:block;width:100%;height:100%}
+.rp-e{margin:0;padding:12px 0;font-size:14px;line-height:1.7;color:var(--sub)}
+.rp-f{margin:4px 0 0;padding-top:12px;font-size:14px;line-height:1.7;color:var(--sub);border-top:1px solid #E5E7EB}
+.ph-sel{display:none}
+.from-band{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin:8px 32px 0;padding:14px 20px;font-size:14px;line-height:1.7;background:#DCE6FA;border-radius:12px}
+.from-band p{margin:0}
+.from-band button{min-height:44px;padding:0 20px;font:inherit;font-weight:700;color:#FFFFFF;background:#1D4ED8;border:0;border-radius:10px;cursor:pointer}
+.gp-rel li.from span{display:inline-block;padding:2px 8px;margin-left:-8px;font-weight:700;background:#DCE6FA;border-radius:6px}
+.solo .alone{margin:0;padding:16px 20px;font-size:14px;line-height:1.7;border:2px dashed #9CA3AF;border-radius:12px}
+.solo .tags{display:flex;gap:6px}
+@media (min-width:1264px){.pmain,.hitline{margin-left:-24px;margin-right:-24px}.hitline{width:auto;max-width:none}.vscroll{overflow:visible}}
 .wrap{display:block}
 header{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px 20px}
 @media (max-width:860px){header{grid-template-columns:minmax(0,1fr)}}
@@ -696,10 +730,6 @@ button.prow{cursor:pointer}
 .ag[aria-pressed="true"]{border:2px solid var(--ac);font-weight:700}
 .step.hit,.rule.hit{background:#EEF3FA;border:3px solid #1D4ED8}
 .solo{padding:28px;display:flex;flex-direction:column;gap:16px}
-.sbox{align-self:flex-start;min-width:248px;max-width:100%;padding:14px 16px;background:var(--sf);border:2px solid var(--edge);border-radius:12px;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
-.sbox .tags{display:flex;gap:6px}
-.sbox .ja{font-size:15px;font-weight:700}
-.sbox .en{font-size:12px;color:var(--sub);word-break:break-all}
 .solo dl{margin:0;display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px 12px;font-size:13px;line-height:1.7}
 .solo dt{font-weight:700;color:var(--sub)}
 .solo dd{margin:0;overflow-wrap:anywhere}
@@ -718,9 +748,14 @@ button.prow{cursor:pointer}
 .rule .wh{font-size:12px;line-height:1.5;color:var(--mid);word-break:break-all}
 .rule a{font-size:12px}
 @media (max-width:860px){
-.mapbox{display:none}
-.plist{display:flex;flex-direction:column;gap:8px;width:100%}
-.plist .pb{width:100%}
+.mapbox,.band,.rp-pic,.rp-key .k-pic{display:none}
+.pmain,.pmain.folded{padding:0}
+.hitline{margin-bottom:0}
+.rp{padding:14px 12px}
+.rp-i{padding:14px 16px}
+.from-band{margin:8px 16px 0}
+.ph-sel:not([hidden]){display:flex;align-items:center;gap:10px;margin-top:8px;font-size:13px;font-weight:700}
+.ph-sel select{flex:1;min-width:0;height:44px;padding:0 10px;font:inherit;font-size:15px;font-weight:700;color:var(--ink);background:#FFFFFF;border:0;border-radius:10px}
 }
 .pv{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;background:var(--bg)}
 .pv[hidden]{display:none}
@@ -775,7 +810,6 @@ html[data-export] .ov{position:static;display:block;padding:0}html[data-export] 
 .tree{padding:12px;background:#E9EDF4;border:0;border-radius:18px}
 .sno,.tag{background:#D3DAE6;color:#374151}
 .rule{padding:13px 15px;background:#E9EDF4;border:3px solid transparent;border-radius:14px}
-.sbox{padding:16px 18px;background:#E9EDF4;border:0;border-radius:14px}
 .res{background:#D3DAE6}
 .res.ok{background:#DCFCE7}
 .res.ng{background:#FEE2E2}
@@ -799,6 +833,7 @@ ${VIEWER_CSS}
 <aside class="side">
 <h1>スキルと規約の一覧</h1>
 <nav id="rail" class="lg-rail" aria-label="扱う対象"></nav>
+<label class="ph-sel" id="ph-wrap" hidden>工程<select id="ph-sel"></select></label>
 </aside>
 <div class="main">
 <header>
@@ -809,13 +844,18 @@ ${VIEWER_CSS}
 </header>
 <div id="domains" class="lg-main"></div>
 <div id="phase-view" hidden>
-<div class="pmain start" id="pmain">
-<div class="mapbox">
+<p class="hitline" id="hitline" role="status" hidden></p>
+<div class="pmain" id="pmain">
+<div class="mapbox" id="mapbox">
+<button type="button" class="ag" id="fold" hidden>図をたたむ</button>
 <div class="maphd"><b id="maphd-b"></b><span>数字は、その工程で使う規約とスキルの数。点線は、左の設計を右のテストで確かめる組。</span></div>
 ${vmap}
-<div class="allrow">${phaseButton("*", "", true)}<span>どの工程でも守る規約と、どの工程でも使うスキル</span></div>
+<div class="allrow">${phaseButton("*", "", true)}<span>どの工程でも守る規約と、どの工程でも使うスキル</span><div class="peek" id="peek"></div></div>
 </div>
-<div class="plist">${T.phases.map((p) => phaseButton(p.name, "", false)).join("")}${phaseButton("*", "", false)}</div>
+<nav class="band" id="band" aria-label="工程" hidden>
+<div class="bsteps">${T.phases.map((p) => phaseButton(p.name, "", true)).join(`<span class="bsep" aria-hidden="true">›</span>`)}</div>
+<div class="brow">${phaseButton("*", "", true)}<button type="button" class="ag" id="mapopen">図を開く</button></div>
+</nav>
 <div id="phase-body"></div>
 </div>
 </div>
@@ -844,7 +884,7 @@ ${VIEWER_JS}
 var D = JSON.parse(document.getElementById("data").textContent);
 var W = JSON.parse(document.getElementById("work").textContent);
 var ITEM = {}; W.items.forEach(function (it) { ITEM[it.id] = it; });
-var mode = location.hash === "#工程" || location.hash === "#" + encodeURIComponent("工程") ? "phase" : "goal", phase = null;
+var mode = location.hash === "#工程" || location.hash === "#" + encodeURIComponent("工程") ? "phase" : "goal", phase = null, mapOpen = false;
 function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function counts(g, withHuman) {
   var s = 0, h = 0, out = [];
@@ -868,6 +908,7 @@ function render() {
   document.getElementById("domains").hidden = !goal;
   document.querySelector(".wrap").classList.toggle("gm", goal);
   document.getElementById("phase-view").hidden = goal;
+  document.getElementById("ph-wrap").hidden = goal;
   if (goal) renderGoals(); else renderPhase();
 }
 function phaseText(it) { return (it.allPhases ? ["全工程"] : []).concat(it.phases).join("・"); }
@@ -875,15 +916,42 @@ function markOf(it) { return it.mark ? el("span", "mk " + it.markLook, it.mark) 
 // 外部製の物に付く「ライセンス確認済み」の札と、配布元の GitHub のページへのリンク
 function okOf(it) { if (!it.licOk) return null; var s = el("span", "ok", "ライセンス確認済み"); s.title = it.licOk; return s; }
 function srcLinkOf(it) { if (!it.url) return null; var a = el("a", "guide", "配布元を開く"); a.href = it.url; a.target = "_blank"; a.rel = "noopener noreferrer"; return a; }
+// その物が流れの手順か守る規約に挙がっている目的。カードの「使う目的」と絵と、押して開く目的は、同じ並びを使う
+function goalsOf(id) {
+  var found = [];
+  D.forEach(function (d, di) { d.goals.forEach(function (g, gi) {
+    if (g.steps.some(function (s) { return s.s === id; }) || g.rules.some(function (r) { return r.name === id; })) found.push([di, gi]);
+  }); });
+  return found;
+}
+// 工程の物を、一覧に出る順(観点の順、観点の中は規約が先)で返す。予告の 3 件も、この順の上から取る
+function itemsOf(ph) {
+  var mine = W.items.filter(function (it) { return ph === "*" ? it.allPhases : it.phases.indexOf(ph) >= 0; }), out = [];
+  W.views.forEach(function (v) {
+    var here = mine.filter(function (it) { return it.views[0] === v.name; });
+    out = out.concat(here.filter(function (it) { return it.kind === "規約"; }), here.filter(function (it) { return it.kind !== "規約"; }));
+  });
+  return out;
+}
+function itemHit(it, q) { return !q || it.ja.toLowerCase().indexOf(q) >= 0 || it.id.toLowerCase().indexOf(q) >= 0; }
+function countOf(ph, q) { return itemsOf(ph).filter(function (it) { return itemHit(it, q); }).length; }
+function phaseLabel(ph) { return ph === "*" ? "全工程で使う物" : ph; }
 function itemRow(it) {
   var b = el("button", "rp-i"); b.type = "button"; b.dataset.id = it.id;
-  if (it.kind === "規約") b.appendChild(el("span", "kt " + it.look, it.kind));
-  var nm = el("span", "rp-nm", it.ja);
-  if (it.views.length > 1) nm.appendChild(el("small", null, "ほかに: " + it.views.slice(1).join("・")));
-  b.appendChild(nm);
-  if (it.mark) b.appendChild(markOf(it));
-  if (it.licOk) b.appendChild(okOf(it));
-  if (it.cat) b.appendChild(el("span", "rp-cat", it.cat));
+  var tx = el("span", "rp-tx"), l1 = el("span", "rp-l1"), use = el("span", "rp-u");
+  l1.appendChild(el("span", "rp-nm", it.ja));
+  if (it.kind === "規約") l1.appendChild(el("span", "kt " + it.look, it.kind));
+  if (it.mark) l1.appendChild(markOf(it));
+  if (it.licOk) l1.appendChild(okOf(it));
+  if (it.cat) l1.appendChild(el("span", "rp-cat", it.cat));
+  tx.appendChild(l1);
+  if (it.desc) tx.appendChild(el("span", "rp-d", it.desc));
+  var goals = goalsOf(it.id).map(function (p) { return D[p[0]].goals[p[1]]; });
+  if (goals.length) { use.appendChild(el("span", null, "使う目的")); use.appendChild(el("b", null, goals.map(function (g) { return g.name; }).join("、"))); }
+  else use.appendChild(el("span", null, "どの目的の流れにも入っていません。単独で使います"));
+  if (it.views.length > 1) use.appendChild(el("span", null, "ほかに: " + it.views.slice(1).join("・")));
+  tx.appendChild(use); b.appendChild(tx);
+  if (goals.length && goals[0].pic) { var pic = el("span", "rp-pic"); pic.setAttribute("aria-hidden", "true"); pic.appendChild(picEl(goals[0])); b.appendChild(pic); }
   b.addEventListener("click", function () { lastCard = b; openItem(it.id); });
   return b;
 }
@@ -891,52 +959,99 @@ function pairOf(name) {
   var i = W.phases.findIndex(function (p) { return p.name === name; });
   return i < 0 ? null : { name: W.phases[i].pair || null, after: W.phases.findIndex(function (p) { return p.name === W.phases[i].pair; }) > i };
 }
+// 図の箱に乗せたとき(ph が null のときは元に戻す)の、箱と組の線の色と、予告の欄
+function setHover(ph) {
+  var pr = ph && ph !== "*" ? pairOf(ph) : null, pair = pr && pr.name;
+  document.querySelectorAll(".vmap .pb, .allrow .pb").forEach(function (b) {
+    b.classList.toggle("hov", b.dataset.ph === ph);
+    b.classList.toggle("hpair", !!pair && b.dataset.ph === pair);
+  });
+  document.querySelectorAll(".vmap [data-link]").forEach(function (e) { e.classList.toggle("on", !!pair && (e.dataset.link === ph || e.dataset.link === pair)); });
+  var peek = document.getElementById("peek"); peek.textContent = "";
+  if (!ph) { peek.appendChild(el("p", null, "工程の箱にマウスを乗せると、ここに、その工程で使うものが出ます。")); return; }
+  var list = itemsOf(ph), rules = list.filter(function (it) { return it.kind === "規約"; }).length;
+  peek.appendChild(el("p", "pk-t", phaseLabel(ph) + ": スキル " + (list.length - rules) + " 本・規約 " + rules + " 本"));
+  peek.appendChild(el("p", "pk-n", list.length ? list.slice(0, 3).map(function (it) { return it.ja; }).join("、") + (list.length > 3 ? " ほか " + (list.length - 3) + " 件" : "") : "この工程だけで使う規約とスキルは、まだありません。"));
+  if (pair) peek.appendChild(el("p", "pk-p", "確かめる組: " + pair));
+}
+// 箱と帯と選ぶ欄の数字。検索の語があるあいだは、当たった件数にする
+function paintCounts(q) {
+  document.querySelectorAll("[data-ph]").forEach(function (b) {
+    var c = b.querySelector(".c"), n = countOf(b.dataset.ph, q);
+    if (c) c.textContent = String(n);
+    b.classList.toggle("hit-some", !!q && n > 0);
+    b.classList.toggle("miss", !!q && n === 0);
+  });
+  var sl = document.getElementById("ph-sel"); sl.textContent = "";
+  [""].concat(W.phases.map(function (p) { return p.name; }), ["*"]).forEach(function (ph) {
+    var o = el("option", null, ph ? phaseLabel(ph) + "(" + countOf(ph, q) + ")" : "工程を選ぶ"); o.value = ph; sl.appendChild(o);
+  });
+  sl.value = phase || "";
+}
+function legend() {
+  var key = el("p", "rp-key");
+  [[el("span", "kt kind-rule", "規約"), "守る決まり"], [null, "印なしは、スキル"], [el("span", "mk mark-official", "公式"), "Claude Code の公式のもの"], [el("span", "rp-cat", "UI"), "扱う対象"], [null, "右の絵は、それを使う目的の絵", "k-pic"]].forEach(function (r) {
+    var s = el("span", r[2]); if (r[0]) s.appendChild(r[0]); s.appendChild(document.createTextNode(r[1])); key.appendChild(s);
+  });
+  return key;
+}
 function renderPhase() {
   var raw = document.getElementById("q").value.trim(), q = raw.toLowerCase(), st = document.getElementById("status");
   var body = document.getElementById("phase-body"); body.textContent = "";
   var pr = phase === null || phase === "*" ? null : pairOf(phase), pair = pr && pr.name;
-  document.getElementById("pmain").classList.toggle("start", phase === null);
-  document.querySelector(".vfit").classList.toggle("sm", phase !== null);
+  var map = phase === null || mapOpen;
+  document.getElementById("pmain").classList.toggle("folded", !map);
+  document.getElementById("mapbox").hidden = !map;
+  document.getElementById("band").hidden = map;
+  document.getElementById("fold").hidden = phase === null;
   document.getElementById("maphd-b").textContent = phase === null ? "工程を選ぶと、その工程で使う規約とスキルが出ます" : "工程を選ぶ";
   document.querySelectorAll("[data-ph]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.ph === phase)); });
-  document.querySelectorAll(".vmap .pb").forEach(function (b) { b.classList.toggle("pair", b.dataset.ph === pair); });
-  st.hidden = !q;
-  if (phase === null) { st.textContent = "工程を選ぶと、その工程の物から探します。"; return; }
-  var mine = W.items.filter(function (it) { return phase === "*" ? it.allPhases : it.phases.indexOf(phase) >= 0; });
-  var shown = mine.filter(function (it) { return !q || it.ja.toLowerCase().indexOf(q) >= 0 || it.id.toLowerCase().indexOf(q) >= 0; });
+  document.querySelectorAll(".vmap .pb, .band .pb").forEach(function (b) { b.classList.toggle("pair", b.dataset.ph === pair); });
+  setHover(null); paintCounts(q);
+  var hl = document.getElementById("hitline");
+  var narrow = window.matchMedia("(max-width:860px)").matches;
+  hl.hidden = !q || !map || narrow;
+  var hitN = W.phases.filter(function (p) { return countOf(p.name, q) > 0; }).length;
+  hl.textContent = hitN ? "「" + raw + "」は、" + hitN + " つの工程に当たりました。箱の数字は、当たった件数です。" : "「" + raw + "」に当たる物は、どの工程にもありません。";
+  st.hidden = !q || !narrow;
+  // 狭い画面には箱がないので、図の上の行の代わりに当たった工程の数を出す
+  if (phase === null) { if (q && narrow) st.textContent = hitN ? "「" + raw + "」は、" + hitN + " つの工程に当たりました。" : hl.textContent; return; }
+  var mine = itemsOf(phase), shown = mine.filter(function (it) { return itemHit(it, q); });
+  st.hidden = !q || (map && !narrow && shown.length > 0);
   st.textContent = shown.length ? "この工程の " + shown.length + " 件が当たりました。" : "この工程に「" + raw + "」に当たる物はありません。";
-  var all = W.items.filter(function (it) { return it.allPhases; }), allRules = all.filter(function (it) { return it.kind === "規約"; }).length;
+  var all = itemsOf("*"), allRules = all.filter(function (it) { return it.kind === "規約"; }).length;
   var allLine = phase === "*" ? "" : "この工程でも、「全工程で使う物」の " + all.length + " 件(規約 " + allRules + " 本を含む)を使います。";
   var rules = mine.filter(function (it) { return it.kind === "規約"; }).length;
-  var panel = el("div", "rp"), head = el("div", "rp-h"), h2 = el("h2", null, phase === "*" ? "全工程で使う物" : phase);
+  var panel = el("div", "rp"), head = el("div", "rp-h"), h2 = el("h2", null, phaseLabel(phase));
   h2.appendChild(el("span", null, "スキル " + (mine.length - rules) + " 本・規約 " + rules + " 本"));
   head.appendChild(h2);
   if (pair) {
     var pl = el("p", null, "組: "), pb = el("button", null, pair); pb.type = "button";
-    pb.addEventListener("click", function () { phase = pair; render(); });
+    pb.addEventListener("click", function () { pickPhase(pair); });
     pl.appendChild(pb); pl.appendChild(document.createTextNode(pr.after ? " で確かめる" : " を確かめる")); head.appendChild(pl);
   }
+  head.appendChild(legend());
   panel.appendChild(head); body.appendChild(panel);
   if (!mine.length) { panel.appendChild(el("p", "rp-e", "この工程だけで使う規約とスキルは、まだありません。")); panel.appendChild(el("p", "rp-f", allLine)); return; }
   if (!shown.length) return;
   W.views.forEach(function (v) {
     var here = shown.filter(function (it) { return it.views[0] === v.name; });
     if (!here.length) return;
-    var g = el("div", "rp-g"), n = el("div", "rp-n"), l = el("div", "rp-l");
-    n.title = v.line; n.appendChild(el("b", null, v.name));
-    here.filter(function (it) { return it.kind === "規約"; }).concat(here.filter(function (it) { return it.kind !== "規約"; })).forEach(function (it) { l.appendChild(itemRow(it)); });
-    g.appendChild(n); g.appendChild(l); panel.appendChild(g);
+    var g = el("div", "rp-g"), n = el("div", "rp-n");
+    n.appendChild(el("b", null, v.name)); n.appendChild(el("span", null, v.line)); g.appendChild(n);
+    here.forEach(function (it) { g.appendChild(itemRow(it)); });
+    panel.appendChild(g);
   });
   var f = el("p", "rp-f", allLine);
   if (allLine) f.appendChild(el("br"));
   f.appendChild(document.createTextNode("行を押すと、その物を使う目的の流れが開きます。")); panel.appendChild(f);
 }
+window.matchMedia("(max-width:860px)").addEventListener("change", function () { render(); });
+// 工程を選ぶ。図はたたむ
+function pickPhase(ph) { phase = ph; mapOpen = false; render(); }
 function openItem(id) {
-  var found = [];
-  D.forEach(function (d, di) { d.goals.forEach(function (g, gi) {
-    if (g.steps.some(function (s) { return s.s === id; }) || g.rules.some(function (r) { return r.name === id; })) found.push([di, gi]);
-  }); });
-  if (found.length) open(found[0][0], found[0][1], { id: id, goals: found }); else openSolo(id);
+  var found = goalsOf(id);
+  if (found.length) open(found[0][0], found[0][1], { id: id, goals: found, phase: phase }); else openSolo(id);
 }
 function setMulti(di, gi, item) {
   var m = document.getElementById("d-multi"); m.textContent = "";
@@ -958,11 +1073,11 @@ function openSolo(id) {
   setMulti(0, 0, null);
   document.getElementById("d-name").textContent = it.ja;
   document.getElementById("d-line").textContent = it.desc;
-  document.getElementById("d-count").textContent = it.kind;
+  document.getElementById("d-count").textContent = it.kind + " 1 本(目的の流れには入っていません)";
   body.textContent = "";
-  var solo = el("div", "solo"), box = el("div", "sbox"), tags = el("div", "tags"), dl = el("dl");
-  tags.appendChild(el("span", "kt " + it.look, it.kind)); if (it.mark) tags.appendChild(markOf(it)); if (it.licOk) tags.appendChild(okOf(it));
-  box.appendChild(tags); box.appendChild(el("span", "ja", it.ja)); box.appendChild(el("span", "en mono", it.id));
+  var solo = el("div", "solo"), dl = el("dl");
+  solo.appendChild(el("p", "alone", (it.kind === "規約" ? "この規約は" : "このスキルは") + "、どの目的の流れにも入っていません。単独で使います。そのため、絵と流れはありません。"));
+  if (it.mark || it.licOk) { var tags = el("div", "tags"); if (it.mark) tags.appendChild(markOf(it)); if (it.licOk) tags.appendChild(okOf(it)); solo.appendChild(tags); }
   [["使う工程", phaseText(it)], ["観点", it.views.join("、")], ["作者", it.author], [it.locLabel, it.loc, "mono"], ["注意", it.note]].forEach(function (r) {
     if (!r[1]) return;
     dl.appendChild(el("dt", null, r[0])); var dd = el("dd", r[2], r[1]);
@@ -970,7 +1085,7 @@ function openSolo(id) {
     dl.appendChild(dd);
   });
   if (it.licUrl) { var ld = el("dd", "mono"), la = el("a", null, it.licUrl); la.href = it.licUrl; la.target = "_blank"; la.rel = "noopener noreferrer"; ld.appendChild(la); dl.appendChild(el("dt", null, "ライセンスの原文")); dl.appendChild(ld); }
-  solo.appendChild(box); solo.appendChild(dl); solo.appendChild(el("p", "pmsg", "この物は、目的の流れに入っていません。"));
+  solo.appendChild(dl);
   body.appendChild(solo);
   document.getElementById("ov").hidden = false;
   body.scrollTop = 0;
@@ -1365,7 +1480,7 @@ function placeColumn(g, finals) {
   return col;
 }
 // 詳細の画面の上の部分: 小さい絵と、関連するスキルと規約
-function topSection(g) {
+function topSection(g, fromId) {
   var box = el("div", "gp-head"), top = el("div", "gp-top" + (g.pic ? "" : " nopic")), rel = el("div", "gp-rel");
   if (g.pic) {
     var big = el("button", "gp-big"); big.type = "button"; big.setAttribute("aria-label", g.name + "の絵を大きく開く");
@@ -1373,20 +1488,39 @@ function topSection(g) {
     big.addEventListener("click", function () { openBig(g, big); });
     top.appendChild(big);
   }
-  [["関連するスキル", g.steps.filter(function (s) { return !s.human; }).map(function (s) { return s.ja; })], ["関連する規約", g.rules.map(function (r) { return r.ja; })]].forEach(function (p) {
+  var skills = g.steps.filter(function (s) { return !s.human; }), at = skills.map(function (s) { return s.s; }).indexOf(fromId);
+  [["関連するスキル", skills.map(function (s) { return s.ja; })], ["関連する規約", g.rules.map(function (r) { return r.ja; })]].forEach(function (p) {
     var sec = el("div"), ul = el("ul"); sec.appendChild(el("h3", null, p[0]));
-    (p[1].length ? p[1] : ["なし"]).forEach(function (n) { ul.appendChild(el("li", null, n)); });
+    (p[1].length ? p[1] : ["なし"]).forEach(function (n, i) {
+      var li = el("li", null, n);
+      if (p[0] === "関連するスキル" && i === at) { li.className = "from"; li.textContent = ""; li.appendChild(el("span", null, n)); }
+      ul.appendChild(li);
+    });
     sec.appendChild(ul); rel.appendChild(sec);
     // 関連するスキルが 4 本以上のときは、先頭の 3 本だけを出し、残りはボタンで開く
     if (p[0] === "関連するスキル" && p[1].length > 3) {
       var rest = Array.prototype.slice.call(ul.children, 3), label = "ほか " + rest.length + " 本を開く", more = el("button", "gp-more", label);
       var show = function (on) { rest.forEach(function (li) { li.hidden = !on; }); more.setAttribute("aria-expanded", String(on)); more.textContent = on ? "たたむ" : label; };
       more.type = "button"; more.addEventListener("click", function () { show(more.getAttribute("aria-expanded") !== "true"); });
-      show(false); sec.appendChild(more);
+      show(at > 2); sec.appendChild(more);
     }
   });
   top.appendChild(rel); box.appendChild(top);
   return box;
+}
+// 工程の一覧から開いたときの帯。N は「流れ」に出る番号(使う人の作業は数えない)
+function fromBand(g, item) {
+  var n = g.steps.filter(function (s) { return !s.human; }).map(function (s) { return s.s; }).indexOf(item.id) + 1;
+  var box = el("div", "from-band"), p = el("p", null, item.phase === "*" ? "「全工程で使う物」の" : "工程「" + item.phase + "」の");
+  p.appendChild(el("b", null, "「" + ITEM[item.id].ja + "」"));
+  if (n) { p.appendChild(document.createTextNode("から開きました。この目的の ")); p.appendChild(el("b", null, n + " 番目")); p.appendChild(document.createTextNode(" の手順で使います。")); }
+  else p.appendChild(document.createTextNode("から開きました。この目的で守る規約です。"));
+  var go = el("button", null, n ? n + " 番目の手順へ進む" : "守る規約へ進む"); go.type = "button";
+  go.addEventListener("click", function () {
+    var hit = Array.prototype.filter.call(document.querySelectorAll(n ? "#d-body .step" : "#d-body .rule"), function (e) { return e.dataset.id === item.id; })[0];
+    if (hit) { hit.classList.add("hit"); hit.scrollIntoView({ block: "nearest" }); }
+  });
+  box.appendChild(p); box.appendChild(go); return box;
 }
 function open(di, gi, item) {
   var g = D[di].goals[gi], body = document.getElementById("d-body");
@@ -1397,7 +1531,8 @@ function open(di, gi, item) {
   document.getElementById("d-line").textContent = g.line;
   document.getElementById("d-count").textContent = counts(g, true);
   body.textContent = "";
-  var top = topSection(g); body.appendChild(top);
+  if (item) body.appendChild(fromBand(g, item));
+  body.appendChild(topSection(g, item && item.id));
   if (g.steps.length) {
     var finals = g.finals.map(function (x) { return x[1]; }), two = el("div", "two");
     body.appendChild(madeSection(g));
@@ -1420,10 +1555,6 @@ function open(di, gi, item) {
   }
   document.getElementById("ov").hidden = false;
   body.scrollTop = 0;
-  if (item) {
-    var hit = Array.prototype.filter.call(body.querySelectorAll(".step,.rule"), function (e) { return e.dataset.id === item.id; })[0];
-    if (hit) { hit.classList.add("hit"); hit.scrollIntoView({ block: "nearest" }); }
-  }
   document.getElementById("close").focus({ preventScroll: true });
 }
 // 開いている目的のモーダルだけを持つ HTML を作って保存する。保存先で使えないリンクと、ほかの目的へのボタンは外す
@@ -1458,7 +1589,22 @@ function shut() { if (EXPORTED) return; closeBig(); closePreview(); document.get
 document.getElementById("q").addEventListener("input", render);
 document.getElementById("sw-goal").addEventListener("click", function () { mode = "goal"; render(); });
 document.getElementById("sw-phase").addEventListener("click", function () { mode = "phase"; render(); });
-document.querySelectorAll("[data-ph]").forEach(function (b) { b.addEventListener("click", function () { phase = b.dataset.ph; render(); }); });
+document.querySelectorAll("[data-ph]").forEach(function (b) {
+  b.addEventListener("click", function () {
+    pickPhase(b.dataset.ph);
+    // 図の箱を押すと図が隠れるので、帯の同じ工程にフォーカスを移す
+    Array.prototype.forEach.call(document.querySelectorAll(".band .pb"), function (x) { if (x.dataset.ph === phase) x.focus({ preventScroll: true }); });
+  });
+});
+document.querySelectorAll(".vmap .pb, .allrow .pb").forEach(function (b) {
+  b.addEventListener("mouseenter", function () { setHover(b.dataset.ph); });
+  b.addEventListener("mouseleave", function () { setHover(null); });
+  b.addEventListener("focus", function () { if (document.documentElement.classList.contains("kb")) setHover(b.dataset.ph); });
+  b.addEventListener("blur", function () { setHover(null); });
+});
+document.getElementById("mapopen").addEventListener("click", function () { mapOpen = true; render(); document.getElementById("fold").focus({ preventScroll: true }); });
+document.getElementById("fold").addEventListener("click", function () { mapOpen = false; render(); document.getElementById("mapopen").focus({ preventScroll: true }); });
+document.getElementById("ph-sel").addEventListener("change", function () { pickPhase(this.value || null); });
 document.getElementById("close").addEventListener("click", shut);
 document.getElementById("save").addEventListener("click", saveGoal);
 document.getElementById("scrim").addEventListener("click", shut);
