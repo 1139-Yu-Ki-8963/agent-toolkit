@@ -1,6 +1,6 @@
 # テストケースの JSON の形
 
-このファイルは、テストケースの JSON(`テストケース-<工程>.json`、結果入りは `テストケース-<工程>-<番号>.json`)の欄、決まった値、空を許す欄と許さない欄を決める。形は `references/テストケースの JSON の形.schema.json` が持ち、`scripts/check-shape.mjs` が Ajv で確かめる。形で書けない決まり(下の節「検査が外れにするもの」)は `scripts/check-test-cases-json.js` が確かめ、引用がファイルの行にあることは `references/テストケースの JSON の形.つながり.json` を読む `scripts/check-links.mjs` が確かめる。どの検査も、外れを標準エラーに出して終了コード 1 を返す。値は、すべて架空の値で例を書く。
+このファイルは、テストケースの JSON(`テストケース-<工程>.json`、結果入りは、designing-black-box-test-cases が書く `テストケース-<工程>-<番号>.json` と、automating-e2e-test-execution が書く `テストケース-結果-<番号>.json`)の欄、決まった値、空を許す欄と許さない欄を決める。形は `references/テストケースの JSON の形.schema.json` が持ち、`scripts/check-shape.mjs` が Ajv で確かめる。形で書けない決まり(下の節「検査が外れにするもの」)は `scripts/check-test-cases-json.js` が確かめ、引用がファイルの行にあることは `references/テストケースの JSON の形.つながり.json` を読む `scripts/check-links.mjs` が確かめる。どの検査も、外れを標準エラーに出して終了コード 1 を返す。値は、すべて架空の値で例を書く。
 
 ## 目次
 
@@ -167,7 +167,7 @@
 
 ## 合格例
 
-全件が実行前の JSON の見本は `scripts/tests/見本の JSON/テストケース-単体.json`、結果入り(合格、不合格、保留、実行前を 1 件ずつ)の見本は `scripts/tests/見本の JSON/テストケース-結果-単体.json` である。テストケース 1 件の抜き出しは、次のとおりとする。
+全件が実行前の JSON の見本は、designing-black-box-test-cases の `scripts/tests/見本の JSON/テストケース-単体.json`、結果入り(合格、不合格、保留、実行前を 1 件ずつ)の見本は `scripts/tests/見本の JSON/テストケース-結果-単体.json` である。テストケース 1 件の抜き出しは、次のとおりとする。
 
 ```json
 {
