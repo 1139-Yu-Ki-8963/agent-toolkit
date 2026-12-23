@@ -16,14 +16,17 @@ export const BANNED_WORDS = ['まだ', '残って', '確かめていない', '�
 export const REQUIRED_ITEMS = ['git', 'アプリ', 'テスト用の DB'];
 // http と https の URL の中の文字は、PC のパスとして判定しないので、先に取り除く
 const URL_PART = /https?:\/\/[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]+/g;
-// ホーム、一時フォルダ、Windows のドライブ(区切りは \ と / の両方)。~/ は利用者とフォルダの名前を含まないので拾わない
+// ホーム、一時フォルダ、Windows のドライブ(区切りは \ と / の両方)
 const PC_PATH = /\/Users\/|\/home\/|(?<![A-Za-z])[A-Za-z]:[\\/]|~\\|\/tmp\/|\/private\/var\/|\/var\/folders\//;
+// ~/ で始まるパスは利用者の名前を含まないので、中の tmp や home を判定する前に取り除く。
+// 空白、区切りの記号、ひらがなで終わりにして、後ろに続く別のパスまで取り除かないようにする
+const TILDE_PATH = /~\/[^\s、。,;:=|"'`<>()()「」\u3041-\u309f]*/g;
 // {{値の名前}} の形の差し込みを拾い、中の名前を取り出す
 export const PLACEHOLDER = /\{\{([^{}]*)\}\}/g;
 // < と > で囲んだ、日本語を含む書き方(受け取る AI に値が伝わらない)
 const ANGLE_JA = /<[^<>]*[\u3040-\u30ff\u3400-\u9fff][^<>]*>/g;
 
-export const hasPcPath = (text) => PC_PATH.test(String(text).replace(URL_PART, ''));
+export const hasPcPath = (text) => PC_PATH.test(String(text).replace(URL_PART, '').replace(TILDE_PATH, ''));
 
 function* strings(value, ptr = '') {
   if (typeof value === 'string') yield [ptr, value];

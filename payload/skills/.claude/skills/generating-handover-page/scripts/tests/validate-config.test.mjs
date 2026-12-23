@@ -33,7 +33,8 @@ test('PC のパスの形を拾い、https の URL の中の文字は拾わない
     assert.equal(hasPcPath(`置き場は ${p.join('/')} です`), true, p.join('/'));
   }
   assert.equal(hasPcPath(`~${'\\'}x`), true, '~ と \\');
-  for (const p of ['~/.pgpass', '~/projects/sample-shop']) assert.equal(hasPcPath(`${p} を使う`), false, p);
+  for (const p of ['.pgpass', 'projects/sample-shop', 'tmp/x', 'home/x', 'work/tmp/x']) assert.equal(hasPcPath(`~/${p} を使う`), false, p);
+  for (const root of ['Users', 'home', 'tmp']) assert.equal(hasPcPath(`~/.pgpassと${['', root, 'x'].join('/')}`), true, `~/ の後ろに続く ${root}`);
   assert.equal(hasPcPath(`C:${'\\'}work`), true, 'ドライブ文字');
   assert.equal(hasPcPath(`D:${'/'}work`), true, 'ドライブ文字と /');
   assert.equal(hasPcPath(`https://example.com/${'home'}/${'tmp'}/a`), false, 'URL');
