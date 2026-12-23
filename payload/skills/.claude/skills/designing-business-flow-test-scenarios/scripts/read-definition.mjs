@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 入力の定義の JSON を確かめ、定義のパスの形に、業務の名前から決めた値を当てて、読むファイルと見出し(確定した置き場)と、工程のテストの決めごとを確定する。読む範囲を、実行者の選び方で変えないようにする。
+// 目的: 入力の定義の JSON を確かめ、定義のパスの形に、業務のページと業務の名前から決めた値を当てて、読むファイルと見出し(確定した置き場)と、工程のテストの決めごとを確定する。読む範囲を、実行者の選び方で変えないようにする。
 // 引数: "<一時フォルダのパス>" "<作業フォルダ>" "<この定義のファイル>" "<業務の名前>" "<工程(結合か総合)>" [--request "<依頼の文面>"] [--value "{名前}=中身"]...
 // 読むもの: 入力の定義、資料のフォルダの下のファイル、references/シナリオに要る情報の項目.json、references/テストの決めごと.json、<一時フォルダのパス>/値の選び.json(実行者が候補から選んだ値。[{"値": "{名前}", "選び": [{"中身": "…", "根拠": [{"ファイル": "…", "行": 1}]}]}])
 // 書くもの: 確定できたときだけ <一時フォルダのパス>/置き場.json。標準出力に、確定した結果か、選ぶ候補の JSON を 1 つ出す
@@ -210,19 +210,36 @@ function main(argv) {
 
   const show = (full) => showFrom(work, full);
 
+  // 全部の工程の「資料との対応」が指す、業務の資料
+  const mapped = () => Object.values(def[F.mapping]).flatMap((rows) => rows.flatMap((r) => r.資料.filter((d) => d.種類 === '業務の資料').map((d) => ({ 情報: r.情報, パス: d.パス }))));
+
   // 業務のページは、ファイルの最初の見出しで引く
   let page = null;
   let excluded = [];
   if (folders.業務の資料) {
     // 総合の「業務の結果を変える条件」だけが指すファイル(条件の表)は、業務の流れのページと同じ最初の見出しを持つので、ページに数えない
-    const pointed = (isCondition) => new Set(Object.entries(def[F.mapping]).flatMap(([p, rows]) => rows
+    const pointed = (isCondition, skip = new Set()) => new Set(Object.entries(def[F.mapping]).flatMap(([p, rows]) => rows
       .filter((r) => (p === CONDITION.phase && r.情報 === CONDITION.info) === isCondition)
       // 条件の表は、{ } をどれも何にでも当たるものとして探す。ファイルの名前が業務の名前と違うプロジェクトでも見つけるためである
-      .flatMap((r) => r.資料.filter((d) => d.種類 === '業務の資料').flatMap((d) => matchFiles(folders.業務の資料, d.パス, isCondition ? {} : { [BUSINESS]: business }).map((m) => m.full)))));
+      .flatMap((r) => r.資料.filter((d) => d.種類 === '業務の資料' && !skip.has(d.パス)).flatMap((d) => matchFiles(folders.業務の資料, d.パス, isCondition ? {} : { [BUSINESS]: business }).map((m) => m.full)))));
     const elsewhere = pointed(false);
-    const tables = new Set([...pointed(true)].filter((f) => !elsewhere.has(f)));
+    const tablesOf = (skip) => new Set([...pointed(true, skip)].filter((f) => !elsewhere.has(f)));
+    // ほかの情報と同じパスの形を指す条件の資料は、ページも当たる。条件の表として除くとページが残らないときは、その形を条件の表を指すものに数えない
+    const shared = new Set(Object.entries(def[F.mapping]).flatMap(([p, rows]) => rows
+      .filter((r) => !(p === CONDITION.phase && r.情報 === CONDITION.info)).flatMap((r) => r.資料.map((d) => d.パス))));
+    // ページは、{業務} を持つパスの形に当たるファイルから選ぶ。そこに当たる見出しが無い定義(パスの形がページのファイルを {業務} で指さない)は、フォルダの全部から選ぶ
+    const titled = (files, tables) => files.filter((f) => !tables.has(f)).map((f) => ({ file: f, title: pageTitle(f) })).filter((x) => x.title && nfc(x.title.name) === nfc(business));
+    const shaped = [...new Set(mapped().filter((d) => d.情報 !== CONDITION.info && holes(d.パス).includes(BUSINESS))
+      .flatMap((d) => matchFiles(folders.業務の資料, d.パス).map((m) => m.full)).filter((f) => /\.(md|txt)$/i.test(f)))].sort();
+    let tables = tablesOf(new Set());
+    let pages = titled(shaped, tables);
+    if (!pages.length) {
+      const kept = tablesOf(shared);
+      pages = titled(shaped, kept);
+      if (pages.length) tables = kept;
+    }
+    if (!pages.length) pages = titled(walk(folders.業務の資料), tables);
     excluded = [...tables];
-    const pages = walk(folders.業務の資料).filter((f) => !tables.has(f)).map((f) => ({ file: f, title: pageTitle(f) })).filter((x) => x.title && nfc(x.title.name) === nfc(business));
     if (pages.length === 0) errors.push(`業務「${business}」のページが、業務の資料のフォルダに無い(ファイルの最初の見出しが「${business}」か「${business}の業務フロー」のファイルを置く)`);
     else if (pages.length > 1) errors.push(`業務「${business}」のページが ${pages.length} 件ある(${pages.map((x) => show(x.file)).join('、')})。1 件にする`);
     else page = { file: pages[0].file, line: pages[0].title.line };
@@ -255,15 +272,29 @@ function main(argv) {
     return [...out].sort();
   };
 
-  // 業務の流れのページから決まる値。業務のページのパスがパスの形に当たれば、スクリプトが決める
-  const fixedByBusiness = values.has(BUSINESS) || how.get(BUSINESS) === HOW.chat ? { [BUSINESS]: business } : {};
+  // 業務のページのパスがパスの形に当たるときの、{ } の中身。業務の名前を当てて当たる形は、その中身を使う
+  const fromPage = (pattern) => {
+    const on = (fixed) => matchFiles(folders.業務の資料, pattern, fixed).filter((m) => m.full === page.file).map((m) => m.got);
+    const named = on({ [BUSINESS]: business });
+    return named.length ? named : on({});
+  };
+  const patterns = mapped().filter((d) => d.情報 !== CONDITION.info);
+  const captured = (list, name) => [...new Set(list.flatMap((d) => fromPage(d.パス)).map((got) => got[name]).filter((v) => v !== undefined).map(nfc))];
   for (const name of used.filter((n) => how.get(n) === HOW.page)) {
-    const got = new Set();
-    for (const d of docs.filter((x) => x.種類 === '業務の資料' && holes(x.パス).includes(name))) {
-      for (const m of matchFiles(folders.業務の資料, d.パス, fixedByBusiness)) if (m.full === page.file && m.got[name] !== undefined) got.add(nfc(m.got[name]));
-    }
-    if (got.size) values.set(name, [...got].sort());
+    const got = captured(patterns.filter((d) => holes(d.パス).includes(name)), name);
+    if (got.length) values.set(name, got.sort());
   }
+  // {業務} に当てる値は、{業務} を持つ形で業務のページから決めた値と、業務の名前
+  if (used.includes(BUSINESS)) {
+    const decided = captured(patterns.filter((d) => holes(d.パス).includes(BUSINESS)), BUSINESS);
+    values.set(BUSINESS, [...new Set([...decided, nfc(business)])]);
+  }
+  // 条件の表がどの値でも見つからず、ページが {業務} を持つ形に当たらないときに当てる値。値を 1 つだけ持つ形の中身、無ければページのファイルの名前
+  const fallback = () => {
+    if (captured(patterns.filter((d) => holes(d.パス).includes(BUSINESS)), BUSINESS).length) return [];
+    const single = [...new Set(patterns.filter((d) => holes(d.パス).length === 1).flatMap((d) => fromPage(d.パス)).flatMap((got) => Object.values(got)).map(nfc))];
+    return single.length ? single : [nfc(path.basename(page.file).replace(/\.(md|txt)$/i, ''))];
+  };
   const pending = used.filter((n) => how.get(n) === HOW.page && !values.has(n));
   let choices = [];
   const choicePath = path.join(tmp, '値の選び.json');
@@ -316,12 +347,6 @@ function main(argv) {
   }
   for (const name of used.filter((n) => how.get(n) === HOW.all)) values.set(name, candidatesOf(name));
 
-  // 業務のページから決める値。値を 1 つだけ持つ業務の資料のパスの形がページに当たれば、その中身を使い、ページのファイルの名前を後ろに置く
-  const fromPage = () => {
-    const out = docs.filter((x) => x.種類 === '業務の資料' && x.情報 !== CONDITION.info && holes(x.パス).length === 1)
-      .flatMap((x) => matchFiles(folders.業務の資料, x.パス).filter((m) => m.full === page.file).flatMap((m) => Object.values(m.got)));
-    return [...new Set([...out, path.basename(page.file).replace(/\.(md|txt)$/i, '')].map(nfc))];
-  };
   // 定義のパスの形に値を当てて、読むファイルと見出しを確定する
   const places = [];
   const notFound = [];
@@ -329,22 +354,29 @@ function main(argv) {
     let combos = [{}];
     for (const h of holes(d.パス)) combos = combos.flatMap((c) => (values.get(h) ?? []).map((v) => ({ ...c, [h]: v })));
     let results = combos.map((c) => ({ c, files: matchFiles(folders[d.種類], d.パス, c) }));
-    // 条件の表が業務の名前で見つからないときは、業務のページから決めた値を {業務} に当てる
     if (phase === CONDITION.phase && d.情報 === CONDITION.info && holes(d.パス).includes(BUSINESS) && !results.some((r) => r.files.length)) {
-      const found = fromPage().map((v) => combos.map((c) => ({ c: { ...c, [BUSINESS]: v }, files: matchFiles(folders[d.種類], d.パス, { ...c, [BUSINESS]: v }) })))
-        .filter((rs) => rs.some((r) => r.files.length));
-      const hits = new Set(found.flatMap((rs) => rs.flatMap((r) => r.files.map((x) => x.full))));
-      if (found.length > 1 && hits.size > found[0].flatMap((r) => r.files).length) errors.push(`条件の表が 1 つに決まらない(${[...hits].map(show).join('、')})。パス「${d.パス}」に当たる表を 1 つにする`);
-      else if (found.length) results = found[0];
+      const more = fallback().flatMap((v) => combos.map((c) => ({ ...c, [BUSINESS]: v }))).map((c) => ({ c, files: matchFiles(folders[d.種類], d.パス, c) }));
+      results = [...results, ...more];
     }
     const hit = results.filter((r) => r.files.length);
+    // 業務のページから決めた値が 2 つ以上あり、別々の条件の表に当たるときは、どれか 1 つに決まらないので止める
+    if (phase === CONDITION.phase && d.情報 === CONDITION.info) {
+      const byName = new Map();
+      for (const r of hit) if (r.c[BUSINESS] !== undefined && r.c[BUSINESS] !== business) byName.set(r.c[BUSINESS], [...(byName.get(r.c[BUSINESS]) ?? []), ...r.files.map((x) => x.full)]);
+      const sets = new Set([...byName.values()].map((v) => JSON.stringify([...v].sort())));
+      if (sets.size > 1) errors.push(`条件の表が 1 つに決まらない(${[...new Set([...byName.values()].flat())].map(show).join('、')})。パス「${d.パス}」に当たる表を 1 つにする`);
+    }
     const lost = (c) => notFound.push({ 情報: d.情報, 種類: d.種類, パス: d.パス, 値: Object.entries(c).map(([k, v]) => `${k}=${v}`).join('、') });
     for (const name of holes(d.パス)) for (const v of noFile.get(name) ?? []) lost({ [name]: v });
     // {業務} のほかの値を当てたパスにファイルが無いときは、値が 1 つだけでも「見つからない資料」に出す
     const byValue = holes(d.パス).some((h) => h !== BUSINESS);
-    if (byValue) for (const r of results.filter((x) => !x.files.length)) lost(r.c);
+    // {業務} のどの値でもファイルが無い組だけを、業務の名前で出す
+    const others = (c) => JSON.stringify({ ...c, [BUSINESS]: undefined });
+    const hitKeys = new Set(hit.map((r) => others(r.c)));
+    const missed = new Map(results.filter((r) => !hitKeys.has(others(r.c))).map((r) => [others(r.c), BUSINESS in r.c ? { ...r.c, [BUSINESS]: business } : r.c]));
+    if (byValue) for (const c of missed.values()) lost(c);
     if (!hit.length) { notices.push(`「${d.情報}」の資料 ${d.パス} は、業務「${business}」には無いので、読まずに進む`); continue; }
-    for (const r of hit) for (const f of r.files) {
+    for (const f of new Map(hit.flatMap((r) => r.files).map((x) => [x.full, x])).values()) {
       const place = { 情報: d.情報, 種類: d.種類, ファイル: show(f.full), 見出し: d.見出し ?? '' };
       const res = resolvePlace(place, work);
       if (res.errors) errors.push(...res.errors);

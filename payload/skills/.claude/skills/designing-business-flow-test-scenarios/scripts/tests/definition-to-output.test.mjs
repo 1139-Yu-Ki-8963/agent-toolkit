@@ -129,7 +129,7 @@ test('知らない情報の名前は知らせて使わず、業務のページ�
   ({ r } = resolve(root, '出荷', '結合'));
   assert.equal(r.status, 1);
   assert.ok(r.stderr.includes('業務「出荷」のページが'), r.stderr);
-  put(root, '資料/業務/古い受注.md', '# 受注\n');
+  put(root, '資料/業務/古い受注の業務フロー.md', '# 受注\n');
   ({ r } = resolve(root, '受注', '結合'));
   assert.equal(r.status, 1);
   assert.ok(r.stderr.includes('2 件'), r.stderr);
@@ -498,7 +498,7 @@ test('業務の流れのページと同じ最初の見出しを持つ条件の�
   assert.equal(all.r.status, 0, all.r.stderr);
   const places = read(path.join(all.dir, '置き場.json'))['確定した置き場'];
   assert.ok(places.some((p) => p.情報 === '業務の結果を変える条件' && p.ファイル === '入力/資料/業務/条件/返品.md'), JSON.stringify(places));
-  put(root, '入力/資料/業務/古い返品.md', '# 返品\n');
+  put(root, '入力/資料/業務/古い返品の業務フロー.md', '# 返品\n');
   const two = resolvePacked(root, '総合');
   assert.equal(two.r.status, 1);
   assert.ok(two.r.stderr.includes('2 件'), two.r.stderr);
@@ -619,4 +619,45 @@ test('入力の定義を管理するスキルが新しく作った定義を、�
     assert.equal(r.status, 0, r.stderr);
     assert.deepEqual(JSON.parse(r.stdout)['知らせ'], []);
   }
+});
+
+test('業務のページのファイルの名前が業務の名前と違っても、{領域} と {業務} をページのパスから決め、結合と総合で 2 つの資料を読む', () => {
+  const { root } = packedFolder('領域と別の名前', (def) => {
+    def['パスの中の値'].push({ 値: '{領域}', 決まり方: '業務の流れのページから' });
+    for (const rows of Object.values(def['資料との対応'])) for (const row of rows) {
+      if (row['資料'].some((d) => d['パス'] === '{業務}の業務フロー.md')) row['資料'] = ['流れ', '手順'].map((dir) => ({ 種類: '業務の資料', パス: `${dir}/{領域}/{業務}.md` }));
+    }
+  });
+  const base = path.join(root, '入力', '資料', '業務');
+  fs.mkdirSync(path.join(base, '流れ', '販売'), { recursive: true });
+  fs.renameSync(path.join(base, '返品の業務フロー.md'), path.join(base, '流れ', '販売', 'return.md'));
+  put(root, '入力/資料/業務/手順/販売/return.md', '# 返品の手順\n\n## 手順\n\n- 担当者が返品の品を確かめる。\n');
+  for (const phase of ['結合', '総合']) {
+    const dir = fs.mkdtempSync(path.join(root, 'tmp-'));
+    put(dir, '値の選び.json', [{ 値: '{申請の種類}', 選び: [{ 中身: '通常', 根拠: [{ ファイル: '入力/資料/業務/流れ/販売/return.md', 行: 5 }] }] }]);
+    const r = run(root, 'read-definition.mjs', dir, root, '入力/入力の定義.json', '返品', phase);
+    assert.equal(r.status, 0, r.stderr + r.stdout);
+    const out = read(path.join(dir, '置き場.json'));
+    const value = (name) => out['パスの中の値'].find((x) => x['値'] === name)['中身'];
+    assert.deepEqual(value('{領域}'), ['販売']);
+    assert.deepEqual(value('{業務}'), ['return', '返品']);
+    const files = new Set(out['確定した置き場'].map((p) => p.ファイル));
+    for (const file of ['入力/資料/業務/流れ/販売/return.md', '入力/資料/業務/手順/販売/return.md']) assert.ok(files.has(file), file);
+    assert.deepEqual(out['見つからない資料'], []);
+  }
+});
+
+test('条件の表と業務のページが同じパスの形でも、ファイルの名前が違う業務のページを除かない', () => {
+  const { root } = packedFolder('同じ形', (def) => {
+    def['パスの中の値'].push({ 値: '{領域}', 決まり方: '業務の流れのページから' });
+    for (const rows of Object.values(def['資料との対応'])) for (const row of rows) for (const d of row['資料']) if (d['パス'] === '{業務}の業務フロー.md') d['パス'] = '流れ/{領域}/{業務}.md';
+    def['資料との対応']['総合'][1]['資料'] = [{ 種類: '業務の資料', パス: '流れ/{領域}/{業務}.md' }];
+  });
+  const base = path.join(root, '入力', '資料', '業務');
+  fs.mkdirSync(path.join(base, '流れ', '販売'), { recursive: true });
+  fs.renameSync(path.join(base, '返品の業務フロー.md'), path.join(base, '流れ', '販売', 'return.md'));
+  const dir = fs.mkdtempSync(path.join(root, 'tmp-'));
+  put(dir, '値の選び.json', [{ 値: '{申請の種類}', 選び: [{ 中身: '通常', 根拠: [{ ファイル: '入力/資料/業務/流れ/販売/return.md', 行: 5 }] }] }]);
+  const r = run(root, 'read-definition.mjs', dir, root, '入力/入力の定義.json', '返品', '総合');
+  assert.equal(r.status, 0, r.stderr + r.stdout);
 });
