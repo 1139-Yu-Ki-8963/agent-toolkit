@@ -101,6 +101,18 @@ export function validate(configPath, kitDir) {
     ...list(c.補足資料).flatMap((x, i) => list(rec(x).パス).map((p, j) => [`/補足資料/${i}/パス/${j}`, p])),
     ...list(c.資料へのお願い).map((x, i) => [`/資料へのお願い/${i}/見本のパス`, rec(x).見本のパス]),
   ];
+  // 説明のページは「置く場所へは、設置のプロンプトが写します」と書くので、補足資料のパスか、その上のフォルダが設置のプロンプトにあることを確かめる
+  const setup = rec(c.プロンプト).設置;
+  if (typeof setup === 'string') {
+    for (const [i, x] of list(c.補足資料).entries()) {
+      for (const [j, rel] of list(rec(x).パス).entries()) {
+        if (typeof rel !== 'string' || rel === '') continue;
+        const parts = rel.replace(/\/$/, '').split('/');
+        const names = parts.map((_, n) => parts.slice(0, n + 1).join('/') + (n + 1 < parts.length || rel.endsWith('/') ? '/' : ''));
+        if (!names.some((name) => setup.includes(name))) add(`/補足資料/${i}/パス/${j}`, `設置のプロンプトが写さない(${rel})`, '設置のプロンプトに、このパスか、その上のフォルダを書く');
+      }
+    }
+  }
   for (const [ptr, rel] of paths) {
     if (typeof rel !== 'string' || rel === '') continue;
     if (path.posix.isAbsolute(rel) || path.win32.isAbsolute(rel)) {
