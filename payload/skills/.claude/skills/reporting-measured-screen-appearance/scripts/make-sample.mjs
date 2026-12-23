@@ -2,7 +2,7 @@
 // 目的: 架空の調べる skill の結果と、架空の画面で測った要素から、補った版の結果を一時フォルダに作り、報告の HTML を見本のフォルダに書く(同じ入力から、いつも同じ中身になる)。テストが使う架空の結果と測った要素の部品(関数 sampleInventory、sampleMeasured)も持つ
 // 引数: "<見本のフォルダ>"
 // 読むもの: ./build-augmented.mjs、./build-report.mjs、./usage-table.mjs、./content-id.mjs
-// 書くもの: <見本のフォルダ>/画面の見た目の現状調査結果(補った版).html。環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 書くもの: <見本のフォルダ>/画面の見た目の現状調査結果.html。環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 は書いた。2 は呼び出しの誤り
 import fs from 'node:fs';
 import os from 'node:os';
@@ -61,7 +61,7 @@ function main(argv) {
     fs.mkdirSync(path.join(out, '画面の写真'), { recursive: true });
     for (const p of photos) fs.copyFileSync(p.元, path.join(out, p.先));
     fs.mkdirSync(argv[0], { recursive: true });
-    fs.writeFileSync(path.join(argv[0], '画面の見た目の現状調査結果(補った版).html'), buildHtml(next, out));
+    fs.writeFileSync(path.join(argv[0], '画面の見た目の現状調査結果.html'), buildHtml(next, out));
     return 0;
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });

@@ -16,7 +16,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sample-'));
 process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
 const run = (...a) => spawnSync(process.execPath, [path.join(HERE, '..', 'make-sample.mjs'), ...a], { encoding: 'utf8' });
-const NAME = '画面の見た目の現状調査結果(補った版).html';
+const NAME = '画面の見た目の現状調査結果.html';
 
 test('2 回流しても同じ中身で、写真を data URI で持ち、外のファイルを読まない', () => {
   assert.equal(run(path.join(tmp, 'a')).status, 0);
