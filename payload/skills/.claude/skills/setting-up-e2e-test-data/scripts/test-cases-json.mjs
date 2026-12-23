@@ -78,6 +78,19 @@ export function caseRow(c) {
 // 元の文を探す対象の字: 表の形の字と、JSON の欄の字
 export const rowHaystack = (row) => [...row, ...(row.raw ?? [])].join(' | ');
 
+// 画面の URL を決めていない提案が、元の JSON で片づいたか(元の文の名前の画面が、いまは仮の番号のない URL を持つか)。
+// 画面の名前は URL を決めても変わらず、元の文が行に残り続けるので、名前でなく URL で見分ける。
+export const URL_BASIS = 'テストケースが画面の URL を決めていない';
+export const urlDecided = (row, from, basis) => {
+  if (from === '' || !basis.startsWith(URL_BASIS)) return false;
+  const head = `画面: ${from}(`;
+  const hay = rowHaystack(row);
+  const at = hay.indexOf(head);
+  if (at < 0) return false;
+  const inner = hay.slice(at + head.length).split(')')[0];
+  return /^(https?:\/\/|\/)/.test(inner.trim()) && !/仮-\d+|<決める値/.test(inner);
+};
+
 export function casesTable(obj) {
   return { head: '', cols: CASE_COLS, rows: list(obj?.テストケース).filter(isObj).map(caseRow) };
 }

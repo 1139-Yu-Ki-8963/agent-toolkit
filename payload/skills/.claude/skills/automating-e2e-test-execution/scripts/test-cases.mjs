@@ -124,11 +124,16 @@ const joinSteps = (list) => list.map((s, i) => (s === '' ? null : `${i + 1}. ${s
 
 // 前提条件の欄を、「だれ: 〜。画面: 〜。データ: 〜。」の 1 つの文にする(正規表現で読む検査が、この文を読む)。
 // 画面の括弧の中は、URL と仮の番号を読点で並べる。名前が「なし」で始まる画面(API だけの行と外部の画面)は、名前だけを書く。
+// 利用者、画面、データの文の末尾の「。」は外す(仮の番号を「。」の前に付け、setting-up-e2e-test-data の preText と同じ文にする)。
+// 文の中に仮の番号があるときは、足さない。
 export function preText(r) {
-  const who = r.役割の仮.length > 0 ? `${r.役割}(${kari(r.役割の仮).join('、')})` : r.役割;
+  const noStop = (s) => String(s ?? '').trim().replace(/。+$/u, '');
+  const withKari = (text, nums) => (nums.length > 0 && !/仮-\d+/.test(text) ? `${text}(${kari(nums).join('、')})` : text);
+  const who = withKari(noStop(r.役割), r.役割の仮);
+  const name = noStop(r.画面名);
   const inner = [r.URL, ...kari(r.画面の仮)].filter((x) => x !== '');
-  const screen = r.画面名.startsWith('なし') || inner.length === 0 ? r.画面名 : `${r.画面名}(${inner.join('、')})`;
-  const data = r.データの仮.length > 0 ? `${r.データ}(${kari(r.データの仮).join('、')})` : r.データ;
+  const screen = name.startsWith('なし') || inner.length === 0 ? name : `${name}(${inner.join('、')})`;
+  const data = withKari(noStop(r.データ), r.データの仮);
   return `だれ: ${who}。画面: ${screen}。データ: ${data}。`;
 }
 

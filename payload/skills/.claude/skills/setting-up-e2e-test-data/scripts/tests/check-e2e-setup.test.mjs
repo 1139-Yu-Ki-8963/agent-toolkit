@@ -1388,6 +1388,63 @@ docker(['compose', '-p', 'shop-e2e', 'down', '-v']);
     check('parts は、準備情報の引数がないと 2', run('parts').status === 2);
     rm('lib'); rm('screens');
   }
+  // 2 つの工程の行が 1 つの準備情報にある形。先に準備した単体の行は、いまの工程(結合)の needs と verified の外れにしない。
+  {
+    sec(S1);
+    const HEAD_T = '| ID | 前提条件 |\n|---|---|\n';
+    w('元/テストケース-二工程-単体.json', `# 単体のテストケース\n\n${HEAD_T}| TC-101 | だれ: 店員。画面: 会員の一覧(/members)。データ: 会員が 1 人いる。 |\n`);
+    w('元/テストケース-二工程-結合.json', `# 結合のテストケース\n\n${HEAD_T}| TC-001 | だれ: 店員。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 |\n`);
+    w(M('二工程'), PROPOSAL);
+    w('cases/単体/テストケースの場所.json', JSON.stringify({ 'テストケースの JSON': path.join(tmp, '元/テストケース-二工程-単体.json') }));
+    const two = (...rows) => { wi('info/準備情報-二工程.json', datas(rows)); return run('needs', '元/テストケース-二工程-結合.json', 'info/準備情報-二工程.json', M('二工程')); };
+    const now = need('注文が 1 件ある', ['TC-001']);
+    const old = need('会員が 1 人いる', ['TC-101'], { status: 'まだ' });
+    let r = two(now, old);
+    check('needs は先に準備したほかの工程の行を、外れにしない', r.status === 0, r.stdout);
+    r = two(now, old, need('在庫が 1 つある', ['TC-900']));
+    check('needs はどの工程の組にも合わない行を外れにする', r.status === 1 && /「在庫が 1 つある」は、テストケースの JSON の前提条件にない/.test(r.stdout) && !/会員/.test(r.stdout), r.stdout);
+    r = two(now, need('会員が 1 人いる', ['TC-102']));
+    check('needs は文が同じで ID が違うほかの工程の行を外れにする', r.status === 1 && /「会員が 1 人いる」は、テストケースの JSON の前提条件にない/.test(r.stdout), r.stdout);
+    r = two(old);
+    check('needs はいまの工程の行の抜けを外れにする', r.status === 1 && /「注文が 1 件ある」の行がない/.test(r.stdout), r.stdout);
+    wi('info/準備情報-二工程.json', datas([now, old]));
+    w('work/results/two/setup.json', report([[['setup', 'clerk でログインする'], 'passed'], [['setup', 'manager でログインする'], 'passed']]));
+    w('work/results/two/prep.json', report([[['[準備] 結合-TC-001', '手順の最初の画面に対象のデータが出る'], 'passed']]));
+    r = run('verified', 'info/準備情報-二工程.json', '結合', 'work/results/two/setup.json', 'work/results/two/prep.json', '元/テストケース-二工程-結合.json');
+    check('verified は先に準備したほかの工程の行の状態と群を求めない', r.status === 0, r.stdout);
+
+    // ほかの工程のテストのファイルが残る形
+    const login = () => {};
+    const MD_U = HEAD_T + '| TC-001 | だれ: 店員。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 |\n';
+    const open = (u) => `import { test } from 'e2e';\ntest('画面を開く', async ({ app }) => {\n  await app.open('${u}');\n});\n`;
+    const files = (other) => ({ 'cases/結合/結合-TC-001.e2e.ts': open('/orders'), 'cases/単体/単体-TC-101.e2e.ts': open(other) });
+    r = urls(MD_U, login, files('/members'));
+    check('urls はほかの工程のテストのファイルを、その工程の行の URL で合格にする', r.status === 0, r.stdout);
+    r = urls(MD_U, login, files('/orders'));
+    check('urls はほかの工程のファイルが、その工程の行にない URL を開くと外れにする', r.status === 1 && /cases\/単体\/単体-TC-101\.e2e\.ts/.test(r.stdout), r.stdout);
+    rm('cases/単体/テストケースの場所.json');
+    r = urls(MD_U, login, files('/members'));
+    check('urls は場所のファイルがない置き場のファイルが URL を開くと外れにする', r.status === 1 && /テストケースの ID を持たない部品は URL を開かない/.test(r.stdout), r.stdout);
+    rm('cases/単体');
+    rm('cases/結合/結合-TC-001.e2e.ts');
+  }
+
+  // 画面の URL を決めていない提案は、元の JSON が URL を決めたら片づいた提案にする。
+  {
+    const md = (url) => `# 結合のテストケース\n\n| ID | 前提条件 |\n|---|---|\n| TC-003 | だれ: 店員。画面: 決済(${url})。データ: 注文が 2 件ある。 |\n`;
+    const row = `${PROPOSAL}| TC-003 | 決済 | 決済(/pay) | テストケースが画面の URL を決めていない。 | する |\n`;
+    const go = (url, now) => { w('元/テストケース-URL の提案.json', md(url)); w(P('URL の提案'), row); w(M('URL の提案'), now); return run('proposals', M('URL の提案'), P('URL の提案'), '元/テストケース-URL の提案.json'); };
+    let r = go('/pay', PROPOSAL);
+    check('proposals は URL が決まった提案の行が消えたのを、片づいた提案にする', r.status === 0 && /元の JSON で片づいた提案: TC-003/.test(r.stdout), r.stdout);
+    r = go('なし', PROPOSAL);
+    check('proposals は画面の括弧の中が URL でない字のとき、消えた提案の行を外れにする', r.status === 1, r.stdout);
+    r = go('/pay', row);
+    check('proposals は URL が決まったのに承認の行が残ると外れにする', r.status === 1 && /TC-003: 承認が「する」で/.test(r.stdout), r.stdout);
+    r = go('仮-2', PROPOSAL);
+    check('proposals は URL が仮のままで提案の行が消えると外れにする', r.status === 1 && /TC-003: 前の突き合わせの承認「する」の行が、消されて/.test(r.stdout), r.stdout);
+    r = go('仮-2', row);
+    check('proposals は URL が仮のままで承認の行が残るのを合格にする', r.status === 0, r.stdout);
+  }
   // 失敗の文は標準エラーに出し、最後の行が直し方を持ち、標準出力に失敗の文を出さない
   {
     const bad = runRaw('pins');

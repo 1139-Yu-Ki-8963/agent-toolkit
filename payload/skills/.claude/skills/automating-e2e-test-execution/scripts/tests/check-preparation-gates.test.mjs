@@ -141,6 +141,23 @@ try {
   check('npm の引数の並び', JSON.stringify(calls()) === JSON.stringify(want), JSON.stringify(calls()));
   check('「A か B」の呼び名を、呼び名と役割だけで出し、当たる利用者のいない呼び名の行を出さない', r0.stdout.includes('呼び名の役割: 店員か店長: 店員、店長') && !r0.stdout.includes('当たる利用者のいない呼び名の行') && !r0.stdout.includes(SECRET), r0.stdout.trim());
 
+  // 2 つの工程の行が 1 つの準備情報にある形。ほかの工程(単体)の行は、状態が「まだ」でも、いまの工程(結合)のアカウントの準備の検査に入れない。
+  const twoStages = (name, f) => {
+    const dir = path.join(tmp, name);
+    makeOk(dir);
+    w(dir, '元/テストケース-単体.md', '# 単体のテストケース\n\n| ID | 前提条件 | つながる前の行 | 準備 | 手順 | 期待結果 |\n|---|---|---|---|---|---|\n| TC-001 | だれ: 店員。画面: 返品の一覧(/returns)。データ: 返品が 1 件ある。 | なし | なし | 1. 「返品」を押す。 | 1. 「受付」と出る。 |\n');
+    info(dir, (c) => { c.データ.requiredData.push({ id: 'one-return', name: '返品が 1 件ある', caseIds: ['TC-001'], status: 'まだ', evidence: EV }); f?.(c.データ.requiredData); });
+    return run(dir, {}, '結合').stdout;
+  };
+  const s1 = twoStages('two-ok');
+  check('ほかの工程の行がある形で、アカウントは 0', code(s1, 'アカウント') === '0', s1.trim());
+  const s2 = twoStages('two-unknown', (rows) => rows.push({ id: 'none', name: '棚卸しが 1 件ある', caseIds: ['TC-001'], status: 'できている', evidence: EV }));
+  check('どの工程にも合わない行があれば、アカウントは 1', code(s2, 'アカウント') === '1' && s2.includes('「棚卸しが 1 件ある」は、テストケースの JSON の前提条件にない'), s2.trim());
+  const s3 = twoStages('two-id', (rows) => { rows.at(-1).caseIds = ['TC-009']; });
+  check('ほかの工程と文が同じで ID が違う行があれば、アカウントは 1', code(s3, 'アカウント') === '1' && s3.includes('「返品が 1 件ある」は、テストケースの JSON の前提条件にない'), s3.trim());
+  const s4 = twoStages('two-missing', (rows) => rows.splice(0, 1));
+  check('いまの工程の行が抜けていれば、アカウントは 1', code(s4, 'アカウント') === '1' && s4.includes('「注文が 1 件ある」の行がない'), s4.trim());
+
   // 正常(例 1 の続き): 「だれ:」の括弧の中の「、」は呼び名を分けない(setting-up-e2e-test-data の whoNames の写しで分ける)。
   const paren = path.join(tmp, 'paren');
   makeOk(paren);

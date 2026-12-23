@@ -15,7 +15,7 @@ import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { readSecrets, inspectSecrets } from './check-users-env.mjs';
 import { e2ePath, withPublicPrefix } from './e2e-layout.mjs';
-import { jsonTables, readJsonFile, rowHaystack } from './test-cases-json.mjs';
+import { jsonTables, readJsonFile, rowHaystack, urlDecided } from './test-cases-json.mjs';
 import { validatePlace, validatePlan, validateMatching } from './check-setup-json.mjs';
 
 const [dir, cmd, ...args] = process.argv.slice(2);
@@ -65,8 +65,8 @@ const notes = [];
 
 // テストケースの JSON の前提条件から、呼び名ごとの ID と、「データ:」の文(dataSentences で分けた文。末尾の「。」を除く)ごとの ID を集める。
 // 前提条件が「だれ: 〜。画面: 〜。データ: 〜。」の形の行だけを使い、形に合わない行の ID は loose に入れる。
-function needsOf(casesFile) {
-  const t = table(casesFile, '-');
+function needsOf(casesFile) { return needsFrom(table(casesFile, '-')); }
+function needsFrom(t) {
   const ic = col(t, 'ID');
   const pc = col(t, '前提条件');
   const who = new Map();
@@ -85,6 +85,23 @@ function needsOf(casesFile) {
     for (const d of dataSentences(pre)) add(data, d, r[ic]);
   }
   return { who, data, loose, formed };
+}
+// 要るデータの行から、ほかの工程の行を除いて返す。準備情報はアプリに 1 つで、先に準備した工程の行もデータ.requiredData に残るため。
+// ほかの工程の行は、cases/<ほかの工程>/テストケースの場所.json が指すテストケースの JSON の前提条件から作った、文と ID の組に合い、いまの工程の組に合わない行とする。
+// どの工程の組にも合わない行は残し、needs の違反にする。ほかの工程の JSON を読めないときも、その工程の行を残す。
+const sameFile = (a, b) => { const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } }; return real(a) === real(b); };
+const needKey = (name, ids) => JSON.stringify([name, [...new Set(ids)].sort()]);
+function stageRows(rows, own, casesFile) {
+  const keys = (data) => [...data].map(([name, ids]) => needKey(name, ids));
+  const mine = new Set(keys(own));
+  const others = new Set();
+  for (const d of fs.existsSync('cases') ? fs.readdirSync('cases') : []) {
+    try {
+      const file = JSON.parse(fs.readFileSync(path.join('cases', d, 'テストケースの場所.json'), 'utf8'))['テストケースの JSON'].trim();
+      if (!sameFile(file, casesFile)) keys(needsFrom(jsonTables(file)[0]).data).forEach((k) => others.add(k));
+    } catch { /* 場所のファイルか JSON を読めない工程は、行を見分けられないので飛ばす */ }
+  }
+  return rows.filter((r) => { const k = needKey(r?.name, Array.isArray(r?.caseIds) ? r.caseIds : []); return mine.has(k) || !others.has(k); });
 }
 // 前提条件の「データ:」のあとの字を、括弧(半角と全角)と鉤括弧の外の「。」で文に分け、末尾の「。」を除いた文の配列を返す(「なし」と空の文を除く)。
 // setting-up-e2e-test-data の、要る利用者とデータの一覧を決める step が「データ:」を文ごとに分け、準備情報の データ.requiredData が文ごとに 1 行を持つのと同じ分け方。
@@ -900,7 +917,8 @@ const COMMANDS = {
       }
       for (const r of rows0) if (!want.has(r[keyName])) fail(`${label}「${r[keyName]}」は、テストケースの JSON の前提条件にない`);
     };
-    check('要るデータの条件(データ.requiredData)', listOf(info, 'データ', 'requiredData'), 'name', data, true);
+    // 先に準備したほかの工程の行(stageRows)は比べない。
+    check('要るデータの条件(データ.requiredData)', stageRows(listOf(info, 'データ', 'requiredData'), data, casesFile), 'name', data, true);
   },
   // verified <準備情報.json> <工程か -> <setup の report.json> <prep の report.json> [<テストケースの JSON>]: secrets の 2 つのファイルの利用者ごとに、
   // 題名「<利用者の名前> でログインする」のテストが合格している。アカウント.addMethod が「テストの中で作る」で始まるときは、generated.env の利用者
@@ -923,7 +941,9 @@ const COMMANDS = {
     for (const u of users.filter((x) => !(inTest && x.file === 'generated.env'))) if (!rs.some((x) => title(x) === `${u.name} でログインする` && x.status === 'passed')) fail(`${u.file} の ${u.key}: 合格した「${u.name} でログインする」のテストが report にない`);
     if (stage === '-') return;
     const skip = unusedIds(casesFile);
-    for (const r of listOf(info, 'データ', 'requiredData')) {
+    // テストケースの JSON を渡したときは、先に準備したほかの工程の行(stageRows)も求めない。
+    const required = listOf(info, 'データ', 'requiredData');
+    for (const r of casesFile ? stageRows(required, needsOf(casesFile).data, casesFile) : required) {
       const ids = Array.isArray(r.caseIds) ? r.caseIds : [];
       if (r.notCreated !== undefined && !unmade(r.name, r)) fail(`データ.requiredData ${ids.join('、')}: 欄 notCreated を持ち、条件「${r.name}」が仮-番号を持たない`);
       const live = ids.filter((id) => !skip.has(id));
@@ -938,7 +958,7 @@ const COMMANDS = {
   // proposals <突き合わせ> <前の突き合わせの写し> <テストケースの JSON>: 表「テストケースの修正の提案」の列「承認」が、空か、前の写しの同じ ID、元の文、直す案の行と同じ「する」か「しない」である。
   // 前の写しで承認を持つ行は、今の表に同じ 3 つの組と同じ承認の行を持つ。同じ ID の行の元の文か直す案が変わったときは、違反にせず「承認が外れた提案」として出す。
   // 前の写しがないときと、前の写しが見出し「テストケースの修正の提案」の表を持たないときは、違反とする(作業のフォルダを書く step の prepare-e2e-folder.mjs は、突き合わせがまだないときも、見出しと列の行だけの前の写しを作る)。
-  // 元の文が、テストケースの JSON の同じ ID の行にない提案(人が designing-black-box-test-cases で元の JSON を直したか、行を消した提案)を「元の JSON で片づいた提案」と呼ぶ。
+  // 元の文が、テストケースの JSON の同じ ID の行にない提案(人が designing-black-box-test-cases で元の JSON を直したか、行を消した提案)と、画面の URL を決めていない提案のうち、元の JSON がその画面の URL を決めたものを「元の JSON で片づいた提案」と呼ぶ。
   // 前の写しで承認を持つ行が、元の JSON で片づいた提案なら、今の表から消えてよく、違反にせず「元の JSON で片づいた提案」として出す。
   // 今の表で承認を持つ行が、元の JSON で片づいた提案なら、違反とする(承認が「する」の行が残ると、automating-e2e-test-execution の、承認が「する」の提案を数える step が中止し続ける)。
   proposals() {
@@ -956,8 +976,8 @@ const COMMANDS = {
     const mi = mt.cols.indexOf('ID');
     // 元の文の字「<パスワードの字>」は、テストケースの JSON が字のまま書いたパスワードを写さずに置き換えた字で、JSON と比べるときは、空でない字の並び(空白を含む)に当たるものとする。
     const inMd = (text, from) => new RegExp(from.split(PASSWORD_MARK).map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.+?'), 'u').test(text);
-    const settled = (tb, r) => { const row = mi < 0 ? undefined : mt.rows.find((x) => x[mi] === idOf(tb, r)); return !row || !inMd(rowHaystack(row), r[tb.cols.indexOf('元の文')] ?? ''); };
-    for (const r of t.rows) if ((r[ac] ?? '') !== '' && settled(t, r)) fail(`${idOf(t, r)}: 承認が「${r[ac]}」で、元の文が ${casesFile} の同じ ID の行にない(元の JSON で片づいた提案は、今の突き合わせから消す)`);
+    const settled = (tb, r) => { const row = mi < 0 ? undefined : mt.rows.find((x) => x[mi] === idOf(tb, r)); const from = r[tb.cols.indexOf('元の文')] ?? ''; return !row || !inMd(rowHaystack(row), from) || urlDecided(row, from, r[tb.cols.indexOf('根拠')] ?? ''); };
+    for (const r of t.rows) if ((r[ac] ?? '') !== '' && settled(t, r)) fail(`${idOf(t, r)}: 承認が「${r[ac]}」で、元の文が ${casesFile} の同じ ID の行にないか、画面の URL が決まった(元の JSON で片づいた提案は、今の突き合わせから消す)`);
     if (!fs.existsSync(prev)) { fail(`${prev}: 前の突き合わせの写しがない(作業のフォルダを書く step の prepare-e2e-folder.mjs が、突き合わせの写しか、見出しと列の行だけの写しを作る)`); return; }
     const p = loadTables(prev).find((x) => x.head === H);
     if (!p || ![...KEY, '承認'].every((n) => p.cols.includes(n))) { fail(`${prev}: 見出し「${H}」の下に、列 ID、元の文、直す案、承認の表がない`); return; }
@@ -976,7 +996,7 @@ const COMMANDS = {
       if (v === '') continue;
       const now = t.rows.find((r) => key(t, r) === key(p, x));
       if (now && (now[ac] ?? '') === v) continue;
-      if (!now && settled(p, x)) { notes.push(`元の JSON で片づいた提案: ${idOf(p, x)}(前の承認「${v}」。元の文が元の JSON の同じ ID の行にない)`); continue; }
+      if (!now && settled(p, x)) { notes.push(`元の JSON で片づいた提案: ${idOf(p, x)}(前の承認「${v}」。元の文が元の JSON の同じ ID の行にないか、画面の URL が決まった)`); continue; }
       if (!now && t.rows.some((r) => idOf(t, r) === idOf(p, x))) { notes.push(`承認が外れた提案: ${idOf(p, x)}(前の承認「${v}」。元の文か直す案が変わった)`); continue; }
       fail(`${idOf(p, x)}: 前の突き合わせの承認「${v}」の行が、${now ? '承認を 未承認 か別の値にして' : '消されて'}、今の突き合わせに残っていない`);
     }
@@ -985,6 +1005,8 @@ const COMMANDS = {
   // 準備情報の ログイン.urls の 2 つの URL とともに、checkOpenUrls で確かめる。
   // JSON の引数が - のとき(JSON を渡さない setting-up-e2e-test-harness)は、テストケースの行がないものとして確かめる(auth.setup は準備情報の 2 つの URL だけを開き、ほかのファイルは URL を開かない)。
   urls() {
+    // 列「手順」と「準備」の位置を、この順で受けるため
+    const casesOf = (t, ic, pc) => { const [sc, rc] = [t.cols.indexOf('手順'), t.cols.indexOf('準備')]; return t.rows.map((r) => ({ id: r[ic], pre: r[pc] ?? '', steps: r[sc] ?? '', prep: r[rc] ?? '' })); };
     const [casesFile, infoFile] = args;
     if (!casesFile || !infoFile) usage('urls <テストケースの JSON か -> <準備情報.json>');
     const login = loginUrlsFrom(infoOf(infoFile));
@@ -1000,9 +1022,20 @@ const COMMANDS = {
     const ic = col(t, 'ID');
     const pc = col(t, '前提条件');
     if (ic < 0 || pc < 0) return;
-    // 列「手順」と「準備」の位置を、この順で受けるため
-    const [sc, rc] = [t.cols.indexOf('手順'), t.cols.indexOf('準備')];
-    const cases = t.rows.map((r) => ({ id: r[ic], pre: r[pc] ?? '', steps: r[sc] ?? '', prep: r[rc] ?? '' }));
+    // 先に準備したほかの工程の置き場(cases/<ほかの工程>/)のファイルは、その工程の場所のファイルが指すテストケースの JSON の行で確かめる。
+    // 場所のファイルか JSON を読めない置き場のファイルは、いまの工程の行で確かめる(ID を持たないので、URL を開くと違反になる)。
+    for (const d of fs.existsSync('cases') ? fs.readdirSync('cases') : []) {
+      if (d === stage) continue;
+      let other;
+      try { other = jsonTables(JSON.parse(fs.readFileSync(path.join('cases', d, 'テストケースの場所.json'), 'utf8'))['テストケースの JSON'].trim())[0]; } catch { continue; }
+      if (!other) continue;
+      const [oi, op] = [other.cols.indexOf('ID'), other.cols.indexOf('前提条件')];
+      if (oi < 0 || op < 0) continue;
+      const theirs = files.filter((f) => f.path.startsWith(`cases/${d}/`));
+      checkOpenUrls({ stage: d, cases: casesOf(other, oi, op), files: theirs, login }).forEach(fail);
+      for (const f of theirs) files.splice(files.indexOf(f), 1);
+    }
+    const cases = casesOf(t, ic, pc);
     checkOpenUrls({ stage, cases, files, login }).forEach(fail);
   },
   // counts <counts.json> <report.json> <準備情報.json>: checkCounts の確かめ(件数が前とあとで同じで、表の一覧が DB のカタログから取ったもので、

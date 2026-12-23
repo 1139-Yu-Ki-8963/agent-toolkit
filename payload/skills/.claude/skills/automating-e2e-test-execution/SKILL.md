@@ -146,15 +146,15 @@ e2e フォルダの置き場:
 依頼の文の例:
 
 ```text
-docs/テスト/テストケース-結合.md の E2E テストを書いて実行して。アプリは my-web-app/。
+docs/テスト/テストケース-結合.json の E2E テストを書いて実行して。アプリは my-web-app/。
 ```
 
 ```text
-library-app/テスト/テストケース-単体.md の E2E テストを書いて実行して。アプリのリポジトリは library-app/。
+library-app/テスト/テストケース-単体.json の E2E テストを書いて実行して。アプリのリポジトリは library-app/。
 ```
 
 ```text
-reserve-app/テスト/テストケース-結合.md の E2E テストを書いて実行して。アプリのリポジトリは reserve-app/。
+reserve-app/テスト/テストケース-結合.json の E2E テストを書いて実行して。アプリのリポジトリは reserve-app/。
 ```
 
 ## 前提ツール

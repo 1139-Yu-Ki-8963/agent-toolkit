@@ -29,7 +29,10 @@ if (!output || (mode.noReport || []).includes(output)) process.exit(1);
 const pick = args.find((a) => /^(cases|lib)\\/.+\\.e2e\\.ts$/.test(a));
 const ri = args.indexOf('--repeat-each');
 const rep = ri >= 0 ? Number(args[ri + 1]) : 1;
-const files = pick ? [pick] : fs.readdirSync('cases/結合').filter((f) => /^結合-.+\\.e2e\\.ts$/.test(f)).map((f) => 'cases/結合/' + f);
+// 全行の実行は、工程のフォルダの引数があればその工程のファイルを、なければすべての工程のファイルを選ぶ。
+const dirArg = args.find((a) => /^cases\\/[^/]+\\/$/.test(a));
+const stages = dirArg ? [dirArg.split('/')[1]] : fs.readdirSync('cases');
+const files = pick ? [pick] : stages.flatMap((s) => fs.readdirSync('cases/' + s).filter((f) => f.endsWith('.e2e.ts')).map((f) => 'cases/' + s + '/' + f));
 // mode.roles のファイルは、役割ごとのテスト(題名 <ファイル>(<役割>))を持ち、repeatPass と flaky は題名でも引く。
 const st = (f, i) => {
   if (args.includes('--retries') && (mode.flaky || []).includes(f)) return 'flaky';
@@ -91,7 +94,7 @@ try {
   // ID ごとの 5 回続けての実行の引数と、retries の実行の引数を、この順に呼ぶことを確かめる。
   const want = [
     ['run', 'test:e2e', '--', F2, '--repeat-each', '5', '--output', 'work/results/repeat/結合-TC-002'],
-    ['run', 'test:e2e', '--', '--retries', '2', '--output', 'work/results/retry'],
+    ['run', 'test:e2e', '--', 'cases/結合/', '--retries', '2', '--output', 'work/results/retry'],
   ];
   check('実行できたら終了コード 0', r.status === 0, `終了コード ${r.status}、出力 ${r.stdout}`);
   check('npm を repeat-each 5 と retries 2 の引数で呼ぶ', JSON.stringify(r.calls) === JSON.stringify(want), JSON.stringify(r.calls));
@@ -120,6 +123,13 @@ try {
   const lib = j ? j.tests.find((t) => t.title === `${F2}(司書)`) : null;
   // 標準出力に、司書の題名と、続けて実行した output のフォルダがあることも確かめる。
   check('時々落ちる役割だけを、題名ごとの合格の回数と retries の status で出す', j && j.tests.length === 3 && lib && lib.passed === 2 && lib.retryStatus === 'flaky' && j.tests.filter((t) => t.title !== `${F2}(司書)`).every((t) => t.passed === 5 && t.retryStatus === 'passed') && /TC-002\(cases\/結合\/結合-TC-002\.e2e\.ts\(司書\)\): work\/results\/repeat/.test(r.stdout), r.stdout);
+
+  // ほかの工程のテストが残り、それが落ちる形。retries の実行は、工程のフォルダだけを引数で選ぶ。
+  dir = setup({ 'cases/単体/単体-TC-001.e2e.ts': 'expect(1);\n' });
+  r = run(dir, ['結合', '--ids', 'TC-002', '--retries'], { flaky: ['cases/単体/単体-TC-001.e2e.ts'] });
+  const retryReport = path.join(dir, 'work/results/retry/report.json');
+  const picked = fs.existsSync(retryReport) ? JSON.parse(fs.readFileSync(retryReport, 'utf8')).run.results.map((x) => x.file) : [];
+  check('retries の実行は、工程のフォルダだけを引数に持ち、ほかの工程のテストを選ばない', r.status === 0 && r.calls.at(-1)[3] === 'cases/結合/' && picked.length === 2 && picked.every((f) => f.startsWith('cases/結合/')), `${JSON.stringify(r.calls)} ${picked.join(',')}`);
 
   r = run(setup(), ['結合']);
   check('--ids がなければ終了コード 2 で、1 行目に理由', r.status === 2 && r.first.startsWith('呼び出しの誤り'), `${r.status} ${r.first}`);

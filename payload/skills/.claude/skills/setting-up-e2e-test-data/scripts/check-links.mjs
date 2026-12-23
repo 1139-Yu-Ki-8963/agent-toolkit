@@ -89,7 +89,9 @@ export function checkLinks(list, data, baseDir) {
   const textCache = new Map();
   const jsonCache = new Map();
   const base = path.resolve(baseDir);
+  // 絶対パスは、基準フォルダに関係なく 1 つのファイルを指すので、そのまま読む。相対パスは、基準フォルダの外(../ で出る先)を読まない
   const inside = (rel) => {
+    if (path.isAbsolute(rel)) return path.normalize(rel);
     const abs = path.resolve(base, rel);
     return abs === base || abs.startsWith(base + path.sep) ? abs : null;
   };

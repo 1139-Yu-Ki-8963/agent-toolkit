@@ -103,8 +103,8 @@ const results = (files) => files.flatMap((f) => (readJson(f).run?.results ?? [])
 
 // テストケースの JSON の前提条件から、呼び名ごとの ID と、「データ:」の文(dataSentences で分けた文。末尾の「。」を除く)ごとの ID を集める。
 // 前提条件が「だれ: 〜。画面: 〜。データ: 〜。」の形の行だけを使い、形に合わない行の ID は loose に入れる。
-function needsOf() {
-  const t = table(MD, '-');
+function needsOf() { return needsFrom(table(MD, '-')); }
+function needsFrom(t) {
   const ic = col(t, 'ID');
   const pc = col(t, '前提条件');
   const who = new Map();
@@ -121,6 +121,23 @@ function needsOf() {
     for (const d of dataSentences(pre)) add(data, d, r[ic]);
   }
   return { who, data, loose, formed };
+}
+// 要るデータの行から、ほかの工程の行を除いて返す。準備情報はアプリに 1 つで、先に準備した工程の行もデータ.requiredData に残るため。
+// ほかの工程の行は、cases/<ほかの工程>/テストケースの場所.json が指すテストケースの JSON の前提条件から作った、文と ID の組に合い、いまの工程の組に合わない行とする。
+// どの工程の組にも合わない行は残し、needs の違反にする。ほかの工程の JSON を読めないときも、その工程の行を残す。
+const sameFile = (a, b) => { const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } }; return real(a) === real(b); };
+const needKey = (name, ids) => JSON.stringify([name, [...new Set(ids)].sort()]);
+function stageRows(rows, own, casesFile) {
+  const keys = (data) => [...data].map(([name, ids]) => needKey(name, ids));
+  const mine = new Set(keys(own));
+  const others = new Set();
+  for (const d of fs.existsSync('cases') ? fs.readdirSync('cases') : []) {
+    try {
+      const file = JSON.parse(fs.readFileSync(path.join('cases', d, 'テストケースの場所.json'), 'utf8'))['テストケースの JSON'].trim();
+      if (!sameFile(file, casesFile)) keys(needsFrom(caseTable(JSON.parse(fs.readFileSync(file, 'utf8')))).data).forEach((k) => others.add(k));
+    } catch { /* 場所のファイルか JSON を読めない工程は、行を見分けられないので飛ばす */ }
+  }
+  return rows.filter((r) => { const k = needKey(r?.name, Array.isArray(r?.caseIds) ? r.caseIds : []); return mine.has(k) || !others.has(k); });
 }
 
 // 前提条件の「データ:」のあとの字を、括弧(半角と全角)と鉤括弧の外の「。」で文に分け、末尾の「。」を除いた文の配列を返す(「なし」と空の文を除く)。
@@ -1002,7 +1019,8 @@ const GATES = [
       // ./users.mjs の loginUsers を読み、users を for … of で回していないかを見る。
       if (!/\bimport\s*\{[^}]*\bloginUsers\b[^}]*\}\s*from\s*(['"])\.\/users\.mjs\1/.test(auth) || /\bof\s+users\b/.test(auth)) fail(`lib/auth.setup.e2e.ts が、./users.mjs の loginUsers を回さない(アカウント.addMethod が「${ADD_METHODS[2]}」のときは、テストの中で作る利用者の setup を作らない)`);
     }
-    const need = listOf(info, 'データ', 'requiredData');
+    // 先に準備したほかの工程の行は、比べる行にも、群と状態を求める行にも入れない(setting-up-e2e-test-data の stageRows と同じ)。
+    const need = stageRows(listOf(info, 'データ', 'requiredData'), data, MD);
     const idsOf = (r) => (Array.isArray(r.caseIds) ? r.caseIds : []);
     const same = (x, y) => x.length === y.length && x.every((v, i) => v === y[i]);
     for (const [k, ids] of data) {

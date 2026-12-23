@@ -8,10 +8,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 import { validCases } from './fixtures-json.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'inspect-test-case-json.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'inspect-test-'));
+const { assignIdentities } = createRequire(import.meta.url)('../check-test-cases-json.js');
+const findingRow = (file, quote) => {
+  const row = { 番号: 1, 種類: '矛盾', 場所: '注文の章', ファイル: file, 行: 1, 問題: '承認する人が 2 通りに読める。', 直し方の案: '承認する人を 1 つにする。', 確かめる相手: '担当者', 影響: '期待結果が決まらない。', 引用: quote, 指紋: { 'fileQuote/v1': `fileQuote/v1:${'0'.repeat(32)}` } };
+  return { ...row, 識別: assignIdentities([row], '指摘')[0] };
+};
 const failures = [];
 const check = (name, ok) => { if (!ok) failures.push(name); };
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
@@ -56,6 +62,17 @@ try {
   const done = JSON.parse(JSON.stringify(ok));
   Object.assign(done.テストケース[0].結果, { 結果: '合格', 実際の結果: ['出た'], 判定: '合格', 実施日: '2026-12-01', 実施者: '担当者', 実施した環境: '架空の環境' });
   check('結果が「合格」の行を持つ JSON も受ける', run(put('done.json', done), app).status === 0);
+  // 指摘が 1 件あり、設計書が絶対パスで別のフォルダにある(../ の外でも、絶対パスは読む)
+  const far = path.join(tmp, '離れた設計書', '注文.md');
+  fs.mkdirSync(path.dirname(far));
+  fs.writeFileSync(far, '注文は、店長が承認する。\n');
+  const cited = JSON.parse(JSON.stringify(ok));
+  cited.節.テストベースへの指摘 = [findingRow(far, '店長が承認する')];
+  r = run(put('cited.json', cited), app);
+  check('設計書が絶対パスで別のフォルダにある指摘の JSON は終了コード 0', r.status === 0);
+  cited.節.テストベースへの指摘 = [findingRow(far, '店員が承認する')];
+  r = run(put('cited-bad.json', cited), app);
+  check('絶対パスの設計書でも、引用の文が違うと終了コード 1', r.status === 1 && /引用がない/.test(r.stderr));
   // 元の JSON は書き換えない
   const before = fs.readFileSync(jsonPath, 'utf8');
   run(jsonPath, app);

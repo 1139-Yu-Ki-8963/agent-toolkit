@@ -45,6 +45,14 @@ test('check-links.mjs は、番号と引用がつながるときに 0、つな�
     for (const l of lines) assert.match(l, /^\/[^:]*: .*直し方: /, '場所と直し方: ' + l);
     assert.ok(r.stderr.includes('/指摘/1/規則番号:'), '語として数えない(R- は R-1 の一部)');
     assert.ok(r.stderr.includes('/根拠/0/行:') && r.stderr.includes('/根拠/1/ファイル:') && r.stderr.includes('/根拠/2/引用:'), '引用の外れの場所');
+    // 引用のファイルが絶対パスで、基準フォルダの外にあるとき(設計書を別のフォルダに置くとき)
+    const far = w('離れた設計書/注文.md', '注文は、店長が承認する。\n');
+    const quote = (ファイル, 行, 引用) => w('絶対.json', { 指摘: [], 参照: [], 根拠: [{ ファイル, 行, 引用 }] });
+    assert.equal(run(links, quote(far, 1, '店長が承認する'), base).status, 0, '基準フォルダの外の絶対パスも、あるファイルはある');
+    assert.match(run(links, quote(far, 1, '店員が承認する'), base).stderr, /引用がない/, '絶対パスでも、引用を確かめる');
+    assert.match(run(links, quote(far, 9, '店長が承認する'), base).stderr, /9 行がない/, '絶対パスでも、行を確かめる');
+    assert.match(run(links, quote(path.join(tmp, '離れた設計書', 'ない.md'), 1, 'x'), base).stderr, /がない/, '絶対パスのファイルが本当にないとき');
+    assert.match(run(links, quote('../離れた設計書/注文.md', 1, '店長が承認する'), base).stderr, /がない/, '相対パスでは、基準フォルダの外を読まない');
     const noArr = run(links, w('配列なし.json', { 指摘: 1 }), base);
     assert.equal(noArr.status, 1, '配列でないとき');
     assert.ok(noArr.stderr.includes('/参照:') && noArr.stderr.includes('/指摘:'), '配列の外れの場所');

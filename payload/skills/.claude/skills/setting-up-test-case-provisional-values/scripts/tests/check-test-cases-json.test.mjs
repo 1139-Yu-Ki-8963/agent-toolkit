@@ -12,10 +12,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { AJV_SKIP } from './ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', 'check-test-cases-json.js');
-const { validate } = createRequire(import.meta.url)(script);
+const { validate, assignIdentities } = createRequire(import.meta.url)(script);
+const findingRow = (file, quote) => {
+  const row = { 番号: 1, 種類: '矛盾', 場所: '注文の章', ファイル: file, 行: 1, 問題: '承認する人が 2 通りに読める。', 直し方の案: '承認する人を 1 つにする。', 確かめる相手: '担当者', 影響: '期待結果が決まらない。', 引用: quote, 指紋: { 'fileQuote/v1': `fileQuote/v1:${'0'.repeat(32)}` } };
+  return { ...row, 識別: assignIdentities([row], '指摘')[0] };
+};
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-test-cases-json-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
@@ -37,4 +42,26 @@ test('欄を持たない JSON は、外れの文字列を返し、終了コー�
   const r = run(write('空.json', '{}'));
   assert.equal(r.status, 1);
   assert.notEqual(r.stderr.trim(), '');
+});
+
+test('指摘が 1 件以上あり、設計書が絶対パスで基準のフォルダの外にある JSON は 0 で、引用の文が違うと 1', { skip: AJV_SKIP }, () => {
+  const far = path.join(tmp, '離れた設計書', '注文.md');
+  const base = path.join(tmp, '基準');
+  fs.mkdirSync(path.dirname(far), { recursive: true });
+  fs.mkdirSync(base);
+  fs.writeFileSync(far, '注文は、店長が承認する。\n');
+  const data = JSON.parse(fs.readFileSync(path.join(here, 'black-box-samples', 'テストケース-単体.json'), 'utf8'));
+  // 見本の指摘の番号は残し(ほかの欄が番号で指すため)、引用の先だけを別のフォルダの設計書にする
+  const old = data.節.テストベースへの指摘;
+  const cite = (quote) => {
+    const rows = (old.length ? old : [findingRow(far, quote)]).map((x) => ({ ...x, ファイル: far, 行: 1, 引用: quote }));
+    const ids = assignIdentities(rows, '指摘');
+    data.節.テストベースへの指摘 = rows.map((x, i) => ({ ...x, 識別: ids[i] }));
+    return run(write('指摘.json', JSON.stringify(data)), base);
+  };
+  let r = cite('店長が承認する');
+  assert.equal(r.status, 0, r.stderr);
+  r = cite('店員が承認する');
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /引用がない/);
 });

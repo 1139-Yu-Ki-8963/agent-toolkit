@@ -110,3 +110,13 @@ test('前の写しを読めないときは終了コード 1 と理由の 2 行�
   fs.writeFileSync(json, '{"行":[]}');
   assert.equal(run(e2e, '結合', json, casesPath).status, 2);
 });
+
+test('画面の URL が決まった提案は、前の承認を写さず「未承認」にする', () => {
+  const { e2e, casesPath, json, target } = setup('e');
+  const url = { ID: 'TC-008', 元の文: '注文の一覧', 直す案: '注文の一覧(<決める値: 画面の URL>)', 根拠: 'テストケースが画面の URL を決めていない。決める値がない' };
+  fs.writeFileSync(path.join(e2e, 'work', '.e2e', '突き合わせ-結合.前.json'), JSON.stringify({ ...PREV, テストケースの修正の提案: [{ ...url, 承認: 'する' }] }));
+  fs.writeFileSync(json, JSON.stringify({ ...DECISION, 提案: [url] }));
+  const r = run(e2e, '結合', json, casesPath);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(JSON.parse(fs.readFileSync(target, 'utf8')).テストケースの修正の提案.find((x) => x.ID === 'TC-008').承認, '未承認');
+});

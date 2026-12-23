@@ -11,8 +11,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 import { caseJsonFromRows, writePlace } from './case-fixture.mjs';
 
+const { assignIdentities } = createRequire(import.meta.url)('../check-test-cases-json.js');
+const findingRow = (file, quote) => {
+  const row = { 番号: 1, 種類: '矛盾', 場所: '注文の章', ファイル: file, 行: 1, 問題: '承認する人が 2 通りに読める。', 直し方の案: '承認する人を 1 つにする。', 確かめる相手: '担当者', 影響: '期待結果が決まらない。', 引用: quote, 指紋: { 'fileQuote/v1': `fileQuote/v1:${'0'.repeat(32)}` } };
+  return { ...row, 識別: assignIdentities([row], '指摘')[0] };
+};
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'check-case-location.mjs');
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-case-location-')));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -75,4 +81,21 @@ test('JSON がないときと、引数が足りないか工程が区切りの字
   assert.equal(r.status, 2);
   twoLines(r);
   assert.equal(run(e2e, '../x', json).status, 2);
+});
+
+test('指摘が 1 件あり、設計書が絶対パスで別のフォルダにある JSON は 0 で、引用の文が違うと 1', () => {
+  const far = path.join(tmp, '離れた設計書', '注文.md');
+  fs.mkdirSync(path.dirname(far), { recursive: true });
+  fs.writeFileSync(far, '注文は、店長が承認する。\n');
+  const obj = caseJsonFromRows([ROW], '結合');
+  obj.節.テストベースへの指摘 = [findingRow(far, '店長が承認する')];
+  write(obj);
+  writePlace(e2e, '結合', json);
+  let r = run(e2e, '結合', json);
+  assert.equal(r.status, 0, r.stderr);
+  obj.節.テストベースへの指摘 = [findingRow(far, '店員が承認する')];
+  write(obj);
+  r = run(e2e, '結合', json);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /引用がない/);
 });

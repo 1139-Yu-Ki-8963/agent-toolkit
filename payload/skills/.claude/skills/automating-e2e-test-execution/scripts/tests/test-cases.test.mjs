@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { readJson, writeJson, validateRecord, heldRows } from '../test-cases.mjs';
+import { readJson, writeJson, validateRecord, heldRows, preText } from '../test-cases.mjs';
 
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'test-cases-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -40,4 +40,18 @@ test('heldRows は、4 点の点検を通っていない保留の行を外れに
   const out = heldRows({ cols, rows }, { cols: pcols, rows: [] }, '仕分け.json', '突き合わせ.json');
   assert.equal(out.length, 1);
   assert.match(out[0], /T-2/);
+});
+
+const preRow = { 役割: '司書', 役割の仮: [], URL: '/loans', 画面名: '貸し出しの一覧', 画面の仮: [], データ: '貸し出し中の本が 1 冊ある', データの仮: [] };
+
+test('preText は、末尾の「。」を外してから仮の番号を足し、末尾の「。」がない文と同じ 1 つの文にする', () => {
+  const want = 'だれ: 司書。画面: 貸し出しの一覧(/loans)。データ: 貸し出し中の本が 1 冊ある(仮-3)。';
+  assert.equal(preText({ ...preRow, データ: '貸し出し中の本が 1 冊ある。', データの仮: [3] }), want);
+  assert.equal(preText({ ...preRow, データの仮: [3] }), want);
+  assert.equal(preText({ ...preRow, 役割: '司書。', 画面名: '貸し出しの一覧。', データ: '貸し出し中の本が 1 冊ある。' }), 'だれ: 司書。画面: 貸し出しの一覧(/loans)。データ: 貸し出し中の本が 1 冊ある。');
+});
+
+test('preText は、文の中に仮の番号があるときは足さず、「なし」で始まる画面に括弧を足さない', () => {
+  assert.equal(preText({ ...preRow, 役割: '司書(仮-1)', 役割の仮: [1], データ: '本が 1 冊ある(仮-3)。', データの仮: [3] }), 'だれ: 司書(仮-1)。画面: 貸し出しの一覧(/loans)。データ: 本が 1 冊ある(仮-3)。');
+  assert.equal(preText({ ...preRow, URL: '', 画面名: 'なし(API だけ)', 画面の仮: [2] }), 'だれ: 司書。画面: なし(API だけ)。データ: 貸し出し中の本が 1 冊ある。');
 });

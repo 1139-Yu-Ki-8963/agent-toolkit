@@ -38,6 +38,8 @@ const fileOf = (id) => e2ePath('.', 'cases/<工程>/<工程>-<ID>.e2e.ts', { 工
 const RESULTS = e2ePath('.', 'work/results/**');
 const LOGS = e2ePath('.', 'work/logs/**');
 const RETRY = path.join(RESULTS, 'retry');
+// ほかの工程のテストの合否を混ぜないため、全行の実行は、工程のフォルダのテストだけを選ぶ。
+const CASES = e2ePath('.', 'cases/<工程>/', { 工程: stage }).replace(/\/$/, '');
 for (const id of ids) if (!fs.existsSync(fileOf(id))) stop(`テストのファイルがない: ${fileOf(id)}`);
 
 // npm をシェルを通さずに引数の配列で起動する。Windows では、npm の実体の npm-cli.js を node で起動する。
@@ -87,7 +89,7 @@ for (const id of ids) {
 }
 if (retries) {
   // 時々落ちるかを retries の status で見るため、retries 2 で全行を実行する。
-  const all = run('retry', RETRY, ['--retries', '2']);
+  const all = run('retry', RETRY, [`${CASES}/`, '--retries', '2']);
   for (const t of tests) {
     const mine = all.filter((x) => x.file === t.file && (t.title === null || titleOf(x) === t.title));
     // 次の step が status が flaky かを見るため、ないときは「ない」、2 件以上は「,」でつないで記録する。

@@ -7,7 +7,7 @@
 // 承認の値は 未承認、する、しない の 3 つで、このスクリプトが作った行は 未承認 で書く。承認を「する」か「しない」にするのは、automating-e2e-test-execution が、ユーザーの答えを受けて書き換える
 import fs from 'node:fs';
 import path from 'node:path';
-import { readJsonFile, matchingTables, casesTable, rowHaystack, APPROVAL_NONE, PROPOSAL_HEAD } from './test-cases-json.mjs';
+import { readJsonFile, matchingTables, casesTable, rowHaystack, urlDecided, APPROVAL_NONE, PROPOSAL_HEAD } from './test-cases-json.mjs';
 import { validateMatching } from './check-setup-json.mjs';
 
 const argv = process.argv.slice(2);
@@ -35,8 +35,8 @@ const inCaseRow = (id, from) => {
   return !!row && new RegExp(from.split(MASK).map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.+?'), 'u').test(rowHaystack(row));
 };
 const prevProposals = Array.isArray(prev?.[PROPOSAL_HEAD]) ? prev[PROPOSAL_HEAD] : [];
-// 元の JSON で片づいた提案(元の文が元の JSON の同じ ID の行にない前の行)は、承認を写す元にしない
-const prevRows = prevProposals.filter((x) => x && typeof x === 'object' && inCaseRow(String(x.ID), String(x.元の文)));
+// 元の JSON で片づいた提案(元の文が元の JSON の同じ ID の行にない前の行と、画面の URL が決まった前の行)は、承認を写す元にしない
+const prevRows = prevProposals.filter((x) => x && typeof x === 'object' && inCaseRow(String(x.ID), String(x.元の文)) && !urlDecided(caseTable.rows.find((y) => y[0] === String(x.ID)), String(x.元の文), String(x.根拠 ?? '')));
 
 const kept = [];
 const proposals = r.提案.map((x) => {

@@ -27,7 +27,10 @@ const at = args.indexOf('--output');
 const output = at >= 0 ? args[at + 1] : null;
 if (!output || (mode.noReport || []).includes(output)) process.exit(1);
 const pick = args.find((a) => /^(cases|lib)\\/.+\\.e2e\\.ts$/.test(a));
-const files = pick ? [pick] : fs.readdirSync('cases/結合').filter((f) => /^結合-.+\\.e2e\\.ts$/.test(f)).map((f) => 'cases/結合/' + f);
+// 全行の実行は、工程のフォルダの引数があればその工程のファイルを、なければすべての工程のファイルを選ぶ。
+const dirArg = args.find((a) => /^cases\\/[^/]+\\/$/.test(a));
+const stages = dirArg ? [dirArg.split('/')[1]] : fs.readdirSync('cases');
+const files = pick ? [pick] : stages.flatMap((s) => fs.readdirSync('cases/' + s).filter((f) => f.endsWith('.e2e.ts')).map((f) => 'cases/' + s + '/' + f));
 const results = files.flatMap((f) => ((mode.roles || {})[f] || [null]).map((role) => { const t = role ? f + '(' + role + ')' : f; return { kind: 'test', selected: true, file: f, titlePath: [t], status: (mode.fail || []).includes(t) ? 'failed' : 'passed' }; }));
 const n = (s) => results.filter((x) => x.status === s).length;
 const errors = (mode.runErrors || []).includes(output) ? [{ message: '誤り' }] : [];
@@ -92,8 +95,8 @@ try {
   let r = run(dir, ['結合']);
   // 全行の 1 回目、全行の 2 回目、行ごとの 1 ファイルずつの順に、npm を呼ぶことを確かめる。
   const want = [
-    ['run', 'test:e2e', '--', '--output', 'work/results/all-1'],
-    ['run', 'test:e2e', '--', '--output', 'work/results/all-2'],
+    ['run', 'test:e2e', '--', 'cases/結合/', '--output', 'work/results/all-1'],
+    ['run', 'test:e2e', '--', 'cases/結合/', '--output', 'work/results/all-2'],
     ['run', 'test:e2e', '--', 'cases/結合/結合-TC-001.e2e.ts', '--output', 'work/results/single/結合-TC-001'],
     ['run', 'test:e2e', '--', 'cases/結合/結合-TC-002.e2e.ts', '--output', 'work/results/single/結合-TC-002'],
   ];
@@ -114,6 +117,13 @@ try {
   check('落ちたテストの ID、ファイル、status を出す', j && JSON.stringify(j.runs[0].failed) === JSON.stringify([{ id: 'TC-002', file: 'cases/結合/結合-TC-002.e2e.ts', status: 'failed' }]), r.stdout);
   check('実行ごとの合否を出す(all-1、all-2、TC-002 の single が不合格、TC-001 の single が合格)', j && j.runs.map((x) => x.passed).join(',') === 'false,false,true,false', r.stdout);
   check('仕分け.md がないときは、remaining が落ちたテストの ID のすべてを重ねずに持つ', j && JSON.stringify(j.remaining) === JSON.stringify(['TC-002']), r.stdout);
+
+  // ほかの工程のテストが残り、それが落ちる形。全行の実行は、工程のフォルダだけを引数で選ぶので、この工程の合否に混ざらない。
+  dir = setup({ 'cases/単体/単体-TC-001.e2e.ts': 'expect(1);\n' });
+  r = run(dir, ['結合'], { fail: ['cases/単体/単体-TC-001.e2e.ts'] });
+  j = last(r);
+  check('ほかの工程のテストが残って落ちる形でも、終了コード 0', r.status === 0 && j && j.runs.every((x) => x.passed), `${r.status} ${r.stdout}`);
+  check('all-1 と all-2 は、工程のフォルダだけを引数に持つ', r.calls.slice(0, 2).every((c) => c[3] === 'cases/結合/'), JSON.stringify(r.calls));
 
   // remaining: 仕分けの ID ごとの同じ回の行の分類のすべてがアプリの不具合か保留(…)の ID を除く。
   // 仕分けの表を、ID、落ちた実行、分類、原因の列と、渡した行で作る。
