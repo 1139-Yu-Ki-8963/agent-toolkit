@@ -137,6 +137,9 @@ export function preText(r) {
   return `だれ: ${who}。画面: ${screen}。データ: ${data}。`;
 }
 
+// 前提条件の文の「だれ:」の呼び名か「データ:」が仮-番号を持つか(テストケースが利用者かデータを決めていない行)。check-preparation-gates.mjs の untriedRows と同じ条件。
+export const undecidedPerson = (pre) => /仮-\d+/.test(String(pre ?? '').match(/だれ: ([^。]+)。/)?.[1] ?? '') || /仮-\d+/.test(String(pre ?? '').match(/データ: (.+)。\s*$/)?.[1] ?? '');
+
 // テストケースの JSON を、列の名前と行の値(文字列)の表の形にする。検査は、この表の列「ID」「前提条件」「準備」「手順」「期待結果」を読む。
 export const CASE_COLS = ['ID', '対象', 'テスト観点', '確かめること', 'テスト技法', '前提条件', 'つながる前の行', '準備', '手順', '期待結果'];
 export function caseTable(obj) {
@@ -218,6 +221,12 @@ export function caseIds(e2e, stage) {
   const { obj, errors } = loadCaseFile(file);
   if (errors.length > 0) throw new Error(`${file} がスキーマの形を満たさない(${errors[0]})`);
   return obj.テストケース.map((t) => t.ID);
+}
+
+// 元のテストケースの JSON の行のうち、利用者か事前のデータが仮の番号の行の ID。
+export function undecidedPersonIds(e2e, stage) {
+  const { obj } = loadCaseFile(caseJsonPath(e2e, stage));
+  return rowsOf(obj).filter((r) => undecidedPerson(preText(r))).map((r) => r.id);
 }
 
 // ── 記録.json ──
