@@ -218,23 +218,16 @@ html:not(.kb) :focus-visible{outline:none !important}
 .shead{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px}
 .shead h3,.pcol h3{margin:0;font-size:18px}
 .shead span{font-size:13px;color:var(--sub)}
-.fgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
-.fcard{display:flex;flex-direction:column;gap:6px;min-width:0;padding:16px;text-align:left;font:inherit;color:var(--ink);background:var(--sf);border:2px solid var(--line);border-radius:12px;cursor:pointer}
-.fcard.sel{border-color:#1D4ED8;box-shadow:0 0 0 3px #DBEAFE}
-.pic{height:150px;display:flex;align-items:center;justify-content:center;background:var(--bg);border-radius:8px;color:#9CA3AF}
-.paper{width:78%;height:126px;display:flex;flex-direction:column;gap:8px;padding:12px;overflow:hidden;background:var(--sf);border:1px solid var(--line);border-radius:4px}
-.paper.bubble{height:auto;border:2px solid #9CA3AF;border-radius:16px}
-.bar{display:block;flex:none;height:6px;border-radius:3px;background:#E5E7EB}
-.bar.head{height:8px;background:#9CA3AF}
-.bar.wave{height:0;border-top:3px dotted #B45309}
-.tabs{display:flex;gap:4px}
-.tb{flex:1;max-width:48px;height:8px;border-radius:2px;background:#E5E7EB}
-.tb.on{background:#1D4ED8}
-.trow{display:flex;align-items:center;gap:8px}
-.trow .bar{flex:1}
-.res{flex:none;width:44px;text-align:center;font-size:10px;font-weight:700;line-height:16px;border-radius:3px;background:#E5E7EB;color:#374151}
-.res.ok{background:#DCFCE7;color:#14532D}
-.res.ng{background:#FEE2E2;color:#7F1D1D}
+.mtw{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+.mt{width:100%;min-width:820px;border-collapse:collapse;table-layout:fixed;text-align:left;font-size:13px}
+.mt th{padding:10px 14px;text-align:left;font-size:12px;background:#E9EDF4;color:var(--sub)}
+.mt th:nth-child(1){width:30%}.mt th:nth-child(2){width:32%}.mt th:nth-child(4){width:132px}
+.mt td{padding:10px 14px;vertical-align:middle;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.mt tr.sel td{background:#DCE6FA}
+.mt .fname{padding:0;border:0;background:none;text-align:left;color:var(--ink);cursor:pointer}
+.mt button.fname:not(.mono){font-family:inherit}
+.see{white-space:nowrap;padding:6px 12px;font:inherit;font-size:12px;color:#1D4ED8;background:var(--sf);border:1px solid #1D4ED8;border-radius:8px;cursor:pointer}
+.see:hover{background:#DCE6FA}
 .ic{display:inline-flex;flex:none}
 .kline{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .kline .tag{align-self:center}
@@ -343,14 +336,6 @@ html[data-export] .ov{position:static;display:block;padding:0}html[data-export] 
 .dlg .ag[aria-pressed="true"]{background:#1B2A41;color:#FFFFFF;border:0}
 .made{padding:20px 32px 0}
 .two{padding:28px 32px}
-.fcard{padding:18px;background:#E9EDF4;border:2px solid transparent;border-radius:18px}
-.fcard.sel{background:#DCE6FA;border-color:#1D4ED8;box-shadow:none}
-.pic{background:#FFFFFF;border-radius:12px;color:#8392AB}
-.paper{background:#E9EDF4;border:0}
-.paper.bubble{border:0;border-radius:16px}
-.bar,.tb{background:#B8C4D8}
-.bar.head{background:#8392AB}
-.tb.on{background:#1D4ED8}
 .step{padding:15px 17px;background:#E9EDF4;border:3px solid transparent;border-radius:18px}
 .step.human{background:#FFFFFF;border:2px dashed #6B7280}
 .step.hit,.rule.hit{background:#DCE6FA;border:3px solid #1D4ED8}
@@ -370,7 +355,7 @@ html[data-export] .ov{position:static;display:block;padding:0}html[data-export] 
 .pvi:hover{background:#D3DAE6}
 .pvi[aria-pressed="true"]{background:#DCE6FA}
 @media (max-width:860px){.pvs{border-bottom:0}}
-@media (max-width:860px){.fgrid,.two{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:560px){.dh{padding:20px 16px 16px}.made{padding:16px 16px 0}.gp-head{padding:12px 16px 0}.two{padding:16px}.ocs{padding-left:0}.rules{padding:8px 16px 20px}.ov{padding:12px}}
 </style>
 <style>
@@ -1191,31 +1176,7 @@ function kindOf(x) {
 // 「references/ と scripts/」のように 2 つのフォルダを 1 つの名前にした出力は、区切らない
 function parts(name) { return / と /.test(name) ? [name] : name.replace(/\/$/, "").split("/"); }
 function lastPart(name) { if (/ と /.test(name)) return name; var p = parts(name); return p[p.length - 1] + (/\/$/.test(name) ? "/" : ""); }
-function bar(w, cls) { var b = el("span", "bar" + (cls ? " " + cls : "")); if (w) b.style.width = w; return b; }
-function picture(x) {
-  var k = kindOf(x), box = el("span", "pic"); box.setAttribute("aria-hidden", "true");
-  if (k === "folder") { box.appendChild(icon(k, 72)); return box; }
-  var paper = el("span", k === "chat" ? "paper bubble" : "paper"); box.appendChild(paper);
-  if (k === "chat") { ["80%", "65%", "45%"].forEach(function (w) { paper.appendChild(bar(w)); }); return box; }
-  if (k === "html") {
-    var m = x[2].match(/(\d+) ?(画面|タブ)/), tabs = el("span", "tabs");
-    for (var i = 0; i < (m ? Number(m[1]) : 1); i++) tabs.appendChild(el("span", i ? "tb" : "tb on"));
-    paper.appendChild(tabs); paper.appendChild(bar("45%", "head"));
-    ["90%", "78%", "58%"].forEach(function (w, j) { paper.appendChild(bar(w, j === 1 && x[2].indexOf("波線") >= 0 ? "wave" : "")); });
-    return box;
-  }
-  paper.appendChild(bar("45%", "head"));
-  if (k === "md" && x[2].indexOf("行ごとの") === 0) {
-    x[2].slice(4).split("、").forEach(function (word) {
-      var r = el("span", "trow"); r.appendChild(bar(""));
-      r.appendChild(el("span", "res" + (word === "合格" ? " ok" : word === "不合格" ? " ng" : ""), word)); paper.appendChild(r);
-    });
-    return box;
-  }
-  ["85%", "80%", "70%", "55%"].forEach(function (w) { paper.appendChild(bar(w)); });
-  return box;
-}
-// 押すと、同じ名前の出力を指す場所(カード、流れの札、置き場所の行)をすべて目立たせる。もう一度押すと消える
+// 押すと、同じ名前の出力を指す場所(表の行、流れの札、置き場所の行)をすべて目立たせる。もう一度押すと消える
 function mark(name) {
   document.querySelectorAll("#d-body [data-out]").forEach(function (e) {
     var on = e.dataset.out === name; e.classList.toggle("sel", on);
@@ -1280,22 +1241,26 @@ function closePreview() {
   if (!pv || pv.hidden) return false;
   pv.hidden = true; pv.textContent = ""; behind(false);
   // 見本を切り替えたあとは、最後に見た出力の場所へ戻る
-  if (pvBack && pvBack.dataset.out !== undefined && !pvBack.classList.contains("sel")) pvBack = document.querySelector("#d-body button.sel") || pvBack;
+  if (pvBack && (pvBack.dataset.out !== undefined && !pvBack.classList.contains("sel") || pvBack.className === "see" && !pvBack.closest("tr").classList.contains("sel"))) pvBack = document.querySelector("#d-body button.sel") || pvBack;
   if (pvBack) pvBack.focus();
   return true;
 }
 function madeSection(g) {
-  var sec = el("div", "made"), head = el("div", "shead"), grid = el("div", "fgrid");
+  var sec = el("div", "made"), head = el("div", "shead"), wrap = el("div", "mtw"), table = el("table", "mt"), hr = el("tr"), body = el("tbody");
   head.appendChild(el("h3", null, "最終的なアウトプット")); head.appendChild(el("span", null, "この目的を終えたときに、手元に残るもの。「見本を見る」があるものは、押すと見本が開きます。"));
+  ["種類", "名前", "中身", "見本"].forEach(function (t) { var th = el("th", null, t); th.scope = "col"; hr.appendChild(th); });
+  table.appendChild(el("thead")).appendChild(hr);
   g.finals.forEach(function (x) {
-    var k = kindOf(x), b = pickable("fcard", x[1]), line = el("span", "kline");
-    b.appendChild(picture(x));
-    line.appendChild(icon(k, 22)); line.appendChild(el("span", "tag", OKIND[k][0])); if (OKIND[k][1]) line.appendChild(el("span", "how", OKIND[k][1]));
-    b.appendChild(line); b.appendChild(el("span", k === "chat" ? "fname" : "fname mono", x[1])); b.appendChild(el("span", "fdesc", x[2]));
-    if (SAMPLES[x[3]]) { line.appendChild(el("span", "tag", "見本を見る")); b.addEventListener("click", function () { openSample(x); }); }
-    grid.appendChild(b);
+    var k = kindOf(x), tr = el("tr"), kind = el("span", "kline"), name = el("td"), sample = el("td");
+    tr.dataset.out = x[1];
+    kind.appendChild(icon(k, 22)); kind.appendChild(el("span", "tag", OKIND[k][0])); if (OKIND[k][1]) kind.appendChild(el("span", "how", OKIND[k][1]));
+    tr.appendChild(el("td")).appendChild(kind);
+    name.appendChild(pickable(k === "chat" ? "fname" : "fname mono", x[1])).textContent = x[1]; tr.appendChild(name);
+    tr.appendChild(el("td", "fdesc", x[2]));
+    if (SAMPLES[x[3]]) { var b = el("button", "see", "見本を見る"); b.type = "button"; b.addEventListener("click", function () { openSample(x); }); sample.appendChild(b); }
+    tr.appendChild(sample); body.appendChild(tr);
   });
-  sec.appendChild(head); sec.appendChild(grid); return sec;
+  table.appendChild(body); wrap.appendChild(table); sec.appendChild(head); sec.appendChild(wrap); return sec;
 }
 function flowColumn(g, finals) {
   var col = el("div", "fcol"), head = el("div", "shead"), legend = el("span", "legend"), n = 0;
