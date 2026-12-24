@@ -761,3 +761,17 @@ test('直す前から { } のない後始末があるときに、{ } 付きに�
     is(tidy({ before: form, a7: wide, a8: other, after: wide }), 0, name);
   }
 });
+
+test('2 行の順を入れ替える 2 件の指摘を 1 つの範囲にまとめた組は 0。元の順のまま、片方の行だけ、動かした行が 2 か所に残る組は 1', { skip: AJV_SKIP }, () => {
+  const show = 'showMessage(result.text);', busy = '$(area).busy("off");', busy7 = "$(area).busy('off');";
+  const before = `${show}\n  ${busy}`;
+  // 指摘 7 と 8 は、どちらも showMessage の行の位置に busy の行を書き、busy の行の位置に showMessage の行を書く。指摘 7 は引用符の種類だけが違う
+  const found = [[7, busy7], [8, busy]].map(([number, line]) => item(number, { file: 'a.js', fix_before: show, fix_after: line }));
+  const changes = Object.fromEntries([7, 8].map((n) => [n, [{ file: 'a.js', before: busy, occurrence: 1, after: show }]]));
+  const r = (after) => flow({ files: { 'a.js': { text: `function send() {\n  ${before}\n}\n`, edits: [swap([7, 8], before, after)] } }, changes, found });
+  is(r(`${busy7}\n  ${show}`), 0, '入れ替えた 2 行');
+  for (const [name, after] of [['元の順のまま', `${show}\n  ${busy7}`], ['showMessage の行だけ', show], ['busy の行だけ', busy7], ['busy の行が前と後ろの両方', `${busy7}\n  ${show}\n  ${busy7}`]]) {
+    // 別の理由の 1 と区別するために、外れの行を見る
+    assert.match(is(r(after), 1, name).stderr, /files の直しの組に書かれていない/);
+  }
+});

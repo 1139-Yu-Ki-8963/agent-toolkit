@@ -139,6 +139,32 @@ const addedByOthers = (numbers) => new Set(numbers.flatMap((m) => {
   const fixAfter = Array.isArray(x.fix_after) ? x.fix_after[(sel?.plans?.[m] ?? 1) - 1] : x.fix_after;
   return added(unitDiff(x.fix_before ?? '', fixAfter ?? ''));
 }));
+// 番号 n の、組 e の範囲に入る変更が 2 件以上あるとき、すべてを当てた文と、組 e の後の文を比べる。
+// 行の入れ替えは、片方の変更が消す文を、もう片方の変更が別の位置に足すので、1 件ずつ数えると、正しい組も「消していない」になるため
+function mergedTogether(e, n, text, range, file) {
+  // 値を書く形の違い(引用符の種類)は、まとめるときに番号の小さい指摘の形にそろえるので、別の指定に数えない
+  const same = (s) => s.replace(/['`]/g, '"');
+  const parts = planOf(n).filter((p) => sameFile({ path: file }, p.file)).map((p) => ({ at: spansOf(text, flat(p.before))[(p.occurrence ?? 1) - 1], before: flat(p.before), after: flat(p.after) }))
+    .filter((p) => p.at && p.at[0] >= range[0] && p.at[1] <= range[1]).sort((a, b) => a.at[0] - b.at[0]);
+  if (parts.length < 2 || parts.some((p, i) => i > 0 && p.at[0] < parts[i - 1].at[1])) return false;
+  let expected = '', at = range[0];
+  for (const p of parts) { expected += text.slice(at, p.at[0]) + p.after; at = p.at[1]; }
+  expected += text.slice(at, range[1]);
+  const start = same(text.slice(range[0], range[1])), goal = same(expected), end = same(flat(e.after));
+  const got = unitDiff(start, end);
+  // 増減が合っても順が元のままの組を見つけるため、当てた文の指定が、同じ順で後の文にあることも見る
+  let i = 0;
+  const order = units(goal);
+  for (const u of units(end)) if (u === order[i]) i++;
+  // 動かした指定が、元の位置と新しい位置の両方に残る組を見つけるため、変更が触れた指定は、増減なしのときも数を見る
+  const touched = new Set(parts.flatMap((p) => [...units(same(p.before)), ...units(same(p.after))]));
+  return i === order.length && [...unitDiff(start, goal)].every(([u, v]) => {
+    const g = got.get(u) ?? 0;
+    if (v === 0) return !touched.has(u) || g === 0;
+    return v > 0 ? g >= v : g <= v;
+  });
+}
+
 // 組 e(番号を 2 つ以上持つ)が、番号 n の変更 c を含むかを返す
 function merged(e, c, n, file) {
   const others = e.numbers.filter((m) => m !== n);
@@ -150,6 +176,7 @@ function merged(e, c, n, file) {
   const range = q && spansOf(text, before).find(([a, b]) => a < q[1] && q[0] < b);
   const change = spansOf(text, flat(c.before))[(c.occurrence ?? 1) - 1];
   if (!range || !change || change[0] < range[0] || change[1] > range[1]) return false;
+  if (mergedTogether(e, n, text, range, file)) return true;
   const want = unitDiff(c.before, c.after), got = unitDiff(e.before, e.after);
   const after = units(e.after);
   if ([...want.values()].every((v) => v === 0)) {
