@@ -1,9 +1,0 @@
-{
-  "title": "直しの結果の欄「ファイル」に使える値の一覧の形",
-  "type": "array",
-  "items": {
-    "type": "string",
-    "minLength": 1
-  },
-  "minItems": 1
-}

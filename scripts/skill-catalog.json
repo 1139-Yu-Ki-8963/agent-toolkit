@@ -180,21 +180,6 @@
           "cat": "文章"
         },
         {
-          "name": "checking-skill-duplication",
-          "ja": "スキルの重複を調べる",
-          "cat": "管理"
-        },
-        {
-          "name": "scoring-skill-structure-and-danger",
-          "ja": "スキルの構造と危険を採点する",
-          "cat": "管理"
-        },
-        {
-          "name": "running-skill-verification",
-          "ja": "作り終えたスキルを検証計画書のとおりに流して採点する",
-          "cat": "管理"
-        },
-        {
           "name": "managing-session-tasks",
           "ja": "並行セッションのタスクをまとめる",
           "cat": "管理"
@@ -312,7 +297,7 @@
         },
         {
           "name": "補助 ・ 管理",
-          "note": "規約の改訂"
+          "note": "規約の改訂、スキルの検査と検証"
         }
       ],
       "skills": [
@@ -404,6 +389,21 @@
         {
           "name": "revising-skill-writing-rule",
           "ja": "スキル作成の規約を改訂する",
+          "cat": "補助 ・ 管理"
+        },
+        {
+          "name": "checking-skill-duplication",
+          "ja": "スキルの重複を調べる",
+          "cat": "補助 ・ 管理"
+        },
+        {
+          "name": "scoring-skill-structure-and-danger",
+          "ja": "スキルの構造と危険を採点する",
+          "cat": "補助 ・ 管理"
+        },
+        {
+          "name": "running-skill-verification",
+          "ja": "作り終えたスキルを検証計画書のとおりに流して採点する",
           "cat": "補助 ・ 管理"
         }
       ]

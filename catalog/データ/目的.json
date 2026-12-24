@@ -49,12 +49,7 @@
     },
     {
       "name": "スキルファクトリー",
-      "line": "スキルを作る、テストする、案内を作る",
-      "group": "開発の外"
-    },
-    {
-      "name": "スキル",
-      "line": "できたスキルを調べる、確かめる",
+      "line": "スキルを作る、テストする、調べる、案内を作る",
       "group": "開発の外"
     },
     {
@@ -462,9 +457,9 @@
     {
       "name": "スキルの重なりと危険を調べる",
       "line": "配る前か使う前に、スキルの構造と危険を採点し、重複を調べる。",
-      "target": "スキル",
+      "target": "スキルファクトリー",
       "stage": "単発で使う",
-      "folder": "skills",
+      "folder": "skill-factory",
       "flow": [
         "scoring-skill-structure-and-danger",
         "checking-skill-duplication"
@@ -475,9 +470,9 @@
     {
       "name": "作り終えたスキルを題材で流して確かめる",
       "line": "検証計画書のとおりに、作り終えたスキルを実際の題材で流して採点し、外れを直して、検証の報告と元のスキルを直すプロンプトを出す。",
-      "target": "スキル",
+      "target": "スキルファクトリー",
       "stage": "単発で使う",
-      "folder": "skills",
+      "folder": "skill-factory",
       "flow": [
         "running-skill-verification"
       ],
