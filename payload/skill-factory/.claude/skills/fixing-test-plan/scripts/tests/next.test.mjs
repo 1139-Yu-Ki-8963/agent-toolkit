@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: next.mjs の step の定義が流れ.md の step とそろい、行き先が流れ.md か SKILL.md の step を指すことと、偽のスクリプトを持つ一時のスキルのフォルダで、続けて実行して SKILL.md の step で止まること、渡された値を引数にすること、step 2-4 の出力と、step 4-1 の書き換えの有無と書く一覧を値に入れ、step 4-1 の終了コード 0 で 4-2、3 で 5-1 に止まること、step 4-3 に書く一覧のファイルを渡すこと、表示を欄「表示」に入れること、中止の 2 行を写すこと、呼び出しの誤りと足りない値で終了コード 2 になることを確かめる
+// 目的: next.mjs の step の定義が流れ.md の step とそろい、行き先が流れ.md か SKILL.md の step を指すことと、偽のスクリプトを持つ一時のスキルのフォルダで、続けて実行して SKILL.md の step で止まること、渡された値を引数にすること、step 2-4 の出力と、step 3-2 の表示のあとに step 3-3 の書き換えの有無と書く一覧を値に入れ、step 3-3 の終了コード 4 で 3-4、3 で 5-1 に止まること、step 4-2 に書く一覧のファイルを渡すこと、表示を欄「表示」に入れること、中止の 2 行を写すこと、呼び出しの誤りと、足りない値と、形に合わない値で終了コード 2 になること、リンクを通ったパスで実行しても動くことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の next.mjs、2 つ上の SKILL.md と assets/手順の進め方/流れ.md
+// 読むもの: 1 つ上の next.mjs、2 つ上の SKILL.md と assets/手順の進め方/流れ.md と references/手順の進め方の値.schema.json と、.tools/ の Ajv 一式
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { STEPS } from '../next.mjs';
+import { AJV_SKIP } from './ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', 'next.mjs');
@@ -19,6 +20,7 @@ const skill = path.join(here, '..', '..');
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'next-')));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
+// step の見出しの行だけから番号を取り、本文の中の step の番号を数えないように、行の頭から比べる
 const headings = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/^### step (\d+-\d+) /gm)].map((m) => m[1]);
 
 // 偽のスクリプトは、受けた引数を <スキル>/calls.jsonl に 1 行ずつ追加し、<スキル>/behavior.json の、スクリプトの名前の配列の n 回目の {stdout, stderr, code} を返す
@@ -49,6 +51,7 @@ const outOf = (r) => JSON.parse(r.stdout);
 test('流れ.md の step の番号の集合が、next.mjs の step の定義の番号の集合と同じ', () => {
   const flow = headings(path.join(skill, 'assets', '手順の進め方', '流れ.md'));
   assert.equal(flow.length, 6);
+  // 書いた順の違いを食い違いとしないために、両方を並べ替えて比べる
   assert.deepEqual([...flow].sort(), Object.keys(STEPS).sort());
 });
 
@@ -60,8 +63,8 @@ test('step の定義の行き先は、すべて流れ.md の step か SKILL.md �
   }
 });
 
-test('2-4、2-5、2-6 を続けて実行し、確定した依頼の 3 つの値と一時フォルダを渡し、step 2-4 の出力を値に入れて 2-7 で止まる', () => {
-  const c = setup({ 'read-judgment-record.mjs': [{ code: 0, stdout: '{"テスト計画書のパス":"p.md","テスト計画書の絶対パス":"/w/p.md","テスト対象のスキルのフォルダの絶対パス":"/w/s"}\n' }] });
+test('2-4、2-5、2-6 を続けて実行し、確定した依頼の 3 つの値と一時フォルダを渡し、step 2-4 の出力を値に入れて 2-7 で止まる', { skip: AJV_SKIP }, () => {
+  const c = setup({ 'read-judgment-record.mjs': [{ code: 0, stdout: '{"テスト計画書のパス":"p.md","テスト計画書の絶対パス":"/w/p.md","テスト対象のスキルのフォルダの絶対パス":"/w/s","読むファイルの一覧":["/w/p.md","/w/s/SKILL.md"]}\n' }] });
   const r = run(c, '2-4', ...SET);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(outOf(r)['次の step'], '2-7');
@@ -72,38 +75,37 @@ test('2-4、2-5、2-6 を続けて実行し、確定した依頼の 3 つの値�
   ]);
   assert.equal(values(c)['テスト計画書のパス'], 'p.md');
   assert.equal(outOf(r)['値']['テスト対象のスキルのフォルダの絶対パス'], '/w/s');
+  assert.deepEqual(outOf(r)['値']['読むファイルの一覧'], ['/w/p.md', '/w/s/SKILL.md']);
 });
 
-test('3-2 は表示を欄「表示」に入れて 3-3 で止まり、4-1 は終了コード 0 で書き換えの有無と書く一覧を値に入れて 4-2 で止まり、4-3 は書く一覧のファイルを渡して 5-1 で止まる', () => {
+test('3-2 は表示を欄「表示」に入れ、続けて 3-3 が終了コード 4 で書き換えの有無と書く一覧を値に入れて 3-4 で止まり、4-2 は書く一覧のファイルを渡して 5-1 で止まる', { skip: AJV_SKIP }, () => {
   const list = [{ 書くパス: '/w/p.md', 一時フォルダの中のパス: '/t/書く中身/テスト計画書.md' }];
   const c = setup({
     'show-plan.mjs': [{ code: 0, stdout: '**ケース 3**\n- 期待する結果の前: a\n\nユーザーに見せる一覧: なし\n' }],
-    'write-test-plan.mjs': [{ code: 0, stdout: JSON.stringify({ 書き換えの有無: '書く', 書く一覧: list, 変更なし: [] }) + '\n' }],
+    'write-test-plan.mjs': [{ code: 4, stdout: JSON.stringify({ 書き換えの有無: '書く', 書く一覧: list, 上書き: ['/w/p.md'], 変更なし: [] }) + '\n' }],
   });
   const r1 = run(c, '3-2');
-  assert.equal(outOf(r1)['次の step'], '3-3');
+  assert.equal(outOf(r1)['次の step'], '3-4');
   assert.deepEqual(outOf(r1)['表示'], ['**ケース 3**', '- 期待する結果の前: a', 'ユーザーに見せる一覧: なし']);
-  const r2 = run(c, '4-1');
-  assert.equal(outOf(r2)['次の step'], '4-2');
-  assert.deepEqual(calls(c)[1].args, [c.work]);
+  assert.deepEqual(calls(c).map((x) => [x.name, x.args]), [['show-plan.mjs', [c.work]], ['write-test-plan.mjs', [c.work]]]);
   assert.equal(values(c)['書き換えの有無'], '書く');
-  assert.deepEqual(outOf(r2)['値']['書く一覧'], list);
-  const r3 = run(c, '4-3');
+  assert.deepEqual(outOf(r1)['値']['書く一覧'], list);
+  const r3 = run(c, '4-2');
   assert.equal(r3.status, 0, r3.stderr);
   assert.equal(outOf(r3)['次の step'], '5-1');
   assert.deepEqual(calls(c)[2], { name: 'check-written-files.mjs', args: [path.join(c.work, '書く一覧.json')] });
 });
 
-test('4-1 が終了コード 3(中身が同じ)のときは、書き換えの有無を「変更なし」、書く一覧を 0 件にして 5-1 で止まる', () => {
-  const c = setup({ 'write-test-plan.mjs': [{ code: 3, stdout: JSON.stringify({ 書き換えの有無: '変更なし', 書く一覧: [], 変更なし: ['/w/p.md'] }) + '\n' }] });
-  const r = run(c, '4-1');
+test('3-3 が終了コード 3(中身が同じ)のときは、書き換えの有無を「変更なし」、書く一覧を 0 件にして 5-1 で止まる', { skip: AJV_SKIP }, () => {
+  const c = setup({ 'write-test-plan.mjs': [{ code: 3, stdout: JSON.stringify({ 書き換えの有無: '変更なし', 書く一覧: [], 上書き: [], 変更なし: ['/w/p.md'] }) + '\n' }] });
+  const r = run(c, '3-2');
   assert.equal(r.status, 0, r.stderr);
   assert.equal(outOf(r)['次の step'], '5-1');
   assert.equal(values(c)['書き換えの有無'], '変更なし');
   assert.deepEqual(values(c)['書く一覧'], []);
 });
 
-test('スクリプトが中止したときは、標準エラーの 2 行を写して終了コード 1', () => {
+test('スクリプトが中止したときは、標準エラーの 2 行を写して終了コード 1', { skip: AJV_SKIP }, () => {
   const c = setup({ 'read-judgment-record.mjs': [{ code: 1, stderr: '理由: x.md を読めない。\nユーザーが次にすること: 判定の記録のパスを確かめてから、もう一度実行する。\n' }] });
   const r = run(c, '2-4', ...SET);
   assert.equal(r.status, 1);
@@ -111,11 +113,29 @@ test('スクリプトが中止したときは、標準エラーの 2 行を写�
   assert.match(r.stderr, /^理由: x\.md を読めない。\nユーザーが次にすること: /);
 });
 
-test('--set の値が足りないときと、SKILL.md の step の番号と、一時フォルダがないときは終了コード 2', () => {
+test('--set の値が足りないときと、SKILL.md の step の番号と、一時フォルダがないときは終了コード 2', { skip: AJV_SKIP }, () => {
   const c = setup({});
   const r = run(c, '2-4', '--set', '判定の記録のパス=a.md');
   assert.equal(r.status, 2);
   assert.match(r.stderr, /足りない値: 直すケースの番号/);
+  assert.match(r.stderr, /\n理由: 足りない値: 直すケースの番号.*\nユーザーが次にすること: --set 直すケースの番号=/);
   assert.equal(run(c, '3-1').status, 2);
   assert.equal(spawnSync(process.execPath, [script, path.join(tmp, 'ない'), '3-1']).status, 2);
+});
+
+test('形にない名前の値を --set で渡したときは、値のファイルを書かずに終了コード 2', { skip: AJV_SKIP }, () => {
+  const c = setup({});
+  const r = run(c, '2-4', '--set', 'ない名前=x');
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /\/ない名前: 形にない欄がある/);
+  assert.equal(fs.existsSync(path.join(c.work, '手順の進め方の値.json')), false);
+});
+
+test('リンクを通ったパスで実行しても、呼び出しの誤りを終了コード 2 で出す', () => {
+  const link = path.join(tmp, 'link');
+  // Windows では、フォルダのシンボリックリンクに管理者の権限が要るので、権限の要らない junction で作る
+  fs.symlinkSync(skill, link, 'junction');
+  const r = spawnSync(process.execPath, [path.join(link, 'scripts', 'next.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /^呼び出しの誤り: /);
 });

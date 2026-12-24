@@ -17,6 +17,7 @@ if (!out || extra.length > 0) {
 
 // 出力の例は、行「出力の例(<ファイルの名前>):」の次の ```text のコードブロックにある。
 const example = (refName, fileName) => {
+  // 改行の書き方(LF と CRLF)が違うリファレンスでも、行の文字が同じなら同じ行として探せるようにする
   const lines = fs.readFileSync(path.join(refs, refName), 'utf8').split(/\r?\n/);
   const at = lines.indexOf(`出力の例(${fileName}):`);
   const open = lines.findIndex((l, i) => i > at && l === '```text');

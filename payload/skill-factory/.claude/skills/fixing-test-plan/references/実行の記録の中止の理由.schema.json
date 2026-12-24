@@ -1,0 +1,113 @@
+{
+  "title": "実行の記録の中止の理由.json の形",
+  "description": "read-run-records.mjs が step 2-6 で書き、step 3-1 が読む、直すケースごとの実行の記録の中止の理由",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ケース"
+  ],
+  "properties": {
+    "ケース": {
+      "type": "array",
+      "description": "直すケースごとの 1 件",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ケースの番号",
+              "シナリオの番号",
+              "実行の記録",
+              "なしの理由"
+            ],
+            "properties": {
+              "ケースの番号": {
+                "type": "string",
+                "pattern": "^[0-9]+$",
+                "description": "ケースの番号"
+              },
+              "シナリオの番号": {
+                "const": "なし"
+              },
+              "実行の記録": {
+                "const": "なし"
+              },
+              "なしの理由": {
+                "type": "string",
+                "minLength": 1,
+                "description": "実行の記録を読まない理由"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ケースの番号",
+              "シナリオの番号",
+              "実行の記録",
+              "なしの理由"
+            ],
+            "properties": {
+              "ケースの番号": {
+                "type": "string",
+                "pattern": "^[0-9]+$",
+                "description": "ケースの番号"
+              },
+              "シナリオの番号": {
+                "type": "string",
+                "minLength": 1,
+                "description": "シナリオテストの表の番号"
+              },
+              "実行の記録": {
+                "type": "array",
+                "description": "実行の回数の分の記録",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "パス",
+                    "中止した step",
+                    "中止の理由"
+                  ],
+                  "properties": {
+                    "パス": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "実行の記録のパス"
+                    },
+                    "中止した step": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "見出し「## 中止した step」の値"
+                    },
+                    "中止の理由": {
+                      "type": "string",
+                      "pattern": "^[\\s\\S]*$",
+                      "description": "中止の表示の理由の文。中止していないときは「なし」。空の文字列も正しい値なので、pattern ですべての文字列を受ける"
+                    }
+                  }
+                }
+              },
+              "なしの理由": {
+                "const": "なし"
+              }
+            }
+          }
+        ],
+        "required": [],
+        "additionalProperties": false,
+        "properties": {
+          "ケースの番号": true,
+          "シナリオの番号": true,
+          "実行の記録": true,
+          "なしの理由": true
+        }
+      }
+    }
+  }
+}

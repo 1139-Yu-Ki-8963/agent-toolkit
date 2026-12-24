@@ -40,10 +40,11 @@ test('章「進んだ段階」がないか値が違うときは終了コード 1
   fs.writeFileSync(path.join(tmp, '聞き取りの記録.md'), record('下書きまで'));
   let r = run(tmp);
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /^理由: .*聞き取りの記録\.md の形が、聞き取りの記録の形と違う。\nユーザーが次にすること: 別の出力先のフォルダを決めてから、もう一度実行する。\n$/);
+  assert.match(r.stderr, /^理由: .*聞き取りの記録\.md の形が、聞き取りの記録の形と違う\(章「進んだ段階」の値「下書きまで」が、「判定まで」と「事実確認まで」のどちらでもない\)。\nユーザーが次にすること: 別の出力先のフォルダを決めてから、もう一度実行する。\n$/);
   fs.writeFileSync(path.join(tmp, '聞き取りの記録.md'), '# 聞き取りの記録\n');
   r = run(tmp);
   assert.equal(r.status, 1);
+  assert.match(r.stderr, /章「進んだ段階」がないか、値を持たない/);
 }));
 
 test('引数がないと終了コード 2', () => {

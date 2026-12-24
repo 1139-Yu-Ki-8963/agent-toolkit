@@ -1,10 +1,14 @@
 #!/usr/bin/env node
-// 目的: レビュアー 2 人の返り値の表の行を集め、答えの番号か語と項目の組が同じ行を 1 件にし、答えの番号の行を答えの一覧の順に、語の行をそのあとに語と項目の順に並べた指摘の和集合を作る(step 8-4)
-// 引数: "<レビュアー 1 人目の返り値のファイル>" "<レビュアー 2 人目の返り値のファイル>" "<突き合わせの材料の JSON>"
-// 読むもの: 2 つの返り値のファイルと、突き合わせの材料の JSON の欄「答えの一覧」
+// 目的: レビュアー 2 人の返り値の JSON を形と答えの番号で確かめ、指摘を集め、答えの番号か語と項目の組が同じ指摘を 1 件にし、答えの番号の指摘を答えの一覧の順に、語の指摘をそのあとに語と項目の順に並べた指摘の和集合の表を作る
+// 引数: "<レビュアー 1 人目の返り値の JSON>" "<レビュアー 2 人目の返り値の JSON>" "<突き合わせの材料の JSON>"
+// 読むもの: 引数の 3 つのファイルと、このスクリプトの 1 つ上の references/ のレビュアーの返り値.schema.json、レビュアーの返り値.つながり.json、突き合わせの材料.schema.json と、load-ajv.mjs が読む Ajv 一式
 // 書くもの: なし(標準出力に、指摘の和集合の表か「指摘なし」を出す)
-// 終了コード: 0 は和集合を出した。1 は返り値か材料の JSON が形と違う。2 は引数の誤り
+// 終了コード: 0 は和集合を出した。1 は材料の JSON が形に外れる。2 は引数の誤り。5 は返り値が形か答えの番号の確かめに外れる(外れの行は、返り値のファイルのパスで始まる)
 import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { run as checkShape } from './check-shape.mjs';
+import { run as checkLinks } from './check-links.mjs';
 
 const stop = (code, reason, next) => {
   console.error(`理由: ${reason}`);
@@ -14,57 +18,49 @@ const stop = (code, reason, next) => {
 
 const args = process.argv.slice(2);
 if (args.length !== 3) {
-  stop(2, 'merge-check-results.mjs の引数が、2 つの返り値のファイルと突き合わせの材料の JSON の 3 つでない。', 'スキルの step 8-4 のとおりに引数を渡して、もう一度実行する。');
+  stop(2, 'merge-check-results.mjs の引数が、2 つの返り値の JSON と突き合わせの材料の JSON の 3 つでない。', 'スキルの step 8-4 のとおりに引数を渡して、もう一度実行する。');
 }
 const [r1, r2, json] = args;
+const refs = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references');
 
-const HEADER = '| 答えの番号か語 | 項目 | 足りない記述か 2 通りの読み |';
-const SEP = '|---|---|---|';
-// 返り値は「指摘なし」の 1 行か、見出しと区切りと 1 件 1 行の 3 列の表(references/要件定義書の雛形と判定の基準.md の「サブエージェントが返す書式」の章)
-const parse = (file) => {
-  let text;
-  try {
-    text = fs.readFileSync(file, 'utf8').trim();
-  } catch {
-    stop(1, `レビュアーの返り値 ${file} を読めない。`, 'スキルをもう一度実行する。');
-  }
-  if (text === '指摘なし') return [];
-  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l !== '');
-  if (lines[0] !== HEADER || lines[1] !== SEP || lines.length < 3) {
-    stop(1, `レビュアーの返り値 ${file} が、決めた形と違う(${lines[0] ?? ''})。`, 'サブエージェントを起動するツールが最終の報告を返すかを確かめてから、もう一度実行する。');
-  }
-  return lines.slice(2).map((l) => {
-    const cells = l.replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
-    if (cells.length !== 3) stop(1, `レビュアーの返り値 ${file} の行が 3 列でない(${l})。`, 'サブエージェントを起動するツールが最終の報告を返すかを確かめてから、もう一度実行する。');
-    return cells;
-  });
-};
-
-let order;
-try {
-  order = JSON.parse(fs.readFileSync(json, 'utf8'))['答えの一覧'].map((a) => a['番号']);
-} catch {
-  stop(1, `突き合わせの材料 ${json} から、欄「答えの一覧」の番号を読めない。`, 'スキルをもう一度実行する。');
+const material = checkShape(path.join(refs, '突き合わせの材料.schema.json'), json);
+if (material.code !== 0) {
+  stop(1, `突き合わせの材料 ${json} が形と違う(${material.lines.join('。')})。`, '外れの行を確かめてから、もう一度実行する。');
 }
 
-// 同じ組の行が 2 件あるときは、最初に集めた行(1 人目の返り値の側)を使う
-const seen = new Map();
-for (const row of [...parse(r1), ...parse(r2)]) {
-  const key = `${row[0]}\u0000${row[1]}`;
-  if (!seen.has(key)) seen.set(key, row);
+const bad = [];
+for (const file of [r1, r2]) {
+  const shape = checkShape(path.join(refs, 'レビュアーの返り値.schema.json'), file);
+  // 答えの番号は、突き合わせの材料の答えの一覧にある番号だけを受ける。ない番号の指摘は、直す箇所が決まらない
+  const checked = shape.code === 0 ? checkLinks(path.join(refs, 'レビュアーの返り値.つながり.json'), file, path.dirname(json)) : shape;
+  bad.push(...checked.lines.map((l) => `${file} ${l}`));
 }
-const rows = [...seen.values()];
-if (rows.length === 0) {
+if (bad.length > 0) {
+  stop(5, `レビュアーの返り値が、決めた形か答えの番号の確かめに外れた(${bad.join('。')})。`, 'サブエージェントを起動するツールが最終の報告を返すかを確かめてから、もう一度実行する。');
+}
+
+const read = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+const order = read(json)['答えの一覧'].map((a) => a['番号']);
+const answers = new Map();
+const words = new Map();
+// 同じ組の指摘が 2 件あるときは、先に起動したレビュアーの指摘を使う
+for (const r of [read(r1), read(r2)]) {
+  for (const a of r['答えの指摘']) if (!answers.has(a['番号'])) answers.set(a['番号'], a['足りない記述']);
+  for (const w of r['語の指摘']) {
+    const key = JSON.stringify([w['語'], w['項目']]);
+    if (!words.has(key)) words.set(key, w['読みの候補'].join('、'));
+  }
+}
+if (answers.size + words.size === 0) {
   process.stdout.write('指摘なし\n');
   process.exit(0);
 }
 
-// 観点 1 の行は列「項目」が「なし」で、答えの番号を持つ。答えの一覧にない番号は、答えの一覧の番号の後ろに、集めた順で置く
-const answerRows = rows.filter((r) => r[1] === 'なし');
-const wordRows = rows.filter((r) => r[1] !== 'なし');
-const rank = (r) => (order.indexOf(r[0]) < 0 ? order.length : order.indexOf(r[0]));
-answerRows.sort((a, b) => rank(a) - rank(b));
-// 語の行は、語、項目の文字の符号の順に並べる(実行ごとに同じ並びにするため)
-wordRows.sort((a, b) => (a[0] === b[0] ? (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0) : a[0] < b[0] ? -1 : 1));
-const out = [HEADER, SEP, ...[...answerRows, ...wordRows].map((r) => `| ${r.join(' | ')} |`)];
+// 下書きを直す順を、答えの一覧の順にそろえる
+const answerRows = [...answers].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).map(([no, text]) => [no, 'なし', text]);
+// 語の指摘は、同じ返り値から毎回同じ並びを作れるように、語と項目の文字の符号の順に並べる
+const wordRows = [...words].map(([key, text]) => [...JSON.parse(key), text]).sort((a, b) => (a[0] === b[0] ? (a[1] < b[1] ? -1 : 1) : a[0] < b[0] ? -1 : 1));
+// 指摘の文の改行と | で、表の行と列がずれないようにする
+const cell = (s) => s.replace(/\s*\n\s*/g, ' ').replace(/\|/g, '\\|');
+const out = ['| 答えの番号か語 | 項目 | 足りない記述か 2 通りの読み |', '|---|---|---|', ...[...answerRows, ...wordRows].map((r) => `| ${r.map(cell).join(' | ')} |`)];
 process.stdout.write(`${out.join('\n')}\n`);

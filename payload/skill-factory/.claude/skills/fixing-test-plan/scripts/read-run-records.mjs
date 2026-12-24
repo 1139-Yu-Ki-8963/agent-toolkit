@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 // 目的: 直すケースの 1 件ごとに、そのケースを「含むケース」に持つシナリオの、実行の回数の分の実行の記録を、判定の記録があるフォルダの直下から読み、見出し「## 中止した step」の値と、中止したときの中止の理由の文を取り出す
 // 引数: "<一時フォルダのパス>"
-// 読むもの: <一時フォルダのパス>/読んだ判定の記録.json と 読んだテスト計画書.json、<判定の記録があるフォルダ>/<シナリオの番号>-<何回目か>-実行の記録.md
+// 読むもの: <一時フォルダのパス>/読んだ判定の記録.json と 読んだテスト計画書.json、<判定の記録があるフォルダ>/<シナリオの番号>-<何回目か>-実行の記録.md。形の確かめのための references/ の、読んだ判定の記録.schema.json、読んだテスト計画書.schema.json、読んだテスト計画書.つながり.json、実行の記録の中止の理由.schema.json、実行の記録の中止の理由.つながり.json と、load-ajv.mjs が読む Ajv 一式
 // 書くもの: <一時フォルダのパス>/実行の記録の中止の理由.json。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は取り出した。1 は中止(読めない実行の記録がある、見出し「## 中止した step」かその値がない)。2 は引数の誤り
+// 終了コード: 0 は取り出した。1 は中止(読めない実行の記録がある、見出し「## 中止した step」かその値がない、読む JSON か書いた JSON が形に合わない)。2 は引数の誤りか、形の確かめを実行できない(Ajv 一式がない)
 import fs from 'node:fs';
 import path from 'node:path';
 import { FILES, stop, usage, readJson, writeJson, joinList } from './lib-plan.mjs';
 
 const [tmp] = process.argv.slice(2);
-if (!tmp) usage('引数が足りない。node scripts/read-run-records.mjs "<一時フォルダのパス>" の形で実行してください。');
+if (!tmp) usage('node scripts/read-run-records.mjs "<一時フォルダのパス>"');
 const record = readJson(tmp, FILES.record);
 const plan = readJson(tmp, FILES.plan);
 const scenarios = plan['シナリオテストの表'];
@@ -51,6 +51,7 @@ const cases = record['直すケースの番号'].map((n) => {
     let reason = 'なし';
     if (value !== 'なし') {
       const shownLines = section(lines, 'チャットへの表示') ?? [];
+      // step の番号は記録ごとに違うので、番号の所だけをどの文字でも受けて、中止の表示の見出しを探す
       const at = shownLines.findIndex((l) => /^\*\*step \S+ で中止しました\*\*/.test(l.trim()));
       const r = at < 0 ? null : shownLines.slice(at + 1).find((l) => l.trim().startsWith('- 理由:'));
       if (r) reason = r.trim().slice('- 理由:'.length).trim();

@@ -1,0 +1,30 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "受け渡しの指摘の一覧"
+  ],
+  "properties": {
+    "受け渡しの指摘の一覧": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "箇所",
+          "条件"
+        ],
+        "properties": {
+          "箇所": {
+            "type": "string",
+            "minLength": 1
+          },
+          "条件": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

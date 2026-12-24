@@ -1,0 +1,63 @@
+{
+  "title": "書く一覧.json の形",
+  "description": "write-test-plan.mjs が step 3-3 で書き、check-written-files.mjs が step 4-2 で読む、書くパスと書く中身の組の一覧",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "書き換えの有無",
+    "書く一覧",
+    "上書き",
+    "変更なし"
+  ],
+  "properties": {
+    "書き換えの有無": {
+      "enum": [
+        "書く",
+        "変更なし"
+      ],
+      "description": "今のテスト計画書と書く中身が違うか"
+    },
+    "書く一覧": {
+      "type": "array",
+      "description": "書くファイルごとの 1 件。変更なしのときは 0 件",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "書くパス",
+          "一時フォルダの中のパス"
+        ],
+        "properties": {
+          "書くパス": {
+            "type": "string",
+            "minLength": 1,
+            "description": "実行者が書くファイルの絶対パス"
+          },
+          "一時フォルダの中のパス": {
+            "type": "string",
+            "minLength": 1,
+            "description": "書く中身を持つファイルの絶対パス"
+          }
+        }
+      }
+    },
+    "上書き": {
+      "type": "array",
+      "description": "上書きするファイルのパス",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "description": "絶対パス"
+      }
+    },
+    "変更なし": {
+      "type": "array",
+      "description": "中身が同じで書かないファイルのパス",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "description": "絶対パス"
+      }
+    }
+  }
+}

@@ -41,7 +41,8 @@ export function setup() {
 export const run = (c, name, ...args) => spawnSync(process.execPath, [path.join(scripts, name), ...args], { encoding: 'utf8', cwd: c.work, env: { ...process.env, ...(c.env ?? {}) } });
 export const readTmp = (c, name) => JSON.parse(fs.readFileSync(path.join(c.tmp, name), 'utf8'));
 export const writeTmp = (c, name, v) => fs.writeFileSync(path.join(c.tmp, name), typeof v === 'string' ? v : JSON.stringify(v, null, 2));
-export const copySample = (c, name) => fs.copyFileSync(path.join(sample, name), path.join(c.tmp, name));
+// 期待の根拠のファイルは絶対パスで持つ決まりなので、見本の山かっこを、作業フォルダの見本のスキルのパスに替える
+export const copySample = (c, name) => fs.writeFileSync(path.join(c.tmp, name), fs.readFileSync(path.join(sample, name), 'utf8').replaceAll('<テスト対象のスキルのフォルダの絶対パス>', c.skill));
 
 // step 2-4 から 2-6 を流し、step 2-8 と 3-1 の結果の見本を一時フォルダに置く
 export function prepared(numbers = '1、3、5') {

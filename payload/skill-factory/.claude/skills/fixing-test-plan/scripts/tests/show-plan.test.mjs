@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 // 目的: show-plan.mjs が、直す箇所を持つケースの塊とユーザーに見せる一覧の塊を、型(assets/手順の進め方/直しの案の表示.md)のとおりに出すことと、直す箇所が 0 件のときに「直す箇所はありません。」を出すことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上のスクリプトと scripts/tests/見本/
+// 読むもの: 1 つ上のスクリプトと scripts/tests/見本/。スクリプトが読む references/ の形のファイルとつながりの一覧と、.tools/ の Ajv 一式
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { prepared, run, readTmp, writeTmp, cleanup } from './fixture.mjs';
+import { AJV_SKIP } from './ajv-skip.mjs';
 after(cleanup);
 
-test('直す箇所を持つケースと、ユーザーに見せる一覧を出す', () => {
+test('直す箇所を持つケースと、ユーザーに見せる一覧を出す', { skip: AJV_SKIP }, () => {
   const c = prepared();
   const r = run(c, 'show-plan.mjs', c.tmp);
   assert.equal(r.status, 0, r.stderr);
@@ -20,7 +21,7 @@ test('直す箇所を持つケースと、ユーザーに見せる一覧を出�
   assert.match(t, /\*\*ユーザーに見せる一覧: ケース 1\*\*\n- 直せない項目: 期待する結果\n- 理由: スクリプトで確かめるケースの期待する結果は、このスキルの範囲の外\n$/);
 });
 
-test('直す箇所が 0 件で一覧も 0 件のときは、2 行だけを出す', () => {
+test('直す箇所が 0 件で一覧も 0 件のときは、2 行だけを出す', { skip: AJV_SKIP }, () => {
   const c = prepared();
   const v = readTmp(c, '直しの案.json');
   for (const k of v['ケース']) { k['期待する結果'] = { 直すか: '直さない' }; k['追加するファイル'] = []; }

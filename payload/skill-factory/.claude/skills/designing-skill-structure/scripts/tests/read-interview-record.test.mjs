@@ -35,6 +35,7 @@ test('読めないときと、章がないときは止める', () => {
   for (const [text, word] of [[null, /読めない/], [doc.replace('## 調べた範囲', '## 範囲'), /章 調べた範囲 がない/]]) {
     const r = run(text);
     assert.equal(r.status, 1);
+    // 使う人が、理由と直し方を 1 行ずつ読めるように、標準エラーが 2 行だけであることを確かめる
     assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+\n$/);
     assert.match(r.stderr, word);
   }

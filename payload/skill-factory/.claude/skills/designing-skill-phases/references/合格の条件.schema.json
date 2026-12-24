@@ -1,0 +1,36 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "合格の条件"
+  ],
+  "properties": {
+    "合格の条件": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "phase",
+          "条件の一覧"
+        ],
+        "properties": {
+          "phase": {
+            "$comment": "番号の順に並べ、番号で件を指せるように、番号を 1 以上の数字だけにする",
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "条件の一覧": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    }
+  }
+}

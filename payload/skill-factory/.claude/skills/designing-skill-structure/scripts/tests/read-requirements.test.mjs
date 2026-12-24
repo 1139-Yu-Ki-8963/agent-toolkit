@@ -33,6 +33,7 @@ const run = (text) => {
 };
 const stopped = (r, word) => {
   assert.equal(r.status, 1);
+  // 使う人が、理由と直し方を 1 行ずつ読めるように、標準エラーが 2 行だけであることを確かめる
   assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+\n$/);
   assert.match(r.stderr, word);
 };
@@ -53,6 +54,12 @@ test('読めないとき、章がないとき、作業の順の表の行が 0 �
   stopped(run(null), /読めない/);
   stopped(run(doc.replace('## 2. 受入条件', '## 2. その他')), /受入条件 がない/);
   stopped(run(doc.replace('| 1 | 議事録を書く | なし | なし |\n', '')), /作業の順の表の行 がない/);
+});
+
+test('小見出しか表の列が抜けた要件定義書は、抜けたものの名前を出して止める', () => {
+  stopped(run(doc.replace('### ファイルの分け方(項目 7-1)', '### 分け方')), /小見出し「ファイルの分け方」/);
+  stopped(run(doc.replace('### 出すものの表', '### 出力')), /小見出し「出すものの表」/);
+  stopped(run(doc.replace('| 入力の名前 |', '| 名前 |')), /列「入力の名前」/);
 });
 
 test('引数の誤りは終了コード 2', () => {

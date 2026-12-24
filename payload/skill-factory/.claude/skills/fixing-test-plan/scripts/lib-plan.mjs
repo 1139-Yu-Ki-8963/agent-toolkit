@@ -1,12 +1,15 @@
 #!/usr/bin/env node
-// 目的: このスキルのスクリプトが共通に使う部品として、一時フォルダの中間成果物の名前、中止の 2 行の出し方、JSON の読み書き、パスの読み方、Markdown の章の区切り方と表の読み方、直しの案をテスト計画書に写す処理(期待する結果と前提の状況の置き換えと、前提の状況の見出しの決め方と、追加するファイルの行の形)を持つ
+// 目的: このスキルのスクリプトが共通に使う部品として、一時フォルダの中間成果物の名前、中止の 2 行の出し方、形のファイルとつながりの一覧で確かめる JSON の読み書き、パスの読み方、Markdown の章の区切り方と表の読み方、直しの案をテスト計画書に写す処理(期待する結果と前提の状況の置き換えと、前提の状況の見出しの決め方と、追加するファイルの行の形)を持つ
 // 引数: なし(ほかのスクリプトが import して使う)
-// 読むもの: なし
-// 書くもの: なし
-// 終了コード: なし(import して使う部品で、単独では実行しない)
+// 読むもの: readJson と writeJson と misfits が、一時フォルダの JSON と、このスキルの references/<形の名前>.schema.json と、あるときだけ references/<形の名前>.つながり.json と、つながりの一覧が指すファイルと、load-ajv.mjs が読む Ajv 一式を読む
+// 書くもの: writeJson が、一時フォルダの JSON を書く。stop と usage が、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行を出す
+// 終了コード: 単独で実行したときは、何もせずに 0 で終わる。stop は、読み込んだスクリプトを、渡された終了コード(渡さないときは 1)で終わらせる。usage は 2 で終わらせる。misfits と readJson と writeJson は、形の確かめを実行できないときに 2 で終わらせる
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { run as runLinks } from './check-links.mjs';
+import { run as runShape } from './check-shape.mjs';
 
 // 一時フォルダの中のファイルの名前。中間成果物の表の置き場と同じ名前にする
 export const FILES = {
@@ -16,18 +19,60 @@ export const FILES = {
   runs: '実行の記録の中止の理由.json',
   kinds: '種別の表.json',
   fix: '直しの案.json',
+  list: '書く一覧.json',
+  values: '手順の進め方の値.json',
 };
 
-// 中止の 2 行を標準エラーに出して、終了コード 1 で終える
-export const stop = (reason, todo) => {
+// 外れの行と、中止の 2 行を標準エラーに出して終える
+export const stop = (reason, todo, { code = 1, lines = [] } = {}) => {
+  for (const l of lines) console.error(l);
   console.error(`理由: ${reason}`);
   console.error(`ユーザーが次にすること: ${todo}`);
-  process.exit(1);
+  process.exit(code);
 };
-export const usage = (text) => { console.error(text); process.exit(2); };
+export const usage = (form) => stop('スクリプトに渡した引数の数か値が、決めた形と違う。', `${form} の形で、もう一度実行する。`, { code: 2 });
 
-export const readJson = (dir, name) => JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
-export const writeJson = (dir, name, value) => fs.writeFileSync(path.join(dir, name), JSON.stringify(value, null, 2) + '\n');
+const REFERENCES = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references');
+
+// 一時フォルダの JSON を、同じ名前の形のファイルと、あるときはつながりの一覧で確かめ、外れの行の一覧を返す(合うときは空)。つながりの基準フォルダは、一時フォルダとする
+export function misfits(dir, name) {
+  const file = path.join(dir, name);
+  const form = path.join(REFERENCES, path.basename(name, '.json'));
+  const cannot = (r) => stop(`${file} の形の確かめを実行できない(${r.lines.join(' ')})。`, 'step 1-2 から行い直して、前提ツール(ajv、ajv-formats、ajv-keywords)を入れてから、もう一度実行する。', { code: 2 });
+  const shape = runShape(`${form}.schema.json`, file);
+  if (shape.code === 2) cannot(shape);
+  if (shape.lines.length > 0 || !fs.existsSync(`${form}.つながり.json`)) return shape.lines;
+  const links = runLinks(`${form}.つながり.json`, file, dir);
+  if (links.code === 2) cannot(links);
+  return links.lines;
+}
+
+const mustFit = (dir, name) => {
+  const lines = misfits(dir, name);
+  if (lines.length > 0) stop(`${path.join(dir, name)} の中身が、形のファイルかつながりの一覧に合わない(${lines.length} 件。${lines[0]})。`, '標準エラーの行が指す欄の元になった、判定の記録かテスト計画書の値を確かめてから、もう一度実行する。', { lines });
+};
+
+// 読む直前に形を確かめる。JSON として読めないときは、形の確かめの前に、理由を分けて止まる
+export const readJson = (dir, name) => {
+  let value;
+  try { value = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')); } catch (e) {
+    stop(`${path.join(dir, name)} を JSON として読めない(${e.code ?? e.message})。`, 'このファイルを書く step が終わっているかを確かめてから、もう一度実行する。');
+  }
+  mustFit(dir, name);
+  return value;
+};
+
+// step 2-5 が置いたテスト計画書の写しを読む
+export const readOriginal = (dir) => {
+  const file = path.join(dir, FILES.original);
+  try { return fs.readFileSync(file, 'utf8'); } catch (e) { return stop(`${file} を読めない(${e.code ?? e.message})。`, 'step 2-5 の read-test-plan.mjs が終了コード 0 で終わったかを確かめてから、もう一度実行する。'); }
+};
+
+// 書いた直後に、読むときと同じ形のファイルで確かめる
+export const writeJson = (dir, name, value) => {
+  fs.writeFileSync(path.join(dir, name), JSON.stringify(value, null, 2) + '\n');
+  mustFit(dir, name);
+};
 
 // 一覧を読点で区切る。0 件は「なし」(全スキル共通の決まりの「2. チャットへの表示の書式」の一覧の書き方)
 export const joinList = (list) => (list.length === 0 ? 'なし' : list.join('、'));
@@ -37,7 +82,7 @@ export const joinList = (list) => (list.length === 0 ? 'なし' : list.join('、
 // ホームを表す記号は、記号と区切りの 2 文字の並びをファイルに書かないよう、1 文字の定数にする
 const HOME = '~';
 export const resolvePath = (p) => (p === HOME || p.startsWith(HOME + '/') ? path.join(os.homedir(), p.slice(1)) : path.resolve(process.cwd(), p));
-// 書かれたパスの形を保ったまま、フォルダの部分を取る(表示に使うので、区切りは / にする)
+// 書かれたパスの形を保ったまま、フォルダの部分を取る(表示に使うので、区切りは / にする)。末尾の / が残ると、フォルダ自身を 1 つ上と取り違えるので、先に除く
 export const dirOf = (p) => path.posix.dirname(p.replace(/\/+$/, ''));
 
 // 行を、コードブロックの中か外かで印を付ける。
@@ -46,11 +91,13 @@ export function markCode(lines) {
   let fence = 0;
   return lines.map((text) => {
     if (fence === 0) {
+      // 閉じる行を見分けるには開いた行の逆引用符の数が要るので、行の頭の逆引用符の並びを取り出す
       const m = text.match(/^(`{3,})/);
       if (m) { fence = m[1].length; return { text, inCode: true }; }
       return { text, inCode: false };
     }
     const t = text.trim();
+    // 逆引用符のほかに文字がある行を、閉じる行と取り違えないように、行の全体で比べる
     if (/^`+$/.test(t) && t.length >= fence) fence = 0;
     return { text, inCode: true };
   });
@@ -79,13 +126,14 @@ export function readTable(marked, chapter) {
     if (l.inCode || !l.text.trim().startsWith('|')) { if (header) break; continue; }
     const c = cells(l.text.trim());
     if (!header) { header = c; continue; }
+    // 見出しと本文を分ける行(ハイフンと、寄せ方のコロンだけの行)を、値の行として数えないために除く
     if (c.every((x) => /^:?-+:?$/.test(x))) continue;
     rows.push({ ...Object.fromEntries(header.map((h, k) => [h, c[k] ?? ''])), _line: i });
   }
   return { header: header ?? [], rows };
 }
 
-// ユーザーに見せる一覧の塊(step 3-3 の質問の前と、修正の結果で同じ形)。0 件のときは「ユーザーに見せる一覧: なし」の 1 行
+// ユーザーに見せる一覧の塊(step 3-4 の質問の前と、修正の結果で同じ形)。0 件のときは「ユーザーに見せる一覧: なし」の 1 行
 export const listBlocks = (list) => (list.length === 0
   ? ['ユーザーに見せる一覧: なし']
   : list.flatMap((x) => [`**ユーザーに見せる一覧: ケース ${x['ケースの番号']}**`, `- 直せない項目: ${x['直せない項目']}`, `- 理由: ${x['理由']}`, '']));
@@ -95,6 +143,7 @@ export const toCell = (s) => String(s).replace(/\r?\n/g, ' ').replace(/(?<!\\)\|
 
 // 中身を囲むコードブロックの逆引用符は、中身の中のどの逆引用符の並びより長く、3 つ以上とする(テスト計画書の雛形の「- 中身:」の形)
 const fenceFor = (text) => '`'.repeat(Math.max(3, ...[...String(text).matchAll(/`+/g)].map((m) => m[0].length + 1)));
+// 末尾の改行を残すと、コードブロックの最後に空の行が増えるので、1 つだけ除く
 const block = (text) => { const f = fenceFor(text); return [f, ...String(text).replace(/\n$/, '').split('\n'), f]; };
 
 // 追加するファイル 1 件の行。新しく作るファイルは「- パス:」「- 中身:」とコードブロック、既にあるファイルは「- パス:」「- 元のファイル:」と、変える箇所ごとの「- 変える前の文:」「- 変えた後の文:」の組
@@ -129,7 +178,7 @@ export function applyFixes(planText, fix) {
   for (const c of fix['ケース'] ?? []) {
     const no = String(c['ケースの番号']);
     const row = rows.find((r) => r['番号'] === no);
-    if (!row) return { error: `ケース ${no} が、テスト計画書のテストケースの表にない` };
+    if (!row) return { error: `ケース ${no} が、テスト計画書のテストケースの一覧の表にない` };
     const cs = cells(lines[row._line].trim());
     const out = { 番号: no, 期待する結果: null, 前提の状況: null, 追加するファイル: [] };
     const e = c['期待する結果'] ?? {};
@@ -155,6 +204,7 @@ export function applyFixes(planText, fix) {
           addUnder.set(cur, [...(addUnder.get(cur) ?? []), ...addLines]);
         } else {
           // 2 件以上のケースが使う見出しは、元の見出しの下の行のすべてと追加する行を持つ新しい見出しを作る
+          // フォルダのパスの末尾の / が残ると、見出しに出す名前が空になるので除く
           const name = `${cur}に ${files.map((f) => path.posix.basename(f['パス'].replace(/\/+$/, ''))).join('、')} を追加したもの`;
           const body = lines.slice(h.start + 1, h.end);
           while (body.length && body[0].trim() === '') body.shift();
@@ -195,9 +245,10 @@ export function applyFixes(planText, fix) {
     }
     pieces.push({ at: end, add: tail, prio: 0 });
   }
-  // 同じ位置に追加するときは、あとで追加した行が前に来るので、新しい見出し、見出しの下に追加する行、「なし」の行の削除の順に行う
+  // 行の番号がずれないように、後ろの位置から順に変える。同じ位置に追加するときは、あとで追加した行が前に来るので、新しい見出し、見出しの下に追加する行、「なし」の行の削除の順に行う
   pieces.sort((a, b) => b.at - a.at || a.prio - b.prio);
   for (const p of pieces) result.splice(p.at, p.remove ?? 0, ...p.add);
+  // 番号は文字列なので、10 が 2 より前に来ないように、数として並べる
   const fixed = cases.filter((c) => c.期待する結果 || c.前提の状況 || c.追加するファイル.length > 0).map((c) => c.番号).sort((a, b) => Number(a) - Number(b));
   return { text: result.join('\n'), cases, fixed, error: null };
 }

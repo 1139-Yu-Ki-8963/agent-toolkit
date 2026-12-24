@@ -1,0 +1,21 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "聞き取りの内容",
+    "聞き取りの記録の書き換えの有無"
+  ],
+  "properties": {
+    "聞き取りの内容": {
+      "type": "string",
+      "minLength": 1
+    },
+    "聞き取りの記録の書き換えの有無": {
+      "enum": [
+        "書く",
+        "変更なし",
+        "決まらない"
+      ]
+    }
+  }
+}

@@ -1,11 +1,13 @@
 #!/usr/bin/env node
-// 目的: 構成の案の下書きを、構成の案のパスの今の中身と比べ、中身が違うか、ファイルがないときだけ、書く中身を一時フォルダの下の 書く中身/構成の案.md に作り、構成の案のパス(書くパス)と一時フォルダの中のパスの組の一覧を出す(step 9-1)。構成の案のパスには書かない。中身の違うファイルがあり、--overwrite がないときは、書く中身を作らずに上書きするパスを出す
+// 目的: 構成の案の下書きを、構成の案のパスの今の中身と比べ、中身が違うか、ファイルがないときだけ、書く中身を一時フォルダの下の 書く中身/構成の案.md に作り、構成の案のパス(書くパス)と一時フォルダの中のパスの組の一覧を出す。構成の案のパスには書かない。中身の違うファイルがあり、--overwrite がないときは、書く中身を作らずに上書きするパスを出す
 // 引数: "<構成の案のパス>" "<構成の案の下書きのファイル>" "<一時フォルダのパス>" [--overwrite]
-// 読むもの: <構成の案の下書きのファイル>、<構成の案のパス>(あるときだけ)
+// 読むもの: <構成の案の下書きのファイル>、<構成の案のパス>(あるときだけ)、このスクリプトの 1 つ上の references/ の 書く一覧.schema.json、load-ajv.mjs が読む Ajv 一式
 // 書くもの: <一時フォルダのパス>/書く中身/構成の案.md(終了コード 0 のときだけ)と <一時フォルダのパス>/書く一覧.json(終了コード 0 と 3 のとき)。標準出力に、終了コード 0 と 3 では JSON({"書く一覧": [{"書くパス", "一時フォルダの中のパス"}], "変更なし": [<パス>]}。パスは絶対パス)、終了コード 4 では上書きするパスの 1 行。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は書く中身を作った。1 は読めないか、一時フォルダに書けない。2 は引数の誤りか、下書きのファイルを読めない。3 は中身が同じで書く中身を作らなかった。4 は --overwrite がなく、中身の違うファイルがあるので書く中身を作らなかった
+// 終了コード: 0 は書く中身を作った。1 は読めないか、一時フォルダに書けないか、書いた書く一覧が形に外れる。2 は引数の誤り。3 は中身が同じで書く中身を作らなかった。4 は --overwrite がなく、中身の違うファイルがあるので書く中身を作らなかった
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { run as checkShape } from './check-shape.mjs';
 
 const stop = (code, reason, next) => {
   console.error(`理由: ${reason}`);
@@ -22,7 +24,7 @@ if (!target || !draft || !tmp || extra.length > 0) {
 
 let body;
 try { body = fs.readFileSync(draft, 'utf8'); } catch (e) {
-  stop(2, `構成の案の下書きのファイル ${draft} を読めない(${e.code ?? e.message})。`, 'step 7-1 で下書きをこのパスに書いたかを確かめてから、もう一度実行する。');
+  stop(1, `構成の案の下書きのファイル ${draft} を読めない(${e.code ?? e.message})。`, 'step 7-1 で下書きをこのパスに書いたかを確かめてから、もう一度実行する。');
 }
 
 const abs = path.resolve(target);
@@ -33,6 +35,9 @@ const emit = (list, same) => {
   try { fs.writeFileSync(listFile, out); } catch {
     stop(1, `${listFile} を書けない。`, '一時ファイルを置くフォルダ(環境変数 TMPDIR のフォルダ)に書けるかを確かめてから、もう一度実行する。');
   }
+  // 書いた直後に、次に読むスクリプトが読める形になっているかを確かめる
+  const shape = checkShape(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references', '書く一覧.schema.json'), listFile);
+  if (shape.code !== 0) stop(1, `${listFile} が形と違う(${shape.lines.join('。')})。`, '外れの行を確かめてから、もう一度実行する。');
   process.stdout.write(out);
 };
 

@@ -1,0 +1,59 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "関係するスキルの一覧"
+  ],
+  "properties": {
+    "関係するスキルの一覧": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "スキルの名前",
+          "SKILL.md のパス",
+          "description",
+          "重なる作業の番号",
+          "入力の名前の一覧",
+          "最終出力の名前の一覧"
+        ],
+        "properties": {
+          "スキルの名前": {
+            "type": "string",
+            "minLength": 1
+          },
+          "SKILL.md のパス": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "重なる作業の番号": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "入力の名前の一覧": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "最終出力の名前の一覧": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    }
+  }
+}

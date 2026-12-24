@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: check-written.mjs が、書く先の中身が一時フォルダの中の中身と 1 字も違わないときだけ終了コード 0 で書いたファイルの一覧に追加し、違うかないときは 1、引数の誤りは 2 になるかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の check-written.mjs
+// 読むもの: このテストの 1 つ上の check-written.mjs と references/ の形のファイルと、ajv-skip.mjs が読む Ajv 一式
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test } from 'node:test';
@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { AJV_SKIP } from './ajv-skip.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'check-written.mjs');
 const setup = (fn) => {
@@ -29,7 +30,7 @@ const setup = (fn) => {
   }
 };
 
-test('書く先が一時フォルダの中の中身と同じなら 0 で、書いたファイルの一覧に追加する', () => setup(({ tmp, dest, run }) => {
+test('書く先が一時フォルダの中の中身と同じなら 0 で、書いたファイルの一覧に追加する', { skip: AJV_SKIP }, () => setup(({ tmp, dest, run }) => {
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   fs.writeFileSync(dest, '# 分割設計書\n');
   const r = run(tmp);
@@ -37,9 +38,10 @@ test('書く先が一時フォルダの中の中身と同じなら 0 で、書�
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(tmp, '書いたファイルの一覧.json'), 'utf8')), [dest]);
 }));
 
-test('末尾の改行だけ違うか、書く先がないときは 1 で、書いたファイルの一覧を書かない', () => setup(({ tmp, dest, run }) => {
+test('末尾の改行だけ違うか、書く先がないときは 1 で、書いたファイルの一覧を書かない', { skip: AJV_SKIP }, () => setup(({ tmp, dest, run }) => {
   let r = run(tmp);
   assert.equal(r.status, 1);
+  // 使う人が、理由と直し方を 1 行ずつ読めるように、標準エラーが 2 行だけであることを確かめる
   assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+\n$/);
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   fs.writeFileSync(dest, '# 分割設計書');
@@ -48,7 +50,7 @@ test('末尾の改行だけ違うか、書く先がないときは 1 で、書�
   assert.equal(fs.existsSync(path.join(tmp, '書いたファイルの一覧.json')), false);
 }));
 
-test('書く一覧が 0 件なら 0、引数の誤りは 2', () => setup(({ tmp, run }) => {
+test('書く一覧が 0 件なら 0、引数の誤りは 2', { skip: AJV_SKIP }, () => setup(({ tmp, run }) => {
   fs.writeFileSync(path.join(tmp, '書く一覧.json'), JSON.stringify({ 書く一覧: [], 変更なし: [] }));
   assert.equal(run(tmp).status, 0);
   assert.equal(run().status, 2);

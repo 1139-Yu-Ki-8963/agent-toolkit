@@ -15,6 +15,7 @@ if (!out || extra.length > 0) {
   process.exit(2);
 }
 
+// 改行の書き方(LF と CRLF)が違うリファレンスでも、行の文字が同じなら同じ行として探せるようにする
 const lines = fs.readFileSync(ref, 'utf8').split(/\r?\n/);
 // 出力の例は、行「出力の例(<ファイルの名前>):」の次の ```text のコードブロックにある。
 const example = (fileName) => {

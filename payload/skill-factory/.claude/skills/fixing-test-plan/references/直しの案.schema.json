@@ -1,0 +1,260 @@
+{
+  "title": "直しの案.json の形",
+  "description": "実行者が step 3-1 で書く、期待する結果と前提の状況の直しの案",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ケース",
+    "期待の根拠",
+    "種別の表の根拠",
+    "ユーザーに見せる一覧"
+  ],
+  "properties": {
+    "ケース": {
+      "type": "array",
+      "description": "直すケースごとの 1 件",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ケースの番号",
+          "判断",
+          "期待する結果",
+          "追加するファイル"
+        ],
+        "properties": {
+          "ケースの番号": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "ケースの番号"
+          },
+          "判断": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "記号を導く値がある",
+              "追加する対象",
+              "中止の理由にパスがある",
+              "追加するパスの中身を作れる"
+            ],
+            "properties": {
+              "記号を導く値がある": {
+                "enum": [
+                  "はい",
+                  "いいえ",
+                  "決まらない",
+                  "該当なし"
+                ],
+                "description": "問いの答え"
+              },
+              "追加する対象": {
+                "enum": [
+                  "はい",
+                  "いいえ",
+                  "決まらない"
+                ],
+                "description": "問いの答え"
+              },
+              "中止の理由にパスがある": {
+                "enum": [
+                  "はい",
+                  "いいえ",
+                  "決まらない",
+                  "該当なし"
+                ],
+                "description": "問いの答え"
+              },
+              "追加するパスの中身を作れる": {
+                "enum": [
+                  "はい",
+                  "いいえ",
+                  "決まらない",
+                  "該当なし"
+                ],
+                "description": "問いの答え"
+              }
+            }
+          },
+          "期待する結果": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "直すか"
+            ],
+            "properties": {
+              "直すか": {
+                "enum": [
+                  "直す",
+                  "直さない",
+                  "決まらない"
+                ],
+                "description": "期待する結果を直すか"
+              },
+              "後の文": {
+                "type": "string",
+                "minLength": 1,
+                "description": "「直す」のときだけ持つ、新しい期待する結果の文"
+              }
+            }
+          },
+          "追加するファイル": {
+            "type": "array",
+            "description": "追加するパスごとの 1 件",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "パス",
+                "既にある"
+              ],
+              "properties": {
+                "パス": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "実行のフォルダからの相対パス"
+                },
+                "既にある": {
+                  "enum": [
+                    "はい",
+                    "いいえ",
+                    "決まらない"
+                  ],
+                  "description": "問いの答え"
+                },
+                "中身": {
+                  "type": "string",
+                  "pattern": "^[\\s\\S]*$",
+                  "description": "「既にある」が「いいえ」のときだけ持つ、ファイルの全文。空のファイルは空の文字列。空の文字列も正しい値なので、pattern ですべての文字列を受ける"
+                },
+                "元のファイル": {
+                  "type": "string",
+                  "pattern": "^~",
+                  "description": "「既にある」が「はい」のときだけ持つ。使う人ごとに変わる名前を書かないため、~ から始まるパスだけを受ける"
+                },
+                "変える箇所": {
+                  "type": "array",
+                  "description": "「既にある」が「はい」のときだけ持つ",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "変える前の文",
+                      "変えた後の文"
+                    ],
+                    "properties": {
+                      "変える前の文": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "元のファイルの文"
+                      },
+                      "変えた後の文": {
+                        "type": "string",
+                        "pattern": "^[\\s\\S]*$",
+                        "description": "置き換える文。消すときは空の文字列。空の文字列も正しい値なので、pattern ですべての文字列を受ける"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "期待の根拠": {
+      "type": "array",
+      "description": "根拠がテスト対象のスキルのファイルにあるケースごとの 1 件",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ケースの番号",
+          "ファイル",
+          "行",
+          "引用"
+        ],
+        "properties": {
+          "ケースの番号": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "期待する結果を直すケースの番号"
+          },
+          "ファイル": {
+            "type": "string",
+            "pattern": "^(/|[A-Za-z]:)",
+            "description": "根拠の文があるファイルの絶対パス。check-links.mjs が基準フォルダの外のファイルを絶対パスだけで読むので、「/」かドライブの文字で始まるパスだけを受ける"
+          },
+          "行": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "1 から数えた行の番号"
+          },
+          "引用": {
+            "type": "string",
+            "minLength": 1,
+            "description": "その行の文字の写し"
+          }
+        }
+      }
+    },
+    "種別の表の根拠": {
+      "type": "array",
+      "description": "根拠が種別の表にあるケースごとの 1 件",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ケースの番号",
+          "性質"
+        ],
+        "properties": {
+          "ケースの番号": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "期待する結果を直すケースの番号"
+          },
+          "性質": {
+            "type": "string",
+            "minLength": 1,
+            "description": "種別の表.json の行の「性質」"
+          }
+        }
+      }
+    },
+    "ユーザーに見せる一覧": {
+      "type": "array",
+      "description": "直せない項目ごとの 1 件",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ケースの番号",
+          "直せない項目",
+          "理由"
+        ],
+        "properties": {
+          "ケースの番号": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "ケースの番号"
+          },
+          "直せない項目": {
+            "enum": [
+              "期待する結果",
+              "前提の状況",
+              "判定",
+              "決まらない"
+            ],
+            "description": "直せない項目"
+          },
+          "理由": {
+            "type": "string",
+            "minLength": 1,
+            "description": "直せない理由"
+          }
+        }
+      }
+    }
+  }
+}
