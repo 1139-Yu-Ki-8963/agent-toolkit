@@ -1,0 +1,36 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "対象の外の指摘の形",
+  "description": "merge-findings.js が一時フォルダの 対象の外の指摘.json に書く、部品の規則の対象でない要素への指摘。",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "rule_id",
+      "file",
+      "line",
+      "problem"
+    ],
+    "properties": {
+      "rule_id": {
+        "type": "string",
+        "pattern": "^(Colors|Typography|Layout|Elevation|Shapes|Components|Motion|Accessibility)-[0-9]{2,}$"
+      },
+      "file": {
+        "type": "string",
+        "pattern": "^[\\s\\S]*$",
+        "description": "空の文字列を許す。画面の指摘で、ファイルを推し量れないことがあるため"
+      },
+      "line": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "行が決まらない画面の指摘は 0"
+      },
+      "problem": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

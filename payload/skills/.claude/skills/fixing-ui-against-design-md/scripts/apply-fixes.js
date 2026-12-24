@@ -1,21 +1,28 @@
 #!/usr/bin/env node
 // 目的: 画面のファイル 1 つの直しの組(置き換えの組と、CSS を追加する組)のすべての位置を、直す前の中身で決め(字下げだけが違う前の文は、行頭の空白を除いて比べ、後の文の字下げをそろえる)、同じ前の文、重なる前の文、同じオブジェクトの同じキーを見つけ、見つからず --write があるときは、位置の後ろの組から順に当てた全文をファイルに 1 回だけ書く。改行の違い(CRLF と LF)は無視して位置を決め、置き換えた範囲の外の改行は元のまま保ち、後の文の改行は範囲の先頭の行にそろえる。直しの組の json の形と結果の形は、references/直し方の決まりと書く形.md の「直しの組の json の形」と「apply-fixes.js の結果の形」の章
 // 引数: "<画面のファイルのパス>" "<直しの組の json のパス>" [--write]
-// 読むもの: <画面のファイルのパス>、<直しの組の json のパス>
-// 書くもの: --write があり、重なりも位置の決まらない組もなく、「書く」の組が 1 つ以上あるときだけ <画面のファイルのパス>。標準出力に {"edits","conflicts","written"} の 1 行の JSON。終了コード 2 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は重なりも位置の決まらない組もない。1 は conflicts か status が「ない」の組がある。2 は引数か直しの組の json の誤りか、ファイルを読めない
+// 読むもの: <画面のファイルのパス>、<直しの組の json のパス>。checked-json.js(止まるときの表示と、書いた中身の読み直し)
+// 書くもの: --write があり、重なりも位置の決まらない組もなく、「書く」の組が 1 つ以上あり、当てたあとの中身が今と違うときだけ <画面のファイルのパス>(書いた直後に読み直し、書くはずだった中身とバイト単位で比べる)。標準出力に {"edits","conflicts","written"} の 1 行の JSON(written は、書いたときだけ true)。終了コード 2 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 終了コード: 0 は重なりも位置の決まらない組もない。1 は conflicts か status が「ない」の組がある。2 は引数か直しの組の json の誤りか、ファイルを読めないか書けないか、書いた中身が、書くはずだった中身と違うか、想定していない誤り
 // 画面のファイルと直しの組の json を読み、画面のファイルを書く
 const fs = require("fs");
+// 書いた中身の読み直しと、止まるときの 2 行の表示は、ほかのスクリプトと同じ部品で行う
+const { onUnexpected, stop, writeBytes } = require("./checked-json.js");
+// 書けないファイルや、書いた中身の違いも、直しの組の重なりの 1 と分けて、2 行の表示と終了コード 2 で返す
+onUnexpected("apply-fixes.js");
 // `--write` を引数のどの位置に書いても読むために、`--write` があるかと、画面のファイルのパスと直しの組の json のパスを分けて取り出す
 const args = process.argv.slice(2), write = args.includes("--write"), [filePath, editsPath] = args.filter((a) => a !== "--write");
 // 呼び出しの誤りを、直しの組の重なりの 1 と分けて、終了コード 2 で返す
 if (!filePath || !editsPath || args.length !== (write ? 3 : 2)) { console.error("使い方: node apply-fixes.js <画面のファイルのパス> <直しの組の json のパス> [--write]\n理由: apply-fixes.js の引数が、画面のファイルのパスと直しの組の json のパスと --write の形でない。\nユーザーが次にすること: もう一度返事をする。"); process.exit(2); }
 // 読んだものを次の行で入れる
-let raw, edits;
-// 読めないファイルを、直しの組の重なりの 1 と分けて、終了コード 2 で返す
-try { raw = fs.readFileSync(filePath, "utf8"); edits = JSON.parse(fs.readFileSync(editsPath, "utf8")); } catch { console.error(`読めない: ${filePath} か ${editsPath}\n理由: ${editsPath} が直しの組の配列の形と違うか、${filePath} を読めない。\nユーザーが次にすること: もう一度返事をする。`); process.exit(2); }
+let raw, edits, editsText;
+// 読めないファイルを、直しの組の重なりの 1 と分けて、終了コード 2 で返す。直し方が違うので、画面のファイルと直しの組の json と JSON の書き方のどれが原因かを、理由の行で分ける
+try { raw = fs.readFileSync(filePath, "utf8"); } catch (e) { stop(2, `画面のファイル ${filePath} を読めない(${e.code})。`, "ファイルの場所と権限を確かめてから、もう一度返事をする。", [`読めない: ${filePath}`]); }
+try { editsText = fs.readFileSync(editsPath, "utf8"); } catch (e) { stop(2, `直しの組の json ${editsPath} を読めない(${e.code})。`, "もう一度返事をする。", [`読めない: ${editsPath}`]); }
+try { edits = JSON.parse(editsText); } catch (e) { stop(2, `直しの組の json ${editsPath} を JSON として読めない(${e.message.split("\n")[0]})。`, "もう一度返事をする。", [`読めない: ${editsPath}`]); }
 // 指摘の文の改行は LF で、画面のファイルは CRLF のことがあるので、位置は、ファイルの中身も組の文も LF にそろえて決める。組の文の末尾に残った "\r" も除く
 const text = raw.replace(/\r\n/g, "\n");
+// 改行の種類だけが違う文を、同じ文として探すために LF にそろえる。行の途中で切った文は、末尾に CR だけが残ることがあるので、それも除く
 const toLf = (s) => s.replace(/\r\n/g, "\n").replace(/\r$/, "");
 if (Array.isArray(edits)) edits.forEach((e) => ["quote", "before", "after", "insert_after"].forEach((k) => { if (typeof e?.[k] === "string") e[k] = toLf(e[k]); }));
 // ファイルの元の改行を保って書くために、LF にした中身の位置から元の中身の位置を引く表を作る。CRLF の改行の位置は "\r" を指す
@@ -63,6 +70,7 @@ let out = text, outRaw = raw;
 // 前の組の置き換えで、まだ当てていない組の位置がずれないために、並べた組を後ろから順に、位置の範囲を後の文か追加する CSS に置き換える。前の組を当てたあとの中身で、後の組の位置を探し直さない
 for (const f of [...live].reverse()) {
   out = out.slice(0, f.start) + f.put + out.slice(f.end);
+  // 直したファイルに 2 種類の改行を混ぜないために、置き換える箇所の改行の種類に戻す
   outRaw = outRaw.slice(0, rawAt[f.start]) + f.put.replace(/\n/g, eolAt(rawAt[f.start])) + outRaw.slice(rawAt[f.end]);
 }
 // 当てたあとの中身での後の文の位置を数えるために、位置のずれの量を 0 で始める
@@ -107,9 +115,9 @@ if (/\.(?:[cm]?[jt]sx?)$/.test(filePath)) for (const keys of blocks) {
 const missing = found.some((f) => f.status === "ない");
 // 重なりを持つ中身と、変えない中身を書かないために、`--write` があり、conflicts も「ない」の組もなく、「書く」の組が 1 つ以上あるときだけ書くと決める
 const canWrite = write && !conflicts.length && !missing && live.length > 0;
-// 直しの組を 1 回の書き込みで当てるために、書くと決めたときは、当てたあとの全文をファイルに 1 回だけ書く
-if (canWrite) fs.writeFileSync(filePath, outRaw);
-// 親が結果を JSON として読み、報告に直した後の行の番号を書けるように、組ごとの番号と種類と status と直す前と直した後の行の番号、conflicts、書いたかを、1 行の JSON で標準出力に出す。「書く」でない組の行の番号は 0 とする
-console.log(JSON.stringify({ edits: found.map((f) => ({ numbers: f.e.numbers, kind: isInsert(f.e) ? "insert" : "replace", status: f.status, line: f.start === undefined ? 0 : lineAt(text, f.start), line_after: f.after_at === undefined ? 0 : lineAt(out, f.after_at) })), conflicts, written: canWrite }));
+// 直しの組を 1 回の書き込みで当てるために、書くと決めたときは、当てたあとの全文をファイルに 1 回だけ書き、読み直して、書くはずだった中身と同じかを確かめる。中身が今と同じファイルは、書かずに written を false にする
+const wrote = canWrite && writeBytes(filePath, outRaw);
+// 親が結果を JSON として読み、報告に直した後の行の番号を書けるように、組ごとの番号と種類と status と直す前と直した後の行の番号、conflicts、書いたか(中身が今と同じで書かなかったときは false)を、1 行の JSON で標準出力に出す。「書く」でない組の行の番号は 0 とする
+console.log(JSON.stringify({ edits: found.map((f) => ({ numbers: f.e.numbers, kind: isInsert(f.e) ? "insert" : "replace", status: f.status, line: f.start === undefined ? 0 : lineAt(text, f.start), line_after: f.after_at === undefined ? 0 : lineAt(out, f.after_at) })), conflicts, written: wrote }));
 // 親が、まとめ直しの要否を終了コードで決めるために、conflicts か「ない」の組があれば終了コード 1、なければ 0 で終わる
 process.exit(conflicts.length || missing ? 1 : 0);

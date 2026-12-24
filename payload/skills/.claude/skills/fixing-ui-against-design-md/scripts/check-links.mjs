@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // 目的: 確かめる JSON の番号の欄と引用の欄が、基準フォルダのファイルにあるかを、つながりの一覧に沿って確かめる
 // 引数: <つながりの一覧のファイル> <確かめる JSON のファイル> <基準フォルダ>
-// 読むもの: 引数の 2 ファイルと、つながりの一覧が指す基準フォルダの下のファイル
+// 読むもの: 引数の 2 ファイルと、つながりの一覧が指す基準フォルダの下のファイルと、load-ajv.mjs が読む Ajv 一式
 // 書くもの: なし(外れを 1 件 1 行で標準エラーに出す)
-// 終了コード: 0 は、すべてつながっている。1 は外れ。2 は引数の誤り、読めないファイル、つながりの一覧の形の違い
+// 終了コード: 0 は、すべてつながっている。1 は外れ。2 は引数の誤り、読めないファイル、読めない Ajv 一式、つながりの一覧の形の違い
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,10 +26,12 @@ export const LINK_LIST_SCHEMA = {
             required: ['種類', '配列', '欄', '先のファイル', '先の形式'],
             properties: {
               種類: { const: '番号' },
+              // 欄の名前だけを書いた誤りを先に見つけるため、「/」で始まる JSON のパスだけを受ける
               配列: { type: 'string', pattern: '^/' },
               欄: { type: 'string', minLength: 1 },
               先のファイル: { type: 'string', minLength: 1 },
               先の形式: { enum: ['text', 'json'] },
+              // 欄の名前だけを書いた誤りを先に見つけるため、「/」で始まる JSON のパスだけを受ける
               先の欄: { type: 'string', pattern: '^/' },
             },
           },
@@ -39,6 +41,7 @@ export const LINK_LIST_SCHEMA = {
             required: ['種類', '配列', 'ファイルの欄', '行の欄', '引用の欄'],
             properties: {
               種類: { const: '引用' },
+              // 欄の名前だけを書いた誤りを先に見つけるため、「/」で始まる JSON のパスだけを受ける
               配列: { type: 'string', pattern: '^/' },
               ファイルの欄: { type: 'string', minLength: 1 },
               行の欄: { type: 'string', minLength: 1 },
@@ -52,11 +55,12 @@ export const LINK_LIST_SCHEMA = {
   },
 };
 
-// JSON ポインタの 1 要素で、~ と / を置き換える(仕様で決まっている書き方)
+// 欄の名前の中の ~ と / を、パスの区切りと取り違えないように、JSON ポインタの仕様(RFC 6901)の書き方に置き換える
 const esc = (s) => String(s).replace(/~/g, '~0').replace(/\//g, '~1');
+// JSON のパスの書き方(RFC 6901)では、「~1」が「/」、「~0」が「~」を表す。「~1」を先に戻さないと、「~01」を「/」に戻してしまう
 const unesc = (s) => s.replace(/~1/g, '/').replace(/~0/g, '~');
 const tokens = (ptr) => ptr.split('/').slice(1).map(unesc);
-// 空白の連続を 1 つの空白にし、前後を除く
+// 改行や空白の数が違うだけの引用を「ない」としないように、空白の連続を 1 つの空白にし、前後を除く
 const normSpace = (s) => String(s).replace(/\s+/g, ' ').trim();
 // 引用の文字列を正規表現に使うとき、正規表現の特殊文字を普通の文字として扱うため、逆斜線を付ける
 const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -131,7 +135,7 @@ export function checkLinks(list, data, baseDir) {
         if (link.先の形式 === 'text') {
           const t = readText(link.先のファイル);
           if (t === null) { out.push(`${at}/${esc(link.欄)}: 先のファイル ${link.先のファイル} がない。直し方: 基準フォルダにファイルを置くか、つながりの一覧のパスを直す`); return; }
-          // 前後が英数字・ハイフン・アンダースコアでないときだけ、語として数える
+          // 番号「A-1」が「A-10」の一部に当たらないように、前後が英数字・ハイフン・アンダースコアでないときだけ、語として数える
           const re = new RegExp(`(?<![A-Za-z0-9_-])${escRe(key)}(?![A-Za-z0-9_-])`);
           if (!re.test(t)) out.push(`${at}/${esc(link.欄)}: 値 ${key} が ${link.先のファイル} に語としてない。直し方: 値を ${link.先のファイル} にある番号に直す`);
         } else {
@@ -151,6 +155,7 @@ export function checkLinks(list, data, baseDir) {
         if (typeof quote !== 'string' || normSpace(quote) === '') { out.push(`${at}/${esc(link.引用の欄)}: 引用の欄がないか、空。直し方: 行にある文を書く`); return; }
         const t = readText(file);
         if (t === null) { out.push(`${at}/${esc(link.ファイルの欄)}: ファイル ${file} がない。直し方: パスを直す`); return; }
+        // 改行の形が違っても、行の番号が同じになるようにそろえる
         const lines = t.split(/\r?\n/);
         if (line > lines.length) { out.push(`${at}/${esc(link.行の欄)}: ${file} は ${lines.length} 行で、${line} 行がない。直し方: 行の番号を直す`); return; }
         if (!normSpace(lines[line - 1]).includes(normSpace(quote))) out.push(`${at}/${esc(link.引用の欄)}: ${file} の ${line} 行に引用がない。直し方: 行の番号か引用を直す`);
@@ -181,7 +186,8 @@ export function run(listPath, jsonPath, baseDir) {
   return { code: lines.length ? 1 : 0, lines };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// リンクを通ったパスで直接実行しても動くように、実体のパスで比べる
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   if (args.length !== 3) {
     console.error('引数が 3 つでない。直し方: node check-links.mjs "<つながりの一覧のファイル>" "<確かめる JSON のファイル>" "<基準フォルダ>" の形で渡す');

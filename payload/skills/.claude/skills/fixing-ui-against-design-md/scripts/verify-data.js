@@ -1,15 +1,18 @@
 #!/usr/bin/env node
-// 目的: 共通の確かめのスクリプト check-shape.mjs と check-links.mjs を、このスキルの形のファイルとつながりの一覧で子のプロセスとして実行する部品と、共通のスクリプトが確かめられない 2 つ(SARIF の入れ子の場所の引用、複数行の引用と絶対パスのファイルの引用)を確かめる部品(ほかのスクリプトが読む)
-// 引数: なし(require で読む。shape(形のファイルの名前, json のパス)、links(つながりの一覧の名前, json のパス, 基準フォルダ)、withBase(入力, 関数)、designPath(sarif, project)、sarifQuotes(sarif, project)、skipQuotes(一覧, project)、splitSkipForLinks(一覧)、tmpRoot() を出す)
-// 読むもの: references/ の形のファイルとつながりの一覧、引数の JSON、SARIF の場所が指す画面のファイル
-// 書くもの: withBase が環境変数 TMPDIR の下に一時フォルダを作り、関数を実行したあとに消す
+// 目的: 共通の確かめのスクリプト check-shape.mjs と check-links.mjs を、このスキルの形のファイルとつながりの一覧で子のプロセスとして実行する部品と、共通のスクリプトが確かめられない 3 つ(SARIF の入れ子の場所の引用、複数行の引用と絶対パスのファイルの引用、番号と指紋と規則が一覧の同じ 1 件の指摘を指すこと)を確かめる部品(ほかのスクリプトが読む)
+// 引数: なし(require で読む。shape(形のファイルの名前, json のパス)、links(つながりの一覧の名前, json のパス, 基準フォルダ)、withBase(入力, 関数)、identityLinks(つながりの一覧の名前, 値, 配列の欄の名前の配列, 一覧のパス)、fixedLinks(直した行の記録)、designPath(sarif, project)、sarifQuotes(sarif, project)、skipQuotes(一覧, project)、splitSkipForLinks(一覧)、tmpRoot() を出す)
+// 読むもの: references/ の形のファイルとつながりの一覧、引数の JSON、SARIF の場所が指す画面のファイル。check-shape.mjs と check-links.mjs の出力(子のプロセスで実行する)
+// 書くもの: withBase が環境変数 TMPDIR の下に一時フォルダを作り(入力に一覧があるときは、一覧から取り出した番号と指紋と規則の 指摘の識別.json を置き、identityLinks は確かめる値の JSON も置く)、関数を実行したあとに消す
 // 終了コード: 0(直接実行したときは、何もせずに終わる)
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { spawnSync } = require("child_process");
 
+const { identitiesOf, identityProblems, readSarif } = require("./sarif-findings.js");
+
 const SKILL = path.resolve(__dirname, "..");
+// 折り返しと字下げの違いを除いて引用を比べるために、空白の連続を 1 つにそろえる
 const norm = (s) => String(s).replace(/\s+/g, " ").trim();
 
 // 一時フォルダを作る親のフォルダ
@@ -35,12 +38,20 @@ function designPath(sarif, project) {
   return path.isAbsolute(p) ? p : path.join(project, p);
 }
 
-// つながりの一覧が指す先のファイルを、1 つの基準フォルダにそろえる。プロジェクトのフォルダの直下を写さずにつなぎ、DESIGN.md と 指摘の一覧.json を、実際のファイルにつなぐ
+// 一覧の指摘の番号と指紋と規則を、つながりの一覧の先の欄が読める 1 つの配列にしたファイルの名前(check-links.mjs は、指紋の名前ごとに欄が分かれる SARIF の指紋をたどれないため)
+const IDENTITY = "指摘の識別.json";
+
+// 一覧から識別を取り出す。一覧を読めないか、SARIF の形でないときは null
+function identitiesIn(listPath) {
+  try { return identitiesOf(readSarif(listPath)); } catch { return null; }
+}
+
+// つながりの一覧が指す先のファイルを、1 つの基準フォルダにそろえる。プロジェクトのフォルダの直下を写さずにつなぎ、DESIGN.md と 指摘の一覧.json を、実際のファイルにつなぎ、指摘の識別.json を書く
 // 入力は { project, design, list }。関数には基準フォルダのパスを渡し、関数が終わったら基準フォルダを消す
 function withBase(input, fn) {
   const base = fs.mkdtempSync(path.join(tmpRoot(), "fixing-ui-base-"));
   try {
-    const reserved = new Set(["DESIGN.md", "指摘の一覧.json"]);
+    const reserved = new Set(["DESIGN.md", "指摘の一覧.json", IDENTITY]);
     if (input.project) {
       for (const name of fs.readdirSync(input.project)) {
         if (reserved.has(name)) continue;
@@ -49,14 +60,37 @@ function withBase(input, fn) {
     }
     if (input.design) fs.symlinkSync(input.design, path.join(base, "DESIGN.md"));
     if (input.list) fs.symlinkSync(input.list, path.join(base, "指摘の一覧.json"));
+    const identities = input.list ? identitiesIn(input.list) : null;
+    if (identities) fs.writeFileSync(path.join(base, IDENTITY), JSON.stringify({ 指摘: identities }));
     return fn(base);
   } finally {
     fs.rmSync(base, { recursive: true, force: true });
   }
 }
 
+// value の arrays の欄の件が、一覧の指摘を番号と指紋と規則で指すかを確かめる。3 つの値がそれぞれ一覧にあることは共通の check-links.mjs が、3 つが同じ 1 件を指すことは identityProblems が確かめる。終了コード(0、1、確かめを実行できないときは 2)と外れの行を返す
+function identityLinks(listName, value, arrays, listPath) {
+  const identities = identitiesIn(listPath);
+  if (identities === null) return { code: 2, lines: [`/: 一覧 ${listPath} を読めないか、SARIF の形でない。直し方: checking-ui-against-design-md で突き合わせ直す`] };
+  return withBase({ list: listPath }, (base) => {
+    const file = path.join(base, "確かめる.json");
+    fs.writeFileSync(file, JSON.stringify(value));
+    const r = links(listName, file, base);
+    if (r.code === 2) return r;
+    const lines = [...r.lines, ...arrays.flatMap((k) => identityProblems(value[k], identities, `/${k}`))];
+    return { code: lines.length ? 1 : 0, lines };
+  });
+}
+
+// 直した行.json の fixed_numbers を、記録の target の一覧と突き合わせる。番号だけの前の形の件は、指紋と規則を持たないので、確かめから除く
+function fixedLinks(rec) {
+  const named = rec.fixed_numbers.filter((x) => typeof x === "object");
+  return named.length ? identityLinks("直した行.つながり.json", { fixed_numbers: named }, ["fixed_numbers"], rec.target) : { code: 0, lines: [] };
+}
+
 // ファイルを読み、行の配列を返す。読めないときは null
 function readLines(file) {
+  // 行の番号が改行の種類で変わらないように、CRLF と LF の両方で分ける
   try { return fs.readFileSync(file, "utf8").split(/\r?\n/); } catch { return null; }
 }
 
@@ -94,6 +128,7 @@ function skipQuotes(list, project) {
     const lines = readLines(file);
     const at = `/記録/${i}`;
     if (lines === null) { out.push(`${at}/ファイル: ファイル ${r["ファイル"]} がない。直し方: パスを直す`); return; }
+    // 引用が何行にわたるかを、改行の種類によらずに数える
     const n = String(r["引用"]).split(/\r?\n/).length;
     if (r["行"] > lines.length) { out.push(`${at}/行: ${r["ファイル"]} は ${lines.length} 行で、${r["行"]} 行がない。直し方: 行の番号を直す`); return; }
     if (!rangeHas(lines, r["行"], r["行"] + n - 1, r["引用"])) out.push(`${at}/引用: ${r["ファイル"]} の ${r["行"]} 行から ${r["行"] + n - 1} 行に引用がない。直し方: 行の番号か引用を直す`);
@@ -101,7 +136,7 @@ function skipQuotes(list, project) {
   return out;
 }
 
-// 共通の check-links.mjs が確かめられない件か(複数行の引用か、絶対パスのファイル)
+// 共通の check-links.mjs は、1 行の引用と、プロジェクトの中のファイルだけを確かめられるので、複数行の引用と絶対パスのファイルの件を、別に確かめるために見分ける
 const isSpecial = (r) => r && typeof r["ファイル"] === "string" && typeof r["引用"] === "string" && Number.isInteger(r["行"]) && (/\r?\n/.test(r["引用"]) || path.isAbsolute(r["ファイル"]));
 
 // 記録から、共通の check-links.mjs が確かめられない件を除いた一覧を返す(つながりの確かめに渡す)
@@ -109,4 +144,4 @@ function splitSkipForLinks(list) {
   return { ...list, "記録": (Array.isArray(list["記録"]) ? list["記録"] : []).filter((r) => !isSpecial(r)) };
 }
 
-module.exports = { shape, links, withBase, designPath, sarifQuotes, skipQuotes, splitSkipForLinks, tmpRoot };
+module.exports = { shape, links, withBase, identityLinks, fixedLinks, designPath, sarifQuotes, skipQuotes, splitSkipForLinks, tmpRoot };

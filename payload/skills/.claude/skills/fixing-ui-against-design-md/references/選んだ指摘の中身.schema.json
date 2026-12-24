@@ -1,0 +1,315 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "選んだ指摘の中身.json の形",
+  "description": "select-findings.js が、直す番号と直さない番号の指摘の旧欄の配列を <一時フォルダのパス>/選んだ指摘の中身.json へ書く。欄と SARIF の場所の対応は、references/直し方の決まりと書く形.md の「指摘の一覧の項目」の章が書く。実行者と make-fix-draft.mjs と check-fix-plan.mjs と make-fix-review.mjs が読む。",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "number",
+      "weight",
+      "file",
+      "line",
+      "line_end",
+      "quote",
+      "occurrence",
+      "rule_id",
+      "rule_viewpoint",
+      "rule_quote",
+      "rule_line",
+      "problem",
+      "fix_before",
+      "fix_after",
+      "fix_reason",
+      "decision_needed",
+      "kind",
+      "other_changes",
+      "after_look",
+      "split",
+      "insert_after",
+      "fingerprint",
+      "status",
+      "needs_value",
+      "limit_basis"
+    ],
+    "properties": {
+      "number": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "weight": {
+        "enum": [
+          "直す",
+          "できれば直す"
+        ]
+      },
+      "file": {
+        "type": "string",
+        "pattern": "^[\\s\\S]*$",
+        "description": "画面のファイルのパス。画面の指摘は、ファイルを決められないことがあるので、空の文字列を許す"
+      },
+      "line": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "行が決まらないときは 0"
+      },
+      "line_end": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "行が決まらないときは 0"
+      },
+      "quote": {
+        "type": "string",
+        "pattern": "^[\\s\\S]*$",
+        "description": "直す箇所の引用。file が空の指摘は引用を持たないので、空の文字列を許す"
+      },
+      "occurrence": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "rule_id": {
+        "type": "string",
+        "pattern": "^[A-Za-z]+-[0-9]{2,}$"
+      },
+      "rule_viewpoint": {
+        "type": "string",
+        "minLength": 1
+      },
+      "rule_quote": {
+        "type": "string",
+        "pattern": "^[\\s\\S]*$",
+        "description": "規則の文。規則の表にない番号のときは決まらないので、空の文字列を許す"
+      },
+      "rule_line": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "規則の行。規則の表にない番号のときは 0"
+      },
+      "problem": {
+        "type": "string",
+        "minLength": 1
+      },
+      "fix_before": {
+        "type": "string",
+        "pattern": "^[\\s\\S]*$",
+        "description": "前の文。追加する指摘(kind が insert)は前の文を持たないので、空の文字列を許す"
+      },
+      "fix_after": {
+        "description": "後の文。decision_needed が true の指摘は、案の配列。前の文を消すだけの案があるので、空の文字列を許す",
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$",
+            "description": "案が 1 つの指摘の文。空の文字列を許す理由は、この欄の説明が書く"
+          },
+          {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^[\\s\\S]*$",
+              "description": "案ごとの文。空の文字列を許す理由は、この欄の説明が書く"
+            }
+          }
+        ]
+      },
+      "fix_reason": {
+        "type": "string",
+        "minLength": 1
+      },
+      "decision_needed": {
+        "type": "boolean"
+      },
+      "kind": {
+        "enum": [
+          "replace",
+          "insert"
+        ]
+      },
+      "other_changes": {
+        "type": "array",
+        "description": "案ごとの、2 件目からの変更。2 件目からの変更がない指摘は 0 件",
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "file",
+              "before",
+              "occurrence",
+              "after"
+            ],
+            "properties": {
+              "file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "before": {
+                "type": "string",
+                "minLength": 1
+              },
+              "occurrence": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "after": {
+                "type": "string",
+                "pattern": "^[\\s\\S]*$",
+                "description": "後の文。前の文を消すだけの変更があるので、空の文字列を許す"
+              }
+            }
+          }
+        }
+      },
+      "after_look": {
+        "description": "直したあとの見た目の 1 文。案が 2 つ以上の指摘は、案ごとの配列。見た目の文を持たない一覧があるので、空の文字列を許す",
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$",
+            "description": "案が 1 つの指摘の文。空の文字列を許す理由は、この欄の説明が書く"
+          },
+          {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^[\\s\\S]*$",
+              "description": "案ごとの文。空の文字列を許す理由は、この欄の説明が書く"
+            }
+          }
+        ]
+      },
+      "split": {
+        "type": "boolean"
+      },
+      "insert_after": {
+        "type": "string",
+        "pattern": "^[\\s\\S]*$",
+        "description": "追加する位置の行。ファイルの末尾に追加する指摘と、置き換える指摘は位置の行を持たないので、空の文字列を許す"
+      },
+      "fingerprint": {
+        "type": "string",
+        "pattern": "^(fileQuote|screenPlace|fileLine)/v1:[0-9a-f]{32}$"
+      },
+      "status": {
+        "enum": [
+          "",
+          "直さないと決めた"
+        ],
+        "description": "直さないと決めた指摘だけが値を持つので、空の文字列を許す"
+      },
+      "needs_value": {
+        "enum": [
+          null,
+          "値",
+          "手"
+        ],
+        "description": "値も手の直しも要らない指摘は null"
+      },
+      "limit_basis": {
+        "type": "array",
+        "description": "入力の上限の値の根拠。上限を足さない指摘は 0 件",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "file",
+            "line",
+            "quote"
+          ],
+          "properties": {
+            "file": {
+              "type": "string",
+              "minLength": 1
+            },
+            "line": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "quote": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      },
+      "related_rules": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "rule_id",
+            "rule_line",
+            "rule_viewpoint",
+            "rule_quote",
+            "weight"
+          ],
+          "properties": {
+            "rule_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z]+-[0-9]{2,}$"
+            },
+            "rule_line": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "規則の表にない番号のときは 0"
+            },
+            "rule_viewpoint": {
+              "type": "string",
+              "minLength": 1
+            },
+            "rule_quote": {
+              "type": "string",
+              "pattern": "^[\\s\\S]*$",
+              "description": "規則の文。規則の表にない番号のときは決まらないので、空の文字列を許す"
+            },
+            "weight": {
+              "enum": [
+                "",
+                "直す",
+                "できれば直す"
+              ],
+              "description": "規則の重さ。規則の表にない番号のときは決まらないので、空の文字列を許す"
+            }
+          }
+        }
+      },
+      "url": {
+        "type": "string",
+        "minLength": 1,
+        "description": "画面の指摘だけが持つ"
+      },
+      "width": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "description": "画面の指摘だけが持つ"
+      },
+      "file_guessed": {
+        "type": "boolean",
+        "description": "画面の指摘だけが持つ"
+      },
+      "selector": {
+        "type": "string",
+        "minLength": 1
+      },
+      "photo_area": {
+        "type": "string",
+        "minLength": 1
+      },
+      "user_value": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "利用者が値を指定した指摘だけが持つ"
+      }
+    }
+  }
+}

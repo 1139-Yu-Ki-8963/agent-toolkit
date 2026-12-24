@@ -30,6 +30,7 @@ export function listCssFiles(projectDir) {
     let entries;
     try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
     for (const e of entries) {
+      // 値を決めた css の元を探すため、変換の前の scss、sass、less も、css と同じに集める
       if (e.isDirectory()) { if (!SKIP_DIRS.has(e.name) && !e.name.startsWith('.')) walk(path.join(dir, e.name), rel ? `${rel}/${e.name}` : e.name); } else if (/\.(css|scss|sass|less)$/i.test(e.name)) out.push(rel ? `${rel}/${e.name}` : e.name);
     }
   };

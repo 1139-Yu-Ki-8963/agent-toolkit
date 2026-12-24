@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: SARIF 2.1.0 の指摘の一覧(指摘の一覧.json か調べ直しの結果.json)から、直す対象の一覧を決め、指摘 1 件ごとの旧欄(number、weight、file、line、quote など)を作り直し、直す指摘の選択の承認 1 件を決める部品(ほかのスクリプトが読む)
-// 引数: なし(require で読む。findTarget(folder)、listVersion(buf)、readSarif(path)、toFindings(sarif)、pickApproval(sel, version, name)、today() を出す)
-// 読むもの: なし(findTarget は指摘の一覧のフォルダの直下のフォルダの名前を読む)
+// 目的: SARIF 2.1.0 の指摘の一覧(指摘の一覧.json か調べ直しの結果.json)から、直す対象の一覧を決め、指摘 1 件ごとの旧欄(number、weight、file、line、quote など)を作り直し、直す指摘の選択の承認 1 件と使えない理由を決め、番号と指紋と規則を持つ件が一覧の同じ 1 件の指摘を指すかを確かめる部品(ほかのスクリプトが読む)。指紋は、作り方ごとの名前(fileQuote/v1、screenPlace/v1、fileLine/v1)のどれか 1 つを持つ。同じ指紋と規則の指摘が一覧に 2 件以上あるときは、番号がその中の 1 件と同じときだけ、その指摘とする
+// 引数: なし(require で読む。findTarget(folder)、listVersion(buf)、readSarif(path)、toFindings(sarif)、pickApproval(sel, version, name)、chooseApproval(sel, version, name)、fingerprintIn(結果 1 件)、fingerprintHash(指紋)、identitiesOf(sarif)、identityProblems(件の配列, 識別の配列, 欄の場所)、today() を出す)
+// 読むもの: 引数の指摘の一覧(readSarif)と、指摘の一覧のフォルダの直下のフォルダの名前(findTarget)
 // 書くもの: なし
 // 終了コード: 0(直接実行したときは、何もせずに終わる)
 const crypto = require("crypto");
@@ -12,6 +12,7 @@ const path = require("path");
 function findTarget(folder) {
   let entries = [];
   try { entries = fs.readdirSync(folder, { withFileTypes: true }); } catch { entries = []; }
+  // 名前から回の数を取り出し、大きい順に並べて、先頭を最も新しい回にする
   const rounds = entries.filter((e) => e.isDirectory()).map((e) => /^調べ直し-(\d+)$/.exec(e.name)).filter(Boolean).sort((a, b) => Number(b[1]) - Number(a[1]));
   const latest = rounds.length ? path.join(folder, rounds[0][0], "調べ直しの結果.json") : null;
   return latest && fs.existsSync(latest) ? latest : path.join(folder, "指摘の一覧.json");
@@ -30,6 +31,27 @@ function today() {
 // SARIF の JSON を読む。読めないときは null
 function readSarif(file) {
   try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; }
+}
+
+// 指紋の名前は、作り方で分かれる(ファイルと引用、URL と写真の中の場所かセレクタ、ファイルと行)。checking-ui-against-design-md の list-sarif.mjs と同じ並びにする
+const FINGERPRINT_NAMES = ["fileQuote/v1", "screenPlace/v1", "fileLine/v1"];
+
+// 指紋の、名前のあとの 32 桁。前の版の一覧と記録は、どの作り方の指紋も fileQuote/v1 の名前で持つので、前の記録と比べるときは、この部分だけを比べる
+const fingerprintHash = (fp) => String(fp).slice(String(fp).lastIndexOf(":") + 1);
+
+// SARIF の結果 1 件の指紋
+const fingerprintIn = (res) => FINGERPRINT_NAMES.map((n) => (res.partialFingerprints || {})[n]).find((v) => v !== undefined);
+
+// 一覧の指摘ごとの、番号と指紋と規則。承認と直した行が、別のファイルの指摘を指すときの識別に使う
+const identitiesOf = (sarif) => sarif.runs[0].results.map((r) => ({ number: r.properties.number, fingerprint: fingerprintIn(r), ruleId: r.ruleId }));
+
+// 番号と指紋と規則を持つ件のうち、一覧の同じ 1 件を指さない件の、外れの行を返す。同じ指紋と規則の指摘が 2 件以上あるときも、その中に番号が同じ指摘がなければ、別の指摘を指さないように、外れとする
+function identityProblems(items, identities, at) {
+  return items.flatMap((x, i) => {
+    const same = identities.filter((e) => e.fingerprint === x.fingerprint && e.ruleId === x.ruleId);
+    if (same.some((e) => e.number === x.number)) return [];
+    return [`${at}/${i}: 番号 ${x.number} の指紋と規則が、一覧の指摘 ${x.number} と合わない(同じ指紋と規則の指摘: ${same.map((e) => e.number).join("、") || "なし"})。直し方: 番号を選び直す`];
+  });
 }
 
 // SARIF の結果 1 件から、旧欄の指摘 1 件を作る。規則の文と行は、結果ではなく tool.driver.rules にあるので、規則の表から引く
@@ -61,7 +83,7 @@ function toFinding(res, rules) {
     after_look: p.after_look === undefined ? "" : p.after_look,
     split: p["照合する人で分かれた"] ? true : false,
     insert_after: typeof p.insert_after === "string" ? p.insert_after : "",
-    fingerprint: res.partialFingerprints ? res.partialFingerprints["fileQuote/v1"] : "",
+    fingerprint: fingerprintIn(res) || "",
     status: "",
     needs_value: p["値が要る"] || null,
     limit_basis: Array.isArray(p["上限の根拠"]) ? p["上限の根拠"] : [],
@@ -99,4 +121,16 @@ function pickApproval(sel, version, name) {
   return ok.length ? ok[ok.length - 1] : null;
 }
 
-module.exports = { findTarget, listVersion, readSarif, toFindings, pickApproval, today };
+// 使う承認(スクリプトが書き、すべての件が指紋と規則を持ち、一覧の版と名前が合う最後の 1 件)と、ないときの使わない理由(why)を返す。前の HTML が保存した形(欄「選んだもの」がない)と、番号だけの前の形の承認は、使わない
+function chooseApproval(sel, version, name) {
+  const all = sel && Array.isArray(sel["承認"]) ? sel["承認"].filter(Boolean) : [];
+  const written = all.filter((a) => a["選んだもの"]);
+  const named = (a) => [a.fix, a.skip].every((list) => Array.isArray(list) && list.every((x) => x && x.fingerprint && x.ruleId));
+  const approval = pickApproval({ 承認: written.filter(named) }, version, name);
+  if (approval) return { approval, why: null };
+  if (pickApproval({ 承認: written }, version, name)) return { approval: null, why: "前の形で、直す指摘と直さない指摘の、指紋と規則の番号を持たない" };
+  if (pickApproval({ 承認: all }, version, name)) return { approval: null, why: "前の HTML が保存した形で、欄「選んだもの」がない" };
+  return { approval: null, why: `一覧の名前か一覧の版が、今の一覧 ${name}(版 ${version.slice(0, 12)})と合わない` };
+}
+
+module.exports = { findTarget, listVersion, readSarif, toFindings, pickApproval, chooseApproval, fingerprintIn, fingerprintHash, identitiesOf, identityProblems, today };

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// 目的: step 3-2 で AI が書いた直しの案の JSON を、形、status と reason の選択肢、直しの組の json があるか、fixes の番号が直しの組の numbers にあるか、選んだ指摘との件数と番号の食い違いと、変更の組(選んだ案の 2 件目からの変更)のすべての変更が直しの組にあること(同じ箇所の指摘をまとめた組は、変更の直す前の文を含み、指定の増減か並びが合えばよい)と、直したあとの見た目が plan の looks にあることで確かめ、直しを当てた写しで、まとめた組の前の文、同じイベントの処理の重なり、直しが新しく書く入力の上限(maxlength、minlength、max、min、pattern)の値が、定義の根拠を持つ案の値か、利用者が指定した値であること、JavaScript(.js、.cjs、.mjs)の構文が読めて宣言が参照に届くこと、finally に足した呼び出しが try か catch の中の同じ呼び出しと重ならないこと、2 件以上の指摘の直しで同じ class の囲みが入れ子にならないこと、タグと括弧のつり合い(タグのつり合いを見る拡張子は、共通の設定の JSON の「マークアップ」「部品」「テンプレート」の拡張子。テンプレートの拡張子では、テンプレートの区切りの中を空白にしてから数える)、書くだけの名前を確かめる。査読のあとに直しの組の中身を変えた番号(査読/最初の直し.json と比べて決める)は、選んだ案の変更と違ってよい(step 3-2)
+// 目的: step 3-2 で AI が書いた直しの案の JSON と直しの組の json を、形のファイル(欄の抜け、空の値、status と reason の選択肢)、直しの組の json があるか、fixes の番号が直しの組の numbers にあるか、選んだ指摘との件数と番号の食い違いと、変更の組(選んだ案の 2 件目からの変更)のすべての変更が直しの組にあること(同じ箇所の指摘をまとめた組は、変更の直す前の文を含み、指定の増減か並びが合えばよい)と、直したあとの見た目が plan の looks にあることで確かめ、直しを当てた写しで、まとめた組の前の文、同じイベントの処理の重なり、直しが新しく書く入力の上限(maxlength、minlength、max、min、pattern)の値が、定義の根拠を持つ案の値か、ユーザーが指定した値であること、JavaScript(.js、.cjs、.mjs)の構文が読めて宣言が参照に届くこと、finally に足した呼び出しが try か catch の中の同じ呼び出しと重ならないこと、2 件以上の指摘の直しで同じ class の囲みが入れ子にならないこと、タグと括弧のつり合い(タグのつり合いを見る拡張子は、共通の設定の JSON の「マークアップ」「部品」「テンプレート」の拡張子。テンプレートの拡張子では、テンプレートの区切りの中を空白にしてから数える)、書くだけの名前を確かめる。査読のあとに直しの組の中身を変えた番号(査読/最初の直し.json と比べて決める)は、選んだ案の変更と違ってよい(step 3-2)
 // 引数: "<一時フォルダのパス>"(直しの案の JSON の形は、references/直し方の決まりと書く形.md の「直しの案の JSON の形」の章が書く)
-// 読むもの: スキルのフォルダの assets/画面のファイルの書き方.json(タグのつり合いを見る拡張子と、テンプレートの区切り)、<一時フォルダのパス>/直しの案.json、<一時フォルダのパス>/選んだ指摘.json、<一時フォルダのパス>/直す前の文.json(あるとき)、選んだ指摘の中身.json(まとめた組を確かめるとき)、<一時フォルダのパス>/査読/最初の直し.json(査読のあとのとき)、スキルのフォルダの .tools の acorn と eslint-scope(JavaScript と TypeScript のファイルを直すとき)、直しの案の JSON の files の edits が指す直しの組の json と、files の path の画面のファイル(直しは、一時フォルダの写しに当てる)
-// 書くもの: <一時フォルダのパス>/残った箇所.json(指摘の行の範囲の中に直す前の文が残る箇所)と、<一時フォルダのパス>/写し-<ファイルの何件目>.<拡張子>(確かめたあとに消す)(外れた箇所ごとに、箇所と直し方の行を標準エラーに出す。合格のときは標準出力に「合格: 」で始まる 1 行と、査読のあとに中身を変えた番号があるときの「査読のあとに直しの組を書き直した指摘: 」の行を出す。終了コード 1 と 2 と 3 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行を出す)
-// 終了コード: 0 は合格。1 は外れた箇所がある。2 は呼び出しの誤りか、読むファイルか前提ツールを読めない。3 は直しの組を書き直す箇所がある(標準エラーの「まとめ直す: 」と「書き直す: 」の行)
+// 読むもの: スキルのフォルダの assets/画面のファイルの書き方.json(タグのつり合いを見る拡張子と、テンプレートの区切り)、<一時フォルダのパス>/直しの案.json、<一時フォルダのパス>/選んだ指摘.json、<一時フォルダのパス>/直す前の文.json(あるとき)、選んだ指摘の中身.json(まとめた組を確かめるとき)、<一時フォルダのパス>/査読/最初の直し.json(査読のあとのとき)、スキルのフォルダの .tools の acorn と eslint-scope(JavaScript と TypeScript のファイルを直すとき)、直しの案の JSON の files の edits が指す直しの組の json と、files の path の画面のファイル(直しは、一時フォルダの写しに当てる)、apply-fixes.js の出力(子のプロセスで実行する)。形の確かめのための references/ の 直しの案.schema.json、直しの組.schema.json、選んだ指摘.schema.json、直す前の文.schema.json、選んだ指摘の中身.schema.json、最初の直し.schema.json、残った箇所.schema.json(check-shape.mjs が、.tools/node_modules の Ajv 一式と一緒に読む)。部品の check-fix-review.mjs(editKey)、check-scope.mjs、limit-values.js、wrappers.js、checked-json.js
+// 書くもの: <一時フォルダのパス>/残った箇所.json(指摘の行の範囲の中に直す前の文が残る箇所。書いた直後に形を確かめる)と、<一時フォルダのパス>/写し-<ファイルの何件目>.<拡張子> と <一時フォルダのパス>/囲みの確かめ-<ファイルの何件目>.json(どちらも確かめたあとに消す)(外れた箇所ごとに、箇所と直し方の行(形の外れは「files[0].status: 」の書き方の場所を持つ)を標準エラーに出す。合格のときは標準出力に「合格: 」で始まる 1 行と、査読のあとに中身を変えた番号があるときの「査読のあとに直しの組を書き直した指摘: 」の行を出す。終了コード 1 と 2 と 5 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行を出す)
+// 終了コード: 0 は合格。1 は、実行者が書いた直しの案か直しの組に、外れた箇所がある(形の外れを含む)。2 は呼び出しの誤りか、読むファイルか前提ツールを読めないか、スクリプトが書いた JSON が形に合わないか、想定していない誤り。5 は直しの組を書き直す箇所がある(標準エラーの「まとめ直す: 」と「書き直す: 」の行)
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -12,85 +12,66 @@ import { PLACEHOLDER, addedLimits, evidenceProblem } from './limit-values.js';
 import { addedClasses, nestedWrappers, onlyWrappers } from './wrappers.js';
 import { editKey } from './check-fix-review.mjs';
 import { codeNames, doubledCalls, loadParsers, lostNames } from './check-scope.mjs';
+import { misfits, onUnexpected, parseJson, readChecked, stop, writeChecked } from './checked-json.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const stop = (code, reason, next) => { console.error(`理由: ${reason}`); console.error(`ユーザーが次にすること: ${next}`); process.exit(code); };
+onUnexpected('check-fix-plan.mjs');
 const argv = process.argv.slice(2);
 if (argv.length !== 1 || !argv[0]) stop(2, 'check-fix-plan.mjs の引数が、一時フォルダのパス 1 つでない。', 'node "<SKILL.md があるフォルダ>/scripts/check-fix-plan.mjs" "<一時フォルダのパス>" の形で、もう一度実行する。');
 const tmp = argv[0];
-const read = (name) => { const p = path.join(tmp, name); try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return stop(2, `${p} を読めないか、JSON として読めない。`, 'step 3-1 から、もう一度返事をする。'); } };
-const plan = read('直しの案.json');
-const sel = read('選んだ指摘.json');
-// 直す前の文.json は、select-findings.js が書く。ないときは、まとめた組の前の文を比べない
-const befores = (() => { try { return JSON.parse(fs.readFileSync(path.join(tmp, '直す前の文.json'), 'utf8')); } catch { return {}; } })();
+const SELECT_AGAIN = { next: 'step 3-1 から、もう一度返事をする。' };
+const planPath = path.join(tmp, '直しの案.json');
+const plan = parseJson(planPath, SELECT_AGAIN);
+const sel = readChecked(path.join(tmp, '選んだ指摘.json'), '選んだ指摘', SELECT_AGAIN);
+// select-findings.js が書く 2 つのファイル。ないときは、使う確かめ(まとめた組の前の文と、案の中身)を行わない
+const readIfAny = (name, none) => { const p = path.join(tmp, `${name}.json`); return fs.existsSync(p) ? readChecked(p, name, SELECT_AGAIN) : none; };
+const befores = readIfAny('直す前の文', {});
+const found = readIfAny('選んだ指摘の中身', []);
 
 const errors = [];
 const ng = (where, what, fix) => errors.push(`${where}: ${what}(直し方: ${fix})`);
-const text = (v) => typeof v === 'string' && v.trim() !== '';
-const int = (v) => Number.isInteger(v);
-const arr = (o, name) => {
-  if (Array.isArray(o?.[name])) return o[name];
-  ng(name, `欄「${name}」が配列でない`, `欄「${name}」を配列にする(0 件のときは [])`);
-  return [];
+// 直しの案と直しの組は、実行者が書く。形の外れの行の場所「/files/0/status」を、直す欄を見つけやすい「files[0].status」の書き方にする
+const fieldLine = (line) => line.replace(/^\/([^:]*):/, (_, p) => `${p.split('/').map((k, i, all) => (/^\d+$/.test(k) && all[i - 1] !== 'looks' ? `[${k}]` : `${i ? '.' : ''}${k}`)).join('') || '直しの案.json の全体'}:`);
+const stopIfWrong = () => {
+  if (!errors.length) return;
+  stop(1, `直しの案.json が確かめに合わない(${errors.length} 件)。`, '標準エラーの行が指す箇所を、選んだ指摘と「直しの案の JSON の形」の章で確かめ、直しの案.json を書き直してから、もう一度実行する。', errors);
 };
-// unresolved の reason は、この 8 つの閉じた選択肢から選ぶ
-const REASONS = ['file が空', 'quote か fix_before が空', '推し量ったファイルを読めない', '推し量ったファイルに前の文も後の文もない', '直す前の文も直した後の文もファイルにない', '直した後の文がつり合いを崩す', '入力の上限の値は人が決める', '査読で見つかった問題を直せない'];
+errors.push(...misfits(planPath, '直しの案').map(fieldLine));
+// 報告だけを作る直しの案があるため、形は次の 3 つの欄を必須にしない。step 3-2 の直しの案では必須なので、ここで見る
+for (const k of ['skip', 'no_recommended', 'skip_rows']) if (plan && typeof plan === 'object' && plan[k] === undefined) ng(k, `欄「${k}」がない`, `欄「${k}」を配列にする(0 件のときは [])`);
+const files = Array.isArray(plan?.files) ? plan.files : [];
+// 直しの組の json を、ファイルごとに読んで持つ
+const editsOf = new Map();
+files.forEach((f, i) => {
+  const w = `files[${i}].edits`;
+  if (typeof f?.edits !== 'string' || f.edits.trim() === '') return;
+  if (!fs.existsSync(f.edits)) { ng(w, `直しの組の json ${f.edits} がない`, '直しの組の json を書いたパスを書く'); return; }
+  try { editsOf.set(i, parseJson(f.edits)); } catch (e) { ng(w, e.reason ?? String(e), '直しの組の配列を書く'); return; }
+  errors.push(...misfits(f.edits, '直しの組').map((l) => `${w}: 直しの組の json ${f.edits} の ${fieldLine(l)}`));
+});
+// 形の外れた値でつながりを見ると、原因でない外れの行が増えるので、形の外れだけを先に出す
+stopIfWrong();
+const { unresolved, skip, no_recommended: noRec, skip_rows: rows } = plan;
 
-if (!plan || typeof plan !== 'object' || Array.isArray(plan)) stop(1, '直しの案.json がオブジェクトでない。', '「直しの案の JSON の形」の章の形で直しの案.json を書き直してから、もう一度実行する。');
-for (const k of ['folder', 'project']) if (!text(plan[k])) ng(k, `欄「${k}」が空でない文字の値でない`, `欄「${k}」に絶対パスを書く`);
-const files = arr(plan, 'files'), unresolved = arr(plan, 'unresolved'), skip = arr(plan, 'skip'), noRec = arr(plan, 'no_recommended'), rows = arr(plan, 'skip_rows');
-
+const text = (v) => typeof v === 'string' && v.trim() !== '';
 // 番号ごとに、files の fixes と unresolved のどちらに何回入ったかを数える
 const placed = new Map();
 const put = (n, where) => placed.set(n, [...(placed.get(n) || []), where]);
-// 直しの組の json を、ファイルごとに読んで持つ(読めないときは null)
-const editsOf = new Map();
 files.forEach((f, i) => {
-  const w = `files[${i}]`;
-  if (!text(f?.path)) ng(`${w}.path`, 'path が空でない文字の値でない', '直すファイルの絶対パスを書く');
-  if (typeof f?.file !== 'string') ng(`${w}.file`, 'file が文字の値でない', '指摘の file の値を写す');
-  if (typeof f?.guessed !== 'boolean') ng(`${w}.guessed`, 'guessed が true か false でない', '要素の file_guessed が true なら true、ほかは false にする');
-  if (!['書く', '変更なし'].includes(f?.status)) ng(`${w}.status`, `status「${f?.status}」が「書く」か「変更なし」でない`, 'apply-fixes.js の出力の edits の status から決める');
-  if (!text(f?.edits)) ng(`${w}.edits`, 'edits が空でない文字の値でない', '直しの組の json のパスを書く');
-  else if (!fs.existsSync(f.edits)) ng(`${w}.edits`, `直しの組の json ${f.edits} がない`, '直しの組の json を書いたパスを書く');
-  else {
-    try { const e = JSON.parse(fs.readFileSync(f.edits, 'utf8')); if (Array.isArray(e)) editsOf.set(i, e); else ng(`${w}.edits`, `直しの組の json ${f.edits} が配列でない`, '直しの組の配列を書く'); } catch { ng(`${w}.edits`, `直しの組の json ${f.edits} を JSON として読めない`, '直しの組の配列を書く'); }
-  }
-  const fixes = Array.isArray(f?.fixes) ? f.fixes : (ng(`${w}.fixes`, 'fixes が配列でない', '直す指摘ごとの {number, line, change} の配列にする'), []);
-  if (Array.isArray(f?.fixes) && fixes.length === 0) ng(`${w}.fixes`, 'fixes が 0 件', '直しの組が 0 件になったファイルは files に入れない');
-  fixes.forEach((x, j) => {
-    if (!int(x?.number)) ng(`${w}.fixes[${j}].number`, 'number が整数でない', '指摘の番号を書く');
-    else {
-      // 変更の組が 2 つ以上のファイルにまたがる指摘は、ファイルごとに 1 回ずつ files の fixes に入る。同じファイルに 2 回入ることは認めない。
-      put(x.number, `files:${i}`);
-      // fixes の番号は、そのファイルの直しの組のどれかの numbers に入っている
-      const list = editsOf.get(i);
-      if (list && !list.some((e) => Array.isArray(e?.numbers) && e.numbers.includes(x.number))) ng(`${w}.fixes[${j}].number`, `番号 ${x.number} が、直しの組の json ${f.edits} のどの組の numbers にもない`, '直しの組の numbers に番号を入れるか、fixes の番号を直しの組の番号にそろえる');
-    }
-    if (!int(x?.line) || x.line < 0) ng(`${w}.fixes[${j}].line`, 'line が 0 以上の整数でない', 'edits の line_after(変更なしの組は要素の line)を書く');
-    if (!text(x?.change)) ng(`${w}.fixes[${j}].change`, 'change が空でない文字の値でない', '変えたことを書く');
+  f.fixes.forEach((x, j) => {
+    // 変更の組が 2 つ以上のファイルにまたがる指摘は、ファイルごとに 1 回ずつ files の fixes に入る。同じファイルに 2 回入ることは認めない。
+    put(x.number, `files:${i}`);
+    // fixes の番号は、そのファイルの直しの組のどれかの numbers に入っている
+    if (!editsOf.get(i).some((e) => e.numbers.includes(x.number))) ng(`files[${i}].fixes[${j}].number`, `番号 ${x.number} が、直しの組の json ${f.edits} のどの組の numbers にもない`, '直しの組の numbers に番号を入れるか、fixes の番号を直しの組の番号にそろえる');
   });
 });
-unresolved.forEach((u, i) => {
-  const w = `unresolved[${i}]`;
-  if (!int(u?.number)) ng(`${w}.number`, 'number が整数でない', '指摘の番号を書く');
-  else put(u.number, 'unresolved');
-  if (!REASONS.includes(u?.reason)) ng(`${w}.reason`, `reason「${u?.reason}」が決めた ${REASONS.length} つのどれでもない`, `reason を ${REASONS.map((r) => `「${r}」`).join('、')} のどれかにする`);
-  for (const k of ['url', 'where', 'guessed_file']) if (typeof u?.[k] !== 'string') ng(`${w}.${k}`, `${k} が文字の値でない`, `${k} を書く`);
-  if (!Array.isArray(u?.width)) ng(`${w}.width`, 'width が配列でない', '要素の width を写す');
-});
-skip.forEach((n, i) => { if (!int(n)) ng(`skip[${i}]`, 'skip の要素が整数でない', '直さない指摘の番号を書く'); });
-noRec.forEach((n, i) => { if (!int(n)) ng(`no_recommended[${i}]`, 'no_recommended の要素が整数でない', '勧める案がなく案 1 にした番号を書く'); });
-rows.forEach((r, i) => {
-  const w = `skip_rows[${i}]`;
-  if (!int(r?.number) || !skip.includes(r.number)) ng(`${w}.number`, 'number が skip の番号でない', '直さない指摘の番号を書く');
-  for (const k of ['rule', 'reason']) if (!text(r?.[k])) ng(`${w}.${k}`, `${k} が空でない文字の値でない`, `${k} を書く`);
-});
+unresolved.forEach((u) => put(u.number, 'unresolved'));
+rows.forEach((r, i) => { if (!skip.includes(r.number)) ng(`skip_rows[${i}].number`, 'number が skip の番号でない', '直さない指摘の番号を書く'); });
 
 // 選んだ指摘との食い違いを見る
-const selFix = Array.isArray(sel?.fix) ? sel.fix : [];
-const selSkip = Array.isArray(sel?.skip) ? sel.skip.map((s) => s?.number) : [];
-const selNoRec = Array.isArray(sel?.no_recommended) ? sel.no_recommended : [];
+const selFix = sel.fix;
+const selSkip = sel.skip.map((s) => s.number);
+const selNoRec = sel.no_recommended ?? [];
 for (const n of selFix) {
   const at = placed.get(n) || [];
   // files の fixes は、変更の組のファイルごとに 1 回(ファイルが違えば 2 回以上)、unresolved は、files の fixes と一緒に入れずに 1 回だけ入れる。
@@ -104,6 +85,7 @@ if (!same(noRec, selNoRec)) ng('no_recommended', `no_recommended(${noRec.join('�
 for (const n of selSkip) if (!rows.some((r) => r?.number === n)) ng(`skip_rows`, `直さない番号 ${n} の行がない`, '直さない指摘ごとに、番号、規則、理由の行を入れる');
 
 // 変更の組のすべての変更を 1 つの直しとして書く。選んだ案が 2 件目からの変更(sel.changes)を持つ指摘は、その変更のすべてが、変更の file の直しの組に、同じ番号で入っている。1 件でも書けない指摘は、どのファイルにも書かず、unresolved に入れる。
+// 改行の種類だけが違う文を、同じ文として比べるために、LF にそろえる
 const lf = (s) => String(s ?? '').replace(/\r\n/g, '\n').replace(/\r$/, '');
 const sameFile = (f, file) => f.file === file || path.resolve(plan.project ?? '', file) === f.path;
 const unresolvedNumbers = new Set(unresolved.map((u) => u?.number));
@@ -111,9 +93,12 @@ const unresolvedNumbers = new Set(unresolved.map((u) => u?.number));
 // まとめた組の確かめ。文を指定の並びに分ける。style の値と属性の外の文は、宣言の分け方にかける
 const declUnits = (s) => {
   const out = [];
+  // 「!important」は、値の一部でなく 1 つの指定として数えるために、先に取り出す
   let rest = String(s).replace(/!important/g, () => { out.push('!important'); return ' '; });
   const found = [];
+  // 「名前: 値」の組を 1 つの指定として数える。空白の数の違いで別の指定にならないように、値の空白を 1 つにそろえる
   rest = rest.replace(/([\w-]+)\s*:\s*["']?([^;,{}<>"'\n!]+)["']?/g, (_, name, value) => { found.push(`${name}:${value.trim().replace(/\s+/g, ' ')}`); return ' '; });
+  // class の語や { } の中の語も、1 つずつ増減を数えるために、残りを語に分ける
   return [...out, ...found, ...rest.split(/[\s;,<>"'{}()[\]]+/).filter(Boolean)];
 };
 // 属性の指定を先に取り、残りの文を宣言に分ける。指定は文の中の順に並べる。class と className は、値の 1 語ずつを 1 指定にする
@@ -121,9 +106,11 @@ function units(s) {
   const src = String(s ?? '');
   const out = [];
   let last = 0;
+  // 属性の「名前="値"」を、名前の途中から当たらないように(data-class の class など)、前が語の文字でない所から取り出す
   for (const m of src.matchAll(/(?<![\w-])([\w-]+)=(?:"([^"]*)"|'([^']*)')/g)) {
     out.push(...declUnits(src.slice(last, m.index)));
     const name = m[1], value = m[2] ?? m[3];
+    // class の値は空白で並ぶ語なので、語ごとに 1 つの指定にする
     if (name === 'class' || name === 'className') out.push(...value.split(/\s+/).filter(Boolean));
     else if (name === 'style') out.push(...declUnits(value));
     else out.push(`${name}=${value}`);
@@ -132,6 +119,7 @@ function units(s) {
   out.push(...declUnits(src.slice(last)));
   return out;
 }
+// 指定の「:」か「=」の前を、比べるための名前として取り出す
 const unitName = (u) => /^([\w-]+)[:=]/.exec(u)?.[1] ?? '';
 // 指定の増減(後の文の個数 - 前の文の個数)
 const unitDiff = (before, after) => {
@@ -141,9 +129,9 @@ const unitDiff = (before, after) => {
   return d;
 };
 const added = (d) => [...d].filter(([, n]) => n > 0).map(([u]) => u);
+// 字下げだけの違いを、別の文としないために、行頭の空白を除く
 const flat = (s) => lf(s).split('\n').map((l) => l.replace(/^\s+/, '')).join('\n');
 const spansOf = (s, q) => { const r = []; for (let i = q ? s.indexOf(q) : -1; i >= 0; i = s.indexOf(q, i + 1)) r.push([i, i + q.length]); return r; };
-const found = (() => { try { const v = JSON.parse(fs.readFileSync(path.join(tmp, '選んだ指摘の中身.json'), 'utf8')); return Array.isArray(v) ? v : []; } catch { return []; } })();
 // ほかの番号の指摘が足す指定(fix_before と、選んだ案の fix_after の差)
 const addedByOthers = (numbers) => new Set(numbers.flatMap((m) => {
   const x = found.find((y) => y?.number === m);
@@ -194,10 +182,10 @@ const rewrittenNumbers = (() => {
   const keysOf = (list) => {
     const m = new Map();
     for (const [file, numbers, key] of list) for (const n of numbers) m.set(n, [...(m.get(n) ?? []), `${file}\n${key}`]);
+    // 組の並びだけの違いを、中身の変更としないために、並べ替えてから比べる
     return (n) => JSON.stringify((m.get(n) ?? []).sort());
   };
-  let first;
-  try { first = keysOf(JSON.parse(fs.readFileSync(p, 'utf8')).files.flatMap((f) => f.edits.map((e) => [f.path, e.numbers, e['中身']]))); } catch { return stop(2, `${p} を読めないか、決めた形でない。`, 'step 3-2 から、もう一度返事をする。'); }
+  const first = keysOf(readChecked(p, '最初の直し', { next: 'step 3-2 から、もう一度返事をする。' }).files.flatMap((f) => f.edits.map((e) => [f.path, e.numbers, e['中身']])));
   const now = keysOf(files.flatMap((f, i) => (editsOf.get(i) ?? []).map((e) => [f.path, Array.isArray(e?.numbers) ? e.numbers : [], editKey(e)])));
   return new Set(selFix.filter((n) => first(n) !== now(n)));
 })();
@@ -213,8 +201,9 @@ const planOf = (n) => {
   return [...(x && x.kind !== 'insert' ? [{ file: x.file, before: x.fix_before ?? '', occurrence: x.occurrence ?? 1, after: planAfter(n) }] : []), ...(sel?.changes?.[n] ?? [])];
 };
 
-// 囲みだけを足す変更か。class のない囲みを足す変更と、囲みか class を消す変更は、当たらない
+// 囲みの種類と class の有無ごとに数えるため、開くタグを、名前と一緒に取り出す
 const openings = (s) => { const c = {}; for (const [tag, name] of lf(s).matchAll(/<(div|section|article)\b[^>]*>/gi)) { const k = `${name.toLowerCase()}${/\sclass(?:Name)?\s*=/i.test(tag) ? '' : ' class なし'}`; c[k] = (c[k] ?? 0) + 1; } return c; };
+// 囲みだけを足す変更か。class のない囲みを足す変更と、囲みか class を消す変更は、当たらない
 const addsOnlyWrappers = (c) => {
   if (lf(c.before) === lf(c.after) || !onlyWrappers(c.before, c.after) || addedClasses(c.after, c.before).length) return false;
   const total = (o) => Object.values(o).reduce((a, b) => a + b, 0);
@@ -241,18 +230,69 @@ const coveredWrapper = (c, n) => {
     && classes.every((k) => planOf(m).some((p) => addedClasses(p.before, p.after).includes(k))) && allWritten(m)));
 };
 
-// 後始末(catch か finally)の中の文を、空白と引用符の違いを除いて返す。後始末がないときは空の配列
-const cleanups = (s) => {
+// 後始末は 4 つの書き方(try の catch と finally、Promise の .catch と .finally)で同じ動きになるので、どれで書いても見つけられるように、まとめて探す
+const CLEANUP_OPEN = /\.(catch|finally)\s*\(\s*(?:async\s*)?(?:function\s*[\w$]*\s*\(([^()]*)\)|\(([^()]*)\)\s*=>|([\w$]+)\s*=>)\s*\{|(?<![\w$.])(?:(catch)\s*(?:\(([^()]*)\))?|(finally))\s*\{/g;
+// 後始末(catch か finally)ごとの、種類、受け取る値の名前、中の文と、その位置
+const cleanupBlocks = (s) => {
   const src = lf(s), out = [];
-  for (const m of src.matchAll(/\b(?:catch\s*(?:\([^)]*\))?|finally)\s*\{/g)) {
+  for (const m of src.matchAll(CLEANUP_OPEN)) {
     let depth = 1, i = m.index + m[0].length;
     const start = i;
     for (; i < src.length && depth; i++) { if (src[i] === '{') depth++; else if (src[i] === '}') depth--; }
-    out.push(src.slice(start, depth ? i : i - 1));
+    const end = depth ? i : i - 1;
+    // 受け取る値の名前だけを、型の書き方などを除いて取り出すため
+    const param = /^\s*([\w$]*)/.exec(m[2] ?? m[3] ?? m[4] ?? m[6] ?? '')[1];
+    out.push({ promise: Boolean(m[1]), kind: m[1] ?? m[5] ?? m[7], param, body: src.slice(start, end), start, end });
   }
   return out;
 };
-const callsIn = (blocks) => blocks.flatMap((b) => b.split(/[;\n{}]/)).map((l) => l.replace(/\s+/g, '').replace(/['`]/g, '"')).filter((l) => /^[\w$.?]+\(.*\)$/.test(l) && !/^(?:if|for|while|switch)\(/.test(l));
+const cleanups = (s) => cleanupBlocks(s).map((x) => x.body);
+// URL の「//」のような文字列と正規表現の中の記号を、コメントの始まりと取り違えると、後ろの呼び出しまで消えるので、文字列と正規表現を先に読んで残す。割り算の「/」と分けるため、直前が記号か return の「/」だけを正規表現の始まりとする
+const STRING_REGEX_OR_COMMENT = /("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`|(?<=(?:^|=>|[=(,:[!&|?{};]|\breturn)[ \t]*)\/(?![/*])(?:[^/\\\n[]|\\.|\[(?:[^\]\\\n]|\\.)*\])+\/)|\/\*[\s\S]*?\*\/|\/\/[^\n]*/gm;
+// コメントの前後の語がつながらないように、コメントを空白 1 つに換える
+const uncomment = (s) => lf(s).replace(STRING_REGEX_OR_COMMENT, (_, kept) => kept ?? ' ');
+// after が新しく足した catch。前の文の catch のどれかが、同じ中身で後の文にないときと、前の文に { } のない .catch( があるときは、どの catch が新しいかを決められないので null
+const newCatches = (before, after) => {
+  // 文を区切りごとに分け、空白の違いを除いて比べるため
+  const statements = (b) => b.split(/[;\n]/).map((x) => x.replace(/\s+/g, '')).filter(Boolean);
+  const now = cleanupBlocks(after).filter((x) => x.kind === 'catch');
+  const old = new Set();
+  for (const b of cleanupBlocks(before).filter((x) => x.kind === 'catch')) {
+    const want = statements(b.body).join(';');
+    const hit = now.find((x) => !old.has(x) && statements(x.body).join(';') === want);
+    if (!hit) return null;
+    old.add(hit);
+  }
+  // { } のない .catch( は中の文を比べられないので、数の差で、あるかを見る
+  const handlers = lf(before).match(/\.catch\s*\(/g)?.length ?? 0;
+  if (handlers > cleanupBlocks(before).filter((x) => x.kind === 'catch' && x.promise).length) return null;
+  return now.filter((x) => !old.has(x));
+};
+// 新しい catch のどれかが、受け取った誤りを投げ直さずに終わり、呼び出し元に伝えないか。最後の文だけを見るのは、途中の投げ直しは条件つきのことがあるため
+const swallows = (before, after) => (newCatches(before, after) ?? []).some((x) => !/^throw\b/.test(x.body.split(/[;\n]/).map((l) => l.trim()).filter(Boolean).at(-1) ?? ''));
+// after が新しく足した catch の、最後の投げ直し(throw e)を除く。どの catch が新しいかを決められないときは、投げ直しを残す
+const dropNewRethrows = (before, after) => {
+  let out = after;
+  // 前の位置がずれないように、後ろの catch から除く
+  for (const x of (newCatches(before, after) ?? []).filter((y) => y.param).reverse()) {
+    // 中の文の最後にある「throw <受け取った値の名前>」だけを消し、途中の投げ直しを残すため
+    const rethrow = new RegExp(String.raw`(^|[;{}\n])\s*throw\s+${x.param.replace(/[$]/g, '\\$')}\s*;?\s*$`);
+    // 条件つきの投げ直し(if (x) の次の行の throw)は、誤りの一部だけを伝える別の動きなので残す
+    const body = x.body.replace(rethrow, (all, sep, at) => (/(?:\b(?:if|for|while)\s*\([^;{}]*\)|\belse)\s*$/.test(x.body.slice(0, at + sep.length)) ? all : sep));
+    out = out.slice(0, x.start) + body + out.slice(x.end);
+  }
+  return out;
+};
+// 「if (x) reset();」の条件の部分を除く。条件の付け方は案ごとに違ってよいので、後ろの文だけを比べるため
+const afterCondition = (l) => {
+  // 制御の文も「名前(…)」の形なので、呼び出しと取り違えないように、語で見分ける
+  if (!/^(?:if|for|while|switch)\(/.test(l)) return l;
+  let depth = 0;
+  for (let i = l.indexOf('('); i < l.length; i++) { if (l[i] === '(') depth++; else if (l[i] === ')' && --depth === 0) return afterCondition(l.slice(i + 1)); }
+  return '';
+};
+// 後始末がすることは、呼び出しと代入の文で決まるので、その 2 つだけを残す。書き方だけの違いを別の文としないために、空白と引用符の種類をそろえる
+const actionsIn = (blocks) => blocks.flatMap((b) => b.split(/[;\n{}]/)).map((l) => afterCondition(l.replace(/\s+/g, '').replace(/['`]/g, '"'))).filter((l) => /^[\w$.?]+\(.*\)$/.test(l) || /^[\w$.?[\]"]+(?:[-+*/%]|\|\||&&|\?\?)?=(?![=>])/.test(l));
 const rank = (x) => [x.weight === '直す' ? 0 : 1, x.number];
 // 同じ規則の別の指摘の案が、同じ前の文に後始末を違う作りで足すので、書かなくてよい変更か
 const coveredCleanup = (c, n) => {
@@ -268,12 +308,20 @@ const coveredCleanup = (c, n) => {
       if (d.file !== c.file || !samePlace(d, c) || lf(d.after) === lf(c.after) || !adds(d) || !written(d, other.number)) return false;
       return editsFor(c.file).some(({ e }) => {
         if (!e.numbers.includes(n) || !e.numbers.includes(other.number) || !flat(e.before).includes(flat(c.before))) return false;
-        // 後始末の作りの語のほかの、もう片方だけが変える指定
-        const skipWords = new Set(['try', 'catch', 'finally', ...[...lf(c.after).matchAll(/catch\s*\(\s*([\w$]+)/g)].map((m) => m[1])]);
-        const want = unitDiff(c.before, c.after), base = unitDiff(d.before, d.after), got = unitDiff(e.before, e.after), has = new Set(units(e.after));
+        // Promise の後始末の形のときだけ、関数の矢印を除く。矢印の「=」と代入の「=」を取り違えると、代入の抜けを見つけられないため
+        const promise = /\.(?:catch|finally)\s*\(/.test(uncomment(c.after));
+        // 矢印と前後の語がつながらないように、空白に換える
+        const plain = (s) => (promise ? uncomment(s).replace(/=>/g, ' ') : uncomment(s));
+        // 後始末の作りの語のほかの、もう片方だけが変える指定。コメントと、新しい catch の投げ直しは、指定に数えない。書いた組の新しい catch が誤りを伝えずに終わるときは、投げ直しの有無で動きが変わるので、指定に数える
+        const kin = swallows(uncomment(e.before), uncomment(e.after)) ? uncomment(c.after) : dropNewRethrows(uncomment(c.before), uncomment(c.after));
+        const before = plain(c.before), after = plain(kin), mineAfter = plain(e.after);
+        const blocks = cleanupBlocks(kin);
+        // Promise の後始末の形のときだけ、その形に付く語を、指定の違いに数えないため
+        const skipWords = new Set(['try', 'catch', 'finally', ...(promise ? ['.catch', '.finally', 'function'] : []), ...blocks.map((x) => x.param).filter(Boolean)]);
+        const want = unitDiff(before, after), base = unitDiff(plain(d.before), plain(d.after)), got = unitDiff(plain(e.before), mineAfter), has = new Set(units(mineAfter));
         const kept = [...want].every(([u, v]) => v === 0 || skipWords.has(u) || Math.sign(base.get(u) ?? 0) === Math.sign(v) || (v > 0 ? has.has(u) : (got.get(u) ?? 0) < 0));
-        const calls = callsIn(cleanups(e.after));
-        return kept && callsIn(cleanups(c.after)).every((k) => calls.includes(k));
+        const actions = actionsIn(cleanups(uncomment(e.after)));
+        return kept && actionsIn(cleanups(kin)).every((k) => actions.includes(k));
       });
     });
   });
@@ -293,10 +341,7 @@ for (const n of selFix) {
   if (rewrittenNumbers.has(n) ? !text(plan?.looks?.[n]) : plan?.looks?.[n] !== want) ng(`looks.${n}`, `直したあとの見た目が、選んだ指摘の looks と違うか、直しの案にない`, `直しの案の looks に、番号 ${n} の見た目として「${want}」を書く`);
 }
 
-if (errors.length) {
-  for (const e of errors) console.error(e);
-  stop(1, `直しの案.json が確かめに合わない(${errors.length} 件)。`, '標準エラーの行が指す箇所を、選んだ指摘と「直しの案の JSON の形」の章で確かめ、直しの案.json を書き直してから、もう一度実行する。');
-}
+stopIfWrong();
 
 // ファイルごとに、直しを一時フォルダの写しに当てて、当てる前と後の中身と、apply-fixes.js の出力を持つ(直しの組が 0 件か、画面のファイルがないときは null)
 const applied = new Map();
@@ -327,6 +372,7 @@ files.forEach((f, fi) => {
   const R = applyCopy(f, fi);
   const ap = R?.out?.edits;
   if (!ap) stop(2, `${f.path} の直す行を確かめられない(apply-fixes.js の終了コード ${R?.status ?? 'なし'})。`, 'step 3-2 から、もう一度返事をする。');
+  // 行の番号が改行の種類で変わらないように、CRLF と LF の両方で分ける
   const lines = R.before.split(/\r?\n/);
   const edits = R.edits;
   const replaced = ap.map((a, i) => (a.status === '書く' && edits[i].kind !== 'insert' ? [a.line, a.line + trimmed(edits[i].before).split('\n').length - 1] : null)).filter(Boolean);
@@ -342,14 +388,15 @@ files.forEach((f, fi) => {
     if (rest.length) left.push({ number: n, file: f.file, line: p.line, line_end: p.line_end, rest });
   }
 });
-fs.writeFileSync(path.join(tmp, '残った箇所.json'), JSON.stringify(left));
+writeChecked(path.join(tmp, '残った箇所.json'), left, '残った箇所', { next: 'step 3-2 から、もう一度返事をする。' });
 for (const x of left) console.log(`残る箇所: 指摘 ${x.number} の範囲(${x.line}〜${x.line_end} 行目)の ${x.file} の ${x.rest.join('、')} 行目にも同じ文があり、直しません`);
 
 // 直しの組を書き直す箇所を、「まとめ直す: 」と「書き直す: 」の行で集める
 const redo = [];
+// 折り返しと字下げの違いを除いて文を比べるために、空白の連続を 1 つにそろえる
 const norm = (s) => String(s).replace(/\s+/g, ' ').trim();
 const oneLine = (s) => norm(s).slice(0, 60);
-// イベントの処理(onclick="…"、onClick={…})を、同じ文ごとに数える
+// 同じ処理が 2 回動く直しを見つけるために、イベントの処理(onclick="…"、onClick={…})を、同じ文ごとに数える
 const handlers = (s) => { const m = {}; for (const x of String(s).matchAll(/\bon[A-Za-z]+\s*=\s*(?:"[^"]*"|'[^']*'|\{[^{}]*\})/g)) { const k = x[0].replace(/\s+/g, ' '); m[k] = (m[k] || 0) + 1; } return m; };
 // 番号ごとに書いてよい上限。指摘の案と 2 件目からの変更が足す上限のうち、指定された値か、定義の根拠を持つ値
 const allowedLimits = (n) => {
@@ -385,6 +432,7 @@ files.forEach((f, fi) => {
     if (!Array.isArray(e?.numbers) || e.numbers.length < 2) return;
     const a = R?.out?.edits?.[k];
     const start = a && a.status === '書く' ? a.line : 0;
+    // CRLF の文でも行の数が合うように、LF にそろえてから数える
     const end = start ? start + String(e.before ?? '').replace(/\r\n/g, '\n').split('\n').length - 1 : 0;
     const where = `${f.edits} の ${k + 1} 件目(番号 ${e.numbers.join('、')}、${start ? `${start}〜${end} 行目` : '行は決まらない'})`;
     // まとめた組の前の文が、まとめた指摘の直す前の文を含むかを、空白の並びの違いを無視して見る。含まない直す前の文が、組の前の文の行の範囲にあるときだけ外れとする
@@ -392,6 +440,7 @@ files.forEach((f, fi) => {
       for (const n of e.numbers) {
         const b = befores[n];
         if (!b || typeof b.before !== 'string' || norm(e.before ?? '').includes(norm(b.before))) continue;
+        // CRLF の文でも行の数が合うように、LF にそろえてから数える
         const bEnd = b.line + b.before.replace(/\r\n/g, '\n').split('\n').length - 1;
         if (start && b.line > 0 && b.line <= end && bEnd >= start) redo.push(`まとめ直す: ${where}の前の文が、指摘 ${n} の直す前の文「${oneLine(b.before)}」を含まない(直し方: 前の文を、指摘 ${n} の直す前の文を含む範囲に広げ、後の文にその指摘の直しを入れる)`);
       }
@@ -408,20 +457,26 @@ const extsOf = (...kinds) => new Set(kinds.flatMap((k) => FORMS['画面のファ
 const TAG_EXTS = extsOf('マークアップ', '部品', 'テンプレート');
 const TEMPLATE_EXTS = extsOf('テンプレート');
 const STYLE_EXTS = extsOf('スタイル');
+// 設定の区切り(「{{」「<%」など)を、正規表現の記号としてでなく、字のとおりに探すため
 const escRe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // 設定の JSON の「テンプレートの区切り」のすべてを 1 つの選択肢の並びにまとめ、左から先に合った区切りの開きから閉じまでの中を、改行を残して空白にする
+// 区切りの開きから、最も近い閉じまでを、改行をまたいで 1 つの範囲とする
 const TEMPLATE_SPAN = new RegExp(FORMS['テンプレートの区切り'].map(([a, b]) => `${escRe(a)}[\\s\\S]*?${escRe(b)}`).join('|'), 'g');
+// テンプレートの区切りの中の「<」を、タグとして数えないため。区切りの記号と改行は残す
 const blankTemplates = (s) => s.replace(TEMPLATE_SPAN, (m) => {
   const [a, b] = FORMS['テンプレートの区切り'].find(([x, y]) => m.startsWith(x) && m.endsWith(y));
+  // 行の番号と文字の位置を変えないために、改行だけを残し、ほかの文字を空白にする
   return a + m.slice(a.length, m.length - b.length).replace(/[^\n]/g, ' ') + b;
 });
 // タグの開きと閉じの数の差(開き - 閉じ)を、名前ごとに数える。中身のない要素と自分で閉じる要素は数えない
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
 const tagBalance = (src) => {
+  // コメントと、script と style の中の「<」を、タグとして数えないため
   const s = src.replace(/<!--[\s\S]*?-->/g, '').replace(/(<(script|style)\b[^>]*>)[\s\S]*?(<\/\2>)/gi, '$1$3');
   const bal = {};
   let i = 0;
   while ((i = s.indexOf('<', i)) >= 0) {
+    // 開きと閉じを名前ごとに数えるために、タグが閉じるタグかと、名前を取り出す
     const m = /^<(\/?)([A-Za-z][\w.:-]*)/.exec(s.slice(i, i + 100));
     if (!m) { i++; continue; }
     const name = m[2];
@@ -459,10 +514,25 @@ const bracketBalance = (src, css) => {
 // 書くだけの名前を見つけるために、名前を読む場所(宣言と代入の左辺を除く場所)の数を数える
 const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
 const RESERVED = new Set('break case catch class const continue debugger default delete do else enum export extends false finally for function if import in instanceof new null return super switch this throw true try typeof var void while with yield let static async await of undefined NaN Infinity interface type implements package private protected public as from get set'.split(' '));
+// 位置 i の「/」が始める正規表現の、終わりの位置を返す。割り算、閉じるタグ、コメントなどのときは i
+const skipSlash = (s, i) => {
+  if (s[i + 1] === '*' || s[i + 1] === '/') return i;
+  // 値の直後の「/」(割り算)と「<」の直後の「/」(閉じるタグ)を正規表現としないために、直前が記号か return のときだけ読み進める
+  if (!/(?:^|=>|[(,=:[!&|?{;]|\breturn)\s*$/.test(s.slice(Math.max(0, i - 20), i))) return i;
+  let inClass = false;
+  for (let j = i + 1; j < s.length && s[j] !== '\n'; j++) {
+    if (s[j] === '\\') j++;
+    else if (s[j] === '[') inClass = true;
+    else if (s[j] === ']') inClass = false;
+    else if (s[j] === '/' && !inClass) return j;
+  }
+  return i;
+};
 // 名前の直前までの文 pre が、開いたままのタグの中で終わるか(その名前がタグの属性か)を返す
 const isAttribute = (pre) => {
+  // 宣言と文の始めの名前は、タグの属性に似た並びでも変数なので、属性としない
   if (/(?:\b(?:let|const|var)|[;{(])\s*$/.test(pre)) return false;
-  // 近い順に、タグの始まりごとに見る。属性の値の中にほかのタグがあるときは、外側のタグまでさかのぼる
+  // 属性の値の中にほかのタグがあると、いちばん近いタグだけでは外側のタグの属性だと分からないので、近い順に外側までさかのぼる
   const starts = [...pre.slice(-4000).matchAll(/<[A-Za-z][\w.:-]*(?=\s)/g)].reverse().slice(0, 20);
   return starts.some((m) => {
     const s = pre.slice(-4000).slice(m.index + m[0].length);
@@ -470,22 +540,30 @@ const isAttribute = (pre) => {
     for (let i = 0; i < s.length; i++) {
       const c = s[i];
       if (c === '"' || c === "'" || c === '`') { i = s.indexOf(c, i + 1); if (i < 0) return false; }
+      // { } の中の正規表現は、中の括弧と引用符を数えないために飛ばす
+      else if (c === '/' && braces > 0) i = skipSlash(s, i);
       else if (c === '{') braces++;
       else if (c === '}') braces--;
-      else if (c === '(') parens++;
-      else if (c === ')') parens--;
+      // { } の中の ( ) は、タグの属性かの判定に使わない
+      else if (c === '(' && braces === 0) parens++;
+      else if (c === ')' && braces === 0) parens--;
       else if (c === '>' && braces === 0 && s[i - 1] !== '=') return false;
     }
     return braces === 0 && parens === 0;
   });
 };
 const readCount = (src, name) => {
+  // 名前の「$」を、正規表現の行末の記号としてでなく、字のとおりに探すため
   const esc = name.replace(/[$]/g, '\\$');
   let n = 0;
+  // 名前の一部だけに当たらないように、前後が名前の文字でない所だけを探す(前が「.」のときは、別のもののプロパティ)
   for (const m of src.matchAll(new RegExp(`(?<![\\w$.])${esc}(?![\\w$])`, 'g'))) {
     const pre = src.slice(0, m.index), post = src.slice(m.index + name.length);
+    // export した宣言は、ほかのファイルが読むので、読む所に数える
     if (/export\s+(?:const|let|var)\s+$/.test(pre)) { n++; continue; }
+    // 宣言するだけの所は、値を使わないので、読む所に数えない
     if (/(?:const|let|var)\s+$/.test(pre)) continue;
+    // 代入(=、+=、??= など)の左は、値を書くだけなので、読む所に数えない。比べる演算子(==)と矢印(=>)は、代入でないので除く
     if (/^\s*(?:=(?![=>])|(?:\+|-|\*|\/|%|\|\||&&|\?\?)=)/.test(post)) continue;
     n++;
   }
@@ -511,9 +589,10 @@ const nestedByMany = (f, fi, strip) => {
     const mine = R.edits.filter((e) => e.numbers?.includes(n));
     const single = mine.every((e) => e.numbers.length === 1) || rewrittenNumbers.has(n) || !found.some((x) => x?.number === n);
     const list = single ? mine.filter((e) => e.numbers.length === 1) : planOf(n).filter((c) => sameFile(f, c.file)).map((c) => ({ numbers: [n], quote: c.before, occurrence: c.occurrence ?? 1, before: c.before, after: c.after }));
-    if (!list.length) return before;
+    // 前の文が空の変更は、当てる位置が決まらないので、当てない中身で数える
+    if (!list.length || list.some((c) => c.kind !== 'insert' && !c.before)) return before;
     const part = path.join(tmp, `囲みの確かめ-${fi}.json`);
-    try { fs.writeFileSync(part, JSON.stringify(list)); const done = applyEdits(f, fi, part); return done ? strip(done.after) : before; } finally { fs.rmSync(part, { force: true }); }
+    try { writeChecked(part, list, '直しの組'); const done = applyEdits(f, fi, part); return done ? strip(done.after) : before; } finally { fs.rmSync(part, { force: true }); }
   });
   return names.filter((k) => {
     const base = nestedCount(before, k);
@@ -525,9 +604,11 @@ files.forEach((f, fi) => {
   if (!R || R.out?.written !== true) return;
   const ext = path.extname(f.path).toLowerCase();
   const diff = (b, a) => [...new Set([...Object.keys(b), ...Object.keys(a)])].filter((k) => (b[k] || 0) !== (a[k] || 0)).map((k) => ({ k, b: b[k] || 0, a: a[k] || 0 }));
+  // 括弧の数え方が決まっている拡張子(.js、.ts、.jsx、.tsx、.mjs、.cts など)だけを見る
   if (/^\.[cm]?[jt]sx?$/.test(ext)) {
     try { loadParsers(); } catch (e) { stop(2, `前提ツールを読めないので、直しを確かめられない(${e.message})。`, 'スキルの前提ツールのインストールを行ってから、もう一度返事をする。'); }
   }
+  // acorn が構文として読めるのは JavaScript だけなので、.js、.cjs、.mjs だけを見る
   if (/^\.[cm]?js$/.test(ext)) {
     const { broken, names } = lostNames(R.before, R.after);
     if (broken) redo.push(`書き直す: ${f.edits} の直しを当てると、${f.file} を JavaScript の構文として読めなくなる(直し方: 直しの組の前の文と後の文を、当てたあとの文がつながる形に書き直す)`);
@@ -547,12 +628,16 @@ files.forEach((f, fi) => {
     // コードに出る名前。構文として読めないファイル(JSX、TypeScript)は null
     const inCode = codeNames(R.after);
     const body = stripComments(R.after);
+    // 名前の一部だけに当たらないように、前後が名前の文字でない所だけを探す。名前の「$」は字のとおりに探す
     const wordRe = (name) => new RegExp(`(?<![\\w$.])${name.replace(/[$]/g, '\\$')}(?![\\w$])`, 'g');
     const added = new Set();
     for (const e of R.edits) {
+      // 文字列の中の語を、コードの名前として数えないために、文字列を空にする
       const after = stripComments(String(e.after ?? '')).replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g, '""');
+      // コードに出る名前を取り出す(前が「.」のときは、別のもののプロパティなので除く)
       for (const m of after.matchAll(/(?<![\w$.])[A-Za-z_$][\w$]*(?![\w$])/g)) {
         const name = m[0];
+        // 名前のすぐ後ろが「:」のときは、オブジェクトのキーなので除く
         if (RESERVED.has(name) || /^\s*:/.test(after.slice(m.index + name.length))) continue;
         if (wordRe(name).test(R.before)) continue;
         // 文字列の中の属性の名前と、タグの属性の名前(<input autoFocus={true}> の autoFocus)は、数えない
@@ -566,9 +651,9 @@ files.forEach((f, fi) => {
 });
 
 if (redo.length) {
-  for (const x of redo) console.error(x);
-  stop(3, `直しの組を書き直す箇所がある(${redo.length} 件)。`, '標準エラーの「まとめ直す: 」と「書き直す: 」の行が指す直しの組を書き直し、apply-fixes.js と check-fix-plan.mjs をもう一度実行する。');
+  stop(5, `直しの組を書き直す箇所がある(${redo.length} 件)。`, '標準エラーの「まとめ直す: 」と「書き直す: 」の行が指す直しの組を書き直し、apply-fixes.js と check-fix-plan.mjs をもう一度実行する。', redo);
 }
 console.log(`合格: 画面のファイル ${files.length} 件、直す指摘 ${selFix.length} 件(決められない ${unresolved.length} 件)、直さない指摘 ${skip.length} 件`);
+// 標準出力の行の番号を、読みやすいように小さい順に並べる
 const rewrote = [...rewrittenNumbers].filter((n) => !unresolvedNumbers.has(n)).sort((a, b) => a - b);
 if (rewrote.length) console.log(`査読のあとに直しの組を書き直した指摘: ${rewrote.join('、')}`);

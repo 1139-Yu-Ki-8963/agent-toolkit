@@ -13,6 +13,7 @@ import { world, round, finding, checkAndWrite, run, renderAll } from './helper.m
 
 const worlds = [];
 after(() => worlds.forEach((w) => w.cleanup()));
+// 標準エラーが、「理由: 」の行と「ユーザーが次にすること: 」の行の 2 行を持つかを見る。
 const TWO_LINES = /^理由: [^\n]+\nユーザーが次にすること: [^\n]+\n$/;
 const mk = () => { const w = world('write-list-files'); worlds.push(w); return w; };
 

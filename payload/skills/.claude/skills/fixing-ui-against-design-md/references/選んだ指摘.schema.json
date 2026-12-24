@@ -1,0 +1,162 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "選んだ指摘.json の形",
+  "description": "select-findings.js が、返事か選択のファイルから読んだ番号を <一時フォルダのパス>/選んだ指摘.json へ書く。fix は直す番号、skip は直さない番号と理由、plans は番号ごとの使う案の番号。make-fix-draft.mjs、check-fix-plan.mjs、make-fix-review.mjs、show-fix-report.mjs が読む。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "fix",
+    "skip",
+    "plans"
+  ],
+  "properties": {
+    "fix": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "description": "直す番号。直さない番号だけの返事があるので、0 件を許す"
+    },
+    "skip": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "number",
+          "reason"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "reason": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$",
+            "description": "返事の括弧の中の理由。理由のない返事があるので、空の文字列を許す"
+          }
+        }
+      }
+    },
+    "plans": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[1-9][0-9]*$": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "description": "番号ごとの、使う案の番号。案が 1 つだけの指摘の番号は持たない"
+    },
+    "no_recommended": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "description": "「勧める案で」の返事のときだけ持つ、勧める案がなく案 1 にした番号"
+    },
+    "value_needed": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "description": "値が要るために直さない番号。1 件以上のときだけ持つ"
+    },
+    "manual_needed": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "description": "手で直す指摘の番号。1 件以上のときだけ持つ"
+    },
+    "places": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[1-9][0-9]*$": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "line",
+            "line_end",
+            "before"
+          ],
+          "properties": {
+            "line": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "line_end": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "before": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      },
+      "description": "行の範囲が 2 行以上の指摘の、範囲と直す前の文"
+    },
+    "changes": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[1-9][0-9]*$": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "file",
+              "before",
+              "occurrence",
+              "after"
+            ],
+            "properties": {
+              "file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "before": {
+                "type": "string",
+                "minLength": 1
+              },
+              "occurrence": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "after": {
+                "type": "string",
+                "pattern": "^[\\s\\S]*$",
+                "description": "後の文。前の文を消すだけの変更があるので、空の文字列を許す"
+              }
+            }
+          }
+        }
+      },
+      "description": "選んだ案の、2 件目からの変更"
+    },
+    "looks": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[1-9][0-9]*$": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "description": "直したあとの見た目の 1 文"
+    }
+  }
+}

@@ -38,11 +38,13 @@ function parse(src) {
 
 const isNode = (v) => v !== null && typeof v === 'object' && typeof v.type === 'string';
 const children = (node) => Object.entries(node).filter(([k]) => k !== 'loc' && k !== 'range').flatMap(([, v]) => (Array.isArray(v) ? v : [v])).filter(isNode);
+// 関数の 3 つの書き方(宣言、式、矢印)を、同じに扱うため
 const isFunction = (n) => /^(?:FunctionDeclaration|FunctionExpression|ArrowFunctionExpression)$/.test(n.type);
 
 // 参照を 1 件ずつ { name, line, decls, near } にする。line は参照の行の文(前後の空白を除く)、decls は内側から並べた、届く宣言の行の文、near は囲む関数の中に同じ名前の宣言があるか
 function references(src, tree) {
   const { eslintScope } = loadParsers();
+  // JavaScript が行の終わりとする 5 つの文字の並びで分ける(構文の読み取りが出す行の番号と合わせるため)
   const lines = String(src).split(/\r\n|[\n\r\u2028\u2029]/);
   const lineOf = (node) => lines[node.loc.start.line - 1].trim();
   const scopes = eslintScope.analyze(tree.ast, { ecmaVersion: 2024, sourceType: tree.sourceType }).scopes;
@@ -147,6 +149,7 @@ export function doubledCalls(before, after) {
         if (n.handler) callsIn(n.handler.body, inside);
         for (const stmt of n.finalizer.body) {
           const call = callOf(stmt);
+          // 呼び出しの文を 1 行の外れの行に収めるため
           if (call && inside.has(shape(call))) out.push({ key: shape(call), text: String(src).slice(stmt.start, stmt.end).replace(/\s+/g, ' ') });
         }
       }

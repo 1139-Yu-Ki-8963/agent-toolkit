@@ -12,9 +12,9 @@
       "種類": "番号",
       "配列": "/記録",
       "欄": "指紋",
-      "先のファイル": "指摘の一覧.json",
+      "先のファイル": "指摘の識別.json",
       "先の形式": "json",
-      "先の欄": "/runs/0/results/*/partialFingerprints/fileQuote~1v1"
+      "先の欄": "/指摘/*/fingerprint"
     },
     {
       "種類": "番号",
@@ -42,9 +42,9 @@
       "種類": "番号",
       "配列": "/場所の決まらない記録",
       "欄": "指紋",
-      "先のファイル": "指摘の一覧.json",
+      "先のファイル": "指摘の識別.json",
       "先の形式": "json",
-      "先の欄": "/runs/0/results/*/partialFingerprints/fileQuote~1v1"
+      "先の欄": "/指摘/*/fingerprint"
     },
     {
       "種類": "番号",

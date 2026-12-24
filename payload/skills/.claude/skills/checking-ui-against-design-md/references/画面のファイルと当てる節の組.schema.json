@@ -1,0 +1,42 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "画面のファイルと当てる節の組の形",
+  "description": "実行者が一時フォルダの 画面のファイルと当てる節の組.json に書き、check-pairs.mjs が節の名前を頭の語にそろえる、画面のファイルごとの当てる節。当てる節が決まらないファイルは、sections の代わりに、決まらない理由の undecided を持つ。1 件の欄は、file と、sections か undecided のどちらか 1 つの、2 個とする。",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "file"
+    ],
+    "minProperties": 2,
+    "maxProperties": 2,
+    "properties": {
+      "file": {
+        "type": "string",
+        "pattern": "\\S"
+      },
+      "sections": {
+        "type": "array",
+        "items": {
+          "enum": [
+            "Colors",
+            "Typography",
+            "Layout",
+            "Elevation",
+            "Shapes",
+            "Motion",
+            "Components",
+            "Accessibility"
+          ]
+        },
+        "minItems": 1,
+        "uniqueItems": true
+      },
+      "undecided": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    }
+  }
+}

@@ -1,0 +1,129 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "DESIGN.mdの規則の一覧の形",
+  "description": "read-design-md.mjs が一時フォルダの DESIGN.mdの規則の一覧.json に書く、DESIGN.md の規則と、トークンの値と、形に合わない点。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "rules",
+    "tokens",
+    "mismatches"
+  ],
+  "properties": {
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "section",
+          "section_title",
+          "line",
+          "text",
+          "weight",
+          "where",
+          "pass_example",
+          "fail_example",
+          "scope"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^(Colors|Typography|Layout|Elevation|Shapes|Components|Motion|Accessibility)-[0-9]{2,}$"
+          },
+          "section": {
+            "enum": [
+              "Colors",
+              "Typography",
+              "Layout",
+              "Elevation",
+              "Shapes",
+              "Motion",
+              "Components",
+              "Accessibility"
+            ]
+          },
+          "section_title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "text": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$",
+            "description": "空の文字列を許す。規則の見出しの番号のあとに文がないとき、そのまま写すため"
+          },
+          "weight": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$",
+            "description": "空の文字列を許す。DESIGN.md の行「重さ」の値が空のとき、そのまま写すため"
+          },
+          "where": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$",
+            "description": "空の文字列を許す。DESIGN.md の行「確かめる場所」の値が空のとき、そのまま写すため"
+          },
+          "pass_example": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$",
+            "description": "空の文字列を許す。DESIGN.md の行「合格の例」の値が空のとき、そのまま写すため"
+          },
+          "fail_example": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$",
+            "description": "空の文字列を許す。DESIGN.md の行「違反の例」の値が空のとき、そのまま写すため"
+          },
+          "scope": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$",
+            "description": "空の文字列を許す。DESIGN.md の行「決まりの対象」の値が空のとき、そのまま写すため"
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "tokens": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "colors",
+        "typography",
+        "rounded",
+        "spacing",
+        "components",
+        "motion"
+      ],
+      "properties": {
+        "colors": {
+          "description": "front matter に書かれた値をそのまま写す。値の形は DESIGN.md ごとに違うので決めない。front matter にないときは「なし」"
+        },
+        "typography": {
+          "description": "front matter に書かれた値をそのまま写す。値の形は DESIGN.md ごとに違うので決めない。front matter にないときは「なし」"
+        },
+        "rounded": {
+          "description": "front matter に書かれた値をそのまま写す。値の形は DESIGN.md ごとに違うので決めない。front matter にないときは「なし」"
+        },
+        "spacing": {
+          "description": "front matter に書かれた値をそのまま写す。値の形は DESIGN.md ごとに違うので決めない。front matter にないときは「なし」"
+        },
+        "components": {
+          "description": "front matter に書かれた値をそのまま写す。値の形は DESIGN.md ごとに違うので決めない。front matter にないときは「なし」"
+        },
+        "motion": {
+          "description": "front matter に書かれた値をそのまま写す。値の形は DESIGN.md ごとに違うので決めない。front matter にないときは「なし」"
+        }
+      }
+    },
+    "mismatches": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

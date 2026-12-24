@@ -76,10 +76,12 @@ test('引用が 2 行以上の画面の指摘で一覧を書け、値の要る�
   assert.equal(renderAll(w, r).status, 0);
   const n = valued.properties.number;
   const sel = path.join(w.results, '直す指摘の選択.json');
-  assert.equal(run('make-fix-request.mjs', w.results, '--answer', '全部直して').status, 0);
+  // 答えの文は、ファイルに書いて渡す
+  const answer = (text) => run('make-fix-request.mjs', w.results, '--answer-file', w.writeFile('答え.txt', text)).status;
+  assert.equal(answer('全部直して'), 0);
   assert.equal(readJson(sel).承認.at(-1).fix.some((x) => x.number === n), false);
-  assert.equal(run('make-fix-request.mjs', w.results, '--answer', `${n} は 80 で直して`).status, 0);
-  assert.deepEqual(readJson(sel).承認.at(-1).fix, [{ number: n, value: 80 }]);
+  assert.equal(answer(`${n} は 80 で直して`), 0);
+  assert.deepEqual(readJson(sel).承認.at(-1).fix, [{ number: n, fingerprint: valued.partialFingerprints['fileQuote/v1'], ruleId: valued.ruleId, value: 80 }]);
 });
 
 test('理由の括弧の中の値の指定は読まず、値の指定の誤りは読めない返事にする', () => {
@@ -87,6 +89,7 @@ test('理由の括弧の中の値の指定は読まず、値の指定の誤り�
   const r = parseAnswer('8 は直さない(理由(8 は 90 で)。あとで)。7 は 80 文字で直して', items);
   assert.deepEqual([r.ok, r.fix, r.skip.map((s) => s.number)], [true, [{ number: 7, value: 80 }], [8]]);
   for (const bad of ['7 を直して', '8 は 90 で直して', '7 は 0 で直して', '9 を直して']) assert.equal(parseAnswer(bad, items).ok, false, bad);
+  // 読めない理由に、値を添える頼み方が出ることを確かめるため
   assert.match(parseAnswer('全部直して', [items[0]]).bad.join(), /値を添える/);
 });
 

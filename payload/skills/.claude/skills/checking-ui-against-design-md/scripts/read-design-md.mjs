@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // 目的: step 4-2 で、DESIGN.md の規則(「(消した規則)」を除く)ごとの番号、節、見出しの行の番号、規則の文、重さ、確かめる場所、合格の例、違反の例と、front matter のトークンの値と、DESIGN.md の形に合わない点を読み、JSON に書く。front matter がない、規則が 0 件、規則の見出しの形が違う、規則の番号の頭の語と節の見出しの最初の語が違うときは中止する
 // 引数: "<DESIGN.md のパス>" "<書く JSON のパス>"
-// 読むもの: <DESIGN.md のパス>
+// 読むもの: <DESIGN.md のパス>、references/ の形のファイル(DESIGN.mdの規則の一覧.schema.json)
 // 書くもの: <書く JSON のパス>({"rules": [{"id", "section", "section_title", "line", "text", "weight", "where", "pass_example", "fail_example", "scope"(行「決まりの対象」の値。行がないときは「なし」)}], "tokens": {"colors", "typography", "rounded", "spacing", "components", "motion"}, "mismatches": [<合わない点の 1 文>]})。標準出力の最後の行に要約の JSON({"規則の数", "合わない点の数"})。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いた。1 は DESIGN.md の形と違うので中止した(中止の 4 つの条件と、front matter に読めない行があるとき)。2 は呼び出しの誤りか、DESIGN.md を読めないか、JSON を書けないか、思わぬ誤りで止まった
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { StopError, reportStop, writeShaped } from './json-files.mjs';
 
 // 規則を置く 8 つの節の、規則の番号の頭の語。DESIGN.md の形の節の順に並べる。
 export const HEAD_WORDS = ['Colors', 'Typography', 'Layout', 'Elevation', 'Shapes', 'Motion', 'Components', 'Accessibility'];
@@ -30,11 +31,8 @@ export const OPTIONAL_ROWS = ['決まりの対象'];
 const NONE = 'なし';
 const DELETED = '(消した規則)';
 
-class Stop extends Error {
-  constructor(code, reason, next) { super(reason); this.code = code; this.reason = reason; this.next = next; }
-}
 const REMAKE = 'generating-design-decision-record で決めてから、generating-design-md-and-system-html で DESIGN.md を作り直して、もう一度依頼する。';
-const formStop = (points) => new Stop(1, `DESIGN.md の形と違う(${points.join(' / ')})。`, REMAKE);
+const formStop = (points) => new StopError(1, `DESIGN.md の形と違う(${points.join(' / ')})。`, REMAKE);
 
 // front matter の 1 つの値の文字の並びを、引用符を外した文字列にする。
 function scalar(raw) {
@@ -54,6 +52,7 @@ export function stripComment(text) {
     const c = text[i];
     if (quote) { if (c === quote) quote = null; continue; }
     if (c === '"' || c === "'") quote = c;
+    // 値の中の # を注釈の始まりとしないため、行の頭か、空白の直後の # だけを注釈とする。
     else if (c === '#' && (i === 0 || /\s/.test(text[i - 1]))) return text.slice(0, i).trimEnd();
   }
   return text;
@@ -67,6 +66,7 @@ export function parseFrontMatter(lines, firstLine) {
     const raw = lines[i];
     // 空の行と「#」で始まる注記の行は、値を持たないので読み飛ばす。
     if (raw.trim() === '' || /^\s*#/.test(raw)) continue;
+    // YAML の入れ子の深さを、行の頭の空白の数で決める。
     items.push({ indent: raw.match(/^ */)[0].length, text: stripComment(raw.trim()), raw: raw.trim(), no: firstLine + i, index: i });
   }
   let pos = 0;
@@ -159,6 +159,7 @@ const canonical = (title) => (TEN_HEADINGS.includes(title) ? title : ALIASES[tit
 const isDosAndDonts = (title) => /^Do['’]s and Don['’]ts$/.test(title);
 
 export function readDesign(text) {
+  // 改行の種類によらず同じ行の番号になるように、CRLF と LF の両方で分ける。
   const fileLines = text.split(/\r?\n/);
   const fm = splitFrontMatter(fileLines);
   if (!fm) throw formStop(['DESIGN.md が front matter を持たない']);
@@ -262,29 +263,21 @@ export function readDesign(text) {
 
 function main(argv) {
   try {
-    if (argv.length !== 2) throw new Stop(2, 'read-design-md.mjs の引数が 2 つでない', 'node "<SKILL.md があるフォルダ>/scripts/read-design-md.mjs" "<DESIGN.md のパス>" "<書く JSON のパス>" の形で、もう一度実行する。');
+    if (argv.length !== 2) throw new StopError(2, 'read-design-md.mjs の引数が 2 つでない', 'node "<SKILL.md があるフォルダ>/scripts/read-design-md.mjs" "<DESIGN.md のパス>" "<書く JSON のパス>" の形で、もう一度実行する。');
     const [design, out] = argv;
     let text;
     try {
       text = fs.readFileSync(design, 'utf8');
     } catch (e) {
-      throw new Stop(2, `DESIGN.md ${design} を読めない(${e.code ?? e.message})`, 'そのファイルの権限を確かめてから、もう一度依頼する。');
+      throw new StopError(2, `DESIGN.md ${design} を読めない(${e.code ?? e.message})`, 'そのファイルの権限を確かめてから、もう一度依頼する。');
     }
     const result = readDesign(text);
-    try {
-      fs.writeFileSync(out, JSON.stringify(result, null, 2) + '\n');
-    } catch (e) {
-      throw new Stop(2, `${out} を書けない(${e.code ?? e.message})`, '一時ファイルを置くフォルダ(環境変数 TMPDIR のフォルダ)に書けるかを確かめてから、もう一度実行する。');
-    }
+    writeShaped(out, 'DESIGN.mdの規則の一覧', result, 'step 4-2 の read-design-md.mjs');
     process.stdout.write(JSON.stringify({ 規則の数: result.rules.length, 合わない点の数: result.mismatches.length }) + '\n');
     return 0;
   } catch (e) {
-    // 決めていない誤りも、中止の 2 行で止める。
-    if (!(e instanceof Stop)) e = new Stop(2, `read-design-md.mjs が思わぬ誤りで止まった(${String(e?.message ?? e).split('\n')[0]})`, 'DESIGN.md の形を確かめてから、もう一度実行する。');
-    // formStop の理由は、句点で終わる文として作るので、ほかの理由とそろえて句点を 1 つにする。
-    process.stderr.write(`理由: ${e.reason.replace(/。$/, '')}。\nユーザーが次にすること: ${e.next}\n`);
-    return e.code;
+    return reportStop(e, 'read-design-md.mjs');
   }
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exitCode = main(process.argv.slice(2));
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));

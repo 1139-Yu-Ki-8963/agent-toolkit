@@ -9,6 +9,7 @@ const path = require("path");
 
 // 指紋は、共通の fingerprint.mjs と同じ作り方(ファイルと空白をそろえた引用の sha256 の先頭 32 桁)にする
 const crypto = require("crypto");
+// 指紋がパスの区切りと空白の違いで変わらないように、共通の fingerprint.mjs と同じくそろえる
 const fileQuote = (file, quote) => `fileQuote/v1:${crypto.createHash("sha256").update(`${String(file).replace(/\\/g, "/")}\n${String(quote).replace(/\s+/g, " ").trim()}`).digest("hex").slice(0, 32)}`;
 
 // 旧欄の指摘 1 件(テストが書く短い形)

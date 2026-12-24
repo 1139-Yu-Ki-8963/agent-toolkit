@@ -1,0 +1,45 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "外した指摘の形",
+  "description": "merge-findings.js が一時フォルダの 外した指摘.json に書く、定義のない CSS の変数を書く案しかなく、直し方の案が残らなかった指摘。",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "rule_id",
+      "file",
+      "line",
+      "problem",
+      "undefined_vars"
+    ],
+    "properties": {
+      "rule_id": {
+        "type": "string",
+        "pattern": "^(Colors|Typography|Layout|Elevation|Shapes|Components|Motion|Accessibility)-[0-9]{2,}$"
+      },
+      "file": {
+        "type": "string",
+        "pattern": "^[\\s\\S]*$",
+        "description": "空の文字列を許す。画面の指摘で、ファイルを推し量れないことがあるため"
+      },
+      "line": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "行が決まらない画面の指摘は 0"
+      },
+      "problem": {
+        "type": "string",
+        "minLength": 1
+      },
+      "undefined_vars": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "pattern": "^--"
+        },
+        "minItems": 1
+      }
+    }
+  }
+}

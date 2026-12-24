@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 指摘の一覧.json(SARIF)から、一覧の中身を組み立て(buildModel)、人が読んで直す指摘を選べる 1 ファイルの HTML(renderHtml)に書き出す部品。HTML の章の本文は、一覧の JSON から作る内部の文字列(renderBody)を HTML にして作り、この文字列はファイルに書かない。表示の名前は、前の回と比べた状態と直さない記録との照合から list-sarif.mjs の displayOf が決める。write-recommendations.mjs と write-list-files.mjs と show-result.mjs が読み込んで使う
+// 目的: 指摘の一覧.json(SARIF)から、一覧の中身を組み立て(buildModel)、人が読んで直す指摘を選べる 1 ファイルの HTML(renderHtml)に書き出す部品。HTML の画面「直す指摘を選ぶ」は、選んだ結果から、チャットに貼る文(1 行目「<結果のフォルダ> の指摘を直して。」、2 行目「一覧の版: <先頭 12 桁>」、3 行目から「1、3 を直して。」「9 は案 2。」「7 は 80 で直して。」「4 は直さない(理由)。」のうち当たる行)を作り、読むだけの欄に出してクリップボードに写す。HTML は、ファイルを保存も書き換えもしない。HTML の章の本文は、一覧の JSON から作る内部の文字列(renderBody)を HTML にして作り、この文字列はファイルに書かない。表示の名前は、前の回と比べた状態と直さない記録との照合から list-sarif.mjs の displayOf が決める。write-recommendations.mjs と write-list-files.mjs と show-result.mjs が読み込んで使う
 // 引数: なし(部品。実行しない)
-// 読むもの: スキルのフォルダの assets/skill-output.css(HTML の <style> の先頭に入れる)と assets/skill-output-theme.js(<style> のあとの <script> に入れる)と、buildModel が <一時フォルダのパス> の 確定した入力.json、DESIGN.mdの規則の一覧.json と、一覧の JSON(指摘の一覧.json か調べ直しの結果.json)と、直さないと決めた箇所の一覧.json(あるとき)を読む
+// 読むもの: スキルのフォルダの assets/skill-output.css(HTML の <style> の先頭に入れる)と assets/skill-output-theme.js(<style> のあとの <script> に入れる)と、buildModel が <一時フォルダのパス> の 確定した入力.json、DESIGN.mdの規則の一覧.json と、一覧の JSON(指摘の一覧.json か調べ直しの結果.json)と、直さないと決めた箇所の一覧.json(あるとき)と references/直さないと決めた箇所の一覧.schema.json を読む
 // 書くもの: なし
 // 終了コード: なし(読めないときは ListError を投げる)
 import fs from 'node:fs';
@@ -9,7 +9,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { OTHER, NEW_FIXED, NEW_OTHER, SELECTABLE_LABELS, listVersion, listView } from './list-sarif.mjs';
 import { allRecords, readRecords } from './not-fix-records.mjs';
-import { SELECTION, readSelection } from './selection.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SKILL_OUTPUT_CSS = fs.readFileSync(path.join(HERE, '..', 'assets', 'skill-output.css'), 'utf8');
@@ -26,8 +25,10 @@ const SCREEN_WHERE = ['画面', 'コードと画面'];
 export const OPENED_WORDS = ['押したとき', '押したあと', '押すと', '押下', 'ホバー', 'hover', '指を乗せ', 'マウスを乗せ', 'フォーカス', 'focus', 'active', '選択中', 'メニュー', 'ドロップダウン', 'ダイアログ', 'モーダル', 'ツールチップ', 'tooltip', 'トースト', '通知', 'ポップオーバー', '開いた', '開くと', '展開', '読み込み中', 'ローディング', 'loading', 'エラーの表示', 'エラーメッセージ', '入力の誤り', 'disabled', '無効の状態'];
 
 const slash = (p) => String(p).split(path.sep).join('/');
+// 1 件 1 行の表示が崩れないように、改行と前後の空白を 1 つの空白にする
 const oneLine = (s) => String(s ?? '').replace(/\s*\r?\n\s*/g, ' ').trim();
 const joinList = (xs) => (xs.length > 0 ? xs.join('、') : 'なし');
+// 規則の番号から、DESIGN.md の節を表す頭の語を取り出すため、末尾の「-<数>」を除く
 const head = (id) => String(id).replace(/-\d+$/, '');
 
 // ---- 入力の読み込み ----
@@ -50,7 +51,7 @@ export function readRanks(tmp) {
 
 // 一時フォルダのファイルと一覧の JSON(SARIF)から、一覧の中身を組み立てる。
 export function buildModel(tmp) {
-  const input = readJson(path.join(tmp, '確定した入力.json'), 'step 2-3');
+  const input = readJson(path.join(tmp, '確定した入力.json'), 'step 2-4');
   const recheck = input.調べ直しか === '調べ直し';
   const listName = recheck ? `${RECHECK_NAME}.json` : `${FIRST_NAME}.json`;
   const dir = recheck ? input.書く先のフォルダ : input.結果のフォルダ;
@@ -75,11 +76,8 @@ export function buildModel(tmp) {
   let records = [];
   try { records = allRecords(readRecords(path.join(root, 'ui-check-results', '直さないと決めた箇所の一覧.json'))); } catch { records = []; }
   const p = run.properties;
-  // HTML が保存する記録は、今ある承認の後ろに新しい承認を足した全体にするため、今ある承認を HTML に持たせる。形に合わない記録は、持たせない
-  let approvals = [];
-  try { approvals = readSelection(path.join(dir, SELECTION)).承認; } catch { approvals = []; }
   return {
-    approvals, input, recheck, listName, dir, listFile, listVersion: listVersion(bytes), sarif, list: listView(sarif, records), design,
+    input, recheck, listName, dir, listFile, listVersion: listVersion(bytes), sarif, list: listView(sarif, records), design,
     checkedFiles: p.照合した画面のファイル, passed: p.合格, unverified: p.画面で確かめていない規則.map((r) => `${r.規則の番号}: ${r.理由}`),
     dropped: p.直し方の案を出せなかった箇所.map((d) => ({ rule_id: d.ruleId, file: d.file ?? '', line: d.line ?? 0, problem: d.problem, undefined_vars: d.undefined_vars })),
     undecided: (p.決まらなかった箇所 ?? []).map((u) => ({ rule_id: u.ruleId, file: u.file, line: u.line, reason: u.reason })),
@@ -95,6 +93,7 @@ export function markFences(lines) {
   const inFence = [];
   let open = null;
   for (const l of lines) {
+    // 3 つまでの字下げを許す、フェンスの行を見分けるため
     const m = l.match(/^ {0,3}(`{3,}|~{3,})/);
     if (open === null && m) { open = m[1]; inFence.push(true); continue; }
     if (open !== null) {
@@ -110,6 +109,7 @@ export function markFences(lines) {
 // コードの値を、バッククォートで囲んだ行の中のコードにする。値の中のバッククォートの並びより 1 つ長い並びで囲む。
 export function inline(v) {
   const s = String(v);
+  // 値の中のバッククォートの、最も長い並びを数えるため
   const runs = Math.max(0, ...(s.match(/`+/g) ?? []).map((r) => r.length));
   if (runs === 0) return `\`${s}\``;
   const d = '`'.repeat(runs + 1);
@@ -125,6 +125,7 @@ export function safeProse(text) {
     if (s[i] !== '`') {
       let j = s.indexOf('`', i);
       if (j < 0) j = s.length;
+      // タグの形の文が、HTML のタグとして消えないように、コードにするため
       out += s.slice(i, j).replace(/<[^<>\n]+>/g, (m) => inline(m));
       i = j;
       continue;
@@ -148,15 +149,18 @@ export function safeProse(text) {
   return out;
 }
 
+// コードの中のバッククォートの並びより長いフェンスで囲むため
 const fenceOf = (code) => '`'.repeat(Math.max(3, ...(code.match(/`+/g) ?? []).map((r) => r.length + 1)));
 
 // コードの値を、1 行なら行の中のコード、2 行以上なら「次のコード <番号>」と、あとに置く字下げした塊にする。
 function codeRef(value, st, extra) {
+  // 末尾の改行だけの違いで、1 行のコードを塊にしないため
   const v = String(value ?? '').replace(/\r?\n+$/, '');
   if (v === '') return 'なし';
   if (!v.includes('\n')) return inline(v);
   const n = ++st.codeNo;
   const fence = fenceOf(v);
+  // 改行の書き方の違いによらず、行ごとに字下げするため
   extra.push(`  次のコード ${n}:`, `  ${fence}`, ...v.split(/\r?\n/).map((l) => (l === '' ? '' : `  ${l}`)), `  ${fence}`);
   return `次のコード ${n}`;
 }
@@ -230,6 +234,7 @@ export function unverifiedRules(model) {
     const word = OPENED_WORDS.find((w) => body.includes(w.toLowerCase()));
     if (word) { out.push(`${r.id}: 開いたあとに出る部品(語「${word}」)。読み込み直後の画面の写真と測った値には出ない`); continue; }
     if (r.section === 'Motion') { out.push(`${r.id}: 動き。写真は動きを写さない`); continue; }
+    // 色の比を定める規則かを、規則の文の語で見分けるため
     if (nullRatio && /色の比|コントラスト|contrast/i.test(body)) out.push(`${r.id}: 色の比が決まらない(測った値の contrast に ratio が null の文字がある)`);
   }
   return out;
@@ -297,7 +302,7 @@ function decisionBlock(f, model, st) {
   return lines;
 }
 
-// HTML の章の本文になる文字列を作る(ファイルには書かない)。章の並びは、references/指摘の一覧の形.md の章と同じ
+// HTML の章の本文になる文字列を作る(ファイルには書かない)。章の並びは、assets/手順の進め方/指摘の一覧の形.md の章と同じ
 function renderBody(model) {
   const { input, recheck, list, design, dropped, checkedFiles } = model;
   const project = input.プロジェクトのフォルダ;
@@ -338,6 +343,7 @@ function renderBody(model) {
   } else {
     const shown = newOther;
     const order = [...new Set(design.rules.map((r) => r.section))];
+    // 件数の行を、DESIGN.md の節の順に並べるため(節の一覧にない語は最後)
     const sections = [...new Set(shown.map((f) => head(f.rule_id)))].sort((a, b) => (order.indexOf(a) < 0 ? 99 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 99 : order.indexOf(b)));
     chapter('件数のまとめ', [
       ...WEIGHTS.map((w) => `- ${w}: ${shown.filter((f) => f.weight === w).length} 件`),
@@ -384,6 +390,7 @@ function renderBody(model) {
 
 // ---- HTML ----
 
+// 文の中の記号が HTML のタグや属性の終わりとして読まれないようにするため
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 // 行の中の文を HTML にする。バッククォートで囲んだ部分は code にする。
 function inlineHtml(text) {
@@ -410,6 +417,7 @@ function inlineHtml(text) {
       j = k + m;
     }
     if (close < 0) { out += esc(text.slice(i, i + n)); i += n; continue; }
+    // バッククォートを含む値を囲むときに足した、前後の空白 1 つを除くため
     out += `<code class="so-code">${esc(text.slice(i + n, close).replace(/^ (.*) $/, '$1'))}</code>`;
     i = close + n;
   }
@@ -422,6 +430,7 @@ function splitBlocks(lines) {
   let cur = null;
   const intro = [];
   lines.forEach((l) => {
+    // 指摘 1 件の見出しの行から、番号と題を取り出すため
     const h = l.match(/^\*\*(\d+)\. (.*?)\*\*\s*$/);
     if (h) { cur = { number: Number(h[1]), title: h[2], lines: [] }; blocks.push(cur); } else if (cur) cur.lines.push(l);
     else intro.push(l);
@@ -441,11 +450,13 @@ function linesHtml(lines) {
       if (first) { pre = []; return; }
       const last = !fence[i + 1];
       if (last) { html += `<pre class="so-code">${esc(pre.join('\n'))}</pre>`; pre = null; return; }
+      // コードの塊に足した 2 つの空白の字下げを除くため
       pre.push(l.replace(/^ {1,2}/, ''));
       return;
     }
     if (l.trim() === '') return;
     if (l.startsWith('- ')) { html += `${open ? '</li>' : '<ul>'}<li>${inlineHtml(l.slice(2))}`; open = true; return; }
+    // 字下げした「次のコード」の行を、箇条書きの続きとして出すため
     if (/^ {2}\S/.test(l)) { html += `<div class="so-sub">${inlineHtml(l.trim())}</div>`; return; }
     if (open) { html += '</li></ul>'; open = false; }
     html += `<p>${inlineHtml(l)}</p>`;
@@ -471,9 +482,10 @@ h2{margin:0 0 var(--so-space-md)}h3{margin:var(--so-space-lg) 0 var(--so-space-x
 pre{overflow:auto;margin:var(--so-space-xs) 0;padding:var(--so-space-sm) var(--so-space-md)}
 ul{padding-left:var(--so-space-xl)}li{margin:var(--so-space-xs) 0}
 .card{margin:var(--so-space-md) 0}.card h3{margin:0 0 var(--so-space-xs)}
-label{display:inline-block;min-height:44px;line-height:44px;margin-right:var(--so-space-lg)}
+label{display:inline-flex;align-items:center;min-height:44px;line-height:var(--so-leading-body);margin-right:var(--so-space-lg)}
 input[type=text]{width:100%;max-width:560px;min-height:44px;padding:0 var(--so-space-sm);font:inherit;border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-th);color:var(--so-fg)}
 select{max-width:100%;min-height:44px;padding:0 var(--so-space-sm);font:inherit;background:var(--so-th);color:var(--so-fg);border:1px solid var(--so-line);border-radius:var(--so-radius-sm)}
+textarea{display:block;width:100%;max-width:100%;margin:var(--so-space-xs) 0 var(--so-space-md);padding:var(--so-space-sm);font:inherit;border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-th);color:var(--so-fg)}
 #msg{margin-top:var(--so-space-md);font-weight:var(--so-weight-h3)}#msg.err{color:var(--so-fix)}
 @media (max-width:720px){.wrap{display:block}nav{width:auto;border-right:0;border-bottom:1px solid var(--so-line)}main{padding:var(--so-space-lg)}}
 `;
@@ -482,7 +494,6 @@ select{max-width:100%;min-height:44px;padding:0 var(--so-space-sm);font:inherit;
 const APP = `
 (function () {
 var data = JSON.parse(document.getElementById('data').textContent);
-var approvals = data.approvals.slice();
 var panes = document.querySelectorAll('main section');
 var links = document.querySelectorAll('nav a');
 function route() {
@@ -535,12 +546,19 @@ data.findings.forEach(function (f) {
   form.appendChild(card);
 });
 function msg(text, bad) { var m = document.getElementById('msg'); m.textContent = text; m.className = bad ? 'err' : ''; }
+// 理由の丸括弧の対が崩れると、文の終わりが分からなくなるので、丸括弧をかぎ括弧に替える。読む側が全角の字を半角にそろえたときに丸括弧になる字も替える
+function plainReason(text) {
+  // 半角にそろえると丸括弧になる字だけを替え、ほかの字は変えないため
+  var out = Array.from(text).map(function (ch) { var n = ch.normalize('NFKC'); return n.indexOf('(') < 0 && n.indexOf(')') < 0 ? ch : n.split('(').join('\u300C').split(')').join('\u300D'); }).join('');
+  // 理由の中の改行で文が切れないように、空白の並びを 1 つの空白にする
+  return out.replace(/\\s+/g, ' ').trim();
+}
 function collect() {
   var fix = [], skip = [], errs = [], wrong = [];
   data.findings.forEach(function (f) {
     var picked = document.querySelector('input[name="d' + f.number + '"]:checked');
     if (picked && picked.value === 'skip') {
-      var reason = document.getElementById('r' + f.number).value.replace(/[(\\uFF08]/g, '\\u300C').replace(/[)\\uFF09]/g, '\\u300D').replace(/\\s+/g, ' ').trim();
+      var reason = plainReason(document.getElementById('r' + f.number).value);
       if (reason === '') errs.push(f.number); else skip.push({ number: f.number, reason: reason });
     } else {
       var item = { number: f.number };
@@ -548,6 +566,7 @@ function collect() {
       if (f.needs_value === '\\u5024') {
         var input = document.getElementById('v' + f.number), v = input.value.trim();
         if (v === '' && !(input.validity && input.validity.badInput)) return;
+        // 0 と小数と符号の付いた値を除くため
         if (!/^[1-9][0-9]*$/.test(v)) { wrong.push(f.number); return; }
         item.value = Number(v);
       } else if (f.needs_value) return;
@@ -556,32 +575,49 @@ function collect() {
   });
   return { fix: fix, skip: skip, errs: errs, wrong: wrong };
 }
-function download(text) {
-  var a = el('a', { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: '直す指摘の選択.json' });
-  document.body.appendChild(a); a.click(); document.body.removeChild(a);
-  msg('ダウンロードとして保存した。この HTML と同じフォルダに移してください(名前は変えない)。');
+// 選んだ結果から、チャットに貼る文を作る。当たるものがない行は出さない。直しのスキルと突き合わせのスキルの読むスクリプトが、この形のまま読む
+function pasteText(c) {
+  var plain = c.fix.filter(function (x) { return x.plan === undefined && x.value === undefined; }).map(function (x) { return x.number; });
+  var lines = [data.resultsDir + ' の指摘を直して。', '一覧の版: ' + data.listVersion.slice(0, 12)];
+  if (plain.length > 0) lines.push(plain.join('、') + ' を直して。');
+  c.fix.forEach(function (x) { if (x.plan !== undefined) lines.push(x.number + ' は案 ' + x.plan + '。'); });
+  c.fix.forEach(function (x) { if (x.value !== undefined) lines.push(x.number + ' は ' + x.value + ' で直して。'); });
+  c.skip.forEach(function (x) { lines.push(x.number + ' は直さない(' + x.reason + ')。'); });
+  return lines.join('\\n');
 }
-document.getElementById('save').addEventListener('click', function () {
+var box = document.getElementById('paste');
+// クリップボードを使えないときは、欄の文を選んだ状態にして、手で写してもらう
+function byHand() {
+  box.focus();
+  box.select();
+  msg('自動ではコピーできませんでした。下の欄の文を選んであるので、手でコピー(Mac は command + C、Windows は Ctrl + C)して、チャットに貼ってください。', true);
+}
+// 選び直したあとに前の文を貼らないように、欄を空にする
+function clearText() {
+  if (box.value === '') return;
+  box.value = '';
+  msg('選び直したので、もう一度「チャットに貼る文をコピー」を押してください。');
+}
+form.addEventListener('input', clearText);
+form.addEventListener('change', clearText);
+document.getElementById('copy').addEventListener('click', function () {
   var c = collect();
+  box.value = '';
   if (c.errs.length > 0) { msg('直さない指摘 ' + c.errs.join('、') + ' の理由が空です。理由を書いてください。', true); return; }
   if (c.wrong.length > 0) { msg('指摘 ' + c.wrong.join('、') + ' の値が 1 以上の整数でありません。', true); return; }
+  if (c.fix.length === 0 && c.skip.length === 0) { msg('直す指摘も直さない指摘もありません。値が要る指摘は、値を入れてください。', true); return; }
+  // 文の番号を、小さい順に並べるため
   c.fix.sort(function (a, b) { return a.number - b.number; });
-  var d = new Date();
-  function two(n) { return (n < 10 ? '0' : '') + n; }
-  var day = d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate());
-  // 承認の記録は追記だけなので、今ある承認と、このページで保存した承認の後ろに、新しい承認を足した全体を書く
-  var added = { '一覧': data.listName, '一覧の版': data.listVersion, '承認した日': day, fix: c.fix, skip: c.skip };
-  if (!approvals.length || JSON.stringify(approvals[approvals.length - 1]) !== JSON.stringify(added)) approvals.push(added);
-  var out = { '承認': approvals };
-  var text = JSON.stringify(out, null, 2) + '\\n';
-  window.selectionText = text;
-  if (window.showSaveFilePicker) {
-    window.showSaveFilePicker({ suggestedName: '直す指摘の選択.json', types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }] }).then(function (h) {
-      return h.createWritable().then(function (w) { return w.write(text).then(function () { return w.close(); }); });
-    }).then(function () { msg('保存した。この HTML と同じフォルダにあることを確かめてください。'); }, function (e) {
-      if (e && e.name === 'AbortError') msg('保存をやめた。'); else download(text);
-    });
-  } else download(text);
+  // 直さない番号も、小さい順に並べるため
+  c.skip.sort(function (a, b) { return a.number - b.number; });
+  var text = pasteText(c);
+  box.value = text;
+  if (!navigator.clipboard || !navigator.clipboard.writeText) { byHand(); return; }
+  try {
+    navigator.clipboard.writeText(text).then(function () {
+      if (box.value === text) msg('コピーしました。この文を、変えずにチャットに貼ってください。');
+    }, function () { if (box.value === text) byHand(); });
+  } catch (e) { byHand(); }
 });
 })();
 `;
@@ -590,7 +626,7 @@ document.getElementById('save').addEventListener('click', function () {
 export function renderHtml(model, md = renderBody(model)) {
   const { recheck, list } = model;
   const name = recheck ? RECHECK_NAME : FIRST_NAME;
-  // 章に分ける(フェンスの中の行は見出しにしない)
+  // 章に分ける(フェンスの中の行は見出しにしない)。改行の書き方の違いによらず、行に分ける
   const lines = md.split(/\r?\n/);
   const fence = markFences(lines);
   const chapters = [];
@@ -608,19 +644,22 @@ export function renderHtml(model, md = renderBody(model)) {
       panes.push(`<section id="${id}"><h2>${esc(c.name)}</h2>${linesHtml(c.lines)}</section>`);
       return;
     }
+    // メニューと一覧の題では、コードの囲みの記号を除く
     const links = blocks.map((b) => `<li><a href="#${id}-${b.number}">${esc(b.number + '. ' + b.title.replace(/`/g, ''))}</a></li>`).join('');
     panes.push(`<section id="${id}"><h2>${esc(c.name)}</h2>${linesHtml(intro)}<ul>${links}</ul></section>`);
     blocks.forEach((b) => {
+      // メニューの題では、コードの囲みの記号を除く
       menu.push({ id: `${id}-${b.number}`, title: `${b.number}. ${b.title.replace(/`/g, '')}`, sub: true });
       panes.push(`<section id="${id}-${b.number}"><h2>${esc(c.name)}</h2><h3>${inlineHtml(`${b.number}. ${b.title}`)}</h3>${linesHtml(b.lines)}</section>`);
     });
   });
-  // 画面「直す指摘を選ぶ」には、残っている指摘と新しく出た指摘だけを出す(直った、範囲の外、直さないと決めた、別の決まりの指摘、規則が消えたは、選べない)。
-  const findings = list.filter((f) => SELECTABLE_LABELS.has(f.display)).map((f) => {
+  // 画面「直す指摘を選ぶ」には、残っている指摘と新しく出た指摘だけを出す(直った、範囲の外、直さないと決めた、別の決まりの指摘、規則が消えたは、選べない)。今回の突き合わせで見つからなかった前の回の写しは、直しのスキルが直せないので出さない。
+  const findings = list.filter((f) => SELECTABLE_LABELS.has(f.display) && !f.not_found_again).map((f) => {
     return { number: f.number, weight: f.weight, place: placeKey(f), viewpoint: oneLine(f.rule_viewpoint), problem: `${f.split === true ? `【照合する人で分かれた】1 人は「当たる」(${oneLine(f.split_yes)})、もう 1 人は「当たらない」(${oneLine(f.split_no)})。` : ''}${oneLine(f.problem)}`, decision_needed: f.decision_needed === true, options: f.decision_needed === true ? optionsOf(f).map((o) => oneLine(o)) : [], recommended: f.recommended ?? 1, needs_value: f.needs_value ?? null };
   });
-  const data = JSON.stringify({ listName: model.listName, listVersion: model.listVersion, approvals: model.approvals, findings }).replace(/</g, '\\u003c');
-  const selectPane = `<section id="select"><h2>直す指摘を選ぶ</h2><p>指摘ごとに「直す」か「直さない」を選び、「選んだ結果を保存」を押してください。保存したファイル「直す指摘の選択.json」は、この HTML と同じフォルダに、名前を変えずに置きます。</p>${findings.length === 0 ? '<p>選べる指摘は 0 件です。</p>' : ''}<div id="form"></div><button class="so-btn-primary" id="save" type="button">選んだ結果を保存</button><div id="msg"></div></section>`;
+  // 値の中の「</script>」で script 要素が閉じないように、「<」を JSON の書き方に替える
+  const data = JSON.stringify({ listName: model.listName, listVersion: model.listVersion, resultsDir: slash(model.input.結果のフォルダ), findings }).replace(/</g, '\\u003c');
+  const selectPane = `<section id="select"><h2>直す指摘を選ぶ</h2><p>指摘ごとに「直す」か「直さない」を選び、「チャットに貼る文をコピー」を押してください。できた文を、変えずにチャットに貼ると、直しが始まります。</p>${findings.length === 0 ? '<p>選べる指摘は 0 件です。</p>' : ''}<div id="form"></div><button class="so-btn-primary" id="copy" type="button">チャットに貼る文をコピー</button><div id="msg" role="status"></div><div class="so-sub">チャットに貼る文(ボタンを押すと出ます)</div><textarea id="paste" rows="8" readonly aria-label="チャットに貼る文"></textarea></section>`;
   const nav = menu.map((m) => `<a href="#${m.id}"${m.sub ? ' data-sub="1"' : ''}>${esc(m.title)}</a>`).join('');
   return `<!doctype html>
 <html lang="ja">
@@ -632,7 +671,7 @@ export function renderHtml(model, md = renderBody(model)) {
 <script>${SKILL_OUTPUT_THEME_JS}</script>
 </head>
 <body>
-<div class="top"><b>${esc(name)}</b> 直す指摘は、左のメニューの「直す指摘を選ぶ」で選び、保存したファイルを、この HTML と同じフォルダに、名前を変えずに置いてください。</div>
+<div class="top"><b>${esc(name)}</b> 直す指摘は、左のメニューの「直す指摘を選ぶ」で選び、「チャットに貼る文をコピー」でできた文を、チャットに貼ってください。</div>
 <div class="wrap"><nav class="so-nav">${nav}</nav><main>${selectPane}${panes.join('')}</main></div>
 <script type="application/json" id="data">${data}</script>
 <script>${APP}</script>

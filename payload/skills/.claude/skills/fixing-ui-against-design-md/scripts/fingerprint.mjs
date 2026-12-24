@@ -13,9 +13,9 @@ const KEY = 'fileQuote/v1';
 const esc = (s) => String(s).replace(/~/g, '~0').replace(/\//g, '~1');
 
 export function fileQuote(file, quote) {
-  // 空白(全角空白を含む)の連続を 1 つの半角空白にし、前後を除く
+  // 空白の数や種類が違うだけの引用で指紋が変わらないように、空白(全角空白を含む)の連続を 1 つの半角空白にし、前後を除く
   const q = String(quote).replace(/\s+/g, ' ').trim();
-  // Windows の \ を / にそろえる
+  // OS が違っても同じファイルの指紋が同じになるように、Windows の \ を / にそろえる
   const f = String(file).replace(/\\/g, '/');
   const h = crypto.createHash('sha256').update(`${f}\n${q}`).digest('hex').slice(0, 32);
   return `fileQuote/v1:${h}`;
@@ -78,7 +78,7 @@ export function compare(prevPath, curPath, ignorePath) {
       for (const k of ['指紋', '理由', '決めた日']) {
         if (!r || typeof r[k] !== 'string' || r[k] === '') throw new InputError(1, `/記録/${i}/${k}: 直さない記録の欄がないか、空。直し方: 欄を足す`);
       }
-      // 日付は YYYY-MM-DD の形だけを受ける
+      // 記録の日付の書き方が 1 つにそろうように、YYYY-MM-DD の形だけを受ける
       if (!/^\d{4}-\d{2}-\d{2}$/.test(r.決めた日)) throw new InputError(1, `/記録/${i}/決めた日: 日付が YYYY-MM-DD の形でない。直し方: 値を直す`);
     });
     古い記録 = rec.記録.filter((r) => !cur.has(r.指紋));
@@ -102,4 +102,5 @@ function main(args) {
   return 2;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) process.exit(main(process.argv.slice(2)));
+// リンクを通ったパスで直接実行しても動くように、実体のパスで比べる
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exit(main(process.argv.slice(2)));

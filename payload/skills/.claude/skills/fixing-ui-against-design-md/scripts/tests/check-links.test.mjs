@@ -42,6 +42,7 @@ test('check-links.mjs は、番号と引用がつながるときに 0、つな�
     assert.equal(r.status, 1, '外れるとき');
     const lines = r.stderr.trim().split('\n');
     assert.equal(lines.length, 6, '全件を出す: ' + r.stderr);
+    // 1 行が、JSON の中の場所(「/」で始まる)と直し方の両方を持つ
     for (const l of lines) assert.match(l, /^\/[^:]*: .*直し方: /, '場所と直し方: ' + l);
     assert.ok(r.stderr.includes('/指摘/1/規則番号:'), '語として数えない(R- は R-1 の一部)');
     assert.ok(r.stderr.includes('/根拠/0/行:') && r.stderr.includes('/根拠/1/ファイル:') && r.stderr.includes('/根拠/2/引用:'), '引用の外れの場所');

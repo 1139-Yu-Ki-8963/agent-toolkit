@@ -30,6 +30,7 @@ const make = (place) => {
 };
 const run = (cwd, ...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', cwd });
 const out = (r) => JSON.parse(r.stdout);
+// 止まるときの 2 行が、理由、次にすることの順に続くことを見る
 const twoLines = (r) => assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/m);
 
 test('依頼の文面の相対パスは、作業フォルダからの絶対パスにする', () => {
@@ -72,6 +73,7 @@ test('ないプロジェクトのフォルダは 1 で、2 行を出す', () => 
   const c = make(null);
   const r = run(c.repo, c.results, 'none');
   assert.equal(r.status, 1);
+  // 理由が、決められないフォルダのパスを持つことを見る
   assert.match(r.stderr, /^理由: プロジェクトのフォルダ .+none を決められない。$/m);
   twoLines(r);
 });

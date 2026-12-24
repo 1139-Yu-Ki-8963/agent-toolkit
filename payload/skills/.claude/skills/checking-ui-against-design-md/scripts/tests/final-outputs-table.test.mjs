@@ -30,7 +30,7 @@ const setup = () => {
   fs.mkdirSync(path.join(skill, '.tools', 'node_modules'));
   return { root, results, skill };
 };
-const run = (s) => spawnSync(process.execPath, [script, skillMd, s.root, `結果のフォルダ=${s.results}`, '回=*', `SKILL.md があるフォルダの実体=${s.skill}`, `書く先のフォルダ=${s.results}`, `プロジェクトのフォルダ=${path.join(s.root, 'proj')}`, '場所=x', '件数=1'], { encoding: 'utf8' });
+const run = (s) => spawnSync(process.execPath, [script, skillMd, s.root, `結果のフォルダ=${s.results}`, '回=*', `ツールのフォルダのパス=${path.join(s.skill, '.tools')}`, `書く先のフォルダ=${s.results}`, `プロジェクトのフォルダ=${path.join(s.root, 'proj')}`, '場所=x', '件数=1'], { encoding: 'utf8' });
 
 test('表のとおりの結果のフォルダは、表にないファイルが 0 件で、終了コード 0', () => {
   const s = setup();

@@ -126,5 +126,6 @@ nodeTest('acorn と eslint-scope がないフォルダを環境変数で渡す�
   const url = pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'check-scope.mjs')).href;
   const r = spawnSync(process.execPath, ['--input-type=module', '-e', `const m = await import(${JSON.stringify(url)}); try { m.loadParsers(); } catch (e) { console.log(e.message); process.exit(7); }`], { encoding: 'utf8', env: { ...process.env, SKILL_DATA_CHECK_TOOLS: path.join(os.tmpdir(), 'no-such-tools') } });
   assert.equal(r.status, 7, r.stderr);
+  // 例外の文が、足りない前提ツールの名前を持つことを見る
   assert.match(r.stdout, /に acorn がない/);
 });

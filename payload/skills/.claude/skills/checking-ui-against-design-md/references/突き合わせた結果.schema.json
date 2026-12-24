@@ -1,0 +1,634 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "突き合わせた結果の形",
+  "description": "compare-findings.mjs が一時フォルダの 突き合わせた結果.json に書く、前の回と比べた SARIF の結果と、規則の表と、表示の名前ごとの番号。results と rules の 1 件の形は、指摘の一覧.schema.json と同じにする。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "results",
+    "rules",
+    "当たらなくなった直さない記録",
+    "件数"
+  ],
+  "properties": {
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ruleId",
+          "level",
+          "message",
+          "partialFingerprints",
+          "properties"
+        ],
+        "properties": {
+          "ruleId": {
+            "type": "string",
+            "pattern": "^(Colors|Typography|Layout|Elevation|Shapes|Components|Motion|Accessibility)-[0-9]{2,}$"
+          },
+          "level": {
+            "enum": [
+              "error",
+              "warning"
+            ]
+          },
+          "message": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "text"
+            ],
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "locations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "physicalLocation"
+              ],
+              "properties": {
+                "physicalLocation": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "artifactLocation",
+                    "region"
+                  ],
+                  "properties": {
+                    "artifactLocation": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "uri"
+                      ],
+                      "properties": {
+                        "uri": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "uriBaseId": {
+                          "const": "%SRCROOT%"
+                        }
+                      }
+                    },
+                    "region": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "snippet"
+                      ],
+                      "properties": {
+                        "startLine": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "endLine": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "snippet": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "text"
+                          ],
+                          "properties": {
+                            "text": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "maxItems": 1
+          },
+          "partialFingerprints": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [],
+            "properties": {
+              "fileQuote/v1": {
+                "type": "string",
+                "pattern": "^fileQuote/v1:[0-9a-f]{32}$"
+              },
+              "screenPlace/v1": {
+                "type": "string",
+                "pattern": "^screenPlace/v1:[0-9a-f]{32}$"
+              },
+              "fileLine/v1": {
+                "type": "string",
+                "pattern": "^fileLine/v1:[0-9a-f]{32}$"
+              }
+            },
+            "minProperties": 1,
+            "maxProperties": 1,
+            "description": "指紋。名前は作り方で分ける。fileQuote/v1 は、ファイルと引用から作る。screenPlace/v1 は、URL と写真の中の場所(なければセレクタ)から作る。fileLine/v1 は、ファイルと行の番号から作る。1 件が持つ名前は 1 つだけ。前の版の一覧は、どの作り方でも名前が fileQuote/v1 なので、前の回と比べるときは、名前のあとの 32 桁だけを比べる。"
+          },
+          "properties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "number",
+              "重さ",
+              "single",
+              "occurrence",
+              "kind",
+              "fix_after",
+              "fix_reason",
+              "decision_needed",
+              "checked_by",
+              "前の回との比較",
+              "直さない記録との照合"
+            ],
+            "properties": {
+              "number": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "重さ": {
+                "enum": [
+                  "直す",
+                  "できれば直す"
+                ]
+              },
+              "single": {
+                "type": "boolean"
+              },
+              "occurrence": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "kind": {
+                "enum": [
+                  "replace",
+                  "insert"
+                ]
+              },
+              "fix_before": {
+                "type": "string",
+                "minLength": 1
+              },
+              "insert_after": {
+                "type": "string",
+                "minLength": 1
+              },
+              "fix_after": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "const": ""
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "const": ""
+                        }
+                      ]
+                    },
+                    "minItems": 2
+                  }
+                ]
+              },
+              "after_look": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "minItems": 2
+                  }
+                ]
+              },
+              "other_changes": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "file",
+                      "before",
+                      "occurrence",
+                      "after"
+                    ],
+                    "properties": {
+                      "file": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "before": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "occurrence": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "after": {
+                        "oneOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          {
+                            "const": ""
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              "照合する人で分かれた": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "当たる",
+                  "当たらない"
+                ],
+                "properties": {
+                  "当たる": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "当たらない": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "fix_reason": {
+                "type": "string",
+                "minLength": 1
+              },
+              "decision_needed": {
+                "type": "boolean"
+              },
+              "値が要る": {
+                "enum": [
+                  "値",
+                  "手"
+                ]
+              },
+              "上限の根拠": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "file",
+                    "line",
+                    "quote"
+                  ],
+                  "properties": {
+                    "file": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "line": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "quote": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              },
+              "勧める案": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "勧める理由": {
+                "type": "string",
+                "minLength": 1
+              },
+              "checked_by": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "code",
+                    "measure",
+                    "photo"
+                  ]
+                },
+                "minItems": 1,
+                "uniqueItems": true
+              },
+              "same_place_numbers": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "minItems": 1,
+                "uniqueItems": true
+              },
+              "related_rules": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^(Colors|Typography|Layout|Elevation|Shapes|Components|Motion|Accessibility)-[0-9]{2,}$"
+                },
+                "minItems": 1,
+                "uniqueItems": true
+              },
+              "画面": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "url",
+                  "width",
+                  "photo",
+                  "file_guessed"
+                ],
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "width": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "minItems": 1
+                  },
+                  "photo": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "minItems": 1
+                  },
+                  "selector": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "photo_area": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "file_guessed": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "前の回との比較": {
+                "enum": [
+                  "新しく出た",
+                  "変わらない",
+                  "変わった",
+                  "なくなった"
+                ]
+              },
+              "前の回の番号": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "直さない記録との照合": {
+                "enum": [
+                  "なし",
+                  "直さないと決めた",
+                  "別の決まりの指摘"
+                ]
+              },
+              "直しで書き換えた行": {
+                "type": "boolean"
+              },
+              "範囲の外": {
+                "type": "boolean"
+              },
+              "規則が消えた": {
+                "type": "boolean"
+              },
+              "直した記録にある": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "fullDescription",
+          "properties"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^(Colors|Typography|Layout|Elevation|Shapes|Components|Motion|Accessibility)-[0-9]{2,}$"
+          },
+          "fullDescription": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "text"
+            ],
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "properties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "rule_line",
+              "重さ"
+            ],
+            "properties": {
+              "rule_line": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "重さ": {
+                "enum": [
+                  "直す",
+                  "できれば直す"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "当たらなくなった直さない記録": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "指摘の番号",
+          "引用",
+          "規則",
+          "理由",
+          "指紋",
+          "決めた日"
+        ],
+        "properties": {
+          "指摘の番号": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "引用": {
+            "type": "string",
+            "minLength": 1
+          },
+          "規則": {
+            "type": "string",
+            "pattern": "^(Colors|Typography|Layout|Elevation|Shapes|Components|Motion|Accessibility)-[0-9]{2,}$"
+          },
+          "理由": {
+            "type": "string",
+            "minLength": 1
+          },
+          "指紋": {
+            "type": "string",
+            "pattern": "^(fileQuote|screenPlace|fileLine)/v1:[0-9a-f]{32}$"
+          },
+          "決めた日": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "ファイル": {
+            "type": "string",
+            "minLength": 1
+          },
+          "行": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "description": "記録の 1 件。ファイルと行が決まらない記録は、ファイルと行の欄を持たない"
+      }
+    },
+    "件数": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fixed",
+        "out_of_range",
+        "not_fix",
+        "not_fix_other_rule",
+        "rule_removed",
+        "new",
+        "new_on_fixed_lines",
+        "new_on_other_lines",
+        "remaining",
+        "remaining_count"
+      ],
+      "properties": {
+        "fixed": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "out_of_range": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "not_fix": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "not_fix_other_rule": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "rule_removed": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "new": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "new_on_fixed_lines": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "new_on_other_lines": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "remaining": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "remaining_count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

@@ -10,13 +10,17 @@ const path = require("path");
 const PLACEHOLDER = "{値}";
 // 値の形。{値}、引用符の中、引用符のない並びの順に読む。JSX の {80} の波括弧は値に含めない
 const VALUE = String.raw`(?:"([^"]*)"|'([^']*)'|(\{値\})|([^\s>;,{}"')]*))`;
+// 値の始まりになる文字が続くときだけ合わせ、値のない指定を拾わないため
 const AHEAD = String.raw`(?=\{値\}|["'\w\[^.\-/$])`;
 // 値の前の並び。{ value: 80 } は value の値、[80, "文"] は先頭の値を読む。ほかの名前の「名前:」は値にしない
 const BEFORE = String.raw`(?:(?:\{\s*)?\{[^{}]*?(?<![\w$])["']?value["']?\s*:\s*|\{\s*(?!["']?[\w$]+["']?\s*:)|)`;
+// maxlength と minlength は属性とオブジェクトの両方の書き方を読む。max、min、pattern は、同じ名前の変数を拾わないように「=」だけを読む
 const PLAIN = new RegExp(String.raw`(?<![\w.-])(?:(maxlength|minlength)(?:\s*:\s*\[\s*|\s*[=:]\s*${BEFORE})|(max|min|pattern)=${BEFORE})${AHEAD}${VALUE}`, "gid");
 // [maxlength]="…"、[attr.maxlength]="…"、setAttribute("maxlength", …) の形
 const BOUND = new RegExp(String.raw`\[(?:attr\.)?(maxlength|minlength)\]\s*=\s*\{?\s*${AHEAD}${VALUE}`, "gid");
+// スクリプトの setAttribute で付ける上限も読むため
 const SET = new RegExp(String.raw`setAttribute\(\s*["'](maxlength|minlength)["']\s*,\s*${AHEAD}${VALUE}`, "gid");
+// 進み具合の表示や書式を変える部品の max と min は、入力の上限でないので、タグの名前で除くため
 const NOT_INPUT = /format|convert|^(progress|meter)$/i;
 
 // 上限の指定を {name, value, at(値の位置)} の並びで返す
@@ -34,12 +38,14 @@ function limitsIn(text) {
   };
   for (const m of src.matchAll(PLAIN)) {
     if (m[2]) {
+      // 指定の直前にあるタグの名前を、入力の上限かの見分けに使うため
       const tag = [...src.slice(0, m.index).matchAll(/<([A-Za-z][\w.:-]*)/g)].at(-1)?.[1];
       if (tag && NOT_INPUT.test(tag)) continue;
     }
     take(m, (m[1] ?? m[2]).toLowerCase(), 3);
   }
   for (const re of [BOUND, SET]) for (const m of src.matchAll(re)) take(m, m[1].toLowerCase(), 2);
+  // 3 つの書き方を別々に読むので、文の中の位置の順にそろえるため
   return out.sort((a, b) => a.at - b.at);
 }
 
@@ -56,14 +62,16 @@ function addedLimits(before, after) {
 
 const SKIP_DIRS = new Set(["ui-check-results", "design-inventory-results", "e2e", "test", "tests", "__tests__", "node_modules", ".git"]);
 const SCREEN_EXTS = new Set("html htm xhtml jsp vue jsx tsx svelte cshtml erb astro ejs hbs handlebars mustache twig njk liquid pug haml css scss sass less styl".split(" "));
+// 値を決める定義でなく画面の入力欄を写した引用を、根拠にしないため、入力欄の書き方を見分ける
 const INPUT_WRITING = [
-  /<\/?\s*(?:input|textarea|select|imart)(?![\w-])/i,
-  /<\/?\s*[\w.:-]*(?:input|textfield)(?![\w.:-])/i,
-  /(?<![\w-])(?:maxlength|minlength)\]?\s*=\s*["'{]/i,
-  /(?<![\w.-])(?:max|min|pattern)=["'{]/i,
-  /setAttribute\(\s*["'](?:maxlength|minlength|max|min|pattern)["']/i,
-  /(?<![\w-])(?:inputProps|slotProps)(?![\w-])/,
+  /<\/?\s*(?:input|textarea|select|imart)(?![\w-])/i, // 入力のタグ
+  /<\/?\s*[\w.:-]*(?:input|textfield)(?![\w.:-])/i, // 名前が input か textfield で終わる部品のタグ
+  /(?<![\w-])(?:maxlength|minlength)\]?\s*=\s*["'{]/i, // 文字数の上限の属性
+  /(?<![\w.-])(?:max|min|pattern)=["'{]/i, // 値の範囲と形の属性
+  /setAttribute\(\s*["'](?:maxlength|minlength|max|min|pattern)["']/i, // スクリプトで付ける上限
+  /(?<![\w-])(?:inputProps|slotProps)(?![\w-])/, // 部品の中の入力欄に渡す属性
 ];
+// 値の中の記号を、正規表現の記号でなく文字として探すため
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
 
@@ -77,6 +85,7 @@ function evidenceProblem(evidence, value, project) {
   if (parts.slice(0, -1).some((d) => SKIP_DIRS.has(d))) return "結果か試験か外部の部品のフォルダのファイル";
   if (SCREEN_EXTS.has(path.extname(rel).slice(1).toLowerCase())) return "画面と見た目のファイル";
   let lines;
+  // Windows の改行のファイルも、同じ行の番号で読むため
   try { lines = fs.readFileSync(path.resolve(project, evidence.file), "utf8").split(/\r?\n/); } catch { return "ファイルを読めない"; }
   const quote = evidence.quote.trim();
   if (quote === "") return "引用が空";
@@ -84,10 +93,12 @@ function evidenceProblem(evidence, value, project) {
   if (INPUT_WRITING.some((re) => re.test(quote))) return "引用が画面の入力欄の書き方";
   const v = String(value ?? "");
   if (v === "" || v === PLACEHOLDER) return "値がない";
+  // 数の値は、80 が 180 や 80.5 の一部に当たらないように、前後に数字と小数点がないことも見るため
   const has = /^\d+(?:\.\d+)?$/.test(v) ? new RegExp(`(?<![\\d.])${escapeRe(v)}(?![\\d.])`).test(quote) : quote.includes(v);
   return has ? null : "引用に値がない";
 }
 
+// 空白と改行の違いだけの案を、同じ案として比べるため
 const squash = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
 const countOf = (s) => String(s ?? "").split(PLACEHOLDER).length - 1;
 // 案の中の「直す前の文、直した後の文」の組(案の 1 件目と others)
@@ -99,6 +110,7 @@ const key = (option) => JSON.stringify([squash(option.after), (option.others ?? 
 function blank(before, after, choose) {
   let out = String(after ?? "");
   const values = [];
+  // 前の置き換えで後ろの位置がずれないように、位置の大きい順に並べるため
   for (const x of addedLimits(before, out).sort((a, b) => b.at - a.at)) {
     if (x.value === PLACEHOLDER || !choose(x)) continue;
     out = out.slice(0, x.at) + PLACEHOLDER + out.slice(x.at + x.value.length);
@@ -121,6 +133,7 @@ function blankOption(before, option, choose) {
 // 直す前の文にない日本語の名前の波括弧が残るか、上限でない位置に {値} が増える案
 function unreadable(before, option) {
   return pairsOf(before, option).some((p) => {
+    // {画面名} のような、日本語を持つ置き字だけを拾い、${…} の式を除くため
     const names = String(p.after ?? "").match(/(?<!\$)\{[\p{L}\p{N}_]*[ぁ-んァ-ヶ一-龠々][\p{L}\p{N}_ー々]*\}/gu) ?? [];
     if (names.some((n) => n !== PLACEHOLDER && !String(p.before ?? "").includes(n))) return true;
     return countOf(p.after) - countOf(p.before) > addedLimits(p.before, p.after).filter((x) => x.value === PLACEHOLDER).length;
@@ -171,6 +184,7 @@ function gate(before, options, project, isLimitRule) {
   let needs = null;
   if (items.some((o) => unreadable(before, o))) needs = "手";
   else if (items.some((o) => holes(o).length > 0)) {
+    // 人が数を 1 つ決めれば埋まる案(文字数の上限が 1 つ)だけを「値」とし、ほかを「手」とするため
     needs = items.every((o) => holes(o).length === 1 && /^(max|min)length$/.test(holes(o)[0].name)) ? "値" : "手";
   }
 

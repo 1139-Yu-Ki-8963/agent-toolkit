@@ -7,6 +7,8 @@
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
+const { AJV_SKIP } = require("./ajv-skip.mjs");
+if (AJV_SKIP) { console.log(`飛ばした: ${AJV_SKIP}`); process.exit(0); }
 const S = path.join(__dirname, "..", "search-violation-examples.js");
 const { patternsOf } = require(S);
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "test-search-violation-examples-"));
@@ -135,6 +137,7 @@ t("引数が足りないと終了コード 2", run(["--design", design, page]).s
 t("ない画面のファイルは終了コード 2", run(["--design", design, "--out", out, path.join(D, "none.tsx")]).status === 2);
 {
   const bad = run(["--知らない引数のテスト"]);
+  // 標準エラーが、「理由: 」の行と「ユーザーが次にすること: 」の行の 2 行を持つかを見る。
   t("呼び出しの誤りは終了コード 2 で、標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行を出す", bad.status === 2 && /^理由: .+\nユーザーが次にすること: .+/m.test(bad.stderr));
 }
 process.exit(failed);

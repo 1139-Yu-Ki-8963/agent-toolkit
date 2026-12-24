@@ -9,7 +9,7 @@ const assert = require("node:assert/strict");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { findTarget, listVersion, readSarif, toFindings, pickApproval, today } = require("../sarif-findings.js");
+const { findTarget, listVersion, readSarif, toFindings, pickApproval, chooseApproval, fingerprintIn, fingerprintHash, identitiesOf, identityProblems, today } = require("../sarif-findings.js");
 const { toSarif, legacyItem } = require("./sarif-fixture.js");
 
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), "sarif-findings-"));
@@ -30,6 +30,7 @@ test("listVersion は、バイトの sha256 の 16 進 64 桁を出す", () => {
 });
 
 test("today は、YYYY-MM-DD の形で出す", () => {
+  // 日付が、YYYY-MM-DD の形であることを見る
   assert.match(today(), /^\d{4}-\d{2}-\d{2}$/);
 });
 
@@ -54,6 +55,7 @@ test("toFindings は、場所のある結果から、旧欄(file、line、line_e
   assert.equal(f.rule_line, 34);
   assert.equal(f.fix_before, "a");
   assert.equal(f.kind, "replace");
+  // 指紋が、決めた前置きと 16 進 32 桁であることを見る
   assert.match(f.fingerprint, /^fileQuote\/v1:[0-9a-f]{32}$/);
   assert.equal(f.status, "");
   assert.equal(f.decision_needed, false);
@@ -87,6 +89,36 @@ test("toFindings は、直したあとの見た目と変更の組の 2 件目か
   assert.deepEqual(a.other_changes, [[ch]]);
   assert.equal(a.split, true);
   assert.deepEqual([b.after_look, b.other_changes, b.split], ["", [], false]);
+});
+
+test("toFindings の指紋は、作り方ごとの 3 つの名前のどれでも読む", () => {
+  for (const name of ["fileQuote/v1", "screenPlace/v1", "fileLine/v1"]) {
+    const sarif = toSarif([legacyItem(1, "直す")]);
+    const print = `${name}:${"a".repeat(32)}`;
+    sarif.runs[0].results[0].partialFingerprints = { [name]: print };
+    assert.equal(toFindings(sarif)[0].fingerprint, print);
+    assert.equal(fingerprintIn(sarif.runs[0].results[0]), print);
+    assert.equal(fingerprintHash(print), "a".repeat(32));
+  }
+});
+
+test("identityProblems は、同じ指紋と規則の指摘が 2 件あるとき、番号がその中にある件だけを合うとする", () => {
+  const ids = identitiesOf(toSarif([legacyItem(1, "直す"), legacyItem(2, "直す"), legacyItem(3, "直す", { rule_id: "Layout-01" })]));
+  assert.deepEqual(identityProblems(ids, ids, "/fix"), []);
+  assert.deepEqual(identityProblems([{ ...ids[0], number: 3 }], ids, "/fix"), ["/fix/0: 番号 3 の指紋と規則が、一覧の指摘 3 と合わない(同じ指紋と規則の指摘: 1、2)。直し方: 番号を選び直す"]);
+});
+
+test("chooseApproval は、選んだものと指紋と規則を持ち、一覧の版が合う最後の承認を返し、ないときは使わない理由を返す", () => {
+  const v = "a".repeat(64);
+  const ap = (n, over = {}) => ({ 一覧: "指摘の一覧.json", 一覧の版: v, 選んだもの: "x", fix: [{ number: n, fingerprint: "f", ruleId: "r" }], skip: [], ...over });
+  const old = ap(9, { fix: [{ number: 9 }] });
+  const html = ap(8, { 選んだもの: undefined });
+  const go = (...list) => chooseApproval({ 承認: list }, v, "指摘の一覧.json");
+  assert.equal(go(ap(1), ap(2), old, html).approval.fix[0].number, 2);
+  assert.ok(go(old).why.includes("指紋と規則の番号を持たない"));
+  assert.ok(go(html).why.includes("欄「選んだもの」がない"));
+  assert.ok(go(ap(1, { 一覧の版: "b".repeat(64) })).why.includes("一覧の名前か一覧の版"));
+  assert.equal(chooseApproval(null, v, "指摘の一覧.json").approval, null);
 });
 
 test("pickApproval は、一覧の版と一覧の名前が合う最後の承認を返し、合う承認がなければ null を返す", () => {

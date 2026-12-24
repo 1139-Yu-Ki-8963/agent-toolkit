@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: check-fix-review.mjs の reviewKey と editKey の決まりと、査読の返り値の確かめ(形、つながり、見たファイル、引用、別の決まりに反する問題の決まり)、裏取りへ進むこと、「起きない」だけを外すこと、3 回目の直し方、合格の記録と、査読の間に中身が変わったときに合格にしないことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の check-fix-review.mjs、make-fix-review.mjs(材料を作る)、apply-fixes.js と、references/ の形のファイルとつながりの一覧と 直しの査読.md、sarif-fixture.js
+// 読むもの: 1 つ上の check-fix-review.mjs、make-fix-review.mjs(材料を作る)、apply-fixes.js、sarif-findings.js と、references/ の形のファイルとつながりの一覧と 直しの査読.md、sarif-fixture.jsと、.tools/node_modules の Ajv 一式(ajv-skip.mjs が、あるかを見る)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
@@ -15,11 +15,14 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { reviewKey, editKey } from '../check-fix-review.mjs';
 
-const { toSarif, legacyItem } = createRequire(import.meta.url)('./sarif-fixture.js');
+const require = createRequire(import.meta.url);
+const { toSarif, legacyItem } = require('./sarif-fixture.js');
+const { toFindings } = require('../sarif-findings.js');
 const skill = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const base = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-fix-review-')));
 after(() => fs.rmSync(base, { recursive: true, force: true }));
 const node = (name, args, env = {}, dir = skill) => spawnSync(process.execPath, [path.join(dir, 'scripts', name), ...args], { encoding: 'utf8', env: { ...process.env, ...env } });
+// 止まるときの 2 行が、理由、次にすることの順に続くことを見る
 const twoLines = (r) => assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/m);
 const save = (file, v) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, typeof v === 'string' ? v : JSON.stringify(v)); };
 const json = (...p) => JSON.parse(fs.readFileSync(path.join(...p), 'utf8'));
@@ -36,11 +39,12 @@ function setup({ eol = '\n', name = 'case' } = {}) {
     [html, [{ numbers: [3], quote: '<input name="qty">', occurrence: 1, before: '<input name="qty">', after: '<div class="field">\n    <input name="qty" placeholder="入力してください">\n  </div>' }]],
     [css, [{ numbers: [8], quote: 'color: red;', occurrence: 1, before: 'color: red;', after: 'color: black;' }]],
   ];
-  const files = list.map(([p, edits], i) => { const e = path.join(tmp, `直しの組-${i + 1}.json`); save(e, edits); return { path: p, file: path.basename(p), guessed: false, status: '書く', edits: e, fixes: [] }; });
+  const files = list.map(([p, edits], i) => { const e = path.join(tmp, `直しの組-${i + 1}.json`); save(e, edits); return { path: p, file: path.basename(p), guessed: false, status: '書く', edits: e, fixes: [{ number: edits[0].numbers[0], line: 1, change: '変えた' }] }; });
   save(path.join(tmp, '直しの案.json'), { folder, project, files, unresolved: [], looks: {}, skip: [], no_recommended: [], skip_rows: [] });
   save(path.join(tmp, '選んだ指摘.json'), { fix: [3, 8], skip: [], plans: {} });
   const items = [[3, 0], [8, 1]].map(([n, i]) => legacyItem(n, '直す', { rule_id: 'Components-01', problem: '合成の問題', file: files[i].file, fix_before: list[i][1][0].before, fix_after: list[i][1][0].after }));
-  save(path.join(tmp, '選んだ指摘の中身.json'), items);
+  // 選んだ指摘の中身は、select-findings.js と同じ部品で、一覧から作る
+  save(path.join(tmp, '選んだ指摘の中身.json'), toFindings(toSarif(items, { project })));
   save(path.join(folder, '指摘の一覧.json'), toSarif(items, { project }));
   const c = { root, tmp, html, css, files, round: 0 };
   c.make = () => { const r = node('make-fix-review.mjs', [tmp]); assert.equal(r.status, 0, r.stderr); c.round++; };
@@ -60,6 +64,7 @@ test('2 人とも問題 0 件なら合格にし、回と直しの値を記録す
   c.review();
   const r = c.run();
   assert.equal(r.status, 0, r.stderr);
+  // 標準出力が、合格の行から始まることを見る
   assert.match(r.stdout, /^合格: /);
   assert.deepEqual(json(c.tmp, '査読', '合格.json'), { 回: 1, 直し: reviewKey(json(c.tmp, '直しの案.json')) });
 });
@@ -78,12 +83,13 @@ test('査読の間に画面のファイルか直しの組が変わるか、読�
 
 test('返り値がない、JSON でない、形に合わない、見ていないファイルがある、2 回あるときは、ファイル名と直し方の行を出して終了コード 1', { skip: AJV_SKIP }, () => {
   const cases = [
+    // 外れの行が、直す返り値のファイルの名前から始まり、直し方を持つことを見る(次の 5 行も同じ)
     [(c) => fs.rmSync(c.at('査読-2.json')), /^査読-2\.json: .*がないか、読めない。直し方: /m],
-    [(c) => save(c.at('査読-2.json'), '書いた'), /^査読-2\.json: JSON として読めない.*直し方: /m],
-    [(c) => save(c.at('査読-1.json'), { ...body([]), 感想: 'x' }), /^査読-1\.json: \/感想: 形にない欄がある。直し方: /m],
-    [(c) => save(c.at('査読-1.json'), { files: [{ file: 'page.html', checked: '見た' }], problems: [] }), /^査読-1\.json: \/files: 材料の files の app\.css を 0 回持つ。直し方: /m],
-    [(c) => save(c.at('査読-1.json'), { files: [...body([]).files, body([]).files[0]], problems: [] }), /^査読-1\.json: \/files: 材料の files の page\.html を 2 回持つ。直し方: /m],
-    [(c) => save(c.at('査読-1.json'), { files: [...body([]).files, { file: 'ほか.html', checked: '見た' }], problems: [] }), /^査読-1\.json: \/files\/2\/file: 値 ほか\.html が 材料\.json /m],
+    [(c) => save(c.at('査読-2.json'), '書いた'), /^査読-2\.json: JSON として読めない.*直し方: /m], // 書き方の誤りの行
+    [(c) => save(c.at('査読-1.json'), { ...body([]), 感想: 'x' }), /^査読-1\.json: \/感想: 形にない欄がある。直し方: /m], // 形にない欄の場所の行
+    [(c) => save(c.at('査読-1.json'), { files: [{ file: 'page.html', checked: '見た' }], problems: [] }), /^査読-1\.json: \/files: 材料の files の app\.css を 0 回持つ。直し方: /m], // 見ていないファイルの名前と回数の行
+    [(c) => save(c.at('査読-1.json'), { files: [...body([]).files, body([]).files[0]], problems: [] }), /^査読-1\.json: \/files: 材料の files の page\.html を 2 回持つ。直し方: /m], // 2 回あるファイルの名前と回数の行
+    [(c) => save(c.at('査読-1.json'), { files: [...body([]).files, { file: 'ほか.html', checked: '見た' }], problems: [] }), /^査読-1\.json: \/files\/2\/file: 値 ほか\.html が 材料\.json /m], // 材料にないファイルの場所の行
   ];
   for (const [fn, line] of cases) {
     const c = setup();
@@ -101,7 +107,9 @@ test('2 人の返り値が両方外れるときは、両方の行を出し、書
   const c = setup();
   const r = c.run();
   assert.equal(r.status, 1);
+  // 2 人の返り値の外れが、どちらも出ることを見る(次の行も同じ)
   assert.match(r.stderr, /^査読-1\.json: /m);
+  // 2 人目の返り値の行を見る
   assert.match(r.stderr, /^査読-2\.json: /m);
   c.review();
   assert.equal(c.run().status, 0);
@@ -114,10 +122,11 @@ test('引用が直したあとの中身にないと 1。字下げと空の行の
       c.review([problem({ quote })]);
       const r = c.run();
       assert.equal(r.status, 1, quote);
+      // 外れの行が、問題の引用の場所と、ない中身のファイルを持つことを見る
       assert.match(r.stderr, /^査読-1\.json: \/problems\/0\/quote: 引用が、page\.html の直したあとの中身\(after\)にない。直し方: /m);
     }
     c.review([problem({ quote: `<h1>注文</h1>${eol === '\n' ? '\r\n' : '\n'}      <div class="field">\n` })]);
-    assert.equal(c.run().status, 4);
+    assert.equal(c.run().status, 7);
   }
 });
 
@@ -126,7 +135,9 @@ test('材料にない番号とファイルは 1 で、外れの行が返り値�
   c.review([problem(), problem({ numbers: [3, 99] })], [problem({ file: 'ない.html' })]);
   const r = c.run();
   assert.equal(r.status, 1);
+  // 番号の場所が、写しの場所でなく、返り値の場所に戻ることを見る
   assert.match(r.stderr, /^査読-1\.json: \/problems\/1\/numbers\/1: 値 99 が /m);
+  // 材料にないファイルの場所を見る
   assert.match(r.stderr, /^査読-2\.json: \/problems\/0\/file: 値 ない\.html が /m);
 });
 
@@ -134,11 +145,12 @@ test('「別の決まりに反する」は、DESIGN.md にある規則と「+」
   for (const eol of ['\n', '\r\n']) {
     const c = setup({ eol });
     const bad = [
+      // 規則の外れの行が、問題の rule か quote の場所と、外れの内容を持つことを見る(次の 4 行も同じ)
       [problem({ ...RULE, rule: 'Components-09' }), /\/problems\/0\/rule: 値 Components-09 が DESIGN\.md に語としてない/],
-      [problem({ ...RULE, rule: undefined }), /\/problems\/0\/rule: kind が「別の決まりに反する」なのに rule がない/],
-      [problem({ ...RULE, quote: '<h1>注文</h1>' }), /\/problems\/0\/quote: 引用が、差分\(diff\)の「\+」の行を 1 行も持たない/],
-      [problem({ ...RULE, quote: 'placeholder="入力してください"' }), /\/problems\/0\/quote: 引用が、差分\(diff\)の「\+」の行を 1 行も持たない/],
-      [problem({ rule: 'Components-02' }), /\/problems\/0\/rule: kind が「重なる」なのに rule がある/],
+      [problem({ ...RULE, rule: undefined }), /\/problems\/0\/rule: kind が「別の決まりに反する」なのに rule がない/], // 足りない rule の行
+      [problem({ ...RULE, quote: '<h1>注文</h1>' }), /\/problems\/0\/quote: 引用が、差分\(diff\)の「\+」の行を 1 行も持たない/], // 変えていない行の引用の行
+      [problem({ ...RULE, quote: 'placeholder="入力してください"' }), /\/problems\/0\/quote: 引用が、差分\(diff\)の「\+」の行を 1 行も持たない/], // 行の途中だけの引用の行
+      [problem({ rule: 'Components-02' }), /\/problems\/0\/rule: kind が「重なる」なのに rule がある/], // 要らない rule の行
     ];
     for (const [p, line] of bad) {
       c.review([p]);
@@ -147,7 +159,7 @@ test('「別の決まりに反する」は、DESIGN.md にある規則と「+」
       assert.match(r.stderr, line);
     }
     c.review([problem(RULE)]);
-    assert.equal(c.run().status, 4);
+    assert.equal(c.run().status, 7);
   }
 });
 
@@ -155,11 +167,12 @@ test('1 人でも問題を挙げたら、通しの id の 問題.json と裏取�
   const c = setup({ name: "p$&{材料のパス}" });
   c.review([], [problem(), problem(RULE)]);
   const r = c.run();
-  assert.equal(r.status, 4, r.stderr);
+  assert.equal(r.status, 7, r.stderr);
   assert.equal(r.stdout, `裏取りの指示文のファイル: ${c.at('裏取りの指示文.md')}\n`);
   assert.deepEqual(json(c.at('問題.json')).problems, [{ id: 1, ...problem() }, { id: 2, ...problem(RULE) }]);
   const t = fs.readFileSync(c.at('裏取りの指示文.md'), 'utf8');
   for (const s of [`作業用のフォルダ ${c.at('作業-裏取り')} の中`, `- 直しの材料: ${c.at('材料.json')}(`, `- 挙げられた問題: ${c.at('問題.json')}\n`, `返り値のファイル: ${c.at('裏取り.json')}\n`, '\n\n## 返す書式\n\n```\n{\n  "answers": ']) assert.ok(t.includes(s), s);
+  // 埋まっていない空欄 { } が残らないことを見る。埋めたパスの中の { } は、先に除く
   assert.doesNotMatch(t.split('\n\n## 返す書式\n\n')[0].replaceAll(c.root, ''), /\{[^{}\n]*\}/);
   assert.ok(fs.statSync(c.at('作業-裏取り')).isDirectory());
   assert.equal(c.passed(), false);
@@ -170,10 +183,10 @@ const answers = (...list) => ({ answers: list.map((answer, i) => ({ id: i + 1, a
 test('「起きない」の問題だけを外し、「起きる」と「決まらない」を「書き直す: 」の行に出して 3', { skip: AJV_SKIP }, () => {
   const c = setup();
   c.review([problem({ result: '囲みが\n2 重になる' }), problem({ kind: '表示が崩れる', result: '寄る' })], [problem({ ...RULE, numbers: [3, 8], result: 'ヒントの形が違う' })]);
-  assert.equal(c.run().status, 4);
+  assert.equal(c.run().status, 7);
   save(c.at('裏取り.json'), answers('起きる', '起きない', '決まらない'));
   const r = c.run();
-  assert.equal(r.status, 3);
+  assert.equal(r.status, 6);
   assert.deepEqual(r.stderr.split('\n').filter((l) => l.startsWith('書き直す: ')), [
     '書き直す: page.html(番号 3)は、重なる: 囲みが 2 重になる(直し方: 囲みを 1 つにする)',
     '書き直す: page.html(番号 3、8)は、別の決まりに反する: ヒントの形が違う(直し方: 囲みを 1 つにする)',
@@ -185,7 +198,7 @@ test('「起きない」の問題だけを外し、「起きる」と「決ま�
 test('すべて「起きない」なら合格にする。裏取りの間に中身が変わると合格にしない', { skip: AJV_SKIP }, () => {
   const c = setup();
   c.review([problem()]);
-  assert.equal(c.run().status, 4);
+  assert.equal(c.run().status, 7);
   save(c.at('裏取り.json'), answers('起きない'));
   const before = fs.readFileSync(c.css, 'utf8');
   fs.appendFileSync(c.css, '\n');
@@ -199,14 +212,15 @@ test('すべて「起きない」なら合格にする。裏取りの間に中�
 test('裏取りの返り値がない、形に合わない、答えが足りない、重なる、ない id を持つときは 5', { skip: AJV_SKIP }, () => {
   const c = setup();
   c.review([problem()], [problem()]);
-  assert.equal(c.run().status, 4);
+  assert.equal(c.run().status, 7);
   const one = answers('起きない', '起きない').answers;
   const cases = [
+    // 外れの行が、裏取り.json から始まり、答えの場所か id を持つことを見る(次の 4 行も同じ)
     [null, /^裏取り\.json: .*がないか、読めない/m],
-    [{ answers: [{ ...one[0], answer: 'たぶん' }] }, /^裏取り\.json: \/answers\/0\/answer: 値が /m],
-    [{ answers: [one[0]] }, /^裏取り\.json: .*id 2 の答えを 0 件持つ/m],
-    [{ answers: [one[0], one[1], one[1]] }, /^裏取り\.json: .*id 2 の答えを 2 件持つ/m],
-    [{ answers: [...one, { ...one[0], id: 7 }] }, /^裏取り\.json: \/answers\/2\/id: 値 7 が /m],
+    [{ answers: [{ ...one[0], answer: 'たぶん' }] }, /^裏取り\.json: \/answers\/0\/answer: 値が /m], // 決まった値の外の答えの場所の行
+    [{ answers: [one[0]] }, /^裏取り\.json: .*id 2 の答えを 0 件持つ/m], // 足りない答えの id と件数の行
+    [{ answers: [one[0], one[1], one[1]] }, /^裏取り\.json: .*id 2 の答えを 2 件持つ/m], // 重なる答えの id と件数の行
+    [{ answers: [...one, { ...one[0], id: 7 }] }, /^裏取り\.json: \/answers\/2\/id: 値 7 が /m], // 聞いていない id の場所の行
   ];
   for (const [v, line] of cases) {
     if (v) save(c.at('裏取り.json'), v);
@@ -223,10 +237,10 @@ test('3 回目は、直し方が、直しの組から除いて unresolved に入
   for (let round = 1; round <= 3; round++) {
     if (round > 1) c.make();
     c.review([problem({ numbers: [3, 8] })]);
-    assert.equal(c.run().status, 4);
+    assert.equal(c.run().status, 7);
     save(c.at('裏取り.json'), answers('起きる'));
     const r = c.run();
-    assert.equal(r.status, 3);
+    assert.equal(r.status, 6);
     const fix = round < 3 ? '囲みを 1 つにする' : '番号 3、8 の組をすべての直しの組から除き、unresolved に理由「査読で見つかった問題を直せない」で入れる';
     assert.ok(r.stderr.includes(`(直し方: ${fix})\n`), r.stderr);
   }
@@ -261,8 +275,10 @@ test('スキルのフォルダを symlink 経由で呼んでも、2 つのスク
   c.review();
   const r = node('check-fix-review.mjs', [c.tmp], {}, link);
   assert.equal(r.status, 0, r.stderr);
+  // リンク越しでも、合格の行が出ることを見る
   assert.match(r.stdout, /^合格: /);
   assert.equal(c.passed(), true);
+  // リンク越しでも、指示文のファイルの行が出ることを見る
   assert.match(node('make-fix-review.mjs', [c.tmp], {}, link).stdout, /^指示文のファイル: /);
   assert.equal(c.passed(), false);
 });
@@ -272,6 +288,7 @@ test('reviewKey は、「書く」のファイルのパスと中身だけで変�
   const p = (n, s) => { const f = path.join(dir, n); fs.writeFileSync(f, s); return f; };
   const plan = { files: [{ path: p('a', '1'), edits: p('e', '[]'), status: '書く' }, { path: p('b', '1'), edits: p('f', '[]'), status: '変更なし' }] };
   const key = reviewKey(plan);
+  // 値が、sha256 の 16 進 64 桁であることを見る
   assert.match(key, /^[0-9a-f]{64}$/);
   p('b', '2');
   assert.equal(reviewKey({ ...plan, looks: {} }), key);

@@ -36,7 +36,9 @@ test("「全部直して」は値の要る指摘を除き、除いた番号を�
   assert.deepEqual([out.fix, out.value_needed, out.manual_needed], [[1], [7], [9]]);
   write("直しの案.json", { folder: D, project: D, files: [], unresolved: [] });
   const report = run("show-fix-report.mjs", D, "--checks", "[]");
+  // 直していない指摘の番号が、報告に出ることを確かめるため
   assert.match(report.stdout, /入力の上限の値が要るため、直していない指摘: 7\n直すときは、値を決めて「7 は \(値\) で直して」/);
+  // 直していない指摘の番号が、報告に出ることを確かめるため
   assert.match(report.stdout, /値の決まらない箇所を手で直すため、直していない指摘: 9/);
   assert.equal(select("7 を直して").status, 1);
   assert.equal(select("9 を直して").status, 1);
@@ -60,8 +62,10 @@ test("直しの確かめは、根拠のある値と指定された値だけを�
   assert.equal(check(1, "<input>", '<input maxlength="40">').status, 0);
   assert.equal(check(7, "<input>", '<input maxlength="80">').status, 0);
   const wrong = check(7, "<input>", '<input maxlength="90">');
-  assert.equal(wrong.status, 3, wrong.stderr);
+  assert.equal(wrong.status, 5, wrong.stderr);
+  // 標準エラーの文に、外れた箇所か原因が出ることを確かめるため
   assert.match(wrong.stderr, /根拠のある値でも指定された値でもない maxlength 90 を書く/);
+  // 標準エラーの文に、外れた箇所か原因が出ることを確かめるため
   assert.match(check(7, "<input>", '<input maxlength="{値}">').stderr, /値の決まっていない \{値\} を書く/);
 });
 

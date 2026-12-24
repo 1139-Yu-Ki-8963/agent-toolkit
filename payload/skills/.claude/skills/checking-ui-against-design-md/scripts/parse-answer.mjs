@@ -1,10 +1,44 @@
 #!/usr/bin/env node
-// 目的: ユーザーのチャットの答えの文(「全部直して」「1、3 を直して。9 は案 2」「4 は直さない(理由)」「決めてもらう指摘は、勧める案で」「決めてもらう指摘は、案 2 で」と、その組み合わせ)から、直す番号、案の番号、直さない番号と理由を読み取る部品。答えの文は、実行者が 1 字も変えずに渡した文とし、読めないときは、読めない文と一覧にない番号を返す。make-fix-request.mjs が読み込んで使う
+// 目的: ユーザーのチャットの答えの文(「全部直して」「1、3 を直して。9 は案 2」「4 は直さない(理由)」「決めてもらう指摘は、勧める案で」「決めてもらう指摘は、案 2 で」「7 は 80 で直して」と、その組み合わせ)か、一覧の HTML の「直す指摘を選ぶ」が作る文(1 行目「<結果のフォルダ> の指摘を直して。」、2 行目「一覧の版: <先頭 12 桁>」、3 行目から上の形の文)から、直す番号、案の番号、値、直さない番号と理由を読み取る部品。答えの文は、ユーザーの答えと 1 字も違わない文とし、読めないときは、読めない文と一覧にない番号を返す。「一覧の版: 」の行が今の一覧の版と合わない文は、読まずに、使わない理由(stale)を返す。パスの中の数字と、理由の中の数字、丸括弧、句点は、番号として読まない。fixing-ui-against-design-md の select-findings.js も、同じ文を同じ読み方で読む。make-fix-request.mjs が読み込んで使う
 // 引数: なし(部品。実行しない)
 // 読むもの: なし
 // 書くもの: なし
 // 終了コード: なし
+// 「1〜3」の形は、始めと終わりの間の番号に広げるため、範囲の終わりも取り出す
 const nums = (s) => [...s.matchAll(/(\d+)(?:\s*[~〜-]\s*(\d+))?/g)].flatMap((m) => (m[2] ? Array.from({ length: Math.max(0, m[2] - m[1] + 1) }, (_, i) => Number(m[1]) + i) : [Number(m[1])]));
+
+// 貼られた文の頭の行(結果のフォルダの行、画面のパスの行、一覧の版の行)を除いた文と、書かれた一覧の版の配列と、除いた行に番号が書かれていて読めない文(unread)を返す。パスと版の数字を番号として読まないため、文に分ける前に行ごとに除く
+function takeHead(text) {
+  const versions = [];
+  const heads = [];
+  // 改行の書き方の違いで行の末尾に残る文字を、行に分ける前に除く
+  const body = text.replace(/\r/g, '').split('\n').map((line) => line
+    // 絶対パス(/、C:\ の形)、./、../、~/ のどれかで始まる行と、数字でない字で始まり / を持つ相対パスの行だけを除く(引用符で囲んだパスも除く)。「1、3 の指摘を直して」は、番号の答えとして残す
+    .replace(/^\s*["'`「]?(?:\/|\\\\|[A-Za-z]:[\\/]|~\/|\.{1,2}\/|[^\s、。()\d][^\s、。()]*\/).*?の指摘を直して(?:。|$)/, (head) => { heads.push(head); return ''; })
+    // 依頼の文の 2 行目の、画面のパスの中の数字を番号として読まないため
+    .replace(/^\s*画面のパス\s*:.*$/, '')
+    // 値が空か途中で切れた版も、合わない版として返すため、16 進でない文字も値として取り出す
+    .replace(/^\s*一覧の版\s*:\s*([^\s。、]*)。?/, (_, v) => { versions.push(v); return ''; })).join('\n');
+  // 「<パス> の 1、3 の指摘を直して。」のように、版の行がない文のパスのあとに番号があるときは、番号を黙って捨てずに聞き直す(フォルダの名前の数字と見分けられないため、番号としては読まない)
+  const unread = versions.length > 0 ? [] : heads.filter((h) => /の\s*\d[\d\s、,~〜-]*番?\s*の指摘を直して/.test(h));
+  return { body, versions, unread };
+}
+
+// 書かれた一覧の版が、今の一覧の版の先頭 12 桁以上と同じか
+// 先頭が短すぎる版は、別の一覧の版と重なるので、合わないとする
+const sameVersion = (v, version) => /^[0-9a-f]{12,64}$/.test(v) && String(version ?? '').startsWith(v);
+
+// 丸括弧の深さを数え、終わりの深さ(end)と、開く前に閉じたか(early)を返す
+function depthOf(text) {
+  let end = 0;
+  let early = false;
+  for (const c of text) {
+    if (c === '(') end++;
+    else if (c === ')' && end === 0) early = true;
+    else if (c === ')') end--;
+  }
+  return { end, early };
+}
 
 // 「。」と改行で文に分ける(丸括弧の中では、入れ子も含めて切らない)
 function sentences(text) {
@@ -19,7 +53,61 @@ function sentences(text) {
   return out.filter((s) => s !== '');
 }
 
-// 丸括弧の外の文だけを置き換える
+// 返事を文の配列({ s: 文, reason: 切り出した理由 })に分ける。直さない理由の丸括弧の対が崩れた行は、行の最後の「)」までを理由とする。どこまでが理由かが決まらない行は broken に入れ、続く行の番号を理由に取り込まない
+function statements(text) {
+  // 理由の丸括弧を開いた文を見分けるため
+  const opensReason = (s) => /直さない\s*\(/.test(s);
+  // 行が、番号で始まる次の指示かを見分けるため(閉じていない理由の続きの行と分ける)
+  const isOrder = (s) => /^\s*\d[\d\s、,~〜-]*(?:を?\s*直|は?\s*案|は\s*(?:直さない|\d+\s*(?:文字)?\s*で))/.test(s);
+  const out = [];
+  const broken = [];
+  let open = '';
+  const add = (s) => out.push(...sentences(s).map((x) => ({ s: x })));
+  for (const line of text.split('\n')) {
+    if (open !== '' && opensReason(open) && isOrder(line)) { broken.push(open); open = ''; }
+    if (open !== '') {
+      open += `\n${line}`;
+      if (depthOf(open).end === 0) { add(open); open = ''; }
+      continue;
+    }
+    const { end, early } = depthOf(line);
+    if (opensReason(line) && (end > 0 || early)) {
+      // 行の最後の「)」までを理由として取り出すため
+      const m = line.match(/^([^()]*直さない)\s*\((.*)\)\s*。?\s*$/);
+      // 理由の中に、文の終わりか次の「直さない(」があると、理由の終わりが 2 通りに読めるため
+      if (m && !/\)\s*[。、]|直さない\s*\(/.test(m[2])) {
+        const parts = sentences(m[1]);
+        out.push(...parts.slice(0, -1).map((s) => ({ s })), { s: parts.at(-1), reason: m[2].trim() });
+        continue;
+      }
+      if (m) { broken.push(line); continue; }
+    }
+    if (end > 0) open = line;
+    else add(line);
+  }
+  if (open !== '' && opensReason(open)) broken.push(open);
+  else if (open !== '') add(open);
+  return { out, broken };
+}
+
+// 「直さない」のある文を、前の部分(head)と、後ろの丸括弧の中の理由(reason。入れ子の丸括弧も含める)に分ける。ない文は null
+function skipOf(s, reason) {
+  const at = s.indexOf('直さない');
+  if (at < 0) return null;
+  const head = s.slice(0, at);
+  if (reason !== undefined) return { head, reason };
+  const rest = s.slice(at + '直さない'.length).trimStart();
+  if (!rest.startsWith('(')) return { head, reason: '' };
+  let depth = 0;
+  for (let i = 0; i < rest.length; i++) {
+    if (rest[i] === '(') depth++;
+    else if (rest[i] === ')') depth--;
+    if (depth === 0) return { head, reason: rest.slice(1, i).trim() };
+  }
+  return { head, reason: '' };
+}
+
+// 直さない理由(丸括弧の中)の「勧める案」などを、指示として読んで消さないように、丸括弧の外の文だけを置き換える
 function outside(text, re, fn) {
   let out = '';
   let plain = '';
@@ -36,8 +124,13 @@ function outside(text, re, fn) {
   return out + plain.replace(re, fn);
 }
 
+// version は今の一覧の版(sha256 の 16 進 64 桁)。「一覧の版: 」の行を持つ文だけが使う
 // items は選べる指摘(number、weight、decision_needed、options(案の数)、recommended(勧める案の番号か null)、needs_value(「値」「手」かなし))の配列
-export function parseAnswer(reply, items) {
+export function parseAnswer(reply, items, version) {
+  // ファイルの先頭に付くことがある見えない文字(BOM)を除き、全角の数字と括弧と読点を半角にそろえる
+  const { body, versions, unread } = takeHead(String(reply).replace(/^\uFEFF/, '').normalize('NFKC'));
+  const old = versions.filter((v) => !sameVersion(v, version));
+  if (old.length > 0) return { ok: false, unknown: [], bad: [], stale: `貼られた文の「一覧の版: ${old.join('、')}」が、今の一覧の版 ${String(version ?? '').slice(0, 12)} と合わないので、この文を使わない` };
   const by = new Map(items.map((e) => [e.number, e]));
   const fix = new Set();
   const skip = new Map();
@@ -47,18 +140,32 @@ export function parseAnswer(reply, items) {
   let all = false;
   let useRec = false;
   let allPlan = null;
-  // 全角の数字と括弧と読点を半角にそろえ、「。」と改行で文に分けて 1 文ずつ読む(括弧の中の「。」では切らない)
-  for (const raw of sentences(String(reply).normalize('NFKC'))) {
-    let s = outside(raw.trim(), /(\d+)\s*は?\s*案\s*(\d+)/g, (_, n, k) => { plans[n] = Number(k); fix.add(Number(n)); return ''; });
+  const { out: parts, broken } = statements(body);
+  unread.forEach((x) => bad.push(`${x.trim()}(番号は、パスの行と分けて「1、3 を直して」の形で書く)`));
+  // 読めない文を 1 行で出すため、行の切れ目を空白にする
+  broken.forEach((x) => bad.push(`${x.trim().replace(/\s+/g, ' ')}(理由の丸括弧の対が合わない。理由の中の丸括弧を「」に替える)`));
+  // 「。」と改行で分けた文を、1 文ずつ読む(括弧の中の「。」では切らない)
+  for (const part of parts) {
+    // 「9 は案 2」を先に取り出し、案の番号を直す番号と取り違えないため
+    let s = outside(part.s.trim(), /(\d+)\s*は?\s*案\s*(\d+)/g, (_, n, k) => { plans[n] = Number(k); fix.add(Number(n)); return ''; });
+    // 「7 は 80 で」を先に取り出し、値を直す番号と取り違えないため
     s = outside(s, /(\d+)\s*は\s*(\d+)\s*(?:文字)?\s*で/g, (_, n, v) => { values[n] = Number(v); fix.add(Number(n)); return ''; });
-    s = s.replace(/決めて[^\d。]*?案\s*(\d+)\s*で?/g, (_, k) => { allPlan = Number(k); return ''; }).replace(/(?:決めて[^。]*?)?(?:勧める|おすすめ|お勧め|推奨)\s*の?\s*案\s*で?/g, () => { useRec = true; return ''; });
-    const no = s.match(/^(.*?)直さない\s*(?:\(([^)]*)\))?/);
-    if (/全部|すべて|全て/.test(no ? no[1] : s) && /直/.test(s)) all = true;
+    // 直さない理由の中の「勧める案」などを指示として読まないように、「直さない」のある文では丸括弧の外だけを置き換える
+    const swap = (re, fn) => (s.includes('直さない') ? outside(s, re, fn) : s.replace(re, fn));
+    // 「決めてもらう指摘は、案 2 で」を、すべてに当てる案の番号として取り出すため
+    s = swap(/決めて[^\d。]*?案\s*(\d+)\s*で?/g, (_, k) => { allPlan = Number(k); return ''; });
+    // 「勧める案で」を、番号のない案の指定として取り出すため
+    s = swap(/(?:決めて[^。]*?)?(?:勧める|おすすめ|お勧め|推奨)\s*の?\s*案\s*で?/g, () => { useRec = true; return ''; });
+    const no = skipOf(s, part.reason);
+    // 「全部直して、4 は直さない」の「全部」も読むため、「直さない」の前の部分を見る
+    if (/全部|すべて|全て/.test(no ? no.head : s) && /直/.test(s)) all = true;
     if (no) {
-      const cut = no[1].lastIndexOf('直');
-      nums(no[1].slice(0, cut + 1)).forEach((n) => fix.add(n));
-      nums(no[1].slice(cut + 1)).forEach((n) => skip.set(n, (no[2] || '').trim()));
+      const cut = no.head.lastIndexOf('直');
+      nums(no.head.slice(0, cut + 1)).forEach((n) => fix.add(n));
+      nums(no.head.slice(cut + 1)).forEach((n) => skip.set(n, no.reason));
+    // 「1、3 を直して」と、番号と区切りだけの「1、3」を、直す番号として読むため
     } else if (/直/.test(s) || /^[\d\s、,~〜-]+$/.test(s)) nums(s).forEach((n) => fix.add(n));
+    // どの形にも当たらない番号を、黙って捨てないため
     else if (/\d/.test(s)) bad.push(s);
   }
   if (!all && fix.size === 0 && skip.size === 0 && bad.length === 0) bad.push(String(reply).trim());
@@ -86,6 +193,7 @@ export function parseAnswer(reply, items) {
     else if (useRec) plans[n] = e.recommended >= 1 && e.recommended <= e.options ? e.recommended : 1;
     else bad.push(`${n} は、決めてもらう指摘なので、案の番号か「勧める案で」が要る`);
   }
+  // 一覧にない番号を、小さい順に出して見つけやすくするため
   const unknown = [...new Set([...fix, ...skip.keys(), ...Object.keys(plans).map(Number)])].filter((n) => !by.has(n)).sort((a, b) => a - b);
   for (const [n, k] of Object.entries(plans)) {
     const e = by.get(Number(n));
@@ -93,10 +201,12 @@ export function parseAnswer(reply, items) {
   }
   if (unknown.length > 0 || bad.length > 0) return { ok: false, unknown, bad };
   const rank = (n) => (by.get(n).weight === '直す' ? 0 : 1);
+  // 重さが「直す」の番号を先に、同じ重さの中を番号の小さい順に並べるため
   const fixList = [...fix].sort((a, b) => rank(a) - rank(b) || a - b);
   return {
     ok: true,
     fix: fixList.map((number) => ({ number, ...(plans[number] !== undefined ? { plan: plans[number] } : {}), ...(values[number] !== undefined ? { value: values[number] } : {}) })),
+    // 直さない番号は、番号の小さい順に残すため
     skip: [...skip].sort((a, b) => a[0] - b[0]).map(([number, reason]) => ({ number, reason })),
     useRec,
   };

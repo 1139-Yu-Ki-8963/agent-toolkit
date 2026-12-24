@@ -3,10 +3,10 @@
 // 引数: "<一時フォルダのパス>"
 // 読むもの: <一時フォルダのパス>/確定した入力.json、最初の突き合わせでは <結果のフォルダ>/指摘の一覧.json、調べ直しでは <書く先のフォルダ>/調べ直しの結果.json
 // 書くもの: なし(標準出力に調べ終わりの文。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
-// 終了コード: 0 は文を出した。1 は一覧のファイルを読めない。2 は呼び出しの誤りか、確定した入力を読めない
+// 終了コード: 0 は文を出した。1 は一覧のファイルを読めない。2 は呼び出しの誤りか、確定した入力を読めないか、想定外の誤り
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { NEW_FIXED, NEW_OTHER, OTHER, SELECTABLE_LABELS, listView } from './list-sarif.mjs';
 import { inline } from './list-report.mjs';
 
@@ -26,6 +26,7 @@ const join = (xs) => (xs.length > 0 ? xs.join('、') : 'なし');
 export function decisions(list) {
   return list.filter((f) => f.decision_needed === true && SELECTABLE_LABELS.has(f.display)).map((f) => ({
     number: f.number,
+    // 案の中の改行で、1 件 1 行の表示が崩れないように、改行を空白にする
     options: (Array.isArray(f.fix_after) ? f.fix_after : [f.fix_after]).map((o, i) => [i + 1, inline(String(o).replace(/\s*\r?\n\s*/g, ' ').trim())]),
     recommended: f.recommended ?? null,
     reason: (f.recommend_reason ?? '').trim(),
@@ -39,7 +40,7 @@ export function render(input, list, props) {
   const htmlPath = input.調べ直しか === '調べ直し' ? path.posix.join(input.書く先のフォルダ, '調べ直しの結果.html') : path.posix.join(input.結果のフォルダ, '指摘の一覧.html');
   const noCode = props.直し方の案を出せなかった箇所.length;
   const shape = props['DESIGN.md の形に合わない点'].length;
-  const ask = '直すときは、指摘の一覧の HTML の「直す指摘を選ぶ」で選び、「選んだ結果を保存」で同じフォルダに保存してから「直して」と頼むか、「全部直して」「1、3 を直して。9 は案 2」「4 は直さない(理由)」のように書いてください。';
+  const ask = '直すときは、指摘の一覧の HTML の「直す指摘を選ぶ」で選び、「チャットに貼る文をコピー」でできた文をチャットに貼るか、「全部直して」「1、3 を直して。9 は案 2」「4 は直さない(理由)」のように書いてください。';
   if (input.調べ直しか === '調べ直し') {
     const nums = (label) => list.filter((f) => f.display === label).map((f) => f.number);
     const added = list.filter((f) => f.display === NEW_FIXED || f.display === NEW_OTHER);
@@ -54,7 +55,7 @@ export function render(input, list, props) {
       ...addedLines(NEW_FIXED, added.filter((f) => f.display === NEW_FIXED)),
       ...addedLines(NEW_OTHER, added.filter((f) => f.display === NEW_OTHER)),
       `残り: ${rest.length + added.length} 件`,
-      '続けて直すときは、調べ直しの結果の HTML の「直す指摘を選ぶ」で選んで保存してから「直して」と頼むか、番号を書いてください。',
+      '続けて直すときは、調べ直しの結果の HTML の「直す指摘を選ぶ」で選び、「チャットに貼る文をコピー」でできた文をチャットに貼るか、番号を書いてください。',
     ].join('\n');
   }
   const items = list.filter((f) => SELECTABLE_LABELS.has(f.display));
@@ -91,7 +92,7 @@ function main(argv) {
     try {
       input = JSON.parse(fs.readFileSync(path.join(tmp, '確定した入力.json'), 'utf8'));
     } catch {
-      throw new Stop(2, `${tmp}/確定した入力.json を読めない。`, 'step 2-3 で確定した入力を書いた一時フォルダのパスを渡して、もう一度実行する。');
+      throw new Stop(2, `${tmp}/確定した入力.json を読めない。`, 'step 2-4 で確定した入力を書いた一時フォルダのパスを渡して、もう一度実行する。');
     }
     const re = input.調べ直しか === '調べ直し';
     const dir = re ? input.書く先のフォルダ : input.結果のフォルダ;
@@ -101,10 +102,11 @@ function main(argv) {
     process.stdout.write(render(input, listView(sarif), run.properties) + '\n');
     return 0;
   } catch (e) {
-    if (!(e instanceof Stop)) throw e;
+    if (!(e instanceof Stop)) e = new Stop(2, `show-result.mjs で想定外の誤りが起きた(${e?.message ?? e})。`, '一覧の JSON と確定した入力.json の中身を確かめてから、もう一度実行する。');
     process.stderr.write(`理由: ${e.reason}\nユーザーが次にすること: ${e.next}\n`);
     return e.code;
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) process.exitCode = main(process.argv.slice(2));
+// リンクを通ったパスで直接実行しても動くように、実体のパスで比べる
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));

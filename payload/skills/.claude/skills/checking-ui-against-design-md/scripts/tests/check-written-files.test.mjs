@@ -6,6 +6,8 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { AJV_SKIP } from './ajv-skip.mjs';
+import { fullInput } from './helper.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -21,7 +23,7 @@ function make(recheck = false) {
   const res = path.join(root, 'res');
   fs.mkdirSync(tmp, { recursive: true });
   fs.mkdirSync(res, { recursive: true });
-  fs.writeFileSync(path.join(tmp, '確定した入力.json'), JSON.stringify({ 調べ直しか: recheck ? '調べ直し' : '最初の照合', 結果のフォルダ: res, 書く先のフォルダ: res }));
+  fs.writeFileSync(path.join(tmp, '確定した入力.json'), JSON.stringify(fullInput({ 調べ直しか: recheck ? '調べ直し' : '最初の照合', 結果のフォルダ: res, 書く先のフォルダ: res })));
   for (const e of ['json', 'html']) fs.writeFileSync(path.join(res, `${recheck ? '調べ直しの結果' : '指摘の一覧'}.${e}`), e === 'json' ? '{}' : '<!doctype html>');
   return { tmp, res };
 }
@@ -36,35 +38,38 @@ const call = (tmp) => {
   try { return { code: main(tmp === undefined ? [] : [tmp]), stdout: out.join(''), stderr: err.join('') }; } finally { process.stdout.write = so; process.stderr.write = se; }
 };
 
-test('最初の突き合わせは、指摘の一覧の json と html がどちらもあれば、終了コード 0 と「確かめた: 2 ファイル」を出す', () => {
+test('最初の突き合わせは、指摘の一覧の json と html がどちらもあれば、終了コード 0 と「確かめた: 2 ファイル」を出す', { skip: AJV_SKIP }, () => {
   const r = call(make().tmp);
   assert.equal(r.code, 0, r.stderr);
   assert.equal(r.stdout, '確かめた: 2 ファイル\n');
 });
 
-test('調べ直しは、調べ直しの結果の json と html を確かめる', () => {
+test('調べ直しは、調べ直しの結果の json と html を確かめる', { skip: AJV_SKIP }, () => {
   const c = make(true);
   assert.equal(call(c.tmp).code, 0);
   fs.rmSync(path.join(c.res, '調べ直しの結果.html'));
   const r = call(c.tmp);
   assert.equal(r.code, 1);
+  // 標準エラーの文に、外れた箇所か原因が出ることを確かめるため
   assert.match(r.stderr, /調べ直しの結果\.html.*書く先のファイルがある.*ファイルがない/);
 });
 
-test('書く先のファイルがないときは終了コード 1 で、md を書く先に数えない', () => {
+test('書く先のファイルがないときは終了コード 1 で、md を書く先に数えない', { skip: AJV_SKIP }, () => {
   const missing = make();
   fs.rmSync(path.join(missing.res, '指摘の一覧.html'));
   const m = call(missing.tmp);
   assert.equal(m.code, 1);
+  // 止まった理由の文に、外れたファイルと原因が出ることを確かめるため
   assert.match(m.stderr, /^理由: .*指摘の一覧\.html の検査「書く先のファイルがある」に合わない\(ファイルがない\)/);
   assert.equal(checkFiles([path.join(dir, 'ない.json')]).problems.length, 1);
   assert.equal(fs.existsSync(path.join(missing.res, '指摘の一覧.md')), false);
 });
 
-test('引数がないときと確定した入力がないときは、終了コード 2 と標準エラーの 2 行', () => {
+test('引数がないときと確定した入力がないときは、終了コード 2 と標準エラーの 2 行', { skip: AJV_SKIP }, () => {
   for (const a of [undefined, path.join(dir, '空')]) {
     const r = call(a);
     assert.equal(r.code, 2);
+    // 標準エラーが、理由と次にすることの行を持つことを確かめるため
     assert.match(r.stderr, /^理由: [^\n]+\nユーザーが次にすること: [^\n]+\n$/);
   }
 });

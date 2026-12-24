@@ -7,6 +7,8 @@
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
+const { AJV_SKIP } = require("./ajv-skip.mjs");
+if (AJV_SKIP) { console.log(`飛ばした: ${AJV_SKIP}`); process.exit(0); }
 const S = path.join(__dirname, "..", "merge-findings.js");
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "test-merge-findings-"));
 process.on("exit", () => fs.rmSync(D, { recursive: true, force: true }));
@@ -71,7 +73,7 @@ t("quote の空白の並び(半角の空白、タブ、改行)だけが違う 2 
 const src = path.join(D, "src");
 fs.mkdirSync(src, { recursive: true });
 fs.writeFileSync(path.join(src, "Card.tsx"), ["const box = {", "  padding: '10px 12px',", "  border: '1px solid var(--line)',", "}", "const button = {", "  background: 'var(--old-bg)',", "  color: 'var(--old-text)',", "}", "const note = {", "  color: '#123456',", "}"].join("\n"));
-const vars = w("vars.json", { root: D, vars: { "--line": [], "--gold": [], "--ink": [], "--text-warn": [], "--text-sub": [] } });
+const vars = w("vars.json", { root: D, vars: Object.fromEntries(["--line", "--gold", "--ink", "--text-warn", "--text-sub"].map((n) => [n, [{ file: "src/a.css", line: 1, value: "#111111" }]])), insert_target: "src/a.css" });
 const cfile = path.join(src, "Card.tsx");
 const k = { ...base, rule_file: design, file: cfile, rule_id: "Colors-01", rule_viewpoint: "Colors-01", occurrence: 1 };
 const g1 = w("2-1.json", [
@@ -192,7 +194,7 @@ t("kind が insert の画面の指摘をまとめ、kind、file、insert_after �
   const cd = w("DESIGN-c.md", [...designLines.slice(0, designLines.indexOf("## Colors")), "## Components", "",
     "### Components-01: th の部品 G1 のうち、クラス `cell` をすべて持つ要素は、`th.cell`(基本) のどれかの作りにする", "- 出典: S1 「x」", "- 重さ: 直す", "- 確かめる場所: コード", "- 合格の例: a", "- 違反の例: b", "", "## Sources", "", "- S1: t"].join("\n"));
   const th = (line) => ({ ...base, rule_file: cd, rule_id: "Components-01", rule_viewpoint: "Components-01", line, quote: "<th>", file: "t.html" });
-  const scope = w("scope.json", { rules: [{ rule_id: "Components-01" }], targets: [{ rule_id: "Components-01", file: path.join(D, "t.html"), line: 5, line_end: 6, tag: "th", classes: ["cell"] }] });
+  const scope = w("scope.json", { rules: [{ rule_id: "Components-01", kind: "classes", tag: "th", description: "th で、クラス cell をすべて持つ要素", classes: ["cell"] }], targets: [{ rule_id: "Components-01", file: path.join(D, "t.html"), line: 5, line_end: 6, tag: "th", classes: ["cell"] }] });
   const co = path.join(D, "c.json");
   const cs = path.join(D, "cs.json");
   const cr = run(["--design", cd, "--root", D, "--scope", scope, "--out", co, "--out-of-scope", cs, w("8-1.json", [th(2), th(5)])]);
@@ -276,6 +278,7 @@ t("kind が insert の画面の指摘をまとめ、kind、file、insert_after �
   t("同じ囲みを足すだけの、行の離れた 2 件は、2 人の指摘の 1 件になる", one.length === 1 && one[0].single === false);
   t("まとめた 1 件は、広い範囲を囲む方の案と変更と行の範囲だけを持ち、当てると囲みが 1 つ増える", one[0].line === 2 && one[0].line_end === 2 && one[0].fix_before === "<h1>注文</h1>" && one[0].other_changes[0].length === 1 && boxes(page, one[0]).join() === "1");
   t("2 件の並びの順を変えても、同じ案を残す", (() => { const x = wrap([inner()], [outer()]); return x.length === 1 && x[0].fix_before === one[0].fix_before; })());
+  // 同じ中身の CRLF のファイルを作るため、LF を CRLF にする。
   t("改行が CRLF のファイルでも、1 件になる", wrap([outer()], [inner()], page.replace(/\n/g, "\r\n")).length === 1);
   const shell = page.replace("<main>", '<div id="m" class="page">').replace("</main>", "</div>");
   const addClass = fix(1, '<div id="m" class="page">', '<div id="m" class="page box">');
@@ -322,6 +325,7 @@ t("kind が insert の画面の指摘をまとめ、kind、file、insert_after �
 }
 {
   const bad = run(["--知らない引数のテスト"]);
+  // 標準エラーが、「理由: 」の行と「ユーザーが次にすること: 」の行の 2 行を持つかを見る。
   t("呼び出しの誤りは終了コード 2 で、標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行を出す", bad.status === 2 && /^理由: .+\nユーザーが次にすること: .+/m.test(bad.stderr));
 }
 process.exit(failed);

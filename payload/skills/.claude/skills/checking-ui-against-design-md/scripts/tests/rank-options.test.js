@@ -7,6 +7,8 @@
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
+const { AJV_SKIP } = require("./ajv-skip.mjs");
+if (AJV_SKIP) { console.log(`飛ばした: ${AJV_SKIP}`); process.exit(0); }
 const S = path.join(__dirname, "..", "rank-options.js");
 const { parseColor, blend, readTokenColors, resolveVars } = require(S);
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "test-rank-options-"));
@@ -22,17 +24,19 @@ t("半透明の色を下の色に重ねる", Math.round(mixed.r) === 128 && mixe
 t("CSS の変数を、変数の一覧の値でたどって置き換える", resolveVars("color: var(--a);", { "--a": [{ value: "var(--b)" }], "--b": [{ value: "#111111" }] }) === "color: #111111;");
 const design = w("DESIGN.md", ["---", "version: alpha", "name: t", "colors:", "  primary: \"#d4af37\"", "  text: \"#1A1A1C\"", "  panel: rgba(255, 255, 255, 0.04)", "rounded:", "  sm: 4px", "---", "", "## Colors", ""].join("\n"));
 t("front matter の colors の値を読む", readTokenColors(design).length === 3);
-const vars = w("vars.json", { vars: { "--text": [{ value: "#1A1A1C" }], "--pale": [{ value: "#cccccc" }], "--ink": [{ value: "#1A1A1C" }] } });
-const measured = w("m.json", [{ url: "http://example.com/", width: 1440, page_background: "rgb(255, 255, 255)", contrast: [
+const def = (value) => [{ file: "a.css", line: 1, value }];
+const vars = w("vars.json", { root: "/p", vars: { "--text": def("#1A1A1C"), "--pale": def("#cccccc"), "--ink": def("#1A1A1C") }, insert_target: "a.css" });
+const measured = w("m.json", [{ url: "/login", number: 1, width: 1440, photo: "/w/1-1440.png", 利用者: "u", 権限のグループ: null, 要素の数: 0, 要素: [], page_background: "rgb(255, 255, 255)", contrast: [
   { selector: "p.note", text: "n", kind: "文字", color: "rgb(153, 153, 153)", background: "rgb(255, 255, 255)", ratio: 2.85 },
   { selector: "#name", text: "名前", kind: "placeholder", color: "rgb(170, 170, 170)", background: "rgb(255, 255, 255)", ratio: 2.32 },
 ] }]);
-const base = { number: 1, decision_needed: true, file: "a.tsx", fix_before: "color: '#999999',", url: undefined };
+// 一覧の指摘.json の形のファイルが決める欄をすべて持つ指摘
+const base = { number: 1, weight: "直す", single: false, rule_id: "Colors-01", rule_line: 1, rule_viewpoint: "Colors-01: 色", rule_quote: "色", file: "a.tsx", line: 1, line_end: 1, quote: "color: '#999999',", occurrence: 1, problem: "色が薄い。", fix_before: "color: '#999999',", fix_reason: "読めるようにするため。", decision_needed: true, checked_by: ["code"], kind: "replace", insert_after: "", fingerprint: `fileQuote/v1:${"0".repeat(32)}`, comparison: "新しく出た", display: "新しく出た(書き換えていない行)", note: "", status: "新しく出た", fixed_line: false, not_found_again: false };
 const findings = w("f.json", [
   { ...base, number: 1, fix_after: ["color: 'var(--pale)',", "color: 'var(--text)',"] },
   { ...base, number: 2, fix_after: ["color: '#123456', // 先に DESIGN.md の colors に追加する", "color: 'var(--ink)',"] },
   { ...base, number: 3, fix_after: ["padding: 4px,", "margin: 0,"] },
-  { ...base, number: 4, url: "http://example.com/", selector: "#name", fix_before: "", fix_after: ["#name::placeholder { color: var(--pale); }", "#name::placeholder { color: var(--text); }"] },
+  { ...base, number: 4, url: "/login", selector: "#name", fix_before: "", fix_after: ["#name::placeholder { color: var(--pale); }", "#name::placeholder { color: var(--text); }"] },
   { ...base, number: 5, decision_needed: false, fix_after: "color: 'var(--text)'," },
 ]);
 const out = path.join(D, "r.json");
@@ -50,6 +54,7 @@ t("測った値がないときは、比を出さずに基準 (a) と (b) と案�
 t("引数が足りないと終了コード 2", run(["--findings", findings]).status === 2);
 {
   const bad = run(["--知らない引数のテスト"]);
+  // 標準エラーが、「理由: 」の行と「ユーザーが次にすること: 」の行の 2 行を持つかを見る。
   t("呼び出しの誤りは終了コード 2 で、標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行を出す", bad.status === 2 && /^理由: .+\nユーザーが次にすること: .+/m.test(bad.stderr));
 }
 process.exit(failed);

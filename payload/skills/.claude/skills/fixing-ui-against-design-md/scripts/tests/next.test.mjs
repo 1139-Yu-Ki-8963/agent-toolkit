@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// 目的: next.mjs の step の定義が流れ.md の step とそろい、行き先が流れ.md か SKILL.md の step を指すことと、偽のスクリプトを持つ一時のスキルのフォルダで実行して SKILL.md の step で止まり、書いたファイルのパスを値に持つこと、中止の 2 行を写すこと、呼び出しの誤りで終了コード 2 になることを確かめる
+// 目的: next.mjs の step の定義が流れ.md の step とそろい、行き先が流れ.md か SKILL.md の step を指すことと、偽のスクリプトを持つ一時のスキルのフォルダで実行して SKILL.md の step で止まり、書いたファイルのパスを値に持つこと、中止の 2 行を写すこと、値のファイルと --set の値が形に合わないときと、呼び出しの誤りで終了コード 2 になることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の next.mjs、2 つ上の SKILL.md と assets/手順の進め方/流れ.md
+// 読むもの: 1 つ上の next.mjs、2 つ上の SKILL.md と assets/手順の進め方/流れ.md と、.tools/node_modules の Ajv 一式(ajv-skip.mjs が、あるかを見る)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -19,6 +20,7 @@ const skill = path.join(here, '..', '..');
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'next-')));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
+// step の見出しの行から、番号を取り出す
 const headings = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/^### step (\d+-\d+) /gm)].map((m) => m[1]);
 
 // 偽のスクリプトは、受けた引数を <スキル>/calls.jsonl に 1 行ずつ追加し、<スキル>/behavior.json の、スクリプトの名前の {stdout, stderr, code} を返す
@@ -47,6 +49,7 @@ const outOf = (r) => JSON.parse(r.stdout);
 test('流れ.md の step の番号の集合が、next.mjs の step の定義の番号の集合と同じ', () => {
   const flow = headings(path.join(skill, 'assets', '手順の進め方', '流れ.md'));
   assert.equal(flow.length, 1);
+  // 並びの違いを、集合の違いとしないため
   assert.deepEqual([...flow].sort(), Object.keys(STEPS).sort());
 });
 
@@ -58,7 +61,7 @@ test('step の定義の行き先は、すべて流れ.md の step か SKILL.md �
   }
 });
 
-test('3-8 は一時フォルダのパスを渡して write-fixes.mjs を実行し、書いたファイルのパスを値に持って 3-9 で止まる', () => {
+test('3-8 は一時フォルダのパスを渡して write-fixes.mjs を実行し、書いたファイルのパスを値に持って 3-9 で止まる', { skip: AJV_SKIP }, () => {
   const c = setup({ 'write-fixes.mjs': { code: 0, stdout: '書いた: /p/a.css\n書いた: /p/b.tsx\n' } });
   const r = run(c, '3-8');
   assert.equal(r.status, 0, r.stderr);
@@ -67,7 +70,7 @@ test('3-8 は一時フォルダのパスを渡して write-fixes.mjs を実行�
   assert.deepEqual(values(c)['直した画面のファイルのパスの一覧'], ['/p/a.css', '/p/b.tsx']);
 });
 
-test('スクリプトが中止の 2 行を出して止まると、その 2 行を写して終了コード 1 で中止する', () => {
+test('スクリプトが中止の 2 行を出して止まると、その 2 行を写して終了コード 1 で中止する', { skip: AJV_SKIP }, () => {
   const c = setup({ 'write-fixes.mjs': { code: 1, stderr: '理由: /p/a.css を書けない。\nユーザーが次にすること: 権限を確かめる。\n' } });
   const r = run(c, '3-8');
   assert.equal(r.status, 1);
@@ -75,11 +78,30 @@ test('スクリプトが中止の 2 行を出して止まると、その 2 行�
   assert.equal(r.stderr, '理由: /p/a.css を書けない。\nユーザーが次にすること: 権限を確かめる。\n');
 });
 
-test('2 行を出さずに止まったスクリプトは、終了コードと標準エラーの 1 行目で 2 行を作る', () => {
+test('2 行を出さずに止まったスクリプトは、終了コードと標準エラーの 1 行目で 2 行を作る', { skip: AJV_SKIP }, () => {
   const c = setup({ 'write-fixes.mjs': { code: 2, stderr: '呼び出しの誤り: x\n' } });
   const r = run(c, '3-8');
   assert.equal(r.status, 1);
+  // 理由が、step の番号、スクリプトの名前、終了コード、標準エラーの 1 行目を持つことを見る
   assert.match(r.stderr, /^理由: step 3-8 の write-fixes\.mjs が終了コード 2 で終わった\(呼び出しの誤り: x\)。\nユーザーが次にすること: /);
+});
+
+test('値のファイルと --set の値が形に合わないときは、スクリプトを実行せずに終了コード 2 で、外れの行と 2 行を出し、値のファイルを変えない', { skip: AJV_SKIP }, () => {
+  const file = (c) => path.join(c.work, '手順の進め方の値.json');
+  const c = setup({});
+  const r = run(c, '3-8', '--set', 'ほか=1');
+  assert.equal(r.status, 2);
+  // 外れの行が、渡した値の名前から始まることを見る
+  assert.match(r.stderr, /^\/ほか: /m);
+  // 2 行の理由が、--set の値の外れであることを見る
+  assert.match(r.stderr, /^理由: 呼び出しの誤り: --set で渡した値が、形に合わない.*\nユーザーが次にすること: .+/m);
+  assert.equal(fs.existsSync(file(c)), false);
+  fs.writeFileSync(file(c), '{"直した画面のファイルのパスの一覧":"/p/a.css"}');
+  const r2 = run(c, '3-8');
+  assert.equal(r2.status, 2);
+  // 次にすることが、値のファイルの直し方を示すことを見る
+  assert.match(r2.stderr, /^理由: 読めないファイル: .+\nユーザーが次にすること: .+を形のファイル 手順の進め方の値\.schema\.json に合う JSON に直すか消してから/m);
+  assert.equal(fs.existsSync(path.join(c.dir, 'calls.jsonl')), false);
 });
 
 test('SKILL.md の step の番号、一時フォルダがない、--set の形が違うときは、終了コード 2', () => {

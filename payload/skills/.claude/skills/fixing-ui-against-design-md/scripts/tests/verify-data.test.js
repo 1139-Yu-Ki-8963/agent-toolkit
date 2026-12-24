@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: verify-data.js が、共通の check-shape.mjs と check-links.mjs をこのスキルの形のファイルとつながりの一覧で実行して終了コードと外れの行を返し、基準フォルダ(DESIGN.md と 指摘の一覧.json をつなぎ、プロジェクトの直下をつなぐ)を作って消し、共通のスクリプトが確かめられない SARIF の場所の引用と、複数行の引用と絶対パスのファイルの引用を確かめることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の verify-data.js と、sarif-fixture.js
+// 読むもの: 1 つ上の verify-data.js と、sarif-fixture.jsと、.tools/node_modules の Ajv 一式(ajv-skip.mjs が、あるかを見る)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 const test = require("node:test");
@@ -11,6 +11,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const V = require("../verify-data.js");
+const { identitiesOf } = require("../sarif-findings.js");
 const { toSarif, makeProject, legacyItem } = require("./sarif-fixture.js");
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), "verify-data-")));
@@ -42,6 +43,7 @@ test("withBase は、DESIGN.md と 指摘の一覧.json をつなぎ、プロジ
     assert.ok(fs.readFileSync(path.join(base, "DESIGN.md"), "utf8").includes("Colors-01"));
   });
   assert.equal(fs.existsSync(seen), false);
+  // 関数の中の誤りが、そのまま外に出ることを見る
   assert.throws(() => V.withBase({ project }, () => { throw new Error("x"); }), /x/);
 });
 
@@ -52,6 +54,7 @@ test("links は、つながりの一覧の番号が先のファイルにあれ�
   s.runs[0].results[0].ruleId = "Layout-77";
   const ng = V.withBase({ design: path.join(project, "DESIGN.md") }, (base) => V.links("指摘の一覧.つながり.json", w("s2.json", s), base));
   assert.equal(ng.code, 1);
+  // 外れの行が、規則の場所と、ない番号を持つことを見る
   assert.match(ng.lines[0], /^\/runs\/0\/results\/0\/ruleId: 値 Layout-77 が DESIGN\.md に語としてない/);
 });
 
@@ -66,12 +69,26 @@ test("sarifQuotes は、場所の引用が行の範囲にあれば外れなし�
   const bad = toSarif([legacyItem(1, "直す", { quote: "color: blue;" })], { project });
   const l = V.sarifQuotes(bad, project);
   assert.equal(l.length, 1);
+  // 外れの行が、引用の場所と、画面のファイルの行を持つことを見る
   assert.match(l[0], /^\/runs\/0\/results\/0\/locations\/0\/physicalLocation\/region\/snippet\/text: src\/a\.css の 3 行から 3 行に引用がない。直し方: /);
   assert.deepEqual(V.sarifQuotes(toSarif([legacyItem(1, "直す", { line: 2, line_end: 3, quote: "display: block;\n  color: red;" })], { project }), project), [], "複数行の範囲");
   assert.deepEqual(V.sarifQuotes(toSarif([legacyItem(1, "直す", { line: 3, quote: "color:   red;" })], { project }), project), [], "空白の並びは 1 つにそろえて比べる");
   assert.equal(V.sarifQuotes(toSarif([legacyItem(1, "直す", { line: 99 })], { project }), project).length, 1, "行がファイルの行数を超える");
   assert.equal(V.sarifQuotes(toSarif([legacyItem(1, "直す", { file: "src/ない.css" })], { project }), project).length, 1, "ファイルがない");
   assert.deepEqual(V.sarifQuotes(toSarif([legacyItem(1, "直す", { quote: "ない;", url: "http://localhost/", width: [375], file_guessed: true }), legacyItem(2, "直す", { quote: "ない;", status: "なくなった" })], { project }), project), []);
+});
+
+test("identityLinks と fixedLinks は、一覧の同じ 1 件を指す件で 0、食い違う件で 1、一覧を読めないときに 2 を返し、番号だけの前の形の件を確かめから除く", () => {
+  const listPath = w("識別の一覧.json", toSarif([legacyItem(1, "直す", { quote: "a" }), legacyItem(2, "直す", { quote: "b" })]));
+  const ids = identitiesOf(JSON.parse(fs.readFileSync(listPath, "utf8")));
+  const link = (x) => V.identityLinks("直した行.つながり.json", { fixed_numbers: x }, ["fixed_numbers"], listPath);
+  assert.deepEqual(link(ids), { code: 0, lines: [] });
+  assert.equal(link([{ ...ids[0], number: 2 }]).code, 1);
+  assert.ok(link([{ ...ids[0], ruleId: "Motion-01" }]).lines.some((l) => l.startsWith("/fixed_numbers/0/ruleId: ")));
+  const rec = (target, x) => ({ target, fixed_numbers: x, files: [] });
+  assert.equal(V.fixedLinks(rec(listPath, [7, ids[0]])).code, 0);
+  assert.equal(V.fixedLinks(rec(path.join(tmp, "ない一覧.json"), [7])).code, 0);
+  assert.equal(V.fixedLinks(rec(path.join(tmp, "ない一覧.json"), [ids[0]])).code, 2);
 });
 
 test("skipQuotes は、複数行の引用の件と絶対パスのファイルの件だけを確かめ、splitSkipForLinks は、その件を除いた一覧を返す", () => {
@@ -84,6 +101,8 @@ test("skipQuotes は、複数行の引用の件と絶対パスのファイルの
   list.記録[2].引用 = "ない";
   const l = V.skipQuotes(list, project);
   assert.equal(l.length, 2);
+  // 複数行の引用の行の範囲が出ることを見る
   assert.match(l[0], /^\/記録\/1\/引用: src\/a\.css の 5 行から 6 行に引用がない/);
+  // 絶対パスの件の場所が出ることを見る
   assert.match(l[1], /^\/記録\/2\/引用: /);
 });

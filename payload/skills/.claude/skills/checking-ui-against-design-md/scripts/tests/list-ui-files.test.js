@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: list-ui-files.js の調べる範囲の画面のファイルの列挙と --changed の列挙と、画面のファイルが 0 件のときの終了コード 1 と標準エラーの 2 行と、呼び出しの誤りのときの終了コード 2 と標準エラーの 2 行を確かめる
+// 目的: list-ui-files.js の調べる範囲の画面のファイルの列挙と --changed の列挙と、画面のファイルが 0 件のときの終了コード 1 と標準エラーの 2 行と、--inputs の前の回の画面のファイルを足すことと、呼び出しの誤りのときの終了コード 2 と標準エラーの 2 行を確かめる
 // 引数: なし(node で直接実行するか、node --test で実行する)
 // 読むもの: 1 つ上の list-ui-files.js
 // 書くもの: 環境変数 TMPDIR の下(なければ /tmp)の一時フォルダ(終わる前に消す)
@@ -7,6 +7,8 @@
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
+const { AJV_SKIP } = require("./ajv-skip.mjs");
+if (AJV_SKIP) { console.log(`飛ばした: ${AJV_SKIP}`); process.exit(0); }
 const S = path.join(__dirname, "..", "list-ui-files.js");
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "test-list-ui-files-"));
 process.on("exit", () => fs.rmSync(D, { recursive: true, force: true }));
@@ -27,10 +29,13 @@ t("設定の JSON にある、前の一覧になかった拡張子(.erb、.astro
 t("設定の JSON の「依存と作った物のフォルダ」の下を出さない", !lines.some((l) => l.startsWith(".cache")));
 t("名前に token か theme のない .json と .md を出さない", !lines.includes("src/data.json") && !lines.includes("src/readme.md"));
 t("飛ばすフォルダの下を出さない", !lines.some((l) => l.startsWith("node_modules") || l.startsWith("dist") || l.startsWith("ui-check-results")));
+// 結果のフォルダの下のファイルが 1 件もないかを、パスの頭で見る。
 t("前のスキルの結果のフォルダ 3 つを飛ばす", !lines.some((l) => /^design-(inventory|decision|system)-results\//.test(l)));
 t("結果のフォルダの名前の一覧で飛ばし、名前が似ているだけのフォルダは飛ばさない", lines.includes("design-system-results-old/page.html"));
 t(".claude の下のスキルのスクリプトを画面のファイルにしない", !lines.some((l) => l.startsWith(".claude")));
+// 秘密の情報を持つ名前のファイルが 1 件もないかを見る。
 t("秘密の情報のファイルを出さない", !lines.some((l) => /\.env|\.pem|id_rsa|credentials/.test(l)));
+// 出た順が、並べ替えた順と同じかを比べる。
 t("パスの名前の順に並ぶ", JSON.stringify(lines) === JSON.stringify([...lines].sort()));
 
 const one = run(["--root", D, "--range", "src/a.tsx"]);
@@ -73,7 +78,23 @@ if (git("init", "-q").status !== 0) {
 }
 {
   const bad = run(["--知らない引数のテスト"]);
+  // 標準エラーが、「理由: 」の行と「ユーザーが次にすること: 」の行の 2 行を持つかを見る。
   t("呼び出しの誤りは終了コード 2 で、標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行を出す", bad.status === 2 && /^理由: .+\nユーザーが次にすること: .+/m.test(bad.stderr));
+}
+{
+  // 確定した入力.json の形は helper.mjs の fullInput で作る
+  const { fullInput } = require("./helper.mjs");
+  const inputs = (name, prev) => w(`入力/${name}.json`, JSON.stringify(fullInput({ プロジェクトのフォルダ: D, 前の回の照合した画面のファイルの一覧: prev })));
+  const listed = (r) => r.stdout.trim().split("\n").map((l) => path.relative(D, l));
+  const again = inputs("調べ直し", ["src/a.tsx", "src/c.scss", "src/消えた.css", ".env.local"].map((f) => path.join(D, f)));
+  const some = run(["--root", D, "--range", "src/a.tsx", "--inputs", again]);
+  t("--inputs は、前の回の画面のファイルのうち今あるファイルを、重なりなしで足し、秘密の情報のファイルを足さない", some.status === 0 && JSON.stringify(listed(some)) === JSON.stringify(["src/a.tsx", "src/c.scss"]));
+  const zero = run(["--root", D, "--range", "src/readme.md", "--inputs", again]);
+  t("範囲の画面のファイルが 0 件でも、--inputs で足したあとに 1 件以上なら終了コード 0", zero.status === 0 && JSON.stringify(listed(zero)) === JSON.stringify(["src/a.tsx", "src/c.scss"]));
+  const first = inputs("最初", []);
+  t("前の回の一覧が 0 件の --inputs は、何も足さず、0 件の範囲は終了コード 1", run(["--root", D, "--range", "src/readme.md", "--inputs", first]).status === 1 && listed(run(["--root", D, "--range", "src/a.tsx", "--inputs", first])).length === 1);
+  const stops = [run(["--root", D, "--inputs"]), run(["--root", D, "--inputs", path.join(D, "ない.json")]), run(["--root", D, "--inputs", w("入力/違う.json", "{}")])];
+  t("--inputs の値がない、ファイルがない、形に合わないときは終了コード 2 と 2 行", stops.every((r) => r.status === 2 && r.stderr.trim().split("\n").length === 2));
 }
 {
   const { isClassAttr } = require("../list-ui-files.js");

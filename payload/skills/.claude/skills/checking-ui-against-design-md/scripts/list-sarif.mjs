@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// 目的: 指摘の一覧.json(調べ直しの結果.json)の SARIF 2.1.0 の形と、このスキルの中で使う指摘 1 件の形(まとめた指摘)を行き来させる部品。推し量ったファイルの画面の指摘の指紋は、ファイルを入れず、URL と写真の中の場所かセレクタから作る。まとめた指摘から SARIF の結果 1 件を作る(resultFromFinding)、SARIF の結果から表示用の指摘を作る(listView)、前の回との比較と直さない記録との照合などから表示の名前を決める(displayOf)、一覧の版を出す(listVersion)。ほかのスクリプトが読み込んで使う
+// 目的: 指摘の一覧.json(調べ直しの結果.json)の SARIF 2.1.0 の形と、このスキルの中で使う指摘 1 件の形(まとめた指摘)を行き来させる部品。指紋は、作り方ごとに名前を分ける(ファイルと引用からは fileQuote/v1、URL と写真の中の場所かセレクタからは screenPlace/v1、ファイルと行の番号からは fileLine/v1)。推し量ったファイルの画面の指摘の指紋は、ファイルを入れず、URL と写真の中の場所かセレクタから作る。結果から指紋を取り出し(fingerprintIn)、前の版の一覧とも比べられるように指紋の名前を除く(fingerprintHash)、番号と指紋と規則の並びを作る(identitiesOf)、番号と指紋と規則が同じ 1 件を指すかを確かめる(identityProblems)、まとめた指摘から SARIF の結果 1 件を作る(resultFromFinding)、SARIF の結果から表示用の指摘を作る(listView)、前の回との比較と直さない記録との照合などから表示の名前を決める(displayOf)、一覧の版を出す(listVersion)。ほかのスクリプトが読み込んで使う
 // 引数: なし(部品。実行しない)
 // 読むもの: なし
 // 書くもの: なし
-// 終了コード: なし
+// 終了コード: 該当なし(部品)
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -17,7 +17,9 @@ export const SARIF_SCHEMA = 'https://json.schemastore.org/sarif-2.1.0.json';
 export const NOT_FOUND_NOTE = '直していないが、今回の突き合わせでは見つからなかった';
 export const CHANGED_NOTE = '規則か重さが変わった';
 
+// 改行と空白の並びの違いだけで別の引用としないため、1 つの空白にそろえる。
 export const squash = (t) => String(t ?? '').replace(/\s+/g, ' ').trim();
+// Windows の区切り(\)のパスも、/ の区切りにそろえて出すため。
 const slash = (p) => String(p).split(path.sep).join('/');
 const asArray = (v) => (Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]);
 
@@ -44,13 +46,33 @@ export function screenQuote(f) {
   return `${f.url} の ${squash(f.photo_area) || squash(f.selector)}`;
 }
 
-// まとめた指摘 1 件の指紋(fileQuote/v1)。ファイルと引用が決まれば、その 2 つから作る。引用がない画面の指摘は、引用の代わりに「<url> の <photo_area か selector>」から作る
+// 指紋の名前。作り方が違う指紋を、同じ名前で書かないため、作り方ごとに分ける
+export const FINGERPRINT_NAMES = ['fileQuote/v1', 'screenPlace/v1', 'fileLine/v1'];
+// 指紋の、名前のあとの 32 桁。前の版の一覧と記録は、どの作り方の指紋も fileQuote/v1 の名前で持つので、前の回と比べるときは、この部分だけを比べる
+export const fingerprintHash = (fp) => String(fp).slice(String(fp).lastIndexOf(':') + 1);
+const named = (name, fp) => `${name}:${fingerprintHash(fp)}`;
+// SARIF の結果 1 件の指紋
+export const fingerprintIn = (res) => FINGERPRINT_NAMES.map((n) => res.partialFingerprints?.[n]).find((v) => v !== undefined);
+
+// 一覧の指摘ごとの、番号と指紋と規則。承認と直した行が、別のファイルの指摘を指すときの識別に使う
+export const identitiesOf = (sarif) => sarif.runs[0].results.map((r) => ({ number: r.properties.number, fingerprint: fingerprintIn(r), ruleId: r.ruleId }));
+
+// items(番号と指紋と規則を持つ件の配列)のうち、一覧の同じ 1 件を指さない件の、外れの行を返す。指摘は、指紋と規則で探す。同じ指紋と規則の指摘が 2 件以上あるときも、その中に番号が同じ指摘がなければ、別の指摘を指さないように、外れとする
+export function identityProblems(items, identities, at) {
+  return items.flatMap((x, i) => {
+    const same = identities.filter((e) => e.fingerprint === x.fingerprint && e.ruleId === x.ruleId);
+    if (same.some((e) => e.number === x.number)) return [];
+    return [`${at}/${i}: 番号 ${x.number} の指紋と規則が、一覧の指摘 ${x.number} と合わない(同じ指紋と規則の指摘: ${same.map((e) => e.number).join('、') || 'なし'})。直し方: 番号を選び直す`];
+  });
+}
+
+// まとめた指摘 1 件の指紋。ファイルと引用が決まれば、その 2 つから作る(fileQuote/v1)。引用がない画面の指摘と、推し量ったファイルの画面の指摘は、「<url> の <photo_area か selector>」から作る(screenPlace/v1)。ほかの引用のない指摘は、行の番号から作る(fileLine/v1)
 export function fingerprintOf(f) {
   // 推し量ったファイルは、回ごとに変わるので、ファイルが決まらない画面の指摘として、指紋に入れない
   const guessed = f.file_guessed === true;
   if (f.file && !guessed && squash(f.quote) !== '') return fileQuote(f.file, f.quote);
-  if ('url' in f) return fileQuote(guessed ? '' : f.file || '', screenQuote(f));
-  return fileQuote(f.file || '', `${f.line ?? 0}`);
+  if ('url' in f) return named('screenPlace/v1', fileQuote(guessed ? '' : f.file || '', screenQuote(f)));
+  return named('fileLine/v1', fileQuote(f.file || '', `${f.line ?? 0}`));
 }
 
 // まとめた指摘 1 件から、SARIF の結果 1 件を作る(前の回との比較などの欄は、突き合わせるスクリプトが足す)
@@ -71,7 +93,8 @@ export function resultFromFinding(f, root) {
     if (!path.posix.isAbsolute(file)) artifactLocation.uriBaseId = '%SRCROOT%';
     r.locations = [{ physicalLocation: { artifactLocation, region } }];
   }
-  r.partialFingerprints = { 'fileQuote/v1': fingerprintOf({ ...f, file }) };
+  const print = fingerprintOf({ ...f, file });
+  r.partialFingerprints = { [print.slice(0, print.lastIndexOf(':'))]: print };
   const p = {
     number: f.number,
     重さ: f.weight,
@@ -109,6 +132,7 @@ export function ruleOf(id, text, line, weight) {
   return { id, fullDescription: { text }, properties: { rule_line: line, 重さ: weight } };
 }
 export function rulesOfFinding(f) {
+  // 規則の文だけを出すため、頭の「<番号>: 」を除く。
   const text = (viewpoint, id) => String(viewpoint ?? '').replace(new RegExp(`^${id}:\\s*`), '') || String(viewpoint ?? id);
   const out = [ruleOf(f.rule_id, text(f.rule_viewpoint, f.rule_id), f.rule_line, f.weight)];
   for (const r of f.related_rules ?? []) out.push(ruleOf(r.rule_id, text(r.rule_viewpoint, r.rule_id), r.rule_line, r.weight));
@@ -149,7 +173,7 @@ export function findingView(res, rules, records = []) {
   const line = Number.isInteger(region.startLine) ? region.startLine : 0;
   const rule = (id) => rules.get(id) ?? { text: '', line: 0, weight: '' };
   const main = rule(res.ruleId);
-  const fp = res.partialFingerprints['fileQuote/v1'];
+  const fp = fingerprintIn(res);
   const disp = displayOf(p);
   const f = {
     number: p.number,
@@ -197,7 +221,7 @@ export function findingView(res, rules, records = []) {
   f.fixed_line = disp.label === NEW_FIXED;
   f.not_found_again = p['前の回との比較'] === 'なくなった' && disp.label === '残っている';
   if (p['前の回の番号'] !== undefined) f.previous_number = p['前の回の番号'];
-  const hit = records.filter((r) => r.指紋 === fp);
+  const hit = records.filter((r) => fingerprintHash(r.指紋) === fingerprintHash(fp));
   if (disp.label === OTHER || disp.label === '直さないと決めた') {
     const row = hit[0];
     if (row) { f.not_fix_rule = row.規則; f.not_fix_reason = row.理由; }
@@ -218,4 +242,5 @@ export function listView(sarif, records = []) {
 // SARIF の一覧の文字列を作る(2 つの空白の字下げ、末尾の改行)
 export const sarifText = (sarif) => `${JSON.stringify(sarif, null, 2)}\n`;
 
+// SARIF の基準の URI は末尾が / でなければならないので、/ をちょうど 1 つにする。
 export const fileUriOf = (dir) => pathToFileURL(`${slash(dir).replace(/\/+$/, '')}/`).href;

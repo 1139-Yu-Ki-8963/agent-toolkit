@@ -1,0 +1,187 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "確定した入力の形",
+  "description": "resolve-inputs.mjs が標準出力に出し、一時フォルダの 確定した入力.json に置く、依頼の内容と前の回の一覧から決めた入力。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "DESIGN.md のパス",
+    "調べる範囲",
+    "入口のファイルか",
+    "画面のパスの一覧",
+    "終わり方",
+    "プロジェクトのフォルダ",
+    "開始日時",
+    "結果の置き場",
+    "結果のフォルダ",
+    "書く先のフォルダ",
+    "直さないと決めた箇所の一覧",
+    "直した画面のファイルの一覧",
+    "調べ直しか",
+    "調べ直しの回",
+    "前の回の一覧の json",
+    "前の回の DESIGN.md の版",
+    "前の回の照合した画面のファイルの一覧",
+    "DESIGN.md の版"
+  ],
+  "properties": {
+    "DESIGN.md のパス": {
+      "type": "string",
+      "minLength": 1
+    },
+    "調べる範囲": {
+      "type": "string",
+      "minLength": 1
+    },
+    "入口のファイルか": {
+      "enum": [
+        "入口のファイル",
+        "入口のファイルでない"
+      ]
+    },
+    "画面のパスの一覧": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "終わり方": {
+      "enum": [
+        "報告まで",
+        "修正まで",
+        "直した行の直しまで"
+      ]
+    },
+    "プロジェクトのフォルダ": {
+      "type": "string",
+      "minLength": 1
+    },
+    "開始日時": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{4}$"
+    },
+    "結果の置き場": {
+      "type": "string",
+      "minLength": 1
+    },
+    "結果のフォルダ": {
+      "type": "string",
+      "minLength": 1
+    },
+    "書く先のフォルダ": {
+      "type": "string",
+      "minLength": 1
+    },
+    "直さないと決めた箇所の一覧": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "指摘の番号",
+          "引用",
+          "規則",
+          "理由",
+          "指紋",
+          "決めた日"
+        ],
+        "properties": {
+          "指摘の番号": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "引用": {
+            "type": "string",
+            "minLength": 1
+          },
+          "規則": {
+            "type": "string",
+            "pattern": "^(Colors|Typography|Layout|Elevation|Shapes|Components|Motion|Accessibility)-[0-9]{2,}$"
+          },
+          "理由": {
+            "type": "string",
+            "minLength": 1
+          },
+          "指紋": {
+            "type": "string",
+            "pattern": "^(fileQuote|screenPlace|fileLine)/v1:[0-9a-f]{32}$"
+          },
+          "決めた日": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "ファイル": {
+            "type": "string",
+            "minLength": 1
+          },
+          "行": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "description": "記録の 1 件。ファイルと行が決まらない記録は、ファイルと行の欄を持たない"
+      }
+    },
+    "直した画面のファイルの一覧": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "調べ直しか": {
+      "enum": [
+        "最初の照合",
+        "調べ直し"
+      ]
+    },
+    "調べ直しの回": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "integer",
+          "minimum": 2
+        }
+      ],
+      "description": "最初の照合では null"
+    },
+    "前の回の一覧の json": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "minLength": 1
+        }
+      ],
+      "description": "最初の照合では null"
+    },
+    "前の回の DESIGN.md の版": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      ],
+      "description": "最初の照合と、前の回の一覧に版がないときは null"
+    },
+    "前の回の照合した画面のファイルの一覧": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "DESIGN.md の版": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

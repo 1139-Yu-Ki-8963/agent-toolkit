@@ -9,11 +9,13 @@ import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { world, round, finding, checkAndWrite, renderAll, run } from './helper.mjs';
+import { spawnSync } from 'node:child_process';
+import { SCRIPTS, world, round, finding, checkAndWrite, renderAll, run } from './helper.mjs';
 
 const worlds = [];
 after(() => worlds.forEach((w) => w.cleanup()));
 const mk = () => { const w = world('show-result'); worlds.push(w); return w; };
+// 標準エラーが、理由と次にすることの 2 行だけであることを確かめるため
 const TWO_LINES = /^理由: [^\n]+\nユーザーが次にすること: [^\n]+\n$/;
 
 test('最初の突き合わせで指摘が 1 件以上のときは、重さごとの行と決めてもらうことと件数を出す', { skip: AJV_SKIP }, () => {
@@ -24,9 +26,11 @@ test('最初の突き合わせで指摘が 1 件以上のときは、重さご�
   const x = run('show-result.mjs', r.tmp);
   assert.equal(x.status, 0, x.stderr);
   const lines = x.stdout.trim().split('\n');
+  // 1 行目が、件数と一覧のファイルのパスを持つことを確かめるため
   assert.match(lines[0], /^調べ終わりました。指摘は 2 件です。一覧のファイル: .*指摘の一覧\.html$/);
   assert.ok(lines.includes('直す(1 件)') && lines.includes('できれば直す(1 件)'));
   assert.ok(lines.includes('1. a.css:3 問題 3'));
+  // 決めてもらうことの行が、案とおすすめを 1 行に持つことを確かめるため
   assert.ok(lines.some((l) => /^2\. 案 1: `案 1 の文`。案 2: `案 2 の文`。おすすめ: 案 1\(/.test(l)));
   assert.ok(lines.includes('画面で確かめていない規則: 0 件'));
   assert.ok(lines.some((l) => l.startsWith('2. 案 1:')) && lines.some((l) => l.includes('おすすめ: 案 1(')));
@@ -39,6 +43,7 @@ test('最初の突き合わせで指摘が 0 件のときは、3 行だけを出
   assert.equal(renderAll(w, r).status, 0);
   const x = run('show-result.mjs', r.tmp);
   assert.equal(x.stdout.trim().split('\n').length, 3);
+  // 指摘が 0 件のときの 1 行目を確かめるため
   assert.match(x.stdout, /^調べ終わりました。範囲の中に、DESIGN.md の規則に合わない箇所はありませんでした。/);
 });
 
@@ -51,6 +56,7 @@ test('調べ直しのときは、表示の名前ごとの番号と、新しく�
   checkAndWrite(w, r2, [finding(w, 'Colors-01', 5), finding(w, 'Colors-01', 12), finding(w, 'Colors-01', 15)]);
   assert.equal(renderAll(w, r2).status, 0);
   const lines = run('show-result.mjs', r2.tmp).stdout.trim().split('\n');
+  // 調べ直しの 1 行目が、結果の HTML のパスを持つことを確かめるため
   assert.match(lines[0], /^調べ直しました。結果の HTML: .*調べ直しの結果\.html$/);
   assert.ok(lines.includes('直った: 1'));
   assert.ok(lines.includes('直ったに入れなかった: 範囲の外 なし、直さないと決めた なし、規則が消えた なし'));
@@ -68,5 +74,28 @@ test('確定した入力がないときは 2、一覧を読めないときは 1 
   assert.match(none.stderr, TWO_LINES);
   const x = run('show-result.mjs', r.tmp);
   assert.equal(x.status, 1);
+  assert.match(x.stderr, TWO_LINES);
+});
+
+test('答え方の案内は、「チャットに貼る文をコピー」でできた文を貼ることを書き、保存を頼まない。シンボリックリンク越しに実行しても同じ文を出す', { skip: AJV_SKIP }, () => {
+  const w = mk();
+  const r = round(w);
+  assert.equal(checkAndWrite(w, r, [finding(w, 'Colors-01', 3)]).status, 0);
+  assert.equal(renderAll(w, r).status, 0);
+  const x = run('show-result.mjs', r.tmp);
+  assert.equal(x.status, 0, x.stderr);
+  assert.ok(x.stdout.includes('「チャットに貼る文をコピー」でできた文をチャットに貼る') && !x.stdout.includes('保存'), x.stdout);
+  const link = path.join(w.base, 'リンク');
+  fs.symlinkSync(SCRIPTS, link, 'dir');
+  const y = spawnSync(process.execPath, [path.join(link, 'show-result.mjs'), r.tmp], { encoding: 'utf8' });
+  assert.equal(y.status, 0, y.stderr);
+  assert.equal(y.stdout, x.stdout);
+});
+
+test('想定外の誤り(確定した入力.json が null)は、終了コード 2 と標準エラーの 2 行で終わる', () => {
+  const w = mk();
+  fs.writeFileSync(path.join(w.base, '確定した入力.json'), 'null');
+  const x = run('show-result.mjs', w.base);
+  assert.equal(x.status, 2, x.stderr);
   assert.match(x.stderr, TWO_LINES);
 });

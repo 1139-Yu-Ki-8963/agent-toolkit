@@ -28,15 +28,19 @@ test('書いた一覧は合格(終了コード 0)', { skip: AJV_SKIP }, () => as
 test('必須の欄がない、書いていない欄がある、値の型が違う、番号の書式が違うときは、終了コード 1 で欄の場所を出す', { skip: AJV_SKIP }, () => {
   const c = written();
   edit(c.file, (j) => { delete j.runs[0].results[0].message; });
+  // 標準エラーの文に、外れた箇所か原因が出ることを確かめるため
   assert.match(check(c).stderr, /\/runs\/0\/results\/0\/message: 必須の欄がない/);
   const d = written();
   edit(d.file, (j) => { j.runs[0].results[0].properties.余分 = 1; });
+  // 標準エラーの文に、外れた箇所か原因が出ることを確かめるため
   assert.match(check(d).stderr, /形にない欄がある/);
   const e = written();
   edit(e.file, (j) => { j.runs[0].results[0].properties.number = '1'; });
+  // 標準エラーの文に、外れた箇所か原因が出ることを確かめるため
   assert.match(check(e).stderr, /properties\/number: 値の型が integer でない/);
   const f = written();
   edit(f.file, (j) => { j.runs[0].results[0].partialFingerprints['fileQuote/v1'] = 'abc'; });
+  // 標準エラーの文に、外れた箇所か原因が出ることを確かめるため
   assert.match(check(f).stderr, /正規表現/);
   assert.equal(check(f).status, 1);
 });
@@ -46,6 +50,7 @@ test('規則の番号が DESIGN.md にないと、終了コード 1 で、ruleId
   edit(c.file, (j) => { j.runs[0].results[0].ruleId = 'Colors-99'; j.runs[0].tool.driver.rules[0].id = 'Colors-99'; });
   const x = check(c);
   assert.equal(x.status, 1);
+  // 標準エラーの文に、外れた箇所か原因が出ることを確かめるため
   assert.match(x.stderr, /\/runs\/0\/results\/0\/ruleId: 値 Colors-99 が DESIGN.md に語としてない/);
   assert.equal(check(c, '--no-links').status, 0);
 });
@@ -55,6 +60,7 @@ test('引用が指摘の行にないと、終了コード 1 で場所を出す�
   edit(c.file, (j) => { j.runs[0].results[0].locations[0].physicalLocation.region.snippet.text = 'ない引用'; });
   const x = check(c);
   assert.equal(x.status, 1);
+  // 標準エラーの文に、外れた箇所か原因が出ることを確かめるため
   assert.match(x.stderr, /locations\/0\/physicalLocation\/region\/snippet\/text: a\.css の 3 行から 3 行に引用がない/);
   assert.equal(check(c, '--no-quotes').status, 0);
   const d = written();
@@ -80,5 +86,6 @@ test('一覧が読めないときと引数が違うときは、終了コード 2
   assert.equal(run('check-list-json.mjs', c.file).status, 2);
   const x = run('check-list-json.mjs', path.join(c.w.base, 'ない.json'), c.w.design, c.w.proj);
   assert.equal(x.status, 2);
+  // 標準エラーの文に、外れた箇所か原因が出ることを確かめるため
   assert.match(x.stderr, /を読めない/);
 });

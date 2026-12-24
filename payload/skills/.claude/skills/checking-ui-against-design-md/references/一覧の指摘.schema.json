@@ -1,0 +1,407 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "一覧の指摘の形",
+  "description": "write-list-json.mjs が一時フォルダの 一覧の指摘.json に書く、一覧の JSON(SARIF)の結果を、表示に使う欄の並びにした指摘。",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "number",
+      "weight",
+      "single",
+      "rule_id",
+      "rule_line",
+      "rule_viewpoint",
+      "rule_quote",
+      "file",
+      "line",
+      "quote",
+      "occurrence",
+      "problem",
+      "fix_before",
+      "fix_after",
+      "fix_reason",
+      "decision_needed",
+      "checked_by",
+      "kind",
+      "line_end",
+      "insert_after",
+      "fingerprint",
+      "comparison",
+      "display",
+      "note",
+      "status",
+      "fixed_line",
+      "not_found_again"
+    ],
+    "properties": {
+      "number": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "weight": {
+        "enum": [
+          "直す",
+          "できれば直す"
+        ]
+      },
+      "single": {
+        "type": "boolean"
+      },
+      "rule_id": {
+        "type": "string",
+        "pattern": "^(Colors|Typography|Layout|Elevation|Shapes|Components|Motion|Accessibility)-[0-9]{2,}$"
+      },
+      "rule_line": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "rule_viewpoint": {
+        "type": "string",
+        "minLength": 1
+      },
+      "rule_quote": {
+        "type": "string",
+        "minLength": 1
+      },
+      "file": {
+        "type": "string",
+        "pattern": "^[\\s\\S]*$",
+        "description": "空の文字列を許す。画面の指摘で、ファイルを推し量れないことがあるため"
+      },
+      "line": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "行が決まらない画面の指摘は 0"
+      },
+      "quote": {
+        "type": "string",
+        "pattern": "^[\\s\\S]*$",
+        "description": "空の文字列を許す。引用するコードのない画面の指摘と、追加する直しがあるため"
+      },
+      "occurrence": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "problem": {
+        "type": "string",
+        "minLength": 1
+      },
+      "fix_before": {
+        "type": "string",
+        "pattern": "^[\\s\\S]*$",
+        "description": "空の文字列を許す。追加する直しと、引用するコードのない画面の指摘があるため"
+      },
+      "fix_after": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$",
+            "description": "空の文字列を許す。前の文を消すだけの直しは、後の文が空になるため"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[\\s\\S]*$",
+              "description": "空の文字列を許す。前の文を消すだけの直しは、後の文が空になるため"
+            },
+            "minItems": 2
+          }
+        ]
+      },
+      "fix_reason": {
+        "type": "string",
+        "minLength": 1
+      },
+      "decision_needed": {
+        "type": "boolean"
+      },
+      "checked_by": {
+        "type": "array",
+        "items": {
+          "enum": [
+            "code",
+            "measure",
+            "photo"
+          ]
+        },
+        "minItems": 1
+      },
+      "kind": {
+        "enum": [
+          "replace",
+          "insert"
+        ]
+      },
+      "line_end": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "insert_after": {
+        "type": "string",
+        "pattern": "^[\\s\\S]*$",
+        "description": "空の文字列を許す。ファイルの末尾に追加する直しがあるため"
+      },
+      "fingerprint": {
+        "type": "string",
+        "pattern": "^(fileQuote|screenPlace|fileLine)/v1:[0-9a-f]{32}$"
+      },
+      "comparison": {
+        "enum": [
+          "新しく出た",
+          "変わらない",
+          "変わった",
+          "なくなった"
+        ]
+      },
+      "display": {
+        "enum": [
+          "残っている",
+          "新しく出た(直しで書き換えた行)",
+          "新しく出た(書き換えていない行)",
+          "直った",
+          "範囲の外",
+          "規則が消えた",
+          "直さないと決めた",
+          "直さないと決めた箇所への、別の決まりの指摘"
+        ]
+      },
+      "note": {
+        "type": "string",
+        "pattern": "^[\\s\\S]*$",
+        "description": "空の文字列を許す。添える文のない表示の名前があるため"
+      },
+      "status": {
+        "enum": [
+          "新しく出た",
+          "残っている",
+          "直った",
+          "範囲の外",
+          "規則が消えた",
+          "直さないと決めた",
+          "直さないと決めた箇所への、別の決まりの指摘"
+        ]
+      },
+      "fixed_line": {
+        "type": "boolean"
+      },
+      "not_found_again": {
+        "type": "boolean"
+      },
+      "recommended": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "recommend_reason": {
+        "type": "string",
+        "pattern": "^[\\s\\S]*$",
+        "description": "空の文字列を許す。前の回の一覧の写しが、理由を持たないことがあるため"
+      },
+      "after_look": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "minItems": 2
+          }
+        ],
+        "description": "レビュアーの 1 人でも見た目を持たない案があるときは、欄を持たない"
+      },
+      "other_changes": {
+        "type": "array",
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "file",
+              "before",
+              "after"
+            ],
+            "properties": {
+              "file": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "before": {
+                "type": "string",
+                "minLength": 1
+              },
+              "after": {
+                "type": "string",
+                "pattern": "^[\\s\\S]*$",
+                "description": "空の文字列を許す。変更の前の文を消すだけの変更があるため"
+              },
+              "occurrence": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        },
+        "minItems": 1
+      },
+      "url": {
+        "type": "string",
+        "minLength": 1
+      },
+      "width": {
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": 1
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "minItems": 1
+          }
+        ]
+      },
+      "selector": {
+        "type": "string",
+        "pattern": "^[\\s\\S]*$",
+        "description": "空の文字列を許す。写真から出した指摘は、セレクタが分からないことがあるため"
+      },
+      "photo": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          }
+        ]
+      },
+      "photo_area": {
+        "type": "string",
+        "pattern": "\\S"
+      },
+      "file_guessed": {
+        "type": "boolean"
+      },
+      "needs_value": {
+        "enum": [
+          "値",
+          "手"
+        ]
+      },
+      "limit_basis": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "file",
+            "line",
+            "quote"
+          ],
+          "properties": {
+            "file": {
+              "type": "string",
+              "minLength": 1
+            },
+            "line": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "quote": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "minItems": 1
+      },
+      "split": {
+        "const": true
+      },
+      "split_yes": {
+        "type": "string",
+        "minLength": 1
+      },
+      "split_no": {
+        "type": "string",
+        "minLength": 1
+      },
+      "same_place_numbers": {
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "minItems": 1
+      },
+      "related_rules": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "rule_id",
+            "rule_line",
+            "rule_viewpoint",
+            "rule_quote",
+            "weight"
+          ],
+          "properties": {
+            "rule_id": {
+              "type": "string",
+              "pattern": "^(Colors|Typography|Layout|Elevation|Shapes|Components|Motion|Accessibility)-[0-9]{2,}$"
+            },
+            "rule_line": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "rule_viewpoint": {
+              "type": "string",
+              "minLength": 1
+            },
+            "rule_quote": {
+              "type": "string",
+              "minLength": 1
+            },
+            "weight": {
+              "enum": [
+                "直す",
+                "できれば直す"
+              ]
+            }
+          }
+        },
+        "minItems": 1
+      },
+      "previous_number": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "not_fix_rule": {
+        "type": "string",
+        "pattern": "^(Colors|Typography|Layout|Elevation|Shapes|Components|Motion|Accessibility)-[0-9]{2,}$"
+      },
+      "not_fix_reason": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

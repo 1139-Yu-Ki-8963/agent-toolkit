@@ -7,6 +7,8 @@
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
+const { AJV_SKIP } = require("./ajv-skip.mjs");
+if (AJV_SKIP) { console.log(`飛ばした: ${AJV_SKIP}`); process.exit(0); }
 const S = path.join(__dirname, "..", "list-css-vars.js");
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "test-list-css-vars-"));
 process.on("exit", () => fs.rmSync(D, { recursive: true, force: true }));
@@ -51,6 +53,7 @@ t("引数がないと終了コード 2", run([]).status === 2);
 t("ないフォルダは終了コード 2", run(["--root", path.join(D, "none"), "--out", out]).status === 2);
 {
   const bad = run(["--知らない引数のテスト"]);
+  // 標準エラーが、「理由: 」の行と「ユーザーが次にすること: 」の行の 2 行を持つかを見る。
   t("呼び出しの誤りは終了コード 2 で、標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行を出す", bad.status === 2 && /^理由: .+\nユーザーが次にすること: .+/m.test(bad.stderr));
 }
 process.exit(failed);

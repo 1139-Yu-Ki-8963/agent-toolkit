@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: list-sarif.mjs の、指紋の作り方(コードの指摘は、ファイルと引用から。引用のない画面の指摘は、URL と写真の中の場所かセレクタから)、まとめた指摘から SARIF の結果への変換と、表示用の指摘への戻し、表示の名前の決め方(前の回との比較と直さない記録との照合の組み合わせ)、一覧の版を確かめる
+// 目的: list-sarif.mjs の、指紋の作り方(コードの指摘は、ファイルと引用から。引用のない画面の指摘は、URL と写真の中の場所かセレクタから)と作り方ごとの名前、番号と指紋と規則が一覧の同じ 1 件を指すかの確かめ、まとめた指摘から SARIF の結果への変換と、表示用の指摘への戻し、表示の名前の決め方(前の回との比較と直さない記録との照合の組み合わせ)、一覧の版を確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の list-sarif.mjs と fingerprint.mjs
 // 書くもの: なし
@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileQuote } from '../fingerprint.mjs';
-import { displayOf, fingerprintOf, listVersion, listView, relUri, resultFromFinding, rulesOfFinding, today, NEW_FIXED, NEW_OTHER, OTHER } from '../list-sarif.mjs';
+import { displayOf, fingerprintHash, fingerprintIn, fingerprintOf, identitiesOf, identityProblems, listVersion, listView, relUri, resultFromFinding, rulesOfFinding, today, NEW_FIXED, NEW_OTHER, OTHER } from '../list-sarif.mjs';
 
 const code = { number: 4, rule_id: 'Colors-01', rule_line: 12, rule_viewpoint: 'Colors-01: 規則の文', weight: '直す', file: 'src/a.css', line: 3, line_end: 3, quote: 'color:  red;', occurrence: 1, problem: '問題', fix_before: 'color:  red;', fix_after: 'color: blue;', fix_reason: '理由', decision_needed: false, kind: 'replace', checked_by: ['code'], single: false };
 
@@ -16,10 +16,36 @@ test('指紋は、ファイルと空白をそろえた引用から作り、規�
   assert.equal(fingerprintOf({ ...code, rule_id: 'Layout-01' }), fingerprintOf(code));
 });
 
+// 指紋の名前だけを替える(32 桁は、前の版と同じ作り方のまま)
+const renamed = (name, print) => `${name}:${print.split(':').at(-1)}`;
+
+test('行だけの指摘の指紋は fileLine/v1 の名前で、結果は、作り方の名前の欄を 1 つだけ持つ', () => {
+  const lineOnly = { ...code, quote: '', line: 7 };
+  assert.equal(fingerprintOf(lineOnly), renamed('fileLine/v1', fileQuote('src/a.css', '7')));
+  const screen = { ...code, file: '', quote: '', url: 'http://localhost:3000/', photo_area: '右上のボタン', width: [375], photo: ['p.png'] };
+  for (const [f, name] of [[code, 'fileQuote/v1'], [screen, 'screenPlace/v1'], [lineOnly, 'fileLine/v1']]) {
+    const res = resultFromFinding(f, '/p');
+    assert.deepEqual(Object.keys(res.partialFingerprints), [name]);
+    assert.equal(fingerprintIn(res), fingerprintOf(f));
+    assert.ok(fingerprintIn(res).startsWith(`${name}:`));
+    assert.equal(fingerprintHash(fingerprintIn(res)).length, 32);
+  }
+});
+
+test('番号と指紋と規則が同じ 1 件を指さない件は、外れになる。同じ指紋と規則の指摘が 2 件あるときは、番号がその中にあるときだけ合う', () => {
+  const res = (number, over = {}) => { const r = resultFromFinding({ ...code, ...over }, '/p'); r.properties.number = number; return r; };
+  const ids = identitiesOf({ runs: [{ results: [res(1), res(2), res(3, { rule_id: 'Layout-01' }), res(4, { quote: 'x' })] }] });
+  assert.deepEqual(identityProblems(ids, ids, '/fix'), []);
+  const [one] = ids;
+  assert.match(identityProblems([{ ...one, number: 3 }], ids, '/fix')[0], /^\/fix\/0: 番号 3 .+同じ指紋と規則の指摘: 1、2/, '別の規則の指摘の番号');
+  assert.match(identityProblems([{ ...one, number: 4 }], ids, '/fix')[0], /番号 4/, '別の指紋の指摘の番号');
+  assert.match(identityProblems([{ ...one, ruleId: 'Motion-01' }], ids, '/fix')[0], /同じ指紋と規則の指摘: なし/);
+});
+
 test('引用のない画面の指摘は、URL と写真の中の場所(なければセレクタ)から指紋を作る', () => {
   const screen = { ...code, file: '', quote: '', url: 'http://localhost:3000/', photo_area: '右上のボタン', selector: '', width: [375], photo: ['p.png'], file_guessed: false };
-  assert.equal(fingerprintOf(screen), fileQuote('', 'http://localhost:3000/ の 右上のボタン'));
-  assert.equal(fingerprintOf({ ...screen, photo_area: undefined, selector: '.btn' }), fileQuote('', 'http://localhost:3000/ の .btn'));
+  assert.equal(fingerprintOf(screen), renamed('screenPlace/v1', fileQuote('', 'http://localhost:3000/ の 右上のボタン')));
+  assert.equal(fingerprintOf({ ...screen, photo_area: undefined, selector: '.btn' }), renamed('screenPlace/v1', fileQuote('', 'http://localhost:3000/ の .btn')));
   const r = resultFromFinding(screen, '/p');
   assert.equal(r.locations, undefined);
 });
@@ -27,7 +53,7 @@ test('引用のない画面の指摘は、URL と写真の中の場所(なけれ
 test('推し量ったファイルの画面の指摘の指紋は、推し量ったファイルが変わっても同じで、行を持たない引用のない指摘は、startLine を持たない', () => {
   const screen = { ...code, quote: 'color: red;', url: 'http://localhost:3000/', photo_area: '右上のボタン', selector: '', width: [375], photo: ['p.png'], file_guessed: true };
   assert.equal(fingerprintOf(screen), fingerprintOf({ ...screen, file: 'src/other.css', line: 9 }));
-  assert.equal(fingerprintOf(screen), fileQuote('', 'http://localhost:3000/ の 右上のボタン'));
+  assert.equal(fingerprintOf(screen), renamed('screenPlace/v1', fileQuote('', 'http://localhost:3000/ の 右上のボタン')));
   const none = resultFromFinding({ ...screen, file_guessed: false, quote: '', line: 5 }, '/p');
   assert.equal(none.locations[0].physicalLocation.region.startLine, undefined);
 });

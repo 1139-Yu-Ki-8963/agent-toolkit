@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: collect-access-sources.mjs の、文書の中の画面のパスを持つ行の取り出し(前後 2 行、上限)と、権限の材料.json の書き出し(権限のグループ、利用者、画面ごとの候補の行)を確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ../collect-access-sources.mjs と、同じフォルダの sample-app/(あるときだけ)
+// 読むもの: ../collect-access-sources.mjs と、同じフォルダの sample-app/(あるときだけ)と、.tools/node_modules の Ajv 一式(ajv-skip.mjs が、あるかを見る)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test } from 'node:test';

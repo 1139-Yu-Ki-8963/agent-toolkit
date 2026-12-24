@@ -1,0 +1,321 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "checking-ui-against-design-md",
+          "rules": [
+            {
+              "id": "Colors-01",
+              "fullDescription": {
+                "text": "本文の文字の色は `colors.text` とする"
+              },
+              "properties": {
+                "rule_line": 26,
+                "重さ": "直す"
+              }
+            }
+          ]
+        }
+      },
+      "originalUriBaseIds": {
+        "%SRCROOT%": {
+          "uri": "file:///work/my-app/"
+        }
+      },
+      "results": [
+        {
+          "ruleId": "Colors-01",
+          "level": "error",
+          "message": {
+            "text": "見出しの文字の色が、colors.text の値でない"
+          },
+          "partialFingerprints": {
+            "screenPlace/v1": "screenPlace/v1:6a6464dc2df163b4f9fced2a65da58be"
+          },
+          "properties": {
+            "number": 1,
+            "重さ": "直す",
+            "single": false,
+            "occurrence": 1,
+            "kind": "replace",
+            "fix_after": "color: #1A1A1C;",
+            "fix_reason": "colors.text の値に合わせる",
+            "decision_needed": false,
+            "checked_by": [
+              "photo"
+            ],
+            "画面": {
+              "url": "http://localhost:3000/",
+              "width": [
+                375
+              ],
+              "photo": [
+                "p.png"
+              ],
+              "file_guessed": false,
+              "selector": ".title"
+            },
+            "前の回との比較": "新しく出た",
+            "直さない記録との照合": "なし"
+          }
+        },
+        {
+          "ruleId": "Colors-01",
+          "level": "error",
+          "message": {
+            "text": "文字の色が #333333 で、colors.text の値でない"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/a.css",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "snippet": {
+                    "text": "color: #333333;"
+                  },
+                  "startLine": 2,
+                  "endLine": 2
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "fileQuote/v1": "fileQuote/v1:f28d6d26b369900c6f0db1622babcca0"
+          },
+          "properties": {
+            "number": 2,
+            "重さ": "直す",
+            "single": false,
+            "occurrence": 1,
+            "kind": "replace",
+            "fix_before": "color: #333333;",
+            "fix_after": "color: #1A1A1C;",
+            "fix_reason": "colors.text の値に合わせる",
+            "decision_needed": false,
+            "checked_by": [
+              "code"
+            ],
+            "前の回との比較": "新しく出た",
+            "直さない記録との照合": "なし"
+          }
+        },
+        {
+          "ruleId": "Colors-01",
+          "level": "error",
+          "message": {
+            "text": "一覧の文字の色が、colors.text の値でない"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/b.css",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "snippet": {
+                    "text": "color: #444444;"
+                  },
+                  "startLine": 9,
+                  "endLine": 9
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "screenPlace/v1": "screenPlace/v1:7cc7d4e0bc22ad7f172766cf1ce4a2b7"
+          },
+          "properties": {
+            "number": 3,
+            "重さ": "直す",
+            "single": false,
+            "occurrence": 1,
+            "kind": "replace",
+            "fix_before": "color: #444444;",
+            "fix_after": "color: #1A1A1C;",
+            "fix_reason": "colors.text の値に合わせる",
+            "decision_needed": false,
+            "checked_by": [
+              "photo"
+            ],
+            "画面": {
+              "url": "http://localhost:3000/",
+              "width": [
+                375
+              ],
+              "photo": [
+                "p.png"
+              ],
+              "file_guessed": true,
+              "selector": ".b"
+            },
+            "前の回との比較": "新しく出た",
+            "直さない記録との照合": "なし"
+          }
+        },
+        {
+          "ruleId": "Colors-01",
+          "level": "error",
+          "message": {
+            "text": "文字の色の指定がない"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/c.css",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "snippet": {
+                    "text": "src/c.css"
+                  }
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "fileLine/v1": "fileLine/v1:0796d46c717fcdedfa39525af0064779"
+          },
+          "properties": {
+            "number": 4,
+            "重さ": "直す",
+            "single": false,
+            "occurrence": 1,
+            "kind": "insert",
+            "fix_after": "color: #1A1A1C;",
+            "fix_reason": "colors.text の値に合わせる",
+            "decision_needed": false,
+            "checked_by": [
+              "code"
+            ],
+            "前の回との比較": "新しく出た",
+            "直さない記録との照合": "なし"
+          }
+        },
+        {
+          "ruleId": "Colors-01",
+          "level": "error",
+          "message": {
+            "text": "題名の入力に上限がない"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/form.html",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "snippet": {
+                    "text": "<input name=\"title\">"
+                  },
+                  "startLine": 1,
+                  "endLine": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "fileQuote/v1": "fileQuote/v1:716de293b439df329622465acb7c5d0f"
+          },
+          "properties": {
+            "number": 5,
+            "重さ": "直す",
+            "single": false,
+            "occurrence": 1,
+            "kind": "replace",
+            "fix_before": "<input name=\"title\">",
+            "fix_after": "<input name=\"title\" maxlength=\"80\">",
+            "fix_reason": "colors.text の値に合わせる",
+            "decision_needed": false,
+            "checked_by": [
+              "code"
+            ],
+            "上限の根拠": [
+              {
+                "file": "db/schema.sql",
+                "line": 2,
+                "quote": "title VARCHAR(80)"
+              }
+            ],
+            "前の回との比較": "新しく出た",
+            "直さない記録との照合": "なし"
+          }
+        },
+        {
+          "ruleId": "Colors-01",
+          "level": "error",
+          "message": {
+            "text": "呼び名の入力に上限がない"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/form.html",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "snippet": {
+                    "text": "<input name=\"nick\">"
+                  },
+                  "startLine": 2,
+                  "endLine": 2
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "fileQuote/v1": "fileQuote/v1:4396110465893847ec04af7c062ff72f"
+          },
+          "properties": {
+            "number": 6,
+            "重さ": "直す",
+            "single": false,
+            "occurrence": 1,
+            "kind": "replace",
+            "fix_before": "<input name=\"nick\">",
+            "fix_after": "<input name=\"nick\" maxlength=\"{値}\">",
+            "fix_reason": "入力の上限の値の、確かめられる定義がないので、値は人が決める。",
+            "decision_needed": false,
+            "checked_by": [
+              "code"
+            ],
+            "値が要る": "値",
+            "前の回との比較": "新しく出た",
+            "直さない記録との照合": "なし"
+          }
+        }
+      ],
+      "properties": {
+        "回": 1,
+        "プロジェクトのフォルダ": "/work/my-app",
+        "DESIGN.md のパス": "DESIGN.md",
+        "DESIGN.md の版": "b1191521b5e8d073575585808ec7b852f5b5434c9fc3a29e6f81100b72812533",
+        "範囲": "プロジェクト全体",
+        "入口のファイルか": false,
+        "画面": [
+          "http://localhost:3000/"
+        ],
+        "照合した画面のファイル": [
+          "src/a.css",
+          "src/b.css",
+          "src/c.css",
+          "src/form.html"
+        ],
+        "合格": [],
+        "画面で確かめていない規則": [],
+        "直し方の案を出せなかった箇所": [],
+        "DESIGN.md の形に合わない点": [],
+        "当たらなくなった直さない記録": []
+      }
+    }
+  ]
+}

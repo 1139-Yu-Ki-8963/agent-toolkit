@@ -17,11 +17,13 @@ const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'ma
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sample-test-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+// 2 回の中身を同じ順で比べるため、名前の順に並べる。
 const files = (d) => fs.readdirSync(d).sort().map((n) => [n, fs.readFileSync(path.join(d, n), 'utf8')]);
 
 test('3 つの見本を書き、2 回流して同じ中身になる', { skip: AJV_SKIP }, () => {
   const a = path.join(tmp, 'a');
   assert.equal(run(a).status, 0);
+  // 書いた順によらず、同じ集まりかを比べるため、並べ替える。
   assert.deepEqual(fs.readdirSync(a).sort(), ['指摘の一覧.html', '指摘の一覧.json', '調べ終わりの文.txt']);
   assert.match(fs.readFileSync(path.join(a, '調べ終わりの文.txt'), 'utf8'), /^調べ終わりました。指摘は 1 件です。一覧のファイル: \/work\/ui-check-results\/my-app\/2026-12-04-1030\/指摘の一覧\.html\n/);
   // 見本の一覧は SARIF 2.1.0 で、一時フォルダのパスを含まない
@@ -34,7 +36,7 @@ test('3 つの見本を書き、2 回流して同じ中身になる', { skip: AJ
   assert.deepEqual(files(a), first);
 });
 
-test('引数がないときは、終了コード 2 と標準エラーの 2 行', () => {
+test('引数がないときは、終了コード 2 と標準エラーの 2 行', { skip: AJV_SKIP }, () => {
   const r = run();
   assert.equal(r.status, 2);
   assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/);

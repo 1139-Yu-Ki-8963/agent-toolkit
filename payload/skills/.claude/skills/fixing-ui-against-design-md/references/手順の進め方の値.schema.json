@@ -1,0 +1,18 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "手順の進め方の値.json の形",
+  "description": "next.mjs が、step の間で受け渡す値を <一時フォルダのパス>/手順の進め方の値.json へ書き、次の呼び出しで読む。値は、その値を決める step を行うまでないので、必須の欄はない。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [],
+  "properties": {
+    "直した画面のファイルのパスの一覧": {
+      "type": "array",
+      "description": "step 3-8 が書いた画面のファイルのパス。書くファイルがないときは 0 件",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

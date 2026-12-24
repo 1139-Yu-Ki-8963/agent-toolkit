@@ -1,0 +1,57 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "CSSの変数の形",
+  "description": "list-css-vars.js が一時フォルダの CSSの変数.json に書く、プロジェクトの CSS の変数の定義と、CSS の規則を追加する先のファイル。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "root",
+    "insert_target",
+    "vars"
+  ],
+  "properties": {
+    "root": {
+      "type": "string",
+      "minLength": 1
+    },
+    "insert_target": {
+      "type": "string",
+      "pattern": "^[\\s\\S]*$",
+      "description": "空の文字列を許す。変数を定義する CSS のファイルが 1 本もない案件があるため"
+    },
+    "vars": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^--[A-Za-z0-9_-]+$": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "file",
+              "line",
+              "value"
+            ],
+            "properties": {
+              "file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "line": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "value": {
+                "type": "string",
+                "pattern": "^[\\s\\S]*$",
+                "description": "空の文字列を許す。値を書かない変数の定義があるため"
+              }
+            }
+          },
+          "minItems": 1
+        }
+      }
+    }
+  }
+}

@@ -1,14 +1,13 @@
 #!/usr/bin/env node
-// 目的: 調べる範囲の画面のファイルを、共通の設定の JSON(assets/画面のファイルの書き方.json)の拡張子と、値を決める設定のファイルの名前の形と、飛ばすフォルダで列挙し、--changed のときは git status --porcelain のファイルを列挙する
-// 引数: --root "<プロジェクトのフォルダ>" と、--range "<調べる範囲>"(「プロジェクト全体」か、ファイルかフォルダのパス)か --changed のどちらか
-// 読むもの: スキルのフォルダの assets/画面のファイルの書き方.json、<プロジェクトのフォルダ> の下のファイルの一覧。--changed のときは git status --porcelain の出力
-// 書くもの: なし(標準出力に、画面のファイルの絶対パスを 1 行に 1 つ。終了コード 2 で止まったときは、標準出力に誤りの 1 行と、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行。画面のファイルが 0 件のときは、標準エラーに「理由: 範囲の中に、画面のファイルがありません。範囲: <調べる範囲>」(--changed のときの範囲は「変えたファイルだけ」)と「ユーザーが次にすること: 画面のファイルがある範囲を書いて、もう一度依頼する。」の 2 行)
-// 終了コード: 0 は画面のファイルを 1 件以上出した。1 は画面のファイルが 0 件。2 は呼び出しの誤りか、プロジェクトのフォルダか調べる範囲がない
+// 目的: 調べる範囲の画面のファイルを、共通の設定の JSON(assets/画面のファイルの書き方.json)の拡張子と、値を決める設定のファイルの名前の形と、飛ばすフォルダで列挙し、--changed のときは git status --porcelain のファイルを列挙する。--inputs を付けたときは、調べ直しで前の回と同じ画面のファイルを見るため、確定した入力の「前の回の照合した画面のファイルの一覧」のうち今あるファイルを列挙に足す(調べ直しでないときは 0 件)
+// 引数: --root "<プロジェクトのフォルダ>" と、--range "<調べる範囲>"(「プロジェクト全体」か、ファイルかフォルダのパス)か --changed のどちらかと、[--inputs "<確定した入力.json のパス>"]
+// 読むもの: スキルのフォルダの assets/画面のファイルの書き方.json、<プロジェクトのフォルダ> の下のファイルの一覧。--changed のときは git status --porcelain の出力。--inputs のときは、確定した入力.json と references/確定した入力.schema.json
+// 書くもの: なし(標準出力に、画面のファイルの絶対パスを 1 行に 1 つ。終了コード 2 で止まったときは、標準出力に誤りの 1 行と、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行。前の回のファイルを足しても画面のファイルが 0 件のときは、標準エラーに「理由: 範囲の中に、画面のファイルがありません。範囲: <調べる範囲>」(--changed のときの範囲は「変えたファイルだけ」)と「ユーザーが次にすること: 画面のファイルがある範囲を書いて、もう一度依頼する。」の 2 行)
+// 終了コード: 0 は画面のファイルを 1 件以上出した。1 は前の回のファイルを足しても画面のファイルが 0 件。2 は呼び出しの誤りか、プロジェクトのフォルダか調べる範囲がないか、--inputs のファイルを読めないか形に合わない
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
-// 止まるときは、前からの標準出力の 1 行に加えて、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行を出す(手順の進め方 next.mjs と実行者が、中止の表示に写す)。
-const stopWith = (line) => { console.log(line); console.error(`理由: ${line}。`); console.error(`ユーザーが次にすること: 調べる範囲とプロジェクトのフォルダを確かめてから、もう一度依頼する。`); };
+const { StopError, readShaped, reportStopOnBoth } = require("./json-files.mjs");
 
 // 拡張子、飛ばすフォルダ、値を決める設定のファイルの名前の形は、どの案件でも同じに扱うため、このファイルに名前の一覧を持たず、共通の設定の JSON から読む。正規表現の文字列は new RegExp(値) で使う。
 const FORMS = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "assets", "画面のファイルの書き方.json"), "utf8"));
@@ -18,6 +17,7 @@ const EXTS = new Set(Object.values(FORMS["画面のファイルの拡張子"]).f
 const SKIP_DIRS = new Set([...FORMS["依存と作った物のフォルダ"], "ui-check-results", "design-inventory-results", "design-decision-results", "design-system-results"]);
 // 色や文字の値を決める設定のファイルの名前の形(設定の JSON の「値を決める設定のファイルの名前の形」)。
 const CONFIG_NAMES = FORMS["値を決める設定のファイルの名前の形"].map((v) => new RegExp(v));
+// 文字の並びを、正規表現の記号でなく文字として探すため、記号の前に逆スラッシュを追加する。
 const escRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // 見た目のファイル(設定の JSON の「スタイル」の拡張子で終わる名前)の形。search-violation-examples.js と component-scope.js が、画面のファイルと見た目のファイルを分けるために使う。
 const STYLE_FILE = new RegExp(`(?:${FORMS["画面のファイルの拡張子"]["スタイル"].map(escRe).join("|")})$`, "i");
@@ -61,7 +61,7 @@ function walk(dir, out) {
 function changedFiles(root) {
   // ステージ済みのファイルと、git が追っていない新しいファイルを、フォルダの下まで含めるため、--untracked-files=all を付ける。
   const r = spawnSync("git", ["-C", root, "status", "--porcelain", "--untracked-files=all"], { encoding: "utf8" });
-  if (r.status !== 0) throw new Error(`git status を実行できない(${root})`);
+  if (r.status !== 0) throw new StopError(2, `git status を実行できない(${root})`, "プロジェクトのフォルダが git のリポジトリの中かを確かめるか、調べる範囲をパスで書いて、もう一度依頼する。");
   const files = [];
   for (const line of r.stdout.split("\n")) {
     // 消したファイルは読めないので、消したファイルの行を飛ばす。
@@ -80,55 +80,60 @@ function changedFiles(root) {
   return files;
 }
 
+const USAGE = 'node "<SKILL.md があるフォルダ>/scripts/list-ui-files.js" --root "<プロジェクトのフォルダ>" [--range "<調べる範囲>" か --changed] [--inputs "<確定した入力.json のパス>"] の形で、もう一度実行する。';
 function parseArgs(argv) {
-  const a = { root: null, range: "プロジェクト全体", changed: false };
+  const a = { root: null, range: "プロジェクト全体", changed: false, inputs: null };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--root") a.root = argv[++i];
     else if (argv[i] === "--range") a.range = argv[++i];
     else if (argv[i] === "--changed") a.changed = true;
-    else throw new Error(`知らない引数: ${argv[i]}`);
+    else if (argv[i] === "--inputs") {
+      a.inputs = argv[++i];
+      if (!a.inputs) throw new StopError(2, "呼び出しの誤り: --inputs のあとに、確定した入力.json のパスがない", USAGE);
+    }
+    else throw new StopError(2, `呼び出しの誤り: 知らない引数: ${argv[i]}`, USAGE);
   }
-  if (!a.root) throw new Error("--root がない");
+  if (!a.root) throw new StopError(2, "呼び出しの誤り: --root がない", USAGE);
   return a;
 }
 
-function main() {
-  let a;
-  try {
-    a = parseArgs(process.argv.slice(2));
-  } catch (e) {
-    stopWith(`呼び出しの誤り: ${e.message}`);
-    process.exit(2);
-  }
+// 前の回に突き合わせた画面のファイルのうち、今あるファイル。秘密の情報のファイルは、列挙と同じに外す
+function previousFiles(inputs) {
+  const input = readShaped(path.resolve(inputs), "確定した入力", "step 2-4 の resolve-inputs.mjs");
+  return input["前の回の照合した画面のファイルの一覧"].map((p) => path.resolve(input["プロジェクトのフォルダ"], p)).filter((p) => fs.existsSync(p) && fs.statSync(p).isFile() && !isSecret(path.basename(p)));
+}
+
+function list() {
+  const a = parseArgs(process.argv.slice(2));
   const root = path.resolve(a.root);
-  if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) {
-    stopWith(`プロジェクトのフォルダがない: ${root}`);
-    process.exit(2);
-  }
+  if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) throw new StopError(2, `プロジェクトのフォルダがない: ${root}`, "プロジェクトのフォルダのパスを確かめてから、もう一度依頼する。");
   let files;
-  try {
-    if (a.changed) {
-      files = changedFiles(root);
-    } else {
-      const target = a.range === "プロジェクト全体" ? root : path.resolve(root, a.range);
-      if (!fs.existsSync(target)) {
-        stopWith(`調べる範囲がない: ${target}`);
-        process.exit(2);
-      }
-      files = fs.statSync(target).isDirectory() ? walk(target, []) : (isUiFile(target) ? [target] : []);
-    }
-  } catch (e) {
-    stopWith(e.message);
-    process.exit(2);
+  if (a.changed) {
+    files = changedFiles(root);
+  } else {
+    const target = a.range === "プロジェクト全体" ? root : path.resolve(root, a.range);
+    if (!fs.existsSync(target)) throw new StopError(2, `調べる範囲がない: ${target}`, "調べる範囲を、プロジェクトのフォルダの下にあるパスで書いて、もう一度依頼する。");
+    files = fs.statSync(target).isDirectory() ? walk(target, []) : (isUiFile(target) ? [target] : []);
   }
+  // 直したあとの画面のファイルが範囲から外れても調べ直せるように、前の回のファイルを足してから件数を見る。
+  if (a.inputs) files = [...files, ...previousFiles(a.inputs)];
   // 画面のファイルが 0 件では突き合わせるものがないので、範囲を書いて止まる(手順の進め方 next.mjs が、この 2 行を中止の表示に写す)。
   if (files.length === 0) {
     console.error(`理由: 範囲の中に、画面のファイルがありません。範囲: ${a.changed ? "変えたファイルだけ" : a.range}`);
     console.error("ユーザーが次にすること: 画面のファイルがある範囲を書いて、もう一度依頼する。");
-    process.exit(1);
+    return 1;
   }
   // 毎回同じ順に出すため、重なりを除いてパスの名前の順に並べる。
   for (const f of [...new Set(files)].sort()) console.log(f);
+  return 0;
+}
+
+function main() {
+  try {
+    process.exitCode = list();
+  } catch (e) {
+    process.exitCode = reportStopOnBoth(e, "list-ui-files.js");
+  }
 }
 
 if (require.main === module) main();

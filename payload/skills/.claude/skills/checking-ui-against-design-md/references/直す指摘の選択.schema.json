@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "直す指摘の選択.json の形",
-  "description": "ユーザーが直す指摘と直さない指摘を選んだ承認の記録。承認は追記だけで残し、読むスクリプトは、一覧の版が今の一覧のバイトの sha256(16 進 64 桁)と違う承認を使わずに止まり、一覧の版が合う承認のうち最後の 1 件を使う。置き場は、直す対象の一覧と同じフォルダ。承認 1 件の fix と skip の number が指摘の一覧の番号を指すことは、承認 1 件を取り出した JSON を、つながりの一覧(直す指摘の選択.つながり.json)で check-links.mjs に確かめさせる。plan は、決めてもらう指摘の案の番号(fix_after の配列の 1 から数えた番号)。",
+  "description": "ユーザーが直す指摘と直さない指摘を選んだ承認の記録。checking-ui-against-design-md の make-fix-request.mjs だけが書き、承認は追記だけで残す。読むスクリプトは、欄「選んだもの」を持ち、一覧の版が今の一覧のバイトの sha256(16 進 64 桁)と同じ承認のうち、最後の 1 件を使う。欄「選んだもの」がない承認(前の HTML が保存した形)、fix か skip の件が欄 fingerprint と ruleId を持たない承認(前の形)、一覧の版が違う承認、番号と指紋と規則が一覧の同じ 1 件を指さない承認は、使わずに記録に残し、ユーザーに聞き直す。置き場は、直す対象の一覧と同じフォルダ。fix と skip の 1 件は、指紋(fingerprint)と規則(ruleId)で一覧の指摘を指し、number は人が読む番号とする。同じ指紋と規則の指摘が一覧に 2 件以上あるときは、その中で number が同じ指摘を指す。number、fingerprint、ruleId が一覧にあることは、承認 1 件を取り出した JSON を、つながりの一覧(直す指摘の選択.つながり.json)で check-links.mjs に確かめさせる。plan は、決めてもらう指摘の案の番号(fix_after の配列の 1 から数えた番号)。",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -48,6 +48,16 @@
                   "type": "integer",
                   "minimum": 1
                 },
+                "fingerprint": {
+                  "description": "一覧の指摘の指紋(partialFingerprints の値)。この欄がない件を持つ承認は、前の形なので、読めるが使わない(前の承認を消さずに残すため、必須にしない)。",
+                  "type": "string",
+                  "pattern": "^(fileQuote|screenPlace|fileLine)/v1:[0-9a-f]{32}$"
+                },
+                "ruleId": {
+                  "description": "一覧の指摘の規則の番号(ruleId)。この欄がない件を持つ承認は、前の形なので、読めるが使わない。",
+                  "type": "string",
+                  "minLength": 1
+                },
                 "plan": {
                   "type": "integer",
                   "minimum": 1
@@ -74,6 +84,16 @@
                   "type": "integer",
                   "minimum": 1
                 },
+                "fingerprint": {
+                  "description": "一覧の指摘の指紋(partialFingerprints の値)。この欄がない件を持つ承認は、前の形なので、読めるが使わない(前の承認を消さずに残すため、必須にしない)。",
+                  "type": "string",
+                  "pattern": "^(fileQuote|screenPlace|fileLine)/v1:[0-9a-f]{32}$"
+                },
+                "ruleId": {
+                  "description": "一覧の指摘の規則の番号(ruleId)。この欄がない件を持つ承認は、前の形なので、読めるが使わない。",
+                  "type": "string",
+                  "minLength": 1
+                },
                 "reason": {
                   "type": "string",
                   "minLength": 1
@@ -85,6 +105,7 @@
             "const": true
           },
           "選んだもの": {
+            "description": "承認を書いたスクリプトの名前と、答えの受け方。この欄がない承認は、前の HTML が保存した形なので、読めるが使わない(前の承認を消さずに残すため、必須にしない)。",
             "type": "string",
             "minLength": 1
           }

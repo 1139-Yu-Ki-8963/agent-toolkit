@@ -48,13 +48,17 @@ function fromUi(folder, projectDir, exclude) {
     const fileName = loc?.artifactLocation.uri ?? null;
     const start = loc?.region.startLine ?? null;
     const quote = loc?.region.snippet.text ?? null;
+    // 行を持たない指摘の snippet は、引用の代わりの文(ファイルのパスか URL と場所)のことがある。回の記録の引用は、規則の「違反の例」になるので、行を持つ指摘の引用だけを残す
+    let real = start !== null;
     if (fileName && start && quote && p.kind !== 'insert') {
       const bad = quoteProblem(projectDir, fileName, start, loc.region.endLine ?? start, quote);
-      if (bad) problems.push(`指摘 ${p.number}: ${bad}`);
+      // 推し量ったファイルの画面の指摘は、突き合わせの側が引用を確かめずに書くので、合わなくても止めず、行と引用を空にして残す
+      if (bad && p['画面']?.file_guessed === true) real = false;
+      else if (bad) problems.push(`指摘 ${p.number}: ${bad}`);
     }
     findings.push({
       識別: fileQuote(fileName ?? r.ruleId, quote ?? r.message.text), 番号: '', 単位: r.ruleId, 規則の文: ruleText.get(r.ruleId),
-      重さ: p['重さ'], ファイル: fileName, 行: start, 引用: quote, 画面の指摘: p['画面'] !== undefined, 文: r.message.text,
+      重さ: p['重さ'], ファイル: fileName, 行: real ? start : null, 引用: real ? quote : null, 画面の指摘: p['画面'] !== undefined, 文: r.message.text,
     });
   }
   if (problems.length) throw new StopError(1, `${base} の指摘の一覧が、今のファイルと合わない:\n${problems.join('\n')}`, `その回を --除く ${id} で外して実行し直す`);

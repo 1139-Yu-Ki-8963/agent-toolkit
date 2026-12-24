@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: collect-findings.mjs が、3 つの出どころの指摘を回に正規化して追記し、同じ結果を 2 回取り込まず、数えない指摘を外し、今のファイルと合わない引用と日付の形の外れを止めるかを確かめる
+// 目的: collect-findings.mjs が、3 つの出どころの指摘を回に正規化して追記し、同じ結果を 2 回取り込まず、数えない指摘を外し、指紋の名前が 3 種類ある一覧も前の名前だけの一覧も 1 件も落とさずに取り込み、今のファイルと合わない引用と日付の形の外れを止めるかを確かめる
 // 引数: なし
-// 読むもの: なし(見本の部品を make-sample.mjs から読む)
+// 読むもの: 同じフォルダの 3 種類の指紋の見本/指摘の一覧.json(checking-ui-against-design-md の merge-findings.js、compare-findings.mjs、write-list-json.mjs を、make-sample.mjs の架空のプロジェクトで流して書いた一覧)。見本の部品は make-sample.mjs から読む
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import assert from 'node:assert/strict';
@@ -9,10 +9,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { AJV_SKIP } from './ajv-skip.mjs';
 import { collect, lintUnit, uiFoldersIn } from '../collect-findings.mjs';
 import { DESIGN_MD, writeExternal, writeProject, writeSarif } from '../make-sample.mjs';
-import { StopError, readJson, writeJson } from '../common.mjs';
+import { classify } from '../classify-repeats.mjs';
+import { StopError, parseDesignMd, readJson, writeJson } from '../common.mjs';
 
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'collect-test-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -106,4 +108,66 @@ test('--ui-root は、結果の置き場の直下の、日時の名前で指摘�
   assert.equal(collect(project, rec, { uiRoot: [root] }).追加した回.length, 2);
   assert.deepEqual(readJson(path.join(rec, '指摘の回の記録.json')).回.map((r) => r.日時), ['2026-12-18T10:30', '2026-12-19T09:00']);
   assert.throws(() => collect(project, rec, { uiRoot: [path.join(project, 'ない')] }), (e) => e instanceof StopError && e.code === 2);
+});
+
+const THREE_NAMES = path.join(path.dirname(fileURLToPath(import.meta.url)), '3 種類の指紋の見本', '指摘の一覧.json');
+// 見本の一覧を結果のフォルダに置く。change で、置く前の一覧を変える
+function placeThreeNames(project, change = () => {}) {
+  fs.writeFileSync(path.join(project, 'src', 'form.html'), '<input name="title">\n<input name="nick">\n');
+  const sarif = readJson(THREE_NAMES);
+  change(sarif.runs[0].results);
+  const folder = path.join(project, 'ui-check-results', '2026-12-24-1000');
+  writeJson(path.join(folder, '指摘の一覧.json'), sarif);
+  return { folder, results: sarif.runs[0].results };
+}
+const namesOf = (results) => [...new Set(results.flatMap((r) => Object.keys(r.partialFingerprints)))].sort();
+// 取り込んだ回が、一覧の指摘の全件を、一覧の並びのまま持つことを確かめる
+function assertAllCollected(project, rec, { folder, results }) {
+  assert.equal(collect(project, rec, { ui: [folder] }).追加した回.length, 1);
+  const run = readJson(path.join(rec, '指摘の回の記録.json')).回[0];
+  assert.deepEqual(run.指摘.map((f) => f.文), results.map((r) => r.message.text));
+  assert.equal(run.指摘.length, 6);
+  // このスキルの識別は、一覧の指紋の名前によらず、ファイルと引用から作る fileQuote/v1 の形になる
+  for (const f of run.指摘) assert.match(f.識別, /^fileQuote\/v1:[0-9a-f]{32}$/);
+  const [unit] = classify({ runs: [run], log: { 記録: [] }, design: parseDesignMd(DESIGN_MD) }).単位;
+  assert.deepEqual([unit.単位, unit.箇所数, unit.確かめる場所], ['Colors-01', 6, 'コードと画面']);
+  return run.指摘;
+}
+
+test('指紋の名前が 3 種類ある一覧の指摘を、1 件も落とさずに取り込む', { skip: AJV_SKIP }, () => {
+  const { project, rec } = fresh('g');
+  const placed = placeThreeNames(project);
+  assert.deepEqual(namesOf(placed.results), ['fileLine/v1', 'fileQuote/v1', 'screenPlace/v1']);
+  const props = placed.results.map((r) => r.properties);
+  assert.ok(props.some((p) => p['値が要る']) && props.some((p) => p['上限の根拠']), '見本が、欄「値が要る」と欄「上限の根拠」を持つ');
+  const found = assertAllCollected(project, rec, placed);
+  assert.deepEqual(found.map((f) => f.ファイル), [null, 'src/a.css', 'src/b.css', 'src/c.css', 'src/form.html', 'src/form.html']);
+  assert.deepEqual(found.map((f) => f.画面の指摘), [true, false, true, false, false, false]);
+  // 行と合うと確かめた引用だけが残り、推し量ったファイルの合わない引用と、引用の代わりのファイルのパスは残らない
+  assert.deepEqual(found.map((f) => [f.行, f.引用]), [[null, null], [2, 'color: #333333;'], [null, null], [null, null], [1, '<input name="title">'], [2, '<input name="nick">']]);
+});
+
+test('前の版の、指紋の名前が fileQuote/v1 だけの一覧も、1 件も落とさずに取り込む', { skip: AJV_SKIP }, () => {
+  const { project, rec } = fresh('h');
+  const placed = placeThreeNames(project, (results) => {
+    // 前の版は、どの作り方の指紋も fileQuote/v1 の名前で書くので、名前のあとの 32 桁を残して名前をそろえる
+    for (const r of results) r.partialFingerprints = { 'fileQuote/v1': `fileQuote/v1:${Object.values(r.partialFingerprints)[0].split(':')[1]}` };
+  });
+  assert.deepEqual(namesOf(placed.results), ['fileQuote/v1']);
+  assertAllCollected(project, rec, placed);
+});
+
+test('引用が今のファイルと合わない画面の指摘は、推し量ったファイルのときだけ取り込み、決まったファイルのときは止める', { skip: AJV_SKIP }, () => {
+  const { project, rec } = fresh('i');
+  const { folder } = placeThreeNames(project, (results) => { results.find((r) => r.properties['画面']?.file_guessed).properties['画面'].file_guessed = false; });
+  assert.throws(() => collect(project, rec, { ui: [folder] }), (e) => e instanceof StopError && e.code === 1 && e.message.includes('src/b.css:9'));
+});
+
+test('名前が決まった 3 種類でない指紋と、指紋のない指摘と、指紋を 2 つ持つ指摘は、形の外れで止める', { skip: AJV_SKIP }, () => {
+  const { project, rec } = fresh('j');
+  const hash = 'a'.repeat(32);
+  for (const prints of [{ 'other/v1': `other/v1:${hash}` }, {}, { 'fileQuote/v1': `fileQuote/v1:${hash}`, 'fileLine/v1': `fileLine/v1:${hash}` }, { 'fileLine/v1': `screenPlace/v1:${hash}` }]) {
+    const { folder } = placeThreeNames(project, (results) => { results[0].partialFingerprints = prints; });
+    assert.throws(() => collect(project, rec, { ui: [folder] }), (e) => e instanceof StopError && e.code === 1 && e.message.includes('partialFingerprints'), JSON.stringify(prints));
+  }
 });

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 画面ごとに開ける権限のグループを決める材料として、e2e/info/準備情報.json のアカウントの権限のグループと、その出典の行、e2e/lib/users.mjs の利用者(名前と権限のグループ)、アプリのリポジトリの文書(.md、.mdx、.txt、.adoc、.rst)の中で画面のパスを持つ行(前後 2 行つき)を、一時フォルダの 権限の材料.json に書く
+// 目的: 画面ごとに開ける権限のグループを決める材料として、e2e/info/準備情報.json のアカウントの権限のグループと、その出典の行、e2e/lib/users.mjs の利用者(名前と権限のグループ)、アプリのリポジトリの文書(.md、.mdx、.txt、.adoc、.rst)の中で画面のパスを持つ行(前後 2 行つき。1 画面で 20 行まで。node_modules、vendor、.git、design-inventory-results などの、アプリの文書を持たないフォルダの下は除く)を、一時フォルダの 権限の材料.json に書く
 // 引数: "<アプリのリポジトリ>" "<e2e/ のフォルダ>" "<一時フォルダのパス>" "<画面のパス>"...
-// 読むもの: <e2e/ のフォルダ>/info/準備情報.json、<e2e/ のフォルダ>/lib/users.mjs(関数 listLoginUsers だけ)、アプリのリポジトリの文書
+// 読むもの: <e2e/ のフォルダ>/info/準備情報.json、<e2e/ のフォルダ>/lib/users.mjs(関数 listLoginUsers だけ)、アプリのリポジトリの文書、references/権限の材料.schema.json
 // 書くもの: <一時フォルダのパス>/権限の材料.json。標準出力に {"権限のグループの数", "利用者の数", "候補の行の数"} の 1 行の JSON。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いた。2 は呼び出しの誤りか、読めない
 import fs from 'node:fs';
@@ -12,21 +12,25 @@ import { listLoginUsers } from './open-screen.mjs';
 
 const SKIP = new Set(['node_modules', '.git', 'dist', 'build', 'design-inventory-results', 'vendor', '.next', 'work']);
 export const MAX_LINES_PER_SCREEN = 20;
+// Windows の区切り(\)のパスも、/ の区切りにそろえて出すため。
 const slash = (p) => p.split(path.sep).join('/');
 
 function docFiles(root) {
   const out = [];
   const walk = (dir) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      // 人が書く文書だけを読むため、文書の拡張子で見分ける。
       if (e.isDirectory()) { if (!SKIP.has(e.name)) walk(path.join(dir, e.name)); } else if (/\.(md|mdx|txt|adoc|rst)$/i.test(e.name)) out.push(path.join(dir, e.name));
     }
   };
   walk(root);
+  // 実行する PC によらず、20 行の上限で残る行を同じにするため、パスの名前の順に並べる。
   return out.sort();
 }
 
 // 文書の行のうち、画面のパスを持つ行を、画面ごとに集める。引用は 1 行の文字列
 export function findLines(project, screens) {
+  // 改行の種類によらず同じ行の番号になるように、CRLF と LF の両方で分ける。
   const files = docFiles(project).map((f) => ({ rel: slash(path.relative(project, f)), lines: fs.readFileSync(f, 'utf8').split(/\r?\n/) }));
   return screens.map((screen) => {
     const 候補 = [];
@@ -66,4 +70,4 @@ async function main(argv) {
   }
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exitCode = await main(process.argv.slice(2));
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = await main(process.argv.slice(2));

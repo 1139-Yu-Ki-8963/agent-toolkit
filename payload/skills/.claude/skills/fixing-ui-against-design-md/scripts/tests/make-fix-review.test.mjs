@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: make-fix-review.mjs が、画面のファイルを変えずに、直しを当てた写しと差分と材料と 2 人の指示文を書くことと、最初の直し.json を 1 回目だけ書くことと、終了コード 1、2、3 の条件と、終了コード 2 の回が回の数に残らないことを確かめる
+// 目的: make-fix-review.mjs が、画面のファイルを変えずに、直しを当てた写しと差分と材料と 2 人の指示文を書くことと、最初の直し.json を 1 回目だけ書くことと、終了コード 1、2、5 の条件と、終了コード 2 の回が回の数に残らないことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の make-fix-review.mjs、check-fix-review.mjs、apply-fixes.js と、references/ の形のファイルと 直しの査読.md、sarif-fixture.js
+// 読むもの: 1 つ上の make-fix-review.mjs、check-fix-review.mjs、apply-fixes.js、sarif-findings.js と、references/ の形のファイルと 直しの査読.md、sarif-fixture.jsと、.tools/node_modules の Ajv 一式(ajv-skip.mjs が、あるかを見る)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
@@ -16,11 +16,14 @@ import { fileURLToPath } from 'node:url';
 import { makeDiff } from '../make-fix-review.mjs';
 import { reviewKey, editKey } from '../check-fix-review.mjs';
 
-const { toSarif, legacyItem } = createRequire(import.meta.url)('./sarif-fixture.js');
+const require = createRequire(import.meta.url);
+const { toSarif, legacyItem } = require('./sarif-fixture.js');
+const { toFindings } = require('../sarif-findings.js');
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'make-fix-review.mjs');
 const base = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-fix-review-')));
 after(() => fs.rmSync(base, { recursive: true, force: true }));
 const run = (tmp, env = {}) => spawnSync(process.execPath, [script, ...(tmp ? [tmp] : [])], { encoding: 'utf8', env: { ...process.env, ...env } });
+// 止まるときの 2 行が、理由、次にすることの順に続くことを見る
 const twoLines = (r) => assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/m);
 const json = (...p) => JSON.parse(fs.readFileSync(path.join(...p), 'utf8'));
 const save = (file, v) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, typeof v === 'string' ? v : JSON.stringify(v)); };
@@ -39,20 +42,22 @@ function setup(name = 'case', page = PAGE) {
     c: [{ numbers: [7], quote: 'color: green;', occurrence: 1, before: 'color: green;', after: 'color: blue;' }],
   };
   for (const [k, v] of Object.entries(lists)) save(path.join(tmp, `直しの組-${k}.json`), v);
-  const file = (p, k, status) => ({ path: p, file: path.basename(p), guessed: false, status, edits: path.join(tmp, `直しの組-${k}.json`), fixes: [] });
+  const file = (p, k, status) => ({ path: p, file: path.basename(p), guessed: false, status, edits: path.join(tmp, `直しの組-${k}.json`), fixes: [...new Set(lists[k].flatMap((e) => e.numbers))].map((number) => ({ number, line: 1, change: '変えた' })) });
   const plan = { folder, project, files: [file(html, 'a', '書く'), file(css, 'b', '書く'), file(done, 'c', '変更なし')], unresolved: [], looks: { 3: '欄にヒントが出る' }, skip: [], no_recommended: [], skip_rows: [] };
   save(path.join(tmp, '直しの案.json'), plan);
   save(path.join(tmp, '選んだ指摘.json'), { fix: [3, 5, 7], skip: [], plans: { 3: 2 }, changes: { 3: [{ file: 'app.css', before: 'color: red;', occurrence: 1, after: 'color: black;' }] }, looks: { 3: '元の文', 5: 'ヒントが灰色になる' } });
   const item = (n, extra) => legacyItem(n, '直す', { rule_id: 'Components-01', ...extra });
   const items = [
     item(3, { file: 'page.html', problem: 'ヒントがない', fix_before: '<input name="qty">', fix_after: ['<input name="qty" title="数量">', '<input name="qty" placeholder="数量を入力">'] }),
-    item(5, { file: 'app.css', problem: '', kind: 'insert', fix_before: '', insert_after: '', fix_after: '.hint { color: gray; }' }),
+    item(5, { file: 'app.css', problem: 'ヒントの色がない', kind: 'insert', fix_before: '', insert_after: '', fix_after: '.hint { color: gray; }' }),
     item(7, { file: 'done.css', problem: '色が違う', fix_before: 'color: green;', fix_after: 'color: blue;' }),
   ];
-  save(path.join(tmp, '選んだ指摘の中身.json'), items);
+  // 選んだ指摘の中身は、select-findings.js と同じ部品で、一覧から作る
+  save(path.join(tmp, '選んだ指摘の中身.json'), toFindings(toSarif(items, { project })));
   save(path.join(folder, '指摘の一覧.json'), toSarif(items, { project }));
   return { root, project, folder, tmp, plan, html, css, done, savePlan: () => save(path.join(tmp, '直しの案.json'), plan) };
 }
+// 名前が数字だけのフォルダが、回のフォルダ
 const rounds = (c) => { try { return fs.readdirSync(path.join(c.tmp, '査読')).filter((n) => /^\d+$/.test(n)); } catch { return []; } };
 
 test('画面のファイルを変えずに、直す前と直したあとの写し、差分、材料、2 人の指示文を書く', { skip: AJV_SKIP }, () => {
@@ -77,7 +82,7 @@ test('画面のファイルを変えずに、直す前と直したあとの写�
   // 選んだ案 2 の 1 件目の変更と、2 件目からの変更の全部を持ち、空の値の欄を持たない。look は、直しの案の looks、なければ 選んだ指摘.json の looks
   assert.deepEqual(m.findings, [
     { number: 3, rule: 'Components-01', problem: 'ヒントがない', changes: [{ file: 'page.html', before: '<input name="qty">', after: '<input name="qty" placeholder="数量を入力">' }, { file: 'app.css', before: 'color: red;', after: 'color: black;' }], look: '欄にヒントが出る' },
-    { number: 5, rule: 'Components-01', changes: [{ file: 'app.css', after: '.hint { color: gray; }' }], look: 'ヒントが灰色になる' },
+    { number: 5, rule: 'Components-01', problem: 'ヒントの色がない', changes: [{ file: 'app.css', after: '.hint { color: gray; }' }], look: 'ヒントが灰色になる' },
   ]);
 });
 
@@ -98,6 +103,7 @@ test('指示文は、空欄がすべて埋まり、返す書式の章が続き�
     assert.ok(t.includes(`返り値のファイル: ${path.join(dir, `査読-${k}.json`)}\n`));
     const [head, form] = t.split('\n\n## 返す書式\n\n');
     assert.ok(form.startsWith('```\n{\n  "files": [{ "file": "<材料の files の file>"'));
+    // 埋まっていない空欄 { } が残らないことを見る。埋めたパスの中の { } は、先に除く
     assert.doesNotMatch(head.replaceAll(c.root, ''), /\{[^{}\n]*\}/);
     assert.ok(fs.statSync(path.join(dir, `作業-${k}`)).isDirectory());
   });
@@ -117,17 +123,18 @@ test('最初の直し.json は、「変更なし」のファイルの組も持�
   save(path.join(c.tmp, '査読', '合格.json'), { 回: 1, 直し: 'a'.repeat(64) });
   const r = run(c.tmp);
   assert.equal(r.status, 0, r.stderr);
+  // 2 回目の回のフォルダのパスが出ることを見る
   assert.match(r.stdout, /査読\/2\/指示文-1\.md/);
   assert.equal(fs.readFileSync(file, 'utf8'), first);
   assert.equal(fs.existsSync(path.join(c.tmp, '査読', '合格.json')), false);
 });
 
-test('書くファイルが 0 件のときは、回のフォルダを作らずに、前の合格の記録を消して終了コード 3', () => {
+test('書くファイルが 0 件のときは、回のフォルダを作らずに、前の合格の記録を消して終了コード 5', { skip: AJV_SKIP }, () => {
   const c = setup();
   c.plan.files.forEach((f) => { f.status = '変更なし'; });
   c.savePlan();
   save(path.join(c.tmp, '査読', '合格.json'), {});
-  assert.equal(run(c.tmp).status, 3);
+  assert.equal(run(c.tmp).status, 5);
   assert.deepEqual(fs.readdirSync(path.join(c.tmp, '査読')), []);
 });
 
@@ -135,10 +142,11 @@ test('5 回を超えると終了コード 1 で、最後の回に問題が挙が
   const c = setup();
   for (let i = 1; i <= 4; i++) fs.mkdirSync(path.join(c.tmp, '査読', String(i)), { recursive: true });
   assert.equal(run(c.tmp).status, 0);
-  save(path.join(c.tmp, '査読', '5', '問題.json'), { problems: [{ numbers: [5, 3] }] });
+  save(path.join(c.tmp, '査読', '5', '問題.json'), { problems: [{ id: 1, file: 'app.css', quote: '.hint { color: gray; }', numbers: [5, 3], kind: '重なる', result: '色が 2 つになる', fix: '1 つにする' }] });
   const r = run(c.tmp);
   assert.equal(r.status, 1);
   twoLines(r);
+  // 理由の番号が、小さい順に並ぶことを見る
   assert.match(r.stderr, /^理由: .*番号: 3、5/m);
   assert.equal(rounds(c).length, 5);
 });
@@ -165,14 +173,16 @@ test('DESIGN.md を読めない、直しを当てられない、材料が形に�
   }
 });
 
-test('引数の誤り、直しの案がない、前提ツールがないときは終了コード 2', () => {
+test('引数の誤り、直しの案がない、前提ツールがないときは終了コード 2', { skip: AJV_SKIP }, () => {
   for (const r of [run(), run(path.join(base, 'ない')), run(setup('tool').tmp, { SKILL_DATA_CHECK_TOOLS: path.join(base, 'ない') })]) { assert.equal(r.status, 2); twoLines(r); }
 });
 
 test('CRLF のファイルは、変えた行だけが差分に出る', { skip: AJV_SKIP }, () => {
+  // 改行の種類だけが違うファイルを作る
   const c = setup('crlf', PAGE.replace(/\n/g, '\r\n'));
   assert.equal(run(c.tmp).status, 0);
   const m = json(c.tmp, '査読', '1', '材料.json');
+  // 差分の、足した行と消した行だけを数える
   assert.equal(fs.readFileSync(m.files[0].diff, 'utf8').split('\n').filter((l) => /^[+-]/.test(l)).length, 2);
 });
 
@@ -184,6 +194,7 @@ test('差分は、離れた変更を別の塊にし、直す前と直したあ�
   // 塊ごとに、行の番号の行が、直す前と直したあとの実際の行を指す
   for (const h of d.split(/^(?=@@)/m)) {
     const [head, ...rows] = h.trimEnd().split('\n');
+    // 塊の頭の行から、始めの行の番号と行の数を取り出す
     const [, a, an, b, bn] = /^@@ -(\d+),(\d+) \+(\d+),(\d+) @@$/.exec(head).map(Number);
     assert.deepEqual(rows.filter((l) => l[0] !== '+').map((l) => l.slice(1)), lines.slice(a - 1, a - 1 + an));
     assert.deepEqual(rows.filter((l) => l[0] !== '-').map((l) => l.slice(1)), next.slice(b - 1, b - 1 + bn));

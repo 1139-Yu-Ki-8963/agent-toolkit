@@ -1,0 +1,695 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "測った値の形",
+  "description": "photograph-screens.mjs の照合が一時フォルダの 測った値.json に書く、画面と幅ごとの、写真のパスと、文字と背景の色の比と、要素の見た目。要素は、最初の幅(1440)の行だけが持つ。",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "url",
+      "number",
+      "width",
+      "photo",
+      "利用者",
+      "権限のグループ",
+      "contrast",
+      "page_background",
+      "要素の数",
+      "要素"
+    ],
+    "properties": {
+      "url": {
+        "type": "string",
+        "pattern": "^/"
+      },
+      "number": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "width": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "photo": {
+        "type": "string",
+        "minLength": 1
+      },
+      "利用者": {
+        "type": "string",
+        "minLength": 1
+      },
+      "権限のグループ": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string",
+            "minLength": 1
+          }
+        ],
+        "description": "グループを持たない利用者で開いた画面は null"
+      },
+      "contrast": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "selector",
+            "text",
+            "kind",
+            "color",
+            "ratio"
+          ],
+          "properties": {
+            "selector": {
+              "type": "string",
+              "minLength": 1
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1
+            },
+            "kind": {
+              "type": "string",
+              "minLength": 1
+            },
+            "color": {
+              "type": "string",
+              "minLength": 1
+            },
+            "ratio": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "number",
+                  "minimum": 1
+                }
+              ],
+              "description": "背景の色が決まらない文字は null"
+            },
+            "background": {
+              "type": "string",
+              "minLength": 1
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      },
+      "page_background": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string",
+            "minLength": 1
+          }
+        ],
+        "description": "ページの背景が透明か半透明のときは null"
+      },
+      "要素の数": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "要素": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "タグ",
+            "クラス",
+            "種類の属性",
+            "文字",
+            "独自のタグ",
+            "祖先のタグ",
+            "見た目",
+            "数"
+          ],
+          "properties": {
+            "タグ": {
+              "type": "string",
+              "minLength": 1
+            },
+            "クラス": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "種類の属性": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[\\s\\S]*$",
+                  "description": "空の文字列を許す。値が空の type の属性があるため"
+                }
+              ],
+              "description": "type の属性がない要素は null"
+            },
+            "文字": {
+              "type": "string",
+              "pattern": "^[\\s\\S]*$",
+              "description": "空の文字列を許す。文字を直接持たない要素があるため"
+            },
+            "独自のタグ": {
+              "type": "boolean"
+            },
+            "祖先のタグ": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "見た目": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "背景の色",
+                "文字の色",
+                "書体",
+                "文字の大きさ",
+                "文字の太さ",
+                "行の高さ",
+                "内側の余白",
+                "外側の余白",
+                "枠線",
+                "角の丸み"
+              ],
+              "properties": {
+                "背景の色": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "値",
+                    "css"
+                  ],
+                  "properties": {
+                    "値": {
+                      "type": "string",
+                      "pattern": "^[\\s\\S]*$",
+                      "description": "空の文字列を許す。ブラウザが値を持たない指定があるため"
+                    },
+                    "css": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "ファイル",
+                            "種類",
+                            "セレクタ"
+                          ],
+                          "properties": {
+                            "ファイル": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "種類": {
+                              "enum": [
+                                "案件の css",
+                                "外の css",
+                                "style 属性"
+                              ]
+                            },
+                            "セレクタ": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          }
+                        }
+                      ],
+                      "description": "値を決めた css が見つからないときは null"
+                    }
+                  }
+                },
+                "文字の色": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "値",
+                    "css"
+                  ],
+                  "properties": {
+                    "値": {
+                      "type": "string",
+                      "pattern": "^[\\s\\S]*$",
+                      "description": "空の文字列を許す。ブラウザが値を持たない指定があるため"
+                    },
+                    "css": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "ファイル",
+                            "種類",
+                            "セレクタ"
+                          ],
+                          "properties": {
+                            "ファイル": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "種類": {
+                              "enum": [
+                                "案件の css",
+                                "外の css",
+                                "style 属性"
+                              ]
+                            },
+                            "セレクタ": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          }
+                        }
+                      ],
+                      "description": "値を決めた css が見つからないときは null"
+                    }
+                  }
+                },
+                "書体": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "値",
+                    "css"
+                  ],
+                  "properties": {
+                    "値": {
+                      "type": "string",
+                      "pattern": "^[\\s\\S]*$",
+                      "description": "空の文字列を許す。ブラウザが値を持たない指定があるため"
+                    },
+                    "css": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "ファイル",
+                            "種類",
+                            "セレクタ"
+                          ],
+                          "properties": {
+                            "ファイル": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "種類": {
+                              "enum": [
+                                "案件の css",
+                                "外の css",
+                                "style 属性"
+                              ]
+                            },
+                            "セレクタ": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          }
+                        }
+                      ],
+                      "description": "値を決めた css が見つからないときは null"
+                    }
+                  }
+                },
+                "文字の大きさ": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "値",
+                    "css"
+                  ],
+                  "properties": {
+                    "値": {
+                      "type": "string",
+                      "pattern": "^[\\s\\S]*$",
+                      "description": "空の文字列を許す。ブラウザが値を持たない指定があるため"
+                    },
+                    "css": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "ファイル",
+                            "種類",
+                            "セレクタ"
+                          ],
+                          "properties": {
+                            "ファイル": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "種類": {
+                              "enum": [
+                                "案件の css",
+                                "外の css",
+                                "style 属性"
+                              ]
+                            },
+                            "セレクタ": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          }
+                        }
+                      ],
+                      "description": "値を決めた css が見つからないときは null"
+                    }
+                  }
+                },
+                "文字の太さ": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "値",
+                    "css"
+                  ],
+                  "properties": {
+                    "値": {
+                      "type": "string",
+                      "pattern": "^[\\s\\S]*$",
+                      "description": "空の文字列を許す。ブラウザが値を持たない指定があるため"
+                    },
+                    "css": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "ファイル",
+                            "種類",
+                            "セレクタ"
+                          ],
+                          "properties": {
+                            "ファイル": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "種類": {
+                              "enum": [
+                                "案件の css",
+                                "外の css",
+                                "style 属性"
+                              ]
+                            },
+                            "セレクタ": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          }
+                        }
+                      ],
+                      "description": "値を決めた css が見つからないときは null"
+                    }
+                  }
+                },
+                "行の高さ": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "値",
+                    "css"
+                  ],
+                  "properties": {
+                    "値": {
+                      "type": "string",
+                      "pattern": "^[\\s\\S]*$",
+                      "description": "空の文字列を許す。ブラウザが値を持たない指定があるため"
+                    },
+                    "css": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "ファイル",
+                            "種類",
+                            "セレクタ"
+                          ],
+                          "properties": {
+                            "ファイル": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "種類": {
+                              "enum": [
+                                "案件の css",
+                                "外の css",
+                                "style 属性"
+                              ]
+                            },
+                            "セレクタ": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          }
+                        }
+                      ],
+                      "description": "値を決めた css が見つからないときは null"
+                    }
+                  }
+                },
+                "内側の余白": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "値",
+                    "css"
+                  ],
+                  "properties": {
+                    "値": {
+                      "type": "string",
+                      "pattern": "^[\\s\\S]*$",
+                      "description": "空の文字列を許す。ブラウザが値を持たない指定があるため"
+                    },
+                    "css": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "ファイル",
+                            "種類",
+                            "セレクタ"
+                          ],
+                          "properties": {
+                            "ファイル": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "種類": {
+                              "enum": [
+                                "案件の css",
+                                "外の css",
+                                "style 属性"
+                              ]
+                            },
+                            "セレクタ": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          }
+                        }
+                      ],
+                      "description": "値を決めた css が見つからないときは null"
+                    }
+                  }
+                },
+                "外側の余白": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "値",
+                    "css"
+                  ],
+                  "properties": {
+                    "値": {
+                      "type": "string",
+                      "pattern": "^[\\s\\S]*$",
+                      "description": "空の文字列を許す。ブラウザが値を持たない指定があるため"
+                    },
+                    "css": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "ファイル",
+                            "種類",
+                            "セレクタ"
+                          ],
+                          "properties": {
+                            "ファイル": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "種類": {
+                              "enum": [
+                                "案件の css",
+                                "外の css",
+                                "style 属性"
+                              ]
+                            },
+                            "セレクタ": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          }
+                        }
+                      ],
+                      "description": "値を決めた css が見つからないときは null"
+                    }
+                  }
+                },
+                "枠線": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "値",
+                    "css"
+                  ],
+                  "properties": {
+                    "値": {
+                      "type": "string",
+                      "pattern": "^[\\s\\S]*$",
+                      "description": "空の文字列を許す。ブラウザが値を持たない指定があるため"
+                    },
+                    "css": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "ファイル",
+                            "種類",
+                            "セレクタ"
+                          ],
+                          "properties": {
+                            "ファイル": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "種類": {
+                              "enum": [
+                                "案件の css",
+                                "外の css",
+                                "style 属性"
+                              ]
+                            },
+                            "セレクタ": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          }
+                        }
+                      ],
+                      "description": "値を決めた css が見つからないときは null"
+                    }
+                  }
+                },
+                "角の丸み": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "値",
+                    "css"
+                  ],
+                  "properties": {
+                    "値": {
+                      "type": "string",
+                      "pattern": "^[\\s\\S]*$",
+                      "description": "空の文字列を許す。ブラウザが値を持たない指定があるため"
+                    },
+                    "css": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "ファイル",
+                            "種類",
+                            "セレクタ"
+                          ],
+                          "properties": {
+                            "ファイル": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "種類": {
+                              "enum": [
+                                "案件の css",
+                                "外の css",
+                                "style 属性"
+                              ]
+                            },
+                            "セレクタ": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          }
+                        }
+                      ],
+                      "description": "値を決めた css が見つからないときは null"
+                    }
+                  }
+                }
+              }
+            },
+            "数": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  "minItems": 1
+}

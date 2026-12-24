@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "直す前の文.json の形",
+  "description": "select-findings.js が、直す番号ごとの行と直す前の文を <一時フォルダのパス>/直す前の文.json へ書く。追加する指摘(kind が insert)と、直す前の文が空の指摘は入れない。check-fix-plan.mjs が、まとめた組の前の文を比べるために読む。",
+  "type": "object",
+  "additionalProperties": false,
+  "patternProperties": {
+    "^[1-9][0-9]*$": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "line",
+        "before"
+      ],
+      "properties": {
+        "line": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "推し量ったファイルの行が決まらないときは 0"
+        },
+        "before": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

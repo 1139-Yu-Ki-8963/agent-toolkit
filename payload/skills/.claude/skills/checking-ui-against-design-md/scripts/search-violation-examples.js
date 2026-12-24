@@ -1,15 +1,14 @@
 #!/usr/bin/env node
 // 目的: DESIGN.md の、確かめる場所が「コード」か「コードと画面」の規則の、違反の例と合格の例の逆引用符の中のコードから、CSS の書き方と、JS の style のオブジェクトの書き方(キャメルケースの名前、引用符で囲んだ値、単位 px を省いた数)の両方に当たる検索の形(文字の並び、CSS のプロパティと値、タグの属性の名前)を作り、画面のファイルの 1 行ごとに当て、当たった行を件数の上限なしですべて書く。あわせて、ボタンの位置の決まり(節によらず、規則の文にボタンと位置の語を持つ規則)には、CSS の位置を決める指定のうち、ボタンを持つ要素に当たる行を、使う場所と一緒に出す。テンプレートの区切り、クラスを組み立てる属性の名前の形、見た目のファイルの拡張子は、共通の設定の JSON(assets/画面のファイルの書き方.json)の値で見分ける
 // 引数: --design "<DESIGN.md のパス>" --out "<書く JSON のパス>" "<画面のファイルのパス>"...
-// 読むもの: スキルのフォルダの assets/画面のファイルの書き方.json(list-ui-files.js を通して読む)、<DESIGN.md のパス>、画面のファイル
+// 読むもの: スキルのフォルダの assets/画面のファイルの書き方.json(list-ui-files.js を通して読む)、<DESIGN.md のパス>、画面のファイル、references/ の形のファイル(下調べで当たった箇所.schema.json)
 // 書くもの: <書く JSON のパス>(規則の番号、ファイル、行、行の文の組の配列)。止まったときは、標準出力に誤りの 1 行と、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は正常(当たった箇所が 0 件のときも 0)。2 は呼び出しの誤りか、ファイルを読めない
+// 終了コード: 0 は正常(当たった箇所が 0 件のときも 0)。2 は呼び出しの誤りか、ファイルを読めないか書けない
 const fs = require("fs");
 const path = require("path");
+const { StopError, writeShaped, reportStopOnBoth } = require("./json-files.mjs");
 const { readDesign } = require("./merge-findings.js");
 const { STYLE_FILE, TEMPLATE_SPAN, TEMPLATE_LT_OPENERS, isClassAttr } = require("./list-ui-files.js");
-// 止まるときは、前からの標準出力の 1 行に加えて、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行を出す(手順の進め方 next.mjs と実行者が、中止の表示に写す)。
-const stopWith = (line) => { console.log(line); console.error(`理由: ${line}。`); console.error(`ユーザーが次にすること: スキルのフォルダに scripts/search-violation-examples.js があるかと、DESIGN.md と画面のファイルを読めるかを確かめてから、もう一度依頼する。`); };
 
 // 違反の例の値の 16 進の色を、どの 16 進の色にも当たる形にするため、16 進の色の語を見分ける。
 const HEX = /^#[0-9a-f]{3,8}$/i;
@@ -40,9 +39,11 @@ function patternsOf(bad) {
     // 語 1 つだけの違反の例(table、size など)は、どの文にも出る語なので、要素の名前(<table)、属性の名前(size=" か size=')、CSS の指定の名前(size:)として書かれた行だけに当てる。
     if (/^[A-Za-z][\w-]*$/.test(code.trim())) {
       const w = esc(code.trim());
+      // 語が、タグ、属性の名前、CSS のプロパティのどれとして書かれても当てるため、3 つの形を作る。
       out.push(new RegExp(`<${w}(?![\\w-])`, "i"), new RegExp(`(?<![\\w-])${w}=["']`, "i"), new RegExp(`(?<![\\w-])${w}\\s*:`, "i"));
       continue;
     }
+    // 違反の例の CSS の宣言(名前: 値)を 1 つずつ取り出す。
     const decls = [...code.matchAll(/(?<![\w-])([a-z][a-z-]*)\s*:\s*([^;]+);?/g)];
     if (decls.length === 0) {
       // 空白のあるなしで書き方が分かれても当てるため、空白の連なりを 0 個以上の空白にする。
@@ -55,6 +56,7 @@ function patternsOf(bad) {
       const camel = d[1].replace(/-([a-z])/g, (_, c) => c.toUpperCase());
       // 名前の前が英数字かハイフンの行(background-color と backgroundColor の中の color)に当てないため、後読みを付ける。
       out.push(new RegExp(`(?<![\\w-])${esc(d[1])}\\s*:\\s*['"\`]?${v}`, "i"));
+      // style のオブジェクトのキャメルケースの書き方にも当てるため、その名前の形も作る。
       if (camel !== d[1]) out.push(new RegExp(`(?<![\\w-])${esc(camel)}\\s*:\\s*['"\`]?${v}`));
     }
   }
@@ -72,18 +74,23 @@ const ATTR = `(?:"(?:${TPL}|[^"<]|<)*"|'(?:${TPL}|[^'<]|<)*'|${TEMPLATE_SPAN}|\\
 const BUTTON = new RegExp(`<(?<tag>(?=[A-Za-z])[\\w:.-]*(?:button|btn)[\\w:.-]*)(?![\\w:.-])${ATTR}*?(?:/>|>(?<body>[\\s\\S]*?)</\\k<tag>\\s*>)|<input\\b${ATTR}*?\\btype\\s*=\\s*["'](?:submit|button|reset)["']${ATTR}*>`, "i");
 // 開きタグと、その属性の名前と値の組。値のない「class:名前」の形も、属性として読む。
 const OPEN_TAG = new RegExp(`<([A-Za-z][\\w:.-]*)(?![\\w:.-])(${ATTR}*?)/?>`, "g");
+// 開きタグの中の「名前=値」と、値を持たない属性を、テンプレートの区切りの中の = や > で区切らずに読む。
 const ATTR_PAIR = new RegExp(`([^\\s=<>"'/{}]+)\\s*=\\s*("(?:${TPL}|[^"<]|<)*"|'(?:${TPL}|[^'<]|<)*'|${TEMPLATE_SPAN}|\\{(?:[^{}]|\\{[^{}]*\\})*\\}|[^\\s<>"'{}]+)|(?<![\\w:-])(class:[\\w-]+)`, "g");
 // ボタンの文字から HTML のタグを除くときに、テンプレートのタグ(名前に「:」を持つタグと、「<」で始まるテンプレートの区切り)を残す。
 const NOT_TEXT = new RegExp(`<(?![\\w:.-]*:${TEMPLATE_LT_OPENERS.map((o) => `|${o}`).join("")})[^>]*>`, "g");
 
 function places(prop, value) {
+  // margin は、auto のときだけ位置を決める。
   if (/^margin/i.test(prop)) return /\bauto\b/i.test(value);
+  // text-align は、寄せる向きの値のときだけ位置を決める。
   if (/^text-align$/i.test(prop)) return /\b(?:left|right|center|start|end)\b/i.test(value);
+  // none や inherit などの値は、位置を決めない指定なので除く。
   return !/\b(?:none|inherit|initial|unset)\b/i.test(value);
 }
 
 // CSS の指定ごとに、セレクタと行を出す。コメントは、行の番号を保つため、改行を残して空白にする。
 function placingRules(css) {
+  // コメントの中の指定に当てないため、行の番号が変わらないように、改行だけを残して空白にする。
   const text = css.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "));
   const out = [];
   const stack = [];
@@ -97,6 +104,7 @@ function placingRules(css) {
       const selector = [...stack].reverse().find((s) => !s.startsWith("@"));
       for (const m of part.matchAll(PLACING)) {
         if (!selector || !places(m[1], m[2])) continue;
+        // セレクタの改行を除いて、1 行で出す。
         out.push({ selector: selector.replace(/\s+/g, " "), decl: `${m[1]}: ${m[2].trim()}`, line: text.slice(0, from + m.index).split("\n").length });
       }
       if (c === "}") stack.pop();
@@ -109,7 +117,9 @@ function placingRules(css) {
 // セレクタが指す要素のクラスと id。最後の部分にないとき(「.foot td」)は、手前のクラスと id を使う。
 function namesOf(selector) {
   return selector.split(",").flatMap((s) => {
+    // ボタンに最も近い要素のクラスを探すため、セレクタを要素ごとに分けて、後ろから見る。
     const parts = s.trim().split(/[\s>+~]+/).reverse();
+    // 要素の並びから、クラスか ID を持つ最初の要素を選ぶ。
     const hit = parts.map((p) => p.match(/[.#][\w-]+/g)).find(Boolean);
     return hit ?? [];
   });
@@ -117,6 +127,7 @@ function namesOf(selector) {
 
 // 開きタグの要素の中身(同じ名前の閉じタグまで)を返す。
 function elementAt(text, at, tag) {
+  // 入れ子の同じタグを数えて、対になる閉じタグを見つけるため、開きタグと閉じタグの両方に当てる。
   const re = new RegExp(`<(/?)${tag}(?![\\w.-])${ATTR}*?(/?)>`, "g");
   re.lastIndex = at;
   let depth = 0;
@@ -138,6 +149,7 @@ function openTags(screen) {
 
 // 要素がクラスか id を使うか。クラスは、クラスを書く属性(class、className と、設定の JSON の「クラスを組み立てる属性の名前の形」に合う属性)の名前と値の中に、クラスの名前が語として出るかで見る。値の中のテンプレートの式(class="a {{ x ? 'foot' : '' }}")、モジュールの参照(className={styles.foot}、class={styles.foot}、:class="$style.foot")、属性の名前の中のクラス(class:foot、[class.foot])も、この見方で当たる。
 function usesName(attrs, name) {
+  // クラスの名前の一部だけが同じ別のクラスに当てないため、前後が名前の文字でないことを見る。
   const word = new RegExp(`(?<![\\w-])${esc(name.slice(1))}(?![\\w-])`);
   if (name[0] === "#") return attrs.some((a) => a.name === "id" && word.test(a.value));
   return attrs.some((a) => isClassAttr(a.name) && word.test(`${a.name} ${a.value}`));
@@ -164,6 +176,7 @@ function buttonUses(name, screens) {
 // ボタンの位置の決まりは、DESIGN.md を作るたびに置く節が変わるので、節でなく規則の文で決める。ボタンの大きさや数の決まりを除くため、位置の語も見る。
 function isPlacementRule(rule) {
   const text = rule.text ?? "";
+  // 節によらずボタンの位置の規則を見つけるため、規則の文がボタンの語と位置の語の両方を持つかを見る。
   return /ボタン|\bbutton/i.test(text) && /中央|左|右|端|上部|下部|配置|置く|揃え|そろえ|並べ|\b(?:center|left|right|align)/i.test(text);
 }
 
@@ -196,8 +209,11 @@ function buttonPlacementHits(rules, files) {
 // 例のコードのタグに書かれた属性の名前(`<table border="1">` の border)が、画面のファイルのタグの属性として書かれた行に当てるため、属性の名前ごとの検索の形を作る。
 function attributePatterns(text) {
   const out = [];
+  // 規則の文は、コードを逆引用符で囲むので、その中身を取り出す。
   for (const m of String(text ?? "").matchAll(/`([^`]+)`/g)) {
+    // コードの中の開きタグの属性の並びを取り出す。
     for (const tag of m[1].matchAll(/<[A-Za-z][\w:.-]*((?:\s+[^<>]*)?)>?/g)) {
+      // 属性の値が違っても当てるため、属性の名前と = と囲みの記号だけの形を作る。
       for (const a of tag[1].matchAll(/(?<=\s)([A-Za-z][\w:.-]*)\s*=\s*["'{]/g)) out.push(new RegExp(`(?<![\\w-])${esc(a[1])}\\s*=\\s*["'{]`, "i"));
     }
   }
@@ -214,6 +230,7 @@ function search(rules, files) {
   const targets = rules.filter((r) => /コード/.test(r.where)).map((r) => ({ id: r.id, res: examplePatterns(r) })).filter((t) => t.res.length > 0);
   const hits = [];
   for (const file of files) {
+    // 改行の種類によらず同じ行の番号になるように、CRLF と LF の両方で分ける。
     fs.readFileSync(file, "utf8").split(/\r?\n/).forEach((text, i) => {
       for (const t of targets) if (t.res.some((re) => re.test(text))) hits.push({ rule_id: t.id, file, line: i + 1, text: text.trim().slice(0, 200) });
     });
@@ -229,19 +246,22 @@ function parseArgs(argv) {
     else if (argv[i] === "--out") a.out = argv[++i];
     else a.files.push(argv[i]);
   }
-  if (!a.design || !a.out || a.files.length === 0) throw new Error("--design、--out と、画面のファイルが 1 つ以上要る");
+  if (!a.design || !a.out || a.files.length === 0) throw new StopError(2, "呼び出しの誤り: --design、--out と、画面のファイルが 1 つ以上要る", 'node "<SKILL.md があるフォルダ>/scripts/search-violation-examples.js" --design "<DESIGN.md のパス>" --out "<書く JSON のパス>" "<画面のファイルのパス>"... の形で、もう一度実行する。');
   return a;
 }
 
 function main() {
   try {
     const a = parseArgs(process.argv.slice(2));
-    const hits = search(readDesign(a.design), [...new Set(a.files)]);
-    fs.writeFileSync(a.out, JSON.stringify(hits, null, 2));
+    const files = [...new Set(a.files)];
+    for (const f of files) {
+      try { fs.accessSync(f, fs.constants.R_OK); } catch (e) { throw new StopError(2, `画面のファイル ${f} を読めない(${e.code ?? e.message})`, "画面のファイルのパスと権限を確かめ、画面のファイルと当てる節の組.json を直してから、もう一度実行する。"); }
+    }
+    const hits = search(readDesign(a.design), files);
+    writeShaped(a.out, "下調べで当たった箇所", hits, "step 5-3 の search-violation-examples.js");
     console.log(`当たった: ${hits.length} 件`);
   } catch (e) {
-    stopWith(`呼び出しの誤り: ${e.message}`);
-    process.exit(2);
+    process.exitCode = reportStopOnBoth(e, "search-violation-examples.js");
   }
 }
 

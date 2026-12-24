@@ -1,17 +1,20 @@
 #!/usr/bin/env node
-// 目的: 手順の進め方のスクリプトとして、assets/手順の進め方/流れ.md の step(スクリプトを実行して終了コードで次へ進むだけの step)を、渡された番号の step から順に実行し、SKILL.md にある step か中止で止まって、次の step の番号と、変わった値と、実行したコマンドと、チャットに出す行を JSON で出す
+// 目的: 手順の進め方のスクリプトとして、`assets/手順の進め方/流れ.md` の step を、渡された番号の step から順に実行し、`SKILL.md` にある step で止まる
 // 引数: "<一時フォルダのパス>" <step の番号> [--set <値の名前>=<値>]...(値が [ か { で始まるときは JSON として読む。値が空のときは、その値を捨てる)。テストのときだけ、環境変数 FIXING_UI_AGAINST_DESIGN_MD_SKILL_DIR で、スクリプトを読むスキルのフォルダを差し替える
-// 読むもの: <一時フォルダのパス>/手順の進め方の値.json、各 step のスクリプトの出力
-// 書くもの: <一時フォルダのパス>/手順の進め方の値.json、各 step のスクリプトが書くもの。標準出力に JSON({"次の step", "値", "実行したコマンド", "表示"})。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は SKILL.md の step で止まった。1 は中止した。2 は呼び出しの誤り(SKILL.md の step の番号か、流れ.md にない番号を渡した、値が足りない。標準エラーに、足りない値の名前と渡し方)
+// 読むもの: <一時フォルダのパス>/手順の進め方の値.json、各 step のスクリプトの出力。形の確かめのための references/ の 手順の進め方の値.schema.json(check-shape.mjs が、.tools/node_modules の Ajv 一式と一緒に読む)(環境変数でスキルのフォルダを差し替えても、このスクリプトのスキルの references/ から読む)。部品の checked-json.js
+// 書くもの: <一時フォルダのパス>/手順の進め方の値.json(書いた直後に形を確かめる)、各 step のスクリプトが書くもの。標準出力に JSON({"次の step", "値", "実行したコマンド", "表示"})。中止のときと呼び出しの誤りのときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 終了コード: 0 は SKILL.md の step で止まった。1 は中止した。2 は呼び出しの誤り(SKILL.md の step の番号か、流れ.md にない番号を渡した、値が足りない、--set の値か値のファイルが形に合わない。標準エラーに、足りない値の名前と渡し方の行と、2 行)か、想定していない誤り
+// 流れ.md の step は、スクリプトを実行して終了コードで次へ進むだけの step とする。SKILL.md にある step のほかに、中止でも止まる。止まったときに、次の step の番号と、変わった値と、実行したコマンドと、チャットに出す行を JSON で出す
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+import { failure, onUnexpected, readChecked, writeChecked } from './checked-json.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const skillDir = () => process.env.FIXING_UI_AGAINST_DESIGN_MD_SKILL_DIR || path.resolve(HERE, '..');
-const VALUES_FILE = '手順の進め方の値.json';
+// 値のファイルの名前と、形のファイルの名前(形のファイルは、環境変数で差し替えるフォルダではなく、このスクリプトのスキルの references/ から読む)
+const VALUES = '手順の進め方の値';
 // 1 回の呼び出しで実行する step の上限。流れ.md の step は 1 個なので、その 3 倍を超えたら、行き先が輪になっていると見て止める
 const MAX_STEPS = 3;
 
@@ -21,7 +24,6 @@ class Missing extends Error {
 }
 const needValue = (name) => new Missing([`足りない値: ${name}。渡し方: --set ${name}=<値> を付けて、もう一度実行する。`]);
 
-const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 const lines = (s) => String(s ?? '').split('\n').filter((l) => l !== '');
 const firstLine = (s) => lines(s)[0] ?? '出力なし';
 
@@ -74,12 +76,15 @@ function stopText(step, r, name) {
 
 // ---- 呼び出し ----
 
+// 空白や記号を持つ引数だけを、写して実行できるように引用符で囲む
 const quote = (a) => (/^[\w./=-]+$/u.test(a) ? a : `"${a}"`);
 
 function main(argv) {
   const out = { '次の step': null, 値: {}, 実行したコマンド: [], 表示: [] };
   const usage = 'node "<SKILL.md があるフォルダ>/scripts/next.mjs" "<一時フォルダのパス>" <step の番号> [--set <値の名前>=<値>]... の形で実行し直す。';
-  const fail2 = (msgs) => { process.stderr.write(msgs.join('\n') + '\n'); return 2; };
+  // 「何が足りないか」と「渡し方」の行のあとに、同じ中身を、中止の表示に写せる 2 行でも出す
+  const twoLines = (msgs) => [...msgs, `理由: ${msgs[0]}`, `ユーザーが次にすること: ${(msgs.find((m) => m.includes('渡し方: ')) ?? `渡し方: ${usage}`).replace(/^.*渡し方: /, '')}`];
+  const fail2 = (msgs) => { process.stderr.write(twoLines(msgs).join('\n') + '\n'); return 2; };
   const pos = [];
   const sets = [];
   for (let i = 0; i < argv.length; i++) {
@@ -89,6 +94,7 @@ function main(argv) {
       if (at <= 0) return fail2([`呼び出しの誤り: --set のあとが「<値の名前>=<値>」の形でない(${kv ?? 'なし'})。`, `渡し方: ${usage}`]);
       const name = kv.slice(0, at);
       let v = kv.slice(at + 1);
+      // ただの文も値として受けるので、[ か { で始まる値だけを、JSON の配列かオブジェクトとして読む
       if (/^[[{]/.test(v)) {
         try { v = JSON.parse(v); } catch { return fail2([`呼び出しの誤り: --set ${name} の値が [ か { で始まるのに、JSON として読めない。`, `渡し方: --set ${name}=<JSON> の形で渡す。`]); }
       }
@@ -100,14 +106,23 @@ function main(argv) {
   if (!STEPS[start]) return fail2([`呼び出しの誤り: step ${start} は、手順の進め方のスクリプトが行う step(assets/手順の進め方/流れ.md)にない。SKILL.md の step は、実行者が SKILL.md の文のとおりに行う。`, '渡し方: 次に行う step が SKILL.md にないときだけ、その番号を渡す。']);
   if (!fs.existsSync(tmp)) return fail2([`足りないフォルダ: ${tmp}。`, '渡し方: step 2-5 で作った一時フォルダのパスを渡す。']);
 
-  const valuesFile = path.join(tmp, VALUES_FILE);
+  const valuesFile = path.join(tmp, `${VALUES}.json`);
   let values = {};
   if (fs.existsSync(valuesFile)) {
-    try { values = readJson(valuesFile); } catch { return fail2([`読めないファイル: ${valuesFile}。`, `渡し方: ${valuesFile} を JSON の形に直すか消してから、--set で値を渡し直す。`]); }
+    try { values = readChecked(valuesFile, VALUES); } catch (e) { const t = failure(e, 'next.mjs'); return fail2([`読めないファイル: ${valuesFile}(${t.reason})。`, ...t.lines, `渡し方: ${valuesFile} を形のファイル ${VALUES}.schema.json に合う JSON に直すか消してから、--set で値を渡し直す。`]); }
   }
   const ctx = makeCtx(tmp, values);
   for (const [k, v] of sets) ctx.set(k, v);
-  const save = () => fs.writeFileSync(valuesFile, JSON.stringify(values, null, 2) + '\n');
+  const save = () => writeChecked(valuesFile, values, VALUES);
+  // 形に合わない値を渡されたときに、step のスクリプトを実行する前に止め、渡される前の値のファイルに戻す
+  if (sets.length) {
+    const old = fs.existsSync(valuesFile) ? fs.readFileSync(valuesFile) : null;
+    try { save(); } catch (e) {
+      const t = failure(e, 'next.mjs');
+      if (old === null) fs.rmSync(valuesFile, { force: true }); else fs.writeFileSync(valuesFile, old);
+      return fail2([`呼び出しの誤り: --set で渡した値が、形に合わない(${t.reason})。`, ...t.lines, `渡し方: 値の名前と値を、形のファイル ${VALUES}.schema.json に合わせて、${usage}`]);
+    }
+  }
   const finish = (code, err) => {
     save();
     out.値 = ctx.changed;
@@ -131,7 +146,7 @@ function main(argv) {
     } catch (e) {
       if (!(e instanceof Missing)) return unexpected(e);
       out['次の step'] = step;
-      return finish(2, e.lines);
+      return finish(2, twoLines(e.lines));
     }
     const name = def.script;
     const r = spawnSync(process.execPath, args, { encoding: 'utf8' });
@@ -164,6 +179,7 @@ function main(argv) {
   return finish(1, [`理由: 手順の進め方のスクリプトが 1 回の呼び出しで ${MAX_STEPS} 個の step を実行しても、SKILL.md の step に止まらなかった(最後の step ${step})。`, 'ユーザーが次にすること: 標準出力の「実行したコマンド」の繰り返しを確かめてから、もう一度実行する。']);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  onUnexpected('next.mjs');
   process.exitCode = main(process.argv.slice(2));
 }

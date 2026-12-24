@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: read-findings.mjs が、回の数が最も大きい調べ直しのフォルダの 調べ直しの結果.json か 指摘の一覧.json を直す対象の json に決め、読む直前の共通の確かめ(形、規則の番号が DESIGN.md にあること)と SARIF の場所の引用の確かめに外れた一覧と読めないファイルを 1 で止め、直さないと決めた箇所の一覧を出し、呼び出しの誤りを 2 で止め、1 と 2 で「理由: 」「ユーザーが次にすること: 」の 2 行を出すかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の read-findings.mjs と、sarif-fixture.js
+// 読むもの: 1 つ上の read-findings.mjs と、sarif-fixture.jsと、.tools/node_modules の Ajv 一式(ajv-skip.mjs が、あるかを見る)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
@@ -29,6 +29,7 @@ const make = () => {
 const again = (d, n, json) => { const f = path.join(d, `調べ直し-${n}`); fs.mkdirSync(f); if (json) fs.writeFileSync(path.join(f, '調べ直しの結果.json'), JSON.stringify(json)); return f; };
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
 const out = (r) => JSON.parse(r.stdout);
+// 止まるときの 2 行が、理由、次にすることの順に続くことを見る
 const twoLines = (r) => assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/m);
 const none = path.join(tmp, 'none.json');
 
@@ -75,7 +76,9 @@ test('欄が欠けた結果(規則の番号、問題の文)は、形に外れて
   fs.writeFileSync(path.join(d, '指摘の一覧.json'), JSON.stringify(s));
   const r = run(d, none, project);
   assert.equal(r.status, 1);
+  // 外れの行が、SARIF の中の場所から始まることを見る(次の行も同じ)
   assert.match(r.stderr, /^\/runs\/0\/results\/0\/ruleId: 必須の欄がない。直し方: /m);
+  // properties の中の欄の場所を見る
   assert.match(r.stderr, /^\/runs\/0\/results\/0\/properties\/fix_reason: 必須の欄がない。直し方: /m);
   twoLines(r);
 });
@@ -96,6 +99,7 @@ test('規則の番号が DESIGN.md にないと、つながりの確かめに外
   fs.writeFileSync(path.join(d, '指摘の一覧.json'), JSON.stringify(s));
   const r = run(d, none, project);
   assert.equal(r.status, 1);
+  // 外れの行が、ない規則の番号を持つことを見る
   assert.match(r.stderr, /^\/runs\/0\/results\/0\/ruleId: 値 Layout-99 が DESIGN\.md に語としてない/m);
   twoLines(r);
 });
@@ -107,6 +111,7 @@ test('場所の引用が、画面のファイルのその行にないと、SARIF
   fs.writeFileSync(path.join(d, '指摘の一覧.json'), JSON.stringify(s));
   const r = run(d, none, project);
   assert.equal(r.status, 1);
+  // 外れの行が、引用の場所と、画面のファイルの行を持つことを見る
   assert.match(r.stderr, /^\/runs\/0\/results\/0\/locations\/0\/physicalLocation\/region\/snippet\/text: src\/a\.css の 3 行から 3 行に引用がない/m);
   twoLines(r);
   const multi = sarif([1]);
@@ -134,6 +139,7 @@ test('プロジェクトにない画面のファイルを指す指摘は 1 に�
   fs.writeFileSync(path.join(d, '指摘の一覧.json'), JSON.stringify(s));
   const r = run(d, none, project);
   assert.equal(r.status, 1);
+  // 外れの行が、ないファイルの名前を持つことを見る
   assert.match(r.stderr, /ファイル src\/none\.css がない/);
 });
 

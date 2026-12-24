@@ -1,0 +1,381 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "手順の進め方の値の形",
+  "description": "next.mjs が一時フォルダの 手順の進め方の値.json に書き、次の呼び出しで読む、step の間で受け渡す値。値は、その値を決める step を行うまでないので、必須の欄はない。確定した入力と同じ名前の値は、--set で渡したときだけ持ち、確定した入力の値の代わりに使う。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [],
+  "properties": {
+    "DESIGN.md のパス": {
+      "type": "string",
+      "minLength": 1
+    },
+    "調べる範囲": {
+      "type": "string",
+      "minLength": 1
+    },
+    "入口のファイルか": {
+      "enum": [
+        "入口のファイル",
+        "入口のファイルでない"
+      ]
+    },
+    "画面のパスの一覧": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "終わり方": {
+      "enum": [
+        "報告まで",
+        "修正まで",
+        "直した行の直しまで"
+      ]
+    },
+    "プロジェクトのフォルダ": {
+      "type": "string",
+      "minLength": 1
+    },
+    "開始日時": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{4}$"
+    },
+    "結果の置き場": {
+      "type": "string",
+      "minLength": 1
+    },
+    "結果のフォルダ": {
+      "type": "string",
+      "minLength": 1
+    },
+    "書く先のフォルダ": {
+      "type": "string",
+      "minLength": 1
+    },
+    "直さないと決めた箇所の一覧": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "指摘の番号",
+          "引用",
+          "規則",
+          "理由",
+          "指紋",
+          "決めた日"
+        ],
+        "properties": {
+          "指摘の番号": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "引用": {
+            "type": "string",
+            "minLength": 1
+          },
+          "規則": {
+            "type": "string",
+            "pattern": "^(Colors|Typography|Layout|Elevation|Shapes|Components|Motion|Accessibility)-[0-9]{2,}$"
+          },
+          "理由": {
+            "type": "string",
+            "minLength": 1
+          },
+          "指紋": {
+            "type": "string",
+            "pattern": "^(fileQuote|screenPlace|fileLine)/v1:[0-9a-f]{32}$"
+          },
+          "決めた日": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "ファイル": {
+            "type": "string",
+            "minLength": 1
+          },
+          "行": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "description": "記録の 1 件。ファイルと行が決まらない記録は、ファイルと行の欄を持たない"
+      }
+    },
+    "直した画面のファイルの一覧": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "調べ直しか": {
+      "enum": [
+        "最初の照合",
+        "調べ直し"
+      ]
+    },
+    "調べ直しの回": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 2
+        },
+        {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        }
+      ],
+      "description": "--set で渡した値は、文字列になる"
+    },
+    "前の回の一覧の json": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "minLength": 1
+        }
+      ],
+      "description": "最初の照合では null"
+    },
+    "前の回の DESIGN.md の版": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      ],
+      "description": "最初の照合と、前の回の一覧に版がないときは null"
+    },
+    "前の回の照合した画面のファイルの一覧": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "DESIGN.md の版": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "画面のファイルの一覧": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "置く先の CSS のファイル": {
+      "type": "string",
+      "minLength": 1
+    },
+    "形の崩れたレビュアー": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ファイル",
+          "理由"
+        ],
+        "properties": {
+          "ファイル": {
+            "type": "string",
+            "minLength": 1
+          },
+          "理由": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "起動し直した回数": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        }
+      ]
+    },
+    "まとめた指摘": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total",
+        "excluded",
+        "dropped",
+        "by_weight",
+        "by_section"
+      ],
+      "properties": {
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "excluded": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dropped": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "by_weight": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "直す",
+            "できれば直す"
+          ],
+          "properties": {
+            "直す": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "できれば直す": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "by_section": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": {
+            "\\S": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "out_of_scope": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "undecided": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "突き合わせた結果": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fixed",
+        "out_of_range",
+        "not_fix",
+        "not_fix_other_rule",
+        "rule_removed",
+        "new",
+        "new_on_fixed_lines",
+        "new_on_other_lines",
+        "remaining",
+        "remaining_count"
+      ],
+      "properties": {
+        "fixed": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "out_of_range": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "not_fix": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "not_fix_other_rule": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "rule_removed": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "new": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "new_on_fixed_lines": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "new_on_other_lines": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "remaining": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "remaining_count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "一覧の JSON のパス": {
+      "type": "string",
+      "minLength": 1
+    },
+    "一覧のファイル": {
+      "type": "string",
+      "minLength": 1
+    },
+    "次に行うこと": {
+      "enum": [
+        "指摘を直す",
+        "直した行を直す",
+        "終える"
+      ]
+    },
+    "直した行の番号": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      }
+    }
+  }
+}

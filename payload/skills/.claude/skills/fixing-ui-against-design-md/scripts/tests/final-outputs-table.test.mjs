@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: SKILL.md の最終出力の表が、スクリプトの書くファイルと、突き合わせのスキルが書いたファイルと、写真の確かめの写真(直しの写真/)を持つ結果のフォルダを、共通のスクリプト check-final-outputs.mjs で確かめて合うことと、表にないファイルを置くと終了コード 1 になることを確かめる
+// 目的: SKILL.md の最終出力の表が、スクリプトの書くファイルと、突き合わせのスキルが書いたファイルと、写真の確かめの写真(直しの写真/)を持つ結果のフォルダを、共通のスクリプト check-final-outputs.mjs で確かめて合うことと、表にないファイルをツールのフォルダに置くと終了コード 1 になることと、結果のフォルダの行が突き合わせのスキルの書くファイルの行を持たないことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の check-final-outputs.mjs、2 つ上の SKILL.md
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -32,7 +32,7 @@ const setup = ({ photos = true } = {}) => {
   fs.mkdirSync(path.join(skill, '.tools', 'node_modules'));
   return { root, results, skill };
 };
-const run = (s) => spawnSync(process.execPath, [script, skillMd, s.root, `直した画面のファイルのパス=${path.join(s.root, 'proj', 'src', 'a.css')}`, `直さないと決めた箇所の一覧のパス=${path.join(s.root, 'proj', 'ui-check-results', '直さないと決めた箇所の一覧.json')}`, `指摘の一覧のフォルダ=${s.results}`, '回=*', `ツールのフォルダのパス=${s.skill}/.tools`], { encoding: 'utf8' });
+const run = (s) => spawnSync(process.execPath, [script, skillMd, s.root, `直した画面のファイルのパス=${path.join(s.root, 'proj', 'src', 'a.css')}`, `直さないと決めた箇所の一覧のパス=${path.join(s.root, 'proj', 'ui-check-results', '直さないと決めた箇所の一覧.json')}`, `プロジェクトのフォルダ=${path.join(s.root, 'proj')}`, `指摘の一覧のフォルダ=${s.results}`, '回=*', `ツールのフォルダのパス=${s.skill}/.tools`], { encoding: 'utf8' });
 
 test('写真の確かめの写真(直しの写真/)を持つ結果のフォルダは、表にないファイルが 0 件で、終了コード 0', () => {
   const r = run(setup());
@@ -44,10 +44,18 @@ test('写真の確かめをしなかった結果のフォルダ(直しの写真/
   assert.equal(r.status, 0, r.stderr);
 });
 
-test('表にないファイルを結果のフォルダに置くと、終了コード 1', () => {
+test('表にないファイルをツールのフォルダに置くと、終了コード 1', () => {
   const s = setup();
-  touch(s.results, '写真', '1-375.png');
+  touch(s.skill, '.tools', 'メモ.txt');
   const r = run(s);
   assert.equal(r.status, 1, r.stderr);
-  assert.ok(r.stderr.includes('写真'), r.stderr);
+  assert.ok(r.stderr.includes('メモ.txt'), r.stderr);
+});
+
+test('結果のフォルダの行は、既にあるファイルと並べて書くフォルダとし、突き合わせのスキルが書くファイルの行を持たない', () => {
+  const md = fs.readFileSync(skillMd, 'utf8');
+  const table = md.slice(md.indexOf('### 最終出力'), md.indexOf('## できないこと'));
+  assert.ok(table.includes('| 結果のフォルダ | フォルダ | `<指摘の一覧のフォルダ>/`(既にあるファイルと並べて書く)'));
+  assert.ok(!table.includes('調べ直し-<回>/'));
+  assert.ok(!table.includes('.gitignore`(突き合わせのスキル'));
 });

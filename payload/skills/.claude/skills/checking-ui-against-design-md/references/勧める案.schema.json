@@ -1,0 +1,75 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "勧める案の形",
+  "description": "rank-options.js が一時フォルダの 勧める案.json に書く、決めてもらう指摘ごとの、勧める案の番号と、案ごとの評価。",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "number",
+      "recommended",
+      "options"
+    ],
+    "properties": {
+      "number": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "recommended": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "options": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "option",
+            "uses_known_values",
+            "changes_design_md",
+            "ratio",
+            "ratio_ok"
+          ],
+          "properties": {
+            "option": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "uses_known_values": {
+              "type": "boolean"
+            },
+            "changes_design_md": {
+              "type": "boolean"
+            },
+            "ratio": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "number",
+                  "minimum": 1
+                }
+              ],
+              "description": "色の比を出せない案は null"
+            },
+            "ratio_ok": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "boolean"
+                }
+              ],
+              "description": "色の比を出せない案は null"
+            }
+          }
+        },
+        "minItems": 2
+      }
+    }
+  }
+}

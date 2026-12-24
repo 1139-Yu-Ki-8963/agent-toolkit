@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: append-skip-list.mjs が、直しの案の skip_rows の件を、指摘の一覧の指紋(そのまま写す)と場所と引用と決めた日つきで、直さないと決めた箇所の一覧に追加し(前の件を残し、流す前の一覧にある件と指紋と規則が同じ件は追加せず、今回の指摘どうしは番号ごとに追加する。直しで動いた件の行を合わせ、書き換わった件には書き換えたあとの件を足す。場所の決まらない指摘は「場所の決まらない記録」に置く)、書く前に共通の確かめ(形、番号が一覧と DESIGN.md にあること、引用が画面のファイルのその行にあること)に外れた追加を 1 で止め、追加する件が 0 件のときは書かず、確かめ用のフォルダを残さず、呼び出しの誤りは 2 で、1 と 2 で「理由: 」「ユーザーが次にすること: 」の 2 行を出すかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の append-skip-list.mjs と、sarif-fixture.js
+// 読むもの: このテストの 1 つ上の append-skip-list.mjs と、sarif-fixture.jsと、.tools/node_modules の Ajv 一式(ajv-skip.mjs が、あるかを見る)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
@@ -43,6 +43,7 @@ const make = (rows, existing, mutate) => {
   return { work, list, project, sarif };
 };
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+// 止まるときの 2 行が、理由、次にすることの順に続くことを見る
 const twoLines = (r) => assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/m);
 const row = (number, rule = 'Accessibility-03') => ({ number, rule, reason: '独自の表示を持つため' });
 const read = (c) => JSON.parse(fs.readFileSync(c.list, 'utf8'));
@@ -87,6 +88,7 @@ test('複数行の引用の件も追加でき、行の範囲に引用がない�
   const bad = make([row(7, 'Colors-01')], undefined, (s) => { s.runs[0].results.find((x) => x.properties.number === 7).locations[0].physicalLocation.region.startLine = 5; });
   const r2 = run(bad.work);
   assert.equal(r2.status, 1);
+  // 複数行の引用の外れの行が、件の場所と行の範囲を持つことを見る
   assert.match(r2.stderr, /\/記録\/0\/引用: src\/a\.css の 5 行から 6 行に引用がない/);
   twoLines(r2);
   assert.equal(fs.existsSync(bad.list), false);
@@ -115,6 +117,19 @@ test('指紋と規則が同じ件は追加せず、規則が違う件は追加�
   assert.equal(l.記録[1].指紋, fp, '規則が違う件も、同じ指紋を写す');
 });
 
+test('URL と場所から作った指紋(screenPlace/v1)の件は、その名前のまま写し、前の名前(fileQuote/v1)で同じ 32 桁を持つ記録があれば追加しない', { skip: AJV_SKIP }, () => {
+  const rename = (s) => { const x = s.runs[0].results.find((y) => y.properties.number === 8); x.partialFingerprints = { 'screenPlace/v1': x.partialFingerprints['fileQuote/v1'].replace('fileQuote', 'screenPlace') }; };
+  const c = make([row(8, 'Components-02')], undefined, rename);
+  const r = run(c.work);
+  assert.equal(r.status, 0, r.stderr);
+  const [one] = read(c).場所の決まらない記録;
+  assert.ok(one.指紋.startsWith('screenPlace/v1:'), one.指紋);
+  const c2 = make([row(8, 'Components-02')], { 記録: [], 場所の決まらない記録: [{ ...one, 指紋: one.指紋.replace('screenPlace', 'fileQuote') }] }, rename);
+  const r2 = run(c2.work);
+  assert.equal(r2.status, 0, r2.stderr);
+  assert.equal(r2.stdout.trim(), '書かなかった: 追加する件が 0 件');
+});
+
 test('追加する件が 0 件のときは書かない', { skip: AJV_SKIP }, () => {
   const fp = fileQuote('src/a.css', 'outline: none;');
   const old = { 記録: [{ 指摘の番号: 1, 引用: 'outline: none;', 規則: 'Accessibility-03', 理由: '旧い理由', 指紋: fp, 決めた日: '2026-11-01', ファイル: 'src/a.css', 行: 6 }], 場所の決まらない記録: [] };
@@ -133,12 +148,14 @@ test('規則の番号が DESIGN.md にないか、引用が画面のファイル
   const c = make([row(4, 'Layout-99')]);
   const r = run(c.work);
   assert.equal(r.status, 1);
+  // 外れの行が、件の場所と、ない規則の番号を持つことを見る
   assert.match(r.stderr, /\/記録\/0\/規則: 値 Layout-99 が DESIGN\.md に語としてない/);
   twoLines(r);
   assert.equal(fs.existsSync(c.list), false);
   const c2 = make([row(5, 'Colors-01')], undefined, (s) => { s.runs[0].results.find((x) => x.properties.number === 5).locations[0].physicalLocation.region.snippet.text = 'color: blue;'; });
   const r2 = run(c2.work);
   assert.equal(r2.status, 1);
+  // 外れの行が、件の場所と、引用がない行を持つことを見る
   assert.match(r2.stderr, /\/記録\/0\/引用: src\/a\.css の 3 行に引用がない/);
   assert.equal(fs.existsSync(c2.list), false);
 });
@@ -151,6 +168,19 @@ test('形に合わない既にある一覧(旧い配列の形、欄の抜け、J
     assert.equal(r.status, 1, JSON.stringify(bad));
     twoLines(r);
     assert.equal(fs.readFileSync(c.list, 'utf8'), before);
+  }
+});
+
+test('スクリプトが書いた一時フォルダの JSON が形に外れたときは、一覧を書かずに 2 で、欄の場所の行と 2 行を出す', { skip: AJV_SKIP }, () => {
+  // 外れの行が、欄の場所から始まることを見る(3 つのファイルごとに、欠けた欄か値の外れた欄)
+  for (const [name, body, line] of [['元のファイルの一覧.json', '[{"path":"/a"}]', /^\/0\/backup: /m], ['直さないと決めた箇所の一覧の記録.json', '{"鍵":"x"}', /^\/鍵: /m], ['直しの案.json', '{"folder":"/r"}', /^\/project: /m]]) {
+    const { work, project } = make([row(4)]);
+    fs.writeFileSync(path.join(work, name), body);
+    const r = run(work);
+    assert.equal(r.status, 2, name);
+    assert.match(r.stderr, line);
+    twoLines(r);
+    assert.equal(fs.existsSync(path.join(project, 'ui-check-results')), false);
   }
 });
 
@@ -180,7 +210,7 @@ const changed = ({ before, after, found, rows, prior = [], eol = '\n', outside =
   fs.mkdirSync(path.join(work, '元のファイル'), { recursive: true });
   const findings = found.map(([number, line, extra]) => legacyItem(number, '直す', { rule_id: 'Components-02', file: uri, line, quote: before[line - 1].trim(), ...extra }));
   fs.writeFileSync(path.join(folder, '指摘の一覧.json'), JSON.stringify(toSarif(findings, { project })));
-  fs.writeFileSync(path.join(work, '直しの案.json'), JSON.stringify({ folder, project, skip_rows: rows.map(([number, reason = '店の決まりのため', rule = 'Components-02']) => ({ number, rule, reason })) }));
+  fs.writeFileSync(path.join(work, '直しの案.json'), JSON.stringify({ folder, project, files: [], unresolved: [], skip_rows: rows.map(([number, reason = '店の決まりのため', rule = 'Components-02']) => ({ number, rule, reason })) }));
   fs.writeFileSync(path.join(work, '元のファイル', '1'), before.join(eol));
   fs.writeFileSync(path.join(work, '元のファイルの一覧.json'), JSON.stringify([{ path: file, backup: path.join(work, '元のファイル', '1') }]));
   fs.writeFileSync(file, (revert ? before : after).join(eol));
@@ -294,6 +324,7 @@ test('プロジェクトの外のファイルの件も、書く前の写しで�
 test('追加する件が 0 件でも、前の回の件が動いたか書き換わったときは、一覧を書く', { skip: AJV_SKIP }, () => {
   const after = ['<main>', '<h1>注文</h1>', BUTTON2, ...PAGE.slice(2)];
   const c = changed({ before: PAGE, after, found: [[5, 1]], rows: [], prior: [[7, 2], [8, 3], [9, 4, '合わない引用']] });
+  // 標準出力の 1 行目が、書いたことを示すことを見る
   assert.match(flow(c).stdout, /^書いた: /);
   assert.deepEqual(brief(c), [[7, 2, BUTTON], [8, 4, '<p>合計</p>'], [9, 4, '合わない引用'], [7, 3, BUTTON2]], '直す前から行が合わない件は、触らない');
   assert.equal(read(c).記録[3].決めた日, '2026-11-01');
@@ -318,6 +349,7 @@ test('写真の確かめで元のファイルに戻ったときは、書き換�
 test('書く前の写しに引用がない件は 1 で止まり、写しを読めないときは 2 で止まり、どちらも一覧を書かない', { skip: AJV_SKIP }, () => {
   const c = changed({ before: PAGE, after: ['<main>', BUTTON2, ...PAGE.slice(2)], found: [[1, 2, { quote: BUTTON2 }]], rows: [[1]] });
   const r = flow(c, 1);
+  // 外れの行が、件の場所と、引用がない行を持つことを見る
   assert.match(r.stderr, /\/記録\/0\/引用: src\/order\.html の 2 行に引用がない/);
   twoLines(r);
   assert.equal(fs.existsSync(c.list), false);
@@ -336,4 +368,36 @@ test('似た行が並び、片方を書き換えて片方を消したときは�
   const c2 = changed({ before, after: ['<main>', near('first', ' maxlength="3"'), '</main>'], found: [[1, 2, { quote: near('first') }]], rows: [[1]] });
   flow(c2);
   assert.deepEqual(read(c2).記録.map((r) => [r.行, r.引用]), [[2, near('first')], [2, near('first', ' maxlength="3"')]]);
+});
+
+test('引用が行の全文で、直しが同じ行に文を足したときは、元の件を残し、直したあとの行の全文の件を足す', { skip: AJV_SKIP }, () => {
+  const before = ['.a {', '  color: red;', '}'];
+  const found = [[1, 2, { quote: 'color: red;' }]];
+  for (const [head, line] of [[[], 2], [['/* 注文 */'], 3]]) {
+    const c = changed({ before, after: [...head, '.a {', '  color: red; margin: 0;', '}'], found, rows: [[1]] });
+    flow(c);
+    assert.deepEqual(brief(c), [[1, 2, 'color: red;'], [1, line, 'color: red; margin: 0;']]);
+    assert.equal(read(c).記録[1].指紋, realQuote('src/order.html', 'color: red; margin: 0;'));
+    again(c);
+  }
+});
+
+test('引用が別の語の一部になる書き換えは件を足さず、同じ文が別の場所に増えても、文を足した行の件を足す', { skip: AJV_SKIP }, () => {
+  const before = ['.a {', '  color: red;', '}'];
+  const found = [[1, 2, { quote: 'color: red;' }]];
+  const c = changed({ before, after: ['.a {', '  background-color: red;', '}'], found, rows: [[1]] });
+  flow(c);
+  assert.deepEqual(brief(c), [[1, 2, 'color: red;']]);
+  const c2 = changed({ before, after: ['.a {', '  color: red; margin: 0;', '}', '.b {', '  color: red;', '}'], found, rows: [[1]] });
+  flow(c2);
+  assert.deepEqual(brief(c2), [[1, 2, 'color: red;'], [1, 2, 'color: red; margin: 0;']]);
+});
+
+test('文を足した行の後ろに、同じ文を含む行が増えても、直したあとの行の件を足す', { skip: AJV_SKIP }, () => {
+  const before = ['.a {', '  color: red;', '}'];
+  for (const extra of ['  /* was color: red; */', '  & b { color: red; }']) {
+    const c = changed({ before, after: ['.a {', '  color: red; margin: 0;', extra, '}'], found: [[1, 2, { quote: 'color: red;' }]], rows: [[1]] });
+    flow(c);
+    assert.deepEqual(brief(c), [[1, 2, 'color: red;'], [1, 2, 'color: red; margin: 0;']], extra);
+  }
 });

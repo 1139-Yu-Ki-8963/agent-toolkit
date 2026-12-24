@@ -7,6 +7,8 @@
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
+const { AJV_SKIP } = require("./ajv-skip.mjs");
+if (AJV_SKIP) { console.log(`飛ばした: ${AJV_SKIP}`); process.exit(0); }
 const S = path.join(__dirname, "..", "component-scope.js");
 const { parseScope, elementsOf, scopeTargets } = require(S);
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "test-component-scope-"));
@@ -53,8 +55,10 @@ const all = scopeTargets([{ id: "Components-03", text: OLD }], [file]);
 t("既存の形は、th の全体が対象で、td は対象でない", all.targets.length === 3 && all.targets.every((x) => x.tag === "th"));
 t("CSS のファイルは走査しない", scopeTargets(rules, [w("a.css", ".cell { color: red; }")]).targets.length === 0);
 
+// 規則の一覧の形のファイルが決める欄をすべて持つ規則
+const fullRule = (id, over = {}) => ({ id, section: id.split("-")[0], section_title: id.split("-")[0], line: 1, text: "決まり", weight: "直す", where: "コード", pass_example: "なし", fail_example: "なし", scope: "なし", ...over });
 const out = path.join(D, "out.json");
-const rulesFile = w("rules.json", JSON.stringify({ rules, tokens: {}, mismatches: [] }));
+const rulesFile = w("rules.json", JSON.stringify({ rules: rules.map((x) => fullRule(x.id, x)), tokens: { colors: "なし", typography: "なし", rounded: "なし", spacing: "なし", components: "なし", motion: "なし" }, mismatches: [] }));
 const run = spawnSync(process.execPath, [S, "--rules", rulesFile, "--out", out, file], { encoding: "utf8" });
 t("コマンドは、規則と対象の要素の数を出して書く", run.status === 0 && JSON.parse(run.stdout.trim().split("\n").at(-1)).対象の要素の数 === 2 && JSON.parse(fs.readFileSync(out, "utf8")).targets.length === 2);
 const bad = spawnSync(process.execPath, [S, "--rules", path.join(D, "none.json"), "--out", out], { encoding: "utf8" });

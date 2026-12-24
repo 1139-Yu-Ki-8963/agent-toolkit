@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // 目的: 直しの案の JSON と確かめのコマンドの結果から、step 3-14 の直しの報告(成果物の表示)を作って標準出力に出す。表示の行の決まりは assets/手順の進め方/直しの報告.md
 // 引数: "<一時フォルダのパス>" --checks '<確かめのコマンドの結果の JSON の配列>'(配列の要素は {"command": "<コマンド>", "code": <終了コード>}。実行しなかったときは [])
-// 読むもの: <一時フォルダのパス>/直しの案.json、写真の一覧.json と 写真の判定.json と 選んだ指摘.json と 残った箇所.json(あるときだけ)
+// 読むもの: <一時フォルダのパス>/直しの案.json、写真の一覧.json と 写真の判定.json と 選んだ指摘.json と 残った箇所.json(あるときだけ)。形の確かめのための references/ の 直しの案.schema.json、写真の一覧.schema.json、写真の判定.schema.json、選んだ指摘.schema.json、残った箇所.schema.json(check-shape.mjs が、.tools/node_modules の Ajv 一式と一緒に読む)。部品の checked-json.js
 // 書くもの: なし(標準出力に直しの報告の行。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
-// 終了コード: 0 は表示を出した。2 は呼び出しの誤りか、直しの案の JSON を読めないか、形が違うか、残った箇所.json があるのに読めない
+// 終了コード: 0 は表示を出した。2 は呼び出しの誤りか、直しの案の JSON を読めないか、写真の一覧.json か 写真の判定.json か 選んだ指摘.json か 残った箇所.json があるのに読めないか、どれかが形に合わないか、想定していない誤り
 import fs from 'node:fs';
 import path from 'node:path';
+import { onUnexpected, readChecked, stop } from './checked-json.js';
 
-const stop = (code, reason, next) => { console.error(`理由: ${reason}`); console.error(`ユーザーが次にすること: ${next}`); process.exit(code); };
+onUnexpected('show-fix-report.mjs');
 const USAGE = 'node "<SKILL.md があるフォルダ>/scripts/show-fix-report.mjs" "<一時フォルダのパス>" --checks \'<JSON の配列>\' の形で、もう一度実行する。';
 const argv = process.argv.slice(2);
 if (argv.length !== 3 || argv[1] !== '--checks') stop(2, 'show-fix-report.mjs の引数が、一時フォルダのパスと --checks の値の形でない。', USAGE);
@@ -16,16 +17,14 @@ let checks;
 try { checks = JSON.parse(checksText); } catch { checks = null; }
 if (!Array.isArray(checks) || checks.some((c) => !c || typeof c.command !== 'string' || !Number.isInteger(c.code))) stop(2, '--checks の値が、command と code を持つ要素の JSON の配列でない。', USAGE);
 const planPath = path.join(tmp, '直しの案.json');
-let p;
-try { p = JSON.parse(fs.readFileSync(planPath, 'utf8')); } catch { stop(2, `${planPath} を読めないか、JSON として読めない。`, 'step 3-2 から、もう一度返事をする。'); }
+const p = readChecked(planPath, '直しの案', { next: 'step 3-2 から、もう一度返事をする。' });
 const arr = (x) => (Array.isArray(x) ? x : []);
-if (!p || typeof p.folder !== 'string' || typeof p.project !== 'string' || !Array.isArray(p.files) || !Array.isArray(p.unresolved)) stop(2, `${planPath} が、folder、project、files、unresolved を持つ直しの案の JSON の形でない。`, 'step 3-2 から、もう一度返事をする。');
 // 一覧の値は、読点で区切り、0 件のときは「なし」と書く(全スキル共通の決まりの「2. チャットへの表示の書式」)。
 const join = (xs) => (xs.length ? xs.join('、') : 'なし');
 // 写真の確かめの状態。写真の一覧.json がないときは、写真の確かめの準備をしていない
-const readOpt = (name) => { try { return JSON.parse(fs.readFileSync(path.join(tmp, name), 'utf8')); } catch { return null; } };
-const photos = readOpt('写真の一覧.json');
-const judged = readOpt('写真の判定.json');
+const readOpt = (name, next) => { const file = path.join(tmp, `${name}.json`); return fs.existsSync(file) ? readChecked(file, name, { next }) : null; };
+const photos = readOpt('写真の一覧', 'step 3-9 の写真の撮り直しから、もう一度実行する。');
+const judged = readOpt('写真の判定', 'step 3-10 の写真の判定から、もう一度実行する。');
 const reverted = new Set(arr(photos?.元に戻した番号));
 const revertedFiles = arr(photos?.元に戻したファイル);
 const allFixes = p.files.flatMap((f) => arr(f.fixes).map((x) => ({ ...x, file: f.file, guessed: f.guessed === true })));
@@ -55,16 +54,14 @@ if (checked) {
   if (ok.length) out.push(`写真で確かめた画面(直したあとの見た目のとおり): ${join(ok.map((j) => j.画面のパス))}`);
   if (reverted.size) out.push(`写真で崩れていたため、元に戻した指摘: ${join([...reverted])}。戻したファイル: ${join(revertedFiles)}`);
   for (const j of bad) out.push(`崩れている: ${j.画面のパス}(${j.比べた所})。理由: ${j.理由}。写真: ${byScreen(j.画面のパス) ? shots(byScreen(j.画面のパス)) : 'なし'}`);
+  // 直しで壊れた画面だけを「崩れている」と書き、直す前から開けなかった画面を直しのせいにしないために、理由の書き出しで分ける
   for (const s of arr(photos.開けなかった画面).filter((m) => /^直したあとに/.test(m.理由))) out.push(`崩れている: ${s.画面のパス}。理由: ${s.理由}。写真: ${shots(byScreen(s.画面のパス) ?? {})}`);
   for (const j of unsure) out.push(`写真で決まらなかった画面(人に確かめてもらう): ${j.画面のパス}(${j.比べた所})。理由: ${j.理由}。写真: ${byScreen(j.画面のパス) ? shots(byScreen(j.画面のパス)) : 'なし'}`);
   out.push(`写真の置き場: ${dir}`);
 }
 // 指摘の行の範囲の中に直していない同じ文があるときは、ユーザーに決めてもらう。直した番号だけを出す(元に戻した番号は出さない)。
-const leftPath = path.join(tmp, '残った箇所.json');
-let left = null;
-try { left = JSON.parse(fs.readFileSync(leftPath, 'utf8')); } catch (e) { left = e.code === 'ENOENT' ? [] : null; }
-if (!Array.isArray(left)) stop(2, `${leftPath} を読めないか、JSON の配列として読めない。`, 'step 3-2 から、もう一度返事をする。');
-for (const x of left.filter((y) => fixedNumbers.has(y?.number))) out.push(`指摘 ${x.number} は 1 か所だけを直しました。範囲(直す前の ${x.line}〜${x.line_end} 行目)の ${x.file} の ${join(x.rest)} 行目(直す前の行の番号)に同じ文が残っています。直すかどうかを決めてください。`);
+const left = readOpt('残った箇所', 'step 3-2 から、もう一度返事をする。') ?? [];
+for (const x of left.filter((y) => fixedNumbers.has(y.number))) out.push(`指摘 ${x.number} は 1 か所だけを直しました。範囲(直す前の ${x.line}〜${x.line_end} 行目)の ${x.file} の ${join(x.rest)} 行目(直す前の行の番号)に同じ文が残っています。直すかどうかを決めてください。`);
 const firstPlan = arr(p.no_recommended).filter((n) => fixedNumbers.has(n));
 if (firstPlan.length) out.push(`勧める案が指摘の一覧にないため案 1 で直した指摘: ${join(firstPlan)}`);
 out.push(`変更なし(直し済み)のファイル: ${join(p.files.filter((f) => f.status === '変更なし').map((f) => f.path))}`);
@@ -85,7 +82,7 @@ const limited = p.unresolved.filter((u) => u.reason === LIMIT_REASON);
 const breaking = p.unresolved.filter((u) => BREAK_REASONS.includes(u.reason));
 const unknown = p.unresolved.filter((u) => u.reason !== NOT_FOUND && u.reason !== LIMIT_REASON && !BREAK_REASONS.includes(u.reason));
 const skipHow = (us) => `直さないときは、「${Math.min(...us.map((u) => u.number))} は直さない(理由)」の形で、番号と理由を返事に書いてください。`;
-const selected = readOpt('選んだ指摘.json');
+const selected = readOpt('選んだ指摘', 'step 3-1 から、もう一度返事をする。');
 const valueNeeded = arr(selected?.value_needed);
 if (valueNeeded.length) {
   out.push(`入力の上限の値が要るため、直していない指摘: ${join(valueNeeded)}`);

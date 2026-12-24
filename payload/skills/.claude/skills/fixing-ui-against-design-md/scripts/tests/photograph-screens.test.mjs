@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: photograph-screens.mjs が、写真を撮れない前提(画面のパスがない、e2e/ がない)で確かめをしないと写真の一覧.json に書くこと、画面を開く関数を差し替えたときに、権限のグループの利用者を順に試して前と後の写真を撮り、開けない画面があると確かめをしないこと、色の比を測った要素から作ること、呼び出しの誤りで終了コード 2 になることと、同じフォルダの sample-app/ と環境変数 SCREEN_MEASURE_E2E_NODE_MODULES がそろうときの実際のブラウザでの前と後の写真を確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ../photograph-screens.mjs、../../references/写真の一覧.schema.json、同じフォルダの sample-app/(あるときだけ)、環境変数 SCREEN_MEASURE_E2E_NODE_MODULES のフォルダ
+// 読むもの: ../photograph-screens.mjs、../../references/ の 写真の一覧.schema.json と 画面の権限.schema.json と、あるときだけ 直しの案.schema.json と 測った値.schema.json、同じフォルダの sample-app/(あるときだけ)、環境変数 SCREEN_MEASURE_E2E_NODE_MODULES のフォルダ
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import assert from 'node:assert/strict';
@@ -25,6 +25,10 @@ process.on('exit', () => fs.rmSync(base, { recursive: true, force: true }));
 const dir = (name) => { const d = fs.mkdtempSync(path.join(base, `${name}-`)); return d; };
 const USERS = [{ name: 'staff', role: '店員' }, { name: 'manager', role: '店長' }];
 const access = (judged, undecided = []) => ({ 判定した画面: judged.map(([p, g]) => ({ 画面のパス: p, 権限のグループ: g, ファイル: 'docs/a.md', 行: 1, 引用: `${p}` })), 決まらない画面: undecided.map((p) => ({ 画面のパス: p, 理由: '候補の行が 0 件' })) });
+// 直しの案.json の形のファイル(fixing-ui-against-design-md の references/)が決める欄をすべて持つ直しの案
+const plan = (status) => ({ folder: '/r', project: '/p', files: [{ path: '/p/a.css', file: 'a.css', guessed: false, status, edits: '/t/1.json', fixes: [{ number: 1, line: 1, change: '色を変える' }] }], unresolved: [] });
+// 要素の見た目の欄。測った値.json の形のファイルが決める欄をすべて持つ
+const look = (fg, bg) => ({ ...Object.fromEntries(['書体', '文字の大きさ', '文字の太さ', '行の高さ', '内側の余白', '外側の余白', '枠線', '角の丸み'].map((k) => [k, { 値: '0px', css: null }])), 背景の色: { 値: bg, css: null }, 文字の色: { 値: fg, css: null } });
 // 画面を開く関数の差し替え。開ける(利用者, 画面)の組を持ち、開けたときは写真の本物のファイルを書く。呼ばれた順を記録する
 function fakeOpen(openable, calls = []) {
   return async (o) => {
@@ -34,7 +38,7 @@ function fakeOpen(openable, calls = []) {
     fs.writeFileSync(path.join(o.outDir, `${o.name}.json`), '{}');
     if (!ok) return { code: 1, reason: '権限がない', result: null };
     fs.writeFileSync(path.join(o.outDir, `${o.name}.png`), 'png');
-    const el = (tag, classes, text, fg, bg) => ({ タグ: tag, クラス: classes, 種類の属性: null, 文字: text, 独自のタグ: false, 見た目: { 文字の色: { 値: fg, css: null }, 背景の色: { 値: bg, css: null } } });
+    const el = (tag, classes, text, fg, bg) => ({ タグ: tag, クラス: classes, 種類の属性: null, 文字: text, 独自のタグ: false, 祖先のタグ: [], 見た目: look(fg, bg) });
     return { code: 0, result: { 要素: [el('body', [], '', 'rgb(0, 0, 0)', 'rgb(255, 255, 255)'), el('p', ['note'], '注', 'rgb(153, 153, 153)', 'rgb(255, 255, 255)'), el('span', [], '重なり', 'rgb(0, 0, 0)', 'rgba(0, 0, 0, 0)')] }, photoPath: path.join(o.outDir, `${o.name}.png`) };
   };
 }
@@ -49,16 +53,18 @@ test('権限のグループがあるときは、そのグループの利用者�
 test('画面のパスがないときは、写真の確かめをしない理由を 写真の一覧.json に書く', { skip: AJV_SKIP }, () => {
   const t = dir('p0');
   const r = prepare({ project: path.join(t, 'proj'), tmp: t, screens: [] });
-  assert.equal(r.code, 3);
+  assert.equal(r.code, 5);
   const l = readList(t);
   assert.equal(l.確かめる, false);
+  // 記録した理由に、確かめなかったか開けなかった原因が出ることを確かめるため
   assert.match(l.理由, /画面のパスが、依頼の文にない/);
 });
 
 test('e2e/ がないときは、写真の確かめをしない理由に e2e/ がないことを書く', { skip: AJV_SKIP }, () => {
   const t = dir('p1');
   const r = prepare({ project: path.join(t, 'proj'), tmp: t, screens: ['/a'] });
-  assert.equal(r.code, 3);
+  assert.equal(r.code, 5);
+  // 記録した理由に、確かめなかったか開けなかった原因が出ることを確かめるため
   assert.match(readList(t).理由, /e2e\/ の仕組みがない/);
 });
 
@@ -74,7 +80,8 @@ test('e2e/ があり、権限の材料を集められたときは、確かめる
   assert.deepEqual(args.slice(3), ['/a', '/b']);
   assert.equal(readList(t).確かめる, true);
   const bad = prepare({ project: proj, tmp: t, screens: ['/a'], collect: () => ({ status: 2, stderr: '理由: 準備情報を読めない\n' }) });
-  assert.equal(bad.code, 3);
+  assert.equal(bad.code, 5);
+  // 記録した理由に、確かめなかったか開けなかった原因が出ることを確かめるため
   assert.match(readList(t).理由, /権限の材料を集められない\(理由: 準備情報を読めない\)/);
 });
 
@@ -92,7 +99,7 @@ test('前は、権限のグループの利用者を順に試して開け、後�
   assert.ok(calls.indexOf('staff:/any:前-003:1280') < calls.indexOf('manager:/any:前-003:1280'));
   assert.ok(fs.existsSync(path.join(t, '写真', '前-001.png')));
   assert.ok(!fs.existsSync(path.join(t, '写真', '前-001.json')));
-  fs.writeFileSync(path.join(t, '直しの案.json'), JSON.stringify({ files: [{ status: '書く', fixes: [{ number: 1 }] }] }));
+  fs.writeFileSync(path.join(t, '直しの案.json'), JSON.stringify(plan('書く')));
   const after = await photographBeforeAfter({ mode: '後', project: t, tmp: t, open: fakeOpen([['manager', '/admin'], ['staff', '/search'], ['manager', '/any']]), users: USERS });
   assert.equal(after.code, 0);
   assert.deepEqual(readList(t).画面.map((s) => s.後の写真), ['写真/後-001.png', '写真/後-002.png', '写真/後-003.png']);
@@ -103,9 +110,10 @@ test('開けない画面が 1 つでもあるときは、写真の確かめを�
   listOf(t);
   setup(t, access([['/admin', '店長'], ['/nobody', '店員']]));
   const r = await photographBeforeAfter({ mode: '前', project: t, tmp: t, open: fakeOpen([['manager', '/admin']]), users: USERS });
-  assert.equal(r.code, 3);
+  assert.equal(r.code, 5);
   const l = readList(t);
   assert.equal(l.確かめる, false);
+  // 記録した理由に、確かめなかったか開けなかった原因が出ることを確かめるため
   assert.match(l.理由, /\/nobody/);
   assert.equal(l.開けなかった画面.length, 1);
   assert.ok(!fs.existsSync(path.join(t, '写真', '前-002.png')));
@@ -115,17 +123,40 @@ test('直したあとに開けなくなった画面は、後の写真を持た�
   const t = dir('broken');
   listOf(t, { 画面のパス: ['/a'], 画面: [{ 画面のパス: '/a', 利用者: 'staff', 権限のグループ: '店員', 前の写真: '写真/前-001.png', 後の写真: null }] });
   setup(t, access([['/a', '店員']]));
-  fs.writeFileSync(path.join(t, '直しの案.json'), JSON.stringify({ files: [{ status: '変更なし', fixes: [] }] }));
+  fs.writeFileSync(path.join(t, '直しの案.json'), JSON.stringify(plan('変更なし')));
   const none = await photographBeforeAfter({ mode: '後', project: t, tmp: t, open: fakeOpen([]), users: USERS });
-  assert.equal(none.code, 3);
+  assert.equal(none.code, 5);
+  // 記録した理由に、確かめなかったか開けなかった原因が出ることを確かめるため
   assert.match(none.reason, /書き換えたファイルがない/);
-  fs.writeFileSync(path.join(t, '直しの案.json'), JSON.stringify({ files: [{ status: '書く', fixes: [{ number: 1 }] }] }));
+  fs.writeFileSync(path.join(t, '直しの案.json'), JSON.stringify(plan('書く')));
   const r = await photographBeforeAfter({ mode: '後', project: t, tmp: t, open: fakeOpen([]), users: USERS });
-  assert.equal(r.code, 4);
+  assert.equal(r.code, 6);
+  // 記録した理由に、確かめなかったか開けなかった原因が出ることを確かめるため
   assert.match(r.reason, /直したあとに開けなくなった画面がある\(\/a\)/);
   const l = readList(t);
   assert.equal(l.画面[0].後の写真, null);
+  // 記録した理由に、確かめなかったか開けなかった原因が出ることを確かめるため
   assert.match(l.開けなかった画面[0].理由, /^直したあとに開けなかった/);
+});
+
+test('読む直前に、写真の一覧.json と 画面の権限.json を形のファイルで確かめ、欄の抜けた中身は、画面を開かずに終了コード 2 で止まる', { skip: AJV_SKIP }, () => {
+  const run2 = (t) => spawnSync(process.execPath, [SCRIPT, '前', path.join(t, 'proj'), t], { encoding: 'utf8' });
+  const a = dir('shape1');
+  fs.writeFileSync(path.join(a, '写真の一覧.json'), JSON.stringify({ 確かめる: true }));
+  const r1 = run2(a);
+  assert.equal(r1.status, 2, r1.stderr);
+  // 止まった理由の文に、外れたファイルと原因が出ることを確かめるため
+  assert.match(r1.stderr, /^理由: .*写真の一覧\.json が形のファイル 写真の一覧\.schema\.json に合わない.*\nユーザーが次にすること: .+\n$/);
+  const b = dir('shape2');
+  listOf(b);
+  // users.mjs の利用者を読めるようにして、画面の権限.json の確かめまで進める
+  fs.mkdirSync(path.join(b, 'e2e', 'lib'), { recursive: true });
+  fs.writeFileSync(path.join(b, 'e2e', 'lib', 'users.mjs'), 'export function listLoginUsers() { return []; }\nexport function listUsers() { return []; }\n');
+  setup(b, { 判定した画面: [{ 画面のパス: '/a' }], 決まらない画面: [] });
+  const r2 = run2(b);
+  assert.equal(r2.status, 2, r2.stderr);
+  // 標準エラーの文に、外れた箇所か原因が出ることを確かめるため
+  assert.match(r2.stderr, /画面の権限\.json が形のファイル 画面の権限\.schema\.json に合わない/);
 });
 
 test('色の比は、背景が不透明な要素だけ数で出し、透明な背景は null と理由にし、ページの背景を body から取る', () => {
@@ -160,6 +191,7 @@ test('突き合わせは、画面ごとに 3 つの幅で撮り、同じ利用�
   setup(t2, access([['/nobody', '店員']]));
   const bad = await photographForCheck({ project: t2, tmp: t2, open: fakeOpen([]), users: USERS });
   assert.equal(bad.code, 1);
+  // 記録した理由に、確かめなかったか開けなかった原因が出ることを確かめるため
   assert.match(bad.reason, /\/nobody/);
 });
 
@@ -167,14 +199,16 @@ test('呼び出しの誤りは、終了コード 2 で、標準エラーに「�
   for (const args of [[], ['知らない', '/p', '/t'], ['前', '/p'], ['前', '/p', '/t', '/extra']]) {
     const r = spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8' });
     assert.equal(r.status, 2, args.join(' '));
+    // 標準エラーが、理由と次にすることの行を持つことを確かめるため
     assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/m);
   }
 });
 
-test('コマンドで prepare を実行すると、画面のパスがないときは終了コード 3 で、理由を標準エラーに出す', { skip: AJV_SKIP }, () => {
+test('コマンドで prepare を実行すると、画面のパスがないときは終了コード 5 で、理由を標準エラーに出す', { skip: AJV_SKIP }, () => {
   const t = dir('cli');
   const r = spawnSync(process.execPath, [SCRIPT, 'prepare', path.join(t, 'proj'), t], { encoding: 'utf8' });
-  assert.equal(r.status, 3);
+  assert.equal(r.status, 5);
+  // 標準エラーの文に、外れた箇所か原因が出ることを確かめるため
   assert.match(r.stderr, /理由: 写真の確かめをしない\(画面のパスが、依頼の文にない\)/);
 });
 
@@ -202,7 +236,7 @@ test('実際のブラウザで、前と後の写真を撮り、直したあと�
   assert.deepEqual(l.画面.map((s) => s.画面のパス), ['/admin/users', '/orders/plain']);
   assert.equal(l.画面[0].利用者, 'manager');
   fs.appendFileSync(path.join(root, 'app', 'public', 'app.css'), '\nh1 { color: #d00000; font-size: 48px; }\n');
-  fs.writeFileSync(path.join(t, '直しの案.json'), JSON.stringify({ files: [{ status: '書く', fixes: [{ number: 1 }] }] }));
+  fs.writeFileSync(path.join(t, '直しの案.json'), JSON.stringify(plan('書く')));
   const after = await photographBeforeAfter({ mode: '後', project: root, tmp: t });
   assert.equal(after.code, 0, after.reason);
   for (const s of readList(t).画面) {
@@ -219,19 +253,21 @@ test('実際のブラウザで、前と後の写真を撮り、直したあと�
 test('画面のパスが / で始まらない(URL)ときは、写真の確かめをしない理由を書く', { skip: AJV_SKIP }, () => {
   const t = dir('url');
   const r = prepare({ project: path.join(t, 'proj'), tmp: t, screens: ['http://localhost:3000/login', '/ok'] });
-  assert.equal(r.code, 3);
+  assert.equal(r.code, 5);
   const l = readList(t);
+  // 記録した理由に、確かめなかったか開けなかった原因が出ることを確かめるため
   assert.match(l.理由, /画面のパス http:\/\/localhost:3000\/login が、\/ で始まらない/);
   assert.deepEqual(l.画面のパス, ['/ok']);
 });
 
-test('コマンドで 後 を実行すると、直したあとに開けなくなった画面があるときは終了コード 4 で終わる', { skip: AJV_SKIP }, () => {
-  const t = dir('cli4');
+test('コマンドで 後 を実行すると、直したあとに開けなくなった画面があるときは終了コード 6 で終わる', { skip: AJV_SKIP }, () => {
+  const t = dir('cli6');
   listOf(t, { 画面のパス: ['/a'], 画面: [{ 画面のパス: '/a', 利用者: 'staff', 権限のグループ: '店員', 前の写真: '写真/前-001.png', 後の写真: null }] });
-  fs.writeFileSync(path.join(t, '直しの案.json'), JSON.stringify({ files: [{ status: '書く', fixes: [{ number: 1 }] }] }));
+  fs.writeFileSync(path.join(t, '直しの案.json'), JSON.stringify(plan('書く')));
   // e2e/ の仕組みがないので、画面は開けない
   const r = spawnSync(process.execPath, [SCRIPT, '後', path.join(t, 'proj'), t], { encoding: 'utf8' });
-  assert.equal(r.status, 4, r.stderr);
+  assert.equal(r.status, 6, r.stderr);
+  // 標準エラーの文に、外れた箇所か原因が出ることを確かめるため
   assert.match(r.stderr, /理由: 直したあとに開けなくなった画面がある/);
 });
 
@@ -249,6 +285,7 @@ test('実際のブラウザで、突き合わせは、画面ごとに 3 つの�
   assert.ok(m[0].要素.length > 0 && m[0].要素.length <= m[0].要素の数 && m[0].要素.reduce((n, e) => n + e.数, 0) === m[0].要素の数);
   assert.deepEqual([m[1].要素.length, m[2].要素.length], [0, 0]);
   assert.ok(m[0].contrast.some((c) => typeof c.ratio === 'number'));
+  // ページの背景が、読めないときの null か、16 進の色かを見る。
   assert.equal(m[0].page_background === null || /^#/.test(m[0].page_background), true);
   assert.ok(!fs.existsSync(path.join(root, 'e2e', 'cases')));
   console.log(`測った値.json の大きさ: ${fs.statSync(path.join(t, '測った値.json')).size} バイト(要素 ${m.map((x) => x.要素の数).join('、')} 件、まとめたあと ${m[0].要素.length} 件)`);

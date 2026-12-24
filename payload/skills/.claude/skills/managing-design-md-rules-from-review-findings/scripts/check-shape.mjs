@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // 目的: 確かめる JSON が、形のファイル(JSON Schema)に合うかを Ajv で確かめる。形のファイル自体が、閉じた形と必須の欄と空でない文字列を持つかも確かめる
 // 引数: <形のファイル(JSON Schema)> <確かめる JSON のファイル>
-// 読むもの: 引数の 2 ファイル
+// 読むもの: 引数の 2 ファイルと、load-ajv.mjs が読む Ajv 一式
 // 書くもの: なし(外れを 1 件 1 行で標準エラーに出す)
-// 終了コード: 0 は合う。1 は外れ(JSON の外れか、形のファイルの不備)。2 は引数の誤りか、ファイルを読めない
+// 終了コード: 0 は合う。1 は外れ(JSON の外れか、形のファイルの不備)。2 は引数の誤りか、引数のファイルか Ajv 一式を読めない
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { loadAjv } from './load-ajv.mjs';
 
-// JSON ポインタの 1 要素で、~ と / を置き換える(仕様で決まっている書き方)
+// 欄の名前の中の ~ と / を、パスの区切りと取り違えないように、JSON ポインタの仕様(RFC 6901)の書き方に置き換える
 const esc = (s) => String(s).replace(/~/g, '~0').replace(/\//g, '~1');
 const show = (p) => (p === '' ? '/' : p);
 
@@ -98,7 +98,8 @@ export function run(schemaPath, jsonPath) {
   return { code: 1, lines: validate.errors.map(describeError) };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// リンクを通ったパスで直接実行しても動くように、実体のパスで比べる
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   if (args.length !== 2) {
     console.error('引数が 2 つでない。直し方: node check-shape.mjs "<形のファイル>" "<確かめる JSON のファイル>" の形で渡す');

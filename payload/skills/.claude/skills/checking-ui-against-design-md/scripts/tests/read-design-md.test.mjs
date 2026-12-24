@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -76,7 +77,7 @@ const RULE1 = `### Colors-01: 本文の文字の色は \`colors.text\` とする
 - 合格の例: \`color: #1A1A1C;\`
 - 違反の例: \`color: #333333;\``;
 
-test('行「決まりの対象」は、あるときだけ持ち、ない規則を合わない点にしない', () => {
+test('行「決まりの対象」は、あるときだけ持ち、ない規則を合わない点にしない', { skip: AJV_SKIP }, () => {
   const withScope = RULE1.replace('- 重さ:', '- 決まりの対象: どの画面でも、本文の文字の色\n- 重さ:');
   const r = run(FRONT + SECTIONS(`${withScope}\n### Colors-02: 見出しの色は \`colors.primary\` とする\n- 出典: S1 「x」\n- 重さ: 直す\n- 確かめる場所: コード\n- 合格の例: a\n- 違反の例: b`));
   assert.equal(r.status, 0, r.stderr);
@@ -86,7 +87,7 @@ test('行「決まりの対象」は、あるときだけ持ち、ない規則�
   assert.equal(r.json.mismatches.length, 0, r.json.mismatches.join(' / '));
 });
 
-test('DESIGN.md から、消した規則を除く規則とトークンを書き、塊の行の抜けを合わない点に入れる', () => {
+test('DESIGN.md から、消した規則を除く規則とトークンを書き、塊の行の抜けを合わない点に入れる', { skip: AJV_SKIP }, () => {
   const r = run(FRONT + SECTIONS(`${RULE1}\n### Colors-02: (消した規則)\n### Colors-03: 見出しの色は \`colors.primary\` とする`));
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(lastLine(r.stdout), { 規則の数: 2, 合わない点の数: 5 });
@@ -103,7 +104,7 @@ test('DESIGN.md から、消した規則を除く規則とトークンを書き�
   assert.equal(r.json.tokens.components, 'なし');
 });
 
-test('合わない点の 6 つを、中止せずに 1 点 1 文で入れ、rgba() と Do\'s and Don\'ts は数えない', () => {
+test('合わない点の 6 つを、中止せずに 1 点 1 文で入れ、rgba() と Do\'s and Don\'ts は数えない', { skip: AJV_SKIP }, () => {
   const front = FRONT.replace('  text: "#1A1A1C"\n', '  text: "#1A1A1C"\n  overlay: rgba(0, 0, 0, 0.5)\n  hero: "linear-gradient(#fff, #000)"\n').replace('---\n', '---\ntheme: dark\n');
   // Typography と Colors の順を入れ替え、Motion を消し、仕様にない見出しと Do's and Don'ts を追加する。
   const body = SECTIONS(RULE1, "## Do's and Don'ts\n- する\n## Notes\nメモ\n").replace('## Typography\n規則なし\n', '').replace('## Overview\n', '## Overview\n## Typography\n規則なし\n').replace('## Motion\n規則なし\n', '');
@@ -111,6 +112,7 @@ test('合わない点の 6 つを、中止せずに 1 点 1 文で入れ、rgba(
   assert.equal(r.status, 0, r.stderr);
   const m = r.json.mismatches;
   assert.equal(m.length, 5, m.join('\n'));
+  // 合わない点の文が、見出しの名前と理由を持つかを見る。
   assert.ok(m.some((x) => /「## Notes」が、DESIGN\.md の形の 10 個の見出し/.test(x)));
   assert.ok(m.includes('DESIGN.md の形の見出し「## Motion」がない。'));
   assert.ok(m.some((x) => x.startsWith('10 個の見出しの順が、DESIGN.md の形の順と違う(## Overview、## Typography、## Colors')));
@@ -119,13 +121,13 @@ test('合わない点の 6 つを、中止せずに 1 点 1 文で入れ、rgba(
   assert.ok(!m.some((x) => x.includes('overlay') || x.includes("見出し「## Do's")));
 });
 
-test('別名の見出しは 10 個の見出しとして数える', () => {
+test('別名の見出しは 10 個の見出しとして数える', { skip: AJV_SKIP }, () => {
   const r = run(FRONT + SECTIONS(RULE1).replace('## Overview', '## Brand & Style').replace('## Elevation & Depth', '## Elevation'));
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(r.json.mismatches, []);
 });
 
-test('front matter の折り返した値の続きの行と、行の末尾の注記を読む', () => {
+test('front matter の折り返した値の続きの行と、行の末尾の注記を読む', { skip: AJV_SKIP }, () => {
   const front = FRONT.replace('description: 例のお店の画面\n', 'description: 例のお店の\n  画面の説明\n').replace('  primary: "#0017C1"\n', '  primary: "#0017C1" # 主の色\n');
   const r = run(front + SECTIONS(RULE1));
   assert.equal(r.status, 0, r.stderr);
@@ -143,35 +145,37 @@ const assertStop = (r, point) => {
   assert.equal(r.json, null);
 };
 
-test('front matter がないときは中止する', () => {
+test('front matter がないときは中止する', { skip: AJV_SKIP }, () => {
   assertStop(run(SECTIONS(RULE1)), 'DESIGN.md が front matter を持たない');
   assertStop(run(FRONT.replace('---\n', '---\nname example\n') + SECTIONS(RULE1)), 'front matter の 2 行目「name example」を読めない');
 });
 
-test('「(消した規則)」でない規則が 0 件のときは中止する', () => {
+test('「(消した規則)」でない規則が 0 件のときは中止する', { skip: AJV_SKIP }, () => {
   assertStop(run(FRONT + SECTIONS('### Colors-01: (消した規則)')), '「(消した規則)」でない規則が 0 件である');
 });
 
-test('規則の見出しの形が違うときは中止する', () => {
+test('規則の見出しの形が違うときは中止する', { skip: AJV_SKIP }, () => {
   assertStop(run(FRONT + SECTIONS(`${RULE1}\n### Color-1: 形の違う見出し`)), '規則の見出し「### Color-1: 形の違う見出し」が');
 });
 
-test('頭の語が節の見出しの最初の語と違うときと、Overview と Sources の節の規則は中止する', () => {
+test('頭の語が節の見出しの最初の語と違うときと、Overview と Sources の節の規則は中止する', { skip: AJV_SKIP }, () => {
   assertStop(run(FRONT + SECTIONS(RULE1.replace('Colors-01', 'Typography-01'))), '規則 Typography-01 の頭の語が、節の見出しの最初の語「Colors」と違う');
   assertStop(run(FRONT + SECTIONS(RULE1).replace('説明の文。', '### Colors-05: 説明の規則')), '規則 Colors-05 の頭の語が、節の見出しの最初の語「Overview」と違う');
   assertStop(run(FRONT + SECTIONS(RULE1) + '### Colors-06: 出典の規則\n'), '規則 Colors-06 の頭の語が、節の見出しの最初の語「Sources」と違う');
 });
 
-test('読めないときと呼び出しの誤りは、終了コード 2 と 2 行', () => {
+test('読めないときと呼び出しの誤りは、終了コード 2 と 2 行', { skip: AJV_SKIP }, () => {
   let r = spawnSync(process.execPath, [script, path.join(tmp, 'ない.md'), path.join(tmp, 'x.json')], { encoding: 'utf8' });
   assert.equal(r.status, 2);
+  // 止まった理由の文に、外れたファイルと原因が出ることを確かめるため
   assert.match(r.stderr, /^理由: DESIGN\.md .+ を読めない\(ENOENT\)。\nユーザーが次にすること: .+\n$/);
   r = spawnSync(process.execPath, [script], { encoding: 'utf8' });
   assert.equal(r.status, 2);
+  // 標準エラーが、理由と次にすることの行を持つことを確かめるため
   assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+\n$/);
 });
 
-test('コードブロックの中の見出しを読まず、重さの行の値はそのまま読み、節の見出しの全文を section_title に書く', () => {
+test('コードブロックの中の見出しを読まず、重さの行の値はそのまま読み、節の見出しの全文を section_title に書く', { skip: AJV_SKIP }, () => {
   const rule = RULE1.replace('- 重さ: できれば直す', '- 重さ: 直す(読みやすさのため)') + '\n- 例:\n```markdown\n## Notes\n### Colors-99: 例の中の見出し\n```\n~~~\n### Typography-01: 例\n~~~';
   const r = run(FRONT + SECTIONS(rule));
   assert.equal(r.status, 0, r.stderr);
@@ -181,7 +185,7 @@ test('コードブロックの中の見出しを読まず、重さの行の値�
   assert.ok(r.json.mismatches.every((m) => !m.includes('Notes')));
 });
 
-test('行の頭から始まり「: 」を持つ見出しだけを規則とし、行がある確かめる場所は空でも値のまま読み、トークンは front matter にないキーと omitted のキーだけを「なし」にする', () => {
+test('行の頭から始まり「: 」を持つ見出しだけを規則とし、行がある確かめる場所は空でも値のまま読み、トークンは front matter にないキーと omitted のキーだけを「なし」にする', { skip: AJV_SKIP }, () => {
   const rule = RULE1.replace('- 確かめる場所: コード', '- 確かめる場所:') + '\n  ### Colors-05: 字下げした行\n### Colors-06:空白のない行';
   const front = FRONT.replace('rounded:\n  sm: 4px\n', 'rounded: {}\n').replace('  - section: spacing\n', '  - section: spacing\n  - section: typography.body-md\n');
   const r = run(front + SECTIONS(rule));
@@ -193,7 +197,7 @@ test('行の頭から始まり「: 」を持つ見出しだけを規則とし、
   assert.equal(r.json.tokens.typography['body-md'].fontSize, '16px');
 });
 
-test('0.4.0 の見出しの順(Components が Motion の前)と、0.5.0 の見出しの順(Motion が Components の前)の、どちらも合わない点にしない', () => {
+test('0.4.0 の見出しの順(Components が Motion の前)と、0.5.0 の見出しの順(Motion が Components の前)の、どちらも合わない点にしない', { skip: AJV_SKIP }, () => {
   const v040 = run(FRONT + SECTIONS(RULE1));
   assert.deepEqual(v040.json.mismatches, []);
   const v050 = run(FRONT + SECTIONS(RULE1).replace('## Components\n規則なし\n## Motion\n規則なし\n', '## Motion\n規則なし\n## Components\n規則なし\n'));
@@ -201,20 +205,20 @@ test('0.4.0 の見出しの順(Components が Motion の前)と、0.5.0 の見�
   assert.deepEqual(v050.json.mismatches, []);
 });
 
-test('別名の「Motion & Micro-interaction」と、Google の仕様の節「Voice & Content Strategy」を合わない点にしない', () => {
+test('別名の「Motion & Micro-interaction」と、Google の仕様の節「Voice & Content Strategy」を合わない点にしない', { skip: AJV_SKIP }, () => {
   const r = run(FRONT + SECTIONS(RULE1).replace('## Motion\n', '## Motion & Micro-interaction\n').replace('## Accessibility\n', '## Voice & Content Strategy\n文の書き方。\n## Accessibility\n'));
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(r.json.mismatches, []);
 });
 
-test('front matter の motion のキーと、colors の入れ子の組を読み、入れ子の組の中の色でない値だけを合わない点にする', () => {
+test('front matter の motion のキーと、colors の入れ子の組を読み、入れ子の組の中の色でない値だけを合わない点にする', { skip: AJV_SKIP }, () => {
   const front = FRONT.replace('  text: "#1A1A1C"\n', '  text: "#1A1A1C"\n  light:\n    surface: "#FFFFFF"\n    bad: "white"\n').replace('omitted:', 'motion:\n  state-change:\n    duration: 100ms\n    timingFunction: ease-out\nomitted:');
   const r = run(front + SECTIONS(RULE1));
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(r.json.mismatches, ['front matter の colors.light.bad の値「white」が、DESIGN.md の形が認める色の書き方でない。']);
 });
 
-test('行「決まりの対象:」を持つ塊と持たない塊の両方を、規則の値を変えずに読み、合わない点を増やさない', () => {
+test('行「決まりの対象:」を持つ塊と持たない塊の両方を、規則の値を変えずに読み、合わない点を増やさない', { skip: AJV_SKIP }, () => {
   const withScope = RULE1.replace('- 重さ:', '- 決まりの対象: どの画面でも、本文の文字の色\n- 重さ:');
   const a = run(FRONT + SECTIONS(withScope));
   const b = run(FRONT + SECTIONS(RULE1));

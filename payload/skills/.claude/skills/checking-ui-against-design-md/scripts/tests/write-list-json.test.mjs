@@ -14,6 +14,7 @@ import { world, round, finding, checkAndWrite, run, readJson } from './helper.mj
 const worlds = [];
 after(() => worlds.forEach((w) => w.cleanup()));
 const mk = () => { const w = world('write-list-json'); worlds.push(w); return w; };
+// 標準エラーの終わりが、理由と次にすることの 2 行かを見る(前に、外れの行があることがある)。
 const TWO_LINES = /\n?理由: [^\n]+\nユーザーが次にすること: [^\n]+\n$/;
 
 test('最初の突き合わせは、SARIF 2.1.0 の一覧を書き、結果が規則の番号、場所、指紋、番号を持ち、run の properties が突き合わせの入力を持つ', { skip: AJV_SKIP }, () => {
@@ -21,6 +22,7 @@ test('最初の突き合わせは、SARIF 2.1.0 の一覧を書き、結果が�
   const r = round(w, { pairs: ['a.css', 'b.css'] });
   const out = checkAndWrite(w, r, [finding(w, 'Colors-01', 3)]);
   assert.equal(out.status, 0, out.stderr);
+  // 標準出力が、書いたファイルと件数の 1 行だけであることを確かめるため
   assert.match(out.stdout, /^書いた: .*指摘の一覧\.json\(1 件\)\n$/);
   const sarif = readJson(r.listFile);
   assert.equal(sarif.version, '2.1.0');
@@ -28,6 +30,7 @@ test('最初の突き合わせは、SARIF 2.1.0 の一覧を書き、結果が�
   assert.equal(res.ruleId, 'Colors-01');
   assert.equal(res.locations[0].physicalLocation.artifactLocation.uri, 'a.css');
   assert.equal(res.locations[0].physicalLocation.region.startLine, 3);
+  // 指紋が、作り方の版と 16 進の 32 文字を持つことを確かめるため
   assert.match(res.partialFingerprints['fileQuote/v1'], /^fileQuote\/v1:[0-9a-f]{32}$/);
   const p = sarif.runs[0].properties;
   assert.equal(p.回, 1);
@@ -46,6 +49,7 @@ test('調べ直しは、調べ直しの結果.json を書き、回と前の回�
   assert.equal(checkAndWrite(w, r2, [finding(w, 'Colors-01', 3)]).status, 0);
   const p = readJson(path.join(w.results, '調べ直し-2', '調べ直しの結果.json')).runs[0].properties;
   assert.equal(p.回, 2);
+  // Windows の区切り(\)のパスも、/ の区切りにそろえて比べるため。
   assert.equal(p.前の回の一覧, path.join(w.results, '指摘の一覧.json').split(path.sep).join('/'));
 });
 
@@ -75,6 +79,7 @@ test('引用がそのファイルのその行にない一覧は、書いたフ�
   fs.writeFileSync(path.join(r.tmp, '突き合わせた結果.json'), JSON.stringify(compared));
   const x = run('write-list-json.mjs', r.tmp);
   assert.equal(x.status, 1);
+  // 標準エラーの文に、外れた箇所か原因が出ることを確かめるため
   assert.match(x.stderr, /に引用がない。直し方: 行の番号か引用を直す/);
   assert.match(x.stderr, TWO_LINES);
   assert.equal(fs.existsSync(r.listFile), false);
@@ -90,10 +95,11 @@ test('形に合わない一覧(必須の欄がない)は、終了コード 1 で
   fs.writeFileSync(path.join(r.tmp, '突き合わせた結果.json'), JSON.stringify(compared));
   const x = run('write-list-json.mjs', r.tmp);
   assert.equal(x.status, 1);
-  assert.match(x.stderr, /\/runs\/0\/results\/0\/properties\/number: 必須の欄がない/);
+  // 標準エラーの文に、外れた箇所か原因が出ることを確かめるため
+  assert.match(x.stderr, /\/results\/0\/properties\/number: 必須の欄がない/);
 });
 
-test('一時フォルダのファイルが読めないときと引数がないときは、終了コード 2 と標準エラーの 2 行', () => {
+test('一時フォルダのファイルが読めないときと引数がないときは、終了コード 2 と標準エラーの 2 行', { skip: AJV_SKIP }, () => {
   const w = mk();
   const r = round(w);
   assert.equal(run('write-list-json.mjs', r.tmp).status, 2);

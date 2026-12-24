@@ -1,0 +1,16 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "直さないと決めた箇所の一覧の記録.json の形",
+  "description": "append-skip-list.mjs が、書いた一覧と画面のファイルの中身から作る値(鍵)を <一時フォルダのパス>/直さないと決めた箇所の一覧の記録.json へ書き、流し直したときに読む。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "鍵"
+  ],
+  "properties": {
+    "鍵": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

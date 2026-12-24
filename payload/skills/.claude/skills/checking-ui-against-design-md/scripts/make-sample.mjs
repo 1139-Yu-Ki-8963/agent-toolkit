@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { StopError, reportStop } from './json-files.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const stop = (code, reason, next) => { process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${next}\n`); process.exit(code); };
@@ -24,7 +25,7 @@ const DESIGN = [
   '## Sources', '', '- S1: my-app の決まり(場所: rules.md、version: 0000)', '',
 ].join('\n');
 const FINDING = {
-  rule_file: 'DESIGN.md', rule_id: 'Colors-01', rule_viewpoint: 'Colors-01: 本文の文字と背景の色の比は 4.5:1 以上とする', rule_quote: '本文の文字と背景の色の比は 4.5:1 以上とする',
+  rule_file: 'DESIGN.md', rule_id: 'Colors-01', rule_line: DESIGN.split('\n').findIndex((l) => l.startsWith('### Colors-01: ')) + 1, rule_viewpoint: 'Colors-01: 本文の文字と背景の色の比は 4.5:1 以上とする', rule_quote: '本文の文字と背景の色の比は 4.5:1 以上とする',
   file: 'src/pages/login.tsx', line: 42, quote: 'color: #999999;', occurrence: 1, problem: '白の背景に #999999 の本文で、比が 2.85:1 である。',
   fix_before: 'color: #999999;', fix_after: 'color: #1A1A1C;', fix_reason: 'DESIGN.md の colors.text の値にそろえるため。', decision_needed: false, checked_by: ['code'], kind: 'replace',
 };
@@ -32,7 +33,7 @@ const FINDING = {
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sample-'));
 const node = (script, ...args) => spawnSync(process.execPath, [path.join(HERE, script), ...args], { encoding: 'utf8', env: { ...process.env, CHECKING_UI_AGAINST_DESIGN_MD_TODAY: '2026-12-04' } });
 const must = (r, name) => {
-  if (r.status !== 0) stop(1, `${name} が見本の入力で失敗した(${(r.stderr || r.stdout).trim()})。`, `${name} のテストを流して直してから、もう一度実行する。`);
+  if (r.status !== 0) throw new StopError(1, `${name} が見本の入力で失敗した(${(r.stderr || r.stdout).trim()})`, `${name} のテストを流して直してから、もう一度実行する。`);
   return r;
 };
 try {
@@ -46,13 +47,16 @@ try {
   for (const who of ['1-1', '1-2']) fs.writeFileSync(path.join(tmp, '照合', `${who}.json`), JSON.stringify([{ ...FINDING, file: path.join(proj, FINDING.file) }]));
   fs.mkdirSync(out, { recursive: true });
   const input = {
+    // Windows の区切り(\)のパスも、/ の区切りにそろえて出すため。
     調べ直しか: '最初の照合', 結果のフォルダ: results.split(path.sep).join('/'), 書く先のフォルダ: results.split(path.sep).join('/'), プロジェクトのフォルダ: proj.split(path.sep).join('/'),
     'DESIGN.md のパス': path.join(proj, 'DESIGN.md').split(path.sep).join('/'), 'DESIGN.md の版': crypto.createHash('sha256').update(DESIGN).digest('hex'), 調べる範囲: 'src/pages/login.tsx', 入口のファイルか: '入口のファイルでない',
     '画面のパスの一覧': [], 終わり方: '報告まで', 直した画面のファイルの一覧: [], 調べ直しの回: null,
+    開始日時: '2026-12-04-1030', 結果の置き場: path.dirname(results).split(path.sep).join('/'), 直さないと決めた箇所の一覧: [], '前の回の一覧の json': null, '前の回の DESIGN.md の版': null, 前の回の照合した画面のファイルの一覧: [],
   };
   fs.writeFileSync(path.join(tmp, '確定した入力.json'), JSON.stringify(input));
   fs.writeFileSync(path.join(tmp, '画面のファイルと当てる節の組.json'), JSON.stringify([{ file: path.join(proj, 'src', 'pages', 'login.tsx'), sections: ['Colors'] }]));
-  fs.writeFileSync(path.join(tmp, 'CSSの変数.json'), JSON.stringify({ vars: {}, insert_target: '' }));
+  // Windows の区切り(\)のパスも、/ の区切りにそろえて出すため。
+  fs.writeFileSync(path.join(tmp, 'CSSの変数.json'), JSON.stringify({ root: proj.split(path.sep).join('/'), vars: {}, insert_target: '' }));
   must(node('read-design-md.mjs', path.join(proj, 'DESIGN.md'), path.join(tmp, 'DESIGN.mdの規則の一覧.json')), 'read-design-md.mjs');
   must(node('merge-findings.js', '--design', path.join(proj, 'DESIGN.md'), '--root', proj, '--out', path.join(tmp, 'まとめた指摘.json'), '--dropped', path.join(tmp, '外した指摘.json'), path.join(tmp, '照合', '1-1.json'), path.join(tmp, '照合', '1-2.json')), 'merge-findings.js');
   must(node('compare-findings.mjs', tmp), 'compare-findings.mjs');
@@ -68,9 +72,12 @@ try {
   // HTML の一覧の版は、書いた一覧のバイトの sha256 なので、パスを置き換えたあとの JSON の版に替える
   const oldVersion = crypto.createHash('sha256').update(fs.readFileSync(path.join(results, '指摘の一覧.json'))).digest('hex');
   const newVersion = crypto.createHash('sha256').update(json).digest('hex');
+  // JSON の中身の一時フォルダのパスを置き換えたので、HTML が持つ一覧の版も、置き換えたあとの版に替える。
   fs.writeFileSync(path.join(out, '指摘の一覧.html'), fix(fs.readFileSync(path.join(results, '指摘の一覧.html'), 'utf8')).split(oldVersion).join(newVersion));
   fs.writeFileSync(path.join(out, '調べ終わりの文.txt'), fix(shown.stdout));
+  console.log(`書いた: ${out}`);
+} catch (e) {
+  process.exitCode = reportStop(e, 'make-sample.mjs');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
-console.log(`書いた: ${out}`);

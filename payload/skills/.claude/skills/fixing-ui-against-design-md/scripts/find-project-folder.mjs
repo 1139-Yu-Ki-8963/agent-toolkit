@@ -1,17 +1,18 @@
 #!/usr/bin/env node
 // 目的: プロジェクトのフォルダ(依頼の文面の値。ないときは、直す対象の SARIF の指摘の一覧の run の properties「プロジェクトのフォルダ」の値。その値もないときは、作業フォルダから親へたどって最初に .git を持つフォルダ。それもないときは作業フォルダ)を絶対パスに決め、フォルダがあるかを確かめ、直さないと決めた箇所の一覧のパスと、画面のパスの一覧を決める(step 2-3)
 // 引数: "<指摘の一覧のフォルダ>" ["<依頼の文面のプロジェクトのフォルダ>"] [--screen "<画面のパス>"]...(作業フォルダで実行する。相対パスは、作業フォルダからのパスとして読む)
-// 読むもの: <指摘の一覧のフォルダ> の直す対象の SARIF の指摘の一覧(run の properties「プロジェクトのフォルダ」は依頼の文面の値がないときだけ、「画面」は --screen がないときだけ)、作業フォルダとその親のフォルダの .git があるか
+// 読むもの: <指摘の一覧のフォルダ> の直す対象の SARIF の指摘の一覧(run の properties「プロジェクトのフォルダ」は依頼の文面の値がないときだけ、「画面」は --screen がないときだけ)、作業フォルダとその親のフォルダの .git があるか。部品の sarif-findings.js、checked-json.js
 // 書くもの: なし(標準出力に {"プロジェクトのフォルダ": "<絶対パス>", "直さないと決めた箇所の一覧のパス": "<プロジェクトのフォルダ>/ui-check-results/直さないと決めた箇所の一覧.json", "画面のパスの一覧": [--screen の値。ないときは、SARIF の run の properties「画面」の / で始まる文字列。どちらもないときは空]} の 1 行の JSON。パスの区切りは /。終了コード 1 と 2 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
-// 終了コード: 0 は決めた。1 はプロジェクトのフォルダがない。2 は呼び出しの誤り
+// 終了コード: 0 は決めた。1 はプロジェクトのフォルダがない。2 は呼び出しの誤りか、想定していない誤り
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { onUnexpected, stop } from './checked-json.js';
 
 const require = createRequire(import.meta.url);
 const { findTarget, readSarif } = require('./sarif-findings.js');
 
-const stop = (code, reason, next) => { console.error(`理由: ${reason}`); console.error(`ユーザーが次にすること: ${next}`); process.exit(code); };
+onUnexpected('find-project-folder.mjs');
 const raw = process.argv.slice(2);
 const argv = [], screens = [];
 let badScreen = false;

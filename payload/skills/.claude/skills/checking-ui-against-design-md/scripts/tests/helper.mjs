@@ -12,6 +12,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 export const SCRIPTS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+// Windows の区切り(\)のパスも、/ の区切りにそろえて比べるため。
 const slash = (p) => p.split(path.sep).join('/');
 const block = (id, text, weight = '直す') => [`### ${id}: ${text}`, '- 出典: S1 「x」', `- 重さ: ${weight}`, '- 確かめる場所: コード', '- 合格の例: `ok`', '- 違反の例: `ng`', ''];
 export const RULE_TEXT = '規則の文';
@@ -53,6 +54,21 @@ export function run(script, ...args) {
   return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 }
 
+// 確定した入力.json のすべての欄を持つ値。over の欄だけを替える
+export const fullInput = (over = {}) => ({
+  'DESIGN.md のパス': '/app/DESIGN.md', 調べる範囲: 'プロジェクト全体', 入口のファイルか: '入口のファイルでない', '画面のパスの一覧': [], 終わり方: '報告まで', プロジェクトのフォルダ: '/app', 開始日時: '2026-12-04-1030',
+  結果の置き場: '/ui-check-results/app', 結果のフォルダ: '/ui-check-results/app/2026-12-04-1030', 書く先のフォルダ: '/ui-check-results/app/2026-12-04-1030', 直さないと決めた箇所の一覧: [], 直した画面のファイルの一覧: [],
+  調べ直しか: '最初の照合', 調べ直しの回: null, '前の回の一覧の json': null, '前の回の DESIGN.md の版': null, 前の回の照合した画面のファイルの一覧: [], 'DESIGN.md の版': 'a'.repeat(64), ...over,
+});
+
+// DESIGN.mdの規則の一覧.json の規則 1 件と、一覧の全体。over の欄だけを替える
+export const fullRule = (over = {}) => {
+  const id = over.id ?? 'Colors-01';
+  const section = over.section ?? id.split('-')[0];
+  return { id, section, section_title: section === 'Elevation' ? 'Elevation & Depth' : section, line: 10, text: RULE_TEXT, weight: '直す', where: 'コード', pass_example: 'なし', fail_example: 'なし', scope: 'なし', ...over };
+};
+export const fullDesign = (rules, over = {}) => ({ rules: rules.map(fullRule), tokens: Object.fromEntries(['colors', 'typography', 'rounded', 'spacing', 'components', 'motion'].map((k) => [k, 'なし'])), mismatches: [], ...over });
+
 // 1 回の突き合わせの一時フォルダと確定した入力を作る。pairs は照合した画面のファイル(プロジェクトの下の相対パス)。recheck を渡すと調べ直し
 export function round(w, { pairs = ['a.css'], urls = [], recheck = false, fixed = [] } = {}) {
   w.rounds += 1;
@@ -61,14 +77,14 @@ export function round(w, { pairs = ['a.css'], urls = [], recheck = false, fixed 
   const n = recheck ? w.rounds : 1;
   const target = recheck ? path.join(w.results, `調べ直し-${n}`) : w.results;
   const prev = recheck ? (n === 2 ? path.join(w.results, '指摘の一覧.json') : path.join(w.results, `調べ直し-${n - 1}`, '調べ直しの結果.json')) : null;
-  const input = {
+  const input = fullInput({
     調べ直しか: recheck ? '調べ直し' : '最初の照合', 結果のフォルダ: slash(w.results), 書く先のフォルダ: slash(target), プロジェクトのフォルダ: slash(w.proj), 'DESIGN.md のパス': slash(w.design),
     'DESIGN.md の版': crypto.createHash('sha256').update(fs.readFileSync(w.design)).digest('hex'), 調べる範囲: 'プロジェクト全体', 入口のファイルか: '入口のファイルでない', '画面のパスの一覧': urls, 終わり方: '報告まで',
     直した画面のファイルの一覧: fixed.map((f) => slash(path.join(w.proj, f))), 調べ直しの回: recheck ? n : null, '前の回の一覧の json': prev ? slash(prev) : null, '前の回の DESIGN.md の版': null,
-  };
+  });
   fs.writeFileSync(path.join(tmp, '確定した入力.json'), JSON.stringify(input));
   fs.writeFileSync(path.join(tmp, '画面のファイルと当てる節の組.json'), JSON.stringify(pairs.map((f) => ({ file: path.join(w.proj, f), sections: ['Colors'] }))));
-  fs.writeFileSync(path.join(tmp, 'CSSの変数.json'), JSON.stringify({ vars: {}, insert_target: '' }));
+  fs.writeFileSync(path.join(tmp, 'CSSの変数.json'), JSON.stringify({ root: slash(w.proj), vars: {}, insert_target: '' }));
   const r = run('read-design-md.mjs', w.design, path.join(tmp, 'DESIGN.mdの規則の一覧.json'));
   if (r.status !== 0) throw new Error(`read-design-md.mjs が失敗した: ${r.stderr}`);
   return { tmp, input, target, listFile: path.join(target, recheck ? '調べ直しの結果.json' : '指摘の一覧.json') };
