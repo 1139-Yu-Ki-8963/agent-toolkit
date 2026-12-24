@@ -156,6 +156,8 @@ const folders = conf.folders.map((f) => {
 const DATA = process.env.CATALOG_DATA_DIR || path.join(root, "catalog/データ");
 const readData = (n) => JSON.parse(read(path.join(DATA, n)));
 const T = { kinds: readData("種類.json").kinds, srcs: readData("出どころ.json").srcs, phases: readData("工程.json").phases, cats: readData("カテゴリー.json").cats, views: readData("観点.json").views, items: readData("物.json").items };
+// 公式のプラグインと本体のコマンドは、skill-catalog.json の folders になく、物.json にだけある
+const officialItem = (id) => T.items.find((x) => x.id === id && x.src !== "自作");
 {
   const db = new DatabaseSync(":memory:");
   db.exec(read(path.join(root, "catalog/schema.sql")));
@@ -297,7 +299,7 @@ Object.entries(placeConf.placements || {}).forEach(([skill, list]) => list.forEa
 }));
 
 // 出力と規約の説明のキーが、folders のスキルと規約にあるか
-Object.keys(outConf.outputs).filter((n) => !skillInfo[n]).forEach((n) => errors.push(`スキルの出力.json のスキル ${n} が、skill-catalog.json の folders にありません。`));
+Object.keys(outConf.outputs).filter((n) => !skillInfo[n] && !officialItem(n)).forEach((n) => errors.push(`スキルの出力.json のスキル ${n} が、skill-catalog.json の folders にも、物.json の自作でない物にもありません。`));
 { const ruleNames = new Set(folders.flatMap((f) => f.rules.map((r) => r.name))); Object.keys(ruleConf.rules || {}).filter((n) => !ruleNames.has(n)).forEach((n) => errors.push(`規約の説明.json の規約 ${n} が、skill-catalog.json の folders にありません。`)); }
 
 // 規約の情報
@@ -323,16 +325,17 @@ const findFile = (dir, name) => {
 };
 Object.entries(outConf.outputs).forEach(([skill, outs]) => {
   const wanted = outs.filter((x) => x[3]);
-  if (!wanted.length || !skillInfo[skill]) return;
-  const dir = path.join(root, skillInfo[skill].loc);
-  const own = (x) => path.join(dir, "samples", x[3]);
+  if (!wanted.length || !(skillInfo[skill] || officialItem(skill))) return;
+  // 公式のプラグインと本体のコマンドはスキルのフォルダがないので、見本は catalog/見本/<先頭の / を除いた名前>/ に置く
+  const dir = skillInfo[skill] ? path.join(root, skillInfo[skill].loc) : path.join(root, "catalog/見本", skill.replace(/^\//, ""));
+  const own = (x) => path.join(dir, skillInfo[skill] ? "samples" : "", x[3]);
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "catalog-sample-")));
   // samples/ にない見本があるときだけ、見本を作るコマンドを流す
-  const r = wanted.every((x) => fs.existsSync(own(x))) ? null : spawnSync(process.execPath, [path.join(dir, "scripts/make-sample.mjs"), tmp], { encoding: "utf8" });
+  const r = !skillInfo[skill] || wanted.every((x) => fs.existsSync(own(x))) ? null : spawnSync(process.execPath, [path.join(dir, "scripts/make-sample.mjs"), tmp], { encoding: "utf8" });
   if (r && r.status !== 0) errors.push(`${skill} の見本を作るコマンドが失敗しました。\n${r.stderr}`);
   else wanted.forEach((x) => {
     const file = fs.existsSync(own(x)) ? own(x) : findFile(tmp, x[3]);
-    if (!file) { errors.push(`スキルの出力.json の ${skill} の見本「${x[3]}」が、samples/ にも scripts/make-sample.mjs の出力にもありません。`); return; }
+    if (!file) { errors.push(`スキルの出力.json の ${skill} の見本「${x[3]}」が、samples/ にも scripts/make-sample.mjs の出力にも catalog/見本/ にもありません。`); return; }
     const key = `${skill}/${x[3]}`;
     samples[key] = { html: x[3].endsWith(".html"), text: read(file).split(tmp).join("<見本のフォルダ>") };
     x[3] = key;
@@ -371,7 +374,6 @@ const stageRank = (g) => Math.max(0, stageList.findIndex((s) => s.name === g.sta
 const stageLine = (g) => (stageList.find((s) => s.name === g.stage) || {}).line || "";
 const allGoals = goalsConf.goals;
 // 自作でない物(本体、公式、外部製)は、payload にスキルのフォルダがないので、物.json の項目を、目的の流れの 1 歩として置ける
-const officialItem = (id) => T.items.find((x) => x.id === id && x.src !== "自作");
 const pageDomains = (goalsConf.targets || []).map((t) => ({ name: t.name, line: t.line, group: t.group, goals: allGoals.filter((g) => g.target === t.name).sort((a, b) => stageRank(a) - stageRank(b)).map((g) => {
   const items = g.flow.map((x) => typeof x === "string" ? { s: x, only: "", prep: false } : x.human ? { human: x.human, changes: x.changes || [], only: x.only || "", prep: x.prep === true } : { s: x.s, only: x.only || "", prep: x.prep === true });
   let n = 0;
