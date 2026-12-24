@@ -37,7 +37,9 @@ const out = [];
 // 変更の組が 2 つ以上のファイルにまたがる指摘は、ファイルごとに fixes に入るので、番号は 1 回ずつ並べる。
 const fixedNumbers = new Set(fixes.map((x) => x.number));
 const fixedList = [...fixedNumbers].join('、');
-out.push(fixes.length ? `${fixedList} を直しました${unchecked ? '(写真で確かめていない)' : ''}。` : '直した指摘は 0 件です。');
+// 1 行目だけを読んだ人が、見た目まで確かめ終わったと読まないように、写真で決まらなかった画面があることを 1 行目に出す
+const undecided = checked && arr(judged?.判定).some((j) => j.判定 === '決まらない');
+out.push(fixes.length ? `${fixedList} を直しました${unchecked ? '(写真で確かめていない)' : undecided ? '(写真で決まらなかった画面がある)' : ''}。` : '直した指摘は 0 件です。');
 for (const x of fixes) out.push(`${x.number}. ${x.file}:${x.line} ${x.change}${x.guessed ? '(推し量ったファイル)' : ''}`);
 // 画面の写真の確かめの結果を出す。
 if (unchecked) out.push(`直しは書いたが、画面の写真で確かめていない(完了ではない)。理由: ${photos === null ? '写真の確かめの準備をしていない' : photos.理由 ?? '理由不明'}`);

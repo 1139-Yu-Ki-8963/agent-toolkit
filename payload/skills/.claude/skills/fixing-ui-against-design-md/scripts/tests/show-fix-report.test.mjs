@@ -132,8 +132,16 @@ test('写真で崩れていて元に戻したときは、戻した指摘と理�
 test('写真で決まらなかったときは、写真を出して人に確かめてもらう', { skip: AJV_SKIP }, () => {
   const r = run(withPhotos(PHOTO_PLAN, {}, [J('決まらない', '白紙の写真')]), '--checks', '[]');
   const lines = r.stdout.trim().split('\n');
-  assert.equal(lines[0], '1、3 を直しました。');
+  assert.equal(lines[0], '1、3 を直しました(写真で決まらなかった画面がある)。');
   assert.ok(lines.some((l) => l.startsWith('写真で決まらなかった画面(人に確かめてもらう): /a(見出しの寄せ)。理由: 白紙の写真。写真: ')));
+});
+
+test('見た目のとおりの画面と決まらない画面があるときは、1 行目に決まらなかった画面があることを出す', { skip: AJV_SKIP }, () => {
+  const shot = (screen, n) => ({ 画面のパス: screen, 利用者: 'staff', 権限のグループ: '店員', 前の写真: `写真/前-00${n}.png`, 後の写真: `写真/後-00${n}.png` });
+  const judged = [J('直したあとの見た目のとおり'), { ...J('決まらない', '白紙の写真'), 画面のパス: '/b' }];
+  const r = run(withPhotos(PHOTO_PLAN, { 画面のパス: ['/a', '/b'], 画面: [shot('/a', 1), shot('/b', 2)] }, judged), '--checks', '[]');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.split('\n')[0], '1、3 を直しました(写真で決まらなかった画面がある)。');
 });
 
 test('写真の確かめをしなかったときは、1 行目に「写真で確かめていない」を付け、理由を出す', { skip: AJV_SKIP }, () => {
