@@ -38,15 +38,10 @@ payload/
 │       ├── skills/
 │       └── rules/             単体で使う規約(commit-and-pr-writing: コミットと PR の書き方の規約)
 ├── skill-factory/             スキルを作る流れのスキル 16 本と、その規約と hook
-├── slide-creator-studio/      スライドを作るスキル 2 本と、デザインシステム、tools、資料
-└── ai-consulting-toolkit/     AI 推進コンサルの docs、templates、portal
+└── slide-creator-studio/      スライドを作るスキル 2 本と、デザインシステム、tools、資料
 ```
 
 2026-12-03 に、public-skills、test-skills、engineering-handbook、skill-static-checker の 4 つのスキル集をやめ、上の形に移した。revising-skill-writing-rule は skill-factory に移した。public-skills の規約と docs と README、skill-static-checker の README と報告の見本と説明の文書とテストは `skills/docs/` に置いた。test-skills の工程の一覧の HTML は、`スキルの一覧.html` に置き換えた。
-
-## ai-consulting-toolkit(AI 推進コンサルタントの道具箱)
-
-顧客企業の現場業務をヒアリングし、AI 化の提案・導入・運用管理までを進めるための道具箱。使い方は [`payload/ai-consulting-toolkit/README.md`](payload/ai-consulting-toolkit/README.md) にある。新しい案件は `templates/案件雛形/` を複製して始め、決まりは `docs/14_案件フォルダ設計/案件フォルダ設計.md` にある。
 
 ## slide-creator-studio(Claude デザインの上にスライドを作る)
 
