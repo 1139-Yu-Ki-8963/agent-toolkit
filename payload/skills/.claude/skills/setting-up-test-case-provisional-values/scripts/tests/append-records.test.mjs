@@ -128,13 +128,13 @@ test('仮 1 を使うテストケースだけがハッシュに入る(仮-10 は
   assert.equal(readRec(s)['決めた記録'][0]['中身のハッシュ'], h1);
 });
 
-test('前の行を書き換えず消さず、番号を次から振る。同じ (仮の番号, 中身のハッシュ) は重ねない', { skip: AJV_SKIP }, () => {
+test('前の行を書き換えず消さず、番号を次から振る。同じ (仮の番号, 中身のハッシュ) で同じ値の行は重ねない', { skip: AJV_SKIP }, () => {
   const j = fixture();
   const s = setup([dv(1, 'v1')], j);
   assert.equal(run(s).status, 0);
   const first = readFileSync(join(s.out, '決めた記録-単体.json'), 'utf8');
-  // 2 回目: 同じ仮 1(同じ中身)と、新しい仮 3
-  writeFileSync(join(s.tmp, '決めた値の一覧.json'), JSON.stringify({ '版': '1', '決めた値': [dv(1, '別の値', '鈴木'), dv(3, 'v3'), dv(2, 'x', '佐藤', '前の回の決定')], '今は決めない': [] }));
+  // 2 回目: 同じ仮 1(同じ中身、同じ値)と、新しい仮 3
+  writeFileSync(join(s.tmp, '決めた値の一覧.json'), JSON.stringify({ '版': '1', '決めた値': [dv(1, 'v1', '鈴木'), dv(3, 'v3'), dv(2, 'x', '佐藤', '前の回の決定')], '今は決めない': [] }));
   const r = run(s);
   assert.equal(r.status, 3, r.stderr);
   const o = JSON.parse(r.stdout);

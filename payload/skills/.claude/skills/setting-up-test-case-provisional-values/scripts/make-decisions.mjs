@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 聞いた組ごとの使う人の答えの文を、組の順に 1 つにまとめ、前の回の決定と合わせて、決めた値の一覧を一時フォルダに書く。組で聞いた仮のうち、答えの文に番号の行がない仮は、今は決めない仮にする。同じ仮は、あとの組の答えの値を使い、前の組の答えの値は使わない(聞き直し)
+// 目的: 聞いた組ごとの使う人の答えの文を、組の順に 1 つにまとめ、前の回の決定と合わせて、決めた値の一覧を一時フォルダに書く。組で聞いた仮のうち、答えの文に番号の行がない仮は、今は決めない仮にする。同じ仮は、あとの組の答えの値を使う(聞き直し)。決め直す仮(材料に前の決定がある仮)は、前の値と違う値の答えがあるときだけ今回の答えにして前の値を添え、ほかは前の回の決定のままにする
 // 引数: <一時フォルダのパス> <決めた人の名前> [--日 YYYY-MM-DD]
 // 読むもの: <一時フォルダ>/聞いた組の一覧.json(あるとき)、<一時フォルダ>/使う人の答えの文-<組の番号>.txt(聞いた組ごと)、<一時フォルダ>/仮ごとの材料の一覧.json と <一時フォルダ>/使える決定の一覧.json(読む直前に ../references/ の形のファイルで確かめる)
 // 書くもの: <一時フォルダ>/決めた値の一覧.json(形は ../references/決めた値の一覧.schema.json。書く前に確かめる)。環境変数 TMPDIR の下に、形を確かめる一時フォルダ(make-decisions-shape-<乱数>。終わる前に消す)
@@ -92,14 +92,21 @@ for (const n of [...decided.keys(), ...skipped]) {
 }
 // どの組でも聞かなかった仮は、今は決めない仮になる
 for (const n of need) if (!decided.has(n)) skipped.add(n);
+// 決め直す仮は、今は決めないと番号の行なしと前と同じ値の答えでは、前の回の決定のままにする
+const previous = new Map(materials.filter((m) => m['前の決定']).map((m) => [m['仮の番号'], m['前の決定']['決めた値']]));
+for (const [n, value] of previous) {
+  skipped.delete(n);
+  if (decided.get(n) === value) decided.delete(n);
+}
+const kept = carried.filter((c) => !decided.has(c['仮の番号']));
 
 const person = who !== '' ? who : (clean(nameArg) !== '' ? clean(nameArg) : '名乗りなし');
 const values = [];
 // 仮の番号は、数として小さい順に並べるため、数の差で並べ替える。
 for (const n of [...decided.keys()].sort((a, b) => a - b)) {
-  values.push({ '仮の番号': n, '決めた値': decided.get(n), '決めた人': person, '決めた日': day, '由来': '今回の答え' });
+  values.push({ '仮の番号': n, '決めた値': decided.get(n), '決めた人': person, '決めた日': day, '由来': '今回の答え', ...(previous.has(n) ? { '前の値': previous.get(n) } : {}) });
 }
-for (const c of carried) {
+for (const c of kept) {
   values.push({
     '仮の番号': c['仮の番号'], '決めた値': c['決めた値'], '決めた人': c['決めた人'], '決めた日': c['決めた日'], '由来': '前の回の決定',
   });
@@ -123,5 +130,5 @@ if (shape.code !== 0) {
 }
 writeFileSync(`${tmp}/決めた値の一覧.json`, JSON.stringify(doc, null, 2) + '\n');
 process.stdout.write(JSON.stringify({
-  '決めた件数': decided.size, '今は決めない件数': skipped.size, '前の回の決定の件数': carried.length,
+  '決めた件数': decided.size, '今は決めない件数': skipped.size, '前の回の決定の件数': kept.length,
 }) + '\n');

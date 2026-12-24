@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // 目的: 聞く仮が 11 件以上のときに、仮ごとの材料と、その仮の値が入る文を見るだけの 1 ファイルの HTML を書く。入力欄と保存のボタンは持たず、答えはチャットで受ける
 // 引数: <一時フォルダのパス>
-// 読むもの: <一時フォルダ>/仮ごとの材料の一覧.json(読む直前に ../references/仮ごとの材料の一覧.schema.json で確かめる)、../assets/skill-output.css(共通の CSS の写し)と ../assets/skill-output-theme.js(切り替えの JS の写し)
+// 読むもの: <一時フォルダ>/仮ごとの材料の一覧.json(読む直前に ../references/仮ごとの材料の一覧.schema.json で確かめる)、<一時フォルダ>/決めた値の一覧.json(あるとき。決め直す仮の今回の新しい値を出す)、../assets/skill-output.css(共通の CSS の写し)と ../assets/skill-output-theme.js(切り替えの JS の写し)
 // 書くもの: <一時フォルダ>/答えを見る.html(共通の CSS を style の先頭に入れた、外のファイルを読まない 1 ファイル)
 // 終了コード: 0 正常、1 材料が読めないか 0 件・共通の CSS が読めない、2 引数の誤り
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { fail, readJson, checkFileShape } from './hash-provisional.mjs';
 
@@ -33,6 +33,14 @@ try {
 // 材料の文を HTML の本文に入れるとき、タグとして読まれず、そのまま表示されるよう、「&」「<」「>」「"」を実体参照に置き換える。
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+// 決め直す仮は、前の値と、今回の新しい値(聞き直しのときの、直前の答えの値)の両方を出す
+const decidedPath = `${tmp}/決めた値の一覧.json`;
+const fresh = new Map();
+if (existsSync(decidedPath)) {
+  checkFileShape('決めた値の一覧', decidedPath);
+  for (const v of readJson(decidedPath)['決めた値']) if (v['由来'] === '今回の答え') fresh.set(v['仮の番号'], v['決めた値']);
+}
+
 // テストケースの ID は、1 つずつ折り返さない span に入れ、ID の間でだけ折り返す
 const cards = materials.map((m) => {
   const n = m['仮の番号'];
@@ -44,7 +52,9 @@ const cards = materials.map((m) => {
 <dt>今の仮に決めた中身</dt><dd>${esc(m['仮に決めた中身'])}</dd>
 <dt>確かめる相手</dt><dd>${esc(m['確かめる相手'])}</dd>
 <dt>使うテストケースの ID</dt><dd>${ids}</dd>
-<dt>値が入る文</dt><dd>${esc(m['値が入る文'])}</dd>
+<dt>値が入る文</dt><dd>${esc(m['値が入る文'])}</dd>${m['前の決定'] ? `
+<dt>前の回に決めた値</dt><dd>${esc(m['前の決定']['決めた値'])}</dd>
+<dt>今回の新しい値</dt><dd>${esc(fresh.get(n) ?? 'まだない')}</dd>` : ''}
 </dl>
 </section>`;
 }).join('\n');
