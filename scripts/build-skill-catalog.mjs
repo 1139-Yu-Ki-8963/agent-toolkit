@@ -563,7 +563,7 @@ a{color:var(--ac)}
 .from-band{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin:8px 32px 0;padding:14px 20px;font-size:14px;line-height:1.7;background:#DCE6FA;border-radius:12px}
 .from-band p{margin:0}
 .from-band button{min-height:44px;padding:0 20px;font:inherit;font-weight:700;color:#FFFFFF;background:#1D4ED8;border:0;border-radius:10px;cursor:pointer}
-.gp-rel li.from span{display:inline-block;padding:2px 8px;margin-left:-8px;font-weight:700;background:#DCE6FA;border-radius:6px}
+.gp-rel li.from{font-weight:700;background:#DCE6FA;border-radius:6px}
 .solo .alone{margin:0;padding:16px 20px;font-size:14px;line-height:1.7;border:2px dashed #9CA3AF;border-radius:12px}
 .solo .tags{display:flex;gap:6px}
 @media (min-width:1264px){.pmain,.hitline{margin-left:-24px;margin-right:-24px}.hitline{width:auto;max-width:none}.vscroll{overflow:visible}}
@@ -639,7 +639,12 @@ h2{margin:0;font-size:20px;line-height:1.4}
 .gp-top.nopic{grid-template-columns:minmax(0,1fr)}
 .gp-rel{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,3fr);gap:24px;align-items:start;min-width:0}
 .gp-rel h3{margin:0 0 6px;font-size:14px;color:var(--ac)}
-.gp-rel ul{margin:0;padding:0;list-style:none;font-size:15px;line-height:1.9;overflow-wrap:anywhere}
+.gp-rel h3 small{margin-left:8px;font-size:12px;font-weight:400;color:var(--sub)}
+.gp-rel ul{margin:0;padding:0;list-style:none;font-size:15px;line-height:1.6;overflow-wrap:anywhere}
+.gp-rel li{display:flex;align-items:center;gap:10px;min-width:0;min-height:40px}
+.gp-rel ul.sk li+li{border-top:1px solid #E5E7EB}
+.gp-rel .rno{flex:none;width:24px;height:24px;display:flex;align-items:center;justify-content:center;border-radius:12px;background:#1F2937;color:#FFFFFF;font-size:12px;font-weight:700}
+.gp-rel .rnm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gp-ov{position:fixed;inset:0;z-index:70;display:flex;overflow:auto;padding:16px}
 .gp-ov[hidden]{display:none}
 .gp-ov .scrim{position:fixed;background:rgba(17,24,39,.85)}
@@ -674,22 +679,44 @@ html:not(.kb) :focus-visible{outline:none !important}
 .shead{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px}
 .shead h3,.pcol h3{margin:0;font-size:18px}
 .shead span{font-size:13px;color:var(--sub)}
+.made{container-type:inline-size}
 .mtw{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
 .mt{width:100%;min-width:820px;border-collapse:collapse;table-layout:fixed;text-align:left;font-size:13px}
-.mt th{padding:10px 14px;text-align:left;font-size:12px;background:#E9EDF4;color:var(--sub)}
-.mt th:nth-child(1){width:30%}.mt th:nth-child(2){width:32%}.mt th:nth-child(4){width:132px}
-.mt td{padding:10px 14px;vertical-align:middle;border-top:1px solid var(--line);overflow-wrap:anywhere}
-.mt tr.sel td{background:#DCE6FA}
+.mt thead th{padding:10px 14px;text-align:left;font-size:12px;background:#E9EDF4;color:var(--sub)}
+.mt thead th:nth-child(1){width:30%}.mt thead th:nth-child(2){width:32%}.mt thead th:nth-child(4){width:132px}
+.mt td,.mt tbody th{padding:10px 14px;vertical-align:middle;border-top:1px solid var(--line);overflow-wrap:anywhere;font-weight:400}
+.mt tr.sel td,.mt tr.sel th{background:#DCE6FA}
 .mt .fname{padding:0;border:0;background:none;text-align:left;color:var(--ink);cursor:pointer}
 .mt button.fname:not(.mono){font-family:inherit}
-.see{white-space:nowrap;padding:6px 12px;font:inherit;font-size:12px;color:#1D4ED8;background:var(--sf);border:1px solid #1D4ED8;border-radius:8px;cursor:pointer}
+.see{white-space:nowrap;min-height:32px;padding:6px 12px;font:inherit;font-size:12px;color:#1D4ED8;background:var(--sf);border:1px solid #1D4ED8;border-radius:8px;cursor:pointer}
 .see:hover{background:#DCE6FA}
+@container (max-width:821px){
+.mt,.mt tbody,.mt tr,.mt tbody th,.mt td{display:block;width:100%;min-width:0}
+.mt thead{display:none}
+.mt tr{padding:8px 0}
+.mt tbody tr+tr{border-top:1px solid var(--line)}
+.mt tr.sel{background:#DCE6FA}
+.mt td,.mt tbody th{padding:4px 14px;border-top:0;text-align:left}
+.mt td:empty{display:none}
+}
 .ic{display:inline-flex;flex:none}
 .kline{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .kline .tag{align-self:center}
 .how,.fdesc{font-size:12px;line-height:1.5;color:var(--sub)}
 .fname{font-size:13px;overflow-wrap:anywhere}
-.two{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:24px;align-items:start;padding:24px 28px}
+.accs{display:flex;flex-direction:column;gap:12px;padding:20px 32px 28px}
+.acc{border:1px solid #D1D5DB;border-radius:16px;background:#FFFFFF}
+.acc h3{margin:0}
+.acc-h{display:flex;align-items:center;gap:20px;width:100%;padding:11px 16px;font:inherit;text-align:left;color:var(--ink);background:none;border:0;border-radius:16px;cursor:pointer}
+.acc-h::after{content:"";flex:none;width:8px;height:8px;margin-right:6px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+.acc-h[aria-expanded=true]::after{transform:translateY(2px) rotate(225deg)}
+.acc-pic{flex:none;width:168px;height:104px;background:#FFFFFF;border:1px solid #D1D5DB;border-radius:8px}
+.acc-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.acc-nm{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;font-size:17px;font-weight:700}
+.acc-n{font-size:13px;font-weight:400;color:var(--sub)}
+.acc-d{font-size:13px;font-weight:400;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acc-b{padding:4px 16px 16px}
+.acc-b .tree,.acc-b .pcol h4,.acc-b .pcol .foot{max-width:820px}
 .fcol,.pcol{display:flex;flex-direction:column;min-width:0}
 .pcol{gap:10px}
 .fcol .shead{margin-bottom:12px}
@@ -736,8 +763,7 @@ button.prow{cursor:pointer}
 .ag{min-height:44px;padding:0 14px;font:inherit;font-size:14px;color:var(--ac);background:var(--sf);border:1px solid var(--line);border-radius:10px;cursor:pointer}.ag:hover{border-color:var(--ac)}
 .tag{flex:none;align-self:flex-start;font-size:11px;line-height:1;padding:4px 6px;border-radius:4px;background:var(--tag);color:var(--ink)}
 .nosteps{margin:0;padding:28px 28px 8px;font-size:14px;line-height:1.7;color:var(--mid)}
-.rules{padding:8px 28px 28px;display:flex;flex-direction:column;gap:12px}
-.rules h3{margin:0;font-size:15px}
+.rules{display:flex;flex-direction:column;gap:12px}
 .rules .note{margin:0;font-size:13px;line-height:1.6;color:var(--sub)}
 .rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
 .rule{padding:14px 16px;background:var(--sf);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;gap:6px}
@@ -791,7 +817,6 @@ html[data-export] .ov{position:static;display:block;padding:0}html[data-export] 
 .x:hover,.dlg .ag:hover{background:#D3DAE6}
 .dlg .ag[aria-pressed="true"]{background:#1B2A41;color:#FFFFFF;border:0}
 .made{padding:20px 32px 0}
-.two{padding:28px 32px}
 .step{padding:15px 17px;background:#E9EDF4;border:3px solid transparent;border-radius:18px}
 .step.human{background:#FFFFFF;border:2px dashed #6B7280}
 .step.hit,.rule.hit{background:#DCE6FA;border:3px solid #1D4ED8}
@@ -811,8 +836,8 @@ html[data-export] .ov{position:static;display:block;padding:0}html[data-export] 
 .pvi:hover{background:#D3DAE6}
 .pvi[aria-pressed="true"]{background:#DCE6FA}
 @media (max-width:860px){.pvs{border-bottom:0}}
-@media (max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:560px){.dh{padding:20px 16px 16px}.made{padding:16px 16px 0}.gp-head{padding:12px 16px 0}.two{padding:16px}.ocs{padding-left:0}.rules{padding:8px 16px 20px}.ov{padding:12px}}
+@media (max-width:640px){.acc-h{gap:12px;padding:10px}.acc-pic{width:120px;height:74px}}
+@media (max-width:560px){.dh{padding:20px 16px 16px}.made{padding:16px 16px 0}.gp-head{padding:12px 16px 0}.accs{padding:16px}.acc-b{padding:4px 10px 12px}.ocs{padding-left:0}.ov{padding:12px}}
 </style>
 <style>
 ${VIEWER_CSS}
@@ -1308,31 +1333,37 @@ function closePreview() {
   if (!pv || pv.hidden) return false;
   pv.hidden = true; pv.textContent = ""; behind(false);
   // 見本を切り替えたあとは、最後に見た出力の場所へ戻る
-  if (pvBack && (pvBack.dataset.out !== undefined && !pvBack.classList.contains("sel") || pvBack.className === "see" && !pvBack.closest("tr").classList.contains("sel"))) pvBack = document.querySelector("#d-body button.sel") || pvBack;
+  if (pvBack && (pvBack.dataset.out !== undefined && !pvBack.classList.contains("sel") || pvBack.className === "see" && !pvBack.closest("tr").classList.contains("sel"))) pvBack = Array.prototype.filter.call(document.querySelectorAll("#d-body button.sel"), function (e) { return e.offsetParent !== null; })[0] || pvBack;
   if (pvBack) pvBack.focus();
   return true;
 }
 function madeSection(g) {
   var sec = el("div", "made"), head = el("div", "shead"), wrap = el("div", "mtw"), table = el("table", "mt"), hr = el("tr"), body = el("tbody");
+  // 狭い幅ではかたまりの縦の並びにするので、表の役割を明示して支援技術に残す
+  table.setAttribute("role", "table"); body.setAttribute("role", "rowgroup"); hr.setAttribute("role", "row");
   head.appendChild(el("h3", null, "最終的なアウトプット")); head.appendChild(el("span", null, "この目的を終えたときに、手元に残るもの。「見本を見る」があるものは、押すと見本が開きます。"));
-  ["種類", "名前", "中身", "見本"].forEach(function (t) { var th = el("th", null, t); th.scope = "col"; hr.appendChild(th); });
+  ["種類", "名前", "中身", "見本"].forEach(function (t) { var th = el("th", null, t); th.scope = "col"; th.setAttribute("role", "columnheader"); hr.appendChild(th); });
   table.appendChild(el("thead")).appendChild(hr);
   g.finals.forEach(function (x) {
-    var k = kindOf(x), tr = el("tr"), kind = el("span", "kline"), name = el("td"), sample = el("td");
+    var k = kindOf(x), tr = el("tr"), kind = el("span", "kline"), name = el("th"), sample = el("td");
+    name.scope = "row"; name.setAttribute("role", "rowheader"); tr.setAttribute("role", "row");
     tr.dataset.out = x[1];
     kind.appendChild(icon(k, 22)); kind.appendChild(el("span", "tag", OKIND[k][0])); if (OKIND[k][1]) kind.appendChild(el("span", "how", OKIND[k][1]));
     tr.appendChild(el("td")).appendChild(kind);
-    name.appendChild(pickable(k === "chat" ? "fname" : "fname mono", x[1])).textContent = x[1]; tr.appendChild(name);
+    var nb = name.appendChild(pickable(k === "chat" ? "fname" : "fname mono", x[1])); nb.textContent = x[1]; tr.appendChild(name);
+    // 名前を押して印を付けるときは、流れと置き場所の行を開く
+    nb.addEventListener("click", function () { if (nb.getAttribute("aria-pressed") === "true") ["flow", "place"].forEach(openRow); });
     tr.appendChild(el("td", "fdesc", x[2]));
     if (SAMPLES[x[3]]) { var b = el("button", "see", "見本を見る"); b.type = "button"; b.addEventListener("click", function () { openSample(x); }); sample.appendChild(b); }
+    Array.prototype.forEach.call(tr.children, function (c) { if (c.tagName === "TD") c.setAttribute("role", "cell"); });
+    sample.setAttribute("role", "cell");
     tr.appendChild(sample); body.appendChild(tr);
   });
   table.appendChild(body); wrap.appendChild(table); sec.appendChild(head); sec.appendChild(wrap); return sec;
 }
 function flowColumn(g, finals) {
   var col = el("div", "fcol"), head = el("div", "shead"), legend = el("span", "legend"), n = 0;
-  head.appendChild(el("h3", null, "流れ"));
-  LEGEND.forEach(function (l) { var s = el("span"); s.appendChild(icon(l[0], 16)); s.appendChild(document.createTextNode(l[1])); legend.appendChild(s); });
+    LEGEND.forEach(function (l) { var s = el("span"); s.appendChild(icon(l[0], 16)); s.appendChild(document.createTextNode(l[1])); legend.appendChild(s); });
   head.appendChild(legend); col.appendChild(head);
   if (g.after.length) {
     var af = el("div", "after"); af.appendChild(el("span", null, "この前に使う目的"));
@@ -1402,13 +1433,14 @@ function placeColumn(g, finals) {
   var tree = el("div", "tree");
   function fileRow(parent, e, label, depth) {
     var k = kindOf(e.x), b = pickable("prow" + (finals.indexOf(e.x[1]) >= 0 ? " final" : ""), e.x[1]);
+    if (k === "folder") b.dataset.dir = "1"; b.dataset.depth = depth;
     b.style.paddingLeft = (8 + depth * 20) + "px"; b.title = e.x[2];
     b.appendChild(icon(k, 18)); b.appendChild(el("span", k === "chat" ? "pn" : "pn mono", label)); if (SAMPLES[e.x[3]]) { b.appendChild(sampleMark()); b.addEventListener("click", function () { openSample(e.x); }); }
     b.appendChild(el("span", "sno", e.nos.join("・")));
     parent.appendChild(b);
   }
   function textRow(label, depth, e) {
-    var has = e && SAMPLES[e.x[3]], r = has ? pickable("prow", e.x[1]) : el("div", "prow"); r.style.paddingLeft = (8 + depth * 20) + "px";
+    var has = e && SAMPLES[e.x[3]], r = has ? pickable("prow", e.x[1]) : el("div", "prow"); r.style.paddingLeft = (8 + depth * 20) + "px"; r.dataset.dir = "1"; r.dataset.depth = depth;
     if (e) r.dataset.out = e.x[1];
     r.appendChild(icon("folder", 18)); r.appendChild(el("span", "pn mono", label));
     if (has) { r.appendChild(sampleMark()); r.addEventListener("click", function () { openSample(e.x); }); }
@@ -1432,7 +1464,7 @@ function placeColumn(g, finals) {
     gr.list.push(e);
   });
   groups.forEach(function (gr) {
-    var pl = gr.pl, head = el("div", "prow" + (pl.t === "聞かない" ? " warn" : "")); head.style.paddingLeft = "8px";
+    var pl = gr.pl, head = el("div", "prow" + (pl.t === "聞かない" ? " warn" : "")); head.style.paddingLeft = "8px"; head.dataset.dir = "1"; head.dataset.depth = 0;
     head.appendChild(icon("folder", 18));
     var text = pl.t === "聞く" ? "ユーザーが決める置き場所(実行のとき「" + pl.i + "」を聞く)"
       : pl.t === "既存を直す" ? "ユーザーが渡した、直す対象(「" + pl.i + "」)"
@@ -1442,15 +1474,62 @@ function placeColumn(g, finals) {
     if (pl.t === "聞く" && pl.d) tree.appendChild(el("div", "pnote", "答えがないとき: " + pl.d));
     gr.list.forEach(function (e) { fileRow(tree, e, e.x[1], 1); });
   });
-  col.appendChild(el("h3", null, "置き場所"));
-  if (tree.childNodes.length) col.appendChild(tree);
+    if (tree.childNodes.length) col.appendChild(tree);
   if (chats.length) {
     var box = el("div", "tree"); col.appendChild(el("h4", null, "チャットに出るもの(ファイルに残らない)"));
     chats.forEach(function (e) { fileRow(box, e, e.x[1], 0); });
     col.appendChild(box);
   }
   col.appendChild(el("p", "foot", "右の数字は、出す手順の番号。「人」は使う人の作業。"));
-  return col;
+  return { col: col, count: Object.keys(seen).length, rows: col.querySelectorAll(".prow") };
+}
+// ---- たたむ行。絵は、開いたときの形だけを写し、文字を持たない
+function rect(x, y, w, h, fill, extra) { return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="1.5" fill="' + fill + '"' + (extra || "") + '/>'; }
+function picture(label, inner) {
+  var box = el("span");
+  box.innerHTML = '<svg class="acc-pic" viewBox="0 0 168 104" role="img" aria-label="' + label + '">' + inner + '</svg>';
+  return box.firstChild;
+}
+function flowPic(steps) {
+  var n = steps.length, p = Math.min(25, 96 / n), h = p * 0.84, top = (104 - p * n) / 2, s = "";
+  if (n > 1) s += '<path d="M20 ' + (top + p / 2) + 'V' + (top + p * (n - 0.5)) + '" stroke="#1F2937" stroke-width="1.5"/>';
+  steps.forEach(function (st, i) {
+    var y = top + p * i + (p - h) / 2, cy = y + h / 2;
+    s += '<g class="u">' + rect(32, y, 126, h, "#E9EDF4") + '<circle cx="20" cy="' + cy + '" r="' + Math.min(5, p * 0.4) + '" fill="#1F2937"/>' + rect(40, y + h * 0.28, 56, Math.min(2.5, h * 0.2), "#4B5563");
+    for (var j = 0; j < Math.min(3, st.outs.length); j++) s += rect(102 + j * 18, y + h * 0.5, 14, h * 0.34, "#FFFFFF", ' class="chip"');
+    s += '</g>';
+  });
+  return picture("流れの形の絵", s);
+}
+function placePic(rows) {
+  var n = rows.length, p = Math.min(11, 96 / n), a = Math.min(6, p * 0.7), top = (104 - p * n) / 2, s = "";
+  Array.prototype.forEach.call(rows, function (r, i) {
+    var x = 12 + Number(r.dataset.depth) * 10, y = top + p * i + p / 2, dir = r.dataset.dir === "1";
+    s += '<g class="u">' + rect(x, y - a / 2, a, a, dir ? "#FCE7D2" : "#FFFFFF", ' stroke="' + (dir ? "#7A3410" : "#6B7280") + '" stroke-width=".8"');
+    s += rect(x + 10, y - (dir ? 1.25 : 0.6), dir ? 74 : 56, dir ? 2.5 : 1.2, dir ? "#1F2937" : "#6B7280");
+    if (!dir) s += '<circle cx="152" cy="' + y + '" r="' + Math.min(2.5, p * 0.3) + '" fill="#6B7280"/>';
+    s += '</g>';
+  });
+  return picture("置き場所の形の絵", s);
+}
+function rulesPic(n) {
+  var s = "", m = Math.min(3, n), w = Math.min(84, (150 - 6 * m) / m), left = m === 1 ? 24 : (168 - (m * (w + 6) - 6)) / 2;
+  for (var i = 0; i < m; i++) {
+    var x = left + i * (w + 6), l = w - 12;
+    s += '<g class="u">' + rect(x, 12, w, 80, "#E9EDF4") + rect(x + 6, 20, l * 0.4, 4, "#6B7280") + rect(x + 6, 34, l * 0.85, 3, "#1F2937") + rect(x + 6, 46, l, 1.2, "#6B7280") + rect(x + 6, 54, l, 1.2, "#6B7280") + rect(x + 6, 62, l, 1.2, "#6B7280") + rect(x + 6, 70, l, 1.2, "#6B7280") + rect(x + 6, 78, l * 0.7, 1.2, "#6B7280") + '</g>';
+  }
+  return picture("守る規約の形の絵", s);
+}
+function setRow(sec, on) { sec.querySelector(".acc-h").setAttribute("aria-expanded", String(on)); sec.querySelector(".acc-b").hidden = !on; }
+function openRow(key) { var sec = document.querySelector('#d-body .acc[data-row="' + key + '"]'); if (sec) setRow(sec, true); }
+function accRow(key, pic, name, count, desc, content) {
+  var sec = el("section", "acc"), h = el("h3"), b = el("button", "acc-h"), tx = el("span", "acc-tx"), nm = el("span", "acc-nm", name), d = el("span", "acc-d", desc), body = el("div", "acc-b");
+  sec.dataset.row = key; b.type = "button"; body.id = "acc-" + key; b.setAttribute("aria-controls", body.id);
+  nm.appendChild(document.createTextNode(" ")); nm.appendChild(el("span", "acc-n", count)); d.title = desc;
+  tx.appendChild(nm); tx.appendChild(d); b.appendChild(pic); b.appendChild(tx); h.appendChild(b);
+  body.appendChild(content); sec.appendChild(h); sec.appendChild(body); setRow(sec, false);
+  b.addEventListener("click", function () { setRow(sec, body.hidden); });
+  return sec;
 }
 // 詳細の画面の上の部分: 小さい絵と、関連するスキルと規約
 function topSection(g, fromId) {
@@ -1463,10 +1542,13 @@ function topSection(g, fromId) {
   }
   var skills = g.steps.filter(function (s) { return !s.human; }), at = skills.map(function (s) { return s.s; }).indexOf(fromId);
   [["関連するスキル", skills.map(function (s) { return s.ja; })], ["関連する規約", g.rules.map(function (r) { return r.ja; })]].forEach(function (p) {
-    var sec = el("div"), ul = el("ul"); sec.appendChild(el("h3", null, p[0]));
+    var sk = p[0] === "関連するスキル", sec = el("div"), ul = el("ul", sk ? "sk" : ""), h = sec.appendChild(el("h3", null, p[0]));
+    if (sk && p[1].length) h.appendChild(el("small", null, "番号は、流れの順"));
     (p[1].length ? p[1] : ["なし"]).forEach(function (n, i) {
-      var li = el("li", null, n);
-      if (p[0] === "関連するスキル" && i === at) { li.className = "from"; li.textContent = ""; li.appendChild(el("span", null, n)); }
+      var li = el("li");
+      if (!p[1].length) li.textContent = n;
+      else if (sk) { li.appendChild(el("span", "rno", String(i + 1))); var nm = li.appendChild(el("span", "rnm", n)); nm.title = n; if (i === at) li.className = "from"; }
+      else { li.appendChild(el("span", "kt kind-rule", "規約")); li.appendChild(el("span", null, n)); }
       ul.appendChild(li);
     });
     sec.appendChild(ul); rel.appendChild(sec);
@@ -1491,7 +1573,7 @@ function fromBand(g, item) {
   var go = el("button", null, n ? n + " 番目の手順へ進む" : "守る規約へ進む"); go.type = "button";
   go.addEventListener("click", function () {
     var hit = Array.prototype.filter.call(document.querySelectorAll(n ? "#d-body .step" : "#d-body .rule"), function (e) { return e.dataset.id === item.id; })[0];
-    if (hit) { hit.classList.add("hit"); hit.scrollIntoView({ block: "nearest" }); }
+    if (hit) { setRow(hit.closest(".acc"), true); hit.classList.add("hit"); hit.scrollIntoView({ block: "nearest" }); }
   });
   box.appendChild(p); box.appendChild(go); return box;
 }
@@ -1506,17 +1588,19 @@ function open(di, gi, item) {
   body.textContent = "";
   if (item) body.appendChild(fromBand(g, item));
   body.appendChild(topSection(g, item && item.id));
+  var accs = el("div", "accs");
   if (g.steps.length) {
-    var finals = g.finals.map(function (x) { return x[1]; }), two = el("div", "two");
+    var finals = g.finals.map(function (x) { return x[1]; });
     body.appendChild(madeSection(g));
-    two.appendChild(flowColumn(g, finals)); two.appendChild(placeColumn(g, finals));
-    body.appendChild(two);
+    accs.appendChild(accRow("flow", flowPic(g.steps), "流れ", g.steps.length + " 手順", "スキルを使う順と、手順ごとの出力、次へ渡すもの", flowColumn(g, finals)));
+    var place = placeColumn(g, finals);
+    if (place.count) accs.appendChild(accRow("place", placePic(place.rows), "置き場所", "出力 " + place.count + " 件", "出力が、どのフォルダに、どの名前で置かれるか", place.col));
   } else {
     body.appendChild(el("p", "nosteps", "この目的は、スキルを使いません。下の規約を守ります。"));
   }
   if (g.rules.length) {
     var rs = el("div", "rules"), rg = el("div", "rgrid");
-    rs.appendChild(el("h3", null, "守る規約")); rs.appendChild(el("p", "note", g.rulesNote));
+    rs.appendChild(el("p", "note", g.rulesNote));
     g.rules.forEach(function (r) {
       var c = el("div", "rule"); c.dataset.id = r.name;
       c.appendChild(el("span", "tag", r.src)); c.appendChild(el("span", "ja", r.ja)); c.appendChild(el("span", "en mono", r.name));
@@ -1524,8 +1608,12 @@ function open(di, gi, item) {
       r.docs.forEach(function (p) { var a = el("a", null, "規約の md を開く(" + p.split("/").pop() + ")"); a.href = p; c.appendChild(a); });
       rg.appendChild(c);
     });
-    rs.appendChild(rg); body.appendChild(rs);
+    rs.appendChild(rg);
+    accs.appendChild(accRow("rules", rulesPic(g.rules.length), "守る規約", g.rules.length + " 本", "この目的の作業で守る決まり", rs));
   }
+  if (accs.children.length) body.appendChild(accs);
+  // 行が 1 つだけの目的と、保存した HTML は、開いて出す
+  if (accs.children.length === 1 || EXPORTED) Array.prototype.forEach.call(accs.children, function (sec) { setRow(sec, true); });
   document.getElementById("ov").hidden = false;
   body.scrollTop = 0;
   document.getElementById("close").focus({ preventScroll: true });
