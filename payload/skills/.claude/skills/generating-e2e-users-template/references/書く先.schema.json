@@ -1,0 +1,49 @@
+{
+  "title": "書く先の JSON の形",
+  "description": "step 3-2 で inspect-target.mjs が書く、書く先の調べ。excludeFile は、git のリポジトリの外のときに null とする。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "repo",
+    "usersEnv",
+    "e2eExists",
+    "usersEnvExists",
+    "inGit",
+    "excludeFile",
+    "excludeLine",
+    "ignored"
+  ],
+  "properties": {
+    "repo": {
+      "type": "string",
+      "minLength": 1
+    },
+    "usersEnv": {
+      "type": "string",
+      "minLength": 1
+    },
+    "e2eExists": {
+      "type": "boolean"
+    },
+    "usersEnvExists": {
+      "type": "boolean"
+    },
+    "inGit": {
+      "type": "boolean"
+    },
+    "excludeFile": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "excludeLine": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ignored": {
+      "type": "boolean"
+    }
+  }
+}

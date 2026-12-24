@@ -1,12 +1,13 @@
 #!/usr/bin/env node
-// 目的: アプリのリポジトリの全階層から、名前か中身に seed、fixture、user、account、role と、日本語の語(アカウント、ユーザー、利用者、ログイン、パスワード、権限、ロール)を持つファイルを、除くフォルダとファイルを除いて列挙し、アカウントの行らしさで点数を付け、読む件数と大きさの上限の中で読むファイルを選び、列挙した SQL のファイルの表と列の名前の一覧(DB の利用者の表と列の対応の閉じた選択肢)と一緒に JSON で出す。ほかのスクリプトは、関数 tablesWithCatalog で、この一覧に read-db-catalog.mjs が書いた DB のカタログの一覧を追加して使う。
-// 引数: "<アプリのリポジトリのパス>" ["<出力先のフォルダ>"] ["<DB の種類か なし>"] [--out "<一時フォルダのパス>"](出力先のフォルダは、列挙から除く。3 つ目は、確定した依頼の読んでよい DB の接続の方法の DB の種類か「なし」で、0 件のときの終了コードを決める。--out があるときは、全文の JSON を一時フォルダに書き、標準出力に要約を出す)
-// 読むもの: <アプリのリポジトリのパス> の下の、読む形式(SQL、JSON、YAML、TypeScript か JavaScript のコード、Markdown)のファイルの名前と中身(中身は出さず、点数を付ける形と、SQL のファイルの表と列の名前だけを取る)
-// 書くもの: --out がないときは、なし(標準出力に {"files":[<読むファイルの相対パス>...],"tables":[{"table":<表の名前>,"columns":[<列の名前>...]}...]} を出す。名前を、英数字でない字(_ など)と大文字の始まりで区切った語(名前の末尾の数字は除く)のどれかがパスワードを表す語(password、passwd、pwd、pass、pw)の列か、名前が password か passwd を含む列を持つ表は、その列の名前を出さずに "hasPasswordColumn":true を持つ)。--out があるときは、<一時フォルダのパス>/読むファイルの一覧.json(files、選ばなかったファイルの点数と大きさと理由の notSelected、tables)と、標準出力の要約({"files","count","bytes","notSelectedByFolder","limits","fullList"})
-// 終了コード: 0 は列挙した(3 つ目の引数がないときは 0 件を含む)。1 は 0 件で、3 つ目の引数が「なし」(標準エラーに理由とユーザーが次にすることを出す)。3 は 0 件で、3 つ目の引数が DB の種類(DB だけから集める)。2 は呼び出しの誤りか、アプリのリポジトリのパスがフォルダでない
+// 目的: アプリのリポジトリの全階層から、パスか中身に seed、fixture、user、account、role と、日本語の語(アカウント、ユーザー、利用者、ログイン、パスワード、権限、ロール)を持つファイルを、除くフォルダとファイルを除いて列挙し、アカウントの行らしさで点数を付け、読む件数と大きさの上限の中で読むファイルを選ぶ。除くものは、出力先のフォルダ、.git、.tools、依存の部品、ビルドと生成の結果、secrets/、名前が .env で始まるファイル、鍵のファイル、型定義、圧縮したコード(.min.js)、依存の固定のファイル、パスに語を持たない 2 MB を超えるファイルとする。上限を超えるときは、点数が 3 以上のファイルを点数の高い順に見て、上限に収まるファイルを選び、選ばなかったファイルを理由と一緒に残す。
+// 引数: "<アプリのリポジトリのパス>" ["<出力先のフォルダ>"] [--out "<一時フォルダのパス>"](出力先のフォルダは、列挙から除く。--out があるときは、全文の JSON を一時フォルダに書き、標準出力に要約を出す)
+// 読むもの: <アプリのリポジトリのパス> の下の、読む形式(SQL、JSON、YAML、TypeScript か JavaScript のコード、Markdown)のファイルの名前と中身(中身は出さず、点数を付ける形だけを見る)。形のファイル references/読むファイルの一覧.schema.json と、load-ajv.mjs が読む Ajv 一式
+// 書くもの: --out がないときは、なし(標準出力に {"files":[<読むファイルの相対パス>...]} を出す)。--out があるときは、<一時フォルダのパス>/読むファイルの一覧.json(files と、選ばなかったファイルの点数と大きさと理由の notSelected)と、標準出力の要約({"files","count","bytes","notSelectedByFolder","limits","fullList"})
+// 終了コード: 0 は読むファイルを 1 件以上選んだ。1 は 0 件(標準エラーに理由とユーザーが次にすることを出す)。2 は呼び出しの誤りか、アプリのリポジトリのパスがフォルダでない。アプリのリポジトリの中に、読む権限のないフォルダかファイルがあるときと、一時フォルダに JSON を書けないか、書いた JSON が形に合わないか、形を確かめられないときも 2
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+import { writeShaped, stopOnShapeError } from './shape-guard.mjs';
 
 // 除くフォルダ。依存の部品、git の記録、パスワードを持つ secrets の中、スキルごとのツールの置き場は読まない
 // ビルドの結果、カバレッジの結果、生成したコードのフォルダも、アカウントを書く元のファイルでないので読まない
@@ -17,51 +18,43 @@ const isSkippedFile = (name) => name.startsWith('.env') || /\.(pem|key)$/i.test(
   || /\.d\.[cm]?ts$/i.test(name) || /\.min\.js$/i.test(name) || /^(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|composer\.lock)$/i.test(name) || /\.(generated|gen)\./i.test(name);
 // 読む形式。アカウントを書く seed、fixture、設定、設計書の形式に限る
 const EXT = /\.(sql|json|ya?ml|ts|tsx|js|jsx|mjs|cjs|md)$/i;
-// 名前か中身に持つ語。大文字と小文字を区別せずに探す。日本語だけで書いた設計書の表も見落とさないように、日本語の語も探す
+// パスか中身に持つ語。大文字と小文字を区別せずに探す。日本語だけで書いた設計書の表も見落とさないように、日本語の語も探す
 const WORD = /seed|fixture|user|account|role|アカウント|ユーザー|利用者|ログイン|パスワード|権限|ロール/i;
 // 中身を読む大きさの上限。生成物の大きなファイルで止まらないようにする
 const MAX_BYTES = 2 * 1024 * 1024;
 // 文字の並びをコードポイントの順で比べる(2 回流したときに同じ並びにするため)
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-// 表と列の名前の形。英数字と _ と、スキーマを区切る . だけを選択肢に入れる
-export const IDENT = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$/;
-// パスワードと秘密の値の列の名前。選択肢に入れない
-export const SECRET_NAME = /pass|pwd|secret|token|hash|salt|credential/i;
-// パスワードを表す語。列の名前の末尾の数字を除き、英数字でない字と、大文字の始まりで語に分け、語のどれかがこの語の列を持つ表に hasPasswordColumn を付ける。
-// 区切りのない名前(PASSWORDHASH、userpassword)のために、名前が password か passwd を含むときも付ける
-// (問い 7 で、ログインのアカウントの表を見分けるため。password_hash、encrypted_password、pw_hash、password2、HTTPPassword は当て、名前の途中の数字では区切らないので pass1_score は当てず、合格のフラグ passed_flag、旅券の番号 passport_no、方位 compass_dir、トークンの列は当てない)
-const PASSWORD_WORDS = new Set(['password', 'passwd', 'pwd', 'pass', 'pw']);
-export const isPasswordColumn = (name) => /passw(or)?d/i.test(String(name)) || String(name).replace(/[0-9]+$/, '').replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2').toLowerCase().split(/[^a-z0-9]+/).some((w) => PASSWORD_WORDS.has(w));
-// CREATE TABLE の括弧の中で、列でない定義の頭の語
-const NOT_COLUMN = /^(primary|foreign|unique|constraint|check|key|index)$/i;
-// 名前を囲む引用の字(" と ` と [ ])を外す
-const unquote = (s) => s.trim().replace(/[`"[\]]/g, '');
-
 // 読むファイルの上限。実行者が step 3-3 の出力を全文読める量にするため
 export const MAX_READ_FILES = 30;
 export const MAX_READ_BYTES = 300 * 1024;
-// 利用者を表す表と欄の名前の語。点数を付けるときに使う
+// 利用者を表す表と欄の名前の語。点数を付けるときに使う。書き方が大文字か小文字かはアプリごとに違うので、区別せずに探す
 const USER_TABLE = /user|account|member|staff|login|operator|employee|person/i;
 const ID_HEAD = /\bid\b|login|user|email|mail|account|ログイン|ユーザー|アカウント|メール|利用者/i;
 const ROLE_OR_PASS_HEAD = /pass|role|permission|権限|ロール|役割|パスワード/i;
+// JSON、YAML、JavaScript の欄(名前のあとに : が来る形)だけを数え、文の中の語を数えないようにする
 const ID_KEY = /["']?(login_?id|loginId|login|user_?name|username|email|account)["']?\s*:/i;
 const ROLE_KEY = /["']?(roles?|permissions?|password)["']?\s*:/i;
 
 // ファイルのアカウントの行らしさの点数。表の見出しに ID と権限かパスワードを持つ、利用者の表への INSERT を持つ、などで追加する
 export function scoreFile(rel, text) {
   let score = 0;
+  // seed と fixture は、フォルダの名前にもファイルの名前にも付くので、パスの全体から大文字と小文字を区別せずに探す
   if (/seed|fixture/i.test(rel)) score += 2;
   if (USER_TABLE.test(path.basename(rel))) score += 1;
   if (text === null) return score;
+  // アカウントの書き方は形式ごとに違うので、拡張子で分けて点数を付ける
   if (/\.sql$/i.test(rel)) {
+    // 表の名前は、` " [ ] で囲む書き方と、スキーマの名前を . でつなぐ書き方があるので、その字も名前に含める
     for (const m of text.matchAll(/insert\s+into\s+([`"[\]\w.]+)/gi)) if (USER_TABLE.test(m[1])) { score += 5; break; }
     for (const m of text.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?([`"[\]\w.]+)/gi)) if (USER_TABLE.test(m[1])) { score += 2; break; }
   }
+  // 設計書の利用者は表で書くことが多いので、Markdown では表の見出しだけを見る
   if (/\.md$/i.test(rel)) {
-    // Markdown の表の見出しの行(| で始まり、次の行が |--- の行)に、ID の語と、権限かパスワードの語の両方があるか
+    // Markdown の表の見出しの行(| で始まり、次の行が |--- の行)に、ID の語と、権限かパスワードの語の両方があるか。改行が CRLF のファイルも同じ行に分ける
     const lines = text.split(/\r?\n/);
     if (lines.some((l, i) => /^\s*\|/.test(l) && /^\s*\|[\s:|-]+\|?\s*$/.test(lines[i + 1] || '') && ID_HEAD.test(l) && ROLE_OR_PASS_HEAD.test(l))) score += 5;
   }
+  // コードは、利用者のデータでない型や画面の欄も同じ名前を持つので、JSON と YAML より点数を低くする
   if (/\.(json|ya?ml)$/i.test(rel) && ID_KEY.test(text) && ROLE_KEY.test(text)) score += 4;
   if (/\.(ts|tsx|js|jsx|mjs|cjs)$/i.test(rel) && ID_KEY.test(text) && ROLE_KEY.test(text)) score += 2;
   return score;
@@ -77,6 +70,7 @@ export function selectFiles(repo, files) {
   });
   const total = all.reduce((n, f) => n + f.bytes, 0);
   if (all.length <= MAX_READ_FILES && total <= MAX_READ_BYTES) return { files: all.map((f) => f.path), notSelected: [] };
+  // 点数の高いファイルから上限まで選ぶため。同じ点数は、流すたびに同じ順になるように、パスの順にする
   const ranked = [...all].sort((a, b) => b.score - a.score || byText(a.path, b.path));
   const picked = [];
   const notSelected = [];
@@ -90,6 +84,7 @@ export function selectFiles(repo, files) {
     picked.push(f.path);
     sum += f.bytes;
   }
+  // 実行者が読む順を、流すたびに同じにするため、パスの順に戻す
   return { files: picked.sort(byText), notSelected };
 }
 
@@ -106,6 +101,7 @@ export function listAccountFiles(repo, outDir) {
         continue;
       }
       if (!ent.isFile() || isSkippedFile(ent.name) || !EXT.test(ent.name)) continue;
+      // OS が違っても同じ形のパスを出すため、Windows の \ の区切りを / にそろえる
       const rel = path.relative(root, full).split(path.sep).join('/');
       if (WORD.test(rel)) { found.push(rel); continue; }
       if (fs.statSync(full).size > MAX_BYTES) continue;
@@ -113,107 +109,21 @@ export function listAccountFiles(repo, outDir) {
     }
   };
   walk(root);
+  // フォルダを読む順は OS で違うので、一覧を同じ順にするため
   return found.sort(byText);
 }
 
-// 括弧の深さを数えて、最上位の , で区切る(型の括弧 DECIMAL(10, 2) の中の , で切らないため)
-function splitTop(text) {
-  const out = [];
-  let depth = 0;
-  let cur = '';
-  for (const ch of text) {
-    if (ch === '(') depth += 1;
-    if (ch === ')') depth -= 1;
-    if (ch === ',' && depth === 0) { out.push(cur); cur = ''; } else cur += ch;
-  }
-  out.push(cur);
-  return out;
-}
-
-// SQL の文から、CREATE TABLE の列の定義と、INSERT INTO <表> (<列>...) の列の並びを取り、表ごとに列の名前を重ねずに集める
-// secret には、名前を、英数字でない字(_ など)と大文字の始まりで区切った語(名前の末尾の数字は除く)のどれかがパスワードを表す語(password、passwd、pwd、pass、pw)の列か、名前が password か passwd を含む列を持つ表の名前を集める(列の名前は一覧に出さない)
-export function tablesOfSql(text, into = new Map(), secret = new Set()) {
-  const add = (table, column) => {
-    const t = unquote(table);
-    const c = unquote(column);
-    if (IDENT.test(t) && IDENT.test(c) && isPasswordColumn(c)) secret.add(t);
-    if (!IDENT.test(t) || !IDENT.test(c) || SECRET_NAME.test(c)) return;
-    if (!into.has(t)) into.set(t, new Set());
-    into.get(t).add(c);
-  };
-  // CREATE TABLE [IF NOT EXISTS] <表> ( の形を探す。表の名前は引用の字と . を含んでよい
-  const create = /create\s+table\s+(?:if\s+not\s+exists\s+)?([`"[\]\w.]+)\s*\(/gi;
-  for (let m = create.exec(text); m; m = create.exec(text)) {
-    // 開き括弧に対応する閉じ括弧までを、列の定義の並びとする
-    let depth = 1;
-    let i = create.lastIndex;
-    for (; i < text.length && depth > 0; i += 1) {
-      if (text[i] === '(') depth += 1;
-      if (text[i] === ')') depth -= 1;
-    }
-    for (const def of splitTop(text.slice(create.lastIndex, i - 1))) {
-      const head = def.trim().split(/\s+/)[0] || '';
-      if (head && !NOT_COLUMN.test(head)) add(m[1], head);
-    }
-  }
-  // INSERT INTO <表> (<列>, ...) の形を探す。列の並びの括弧の中だけを取る
-  const insert = /insert\s+into\s+([`"[\]\w.]+)\s*\(([^)]*)\)/gi;
-  for (let m = insert.exec(text); m; m = insert.exec(text)) for (const c of m[2].split(',')) add(m[1], c);
-  return into;
-}
-
-// 列挙したファイルのうち SQL のファイルを読み、表の名前の順に、列の名前を文字の順に並べた一覧にする
-export function listTables(repo, files) {
-  const into = new Map();
-  const secret = new Set();
-  for (const rel of files.filter((f) => /\.sql$/i.test(f))) {
-    const full = path.join(path.resolve(repo), rel);
-    if (fs.statSync(full).size > MAX_BYTES) continue;
-    tablesOfSql(fs.readFileSync(full, 'utf8'), into, secret);
-  }
-  return tableEntries(into, secret);
-}
-
-// 表ごとの列の名前の集まりを、表の名前の順に、列の名前を文字の順に並べた一覧にする。名前を、英数字でない字(_ など)と大文字の始まりで区切った語(名前の末尾の数字は除く)のどれかがパスワードを表す語(password、passwd、pwd、pass、pw)の列か、名前が password か passwd を含む列を持つ表は、
-// 列の名前を出さずに hasPasswordColumn を true にする(問い 7 で、利用者の表の候補からログインのアカウントの表を選ぶため)
-export function tableEntries(into, secret = new Set()) {
-  return [...into.keys()].sort(byText).map((table) => ({ table, columns: [...into.get(table)].sort(byText), ...(secret.has(table) ? { hasPasswordColumn: true } : {}) }));
-}
-
-// read-db-catalog.mjs が一時フォルダに書く、DB のカタログの表と列の一覧のファイルの名前
-export const CATALOG_FILE = 'DB の表と列の一覧.json';
 // --out のときに一時フォルダに書く、読むファイルの一覧の全文のファイルの名前
 export const LIST_FILE = '読むファイルの一覧.json';
 
-// 2 つの表と列の一覧を、表ごとに列の名前を重ねずにまとめ、表の名前の順に並べる
-export function mergeTables(a, b) {
-  const into = new Map();
-  const secret = new Set();
-  for (const t of [...(a || []), ...(b || [])]) {
-    if (!t || !IDENT.test(String(t.table))) continue;
-    if (!into.has(t.table)) into.set(t.table, new Set());
-    if (t.hasPasswordColumn === true) secret.add(t.table);
-    for (const c of t.columns || []) if (IDENT.test(String(c)) && !SECRET_NAME.test(String(c))) into.get(t.table).add(c);
-  }
-  return tableEntries(into, secret);
-}
-
-// アプリのリポジトリの SQL のファイルの表と列の一覧に、フォルダ dir にカタログのファイルがあれば、その表と列の一覧を追加する(閉じた選択肢を、step 3-2 と step 3-7 の一覧の和にするため)
-export function tablesWithCatalog(repo, dir) {
-  const fromFiles = listTables(repo, listAccountFiles(repo));
-  const file = dir ? path.join(dir, CATALOG_FILE) : null;
-  if (!file || !fs.existsSync(file)) return fromFiles;
-  const catalog = JSON.parse(fs.readFileSync(file, 'utf8'));
-  return mergeTables(fromFiles, catalog.tables);
-}
-
-if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
+// リンクを通ったパスで直接実行しても動くように、実体のパスで比べる
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const o = args.indexOf('--out');
   const tmp = o >= 0 ? args[o + 1] : undefined;
-  const [repo, outDir, db, ...extra] = o >= 0 ? [...args.slice(0, o), ...args.slice(o + 2)] : args;
+  const [repo, outDir, ...extra] = o >= 0 ? [...args.slice(0, o), ...args.slice(o + 2)] : args;
   if (!repo || extra.length > 0 || (o >= 0 && (!tmp || !fs.existsSync(tmp) || !fs.statSync(tmp).isDirectory()))) {
-    console.error('理由: 引数が、node scripts/list-account-files.mjs "<アプリのリポジトリのパス>" ["<出力先のフォルダ>"] ["<DB の種類か なし>"] [--out "<一時フォルダのパス>"] の形でないか、--out のフォルダがない。');
+    console.error('理由: 引数が、node scripts/list-account-files.mjs "<アプリのリポジトリのパス>" ["<出力先のフォルダ>"] [--out "<一時フォルダのパス>"] の形でないか、--out のフォルダがない。');
     console.error('ユーザーが次にすること: アプリのリポジトリのパスを渡して、もう一度実行する。');
     process.exit(2);
   }
@@ -222,22 +132,29 @@ if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process
     console.error('ユーザーが次にすること: アプリのリポジトリのフォルダのパスを確かめてから、もう一度実行する。');
     process.exit(2);
   }
-  const found = listAccountFiles(repo, outDir);
-  const { files, notSelected } = selectFiles(repo, found);
-  const tables = listTables(repo, found);
+  let found, files, notSelected;
+  try {
+    found = listAccountFiles(repo, outDir);
+    ({ files, notSelected } = selectFiles(repo, found));
+  } catch (e) {
+    // 読めない所を飛ばすと、そこにある利用者が抜けたまま一覧ができるので、止まってユーザーに知らせる
+    console.error(`理由: アプリのリポジトリの中に、読めないフォルダかファイルがある(${e.code || e.name}${e.path ? `: ${e.path}` : ''})。`);
+    console.error('ユーザーが次にすること: そのフォルダかファイルを読める権限にするか、アプリのリポジトリの外へ移してから、もう一度依頼する。');
+    process.exit(2);
+  }
   if (tmp) {
     // 長い一覧は一時フォルダに書き、標準出力には、読むファイルと件数と、選ばなかったファイルのフォルダごとの数だけを出す
     const full = path.join(tmp, LIST_FILE);
-    fs.writeFileSync(full, JSON.stringify({ files, notSelected, tables }, null, 2) + '\n');
+    stopOnShapeError(() => writeShaped(full, { files, notSelected }));
     const byFolder = {};
     for (const f of notSelected) { const top = f.path.includes('/') ? f.path.split('/')[0] + '/' : '(直下)'; byFolder[top] = (byFolder[top] || 0) + 1; }
     const bytes = files.reduce((n, rel) => n + fs.statSync(path.join(path.resolve(repo), rel)).size, 0);
-    console.log(JSON.stringify({ files, count: { found: found.length, selected: files.length, notSelected: notSelected.length, tables: tables.length }, bytes, notSelectedByFolder: Object.fromEntries(Object.entries(byFolder).sort((a, b) => byText(a[0], b[0]))), limits: { files: MAX_READ_FILES, bytes: MAX_READ_BYTES }, fullList: full.split(path.sep).join('/') }, null, 2));
-  } else console.log(JSON.stringify({ files, tables }, null, 2));
-  if (files.length === 0 && db === 'なし') {
+    // フォルダごとの数は、流すたびに同じ表示にするため、フォルダの名前の順に並べる。fullList のパスは、OS が違っても同じ形にするため、区切りを / にそろえる
+    console.log(JSON.stringify({ files, count: { found: found.length, selected: files.length, notSelected: notSelected.length }, bytes, notSelectedByFolder: Object.fromEntries(Object.entries(byFolder).sort((a, b) => byText(a[0], b[0]))), limits: { files: MAX_READ_FILES, bytes: MAX_READ_BYTES }, fullList: full.split(path.sep).join('/') }, null, 2));
+  } else console.log(JSON.stringify({ files }, null, 2));
+  if (files.length === 0) {
     console.error('理由: 既存のアカウントが見つからない。');
-    console.error('ユーザーが次にすること: seed か fixture か設計書にアカウントを持つリポジトリのパスか、DB の接続の方法を渡してから、もう一度実行する。');
+    console.error('ユーザーが次にすること: seed か fixture か設計書にアカウントの行を持つリポジトリのパスを確かめてから、もう一度依頼する。');
     process.exit(1);
   }
-  if (files.length === 0 && db !== undefined) process.exit(3);
 }

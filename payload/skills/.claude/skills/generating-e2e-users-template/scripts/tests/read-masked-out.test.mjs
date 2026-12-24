@@ -32,6 +32,7 @@ try {
   for (const p of longParts) assert.ok(Buffer.byteLength(p.join('\n') + '\n', 'utf8') <= PART_BYTES, '20 KB を超える 1 行は、字の境目で切って 40 KB 以下にする');
   const flat = longParts.flat();
   assert.ok(flat.some((l) => l.startsWith('(b.txt の 1 行目の続き)')), '切った行の続きの断片は、どの行の続きかを頭に持つ');
+  // 続きの断片の頭の字は、分けたときに加えたものなので、元の行と比べる前に外す
   assert.equal(flat.slice(1, flat.findIndex((l) => l.startsWith('伏せた行: '))).filter((l) => !l.endsWith('<==(続き)')).map((l) => l.replace(/^\(b\.txt の 1 行目の続き\)/, '')).join(''), long, '続きの字を外してつなぐと元の行になる');
   assert.ok(!flat.slice(flat.findIndex((l) => l.startsWith('伏せた行: '))).some((l) => l.startsWith('==> ')), '「伏せた行:」のまとめの行のあとに、ファイルの見出しを置かない');
 
@@ -57,6 +58,7 @@ try {
     assert.equal(path.basename(p), `${PART_PREFIX}${String(i + 1).padStart(3, '0')}.txt`, '標準出力の行は、分けたファイルのパスだけ');
     assert.ok(fs.statSync(p).size <= PART_BYTES, '分けたファイルは 40 KB 以下');
   });
+  // ファイルの末尾の改行を残したまま分けると、空の行が 1 つ増えて比べられないので、先に外す(次の標準出力も同じ)
   const joined = paths.flatMap((p) => fs.readFileSync(p, 'utf8').replace(/\n$/, '').split('\n')).filter((l) => !l.endsWith('<==(続き)'));
   assert.deepEqual(joined, plain.stdout.replace(/\n$/, '').split('\n'), '分けたファイルを合わせると、--out なしの標準出力と同じ行');
   assert.equal(run(['--out', path.join(tmp, 'ない'), files[0]]).status, 2, '--out のフォルダがないときは 2');

@@ -1,0 +1,203 @@
+{
+  "title": "利用者の結果の JSON の形",
+  "description": "step 3-6 で実行者が書く、利用者を決めた結果。根拠は、path(アプリのリポジトリからの相対パスで、secrets/ の中と .env を指さない)、line(1 から数えた行の番号)、quote(その行の字をそのまま写した引用で、<パスワードの字> を持たない)の 3 欄とする。passwords の userPath、userLine、userIdQuote は、users の件の path、line、idQuote と同じ値とする。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "declared",
+    "users",
+    "roleColumns",
+    "passwords",
+    "outside",
+    "undecided"
+  ],
+  "properties": {
+    "declared": {
+      "type": "array",
+      "maxItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "line",
+          "quote"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "^(?![A-Za-z]:)(?![/\\\\])(?!(?:.*[/\\\\])?\\.\\.(?:[/\\\\]|$))(?!(?:.*[/\\\\])?secrets(?:[/\\\\]|$))(?!(?:.*[/\\\\])?\\.env[^/\\\\]*$).+$"
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "quote": {
+            "type": "string",
+            "pattern": "^(?!.*<パスワードの字>).*\\S.*$"
+          }
+        }
+      }
+    },
+    "users": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "line",
+          "idQuote",
+          "roleQuote"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "^(?![A-Za-z]:)(?![/\\\\])(?!(?:.*[/\\\\])?\\.\\.(?:[/\\\\]|$))(?!(?:.*[/\\\\])?secrets(?:[/\\\\]|$))(?!(?:.*[/\\\\])?\\.env[^/\\\\]*$).+$"
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "idQuote": {
+            "type": "string",
+            "pattern": "^(?!.*<パスワードの字>).*\\S.*$"
+          },
+          "roleQuote": {
+            "type": "string",
+            "pattern": "^(?!.*<パスワードの字>).*\\S.*$"
+          }
+        }
+      }
+    },
+    "roleColumns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "line",
+          "quote"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "^(?![A-Za-z]:)(?![/\\\\])(?!(?:.*[/\\\\])?\\.\\.(?:[/\\\\]|$))(?!(?:.*[/\\\\])?secrets(?:[/\\\\]|$))(?!(?:.*[/\\\\])?\\.env[^/\\\\]*$).+$"
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "quote": {
+            "type": "string",
+            "pattern": "^(?!.*<パスワードの字>).*\\S.*$"
+          }
+        }
+      }
+    },
+    "passwords": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "userPath",
+          "userLine",
+          "userIdQuote",
+          "path",
+          "line",
+          "quote"
+        ],
+        "properties": {
+          "userPath": {
+            "type": "string",
+            "pattern": "^(?![A-Za-z]:)(?![/\\\\])(?!(?:.*[/\\\\])?\\.\\.(?:[/\\\\]|$))(?!(?:.*[/\\\\])?secrets(?:[/\\\\]|$))(?!(?:.*[/\\\\])?\\.env[^/\\\\]*$).+$"
+          },
+          "userLine": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "userIdQuote": {
+            "type": "string",
+            "pattern": "^(?!.*<パスワードの字>).*\\S.*$"
+          },
+          "path": {
+            "type": "string",
+            "pattern": "^(?![A-Za-z]:)(?![/\\\\])(?!(?:.*[/\\\\])?\\.\\.(?:[/\\\\]|$))(?!(?:.*[/\\\\])?secrets(?:[/\\\\]|$))(?!(?:.*[/\\\\])?\\.env[^/\\\\]*$).+$"
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "quote": {
+            "type": "string",
+            "pattern": "^(?!.*<パスワードの字>).*\\S.*$"
+          }
+        }
+      }
+    },
+    "outside": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "line",
+          "quote"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "^(?![A-Za-z]:)(?![/\\\\])(?!(?:.*[/\\\\])?\\.\\.(?:[/\\\\]|$))(?!(?:.*[/\\\\])?secrets(?:[/\\\\]|$))(?!(?:.*[/\\\\])?\\.env[^/\\\\]*$).+$"
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "quote": {
+            "type": "string",
+            "pattern": "^(?!.*<パスワードの字>).*\\S.*$"
+          }
+        }
+      }
+    },
+    "undecided": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "question",
+          "path",
+          "line",
+          "quote"
+        ],
+        "properties": {
+          "question": {
+            "enum": [
+              "問い 1",
+              "問い 2",
+              "問い 3",
+              "問い 4",
+              "問い 5"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "pattern": "^(?![A-Za-z]:)(?![/\\\\])(?!(?:.*[/\\\\])?\\.\\.(?:[/\\\\]|$))(?!(?:.*[/\\\\])?secrets(?:[/\\\\]|$))(?!(?:.*[/\\\\])?\\.env[^/\\\\]*$).+$"
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "quote": {
+            "type": "string",
+            "pattern": "^(?!.*<パスワードの字>).*\\S.*$"
+          }
+        }
+      }
+    }
+  }
+}

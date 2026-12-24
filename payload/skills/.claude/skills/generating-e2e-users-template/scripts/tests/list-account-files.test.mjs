@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: list-account-files.mjs が、名前か中身に seed、fixture、user、account、role を持つファイルだけを、除くフォルダとファイルと出力先のフォルダを除いて、パスの文字の順に出すことと、SQL のファイルの CREATE TABLE と INSERT INTO の列の並びから、パスワードの列を除いた表と列の名前の一覧を出すことと、フォルダでないパスで 2 になることを確かめる。
+// 目的: list-account-files.mjs が、パスか中身に seed、fixture、user、account、role を持つファイルだけを、除くフォルダとファイルと出力先のフォルダを除いて、パスの文字の順に出すことと、0 件のときに 1、フォルダでないパスと、読む権限のないフォルダがあるときに 2 になることを確かめる。
 // 引数: なし
 // 読むもの: 1 つ上の list-account-files.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(架空のアプリのリポジトリ。終わる前に消す)
@@ -31,18 +31,25 @@ try {
   assert.equal(r.status, 0, '列挙は 0 で終わる');
   const out = JSON.parse(r.stdout);
   assert.deepEqual(out.files, ['db/schema-users.sql', 'db/seed.sql', 'src/config.ts', 'tests/fixtures/data.json'], '当たるファイルだけを、パスの文字の順に出す');
-  assert.deepEqual(out.tables, [{ table: 'users', columns: ['login_id', 'price', 'role', 'status'], hasPasswordColumn: true }], '表ごとに、パスワードの列と列でない定義を除いた列の名前を、文字の順に出し、パスワードの列を持つ表は hasPasswordColumn を true にする');
   const empty = path.join(tmp, 'empty');
   fs.mkdirSync(empty);
-  assert.deepEqual(JSON.parse(run(empty).stdout), { files: [], tables: [] }, '当たるファイルがないときは空の一覧');
-  assert.equal(run(empty).status, 0, '3 つ目の引数がないときは、0 件でも 0');
-  const none = run(empty, path.join(empty, 'e2e'), 'なし');
-  assert.equal(none.status, 1, '0 件で、DB の接続の方法が「なし」のときは 1');
+  const none = run(empty, path.join(empty, 'e2e'));
+  assert.equal(none.status, 1, '当たるファイルが 0 件のときは 1');
+  assert.deepEqual(JSON.parse(none.stdout), { files: [] }, '0 件のときは、空の一覧を出す');
   assert.ok(none.stderr.includes('理由: 既存のアカウントが見つからない。') && none.stderr.includes('ユーザーが次にすること: '), '1 のときは、理由とユーザーが次にすることの 2 行を出す');
-  assert.equal(run(empty, path.join(empty, 'e2e'), 'SQLite').status, 3, '0 件で、DB の種類を渡したときは 3');
-  assert.equal(run(path.join(tmp, 'app'), path.join(tmp, 'app', 'e2e'), 'なし').status, 0, '1 件以上のときは、DB の接続の方法によらず 0');
   assert.equal(run(path.join(tmp, 'none')).status, 2, 'フォルダでないパスは 2');
   assert.equal(run().status, 2, '引数がないときは 2');
+  // Windows と管理者の実行では、権限を外しても読めるので、この確かめを行わない
+  if (process.platform !== 'win32' && process.getuid() !== 0) {
+    const closed = path.join(tmp, 'app', 'db');
+    fs.chmodSync(closed, 0o000);
+    try {
+      const locked = run(path.join(tmp, 'app'), path.join(tmp, 'app', 'e2e'));
+      assert.equal(locked.status, 2, '読む権限のないフォルダがあるときは 2');
+      assert.ok(locked.stderr.startsWith('理由: ') && locked.stderr.includes(closed) && locked.stderr.includes('ユーザーが次にすること: '), '読めないフォルダのパスと、次にすることを出す');
+      assert.equal(locked.stdout, '', '一部だけの一覧を出さない');
+    } finally { fs.chmodSync(closed, 0o755); }
+  }
   console.log('list-account-files.test.mjs: すべて合格');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

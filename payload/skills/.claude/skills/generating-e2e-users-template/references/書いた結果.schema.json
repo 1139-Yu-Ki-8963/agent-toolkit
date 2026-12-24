@@ -1,0 +1,57 @@
+{
+  "title": "書いた結果の JSON の形",
+  "description": "step 5-1 で write-users-env.mjs が書く、users.env と git の除外のファイルを書いた結果。passwordLines は、users.env の PASSWORD の行の番号で、users.env を書かなかったときは空とする。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "usersEnv",
+    "written",
+    "passwordLines",
+    "inGit",
+    "excludeFile",
+    "excludeAdded"
+  ],
+  "properties": {
+    "usersEnv": {
+      "type": "string",
+      "minLength": 1
+    },
+    "written": {
+      "type": "boolean"
+    },
+    "passwordLines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "line"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "inGit": {
+      "type": "boolean"
+    },
+    "excludeFile": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "excludeAdded": {
+      "type": "boolean"
+    }
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "title": "読むファイルの一覧の JSON の形",
+  "description": "step 3-3 で list-account-files.mjs が書く、読むファイル(files)と、選ばなかったファイル(notSelected)。パスは、アプリのリポジトリからの相対パスとする。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "files",
+    "notSelected"
+  ],
+  "properties": {
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "notSelected": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "bytes",
+          "score",
+          "reason"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "score": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

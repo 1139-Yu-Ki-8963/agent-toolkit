@@ -2,8 +2,8 @@
 // 目的: パスワードを持ちうるファイル(テストケースの md、テストベース、アプリのファイル、準備のファイル、テストのファイル、e2e の実行の結果)と CLI の出力を、パスワードの字を <パスワードの字> に伏せて、行の番号付きで出す。AI がパスワードの字を読まずに読むために使う。SQL は、行でなく文ごとに読み(行の分け方、1 行に 2 つの文、コメント、'' と \' と E'' を持つ値、INSERT と REPLACE の書き方、INSERT ... SELECT と UNION ALL によらない)、パスワードの列(password、pass_word、passphrase、pwd など)と同じ位置の値と、<パスワードの列> = <値> の値(UPDATE と ON CONFLICT の SET)と、pg_dump の COPY のデータの値を伏せる。INSERT の文の中では、パスワードの語のあとの文字列を伏せる決まりを使わない。列の並びを持たない INSERT は、渡したファイルの CREATE TABLE で列の位置を決め、表の定義がなく、表の名前がログインする人の表のときは、その INSERT の値をすべて伏せる(ほかのファイルには広げない)。パスワードの語を持つ式と比べる文字列(===、!==、==、!=、<>、eq、ne の左右と、:= の右)は、同じ値がほかの所になくても伏せ、比べる相手が文字列でないときと、空の文字列と、同じ行のエラーの文言と、記号そのものは伏せない。
 // 引数: [--secrets <e2e のフォルダ>] [--lines <開始>-<終わり>] [--grep <正規表現>] [--out <書くフォルダ>] ([--stdin] <ファイル>... | --run <コマンド> [<引数>...])
 // 読むもの: 引数のファイル、--stdin のときは標準入力、--run のときはコマンドの標準出力と標準エラー、--secrets のときは <e2e のフォルダ>/secrets/users.env と secrets/generated.env(値は出さない)
-// 書くもの: --out がないときはなし(伏せた行と、ファイルごとの「伏せた行:」の行を標準出力に出す)。--out のときは、<書くフォルダ> の前の回の 伏せて読んだ中身-*.txt を消してから、標準出力に出す行を、<書くフォルダ>/伏せて読んだ中身-<3 桁の番号>.txt の、1 つ 40 KB 以下で 1000 行以下の複数のファイルに分けて書き(20 KB を超える 1 行だけは字の境目で切る)、標準出力には、書いたファイルのパスの一覧だけを 1 行に 1 つ出す
-// 終了コード: 0 は全部のファイルを出した。1 は読めないファイルがあった。2 は呼び出しの誤りか、secrets の下のファイルか .env のファイルを渡したか、secrets のファイルを読めないか、--run のコマンドを起こせない。3 は --run のコマンドが 0 でない終了コードで終わった(伏せた出力は出す)
+// 書くもの: --out がないときはなし(伏せた行と、ファイルごとの「伏せた行:」の行を標準出力に出す)。--out のときは、<書くフォルダ> の前の回の 伏せて読んだ中身-*.txt を消してから、標準出力に出す行を、<書くフォルダ>/伏せて読んだ中身-<3 桁の番号>.txt の、1 つ 40 KB 以下で 1000 行以下の複数のファイルに分けて書き(20 KB を超える 1 行だけは字の境目で切る)、標準出力には、書いたファイルのパスの一覧だけを 1 行に 1 つ出す。--run のときは、環境変数 TMPDIR(ないときは OS の一時フォルダ)の下に、コマンドの出力を受ける一時フォルダを作り、読んだら消す
+// 終了コード: 0 は全部のファイルを出した。1 は読めないファイルがあった。2 は呼び出しの誤りか、secrets の下のファイルか .env のファイルを渡したか、secrets のファイルを読めないか、--out のフォルダか --run の出力を受ける一時フォルダに書けないか、--run のコマンドを起こせない。5 は --run のコマンドが 0 でない終了コードで終わった(伏せた出力は出す)
 //   --run は、残りの引数をコマンドとその引数として、シェルを通さずに起こし、標準出力と標準エラーを出た順に 1 つにまとめた出力を、見出し「==> <コマンドの出力> <==」の 1 つの入力として、--stdin と同じ決まりで伏せて出す。--run は最後の選択肢とし、ファイルと --stdin と一緒には渡さない。
 //   --stdin は、標準入力(`set -o pipefail; <コマンド> 2>&1 | node read-masked.mjs --stdin` の形で渡す CLI の出力)を、見出し「==> <標準入力> <==」の 1 つの入力として、ファイルより先に伏せて出す。
 //   標準入力では、ファイルの決まりに加えて、名前に key、secret、token、jwt を持つ欄の値と、鍵の形の字(eyJ で始まる JWT、sk_、rk_、sb_secret_、sb_publishable_ で始まる鍵)も伏せる。
@@ -20,7 +20,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { parseEnv } from 'node:util';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 export const MASK = '<パスワードの字>';
 // ラベル、変数の名前、日本語の文の、どの書き方のパスワードの語も見つけるため(前後に英字のない pw だけを語とする)
@@ -41,7 +41,7 @@ const ENV_LINE = /^(\s*(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*(?:PASSWORD|PASSWD|PW
 const ENV_ANY = /(?<![A-Za-z0-9_])[A-Z][A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|_KEY|JWT)[ \t]*=[ \t]*/g;
 // 接続の文字列の中のパスワードを見つけ、名前と同じ字かを見るため
 const URL_CRED = /[a-z][a-z0-9+.-]*:\/\/([^/\s:@]+):([^@\s/]+)@/gi;
-// 標準入力だけの形: 名前に key、secret、token、jwt を持つ欄のあとの区切り(:、=、│、|)に続く値と、鍵の形の字。
+// CLI の出力に出る鍵の値を伏せるため、標準入力だけで使う形: 名前に key、secret、token、jwt を持つ欄のあとの区切り(:、=、│、|)に続く値と、鍵の形の字。
 const STDIN_LABEL = /(?<![A-Za-z])(?:key|secret|token|jwt)(?![A-Za-z])[^:=│|\n]{0,20}?[ \t]*[:=│|][ \t]*/gi;
 // 欄の名前を持たない行の、JWT と鍵の形の字も伏せるため
 const STDIN_SHAPE = /eyJ[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]*){0,2}|(?<![A-Za-z0-9])(?:sk|rk)_[A-Za-z0-9_]{8,}|(?<![A-Za-z0-9])sb_(?:secret|publishable)_[A-Za-z0-9_-]+/g;
@@ -64,7 +64,9 @@ const shown = (line, lit) => /^[ \t]*(?:と|が)[ \t]*(?:出|表示)/.test(line.
 
 // パスワードの語を持つ式と比べる記号(===、!==、==、!=、<>、eq、ne)と、:= で入れる記号。式のあとの記号は右側、式の前の記号は左側として読む。
 const CMP = '(?:===|!==|==|!=|<>|(?<![A-Za-z0-9_])(?:eq|ne)(?![A-Za-z0-9_]))';
+// 記号が右側にあるときに、式の残り(] と、.toBe(...) のような呼び出し)と記号を飛ばして、値の始まりを決めるため
 const CMP_RIGHT = new RegExp(`^\\]?(?:\\.\\w+\\([^()]*\\))?(?:\\([^()]*\\))?[ \\t]*(?:${CMP}|:=)[ \\t]*`, 'i');
+// 記号が左側にあるときに、記号とその後ろの式の頭を取り、値の終わりを決めるため
 const CMP_LEFT = new RegExp(`[ \\t]*${CMP}[ \\t]*[\\w$.?!\\[\\]]*$`, 'i');
 // 同じ行のエラーの文言(空白を持つ字)は、値でないので伏せない。
 const ERROR_LINE = /error|exception|throw|raise|fail|エラー|失敗/i;
@@ -105,6 +107,7 @@ function tuplesAfter(line, from, lits) {
   const tuples = [];
   let i = from;
   while (i < line.length) {
+    // 値の組と組の間の空白とカンマを飛ばすため
     while (i < line.length && /[\s,]/.test(line[i])) i += 1;
     if (line[i] !== '(') break;
     const items = [];
@@ -193,6 +196,7 @@ function spansOf(line, { code = false, cells = [], known = [], seen = [], stdin 
   // 1 行の INSERT INTO <表> (<列>...) VALUES (<値>...) は、パスワードの語を持つ列と同じ位置の値を伏せ、列の並びの中の語で、次の文字列(ID の値など)を伏せない
   const colLists = cells.filter((c) => c.skip);
   for (const ins of line.matchAll(INSERT)) {
+    // 列の名前を囲む引用符と角括弧を除き、名前だけでパスワードの列かを見分けるため
     const cols = ins[1].split(',').map((c) => c.trim().replace(/[`"[\]]/g, ''));
     const pwIdx = cols.map((c, k) => (HAS_KEY.test(c) ? k : -1)).filter((k) => k >= 0);
     colLists.push({ s: ins.index, e: ins.index + ins[0].length });
@@ -223,13 +227,16 @@ function spansOf(line, { code = false, cells = [], known = [], seen = [], stdin 
       let ie = -1;
       if (right) {
         const at = exprEnd + right[0].length;
+        // 記号の直後の引用符の組の中の字を、逃がした引用符を含めて値として取るため
         const q = /^(["'`])((?:(?!\1)[^\\]|\\.)*)\1/.exec(line.slice(at));
         if (q) { is = at + 1; ie = is + q[2].length; }
+      // 記号の直前が引用符のときだけ、左側の値を引用符の組として読むため
       } else if (/["'`]/.test(line[left.index - 1] ?? '')) {
         const open = line.lastIndexOf(line[left.index - 1], left.index - 2);
         if (open >= 0) { is = open + 1; ie = left.index - 1; }
       }
       const v = is >= 0 ? line.slice(is, ie) : '';
+      // 誤りの行の空白を持つ文字列は、値でなく表示の文なので、伏せる値から除くため
       if (v !== '' && !(ERROR_LINE.test(line) && /\s/.test(v))) add(is, ie);
       continue;
     }
@@ -317,11 +324,11 @@ function tableCells(lines, code) {
 
 // ---- SQL の INSERT を、行でなく文ごとに読む(行をまたぐ形、1 行に 2 つの文、コメント、'' を持つ値も、同じ決まりで伏せるため) ----
 
-// CREATE TABLE の列でない定義の頭の語
+// 制約や索引の定義を列に数えて、列の位置がずれるのを防ぐための、CREATE TABLE の列でない定義の頭の語
 const NOT_COLUMN = /^(primary|foreign|unique|constraint|check|key|index)$/i;
-// パスワードの列の名前(password、passwd、pass_word、passphrase、pwd、_pw、pass と、それを語に持つ名前)。SQL の列の名前だけに使う
+// パスワードの列の値だけを伏せるために見分ける、列の名前(password、passwd、pass_word、passphrase、pwd、_pw、pass と、それを語に持つ名前)。SQL の列の名前だけに使う
 const PW_COLUMN = /password|passwd|pass_?word|passphrase|pwd|(^|_)pw(_|$)|(^|_)pass(_|$)/i;
-// 列の並びも表の定義もない INSERT で、ログインする人の表と見なす表の名前の語(値をすべて伏せる表)
+// 列の並びも表の定義もない INSERT では、どの値がパスワードかが分からないため、ログインする人の表と見なして値をすべて伏せる、表の名前の語
 const USER_TABLE = /user|account|member|staff|login|operator|employee|admin|customer|person|people|auth/i;
 // 表の名前を、スキーマを除いた小文字の名前にする(public.users と users を同じ表として扱うため)
 const tableName = (s) => String(s).split('.').pop().toLowerCase();
@@ -338,6 +345,7 @@ function sqlTokens(text) {
     while (j < text.length) {
       if (text[j] === '\\') {
         if (text[j + 1] === '\\') { j += 2; continue; }
+        // \' のあとが区切りの字のときは、\ を字として読み、' で文字列を閉じるため
         if (text[j + 1] === "'" && j + 2 < text.length && !/[,);\s]/.test(text[j + 2])) { j += 2; continue; }
         j += 1;
         continue;
@@ -349,11 +357,14 @@ function sqlTokens(text) {
   };
   while (i < text.length) {
     const c = text[i];
+    // 語の間の空白を飛ばすため
     if (/\s/.test(c)) { i += 1; continue; }
     if (c === '-' && text[i + 1] === '-') { const n = text.indexOf('\n', i); i = n < 0 ? text.length : n; continue; }
     if (c === '/' && text[i + 1] === '*') { const n = text.indexOf('*/', i + 2); i = n < 0 ? text.length : n + 2; continue; }
     if (c === "'") { const tok = quoted(i, 1); out.push(tok); i = tok.e; continue; }
+    // E'…' や N'…' の前置きの字が、前の語の一部でないときだけ、文字列の始まりとして読むため
     if (/[EeNnBbXx]/.test(c) && text[i + 1] === "'" && !/[A-Za-z0-9_]/.test(text[i - 1] || '')) { const tok = quoted(i, 2); out.push(tok); i = tok.e; continue; }
+    // $$ か $<名前>$ の囲みの始まりを見つけ、同じ字の囲みまでを 1 つの文字列として読むため
     const dollar = /^\$([A-Za-z_]*)\$/.exec(text.slice(i, i + 40));
     if (dollar) {
       const close = text.indexOf(dollar[0], i + dollar[0].length);
@@ -369,6 +380,7 @@ function sqlTokens(text) {
       i = e;
       continue;
     }
+    // 英数字と _ と $ が続く範囲を、SQL の 1 つの語として読むため
     const w = /^[A-Za-z0-9_$]+/.exec(text.slice(i, i + 200));
     if (w) { out.push({ t: 'word', v: w[0], s: i, e: i + w[0].length }); i += w[0].length; continue; }
     out.push({ t: c, s: i, e: i + 1 });
@@ -407,11 +419,15 @@ export function tablesOf(text) {
   const tk = sqlTokens(String(text));
   const out = new Map();
   for (let k = 0; k < tk.length; k += 1) {
+    // CREATE の語から始まる文だけを、表の定義の候補として読むため
     if (!isWord(tk[k], /^create$/i)) continue;
     let j = k + 1;
+    // CREATE と TABLE の間の TEMPORARY か TEMP を飛ばすため
     if (isWord(tk[j], /^(temporary|temp)$/i)) j += 1;
+    // CREATE INDEX のような、表でない定義を除くため
     if (!isWord(tk[j], /^table$/i)) continue;
     j += 1;
+    // IF NOT EXISTS の 3 語を飛ばして、表の名前まで進むため
     if (isWord(tk[j], /^if$/i)) j += 3;
     const n = readName(tk, j);
     if (!n || !tk[n.next] || tk[n.next].t !== '(') continue;
@@ -432,6 +448,7 @@ function copyMasks(text) {
   const blank = [];
   for (const line of lines) {
     if (idx !== null) {
+      // COPY のデータの終わりの行(\.)を見つけるため
       if (/^\\\.\s*$/.test(line)) idx = null;
       else {
         let pos = 0;
@@ -439,7 +456,9 @@ function copyMasks(text) {
         blank.push([at, at + line.length]);
       }
     } else {
+      // COPY <表> (<列>...) FROM stdin の行から、列の並びを取るため
       const m = /^\s*copy\s+[\w."]+\s*\(([^)]*)\)\s+from\s+stdin\b/i.exec(line);
+      // 列の名前を囲む引用符を除き、パスワードの列の位置を決めるため
       if (m) idx = m[1].split(',').map((c, k) => (PW_COLUMN.test(c.replace(/["`]/g, '').trim()) ? k : -1)).filter((k) => k >= 0);
     }
     at += line.length + 1;
@@ -468,6 +487,7 @@ export function sqlMasks(text, tables = new Map()) {
       let depth = 0;
       for (let j = k + 2; j < tk.length; j += 1) {
         const t = tk[j];
+        // 値の式が終わる語で止め、次の句や次の条件の文字列を、パスワードの値に含めないため
         if (depth === 0 && (t.t === ',' || t.t === ';' || t.t === ')' || isWord(t, /^(where|returning|from|and|or|set|on)$/i))) break;
         if (t.t === '(') depth += 1;
         if (t.t === ')') depth -= 1;
@@ -477,13 +497,16 @@ export function sqlMasks(text, tables = new Map()) {
     }
   }
   for (let k = 0; k < tk.length; k += 1) {
+    // INSERT か REPLACE で始まる文だけを読むため
     if (!isWord(tk[k], /^(insert|replace)$/i)) continue;
     const start = tk[k].s;
     let j = k + 1;
+    // 表の名前の前に置ける語を飛ばすため
     while (isWord(tk[j], /^(ignore|low_priority|delayed|high_priority|into)$/i)) j += 1;
     const n = readName(tk, j);
     if (!n) continue;
     j = n.next;
+    // AS <別名> の 2 語を飛ばして、列の並びまで進むため
     if (isWord(tk[j], /^as$/i)) j += 2;
     let cols = null;
     if (tk[j] && tk[j].t === '(') {
@@ -491,6 +514,7 @@ export function sqlMasks(text, tables = new Map()) {
       cols = g.items.map((it) => (it[0] && it[0].t === 'word' ? it[0].v : ''));
       j = g.next;
     }
+    // OVERRIDING SYSTEM VALUE か OVERRIDING USER VALUE の 3 語を飛ばすため
     if (isWord(tk[j], /^overriding$/i)) j += 3;
     if (!cols) cols = tables.get(tableName(n.name)) || null;
     let idx;
@@ -499,9 +523,11 @@ export function sqlMasks(text, tables = new Map()) {
     else if (USER_TABLE.test(tableName(n.name))) { idx = 'all'; local = true; } else idx = [];
     // パスワードの列の項目は、項目の中のすべての文字列を伏せる('Pw' || 'x' と crypt('Pw', …) のため)
     const mark = (items) => { for (const i of idx === 'all' ? items.map((_, x) => x) : idx) if (items[i]) strIn(items[i], local); };
+    // VALUES と VALUE(MySQL)のどちらでも、値の組の始まりとして読むため
     if (isWord(tk[j], /^values?$/i)) {
       j += 1;
       for (;;) {
+        // MySQL の ROW(...) の ROW を飛ばして、かっこの中を値の組として読むため
         if (isWord(tk[j], /^row$/i)) j += 1;
         if (!tk[j] || tk[j].t !== '(') break;
         const g = readGroup(tk, j);
@@ -509,6 +535,7 @@ export function sqlMasks(text, tables = new Map()) {
         j = g.next;
         if (tk[j] && tk[j].t === ',') j += 1; else break;
       }
+    // 値を SELECT の項目で渡す INSERT を見分けるため
     } else if (isWord(tk[j], /^select$/i)) {
       // INSERT ... SELECT <値>, <値> は、FROM か WHERE か ; までの項目を、値の組として読む。UNION [ALL] SELECT のあとも、同じく読む
       while (isWord(tk[j], /^select$/i)) {
@@ -516,6 +543,7 @@ export function sqlMasks(text, tables = new Map()) {
         let depth = 0;
         for (j += 1; j < tk.length; j += 1) {
           const t = tk[j];
+          // SELECT の項目の並びの終わりを決めるため
           if (t.t === ';' || (depth === 0 && isWord(t, /^(from|union|where)$/i))) break;
           if (t.t === '(') depth += 1;
           if (t.t === ')') depth -= 1;
@@ -523,6 +551,7 @@ export function sqlMasks(text, tables = new Map()) {
           items[items.length - 1].push(t);
         }
         mark(items);
+        // UNION か UNION ALL の後ろの SELECT も、値の組として読み続けるため
         if (isWord(tk[j], /^union$/i)) { j += 1; if (isWord(tk[j], /^all$/i)) j += 1; } else break;
       }
     }
@@ -624,10 +653,11 @@ export function splitParts(lines, maxBytes = PART_BYTES, maxLines = PART_LINES) 
   const pieces = [];
   let heading = null;
   for (const line of lines) {
+    // 「==> <ファイル> <==」の見出しの行を覚え、分けた断片にファイルの名前を付けるため
     if (/^==> .* <==$/.test(line)) heading = line;
     else if (line.startsWith('伏せた行: ')) heading = null;
     if (bytes(line) <= half) { pieces.push({ text: line, heading }); continue; }
-    // 断片の頭に付ける、どの行の続きかの字(行の番号の行は「<見出し> の <番号> 行目」、ほかは元の行の頭の 20 字)
+    // 切った 1 行の後半だけを読んでも元の行が分かるように、断片の頭に付ける字(行の番号の行は「<見出し> の <番号> 行目」、ほかは元の行の頭の 20 字)
     const num = /^\s*(\d+)\t/.exec(line);
     const mark = num && heading ? `(${heading.slice(4, -4)} の ${num[1]} 行目の続き)` : `(${[...line].slice(0, 20).join('')} の続き)`;
     let cur = '';
@@ -731,7 +761,9 @@ function main(args) {
   let runStatus = 0;
   if (run) {
     // 標準出力と標準エラーを出た順にまとめるため、同じ一時ファイルに 2 つを書かせ、読んだら消す。
-    const tmpDir = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'read-masked-'));
+    const tmpBase = process.env.TMPDIR || os.tmpdir();
+    let tmpDir;
+    try { tmpDir = fs.mkdtempSync(path.join(tmpBase, 'read-masked-')); } catch (e) { stop(`--run の出力を受ける一時フォルダを作れない: ${tmpBase}(${e.code ?? 'エラー'})`, '環境変数 TMPDIR に、書ける今あるフォルダのパスを入れて実行し直す'); }
     const out = path.join(tmpDir, 'out');
     const fd = fs.openSync(out, 'w');
     let r;
@@ -767,19 +799,25 @@ function main(args) {
   if (outDir) {
     // 分けたファイルに書き、標準出力には、書いたファイルのパスだけを出す(標準出力が大きくなり、1 回で読み切れなくなるのを防ぐため)
     // 前の回に同じフォルダへ書いた分けたファイルは、今の回のファイルと混ざらないように先に消す
-    for (const f of fs.readdirSync(outDir)) if (f.startsWith(PART_PREFIX) && f.endsWith('.txt')) fs.rmSync(path.join(outDir, f), { force: true });
-    splitParts(emitted).forEach((part, i) => {
-      const file = path.join(outDir, `${PART_PREFIX}${String(i + 1).padStart(3, '0')}.txt`);
-      fs.writeFileSync(file, part.join('\n') + '\n');
-      console.log(path.resolve(file).split(path.sep).join('/'));
-    });
+    const written = [];
+    try {
+      for (const f of fs.readdirSync(outDir)) if (f.startsWith(PART_PREFIX) && f.endsWith('.txt')) fs.rmSync(path.join(outDir, f), { force: true });
+      splitParts(emitted).forEach((part, i) => {
+        const file = path.join(outDir, `${PART_PREFIX}${String(i + 1).padStart(3, '0')}.txt`);
+        fs.writeFileSync(file, part.join('\n') + '\n');
+        written.push(file);
+      });
+    } catch (e) { stop(`--out のフォルダに書けない: ${outDir}(${e.code ?? 'エラー'})`, '書ける今あるフォルダのパスを --out に渡し直す'); }
+    // OS が違っても同じ形のパスを出すため、Windows の \ の区切りを / にそろえる
+    for (const file of written) console.log(path.resolve(file).split(path.sep).join('/'));
   }
   if (unreadable) {
     console.error('理由: 読むファイルを、パスワードの字を伏せて読めない(上の「読めない:」の行)。');
     console.error('ユーザーが次にすること: 上の行が指すファイルのパスと読み取りの権限を確かめてから、もう一度実行する。');
   }
-  if (run && runStatus !== 0) process.exitCode = 3;
+  if (run && runStatus !== 0) process.exitCode = 5;
   else process.exitCode = unreadable ? 1 : 0;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) main(process.argv.slice(2));
+// リンクを通ったパスで直接実行しても動くように、実体のパスで比べる。実在しないパスのときは、import されたものとして扱う
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv.slice(2));

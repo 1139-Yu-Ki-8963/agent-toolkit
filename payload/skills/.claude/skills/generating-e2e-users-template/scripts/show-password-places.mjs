@@ -1,17 +1,28 @@
 #!/usr/bin/env node
-// 目的: 実行している環境(Windows、WSL、macOS、画面のある Linux、画面のない環境)を見分けて、使う人がすることの表示(「━━ ここから、あなたがすること ━━」の枠)を作る。枠は、users.env とパスワードが書いてあるファイルを、使う人のパソコンで決まっているアプリで開くコマンドと、利用者ごとの「users.env の行 ↔ 見る行の番号」の表を持つ。パスワードがリポジトリにない利用者は、管理者に確かめるように出す。
+// 目的: 実行している環境(Windows、WSL、macOS、xdg-open がある画面のある Linux、画面か xdg-open のない環境)を見分けて、ユーザーがすることの表示(「━━ ここから、あなたがすること ━━」の枠)を作る。枠は、users.env とパスワードが書いてあるファイルを、ユーザーのパソコンで決まっているアプリで開くコマンドと、利用者ごとの「users.env の行 ↔ 見る行の番号」の表と、書いたパスワードを AI に読ませないための設定の案内を持つ。パスワードがリポジトリにない利用者は、管理者に確かめるように出す。
 // 引数: "<一時フォルダのパス>" "<アプリのリポジトリのパス>" [--platform <windows|wsl|mac|linux-gui|none>](--platform がないときは、実行している環境から決める)
-// 読むもの: <一時フォルダのパス>/利用者の一覧.json と 書いた結果.json、開くファイルがあるか(中身は開かない)。WSL では wslpath -w の出力
+// 読むもの: <一時フォルダのパス>/利用者の一覧.json と 書いた結果.json、開くファイルがあるか(中身は開かない)。Linux では /proc/version(WSL かを見分けるため)と、環境変数 PATH のフォルダに xdg-open があるか。WSL では wslpath -w の出力。形のファイル references/利用者の一覧.schema.json、references/書いた結果.schema.json と、load-ajv.mjs が読む Ajv 一式
 // 書くもの: なし(標準出力に表示を出す)
-// 終了コード: 0 は表示を出した。2 は呼び出しの誤りか、一覧を読めない
+// 終了コード: 0 は表示を出した。2 は呼び出しの誤りか、一覧を読めない。一時フォルダの JSON が形に合わないか、形を確かめられないときも 2
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+import { readShaped, stopOnShapeError } from './shape-guard.mjs';
 import { LIST_FILE } from './check-users.mjs';
 import { WRITTEN_FILE, linesOf } from './write-users-env.mjs';
 
+// 書いたパスワードを AI に読ませないための、ユーザーの環境の設定の案内。パスワードを書く前に読めるように、枠の中に出す
+const READ_GUARD = [
+  '**書いたパスワードを AI に読ませないための設定**',
+  '- 設定は、あなたの環境で行う。スキルは、この設定を書き換えない。',
+  '- Claude Code の設定の読み取り禁止の行(permissions.deny の Read)は、ファイルを読むツールには効くが、Bash で動かす、ファイル名を書かない検索(例: grep -r で、フォルダの下をまとめて探す)と、スクリプトが自分でファイルを開く読み取りには効かない。',
+  '- これらも止めるには、Claude Code のサンドボックスを有効にし、読み取り禁止の行と合わせて使う(Claude Code の公式の資料の、permissions と sandboxing の章)。',
+];
 export const PLATFORMS = ['windows', 'wsl', 'mac', 'linux-gui', 'none'];
+
+// コマンドのファイルが、環境変数 PATH のフォルダのどれかにあるか
+export const onPath = (name, dirs = process.env.PATH || '') => dirs.split(path.delimiter).some((d) => d !== '' && fs.existsSync(path.join(d, name)));
 
 export function detectPlatform() {
   if (process.platform === 'win32') return 'windows';
@@ -19,8 +30,10 @@ export function detectPlatform() {
   if (process.platform === 'linux') {
     let version = '';
     try { version = fs.readFileSync('/proc/version', 'utf8'); } catch { version = ''; }
+    // WSL の /proc/version は、Microsoft か microsoft の語を持つ(版で大文字と小文字が違う)
     if (/microsoft/i.test(version) || process.env.WSL_DISTRO_NAME) return 'wsl';
-    if (process.env.DISPLAY || process.env.WAYLAND_DISPLAY) return 'linux-gui';
+    // xdg-open は、入っていない Linux があるので、PATH にあるときだけ使う
+    if ((process.env.DISPLAY || process.env.WAYLAND_DISPLAY) && onPath('xdg-open')) return 'linux-gui';
   }
   return 'none';
 }
@@ -28,10 +41,10 @@ export function detectPlatform() {
 // bash と zsh では "" の中の \\ が \ 1 つに変わるので、' で囲み、中の ' は '\'' にする
 const single = (p) => `'${String(p).replace(/'/g, "'\\''")}'`;
 
-// ファイルを、使う人のパソコンで決まっているアプリで開くコマンド。画面のない環境は null(パスだけを出す)。toWindows は WSL のパスを Windows の形にする関数
 // WSL のパスを Windows の形にする。wslpath が失敗したときは、パスをそのまま使う
 const wslToWindows = (p) => { try { return execFileSync('wslpath', ['-w', p], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || p; } catch { return p; } };
 
+// ファイルを、ユーザーのパソコンで決まっているアプリで開くコマンド。画面か xdg-open のない環境は null(パスだけを出す)。toWindows は WSL のパスを Windows の形にする関数
 export function openCommand(platform, file, toWindows = wslToWindows) {
   // explorer は / で区切ったパスを開けないので、\ で区切る
   if (platform === 'windows') return `explorer "${String(file).replace(/\//g, '\\')}"`;
@@ -42,18 +55,19 @@ export function openCommand(platform, file, toWindows = wslToWindows) {
   return null;
 }
 
-// 1 つのファイルの、開くコマンドの行(ファイルがないときは「見つからない」、画面のない環境はパスだけ)
+// 1 つのファイルの、開くコマンドの行(ファイルがないときは「見つからない」、画面か xdg-open のない環境はパスだけ)
 function openLines(platform, label, file, toWindows) {
   if (!fs.existsSync(file)) return [`${label}: 見つからない(${file})`];
   const cmd = openCommand(platform, file, toWindows);
-  return cmd ? [`${label}: ${file}`, '開くコマンド:', '```', cmd, '```'] : [`${label}: ${file}(画面のない環境なので、開くコマンドを出さない。このパスを、使っているエディタで開く)`];
+  return cmd ? [`${label}: ${file}`, '開くコマンド:', '```', cmd, '```'] : [`${label}: ${file}(画面か xdg-open のない環境なので、開くコマンドを出さない。このパスを、使っているエディタで開く)`];
 }
 
 export function placesText(list, written, repo, platform, toWindows) {
   const root = path.resolve(repo);
   const full = (rel) => path.join(root, rel);
   const usersEnv = written.usersEnv;
-  const envLine = (u) => (written.written && written.passwordLines[u.name] ? String(written.passwordLines[u.name]) : `E2E_USER_${u.name}_PASSWORD`);
+  const lineOf = new Map(written.passwordLines.map((p) => [p.name, p.line]));
+  const envLine = (u) => (written.written && lineOf.has(u.name) ? String(lineOf.get(u.name)) : `E2E_USER_${u.name}_PASSWORD`);
   const withPw = list.users.filter((u) => u.password);
   const noPw = list.users.filter((u) => !u.password);
   const pwFiles = [...new Set(withPw.map((u) => u.password.path))];
@@ -70,11 +84,12 @@ export function placesText(list, written, repo, platform, toWindows) {
     for (const u of withPw) lines.push(`| ${u.name} | ${envLine(u)} | ${pwFiles.length === 1 ? u.password.line : `${u.password.path}:${u.password.line}`} |`);
   }
   if (noPw.length > 0) lines.push('', `${withPw.length > 0 ? 3 : 2}. 次の利用者のパスワードは、リポジトリにない。アプリの管理者に確かめてから書く: ${noPw.map((u) => `${u.name}(users.env の行 ${envLine(u)})`).join('、')}`);
-  lines.push('', '━━━━━━━━━━━━━━━━━━━━');
+  lines.push('', ...READ_GUARD, '', '━━━━━━━━━━━━━━━━━━━━');
   return lines.join('\n') + '\n';
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
+// リンクを通ったパスで直接実行しても動くように、実体のパスで比べる
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const p = args.indexOf('--platform');
   const platform = p >= 0 ? args[p + 1] : detectPlatform();
@@ -84,15 +99,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process
     console.error('ユーザーが次にすること: 引数を直して、もう一度実行する。');
     process.exit(2);
   }
-  let list;
-  let written;
-  try {
-    list = JSON.parse(fs.readFileSync(path.join(tmp, LIST_FILE), 'utf8'));
-    written = JSON.parse(fs.readFileSync(path.join(tmp, WRITTEN_FILE), 'utf8'));
-  } catch (e) {
-    console.error(`理由: ${tmp} の利用者の一覧か書いた結果を読めない(${e.code || e.name})。`);
-    console.error('ユーザーが次にすること: step 3-6 と 5-1 を通ったかを確かめてから、もう一度実行する。');
-    process.exit(2);
-  }
+  const [list, written] = stopOnShapeError(() => [LIST_FILE, WRITTEN_FILE].map((f) => readShaped(path.join(tmp, f))));
   process.stdout.write(placesText(list, written, repo, platform));
 }
