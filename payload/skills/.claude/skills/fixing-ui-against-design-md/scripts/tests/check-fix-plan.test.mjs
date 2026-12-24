@@ -637,10 +637,10 @@ test('囲みの開くタグと閉じるタグを別の変更で足す指摘も�
 
 // 同じ規則の 7(finally)と 8(catch)が、同じ前の文に後始末を足す
 const FIN = 'try {\n    post();\n  } finally {\n    unlock();\n  }', CAT = 'try {\n    post();\n  } catch (e) {\n    unlock();\n  }';
-const tidy = ({ w7 = '直す', w8 = 'できれば直す', rule8 = 'Layout-30', a7 = FIN, a8 = CAT, after = FIN, numbers = [7, 8], before = 'post();' } = {}) => {
-  const c = (text) => [{ file: 'a.js', before, occurrence: 1, after: text }];
+const tidy = ({ w7 = '直す', w8 = 'できれば直す', rule8 = 'Layout-30', a7 = FIN, a8 = CAT, after = FIN, numbers = [7, 8], before = 'post();', js = 'a.js' } = {}) => {
+  const c = (text) => [{ file: js, before, occurrence: 1, after: text }];
   return flow({
-    files: { 'a.css': { text: '.x { top: 0; }\n.y { left: 0; }\n', edits: [swap([7], 'top: 0;', 'top: 1px;'), swap([8], 'left: 0;', 'left: 1px;')] }, 'a.js': { text: `function send() {\n  ${before}\n}\n`, edits: [swap(numbers, before, after)] } },
+    files: { 'a.css': { text: '.x { top: 0; }\n.y { left: 0; }\n', edits: [swap([7], 'top: 0;', 'top: 1px;'), swap([8], 'left: 0;', 'left: 1px;')] }, [js]: { text: `function send() {\n  ${before}\n}\n`, edits: [swap(numbers, before, after)] } },
     changes: { 7: c(a7), 8: c(a8) },
     found: [item(7, { file: 'a.css', weight: w7, fix_before: 'top: 0;', fix_after: 'top: 1px;' }), item(8, { file: 'a.css', weight: w8, rule_id: rule8, fix_before: 'left: 0;', fix_after: 'left: 1px;' })],
   });
@@ -693,7 +693,7 @@ test('使わない案の呼び出しか、前からある catch に足す投げ�
 test('タグの属性の { } に片方だけの括弧の正規表現があっても、後ろの属性は書くだけの名前に数えない', { skip: AJV_SKIP }, () => {
   const before = 'export const A = () => <input />;';
   const change = (re) => `onChange={(e) => e.target.value.replace(${re}, '')}`;
-  for (const attr of [change('/\\(/'), change('/\\)/g'), change('/[({]/'), 'title={<b>http://a.example</b>}', 'title={<b>a</b> /* ( */}']) {
+  for (const attr of [change('/\\(/'), change('/\\)/g'), change('/[({]/'), 'title={<b>http://example.com </b>}', 'title={<b>a</b> /* ( */}']) {
     const after = `export const A = () => <input ${attr} role="searchbox" />;`;
     const r = run(build({ name: 'a.jsx', content: `${before}\n`, numbers: [1], edits: [{ numbers: [1], quote: before, occurrence: 1, before, after }] }));
     assert.equal(r.status, 0, `${attr}: ${r.stderr}`);
@@ -720,4 +720,44 @@ test('使わない案の後始末の代入、if の後ろの呼び出し、誤�
   const reset = 'if (busy) reset();\n    post();';
   is(tidy({ before: reset, a7: fin(reset, 'unlock();'), a8: cat(reset, 'unlock();\n    if (busy) reset();'), after: fin(reset, 'unlock();') }), 1, 'if の後ろの呼び出しがない');
   is(tidy({ a7: CAT, a8: CAT.replace('unlock();', 'unlock();\n    throw e;'), after: CAT }), 1, '書いた組の catch が誤りを伝えない');
+});
+
+// { } のない後始末の 3 つの形
+const BARE = {
+  '式の矢印': 'post().finally(() => hide());',
+  '関数の名前': 'post().finally(hide);',
+  'then の 2 つの処理': 'post().then((r) => { hide(); return r; }, (e) => { hide(); throw e; });',
+};
+const BRACED = ['post().finally(() => {\n    hide();\n  });', 'post().catch((e) => {\n    hide();\n    throw e;\n  });'];
+test('{ } のない後始末は、使う案だけを書けば 0。使わない案と同じ組のどちらに書いてもよい', { skip: AJV_SKIP }, () => {
+  for (const [name, form] of Object.entries(BARE)) {
+    for (const other of [...BRACED, ...Object.values(BARE)]) {
+      if (other === form) continue;
+      is(tidy({ a7: form, a8: other, after: form }), 0, `使う案が${name}、使わない案が ${other}`);
+      is(tidy({ a7: other, a8: form, after: other }), 0, `使わない案が${name}、使う案が ${other}`);
+    }
+  }
+});
+test('{ } のない後始末でも、使わない案の後始末の呼び出しが書いた組にないと 1', { skip: AJV_SKIP }, () => {
+  for (const [name, form] of Object.entries(BARE)) {
+    const other = form.replaceAll('hide', 'reset');
+    is(tidy({ a7: form, a8: other, after: form }), 1, `${name}どうし`);
+    for (const b of BRACED) {
+      is(tidy({ a7: form, a8: b.replace('hide', 'reset'), after: form }), 1, `使う案が${name}`);
+      is(tidy({ a7: b, a8: other, after: b }), 1, `使わない案が${name}`);
+    }
+  }
+  const then = BARE['then の 2 つの処理'];
+  const typed = then.replace('(e) =>', '(e: unknown) =>');
+  is(tidy({ a7: typed, a8: BRACED[0], after: typed, js: 'a.ts' }), 0, '型を書いた then');
+  const some = then.replace('throw e; }', 'if (x)\n throw e; }');
+  is(tidy({ a7: some, a8: BRACED[0], after: some }), 1, '誤りを条件つきで渡す then は後始末の形にしない');
+  is(tidy({ a7: then.replace('(e) => { hide(); throw e; }', '(e) => { hide(); }'), a8: BRACED[0], after: then.replace('(e) => { hide(); throw e; }', '(e) => { hide(); }') }), 1, '誤りを渡さない then は後始末の形にしない');
+});
+test('直す前から { } のない後始末があるときに、{ } 付きに広げて呼び出しを足す案も 0', { skip: AJV_SKIP }, () => {
+  for (const [name, form] of Object.entries(BARE)) {
+    const wide = 'post().finally(() => {\n    hide();\n    unlock();\n  });';
+    const other = form.replace(/;$/, '.catch((e) => {\n    unlock();\n    throw e;\n  });');
+    is(tidy({ before: form, a7: wide, a8: other, after: wide }), 0, name);
+  }
 });

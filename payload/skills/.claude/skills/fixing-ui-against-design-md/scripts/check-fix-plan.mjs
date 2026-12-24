@@ -293,11 +293,55 @@ const afterCondition = (l) => {
 };
 // 後始末がすることは、呼び出しと代入の文で決まるので、その 2 つだけを残す。書き方だけの違いを別の文としないために、空白と引用符の種類をそろえる
 const actionsIn = (blocks) => blocks.flatMap((b) => b.split(/[;\n{}]/)).map((l) => afterCondition(l.replace(/\s+/g, '').replace(/['`]/g, '"'))).filter((l) => /^[\w$.?]+\(.*\)$/.test(l) || /^[\w$.?[\]"]+(?:[-+*/%]|\|\||&&|\?\?)?=(?![=>])/.test(l));
+// { } のない後始末(.finally(() => hide())、.finally(hide)、両方の処理で同じことをして値と誤りをそのまま渡す .then)は、
+// 中の文を比べられないので、{ } のある .finally に書き換える
+const braced = (code) => {
+  let s = uncomment(code);
+  // 文字列と正規表現の中の括弧とカンマを数えないように、同じ長さの _ に換えた文で位置を読む
+  const mask = () => s.replace(STRING_REGEX_OR_COMMENT, (m) => '_'.repeat(m.length));
+  // 内側の呼び出しから書き換えれば、前の位置がずれないので、後ろから読む
+  for (const m of [...mask().matchAll(/\.(finally|then)\s*\(/g)].reverse()) {
+    const masked = mask(), args = [];
+    let depth = 1, from = m.index + m[0].length, i = from;
+    for (; i < masked.length; i++) {
+      if ('([{'.includes(masked[i])) depth++;
+      else if (')]}'.includes(masked[i])) { if (!--depth) break; }
+      else if (masked[i] === ',' && depth === 1) { args.push(s.slice(from, i).trim()); from = i + 1; }
+    }
+    if (depth) continue;
+    const last = s.slice(from, i).trim();
+    if (last) args.push(last);
+    const [x, y] = args.map((a) => {
+      const f = /^(?:async\s*)?(?:\(\s*([\w$]*)\s*(?::[^()]*)?\)|([\w$]+))\s*=>\s*([\s\S]+)$/.exec(a);
+      return f && { param: f[1] ?? f[2], body: f[3] };
+    });
+    const inner = (f) => (f?.body.startsWith('{') && f.body.endsWith('}') ? f.body.slice(1, -1).trim() : null);
+    let body = null;
+    if (m[1] === 'finally' && args.length === 1) {
+      if (x && !x.body.startsWith('{')) body = `${x.body};`;
+      else if (/^(?!(?:null|undefined)$)[A-Za-z_$][\w$]*(?:\??\.[\w$]+)*$/.test(args[0])) body = `${args[0]}();`;
+    } else if (m[1] === 'then' && args.length === 2 && x?.param && y?.param) {
+      // 最後の「return r」「throw e」を除いた残りを返す。その形で終わらない処理は、値か誤りを変えるので null
+      const rest = (f, word) => {
+        const all = inner(f);
+        const end = all === null ? null : new RegExp(String.raw`(^|[;}\n])\s*${word}\s+${f.param.replace(/\$/g, '\\$')}\s*;?$`).exec(all);
+        const head = end && all.slice(0, end.index + end[1].length).trim();
+        // 条件つきの return と throw は、値か誤りを渡さないことがあるので、後始末の形にしない
+        return head === null || /(?:\b(?:if|for|while)\s*\([^;{}]*\)|\belse)$/.test(head) ? null : head;
+      };
+      const ok = rest(x, 'return'), ng2 = rest(y, 'throw'), same = (t) => t.replace(/[\s;]/g, '');
+      if (ok && ng2 && same(ok) === same(ng2)) body = ok;
+    }
+    if (body !== null) s = `${s.slice(0, m.index)}.finally(() => { ${body} })${s.slice(i + 1)}`;
+  }
+  return s;
+};
 const rank = (x) => [x.weight === '直す' ? 0 : 1, x.number];
 // 同じ規則の別の指摘の案が、同じ前の文に後始末を違う作りで足すので、書かなくてよい変更か
 const coveredCleanup = (c, n) => {
   const mine = found.find((x) => x?.number === n);
-  const adds = (p) => cleanups(p.after).length > cleanups(p.before).length;
+  // 直す前から { } のない後始末があるときに、{ } 付きに広げる直しは、書き換えた数だけでは増えないので、元の文の数でも見る
+  const adds = (p) => [braced, (s) => s].some((f) => cleanups(f(p.after)).length > cleanups(f(p.before)).length);
   if (!mine || !adds(c)) return false;
   return found.some((other) => {
     if (other?.number === n || !selFix.includes(other?.number) || unresolvedNumbers.has(other.number) || other.rule_id !== mine.rule_id) return false;
@@ -309,18 +353,18 @@ const coveredCleanup = (c, n) => {
       return editsFor(c.file).some(({ e }) => {
         if (!e.numbers.includes(n) || !e.numbers.includes(other.number) || !flat(e.before).includes(flat(c.before))) return false;
         // Promise の後始末の形のときだけ、関数の矢印を除く。矢印の「=」と代入の「=」を取り違えると、代入の抜けを見つけられないため
-        const promise = /\.(?:catch|finally)\s*\(/.test(uncomment(c.after));
+        const promise = /\.(?:catch|finally)\s*\(/.test(braced(c.after));
         // 矢印と前後の語がつながらないように、空白に換える
         const plain = (s) => (promise ? uncomment(s).replace(/=>/g, ' ') : uncomment(s));
         // 後始末の作りの語のほかの、もう片方だけが変える指定。コメントと、新しい catch の投げ直しは、指定に数えない。書いた組の新しい catch が誤りを伝えずに終わるときは、投げ直しの有無で動きが変わるので、指定に数える
-        const kin = swallows(uncomment(e.before), uncomment(e.after)) ? uncomment(c.after) : dropNewRethrows(uncomment(c.before), uncomment(c.after));
-        const before = plain(c.before), after = plain(kin), mineAfter = plain(e.after);
+        const kin = swallows(braced(e.before), braced(e.after)) ? braced(c.after) : dropNewRethrows(braced(c.before), braced(c.after));
+        const before = plain(braced(c.before)), after = plain(kin), mineAfter = plain(braced(e.after));
         const blocks = cleanupBlocks(kin);
         // Promise の後始末の形のときだけ、その形に付く語を、指定の違いに数えないため
         const skipWords = new Set(['try', 'catch', 'finally', ...(promise ? ['.catch', '.finally', 'function'] : []), ...blocks.map((x) => x.param).filter(Boolean)]);
-        const want = unitDiff(before, after), base = unitDiff(plain(d.before), plain(d.after)), got = unitDiff(plain(e.before), mineAfter), has = new Set(units(mineAfter));
+        const want = unitDiff(before, after), base = unitDiff(plain(braced(d.before)), plain(braced(d.after))), got = unitDiff(plain(braced(e.before)), mineAfter), has = new Set(units(mineAfter));
         const kept = [...want].every(([u, v]) => v === 0 || skipWords.has(u) || Math.sign(base.get(u) ?? 0) === Math.sign(v) || (v > 0 ? has.has(u) : (got.get(u) ?? 0) < 0));
-        const actions = actionsIn(cleanups(uncomment(e.after)));
+        const actions = actionsIn(cleanups(braced(e.after)));
         return kept && actionsIn(cleanups(kin)).every((k) => actions.includes(k));
       });
     });

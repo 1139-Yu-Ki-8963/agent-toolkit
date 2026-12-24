@@ -49,10 +49,10 @@ test('読めない文、一覧にない番号、案の番号のない決めて�
 });
 
 const VERSION = 'a1b2c3d4e5f6'.padEnd(64, '0');
-const HEAD = '/Users/x/結果 (1)。2/3-ui の指摘を直して。\n一覧の版: a1b2c3d4e5f6\n';
+const HEAD = '/work/x/結果 (1)。2/3-ui の指摘を直して。\n一覧の版: a1b2c3d4e5f6\n';
 
 test('一覧の HTML が作る文は、パスの中の数字と括弧と句点、版の数字を番号として読まない', () => {
-  for (const head of [HEAD, HEAD.replaceAll('\n', '\r\n'), `\uFEFF${HEAD}`, HEAD.replace('/Users/x', 'C:\\x'), HEAD.replace('/Users/x', 'ui-check-results'), HEAD.replace('/Users/x', '"/Users/x'), `${HEAD}画面のパス: /orders/9 /a/3\n`]) {
+  for (const head of [HEAD, HEAD.replaceAll('\n', '\r\n'), `\uFEFF${HEAD}`, HEAD.replace('/work/x', 'C:\\x'), HEAD.replace('/work/x', 'ui-check-results'), HEAD.replace('/work/x', '"/work/x'), `${HEAD}画面のパス: /orders/9 /a/3\n`]) {
     const r = parseAnswer(`${head}1、2 を直して。\n9 は案 2。\n3 は直さない(99 を直して。(勧める案で)全部 7 件)。\n`, items, VERSION);
     assert.deepEqual([r.ok, r.fix, r.skip, r.useRec], [true, [{ number: 2 }, { number: 9, plan: 2 }, { number: 1 }], [{ number: 3, reason: '99 を直して。(勧める案で)全部 7 件' }], false], JSON.stringify(r));
   }
