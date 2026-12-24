@@ -110,6 +110,7 @@ export function validate(configPath, kitDir) {
     for (const [i, x] of list(c.補足資料).entries()) {
       for (const [j, rel] of list(rec(x).パス).entries()) {
         if (typeof rel !== 'string' || rel === '') continue;
+        // フォルダのパスの末尾の / を除き、空の名前の部分を作らない
         const parts = rel.replace(/\/$/, '').split('/');
         const names = parts.map((_, n) => parts.slice(0, n + 1).join('/') + (n + 1 < parts.length || rel.endsWith('/') ? '/' : ''));
         if (!names.some((name) => setup.includes(name))) add(`/補足資料/${i}/パス/${j}`, `設置のプロンプトが写さない(${rel})`, '設置のプロンプトに、このパスか、その上のフォルダを書く');
@@ -165,7 +166,8 @@ function at(value, ptr) {
   return ptr.split('/').slice(1).reduce((v, k) => v?.[k.replace(/~1/g, '/').replace(/~0/g, '~')], value);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// スキルのフォルダがリンクで置かれていても、直接の実行と見分けるために、リンクを解いたパスで比べる
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   if (args.length !== 2) {
     console.error('理由: 引数が 2 つでない。');

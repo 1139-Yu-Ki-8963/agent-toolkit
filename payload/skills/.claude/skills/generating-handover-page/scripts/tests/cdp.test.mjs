@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: cdp.mjs が、環境変数と Playwright の置き場の順でブラウザを探し、起動できないときは Error を投げるかを確かめる
+// 目的: cdp.mjs が、playwright のブラウザの置き場から Chromium を探し、起動できないときは Error を投げるかを確かめる
 // 引数: なし
 // 読むもの: ../cdp.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test, { after } from 'node:test';
 import { findBrowser, openBrowser } from '../cdp.mjs';
+import { runByLink } from './kit.mjs';
 
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'handover-cdp-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -20,25 +21,24 @@ const fake = (...parts) => {
   return file;
 };
 
-test('環境変数の指定を最初に使い、ないパスなら見つからないとする', () => {
-  const file = fake('given');
-  process.env.HANDOVER_BROWSER_PATH = file;
-  assert.equal(findBrowser(), file);
-  process.env.HANDOVER_BROWSER_PATH = path.join(tmp, 'ない');
-  assert.equal(findBrowser(), null);
-  delete process.env.HANDOVER_BROWSER_PATH;
-});
-
 test('PLAYWRIGHT_BROWSERS_PATH の、番号の大きい版を使う', () => {
   fake('pw', 'chromium_headless_shell-9', 'x', 'chrome-headless-shell');
   const newer = fake('pw', 'chromium_headless_shell-10', 'x', 'chrome-headless-shell');
   const saved = process.env.PLAYWRIGHT_BROWSERS_PATH;
   process.env.PLAYWRIGHT_BROWSERS_PATH = path.join(tmp, 'pw');
   assert.equal(findBrowser(), newer);
+  process.env.PLAYWRIGHT_BROWSERS_PATH = path.join(tmp, 'ない');
+  assert.equal(findBrowser(), null, 'ない置き場なら見つからないとする');
   if (saved === undefined) delete process.env.PLAYWRIGHT_BROWSERS_PATH;
   else process.env.PLAYWRIGHT_BROWSERS_PATH = saved;
 });
 
 test('起動してすぐ終わる実行ファイルは Error', async () => {
   await assert.rejects(openBrowser(fake('broken')), /ブラウザ/);
+});
+
+test('リンクを通して実行しても、ブラウザがなければ 1 で終わる', () => {
+  const r = runByLink('cdp.mjs', [], { PLAYWRIGHT_BROWSERS_PATH: path.join(tmp, 'ない') });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stderr, /^理由: /m);
 });

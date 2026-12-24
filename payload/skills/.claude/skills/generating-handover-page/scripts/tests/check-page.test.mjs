@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: check-page.mjs が、作った HTML を全項目で合格にし、欠けと外れを不合格にし、ブラウザがないときは合格にしないかを確かめる
 // 引数: なし
-// 読むもの: ../check-page.mjs、Chromium 系のブラウザ(起動できないときは、ブラウザを使うテストを飛ばす)
+// 読むもの: ../check-page.mjs、playwright の Chromium(起動できないときは、ブラウザを使うテストを飛ばす)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import assert from 'node:assert/strict';
@@ -12,7 +12,7 @@ import test, { after } from 'node:test';
 import { findBrowser, openBrowser } from '../cdp.mjs';
 import { staticChecks } from '../check-page.mjs';
 import { AJV_SKIP } from './ajv-skip.mjs';
-import { makeKit, run } from './kit.mjs';
+import { makeKit, run, runByLink } from './kit.mjs';
 
 const kit = AJV_SKIP ? null : makeKit();
 after(() => kit?.remove());
@@ -147,16 +147,17 @@ test('メニューのボタンで、ページが切り替わる', { skip: browse
 });
 
 test('ブラウザがないときは、合格にせず、次にすることを出す', { skip: AJV_SKIP }, () => {
-  const r = run('check-page.mjs', [htmlPath, kit.dir], { HANDOVER_BROWSER_PATH: path.join(kit.tmp, 'ない') });
+  const r = run('check-page.mjs', [htmlPath, kit.dir], { PLAYWRIGHT_BROWSERS_PATH: path.join(kit.tmp, 'ない') });
   assert.equal(r.status, 1);
-  assert.match(r.stdout, /確かめられなかった: Chromium 系のブラウザがない/);
-  assert.match(r.stderr, /^ユーザーが次にすること: /m);
+  assert.match(r.stdout, /確かめられなかった: playwright の Chromium がない/);
+  assert.match(r.stderr, /^ユーザーが次にすること: SKILL\.md .*Chromium を入れてから、もう一度頼む。$/m);
 });
 
 test('ブラウザを起動できないときは 5、--user を付けると 1、ほかの不合格もあると 1', { skip: AJV_SKIP }, () => {
-  const broken = path.join(kit.tmp, 'broken');
+  const broken = path.join(kit.tmp, 'pw', 'chromium_headless_shell-1', 'x', 'chrome-headless-shell');
+  fs.mkdirSync(path.dirname(broken), { recursive: true });
   fs.writeFileSync(broken, '#!/usr/bin/env node\nprocess.exit(1);\n', { mode: 0o755 });
-  const env = { HANDOVER_BROWSER_PATH: broken };
+  const env = { PLAYWRIGHT_BROWSERS_PATH: path.join(kit.tmp, 'pw') };
   const r = run('check-page.mjs', [htmlPath, kit.dir], env);
   assert.equal(r.status, 5, r.stdout + r.stderr);
   assert.equal(r.stdout.match(/^- 幅 \d+px で横にはみ出さない: 確かめられなかった: ブラウザを起動できない/gm).length, 2);
@@ -164,9 +165,38 @@ test('ブラウザを起動できないときは 5、--user を付けると 1、
   const byUser = run('check-page.mjs', [htmlPath, kit.dir, '--user'], env);
   assert.equal(byUser.status, 1);
   assert.match(byUser.stdout, /結果: 2 件の不合格がある\n$/);
+  assert.match(byUser.stderr, /^ユーザーが次にすること: .*Chromium を入れ直してから、もう一度頼む。$/m);
   const bad = path.join(kit.tmp, 'bad.html');
   fs.writeFileSync(bad, html.replace('</main>', '<p>作成中</p></main>'));
-  assert.equal(run('check-page.mjs', [bad, kit.dir], env).status, 1);
+  const mixed = run('check-page.mjs', [bad, kit.dir], env);
+  assert.equal(mixed.status, 1);
+  // 中止すると確かめる HTML が消えるので、同じコマンドの実行でなく、作り直したあとに幅を確かめ直すことを出す
+  assert.match(mixed.stderr, /^ユーザーが次にすること: 不合格の項目が指す値を.*もう一度頼む。幅は、そのときに確かめ直す。$/m);
+});
+
+test('起動したあとにブラウザが終わったときは 1 で、消える HTML へのコマンドを案内しない', { skip: AJV_SKIP }, () => {
+  const dying = path.join(kit.tmp, 'pw2', 'chromium_headless_shell-1', 'x', 'chrome-headless-shell');
+  fs.mkdirSync(path.dirname(dying), { recursive: true });
+  // 起動の 3 つの命令には応え、幅を変える命令で終わる偽のブラウザ。命令と返事は \0 で区切る
+  fs.writeFileSync(dying, `#!/usr/bin/env node
+const fs = require('node:fs');
+let rest = '';
+fs.createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', (chunk) => {
+  const parts = (rest + chunk).split('\\0');
+  rest = parts.pop();
+  for (const part of parts) {
+    const { id, method } = JSON.parse(part);
+    if (method.startsWith('Emulation.')) process.exit(1);
+    fs.writeSync(4, JSON.stringify({ id, result: { targetId: 't', sessionId: 's' } }) + '\\0');
+  }
+});
+`, { mode: 0o755 });
+  const r = run('check-page.mjs', [htmlPath, kit.dir], { PLAYWRIGHT_BROWSERS_PATH: path.join(kit.tmp, 'pw2') });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  // 起動の失敗と見分けられる理由が出る
+  assert.match(r.stdout, /確かめられなかった: ブラウザが終わった/);
+  assert.match(r.stderr, /^ユーザーが次にすること: ブラウザが動かない理由を確かめ、.*もう一度頼む。$/m);
+  assert.doesNotMatch(r.stderr, /--user/);
 });
 
 test('--user を付けると、最後に全体の結果の行を出す', { skip: browserSkip }, () => {
@@ -195,4 +225,10 @@ test('明るい表示と暗い表示を、ボタンで切り替えられる', { 
 
 test('引数が足りないときは 2', () => {
   assert.equal(run('check-page.mjs', []).status, 2);
+});
+
+test('リンクを通して実行しても、引数を確かめる', () => {
+  const r = runByLink('check-page.mjs', []);
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /^理由: /m);
 });

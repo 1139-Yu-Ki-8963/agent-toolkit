@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const PAGE_NAME = 'これだけお読みください.html';
+const CHECK_NAME = '置いた説明の HTML の中身';
 
 const stop = (code, reason, next) => {
   console.error(`理由: ${reason}`);
@@ -20,8 +21,8 @@ if (args.length !== 2) stop(2, '引数が 2 つでない。', 'node "<SKILL.md �
 const [source, kitDir] = args;
 const target = path.join(kitDir, PAGE_NAME);
 try {
-  if (!fs.readFileSync(target).equals(fs.readFileSync(source))) stop(1, `${target} の中身が、確かめに合格した HTML と違う。`, '一式のフォルダに書くほかの処理がないかを確かめてから、もう一度頼む。');
-  console.log('置いた説明の HTML の中身: 合格');
+  if (!fs.readFileSync(target).equals(fs.readFileSync(source))) stop(1, `${CHECK_NAME}: ${target} の中身が、確かめに合格した HTML と違う。`, '一式のフォルダに書くほかの処理がないかを確かめてから、もう一度頼む。');
+  console.log(`${CHECK_NAME}: 合格`);
 } catch (e) {
-  stop(1, `${target} を確かめられない(${e.code || e.message})。`, '一式のフォルダの説明の HTML を読めるかを確かめてから、もう一度頼む。');
+  stop(1, `${CHECK_NAME}: ${target} を確かめられない(${e.code || e.message})。`, '一式のフォルダの説明の HTML を読めるかを確かめてから、もう一度頼む。');
 }

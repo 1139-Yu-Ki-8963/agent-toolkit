@@ -18,18 +18,23 @@ const kit = path.join(tmp, '渡す 一式');
 const target = path.join(kit, 'これだけお読みください.html');
 fs.mkdirSync(kit);
 fs.writeFileSync(source, '<p>返品</p>\n');
+// 理由の行が、検査の名前とファイルのパスの両方を持つ
+const assertNamed = (stderr) => assert.ok(stderr.startsWith(`理由: 置いた説明の HTML の中身: ${target} `), stderr);
 
 test('置いたファイルがないときは 1 で終わり、理由と次にすることを出す', () => {
   const result = run('check-published.mjs', [source, kit]);
   assert.equal(result.status, 1);
   assert.match(result.stderr, /^理由: .*\nユーザーが次にすること: /);
+  assertNamed(result.stderr);
 });
 
 test('同じ中身なら 0、違う中身なら 1', () => {
   fs.copyFileSync(source, target);
   assert.equal(run('check-published.mjs', [source, kit]).status, 0);
   fs.writeFileSync(target, '<p>別の中身</p>\n');
-  assert.equal(run('check-published.mjs', [source, kit]).status, 1);
+  const changed = run('check-published.mjs', [source, kit]);
+  assert.equal(changed.status, 1);
+  assertNamed(changed.stderr);
 });
 
 test('引数が足りないときは 2', () => {

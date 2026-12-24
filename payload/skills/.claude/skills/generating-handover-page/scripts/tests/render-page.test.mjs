@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: render-page.mjs が、同じ設定から同じ HTML を作り、章と見本の順、エスケープ、リンクの形、入力欄を持つかを確かめる
 // 引数: なし
-// 読むもの: ../render-page.mjs
+// 読むもの: ../render-page.mjs、assets/ の page-template.html と skill-output.css と skill-output-theme.js
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import assert from 'node:assert/strict';
@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import test, { after } from 'node:test';
 import { AJV_SKIP } from './ajv-skip.mjs';
-import { makeKit, run } from './kit.mjs';
+import { makeKit, run, runByLink } from './kit.mjs';
 
 const kit = AJV_SKIP ? null : makeKit();
 after(() => kit?.remove());
@@ -29,11 +29,13 @@ test('合格の条件 5: 同じ設定を 2 回渡すと、同じ HTML ができ�
 // タグを除いた、表の行ごとのセルの文
 const rows = (html, cls) => {
   const box = html.slice(html.indexOf(`<div class="box stack-table ${cls}">`)).split('</table>')[0];
+  // 行、行の中のセルの順に取り出し、セルの文だけを比べるため、小さな補足の文とタグを除く
   return [...box.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map((r) => [...r[1].matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/g)].map((m) => m[1].replace(/<small>[\s\S]*?<\/small>|<[^>]*>/g, '')));
 };
 
 test('見本と同じ章立て、表の行と列、手順の数を持つ', { skip: AJV_SKIP }, () => {
   const { html } = make('a.html');
+  // 章の見出しの文と、カードの組の名前と、カードと矢印の数を取り出す
   const titles = [...html.matchAll(/data-chapter><h2>([^<]+)<\/h2>/g)].map((m) => m[1]);
   assert.deepEqual(titles, ['1. お渡しする skill', '2. 「サンプル商店」の「返品」での見本', '3. 「サンプル商店」のための補足資料', '4. 最初から最後までを実行するプロンプト', '1. 使うツールと、使ってよいかの確認', '2. 取り扱いと実行のときの注意', '3. 資料へのお願い']);
   assert.deepEqual([...html.matchAll(/<p class="group">([^<]+)<\/p>/g)].map((m) => m[1]), ['テストを作る', 'E2E で流す']);
@@ -61,6 +63,7 @@ test('案内の 1 行と、ツールの表の上の 1 文を出す', { skip: AJV
 test('添える見本が 2 つあるお願いは、「開く」の札とパスのリンクを 2 組出す', { skip: AJV_SKIP }, () => {
   const { html } = make('o.html');
   const list = html.slice(html.indexOf('<ul class="attach">')).split('</ul>')[0];
+  // 札とパスを持つリンクだけを取り出し、パスの文を比べる
   const items = [...list.matchAll(/<a href="[^"]+" target="_blank" rel="noopener noreferrer" data-sample><span class="tag here">開く<\/span><span class="attach-path">([^<]+)<\/span><\/a>/g)];
   assert.deepEqual(items.map((m) => m[1]), ['見本/テスト仕様書-返品-結合.html', '見本/テスト仕様書-返品-総合.html']);
 });
@@ -72,6 +75,7 @@ test('ホームを表す記号で始まるパスは、そのまま出す', { ski
 
 test('3 種類の扱いの skill は、それぞれの見た目で出る', { skip: AJV_SKIP }, () => {
   const { html } = make('k.html');
+  // カードごとに、見た目を決めるクラスの値と中身を取り出す
   const cards = [...html.matchAll(/<li class="(skill[^"]*)" data-skill>([\s\S]*?)<\/li>/g)];
   const [done, run, , later] = cards;
   assert.equal(done[1], 'skill done');
@@ -98,6 +102,7 @@ test('</script> と <>& は文字として出し、値の中の {{ }} は置き�
 test('日本語と空白を含むパスは、URL の形にしたリンクから開ける', { skip: AJV_SKIP }, () => {
   fs.writeFileSync(path.join(kit.dir, '見本', '返品の 流れ.md'), 'x');
   const { html } = make('s.html', (c) => { c.見本[0].パス = '見本/返品の 流れ.md'; });
+  // 一式の中を指すリンクの先だけを取り出す
   const targets = [...html.matchAll(/<a href="(\.\/[^"]+)"/g)].map((m) => m[1]);
   assert.ok(targets.every((t) => !t.includes(' ') && fs.existsSync(path.join(kit.dir, decodeURIComponent(t)))), targets.join(' '));
 });
@@ -107,6 +112,7 @@ test('入力欄は、選べる値があるときは切り替え、ないとき�
   assert.match(html, /<input type="radio" name="工程" data-field="工程" value="結合" autocomplete="off" checked>/);
   assert.match(html, /<input type="text" data-field="アプリのリポジトリのパス"[^>]*placeholder="例: projects\/sample-shop">/);
   assert.match(html, /data-slot="工程">\(工程\)<\/span>/);
+  // プロンプトの欄を 1 つずつ取り出し、置き換わっていない差し込みが残らないかを見る
   for (const [pre] of html.matchAll(/<pre[\s\S]*?<\/pre>/g)) assert.doesNotMatch(pre, /\{\{/);
 });
 
@@ -117,6 +123,7 @@ test('共通の CSS と切り替えのボタンの JS を <head> に持ち、ひ
   assert.ok(head.includes(`<script>\n${asset('skill-output-theme.js').trimEnd()}\n</script>`));
   const own = asset('page-template.html').split('{{CSS}}')[1].split('</style>')[0];
   assert.doesNotMatch(own, /#[0-9a-f]{3,8}\b/i, '色');
+  // 文字、角、余白の宣言を 1 つずつ取り出し、変数でない数値が残るかを見る。44px は、共通の CSS に変数がない切り替えのボタンの高さなので除く
   for (const [, name, value] of own.matchAll(/(font-size|font-weight|font-family|line-height|border-radius|padding[a-z-]*|margin[a-z-]*|gap|row-gap):\s*([^;}]+)/g)) assert.doesNotMatch(value.replace(/var\([^)]*\)/g, '').replace(/44px/g, ''), /[1-9]/, `${name}: ${value}`);
 });
 
@@ -145,3 +152,8 @@ test('Ajv がないときは、理由と次にすることを 2 行で出し、�
   }
 });
 
+test('リンクを通して実行しても、引数を確かめる', () => {
+  const r = runByLink('render-page.mjs', []);
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /^理由: /m);
+});

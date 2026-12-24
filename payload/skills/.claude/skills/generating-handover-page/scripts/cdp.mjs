@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: Chromium 系のブラウザを探して起動し、npm のパッケージを使わずに CDP で操作する部品
-// 引数: なし(import して findBrowser() と openBrowser() を呼ぶ)。環境変数 HANDOVER_BROWSER_PATH でブラウザの実行ファイルを指定できる
-// 読むもの: 環境変数、Playwright のブラウザの置き場、OS の標準の Chrome の置き場
+// 目的: 前提ツール playwright が、ツールのフォルダの外の playwright のブラウザの置き場に入れた Chromium を探して起動し、npm のパッケージを使わずに CDP で操作する部品
+// 引数: なし(import して findBrowser() と openBrowser() を呼ぶ)。環境変数 PLAYWRIGHT_BROWSERS_PATH があれば、そのフォルダを playwright のブラウザの置き場とする
+// 読むもの: 環境変数、playwright のブラウザの置き場
 // 書くもの: 環境変数 TMPDIR の下の、ブラウザの一時のプロファイルのフォルダ(閉じるときに消す)
 // 終了コード: 0(直接実行したときは、見つけたブラウザのパスを出す)。1 は見つからない
 import { spawn } from 'node:child_process';
@@ -13,12 +13,12 @@ import { fileURLToPath } from 'node:url';
 const isFile = (p) => { try { return fs.statSync(p).isFile(); } catch { return false; } };
 const entries = (dir) => { try { return fs.readdirSync(dir); } catch { return []; } };
 
-function playwrightRoots() {
+function playwrightRoot() {
+  if (process.env.PLAYWRIGHT_BROWSERS_PATH) return process.env.PLAYWRIGHT_BROWSERS_PATH;
   const home = os.homedir();
-  const standard = process.platform === 'darwin' ? path.join(home, 'Library', 'Caches', 'ms-playwright')
+  return process.platform === 'darwin' ? path.join(home, 'Library', 'Caches', 'ms-playwright')
     : process.platform === 'win32' ? path.join(process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local'), 'ms-playwright')
       : path.join(home, '.cache', 'ms-playwright');
-  return [process.env.PLAYWRIGHT_BROWSERS_PATH, standard].filter(Boolean);
 }
 
 const BINARIES = [
@@ -43,24 +43,7 @@ function inPlaywright(root) {
   return null;
 }
 
-function systemChrome() {
-  if (process.platform === 'darwin') return ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium'];
-  if (process.platform === 'win32') {
-    return [process.env.PROGRAMFILES, process.env['PROGRAMFILES(X86)'], process.env.LOCALAPPDATA].filter(Boolean).map((d) => path.join(d, 'Google', 'Chrome', 'Application', 'chrome.exe'));
-  }
-  return ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
-}
-
-// 環境変数で指定されたときは、そのパスだけを使う(ないときは null)
-export function findBrowser() {
-  const given = process.env.HANDOVER_BROWSER_PATH;
-  if (given) return isFile(given) ? given : null;
-  for (const root of playwrightRoots()) {
-    const found = inPlaywright(root);
-    if (found) return found;
-  }
-  return systemChrome().find(isFile) || null;
-}
+export const findBrowser = () => inPlaywright(playwrightRoot());
 
 // 戻り値: { send(method, params), evaluate(式), waitFor(イベント名), close() }。起動できないときは Error を投げる
 export async function openBrowser(executable) {
@@ -137,8 +120,9 @@ export async function openBrowser(executable) {
   };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// スキルのフォルダがリンクで置かれていても、直接の実行と見分けるために、リンクを解いたパスで比べる
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const found = findBrowser();
-  if (!found) { console.error('理由: Chromium 系のブラウザがない。'); console.error('ユーザーが次にすること: Chromium 系のブラウザを入れるか、環境変数 HANDOVER_BROWSER_PATH に実行ファイルのパスを入れてから、もう一度実行する。'); process.exit(1); }
+  if (!found) { console.error('理由: playwright の Chromium がない。'); console.error('ユーザーが次にすること: SKILL.md の前提ツールの表の playwright のコマンドで Chromium を入れてから、もう一度実行する。'); process.exit(1); }
   console.log(found);
 }

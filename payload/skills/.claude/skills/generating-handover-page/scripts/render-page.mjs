@@ -44,6 +44,7 @@ function skills(c) {
 
 // ファイルは文書の絵に拡張子を書く。フォルダは絵を付けない
 function picture(rel) {
+  // 末尾の英数字 1〜4 字だけを拡張子とし、日本語の名前の中の「.」を拡張子にしない
   const ext = /\.([A-Za-z0-9]{1,4})$/.exec(rel)?.[1];
   if (!ext) return '';
   return `<svg viewBox="0 0 34 42" aria-hidden="true"><path d="M3 2h19l9 9v29H3z M22 2v9h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><rect x="0" y="24" width="28" height="11" rx="2" fill="currentColor"/><text x="14" y="32.5" text-anchor="middle" font-size="8">${esc(ext.toUpperCase())}</text></svg>`;
@@ -143,7 +144,8 @@ export function render(c) {
   return read('page-template.html').replace(/\{\{(TITLE|SIDE|MAIN|CSS|THEME_JS)\}\}/g, (m, key) => parts[key]) + '\n';
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// スキルのフォルダがリンクで置かれていても、直接の実行と見分けるために、リンクを解いたパスで比べる
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [configPath, kitDir, outPath, ...rest] = process.argv.slice(2);
   const stop = (code, reason, next) => {
     console.error(`理由: ${reason}`);

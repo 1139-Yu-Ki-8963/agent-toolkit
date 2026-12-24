@@ -32,6 +32,7 @@ test('check-shape.mjs は、合う JSON で 0、外れで 1、閉じていない
     assert.equal(miss.status, 1, '外れのとき');
     const lines = miss.stderr.trim().split('\n');
     assert.ok(lines.length >= 5, '全件を出す: ' + miss.stderr);
+    // 1 行が、JSON の中の場所(「/」で始まる)と直し方の両方を持つ
     for (const l of lines) assert.match(l, /^\/[^:]*: .*直し方: /, '場所と直し方を持つ: ' + l);
     assert.ok(miss.stderr.includes('/余分:'), '余分な欄の場所');
     assert.ok(miss.stderr.includes('/一覧/1/番号:'), '必須の欄の場所');

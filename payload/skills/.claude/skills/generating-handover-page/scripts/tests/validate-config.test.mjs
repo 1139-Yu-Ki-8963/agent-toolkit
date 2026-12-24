@@ -13,7 +13,7 @@ import path from 'node:path';
 import test, { after } from 'node:test';
 import { hasPcPath } from '../validate-config.mjs';
 import { AJV_SKIP } from './ajv-skip.mjs';
-import { makeKit, run } from './kit.mjs';
+import { makeKit, run, runByLink } from './kit.mjs';
 
 // ホームを表す記号で始まるパスを直接書かないように、つないで作る
 const HOME_FILE = ['~', '.pgpass'].join('/');
@@ -138,4 +138,10 @@ test('Ajv がないときは、理由と次にすることを 2 行で出し、�
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('リンクを通して実行しても、引数を確かめる', () => {
+  const r = runByLink('validate-config.mjs', []);
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /^理由: /m);
 });

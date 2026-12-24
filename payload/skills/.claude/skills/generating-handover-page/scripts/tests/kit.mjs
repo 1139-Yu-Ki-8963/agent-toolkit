@@ -13,6 +13,17 @@ import { fileURLToPath } from 'node:url';
 export const SCRIPTS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const run = (name, args, env = {}) => spawnSync(process.execPath, [path.join(SCRIPTS, name), ...args], { encoding: 'utf8', env: { ...process.env, ...env }, timeout: 90000 });
 
+// スキルのフォルダをリンクで置いたときと同じように、scripts/ へのリンクを通して実行する。Windows では、権限の要らない junction を使う
+export function runByLink(name, args, env = {}) {
+  const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'handover-link-'));
+  try {
+    fs.symlinkSync(fs.realpathSync(SCRIPTS), path.join(tmp, 'scripts'), 'junction');
+    return spawnSync(process.execPath, [path.join(tmp, 'scripts', name), ...args], { encoding: 'utf8', env: { ...process.env, ...env }, timeout: 90000 });
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
 // 一式のフォルダの名前は、日本語と空白を含める
 export function makeKit() {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'handover-test-'));
