@@ -320,7 +320,7 @@ function check() {
   if (a.cssVars) defined = readVars(a.cssVars);
   if (a.bundles) {
     const expected = expectedFromBundles(readShaped(a.bundles, "照合の束の一覧", "step 5-5 の make-bundles.mjs"));
-    // 返り値のファイルの名前「<束の番号>-<レビュアーの番号>.json」の束の番号で、その束の挙げた行を引く。
+    // 返り値の中身は束の番号を持たないため、ファイルの名前「<束の番号>-<レビュアーの番号>.json」から、挙げた行の束を決める
     expectedFor = (file) => { const m = path.basename(file).match(/^(\d+)-\d+\.json$/); return m && expected.has(Number(m[1])) ? expected.get(Number(m[1])) : null; };
   }
   let broken = 0;

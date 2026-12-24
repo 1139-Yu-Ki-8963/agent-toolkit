@@ -644,11 +644,11 @@ export function renderHtml(model, md = renderBody(model)) {
       panes.push(`<section id="${id}"><h2>${esc(c.name)}</h2>${linesHtml(c.lines)}</section>`);
       return;
     }
-    // メニューと一覧の題では、コードの囲みの記号を除く
+    // 題は HTML の code に変えずに出すため、囲みの記号がそのまま見えないように除く
     const links = blocks.map((b) => `<li><a href="#${id}-${b.number}">${esc(b.number + '. ' + b.title.replace(/`/g, ''))}</a></li>`).join('');
     panes.push(`<section id="${id}"><h2>${esc(c.name)}</h2>${linesHtml(intro)}<ul>${links}</ul></section>`);
     blocks.forEach((b) => {
-      // メニューの題では、コードの囲みの記号を除く
+      // 題は HTML の code に変えずに出すため、囲みの記号がそのまま見えないように除く
       menu.push({ id: `${id}-${b.number}`, title: `${b.number}. ${b.title.replace(/`/g, '')}`, sub: true });
       panes.push(`<section id="${id}-${b.number}"><h2>${esc(c.name)}</h2><h3>${inlineHtml(`${b.number}. ${b.title}`)}</h3>${linesHtml(b.lines)}</section>`);
     });

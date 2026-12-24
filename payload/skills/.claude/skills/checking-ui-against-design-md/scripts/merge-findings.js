@@ -10,7 +10,7 @@ const { StopError, readShaped, writeShaped, joinProblems, reportStopOnBoth } = r
 const { problemOf, returnProblems, squash, optionsOf, undefinedVars, optionKey, strictKey, otherPlace, duplicates, readReturn, hitKey } = require("./check-findings.js");
 const { PLACEHOLDER, addedLimits, gate } = require("./limit-values.js");
 const { nestedWrappers, addedClasses, onlyWrappers } = require("./wrappers.js");
-// 入力の上限の決まりの指摘を見分ける語
+// 規則の番号はプロジェクトごとに違い、番号では上限の決まりを見分けられないため、規則の文の語で見分ける
 const LIMIT_RULE = /maxlength|minlength|入力桁数|(入力|文字)[^。]{0,10}(桁数|文字数|上限)/i;
 
 // まとめたあとの指摘が崩れているときに、ユーザーがすること
@@ -78,13 +78,13 @@ function readDesign(designPath) {
       current = { id: rule[1], text: rule[2].trim(), line: i + 1, section, weight: "直す", where: "コードと画面", bad: "", good: "", scope: "" };
       rules.push(current);
     }
-    // 規則の行「- 重さ: 」の値を読む。
+    // DESIGN.md の形が決めた 2 つの値だけを読み、書き違いを重さとして使わないように、値の語まで並べて見分ける
     const w = line.match(/^-\s*重さ:\s*(直す|できれば直す)/);
     if (w && current) current.weight = w[1];
-    // 規則の行「- 確かめる場所: 」の値を読む。
+    // 値は人が書く文で、語を決め打ちできないため、行の頭の項目の名前で見分けて、残りの全部を読む
     const where = line.match(/^-\s*確かめる場所:\s*(.+)$/);
     if (where && current) current.where = where[1].trim();
-    // 規則の行「- 違反の例: 」の値を読む。
+    // 例の文は「: 」や記号を含むことがあるため、最初の項目の名前だけで見分けて、残りの全部を読む
     const bad = line.match(/^-\s*違反の例:\s*(.+)$/);
     if (bad && current) current.bad = bad[1];
     // 下調べが、合格の例の引用の文字の並びにも当たる行を挙げるため、合格の例を読む。
@@ -387,7 +387,7 @@ function changePlace(c, text) {
 
 // 囲みの要素(div、section、article)と、コメントを、1 文字ずつの並びから見分ける。属性の値の中の > でタグを終わりとしないため、引用符と { } の中を飛ばす。
 const WRAPPER_TAG = /<!--[\s\S]*?-->|\{\/\*[\s\S]*?\*\/\s*\}|<\/(div|section|article)\s*>|<(div|section|article)(?=[\s/>])((?:"[^"]*"|'[^']*'|\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}|[^"'{}>])*)>/gi;
-// 囲みの要素の class の値を読む。値は、引用符、{ }、引用符なしの 3 つの書き方がある。
+// 同じ囲みかを class の値で比べるため、画面のファイルの種類で分かれる 3 つの書き方(引用符、{ }、引用符なし)を、どれも読む
 const CLASS_ATTR = /(?:^|\s)class(?:name)?\s*=\s*("[^"]*"|'[^']*'|\{(?:[^{}]|\{[^{}]*\})*\}|[^\s"'{}>]+)/i;
 
 // 中身を、囲みの開くタグ、囲みの閉じるタグ、ほかの空白でない 1 文字ずつの並びにする。余白の class と式の class も、見落とさないように class の並びに入れる。
@@ -458,7 +458,7 @@ function tokenCounts(tokens) {
 // 案が足す囲みと、class を足す囲みが占める範囲を、直す前の中身の位置で返す。after は変更をすべて当てた後の中身。
 function wrappedRange(changes, after, classes) {
   let shift = 0;
-  // 変更ごとの、直した後の中身の位置と、そこまでの長さの差。
+  // 前の変更で伸び縮みした長さを、後ろの変更の位置に足すため、位置の順に並べる
   const parts = [...changes].sort((a, b) => a.start - b.start).map((x) => {
     const from = x.start + shift;
     shift += x.after.length - (x.end - x.start);
@@ -634,7 +634,7 @@ function merge(lists, rules, opts = {}) {
     const [wide, narrow] = x.length >= y.length ? [a, b] : [b, a];
     const before = squash(narrow.f.fix_before);
     if (squash(wide.f.fix_before).includes(before)) return wide.options.length > 0 && wide.options.every((o) => squash(o).includes(before));
-    // 括弧だけの行を、同じ行と数えない。
+    // 「}」だけの行は、どの塊にもあり、別の箇所を同じ行と取り違えるため、文字か数字を持つ行だけを比べる
     const linesOf = (f) => String(f.fix_before).split(/\r?\n/).map(squash).filter((l) => /[\p{L}\p{N}]/u.test(l));
     const other = linesOf(wide.f);
     return !linesOf(narrow.f).some((l) => other.includes(l));

@@ -30,7 +30,7 @@ function limitsIn(text) {
   const take = (m, name, first) => {
     for (let g = first; g < first + 4; g++) {
       if (m[g] === undefined) continue;
-      // 閉じの「/」(<input max=5/>)は値に含めない
+      // 引用符のない値は、次の空白か > まで読むので、<input max=5/> の閉じの「/」が値に付く。上限の数と比べられるように外す
       const value = g === first + 3 ? m[g].replace(/\/$/, "") : m[g];
       out.push({ name, value, at: m.indices[g][0] });
       return;

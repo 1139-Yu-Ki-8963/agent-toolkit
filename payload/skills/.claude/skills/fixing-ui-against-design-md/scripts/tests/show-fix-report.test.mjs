@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: show-fix-report.mjs が、直しの案の JSON と確かめのコマンドの結果から直しの報告の行を決まった順に出し、調べ直しを頼む 4 行を直したファイルが 0 件のときも出すことと、写真を撮った画面の行、元に戻した番号を出さない行、直しで崩れるか壊れる指摘の文面を出すことと、読めない残った箇所.json と、引数と JSON の誤りで終了コード 2 になり、標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行を出すことを確かめる
+// 目的: show-fix-report.mjs が、直しの案の JSON と確かめのコマンドの結果から直しの報告の行を決まった順に出し、調べ直しを頼む 4 行を直したファイルが 0 件のときも出すことと、写真を撮った画面の行、元に戻した番号を出さない行、直しで崩れるか壊れる指摘の文面を出すことと、読めない残った箇所.json と、結果のフォルダの直下に決まった名前でないものがあると終了コード 5 になることと、引数と JSON の誤りで終了コード 2 になり、標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行を出すことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の show-fix-report.mjs と、.tools/node_modules の Ajv 一式(ajv-skip.mjs が、あるかを見る)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -55,6 +55,21 @@ test('直した指摘、勧める案がない指摘、変更なしのファイ�
     '12. http://localhost:3000/login(幅 375)の 上から 2 つ目のカードの右下のボタン。推し量ったファイル: なし。理由: file が空',
     '直すときは、画面のファイルを決めて直してください。直さないときは、「12 は直さない(理由)」の形で、番号と理由を返事に書いてください。',
   ]);
+});
+
+test('結果のフォルダの直下は、2 つのスキルが書く名前だけなら終了コード 0、ほかの名前があると、報告を出したあとに終了コード 5 と 2 行', { skip: AJV_SKIP }, () => {
+  const folder = fs.mkdtempSync(path.join(base, 'results-'));
+  for (const n of ['.gitignore', '指摘の一覧.json', '指摘の一覧.html', '直した行.json', '直す指摘の選択.json', '.DS_Store']) fs.writeFileSync(path.join(folder, n), 'x');
+  for (const n of ['直しの写真', '調べ直し-2', '調べ直し-10']) fs.mkdirSync(path.join(folder, n));
+  const tmp = make({ ...PLAN, folder });
+  assert.equal(run(tmp, '--checks', '[]').status, 0);
+  fs.writeFileSync(path.join(folder, '直しの案.json'), '{}');
+  fs.mkdirSync(path.join(folder, '調べ直し-控え'));
+  const r = run(tmp, '--checks', '[]');
+  assert.equal(r.status, 5);
+  twoLines(r);
+  assert.ok(r.stderr.includes('(直しの案.json、調べ直し-控え)'), r.stderr);
+  assert.ok(r.stdout.startsWith('1、3、9、11 を直しました'), r.stdout);
 });
 
 test('直した指摘が 0 件のときも、1 行目を「直した指摘は 0 件です。」にし、調べ直しの 4 行を出す', { skip: AJV_SKIP }, () => {

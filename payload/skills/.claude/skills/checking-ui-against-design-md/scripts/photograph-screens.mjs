@@ -135,10 +135,10 @@ export async function photographBeforeAfter({ mode, project, tmp, open = openScr
 
 // 色の文字列(#rrggbb か rgb か rgba。open-screen.mjs の測った値は、不透明な色を #rrggbb で持つ)を { r, g, b, a } にする。読めないときは null
 function rgba(text) {
-  // open-screen.mjs が不透明な色を書く形(#rrggbb)を読む。
+  // open-screen.mjs は、同じ色を同じ文字列で比べられるように、不透明な色だけを #rrggbb で書くため、rgb の形と分けて読む
   const h = String(text).trim().match(/^#([0-9a-f]{6})$/i);
   if (h) return { r: parseInt(h[1].slice(0, 2), 16), g: parseInt(h[1].slice(2, 4), 16), b: parseInt(h[1].slice(4, 6), 16), a: 1 };
-  // open-screen.mjs が半透明の色を書く形(rgba)と、ブラウザの値の形(rgb)を読む。
+  // #rrggbb では透明度を表せず、open-screen.mjs が半透明の色を rgba で残すため、数値の並びと、あるときだけの透明度を読む(区切りは、ブラウザの版で、読点か空白か / に分かれる)
   const m = String(text).match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+))?\s*\)/);
   return m ? { r: +m[1], g: +m[2], b: +m[3], a: m[4] === undefined ? 1 : +m[4] } : null;
 }

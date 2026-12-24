@@ -66,7 +66,7 @@ export function parseFrontMatter(lines, firstLine) {
     const raw = lines[i];
     // 空の行と「#」で始まる注記の行は、値を持たないので読み飛ばす。
     if (raw.trim() === '' || /^\s*#/.test(raw)) continue;
-    // YAML の入れ子の深さを、行の頭の空白の数で決める。
+    // YAML は、入れ子を字下げだけで表すため、行の頭の空白の数を深さとして持つ
     items.push({ indent: raw.match(/^ */)[0].length, text: stripComment(raw.trim()), raw: raw.trim(), no: firstLine + i, index: i });
   }
   let pos = 0;
@@ -78,7 +78,7 @@ export function parseFrontMatter(lines, firstLine) {
       while (pos < items.length && items[pos].indent === indent && items[pos].text.startsWith('- ')) {
         const it = items[pos];
         const rest = it.text.slice(2);
-        // 「- <キー>: <値>」の並びの 1 件は、「- 」のあとの字下げで続くキーを、同じ対応に入れる。
+        // 「- a: 1」の次の行の「  b: 2」は、同じ 1 件の続きなので、「- 」のあとがキーのときは、続くキーも同じ対応に入れる
         if (/^[^:]+:(\s|$)/.test(rest)) {
           const inner = indent + 2;
           items[pos] = { ...it, indent: inner, text: rest };
@@ -96,7 +96,7 @@ export function parseFrontMatter(lines, firstLine) {
     const out = {};
     while (pos < items.length && items[pos].indent === indent) {
       const it = items[pos];
-      // 「<キー>: <値>」か「<キー>:」の行だけを読む。キーは、引用符で囲んでもよい。
+      // 値の中の「:」(URL など)でキーを切らないように、空白か行の終わりが続く「:」だけを区切りとする。引用符で囲んだキーは、中に「:」を持てる
       const m = it.text.match(/^("[^"]*"|'[^']*'|[^:]+?)\s*:(?:\s+(.*))?$/);
       if (!m || it.text.startsWith('- ')) bad(it);
       const key = scalar(m[1]);
@@ -216,7 +216,7 @@ export function readDesign(text) {
     if (/^#{1,6}\s/.test(line)) { current = null; continue; }
     if (!current) continue;
     // 規則の塊の行は「- <頭の語>: <値>」の形なので、頭の語で行の種類を見分ける。
-    // 塊の行は、字下げしていても読む。
+    // 人が書く DESIGN.md は、塊の行を字下げすることがある。字下げで規則の項目が落ちないように、前後の空白を除いて読む
     const row = line.trim().match(/^-\s*([^:]+?)\s*:\s*(.*)$/);
     if (!row || !(BLOCK_ROWS.includes(row[1]) || OPTIONAL_ROWS.includes(row[1]))) continue;
     current.rows.add(row[1]);

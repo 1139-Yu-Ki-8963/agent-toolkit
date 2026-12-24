@@ -2,7 +2,7 @@
 // 目的: 確かめる JSON が、形のファイル(JSON Schema)に合うかを Ajv で確かめる。形のファイル自体が、閉じた形と必須の欄と空でない文字列を持つかも確かめる
 // 引数: <形のファイル(JSON Schema)> <確かめる JSON のファイル>
 // 読むもの: 引数の 2 ファイルと、load-ajv.mjs が読む Ajv 一式
-// 書くもの: なし(外れを 1 件 1 行で標準エラーに出す)
+// 書くもの: なし(終了コード 1 のときは、外れを 1 件 1 行で標準エラーに出す。2 のときは、「理由: 」と「ユーザーが次にすること: 」で始まる 2 行を標準エラーに出す)
 // 終了コード: 0 は合う。1 は外れ(JSON の外れか、形のファイルの不備)。2 は引数の誤りか、引数のファイルか Ajv 一式を読めない
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -98,14 +98,29 @@ export function run(schemaPath, jsonPath) {
   return { code: 1, lines: validate.errors.map(describeError) };
 }
 
+// 終了コード 2 の理由を、「理由: 」と「ユーザーが次にすること: 」の 2 行にする。外れが 2 件以上でも、理由の行は 1 行とする
+const stopText = (lines) => {
+  const reasons = [];
+  const nexts = [];
+  for (const l of lines) {
+    // 改行を含む文が来ても 2 行のままにするため、改行を空白に置き換える
+    const one = l.replace(/\s*\n\s*/g, ' ');
+    // load-ajv.mjs の文は理由と次にすることを、ほかの文は理由と直し方を 1 行に持つので、その境目で分ける
+    const m = one.match(/^(?:理由: )?(.*?)。(?:ユーザーが次にすること|直し方): (.*)$/);
+    reasons.push(m ? m[1] : one);
+    nexts.push(m ? m[2] : 'エラーの文が挙げるファイルと、スキルの前提ツールを確かめる');
+  }
+  return `理由: ${reasons.join('、')}。\nユーザーが次にすること: ${[...new Set(nexts)].join('、')}。そのあと、もう一度実行する。`;
+};
+
 // リンクを通ったパスで直接実行しても動くように、実体のパスで比べる
 if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   if (args.length !== 2) {
-    console.error('引数が 2 つでない。直し方: node check-shape.mjs "<形のファイル>" "<確かめる JSON のファイル>" の形で渡す');
+    console.error(stopText(['引数が 2 つでない。直し方: node check-shape.mjs "<形のファイル>" "<確かめる JSON のファイル>" の形で渡す']));
     process.exit(2);
   }
   const r = run(args[0], args[1]);
-  if (r.lines.length) console.error(r.lines.join('\n'));
+  if (r.lines.length) console.error(r.code === 2 ? stopText(r.lines) : r.lines.join('\n'));
   process.exit(r.code);
 }

@@ -232,7 +232,7 @@ function main(argv) {
       if (at <= 0) return fail2([`呼び出しの誤り: --set のあとが「<値の名前>=<値>」の形でない(${kv ?? 'なし'})。`, `渡し方: ${usage}`]);
       const name = kv.slice(0, at);
       let v = kv.slice(at + 1);
-      // 配列とオブジェクトの値だけを、文字列でなく JSON として読む。
+      // 「1」や「true」のような答えの文まで数や真偽に変わらないように、[ か { で始まる値だけを JSON として読む
       if (/^[[{]/.test(v)) {
         try { v = JSON.parse(v); } catch { return fail2([`呼び出しの誤り: --set ${name} の値が [ か { で始まるのに、JSON として読めない。`, `渡し方: --set ${name}=<JSON> の形で渡す。`]); }
       }

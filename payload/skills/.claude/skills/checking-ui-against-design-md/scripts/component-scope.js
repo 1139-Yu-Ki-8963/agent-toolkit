@@ -40,7 +40,7 @@ function classesOf(attrs) {
     if (/^(class|className)$/.test(name) && raw[0] !== "{") words = quoted.replace(new RegExp(TPL, "g"), " ");
     // { で始まる値は式なので、式の中の文字列だけをクラスの名前とする。
     else if (raw[0] === "{" || /^(class|className)$/.test(name)) words = literals(quoted).join(" ");
-    // クラスの名前をキーに持つオブジェクト({ 名前: 条件 })は、キーもクラスの名前とする。
+    // { 名前: 条件 } の書き方は、クラスの名前が文字列でなくキーにあるので、文字列だけを読むと落ちる。キーも読む
     else words = [...literals(quoted), ...(/^\s*\{/.test(quoted) ? [...quoted.matchAll(/(?:^|[{,])\s*([\w-]+)\s*:/g)].map((m) => m[1]) : [])].join(" ");
     // クラスの値は、空白で区切った名前の並びなので、名前ごとに分ける。
     out.push(...words.split(/\s+/).filter(Boolean));
@@ -56,7 +56,7 @@ function parseBuild(raw, defaultTag) {
   // 作りの属性の書き方も、画面のファイルと同じに、クラスを書く属性(class、className と、設定の JSON の「クラスを組み立てる属性の名前の形」)で読む。
   const cls = /=|(?:^|\s)class:/.test(s) ? classesOf(s.replace(/^[A-Za-z][\w:.-]*/, "")) : null;
   if (cls && cls.length > 0) {
-    // 作りの頭のタグの名前を読む。
+    // 「th.cell」の th のように、タグでも対象を絞る作りがあるため、頭の名前をクラスと分けて読む
     const tag = s.match(/^([A-Za-z][\w:.-]*)/);
     return { tag: tag ? tag[1] : defaultTag, classes: cls };
   }
@@ -72,20 +72,20 @@ const TAG = "`?([A-Za-z][\\w:.-]*)`?";
 // 部品の規則の文から、対象の決め方を読む。部品の規則でない文は null。
 function parseScope(text) {
   const t = String(text ?? "").trim();
-  // 共通のクラスで決める形
+  // DESIGN.md の形の決まりが、対象の決め方の文を 3 つの決まった文に限るため、文の全体で見分ける。1 つ目は、共通のクラスで決める文
   let m = t.match(new RegExp(`^${TAG}\\s*の部品\\s*(\\S+?)\\s*のうち、\\s*クラス\\s*(.+?)\\s*をすべて持つ要素は`));
   if (m) {
     // 「.cell」と「cell」を同じクラスとするため、頭の点を除く。
     const classes = ticks(m[3]).map((c) => c.replace(/^\./, "").trim()).filter(Boolean);
     if (classes.length > 0) return { kind: "classes", tag: m[1], group: m[2], classes, description: `${m[1]} で、クラス ${classes.join("、")} をすべて持つ要素` };
   }
-  // 作りを並べて決める形
+  // 2 つ目は、作りを並べて決める文。クラスの文と同じ書き出しなので、「対象を」のあとで見分ける
   m = t.match(new RegExp(`^${TAG}\\s*の部品\\s*(\\S+?)\\s*は、\\s*対象を\\s*(.+?)\\s*に当たる要素だけとし`));
   if (m) {
     const builds = ticks(m[3]).map((b) => parseBuild(b, m[1]));
     if (builds.length > 0) return { kind: "builds", tag: m[1], group: m[2], builds, description: `${builds.map((b) => b.tag + b.classes.map((c) => `.${c}`).join("")).join("、")} に当たる要素` };
   }
-  // 既存の形は、タグの全体にかかる
+  // 3 つ目は、前の版の DESIGN.md の文。対象を絞る語を持たないので、タグの全体を対象にする
   m = t.match(new RegExp(`^${TAG}\\s*の部品(?:\\s*\\S+?)?\\s*(?:は|のうち)、.*(?:のどれかの作りにしなければならない|のどれかにしなければならない|使う作りがない)`));
   if (m) return { kind: "tag", tag: m[1], group: "", description: `${m[1]} の要素のすべて` };
   return null;

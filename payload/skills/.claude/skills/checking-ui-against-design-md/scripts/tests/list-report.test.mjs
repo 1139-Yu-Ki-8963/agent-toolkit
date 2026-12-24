@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { renderHtml, buildModel, recommendReason, unverifiedRules } from '../list-report.mjs';
@@ -21,7 +22,7 @@ const worlds = [];
 after(() => worlds.forEach((w) => w.cleanup()));
 const mk = () => { const w = world('list-report'); worlds.push(w); return w; };
 // 共通の切り替えの JS(assets/skill-output-theme.js)の script。画面「直す指摘を選ぶ」の script だけを確かめるときに除く
-const THEME_SCRIPT = `<script>${fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), '..', '..', 'assets', 'skill-output-theme.js'), 'utf8')}</script>`;
+const THEME_SCRIPT = `<script>${fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'assets', 'skill-output-theme.js'), 'utf8')}</script>`;
 const withoutTheme = (html) => html.replace(THEME_SCRIPT, '');
 // 章の見出しだけを、並びのまま取り出すため
 const chapters = (html) => [...html.matchAll(/<section id="ch\d+"><h2>([^<]*)<\/h2>/g)].map((m) => m[1]);
@@ -289,7 +290,7 @@ test('読めないファイルがあるときは、write-recommendations.mjs が
   const w = mk();
   const r = firstRound(w);
   fs.rmSync(path.join(r.tmp, '勧める案.json'));
-  const x = spawnSync(process.execPath, [path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'write-recommendations.mjs'), r.tmp], { encoding: 'utf8' });
+  const x = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'write-recommendations.mjs'), r.tmp], { encoding: 'utf8' });
   assert.equal(x.status, 2);
   // 標準エラーが、理由と次にすることの 2 行を持つことを確かめるため
   assert.match(x.stderr, /^理由: .+\nユーザーが次にすること: .+/);

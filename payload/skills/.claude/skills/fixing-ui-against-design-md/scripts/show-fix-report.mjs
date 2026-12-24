@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// 目的: 直しの案の JSON と確かめのコマンドの結果から、step 3-14 の直しの報告(成果物の表示)を作って標準出力に出す。表示の行の決まりは assets/手順の進め方/直しの報告.md
+// 目的: 直しの案の JSON と確かめのコマンドの結果から、step 3-14 の直しの報告(成果物の表示)を作って標準出力に出す。表示の行の決まりは assets/手順の進め方/直しの報告.md。表示を出したあとに、結果のフォルダの直下が、突き合わせのスキルとこのスキルの書く名前だけを持つことを確かめる
 // 引数: "<一時フォルダのパス>" --checks '<確かめのコマンドの結果の JSON の配列>'(配列の要素は {"command": "<コマンド>", "code": <終了コード>}。実行しなかったときは [])
-// 読むもの: <一時フォルダのパス>/直しの案.json、写真の一覧.json と 写真の判定.json と 選んだ指摘.json と 残った箇所.json(あるときだけ)。形の確かめのための references/ の 直しの案.schema.json、写真の一覧.schema.json、写真の判定.schema.json、選んだ指摘.schema.json、残った箇所.schema.json(check-shape.mjs が、.tools/node_modules の Ajv 一式と一緒に読む)。部品の checked-json.js
+// 読むもの: <一時フォルダのパス>/直しの案.json、写真の一覧.json と 写真の判定.json と 選んだ指摘.json と 残った箇所.json(あるときだけ)。形の確かめのための references/ の 直しの案.schema.json、写真の一覧.schema.json、写真の判定.schema.json、選んだ指摘.schema.json、残った箇所.schema.json(check-shape.mjs が、.tools/node_modules の Ajv 一式と一緒に読む)。直しの案.json の folder が指す結果のフォルダの直下の名前。部品の checked-json.js
 // 書くもの: なし(標準出力に直しの報告の行。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
-// 終了コード: 0 は表示を出した。2 は呼び出しの誤りか、直しの案の JSON を読めないか、写真の一覧.json か 写真の判定.json か 選んだ指摘.json か 残った箇所.json があるのに読めないか、どれかが形に合わないか、想定していない誤り
+// 終了コード: 0 は表示を出し、結果のフォルダの直下が決まった名前だけだった。5 は、表示を出したが、結果のフォルダの直下に、どのスキルの出力でもないファイルかフォルダがあるか、結果のフォルダの中身を読めない。2 は呼び出しの誤りか、直しの案の JSON を読めないか、写真の一覧.json か 写真の判定.json か 選んだ指摘.json か 残った箇所.json があるのに読めないか、どれかが形に合わないか、想定していない誤り
 import fs from 'node:fs';
 import path from 'node:path';
 import { onUnexpected, readChecked, stop } from './checked-json.js';
@@ -110,4 +110,15 @@ if (unknown.length) {
   out.push(`直すときは、画面のファイルを決めて直してください。${skipHow(unknown)}`);
 }
 console.log(out.join('\n'));
+// 最終出力の表は、ほかのスキルのファイルと並ぶ結果のフォルダの直下を、共通の確かめの対象の外とする。このスキルが置いた余分なファイルを見つけるため、ここで直下の名前を確かめる
+const KNOWN = new Set(['.gitignore', '指摘の一覧.json', '指摘の一覧.html', '直した行.json', '直す指摘の選択.json', '直しの写真']);
+// 調べ直しのフォルダは、回の数で名前が増えるため、名前の形で見分ける。.DS_Store は、macOS の Finder がフォルダを開くだけで作るため、数えない
+const known = (name) => KNOWN.has(name) || name === '.DS_Store' || /^調べ直し-\d+$/.test(name);
+if (fs.existsSync(p.folder)) {
+  let names;
+  try { names = fs.readdirSync(p.folder); } catch (e) { stop(5, `結果のフォルダ ${p.folder} の中身を読めない(${e.message})。`, '結果のフォルダの権限を確かめる。直しは、上の報告のとおり済んでいる。'); }
+  // フォルダの読み取りの順は環境で変わるので、理由の行の並びがいつも同じになるように並べる
+  const strange = names.filter((n) => !known(n)).sort();
+  if (strange.length) stop(5, `結果のフォルダ ${p.folder} の直下に、スキルの出力でないものがある(${strange.join('、')})。`, '自分で置いたファイルは、ほかのフォルダへ移す。覚えのないファイルは、中身を確かめてから消す。直しは、上の報告のとおり済んでいる。');
+}
 process.exit(0);

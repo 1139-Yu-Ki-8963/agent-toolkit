@@ -31,7 +31,7 @@ export const ruleOrder = (a, b) => sectionIndex(a.section) - sectionIndex(b.sect
 const norm = (p) => slash(path.resolve(String(p)));
 
 export function makeBundles(pairs, rules, hits, urlCount, scope = { rules: [], targets: [] }) {
-  // 束の規則の番号を、DESIGN.md の節の順と番号の順に並べる。
+  // 同じ入力から、いつも同じ指示文ができるように、DESIGN.md の節の順と番号の順に並べる
   const ordered = [...rules].sort(ruleOrder);
   const sectionOf = new Map(ordered.map((r) => [r.id, r.section]));
   // パスの名前の順は、機械とロケールによらず同じ並びにするため、文字の符号の順で比べる。

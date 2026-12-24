@@ -16,7 +16,7 @@ const BG_PROPS = ["background", "background-color"];
 function parseColor(text) {
   const t = String(text).trim().toLowerCase();
   if (t === "transparent") return { r: 0, g: 0, b: 0, a: 0 };
-  // 16 進の色の桁だけを読む。
+  // 色の名前や変数の名前を色の値と取り違えないように、# と桁だけの文を 16 進の色とする
   const h = t.match(/^#([0-9a-f]{3,8})$/);
   if (h) {
     let x = h[1];
@@ -24,7 +24,7 @@ function parseColor(text) {
     if (x.length !== 6 && x.length !== 8) return null;
     return { r: parseInt(x.slice(0, 2), 16), g: parseInt(x.slice(2, 4), 16), b: parseInt(x.slice(4, 6), 16), a: x.length === 8 ? parseInt(x.slice(6, 8), 16) / 255 : 1 };
   }
-  // カンマで区切る書き方と、空白と / で区切る書き方の両方を読む。
+  // CSS の色の書き方は、カンマで区切る前の形と、空白と / で区切る今の形が、どちらも有効なため、両方を読む
   const m = t.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+%?))?\s*\)$/);
   if (!m) return null;
   const a = m[4] === undefined ? 1 : m[4].endsWith("%") ? parseFloat(m[4]) / 100 : +m[4];
@@ -68,7 +68,7 @@ function readTokenColors(designPath) {
 function resolveVars(text, vars, depth = 0) {
   // 互いを指す変数でも置き換えが終わるようにするため、置き換えは 5 段までとする。
   if (depth > 5) return String(text);
-  // var(--名前) と var(--名前, 代わりの値) を、一覧の値に置き換える。
+  // 案どうしの色を比べるには、変数の名前でなく値が要る。代わりの値を持つ書き方も置き換えないと、比べられずに残る
   return String(text).replace(/var\(\s*(--[A-Za-z0-9_-]+)\s*(?:,\s*([^()]*))?\)/g, (all, name, fallback) => {
     const defs = vars[name];
     // 値がほかの変数を指すときも色にたどり着くため、定義の値をさらに置き換える。
@@ -122,7 +122,7 @@ function measuredFor(finding, option, measured, vars) {
 
 function judge(finding, option, ctx) {
   const resolved = resolveVars(option, ctx.vars);
-  // 置き換えたあとに var(-- が残る案は、定義のない変数を使う案とする。
+  // 一覧にある変数は、上で値に置き換わっている。残った var(-- は、定義のない変数で、書くと見た目が崩れるため、見分ける
   const undefinedVar = /var\(\s*--/.test(resolved);
   // 変数の中の色は直に書いた色に数えないため、var(...) を除いてから色を集める。
   const literal = colorsIn(String(option).replace(/var\([^)]*\)/g, ""));

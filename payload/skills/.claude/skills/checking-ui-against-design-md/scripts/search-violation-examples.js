@@ -43,7 +43,7 @@ function patternsOf(bad) {
       out.push(new RegExp(`<${w}(?![\\w-])`, "i"), new RegExp(`(?<![\\w-])${w}=["']`, "i"), new RegExp(`(?<![\\w-])${w}\\s*:`, "i"));
       continue;
     }
-    // 違反の例の CSS の宣言(名前: 値)を 1 つずつ取り出す。
+    // 違反の例は、2 つ以上の宣言を 1 行に書くことがある。どれか 1 つだけを持つ行も見つけるため、宣言ごとに分ける
     const decls = [...code.matchAll(/(?<![\w-])([a-z][a-z-]*)\s*:\s*([^;]+);?/g)];
     if (decls.length === 0) {
       // 空白のあるなしで書き方が分かれても当てるため、空白の連なりを 0 個以上の空白にする。
@@ -80,9 +80,9 @@ const ATTR_PAIR = new RegExp(`([^\\s=<>"'/{}]+)\\s*=\\s*("(?:${TPL}|[^"<]|<)*"|'
 const NOT_TEXT = new RegExp(`<(?![\\w:.-]*:${TEMPLATE_LT_OPENERS.map((o) => `|${o}`).join("")})[^>]*>`, "g");
 
 function places(prop, value) {
-  // margin は、auto のときだけ位置を決める。
+  // margin の数の値は間隔の指定で、位置をそろえる指定でないため、auto のときだけ数える
   if (/^margin/i.test(prop)) return /\bauto\b/i.test(value);
-  // text-align は、寄せる向きの値のときだけ位置を決める。
+  // inherit などの値は、向きを自分で決めないため、寄せる向きの値だけを数える
   if (/^text-align$/i.test(prop)) return /\b(?:left|right|center|start|end)\b/i.test(value);
   // none や inherit などの値は、位置を決めない指定なので除く。
   return !/\b(?:none|inherit|initial|unset)\b/i.test(value);
@@ -104,7 +104,7 @@ function placingRules(css) {
       const selector = [...stack].reverse().find((s) => !s.startsWith("@"));
       for (const m of part.matchAll(PLACING)) {
         if (!selector || !places(m[1], m[2])) continue;
-        // セレクタの改行を除いて、1 行で出す。
+        // 下調べの結果は 1 件を 1 行で渡すため、2 行以上のセレクタの改行を空白にする
         out.push({ selector: selector.replace(/\s+/g, " "), decl: `${m[1]}: ${m[2].trim()}`, line: text.slice(0, from + m.index).split("\n").length });
       }
       if (c === "}") stack.pop();
@@ -211,7 +211,7 @@ function attributePatterns(text) {
   const out = [];
   // 規則の文は、コードを逆引用符で囲むので、その中身を取り出す。
   for (const m of String(text ?? "").matchAll(/`([^`]+)`/g)) {
-    // コードの中の開きタグの属性の並びを取り出す。
+    // 属性の順はファイルごとに違い、タグの文のままでは当たらない。属性ごとに比べるため、並びを取り出す
     for (const tag of m[1].matchAll(/<[A-Za-z][\w:.-]*((?:\s+[^<>]*)?)>?/g)) {
       // 属性の値が違っても当てるため、属性の名前と = と囲みの記号だけの形を作る。
       for (const a of tag[1].matchAll(/(?<=\s)([A-Za-z][\w:.-]*)\s*=\s*["'{]/g)) out.push(new RegExp(`(?<![\\w-])${esc(a[1])}\\s*=\\s*["'{]`, "i"));

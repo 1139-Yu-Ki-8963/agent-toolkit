@@ -20,7 +20,7 @@ function skipBraces(src, i) {
     else if (c === '"' || c === "'" || c === "`") {
       for (i++; i < src.length && src[i] !== c; i++) if (src[i] === "\\") i++;
     } else if (c === "/" && /[{(,=:[!&|?;]\s*$/.test(src.slice(Math.max(0, i - 40), i))) { // 前が演算子か括弧の「/」だけを、割り算でなく正規表現の始まりと読むため
-      // 正規表現の終わりまで飛ばす。[ ] の中の / は、終わりと読まない。
+      // 正規表現の中の < や引用符を、タグや文字列の始まりと読まないように、終わりまで飛ばす。[ ] の中の / は、終わりの / でないので、分けて読む
       const m = /^\/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\[\n])+\//.exec(src.slice(i, i + 2000));
       if (m) i += m[0].length - 1;
     } else if (c === "{") depth++;
@@ -63,7 +63,7 @@ function scan(src) {
     const start = i;
     const closing = m[1] === "/";
     const tag = m[2].toLowerCase();
-    // 空白のない比較(i<n)を、タグの始まりと読まない。
+    // 空白のない比較(i<n)を、タグの始まりと取り違えないため、直前が名前か閉じ括弧の < を外す
     if (!WRAPPERS.has(tag) && i > 0 && /[\w$)\]]/.test(src[i - 1])) { i++; continue; }
     let j = i + m[0].length;
     const attrs = [];

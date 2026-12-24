@@ -165,7 +165,7 @@ export function resolve(a, cwd = process.cwd(), now = new Date()) {
   } else {
     let results = a.results ? abs(project, a.results) : null;
     if (!results && fs.existsSync(place)) {
-      // 日時の名前のフォルダのうち、指摘の一覧.json を持ち、名前が最も新しいものを、前の回の結果のフォルダとする。
+      // 途中で止まった回のフォルダを前の回と取り違えないように、指摘の一覧.json を持つフォルダだけを見る。名前は日時の形なので、文字の順が新しさの順になる
       const names = fs.readdirSync(place).filter((n) => fs.existsSync(path.join(place, n, '指摘の一覧.json'))).sort();
       if (names.length > 0) results = path.join(place, names.at(-1));
     }

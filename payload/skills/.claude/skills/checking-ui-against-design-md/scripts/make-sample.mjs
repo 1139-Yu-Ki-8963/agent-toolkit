@@ -65,7 +65,7 @@ try {
   must(node('write-recommendations.mjs', tmp), 'write-recommendations.mjs');
   must(node('write-list-files.mjs', tmp), 'write-list-files.mjs');
   const shown = must(node('show-result.mjs', tmp), 'show-result.mjs');
-  // 一時フォルダのパスを、見本の中の決まったパスに置き換える
+  // 一時フォルダのパスは実行のたびに変わり、見本が毎回違う中身になるため、決まったパスに置き換える
   const fix = (text) => text.split(results).join('/work/ui-check-results/my-app/2026-12-04-1030').split(proj).join('/work/my-app').split(tmp).join('/work');
   const json = fix(fs.readFileSync(path.join(results, '指摘の一覧.json'), 'utf8'));
   fs.writeFileSync(path.join(out, '指摘の一覧.json'), json);
