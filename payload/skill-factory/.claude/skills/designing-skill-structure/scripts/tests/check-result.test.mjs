@@ -65,3 +65,16 @@ test('欄「決まらない」と、切り方の案の 0 件と、一覧にな�
 test('引数の誤りは終了コード 2', () => {
   assert.equal(spawnSync(process.execPath, [script, '3-1', 'x.json'], { encoding: 'utf8' }).status, 2);
 });
+
+test('書く下書きの章 5 の行の数は、前からある行の数と質問の件数の和とする', () => {
+  const rows = (n) => draft.replace('## 5. 質問への答えの一覧', ['## 5. 質問への答えの一覧', '', '| 質問の番号 | 質問 | 答え |', '|---|---|---|', ...Array.from({ length: n }, (_, i) => `| ${i + 1} | 受け手 | 参加者 |`), ''].join('\n'));
+  const q = { 番号: '1', 章と項目: '章 3', 質問の文: '受け手を教えてください。' };
+  const at = (step, before, questions, after) => (step === '8-3'
+    ? run('8-3', '書く下書き.json', { 書く下書き: rows(after) }, { '分割設計書の下書き.json': { 分割設計書の下書き: rows(before) }, '質問の一覧.json': { 質問の一覧: Array(questions).fill(q) } })
+    : run('8-1', '質問の一覧.json', { 質問の一覧: [] }, { '分割設計書の下書き.json': { 分割設計書の下書き: rows(before) }, '書く下書き.json': { 書く下書き: rows(after) } }));
+  assert.equal(at('8-3', 0, 4, 4).status, 0);
+  assert.equal(at('8-3', 2, 1, 3).status, 0);
+  assert.equal(at('8-1', 0, 0, 0).status, 0);
+  stopped(at('8-3', 0, 4, 8));
+  stopped(at('8-1', 0, 0, 1));
+});

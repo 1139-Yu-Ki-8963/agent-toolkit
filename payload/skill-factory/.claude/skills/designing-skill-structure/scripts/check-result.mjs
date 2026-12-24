@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: AI が決める step(4-1、5-1、5-2、5-3、6-1、6-2、7-1、7-2、8-1、8-3、9-1)が一時フォルダに書いた結果の JSON を、リファレンスの「結果の JSON の形」の章の形で確かめ、step 8-1 では質問の件数を出す
 // 引数: <step の番号> "<一時フォルダのパス>/<結果の名前>.json"
-// 読むもの: <結果の名前>.json と、step 6-2 では同じフォルダの 切り方の案の一覧.json
+// 読むもの: <結果の名前>.json と、step 6-2 では同じフォルダの 切り方の案の一覧.json、step 8-3 と質問が 0 件の step 8-1 では同じフォルダの 分割設計書の下書き.json と 質問の一覧.json と 書く下書き.json
 // 書くもの: なし(step 8-1 では、標準出力に質問の件数を出す)
 // 終了コード: 0 は形に合う。1 は形に合わないか、欄「決まらない」を持つ。2 は引数の誤り
 import fs from 'node:fs';
@@ -93,6 +93,18 @@ if (problems.length === 0 && step === '6-2') {
   let list = [];
   try { list = JSON.parse(fs.readFileSync(plans, 'utf8'))['切り方の案の一覧'] || []; } catch { problems.push(`${plans} を読めない`); }
   if (problems.length === 0 && !list.some((p) => p['番号'] === result['選んだ案']['番号'])) problems.push('欄「選んだ案」の番号が、切り方の案の一覧にない');
+}
+if (problems.length === 0 && (step === '8-3' || (step === '8-1' && count === 0))) {
+  const load = (name) => {
+    const p = path.join(path.dirname(file), `${name}.json`);
+    try { return JSON.parse(fs.readFileSync(p, 'utf8'))[name]; } catch { problems.push(`${p} を読めない`); return null; }
+  };
+  const rows = (text) => {
+    const body = String(text).split(CHAPTERS[4])[1]?.split(/^## /m)[0] ?? '';
+    return Math.max(body.split(/\r?\n/).filter((l) => l.startsWith('|')).length - 2, 0);
+  };
+  const [before, questions, after] = [load('分割設計書の下書き'), load('質問の一覧'), load('書く下書き')];
+  if (problems.length === 0 && rows(after) !== rows(before) + questions.length) problems.push(`書く下書きの章 5 の行の数 ${rows(after)} が、前からある行の数 ${rows(before)} と質問の件数 ${questions.length} の和でない`);
 }
 if (problems.length > 0) stop(1, `step ${step} の結果 ${file} が、結果の形に合わない(${problems.join('。')})。`, again);
 if (step === '8-1') console.log(String(count));
