@@ -53,7 +53,7 @@ test('json の toHtml が、キーのカード、件数、表、札、なしの�
 
 test('folder の toHtml が、木の行、字下げ、秘密の値の札、数を持つ', () => {
   const h = SV.toHtml({ name: 'demo', kind: 'folder', text: TREE });
-  for (const s of ['sv-tree', 'SKILL.md', 'run.mjs', 'sv-secret">秘密の値', 'padding-left:20px', 'padding-left:0px', 'フォルダ 2、ファイル 3', 'フォルダ']) assert.ok(h.includes(s), s);
+  for (const s of ['sv-tree', 'SKILL.md', 'run.mjs', 'sv-secret">秘密の値', 'padding-left:calc(var(--so-space-xl, 20px) * 1)', 'padding-left:calc(var(--so-space-xl, 20px) * 0)', 'フォルダ 2、ファイル 3', 'フォルダ']) assert.ok(h.includes(s), s);
   assert.equal((h.match(/秘密の値/g) || []).length, 1);
 });
 
@@ -103,19 +103,16 @@ test('2 つのファイルが </script と </style を持たない', () => {
   }
 });
 
-test('css が変数と sv- のクラスを持つ', () => {
-  for (const v of ['--sv-bg', '--sv-surface', '--sv-accent', '--sv-chat-bg', '--sv-secret-fg']) assert.ok(cssText.includes(v), v);
+test('css が共通の変数と sv- のクラスを持つ', () => {
+  for (const v of ['var(--so-bg,', 'var(--so-surface,', 'var(--so-accent,', 'var(--so-warn-bg,', '.sv-root', '.sv-secret']) assert.ok(cssText.includes(v), v);
+  assert.ok(!cssText.includes('--sv-'));
   assert.ok(cssText.includes('max-width: 860px'));
   assert.ok(cssText.includes('min-height: 36px'));
 });
 
-test('チャットの帯の名前、札、note が、黒い背景に合う明るい文字色を持つ', () => {
-  for (const sel of ['.sv-k-chat .sv-fname', '.sv-k-chat .sv-note', '.sv-k-chat .sv-tag']) {
-    const m = cssText.match(new RegExp('(^|\\n|, )' + sel.replace(/[.\-]/g, '\\$&') + '[^{]*\\{([^}]*)\\}'));
-    assert.ok(m, sel);
-    assert.ok(/color:\s*var\(--sv-bubble-fg\)/.test(m[2]), sel);
-  }
-  assert.ok(/\.sv-k-chat \.sv-tag \{[^}]*background:\s*var\(--sv-bubble-th\)/.test(cssText));
+test('チャットの見本が、地の色の上の、面の色の吹き出しに、本文の文字色で出る', () => {
+  assert.ok(/\.sv-k-chat \{ background: var\(--so-bg,/.test(cssText));
+  assert.ok(/\.sv-bubble \{[^}]*background: var\(--so-surface, [^)]*\); color: var\(--so-fg,/.test(cssText));
 });
 
 process.exit(failed > 0 ? 1 : 0);

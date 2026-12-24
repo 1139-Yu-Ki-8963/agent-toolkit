@@ -14,12 +14,12 @@ body{background:var(--so-bg);color:var(--so-fg);overflow-wrap:anywhere}
 .mark.off>button{color:var(--so-sub)}
 .mark svg{width:76px;height:76px;fill:none;stroke:var(--so-surface);stroke-width:1.5}
 .mark svg circle:first-child{fill:var(--so-accent);stroke:var(--so-accent);stroke-width:2}
-.mark svg text{fill:var(--so-surface);stroke:none;font-family:var(--so-mono);font-size:10px;font-weight:var(--so-weight-h2);letter-spacing:1px}
+.mark svg text{fill:var(--so-surface);stroke:none;font-family:var(--so-mono);font-size:var(--so-text-caption);font-weight:var(--so-weight-h2);letter-spacing:1px}
 .mark.off svg{stroke:var(--so-sub)}
 .mark.off svg circle{stroke:var(--so-line);stroke-dasharray:4 4}
 .mark.off svg circle:first-child{fill:var(--so-surface);stroke:var(--so-line);stroke-dasharray:5 5}
 .mark.off svg text{fill:var(--so-sub)}
-.mark .state{font-weight:normal}
+.mark .state{font-weight:var(--so-weight-body)}
 .pop{position:absolute;top:100%;left:0;z-index:5;width:300px;max-width:calc(100vw - 2 * var(--so-space-lg));padding:var(--so-space-md) var(--so-space-lg);background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-md);text-align:left}
 .pop[hidden]{display:none}
 .pop h2{margin:0 0 var(--so-space-sm);font-size:var(--so-text-h3)}
@@ -50,7 +50,7 @@ body{background:var(--so-bg);color:var(--so-fg);overflow-wrap:anywhere}
 .phase li{display:grid;grid-template-columns:3.5em minmax(0,1fr) auto;gap:var(--so-space-sm)}
 .num{color:var(--so-sub)}
 .confirm{color:var(--so-warn);font-weight:var(--so-weight-h2);font-size:var(--so-text-caption)}
-#modal{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:var(--so-space-lg);background:rgba(0,0,0,.45)}
+#modal{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:var(--so-space-lg);background:light-dark(color-mix(in srgb,var(--so-fg) 45%,transparent),color-mix(in srgb,var(--so-bg) 70%,transparent))}
 #modal[hidden]{display:none}
 #modal .box{display:flex;flex-direction:column;width:min(1100px,100%);height:min(88vh,900px);overflow:hidden;background:var(--so-surface);border-radius:var(--so-radius-md)}
 .mhead{display:flex;justify-content:space-between;align-items:center;gap:var(--so-space-md);padding:var(--so-space-sm) var(--so-space-md);border-bottom:1px solid var(--so-line-row)}

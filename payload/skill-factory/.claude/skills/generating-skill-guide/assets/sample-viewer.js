@@ -180,7 +180,7 @@
   function folderToHtml(text) {
     var items = folderParse(text);
     return '<ul class="sv-tree">' + items.map(function (it) {
-      return '<li class="sv-node" style="padding-left:' + (it.depth * 20) + 'px"><span class="sv-ico ' + (it.dir ? 'sv-dir' : 'sv-file') + '">' + (it.dir ? '▸' : '·') + '</span><span class="sv-name">' + esc(it.name) + '</span>' +
+      return '<li class="sv-node" style="padding-left:calc(var(--so-space-xl, 20px) * ' + it.depth + ')"><span class="sv-ico ' + (it.dir ? 'sv-dir' : 'sv-file') + '">' + (it.dir ? '▸' : '·') + '</span><span class="sv-name">' + esc(it.name) + '</span>' +
         (it.secret ? '<span class="sv-secret">秘密の値</span>' : '') + '</li>';
     }).join('') + '</ul>';
   }

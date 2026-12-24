@@ -283,7 +283,7 @@ function markHtml(mark, i, data) {
   const ok = data?.['状態'] === '確認済み';
   const lines = data?.['根拠'] || [];
   // 確認済みでないマークには、VERIFIED の文字を出さない。
-  const svg = `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up${i}" d="M14 50a36 36 0 0 1 72 0" stroke="none"/><path id="dn${i}" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up${i}" startOffset="50%">${mark.top}</textPath></text>${ok ? `<text text-anchor="middle"><textPath href="#dn${i}" startOffset="50%">VERIFIED</textPath></text>` : ''}${mark.icon}</svg>`;
+  const svg = `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up${i}" d="M15 50a35 35 0 0 1 70 0" stroke="none"/><path id="dn${i}" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up${i}" startOffset="50%">${mark.top}</textPath></text>${ok ? `<text text-anchor="middle"><textPath href="#dn${i}" startOffset="50%">VERIFIED</textPath></text>` : ''}${mark.icon}</svg>`;
   return `<div class="mark${ok ? '' : ' off'}"><button type="button" aria-expanded="false" aria-controls="pop${i}">${svg}<span>${mark.name}</span><span class="state">${ok ? '確認済み' : '未確認'}</span></button><div class="pop" id="pop${i}" role="region" aria-label="${mark.name}の認定" hidden><h2>${mark.name}の認定</h2><p>${ok ? mark.mean : 'まだ確かめていません。'}</p>${lines.length ? `<ul>${lines.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div></div>`;
 }
 

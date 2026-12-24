@@ -1,5 +1,4 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "スキルの案内の認定",
   "type": "object",
   "required": ["安全性", "品質", "動作確認"],
