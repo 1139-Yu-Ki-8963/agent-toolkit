@@ -290,7 +290,8 @@ t("kind が insert の画面の指摘をまとめ、kind、file、insert_after �
   t("案が 2 つでも、どの組も入れ子になれば 1 件になり、残る案のどれも囲みを 1 つだけ足す", (() => { const x = wrap([twoOptions], [inner()]); return x.length === 1 && x[0].fix_after.length === 2 && boxes(page, x[0]).join() === "1,1"; })());
   const mid = fix(4, '<input name="q">', '<input name="q" required>', [], { rule_id: "Colors-02" });
   t("離れた 2 件の間の行にある別の規則の指摘は、別の指摘のままで、同じ箇所の指摘にしない", (() => { const x = wrap([outer(), mid], [fix(5, "</form>", "</form>\n</div>", [change('<form id="f">', '<div class="box">\n<form id="f">')])]); return x.length === 2 && x.every((f) => !f.same_place_numbers && !f.related_rules); })());
-  t("まとめた 2 件の片方を、もう 1 人が「当たらない」と答えていても、2 人が指摘した塊には split が付かない", (() => { const x = wrap({ 判定: [{ rule_id: "Colors-01", file: pageFile, line: 2, verdict: "当たる", reason: "囲みがない。", finding: outer() }], 指摘: [] }, { 判定: [{ rule_id: "Colors-01", file: pageFile, line: 2, verdict: "当たらない", reason: "見出しの行。" }], 指摘: [inner()] }); return x.length === 1 && x[0].single === false && !("split" in x[0]); })());
+  t("まとめた 2 件の片方を、もう 1 人が「当たらない」と答えていたら、single が false でも、両方の理由を持つ split が付く", (() => { const x = wrap({ 判定: [{ rule_id: "Colors-01", file: pageFile, line: 2, verdict: "当たる", reason: "囲みがない。", finding: outer() }], 指摘: [] }, { 判定: [{ rule_id: "Colors-01", file: pageFile, line: 2, verdict: "当たらない", reason: "見出しの行。" }], 指摘: [inner()] }); return x.length === 1 && x[0].single === false && x[0].split === true && x[0].split_yes === "囲みがない。" && x[0].split_no === "見出しの行。"; })());
+  t("囲みでまとめた 2 件のどちらにも「当たらない」の答えがなければ、split が付かない", !("split" in one[0]));
 
   const stays = (name, x, y, html) => t(`${name}は、2 件のまま`, wrap([x], [y], html).length === 2);
   stays("ほかの属性も変える直し", outer(), inner({ fix_after: '<div class="box">\n<form id="f" novalidate>' }));

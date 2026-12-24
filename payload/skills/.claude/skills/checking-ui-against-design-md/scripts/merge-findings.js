@@ -544,6 +544,7 @@ function joinWrappers(clusters, root, cache) {
     const checked = unionList([keep, ...g].flatMap((c) => c.rep.f.checked_by || []));
     return [{
       ...keep,
+      parts: g,
       members: g.flatMap((c) => c.members),
       who: new Set(g.flatMap((c) => [...c.who])),
       keys: unionList(g.flatMap((c) => c.keys)),
@@ -710,7 +711,8 @@ function merge(lists, rules, opts = {}) {
     // 1 人だけが「当たる」とし、もう 1 人が同じ挙げた行を「当たらない」とした指摘は、「照合する人で分かれた」として、両方の理由を残す。もう 1 人が同じ箇所を別の規則で指摘して 1 件にまとまっても印が消えないように、まとめる前の、同じ規則の塊ごとに決める。「決まらない」と答えたもう 1 人は、分かれた数に入れない。
     const yes = [];
     const no = [];
-    for (const c of opts.judgments ? group : []) {
+    // 囲みでまとめた塊は、まとめる前の塊ごとに見る。離れた箇所を指摘した 2 人は、同じ箇所では一致していない。
+    for (const c of opts.judgments ? group.flatMap((x) => x.parts ?? [x]) : []) {
       if (c.who.size >= 2) continue;
       const own = [...c.who][0];
       const partner = own === "1" ? "2" : own === "2" ? "1" : null;
