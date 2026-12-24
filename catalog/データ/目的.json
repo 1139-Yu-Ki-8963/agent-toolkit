@@ -24,7 +24,12 @@
     },
     {
       "name": "コード",
-      "line": "実装、レビュー、コミット",
+      "line": "実装、コミット",
+      "group": "開発"
+    },
+    {
+      "name": "レビュー",
+      "line": "コードと脆弱性の点検",
       "group": "開発"
     },
     {
@@ -207,7 +212,7 @@
     {
       "name": "変えたコードをレビューして、レビューの改善が効くかを計測する",
       "line": "変えたコードのバグと規約違反を /code-review で見て、過去の PR で /eval-builder に、REVIEW.md の改善が効くかを計測させる。",
-      "target": "コード",
+      "target": "レビュー",
       "stage": "ハーネスの設計と設定",
       "folder": "skills",
       "flow": [
@@ -537,6 +542,18 @@
       "folder": "skills",
       "flow": [
         "generating-handover-page"
+      ],
+      "rules": [],
+      "separate": true
+    },
+    {
+      "name": "変えたコードの脆弱性をレビューする",
+      "line": "ブランチの未反映の変更を /security-review で点検させる。",
+      "target": "レビュー",
+      "stage": "単発で使う",
+      "folder": "skills",
+      "flow": [
+        "/security-review"
       ],
       "rules": [],
       "separate": true
