@@ -50,8 +50,8 @@ t("表も「なし」の 1 行も持たない「## 前提ツール」の章を�
 t("値のない「- 扱えない入力:」の行を持つ「## できないこと」の章を指摘する", items(r).includes("「## できないこと」の章の中身"));
 r = variant("none-scripts", "name: NAME\n" + DESC, NODE, s => s.replace(/\| パス \| 役割[^]*?2-1 \|\n/, "なし\n"));
 t("scripts/ があるのに「## 使用するスクリプト」の章が「なし」のときは、「使用するスクリプトの表」を指摘する", items(r).includes("使用するスクリプトの表") && !items(r).includes("「## 使用するスクリプト」の章の中身"));
-r = variant("new-form", "name: NAME\n" + DESC, NODE, s => s, { "guide.html": "<!doctype html>\n", "assets/report.html": "<p></p>\n", "assets/guide/見本の章.html": "<p></p>\n", "scripts/tests/見本の入力/in.txt": "x\n" });
-t("直下の guide.html と assets/ と、scripts/tests/ の下のテストの見本のフォルダは、「スキルのフォルダが持つもの」に入れない", r.code === 0 && !items(r).includes("スキルのフォルダが持つもの"));
+r = variant("new-form", "name: NAME\n" + DESC, NODE, s => s, { "guide.html": "<!doctype html>\n", "assets/report.html": "<p></p>\n", "samples/見本.txt": "x\n", "assets/guide/見本の章.html": "<p></p>\n", "scripts/tests/見本の入力/in.txt": "x\n" });
+t("直下の guide.html と assets/ と samples/ と、scripts/tests/ の下のテストの見本のフォルダは、「スキルのフォルダが持つもの」に入れない", r.code === 0 && !items(r).includes("スキルのフォルダが持つもの"));
 r = variant("old-figure", "name: NAME\n" + DESC, NODE, s => s + "構成の図は references/スキルの構成.html にある。\n", { "references/スキルの構成.html": "<!doctype html>\n" });
 t("移行の前のスキルの references/スキルの構成.html は、「references の中の文書でないもの」に入れない", r.code === 0 && !items(r).includes("references の中の文書でないもの"));
 r = variant("no-head", "name: NAME\n" + DESC, NODE, s => s, { "scripts/run.mjs": HEAD.replace("// 読むもの: なし\n", "") });
