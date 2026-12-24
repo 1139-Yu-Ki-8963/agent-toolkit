@@ -103,6 +103,6 @@ test('決めごとの抜けと選べない値、数えた流れとシナリオ�
   o = base(); o['テストの決めごと'][0]['値'] = '勝手な値'; has(validateObject(o), 'テストの決めごと');
   o = base(); o['数えた流れ'][0]['シナリオ'] = o['数えた流れ'][1]['シナリオ']; has(validateObject(o), '数えた流れ');
   o = base(); o['数えた流れ'][0]['シナリオ'] = 'SC-999'; has(validateObject(o), '数えた流れ');
-  o = base(); o['数えた流れ'].pop(); assert.ok(validateObject(o).length > 0, 'どの流れからも指されないシナリオが外れにならない');
+  o = base(); o['数えた流れ'].splice(o['数えた流れ'].findLastIndex((f) => f['数える']), 1); assert.ok(validateObject(o).length > 0, 'どの流れからも指されないシナリオが外れにならない');
   o = base(); o['数えた流れ'][0] = { ...o['数えた流れ'][0], 数える: false, 理由: '', シナリオ: '' }; has(validateObject(o), '数えた流れ');
 });

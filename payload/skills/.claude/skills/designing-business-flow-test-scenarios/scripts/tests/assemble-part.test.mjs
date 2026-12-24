@@ -54,7 +54,7 @@ test('まとめの部分は、種類、区分、出典の区分を数えた流�
   const r = run(3);
   assert.equal(r.status, 0, r.stderr);
   const out = JSON.parse(fs.readFileSync(r.stdout.trim(), 'utf8'));
-  assert.deepEqual(out['シナリオ'].map((x) => [x['種類'], x['区分'], x['出典の区分']]), part['数えた流れ'].map((f) => [f['種類'], f['区分'], '業務の資料']));
+  assert.deepEqual(out['シナリオ'].map((x) => [x['種類'], x['区分'], x['出典の区分']]), part['数えた流れ'].filter((f) => f['数える']).map((f) => [f['種類'], f['区分'], '業務の資料']));
   assert.equal(out['指摘'].length, 1);
   assert.equal(out['確かめる範囲'], part['確かめる範囲']);
   putSummary(drafts(), { 覆うべきもの: [], 足りない箇所: [] });

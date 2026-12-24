@@ -67,7 +67,7 @@ for (const stage of ['結合', '総合']) {
 
   test(`${stage}: すべてのシナリオが出典を持ち、網羅の × が足りない箇所の行にあり、資料に無い差戻しの行き先が仮に決めた点になる`, { skip: AJV_SKIP }, () => {
     const json = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
-    assert.ok(json['シナリオ'].length >= (stage === '結合' ? 5 : 4));
+    assert.ok(json['シナリオ'].length >= 4);
     for (const sc of json['シナリオ']) {
       assert.ok(sc['出典'].length >= 1, `${sc['ID']} が出典を持たない`);
       assert.equal(sc['業務'], '受注', `${sc['ID']} が、資料から取った業務を持たない`);

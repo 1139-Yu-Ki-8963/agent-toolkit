@@ -42,7 +42,7 @@ for (const stage of ['結合', '総合']) {
     assert.deepEqual(json['業務の資料'].sort(), ['scripts/tests/受注の見本/業務の資料/受注の業務フロー.md', 'scripts/tests/受注の見本/業務の資料/受注の状態の移り変わり.md']);
     assert.deepEqual(Object.keys(json['節']), ['今回の状態', '網羅', '仮に決めた点', '足りない箇所', '業務の資料への指摘', '読んだ範囲']);
     assert.deepEqual(fs.readdirSync(tmp).filter((f) => /^テストケース-/.test(f)), [], 'テストケースの JSON ができている');
-    assert.ok(json['シナリオ'].length >= (stage === '結合' ? 5 : 4));
+    assert.ok(json['シナリオ'].length >= (4));
   });
 
   test(`${stage}: シナリオがすべて出典を持ち、出典の見出しと行の範囲が資料にある`, { skip: AJV_SKIP }, () => {
@@ -110,8 +110,8 @@ test('2 回目の流しで流れが増えると、前のシナリオの ID が�
   const after = readJson(out2);
   for (const sc of before['シナリオ']) assert.equal(after['シナリオ'].find((s) => s['名前'] === sc['名前'])['ID'], sc['ID']);
   assert.equal(after['シナリオ'].length, before['シナリオ'].length + 1);
-  assert.deepEqual(after['節']['今回の状態']['追加したシナリオ'], ['SC-007']);
-  assert.equal(after['節']['今回の状態']['これまでに振った最大の番号']['SC'], 7);
+  assert.deepEqual(after['節']['今回の状態']['追加したシナリオ'], ['SC-005']);
+  assert.equal(after['節']['今回の状態']['これまでに振った最大の番号']['SC'], 5);
 });
 
 test('シナリオの名前が変わった回は、前の回の JSON があっても件数が増えず、前の名前のシナリオが消したシナリオに入る', { skip: AJV_SKIP }, () => {
