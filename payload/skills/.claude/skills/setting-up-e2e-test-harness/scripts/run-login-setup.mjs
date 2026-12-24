@@ -24,7 +24,7 @@ const env = where ? { ...process.env, PLAYWRIGHT_BROWSERS_PATH: where } : proces
 // maxBuffer(64 * 1024 * 1024): e2e の実行の出力、伏せた report.json、DB の行は、Node の既定の 1 MB を超えうるので、上限を上げて受ける
 const r = spawnSync('npm', ['run', 'e2e', '--', 'run', 'lib/auth.setup.e2e.ts', '--output', 'work/results/setup'], { cwd: e2e, encoding: 'utf8', env, maxBuffer: 64 * 1024 * 1024 });
 const last = `${r.stdout || ''}${r.stderr || ''}`.trim().split(/\r?\n/).pop() || '出力なし';
-if (!fs.existsSync(path.join(e2e, 'work', 'results', 'setup', 'report.json'))) abort(`ログインの setup の結果 work/results/setup/report.json がない(${last})`, 'e2e のコマンドがサンドボックスの外で実行されるかを確かめてから、もう一度依頼する。');
+if (!fs.existsSync(path.join(e2e, 'work', 'results', 'setup', 'report.json'))) abort(`ログインの setup の結果 work/results/setup/report.json がない(${last})`, 'e2e のコマンドを自分のターミナルで実行できるかを確かめてから、もう一度依頼する。');
 const code = r.status ?? 1;
 console.log(JSON.stringify({ 'setup の終了コード': code, '実行の方法の確認の結果': code === 0 ? null : '実行していない' }));
 process.exit(code === 0 ? 0 : 3);

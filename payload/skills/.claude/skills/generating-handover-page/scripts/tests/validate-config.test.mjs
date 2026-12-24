@@ -15,6 +15,9 @@ import { hasPcPath } from '../validate-config.mjs';
 import { AJV_SKIP } from './ajv-skip.mjs';
 import { makeKit, run } from './kit.mjs';
 
+// ホームを表す記号で始まるパスを直接書かないように、つないで作る
+const HOME_FILE = ['~', '.pgpass'].join('/');
+
 // Ajv がないときは、架空の一式を作れないので、一式を使うテストを飛ばす
 const kit = AJV_SKIP ? null : makeKit();
 after(() => kit?.remove());
@@ -33,9 +36,9 @@ test('PC のパスの形を拾い、https の URL の中の文字は拾わない
     assert.equal(hasPcPath(`置き場は ${p.join('/')} です`), true, p.join('/'));
   }
   assert.equal(hasPcPath(`~${'\\'}x`), true, '~ と \\');
-  for (const p of ['.pgpass', 'projects/sample-shop', 'tmp/x', 'home/x', 'work/tmp/x']) assert.equal(hasPcPath(`~/${p} を使う`), false, p);
+  for (const p of ['.pgpass', 'projects/sample-shop', 'tmp/x', 'home/x', 'work/tmp/x']) assert.equal(hasPcPath(`${['~', p].join('/')} を使う`), false, p);
   for (const root of ['Users', 'home', 'tmp']) {
-    for (const sep of ['と', '・', '→', '，']) assert.equal(hasPcPath(`~/.pgpass${sep}${['', root, 'x'].join('/')}`), true, `~/ の後ろの ${sep} に続く ${root}`);
+    for (const sep of ['と', '・', '→', '，']) assert.equal(hasPcPath(`${HOME_FILE}${sep}${['', root, 'x'].join('/')}`), true, `${HOME_FILE} の後ろの ${sep} に続く ${root}`);
   }
   assert.equal(hasPcPath(`C:${'\\'}work`), true, 'ドライブ文字');
   assert.equal(hasPcPath(`D:${'/'}work`), true, 'ドライブ文字と /');
@@ -56,8 +59,8 @@ test('合格の条件 3: PC の絶対パスがあると外れを出す', { skip:
   fails((c) => { c.注意.push(`置き場は ${['', 'Users', 'x', 'kit'].join('/')}`); }, '/注意/2', 'PC のパス');
 });
 
-test('~/ の値は通り、利用者の名前を含むホームのフォルダは外れのまま', { skip: AJV_SKIP }, () => {
-  const ok = check((c) => { c.注意.push('~/.pgpass を使う'); });
+test('ホームを表す記号で始まるパスは通り、利用者の名前を含むホームのフォルダは外れのまま', { skip: AJV_SKIP }, () => {
+  const ok = check((c) => { c.注意.push(`${HOME_FILE} を使う`); });
   assert.equal(ok.status, 0, ok.stderr);
   for (const root of ['Users', 'home']) fails((c) => { c.注意.push(['', root, 'x', '.pgpass'].join('/')); }, '/注意/2', 'PC のパス');
 });

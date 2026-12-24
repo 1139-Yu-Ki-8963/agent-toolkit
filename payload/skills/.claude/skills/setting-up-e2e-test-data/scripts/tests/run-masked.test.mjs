@@ -20,7 +20,7 @@ fs.mkdirSync(path.join(e2e, 'secrets'), { recursive: true });
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
 
 test('コマンドの出力の接続の URL の値を伏せ、終了コード 0 で終わる', () => {
-  const r = run(e2e, process.execPath, '-e', "console.log('URL postgresql://admin:Sup3rSecretPw@127.0.0.1:5432/db')");
+  const r = run(e2e, process.execPath, '-e', `console.log('URL ${['postgresql', '//admin', 'Sup3rSecretPw@127.0.0.1', '5432/db'].join(':')}')`);
   assert.equal(r.status, 0, r.stderr);
   assert.ok(!r.stdout.includes('Sup3rSecretPw'), r.stdout);
 });

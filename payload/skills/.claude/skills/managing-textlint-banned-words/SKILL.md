@@ -71,6 +71,19 @@ description: このスキルは、Claude Code に textlint の仕組み(本体�
 | 5 | 書き込みと一覧 | 5-1 から 5-4 |
 | 6 | 最終出力の確認とユーザーへの完了の報告 | 6-1 から 6-2 |
 
+## できないこと
+
+- 扱わない依頼: md をその場で検査して指摘を作る依頼
+- 扱えない入力: あるのに読めないか、JSON として解析できない、今の辞書と設定と settings.json
+
+## 使い方の例
+
+依頼の文の例:
+
+```text
+textlint の禁止語に「爆速」を追加して。設定のフォルダは config/textlint。使い方は、速いことを強めて言う使い方。当てる例文は「爆速で動く。」、当てない例文は「爆発の速さを測る。」、言い換えは「とても速い」。
+```
+
 ## 前提ツール
 
 | ツール | 区分 | 版 | 有無を見るファイル | ツールの有無を確かめるコマンド | そのツールのコマンドを実行する step |
@@ -89,8 +102,9 @@ description: このスキルは、Claude Code に textlint の仕組み(本体�
 |---|---|---|
 | `scripts/textlint-hook.js` | settings.json に登録する hooks の項目が呼ぶ。書いたファイルのパスが `.md` なら全文を、`.html` と `.htm` なら見える文(`script` と `style` の外の文、属性 `alt`、`title`、`aria-label`、`placeholder` の値、`script` の中の日本語の文字列)だけを、textlint で検査し、指摘があれば終了コード 2 で指摘を標準エラーに出す | 3-3(hooks の項目のコマンドが呼ぶ) |
 | `scripts/html-text.js` | `textlint-hook.js` が読み込む部品。HTML から、見える文を、HTML と同じ行の数で取り出す | 3-3(`textlint-hook.js` が読み込む) |
+| `scripts/check-final-outputs.mjs` | SKILL.md の最終出力の表の、出力の種類が「ファイル」と「フォルダ」の行を、作業フォルダの中身と比べる | 6-1 |
 
-スクリプトのテストは、`node --test scripts/tests/textlint-hook.test.mjs` で実行する。
+スクリプトのテストは、`node --test scripts/tests/textlint-hook.test.mjs scripts/tests/html-text.test.mjs scripts/tests/check-final-outputs.test.mjs` で実行する。
 
 ## 使用するリファレンス
 

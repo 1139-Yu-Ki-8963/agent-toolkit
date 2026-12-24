@@ -77,10 +77,10 @@ test('画面の見た目の現状調査結果の形の外れは、画面の見�
 
 test('番号が指す先がない決定の記録は外れになる(値の内容の番号、まとまりの内容の番号、部品の内容の番号)', { skip: AJV_SKIP }, () => {
   const p = project();
-  edit(recFile(p), (j) => { j.値[0].値の内容の番号 = 'v-0000000000000000'; j.部品[0].まとまりの内容の番号 = 'g-0000000000000000'; });
+  edit(recFile(p), (j) => { j.値[0].値の内容の番号 = 'v-0123456789abcdef'; j.部品[0].まとまりの内容の番号 = 'g-0123456789abcdef'; });
   const text = problems(p).join('\n');
-  assert.match(text, /\/値\/0\/値の内容の番号: 値 v-0000000000000000 が/);
-  assert.match(text, /\/部品\/0\/まとまりの内容の番号: 値 g-0000000000000000 が/);
+  assert.match(text, /\/値\/0\/値の内容の番号: 値 v-0123456789abcdef が/);
+  assert.match(text, /\/部品\/0\/まとまりの内容の番号: 値 g-0123456789abcdef が/);
   const q = project();
   edit(invFile(q), (j) => { j.部品 = j.部品.filter((c) => c.id !== 'C005'); });
   assert.match(problems(q).join('\n'), /\/部品\/1\/作り\/0\/部品の内容の番号: 値 p-[0-9a-f]{16} が 画面の見た目の現状調査結果.json の \/部品\/\*\/内容の番号 にない/);

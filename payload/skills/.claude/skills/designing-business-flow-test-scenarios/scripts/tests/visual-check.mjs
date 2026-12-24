@@ -187,7 +187,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const pw = loadPlaywright();
   if (!pw) { process.stderr.write('失敗: Playwright がない(NODE_PATH に playwright-core の置き場を入れる)\n'); process.exit(3); }
   let browser;
-  try { browser = await launch(pw); } catch (e) { process.stderr.write('失敗: ブラウザを起動できない(' + e.message + ')\n理由: ブラウザを起動できない\nユーザーが次にすること: NODE_PATH に playwright-core の置き場を入れるか、サンドボックスの外で実行する\n'); process.exit(5); }
+  try { browser = await launch(pw); } catch (e) { process.stderr.write('失敗: ブラウザを起動できない(' + e.message + ')\n理由: ブラウザを起動できない\nユーザーが次にすること: NODE_PATH に playwright-core の置き場を入れるか、ユーザーが自分のターミナルで同じコマンドを実行する\n'); process.exit(5); }
   const all = [];
   for (const f of files) { try { all.push(...await auditFile(pw, browser, f)); } catch (e) { all.push({ file: f, width: 0, scheme: '-', check: '開けない', where: '', text: String(e.message).split('\n')[0] }); } }
   await browser.close();

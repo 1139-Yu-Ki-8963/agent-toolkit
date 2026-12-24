@@ -109,7 +109,7 @@ function main(argv) {
     // 出力の末尾から、パスワードに触れる行を除いて理由に持つ。
     const tail = `${spawned.stdout || ''}\n${spawned.stderr || ''}`.split('\n').map((l) => l.trim()).filter((l) => l && !/password|パスワード|secret/i.test(l)).slice(-3).join(' / ').slice(0, 300);
     const reason = spawned.error ? `e2e を実行できなかった(${spawned.error.message})` : `e2e の実行が写真を 1 枚も書かずに終わった(終了コード ${spawned.status}。${tail})`;
-    die(2, reason, 'Claude Code のサンドボックスの中で、ブラウザの起動かサーバーの待ち受けが止められたときは、サンドボックスの外で実行する。それ以外は、e2e/ の準備(setting-up-e2e-test-harness の準備の確かめ)が通るかを確かめてから、もう一度実行する');
+    die(2, reason, 'Claude Code のサンドボックスの中で、ブラウザの起動かサーバーの待ち受けが止められたときは、ユーザーが自分のターミナルで同じコマンドを実行する。それ以外は、e2e/ の準備(setting-up-e2e-test-harness の準備の確かめ)が通るかを確かめてから、もう一度実行する');
   }
   const out = path.join(tmp, 'shots.json');
   writeJson(out, result);

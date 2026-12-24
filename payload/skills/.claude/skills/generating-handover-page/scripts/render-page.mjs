@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 一式の設定の値をひな形に入れて、説明の HTML を作る
 // 引数: "<一式の設定のファイルのパス>" "<一式のフォルダのパス>" "<書く HTML のパス>"
-// 読むもの: 一式の設定のファイル、assets/page-template.html、references/一式の設定.schema.json、.tools/node_modules の Ajv、設定が指すファイルとフォルダの有無
+// 読むもの: 一式の設定のファイル、assets/ の page-template.html と skill-output.css と skill-output-theme.js、references/一式の設定.schema.json、.tools/node_modules の Ajv、設定が指すファイルとフォルダの有無
 // 書くもの: <書く HTML のパス>
 // 終了コード: 0 は書いた。1 は設定に外れがあるか、書けない。2 は引数の誤り
 import fs from 'node:fs';
@@ -46,7 +46,7 @@ function skills(c) {
 function picture(rel) {
   const ext = /\.([A-Za-z0-9]{1,4})$/.exec(rel)?.[1];
   if (!ext) return '';
-  return `<svg viewBox="0 0 34 42" aria-hidden="true"><path d="M3 2h19l9 9v29H3z M22 2v9h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><rect x="0" y="24" width="28" height="11" rx="2" fill="currentColor"/><text x="14" y="32.5" text-anchor="middle" font-size="8" font-weight="700" fill="#fff">${esc(ext.toUpperCase())}</text></svg>`;
+  return `<svg viewBox="0 0 34 42" aria-hidden="true"><path d="M3 2h19l9 9v29H3z M22 2v9h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><rect x="0" y="24" width="28" height="11" rx="2" fill="currentColor"/><text x="14" y="32.5" text-anchor="middle" font-size="8">${esc(ext.toUpperCase())}</text></svg>`;
 }
 
 function samples(c) {
@@ -135,9 +135,12 @@ export function render(c) {
     TITLE: `これだけお読みください - ${esc(c.プロジェクトの名前)}`,
     SIDE: side,
     MAIN: main,
+    // 外のファイルを読まない 1 枚にするため、共通の CSS と切り替えのボタンの JS を中に入れる
+    CSS: read('skill-output.css'),
+    THEME_JS: read('skill-output-theme.js'),
   };
   // 1 回の置き換えで入れるので、設定の値の中の {{ }} は置き換わらない
-  return read('page-template.html').replace(/\{\{(TITLE|SIDE|MAIN)\}\}/g, (m, key) => parts[key]) + '\n';
+  return read('page-template.html').replace(/\{\{(TITLE|SIDE|MAIN|CSS|THEME_JS)\}\}/g, (m, key) => parts[key]) + '\n';
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -161,7 +164,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   try {
     const { config, problems } = checked;
-    if (problems.length) stop(1, `一式の設定に外れが ${problems.length} 件ある(${problems.join(' / ')})`, '外れの欄の正しい値を持つ一式の設定のファイルを用意してから、もう一度頼む。');
+    if (problems.length) stop(1, `一式の設定に外れが ${problems.length} 件ある(${problems.join(' / ')})`, '外れの欄の正しい値を、一式の設定のファイルを作った AI に伝えて作り直させてから、もう一度頼む。');
     fs.writeFileSync(outPath, render(config));
     console.log(`書いた: ${outPath}`);
   } catch (e) {

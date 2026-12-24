@@ -1,4 +1,9 @@
-// このスキルが settings.json の hooks.PostToolUse に登録する項目が呼ぶスクリプト。使い方: node textlint-hook.js <.textlintrc.json のパス> <textlint.js のパス>
+#!/usr/bin/env node
+// 目的: このスキルが settings.json の hooks.PostToolUse に登録する項目が呼び、書いた md と HTML を textlint で検査する
+// 引数: <.textlintrc.json のパス> <textlint.js のパス>
+// 読むもの: 標準入力の JSON の tool_input.file_path のファイル
+// 書くもの: 標準エラーに、textlint の指摘。HTML のときは、見える文を一時フォルダに書き、検査のあとに消す
+// 終了コード: 0 は、指摘がない、検査の対象の外、標準入力が JSON でない、対象のファイルがないのどれか。2 は、指摘がある、textlint がない、textlint が検査に失敗したのどれか
 "use strict";
 const fs = require("fs");
 const os = require("os");

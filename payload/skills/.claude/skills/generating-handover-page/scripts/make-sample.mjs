@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // 目的: 架空の一式(サンプル商店の返品の業務)を見本のフォルダに書き、説明の HTML を作って見本として置く
 // 引数: "<見本のフォルダ>"
-// 読むもの: assets/ のひな形と見た目の部品、references/一式の設定.schema.json、.tools/node_modules の Ajv、<見本のフォルダ> に書いた一式の設定と一式のファイルの有無
-// 書くもの: <見本のフォルダ>/ の下の、一式の設定.json、見本/、入力/、e2e/、.claude/、これだけお読みください.html
+// 読むもの: assets/ の page-template.html と skill-output.css と skill-output-theme.js、references/一式の設定.schema.json、.tools/node_modules の Ajv、<見本のフォルダ> に書いた一式の設定と一式のファイルの有無
+// 書くもの: <見本のフォルダ>/ の下の、一式の設定.json、見本/、入力/、e2e/、これだけお読みください.html
 // 終了コード: 0 は書いた。1 は書けないか、Ajv がないか、見本の設定に外れがある。2 は引数の誤り
 import fs from 'node:fs';
 import path from 'node:path';
@@ -53,10 +53,10 @@ export const CONFIG = {
     { 名前: 'OS', 条件: 'Linux。Windows では WSL' },
     { 名前: 'Claude Code', 条件: 'モデルは Opus' },
     { 名前: 'Node.js、npm', 条件: '22.22.3 以上の 22 系か、24.8.0 以上' },
-    { 名前: 'git', 条件: 'アプリのリポジトリが、git のリポジトリであること。違うときは、そのフォルダで `git init`' },
+    { 名前: 'git', 条件: 'アプリのリポジトリが、git のリポジトリであること' },
     { 名前: 'アプリ', 条件: '`http://localhost:3000/` で起動済み。`users.env` の利用者で、ログインできること' },
     { 名前: 'テスト用の DB', 条件: 'PostgreSQL。`localhost:5432` の `sample_shop`、利用者は `shop`。店長の承認待ちの「返品」の案件が、1 件あること(申請した人の名前は `店員 A`)' },
-    { 名前: 'psql', 条件: '`~/.pgpass` で、パスワードを尋ねられずに、上の DB へつながること' },
+    { 名前: 'psql', 条件: 'ホームのフォルダの `.pgpass` で、パスワードを尋ねられずに、上の DB へつながること' },
   ],
   フォルダの図: [
     { 名前: 'プロジェクトのフォルダ', 説明: 'Claude Code を開く場所', 行: [

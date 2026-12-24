@@ -207,7 +207,7 @@ if (!pw) {
   let browser;
   try { browser = await within('ブラウザの起動', pw.chromium.launch({ timeout: PW_MS })); } catch (e) {
     if (e instanceof Timeout || e.name === 'TimeoutError') fail('ブラウザの起動が時間切れ(1 回の上限は ' + STEP_MS / 1000 + ' 秒)', 'ほかの重い処理を止めてから、もう一度実行する', 6);
-    fail('ブラウザを起動できない(' + String(e.message).split('\n')[0] + ')', 'サンドボックスの中で実行しているときは、サンドボックスの外で、もう一度実行する', 5);
+    fail('ブラウザを起動できない(' + String(e.message).split('\n')[0] + ')', 'サンドボックスがブラウザの起動を止めたときは、ユーザーが自分のターミナルで同じコマンドを実行する', 5);
   }
   if (shots) fs.mkdirSync(shots, { recursive: true });
   const url = require('url').pathToFileURL(path.resolve(htmlPath)).href;

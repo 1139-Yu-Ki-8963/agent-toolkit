@@ -50,7 +50,7 @@ const args = ['run', 'e2e', '--', 'run', '--tag', tag, '--output', 'work/results
 // 落ちた試しがあると e2e の終了コードは 0 でないので、終了コードでは止めず、結果のファイルの有無で見る
 const run = npm(args, e2e);
 const report = path.join('work', 'results', 'try', 'report.json');
-if (!fs.existsSync(path.join(e2e, report))) stop(1, `試しのテストの結果 work/results/try/report.json がない(${lastLine(run)})`, 'e2e のコマンドがサンドボックスの外で実行されるかを確かめてから、もう一度依頼する');
+if (!fs.existsSync(path.join(e2e, report))) stop(1, `試しのテストの結果 work/results/try/report.json がない(${lastLine(run)})`, 'e2e のコマンドを自分のターミナルで実行できるかを確かめてから、もう一度依頼する');
 const masked = spawnSync(process.execPath, [path.join(here, 'read-masked.mjs'), '--secrets', e2e, report], { cwd: e2e, encoding: 'utf8' });
 if (masked.status !== 0) stop(1, `試しのテストの結果 work/results/try/report.json を伏せて読めない(${lastLine(masked)})`, 'work/results/try/report.json があり、読めるかを確かめてから、もう一度依頼する');
 process.stdout.write(masked.stdout);

@@ -70,7 +70,7 @@ test('画面に出た見た目の初めの選択は回数がいちばん多い�
   assert.deepEqual(some(c.looks.map((l) => ({ 使いみち: l.use, 見た目の番号: l.initial }))).filter((p) => /画面に出た見た目/.test(p)), []);
   assert.deepEqual(some(c.looks.map((l) => ({ 使いみち: l.use, 見た目の番号: null }))).filter((p) => /画面に出た見た目/.test(p)), [], '使わないは null で選べる');
   assert.match(some([]).join('\n'), /画面に出た見た目 ボタン の選びが、0 件ある/);
-  assert.match(some([{ 使いみち: 'ボタン', 見た目の番号: 'm-0000000000000000' }, { 使いみち: '画面の題名', 見た目の番号: null }]).join('\n'), /画面に出た見た目 ボタン の選び m-0000000000000000 が、見た目の番号の候補にない/);
+  assert.match(some([{ 使いみち: 'ボタン', 見た目の番号: 'm-0123456789abcdef' }, { 使いみち: '画面の題名', 見た目の番号: null }]).join('\n'), /画面に出た見た目 ボタン の選び m-0123456789abcdef が、見た目の番号の候補にない/);
   assert.match(some([{ 使いみち: '入力欄', 見た目の番号: null }, ...c.looks.map((l) => ({ 使いみち: l.use, 見た目の番号: l.initial }))]).join('\n'), /画面に出た見た目 入力欄 が、候補にない使いみち/);
 });
 

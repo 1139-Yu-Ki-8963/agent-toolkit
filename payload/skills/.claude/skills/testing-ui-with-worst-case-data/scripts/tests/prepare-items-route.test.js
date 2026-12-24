@@ -68,7 +68,7 @@ try {
       [{ FAKE_CAPTURE: 'ログインの状態で画面を開けない(/login に移った)' }, /^理由: ログインの状態で画面を開けない\(/m, /global setup/],
       [{ FAKE_CAPTURE: '/api/members に当たる応答が 15 秒で来ない' }, /^理由: 失敗: \/api\/members に当たる応答が 15 秒で来ない$/m, /開発サーバーと API のサーバー/],
       [{ FAKE_CAPTURE: '/api/members の応答に、オブジェクトの配列がない(行が 1 件もないときも含む)' }, /^理由: 失敗: \/api\/members の応答に、オブジェクトの配列がない/m, /開発 DB に、この画面が描く行を/],
-      [{ FAKE_CAPTURE: 'listen EPERM' }, /^理由: API の応答を取れない\(失敗: listen EPERM\)$/m, /サンドボックスの外/],
+      [{ FAKE_CAPTURE: 'listen EPERM' }, /^理由: API の応答を取れない\(失敗: listen EPERM\)$/m, /自分のターミナルで同じコマンドを実行する/],
     ];
     for (const [env, reason, next] of cases) {
       const r = run(env);

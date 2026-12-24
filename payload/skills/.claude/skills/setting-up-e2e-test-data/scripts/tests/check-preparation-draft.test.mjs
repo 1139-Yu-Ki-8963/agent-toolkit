@@ -113,7 +113,7 @@ test('できる仕事が「リポジトリに書かれていない」の役割�
   const repo = path.dirname(s.e2e);
   fs.mkdirSync(path.join(repo, 'src'), { recursive: true });
   fs.writeFileSync(path.join(repo, 'src', 'menu.ts'), 'const a = 1;\nif (user.kind === "店長") {}\n');
-  fs.writeFileSync(path.join(repo, 'src', 'seed.ts'), 'const u = { role: "副店長", password: "Zq9-secret-value" };\n');
+  fs.writeFileSync(path.join(repo, 'src', 'seed.ts'), 'const u = { role: "副店長", password: "Zq9-example-value" };\n');
   fs.writeFileSync(path.join(repo, '.env.local'), 'ROLE=副店長\n');
   withUsers(s, ['店長', '副店長'], [roleRow('店長', 'リポジトリに書かれていない'), roleRow('副店長', 'リポジトリに書かれていない')]);
   const r = run(s.draft, s.e2e, s.warned);

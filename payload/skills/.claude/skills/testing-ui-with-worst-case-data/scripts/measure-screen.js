@@ -13,7 +13,7 @@ const HERE = __dirname;
 const FULL = 'すべての流れ';
 const USAGE = '使い方: node measure-screen.js --tmp <一時フォルダ> --from <start か headings か adapted>\n';
 const NEXT_CHECK = '標準エラーの理由を確かめてから、もう一度実行する。';
-const NEXT_WC = '失敗が「頭が WC の行が」のときは、テスト用の DB に残った、頭が `WC` の行を消し、「入れる前とあとで件数が違う」のときは、テスト用の DB に、頭が `WC` の行が残っていないかを確かめて消してから、もう一度実行する。ブラウザの起動か、準備の一式の設定による `secrets/` の `.env` のファイルの読み込みが止められたときは、サンドボックスの外で実行する。';
+const NEXT_WC = '失敗が「頭が WC の行が」のときは、テスト用の DB に残った、頭が `WC` の行を消し、「入れる前とあとで件数が違う」のときは、テスト用の DB に、頭が `WC` の行が残っていないかを確かめて消してから、もう一度実行する。ブラウザの起動か、準備の一式の設定による `secrets/` の `.env` のファイルの読み込みが止められたときは、ユーザーが自分のターミナルで同じコマンドを実行する。';
 
 class Stop extends Error { constructor(reason, next) { super(reason); this.reason = reason; this.next = next; } }
 const stop = (reason, next) => { throw new Stop(reason, next); };

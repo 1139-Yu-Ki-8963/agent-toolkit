@@ -1,6 +1,9 @@
 #!/usr/bin/env node
-// notify-macos.js のテスト。本物の osascript の代わりに、引数を記録する偽の osascript を PATH の先頭に置き、通知を出さずに確かめる。
-// 使い方: notify-macos.test.js(引数なし)。終了コード: 0 はすべて合格、1 は失敗あり。
+// 目的: notify-macos.js を、引数を記録する偽の osascript を PATH の先頭に置いて動かし、本物の通知を出さずに確かめる
+// 引数: なし
+// 読むもの: scripts/notify-macos.js
+// 書くもの: 一時フォルダの中の、偽の osascript、引数の記録、名前のファイル(終わりに消す)
+// 終了コード: 0 はすべて合格。1 は不合格がある
 'use strict';
 const fs = require('fs');
 const path = require('path');

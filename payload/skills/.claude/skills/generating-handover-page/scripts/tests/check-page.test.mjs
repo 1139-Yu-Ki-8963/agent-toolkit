@@ -153,6 +153,46 @@ test('ブラウザがないときは、合格にせず、次にすることを�
   assert.match(r.stderr, /^ユーザーが次にすること: /m);
 });
 
+test('ブラウザを起動できないときは 5、--user を付けると 1、ほかの不合格もあると 1', { skip: AJV_SKIP }, () => {
+  const broken = path.join(kit.tmp, 'broken');
+  fs.writeFileSync(broken, '#!/usr/bin/env node\nprocess.exit(1);\n', { mode: 0o755 });
+  const env = { HANDOVER_BROWSER_PATH: broken };
+  const r = run('check-page.mjs', [htmlPath, kit.dir], env);
+  assert.equal(r.status, 5, r.stdout + r.stderr);
+  assert.equal(r.stdout.match(/^- 幅 \d+px で横にはみ出さない: 確かめられなかった: ブラウザを起動できない/gm).length, 2);
+  assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .*--user/m);
+  const byUser = run('check-page.mjs', [htmlPath, kit.dir, '--user'], env);
+  assert.equal(byUser.status, 1);
+  assert.match(byUser.stdout, /結果: 2 件の不合格がある\n$/);
+  const bad = path.join(kit.tmp, 'bad.html');
+  fs.writeFileSync(bad, html.replace('</main>', '<p>作成中</p></main>'));
+  assert.equal(run('check-page.mjs', [bad, kit.dir], env).status, 1);
+});
+
+test('--user を付けると、最後に全体の結果の行を出す', { skip: browserSkip }, () => {
+  const r = run('check-page.mjs', [htmlPath, kit.dir, '--user']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /結果: すべて合格\n$/);
+});
+
+test('明るい表示と暗い表示を、ボタンで切り替えられる', { skip: browserSkip }, async () => {
+  const browser = await openBrowser(findBrowser());
+  try {
+    const loaded = browser.waitFor('Page.loadEventFired');
+    await browser.send('Page.navigate', { url: pathToFileURL(htmlPath).href });
+    await loaded;
+    const [before, after] = await browser.evaluate(`(() => {
+      const color = () => getComputedStyle(document.querySelector('main')).backgroundColor;
+      const first = color();
+      document.querySelector('.so-theme-toggle').click();
+      return [first, color()];
+    })()`);
+    assert.notEqual(before, after);
+  } finally {
+    await browser.close();
+  }
+});
+
 test('引数が足りないときは 2', () => {
   assert.equal(run('check-page.mjs', []).status, 2);
 });

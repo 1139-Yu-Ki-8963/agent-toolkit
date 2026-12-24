@@ -46,7 +46,7 @@ const installCommand = (report) => {
 };
 const run = (where) => {
   const d = doctor(where);
-  if (d.report === null && d.r.status !== 0) abort(`e2e の doctor を実行できない(${lastLine(d.r)})`, 'e2e のコマンドがサンドボックスの外で実行されるかと、e2e を入れる step で入れた e2e を確かめてから、もう一度依頼する。');
+  if (d.report === null && d.r.status !== 0) abort(`e2e の doctor を実行できない(${lastLine(d.r)})`, 'e2e のコマンドを自分のターミナルで実行できるかと、e2e を入れる step で入れた e2e を確かめてから、もう一度依頼する。');
   return d;
 };
 // PATH の上の e2e のコマンドの実体(シェルのスクリプト)が PLAYWRIGHT_BROWSERS_PATH に渡す置き場を探す。

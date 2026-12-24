@@ -26,7 +26,7 @@ function captureStop(err) {
   // 「<API のパス> に当たる応答が <秒数> 秒で来ない」の文を、秒数によらずに見分けるため。
   if (/に当たる応答が .* 秒で来ない/.test(line)) return new Stop(line, '開発サーバーと API のサーバーと開発 DB が動いているかと、依頼の文の URL が、その API を呼ぶ画面の URL かを確かめてから、もう一度実行する');
   if (line.includes('の応答に、オブジェクトの配列がない')) return new Stop(line, '開発 DB に、この画面が描く行を 1 件以上入れてから、もう一度実行する');
-  return new Stop('API の応答を取れない(' + line + ')', '理由の行が挙げたことを確かめてから、もう一度実行する。Claude Code のサンドボックスの中で「listen EPERM」か Chromium の起動の失敗が出るときは、サンドボックスの外で実行してから、もう一度実行する');
+  return new Stop('API の応答を取れない(' + line + ')', '理由の行が挙げたことを確かめてから、もう一度実行する。Claude Code のサンドボックスの中で「listen EPERM」か Chromium の起動の失敗が出るときは、ユーザーが自分のターミナルで同じコマンドを実行する');
 }
 
 function api(tmp) {

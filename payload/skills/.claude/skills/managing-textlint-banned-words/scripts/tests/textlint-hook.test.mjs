@@ -1,3 +1,9 @@
+#!/usr/bin/env node
+// 目的: scripts/textlint-hook.js が、md と HTML の禁止語を指摘し、対象の外のファイルを通すかを、偽の textlint で確かめる
+// 引数: なし
+// 読むもの: scripts/textlint-hook.js
+// 書くもの: 一時フォルダの中の、偽の textlint と見本のファイル
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";

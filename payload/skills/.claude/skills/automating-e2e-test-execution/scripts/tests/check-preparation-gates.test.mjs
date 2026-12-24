@@ -33,7 +33,7 @@ const w = (dir, p, s) => {
   const [jp, js] = jsonFixture(p, s, p.match(/^cases\/([^/]+)\//)?.[1]);
   if (jp !== p) fs.writeFileSync(path.join(dir, jp), js);
 };
-const SECRET = 'secret-value-123';
+const SECRET = 'example-value-123';
 
 // 偽の npm: 引数を 1 行の JSON で記録し、引数に合わせて出力と report.json を書く。
 const bin = path.join(tmp, 'bin');

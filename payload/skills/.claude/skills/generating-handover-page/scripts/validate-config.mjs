@@ -18,7 +18,7 @@ export const REQUIRED_ITEMS = ['git', 'アプリ', 'テスト用の DB'];
 const URL_PART = /https?:\/\/[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]+/g;
 // ホーム、一時フォルダ、Windows のドライブ(区切りは \ と / の両方)
 const PC_PATH = /\/Users\/|\/home\/|(?<![A-Za-z])[A-Za-z]:[\\/]|~\\|\/tmp\/|\/private\/var\/|\/var\/folders\//;
-// ~/ で始まるパスは利用者の名前を含まないので、中の tmp や home を判定する前に取り除く。
+// チルダとスラッシュで始まるパスは利用者の名前を含まないので、中の tmp や home を判定する前に取り除く。
 // パスに使う文字(ひらがなを除く)だけを取り除き、後ろに続く別のパスは残す
 const TILDE_PATH = /~\/(?:(?!\p{Script=Hiragana})[\p{L}\p{M}\p{N}._\-/])*/gu;
 // {{値の名前}} の形の差し込みを拾い、中の名前を取り出す
@@ -185,7 +185,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (problems.length) {
     console.error(problems.join('\n'));
     console.error(`理由: 一式の設定に外れが ${problems.length} 件ある(${problems.join(' / ')})`);
-    console.error('ユーザーが次にすること: 外れの欄の正しい値を持つ一式の設定のファイルを用意してから、もう一度頼む。');
+    console.error('ユーザーが次にすること: 外れの欄の正しい値を、一式の設定のファイルを作った AI に伝えて作り直させてから、もう一度頼む。');
     process.exit(1);
   }
   console.log('一式の設定の形と値: 合格');

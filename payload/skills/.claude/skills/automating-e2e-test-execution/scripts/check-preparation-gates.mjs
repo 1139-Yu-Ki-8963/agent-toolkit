@@ -638,7 +638,7 @@ const SECRET_FILES = [e2ePath('.', 'secrets/users.env'), e2ePath('.', 'secrets/g
 // 変数の名前から利用者の <名前> と欄を取り出し、形の違う変数を見つけるため
 const USER_VAR = /^E2E_USER_([A-Z0-9_]+)_(ID|ROLE|PASSWORD)$/;
 // 2 つのファイルを node:util の parseEnv で読む。ないファイルは、利用者のいないファイルとする。読めないとき(EPERM ほか)は、ファイルと理由の符号を持つ誤りを投げる
-// (呼ぶ側が終了コード 2 にし、サンドボックスの外で実行し直すため)。値は返すだけで、出さない。
+// (呼ぶ側が終了コード 2 にし、ユーザーに実行を頼むため)。値は返すだけで、出さない。
 // 戻り値: { files: [{ file, exists, pairs }](pairs は [変数の名前, 値] の配列)、users: [{ key, name, role, id, password, file }] }。
 // users は users.env が先、ファイルの中は <名前> の順。name は <名前> を英小文字にし、_ を - にした利用者の名前(ログインの状態の名前)。
 function readSecrets() {
@@ -737,7 +737,7 @@ function npm(args) {
     ? spawnSync(process.execPath, [NPM_CLI, ...args], { encoding: 'utf8' })
     : spawnSync('npm', args, { encoding: 'utf8' });
   const out = `${r.stdout ?? ''}\n${r.stderr ?? ''}\n${r.error?.code ?? ''}`;
-  // サンドボックスが止めたときの字(EPERM、Operation not permitted、ECONNREFUSED)を探し、外で実行し直せるようにする。
+  // サンドボックスが止めたときの字(EPERM、Operation not permitted、ECONNREFUSED)を探し、ユーザーに実行を頼めるようにする。
   const blocked = out.match(/EPERM|Operation not permitted|ECONNREFUSED/);
   if (r.status !== 0 && blocked) fail(`サンドボックスが止めた印: ${blocked[0]}`);
   return { status: r.status, out };

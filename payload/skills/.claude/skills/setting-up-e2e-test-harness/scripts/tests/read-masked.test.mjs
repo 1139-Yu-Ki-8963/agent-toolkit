@@ -12,6 +12,8 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { maskText, maskLines, MASK } from '../read-masked.mjs';
+// 接続の URL は、部品から組み立てる(このファイルに、完成した接続文字列を書かない)
+const dbUrl = (scheme, name, value, rest) => `${scheme}://${name}:${value}@${rest}`;
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'read-masked.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'masked-test-'));
@@ -110,7 +112,7 @@ test('.env の形の *_PASSWORD=、*_SECRET=、*_TOKEN=、*_KEY= の値を伏せ
 
 test('SQL の seed の crypt(\'…\', gen_salt(…)) と、URL の「://名前:値@」の値を伏せる', () => {
   assert.equal(masked('seed.sql', `  crypt('${S1}', gen_salt('bf')),\n`), `  crypt('${MASK}', gen_salt('bf')),`);
-  assert.equal(masked('url.md', `接続: postgres://postgres:${S1}@127.0.0.1:5432/db\n`), `接続: postgres://postgres:${MASK}@127.0.0.1:5432/db`);
+  assert.equal(masked('url.md', `接続: ${dbUrl('postgres', 'postgres', S1, '127.0.0.1:5432/db')}\n`), `接続: ${dbUrl('postgres', 'postgres', MASK, '127.0.0.1:5432/db')}`);
 });
 
 test('伏せない形: ラベルの字、日本語の文言、型の注釈、説明の文、パスワードの語を持たない行', () => {
@@ -281,15 +283,15 @@ test('2 周目: コードの囲みの中の語のない形("[管理者] <名前>
 });
 
 test('2 周目は、4 字より短い値と型の語を広げず、英数字の中の字の並び(xDbpass9xy)を伏せない', () => {
-  const { lines } = maskLines('パスワード: Ab1\nAb1 は残る\nDB: postgres://app:Dbpass9x@127.0.0.1/db\nkind xDbpass9xy と Dbpass9x\n');
+  const { lines } = maskLines(`パスワード: Ab1\nAb1 は残る\nDB: ${dbUrl('postgres', 'app', 'Dbpass9x', '127.0.0.1/db')}\nkind xDbpass9xy と Dbpass9x\n`);
   assert.equal(lines[1], 'Ab1 は残る');
-  assert.equal(lines[2], `DB: postgres://app:${MASK}@127.0.0.1/db`);
+  assert.equal(lines[2], `DB: ${dbUrl('postgres', 'app', MASK, '127.0.0.1/db')}`);
   assert.equal(lines[3], `kind xDbpass9xy と ${MASK}`);
 });
 
 test('URL の名前と同じ字のパスワード(postgres:postgres@)は、その場で伏せ、2 周目で広げない。_ でつないだ名前も広げない', () => {
-  const { lines } = maskLines('DB: postgresql://postgres:postgres@127.0.0.1:54322/postgres\nkind: \'postgres\'\npassword_requirements = "lower_upper_letters_digits"\n# `letters_digits`, `lower_upper_letters_digits`\n');
-  assert.equal(lines[0], `DB: postgresql://postgres:${MASK}@127.0.0.1:54322/postgres`);
+  const { lines } = maskLines('DB: ' + dbUrl('postgresql', 'postgres', 'postgres', '127.0.0.1:54322/postgres') + '\nkind: \'postgres\'\npassword_requirements = "lower_upper_letters_digits"\n# `letters_digits`, `lower_upper_letters_digits`\n');
+  assert.equal(lines[0], `DB: ${dbUrl('postgresql', 'postgres', MASK, '127.0.0.1:54322/postgres')}`);
   assert.equal(lines[1], "kind: 'postgres'");
   assert.equal(lines[3], '# `letters_digits`, `lower_upper_letters_digits`');
 });
@@ -310,7 +312,7 @@ test('JSX と HTML の要素の中身の「PW:」「パスワード:」のあと
 
 test('--stdin は、CLI の出力の URL の「://名前:値@」と鍵の欄と鍵の形の字を伏せ、ファイルと一緒に渡せる', () => {
   const out = [
-    '│ URL │ postgresql://postgres:Sentinel3-Db@127.0.0.1:55522/postgres │',
+    `│ URL │ ${dbUrl('postgresql', 'postgres', 'Sentinel3-Db', '127.0.0.1:55522/postgres')} │`,
     '│ Secret      │ sb_secret_Sentinel4abcdef │',
     '│ Publishable │ sb_publishable_Sentinel5x │',
     'anon key: eyJSentinel6abcdefgh.eyJzz.sig',

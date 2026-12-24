@@ -1,5 +1,9 @@
-// このスキルの scripts/textlint-hook.js が読み込む部品。HTML から、画面に見える文を取り出す。
-// 取り出した文は、HTML と同じ行の数を持つ(textlint の指摘の行の番号が、HTML の行の番号と合う)
+#!/usr/bin/env node
+// 目的: このスキルの scripts/textlint-hook.js が読み込む部品。HTML から、画面に見える文を、HTML と同じ行の数で取り出す(textlint の指摘の行の番号が、HTML の行の番号と合う)
+// 引数: なし(関数 htmlText が HTML の文字列を受け取り、見える文の文字列を返す)
+// 読むもの: なし
+// 書くもの: なし
+// 終了コード: なし(ほかのスクリプトが読み込む部品)
 "use strict";
 
 const JAPANESE = /[぀-ヿ㐀-鿿！-｠]/;

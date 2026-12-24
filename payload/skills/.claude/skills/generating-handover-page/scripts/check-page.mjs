@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // 目的: 作った説明の HTML の、ページと章、リンクの先、コピーのボタン、外部の読み込み、PC のパス、書かない語、幅 375px と 1280px の横のはみ出しを確かめる
-// 引数: "<確かめる HTML のパス>" "<一式のフォルダのパス>"
+// 引数: "<確かめる HTML のパス>" "<一式のフォルダのパス>" [--user](ユーザーが自分のターミナルで実行するときに付ける。最後に全体の結果の行を出し、ブラウザを起動できないときも 1 で終わる)
 // 読むもの: 確かめる HTML、一式のフォルダの中のリンクの先の有無、Chromium 系のブラウザ
 // 書くもの: 環境変数 TMPDIR の下の、ブラウザの一時のプロファイルのフォルダ(終わる前に消す)。確かめの結果の行を標準出力に出す
-// 終了コード: 0 は全項目が合格。1 は不合格の項目があるか、ブラウザがなくて確かめられないか、HTML か一式のフォルダを読めない。2 は引数の誤り
+// 終了コード: 0 は全項目が合格。1 は不合格の項目があるか、ブラウザがなくて確かめられないか、HTML か一式のフォルダを読めない。2 は引数の誤り。5 は、--user がないときに、ブラウザを起動できず、幅だけを確かめられなかった
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -66,6 +66,9 @@ export function staticChecks(html, kitDir) {
   return results;
 }
 
+// 起動できなかった理由の頭の語。サンドボックスがブラウザを止めたときも、この語で始まる
+export const NOT_STARTED = '確かめられなかった: ブラウザを起動できない';
+
 export async function overflowChecks(htmlPath) {
   const items = WIDTHS.map((width) => ({ 項目: `幅 ${width}px で横にはみ出さない`, 問題: [] }));
   const executable = findBrowser();
@@ -74,6 +77,10 @@ export async function overflowChecks(htmlPath) {
   let browser;
   try {
     browser = await openBrowser(executable);
+  } catch (e) {
+    return items.map((item) => ({ ...item, 問題: [`${NOT_STARTED}(${e.message})`] }));
+  }
+  try {
     for (const [i, width] of WIDTHS.entries()) {
       await browser.send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
       const loaded = browser.waitFor('Page.loadEventFired');
@@ -93,16 +100,17 @@ export async function overflowChecks(htmlPath) {
   } catch (e) {
     return unchecked(e.message);
   } finally {
-    await browser?.close();
+    await browser.close();
   }
   return items;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [htmlPath, kitDir, ...rest] = process.argv.slice(2);
-  if (!htmlPath || !kitDir || rest.length) {
-    console.error('理由: 引数が 2 つでない。');
-    console.error('ユーザーが次にすること: node "<SKILL.md があるフォルダ>/scripts/check-page.mjs" "<確かめる HTML のパス>" "<一式のフォルダのパス>" の形で実行する。');
+  const byUser = rest.length === 1 && rest[0] === '--user';
+  if (!htmlPath || !kitDir || (rest.length && !byUser)) {
+    console.error('理由: 引数の形が違う。');
+    console.error('ユーザーが次にすること: node "<SKILL.md があるフォルダ>/scripts/check-page.mjs" "<確かめる HTML のパス>" "<一式のフォルダのパス>" [--user] の形で実行する。');
     process.exit(2);
   }
   let results;
@@ -113,13 +121,20 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.error('ユーザーが次にすること: HTML と一式のフォルダを読めるかを確かめてから、もう一度頼む。');
     process.exit(1);
   }
-  for (const r of results) console.log(`- ${r.項目}: ${r.問題.length ? `不合格(${r.問題.join('、')})` : '合格'}`);
+  // 起動できなかった幅の行は、不合格でなく「確かめられなかった」と出す
+  const shown = (r) => (r.問題.length === 0 ? '合格' : r.問題.every((p) => p.startsWith(NOT_STARTED)) ? r.問題.join('、') : `不合格(${r.問題.join('、')})`);
+  for (const r of results) console.log(`- ${r.項目}: ${shown(r)}`);
   const failed = results.filter((r) => r.問題.length);
+  if (byUser) console.log(`結果: ${failed.length ? `${failed.length} 件の不合格がある` : 'すべて合格'}`);
   if (failed.length) {
     console.error(`理由: 作った HTML の確かめに ${failed.length} 件の不合格がある(${failed.map((r) => `${r.項目}: ${r.問題.join('、')}`).join(' / ')})`);
+    if (!byUser && failed.every((r) => r.問題.every((p) => p.startsWith(NOT_STARTED)))) {
+      console.error('ユーザーが次にすること: 同じコマンドに --user を付けて、自分のターミナルで実行する。');
+      process.exit(5);
+    }
     console.error(failed.some((r) => r.問題.some((p) => p.startsWith('確かめられなかった')))
       ? 'ユーザーが次にすること: Chromium 系のブラウザ(Google Chrome か Playwright の Chromium)を入れるか、環境変数 HANDOVER_BROWSER_PATH に実行ファイルのパスを入れてから、もう一度頼む。'
-      : 'ユーザーが次にすること: 不合格の項目が指す値を正しくした一式の設定のファイルを用意してから、もう一度頼む。');
+      : 'ユーザーが次にすること: 不合格の項目が指す値を、一式の設定のファイルを作った AI に伝えて作り直させてから、もう一度頼む。');
     process.exit(1);
   }
 }

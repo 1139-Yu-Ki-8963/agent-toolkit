@@ -711,7 +711,7 @@ function main(args) {
       const p = path.join(secretsDir, 'secrets', name);
       if (!fs.existsSync(p)) continue;
       let t;
-      try { t = fs.readFileSync(p, 'utf8'); } catch (e) { stop(`secrets のファイルを読めない: ${p}(${e.code ?? 'エラー'})`, '--secrets に渡した e2e のフォルダのパスと、secrets/ の読み取りの権限を直して実行し直す。EPERM のときは、サンドボックスの外で実行し直す'); }
+      try { t = fs.readFileSync(p, 'utf8'); } catch (e) { stop(`secrets のファイルを読めない: ${p}(${e.code ?? 'エラー'})`, '--secrets に渡した e2e のフォルダのパスと、secrets/ の読み取りの権限を直して実行し直す。EPERM のときは、ユーザーが自分のターミナルで同じコマンドを実行する'); }
       // 追加した利用者の ID は、利用者の名前(<名前> を英小文字にし _ を - にした字)と同じ字になるので、名前と同じ ID は伏せない。
       const sameAsName = (k, v) => /_ID$/.test(k) && v === k.slice(9, -3).toLowerCase().replaceAll('_', '-');
       // E2E_USER_<名前>_ID と _PASSWORD の、4 字以上の値だけを伏せる値に集めるため
@@ -749,7 +749,7 @@ function main(args) {
   let unreadable = false;
   const summary = [];
   for (const { name: file, buf, error, code, stdin: fromStdin } of inputs) {
-    if (error) { console.error(`読めない: ${file}(${error})。直し方: パスと読み取りの権限を直して実行し直す。EPERM か Operation not permitted のときは、サンドボックスの外で実行し直す`); unreadable = true; continue; }
+    if (error) { console.error(`読めない: ${file}(${error})。直し方: パスと読み取りの権限を直して実行し直す。EPERM か Operation not permitted のときは、ユーザーが自分のターミナルで同じコマンドを実行する`); unreadable = true; continue; }
     emit(`==> ${file} <==`);
     if (buf.includes(0)) { emit('読まない(バイナリのファイル)'); summary.push(`伏せた行: ${file}: なし`); continue; }
     const { lines, masked, values } = maskLines(buf.toString('utf8'), { code, known, seen, stdin: fromStdin, tables });

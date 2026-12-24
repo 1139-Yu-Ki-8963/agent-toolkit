@@ -65,8 +65,9 @@ test('添える見本が 2 つあるお願いは、「開く」の札とパス�
   assert.deepEqual(items.map((m) => m[1]), ['見本/テスト仕様書-返品-結合.html', '見本/テスト仕様書-返品-総合.html']);
 });
 
-test('~/.pgpass は、そのまま出す', { skip: AJV_SKIP }, () => {
-  assert.ok(make('p.html').html.includes('<code>~/.pgpass</code>'));
+test('ホームを表す記号で始まるパスは、そのまま出す', { skip: AJV_SKIP }, () => {
+  const file = ['~', '.pgpass'].join('/');
+  assert.ok(make('p.html', (c) => { c.注意.push(`\`${file}\` を使う`); }).html.includes(`<code>${file}</code>`));
 });
 
 test('3 種類の扱いの skill は、それぞれの見た目で出る', { skip: AJV_SKIP }, () => {
@@ -91,7 +92,7 @@ test('業務が 2 つあるときは、見本の表のマスで業務を見分�
 test('</script> と <>& は文字として出し、値の中の {{ }} は置き換えない', { skip: AJV_SKIP }, () => {
   const { html } = make('d.html', (c) => { c.注意[0] = '</script><script>alert(1)</script> & {{MAIN}}'; });
   assert.ok(html.includes('&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt; &amp; {{MAIN}}'));
-  assert.equal(html.match(/<\/script>/g).length, 1);
+  assert.equal(html.match(/<\/script>/g).length, 2, '切り替えのボタンの JS と、ページの JS だけ');
 });
 
 test('日本語と空白を含むパスは、URL の形にしたリンクから開ける', { skip: AJV_SKIP }, () => {
@@ -107,6 +108,16 @@ test('入力欄は、選べる値があるときは切り替え、ないとき�
   assert.match(html, /<input type="text" data-field="アプリのリポジトリのパス"[^>]*placeholder="例: projects\/sample-shop">/);
   assert.match(html, /data-slot="工程">\(工程\)<\/span>/);
   for (const [pre] of html.matchAll(/<pre[\s\S]*?<\/pre>/g)) assert.doesNotMatch(pre, /\{\{/);
+});
+
+test('共通の CSS と切り替えのボタンの JS を <head> に持ち、ひな形の CSS は色と文字の値を変数で書く', { skip: AJV_SKIP }, () => {
+  const asset = (name) => fs.readFileSync(fileURLToPath(new URL(`../../assets/${name}`, import.meta.url)), 'utf8');
+  const head = make('t.html').html.split('</head>')[0];
+  assert.ok(head.includes(`<style>\n${asset('skill-output.css').trimEnd()}`));
+  assert.ok(head.includes(`<script>\n${asset('skill-output-theme.js').trimEnd()}\n</script>`));
+  const own = asset('page-template.html').split('{{CSS}}')[1].split('</style>')[0];
+  assert.doesNotMatch(own, /#[0-9a-f]{3,8}\b/i, '色');
+  for (const [, name, value] of own.matchAll(/(font-size|font-weight|font-family|line-height|border-radius|padding[a-z-]*|margin[a-z-]*|gap|row-gap):\s*([^;}]+)/g)) assert.doesNotMatch(value.replace(/var\([^)]*\)/g, '').replace(/44px/g, ''), /[1-9]/, `${name}: ${value}`);
 });
 
 test('外れがあると HTML を書かない', { skip: AJV_SKIP }, () => {

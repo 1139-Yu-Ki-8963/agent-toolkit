@@ -21,4 +21,5 @@
   - 2026-12-07 に、macOS の通知を、osascript を直接実行する形から、引数の配列で osascript を呼ぶ node のスクリプト `scripts/notify-macos.js` に変えた。
   - 2026-12-07 に、`config.example.json` を `references/config.example.json` に移し、`quiet_hours` と `legacy_status_prefixes` を追加し、使っていなかった `owner` と `language` を除き、`data_dir` と `report_path` をホームのフォルダからの相対パスにした。
   - 2026-12-09 に、スキルの名前を、最初の語が役割を言う動詞になる `triaging-sessions` に変えた。設定と記録の置き場 `.claude/session-triage` と環境変数 `SESSION_TRIAGE_CONFIG` は、前からの設定と記録を使い続けられるように、元の名前のまま残した。
+  - 2026-12-24 に、`references/config.example.json` の中身を `references/設定と記録の形.md` の章「既定の値」に移し、`references/config.example.json` をなくした。
 - 設定と記録の置き場: 設定ファイルの `data_dir`。設定ファイルの場所は、環境変数 `SESSION_TRIAGE_CONFIG` で指定できる。

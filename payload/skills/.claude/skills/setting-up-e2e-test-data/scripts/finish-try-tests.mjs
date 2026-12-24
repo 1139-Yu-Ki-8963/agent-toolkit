@@ -36,9 +36,9 @@ if (!write) {
   const tag = names.length === 0 ? 'prep' : 'try';
   // 落ちた試しがあると e2e の終了コードは 0 でないので、終了コードでは止めず、結果のファイルの有無で見る
   const run = npm(['run', 'e2e', '--', 'run', '--tag', tag, '--output', 'work/results/try', 'lib/', `cases/${stage}/`], e2e);
-  if (!fs.existsSync(path.join(e2e, 'work', 'results', 'try', 'report.json'))) stop(1, `試しのテストの結果 work/results/try/report.json がない(${lastLine(run)})`, 'e2e のコマンドがサンドボックスの外で実行されるかを確かめてから、もう一度依頼する');
+  if (!fs.existsSync(path.join(e2e, 'work', 'results', 'try', 'report.json'))) stop(1, `試しのテストの結果 work/results/try/report.json がない(${lastLine(run)})`, 'e2e のコマンドを自分のターミナルで実行できるかを確かめてから、もう一度依頼する');
   const counts = path.join(e2e, 'work', 'logs', 'counts.json');
-  if (!fs.existsSync(counts)) stop(1, `件数を数えるサービスが work/logs/counts.json を書いていない(${lastLine(run)})`, 'e2e のコマンドがサンドボックスの外で実行されるかと、件数を数えるサービスが起動するかを確かめてから、もう一度依頼する');
+  if (!fs.existsSync(counts)) stop(1, `件数を数えるサービスが work/logs/counts.json を書いていない(${lastLine(run)})`, 'e2e のコマンドを自分のターミナルで実行できるかと、件数を数えるサービスが起動するかを確かめてから、もう一度依頼する');
   // 準備の検査の counts は、起動の時刻がこの実行の中かを見るので、中身を変えずにそのまま写す
   try { fs.mkdirSync(path.join(e2e, 'work', 'results', 'try'), { recursive: true }); fs.copyFileSync(counts, path.join(e2e, 'work', 'results', 'try', 'counts.json')); } catch (e) { stop(1, `work/results/try/counts.json を書けない(${e.message})`, `${e2e}/work/results/ に書けるかを確かめてから、もう一度依頼する`); }
 }

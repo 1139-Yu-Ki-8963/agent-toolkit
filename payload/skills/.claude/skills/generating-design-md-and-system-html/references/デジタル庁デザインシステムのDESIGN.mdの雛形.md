@@ -863,7 +863,7 @@ components:
 - 出典: S1 components/table/index.md 「行全体をリンクにすることはできません。」
 - 重さ: 直す
 - 確かめる場所: コード
-- 合格の例: `<tr><td><a href="/users/1">山田</a></td><td>東京都千代田区</td></tr>`
+- 合格の例: `<tr><td><a href="/members/1">山田</a></td><td>東京都千代田区</td></tr>`
 - 違反の例: `<tr onclick="location.href='/users/1'">`
 
 ### Components-18: 生年月日、履歴書の経歴年月、クレジットカードの有効期限を入れる日付ピッカーは、カレンダーボタンを持たない

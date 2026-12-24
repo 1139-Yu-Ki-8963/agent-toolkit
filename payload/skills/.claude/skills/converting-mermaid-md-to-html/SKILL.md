@@ -74,6 +74,19 @@ description: Mermaid の図を含む md ファイル 1 本を、md の中身を�
 | 3 | HTML の生成 | 3-1 から 3-8 |
 | 4 | 最終出力の確認とユーザーへの完了の報告 | 4-1 から 4-2 |
 
+## できないこと
+
+- 扱わない依頼: 複数の md をまとめたサイトを作る依頼、md の内容を修正、整形、分割する依頼、Mermaid の図そのものを作成、修正する依頼、PDF やスライドに変換する依頼、Web に公開する依頼
+- 扱えない入力: 読めない md ファイル、すでにあるパスを指す出力先のフォルダ、聞き取りの回答でも `/` か `~` を含まない md ファイルのパスと出力先のフォルダ、聞き取りの回答でも `.md` で終わらない md ファイルのパス
+
+## 使い方の例
+
+依頼の文の例:
+
+```text
+docs/flow.md を HTML に変換して。出力先は docs/flow-html。
+```
+
 ## 前提ツール
 
 | ツール | 区分 | 版 | 有無を見るファイル | ツールの有無を確かめるコマンド | そのツールのコマンドを実行する step |
@@ -81,11 +94,13 @@ description: Mermaid の図を含む md ファイル 1 本を、md の中身を�
 | node | 前提 | なし | なし | `node --version` | 1-2、1-5、3-2、3-4、3-5、3-7、3-8 |
 | npm | 前提 | なし | なし | `npm --version` | 1-5 |
 | git | 前提 | なし | なし | `git --version` | 3-5 |
-| hugo-extended | スキルごとのツール | 0.167.0 | `bin/hugo`(Windows は `bin/hugo.exe`) | `node -e "const f='<ツールのフォルダのパス>/node_modules/hugo-extended';const fs=require('fs');process.exit((fs.existsSync(f+'/bin/hugo')||fs.existsSync(f+'/bin/hugo.exe'))&&require(f+'/package.json').version==='0.167.0'?0:1)"` | 3-8 |
+| hugo-extended | スキルごとのツール | 0.172.2 | `bin/hugo`(Windows は `bin/hugo.exe`) | `node -e "const f='<ツールのフォルダのパス>/node_modules/hugo-extended';const fs=require('fs');process.exit((fs.existsSync(f+'/bin/hugo')||fs.existsSync(f+'/bin/hugo.exe'))&&require(f+'/package.json').version==='0.172.2'?0:1)"` | 3-8 |
 
 ## 使用するスクリプト
 
-なし
+| パス | 役割 | 使う step |
+|---|---|---|
+| `scripts/check-final-outputs.mjs` | SKILL.md の最終出力の表の、出力の種類が「ファイル」と「フォルダ」の行を、作業フォルダの中身と比べる | 4-1 |
 
 ## 使用するリファレンス
 
