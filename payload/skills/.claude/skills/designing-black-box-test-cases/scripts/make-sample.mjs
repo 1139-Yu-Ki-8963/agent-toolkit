@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: scripts/tests/見本の JSON の結果入りのテストケースの JSON(テストケース-結果-単体.json)と、scripts/tests/受注の見本のテストケースの JSON(テストケース-結合.json)から、render-html.js でテスト仕様書の HTML(単体と結合)を書き、単体の JSON から show-report.mjs でチャットの報告を書く。
+// 目的: scripts/tests/見本の JSON の結果入りのテストケースの JSON(テストケース-結果-単体.json。証跡を空にした写し)と、scripts/tests/受注の見本のテストケースの JSON(テストケース-結合.json)から、render-html.js でテスト仕様書の HTML(単体と結合)を書き、単体の JSON から show-report.mjs でチャットの報告を書く。
 // 引数: "<見本のフォルダ>"
 // 読むもの: scripts/tests/見本の JSON/テストケース-結果-単体.json と scripts/tests/受注の見本/テストケース-結合.json と シナリオ-結合.json(読むだけで書き換えない)、render-html.js と show-report.mjs が読むもの
 // 書くもの: <見本のフォルダ>/テスト仕様書.html と テスト仕様書-結合.html と チャットの報告.txt(フォルダがなければ作る)。環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -28,6 +28,15 @@ for (const [source, name] of samples) {
     console.error(`${source} がない。scripts/tests の見本の JSON を置いてから、もう一度実行してください。`);
     process.exit(1);
   }
+}
+// 単体の見本の証跡は、見本のフォルダにない画像を指すので、証跡を空にした写しから HTML を作る。
+const noEvidence = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sample-html-'));
+process.on('exit', () => fs.rmSync(noEvidence, { recursive: true, force: true }));
+const unit = JSON.parse(fs.readFileSync(samples[0][0], 'utf8'));
+for (const c of unit['テストケース']) c['結果']['証跡'] = [];
+const unitCopy = path.join(noEvidence, path.basename(samples[0][0]));
+fs.writeFileSync(unitCopy, JSON.stringify(unit, null, 2));
+for (const [source, name] of [[unitCopy, samples[0][1]], samples[1]]) {
   const target = path.join(out, name);
   try {
     execFileSync(process.execPath, [path.join(skill, 'scripts', 'render-html.js'), source, target], { stdio: ['ignore', 'ignore', 'inherit'] });

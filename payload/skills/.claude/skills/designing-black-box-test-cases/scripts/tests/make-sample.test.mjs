@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: make-sample.mjs が、見本のフォルダにテスト仕様書の HTML(単体と結合)とチャットの報告だけを書き、2 回流しても同じ中身になり、見本の JSON を書き換えず、引数がないときに終了コード 2 を返すかを確かめる。
+// 目的: make-sample.mjs が、見本のフォルダにテスト仕様書の HTML(単体と結合)とチャットの報告だけを書き、HTML のすべてのリンクの先のファイルがあり、2 回流しても同じ中身になり、見本の JSON を書き換えず、引数がないときに終了コード 2 を返すかを確かめる。
 // 引数: なし
 // 読むもの: ../make-sample.mjs、scripts/tests/見本の JSON/テストケース-結果-単体.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -29,6 +29,11 @@ try {
   assert.ok(report.startsWith('テストケースを作りました\n- テストケースの JSON: docs/テストケース-単体.json\n') && !report.includes(tmp), '架空の置き場のパスを持つ');
   const join = fs.readFileSync(path.join(dir, 'テスト仕様書-結合.html'), 'utf8');
   assert.ok(join.includes('class="biz-group"') && join.includes('元にしたシナリオ: '), '結合の見本は、業務ごとの塊と、元にしたシナリオの文を持つ');
+  for (const name of ['テスト仕様書.html', 'テスト仕様書-結合.html']) {
+    const text = fs.readFileSync(path.join(dir, name), 'utf8').replace(/<script[\s\S]*?<\/script>/g, '');
+    const files = [...text.matchAll(/(?:href|src)="([^"#][^"]*)"/g)].map((m) => m[1]).filter((u) => !/^(?:https?|data|mailto):/.test(u));
+    assert.deepEqual(files.filter((u) => !fs.existsSync(path.join(dir, decodeURIComponent(u.split('#')[0])))), [], `${name} のすべてのリンクの先のファイルがある`);
+  }
   const one = html(dir);
   assert.ok(one.includes('data-stat="消化率"') && one.includes('TC-003'), '結果入りの見本から作った HTML である');
   assert.equal(run(dir).status, 0);
