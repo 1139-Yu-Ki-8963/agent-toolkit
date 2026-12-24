@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: check-extracted-rules.mjs が、決まりの取り出しの結果の JSON の選択肢、空の欄、引用の有無、重さの食い違い、「決まらない」、トークンの定義と Overview の文の形と引用、1 行でない欄を見つけ、合う結果で終了コード 0 を返すことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の check-extracted-rules.mjs
+// 読むもの: 1 つ上の check-extracted-rules.mjs、step-json.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
@@ -10,6 +10,8 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { AJV_SKIP } from './ajv-skip.mjs';
+import { ruleDocumentJson } from './step-json.mjs';
 import { problems, coverage } from '../check-extracted-rules.mjs';
 
 const S = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'check-extracted-rules.mjs');
@@ -58,13 +60,17 @@ test('本文にない引用と、強さの語で決まる重さと違う重さ�
   assert.equal(problems({ ...ok, 規則: [rule({ 重さ: '直す' })] }, doc).length, 1);
 });
 
-test('外れたときは終了コード 1 と中止の 2 行、読めないときは 2', () => {
+test('外れたときは終了コード 1 と中止の 2 行、読めないときは 2', { skip: AJV_SKIP }, () => {
   const r = path.join(D, 'rules-1.json');
   const d = path.join(D, 'rule-1.json');
-  fs.writeFileSync(d, JSON.stringify(doc));
-  fs.writeFileSync(r, JSON.stringify(ok));
-  assert.equal(spawnSync(process.execPath, [S, r, d]).status, 0);
-  fs.writeFileSync(r, JSON.stringify({ ...ok, 規則: [rule({ 重さ: '決まらない' })] }));
+  // 決まりの対象は、元の文から決まらず、人も書き入れなかったときに空になるので、空の値も通す。
+  const full = (o) => rule({ 決まりの対象: '', 例文の出どころ: '実行者が書いた', 番号: [1], ...o });
+  const write = (規則) => fs.writeFileSync(r, JSON.stringify({ ...ok, 規則, 決まりでない: [] }));
+  fs.writeFileSync(d, JSON.stringify(ruleDocumentJson({ ...doc, candidates: [{ 番号: 1, file: 'button.md', line: 3, text: doc.sentences[0].text, weight: 'できれば直す', 見出し: ['ボタン'], 表: false, 章の見出し: 'ボタン', 決まりの対象: '' }] })));
+  write([full()]);
+  const good = spawnSync(process.execPath, [S, r, d], { encoding: 'utf8' });
+  assert.equal(good.status, 0, good.stderr);
+  write([full({ 重さ: '決まらない' })]);
   const bad = spawnSync(process.execPath, [S, r, d], { encoding: 'utf8' });
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /^理由: .*\nユーザーが次にすること: /);
@@ -168,4 +174,13 @@ test('規則の文、引用、例が改行を持つと外れる(決定の記録�
 test('欄「トークンの定義」と「Overview の文」がないと外れる', () => {
   const { トークンの定義, ...rest } = ok;
   assert.match(problems(rest, doc).join(), /欄「トークンの定義」が配列でない/);
+});
+
+test('リンク越しに実行しても、外れを見つけて終了コード 1 になる', () => {
+  fs.symlinkSync(path.dirname(S), path.join(D, 'link'));
+  fs.writeFileSync(path.join(D, 'link-bad.json'), JSON.stringify({ ...ok, 規則: [rule({ 規則の文: '' })] }));
+  fs.writeFileSync(path.join(D, 'link-doc.json'), JSON.stringify(doc));
+  const r = spawnSync(process.execPath, [path.join(D, 'link', path.basename(S)), path.join(D, 'link-bad.json'), path.join(D, 'link-doc.json')], { encoding: 'utf8' });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /^理由: 決まりの取り出しの結果が、決めた形と合わない/);
 });

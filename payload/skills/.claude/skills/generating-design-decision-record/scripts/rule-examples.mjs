@@ -1,30 +1,26 @@
 #!/usr/bin/env node
-// 目的: 規則の「決まりの対象」から要素を取り出し、規則の合格の例と違反の例を、リファレンス 例文の作り方の表.md の 2 つの表で、元の文から機械的に作る部品と、前の決定の記録に残した実行者の例文を引き継ぐ部品。build-choices.mjs、find-choices.mjs、compose-rules.mjs、make-sample.mjs が読み込んで使う
+// 目的: 規則の「決まりの対象」から要素を取り出し、規則の合格の例と違反の例を、assets/例文の作り方の表.json の 3 つの表で、元の文から機械的に作る部品と、前の決定の記録に残した実行者の例文を引き継ぐ部品。build-choices.mjs、find-choices.mjs、compose-rules.mjs、make-sample.mjs が読み込んで使う
 // 引数: なし(部品。実行しない)
-// 読むもの: スキルのフォルダの references/例文の作り方の表.md、readContext が <一時フォルダのパス>/前の例文.json と source-<番号>.json
+// 読むもの: スキルのフォルダの assets/例文の作り方の表.json、references/ の 例文の作り方の表.schema.json と 前の例文.schema.json と ルールの文書の出典.schema.json(read-asset.mjs と check-data.mjs 経由)、readContext が <一時フォルダのパス>/前の例文.json と source-<番号>.json
 // 書くもの: writeCarried が <一時フォルダのパス>/前の例文.json
 // 終了コード: なし(読めないときは例外を投げる)
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { tableOf } from './classify-sentences.mjs';
+import { FORMS, readChecked, writeChecked } from './check-data.mjs';
 import { norm } from './check-extracted-rules.mjs';
 import { codeSpan } from './decision-record.mjs';
+import { readAsset } from './read-asset.mjs';
 import ruleDocument from './read-rule-document.js';
 
 const { quoteText } = ruleDocument;
-const TABLE_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references', '例文の作り方の表.md');
 export const CARRIED_NAME = '前の例文.json';
 export const MADE = '元の文から作った';
 export const WRITTEN = '実行者が書いた';
 
-const words = (cell) => cell.split('、').map((w) => w.trim()).filter(Boolean);
-const unquote = (cell) => cell.replace(/^`(.*)`$/, '$1');
-
-export function readExampleTables(md = fs.readFileSync(TABLE_FILE, 'utf8')) {
-  const picks = tableOf(md, '要素の取り出し方の表').map(([順, 条件, 語]) => ({ 順: Number(順), 条件, 語: 語 === 'なし' ? [] : words(語) }));
-  const forms = tableOf(md, '例文の形の表').map(([順, 条件, , 語, pass, fail]) => ({ 順: Number(順), 条件, 語: 語 === 'なし' ? [] : words(語), pass: unquote(pass), fail: unquote(fail) }));
-  const endings = tableOf(md, '要素の語の表').flatMap(([, , 語]) => words(語));
+export function readExampleTables(json = readAsset('例文の作り方の表')) {
+  const picks = json['要素の取り出し方の表'].map(({ 順, 条件, 語 }) => ({ 順, 条件, 語 }));
+  const forms = json['例文の形の表'].map((r) => ({ 順: r['順'], 条件: r['条件'], 語: r['語'], pass: r['合格の例'], fail: r['違反の例'] }));
+  const endings = json['要素の語の表'].flatMap((r) => r['語']);
   return { picks, endings, forms };
 }
 
@@ -44,6 +40,7 @@ export function elementOf(target, tables = readExampleTables()) {
       } else if (r.条件 === '最初の読点まで') {
         const at = sentence.indexOf('、');
         if (at > 0) phrase = sentence.slice(0, at).trim();
+      // 文の終わりの句点を除いて、語句にする
       } else if (r.条件 === '文全体') phrase = sentence.replace(/[。.]+$/, '').trim();
       else throw new Error(`要素の取り出し方の表の条件「${r.条件}」を知らない`);
       if (phrase && tables.endings.some((w) => phrase.endsWith(w))) return phrase;
@@ -78,16 +75,17 @@ export function carriedFrom(recordText) {
     .map((r) => ({ 場所: places.get(r['出典']['文書の id']), 文: r['出典']['文'], 合格の例: r['合格の例'], 違反の例: r['違反の例'] }));
 }
 
-export const writeCarried = (tmp, list) => fs.writeFileSync(path.join(tmp, CARRIED_NAME), `${JSON.stringify({ 例文: list }, null, 2)}\n`);
+export const writeCarried = (tmp, list) => writeChecked(path.join(tmp, CARRIED_NAME), FORMS.carried, { 例文: list });
 
 // 一時フォルダの、前の例文と、ルールの文書の番号ごとの出典の場所。
 export function readContext(tmp) {
-  let carried = [];
-  try { carried = JSON.parse(fs.readFileSync(path.join(tmp, CARRIED_NAME), 'utf8')).例文 ?? []; } catch { /* 前の記録がないとき */ }
+  // 前の決定の記録がないときも、build-choices.mjs が 0 件の 前の例文.json を書く。
+  const carried = readChecked(path.join(tmp, CARRIED_NAME), FORMS.carried).例文;
   const locations = new Map();
   for (const f of fs.readdirSync(tmp)) {
+    // source-<番号>.json の番号だけを取り出し、ほかのファイルを飛ばす
     const n = f.match(/^source-(\d+)\.json$/)?.[1];
-    if (n) locations.set(Number(n), JSON.parse(fs.readFileSync(path.join(tmp, f), 'utf8')).出典の場所);
+    if (n) locations.set(Number(n), readChecked(path.join(tmp, f), FORMS.source).出典の場所);
   }
   return { carried, locations };
 }

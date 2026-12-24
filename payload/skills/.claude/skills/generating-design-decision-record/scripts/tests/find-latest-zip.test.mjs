@@ -2,11 +2,13 @@
 // 目的: find-latest-zip.mjs が、架空の雛形の行の ZIP の名前の形で、ページの名前のうち版の最も新しい名前を出し、名前がないページと読めないページで名前を出さず、雛形の一覧にない URL を呼び出しの誤りにすることを、ネットワークを使わずに確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の find-latest-zip.mjs と、assets/雛形の一覧.json
-// 書くもの: なし
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { latestZipName, findLatest } from '../find-latest-zip.mjs';
@@ -33,4 +35,13 @@ test('引数がないときと、雛形の一覧にない URL のときは、終
     assert.equal(r.status, 2);
     assert.match(r.stderr, /^理由: .*\nユーザーが次にすること: /);
   }
+});
+
+test('リンク越しに実行しても、引数を確かめて動く', () => {
+  const dir = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'find-latest-zip-'));
+  after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.symlinkSync(path.dirname(S), path.join(dir, 'link'));
+  const r = spawnSync(process.execPath, [path.join(dir, 'link', path.basename(S))], { encoding: 'utf8' });
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /^理由: リソースのページの URL が渡されていない。/);
 });

@@ -78,6 +78,7 @@ const nos = (xs) => xs.map((x) => x.spec_no ?? x.entry_id);
   const head = '返却日は、貸出日から数えて14日以内の日付を入力する。'.repeat(3);
   const before = `${head}延滞のときは、窓口で手続きする`;
   const after = `${head}延滞のときは、Web で手続きする`;
+  // 問いの文は、前の中身と今の中身を「」で囲んで出すので、囲みの中を取り出す
   const shown = (p, c) => [...inquiryOf('基本設計', FORM.同じ見出し, [prev('BD-0001', p)], [cur(c)]).question.matchAll(/「(.*?)」/g)].map((m) => m[1]);
   const [a, b] = shown(before, after);
   assert.notEqual(a, b);

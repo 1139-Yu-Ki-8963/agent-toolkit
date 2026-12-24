@@ -1,14 +1,15 @@
 #!/usr/bin/env node
-// 目的: step 3-1 で、プロジェクトの画面のファイルと文書から、見た目の値(id つき)、CSS の変数、部品(種類の属性つき。HTML と SVG の標準のタグにないタグは、すべて部品の仕組みのタグとして)、クラス、組、外の読み込み、文書の候補、保留、部品のまとまり、値の使いみちごとの見つかり方(assets/値の使いみちの表.json で計算する)を、行と回数つきで集め、中身から作る番号を付けて画面の見た目の現状調査結果.json を書き、部品の候補になりうる場所の一覧を一時フォルダに書く
+// 目的: step 3-1 で、プロジェクトの画面のファイルと文書から、見た目の値(id つき)、CSS の変数、部品(種類の属性つき。HTML と SVG の標準のタグにないタグは、すべて部品の仕組みのタグとして)、クラス、組、外の読み込み、文書の候補、保留、部品のまとまり、値の使いみちごとの見つかり方(assets/値の使いみちの表.json で計算する)を、行と回数つきで集め、中身から作る番号を付けて画面の見た目の現状調査結果.json を書き、部品の候補になりうる場所の一覧を一時フォルダに書く。2 MB を超える画面のファイルと文書、クラスの定義だけを読む css のうち 8 MB を超えるものは、中を読まずに、保留の「読めないファイル」に入れる
 // 引数: "<プロジェクトのフォルダ>" "<結果のフォルダ>" "<開始日時 YYYY-MM-DDTHH:MM>" "<一時フォルダのパス>"
-// 読むもの: project-files.mjs が決める画面のファイル、文書、css、設定ファイル、assets/値の使いみちの表.json(usage-table.mjs 経由)、assets/画面のファイルの書き方.json(project-files.mjs 経由。style を組み立てる属性の名前の形、CSS を書くタグ付きテンプレートの関数、見た目を決めるオブジェクトを受け取る関数、テンプレートの区切り)
-// 書くもの: <結果のフォルダ>/画面の見た目の現状調査結果.json と <一時フォルダのパス>/候補になりうる場所の一覧.json(書いた直後に、形のファイルで確かめる)。標準出力に {"画面のファイルの数", "部品の総数", "文書の候補の総数", "保留の数", "画面のファイル"(パスの配列)} の 1 行の JSON。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は書いた。1 は画面のファイルが 0 件。2 は呼び出しの誤りか、読めないか書けない
+// 読むもの: project-files.mjs が決める画面のファイル、文書、css、設定ファイル、assets/値の使いみちの表.json と references/値の使いみちの表.schema.json(usage-table.mjs 経由)、assets/標準のタグの名前.json と references/標準のタグの名前.schema.json(parse-markup.mjs 経由)、references/画面の見た目の現状調査結果.schema.json(inventory-file.mjs 経由)、references/候補になりうる場所の一覧.schema.json、references/画面のファイルの書き方.schema.json と assets/画面のファイルの書き方.json(project-files.mjs 経由。style を組み立てる属性の名前の形、CSS を書くタグ付きテンプレートの関数、見た目を決めるオブジェクトを受け取る関数、テンプレートの区切り)
+// 書くもの: <結果のフォルダ>/画面の見た目の現状調査結果.json と <一時フォルダのパス>/候補になりうる場所の一覧.json(どちらも、書いた直後に、形のファイルで確かめる)。標準出力に {"画面のファイルの数", "部品の総数", "文書の候補の総数", "保留の数", "画面のファイル"(パスの配列)} の 1 行の JSON。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 終了コード: 0 は書いた。1 は画面のファイルが 0 件。2 は呼び出しの誤りか、読むファイルを読めないか形に合わないか、書けない
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { anyOf, classify, escapeRegExp, findCss, CSS_EXTS, NOTATION, pairsSource, TEMPLATE_PAIRS } from './project-files.mjs';
+import { AssetError, once } from './read-asset.mjs';
 import { parseCss } from './parse-css.mjs';
 import { CATEGORIES, classifyDeclaration, colorsIn, hasForeignUnit } from './classify-values.mjs';
 import { classesFrom, lineAt, parseMarkup, skipBraces, JS_EXTS, TEMPLATE_OPEN } from './parse-markup.mjs';
@@ -16,10 +17,11 @@ import { groupParts, UNDECIDED_KIND } from './group-parts.mjs';
 import { addContentIds } from './content-id.mjs';
 import { findPlaces } from './find-candidate-places.mjs';
 import { run as checkShape } from './check-shape.mjs';
+import { CANNOT_CHECK } from './choice-lib.mjs';
+import { InventoryError, INVENTORY_NAME as JSON_NAME, writeInventory } from './inventory-file.mjs';
 import { buildFindings, FINDINGS_KEY } from './usage-table.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-export const JSON_NAME = '画面の見た目の現状調査結果.json';
 export const PLACES_NAME = '候補になりうる場所の一覧.json';
 const PLACES_SCHEMA = path.join(HERE, '..', 'references', '候補になりうる場所の一覧.schema.json');
 export const UNDEFINED_KIND = '定義がリポジトリにないクラス';
@@ -28,23 +30,26 @@ export const SOURCE_SCRIPT = 'スクリプトが集めた';
 export const UNIT_KIND = '形にない単位の値';
 const LENGTH_CATEGORIES = ['文字の大きさ', '字間', '余白', '角の丸み', '影'];
 const MAX_BYTES = 2 * 1024 * 1024;
+const CSS_MAX_BYTES = 4 * MAX_BYTES;
 // クラスがなくても部品として数える要素。部品の仕組みのタグも、クラスがなくても部品として数える。
 const NATIVE_PARTS = new Set(['button', 'input', 'select', 'textarea', 'a', 'table', 'th', 'td', 'dialog', 'label', 'form', 'nav', 'img', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
 const NOT_PARTS = new Set(['html', 'head', 'meta', 'link', 'script', 'style', 'title', 'base', 'noscript']);
 const DOC_WORDS = ['デザイン', '色', '配色', '書体', 'フォント', '文字の大きさ', '余白', '角丸', '影', 'ボタン', '画面', '部品', 'design', 'color', 'font', 'spacing', 'button', 'style', 'ui'];
 const UNITLESS = new Set(['font-weight', 'line-height', 'opacity', 'z-index', 'flex', 'flex-grow', 'flex-shrink', 'order', 'zoom']);
 // style を組み立てる属性は、名前が設定の JSON の「style を組み立てる属性の名前の形」のどれかに合う属性。
-const isStyleBuilder = anyOf(NOTATION['style を組み立てる属性の名前の形'], 'i');
+const isStyleBuilder = once(() => anyOf(NOTATION()['style を組み立てる属性の名前の形'], 'i'));
 // style の値の中の、テンプレートの区切り(設定の JSON)で囲んだ所と、その開き。
-const TEMPLATE_IN_VALUE = new RegExp(pairsSource(TEMPLATE_PAIRS), 'g');
-const TEMPLATE_PAIR_OPEN = new RegExp(TEMPLATE_PAIRS.map(([o]) => escapeRegExp(o)).join('|'));
+const TEMPLATE_IN_VALUE = once(() => new RegExp(pairsSource(TEMPLATE_PAIRS()), 'g'));
+// 値の中の開きが 1 つでもあれば組み立てた値とするため、すべての区切りの開きを「|」でつなぐ。
+const TEMPLATE_PAIR_OPEN = once(() => new RegExp(TEMPLATE_PAIRS().map(([o]) => escapeRegExp(o)).join('|')));
 const namesSource = (names) => names.map(escapeRegExp).join('|');
 // CSS を書くタグ付きテンプレート: 設定の JSON の関数の名前に、「.名前」か「(…)」と、「.attrs(…)」が付いてよい形。JS の名前なので、大文字と小文字を区別する。
-const TAGGED_CSS = new RegExp(String.raw`(?<![\w$])(?:${namesSource(NOTATION['CSS を書くタグ付きテンプレートの関数'])})(?:\.\w+|\([^()]*\))?(?:\.attrs\([^()]*\))?\s*(?:<[^<>` + '`' + String.raw`]*>)?\s*` + '`([^`]*)`', 'g');
+const TAGGED_CSS = once(() => new RegExp(String.raw`(?<![\w$])(?:${namesSource(NOTATION()['CSS を書くタグ付きテンプレートの関数'])})(?:\.\w+|\([^()]*\))?(?:\.attrs\([^()]*\))?\s*(?:<[^<>` + '`' + String.raw`]*>)?\s*` + '`([^`]*)`', 'g'));
 // 見た目を決めるオブジェクトを受け取る関数(設定の JSON)の呼び出し。前が「.」か名前の字のときは、ほかの名前の一部なので外す。
-const STYLE_OBJECT_CALL = new RegExp(String.raw`(?<![\w$.])(?:${namesSource(NOTATION['見た目を決めるオブジェクトを受け取る関数'])})\s*\(`, 'g');
+const STYLE_OBJECT_CALL = once(() => new RegExp(String.raw`(?<![\w$.])(?:${namesSource(NOTATION()['見た目を決めるオブジェクトを受け取る関数'])})\s*\(`, 'g'));
 
 const sha64 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
+// Windows でもパスの区切りを「/」にそろえるため、OS の区切りを置き換える。
 const slash = (p) => p.split(path.sep).join('/');
 
 // UTF-8 でないファイルは、Shift_JIS として読む(日本語の古い画面のファイルのため)。
@@ -52,12 +57,14 @@ function decode(buf) {
   try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch { return new TextDecoder('shift_jis').decode(buf); }
 }
 
+// オブジェクトで書いた CSS のプロパティ(fontSize)を、css の書き方(font-size)にそろえる。
 const kebab = (s) => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
 // JS のオブジェクトの「名前: 文字列か数」の組を、宣言にする。それ以外の値は dynamic に入れる。
 function objectDeclarations(source) {
   const decls = [];
   let dynamic = false;
+  // 「名前: 値」の組を、前が文の頭か「,」か「{」の所だけで拾う(値の中の「:」を名前と読み違えないため)。値は、引用符の文字列か数だけを取る。
   const re = /(?:^|[,{])\s*(["']?)([A-Za-z-][\w-]*)\1\s*:\s*(?:"([^"]*)"|'([^']*)'|`([^`$]*)`|(-?\d+(?:\.\d+)?)(?=\s*(?:[,}]|$)))?/g;
   for (const m of source.matchAll(re)) {
     const prop = kebab(m[2]);
@@ -66,6 +73,7 @@ function objectDeclarations(source) {
     else if (m[6] !== undefined) decls.push({ prop, value: Number(m[6]) === 0 || UNITLESS.has(prop) ? m[6] : `${m[6]}px`, offset: m.index + m[0].indexOf(m[2]) });
     else dynamic = true;
   }
+  // ... で展開した宣言は、値が実行のときに決まるので、組み立てる値として扱う。
   if (/\.\.\./.test(source)) dynamic = true;
   return { decls, dynamic };
 }
@@ -115,7 +123,9 @@ export function collect(project, startedAt) {
   };
   const addDeclaration = (file, lines, d) => {
     const quote = (lines[d.行 - 1] ?? '').trim();
+    // CSS の変数を使った回数を数えるため、値の中の var(--名前) を探す。
     for (const m of String(d.値).matchAll(/var\(\s*(--[\w-]+)/g)) variableUses.set(m[1], (variableUses.get(m[1]) ?? 0) + 1);
+    // CSS、sass、less の変数の宣言を、書き出しの記号で見分ける。
     if (/^(--|\$|@)/.test(d.プロパティ)) variables.push({ 名前: d.プロパティ, 値: d.値, ファイル: file, 行: d.行, 引用: quote, セレクタ: d.セレクタ });
     for (const v of classifyDeclaration(d.プロパティ, d.値)) addValue(v.分類, v.値, v.書き方, { ファイル: file, 行: d.行, 引用: quote, プロパティ: d.プロパティ, セレクタ: d.セレクタ });
   };
@@ -133,9 +143,10 @@ export function collect(project, startedAt) {
     if (text === null) continue;
     screen.push(rel);
     const ext = path.extname(rel).toLowerCase();
+    // Windows の改行のファイルでも、行の終わりに \r を残さないために、\r\n と \n の両方で分ける。
     const lines = text.split(/\r?\n/);
     screenLines.set(rel, lines);
-    if (CSS_EXTS.has(ext)) {
+    if (CSS_EXTS().has(ext)) {
       if (ext === '.sass') hold('読めないファイル', rel, rel, 0, '', '字下げで書く sass は、宣言に分けられない', 'ファイルの中の見た目の値');
       else addCss(rel, lines, text, { lineComments: ext !== '.css' });
       continue;
@@ -162,7 +173,7 @@ export function collect(project, startedAt) {
         let kind = null;
         const typeAttr = el.attrs.find((x) => x.name.toLowerCase() === 'type');
         if (typeAttr) {
-          if (typeAttr.kind === 'string' && !TEMPLATE_OPEN.test(typeAttr.value)) kind = typeAttr.value.trim() === '' ? null : typeAttr.value.trim();
+          if (typeAttr.kind === 'string' && !TEMPLATE_OPEN().test(typeAttr.value)) kind = typeAttr.value.trim() === '' ? null : typeAttr.value.trim();
           else {
             typePlaces.push({ ファイル: rel, 行: el.行 });
             hold('組み立てる種類の属性', `${typeAttr.name}="${typeAttr.value.trim()}"`, rel, el.行, quoteLine, '種類の属性の値を実行のときに組み立てるので、ファイルを読むだけでは値が決まらない', '実行のときに付く種類の属性の値');
@@ -178,11 +189,12 @@ export function collect(project, startedAt) {
       for (const a of el.attrs) {
         const name = a.name.toLowerCase();
         if (name === 'style' && a.kind === 'string') {
-          const clean = a.value.replace(TEMPLATE_IN_VALUE, '');
+          // 区切りで囲んだ所を除くと元の値と違う style は、実行のときに値が決まり、今の値として数えられないので、保留にする。
+          const clean = a.value.replace(TEMPLATE_IN_VALUE(), '');
           if (clean !== a.value) hold('組み立てる style', a.value.trim(), rel, el.行, quoteLine, 'style の値を実行のときに組み立てる', '実行のときに当たる値');
-          for (const d of parseCss(a.value, { firstLine: lineAt(text, a.at), selector }).宣言) if (!TEMPLATE_PAIR_OPEN.test(d.値)) addDeclaration(rel, lines, d);
+          for (const d of parseCss(a.value, { firstLine: lineAt(text, a.at), selector }).宣言) if (!TEMPLATE_PAIR_OPEN().test(d.値)) addDeclaration(rel, lines, d);
           handled.push([a.at, a.at + a.value.length]);
-        } else if ((name === 'style' && a.kind === 'expr') || isStyleBuilder(a.name)) {
+        } else if ((name === 'style' && a.kind === 'expr') || isStyleBuilder()(a.name)) {
           const { decls, dynamic: unknown } = objectDeclarations(a.value);
           for (const d of decls) addDeclaration(rel, lines, { プロパティ: d.prop, 値: d.value, 行: lineAt(text, a.at + d.offset), セレクタ: selector });
           if (unknown || decls.length === 0) hold('組み立てる style', a.value.trim(), rel, el.行, quoteLine, 'style の値を実行のときに組み立てる', '実行のときに当たる値');
@@ -194,14 +206,17 @@ export function collect(project, startedAt) {
       }
     }
     // CSS を書くタグ付きテンプレートの中は、CSS として読む。
-    for (const m of body.matchAll(TAGGED_CSS)) {
+    for (const m of body.matchAll(TAGGED_CSS())) {
       const at = m.index + m[0].length - 1 - m[1].length;
+      // 埋め込みの ${…} は css でないので消す。行の番号がずれないように、改行だけを残す。
       addCss(rel, lines, m[1].replace(/\$\{(?:[^{}]|\{[^{}]*\})*\}/g, (x) => x.replace(/[^\n]/g, ' ')), { firstLine: lineAt(text, at), selector: '&' });
       handled.push([at, at + m[1].length]);
     }
     // それ以外の JS の中の色は、どこに当たるかが決まらないので、保留にする。
+    // JS のファイルでないときは、JS が script の要素の中だけにあるので、中身だけを取り出す。開きタグを分けて取るのは、その長さから中身の始まりの位置を求め、行の番号を合わせるため。
     const scripts = JS_EXTS.has(ext) ? [[0, body]] : [...body.matchAll(/(<script\b[^<>]*>)([\s\S]*?)<\/script\s*>/gi)].map((m) => [m.index + m[1].length, m[2]]);
     for (const [offset, source] of scripts) {
+      // スクリプトの中の色の値を拾うため、引用符で囲んだ文字の全体が色の書き方のものだけを探す。
       for (const m of source.matchAll(/(["'`])(#[0-9a-fA-F]{3,8}|(?:rgba?|hsla?)\([^)"'`\n]*\))\1/g)) {
         const at = offset + m.index;
         if (handled.some(([a, b]) => at >= a && at < b) || colorsIn('color', m[2]).length === 0) continue;
@@ -211,7 +226,7 @@ export function collect(project, startedAt) {
     }
     // style={…} でない JS の style のオブジェクトは、プロパティと値が同じ行にあっても、当たる要素が決まらない。
     if (JS_EXTS.has(ext)) {
-      for (const m of body.matchAll(STYLE_OBJECT_CALL)) {
+      for (const m of body.matchAll(STYLE_OBJECT_CALL())) {
         const brace = body.indexOf('{', m.index);
         if (brace === -1) continue;
         const n = lineAt(text, m.index);
@@ -222,9 +237,14 @@ export function collect(project, startedAt) {
 
   // 画面のファイルに入れない css も、クラスの定義があるかを調べるために読む。
   for (const rel of files.css) {
+    // 字下げで書く .sass は、波かっこがなく parse-css.mjs で読めないので、値を集めない(保留には別に入れる)。
     if (screen.includes(rel) || /\.sass$/i.test(rel)) continue;
     const full = path.join(project, rel);
-    if (fs.statSync(full).size > 4 * MAX_BYTES) continue;
+    if (fs.statSync(full).size > CSS_MAX_BYTES) {
+      hold('読めないファイル', rel, rel, 0, '', '8 MB を超える', 'ファイルの中のクラスの定義');
+      continue;
+    }
+    // 「//」のコメントは scss と less だけの書き方なので、.css では読まない。
     for (const c of parseCss(decode(fs.readFileSync(full)), { lineComments: !/\.css$/i.test(rel) }).クラス) defined.add(c);
   }
   for (const rel of files.設定) {
@@ -234,11 +254,16 @@ export function collect(project, startedAt) {
   const documents = [];
   for (const rel of files.文書) {
     const full = path.join(project, rel);
-    if (fs.statSync(full).size > MAX_BYTES) continue;
+    if (fs.statSync(full).size > MAX_BYTES) {
+      hold('読めないファイル', rel, rel, 0, '', '2 MB を超える', 'ファイルの中のデザインの語');
+      continue;
+    }
     const text = decode(fs.readFileSync(full));
+    // 英字の語は、ほかの語の一部(suite の中の ui など)に当てないため、前後が英字でないものだけを探す。
     const found = DOC_WORDS.filter((w) => (/^[a-z]+$/.test(w) ? new RegExp(`(?<![A-Za-z])${w}s?(?![A-Za-z])`, 'i').test(text) : text.includes(w)));
     if (found.length === 0) continue;
     hashes.set(rel, sha64(fs.readFileSync(full)));
+    // 行数が改行の種類で変わらないように、\r\n と \n の両方で分ける。
     documents.push({ パス: rel, 行数: text.split(/\r?\n/).length, 一致した語: found });
   }
 
@@ -255,6 +280,7 @@ export function collect(project, startedAt) {
 
   const classes = {};
   const undefinedClasses = [];
+  // 同じ入力からいつも同じ並びの JSON を作るため、名前の順に並べる。
   for (const [name, u] of [...classUse].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
     classes[name] = { 回数: u.回数, ファイルの数: u.files.size, 定義がある: defined.has(name) };
     if (!defined.has(name)) {
@@ -287,6 +313,7 @@ export function collect(project, startedAt) {
 
   // 値の id は、分類の順に、回数の多い順の通し番号(V001 から)。
   let valueNumber = 0;
+  // よく使われる値が先に来るように回数の多い順に並べ、同じ回数の並びが実行ごとに変わらないように、値の文字の順でも並べる。
   const valueLists = Object.fromEntries(CATEGORIES.map((c) => [c, [...values.get(c).values()].sort((a, b) => b.回数 - a.回数 || (a.値 < b.値 ? -1 : 1)).map((e) => ({ id: `V${String(++valueNumber).padStart(3, '0')}`, ...e }))]));
   const result = {
     調べた範囲: {
@@ -297,6 +324,7 @@ export function collect(project, startedAt) {
       画面のファイルの数: screen.length,
       部品の総数: partList.length,
       文書の候補の総数: documents.length,
+      // 同じ入力からいつも同じ並びの JSON を作るため、パスの順に並べる。
       ファイル: [...hashes].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([p, sum]) => ({ パス: p, sha256: sum })),
     },
     値: valueLists,
@@ -326,16 +354,19 @@ function main(argv) {
   try {
     const inv = collect(path.resolve(project), startedAt);
     if (!inv) return stop(1, `${project} に画面のファイルがない。`, '画面のファイルがあるプロジェクトのフォルダの絶対パスを依頼の文に書いて、もう一度依頼する。');
-    fs.writeFileSync(path.join(results, JSON_NAME), JSON.stringify(inv, null, 2) + '\n');
+    const inventoryFile = path.join(results, JSON_NAME);
+    writeInventory(inventoryFile, inv);
     const placesFile = path.join(tmp, PLACES_NAME);
     fs.writeFileSync(placesFile, JSON.stringify(inv.候補になりうる場所, null, 2) + '\n');
     const bad = checkShape(PLACES_SCHEMA, placesFile);
-    if (bad.code !== 0) return stop(2, `${PLACES_NAME} が形のファイルに合わない(${bad.lines.slice(0, 3).join('、')})。`, '前提ツール Ajv があるかを確かめてから、もう一度実行する。');
+    if (bad.code !== 0) return stop(2, `${PLACES_NAME} が形のファイルに合うと確かめられない(${bad.lines.slice(0, 3).join('、')})。`, bad.code === 2 ? CANNOT_CHECK : 'スキルを入れ直してから、もう一度実行する。');
     process.stdout.write(JSON.stringify({ 画面のファイルの数: inv.調べた範囲.画面のファイルの数, 部品の総数: inv.部品.length, 文書の候補の総数: inv.文書の候補.length, 保留の数: inv.保留.length, 画面のファイル: inv.画面のファイル }) + '\n');
     return 0;
   } catch (e) {
+    if (e instanceof InventoryError) return stop(2, e.reason, e.next);
+    if (e instanceof AssetError) return stop(2, e.reason, e.next);
     return stop(2, `collect-inventory.mjs が止まった(${String(e?.message ?? e).split('\n')[0]})。`, 'プロジェクトと結果のフォルダの権限を確かめてから、もう一度依頼する。');
   }
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exitCode = main(process.argv.slice(2));
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));

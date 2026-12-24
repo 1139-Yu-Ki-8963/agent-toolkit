@@ -31,6 +31,7 @@ if (!a.cwd || a.rules.length === 0) stop(2, '呼び出しの誤り: --cwd と、
 const isUrl = (s) => /^https?:\/\//i.test(s);
 // 先頭の ~ だけをホームのフォルダに置き換える(途中の ~ はフォルダの名前の一部として残す)。
 const abs = (p) => {
+  // 「~/」で始まるパスを、ホームのフォルダに直す
   const t = p === '~' ? os.homedir() : /^~[\\/]/.test(p) ? path.join(os.homedir(), p.slice(2)) : p;
   return path.resolve(a.cwd, t).split(path.sep).join('/');
 };
@@ -44,6 +45,7 @@ const p2 = (n) => String(n).padStart(2, '0');
 const now = new Date();
 const started = `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())}-${p2(now.getHours())}${p2(now.getMinutes())}`;
 const project = a.project ? abs(a.project) : findGitTop(path.resolve(a.cwd)).split(path.sep).join('/');
+// パスの終わりに「/」を 1 つだけ付ける
 const result = (a.result ? abs(a.result) : `${project}/design-decision-results/${started}`).replace(/\/?$/, '/');
 if (fs.existsSync(result)) stop(1, `結果のフォルダ ${result} が既にある。`, '別の結果のフォルダを書くか、1 分おいてから、もう一度依頼する。');
 console.log(JSON.stringify({ ルールの場所の一覧: a.rules.map((r) => (isUrl(r) ? r : abs(r))), プロジェクトのフォルダ: project, 開始日時: started, 結果のフォルダ: result }));

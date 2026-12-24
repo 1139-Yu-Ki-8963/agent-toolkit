@@ -1,21 +1,31 @@
 #!/usr/bin/env node
-// 目的: inputs.json の画面を、ツールのフォルダの playwright の chromium で 1 つずつ開き、@axe-core/playwright の new AxeBuilder({ page }).withTags(<検査したタグ>).analyze() を日本語の文言で実行して、違反と要確認の生の結果を raw.json に書く
-// 引数: --tmp "<一時フォルダ>"
-// 読むもの: <一時フォルダ>/inputs.json、<ツールのフォルダ>/node_modules の playwright、@axe-core/playwright、axe-core(locales/ja.json)、ログインの状態のファイル、e2eのフォルダの e2e.config.ts と lib/(パスの画面をログインして開くとき)
-// 書くもの: <一時フォルダ>/raw.json。ログインして開くときは、open-with-login.mjs が一時のテストと一時のファイルを書いて消す
+// 目的: inputs.json の画面を、ツールのフォルダの playwright の chromium で 1 つずつ開き、@axe-core/playwright の AxeBuilder で、検査するタグの axe-core の規則を日本語の文言で実行して、違反と要確認の生の結果を raw.json に書く
+// 引数: --tmp "<一時フォルダ>" [--outside yes](サンドボックスの外で実行してよいとユーザーが答えたときだけ付ける。外でも起動が拒まれたときに、同じ質問へ戻らずに 7 で止まる)
+// 読むもの: <一時フォルダ>/inputs.json、<ツールのフォルダ>/node_modules の playwright、@axe-core/playwright、axe-core(locales/ja.json)、ログインの状態のファイル、e2eのフォルダの e2e.config.ts と lib/ と、assets/ログインの状態を取り出す.e2e.ts(パスの画面をログインして開くとき)、references/検査の入力.schema.json、references/axe-core の生の結果.schema.json
+// 書くもの: <一時フォルダ>/raw.json。ログインして開くときは、open-with-login.mjs が一時のテストと一時のファイルを書いて消し、e2e の実行の出力(ログインの状態と trace)を <e2e/ のフォルダ>/work/.e2e/ に残す。標準出力には、chromium の本体があるフォルダのパスを 1 行で出す
+// 終了コード: 0 は、すべての画面を開いて検査した。2 は呼び出しの誤りか、JSON を読めないか、形に合わない。5 は、サンドボックスがブラウザの起動を止めた。6 は、開けなかった画面がある(raw.json には開けた画面の結果と、開けなかった画面の理由を書いた)。7 は、道具かブラウザがないか、動かせないか、画面の検査が時間の上限で終わらない(2、5、7 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」)
 // パスで頼まれた画面は、別の画面に移るか権限の誤りの画面になるときは、開けなかったにする。ログインの状態のファイルがなく e2e/ に仕組みがあるときは、権限のグループごとの利用者を順に試してログインする
-// 終了コード: 0 は、すべての画面を開いて検査した。1 は、開けなかった画面がある(raw.json には開けた画面の結果と、開けなかった画面の理由を書いた)。2 は呼び出しの誤りか、ツールかブラウザがない(標準エラーに「理由: 」と「ユーザーが次にすること: 」)
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { canLogin, fingerprint, listUsers, loginState, wrongScreen } from './open-with-login.mjs';
+import { TempError, parseTmpArgs, readChecked, runMain, writeChecked } from './temp-json.mjs';
 
-const fail = (reason, next) => {
-  console.error(`理由: ${reason}`);
-  console.error(`ユーザーが次にすること: ${next}`);
-  process.exit(2);
-};
+const INSTALL = 'スキルをもう一度実行し、前提ツールのインストールの質問で「インストールする」を選ぶ';
+// chromium の起動の失敗の文のうち、OS が操作を拒んだことを示す語。ブラウザの壊れや足りない部品と分けて、外での実行を聞くかを決めるために使う
+const DENIED = /Operation not permitted|Permission denied|\bEPERM\b|\bEACCES\b/;
+
+export function launchError(message, executableExists, browsers) {
+  if (!executableExists) return new TempError('playwright の chromium の本体がない', INSTALL, 7);
+  const line = message.split('\n').find((l) => DENIED.test(l));
+  if (line) return new TempError(`サンドボックスがブラウザの起動を止めた(${line.trim().slice(0, 300)})`, 'サンドボックスの外でブラウザを起動できる環境で、もう一度依頼する', 5);
+  // 本体のファイルが残っていると、前提ツールのインストールの質問は出ないので、先に消すフォルダを伝える
+  return new TempError(`ブラウザを起動できない(${message.split('\n')[0]})`, `${browsers} の、名前が chromium で始まるフォルダを消してから、もう一度依頼し、前提ツールのインストールの質問で「インストールする」を選ぶ`, 7);
+}
+
+// 本体のパスは <ブラウザの置き場>/chromium-<番号>/<OS ごとの深さ> なので、番号のフォルダの 1 つ上を取る
+export const browsersFolder = (executable) => executable.replace(/[\\/]chromium-\d+[\\/].*$/, '');
 
 // 開いたページに axe を実行し、規則ごとの結果から保存する欄だけを取り出す
 function pick(list) {
@@ -39,9 +49,11 @@ function pick(list) {
 const firstLine = (e) => String(e && e.message ? e.message : e).split('\n')[0].slice(0, 300);
 
 export async function inspectScreens(inputs, deps = { canLogin, listUsers, loginState }) {
-  const d = { canLogin, listUsers, loginState, budgetMs: 7 * 60 * 1000, ...deps };
+  // コマンドを実行するツールの上限の 10 分で外から止められると、理由を出せず、一時のテストも残るので、最後に始めた 1 件が終わる余りを残して、先に自分で止まる
+  const d = { canLogin, listUsers, loginState, budgetMs: 6 * 60 * 1000, limitMs: 8 * 60 * 1000, ...deps };
   const started = Date.now();
   const tools = inputs.ツールのフォルダ;
+  // node_modules は、このスクリプトの場所からたどれないので、ツールのフォルダの中の仮のファイル名を起点にして読む
   const req = createRequire(path.join(tools, 'node_modules', 'x.js'));
   const { chromium } = req('playwright');
   const { AxeBuilder } = req('@axe-core/playwright');
@@ -49,7 +61,7 @@ export async function inspectScreens(inputs, deps = { canLogin, listUsers, login
   const axeDir = path.join(tools, 'node_modules', 'axe-core');
   const axeSource = fs.readFileSync(path.join(axeDir, 'axe.min.js'), 'utf8') + `\n;axe.configure({ locale: ${fs.readFileSync(path.join(axeDir, 'locales', 'ja.json'), 'utf8')} });`;
   const axeVersion = JSON.parse(fs.readFileSync(path.join(tools, 'node_modules', 'axe-core', 'package.json'), 'utf8')).version;
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({ headless: true }).catch((e) => { throw launchError(e.message, fs.existsSync(chromium.executablePath()), browsersFolder(chromium.executablePath())); });
   const screens = [];
   const contexts = new Map();
   const contextFor = async (key, storageState) => {
@@ -76,11 +88,13 @@ export async function inspectScreens(inputs, deps = { canLogin, listUsers, login
       await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
       out.title = (await page.title()) || null;
       out.finalUrl = page.url();
+      // file:// の画面は、ログインと画面の移りがないので、頼まれた画面かの確かめは、サーバーが返す画面だけに当てる
       if (/^https?:/.test(out.url)) {
         seen.password = (await page.locator('input[type="password"]').filter({ visible: true }).count()) > 0;
         seen.print = await page.evaluate(fingerprint);
         const text = await page.evaluate(() => ({
           heading: [document.title, ...[...document.querySelectorAll('h1, h2')].map((e) => e.textContent.trim())].join('\n'),
+          // 本文の長さを、改行や字下げの違いによらず数えられるように、空白の連続を 1 つにする
           body: (document.body?.innerText ?? '').replace(/\s+/g, ' ').trim(),
         }));
         const wrong = wrongScreen(s, out.url, { finalUrl: out.finalUrl, password: seen.password, ...text });
@@ -139,6 +153,7 @@ export async function inspectScreens(inputs, deps = { canLogin, listUsers, login
         continue;
       }
       if (!opened.out.opened) { reasons.push(`${user}: ${opened.out.reason}`); continue; }
+      // 指紋が違えば、ログインで頼まれた画面が開いたとみなして採る。同じでログインの画面のままなら、次の利用者を試す。どちらでもなければ、ログインの要らない画面なので、試すのをやめる
       if (opened.print !== anonymous.print) {
         const out = { ...opened.out, user };
         if (opened.password && anonymous.print === null) out.password = true;
@@ -155,6 +170,7 @@ export async function inspectScreens(inputs, deps = { canLogin, listUsers, login
   try {
     const byUsers = !inputs.ログインの状態 && Boolean(inputs.e2eのフォルダ) && d.canLogin(inputs.e2eのフォルダ);
     for (const s of inputs.画面) {
+      if (Date.now() - started > d.limitMs) throw new TempError(`画面の検査が時間の上限で終わらない(${inputs.画面.length} 件のうち ${screens.length} 件まで検査した)`, '検査する画面を減らしてから、もう一度依頼する', 7);
       if (byUsers && s.パス) {
         screens.push(await openWithUsers(s));
         continue;
@@ -173,23 +189,26 @@ export async function inspectScreens(inputs, deps = { canLogin, listUsers, login
 }
 
 async function main() {
-  const i = process.argv.indexOf('--tmp');
-  if (i < 0 || !process.argv[i + 1]) fail('引数 --tmp がない', 'scripts/decide-inputs.mjs が出した一時フォルダを --tmp に渡してから、もう一度実行する');
-  const tmp = path.resolve(process.argv[i + 1]);
-  let inputs;
-  try { inputs = JSON.parse(fs.readFileSync(path.join(tmp, 'inputs.json'), 'utf8')); } catch (e) {
-    fail(`${tmp}/inputs.json を読めない(${e.message})`, 'scripts/decide-inputs.mjs を実行してから、もう一度実行する');
-  }
+  const { tmp, outside } = parseTmpArgs(process.argv.slice(2), 'node scripts/run-axe.mjs --tmp "<一時フォルダ>" [--outside yes]', ['--outside']);
+  const inputs = readChecked('検査の入力', path.join(tmp, 'inputs.json'));
   let raw;
   try {
+    // この起動の前に出すのは、ブラウザの起動に失敗したときも、ブラウザの置き場が分かるようにするため
+    const { chromium } = createRequire(path.join(inputs.ツールのフォルダ, 'node_modules', 'x.js'))('playwright');
+    // Windows の \ は、次のコマンドの引数で、続く文字を打ち消す記号と読まれるので、/ にそろえる
+    console.log(browsersFolder(chromium.executablePath()).split(path.sep).join('/'));
     raw = await inspectScreens(inputs);
   } catch (e) {
-    fail(`ブラウザか axe-core を動かせない(${String(e.message).split('\n')[0]})`, '前提ツールのインストールを実行し、playwright の chromium を入れてから、もう一度実行する');
+    if (e instanceof TempError && e.code === 5 && outside === 'yes') throw new TempError(`サンドボックスの外でも、ブラウザを起動できない(${e.message})`, 'ターミナルで直接、ブラウザを起動できるかを確かめてから、もう一度依頼する', 7);
+    if (e instanceof TempError) throw e;
+    throw new TempError(`ブラウザか axe-core を動かせない(${firstLine(e)})`, INSTALL, 7);
   }
-  fs.writeFileSync(path.join(tmp, 'raw.json'), JSON.stringify(raw, null, 2) + '\n');
+  writeChecked('axe-core の生の結果', path.join(tmp, 'raw.json'), raw);
   const failed = raw.screens.filter((s) => !s.opened);
   for (const s of failed) console.error(`${s.id} ${s.url}: 開けなかった(${s.reason})`);
-  process.exit(failed.length > 0 ? 1 : 0);
+  if (failed.length > 0) console.error('直し方: 画面の URL と、アプリが動いているかと、ログインの状態を確かめてから、開けなかった画面をもう一度依頼する');
+  process.exit(failed.length > 0 ? 6 : 0);
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) main();
+// リンクを通ったパスで直接実行しても動くように、実体のパスで比べる
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) runMain(main);

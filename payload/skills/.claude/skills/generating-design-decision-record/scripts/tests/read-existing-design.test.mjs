@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { formOf, read } from '../read-existing-design.mjs';
+import { AJV_SKIP } from './ajv-skip.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'read-existing-design.mjs');
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'read-existing-'));
@@ -64,7 +65,7 @@ test('前の版の形は、front matter の sources と、頭の語を今の形�
   assert.equal(r.最大.Colors, 3);
 });
 
-test('コマンドは、一時フォルダに 既にある DESIGN.md.json を書き、件数の 1 行を出す。引数の誤りは 2', () => {
+test('コマンドは、一時フォルダに 既にある DESIGN.md.json を書き、件数の 1 行を出す。引数の誤りは 2', { skip: AJV_SKIP }, () => {
   const tmp = path.join(D, 'tmp');
   fs.mkdirSync(tmp);
   const r = spawnSync(process.execPath, [script, project('cmd', TOKEN_FORM), tmp], { encoding: 'utf8' });

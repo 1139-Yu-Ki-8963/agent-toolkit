@@ -1,23 +1,23 @@
 #!/usr/bin/env node
-// 目的: 番号でつながらなかった記載を、機能 1 つの、隣り合う工程の対(要件と基本設計、基本設計と詳細設計、詳細設計とコード、詳細設計と単体テスト、基本設計と結合テスト、要件と総合テスト)ごとの「案の組」にまとめる。案の組は、下流につながらない上流の記載(人が「下流なし」と承認したものを除く)か、上流につながらない下流の記載(人が「上流なし」と承認したものを除く)を持つ。1 つの組が持つ上流の記載は 30 件までとし、超えるときは組を分ける。1 つの組が持つ下流の記載は 60 件までとし、超えた分は組を分ける。下流の文が識別子で上流を名指しているときは、その下流を名指した上流の機能の組に入れ、名指された上流は、つながりがあっても組に入れる(「下流なし」と承認した上流は除く)。上流か下流の工程が対象外(読んだファイルが 1 本もない)の対は、組を作らない。組の中身は、作業中の spec.db の proposal_group の表に書く。上流につながらない下流の記載と、下流につながらない上流の記載は、人が今の指紋で「上流なし」か「下流なし」を承認したものを除き、すべて、どれかの組に入る。上流か下流の工程が、読んだファイルが 1 本もない工程(対象外)の対は、組を作らず、人にも聞かない。下流の文が識別子(仕様の番号か文書の番号)で上流を名指しているときは、その下流を名指された上流の機能の組に入れ、名指された上流は、つながりがあっても組に入れる(「下流なし」と承認した上流は除く)
+// 目的: 番号でつながらなかった記載を、機能 1 つの、隣り合う工程の対(要件と基本設計、基本設計と詳細設計、詳細設計とコード、詳細設計と単体テスト、基本設計と結合テスト、要件と総合テスト)ごとの「案の組」にまとめる。案の組は、下流につながらない上流の記載(人が「下流なし」と承認したものを除く)か、上流につながらない下流の記載(人が「上流なし」と承認したものを除く)を持つ。1 つの組が持つ上流の記載は 30 件までとし、超えるときは組を分ける。1 つの組が持つ下流の記載は 60 件までとし、超えた分は組を分ける。組の中身は、作業中の spec.db の proposal_group の表に書く。上流につながらない下流の記載と、下流につながらない上流の記載は、人が今の指紋で「上流なし」か「下流なし」を承認したものを除き、すべて、どれかの組に入る。上流か下流の工程が、読んだファイルが 1 本もない工程(対象外)の対は、組を作らず、人にも聞かない。下流の文が識別子(仕様の番号か文書の番号)で上流を名指しているときは、その下流を名指された上流の機能の組に入れ、名指された上流は、つながりがあっても組に入れる(「下流なし」と承認した上流は除く)
 // 引数: "<一時フォルダのパス>" [--docs "<設計の文書のフォルダ>" --code "<コードのフォルダ>" --tests "<テストのフォルダ>"](3 つは、そろえて付けるか、すべて付けない)
-// 読むもの: 3 つのフォルダの下の、組の記載の欄「場所」が指すファイル(3 つを付けたときだけ)、<一時フォルダのパス>/spec.db の仕様の表、code_symbol、test_case、つながりの表、no_downstream、no_upstream、feature、source_file、run
-// 書くもの: <一時フォルダのパス>/spec.db の proposal_group(実行のたびに作り直す)と、<一時フォルダのパス>/組の記載/<組の番号>/組の記載.json(案の組ごとに 1 つ。実行のたびに作り直す。step 5-4 の実行者が読む、組の記載)と、3 つのフォルダを付けたときだけ、組の記載の欄「場所」が指すファイルの写し(<一時フォルダのパス>/組の記載/<組の番号>/<場所のファイルのパス>。check-links.mjs が、根拠の引用がそのファイルのその行にあるかを確かめる元)。標準出力に JSON({"案の組の一覧": [{"組の番号", "機能", "上流の工程", "下流の工程", "上流の記載の件数", "下流の記載の件数"}], "案を出す組": "あり" か "なし"})。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行。環境変数 TMPDIR の下に、形を確かめる一時のファイルを作り、終わる前に消す
-// 終了コード: 0 は組を決めた(0 組でも 0)。1 は作業中の spec.db を開けないか、組の記載が形に合わないか、Ajv 一式を読めない。2 は引数の誤り(3 つのフォルダの一部だけを付けたときを含む)
+// 読むもの: 3 つのフォルダの下の、組の記載の欄「場所」が指すファイル(3 つを付けたときだけ)、<一時フォルダのパス>/spec.db の仕様の表、code_symbol、test_case、つながりの表、no_downstream、no_upstream、feature、source_file、run、../references/組の記載.schema.json、../.tools/node_modules(Ajv 一式。環境変数 SKILL_DATA_CHECK_TOOLS があるときはそのフォルダの node_modules)
+// 書くもの: <一時フォルダのパス>/spec.db の proposal_group(実行のたびに作り直す)と、<一時フォルダのパス>/組の記載/<組の番号>/組の記載.json(案の組ごとに 1 つ。実行のたびに作り直す。step 5-5 の実行者が読む、組の記載。1 件から 4 件の上流を識別子で名指した下流は、step 5-6 が案を作るので持たない)と、3 つのフォルダを付けたときだけ、組の記載の欄「場所」が指すファイルの写し(<一時フォルダのパス>/組の記載/<組の番号>/<場所のファイルのパス>。check-links.mjs が、根拠の引用がそのファイルのその行にあるかを確かめる元)。標準出力に JSON({"案の組の一覧": [{"組の番号", "機能", "上流の工程", "下流の工程", "上流の記載の件数", "下流の記載の件数"}], "案を出す組": "あり" か "なし"})。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行。環境変数 TMPDIR の下に、形を確かめる一時のファイルを作り、終わる前に消す
+// 終了コード: 0 は組を決めた(0 組でも 0)。1 は作業中の spec.db を開けないか、組の記載が形に合わないか、Ajv 一式を読めない。2 は引数の誤り(3 つのフォルダの一部だけを付けたときを含む)。5 は node:sqlite を使えない
 import fs from 'node:fs';
 import path from 'node:path';
 import { guard, isMain, openWork } from './ledger-db.mjs';
 import { groupView, loadGroup, namedUpstreams } from './check-link-proposals.mjs';
 import { absentCols } from './decide-marks.mjs';
 import { LedgerError } from './ledger-db.mjs';
-import { checkShape } from './shape-guard.mjs';
+import { writeShaped } from './shape-guard.mjs';
 
 const CHUNK = 30;
 const DOWN_LIMIT = 60;
 const NO_FEATURE = '(機能なし)';
 const place = (doc, line) => `${doc} ${line} 行`;
 const chunks = (xs, n) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, (i + 1) * n));
-// 対ごとの固定の文。上流は、下流につながらず、「書かない」の承認もない記載。下流は、上流につながらず、「上流がない」の承認もない記載
+// 対ごとの固定の文。同じ spec.db なら、組の分け方をいつも同じにするため、どの文も記載のキーの順に並べる。上流は、下流につながらず、「書かない」の承認もない記載。下流は、上流につながらず、「上流がない」の承認もない記載
 export const PAIRS = [
   {
     name: '要件と基本設計', up: '要件', down: '基本設計',
@@ -64,12 +64,14 @@ const namableSql = (table) => `SELECT x.spec_no AS key, x.doc AS doc, x.line AS 
 function featureFinder(db) {
   const name = new Map(db.prepare('SELECT spec_no, f.name AS name FROM requirement r JOIN feature f ON f.id = r.feature').all().map((r) => [r.spec_no, r.name]));
   const bd = new Map();
+  // 2 つ以上の上流を持つ記載は、先につないだ上流の機能にするため、行を入れた順に並べる
   for (const r of db.prepare("SELECT bd, req FROM req_basic_link WHERE state = '有効' ORDER BY rowid").all()) if (!bd.has(r.bd) && name.has(r.req)) bd.set(r.bd, name.get(r.req));
   const dd = new Map();
+  // 2 つ以上の上流を持つ記載は、先につないだ上流の機能にするため、行を入れた順に並べる
   for (const r of db.prepare("SELECT dd, bd FROM basic_detail_link WHERE state = '有効' ORDER BY rowid").all()) if (!dd.has(r.dd) && bd.has(r.bd)) dd.set(r.dd, bd.get(r.bd));
   const stems = new Map();
   for (const r of db.prepare("SELECT r.doc AS doc, f.name AS name FROM requirement r JOIN feature f ON f.id = r.feature WHERE r.status = '有効' GROUP BY r.doc, f.name").all()) {
-    // 文書のファイル名から、拡張子(最後の「.」以降)と、名前の頭の連番(数字と、続く「_」か「-」)を除き、機能の名前の手がかりにする
+    // 「01_貸出.md」のようなファイル名でも、機能の名前と比べられるようにするため、拡張子(最後の「.」以降)と、名前の頭の連番(数字と、続く「_」か「-」)を除く
     const stem = path.basename(String(r.doc)).replace(/\.[^.]*$/, '').replace(/^[0-9]+[_-]?/, '');
     for (const s of [r.name, stem]) if (s && s.length >= 2) stems.set(s.toLowerCase(), r.name);
   }
@@ -136,10 +138,11 @@ function copyCited(groupDir, items, roots) {
   const byName = new Map(roots.map((r) => [path.basename(path.resolve(r)), path.resolve(r)]));
   const done = new Set();
   for (const it of items) {
-    // 場所の末尾の行番号を外し、ファイルのパスだけにする
+    // 写すファイルを探すため、場所の末尾の行番号を外し、ファイルのパスだけにする
     const m = /^(.*) [0-9]+ 行$/.exec(String(it.場所));
     if (!m || done.has(m[1])) continue;
     done.add(m[1]);
+    // フォルダの名前から元の置き場を引くため、パスの最初の部分(フォルダの名前)と、残りの相対パスに分ける
     const [top, ...rest] = m[1].split('/');
     const root = byName.get(top);
     if (!root || rest.length === 0) continue;
@@ -161,23 +164,24 @@ function main() {
   }
   const roots = ['--docs', '--code', '--tests'].map((k) => named[k]);
   const someRoots = roots.some((x) => x !== undefined);
-  if (args.length !== 1 || (someRoots && roots.some((x) => x === undefined))) {
-    console.error('理由: 案の組を決めるスクリプトの引数が、"<一時フォルダのパス>" の 1 つでない');
+  const missingRoots = someRoots ? ['--docs', '--code', '--tests'].filter((k) => named[k] === undefined) : [];
+  if (args.length !== 1 || missingRoots.length > 0) {
+    console.error(args.length !== 1 ? '理由: 案の組を決めるスクリプトの引数が、"<一時フォルダのパス>" の 1 つでない' : `理由: --docs、--code、--tests の 3 つがそろっていない(足りない引数: ${missingRoots.join('、')})`);
     console.error('ユーザーが次にすること: node "<SKILL.md があるフォルダ>/scripts/find-unlinked-groups.mjs" "<一時フォルダのパス>" [--docs "<設計の文書のフォルダ>" --code "<コードのフォルダ>" --tests "<テストのフォルダ>"] の形で、もう一度実行する');
     process.exit(2);
   }
   const db = openWork(args[0]);
   const r = findUnlinkedGroups(db);
-  // 組の記載を組ごとのフォルダのファイルにし、step 5-4 の実行者がファイルを読むツールで読めるようにする。check-links.mjs が、組のフォルダを基準フォルダにして、先のファイル「組の記載.json」を読む
+  // 組の記載を組ごとのフォルダのファイルにし、step 5-5 の実行者がファイルを読むツールで読めるようにする。check-links.mjs が、組のフォルダを基準フォルダにして、先のファイル「組の記載.json」を読む
   const dir = path.join(args[0], '組の記載');
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
+  const memo = new Map();
   for (const g of r.案の組の一覧) {
-    const view = groupView(g.組の番号, loadGroup(db, g.組の番号));
-    const shape = checkShape('組の記載', view);
-    if (shape.length > 0) throw new LedgerError(1, `組の記載が形に合わない(${shape.join('、')})`, '作業中の spec.db の proposal_group の表の中身を確かめてから、もう一度実行する');
+    const view = groupView(g.組の番号, loadGroup(db, g.組の番号, memo));
     fs.mkdirSync(path.join(dir, String(g.組の番号)), { recursive: true });
-    fs.writeFileSync(path.join(dir, String(g.組の番号), '組の記載.json'), `${JSON.stringify(view)}\n`);
+    const shape = writeShaped('組の記載', path.join(dir, String(g.組の番号), '組の記載.json'), view);
+    if (shape.length > 0) throw new LedgerError(1, `組の記載が形に合わない(${shape.join('、')})`, '作業中の spec.db の proposal_group の表の中身を確かめてから、もう一度実行する');
     if (someRoots) copyCited(path.join(dir, String(g.組の番号)), [...view.上流の記載, ...view.下流の記載], roots);
   }
   db.close();

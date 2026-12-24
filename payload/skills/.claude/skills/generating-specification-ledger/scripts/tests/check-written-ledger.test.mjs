@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: check-written-ledger.mjs が、書いた spec.db、spec.sql、仕様管理票.html が決まりに合うときに件数を出して終了コード 0 で終わり、ファイルがないとき、spec.sql が .dump と違うとき、HTML が作り直した中身と違うとき、決まりから外れた HTML のときに、終了コード 1 で外れた箇所を出すことを確かめる
+// 目的: check-written-ledger.mjs が、書いた spec.db、spec.sql、仕様管理票.html が決まりに合うときに件数を出して終了コード 0 で終わり、ファイルがないとき、spec.sql が .dump と違うとき、HTML が作り直した中身と違うとき、決まりから外れた HTML のときに、終了コード 1 で外れた箇所を出し、node:sqlite を使えない版で終了コード 5 で止まることを確かめる
 // 引数: なし
-// 読むもの: ../check-written-ledger.mjs
+// 読むもの: ../check-written-ledger.mjs と、見本の準備と結果の確かめに使う ../write-ledger.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import assert from 'node:assert/strict';
@@ -34,6 +34,8 @@ try {
     assert.match(r.stderr, /ユーザーが次にすること: /);
     fs.writeFileSync(path.join(out, name), name === 'spec.sql' ? sql : html);
   };
+  // 台帳の一部を 1 か所ずつ書き換えて壊し、その壊れ方を見つけることを確かめる
+  // 「.dump」の点を、任意の 1 文字でなく点だけに合わせるため、\ を付ける
   bad('spec.sql', `${sql}-- 余計な行\n`, /\.dump の文字と違う/);
   bad('仕様管理票.html', html.replace('要確認 7 件(仕様 7 件)', '要確認 5 件(仕様 7 件)'), /件数/);
   bad('仕様管理票.html', html.replace('placeholder="探す"', 'placeholder="x"'), /探す/);
@@ -47,14 +49,17 @@ try {
     fs.rmSync(path.join(out, n));
     const r = runScript('check-written-ledger.mjs', [out]);
     assert.equal(r.status, 1);
+    // 3 つのファイルのうち、消したファイルの名前が出ることを確かめるため、名前から式を作る
     assert.match(r.stderr, new RegExp(`${n} がない`));
     fs.writeFileSync(path.join(out, n), keep);
   }
   fs.writeFileSync(path.join(out, 'spec.db'), 'sqlite ではない');
   const r = runScript('check-written-ledger.mjs', [out]);
   assert.equal(r.status, 1);
+  // 名前の点を、点だけに合わせるため、\. で書く
   assert.match(r.stderr, /spec\.db を開けない/);
   assert.equal(runScript('check-written-ledger.mjs', []).status, 2);
+  assert.equal(runScript('check-written-ledger.mjs', [out], { SPEC_LEDGER_NO_SQLITE: '1' }).status, 5, 'node:sqlite を使えない版');
   console.log('check-written-ledger.test.mjs: すべて合格');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

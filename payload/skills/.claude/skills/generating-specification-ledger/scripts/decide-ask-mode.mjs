@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // 目的: 人に承認してもらう候補を集め、聞き方を決める。候補は、上流か下流のつながりがなく、承認も却下も今は決めないの答えもない記載(find-unanswered-items.mjs が見つけ、このスクリプトが pending の表に「上流なし」か「下流なし」の候補として書く)と、作業中の spec.db の pending の表の行(今の回で「今は決めない」と答えたものを除く)と、承認したときの両端の指紋が今の中身と違う承認(使わずに、その分だけ聞き直す)とする。対象外(読んだファイルが 1 本もない)の工程の行と承認は、「同じ仕様か」を除いて候補にしない。聞き方は、0 件が「なし」、1 件から 4 件が「ユーザー確認」、5 件から 10 件が「番号付きの一覧」、11 件以上が「組」(10 件ずつ)とする。前の回がなく、候補が 51 件以上のときは、欄「初回で多いか」を「はい」にし、候補を機能の名前の順に並べてから番号を振る
 // 引数: "<一時フォルダのパス>"
-// 読むもの: <一時フォルダのパス>/spec.db の source_file、pending、approval、つながりの表、no_downstream、no_upstream、仕様の表、run、entry_version、code_symbol、test_case、feature
+// 読むもの: <一時フォルダのパス>/spec.db の source_file、pending、approval、つながりの表、no_downstream、no_upstream、仕様の表、run、entry_version、code_symbol、test_case、feature、../references/承認の候補の一覧.schema.json、../.tools/node_modules(Ajv 一式。環境変数 SKILL_DATA_CHECK_TOOLS があるときはそのフォルダの node_modules)
 // 書くもの: <一時フォルダのパス>/spec.db の pending(答えを持たない記載の候補の行)と、<一時フォルダのパス>/承認の候補の一覧.json と、標準出力に同じ JSON(聞き方が「組」のときは、欄「聞き方」「初回で多いか」「候補の件数」だけ。前の聞き方の <一時フォルダのパス>/答え/、組の一覧.json、承認の候補を見る.html は、候補の番号が変わるので消す)({"候補": [{"候補の番号", "種類", "機能", "上流の記載", "下流の記載", "質問の文", "元"}], "聞き方", "初回で多いか", "質問の文"(番号付きの一覧のときだけ)})。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行。環境変数 TMPDIR の下に、形を確かめる一時のファイルを作り、終わる前に消す
-// 終了コード: 0 は候補を集めた(0 件でも 0)。1 は作業中の spec.db を開けないか、承認の候補の一覧が形に合わないか、Ajv 一式を読めない。2 は引数の誤り
+// 終了コード: 0 は候補を集めた(0 件でも 0)。1 は作業中の spec.db を開けないか、承認の候補の一覧が形に合わないか、Ajv 一式を読めない。2 は引数の誤り。5 は node:sqlite を使えない
 import fs from 'node:fs';
-import { checkShape } from './shape-guard.mjs';
+import { writeShaped } from './shape-guard.mjs';
 import path from 'node:path';
 import { LedgerError, guard, isMain, openWork } from './ledger-db.mjs';
 import { reqOfSpec } from './assign-spec-numbers.mjs';
@@ -17,6 +17,7 @@ export const ANSWER_HELP = '答えの書き方: 承認 1,2 却下 3 今は決め
 export const FIRST_MANY = 51;
 
 function oldText(db, no, fp) {
+  // 同じ指紋の文が 2 つ以上の回にあるときは、いちばん新しい回の文を使うため、新しい回を先頭にする
   return db.prepare('SELECT text FROM entry_version WHERE spec_no = ? AND fp = ? ORDER BY run_id DESC LIMIT 1').get(no, fp)?.text ?? null;
 }
 // 承認したあとに中身が変わった承認の一覧(聞き直す候補)。固定の文で探す
@@ -30,6 +31,7 @@ const STALE = [
 ];
 
 // 聞き直しの行が関わる工程の列。表ごとの両端と、「書かない」の承認の工程
+// 候補を仕様管理票のどの列に出すかを決めるため、仕様の番号の頭の文字(BD-、DD-)から、その仕様の工程の列を決める。要件は列を持たないので null にする
 const PREFIX_LAYER = (no) => (/^BD-/.test(no) ? '基本設計' : /^DD-/.test(no) ? '詳細設計' : null);
 const staleLayers = (table, r) => ({
   req_basic_link: ['基本設計'], basic_detail_link: ['基本設計', '詳細設計'], detail_code_link: ['詳細設計', 'コード'],
@@ -41,6 +43,7 @@ export function collectCandidates(db) {
   const featureOf = (req) => (req ? db.prepare('SELECT f.name AS name FROM requirement r JOIN feature f ON f.id = r.feature WHERE r.spec_no = ?').get(req)?.name : null) ?? '(機能なし)';
   const cands = [];
   const deferred = [];
+  // 候補の番号を、同じ spec.db ならいつも同じにするため、書いた順(pending_id)に並べる
   for (const p of db.prepare('SELECT pending_id, kind, col, req, up_no, down_no, question, detail FROM pending ORDER BY pending_id').all()) {
     const detail = JSON.parse(p.detail ?? '{}');
     if (detail.deferred) { deferred.push(detail.元 ? JSON.stringify(detail.元) : null); continue; }
@@ -91,12 +94,11 @@ function main() {
   if (many) cands.sort((a, b) => (a.機能 < b.機能 ? -1 : a.機能 > b.機能 ? 1 : 0)).forEach((c, i) => { c.候補の番号 = i + 1; });
   const out = { 候補: cands, 聞き方: mode, 初回で多いか: many ? 'はい' : 'いいえ' };
   if (mode === '番号付きの一覧') out.質問の文 = listText(cands);
-  const shape = checkShape('承認の候補の一覧', out);
-  if (shape.length > 0) throw new LedgerError(1, `承認の候補の一覧が形に合わない(${shape.join('、')})`, '作業中の spec.db の pending の表の中身を確かめてから、もう一度実行する');
   // 前の聞き方の答えの文と組の一覧と見る HTML は、候補の番号が変わるので、消す
   for (const name of ['答え', '組の一覧.json', '承認の候補を見る.html']) fs.rmSync(path.join(args[0], name), { recursive: true, force: true });
   fs.mkdirSync(args[0], { recursive: true });
-  fs.writeFileSync(path.join(args[0], '承認の候補の一覧.json'), `${JSON.stringify(out, null, 1)}\n`);
+  const shape = writeShaped('承認の候補の一覧', path.join(args[0], '承認の候補の一覧.json'), out);
+  if (shape.length > 0) throw new LedgerError(1, `承認の候補の一覧が形に合わない(${shape.join('、')})`, '作業中の spec.db の pending の表の中身を確かめてから、もう一度実行する');
   // 聞き方が「組」のときは、候補が多いので、標準出力には聞き方と件数だけを出し、候補の全件は承認の候補の一覧.json に置く(組に分ける step が、そのファイルを読む)
   console.log(JSON.stringify(mode === '組' ? { 聞き方: mode, 初回で多いか: out.初回で多いか, 候補の件数: cands.length } : out));
 }

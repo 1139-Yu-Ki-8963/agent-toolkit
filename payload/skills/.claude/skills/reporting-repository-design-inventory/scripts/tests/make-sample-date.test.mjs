@@ -29,7 +29,8 @@ function makeAt(dir, now) {
 // フォルダの下のすべてのファイルを、見本のフォルダのパスを <見本> に置き換えた中身で返す。
 function readAll(dir) {
   const out = {};
-  const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else out[path.relative(dir, p)] = fs.readFileSync(p, 'utf8').split(dir).join('<見本>').split(fs.realpathSync(dir)).join('<見本>'); } };
+  // 2 つの見本はフォルダのパスが違うので、中身の違いとしないように同じ語に置き換える。一時フォルダがリンクを通るときは、実体のパスが別の文字列になるので、長い実体のパスを先に置き換える
+  const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else out[path.relative(dir, p)] = fs.readFileSync(p, 'utf8').split(fs.realpathSync(dir)).join('<見本>').split(dir).join('<見本>'); } };
   walk(dir);
   return out;
 }
@@ -41,6 +42,7 @@ test('流す日と時刻を差し替えて 2 回作った見本は、すべて�
   makeAt(b, '2027-03-02T23:45:00');
   const ra = readAll(a);
   const rb = readAll(b);
+  // ファイルを読んだ順の違いを、中身の違いとしないように、名前の順に並べて比べる
   assert.deepEqual(Object.keys(ra).sort(), Object.keys(rb).sort());
   for (const k of Object.keys(ra)) assert.equal(ra[k], rb[k], `${k} が、流す日によって変わる`);
 });

@@ -1,29 +1,31 @@
 #!/usr/bin/env node
-// 目的: raw.json(axe-core の生の結果)を、SARIF 形の検査結果 JSON に整形し、違反と要確認の 1 件ごとに、番号(V001、R001)と指紋(fileQuote/v1)と達成基準を付けて result.json に書く
+// 目的: raw.json(axe-core の生の結果)を、SARIF 形の検査結果 JSON に整形し、違反と要確認の 1 件ごとに、番号(V001、R001)と識別(axeItem/v1)と指紋(fileQuote/v1)と達成基準を付けて result.json に書く
 // 引数: --tmp "<一時フォルダ>"
-// 読むもの: <一時フォルダ>/inputs.json、<一時フォルダ>/raw.json
+// 読むもの: <一時フォルダ>/inputs.json、<一時フォルダ>/raw.json、references/検査の入力.schema.json、references/axe-core の生の結果.schema.json、references/アクセシビリティの検査結果.schema.json
 // 書くもの: <一時フォルダ>/result.json
-// 終了コード: 0 は result.json を書いた。2 は呼び出しの誤りか、読めないファイル(標準エラーに「理由: 」と「ユーザーが次にすること: 」)
+// 終了コード: 0 は result.json を書いた。2 は呼び出しの誤りか、JSON を読めないか、形に合わない(標準エラーに「理由: 」と「ユーザーが次にすること: 」)
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fileQuote } from './fingerprint.mjs';
+import { parseTmpArgs, readChecked, runMain, writeChecked } from './temp-json.mjs';
 
 const IMPACT_ORDER = ['critical', 'serious', 'moderate', 'minor'];
 const rank = (i) => (IMPACT_ORDER.includes(i) ? IMPACT_ORDER.indexOf(i) : IMPACT_ORDER.length);
 
-// axe-core のタグ wcag412 などを、達成基準の番号 4.1.2 に直す(wcag2a のように英字を含むタグは版と等級なので除く)
 export function successCriteria(tags) {
   const out = [];
   for (const t of tags) {
+    // axe-core は、達成基準の番号 4.1.2 を、タグ wcag412 の形で持つので、人が WCAG の文書を引ける番号に戻す。wcag2a のように英字を含むタグは、版と等級なので除く
     const m = /^wcag([1-4])([0-9])([0-9]+)$/.exec(t);
     if (m) out.push(`${m[1]}.${m[2]}.${m[3]}`);
   }
   return out;
 }
 
-// http(s) の画面は、ポートが実行ごとに変わっても同じ指紋になるよう、パスと問い合わせだけを指紋の「ファイル」にする。file:// はそのまま使う
 export function fingerprintFile(url) {
+  // http(s) の画面は、ポートが実行ごとに変わっても同じ指紋になるよう、パスと問い合わせだけを指紋の「ファイル」にする。file:// はそのまま使う
   if (/^https?:\/\//.test(url)) {
     const u = new URL(url);
     return u.pathname + u.search;
@@ -36,7 +38,13 @@ export function targetText(target) {
   return target.map((t) => (Array.isArray(t) ? t.join(' >> ') : t)).join(' >> ');
 }
 
-const level = (kind, impact) => (kind === 'review' ? 'note' : impact === 'critical' || impact === 'serious' ? 'error' : 'warning');
+// SARIF 2.1.0 は、kind が fail でない結果の level を none と決めている
+const level = (kind, impact) => (kind === 'review' ? 'none' : impact === 'critical' || impact === 'serious' ? 'error' : 'warning');
+
+// 指紋は規則の id を入れない決まりなので、同じ要素を 2 つの規則が指すと同じ値になる。1 件だけを指せるように、規則の id と画面の URL も入れた値を別に作る
+export function itemId(url, ruleId, target, html) {
+  return `axeItem/v1:${crypto.createHash('sha256').update([url, ruleId, target, html].join('\n')).digest('hex').slice(0, 32)}`;
+}
 
 export function build(inputs, raw) {
   const rules = new Map();
@@ -73,19 +81,20 @@ export function build(inputs, raw) {
       ruleId: x.rule.id,
       kind,
       level: level(kind, x.node.impact),
-      message: { text: x.rule.help },
+      // 規則の短い説明は rules の側だけが持つので、ここには、その要素についての文を入れる
+      message: { text: x.node.failureSummary ?? `規則 ${x.rule.id} に当たる要素` },
       locations: [{
         physicalLocation: { artifactLocation: { uri: x.screen.url } },
         logicalLocations: [{ fullyQualifiedName: target, kind: 'element' }],
       }],
       partialFingerprints: { 'fileQuote/v1': fileQuote(fingerprintFile(x.screen.url), `${target} ${x.node.html}`) },
       properties: {
+        識別: itemId(x.screen.url, x.rule.id, target, x.node.html),
         number: `${kind === 'fail' ? 'V' : 'R'}${String(counters[kind]).padStart(3, '0')}`,
         画面: x.screen.id,
         impact: x.node.impact,
         達成基準: successCriteria(x.rule.tags),
         html: x.node.html,
-        概要: x.node.failureSummary,
       },
     };
   }));
@@ -100,11 +109,13 @@ export function build(inputs, raw) {
     違反の数: results.filter((r) => r.kind === 'fail' && r.properties.画面 === s.id).length,
     要確認の数: results.filter((r) => r.kind === 'review' && r.properties.画面 === s.id).length,
   }));
+  // 規則の並びが、違反の見つかった順で変わらないように、id の順に並べる
+  const sortedRules = [...rules.values()].sort((a, b) => a.id.localeCompare(b.id));
   return {
     $schema: 'https://json.schemastore.org/sarif-2.1.0.json',
     version: '2.1.0',
     runs: [{
-      tool: { driver: { name: 'axe-core', version: raw.axeVersion, rules: [...rules.values()].sort((a, b) => a.id.localeCompare(b.id)) } },
+      tool: { driver: { name: 'axe-core', version: raw.axeVersion, rules: sortedRules } },
       results,
       properties: {
         検査したタグ: inputs.検査したタグ,
@@ -116,18 +127,11 @@ export function build(inputs, raw) {
 }
 
 function main() {
-  const i = process.argv.indexOf('--tmp');
-  const stop = (reason, next) => { console.error(`理由: ${reason}`); console.error(`ユーザーが次にすること: ${next}`); process.exit(2); };
-  if (i < 0 || !process.argv[i + 1]) stop('引数 --tmp がない', 'scripts/decide-inputs.mjs が出した一時フォルダを --tmp に渡してから、もう一度実行する');
-  const tmp = path.resolve(process.argv[i + 1]);
-  let inputs, raw;
-  try {
-    inputs = JSON.parse(fs.readFileSync(path.join(tmp, 'inputs.json'), 'utf8'));
-    raw = JSON.parse(fs.readFileSync(path.join(tmp, 'raw.json'), 'utf8'));
-  } catch (e) {
-    stop(`${tmp} の inputs.json か raw.json を読めない(${e.message})`, 'scripts/decide-inputs.mjs と scripts/run-axe.mjs を実行してから、もう一度実行する');
-  }
-  fs.writeFileSync(path.join(tmp, 'result.json'), JSON.stringify(build(inputs, raw), null, 2) + '\n');
+  const { tmp } = parseTmpArgs(process.argv.slice(2), 'node scripts/build-result.mjs --tmp "<一時フォルダ>"');
+  const inputs = readChecked('検査の入力', path.join(tmp, 'inputs.json'));
+  const raw = readChecked('axe-core の生の結果', path.join(tmp, 'raw.json'));
+  writeChecked('アクセシビリティの検査結果', path.join(tmp, 'result.json'), build(inputs, raw));
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) main();
+// リンクを通ったパスで直接実行しても動くように、実体のパスで比べる
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) runMain(main);

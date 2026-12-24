@@ -1,0 +1,739 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "決定の候補の形",
+  "description": "step 5-1 で scripts/build-choices.mjs が書く「決定の候補.json」の形。決定の選択の画面が並べる、値の使いみちごとの候補、部品のまとまりの作り、文の振り分けの案、食い違う組、画面に出た見た目の候補を持つ。このファイルのバイトの sha256 を、決定の選択の版にする",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "values",
+    "parts",
+    "drop",
+    "notices",
+    "sentences",
+    "duplicates",
+    "conflicts",
+    "kept",
+    "holds"
+  ],
+  "properties": {
+    "values": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "description",
+          "kind",
+          "candidates",
+          "recommended",
+          "reason",
+          "initial",
+          "from",
+          "prior"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "ids",
+                "tokens"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "ids": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^v-[0-9a-f]{16}$"
+                  }
+                },
+                "hits": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "tokens": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "token",
+                      "role",
+                      "value",
+                      "valueNumber",
+                      "count",
+                      "place",
+                      "property",
+                      "selector"
+                    ],
+                    "properties": {
+                      "token": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "role": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "value": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "valueNumber": {
+                        "type": "string",
+                        "pattern": "^v-[0-9a-f]{16}$"
+                      },
+                      "count": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "place": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "additionalProperties": false,
+                        "required": [
+                          "file",
+                          "line",
+                          "quote"
+                        ],
+                        "properties": {
+                          "file": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "line": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "quote": {
+                            "type": "string",
+                            "pattern": "^[\\s\\S]*$"
+                          }
+                        }
+                      },
+                      "property": {
+                        "type": "string",
+                        "pattern": "^[\\s\\S]*$"
+                      },
+                      "selector": {
+                        "type": "string",
+                        "pattern": "^[\\s\\S]*$"
+                      }
+                    }
+                  }
+                },
+                "sources": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          },
+          "recommended": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "initial": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "from": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "prior": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "parts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "tag",
+          "count",
+          "variants",
+          "kinds",
+          "note",
+          "moved",
+          "from"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tag": {
+            "type": "string",
+            "minLength": 1
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "variants": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "build",
+                "tag",
+                "attr",
+                "classes",
+                "count",
+                "files",
+                "place"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^p-[0-9a-f]{16}$"
+                },
+                "build": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "tag": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "attr": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1
+                },
+                "classes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "files": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "place": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "additionalProperties": false,
+                  "required": [
+                    "file",
+                    "line",
+                    "quote"
+                  ],
+                  "properties": {
+                    "file": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "line": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "quote": {
+                      "type": "string",
+                      "pattern": "^[\\s\\S]*$"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "kinds": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [],
+            "properties": {},
+            "patternProperties": {
+              "^p-[0-9a-f]{16}$": {
+                "enum": [
+                  "基本",
+                  "変種",
+                  "画面専用",
+                  "使わない"
+                ]
+              }
+            }
+          },
+          "note": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$"
+          },
+          "moved": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^p-[0-9a-f]{16}$"
+            }
+          },
+          "from": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "drop": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "builds"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "group": {
+            "type": "string",
+            "minLength": 1
+          },
+          "builds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "notices": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "sentences": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "file",
+          "line",
+          "text",
+          "quote",
+          "strong",
+          "weight",
+          "target",
+          "kind",
+          "ref"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[0-9]+:[0-9]+$"
+          },
+          "file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "quote": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$"
+          },
+          "strong": {
+            "type": "boolean"
+          },
+          "weight": {
+            "enum": [
+              "直す",
+              "できれば直す"
+            ]
+          },
+          "target": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$"
+          },
+          "kind": {
+            "enum": [
+              "規則: Colors",
+              "規則: Typography",
+              "規則: Layout",
+              "規則: Elevation & Depth",
+              "規則: Shapes",
+              "規則: Motion",
+              "規則: Components",
+              "規則: Accessibility",
+              "入れなかった決まり: DESIGN.md の規則を置く 8 個の節のどれにも当たらない",
+              "入れなかった決まり: 画面のファイルでも画面でも合否が 1 つに決まらない",
+              "決まりでない: 背景・由来",
+              "決まりでない: 目次・案内",
+              "決まりでない: 例",
+              "決まりでない: 点検の問い",
+              "保留"
+            ]
+          },
+          "ref": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "duplicates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "of"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[0-9]+:[0-9]+$"
+          },
+          "of": {
+            "type": "string",
+            "pattern": "^[0-9]+:[0-9]+$"
+          }
+        }
+      }
+    },
+    "conflicts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "keys",
+          "why"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "keys": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9]+:[0-9]+$"
+            }
+          },
+          "why": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "kept": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "values",
+        "parts"
+      ],
+      "properties": {
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "holds": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "what",
+          "file",
+          "line",
+          "why",
+          "give"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "what": {
+            "type": "string",
+            "minLength": 1
+          },
+          "file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "why": {
+            "type": "string",
+            "minLength": 1
+          },
+          "give": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "looks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "use",
+          "std",
+          "options",
+          "initial",
+          "from"
+        ],
+        "properties": {
+          "use": {
+            "type": "string",
+            "minLength": 1
+          },
+          "std": {
+            "type": "string",
+            "minLength": 1
+          },
+          "options": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "tag",
+                "attr",
+                "classes",
+                "build",
+                "look",
+                "count",
+                "screens",
+                "css"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^m-[0-9a-f]{16}$"
+                },
+                "tag": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "attr": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1
+                },
+                "classes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "build": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "look": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "背景の色",
+                    "文字の色",
+                    "書体",
+                    "文字の大きさ",
+                    "文字の太さ",
+                    "行の高さ",
+                    "内側の余白",
+                    "外側の余白",
+                    "枠線",
+                    "角の丸み"
+                  ],
+                  "properties": {
+                    "背景の色": {
+                      "type": "string",
+                      "pattern": "^[\\s\\S]*$"
+                    },
+                    "文字の色": {
+                      "type": "string",
+                      "pattern": "^[\\s\\S]*$"
+                    },
+                    "書体": {
+                      "type": "string",
+                      "pattern": "^[\\s\\S]*$"
+                    },
+                    "文字の大きさ": {
+                      "type": "string",
+                      "pattern": "^[\\s\\S]*$"
+                    },
+                    "文字の太さ": {
+                      "type": "string",
+                      "pattern": "^[\\s\\S]*$"
+                    },
+                    "行の高さ": {
+                      "type": "string",
+                      "pattern": "^[\\s\\S]*$"
+                    },
+                    "内側の余白": {
+                      "type": "string",
+                      "pattern": "^[\\s\\S]*$"
+                    },
+                    "外側の余白": {
+                      "type": "string",
+                      "pattern": "^[\\s\\S]*$"
+                    },
+                    "枠線": {
+                      "type": "string",
+                      "pattern": "^[\\s\\S]*$"
+                    },
+                    "角の丸み": {
+                      "type": "string",
+                      "pattern": "^[\\s\\S]*$"
+                    }
+                  }
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "screens": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "css": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "file",
+                      "kind"
+                    ],
+                    "properties": {
+                      "file": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "kind": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "initial": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^m-[0-9a-f]{16}$"
+          },
+          "from": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

@@ -32,6 +32,7 @@ try {
   const run2 = path.join(tmp, 'run2');
   for (const [name, args] of [['parse-sources.mjs', [run2, ...inputArgs(root), '--prev', path.join(out, 'spec.db')]], ['assign-spec-numbers.mjs', [run2]], ['link-by-number.mjs', [run2]]]) must(runScript(name, args), name);
   const added = (() => { const d = openLedger(path.join(run2, 'spec.db')); const r = d.prepare("SELECT spec_no FROM detailed_design WHERE text LIKE '%延滞の日数%'").get(); d.close(); return r.spec_no; })();
+  // 番号の値は資料の並びで変わるので、5 桁の書式だけを、前後に余分な文字がないこととあわせて確かめる
   assert.match(added, /^DD-0000[0-9]$/, '新しい行に、新しい番号を振る');
 
   // 新しい行は、つながりの案を出す組(基本設計と詳細設計)の下流に入る

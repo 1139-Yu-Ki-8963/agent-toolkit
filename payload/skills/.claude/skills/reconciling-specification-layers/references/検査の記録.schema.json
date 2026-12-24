@@ -1,0 +1,182 @@
+{
+  "title": "検査の記録の一覧の形",
+  "description": "要素の 1 つが、検査が spec.db に書いた回 1 つの記録。step 3-1 が「読んだ件数」を、step 3-3 が「検査の結果」を、表 run の列 reading_config(JSON)に書き、step 3-3 が「指摘の記録」を、表 finding_record に 1 件 1 行で書く。どちらの step も、書いたあとの spec.db の中身の指紋を、列 reading_config の「書いた中身の指紋」に書く。読むスクリプトは、2 つの表から読んだ値をこの形にそろえて確かめる。次の回が、前の回の指摘と比べるために読む。",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "読んだ件数"
+    ],
+    "properties": {
+      "書いた中身の指紋": {
+        "description": "この欄を除いた spec.db の全部の表の中身の SHA-256。step 3-3 が、書く前に今の中身と比べる。前の版が書いた回は持たない",
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "読んだ件数": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "要件",
+          "基本設計",
+          "詳細設計",
+          "コード",
+          "単体テスト",
+          "結合テスト",
+          "総合テスト",
+          "読めなかった資料"
+        ],
+        "properties": {
+          "要件": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "基本設計": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "詳細設計": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "コード": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "単体テスト": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "結合テスト": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "総合テスト": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "読めなかった資料": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "検査の結果": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "要確認",
+          "仕様",
+          "抜け",
+          "ずれ",
+          "fileQuoteTarget/v1"
+        ],
+        "properties": {
+          "要確認": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "仕様": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "抜け": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "ずれ": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "fileQuoteTarget/v1": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{16}$"
+            }
+          }
+        }
+      },
+      "指摘の記録": {
+        "description": "指摘が 0 件の回は持たない。前の版が書いた回では、reading_config の同じ名前の欄から読む",
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "番号",
+            "fileQuoteTarget/v1",
+            "fileQuote/v1",
+            "target",
+            "rule",
+            "file",
+            "line",
+            "quote",
+            "message"
+          ],
+          "properties": {
+            "番号": {
+              "type": "string",
+              "pattern": "^F[0-9]{3,}$"
+            },
+            "fileQuoteTarget/v1": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{16}$"
+            },
+            "fileQuote/v1": {
+              "type": "string",
+              "pattern": "^fileQuote/v1:[0-9a-f]{32}$"
+            },
+            "target": {
+              "description": "指摘が指す仕様の欄か、つながり(例: REQ-0001:基本設計、REQ-0001→BD-0001)。前の版が書いた記録は null",
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1
+            },
+            "rule": {
+              "type": "string",
+              "enum": [
+                "spec-gap",
+                "spec-orphan",
+                "spec-drift",
+                "spec-pending"
+              ]
+            },
+            "file": {
+              "description": "ファイルが決まらない指摘は null",
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1
+            },
+            "line": {
+              "description": "行が決まらない指摘は null",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1
+            },
+            "quote": {
+              "description": "引用がない指摘は null",
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1
+            },
+            "message": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    }
+  }
+}

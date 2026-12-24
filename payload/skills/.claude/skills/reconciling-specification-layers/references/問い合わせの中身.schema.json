@@ -1,0 +1,66 @@
+{
+  "title": "「同じ仕様か」の問い合わせの中身の一覧の形",
+  "description": "要素の 1 つが、spec.db の表 pending の、種類が「同じ仕様か」の行 1 つの列 detail(JSON)。step 3-1 が書き、step 3-1、3-3、4-1、4-3 が読む。元の文書の文を持たず、前の回の仕様は仕様の番号で、今の記載は表 entry_now の番号で指す。",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "layer",
+      "form",
+      "prev",
+      "cur"
+    ],
+    "properties": {
+      "layer": {
+        "description": "問い合わせる記載の工程",
+        "enum": [
+          "要件",
+          "基本設計",
+          "詳細設計"
+        ]
+      },
+      "form": {
+        "description": "結び付けが決まらなかった形",
+        "type": "string",
+        "minLength": 1
+      },
+      "prev": {
+        "description": "前の回の仕様",
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "spec_no"
+          ],
+          "properties": {
+            "spec_no": {
+              "type": "string",
+              "pattern": "^(REQ|BD|DD)-[0-9]{4,}$"
+            }
+          }
+        }
+      },
+      "cur": {
+        "description": "今の記載",
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "entry_id"
+          ],
+          "properties": {
+            "entry_id": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      }
+    }
+  }
+}

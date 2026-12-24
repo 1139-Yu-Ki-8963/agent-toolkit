@@ -1,15 +1,16 @@
 #!/usr/bin/env node
-// 目的: 今の設計の文書(.md、.markdown、.txt)、コード(JavaScript と TypeScript の関数)、テスト(JavaScript と TypeScript のテストケース)を読み直し、spec.db に今の回を追加する。前の回の行を残して run に 1 行を足し、code_symbol、test_case、source_file を今の読み直しの結果にし、今の記載を entry_now に書く。今の記載と spec.db の仕様は、文の指紋が同じ記載、文書の番号(doc_no)が同じ記載、同じ文書の同じ見出しの中の 1 件と 1 件の組(変わったかもしれない組。pending に「同じ仕様か」の問い合わせとして書く)の順に結び付け、結び付かない記載は、番号のない新しい記載として entry_now に残す。新しい番号を振らず、requirement、basic_design、detailed_design の行を変えない。コードの関数の直前のコメント `// @impl DD-00001`、単体テストの名前の `[DD-00001]`、結合テストの名前の基本設計の番号、総合テストの名前の要件の番号と、文書の中の上流の番号を読み、番号でつないだつながり(origin が「番号」)を作り直す(人が承認したつながりは変えない)。今の回の読んだ件数は run の reading_config(JSON)の欄「読んだ件数」に書く。今の回は 1 つの取引として spec.db と同じフォルダの一時のファイルに作り、成功したときだけ spec.db と置き換える。結び付けは、仕様管理票を作るスキルの番号の振りと同じ決め方(文の指紋が同じなら同じ番号、文書の番号が同じで文の重なりが 0.5 以上なら引き継ぎ、決まらない形は「同じ仕様か」の問い合わせ)で行い、新しい番号を振らず、承認と番号を変えない。探す範囲は、設計の文書のフォルダの下の .md、.markdown、.txt のファイルと、コードとテストのフォルダの下の .js、.jsx、.mjs、.cjs、.ts、.tsx のファイルで、どれも全階層とし、node_modules/、.git/、.tools/ と、名前が「.」で始まるファイルとフォルダを除く。設計の文書の要件の記載が 0 件のときは spec.db を変えずに止まり、コードとテストが 0 件のときは 0 件のまま続ける
+// 目的: 今の設計の文書(.md、.markdown、.txt)、コード(JavaScript と TypeScript の関数)、テスト(JavaScript と TypeScript のテストケース)を読み直し、spec.db に今の回を追加する。前の回の行を残して run に 1 行を足し、code_symbol、test_case、source_file を今の読み直しの結果にし、今の記載を entry_now に書く。新しい番号を振らず、requirement、basic_design、detailed_design の行を変えない。コードの関数の直前のコメント `// @impl DD-00001`、単体テストの名前の `[DD-00001]`、結合テストの名前の基本設計の番号、総合テストの名前の要件の番号と、文書の中の上流の番号を読み、番号でつないだつながり(origin が「番号」)を作り直す(人が承認したつながりは変えない)。今の回の読んだ件数は run の reading_config(JSON)の欄「読んだ件数」に書く。今の回は 1 つの取引として spec.db と同じフォルダの一時のファイルに作り、成功したときだけ spec.db と置き換える。結び付けは、仕様管理票を作るスキルの番号の振りと同じ決め方(文の指紋が同じなら同じ番号、文書の番号が同じで文の重なりが 0.5 以上なら引き継ぎ、決まらない形は「同じ仕様か」の問い合わせとして pending に書く)で行い、結び付かない記載は、番号のない新しい記載として entry_now に残す。承認を変えない。探す範囲は、設計の文書のフォルダの下の .md、.markdown、.txt のファイルと、コードとテストのフォルダの下の .js、.jsx、.mjs、.cjs、.ts、.tsx のファイルで、どれも全階層とし、node_modules/、.git/、.tools/ と、名前が「.」で始まるファイルとフォルダを除く。設計の文書の要件の記載が 0 件のときは spec.db を変えずに止まり、コードとテストが 0 件のときは 0 件のまま続ける
 // 引数: "<仕様管理のフォルダ>" --docs "<設計の文書のフォルダ>" --code "<コードのフォルダ>" --tests "<テストのフォルダ>" [--overwrite]
-// 読むもの: <仕様管理のフォルダ>/spec.db、設計の文書、コード、テストのフォルダの下のファイル
-// 書くもの: <仕様管理のフォルダ>/spec.db(今の回を足したもの)。途中の一時のファイル <仕様管理のフォルダ>/.spec.db.<プロセスの番号>.work(終わる前に消す)。標準出力に JSON({"今の回": {"回の番号", "工程ごとの読んだ件数", "読めなかった資料の件数"}})。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は今の回を書いた。1 は要件の記載が 0 件か、フォルダを読めないか、spec.db に今の回を書けない。2 は node:sqlite を使えない、または引数の誤り。4 は spec.db があり、--overwrite がない(書かずに、上書きするパスを標準出力に出す)
+// 読むもの: <仕様管理のフォルダ>/spec.db、設計の文書、コード、テストのフォルダの下のファイル、../references/文書の読み方の設定.schema.json、../references/検査の記録.schema.json、../references/問い合わせの中身.schema.json、../.tools/node_modules(Ajv 一式。環境変数 SKILL_DATA_CHECK_TOOLS があるときはそのフォルダの node_modules)
+// 書くもの: <仕様管理のフォルダ>/spec.db(今の回を足したもの)。途中の一時のファイル <仕様管理のフォルダ>/.spec.db.<プロセスの番号>.work(終わる前に消す)。環境変数 TMPDIR の下に、前の回の読み方と、今の回の検査の記録と、「同じ仕様か」の問い合わせの中身の形を確かめる一時のファイルを作り、終わる前に消す。標準出力に JSON({"今の回": {"回の番号", "工程ごとの読んだ件数", "読めなかった資料の件数"}})。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 終了コード: 0 は今の回を書いた。1 は spec.db を読めないか、版がスキルの版と違うか、要件の記載が 0 件か、フォルダを読めないか、spec.db に今の回を書けないか、spec.db に書き出しを決めていない表があるか、前の回の読み方か今の回の検査の記録か「同じ仕様か」の問い合わせの中身が形に合わないか、その形を確かめる Ajv を読めない。2 は引数の誤り。5 は node:sqlite を使えない。4 は spec.db があり、--overwrite がない(書かずに、上書きするパスを標準出力に出す)
 import fs from 'node:fs';
 import path from 'node:path';
 import { LAYERS, LedgerError, addRun, allSpecs, ensureWorkTables, guard, isMain, openLedger, requireSqlite } from './ledger-db.mjs';
 import { parseArgs, parseSources } from './parse-sources.mjs';
-import { openSpecDb, resolveReading } from './check-inputs.mjs';
+import { openSpecDb, resolveReading, writeRunRecord } from './check-inputs.mjs';
 import { inquiryOf, matchEntries } from './match-entries.mjs';
+import { checkShape } from './shape-guard.mjs';
 
 // ---- 今の文書と結び付けた仕様の見え方(一時の表) ----
 // requirement、basic_design、detailed_design と同じ名前の temp の表を作り、今の文書の中身(結び付いた記載)に置き換えて見せる。疎通の記号を決める固定の SQL と HTML の組み立ては、同じ名前の表を読むので、temp の表があるあいだは、今の文書と比べた結果になる。main の表は変えない
@@ -64,6 +65,26 @@ function reqOfSpec(db, layer, no) {
   return db.prepare("SELECT l.req AS req FROM basic_detail_link y JOIN req_basic_link l ON l.bd = y.bd AND l.state = '有効' WHERE y.dd = ? AND y.state = '有効' LIMIT 1").get(no)?.req ?? null;
 }
 
+// 「同じ仕様か」の問い合わせの中身(pending の欄 detail)を、形のファイルで確かめ、指す仕様と今の記載が spec.db にあることを確かめて、pending_id ごとの Map で返す。書いた直後と、読む直前に呼ぶ。外れたまま進むと、指摘の場所を取り違えるので、止まる
+export function readInquiries(db) {
+  // 外れの文が言う並びの位置を、いつも同じ行に直せるように、番号の順に並べる
+  const rows = db.prepare("SELECT pending_id, detail FROM pending WHERE kind = '同じ仕様か' ORDER BY pending_id").all();
+  const bad = (id, what) => new LedgerError(1, `spec.db の問い合わせ ${id} の中身が形に合わない(${what})。前の版のスキルが書いた問い合わせのときも、この形に合わない`, 'もう一度スキルを実行し、step 3-1(今の文書、コード、テストの読み直し)からやり直す');
+  if (rows.length === 0) return new Map();
+  const list = rows.map((r) => { try { return JSON.parse(r.detail); } catch { throw bad(r.pending_id, 'JSON として読めない'); } });
+  // 問い合わせが増えても待ち時間が延びないように、全部の中身を 1 つの一覧にして、1 回で確かめる
+  const lines = checkShape('問い合わせの中身', list);
+  // 外れの文は「/<一覧の中の位置>」で始まるので、位置を取り出して、spec.db にある番号に直す
+  if (lines.length > 0) throw bad(rows[Number(/^\/([0-9]+)/.exec(lines[0])?.[1] ?? 0)].pending_id, lines.join(' '));
+  const entry = db.prepare('SELECT 1 AS n FROM entry_now WHERE entry_id = ? AND layer = ?');
+  const specs = Object.fromEntries(LAYERS.map((l) => [l, new Set(allSpecs(db, l).map((x) => x.spec_no))]));
+  list.forEach((d, i) => {
+    for (const p of d.prev) if (!specs[d.layer].has(p.spec_no)) throw bad(rows[i].pending_id, `仕様 ${p.spec_no} が${d.layer}の表にない`);
+    for (const c of d.cur) if (!entry.get(c.entry_id, d.layer)) throw bad(rows[i].pending_id, `記載 ${c.entry_id} が今の記載の表にない`);
+  });
+  return new Map(rows.map((r, i) => [r.pending_id, list[i]]));
+}
+
 // 結び付けの決め方(文の指紋、文書の番号と文の重なり、同じ仕様かの問い合わせ)は、仕様管理票を作るスキルの番号の振りと同じ、match-entries.mjs の 1 つの処理が決める。ここでは、結び付いた記載に前の番号を書き、問い合わせる組を pending に書くだけで、新しい番号を振らず、仕様の表を変えない
 export function matchCurrent(db) {
   const count = { 引き継いだ件数: 0, 変わったかもしれない組の件数: 0, 今の文書にない仕様の件数: 0, 番号のない新しい記載の件数: 0 };
@@ -74,18 +95,22 @@ export function matchCurrent(db) {
     db.exec("DELETE FROM pending WHERE kind = '同じ仕様か'");
     db.exec('UPDATE entry_now SET spec_no = NULL');
     for (const layer of LAYERS) {
+      // 同じ文書から毎回同じ結び付けになるように、読み取った順に並べる
       const cur = db.prepare('SELECT entry_id, doc, line, heading, text, fp, doc_no FROM entry_now WHERE layer = ? ORDER BY entry_id').all(layer);
       const prevs = allSpecs(db, layer).filter((x) => x.status === '有効');
       const m = matchEntries(prevs, cur);
       for (const { cur: c, prev: p } of m.carries) { setNo.run(p.spec_no, c.entry_id); count.引き継いだ件数++; }
       for (const q of m.inquiries) {
-        const { question, detail } = inquiryOf(layer, q.form, q.prevs, q.curs);
+        const { question } = inquiryOf(layer, q.form, q.prevs, q.curs);
+        // 同じ文を 2 か所に持って食い違わないように、文は写さず、元の表の行を番号で指す
+        const detail = { layer, form: q.form, prev: q.prevs.map((p) => ({ spec_no: p.spec_no })), cur: q.curs.map((c) => ({ entry_id: c.entry_id })) };
         addPending.run(layer === '要件' ? '基本設計' : layer, reqOfSpec(db, layer, q.prevs[0].spec_no), q.prevs[0].spec_no, question, JSON.stringify(detail));
         count.変わったかもしれない組の件数++;
       }
       count.今の文書にない仕様の件数 += m.gone.length;
       count.番号のない新しい記載の件数 += m.fresh.length;
     }
+    readInquiries(db);
     db.exec('COMMIT');
   } catch (e) {
     db.exec('ROLLBACK');
@@ -97,8 +122,8 @@ export function matchCurrent(db) {
 // ---- 番号でつなぐ ----
 const PAIR_NAMES = ['要件と基本設計', '基本設計と詳細設計', '詳細設計とコード', '詳細設計と単体テスト', '基本設計と結合テスト', '要件と総合テスト'];
 const TEST_UP = { 単体: '詳細設計', 結合: '基本設計', 総合: '要件' };
-// コードの関数の直前のコメントとテストの名前に書かれた番号(例: DD-00001、FEAT-12)を、英字 1 から 4 字、ハイフン、数字 1 から 6 字の形で拾い、仕様の番号か文書の番号と突き合わせる
-const REF_TOKEN =/[A-Za-z]{1,4}-[0-9]{1,6}/g;
+// 文書が独自に付けた番号(例: FEAT-12)もつながりに数えるために、スキルの番号(例: DD-00001)だけに絞らず、英字 1 から 4 字、ハイフン、数字 1 から 6 字の形を広く拾い、仕様の番号か文書の番号にあるものだけを使う
+const REF_TOKEN = /[A-Za-z]{1,4}-[0-9]{1,6}/g;
 function indexLayer(db, layer) {
   const rows = allSpecs(db, layer).filter((s) => s.status === '有効');
   const byNo = new Map(rows.map((s) => [s.spec_no, s]));
@@ -128,6 +153,7 @@ export function linkByNumber(db, form) {
       for (const d of down.rows) {
         const own = d.doc_no;
         let first = true;
+        // 1 つの文が 2 つ以上の仕様を参照することがあるので、文の中の番号の語を全部拾う
         for (const m of String(d.text ?? '').matchAll(tokenRe)) {
           // 文の先頭(区切りの記号 1 文字の後ろまで)にある自分の番号は、ほかの仕様への参照でないので飛ばす
           if (first && own && m[0] === own && m.index <= 1) { first = false; continue; }
@@ -147,6 +173,7 @@ export function linkByNumber(db, form) {
     const setSym = db.prepare('UPDATE code_symbol SET ref_no = ? WHERE sym_key = ?');
     for (const s of db.prepare('SELECT sym_key, fp, ref_raw FROM code_symbol WHERE ref_raw IS NOT NULL').all()) {
       const done = new Set();
+      // 1 つのコメントが 2 つ以上の番号を持つことがあるので、番号の語を全部拾う
       for (const token of s.ref_raw.match(REF_TOKEN) ?? []) {
         const u = dd.resolve(token);
         if (!u || done.has(u.spec_no)) continue;
@@ -165,6 +192,7 @@ export function linkByNumber(db, form) {
     for (const t of db.prepare('SELECT test_key, level, fp, ref_raw FROM test_case WHERE ref_raw IS NOT NULL').all()) {
       const idx = layers[TEST_UP[t.level]];
       const done = new Set();
+      // 1 つのテストの名前が 2 つ以上の番号を持つことがあるので、番号の語を全部拾う
       for (const token of t.ref_raw.match(REF_TOKEN) ?? []) {
         const u = idx.resolve(token);
         if (!u || done.has(u.spec_no)) continue;
@@ -204,7 +232,7 @@ export function readCurrent(db, { docsDir, codeDir, testsDir, reading }) {
     総合テスト: byLevel.総合 ?? 0,
     読めなかった資料: parsed.unreadable,
   };
-  db.prepare('UPDATE run SET reading_config = ? WHERE run_id = ?').run(JSON.stringify({ ...reading, 読んだ件数: read }), runId);
+  writeRunRecord(db, runId, { 読んだ件数: read });
   return { 回の番号: runId, 工程ごとの読んだ件数: read, 読めなかった資料の件数: parsed.unreadable, 要件の記載の件数: parsed.requirements, 結び付け: matched, つないだ件数: links };
 }
 

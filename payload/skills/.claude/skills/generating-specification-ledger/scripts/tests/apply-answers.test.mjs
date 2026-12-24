@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: apply-answers.mjs が、人の答え(ユーザー確認の選択肢、番号付きの一覧の答え、組ごとの答え)を、承認は approval の表に追記だけで残し(承認した中身のハッシュを持つ)、承認したつながりは両端の指紋と approval_id を添えてつながりの表に書き、却下は残して聞き直さず、「今は決めない」は pending に残して今の回で聞き直さず、「同じ仕様」と承認した記載は前の番号を引き継ぎ、読めない答えの候補だけを残して、その番号を標準出力に出すことを確かめる
 // 引数: なし
-// 読むもの: ../apply-answers.mjs
+// 読むもの: ../apply-answers.mjs と、見本の準備と結果の確かめに使う ../decide-marks.mjs、../find-unanswered-items.mjs、../find-unlinked-groups.mjs、../check-link-proposals.mjs、../collect-proposals.mjs、../decide-ask-mode.mjs、../make-answer-html.mjs、../write-ledger.mjs、../parse-sources.mjs、../assign-spec-numbers.mjs、../link-by-number.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import assert from 'node:assert/strict';
@@ -19,7 +19,7 @@ import { addParsedSources, put, tmpDir } from './ledger-fixture.mjs';
 // Ajv を使う処理を通るので、.tools/ に Ajv 一式がそろわないときは飛ばす
 test('apply-answers', { skip: AJV_SKIP }, async () => {
 // 案に入らなかった記載の候補(decide-ask-mode.mjs が足す)を、「今は決めない」の答えを出した扱いにして、確かめたい候補だけを聞く
-const deferUnanswered = (w) => { const d = openLedger(path.join(w, 'spec.db')); insertUnansweredPending(d); d.prepare(`UPDATE pending SET detail = '{"deferred":true}' WHERE detail LIKE '%"組":null%'`).run(); d.close(); };
+const deferUnanswered = (w, keep = []) => { const d = openLedger(path.join(w, 'spec.db')); insertUnansweredPending(d); d.prepare(`UPDATE pending SET detail = '{"deferred":true}' WHERE detail LIKE '%"組":null%' AND kind || ' ' || col || ' ' || COALESCE(up_no, down_no) NOT IN (SELECT value FROM json_each(?))`).run(JSON.stringify(keep)); d.close(); };
 const tmp = tmpDir('apply-answers-');
 const ok = (r) => { assert.equal(r.status, 0, r.stderr + r.stdout); return r; };
 const answer = (work, name, text) => put(work, `答え/${name}.txt`, text);
@@ -30,23 +30,21 @@ try {
   assert.deepEqual([...parseAnswerText('承認 1,2 却下 3 今は決めない 4', valid)], [[1, '承認'], [2, '承認'], [3, '却下'], [4, '今は決めない'], [5, '今は決めない'], [6, '今は決めない'], [7, '今は決めない']]);
   assert.deepEqual([...parseAnswerText('承認 １-３、６ 却下 ４から５', valid)].map((x) => x.join(':')), ['1:承認', '2:承認', '3:承認', '6:承認', '4:却下', '5:却下', '7:今は決めない']);
   assert.equal(parseAnswerText('承認 1 却下 1', valid)?.get(1), '却下', '同じ番号を 2 回書くと、あとの答え');
-  for (const bad of ['', 'はい', '承認 9', '承認 a', '承認 3-1']) assert.equal(parseAnswerText(bad, valid), null, bad);
+  for (const bad of ['', 'はい', '承認', '1,2 承認', '承認 1 却下', '全部 承認 1', '承認 9', '承認 a', '承認 3-1']) assert.equal(parseAnswerText(bad, valid), null, bad);
+  assert.ok([...parseAnswerText('今は決めない', valid).values()].every((a) => a === '今は決めない'), '「今は決めない」だけの答えは、全件を決めない');
 
   // ---- ユーザー確認(4 件): 小さい見本で、案を集め、答える
   const root = path.join(tmp, 'p');
   const work = path.join(tmp, 'work');
   prepare(root, work, 'link');
   ok(runScript('find-unlinked-groups.mjs', [work]));
-  const cNo = [3, 4, 5, 6, 7, 8].find((n) => JSON.parse(runScript('check-link-proposals.mjs', [work, '--show', String(n)]).stdout).下流の工程 === 'コード');
   // 根拠のファイルと行は、番号が指す組の記載の欄「場所」と同じ値にする
   const ev = (n, no) => { const v = JSON.parse(runScript('check-link-proposals.mjs', [work, '--show', String(n)]).stdout); const it = [...v.上流の記載, ...v.下流の記載].find((x) => x.番号 === no); const m = /^(.*) ([0-9]+) 行$/.exec(it.場所); return { file: m[1], line: Number(m[2]) }; };
-  const up1 = ev(1, 'REQ-0005'); const down1 = ev(1, 'BD-0004'); const up3 = ev(1, 'REQ-0003'); const up2 = ev(2, 'BD-0004'); const downC = ev(cNo, 'src/loan.ts::findBook');
-  put(work, 'つながりの案/1.json', JSON.stringify({ 組の番号: 1, つながりの案: [{ 上流の番号: 'REQ-0005', 下流の番号: 'BD-0004', 上流の根拠のファイル: up1.file, 上流の根拠の行: up1.line, 上流の根拠の引用: '再発行', 下流の根拠のファイル: down1.file, 下流の根拠の行: down1.line, 下流の根拠の引用: '再発行' }], 下流なしの案: [{ 上流の番号: 'REQ-0003', 根拠のファイル: up3.file, 根拠の行: up3.line, 根拠の引用: '返却箱' }], 上流なしの案: [], 案なしの番号の一覧: ['REQ-0006', 'REQ-0007'], 決まらない問い: [] }));
-  put(work, 'つながりの案/2.json', JSON.stringify({ 組の番号: 2, つながりの案: [], 下流なしの案: [{ 上流の番号: 'BD-0004', 根拠のファイル: up2.file, 根拠の行: up2.line, 根拠の引用: '再発行' }], 上流なしの案: [], 案なしの番号の一覧: [], 決まらない問い: [] }));
-  put(work, `つながりの案/${cNo}.json`, JSON.stringify({ 組の番号: cNo, つながりの案: [], 下流なしの案: [], 上流なしの案: [{ 下流の番号: 'src/loan.ts::findBook', 根拠のファイル: downC.file, 根拠の行: downC.line, 根拠の引用: 'findBook' }], 案なしの番号の一覧: ['DD-00003'], 決まらない問い: [] }));
+  const up1 = ev(1, 'REQ-0005'); const down1 = ev(1, 'BD-0004');
+  put(work, 'つながりの案/1.json', JSON.stringify({ 組の番号: 1, つながりの案: [{ 上流の番号: 'REQ-0005', 下流の番号: 'BD-0004', 上流の根拠のファイル: up1.file, 上流の根拠の行: up1.line, 上流の根拠の引用: '再発行', 下流の根拠のファイル: down1.file, 下流の根拠の行: down1.line, 下流の根拠の引用: '再発行' }], 決まらない問い: [] }));
   ok(runScript('collect-proposals.mjs', [work]));
-  // 案に入らなかった記載の候補(decide-ask-mode.mjs が足す)は、この確かめでは、今は決めない答えを出した扱いにして、4 件の案だけを聞く
-  deferUnanswered(work);
+  // 4 件ちょうどの聞き方を確かめるため、下流なしと上流なしの候補を 3 件だけ残し、残りの記載は、このあと、今は決めない答えを出した扱いにする
+  deferUnanswered(work, ['下流なしの案 基本設計 REQ-0003', '下流なしの案 詳細設計 BD-0004', '上流なしの案 コード src/loan.ts::findBook']);
   const ask = JSON.parse(ok(runScript('decide-ask-mode.mjs', [work])).stdout);
   assert.equal(ask.聞き方, 'ユーザー確認');
   assert.deepEqual(ask.候補.map((c) => c.種類), ['つながりの案', '下流なしの案', '下流なしの案', '上流なしの案']);
@@ -64,6 +62,7 @@ try {
   // 承認したつながり: 承認したときの両端の指紋と approval_id を持つ
   const link = q(work, "SELECT l.req, l.bd, l.origin, l.approval_id, l.req_fp = r.fp AS reqsame, l.bd_fp = b.fp AS bdsame FROM req_basic_link l JOIN requirement r ON r.spec_no = l.req JOIN basic_design b ON b.spec_no = l.bd WHERE l.req = 'REQ-0005'")[0];
   assert.deepEqual([link.bd, link.origin, link.reqsame, link.bdsame], ['BD-0004', '承認', 1, 1]);
+  // 期待の並びと比べるため、承認を書いた順に並べる
   const ap = q(work, 'SELECT * FROM approval ORDER BY approval_id');
   assert.deepEqual(ap.map((x) => x.kind), ['つながり', '下流なし却下', '上流なし']);
   assert.equal(ap[0].approval_id, link.approval_id);
@@ -105,6 +104,7 @@ try {
   const w5 = synth('w5', 5);
   answer(w5, '全件', '承認 1,2 却下 3 今は決めない 4');
   assert.deepEqual(JSON.parse(ok(runScript('apply-answers.mjs', [w5])).stdout), { 承認した件数: 2, 却下した件数: 1, 決めなかった件数: 2, 引き継いだ番号の件数: 0, 新しく振った番号の件数: 0 });
+  // 期待の並びと比べるため、番号の順に並べる
   assert.deepEqual(q(w5, "SELECT no FROM no_downstream WHERE layer = '基本設計' ORDER BY no").map((x) => x.no), ['REQ-0001', 'REQ-0002']);
   assert.equal(q(w5, "SELECT COUNT(*) AS n FROM pending WHERE detail LIKE '%deferred%'")[0].n, 2);
   assert.equal(q(w5, 'SELECT answer_text FROM approval LIMIT 1')[0].answer_text, '承認 1,2 却下 3 今は決めない 4', '答えの文を 1 字も変えずに残す');
@@ -138,6 +138,7 @@ try {
   const REQ = path.join(root, 'docs', '要件', '貸出業務.md');
   const BD = path.join(root, 'docs', '基本設計', '貸出.md');
   const reqText = fs.readFileSync(REQ, 'utf8');
+  // 「同じ仕様か」の問い合わせが 2 件出る入力を作るため、要件と基本設計の文を 1 か所ずつ、前の回と似た文に書き換える
   fs.writeFileSync(REQ, reqText.replace('再発行を受け付ける', '再発行を受け付けること'));
   fs.writeFileSync(BD, fs.readFileSync(BD, 'utf8').replace('窓口で本人確認をしてから受け付ける', '窓口で本人確認をしてから受け付けること'));
   const rerun = (w, prev) => {
@@ -173,6 +174,7 @@ try {
   assert.deepEqual(JSON.parse(ok(runScript('apply-answers.mjs', [out2])).stdout), { 承認した件数: 1, 却下した件数: 0, 決めなかった件数: 0, 引き継いだ番号の件数: 0, 新しく振った番号の件数: 0 });
   const refreshed = q(out2, "SELECT l.approval_id, l.req_fp = r.fp AS a, l.bd_fp = b.fp AS b FROM req_basic_link l JOIN requirement r ON r.spec_no = l.req JOIN basic_design b ON b.spec_no = l.bd WHERE l.req = 'REQ-0005'")[0];
   assert.deepEqual([refreshed.a, refreshed.b], [1, 1], '承認し直したつながりは、今の中身の指紋を持つ');
+  // いちばん新しい承認を見るため、新しい順に並べる
   assert.equal(q(out2, 'SELECT kind FROM approval ORDER BY approval_id DESC LIMIT 1')[0].kind, '聞き直し承認');
   assert.equal(q(out2, 'SELECT COUNT(*) AS n FROM approval')[0].n, approvalsMid + 1, '承認は追記だけ');
   const d3 = openLedger(path.join(out2, 'spec.db'));
@@ -188,12 +190,14 @@ try {
 
   // 「同じ仕様ではない」と答えたとき: 今回の記載に新しい番号を振り、前の番号は削除になる。番号は使い回さない
   const out3 = path.join(tmp, 'work3');
+  // 「同じ仕様か」の問い合わせがもう 1 件出る入力を作るため、基本設計の文を、前の回と似た別の文に書き換える
   fs.writeFileSync(BD, fs.readFileSync(BD, 'utf8').replace('窓口で本人確認をしてから受け付けること', '窓口で本人確認をしてから受け付けるものとする'));
   rerun(out3, path.join(out, 'spec.db'));
   const ask4 = JSON.parse(ok(runScript('decide-ask-mode.mjs', [out3])).stdout);
   assert.deepEqual(ask4.候補.map((c) => c.種類), ['同じ仕様か']);
   answer(out3, '候補1', '却下する');
   assert.deepEqual(JSON.parse(ok(runScript('apply-answers.mjs', [out3])).stdout), { 承認した件数: 0, 却下した件数: 1, 決めなかった件数: 0, 引き継いだ番号の件数: 0, 新しく振った番号の件数: 1 });
+  // 期待の並びと比べるため、番号の順に並べる
   assert.deepEqual(q(out3, "SELECT spec_no, status FROM basic_design WHERE spec_no IN ('BD-0004', 'BD-0005') ORDER BY spec_no").map((x) => `${x.spec_no}:${x.status}`), ['BD-0004:削除', 'BD-0005:有効']);
   // 番号を振った記載には、番号でのつなぎを行い、承認したつながりの相手が消えたので ✕ になる
   const d4 = openLedger(path.join(out3, 'spec.db'));
@@ -216,6 +220,7 @@ try {
   answer(sc, `候補${testLink}`, '今は決めない');
   assert.deepEqual(JSON.parse(ok(runScript('apply-answers.mjs', [sc])).stdout), { 承認した件数: 0, 却下した件数: 1, 決めなかった件数: a5.候補.length - 1, 引き継いだ番号の件数: 0, 新しく振った番号の件数: 0 });
   assert.equal(q(sc, "SELECT COUNT(*) AS n FROM req_basic_link WHERE req = 'REQ-0007' AND origin = '承認'")[0].n, 0);
+  // いちばん新しい承認を見るため、新しい順に並べる
   assert.equal(q(sc, "SELECT kind FROM approval ORDER BY approval_id DESC LIMIT 1")[0].kind, '聞き直し却下');
   const last = JSON.parse(ok(runScript('decide-ask-mode.mjs', [sc])).stdout).候補;
   // 今の回では、決めなかった聞き直しも、却下した承認も、聞き直さない。つながりを却下して、上流か下流のつながりがなくなった記載(REQ-0007 と BD-0005)は、「下流なし」「上流なし」の候補として聞く

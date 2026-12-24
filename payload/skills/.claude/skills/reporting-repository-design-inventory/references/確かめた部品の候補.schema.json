@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "確かめた部品の候補の形",
-  "description": "check-component-candidates.mjs が一時フォルダに書く 確かめた部品の候補.json の形。候補は、確かめに合って残った部品の候補で、番号は 1 から並ぶ。外した候補は、1 段目と重なるなどで外した候補。",
+  "description": "check-component-candidates.mjs が一時フォルダに書く 確かめた部品の候補.json の形。候補は、確かめに合って残った部品の候補で、番号は 1 から並ぶ。外した候補は、step 3-1 の collect-inventory.mjs が集めた部品と重なるなどで外した候補。",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -15,6 +15,7 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "識別",
           "番号",
           "名前",
           "ファイル",
@@ -23,6 +24,11 @@
           "部品と見た理由"
         ],
         "properties": {
+          "識別": {
+            "type": "string",
+            "pattern": "^c-[0-9a-f]{16}$",
+            "description": "ファイル、行、引用、名前から作る、候補の識別"
+          },
           "番号": {
             "type": "integer",
             "minimum": 1

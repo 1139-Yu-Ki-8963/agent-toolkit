@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>画面の見た目の現状調査結果</title>
+<style>
+{{共通の CSS}}
+/* このスキルが持つ CSS は並びだけ。色、文字の大きさ、角、余白は var(--so-…) */
+body{padding:var(--so-space-lg);max-width:1100px;margin:0 auto}
+.wide{overflow-x:auto}
+.so-table{width:100%}
+.so-table th,.so-table td{vertical-align:top}
+.so-card{margin-bottom:var(--so-space-lg)}
+.more{margin-top:var(--so-space-xs)}
+.swatch{display:inline-block;width:14px;height:14px;margin-right:var(--so-space-sm);border:1px solid var(--so-line);vertical-align:middle}
+.warning{border:1px solid var(--so-line);padding:var(--so-space-sm)}
+.usage{border-top:1px solid var(--so-line-row);padding-top:var(--so-space-md);margin-top:var(--so-space-md)}
+.usage h4{margin:0 0 var(--so-space-sm)}
+.decided{padding-left:var(--so-space-lg)}
+.shot{max-width:100%;border:1px solid var(--so-line)}
+dt{font-weight:var(--so-weight-h3)}
+dd{margin:0 0 var(--so-space-sm)}
+</style>
+<script>{{切り替えのボタンの JS}}</script></head><body>
+<header class="so-card">
+<h1>画面の見た目の現状調査結果</h1>
+<p>画面のファイルを読んで、今使われている見た目の値と部品を、場所と回数付きで洗い出し、決まらないものを人に見せて、画面の見た目の現状調査結果を出力する。</p>
+<p>画面の見た目の現状調査結果は、今どうなっているかの事実で、正しいかどうかは問わない。どうあるべきか(決まり)は、決めるスキル(generating-design-decision-record)で人が決める。</p>
+<p>普通の HTML のタグとクラスで書かれた部品は、クラスの種類でおよそ 8 割を拾う。回数は、ずれることがある。HTML と SVG の標準のタグにないタグは、すべて部品の仕組みのタグとして拾い、そのほかの部品は、実行者が画面のファイルを読んで探した候補のうち、人が認めたものだけを入れる。</p>
+</header>
+{{調べた範囲の章}}
+{{画面の測定の章}}<section class="so-card"><h2>値の使いみちごとの見つかり方</h2><p>値の使いみち(DESIGN.md のトークンごとの、値を何に使うか)ごとに、案件の中でその使いみちの値が決まっているかを出す。その使いみちらしい使われ方をしている場所が 2 か所以上の値があり、その数が 2 番目の値より多いときに「決まっている」とする。</p>
+{{値の使いみちごとの見つかり方}}</section>
+{{値と部品の章}}
+</body></html>

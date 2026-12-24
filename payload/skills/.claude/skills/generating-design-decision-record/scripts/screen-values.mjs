@@ -4,11 +4,11 @@
 // 読むもの: usage-table.mjs と、引数で渡した画面の見た目の現状調査結果
 // 書くもの: なし
 // 終了コード: なし(部品)
-import crypto from 'node:crypto';
+import { LOOK_FIELDS, lookId } from './content-id.mjs';
 import { candidateValue, matchesUse, order, same, valuesOf } from './usage-table.mjs';
 
 export const MEASURE_KEY = '画面の測定';
-export const LOOK_FIELDS = ['背景の色', '文字の色', '書体', '文字の大きさ', '文字の太さ', '行の高さ', '内側の余白', '外側の余白', '枠線', '角の丸み'];
+export { LOOK_FIELDS };
 export const SOURCE_FILE = '案件の css';
 const SOURCE_BY_KIND = { '外の css': '画面で測った(外の css)', '案件の css': '画面で測った(案件の css)', 'style 属性': '画面で測った(style 属性)' };
 
@@ -39,6 +39,7 @@ export function rankValuesWithScreen(inventory, usage) {
     const screenHits = x.measured.filter((m) => matchesUse(usage, m['プロパティ'], selectorOfMeasured(m)));
     const screenCount = screenHits.reduce((n, m) => n + (m['当たった要素の数'] ?? 0), 0);
     return { x, hits: hitList.length + screenCount, fileHits: hitList.length, screenHits: screenCount, hitList, first: hitList[0] ?? x.occurrences[0] ?? null };
+  // 当たった回数、全体の回数、値の文字の順に並べ、同じ入力でいつも同じ候補を先にする
   }).sort((a, b) => b.hits - a.hits || b.x.count - a.x.count || order(a.x.value, b.x.value));
 }
 
@@ -53,20 +54,15 @@ export function sourcesOf(x) {
   return out;
 }
 
-// 見た目の番号。使いみち、タグ、種類の属性、クラス、見た目の 10 の欄から作るので、測った見た目が変わらなければ変わらない。
-export function lookNumber(use, kind) {
-  const body = JSON.stringify([use, String(kind['タグ']).toLowerCase(), kind['種類の属性'] ?? null, kind['クラス'] ?? [], ...LOOK_FIELDS.map((k) => kind['見た目']?.[k] ?? '')]);
-  return `m-${crypto.createHash('sha256').update(body).digest('hex').slice(0, 16)}`;
-}
-
 // 作りの名前「タグ[type=値].クラス.クラス」。
 export const lookBuild = (kind) => `${String(kind['タグ']).toLowerCase()}${kind['種類の属性'] ? `[type=${kind['種類の属性']}]` : ''}${(kind['クラス'] ?? []).map((c) => `.${c}`).join('')}`;
 
 // 部品の使いみちごとの「画面に出た見た目」の候補。見た目の種類は、回数の多い順(同数は結果の順)に並べる。初めの選択は、回数がいちばん多い見た目。
 export function looksOf(inventory) {
   return (inventory?.[MEASURE_KEY]?.['画面に出た部品'] ?? []).map((u) => {
+    // 回数の多い見た目を先にし、同じ回数は調査の結果の順のままにする
     const options = (u['見た目の種類'] ?? []).map((k, at) => ({ k, at })).sort((a, b) => (b.k['回数'] ?? 0) - (a.k['回数'] ?? 0) || a.at - b.at).map(({ k }) => ({
-      id: lookNumber(u['使いみち'], k),
+      id: lookId(u['使いみち'], k),
       tag: String(k['タグ']).toLowerCase(),
       attr: k['種類の属性'] ?? null,
       classes: k['クラス'] ?? [],

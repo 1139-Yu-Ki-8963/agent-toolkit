@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // 目的: 仕様管理のフォルダに書いた spec.db、spec.sql、仕様管理票.html と、あるときの 文書の読み方の設定.json が決まりに合うかを確かめる。3 つのファイルがあること、spec.sql が spec.db の .dump と同じ文字であること、仕様管理票.html が spec.db から作り直した中身と同じで、外のファイルへの参照を持たず、表の見出しが 8 列で、上の 1 行が「要確認 <件数> 件(仕様 <件数> 件)」の形で、表の外の文が題と上の 1 行だけで、欄の印が ●、−、✕、対象外、空の欄のどれかで空の欄は左の列に ✕ か対象外の欄がある欄だけで、機能の行が要確認の多い順であること
 // 引数: "<仕様管理のフォルダ>"
-// 読むもの: <仕様管理のフォルダ> の spec.db、spec.sql、仕様管理票.html、文書の読み方の設定.json、../references/文書の読み方の設定.schema.json、../.tools/node_modules(Ajv 一式)
+// 読むもの: <仕様管理のフォルダ> の spec.db、spec.sql、仕様管理票.html、文書の読み方の設定.json、../references/文書の読み方の設定.schema.json、../assets/ledger-template.html、../assets/skill-output.css、../assets/skill-output-theme.js、../.tools/node_modules(Ajv 一式。環境変数 SKILL_DATA_CHECK_TOOLS があるときはそのフォルダの node_modules)
 // 書くもの: 標準出力に JSON({"要確認の件数", "仕様の件数"})。外れたときは、標準エラーに「理由: 」(外れた箇所の一覧)と「ユーザーが次にすること: 」で始まる 2 行。環境変数 TMPDIR の下に、形を確かめる一時のファイルを作り、終わる前に消す
-// 終了コード: 0 は決まりに合う。1 は外れる箇所がある。2 は引数の誤り
+// 終了コード: 0 は決まりに合う。1 は外れる箇所があるか、Ajv 一式を読めない。2 は引数の誤り。5 は node:sqlite を使えない
 import fs from 'node:fs';
 import path from 'node:path';
 import { LedgerError, guard, isMain, openLedger } from './ledger-db.mjs';
@@ -19,7 +19,8 @@ export function checkWritten(dir) {
   if (missing.length > 0) return { errors, 要確認: 0, 仕様: 0 };
   const [dbFile, sqlFile, htmlFile] = files;
   let db;
-  try { db = openLedger(dbFile); } catch (e) { return { errors: [`${dbFile} を開けない(${e.reason ?? e.message})`], 要確認: 0, 仕様: 0 }; }
+  // node:sqlite を使えないのは、書いたファイルの外れではないので、終了コード 5 のまま止まる
+  try { db = openLedger(dbFile); } catch (e) { if (e.code === 5) throw e; return { errors: [`${dbFile} を開けない(${e.reason ?? e.message})`], 要確認: 0, 仕様: 0 }; }
   const html = fs.readFileSync(htmlFile, 'utf8');
   if (fs.readFileSync(sqlFile, 'utf8') !== dumpLedgerSql(db)) errors.push(`${sqlFile} が、${dbFile} の .dump の文字と違う`);
   const v = verifyLedgerHtml(html);

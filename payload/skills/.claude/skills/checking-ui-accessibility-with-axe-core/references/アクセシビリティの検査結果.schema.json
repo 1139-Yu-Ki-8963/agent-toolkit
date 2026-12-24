@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "アクセシビリティの検査結果.json の形。SARIF 2.1.0 の使う部分を閉じた形で書いたもの",
-  "description": "画面に axe-core を実行した結果。build-result.mjs が書き、write-outputs.mjs が HTML にし、画面の直しと書き戻しのスキルが読む。違反 1 件は runs[0].results の 1 要素で、kind が fail。要確認 1 件も同じ形の 1 要素で、kind が review。ruleId が axe-core の規則の id、message.text が規則の短い説明(日本語)、level が重さ(違反の critical と serious は error、moderate と minor は warning、要確認は note)、locations[0].physicalLocation.artifactLocation.uri が画面の URL、locations[0].logicalLocations[0].fullyQualifiedName が要素の対象(CSS セレクタ。iframe と shadow DOM をまたぐときは ' >> ' でつなぐ)。規則の説明と helpUri と WCAG のタグは、同じ文を 2 か所に持たないため、runs[0].tool.driver.rules の 1 件にだけ持ち、結果は ruleId で指す。partialFingerprints の fileQuote/v1 は、fingerprint.mjs の fileQuote(<画面の URL か、http(s) のときはパスと問い合わせ>, <対象 + 空白 + 要素の html>) の値で、規則の番号は入れない。内容を決まった形にそろえた番号は partialFingerprints、人が読む通し番号は properties.number(違反は V001 から、要確認は R001 から)。runs[0].properties の 画面 は、開けなかった画面も持つ(開けなかった画面は 理由 を持つ)。",
+  "description": "画面に axe-core を実行した結果。build-result.mjs が書き、write-outputs.mjs が HTML にし、画面の直しと書き戻しのスキルが読む。違反 1 件は runs[0].results の 1 要素で、kind が fail。要確認 1 件も同じ形の 1 要素で、kind が review。ruleId が axe-core の規則の id、message.text がその要素についての axe-core の指摘(日本語)、level が重さ(違反の critical と serious は error、moderate と minor は warning、要確認は none)、locations[0].physicalLocation.artifactLocation.uri が画面の URL、locations[0].logicalLocations[0].fullyQualifiedName が要素の対象(CSS セレクタ。iframe と shadow DOM をまたぐときは ' >> ' でつなぐ)。規則の短い説明(shortDescription)と説明と helpUri と WCAG のタグは、同じ文を 2 か所に持たないため、runs[0].tool.driver.rules の 1 件にだけ持ち、結果は ruleId で指す。partialFingerprints の fileQuote/v1 は、fingerprint.mjs の fileQuote(<画面の URL か、http(s) のときはパスと問い合わせ>, <対象 + 空白 + 要素の html>) の値で、規則の番号は入れない。前の回との比べに使う値は partialFingerprints、別のファイルが 1 件を指す値は properties.識別(画面の URL、規則の id、対象、html から作る)、人が読む通し番号は properties.number(違反は V001 から、要確認は R001 から)。runs[0].properties の 画面 は、開けなかった画面も持つ(開けなかった画面は 理由 を持つ)。",
   "type": "object",
   "additionalProperties": false,
   "required": ["$schema", "version", "runs"],
@@ -64,7 +64,7 @@
               "properties": {
                 "ruleId": { "type": "string", "pattern": "^[a-z0-9-]+$" },
                 "kind": { "enum": ["fail", "review"] },
-                "level": { "enum": ["error", "warning", "note"] },
+                "level": { "enum": ["error", "warning", "none"] },
                 "message": { "$ref": "#/definitions/text" },
                 "locations": {
                   "type": "array",
@@ -114,14 +114,14 @@
                 "properties": {
                   "type": "object",
                   "additionalProperties": false,
-                  "required": ["number", "画面", "impact", "達成基準", "html", "概要"],
+                  "required": ["識別", "number", "画面", "impact", "達成基準", "html"],
                   "properties": {
+                    "識別": { "type": "string", "pattern": "^axeItem/v1:[0-9a-f]{32}$" },
                     "number": { "type": "string", "pattern": "^[VR][0-9]{3,}$" },
                     "画面": { "type": "string", "pattern": "^S[0-9]+$" },
                     "impact": { "enum": ["critical", "serious", "moderate", "minor", null] },
                     "達成基準": { "type": "array", "items": { "type": "string", "pattern": "^[1-4]\\.[0-9]+\\.[0-9]+$" } },
-                    "html": { "type": "string", "minLength": 1 },
-                    "概要": { "type": ["string", "null"], "minLength": 1 }
+                    "html": { "type": "string", "minLength": 1 }
                   }
                 }
               }

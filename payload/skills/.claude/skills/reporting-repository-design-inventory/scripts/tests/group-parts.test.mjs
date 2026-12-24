@@ -2,20 +2,12 @@
 // 目的: group-parts.mjs が、組、決まらない組の保留、部品のまとまりを決め、部品の作りの名前を分けることを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の group-parts.mjs
-// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 書くもの: なし
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
-import { test, after } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { groupParts, parsePartName } from '../group-parts.mjs';
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rdi-'));
-after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const part = (id, タグ, クラス, extra = {}) => ({ id, タグ, 種類の属性: null, クラス, 回数: 1, 出現: [{ ファイル: 'a.html', 行: 1, 引用: `<${タグ}>` }], ...extra });
 
 test('一方のクラスをもう一方がすべて持つ部品は「はい」でつなぎ、一部だけ同じ部品は「決まらない」で保留にする', () => {
@@ -38,13 +30,4 @@ test('部品の作りの名前を、タグ、種類の属性、クラスに分�
   assert.deepEqual(parsePartName('div'), { タグ: 'div', 種類の属性: null, クラス: [] });
   assert.equal(parsePartName('.btn'), null);
   assert.equal(parsePartName('div[kind=a]'), null);
-});
-
-test('コマンドは、JSON の部品から標準出力に JSON を 1 行出す。引数がないときは終了コード 2', () => {
-  const f = path.join(tmp, 'inv.json');
-  fs.writeFileSync(f, JSON.stringify({ 部品: [part('C001', 'div', ['a'])] }));
-  const r = spawnSync(process.execPath, [path.join(HERE, '..', 'group-parts.mjs'), f], { encoding: 'utf8' });
-  assert.equal(r.status, 0);
-  assert.equal(JSON.parse(r.stdout).部品のまとまり.length, 1);
-  assert.equal(spawnSync(process.execPath, [path.join(HERE, '..', 'group-parts.mjs')]).status, 2);
 });

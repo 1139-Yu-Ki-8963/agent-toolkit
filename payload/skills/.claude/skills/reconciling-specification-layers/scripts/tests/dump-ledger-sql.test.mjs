@@ -58,6 +58,15 @@ try {
   const t1 = dumpLedgerSql(big);
   assert.equal(dumpLedgerSql(big), t1);
   assert.ok(t1.split('\n').filter((l) => l.startsWith('INSERT INTO requirement ')).length === 12);
+  // 行を入れた順が番号の順と違うときも、入れた順に並ぶことを確かめるため、一番小さい番号の要件を最後に入れる
+  big.prepare("INSERT INTO requirement(spec_no, status, created_run, text, fp) VALUES('REQ-0000', '有効', 1, '最後に入れた要件', 'f')").run();
+  // INSERT の文から、最初の列の番号だけを取り出す
+  const reqNos = dumpLedgerSql(big).split('\n').filter((l) => l.startsWith('INSERT INTO requirement ')).map((l) => /VALUES\('(REQ-[0-9]+)'/.exec(l)[1]);
+  assert.deepEqual(reqNos, [...Array.from({ length: 12 }, (_, i) => `REQ-${String(i + 1).padStart(4, '0')}`), 'REQ-0000'], '行は、入れた順(rowid)に並ぶ');
+  // 検査の指摘の記録の表(finding_record)がある DB も、止まらずに書き出す
+  big.exec('CREATE TABLE finding_record(a)');
+  big.prepare('INSERT INTO finding_record VALUES(?)').run('指摘');
+  assert.ok(dumpLedgerSql(big).includes("INSERT INTO finding_record VALUES('指摘');"));
   // 知らない表があるときは、書き出さずに止まる
   big.exec('CREATE TABLE extra(a)');
   assert.throws(() => dumpLedgerSql(big), (e) => e instanceof LedgerError && e.reason.includes('extra') && e.next.length > 0);

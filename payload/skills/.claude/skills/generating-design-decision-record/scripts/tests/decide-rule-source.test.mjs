@@ -1,16 +1,18 @@
 #!/usr/bin/env node
 // 目的: decide-rule-source.mjs が、雛形の一覧の行の形でルールの場所の種類(ファイル、フォルダ、URL、雛形の ZIP のファイル、展開したフォルダ、トップの URL)を見分け、雛形の元の ZIP と同じものだけ雛形を使うか作り直さないと決め、違う ZIP とトップの URL では中止し、名前の違う展開したフォルダはほかの文書と同じに読むことを、架空の雛形の行を持つ一覧と、実物の雛形の一覧で、source-<番号>.json と終了コードで確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の decide-rule-source.mjs、read-existing-design.mjs、template-list.mjs と、assets/雛形の一覧.json
+// 読むもの: 1 つ上の decide-rule-source.mjs、read-existing-design.mjs、template-list.mjs、step-json.mjs と、assets/雛形の一覧.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { existingDesign } from './step-json.mjs';
 import { decide, kindOf } from '../decide-rule-source.mjs';
 import { readTemplates } from '../template-list.mjs';
 
@@ -79,10 +81,11 @@ test('トップの URL は、最新の ZIP の名前が雛形の元と同じと�
   assert.equal((await decide('https://example.net/rule/', none, { templates: LIST })).雛形, '使わない');
 });
 
-test('実物の雛形の一覧を読み、一覧の行の ZIP の名前と展開したフォルダとトップの URL を、その行の雛形と見分ける', async () => {
+test('実物の雛形の一覧を読み、一覧の行の ZIP の名前と展開したフォルダとトップの URL を、その行の雛形と見分ける', { skip: AJV_SKIP }, async () => {
   const rows = readTemplates();
   assert.ok(rows.length >= 1);
   for (const t of rows) {
+    // ZIP の名前から .zip を除き、展開したフォルダの名前にする
     const dir = path.join(D, 'real', t['ZIP の名前'].replace(/\.zip$/, ''));
     fs.mkdirSync(dir, { recursive: true });
     const r = await decide(dir, none);
@@ -91,17 +94,18 @@ test('実物の雛形の一覧を読み、一覧の行の ZIP の名前と展開
   }
 });
 
-test('コマンドは、source-<番号>.json を書き、雛形を使うときは終了コード 3、使わないときは 0、場所がないときは 1、引数の誤りは 2', () => {
+test('コマンドは、source-<番号>.json を書き、雛形を使うときは終了コード 5、使わないときは 0、場所がないときは 1、引数の誤りは 2', { skip: AJV_SKIP }, () => {
   const tmp = path.join(D, 'tmp');
   fs.mkdirSync(tmp);
-  fs.writeFileSync(path.join(tmp, '既にある DESIGN.md.json'), JSON.stringify(none));
+  fs.writeFileSync(path.join(tmp, '既にある DESIGN.md.json'), JSON.stringify(existingDesign()));
   const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
   const plain = run(path.join(D, 'a.md'), tmp, '1');
   assert.equal(plain.status, 0, plain.stderr);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(tmp, 'source-1.json'), 'utf8')), { 番号: 1, 場所: path.join(D, 'a.md'), 種類: 'ファイル', 雛形: '使わない' });
   const real = readTemplates()[0];
+  // ZIP の名前から .zip を除き、展開したフォルダの名前にする
   const dir = run(path.join(D, 'real', real['ZIP の名前'].replace(/\.zip$/, '')), tmp, '2');
-  assert.equal(dir.status, 3, dir.stderr);
+  assert.equal(dir.status, 5, dir.stderr);
   assert.equal(JSON.parse(fs.readFileSync(path.join(tmp, 'source-2.json'), 'utf8')).状態, '雛形を使う');
   const missing = run(path.join(D, 'ない.md'), tmp, '3');
   assert.equal(missing.status, 1);

@@ -1,0 +1,226 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "決まりの取り出しの結果の形",
+  "description": "step 5-6 で scripts/compose-rules.mjs が書く「rules-<番号>.json」の形。人の選択と実行者が書いた値から組み立てた、ルールの文書 1 件の規則と、入れなかった決まりと、決まりでない文を持つ。引用がルールの文書の本文にあることは、scripts/check-extracted-rules.mjs が確かめる",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "規則",
+    "入れなかった決まり",
+    "食い違う決まりの組",
+    "決まりでない",
+    "トークンの定義",
+    "Overview の文"
+  ],
+  "properties": {
+    "規則": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "置く節",
+          "規則の文",
+          "決まりの対象",
+          "引用",
+          "重さ",
+          "確かめる場所",
+          "合格の例",
+          "違反の例",
+          "例文の出どころ",
+          "トークン",
+          "番号"
+        ],
+        "properties": {
+          "置く節": {
+            "enum": [
+              "Colors",
+              "Typography",
+              "Layout",
+              "Elevation & Depth",
+              "Shapes",
+              "Motion",
+              "Components",
+              "Accessibility"
+            ]
+          },
+          "規則の文": {
+            "type": "string",
+            "minLength": 1
+          },
+          "決まりの対象": {
+            "type": "string",
+            "description": "その決まりが、どの画面のどの部分についての決まりか。元の文から決まらず、人も書き入れなかったときは、空の文字列",
+            "pattern": "^[^\\n]*$"
+          },
+          "引用": {
+            "type": "string",
+            "minLength": 1
+          },
+          "重さ": {
+            "enum": [
+              "直す",
+              "できれば直す"
+            ]
+          },
+          "確かめる場所": {
+            "enum": [
+              "コード",
+              "画面",
+              "コードと画面"
+            ]
+          },
+          "合格の例": {
+            "type": "string",
+            "minLength": 1
+          },
+          "違反の例": {
+            "type": "string",
+            "minLength": 1
+          },
+          "例文の出どころ": {
+            "enum": [
+              "元の文から作った",
+              "実行者が書いた"
+            ]
+          },
+          "トークン": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "番号": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      }
+    },
+    "入れなかった決まり": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "引用",
+          "理由",
+          "番号"
+        ],
+        "properties": {
+          "引用": {
+            "type": "string",
+            "minLength": 1
+          },
+          "理由": {
+            "type": "string",
+            "minLength": 1
+          },
+          "番号": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      }
+    },
+    "食い違う決まりの組": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "勧める側の引用",
+          "採らなかった側の引用",
+          "理由"
+        ],
+        "properties": {
+          "勧める側の引用": {
+            "type": "string",
+            "minLength": 1
+          },
+          "採らなかった側の引用": {
+            "type": "string",
+            "minLength": 1
+          },
+          "理由": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "決まりでない": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "番号",
+          "理由"
+        ],
+        "properties": {
+          "番号": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "理由": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "トークンの定義": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "名前",
+          "値",
+          "引用"
+        ],
+        "properties": {
+          "名前": {
+            "type": "string",
+            "minLength": 1
+          },
+          "値": {
+            "type": "string",
+            "minLength": 1
+          },
+          "引用": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "Overview の文": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "引用"
+        ],
+        "properties": {
+          "引用": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

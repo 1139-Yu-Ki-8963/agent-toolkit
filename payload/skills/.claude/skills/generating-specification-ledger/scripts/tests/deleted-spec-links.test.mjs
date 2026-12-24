@@ -35,7 +35,7 @@ try {
   const before = (() => { const d = openLedger(path.join(out, 'spec.db')); const r = d.prepare("SELECT COUNT(*) AS n FROM req_basic_link WHERE req = 'REQ-0001'").get().n; d.close(); return r; })();
   assert.equal(before, 2, '前の回は、REQ-0001 の基本設計へのつながりを 2 行持つ(承認 1、番号 1)');
 
-  // 要件の 1 行(R-01)を文書から消す
+  // 要件 REQ-0001 が削除になる 2 回目の入力を作るため、要件の 1 行(R-01)を文書から消す
   const REQ = path.join(root, 'docs', '要件', '貸出業務.md');
   const text = fs.readFileSync(REQ, 'utf8');
   assert.ok(text.includes('| R-01 |'));
@@ -45,6 +45,7 @@ try {
   const d2 = openLedger(path.join(run2, 'spec.db'));
   assert.equal(d2.prepare("SELECT status FROM requirement WHERE spec_no = 'REQ-0001'").get().status, '削除', '消えた仕様は、状態が削除になる');
   // その仕様を端に持つつながりは、行を消さずに、state が「端の仕様を削除」になる(番号のつながりも、承認したつながりも)
+  // 期待の並びと比べるため、つながりの出どころの順に並べる
   const rows = d2.prepare("SELECT bd, origin, state, approval_id FROM req_basic_link WHERE req = 'REQ-0001' ORDER BY origin").all();
   assert.deepEqual(rows.map((r) => `${r.origin}:${r.state}`), ['承認:端の仕様を削除', '番号:端の仕様を削除']);
   assert.ok(rows.find((r) => r.origin === '承認').approval_id > 0, '承認の履歴を残す');
@@ -56,6 +57,10 @@ try {
   d2.close();
   answerAll(run2);
   must(runScript('write-ledger.mjs', [run2, path.join(tmp, 'out2')]), '消したあとの書き出し');
+  // 仕様管理票.html に埋め込んだ JSON から、消えた要件の行の印を取り出す
+  const html = fs.readFileSync(path.join(tmp, 'out2', '仕様管理票.html'), 'utf8');
+  const data = JSON.parse(/<script id="ledger-data" type="application\/json">(.*?)<\/script>/s.exec(html)[1]);
+  assert.deepEqual(data.rows.find((r) => r[0] === 'REQ-0001')[4], [4, 4, 4, 4, 4, 4], '仕様管理票でも、消えた要件のつながりを疎通に数えない');
   const fin = openLedger(path.join(tmp, 'out2', 'spec.db'));
   assert.equal(fin.prepare("SELECT COUNT(*) AS n FROM req_basic_link WHERE state = '端の仕様を削除'").get().n, 2, '書き出した spec.db にも、行が残る');
   fin.close();

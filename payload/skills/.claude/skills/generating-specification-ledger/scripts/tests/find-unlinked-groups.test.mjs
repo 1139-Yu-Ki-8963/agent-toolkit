@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: find-unlinked-groups.mjs が、番号でつながらなかった記載を、機能 1 つの、隣り合う工程の 6 つの対ごとの案の組にまとめ、対象外の工程の対を作らず、下流が名指した上流とだけつなぐ案を通し、1 つの組の上流の記載を 30 件までに分け、下流の候補を 60 件までにし、人が「書かない」「上流がない」と承認した記載を除き、すべてつながっているときは組を 0 件にすることを確かめる
+// 目的: find-unlinked-groups.mjs が、番号でつながらなかった記載を、機能 1 つの、隣り合う工程の 6 つの対ごとの案の組にまとめ、対象外の工程の対を作らず、下流が 1 件から 4 件の上流を名指したときは案をスクリプトが作り、5 件以上のときは名指した上流とだけつなぐ案を通して、実行者の案がないときだけスクリプトが 1 件を作り、対象外の工程の記載とつながりを人に聞かず、1 つの組の上流の記載を 30 件までに分け、下流の候補を 60 件までにし、人が「書かない」「上流がない」と承認した記載を除き、記載が 0 件のときは組を 0 件にすることを確かめる
 // 引数: なし
-// 読むもの: ../find-unlinked-groups.mjs
+// 読むもの: ../find-unlinked-groups.mjs、../collect-proposals.mjs、../check-link-proposals.mjs、../find-unanswered-items.mjs、../decide-ask-mode.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import assert from 'node:assert/strict';
@@ -9,7 +9,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DEFAULT_READING, addRun, createLedger, featureId, fingerprint, insertSpec } from '../ledger-db.mjs';
 import { findUnlinkedGroups } from '../find-unlinked-groups.mjs';
-import { loadGroup, namedUpstreams, verifyProposals } from '../check-link-proposals.mjs';
+import { collectProposals } from '../collect-proposals.mjs';
+import { groupView, loadGroup, namedFallback, namedUpstreams, verifyProposals } from '../check-link-proposals.mjs';
 import { findUnansweredItems } from '../find-unanswered-items.mjs';
 import { collectCandidates } from '../decide-ask-mode.mjs';
 import { inputArgs, prepare, runScript } from './pipeline-helper.mjs';
@@ -39,6 +40,7 @@ try {
   const { openLedger } = await import('../ledger-db.mjs');
   const db0 = openLedger(path.join(work, 'spec.db'));
   assert.deepEqual(db0.prepare("SELECT item_key FROM proposal_group WHERE group_no = ? AND side = 'down'").all(codeGroup.組の番号).map((x) => x.item_key), ['src/loan.ts::findBook']);
+  // 期待の並びと比べるため、組に入れた順に並べる
   assert.deepEqual(db0.prepare("SELECT item_key, place FROM proposal_group WHERE group_no = 1 AND side = 'up' ORDER BY rowid").all().map((x) => x.item_key), ['REQ-0003', 'REQ-0005', 'REQ-0006', 'REQ-0007']);
   db0.close();
   // 流し直すと、組を作り直す(同じ結果)
@@ -70,7 +72,7 @@ try {
   assert.ok(db.prepare("SELECT 1 FROM proposal_group WHERE item_key = 'REQ-0002'").get());
   db.close();
 
-  // すべてつながっている DB では、案の組が 0 件で、案を出す組が「なし」
+  // 記載が 0 件の DB では、案の組が 0 件で、案を出す組が「なし」
   const { db: full } = buildMarksScenario(path.join(tmp, 'c.db'));
   for (const sql of ['DELETE FROM pending', 'DELETE FROM req_basic_link', 'DELETE FROM basic_detail_link', 'DELETE FROM detail_code_link', 'DELETE FROM test_link', 'DELETE FROM no_downstream', 'DELETE FROM requirement', 'DELETE FROM basic_design', 'DELETE FROM detailed_design', 'DELETE FROM code_symbol', 'DELETE FROM test_case']) full.exec(sql);
   assert.deepEqual(findUnlinkedGroups(full), { 案の組の一覧: [], 案を出す組: 'なし' });
@@ -85,20 +87,38 @@ try {
   const utest = (key, name, ref) => n.prepare("INSERT INTO test_case(test_key, level, file, line, name, fp, ref_raw, ref_no) VALUES(?, '単体', 'tests/unit/r.test.ts', 1, ?, ?, ?, ?)").run(key, name, key, ref, ref);
   utest('t1', '返却日が未来日ならエラー(P-02 の手順 1)', null);
   utest('t0', 'P-02 の既存のテスト', 'DD-00002');
-  const groupsOf = () => findUnlinkedGroups(n).案の組の一覧.filter((g) => g.下流の工程 === '単体テスト').map((g) => loadGroup(n, g.組の番号)).filter((g) => g.down.some((d) => d.key === 't1'));
+  const groupsOf = () => findUnlinkedGroups(n).案の組の一覧.filter((g) => g.下流の工程 === '単体テスト').map((g) => loadGroup(n, g.組の番号)).filter((g) => g.名指し.has('t1'));
   const [g2] = groupsOf();
-  assert.deepEqual(g2.名指し.get('t1'), { ups: ['DD-00002'], ids: ['P-02'] });
+  assert.deepEqual(g2.名指し.get('t1'), { ups: ['DD-00002'], ids: ['P-02'], idOf: { 'DD-00002': 'P-02' } });
+  // 名指した上流が 1 件から 4 件の下流は、案をスクリプトが作り、実行者が読む組の記載に入らない
+  assert.deepEqual(g2.名指しの案.map((p) => [p.up.key, p.down.key, p.id]), [['DD-00002', 't1', 'P-02']]);
+  assert.ok(!groupView(g2.組の番号, g2).下流の記載.some((d) => d.番号 === 't1'));
   assert.ok(g2.up.some((u) => u.key === 'DD-00002'), '名指した上流は、番号でつながったテストがあっても、組に入る');
-  const link = (up) => ({ 上流の番号: up, 下流の番号: 't1', 上流の根拠のファイル: 'docs/詳細設計/返却.md', 上流の根拠の行: 3, 上流の根拠の引用: '返却日', 下流の根拠のファイル: 'tests/unit/r.test.ts', 下流の根拠の行: 1, 下流の根拠の引用: '返却日' });
-  const proposal = (ups) => ({ 組の番号: g2.組の番号, つながりの案: ups.map(link), 下流なしの案: [], 上流なしの案: [], 案なしの番号の一覧: [...g2.up.map((u) => u.key).filter((k) => !ups.includes(k)), ...(ups.length ? [] : ['t1'])], 決まらない問い: [] });
-  assert.deepEqual(verifyProposals(proposal(['DD-00002']), g2), []);
-  assert.match(verifyProposals(proposal(['DD-00001']), g2).join('、'), /名指した上流\(DD-00002\)とだけつなぐ/);
-  assert.match(verifyProposals(proposal([]), g2).join('、'), /名指した上流とのつながりの案がない/);
   // 番号の後ろに「-1」や「-手順1」が続くテストの名前も、名指しになる
   for (const name of ['P-02-1 未来日はエラー', 'P-02-手順1']) assert.deepEqual(namedUpstreams(n, '詳細設計', '単体テスト', [{ key: 'x', text: name }]).get('x')?.ups, ['DD-00002'], name);
   // 同じ文書の番号が 2 件あるときは、その 2 件だけが名指しになる
   dd('DD-00003', 'P-02', 'docs/詳細設計/予約.md', 'P-02 予約を取り消す');
   assert.deepEqual(groupsOf()[0].名指し.get('t1').ups, ['DD-00002', 'DD-00003']);
+  // 名指しの案は、実行者の案の JSON がなくても、2 件とも問い合わせ中になる
+  assert.deepEqual(collectProposals(n, path.join(tmp, 'なし')), { つながりの案: 2 });
+  // 期待の並びと比べるため、上流の番号の順に並べる
+  assert.deepEqual(n.prepare('SELECT up_no, down_no, question FROM pending ORDER BY up_no').all().map((x) => [x.up_no, x.down_no, x.question.includes('根拠の語: P-02')]), [['DD-00002', 't1', true], ['DD-00003', 't1', true]]);
+  n.prepare('DELETE FROM pending').run();
+  // 同じ文書の番号が 5 件以上あるときは、実行者が、名指した上流だけから 1 件以上を選ぶ
+  for (const k of [4, 5, 6]) dd(`DD-0000${k}`, 'P-02', 'docs/詳細設計/予約.md', `P-02 予約の手順 ${k}`);
+  const g5 = groupsOf().find((g) => g.up.some((u) => u.key === 'DD-00002'));
+  assert.equal(g5.名指しの案.length, 0);
+  assert.ok(groupView(g5.組の番号, g5).下流の記載.some((d) => d.番号 === 't1'));
+  const link = (up) => ({ 上流の番号: up, 下流の番号: 't1', 上流の根拠のファイル: 'docs/詳細設計/返却.md', 上流の根拠の行: 3, 上流の根拠の引用: '返却日', 下流の根拠のファイル: 'tests/unit/r.test.ts', 下流の根拠の行: 1, 下流の根拠の引用: '返却日' });
+  const proposal = (ups) => ({ 組の番号: g5.組の番号, つながりの案: ups.map(link), 決まらない問い: [] });
+  assert.deepEqual(verifyProposals(proposal(['DD-00002']), g5), []);
+  // 名指した上流の残りの番号が見本で変わっても合うようにするため、先頭の番号のあとを .* とする
+  assert.match(verifyProposals(proposal(['DD-00001']), g5).join('、'), /名指した上流\(DD-00002、.*\)とだけつなぐ/);
+  // 実行者の案がない名指しの下流は、識別子を文に持つ、組の記載で先に並ぶ 1 件との案を、スクリプトが作る。実行者の案があるときは作らない
+  assert.deepEqual(verifyProposals(proposal([]), g5), []);
+  assert.deepEqual(namedFallback(proposal([]), g5).map((p) => [p.up.key, p.down.key, p.id]), [[g5.up.find((u) => u.text.includes('P-02')).key, 't1', 'P-02']]);
+  assert.deepEqual(namedFallback(proposal(['DD-00003']), g5), []);
+  n.prepare("DELETE FROM detailed_design WHERE spec_no IN ('DD-00004', 'DD-00005', 'DD-00006')").run();
   // 対象外の工程の対は、案の組を作らず、人にも聞かない
   n.prepare("DELETE FROM source_file WHERE layer = '単体テスト'").run();
   assert.deepEqual(findUnlinkedGroups(n).案の組の一覧.filter((g) => g.下流の工程 === '単体テスト'), []);
@@ -109,6 +129,7 @@ try {
   const aid = Number(n.prepare("INSERT INTO approval(kind, approved_by, approved_at, answer_text, content_hash, subject) VALUES('つながり', '鈴木', '2026-12-01', '承認する', 'h', 'test_link')").run().lastInsertRowid);
   n.prepare("INSERT INTO test_link(spec_no, level, test_key, spec_fp, test_fp, origin, approval_id) VALUES('DD-00002', '単体', 't0', 'old', 'old', '承認', ?)").run(aid);
   assert.deepEqual(collectCandidates(n), []);
+  // 工程が対象に戻ったときだけ聞き直すことを確かめるため、単体テストの行だけを書き、ほかの行の書き込みを捨てる代わりの DB を渡す
   addParsedSources({ prepare: (sql) => ({ run: (p, l) => { if (l === '単体テスト') n.prepare(sql).run(p, l); } }) });
   assert.deepEqual(collectCandidates(n).map((c) => c.種類), ['下流なしの案', '聞き直し'], '工程があれば、聞き直す');
   n.close();
@@ -129,6 +150,7 @@ try {
   assert.equal(copied.status, 0, copied.stderr);
   const view1 = JSON.parse(fs.readFileSync(path.join(work2, '組の記載', '1', '組の記載.json'), 'utf8'));
   for (const it of [...view1.上流の記載, ...view1.下流の記載]) {
+    // 写しのファイルと比べるために、欄「場所」から行の番号を除いたパスを取り出す
     const rel = /^(.*) [0-9]+ 行$/.exec(it.場所)[1];
     assert.equal(fs.readFileSync(path.join(work2, '組の記載', '1', rel), 'utf8'), fs.readFileSync(path.join(root2, rel), 'utf8'), `${rel} の写しが元と同じ`);
   }

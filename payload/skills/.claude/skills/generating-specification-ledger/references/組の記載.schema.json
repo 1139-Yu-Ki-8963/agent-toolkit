@@ -1,18 +1,29 @@
 {
-  "title": "組の記載(組の記載/<案の組の番号>.json)の形",
-  "description": "step 5-2 が案の組ごとに一時フォルダへ書き、step 5-4 の実行者が読む、組の上流の記載と下流の記載の番号、場所、文。",
+  "title": "組の記載(組の記載/<案の組の番号>/組の記載.json)の形",
+  "description": "step 5-2 が案の組ごとに一時フォルダへ書き、step 5-5 の実行者が読む、組の上流の記載と下流の記載の番号、場所、文と、その番号のすべての一覧。",
   "type": "object",
   "additionalProperties": false,
-  "required": ["組の番号", "機能", "上流の工程", "下流の工程", "上流の記載", "下流の記載"],
+  "required": ["組の番号", "機能", "上流の工程", "下流の工程", "上流の記載", "下流の記載", "番号の一覧"],
   "properties": {
     "組の番号": { "type": "integer", "minimum": 1 },
     "機能": { "type": "string", "minLength": 1 },
-    "上流の工程": { "type": "string", "minLength": 1 },
-    "下流の工程": { "type": "string", "minLength": 1 },
-    "上流の記載": { "type": "array", "items": { "$ref": "#/definitions/記載" } },
-    "下流の記載": { "type": "array", "items": { "$ref": "#/definitions/記載" } }
+    "上流の工程": { "enum": ["要件", "基本設計", "詳細設計"] },
+    "下流の工程": { "enum": ["基本設計", "詳細設計", "コード", "単体テスト", "結合テスト", "総合テスト"] },
+    "上流の記載": { "type": "array", "items": { "$ref": "#/definitions/上流の記載" } },
+    "下流の記載": { "type": "array", "items": { "$ref": "#/definitions/記載" } },
+    "番号の一覧": { "type": "array", "items": { "type": "string", "minLength": 1 } }
   },
   "definitions": {
+    "上流の記載": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["番号", "場所", "文"],
+      "properties": {
+        "番号": { "type": "string", "pattern": "^(REQ-[0-9]{4,}|BD-[0-9]{4,}|DD-[0-9]{5,})$" },
+        "場所": { "type": "string", "minLength": 1 },
+        "文": { "type": "string", "minLength": 1 }
+      }
+    },
     "記載": {
       "type": "object",
       "additionalProperties": false,

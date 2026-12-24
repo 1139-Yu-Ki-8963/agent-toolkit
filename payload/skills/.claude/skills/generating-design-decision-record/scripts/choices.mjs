@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // 目的: 選ぶ画面と選択のファイルが共に使う部品(値の使いみちと段の判定(表は assets/値の使いみちの表.json、判定は usage-table.mjs)、作り、決定の候補の組み立て(画面の測定を持つ結果では、画面で測った値の候補と、部品の使いみちごとの画面に出た見た目の選びも持つ)、選択の確かめの印、選択の確かめ)。build-choices.mjs、find-choices.mjs、write-decisions.mjs が読み込んで使う
 // 引数: なし(部品。実行しない)
-// 読むもの: buildCandidates が <一時フォルダのパス>/振り分け-<番号>.json と 食い違い.json、引数で渡した画面の見た目の現状調査結果、DESIGN.md の本文、決定の記録の本文
+// 読むもの: buildCandidates が <一時フォルダのパス>/振り分け-<番号>.json と 食い違い.json、references/ の 文の振り分け.schema.json と 食い違い.schema.json(check-data.mjs 経由)、引数で渡した画面の見た目の現状調査結果、DESIGN.md の本文、決定の記録の本文、assets/値の使いみちの表.json(usage-table.mjs 経由)
 // 書くもの: なし
 // 終了コード: なし(読めないときは例外を投げる)
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { FORMS, readChecked } from './check-data.mjs';
 import { buildName, parseDecisions } from './read-decisions.mjs';
 import ruleDocument from './read-rule-document.js';
 import { SECTIONS } from './check-extracted-rules.mjs';
@@ -36,8 +37,9 @@ export const CONFLICTS_NAME = '食い違い.json';
 
 // 一時フォルダの 振り分け-<番号>.json を、番号の順に読む。
 export function readClasses(tmp) {
+  // 名前の番号だけを取り出し、10 が 2 より先に来ないように、数の順に並べる
   const numbers = fs.readdirSync(tmp).map((f) => f.match(/^振り分け-(\d+)\.json$/)?.[1]).filter(Boolean).map(Number).sort((a, b) => a - b);
-  return new Map(numbers.map((n) => [n, JSON.parse(fs.readFileSync(path.join(tmp, `振り分け-${n}.json`), 'utf8'))['文']]));
+  return new Map(numbers.map((n) => [n, readChecked(path.join(tmp, `振り分け-${n}.json`), FORMS.classes)['文']]));
 }
 
 // 表で規則になった文の「<文書の番号>:<候補の番号>」。
@@ -70,7 +72,7 @@ export function kindsByGroup(sel) {
   return out;
 }
 
-// 前に保存した選択を、初めの選択にする。値と部品は、内容の番号で照らす。文と食い違いの番号(<文書の番号>:<候補の番号>)は流すたびに変わり得るので、同じ版(同じ決定の候補)の選択のときだけ引き継ぐ。
+// 前の決定の選択を、初めの選択にする。値と部品は、内容の番号で照らす。文と食い違いの番号(<文書の番号>:<候補の番号>)は流すたびに変わり得るので、同じ版(同じ決定の候補)の選択のときだけ引き継ぐ。
 export function applyPrevious(c, prev, version) {
   if (!prev) return c;
   const roles = valuesByRole(prev);
@@ -98,7 +100,9 @@ export function applyPrevious(c, prev, version) {
 }
 export const HTML_NAME = '決定の選択.html';
 // HTML に戻る終了コードの「次にすること」の文。利用者は step の番号を知らないので、行き先は HTML のパスで示す。
-export const redoText = (result, targets = []) => `${path.join(result, HTML_NAME)} で選び直して、もう一度保存する${targets.length ? `(直す所: ${[...new Set(targets)].slice(0, 10).join('、')})` : ''}。`;
+export const redoText = (result, targets = []) => `${path.join(result, HTML_NAME)} で選び直して、できた文をコピーしてチャットに貼る${targets.length ? `(直す所: ${[...new Set(targets)].slice(0, 10).join('、')})` : ''}。`;
+// 中止したあとに、もう一度の依頼で、決定の選択の画面から選び直すときの「次にすること」の文。
+export const rerunText = (targets = []) => `決定の記録を作るスキルをもう一度依頼し、決定の選択の画面で選び直す${targets.length ? `(直す所: ${[...new Set(targets)].slice(0, 10).join('、')})` : ''}。前の選びは、今の候補にある分だけ、画面の初めの選択に入る。`;
 // 中止する終了コードで、HTML の選び直しでは直らないときの「次にすること」の文。
 export const REMAKE = '決定の記録を作るスキルをもう一度依頼して、決定の選択の HTML を作り直す。';
 export const CANDIDATES_NAME = '決定の候補.json';
@@ -154,7 +158,7 @@ function scaleChoice(inventory, scale) {
 // 値の使いみちと段ごとの選び。前の決定の値の内容の番号が候補にあるときは、その候補を初めに選ぶ。前の決定の値の内容の番号が候補にないときは、初めは保留にし、その前の決定は決定の記録から外す(決定の記録の値の内容の番号は、今の画面の見た目の現状調査結果にある番号だけを指す)。前の決定がないときは、勧める候補を初めに選ぶ。
 function valueChoices(inventory, decided) {
   const findings = inventory[FINDINGS_KEY] ?? buildFindings(inventory);
-  return [...USAGES.map((u) => roleChoice(inventory, u, findings)), ...SCALES.map((s) => scaleChoice(inventory, s))].map(({ names, ...c }) => {
+  return [...USAGES().map((u) => roleChoice(inventory, u, findings)), ...SCALES().map((s) => scaleChoice(inventory, s))].map(({ names, ...c }) => {
     const old = decided.values.filter((d) => names.includes(d.token));
     const has = (candidate, d) => candidate.tokens.some((t) => t.token === d.token) && candidate.ids.includes(d.valueNumber);
     const match = old.length ? c.candidates.find((x) => old.every((d) => has(x, d))) : null;
@@ -167,6 +171,7 @@ const byUse = (a, b) => b.count - a.count || a.classes.length - b.classes.length
 
 // 部品のまとまりの変種の、初めの区分。並べ方で最初の作りは基本、ほかは変種。
 function proposeKinds(variants) {
+  // 初めの選択の決まり(回数、クラスの少なさ、作りの文字)の順で、最初の作りを基本にする
   const [best] = [...variants].sort(byUse);
   return Object.fromEntries(variants.map((v) => [v.id, v === best ? '基本' : '変種']));
 }
@@ -181,10 +186,12 @@ export function buildCandidates({ inventory, recordText, tmp }) {
   const groups = allGroups.filter((x) => x.variants.length >= 2);
   // 前の決定とまとまりの組を、同じ作りが多いもの、基本の作りを持つもの、記録の順の順に引き継ぐ。画面の見た目の現状調査結果のまとまりの並びで結果が変わらないように、同じときは作りの名前の順にする。
   const matched = new Map();
+  // 作りの並びが違っても、同じまとまりを同じ文字列にする
   const names = (x) => x.variants.map((v) => v.build).sort().join(' ');
   const candidates = decided.parts.flatMap((d, at) => groups.map((x) => {
     const shared = d.builds.filter((b) => x.variants.some((v) => v.id === b.number));
     return { d, x, at, count: shared.length, base: shared.some((b) => b.kind === '基本') ? 1 : 0 };
+  // 同じ作りの多さ、基本の作りの有無、記録の順、作りの名前の順に並べ、入力の並びで結果が変わらないようにする
   })).filter((c) => c.count > 0).sort((a, b) => b.count - a.count || b.base - a.base || a.at - b.at || (names(a.x) < names(b.x) ? -1 : 1));
   for (const c of candidates) if (!matched.has(c.x) && !usedParts.has(c.d.id)) { matched.set(c.x, c.d); usedParts.add(c.d.id); }
   // 引き継ぐまとまりがなく、今の作りが作り 1 つのまとまりにだけある前の決定は、drop に入れる。drop の行は、決定の記録に残す。
@@ -211,6 +218,7 @@ export function buildCandidates({ inventory, recordText, tmp }) {
       // 基本が 2 つ以上になったときは、このまとまりに結び付いた決定の基本を残し、なければ並べ方で最初の基本を残す。ほかは変種にする。
       const bases = variants.filter((v) => kinds[v.id] === '基本').sort((a, b) => (prior(b)?.d === d ? 1 : 0) - (prior(a)?.d === d ? 1 : 0) || byUse(a, b));
       for (const v of bases.slice(1)) kinds[v.id] = '変種';
+      // 前の基本の作りがないときに、並べ方で最初の作りを基本にするため、同じ決まりで並べる
       const used = variants.filter((v) => kinds[v.id] !== '使わない').sort(byUse);
       if (used.length && !used.some((v) => kinds[v.id] === '基本')) {
         // 前の基本の作りが別のまとまり(作りが 1 つのまとまりも含む)に移ったときは、基本を黙って決めずに、人に選ばせる。前の基本の作りが画面の見た目の現状調査結果からなくなったときは、並べ方で最初の作りを基本にする。
@@ -248,7 +256,7 @@ export function buildCandidates({ inventory, recordText, tmp }) {
       s.ref = n === 1 ? s.text : `${s.text}␞${n}`;
     }
     const f = path.join(tmp, CONFLICTS_NAME);
-    if (fs.existsSync(f)) conflicts = JSON.parse(fs.readFileSync(f, 'utf8'))['組'].map((p, i) => ({ id: String(i + 1), keys: p['文'], why: p['理由'] }));
+    if (fs.existsSync(f)) conflicts = readChecked(f, FORMS.conflicts)['組'].map((p, i) => ({ id: String(i + 1), keys: p['文'], why: p['理由'] }));
   }
   const kept = {
     values: decided.values.filter((d) => !values.some((c) => c.from.includes(d.id))).map((d) => `${d.id}: ${d.role}(${d.token}) ${d.value}`),
@@ -281,7 +289,9 @@ export function canonical(sel) {
     if (Array.isArray(x)) return x.map(sorted);
     if (x && typeof x === 'object') {
       var o = {};
-      Object.keys(x).sort().forEach(function (k) { o[k] = sorted(x[k]); });
+      // 欄の書かれた順が違っても、同じ中身が同じ文字列になるように、欄の名前の順に並べる
+      // 識別と番号は、書いたあとに付ける欄なので、画面で作る印と同じになるように除く
+      Object.keys(x).sort().forEach(function (k) { if (k !== '識別' && k !== '番号') o[k] = sorted(x[k]); });
       return o;
     }
     return x;
@@ -301,6 +311,7 @@ export function targetsOf(candidates, problems) {
   const text = new Map((candidates.sentences ?? []).map((s) => [s.key, s.text]));
   return problems.flatMap((p) => {
     let m;
+    // 誤りの文の頭の形(文、値、まとまり、見た目、組)ごとに、直す所の番号を取り出す
     if ((m = p.match(/^(?:文|食い違う組 \d+ で採る文) (\d+:\d+)/))) return [`文「${text.get(m[1])}」`];
     if ((m = p.match(/^値 (\S+) の選び/)) || (m = p.match(/^(\S+) の値に/))) return [`値 ${m[1]}`];
     if ((m = p.match(/^(g-[0-9a-f]{16})/))) return [`部品のまとまり ${m[1]}`];
@@ -317,6 +328,7 @@ export function selectionProblems(candidates, sel) {
   for (const [key, numbers] of valuesByRole(sel)) {
     const candidate = values.get(key) && candidateOf(values.get(key), numbers);
     if (!candidate) { out.push(`値 ${key} の選び ${JSON.stringify(numbers)} が、値の内容の番号の候補にない`); continue; }
+    // DESIGN.md のコードの文字の中に書くと形が崩れる、逆引用符と改行を見つける
     for (const t of candidate.tokens) if (/[`\n]/.test(t.value)) out.push(`${t.token} の値に逆引用符か改行があり、DESIGN.md に書けない`);
   }
   const kindsOfGroups = kindsByGroup(sel);

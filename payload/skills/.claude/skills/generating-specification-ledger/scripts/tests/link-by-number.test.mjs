@@ -43,6 +43,7 @@ try {
   db.prepare("INSERT INTO code_symbol(sym_key, file, line, name, fp, ref_raw, ref_no) VALUES('a.ts::f', 'a.ts', 1, 'f', 'x1', 'DD-00001', NULL), ('a.ts::g', 'a.ts', 5, 'g', 'x2', 'DD-99999,REQ-0001', NULL), ('a.ts::h', 'a.ts', 9, 'h', 'x3', 'P-01', NULL)").run();
   db.prepare("INSERT INTO test_case(test_key, level, file, line, name, fp, ref_raw, ref_no) VALUES('t1', '単体', 't.ts', 1, 'a', 'y1', 'DD-00001,P-01', NULL), ('t2', '結合', 't.ts', 2, 'b', 'y2', 'DD-00001', NULL), ('t3', '総合', 't.ts', 3, 'c', 'y3', 'REQ-0001', NULL), ('t4', '総合', 't.ts', 4, 'd', 'y4', 'R-02,R-09', NULL)").run();
   const c = linkByNumber(db);
+  // 期待の並びと比べるため、つながりの両端の番号の順に並べる
   const rb = db.prepare('SELECT req, bd, origin FROM req_basic_link ORDER BY bd, req').all().map((x) => `${x.req}>${x.bd}`);
   assert.deepEqual(rb, ['REQ-0001>BD-0001', 'REQ-0002>BD-0002', 'REQ-0001>BD-0006', 'REQ-0002>BD-0006'], '仕様の番号を先に、文書の番号をそのあとに当てる。自分の文書の番号(BD-0001 の B-01)、重なる文書の番号(R-09)、消えた要件(R-06)、当たらない番号(R-99)、別の工程の番号(DD-00001)は、つなぎにしない');
   assert.deepEqual(db.prepare('SELECT bd, dd FROM basic_detail_link').all().map((x) => `${x.bd}>${x.dd}`), ['BD-0002>DD-00001']);
@@ -52,6 +53,7 @@ try {
   assert.equal(l.bd_fp, fingerprint('B-01 REQ-0001 に基づく設計'));
   assert.equal(l.origin, '番号');
   // コード: 詳細設計の番号だけをつなぎ、DD-99999 と、別の工程の番号と、文書の番号(詳細設計の P-01)の扱い
+  // 期待の並びと比べるため、関数のキーの順に並べる
   assert.deepEqual(db.prepare('SELECT dd, sym_key FROM detail_code_link ORDER BY sym_key').all().map((x) => `${x.dd}>${x.sym_key}`), ['DD-00001>a.ts::f', 'DD-00001>a.ts::h']);
   assert.equal(db.prepare("SELECT ref_no FROM code_symbol WHERE sym_key = 'a.ts::g'").get().ref_no, null);
   // テスト: 工程ごとに、当たる工程の番号だけをつなぐ。1 つのテストが 2 つ以上の番号を書いたときは、最初の番号を ref_no に、残りを test_link に持つ

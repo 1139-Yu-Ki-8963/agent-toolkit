@@ -8,15 +8,17 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { readRunRecord } from '../check-inputs.mjs';
 import { openLedger } from '../ledger-db.mjs';
 import { approveLink, buildBaseline, inputArgs, reconcile, runScript, writeCleanProject } from './pipeline-helper.mjs';
-import { tmpDir } from './ledger-fixture.mjs';
+import { tmpDir, writeLoanSample } from './ledger-fixture.mjs';
 import { AJV_SKIP } from './ajv-skip.mjs';
 
 const edit = (root, rel, from, to) => {
   const f = path.join(root, rel);
   const t = fs.readFileSync(f, 'utf8');
   assert.ok(t.includes(from), `${rel} に ${from} がある`);
+  // 今の文書やコードを前の回と違う中身にするために、文の 1 か所だけを置き換える
   fs.writeFileSync(f, t.replace(from, to));
 };
 const setup = (tmp, name) => {
@@ -40,18 +42,34 @@ test('指摘の引用の確かめ', { skip: AJV_SKIP }, () => {
     ok(first);
     const drift = sarif(a.spec).find((r) => r.ruleId === 'spec-drift');
     assert.equal(drift.locations[0].physicalLocation.region.snippet.text, 'lookup');
-    // 前の版が書いた記録の形(引用に工程の名前、16 桁の指紋)にしても、同じ指摘として続く
+    // 前の版が書いた記録の形(欄の名前 fp と fpTarget、指紋。引用に工程の名前、16 桁の指紋。表 finding_record がなく、指摘の記録を run の JSON に持つ)にしても、同じ指摘として続く
     const db = openLedger(a.db);
+    // いちばん新しい回(検査した回)の行を取るために、回の番号の大きい順に並べて 1 行目を選ぶ
     const row = db.prepare('SELECT run_id, reading_config FROM run ORDER BY run_id DESC LIMIT 1').get();
     const j = JSON.parse(row.reading_config);
+    j.検査の結果 = { ...j.検査の結果, 指紋: j.検査の結果['fileQuoteTarget/v1'] };
+    delete j.検査の結果['fileQuoteTarget/v1'];
+    j.指摘の記録 = readRunRecord(db, row.run_id).指摘の記録;
+    db.exec('DROP TABLE finding_record');
     for (const x of j.指摘の記録) {
+      x.fpTarget = x['fileQuoteTarget/v1'];
+      delete x['fileQuoteTarget/v1'];
+      delete x['fileQuote/v1'];
       if (x.rule === 'spec-drift') x.quote = `関数 ${x.quote}`;
       x.fp = '0123456789abcdef';
     }
     db.prepare('UPDATE run SET reading_config = ? WHERE run_id = ?').run(JSON.stringify(j), row.run_id);
     db.close();
+    const gone = path.join(path.dirname(a.spec), '消えたとき');
+    fs.cpSync(a.spec, gone, { recursive: true });
     ok(reconcile(a.root, a.spec));
     assert.deepEqual(sarif(a.spec).filter((r) => r.ruleId === 'spec-drift').map((r) => r.baselineState), ['unchanged']);
+    // 前の版の記録にあり、今の回で消えた指摘は、今の作り方の指紋と、工程の名前を外した引用を持つ absent になる
+    edit(a.root, 'src/a.ts', 'return card.trim();', 'return card;');
+    ok(reconcile(a.root, gone));
+    const old = sarif(gone).filter((r) => r.ruleId === 'spec-drift');
+    assert.deepEqual(old.map((r) => [r.baselineState, r.locations[0].physicalLocation.region.snippet.text, r.partialFingerprints['fileQuote/v1']]), [['absent', 'lookup', drift.partialFingerprints['fileQuote/v1']]]);
+    edit(a.root, 'src/a.ts', 'return card;', 'return card.trim();');
     // SARIF の引用を書き換えると、引用の確かめが外れる
     {
       const f = path.join(a.spec, '検査の指摘.sarif.json');
@@ -61,19 +79,43 @@ test('指摘の引用の確かめ', { skip: AJV_SKIP }, () => {
       fs.writeFileSync(f, JSON.stringify(j2, null, 2));
       const bad = runScript('check-outputs.mjs', [a.spec, ...inputArgs(a.root)]);
       assert.equal(bad.status, 1);
-      assert.match(bad.stderr, /行に引用がない/);
+      assert.ok(bad.stderr.includes('行に引用がない'), bad.stderr);
       fs.writeFileSync(f, original);
     }
     // 読み直したあとに行がずれたファイルは、引用が外れる
     fs.writeFileSync(path.join(a.root, 'docs/要件/a.md'), `足した行\n${fs.readFileSync(path.join(a.root, 'docs/要件/a.md'), 'utf8')}`);
     const shifted = runScript('check-outputs.mjs', [a.spec, ...inputArgs(a.root)]);
     assert.equal(shifted.status, 1);
-    assert.match(shifted.stderr, /行に引用がない/);
+    assert.ok(shifted.stderr.includes('行に引用がない'), shifted.stderr);
 
     const b = setup(tmp, 'b');
     fs.writeFileSync(path.join(b.root, 'src/a.ts'), '// 中身を消した\n');
     edit(b.root, 'docs/要件/a.md', '| R-01 | 会員は本を借りられる |\n', '');
     ok(reconcile(b.root, b.spec));
+
+    // 同じ上流の仕様に「つながりの案」の問い合わせが 2 件残っていても、番号が重ならず、変えない入力では unchanged のまま続く
+    const c = setup(tmp, 'c');
+    const cdb = openLedger(c.db);
+    for (const down of ['BD-0001', 'BD-0009']) cdb.prepare("INSERT INTO pending(kind, col, req, up_no, down_no, question, detail) VALUES('つながりの案', '基本設計', 'REQ-0001', 'REQ-0001', ?, ?, NULL)").run(down, `${down} につなぐか`);
+    cdb.close();
+    const askedNos = [];
+    for (let i = 0; i < 3; i++) {
+      ok(reconcile(c.root, c.spec));
+      const pend = sarif(c.spec).filter((r) => r.ruleId === 'spec-pending');
+      assert.equal(pend.length, 2);
+      assert.equal(new Set(pend.map((r) => r.properties.番号)).size, 2, '番号は重ならない');
+      if (i > 0) assert.ok(pend.every((r) => r.baselineState === 'unchanged'), '変えない入力では unchanged');
+      askedNos.push(pend.map((r) => r.properties.番号).join());
+    }
+    assert.equal(new Set(askedNos).size, 1, '番号を引き継ぐ');
+
+    // 抜けのある要件が「同じ仕様か」の問い合わせ中になっても、今のファイルにない前の回の文を、引用の外れにしない
+    const d = { root: path.join(tmp, 'd'), spec: path.join(tmp, 'd-spec') };
+    writeLoanSample(d.root);
+    buildBaseline(d.root, d.spec);
+    edit(d.root, 'docs/要件/貸出業務.md', '会員証をなくしたときは、再発行を受け付ける', '紛失の届けが出たら新しいカードを渡す');
+    for (let i = 0; i < 2; i++) ok(reconcile(d.root, d.spec));
+    assert.ok(sarif(d.spec).some((r) => r.ruleId === 'spec-pending') && sarif(d.spec).some((r) => r.ruleId === 'spec-gap'));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

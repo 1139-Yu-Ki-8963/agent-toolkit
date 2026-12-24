@@ -6,6 +6,7 @@
 // 終了コード: 0 は出した。2 は呼び出しの誤りか、読めない
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { fillRecordIds, makeId } from './record-ids.mjs';
 
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 
@@ -16,6 +17,7 @@ export function buildName({ tag, attr, classes }) {
 
 // 作りの名前から、タグと種類の属性とクラスを読む(構造を持たない作りに使う)。
 export function parseBuildName(name) {
+  // 作りの名前「タグ[type=値].クラス」を、タグ、種類の属性、クラスの 3 つに分ける
   const m = String(name).match(/^([^.[]+)(?:\[type=([^\]]*)\])?((?:\.[^.]+)*)$/);
   if (!m) return { tag: String(name), attr: null, classes: [] };
   return { tag: m[1], attr: m[2] ?? null, classes: m[3] ? m[3].slice(1).split('.') : [] };
@@ -28,13 +30,27 @@ function evidenceOf(x) {
 
 export const evidenceJson = (e) => (e ? { ファイル: e.file, 行: e.line, 引用: e.quote } : null);
 
-// 前の版の欄の名前を新しい名前として読む前処理。形のファイルの検査の前に呼ぶ。前の版の決定の記録の値の決定の欄「役割」は「値の使いみち」に、前の版の決定の選択の値の選びの欄「役のキー」は「値の使いみちのキー」に読み替える。欄の並びは変えない。新しい名前を持つ組は、そのまま返す。
+// 前の版の欄の名前を新しい名前として読む前処理。形のファイルの検査の前に呼ぶ。前の版の決定の記録の値の決定の欄「役割」は「値の使いみち」に、前の版の決定の選択の値の選びの欄「役のキー」は「値の使いみちのキー」に読み替える。前の版の決定の記録の項目には、record-ids.mjs で識別と番号を付ける。欄の並びは変えない。新しい名前を持つ組は、そのまま返す。
 const renameField = (item, from, to) => (isObject(item) && from in item && !(to in item) ? Object.fromEntries(Object.entries(item).map(([k, v]) => [k === from ? to : k, v])) : item);
 export function migrateRecord(json) {
-  return isObject(json) && Array.isArray(json['値']) ? { ...json, 値: json['値'].map((x) => renameField(x, '役割', '値の使いみち')) } : json;
+  return fillRecordIds(isObject(json) && Array.isArray(json['値']) ? { ...json, 値: json['値'].map((x) => renameField(x, '役割', '値の使いみち')) } : json);
 }
 export function migrateSelection(json) {
-  return isObject(json) && Array.isArray(json['値']) ? { ...json, 値: json['値'].map((x) => renameField(x, '役のキー', '値の使いみちのキー')) } : json;
+  if (!isObject(json) || !Array.isArray(json['値'])) return json;
+  const out = { ...json, 値: json['値'].map((x) => renameField(x, '役のキー', '値の使いみちのキー')) };
+  const items = [...out['値'], ...(Array.isArray(out['部品']) ? out['部品'] : []), ...(Array.isArray(out['画面に出た見た目']) ? out['画面に出た見た目'] : [])];
+  return items.every((x) => isObject(x) && !('識別' in x)) ? addSelectionIds(out) : out;
+}
+
+// 決定の選択の値、部品、画面に出た見た目の 1 件ごとに、中身から作る番号(欄 識別)と、並びの順の通し番号(欄 番号)を付ける。確かめの印は、この 2 つの欄を除いた中身から作る。
+export function addSelectionIds(sel) {
+  const add = (list, prefix, letter, materialsOf) => list.map((x, i) => { const { 識別: _old, 番号: _no, ...rest } = x; return { 識別: makeId(prefix, materialsOf(x)), 番号: `${letter}${String(i + 1).padStart(3, '0')}`, ...rest }; });
+  return {
+    ...sel,
+    値: add(sel['値'], 'sv-', 'V', (x) => [x['値の使いみちのキー'], x['値の内容の番号']]),
+    部品: add(sel['部品'], 'sp-', 'P', (x) => [x['まとまりの内容の番号'], x['部品の内容の番号']]),
+    ...(sel['画面に出た見た目'] ? { 画面に出た見た目: add(sel['画面に出た見た目'], 'sl-', 'M', (x) => [x['使いみち']]) } : {}),
+  };
 }
 
 // 決定の記録の JSON(読み込み済みの値)から、値の決定と部品の決定を読む。形は、書く前と読む前に形のファイルで確かめた JSON だけを渡す。前の版の記録の欄は、migrateRecord で読み替えてから読む。
@@ -73,4 +89,4 @@ function main(argv) {
   return 0;
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exitCode = main(process.argv.slice(2));
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));

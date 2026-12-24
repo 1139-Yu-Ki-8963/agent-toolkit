@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: make-sample.mjs が、ブラウザなしで見本の JSON と HTML を書き、2 回作った中身が同じで、スキルの samples/ の見本と同じで、JSON が形のファイルに合うかを確かめる
 // 引数: なし
-// 読むもの: ../make-sample.mjs、../../samples/アクセシビリティの検査結果.html、../../references/アクセシビリティの検査結果.schema.json
+// 読むもの: ../make-sample.mjs、../check-shape.mjs、../../samples/アクセシビリティの検査結果.html、../../references/アクセシビリティの検査結果.schema.json。これらが読む references/ と assets/ の形のファイルと部品、.tools/ の Ajv 一式を含む
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import assert from 'node:assert/strict';

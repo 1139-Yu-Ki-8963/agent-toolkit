@@ -3,7 +3,7 @@
 // 引数: "<仕様管理のフォルダ>" <要確認の件数> <仕様の件数> [<変更なしのパス> ...]
 // 読むもの: なし
 // 書くもの: 標準出力に 7 行(1 行目は太字の見出し)。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は表示を出した。2 は引数の誤り(件数が 0 以上の整数でない)
+// 終了コード: 0 は表示を出した。1 は想定していない誤り。2 は引数の誤り(件数が 0 以上の整数でない)
 import { guard, isMain } from './ledger-db.mjs';
 
 const NAMES = ['spec.db', 'spec.sql', '仕様管理票.html', '検査の指摘.sarif.json'];
@@ -19,6 +19,7 @@ export function resultLines(dir, needs, total, unchanged = []) {
 
 function main() {
   const [dir, needs, total, ...unchanged] = process.argv.slice(2);
+  // 件数の 2 つの引数が 0 以上の整数でないときに、誤った件数を表示しないために、数字だけの文かを見る
   if (!dir || !/^[0-9]+$/.test(needs ?? '') || !/^[0-9]+$/.test(total ?? '')) {
     console.error('理由: 表示を出すスクリプトの引数が、"<仕様管理のフォルダ>" と 0 以上の整数 2 つ(要確認の件数、仕様の件数)で始まる形でない');
     console.error('ユーザーが次にすること: node "<SKILL.md があるフォルダ>/scripts/show-result.mjs" "<仕様管理のフォルダ>" <要確認の件数> <仕様の件数> [<変更なしのパス> ...] の形で、もう一度実行する');

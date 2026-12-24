@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "values-<番号>.json の形",
-  "description": "実行者が step 5-4 で、ルールの文書 1 件ごとに書く、規則にする文の値とトークンの定義と Overview の文。人が規則にした文だけを持つことと、規則の文の中身は、scripts/compose-rules.mjs が確かめる。合格の例と違反の例は、元の文から作れない規則と、前の記録から引き継げない規則だけが書く(欄は持たなくてよい。持たない規則が作れないときは、compose-rules.mjs が外れにする)",
+  "description": "実行者が step 5-6 で、ルールの文書 1 件ごとに書く、規則にする文の値とトークンの定義と Overview の文。人が規則にした文だけを持つことと、規則の文の中身は、scripts/compose-rules.mjs が確かめる。合格の例と違反の例は、元の文から作れない規則と、前の記録から引き継げない規則だけが書く(欄は持たなくてよい。持たない規則が作れないときは、compose-rules.mjs が外れにする)",
   "type": "object",
   "additionalProperties": false,
   "required": [

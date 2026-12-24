@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: write-choice.mjs が、ユーザーの答えの文を 1 字も変えずに受け、入れる候補の番号を読んで承認を 部品の候補の選択.json に追記し、読めない答えと候補にない番号を終了コード 1 で返すことを確かめる
+// 目的: write-choice.mjs が、組ごとの答えの文のファイルから入れる候補の番号を読み、すべての組を 1 つの承認にまとめて 部品の候補の選択.json に追記し、読めない組だけの質問の文を、聞く候補が 4 件以下なら終了コード 1、5 件以上なら 5 で返すことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の write-choice.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -12,47 +12,84 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { answerPath, candidateId } from '../choice-lib.mjs';
+import { collect } from '../collect-inventory.mjs';
+import { writeInventory } from '../inventory-file.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rdi-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-const list = path.join(tmp, '確かめた部品の候補.json');
-fs.writeFileSync(list, JSON.stringify({ 候補: [1, 2, 3].map((n) => ({ 番号: n, 名前: `div.c${n}`, ファイル: 'a.js', 行: n, 引用: `x${n}`, 部品と見た理由: '理由' })), 外した候補: [] }));
-const results = path.join(tmp, 'r');
-fs.mkdirSync(results);
-const run = (...a) => spawnSync(process.execPath, [path.join(HERE, '..', 'write-choice.mjs'), list, results, ...a], { encoding: 'utf8' });
-const saved = () => JSON.parse(fs.readFileSync(path.join(results, '部品の候補の選択.json'), 'utf8')).承認;
+// 候補が count 件の一覧と、結果のフォルダと、組ごとの答えの文のファイルを作り、write-choice.mjs を流す。
+const setup = (name, count) => {
+  const dir = path.join(tmp, name);
+  const results = path.join(dir, 'r');
+  fs.mkdirSync(results, { recursive: true });
+  // 候補の引用がある、プロジェクトのファイルと、その調べた結果。
+  const project = path.join(dir, 'project');
+  fs.mkdirSync(project);
+  fs.writeFileSync(path.join(project, 'a.html'), '<p>a</p>\n');
+  fs.writeFileSync(path.join(project, 'a.js'), Array.from({ length: count }, (_, i) => `x${i + 1}\n`).join(''));
+  // Ajv を読めない環境では、このあとの確かめを飛ばすので、調べた結果も書かない
+  if (!AJV_SKIP) writeInventory(path.join(results, '画面の見た目の現状調査結果.json'), collect(project, '2026-01-15T09:00'));
+  const list = path.join(dir, '確かめた部品の候補.json');
+  fs.writeFileSync(list, JSON.stringify({ 候補: Array.from({ length: count }, (_, i) => {
+    const c = { 番号: i + 1, 名前: `div.c${i + 1}`, ファイル: 'a.js', 行: i + 1, 引用: `x${i + 1}`, 部品と見た理由: '理由' };
+    return { 識別: candidateId(c), ...c };
+  }), 外した候補: [] }));
+  return {
+    answer: (group, text) => fs.writeFileSync(answerPath(list, group), text),
+    run: () => spawnSync(process.execPath, [path.join(HERE, '..', 'write-choice.mjs'), list, results], { encoding: 'utf8' }),
+    file: path.join(results, '部品の候補の選択.json'),
+    saved: () => JSON.parse(fs.readFileSync(path.join(results, '部品の候補の選択.json'), 'utf8')).承認,
+  };
+};
+const chosen = (a) => a.候補への答え.filter((x) => x.答え === '入れる').map((x) => x.名前);
 
-test('「1,3」の答えから、番号 1 と 3 の承認を書く', { skip: AJV_SKIP }, () => {
-  const r = run('1,3');
+test('答えの文のファイルの「1,3」から、候補 1 と 3 の承認を書く', { skip: AJV_SKIP }, () => {
+  const s = setup('a', 3);
+  s.answer(1, '1,3');
+  const r = s.run();
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(JSON.parse(r.stdout), { 入れる候補の番号: [1, 3] });
-  assert.deepEqual(saved().at(-1).入れる.map((x) => x.番号), [1, 3]);
-  assert.match(saved().at(-1).一覧の版, /^[0-9a-f]{64}$/);
+  assert.deepEqual(chosen(s.saved().at(-1)), ['div.c1', 'div.c3']);
+  assert.deepEqual(s.saved().at(-1).候補への答え.map((x) => x.答え), ['入れる', '入れない', '入れる'], '入れない候補の答えも残す');
 });
 
-test('「すべて」と「1 件も入れない」の答えを読み、承認を追記する(前の承認を消さない)', { skip: AJV_SKIP }, () => {
-  assert.equal(run('候補をすべて入れる(推奨)').status, 0);
-  assert.equal(run('1 件も入れない').status, 0);
-  const a = saved();
-  assert.deepEqual(a.map((x) => x.入れる.length), [2, 3, 0]);
-});
-
-test('選択肢の名前をつないだ答え(「候補 1、候補 3」「すべての候補を入れる(推奨)」)から番号を読む', { skip: AJV_SKIP }, () => {
-  assert.deepEqual(JSON.parse(run('候補 1、候補 3').stdout), { 入れる候補の番号: [1, 3] });
-  assert.deepEqual(JSON.parse(run('候補 2').stdout), { 入れる候補の番号: [2] });
-  assert.deepEqual(JSON.parse(run('すべての候補を入れる(推奨)').stdout), { 入れる候補の番号: [1, 2, 3] });
-  assert.deepEqual(JSON.parse(run('番号付きの一覧への答え: 2,3').stdout), { 入れる候補の番号: [2, 3] });
-});
-
-test('読めない答えと候補にない番号は、終了コード 1 と標準エラーの 2 行で、承認を書かない', { skip: AJV_SKIP }, () => {
-  const before = fs.readFileSync(path.join(results, '部品の候補の選択.json'), 'utf8');
-  for (const bad of ['一部だけ入れる', '9']) {
-    const r = run(bad);
-    assert.equal(r.status, 1, bad);
-    assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/);
+test('選択肢の名前(「すべての候補を入れる」「1 件も入れない」)を読み、承認を追記する(前の承認を消さない)', { skip: AJV_SKIP }, () => {
+  const s = setup('b', 3);
+  for (const text of ['候補 2', 'すべての候補を入れる', '1 件も入れない']) {
+    s.answer(1, text);
+    assert.equal(s.run().status, 0, text);
   }
-  assert.equal(fs.readFileSync(path.join(results, '部品の候補の選択.json'), 'utf8'), before);
+  assert.deepEqual(s.saved().map((x) => chosen(x).length), [1, 3, 0]);
+});
+
+test('12 件の候補では、2 組の答えの文を 1 つの承認にまとめ、読めない組だけの質問の文を終了コード 5 で返す', { skip: AJV_SKIP }, () => {
+  const s = setup('c', 12);
+  s.answer(1, '2,10');
+  s.answer(2, '3');
+  const bad = s.run();
+  assert.equal(bad.status, 5);
+  assert.deepEqual(JSON.parse(bad.stdout).質問の文の一覧.map((q) => q.組), [2]);
+  assert.equal(JSON.parse(bad.stdout).聞く候補の件数, 12, '読めない組だけを出すときも、聞く候補の件数は変えない');
+  assert.equal(fs.existsSync(s.file), false, '読めない組があるときは、承認を書かない');
+  s.answer(2, 'すべて');
+  const ok = s.run();
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.equal(s.saved().length, 1);
+  assert.deepEqual(chosen(s.saved()[0]), ['div.c2', 'div.c10', 'div.c11', 'div.c12']);
+});
+
+test('読めない答え、候補にない番号、答えの文のファイルがないときは、終了コード 1 と標準エラーの 2 行で、承認を書かない', { skip: AJV_SKIP }, () => {
+  const s = setup('d', 3);
+  for (const bad of [null, '一部だけ入れる', '9']) {
+    if (bad !== null) s.answer(1, bad);
+    const r = s.run();
+    assert.equal(r.status, 1, String(bad));
+    // 理由の文を直してもテストが落ちないように、2 行の形だけを見る
+    assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/);
+    assert.equal(fs.existsSync(s.file), false);
+  }
 });
 
 test('引数が足りないときは、終了コード 2', () => {

@@ -6,12 +6,13 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { canonical } from '../choices.mjs';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildName, migrateRecord, migrateSelection, parseBuildName, parseDecisions } from '../read-decisions.mjs';
+import { buildName, migrateRecord, migrateSelection, parseBuildName, parseDecisions, addSelectionIds } from '../read-decisions.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'read-decisions.mjs');
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'read-decisions-'));
@@ -57,21 +58,30 @@ test('JSON でない文字列と、組でない JSON は、problems に挙げる
 const OLD_ROLE = '役割';
 const OLD_KEY = '役のキー';
 
-test('前の版の決定の記録の欄「役割」は、「値の使いみち」として読み、欄の並びを変えない', () => {
+test('前の版の決定の記録の欄「役割」は、「値の使いみち」として読み、欄の並びを変えず、識別を先頭に付ける', () => {
   const old = { 値: [{ 決定の番号: 'D1', [OLD_ROLE]: '主の色', トークンの名前: 'colors.primary', 値: '#111111', 値の内容の番号: 'v-0123456789abcdef', 根拠: null, 使われた回数: 3, 決めた日: '2026-01-01' }], 部品: [] };
   const migrated = migrateRecord(old);
-  assert.deepEqual(Object.keys(migrated['値'][0]), ['決定の番号', '値の使いみち', 'トークンの名前', '値', '値の内容の番号', '根拠', '使われた回数', '決めた日']);
+  assert.deepEqual(Object.keys(migrated['値'][0]), ['識別', '決定の番号', '値の使いみち', 'トークンの名前', '値', '値の内容の番号', '根拠', '使われた回数', '決めた日']);
   assert.equal(migrated['値'][0]['値の使いみち'], '主の色');
   assert.equal(parseDecisions(JSON.stringify(old)).values[0].role, '主の色');
   // 新しい欄を持つ記録は、そのまま読む。
   assert.deepEqual(migrateRecord(migrated), migrated);
 });
 
-test('前の版の決定の選択の欄「役のキー」は、「値の使いみちのキー」として読み、新しい欄はそのまま読む', () => {
+test('前の版の決定の選択の欄「役のキー」は、「値の使いみちのキー」として読み、識別と番号を持たない版には付け、持つ版はそのまま読む', () => {
   const old = { 版: 'x', 値: [{ [OLD_KEY]: 'colors.primary', 値の内容の番号: 'v-0123456789abcdef' }], 部品: [] };
-  assert.deepEqual(Object.keys(migrateSelection(old)['値'][0]), ['値の使いみちのキー', '値の内容の番号']);
+  assert.deepEqual(Object.keys(migrateSelection(old)['値'][0]), ['識別', '番号', '値の使いみちのキー', '値の内容の番号']);
   assert.equal(migrateSelection(old)['値'][0]['値の使いみちのキー'], 'colors.primary');
-  const now = { 値: [{ 値の使いみちのキー: 'colors.primary', 値の内容の番号: 'v-0123456789abcdef' }] };
+  const now = addSelectionIds({ 値: [{ 値の使いみちのキー: 'colors.primary', 値の内容の番号: 'v-0123456789abcdef' }], 部品: [] });
   assert.deepEqual(migrateSelection(now), now);
   assert.deepEqual(migrateSelection('x'), 'x');
+});
+
+test('決定の選択の 1 件ごとの識別は中身から決まり、番号は並びの順で、確かめの印は識別と番号を付けても変わらない', () => {
+  const sel = { 版: 'x', 値: [{ 値の使いみちのキー: 'spacing', 値の内容の番号: 'v-1' }, { 値の使いみちのキー: 'spacing', 値の内容の番号: 'v-2' }], 部品: [{ まとまりの内容の番号: 'g-1', 部品の内容の番号: 'p-1', 区分: '基本' }], 画面に出た見た目: [{ 使いみち: 'ボタン', 見た目の番号: null }], 文: {}, 食い違い: {} };
+  const r = addSelectionIds(sel);
+  assert.deepEqual([r['値'][0].番号, r['値'][1].番号, r['部品'][0].番号, r['画面に出た見た目'][0].番号], ['V001', 'V002', 'P001', 'M001']);
+  assert.notEqual(r['値'][0].識別, r['値'][1].識別);
+  assert.equal(addSelectionIds({ ...sel, 値: [sel['値'][1], sel['値'][0]] })['値'][1].識別, r['値'][0].識別, '並びが違っても、同じ中身は同じ識別になる');
+  assert.equal(canonical(r), canonical(sel));
 });

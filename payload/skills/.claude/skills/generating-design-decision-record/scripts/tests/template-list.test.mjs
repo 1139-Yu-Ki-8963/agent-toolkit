@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -17,11 +18,11 @@ const REL = path.join('assets', '雛形の一覧.json');
 const theirs = path.join(path.dirname(SKILL), 'generating-design-md-and-system-html', REL);
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'template-list-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
-const ROW = { 題名: '見本のデザインシステム', 'ZIP の名前の形': 'sample-ds-\\d{8}\\.zip', 'ZIP の名前': 'sample-ds-20260101.zip', 'ZIP の場所': 'https://example.com/ds/sample-ds-20260101.zip', sha256: 'aaaa', 'トップの URL の形': '^https://example.com/ds/?$', 'リソースの URL': 'https://example.com/ds/resources/' };
+const ROW = { 題名: '見本のデザインシステム', 'ZIP の名前の形': 'sample-ds-\\d{8}\\.zip', 'ZIP の名前': 'sample-ds-20260101.zip', 'ZIP の場所': 'https://example.com/ds/sample-ds-20260101.zip', sha256: 'a'.repeat(64), 'トップの URL の形': '^https://example.com/ds/?$', 'リソースの URL': 'https://example.com/ds/resources/', 雛形のファイル: '見本の雛形.md', 入れなかった決まりのファイル: '見本に入れなかった決まり.md', 雛形から入れないトークン: [], 'Overview から外す行の形': '^見本は', '既にある Overview に足す行の形': '^出典' };
 let n = 0;
 const write = (rows) => { const f = path.join(D, `${++n}.json`); fs.writeFileSync(f, JSON.stringify({ 雛形: rows })); return f; };
 
-test('架空の行の一覧を読み、ZIP の名前、展開したフォルダ、トップの URL の形を正規表現にする', () => {
+test('架空の行の一覧を読み、ZIP の名前、展開したフォルダ、トップの URL の形を正規表現にする', { skip: AJV_SKIP }, () => {
   const [r] = readTemplates(write([ROW]));
   assert.ok(zipRe(r, true).test('sample-ds-20991231.zip'));
   assert.ok(!zipRe(r, true).test('x-sample-ds-20991231.zip'));
@@ -31,9 +32,9 @@ test('架空の行の一覧を読み、ZIP の名前、展開したフォルダ�
   assert.equal(readTemplates(write([])).length, 0);
 });
 
-test('項目を欠く行、\\.zip で終わらない形、形に合わない ZIP の名前は、読めない', () => {
+test('項目を欠く行、\\.zip で終わらない形、形に合わない ZIP の名前は、読めない', { skip: AJV_SKIP }, () => {
   assert.throws(() => readTemplates(write([{ ...ROW, sha256: '' }])), /sha256/);
-  assert.throws(() => readTemplates(write([{ ...ROW, 'ZIP の名前の形': 'sample-ds-\\d{8}' }])), /\.zip で終わらない/);
+  assert.throws(() => readTemplates(write([{ ...ROW, 'ZIP の名前の形': 'sample-ds-\\d{8}' }])), /ZIP の名前の形: 値が正規表現/);
   assert.throws(() => readTemplates(write([{ ...ROW, 'ZIP の名前': 'other.zip' }])), /形に合わない/);
 });
 

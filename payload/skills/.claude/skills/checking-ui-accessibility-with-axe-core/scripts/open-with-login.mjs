@@ -1,16 +1,18 @@
 #!/usr/bin/env node
 // 目的: e2e/ の利用者でログインした状態を一時のテストで取り出し、開いたページが頼まれた画面かを決め、ログインの前後の画面を比べる指紋を作る部品
 // 引数: なし(import して canLogin、listUsers、loginState、wrongScreen、fingerprint を使う)
-// 読むもの: <e2e/ のフォルダ>/e2e.config.ts、lib/run-e2e.mjs、lib/users.mjs(利用者の名前と権限のグループだけを使う。ID とパスワードは読み出さない)
-// 書くもの: <e2e/ のフォルダ>/cases/axe-login-<乱数>/state.e2e.ts、<一時フォルダ>/.axe-login-<乱数>.json と .state(どれも loginState が終わる前に消す。cases/ は、作って空のときだけ消す)
-// 終了コード: 該当なし(import して使う部品)
+// 読むもの: assets/ログインの状態を取り出す.e2e.ts、<e2e/ のフォルダ>/e2e.config.ts、lib/run-e2e.mjs、lib/users.mjs(利用者の名前と権限のグループだけを使う。ID とパスワードは読み出さない)
+// 書くもの: <e2e/ のフォルダ>/cases/axe-login-<乱数>/state.e2e.ts、<一時フォルダ>/.axe-login-<乱数>.state(どれも loginState が終わる前に消す。cases/ は、作って空のときだけ消す)、<e2e/ のフォルダ>/work/.e2e/(e2e の実行の出力。ログインの状態と trace。消さない)
+// 終了コード: なし(import して使う部品)
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
+// 権限の誤りの画面を、状態コード 200 で返すアプリがあるので、画面に出る決まり文句で見分ける
 const PERMISSION_ERROR = /権限がありません|権限がない|アクセス権限?がありません|アクセスする権限がありません|アクセスできません|アクセスが許可されていません|閲覧できません|403 Forbidden|Access Denied|Not Authorized|Unauthorized/i;
+// 言語ごとのアドレス(/ja、/en-US)に移るアプリがあり、その移りを別の画面と取り違えないように、言語の部分を見分ける
 const LANGUAGE = /^\/[a-z]{2}(-[A-Za-z]{2})?$/;
 
 export function canLogin(e2e) {
@@ -28,24 +30,14 @@ export async function listUsers(e2e) {
   return [...groups.values()];
 }
 
-const TEST_SOURCE = `import { readFileSync, writeFileSync } from 'node:fs';
-import { test } from '@e2e-dev/web';
-
-const job = JSON.parse(readFileSync(process.env.AXE_LOGIN_JOB, 'utf8'));
-
-test('ログインの状態を取り出す', { session: job.user }, async ({ app, browser }) => {
-  await app.open(job.screen);
-  const origin = await browser.evaluate(() => ({ origin: location.origin, localStorage: Object.keys(localStorage).map((name) => ({ name, value: localStorage.getItem(name) })) }));
-  writeFileSync(job.out, JSON.stringify({ cookies: await browser.cookies(), origins: [origin] }), { mode: 0o600 });
-});
-`;
+const TEST_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'ログインの状態を取り出す.e2e.ts');
 
 // e2e の出力は利用者の ID を含むことがあるので、受け取らずに捨てる。時間の上限では、子のプロセスもまとめて止める
-function runTest(e2eDir, testPath, job, timeoutMs) {
+function runTest(e2eDir, testPath, { user, screen, out }, timeoutMs) {
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [path.join(e2eDir, 'lib', 'run-e2e.mjs'), 'run', testPath], {
       cwd: e2eDir,
-      env: { ...process.env, AXE_LOGIN_JOB: job },
+      env: { ...process.env, AXE_LOGIN_USER: user, AXE_LOGIN_SCREEN: screen, AXE_LOGIN_OUT: out },
       stdio: 'ignore',
       detached: process.platform !== 'win32',
     });
@@ -66,19 +58,16 @@ export async function loginState({ e2eDir, user, screen, tmp, timeoutMs = 120000
   const id = randomBytes(6).toString('hex');
   const cases = path.join(e2eDir, 'cases');
   const dir = path.join(cases, `axe-login-${id}`);
-  const job = path.join(tmp, `.axe-login-${id}.json`);
   const out = path.join(tmp, `.axe-login-${id}.state`);
   const madeCases = !fs.existsSync(cases);
   try {
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'state.e2e.ts'), TEST_SOURCE);
-    fs.writeFileSync(job, JSON.stringify({ user, screen, out }));
-    const end = await runTest(e2eDir, `cases/axe-login-${id}/state.e2e.ts`, job, timeoutMs);
+    fs.copyFileSync(TEST_FILE, path.join(dir, 'state.e2e.ts'));
+    const end = await runTest(e2eDir, `cases/axe-login-${id}/state.e2e.ts`, { user, screen, out }, timeoutMs);
     if (!fs.existsSync(out)) throw new Error(`e2e の実行でログインの状態を取り出せない(${end})`);
     return JSON.parse(fs.readFileSync(out, 'utf8'));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
-    fs.rmSync(job, { force: true });
     fs.rmSync(out, { force: true });
     if (madeCases && fs.existsSync(cases) && fs.readdirSync(cases).length === 0) fs.rmdirSync(cases);
   }
@@ -87,6 +76,7 @@ export async function loginState({ e2eDir, user, screen, tmp, timeoutMs = 120000
 // 頼まれた画面でないときは理由を返し、頼まれた画面のときは null を返す
 export function wrongScreen(screen, url, { finalUrl, password, heading, body }) {
   if (!screen.パス) return null;
+  // 末尾の / の有無だけの違いを、別の画面と取り違えないように除く
   const trim = (p) => p.replace(/\/+$/, '');
   const opened = trim(new URL(url).pathname);
   const arrivedRaw = new URL(finalUrl).pathname;
@@ -96,6 +86,7 @@ export function wrongScreen(screen, url, { finalUrl, password, heading, body }) 
     || (opened !== '' && arrived.startsWith(`${opened}/`))
     || (opened !== '' && arrived.endsWith(opened) && LANGUAGE.test(arrived.slice(0, -opened.length)));
   if (!same) return password ? `ログインの画面が出た(${arrivedRaw})` : `別の画面(${arrivedRaw})に移った`;
+  // 長い本文では、決まり文句が説明や記事の中に出ることがあるので、誤りの表示だけの画面に収まる 200 字以下のときだけ、本文でも見分ける
   if (PERMISSION_ERROR.test(heading) || (body.length <= 200 && PERMISSION_ERROR.test(body))) return '権限の誤りの画面が出た';
   return null;
 }

@@ -62,9 +62,14 @@ test('形のファイルに合わないときと、引用がプロジェクト�
   assert.match(r.stderr, /^理由: 画面の見た目の現状調査結果\.json .*が、形のファイルかつながりの一覧と合わない.*\/部品のまとまり: 必須の欄がない/);
   r = edit((j) => { j['部品'][0]['内容の番号'] = 'C001'; });
   assert.match(r.stderr, /内容の番号: 値が正規表現/);
-  r = edit((j) => { j['CSS変数'][0]['引用'] = ':root{--other:#000}'; });
+  r = edit((j) => { j['引用の一覧'][0]['引用'] = ':root{--other:#000}'; });
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /\/CSS変数\/0\/引用: .*に引用がない/);
+  assert.match(r.stderr, /\/引用の一覧\/0\/引用: .*に引用がない/);
   r = edit((j) => { j['調べた範囲']['ファイル'][0]['sha256'] = 'x'; });
   assert.match(r.stderr, /sha256/);
+  r = edit((j) => { j['部品'][0]['出現'][0]['引用の番号'] = ['Q99999']; });
+  assert.match(r.stderr, /Q99999 が、引用の一覧の id にない/);
+  r = edit((j) => { delete j['引用の一覧']; });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /^理由: .*古い形.*\nユーザーが次にすること: .*reporting-repository-design-inventory で画面の見た目の現状調査を流し直す/);
 });

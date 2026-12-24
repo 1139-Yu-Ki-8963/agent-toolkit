@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 承認の候補の一覧を、10 件までの組に分け、組の一覧.json に書き、組ごとの質問の文を決め、候補を組ごとに並べた、見るだけの HTML(入力欄と保存のボタンを持たない)を一時フォルダに書く。答えは、チャットで受ける。前の回がなく候補が 51 件以上のとき(欄「初回で多いか」が「はい」)は、候補が機能の順に並んでいる旨の案内を出す
 // 引数: "<一時フォルダのパス>"
-// 読むもの: <一時フォルダのパス>/承認の候補の一覧.json、../assets/answer-template.html、../assets/skill-output.css、../assets/skill-output-theme.js、../references/組の一覧.つながり.json
+// 読むもの: <一時フォルダのパス>/承認の候補の一覧.json、../assets/answer-template.html、../assets/skill-output.css、../assets/skill-output-theme.js、../references/組の一覧.つながり.json、../references/承認の候補の一覧.schema.json、../references/組の一覧.schema.json、../.tools/node_modules(Ajv 一式。環境変数 SKILL_DATA_CHECK_TOOLS があるときはそのフォルダの node_modules)
 // 書くもの: <一時フォルダのパス>/組の一覧.json と <一時フォルダのパス>/承認の候補を見る.html。標準出力に、チャットへの表示の行(見出し「承認の候補を組に分けました」、見る HTML のパス、初回で多いときだけ案内の行。行の決まりは assets/手順の進め方/承認の候補を組に分けましたの表示.md)。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行。環境変数 TMPDIR の下に、形を確かめる一時のファイルを作り、終わる前に消す
 // 終了コード: 0 は書いた。1 は承認の候補の一覧を読めないか形に合わないか、候補が 0 件か、作った組の一覧が形に合わないか、Ajv 一式を読めない。2 は引数の誤り
 import fs from 'node:fs';
@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LedgerError, guard, isMain } from './ledger-db.mjs';
 import { ANSWER_HELP } from './decide-ask-mode.mjs';
-import { checkShape } from './shape-guard.mjs';
+import { checkShape, writeShaped } from './shape-guard.mjs';
 import { checkGroupNumbers } from './check-group-numbers.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -58,9 +58,8 @@ function main() {
   const htmlPath = path.join(tmp, '承認の候補を見る.html');
   fs.writeFileSync(htmlPath, renderAnswerHtml(groups, list.候補, css, themeJs));
   const groupsJson = { 組の一覧: groups };
-  const written = [...checkShape('組の一覧', groupsJson), ...checkGroupNumbers(groupsJson, tmp)];
+  const written = [...writeShaped('組の一覧', path.join(tmp, '組の一覧.json'), groupsJson), ...checkGroupNumbers(groupsJson, tmp)];
   if (written.length > 0) throw new LedgerError(1, `組の一覧が形かつながりに合わない(${written.join('、')})`, '承認の候補の一覧の中身を確かめてから、もう一度実行する');
-  fs.writeFileSync(path.join(tmp, '組の一覧.json'), `${JSON.stringify(groupsJson, null, 1)}\n`);
   console.log(['**承認の候補を組に分けました**', `- 見る HTML: ${htmlPath}`, ...(many ? [`- 案内: ${GUIDE}`] : [])].join('\n'));
 }
 if (isMain(import.meta.url)) guard(main);

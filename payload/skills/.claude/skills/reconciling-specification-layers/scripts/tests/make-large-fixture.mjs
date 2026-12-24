@@ -14,6 +14,7 @@ const OBJS = ['申込', '会員の状態', '期限', '冊数', '履歴', '予約
 export const TARGET = { 要件: 2687, コードの行: 1159292 };
 
 export function makeLargeFixture(root) {
+  // 何度作っても同じ中身にするために、種を決められない Math.random の代わりに、決まった種から掛け算と剰余で 0 以上 1 未満の数の並びを作る(線形合同法)
   let seed = 20261218;
   const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
   const int = (a, b) => a + Math.floor(rnd() * (b - a + 1));
@@ -24,6 +25,7 @@ export function makeLargeFixture(root) {
   const counts = FEATURES.map(() => int(30, 100));
   let diff = TARGET.要件 - counts.reduce((a, b) => a + b, 0);
   for (let i = 0; diff !== 0; i = (i + 1) % counts.length) { const d = diff > 0 ? 1 : -1; if (counts[i] + d >= 30 && counts[i] + d <= 140) { counts[i] += d; diff -= d; } }
+  // 目的の語と動詞が同じ順で並ばないように、動詞は 7 つずつ飛ばして選ぶ
   const sentence = (f, k) => `${f}の項目 ${k} で、${OBJS[k % OBJS.length]}を${VERBS[(k * 7) % VERBS.length]}`;
   let r = 0; let b = 0; let d = 0; let fnNo = 0; let codeLines = 0; let tests = 0;
   const fn = (name, ref, lines) => {
@@ -44,6 +46,7 @@ export function makeLargeFixture(root) {
       const req = ++r;
       const reqNo = `REQ-${pad(req, 4)}`;
       add(`docs/要件/${nn}_${f}.md`, `| R-${req} | ${sentence(f, req)} |\n`);
+      // 疎通の抜けも見本に入るように、下の層の記載とテストを、決まった割合で作らずに残す
       const reqRoll = rnd();
       if (reqRoll >= 0.035) {
         for (let j = int(1, 2); j > 0; j--) {
@@ -64,6 +67,7 @@ export function makeLargeFixture(root) {
       if (!files.has(doc)) add(doc, `# ${f}の処理 ${Math.floor(i / per) + 1}\n\n## 処理\n\n| 番号 | 処理 |\n|---|---|\n`);
       add(doc, `| P-${x.dd} | ${x.text}。根拠: B-${x.bd} |\n`);
       const ddNo = `DD-${pad(x.dd, 5)}`;
+      // コードと単体テストの抜けも、決まった割合で入れる
       if (rnd() >= 0.025) for (let m = int(1, 3); m > 0; m--) add(`src/${nn}-${f}/mod${pad(int(1, 25), 2)}.ts`, fn(`fn${++fnNo}`, ddNo, int(25, 60)));
       if (rnd() < 0.96) test(`tests/unit/${nn}-${f}/mod${pad(int(1, 25), 2)}.test.ts`, ddNo, f, x.dd);
     });
@@ -71,6 +75,7 @@ export function makeLargeFixture(root) {
   });
   // 番号を持たない関数(仕様につながらない関数)。コードの行が目標に届くまで足す
   const unnumbered = (i) => {
+    // 関数の多いファイルと少ないファイルの両方ができるように、乱数を 3 乗して小さい番号に多く集める。置く先は、共通のフォルダと機能のフォルダに交互に分ける
     const k = Math.floor(rnd() ** 3 * 200);
     const file = i % 2 ? `src/common/util${pad(k, 3)}.ts` : `src/${pad((k % 40) + 1, 2)}-${FEATURES[k % 40]}/legacy${pad(k % 7, 2)}.ts`;
     add(file, fn(`util${i}`, null, int(25, 60)));

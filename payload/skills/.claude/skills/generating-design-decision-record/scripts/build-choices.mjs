@@ -1,36 +1,40 @@
 #!/usr/bin/env node
-// 目的: step 5-1 で、画面の見た目の現状調査結果、ルールの文書の決まりの取り出しの結果、既にある決定の記録から、決定の候補.json と 画面の見た目の現状調査結果の場所.json(どちらも一時フォルダに書く)と、人が値の正本、部品の作り(画面の測定を持つ結果では、部品の使いみちごとの画面に出た見た目も)、文の振り分けを選び、決まりの対象が分からない文に決まりの対象を書き入れて保存する 1 ファイルの HTML(決定の選択.html。結果のフォルダに書く)を作る
+// 目的: step 5-1 で、画面の見た目の現状調査結果、ルールの文書の決まりの取り出しの結果、既にある決定の記録から、決定の候補.json と 画面の見た目の現状調査結果の場所.json(どちらも一時フォルダに書く)と、人が値の正本、部品の作り(画面の測定を持つ結果では、部品の使いみちごとの画面に出た見た目も)、文の振り分けを選び、決まりの対象が分からない文に決まりの対象を書き入れて、チャットに貼る文を作る 1 ファイルの HTML(決定の選択.html。結果のフォルダに書く。ファイルを保存も書き換えもしない)を作る
 // 引数: "<プロジェクトのフォルダ>" "<一時フォルダのパス>" "<結果のフォルダ>"
-// 読むもの: find-inventory.mjs が決める画面の見た目の現状調査結果.json、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json(あるときだけ。読む直前に形のファイルで確かめる)、<一時フォルダのパス>/振り分け-<番号>.json と 食い違い.json、前に保存した 決定の選択.json(結果のフォルダか、その隣と <プロジェクトのフォルダ>/design-decision-results/ の下の最も新しいもの)、スキルのフォルダの assets/skill-output.css(出力の <style> の先頭に入れる)
+// 読むもの: find-inventory.mjs が決める画面の見た目の現状調査結果.json、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json(あるときだけ。読む直前に形のファイルで確かめる)、<一時フォルダのパス>/振り分け-<番号>.json と 食い違い.json、前の 決定の選択.json(結果のフォルダか、その隣と <プロジェクトのフォルダ>/design-decision-results/ の下の最も新しいもの)、スキルのフォルダの assets/skill-output.css(出力の <style> の先頭に入れる)、assets/skill-output-theme.js、assets/値の使いみちの表.json(usage-table.mjs 経由)、references/ の 画面の見た目の現状調査結果.schema.json と 画面の見た目の現状調査結果.つながり.json と DESIGN.mdの決定の記録.schema.json と 決定の選択.schema.json と 決定の候補.schema.json と 文の振り分け.schema.json と 食い違い.schema.json と 前の例文.schema.json と 画面の見た目の現状調査結果の場所.schema.json と ルールの文書の出典.schema.json(check-data.mjs 経由)、assets/例文の作り方の表.json と <一時フォルダのパス>/source-<番号>.json(rule-examples.mjs 経由)
 // 書くもの: <一時フォルダのパス>/決定の候補.json と 画面の見た目の現状調査結果の場所.json と 前の例文.json(前の決定の記録で実行者が書いた例文。なければ空)、<結果のフォルダ>/決定の選択.html。標準出力に JSON の 1 行(値、部品のまとまり、文、保留の件数)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いた。1 は画面の見た目の現状調査結果を読めない(find-inventory.mjs と同じ理由)。2 は呼び出しの誤りか、読めないか書けない
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findInventory, InputStop } from './find-inventory.mjs';
-import { FORMS, shapeLinesMigrated, writePlace } from './check-data.mjs';
+import { FORMS, shapeLinesMigrated, writeChecked, writePlace } from './check-data.mjs';
 import { migrateRecord, migrateSelection } from './read-decisions.mjs';
 import { carriedFrom, writeCarried } from './rule-examples.mjs';
 import { LOOK_FIELDS } from './screen-values.mjs';
+import { ANSWER_HEAD, ANSWER_TAIL, answerText, baseOf } from './choice-answer.mjs';
 import { applyPrevious, buildCandidates, canonical, fnv, sha64, CANDIDATES_NAME, CHOICE, HTML_NAME, KINDS, RECORD_NAME, SELECTION_NAME, UNDECIDED } from './choices.mjs';
+import { AssetError } from './read-asset.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SKILL_OUTPUT_CSS = fs.readFileSync(path.join(HERE, '..', 'assets', 'skill-output.css'), 'utf8');
 const SKILL_OUTPUT_THEME_JS = fs.readFileSync(path.join(HERE, '..', 'assets', 'skill-output-theme.js'), 'utf8');
-// 共通の見た目の部品のクラスを、選択肢のカード(li)、コード、メニュー、保存ボタンに当てる
+// 共通の見た目の部品のクラスを、選択肢のカード(li)、コード、メニュー、文を作るボタンに当てる
 const skin = (html) => html
   // class が 2 つになると後ろが捨てられるので、既にある class には加え合わせる。
   .replace(/<li(?: class="([^"]*)")?( |>)/g, (m, own, end) => `<li class="so-card${own ? ` ${own}` : ''}"${end}`)
+  // コードの文字の札すべてに、共通の見た目のクラスを付ける
   .replace(/<code>/g, '<code class="so-code">')
   .replace('<nav>', '<nav class="so-nav">')
-  .replace('<button id="save"', '<button class="so-btn-primary" id="save"');
+  .replace('<button id="make"', '<button class="so-btn-primary" id="make"');
 
+// HTML の札と属性の区切りに読まれる 4 字を、文字の参照に替える
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const where = (file, line) => `<details class="more"><summary>詳しい記録</summary><code>${esc(file)}:${esc(line)}</code></details>`;
 const place = (p) => (p ? `${where(p.file, p.line)} <code>${esc(p.quote.slice(0, 200))}</code>` : '出現なし');
 const radios = (name, options, checked, off = []) => options.map((o) => `<label><input type="radio" name="${esc(name)}" value="${esc(o)}"${o === checked ? ' checked' : ''}${off.includes(o) ? ' disabled' : ''}>${esc(o)}</label>`).join(' ');
 
-// ブラウザで、画面の入力から選択の中身を集め、版と確かめの印を付けて保存する。
+// ブラウザで、画面の入力から選択の中身を集め、版と確かめの印を付けて、チャットに貼る文(答えの文)を作る。答えの文は、choice-answer.mjs が読む。
 const CLIENT = `
 function collect() {
   var out = { '版': VERSION, '値': [], '部品': [], '文': {}, '食い違い': {}, '決まりの対象': {} };
@@ -54,7 +58,7 @@ function collect() {
   document.querySelectorAll('[data-sentence]').forEach(function (li) {
     out['文'][li.getAttribute('data-sentence')] = li.querySelector('select').value;
     var box = li.querySelector('input[type=text]');
-    // 決まりの対象が分からない文だけが入力欄を持つ。書き入れなかった文は、空のまま決定の記録に書く。
+    // 決定の記録の 1 行に書けるように、改行と続く空白を 1 つの空白にする。決まりの対象が分からない文だけが入力欄を持つ。書き入れなかった文は、空のまま決定の記録に書く。
     if (box && box.value.replace(/\\s+/g, ' ').trim()) out['決まりの対象'][li.getAttribute('data-sentence')] = box.value.replace(/\\s+/g, ' ').trim();
   });
   document.querySelectorAll('[data-conflict]').forEach(function (li) {
@@ -64,7 +68,7 @@ function collect() {
   out['確かめの印'] = fnv(canonical(out));
   return out;
 }
-// 食い違う組は、どちらを採るかを選び、採る文が規則(ほかの組で外した文を除く)でないと保存しない。
+// 食い違う組は、どちらを採るかを選び、採る文が規則(ほかの組で外した文を除く)でないと文を作らない。
 function conflictProblem(out) {
   var lost = {};
   var list = Array.prototype.slice.call(document.querySelectorAll('[data-conflict]'));
@@ -81,30 +85,24 @@ function conflictProblem(out) {
   return '';
 }
 function msg(t) { document.getElementById('msg').textContent = t; }
-function download(text) {
-  var a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-  a.download = FILE;
-  document.body.appendChild(a); a.click(); a.remove();
-  msg(FILE + ' をダウンロードした。この HTML と同じフォルダに、名前を変えずに置いてください。');
-}
-document.getElementById('save').addEventListener('click', function () {
+document.getElementById('make').addEventListener('click', function () {
+  var area = document.getElementById('answer');
+  var out = collect();
+  area.value = '';
   var byGroup = {};
-  collect()['部品'].forEach(function (e) { (byGroup[e['まとまりの内容の番号']] = byGroup[e['まとまりの内容の番号']] || []).push(e['区分']); });
+  out['部品'].forEach(function (e) { (byGroup[e['まとまりの内容の番号']] = byGroup[e['まとまりの内容の番号']] || []).push(e['区分']); });
   var need = Object.keys(byGroup).filter(function (g) {
     var kinds = byGroup[g];
     return kinds.some(function (k) { return k !== '使わない'; }) && kinds.indexOf('基本') < 0;
   });
   if (need.length) { msg('まとまり ' + need.join('、') + ' の基本の作りを選んでください(すべて使わないにしてもよい。前の基本が別のまとまりに移ったときも選ぶ)。'); return; }
-  var why = conflictProblem(collect());
+  var why = conflictProblem(out);
   if (why) { msg(why); return; }
-  var text = JSON.stringify(collect(), null, 2);
-  if (window.showSaveFilePicker) {
-    window.showSaveFilePicker({ suggestedName: FILE, types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }] })
-      .then(function (h) { return h.createWritable().then(function (w) { return w.write(text).then(function () { return w.close(); }); }); })
-      .then(function () { msg('保存した。会話に戻って「保存した」と答えてください。'); })
-      .catch(function (e) { if (e && e.name === 'AbortError') msg('保存をやめた。'); else download(text); });
-  } else download(text);
+  area.value = answerText(out, BASE, HEAD, TAIL);
+  var done = function () { msg('コピーしました。会話に戻って、そのまま貼ってください。'); };
+  // クリップボードに書けないブラウザでは、文を選んだ状態にして、古いコピーの命令を使う。
+  var manual = function () { area.focus(); area.select(); if (document.execCommand('copy')) done(); else msg('下の欄の文を選んでコピーし、会話に貼ってください。'); };
+  if (navigator.clipboard) navigator.clipboard.writeText(area.value).then(done, manual); else manual();
 });
 `;
 
@@ -112,6 +110,7 @@ document.getElementById('save').addEventListener('click', function () {
 const PART_DEFAULT = '初めの選択: 前の決定の記録にある作り(部品の内容の番号が同じ作り)は、どのまとまりに移っても、前の区分(基本、変種、画面専用、使わない)にする。前の記録にない作りだけ、回数が最も多い作りを基本(同じならクラスの少ない作り、次に作りの文字の順で先の作り)、ほかは変種にする。';
 // 画面に出た見た目の初めの選択の決まり。画面に 1 行で出す。
 const LOOK_DEFAULT = '初めの選択: 部品の使いみちごとに、回数がいちばん多い見た目(同じなら、調査の結果の先の見た目)。前の決定の記録の見た目が今の候補にあるときは、その見た目。使うときは、見た目を選び、使わないときは「使わない」を選ぶ。';
+// 値が style の外の指定に広がらないように、区切りの記号を除く
 const band = (kind, value) => (kind === '色' ? `<span class="band" style="background:${esc(value.replace(/[;"'<>{}\\]/g, ''))}"></span>` : '');
 
 // 値の使いみちか段の 1 件。候補と、保留の選びを並べる。推奨がある使いみちは、推奨の候補にだけ「推奨」の印を付ける。推奨がない使いみちは、候補ごとの印を出さず、見出しの横に印「推奨なし」を 1 回だけ出し、その下に理由を 1 行で出す。
@@ -156,15 +155,18 @@ function conflictItem(c, pair) {
   return `<li class="undecided" data-conflict="${esc(pair.id)}"><b>組 ${esc(pair.id)}</b>: ${esc(pair.why)}<br>${rows}</li>`;
 }
 
-export function renderHtml(c, version) {
+// base は、決定の候補の初めの案。前の選択を引き継ぐ前の案を渡す(答えの文を読む側が、決定の候補から同じ案を作るため)。
+export function renderHtml(c, version, base = baseOf(c)) {
   const values = c.values.map(choiceItem).join('');
   const parts = c.parts.map((g) => `<div${g.note ? ` data-need-base="${esc(g.id)}"` : ''}><h3>${esc(g.tag)}(${g.count} 回)<br><code>${esc(g.id)}</code></h3><p>勧める区分の出どころ: ${esc(g.from)}</p>${g.note ? `<p><b>${esc(g.note)}</b>。このまとまりの基本の作りを選んでください(すべて使わないにしてもよい)。</p>` : ''}<ul>${g.variants.map((v) => `<li data-part="${esc(g.id)}" data-variant="${esc(v.id)}"><code>${esc(v.build)}</code> ${v.count} 回、${v.files} ファイル<br>${place(v.place)}<br>${radios(`p-${g.id}-${v.id}`, KINDS, g.kinds[v.id])}</li>`).join('')}</ul></div>`).join('');
   const looks = (c.looks ?? []).map(lookItem).join('');
+  // 表で決まらない文を先に並べて、人が最初に見るようにする
   const sentences = [...c.sentences].sort((a, b) => (b.kind === UNDECIDED) - (a.kind === UNDECIDED)).map(sentenceItem).join('');
   const kept = [...c.kept.values, ...c.kept.parts];
   const dropped = (c.drop.length ? `<p>作りが 1 つのまとまりに移ったため、DESIGN.md の部品の規則を作らない決定(前の区分は決定の記録に残す): ${esc(c.drop.map((d) => `${d.id}`).join('、'))}</p>` : '') + (c.notices ?? []).map((n) => `<p><b>${esc(n)}</b></p>`).join('');
   const holds = c.holds.map((h) => `<li>${esc(h.kind)}: ${esc(h.what)}(${where(h.file, h.line)})理由: ${esc(h.why)} / 人が渡すもの: ${esc(h.give)}</li>`).join('');
-  const script = `var VERSION = ${JSON.stringify(version)};\nvar FILE = ${JSON.stringify(SELECTION_NAME)};\n${canonical.toString()}\n${fnv.toString()}\n${CLIENT}`;
+  // 値の中の「<」が、script の終わりの札として読まれないように、文字の番号の形にする
+  const script = `var VERSION = ${JSON.stringify(version)};\nvar BASE = ${JSON.stringify(base).replace(/</g, '\\u003c')};\nvar HEAD = ${JSON.stringify(ANSWER_HEAD)};\nvar TAIL = ${JSON.stringify(ANSWER_TAIL)};\n${canonical.toString()}\n${fnv.toString()}\n${answerText.toString()}\n${CLIENT}`;
   return skin(`<!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>値の正本と部品の作りと文の振り分けを選ぶ</title>
 <style>
@@ -182,27 +184,29 @@ body>.so-card,body>section{margin-bottom:var(--so-space-lg)}
 .reason{margin:var(--so-space-xs) 0;color:var(--so-sub)}
 input[type=text]{min-height:44px;width:100%;font:inherit;background:var(--so-th);color:var(--so-fg)}
 select{min-height:44px;max-width:100%;font:inherit;background:var(--so-th);color:var(--so-fg)}
+textarea{width:100%;font:inherit;background:var(--so-th);color:var(--so-fg)}
 #bar{position:sticky;bottom:0;background:var(--so-surface);border-top:1px solid var(--so-line);padding:var(--so-space-sm) var(--so-space-lg)}
-label{display:inline-block;min-height:44px;line-height:44px;margin-right:var(--so-space-lg)}
+label{display:inline-flex;align-items:center;min-height:44px;margin-right:var(--so-space-lg)}
 </style>
 <script>${SKILL_OUTPUT_THEME_JS}</script></head><body>
 <section class="so-card"><h1>値の正本と部品の作りと文の振り分けを選ぶ</h1>
-<p>選んでから「選んだ結果を保存」を押してください。保存したファイル「${SELECTION_NAME}」は、この HTML と同じフォルダに、名前を変えずに置きます。</p>
+<p>選んでから、いちばん下の「チャットに貼る文を作ってコピーする」を押し、できた文を会話に貼ってください。この画面は、ファイルを保存も書き換えもしません。文には、初めの案から変えたところだけが入ります。</p>
 <p>表の案は 8 割ほどが合う見込みで、残りを人が選び直す。</p>
 <nav>${c.conflicts?.length ? '<a href="#conflicts">食い違う組</a> / ' : ''}<a href="#values">値の正本</a> /<a href="#parts">部品の作り</a> / <a href="#sentences">文の振り分け</a> / <a href="#holds">保留</a></nav></section>
-${c.conflicts?.length ? `<section class="so-card"><h2 id="conflicts">食い違う組(どちらを採るかを選ぶまで保存できない)</h2><ul>${c.conflicts.map((p) => conflictItem(c, p)).join('')}</ul></section>` : ''}
+${c.conflicts?.length ? `<section class="so-card"><h2 id="conflicts">食い違う組(どちらを採るかを選ぶまで文を作れない)</h2><ul>${c.conflicts.map((p) => conflictItem(c, p)).join('')}</ul></section>` : ''}
 <section class="so-card"><h2 id="values">値の正本</h2><ul>${values}</ul></section>
 <section class="so-card"><h2 id="parts">部品の作り</h2><p>${PART_DEFAULT}</p>${dropped}${parts || '<p>作りが 2 つ以上ある部品は 0 件です。</p>'}${c.looks ? `<h3 id="looks">画面に出た見た目</h3><p>${LOOK_DEFAULT}</p><ul>${looks}</ul>` : ''}</section>
 <section class="so-card"><h2 id="sentences">文の振り分け</h2><ul>${sentences || '<li>文は 0 件です。</li>'}</ul></section>
 <section class="so-card"><h2 id="holds">保留(選びの対象外)</h2><ul>${holds || '<li>なし</li>'}</ul></section>
 <section class="so-card"><h2>今の候補にないため、そのまま残す決定</h2><ul>${kept.map((k) => `<li>${esc(k)}</li>`).join('') || '<li>なし</li>'}</ul></section>
-<div id="bar"><button id="save" type="button">選んだ結果を保存</button> <span id="msg"></span></div>
+<section class="so-card"><h2 id="paste">チャットに貼る文</h2><textarea id="answer" readonly rows="6" aria-label="チャットに貼る文"></textarea></section>
+<div id="bar"><button id="make" type="button">チャットに貼る文を作ってコピーする</button> <span id="msg" aria-live="polite"></span></div>
 <script>${script}</script>
 </body></html>
 `);
 }
 
-// 前に保存した選択。この実行の結果のフォルダになければ、隣の結果のフォルダと既定の置き場の、名前が最も新しいものを読む。
+// 前の決定の選択。この実行の結果のフォルダになければ、隣の結果のフォルダと既定の置き場の、名前が最も新しいものを読む。
 export function previousSelection(project, result) {
   // 形のファイルに合う選択だけを、初めの選択にする。
   const parse = (dir) => { const file = path.join(dir, SELECTION_NAME); try { return shapeLinesMigrated(FORMS.selection, file, migrateSelection).length === 0 ? migrateSelection(JSON.parse(fs.readFileSync(file, 'utf8'))) : null; } catch { return null; } };
@@ -222,13 +226,17 @@ export function build(project, tmp, result) {
   const base = buildCandidates({ inventory, recordText: fs.existsSync(recordFile) ? fs.readFileSync(recordFile, 'utf8') : null, tmp });
   writePlace(tmp, paths['フォルダ']);
   const json = JSON.stringify(base, null, 2) + '\n';
-  // 版は、前に保存した選択を引き継ぐ前の決定の候補のバイトの sha256 とする。引き継ぎは、画面の初めの選択だけを変える。
+  // 版は、前の選択を引き継ぐ前の決定の候補のバイトの sha256 とする。引き継ぎは、画面の初めの選択だけを変える。
   const version = sha64(json);
-  fs.writeFileSync(path.join(tmp, CANDIDATES_NAME), json);
+  writeChecked(path.join(tmp, CANDIDATES_NAME), FORMS.candidates, base);
   // 前の決定の記録で、実行者が書いた例文は、同じ文の規則に引き継ぐので、一時フォルダに写す。
   writeCarried(tmp, fs.existsSync(recordFile) ? carriedFrom(fs.readFileSync(recordFile, 'utf8')) : []);
+  const first = baseOf(base);
   const c = applyPrevious(JSON.parse(json), previousSelection(project, result), version);
-  fs.writeFileSync(path.join(result, HTML_NAME), renderHtml(c, version));
+  // 前の画面と同じ中身のときは、書き換えない
+  const html = renderHtml(c, version, first);
+  const page = path.join(result, HTML_NAME);
+  if (!fs.existsSync(page) || fs.readFileSync(page, 'utf8') !== html) fs.writeFileSync(page, html);
   // 書いたあとの確かめ: 書く先に、中身のあるファイルがある。
   if (!fs.existsSync(path.join(result, HTML_NAME)) || fs.statSync(path.join(result, HTML_NAME)).size === 0) throw new Error(`${path.join(result, HTML_NAME)} がない`);
   return { 値: c.values.filter((v) => v.candidates.length > 0).length, 部品のまとまり: c.parts.length, ...(c.looks ? { 画面に出た見た目: c.looks.length } : {}), 文: c.sentences.length, 保留: c.holds.length };
@@ -242,8 +250,9 @@ function main(argv) {
     return 0;
   } catch (e) {
     if (e instanceof InputStop) return stop(1, e.reason, e.next);
+    if (e instanceof AssetError) return stop(2, e.reason, e.next);
     return stop(2, `build-choices.mjs が止まった(${String(e?.message ?? e).split('\n')[0]})。`, '一時フォルダと結果のフォルダとプロジェクトのファイルを読み書きできるかを確かめてから、もう一度実行する。');
   }
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exitCode = main(process.argv.slice(2));
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));

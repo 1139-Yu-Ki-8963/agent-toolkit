@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 画面の見た目の現状調査結果が画面の測定を持つ(補った版)とき、値の候補に画面で測った値と出どころを出し、使われ方の場所の数に画面で測った要素を入れ、部品の使いみちごとの「画面に出た見た目」を選べ(初めの選択は回数がいちばん多い見た目、使わないも選べる)、決定の記録に見た目と対応する規則を書くことと、補った版でない結果は今までのとおり動くこと(後方互換)を確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の screen-values.mjs、choices.mjs、build-choices.mjs、write-decisions.mjs、decision-record.mjs、check-decision-record.mjs、make-sample.mjs
+// 読むもの: 1 つ上の screen-values.mjs、choices.mjs、build-choices.mjs、write-decisions.mjs、decision-record.mjs、check-decision-record.mjs、make-sample.mjs、assets/skill-output-theme.js(build-choices.mjs 経由)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
@@ -22,6 +22,7 @@ import { rankValuesWithScreen, sourcesOf, valuesWithScreen } from '../screen-val
 import { rankValues, USAGES } from '../usage-table.mjs';
 import { write } from '../write-decisions.mjs';
 import { shapeLines, FORMS } from '../check-data.mjs';
+import { expandInventory } from '../inventory-file.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 // 共通の切り替えの JS(assets/skill-output-theme.js)の script。画面の script だけを確かめるときに除く
@@ -29,11 +30,11 @@ const THEME_SCRIPT = `<script>${fs.readFileSync(path.join(path.dirname(fileURLTo
 const withoutTheme = (html) => html.replace(THEME_SCRIPT, '');
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'screen-looks-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
-const usage = (token) => USAGES.find((u) => u['トークンの名前'] === token);
-const inventoryOf = (project) => JSON.parse(fs.readFileSync(path.join(project, 'design-inventory-results', '2026-01-10-0900', '画面の見た目の現状調査結果.json'), 'utf8'));
+const usage = (token) => USAGES().find((u) => u['トークンの名前'] === token);
+const inventoryOf = (project) => expandInventory(JSON.parse(fs.readFileSync(path.join(project, 'design-inventory-results', '2026-01-10-0900', '画面の見た目の現状調査結果.json'), 'utf8')));
 const choice = (c, key) => c.values.find((v) => v.key === key);
 
-test('使われ方の場所の数に、画面で測った要素の数が入り、出どころの文字が候補の横に出る', () => {
+test('使われ方の場所の数に、画面で測った要素の数が入り、出どころの文字が候補の横に出る', { skip: AJV_SKIP }, () => {
   const inventory = inventoryOf(writeFixture(path.join(D, 'a'), { measured: true }));
   const error = rankValuesWithScreen(inventory, usage('colors.error'));
   assert.deepEqual([error[0].x.value, error[0].hits, error[0].fileHits, error[0].screenHits], ['#cc0000', 3, 0, 3], '外の css で決まる値は、画面で測った要素の数だけが場所の数になる');
@@ -49,17 +50,17 @@ test('使われ方の場所の数に、画面で測った要素の数が入り�
   assert.deepEqual(valuesWithScreen(inventory, '色').filter((x) => x.measured.length > 0).map((x) => x.value).sort(), ['#1A5FB4', '#cc0000']);
 });
 
-test('補った版でない結果は、今までのとおり: 場所の数は rankValues と同じ、候補は出どころと画面に出た見た目を持たない', () => {
+test('補った版でない結果は、今までのとおり: 場所の数は rankValues と同じ、候補は出どころと画面に出た見た目を持たない', { skip: AJV_SKIP }, () => {
   const project = writeFixture(path.join(D, 'b'));
   const inventory = inventoryOf(project);
-  for (const u of USAGES) assert.deepEqual(rankValuesWithScreen(inventory, u).map((r) => [r.x.value, r.hits]), rankValues(inventory, u).map((r) => [r.x.value, r.hits]), u['トークンの名前']);
+  for (const u of USAGES()) assert.deepEqual(rankValuesWithScreen(inventory, u).map((r) => [r.x.value, r.hits]), rankValues(inventory, u).map((r) => [r.x.value, r.hits]), u['トークンの名前']);
   const c = buildCandidates({ inventory, recordText: null });
   assert.equal(c.looks, undefined);
   assert.ok(c.values.every((v) => v.candidates.every((x) => x.sources === undefined)));
   assert.equal(choice(c, 'colors.error').recommended, null);
 });
 
-test('画面に出た見た目の初めの選択は回数がいちばん多い見た目で、選びの確かめは使いみちごとに 1 件を求め、使わないを選べる', () => {
+test('画面に出た見た目の初めの選択は回数がいちばん多い見た目で、選びの確かめは使いみちごとに 1 件を求め、使わないを選べる', { skip: AJV_SKIP }, () => {
   const inventory = inventoryOf(writeFixture(path.join(D, 'c'), { measured: true }));
   const c = buildCandidates({ inventory, recordText: null });
   assert.deepEqual(c.looks.map((l) => [l.use, l.std, l.options.map((o) => o.count)]), [['ボタン', 'button', [12, 3]], ['画面の題名', 'h1', [2]]]);
@@ -172,6 +173,7 @@ test('選ぶ画面は、見た目の選びと出どころを出し、画面の�
   const c = JSON.parse(fs.readFileSync(path.join(s.tmp, '決定の候補.json'), 'utf8'));
   const fake = (attrs, value) => ({ getAttribute: (n) => attrs[n], querySelector: () => ({ value }) });
   const items = { '[data-choice]': [], '[data-part]': [], '[data-sentence]': [], '[data-conflict]': [], '[data-look]': c.looks.map((l, i) => fake({ 'data-look': l.use }, i === 0 ? l.initial : '使わない')) };
+  // 画面の script の中身だけを取り出し、画面の外で動かす
   const page = withoutTheme(html).match(/<script>([\s\S]*)<\/script>/)[1];
   const collected = JSON.parse(JSON.stringify(vm.runInNewContext(`${page}\ncollect()`, { document: { querySelectorAll: (q) => items[q], getElementById: () => ({ addEventListener() {} }) }, window: {} })));
   assert.deepEqual(collected['画面に出た見た目'], [{ 使いみち: 'ボタン', 見た目の番号: c.looks[0].initial }, { 使いみち: '画面の題名', 見た目の番号: null }]);

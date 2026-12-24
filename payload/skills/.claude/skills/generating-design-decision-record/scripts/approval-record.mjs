@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // 目的: 決定の選択の承認の記録(結果のフォルダの 承認の記録.json)を、追記だけで残す部品と、一覧の版が今の決定の候補と合う最後の承認を取り出す部品。find-choices.mjs が承認を追記し、write-decisions.mjs が承認を読む
 // 引数: なし(部品。実行しない)
-// 読むもの: 承認の記録.json(あるときだけ)
+// 読むもの: 承認の記録.json(あるときだけ)、references/承認の記録.schema.json(check-data.mjs 経由)
 // 書くもの: appendApproval が、承認の記録.json に、承認を 1 件追記する(前の承認は書き換えない)
 // 終了コード: なし(形が違うときは例外を投げる)
 import fs from 'node:fs';
 import path from 'node:path';
 import { FORMS, shapeLines } from './check-data.mjs';
+import { makeId } from './record-ids.mjs';
 
 export const APPROVAL_NAME = '承認の記録.json';
 export const LIST_NAME = '決定の候補.json';
@@ -30,7 +31,7 @@ export function appendApproval(result, version, mark, date = todayText()) {
   const approvals = readApprovals(result);
   const last = approvals[approvals.length - 1];
   if (last && last['一覧の版'] === version && last['選択の確かめの印'] === mark) return false;
-  const next = [...approvals, { 一覧: LIST_NAME, 一覧の版: version, 承認した日: date, 選択の確かめの印: mark }];
+  const next = [...approvals, { 識別: makeId('a-', [version, mark, date]), 番号: `A${String(approvals.length + 1).padStart(3, '0')}`, 一覧: LIST_NAME, 一覧の版: version, 承認した日: date, 選択の確かめの印: mark }];
   const file = path.join(result, APPROVAL_NAME);
   fs.writeFileSync(file, `${JSON.stringify({ 承認: next }, null, 2)}\n`);
   const lines = shapeLines(FORMS.approvals, file);

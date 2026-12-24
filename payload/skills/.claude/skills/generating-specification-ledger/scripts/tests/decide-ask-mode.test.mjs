@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: decide-ask-mode.mjs が、pending の行と、承認したときの両端の指紋が今の中身と違う承認(聞き直し)を承認の候補に集め、候補の件数で聞き方(なし、ユーザー確認、番号付きの一覧、組)を決め、前の回がなく候補が 51 件以上のときに「初回で多いか」を「はい」にし、今の回で「今は決めない」と答えた候補を除くことを確かめる。聞き直しの文が違いの少し前から出て工程の名前を持ち、答えが答えた工程だけに反映されることも確かめる
 // 引数: なし
-// 読むもの: ../decide-ask-mode.mjs
+// 読むもの: ../decide-ask-mode.mjs と、見本の準備と結果の確かめに使う ../find-unanswered-items.mjs、../apply-answers.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import assert from 'node:assert/strict';
@@ -55,6 +55,7 @@ try {
     if (m === '番号付きの一覧') {
       assert.match(out.質問の文, /承認 1,2 却下 3 今は決めない 4/);
       assert.equal(out.質問の文.split('\n').length, n + 1, '見出しの行と、候補ごとの 1 行');
+      // 候補が 1 行を丸ごと使うことを確かめるため、前後を \n で挟み、点と角括弧は文字として合わせる
       assert.match(out.質問の文, /\n1\. \[下流なしの案\] 質問 1\n/);
     } else assert.equal(out.質問の文, undefined);
   }
@@ -96,6 +97,7 @@ try {
   assert.match(stale[0].質問の文, /BD-0005 の承認したときの文: 「残っていない」、今の文: 「BD-0005 の今の文」/);
   // 「書かない」の承認で、承認したときの指紋が今と違うもの
   ds.prepare("UPDATE no_downstream SET fp_at_approval = 'ちがう' WHERE no = 'REQ-0003'").run();
+  // 工程の名前が見本の並びで変わっても合うようにするため、質問の文が「<工程>に書かない」の承認を聞き直す文であることだけを、正規表現で確かめる
   assert.ok(collectCandidates(ds).some((c) => c.元.表 === 'no_downstream' && c.元.上流 === 'REQ-0003' && /「[^」]+に書かない」/.test(c.質問の文)));
   // 同じ仕様で工程が違う 2 つの「書かない」の聞き直しは、文が違い、答えは答えた工程だけに反映される
   ds.exec('DELETE FROM no_downstream');
@@ -112,6 +114,7 @@ try {
   ds.prepare("UPDATE req_basic_link SET bd_fp = ? WHERE req = 'REQ-0007'").run(fingerprint(before));
   ds.prepare("UPDATE basic_design SET text = ?, fp = ? WHERE spec_no = 'BD-0005'").run(after, fingerprint(after));
   const long = collectCandidates(ds).find((c) => c.元.表 === 'req_basic_link').質問の文;
+  // 長い文を短くしたあとも、2 つの文が違って見えることを比べるため、質問の文から、承認したときの文と今の文を取り出す
   const [, a, b] = /BD-0005 の承認したときの文: 「(.*?)」、今の文: 「(.*?)」/.exec(long);
   assert.notEqual(a, b);
   assert.ok(a.startsWith('...') && a.includes('延滞のときは、窓口'), a);

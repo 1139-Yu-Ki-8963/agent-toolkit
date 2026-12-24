@@ -16,6 +16,8 @@
         "required": [
           "ファイル",
           "行",
+          "読む開始の行",
+          "読む行数",
           "そうみた理由"
         ],
         "properties": {
@@ -27,6 +29,17 @@
           "行": {
             "type": "integer",
             "minimum": 1
+          },
+          "読む開始の行": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "行の 10 行前(1 行目より前になるときは 1)。ファイルを読むツールの offset に渡す"
+          },
+          "読む行数": {
+            "type": "integer",
+            "minimum": 11,
+            "maximum": 21,
+            "description": "読む開始の行から、行の 10 行後までの行の数。ファイルを読むツールの limit に渡す"
           },
           "そうみた理由": {
             "type": "string",

@@ -1,0 +1,43 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "前の例文の形",
+  "description": "step 5-1 で scripts/build-choices.mjs が書く「前の例文.json」の形。前の決定の記録の規則のうち、実行者が書いた例文を持つ規則の、出典の場所と文と例文を持つ",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "例文"
+  ],
+  "properties": {
+    "例文": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "場所",
+          "文",
+          "合格の例",
+          "違反の例"
+        ],
+        "properties": {
+          "場所": {
+            "type": "string",
+            "minLength": 1
+          },
+          "文": {
+            "type": "string",
+            "minLength": 1
+          },
+          "合格の例": {
+            "type": "string",
+            "minLength": 1
+          },
+          "違反の例": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

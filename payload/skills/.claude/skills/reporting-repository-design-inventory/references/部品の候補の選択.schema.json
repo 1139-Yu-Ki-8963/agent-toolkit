@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "部品の候補の選択.json の形",
-  "description": "ユーザーが、確かめた部品の候補のうち、画面の見た目の現状調査結果に部品として入れる候補を選んだ承認の記録。承認は追記だけで残し、読むスクリプトは、一覧の版が今の 確かめた部品の候補.json のバイトの sha256(16 進 64 桁)と違う承認を使わずに、合う承認が 1 件もないときは止まり、合う承認のうち最後の 1 件を使う。置き場は、結果のフォルダ。入れる の 1 件の 番号 が確かめた部品の候補の番号を指すことは、承認 1 件の入れる を取り出した JSON を、つながりの一覧(部品の候補の選択.つながり.json)で check-links.mjs が確かめる。",
+  "description": "ユーザーが、確かめた部品の候補を、画面の見た目の現状調査結果に部品として入れるかを答えた承認の記録。承認は追記だけで残す。読むスクリプトは、候補ごとに、識別と中身のハッシュが今の候補と合う最後の答えを使い、合う答えがない候補だけを聞き直す。置き場は、結果のフォルダ。候補への答えの識別が確かめた部品の候補を指すことは、候補への答えを取り出した JSON を、つながりの一覧(部品の候補の選択.つながり.json)で確かめる。",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -15,44 +15,66 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "識別",
+          "番号",
           "一覧",
-          "一覧の版",
           "承認した日",
-          "入れる"
+          "候補への答え"
         ],
         "properties": {
+          "識別": {
+            "type": "string",
+            "pattern": "^a-[0-9a-f]{16}$",
+            "description": "番号、承認した日、候補への答えから作る、承認の識別"
+          },
+          "番号": {
+            "type": "string",
+            "pattern": "^A\\d{3,}$",
+            "description": "承認の通し番号"
+          },
           "一覧": {
             "enum": [
               "確かめた部品の候補.json"
             ]
           },
-          "一覧の版": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{64}$"
-          },
           "承認した日": {
             "type": "string",
             "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
           },
-          "入れる": {
+          "候補への答え": {
             "type": "array",
+            "minItems": 1,
             "uniqueItems": true,
             "items": {
               "type": "object",
               "additionalProperties": false,
               "required": [
-                "番号",
-                "名前"
+                "識別",
+                "名前",
+                "中身のハッシュ",
+                "答え"
               ],
               "properties": {
-                "番号": {
-                  "type": "integer",
-                  "minimum": 1
+                "識別": {
+                  "type": "string",
+                  "pattern": "^c-[0-9a-f]{16}$",
+                  "description": "確かめた部品の候補の識別"
                 },
                 "名前": {
                   "type": "string",
                   "minLength": 1,
                   "description": "確かめた部品の候補の名前(タグ[type=値].クラス.クラス)"
+                },
+                "中身のハッシュ": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$",
+                  "description": "ユーザーが見た、名前、場所、引用、部品と見た理由の sha256"
+                },
+                "答え": {
+                  "enum": [
+                    "入れる",
+                    "入れない"
+                  ]
                 }
               }
             }

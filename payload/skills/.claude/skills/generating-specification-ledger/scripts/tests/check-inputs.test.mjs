@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: check-inputs.mjs が、確定した入力から読み方を決め、依頼の文の設定の値(--setting)を形のファイルで確かめて一時フォルダに写しを書き(今の中身と同じときは書かず、形が違うときは次にすることを「依頼の文の設定の値を直して、もう一度実行する」にして止まり)、node:sqlite を使えない版で終了コード 2 で止まり、フォルダを読めないとき、設定の形が違うとき、前の回の spec.db の版が違うときに終了コード 1 で理由と次にすることを出すことを確かめる
+// 目的: check-inputs.mjs が、確定した入力から読み方を決め、依頼の文の設定の値(--setting)を形のファイルで確かめて一時フォルダに写しを書き(今の中身と同じときは書かず、形が違うときは次にすることを「依頼の文の設定の値を直して、もう一度実行する」にして止まり)、node:sqlite を使えない版で終了コード 5 で止まり、フォルダを読めないとき、設定の形が違うとき、前の回の spec.db の版が違うときに終了コード 1 で理由と次にすることを出すことと、check-written-setting.mjs が、書いた設定を写しと比べることを確かめる
 // 引数: なし
-// 読むもの: ../check-inputs.mjs
+// 読むもの: ../check-inputs.mjs、../check-written-setting.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import assert from 'node:assert/strict';
@@ -54,9 +54,10 @@ try {
   assert.equal(found['前の回の spec.db のパス'], path.join(ledgerDir, 'spec.db'));
   assert.equal(found.見出しの深さ, 3);
   assert.equal(found.前の回の有無, true);
-  // 異常 1: node:sqlite を使えない版では、理由「node を 22.5 以上にする」で、終了コード 2
+  // 異常 1: node:sqlite を使えない版では、理由「node を 22.5 以上にする」で、終了コード 5
   const old = runScript('check-inputs.mjs', inputArgs(root), { SPEC_LEDGER_NO_SQLITE: '1' });
-  assert.equal(old.status, 2);
+  assert.equal(old.status, 5);
+  // 版の点を、どの文字にも合わせず、点だけに合わせるため、\. で書く
   assert.match(old.stderr, /理由: node を 22\.5 以上にする/);
   assert.match(old.stderr, /ユーザーが次にすること: /);
   // 異常 4: 文書のフォルダを読めない。コードとテストも同じ
@@ -65,6 +66,7 @@ try {
     args[args.indexOf(flag) + 1] = path.join(tmp, 'ない');
     const bad = runScript('check-inputs.mjs', args);
     assert.equal(bad.status, 1, flag);
+    // 3 つのフォルダのうち、壊したフォルダの名前が理由に出ることを確かめるため、名前から式を作る
     assert.match(bad.stderr, new RegExp(`理由: ${name}のフォルダ`));
     assert.match(bad.stderr, /ユーザーが次にすること: /);
   }
@@ -78,6 +80,7 @@ try {
   odb.close();
   const oldVer = runScript('check-inputs.mjs', [...inputArgs(root), '--prev', path.join(tmp, 'old.db')]);
   assert.equal(oldVer.status, 1);
+  // 理由の行が、前の回の版とスキルの版の両方を言うことだけを確かめ、間の文の言い回しと版の値には左右されないようにするため、.* でつなぐ
   assert.match(oldVer.stderr, /理由: .*版.*スキルの版/);
   // 前の回の spec.db が sqlite でない
   assert.equal(runScript('check-inputs.mjs', [...inputArgs(root), '--prev', put(tmp, 'x.db', 'x')]).status, 1);
@@ -109,7 +112,9 @@ try {
   const cfgFile = path.join(sLedger, '文書の読み方の設定.json');
   const before = fs.readFileSync(cfgFile, 'utf8');
   const over = settingRun('{"見出しの深さ":3}');
+  assert.equal(over.status, 4, '上書きのときは終了コード 4');
   assert.equal(JSON.parse(over.stdout).読み方.設定の書き込み, '上書き', over.stderr);
+  assert.deepEqual(JSON.parse(over.stdout).読み方.書く一覧.map((x) => x.書く先), [cfgFile], '上書きするパスを標準出力に出す');
   assert.equal(fs.readFileSync(cfgFile, 'utf8'), before, '確認の前は書き換えない');
   fs.copyFileSync(copy, sFile);
   assert.equal(JSON.parse(fs.readFileSync(sFile, 'utf8')).見出しの深さ, 3);

@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // 目的: classify-sentences.mjs が、振り分けの表の行ごとに当たる文と当たらない文を表のとおりの案にし、同じ文書を 2 回流すとバイトで同じ結果を書くことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の classify-sentences.mjs、read-rule-document.js、references/文の振り分けの表.md
+// 読むもの: 1 つ上の classify-sentences.mjs、read-rule-document.js、assets/文の振り分けの表.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -18,7 +19,8 @@ import { norm } from '../check-extracted-rules.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'classify-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
-const tables = readTables();
+// 道具(.tools/)がない所でも振り分けを確かめられるように、表は、形を確かめずに JSON から読む。
+const tables = readTables(JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'assets', '文の振り分けの表.json'), 'utf8')));
 const of = (text, o = {}, seen = new Map()) => classify(tables, { text, weight: ruleDocument.strengthOf(text)?.weight ?? '', 見出し: [], 表: false, ...o }, seen);
 const 案 = (text, o) => of(text, o).案;
 
@@ -70,7 +72,7 @@ test('行 6: どれにも当たらない文は保留にする', () => {
   assert.equal(案('1 つにすること。'), '保留');
 });
 
-test('候補は、題名を除く見出しと表の行を持ち、同じ文書を 2 回流すと振り分けがバイトで同じになる', () => {
+test('候補は、題名を除く見出しと表の行を持ち、同じ文書を 2 回流すと振り分けがバイトで同じになる', { skip: AJV_SKIP }, () => {
   const md = path.join(D, 'a.md');
   fs.writeFileSync(md, '# 色の題名\n\n## 余白\n\n1 つにすること。\n\n| 項目 | 問い |\n| --- | --- |\n| 1 | 押せるか。次もよいか |\n');
   const doc = ruleDocument.read([md], 'a');
@@ -91,7 +93,7 @@ test('HTML のページも、上の見出しと表の行を持つ', () => {
   assert.deepEqual(c.map((x) => [x.text.replace(/\s+/g, ' '), x.見出し, x.表]), [['1 つにすること。', ['余白'], false], ['あ 押せるか', ['余白'], true]]);
 });
 
-test('行 0: 見出しの行は、強さの語を持っていても決まりでない(目次・案内)にし、下の同じ文の重複元にしない', () => {
+test('行 0: 見出しの行は、強さの語を持っていても決まりでない(目次・案内)にし、下の同じ文の重複元にしない', { skip: AJV_SKIP }, () => {
   assert.equal(案('必須の項目の色', { 見出し行: true }), '決まりでない: 目次・案内');
   const md = path.join(D, 'h.md');
   fs.writeFileSync(md, '## ボタンの禁止事項\n\n- ボタンの禁止事項\n');

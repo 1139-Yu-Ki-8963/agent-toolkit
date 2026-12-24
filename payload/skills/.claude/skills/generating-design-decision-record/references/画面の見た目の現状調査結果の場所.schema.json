@@ -1,0 +1,16 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "画面の見た目の現状調査結果の場所の形",
+  "description": "step 5-1 で scripts/build-choices.mjs が書く「画面の見た目の現状調査結果の場所.json」の形。決定の選択と決定の記録のつながりを確かめる基準のフォルダの絶対パスを持つ",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "フォルダ"
+  ],
+  "properties": {
+    "フォルダ": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

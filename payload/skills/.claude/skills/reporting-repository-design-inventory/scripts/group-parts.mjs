@@ -1,18 +1,17 @@
 #!/usr/bin/env node
-// 目的: step 3-1、step 3-2、step 3-9 が使う部品として、部品の一覧から、クラスが重なる部品の組、同じ部品かが決まらない組の保留、部品のまとまりを決める。部品の作りの名前(タグ[type=値].クラス.クラス)を、タグ、種類の属性、クラスに分ける
-// 引数: "<画面の見た目の現状調査結果.json のパス>"
-// 読むもの: <画面の見た目の現状調査結果.json のパス>
-// 書くもの: なし(標準出力に {"組", "保留", "部品のまとまり"} の 1 行の JSON)
-// 終了コード: 0 は出した。2 は呼び出しの誤りか、読めない
-import fs from 'node:fs';
-import { fileURLToPath } from 'node:url';
-
+// 目的: step 3-1、step 3-2、step 3-8 が使う部品として、部品の一覧から、クラスが重なる部品の組、同じ部品かが決まらない組の保留、部品のまとまりを決める。部品の作りの名前(タグ[type=値].クラス.クラス)を、タグ、種類の属性、クラスに分ける
+// 引数: なし(部品。実行しない)
+// 読むもの: なし
+// 書くもの: なし
+// 終了コード: なし
 export const UNDECIDED_KIND = '同じ部品かが決まらない組';
 
 // 部品の作りの名前「タグ[type=値].クラス.クラス」を、{ タグ, 種類の属性(ないときは null), クラス }に分ける。形が違うときは null。
 export function parsePartName(name) {
+  // タグ、あれば [type=値]、0 個以上の「.クラス」の順の名前だけを受け取る(頭から終わりまで合わせ、余分な文字がある名前を外す)。
   const m = /^([A-Za-z][\w:-]*)(?:\[type=([^\]\s]+)\])?((?:\.[^.\s[\]]+)*)$/.exec(String(name));
   if (!m) return null;
+  // クラスの順だけが違う名前を同じ部品とするため、名前の順に並べる。
   return { タグ: m[1], 種類の属性: m[2] ?? null, クラス: m[3] ? m[3].slice(1).split('.').sort() : [] };
 }
 
@@ -57,20 +56,8 @@ export function groupParts(partList) {
     connected.get(key).push(p);
   }
   const groupList = [...connected.values()].map((list) => ({ タグ: list[0].タグ, 回数: list.reduce((n, p) => n + p.回数, 0), 変種: list.map((p) => p.id) }))
+    // よく使われる部品のまとまりが、小さい番号を持つように、回数の多い順に並べる。
     .sort((a, b) => b.回数 - a.回数)
     .map((g, i) => ({ id: `G${String(i + 1).padStart(3, '0')}`, ...g }));
   return { 組: pairs, 保留: holds, 部品のまとまり: groupList };
 }
-
-function main(argv) {
-  if (argv.length !== 1 || !argv[0]) { process.stderr.write('理由: group-parts.mjs の引数が 1 つでない。\nユーザーが次にすること: node "<SKILL.md があるフォルダ>/scripts/group-parts.mjs" "<画面の見た目の現状調査結果.json のパス>" の形で、もう一度実行する。\n'); return 2; }
-  try {
-    process.stdout.write(JSON.stringify(groupParts(JSON.parse(fs.readFileSync(argv[0], 'utf8')).部品)) + '\n');
-    return 0;
-  } catch (e) {
-    process.stderr.write(`理由: ${argv[0]} を読めない(${String(e.message).split('\n')[0]})。\nユーザーが次にすること: パスと中身を確かめてから、もう一度実行する。\n`);
-    return 2;
-  }
-}
-
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exitCode = main(process.argv.slice(2));

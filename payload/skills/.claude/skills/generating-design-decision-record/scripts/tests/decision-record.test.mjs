@@ -2,7 +2,7 @@
 // 目的: decision-record.mjs が、部品の規則の文を共通のクラスがあるときとないときと作りにクラスのないときと種類の属性を持つときの形で作り、データから組み立てた JSON の全文を読み直すと同じ構造になり、決めた形に合わない記録の食い違い(出典、番号、部品の規則、同じ文が 2 か所)を見つけることを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の decision-record.mjs と read-decisions.mjs
-// 書くもの: なし
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
 import { AJV_SKIP } from './ajv-skip.mjs';
@@ -50,13 +50,13 @@ test('種類の属性を持つ作りは、作りの名前に [type=値] を持�
 const data = () => ({
   values: [{ id: 'D1', role: '主の色', token: 'colors.primary', value: '#1A5FB4', valueNumber: V1, evidence: { file: 'a.css', line: 2, quote: '.a{}' }, count: 3, date: '2026-01-01' }],
   parts: [{ id: 'D2', tag: 'th', groupNumber: G3, builds: [{ build: 'th[type=text].cell', tag: 'th', attr: 'text', classes: ['cell'], kind: '基本', moved: false, number: partNumber('a') }, { build: 'th.old', tag: 'th', attr: null, classes: ['old'], kind: '使わない', moved: true, number: partNumber('b') }], evidence: null, date: '2026-01-01' }],
-  project: { name: '見本の店', description: '見本の説明', overview: [{ source: 'S1', file: '', text: 'ボタンは、見つけやすくします。' }] },
+  project: { name: '見本の店', description: '見本の説明', overview: [{ source: 'S1', file: '', line: 3, text: 'ボタンは、見つけやすくします。' }] },
   sources: [
     { id: 'S1', title: 'ボタン', location: 'docs/button.md', version: 'abc', state: '新規' },
     { id: 'S2', title: 'DESIGN.mdの決定の記録', location: 'DESIGN.mdの決定の記録.json', version: 'なし', state: '決定の記録' },
   ],
   existing: { form: 'なし', sources: [{ id: 'S9', title: '昔(版)', location: 'a.md', version: 'v' }], max: { Colors: 2 }, sha256: 'なし' },
-  tokens: [{ name: 'colors.text', value: '#1A1A1C', source: 'S1', file: 'a/b.md', quote: 'Ink-900 は #1A1A1C です。' }, { name: 'typography.body-md.fontFamily', value: 'Example `Sans`', source: 'S1', file: '', quote: '書体は Example Sans。' }],
+  tokens: [{ name: 'colors.text', value: '#1A1A1C', source: 'S1', file: 'a/b.md', line: 7, quote: 'Ink-900 は #1A1A1C です。' }, { name: 'typography.body-md.fontFamily', value: 'Example `Sans`', source: 'S1', file: '', line: 8, quote: '書体は Example Sans。' }],
   rules: [
     { prefix: 'Colors', number: 3, text: '本文の文字の色は `colors.text` とする', source: 'S1', file: 'a/b.md', line: 3, quote: '本文のテキストには、Ink-900 を使用します。', weight: '直す', place: 'コード', pass: '`color: #1A1A1C;`', fail: '`color: #333333;`', tokens: ['colors.text'], origin: '新規', rejected: [{ source: 'S1', file: 'a/b.md', line: 4, quote: '本文は黒とする。', reason: '食い違う' }] },
     { prefix: 'Components', number: 1, text: 'th の部品のうち、クラス `cell` をすべて持つ要素は、`th[type=text].cell`(基本) のどれかの作りにする', source: 'S2', file: '', line: null, quote: componentSource({ id: 'D2', tag: 'th' }), weight: '直す', place: 'コード', pass: '`<th type="text" class="cell">`', fail: '`<th type="text" class="cell" style="color:red">`', tokens: [], origin: '部品の決定 D2', rejected: [] },
@@ -95,8 +95,8 @@ test('データから組み立てた JSON の全文を読み直すと、同じ�
 test('ルールの文書の文は、規則の出典の文書の id、ファイル、行、文と、採らなかった決まりと入れなかった決まりに、文そのものを持つ', () => {
   const j = JSON.parse(renderRecord(data()));
   assert.deepEqual(j.規則[0].出典, { '文書の id': 'S1', ファイル: 'a/b.md', 行: 3, 文: '本文のテキストには、Ink-900 を使用します。' });
-  assert.deepEqual(j.規則[0].採らなかった決まり, [{ '文書の id': 'S1', ファイル: 'a/b.md', 行: 4, 文: '本文は黒とする。', 採らなかった理由: '食い違う' }]);
-  assert.deepEqual(j.入れなかった決まり, [{ '文書の id': 'S1', ファイル: 'a/b.md', 行: 5, 文: '文書は四半期ごとに更新する。', 入れなかった理由: '8 個の節のどれにも当たらない' }]);
+  assert.deepEqual(j.規則[0].採らなかった決まり, [{ 識別: j.規則[0].採らなかった決まり[0].識別, 番号: 'R001', '文書の id': 'S1', ファイル: 'a/b.md', 行: 4, 文: '本文は黒とする。', 採らなかった理由: '食い違う' }]);
+  assert.deepEqual(j.入れなかった決まり, [{ 識別: j.入れなかった決まり[0].識別, 番号: 'E001', '文書の id': 'S1', ファイル: 'a/b.md', 行: 5, 文: '文書は四半期ごとに更新する。', 入れなかった理由: '8 個の節のどれにも当たらない' }]);
   assert.deepEqual(j.規則[1].出典, { '文書の id': 'S2', ファイル: null, 行: null, 文: 'D2: th の部品' });
   assert.equal(j.規則[0].見出し, 'Colors-03');
   assert.equal(j.部品[0].作り[0].種類の属性, 'text');

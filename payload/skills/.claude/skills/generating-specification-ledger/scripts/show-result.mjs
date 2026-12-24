@@ -7,9 +7,9 @@
 import { guard, isMain } from './ledger-db.mjs';
 
 export function resultLines(dir, needs, total, unchanged = []) {
-  // パスの終わりの区切り(「/」か「\」)を除き、「\」を「/」にそろえて、表示のパスの区切りを「/」にする
+  // OS と渡されたパスの書き方によらず、同じ形のパスを表示するため、パスの終わりの区切り(「/」か「\」)を除き、「\」を「/」にそろえて、表示のパスの区切りを「/」にする
   const base = String(dir).replace(/[\\/]+$/, '').split('\\').join('/');
-  // 変更なしのパスから、ファイルの名前(最後の「/」より後ろ)だけを取り出す
+  // 書き出す 3 つのファイルのどれに「(変更なし)」を添えるかを名前で決めるため、パスから、ファイルの名前(最後の「/」より後ろ)だけを取り出す
   const same = new Set(unchanged.map((p) => String(p).split('\\').join('/').split('/').pop()));
   const mark = (name) => `${base}/${name}${same.has(name) ? '(変更なし)' : ''}`;
   return ['**仕様管理票を作りました**', `- spec.db: ${mark('spec.db')}`, `- spec.sql: ${mark('spec.sql')}`, `- 仕様管理票.html: ${mark('仕様管理票.html')}`, `- 要確認の件数: ${needs} 件`, `- 仕様の件数: ${total} 件`];
@@ -19,7 +19,7 @@ function main() {
   const [dir, needs, total, ...unchanged] = process.argv.slice(2);
   // 変更なしのパスは、書き出す 3 つのファイルの名前で終わるものだけを受ける。ほかの名前は引数の誤りとする
   const names = ['spec.db', 'spec.sql', '仕様管理票.html'];
-  // 変更なしのパスは、「\」を「/」にそろえてから、ファイルの名前を見る
+  // Windows の形のパスでもファイルの名前を取り出せるように、「\」を「/」にそろえてから、ファイルの名前を見る
   const badSame = unchanged.some((p) => !names.includes(String(p).split('\\').join('/').split('/').pop()));
   // 件数の引数は数字だけを受け、値が入っていない呼び出しを止める
   if (!dir || badSame || !/^[0-9]+$/.test(needs ?? '') || !/^[0-9]+$/.test(total ?? '')) {

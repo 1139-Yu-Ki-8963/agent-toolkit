@@ -3,11 +3,12 @@
 // 引数: なし(import して使う。直接実行すると何もせず終了コード 0 で終わる)
 // 読むもの: 引数の DB の sqlite_master と、決まった表の全行
 // 書くもの: なし(文字を返す)
-// 終了コード: 0 は正常
+// 終了コード: 0 は正常。部品を呼ぶスクリプトが、書き出しを決めていない表が spec.db にあるときに 1 で終わる
 import { LedgerError, isMain } from './ledger-db.mjs';
 
 // 表ごとの固定の文。知らない表が DB にあるときは、書き出さずに止まる
 const DUMP_SQL = {
+  // どの表も、sqlite3 の .dump と同じ並びにするため、行を入れた順(rowid)に並べる
   db_meta: 'SELECT * FROM db_meta ORDER BY rowid',
   run: 'SELECT * FROM run ORDER BY rowid',
   feature: 'SELECT * FROM feature ORDER BY rowid',
@@ -28,6 +29,7 @@ const DUMP_SQL = {
   pending: 'SELECT * FROM pending ORDER BY rowid',
   entry_now: 'SELECT * FROM entry_now ORDER BY rowid',
   proposal_group: 'SELECT * FROM proposal_group ORDER BY rowid',
+  finding_record: 'SELECT * FROM finding_record ORDER BY rowid',
 };
 
 // 値 1 つを SQL の文字にする。0x00 から 0x1f の制御文字を持つ文は unistr('...\uXXXX') とし、逆斜線は 2 つにする(sqlite3 の .dump と同じ)
@@ -37,15 +39,17 @@ export function quoteValue(v) {
   const s = String(v);
   // eslint-disable-next-line no-control-regex -- 制御文字を見つけるために範囲で書く
   if (/[\u0000-\u001f]/.test(s)) {
+    // unistr の文字列の中では「'」と「\」が特別な意味を持つので 2 つ重ね、制御文字は \u と 4 桁の 16 進数で書く
     const body = s.replace(/'/g, "''").replace(/\\/g, '\\\\').replace(/[\u0000-\u001f]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
     return `unistr('${body}')`;
   }
-  // SQL の文字列の中の「'」は、2 つ重ねて書く
+  // 値の中の「'」で SQL の文字列が終わらないように、「'」を 2 つ重ねる
   return `'${s.replace(/'/g, "''")}'`;
 }
 
 export function dumpLedgerSql(db) {
   const out = ['PRAGMA foreign_keys=OFF;', 'BEGIN TRANSACTION;'];
+  // 表と索引の定義も、.dump と同じ並びにするため、作った順(rowid)に並べる
   const masters = db.prepare('SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY rowid').all();
   for (const m of masters) {
     if (m.type !== 'table') continue;

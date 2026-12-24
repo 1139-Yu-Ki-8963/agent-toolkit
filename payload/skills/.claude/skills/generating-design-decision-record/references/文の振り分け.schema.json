@@ -1,0 +1,104 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "文の振り分けの形",
+  "description": "step 4-1 で scripts/classify-sentences.mjs が書く「振り分け-<番号>.json」の形。ルールの文書 1 件の文ごとの、振り分けの案(前の文と同じ文は、案を null にし、重複元に前の文を書く)を持つ",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "文"
+  ],
+  "properties": {
+    "文": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "番号",
+          "file",
+          "line",
+          "text",
+          "weight",
+          "決まりの対象",
+          "案",
+          "順",
+          "重複元"
+        ],
+        "properties": {
+          "番号": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "weight": {
+            "enum": [
+              "",
+              "直す",
+              "できれば直す"
+            ]
+          },
+          "決まりの対象": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$"
+          },
+          "案": {
+            "enum": [
+              "規則: Colors",
+              "規則: Typography",
+              "規則: Layout",
+              "規則: Elevation & Depth",
+              "規則: Shapes",
+              "規則: Motion",
+              "規則: Components",
+              "規則: Accessibility",
+              "入れなかった決まり: DESIGN.md の規則を置く 8 個の節のどれにも当たらない",
+              "入れなかった決まり: 画面のファイルでも画面でも合否が 1 つに決まらない",
+              "決まりでない: 背景・由来",
+              "決まりでない: 目次・案内",
+              "決まりでない: 例",
+              "決まりでない: 点検の問い",
+              "保留",
+              null
+            ]
+          },
+          "順": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "重複元": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "doc",
+              "番号"
+            ],
+            "properties": {
+              "doc": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "番号": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

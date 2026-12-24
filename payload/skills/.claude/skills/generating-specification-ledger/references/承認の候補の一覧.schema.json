@@ -29,8 +29,7 @@
             "minimum": 1
           },
           "種類": {
-            "type": "string",
-            "minLength": 1
+            "enum": ["同じ仕様か", "つながりの案", "下流なしの案", "上流なしの案", "聞き直し"]
           },
           "機能": {
             "type": "string",
@@ -60,15 +59,13 @@
             ],
             "properties": {
               "表": {
-                "type": "string",
-                "minLength": 1
+                "enum": ["pending", "req_basic_link", "basic_detail_link", "detail_code_link", "test_link", "no_downstream", "no_upstream"]
               },
               "pending_id": {
                 "type": "integer"
               },
               "工程": {
-                "type": "string",
-                "minLength": 1
+                "enum": ["要件", "基本設計", "詳細設計", "コード", "単体テスト", "結合テスト", "総合テスト"]
               },
               "上流": {
                 "type": "string",

@@ -33,7 +33,7 @@ try {
   db.prepare("UPDATE req_basic_link SET origin = '承認', req_fp = 'ちがう' WHERE req = 'REQ-0001' AND bd = 'BD-0001'").run();
   const open1 = findOpenItems(db);
   assert.equal(open1.length, 1);
-  assert.ok(open1[0].includes('聞き直しの答えも、今は決めないの答えもないつながりが 1 件ある(REQ-0001 と BD-0001)'), open1[0]);
+  assert.ok(open1[0].includes('聞き直しの答えも、今は決めないの答えもない承認(つながり、上流なし、下流なし)が 1 件ある(REQ-0001 と BD-0001)'), open1[0]);
   // 今は決めないの答えがあれば、通る
   db.prepare("INSERT INTO pending(kind, col, req, up_no, down_no, question, detail) VALUES('聞き直し', NULL, NULL, 'REQ-0001', 'BD-0001', '質問', ?)").run(JSON.stringify({ deferred: true, 元: { 表: 'req_basic_link', 上流: 'REQ-0001', 下流: 'BD-0001' } }));
   assert.deepEqual(findOpenItems(db), []);

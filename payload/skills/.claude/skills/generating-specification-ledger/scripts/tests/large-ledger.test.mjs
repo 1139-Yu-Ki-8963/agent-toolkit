@@ -67,6 +67,7 @@ try {
   const lines = db.prepare("SELECT SUM(lines) AS n FROM source_file WHERE layer = 'コード'").get().n;
   assert.ok(lines >= TARGET.コードの行, `解析したコードの行 ${lines}`);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM requirement').get().n, TARGET.要件);
+  // 1 回目と 2 回目の番号を比べるため、番号の順に並べる
   const specNos = db.prepare('SELECT spec_no FROM requirement ORDER BY spec_no').all().map((x) => x.spec_no);
   db.close();
   const htmlBytes = fs.statSync(path.join(tmp, '仕様管理', '仕様管理票.html')).size;
@@ -77,6 +78,7 @@ try {
   assert.deepEqual(JSON.parse(second.outs['assign-spec-numbers.mjs']), { 振った件数: 0, 引き継いだ件数: fx.要件 + fx.基本設計 + fx.詳細設計, 削除にした件数: 0, 同じ仕様かの問い合わせの件数: 0 });
   assert.ok(second.ms <= LIMIT_MS, `2 回目 ${second.ms} ms が、上限を超えた`);
   const db2 = openLedger(path.join(tmp, '仕様管理', 'spec.db'));
+  // 1 回目と 2 回目の番号を比べるため、番号の順に並べる
   assert.deepEqual(db2.prepare('SELECT spec_no FROM requirement ORDER BY spec_no').all().map((x) => x.spec_no), specNos);
   assert.equal(db2.prepare('SELECT COUNT(*) AS n FROM run').get().n, 2);
   db2.close();

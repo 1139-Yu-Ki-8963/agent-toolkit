@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: make-answer-html.mjs が、承認の候補を 10 件ずつの組に分け、組ごとの質問の文に答えの書き方を持たせ、入力欄と保存のボタンを持たない見るだけの HTML を書き、初回で多いときだけ案内を出し、候補が 0 件のときに止まることを確かめる
+// 目的: make-answer-html.mjs が、承認の候補を 10 件ずつの組に分け、組ごとの質問の文に答えの書き方を持たせ、入力欄と保存のボタンを持たない見るだけの HTML を書き、初回で多いときだけ案内を出し、候補が 0 件のときに止まることと、check-group-numbers.mjs が、組の一覧の候補の番号のうち、承認の候補の一覧にない番号を見つけることを確かめる
 // 引数: なし
-// 読むもの: ../make-answer-html.mjs
+// 読むもの: ../make-answer-html.mjs、../check-group-numbers.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import assert from 'node:assert/strict';
@@ -30,6 +30,7 @@ try {
   const g = makeGroups(Array.from({ length: 25 }, (_, i) => cand(i + 1)));
   assert.deepEqual(g.map((x) => x.候補の番号.length), [10, 10, 5]);
   assert.deepEqual(g.map((x) => x.候補の番号の範囲), ['1 から 10', '11 から 20', '21 から 25']);
+  // 質問の文が組の見出しから始まることと、10 件目が行の頭から始まることを確かめるため、^ と \n を使い、括弧は文字として合わせる
   assert.match(g[0].質問の文, /^組 1\(候補 1 から 10。全 3 組\)の承認の候補です。答えの書き方: 承認 1,2 却下 3 今は決めない 4/);
   assert.match(g[0].質問の文, /\n10\. \[つながりの案\] 質問 10/);
 
@@ -46,6 +47,7 @@ try {
   assert.ok(!/<input|<form|<textarea|<button|<select/.test(html));
   assert.ok(html.includes('質問 1 &lt;b&gt;太字&lt;/b&gt;') && !html.includes('<b>太字</b>'));
   assert.ok(html.includes('組 3(候補 21 から 25)'));
+  // 外のファイルを読む書き方(script の src、link、@import、URL)のどれか 1 つでもあれば見つけるため、4 つを | で並べる
   assert.ok(!/<script[^>]*\ssrc=|<link\s|@import|https?:\/\//.test(html));
   assert.ok(html.includes('--so-fg') && html.includes('so-theme'), '共通の CSS と切り替えの JS の写しを入れる');
   // 初回で多いとき: 案内

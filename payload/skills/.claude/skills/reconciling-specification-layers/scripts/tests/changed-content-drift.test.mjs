@@ -19,6 +19,7 @@ const edit = (root, rel, from, to) => {
   const f = path.join(root, rel);
   const t = fs.readFileSync(f, 'utf8');
   assert.ok(t.includes(from), `${rel} に ${from} がある`);
+  // 今の文書やコードを前の回と違う中身にするために、文の 1 か所だけを置き換える
   fs.writeFileSync(f, t.replace(from, to));
 };
 const result = (out) => JSON.parse(out['check-layers.mjs'].stdout).検査の結果;
@@ -78,6 +79,7 @@ try {
   const d2 = openLedger(specDb);
   assert.equal(d2.prepare("SELECT COUNT(*) AS n FROM pending WHERE kind = '同じ仕様か'").get().n, 1);
   assert.equal(d2.prepare("SELECT COUNT(*) AS n FROM approval").get().n, 3, '承認の記録は増えない');
+  // 番号の一覧をそのまま比べられるように、番号の順に並べる
   assert.deepEqual(d2.prepare('SELECT spec_no FROM basic_design ORDER BY spec_no').all().map((x) => x.spec_no), ['BD-0001', 'BD-0002'], '番号は変わらない');
   d2.close();
 

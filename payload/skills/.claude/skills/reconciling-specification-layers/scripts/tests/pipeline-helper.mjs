@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: スキルのスクリプトのテストが使う部品。前の回の spec.db(generating-specification-ledger が書いた形: 文書の記載に仕様の番号を振り、番号でつなぎ、作業の途中の表を外したもの)を、ledger-db.mjs と parse-sources.mjs の関数で作る関数と、スクリプトを子のプロセスで流す関数と、検査の全場合を持たない「疎通の抜けも承認のずれもない」小さい見本を書く関数を持つ
 // 引数: なし(import して使う。直接実行すると何もせず終了コード 0 で終わる)
-// 読むもの: ../ のスクリプト
+// 読むもの: ../ のスクリプト、ledger-fixture.mjs、呼び出し側が渡したフォルダの下の docs/、src/、tests/ のファイルと spec.db
 // 書くもの: 呼び出し側が渡したフォルダの下の見本のファイルと spec.db
 // 終了コード: 0 は正常
 import { spawnSync } from 'node:child_process';
@@ -17,7 +17,7 @@ export const SCRIPTS = path.join(path.dirname(fileURLToPath(import.meta.url)), '
 export const NOW = '2026-01-01T00:00:00.000Z';
 // このプロセスで前の回の spec.db を作るときの日時も、決まった値にする
 process.env.SPEC_LEDGER_NOW ||= NOW;
-// スクリプトを子のプロセスとして流す。日時は決まった値にする
+// スクリプトを子のプロセスとして流す。日時は決まった値にする。大きい見本の出力も途中で切れないように、受け取る上限を 256 MB にする
 export function runScript(name, args = [], env = {}) {
   return spawnSync(process.execPath, [path.join(SCRIPTS, name), ...args], { encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, SPEC_LEDGER_NOW: NOW, ...env } });
 }
@@ -31,6 +31,7 @@ export function buildBaseline(root, specDir) {
   const runId = addRun(db, JSON.stringify(reading));
   parseSources(db, { docsDir: path.join(root, 'docs'), codeDir: path.join(root, 'src'), testsDir: path.join(root, 'tests'), reading });
   for (const layer of LAYERS) {
+    // 毎回同じ仕様の番号を振るために、読み取った順に並べる
     for (const e of db.prepare('SELECT entry_id, doc, line, heading, feature_name, text, fp, doc_no FROM entry_now WHERE layer = ? ORDER BY entry_id').all(layer)) {
       const no = nextSpecNo(db, layer);
       const row = { doc_no: e.doc_no, feature: layer === '要件' ? featureId(db, e.feature_name) : null, doc: e.doc, line: e.line, heading: e.heading, text: e.text, fp: e.fp };
@@ -52,7 +53,7 @@ export function approveLink(specDb, table, ...keys) {
   let n;
   if (table === 'req_basic_link') n = db.prepare("UPDATE req_basic_link SET origin = '承認', approval_id = ? WHERE req = ? AND bd = ?").run(id, keys[0], keys[1]).changes;
   else if (table === 'detail_code_link') n = db.prepare("UPDATE detail_code_link SET origin = '承認', approval_id = ? WHERE dd = ?").run(id, keys[0]).changes;
-  else throw new Error(`承認にできないつながりの表 ${table}`);
+  else throw new Error(`承認にできないつながりの表 ${table}。直し方: approveLink の 2 つ目の引数を、req_basic_link か detail_code_link にする`);
   db.close();
   return Number(n);
 }

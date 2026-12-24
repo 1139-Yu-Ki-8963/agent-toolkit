@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -15,7 +16,7 @@ import { writeFixture } from '../make-sample.mjs';
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rdi-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
-test('画面のファイルと文書を分け、DESIGN.md と docs の画面のファイルと node_modules は入れない', () => {
+test('画面のファイルと文書を分け、DESIGN.md と docs の画面のファイルと node_modules は入れない', { skip: AJV_SKIP }, () => {
   const p = writeFixture(path.join(tmp, 'p'));
   fs.writeFileSync(path.join(p, '.env'), 'x');
   for (const d of ['design-md-results', 'ui-check-results', 'design-system-results']) {
@@ -33,7 +34,7 @@ test('画面のファイルと文書を分け、DESIGN.md と docs の画面の�
   assert.equal(findCss(p, 'src/order.html', 'https://cdn.example.com/ext.css'), null);
 });
 
-test('設定の JSON の拡張子、フォルダ、ファイルの名前の形で、一覧になかった書き方も、今まであった書き方と同じに分ける', () => {
+test('設定の JSON の拡張子、フォルダ、ファイルの名前の形で、一覧になかった書き方も、今まであった書き方と同じに分ける', { skip: AJV_SKIP }, () => {
   const p = path.join(tmp, 'notation');
   const files = {
     'tailwind.config.js': '', 'uno.config.ts': '', 'theme.config.mjs': '',

@@ -14,6 +14,7 @@ const OBJS = ['申込', '会員の状態', '期限', '冊数', '履歴', '予約
 export const TARGET = { 要件: 2687, コードの行: 1159292 };
 
 export function makeLargeFixture(root) {
+  // 何度作っても同じ中身の見本にするため、決まった種から、次の値を式だけで決める乱数(線形合同法)を使う
   let seed = 20261218;
   const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
   const int = (a, b) => a + Math.floor(rnd() * (b - a + 1));
@@ -39,22 +40,22 @@ export function makeLargeFixture(root) {
     add(`docs/要件/${nn}_${f}.md`, `# ${f}の要件\n\n## 要件\n\n| 番号 | 要件 |\n|---|---|\n`);
     add(`docs/基本設計/${nn}_${f}.md`, `# ${f}の基本設計\n\n## 設計\n\n| 番号 | 設計 |\n|---|---|\n`);
     const ddRows = [];
-    const tail = [];
     for (let i = 0; i < counts[fi]; i++) {
       const req = ++r;
       const reqNo = `REQ-${pad(req, 4)}`;
       add(`docs/要件/${nn}_${f}.md`, `| R-${req} | ${sentence(f, req)} |\n`);
+      // 下の割合(0.035、0.97、0.02、0.95)で、下流につながらない記載を少しだけ混ぜるため、乱数で分ける
       const reqRoll = rnd();
       if (reqRoll >= 0.035) {
         for (let j = int(1, 2); j > 0; j--) {
           const bd = ++b;
           const bdNo = `BD-${pad(bd, 4)}`;
           add(`docs/基本設計/${nn}_${f}.md`, `| B-${bd} | ${sentence(f, bd + 3)}。根拠: R-${req} |\n`);
-          if (rnd() < 0.97) tail.push(() => test(`tests/integration/${nn}-${f}.test.ts`, bdNo, f, bd));
+          if (rnd() < 0.97) test(`tests/integration/${nn}-${f}.test.ts`, bdNo, f, bd);
           if (rnd() >= 0.02) for (let k = int(1, 4); k > 0; k--) ddRows.push({ bd, text: sentence(f, bd * 5 + k) });
         }
       }
-      if (rnd() < 0.95) tail.push(() => test(`tests/e2e/${nn}-${f}.spec.ts`, reqNo, f, req));
+      if (rnd() < 0.95) test(`tests/e2e/${nn}-${f}.spec.ts`, reqNo, f, req);
     }
     // 詳細設計は、8 つの文書に、順に並べて書く(番号の順と文書の順を合わせる)
     const per = Math.max(1, Math.ceil(ddRows.length / 8));
@@ -64,13 +65,14 @@ export function makeLargeFixture(root) {
       if (!files.has(doc)) add(doc, `# ${f}の処理 ${Math.floor(i / per) + 1}\n\n## 処理\n\n| 番号 | 処理 |\n|---|---|\n`);
       add(doc, `| P-${x.dd} | ${x.text}。根拠: B-${x.bd} |\n`);
       const ddNo = `DD-${pad(x.dd, 5)}`;
+      // 下の割合(0.025、0.96)で、関数かテストを持たない詳細設計を少しだけ混ぜるため、乱数で分ける
       if (rnd() >= 0.025) for (let m = int(1, 3); m > 0; m--) add(`src/${nn}-${f}/mod${pad(int(1, 25), 2)}.ts`, fn(`fn${++fnNo}`, ddNo, int(25, 60)));
       if (rnd() < 0.96) test(`tests/unit/${nn}-${f}/mod${pad(int(1, 25), 2)}.test.ts`, ddNo, f, x.dd);
     });
-    for (const t of tail) t();
   });
   // 番号を持たない関数(仕様につながらない関数)。コードの行が目標に届くまで足す
   const unnumbered = (i) => {
+    // 実際のコードのように、一部のファイルに関数を集めるため、3 乗して小さい番号に偏らせる
     const k = Math.floor(rnd() ** 3 * 200);
     const file = i % 2 ? `src/common/util${pad(k, 3)}.ts` : `src/${pad((k % 40) + 1, 2)}-${FEATURES[k % 40]}/legacy${pad(k % 7, 2)}.ts`;
     add(file, fn(`util${i}`, null, int(25, 60)));

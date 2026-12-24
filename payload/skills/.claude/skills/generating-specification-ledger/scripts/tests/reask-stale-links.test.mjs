@@ -23,7 +23,9 @@ const answerBy = (work, wordOf) => {
   const list = JSON.parse(must(runScript('decide-ask-mode.mjs', [work]), 'decide-ask-mode').stdout);
   const dir = path.join(work, '答え');
   fs.mkdirSync(dir, { recursive: true });
+  // 人が書く答えの文と同じ形にするため、答えの語に「する」を付ける。「今は決めない」は、それだけで文なので、付けた「する」を外す
   if (list.聞き方 === 'ユーザー確認') for (const c of list.候補) fs.writeFileSync(path.join(dir, `候補${c.候補の番号}.txt`), `${wordOf(c)}する`.replace('今は決めないする', '今は決めない'));
+  // 番号が 1 件もない答えの語は、読めない答えになるので、答えの文から除く(番号のない語の文は、空白で終わる)
   else if (list.聞き方 === '番号付きの一覧') fs.writeFileSync(path.join(dir, '全件.txt'), ['承認', '却下', '今は決めない'].map((w) => `${w} ${list.候補.filter((c) => wordOf(c) === w).map((c) => c.候補の番号).join(',')}`).filter((t) => !t.endsWith(' ')).join(' '));
   else throw new Error(`聞き方 ${list.聞き方} は、この確かめでは扱わない`);
   must(runScript('apply-answers.mjs', [work]), 'apply-answers');
@@ -55,6 +57,7 @@ try {
 
   // 前の回を作ったあと、基本設計の 1 行と詳細設計の 1 行の文を少し変える
   fs.writeFileSync(BD, fs.readFileSync(BD, 'utf8').replace('バーコードを読み取る', 'バーコードを読み取って確かめる'));
+  // 詳細設計の文を 1 か所書き換え、承認したときの指紋と違う文にする
   fs.writeFileSync(DD, fs.readFileSync(DD, 'utf8').replace('冊数を確かめる', '冊数を確かめて記録する'));
   const rerun = (name) => {
     const w = path.join(tmp, name);
@@ -67,13 +70,14 @@ try {
     // 1 回目の候補: 文が少し変わった 2 つの記載の「同じ仕様か」(番号を引き継ぐ)と、変わった記載の指紋で聞き直す、上流なしか下流なしの候補
     const first = answerBy(w, (c) => (c.種類 === '同じ仕様か' ? '承認' : '却下'));
     assert.equal(first.filter((c) => c.種類 === '同じ仕様か').length, 2, '同じ仕様かの問い合わせが 2 件');
+    // 期待の並びと比べるため、番号の順に並べる
     assert.deepEqual(q(w, 'SELECT spec_no, status FROM basic_design ORDER BY spec_no').map((x) => `${x.spec_no}:${x.status}`), ['BD-0001:有効'], '番号を引き継ぐ');
     // 引き継いだあとの中身で、承認したときの両端の指紋が今と違う承認済みのつながりが、聞き直しの候補になる
     assert.equal(q(w, "SELECT COUNT(*) AS n FROM req_basic_link WHERE req_fp <> (SELECT fp FROM requirement WHERE spec_no = 'REQ-0001') OR bd_fp <> (SELECT fp FROM basic_design WHERE spec_no = 'BD-0001')")[0].n, 1, '承認の指紋は、まだ前の指紋のまま');
     // 聞き直しの答えがないままでは、書き出しが外れとして止まる
     const blocked = runScript('write-ledger.mjs', [w, path.join(tmp, `${name}-out`), '--overwrite']);
     assert.equal(blocked.status, 1);
-    assert.ok(blocked.stderr.includes('聞き直しの答えも、今は決めないの答えもないつながりが 2 件ある'), blocked.stderr);
+    assert.ok(blocked.stderr.includes('聞き直しの答えも、今は決めないの答えもない承認(つながり、上流なし、下流なし)が 2 件ある'), blocked.stderr);
     assert.ok(!fs.existsSync(path.join(tmp, `${name}-out`)), '外れたときは、何も書かない');
     // 聞き直しを聞く(候補が 0 件になるまで、聞いて反映することをくり返す)
     const second = answerBy(w, (c) => (c.種類 === '聞き直し' ? wordForReask(c) : '却下'));
@@ -89,6 +93,7 @@ try {
   const dYes = openLedger(path.join(wYes, 'spec.db'));
   assert.equal(dYes.prepare("SELECT COUNT(*) AS n FROM req_basic_link l JOIN requirement r ON r.spec_no = l.req JOIN basic_design b ON b.spec_no = l.bd WHERE l.req_fp = r.fp AND l.bd_fp = b.fp AND l.state = '有効'").get().n, 1);
   assert.equal(dYes.prepare("SELECT COUNT(*) AS n FROM basic_detail_link l JOIN basic_design b ON b.spec_no = l.bd JOIN detailed_design d ON d.spec_no = l.dd WHERE l.bd_fp = b.fp AND l.dd_fp = d.fp").get().n, 1);
+  // 期待の並びと比べるため、承認を書いた順に並べる
   const reaskRows = dYes.prepare("SELECT kind, content_hash, subject FROM approval WHERE kind = '聞き直し承認' ORDER BY approval_id").all();
   assert.equal(reaskRows.length, 2);
   const fpNow = (t, no) => dYes.prepare(`SELECT fp FROM ${t} WHERE spec_no = ?`).get(no).fp;

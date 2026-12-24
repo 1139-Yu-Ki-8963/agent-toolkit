@@ -4,11 +4,13 @@
 // 読むもの: assets/雛形の一覧.json、引数の URL のページ
 // 書くもの: 標準出力に最新の ZIP の名前の 1 行。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は最新の ZIP の名前を出した。1 はページを読めないか、ページに ZIP の名前がない。2 は呼び出しの誤りか、URL が雛形の一覧のリソースの URL にないか、雛形の一覧を読めない
-import { pathToFileURL } from 'node:url';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { readTemplates, zipRe } from './template-list.mjs';
 
 // 雛形の一覧の行の ZIP の名前の形は、版を固定の桁の数で持つ前提なので、文字の順に並べた最後の名前が、版の最も新しい名前になる。
 export function latestZipName(html, row) {
+  // 名前の版の桁の数は同じなので、文字の順に並べる
   const names = [...String(html).matchAll(zipRe(row))].map((m) => m[0]).sort();
   return names.at(-1) ?? null;
 }
@@ -34,4 +36,4 @@ async function main() {
   console.log(name);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) main();
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) main();

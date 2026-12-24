@@ -28,7 +28,7 @@ try {
   assert.ok(sql.includes('2026-01-01T00:00:00.000Z'), '日時は決まった値');
   assert.ok(!sql.includes(tmp), '一時フォルダのパスを持たない');
   const html = fs.readFileSync(path.join(tmp, 'a', '仕様管理', '仕様管理票.html'), 'utf8');
-  assert.match(html, /要確認 7 件\(仕様 7 件\)/);
+  assert.ok(html.includes('要確認 7 件(仕様 7 件)'), html);
   assert.ok(html.includes('承認のあとに変わった'), '見本は、承認のあとの変更を持つ');
   const sarif = JSON.parse(fs.readFileSync(path.join(tmp, 'a', '仕様管理', '検査の指摘.sarif.json'), 'utf8')).runs[0].results;
   assert.ok(sarif.some((r) => r.ruleId === 'spec-drift') && sarif.some((r) => r.ruleId === 'spec-orphan') && sarif.some((r) => r.ruleId === 'spec-gap'), '見本は、抜け、孤立、ずれを持つ');
@@ -48,6 +48,17 @@ try {
   assert.ok(againLines[0].startsWith('理由: ') && againLines[1].startsWith('ユーザーが次にすること: '));
   assert.ok(fs.existsSync(path.join(tmp, 'a', '仕様管理', '手で置いたファイル.txt')), '何も消さない');
   assert.ok(fs.readFileSync(path.join(tmp, 'a', '仕様管理', 'spec.db')).equals(before), 'spec.db を変えない');
+  // 見本のフォルダを作れないとき(同じ名前のファイルの下)は、理由と次にすることを出して終了コード 5 で終わり、一時フォルダを残さない
+  const file = path.join(tmp, 'ファイル');
+  fs.writeFileSync(file, 'x');
+  const own = path.join(tmp, '一時');
+  fs.mkdirSync(own);
+  const cannot = spawnSync(process.execPath, [path.join(SCRIPTS, 'make-sample.mjs'), path.join(file, '下')], { encoding: 'utf8', env: { ...process.env, TMPDIR: own } });
+  assert.equal(cannot.status, 5, cannot.stderr);
+  const cannotLines = cannot.stderr.trim().split('\n');
+  assert.equal(cannotLines.length, 2, '書けないときの標準エラーは 2 行');
+  assert.ok(cannotLines[0].startsWith('理由: ') && cannotLines[1].startsWith('ユーザーが次にすること: '));
+  assert.deepEqual(fs.readdirSync(own), [], '一時フォルダを残さない');
   console.log('make-sample.test.mjs: すべて合格');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

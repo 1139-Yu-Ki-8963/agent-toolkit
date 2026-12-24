@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: step 3-3 で、プロジェクトの直下に DESIGN.mdの決定の記録.json があるとき、読む直前に、形のファイル(references/DESIGN.mdの決定の記録.schema.json)で確かめる(前の決定の引き継ぎが、形の違う項目を黙って落とさないため)。ファイルがないときは、前の決定がないものとして、何もせずに終わる。前の記録が指す番号は、前の画面の見た目の現状調査結果の番号なので、今の画面の見た目の現状調査結果とのつながりは、ここでは確かめない
 // 引数: "<プロジェクトのフォルダ>"
-// 読むもの: <プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json(あるときだけ)
+// 読むもの: <プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json(あるときだけ)、references/DESIGN.mdの決定の記録.schema.json(check-data.mjs 経由)
 // 書くもの: なし(標準出力に JSON の 1 行({"記録": あるか、"値": 件数、"部品": 件数}))。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は読める(記録がないときを含む)。1 は読めない項目がある。2 は呼び出しの誤りか、記録を読めない
 import fs from 'node:fs';
@@ -25,4 +25,4 @@ function main(argv) {
   return 0;
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exitCode = main(process.argv.slice(2));
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));

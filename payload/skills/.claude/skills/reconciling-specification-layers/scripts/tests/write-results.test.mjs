@@ -8,18 +8,22 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { dumpLedgerSql } from '../dump-ledger-sql.mjs';
-import { fileQuote } from '../fingerprint.mjs';
 import { openLedger } from '../ledger-db.mjs';
 import { verifyLedgerHtml } from '../render-ledger-html.mjs';
 import { buildSarif } from '../write-results.mjs';
 import { approveLink, buildBaseline, inputArgs, runScript, writeCleanProject } from './pipeline-helper.mjs';
 import { tmpDir, writeLoanSample } from './ledger-fixture.mjs';
+import test from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 
+// Ajv を使う処理を通るので、.tools/ に Ajv 一式がそろわないときは飛ばす
+test('write-results', { skip: AJV_SKIP }, async () => {
 const tmp = tmpDir('write-results-');
 const edit = (root, rel, from, to) => {
   const f = path.join(root, rel);
   const t = fs.readFileSync(f, 'utf8');
   assert.ok(t.includes(from), `${rel} に ${from} がある`);
+  // 今の文書やコードを前の回と違う中身にするために、文の 1 か所だけを置き換える
   fs.writeFileSync(f, t.replace(from, to));
 };
 const upto = (root, spec) => {
@@ -29,6 +33,8 @@ const upto = (root, spec) => {
   }
 };
 const names = ['spec.sql', '仕様管理票.html', '検査の指摘.sarif.json'];
+// 結果 1 件の引用の文。欄「引用の番号」を持つ結果は、その番号の結果が持つ文
+const quoteOf = (rs, r) => (r.properties.引用の番号 ? rs.find((x) => x.properties.番号 === r.properties.引用の番号) : r).locations[0].physicalLocation.region.snippet.text;
 const bytes = (spec) => names.map((n) => fs.readFileSync(path.join(spec, n)));
 try {
   // 1. 抜けとずれが 0 件でも、3 つのファイルを書く。results は空
@@ -68,17 +74,20 @@ try {
   for (const r of results) {
     assert.ok(['spec-gap', 'spec-orphan', 'spec-drift', 'spec-pending'].includes(r.ruleId));
     assert.equal(r.baselineState, 'new', '前の回に検査の結果がないので、すべて新しい');
+    // 引用の指紋は、先頭に作り方の版 fileQuote/v1: を持ち、あとに 16 進数の 32 字が続く
     assert.match(r.partialFingerprints['fileQuote/v1'], /^fileQuote\/v1:[0-9a-f]{32}$/);
-    // 前の版の 16 桁の指紋を持つ記録は、今の形に直して比べる
-    const legacy = { fpTarget: 'a'.repeat(16), fp: 'b'.repeat(16), rule: 'spec-gap', file: 'docs/a.md', line: 1, quote: 'りんご', message: 'm' };
-    const now = { ...legacy, fp: fileQuote('docs/a.md', 'りんご') };
-    assert.equal(buildSarif([now], new Map([[legacy.fpTarget, legacy]])).runs[0].results[0].baselineState, 'unchanged');
-    assert.equal(buildSarif([], new Map([[legacy.fpTarget, legacy]])).runs[0].results[0].partialFingerprints['fileQuote/v1'], now.fp);
+    // 番号は、F のあとに 3 桁以上の数字が続く
     assert.match(r.properties.番号, /^F[0-9]{3,}$/, '指摘ごとの人が読む通し番号');
     assert.ok(r.message.text.length > 0);
     assert.ok(r.locations[0].physicalLocation.artifactLocation.uri.length > 0);
   }
+  // 同じ引用の文は、1 件だけが持ち、ほかは番号で指す
+  const texts = results.map((r) => r.locations[0].physicalLocation.region.snippet?.text).filter(Boolean);
+  assert.equal(new Set(texts).size, texts.length, '同じ文を 2 か所に持たない');
+  assert.ok(texts.length < results.length, 'この見本には、同じ要件の抜けが 2 件以上ある');
+  assert.ok(results.every((r) => quoteOf(results, r).length > 0), 'どの結果からも、引用の文にたどり着く');
   const nums = results.map((r) => r.properties.番号);
+  // 結果の並びはファイルと行の順なので、番号の順に並べ替えてから、欠けがないかを見る
   assert.deepEqual([...nums].sort(), nums.map((_, i) => `F${String(i + 1).padStart(3, '0')}`), '番号は F001 から欠けずに並ぶ');
   const dbr = openLedger(dbFile);
   assert.equal(sql, dumpLedgerSql(dbr), '受入条件 13: spec.sql は spec.db の .dump と同じ文字');
@@ -87,6 +96,7 @@ try {
   assert.deepEqual(v.errors, [], '8 列、上の 1 行、外のファイルを読まない、表の外の文');
   assert.equal(v.要確認, counts.要確認の件数);
   assert.equal(v.仕様, counts.仕様の件数);
+  // 詳細のモーダルの中身は、id が ledger-data の script の中の JSON にある
   const modal = JSON.parse(/<script id="ledger-data" type="application\/json">(.*?)<\/script>/s.exec(html)[1]).detail['REQ-0001'].基本設計.map((x) => x[2]).join('\n');
   assert.ok(modal.includes('承認したときの中身: B-01 | 貸出の受付画面で、会員証と本のバーコードを読み取る | 根拠: R-01'), `承認したときの中身: ${modal}`);
   assert.ok(modal.includes('会員証と本のバーコードを読み取って確かめる'), '今の中身');
@@ -119,7 +129,19 @@ try {
   const second = JSON.parse(fs.readFileSync(path.join(spec, '検査の指摘.sarif.json'), 'utf8')).runs[0].results;
   assert.equal(second.length, results.length);
   assert.ok(second.every((r) => r.baselineState === 'unchanged'), '前の回と同じ指摘は unchanged');
-  assert.deepEqual(second.map((r) => r.properties.番号), nums, '前の回に同じ fpTarget の指摘があれば、前の回の番号を引き継ぐ');
+  assert.deepEqual(second.map((r) => r.properties.番号), nums, '前の回と同じ指摘は、前の回の番号を引き継ぐ');
+  // 引用の文と文書を変えた指摘は、なくなった指摘と新しい指摘に分かれず、番号を引き継いだ updated になる
+  edit(root, 'docs/要件/貸出業務.md', '貸出の履歴を、会員が自分で見られる', '貸出の履歴を、会員が自分で見られるようにする');
+  upto(root, spec);
+  assert.equal(runScript('write-results.mjs', [spec, '--overwrite']).status, 0);
+  const changed = JSON.parse(fs.readFileSync(path.join(spec, '検査の指摘.sarif.json'), 'utf8')).runs[0].results;
+  // 結果の並びはファイルと行の順なので、番号の組だけを比べるために、番号の順に並べる
+  assert.deepEqual(changed.map((r) => r.properties.番号).sort(), [...nums].sort(), '番号は変わらない');
+  const updated = changed.filter((r) => r.baselineState === 'updated');
+  assert.ok(updated.length > 0 && updated.every((r) => quoteOf(changed, r).includes('見られるようにする')), '文を変えた要件の指摘だけが updated');
+  assert.ok(changed.every((r) => ['updated', 'unchanged'].includes(r.baselineState)), 'new と absent は出ない');
+  edit(root, 'docs/要件/貸出業務.md', '見られるようにする', '見られる');
+  upto(root, spec);
   edit(root, 'docs/要件/貸出業務.md', '| R-04 | 貸出の履歴を、会員が自分で見られる | 画面は別に決める |\n', '');
   upto(root, spec);
   assert.equal(runScript('write-results.mjs', [spec, '--overwrite']).status, 0);
@@ -137,16 +159,19 @@ try {
   assert.equal(new Set(third.map((r) => r.properties.番号)).size, third.length, '番号は重ならない');
   for (const r of absent) {
     assert.ok(r.ruleId && r.message.text && r.partialFingerprints['fileQuote/v1'] && r.partialFingerprints['fileQuoteTarget/v1']);
-    assert.ok(r.locations[0].physicalLocation.region.snippet.text.length > 0, '前の回の引用');
+    assert.ok(quoteOf(third, r).length > 0, '前の回の引用');
   }
   const thirdDb = openLedger(dbFile);
+  // いちばん新しい回(検査した回)の行を取るために、回の番号の大きい順に並べて 1 行目を選ぶ
   const thirdCounts = JSON.parse(thirdDb.prepare('SELECT reading_config AS j FROM run ORDER BY run_id DESC LIMIT 1').get().j).検査の結果;
   thirdDb.close();
   assert.equal(third.length - absent.length, thirdCounts.抜け + thirdCounts.ずれ, 'absent を除いた件数が、抜けとずれの合計');
-  // 4 つの状態: fpTarget が前の回にあり fp が違えば updated、同じなら unchanged、前の回にない指摘は new、今の回にない指摘は absent
+  // 4 つの状態: 結び付いた前の回の指摘と fp が違えば updated、同じなら unchanged、前の回にない指摘は new、今の回にない指摘は absent
   const f = (t, fp) => ({ rule: 'spec-gap', file: 'a.md', line: 1, quote: 'q', message: 'm', fp, fpTarget: t });
   const states = buildSarif([f('t1', 'x'), f('t2', 'y'), f('t3', 'z')], new Map([['t1', f('t1', 'old')], ['t2', f('t2', 'y')], ['t4', f('t4', 'w')], ['t5', null]])).runs[0].results.map((r) => r.baselineState);
   assert.deepEqual(states, ['updated', 'unchanged', 'new', 'absent'], '指紋だけの古い回の指摘(t5)は、中身がないので absent に足さない');
+  // 指紋が同じでも、文が変わった指摘は updated
+  assert.equal(buildSarif([{ ...f('t1', 'x'), message: '別の文' }], new Map([['t1', f('t1', 'x')]])).runs[0].results[0].baselineState, 'updated');
   assert.ok(buildSarif([f('t1', 'x')], null).runs[0].results.every((r) => r.baselineState === 'new'));
 
   // 6. 受入条件: 同じ入力と同じ前の回なら、2 回独立に流しても同じ 3 つのファイル
@@ -171,11 +196,13 @@ try {
   buildBaseline(rootC, specN);
   const noResult = runScript('write-results.mjs', [specN]);
   assert.equal(noResult.status, 1);
+  // 文の途中に入る、流すたびに変わるパスを、どの文字でもよいことにして探す
   assert.match(noResult.stderr, /理由: .*検査の結果がない/);
   assert.equal(runScript('write-results.mjs', []).status, 2);
   assert.equal(runScript('write-results.mjs', [spec, '--x']).status, 2);
-  assert.equal(runScript('write-results.mjs', [spec], { SPEC_LEDGER_NO_SQLITE: '1' }).status, 2);
+  assert.equal(runScript('write-results.mjs', [spec], { SPEC_LEDGER_NO_SQLITE: '1' }).status, 5);
   console.log('write-results.test.mjs: すべて合格');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
+});

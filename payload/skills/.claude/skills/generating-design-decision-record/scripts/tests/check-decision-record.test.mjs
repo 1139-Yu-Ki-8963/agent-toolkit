@@ -22,7 +22,8 @@ const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-dec
 after(() => fs.rmSync(D, { recursive: true, force: true }));
 const R = path.join(D, 'result');
 const run = (...a) => spawnSync(process.execPath, [script, ...a, ...(a.length ? ['--result', R] : [])], { encoding: 'utf8' });
-const back = new RegExp(`ユーザーが次にすること: ${path.join(R, '決定の選択.html')} で選び直して、もう一度保存する`);
+// 外れのあとは、スキルが止まるので、もう一度の依頼に案内する
+const back = /ユーザーが次にすること: 決定の記録を作るスキルをもう一度依頼し、決定の選択の画面で選び直す/;
 
 test('見本の決定の記録は、食い違いも引用にない行もなく、終了コード 0', { skip: AJV_SKIP }, () => {
   assert.equal(spawnSync(process.execPath, [sampleScript, D]).status, 0);
@@ -39,9 +40,11 @@ test('--tmp を渡すと、新規のルールの文書の強さの語を持つ�
   const tmp = path.join(D, 'tmp2');
   fs.mkdirSync(tmp);
   assert.equal(readRuleDocuments(project, tmp), null);
+  writePlace(tmp, path.join(D, 'sample-project', 'design-inventory-results', '2026-01-10-0900'));
   const record = path.join(D, 'sample-project', 'DESIGN.mdの決定の記録.json');
-  assert.equal(run(record, '--tmp', tmp).status, 0);
-  fs.writeFileSync(path.join(tmp, 'rule-1.json'), JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(tmp, 'rule-1.json'), 'utf8')), sentences: [{ file: 'docs/button.md', line: 9, text: '必ず確認ダイアログを出す。', weight: '直す' }] }));
+  const same = run(record, '--tmp', tmp);
+  assert.equal(same.status, 0, same.stderr);
+  fs.writeFileSync(path.join(tmp, 'rule-1.json'), JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(tmp, 'rule-1.json'), 'utf8')), sentences: [{ file: 'docs/button.md', line: 9, text: '必ず確認ダイアログを出す。', weight: '直す', words: ['必ず'] }] }));
   const r = run(record, '--tmp', tmp);
   assert.equal(r.status, 1);
   assert.deepEqual(JSON.parse(r.stdout).uncovered, ['docs/button.md:9 「必ず確認ダイアログを出す。」']);
@@ -67,6 +70,7 @@ test('記録の食い違いは、終了コード 1 と中止の 2 行で、引�
   writePlace(tmp, path.join(D, 'sample-project', 'design-inventory-results', '2026-01-10-0900'));
   assert.equal(run(record, '--tmp', tmp).status, 0, 'つながりが合う見本の記録');
   const dangling = path.join(D, 'dangling.json');
+  // 最初の部品の番号と値の番号を、調査の結果にない番号に替える
   fs.writeFileSync(dangling, fs.readFileSync(record, 'utf8').replace(/"部品の内容の番号": "p-[0-9a-f]{16}"/, '"部品の内容の番号": "p-ffffffffffffffff"').replace(/"値の内容の番号": "v-[0-9a-f]{16}"/, '"値の内容の番号": "v-ffffffffffffffff"'));
   const d = run(dangling, '--tmp', tmp);
   assert.equal(d.status, 1);

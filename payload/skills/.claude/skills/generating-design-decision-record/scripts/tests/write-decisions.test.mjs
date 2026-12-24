@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: write-decisions.mjs が、--write なしでは何も書かず、--write のときだけプロジェクトの直下の最終の置き場に決定の記録(JSON)を直接書き(一時フォルダに作って写さず、書く一覧も作らない)、読み直せる記録にし、次の回は決定の番号と前の決定を保ち、選びを外した決定を消し、前の記録の決まった項目のほかの項目は後ろに残し、既にある DESIGN.md の出典と規則の番号を引き継ぎ、値の選びを値の id で持ち、版の合わない選択では中止し、終了コードで新規と上書きと変更なしを分けることを確かめる
+// 目的: write-decisions.mjs が、--write なしでは何も書かず、--write のときだけプロジェクトの直下の最終の置き場に決定の記録(JSON)を直接書き(一時フォルダに作って写さず、書く一覧も作らない)、読み直せる記録にし、次の回は決定の番号と前の決定を保ち、選びを外した決定を消し、前の記録の決まった項目のほかの項目は残さず、既にある DESIGN.md の出典と規則の番号を引き継ぎ、値の選びを値の内容の番号で持ち、版の合わない選択では中止し、終了コードで新規と上書きと変更なしを分けることを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の write-decisions.mjs、build-choices.mjs、choices.mjs、read-decisions.mjs、decision-record.mjs、make-sample.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -18,6 +18,8 @@ import { appendApproval } from '../approval-record.mjs';
 import { build } from '../build-choices.mjs';
 import { canonical, fnv, sha64 } from '../choices.mjs';
 import { parseRecord, recordProblems } from '../decision-record.mjs';
+import { placeOfQuote } from '../write-decisions.mjs';
+import { addSelectionIds } from '../read-decisions.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', 'write-decisions.mjs');
@@ -45,8 +47,8 @@ function setup(name, existingDesign = null) {
   assert.equal(readRuleDocuments(project, tmp), null);
   // flags に '--write' を渡すと、最終の置き場に書く。
   const run = (date, ...flags) => spawnSync(process.execPath, [script, project, result, tmp, date, ...flags], { encoding: 'utf8' });
-  // 人が画面で選んで保存し、決定の選択を読むスクリプトが承認を残す代わりに、選択と承認を書く。
-  const save = (sel) => { sel['確かめの印'] = fnv(canonical(sel)); fs.writeFileSync(path.join(result, '決定の選択.json'), JSON.stringify(sel)); appendApproval(result, sha64(fs.readFileSync(path.join(tmp, '決定の候補.json'))), sel['確かめの印'], '2026-01-01'); };
+  // 人が画面で選んだ答えの文を読むスクリプトが、選択と承認を残す代わりに、選択と承認を書く。
+  const save = (sel) => { sel['確かめの印'] = fnv(canonical(sel)); fs.writeFileSync(path.join(result, '決定の選択.json'), JSON.stringify(Array.isArray(sel['値']) ? addSelectionIds(sel) : sel)); appendApproval(result, sha64(fs.readFileSync(path.join(tmp, '決定の候補.json'))), sel['確かめの印'], '2026-01-01'); };
   const file = path.join(project, RECORD);
   const text = () => fs.readFileSync(file, 'utf8');
   const record = () => JSON.parse(text());
@@ -57,6 +59,7 @@ function setup(name, existingDesign = null) {
 test('--write なしでは何も書かず、--write のときだけ最終の置き場に直接書き、一時フォルダと結果のフォルダに決定の記録も書く一覧も作らない', { skip: AJV_SKIP }, () => {
   const s = setup('basic');
   s.choose();
+  // フォルダの中の名前を、前後で比べられるように、名前の順に並べる
   const tmpBefore = fs.readdirSync(s.tmp).sort();
   const plan = s.run('2026-01-20');
   assert.equal(plan.status, 0, plan.stderr);
@@ -110,7 +113,7 @@ test('次の回は、決定の番号と前の決定を保ち、選びを外し�
   const first = s.text();
   s.choose();
   const same = s.run('2026-02-01', '--write');
-  assert.equal(same.status, 4, same.stderr);
+  assert.equal(same.status, 3, same.stderr);
   assert.equal(s.text(), first, '中身が同じときは、書き換えない');
 
   const sel = proposedSelection(s.tmp);
@@ -118,10 +121,10 @@ test('次の回は、決定の番号と前の決定を保ち、選びを外し�
   sel['値'] = [{ 値の使いみちのキー: 'colors.border', 値の内容の番号: valueNumber('色', '#000000') }];
   s.save(sel);
   const plan = s.run('2026-02-01');
-  assert.equal(plan.status, 3, plan.stderr);
+  assert.equal(plan.status, 4, plan.stderr);
   assert.deepEqual(JSON.parse(plan.stdout).上書きするパス, [s.file]);
   const r = s.run('2026-02-01', '--write');
-  assert.equal(r.status, 3, r.stderr);
+  assert.equal(r.status, 0, r.stderr);
   const rec = parseRecord(s.text());
   assert.deepEqual(rec.values.map((v) => [v.id, v.token, v.value, v.valueNumber]), [['D4', 'colors.border', '#000000', valueNumber('色', '#000000')]]);
   assert.deepEqual(Object.keys(JSON.parse(s.text())), ['値', '部品', 'プロジェクト', '出典', '既にある DESIGN.md', 'ルールの文書のトークン', '規則', '消す規則', '入れなかった決まり', '雛形', '規則の番号の最大'], '決まった 11 個の項目だけを持つ');
@@ -130,7 +133,7 @@ test('次の回は、決定の番号と前の決定を保ち、選びを外し�
   fs.writeFileSync(path.join(s.result, '決定の選択.json'), JSON.stringify({ ...sel, 版: 'a'.repeat(64) }));
   const old = s.run('2026-02-02', '--write');
   assert.equal(old.status, 1);
-  assert.ok(old.stderr.includes(`ユーザーが次にすること: ${path.join(s.result, '決定の選択.html')} で選び直して、もう一度保存する`), old.stderr);
+  assert.ok(old.stderr.includes('ユーザーが次にすること: 決定の記録を作るスキルをもう一度依頼し、決定の選択の画面で選び直す'), old.stderr);
   assert.doesNotMatch(old.stderr, /step\s*\d/);
   assert.equal(s.text(), `${JSON.stringify(JSON.parse(s.text()), null, 2)}\n`, '中止のときは、決定の記録を書き換えない');
 });
@@ -172,7 +175,7 @@ test('既にある DESIGN.md の出典と規則の番号を引き継ぎ、版が
   fs.writeFileSync(s.file, JSON.stringify(FULL({ 値: [], 部品: [part] })));
   s.choose();
   const r = s.run('2026-03-01', '--write');
-  assert.equal(r.status, 3, r.stderr);
+  assert.equal(r.status, 0, r.stderr);
   const rec = parseRecord(s.text());
   assert.deepEqual(recordProblems(rec), []);
   assert.equal(rec.existing.form, 'front matter のトークンの形');
@@ -212,7 +215,7 @@ test('引数の数が違うときは終了コード 2、選択がないときも
 
 test('雛形を使うルールの文書は、規則を持たず、項目「雛形」と出典の状態「雛形を使う」を書き、作り直さないときは状態を保つ', { skip: AJV_SKIP }, () => {
   const s = setup('template');
-  const T = { 場所: '/x/sample-ds-20260101', 種類: 'ZIP を展開したフォルダ', 雛形: '使う', 題名: '見本のデザインシステム', 出典の場所: 'https://example.com/ds/sample-ds-20260101.zip', version: 'aaaa', 状態: '雛形を使う' };
+  const T = { 場所: '/x/sample-ds-20260101', 種類: 'ZIP を展開したフォルダ', 雛形: '使う', 題名: '見本のデザインシステム', 出典の場所: 'https://example.com/ds/sample-ds-20260101.zip', version: 'a'.repeat(64), 状態: '雛形を使う' };
   fs.writeFileSync(path.join(s.tmp, 'source-3.json'), JSON.stringify({ 番号: 3, ...T }));
   s.choose();
   assert.equal(s.run('2026-04-01', '--write').status, 0);
@@ -221,7 +224,7 @@ test('雛形を使うルールの文書は、規則を持たず、項目「雛�
   assert.deepEqual(rec.sources.map((x) => [x.id, x.state]), [['S1', '新規'], ['S2', '新規'], ['S3', '雛形を使う'], ['S4', '決定の記録']]);
   assert.deepEqual(rec.template, { state: '使う', source: 'S3', location: T.出典の場所, version: T.version });
   fs.writeFileSync(path.join(s.tmp, 'source-3.json'), JSON.stringify({ 番号: 3, ...T, 雛形: '作り直さない', 状態: '作り直さない' }));
-  assert.equal(s.run('2026-04-01', '--write').status, 3);
+  assert.equal(s.run('2026-04-01', '--write').status, 0);
   rec = parseRecord(s.text());
   assert.equal(rec.template.state, '作り直さない');
   assert.equal(rec.sources[2].state, '作り直さない');
@@ -294,4 +297,39 @@ test('種類の属性を持つ部品は、作りの名前に [type=値] を持�
   assert.deepEqual(builds[1].クラス, ['btn', 'btn-small']);
   assert.match(rec.規則.find((x) => x.番号の由来 === '部品の決定 D3').規則の文, /button\[type=submit\]\.btn\.btn-small/);
   assert.deepEqual(recordProblems(parseRecord(s.text())), []);
+});
+
+test('変わらない決定の根拠は、画面のファイルのその行に引用がないときだけ、今の出現から作り直し、決定の番号と決めた日は保つ', { skip: AJV_SKIP }, () => {
+  const s = setup('evidence');
+  s.choose();
+  assert.equal(s.run('2026-01-20', '--write').status, 0);
+  const first = s.record();
+  // 前の根拠の行だけが古い記録にする(引用は今のファイルの別の行にある)。
+  const stale = structuredClone(first);
+  stale.値[0].根拠.行 = 1;
+  stale.部品[0].根拠.行 = 5;
+  fs.writeFileSync(s.file, JSON.stringify(stale, null, 2) + '\n');
+  s.choose();
+  const r = s.run('2026-02-01', '--write');
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual([s.record().値, s.record().部品], [first.値, first.部品]);
+});
+
+test('今の選択の承認が承認の記録にないときは、聞き直すための終了コード 5 で止まり、決定の記録を書かない', { skip: AJV_SKIP }, () => {
+  const s = setup('unapproved');
+  s.choose();
+  fs.rmSync(path.join(s.result, '承認の記録.json'));
+  for (const flags of [[], ['--write']]) {
+    const r = s.run('2026-01-20', ...flags);
+    assert.equal(r.status, 5, r.stderr);
+    assert.match(r.stderr, /^理由: 承認の記録に、今の決定の候補.*の承認がない。\nユーザーが次にすること: .*決定の選択\.html で選び直して/);
+  }
+  assert.equal(fs.existsSync(s.file), false);
+});
+
+test('引用が始まる行を、1 行に収まる引用と、2 行以上にまたがる引用で決め、本文にない引用は null にする', () => {
+  const doc = { texts: [{ file: '/d/a.md', text: '# 題\n\n始めの文は、\r\n次の行に続く。\n終わりの文。\n' }] };
+  assert.deepEqual(placeOfQuote(doc, '終わりの文。'), { file: '', line: 5 });
+  assert.deepEqual(placeOfQuote(doc, '始めの文は、次の行に続く。'), { file: '', line: 3 });
+  assert.deepEqual(placeOfQuote(doc, 'ない文。'), { file: '', line: null });
 });

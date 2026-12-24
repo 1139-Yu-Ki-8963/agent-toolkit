@@ -62,7 +62,7 @@ test('値と部品の選びは、内容の番号の対応にする', () => {
   assert.deepEqual([...kindsByGroup(sel).get(G1)], [[P1, '基本']]);
 });
 
-test('前に保存した選択は、値と部品を内容の番号で引き継ぎ、文は同じ版のときだけ引き継ぐ', () => {
+test('前の決定の選択は、値と部品を内容の番号で引き継ぎ、文は同じ版のときだけ引き継ぐ', () => {
   const c = () => ({ ...candidates(), values: [{ ...candidates().values[0], initial: V1 }], parts: [{ id: G1, variants: [{ id: P1 }, { id: P2 }], kinds: { [P1]: '基本', [P2]: '変種' } }], sentences: [{ key: '1:1', kind: '決まりでない: 例', strong: false }], conflicts: [] });
   const prev = { 版: 'a'.repeat(64), 値: [], 部品: [{ まとまりの内容の番号: 'g-ffffffffffffffff', 部品の内容の番号: P2, 区分: '基本' }], 文: { '1:1': '規則: Colors' }, 食い違い: {} };
   const other = applyPrevious(c(), prev, 'b'.repeat(64));

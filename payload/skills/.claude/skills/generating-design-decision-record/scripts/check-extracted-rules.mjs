@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// 目的: compose-rules.mjs が組み立てた、ルールの文書 1 件の決まりの取り出しの結果の JSON を、リファレンス 決まりの取り出し方.md の章「決まりの取り出しの結果の JSON の形」の形と選択肢で確かめ、引用がルールの文書の本文にあるか、重さが read-rule-document.js の重さと食い違わないか、トークンの定義と Overview の文の引用が本文にあるか、本文のすべての候補が規則か入れなかった決まりか決まりでない文にあるかを確かめる
-// 引数: "<決まりの取り出しの結果の JSON のパス>" "<step 4-3 が書いた read-rule-document.js の出力の JSON のパス>"
-// 読むもの: 引数の 2 つの JSON
+// 目的: compose-rules.mjs が組み立てた、ルールの文書 1 件の決まりの取り出しの結果の JSON を、形のファイル references/決まりの取り出しの結果.schema.json の形と選択肢で確かめ、引用がルールの文書の本文にあるか、重さが read-rule-document.js の重さと食い違わないか、トークンの定義と Overview の文の引用が本文にあるか、本文のすべての候補が規則か入れなかった決まりか決まりでない文にあるかを確かめる
+// 引数: "<決まりの取り出しの結果の JSON のパス>" "<step 4-1 が書いた read-rule-document.js の出力の JSON のパス>"
+// 読むもの: 引数の 2 つの JSON、references/ の 決まりの取り出しの結果.schema.json と ルールの文書の読み取り.schema.json(check-data.mjs 経由)
 // 書くもの: なし(標準出力に JSON の 1 行(rules は規則の件数、excluded は入れなかった決まりの件数、conflicts は食い違う決まりの組の件数、tokens はトークンの定義の件数))。外れたときと中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は形と選択肢と引用と重さが合う。1 は外れた箇所があるか、「決まらない」を持つ。2 は呼び出しの誤りか、JSON を読めない
 import fs from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+import { FORMS, shapeLines } from './check-data.mjs';
 import { TOKEN_NAME } from './decision-record.mjs';
 
 export const SECTIONS = ['Colors', 'Typography', 'Layout', 'Elevation & Depth', 'Shapes', 'Motion', 'Components', 'Accessibility'];
@@ -26,6 +27,7 @@ export function norm(s, keepTags = false) {
     .replace(/<img\b[^<>]*?\balt\s*=\s*(["'])([\s\S]*?)\1[^<>]*>/gi, (m, qt, alt) => (keepTags ? m : alt))
     // < のすぐ後ろが英字か / か ! のものだけをタグとみなし、中に < を含まないタグを消す(< だけを持つ文は消さない)。属性の途中で改行したタグも消せるように、改行はまたいでよい。
     .replace(/<[\/!]?[A-Za-z][^<>]*>/g, (m) => (keepTags ? m : ''))
+    // 16 進の番号、10 進の番号、名前の 3 つの形の文字の参照に当てる
     .replace(/&(#[xX][0-9a-fA-F]+|#\d+|[A-Za-z][A-Za-z0-9]*);/g, (m, e) => {
       if (e[0] === '#') {
         const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1));
@@ -35,6 +37,7 @@ export function norm(s, keepTags = false) {
     })
     // 2. リンクと画像の記法の後ろ半分(](...) と ][...] の括弧の中身)を消して、表示される文と画像の説明の文を残す。
     .replace(/\]\([^)]*\)/g, ']')
+    // 参照の形のリンクの、参照の名前を除き、表示の文字だけを残す
     .replace(/\]\[[^\]]*\]/g, ']')
     // 3. 記号、空白、改行、強調、エスケープの違いを照らさないように、文字と数字と印のほかをすべて消す。
     .replace(/[^\p{L}\p{N}\uFFFC]/gu, '');
@@ -63,6 +66,7 @@ export function problems(result, doc) {
   // 本文をそのまま一字一句写した引用(alt が空の画像の記法のように、文字を持たない引用を含む)と、タグを消した本文か消さない本文のどちらかにある引用を通す
   const bodies = [norm(raw), norm(raw, true)];
   const has = (q) => FIGURE.test(String(q).trim()) || (String(q).trim().length > 0 && raw.includes(String(q).trim())) || (norm(q).length > 0 && bodies.some((b) => contains(b, norm(q))));
+  // 箇条書きと番号の頭の記号を除き、引用と文だけで比べる
   const sentences = (doc.sentences ?? []).map((s) => ({ t: norm(s.text.replace(/^\s*(?:[-*+]\s+|\d+\.\s+)/, '')), weight: s.weight }));
   if (!result || typeof result !== 'object') return ['結果が JSON のオブジェクトでない'];
   for (const k of ['規則', '入れなかった決まり', '食い違う決まりの組', 'トークンの定義', 'Overview の文']) if (!Array.isArray(result[k])) out.push(`欄「${k}」が配列でない`);
@@ -78,6 +82,7 @@ export function problems(result, doc) {
       // 決定の記録の 1 行に書くので、改行を持たない。
       else if (/\n/.test(r[k].trim())) out.push(`${at} の「${k}」が改行を持つ(1 行にする)`);
     }
+    // 決定の記録の 1 行に書けるように、改行を持つ値を外れにする
     if (r.決まりの対象 !== undefined && (typeof r.決まりの対象 !== 'string' || /\n/.test(r.決まりの対象))) out.push(`${at} の「決まりの対象」が、文字列でないか改行を持つ(空は許す)`);
     if (r.例文の出どころ !== undefined && !['元の文から作った', '実行者が書いた'].includes(r.例文の出どころ)) out.push(`${at} の「例文の出どころ」の値 ${JSON.stringify(r.例文の出どころ)} が、選択肢(元の文から作った、実行者が書いた)にない`);
     if (!Array.isArray(r.トークン)) out.push(`${at} の「トークン」が配列でない`);
@@ -89,8 +94,10 @@ export function problems(result, doc) {
       const q = norm(r.引用);
       // 同じ文が、強さの語を持つ行と持たない行の両方にあるときは、どちらの行から引用したかを決められないので、当たる行の重さのどれかと同じなら通す。
       const hits = q ? sentences.filter((s) => s.t && s.t.includes(q)) : [];
+      // 引用が 2 つ以上の文を含むときに、最も長い文を引用の元とみなすため、長い順に並べる
       const near = q && !hits.length ? sentences.filter((s) => s.t && q.includes(s.t) && s.t.length * 2 >= q.length).sort((x, y) => y.t.length - x.t.length).slice(0, 1) : [];
       const wants = [...new Set([...hits, ...near].map((s) => s.weight))];
+      // 行の頭の箇条書きと番号の記号を除いて、強さの語を持つ文と比べる
       if (!wants.length || (hits.length && raw.split('\n').some((l) => norm(l).includes(q) && !sentences.some((s) => s.t === norm(l.replace(/^\s*(?:[-*+]\s+|\d+\.\s+)/, '')))))) wants.push('直す');
       // 番号の文が候補にあるときは、重さはその文の強さの語だけで決まるので、行の重さでなく文の重さと同じにする。
       const own = Array.isArray(r.番号) ? (doc.candidates ?? []).find((c) => c.番号 === r.番号[0]) : null;
@@ -104,13 +111,16 @@ export function problems(result, doc) {
     if (!TOKEN_NAME.test(String(t?.名前))) out.push(`${at} の名前 ${JSON.stringify(t?.名前)} が、トークンの名前の形でない`);
     else if (seenTokens.has(t.名前)) out.push(`${at} の名前 ${t.名前} が重なっている`);
     else seenTokens.add(t.名前);
+    // 決定の記録の 1 行に書けるように、改行を持つ値を外れにする
     if (typeof t?.値 !== 'string' || !t.値.trim() || /\n/.test(t.値)) out.push(`${at} の「値」が、空か改行を持つ`);
+    // 決定の記録の 1 行に書けるように、改行を持つ引用を外れにする
     if (typeof t?.引用 !== 'string' || !t.引用.trim() || /\n/.test(t.引用)) out.push(`${at} の「引用」が、空か改行を持つ`);
     else if (!has(t.引用)) out.push(`${at} の引用「${t.引用}」が、ルールの文書の本文にない`);
   });
   if (result['Overview の文'].length > 3) out.push(`欄「Overview の文」が ${result['Overview の文'].length} 件ある(3 件までにする)`);
   result['Overview の文'].forEach((o, i) => {
     const at = `Overview の文 ${i + 1}`;
+    // 決定の記録の 1 行に書けるように、改行を持つ引用を外れにする
     if (typeof o?.引用 !== 'string' || !o.引用.trim() || /\n/.test(o.引用)) out.push(`${at} の「引用」が、空か改行を持つ`);
     else if (!has(o.引用)) out.push(`${at} の引用「${o.引用}」が、ルールの文書の本文にない`);
   });
@@ -190,10 +200,11 @@ function main() {
   } catch (e) {
     stop(2, `JSON を読めない(${e.message.split('\n')[0]})。`, '一時フォルダの 2 つの JSON があり、JSON の形かを確かめてから、もう一度依頼する。');
   }
-  const p = problems(result, doc);
+  const p = [...shapeLines(FORMS.extracted, args[0]), ...shapeLines(FORMS.document, args[1])];
+  if (!p.length) p.push(...problems(result, doc));
   if (!p.length) p.push(...coverage(result, doc));
   if (p.length) stop(1, `決まりの取り出しの結果が、決めた形と合わない(${p.join('。')})。`, 'ルールの文書の決まりの文を、決まりの取り出し方の章で決められる文に直すか、ルールの文書の場所を確かめてから、もう一度依頼する。');
   console.log(JSON.stringify({ rules: result.規則.length, excluded: result.入れなかった決まり.length, conflicts: result.食い違う決まりの組.length, tokens: result.トークンの定義.length }));
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) main();
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) main();

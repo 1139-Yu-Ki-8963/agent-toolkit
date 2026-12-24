@@ -1,0 +1,63 @@
+<!-- 部品: 全体 -->
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>アクセシビリティの検査結果</title>
+<style>
+{{共通の見た目}}
+.so-nav{display:flex;flex-direction:column;gap:var(--so-space-xs);margin:var(--so-space-md) 0}
+.pre-wrap{white-space:pre-wrap}
+pre.so-code{overflow-x:auto;margin:0 0 var(--so-space-sm)}
+main{max-width:960px;margin:0 auto;padding:var(--so-space-lg)}
+</style>
+<script>
+{{テーマの切り替え}}
+</script>
+</head>
+<body>
+<main>
+<h1>アクセシビリティの検査結果</h1>
+<p class="so-sub">axe-core {{axe-core の版}} / 検査したタグ {{検査したタグ}}</p>
+<div class="so-card">
+<p>違反 <strong>{{違反の件数}}</strong> 件 / 要確認 <strong>{{要確認の件数}}</strong> 件 / 開けなかった画面 <strong>{{開けなかった画面の件数}}</strong> 件(画面 {{画面の件数}} 件)</p>
+</div>
+<nav class="so-nav" aria-label="画面の一覧">
+{{画面へのリンク}}
+</nav>
+{{画面ごとの章}}
+</main>
+</body>
+</html>
+<!-- 部品: 画面へのリンク -->
+<a href="#{{画面の番号}}">{{画面の番号}} {{URL}}</a>
+<!-- 部品: 開けなかった画面 -->
+<h2 id="{{画面の番号}}">{{画面の番号}} {{ページの題名}}</h2>
+<p class="so-sub">{{URL}}</p>
+<div class="so-card"><p><span class="so-tag so-tag-fix">開けなかった</span> {{理由}}</p></div>
+<!-- 部品: 開けた画面 -->
+<h2 id="{{画面の番号}}">{{画面の番号}} {{ページの題名}}</h2>
+<p class="so-sub">{{URL}}</p>
+<p class="so-sub">実行した規則 {{実行した規則の数}} 件 / 違反 {{違反の件数}} 件 / 要確認 {{要確認の件数}} 件</p>
+{{移った先}}
+<h3>違反({{違反の件数}} 件)</h3>
+{{違反の一覧}}
+<h3>要確認({{要確認の件数}} 件)</h3>
+<p class="so-sub">axe-core が自動では決められなかった項目です。人が画面を見て、違反かどうかを決めます。</p>
+{{要確認の一覧}}
+<!-- 部品: 移った先 -->
+<p class="so-sub">開いたあとの URL: {{最終の URL}}(ログインの画面のような、別の画面へ移った可能性があります)</p>
+<!-- 部品: 指摘なし -->
+<p>なし</p>
+<!-- 部品: 指摘 -->
+<div class="so-card" id="{{指摘の番号}}">
+<p><span class="{{重さの見た目}}">{{重さ}}</span> <strong>{{指摘の番号}}</strong> {{指摘の文}}</p>
+<p class="so-sub">規則 <a href="{{規則の説明の URL}}">{{規則}}</a> / {{達成基準}}</p>
+<p class="so-sub">要素の対象</p>
+<p><code class="so-code">{{要素の対象}}</code></p>
+<p class="so-sub">要素の html</p>
+<pre class="so-code">{{要素の html}}</pre>
+<p class="so-sub">axe-core の指摘</p>
+<pre class="so-code pre-wrap">{{axe-core の指摘}}</pre>
+</div>

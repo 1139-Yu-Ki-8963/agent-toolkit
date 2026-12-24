@@ -29,7 +29,10 @@ test('承認は、追記だけで残り、前の承認を書き換えず、同�
   assert.equal(appendApproval(dir, V2, '22222222', '2026-12-04'), true);
   const all = readApprovals(dir);
   assert.deepEqual(all.map((a) => [a['一覧の版'].slice(0, 1), a['選択の確かめの印'], a['承認した日']]), [['a', '11111111', '2026-12-01'], ['a', '22222222', '2026-12-03'], ['b', '22222222', '2026-12-04']]);
-  assert.deepEqual(Object.keys(all[0]), ['一覧', '一覧の版', '承認した日', '選択の確かめの印']);
+  assert.deepEqual(Object.keys(all[0]), ['識別', '番号', '一覧', '一覧の版', '承認した日', '選択の確かめの印']);
+  assert.deepEqual(all.map((a) => a.番号), ['A001', 'A002', 'A003']);
+  assert.equal(new Set(all.map((a) => a.識別)).size, 3);
+  assert.match(all[0].識別, /^a-[0-9a-f]{16}$/);
   assert.ok(fs.readFileSync(file(dir), 'utf8').startsWith(first.slice(0, first.indexOf('    }') + 5)), '前の承認の文字は、そのまま先頭に残る');
 });
 

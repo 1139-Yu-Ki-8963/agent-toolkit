@@ -1,18 +1,15 @@
 #!/usr/bin/env node
 // 目的: 値の使いみちの表(assets/値の使いみちの表.json)を読み、画面の見た目の現状調査結果の値と部品を、その表で判定する部品(当たらないセレクタの形の判定、使われ方に当たるかの判定、値のそろえ方、使いみち 1 件の判定、関係する部品の判定、値の使いみちごとの見つかり方の組み立てと、見つかり方から作る推奨なしの理由)。調べるスキルと決めるスキルが、1 字も違わない写しで持つ。reporting-repository-design-inventory の collect-inventory.mjs、add-components.mjs、check-inventory.mjs と、generating-design-decision-record の choices.mjs が読み込む
 // 引数: なし(部品。実行しない)
-// 読むもの: 1 つ上のフォルダの assets/値の使いみちの表.json
+// 読むもの: 1 つ上のフォルダの assets/値の使いみちの表.json と references/値の使いみちの表.schema.json(read-asset.mjs 経由)
 // 書くもの: なし
 // 終了コード: なし(読めないときは例外を投げる)
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { numberFindings } from './content-id.mjs';
+import { once, readAsset } from './read-asset.mjs';
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-export const TABLE_PATH = path.join(HERE, '..', 'assets', '値の使いみちの表.json');
-export const TABLE = JSON.parse(fs.readFileSync(TABLE_PATH, 'utf8'));
-export const USAGES = TABLE['使いみち'];
-export const SCALES = TABLE['段'];
+export const TABLE = once(() => readAsset('値の使いみちの表'));
+export const USAGES = once(() => TABLE()['使いみち']);
+export const SCALES = once(() => TABLE()['段']);
 
 export const FINDINGS_KEY = '値の使いみちごとの見つかり方';
 export const DECIDED = '案件の中で決まっている';
@@ -30,21 +27,27 @@ export const same = (v) => String(v).toLowerCase().replace(/\s+/g, '');
 
 // セレクタの中に、型のセレクタとして types のどれかが出るか。
 export function hasType(selector, types) {
+  // タグの名前を、クラスの名前や別のタグの名前の一部と読み違えないように、前後がセレクタの区切りの字のものだけを探す。
   return new RegExp(`(?<=^|[\\s>+~,()])(?:${types.join('|')})(?=$|[\\s:.\\[#>+~,()])`, 'i').test(String(selector ?? ''));
 }
 
 // 候補にする形にそろえた値。候補にしない値は null。
 export function candidateValue(kind, raw) {
   let v = String(raw ?? '').trim();
+  // 変数の参照と計算の式は、値が 1 つに決まらないので、候補にしない。
   if (/var\(|calc\(|#\{|\$/i.test(v)) return null;
+  // 引用符の有無だけが違う書体を、同じ値にするため、引用符を除く。
   if (kind === '書体') v = v.replace(/["']/g, '');
+  // 長さの値は、DESIGN.md の形が認める単位(px、em、rem)の数だけを候補にする。
   if (['文字の大きさ', '角の丸み', '余白'].includes(kind) && !/^-?(\d+(\.\d+)?|\.\d+)(px|em|rem)$/i.test(v)) return null;
   // 色は、#RRGGBB、#RGB、rgb()、rgba()、hsl()、hsla() の形だけを候補にする。inherit、currentColor、transparent、色の名前は候補にしない。
   if (kind === '色' && !/^(#[0-9a-f]{3}|#[0-9a-f]{6}|(rgb|hsl)a?\([^()]*\))$/i.test(v)) return null;
   // 行の高さは、数だけの値と px、em、rem の値だけを候補にする。% と normal は候補にしない。
   if (kind === '行の高さ' && !/^-?(\d+(\.\d+)?|\.\d+)(px|em|rem)?$/i.test(v)) return null;
   if (kind === '文字の太さ') {
+    // css では、normal は 400、bold は 700 と同じ太さなので、同じ値として数えるために数にそろえる
     v = { normal: '400', bold: '700' }[v.toLowerCase()] ?? v;
+    // 文字の太さは、100 から 900 までの 100 ごとの数だけを候補にする。
     if (!/^[1-9]00$/.test(v)) return null;
   }
   return v || null;
@@ -86,10 +89,13 @@ export function lastElement(selector) {
   for (const ch of String(selector ?? '').trim()) {
     if (ch === '(' || ch === '[') depth += 1;
     else if (ch === ')' || ch === ']') depth = Math.max(0, depth - 1);
+    // 括弧の外の、空白と結合子(>、+、~)で、セレクタの塊を区切る。
     if (depth === 0 && /[\s>+~]/.test(ch)) { if (cur !== '') last = cur; cur = ''; } else cur += ch;
   }
   if (cur !== '') last = cur;
+  // 括弧の中(:not(.a) など)と属性の中の字を、タグとクラスの名前と読み違えないように除く。
   const bare = last.replace(/\([^)]*\)/g, '').replace(/\[[^\]]*\]/g, '');
+  // タグは塊の頭の名前、クラスは「.」に続く名前。
   return { text: last, tag: (bare.match(/^[a-zA-Z][\w-]*/)?.[0] ?? '').toLowerCase(), classes: [...bare.matchAll(/\.([\w-]+)/g)].map((m) => m[1].toLowerCase()) };
 }
 
@@ -102,6 +108,7 @@ export function isExcludedSelector(usage, selector) {
   return (usage['当たらないセレクタの形'] ?? []).some((e) => (e['最後の要素のタグ'] !== undefined && e['最後の要素のタグ'].includes(last.tag))
     || (e['どこかにある状態の語'] !== undefined && hasState(selector, e['どこかにある状態の語']))
     || (e['最後の要素のクラスの名前に含む語'] !== undefined && e['最後の要素のクラスの名前に含む語'].some((w) => last.classes.some((c) => c.includes(w.toLowerCase()))))
+    // セレクタの文字の並びは、値の使いみちの表が正規表現の文字列で持つ。セレクタの大文字と小文字は区別しない。
     || (e['セレクタの文字の並び'] !== undefined && new RegExp(e['セレクタの文字の並び'], 'i').test(String(selector ?? ''))));
 }
 
@@ -116,6 +123,7 @@ export function matchesUse(usage, property, selector) {
       && (c['プロパティの頭'] === undefined || c['プロパティの頭'].some((x) => p.startsWith(x)))
       && (c['型のセレクタ'] === undefined || hasType(s, c['型のセレクタ']))
       && (c['最後の要素の型のセレクタ'] === undefined || c['最後の要素の型のセレクタ'].includes(last.tag))
+      // セレクタの文字の並びと最後の要素の文字の並びは、値の使いみちの表が正規表現の文字列で持つ。大文字と小文字は区別しない。
       && (c['セレクタの文字の並び'] === undefined || new RegExp(c['セレクタの文字の並び'], 'i').test(s))
       && (c['最後の要素の文字の並び'] === undefined || new RegExp(c['最後の要素の文字の並び'], 'i').test(last.text)));
   });
@@ -126,6 +134,7 @@ export function rankValues(inventory, usage) {
   return valuesOf(inventory, usage['値の種類']).map((x) => {
     const hitList = x.occurrences.filter((o) => matchesUse(usage, o['プロパティ'], o['セレクタ']));
     return { x, hits: hitList.length, hitList, first: hitList[0] ?? x.occurrences[0] };
+    // 使われ方の場所の数の多い順に並べ、数が同じ値も、いつも同じ順にする。
   }).sort((a, b) => b.hits - a.hits || b.x.count - a.x.count || order(a.x.value, b.x.value));
 }
 
@@ -133,11 +142,14 @@ export function rankValues(inventory, usage) {
 export const isDecided = (ranked) => Boolean(ranked[0] && ranked[0].hits >= 2 && ranked[0].hits > (ranked[1]?.hits ?? 0));
 
 // 段の値。回数の多い値を、段の名前の数だけ取り、小さい順に並べる。
+// 段の値の大きさを比べるため、px のほかの単位は、1em を 16px とみなした数にする。
 const size = (v) => parseFloat(v) * (/px$/i.test(v) ? 1 : 16);
 export function pickScale(inventory, scale) {
   return valuesOf(inventory, scale['値の種類'])
+    // 回数の多い順に取る。
     .sort((a, b) => b.count - a.count || size(a.value) - size(b.value))
     .slice(0, scale['段の名前'].length)
+    // 段の名前(sm から)に当てるため、小さい順にする。
     .sort((a, b) => size(a.value) - size(b.value));
 }
 // 段の判定。値が段の名前の数だけそろい、すべての値が 2 か所以上にあるときだけ、案件の中で決まっている。
@@ -154,10 +166,10 @@ export function isRelated(usage, part) {
     || (r['クラスの名前に含む語'] ?? []).some((w) => (part['クラス'] ?? []).some((c) => lower(c).includes(lower(w)))));
 }
 
-// 値の使いみちごとの見つかり方。値の使いみちの表の 11 件ごとに 1 件。
+// 値の使いみちごとの見つかり方。値の使いみちの表の 11 件ごとに 1 件。1 件ごとに、通し番号と内容の番号を付ける。
 export function buildFindings(inventory) {
   const missing = new Set(inventory['外部']?.['定義のないクラス'] ?? []);
-  return USAGES.map((usage) => {
+  return numberFindings(USAGES().map((usage) => {
     const ranked = rankValues(inventory, usage);
     const decided = isDecided(ranked);
     const found = ranked.filter((c) => c.hits > 0).slice(0, MAX_FOUND_VALUES).map((c) => ({
@@ -167,6 +179,7 @@ export function buildFindings(inventory) {
     }));
     const related = (inventory['部品'] ?? []).filter((p) => isRelated(usage, p))
       .map((p) => ({ 部品: partName(p), 回数: p['回数'], 定義がリポジトリにないクラス: (p['クラス'] ?? []).filter((c) => missing.has(c)) }))
+      // 回数の多い順に並べ、回数が同じ部品も、いつも同じ順にする。
       .sort((a, b) => b['回数'] - a['回数'] || order(a['部品'], b['部品']));
     let guess = null;
     if (!decided) {
@@ -182,7 +195,7 @@ export function buildFindings(inventory) {
       見立て: guess,
       人にしてほしいこと: decided ? null : REQUEST,
     };
-  });
+  }));
 }
 
 // 推奨なしの理由(使いみち)。調査の結果の「値の使いみちごとの見つかり方」の、その使いみちの判定と見立てを写す。

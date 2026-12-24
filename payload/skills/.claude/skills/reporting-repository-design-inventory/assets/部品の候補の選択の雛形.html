@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>部品の候補</title>
+<style>
+{{共通の CSS}}
+/* このスキルが持つ CSS は並びだけ。色、文字の大きさ、角、余白は var(--so-…) */
+body{padding:var(--so-space-lg);max-width:960px;margin:0 auto}
+ul{list-style:none;padding:0}
+li{margin:var(--so-space-sm) 0;padding:var(--so-space-sm);border:1px solid var(--so-line);overflow-wrap:anywhere}
+</style>
+<script>{{切り替えのボタンの JS}}</script></head><body>
+<h1>部品の候補</h1>
+<p>画面の見た目の現状調査結果に部品として入れるかを決める候補は、{{候補の件数}} 件です。入れる候補の番号は、チャットの質問に答えてください。</p>
+<ul>{{候補の一覧}}</ul>
+</body></html>

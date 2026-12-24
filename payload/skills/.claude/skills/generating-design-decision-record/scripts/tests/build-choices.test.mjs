@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: build-choices.mjs が、決まりの取り出しの結果の文と初めの選択を持つ決定の候補と、script の構文が通り外を読まない選ぶ画面を書くことと、値の候補を値の使いみちと段ごとに出すことと、見出しの印と理由の出し方、部品の初めの区分と前の決定の引き継ぎ(choices.mjs の組み立て)を確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の build-choices.mjs、choices.mjs、write-decisions.mjs、make-sample.mjs
+// 読むもの: 1 つ上の build-choices.mjs、choices.mjs、write-decisions.mjs、make-sample.mjs、step-json.mjs、assets/skill-output-theme.js(build-choices.mjs 経由)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
@@ -11,6 +11,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { classRow, existingDesign } from './step-json.mjs';
 import { writeFixture, partNumber, groupNumber, valueNumber } from '../make-sample.mjs';
 import { appendApproval } from '../approval-record.mjs';
 import vm from 'node:vm';
@@ -19,9 +20,10 @@ import { decisionLinkLines, FORMS, readPlace, shapeLines, writePlace } from '../
 import { build, previousSelection, renderHtml } from '../build-choices.mjs';
 import { buildCandidates, candidateValue, canonical, fnv, hasType, selectionProblems, sha64, valuesByRole } from '../choices.mjs';
 import { buildFindings, FINDINGS_KEY } from '../usage-table.mjs';
-import { parseBuildName, parseDecisions } from '../read-decisions.mjs';
+import { parseBuildName, parseDecisions, addSelectionIds } from '../read-decisions.mjs';
 import { renderRecord } from '../decision-record.mjs';
 import { buildRecord as buildRecordOf, write } from '../write-decisions.mjs';
+import { expandInventory, packInventory } from '../inventory-file.mjs';
 
 // 共通の切り替えの JS(assets/skill-output-theme.js)の script。画面の script だけを確かめるときに除く
 const THEME_SCRIPT = `<script>${fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'assets', 'skill-output-theme.js'), 'utf8')}</script>`;
@@ -63,7 +65,7 @@ test('決定の候補と選ぶ画面を書く', { skip: AJV_SKIP }, () => {
   const tmp = path.join(D, 'tmp');
   fs.mkdirSync(result);
   fs.mkdirSync(tmp);
-  fs.writeFileSync(path.join(tmp, '振り分け-1.json'), JSON.stringify({ 文: [{ 番号: 1, file: 'a.md', line: 3, text: '<b>必ず</b>  使う。', weight: '直す', 案: '規則: Components' }, { 番号: 2, file: 'a.md', line: 4, text: '背景です。', weight: '', 案: '決まりでない: 背景・由来' }] }));
+  fs.writeFileSync(path.join(tmp, '振り分け-1.json'), JSON.stringify({ 文: [classRow(1, '規則: Components', '<b>必ず</b>  使う。', '直す'), classRow(2, '決まりでない: 背景・由来', '背景です。')] }));
   assert.deepEqual(build(project, tmp, result), { 値: 6, 部品のまとまり: 1, 文: 2, 保留: 1 });
   const c = JSON.parse(fs.readFileSync(path.join(tmp, '決定の候補.json'), 'utf8'));
   assert.equal(fs.existsSync(path.join(result, '決定の候補.json')), false, '決定の候補は結果のフォルダに書かない');
@@ -79,6 +81,7 @@ test('決定の候補と選ぶ画面を書く', { skip: AJV_SKIP }, () => {
   const html = fs.readFileSync(path.join(result, '決定の選択.html'), 'utf8');
   const script = path.join(D, 'client.js');
   assert.ok(html.includes(THEME_SCRIPT), '明るい表示と暗い表示の切り替えの JS を <head> の中に持つ');
+  // 画面の script の中身だけを取り出し、構文を確かめる
   fs.writeFileSync(script, withoutTheme(html).match(/<script>([\s\S]*)<\/script>/)[1]);
   assert.equal(spawnSync(process.execPath, ['--check', script]).status, 0);
   assert.doesNotMatch(html, /<link |<script src|<img |url\(|<b>必ず/);
@@ -92,19 +95,20 @@ test('決定の候補と選ぶ画面を書く', { skip: AJV_SKIP }, () => {
     '[data-sentence]': c.sentences.map((x) => fake({ 'data-sentence': x.key }, x.kind)),
     '[data-conflict]': [],
   };
+  // 画面の script の中身だけを取り出し、画面の外で動かす
   const page = withoutTheme(html).match(/<script>([\s\S]*)<\/script>/)[1];
   const collected = JSON.parse(JSON.stringify(vm.runInNewContext(`${page}\ncollect()`, { document: { querySelectorAll: (q) => items[q], getElementById: () => ({ addEventListener() {} }) }, window: {} })));
   assert.deepEqual(Object.keys(collected), ['版', '値', '部品', '文', '食い違い', '決まりの対象', '確かめの印']);
   assert.deepEqual(collected['値'].map((x) => [x['値の使いみちのキー'], x['値の内容の番号']]), [['colors.primary', valueNumber('色', '#1A5FB4')], ['colors.on-primary', valueNumber('色', '#FFFFFF')]], '保留の値の使いみちは件を持たない');
   assert.deepEqual(collected['部品'].map((x) => [x['まとまりの内容の番号'], x['部品の内容の番号'], x['区分']]), variants.map((p, i) => [gn(...variants), p, i === 0 ? '基本' : '変種']));
   const savedFile = path.join(D, 'collected.json');
-  fs.writeFileSync(savedFile, JSON.stringify(collected));
-  assert.deepEqual(shapeLines(FORMS.selection, savedFile), [], '画面が保存する選択は、形のファイルに合う');
+  fs.writeFileSync(savedFile, JSON.stringify(addSelectionIds(collected)));
+  assert.deepEqual(shapeLines(FORMS.selection, savedFile), [], '画面が集めた選択に、識別と番号を付けると、形のファイルに合う');
   assert.deepEqual(decisionLinkLines(FORMS.selectionLinks, savedFile, place), [], '番号は、画面の見た目の現状調査結果にある');
   assert.match(html, /<li class="so-card" data-choice="colors.error">[\s\S]*?value="保留"[^>]* checked/);
 });
 
-test('body の color、.error の color、border の色が、値の使いみちの候補 1 になり、2 回以上で推奨になる', () => {
+test('body の color、.error の color、border の色が、値の使いみちの候補 1 になり、2 回以上で推奨になる', { skip: AJV_SKIP }, () => {
   const inventory = {
     値: {
       色: [
@@ -130,7 +134,7 @@ test('body の color、.error の color、border の色が、値の使いみち�
   assert.ok(!valuesIn(c, 'colors.text').includes('var(--x)'));
 });
 
-test('値の使いみちの候補は 5 つまでで、当たった回数、全体の回数の順に並び、同じ当たった回数の 2 つは推奨にしない', () => {
+test('値の使いみちの候補は 5 つまでで、当たった回数、全体の回数の順に並び、同じ当たった回数の 2 つは推奨にしない', { skip: AJV_SKIP }, () => {
   const inventory = {
     値: {
       色: [
@@ -164,7 +168,7 @@ test('候補にしない値を外し、書体の引用符と文字の太さの�
   assert.deepEqual(['normal', 'bold', '500', '950', '450', 'bolder'].map((v) => candidateValue('文字の太さ', v)), ['400', '700', '500', null, null, null]);
 });
 
-test('段は、回数の多い値を名前の数だけ取って小さい順に名前を当て、値が足りないときは候補を出さない', () => {
+test('段は、回数の多い値を名前の数だけ取って小さい順に名前を当て、値が足りないときは候補を出さない', { skip: AJV_SKIP }, () => {
   const inventory = { 値: { 余白: [times(5, '16px'), times(4, '4px'), times(3, '2rem'), times(2, '8px'), times(1, '64px')], 角の丸み: [times(9, '4px'), times(9, '8px')] } };
   const c = buildCandidates({ inventory, recordText: '' });
   assert.deepEqual(choice(c, 'spacing').candidates[0].tokens.map((t) => [t.token, t.value]), [['spacing.sm', '4px'], ['spacing.md', '8px'], ['spacing.lg', '16px'], ['spacing.xl', '2rem']]);
@@ -177,7 +181,7 @@ test('段は、回数の多い値を名前の数だけ取って小さい順に�
   assert.deepEqual(record.values.map((v) => [v.token, v.value, v.role]), [['spacing.sm', '4px', '余白の段 sm'], ['spacing.md', '8px', '余白の段 md'], ['spacing.lg', '16px', '余白の段 lg'], ['spacing.xl', '2rem', '余白の段 xl']]);
 });
 
-test('前の決定の値の内容の番号が候補にあれば初めに選び、候補になければ保留にして前の決定を外す', () => {
+test('前の決定の値の内容の番号が候補にあれば初めに選び、候補になければ保留にして前の決定を外す', { skip: AJV_SKIP }, () => {
   const inventory = { 値: { 色: [value('#111111', ['color', 'body'], ['color', 'body']), value('#222222', ['color', '.x'])] } };
   const record = (v) => jsonRecord([jsonValue('D4', '本文の文字の色', 'colors.text', v)], []);
   const found = buildCandidates({ inventory, recordText: record('#222222') });
@@ -190,7 +194,7 @@ test('前の決定の値の内容の番号が候補にあれば初めに選び�
   assert.deepEqual(gone.kept.values, ['D4: 本文の文字の色(colors.text) #333333']);
 });
 
-test('回数の違う 3 つの作りは基本、変種、変種になり、同じ回数はクラスの少なさと作りの文字の順で決める', () => {
+test('回数の違う 3 つの作りは基本、変種、変種になり、同じ回数はクラスの少なさと作りの文字の順で決める', { skip: AJV_SKIP }, () => {
   const inventory = inv(
     [part('C001', 'button', ['a'], 3), part('C002', 'button', ['b'], 5), part('C003', 'button', ['c'], 1), part('C004', 'div', ['a', 'b'], 2), part('C005', 'div', ['z'], 2), part('C006', 'div', ['y'], 2)],
     [['G001', 'button', 9, ['C002', 'C001', 'C003']], ['G002', 'div', 6, ['C004', 'C005', 'C006']]],
@@ -200,7 +204,7 @@ test('回数の違う 3 つの作りは基本、変種、変種になり、同�
   assert.deepEqual(c.parts[1].kinds, { [pn('div', ['a', 'b'])]: '変種', [pn('div', ['z'])]: '変種', [pn('div', ['y'])]: '基本' });
 });
 
-test('作りが 1 つのまとまりは選びにも規則にもせず、記録の前の行を、今のまとまりの番号に直して残す', () => {
+test('作りが 1 つのまとまりは選びにも規則にもせず、記録の前の行を、今のまとまりの番号に直して残す', { skip: AJV_SKIP }, () => {
   const inventory = inv(
     [part('C001', 'a', ['link'], 3), part('C002', 'button', ['btn'], 2), part('C003', 'button', ['btn', 'small'], 1)],
     [['G001', 'a', 3, ['C001']], ['G002', 'button', 3, ['C002', 'C003']]],
@@ -217,7 +221,7 @@ test('作りが 1 つのまとまりは選びにも規則にもせず、記録�
   assert.equal(kept.groupNumber, single, 'まとまりの内容の番号は、今のまとまりの番号に直す');
 });
 
-test('前の決定のまとまりは、作りの部品の内容の番号で今のまとまりと結び付き、まとまりの内容の番号が変わっても決定の番号を保つ', () => {
+test('前の決定のまとまりは、作りの部品の内容の番号で今のまとまりと結び付き、まとまりの内容の番号が変わっても決定の番号を保つ', { skip: AJV_SKIP }, () => {
   const inventory = inv(
     [part('C001', 'button', ['btn'], 9), part('C002', 'div', ['card'], 3), part('C003', 'button', ['link'], 1), part('C004', 'button', ['btn', 'x'], 1), part('C005', 'div', ['card', 'y'], 1), part('C006', 'button', ['link', 'z'], 1)],
     [['G001', 'button', 10, ['C001', 'C004']], ['G002', 'div', 4, ['C002', 'C005']], ['G003', 'button', 2, ['C003', 'C006']]],
@@ -241,7 +245,7 @@ test('前の決定のまとまりは、作りの部品の内容の番号で今�
   assert.deepEqual(reversed.parts.map((p) => [p.variants[0].build, p.from]).sort(), [['button.btn', '決定の記録 D2'], ['button.link', '画面の見た目の現状調査結果の回数'], ['div.card', '決定の記録 D1']].sort());
 });
 
-test('色と行の高さは、決めた形の値だけを候補にする', () => {
+test('色と行の高さは、決めた形の値だけを候補にする', { skip: AJV_SKIP }, () => {
   for (const v of ['inherit', 'initial', 'unset', 'currentColor', 'transparent', 'red', '#12345678', 'rgb(var(--x))']) assert.equal(candidateValue('色', v), null, v);
   for (const v of ['#1A5FB4', '#fff', 'rgb(1, 2, 3)', 'rgba(1,2,3,0.5)', 'hsl(10, 20%, 30%)', 'hsla(10,20%,30%,0.5)']) assert.equal(candidateValue('色', v), v, v);
   for (const v of ['150%', 'normal', 'inherit', '1.5x']) assert.equal(candidateValue('行の高さ', v), null, v);
@@ -253,7 +257,7 @@ test('色と行の高さは、決めた形の値だけを候補にする', () =>
   assert.deepEqual(valuesIn(c, 'typography.body-md.lineHeight'), ['1.6']);
 });
 
-test('前の記録の作り 3 つ(基本、画面専用、使わない)が 3 つのまとまりに分かれても、3 つとも前の区分が初めの選択になる', () => {
+test('前の記録の作り 3 つ(基本、画面専用、使わない)が 3 つのまとまりに分かれても、3 つとも前の区分が初めの選択になる', { skip: AJV_SKIP }, () => {
   const inventory = inv(
     [part('C001', 'button', ['a'], 5), part('C002', 'button', ['x1'], 1), part('C003', 'button', ['b'], 4), part('C004', 'button', ['x2'], 1), part('C005', 'button', ['c'], 3), part('C006', 'button', ['x3'], 1)],
     [['G001', 'button', 6, ['C001', 'C002']], ['G002', 'button', 5, ['C003', 'C004']], ['G003', 'button', 4, ['C005', 'C006']]],
@@ -270,7 +274,7 @@ test('前の記録の作り 3 つ(基本、画面専用、使わない)が 3 つ
   assert.match(html, /前の基本が別のまとまりに移った/);
 });
 
-test('使わない作りも決定の記録に書き、次の回が読み直せる', () => {
+test('使わない作りも決定の記録に書き、次の回が読み直せる', { skip: AJV_SKIP }, () => {
   const inventory = inv([part('C001', 'button', ['a'], 5), part('C002', 'button', ['b'], 4), part('C003', 'button', ['c'], 3)], [['G001', 'button', 12, ['C001', 'C002', 'C003']]]);
   const c = buildCandidates({ inventory, recordText: '' });
   const kinds = { [pn('button', ['a'])]: '基本', [pn('button', ['b'])]: '画面専用', [pn('button', ['c'])]: '使わない' };
@@ -280,7 +284,7 @@ test('使わない作りも決定の記録に書き、次の回が読み直せ�
   assert.deepEqual(again.parts[0].kinds, kinds);
 });
 
-test('前の記録の作り 3 つが作り 1 つのまとまり 3 つに分かれても、3 つの区分を記録に残し、知らせを出し、次の回に戻ると前の区分が初めの選択になる', () => {
+test('前の記録の作り 3 つが作り 1 つのまとまり 3 つに分かれても、3 つの区分を記録に残し、知らせを出し、次の回に戻ると前の区分が初めの選択になる', { skip: AJV_SKIP }, () => {
   const parts = [part('C001', 'button', ['a'], 5), part('C002', 'button', ['b'], 4), part('C003', 'button', ['c'], 3)];
   const inventory = inv(parts, [['G001', 'button', 5, ['C001']], ['G002', 'button', 4, ['C002']], ['G003', 'button', 3, ['C003']]]);
   const recordText = jsonRecord([], [jsonPart('D1', 'button', 'g-eeeeeeeeeeeeeeee', [['button.a', '基本'], ['button.b', '画面専用'], ['button.c', '使わない']])]);
@@ -295,7 +299,7 @@ test('前の記録の作り 3 つが作り 1 つのまとまり 3 つに分か�
   assert.deepEqual(again.parts[0].kinds, { [pn('button', ['a'])]: '基本', [pn('button', ['b'])]: '画面専用', [pn('button', ['c'])]: '使わない' });
 });
 
-test('前の基本が作り 1 つのまとまりに移ったときは、残りのまとまりの基本を黙って決めず、知らせを付ける', () => {
+test('前の基本が作り 1 つのまとまりに移ったときは、残りのまとまりの基本を黙って決めず、知らせを付ける', { skip: AJV_SKIP }, () => {
   const inventory = inv([part('C001', 'button', ['a'], 9), part('C002', 'button', ['b'], 4), part('C003', 'button', ['c'], 3)], [['G001', 'button', 9, ['C001']], ['G002', 'button', 7, ['C002', 'C003']]]);
   const recordText = jsonRecord([], [jsonPart('D1', 'button', 'g-eeeeeeeeeeeeeeee', [['button.a', '基本'], ['button.b', '変種'], ['button.c', '変種']])]);
   const c = buildCandidates({ inventory, recordText });
@@ -305,7 +309,7 @@ test('前の基本が作り 1 つのまとまりに移ったときは、残り�
   assert.deepEqual(c.notices, []);
 });
 
-test('閉じ括弧か逆引用符を含む作りも、4 つの区分のどれでも選べ、使わないで記録に書いて読み直せる', () => {
+test('閉じ括弧か逆引用符を含む作りも、4 つの区分のどれでも選べ、使わないで記録に書いて読み直せる', { skip: AJV_SKIP }, () => {
   for (const cls of ['w-[calc(1px)]', 'x`y']) {
     const inventory = inv([part('C001', 'button', ['a'], 5), part('C002', 'button', [cls], 4)], [['G001', 'button', 9, ['C001', 'C002']]]);
     const c = buildCandidates({ inventory, recordText: '' });
@@ -338,22 +342,22 @@ test('前の記録の作りの一部だけが作り 1 つのまとまりに移�
   // write を通すと、決定の記録の部品の規則の塊は、移った作りを持たない。
   const project = writeFixture(fs.mkdtempSync(path.join(D, 'moved-p-')));
   const invFile = path.join(project, 'design-inventory-results', '2026-01-10-0900', '画面の見た目の現状調査結果.json');
-  const fixture = JSON.parse(fs.readFileSync(invFile, 'utf8'));
+  const fixture = expandInventory(JSON.parse(fs.readFileSync(invFile, 'utf8')));
   const result = fs.mkdtempSync(path.join(D, 'moved-r-'));
   const tmp = fs.mkdtempSync(path.join(D, 'moved-t-'));
   // 見本の画面の見た目の現状調査結果に、決定の候補が指す番号を持たせるため、候補は見本の画面の見た目の現状調査結果から作り直す。
   const fixed = { ...fixture, 部品: parts.map((p, i) => ({ ...fixture.部品[i], id: p.id, 内容の番号: p['内容の番号'], クラス: p.クラス })), 部品のまとまり: inventory.部品のまとまり };
-  fs.writeFileSync(invFile, JSON.stringify(fixed, null, 2));
+  fs.writeFileSync(invFile, JSON.stringify(packInventory(fixed), null, 2));
   const c2 = buildCandidates({ inventory: fixed, recordText });
   writePlace(tmp, path.dirname(invFile));
-  fs.writeFileSync(path.join(tmp, '既にある DESIGN.md.json'), JSON.stringify({ 形: 'なし', name: null, description: null, 出典: [], 規則: [], 最大: {} }));
+  fs.writeFileSync(path.join(tmp, '既にある DESIGN.md.json'), JSON.stringify(existingDesign()));
   const recordFile = path.join(project, 'DESIGN.mdの決定の記録.json');
   fs.writeFileSync(recordFile, JSON.stringify({ ...JSON.parse(recordText), ...fullFields() }));
   const buf = Buffer.from(JSON.stringify(c2));
   fs.writeFileSync(path.join(tmp, '決定の候補.json'), buf);
   const sel = { 版: sha64(buf), 値: [], 部品: partsOf({ [c2.parts[0].id]: kinds }), 文: {}, 食い違い: {} };
   sel['確かめの印'] = fnv(canonical(sel));
-  fs.writeFileSync(path.join(result, '決定の選択.json'), JSON.stringify(sel));
+  fs.writeFileSync(path.join(result, '決定の選択.json'), JSON.stringify(addSelectionIds(sel)));
   appendApproval(result, sha64(buf), sel['確かめの印'], '2026-02-01');
   write(project, result, tmp, '2026-02-01', { apply: true });
   const written = JSON.parse(fs.readFileSync(recordFile, 'utf8'));
@@ -365,13 +369,13 @@ test('前の記録の作りの一部だけが作り 1 つのまとまりに移�
   assert.equal(again.parts[0].kinds[pn('button', ['a'])], '基本');
 });
 
-test('前から作り 1 つのまとまりの決定が、同じ作り 1 つのまとまりにあるときは、前の基本が移った知らせを出さない', () => {
+test('前から作り 1 つのまとまりの決定が、同じ作り 1 つのまとまりにあるときは、前の基本が移った知らせを出さない', { skip: AJV_SKIP }, () => {
   const inventory = inv([part('C001', 'a', ['link'], 3)], [['G001', 'a', 3, ['C001']]]);
   const recordText = jsonRecord([], [jsonPart('D1', 'a', inventory.部品のまとまり[0]['内容の番号'], [['a.link', '基本']])]);
   assert.deepEqual(buildCandidates({ inventory, recordText }).notices, []);
 });
 
-test('部品の作りの名前は、種類の属性を持つ部品が「タグ[type=値].クラス」、持たない部品が「タグ.クラス」で、種類の属性は引用の文からでなく部品の項目から読む', () => {
+test('部品の作りの名前は、種類の属性を持つ部品が「タグ[type=値].クラス」、持たない部品が「タグ.クラス」で、種類の属性は引用の文からでなく部品の項目から読む', { skip: AJV_SKIP }, () => {
   const widget = (id, 種類の属性, クラス, 回数, 引用) => ({ id, 内容の番号: pn('x-widget', クラス, 種類の属性), タグ: 'x-widget', 種類の属性, クラス, 回数, 出現: [{ ファイル: 'a.html', 行: 1, 引用 }] });
   const parts = [widget('C001', 'text', ['wide'], 5, '<x-widget type="password" class="wide">'), widget('C002', 'checkbox', [], 3, '<x-widget class="x">'), widget('C003', null, ['wide'], 1, '<x-widget type="text" class="wide">')];
   const inventory = inv(parts, [['G001', 'x-widget', 9, ['C001', 'C002', 'C003']]]);
@@ -387,10 +391,11 @@ test('部品の作りの名前は、種類の属性を持つ部品が「タグ[t
 
 // 値の使いみち 1 件の画面の HTML(見出しから、保留の選びまで)。
 const htmlOf = (c) => renderHtml(JSON.parse(JSON.stringify(c)), 'v');
+// 値の使いみち 1 件のカードだけを取り出す。名前の「.」は、文字の「.」として探す
 const itemOf = (html, key) => html.match(new RegExp(`<li class="so-card" data-choice="${key.replace(/\./g, '\\.')}">[\\s\\S]*?</ul></li>`))[0];
 const count = (text, word) => text.split(word).length - 1;
 
-test('推奨がある値の使いみちは、推奨の候補にだけ印「推奨」を付け、ほかの候補には印を付けず、見出しの印と理由を出さない', () => {
+test('推奨がある値の使いみちは、推奨の候補にだけ印「推奨」を付け、ほかの候補には印を付けず、見出しの印と理由を出さない', { skip: AJV_SKIP }, () => {
   const inventory = { 値: { 色: [value('#111111', ['color', 'body'], ['color', 'td']), value('#222222', ['color', 'p'])] } };
   const item = itemOf(htmlOf(buildCandidates({ inventory, recordText: '' })), 'colors.text');
   assert.equal(count(item, '推奨</b>'), 1);
@@ -398,7 +403,7 @@ test('推奨がある値の使いみちは、推奨の候補にだけ印「推�
   assert.doesNotMatch(item, /推奨でない|推奨なし|理由:/);
 });
 
-test('推奨がない値の使いみちは、候補ごとの「推奨でない」を出さず、見出しの横に印「推奨なし」を 1 回だけ出し、その下に理由を 1 行で出す', () => {
+test('推奨がない値の使いみちは、候補ごとの「推奨でない」を出さず、見出しの横に印「推奨なし」を 1 回だけ出し、その下に理由を 1 行で出す', { skip: AJV_SKIP }, () => {
   const inventory = { 値: { 色: [value('#f0f0f0', ['background', '.sample-button']), value('#d0e8ff', ['background-color', 'tr.list-selected td'])] }, 部品: [{ タグ: 'div', 種類の属性: null, クラス: ['x-button'], 回数: 4 }], 外部: { 定義のないクラス: ['x-button'] } };
   const item = itemOf(htmlOf(buildCandidates({ inventory, recordText: '' })), 'colors.primary');
   assert.equal(count(item, '推奨なし'), 1);
@@ -409,7 +414,7 @@ test('推奨がない値の使いみちは、候補ごとの「推奨でない�
   assert.equal(count(item, 'type="radio"'), 3);
 });
 
-test('推奨なしの理由は、調査の結果に「値の使いみちごとの見つかり方」があるときは、その使いみちの見立てを写し、ないときは同じ決まりで作る', () => {
+test('推奨なしの理由は、調査の結果に「値の使いみちごとの見つかり方」があるときは、その使いみちの見立てを写し、ないときは同じ決まりで作る', { skip: AJV_SKIP }, () => {
   const base = { 値: { 色: [value('#f0f0f0', ['background', '.sample-button'])] }, 部品: [{ タグ: 'div', 種類の属性: null, クラス: ['x-button'], 回数: 4 }], 外部: { 定義のないクラス: ['x-button'] } };
   const withoutKey = choice(buildCandidates({ inventory: base, recordText: '' }), 'colors.primary').reason;
   const findings = buildFindings(base);
@@ -421,7 +426,7 @@ test('推奨なしの理由は、調査の結果に「値の使いみちごと�
   assert.equal(choice(buildCandidates({ inventory: { 値: { 色: [value('#111111', ['color', 'body'], ['color', 'td'])] } }, recordText: '' }), 'colors.text').reason, null);
 });
 
-test('推奨がない段は、候補ごとの印を出さず、見出しの横に印「推奨なし」と理由を 1 回だけ出す', () => {
+test('推奨がない段は、候補ごとの印を出さず、見出しの横に印「推奨なし」と理由を 1 回だけ出す', { skip: AJV_SKIP }, () => {
   const inventory = { 値: { 余白: [times(5, '16px'), times(4, '4px'), times(3, '2rem'), times(1, '8px')] } };
   const c = buildCandidates({ inventory, recordText: '' });
   assert.equal(choice(c, 'spacing').recommended, null);
@@ -433,7 +438,7 @@ test('推奨がない段は、候補ごとの印を出さず、見出しの横�
   assert.match(itemOf(htmlOf(c), 'rounded'), /理由: 角の丸みの段に当てる値が、段の名前の数\(3 つ\)そろわない/);
 });
 
-test('決定の選択の HTML に、推奨でないの文字と、画面や表示の役の言葉を出さない', () => {
+test('決定の選択の HTML に、推奨でないの文字と、画面や表示の役の言葉を出さない', { skip: AJV_SKIP }, () => {
   const inventory = { 値: { 色: [value('#f0f0f0', ['background', '.sample-button'])] } };
   const html = htmlOf(buildCandidates({ inventory, recordText: '' }));
   assert.ok(!html.includes('推奨でない'));
@@ -447,12 +452,14 @@ test('前の版の決定の選択(欄「役のキー」)は、「値の使いみ
   const oldSel = { 版: 'a'.repeat(12), 値: [{ 役のキー: 'colors.primary', 値の内容の番号: N }], 部品: [], 文: {}, 食い違い: {}, 確かめの印: '00000000' };
   fs.writeFileSync(path.join(result, '決定の選択.json'), JSON.stringify(oldSel));
   const prev = previousSelection(D, result);
-  assert.deepEqual(prev['値'], [{ 値の使いみちのキー: 'colors.primary', 値の内容の番号: N }]);
+  // 識別と番号を持たない前の版には、読むときに付ける。
+  const item = addSelectionIds({ 値: [{ 値の使いみちのキー: 'colors.primary', 値の内容の番号: N }], 部品: [] })['値'][0];
+  assert.deepEqual(prev['値'], [item]);
   assert.deepEqual([...valuesByRole(prev)], [['colors.primary', [N]]]);
   // 形のファイルそのものは、新しい欄だけを受ける。
   assert.notEqual(shapeLines(FORMS.selection, path.join(result, '決定の選択.json')).length, 0);
   const fresh = fs.mkdtempSync(path.join(D, 'new-sel-r-'));
-  fs.writeFileSync(path.join(fresh, '決定の選択.json'), JSON.stringify({ ...oldSel, 値: [{ 値の使いみちのキー: 'colors.primary', 値の内容の番号: N }] }));
+  fs.writeFileSync(path.join(fresh, '決定の選択.json'), JSON.stringify({ ...oldSel, 値: [item] }));
   assert.equal(shapeLines(FORMS.selection, path.join(fresh, '決定の選択.json')).length, 0);
-  assert.deepEqual(previousSelection(D, fresh)['値'], [{ 値の使いみちのキー: 'colors.primary', 値の内容の番号: N }]);
+  assert.deepEqual(previousSelection(D, fresh)['値'], [item]);
 });

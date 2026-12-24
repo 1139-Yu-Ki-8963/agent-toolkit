@@ -1,0 +1,171 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ルールの文書の読み取りの形",
+  "description": "step 4-1 で scripts/read-rule-document.js が書く「rule-<番号>.json」の形。ルールの文書 1 件の、題名と版と本文と、強さの語を持つ文(sentences)と、振り分けの対象の文(candidates)を持つ",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "title",
+    "version",
+    "texts",
+    "sentences",
+    "candidates"
+  ],
+  "properties": {
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "texts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file",
+          "text"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "text": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$"
+          }
+        }
+      }
+    },
+    "sentences": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file",
+          "line",
+          "text",
+          "weight",
+          "words"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "weight": {
+            "enum": [
+              "直す",
+              "できれば直す"
+            ]
+          },
+          "words": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "candidates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "番号",
+          "file",
+          "line",
+          "text",
+          "weight",
+          "見出し",
+          "表",
+          "章の見出し",
+          "決まりの対象"
+        ],
+        "properties": {
+          "番号": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "weight": {
+            "enum": [
+              "",
+              "直す",
+              "できれば直す"
+            ]
+          },
+          "見出し": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[\\s\\S]*$"
+            }
+          },
+          "表": {
+            "type": "boolean"
+          },
+          "見出し行": {
+            "type": "boolean",
+            "const": true
+          },
+          "章の見出し": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$"
+          },
+          "表の前の文": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[\\s\\S]*$"
+          },
+          "箇条書きの前の文": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[\\s\\S]*$"
+          },
+          "決まりの対象": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$"
+          }
+        }
+      }
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

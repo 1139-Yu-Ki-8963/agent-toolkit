@@ -1,0 +1,67 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ルールの文書の出典の形",
+  "description": "step 4-1 で scripts/decide-rule-source.mjs が書き、step 4-1 で scripts/compare-existing-source.mjs が題名、出典の場所、version、状態、既にある番号を追加する「source-<番号>.json」の形。ルールの文書 1 件の、場所と種類と雛形の使い方と出典を持つ",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "番号",
+    "場所",
+    "種類",
+    "雛形"
+  ],
+  "properties": {
+    "番号": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "場所": {
+      "type": "string",
+      "minLength": 1
+    },
+    "種類": {
+      "enum": [
+        "ファイル",
+        "フォルダ",
+        "URL",
+        "ZIP のファイル",
+        "ZIP を展開したフォルダ",
+        "トップの URL"
+      ]
+    },
+    "雛形": {
+      "enum": [
+        "使わない",
+        "使う",
+        "作り直さない"
+      ]
+    },
+    "題名": {
+      "type": "string",
+      "minLength": 1
+    },
+    "出典の場所": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "既にある番号": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^S[0-9]+$"
+    },
+    "状態": {
+      "enum": [
+        "新規",
+        "版更新",
+        "作り直さない",
+        "雛形を使う"
+      ]
+    }
+  }
+}

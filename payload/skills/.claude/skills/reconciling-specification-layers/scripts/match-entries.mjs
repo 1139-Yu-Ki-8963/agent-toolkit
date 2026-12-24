@@ -96,6 +96,7 @@ export function matchEntries(prevs, curs) {
   if (leftCur.length > 0 && leftPrev.length > 0 && leftCur.length * leftPrev.length <= MOVE_LIMIT) {
     const pairs = [];
     for (const c of leftCur) for (const p of leftPrev) { const r = overlapRatio(p.text, c.text); if (r >= OVERLAP) pairs.push([r, c, p]); }
+    // 重なりの大きい組から先に決める。同じ大きさのときは記載の番号の順にして、毎回同じ組にする
     pairs.sort((a, b) => b[0] - a[0] || a[1].entry_id - b[1].entry_id);
     for (const [, c, p] of pairs) if (!usedCur.has(c.entry_id) && !usedPrev.has(p.spec_no)) inquire(FORM.移った, [p], [c]);
   }

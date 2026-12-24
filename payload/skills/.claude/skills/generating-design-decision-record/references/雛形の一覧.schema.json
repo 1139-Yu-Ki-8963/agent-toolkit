@@ -1,0 +1,86 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "雛形の一覧の形",
+  "description": "assets/雛形の一覧.json の形。DESIGN.md の雛形にするデザインシステムの、配布の ZIP とトップの URL の見分け方と、雛形のファイルの名前を持つ。ZIP の名前が ZIP の名前の形に合うことは、scripts/template-list.mjs が確かめる",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "雛形"
+  ],
+  "properties": {
+    "雛形": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "題名",
+          "ZIP の名前の形",
+          "ZIP の名前",
+          "ZIP の場所",
+          "sha256",
+          "トップの URL の形",
+          "リソースの URL",
+          "雛形のファイル",
+          "入れなかった決まりのファイル",
+          "雛形から入れないトークン",
+          "Overview から外す行の形",
+          "既にある Overview に足す行の形"
+        ],
+        "properties": {
+          "題名": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ZIP の名前の形": {
+            "type": "string",
+            "pattern": "\\\\\\.zip$"
+          },
+          "ZIP の名前": {
+            "type": "string",
+            "pattern": "\\.zip$"
+          },
+          "ZIP の場所": {
+            "type": "string",
+            "pattern": "^https://"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "トップの URL の形": {
+            "type": "string",
+            "minLength": 1
+          },
+          "リソースの URL": {
+            "type": "string",
+            "pattern": "^https://"
+          },
+          "雛形のファイル": {
+            "type": "string",
+            "pattern": "\\.md$"
+          },
+          "入れなかった決まりのファイル": {
+            "type": "string",
+            "pattern": "\\.md$"
+          },
+          "雛形から入れないトークン": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "Overview から外す行の形": {
+            "type": "string",
+            "minLength": 1
+          },
+          "既にある Overview に足す行の形": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

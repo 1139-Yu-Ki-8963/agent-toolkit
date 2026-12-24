@@ -1,9 +1,9 @@
 {
   "title": "つながりの案の JSON(案の組 1 つ)の形",
-  "description": "step 5-4 で実行者が書く、案の組 1 つのつながりの案。上流の番号と下流の番号は、組の記載の番号から選ぶ。根拠は、根拠のファイル、根拠の行、根拠の引用の 3 欄とし、ファイルと行は、番号が指す組の記載の欄「場所」と同じ値、引用は、そのファイルのその行の文字をそのまま写した語とする。問いの答えが「決まらない」のときは、欄「決まらない問い」に、番号と問いと答え「決まらない」を書く。",
+  "description": "step 5-5 で実行者が書く、案の組 1 つのつながりの案。上流の番号と下流の番号は、組の記載の番号から選ぶ。根拠は、根拠のファイル、根拠の行、根拠の引用の 3 欄とし、ファイルと行は、番号が指す組の記載の欄「場所」と同じ値、引用は、そのファイルのその行の文字をそのまま写した語とする。問いの答えが「決まらない」のときは、欄「決まらない問い」に、番号と問いと答え「決まらない」を書く。",
   "type": "object",
   "additionalProperties": false,
-  "required": ["組の番号", "つながりの案", "下流なしの案", "上流なしの案", "案なしの番号の一覧", "決まらない問い"],
+  "required": ["組の番号", "つながりの案", "決まらない問い"],
   "properties": {
     "組の番号": { "type": "integer", "minimum": 1 },
     "つながりの案": {
@@ -13,7 +13,7 @@
         "additionalProperties": false,
         "required": ["上流の番号", "下流の番号", "上流の根拠のファイル", "上流の根拠の行", "上流の根拠の引用", "下流の根拠のファイル", "下流の根拠の行", "下流の根拠の引用"],
         "properties": {
-          "上流の番号": { "type": "string", "minLength": 1 },
+          "上流の番号": { "type": "string", "pattern": "^(REQ-[0-9]{4,}|BD-[0-9]{4,}|DD-[0-9]{5,})$" },
           "下流の番号": { "type": "string", "minLength": 1 },
           "上流の根拠のファイル": { "type": "string", "minLength": 1 },
           "上流の根拠の行": { "type": "integer", "minimum": 1 },
@@ -24,35 +24,6 @@
         }
       }
     },
-    "下流なしの案": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["上流の番号", "根拠のファイル", "根拠の行", "根拠の引用"],
-        "properties": {
-          "上流の番号": { "type": "string", "minLength": 1 },
-          "根拠のファイル": { "type": "string", "minLength": 1 },
-          "根拠の行": { "type": "integer", "minimum": 1 },
-          "根拠の引用": { "type": "string", "minLength": 1 }
-        }
-      }
-    },
-    "上流なしの案": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["下流の番号", "根拠のファイル", "根拠の行", "根拠の引用"],
-        "properties": {
-          "下流の番号": { "type": "string", "minLength": 1 },
-          "根拠のファイル": { "type": "string", "minLength": 1 },
-          "根拠の行": { "type": "integer", "minimum": 1 },
-          "根拠の引用": { "type": "string", "minLength": 1 }
-        }
-      }
-    },
-    "案なしの番号の一覧": { "type": "array", "items": { "type": "string", "minLength": 1 } },
     "決まらない問い": {
       "type": "array",
       "items": {
@@ -61,7 +32,7 @@
         "required": ["番号", "問い", "答え"],
         "properties": {
           "番号": { "type": "string", "minLength": 1 },
-          "問い": { "enum": ["問い 1"] },
+          "問い": { "enum": ["問い 1", "問い 2"] },
           "答え": { "enum": ["決まらない"] }
         }
       }

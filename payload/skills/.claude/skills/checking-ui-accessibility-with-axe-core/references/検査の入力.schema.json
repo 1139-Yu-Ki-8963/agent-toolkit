@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "inputs.json の形。decide-inputs.mjs が一時フォルダに書き、run-axe.mjs、build-result.mjs、write-outputs.mjs、show-summary.mjs が読む",
+  "title": "inputs.json の形。decide-inputs.mjs が一時フォルダに書き、run-axe.mjs、build-result.mjs、write-outputs.mjs、check-written.mjs、show-summary.mjs が読む",
   "type": "object",
   "additionalProperties": false,
   "required": ["版", "検査したタグ", "画面", "ログインの状態", "出力先", "結果のJSON", "結果のHTML", "前の回の結果", "ツールのフォルダ", "画面の大きさ", "一時フォルダ"],

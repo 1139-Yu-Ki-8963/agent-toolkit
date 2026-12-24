@@ -27,20 +27,25 @@ try {
   const spec = path.join(tmp, '仕様管理');
   buildBaseline(root, spec);
   const db0 = openLedger(path.join(spec, 'spec.db'));
+  // 検査のあとの番号の一覧とそのまま比べられるように、番号の順に並べる
   const specNos = db0.prepare('SELECT spec_no FROM requirement ORDER BY spec_no').all().map((x) => x.spec_no);
   const bdCount = db0.prepare('SELECT COUNT(*) AS n FROM basic_design').get().n;
   db0.close();
   assert.equal(specNos.length, TARGET.要件);
   // 前の回のあとに、要件の文を 1 つ(文書の番号が同じ)、基本設計の文を 1 つ変え、要件を 1 つ消し、関数を 1 つ消す
+  // ファイルの並びは OS で変わり得るので、名前の順に並べて、毎回同じ 1 つ目を選ぶ
   const first = fs.readdirSync(path.join(root, 'docs', '要件')).sort()[0];
   const reqFile = path.join(root, 'docs', '要件', first);
   const reqText = fs.readFileSync(reqFile, 'utf8').split('\n');
+  // 要件の表のうち、見出しの行と区切りの行を除き、文書の番号(R-<数字>)で始まる要件の行だけを、行の位置と一緒に選ぶ
   const rows = reqText.map((l, i) => [l, i]).filter(([l]) => /^\| R-[0-9]+ \|/.test(l));
   reqText[rows[0][1]] = `${rows[0][0]}(文を変えた)`;
   reqText.splice(rows[1][1], 1);
   fs.writeFileSync(reqFile, reqText.join('\n'));
+  // フォルダとファイルの並びは OS で変わり得るので、名前の順に並べて、毎回同じ 1 つ目を選ぶ
   const code = path.join(root, 'src', fs.readdirSync(path.join(root, 'src')).sort()[0]);
   const codeFile = path.join(code, fs.readdirSync(code).sort()[0]);
+  // 関数が消えたつながりを作るために、ファイルの最初の関数を、先頭の行から閉じる波括弧の行まで空の文字に置き換える
   fs.writeFileSync(codeFile, fs.readFileSync(codeFile, 'utf8').replace(/export function fn\d+\(a: number\): number \{[\s\S]*?\n\}\n/, ''));
   const flow = () => {
     const t0 = Date.now();
@@ -69,6 +74,7 @@ try {
   const html = fs.statSync(path.join(spec, '仕様管理票.html')).size;
   assert.ok(html > 1_000_000, `HTML ${html} バイト`);
   const db1 = openLedger(path.join(spec, 'spec.db'));
+  // 前の回の番号の一覧とそのまま比べられるように、番号の順に並べる
   assert.deepEqual(db1.prepare('SELECT spec_no FROM requirement ORDER BY spec_no').all().map((x) => x.spec_no), specNos, '新しい番号を振らない');
   assert.equal(db1.prepare('SELECT COUNT(*) AS n FROM run').get().n, 2);
   const lines = db1.prepare("SELECT SUM(lines) AS n FROM source_file WHERE layer = 'コード'").get().n;

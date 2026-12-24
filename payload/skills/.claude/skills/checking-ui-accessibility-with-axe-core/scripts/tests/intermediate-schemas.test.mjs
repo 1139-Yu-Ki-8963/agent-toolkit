@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 一時フォルダの JSON(inputs.json、raw.json、write-status.json)の形のファイルが、スクリプトが書く中身に合い、欄の抜けと決まった値の外の値を外れにするかを確かめる
 // 引数: なし
-// 読むもの: ../../references/ の 3 つの形のファイル、./raw-sample/raw-sample.json、../decide-inputs.mjs
+// 読むもの: ../../references/ の 3 つの形のファイル、./raw-sample/raw-sample.json、../decide-inputs.mjs、../check-shape.mjs。これらが読む references/ と assets/ の形のファイルと部品、.tools/ の Ajv 一式を含む
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import assert from 'node:assert/strict';
@@ -37,6 +37,10 @@ test('decide-inputs.mjs が書いた inputs.json は形に合い、欄が抜け�
 
 test('保存した生の結果の見本は形に合い、impact が決まった値の外のときは外れになる', { skip: AJV_SKIP }, () => {
   const raw = JSON.parse(fs.readFileSync(path.join(here, 'raw-sample', 'raw-sample.json'), 'utf8'));
+  assert.equal(check('axe-core の生の結果.schema.json', raw).status, 0);
+  raw.screens[0].violations[0].nodes[0].target = [''];
+  assert.equal(check('axe-core の生の結果.schema.json', raw).status, 1);
+  raw.screens[0].violations[0].nodes[0].target = [['#frame', '#name']];
   assert.equal(check('axe-core の生の結果.schema.json', raw).status, 0);
   raw.screens[0].violations[0].impact = 'huge';
   assert.equal(check('axe-core の生の結果.schema.json', raw).status, 1);

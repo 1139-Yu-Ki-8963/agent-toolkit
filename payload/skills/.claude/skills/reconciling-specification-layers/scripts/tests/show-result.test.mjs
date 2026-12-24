@@ -18,7 +18,7 @@ assert.deepEqual(resultLines('a\\b\\', 2, 5, ['a\\b\\仕様管理票.html']), ['
 for (const args of [[], ['x'], ['x', '1'], ['x', '-1', '2'], ['x', 'a', '2'], ['x', '1', 'b']]) {
   const bad = runScript('show-result.mjs', args);
   assert.equal(bad.status, 2, args.join(' '));
-  assert.match(bad.stderr, /理由: /);
-  assert.match(bad.stderr, /ユーザーが次にすること: /);
+  assert.ok(bad.stderr.includes('理由: '), bad.stderr);
+  assert.ok(bad.stderr.includes('ユーザーが次にすること: '), bad.stderr);
 }
 console.log('show-result.test.mjs: すべて合格');

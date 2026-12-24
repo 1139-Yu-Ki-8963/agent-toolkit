@@ -25,10 +25,22 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "識別",
+          "番号",
           "値の使いみちのキー",
           "値の内容の番号"
         ],
         "properties": {
+          "識別": {
+            "type": "string",
+            "pattern": "^sv-[0-9a-f]{16}$",
+            "description": "中身から作る番号。作り方は scripts/read-decisions.mjs の addSelectionIds が決める"
+          },
+          "番号": {
+            "type": "string",
+            "pattern": "^V\\d{3,}$",
+            "description": "人が読む通し番号"
+          },
           "値の使いみちのキー": {
             "type": "string",
             "minLength": 1,
@@ -50,11 +62,23 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "識別",
+          "番号",
           "まとまりの内容の番号",
           "部品の内容の番号",
           "区分"
         ],
         "properties": {
+          "識別": {
+            "type": "string",
+            "pattern": "^sp-[0-9a-f]{16}$",
+            "description": "中身から作る番号。作り方は scripts/read-decisions.mjs の addSelectionIds が決める"
+          },
+          "番号": {
+            "type": "string",
+            "pattern": "^P\\d{3,}$",
+            "description": "人が読む通し番号"
+          },
           "まとまりの内容の番号": {
             "type": "string",
             "minLength": 1,
@@ -81,6 +105,7 @@
     },
     "文": {
       "type": "object",
+      "required": [],
       "additionalProperties": false,
       "patternProperties": {
         "^[0-9]+:[0-9]+$": {
@@ -92,6 +117,7 @@
     },
     "食い違い": {
       "type": "object",
+      "required": [],
       "additionalProperties": false,
       "patternProperties": {
         "^[0-9]+$": {
@@ -103,6 +129,7 @@
     },
     "決まりの対象": {
       "type": "object",
+      "required": [],
       "additionalProperties": false,
       "description": "決まりの対象が分からない文(表の前に文がない表の行と、箇条書きの前に文がない項目など)に、人が書き入れた決まりの対象。キーは文の番号。書き入れなかった文は持たない。前の版の選択は、この欄を持たない",
       "patternProperties": {
@@ -125,10 +152,22 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "識別",
+          "番号",
           "使いみち",
           "見た目の番号"
         ],
         "properties": {
+          "識別": {
+            "type": "string",
+            "pattern": "^sl-[0-9a-f]{16}$",
+            "description": "中身から作る番号。作り方は scripts/read-decisions.mjs の addSelectionIds が決める"
+          },
+          "番号": {
+            "type": "string",
+            "pattern": "^M\\d{3,}$",
+            "description": "人が読む通し番号"
+          },
           "使いみち": {
             "enum": [
               "画面の題名",

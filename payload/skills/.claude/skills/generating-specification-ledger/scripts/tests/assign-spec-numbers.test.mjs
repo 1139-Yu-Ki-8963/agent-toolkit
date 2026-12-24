@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: assign-spec-numbers.mjs が、新しい記載に工程ごとの番号を振り、文の指紋が同じ記載と文書の番号が同じ記載の番号を引き継ぎ、消えた仕様を「削除」にして番号を使い回さず、同じ仕様かが決まらない 8 つの形を問い合わせとして pending に書き、問い合わせ中の記載に番号を振らないことを確かめる
 // 引数: なし
-// 読むもの: ../assign-spec-numbers.mjs
+// 読むもの: ../assign-spec-numbers.mjs と、見本の準備と結果の確かめに使う ../decide-marks.mjs、../link-by-number.mjs、../parse-sources.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import assert from 'node:assert/strict';
@@ -77,10 +77,25 @@ try {
   linkByNumber(db);
   assert.deepEqual(decideMarks(db).get('REQ-0003'), [4, 4, 4, 4, 4, 4], '孤立は ✕');
 
-  // 1 件が 2 件に分かれた形と、2 件が 1 件にまとまった形
+  // 1 件が 2 件に分かれた形、2 件が入れ替わった形、2 件が 1 件にまとまった形
+  const questions = () => { rerun(); return db.prepare('SELECT question FROM pending').all().map((x) => x.question); };
+  const LOST = '- 会員証をなくしたときは、再発行を受け付ける\n';
+  const LEFT = '- 退会した会員の貸出の履歴は、1 年たったら消す\n';
+  // 要件の 1 行を、前の文と違う 2 行にする
+  fs.writeFileSync(REQ, reqText.replace(LOST, '- 会員証の紛失の届けを窓口で受ける\n- 新しい会員証を翌日に渡す\n'));
+  const split = questions();
+  assert.equal(split.length, 1);
+  assert.match(split[0], /1 件が 2 件以上に分かれた形/);
+  // 同じ見出しの要件の 2 行を、どちらも前の文と違う行にする
+  fs.writeFileSync(REQ, reqText.replace(LOST + LEFT, '- 会員証の紛失の届けを窓口で受ける\n- 新しい会員証を翌日に渡す\n'));
+  const swapped = questions();
+  assert.equal(swapped.length, 1);
+  assert.match(swapped[0], /同じ見出しで 2 件以上が入れ替わった形/);
+  // 1 行の中で文を追加し、同じ見出しの 1 件と 1 件の組にする
   fs.writeFileSync(REQ, reqText.replace('- 会員証をなくしたときは、再発行を受け付ける\n', '- 会員証をなくしたときは、再発行を受け付ける。本人確認をする\n'));
   rerun();
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM pending').get().n, 1);
+  // 要件の 2 行を 1 行にまとめ、前の番号のどれと同じ仕様かが決まらない入力にする
   fs.writeFileSync(REQ, reqText.replace('- 会員証をなくしたときは、再発行を受け付ける\n- 退会した会員の貸出の履歴は、1 年たったら消す\n', '- 会員証をなくしたときは、再発行を受け付け、退会した会員の貸出の履歴は、1 年たったら消す\n'));
   rerun();
   const merged = db.prepare('SELECT question FROM pending').all();
@@ -91,6 +106,10 @@ try {
   fs.writeFileSync(REQ, reqText.replace('| R-01 | 会員は、本を 1 回に 5 冊まで借りられる | 会員証を使う |', '| R-01 | 返却箱は、夜間に使えるように別の場所へ置く | 設備 |'));
   rerun();
   assert.ok(db.prepare('SELECT question FROM pending').all().some((x) => x.question.includes('文書の番号を振り直した形')));
+
+  // 同じ文書の番号を持つ記載が 2 件以上ある形
+  fs.writeFileSync(REQ, reqText.replace('| R-01 | 会員は、本を 1 回に 5 冊まで借りられる | 会員証を使う |', '| R-01 | 会員は、本を 1 回に 6 冊まで借りられる | 会員証を使う |\n| R-01 | 会員は、雑誌を 1 回に 2 冊まで借りられる | 会員証を使う |'));
+  assert.ok(questions().some((x) => x.includes('同じ文書の番号を持つ記載が 2 件以上ある形')));
 
   // 文が同じ記載が 2 件以上ある形
   fs.writeFileSync(REQ, reqText.replace('延滞した会員には、延滞した日数の分だけ、貸出を止める。', '延滞した会員には、延滞した日数の分だけ、貸出を止める。\n延滞した会員には、延滞した日数の分だけ、貸出を止める。'));

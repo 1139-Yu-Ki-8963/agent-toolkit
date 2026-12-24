@@ -29,23 +29,25 @@ try {
   assert.deepEqual([r.要確認, r.仕様], [9, 12]);
   // 上の 1 行と題
   assert.ok(html.includes('<p class="so-sub" id="meta">要確認 9 件(仕様 12 件)</p>'));
-  // 受入条件 2: 表の見出しが 8 列
+  // 受入条件 2(表の見出しが 8 列)を確かめるため、画面のほかの表と混ざらないように、id が main の表の中身だけを取り出す
   const table = /<table id="main"[^>]*>(.*?)<\/table>/s.exec(html)[1];
+  // 見出しの行は、表の最初の行にある
   const head = /<tr>(.*?)<\/tr>/s.exec(table)[1];
+  // 見出しの文字は、span で囲む列と囲まない列がある
   assert.deepEqual([...head.matchAll(/<th[^>]*>(?:<span>)?([^<]+)/g)].map((m) => m[1]), ['番号', '機能 / 仕様', ...COLS]);
-  // 受入条件 10: 機能の行は、要確認の多い順
+  // 受入条件 10(機能の行は、要確認の多い順)を確かめるため、機能の行だけを、出た順に、名前と欄の印に分けて取り出す
   const groups = [...table.matchAll(/<tr class="g"[^>]*><td><\/td><td>([^<]*)<\/td>(.*?)<\/tr>/gs)].map((m) => [m[1], [...m[2].matchAll(/<td class="m (ng|ok|na)">(✕|●|−|対象外|)<\/td>/g)].map((x) => x[2])]);
   assert.deepEqual(groups.map((g) => g[0]), ['貸出 要確認 8 件', '返却 要確認 1 件']);
   assert.ok(groups.every((g) => g[1].length === 6));
   assert.deepEqual(groups[1][1], ['✕', '−', '−', '−', '−', '✕'], '返却: REQ-0002 の基本設計と総合テストが ✕、ほかは REQ-0003 の書かないと承認済み');
-  // 受入条件 7: 外のファイルへの参照がない(<script src>、<link>、<img>、@import、url()、http)
+  // 受入条件 7(外のファイルへの参照がない)を確かめるため、外のファイルを読む書き方(<script src>、<link>、<img>、@import、url()、http)をまとめて探す
   assert.ok(!/<script[^>]*\ssrc=|<link\s|<img\s|@import|url\(|https?:\/\//.test(html), '外のファイルへの参照');
-  // 受入条件 8: 表と script と style と dialog を除いた画面の文が、題と上の 1 行だけで、検索欄の「探す」を持つ
+  // 受入条件 8(表のほかに画面に出る文は、題と上の 1 行だけで、検索欄は「探す」を持つ)を確かめるため、表と script と style と dialog とタグを取り除き、残る文を見る
   const visible = html.replace(/<style>.*?<\/style>/gs, '').replace(/<script[^>]*>.*?<\/script>/gs, '').replace(/<table.*?<\/table>/gs, '').replace(/<dialog.*?<\/dialog>/gs, '').replace(/<title>.*?<\/title>/s, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   assert.equal(visible, '仕様管理票 要確認 9 件(仕様 12 件)');
   assert.ok(html.includes('placeholder="探す"'));
   assert.ok(html.includes('/* so-theme */') && html.includes('--so-fg:#000'), '共通の CSS と切り替えの JS を入れる');
-  // JSON は壊れず、script を閉じる文字の並びを持たない
+  // 埋め込んだ JSON が壊れず、script を閉じる文字の並びも持たないことを確かめるため、id が ledger-data の script の中身だけを取り出す
   const json = /<script id="ledger-data" type="application\/json">(.*?)<\/script>/s.exec(html)[1];
   const data = JSON.parse(json);
   assert.ok(!json.includes('</script>'));
@@ -73,12 +75,14 @@ try {
   assert.deepEqual(v.errors, []);
   assert.deepEqual([v.要確認, v.仕様], [9, 12]);
   const errsOf = (h) => verifyLedgerHtml(h).errors.join('、');
+  // 次の 6 行は、書き出した HTML の 1 か所だけを壊し、壊した所を言う外れの文が出ることを確かめる
   assert.match(errsOf(html.replace('要確認 9 件(仕様 12 件)</p>', '要確認 8 件(仕様 12 件)</p>')), /件数/);
   assert.match(errsOf(html.replace('placeholder="探す"', 'placeholder="x"')), /探す/);
   assert.match(errsOf(html.replace('<head>', '<head><link rel="stylesheet" href="a.css">')), /外のファイル/);
   assert.match(errsOf(html.replace('<h1>仕様管理票</h1>', '<h1>仕様管理票</h1><p>余計な文</p>')), /表の外の文/);
   assert.match(errsOf(html.replace('貸出 要確認 8 件', '貸出 要確認 0 件')), /要確認/);
   assert.match(errsOf(html.replace('<th class="m" data-open="files:コード"><span>コード</span></th>', '')), /8 列/);
+  // JSON の前に余計な文字を入れて、読めない JSON にする
   assert.match(errsOf(html.replace(/"ledger-data" type="application\/json">/, '"ledger-data" type="application/json">{"rows":[],')), /JSON|モーダル/);
   // 同じ DB なら、同じ HTML
   assert.equal(renderLedgerHtml(db, { css: ':root{--so-fg:#000}', themeJs: '/* so-theme */' }).html, html);
@@ -92,6 +96,7 @@ try {
   const na = renderLedgerHtml(db, { css: ':root{--so-fg:#000}', themeJs: '/* so-theme */' }).html;
   assert.deepEqual(verifyLedgerHtml(na).errors, []);
   assert.ok(na.includes('<td class="m na">対象外</td>'));
+  // 詳細のモーダルの中身は、id が ledger-data の script の中の JSON にある
   const naData = JSON.parse(/<script id="ledger-data" type="application\/json">(.*?)<\/script>/s.exec(na)[1]);
   assert.deepEqual(naData.detail['REQ-0004'].結合テスト, [['REQ-0004', 'なし', 'この工程のファイルがないため、対象外']]);
   assert.equal(naData.rows.find((x) => x[0] === 'REQ-0003')[4][0], 0);
@@ -99,14 +104,18 @@ try {
   db.prepare("UPDATE requirement SET feature = (SELECT id FROM feature WHERE name = '返却') WHERE spec_no = 'REQ-0003'").run();
   db.prepare("DELETE FROM requirement WHERE spec_no = 'REQ-0002'").run();
   const only = renderLedgerHtml(db, { css: ':root{--so-fg:#000}', themeJs: '/* so-theme */' }).html;
+  // 機能の行の要確認が 0 件で、疎通の記号が「−」であることを、並びごと確かめる
   assert.match(only, /返却 要確認 0 件<\/td><td class="m ok">−<\/td>/);
   // 画面の動き: 要確認が 0 件の機能を開いても要件の行がすべて出る。検索の語があるときは、語に当たる行だけが出る
   const els = {};
   const on = {};
   const el = (id) => (els[id] ??= { value: '', innerHTML: '', textContent: '', addEventListener(t, f) { on[`${id}:${t}`] = f; } });
+  // 詳細のモーダルの中身は、id が ledger-data の script の中の JSON にある
   const data2 = /<script id="ledger-data" type="application\/json">(.*?)<\/script>/s.exec(only)[1];
   el('ledger-data').textContent = data2;
+  // 画面の動きのスクリプトは、属性のない script のうち、const DATA で始まるもの
   vm.runInNewContext(/<script>\s*(const DATA.*?)<\/script>/s.exec(only)[1], { document: { getElementById: el, addEventListener(t, f) { on[`document:${t}`] = f; } } });
+  // 要件の行は、data-open の「row:」の後ろに番号を持つ
   const shownNos = () => [...els.main.innerHTML.matchAll(/data-open="row:([^"]+)"/g)].map((m) => m[1]);
   const nosOf = (g) => JSON.parse(data2).rows.filter((x) => x[1] === g).map((x) => x[0]);
   const open = (g) => on['document:click']({ target: { closest: (s) => (s === 'tr.g' ? { dataset: { g } } : null) } });

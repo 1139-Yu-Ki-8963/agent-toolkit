@@ -1,11 +1,13 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "部品の候補の形",
-  "description": "調べる skill の実行者が一時フォルダに書く 部品の候補.json の形。書く skill は reporting-repository-design-inventory。",
+  "description": "調べるスキルの実行者が一時フォルダに書く 部品の候補.json の形。書くスキルは reporting-repository-design-inventory。",
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "候補"
+    "候補",
+    "名前の根拠",
+    "決まらない"
   ],
   "properties": {
     "候補": {
@@ -14,18 +16,82 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "名前",
           "ファイル",
           "行",
           "引用",
           "部品と見た理由"
         ],
         "properties": {
-          "名前": {
+          "ファイル": {
             "type": "string",
-            "pattern": "^[A-Za-z][\\w:-]*(\\[type=[^\\]\\s]+\\])?(\\.[^.\\s\\[\\]]+)*$",
-            "description": "「タグ[type=値].クラス.クラス」の形"
+            "minLength": 1,
+            "description": "プロジェクトのフォルダからの相対パス(区切りは /)"
           },
+          "行": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "クラスを決める文の行の番号。クラスを決める文がないときは、タグを決める文の行の番号"
+          },
+          "引用": {
+            "type": "string",
+            "minLength": 1,
+            "description": "その行の文字をそのまま写した文"
+          },
+          "部品と見た理由": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "名前の根拠": {
+      "type": "array",
+      "description": "部品の作りの名前「タグ[type=値].クラス.クラス」を決める文。名前は、check-component-candidates.mjs がこの引用から作る",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ファイル",
+          "候補の行",
+          "行",
+          "引用"
+        ],
+        "properties": {
+          "ファイル": {
+            "type": "string",
+            "minLength": 1,
+            "description": "名前を決める候補の欄「ファイル」と同じ値"
+          },
+          "候補の行": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "名前を決める候補の欄「行」と同じ値"
+          },
+          "行": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "引用": {
+            "type": "string",
+            "minLength": 1,
+            "description": "その行の文字をそのまま写した文"
+          }
+        }
+      }
+    },
+    "決まらない": {
+      "type": "array",
+      "description": "問いの答えが「決まらない」の箇所。1 件以上あるときは、check-component-candidates.mjs が中止する",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ファイル",
+          "行",
+          "引用",
+          "理由"
+        ],
+        "properties": {
           "ファイル": {
             "type": "string",
             "minLength": 1,
@@ -40,7 +106,7 @@
             "minLength": 1,
             "description": "その行の文字をそのまま写した文"
           },
-          "部品と見た理由": {
+          "理由": {
             "type": "string",
             "minLength": 1
           }

@@ -3,7 +3,7 @@
 // 引数: "<一時フォルダのパス>"
 // 読むもの: <一時フォルダのパス>/spec.db の entry_now と requirement、basic_design、detailed_design
 // 書くもの: <一時フォルダのパス>/spec.db の requirement、basic_design、detailed_design、entry_version、feature、pending、entry_now.spec_no。標準出力に JSON({"振った件数", "引き継いだ件数", "削除にした件数", "同じ仕様かの問い合わせの件数"})。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は番号を振った。1 は作業中の spec.db を開けないか、今の回がない。2 は引数の誤り
+// 終了コード: 0 は番号を振った。1 は作業中の spec.db を開けないか、今の回がない。2 は引数の誤り。5 は node:sqlite を使えない
 import { LAYERS, LedgerError, addEntryVersion, allSpecs, currentRunId, featureId, guard, insertSpec, isMain, nextSpecNo, openWork, setSpecStatus, updateSpec } from './ledger-db.mjs';
 import { inquiryOf, matchEntries } from './match-entries.mjs';
 
@@ -40,6 +40,7 @@ export function assignNumbers(db) {
   db.exec('BEGIN');
   try {
     for (const layer of LAYERS) {
+      // 文書に出てくる順に番号を振るため、解析した順(entry_id)に並べる
       const cur = db.prepare('SELECT entry_id, doc, line, heading, feature_name, text, fp, doc_no FROM entry_now WHERE layer = ? AND spec_no IS NULL ORDER BY entry_id').all(layer);
       const prevs = allSpecs(db, layer).filter((s) => s.status === '有効');
       // 結び付けの決め方(文の指紋、文書の番号と文の重なり、同じ仕様かの問い合わせ)は、match-entries.mjs の 1 つの処理が決める

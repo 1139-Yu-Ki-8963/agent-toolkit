@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: fingerprint.mjs の指紋が、空白と区切りの違いで変わらず、compare が 4 つの状態と古い記録を出し、入力の違いで 1 か 2 になるかを確かめる
 // 引数: なし
-// 読むもの: なし
+// 読むもの: ../fingerprint.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import assert from 'node:assert/strict';
@@ -9,10 +9,10 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'fingerprint.mjs');
-const { fileQuote } = await import(script);
+const { fileQuote } = await import(pathToFileURL(script).href);
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'fingerprint-'));
 const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
 const w = (name, v) => { const p = path.join(tmp, name); fs.writeFileSync(p, typeof v === 'string' ? v : JSON.stringify(v)); return p; };
@@ -20,6 +20,7 @@ const res = (fp, ruleId, text, level = 'warning') => ({ ruleId, level, message: 
 const sarif = (...results) => ({ version: '2.1.0', runs: [{ results }] });
 try {
   const a = fileQuote('docs\\a.md', '  りんごを  買う　');
+  // 指紋は、作り方の名前と版のあとに、16 進数の 32 字
   assert.match(a, /^fileQuote\/v1:[0-9a-f]{32}$/, '指紋の形');
   assert.equal(a, fileQuote('docs/a.md', 'りんごを 買う'), '空白と区切りの違いで変わらない');
   assert.notEqual(a, fileQuote('docs/b.md', 'りんごを 買う'), 'ファイルが違えば変わる');

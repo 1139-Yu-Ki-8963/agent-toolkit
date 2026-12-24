@@ -1,0 +1,176 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "既にあるDESIGN.mdの形",
+  "description": "step 3-2 で scripts/read-existing-design.mjs が書く「既にある DESIGN.md.json」の形。既にある DESIGN.md の形、名前、出典、規則、節ごとの規則の最大の番号を持つ。DESIGN.md がないときは、形と sha256 を「なし」にする",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "形",
+    "name",
+    "description",
+    "sha256",
+    "出典",
+    "規則",
+    "最大"
+  ],
+  "properties": {
+    "形": {
+      "enum": [
+        "なし",
+        "前の版の形",
+        "front matter のトークンの形",
+        "文章の形"
+      ]
+    },
+    "name": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "description": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^(なし|[0-9a-f]{64})$"
+    },
+    "出典": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "location",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^S[0-9]+$"
+          },
+          "title": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$"
+          },
+          "location": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$"
+          },
+          "version": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$"
+          }
+        }
+      }
+    },
+    "規則": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "prefix",
+          "number",
+          "text",
+          "source",
+          "quote",
+          "removed",
+          "decision"
+        ],
+        "properties": {
+          "prefix": {
+            "enum": [
+              "Colors",
+              "Typography",
+              "Layout",
+              "Elevation",
+              "Shapes",
+              "Motion",
+              "Components",
+              "Accessibility"
+            ]
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "text": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$"
+          },
+          "source": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$"
+          },
+          "quote": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$"
+          },
+          "removed": {
+            "type": "boolean"
+          },
+          "decision": {
+            "type": "string",
+            "pattern": "^(D[0-9]+)?$"
+          }
+        }
+      }
+    },
+    "最大": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "Colors",
+        "Typography",
+        "Layout",
+        "Elevation",
+        "Shapes",
+        "Motion",
+        "Components",
+        "Accessibility"
+      ],
+      "properties": {
+        "Colors": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "Typography": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "Layout": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "Elevation": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "Shapes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "Motion": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "Components": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "Accessibility": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}
