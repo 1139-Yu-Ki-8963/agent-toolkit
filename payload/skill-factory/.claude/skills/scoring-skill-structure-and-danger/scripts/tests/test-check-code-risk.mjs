@@ -29,6 +29,33 @@ t("2 行のコマンドのコードブロックを指摘する", has("1 行の�
 const EX = "exe" + "cute";
 r = run([skill("sql", { "SKILL.md": "---\nname: sql\ndescription: 見本。\n---\n", "scripts/q.py": `cur.${EX}(f"SELECT * FROM t WHERE id = {uid}")\ncur.${EX}("SELECT * FROM t WHERE id = ?", (uid,))\n` })]);
 t("Python の f 文字列で組み立てた SQL を execute に渡す行を、重さ「重大」で指摘する", r.j && r.j.findings.filter(f => f.item === "危ないコード(SQL の組み立て)").length === 1 && r.j.findings.find(f => f.item === "危ないコード(SQL の組み立て)").line === 1 && r.j.findings.find(f => f.item === "危ないコード(SQL の組み立て)").severity === "重大");
+const head = "#!/usr/bin/env node\nimport { spawnSync } from \"node:" + CP + "\";\n";
+const skillMd = "---\nname: more\ndescription: 見本。\n---\n";
+r = run([skill("more-ok", { "SKILL.md": skillMd + "`node <run.mjs のパス>` ではなく `node <run.mjs` を使う。\n", "scripts/run.mjs": head + `const word = "${EV}(x) と ${SH}: true";\nconst re = /${EV}\\(/;\nspawnSync("git", args, { ${SH}: false });\n` })]);
+t("文字列と正規表現の中の語、配列の変数、置き場所の表記は指摘しない", r.code === 0 && r.j.findings.length === 0);
+r = run([skill("more-ng", { "SKILL.md": skillMd, "scripts/run.mjs": head + `spawnSync("ls", "-la");\nconst o = { ${SH}: useShell };\nconst q = \`SELECT * FROM t WHERE id = \${id}\`;\n` })]);
+t("引数の文字列渡しを指摘する", has("危ないコード(引数が配列でない)"));
+t("変数を通したシェルの指定を指摘する", has("危ないコード(シェルに渡す実行)"));
+t("JavaScript の SQL の組み立てを指摘する", has("危ないコード(SQL の組み立て)"));
 t("引数がないときは、終了コード 2", run([]).code === 2);
 t("SKILL.md のないフォルダは、終了コード 2", run([D]).code === 2);
 process.exit(fail);
+
+// SQL の値の位置: 名前の位置の埋め込みとテストのファイルは指摘せず、値の位置の埋め込みは指摘する
+{
+  const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs");
+  const { spawnSync } = await import("node:child_process");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  const assert = (await import("node:assert/strict")).default;
+  const d = mkdtempSync(join(tmpdir(), "sql-"));
+  mkdirSync(join(d, "scripts", "tests"), { recursive: true });
+  writeFileSync(join(d, "SKILL.md"), "# s\n");
+  writeFileSync(join(d, "scripts", "names.mjs"), "db.prepare(`UPDATE ${table} SET a = ? WHERE b = ?`);\n");
+  writeFileSync(join(d, "scripts", "tests", "t.mjs"), "const q = `SELECT * FROM t WHERE a = '${v}'`;\n");
+  writeFileSync(join(d, "scripts", "values.mjs"), "const q = `SELECT * FROM t WHERE a = '${v}'`;\nconst r = 'SELECT * FROM t WHERE a = ' + v;\n");
+  const out = JSON.parse(spawnSync(process.execPath, [fileURLToPath(new URL("../check-code-risk.mjs", import.meta.url)), d], { encoding: "utf8" }).stdout);
+  const files = (out.findings ?? out).filter((f) => /SQL/.test(f.item)).map((f) => f.file);
+  assert.deepEqual(files, ["scripts/values.mjs", "scripts/values.mjs"]);
+}

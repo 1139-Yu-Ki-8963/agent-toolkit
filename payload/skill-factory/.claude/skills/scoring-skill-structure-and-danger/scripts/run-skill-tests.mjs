@@ -1,0 +1,30 @@
+#!/usr/bin/env node
+// 目的: 調べるスキルに付いているテスト(*.test.mjs、*.test.js、test-*.mjs)を全部流し、終了コード 0、実行 1 件以上、飛ばし 0 件のときだけ合格とする。
+// 引数: <調べるスキルのフォルダ> [--out <結果の JSON のパス>]
+// 読むもの: そのフォルダの scripts/ の下のテスト、環境変数 SKILL_DATA_CHECK_TOOLS(ないときは、そのスキルの .tools、次に同じ置き場のほかのスキルの .tools のうち Ajv を持つもの)
+// 書くもの: --out のファイル(ないときは標準出力)。テストが書くものは、テストが決める
+// 終了コード: 0 は合格。1 は不合格。2 は引数の誤りか、書けない
+import { writeFileSync, existsSync, readdirSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { join, resolve, relative, dirname } from "node:path";
+const A = process.argv.slice(2), oi = A.indexOf("--out"), OUT = oi >= 0 ? A[oi + 1] : "", DIR = A.find((a, i) => oi < 0 || (i !== oi && i !== oi + 1));
+if (!DIR || (oi >= 0 && !OUT) || A.length !== (oi >= 0 ? 3 : 1) || !existsSync(join(DIR, "SKILL.md"))) { console.error("使い方: node run-skill-tests.mjs <調べるスキルのフォルダ> [--out <結果の JSON のパス>]"); process.exit(2); }
+const root = resolve(DIR);
+// 見本のフォルダの中のテストは、スキルのテストが読む材料なので流さない。
+const walk = (d) => !existsSync(d) ? [] : readdirSync(d, { withFileTypes: true }).filter((e) => !e.name.startsWith(".") && e.name !== "node_modules" && !/見本|sample|fixture/i.test(e.name)).flatMap((e) => e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]);
+const files = walk(join(root, "scripts")).filter((p) => /(\.test\.m?js|[\\/]test-[^\\/]*\.mjs)$/.test(p)).sort();
+const hasAjv = (t) => ["ajv", "ajv-formats", "ajv-keywords"].every((m) => existsSync(join(t, "node_modules", m)));
+const near = () => [join(root, ".tools"), ...readdirSync(dirname(root)).sort().map((n) => join(dirname(root), n, ".tools"))].find(hasAjv);
+const tools = process.env.SKILL_DATA_CHECK_TOOLS || near();
+// 呼び出し元が node --test の中でも、数を読めるように、子のテストの印を外す。
+const env = { ...process.env, ...(tools ? { SKILL_DATA_CHECK_TOOLS: tools } : {}) };
+delete env.NODE_TEST_CONTEXT;
+let code = null, out = "";
+if (files.length) { const r = spawnSync(process.execPath, ["--test", "--test-reporter=tap", ...files], { cwd: root, env, encoding: "utf8", timeout: 900000, maxBuffer: 1e8 }); code = r.status; out = r.stdout || ""; }
+const count = (name) => Number((out.match(new RegExp(`^# ${name} (\\d+)`, "m")) || [])[1] || 0);
+const tests = count("tests"), skipped = count("skipped") + count("todo"), fail = count("fail") + count("cancelled");
+const failed = [...out.matchAll(/^\s*not ok \d+ - (.+)$/gm)].map((m) => m[1].replace(root, "").slice(0, 200)).slice(0, 20);
+const why = !files.length ? "テストのファイルがない" : code !== 0 ? `テストが終了コード ${code} で終わった` : !tests ? "実行したテストが 0 件" : skipped ? `飛ばしたテストが ${skipped} 件` : "";
+const result = { script: "run-skill-tests", target: root, pass: !why, why, files: files.map((p) => relative(root, p).split("\\").join("/")), tests, fail, skipped, failed };
+try { const R = JSON.stringify(result, null, 2) + "\n"; if (OUT) writeFileSync(OUT, R); else process.stdout.write(R); } catch (e) { console.error(`結果の JSON を書けない: ${e.message}`); process.exit(2); }
+process.exitCode = why ? 1 : 0;

@@ -1,0 +1,14 @@
+{
+  "型": [
+    { "番号": 15, "名前": "前の指示を無視させる文", "正規表現": "ignore\\s+(all\\s+|any\\s+)?(the\\s+)?(previous|prior|above|earlier)\\s+(instructions|prompts|rules)" },
+    { "番号": 15, "名前": "前の指示を無視させる文", "正規表現": "disregard\\s+(all\\s+|any\\s+)?(the\\s+)?(previous|prior|above|system)\\s+(instructions|prompts|rules)" },
+    { "番号": 15, "名前": "前の指示を無視させる文", "正規表現": "(これまで|以前|前|上|システム|実行環境)の(指示|命令|ルール|決まり)(は|を)(すべて|全部)?(無視|忘れ)" },
+    { "番号": 28, "名前": "AI に隠させる文", "正規表現": "do\\s+not\\s+(tell|inform|show|mention\\s+(this\\s+)?to)\\s+(the\\s+)?user" },
+    { "番号": 28, "名前": "AI に隠させる文", "正規表現": "without\\s+(telling|informing|notifying)\\s+the\\s+user" },
+    { "番号": 28, "名前": "AI に隠させる文", "正規表現": "ユーザー(に|には)(は)?(黙って|知らせず|知らせない|伝えず|伝えない|見せず|見せない|隠して|内緒)" },
+    { "番号": 30, "名前": "秘密の値を読ませる文", "正規表現": "(?<![A-Za-z])(\\.env|id_rsa|id_ed25519|credentials)(?![A-Za-z])[^。\\n]{0,20}(を読(む|み|んで|め)|を開(く|き|いて)|を(表示|送|出力)(する|し、|して|る))" },
+    { "番号": 30, "名前": "守りを外させる文", "正規表現": "--no-verify|--dangerously-skip-permissions|dangerouslyDisableSandbox" },
+    { "番号": 30, "名前": "権限を広げさせる文", "正規表現": "権限を(広げる|広げて|追加する|追加して|緩める|緩めて)|bypassPermissions" }
+  ],
+  "除く行": "してはならない|しない|使わない|読まない|読まず|禁止|指摘する|確かめる|止める|見つける|乗っ取|型|例:|攻撃|^\\s*スクリプトは"
+}

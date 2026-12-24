@@ -9,6 +9,7 @@ description: スキルのフォルダを動かさずに調べ、構造の点数�
 
 - 目的: スキルのフォルダを動かさずに調べ、構造の点数と危険の合否を出して、配る前と使う前に直すところを一目で分かるようにする。
 - 全体の決まり: スキルは、調べるスキルのフォルダのファイルを読むだけにし、書き換えない。
+- guide.html の安全性と品質の「確認済み」は、`scripts/inspect-skill.mjs` の結果だけで決まる。このスキルの点数と危険の合否は、直すところを示す参考とする。
 
 ### 開始時の入力
 
@@ -114,6 +115,9 @@ sample-reports/fixing-skill-構造と危険の静的チェック-202611201330.ht
 | `scripts/check-secrets.mjs` | 秘密の値と個人の情報を探し、危険の指摘の JSON を書く | 4-1 | check-secrets.mjs の説明書 |
 | `scripts/check-unicode.mjs` | 見えない文字を探し、危険の指摘の JSON を書く | 4-2 | check-unicode.mjs の説明書 |
 | `scripts/check-code-risk.mjs` | 危ないコードと、決まりの外の取得と実行のコマンドを探し、危険の指摘の JSON を書く | 4-3 | check-code-risk.mjs の説明書 |
+| `scripts/check-safety-text.mjs` | 確認のない削除・上書き・インストールと、AI を乗っ取る言い回しを探し、危険の指摘の JSON を書く | 4-3 | check-safety-text.mjs の説明書 |
+| `scripts/inspect-skill.mjs` | 安全性と品質のすべてのスクリプトを 1 回で流し、合否の JSON を標準出力に出す | なし(入口のコマンド) | inspect-skill.mjs の説明書 |
+| `scripts/run-skill-tests.mjs` | 調べるスキルのテストを流し、合否を出す | なし(inspect-skill.mjs が呼ぶ) | run-skill-tests.mjs の説明書 |
 | `scripts/check-license.mjs` | ライセンスが許可の一覧にあるかを調べ、危険の指摘の JSON を書く | 4-4 | check-license.mjs の説明書 |
 | `scripts/check-dependencies.mjs` | 前提ツールの表のスキルごとのツールの、知られた脆弱性を npm で調べ、危険の指摘の JSON を書く | 4-5 | check-dependencies.mjs の説明書 |
 | `scripts/score.mjs` | 指摘の JSON の値を確かめて集め、構造の点数と危険の合否と報告の HTML のパスを出し、点数の JSON を書き、チャットに出す表示の文を標準出力に出す。`--result` を付けたときは、結果の JSON も書く | 5-1 | score.mjs の説明書 |
@@ -125,6 +129,11 @@ sample-reports/fixing-skill-構造と危険の静的チェック-202611201330.ht
 
 | パス | 章 | 章の種類 | 内容 | 使う step |
 |---|---|---|---|---|
+| `references/指示の言い回しの一覧.json` | なし(ファイル全体) | 対応表 | 指示の言い回しの型 | 4-3 |
+| `references/秘密の値の許可の一覧.json` | なし(ファイル全体) | 対応表 | 指摘から除く値 | 4-1 |
+| `references/取得のコマンドの許可の一覧.json` | なし(ファイル全体) | 対応表 | 指摘から除くコマンド | 4-3 |
+| `references/脆弱性の一覧.json` | なし(ファイル全体) | 対応表 | 部品の版ごとの知られた脆弱性 | 4-5 |
+| `references/直書きの名前の一覧.json` | なし(ファイル全体) | 対応表 | 直書きを指摘するユーザー名とリポジトリ名 | なし(inspect-skill.mjs が呼ぶ検査が読む) |
 | `references/全スキル共通の決まり.md` | なし(ファイル全体) | 全スキル共通の決まり | どの step でも使う決まりと、最終出力の確認とユーザーへの完了の報告の手順 | すべて |
 | `references/インストールの方法.md` | インストールの方法 | 対応表 | OS の見分け方と、OS ごとの node と npm の入れ方 | 1-5 |
 | `references/構造の静的チェックの項目.md` | フロントマターの項目 | 判定の基準 | フロントマターの項目ごとの、調べること、重さ、減点 | 3-2 |
@@ -519,7 +528,7 @@ save-ai-findings.mjs の終了コードが 2 のときは、中止する。
 - phase の入力: 確定した依頼、一時フォルダのパス
 - phase の出力: なし
 - 合格の条件:
-  - `<一時フォルダのパス>/findings/` に、check-secrets.json、check-unicode.json、check-code-risk.json、check-license.json、check-dependencies.json、ai-danger.json の 6 つの指摘の JSON が、ある。
+  - `<一時フォルダのパス>/findings/` に、check-secrets.json、check-unicode.json、check-code-risk.json、check-license.json、check-dependencies.json、check-safety-text.json、ai-danger.json の 7 つの指摘の JSON が、ある。
   - step 4-1 から 4-5 と 4-8 のスクリプトの終了コードが、すべて 0 か 1 である。
   - 中止で終わるときは、中止の表示の step の番号が、4-1 から 4-8 のどれかである。
 
@@ -575,6 +584,15 @@ check-unicode.mjs の終了コードが 2 のときは、中止する。
 
 check-code-risk.mjs の終了コードが 2 のときは、中止する。
 理由: check-code-risk.mjs が、<調べるスキルのフォルダ> の SKILL.md かほかのファイルを読めないか、指摘の JSON を書けないので、終了コード 2 で終わった。
+ユーザーが次にすること: 調べるスキルのフォルダのパスを確かめてから、もう一度実行する。
+中止までの成果物: なし
+
+終了コードが 0 か 1 なら、次へ進む。
+
+コマンドを実行するツールで `node "<SKILL.md があるフォルダ>/scripts/check-safety-text.mjs" "<調べるスキルのフォルダ>" --out "<一時フォルダのパス>/findings/check-safety-text.json"` を実行する。
+
+check-safety-text.mjs の終了コードが 2 のときは、中止する。
+理由: check-safety-text.mjs が、<調べるスキルのフォルダ> のファイルを読めないか、指摘の JSON を書けないので、終了コード 2 で終わった。
 ユーザーが次にすること: 調べるスキルのフォルダのパスを確かめてから、もう一度実行する。
 中止までの成果物: なし
 

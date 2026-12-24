@@ -1,0 +1,140 @@
+{
+  "部品": {
+    "ajv@8.20.0": {
+      "調べた日": "2026-12-24",
+      "脆弱性": []
+    },
+    "ajv-formats@3.0.1": {
+      "調べた日": "2026-12-24",
+      "脆弱性": []
+    },
+    "ajv-keywords@5.1.0": {
+      "調べた日": "2026-12-24",
+      "脆弱性": []
+    },
+    "playwright@1.65.1": {
+      "調べた日": "2026-12-24",
+      "脆弱性": []
+    },
+    "axe-core@4.14.1": {
+      "調べた日": "2026-12-24",
+      "脆弱性": []
+    },
+    "@axe-core/playwright@4.14.1": {
+      "調べた日": "2026-12-24",
+      "脆弱性": []
+    },
+    "hugo-extended@0.172.2": {
+      "調べた日": "2026-12-24",
+      "脆弱性": []
+    },
+    "acorn@8.19.2": {
+      "調べた日": "2026-12-24",
+      "脆弱性": []
+    },
+    "eslint-scope@8.4.0": {
+      "調べた日": "2026-12-24",
+      "脆弱性": []
+    },
+    "@google/design.md@0.5.0": {
+      "調べた日": "2026-12-24",
+      "脆弱性": []
+    },
+    "textlint@15.8.0": {
+      "調べた日": "2026-12-24",
+      "脆弱性": [
+        {
+          "重さ": "MEDIUM",
+          "部品": "glob",
+          "版の範囲": "9.0.0 - 14.0.5",
+          "題名": "Glob : `ignore` patterns lack the braceExpandMax limit applied to `pattern`",
+          "直し方": "「textlint」を版 15.6.0 にする。"
+        },
+        {
+          "重さ": "MEDIUM",
+          "部品": "minimatch",
+          "版の範囲": "7.0.0 - 11.0.7",
+          "題名": "minimatch has potential denial of service via globparts amplification、minimatch: minimatch.escape() output matches more or less than the literal input",
+          "直し方": "「textlint」を版 15.6.0 にする。"
+        },
+        {
+          "重さ": "MEDIUM",
+          "部品": "textlint",
+          "版の範囲": ">=15.6.1",
+          "題名": "glob から",
+          "直し方": "「textlint」を版 15.6.0 にする。"
+        }
+      ]
+    },
+    "textlint-rule-preset-ai-words-ja@1.2.1": {
+      "調べた日": "2026-12-24",
+      "脆弱性": []
+    },
+    "textlint-filter-rule-allowlist@4.0.0": {
+      "調べた日": "2026-12-24",
+      "脆弱性": [
+        {
+          "重さ": "MEDIUM",
+          "部品": "glob",
+          "版の範囲": "9.0.0 - 14.0.5",
+          "題名": "Glob : `ignore` patterns lack the braceExpandMax limit applied to `pattern`",
+          "直し方": "直した版に上げる。"
+        },
+        {
+          "重さ": "MEDIUM",
+          "部品": "minimatch",
+          "版の範囲": "7.0.0 - 11.0.7",
+          "題名": "minimatch has potential denial of service via globparts amplification、minimatch: minimatch.escape() output matches more or less than the literal input",
+          "直し方": "直した版に上げる。"
+        },
+        {
+          "重さ": "MEDIUM",
+          "部品": "textlint",
+          "版の範囲": ">=15.6.1",
+          "題名": "glob から",
+          "直し方": "直した版に上げる。"
+        }
+      ]
+    },
+    "textlint-filter-rule-comments@1.3.0": {
+      "調べた日": "2026-12-24",
+      "脆弱性": []
+    },
+    "kuromojin@3.0.1": {
+      "調べた日": "2026-12-24",
+      "脆弱性": []
+    },
+    "pixelmatch@8.0.0": {
+      "調べた日": "2026-12-24",
+      "脆弱性": []
+    },
+    "pngjs@7.0.0": {
+      "調べた日": "2026-12-24",
+      "脆弱性": []
+    },
+    "eta@4.6.1": {
+      "調べた日": "2026-12-24",
+      "脆弱性": []
+    },
+    "minisearch@7.2.0": {
+      "調べた日": "2026-12-24",
+      "脆弱性": []
+    },
+    "@playwright/browser-chromium@1.65.1": {
+      "調べた日": "2026-12-24",
+      "脆弱性": []
+    },
+    "mustache@4.2.0": {
+      "調べた日": "2026-12-24",
+      "脆弱性": []
+    },
+    "parse5@8.1.1": {
+      "調べた日": "2026-12-24",
+      "脆弱性": []
+    },
+    "es-module-lexer@3.0.5": {
+      "調べた日": "2026-12-24",
+      "脆弱性": []
+    }
+  }
+}

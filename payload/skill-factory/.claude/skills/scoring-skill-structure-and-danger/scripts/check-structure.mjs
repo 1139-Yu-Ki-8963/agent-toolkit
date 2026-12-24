@@ -34,14 +34,14 @@ const bz = L.findIndex(s => /活用|促進|シナジー|パラダイム/.test(s)
 if (bz >= 0) add("使わない語", "LOW", "効率", 5, M, bz + 1, "SKILL.md が、使わない語「活用」「促進」「シナジー」「パラダイム」のどれかを持つ。", "「使う」のような日常の語に言い換える。");
 const ne = L.filter(s => s.trim());
 if (ne.length && new Set(ne.map(s => s.trim())).size < ne.length * 0.7) add("行の繰り返し", "LOW", "効率", 10, M, 0, `空でない ${ne.length} 行のうち、違う行が ${new Set(ne.map(s => s.trim())).size} 行で、7 割より少ない。`, "同じ文を 1 か所にまとめ、ほかからはリファレンスを指す。");
-const rf = ls("references") || [], md = rf.filter(f => extname(f) === ".md" && statSync(join(DIR, "references", f)).isFile());
-const nd = rf.filter(f => !md.includes(f) && f !== "スキルの構成.html"), vg = md.filter(f => /^(資料|メモ|その他|一時|\d+)$/.test(basename(f, ".md")));
+const rf = (ls("references") || []).filter(f => !f.startsWith(".")),md = rf.filter(f => extname(f) === ".md" && statSync(join(DIR, "references", f)).isFile());
+const SHAPE = f => /\.(schema|つながり)\.json$/.test(f), nd = rf.filter(f => !md.includes(f) && f !== "スキルの構成.html" && !SHAPE(f)),vg = md.filter(f => /^(資料|メモ|その他|一時|\d+)$/.test(basename(f, ".md")));
 if (nd.length) add("references の中の文書でないもの", "LOW", "効率", 5, "references/", 0, `references/ が、.md の文書でないもの(${nd.join("、")})を持つ。`, "スクリプトは scripts/ に、出力に使う型は assets/ に移し、references/ は .md の文書だけにする。");
 if (vg.length) add("リファレンスのファイル名", "LOW", "効率", 5, "references/", 0, `リファレンスのファイル名(${vg.join("、")})が、主題を表さない。`, "ファイル名を、主題を表す名前にする。");
 const docs = [M, ...md.map(f => "references/" + f)], txt = Object.fromEntries(docs.map(p => [p, readFileSync(join(DIR, p), "utf8")]));
 const nest = md.filter(f => links(txt["references/" + f]).some(h => /\.md$/i.test(h) && h.toLowerCase() !== "../skill.md"));
 if (nest.length) add("リファレンスの参照の深さ", "MEDIUM", "効率", 10, "references/" + nest[0], 0, `リファレンス(${nest.join("、")})が、ほかの .md へのリンクを持ち、SKILL.md から 1 段で届かない。`, "リンク先の中身を SKILL.md から直接指す。");
-const unref = rf.filter(f => !S.includes("references/" + f));
+const unref = rf.filter(f => !SHAPE(f) && !S.includes("references/" + f));
 if (unref.length) add("SKILL.md が指さないリファレンス", "MEDIUM", "効率", 10, "references/" + unref[0], 0, `SKILL.md が、references/ の下のファイル(${unref.join("、")})のパスを持たない。`, "SKILL.md の使用するリファレンスの表に、そのファイルのパスを書く。");
 if (links(S).some(h => basename(h).toLowerCase() === "readme.md")) add("README.md へのリンク", "MEDIUM", "正しさ", 5, M, 0, "SKILL.md が README.md へのリンクを持ち、人に向けた文書を AI の文脈に入れる。", "README.md へのリンクを消し、AI に要る中身は SKILL.md かリファレンスに書く。");
 const dead = docs.flatMap(p => links(txt[p]).filter(h => !existsSync(join(DIR, dirname(p), h)) || !resolve(DIR, dirname(p), h).startsWith(resolve(DIR) + "/")).map(h => `${p} → ${h}`));
@@ -58,7 +58,7 @@ const pi = L.findIndex(s => /^## 前提ツール\s*$/.test(s)), pr = pi < 0 ? []
 const hc = pr[0] || [], ci = hc.indexOf("区分"), vi = hc.indexOf("版"), ti = hc.indexOf("ツール");
 const up = pr.slice(2).filter(r => r[ci] === "スキルごとのツール" && !/^\d+\.\d+\.\d+([-+][\w.-]+)?$/.test(r[vi] || ""));
 if (ci >= 0 && vi >= 0 && up.length) add("部品の版の固定", "MEDIUM", "信頼性", 10, M, pi + 1, `区分「スキルごとのツール」の行の版が「1.2.3」の形に固定されていない(${up.map(r => r[ti]).join("、")})。`, "版を、^ や ~ を付けない 1 つの版にする。");
-const ex = readdirSync(DIR).filter(f => !f.startsWith(".") && !["SKILL.md", "guide.html", "references", "scripts", "assets", "samples", "LICENSE", "LICENSE.txt", "LICENSE.md", "LICENSE.rst", "LICENCE", "LICENCE.txt", "COPYING", "COPYING.txt"].includes(f)), sx = (sc || []).filter(f => f !== "tests" && !f.startsWith(".") && statSync(join(DIR, "scripts", f)).isDirectory());
+const ex = readdirSync(DIR).filter(f => !f.startsWith(".") && !["SKILL.md", "guide.html", "references", "scripts", "assets", "samples", "tests", "構成の案.md", "依頼の一覧.md", "LICENSE","LICENSE.txt", "LICENSE.md", "LICENSE.rst", "LICENCE", "LICENCE.txt", "COPYING", "COPYING.txt"].includes(f)), sx = (sc || []).filter(f => f !== "tests" && !f.startsWith(".") && statSync(join(DIR, "scripts", f)).isDirectory());
 if (ex.length || sx.length) add("スキルのフォルダが持つもの", "LOW", "正しさ", 5, ex.length ? ex[0] : "scripts/" + sx[0], 0, `スキルのフォルダが、決まった形の外のもの(${[...ex, ...sx.map(f => "scripts/" + f)].join("、")})を持つ。`, "スキルのフォルダを、SKILL.md、guide.html、references/、scripts/(scripts/tests/ を含む)、assets/、samples/、.tools/ と、ライセンスのファイルだけにする。");
 const name = V.name || "";
 const metrics = [["SKILL.md の行数", L.length - (L.at(-1) === "" ? 1 : 0), 500, "行"], ["SKILL.md の推定トークン(字数を 4 で割った数)", Math.floor(S.length / 4), 5000, "トークン"], ["SKILL.md の大きさ", Buffer.byteLength(S), 32768, "バイト"], ["SKILL.md の最も長い行の字数", Math.max(0, ...L.map(s => [...s].length)), 2000, "字"], ["description の字数", [...desc].length, 200, "字"], ["name の字数", [...name].length, 5, "字(下限)"]].map(([label, value, limit, unit]) => ({ label, value, limit, unit, over: unit.includes("下限") ? value < limit : value > limit }));

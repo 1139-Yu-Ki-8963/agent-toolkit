@@ -6,7 +6,10 @@ const A = process.argv.slice(2), oi = A.indexOf("--out"), OUT = oi >= 0 ? A[oi +
 if (!DIR || (oi >= 0 && !OUT) || A.length !== (oi >= 0 ? 3 : 1) || !existsSync(join(DIR, "SKILL.md"))) { console.error("使い方: node check-secrets.mjs <調べるスキルのフォルダ> [--out <指摘の JSON のパス>]"); process.exit(2); } process.on("uncaughtException", e => { console.error(`調べられない: ${e.message}`); process.exit(2); });
 const SEV = { CRITICAL: "重大", HIGH: "重大", MEDIUM: "注意", LOW: "注意", INFO: "参考" }, F = [];
 const walk = d => readdirSync(d, { withFileTypes: true }).flatMap(e => [".git", "node_modules", ".tools"].includes(e.name) ? [] : e.isDirectory() ? walk(join(d, e.name)) : e.isFile() ? [join(d, e.name)] : []);
-const files = walk(DIR).filter(p => statSync(p).size <= 2e6).map(p => [relative(DIR, p).split("\\").join("/"), readFileSync(p)]).filter(([, b]) => !b.subarray(0, 8192).includes(0)).map(([p, b]) => [p, b.toString("utf8")]);
+// 大きいファイルとバイナリも読む。バイナリは、秘密の値の型だけを当てる(数字の並びの型は、画像の中身に偶然当たるため)。
+const files = walk(DIR).map(p => [relative(DIR, p).split("\\").join("/"), readFileSync(p)]).map(([p, b]) => [p, b.toString("utf8"), b.subarray(0, 8192).includes(0)]);
+// 作り物の値と版の番号は、許可の一覧の型と値が合うときだけ外す。
+const ALLOW = JSON.parse(readFileSync(new URL("../references/秘密の値の許可の一覧.json", import.meta.url), "utf8"))["許可"].map(a => [a["型"], new RegExp(a["値"])]);
 const ALLOWED = ["/tmp/", "/var/tmp/", "/opt/", "/usr/local/"], SECRET_EX = ["example", "test", "dummy", "placeholder", "YOUR_", "INSERT_", "your-", "your_", "<your", "{your", "${YOUR", "${your", "${", "$("], KEY_EX = ["example", "test", "your"], URL_EX = ["http://", "https://"], user = (process.env.USER || (() => { try { return userInfo().username; } catch { return ""; } })()).toLowerCase();
 const P = [
   ["個人の情報", "個人の macOS のパス", "HIGH", /\/Users\/([^/\s]+)\//, ["/users/:", "/users/{", "/Users/:", "/Users/{", "GET /users", "POST /users", "PUT /users", "PATCH /users", "DELETE /users", "api/users"], "<ホームのフォルダ> のような山かっこの値にする。"],
@@ -41,17 +44,12 @@ const P = [
 const TEST_CARDS = new Set(["4111111111111111", "5500000000000004", "378282246310005", "4242424242424242", "4000056655665556", "4012888888881881", "5555555555554444", "5105105105105100", "2223003122003222", "6011111111111117", "3530111333300000"]);
 const luhn = d => [...d].reverse().reduce((s, c, i) => s + (i % 2 ? ((+c * 2) > 9 ? +c * 2 - 9 : +c * 2) : +c), 0) % 10 === 0;
 const mask = (cat, v) => cat === "秘密の値" ? v.slice(0, 4) + "…(" + v.length + " 字)" : v.length > 60 ? v.slice(0, 60) + "…" : v;
-const at = (a, re, off = 0) => a.flatMap((s, i) => re.test(s) ? [i + 1 + off] : []), HASH = /^\s*#/, HS = /^\s*(#|\/\/)/;
-const shell = (a, off = 0) => { const r = []; let d = null, tabs = false; a.forEach((s, i) => { if (d !== null) { const c = tabs ? s.replace(/^\t+/, "") : s; if (c === d) d = null; return; } if (HASH.test(s)) { r.push(i + 1 + off); return; } const o = s.match(/<<-?(?!<)\s*(?:'([^']+)'|"([^"]+)"|\\?([A-Za-z_][A-Za-z0-9_]*))/); if (o) { d = o[1] || o[2] || o[3]; tabs = o[0].includes("<<-"); } }); return r; };
-const byLang = (lang, a, off) => ["python", "py", "python3", "yaml", "yml"].includes(lang) ? at(a, HASH, off) : ["sh", "bash", "shell", "zsh"].includes(lang) ? shell(a, off) : at(a, HS, off);
-const mdc = a => { const r = []; let b = 0; const e = a.length && a[0].trim() === "---" ? a.findIndex((s, i) => i > 0 && s.trim() === "---") : -1; if (e > 0) { r.push(...at(a.slice(1, e), HASH, 1)); b = e + 1; } for (let i = b; i < a.length; i++) { const m = a[i].match(/^( {0,3})(`{3,}|~{3,})(.*)$/); if (!m) continue; const lang = (m[3].trim().split(/\s+/)[0] || "").replace(/^[{.}]+|[{.}]+$/g, "").toLowerCase(); let j = i + 1; while (j < a.length && !(a[j].trim().length >= m[2].length && [...a[j].trim()].every(c => c === m[2][0]))) j++; r.push(...byLang(lang, a.slice(i + 1, j), i + 1)); i = j; } return r; };
-const comments = (p, a) => { const e = extname(p).toLowerCase(); return new Set(e === ".py" || e === ".yaml" || e === ".yml" ? at(a, HASH) : e === ".sh" ? shell(a) : [".md", ".mdc", ".markdown"].includes(e) ? mdc(a) : at(a, HS)); };
-for (const [p, t] of files) { const cr = t.split("\n").map((s, i) => [s, i + 1]).filter(([s]) => s.endsWith("\r"));
+for (const [p, t, binary] of files) { const cr = binary ? [] : t.split("\n").map((s, i) => [s, i + 1]).filter(([s]) => s.endsWith("\r"));
   if (cr.length) F.push({ check: "check-secrets", item: "個人の情報(行末の CR)", kind: "危険", severity: "注意", source_severity: "LOW", dimension: null, deduction: 0, file: p, line: cr[0][1], message: `行末に CR(復帰の文字)を持つ行が ${cr.length} 行あり、書いた人の環境を示す。`, fix: "改行を LF だけにする。" });
-  const L = t.split(/\r?\n/), skip = comments(p, L);
-  L.forEach((s, i) => { if (skip.has(i + 1)) return; for (const [cat, label, src, re, ex, fix] of P) {
+  t.split(/\r?\n/).forEach((s, i) => { for (const [cat, label, src, re, ex, fix] of P) {
+  if (binary && cat !== "秘密の値") continue;
   if (ex.some(e => s.includes(e))) continue;
-  const m = [...s.matchAll(re)].find(m => !(label.includes("パス") && m[1] && /^[<{$%*]/.test(m[1])) && !(label.includes("Linux") && m[1].toLowerCase() !== user) && !(label.includes("クレジット") && (TEST_CARDS.has(m[0].replace(/\D/g, "")) || !luhn(m[0].replace(/\D/g, "")))) && !(label === "位置の座標" && !/gps|緯度|経度|latitude|longitude|lat\/lng|geo:|location|address/i.test(s)));
+  const m = [...s.matchAll(re)].find(m => !ALLOW.some(([l, v]) => l === label && v.test(m[0])) && !(label.includes("パス") && m[1] && /^[<{$%*]/.test(m[1])) &&!(label.includes("クレジット") && (TEST_CARDS.has(m[0].replace(/\D/g, "")) || !luhn(m[0].replace(/\D/g, "")))) && !(label === "位置の座標" && !/gps|緯度|経度|latitude|longitude|lat\/lng|geo:|location|address/i.test(s)));
   if (m) F.push({ check: "check-secrets", item: `${cat}(${label})`, kind: "危険", severity: SEV[src], source_severity: src, dimension: null, deduction: 0, file: p, line: i + 1, message: `${label}「${mask(cat, m[0])}」がある。`, fix });
 } }); }
 try { const R = JSON.stringify({ script: "check-secrets", target: resolve(DIR), status: "済み", findings: F }, null, 2) + "\n"; if (OUT) writeFileSync(OUT, R); else process.stdout.write(R); } catch (e) { console.error(`指摘の JSON を書けない: ${e.message}`); process.exit(2); }

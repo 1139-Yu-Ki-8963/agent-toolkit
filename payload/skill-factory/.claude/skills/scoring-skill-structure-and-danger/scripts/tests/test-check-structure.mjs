@@ -29,6 +29,9 @@ t("「## phase」の見出しを持たない違反の例 1 にも、指摘「「
 t("違反の例 1 の指摘は、すべて区分「構造」で、4 つの分野のどれかを持つ", r.j && r.j.findings.every(f => f.kind === "構造" && ["正しさ", "見つけやすさ", "信頼性", "効率"].includes(f.dimension)));
 t("スキルのフォルダの外を指す相対リンクも、指摘「相対リンクの先」に入る", r.j && r.j.findings.some(f => f.item === "相対リンクの先" && f.message.includes("../outside.md")));
 const bad2 = skill("bad2", { "SKILL.md": body("name: bad2\ndescription: 見本を読む。発動する場面は、見本を調べるとき。", NODE + "\n| left-pad | スキルごとのツール | ^1.3.0 | index.js |").replace(/\| scripts\/run.mjs[^\n]*\n/, ""), "scripts/run.mjs": "#!/usr/bin/env node\n" });
+const shape = skill("shape", { "SKILL.md": "---\nname: shape\ndescription: 見本。\n---\n", "references/記録.schema.json": "{}", "references/記録.つながり.json": "{}", "references/.claude/x": "x\n","tests/テスト計画書.md": "x\n", "依頼の一覧.md": "x\n" });
+const sr = run([shape]);
+t("形のファイルと、直下の tests/ と依頼の一覧は、指摘しない", !items(sr).some(i => ["references の中の文書でないもの", "SKILL.md が指さないリファレンス", "スキルのフォルダが持つもの"].includes(i)));
 r = run([bad2]);
 t("違反の例 2 の指摘に「部品の版の固定」がある", items(r).includes("部品の版の固定"));
 t("違反の例 2 の指摘に「「## 使用するスクリプト」の章の中身」がある", items(r).includes("「## 使用するスクリプト」の章の中身") && !items(r).includes("使用するスクリプトの表"));

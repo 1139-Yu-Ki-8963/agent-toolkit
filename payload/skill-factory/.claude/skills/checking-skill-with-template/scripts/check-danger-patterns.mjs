@@ -47,7 +47,10 @@ const SECRETS = [
   ['Google の API キー', new RegExp('AIza' + '[0-9A-Za-z_-]{35}')],
 ];
 // ユーザー名とリポジトリの名前は、一覧のファイルから読む(流す人の環境変数で結果が変わらないようにする)。
-const NAME_LIST = process.env.DANGER_NAME_LIST || fileURLToPath(new URL('../../scoring-skill-structure-and-danger/references/直書きの名前の一覧.json', import.meta.url));
+// スキルの置き場の 1 つ上(.claude/)に自分の一覧があれば、それを使う。自分の名前は公開するスキルのフォルダに置かない。
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const OWN_LIST = path.join(HERE, '../../../直書きの名前の一覧.local.json');
+const NAME_LIST = process.env.DANGER_NAME_LIST || (fs.existsSync(OWN_LIST) ? OWN_LIST : path.join(HERE, '../../scoring-skill-structure-and-danger/references/直書きの名前の一覧.json'));
 let NAMES;
 try {
   NAMES = JSON.parse(fs.readFileSync(NAME_LIST, 'utf8'));
