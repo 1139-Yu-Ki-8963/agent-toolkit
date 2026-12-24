@@ -66,11 +66,11 @@ test('シナリオの案が数える流れと 1 対 1 で合わないとき、�
   const flows = counted();
   flows['数えた流れ'][0] = { ...flows['数えた流れ'][0], 数える: false, 理由: '見本の理由' };
   const list = drafts();
-  list.pop();
+  const dropped = list.pop();
   putSummary([...list, { ...list[1], 名前: '二重' }], cov(), null, flows);
   const r = run(3);
   assert.equal(r.status, 1);
-  for (const word of ['数えない流れ 1', '2 件以上ある', `数える流れ ${part['シナリオ'].length}`]) assert.ok(r.stderr.includes(word), `${word}: ${r.stderr}`);
+  for (const word of ['数えない流れ 1', '2 件以上ある', `数える流れ ${dropped['流れの番号']}`]) assert.ok(r.stderr.includes(word), `${word}: ${r.stderr}`);
 });
 test('結果のファイルがないとき終了コード 1、引数の誤りは終了コード 2', { skip: AJV_SKIP }, () => {
   assert.equal(run(9).status, 1);

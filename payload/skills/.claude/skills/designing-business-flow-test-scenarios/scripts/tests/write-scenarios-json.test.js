@@ -110,8 +110,8 @@ test('2 回目の流しで流れが増えると、前のシナリオの ID が�
   const after = readJson(out2);
   for (const sc of before['シナリオ']) assert.equal(after['シナリオ'].find((s) => s['名前'] === sc['名前'])['ID'], sc['ID']);
   assert.equal(after['シナリオ'].length, before['シナリオ'].length + 1);
-  assert.deepEqual(after['節']['今回の状態']['追加したシナリオ'], ['SC-005']);
-  assert.equal(after['節']['今回の状態']['これまでに振った最大の番号']['SC'], 5);
+  assert.deepEqual(after['節']['今回の状態']['追加したシナリオ'], ['SC-006']);
+  assert.equal(after['節']['今回の状態']['これまでに振った最大の番号']['SC'], 6);
 });
 
 test('シナリオの名前が変わった回は、前の回の JSON があっても件数が増えず、前の名前のシナリオが消したシナリオに入る', { skip: AJV_SKIP }, () => {

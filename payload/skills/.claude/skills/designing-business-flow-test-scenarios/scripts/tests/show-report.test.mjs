@@ -19,10 +19,10 @@ test('見本の JSON から、11 行の報告の文面を出し、指摘の種�
   const lines = r.stdout.trimEnd().split('\n');
   assert.equal(lines.length, 11);
   assert.equal(lines[0], 'シナリオを作りました');
-  assert.ok(lines[3].startsWith('- シナリオ: 4 件(追加したシナリオ: SC-001'));
-  assert.ok(lines[4].startsWith('- 網羅: 確かめている 4 件、確かめていない 1 件、全 5 件'));
+  assert.ok(lines[3].startsWith('- シナリオ: 5 件(追加したシナリオ: SC-001'));
+  assert.ok(lines[4].startsWith('- 網羅: 確かめている 5 件、確かめていない 1 件、全 6 件'));
   assert.equal(lines[5], '- 前の回との差: なし(この工程の 1 回目)');
-  assert.ok(lines[6].startsWith('- 足りない箇所: 1 件') && lines[7].startsWith('- 仮に決めた点: 2 件'));
+  assert.ok(lines[6].startsWith('- 足りない箇所: 1 件') && lines[7].startsWith('- 仮に決めた点: 3 件'));
   assert.match(lines[8], /^- 指摘: 欠落 \d+ 件、矛盾 \d+ 件、曖昧 \d+ 件/);
   assert.ok(lines[9].startsWith('- 読んだ範囲: 2 ファイル'));
   assert.ok(lines[10].startsWith('- 数えなかった流れ: 1 件'));
