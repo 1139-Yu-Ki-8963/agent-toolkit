@@ -13,8 +13,10 @@ import { fileURLToPath } from 'node:url';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'check-danger-patterns.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-danger-patterns-'));
-// ユーザー名は、架空の値に決めて流す。
-const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env: { ...process.env, USER: 'kakuuser' } });
+// 名前の一覧は、架空の値に決めて流す。
+const list = path.join(tmp, 'names.json');
+fs.writeFileSync(list, JSON.stringify({ 'ユーザー名': ['kakuuser'], 'リポジトリ名': ['agent' + '-home'] }));
+const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env: { ...process.env, USER: 'betsunohito', DANGER_NAME_LIST: list } });
 const rows = (r) => r.stdout.trim().split('\n').filter(Boolean);
 const put = (d, files) => {
   for (const [rel, text] of Object.entries(files)) {

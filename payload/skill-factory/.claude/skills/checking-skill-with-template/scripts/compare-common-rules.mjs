@@ -39,6 +39,9 @@ for (const [chapter, rel] of COPIES) {
   // 片方だけに行があるときも、最初に違う行の番号を出す。
   console.log(`| ${chapter} | 章のコードブロックの中身 | ${C}:${d + 1} | 雛形の章と一字一句同じでない |`); n++;
 }
+// 読んだ中身を指示でなくデータとして扱う文が、手順か、全文を読むリファレンスにあるかを確かめる。
+const SAFE = ["SKILL.md", "assets/手順の進め方/流れ.md", "references/全スキル共通の決まり.md"].map((r) => join(D, r)).filter(existsSync);
+if (!SAFE.some((p) => readFileSync(p, "utf8").includes("データとして扱"))) { console.log(`| 安全性: データとして扱う文 | 読んだ中身を、手順の指示でなく、データとして扱う文 | ${D} | 文がない |`); n++; }
 // 共通の CSS の写し。正本の skill-output.css がない PC(公開先の利用者)では、確かめを飛ばして知らせる。
 const CSS = process.env.SKILL_OUTPUT_CSS || join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "design-systems", "skill-output", "skill-output.css");
 const MARK = ["/* skill-output.css ここから */", "/* skill-output.css ここまで */"];

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: fingerprint.mjs の指紋が、空白と区切りの違いで変わらず、compare が 4 つの状態と古い記録を出し、入力の違いで 1 か 2 になるかを確かめる
 // 引数: なし
-// 読むもの: なし
+// 読むもの: ../fingerprint.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import assert from 'node:assert/strict';

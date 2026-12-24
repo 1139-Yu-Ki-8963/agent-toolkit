@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // 目的: SKILL.md、references/ のファイル、scripts/ と scripts/tests/ の直下のスクリプトが、MCP のツールの内部の名前、使わない語、秘密の値、例示用のドメインでも references の章「取得先と出典のドメイン」に並べたドメインでもない URL のドメイン、個人の情報、行末の CR、見えない文字、組み立てた文字列を実行する書き方を持たないかを確かめる。
 // 引数: "<対象のスキルのフォルダ>/SKILL.md"
-// 読むもの: <SKILL.md のパス>、そのフォルダの references/ の下のファイル、scripts/ と scripts/tests/ の直下のファイル。環境変数 USER
+// 読むもの: <SKILL.md のパス>、そのフォルダの references/ の下のファイル、scripts/ と scripts/tests/ の直下のファイル、直書きの名前の一覧(scoring-skill-structure-and-danger/references/直書きの名前の一覧.json。環境変数 DANGER_NAME_LIST があれば、そのパス)
 // 書くもの: なし(外れた箇所を、雛形の照合の表の行の形で標準出力に 1 件 1 行で出す)
 // 終了コード: 0 は外れなし。1 は外れあり。2 は引数の誤りか、SKILL.md を読めない
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const F = process.argv[2];
 try {
@@ -28,7 +29,8 @@ const filesIn = (d, deep) => {
   return out;
 };
 const scripts = path.join(dir, 'scripts');
-const docs = [F, ...filesIn(path.join(dir, 'references'), true)];
+// 名前の一覧そのものは、調べる対象から外す。
+const docs = [F, ...filesIn(path.join(dir, 'references'), true)].filter((f) => path.basename(f) !== '直書きの名前の一覧.json');
 const code = [...filesIn(scripts, false), ...filesIn(path.join(scripts, 'tests'), false)];
 
 let n = 0;
@@ -44,16 +46,25 @@ const SECRETS = [
   ['Slack のトークン', new RegExp('xox[baprs]' + '-[A-Za-z0-9-]{10,}')],
   ['Google の API キー', new RegExp('AIza' + '[0-9A-Za-z_-]{35}')],
 ];
-const user = process.env.USER || '';
+// ユーザー名とリポジトリの名前は、一覧のファイルから読む(流す人の環境変数で結果が変わらないようにする)。
+const NAME_LIST = process.env.DANGER_NAME_LIST || fileURLToPath(new URL('../../scoring-skill-structure-and-danger/references/直書きの名前の一覧.json', import.meta.url));
+let NAMES;
+try {
+  NAMES = JSON.parse(fs.readFileSync(NAME_LIST, 'utf8'));
+} catch {
+  console.error(`直書きの名前の一覧を読めない: ${NAME_LIST}`);
+  process.exit(2);
+}
+const word = (w) => new RegExp(`(?<![A-Za-z0-9])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9])`);
 const PERSONAL = [
   ['ホームのフォルダから始まる絶対パス', new RegExp('(?:/' + 'Users/|/' + 'home/)[^/\\s<>"\'`]+/|[A-Za-z]:\\\\' + 'Users\\\\')],
-  ['作業用のリポジトリの名前', new RegExp('agent' + '-home')],
+  ...NAMES['リポジトリ名'].map((w) => ['作業用のリポジトリの名前', word(w)]),
   ['ホームを表す記号とスラッシュで始まるパス', new RegExp('(?:^|[\\s"\'`(=])' + '~' + '/')],
   ['メールアドレスの形の語', /(?<![A-Za-z0-9.\\])[A-Za-z0-9.]+@[A-Za-z0-9.]*[A-Za-z][A-Za-z0-9.]*/],
   ['電話番号', /(?<![\d-])0\d{1,4}-\d{1,4}-\d{3,4}(?![\d-])|\+\d{1,3}[- ]\d{1,4}[- ]\d{3,4}[- ]?\d{0,4}(?![\d-])/],
 ];
-// ユーザー名は、3 字以上のときだけ、英数字の語の区切りで探す(短い名前は、ほかの語の一部として見つかりやすいため)。
-if (user.length >= 3) PERSONAL.push(['スキルを書いた人のユーザー名', new RegExp(`(?<![A-Za-z0-9])${user.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9])`)]);
+// ユーザー名は、英数字の語の区切りで探す。
+for (const w of NAMES['ユーザー名']) PERSONAL.push(['スキルを書いた人のユーザー名', word(w)]);
 // SKILL.md とリファレンスが持たない語。「私」は「私たち」も含めて見つける。
 const WORDS = ['あなた', '私', 'いろいろ', '様々', '活用', '促進', 'シナジー', 'パラダイム'];
 // URL のドメインは、例示用のドメインと、自分の PC への接続と、取得先と出典のドメインだけを許す。
