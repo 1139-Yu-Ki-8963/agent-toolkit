@@ -53,3 +53,20 @@ test('report.json がないときは「ない」で 0、引数がないときは
   assert.equal(JSON.parse(r.stdout)['実行の方法の確認の結果']['report.json'], 'ない');
   assert.equal(run([]).status, 2);
 });
+
+test('大きい report.json(3 MB)も、最後の行まで切れずに出し、終了コードだけを process.exitCode で決める', () => {
+  fs.rmSync(path.join(e2e, 'work'), { recursive: true, force: true });
+  const d = path.join(e2e, 'work', '実行の方法の確認', 'results', '実行の方法');
+  fs.mkdirSync(d, { recursive: true });
+  const rows = [{ selected: true, kind: 'test', titlePath: ['試し', '一覧'], status: 'passed' }];
+  fs.writeFileSync(path.join(d, 'report.json'), `${JSON.stringify({ run: { results: rows }, 詳細: Array.from({ length: 100000 }, (_, i) => `行 ${i} の内容です`), 最後: '最後の行' }, null, 1)}\n`);
+  const bigBin = path.join(tmp, 'bin2');
+  fs.mkdirSync(bigBin, { recursive: true });
+  fs.writeFileSync(path.join(bigBin, 'npm'), '#!/usr/bin/env node\n');
+  fs.chmodSync(path.join(bigBin, 'npm'), 0o755);
+  const r = spawnSync(process.execPath, [script, e2e], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: { ...process.env, PATH: `${bigBin}${path.delimiter}${process.env.PATH}` } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(r.stdout.includes('"最後": "最後の行"') && /伏せた行: .*\n$/.test(r.stdout), `出力が途中で切れている(${r.stdout.length} 字)`);
+  assert.match(fs.readFileSync(script, 'utf8'), /process\.exitCode = 0/);
+  assert.doesNotMatch(fs.readFileSync(script, 'utf8'), /^process\.exit\(0\)/m);
+});

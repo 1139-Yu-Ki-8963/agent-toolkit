@@ -20,7 +20,7 @@ const SKILL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '
 const read = (p) => fs.readFileSync(p, 'utf8');
 const voc = JSON.parse(read(path.join(SKILL, 'assets', '言葉の一覧.json')));
 const DEF = '入力/入力の定義.json';
-const SCREEN = '入力/入力の定義の確認.html';
+const SCREEN = '入力/入力の定義を確かめる.html';
 
 const dirs = [];
 const temp = () => { const d = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'def-')); dirs.push(d); return d; };

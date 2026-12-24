@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { layout } from './e2e-layout.mjs';
+import { heldMap } from './test-cases.mjs';
 
 const stop = (reason, next) => { console.error(`理由: ${reason}`); console.error(`ユーザーが次にすること: ${next}`); process.exit(2); };
 const [tmp, ...rest] = process.argv.slice(2);
@@ -70,6 +71,15 @@ if (legacy && legacy['前の形の一式'] === 'ある') {
   for (const s of list(legacy['移す手順']).filter((x) => !isRenamed(x))) out.push(`- 移す手順: ${String(s).replace(/^移す手順:\s*/, '')}(ユーザーが移す。このスキルは、前の形のファイルを消さず、動かさない。移したあとに、ユーザーが \`e2e.config.ts\` の読み込みを、新しい置き場に合わせて書き直す: \`tests\` を \`['lib/**/*.e2e.ts', 'cases/**/*.e2e.ts']\`、\`output\` を \`'work/.e2e'\`、サービスを \`./lib/services/\` から、補助の設定ファイルを \`./lib/\` から読む形にする)`);
   out.push(`- 前のパスワードのファイル: リポジトリの外に置いた前のパスワードのファイル(1 行に 1 つ \`E2E_USER_<名前>_PASSWORD=<値>\`)があるときは、ユーザーが、利用者ごとに \`_ID\`、\`_ROLE\`、\`_PASSWORD\` の 3 行の形に書き直して ${e2e}/secrets/users.env に置く(このスキルは、そのファイルを読まず、動かさない)`);
 }
+// 呼び名の対応が無い呼び名は、対応のファイル e2e/info/利用者の呼び名.json に足す行を出す(このスキルは、このファイルを書かない)
+for (const l of list(users.roleMapLines)) out.push(`- 呼び名の対応が無い: ${l}(ユーザーが、${e2e}/info/利用者の呼び名.json の欄「対応」に、この行を追加してから、このスキルをもう一度呼ぶ。このファイルはプロジェクトが持つので、このスキルは書かない)`);
+// 保留にした行は、テストデータの計画の欄「保留にした行」の 1 件ごとに、ID と理由を出す
+let stageName = v['工程'];
+try { stageName ||= JSON.parse(fs.readFileSync(path.join(tmp, '調べた結果.json'), 'utf8')).工程; } catch { /* 工程が決まらないときは、保留にした行の行を出さない */ }
+const planPath = stageName ? path.join(e2e, 'cases', String(stageName), 'テストデータの計画.json') : null;
+let plan = null;
+try { if (planPath) plan = JSON.parse(fs.readFileSync(planPath, 'utf8')); } catch { /* 計画がないときは、保留にした行の行を出さない */ }
+for (const [id, why] of heldMap(plan)) out.push(`- 保留にした行: ${id}(${why})`);
 for (const l of list(v['伏せ漏れ'])) out.push(`- 伏せ漏れ: ${String(l).replace(/^伏せ漏れ:\s*/, '')}`);
 
 out.push(`- 次に使うスキル: テストケースの JSON ができたら、テストケースの JSON のパスとアプリのリポジトリのパス ${repo} を添えて、setting-up-e2e-test-data を呼ぶ(場所のファイル、テストデータの計画、突き合わせ、行ごとの準備の確かめを作り、準備情報に requiredData と caseScreens の行を追加して、E2E テスト準備情報を作り直す)`);

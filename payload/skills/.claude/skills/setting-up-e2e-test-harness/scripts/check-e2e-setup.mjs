@@ -14,7 +14,7 @@ import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { readSecrets, inspectSecrets } from './check-users-env.mjs';
 import { e2ePath, withPublicPrefix, tryFileOwner, TRY_UNKNOWN } from './e2e-layout.mjs';
-import { caseTable, readJson } from './test-cases.mjs';
+import { caseTable, readJson, startOf, screenUrlMap, middleUrlsOf } from './test-cases.mjs';
 
 const [dir, cmd, ...args] = process.argv.slice(2);
 const errors = [];
@@ -332,33 +332,14 @@ function whoNames(pre) {
   return out.map((s) => s.trim()).filter((s) => s && s !== 'ログインしていない');
 }
 
-// 行の始まりを、前提条件の「画面:」と、列「手順」と「準備」の字から決める。括弧の中の読点のあとの語は読まない。戻り値: { kind, urls }。
-// url: 括弧の頭が / か origin 付きの URL の画面。urls はその URL。api: 「外部:」でない「なし(…)」(API だけの行)と、「画面:」のない行。urls は空。
-// external: 「なし(外部: …)」で、手順の「」の中か、準備の「<名前>URL: <URL>。」に、/ か origin 付きの URL を持つ行。urls はその URL(テストケースが決めた URL)。
-// undecided: 括弧の中が仮-番号の画面と、括弧のない画面と、URL を持たない「なし(外部: …)」。テストケースが始まりの URL を決めていないので、urls は空。
-function startOf(pre, steps = '', prep = '') {
-  // 括弧の中と、手順と準備の値が URL かを見分けるため
-  const isUrl = (u) => /^(https?:\/\/|\/)/.test(u);
-  // 前提条件の「画面:」の字だけを読むため
-  const v = pre.match(/画面: ([^。]+)。/)?.[1]?.trim() ?? '';
-  // API だけの行に、どの URL も開かせないため
-  if (v === '' || (v.startsWith('なし') && !/^なし[(（]外部:/.test(v))) return { kind: 'api', urls: [] };
-  if (v.startsWith('なし')) {
-    // テストケースが決めた始まりの URL だけを、開いてよい URL にするため
-    const urls = [...new Set([...[...steps.matchAll(/「([^」]*)」/g)].map((m) => m[1].trim()), ...[...prep.matchAll(/URL: ([^。\s]+)。/g)].map((m) => m[1])].filter(isUrl))];
-    return { kind: urls.length > 0 ? 'external' : 'undecided', urls };
-  }
-  // 末尾の括弧の中の読点より前だけを読み、「、仮-1」のような添えの語を読まないため
-  const inner = v.match(/[(（]([^)）]*)[)）]$/)?.[1]?.split('、')[0]?.trim() ?? '';
-  return isUrl(inner) ? { kind: 'url', urls: [inner] } : { kind: 'undecided', urls: [] };
-}
+// 行の始まり(startOf)は、3 本のスキルが同じ中身で持つ scripts/test-cases.mjs の関数を使う。
 
 // テストケースの JSON の行から、ID ごとの開いてよい URL(startOf の urls)を作る。テストケースが始まりの URL を決めていない行は、
 // どの URL も開かせない(その行は、表「テストケースの修正の提案」に回し、準備の検査 6 の undecided が確かめる)。戻り値: ID から URL の配列への Map。
 function startUrls(cases, head = 'なし') {
   const urls = new Map();
   // テストのファイルは app.open に頭を付けた URL を渡すので、開いてよい URL も頭を付けた形にするため
-  for (const { id, pre, steps, prep } of cases) urls.set(id, startOf(pre, steps, prep).urls.map((u) => withPublicPrefix(u, head)));
+  for (const { id, pre, steps, prep } of cases) urls.set(id, startOf(pre, steps, prep, head).urls);
   return urls;
 }
 
@@ -372,8 +353,13 @@ function startUrls(cases, head = 'なし') {
 // lib/auth.setup.e2e.ts は、準備情報のログインの画面と、ログインのあとの最初の画面だけを開いてよい。ほかの呼び出しは、すべて違反。違反は、ファイルの 1 行に 1 つだけ出す。
 // 読む部品のパスは、相対のパス(roots の中のファイルで、テストのファイルでないもの)と、PACKAGES のパッケージだけを許す(e2e のフォルダの直下は、型だけの import で読む)。
 // 戻り値: 違反の行(「<ファイル>:<行>: <URL かリテラルでない引数の字>(<開いてよい URL>)」、読む部品の行、準備情報の欄の抜け)の配列。
-function checkOpenUrls({ stage, cases, files, login, roots = URL_ROOTS }) {
+// screens は、準備情報の 画面.caseScreens から作った { 画面の名前 → URL } の Map(screenUrlMap)。
+// 工程が「総合」で、手順の文が「」で画面の名前を名指しし、その名前が screens にあるときだけ、その手順の注記(// <番号>. )の下で、その URL も開いてよい。
+function checkOpenUrls({ stage, cases, files, login, roots = URL_ROOTS, screens = new Map() }) {
   const urls = startUrls(cases, login.head);
+  // 手順の文を番号で引く配列にし(1 番目が手順 1)、middleUrlsOf が総合の手順ごとの URL を決める
+  const stepList = (text) => { const a = []; for (const m of String(text ?? '').matchAll(/(?:^|\s)(\d+)\. ([\s\S]*?)(?=\s\d+\. |$)/g)) a[Number(m[1]) - 1] = m[2].trim(); return Array.from(a, (x) => x ?? ''); };
+  const middle = new Map(cases.map((c) => [c.id, middleUrlsOf(stage, stepList(c.steps), screens, login.head)]));
   const out = [];
   for (const [k, v] of [['loginUrl', login.login], ['homeUrl', login.home]]) if (v === undefined) out.push(`準備情報.json に、ログイン.urls.${k} の値がない`);
   const loginUrl = login.login ?? null;
@@ -408,7 +394,10 @@ function checkOpenUrls({ stage, cases, files, login, roots = URL_ROOTS }) {
     for (const c of findOpenCalls(f.text)) {
       if (said.has(c.line)) continue;
       const id = own ?? groups.find((g) => g.a <= c.at && c.at < g.b)?.id;
-      const allowed = auth ? [login.login, login.home].filter(Boolean) : id ? urls.get(id) ?? [] : [];
+      // 呼び出しの前の、最後の手順の注記(// <番号>. )の番号を、総合の手順の途中の URL を許す手順にするため
+      const stepNo = id ? Number([...f.text.slice(0, c.at).matchAll(/^[ \t]*\/\/\s*(\d+)\.\s/gm)].pop()?.[1] ?? 0) : 0;
+      const mid = id ? (middle.get(id) ?? []).filter((m) => m.no === stepNo).map((m) => m.url) : [];
+      const allowed = auth ? [login.login, login.home].filter(Boolean) : id ? [...(urls.get(id) ?? []), ...mid] : [];
       // 状態を消してから入り直す行と、2 人目の利用者でログインする行に、ログインの画面を許すため
       const relogin = Boolean(id) && loginUrl !== null && /\b(clearState|credentials\s*\.\s*user)\s*\(/.test(bare.slice(0, c.at));
       if (c.url !== null && (allowed.some((p) => urlMatches(p, c.url)) || (relogin && urlMatches(loginUrl, c.url)))) continue;
@@ -688,6 +677,7 @@ const COMMANDS = {
     const [dash, infoFile] = args;
     if (dash !== '-' || !infoFile) usage('urls - <準備情報.json>');
     const login = loginUrlsFrom(infoOf(infoFile));
+    const screens = screenUrlMap(infoOf(infoFile));
     const files = walk(URL_ROOTS.map((r) => path.join(...r.split('/'))), null)
       .filter((f) => CODE_EXT.test(f))
       .map((f) => ({ path: f.split(path.sep).join('/'), text: read(f) }));
@@ -704,7 +694,7 @@ const COMMANDS = {
       const [ic, pc, sc, rc] = ['ID', '前提条件', '手順', '準備'].map((n) => t.cols.indexOf(n));
       const cases = t.rows.map((r) => ({ id: r[ic], pre: r[pc] ?? '', steps: r[sc] ?? '', prep: r[rc] ?? '' }));
       const theirs = files.filter((f) => f.path.startsWith(`cases/${d}/`) || tryOwner(f)?.stage === d);
-      const got = checkOpenUrls({ stage: d, cases, files: theirs, login });
+      const got = checkOpenUrls({ stage: d, cases, files: theirs, login, screens });
       if (why && got.length > 0) found.add(why);
       got.forEach((m) => found.add(m));
       for (const f of theirs) files.splice(files.indexOf(f), 1);

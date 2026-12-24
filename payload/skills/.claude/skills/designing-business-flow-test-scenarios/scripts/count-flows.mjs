@@ -24,8 +24,8 @@ export function insidePlaces(src, places, work) {
   });
 }
 
-// 流れの表と決めごとから、数えた流れを作る
-export function countFlows(flows, phase, rules) {
+// 流れの表と決めごとから、数えた流れを作る。heldByTable は、条件の表の行を出典に持つ流れを真にする関数で、真の流れは、決めごとにかかわらず数える
+export function countFlows(flows, phase, rules, heldByTable = () => false) {
   const rule = Object.fromEntries(rules.map((r) => [r.決めごと, r.値]));
   const byNumber = new Map(flows.map((f) => [f.番号, f]));
   const conflicts = new Map(flows.map((f) => [f.番号, new Set(f.食い違い?.相手 ?? [])]));
@@ -35,7 +35,8 @@ export function countFlows(flows, phase, rules) {
   const inBusiness = new Set(flows.filter((f) => f.出どころ === '業務の資料').map((f) => f.申請の種類).filter(Boolean));
   const seen = new Set(flows.filter((f) => f.出どころ === '業務の資料').map(signature));
   const not = (name, what) => `決めごと「${name}」が「${rule[name]}」: ${what}`;
-  const reasonOf = (f) => {
+  const reasonOf = (f) => (heldByTable(f) ? '' : reasonOfRules(f));
+  const reasonOfRules = (f) => {
     const want = rule.シナリオの区分;
     if (phase === '結合' && want && want !== '内部結合と外部結合' && !want.startsWith(kubun(f))) return not('シナリオの区分', `${kubun(f)}の流れ`);
     if (rule.資料どうしが食い違う所 === '業務の資料の側だけ' && f.出どころ === '詳細設計' && [...conflicts.get(f.番号)].some((n) => byNumber.get(n)?.出どころ === '業務の資料' && reasons.get(n) === '')) return not('資料どうしが食い違う所', '詳細設計の側の流れ');
@@ -132,7 +133,9 @@ function main(args) {
     for (const row of unheldRows(rows, flows.flatMap((f) => f.出典), work)) errors.push(`${row.at}: 条件の表の行(条件「${row.name}」の値「${row.value}」)を出典に持つ流れが無い(その 1 行だけを指す行の範囲を、流れの出典に入れる)`);
   }
   if (errors.length) die(1, `流れの表に外れが ${errors.length} 件ある\n${errors.join('\n')}`, '外れの行を直してから、もう一度実行する');
-  const counted = countFlows(flows, places.工程, places.テストの決めごと);
+  const tableRows = places.工程 === '総合' ? conditionRows(places, work, () => {}) : [];
+  const heldByTable = (f) => tableRows.some((row) => !unheldRows(tableRows, f.出典, work).includes(row));
+  const counted = countFlows(flows, places.工程, places.テストの決めごと, heldByTable);
   if (!counted.some((c) => c.数える)) die(1, '数える流れが 0 件である', '流れの表とテストの決めごとを確かめてから、もう一度実行する');
   fs.writeFileSync(path.join(tmp, '数えた流れ.json'), JSON.stringify({ 確かめる範囲: table.確かめる範囲, 数えた流れ: counted, 指摘: conflictFindings(flows) }, null, 2) + '\n');
   process.stdout.write(JSON.stringify({ 流れ: counted.length, 数える: counted.filter((c) => c.数える).map((c) => ({ 番号: c.番号, 流れ: c.流れ, 区分: c.区分, 種類: c.種類 })), 数えない: counted.filter((c) => !c.数える).map((c) => ({ 番号: c.番号, 流れ: c.流れ, 理由: c.理由 })) }, null, 2) + '\n');

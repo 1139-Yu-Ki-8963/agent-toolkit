@@ -37,7 +37,7 @@ import path from 'node:path';
 import { parseEnv } from 'node:util';
 import { maskText } from './read-masked.mjs';
 import { e2ePath, withPublicPrefix, tryFileOwner, TRY_UNKNOWN } from './e2e-layout.mjs';
-import { caseJsonPath, loadCaseFile, caseTable, startOf as startOfRow, placeFile } from './test-cases.mjs';
+import { caseJsonPath, loadCaseFile, caseTable, startOf as startOfRow, placeFile, rowsOf, screenUrlMap, middleUrlsOf, rolesForName, loadRoleMap } from './test-cases.mjs';
 
 const [stage] = process.argv.slice(2);
 const errors = [];
@@ -402,8 +402,10 @@ function startUrls(cases, head = 'なし') {
 // lib/auth.setup.e2e.ts は、準備情報のログインの画面と、ログインのあとの最初の画面だけを開いてよい。ほかの呼び出しは、すべて違反。違反は、ファイルの 1 行に 1 つだけ出す。
 // 読む部品のパスは、相対のパス(roots の中のファイルで、テストのファイルでないもの)と、PACKAGES のパッケージだけを許す(e2e のフォルダの直下は、型だけの import で読む)。
 // 戻り値: 違反の行(「<ファイル>:<行>: <URL かリテラルでない引数の字>(<開いてよい URL>)」、読む部品の行、準備情報の欄の抜け)の配列。
-function checkOpenUrls({ stage, cases, files, login, roots = URL_ROOTS }) {
+function checkOpenUrls({ stage, cases, files, login, roots = URL_ROOTS, screens = new Map() }) {
   const urls = startUrls(cases, login.head);
+  // 総合の手順の途中で開いてよい URL。ID ごとに、手順の番号つきの URL の配列(middleUrlsOf が、工程と、手順の「」の画面の名前と、準備情報の画面ごとの URL の 3 つがそろうときだけ返す)
+  const middle = new Map(cases.map((c) => [c.id, middleUrlsOf(stage, c.stepList ?? [], screens, login.head)]));
   const out = [];
   for (const [k, v] of [['loginUrl', login.login], ['homeUrl', login.home]]) if (v === undefined) out.push(`準備情報.json に、ログイン.urls.${k} の値がない`);
   const loginUrl = login.login ?? null;
@@ -438,7 +440,10 @@ function checkOpenUrls({ stage, cases, files, login, roots = URL_ROOTS }) {
     for (const c of findOpenCalls(f.text)) {
       if (said.has(c.line)) continue;
       const id = own ?? groups.find((g) => g.a <= c.at && c.at < g.b)?.id;
-      const allowed = auth ? [login.login, login.home].filter(Boolean) : id ? urls.get(id) ?? [] : [];
+      // 手順の注記(// <番号>. )のうち、呼び出しの行より上で一番近い注記の番号。その手順の中でだけ、途中の画面の URL を許す。
+      const stepNo = (() => { const ls = f.text.split('\n'); for (let k = c.line - 1; k >= 0; k--) { const m = ls[k].match(/^\s*\/\/\s*(\d+)\.\s/); if (m) return Number(m[1]); } return null; })();
+      const mid = id && stepNo !== null ? (middle.get(id) ?? []).filter((m) => m.no === stepNo).map((m) => m.url) : [];
+      const allowed = auth ? [login.login, login.home].filter(Boolean) : id ? [...(urls.get(id) ?? []), ...mid] : [];
       // 状態を消してから入り直す行と、2 人目の利用者でログインする行に、ログインの画面を許すため
       const relogin = Boolean(id) && loginUrl !== null && /\b(clearState|credentials\s*\.\s*user)\s*\(/.test(bare.slice(0, c.at));
       if (c.url !== null && (allowed.some((p) => urlMatches(p, c.url)) || (relogin && urlMatches(loginUrl, c.url)))) continue;
@@ -816,7 +821,7 @@ const mdT = caseTable(loadedCases.obj);
 let info;
 try { info = JSON.parse(read(INFO)); } catch { usage(`${INFO} が JSON でない`); }
 
-// ── secrets の利用者の読み取り。check-preparation-gates.mjs、check-test-files.mjs、check-end-conditions.mjs に、ここから rolesOf までを同じ形で写す。──
+// ── secrets の利用者の読み取り。check-preparation-gates.mjs、check-test-files.mjs、check-end-conditions.mjs に、ここから readSecrets までを同じ形で写す。──
 // 秘密は secrets/ の 2 つのファイル(users.env は使う人が置く既にある利用者、generated.env はスクリプトが書く追加した利用者)だけに置き、スクリプトだけが読む。
 // どちらも、利用者ごとに E2E_USER_<名前>_ID、_ROLE、_PASSWORD の 3 行を持つ。<名前> は英大文字と数字と _、_ROLE はテストケースの「だれ:」の呼び名。
 const SECRET_FILES = [e2ePath('.', 'secrets/users.env'), e2ePath('.', 'secrets/generated.env')];
@@ -865,23 +870,11 @@ function secretProblems(s) {
   }
   return out;
 }
-// 呼び名ごとに、当たる利用者を引く役割の一覧を返す。_ROLE が呼び名と同じ利用者がいれば、呼び名だけ。いなくて、括弧(半角と全角)と鉤括弧の外の「か」で
-// 2 つ以上に分かれ、分けた役割のどれかに _ROLE が同じ利用者がいる呼び名(「A か B」)は、分けた役割ごと。ほかは、呼び名だけ。
+// 呼び名ごとに、当たる利用者を引く役割の一覧を、test-cases.mjs の rolesForName で返す。引く順は、(1) 役割の名前が呼び名と一字も違わない利用者、
+// (2) 利用者の呼び名.json(info/)の対応で引いた役割の利用者、(3)「A か B」の呼び名を分けた役割(分けた役割も (1)(2) の順)。
 // 戻り値: [{ role, users }] の配列(users は _ROLE が role と同じ利用者。いないときは空)。
-function rolesOf(name, users) {
-  const has = (r) => users.filter((u) => u.role === r);
-  if (has(name).length > 0) return [{ role: name, users: has(name) }];
-  const parts = [''];
-  let depth = 0;
-  for (const c of name) {
-    if ('(（「'.includes(c)) depth++;
-    else if (')）」'.includes(c) && depth > 0) depth--;
-    if (c === 'か' && depth === 0) parts.push(''); else parts[parts.length - 1] += c;
-  }
-  const roles = parts.map((x) => x.trim()).filter(Boolean);
-  if (roles.length >= 2 && roles.some((r) => has(r).length > 0)) return roles.map((r) => ({ role: r, users: has(r) }));
-  return [{ role: name, users: [] }];
-}
+const ROLE_MAP = loadRoleMap('.');
+function rolesOf(name, users) { return rolesForName(name, users, ROLE_MAP.map).roles; }
 // ── secrets の利用者の読み取り、ここまで ──
 
 // secrets/ の 2 つのファイルを読む。読めないとき(EPERM ほか)は、理由を出して 2 で終える。値は出さない。
@@ -896,6 +889,8 @@ const fileMask = (m) => hidden.reduce((x, v) => x.split(v).join('<パスワー�
 mask = (m) => maskText(fileMask(m));
 // テストのファイルと部品(注記を含む)が、利用者のパスワードの値を字のまま持てば違反にする。元のテストケースの JSON が字のまま書いたパスワードを、手順の注記や fill( に写した形を見つけるため。
 // 6 文字以上の値は、どこにあっても違反にし、6 文字より短い値は、元のテストケースの JSON にあり、引用符か鉤括弧で囲んだ字(fill('<値>') や注記の「<値>」)のときだけ違反にする。
+// 利用者の呼び名.json の形の外れは、違反にする。
+for (const m of ROLE_MAP.errors) fail(m);
 const mdText = read(MD);
 for (const f of code) {
   const lines = read(f).split('\n');
@@ -912,7 +907,8 @@ for (const f of code) {
 }
 const listOf = (cat, key) => { const v = info?.categories?.[cat]?.[key]; return Array.isArray(v) ? v : []; };
 const rows = objs(mdT);
-const cases = rows.map((r) => ({ id: r.ID, pre: r['前提条件'], steps: r['手順'] ?? '', prep: r['準備'] ?? '' }));
+const stepLists = new Map(rowsOf(loadedCases.obj).map((r) => [r.id, r.手順]));
+const cases = rows.map((r) => ({ id: r.ID, pre: r['前提条件'], steps: r['手順'] ?? '', prep: r['準備'] ?? '', stepList: stepLists.get(r.ID) ?? [] }));
 
 // cases/<工程>/ と lib/ の中の、コードの拡張子のすべてのファイル(lib/auth.setup.e2e.ts を含む。node_modules と sessions も読む)を、
 // 準備情報の ログイン.urls の 2 つの URL とともに、checkOpenUrls で確かめる。work/.e2e/try-files/ は読まず、読む部品の先が cases/<工程>/ と lib/ の外なら違反にする。
@@ -920,7 +916,7 @@ const ROOTS = [CASES, 'lib'];
 const opens = walk(ROOTS, null)
   .filter((f) => CODE_EXT.test(f))
   .map((f) => ({ path: f.split(path.sep).join('/'), text: read(f) }));
-checkOpenUrls({ stage, cases, files: opens, login: loginUrlsFrom(info), roots: ROOTS }).forEach(fail);
+checkOpenUrls({ stage, cases, files: opens, login: loginUrlsFrom(info), roots: ROOTS, screens: screenUrlMap(info) }).forEach(fail);
 // 画面の受け手を、呼び出しの引数、オブジェクトや配列の要素、代入の右辺に置く形を違反にする。渡した先で、始まりの画面のほかの URL を開く形を、名前で追えないため。
 for (const f of opens) for (const x of receiverValues(f.text)) fail(`${f.path}:${x.line}: 画面の受け手 ${x.name} を${x.kind}に置いている(画面の受け手は、fixture の名前のまま、その受け手の呼び出しと expect( の引数だけに使う)`);
 // 確かめはテストのファイルの中に書く。テストのファイル(名前が .e2e.* のファイル)でない部品が expect を持てば違反にする。
@@ -1063,7 +1059,7 @@ function splitOr(name) {
   }
   return out.map((x) => x.trim()).filter(Boolean);
 }
-// テストの session は userFor('<呼び名>') とし、呼び名は、その行の前提条件の「だれ:」の呼び名か、それを「か」で分けた役割とする(lib/users.mjs が secrets/ から利用者を引く)。
+// テストの session は userFor('<呼び名>') とし、呼び名は、その行の前提条件の「だれ:」の呼び名か、それを「か」で分けた役割か、利用者の呼び名.json で引いた役割とする(lib/users.mjs が secrets/ から利用者を引く)。
 // credentials.user( の引数は userFor('<呼び名>') とする。
 // 「A か B」の呼び名の行(rolesOf が、secrets/ の利用者から役割を 2 つ以上返す行)は、役割ごとに、題名の末尾が「(<役割>)」で、session が userFor('<役割>') のテストを持つ。
 for (const f of files) {
@@ -1075,7 +1071,7 @@ for (const f of files) {
   const lineOf = (i) => text.slice(0, i).split('\n').length;
   const names = whoNames(row['前提条件'] ?? '');
   // 前提条件の呼び名と、それを「か」で分けた役割を許すのは、userFor に渡す呼び名を、その行の前提条件に限るため。
-  const allowedNames = new Set(names.flatMap((n) => [n, ...splitOr(n)]));
+  const allowedNames = new Set(names.flatMap((n) => [n, ...splitOr(n), ...rolesOf(n, secrets.users).map((x) => x.role)]));
   // userFor('<呼び名>') の形を決めるのは、session と credentials.user の引数の形を確かめるため。
   const USER_FOR = /^userFor\s*\(\s*(['"`])([^'"`]+)\1\s*\)$/;
   // test( の題名と、オプションの { } の中を取り出すのは、テストごとの session を見るため。
@@ -1097,6 +1093,8 @@ for (const f of files) {
   }
   for (const name of names) {
     const roles = rolesOf(name, secrets.users);
+    // 役割が 1 つで、呼び名と違う役割(利用者の呼び名.json の対応で引いた役割)のときは、session を呼び名のままにした形を違反にする(呼び名で利用者を引けないため)。
+    if (roles.length === 1 && roles[0].role !== name && tests.some((t) => t.session === name)) fail(`${CASES}/${f}: 呼び名「${name}」は、利用者の呼び名.json で役割「${roles[0].role}」に引くので、session を userFor('${roles[0].role}') にする`);
     // 役割が 2 つより少ない呼び名を飛ばすのは、「A か B」の呼び名だけを確かめるため。
     if (roles.length < 2) continue;
     for (const r of roles) if (!tests.some((t) => t.session === r.role && t.title.endsWith(`(${r.role})`))) fail(`${CASES}/${f}: 呼び名「${name}」の役割「${r.role}」のテストがない(「A か B」の行は、役割を 1 つに選ばず、役割ごとに、題名の末尾が「(<役割>)」で session が userFor('${r.role}') のテストを書く)`);

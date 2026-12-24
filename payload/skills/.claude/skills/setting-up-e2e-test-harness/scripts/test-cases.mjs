@@ -282,3 +282,117 @@ export function heldRows(t, p, sortName, matchName) {
   }
   return out;
 }
+
+// ── 総合の手順の途中で開いてよい URL。check-test-files.mjs、check-preparation-gates.mjs(実行のスキル)と、準備の検査(テストデータの計画のスキル)が使う。──
+// 次の 3 つがそろう手順だけ、その手順の注記(// <番号>. )の下で、その URL を開いてよい。
+//   - 工程が「総合」である。
+//   - 手順の文が、「」で画面の名前を名指ししている。
+//   - その画面の URL が、準備情報の 画面.caseScreens(画面ごとの URL の一覧)にある。
+// 1 つでも欠けるときは空の配列を返し、始まりの画面の URL だけを許す(startOf の urls)。
+export const MIDDLE_URL_STAGE = '総合';
+// 準備情報.json を読んだ値から、{ 画面の名前 → URL } の Map を返す。URL が「なし」か、/ か origin 付きの URL でない行は入れない。
+export function screenUrlMap(info) {
+  const out = new Map();
+  const rows = info?.categories?.画面?.caseScreens;
+  for (const r of Array.isArray(rows) ? rows : []) {
+    const name = typeof r?.name === 'string' ? r.name.trim() : '';
+    const url = typeof r?.url === 'string' ? r.url.trim() : '';
+    if (name !== '' && /^(https?:\/\/|\/)/.test(url) && !out.has(name)) out.set(name, url);
+  }
+  return out;
+}
+// 手順の文の配列(1 番目が手順 1)から、[{ no, url, name }] を返す。url には公開パスの頭(head)を付ける。
+export function middleUrlsOf(stage, steps, screens, head = '') {
+  if (stage !== MIDDLE_URL_STAGE || !(screens instanceof Map)) return [];
+  const out = [];
+  (steps ?? []).forEach((text, i) => {
+    const names = [...new Set([...String(text ?? '').matchAll(/「([^」]*)」/g)].map((m) => m[1].trim()))];
+    for (const name of names) if (screens.has(name)) out.push({ no: i + 1, url: withPublicPrefix(screens.get(name), head), name });
+  });
+  return out;
+}
+// 行の出力: 「<ID> の手順 <番号> の中で開いてよい URL: <URL>(「<画面の名前>」)」
+export const middleUrlLine = (id, m) => `${id} の手順 ${m.no} の中で開いてよい URL: ${m.url}(「${m.name}」)`;
+
+// ── 保留にした行(実行しない行)。テストデータの計画.json の欄「保留にした行」は、ID と理由の組の配列で、あってもなくてもよい。──
+export const HELD_KEY = '保留にした行';
+// 欄「保留にした行」を { ID → 理由 } の Map にする。欄がないときと配列でないときは空。ID か理由が空の文字列の組は入れない。
+export function heldMap(plan) {
+  const out = new Map();
+  const list = plan?.[HELD_KEY];
+  for (const r of Array.isArray(list) ? list : []) {
+    const id = typeof r?.ID === 'string' ? r.ID.trim() : '';
+    const why = typeof r?.理由 === 'string' ? r.理由.trim() : '';
+    if (id !== '' && why !== '' && !out.has(id)) out.set(id, why);
+  }
+  return out;
+}
+// 保留にした行を、欄「保留にした行」に足した新しい計画を返す(同じ ID があれば理由を置き換える)。元の plan は変えない。
+export function withHeldRow(plan, id, reason) {
+  const rest = (Array.isArray(plan?.[HELD_KEY]) ? plan[HELD_KEY] : []).filter((r) => r?.ID !== id);
+  return { ...plan, [HELD_KEY]: [...rest, { ID: id, 理由: reason }] };
+}
+// 実行しない行かどうかを決める、ただ 1 つの関数。引数 existing は、提案の根拠などから前の step が決めた実行しない行の { ID → 理由 }(Map かオブジェクト。なければ空)。
+// 欄「保留にした行」にある行は、提案の根拠によらず実行しない行にする(理由は欄の字)。戻り値: { 実行しない: boolean, 理由: string }
+export function notRunRow(id, plan, existing) {
+  const held = heldMap(plan);
+  if (held.has(id)) return { 実行しない: true, 理由: held.get(id) };
+  const why = existing instanceof Map ? existing.get(id) : existing?.[id];
+  return why === undefined ? { 実行しない: false, 理由: '' } : { 実行しない: true, 理由: String(why) };
+}
+
+// ── テストケースの呼び名を利用者の役割に引く。利用者の呼び名.json は、アプリのリポジトリの e2e/info/ にあり、プロジェクトが持つ(スキルは書かず、上書きしない)。──
+// 形: { "持ち主": "...", "対応": [{ "呼び名": "<テストケースの呼び名>", "役割": "<役割の名前>か[<役割の名前>, …]" }] }。ファイルは無くてもよい。
+export const ROLE_MAP_FILE = 'info/利用者の呼び名.json';
+export const roleMapFile = (e2e) => e2ePath(e2e, ROLE_MAP_FILE);
+// 対応のファイルを読んで { map: Map(呼び名 → 役割の配列), errors } を返す。ファイルがないときは空の map と空の errors。形の外れは errors に入れ、その行は map に入れない。
+export function loadRoleMap(e2e) {
+  const file = roleMapFile(e2e);
+  const map = new Map();
+  if (!fs.existsSync(file)) return { map, errors: [] };
+  let j;
+  try { j = readJson(file); } catch (e) { return { map, errors: [`${file} を JSON として読めない(${e.code ?? e.message})`] }; }
+  const errors = [];
+  if (!Array.isArray(j?.対応)) return { map, errors: [`${file} に、欄「対応」の配列がない`] };
+  j.対応.forEach((r, i) => {
+    const name = typeof r?.呼び名 === 'string' ? r.呼び名.trim() : '';
+    const roles = (Array.isArray(r?.役割) ? r.役割 : [r?.役割]).map((x) => (typeof x === 'string' ? x.trim() : ''));
+    if (name === '' || roles.length === 0 || roles.some((x) => x === '')) errors.push(`${file}: 対応[${i}] の欄「呼び名」か欄「役割」が空か文字列でない`);
+    else if (!map.has(name)) map.set(name, roles);
+  });
+  return { map, errors };
+}
+// 括弧(半角と全角)と鉤括弧の外の「か」で呼び名を分ける。
+export function splitNameByKa(name) {
+  const parts = [''];
+  let depth = 0;
+  for (const c of name) {
+    if ('(（「'.includes(c)) depth++;
+    else if (')）」'.includes(c) && depth > 0) depth--;
+    if (c === 'か' && depth === 0) parts.push(''); else parts[parts.length - 1] += c;
+  }
+  return parts.map((x) => x.trim()).filter(Boolean);
+}
+// 呼び名から、当たる利用者を引く役割の一覧を返す。引く順: (1) 役割の名前が呼び名と一字も違わない利用者、(2) 対応のファイルで引いた役割の利用者、
+// (3)「A か B」の呼び名を分けた役割(分けた役割も (1)(2) の順で引く)。users は { role } を持つ利用者の配列、roleMap は loadRoleMap の map。
+// 戻り値: { roles: [{ role, users }], mapped: boolean }。mapped が false のとき、どの順でも当たる利用者がなく(roles は呼び名 1 つで users が空)、保留の理由は「呼び名の対応が無い」。
+export function rolesForName(name, users, roleMap = new Map()) {
+  const has = (r) => users.filter((u) => u.role === r);
+  const byName = (n) => {
+    if (has(n).length > 0) return [{ role: n, users: has(n) }];
+    const via = roleMap.get(n);
+    if (via && via.some((r) => has(r).length > 0)) return via.map((r) => ({ role: r, users: has(r) }));
+    return null;
+  };
+  const direct = byName(name);
+  if (direct) return { roles: direct, mapped: true };
+  const parts = splitNameByKa(name);
+  if (parts.length >= 2) {
+    const got = parts.map((p) => byName(p));
+    if (got.some((g) => g !== null)) return { roles: got.flatMap((g, i) => g ?? [{ role: parts[i], users: [] }]), mapped: true };
+  }
+  return { roles: [{ role: name, users: [] }], mapped: false };
+}
+export const NO_ROLE_MAP_REASON = '呼び名の対応が無い';
+// 対応のファイルに足す行の形(JSON の 1 行)。
+export const roleMapLine = (name) => `{ "呼び名": ${JSON.stringify(name)}, "役割": "<利用者のファイルの役割の名前>" }`;

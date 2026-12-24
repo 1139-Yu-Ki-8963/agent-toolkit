@@ -54,7 +54,6 @@ function conditionRows(obj, root, err) {
   return [...out.values()];
 }
 
-// 条件の表の行を出典に持つシナリオがあるかを確かめる。同じ条件の 2 行以上にまたがる出典は、どの値を確かめるかが決まらないので数えない
 // 出典の並びのどれにも持たれていない条件の表の行を返す。同じ条件の 2 行以上にまたがる出典は、どの値を確かめるかが決まらないので数えない
 function unheldRows(rows, sources, root) {
   const list = sources.map((s) => ({ file: path.resolve(root, s['ファイル']), range: boundsOf(s['行の範囲']) }));
@@ -62,12 +61,11 @@ function unheldRows(rows, sources, root) {
     && rows.filter((x) => x.file === row.file && x.name === row.name && s.range[0] <= x.line && x.line <= s.range[1]).length === 1));
 }
 
-// 条件の表の行を出典に持つシナリオがあるかを確かめる。テストの決めごとで数えなかった流れの出典にある行は、照らさない(理由は HTML に出る)
+// 条件の表のすべての行が、どれかのシナリオの出典にあるかを確かめる。数えなかった流れの出典にあるだけの行は、シナリオの出典にある行に入れない
 function checkConditionTable(obj, root, err) {
   if (obj['工程'] !== '総合') return;
   const rows = conditionRows(obj, root, err);
-  const sources = (obj['シナリオ'] || []).flatMap((s) => s['出典'] || [])
-    .concat((obj['数えた流れ'] || []).filter((f) => !f['数える']).flatMap((f) => f['出典'] || []));
+  const sources = (obj['シナリオ'] || []).flatMap((s) => s['出典'] || []);
   for (const row of unheldRows(rows, sources, root)) err(row.at, `条件の表の行(条件「${row.name}」の値「${row.value}」)を出典に持つシナリオが無い`);
 }
 

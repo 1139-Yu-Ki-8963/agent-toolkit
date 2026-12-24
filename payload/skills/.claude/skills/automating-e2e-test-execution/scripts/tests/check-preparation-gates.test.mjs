@@ -491,7 +491,7 @@ try {
   check('ファイルの DB の表の一覧と同じ tables の counts.json は、計画と prep が 0', code(r21.stdout, '計画と prep') === '0', r21.stdout.trim());
   // 正常(図書の貸し出しと返却。ファイルの DB): dbFile があるファイルを指し、当たる利用者のいない呼び名の行がないときは、終了コード 0 で、標準エラーに何も出さない。
   check('すべて合格で、dbFile があるファイルを指し、当たる利用者のいない呼び名の行がないときは 0', r21.status === 0 && r21.stderr === '' && !r21.stdout.includes('当たる利用者のいない呼び名の行'), `終了コード ${r21.status}、${r21.stdout.trim()}${r21.stderr}`);
-  // 正常(ファイルの DB の続き): 同じ準備で、TC-001 の呼び名「管理者」に当たる利用者がいないときは、終了コード 4 で、標準エラーに何も出さず、その行を出す。
+  // 正常(ファイルの DB の続き): 同じ準備で、TC-001 の呼び名「管理者」に当たる利用者がいないときは、終了コード 0 のまま、標準エラーに何も出さず、その行と、保留にする理由の行(対応のファイルに足す行の形つき)を出す。
   const fileDb = path.join(tmp, 'file-db');
   // 元の md は e2e のフォルダの外(<e2e のフォルダ>-docs/)にあるので、それも写す。replace が場所のファイルを写した先の md に書き直す。
   fs.cpSync(one, fileDb, { recursive: true });
@@ -502,7 +502,11 @@ try {
   replace(fileDb, '元/テストケース-結合.md', 'だれ: 店員か店長。画面: 注文の一覧', 'だれ: 管理者。画面: 注文の一覧');
   info(fileDb, (c) => { c.データ.requiredData[0].status = 'まだ'; });
   const r21b = run(fileDb, { FAKE_PREP_IDS: 'TC-002' }, '結合');
-  check('すべて合格で、dbFile があるファイルを指し、当たる利用者のいない呼び名の行があるときは 4', r21b.status === 4 && r21b.stderr === '' && r21b.stdout.includes('当たる利用者のいない呼び名の行: TC-001: 管理者') && names.every((n) => code(r21b.stdout, n) === '0'), `終了コード ${r21b.status}、${r21b.stdout.trim()}${r21b.stderr}`);
+  check('すべて合格で、dbFile があるファイルを指し、当たる利用者のいない呼び名の行があるときも 0 で、行と、保留にする理由の行を出す', r21b.status === 0 && r21b.stderr === '' && r21b.stdout.includes('当たる利用者のいない呼び名の行: TC-001: 管理者') && r21b.stdout.includes('保留にする理由: TC-001: 呼び名の対応が無い。') && r21b.stdout.includes('{ "呼び名": "管理者", "役割": "<利用者のファイルの役割の名前>" }') && names.every((n) => code(r21b.stdout, n) === '0'), `終了コード ${r21b.status}、${r21b.stdout.trim()}${r21b.stderr}`);
+  // 利用者の呼び名.json の対応で「管理者」を役割「店員」に引くと、当たる利用者のいない呼び名の行は出ず、呼び名の役割の行に引いた役割を出す。
+  w(fileDb, 'info/利用者の呼び名.json', JSON.stringify({ 持ち主: 'プロジェクトが持つ。スキルは上書きしない', 対応: [{ 呼び名: '管理者', 役割: '店員' }] }));
+  const r21c = run(fileDb, { FAKE_PREP_IDS: 'TC-002' }, '結合');
+  check('対応のファイルで引いた役割に利用者がいるときは、当たる利用者のいない呼び名の行を出さず、呼び名の役割の行を出す', !r21c.stdout.includes('当たる利用者のいない呼び名の行') && !r21c.stdout.includes('保留にする理由') && r21c.stdout.includes('呼び名の役割: 管理者: 店員'), r21c.stdout.trim());
   w(one, 'work/results/try/counts.json', JSON.stringify({ ...C2, tables: ['books'], before: { books: 2 }, after: { books: 2 } }));
   const r22 = run(one, {}, '結合');
   check('表 1 つだけを手で書いた counts.json(ファイルの DB)は、計画と prep が 1 で、DB のファイルにある表の抜けを出す', code(r22.stdout, '計画と prep') === '1' && /loans: DB のファイルにあり、/.test(r22.stdout) && /tokens: DB のファイルにあり、/.test(r22.stdout), r22.stdout.trim());

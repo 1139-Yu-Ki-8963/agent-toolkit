@@ -23,7 +23,7 @@ test('書いたファイルの有無で終了コードが決まる', () => {
     assert.equal(run('直す', def), 1);
     fs.writeFileSync(def, '{}');
     assert.equal(run('直す', def), 1);
-    fs.writeFileSync(path.join(tmp, '入力の定義の確認.html'), '<p></p>');
+    fs.writeFileSync(path.join(tmp, '入力の定義を確かめる.html'), '<p></p>');
     assert.equal(run('直す', def), 0);
     assert.equal(run(), 2);
   } finally {

@@ -215,7 +215,7 @@ try {
   w(who, 'cases/結合/突き合わせ.md', `# 結合の突き合わせ\n\n| ID | 種類 |\n|---|---|\n| TC-001 | 一致 |\n\n${PROPOSAL}| TC-002 | だれ: 仮-1 の店員。 | だれ: <決める値: 店員の所属>の店員。 | テストケースが値を決めていない(仮-1) | |\n`);
   writeResults(who);
   const rwh1 = run(who, '結合');
-  check('「だれ:」の呼び名が仮-番号の行のテストのファイルが残っていれば、rows は 1 で出す', code(rwh1.stdout, 'all-1 の rows') === '1' && /TC-002: 実行しない行\([^\n]*「だれ:」の呼び名か「データ:」が仮-番号を持つ行\)なのに、cases\/結合\/結合-TC-002\.e2e\.ts がある/.test(rwh1.stdout), rwh1.stdout.trim());
+  check('「だれ:」の呼び名が仮-番号の行のテストのファイルが残っていれば、rows は 1 で出す', code(rwh1.stdout, 'all-1 の rows') === '1' && /TC-002: 実行しない行\([^\n]*「だれ:」の呼び名か「データ:」が仮-番号を持つ行か、[^\n]*\)なのに、cases\/結合\/結合-TC-002\.e2e\.ts がある/.test(rwh1.stdout), rwh1.stdout.trim());
   fs.rmSync(path.join(who, 'cases/結合/結合-TC-002.e2e.ts'));
   fs.rmSync(path.join(who, 'work/results/single/結合-TC-002'), { recursive: true });
   for (const out of ['work/results/all-1', 'work/results/all-2']) report(who, out, ['TC-001']);

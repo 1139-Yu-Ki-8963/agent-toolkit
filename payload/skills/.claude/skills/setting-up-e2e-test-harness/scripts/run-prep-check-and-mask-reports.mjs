@@ -53,4 +53,5 @@ if (m.status !== 0) abort(`ログインの setup と準備の確かめの結果�
 console.log(JSON.stringify({ 'prep:check の終了コード': r.status ?? 1 }));
 console.log('伏せて読んだ setup と prep:check の報告:');
 process.stdout.write(m.stdout);
-process.exit(0);
+// 大きい出力を書いた直後に process.exit で終わらせると、パイプの出力が途中で切れるので、終了コードだけを決めて、残りの出力を書き終えてから終わる
+process.exitCode = 0;

@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-// 目的: 成果物の表示を作って標準出力に出す。incomplete は step 2-16 の未完了の表示を、end は step 7-5 の終わりの条件の結果を出す。表示の行の決まりは assets/手順の進め方/結果の表示.md
-// 引数: incomplete "<ID>: <呼び名>"...(step 2-8 の check-preparation-gates.mjs の出力の行「当たる利用者のいない呼び名の行: <ID>: <呼び名>」の「当たる利用者のいない呼び名の行: 」のあとの字)か、end "<一時フォルダのパス>" [--set <値の名前>=<値>]...(--set は、手順の進め方の値に追加する値。値が [ か { で始まるときは JSON として読む。値のファイルは書き換えない)
-// 読むもの: end のときは、<一時フォルダのパス>/手順の進め方の値.json(e2e のフォルダ、工程、準備の検査の結果、終わりの条件のコマンドの結果、結果入りのテストケースの JSON のパス、結果入りのテスト仕様書のパス、書いたファイルとフォルダ)、<e2e のフォルダ>/cases/<工程>/突き合わせ.json の欄「テストケースの修正の提案」の欄「根拠」と「承認」と「ID」、count-result-values.mjs の出力(子のプロセスで実行する)
+// 目的: 成果物の表示を作って標準出力に出す。end は step 7-5 の終わりの条件の結果を出す。表示の行の決まりは assets/手順の進め方/結果の表示.md
+// 引数: end "<一時フォルダのパス>" [--set <値の名前>=<値>]...(--set は、手順の進め方の値に追加する値。値が [ か { で始まるときは JSON として読む。値のファイルは書き換えない)
+// 読むもの: end のときは、<一時フォルダのパス>/手順の進め方の値.json(e2e のフォルダ、工程、準備の検査の結果、終わりの条件のコマンドの結果、結果入りのテストケースの JSON のパス、結果入りのテスト仕様書のパス、書いたファイルとフォルダ)、<e2e のフォルダ>/cases/<工程>/突き合わせ.json の欄「テストケースの修正の提案」の欄「根拠」と「承認」と「ID」、<e2e のフォルダ>/cases/<工程>/テストデータの計画.json の欄「保留にした行」(あるときだけ)、count-result-values.mjs の出力(子のプロセスで実行する)
 // 書くもの: なし(標準出力に表示の行。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
 // 終了コード: 0 は表示を出した。1 は結果のファイルの値を数えられないか、突き合わせを読めない。2 は呼び出しの誤りか、値のファイルを読めないか、要る値がない
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { heldMap } from './test-cases.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SKILL = 'automating-e2e-test-execution';
@@ -15,21 +16,7 @@ const stop = (code, reason, next) => { console.error(`理由: ${reason}`); conso
 const list = (x) => (Array.isArray(x) ? x : x === undefined || x === null || x === '' ? [] : [x]);
 const [mode, ...rest] = process.argv.slice(2);
 
-if (mode === 'incomplete') {
-  if (rest.length === 0) stop(2, '未完了の表示のスクリプトに、当たる利用者のいない呼び名の行が渡されていない。', 'node "<SKILL.md があるフォルダ>/scripts/show-result.mjs" incomplete "<ID>: <呼び名>"... の形で、もう一度実行する。');
-  const out = [`未完了: ${SKILL}`];
-  for (const row of rest) {
-    // 行は「<ID>: <呼び名>」の形。呼び名がコロンを持つときのため、最初のコロンで分ける。
-    const m = String(row).match(/^([^:]+):\s*(.+)$/);
-    if (!m) stop(2, `行 ${row} が「<ID>: <呼び名>」の形でない。`, 'step 2-8 の出力の行「当たる利用者のいない呼び名の行: <ID>: <呼び名>」の、頭の語のあとの字を渡す。');
-    out.push(`- ${m[1].trim()}: テストを書かず、実行していない(呼び名「${m[2].trim()}」に当たる利用者が secrets/users.env にも secrets/generated.env にもない)`);
-  }
-  out.push('- ユーザーが次にすること: secrets/users.env に、_ROLE がその呼び名の利用者の 3 行(E2E_USER_<名前>_ID、_ROLE、_PASSWORD)を置くか、setting-up-e2e-test-data でテスト専用の利用者を追加して、setting-up-e2e-test-data から実行し直してから、もう一度依頼する');
-  console.log(out.join('\n'));
-  process.exit(0);
-}
-
-if (mode !== 'end' || !rest[0]) stop(2, '表示のスクリプトの呼び出しが誤っている(1 つ目の引数が incomplete か end でないか、end の一時フォルダのパスがない)。', 'node "<SKILL.md があるフォルダ>/scripts/show-result.mjs" end "<一時フォルダのパス>" の形で、もう一度実行する。');
+if (mode !== 'end' || !rest[0]) stop(2, '表示のスクリプトの呼び出しが誤っている(1 つ目の引数が end でないか、end の一時フォルダのパスがない)。', 'node "<SKILL.md があるフォルダ>/scripts/show-result.mjs" end "<一時フォルダのパス>" の形で、もう一度実行する。');
 const [tmp, ...sets] = rest;
 let v;
 try { v = JSON.parse(fs.readFileSync(path.join(tmp, '手順の進め方の値.json'), 'utf8')); } catch { stop(2, `${tmp}/手順の進め方の値.json を読めない。`, '手順の進め方の next.mjs を step 6-2 まで実行してから、もう一度実行する。'); }
@@ -78,5 +65,10 @@ for (const r of rows.filter((x) => String(x.根拠 ?? '').startsWith('判定が�
   const m = String(r.根拠).match(/^判定が割れたまま[((]([^))]*)[))]/);
   out.push(`- 判定が割れたまま: ${r.ID}(${m ? m[1] : 'なし'})。判定者を追加しても多数が決まらないので、保留(テストケースの修正の提案がある)にした`);
 }
+// 保留にした行(テストデータの計画.json の欄「保留にした行」)は、ID と理由を出す。欄がないか、ファイルを読めないときは、出さない。
+try {
+  const plan = JSON.parse(fs.readFileSync(path.join(e2e, 'cases', stage, 'テストデータの計画.json'), 'utf8'));
+  for (const [id, why] of heldMap(plan)) out.push(`- 保留にした行: ${id}(理由: ${why})。実行せず、結果を保留にした`);
+} catch { /* 計画がないときは、保留にした行を出さない */ }
 console.log(out.join('\n'));
 process.exit(0);

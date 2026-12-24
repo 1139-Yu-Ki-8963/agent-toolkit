@@ -125,13 +125,13 @@ export function renderScreen(def, voc, fileName) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>入力の定義の確認 ${esc(fileName)}</title>
+<title>入力の定義を確かめる ${esc(fileName)}</title>
 <style>${asset('skill-output.css')}${CSS}</style>
 <script>
 ${asset('skill-output-theme.js')}</script>
 </head>
 <body>
-<h1>入力の定義の確認: ${esc(fileName)}</h1>
+<h1>入力の定義を確かめる: ${esc(fileName)}</h1>
 <p>この画面は、定義を書き換えません。直しを選んで、できた文をコピーし、チャットに貼ってください。</p>
 ${phases}
 <h2>チャットで渡す情報</h2>

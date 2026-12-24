@@ -365,7 +365,7 @@ test('指摘.json に書いた食い違いは、流れの表の欄で指すと�
   assert.equal(read(path.join(dir, '数えた流れ.json'))['指摘'].length, 1);
 });
 
-test('総合の条件の表は、数値の桁区切りと日付を 1 つの値とし、数えなかった流れの行を照らさず、列名の誤りを外れにする', () => {
+test('総合の条件の表は、数値の桁区切りと日付を 1 つの値とし、数えなかった流れの出典にあるだけの行を外れにし、列名の誤りを外れにする', () => {
   const root = workFolder('条件の値');
   const file = '資料/業務/受注の条件.md';
   const head = '| 条件 | 取る値 | その値で変わる業務の結果 | 根拠 |\n|---|---|---|---|\n';
@@ -374,7 +374,8 @@ test('総合の条件の表は、数値の桁区切りと日付を 1 つの値�
   const table = (o) => validateScenarios(o, root).filter((m) => !/\.業務|\.ドメイン/.test(m));
   put(root, file, `# 受注の条件\n\n${head}| 金額 | 10,000円未満 | 課長が承認する | 決まり |\n| 金額 | 2026/12/31まで | 部長が承認する | 決まり |\n`);
   assert.deepEqual(table(obj(['5', '6'])), []);
-  assert.deepEqual(table(obj(['5'], ['6'])), [], '数えなかった流れの出典の行は照らさない');
+  const dropped = table(obj(['5'], ['6'])).join('\n');
+  assert.ok(dropped.includes('2026/12/31まで') && dropped.includes('の 6 行'), `数えなかった流れの出典にあるだけの行を、行を示して外れにする: ${dropped}`);
   put(root, file, `# 受注の条件\n\n| 場合 | 取る値 | その値で変わる業務の結果 | 根拠 |\n|---|---|---|---|\n| 支払 | 前払い | a | b |\n`);
   assert.match(table(obj(['5'])).join('\n'), /4 つでない/);
   put(root, '資料/業務/返品.json', {});
@@ -443,9 +444,18 @@ function writeOverall(root) {
   return run(root, 'write-scenarios-json.js', path.join('出力', '受注', 'シナリオ-総合.json'), '総合', '--parts-dir', dir, '--root', root);
 }
 
-test('総合の step 5-1 は、数えなかった流れだけが持つ条件の表の行があっても書ける', { skip: AJV_SKIP }, () => {
+test('総合の step 5-1 は、決めごとで数えない見込みの流れが条件の表の行を持っても、その流れを数えて書ける', { skip: AJV_SKIP }, () => {
   const r = writeOverall(workFolder('総合の書き込み'));
   assert.equal(r.status, 0, r.stderr + r.stdout);
+});
+
+test('条件の表の行を出典に持つ流れは、1 つの画面の中だけで終わる操作でも、数える流れになる', () => {
+  const screenOnly = { 経路の種類: '画面遷移', 段: [{ 名前: '一覧の画面', 種類: '画面' }], 渡すもの: [] };
+  const flows = [flow(1, {}), flow(2, screenOnly)];
+  const decided = rules['総合'].map((x) => ({ 決めごと: x['決めごと'], 値: x['既定'] }));
+  const counted = (held) => countFlows(flows, '総合', decided, held).filter((c) => c['数える']).map((c) => c['番号']);
+  assert.deepEqual(counted(), [1], '条件の表の行を持たない流れは、決めごとで数えない');
+  assert.deepEqual(counted((f) => f['番号'] === 2), [1, 2]);
 });
 
 test('総合の step 5-1 は、条件の表の形の外れで、直す資料を指す', { skip: AJV_SKIP }, () => {

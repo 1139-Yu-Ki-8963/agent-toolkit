@@ -6,7 +6,7 @@
 // 終了コード: 0 は書けて確かめに合う、1 は確かめに合わない(4 点が外れた保留の行か、提案の行がない保留の行か、承認が「する」の提案があるときは、結果の JSON を書かない)、2 は呼び出しの誤りか読むファイルがない。0 でないときは中止する
 // ── 確かめる中身 ──
 // 結果の値は、行ごとに、次の順で決める(値は 合格、不合格、保留 の 3 つ。流していない行は作らないので、実行前は残らない)。
-// - 実行しない行(突き合わせ.json の提案の根拠が NOT_RUN のどれかで始まる行と、欄「実施する利用者」か「事前のデータ」が仮の番号を持つ行)は、実行した結果を読まずに保留にする。
+// - 実行しない行(notRunRow が決める。テストデータの計画.json の欄「保留にした行」にある行と、突き合わせ.json の提案の根拠が NOT_RUN のどれかで始まる行と、欄「実施する利用者」か「事前のデータ」が仮の番号を持つ行)は、実行した結果を読まずに保留にする。欄「保留にした行」の行は、欄の理由の字を、実際の結果と保留の理由に出す。
 // - 仕分けの同じ回の行に、分類が保留(テストケースの修正の提案)の行か保留(設計書への質問)の行を持つ行と、突き合わせ.json に提案を持つ行と、期待結果に「外した項目: …」の文を持つ行は、保留にし、保留の理由に、その理由を書く。
 // - ほかの行で、all-1、all-2、single のどれかで落ち、仕分けの同じ回の行の分類がすべてアプリの不具合の行は、不合格にする。
 // - ほかの行は、3 つの実行のすべてで合格したら合格にし、落ちたのに仕分けで分かれていない行は、違反として出す。
@@ -15,7 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { e2ePath } from './e2e-layout.mjs';
-import { caseJsonPath, loadCaseFile, rowsOf, sortTable, matchTables, proposalsOf, heldRows, validate, casesDir } from './test-cases.mjs';
+import { caseJsonPath, loadCaseFile, rowsOf, sortTable, matchTables, proposalsOf, heldRows, validate, casesDir, planFile, readJson as readJsonFile, notRunRow, heldMap } from './test-cases.mjs';
 
 const OMITTED = /外した項目: [^(]+\(設計書の矛盾。指摘-\d+\)/;
 const [stage, ...extra] = process.argv.slice(2);
@@ -38,6 +38,7 @@ const ALL1 = path.join(RESULTS, 'all-1', 'report.json');
 const ALL2 = path.join(RESULTS, 'all-2', 'report.json');
 const matchPath = `${CASES}/突き合わせ.json`;
 const sortPath = `${CASES}/仕分け.json`;
+const planPath = `${CASES}/テストデータの計画.json`;
 
 let mdPath;
 try { mdPath = caseJsonPath('.', stage); } catch (e) { stop(e.message); }
@@ -82,7 +83,13 @@ const NO_PERSON = 'テストケースが利用者かデータを決めていな�
 const rows = rowsOf(loaded.obj);
 const rowOf = (id) => rows.find((r) => r.id === id);
 const undecidedPerson = (r) => r !== undefined && (r.役割の仮.length > 0 || r.データの仮.length > 0);
-const notRunOf = (id) => NOT_RUN.find((w) => proposals.some((x) => x.id === id && x.why.startsWith(w))) ?? (undecidedPerson(rowOf(id)) ? NO_PERSON : undefined);
+// テストデータの計画.json の欄「保留にした行」(ID と理由の組)。ないときは空。
+let plan = {};
+try { plan = readJsonFile(planFile('.', stage)); } catch { plan = {}; }
+const held = heldMap(plan);
+// 提案の根拠と、利用者かデータが仮の番号の行から決めた実行しない行の { ID → 理由 }。実行しない行かどうかは、notRunRow の 1 つの関数で決める。
+const fromProposals = new Map(rows.map((r) => r.id).map((id) => [id, NOT_RUN.find((w) => proposals.some((x) => x.id === id && x.why.startsWith(w))) ?? (undecidedPerson(rowOf(id)) ? NO_PERSON : undefined)]).filter(([, w]) => w !== undefined));
+const notRunOf = (id) => { const v = notRunRow(id, plan, fromProposals); return v.実行しない ? v.理由 : undefined; };
 const SPLIT = '判定が割れたまま';
 const voteCol = s.cols.indexOf('判定(はいの数/人数)');
 
@@ -126,6 +133,8 @@ function fill(id, expectedList) {
   const skipBy = notRunOf(id);
   const holdReason = (extra = []) => [ask && `テストケースの修正の提案がある(${mine.length} 件。${matchPath} の欄「テストケースの修正の提案」)`, ...extra, doubt && `設計書への質問がある(${[...expectedList.join(' ').matchAll(/指摘-\d+/g)].map((m) => m[0]).join('、') || sortPath})`].filter(Boolean);
   if (skipBy) {
+    // 欄「保留にした行」にある行は、欄の理由の字を、実際の結果と保留の理由に出す。
+    if (held.has(id)) return { result: '保留', actual: [`実行していない(${skipBy})`], judge: '保留にした行なので、実行した結果を読まずに保留にした', proofs: [['保留にした行(テストデータの計画)', planPath]], hold: [skipBy, ...holdReason()].join('。'), props };
     return { result: '保留', actual: [`実行していない(${skipBy})`], judge: '実行しない行なので、実行した結果を読まずに保留にした', proofs: [['テストケースの修正の提案', matchPath]], hold: holdReason().join('。') || `実行していない(${skipBy})`, props };
   }
   const before = errors.length;

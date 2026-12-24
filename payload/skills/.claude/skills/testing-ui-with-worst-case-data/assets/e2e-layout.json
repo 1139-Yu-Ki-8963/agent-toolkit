@@ -1,5 +1,5 @@
 {
-  "version": "3.1.0",
+  "version": "3.2.0",
   "skills": {
     "setting-up-e2e-test-harness": "実行の仕組みのスキル",
     "setting-up-e2e-test-data": "テストデータの計画のスキル",
@@ -40,6 +40,7 @@
     { "path": "e2e.config.ts", "what": "e2e の設定(e2e が直下を探す)", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-test-harness"], "read": ["setting-up-e2e-test-data", "testing-ui-with-worst-case-data", "automating-e2e-test-execution", "checking-ui-accessibility-with-axe-core", "checking-ui-against-design-md", "fixing-ui-against-design-md", "reporting-measured-screen-appearance", "reconciling-ui-screenshots"], "rewrite": [], "delete": [] },
     { "path": "info/", "what": "準備の情報のフォルダ", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-test-harness"], "read": ["setting-up-e2e-test-data", "testing-ui-with-worst-case-data", "automating-e2e-test-execution", "checking-ui-accessibility-with-axe-core", "checking-ui-against-design-md", "fixing-ui-against-design-md", "reporting-measured-screen-appearance", "reconciling-ui-screenshots"], "rewrite": [], "delete": [] },
     { "path": "info/準備情報.json", "what": "準備情報(AI とスクリプトが読む元のデータ。プロジェクトが持つ部品の一覧を含む)", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-test-harness"], "read": ["setting-up-e2e-test-data", "testing-ui-with-worst-case-data", "automating-e2e-test-execution", "checking-ui-accessibility-with-axe-core", "checking-ui-against-design-md", "fixing-ui-against-design-md", "reporting-measured-screen-appearance", "reconciling-ui-screenshots"], "rewrite": ["setting-up-e2e-test-harness", "setting-up-e2e-test-data", "testing-ui-with-worst-case-data", "automating-e2e-test-execution"], "delete": [] },
+    { "path": "info/利用者の呼び名.json", "what": "テストケースの呼び名を、利用者のファイルの役割に引く対応(無くてもよい)", "owner": "プロジェクト", "create": [], "read": ["setting-up-e2e-test-data", "automating-e2e-test-execution"], "rewrite": [], "delete": [] },
     { "path": "info/記録.json", "what": "E2E テストを実行する仕組みの記録", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-test-harness"], "read": ["reporting-measured-screen-appearance"], "rewrite": [], "delete": [] },
     { "path": "lib/", "what": "アプリ共通の部品のフォルダ", "owner": "プロジェクト", "create": ["setting-up-e2e-test-harness"], "read": ["setting-up-e2e-test-data", "testing-ui-with-worst-case-data", "automating-e2e-test-execution", "checking-ui-accessibility-with-axe-core", "checking-ui-against-design-md", "fixing-ui-against-design-md", "reporting-measured-screen-appearance", "reconciling-ui-screenshots"], "rewrite": [], "delete": [] },
     { "path": "lib/run-e2e.mjs", "what": "e2e を呼ぶスクリプト", "owner": "スキルが作り直してよい", "create": ["setting-up-e2e-test-harness"], "read": ["setting-up-e2e-test-data", "testing-ui-with-worst-case-data", "automating-e2e-test-execution", "checking-ui-accessibility-with-axe-core", "checking-ui-against-design-md", "fixing-ui-against-design-md", "reporting-measured-screen-appearance", "reconciling-ui-screenshots"], "rewrite": [], "delete": [] },

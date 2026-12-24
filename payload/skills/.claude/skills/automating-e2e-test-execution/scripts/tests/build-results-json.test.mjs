@@ -172,3 +172,19 @@ test('report.json か仕分けがないときと、引数の誤りは 2 で、�
   assert.equal(run(s.d).status, 2);
   assert.equal(run(s.d, '../結合').status, 2);
 });
+
+test('テストデータの計画の欄「保留にした行」の行は、実行した結果によらず保留にし、実際の結果と保留の理由に、欄の理由の字を出し、残りの行は今までどおり決める', () => {
+  const { d } = setup();
+  fs.writeFileSync(path.join(d, 'cases/結合/テストデータの計画.json'), JSON.stringify({ 工程: '結合', 行: [], 保留にした行: [{ ID: 'TC-006', 理由: '呼び名の対応が無い' }, { ID: 'TC-001', 理由: '事前のデータを追加できない' }] }));
+  const r = run(d, '結合');
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const got = read(d, 'cases/結合/テストケース-結果-1.json');
+  assert.deepEqual(validate(got), []);
+  const res = byId(got);
+  assert.deepEqual(IDS.map((id) => res[id].結果), ['保留', '不合格', '保留', '保留', '保留', '保留']);
+  assert.deepEqual(res['TC-006'].実際の結果, ['実行していない(呼び名の対応が無い)']);
+  assert.ok(res['TC-006'].保留の理由.includes('呼び名の対応が無い'));
+  assert.ok(res['TC-001'].実際の結果[0].includes('事前のデータを追加できない'));
+  assert.ok(res['TC-001'].保留の理由.includes('事前のデータを追加できない'));
+  assert.equal(res['TC-002'].結果, '不合格');
+});

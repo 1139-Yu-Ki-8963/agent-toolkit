@@ -54,4 +54,5 @@ if (fs.existsSync(reportPath)) {
 }
 console.log(JSON.stringify({ '実行の方法の確認の結果': result }));
 if (masked) process.stdout.write(masked);
-process.exit(0);
+// 大きい出力を書いた直後に process.exit で終わらせると、パイプの出力が途中で切れるので、終了コードだけを決めて、残りの出力を書き終えてから終わる
+process.exitCode = 0;

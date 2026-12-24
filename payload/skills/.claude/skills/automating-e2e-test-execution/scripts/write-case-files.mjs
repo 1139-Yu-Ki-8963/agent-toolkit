@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { e2ePath } from './e2e-layout.mjs';
 import { writable, TRIAGE_COLS } from './check-triage-results.mjs';
 import { maskLines, valuesOf } from './read-masked.mjs';
-import { MATCH_KEYS, SORT_KEYS, emptySort } from './test-cases.mjs';
+import { MATCH_KEYS, SORT_KEYS, emptySort, HELD_KEY, heldMap, withHeldRow, NO_ROLE_MAP_REASON } from './test-cases.mjs';
 
 const PROPOSAL = 'テストケースの修正の提案';
 const USAGE = 'node "<SKILL.md があるフォルダ>/scripts/write-case-files.mjs" <compare か proposals か write> <工程> "<案の JSON のパス>" を、<e2e のフォルダ> をカレントのフォルダにして、もう一度実行する。';
@@ -76,6 +76,22 @@ function matchWithProposals(file, proposals, known) {
   return added === 0 ? null : dump(obj);
 }
 
+// テストデータの計画.json の欄「保留にした行」に、案の欄「保留にした行」(ID と理由の組)の行を足した全文を返す。変わらないときは null。
+// 計画の今の欄にある ID は、理由を置き換えない(準備のスキルが書いた行を残す)。今の欄の、理由が「${NO_ROLE_MAP_REASON}」で始まる行(前の実行が書いた行)のうち、案にない ID は、
+// 利用者の呼び名.json か secrets/ を直して当たる利用者ができた行なので、欄から外す。
+function planWithHeld(file, held) {
+  const raw = readNow(file);
+  if (raw === null) return null;
+  let obj = parseNow(file, raw);
+  const now = heldMap(obj);
+  const want = new Map(held.map((h) => [String(h.ID).trim(), String(h.理由).trim()]));
+  const dropped = [...now].filter(([id, why]) => why.startsWith(NO_ROLE_MAP_REASON) && !want.has(id)).map(([id]) => id);
+  if (dropped.length > 0) obj = { ...obj, [HELD_KEY]: (obj[HELD_KEY] ?? []).filter((r) => !dropped.includes(String(r?.ID).trim())) };
+  let added = 0;
+  for (const [id, why] of want) if (!now.has(id)) { obj = withHeldRow(obj, id, why); added++; }
+  return added === 0 && dropped.length === 0 ? null : dump(obj);
+}
+
 // 仕分けの雛形の 0 行の JSON(欄「工程」と、行の空の配列)。
 const emptyTriage = (stage) => dump(emptySort(stage));
 
@@ -109,6 +125,9 @@ export function main(argv) {
   const files = isPlan ? [...list('テストのファイル'), ...list('部品')] : list('直すファイル');
   const proposals = isPlan ? list('実行しない行の提案') : list('追加する提案');
   const rows = isFix ? list('仕分けの行') : [];
+  // 案の欄「保留にした行」(あってもなくてもよい)。ID と理由の空でない文字列の組。
+  const held = isPlan && Object.hasOwn(plan, HELD_KEY) ? list(HELD_KEY) : [];
+  for (const h of held) if (!text(h?.ID) || !text(h?.理由)) stop(2, `${json} の欄「${HELD_KEY}」に、欄「ID」か欄「理由」が空の行がある。`, '案の JSON を書く step で、保留にした行の ID と理由を書き直してから、もう一度実行する。');
   const partCount = isPlan ? list('部品').length : list('改造した部品').length;
   const MATCH = e2ePath('.', 'cases/<工程>/突き合わせ.json', { 工程: stage });
   const TRIAGE = e2ePath('.', 'cases/<工程>/仕分け.json', { 工程: stage });
@@ -124,6 +143,11 @@ export function main(argv) {
   if (proposals.length > 0 && (mode !== 'write' || isFix)) {
     const body = matchWithProposals(MATCH, proposals, known);
     if (body !== null) cands.push({ path: MATCH, body });
+  }
+  // 保留にした行は、突き合わせと同じ step(proposals)で、テストデータの計画.json に書く。write は書き直さない。
+  if (isPlan && mode !== 'write' && plan.戻ったとき === false) {
+    const body = planWithHeld(DATA_PLAN, held);
+    if (body !== null) cands.push({ path: DATA_PLAN, body });
   }
   if (mode === 'write' && isPlan && plan.戻ったとき === false) cands.push({ path: TRIAGE, body: emptyTriage(stage) });
   if (mode === 'write' && isFix) cands.push({ path: TRIAGE, body: triageWithRows(TRIAGE, stage, rows) });

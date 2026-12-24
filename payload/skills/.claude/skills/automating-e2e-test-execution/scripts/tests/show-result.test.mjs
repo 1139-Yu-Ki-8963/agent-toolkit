@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: show-result.mjs が、incomplete で未完了の表示を、end で手順の進め方の値と結果入りのテストケースの JSON と突き合わせから終わりの条件の結果の表示を出すことと、要る値がないときと数えられないときに「理由: 」「ユーザーが次にすること: 」の 2 行で中止することを確かめる
+// 目的: show-result.mjs が、end で、手順の進め方の値と結果入りのテストケースの JSON と突き合わせとテストデータの計画から、終わりの条件の結果の表示(保留にした行の ID と理由を含む)を出すことと、要る値がないときと数えられないときに「理由: 」「ユーザーが次にすること: 」の 2 行で中止することを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の show-result.mjs と count-result-values.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -36,25 +36,6 @@ const make = (values, withResult = true) => {
 };
 const ENDS = { 準備の検査の結果: ['違反の行', '準備の検査 pins: 終了コード 0', '準備の検査 URL で開く: 終了コード 0'], 終わりの条件のコマンドの結果: ['終わりの条件 all-1 の report: 終了コード 0', '終わりの条件 試しのファイルの置き場: 終了コード 0'] };
 
-test('incomplete は、行ごとに 1 行と、ユーザーが次にすることの行を出す', () => {
-  const r = run('incomplete', 'BK-11: 館長', 'BK-12: 受付係');
-  assert.equal(r.status, 0, r.stderr);
-  const lines = r.stdout.trim().split('\n');
-  assert.equal(lines[0], '未完了: automating-e2e-test-execution');
-  assert.equal(lines[1], '- BK-11: テストを書かず、実行していない(呼び名「館長」に当たる利用者が secrets/users.env にも secrets/generated.env にもない)');
-  assert.match(lines[2], /^- BK-12: .+「受付係」/);
-  assert.match(lines[3], /^- ユーザーが次にすること: /);
-});
-
-test('incomplete は、行がないときと、形が違う行で 2 と 2 行', () => {
-  let r = run('incomplete');
-  assert.equal(r.status, 2);
-  twoLines(r);
-  r = run('incomplete', 'コロンのない行');
-  assert.equal(r.status, 2);
-  twoLines(r);
-});
-
 test('end は、書いたファイル、準備の検査と終わりの条件の行、結果の件数、提案、判定が割れたままの行を出す', () => {
   const { tmp, e2e } = make(ENDS);
   const r = run('end', tmp, '--set', `書いたファイルとフォルダ=["${e2e}/cases/結合/結合-TC-001.e2e.ts"]`);
@@ -83,4 +64,20 @@ test('end は、要る値がないときと値のファイルがないときに 
   twoLines(r);
   r = run('other');
   assert.equal(r.status, 2);
+  // 使わなくなった引数 incomplete は、呼び出しの誤りとして 2 と 2 行で止める。
+  r = run('incomplete', 'BK-11: 館長');
+  assert.equal(r.status, 2);
+  twoLines(r);
+});
+
+test('end は、テストデータの計画の欄「保留にした行」の ID と理由を、行ごとに出し、欄がないときは出さない', () => {
+  const { tmp, e2e } = make(ENDS);
+  const planFile = path.join(e2e, 'cases', '結合', 'テストデータの計画.json');
+  fs.writeFileSync(planFile, JSON.stringify({ 工程: '結合', 行: [], 保留にした行: [{ ID: 'BK-11', 理由: '呼び名の対応が無い' }, { ID: 'BK-12', 理由: '事前のデータを追加できない' }] }));
+  const lines = run('end', tmp).stdout.trim().split('\n');
+  assert.equal(lines.filter((l) => l.startsWith('- 保留にした行: ')).length, 2);
+  assert.ok(lines.includes('- 保留にした行: BK-11(理由: 呼び名の対応が無い)。実行せず、結果を保留にした'));
+  assert.ok(lines.includes('- 保留にした行: BK-12(理由: 事前のデータを追加できない)。実行せず、結果を保留にした'));
+  fs.writeFileSync(planFile, JSON.stringify({ 工程: '結合', 行: [] }));
+  assert.ok(!run('end', tmp).stdout.includes('保留にした行'));
 });

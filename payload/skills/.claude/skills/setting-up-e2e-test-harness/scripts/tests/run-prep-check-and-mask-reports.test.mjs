@@ -82,3 +82,14 @@ test('prep:check は lib/ と、--stage の工程の置き場だけを実行す�
   assert.equal(args(), 'run prep:check -- lib/ cases/結合/');
   assert.equal(run([e2e, '--stage']).status, 2);
 });
+
+test('大きい報告(3 MB の report.json)も、最後の行まで切れずに出し、終了コードだけを process.exitCode で決める', () => {
+  fresh();
+  const big = `${Array.from({ length: 100000 }, (_, i) => `行 ${i} の内容です`).join('\n')}\n`;
+  fs.writeFileSync(path.join(e2e, 'work', 'results', 'setup', 'report.json'), `${big}最後の行\n`);
+  const r = spawnSync(process.execPath, [script, e2e], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(r.stdout.includes('最後の行') && /伏せた行: .*\n$/.test(r.stdout), '出力が途中で切れている');
+  assert.match(fs.readFileSync(script, 'utf8'), /process\.exitCode = 0/);
+  assert.doesNotMatch(fs.readFileSync(script, 'utf8'), /^process\.exit\(0\)/m);
+});

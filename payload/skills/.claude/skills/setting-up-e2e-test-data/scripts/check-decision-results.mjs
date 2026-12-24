@@ -223,6 +223,18 @@ function checkPlan(r, repo, ids, errors) {
       for (const k of ['作るとき', '消すとき', '消し方', 'fixture']) if (x[k] !== 'なし') ng(errors, where, `作るデータが「なし」なのに、列「${k}」が「なし」でない`, `列「${k}」を「なし」の 2 字だけにするか、作るデータを書く`);
     } else checkEvidence(x.根拠, repo, `${where} の根拠`, errors);
   }
+  // 欄「保留にした行」は、あってもなくてもよい。あるときは、ID と理由の組で、ID は元の JSON の行の ID
+  if (r.保留にした行 !== undefined) {
+    if (!Array.isArray(r.保留にした行)) { ng(errors, '保留にした行', '保留にした行が配列でない', '保留にした行を、ID と理由の組の配列にするか、欄を消す'); return; }
+    const seen = new Set();
+    r.保留にした行.forEach((x, i) => {
+      const where = `保留にした行[${i}]`;
+      if (!ids.includes(x?.ID)) ng(errors, where, `ID「${x?.ID}」が元の JSON の ID にない`, 'ID を、元の JSON の行の ID にする');
+      else if (seen.has(x.ID)) ng(errors, where, `ID ${x.ID} が重複している`, '同じ ID の組を 1 つにする');
+      seen.add(x?.ID);
+      if (!text(x?.理由)) ng(errors, where, '理由が空か「なし」', '理由に、その行を保留にした理由(追加できない利用者かデータ、直しても通らない準備の確かめ、呼び名の対応が無い)を書く');
+    });
+  }
 }
 
 // 準備のファイルは、決めたあとに書くので、決めた中身(欄「中身」)があるファイルはその中身を、ないファイルは e2e/ の今の中身を読む

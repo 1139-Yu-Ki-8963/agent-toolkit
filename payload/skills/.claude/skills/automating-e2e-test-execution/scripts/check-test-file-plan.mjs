@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { layout, e2ePath } from './e2e-layout.mjs';
 import { writable } from './check-triage-results.mjs';
-import { caseIds, undecidedPersonIds, placeFile, matchFile, MATCH_KEYS } from './test-cases.mjs';
+import { caseIds, undecidedPersonIds, placeFile, matchFile, planFile, MATCH_KEYS, HELD_KEY, heldMap, notRunRow, readJson, NO_ROLE_MAP_REASON } from './test-cases.mjs';
 
 // 表「テストケースの修正の提案」に、この根拠で始まる行を持つ ID は、実行しない行に入る。このスキルが追加する提案の根拠も、この 2 つに限る。
 export const SKIP_REASONS = ['テストケースの手順を、この e2e の道具ではそのまま行えない', 'テストケースが画面の URL を決めていない'];
@@ -23,7 +23,7 @@ export const stageOk = (v) => typeof v === 'string' && /^[^/\\.][^/\\]*$/.test(v
 
 // 案の形と中身を確かめ、外れた箇所の行を errors に追加する。ids は元のテストケースの JSON の ID、proposals は突き合わせの提案の行、
 // noPerson は利用者か事前のデータが仮の番号の行の ID(proposals と noPerson は、戻ったときが true のときは使わない)。
-export function checkPlan(r, ids, proposals, noPerson, errors) {
+export function checkPlan(r, ids, proposals, noPerson, errors, planHeld = new Map()) {
   const stage = r.工程;
   const arr = (name) => {
     if (Array.isArray(r[name])) return r[name];
@@ -31,11 +31,19 @@ export function checkPlan(r, ids, proposals, noPerson, errors) {
     return [];
   };
   const files = arr('テストのファイル'), parts = arr('部品'), skips = arr('実行しない行'), props = arr('実行しない行の提案'), unknown = arr('決まらない');
+  // 案の欄「保留にした行」(あってもなくてもよい)。ID と理由の組。
+  const heldList = r[HELD_KEY] === undefined ? [] : arr(HELD_KEY);
   const back = r.戻ったとき;
   if (back !== true && back !== false) ng(errors, '戻ったとき', '欄「戻ったとき」が true か false でない', 'step 3-15 から戻って書くときは true、ほかのときは false にする');
 
   skips.forEach((id, k) => {
     if (!ids.includes(id)) ng(errors, `実行しない行[${k}](${id})`, `ID「${id}」が元のテストケースの JSON の列「ID」にない`, 'ID を、元のテストケースの JSON の列「ID」の値にする');
+  });
+  heldList.forEach((h, k) => {
+    const where = `${HELD_KEY}[${k}](${h?.ID ?? 'ID なし'})`;
+    if (!ids.includes(h?.ID)) ng(errors, where, `ID「${h?.ID}」が元のテストケースの JSON の列「ID」にない`, 'ID を、元のテストケースの JSON の列「ID」の値にする');
+    else if (!skips.includes(h.ID)) ng(errors, where, `ID「${h.ID}」が実行しない行にない`, 'その ID を実行しない行に入れ、テストのファイルを案から外す');
+    if (!text(h?.理由)) ng(errors, where, '理由が空でない文字でない', '理由を書く(当たる利用者のいない呼び名の行は「呼び名の対応が無い」で始める)');
   });
   const seen = new Set();
   files.forEach((f, k) => {
@@ -71,13 +79,16 @@ export function checkPlan(r, ids, proposals, noPerson, errors) {
       else if (n > 1) ng(errors, `元のテストケースの JSON の行(${id})`, 'テストのファイルと実行しない行の両方にある', 'どちらか 1 つにする');
     }
     if (parts.length > 0) ng(errors, '部品', '戻ったときが false なのに、部品が 0 件でない', '部品を [] にする(部品は step 3-15 から戻ったときだけ持つ)');
-    for (const id of noPerson) {
-      if (!skips.includes(id)) ng(errors, `元のテストケースの JSON の行(${id})`, '前提条件の「だれ:」の呼び名か「データ:」が仮の番号を持つのに、実行しない行にない', 'その ID を実行しない行に入れ、テストのファイルを案から外す');
-    }
-    for (const row of proposals) {
-      if (ids.includes(row.ID) && SKIP_REASONS.some((s) => row.根拠.startsWith(s)) && !skips.includes(row.ID)) {
-        ng(errors, `突き合わせの提案(${row.ID})`, `表「テストケースの修正の提案」の根拠が「${SKIP_REASONS.find((s) => row.根拠.startsWith(s))}」で始まる行を持つのに、実行しない行にない`, 'その ID を実行しない行に入れ、テストのファイルを案から外す');
-      }
+    // 実行しない行かどうかは、notRunRow の 1 つの関数で決める。計画の今の欄「保留にした行」と、案の欄「保留にした行」と、提案の根拠と、仮の番号の行の 4 つを材料にする。
+    const planObj = { [HELD_KEY]: [...planHeld].map(([ID, 理由]) => ({ ID, 理由 })).concat(heldList.filter((h) => text(h?.ID) && text(h?.理由)).map((h) => ({ ID: h.ID, 理由: h.理由 }))) };
+    const existing = new Map();
+    for (const id of noPerson) existing.set(id, 'person');
+    for (const row of proposals) if (ids.includes(row.ID) && SKIP_REASONS.some((s) => row.根拠.startsWith(s)) && !existing.has(row.ID)) existing.set(row.ID, row.根拠);
+    for (const id of ids) {
+      if (skips.includes(id) || !notRunRow(id, planObj, existing).実行しない) continue;
+      if (heldMap(planObj).has(id)) ng(errors, `保留にした行(${id})`, '欄「保留にした行」にあるのに、実行しない行にない', 'その ID を実行しない行に入れ、テストのファイルを案から外す');
+      else if (existing.get(id) === 'person') ng(errors, `元のテストケースの JSON の行(${id})`, '前提条件の「だれ:」の呼び名か「データ:」が仮の番号を持つのに、実行しない行にない', 'その ID を実行しない行に入れ、テストのファイルを案から外す');
+      else ng(errors, `突き合わせの提案(${id})`, `表「テストケースの修正の提案」の根拠が「${SKIP_REASONS.find((s) => existing.get(id).startsWith(s))}」で始まる行を持つのに、実行しない行にない`, 'その ID を実行しない行に入れ、テストのファイルを案から外す');
     }
   }
 
@@ -99,15 +110,18 @@ export function main(argv) {
     try { ids = caseIds(dir, r.工程); } catch (e) { stop(2, `${placeFile(dir, r.工程)} か、それが指す元のテストケースの JSON を読めない(${e.message})。`, 'e2e のフォルダと案の JSON の工程を確かめてから、もう一度実行する。'); }
     let proposals = [];
     let noPerson = [];
+    let planHeld = new Map();
     if (r.戻ったとき === false) {
       noPerson = undecidedPersonIds(dir, r.工程);
+      // テストデータの計画.json の今の欄「保留にした行」(ファイルがないか読めないときは空)。理由が「呼び名の対応が無い」で始まる行は、この実行が決め直すので入れない
+      try { planHeld = new Map([...heldMap(readJson(planFile(dir, r.工程)))].filter(([, why]) => !why.startsWith(NO_ROLE_MAP_REASON))); } catch { planHeld = new Map(); }
       const place2 = matchFile(dir, r.工程);
       let j;
       try { j = JSON.parse(fs.readFileSync(place2, 'utf8')); } catch (e) { stop(2, `${place2} を JSON として読めない(${e.code ?? e.message})。`, 'setting-up-e2e-test-data でテスト準備をしてから、もう一度依頼する。'); }
       if (!Array.isArray(j?.[MATCH_KEYS.proposals])) stop(2, `${place2} に、欄「${MATCH_KEYS.proposals}」の配列がない。`, 'setting-up-e2e-test-data でテスト準備をしてから、もう一度依頼する。');
       proposals = j[MATCH_KEYS.proposals].map((p) => ({ ID: String(p?.ID ?? ''), 根拠: String(p?.根拠 ?? '') }));
     }
-    checkPlan(r, ids, proposals, noPerson, errors);
+    checkPlan(r, ids, proposals, noPerson, errors, planHeld);
   }
   for (const e of errors) console.error(e);
   if (errors.length > 0) stop(1, `テストのファイルの案が確かめに合わない(${errors.join('、')})。`, NEXT_NG);

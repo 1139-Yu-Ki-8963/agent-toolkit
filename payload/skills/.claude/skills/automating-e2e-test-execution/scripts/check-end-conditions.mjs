@@ -6,7 +6,7 @@
 // 終了コード: 0 はすべて合格、1 は不合格あり、2 は呼び出しの誤りか、読むファイルがない。0 でないときは中止する
 // ── 確かめる中身(SKILL.md の手順から移した説明) ──
 // report と rows の条件は、仕分けの ID ごとの同じ回の行の分類のすべてがアプリの不具合か保留(…)のテストが落ちていることを、違反にしない。
-// rows の条件は、実行しない行(提案の根拠で決まる行と、前提条件の「だれ:」の呼び名か「データ:」が仮-番号の行)にテストのファイルと実行した結果がないことを違反にせず、実行しない行のテストのファイルがあることを違反にする。
+// rows の条件は、実行しない行(提案の根拠で決まる行と、前提条件の「だれ:」の呼び名か「データ:」が仮-番号の行と、テストデータの計画.json の欄「保留にした行」にある行)にテストのファイルと実行した結果がないことを違反にせず、実行しない行のテストのファイルがあることを違反にする。
 // 秘密の値の条件は、準備の検査 9 と同じ範囲(`info/`、`lib/`、`cases/`、`reports/`、`e2e.config.ts`、`work/.e2e/try-files/`)で、`secrets/users.env` と `secrets/generated.env`(node:util の parseEnv で読む。ないファイルは利用者のいないファイルとし、読めないときは終了コード 2)の利用者の `_ID` と `_PASSWORD` の 6 文字以上の値を、元のテストケースの JSON のほか(実のパスで比べて外す)から探し、2 つのファイルが利用者ごとの 3 行の形に合い、同じ `<名前>` が 2 つのファイルの両方にないことも見る。
 // 元のテストケースの JSON が字のまま書いたパスワードも、テストのファイルや結果のファイルに写っていれば違反にする。
 // 値は出さない。
@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { maskText } from './read-masked.mjs';
 import { e2ePath, tryFileOwner, TRY_UNKNOWN } from './e2e-layout.mjs';
 import { validateSort } from './check-sort-record-json.mjs';
-import { caseJsonPath, loadCaseFile, caseTable, sortTable, matchTables, placeFile, sortFile, matchFile, validate, heldRows } from './test-cases.mjs';
+import { caseJsonPath, loadCaseFile, caseTable, sortTable, matchTables, placeFile, sortFile, matchFile, planFile, readJson as readJsonFile, notRunRow, validate, heldRows } from './test-cases.mjs';
 
 const [stage] = process.argv.slice(2);
 // 中止するときに、理由とユーザーが次にすることの 2 行を標準エラーに出す。
@@ -97,7 +97,7 @@ const values = (t, name) => { const c = col(t, name); return c < 0 ? [] : t.rows
 // 表の行を、列の名前を鍵にした組にする。
 const objs = (t) => t.rows.map((r) => Object.fromEntries(t.cols.map((c, k) => [c, r[k] ?? ''])));
 const results = (files) => files.flatMap((f) => (readJson(f).run?.results ?? []).filter((x) => x.selected));
-// ── secrets の利用者の読み取り。check-preparation-gates.mjs、check-test-files.mjs、check-end-conditions.mjs に、ここから rolesOf までを同じ形で写す。──
+// ── secrets の利用者の読み取り。check-preparation-gates.mjs、check-test-files.mjs、check-end-conditions.mjs に、ここから readSecrets までを同じ形で写す。──
 // 秘密は secrets/ の 2 つのファイル(users.env は使う人が置く既にある利用者、generated.env はスクリプトが書く追加した利用者)だけに置き、スクリプトだけが読む。
 // どちらも、利用者ごとに E2E_USER_<名前>_ID、_ROLE、_PASSWORD の 3 行を持つ。<名前> は英大文字と数字と _、_ROLE はテストケースの「だれ:」の呼び名。
 const SECRET_FILES = [e2ePath('.', 'secrets/users.env'), e2ePath('.', 'secrets/generated.env')];
@@ -150,23 +150,6 @@ function secretProblems(s) {
     if (u.file === SECRET_FILES[1] && (!u.key.startsWith('E2E_') || (u.id && !u.id.startsWith('e2e-')))) out.push(`${u.file}: 追加した利用者 ${u.key} の <名前> が E2E_ で始まらないか、ID が e2e- で始まらない`);
   }
   return out;
-}
-// 呼び名ごとに、当たる利用者を引く役割の一覧を返す。_ROLE が呼び名と同じ利用者がいれば、呼び名だけ。いなくて、括弧(半角と全角)と鉤括弧の外の「か」で
-// 2 つ以上に分かれ、分けた役割のどれかに _ROLE が同じ利用者がいる呼び名(「A か B」)は、分けた役割ごと。ほかは、呼び名だけ。
-// 戻り値: [{ role, users }] の配列(users は _ROLE が role と同じ利用者。いないときは空)。
-function rolesOf(name, users) {
-  const has = (r) => users.filter((u) => u.role === r);
-  if (has(name).length > 0) return [{ role: name, users: has(name) }];
-  const parts = [''];
-  let depth = 0;
-  for (const c of name) {
-    if ('(（「'.includes(c)) depth++;
-    else if (')）」'.includes(c) && depth > 0) depth--;
-    if (c === 'か' && depth === 0) parts.push(''); else parts[parts.length - 1] += c;
-  }
-  const roles = parts.map((x) => x.trim()).filter(Boolean);
-  if (roles.length >= 2 && roles.some((r) => has(r).length > 0)) return roles.map((r) => ({ role: r, users: has(r) }));
-  return [{ role: name, users: [] }];
 }
 // ── secrets の利用者の読み取り、ここまで ──
 // 前提条件の「だれ:」の呼び名か「データ:」が仮-番号を持つか(テストケースが利用者かデータを決めていない行)。check-preparation-gates.mjs の untriedRows と同じ条件。
@@ -243,7 +226,7 @@ function checkRows(reports) {
   const rs = results(reports).filter((x) => x.kind === 'test');
   for (const id of want) {
     const f = `${CASES}/${stage}-${id}.e2e.ts`;
-    if (skip.has(id)) { if (files.includes(path.basename(f))) fail(`${id}: 実行しない行(${MATCH} の表「${PROPOSAL}」に、根拠が「${NOT_RUN.join('」か「')}」で始まる提案を持つ行か、前提条件の「だれ:」の呼び名か「データ:」が仮-番号を持つ行)なのに、${f} がある`); continue; }
+    if (skip.has(id)) { if (files.includes(path.basename(f))) fail(`${id}: 実行しない行(${MATCH} の表「${PROPOSAL}」に、根拠が「${NOT_RUN.join('」か「')}」で始まる提案を持つ行か、前提条件の「だれ:」の呼び名か「データ:」が仮-番号を持つ行か、テストデータの計画.json の欄「保留にした行」にある行)なのに、${f} がある`); continue; }
     if (!files.includes(path.basename(f))) { fail(`${id}: ${f} がない`); continue; }
     const mine = rs.filter((x) => x.file === f);
     const bad = mine.filter((x) => x.status !== 'passed');
@@ -255,19 +238,25 @@ function checkRows(reports) {
   for (const f of files) { const id = f.slice(stage.length + 1, -'.e2e.ts'.length); if (!want.includes(id)) fail(`${CASES}/${f}: テストケースの md にない行のファイル`); }
 }
 // 実行しない行の ID を返す。実行しない行は、表「テストケースの修正の提案」に、根拠が NOT_RUN のどれかで始まる提案の行を持つ行と、
-// 元のテストケースの JSON の前提条件の「だれ:」の呼び名か「データ:」が仮-番号を持つ行(undecidedPerson)とする。
+// 元のテストケースの JSON の前提条件の「だれ:」の呼び名か「データ:」が仮-番号を持つ行(undecidedPerson)と、テストデータの計画.json の欄「保留にした行」にある行とする。
 // このスキルは、提案を元のテストケースの JSON にもほかのファイルにも入れないので、提案の承認の値にかかわらず実行しない。承認が「する」の提案は、step 2-6 で中止するので、ここでは違反として出す。
 // 突き合わせか提案の表がないときは、元のテストケースの JSON から決めた行だけを返す(仕分けの条件が 2 を出す)。
 function notRunIds() {
-  const out = new Set(objs(firstTable(MD)).filter((x) => undecidedPerson(x['前提条件'])).map((x) => x.ID));
+  const ids = objs(firstTable(MD)).map((x) => x.ID);
+  // 提案の根拠と、利用者かデータが仮の番号の行から決めた実行しない行の { ID → 理由 }
+  const existing = new Map(objs(firstTable(MD)).filter((x) => undecidedPerson(x['前提条件'])).map((x) => [x.ID, '利用者かデータが仮の番号']));
+  let plan = {};
+  try { plan = readJsonFile(planFile('.', stage)); } catch { plan = {}; }
+  // 実行しない行かどうかは、notRunRow の 1 つの関数で決める(テストデータの計画.json の欄「保留にした行」を含む)。
+  const done = () => new Set(ids.filter((id) => notRunRow(id, plan, existing).実行しない));
   let p;
-  try { p = proposalTable(); } catch { return out; }
-  if (!p) return out;
+  try { p = proposalTable(); } catch { return done(); }
+  if (!p) return done();
   for (const x of objs(p)) {
     if (x['承認'] === 'する') fail(`${x.ID}: ${MATCH} の表「${PROPOSAL}」に、承認が「する」の提案がある(designing-black-box-test-cases で元のテストケースの JSON を直して承認し、setting-up-e2e-test-data から実行し直す)`);
-    if (NOT_RUN.some((w) => String(x['根拠'] ?? '').startsWith(w))) out.add(x.ID);
+    if (NOT_RUN.some((w) => String(x['根拠'] ?? '').startsWith(w))) existing.set(x.ID, String(x['根拠']));
   }
-  return out;
+  return done();
 }
 // 1 ファイルずつ実行した結果の report.json(work/results/single/<工程>-*/report.json)を集める。
 function singleReports() {

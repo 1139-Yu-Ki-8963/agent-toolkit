@@ -15,7 +15,8 @@ export const KINDS = ['一致', '値を決めていない', 'できない', '不
 export const HANDLING = '期待結果のまま書く';
 export const BUG_CANDIDATES = ['はい', 'いいえ'];
 export const LINKS = ['合う', '合わない', 'なし'];
-export const PLAN_KEYS = ['ID', '作るデータ', '作るとき', '消すとき', '消し方', '読むデータ', 'fixture'];
+export const HELD_KEY = '保留にした行';
+export const PLAN_KEYS =['ID', '作るデータ', '作るとき', '消すとき', '消し方', '読むデータ', 'fixture'];
 export const MATCH_KEYS = ['ID', '種類', '扱い', 'アプリの実際', '不具合の候補', 'つながり', '根拠'];
 export const PROPOSAL_KEYS = ['ID', '元の文', '直す案', '根拠', '承認'];
 
@@ -68,7 +69,14 @@ export function validatePlace(obj) {
 export function validatePlan(obj) {
   const k = kit();
   if (!isObj(obj)) return ['(全体): オブジェクトでない'];
-  k.keys(obj, '(全体)', ['工程', '行', '作らない理由', 'fixtureごとの作るデータ', '決めた経緯', 'アプリが書く表']);
+  // 欄「保留にした行」は、あってもなくてもよい
+  k.keys(obj, '(全体)', ['工程', '行', '作らない理由', 'fixtureごとの作るデータ', '決めた経緯', 'アプリが書く表', ...(HELD_KEY in obj ? [HELD_KEY] : [])]);
+  k.rows(obj, HELD_KEY, '(全体)', ['ID', '理由'], (row, p) => { k.text(row, 'ID', p); k.text(row, '理由', p); });
+  if (Array.isArray(obj[HELD_KEY]) && Array.isArray(obj.行)) {
+    const ids = obj.行.filter(isObj).map((r) => r.ID);
+    obj[HELD_KEY].filter(isObj).forEach((r, i) => { if (!ids.includes(r.ID)) k.err(`(全体).${HELD_KEY}[${i}].ID`, `行にない ID: ${r.ID}`); });
+    k.unique(obj[HELD_KEY].filter(isObj).map((r) => r.ID), `(全体).${HELD_KEY}`, 'ID');
+  }
   k.pick(obj, '工程', '(全体)', STAGES);
   k.rows(obj, '行', '(全体)', PLAN_KEYS, (row, p) => PLAN_KEYS.forEach((n) => k.text(row, n, p)));
   if (Array.isArray(obj.行)) k.unique(obj.行.filter(isObj).map((r) => r.ID), '(全体).行', 'ID');

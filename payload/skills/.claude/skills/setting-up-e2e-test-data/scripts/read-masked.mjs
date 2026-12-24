@@ -778,8 +778,8 @@ function main(args) {
     console.error('理由: 読むファイルを、パスワードの字を伏せて読めない(上の「読めない:」の行)。');
     console.error('ユーザーが次にすること: 上の行が指すファイルのパスと読み取りの権限を確かめてから、もう一度実行する。');
   }
-  if (run && runStatus !== 0) process.exit(3);
-  process.exit(unreadable ? 1 : 0);
+  if (run && runStatus !== 0) process.exitCode = 3;
+  else process.exitCode = unreadable ? 1 : 0;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) main(process.argv.slice(2));

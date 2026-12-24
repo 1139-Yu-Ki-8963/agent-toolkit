@@ -18,5 +18,5 @@ const voc = JSON.parse(read(path.join(SKILL, 'assets', '言葉の一覧.json')))
 
 test('新しい定義の欄は、5 つの欄の名前と同じ', () => {
   assert.deepEqual(Object.keys(createDefinition(voc)).sort(), Object.values(F).sort());
-  assert.equal(SCREEN_NAME, '入力の定義の確認.html');
+  assert.equal(SCREEN_NAME, '入力の定義を確かめる.html');
 });

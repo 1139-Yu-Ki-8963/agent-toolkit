@@ -347,7 +347,32 @@ try {
     for (const p of ['cases/単体', 'cases/結合', 'cases/総合']) fs.rmSync(path.join(tmp, p), { recursive: true, force: true });
     fs.rmSync(path.join(tmp, 'work/.e2e/try-files'), { recursive: true, force: true });
   }
-  check('urls は 1 つ目の引数が - でないと 2', run('urls', 'x.md', 'info/準備情報-URL.json').status === 2);
+  // 総合の手順の途中の画面: 工程が「総合」で、手順の文が「」で画面を名指しし、その URL が準備情報の 画面.caseScreens にある 3 つがそろう手順だけ、その手順の注記の下で URL を開いてよい。
+  {
+    const put = (p, s) => { fs.mkdirSync(path.dirname(path.join(tmp, p)), { recursive: true }); fs.writeFileSync(path.join(tmp, p), s); };
+    const stepsOf = ['「注文の一覧」を開く。', '確定ボタンを押す。', '「返品の受付」を開く。', '「発送の履歴」を開く。'];
+    for (const stage of ['総合', '結合']) {
+      put(`元/中途-${stage}.json`, JSON.stringify({ 工程: stage, テストケース: [{ ID: 'TC-001', 前提条件: { 実施する利用者: { 役割: '店員' }, 開始する画面: { 名前: '入口', URL: '/entry' }, 事前のデータ: { 内容: 'なし' } }, 手順: stepsOf.map((t) => ({ 手順: t, 期待結果: '' })) }] }));
+      put(`cases/${stage}/テストケースの場所.json`, JSON.stringify({ 'テストケースの JSON': path.join(tmp, `元/中途-${stage}.json`) }));
+    }
+    const SCR = (d) => { d.categories.画面.caseScreens = [{ name: '注文の一覧', url: '/orders-all' }, { name: '返品の受付', url: '/returns' }, { name: '外部の案内', url: 'なし' }]; };
+    const file = (stage, body) => ({ [`cases/${stage}/${stage}-TC-001.e2e.ts`]: body });
+    const okBody = "// 1. 注文の一覧を開く\nawait app.open('/orders-all');\n// 2. 確定する\n// 3. 返品の受付を開く\nawait app.open('/returns');\n";
+    const good = urls(SCR, file('総合', `await app.open('/entry');\n${okBody}`));
+    check('urls は総合で、3 つがそろう手順の注記の下の URL と始まりの画面を許す', good.status === 0, good.stdout);
+    const wrongStep = urls(SCR, file('総合', "// 2. 確定する\nawait app.open('/returns');\n"));
+    check('urls は総合で、その URL を持つ手順と別の番号の注記の下の呼び出しを違反にする', wrongStep.status === 1 && wrongStep.stdout.includes('cases/総合/総合-TC-001.e2e.ts:2: /returns(TC-001 が開いてよい URL: /entry)'), wrongStep.stdout);
+    const noScreen = urls(SCR, file('総合', "// 4. 発送の履歴を開く\nawait app.open('/shipments');\n"));
+    check('urls は総合で、画面の URL が準備情報の一覧にない手順の呼び出しを違反にする', noScreen.status === 1 && noScreen.stdout.includes('cases/総合/総合-TC-001.e2e.ts:2: /shipments(TC-001 が開いてよい URL: /entry)'), noScreen.stdout);
+    const noInfo = urls(null, file('総合', okBody));
+    check('urls は総合で、画面の一覧に画面がないとき、手順の途中の URL を違反にする', noInfo.status === 1 && noInfo.stdout.includes('総合-TC-001.e2e.ts:2: /orders-all(') && noInfo.stdout.includes('総合-TC-001.e2e.ts:5: /returns('), noInfo.stdout);
+    const noNote = urls(SCR, file('総合', "await app.open('/returns');\n"));
+    check('urls は総合で、手順の注記がない呼び出しを違反にする', noNote.status === 1, noNote.stdout);
+    const joint = urls(SCR, file('結合', okBody));
+    check('urls は結合で、3 つがそろっていても手順の途中の URL を違反にする', joint.status === 1 && joint.stdout.includes('結合-TC-001.e2e.ts:2: /orders-all(') && joint.stdout.includes('結合-TC-001.e2e.ts:5: /returns('), joint.stdout);
+    for (const p of ['cases/結合', 'cases/総合']) fs.rmSync(path.join(tmp, p), { recursive: true, force: true });
+  }
+  check('urls は 1 つ目の引数が - でないと 2',run('urls', 'x.md', 'info/準備情報-URL.json').status === 2);
   // auth.setup のほかのファイルは、どの URL も開かない(lib/ の共有の部品、cases/、試しのファイル)。
   const u = urls(null, {
     'cases/結合/a.e2e.ts': "// app.open('/orders/9') はコメントなので拾わない\nawait app.open('/login');\n",

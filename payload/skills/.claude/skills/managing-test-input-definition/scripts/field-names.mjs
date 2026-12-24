@@ -12,4 +12,4 @@ export const F = {
   rules: 'テストの決めごと',
 };
 export const HOW = ['チャットで渡す', '業務の流れのページから', 'フォルダにあるものを全部'];
-export const SCREEN_NAME = '入力の定義の確認.html';
+export const SCREEN_NAME = '入力の定義を確かめる.html';

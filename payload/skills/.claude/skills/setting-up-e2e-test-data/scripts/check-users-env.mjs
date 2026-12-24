@@ -15,6 +15,7 @@ import path from 'node:path';
 import { parseEnv } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { readJsonFile, casesTable } from './test-cases-json.mjs';
+import { loadRoleMap, rolesForName, splitNameByKa, NO_ROLE_MAP_REASON, roleMapLine } from './test-cases.mjs';
 
 // users.env を先に読む順を 1 か所で決め、check-e2e-setup.mjs も同じ名前を使うため
 export const SECRET_FILES = ['users.env', 'generated.env'];
@@ -117,27 +118,34 @@ export function inspectSecrets(e2eDir, casesPath) {
   const missingByName = {};
   const missingRoles = [];
   const undecidedRoles = [];
-  const keysFor = (role) => users.filter((u) => u.role === role).map((u) => u.key);
+  const unmappedNames = [];
+  // プロジェクトが持つ利用者の呼び名の対応(e2e/info/利用者の呼び名.json。無くてもよい)。形の外れは problems に出す。
+  const { map: roleMap, errors: roleMapErrors } = loadRoleMap(e2eDir);
+  problems.push(...roleMapErrors);
   // 括弧の全角と半角だけが違う _ROLE の利用者がいる役割は、利用者を追加せずに知らせるため、missingRoles と分ける
   const half = (s) => s.replaceAll('（', '(').replaceAll('）', ')');
   const widthByRole = {};
   for (const name of namesInCases(casesPath)) {
     // 仮-<番号> を持つ、決めていない呼び名に利用者を追加しないため
     if (/仮-\d+/.test(name)) { undecidedRoles.push(name); continue; }
-    // 呼び名のままの _ROLE の利用者がいないときは、「A か B」の呼び名を、括弧の外の「か」で分けた役割ごとに見る。
-    // 呼び名の全体が括弧の幅だけ違うときは、分けない。分けると、同じ利用者がいるのに役割ごとに追加してしまう。
-    const whole = keysFor(name).length > 0 || users.some((u) => u.role && half(u.role) === half(name));
-    const parts = whole ? [name] : splitOutside(name, 'か').filter(Boolean);
-    roleUsers[name] = [...new Set(parts.flatMap(keysFor))];
-    const lacking = parts.filter((p) => keysFor(p).length === 0);
+    // 利用者を引く順は、(1) 役割の名前が呼び名と一字も違わない利用者、(2) 対応のファイルで引いた役割の利用者、(3)「A か B」の呼び名を分けた役割(rolesForName)。
+    const got = rolesForName(name, users, roleMap);
+    roleUsers[name] = [...new Set(got.roles.flatMap((x) => x.users.map((u) => u.key)))];
+    // どの順でも当たらない呼び名は、全体が括弧の幅だけ違うときは分けない(分けると、同じ利用者がいるのに役割ごとに追加してしまう)。
+    // 幅だけが違う利用者がいないときは、「A か B」を括弧の外の「か」で分けた役割ごとに見る。
+    const whole = users.some((u) => u.role && half(u.role) === half(name));
+    const lacking = got.mapped ? got.roles.filter((x) => x.users.length === 0).map((x) => x.role) : (whole ? [name] : splitNameByKa(name));
     if (lacking.length > 0) missingByName[name] = lacking;
+    if (!got.mapped && !whole) unmappedNames.push(name);
     for (const p of lacking) {
       const near = users.filter((u) => u.role && half(u.role) === half(p)).map((u) => `${u.file} の ${u.key}`);
       if (near.length > 0) widthByRole[p] = near;
       else if (!missingRoles.includes(p)) missingRoles.push(p);
     }
   }
-  return { ...out, roleUsers, missingRoles, missingByName, undecidedRoles, widthByRole };
+  // 対応のファイルにも、字の同じ役割にもなく、利用者のいない呼び名ごとの、対応のファイルに足す行(保留の理由は「呼び名の対応が無い」)
+  const roleMapLines = unmappedNames.map((n) => `${NO_ROLE_MAP_REASON}: ${n}。追加する行: ${roleMapLine(n)}`);
+  return { ...out, roleUsers, missingRoles, missingByName, undecidedRoles, widthByRole, unmappedNames, roleMapLines };
 }
 
 function main(args) {
