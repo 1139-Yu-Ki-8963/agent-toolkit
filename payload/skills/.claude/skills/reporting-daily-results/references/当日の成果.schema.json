@@ -1,0 +1,126 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "成果",
+    "根拠",
+    "決まらない"
+  ],
+  "properties": {
+    "成果": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "番号",
+          "種類",
+          "作業した人",
+          "次の作業を変えるか",
+          "文"
+        ],
+        "properties": {
+          "番号": {
+            "type": "string",
+            "pattern": "^D[1-9][0-9]*$"
+          },
+          "種類": {
+            "enum": [
+              "調べたこと",
+              "問題点",
+              "優先順位",
+              "改善の方向"
+            ]
+          },
+          "作業した人": {
+            "enum": [
+              "ユーザー",
+              "判別できない"
+            ]
+          },
+          "次の作業を変えるか": {
+            "enum": [
+              "はい",
+              "いいえ"
+            ]
+          },
+          "文": {
+            "type": "string",
+            "pattern": "^[^\\n]+$"
+          }
+        }
+      }
+    },
+    "根拠": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "成果の番号",
+          "ファイル",
+          "行",
+          "引用"
+        ],
+        "properties": {
+          "成果の番号": {
+            "type": "string",
+            "pattern": "^D[1-9][0-9]*$"
+          },
+          "ファイル": {
+            "type": "string",
+            "minLength": 1
+          },
+          "行": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "引用": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "決まらない": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "問い",
+          "ファイル",
+          "行",
+          "引用"
+        ],
+        "properties": {
+          "問い": {
+            "enum": [
+              "問い 1",
+              "問い 2",
+              "問い 3",
+              "問い 4",
+              "問い 5",
+              "問い 6",
+              "問い 7",
+              "問い 8",
+              "問い 9"
+            ]
+          },
+          "ファイル": {
+            "type": "string",
+            "minLength": 1
+          },
+          "行": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "引用": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

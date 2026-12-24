@@ -166,6 +166,21 @@
     "scripts/tests/load-ajv.test.mjs",
     "scripts/tests/ajv-skip.mjs"
    ]
+  },
+  {
+   "名前": "reporting-daily-results",
+   "正本": "payload/skills/.claude/skills/reporting-daily-results",
+   "写すファイル": [
+    "scripts/check-shape.mjs",
+    "scripts/check-links.mjs",
+    "scripts/load-ajv.mjs",
+    "scripts/fingerprint.mjs",
+    "scripts/tests/check-shape.test.mjs",
+    "scripts/tests/check-links.test.mjs",
+    "scripts/tests/fingerprint.test.mjs",
+    "scripts/tests/load-ajv.test.mjs",
+    "scripts/tests/ajv-skip.mjs"
+   ]
   }
  ]
 }

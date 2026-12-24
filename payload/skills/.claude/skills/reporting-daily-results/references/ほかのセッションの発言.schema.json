@@ -1,0 +1,41 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "発言"
+  ],
+  "properties": {
+    "発言": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "セッション",
+          "話した人",
+          "文"
+        ],
+        "properties": {
+          "セッション": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "話した人": {
+            "enum": [
+              "ユーザー",
+              "AI"
+            ]
+          },
+          "文": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    }
+  }
+}

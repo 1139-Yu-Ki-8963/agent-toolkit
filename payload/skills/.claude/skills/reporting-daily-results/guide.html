@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>本日の成果の報告の案内</title>
+<style>/* DESIGN.md から scripts/build-css.mjs が作ったファイル。手で直さない */
+
+:root {
+  color-scheme: light;
+  --so-font: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif;
+  --so-mono: ui-monospace, Menlo, monospace;
+  --so-accent: #1f4e8c;
+  --so-accent-soft: #e8eef7;
+  --so-on-accent: #ffffff;
+  --so-fg: #1f2328;
+  --so-sub: #5b6470;
+  --so-bg: #eef0f3;
+  --so-surface: #ffffff;
+  --so-line: #9aa1ab;
+  --so-line-row: #e3e6ea;
+  --so-th: #f0f2f5;
+  --so-code: #eef1f5;
+  --so-fix: #b42318;
+  --so-fix-bg: #fdecea;
+  --so-warn: #8a5300;
+  --so-warn-bg: #fff4e0;
+  --so-ok: #166c2f;
+  --so-ok-bg: #e6f4ea;
+  --so-space-2xs: 2px;
+  --so-space-xs: 4px;
+  --so-space-sm: 8px;
+  --so-space-md: 12px;
+  --so-space-lg: 16px;
+  --so-space-xl: 20px;
+  --so-space-2xl: 24px;
+  --so-space-3xl: 32px;
+  --so-radius-sm: 6px;
+  --so-radius-md: 10px;
+  --so-radius-full: 999px;
+  --so-text-h1: 24px;
+  --so-weight-h1: 700;
+  --so-leading-h1: 1.4;
+  --so-text-h2: 19px;
+  --so-weight-h2: 700;
+  --so-leading-h2: 1.4;
+  --so-text-h3: 16px;
+  --so-weight-h3: 600;
+  --so-leading-h3: 1.5;
+  --so-text-body: 15px;
+  --so-weight-body: 400;
+  --so-leading-body: 1.7;
+  --so-text-menu: 14px;
+  --so-weight-menu: 400;
+  --so-leading-menu: 1.7;
+  --so-text-caption: 13px;
+  --so-weight-caption: 400;
+  --so-leading-caption: 1.6;
+  --so-text-code: 13px;
+  --so-weight-code: 400;
+  --so-leading-code: 1.5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --so-accent: #8fb3ec;
+    --so-accent-soft: #26344a;
+    --so-on-accent: #16181c;
+    --so-fg: #e6e8eb;
+    --so-sub: #a2a9b3;
+    --so-bg: #0f1114;
+    --so-surface: #181b20;
+    --so-line: #5a626d;
+    --so-line-row: #2a2f36;
+    --so-th: #20242a;
+    --so-code: #20242a;
+    --so-fix: #ff9a8f;
+    --so-fix-bg: #3d2220;
+    --so-warn: #f2b866;
+    --so-warn-bg: #3b2c12;
+    --so-ok: #7fd49a;
+    --so-ok-bg: #173525;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --so-accent: #8fb3ec;
+  --so-accent-soft: #26344a;
+  --so-on-accent: #16181c;
+  --so-fg: #e6e8eb;
+  --so-sub: #a2a9b3;
+  --so-bg: #0f1114;
+  --so-surface: #181b20;
+  --so-line: #5a626d;
+  --so-line-row: #2a2f36;
+  --so-th: #20242a;
+  --so-code: #20242a;
+  --so-fix: #ff9a8f;
+  --so-fix-bg: #3d2220;
+  --so-warn: #f2b866;
+  --so-warn-bg: #3b2c12;
+  --so-ok: #7fd49a;
+  --so-ok-bg: #173525;
+}
+
+body {
+  margin: 0;
+  font-family: var(--so-font);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.7;
+  color: var(--so-fg);
+  background: var(--so-bg);
+}
+
+h1 {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h2 {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h3 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+a {
+  color: var(--so-accent);
+}
+
+.so-sub {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--so-sub);
+}
+
+.so-card {
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+  border-radius: var(--so-radius-md);
+  padding: 16px 20px;
+}
+
+.so-tag {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 2px 12px;
+  border-radius: var(--so-radius-full);
+}
+
+.so-tag-fix {
+  color: var(--so-fix);
+  background: var(--so-fix-bg);
+}
+
+.so-tag-warn {
+  color: var(--so-warn);
+  background: var(--so-warn-bg);
+}
+
+.so-tag-ok {
+  color: var(--so-ok);
+  background: var(--so-ok-bg);
+}
+
+.so-btn, .so-btn-primary {
+  font: inherit;
+  font-size: 15px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: var(--so-radius-sm);
+  cursor: pointer;
+}
+
+.so-btn {
+  color: var(--so-fg);
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+}
+
+.so-btn-primary {
+  color: var(--so-on-accent);
+  background: var(--so-accent);
+  border: 1px solid var(--so-accent);
+  font-weight: 600;
+}
+
+.so-theme-toggle {
+  position: fixed;
+  top: var(--so-space-md);
+  right: var(--so-space-md);
+  z-index: 10;
+  min-width: 44px;
+  padding: 0;
+}
+
+.so-code {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: nowrap;
+  vertical-align: bottom;
+  font-family: var(--so-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 2px 8px;
+  border-radius: var(--so-radius-sm);
+  background: var(--so-code);
+}
+
+.so-table {
+  border-collapse: collapse;
+  font-size: 14px;
+  border: 0;
+}
+
+.so-table th {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--so-sub);
+  background: var(--so-th);
+  padding: 8px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--so-line-row);
+}
+
+td {
+  background: var(--so-surface);
+}
+
+.so-table td {
+  padding: 8px 12px;
+  border-top: 1px solid var(--so-line-row);
+  background: var(--so-surface);
+}
+
+.so-nav a {
+  display: block;
+  font-size: 14px;
+  padding: 8px 12px;
+  border-radius: var(--so-radius-sm);
+  color: var(--so-fg);
+  text-decoration: none;
+}
+
+.so-nav a:hover, .so-nav a.on {
+  color: var(--so-accent);
+  background: var(--so-accent-soft);
+}
+
+.so-nav a.on {
+  font-weight: 600;
+}
+
+.so-card .so-card:not([data-so-keep]) {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--so-line-row);
+  border-radius: 0;
+  padding: var(--so-space-md) 0 0;
+}
+
+.so-card .so-table {
+  border: 0;
+}
+</style><style>*,*::before,*::after{box-sizing:border-box}
+body{background:var(--so-bg);color:var(--so-fg);overflow-wrap:anywhere}
+.page{max-width:880px;margin:0 auto;padding:calc(var(--so-space-3xl) * 2) var(--so-space-lg) var(--so-space-3xl)}
+.paper{background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-md);padding:var(--so-space-3xl) calc(var(--so-space-3xl) * 2)}
+.head{display:flex;flex-wrap:wrap;gap:var(--so-space-xl);justify-content:space-between;align-items:flex-start;padding-bottom:var(--so-space-2xl)}
+.head-text{flex:1 1 320px;min-width:0}
+.skillname{margin:0;color:var(--so-sub);font-size:var(--so-text-caption)}
+.head h1{font-size:var(--so-text-h1);margin:var(--so-space-sm) 0}
+.purpose{margin:0}
+.marks{display:flex;gap:var(--so-space-sm)}
+.mark{position:relative}
+.mark>button{display:flex;flex-direction:column;align-items:center;gap:var(--so-space-xs);min-width:84px;min-height:44px;padding:var(--so-space-xs);border:0;border-radius:var(--so-radius-sm);background:transparent;color:var(--so-accent);font:inherit;font-size:var(--so-text-caption);font-weight:var(--so-weight-h2);cursor:pointer}
+.mark>button:focus-visible{outline:2px solid var(--so-accent);outline-offset:2px}
+.mark.off>button{color:var(--so-sub)}
+.mark svg{width:76px;height:76px;fill:none;stroke:var(--so-surface);stroke-width:1.5}
+.mark svg circle:first-child{fill:var(--so-accent);stroke:var(--so-accent);stroke-width:2}
+.mark svg text{fill:var(--so-surface);stroke:none;font-family:var(--so-mono);font-size:10px;font-weight:var(--so-weight-h2);letter-spacing:1px}
+.mark.off svg{stroke:var(--so-sub)}
+.mark.off svg circle{stroke:var(--so-line);stroke-dasharray:4 4}
+.mark.off svg circle:first-child{fill:var(--so-surface);stroke:var(--so-line);stroke-dasharray:5 5}
+.mark.off svg text{fill:var(--so-sub)}
+.mark .state{font-weight:normal}
+.pop{position:absolute;top:100%;left:0;z-index:5;width:300px;max-width:calc(100vw - 2 * var(--so-space-lg));padding:var(--so-space-md) var(--so-space-lg);background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-md);text-align:left}
+.pop[hidden]{display:none}
+.pop h2{margin:0 0 var(--so-space-sm);font-size:var(--so-text-h3)}
+.pop p{margin:0 0 var(--so-space-sm);font-size:var(--so-text-caption)}
+.pop ul{margin:0;padding-left:var(--so-space-xl);color:var(--so-sub);font-size:var(--so-text-caption)}
+.chapter{border-top:1px solid var(--so-line-row);padding:var(--so-space-xl) 0}
+.chapter:last-child{padding-bottom:0}
+.chapter h2{font-size:var(--so-text-h2);margin:0 0 var(--so-space-md)}
+.chapter h3{font-size:var(--so-text-h3);margin:var(--so-space-lg) 0 var(--so-space-sm)}
+.chapter p{margin:var(--so-space-sm) 0}
+.note{color:var(--so-sub);font-size:var(--so-text-caption)}
+.ask{white-space:pre-wrap;margin:var(--so-space-sm) 0;padding:var(--so-space-md) var(--so-space-lg);background:var(--so-th);border-radius:var(--so-radius-sm)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:var(--so-space-md)}
+.cards .so-card{display:flex;flex-direction:column;align-items:flex-start;gap:var(--so-space-sm);min-width:0}
+.cards .so-card p{margin:0}
+.so-tag.kind{color:var(--so-accent);background:var(--so-accent-soft)}
+.fname{font-family:var(--so-mono);font-size:var(--so-text-code)}
+.tbl{width:100%}
+.tbl.so-table td,.tbl.so-table th{vertical-align:top}
+.tbl code,.tree code{font-family:var(--so-mono);font-size:var(--so-text-code)}
+.tree{background:var(--so-th);border-radius:var(--so-radius-sm);padding:var(--so-space-md) var(--so-space-lg);font-size:var(--so-text-caption)}
+.tree ul{list-style:none;margin:0;padding:0}
+.tree li{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,2fr) minmax(0,5fr);gap:var(--so-space-sm);padding:var(--so-space-2xs) 0}
+.phase{display:grid;grid-template-columns:minmax(0,14em) minmax(0,1fr);gap:var(--so-space-lg);border-top:1px solid var(--so-line-row);padding:var(--so-space-md) 0}
+.phase h3{margin:0}
+.chapter .phase h3{margin:0}
+.phase ol{list-style:none;margin:0;padding:0}
+.phase li{display:grid;grid-template-columns:3.5em minmax(0,1fr) auto;gap:var(--so-space-sm)}
+.num{color:var(--so-sub)}
+.confirm{color:var(--so-warn);font-weight:var(--so-weight-h2);font-size:var(--so-text-caption)}
+#modal{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:var(--so-space-lg);background:rgba(0,0,0,.45)}
+#modal[hidden]{display:none}
+#modal .box{display:flex;flex-direction:column;width:min(1100px,100%);height:min(88vh,900px);overflow:hidden;background:var(--so-surface);border-radius:var(--so-radius-md)}
+.mhead{display:flex;justify-content:space-between;align-items:center;gap:var(--so-space-md);padding:var(--so-space-sm) var(--so-space-md);border-bottom:1px solid var(--so-line-row)}
+#mb{flex:1;overflow:auto;min-height:0}
+#mb .sv-toggle button{min-height:44px}
+/* HTML の見本は、窓の見出しの下の残りの高さをすべて枠に使う。 */
+#mb{display:flex;flex-direction:column}
+#mb>.sv-root{flex:1 0 auto;display:flex;flex-direction:column}
+#mb .sv-frame{flex:1 1 0;height:auto;min-height:0}
+#mb>.sv-k-html{flex:1 1 0;min-height:0;border:0;border-radius:0}
+@media (max-width:640px){
+.page{padding-left:var(--so-space-sm);padding-right:var(--so-space-sm)}
+.paper{padding:var(--so-space-xl) var(--so-space-lg)}
+.phase{grid-template-columns:minmax(0,1fr);gap:var(--so-space-sm)}
+.tree li{grid-template-columns:minmax(0,1fr) auto}
+.tree li span:last-child{grid-column:1/-1;color:var(--so-sub)}
+.marks{position:relative}
+.mark{position:static}
+.tbl td:first-child,.tbl th:first-child{width:34%}
+}
+@media (min-width:641px){
+.mark:nth-child(n+2) .pop{left:auto;right:0}
+}
+@media (min-width:641px){
+.scripts td:first-child{white-space:nowrap}
+.scripts th:last-child{white-space:nowrap}
+}
+</style><script>/* 明るい表示と暗い表示の切り替えのボタン。skill-output.css の写しと一緒に、出力の HTML の <head> の中に写す。手で直さない */
+(() => {
+  const root = document.documentElement;
+  try { const saved = localStorage.getItem('so-theme'); if (saved === 'light' || saved === 'dark') root.dataset.theme = saved; } catch {}
+  const mq = matchMedia('(prefers-color-scheme: dark)');
+  const now = () => root.dataset.theme || (mq.matches ? 'dark' : 'light');
+  const add = () => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'so-btn so-theme-toggle';
+    btn.setAttribute('aria-label', '明るい表示と暗い表示を切り替える');
+    const show = () => { btn.textContent = now() === 'dark' ? '☀' : '☾'; };
+    btn.addEventListener('click', () => {
+      root.dataset.theme = now() === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('so-theme', root.dataset.theme); } catch {}
+      show();
+    });
+    mq.addEventListener('change', show);
+    show();
+    document.body.appendChild(btn);
+  };
+  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+})();
+</script></head><body>
+<main class="page"><div class="paper">
+<header class="head"><div class="head-text"><p class="skillname">skill名: <span class="so-code">reporting-daily-results</span></p><h1>本日の成果の報告</h1><p class="purpose">成果を集めるフォルダの当日の更新とセッションの会話から、調べて分かったことと決まったことを選び、「本日の成果」としてチャットで短く報告する。</p></div><div class="marks"><div class="mark"><button type="button" aria-expanded="false" aria-controls="pop0"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up0" d="M14 50a36 36 0 0 1 72 0" stroke="none"/><path id="dn0" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up0" startOffset="50%">SAFETY</textPath></text><text text-anchor="middle"><textPath href="#dn0" startOffset="50%">VERIFIED</textPath></text><path d="M38 49l8 8 16-17" stroke-width="4"/></svg><span>安全性</span><span class="state">確認済み</span></button><div class="pop" id="pop0" role="region" aria-label="安全性の認定" hidden><h2>安全性の認定</h2><p>危ないものが入っていません。書く前、上書きの前、消す前に聞き、想定の外では止まります。</p><ul><li>2026-12-24 の危険の検査で、重大な指摘なし</li><li>2026-12-24 の規約との突き合わせで、指摘なし</li></ul></div></div><div class="mark"><button type="button" aria-expanded="false" aria-controls="pop1"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up1" d="M14 50a36 36 0 0 1 72 0" stroke="none"/><path id="dn1" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up1" startOffset="50%">QUALITY</textPath></text><text text-anchor="middle"><textPath href="#dn1" startOffset="50%">VERIFIED</textPath></text><path d="M50 36l4 9 10 1-8 7 2 10-8-5-8 5 2-10-8-7 10-1z" stroke-width="2.5"/></svg><span>品質</span><span class="state">確認済み</span></button><div class="pop" id="pop1" role="region" aria-label="品質の認定" hidden><h2>品質の認定</h2><p>頼んだ人が承認した条件を満たす結果が出ます。</p><ul><li>2026-12-24 のテストで、24 件が合格し、10 件は未実施</li><li>合格の条件 13 件を確かめ、0 件はテストの範囲の外</li></ul></div></div><div class="mark"><button type="button" aria-expanded="false" aria-controls="pop2"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up2" d="M14 50a36 36 0 0 1 72 0" stroke="none"/><path id="dn2" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up2" startOffset="50%">TESTED</textPath></text><text text-anchor="middle"><textPath href="#dn2" startOffset="50%">VERIFIED</textPath></text><path d="M43 38v24l20-12z" stroke-width="3"/></svg><span>動作確認</span><span class="state">確認済み</span></button><div class="pop" id="pop2" role="region" aria-label="動作確認の認定" hidden><h2>動作確認の認定</h2><p>初めて読む AI が、最後まで動かせました。</p><ul><li>2026-12-24 のテストで、24 件が合格し、10 件は未実施</li><li>1 本のシナリオが、最終出力まで進んで合格</li></ul></div></div></div></header>
+<section class="chapter"><h2>1. 依頼の例</h2>
+<div class="ask">今日の成果を報告して。</div>
+</section>
+<section class="chapter"><h2>2. 出力の例</h2>
+<p>なし</p>
+</section>
+<section class="chapter"><h2>3. 事前に必要なもの</h2>
+<table class="so-table tbl"><tbody><tr><td>node と npm と git</td><td>先に入れておく</td></tr><tr><td>スキルごとの道具 3 個</td><td>初回にスキルが聞いてから入れる</td></tr></tbody></table>
+</section>
+<section class="chapter"><h2>4. 実行中に確認されること(最大 1 回)</h2>
+<table class="so-table tbl"><thead><tr><th>確認されること</th><th>何を見て決めるか</th></tr></thead><tbody><tr><td>不足している前提ツールをインストールするかをユーザーに聞く</td><td>不足しているツールの名前と、入る先のフォルダを見て決める</td></tr></tbody></table>
+</section>
+<section class="chapter"><h2>5. 読み書きする場所</h2>
+<h3>実行後に残るファイル</h3><table class="so-table tbl"><thead><tr><th>いつ</th><th>名前</th><th>場所</th></tr></thead><tbody><tr><td>初回だけ</td><td>ツールのフォルダ</td><td><code>&lt;ツールのフォルダのパス&gt;/</code></td></tr></tbody></table><p class="note">作業用のファイルは、終わる前にスキルが消します。</p>
+</section>
+<section class="chapter"><h2>6. 処理の流れ</h2>
+<p class="note">4 つの段階、11 個の手順で動きます。印のある手順で、使う人の答えを待ちます。</p><div class="phase"><h3>1. 全スキル共通の決まりの読み込みと前提ツールの準備</h3><ol><li><span class="num">1-1</span><span>全スキル共通の決まりを読む</span><span></span></li><li><span class="num">1-2</span><span>前提ツールがあるかを探す</span><span></span></li><li><span class="num">1-3</span><span>不足している前提ツールをインストールするかをユーザーに聞く</span><span class="confirm">確認</span></li><li><span class="num">1-4</span><span>不足している前提ツールをインストールする</span><span></span></li></ol></div><div class="phase"><h3>2. 入力の確定</h3><ol><li><span class="num">2-1</span><span>依頼を読み取る</span><span></span></li><li><span class="num">2-2</span><span>一時フォルダを作る</span><span></span></li></ol></div><div class="phase"><h3>3. 当日の成果の選択と報告</h3><ol><li><span class="num">3-1</span><span>当日の材料を集める</span><span></span></li><li><span class="num">3-2</span><span>当日の成果 を決める</span><span></span></li><li><span class="num">3-3</span><span>本日の成果の報告をチャットに表示する</span><span></span></li><li><span class="num">3-4</span><span>中間成果物を消す</span><span></span></li></ol></div><div class="phase"><h3>4. 最終出力の確認とユーザーへの完了の報告</h3><ol><li><span class="num">4-1</span><span>最終出力を確かめて完了を報告する</span><span></span></li></ol></div>
+</section>
+<section class="chapter"><h2>7. スクリプトの一覧</h2>
+<table class="so-table tbl scripts"><thead><tr><th>スクリプト</th><th>役割</th><th>使う手順</th></tr></thead><tbody><tr><td><code>check-final-outputs.mjs</code></td><td>SKILL.md の最終出力の表の、出力の種類が「ファイル」と「フォルダ」の行を、作業フォルダの中身と比べる。</td><td>4-1</td></tr><tr><td><code>collect-materials.mjs</code></td><td>当日に更新されたファイルの一覧(ほかの人だけがコミットしたものの一覧を含む)と、同じフォルダで当日に開いたほかのセッションの会話の文を集めて、当日の材料の JSON と、ほかのセッションの発言の JSON に書く</td><td>3-1</td></tr><tr><td><code>check-shape.mjs</code></td><td>確かめる JSON が、形のファイル(JSON Schema)に合うかを Ajv で確かめる。形のファイル自体が、閉じた形と必須の欄と空でない文字列を持つかも確かめる</td><td>3-2</td></tr><tr><td><code>check-links.mjs</code></td><td>確かめる JSON の番号の欄と引用の欄が、基準フォルダのファイルにあるかを、つながりの一覧に沿って確かめる</td><td>3-2</td></tr><tr><td><code>check-outcomes.mjs</code></td><td>当日の成果の JSON の、成果ごとの根拠の有無、根拠と写した文の出どころと当日の材料の一致、作業した人、報告の文に書かない語、成果が 0 件か、決まらない候補の有無を確かめる</td><td>3-2</td></tr><tr><td><code>show-report.mjs</code></td><td>当日の成果の JSON から、報告に載せる 6 個までの成果を選び、本日の成果の報告の文面を作って標準出力に出す</td><td>3-3</td></tr></tbody></table>
+</section>
+</div></main>
+<script>(function () {
+  'use strict';
+  var marks = document.querySelectorAll('.mark>button');
+  function closeMarks(except) {
+    Array.prototype.forEach.call(marks, function (b) {
+      if (b === except) return;
+      b.setAttribute('aria-expanded', 'false');
+      document.getElementById(b.getAttribute('aria-controls')).hidden = true;
+    });
+  }
+  Array.prototype.forEach.call(marks, function (b) {
+    b.addEventListener('click', function () {
+      var pop = document.getElementById(b.getAttribute('aria-controls'));
+      closeMarks(b);
+      pop.hidden = !pop.hidden;
+      b.setAttribute('aria-expanded', String(!pop.hidden));
+    });
+  });
+  var data = document.getElementById('smpdata');
+  var modal = document.getElementById('modal');
+  var opener = null;
+  function shut() {
+    modal.hidden = true;
+    document.getElementById('mb').textContent = '';
+    if (opener) opener.focus();
+  }
+  if (data) {
+    var samples = JSON.parse(data.textContent);
+    Array.prototype.forEach.call(document.querySelectorAll('button[data-sample]'), function (b) {
+      b.addEventListener('click', function () {
+        var x = samples[Number(b.getAttribute('data-sample'))];
+        var body = document.getElementById('mb');
+        opener = b;
+        document.getElementById('mt').textContent = x.rel;
+        SampleViewer.render(body, { name: x.rel, kind: x.kind, text: x.text });
+        modal.hidden = false;
+        body.scrollTop = 0;
+        document.getElementById('mx').focus();
+      });
+    });
+    document.getElementById('mx').addEventListener('click', shut);
+    modal.addEventListener('click', function (e) { if (e.target === modal) shut(); });
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (modal && !modal.hidden) shut(); else closeMarks(null);
+  });
+})();
+</script>
+</body></html>

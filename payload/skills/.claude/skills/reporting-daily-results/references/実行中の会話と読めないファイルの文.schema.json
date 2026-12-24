@@ -1,0 +1,37 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "文の一覧"
+  ],
+  "properties": {
+    "文の一覧": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "出どころ",
+          "ファイル",
+          "文"
+        ],
+        "properties": {
+          "出どころ": {
+            "enum": [
+              "実行中の会話",
+              "文字で読めないファイル"
+            ]
+          },
+          "ファイル": {
+            "type": "string",
+            "minLength": 1
+          },
+          "文": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}
