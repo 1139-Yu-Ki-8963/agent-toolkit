@@ -128,18 +128,6 @@
       ]
     },
     {
-      "id": "consult-lint-setup",
-      "kind": "スキル",
-      "src": "自作",
-      "ja": "文章の機械検査を入れる",
-      "allPhases": true,
-      "phases": [],
-      "cat": null,
-      "views": [
-        "作る"
-      ]
-    },
-    {
       "id": "converting-mermaid-md-to-html",
       "kind": "スキル",
       "src": "自作",
@@ -283,22 +271,6 @@
       "cat": "UI",
       "views": [
         "直す"
-      ]
-    },
-    {
-      "id": "consult-repo-rules",
-      "kind": "スキル",
-      "src": "自作",
-      "ja": "既存コードを規約にし、レビューとテストの仕組みを置く",
-      "note": "既存のコードがあるリポジトリで使う。新しく作るリポジトリのコーディング規約は、まだない",
-      "allPhases": false,
-      "phases": [
-        "製造"
-      ],
-      "cat": "コード",
-      "views": [
-        "書き方",
-        "作る"
       ]
     },
     {
