@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 実行者が事実だけを書いた流れの表から、数えるかと数えない理由はテストの決めごとの値で、区分と種類は流れの欄の値で決める。流れの表の段階で、結合では、差戻しもできない操作の記載も無い承認する人、結合の種類に無い種類、きっかけか相手の無い処理と連携、始まる画面か操作か行き先の無い画面の流れ、承認の順の承認でない段と承認する人の欠け、承認する人が 1 人でない差戻しを出し、総合では、総合の種類に無い種類と欄の不足を出す。同じ流れの表と決めごとなら、何度実行しても同じ結果になる。
+// 目的: 実行者が事実だけを書いた流れの表から、数えるかと数えない理由はテストの決めごとの値で、区分と種類は流れの欄の値で決める。流れの表の段階で、結合では、差戻しもできない操作の記載も無い承認する人、結合の種類に無い種類、きっかけか相手の無い処理と連携、始まる画面か操作か行き先の無い画面の流れ、承認の順の承認でない段と承認する人の欠け、承認する人が 1 人でない差戻しと、行の表の「承認の経路」「外部連携」の行で、どの流れの出典にも欄「流れにしない行」にも無いものと、承認のノードの表で「許可」の引戻し、取止め、否認、保留、代理で、流れの表に無いものを出し、総合では、総合の種類に無い種類と欄の不足を出す。同じ流れの表と決めごとなら、何度実行しても同じ結果になる。
 // 引数: "<一時フォルダのパス>" "<作業フォルダ>"
-// 読むもの: <一時フォルダのパス>/流れの表.json(形は references/流れの表の形.schema.json)、<一時フォルダのパス>/置き場.json(工程、テストの決めごと、確定した置き場)、出典のファイル
+// 読むもの: <一時フォルダのパス>/流れの表.json(形は references/流れの表の形.schema.json)、<一時フォルダのパス>/置き場.json(工程、テストの決めごと、確定した置き場)、結合では <一時フォルダのパス>/束の一覧.json と、束の一覧にある束の 束-<部分の番号>-行の表.json と、承認のノードの表.json(このファイルだけは、なくてもよい)、出典のファイル
 // 書くもの: <一時フォルダのパス>/数えた流れ.json(欄 数えた流れ、指摘)。標準出力に、件数と数えない流れの JSON を出す
 // 終了コード: 0 は書けた。1 は流れの表に外れがある(全件を標準エラーに出す)。2 は引数の誤りか、読めないファイルがある
 import fs from 'node:fs';
@@ -115,6 +115,36 @@ export function unitErrors(flows, phase, cannot = []) {
   return errors;
 }
 
+// 流れが受ける行の表の分類と、承認のノードの表の操作の欄
+const RECEIVED = ['承認の経路', '外部連携'];
+const NODE_OPERATIONS = ['引戻し', '取止め', '否認', '保留', '代理'];
+
+// 行の表の「承認の経路」「外部連携」の行を、どれかの流れの出典か、欄「流れにしない行」が 1 行残らず受けていることを確かめる
+export function unreceivedRows(rows, flows, excluded, work) {
+  const same = (a, b) => path.resolve(work, a) === path.resolve(work, b);
+  const errors = [];
+  for (const x of excluded) {
+    if (!rows.some((r) => r.行番号 === x.行 && same(r.ファイル, x.ファイル))) errors.push(`流れにしない行 ${x.ファイル}:${x.行}: 行の表に無い行である。直し方: 行の表の行のファイルと行番号を書く`);
+  }
+  const sources = flows.flatMap((f) => f.出典);
+  for (const r of rows) {
+    const classes = RECEIVED.filter((c) => r.分類?.includes(c));
+    if (!classes.length) continue;
+    if (sources.some((s) => { const [a, b] = bounds(s.行の範囲); return same(s.ファイル, r.ファイル) && a <= r.行番号 && r.行番号 <= b; })) continue;
+    if (excluded.some((x) => x.行 === r.行番号 && same(x.ファイル, r.ファイル))) continue;
+    errors.push(`${r.ファイル}:${r.行番号}「${[...r.原文.trim()].slice(0, 30).join('')}」: 分類「${classes.join('、')}」の行が、どの流れの出典にも、「流れにしない行」にも無い。直し方: この行が書く流れを足すか、流れにする行でなければ「流れにしない行」に理由を書く`);
+  }
+  return errors;
+}
+
+// 承認のノードの表で「許可」の操作が、同じ種類の流れとして流れの表にあることを確かめる
+export function missingOperations(nodes, flows) {
+  return NODE_OPERATIONS.filter((op) => !flows.some((f) => f.経路の種類 === op)).flatMap((op) => {
+    const names = nodes.filter((n) => n[op] === '許可').map((n) => n.ノード);
+    return names.length ? [`承認のノードの表で「許可」の${op}(ノード: ${names.join('、')})の流れが、流れの表に無い。直し方: この操作の流れを流れの表に足す`] : [];
+  });
+}
+
 // この組の食い違いを指す指摘の key。流れ自身の欄を先に使い、相手の欄は、相手がこの流れを食い違いの相手に挙げるときだけ使う
 const pointedKey = (f, other) => f.食い違い.指摘 ?? (other?.食い違い?.相手.includes(f.番号) ? other.食い違い.指摘 : undefined);
 
@@ -169,6 +199,16 @@ function main(args) {
   const cannot = table.できない操作 ?? [];
   for (const c of cannot) if (!insidePlaces(c.出典, places.確定した置き場, work)) errors.push(`できない操作(${c.承認する人}の${c.操作}): 出典 ${c.出典.ファイル} ${c.出典.行の範囲} 行が、確定した置き場の外である`);
   errors.push(...unitErrors(flows, places.工程, cannot));
+  if (places.工程 === '結合') {
+    const readJson = (name) => {
+      try { return JSON.parse(fs.readFileSync(path.join(tmp, name), 'utf8')); } catch (e) { return die(2, `${name} を読めない(${e.message})`, `${name} を書く step を実行してから、もう一度実行する`); }
+    };
+    const has = (name) => fs.existsSync(path.join(tmp, name));
+    const bundles = readJson('束の一覧.json');
+    const rows = bundles.flatMap((b) => readJson(`束-${b.部分の番号}-行の表.json`).行 ?? []);
+    errors.push(...unreceivedRows(rows, flows, table.流れにしない行 ?? [], work));
+    if (has('承認のノードの表.json')) errors.push(...missingOperations(readJson('承認のノードの表.json').ノード ?? [], flows));
+  }
   let written = [];
   const findingsPath = path.join(tmp, '指摘.json');
   if (fs.existsSync(findingsPath)) {

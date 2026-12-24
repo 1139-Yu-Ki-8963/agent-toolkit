@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 入力の定義の JSON を確かめ、定義のパスの形に、業務のページと業務の名前から決めた値を当てて、読むファイルと見出し(確定した置き場)と、工程のテストの決めごとを確定する。読む範囲を、実行者の選び方で変えないようにする。
 // 引数: "<一時フォルダのパス>" "<作業フォルダ>" "<この定義のファイル>" "<業務の名前>" "<工程(結合か総合)>" [--request "<依頼の文面>"] [--value "{名前}=中身"]...
-// 読むもの: 入力の定義、資料のフォルダの下のファイル、references/シナリオに要る情報の項目.json、references/テストの決めごと.json、<一時フォルダのパス>/値の選び.json(実行者が候補から選んだ値。[{"値": "{名前}", "選び": [{"中身": "…", "根拠": [{"ファイル": "…", "行": 1}]}]}])
+// 読むもの: 入力の定義、資料のフォルダの下のファイル、references/シナリオに要る情報の項目.json、references/テストの決めごと.json、<一時フォルダのパス>/値の選び.json(実行者が候補から選んだ値。[{"値": "{名前}", "選び": [{"中身": "…", "使う": "はい|いいえ", "理由": "…", "根拠": [{"ファイル": "…", "行": 1}]}]}])
 // 書くもの: 確定できたときだけ <一時フォルダのパス>/置き場.json。標準出力に、確定した結果か、選ぶ候補の JSON を 1 つ出す
 // 終了コード: 0 は確定した。1 は定義に外れがある(全件を標準エラーに出す)。6 は値の選びに外れがある(実行者が値の選び.json を直す。全件を標準エラーに出す)。2 は引数の誤りか、定義を読めない。3 は実行者が値を候補から選ぶ必要がある(標準出力に候補)。4 はチャットで渡す値が足りない(標準出力に名前)。5 は無いと止める情報の資料が無い
 import fs from 'node:fs';
@@ -317,17 +317,37 @@ function main(argv) {
     }
     return lines;
   };
+  // 答える候補は、終了コード 3 で出す候補(ほかの値を選ぶ前の候補)の全件。先の値の選びで絞った候補は、「はい」にできる値を決める
+  const asked = new Map(pending.map((n) => [n, candidatesOf(n)]));
   for (const name of pending) {
     const candidates = candidatesOf(name);
+    const all = asked.get(name);
     const choice = choices.find((c) => c?.値 === name);
-    if (!choice) { if (candidates.length) ask.push({ 値: name, 候補: candidates }); else values.set(name, []); continue; }
+    if (!choice) { if (all.length) ask.push({ 値: name, 候補: all }); else values.set(name, []); continue; }
+    // 選び は、候補の全件への答え(使うは「はい」か「いいえ」、理由、根拠の行)
     const picked = [];
+    const answered = new Set();
     for (const c of Array.isArray(choice.選び) ? choice.選び : []) {
       const at = `値の選びの ${name} の「${c?.中身}」`;
-      if (!candidates.includes(nfc(c?.中身 ?? ''))) { errors.push(`${at} が、候補(${candidates.join('、')})に無い`); continue; }
+      const value = nfc(c?.中身 ?? '');
+      if (!all.includes(value)) { errors.push(`${at} が、候補(${all.join('、')})に無い`); continue; }
+      if (answered.has(value)) { errors.push(`${at} の答えが 2 つある`); continue; }
+      answered.add(value);
+      if (!['はい', 'いいえ'].includes(c.使う)) { errors.push(`${at} の欄 使う が、「はい」「いいえ」のどちらでもない`); continue; }
+      if (!isStr(c.理由) || !c.理由.trim()) errors.push(`${at} に理由が無い`);
+      if (c.使う === 'いいえ') {
+        // 「いいえ」は、行が無いことが理由にもなるので、根拠は空でよい。書いた根拠は、業務のページの行かを確かめる
+        if (!Array.isArray(c.根拠)) errors.push(`${at} の欄 根拠 が並びでない(行が無いときは空の並びを書く)`);
+        else for (const b of c.根拠) {
+          if (!b || path.resolve(work, String(b.ファイル)) !== path.resolve(page.file) || pageLines[b.行 - 1] === undefined) errors.push(`${at} の根拠が、業務のページ ${show(page.file)} の行でない`);
+        }
+        continue;
+      }
+      if (!candidates.includes(value)) { errors.push(`${at} は、ほかの値の選びと合うファイルが無いので「はい」にできない(合う候補: ${candidates.join('、') || 'なし'})`); continue; }
       if (!checkBasis(at, c.根拠).length) continue;
-      picked.push({ 中身: nfc(c.中身), 根拠: c.根拠 });
+      picked.push({ 中身: value, 根拠: c.根拠 });
     }
+    for (const v of all) if (!answered.has(v)) errors.push(`値の選びの ${name} の候補「${v}」に答えが無い(選び に、使う、理由、根拠を書く)`);
     // 業務のページが指すが、どのパスにもファイルが無い値
     for (const c of Array.isArray(choice.ファイルが無い) ? choice.ファイルが無い : []) {
       const at = `値の選びの ${name} のファイルが無い値「${c?.中身}」`;

@@ -39,11 +39,14 @@ const back = (person) => flow('差戻し', { 流れ: `${person}の差戻し`, �
 const linked = (name, over = {}) => flow('処理と連携', { 流れ: name, きっかけ: '承認', 相手: ['自分のシステム'], ...over });
 const base = () => [order(), ...APPROVERS.map(back)];
 
-function count(flows, cannot) {
+function count(flows, cannot, { rows, excluded, nodes } = {}) {
   const dir = fs.mkdtempSync(path.join(root, 'tmp-'));
   const put = (name, value) => fs.writeFileSync(path.join(dir, name), JSON.stringify(value));
   put('置き場.json', { 工程: '結合', テストの決めごと: defaults, 確定した置き場: [{ 情報: '承認や画面遷移の経路', 種類: '業務の資料', ...source, 行の範囲: '1-5' }] });
-  put('流れの表.json', { 確かめる範囲: '返品の承認を確かめる。', 流れ: flows.map((f, i) => ({ 番号: i + 1, ...f })), ...(cannot ? { できない操作: cannot } : {}) });
+  put('流れの表.json', { 確かめる範囲: '返品の承認を確かめる。', 流れ: flows.map((f, i) => ({ 番号: i + 1, ...f })), ...(cannot ? { できない操作: cannot } : {}), ...(excluded ? { 流れにしない行: excluded } : {}) });
+  put('束の一覧.json', rows ? [{ 部分の番号: 2 }] : []);
+  if (rows) put('束-2-行の表.json', { 行: rows });
+  if (nodes) put('承認のノードの表.json', { ノード: nodes, 照らし合わせ: [] });
   const r = spawnSync(process.execPath, [script, dir, root], { encoding: 'utf8' });
   const out = r.status === 0 ? JSON.parse(fs.readFileSync(path.join(dir, '数えた流れ.json'), 'utf8'))['数えた流れ'] : [];
   return { status: r.status, stderr: r.stderr, out };
@@ -117,7 +120,43 @@ test('詳細設計にだけある申請の種類は、代理する操作が違�
   const flows = [...base(), proxy('申請'), proxy('承認', { 出どころ: '詳細設計', 申請の種類: '特急', 出典: [src] })].map((f, i) => ({ 番号: i + 1, ...f }));
   fs.writeFileSync(path.join(dir, '置き場.json'), JSON.stringify({ 工程: '結合', テストの決めごと: defaults, 確定した置き場: [{ 情報: 'a', 種類: '業務の資料', ...source, 行の範囲: '1-5' }, { 情報: 'a', 種類: '詳細設計', ...src, 行の範囲: '1-3' }] }));
   fs.writeFileSync(path.join(dir, '流れの表.json'), JSON.stringify({ 確かめる範囲: 'x', 流れ: flows }));
+  fs.writeFileSync(path.join(dir, '束の一覧.json'), '[]');
   const r = spawnSync(process.execPath, [script, dir, root], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(JSON.parse(r.stdout)['数えない'].length, 0);
+});
+
+test('行の表の「外部連携」の行が、どの流れの出典にも無いと外れになり、流れに足すか「流れにしない行」に理由を書くと通る', { skip: AJV_SKIP }, () => {
+  const rows = [
+    { ファイル: DOC, 行番号: 3, 原文: '- 担当者が申請し、係長、課長、部長の順に承認する。', 分類: ['承認の経路'] },
+    { ファイル: DOC, 行番号: 5, 原文: '- 最後の承認で、倉庫システムへ出荷の依頼を送り、在庫の記録を戻す。', 分類: ['外部連携'] },
+  ];
+  const at = (range) => [{ ...source, 行の範囲: range }];
+  const flows = base().map((f) => ({ ...f, 出典: at('3-4') }));
+  const out = count(flows, undefined, { rows });
+  assert.equal(out.status, 1, out.stderr);
+  assert.ok(out.stderr.includes(`${DOC}:5「- 最後の承認で、`), out.stderr);
+  assert.ok(!out.stderr.includes(`${DOC}:3「`), out.stderr);
+  const added = count([...flows, linked('出荷の依頼', { 相手: ['倉庫システム'], 出典: at('5') })], undefined, { rows });
+  assert.equal(added.status, 0, added.stderr);
+  const excluded = count(flows, undefined, { rows, excluded: [{ ファイル: DOC, 行: 5, 理由: '倉庫の係が電話で伝える、システムの外の手作業' }] });
+  assert.equal(excluded.status, 0, excluded.stderr);
+  for (const bad of [{ ファイル: DOC, 行: 5, 理由: '' }, { ファイル: DOC, 行: 2, 理由: 'x' }]) {
+    assert.equal(count(flows, undefined, { rows, excluded: [bad] }).status, 1);
+  }
+});
+
+test('承認のノードの表で「許可」の操作の流れが無いと外れになり、流れを足すと通る', { skip: AJV_SKIP }, () => {
+  const nodes = [{ ノード: '係長の承認', 引戻し: '許可', 取止め: '不許可', 否認: '—', 保留: '不許可', 代理: '不許可' }];
+  const out = count(base(), undefined, { nodes });
+  assert.equal(out.status, 1, out.stderr);
+  assert.ok(out.stderr.includes('「許可」の引戻し'), out.stderr);
+  const added = count([...base(), flow('引戻し')], undefined, { nodes });
+  assert.equal(added.status, 0, added.stderr);
+});
+
+test('相手が自分のシステムの処理は内部結合、値を送る先がほかのシステムの処理は外部結合になり、渡すものが空の画面の操作と失敗は、既定では数えない', { skip: AJV_SKIP }, () => {
+  const operation = flow('画面の流れ', { 流れ: '一覧へ戻る', 始まる画面: '詳細の画面', 操作: '戻る', 行き先: '一覧の画面', 渡すもの: [] });
+  const out = passed([...base(), linked('在庫の記録を戻す'), linked('出荷の依頼', { 相手: ['倉庫システム'] }), operation, flow('失敗', { 流れ: '登録のあとの画面の移りの失敗', 渡すもの: [] })]);
+  assert.deepEqual(out.slice(4).map((c) => [c['区分'], c['数える']]), [['内部結合', true], ['外部結合', true], ['内部結合', false], ['内部結合', false]]);
 });

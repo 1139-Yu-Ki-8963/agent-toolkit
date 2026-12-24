@@ -46,10 +46,12 @@ function workFolder(name) {
   return root;
 }
 
-const SELECTION = (root, business) => [{ 値: '{申請の種類}', 選び: [{ 中身: '通常', 根拠: [{ ファイル: `資料/業務/${business}の業務フロー.md`, 行: 5 }] }] }];
+const SELECTION = (root, business) => [{ 値: '{申請の種類}', 選び: [{ 中身: '通常', 使う: 'はい', 理由: '業務のページの行が、この扱いの承認を書いている', 根拠: [{ ファイル: `資料/業務/${business}の業務フロー.md`, 行: 5 }] }] }];
 
 function resolve(root, business, phase, dir = fs.mkdtempSync(path.join(root, 'tmp-')), definition = '定義 (案).json') {
   put(dir, '値の選び.json', SELECTION(root, business));
+  // 束を切らないテストは、束が 0 件の一覧で流れを数える。束を切るテストは、split-bundles.mjs が上書きする
+  put(dir, '束の一覧.json', []);
   return { dir, r: run(root, 'read-definition.mjs', dir, root, definition, business, phase) };
 }
 
@@ -141,12 +143,54 @@ test('業務のページから決まらない値は候補を出し、根拠が�
   let r = run(root, 'read-definition.mjs', dir, root, '定義 (案).json', '受注', '結合');
   assert.equal(r.status, 3, r.stderr);
   assert.deepEqual(JSON.parse(r.stdout)['選ぶ値'], [{ 値: '{申請の種類}', 候補: ['通常'] }]);
-  put(dir, '値の選び.json', [{ 値: '{申請の種類}', 選び: [{ 中身: '通常', 根拠: [{ ファイル: '資料/業務/受注の業務フロー.md', 行: 7 }] }] }]);
+  put(dir, '値の選び.json', [{ 値: '{申請の種類}', 選び: [{ 中身: '通常', 使う: 'はい', 理由: '業務のページの行が、この扱いの承認を書いている', 根拠: [{ ファイル: '資料/業務/受注の業務フロー.md', 行: 7 }] }] }]);
   r = run(root, 'read-definition.mjs', dir, root, '定義 (案).json', '受注', '結合');
   assert.equal(r.status, 6, '値の選びの外れは、定義の外れと違う終了コード');
   assert.ok(r.stderr.includes('リンクだけの行'), r.stderr);
   assert.equal(linkOnly('- [一覧](連携の一覧.md)'), true);
   assert.equal(linkOnly('- 上長が承認する。[定義](a.md)'), false);
+});
+
+test('候補に答えの無いもの、理由の無いもの、同じ候補の 2 つ目の答えは外れにし、「いいえ」は根拠の行が無くてもよい', () => {
+  const root = workFolder('答え');
+  const dir = fs.mkdtempSync(path.join(root, 'tmp-'));
+  const answer = (選び) => {
+    put(dir, '値の選び.json', [{ 値: '{申請の種類}', 選び }]);
+    return run(root, 'read-definition.mjs', dir, root, '定義 (案).json', '受注', '結合');
+  };
+  const no = { 中身: '通常', 使う: 'いいえ', 理由: '行が無い', 根拠: [] };
+  let r = answer([]);
+  assert.equal(r.status, 6, r.stderr + r.stdout);
+  assert.ok(r.stderr.includes('候補「通常」に答えが無い'), r.stderr);
+  r = answer([{ ...no, 理由: '' }]);
+  assert.ok(r.status === 6 && r.stderr.includes('理由が無い'), r.stderr);
+  r = answer([no, no]);
+  assert.ok(r.status === 6 && r.stderr.includes('答えが 2 つある'), r.stderr);
+  r = answer([no]);
+  assert.notEqual(r.status, 6, r.stderr);
+  assert.notEqual(r.status, 3, r.stderr);
+});
+
+test('候補から選ぶ値が 2 つあり、先の選びで後の値の候補が絞られても、出した候補の全件への答えは外れにしない', () => {
+  const root = workFolder('2 つ');
+  put(root, '資料/設計/経路/通常/上長.md', '# 上長\n');
+  put(root, '資料/設計/経路/特別/社長.md', '# 社長\n');
+  const definition = structuredClone(example);
+  definition['パスの中の値'].push({ 値: '{経路}', 決まり方: '業務の流れのページから' });
+  definition['資料との対応']['結合'].push({ 情報: '処理対象者の決まり', 資料: [{ 種類: '詳細設計', パス: '経路/{申請の種類}/{経路}.md' }] });
+  put(root, '定義 (案).json', definition);
+  const dir = fs.mkdtempSync(path.join(root, 'tmp-'));
+  const resolveNow = () => run(root, 'read-definition.mjs', dir, root, '定義 (案).json', '受注', '結合');
+  const first = resolveNow();
+  assert.equal(first.status, 3, first.stderr);
+  const basis = [{ ファイル: '資料/業務/受注の業務フロー.md', 行: 5 }];
+  const selection = JSON.parse(first.stdout)['選ぶ値'].map((x) => ({ 値: x.値, 選び: x.候補.map((c) => (['通常', '上長'].includes(c)
+    ? { 中身: c, 使う: 'はい', 理由: '行が書いている', 根拠: basis }
+    : { 中身: c, 使う: 'いいえ', 理由: '行が無い', 根拠: [] })) }));
+  assert.ok(selection.some((x) => x.選び.some((c) => c.中身 === '社長')), JSON.stringify(selection));
+  put(dir, '値の選び.json', selection);
+  const r = resolveNow();
+  assert.equal(r.status, 0, r.stderr);
 });
 
 test('その業務にだけ無いファイルは知らせて進み、止める情報の資料が無いときは終了コード 5、足りない箇所の情報は指摘にする', () => {
@@ -330,12 +374,12 @@ test('値が 1 つだけでもファイルが無いパスと、業務のペー�
   fs.appendFileSync(path.join(root, page), '- 急ぎの申請は、至急の扱いで部長が承認する。\n');
   const dir = fs.mkdtempSync(path.join(root, 'tmp-'));
   const basis = (行) => [{ ファイル: page, 行 }];
-  put(dir, '値の選び.json', [{ 値: '{申請の種類}', 選び: [{ 中身: '通常', 根拠: basis(5) }], ファイルが無い: [{ 中身: '至急', 根拠: basis(8) }] }]);
+  put(dir, '値の選び.json', [{ 値: '{申請の種類}', 選び: [{ 中身: '通常', 使う: 'はい', 理由: '業務のページの行が、この扱いの承認を書いている', 根拠: basis(5) }, { 中身: '特別', 使う: 'いいえ', 理由: '行が無い', 根拠: [] }], ファイルが無い: [{ 中身: '至急', 根拠: basis(8) }] }]);
   let r = run(root, 'read-definition.mjs', dir, root, '定義 (案).json', '受注', '結合');
   assert.equal(r.status, 0, r.stderr);
   const lost = read(path.join(dir, '置き場.json'))['見つからない資料'].map((x) => `${x['パス']} ${x['値']}`).sort();
   assert.deepEqual(lost, ['承認/{申請の種類}.md {申請の種類}=至急', '組織/{申請の種類}.md {申請の種類}=至急', '組織/{申請の種類}.md {申請の種類}=通常']);
-  put(dir, '値の選び.json', [{ 値: '{申請の種類}', 選び: [], ファイルが無い: [{ 中身: '存在しない種類', 根拠: basis(8) }] }]);
+  put(dir, '値の選び.json', [{ 値: '{申請の種類}', 選び: [{ 中身: '通常', 使う: 'いいえ', 理由: '行が無い', 根拠: [] }, { 中身: '特別', 使う: 'いいえ', 理由: '行が無い', 根拠: [] }], ファイルが無い: [{ 中身: '存在しない種類', 根拠: basis(8) }] }]);
   r = run(root, 'read-definition.mjs', dir, root, '定義 (案).json', '受注', '結合');
   assert.equal(r.status, 6, r.stderr + r.stdout);
 });
@@ -480,7 +524,7 @@ function packedFolder(name, change) {
 }
 function resolvePacked(root, phase) {
   const dir = fs.mkdtempSync(path.join(root, 'tmp-'));
-  put(dir, '値の選び.json', [{ 値: '{申請の種類}', 選び: [{ 中身: '通常', 根拠: [{ ファイル: '入力/資料/業務/返品の業務フロー.md', 行: 5 }] }] }]);
+  put(dir, '値の選び.json', [{ 値: '{申請の種類}', 選び: [{ 中身: '通常', 使う: 'はい', 理由: '業務のページの行が、この扱いの承認を書いている', 根拠: [{ ファイル: '入力/資料/業務/返品の業務フロー.md', 行: 5 }] }] }]);
   return { dir, r: run(root, 'read-definition.mjs', dir, root, '入力/入力の定義.json', '返品', phase) };
 }
 const managingSkill = path.join(skill, '..', 'managing-test-input-definition');
@@ -529,7 +573,7 @@ for (const [label, table] of [['{業務}', '条件の表/{業務}.md'], ['業務
     put(root, '入力/資料/業務/条件の表/order.md', '# 受注\n');
     for (const phase of ['結合', '総合']) {
       const dir = fs.mkdtempSync(path.join(root, 'tmp-'));
-      put(dir, '値の選び.json', [{ 値: '{申請の種類}', 選び: [{ 中身: '通常', 根拠: [{ ファイル: '入力/資料/業務/return.md', 行: 5 }] }] }]);
+      put(dir, '値の選び.json', [{ 値: '{申請の種類}', 選び: [{ 中身: '通常', 使う: 'はい', 理由: '業務のページの行が、この扱いの承認を書いている', 根拠: [{ ファイル: '入力/資料/業務/return.md', 行: 5 }] }] }]);
       const r = run(root, 'read-definition.mjs', dir, root, '入力/入力の定義.json', '返品', phase);
       assert.equal(r.status, 0, r.stderr + r.stdout);
       if (phase === '結合') continue;
@@ -552,7 +596,7 @@ function readRenamed(name, { flowFile, flowPattern, tableFile, tablePattern, fol
   fs.renameSync(path.join(base, '返品の業務フロー.md'), path.join(base, flowFile));
   put(root, `入力/資料/業務/${tableFile}`, '# 返品\n\n| 条件 | 取る値 | その値で変わる業務の結果 | 根拠 |\n|---|---|---|---|\n| 返金の方法 | 現金 | 店で返す | 返品の決まり |\n| 返金の方法 | 振込 | 後で振り込む | 返品の決まり |\n');
   const dir = fs.mkdtempSync(path.join(root, 'tmp-'));
-  put(dir, '値の選び.json', [{ 値: '{申請の種類}', 選び: [{ 中身: '通常', 根拠: [{ ファイル: `入力/資料/業務/${flowFile}`, 行: 5 }] }] }]);
+  put(dir, '値の選び.json', [{ 値: '{申請の種類}', 選び: [{ 中身: '通常', 使う: 'はい', 理由: '業務のページの行が、この扱いの承認を書いている', 根拠: [{ ファイル: `入力/資料/業務/${flowFile}`, 行: 5 }] }] }]);
   const r = run(root, 'read-definition.mjs', dir, root, '入力/入力の定義.json', '返品', '総合');
   const tables = () => [...new Set(read(path.join(dir, '置き場.json'))['確定した置き場'].filter((p) => p.情報 === '業務の結果を変える条件').map((p) => p.ファイル))];
   return { r, tables };
@@ -645,7 +689,7 @@ test('業務のページのファイルの名前が業務の名前と違って�
   put(root, '入力/資料/業務/手順/販売/return.md', '# 返品の手順\n\n## 手順\n\n- 担当者が返品の品を確かめる。\n');
   for (const phase of ['結合', '総合']) {
     const dir = fs.mkdtempSync(path.join(root, 'tmp-'));
-    put(dir, '値の選び.json', [{ 値: '{申請の種類}', 選び: [{ 中身: '通常', 根拠: [{ ファイル: '入力/資料/業務/流れ/販売/return.md', 行: 5 }] }] }]);
+    put(dir, '値の選び.json', [{ 値: '{申請の種類}', 選び: [{ 中身: '通常', 使う: 'はい', 理由: '業務のページの行が、この扱いの承認を書いている', 根拠: [{ ファイル: '入力/資料/業務/流れ/販売/return.md', 行: 5 }] }] }]);
     const r = run(root, 'read-definition.mjs', dir, root, '入力/入力の定義.json', '返品', phase);
     assert.equal(r.status, 0, r.stderr + r.stdout);
     const out = read(path.join(dir, '置き場.json'));
@@ -668,7 +712,7 @@ test('条件の表と業務のページが同じパスの形でも、ファイ�
   fs.mkdirSync(path.join(base, '流れ', '販売'), { recursive: true });
   fs.renameSync(path.join(base, '返品の業務フロー.md'), path.join(base, '流れ', '販売', 'return.md'));
   const dir = fs.mkdtempSync(path.join(root, 'tmp-'));
-  put(dir, '値の選び.json', [{ 値: '{申請の種類}', 選び: [{ 中身: '通常', 根拠: [{ ファイル: '入力/資料/業務/流れ/販売/return.md', 行: 5 }] }] }]);
+  put(dir, '値の選び.json', [{ 値: '{申請の種類}', 選び: [{ 中身: '通常', 使う: 'はい', 理由: '業務のページの行が、この扱いの承認を書いている', 根拠: [{ ファイル: '入力/資料/業務/流れ/販売/return.md', 行: 5 }] }] }]);
   const r = run(root, 'read-definition.mjs', dir, root, '入力/入力の定義.json', '返品', '総合');
   assert.equal(r.status, 0, r.stderr + r.stdout);
 });

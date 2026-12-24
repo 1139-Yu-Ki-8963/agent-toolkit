@@ -227,6 +227,32 @@
         }
       }
     },
+    "流れにしない行": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ファイル",
+          "行",
+          "理由"
+        ],
+        "properties": {
+          "ファイル": {
+            "type": "string",
+            "minLength": 1
+          },
+          "行": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "理由": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
     "できない操作": {
       "type": "array",
       "items": {
