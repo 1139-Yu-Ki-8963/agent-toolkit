@@ -26,9 +26,7 @@
           "段",
           "承認する人",
           "渡すもの",
-          "外部との連携",
           "例か決まりがある",
-          "通常の扱い",
           "出典"
         ],
         "properties": {
@@ -49,9 +47,13 @@
               "否認",
               "保留",
               "代理",
+              "確認",
+              "一時保存",
+              "処理と連携",
+              "画面の流れ",
+              "失敗",
               "画面遷移",
               "外部連携",
-              "失敗",
               "業務の結果"
             ]
           },
@@ -84,7 +86,11 @@
                   "enum": [
                     "画面",
                     "処理",
-                    "外部"
+                    "外部",
+                    "承認",
+                    "申請",
+                    "確認",
+                    "自動の処理"
                   ]
                 }
               }
@@ -112,6 +118,58 @@
           },
           "通常の扱い": {
             "type": "boolean"
+          },
+          "操作する人": {
+            "type": "string",
+            "minLength": 1
+          },
+          "条件": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "名前",
+              "値"
+            ],
+            "properties": {
+              "名前": {
+                "type": "string",
+                "minLength": 1
+              },
+              "値": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "きっかけ": {
+            "enum": [
+              "画面の操作",
+              "承認",
+              "時刻"
+            ]
+          },
+          "相手": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "始まる画面": {
+            "type": "string",
+            "minLength": 1
+          },
+          "操作": {
+            "type": "string",
+            "minLength": 1
+          },
+          "行き先": {
+            "type": "string",
+            "minLength": 1
+          },
+          "止まる理由": {
+            "type": "string",
+            "minLength": 1
           },
           "食い違い": {
             "type": "object",
@@ -163,6 +221,52 @@
                   "minLength": 1,
                   "pattern": "^[0-9]+(-[0-9]+)?$"
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "できない操作": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "承認する人",
+          "操作",
+          "出典"
+        ],
+        "properties": {
+          "承認する人": {
+            "type": "string",
+            "minLength": 1
+          },
+          "操作": {
+            "type": "string",
+            "minLength": 1
+          },
+          "出典": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ファイル",
+              "見出し",
+              "行の範囲"
+            ],
+            "properties": {
+              "ファイル": {
+                "type": "string",
+                "minLength": 1
+              },
+              "見出し": {
+                "type": "string",
+                "pattern": "^[\\s\\S]*$"
+              },
+              "行の範囲": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[0-9]+(-[0-9]+)?$"
               }
             }
           }

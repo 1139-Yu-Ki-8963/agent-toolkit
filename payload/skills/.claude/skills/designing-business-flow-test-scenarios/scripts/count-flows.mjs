@@ -12,7 +12,12 @@ import { run as checkShape } from './check-shape.mjs';
 
 const { conditionRows, unheldRows } = createRequire(import.meta.url)('./check-scenarios.js');
 
-const EXCEPTION = ['差戻し', '引戻し', '取止め', '否認', '保留', '失敗'];
+// 結合の流れの種類(references/シナリオの割り出しの決まり.md の章「流れの種類と数える単位」の表)と、そのうち例外にする種類
+const COMBINED = ['承認の順', '差戻し', '引戻し', '取止め', '否認', '保留', '代理', '確認', '一時保存', '処理と連携', '画面の流れ', '失敗'];
+const COMBINED_EXCEPTION = ['差戻し', '引戻し', '取止め', '否認', '保留', '代理', '一時保存', '失敗'];
+// 総合の流れの種類と、そのうち例外にする種類
+const OVERALL = ['承認の順', '差戻し', '引戻し', '取止め', '否認', '保留', '代理', '画面遷移', '外部連携', '失敗', '業務の結果'];
+const OVERALL_EXCEPTION = ['差戻し', '引戻し', '取止め', '否認', '保留', '失敗'];
 const bounds = (r) => { const [a, b] = String(r).split('-').map(Number); return [a, b ?? a]; };
 
 // 出典が、確定した置き場の行の範囲の中にあるか
@@ -30,8 +35,13 @@ export function countFlows(flows, phase, rules, heldByTable = () => false) {
   const byNumber = new Map(flows.map((f) => [f.番号, f]));
   const conflicts = new Map(flows.map((f) => [f.番号, new Set(f.食い違い?.相手 ?? [])]));
   for (const f of flows) for (const n of f.食い違い?.相手 ?? []) conflicts.get(n)?.add(f.番号);
-  const kubun = (f) => (phase === '結合' ? (f.外部との連携 ? '外部結合' : '内部結合') : '');
-  const signature = (f) => JSON.stringify([f.経路の種類, f.段.map((s) => s.名前), f.承認する人]);
+  // 結合の外部との連携は、処理と連携の相手ときっかけから決める
+  const external = (f) => (phase === '結合'
+    ? f.経路の種類 === '処理と連携' && (f.きっかけ === '時刻' || (f.相手 ?? []).some((x) => x !== '自分のシステム'))
+    : Boolean(f.外部との連携));
+  const kubun = (f) => (phase === '結合' ? (external(f) ? '外部結合' : '内部結合') : '');
+  const signature = (f) => JSON.stringify([f.経路の種類, f.段.map((s) => s.名前), f.承認する人,
+    f.操作する人, f.操作, f.きっかけ, f.相手, f.条件, f.始まる画面, f.行き先, f.止まる理由]);
   const inBusiness = new Set(flows.filter((f) => f.出どころ === '業務の資料').map((f) => f.申請の種類).filter(Boolean));
   const seen = new Set(flows.filter((f) => f.出どころ === '業務の資料').map(signature));
   const not = (name, what) => `決めごと「${name}」が「${rule[name]}」: ${what}`;
@@ -43,7 +53,10 @@ export function countFlows(flows, phase, rules, heldByTable = () => false) {
     if (rule.資料に例も決まりも無い流れ === 'シナリオにしない' && !f.例か決まりがある) return not('資料に例も決まりも無い流れ', '資料に例も決まりも無い');
     if (f.経路の種類 === '失敗') {
       if (rule.次の段へ何も渡らない失敗 === 'シナリオにしない' && f.渡すもの.length === 0) return not('次の段へ何も渡らない失敗', '次の段へ何も渡らない');
-    } else if (rule['1 つの画面の中だけで終わる操作'] === 'シナリオにしない' && !f.外部との連携 && f.渡すもの.length === 0
+    } else if (phase === '結合' && f.経路の種類 === '画面の流れ') {
+      // 値を渡さず記録も変えない画面の操作は、画面が移っても数えない
+      if (rule['1 つの画面の中だけで終わる操作'] === 'シナリオにしない' && f.渡すもの.length === 0) return not('1 つの画面の中だけで終わる操作', '渡す値も変える記録も無い画面の操作');
+    } else if (rule['1 つの画面の中だけで終わる操作'] === 'シナリオにしない' && !external(f) && f.渡すもの.length === 0
       && f.段.every((s) => s.種類 === '画面') && new Set(f.段.map((s) => s.名前)).size === 1) return not('1 つの画面の中だけで終わる操作', `${f.段[0].名前} の中だけで終わる`);
     const only = rule.詳細設計にだけある申請の種類;
     if (only && f.出どころ === '詳細設計' && f.申請の種類 && !inBusiness.has(f.申請の種類)) {
@@ -60,9 +73,46 @@ export function countFlows(flows, phase, rules, heldByTable = () => false) {
   }
   return flows.map((f) => {
     const reason = reasons.get(f.番号);
-    const exception = EXCEPTION.includes(f.経路の種類) || f.通常の扱い === false;
+    const exception = phase === '結合'
+      ? COMBINED_EXCEPTION.includes(f.経路の種類)
+      : OVERALL_EXCEPTION.includes(f.経路の種類) || f.通常の扱い === false;
     return { 番号: f.番号, 流れ: f.流れ, 数える: !reason, 区分: kubun(f), 種類: exception ? '例外' : '主要', 理由: reason, 出典: f.出典, 出どころ: f.出どころ, シナリオ: '' };
   });
+}
+
+// 流れの表の、種類と 1 件の単位の外れを集める。総合は、種類と、総合で要る欄だけを見る
+export function unitErrors(flows, phase, cannot = []) {
+  const errors = [];
+  const at = (f) => `流れ ${f.番号}(${f.流れ})`;
+  const allowed = phase === '結合' ? COMBINED : OVERALL;
+  for (const f of flows) {
+    if (!allowed.includes(f.経路の種類)) errors.push(`${at(f)}: 経路の種類「${f.経路の種類}」が、${phase}の種類(${allowed.join('、')})でない`);
+    if (phase !== '結合') {
+      for (const key of ['外部との連携', '通常の扱い']) if (f[key] === undefined) errors.push(`${at(f)}: 総合の流れに、欄 ${key} が無い`);
+      if (f.経路の種類 === '外部連携' && f.外部との連携 === false) errors.push(`${at(f)}: 経路の種類が外部連携なのに、外部との連携が false である`);
+      continue;
+    }
+    if (f.経路の種類 === '処理と連携') {
+      if (!f.きっかけ) errors.push(`${at(f)}: 処理と連携の流れに、欄 きっかけ が無い`);
+      if (!f.相手?.length) errors.push(`${at(f)}: 処理と連携の流れに、欄 相手 が無い`);
+    }
+    if (f.経路の種類 === '画面の流れ') {
+      for (const key of ['始まる画面', '操作', '行き先']) if (!f[key]) errors.push(`${at(f)}: 画面の流れに、欄 ${key} が無い`);
+    }
+    if (f.経路の種類 === '承認の順') {
+      for (const s of f.段) if (s.種類 !== '承認') errors.push(`${at(f)}: 承認の順の段「${s.名前}」が、承認する段でない(段の種類「${s.種類}」)。申請と確認は段に入れず、承認で動く処理は処理と連携の流れにする`);
+      if (!f.承認する人.length) errors.push(`${at(f)}: 承認の順の流れに、承認する人が無い`);
+    }
+    if (f.経路の種類 === '差戻し' && f.承認する人.length !== 1) errors.push(`${at(f)}: 差戻しの流れの承認する人が ${f.承認する人.length} 人である。差し戻す人 1 人につき 1 件にする`);
+  }
+  if (phase !== '結合') return errors;
+  const covered = new Set([
+    ...flows.filter((f) => f.経路の種類 === '差戻し').flatMap((f) => f.承認する人),
+    ...cannot.filter((c) => c.操作 === '差戻し').map((c) => c.承認する人),
+  ]);
+  const approvers = new Set(flows.filter((f) => f.経路の種類 === '承認の順').flatMap((f) => f.承認する人));
+  for (const person of approvers) if (!covered.has(person)) errors.push(`承認する人「${person}」: 差戻しの流れも、欄「できない操作」の差戻しの記載も無い`);
+  return errors;
 }
 
 // この組の食い違いを指す指摘の key。流れ自身の欄を先に使い、相手の欄は、相手がこの流れを食い違いの相手に挙げるときだけ使う
@@ -108,7 +158,6 @@ function main(args) {
     const at = `流れ ${f.番号}(${f.流れ})`;
     if (numbers.has(f.番号)) errors.push(`${at}: 番号が重複している`);
     numbers.add(f.番号);
-    if (f.経路の種類 === '外部連携' && !f.外部との連携) errors.push(`${at}: 経路の種類が外部連携なのに、外部との連携が false である`);
     for (const s of f.出典) if (!insidePlaces(s, places.確定した置き場, work)) errors.push(`${at}: 出典 ${s.ファイル} ${s.行の範囲} 行が、確定した置き場の外である`);
     const sides = new Set(f.出典.flatMap((s) => places.確定した置き場.filter((p) => insidePlaces(s, [p], work)).map((p) => p.種類)));
     if (sides.size && !sides.has(f.出どころ)) errors.push(`${at}: 出どころが「${f.出どころ}」なのに、出典に${f.出どころ}の置き場の行が無い`);
@@ -117,6 +166,9 @@ function main(args) {
     for (const n of f.食い違い?.相手 ?? []) if (n === f.番号 || !numbers.has(n)) errors.push(`流れ ${f.番号}: 食い違いの相手 ${n} が、ほかの流れの番号でない`);
     if (f.食い違い && f.食い違い.相手.length && !f.食い違い.項目) errors.push(`流れ ${f.番号}: 食い違いの項目が空である`);
   }
+  const cannot = table.できない操作 ?? [];
+  for (const c of cannot) if (!insidePlaces(c.出典, places.確定した置き場, work)) errors.push(`できない操作(${c.承認する人}の${c.操作}): 出典 ${c.出典.ファイル} ${c.出典.行の範囲} 行が、確定した置き場の外である`);
+  errors.push(...unitErrors(flows, places.工程, cannot));
   let written = [];
   const findingsPath = path.join(tmp, '指摘.json');
   if (fs.existsSync(findingsPath)) {
