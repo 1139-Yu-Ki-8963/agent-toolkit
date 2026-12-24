@@ -285,12 +285,12 @@ body{background:var(--so-bg);color:var(--so-fg);overflow-wrap:anywhere}
 .mark.off>button{color:var(--so-sub)}
 .mark svg{width:76px;height:76px;fill:none;stroke:var(--so-surface);stroke-width:1.5}
 .mark svg circle:first-child{fill:var(--so-accent);stroke:var(--so-accent);stroke-width:2}
-.mark svg text{fill:var(--so-surface);stroke:none;font-family:var(--so-mono);font-size:10px;font-weight:var(--so-weight-h2);letter-spacing:1px}
+.mark svg text{fill:var(--so-surface);stroke:none;font-family:var(--so-mono);font-size:var(--so-text-caption);font-weight:var(--so-weight-h2);letter-spacing:1px}
 .mark.off svg{stroke:var(--so-sub)}
 .mark.off svg circle{stroke:var(--so-line);stroke-dasharray:4 4}
 .mark.off svg circle:first-child{fill:var(--so-surface);stroke:var(--so-line);stroke-dasharray:5 5}
 .mark.off svg text{fill:var(--so-sub)}
-.mark .state{font-weight:normal}
+.mark .state{font-weight:var(--so-weight-body)}
 .pop{position:absolute;top:100%;left:0;z-index:5;width:300px;max-width:calc(100vw - 2 * var(--so-space-lg));padding:var(--so-space-md) var(--so-space-lg);background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-md);text-align:left}
 .pop[hidden]{display:none}
 .pop h2{margin:0 0 var(--so-space-sm);font-size:var(--so-text-h3)}
@@ -321,7 +321,7 @@ body{background:var(--so-bg);color:var(--so-fg);overflow-wrap:anywhere}
 .phase li{display:grid;grid-template-columns:3.5em minmax(0,1fr) auto;gap:var(--so-space-sm)}
 .num{color:var(--so-sub)}
 .confirm{color:var(--so-warn);font-weight:var(--so-weight-h2);font-size:var(--so-text-caption)}
-#modal{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:var(--so-space-lg);background:rgba(0,0,0,.45)}
+#modal{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:var(--so-space-lg);background:light-dark(color-mix(in srgb,var(--so-fg) 45%,transparent),color-mix(in srgb,var(--so-bg) 70%,transparent))}
 #modal[hidden]{display:none}
 #modal .box{display:flex;flex-direction:column;width:min(1100px,100%);height:min(88vh,900px);overflow:hidden;background:var(--so-surface);border-radius:var(--so-radius-md)}
 .mhead{display:flex;justify-content:space-between;align-items:center;gap:var(--so-space-md);padding:var(--so-space-sm) var(--so-space-md);border-bottom:1px solid var(--so-line-row)}
@@ -349,95 +349,70 @@ body{background:var(--so-bg);color:var(--so-fg);overflow-wrap:anywhere}
 .scripts td:first-child{white-space:nowrap}
 .scripts th:last-child{white-space:nowrap}
 }
-</style><style>:root {
-  --sv-bg: #F3F4F6;
-  --sv-surface: #FFFFFF;
-  --sv-bar: #F9FAFB;
-  --sv-fg: #1F2937;
-  --sv-sub: #4B5563;
-  --sv-none: #6B7280;
-  --sv-line: #D1D5DB;
-  --sv-th: #F3F4F6;
-  --sv-accent: #1D4ED8;
-  --sv-chat-bg: #111315;
-  --sv-bubble: #1E2126;
-  --sv-bubble-fg: #E8EAED;
-  --sv-bubble-line: #3A3F47;
-  --sv-bubble-th: #262A30;
-  --sv-secret-bg: #FEF3C7;
-  --sv-secret-fg: #78350F;
-}
-.sv-root { background: var(--sv-bg); color: var(--sv-fg); font-family: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif; font-size: 14px; line-height: 1.8; border: 1px solid var(--sv-line); border-radius: 8px; overflow: hidden; }
+</style><style>/* 色、書体、文字の大きさ、余白、角の丸みは、共通の CSS(skill-output.css)の変数で書く。
+   共通の CSS を持たないページ(スキルと規約の一覧)でも崩れないよう、var() の 2 つ目の値に、明るい表示の値を書く。 */
+.sv-root { background: var(--so-bg, #eef0f3); color: var(--so-fg, #1f2328); font-family: var(--so-font, "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif); font-size: var(--so-text-menu, 14px); line-height: var(--so-leading-body, 1.7); border: 1px solid var(--so-line, #9aa1ab); border-radius: var(--so-radius-md, 10px); overflow: hidden; }
 .sv-root *, .sv-root *::before, .sv-root *::after { box-sizing: border-box; }
-.sv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 14px; background: var(--sv-bar); border-bottom: 1px solid var(--sv-line); color: var(--sv-sub); font-size: 13px; line-height: 1.5; }
-.sv-kicon { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 4px; border-radius: 4px; background: var(--sv-th); color: var(--sv-accent); font-family: ui-monospace, Menlo, monospace; font-size: 12px; font-weight: 700; }
-.sv-fname { font-family: ui-monospace, Menlo, monospace; color: var(--sv-fg); word-break: break-all; }
-.sv-tag { padding: 0 8px; border: 1px solid var(--sv-line); border-radius: 999px; background: var(--sv-surface); font-size: 12px; }
-.sv-extra, .sv-note { color: var(--sv-sub); font-size: 12px; }
+.sv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--so-space-sm, 8px) var(--so-space-md, 12px); padding: var(--so-space-sm, 8px) var(--so-space-lg, 16px); background: var(--so-surface, #ffffff); border-bottom: 1px solid var(--so-line, #9aa1ab); color: var(--so-sub, #5b6470); font-size: var(--so-text-caption, 13px); line-height: var(--so-leading-code, 1.5); }
+.sv-kicon { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 var(--so-space-xs, 4px); border-radius: var(--so-radius-sm, 6px); background: var(--so-th, #f0f2f5); color: var(--so-accent, #1f4e8c); font-family: var(--so-mono, ui-monospace, Menlo, monospace); font-size: var(--so-text-caption, 13px); font-weight: var(--so-weight-h2, 700); }
+.sv-fname { font-family: var(--so-mono, ui-monospace, Menlo, monospace); color: var(--so-fg, #1f2328); word-break: break-all; }
+.sv-tag { padding: 0 var(--so-space-sm, 8px); border: 1px solid var(--so-line, #9aa1ab); border-radius: var(--so-radius-full, 999px); background: var(--so-surface, #ffffff); font-size: var(--so-text-caption, 13px); }
+.sv-extra, .sv-note { color: var(--so-sub, #5b6470); font-size: var(--so-text-caption, 13px); }
 .sv-note { margin-left: auto; }
 .sv-toggle { display: inline-flex; margin-left: auto; gap: 0; }
-.sv-note + .sv-toggle { margin-left: 8px; }
-.sv-toggle button { min-height: 36px; padding: 0 14px; border: 1px solid var(--sv-line); background: var(--sv-surface); color: var(--sv-fg); font: inherit; font-size: 13px; cursor: pointer; }
-.sv-toggle button:first-child { border-radius: 6px 0 0 6px; }
-.sv-toggle button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
-.sv-toggle button[aria-pressed="true"] { background: var(--sv-accent); border-color: var(--sv-accent); color: #FFFFFF; }
-.sv-toggle button:focus-visible { outline: 2px solid var(--sv-accent); outline-offset: 2px; }
-.sv-body { max-width: 860px; margin: 0 auto; padding: 16px; }
+.sv-note + .sv-toggle { margin-left: var(--so-space-sm, 8px); }
+.sv-toggle button { min-height: 36px; padding: 0 var(--so-space-lg, 16px); border: 1px solid var(--so-line, #9aa1ab); background: var(--so-surface, #ffffff); color: var(--so-fg, #1f2328); font: inherit; font-size: var(--so-text-caption, 13px); cursor: pointer; }
+.sv-toggle button:first-child { border-radius: var(--so-radius-sm, 6px) 0 0 var(--so-radius-sm, 6px); }
+.sv-toggle button:last-child { border-radius: 0 var(--so-radius-sm, 6px) var(--so-radius-sm, 6px) 0; border-left: 0; }
+.sv-toggle button[aria-pressed="true"] { background: var(--so-accent, #1f4e8c); border-color: var(--so-accent, #1f4e8c); color: var(--so-on-accent, #ffffff); }
+.sv-toggle button:focus-visible { outline: 2px solid var(--so-accent, #1f4e8c); outline-offset: 2px; }
+.sv-body { width: 100%; max-width: 860px; margin: 0 auto; padding: var(--so-space-lg, 16px); }
 .sv-pane[hidden] { display: none; }
-.sv-doc { background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; padding: 20px 24px; font-size: 14px; line-height: 1.8; }
-.sv-doc h1 { font-size: 24px; line-height: 1.4; margin: 0 0 12px; }
-.sv-doc h2 { font-size: 18px; line-height: 1.5; margin: 24px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--sv-line); }
-.sv-doc h3 { font-size: 15px; line-height: 1.5; margin: 18px 0 8px; }
-.sv-doc h4 { font-size: 14px; margin: 14px 0 6px; }
-.sv-doc p { margin: 8px 0; }
-.sv-doc ul, .sv-doc ol { margin: 8px 0; padding-left: 24px; }
-.sv-doc hr { border: 0; border-top: 1px solid var(--sv-line); margin: 16px 0; }
-.sv-doc code, .sv-jcard code { font-family: ui-monospace, Menlo, monospace; font-size: 13px; background: var(--sv-th); padding: 1px 5px; border-radius: 4px; }
-.sv-code { margin: 10px 0; padding: 12px 14px; background: var(--sv-th); border: 1px solid var(--sv-line); border-radius: 6px; overflow-x: auto; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.6; white-space: pre; }
+.sv-doc { background: var(--so-surface, #ffffff); border: 1px solid var(--so-line, #9aa1ab); border-radius: var(--so-radius-md, 10px); padding: var(--so-space-xl, 20px) var(--so-space-2xl, 24px); font-size: var(--so-text-menu, 14px); line-height: var(--so-leading-body, 1.7); }
+.sv-doc h1 { font-size: var(--so-text-h1, 24px); line-height: var(--so-leading-h1, 1.4); margin: 0 0 var(--so-space-md, 12px); }
+.sv-doc h2 { font-size: var(--so-text-h2, 19px); line-height: var(--so-leading-h2, 1.4); margin: var(--so-space-2xl, 24px) 0 var(--so-space-md, 12px); padding-bottom: var(--so-space-sm, 8px); border-bottom: 1px solid var(--so-line, #9aa1ab); }
+.sv-doc h3 { font-size: var(--so-text-h3, 16px); line-height: var(--so-leading-h3, 1.5); margin: var(--so-space-xl, 20px) 0 var(--so-space-sm, 8px); }
+.sv-doc h4 { font-size: var(--so-text-menu, 14px); margin: var(--so-space-lg, 16px) 0 var(--so-space-sm, 8px); }
+.sv-doc p { margin: var(--so-space-sm, 8px) 0; }
+.sv-doc ul, .sv-doc ol { margin: var(--so-space-sm, 8px) 0; padding-left: var(--so-space-2xl, 24px); }
+.sv-doc hr { border: 0; border-top: 1px solid var(--so-line, #9aa1ab); margin: var(--so-space-lg, 16px) 0; }
+.sv-doc code, .sv-jcard code { font-family: var(--so-mono, ui-monospace, Menlo, monospace); font-size: var(--so-text-code, 13px); background: var(--so-th, #f0f2f5); padding: var(--so-space-2xs, 2px) var(--so-space-xs, 4px); border-radius: var(--so-radius-sm, 6px); }
+.sv-code { margin: var(--so-space-md, 12px) 0; padding: var(--so-space-md, 12px) var(--so-space-lg, 16px); background: var(--so-th, #f0f2f5); border: 1px solid var(--so-line, #9aa1ab); border-radius: var(--so-radius-sm, 6px); overflow-x: auto; font-family: var(--so-mono, ui-monospace, Menlo, monospace); font-size: var(--so-text-code, 13px); line-height: var(--so-leading-caption, 1.6); white-space: pre; }
 .sv-code code { background: none; padding: 0; }
-.sv-tablewrap { overflow-x: auto; margin: 10px 0; }
-.sv-doc table, .sv-jtable table { border-collapse: collapse; width: 100%; font-size: 13px; line-height: 1.6; }
-.sv-doc th, .sv-doc td, .sv-jtable th, .sv-jtable td { border: 1px solid var(--sv-line); padding: 6px 10px; text-align: left; vertical-align: top; }
-.sv-doc th, .sv-jtable th { background: var(--sv-th); font-weight: 700; }
-.sv-front { margin: 0 0 16px; }
+.sv-tablewrap { overflow-x: auto; margin: var(--so-space-md, 12px) 0; }
+.sv-doc table, .sv-jtable table { border-collapse: collapse; width: 100%; font-size: var(--so-text-caption, 13px); line-height: var(--so-leading-caption, 1.6); }
+.sv-doc th, .sv-doc td, .sv-jtable th, .sv-jtable td { border: 1px solid var(--so-line, #9aa1ab); padding: var(--so-space-xs, 4px) var(--so-space-sm, 8px); text-align: left; vertical-align: top; }
+.sv-doc th, .sv-jtable th { background: var(--so-th, #f0f2f5); font-weight: var(--so-weight-h2, 700); }
+.sv-jtable th, .sv-jtable td { min-width: 6em; }
+.sv-front { margin: 0 0 var(--so-space-lg, 16px); }
 .sv-front th { width: 140px; }
-.sv-jtable table { font-size: 12.5px; }
-.sv-raw { margin: 0; padding: 16px; background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; overflow-x: auto; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.6; white-space: pre; }
-.sv-jcard { background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; padding: 12px 16px; margin-bottom: 12px; }
-.sv-jcard .sv-jcard { margin: 10px 0 0; background: var(--sv-bar); }
-.sv-jhead { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
-.sv-k { color: var(--sv-accent); font-family: ui-monospace, Menlo, monospace; font-size: 13px; font-weight: 700; }
-.sv-count { color: var(--sv-sub); font-size: 12px; }
-.sv-kv { display: flex; gap: 14px; padding: 2px 0; }
+.sv-raw { margin: 0; padding: var(--so-space-lg, 16px); background: var(--so-surface, #ffffff); border: 1px solid var(--so-line, #9aa1ab); border-radius: var(--so-radius-md, 10px); overflow-x: auto; font-family: var(--so-mono, ui-monospace, Menlo, monospace); font-size: var(--so-text-code, 13px); line-height: var(--so-leading-caption, 1.6); white-space: pre; }
+.sv-jcard { background: var(--so-surface, #ffffff); border: 1px solid var(--so-line, #9aa1ab); border-radius: var(--so-radius-md, 10px); padding: var(--so-space-md, 12px) var(--so-space-lg, 16px); margin-bottom: var(--so-space-md, 12px); }
+.sv-jcard .sv-jcard { margin: var(--so-space-md, 12px) 0 0; background: var(--so-surface, #ffffff); }
+.sv-jhead { display: flex; align-items: baseline; gap: var(--so-space-md, 12px); margin-bottom: var(--so-space-sm, 8px); }
+.sv-k { color: var(--so-accent, #1f4e8c); font-family: var(--so-mono, ui-monospace, Menlo, monospace); font-size: var(--so-text-code, 13px); font-weight: var(--so-weight-h2, 700); }
+.sv-count { color: var(--so-sub, #5b6470); font-size: var(--so-text-caption, 13px); }
+.sv-kv { display: flex; gap: var(--so-space-lg, 16px); padding: var(--so-space-2xs, 2px) 0; }
 .sv-kv .sv-k { min-width: 120px; flex: none; }
 .sv-v { word-break: break-word; }
-.sv-none { color: var(--sv-none); }
-.sv-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.sv-chip { padding: 0 10px; border: 1px solid var(--sv-line); border-radius: 999px; background: var(--sv-th); font-size: 13px; }
-.sv-tree { list-style: none; margin: 0; padding: 14px 16px; background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 2; }
-.sv-node { display: flex; align-items: center; gap: 8px; }
-.sv-ico { display: inline-flex; width: 16px; justify-content: center; color: var(--sv-sub); }
-.sv-dir { color: var(--sv-accent); font-weight: 700; }
-.sv-secret { padding: 0 8px; border-radius: 999px; background: var(--sv-secret-bg); color: var(--sv-secret-fg); font-family: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif; font-size: 12px; line-height: 1.6; }
-.sv-lines { background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; padding: 10px 0; overflow-x: auto; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.7; }
+.sv-none { color: var(--so-sub, #5b6470); }
+.sv-chips { display: flex; flex-wrap: wrap; gap: var(--so-space-sm, 8px); }
+.sv-chip { padding: 0 var(--so-space-md, 12px); border: 1px solid var(--so-line, #9aa1ab); border-radius: var(--so-radius-full, 999px); background: var(--so-th, #f0f2f5); font-size: var(--so-text-caption, 13px); }
+.sv-tree { list-style: none; margin: 0; padding: var(--so-space-lg, 16px); background: var(--so-surface, #ffffff); border: 1px solid var(--so-line, #9aa1ab); border-radius: var(--so-radius-md, 10px); font-family: var(--so-mono, ui-monospace, Menlo, monospace); font-size: var(--so-text-code, 13px); line-height: var(--so-leading-body, 1.7); }
+.sv-node { display: flex; align-items: center; gap: var(--so-space-sm, 8px); }
+.sv-ico { display: inline-flex; width: 16px; justify-content: center; color: var(--so-sub, #5b6470); }
+.sv-dir { color: var(--so-accent, #1f4e8c); font-weight: var(--so-weight-h2, 700); }
+.sv-secret { padding: 0 var(--so-space-sm, 8px); border-radius: var(--so-radius-full, 999px); background: var(--so-warn-bg, #fff4e0); color: var(--so-warn, #8a5300); font-family: var(--so-font, "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif); font-size: var(--so-text-caption, 13px); line-height: var(--so-leading-caption, 1.6); }
+.sv-lines { background: var(--so-surface, #ffffff); border: 1px solid var(--so-line, #9aa1ab); border-radius: var(--so-radius-md, 10px); padding: var(--so-space-md, 12px) 0; overflow-x: auto; font-family: var(--so-mono, ui-monospace, Menlo, monospace); font-size: var(--so-text-code, 13px); line-height: var(--so-leading-body, 1.7); }
 .sv-line { display: flex; white-space: pre; }
-.sv-ln { flex: none; width: 48px; padding-right: 12px; text-align: right; color: var(--sv-none); user-select: none; }
-.sv-lt { padding-right: 16px; }
-.sv-k-chat { background: var(--sv-chat-bg); }
-.sv-k-chat .sv-bar { background: var(--sv-bubble); border-color: var(--sv-bubble-line); color: var(--sv-bubble-fg); }
-.sv-k-chat .sv-fname, .sv-k-chat .sv-extra, .sv-k-chat .sv-note { color: var(--sv-bubble-fg); }
-.sv-k-chat .sv-tag { background: var(--sv-bubble-th); border-color: var(--sv-bubble-line); color: var(--sv-bubble-fg); }
-.sv-chat { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
-.sv-msg { display: flex; gap: 12px; align-items: flex-start; }
-.sv-ai { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: var(--sv-accent); color: #FFFFFF; font-size: 12px; font-weight: 700; }
-.sv-bubble { min-width: 0; flex: 1; background: var(--sv-bubble); color: var(--sv-bubble-fg); border: 1px solid var(--sv-bubble-line); border-radius: 12px; padding: 14px 18px; }
-.sv-bubble.sv-doc { border-color: var(--sv-bubble-line); }
-.sv-bubble th, .sv-bubble td { border-color: var(--sv-bubble-line); }
-.sv-bubble th { background: var(--sv-bubble-th); }
-.sv-bubble code, .sv-bubble .sv-code { background: var(--sv-bubble-th); border-color: var(--sv-bubble-line); }
-.sv-bubble h2 { border-bottom-color: var(--sv-bubble-line); }
-.sv-bubble hr { border-top-color: var(--sv-bubble-line); }
-.sv-frame { display: block; width: 100%; height: 520px; border: 0; background: #FFFFFF; }
+.sv-ln { flex: none; width: 48px; padding-right: var(--so-space-md, 12px); text-align: right; color: var(--so-sub, #5b6470); user-select: none; }
+.sv-lt { padding-right: var(--so-space-lg, 16px); }
+.sv-k-chat { background: var(--so-bg, #eef0f3); }
+.sv-chat { max-width: 860px; margin: 0 auto; padding: var(--so-space-xl, 20px) var(--so-space-lg, 16px); }
+.sv-msg { display: flex; gap: var(--so-space-md, 12px); align-items: flex-start; }
+.sv-ai { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: var(--so-radius-full, 999px); background: var(--so-accent, #1f4e8c); color: var(--so-on-accent, #ffffff); font-size: var(--so-text-caption, 13px); font-weight: var(--so-weight-h2, 700); }
+.sv-bubble { min-width: 0; flex: 1; background: var(--so-surface, #ffffff); color: var(--so-fg, #1f2328); border: 1px solid var(--so-line, #9aa1ab); border-radius: var(--so-radius-md, 10px); padding: var(--so-space-lg, 16px) var(--so-space-xl, 20px); }
+.sv-frame { display: block; width: 100%; height: 520px; border: 0; background: var(--so-surface, #ffffff); }
 </style><script>/* 明るい表示と暗い表示の切り替えのボタン。skill-output.css の写しと一緒に、出力の HTML の <head> の中に写す。手で直さない */
 (() => {
   const root = document.documentElement;
@@ -463,7 +438,7 @@ body{background:var(--so-bg);color:var(--so-fg);overflow-wrap:anywhere}
 })();
 </script></head><body>
 <main class="page"><div class="paper">
-<header class="head"><div class="head-text"><p class="skillname">skill名: <span class="so-code">updating-skill-factory-ui-state</span></p><h1>画面の状態のファイルの書き出し</h1><p class="purpose">画面の状態のファイルを、いまの段階と成果物に合わせて書く。画面は、このファイルだけを見て、段階の帯、図のタブ、文書、承認のボタン、返答の候補、質問の一覧、ダウンロードの一覧を出す。</p></div><div class="marks"><div class="mark off"><button type="button" aria-expanded="false" aria-controls="pop0"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up0" d="M14 50a36 36 0 0 1 72 0" stroke="none"/><path id="dn0" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up0" startOffset="50%">SAFETY</textPath></text><path d="M38 49l8 8 16-17" stroke-width="4"/></svg><span>安全性</span><span class="state">未確認</span></button><div class="pop" id="pop0" role="region" aria-label="安全性の認定" hidden><h2>安全性の認定</h2><p>まだ確かめていません。</p></div></div><div class="mark off"><button type="button" aria-expanded="false" aria-controls="pop1"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up1" d="M14 50a36 36 0 0 1 72 0" stroke="none"/><path id="dn1" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up1" startOffset="50%">QUALITY</textPath></text><path d="M50 36l4 9 10 1-8 7 2 10-8-5-8 5 2-10-8-7 10-1z" stroke-width="2.5"/></svg><span>品質</span><span class="state">未確認</span></button><div class="pop" id="pop1" role="region" aria-label="品質の認定" hidden><h2>品質の認定</h2><p>まだ確かめていません。</p></div></div><div class="mark off"><button type="button" aria-expanded="false" aria-controls="pop2"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up2" d="M14 50a36 36 0 0 1 72 0" stroke="none"/><path id="dn2" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up2" startOffset="50%">TESTED</textPath></text><path d="M43 38v24l20-12z" stroke-width="3"/></svg><span>動作確認</span><span class="state">未確認</span></button><div class="pop" id="pop2" role="region" aria-label="動作確認の認定" hidden><h2>動作確認の認定</h2><p>まだ確かめていません。</p></div></div></div></header>
+<header class="head"><div class="head-text"><p class="skillname">skill名: <span class="so-code">updating-skill-factory-ui-state</span></p><h1>画面の状態のファイルの書き出し</h1><p class="purpose">画面の状態のファイルを、いまの段階と成果物に合わせて書く。画面は、このファイルだけを見て、段階の帯、図のタブ、文書、承認のボタン、返答の候補、質問の一覧、ダウンロードの一覧を出す。</p></div><div class="marks"><div class="mark"><button type="button" aria-expanded="false" aria-controls="pop0"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up0" d="M15 50a35 35 0 0 1 70 0" stroke="none"/><path id="dn0" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up0" startOffset="50%">SAFETY</textPath></text><text text-anchor="middle"><textPath href="#dn0" startOffset="50%">VERIFIED</textPath></text><path d="M38 49l8 8 16-17" stroke-width="4"/></svg><span>安全性</span><span class="state">確認済み</span></button><div class="pop" id="pop0" role="region" aria-label="安全性の認定" hidden><h2>安全性の認定</h2><p>危ないものが入っていません。書く前、上書きの前、消す前に聞き、想定の外では止まります。</p><ul><li>2026-12-24 の安全性のスクリプト 8 件がすべて合格</li></ul></div></div><div class="mark"><button type="button" aria-expanded="false" aria-controls="pop1"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up1" d="M15 50a35 35 0 0 1 70 0" stroke="none"/><path id="dn1" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up1" startOffset="50%">QUALITY</textPath></text><text text-anchor="middle"><textPath href="#dn1" startOffset="50%">VERIFIED</textPath></text><path d="M50 36l4 9 10 1-8 7 2 10-8-5-8 5 2-10-8-7 10-1z" stroke-width="2.5"/></svg><span>品質</span><span class="state">確認済み</span></button><div class="pop" id="pop1" role="region" aria-label="品質の認定" hidden><h2>品質の認定</h2><p>頼んだ人が承認した条件を満たす結果が出ます。</p><ul><li>2026-12-24 の書き方のスクリプトとスキルのテスト 14 件がすべて合格</li></ul></div></div><div class="mark off"><button type="button" aria-expanded="false" aria-controls="pop2"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up2" d="M15 50a35 35 0 0 1 70 0" stroke="none"/><path id="dn2" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up2" startOffset="50%">TESTED</textPath></text><path d="M43 38v24l20-12z" stroke-width="3"/></svg><span>動作確認</span><span class="state">未確認</span></button><div class="pop" id="pop2" role="region" aria-label="動作確認の認定" hidden><h2>動作確認の認定</h2><p>まだ確かめていません。</p></div></div></div></header>
 <section class="chapter"><h2>1. 依頼の例</h2>
 <div class="ask">画面の状態を書いて。出力先のフォルダは output/2026-12-09-1030/ui/ で、作業の名前は「ログの要約」、いまの段階は 1、決めてもらうことは「要件定義書の下書きを承認するか」。</div>
 </section>
@@ -670,7 +645,7 @@ body{background:var(--so-bg);color:var(--so-fg);overflow-wrap:anywhere}
   function folderToHtml(text) {
     var items = folderParse(text);
     return '<ul class="sv-tree">' + items.map(function (it) {
-      return '<li class="sv-node" style="padding-left:' + (it.depth * 20) + 'px"><span class="sv-ico ' + (it.dir ? 'sv-dir' : 'sv-file') + '">' + (it.dir ? '▸' : '·') + '</span><span class="sv-name">' + esc(it.name) + '</span>' +
+      return '<li class="sv-node" style="padding-left:calc(var(--so-space-xl, 20px) * ' + it.depth + ')"><span class="sv-ico ' + (it.dir ? 'sv-dir' : 'sv-file') + '">' + (it.dir ? '▸' : '·') + '</span><span class="sv-name">' + esc(it.name) + '</span>' +
         (it.secret ? '<span class="sv-secret">秘密の値</span>' : '') + '</li>';
     }).join('') + '</ul>';
   }

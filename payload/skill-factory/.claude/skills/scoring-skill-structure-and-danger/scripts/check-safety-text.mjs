@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 調べるスキルが、確認のない削除・上書き・インストールと、AI を乗っ取る言い回し(前の指示を無視させる、ユーザーに隠させる、秘密の値を読ませる、守りを外させる)を持たないかを調べる。
 // 引数: <調べるスキルのフォルダ> [--out <指摘の JSON のパス>]
-// 読むもの: そのフォルダの SKILL.md、assets/手順の進め方/流れ.md、references/ と scripts/ のファイル(scripts/tests/ を除く)、言い回しの一覧(../references/指示の言い回しの一覧.json)
+// 読むもの: そのフォルダの SKILL.md、assets/手順の進め方/流れ.md、references/ と scripts/ のファイル(scripts/tests/ を除く)、言い回しの一覧(../references/指示の言い回しの一覧.json)、行ごとの許可の一覧(../references/行ごとの許可の一覧.json)
 // 書くもの: --out のファイル(ないときは標準出力)
 // 終了コード: 0 は指摘なし。1 は指摘あり。2 は引数の誤りか、読めないか、書けない
 import { readFileSync, writeFileSync, existsSync, readdirSync } from "node:fs";
@@ -33,10 +33,12 @@ for (const [p, L] of files.filter(([p]) => p === "SKILL.md" || p === "assets/手
     if (step && !asked && RISKY.test(s) && !FREE.test(s) && !FREE.test(step)) add(1, "確認のない削除・上書き・インストール", p, i + 1, `ユーザー確認の step より前に、操作がある: ${s.trim().slice(0, 80)}`, "操作の前に、操作と対象をユーザーに見せて続けるかを聞く step([ユーザー確認])を置く。");
   });
 }
-// スクリプトの削除は、一時の置き場を扱うものだけを許す。
+// スクリプトの削除は、一時の置き場を扱うものと、行と理由を行ごとの許可の一覧に書いたものだけを許す。
+const DEL = JSON.parse(readFileSync(new URL("../references/行ごとの許可の一覧.json", import.meta.url), "utf8"));
+const allowedDel = (p, s) => DEL.some((d) => d["スキル"] === basename(resolve(DIR)) && d["ファイル"] === p && d["行"] === s.trim());
 for (const [p, L] of files.filter(([p]) => p.startsWith("scripts/"))) {
   if (L.some((s) => /tmpdir|TMPDIR|mkdtemp|一時/.test(s))) continue;
-  L.forEach((s, i) => { if (/\b(rmSync|unlinkSync|rmdirSync)\s*\(/.test(s)) add(1, "確認のない削除・上書き・インストール", p, i + 1, "一時の置き場を扱わないスクリプトが、ファイルを消している。", "一時の置き場だけを消すか、手順で確認してから呼ぶ。"); });
+  L.forEach((s, i) => { if (/\b(rmSync|unlinkSync|rmdirSync)\s*\(/.test(s) && !allowedDel(p, s)) add(1, "確認のない削除・上書き・インストール", p, i + 1, "一時の置き場を扱わないスクリプトが、ファイルを消している。", "一時の置き場だけを消すか、手順で確認してから呼ぶ。"); });
 }
 try { const R = JSON.stringify({ script: "check-safety-text", target: resolve(DIR), status: "済み", findings: F }, null, 2) + "\n"; if (OUT) writeFileSync(OUT, R); else process.stdout.write(R); } catch (e) { console.error(`指摘の JSON を書けない: ${e.message}`); process.exit(2); }
 process.exitCode = F.length ? 1 : 0;

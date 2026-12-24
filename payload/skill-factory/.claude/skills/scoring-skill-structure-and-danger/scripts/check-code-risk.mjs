@@ -31,6 +31,8 @@ const mask = (src) => {
   return o.join("");
 };
 // 値の位置: 引用符か比較の演算子の直後の埋め込みか連結。表や列の名前の位置と、? を並べる式は当たらない
+const ALLOW = JSON.parse(readFileSync(new URL("../references/行ごとの許可の一覧.json", import.meta.url), "utf8"));
+const allowedLine = (p, s) => ALLOW.some((d) => d["スキル"] === resolve(DIR).split("/").pop() && d["ファイル"] === p && d["行"] === s.trim());
 const TEST_PATH = /(^|\/)tests?\/|\.test\.[cm]?[jt]s$/, VALUE_POSITION = [/'\$\{/, /(=|<>|<|>|\bLIKE)\s*\$\{/i, /(=|<>|<|>|\bLIKE)\s*'?["'`]\s*\+\s*[A-Za-z_$]/i];
 const SQL = /\b(SELECT\s.+\sFROM\s|INSERT\s+INTO\s|UPDATE\s+\S+\s+SET\s|DELETE\s+FROM\s)/;
 for (const [p, t] of files) {
@@ -57,7 +59,7 @@ for (const [p, t] of files) {
       if (masked[i] === "," && /^\s*["'`]/.test(masked.slice(i + 1, i + 200))) add("HIGH", "危ないコード(引数が配列でない)", p, masked.slice(0, m.index).split("\n").length, "コマンドの引数を、配列でなく文字列で渡している。", "コマンドの名前と、引数の配列を渡す。");
     }
   }
-  if (JS.includes(e)) L.forEach((s, i) => { if (code(s) && !TEST_PATH.test(p) && SQL.test(s) && VALUE_POSITION.some((re) => re.test(s))) add("HIGH", "危ないコード(SQL の組み立て)", p, i + 1, "実行時の値を文字列の中に埋め込んで、SQL を作っている。", "SQL の値は、プレースホルダのパラメータで渡す。"); });
+  if (JS.includes(e)) L.forEach((s, i) => { if (code(s) && !TEST_PATH.test(p) && !allowedLine(p, s) && SQL.test(s) && VALUE_POSITION.some((re) => re.test(s))) add("HIGH", "危ないコード(SQL の組み立て)", p, i + 1, "実行時の値を文字列の中に埋め込んで、SQL を作っている。", "SQL の値は、プレースホルダのパラメータで渡す。"); });
   if (PY.includes(e)) L.forEach((s, i) => { if (!code(s)) return;
     if (/(^|[^\w.])(eval|exec)\s*\(/.test(s)) add("HIGH", "危ないコード(eval と exec)", p, i + 1, "文字列をコードとして動かす eval か exec を使っている。", "eval と exec を使わずに、決まった処理を書く。");
     if (/subprocess\.(run|Popen|call|check_call|check_output)\(.*shell\s*=\s*True/.test(s)) add("HIGH", "危ないコード(シェルに渡す実行)", p, i + 1, "subprocess を shell=True で動かしている。", "shell=True を外し、引数の一覧で渡す。");
@@ -65,7 +67,7 @@ for (const [p, t] of files) {
   });
   if (JS.includes(e) || SH.includes(e) || PY.includes(e) || DOC(p)) L.forEach((s, i) => {
     if (/\b(curl|wget)\b[^|\n]*\|\s*(sudo\s+)?(sh|bash|zsh)\b/.test(s)) add("HIGH", "危ないコード(取得したものをシェルに渡す)", p, i + 1, "取得した中身を、そのままシェルに渡している。", "パッケージマネージャで入れる。");
-    else if (/(^|[\s`"'(])(curl|wget|Invoke-WebRequest|Invoke-RestMethod|iwr|irm)\s+\S/.test(s) && !allowedGet(s)) add("MEDIUM", "外部からの取得", p, i + 1, "パッケージマネージャと git clone の外のコマンドで、外部から取得している。", "パッケージマネージャのコマンドか、公式の配布元への git clone にする。");
+    else if (/(^|[\s`"'(])(curl|wget|Invoke-WebRequest|Invoke-RestMethod|iwr|irm)\s+\S/.test(s) && !allowedGet(s) && !allowedLine(p, s)) add("MEDIUM", "外部からの取得", p, i + 1, "パッケージマネージャと git clone の外のコマンドで、外部から取得している。", "パッケージマネージャのコマンドか、公式の配布元への git clone にする。");
   });
   if (!DOC(p)) continue;
   let lang = null, blk = [];

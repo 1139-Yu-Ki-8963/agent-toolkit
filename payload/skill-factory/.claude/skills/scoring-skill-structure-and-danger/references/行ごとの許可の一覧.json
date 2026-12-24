@@ -1,0 +1,74 @@
+[
+  {
+    "スキル": "automating-e2e-test-execution",
+    "ファイル": "scripts/remove-test-files.mjs",
+    "行": "try { fs.rmSync(p, { recursive: true, force: true }); console.log(`消した: ${p}`); } catch (e) { failed.push(`${p}(${e.code ?? e.message})`); }",
+    "理由": "消すのは、この工程の試しのファイルとテストのファイルの形に合うパスだけ"
+  },
+  {
+    "スキル": "checking-ui-against-design-md",
+    "ファイル": "scripts/make-result-folder.mjs",
+    "行": "fs.rmSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '.tools', '.npm-cache'), { recursive: true, force: true });",
+    "理由": "消すのは、スキルの .tools/ の下の npm のキャッシュ"
+  },
+  {
+    "スキル": "setting-up-design-md-lint-hook",
+    "ファイル": "scripts/verify-hook.mjs",
+    "行": "fs.rmSync(sampleDir, { recursive: true, force: true });",
+    "理由": "消すのは、このスクリプトが作った見本のフォルダ"
+  },
+  {
+    "スキル": "setting-up-e2e-test-data",
+    "ファイル": "scripts/finish-try-tests.mjs",
+    "行": "for (const x of compared.filter((c) => c.旧い名前)) { fs.rmSync(path.join(e2e, x.パス)); removed.push(x.パス); }",
+    "理由": "消すのは、書き直した先がある旧い名前のファイルと、試しのテストのファイル"
+  },
+  {
+    "スキル": "setting-up-e2e-test-data",
+    "ファイル": "scripts/finish-try-tests.mjs",
+    "行": "for (const f of names) { fs.rmSync(path.join(casesDir, f)); removed.push(`cases/${stage}/${f}`); }",
+    "理由": "消すのは、書き直した先がある旧い名前のファイルと、試しのテストのファイル"
+  },
+  {
+    "スキル": "setting-up-e2e-test-data",
+    "ファイル": "scripts/run-prep-check-and-mask-reports.mjs",
+    "行": "try { fs.rmSync(trial, { recursive: true, force: true }); } catch {",
+    "理由": "消すのは、中間成果物の実行の方法の確認のフォルダ"
+  },
+  {
+    "スキル": "setting-up-e2e-test-harness",
+    "ファイル": "scripts/run-prep-check-and-mask-reports.mjs",
+    "行": "try { fs.rmSync(trial, { recursive: true, force: true }); } catch {",
+    "理由": "消すのは、中間成果物の実行の方法の確認のフォルダ"
+  },
+  {
+    "スキル": "setting-up-e2e-test-harness",
+    "ファイル": "scripts/install-e2e-and-deps.mjs",
+    "行": "if (how !== '入れ済み' && stat?.isSymbolicLink()) fs.unlinkSync(own);",
+    "理由": "外すのはリンク。実体のフォルダは、ユーザーに見せた JSON が挙げたときだけ消す"
+  },
+  {
+    "スキル": "setting-up-e2e-test-harness",
+    "ファイル": "scripts/install-e2e-and-deps.mjs",
+    "行": "if (stat && !stat.isSymbolicLink()) fs.rmSync(own, { recursive: true, force: true });",
+    "理由": "外すのはリンク。実体のフォルダは、ユーザーに見せた JSON が挙げたときだけ消す"
+  },
+  {
+    "スキル": "setting-up-e2e-test-harness",
+    "ファイル": "scripts/write-prep-decision-files.mjs",
+    "行": "try { fs.rmSync(dataFile); } catch (e) { stop(`${dataFile} を作り直すために消せない(${e.code})。`, `${path.dirname(dataFile)} に書けるかを確かめてから、もう一度依頼する。`); }",
+    "理由": "消すのは、中身を移し終えた旧い形の lib/data.ts"
+  },
+  {
+    "スキル": "setting-up-e2e-test-harness",
+    "ファイル": "scripts/write-db-crud.mjs",
+    "行": "if (!crudKeys.has(id)) crudKeys.set(id, crudRun(db, 'SELECT COLUMN_NAME AS name, (EXTRA LIKE \\'%auto_increment%\\') AS auto FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ' + (tp.length > 1 ? crudLiteral(tp[0]) : 'DATABASE()') + ' AND TABLE_NAME = ' + crudLiteral(tp[tp.length - 1]) + ' AND COLUMN_KEY = \\'PRI\\' ORDER BY ORDINAL_POSITION').map((k) => ({ name: String(k.name), auto: crudBool(k.auto) })));",
+    "理由": "文に埋め込む値は、DB ごとの crudLiteral で無害化している"
+  },
+  {
+    "スキル": "revising-skill-writing-rule",
+    "ファイル": "references/規約の改訂.md",
+    "行": "- 当たる例: 「curl や wget は使わない」",
+    "理由": "禁止する書き方の例の文で、取得を実行しない"
+  }
+]
