@@ -324,9 +324,9 @@ OS ごとのインストールのコマンド:
 
 | パス | 役割 | 使う step |
 |---|---|---|
-| `scripts/check-final-outputs.mjs` | 最終出力の表の、出力の種類が「ファイル」と「フォルダ」の行を、作業フォルダの中身と比べる | 4-1 |
+| `scripts/check-final-outputs.mjs` | SKILL.md の最終出力の表の、出力の種類が「ファイル」と「フォルダ」の行を、作業フォルダの中身と比べる。 | 4-1 |
 | `scripts/count-log-levels.mjs` | ログファイルから `ERROR` か `WARN` を含む行を抜き出し、それぞれの行の数と、行の文の日時を除いた部分が同じ行ごとの件数の多い上位 3 つを数えて、ログの集計の JSON に書く。読めないときと抜き出せないときは、理由とユーザーが次にすることを標準エラーに出す | 3-1 |
-| `scripts/check-shape.mjs` | ログの集計の JSON を、形のファイルで確かめる | 3-2 |
+| `scripts/check-shape.mjs` | 確かめる JSON が、形のファイル(JSON Schema)に合うかを Ajv で確かめる。形のファイル自体が、閉じた形と必須の欄と空でない文字列を持つかも確かめる | 3-2 |
 | `scripts/check-links.mjs` | ログの集計の JSON の、ログファイルの行を指す引用を確かめる | 3-3 |
 | `scripts/fingerprint.mjs` | 指摘の指紋を作り、前の回と比べる | なし(全体の決まりが使う) |
 | `scripts/load-ajv.mjs` | ツールのフォルダから Ajv を読む | なし(ほかのスクリプトが読む) |

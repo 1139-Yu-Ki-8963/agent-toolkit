@@ -5,6 +5,7 @@
 - テスト計画書のパス: skills/summarizing-logs/tests/テスト計画書.md
 - テスト対象のスキルのフォルダ: skills/summarizing-logs
 - 実行日時: 2026-12-09-1030
+- スキルの中身のハッシュ値: ea89b9c4d817
 
 ## ケースごとの判定
 

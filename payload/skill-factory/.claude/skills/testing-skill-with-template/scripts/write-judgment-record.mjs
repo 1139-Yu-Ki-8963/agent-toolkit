@@ -94,6 +94,7 @@ const values = {
   テスト計画書のパス: plan.テスト計画書のパス,
   テスト対象のスキルのフォルダ: plan.テスト対象のスキルのフォルダ,
   実行日時のフォルダの名前: path.basename(list.実行日時のフォルダ),
+  スキルの中身のハッシュ値: list.スキルの中身のハッシュ値,
   持つ対象の数: targets.filter((t) => t.ids.length > 0).length,
   全対象の数: targets.length,
 };

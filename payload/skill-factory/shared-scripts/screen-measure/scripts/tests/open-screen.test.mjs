@@ -41,6 +41,7 @@ test('css のファイルの一覧は、外のフォルダと e2e/ を除く', (
     fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true });
     fs.writeFileSync(path.join(root, f), '');
   }
+  // フォルダを読む順は環境で変わるので、並べてから比べる
   assert.deepEqual(listCssFiles(root).sort(), ['public/a.css', 'src/b.scss']);
 });
 
@@ -68,10 +69,12 @@ test('実際のブラウザで、開ける画面を測り、権限がない利�
   const e2e = path.join(root, 'e2e');
   const out = path.join(tmp, 'out');
   const users = await listLoginUsers(e2e);
+  // 利用者の並びは確かめる対象でないので、並べてから比べる
   assert.deepEqual(users.map((u) => u.role).sort(), ['店員', '店長']);
   const staff = users.find((u) => u.role === '店員').name;
   const manager = users.find((u) => u.role === '店長').name;
   const secretText = fs.readFileSync(path.join(e2e, 'secrets', 'users.env'), 'utf8');
+  // = の後ろの値だけが、出力に漏れてはいけない文字なので、パスワードの行から値を取り出す
   const secrets = secretText.split('\n').filter((l) => /PASSWORD=/.test(l)).map((l) => l.split('=')[1]);
 
   const a = await openScreen({ e2eDir: e2e, screen: '/orders/search', user: staff, outDir: out, name: 'search', projectDir: root });

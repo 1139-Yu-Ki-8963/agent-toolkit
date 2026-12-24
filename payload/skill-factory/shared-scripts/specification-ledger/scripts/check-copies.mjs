@@ -21,6 +21,7 @@ function readSetting(root) {
 
 // ~ で始まるパスと、絶対パス(/ で始まるものと、ドライブ名で始まるもの)
 export function isAbsoluteOrHome(p) {
+  // Windows のドライブ名(「C:/」と「C:\」)は、ほかの OS の path.isAbsolute が絶対パスとしないので、形で見つける
   return p.startsWith('~') || path.isAbsolute(p) || /^[A-Za-z]:[\\/]/.test(p);
 }
 
@@ -48,6 +49,7 @@ function readList(dir) {
   const db = new DatabaseSync(':memory:');
   db.exec(fs.readFileSync(catalog, 'utf8'));
   const head = JSON.parse(db.prepare('SELECT body FROM shared_file WHERE name = ?').get('specification-ledger').body);
+  // 一覧に登録した順に確かめるため、seq の順に並べる
   return { ...head, スキル: db.prepare('SELECT i.name, u.body FROM shared_use u JOIN item i ON i.id = u.item_id WHERE u.shared = ? ORDER BY u.seq').all('specification-ledger').map((r) => ({ 名前: r.name, ...JSON.parse(r.body) })) };
 }
 

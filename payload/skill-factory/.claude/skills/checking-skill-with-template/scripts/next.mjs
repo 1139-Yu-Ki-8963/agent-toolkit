@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { contentHash } from './content-hash.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const skillDir = () => process.env.CHECKING_SKILL_WITH_TEMPLATE_SKILL_DIR || path.resolve(HERE, '..');
@@ -87,6 +88,11 @@ export const STEPS = {
       const [link, realPath] = lines(r.stdout);
       c.set('対象のスキルのリンクのままの絶対パス', link);
       c.set('対象のスキルの実体のパス', realPath);
+      // 照合の間にスキルが変わっても、始めたときの中身と結果を結び付けられるように、ここで計算する。計算できないときは、結果の JSON を書く step 3-9 が止まる
+      const d = new Date();
+      const p = (n) => String(n).padStart(2, '0');
+      c.set('照合を始めた日時', `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`);
+      try { c.set('スキルの中身のハッシュ値', contentHash(realPath)); } catch { c.set('スキルの中身のハッシュ値', null); }
     },
     next: { 0: '3-3' },
   },

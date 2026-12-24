@@ -27,6 +27,7 @@ test('runner は実行ごとに空欄を埋め、何回目かの回答を選び�
   const one = fs.readFileSync(path.join(w.tmp, '実行役への指示文/S1-1.md'), 'utf8');
   assert.match(one, new RegExp(`作業フォルダは ${run}/S1/ です`));
   assert.match(one, new RegExp(`${run}/S1/skills/memo/SKILL\\.md を、ファイルを読むツールで全文読み`));
+  assert.ok(one.includes(`相対パスは、${fs.realpathSync(w.root)} からのパスです`), '相対パスの基準のフォルダを絶対パスで書く');
   assert.match(one, /\n {3}メモを作って。\n/);
   assert.match(one, /\n {3}書く\n {3}はい\n/, '回答は読点で区切って 1 行に 1 つ並べ、空欄の行の字下げをそろえる');
   assert.match(one, /上限を超えた\(step <その時点の step の番号>\)/, '値のない山かっこは残す');
@@ -53,6 +54,7 @@ test('judge は判定する組の行を埋め、third は割れた組だけを�
   fs.writeFileSync(path.join(w.root, run, 'S2-1-実行の記録.md'), record);
   assert.equal(runIn(w, 'make-prompts.mjs', 'judge', w.tmp).status, 0);
   const j = fs.readFileSync(path.join(w.tmp, '判定者への指示文.md'), 'utf8');
+  assert.ok(j.includes(`実行日時のフォルダは ${path.join(fs.realpathSync(w.root), run)} です`), '実行日時のフォルダを絶対パスで書く');
   assert.match(j, /\n {3}ケースの番号: 4、シナリオの番号: S1、何回目か: 1、/);
   assert.match(j, /\n {3}ケースの番号: 5、シナリオの番号: S2、何回目か: 1、/);
   fs.writeFileSync(path.join(w.tmp, '判定の結果.json'), JSON.stringify({ 判定: [], 割れた組: ['5:S2-1'] }));

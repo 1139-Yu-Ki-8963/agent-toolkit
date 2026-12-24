@@ -41,7 +41,7 @@ test('どちらも「指摘なし」のときは「指摘なし」を終了コ�
 test('決めた形でない返り値と、ないファイルと、引数がないときは終了コード 2 で中止の 2 行を出す', () => {
   const bad = run(file('g.md', '指摘なし\n'), file('h.md', '確かめました。問題はありません。\n'));
   assert.equal(bad.status, 2);
-  assert.match(bad.stderr, /^理由: 照合者 の返り値が決めた形と違う\(確かめました。問題はありません。\)。\nユーザーが次にすること: /);
+  assert.match(bad.stderr, /^理由: レビュアー の返り値が決めた形と違う\(確かめました。問題はありません。\)。\nユーザーが次にすること: /);
   assert.equal(run(path.join(tmp, 'ない.md')).status, 2);
   assert.equal(run().status, 2);
 });

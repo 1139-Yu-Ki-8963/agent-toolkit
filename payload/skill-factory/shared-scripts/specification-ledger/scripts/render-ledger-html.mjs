@@ -35,14 +35,22 @@ function upDrift(S, upNo, approvedFp, now) {
 
 function prepare(db) {
   return {
+    // 要件は、読む人が番号で探せるように、仕様の番号の順に並べる
     reqs: db.prepare('SELECT r.spec_no, r.status, r.doc, r.line, r.text, r.fp, f.name AS feature FROM requirement r LEFT JOIN feature f ON f.id = r.feature ORDER BY r.spec_no').all(),
+    // 同じ spec.db なら同じ HTML になるように、基本設計の番号の順に並べる
     bdOf: db.prepare("SELECT l.bd, l.req_fp, l.bd_fp, l.approval_id, b.status, b.doc, b.line, b.text, b.fp FROM req_basic_link l LEFT JOIN basic_design b ON b.spec_no = l.bd WHERE l.req = ? AND l.state = '有効' ORDER BY l.bd"),
+    // 同じ理由で、詳細設計の番号の順に並べる
     ddOf: db.prepare("SELECT y.dd, y.bd_fp, y.dd_fp, y.approval_id, d.status, d.doc, d.line, d.text, d.fp FROM basic_detail_link y LEFT JOIN detailed_design d ON d.spec_no = y.dd WHERE y.bd = ? AND y.state = '有効' ORDER BY y.dd"),
+    // 同じ理由で、コードの記号の鍵の順に並べる
     symOf: db.prepare("SELECT c.sym_key, c.sym_fp, c.dd_fp, c.approval_id, s.file, s.line, s.name, s.fp FROM detail_code_link c LEFT JOIN code_symbol s ON s.sym_key = c.sym_key WHERE c.dd = ? AND c.state = '有効' ORDER BY c.sym_key"),
+    // 同じ理由で、ファイルと行の順に並べる
     testOf: db.prepare('SELECT file, line, name FROM test_case WHERE ref_no = ? AND level = ? ORDER BY file, line'),
+    // 同じ理由で、テストの鍵の順に並べる
     testLinkOf: db.prepare("SELECT k.test_fp, k.spec_fp, k.approval_id, t.file, t.line, t.name, t.fp FROM test_link k LEFT JOIN test_case t ON t.test_key = k.test_key WHERE k.spec_no = ? AND k.level = ? AND k.state = '有効' ORDER BY k.test_key"),
     ndOf: db.prepare('SELECT approved_by, approved_at, fp_at_approval FROM no_downstream WHERE no = ? AND layer = ? LIMIT 1'),
+    // 聞いた順に出すため、保留の番号の順に並べる
     pendOf: db.prepare('SELECT kind, question FROM pending WHERE req = ? AND col = ? ORDER BY pending_id'),
+    // 同じ中身の版が 2 つ以上の回にあるときは、一番新しい回の 1 件だけを使う
     version: { get: (() => { const s = db.prepare('SELECT text FROM entry_version WHERE spec_no = ? AND fp = ? ORDER BY run_id DESC LIMIT 1'); return (a, b) => s.get(a, b); })() },
     approval: { get: (() => { const s = db.prepare('SELECT approved_by, approved_at FROM approval WHERE approval_id = ?'); return (a) => s.get(a); })() },
   };
@@ -117,13 +125,18 @@ function detailOf(S, q, absent) {
 function filesAndUnlinked(db, absent) {
   const files = {};
   for (const c of ['要件', ...COLS]) {
+    // 読む人がファイルを探せるように、パスの順に並べる
     files[c] = db.prepare('SELECT path, status, reason FROM source_file WHERE layer = ? ORDER BY path').all(c).map((x) => [x.path, x.status, x.reason ?? '']);
   }
   const unlinked = {
+    // つながらない記号が多いファイルから見られるように、件数の多い順に並べ、同じ件数はパスの順にする
     コード: db.prepare("SELECT s.file AS file, COUNT(*) AS n FROM code_symbol s WHERE NOT EXISTS(SELECT 1 FROM detail_code_link c WHERE c.sym_key = s.sym_key AND c.state = '有効') GROUP BY s.file ORDER BY n DESC, s.file").all().map((x) => [x.file, Number(x.n)]),
+    // 読む人が番号で探せるように、仕様の番号の順に並べる
     基本設計: db.prepare("SELECT b.spec_no, b.doc, b.line, b.text FROM basic_design b WHERE b.status = '有効' AND NOT EXISTS(SELECT 1 FROM req_basic_link l WHERE l.bd = b.spec_no AND l.state = '有効') ORDER BY b.spec_no").all().map((x) => [x.spec_no, place(x.doc, x.line), x.text]),
+    // 同じ理由で、仕様の番号の順に並べる
     詳細設計: db.prepare("SELECT d.spec_no, d.doc, d.line, d.text FROM detailed_design d WHERE d.status = '有効' AND NOT EXISTS(SELECT 1 FROM basic_detail_link y WHERE y.dd = d.spec_no AND y.state = '有効') ORDER BY d.spec_no").all().map((x) => [x.spec_no, place(x.doc, x.line), x.text]),
   };
+  // 工程ごとに分けて見せるため、テストの種類、ファイル、行の順に並べる
   const unlinkedTests = db.prepare("SELECT t.level, t.file, t.line, t.name FROM test_case t WHERE t.ref_no IS NULL AND NOT EXISTS(SELECT 1 FROM test_link k WHERE k.test_key = t.test_key AND k.state = '有効') ORDER BY t.level, t.file, t.line").all();
   for (const lv of ['単体', '結合', '総合']) unlinked[`${lv}テスト`] = unlinkedTests.filter((x) => x.level === lv).map((x) => ['なし', `${x.file} ${x.line} 行`, x.name]);
   // 上流の工程が対象外の記載は、つなぐ先がないので、一覧に出さない
@@ -143,6 +156,7 @@ const groupCell = (rs, i) => {
 export function renderTableHtml(rows) {
   const groups = new Map();
   for (const r of rows) { if (!groups.has(r[1])) groups.set(r[1], []); groups.get(r[1]).push(r); }
+  // 要確認の多い機能を先に見せる。同数のときは名前の順にして、毎回同じ並びにする
   const gs = [...groups.entries()].map(([g, rs]) => [g, rs, rs.filter((r) => r[4].some(needCheck)).length]).sort((a, b) => b[2] - a[2] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   let html = `<tr><th>番号</th><th data-open="files:要件"><span>機能 / 仕様</span></th>${COLS.map((c) => `<th class="m" data-open="files:${c}"><span>${c}</span></th>`).join('')}</tr>`;
   for (const [g, rs, n] of gs) {
@@ -170,6 +184,7 @@ export function renderLedgerHtml(db, opts = {}) {
   const s = summarize(marks);
   // JSON の中の「<」は、script を閉じる文字の並びにならないよう、文字列「\u003c」に置き換える。行の区切りの文字 U+2028 と U+2029 も、文字列「\u2028」「\u2029」に置き換える(置き換えないと script の中で文字列が切れる)
   const json = JSON.stringify(data).replace(/</g, '\\u003c').replace(new RegExp(String.fromCharCode(0x2028), 'g'), '\\u2028').replace(new RegExp(String.fromCharCode(0x2029), 'g'), '\\u2029');
+  // 雛形の目印を中身に置き換える。中身の中の「$&」などを置き換えの記号として読まないように、値は関数で渡す
   const html = template
     .replace('/*SO*/', () => css)
     .replace('/*SO-THEME*/', () => themeJs)
@@ -184,6 +199,7 @@ export function verifyLedgerHtml(html) {
   const need = (cond, msg) => { if (!cond) errors.push(msg); };
   // 仕様の文の中の URL は、参照に数えないので、詳細の JSON を除いて見る
   const shell = html.replace(/<script id="ledger-data"[^>]*>.*?<\/script>/s, '');
+  // 外のファイルを読む書き方(src を持つ script、link、img、@import、url()、http の URL)が 1 つもないことを確かめる
   need(!/<script[^>]*\ssrc=|<link\s|<img\s|@import|url\(|https?:\/\//.test(shell), '外のファイルへの参照がある');
   // 埋め込んだ詳細の JSON を取り出して、spec.db の中身と比べるため
   const dm = /<script id="ledger-data" type="application\/json">(.*?)<\/script>/s.exec(html);
@@ -192,12 +208,14 @@ export function verifyLedgerHtml(html) {
   need(data !== null && Array.isArray(data.rows) && data.detail && data.files, '詳細のモーダルの中身(JSON)が HTML の中にない');
   // 書き出した HTML から、表(id が main の table)の中身、先頭の行(見出し)、見出しの文字、上の 1 行の文を取り出し、決まりの形に合うかを見る。タグの中の属性は読み飛ばし、見出しの文字だけを取る
   const table = /<table id="main"[^>]*>(.*?)<\/table>/s.exec(html)?.[1] ?? '';
+  // 見出しの行は、表の最初の行にある
   const head = /<tr>(.*?)<\/tr>/s.exec(table)?.[1] ?? '';
   // 列の数と並びを確かめるために、見出しの行から列の名前を取り出す
   const heads = [...head.matchAll(/<th[^>]*>(?:<span>)?([^<]+)/g)].map((m) => m[1]);
   need(JSON.stringify(heads) === JSON.stringify(['番号', '機能 / 仕様', ...COLS]), `表の見出しが 8 列(番号、機能 / 仕様、${COLS.join('、')})でない: ${heads.join('、')}`);
   // 画面の上の件数の表示から、要確認の件数と仕様の件数を取り出す
   const meta = /<p class="so-sub" id="meta">([^<]*)<\/p>/.exec(html)?.[1] ?? '';
+  // 件数の前後に余計な文がないことも確かめるため、行の全体の形で見る
   const mm = /^要確認 ([0-9]+) 件\(仕様 ([0-9]+) 件\)$/.exec(meta);
   need(mm !== null, `上の 1 行が「要確認 <件数> 件(仕様 <件数> 件)」の形でない: ${meta}`);
   let needs = 0;

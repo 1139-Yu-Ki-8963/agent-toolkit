@@ -47,6 +47,7 @@ const DATA = JSON.parse(document.getElementById('ledger-data').textContent);
 const COLS = DATA.cols;
 // 重さ 5 はたどれない欄で空にする。重さ 6 は読んだファイルが 1 本もない工程の欄で「対象外」、重さ 0 は書かないと承認済みで「−」を出す
 const LABEL = { 6: 'この工程のファイルがないため、対象外', 5: '上流に疎通がないため、たどれない', 4: '疎通なし', 3: '承認のあとに変わった', 2: '同じ仕様かを聞いている', 1: '疎通あり', 0: '書かないと承認済み' };
+// 文書の文を HTML に入れるとき、タグや属性の区切りと読まれる 4 つの記号を、文字として見える形に置き換える
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const needCheck = (s) => s >= 2 && s <= 4;
 const disp = (s) => (needCheck(s) ? ['✕', 'ng'] : s === 5 ? ['', 'ok'] : s === 6 ? ['対象外', 'na'] : s === 0 ? ['−', 'ok'] : ['●', 'ok']);
@@ -58,12 +59,14 @@ const main = document.getElementById('main');
 const q = document.getElementById('q');
 const groupCell = (rs, i) => {
   const sevs = rs.map((r) => r[4][i]);
+  // 機能の行を閉じたままでも確かめる所に気づけるように、要確認の欄が 1 つでもあれば ✕ にする。なければ、疎通あり、書かないと承認済み、対象外の順に、最初に当たる印を出し、どれもなければ空にする
   const [m, cls] = disp(sevs.find(needCheck) ?? [1, 0, 6].find((s) => sevs.includes(s)) ?? 5);
   return `<td class="m ${cls}">${m}</td>`;
 };
 function render() {
   const word = q.value.trim();
   const hit = (r) => !word || r[0].includes(word) || r[2].includes(word);
+  // 確かめる所が多い機能から見られるように、要確認の件数の多い順に並べ、同じ件数は機能の名前の順にする
   const gs = Object.entries(groups).map(([g, rs]) => [g, rs, rs.filter((r) => r[4].some(needCheck)).length]).sort((a, b) => b[2] - a[2] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   let html = `<tr><th>番号</th><th data-open="files:要件"><span>機能 / 仕様</span></th>${COLS.map((c) => `<th class="m" data-open="files:${c}"><span>${c}</span></th>`).join('')}</tr>`;
   for (const [g, rs, n] of gs) {
@@ -92,6 +95,7 @@ document.addEventListener('click', (e) => {
     const ok = f.filter((x) => x[1] === '解析した').length;
     const bad = f.length - ok;
     title.textContent = `${a}のファイル(解析 ${ok} 件、読めなかった ${bad} 件)`;
+    // 仕様管理票に入っていないファイルにすぐ気づけるように、解析できなかったファイルを先に並べる
     let html = table(['ファイル', '状態', '理由'], [...f.filter((x) => x[1] !== '解析した'), ...f.filter((x) => x[1] === '解析した')]);
     const u = DATA.unlinked[a];
     if (u && a === 'コード') {

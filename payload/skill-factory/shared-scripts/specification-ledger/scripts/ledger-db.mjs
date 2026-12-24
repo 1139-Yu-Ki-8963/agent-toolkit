@@ -3,7 +3,7 @@
 // 引数: なし(import して使う。直接実行すると何もせず終了コード 0 で終わる)
 // 読むもの: 開く spec.db、文書の読み方の設定のファイル(readReadingConfig に渡されたとき)
 // 書くもの: createLedger が作る spec.db(既にあるファイルは消してから作る)
-// 終了コード: 0 は正常。部品を呼ぶスクリプトが、止まる理由ごとに 1(入力の誤り)か 2(node:sqlite を使えない)で終わる
+// 終了コード: 0 は正常。部品を呼ぶスクリプトが、止まる理由ごとに 1(入力の誤り)か 5(node:sqlite を使えない)で終わる
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -35,7 +35,7 @@ export const SPEC = {
 // 仕様の番号は、工程を表す接頭辞と、桁をそろえた数字の形とし、文書の独自の番号と取り違えないようにする
 export const SPEC_NO_PATTERN = /^(REQ-[0-9]{4,}|BD-[0-9]{4,}|DD-[0-9]{5,})$/;
 
-// 止まる理由を持つ誤り。code は 1(入力の誤り)か 2(node:sqlite を使えない)
+// 止まる理由を持つ誤り。code は 1(入力の誤り)か 5(node:sqlite を使えない)
 export class LedgerError extends Error {
   constructor(code, reason, next) {
     super(reason);
@@ -61,7 +61,7 @@ export function guard(fn) {
 }
 export function requireSqlite() {
   if (!sqliteAvailable) {
-    throw new LedgerError(2, 'node を 22.5 以上にする(この node は node:sqlite を使えない)', 'node を 22.5 以上にしてから、もう一度実行する');
+    throw new LedgerError(5, 'node を 22.5 以上にする(この node は node:sqlite を使えない)', 'node を 22.5 以上にしてから、もう一度実行する');
   }
 }
 
@@ -198,6 +198,7 @@ export function nextSpecNo(db, layer) {
 // ---- 工程ごとの仕様の表(固定の文) ----
 const SPEC_SQL = {
   要件: {
+    // 同じ spec.db なら、いつも同じ順で返すため、仕様の番号の順に並べる
     all: 'SELECT spec_no, doc_no, status, created_run, feature, doc, line, heading, text, fp FROM requirement ORDER BY spec_no',
     get: 'SELECT spec_no, doc_no, status, created_run, feature, doc, line, heading, text, fp FROM requirement WHERE spec_no = ?',
     insert: 'INSERT INTO requirement(spec_no, doc_no, status, created_run, feature, doc, line, heading, text, fp) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -205,6 +206,7 @@ const SPEC_SQL = {
     status: 'UPDATE requirement SET status = ? WHERE spec_no = ?',
   },
   基本設計: {
+    // 同じ spec.db なら、いつも同じ順で返すため、仕様の番号の順に並べる
     all: 'SELECT spec_no, doc_no, status, created_run, feature, doc, line, heading, text, fp FROM basic_design ORDER BY spec_no',
     get: 'SELECT spec_no, doc_no, status, created_run, feature, doc, line, heading, text, fp FROM basic_design WHERE spec_no = ?',
     insert: 'INSERT INTO basic_design(spec_no, doc_no, status, created_run, feature, doc, line, heading, text, fp) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -212,6 +214,7 @@ const SPEC_SQL = {
     status: 'UPDATE basic_design SET status = ? WHERE spec_no = ?',
   },
   詳細設計: {
+    // 同じ spec.db なら、いつも同じ順で返すため、仕様の番号の順に並べる
     all: 'SELECT spec_no, doc_no, status, created_run, feature, doc, line, heading, text, fp FROM detailed_design ORDER BY spec_no',
     get: 'SELECT spec_no, doc_no, status, created_run, feature, doc, line, heading, text, fp FROM detailed_design WHERE spec_no = ?',
     insert: 'INSERT INTO detailed_design(spec_no, doc_no, status, created_run, feature, doc, line, heading, text, fp) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -244,6 +247,7 @@ export function featureId(db, name) {
 }
 // 工程の名前(仕様の番号の頭の語)から、工程を返す。番号に当たらないときは null
 export function layerOfNo(no) {
+  // 番号の頭の語だけで工程が決まるので、後ろの数字は見ない
   const m = /^(REQ|BD|DD)-/.exec(String(no));
   if (!m) return null;
   return LAYERS.find((l) => SPEC[l].prefix === m[1]) ?? null;
@@ -287,6 +291,7 @@ export function readReadingConfig(file) {
   }
   if (raw.文書の番号の形 !== undefined) {
     if (typeof raw.文書の番号の形 !== 'string' || raw.文書の番号の形 === '') throw bad('欄「文書の番号の形」が空でない文でない');
+    // 使う人が書いた形が正規表現として読めるかを、文書を読む前に確かめる
     try { new RegExp(raw.文書の番号の形); } catch { throw bad('欄「文書の番号の形」が正規表現として読めない'); }
     out.文書の番号の形 = raw.文書の番号の形;
   }

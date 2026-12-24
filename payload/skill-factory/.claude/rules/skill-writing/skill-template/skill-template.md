@@ -84,7 +84,7 @@ paths:
 | 読み取れないときの動作 | 聞き取る、既定の値を使う、AI が案を作る、中止する(それを行う step を「(step <番号>)」の形で添え、step が 2 つ以上なら、読点で区切る。既定の値を使うは「既定の値を使う(値: <値>、step <番号>)」の形) |
 | 出力の種類 | ファイル、フォルダ、チャットへの表示(下の表の種類を括弧で添える)、外部への書き込み(コミット、投稿、Issue) |
 | 選択肢にない回答のときの動き | 同じ質問をもう一度表示する、回答を直したい点にして step <番号> へ戻る、回答の文を<答えの文の名前>にして step <番号> へ進む |
-| 使うモデル | 親と同じモデル(起動するツールにモデルを指定しない)、軽いモデル(読んで一覧にするだけの委任のとき) |
+| 使うモデル | 親と同じモデル(起動するツールにモデルを指定しない)、軽いモデル(読んで一覧にするだけの委任のとき)、入力が指定したモデル(使う人が、入力のファイルか依頼の文でモデルの名前を渡すスキルのとき。渡していないときは、親と同じモデル) |
 | step の見出しの角括弧 | [固定]、[AI]、[繰り返し]、[やり直し]、[ユーザー確認]、[委任](動き方は、章「全スキル共通の決まり」の「6. step の読み方」) |
 | 行き先の書き方 | 「→ step <番号>」「終了コード <コード> → step <番号>」「→ 中止」(分かれる行き先は、終了コードか結果の値ごとに 1 つの行に並べる。[繰り返し] の範囲の最後の step の行き先は、「→ step <[繰り返し] の step の番号>」と書く。`SKILL.md` の、スクリプトを実行する step の中止は「ほか → 中止(理由と次にすることは、スクリプトが標準エラーに出す)」、`assets/手順の進め方/流れ.md` の step の中止は「ほか → 中止」と書く) |
 | リファレンスの章の種類 | 雛形、判定の基準、完成例、対応表、委任の指示文、全スキル共通の決まり(規約集 skill-writing-rule の規則「SKILL.md の使用するリファレンスの表」の列「章の種類」の値) |
@@ -145,7 +145,7 @@ paths:
 
 ## 2. チャットへの表示の書式
 
-実行者は、作業の開始をユーザーに伝える宣言、中止の表示、ユーザーへの完了の報告の 3 つを、次の形の Markdown のまま出す。1 行目は、太字の見出し、2 行目以降は、「- <名前>: <値>」の箇条書きとする。実行者は、見出しの行を、山かっこを値で埋めたうえで、空白を含めて同じ文字で写す。照合とテストは、見出しの文字で表示を見分ける。
+実行者は、作業の開始をユーザーに伝える宣言、中止の表示、ユーザーへの完了の報告の 3 つを、次の形の Markdown のまま出す。1 行目は、太字の見出し、2 行目以降は、「- <名前>: <値>」の箇条書きとする。実行者は、見出しの行を、山かっこを値で埋めたうえで、空白を含めて同じ文字で写す。突き合わせとテストは、見出しの文字で表示を見分ける。
 
 実行者は、作業の開始をユーザーに伝える宣言を、SKILL.md の step の「作業の開始をユーザーに伝える宣言を出す」の行で 1 回出す。
 実行者は、入力の行を、開始時の入力の項目ごとに 1 行ずつ出し、成果物の行を、最終出力の表の、ユーザーへの完了の報告を除く行のうち、その実行で作る最終出力の行ごとに 1 行ずつ出す。
@@ -267,6 +267,7 @@ for (const pair of pairs) {
   }
   values.set(pair.slice(0, i), pair.slice(i + 1));
 }
+// Windows の改行(CRLF)で保存した SKILL.md でも、行の末尾に余分な文字を残さないため、2 つの改行の形で分ける
 const lines = fs.readFileSync(skillPath, 'utf8').split(/\r?\n/);
 const start = lines.findIndex((l) => l.trim() === '### 最終出力');
 const rows = [];
@@ -275,19 +276,25 @@ for (let i = start + 1; start >= 0 && i < lines.length && !lines[i].startsWith('
   const cells = lines[i].split(/(?<!\\)\|/).slice(1, -1).map((c) => c.trim().replace(/\\\|/g, '|'));
   if (cells.length === 4 && (cells[1] === 'ファイル' || cells[1] === 'フォルダ')) rows.push(cells);
 }
+// 見分け方の「<名前>」を引数の値に替える。値のない名前は、あとで見つけて止まれるように、山かっこのまま残す
 const fill = (text) => text.replace(/<([^<>]+)>/g, (m, name) => (values.has(name) ? values.get(name) : m));
 const entries = rows.map(([name, kind, how, zeroOk]) => {
+  // 見分け方のパスは逆引用符の中に書く決まりなので、説明の文を除いて、逆引用符の中だけを取り出す
   const ticks = [...how.matchAll(/`([^`]+)`/g)].map((m) => fill(m[1]));
+  // 逆引用符がない行では、括弧の中の補足の説明をパスに含めないため、括弧の前までをパスとする
   const target = ticks.length > 0 ? ticks[0] : fill(how.split(/[(（]/)[0].trim());
+  // 値を渡し忘れた名前を、ファイルがないという誤りと取り違えないため、残った山かっこを先に見つける
   if (/<[^<>]+>/.test(target)) {
     console.error(`最終出力の表の行「${name}」の見分け方 ${target} の山かっこを埋める値がない。その名前の「<名前>=<値>」を引数に追加して実行してください。`);
     process.exit(2);
   }
   const full = path.resolve(workDir, target);
+  // ファイル名の「*」だけを、どんな文字の並びにも当たる印とし、「.」などの記号は、そのままの文字として比べる
   const re = new RegExp('^' + path.basename(full).split('*').map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$');
   const dir = path.dirname(full);
   const found = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => re.test(f)) : [];
   const skipChildren = how.includes('(既にあるファイルと並べて書く)') || how.includes('(別のスキルを動かす作業用のフォルダ)');
+  // フォルダの中身の名前と比べられるように、パスの末尾の「/」を除く
   return { name, kind, full, dir, re, zeroOk, found, skipChildren, extra: ticks.slice(1).map((t) => t.replace(/\/$/, '')) };
 });
 const errors = [];
@@ -761,13 +768,13 @@ step <戻る選択肢を持つ step の番号> から戻ったときは、「<�
 
 | パス | 役割 | 使う step |
 |---|---|---|
-| `scripts/check-final-outputs.mjs` | 最終出力の表の、出力の種類が「ファイル」と「フォルダ」の行を、作業フォルダの中身と比べる | <最後の phase の番号>-1 |
+| `scripts/check-final-outputs.mjs` | SKILL.md の最終出力の表の、出力の種類が「ファイル」と「フォルダ」の行を、作業フォルダの中身と比べる。 | <最後の phase の番号>-1 |
 | <scripts/ファイル名> | <役割。スクリプトの頭の「目的:」の値> | <step> |
 【結果の JSON を共通の確かめで確かめるときだけ】
-| `scripts/check-shape.mjs` | 結果の JSON を、形のファイルで確かめる | <AI が決める手順に当たる step の番号> |
-| `scripts/check-links.mjs` | 結果の JSON の、別のファイルを指す番号と引用を確かめる | <AI が決める手順に当たる step の番号> |
-| `scripts/fingerprint.mjs` | 指摘の指紋を作り、前の回と比べる | なし(全体の決まりが使う) |
-| `scripts/load-ajv.mjs` | ツールのフォルダから Ajv を読む | なし(ほかのスクリプトが読む) |
+| `scripts/check-shape.mjs` | 確かめる JSON が、形のファイル(JSON Schema)に合うかを Ajv で確かめる。形のファイル自体が、閉じた形と必須の欄と空でない文字列を持つかも確かめる | <AI が決める手順に当たる step の番号> |
+| `scripts/check-links.mjs` | 確かめる JSON の番号の欄と引用の欄が、基準フォルダのファイルにあるかを、つながりの一覧に沿って確かめる | <AI が決める手順に当たる step の番号> |
+| `scripts/fingerprint.mjs` | 指摘の指紋(ファイルと引用から作る fileQuote/v1)を作り、前の回と今の回の SARIF を指紋で比べて、指摘の増減を報告する | なし(全体の決まりが使う) |
+| `scripts/load-ajv.mjs` | Ajv 一式(ajv、ajv-formats、ajv-keywords)を .tools から読み、ほかのスクリプトが import して使えるようにする部品 | なし(ほかのスクリプトが読む) |
 【手順の進め方を使うときだけ】
 | `scripts/next.mjs` | 手順の進め方のスクリプトとして、`assets/手順の進め方/流れ.md` の step を、渡された番号の step から順に実行し、`SKILL.md` にある step で止まる | SKILL.md にない番号の step のすべて |
 

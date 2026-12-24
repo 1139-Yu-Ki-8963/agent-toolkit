@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { contentHash } from '../content-hash.mjs';
 import { makeWorkspace, runIn, readJson, SCRIPTS } from './fixture.mjs';
 
 test('実行日時のフォルダと実行の一覧を作り、同じ名前のフォルダがあるときは中止する', () => {
@@ -25,6 +26,8 @@ test('実行日時のフォルダと実行の一覧を作り、同じ名前の�
     assert.equal(r.stdout.trim(), 'skills/memo/tests/2026-12-09-1030', '出力先がテスト計画書のフォルダのときは、計画書のフォルダの下に作る');
     assert.ok(fs.statSync(path.join(w.root, 'skills/memo/tests/2026-12-09-1030')).isDirectory());
     const l = readJson(w, '実行の一覧.json');
+    assert.equal(l.スキルの中身のハッシュ値, contentHash(path.join(w.root, 'skills/memo')), 'テストを始めたときのスキルの中身のハッシュ値を書く');
+    assert.equal(fs.readFileSync(path.join(w.root, 'skills/memo/tests/2026-12-09-1030/テスト計画書.md'), 'utf8'), fs.readFileSync(path.resolve(w.root, w.plan), 'utf8'), 'テスト計画書を写す');
     assert.deepEqual(l.実行の一覧.map((x) => [x.シナリオ, x.何回目, x.実行のフォルダ]), [
       ['S1', 1, 'skills/memo/tests/2026-12-09-1030/S1/'],
       ['S1', 2, 'skills/memo/tests/2026-12-09-1030/S1/'],

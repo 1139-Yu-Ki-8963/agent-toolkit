@@ -65,7 +65,7 @@ test('8-2 は返り値の 2 つのファイルを渡し、終了コード 1 の�
   const r = run(c, '8-2', ...SET('いいえ'));
   assert.equal(r.status, 0, r.stderr);
   assert.equal(outOf(r)['次の step'], '8-3');
-  assert.deepEqual(calls(c)[0].args, [path.join(c.work, '照合者の返り値-1.md'), path.join(c.work, '照合者の返り値-2.md')]);
+  assert.deepEqual(calls(c)[0].args, [path.join(c.work, 'レビュアーの返り値-1.md'), path.join(c.work, 'レビュアーの返り値-2.md')]);
   assert.match(values(c)['指摘の和集合'], /\| 3 \| 目的が章 1 にない \|/);
 });
 

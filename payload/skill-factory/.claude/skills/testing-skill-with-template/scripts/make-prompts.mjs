@@ -24,6 +24,8 @@ const stop = (reason, todo) => {
 const read = (name) => JSON.parse(fs.readFileSync(path.join(tmp, name), 'utf8'));
 const plan = read('テスト計画書の内容.json');
 const list = read('実行の一覧.json');
+// 作業フォルダが違うサブエージェントも相対パスを読めるように、指示文に絶対パスを書く
+const base = { 基準のフォルダ: process.cwd(), 実行日時のフォルダ: path.resolve(list.実行日時のフォルダ) };
 
 // 章の中の「<名前>:」の行の次のコードブロックの中身
 function chapter(name) {
@@ -77,6 +79,7 @@ if (mode === 'runner') {
   for (const run of list.実行の一覧) {
     const row = plan.流す行.find((r) => r['シナリオの番号'] === run.シナリオ);
     fs.writeFileSync(path.join(dir, `${run.シナリオ}-${run.何回目}.md`), compose(c, {
+      ...base,
       実行のフォルダ: run.実行のフォルダ,
       '写したスキルの SKILL.md のパス': `${run.実行のフォルダ}skills/${plan.テスト対象のスキルの名前}/SKILL.md`,
       依頼の文: row['依頼の文'],
@@ -90,8 +93,8 @@ if (mode === 'runner') {
     for (const n of [1, 2]) fs.writeFileSync(path.join(tmp, `判定者の返り値-${n}.json`), '[]\n');
     process.exit(3);
   }
-  fs.writeFileSync(path.join(tmp, '判定者への指示文.md'), compose(chapter('判定者への指示文'), { 判定するケースの一覧: lines }));
+  fs.writeFileSync(path.join(tmp, '判定者への指示文.md'), compose(chapter('判定者への指示文'), { ...base, 判定するケースの一覧: lines }));
 } else {
   const split = read('判定の結果.json').割れた組;
-  fs.writeFileSync(path.join(tmp, '3 体目の判定者への指示文.md'), compose(chapter('判定者への指示文'), { 判定するケースの一覧: judgeLines(split.join('、')) }));
+  fs.writeFileSync(path.join(tmp, '3 体目の判定者への指示文.md'), compose(chapter('判定者への指示文'), { ...base, 判定するケースの一覧: judgeLines(split.join('、')) }));
 }

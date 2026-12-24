@@ -1,16 +1,16 @@
 #!/usr/bin/env node
-// 目的: 3 体の検証者の返り値の表の行のうち、同じ箇所と同じ項目か規則を指す行が 2 体以上の返り値にあるものを 1 行にし、雛形の照合の表に写しの指摘とスクリプトの指摘の行を加え、比べたファイルの件数と 2 つの表の行の数を数えて、指摘の一覧の文を出す。
-// 引数: "<一時フォルダのパス>" "<対象のスキルのフォルダ>"
-// 読むもの: <一時フォルダのパス> の 検証者の返り値-1.md、検証者の返り値-2.md、検証者の返り値-3.md、写しの指摘.md、スクリプトの指摘.md と、<対象のスキルのフォルダ> の下のファイルの一覧(list-target-files.mjs と同じ数え方)
-// 書くもの: なし(指摘の一覧の文を標準出力に出す。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
-// 終了コード: 0 は出せた。2 は引数の誤りか、ファイルを読めないか、返り値が決めた形でない
+// 目的: 3 体の検証者の返り値の表の行のうち、同じ箇所と同じ項目か規則を指す行が 2 体以上の返り値にあるものを 1 行にし、雛形の照合の表に写しの指摘とスクリプトの指摘の行を加え、比べたファイルの件数と 2 つの表の行の数を数えて、指摘の一覧の文を出す。--result を付けたときは、日時、スキルの中身のハッシュ値、合否、指摘を持つ結果の JSON も書く。
+// 引数: "<一時フォルダのパス>" "<対象のスキルのフォルダ>" [--result "<結果の JSON の書き先>"]
+// 読むもの: <一時フォルダのパス> の 検証者の返り値-1.md、検証者の返り値-2.md、検証者の返り値-3.md、写しの指摘.md、スクリプトの指摘.md と、--result のときは 手順の進め方の値.json と、<対象のスキルのフォルダ> の下のファイルの一覧(list-target-files.mjs と同じ数え方)
+// 書くもの: --result のときだけ、<結果の JSON の書き先>(指摘の一覧の文は標準出力に出す。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
+// 終了コード: 0 は出せた。2 は引数の誤りか、ファイルを読めないか、返り値が決めた形でないか、結果の JSON を書けない
 import fs from 'node:fs';
 import path from 'node:path';
 import { listTargetFiles } from './list-target-files.mjs';
 
-const [T, D] = process.argv.slice(2);
+const [T, D, flag, resultFile] = process.argv.slice(2);
 const fail = (reason, next) => { console.error(`理由: ${reason}`); console.error(`ユーザーが次にすること: ${next}`); process.exit(2); };
-if (process.argv.length !== 4 || !fs.existsSync(T) || !fs.existsSync(D)) fail('指摘の一覧の文を作れない(引数が、ある一時フォルダのパスと、ある対象のスキルのフォルダの 2 つでない)。', 'node "<SKILL.md があるフォルダ>/scripts/compose-findings-list.mjs" "<一時フォルダのパス>" "<対象のスキルのフォルダ>" の 2 つのパスを確かめてから、もう一度実行する。');
+if (!(process.argv.length === 4 || (process.argv.length === 6 && flag === '--result' && resultFile)) || !fs.existsSync(T) || !fs.existsSync(D)) fail('指摘の一覧の文を作れない(引数が、ある一時フォルダのパスと、ある対象のスキルのフォルダの 2 つでない)。', 'node "<SKILL.md があるフォルダ>/scripts/compose-findings-list.mjs" "<一時フォルダのパス>" "<対象のスキルのフォルダ>" の 2 つのパスを確かめてから、もう一度実行する。');
 const read = (name) => {
   try { return fs.readFileSync(path.join(T, name), 'utf8').replace(/\r\n/g, '\n'); } catch (e) { fail(`指摘の一覧の文を作れない(${path.join(T, name)} を読めない(${e.code}))。`, 'step 3-8 でこのファイルを書いたかを確かめてから、もう一度実行する。'); }
 };
@@ -83,3 +83,16 @@ console.log([
   '## 規約の照合', '| 規則 | ファイル:行 | 違反の内容 | 直し方の案 |', '|---|---|---|---|', ...rule, '',
   `比べたファイル: ${count} 件`, `雛形の違反: ${tpl.length} 件`, `規約の違反: ${rule.length} 件`,
 ].join('\n'));
+
+// 結果の JSON は、照合の履歴を記録する道具が読む。書き先が対象のスキルの中だと照合の対象が変わるので、外だけに書く
+if (resultFile) {
+  const values = JSON.parse(read('手順の進め方の値.json'));
+  if (!values['スキルの中身のハッシュ値'] || !values['照合を始めた日時']) fail('結果の JSON を書けない(手順の進め方の値.json に、スキルの中身のハッシュ値か、照合を始めた日時がない)。', 'step 3-2 から next.mjs を実行し直してから、もう一度実行する。');
+  const real = fs.realpathSync(D);
+  const target = path.resolve(resultFile);
+  const parent = fs.existsSync(path.dirname(target)) ? fs.realpathSync(path.dirname(target)) : '';
+  if (!parent || parent === real || parent.startsWith(real + path.sep) || fs.existsSync(target)) fail(`結果の JSON を書けない(${target} が、対象のスキルのフォルダの外の、あるフォルダの下の、まだないファイルでない)。`, '結果の JSON の書き先を決め直してから、もう一度実行する。');
+  const found = [...tpl.map((l) => cellsOf(l)).map((c) => `${c[2]}: ${c[1]}: ${c[3]}`), ...rule.map((l) => cellsOf(l)).map((c) => `${c[1]}: ${c[0]}: ${c[2]}`)];
+  const result = { 種類: '突き合わせ', スキル: path.basename(real), 日時: values['照合を始めた日時'], スキルの中身のハッシュ値: values['スキルの中身のハッシュ値'], 合否: found.length === 0 ? '合格' : '不合格', 件数: { 合格: 0, 不合格: found.length, 判定できない: 0, 未実施: 0 }, 指摘: found.map((理由) => ({ 結果: '指摘', 理由 })) };
+  try { fs.writeFileSync(target, `${JSON.stringify(result, null, 2)}\n`); } catch (e) { fail(`結果の JSON を書けない(${target}(${e.code}))。`, '書き先のフォルダの権限を確かめてから、もう一度実行する。'); }
+}

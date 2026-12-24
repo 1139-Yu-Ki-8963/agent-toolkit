@@ -29,7 +29,7 @@ const answers = [{ 番号: '6-1', 質問の文: '何を読みますか。', 答�
 test('2 つの観点の指示文の 3 つの空欄を埋め、章 6 を除く', () => {
   const r = run({ 突き合わせる観点: '観点 1 と観点 2', 下書き: draft, 答えの一覧: answers, 語の定義の表: '| 語 | 項目 |' });
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /^照合者は、要件定義書の下書きを初めて読む。/);
+  assert.match(r.stdout, /^レビュアーは、要件定義書の下書きを初めて読む。/);
   assert.match(r.stdout, /観点 2:/);
   assert.match(r.stdout, /本文 \$& を含む/);
   assert.doesNotMatch(r.stdout, /値の出どころ|出どころの表/);

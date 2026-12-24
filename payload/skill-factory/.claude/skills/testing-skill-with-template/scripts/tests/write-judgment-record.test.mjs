@@ -53,6 +53,7 @@ test('雛形の形で、ケースごとの判定と合計と網羅の証明と�
   for (const h of block.split('\n').filter((l) => l !== '' && !l.includes('<'))) assert.ok(text.includes(`${h}\n`), `雛形の行「${h}」を持つ`);
   assert.match(text, /^# 判定の記録: memo$/m);
   assert.match(text, /^- 実行日時: 2026-12-09-1030$/m);
+  assert.match(text, /^- スキルの中身のハッシュ値: [0-9a-f]{12}$/m);
   const cases = text.split('## ケースごとの判定')[1].split('## 合計')[0];
   const order = cases.split('\n').filter((l) => /^\| \d+ \|/.test(l)).map((l) => l.split('|')[1].trim());
   assert.deepEqual(order, ['2', '3', '4', '5', '6', '10'], 'ケースを番号の小さい順に並べる');

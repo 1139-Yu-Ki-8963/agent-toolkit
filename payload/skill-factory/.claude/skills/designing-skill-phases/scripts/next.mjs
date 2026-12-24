@@ -58,7 +58,7 @@ const needSetValues = (c) => { c.need('構成の案のパス'); c.need('上書�
 export const STEPS = {
   '8-2': {
     script: 'make-union.mjs',
-    args: (c) => { needSetValues(c); return [c.file('照合者の返り値-1.md'), c.file('照合者の返り値-2.md')]; },
+    args: (c) => { needSetValues(c); return [c.file('レビュアーの返り値-1.md'), c.file('レビュアーの返り値-2.md')]; },
     read: (c, r) => c.set('指摘の和集合', String(r.stdout).trim()),
     next: { 0: '8-3', 1: '8-3' },
   },

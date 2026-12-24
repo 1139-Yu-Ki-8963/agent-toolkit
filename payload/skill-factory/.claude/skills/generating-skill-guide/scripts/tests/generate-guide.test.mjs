@@ -76,16 +76,17 @@ try {
     for (const want of ['<td>毎回</td><td>出力先のフォルダ</td>', '<td>毎回</td><td>点検の記録</td><td><code>&lt;出力先&gt;/記録.json</code></td>', '<td>区分があるとき</td><td>点検の報告</td>', '<td>初回だけ</td><td>ツールのフォルダ</td><td><code>&lt;ツールのフォルダのパス&gt;/</code></td>']) assert.ok(five.includes(want), want);
   });
 
-  test('出力の例のカードの説明は、パスのファイル名が合う行の名前で、合う行がないカードは説明を持たない', () => {
+  test('出力の例のカードの説明は、パスのファイル名が合う行の名前で、合う行がないチャットでない見本はカードにしない', () => {
     const sample = '#!/usr/bin/env node\n// 目的: 見本を書く。\nimport fs from "node:fs";\nfs.writeFileSync(process.argv[2] + "/点検の報告-夜間.html", "<p>a</p>");\nfs.writeFileSync(process.argv[2] + "/ほか.html", "<p>b</p>");\n';
     const html = fixture('q3', (s) => s.replace(/### 最終出力\n[\s\S]*?(?=\n##)/, '### 最終出力\n\n| 名前 | 出力の種類 | 見分け方 | 0 件でもよいか |\n|---|---|---|---|\n| 夜ごとの報告 | ファイル | `<出力先>/点検の報告-<区分>.html` | いいえ |\n') + '\n見本を作るコマンド: `node scripts/sample.mjs "<見本のフォルダ>"`\n', { 'scripts/sample.mjs': sample });
     assert.ok(chapter(html, 2).includes('点検の報告-夜間.html</span><p>夜ごとの報告</p><button'));
-    assert.ok(chapter(html, 2).includes('ほか.html</span><button'));
+    assert.ok(!chapter(html, 2).includes('ほか.html'));
   });
 
-  test('依頼の例は、使い方の例の文を書いてあるとおりに先に出し、description の文と同じものは 1 回だけ出す', () => {
+  test('依頼の例は、使い方の例の文を書いてあるとおりに出し、同じ文は 1 回だけ出す', () => {
     const html = fixture('q4', (s) => s + '\n## 使い方の例\n\n依頼の文の例:\n\n```text\ndocs/a.md をまとめて。出力先は docs/b/。\napp.log の警告を数えて\n```\n');
-    assert.ok(chapter(html, 1).includes('<div class="ask">docs/a.md をまとめて。出力先は docs/b/。</div><div class="ask">app.log の警告を数えて</div><div class="ask">このログのエラーをまとめて</div>'));
+    assert.ok(chapter(html, 1).includes('<div class="ask">docs/a.md をまとめて。出力先は docs/b/。</div><div class="ask">app.log の警告を数えて</div>'));
+    assert.ok(!chapter(html, 1).includes('このログのエラーをまとめて'));
     assert.equal(chapter(html, 1).split('app.log の警告を数えて').length - 1, 1);
   });
 
@@ -115,10 +116,70 @@ try {
     assert.ok(chapter(html, 4).includes('<p>なし</p>') && !chapter(html, 4).includes('最大'));
   });
 
-  test('依頼の例は、末尾の「。」だけが違う文を先の 1 つにし、使い方の例の文に含まれる description の文を出さない', () => {
-    const html = fixture('r4', () => '---\nname: summarizing-logs\ndescription: 発動する場面は、「点検の表を作って」「このログをまとめて」と頼まれたとき。\n---\n\n# ログの要約\n\n## 使い方の例\n\n```text\ndocs/点検の対象.md から点検の表を作って。\n結果を見せて。\n結果を見せて\n```\n');
-    assert.ok(chapter(html, 1).includes('<div class="ask">docs/点検の対象.md から点検の表を作って。</div><div class="ask">結果を見せて。</div><div class="ask">このログをまとめて</div>'), chapter(html, 1));
-    assert.equal(chapter(html, 1).split('class="ask"').length - 1, 3);
+  test('依頼の例は、使い方の例の文があるときは description の文を出さず、ないときだけ出し、末尾の「。」だけが違う文は先の 1 つにする', () => {
+    const head = '---\nname: summarizing-logs\ndescription: 発動する場面は、「点検の表を作って」「このログをまとめて」と頼まれたとき。\n---\n\n# ログの要約\n';
+    const withUse = fixture('r4', () => head + '\n## 使い方の例\n\n```text\n結果を見せて。\n結果を見せて\n```\n');
+    assert.equal(chapter(withUse, 1).split('class="ask"').length - 1, 1);
+    assert.ok(chapter(withUse, 1).includes('<div class="ask">結果を見せて。</div>'));
+    const without = fixture('r4b', () => head);
+    assert.ok(chapter(without, 1).includes('<div class="ask">点検の表を作って</div><div class="ask">このログをまとめて</div>'));
+  });
+
+  const sampleFiles = (names) => ({ 'scripts/sample.mjs': '#!/usr/bin/env node\n// 目的: 見本を書く。\nimport fs from "node:fs";\nfor (const n of ' + JSON.stringify(names) + ') { const f = process.argv[2] + "/" + n; fs.mkdirSync(f.slice(0, f.lastIndexOf("/")), { recursive: true }); fs.writeFileSync(f, "a\\n"); }\n' });
+  const sampleLine = '\n見本を作るコマンド: `node scripts/sample.mjs "<見本のフォルダ>"`\n';
+  const cards = (dir, rows, names) => chapter(fixture(dir, (s) => finalsOf(rows)(s) + sampleLine, sampleFiles(names)), 2);
+
+  test('パスのファイル名の <…> より前の文字で始まり拡張子が同じ見本に、その行の名前を出す', () => {
+    const two = cards('r7', '| 夜ごとの報告 | ファイル | `<出力先>/点検の報告-<区分>.html` | いいえ |\n', ['点検の報告.html', '点検の報告-夜間.html', '別の報告.html', '点検の報告.md', '控え/点検の報告-朝.html']);
+    assert.ok(two.includes('点検の報告.html</span><p>夜ごとの報告</p>') && two.includes('点検の報告-夜間.html</span><p>夜ごとの報告</p>'));
+    assert.ok(two.includes('控え/点検の報告-朝.html</span><p>夜ごとの報告</p>'));
+    assert.ok(!two.includes('別の報告.html') && !two.includes('点検の報告.md'));
+  });
+
+  test('チャットの見本は、ファイル名を名前に含む表示の行が 1 つならその名前を出し、2 つなら飛ばす', () => {
+    const one = '| ユーザーへの完了の報告 | チャットへの表示(ユーザーへの完了の報告) | 完了の 1 行 | いいえ |\n';
+    assert.ok(cards('r8', one, ['完了の報告.txt']).includes('完了の報告.txt</span><p>ユーザーへの完了の報告</p>'));
+    const two = one + '| 失敗の完了の報告 | チャットへの表示(成果物の表示) | 見出し「失敗」 | いいえ |\n| 直した一覧 | チャットへの表示(成果物の表示) | 見出し「直した一覧」 | いいえ |\n';
+    assert.ok(cards('r9', two, ['完了の報告.txt']).includes('完了の報告.txt</span><button'));
+  });
+
+  test('最終出力の表に行がないファイルの見本はカードにせず、標準エラーに 1 件 1 行で出し、終了コードは変えない', () => {
+    const s = writeFixtureSkill(path.join(tmp, 'x1', 'summarizing-logs'), sampleFiles(['a.md', '見本のプロジェクト/画面.css']));
+    const file = path.join(s, 'SKILL.md');
+    fs.writeFileSync(file, finalsOf('| 点検の控え | ファイル | `<出力先>/a.md` | いいえ |\n')(fs.readFileSync(file, 'utf8')) + sampleLine);
+    const line = 'カードにしなかった見本: summarizing-logs 見本のプロジェクト/画面.css\n';
+    const r = run([s, path.join(s, 'guide.html')]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stderr, line);
+    const html = fs.readFileSync(path.join(s, 'guide.html'), 'utf8');
+    assert.ok(chapter(html, 2).includes('a.md</span>') && !html.includes('画面.css'), '見本の中身も持たない');
+    assert.ok(chapter(html, 2).includes('data-sample="0"'));
+    const c = run(['--check', s]);
+    assert.equal(c.status, 0);
+    assert.equal(c.stderr, line);
+  });
+
+  test('どの行にも当たらないチャットの見本は、説明なしのカードにする', () => {
+    const rows = '| 一覧甲 | チャットへの表示(成果物の表示) | 見出し「点検の表」 | いいえ |\n| 一覧乙 | チャットへの表示(成果物の表示) | 見出し「直した一覧」 | いいえ |\n';
+    assert.ok(cards('x2', rows, ['点検の表.txt']).includes('点検の表.txt</span><button'));
+  });
+
+  test('カードが 1 枚も残らないスキルは、章 2 が「なし」で、見本の部品を持たない', () => {
+    const html = fixture('x3', (s) => finalsOf('| 点検の控え | ファイル | `<出力先>/a.md` | いいえ |\n')(s) + sampleLine, sampleFiles(['入力.css']));
+    assert.ok(chapter(html, 2).includes('<p>なし</p>') && !chapter(html, 2).includes('class="cards"'));
+    assert.ok(!html.includes('id="smpdata"'));
+  });
+
+  test('パスのファイル名の「*」は、どんな語にも合う', () => {
+    const html = cards('r11', '| 実行の記録 | ファイル | `<出力先>/*-*-実行の記録.md` | いいえ |\n', ['1-1-実行の記録.md', '記録.md']);
+    assert.ok(html.includes('1-1-実行の記録.md</span><p>実行の記録</p>') && !html.includes('<span class="fname">記録.md</span>'));
+  });
+
+  test('カードの説明は名前の末尾の丸かっこを除き、途中の丸かっこと章 5 の名前は変えない', () => {
+    const rows = '| 点検の報告(点検する依頼のときだけ) | ファイル | `<出力先>/a.md` | いいえ |\n| 表(夜間)の控え（全角(入れ子)） | ファイル | `<出力先>/b.md` | いいえ |\n';
+    const html = fixture('r10', (s) => finalsOf(rows)(s) + sampleLine, sampleFiles(['a.md', 'b.md']));
+    assert.ok(chapter(html, 2).includes('<p>点検の報告</p>') && chapter(html, 2).includes('<p>表(夜間)の控え</p>'));
+    assert.ok(chapter(html, 5).includes('<td>点検の報告(点検する依頼のときだけ)</td>') && chapter(html, 5).includes('<td>表(夜間)の控え（全角(入れ子)）</td>'));
   });
 
   test('ファイル名が合わないチャットの見本の説明は、成果物の表示の行が 1 つのときだけ、その行の名前', () => {
@@ -131,7 +192,8 @@ try {
       return chapter(html, 2);
     };
     assert.ok(card('r5', one).includes('点検の表.txt</span><p>点検の表</p><button'));
-    assert.ok(card('r6', one + '| 直した一覧 | チャットへの表示(成果物の表示) | 見出し「直した一覧」 | いいえ |\n').includes('点検の表.txt</span><button'));
+    const both = '| 一覧甲 | チャットへの表示(成果物の表示) | 見出し「点検の表」 | いいえ |\n| 一覧乙 | チャットへの表示(成果物の表示) | 見出し「直した一覧」 | いいえ |\n';
+    assert.ok(card('r6', both).includes('点検の表.txt</span><button'));
   });
 
   test('必須の入力がチャット入力だけで前提ツールがないスキルは、章 3 が「なし」', () => {
@@ -139,11 +201,13 @@ try {
     assert.ok(chapter(html, 3).includes('<p>なし</p>') && !chapter(html, 3).includes('工程'));
   });
 
-  test('認定.json がないスキルは、3 つのマークを灰色で出し、確認済みに見せない', () => {
+  test('認定.json がないスキルは、3 つのマークを未確認で出し、確認済みに見せない', () => {
     const html = fs.readFileSync(path.join(tmp, 'g1.html'), 'utf8');
     assert.equal(html.split('<div class="mark off">').length - 1, 3);
     assert.equal(html.split('<p>まだ確かめていません。</p>').length - 1, 3);
     assert.ok(!html.includes('>VERIFIED<'));
+    assert.equal(html.split('<span class="state">未確認</span>').length - 1, 3);
+    assert.ok(!html.includes('<span class="state">確認済み</span>'));
   });
 
   test('認定.json の状態が確認済みのマークだけが、意味の文と根拠の行を出す。形が合わないときは 2', () => {
@@ -154,6 +218,8 @@ try {
     const html = fs.readFileSync(path.join(tmp, 'm1.html'), 'utf8');
     assert.equal(html.split('<div class="mark off">').length - 1, 2);
     assert.equal(html.split('>VERIFIED<').length - 1, 1);
+    assert.ok(html.includes('<span>安全性</span><span class="state">確認済み</span>'));
+    assert.equal(html.split('<span class="state">未確認</span>').length - 1, 2);
     assert.ok(html.includes('<li>根拠の行 A</li>'));
     for (const bad of ['{', JSON.stringify({ 安全性: certs.安全性 }), JSON.stringify({ ...certs, 安全性: mark('確認済み', []) })]) {
       fs.writeFileSync(path.join(s, 'assets/guide/認定.json'), bad);
@@ -238,7 +304,9 @@ try {
     const s = writeFixtureSkill(path.join(tmp, 'v2', 'summarizing-logs'), {
       'scripts/sample.mjs': '#!/usr/bin/env node\n// 目的: 見本を書く。\n// 引数: "<見本のフォルダ>"\n// 読むもの: なし\n// 書くもの: <見本のフォルダ>/ の下の 5 ファイル\n// 終了コード: 0 は書けた\nimport fs from "node:fs";\nconst d = process.argv[2];\nfs.writeFileSync(d + "/ログの要約.txt", "# ログの要約\\n");\nfs.writeFileSync(d + "/a.md", "# 題\\n");\nfs.writeFileSync(d + "/b.json", "{}\\n");\nfs.writeFileSync(d + "/c.html", "<p>x</p>\\n");\nfs.writeFileSync(d + "/メモ.txt", "文字\\n");\n',
     });
-    fs.appendFileSync(path.join(s, 'SKILL.md'), '\n見本を作るコマンド: `node scripts/sample.mjs "<見本のフォルダ>"`\n');
+    const v2md = path.join(s, 'SKILL.md');
+    const v2rows = ['a.md', 'b.json', 'c.html', 'メモ.txt'].map((n) => '| ' + n + ' の控え | ファイル | `out/' + n + '` | いいえ |\n').join('');
+    fs.writeFileSync(v2md, fs.readFileSync(v2md, 'utf8').replace('| ユーザーへの完了の報告 | チャットへの表示', v2rows + '| ユーザーへの完了の報告 | チャットへの表示') + '\n見本を作るコマンド: `node scripts/sample.mjs "<見本のフォルダ>"`\n');
     assert.equal(run([s, path.join(tmp, 'v2.html')]).status, 0);
     const html = fs.readFileSync(path.join(tmp, 'v2.html'), 'utf8');
     const data = JSON.parse(html.match(/<script type="application\/json" id="smpdata">(.*?)<\/script>/)[1]);
@@ -253,7 +321,7 @@ try {
   test('出力の種類がフォルダの行と同じ名前の見本に、種類 folder が渡る', () => {
     const s = writeFixtureSkill(path.join(tmp, 'v3', 'summarizing-logs'), { 'scripts/sample.mjs': sampleCmd('木.txt', 'a/\\n') });
     const md = path.join(s, 'SKILL.md');
-    fs.writeFileSync(md, fs.readFileSync(md, 'utf8').replace('| ユーザーへの完了の報告 | チャットへの表示', '| 木 | フォルダ | `out/木/` | いいえ |\n| ユーザーへの完了の報告 | チャットへの表示') + '\n見本を作るコマンド: `node scripts/sample.mjs "<見本のフォルダ>"`\n');
+    fs.writeFileSync(md, fs.readFileSync(md, 'utf8').replace('| ユーザーへの完了の報告 | チャットへの表示', '| 木 | フォルダ | `out/木/` の `木.txt` | いいえ |\n| ユーザーへの完了の報告 | チャットへの表示') + '\n見本を作るコマンド: `node scripts/sample.mjs "<見本のフォルダ>"`\n');
     assert.equal(run([s, path.join(tmp, 'v3.html')]).status, 0);
     const html = fs.readFileSync(path.join(tmp, 'v3.html'), 'utf8');
     const data = JSON.parse(html.match(/<script type="application\/json" id="smpdata">(.*?)<\/script>/)[1]);

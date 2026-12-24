@@ -49,6 +49,7 @@ try {
   assert.equal(fns[1].ref_raw, 'DD-00002,BD-0003');
   assert.equal(fns[2].ref_raw, '');
   assert.equal(fns[3].line, 16);
+  // 指紋は、16 進数の 16 字
   assert.match(fns[0].fp, /^[0-9a-f]{16}$/);
   assert.notEqual(fns[0].fp, scanFunctions('export async function a(x) {\n  return 2;\n}\n')[0].fp, '中身が違えば指紋も違う');
   assert.equal(scanFunctions('export async function a(x) {\n  return inner();\n}\n')[0].fp, scanFunctions('export async function a(x) {\n    return inner();\n}\n')[0].fp, '空白の違いは指紋に入らない');
@@ -65,15 +66,19 @@ try {
   const c = parseSources(db, { docsDir: path.join(root, 'docs'), codeDir: path.join(root, 'src'), testsDir: path.join(root, 'tests'), reading: DEFAULT_READING });
   assert.deepEqual(c, { entries: 14, requirements: 7, functions: 3, tests: 4, unreadable: 2 });
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM entry_now WHERE layer = '要件'").get().n, 7);
+  // 落ちたときに見比べやすくするため、パスの順に並べる
   const sf = db.prepare('SELECT path, layer, status, reason FROM source_file ORDER BY path').all();
   const docx = sf.find((x) => x.path === 'docs/基本設計/画面一覧.docx');
   assert.equal(docx.status, '読めなかった');
+  // 理由の文に、読めない拡張子の名前が出る
   assert.match(docx.reason, /\.docx は読めない/);
   assert.equal(sf.find((x) => x.path === 'src/legacy.py').status, '読めなかった');
   assert.equal(sf.filter((x) => x.status === '解析した').length, sf.length - 2, '読めない 2 件のほかは、解析した');
   assert.ok(sf.some((x) => x.layer === '単体テスト' && x.path === 'tests/unit/loan.test.ts'));
+  // 期待の一覧と 1 件ずつ比べるため、行の順に並べる
   const syms = db.prepare('SELECT name, ref_raw FROM code_symbol ORDER BY line').all();
   assert.deepEqual(syms.map((s) => [s.name, s.ref_raw]), [['checkMember', 'DD-00001'], ['dueDate', 'DD-00002'], ['findBook', null]]);
+  // 期待の一覧と 1 件ずつ比べるため、テストの鍵の順に並べる
   assert.deepEqual(db.prepare('SELECT level, ref_raw FROM test_case ORDER BY test_key').all().map((t) => `${t.level}:${t.ref_raw}`), ['総合:REQ-0001', '結合:BD-0001', '単体:DD-00001', '単体:null']);
   // 続けて 2 回読んでも、今の回の行だけが残る
   parseSources(db, { docsDir: path.join(root, 'docs'), codeDir: path.join(root, 'src'), testsDir: path.join(root, 'tests'), reading: DEFAULT_READING });
@@ -108,15 +113,18 @@ try {
   fs.mkdirSync(path.join(empty, 'tests'));
   const r3 = run(path.join(tmp, 'w3'), '--docs', path.join(empty, 'docs'), '--code', path.join(empty, 'src'), '--tests', path.join(empty, 'tests'));
   assert.equal(r3.status, 1);
+  // 止まるときの文は、理由とユーザーが次にすることの両方を持つ
   assert.match(r3.stderr, /理由: 要件の記載が 0 件/);
   assert.match(r3.stderr, /ユーザーが次にすること: /);
   // フォルダを読めないとき
   const r4 = run(path.join(tmp, 'w4'), '--docs', path.join(tmp, 'ない'), '--code', path.join(root, 'src'), '--tests', path.join(root, 'tests'));
   assert.equal(r4.status, 1);
+  // 理由の文が、足りないフォルダの種類を言う
   assert.match(r4.stderr, /理由: 設計の文書のフォルダ/);
   // 設定の形が違うとき
   const r5 = run(path.join(tmp, 'w5'), '--docs', path.join(root, 'docs'), '--code', path.join(root, 'src'), '--tests', path.join(root, 'tests'), '--config', put(tmp, 'bad.json', '{"見出しの深さ": 9}'));
   assert.equal(r5.status, 1);
+  // 理由の文が、値の違う欄の名前を言う
   assert.match(r5.stderr, /見出しの深さ/);
   // 前の回の spec.db の版が違うとき
   const odb = createLedger(path.join(tmp, 'old.db'));
@@ -124,6 +132,7 @@ try {
   odb.close();
   const r6 = run(path.join(tmp, 'w6'), '--docs', path.join(root, 'docs'), '--code', path.join(root, 'src'), '--tests', path.join(root, 'tests'), '--prev', path.join(tmp, 'old.db'));
   assert.equal(r6.status, 1);
+  // 理由の文が、前の回の spec.db の版が違うことを言う
   assert.match(r6.stderr, /版/);
   // 引数の誤り
   assert.equal(run().status, 2);

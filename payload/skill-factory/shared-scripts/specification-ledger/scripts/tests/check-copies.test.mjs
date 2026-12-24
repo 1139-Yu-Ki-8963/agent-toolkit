@@ -129,6 +129,7 @@ try {
   // 2 本のスキルで、写すファイルのどれか 1 つを 1 字変えると、そのスキルの名前とファイルを出して終了コード 1 になる
   // 実際の一覧の 2 本と同じ形の固定のデータ(一覧のファイルは、このリポジトリの外にある)
   const real = ['generating-specification-ledger', 'reconciling-specification-layers'].map((n) => ({ 名前: n, 正本: `payload/skills/.claude/skills/${n}`, 追加で写すファイル: ['references/形.schema.json'] }));
+  // 一覧の並びによらずに比べるため、名前の順にそろえる
   assert.deepEqual(real.map((s) => s.名前).sort(), ['generating-specification-ledger', 'reconciling-specification-layers']);
   const h = path.join(tmp, 'h');
   const hCanon = makeRepo(h, real);

@@ -9,13 +9,17 @@ body{background:var(--so-bg);color:var(--so-fg);overflow-wrap:anywhere}
 .purpose{margin:0}
 .marks{display:flex;gap:var(--so-space-sm)}
 .mark{position:relative}
-.mark>button{display:flex;flex-direction:column;align-items:center;gap:var(--so-space-xs);min-width:44px;min-height:44px;padding:var(--so-space-xs);border:0;border-radius:var(--so-radius-sm);background:transparent;color:var(--so-accent);font:inherit;font-size:var(--so-text-caption);font-weight:var(--so-weight-h2);cursor:pointer}
+.mark>button{display:flex;flex-direction:column;align-items:center;gap:var(--so-space-xs);min-width:84px;min-height:44px;padding:var(--so-space-xs);border:0;border-radius:var(--so-radius-sm);background:transparent;color:var(--so-accent);font:inherit;font-size:var(--so-text-caption);font-weight:var(--so-weight-h2);cursor:pointer}
 .mark>button:focus-visible{outline:2px solid var(--so-accent);outline-offset:2px}
 .mark.off>button{color:var(--so-sub)}
-.mark svg{width:66px;height:66px;fill:none;stroke:currentColor;stroke-width:1.5}
-.mark.off svg{stroke:var(--so-line)}
-.mark svg text{fill:currentColor;stroke:none;font-family:var(--so-mono);font-size:9px;font-weight:var(--so-weight-h2);letter-spacing:1px}
+.mark svg{width:76px;height:76px;fill:none;stroke:var(--so-surface);stroke-width:1.5}
+.mark svg circle:first-child{fill:var(--so-accent);stroke:var(--so-accent);stroke-width:2}
+.mark svg text{fill:var(--so-surface);stroke:none;font-family:var(--so-mono);font-size:10px;font-weight:var(--so-weight-h2);letter-spacing:1px}
+.mark.off svg{stroke:var(--so-sub)}
+.mark.off svg circle{stroke:var(--so-line);stroke-dasharray:4 4}
+.mark.off svg circle:first-child{fill:var(--so-surface);stroke:var(--so-line);stroke-dasharray:5 5}
 .mark.off svg text{fill:var(--so-sub)}
+.mark .state{font-weight:normal}
 .pop{position:absolute;top:100%;left:0;z-index:5;width:300px;max-width:calc(100vw - 2 * var(--so-space-lg));padding:var(--so-space-md) var(--so-space-lg);background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-md);text-align:left}
 .pop[hidden]{display:none}
 .pop h2{margin:0 0 var(--so-space-sm);font-size:var(--so-text-h3)}

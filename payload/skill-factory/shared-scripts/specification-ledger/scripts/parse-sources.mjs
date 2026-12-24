@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // 目的: 設計の文書(.md、.markdown、.txt)を見出しの下の 1 文ごとの記載に、コード(JavaScript と TypeScript)を関数に、テストをテストケースに切り、文の指紋と番号の書き方を付けて、作業中の spec.db の entry_now、code_symbol、test_case、source_file に書く。探す範囲は、設計の文書とコードとテストの各フォルダの下の全階層で、node_modules/、.git/、.tools/ と、名前が「.」で始まるファイルとフォルダは除く。読めない拡張子のファイルは、状態「読めなかった」と理由を source_file に残し、処理を止めない。要件の記載が 0 件のときだけ止まり(終了コード 1)、コードとテストが 0 件のときは、0 件のまま続ける
 // 引数: "<一時フォルダのパス>" --docs "<設計の文書のフォルダ>" --code "<コードのフォルダ>" --tests "<テストのフォルダ>" [--config "<文書の読み方の設定.json>"] [--prev "<前の回の spec.db>"]
-// 読むもの: 設計の文書、コード、テストのフォルダの下のファイル、設定のファイル、前の回の spec.db
+// 読むもの: 設計の文書、コード、テストのフォルダの下のファイル、設定のファイル、設定のファイルを受けたときの形のファイル ../references/文書の読み方の設定.schema.json と ../.tools/node_modules(Ajv 一式。環境変数 SKILL_DATA_CHECK_TOOLS があるときはそのフォルダの node_modules)、前の回の spec.db
 // 書くもの: <一時フォルダのパス>/spec.db(前の回の spec.db の写しに今の回を追加したもの。前の回がなければ新しい spec.db)。標準出力に JSON({"文書の記載の件数", "関数の件数", "テストケースの件数", "読めなかった資料の件数", "要件の記載の件数"})。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行。設定のファイルを受けたときは、環境変数 TMPDIR の下に、形を確かめる一時のファイルを作り、終わる前に消す
-// 終了コード: 0 は書いた。1 は要件の記載が 0 件か、フォルダと前の回の spec.db を読めない。2 は引数の誤りか、node:sqlite を使えない
+// 終了コード: 0 は書いた。1 は要件の記載が 0 件か、フォルダと前の回の spec.db を読めないか、文書の読み方の設定が読めないか形に合わないか、設定の形を確かめる Ajv を読めない。2 は引数の誤り。5 は node:sqlite を使えない
 import fs from 'node:fs';
 import path from 'node:path';
 import { LAYERS, TEST_LEVELS, LedgerError, addRun, createLedger, ensureWorkTables, fingerprint, guard, isMain, openLedger, readReadingConfig } from './ledger-db.mjs';
@@ -37,6 +37,7 @@ export function isSeparatorRow(line) {
   if (!t.startsWith('|') && !t.includes('|')) return false;
   // 行の両端の「|」を外してから分け、端に空のセルができないようにする
   const cells = t.replace(/^\|/, '').replace(/\|$/, '').split('|');
+  // 表の区切りの行は、どのセルも「-」の並びで、両端の「:」は文字の寄せ方を表す
   return cells.length >= 1 && cells.every((c) => /^\s*:?-+:?\s*$/.test(c));
 }
 // 1 つの文書を、見出しの下の 1 文(段落の 1 文か、箇条書きの 1 項目か、表の 1 行)の記載に切る
@@ -78,7 +79,7 @@ export function parseDoc(text, reading, baseName) {
     if (inComment) { if (l.includes('-->')) inComment = false; continue; }
     if (l.trim().startsWith('<!--')) { if (!l.includes('-->')) inComment = true; continue; }
     if (l.trim() === '') { lastList = null; continue; }
-    // Markdown の見出しの行。「#」が 1 個から 6 個、空白、見出しの文、行末の閉じの「#」と空白の順で、見出しの文だけを取り出す
+    // 見出しの記号の書き方が違っても、見出しの文が同じなら同じ指紋になるように、行頭の「#」(1 個から 6 個)と行末の閉じの「#」を外し、見出しの文だけを取り出す
     const h = l.match(/^(#{1,6})\s+(.*?)\s*#*\s*$/);
     if (h) {
       const d = h[1].length;
@@ -102,8 +103,9 @@ export function parseDoc(text, reading, baseName) {
     // 箇条書きの行(記号と番号付き)を 1 項目として取り出し、続きの行を同じ項目にまとめるため
     const li = l.match(/^(\s*)(?:[-*+]|\d+[.)])\s+(.*)$/);
     if (li) { lastList = add(i + 1, li[2]); continue; }
+    // 2 行以上に分けて書いた箇条書きを 1 つの記載として数えるため、2 字以上の字下げがある行を、続きの行とする
     if (lastList && /^\s{2,}\S/.test(l)) {
-      // 箇条書きの続きの行は、同じ項目に足す
+      // 箇条書きの続きの行を、同じ項目につなぐ。折り返しの位置や空白の数の違いで指紋が変わらないように、連続する空白を 1 つにする
       lastList.text = `${lastList.text} ${l.trim()}`.replace(/\s+/g, ' ');
       lastList.fp = fingerprint(lastList.text);
       continue;
@@ -143,14 +145,14 @@ function blockEnd(lines, start) {
   }
   return lines.length - 1;
 }
-// 関数の名前を拾う 3 つの形。1 つ目は function 宣言、2 つ目は const などへの関数か矢印関数の代入、3 つ目はクラスのメソッド(字下げがあり、行末が「{」のもの)。名前は先頭の語(英字、「_」、「$」で始まる)だけを取り、「if」などの制御語は NOT_NAMES で除く
+// 書き方の違う関数も、仕様との対応を調べる対象から漏らさないように、3 つの形で名前を拾う。1 つ目は function 宣言、2 つ目は const などへの関数か矢印関数の代入、3 つ目はクラスのメソッド(字下げがあり、行末が「{」のもの)。名前は先頭の語(英字、「_」、「$」で始まる)だけを取り、「if」などの制御語は NOT_NAMES で除く
 const FN_RES = [
   /^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)\s*[(<]/,
   /^\s*(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*(?:async\s+)?(?:function\b|\(|[A-Za-z_$][\w$]*\s*=>)/,
   /^\s+(?:(?:public|private|protected|static|async|override|readonly)\s+)*([A-Za-z_$][\w$]*)\s*(?:<[^>]*>)?\s*\([^)]*\)\s*(?::\s*[^{;]+)?\{\s*$/,
 ];
 const NOT_NAMES = new Set(['if', 'for', 'while', 'switch', 'catch', 'return', 'function', 'else', 'do', 'try', 'with', 'await', 'new', 'typeof']);
-// 文の中の番号の形(英字 1 字から 4 字、「-」、数字 1 桁から 6 桁。例: DD-00001)を拾う正規表現
+// コードとテストに書かれた仕様への参照を集めるため、番号の形(英字 1 字から 4 字、「-」、数字 1 桁から 6 桁。例: DD-00001)を拾う
 const REF_TOKEN = /[A-Za-z]{1,4}-[0-9]{1,6}/g;
 
 // 関数の直前のコメント `// @impl DD-00001` が書く番号の並び(複数は空白か読点で区切る)
@@ -201,7 +203,7 @@ export function scanTests(text) {
     if (!m) continue;
     const end = blockEnd(lines, i);
     const refs = [];
-    // テストの名前の角括弧の中の番号を、仕様への参照として拾う
+    // テストがどの仕様を確かめるかを決めるため、テストの名前の角括弧の中の番号を拾う
     for (const b of m[2].matchAll(/\[([A-Za-z]{1,4}-[0-9]{1,6})\]/g)) refs.push(b[1]);
     out.push({ name: m[2], line: i + 1, fp: fingerprint(m[2] + lines.slice(i, end + 1).join('\n')), ref_raw: refs.join(',') });
     i = end;
@@ -210,6 +212,7 @@ export function scanTests(text) {
 }
 
 // ---- 全体 ----
+// OS によらず、spec.db に同じパスの文字を書くため、区切りを「/」にそろえる
 const POSIX = (p) => p.split(path.sep).join('/');
 const SQL = {
   file: 'INSERT OR REPLACE INTO source_file(path, layer, status, lines, reason) VALUES(?, ?, ?, ?, ?)',

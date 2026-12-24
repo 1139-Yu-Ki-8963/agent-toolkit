@@ -280,13 +280,17 @@ body{background:var(--so-bg);color:var(--so-fg);overflow-wrap:anywhere}
 .purpose{margin:0}
 .marks{display:flex;gap:var(--so-space-sm)}
 .mark{position:relative}
-.mark>button{display:flex;flex-direction:column;align-items:center;gap:var(--so-space-xs);min-width:44px;min-height:44px;padding:var(--so-space-xs);border:0;border-radius:var(--so-radius-sm);background:transparent;color:var(--so-accent);font:inherit;font-size:var(--so-text-caption);font-weight:var(--so-weight-h2);cursor:pointer}
+.mark>button{display:flex;flex-direction:column;align-items:center;gap:var(--so-space-xs);min-width:84px;min-height:44px;padding:var(--so-space-xs);border:0;border-radius:var(--so-radius-sm);background:transparent;color:var(--so-accent);font:inherit;font-size:var(--so-text-caption);font-weight:var(--so-weight-h2);cursor:pointer}
 .mark>button:focus-visible{outline:2px solid var(--so-accent);outline-offset:2px}
 .mark.off>button{color:var(--so-sub)}
-.mark svg{width:66px;height:66px;fill:none;stroke:currentColor;stroke-width:1.5}
-.mark.off svg{stroke:var(--so-line)}
-.mark svg text{fill:currentColor;stroke:none;font-family:var(--so-mono);font-size:9px;font-weight:var(--so-weight-h2);letter-spacing:1px}
+.mark svg{width:76px;height:76px;fill:none;stroke:var(--so-surface);stroke-width:1.5}
+.mark svg circle:first-child{fill:var(--so-accent);stroke:var(--so-accent);stroke-width:2}
+.mark svg text{fill:var(--so-surface);stroke:none;font-family:var(--so-mono);font-size:10px;font-weight:var(--so-weight-h2);letter-spacing:1px}
+.mark.off svg{stroke:var(--so-sub)}
+.mark.off svg circle{stroke:var(--so-line);stroke-dasharray:4 4}
+.mark.off svg circle:first-child{fill:var(--so-surface);stroke:var(--so-line);stroke-dasharray:5 5}
 .mark.off svg text{fill:var(--so-sub)}
+.mark .state{font-weight:normal}
 .pop{position:absolute;top:100%;left:0;z-index:5;width:300px;max-width:calc(100vw - 2 * var(--so-space-lg));padding:var(--so-space-md) var(--so-space-lg);background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-md);text-align:left}
 .pop[hidden]{display:none}
 .pop h2{margin:0 0 var(--so-space-sm);font-size:var(--so-text-h3)}
@@ -345,95 +349,6 @@ body{background:var(--so-bg);color:var(--so-fg);overflow-wrap:anywhere}
 .scripts td:first-child{white-space:nowrap}
 .scripts th:last-child{white-space:nowrap}
 }
-</style><style>:root {
-  --sv-bg: #F3F4F6;
-  --sv-surface: #FFFFFF;
-  --sv-bar: #F9FAFB;
-  --sv-fg: #1F2937;
-  --sv-sub: #4B5563;
-  --sv-none: #6B7280;
-  --sv-line: #D1D5DB;
-  --sv-th: #F3F4F6;
-  --sv-accent: #1D4ED8;
-  --sv-chat-bg: #111315;
-  --sv-bubble: #1E2126;
-  --sv-bubble-fg: #E8EAED;
-  --sv-bubble-line: #3A3F47;
-  --sv-bubble-th: #262A30;
-  --sv-secret-bg: #FEF3C7;
-  --sv-secret-fg: #78350F;
-}
-.sv-root { background: var(--sv-bg); color: var(--sv-fg); font-family: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif; font-size: 14px; line-height: 1.8; border: 1px solid var(--sv-line); border-radius: 8px; overflow: hidden; }
-.sv-root *, .sv-root *::before, .sv-root *::after { box-sizing: border-box; }
-.sv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 14px; background: var(--sv-bar); border-bottom: 1px solid var(--sv-line); color: var(--sv-sub); font-size: 13px; line-height: 1.5; }
-.sv-kicon { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 4px; border-radius: 4px; background: var(--sv-th); color: var(--sv-accent); font-family: ui-monospace, Menlo, monospace; font-size: 12px; font-weight: 700; }
-.sv-fname { font-family: ui-monospace, Menlo, monospace; color: var(--sv-fg); word-break: break-all; }
-.sv-tag { padding: 0 8px; border: 1px solid var(--sv-line); border-radius: 999px; background: var(--sv-surface); font-size: 12px; }
-.sv-extra, .sv-note { color: var(--sv-sub); font-size: 12px; }
-.sv-note { margin-left: auto; }
-.sv-toggle { display: inline-flex; margin-left: auto; gap: 0; }
-.sv-note + .sv-toggle { margin-left: 8px; }
-.sv-toggle button { min-height: 36px; padding: 0 14px; border: 1px solid var(--sv-line); background: var(--sv-surface); color: var(--sv-fg); font: inherit; font-size: 13px; cursor: pointer; }
-.sv-toggle button:first-child { border-radius: 6px 0 0 6px; }
-.sv-toggle button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
-.sv-toggle button[aria-pressed="true"] { background: var(--sv-accent); border-color: var(--sv-accent); color: #FFFFFF; }
-.sv-toggle button:focus-visible { outline: 2px solid var(--sv-accent); outline-offset: 2px; }
-.sv-body { max-width: 860px; margin: 0 auto; padding: 16px; }
-.sv-pane[hidden] { display: none; }
-.sv-doc { background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; padding: 20px 24px; font-size: 14px; line-height: 1.8; }
-.sv-doc h1 { font-size: 24px; line-height: 1.4; margin: 0 0 12px; }
-.sv-doc h2 { font-size: 18px; line-height: 1.5; margin: 24px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--sv-line); }
-.sv-doc h3 { font-size: 15px; line-height: 1.5; margin: 18px 0 8px; }
-.sv-doc h4 { font-size: 14px; margin: 14px 0 6px; }
-.sv-doc p { margin: 8px 0; }
-.sv-doc ul, .sv-doc ol { margin: 8px 0; padding-left: 24px; }
-.sv-doc hr { border: 0; border-top: 1px solid var(--sv-line); margin: 16px 0; }
-.sv-doc code, .sv-jcard code { font-family: ui-monospace, Menlo, monospace; font-size: 13px; background: var(--sv-th); padding: 1px 5px; border-radius: 4px; }
-.sv-code { margin: 10px 0; padding: 12px 14px; background: var(--sv-th); border: 1px solid var(--sv-line); border-radius: 6px; overflow-x: auto; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.6; white-space: pre; }
-.sv-code code { background: none; padding: 0; }
-.sv-tablewrap { overflow-x: auto; margin: 10px 0; }
-.sv-doc table, .sv-jtable table { border-collapse: collapse; width: 100%; font-size: 13px; line-height: 1.6; }
-.sv-doc th, .sv-doc td, .sv-jtable th, .sv-jtable td { border: 1px solid var(--sv-line); padding: 6px 10px; text-align: left; vertical-align: top; }
-.sv-doc th, .sv-jtable th { background: var(--sv-th); font-weight: 700; }
-.sv-front { margin: 0 0 16px; }
-.sv-front th { width: 140px; }
-.sv-jtable table { font-size: 12.5px; }
-.sv-raw { margin: 0; padding: 16px; background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; overflow-x: auto; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.6; white-space: pre; }
-.sv-jcard { background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; padding: 12px 16px; margin-bottom: 12px; }
-.sv-jcard .sv-jcard { margin: 10px 0 0; background: var(--sv-bar); }
-.sv-jhead { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
-.sv-k { color: var(--sv-accent); font-family: ui-monospace, Menlo, monospace; font-size: 13px; font-weight: 700; }
-.sv-count { color: var(--sv-sub); font-size: 12px; }
-.sv-kv { display: flex; gap: 14px; padding: 2px 0; }
-.sv-kv .sv-k { min-width: 120px; flex: none; }
-.sv-v { word-break: break-word; }
-.sv-none { color: var(--sv-none); }
-.sv-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.sv-chip { padding: 0 10px; border: 1px solid var(--sv-line); border-radius: 999px; background: var(--sv-th); font-size: 13px; }
-.sv-tree { list-style: none; margin: 0; padding: 14px 16px; background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 2; }
-.sv-node { display: flex; align-items: center; gap: 8px; }
-.sv-ico { display: inline-flex; width: 16px; justify-content: center; color: var(--sv-sub); }
-.sv-dir { color: var(--sv-accent); font-weight: 700; }
-.sv-secret { padding: 0 8px; border-radius: 999px; background: var(--sv-secret-bg); color: var(--sv-secret-fg); font-family: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif; font-size: 12px; line-height: 1.6; }
-.sv-lines { background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; padding: 10px 0; overflow-x: auto; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.7; }
-.sv-line { display: flex; white-space: pre; }
-.sv-ln { flex: none; width: 48px; padding-right: 12px; text-align: right; color: var(--sv-none); user-select: none; }
-.sv-lt { padding-right: 16px; }
-.sv-k-chat { background: var(--sv-chat-bg); }
-.sv-k-chat .sv-bar { background: var(--sv-bubble); border-color: var(--sv-bubble-line); color: var(--sv-bubble-fg); }
-.sv-k-chat .sv-fname, .sv-k-chat .sv-extra, .sv-k-chat .sv-note { color: var(--sv-bubble-fg); }
-.sv-k-chat .sv-tag { background: var(--sv-bubble-th); border-color: var(--sv-bubble-line); color: var(--sv-bubble-fg); }
-.sv-chat { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
-.sv-msg { display: flex; gap: 12px; align-items: flex-start; }
-.sv-ai { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: var(--sv-accent); color: #FFFFFF; font-size: 12px; font-weight: 700; }
-.sv-bubble { min-width: 0; flex: 1; background: var(--sv-bubble); color: var(--sv-bubble-fg); border: 1px solid var(--sv-bubble-line); border-radius: 12px; padding: 14px 18px; }
-.sv-bubble.sv-doc { border-color: var(--sv-bubble-line); }
-.sv-bubble th, .sv-bubble td { border-color: var(--sv-bubble-line); }
-.sv-bubble th { background: var(--sv-bubble-th); }
-.sv-bubble code, .sv-bubble .sv-code { background: var(--sv-bubble-th); border-color: var(--sv-bubble-line); }
-.sv-bubble h2 { border-bottom-color: var(--sv-bubble-line); }
-.sv-bubble hr { border-top-color: var(--sv-bubble-line); }
-.sv-frame { display: block; width: 100%; height: 520px; border: 0; background: #FFFFFF; }
 </style><script>/* 明るい表示と暗い表示の切り替えのボタン。skill-output.css の写しと一緒に、出力の HTML の <head> の中に写す。手で直さない */
 (() => {
   const root = document.documentElement;
@@ -459,12 +374,12 @@ body{background:var(--so-bg);color:var(--so-fg);overflow-wrap:anywhere}
 })();
 </script></head><body>
 <main class="page"><div class="paper">
-<header class="head"><div class="head-text"><p class="skillname">skill名: <span class="so-code">fixing-skill</span></p><h1>スキルの修正</h1><p class="purpose">出どころの文書(checking-skill-with-template か checking-text-with-rules が出した照合の指摘の一覧か、testing-skill-with-template が書いた判定の記録か、ユーザーの依頼の一覧)の指摘を仕分け、承認を得て、既にあるスキルのファイルの文を直し、直した箇所の意味が元と同じかを別の判定で確かめ、同じでない箇所を戻す。照合の指摘の一覧の 1 行と、判定の記録の直す対象のケースの 1 件と、ユーザーの依頼の一覧の 1 行を、どれも指摘と呼ぶ。</p></div><div class="marks"><div class="mark off"><button type="button" aria-expanded="false" aria-controls="pop0"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up0" d="M14 50a36 36 0 0 1 72 0" stroke="none"/><path id="dn0" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up0" startOffset="50%">SAFETY</textPath></text><path d="M38 49l8 8 16-17" stroke-width="4"/></svg><span>安全性</span></button><div class="pop" id="pop0" role="region" aria-label="安全性の認定" hidden><h2>安全性の認定</h2><p>まだ確かめていません。</p></div></div><div class="mark off"><button type="button" aria-expanded="false" aria-controls="pop1"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up1" d="M14 50a36 36 0 0 1 72 0" stroke="none"/><path id="dn1" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up1" startOffset="50%">QUALITY</textPath></text><path d="M50 36l4 9 10 1-8 7 2 10-8-5-8 5 2-10-8-7 10-1z" stroke-width="2.5"/></svg><span>品質</span></button><div class="pop" id="pop1" role="region" aria-label="品質の認定" hidden><h2>品質の認定</h2><p>まだ確かめていません。</p></div></div><div class="mark off"><button type="button" aria-expanded="false" aria-controls="pop2"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up2" d="M14 50a36 36 0 0 1 72 0" stroke="none"/><path id="dn2" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up2" startOffset="50%">TESTED</textPath></text><path d="M43 38v24l20-12z" stroke-width="3"/></svg><span>動作確認</span></button><div class="pop" id="pop2" role="region" aria-label="動作確認の認定" hidden><h2>動作確認の認定</h2><p>まだ確かめていません。</p></div></div></div></header>
+<header class="head"><div class="head-text"><p class="skillname">skill名: <span class="so-code">fixing-skill</span></p><h1>スキルの修正</h1><p class="purpose">出どころの文書(checking-skill-with-template か checking-text-with-rules が出した照合の指摘の一覧か、testing-skill-with-template が書いた判定の記録か、ユーザーの依頼の一覧)の指摘を仕分け、承認を得て、既にあるスキルのファイルの文を直し、直した箇所の意味が元と同じかを別の判定で確かめ、同じでない箇所を戻す。照合の指摘の一覧の 1 行と、判定の記録の直す対象のケースの 1 件と、ユーザーの依頼の一覧の 1 行を、どれも指摘と呼ぶ。</p></div><div class="marks"><div class="mark off"><button type="button" aria-expanded="false" aria-controls="pop0"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up0" d="M14 50a36 36 0 0 1 72 0" stroke="none"/><path id="dn0" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up0" startOffset="50%">SAFETY</textPath></text><path d="M38 49l8 8 16-17" stroke-width="4"/></svg><span>安全性</span><span class="state">未確認</span></button><div class="pop" id="pop0" role="region" aria-label="安全性の認定" hidden><h2>安全性の認定</h2><p>まだ確かめていません。</p></div></div><div class="mark off"><button type="button" aria-expanded="false" aria-controls="pop1"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up1" d="M14 50a36 36 0 0 1 72 0" stroke="none"/><path id="dn1" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up1" startOffset="50%">QUALITY</textPath></text><path d="M50 36l4 9 10 1-8 7 2 10-8-5-8 5 2-10-8-7 10-1z" stroke-width="2.5"/></svg><span>品質</span><span class="state">未確認</span></button><div class="pop" id="pop1" role="region" aria-label="品質の認定" hidden><h2>品質の認定</h2><p>まだ確かめていません。</p></div></div><div class="mark off"><button type="button" aria-expanded="false" aria-controls="pop2"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up2" d="M14 50a36 36 0 0 1 72 0" stroke="none"/><path id="dn2" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up2" startOffset="50%">TESTED</textPath></text><path d="M43 38v24l20-12z" stroke-width="3"/></svg><span>動作確認</span><span class="state">未確認</span></button><div class="pop" id="pop2" role="region" aria-label="動作確認の認定" hidden><h2>動作確認の認定</h2><p>まだ確かめていません。</p></div></div></div></header>
 <section class="chapter"><h2>1. 依頼の例</h2>
 <div class="ask">skills/summarizing-logs を、ユーザーの依頼の一覧 skills/summarizing-logs/依頼の一覧.md のとおりに直して。</div>
 </section>
 <section class="chapter"><h2>2. 出力の例</h2>
-<div class="cards"><div class="so-card" data-so-keep><span class="so-tag kind">ファイル</span><span class="fname">skills/summarizing-logs/SKILL.md</span><button type="button" class="so-btn" data-sample="0">見本を見る</button></div><div class="so-card" data-so-keep><span class="so-tag kind">ファイル</span><span class="fname">skills/summarizing-logs/references/ログの要約の決まり.md</span><button type="button" class="so-btn" data-sample="1">見本を見る</button></div></div>
+<p>なし</p>
 </section>
 <section class="chapter"><h2>3. 事前に必要なもの</h2>
 <table class="so-table tbl"><tbody><tr><td>出どころの文書のファイル</td><td>先に用意しておく</td></tr><tr><td>対象のスキルの SKILL.md</td><td>先に用意しておく</td></tr><tr><td>規約の一式</td><td>先に用意しておく</td></tr></tbody></table>
@@ -482,259 +397,6 @@ body{background:var(--so-bg);color:var(--so-fg);overflow-wrap:anywhere}
 <table class="so-table tbl scripts"><thead><tr><th>スクリプト</th><th>役割</th><th>使う手順</th></tr></thead><tbody><tr><td><code>check-final-outputs.mjs</code></td><td>SKILL.md の最終出力の表の、出力の種類が「ファイル」と「フォルダ」の行を、作業フォルダの中身と比べる。</td><td>6-1</td></tr><tr><td><code>next.mjs</code></td><td>手順の進め方のスクリプトとして、assets/手順の進め方/流れ.md の step(スクリプトを実行して終了コードで次へ進むだけの step)を、渡された番号の step から順に実行し、SKILL.md にある step か中止で止まって、次の step の番号と、変わった値と、実行したコマンドと、チャットに出す行を JSON で出す</td><td>SKILL.md にない番号の step のすべて</td></tr><tr><td><code>read-source.mjs</code></td><td>出どころの文書を、リファレンスの章「出どころの文書の種類の見分け方」で「判定の記録」「ユーザーの依頼の一覧」「照合の指摘の一覧」のどれかに見分け、章「判定の記録とテスト計画書から読む章と列」のとおりに、指摘の行か、判定の記録とテスト計画書の値と直す対象のケースの材料(実行の記録のパスと、前の判定の記録の同じケースの値)を取り出して、出どころの内容.json に書く</td><td>2-7</td></tr><tr><td><code>find-quotes.mjs</code></td><td>照合の指摘の一覧かユーザーの依頼の一覧の行に、上から 1 から指摘の番号を付け、指摘に引用された文を対象のスキルのフォルダの中から探し、見つからない指摘の欄「古い指摘」を true にし、見つかった箇所が同じ指摘を番号の最も小さい 1 件にまとめて、探した指摘の一覧.json に書く</td><td>3-1</td></tr><tr><td><code>make-prompt.mjs</code></td><td>リファレンス スキルの修正の決まり.md の「仕分けの指示文」か「戻す直しの指示文」の章の「指示」のコードブロックの空欄を、一時フォルダの値で埋め、その後ろに、章が続けると決めた節と章の全文と「サブエージェントが返す書式」のコードブロックを続けた委任の指示文を書く</td><td>3-3、4-9</td></tr><tr><td><code>decide-sorting.mjs</code></td><td>判定の記録の直す対象のケースを、リファレンスの章「判定の記録の仕分けの基準」の節「判定できないのケース」と節「2 体の判定から仕分けの結果を決める」のとおりに仕分け、ケースの番号の小さい順に、ケースの番号、合否、種類、添える値を 2 体の判定の結果.json に書く</td><td>3-5</td></tr><tr><td><code>copy-skill.mjs</code></td><td>対象のスキルのフォルダの全体を、直す前の写しとして、一時フォルダの中のフォルダに写す</td><td>4-1</td></tr><tr><td><code>show-fix-plan.mjs</code></td><td>直しの記録の承認の質問の前に見せる文面(見出しと 2 行、直しの記録の対ごとの「指摘 &lt;指摘の番号&gt;(&lt;種類&gt;)」の塊、「承認のあとに AI が行う作業」の塊)を、assets/手順の進め方/直しの承認の表示.md の形で標準出力に出す</td><td>4-3</td></tr><tr><td><code>apply-fixes.mjs</code></td><td>ユーザーが承認した直しの記録の対ごとに、対象のスキルのフォルダの下のファイルの前の文を後の文に置き換えた全文を作り、中身が変わるファイルの全文を一時フォルダの 書く中身/ に書いて、書く中身のファイルと書く先のファイルの組の一覧を出す(対象のスキルのファイルは書かない。書くのは、step 4-6 で実行者がファイルを書くツールで行う)。「動きを変えない直しだけ直す」の承認のときは、変わる動きか step の変更が「なし」でない指摘を断った指摘の一覧に入れ、その指摘の対を除く。承認がないときは、書く中身を作らずに、上書きするファイルのパスを出す</td><td>4-5</td></tr><tr><td><code>check-written.mjs</code></td><td>実行者がファイルを書くツールで書いた対象のスキルのファイルが、一時フォルダの 書く中身/ か 戻す中身/ の同じ相対パスのファイルと、1 字も違わないかを確かめる</td><td>4-7、4-13</td></tr><tr><td><code>split-diff.mjs</code></td><td>直す前の写しと対象のスキルのフォルダの差分を取り、差分の行を、承認した直しの記録の対ごとに分けて「判定する差分の一覧」にし、どの対にも当たらない行をファイルごとに「直しの記録にない差分」にする</td><td>4-8</td></tr><tr><td><code>revert-fixes.mjs</code></td><td>判定者 2 体の返り値で、判定する差分の 1 件ごとに、2 体とも「戻す」なら戻す直しの一覧に入れ、2 体の値が違うなら判定が割れた差分に入れ、直しの記録にない差分も戻す直しの一覧に入れて、戻す直しを当てた(後の文を前の文に置き換えた)ファイルの全文を一時フォルダの 戻す中身/ に書き、戻す中身のファイルと書く先のファイルの組の一覧を出す(対象のスキルのファイルは書かない。書くのは、step 4-12 で実行者がファイルを書くツールで行う)</td><td>4-11</td></tr><tr><td><code>show-result.mjs</code></td><td>修正の結果を、出どころの種類ごとの並び(assets/手順の進め方/修正の結果の表示.md)で組み、回帰で流すテストケースの番号を、リファレンスの章「回帰で流すテストケースの決め方」の 4 つの集まりと名指しの番号の和集合で決めて、標準出力に出す</td><td>5-2</td></tr><tr><td><code>check-result.mjs</code></td><td>AI が決める step(3-2、3-6、4-2、5-1)が一時フォルダに書いた結果を、リファレンス スキルの修正の決まり.md の「結果の JSON の形」の章の形で確かめ、3-2 と 3-6 では直す指摘の数を出す</td><td>3-2、3-6、4-2、5-1</td></tr></tbody></table>
 </section>
 </div></main>
-<div id="modal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="mhead"><span class="fname" id="mt"></span><button type="button" class="so-btn" id="mx">閉じる</button></div><div id="mb"></div></div></div>
-<script type="application/json" id="smpdata">[{"rel":"skills/summarizing-logs/SKILL.md","kind":"md","text":"---\nname: summarizing-logs\ndescription: ログファイルを読み、エラーと警告を抜き出して、要約をチャットに表示する。発動する場面は、ログファイル 1 本の中身をその場で調べるとき。\n---\n\n# ログの要約\n\n## できないこと\n\n- 扱わない依頼: ログファイルを書き換える依頼、2 本以上のログファイルをまとめて要約する依頼\n- 扱えない入力: なし\n"},{"rel":"skills/summarizing-logs/references/ログの要約の決まり.md","kind":"md","text":"# ログの要約の決まり\n\n## 数える行\n\n実行者は、ERROR を含む行と WARN を含む行を数える。\n"}]</script>
-<script>(function (g) {
-  'use strict';
-  var KIND_LABEL = { md: 'ファイル md', json: 'ファイル JSON', folder: 'フォルダ', chat: 'チャット', text: 'ファイル', html: 'ファイル' };
-  var KIND_ICON = { md: 'M', json: '{}', folder: '▸', chat: '●', text: '≡', html: '<>' };
-  var TOGGLE = { md: 1, json: 1, folder: 1 };
-
-  function esc(s) {
-    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-  }
-
-  function detect(text) {
-    var t = String(text == null ? '' : text);
-    var s = t.trim();
-    if (s.charAt(0) === '{' || s.charAt(0) === '[') {
-      try { JSON.parse(s); return 'json'; } catch (e) { /* JSON ではない */ }
-    }
-    if (/^.*(├──|└──)/m.test(t)) return 'folder';
-    if (/^#{1,6}\s/m.test(t) || /^\s*\|?\s*:?-{3,}:?\s*\|/m.test(t)) return 'md';
-    return 'text';
-  }
-
-  // ---- md ----
-  function inline(raw) {
-    var s = esc(raw);
-    var codes = [];
-    s = s.replace(/`([^`]+)`/g, function (m, c) { codes.push(c); return '\u0000' + (codes.length - 1) + '\u0000'; });
-    s = s.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
-    s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-    s = s.replace(/\u0000(\d+)\u0000/g, function (m, i) { return '<code>' + codes[+i] + '</code>'; });
-    return s;
-  }
-
-  function splitRow(line) {
-    var t = line.trim();
-    if (t.charAt(0) === '|') t = t.slice(1);
-    if (t.charAt(t.length - 1) === '|' && t.charAt(t.length - 2) !== '\\') t = t.slice(0, -1);
-    return t.split(/(?<!\\)\|/).map(function (c) { return c.trim().replace(/\\\|/g, '|'); });
-  }
-  function isSep(line) { return /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/.test(line) && line.indexOf('-') >= 0; }
-
-  function mdToHtml(text) {
-    var lines = String(text).replace(/\r\n?/g, '\n').split('\n');
-    var out = [];
-    var i = 0;
-    if (lines[0] && lines[0].trim() === '---') {
-      var j = 1;
-      while (j < lines.length && lines[j].trim() !== '---') j++;
-      if (j < lines.length) {
-        var rows = [];
-        for (var k = 1; k < j; k++) {
-          var m = /^([^:\s][^:]*):\s*(.*)$/.exec(lines[k]);
-          if (m) rows.push('<tr><th>' + inline(m[1]) + '</th><td>' + inline(m[2]) + '</td></tr>');
-        }
-        out.push('<table class="sv-front"><tbody>' + rows.join('') + '</tbody></table>');
-        i = j + 1;
-      }
-    }
-    var para = [];
-    function flush() {
-      if (para.length) { out.push('<p>' + para.map(inline).join('<br>') + '</p>'); para = []; }
-    }
-    var stack = [];
-    function closeLists(to) {
-      while (stack.length > to) out.push('</li></' + stack.pop().tag + '>');
-    }
-    for (; i < lines.length; i++) {
-      var line = lines[i];
-      var fence = /^\s*```/.exec(line);
-      if (fence) {
-        flush(); closeLists(0);
-        var buf = [];
-        i++;
-        while (i < lines.length && !/^\s*```/.test(lines[i])) { buf.push(lines[i]); i++; }
-        out.push('<pre class="sv-code"><code>' + esc(buf.join('\n')) + '</code></pre>');
-        continue;
-      }
-      if (/^\s*$/.test(line)) { flush(); closeLists(0); continue; }
-      var h = /^(#{1,4})\s+(.*)$/.exec(line);
-      if (h) { flush(); closeLists(0); out.push('<h' + h[1].length + '>' + inline(h[2]) + '</h' + h[1].length + '>'); continue; }
-      if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { flush(); closeLists(0); out.push('<hr>'); continue; }
-      if (line.trim().charAt(0) === '|' && i + 1 < lines.length && isSep(lines[i + 1])) {
-        flush(); closeLists(0);
-        var head = splitRow(line);
-        var body = [];
-        i += 2;
-        while (i < lines.length && lines[i].trim().charAt(0) === '|') { body.push(splitRow(lines[i])); i++; }
-        i--;
-        out.push('<div class="sv-tablewrap"><table><thead><tr>' + head.map(function (c) { return '<th>' + inline(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
-          body.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + inline(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>');
-        continue;
-      }
-      var li = /^(\s*)([-*]|\d+\.)\s+(.*)$/.exec(line);
-      if (li) {
-        flush();
-        var indent = li[1].replace(/\t/g, '    ').length;
-        var tag = /\d/.test(li[2]) ? 'ol' : 'ul';
-        while (stack.length && stack[stack.length - 1].indent > indent) out.push('</li></' + stack.pop().tag + '>');
-        if (stack.length && stack[stack.length - 1].indent === indent && stack[stack.length - 1].tag !== tag) {
-          out.push('</li></' + stack.pop().tag + '>');
-        }
-        if (stack.length && stack[stack.length - 1].indent === indent) {
-          out.push('</li><li>');
-        } else {
-          stack.push({ indent: indent, tag: tag });
-          out.push('<' + tag + '><li>');
-        }
-        out.push(inline(li[3]));
-        continue;
-      }
-      closeLists(0);
-      para.push(line.trim());
-    }
-    flush(); closeLists(0);
-    return out.join('');
-  }
-
-  // ---- json ----
-  function isScalar(v) { return v === null || typeof v !== 'object'; }
-  function cell(v) {
-    if (v === null || v === undefined) return '<span class="sv-none">なし</span>';
-    if (typeof v === 'object') return '<code>' + esc(JSON.stringify(v)) + '</code>';
-    return esc(v);
-  }
-  function jsonValue(v, level) {
-    if (isScalar(v)) return '<div class="sv-kv"><span class="sv-v">' + cell(v) + '</span></div>';
-    if (Array.isArray(v)) {
-      if (v.length && v.every(function (x) { return x && typeof x === 'object' && !Array.isArray(x); })) {
-        var cols = [];
-        v.forEach(function (o) { Object.keys(o).forEach(function (k) { if (cols.indexOf(k) < 0) cols.push(k); }); });
-        return '<div class="sv-tablewrap sv-jtable"><table><thead><tr>' + cols.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
-          v.map(function (o) { return '<tr>' + cols.map(function (c) { return '<td>' + (Object.prototype.hasOwnProperty.call(o, c) ? cell(o[c]) : '<span class="sv-none">なし</span>') + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
-      }
-      if (v.every(isScalar)) {
-        return '<div class="sv-chips">' + v.map(function (x) { return '<span class="sv-chip">' + cell(x) + '</span>'; }).join('') + '</div>';
-      }
-      return '<pre class="sv-code"><code>' + esc(JSON.stringify(v, null, 2)) + '</code></pre>';
-    }
-    if (level >= 4) return '<pre class="sv-code"><code>' + esc(JSON.stringify(v, null, 2)) + '</code></pre>';
-    return jsonObject(v, level);
-  }
-  function headCount(v) {
-    return Array.isArray(v) ? '<span class="sv-count">' + v.length + ' 件</span>' : '';
-  }
-  function jsonObject(o, level) {
-    var keys = Object.keys(o);
-    var scalars = keys.filter(function (k) { return isScalar(o[k]); });
-    var html = '';
-    if (scalars.length) {
-      html += '<div class="sv-jcard sv-l' + level + '"><div class="sv-kvs">' + scalars.map(function (k) {
-        return '<div class="sv-kv"><span class="sv-k">' + esc(k) + '</span><span class="sv-v">' + cell(o[k]) + '</span></div>';
-      }).join('') + '</div></div>';
-    }
-    keys.forEach(function (k) {
-      if (isScalar(o[k])) return;
-      var nextLevel = Array.isArray(o[k]) ? level : level + 1;
-      html += '<div class="sv-jcard sv-l' + level + '"><div class="sv-jhead"><span class="sv-k">' + esc(k) + '</span>' + headCount(o[k]) + '</div>' + jsonValue(o[k], nextLevel) + '</div>';
-    });
-    return html;
-  }
-  function jsonToHtml(text) {
-    var v;
-    try { v = JSON.parse(text); } catch (e) { return '<pre class="sv-code"><code>' + esc(text) + '</code></pre>'; }
-    if (isScalar(v)) return '<div class="sv-jcard sv-l1">' + jsonValue(v, 1) + '</div>';
-    if (Array.isArray(v)) return '<div class="sv-jcard sv-l1"><div class="sv-jhead"><span class="sv-k">(最上位)</span>' + headCount(v) + '</div>' + jsonValue(v, 1) + '</div>';
-    return jsonObject(v, 1);
-  }
-
-  // ---- folder ----
-  function folderParse(text) {
-    var items = [];
-    String(text).replace(/\r\n?/g, '\n').split('\n').forEach(function (line) {
-      if (!line.trim()) return;
-      var prefix = /^[│├└─\s ]*/.exec(line)[0];
-      var name = line.slice(prefix.length).trim();
-      if (!name) return;
-      items.push({ depth: Math.floor(prefix.length / 4), name: name, dir: /\/$/.test(name), secret: /\.env$/.test(name) });
-    });
-    return items;
-  }
-  function folderToHtml(text) {
-    var items = folderParse(text);
-    return '<ul class="sv-tree">' + items.map(function (it) {
-      return '<li class="sv-node" style="padding-left:' + (it.depth * 20) + 'px"><span class="sv-ico ' + (it.dir ? 'sv-dir' : 'sv-file') + '">' + (it.dir ? '▸' : '·') + '</span><span class="sv-name">' + esc(it.name) + '</span>' +
-        (it.secret ? '<span class="sv-secret">秘密の値</span>' : '') + '</li>';
-    }).join('') + '</ul>';
-  }
-  function folderCounts(text) {
-    var items = folderParse(text);
-    var d = items.filter(function (x) { return x.dir; }).length;
-    return { dirs: d, files: items.length - d };
-  }
-
-  // ---- text ----
-  function textToHtml(text) {
-    var lines = String(text).replace(/\r\n?/g, '\n').split('\n');
-    return '<div class="sv-lines">' + lines.map(function (l, i) {
-      return '<div class="sv-line"><span class="sv-ln">' + (i + 1) + '</span><span class="sv-lt">' + esc(l) + '</span></div>';
-    }).join('') + '</div>';
-  }
-
-  function bar(kind, name, note, extra, toggle) {
-    return '<div class="sv-bar"><span class="sv-kicon">' + esc(KIND_ICON[kind]) + '</span>' +
-      '<span class="sv-fname">' + esc(name || '') + '</span>' +
-      '<span class="sv-tag">' + esc(KIND_LABEL[kind]) + '</span>' +
-      (extra ? '<span class="sv-extra">' + esc(extra) + '</span>' : '') +
-      (note ? '<span class="sv-note">' + esc(note) + '</span>' : '') +
-      (toggle ? '<span class="sv-toggle"><button type="button" data-sv="view" aria-pressed="true">整えた表示</button><button type="button" data-sv="raw" aria-pressed="false">元の文字</button></span>' : '') +
-      '</div>';
-  }
-
-  function toHtml(data) {
-    data = data || {};
-    var text = data.text == null ? '' : String(data.text);
-    var kind = data.kind || detect(text);
-    if (!KIND_LABEL[kind]) kind = detect(text);
-    var extra = '';
-    var body;
-    if (kind === 'html') {
-      body = '<iframe class="sv-frame" sandbox="allow-scripts" srcdoc="' + esc(text) + '"></iframe>';
-    } else if (kind === 'chat') {
-      body = '<div class="sv-chat"><div class="sv-msg"><span class="sv-ai">AI</span><div class="sv-bubble sv-doc">' + mdToHtml(text) + '</div></div></div>';
-    } else if (kind === 'text') {
-      extra = 'md、JSON、フォルダの木のどれでもないので、文字のまま出します';
-      body = '<div class="sv-body">' + textToHtml(text) + '</div>';
-    } else {
-      var view = kind === 'md' ? '<div class="sv-doc">' + mdToHtml(text) + '</div>' : kind === 'json' ? jsonToHtml(text) : folderToHtml(text);
-      if (kind === 'folder') { var c = folderCounts(text); extra = 'フォルダ ' + c.dirs + '、ファイル ' + c.files; }
-      body = '<div class="sv-body"><div class="sv-pane" data-pane="view">' + view + '</div><div class="sv-pane" data-pane="raw" hidden><pre class="sv-raw">' + esc(text) + '</pre></div></div>';
-    }
-    return '<div class="sv-root sv-k-' + kind + '">' + bar(kind, data.name, data.note, extra, !!TOGGLE[kind]) + body + '</div>';
-  }
-
-  function render(el, data) {
-    el.innerHTML = toHtml(data);
-    var root = el.querySelector('.sv-root');
-    if (!root) return;
-    var buttons = root.querySelectorAll('.sv-toggle button');
-    Array.prototype.forEach.call(buttons, function (b) {
-      b.addEventListener('click', function () {
-        var want = b.getAttribute('data-sv');
-        Array.prototype.forEach.call(buttons, function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
-        Array.prototype.forEach.call(root.querySelectorAll('.sv-pane'), function (p) {
-          if (p.getAttribute('data-pane') === want) p.removeAttribute('hidden'); else p.setAttribute('hidden', '');
-        });
-      });
-    });
-  }
-
-  g.SampleViewer = { detect: detect, toHtml: toHtml, render: render };
-})(typeof window !== 'undefined' ? window : this);
-</script>
 <script>(function () {
   'use strict';
   var marks = document.querySelectorAll('.mark>button');

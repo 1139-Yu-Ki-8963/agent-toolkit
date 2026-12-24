@@ -55,6 +55,21 @@ try {
   fs.rmSync(path.join(work, '検証者の返り値-3.md'));
   assert.equal(run(work, skill).status, 2, '返り値のファイルがないときは 2');
   assert.equal(run(work).status, 2, '引数が足りないときは 2');
+
+  // 結果の JSON は、始めたときの日時とハッシュ値を、手順の進め方の値.json から写す
+  for (const n of [1, 2, 3]) w(`検証者の返り値-${n}.md`, '違反なし\n');
+  const file = path.join(tmp, '結果.json');
+  assert.equal(run(work, skill, '--result', file).status, 2, '始めたときの値がないときは 2');
+  w('手順の進め方の値.json', JSON.stringify({ 照合を始めた日時: '2026-12-09-1030', スキルの中身のハッシュ値: '0123456789ab' }));
+  assert.equal(run(work, skill, '--result', file).status, 0);
+  const pass = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.deepEqual(pass, { 種類: '突き合わせ', スキル: 'trying-fixture', 日時: '2026-12-09-1030', スキルの中身のハッシュ値: '0123456789ab', 合否: '合格', 件数: { 合格: 0, 不合格: 0, 判定できない: 0, 未実施: 0 }, 指摘: [] });
+  assert.equal(run(work, skill, '--result', file).status, 2, '同じファイルがあるときは書かずに 2');
+  assert.equal(run(work, skill, '--result', path.join(skill, '結果.json')).status, 2, '対象のスキルの中には書かない');
+  w('写しの指摘.md', '| 全スキル共通の決まり | 章の中身 | a.md:3 | 違う |\n');
+  assert.equal(run(work, skill, '--result', path.join(tmp, '結果2.json')).status, 0);
+  const ng = JSON.parse(fs.readFileSync(path.join(tmp, '結果2.json'), 'utf8'));
+  assert.deepEqual([ng.合否, ng.件数.不合格, ng.指摘], ['不合格', 1, [{ 結果: '指摘', 理由: 'a.md:3: 章の中身: 違う' }]], '指摘があるときは不合格にし、指摘を持つ');
   console.log('test-compose-findings-list.mjs: すべて合格');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

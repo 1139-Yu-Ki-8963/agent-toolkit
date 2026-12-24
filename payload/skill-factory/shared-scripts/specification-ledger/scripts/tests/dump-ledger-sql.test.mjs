@@ -58,6 +58,10 @@ try {
   const t1 = dumpLedgerSql(big);
   assert.equal(dumpLedgerSql(big), t1);
   assert.ok(t1.split('\n').filter((l) => l.startsWith('INSERT INTO requirement ')).length === 12);
+  // 検査の指摘の記録の表(finding_record)がある DB も、止まらずに書き出す
+  big.exec('CREATE TABLE finding_record(a)');
+  big.prepare('INSERT INTO finding_record VALUES(?)').run('指摘');
+  assert.ok(dumpLedgerSql(big).includes("INSERT INTO finding_record VALUES('指摘');"));
   // 知らない表があるときは、書き出さずに止まる
   big.exec('CREATE TABLE extra(a)');
   assert.throws(() => dumpLedgerSql(big), (e) => e instanceof LedgerError && e.reason.includes('extra') && e.next.length > 0);

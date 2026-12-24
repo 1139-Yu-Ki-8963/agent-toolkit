@@ -2,7 +2,7 @@
 // 目的: スキルのフォルダの SKILL.md、スクリプトの頭の説明、見本を作るコマンドの出力、assets/guide/ の表と認定.json から、人向けの案内 guide.html を作る。同じ入力からは、いつも 1 字も違わない HTML を作る。
 // 引数: "<対象のスキルのフォルダ>" "<書く HTML のパス>" か、--check "<対象のスキルのフォルダ>"
 // 読むもの: <対象のスキルのフォルダ> の SKILL.md、scripts/ の下のスクリプトの頭の説明、assets/guide/ の 構成.md と 認定.json、assets/手順の進め方/流れ.md、assets/e2e-layout.json。このスクリプトのスキルのフォルダの assets/ の CSS と JS と、references/認定.schema.json
-// 書くもの: <書く HTML のパス>(--check のときは書かない)。見本を作るコマンドがあるときは、環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 書くもの: <書く HTML のパス>(--check のときは書かない)。見本を作るコマンドがあるときは、環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)。標準エラーには、終了コードが 2 のときは理由を、そのほかのときは、出力の例のカードにしなかった見本を「カードにしなかった見本: <スキルの名前> <見本のファイル名>」の形で 1 件 1 行で書く
 // 終了コード: 0 は書けたか、--check で今の guide.html と同じ。1 は --check で今の guide.html がないか違う。2 は呼び出しの誤りか、入力の形が決まりに合わないか、スクリプトの頭に説明がないか、見本を作るコマンドが失敗した
 import fs from 'node:fs';
 import os from 'node:os';
@@ -284,7 +284,7 @@ function markHtml(mark, i, data) {
   const lines = data?.['根拠'] || [];
   // 確認済みでないマークには、VERIFIED の文字を出さない。
   const svg = `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up${i}" d="M14 50a36 36 0 0 1 72 0" stroke="none"/><path id="dn${i}" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up${i}" startOffset="50%">${mark.top}</textPath></text>${ok ? `<text text-anchor="middle"><textPath href="#dn${i}" startOffset="50%">VERIFIED</textPath></text>` : ''}${mark.icon}</svg>`;
-  return `<div class="mark${ok ? '' : ' off'}"><button type="button" aria-expanded="false" aria-controls="pop${i}">${svg}<span>${mark.name}</span></button><div class="pop" id="pop${i}" role="region" aria-label="${mark.name}の認定" hidden><h2>${mark.name}の認定</h2><p>${ok ? mark.mean : 'まだ確かめていません。'}</p>${lines.length ? `<ul>${lines.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div></div>`;
+  return `<div class="mark${ok ? '' : ' off'}"><button type="button" aria-expanded="false" aria-controls="pop${i}">${svg}<span>${mark.name}</span><span class="state">${ok ? '確認済み' : '未確認'}</span></button><div class="pop" id="pop${i}" role="region" aria-label="${mark.name}の認定" hidden><h2>${mark.name}の認定</h2><p>${ok ? mark.mean : 'まだ確かめていません。'}</p>${lines.length ? `<ul>${lines.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div></div>`;
 }
 
 const NONE = '<p>なし</p>';
@@ -307,13 +307,12 @@ function askChapter(body, desc) {
   }
   const i = desc.indexOf('発動する場面は');
   const j = desc.indexOf('発動しない場面は');
+  // 使い方の例の依頼の文が 1 つもないときだけ、description の文を出す。
+  const all = use.length ? use : quoted(i < 0 ? '' : desc.slice(i, j > i ? j : undefined));
   // 比べるときだけ、前後の空白と末尾の「。」を除く。出す文は、書いてあるとおりにする。
   const key = (a) => a.trim().replace(/。+$/, '').trim();
-  const useKeys = use.map(key);
-  // description の文は、使い方の例のどれかの文に含まれるときは出さない。
-  const extra = quoted(i < 0 ? '' : desc.slice(i, j > i ? j : undefined)).filter((a) => !useKeys.some((u) => u.includes(key(a))));
   const seen = new Map();
-  for (const a of [...use, ...extra]) if (!seen.has(key(a))) seen.set(key(a), a);
+  for (const a of all) if (!seen.has(key(a))) seen.set(key(a), a);
   const asks = [...seen.values()];
   return asks.length ? asks.map((a) => `<div class="ask">${esc(a)}</div>`).join('') : NONE;
 }
@@ -328,13 +327,14 @@ function sampleKind(x, row) {
   return undefined;
 }
 
-// カードの説明は、最終出力の表の「見分け方」のパスのファイル名が、見本のファイル名と合う行の「名前」。パスの <…> はどんな語にも合い、2 行以上が合うときは、決まった文字がいちばん多い行にする。
+// カードの説明は、最終出力の表の「見分け方」のパスのファイル名が、見本のファイル名と合う行の「名前」。パスの <…> と「*」はどんな語にも合い、2 行以上が合うときは、決まった文字がいちばん多い行にする。
 function rowByFileName(finals, base) {
   const hits = [];
   for (const r of finals) {
     for (const m of r['見分け方'].matchAll(/`([^`]+)`/g)) {
       const last = m[1].split('/').pop();
-      const fixed = last.split(/<[^<>]*>/);
+      // パスの「*」も、<…> と同じく、どんな語にも合う欄とする。
+      const fixed = last.split(/<[^<>]*>|\*/);
       // ファイル名が <…> だけのパスは、どの見本にも合うので使わない。
       if (!last || !fixed.join('').replace(/\.[A-Za-z0-9.]*$/, '')) continue;
       if (new RegExp(`^${fixed.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.+')}$`).test(base)) hits.push({ r, n: fixed.join('').length });
@@ -343,10 +343,49 @@ function rowByFileName(finals, base) {
   return hits.sort((a, b) => b.n - a.n)[0]?.r;
 }
 
+// パスのファイル名が <…> の欄を持つ行のうち、見本のファイル名が欄より前の文字で始まり、拡張子が同じ行。欄より前に文字がないパスは、どの見本にも合うので使わない。
+function rowsByPrefix(finals, base) {
+  return finals.filter((r) => [...r['見分け方'].matchAll(/`([^`]+)`/g)].some((m) => {
+    const last = m[1].split('/').pop();
+    const hole = last.search(/<[^<>]*>/);
+    if (hole < 0) return false;
+    const head = last.slice(0, hole).replace(/[-_]+$/, '');
+    return head !== '' && base.startsWith(head) && path.posix.extname(base) === path.posix.extname(last);
+  }));
+}
+
+// カードの説明に出す「名前」は、末尾の丸かっこ(半角と全角)と、その中の文字を除く。途中の丸かっこは残す。
+function trimParen(name) {
+  let s = name.trim();
+  while (/[)）]$/.test(s)) {
+    let depth = 0;
+    let k = s.length - 1;
+    for (; k >= 0; k--) {
+      if (/[)）]/.test(s[k])) depth++;
+      else if (/[(（]/.test(s[k]) && --depth === 0) break;
+    }
+    if (k < 0) break;
+    s = s.slice(0, k).trim();
+  }
+  return s;
+}
+
+// カードの説明にする行は、ファイル名が合う行、<…> より前の文字が合う行、名前が合うチャットの行、ただ 1 つの成果物の表示の行の順に決める。2 行以上が合う決め方は飛ばす。
+function describingRow(finals, base, kind) {
+  const only = (rows) => (rows.length === 1 ? rows[0] : undefined);
+  const stem = base.replace(/\.[^.]*$/, '');
+  const chat = kind === 'chat';
+  return rowByFileName(finals, base)
+    ?? only(rowsByPrefix(finals, base))
+    ?? (chat ? only(finals.filter((r) => plain(r['出力の種類']).startsWith('チャットへの表示') && plain(r['名前']).includes(stem))) : undefined)
+    ?? (chat ? only(finals.filter((r) => plain(r['出力の種類']) === 'チャットへの表示(成果物の表示)')) : undefined);
+}
+
+// チャットでない見本は、説明の行が決まるものだけをカードにする。決まらない見本は、見本を作るときに置いた入力のファイルとみなし、skipped に入れる。
 function sampleChapter(samples, finals) {
-  if (!samples || !samples.length) return { html: NONE, data: null };
   const data = [];
-  const cards = samples.map((x) => {
+  const skipped = [];
+  const cards = (samples || []).flatMap((x) => {
     const base = path.posix.basename(x.rel);
     const stem = base.replace(/\.[^.]*$/, '');
     const named = rowByFileName(finals, base);
@@ -355,14 +394,14 @@ function sampleChapter(samples, finals) {
       ?? (x.rel.endsWith('.txt') ? finals.find((r) => r['出力の種類'].startsWith('チャットへの表示') && `${r['名前']} ${r['見分け方']}`.includes(stem)) : undefined);
     const kind = x.text === null ? undefined : sampleKind(x, row);
     const label = kind === 'chat' ? 'チャット' : kind === 'html' ? 'HTML' : 'ファイル';
-    // ファイル名が合う行がないチャットの見本は、成果物の表示の行が 1 つだけのときに、その行の「名前」を説明にする。
-    const shown = finals.filter((r) => plain(r['出力の種類']) === 'チャットへの表示(成果物の表示)');
-    const described = named ?? (kind === 'chat' && shown.length === 1 ? shown[0] : undefined);
-    const text = described ? `<p>${esc(plain(described['名前']))}</p>` : '';
+    const described = describingRow(finals, base, kind);
+    if (kind !== 'chat' && !described) { skipped.push(x.rel); return []; }
+    const note = described ? trimParen(plain(described['名前'])) : '';
+    const text = note ? `<p>${esc(note)}</p>` : '';
     const button = x.text === null ? '<p class="note">文字でないファイルなので、中身は出しません。</p>' : `<button type="button" class="so-btn" data-sample="${data.push({ rel: x.rel, kind, text: x.text }) - 1}">見本を見る</button>`;
     return `<div class="so-card" data-so-keep><span class="so-tag kind">${label}</span><span class="fname">${esc(x.rel)}</span>${text}${button}</div>`;
   });
-  return { html: `<div class="cards">${cards.join('')}</div>`, data: data.length ? data : null };
+  return { html: cards.length ? `<div class="cards">${cards.join('')}</div>` : NONE, data: data.length ? data : null, skipped };
 }
 
 // 3. 事前に必要なものは、前提ツールの区分「前提」の行、開始時の入力の必須で入力の種類が「既存のファイル」の行、スキルごとのツールの個数。
@@ -466,7 +505,8 @@ function scriptChapter(body, skillDir) {
 // このスキルの assets/ の部品を読む。改行を LF にそろえて、どの OS でも同じ guide.html を作る。
 const asset = (f) => readLf(path.join(HERE, '..', 'assets', f));
 
-export function generate(dirArg) {
+// skipped は、カードにしなかった見本を呼び出し元に返す配列。案内を作れたときだけ標準エラーに出すので、ここでは出さない。
+export function generate(dirArg, skipped = []) {
   // 見本を作るコマンドは対象のスキルのフォルダで流すので、相対パスで渡されても場所が変わらない絶対パスにする。
   const skillDir = path.resolve(dirArg);
   const skillPath = path.join(skillDir, 'SKILL.md');
@@ -483,6 +523,7 @@ export function generate(dirArg) {
   const finals = rawTable(section(skill.body, '### 最終出力'));
   const scripts = scriptChapter(skill.body, skillDir);
   const samples = sampleChapter(runSample(skillDir, skillText), finals);
+  skipped.push(...samples.skipped.map((rel) => `カードにしなかった見本: ${name} ${rel}`));
   const confirm = confirmChapter(stepList, rawTable(section(skill.body, '### 確認の決め方')));
   const chapters = [
     ['依頼の例', askChapter(skill.body, desc)],
@@ -504,9 +545,12 @@ export function generate(dirArg) {
 }
 
 export function main(argv) {
+  const skipped = [];
+  const report = () => skipped.forEach((line) => console.error(line));
   try {
     if (argv[0] === '--check' && argv.length === 2) {
-      const want = generate(argv[1]);
+      const want = generate(argv[1], skipped);
+      report();
       const target = path.join(argv[1], 'guide.html');
       if (fs.existsSync(target) && fs.readFileSync(target, 'utf8') === want) return 0;
       console.error(`${target} が、作り直した guide.html と 1 字も違わない状態でない。スキル generating-skill-guide で作り直してください。`);
@@ -515,9 +559,10 @@ export function main(argv) {
     if (argv.length !== 2 || argv[0].startsWith('--')) {
       throw new UsageError('使い方: node scripts/generate-guide.mjs "<対象のスキルのフォルダ>" "<書く HTML のパス>" か、node scripts/generate-guide.mjs --check "<対象のスキルのフォルダ>"');
     }
-    const html = generate(argv[0]);
+    const html = generate(argv[0], skipped);
     fs.mkdirSync(path.dirname(path.resolve(argv[1])), { recursive: true });
     fs.writeFileSync(argv[1], html);
+    report();
     console.log(`OK ${argv[1]}`);
     return 0;
   } catch (e) {
