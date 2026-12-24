@@ -107,7 +107,12 @@
         "feature-dev"
       ],
       "rules": [],
-      "separate": true
+      "separate": true,
+      "finals": [
+        "実装したコード",
+        "追加したテスト",
+        "レビューとまとめ"
+      ]
     },
     {
       "name": "プロジェクトにデザインの仕組み(DESIGN.md と lint の hook)を入れる",
@@ -212,7 +217,10 @@
         "/eval-builder"
       ],
       "rules": [],
-      "separate": true
+      "separate": true,
+      "finals": [
+        "バグと規約違反の指摘の一覧"
+      ]
     },
     {
       "name": "テストケースを作る",

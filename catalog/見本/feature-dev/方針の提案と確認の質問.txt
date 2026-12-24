@@ -1,0 +1,30 @@
+`multiply` は、既存の `add.js` と同じ形でそのまま追加できます。実装を始める前に、方針を確認させてください。
+
+**現状**
+- `add.js`: `export function add(a, b)` が `a + b` を返すだけで、入力チェックはありません。
+- `add.test.js`: `node:test` と `assert.strictEqual` を使うテストが1件あります。
+- `package.json`: ES Modules で、テストは `npm test`（`node --test`）です。
+
+**提案（`add` に合わせた形）**
+
+`multiply.js`:
+```js
+export function multiply(a, b) {
+  return a * b;
+}
+```
+
+`multiply.test.js`:
+```js
+import test from 'node:test';
+import assert from 'node:assert';
+import { multiply } from './multiply.js';
+test('multiply', () => assert.strictEqual(multiply(2, 3), 6));
+```
+
+**確認したい点**
+1. **置き場所**: 新しい `multiply.js` でよいですか？ `add.js` に書き足す方法もありますが、ファイル名と中身が合わなくなるので、別ファイルをおすすめします。
+2. **入力チェック**: なしでよいですか？ `add` に合わせるなら不要です。その場合、たとえば `multiply('a', 2)` はエラーにならず `NaN` を返します。
+3. **テスト**: 上記の1件でよいですか？ 0 や負の数のケースも足せます。
+
+この規模では設計案を複数比べるほどの違いがないので、設計の段階は上の提案にまとめました。**「OK」と返してもらえれば、この内容で実装して `npm test` を実行します。** 変えたい点があれば番号で教えてください。

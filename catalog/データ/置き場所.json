@@ -513,6 +513,19 @@
         "path": null,
         "evidence": "SKILL.md:24 「一式のフォルダのパス」"
       }
+    ],
+    "feature-dev": [
+      {
+        "names": [
+          "実装したコード",
+          "追加したテスト"
+        ],
+        "type": "聞く",
+        "item": "置き場所",
+        "default": "なし",
+        "path": null,
+        "evidence": "2026-12-24 に試しに流した出力「置き場所: 新しい multiply.js でよいですか？」"
+      }
     ]
   }
 }

@@ -1,0 +1,7 @@
+1. add.js:2 `add` now returns the difference instead of the sum, so `add(1, 2)` gives -1. The uncommitted change replaced `+` with `-`, and the existing test at `add.test.js:4` expects 3. Fix: use `+` again.
+起きる失敗: add(1, 2) returns -1 instead of 3, so the assertion in add.test.js fails and any caller gets a wrong result.
+
+2. add.js:2 `add` now converts both arguments with `Number()`, which changes the results for non-number inputs. Strings are no longer concatenated, BigInts lose precision or type, and `null` becomes 0. Fix: return `a + b` unless numeric coercion is intended; if it is, document and test it.
+起きる失敗: add(10n, 20n) used to return 30n; with Number() it returns a Number (and -10 with the current operator). Large BigInts lose precision, and string inputs that used to concatenate now produce a number or NaN.
+
+レビュー対象は、`add.js` の未コミット変更だけです（`main...HEAD` の差分は空でした）。CLAUDE.md は見つからず、テストは実行していません。指摘は上の2件です。

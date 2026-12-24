@@ -1,0 +1,10 @@
+I removed both `[gone]` branches and the one worktree. Only `main` is left.
+
+- **Worktree removed:** `<作業フォルダ>-wt`, which had no uncommitted or ignored files
+- **Branches deleted:** `old-work` and `wt-work`, both at `b1bdcd4` ("old")
+
+That commit isn't on `main` or any remote-tracking branch. If you want it back, run this soon, before Git cleans up unreferenced commits:
+
+```bash
+git branch old-work b1bdcd4
+```
