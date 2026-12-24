@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: spec.db から、仕様管理票.html の中身を組み立てる部品。印は decide-marks.mjs の固定の SQL で決め、表の見出しと機能の行と上の 1 行を HTML に直接書き、要件の行と押したときのモーダルの中身は、HTML の中の JSON に持つ(外のファイルを読まない 1 つの HTML)
+// 目的: spec.db から、仕様管理票.html の中身を組み立てる部品。印は decide-marks.mjs の固定の SQL で決め、表の見出しと機能の行と上の 1 行を HTML に直接書き、要件の行と押したときのモーダルの中身は、HTML の中の JSON に持つ(外のファイルを読まない 1 つの HTML)。書いた 仕様管理票.html が決まりに合うかを確かめる部品でもある
 // 引数: なし(import して使う。直接実行すると何もせず終了コード 0 で終わる)
 // 読むもの: 引数の DB。雛形 ../assets/ledger-template.html と、共通の CSS と切り替えのボタンの JS(引数で文字として渡さないときは ../assets/skill-output.css と ../assets/skill-output-theme.js)
 // 書くもの: なし(HTML の文字と件数を返す)
