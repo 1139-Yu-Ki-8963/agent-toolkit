@@ -12,12 +12,16 @@ import { createRequire } from 'node:module';
 const { assignIdentities } = createRequire(import.meta.url)('../check-test-cases-json.js');
 
 export const CASE_HEAD = '| ID | 対象 | テスト観点 | 確かめること | テスト技法 | 前提条件 | つながる前の行 | 準備 | 手順 | 期待結果 | 結果(合格、不合格、保留) | 実際の結果 | 実施日 | 実施者 | 証跡と不具合の番号 |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|';
+// 表の行の両端の | を外し、\| でない | で欄に分けて、欄の中の \| は | に戻すため
 const cells = (s) => s.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'));
+// 文の中の「仮-番号」の番号をすべて取り出すため
 const nums = (s) => [...s.matchAll(/仮-(\d+)/g)].map((m) => Number(m[1]));
+// 文から仮-番号の並びとその括弧を消し、末尾に残る読点と空白も落とすため
 const stripKari = (s) => s.replace(/[(（]?\s*仮-\d+(、\s*仮-\d+)*\s*[)）]?/g, '').replace(/[、\s]+$/, '').trim();
 
 // 「1. 〜 2. 〜」の形の字を、番号と文の組にする。
 function numbered(s) {
+  // 「1. 」のような番号の区切りで分け、番号と文を組で取り出すため
   const parts = s.split(/(?:^|\s)(\d+)\.\s/).slice(1);
   const out = [];
   for (let i = 0; i < parts.length; i += 2) out.push([Number(parts[i]), parts[i + 1].trim()]);
@@ -27,15 +31,18 @@ function numbered(s) {
 function parseScreen(v) {
   if (v === undefined || v === '') return { 名前: 'なし(API だけ)', URL: 'なし', 仮の番号: [] };
   if (v.startsWith('なし')) return { 名前: v, URL: 'なし', 仮の番号: [] };
+  // 「名前(URL など)」の形の値を、名前と括弧の中に分けるため
   const m = v.match(/^(.*?)[(（]([^)）]*)[)）]$/);
   if (!m) return { 名前: v, URL: 'なし', 仮の番号: [] };
   const parts = m[2].split('、').map((x) => x.trim());
+  // 括弧の中の仮-番号でない部分を、URL として取り出すため
   return { 名前: m[1].trim(), URL: parts.find((p) => !/^仮-\d+$/.test(p)) ?? (nums(m[2]).length > 0 ? '' : 'なし'), 仮の番号: nums(m[2]) };
 }
 
 // 表の 1 行(15 列の値の配列)から、テストケース 1 件にする。
 export function caseFromCells(c) {
   const [id, target, view, what, tech, pre, prev, prep, steps, expected] = c;
+  // 前提条件を「だれ:」「画面:」「データ:」の 3 つの中身に分けるため
   const m = pre.match(/^だれ: ([^。]+)。(?:画面: ([^。]+)。)?(?:データ: (.+)。)?\s*$/u) ?? [];
   const roleRaw = m[1] ?? 'ログインしていない';
   const dataRaw = m[3] ?? 'なし';
@@ -47,6 +54,7 @@ export function caseFromCells(c) {
   // 期待結果の番号が手順の数を超えるときは、手順を、番号まで「操作する。」で足す。
   for (let n = base.length + 1; n <= Math.max(0, ...ex.keys()); n++) base.push([n, '操作する。']);
   const list = base.map(([n, t], i) => ({ 手順: t, 期待結果: ex.get(i + 1) ?? '' }));
+  // 期待結果の頭の番号「1. 」を外し、最後の手順の期待結果にするため
   if (!list.some((x) => x.期待結果 !== '')) list[list.length - 1].期待結果 = expected.replace(/^\d+\.\s*/, '') || '期待どおりになる。';
   return {
     ID: id,
@@ -81,6 +89,7 @@ function sections(used) {
 // 表の形の文字列(見出しの行と区切りの行のあとに行が続く文字列、または行の配列)から、テストケースの JSON のオブジェクトを作る。
 export function caseJsonFromRows(rows, stage = '結合') {
   const list = rows.map((r) => caseFromCells(cells(r)));
+  // 使った仮-番号を重なりなく集め、番号の小さい順に並べるため
   const used = [...new Set(list.flatMap((t) => [...t.前提条件.実施する利用者.仮の番号, ...t.前提条件.開始する画面.仮の番号, ...t.前提条件.事前のデータ.仮の番号]))].sort((a, b) => a - b);
   // 識別は、対象とテスト観点と確かめることとテスト技法から、スクリプトが作る値(スクリプトの検査が確かめる)
   const ids = assignIdentities(list, 'テストケース');
@@ -129,15 +138,19 @@ export function writeIdCaseSet(e2e, ids, { stage = '結合' } = {}) {
 
 // ── 表の形の文字列(古い md の形の見本)から、JSON のファイルの中身を作る部品。テストの見本の文を、JSON のファイルに変えて使うため。──
 export function parseTables(md) {
+  // md を改行の種類によらず行に分けるため
   const lines = md.split(/\r?\n/);
   const out = [];
   let head = '';
   let fence = false;
   for (let i = 0; i < lines.length; i++) {
+    // コードの囲みの始まりと終わりを見分け、中の行を表や見出しに数えないため
     if (/^\s*(```|~~~)/.test(lines[i])) { fence = !fence; continue; }
     if (fence) continue;
+    // 見出しの行から # を除いた名前を取り出し、表の見出しにするため
     const h = lines[i].match(/^#{1,6}\s+(.*)$/);
     if (h) { head = h[1].trim(); continue; }
+    // 次の行が |---| の区切りの行であることを確かめ、表の始まりを見分けるため
     if (lines[i].trim().startsWith('|') && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] ?? '')) {
       let j = i + 2;
       while (j < lines.length && lines[j].trim().startsWith('|')) j++;
@@ -154,6 +167,7 @@ export function caseJsonTextFromMd(md, stage = '結合') {
   const t = parseTables(md)[0];
   const rows = asObjects(t).map((o) => {
     const v = { ...CASE_DEFAULT, ...o };
+    // 値の中の | を \| にして、表の欄が分かれないようにするため
     return `| ${['ID', '対象', 'テスト観点', '確かめること', 'テスト技法', '前提条件', 'つながる前の行', '準備', '手順', '期待結果'].map((c) => String(v[c]).replace(/\|/g, '\\|')).join(' | ')} |`;
   });
   return `${JSON.stringify(caseJsonFromRows(rows, stage), null, 2)}\n`;
@@ -173,8 +187,10 @@ export function rowsJsonTextFromMd(md, stage = '結合') {
 // e2e のフォルダの下のパスと、古い形の見本の中身から、JSON のファイルのパスと中身にする。変える対象でないパスは、そのまま返す。
 export function jsonFixture(rel, content, stage = '結合') {
   if (typeof content !== 'string') return [rel, content];
+  // md の形で書く突き合わせ、仕分け、テストデータの計画を、パスで見分けて工程の名前を取るため
   const m = rel.match(/^cases\/([^/]+)\/(突き合わせ|仕分け|テストデータの計画)\.md$/);
   if (!m) return [rel, content];
+  // 拡張子の .md を .json に変えて、書く先の名前にするため
   const to = rel.replace(/\.md$/, '.json');
   if (m[2] === '突き合わせ') return [to, content.startsWith('{') ? content : matchJsonTextFromMd(content, m[1])];
   return [to, content.startsWith('{') ? content : rowsJsonTextFromMd(content, m[1])];

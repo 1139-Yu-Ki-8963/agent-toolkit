@@ -106,6 +106,7 @@ try {
   check('最後の行の JSON が 4 つの実行の名前、output、合否を持つ', j && j.runs.map((x) => `${x.name}|${x.output}|${x.passed}`).join(',') === 'all-1|work/results/all-1|true,all-2|work/results/all-2|true,single-結合-TC-001|work/results/single/結合-TC-001|true,single-結合-TC-002|work/results/single/結合-TC-002|true', r.stdout);
   const log = fs.readFileSync(path.join(dir, 'work/logs', 'all-1.txt'), 'utf8');
   check('ログは普通の行を標準出力と標準エラーから残す', log.includes('普通の行') && log.includes('標準エラーの普通の行'), log);
+  // 秘密の名前、eyJ で始まる字、sk_test_ の鍵がログに残らないことを確かめる
   check('ログは秘密の語と鍵の形の文字列の行を除く', !/API_KEY|eyJ|sk_test_/.test(log), log);
   check('実行ごとのログを書く', ['all-2', 'single-結合-TC-001', 'single-結合-TC-002'].every((n) => fs.existsSync(path.join(dir, 'work/logs', `${n}.txt`))), fs.readdirSync(path.join(dir, 'work/logs')).join(','));
 
@@ -155,6 +156,7 @@ try {
   check('すべて合格なら remaining は空', r.status === 0 && j && JSON.stringify(j.remaining) === JSON.stringify([]), r.stdout);
   dir = setup({ 'cases/結合/仕分け.json': JSON.stringify({ 工程: '結合', 行: [{ ID: 'TC-001', 原因: 'x' }] }) });
   r = run(dir, ['結合']);
+  // 欄「分類」がないことが 1 行目に出ることを確かめる
   check('仕分けの行に欄「分類」がなければ、テストを実行せずに終了コード 2', r.status === 2 && /分類/.test(r.first) && r.calls.length === 0 && aborts(r), `${r.status} ${r.stderr}`);
 
   dir = setup({ 'cases/結合/結合-TC-009.e2e.ts': 'expect(1);\n' });
@@ -215,6 +217,7 @@ try {
   check('「データ:」が仮-番号の行は、提案の行がなくても実行しない行にする', r.status === 0 && j && JSON.stringify(j.notRun) === JSON.stringify(['TC-002']), r.stdout);
   dir = setup({ 'cases/結合/結合-TC-001.e2e.ts': null, 'cases/結合/結合-TC-002.e2e.ts': null, 'cases/結合/突き合わせ.md': prop([['TC-001', 'a', 'b', NR, ''], ['TC-002', 'c', 'd', NR, '']]) });
   r = run(dir, ['結合']);
+  // 実行する行がないことが 1 行目に出ることを確かめる
   check('すべての行が実行しない行なら終了コード 2', r.status === 2 && /実行する行が 0 行/.test(r.first), `${r.status} ${r.first}`);
 
   check('実行する行が 0 行の中止は、理由とユーザーが次にすることの 2 行を出す', aborts(r), r.stderr);
@@ -226,14 +229,19 @@ try {
   r = run(dir, ['結合', '余り']);
   check('ユーザーが次にすることは、e2e のフォルダの package.json と、工程の場所のファイルのパスを持つ', r.status === 2 && r.stderr.includes(`ユーザーが次にすること: \`${path.join(fs.realpathSync(dir), 'package.json')}\``) && r.stderr.includes(path.join(fs.realpathSync(dir), 'cases', '結合', 'テストケースの場所.json')), r.stderr);
   r = run(setup({ [MD]: '{"工程":"結合"}' }), ['結合']);
+  // JSON の形の外れが 1 行目に出ることを確かめる
   check('元のテストケースの JSON がスキーマの形を満たさなければ終了コード 2', r.status === 2 && /スキーマの形を満たさない/.test(r.first), `${r.status} ${r.first}`);
   r = run(setup({ 'package.json': '{"scripts":{}}' }), ['結合']);
+  // ない scripts の名前 test:e2e が 1 行目に出ることを確かめる
   check('scripts に test:e2e がなければ終了コード 2', r.status === 2 && /test:e2e/.test(r.first), `${r.status} ${r.first}`);
   dir = setup({ 'work/results/all-1/report.json': JSON.stringify({ run: { status: 'passed', summary: { selected: 2, passed: 2, failed: 0, flaky: 0, interrupted: 0, skipped: 0 }, errors: [], results: [] } }) });
   r = run(dir, ['結合'], { noReport: ['work/results/all-1'] });
+  // report.json が書かれていないことが 1 行目に出ることを確かめる
   check('古い report.json しかなければ終了コード 2', r.status === 2 && /report\.json が書かれていない/.test(r.first), `${r.status} ${r.first}`);
   r = run(setup(), ['結合'], { runErrors: ['work/results/all-1'] });
+  // 行の ID がないことが 1 行目に出ることを確かめる
   check('落ちたが行の ID がなければ終了コード 2', r.status === 2 && /行の ID がない/.test(r.first), `${r.status} ${r.first}`);
+  // 「理由: 」の行が、行の ID がないことを持つことを確かめる
   check('落ちたが行の ID がないときの中止は、理由に誤りの中身を持つ', aborts(r) && /^理由: .*行の ID がない/m.test(r.stderr), r.stderr);
 } finally {
   fs.rmSync(root, { recursive: true, force: true });

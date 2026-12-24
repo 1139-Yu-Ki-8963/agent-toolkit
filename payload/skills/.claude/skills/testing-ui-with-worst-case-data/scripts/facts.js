@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// 目的: AI が書いた記入の JSON を、形(ajv と assets/<記入の種類>.schema.json)、根拠(ファイルのその行に、その文字そのままがあるか)、決まらない(答えが「決まらない」か)の順で確かめ、外れた所を 1 行ずつ出す。
+// 目的: AI が書いた記入の JSON を、形(ajv と references/<記入の種類>.schema.json)、根拠(ファイルのその行に、その文字そのままがあるか)、決まらない(答えが「決まらない」か)の順で確かめ、外れた所を 1 行ずつ出す。
 // 引数: <記入の種類> <記入の JSON のパス> --tmp <一時フォルダ> [--base <根拠の基準のフォルダ>] か、--form <記入の種類>(記入の形を出す)。ほかのスクリプトが require でも読む
-// 読むもの: <記入の JSON のパス>、assets/<記入の種類>.schema.json、根拠のファイル
+// 読むもの: <記入の JSON のパス>、references/<記入の種類>.schema.json、根拠のファイル
 // 書くもの: <一時フォルダ>/attempts/<記入の種類>(外れた回数)。--form のときは標準出力に記入の形の JSON
-// 終了コード: 0 は合格、1 は外れあり、3 は止まる、2 は呼び出しの誤り
+// 終了コード: 0 は合格、1 は外れあり、6 は止まる、2 は呼び出しの誤り
 // 使い方: node facts.js <記入の種類> <記入の JSON のパス> --tmp <一時フォルダ> [--base <根拠のファイルの相対パスの基準のフォルダ(既定は今のフォルダ)>]
 //   記入の種類: request、target-answers、items、switch、kit、kit-db、texts、overwrite。
 //   ほかのスクリプトは、関数 checkFacts(kind, data, opts) と finish(kind, result, tmp) と soften(out) を require して使ってよい。
@@ -11,16 +11,16 @@
 //   checkFacts の opts: { baseDir: 根拠の相対パスの基準, extra: (data) => [{ path, reason }](形が合ったあとに呼ぶ、その記入だけの確かめ), expectedIds: [答えが要る id](target-answers だけ) }。
 // 根拠の形: { "file", "line"(1 から), "quote"(その行の文字そのまま。4 文字以上) }。quote は、その行の部分一致で確かめる(前後の空白を無視しない)。file と line と text を持つ組(texts の where)は、ファイルとその行があるかだけを確かめ、file は作業フォルダからの相対パス(絶対パスと「..」は外れ)とする。
 // 答えの語: はい、いいえ、決まらない。「決まらない」が 1 つでもあれば、既定の値で埋めずに止まる。
-// 外れた回数: <一時フォルダ>/attempts/<記入の種類> に数える。1 回目と 2 回目の外れは終了コード 1、3 回目(2 回直しても外れた)は「止まる: <記入の種類> を 2 回直しても外れた」で終了コード 3。合格すると数を消す。
+// 外れた回数: <一時フォルダ>/attempts/<記入の種類> に数える。1 回目と 2 回目の外れは終了コード 1、3 回目(2 回直しても外れた)は「止まる: <記入の種類> を 2 回直しても外れた」で終了コード 6。合格すると数を消す。
 // 出力(標準出力): 外れは `外れ: <JSON の道>: <理由>`、決まらないは `決まらない: <JSON の道>`。
-// 終了コード: 0 は合格、1 は外れあり(直して、もう一度実行する)、3 は止まる(決まらないがある、または 2 回直しても外れた)、2 は呼び出しの誤り(標準エラーに「失敗:」か「使い方:」)。
+// 終了コード: 0 は合格、1 は外れあり(直して、もう一度実行する)、6 は止まる(決まらないがある、または 2 回直しても外れた)、2 は呼び出しの誤り(標準エラーに「失敗:」か「使い方:」)。
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const { tool } = require('./tool.js');
 
 const KINDS = ['request', 'target-answers', 'items', 'switch', 'kit', 'kit-db', 'texts', 'overwrite'];
-const SCHEMA_DIR = path.join(__dirname, '..', 'assets');
+const SCHEMA_DIR = path.join(__dirname, '..', 'references');
 // 3 回目の外れで止めるため。
 const MAX_FAILS = 3;
 const USAGE = '使い方: node facts.js <記入の種類(' + KINDS.join('、') + ')> <記入の JSON のパス> --tmp <一時フォルダ> [--base <基準のフォルダ>]\n';
@@ -169,12 +169,12 @@ function finish(kind, result, tmp) {
     const n = readAttempts(tmp, kind) + 1;
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, String(n) + '\n');
-    if (n >= MAX_FAILS) { lines.push('止まる: ' + kind + ' を 2 回直しても外れた'); return { code: 3, lines }; }
+    if (n >= MAX_FAILS) { lines.push('止まる: ' + kind + ' を 2 回直しても外れた'); return { code: 6, lines }; }
     return { code: 1, lines };
   }
   if (result.undecided.length) {
     for (const u of result.undecided) lines.push('決まらない: ' + u);
-    return { code: 3, lines };
+    return { code: 6, lines };
   }
   try { fs.rmSync(file, { force: true }); } catch (e) { /* 数がないだけ */ }
   return { code: 0, lines };
@@ -182,10 +182,10 @@ function finish(kind, result, tmp) {
 
 // finish の戻り値を、AI が決める手順の直後の確かめの step(規約集 skill-template-rule の規則「AI が決める手順に当たる step のあとに置く 2 つの step」)の形に直す。
 // 確かめの step は、終了コードが 0 でないときに中止し、終了コード 0 の頭の語の行で [やり直し] の戻り先へ戻るか、進展がないときの質問を出すため。
-// 外れ(終了コード 1)は、終了コード 0 と「外れ:」の行にする。2 回直しても外れた(終了コード 3 と「止まる:」の行)は、「止まる:」の行を「進展なし:」の行に替えて終了コード 0 にする。決まらない(終了コード 3 と「決まらない:」の行)は、そのまま返す。
+// 外れ(終了コード 1)は、終了コード 0 と「外れ:」の行にする。2 回直しても外れた(終了コード 6 と「止まる:」の行)は、「止まる:」の行を「進展なし:」の行に替えて終了コード 0 にする。決まらない(終了コード 6 と「決まらない:」の行)は、そのまま返す。
 function soften(out) {
   if (out.code === 1) return { code: 0, lines: out.lines };
-  if (out.code === 3 && out.lines.some(l => l.startsWith('止まる: '))) return { code: 0, lines: out.lines.map(l => (l.startsWith('止まる: ') ? '進展なし: ' + l.slice('止まる: '.length) : l)) };
+  if (out.code === 6 && out.lines.some(l => l.startsWith('止まる: '))) return { code: 0, lines: out.lines.map(l => (l.startsWith('止まる: ') ? '進展なし: ' + l.slice('止まる: '.length) : l)) };
   return out;
 }
 
@@ -214,7 +214,7 @@ function explain(code, lines) {
 const USAGE_STOP = '理由: facts.js の引数の形が違う。\nユーザーが次にすること: SKILL.md の step のコマンドの形で実行し直す。\n';
 
 function main(argv) {
-  // --form は、記入の形(assets/ の JSON Schema)を標準出力に出す。実行者は assets/ を読まず、この出力で記入の形を知る。
+  // --form は、記入の形(references/ の JSON Schema)を標準出力に出す。実行者は 形のファイルを直に読まず、この出力で記入の形を知る。
   if (argv[0] === '--form') {
     if (argv.length !== 2 || !KINDS.includes(argv[1])) { process.stderr.write(USAGE + USAGE_STOP); return 2; }
     process.stdout.write(fs.readFileSync(path.join(SCHEMA_DIR, argv[1] + '.schema.json'), 'utf8'));

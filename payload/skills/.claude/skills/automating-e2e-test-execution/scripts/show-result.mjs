@@ -25,6 +25,7 @@ for (let i = 0; i < sets.length; i++) {
   const kv = sets[++i];
   const k = kv.slice(0, kv.indexOf('='));
   const s = kv.slice(kv.indexOf('=') + 1);
+  // 値が [ か { で始まるときは、JSON として読むため
   if (/^[[{]/.test(s)) { try { v[k] = JSON.parse(s); } catch { stop(2, `--set ${k} の値が [ か { で始まるのに、JSON として読めない。`, `--set ${k}=<JSON> の形で渡し直す。`); } } else v[k] = s;
 }
 const need = ['e2e のフォルダ', '工程', '準備の検査の結果', '終わりの条件のコマンドの結果', '結果の JSON のパス', 'テスト仕様書のパス'];

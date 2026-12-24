@@ -501,6 +501,22 @@ t('lib/data.ts の 6 つの関数のうち 1 つがないときと、info/準備
   collect(sb2, { target: 'kit-app/public/members.html' });
   assert.deepStrictEqual(jr(sb2, 'target-scan.json').kit.items.missing, ['準備情報(info/準備情報.json の `データ.db`)']);
 });
+t('準備情報の、値がない欄に「なし」が入っていても、対象を読んだ結果は変わらず、`データ.db.kind` が空の字か「なし」のときは欠けるとする', () => {
+  const info = 'kit-app/e2e/info/準備情報.json';
+  const scan = (edit) => {
+    const sb = sandbox(['kit-app']);
+    const o = JSON.parse(fs.readFileSync(path.join(sb.root, info), 'utf8'));
+    edit(o.categories);
+    write(sb.root, info, JSON.stringify(o, null, 2) + '\n');
+    collect(sb, { target: 'kit-app/public/members.html' });
+    // 実行ごとに違う一時フォルダのパスを、同じ字にそろえて比べるため。
+    return JSON.parse(JSON.stringify(jr(sb, 'target-scan.json')).split(sb.root).join('<root>'));
+  };
+  const fill = (v) => (c) => { c.データ.counting = { dbFile: { value: v } }; c.環境 = { ...c.環境, runningUrl: { value: v }, loginUrl: { value: v } }; };
+  assert.deepStrictEqual(scan(fill('なし')), scan(fill('')));
+  assert.deepStrictEqual(scan(fill('なし')).kit.items.missing, []);
+  for (const v of ['', 'なし']) assert.deepStrictEqual(scan((c) => { c.データ.db.kind.value = v; }).kit.items.missing, ['準備情報(info/準備情報.json の `データ.db`)']);
+});
 t('e2e.config.ts が 2 個あるときは、個数を挙げて中止する。.e2e/ と work/worst-case/ の下の設定と、準備情報を持たない設定は数えない', () => {
   const sb = sandbox(['kit-app']);
   write(sb.root, 'kit-app/e2e/.e2e/worst-case/e2e.config.ts', 'export default {};\n');
@@ -1015,13 +1031,13 @@ t('問いに答えがないときと、問いにない id の答えがあると�
   assert.strictEqual(r.code, 0);
   assert.ok(r.out.startsWith('外れ: ') && r.out.includes('q1-99'), r.out);
 });
-t('「決まらない」の答えがあるときは、既定の値で埋めずに「決まらない: <場所>」を出して終了コード 3 で止まる', () => {
+t('「決まらない」の答えがあるときは、既定の値で埋めずに「決まらない: <場所>」を出して終了コード 6 で止まる', () => {
   const sb = plainReady();
   const a = validAnswers(sb);
   a[0] = { id: a[0].id, answer: '決まらない' };
   writeAnswers(sb, a);
   const r = decide(sb);
-  assert.strictEqual(r.code, 3, r.out);
+  assert.strictEqual(r.code, 6, r.out);
   assert.ok(r.out.startsWith('決まらない: '), r.out);
   assert.ok(!fs.existsSync(path.join(sb.tmp, 'target.json')));
 });

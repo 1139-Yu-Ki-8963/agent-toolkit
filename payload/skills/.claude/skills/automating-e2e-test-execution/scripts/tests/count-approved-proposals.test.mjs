@@ -57,17 +57,23 @@ test('欄がないときと、突き合わせがないときと、承認が決�
   fs.writeFileSync(path.join(e2e, 'cases', '結合', '突き合わせ.json'), JSON.stringify({ 行: [] }));
   const noList = run(e2e, '結合');
   assert.equal(noList.status, 2);
+  // 提案の配列がないことが、直し方を添えて出ることを確かめる
   assert.match(noList.stderr, /欄「テストケースの修正の提案」の配列がない。直し方: /);
   const noFile = run(make(null), '結合');
   assert.equal(noFile.status, 2);
+  // 突き合わせ.json がないことが、直し方を添えて出ることを確かめる
   assert.match(noFile.stderr, /突き合わせ\.json を JSON として読めない。直し方: /);
+  // 「理由: 」の行が、読めないファイル名を括弧に持つことを確かめる
   assert.match(noFile.stderr, /^理由: 承認を数えるスクリプトの呼び出しが誤っているか、突き合わせ\.json の欄「テストケースの修正の提案」を読めない\(.*突き合わせ\.json を JSON として読めない\)。$/m);
+  // 「ユーザーが次にすること: 」の行が、突き合わせを作り直す指示を持つことを確かめる
   assert.match(noFile.stderr, /^ユーザーが次にすること: setting-up-e2e-test-data で突き合わせを作り直してから、もう一度依頼する。$/m);
   const bad = run(make([{ ...P[0], 承認: '' }]), '結合');
   assert.equal(bad.status, 2);
+  // 空の欄「承認」が、ID と値を持って出ることを確かめる
   assert.match(bad.stderr, /欄「承認」が決まった値\(未承認、する、しない\)の外: TC-03: ""/);
   const noArg = run(make(P));
   assert.equal(noArg.status, 2);
+  // 工程のない呼び出しの理由の行が、引数の誤りを持つことを確かめる
   assert.match(noArg.stderr, /^理由: .*\(呼び出しの誤り: 引数が <工程> の 1 つでない\)。$/m);
   assert.equal(run(make(P), '../結合').status, 2);
 });

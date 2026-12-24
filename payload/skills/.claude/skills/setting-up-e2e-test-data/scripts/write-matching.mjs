@@ -3,7 +3,7 @@
 // 引数: "<e2e のフォルダ>" <工程> "<突き合わせの決定の JSON>" "<元のテストケースの JSON>" [--yes] [--written](--yes は、上書きしてよいとユーザーが答えたあとに書く。--written は、突き合わせをこの実行で既に書いたので、上書きに数えない)
 // 読むもの: <突き合わせの決定の JSON>、<e2e のフォルダ>/work/.e2e/突き合わせ-<工程>.前.json、<元のテストケースの JSON>(読むだけ)、<e2e のフォルダ>/cases/<工程>/突き合わせ.json(あるときだけ)
 // 書くもの: <e2e のフォルダ>/cases/<工程>/突き合わせ.json。標準出力に、比べた結果(「同じ」「違う」「ない」)と、書いたかと、突き合わせの全文の JSON
-// 終了コード: 0 は書いたか、中身が同じで書かなかった。3 はこの実行の前からあり中身が違う突き合わせがある(書かず、標準出力の JSON の欄「上書きするファイル」にパス)。1 は前の写しか元の JSON か突き合わせを読めないか、書けないか、作った突き合わせが決まった形でない(標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行)。2 は呼び出しの誤りか、JSON を読めないか形が違う
+// 終了コード: 0 は書いたか、中身が同じで書かなかった。4 はこの実行の前からあり中身が違う突き合わせがある(書かず、標準出力の JSON の欄「上書きするファイル」にパス)。1 は前の写しか元の JSON か突き合わせを読めないか、書けないか、作った突き合わせが決まった形でない(標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行)。2 は呼び出しの誤りか、JSON を読めないか形が違う
 // 承認の値は 未承認、する、しない の 3 つで、このスクリプトが作った行は 未承認 で書く。承認を「する」か「しない」にするのは、automating-e2e-test-execution が、ユーザーの答えを受けて書き換える
 import fs from 'node:fs';
 import path from 'node:path';
@@ -32,6 +32,7 @@ const caseTable = casesTable(cases);
 // 元の文の <パスワードの字> は、元の JSON が字のまま書いたパスワードを置き換えた字なので、空でない字の並びに当たるものとして、元の JSON の同じ ID の行と比べる
 const inCaseRow = (id, from) => {
   const row = caseTable.rows.find((x) => x[0] === id);
+  // 伏せた箇所を任意の字として、引用の字が行にあるかを探すために、ほかの記号はただの字に置き換える
   return !!row && new RegExp(from.split(MASK).map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.+?'), 'u').test(rowHaystack(row));
 };
 const prevProposals = Array.isArray(prev?.[PROPOSAL_HEAD]) ? prev[PROPOSAL_HEAD] : [];
@@ -60,7 +61,7 @@ const rel = `cases/${stage}/突き合わせ.json`;
 const result = now === null ? 'ない' : now === body ? '同じ' : '違う';
 if (result === '違う' && !yes && !already) {
   console.log(JSON.stringify({ 上書きするファイル: [rel], 比べた結果: result }, null, 2));
-  process.exit(3);
+  process.exit(4);
 }
 if (result !== '同じ') {
   try { fs.mkdirSync(path.dirname(target), { recursive: true }); fs.writeFileSync(target, body); } catch { stop(1, `${target} を書けない`, `${e2e}/ に書けるかを確かめてから、もう一度依頼する`); }

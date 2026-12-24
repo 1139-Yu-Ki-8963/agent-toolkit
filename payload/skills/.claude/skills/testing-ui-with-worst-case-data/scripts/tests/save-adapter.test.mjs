@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: save-adapter.mjs のテスト。点検の道が「DB」でないときは何もしない、「DB」で作る範囲が短いときは work/worst-case/ を消すだけ、初回はアダプタを写して記録の違いで 3 を返し、--answer overwrite で写して記録を書き、--answer keep で何も写さずに消すだけ、中身が同じときは聞かずに消すだけ、--answer unasked で何も写さずに追加する方法の塊を adapter-unasked.txt に書くこと、入力を読めないときは標準エラーの「理由: 」「ユーザーが次にすること: 」の 2 行と終了コード 2 になることを、架空の準備の一式で確かめる。
+// 目的: save-adapter.mjs のテスト。点検の道が「DB」でないときは何もしない、「DB」で作る範囲が短いときは work/worst-case/ を消すだけ、初回はアダプタを写して記録の違いで 4 を返し、--answer overwrite で写して記録を書き、--answer keep で何も写さずに消すだけ、中身が同じときは聞かずに消すだけ、--answer unasked で何も写さずに追加する方法の塊を adapter-unasked.txt に書くこと、入力を読めないときは標準エラーの「理由: 」「ユーザーが次にすること: 」の 2 行と終了コード 2 になることを、架空の準備の一式で確かめる。
 // 引数: なし
 // 読むもの: ../save-adapter.mjs、../../assets/adapter.ts(雛形)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -51,16 +52,16 @@ test('点検の道が「DB」でないときは何もせず、作る範囲が短
   }
 });
 
-test('初回は、準備情報の記録の違いで 3 を返して何も書かず、--answer overwrite でアダプタと記録と合わせ方を写して記録を書き、work/worst-case/ を消す', () => {
+test('初回は、準備情報の記録の違いで 4 を返して何も書かず、--answer overwrite でアダプタと記録と合わせ方を写して記録を書き、work/worst-case/ を消す', { skip: AJV_SKIP }, () => {
   const s = setup({});
   try {
     fs.writeFileSync(path.join(s.tmp, 'adapter-notes.json'), JSON.stringify({ hooks: [{ name: 'afterOpen', what: '開いたあと 1.5 秒待つ' }] }));
     fs.writeFileSync(path.join(s.tmp, 'adjust.json'), JSON.stringify({ narrow: { tries: 2 } }));
     const ask = run(s);
-    assert.equal(ask.status, 3, ask.stderr);
-    assert.equal(ask.stdout, '**上書きするアダプタと記録と準備情報**\n- e2e/info/準備情報.json: 欄「プロジェクトが持つ部品」の screens/会員の一覧/adapter.ts の件を追加するか直す\n');
-    assert.ok(!fs.existsSync(s.screens), '3 のときは書かない');
-    assert.ok(fs.existsSync(path.join(s.kit, 'work', 'worst-case')), '3 のときは消さない');
+    assert.equal(ask.status, 4, ask.stderr);
+    assert.equal(ask.stdout, '**上書きするアダプタと記録と準備情報**\n- e2e/info/準備情報.json: 欄「プロジェクトが持つ部品」の screens/会員の一覧/adapter.ts の件を追加するか直し、項目の「識別」と「番号」と、空の字の値を補う\n');
+    assert.ok(!fs.existsSync(s.screens), '4 のときは書かない');
+    assert.ok(fs.existsSync(path.join(s.kit, 'work', 'worst-case')), '4 のときは消さない');
 
     const over = run(s, '--answer', 'overwrite');
     assert.equal(over.status, 0, over.stderr);
@@ -78,14 +79,14 @@ test('初回は、準備情報の記録の違いで 3 を返して何も書か�
   }
 });
 
-test('中身の違うアダプタがあるときは 3 で一覧を出し、--answer keep は何も写さず記録も書かずに work/worst-case/ を消す。違うものがないときは、聞かずにないファイルだけを写す', () => {
+test('中身の違うアダプタがあるときは 4 で一覧を出し、--answer keep は何も写さず記録も書かずに work/worst-case/ を消す。違うものがないときは、聞かずにないファイルだけを写す', { skip: AJV_SKIP }, () => {
   const s = setup({});
   try {
     fs.mkdirSync(s.screens, { recursive: true });
     fs.writeFileSync(path.join(s.screens, 'adapter-notes.json'), '{"前":1}');
     fs.writeFileSync(path.join(s.tmp, 'adapter-notes.json'), JSON.stringify({ hooks: [] }));
     const ask = run(s);
-    assert.equal(ask.status, 3, ask.stderr);
+    assert.equal(ask.status, 4, ask.stderr);
     assert.match(ask.stdout, /^\*\*上書きするアダプタと記録と準備情報\*\*\n- e2e\/screens\/会員の一覧\/adapter-notes\.json: 中身が違う\n/);
     const keep = run(s, '--answer', 'keep');
     assert.equal(keep.status, 0, keep.stderr);
@@ -114,7 +115,7 @@ test('中身の違うアダプタがあるときは 3 で一覧を出し、--ans
   }
 });
 
-test('--answer unasked(使う人に聞けなかったとき)は、keep と同じく何も写さず記録も書かずに work/worst-case/ を消し、追加しなかったものと追加する方法の塊を一時フォルダの adapter-unasked.txt に書く', () => {
+test('--answer unasked(使う人に聞けなかったとき)は、keep と同じく何も写さず記録も書かずに work/worst-case/ を消し、追加しなかったものと追加する方法の塊を一時フォルダの adapter-unasked.txt に書く', { skip: AJV_SKIP }, () => {
   const s = setup({});
   try {
     fs.writeFileSync(path.join(s.tmp, 'adapter-notes.json'), JSON.stringify({ hooks: [{ name: 'afterOpen', what: '開いたあと 1.5 秒待つ' }] }));
@@ -125,6 +126,44 @@ test('--answer unasked(使う人に聞けなかったとき)は、keep と同じ
     assert.ok(!fs.existsSync(path.join(s.kit, 'work', 'worst-case')), 'unasked でも work/worst-case/ を消す');
     assert.match(r.stdout, /^書いた: .*adapter-unasked\.txt\n消した: /);
     assert.equal(fs.readFileSync(path.join(s.tmp, 'adapter-unasked.txt'), 'utf8'), '**準備情報にアダプタの記録を追加する方法**\n- 追加しなかったもの: e2e/screens/会員の一覧/adapter.ts、e2e/screens/会員の一覧/adapter-notes.json、e2e/info/準備情報.json の欄「プロジェクトが持つ部品」の screens/会員の一覧/adapter.ts の件\n- 追加する方法: 依頼の文に「既にあるアダプタと記録と準備情報を上書きする」と書いて、同じ依頼をもう一度実行する\n');
+  } finally {
+    fs.rmSync(s.root, { recursive: true, force: true });
+  }
+});
+
+test('前の版の準備情報の識別と番号と空の字を補うだけの違いでは、聞かずに 0 で終わり、準備情報を書き換えない。記録を書くときは、「なし」を入れた欄の「警告: 」の行を出す', { skip: AJV_SKIP }, () => {
+  const s = setup({});
+  try {
+    const file = path.join(s.kit, 'info', '準備情報.json');
+    const old = { categories: { 環境: { shape: { shape: { value: '立てて止める' }, runningUrl: { value: '' } } } }, プロジェクトが持つ部品: [{ file: 'screens/会員の一覧/adapter.ts', template: 'testing-ui-with-worst-case-data/adapter.ts', version: '1.0.0', wrote: '雛形の何もしない形から作った', lastCheck: '合格' }] };
+    const text = JSON.stringify(old);
+    fs.writeFileSync(file, text);
+    fs.mkdirSync(s.screens, { recursive: true });
+    fs.copyFileSync(TEMPLATE, path.join(s.screens, 'adapter.ts'));
+    const r = run(s);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.equal(fs.readFileSync(file, 'utf8'), text);
+    fs.mkdirSync(path.join(s.kit, 'work', 'worst-case'), { recursive: true });
+    fs.copyFileSync(TEMPLATE, path.join(s.kit, 'work', 'worst-case', 'adapter.ts'));
+    fs.writeFileSync(path.join(s.tmp, 'adapter-notes.json'), JSON.stringify({ hooks: [{ name: 'afterOpen', what: '待つ' }] }));
+    assert.equal(run(s).status, 4);
+    const over = run(s, '--answer', 'overwrite');
+    assert.equal(over.status, 0, over.stderr);
+    assert.match(over.stdout, /^警告: 空の字の欄に「なし」を入れた: .*runningUrl\.value。理由: /mu);
+    assert.equal(info(s).categories.環境.shape.runningUrl.value, 'なし');
+  } finally {
+    fs.rmSync(s.root, { recursive: true, force: true });
+  }
+});
+
+test('準備情報の部品の記録の形が違うときは、何も写さずに 2 で止まり、原因ごとの直し方を出す', { skip: AJV_SKIP }, () => {
+  const s = setup({});
+  try {
+    fs.writeFileSync(path.join(s.kit, 'info', '準備情報.json'), JSON.stringify({ プロジェクトが持つ部品: [{ file: 'lib/a.ts', template: 'なし', version: 'なし', wrote: 'x', lastCheck: 'たぶん' }] }));
+    const r = run(s, '--answer', 'overwrite');
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /^理由: .*形に合わない.*\nユーザーが次にすること: .*理由の行の直し方のとおりに直して/u);
+    assert.ok(!fs.existsSync(s.screens), '半端に写さない');
   } finally {
     fs.rmSync(s.root, { recursive: true, force: true });
   }

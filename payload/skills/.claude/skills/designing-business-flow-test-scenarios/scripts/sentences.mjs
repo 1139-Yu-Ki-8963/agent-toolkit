@@ -1,14 +1,14 @@
 #!/usr/bin/env node
-// 目的: シナリオ文と欄「要素」が references/シナリオ文の書き方.json の決まりに合うかを確かめる部品(checkSentence)を、ほかのスクリプトに渡す
+// 目的: シナリオ文と欄「要素」が assets/シナリオ文の書き方.json の決まりに合うかを確かめる部品(checkSentence)を、ほかのスクリプトに渡す
 // 引数: なし(import して使う部品。直接実行しても何もしない)
-// 読むもの: references/シナリオ文の書き方.json
+// 読むもの: assets/シナリオ文の書き方.json
 // 書くもの: なし
 // 終了コード: 0 は読み込めた。読み込みの失敗は、例外で終わる
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const rules = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references', 'シナリオ文の書き方.json'), 'utf8'));
+const rules = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'シナリオ文の書き方.json'), 'utf8'));
 
 // 同じ語を続けて、か「の」をはさんで重ねた並び(漢字かカタカナの 2 字以上)
 const REPEAT = /([\p{Script=Han}\p{Script=Katakana}ー]{2,})の?\1/u;
@@ -42,6 +42,7 @@ export function checkSentence(sentence, scenario = {}, stage) {
 
   if (stage === '総合') {
     if (!body.endsWith(rules.総合の文末)) add(`文が「${rules.総合の文末}」で終わらない`, 'どの業務の結果まで確かめるかを、「まで。」で終える');
+    // 全角の英字も、業務の言葉でない語として見つける
     const alpha = body.match(/[A-Za-zＡ-Ｚａ-ｚ]+/);
     if (alpha) add(`英字「${alpha[0]}」がある`, '業務の言葉に置き換える');
     for (const w of rules.総合で禁止の語) if (body.includes(w)) add(`語「${w}」がある`, '画面名、項目名、表の名前を、業務の言葉に置き換える');

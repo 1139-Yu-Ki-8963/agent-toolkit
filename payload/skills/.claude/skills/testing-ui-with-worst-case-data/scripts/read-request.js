@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 // 目的: 依頼の文の写し(request.txt)と、AI が項目ごとに依頼の文の引用を書いた request.json から、引用が request.txt の中にあるかを確かめ、引用から値を取り出して confirmed-request.json を書く。
 // 引数: --tmp <一時フォルダ>
-// 読むもの: <一時フォルダ> の request.txt と request.json、assets/request.schema.json
+// 読むもの: <一時フォルダ> の request.txt と request.json、references/request.schema.json
 // 書くもの: <一時フォルダ>/confirmed-request.json と、空のフォルダ <一時フォルダ>/write/(後の step のスクリプトが、書く前に比べる中身を置く)
-// 終了コード: 0 は合格、1 は外れあり、3 は止まる(2 回直しても外れたか、決まらない)、2 は呼び出しの誤りか request.txt を読めない(標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行)
+// 終了コード: 0 は合格、1 は外れあり、6 は止まる(2 回直しても外れたか、決まらない)、2 は呼び出しの誤りか request.txt を読めない(標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行)
 // 使い方: node read-request.js --tmp <一時フォルダ>
 // 入力: <一時フォルダ>/request.txt(依頼の文の全文そのまま)、<一時フォルダ>/request.json
-//   request.json の形(assets/request.schema.json): { target、writeTo、devUrl、scope、normalWidth、wideWidth: { "quote": "<依頼の文の引用>" } か "ない"、noReport: { "answer": "はい"|"いいえ"|"決まらない", "quote": "<引用。はいのとき要る>" } }
+//   request.json の形(references/request.schema.json): { target、writeTo、devUrl、scope、normalWidth、wideWidth: { "quote": "<依頼の文の引用>" } か "ない"、noReport: { "answer": "はい"|"いいえ"|"決まらない", "quote": "<引用。はいのとき要る>" } }
 //   noReport は、問い「依頼の文が、レポートは要らず、点検用のデータと切り替えだけを作ると書いているか」の答え。
 // 値の取り出し方: target と writeTo は引用の中の最初のパス(「/」を持つ語か、拡張子を持つ語。~/ ./ ../ / で始まってよい)、devUrl は最初の http(s) の URL、normalWidth と wideWidth は最初の「<数>px」の数(320 以上の整数)、scope は引用に`でくくった語があればその中、なければ引用そのまま。取り出せないときは外れにする。writeTo は、フォルダのパスとする。取り出したパスの最後の部分が拡張子を持つ(ファイルの名前に見える)ときは、外れ「writeTo: フォルダのパスでない(<パス>)。書く先は、フォルダのパスを書く」にする。崩れのレポートを書くフォルダは、依頼から読まず、read-target.js が e2e/ の reports/ に決める。
 // 出力: <一時フォルダ>/confirmed-request.json = { target, writeTo, devUrl, scope, normalWidth, wideWidth, range }。依頼の文に書かれていない項目は "ない"。range は "点検用のデータと切り替えだけ"(noReport が はい)か "すべての流れ"。devUrl が "ない" のときも "ない" のまま(既定の値で埋めない)。
-// 終了コード: 0 は合格(標準出力に「書いた:」の 1 行)、1 は外れあり(標準出力に「外れ: <道>: <理由>」を 1 行ずつ。2 回直しても外れた 3 回目は「止まる:」で 3)、3 は止まる(決まらない)、2 は呼び出しの誤り。
+// 終了コード: 0 は合格(標準出力に「書いた:」の 1 行)、1 は外れあり(標準出力に「外れ: <道>: <理由>」を 1 行ずつ。2 回直しても外れた 3 回目は「止まる:」で 6)、6 は止まる(決まらない)、2 は呼び出しの誤り。
 'use strict';
 const fs = require('fs');
 const path = require('path');

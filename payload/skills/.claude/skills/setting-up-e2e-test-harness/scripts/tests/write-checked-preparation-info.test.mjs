@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: write-checked-preparation-info.mjs が、下書きが形に合わないときは 1 で何も書かず、合うときは違う書く先だけを書き、verified が通れば 0(工程を渡さないときは verified に「-」を渡す)、--after-try-fix で 5、verified が通らなければ 3、作れないときは 2 と「理由: 」の行で終わるかを確かめる
+// 目的: write-checked-preparation-info.mjs が、下書きが形に合わないときは 1 で何も書かず、合うときは違う書く先だけを書き、verified が通れば 0(工程を渡さないときは verified に「-」を渡す)、--after-try-fix で 5、verified が通らなければ 6、作れないときは 2 と「理由: 」の行で終わるかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の write-checked-preparation-info.mjs
+// 読むもの: 1 つ上の write-checked-preparation-info.mjs、assets/準備情報.json(形に合う準備情報の見本)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(偽の build-preparation-info と check-e2e-setup、e2e のフォルダ。終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { AJV_SKIP } from './ajv-skip.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'write-checked-preparation-info.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-checked-preparation-info-'));
@@ -43,57 +44,65 @@ fs.writeFileSync(checker, [
   'if (process.env.FAKE_VERIFIED_FAIL) { console.error("データ.requiredData tc-1: 状態が合わない"); console.error("問題あり: verified 1 件"); process.exit(1); }',
   'console.log("問題なし: verified");',
 ].join('\n'));
+// 書いた準備情報は形で確かめられるので、下書きと今のファイルは、形に合う見本から作る
+const sample = JSON.parse(fs.readFileSync(path.join(path.dirname(script), '..', 'assets', '準備情報.json'), 'utf8'));
+const withTime = (t) => JSON.stringify({ ...sample, meta: { ...sample.meta, resultsAt: t } });
 const log = path.join(tmp, 'log.txt');
 const run = (args, env = {}) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env: { ...process.env, PREP_INFO_BUILDER: builder, E2E_SETUP_CHECKER: checker, FAKE_LOG: log, ...env } });
 const fresh = (current) => {
   fs.rmSync(e2e, { recursive: true, force: true });
   fs.mkdirSync(path.join(e2e, 'info'), { recursive: true });
   if (current !== undefined) fs.writeFileSync(path.join(e2e, 'info', '準備情報.json'), current);
-  fs.writeFileSync(draft, '{"v":2}');
+  fs.writeFileSync(draft, withTime('今の時刻'));
 };
 
 test('形に合わないときは 1 で、違反を出し、何も書かない', () => {
-  fresh('{"v":1}');
+  fresh(withTime('前の時刻'));
   const r = run([draft, e2e], { FAKE_SHAPE: '1' });
   assert.equal(r.status, 1, r.stderr);
   assert.deepEqual(JSON.parse(r.stdout)['準備情報の形の違反'], ['meta.version: 形に合わない']);
-  assert.equal(fs.readFileSync(path.join(e2e, 'info', '準備情報.json'), 'utf8'), '{"v":1}');
+  assert.equal(fs.readFileSync(path.join(e2e, 'info', '準備情報.json'), 'utf8'), withTime('前の時刻'));
 });
 
-test('違う書く先を書き、verified が通れば 0 で、verified に工程の代わりの「-」を渡す', () => {
-  fresh('{"v":1}');
+test('違う書く先を書き、verified が通れば 0 で、verified に工程の代わりの「-」を渡す', { skip: AJV_SKIP }, () => {
+  fresh(withTime('前の時刻'));
   const r = run([draft, e2e]);
   assert.equal(r.status, 0, r.stderr);
   const j = JSON.parse(r.stdout);
   assert.deepEqual(j['書く先の比べた結果'].map((x) => [x['パス'], x['結果'], x['この実行で書いた']]), [['info/準備情報.json', '違う', true], ['reports/準備情報.html', 'ない', true]]);
   assert.deepEqual(j['警告'], ['根拠のファイル src/x.ts がない']);
-  assert.equal(fs.readFileSync(path.join(e2e, 'info', '準備情報.json'), 'utf8'), '{"v":2}');
+  const wrote = JSON.parse(fs.readFileSync(path.join(e2e, 'info', '準備情報.json'), 'utf8'));
+  assert.equal(wrote.meta.resultsAt, '今の時刻');
+  assert.ok(wrote['プロジェクトが持つ部品'].every((x) => x.識別 && x.番号));
   const [vargs, cwd] = fs.readFileSync(log, 'utf8').split('|');
   assert.equal(vargs, 'verified info/準備情報.json - work/results/setup/report.json work/results/prep/report.json');
   assert.equal(fs.realpathSync(cwd), fs.realpathSync(e2e));
 });
 
 test('中身が同じ書く先は書かずに 0、--after-try-fix は 5', () => {
-  fresh('{"v":2}');
+  fresh(withTime('今の時刻'));
   fs.mkdirSync(path.join(e2e, 'reports'));
-  fs.writeFileSync(path.join(e2e, 'reports', '準備情報.html'), '<html>{"v":2}');
+  fs.writeFileSync(path.join(e2e, 'reports', '準備情報.html'), `<html>${withTime('今の時刻')}`);
   const r = run([draft, e2e]);
   assert.equal(r.status, 0, r.stderr);
   assert.ok(JSON.parse(r.stdout)['書く先の比べた結果'].every((x) => x['結果'] === '同じ' && !x['この実行で書いた']));
   assert.equal(run([draft, e2e, '--after-try-fix']).status, 5);
 });
 
-test('verified が通らないときは 3 と違反、作れないときと verified を実行できないときは 2 と理由', () => {
-  fresh('{"v":1}');
+test('verified が通らないときは 6 と違反、作れないときと verified を実行できないときは 2 と理由', { skip: AJV_SKIP }, () => {
+  fresh(withTime('前の時刻'));
   const r = run([draft, e2e], { FAKE_VERIFIED_FAIL: '1' });
-  assert.equal(r.status, 3, r.stderr);
+  assert.equal(r.status, 6, r.stderr);
   assert.deepEqual(JSON.parse(r.stdout)['準備の確かめの違反'], ['データ.requiredData tc-1: 状態が合わない']);
   const b = run([draft, e2e], { FAKE_BROKEN: '1' });
   assert.equal(b.status, 2);
+  // 準備情報を作れない原因が、理由に出ることを確かめるため
   assert.match(b.stderr, /^理由: E2E テスト準備情報を作れない\(eta がない\)/m);
   const v = run([draft, e2e], { FAKE_VERIFIED_BROKEN: '1' });
   assert.equal(v.status, 2);
+  // 結果と準備情報を確かめられないことが、理由に出るのを確かめるため
   assert.match(v.stderr, /^理由: 準備の確かめの結果と準備情報が合うかを確かめられない/m);
+  // 「ユーザーが次にすること: 」の行が出ることを確かめるため
   assert.match(v.stderr, /^ユーザーが次にすること: /m);
   assert.equal(run([draft]).status, 2);
   // 引数が多いときも、呼び出しの誤りとするため

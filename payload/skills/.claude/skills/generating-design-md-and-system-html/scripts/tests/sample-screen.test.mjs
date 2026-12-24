@@ -13,6 +13,7 @@ const part = (id, tag, group, builds) => ({ id, tag, group, builds, evidence: 'a
 const value = (id, token, v) => ({ id, role: 'r', token, value: v, evidence: 'a:1', count: 1 });
 
 test('ひな形の部品の使いみちと、固定の表の部品の使いみちが、同じ集まりである', () => {
+  // 固定の見本の画面の、置き場の名前をすべて集める。
   const roles = [...fs.readFileSync(SCREEN_FILE, 'utf8').matchAll(/\{\{(?:open:|close:)?([a-z-]+)/g)].map((m) => m[1]);
   assert.deepEqual([...new Set(roles)].sort(), Object.keys(ROLES).sort());
 });
@@ -38,6 +39,7 @@ test('基本の作りがない部品と部品の決定がないタグは、中�
 
 test('決めていない部品ごとに 1 つずつ、部品の名前つきの点線の囲みが、その部品の上か横に出る', () => {
   const r = renderScreen({ decisions: { values: [], parts: [] }, inventory: {} });
+  // 「決めていない」の印の文だけを集める。
   const texts = [...r.html.matchAll(/data-ds-mark="決めていない">([^<]*)</g)].map((m) => m[1]);
   assert.deepEqual(texts.sort(), [...new Set(r.slots.map((s) => s.tag))].map((t) => `${MARK_UNDECIDED}: ${TAG_NAMES[t]}`).sort());
   assert.match(r.html, /決めていない: メッセージの欄<\/span><\/div><div class="ds-message"/);
@@ -82,6 +84,7 @@ test('影の値の決定は、メッセージの欄の box-shadow の変数に�
 test('決めた部品は、同じタグの最初の要素の横に「決めた」の実線の囲みを 1 つ持ち、囲みの文は部品の使いみちの名前と部品の中身を持つ', () => {
   const parts = [part('D2', 'button', 'G001', [{ build: 'button.btn', kind: '基本' }]), part('D3', 'input', 'G002', [{ build: 'input[type=text].wide', kind: '基本' }])];
   const r = renderScreen({ decisions: { values: [], parts }, inventory: { クラス: { btn: { 定義がある: true }, wide: { 定義がある: true } } } });
+  // 「決めた」の印の文だけを集める。
   const marks = [...r.html.matchAll(/data-ds-mark="決めた">([^<]*)</g)].map((m) => m[1]);
   assert.deepEqual(marks.sort(), ['決めた: ボタン(button G001、D2、基本の作り button.btn)', '決めた: 入力欄(input G002、D3、基本の作り input[type=text].wide)'].sort());
   assert.match(r.html, /<input class="wide" type="text" data-ds-role="search-text" data-ds-state="決めた" data-ds-part="D3"/);

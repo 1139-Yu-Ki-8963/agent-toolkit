@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: finish-try-tests.mjs が、全件の実行と件数の写しのあとに、試しのファイルの import のパスの頭を直して try-files に書き、cases/ から消すことと、上書きするファイルがあるときの終了コード 3 と、--write と --written と、report.json か counts.json がないときの止まり方を確かめる
+// 目的: finish-try-tests.mjs が、全件の実行と件数の写しのあとに、試しのファイルの import のパスの頭を直して try-files に書き、cases/ から消すことと、上書きするファイルがあるときの終了コード 4 と、--write と --written と、report.json か counts.json がないときの止まり方を確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: このテストの 1 つ上の finish-try-tests.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -52,12 +52,12 @@ test('中身が同じ try-files は書かずに「同じ」とする', () => {
   assert.deepEqual(JSON.parse(r.stdout).書いた, []);
 });
 
-test('この実行の前からあり中身が違う try-files は、書かずに終了コード 3 とパスを出し、--write か --written で書く', () => {
+test('この実行の前からあり中身が違う try-files は、書かずに終了コード 4 とパスを出し、--write か --written で書く', () => {
   const e2e = setup('c');
   fs.mkdirSync(path.dirname(tryFile(e2e)), { recursive: true });
   fs.writeFileSync(tryFile(e2e), '前の実行\n');
   let r = run({}, e2e, '結合');
-  assert.equal(r.status, 3);
+  assert.equal(r.status, 4);
   assert.deepEqual(JSON.parse(r.stdout).上書きするファイル, ['work/.e2e/try-files/試し-結合-TC-001.e2e.ts']);
   assert.equal(fs.readFileSync(tryFile(e2e), 'utf8'), '前の実行\n');
   assert.equal(fs.existsSync(path.join(e2e, 'cases', '結合', '試し-TC-001.e2e.ts')), true);
@@ -89,7 +89,7 @@ test('この工程の旧い名前の try-files は、中身が違うときは聞
   fs.mkdirSync(path.dirname(old), { recursive: true });
   fs.writeFileSync(old, "test('試し 結合-TC-001 一覧を開く', () => {});\n");
   let r = run({}, e2e, '結合');
-  assert.equal(r.status, 3, r.stdout + r.stderr);
+  assert.equal(r.status, 4, r.stdout + r.stderr);
   assert.deepEqual(JSON.parse(r.stdout).上書きするファイル, ['work/.e2e/try-files/試し-TC-001.e2e.ts']);
   assert.equal(fs.existsSync(old), true);
   assert.equal(fs.existsSync(tryFile(e2e)), false);
@@ -103,10 +103,13 @@ test('この工程の旧い名前の try-files は、中身が違うときは聞
 test('report.json か counts.json がないときは、終了コード 1 と理由の 2 行で止まり、引数の誤りは 2', () => {
   let r = run({ FAKE_REPORT: '0' }, setup('d'), '結合');
   assert.equal(r.status, 1);
+  // 理由の行が、試しの結果がないことと出力の最後の行を出すことを確かめるため
   assert.match(r.stderr, /^理由: 試しのテストの結果 work\/results\/try\/report.json がない\(最後の行\)$/m);
   r = run({ FAKE_COUNTS: '0' }, setup('e'), '結合');
   assert.equal(r.status, 1);
+  // 件数を数えるサービスが結果を書かないときの理由の行を確かめるため
   assert.match(r.stderr, /^理由: 件数を数えるサービスが work\/logs\/counts.json を書いていない/m);
+  // ユーザーが次にすることの行が出ることを確かめるため
   assert.match(r.stderr, /^ユーザーが次にすること: /m);
   assert.equal(run({}, setup('f')).status, 2);
 });
@@ -130,6 +133,7 @@ test('工程が決まらない旧い名前の try-files は、消さずに知ら
   const r = run({}, e2e, '結合');
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(JSON.parse(r.stdout).工程が決まらない試しのファイル, ['work/.e2e/try-files/試し-TC-009.e2e.ts']);
+  // 工程が決まらない試しのファイルの案内が出ることを確かめるため
   assert.match(r.stderr, /^案内: work\/\.e2e\/try-files\/試し-TC-009\.e2e\.ts: .*同じ名前のファイルがあるときは、e2e のフォルダの外に移す/m);
   assert.equal(fs.existsSync(path.join(dir, '試し-TC-009.e2e.ts')), true);
   const layout = JSON.parse(fs.readFileSync(new URL('../../assets/e2e-layout.json', import.meta.url), 'utf8'));

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-mapping-result.mjs が、規則の仕分けの JSON の形と、候補の抜けと、答えと写し先の食い違いを確かめることを確かめる
+// 目的: check-mapping-result.mjs が、候補の抜けと、答えと写し先の食い違いと、形の外れと、「決まらない」を、それぞれの終了コードで分けることを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: scripts/check-mapping-result.mjs、.tools の Ajv(ないときは形とつながりの確かめを飛ばす)
 // 書くもの: $TMPDIR の下の一時フォルダ(終わりに消す)
@@ -41,11 +41,11 @@ const project = (t) => {
   return d;
 };
 
-test('正しい JSON は終了コード 0、引用が DESIGN.md の行と違う JSON は 1', { skip: AJV_SKIP }, (t) => {
+test('正しい JSON は終了コード 0、答えと写し先が食い違う JSON は 1', { skip: AJV_SKIP }, (t) => {
   const d = project(t);
-  const run = (r) => { fs.writeFileSync(path.join(d, 'r.json'), JSON.stringify({ 規則: [r] })); return spawnSync(process.execPath, [SCRIPT, path.join(d, 'r.json'), path.join(d, 't.json'), d], { encoding: 'utf8' }); };
+  const run = (r) => { fs.writeFileSync(path.join(d, 'r.json'), JSON.stringify({ 規則: [r] })); return spawnSync(process.execPath, [SCRIPT, path.join(d, 'r.json'), path.join(d, 't.json')], { encoding: 'utf8' }); };
   assert.equal(run(row()).status, 0);
-  const bad = run(row({ 引用: '### Colors-01: 別の文' }));
+  const bad = run(row({ 答え: 'いいえ' }));
   assert.equal(bad.status, 1);
   assert.ok(bad.stderr.length > 0);
 });
@@ -55,13 +55,13 @@ test('欄が抜けた JSON は終了コード 1', { skip: AJV_SKIP }, (t) => {
   const r = row();
   delete r.根拠;
   fs.writeFileSync(path.join(d, 'r.json'), JSON.stringify({ 規則: [r] }));
-  assert.equal(spawnSync(process.execPath, [SCRIPT, path.join(d, 'r.json'), path.join(d, 't.json'), d], { encoding: 'utf8' }).status, 1);
+  assert.equal(spawnSync(process.execPath, [SCRIPT, path.join(d, 'r.json'), path.join(d, 't.json')], { encoding: 'utf8' }).status, 1);
 });
 
-test('答えが「決まらない」の JSON は終了コード 3 で、中止の理由を標準エラーに出す', { skip: AJV_SKIP }, (t) => {
+test('答えが「決まらない」の JSON は終了コード 5 で、中止の理由を標準エラーに出す', { skip: AJV_SKIP }, (t) => {
   const d = project(t);
   fs.writeFileSync(path.join(d, 'r.json'), JSON.stringify({ 規則: [row({ 答え: '決まらない', 写し先: 'なし' })] }));
-  const r = spawnSync(process.execPath, [SCRIPT, path.join(d, 'r.json'), path.join(d, 't.json'), d], { encoding: 'utf8' });
-  assert.equal(r.status, 3);
+  const r = spawnSync(process.execPath, [SCRIPT, path.join(d, 'r.json'), path.join(d, 't.json')], { encoding: 'utf8' });
+  assert.equal(r.status, 5);
   assert.match(r.stderr, /^理由: /);
 });

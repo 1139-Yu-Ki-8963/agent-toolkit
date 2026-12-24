@@ -78,6 +78,7 @@ test('今の形の e2e/ に古い名前のファイルがあるときは、止�
   const lines = r.stdout.split('\n');
   assert.equal(lines[0], '前の形の一式: ない');
   assert.equal(lines[1], '古い名前のファイル: ある');
+  // 移す手順の行が、出る順に関係なく 2 件とも合うことを並べ替えて比べるため
   assert.deepEqual(steps(r).sort(), ['info/記録-土台.md を info/記録.json に移す', 'lib/準備の確かめ-土台.e2e.ts を lib/準備の確かめ.e2e.ts に移す'].sort());
   for (const f of files) assert.ok(fs.existsSync(path.join(dir, f)), `${f} を動かした`);
   const one = run(e2e(['e2e.config.ts', 'info/準備情報.json', 'info/記録-土台.md']));
@@ -102,6 +103,7 @@ test('呼び出しの誤りは、標準エラーに、何が起きたかと直�
   for (const r of [run(), run(path.join(e2e(['e2e.config.ts']), 'e2e.config.ts'))]) {
     assert.equal(r.status, 2);
     assert.equal(r.stdout, '');
+    // 標準エラーに、呼び出しの誤りと直し方が出ることを確かめるため
     assert.match(r.stderr, /呼び出しの誤り: .+。直し方: /);
   }
 });
@@ -110,6 +112,7 @@ const places = (r) => r.stdout.split('\n').filter((l) => l.startsWith('書く先
 
 // 置き場のパスを、工程の字と、名前が実行ごとに決まる所の手前のフォルダにして、出す形にするため
 const relOf = (p, stage) => {
+  // 期待の置き場を作るために、<工程> を工程の名前に、末尾の /** を / に置き換える
   let rel = p.path.replaceAll('<工程>', stage).replace(/\/\*\*$/, '/');
   if (rel.includes('<')) rel = rel.slice(0, rel.lastIndexOf('/', rel.indexOf('<')) + 1);
   return rel;
@@ -125,6 +128,7 @@ test('工程を渡すと、e2e のフォルダがないときは、このスキ�
   // 名前が実行ごとに決まる置き場を、山かっこのまま出さず、フォルダの行を重ねて出さないことを確かめるため
   assert.ok(got.every((l) => !l.includes('<')), r.stdout);
   assert.equal(new Set(got).size, got.length);
+  // 出力の末尾の書く先の数が、書く先の行の件数と同じことを確かめるため
   assert.match(r.stdout, new RegExp(`書く先の数: ${got.length}\n$`));
 });
 
@@ -143,5 +147,6 @@ test('あるパスは、持ち主が「プロジェクト」なら「上書き�
 test('--places を渡さないときは、書く先の行を出さない', () => {
   const r = run(e2e(['package.json']));
   assert.equal(places(r).length, 0);
+  // 書く先がないときに、書く先の数の行が出ないことを確かめるため
   assert.doesNotMatch(r.stdout, /書く先の数/);
 });

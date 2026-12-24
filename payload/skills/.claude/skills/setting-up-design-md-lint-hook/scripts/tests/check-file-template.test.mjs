@@ -95,3 +95,32 @@ test('verify-hook は、構文の誤りのある CSS のファイルと行を数
   assert.doesNotMatch(makeReport(tokens, p, null, { 変更: true }, base), /構文の誤りで検査できないファイル/);
   assert.match(makeReport(tokens, p, null, { 変更: true }, { ...base, 構文の誤りのファイル: found }), /構文の誤りで検査できないファイル: 1\(src\/broken\.css:3\)/);
 });
+
+test('標準入力が JSON でないときと、runner.json の形が違うとき、理由を標準エラーに出し、終了コード 1 で終わる', (t) => {
+  const d = mkProject(t);
+  const script = path.join(d, '.design-md-lint', 'check-file.mjs');
+  const r1 = spawnSync(process.execPath, [script], { input: '{ 壊れた', encoding: 'utf8' });
+  assert.equal(r1.status, 1);
+  assert.match(r1.stderr, /標準入力の PostToolUse の JSON を読めない/);
+  fs.writeFileSync(path.join(d, '.design-md-lint', 'runner.json'), '{"ツール":{"stylelint":{}}}');
+  const f = path.join(d, 'a.css');
+  fs.writeFileSync(f, '');
+  const r2 = runCheck(d, f);
+  assert.equal(r2.status, 1);
+  assert.match(r2.stderr, /runner\.schema\.json の形に合わない/);
+});
+
+test('runner.json の番号の抜け、決めていない欄、空の一覧を、終了コード 1 で指す', (t) => {
+  const d = mkProject(t);
+  const file = path.join(d, '.design-md-lint', 'runner.json');
+  const f = path.join(d, 'a.css');
+  fs.writeFileSync(f, '');
+  const tool = { 識別: 'stylelint', 番号: 'T001', 拡張子: ['css'], 規則: ['x'] };
+  const { 番号, ...noNumber } = tool;
+  for (const [tools, want] of [[[noNumber], /番号: 欄がない/], [[{ ...tool, 番号: '1' }], /書き方が/], [[{ ...tool, 余分: 1 }], /余分: 決めていない欄/], [[], /件数が足りない/]]) {
+    fs.writeFileSync(file, JSON.stringify({ ツール: tools }));
+    const r = runCheck(d, f);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, want);
+  }
+});

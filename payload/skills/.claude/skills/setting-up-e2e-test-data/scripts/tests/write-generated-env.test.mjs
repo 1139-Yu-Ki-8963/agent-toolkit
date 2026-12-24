@@ -63,6 +63,7 @@ test('呼び出しの誤りは、引数の字を出さずに終了コード 2', 
   const dir = e2e();
   for (const a of [[], [dir], [dir, 'E2E_ADMIN'], [dir, 'ADMIN', '管理者'], [dir, 'E2E_admin', '管理者'], [dir, 'E2E_ADMIN', '']]) assert.equal(run(...a).status, 2, a.join(' '));
   const r = run(dir, 'E2E_ADMIN', 'PASSWORD=Fake-pw99');
+  // 呼び出しの誤りで直し方が出て、渡した値がどの出力にも出ないことを確かめるため
   assert.ok(r.status === 2 && !(r.stdout + r.stderr).includes('Fake-pw99') && /直し方: /.test(r.stderr) && r.stdout === '', r.stderr);
   assert.ok(!fs.existsSync(file(dir)));
 });

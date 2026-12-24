@@ -9,6 +9,7 @@ import { matchFile, readJson, writeJson, MATCH_KEYS, APPROVALS } from './test-ca
 const [stage, ...rest] = process.argv.slice(2);
 const abort = (reason, next) => { console.error(`理由: ${reason}\nユーザーが次にすること: ${next}`); process.exit(2); };
 const USAGE = 'node "<SKILL.md があるフォルダ>/scripts/approve-proposals.mjs" <工程> <ID>=<する か しない>... か、<工程> --all <する か しない> の形で、<e2e のフォルダ> をカレントのフォルダにして、もう一度実行する。';
+// 工程の名前が . で始まるか区切りの / や \ を持つときに、ほかのフォルダへ書かないよう止めるため
 if (!stage || !/^[^/\\.][^/\\]*$/.test(stage) || rest.length === 0) abort('承認を書くスクリプトの呼び出しが誤っている(引数が <工程> と、答えの組か --all の答えでない)。', USAGE);
 const ANSWERS = APPROVALS.filter((a) => a !== '未承認');
 let all = null;

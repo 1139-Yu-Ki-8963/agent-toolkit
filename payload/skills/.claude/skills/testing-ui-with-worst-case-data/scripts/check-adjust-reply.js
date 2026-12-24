@@ -49,6 +49,7 @@ function main(argv) {
   }
   if (!opt.tmp) stop('check-adjust-reply.js に --tmp がない', 'SKILL.md の step のコマンドの形で実行し直す。');
   const tmp = path.resolve(opt.tmp);
+  // 「step 」を付けて渡されても、番号だけで比べるため。
   const called = opt.called ? opt.called.replace(/^step\s*/, '') : null;
   if (called && !STAGES.includes(called)) stop('測る前に呼んだ step が ' + STAGES.join('、') + ' のどれでもない(' + called + ')');
   let replyText;
@@ -75,6 +76,7 @@ function main(argv) {
   state.notesMissed = false;
   state.rounds.push({ called, result: reply.result });
   save();
+  // adjust.js が数えた回数を、標準出力の行から受け取るため。
   const m = out.match(/同じ失敗が続いた回数: (\d+)/);
   const count = m ? Number(m[1]) : 0;
   if (reply.result === '合格') {

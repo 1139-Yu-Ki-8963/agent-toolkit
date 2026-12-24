@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: AI が決めた、件数を数えるサービスが DB から数えるかの答え(件数の答えの JSON)を、形と根拠の行の引用で確かめ、答えで次へ進むか中止するかを決める(step 2-11)
+// 目的: AI が決めた、件数を数えるサービスが DB から数えるかの答え(件数の答えの JSON)を、形と根拠の行の引用で確かめ、答えで次へ進むか中止するかを決める(step 2-13)
 // 引数: "<e2e のフォルダ>" "<件数の答えの JSON>"(作業フォルダで実行する)
 // 読むもの: 件数の答えの JSON、<e2e のフォルダ> の下のサービスのファイル(あるかだけ)、根拠の file が指すファイル(根拠の行だけ)、このスクリプトの 1 つ上の assets/e2e-layout.json
 // 書くもの: なし(答えが「はい」で形が合うときは、標準出力に「合格: 」で始まる 1 行を出す。形が外れたときは、外れた箇所と直し方を標準エラーに出す。終了コード 1 と 2 のときは、標準エラーの最後に「理由: 」と「ユーザーが次にすること: 」で始まる 2 行を出す)
@@ -27,6 +27,7 @@ function checkEvidence(ev, e2e, where, errors) {
   }
   const full = [path.resolve(e2e, ev.file), path.resolve(e2e, '..', ev.file)].find((p) => fs.existsSync(p) && fs.statSync(p).isFile());
   if (!full) { ng(errors, where, `根拠のファイル ${ev.file} がない`, 'file を、e2e のフォルダかアプリのリポジトリからのパスで、あるファイルにする'); return; }
+  // 根拠のファイルを改行の種類によらず行に分け、指定の行番号の行を取り出すため
   const line = fs.readFileSync(full, 'utf8').split(/\r?\n/)[ev.line - 1];
   if (line === undefined) { ng(errors, where, `${ev.file} に ${ev.line} 行目がない`, `line を、${ev.file} の行の数以下にする`); return; }
   const parts = ev.quote.split(PASSWORD_MARK).filter((s) => s !== '');

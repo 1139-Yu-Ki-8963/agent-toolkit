@@ -20,7 +20,7 @@ export function e2ePath(e2eDir, pattern, values = {}) {
   if (!layout.places.some((p) => p.path === pattern)) throw new Error(`置き場 ${pattern} が assets/e2e-layout.json にない。定義の places の path を使ってください。`);
   // 末尾の「/**」は「その下のすべて」の印なので、フォルダのパスにする。
   const rel = pattern.replace(/\/\*\*$/, '/').replace(/<([^<>]+)>/g, (m, name) => {
-    if (!(name in values)) throw new Error(`置き場 ${pattern} の <${name}> の値がない。`);
+    if (!(name in values)) throw new Error(`置き場 ${pattern} の <${name}> の値がない。e2ePath の values に ${name} の値を渡してください。`);
     return values[name];
   });
   return path.join(e2eDir, rel);
@@ -44,10 +44,13 @@ export function withPublicPrefix(url, prefix) {
 // 試しのテストのファイルの持ち主の工程と ID を返す。名前が 試し-<工程>-<ID>.e2e.* のファイルは名前から、旧い名前 試し-<ID>.e2e.* のファイルは中のテスト名「試し <工程>-<ID>」から決める。
 // どちらでも決まらないとき(テスト名がないか、工程が 2 つ以上あるとき)と、名前が試しのファイルの形でないときは null。
 export function tryFileOwner(name, text = '') {
+  // 試しのテストのファイルの名前から、「試し-」と拡張子の間の字を取り出すため
   const rest = String(name).match(/^試し-(.+)\.e2e\.[a-z]+$/u)?.[1];
   if (!rest) return null;
+  // 間の字が「<工程>-<ID>」の形のときに、工程と ID に分けるため
   const named = rest.match(/^(単体|結合|総合)-(.+)$/u);
   if (named) return { stage: named[1], id: named[2] };
+  // 旧い名前のファイルの中のテスト名「試し <工程>-<ID>」から、ID がファイル名と同じ件の工程を集めるため
   const found = new Set([...String(text).matchAll(/['"`]試し (単体|結合|総合)-([^\s'"`()]+)/gu)].filter((m) => m[2] === rest).map((m) => m[1]));
   return found.size === 1 ? { stage: [...found][0], id: rest } : null;
 }
@@ -60,13 +63,14 @@ export function verbsOf(place, skill) {
 
 // SKILL.md の全体像の「e2e フォルダの置き場:」の表を、定義の places の順で作る。スキルが 1 つも扱いを持たない置き場は入れない。
 export function placeTable(skill) {
-  if (!layout.skills[skill]) throw new Error(`スキル ${skill} が assets/e2e-layout.json の skills にない。`);
+  if (!layout.skills[skill]) throw new Error(`スキル ${skill} が assets/e2e-layout.json の skills にない。skills にあるスキルの名前(${Object.keys(layout.skills).join('、')})を渡してください。`);
   const rows = layout.places.map((p) => [p, verbsOf(p, skill)]).filter(([, v]) => v.length)
     .map(([p, v]) => `| \`e2e/${p.path}\` | ${p.what} | ${p.owner} | ${v.join('、')} |`);
   return [HEAD, '|---|---|---|---|', ...rows].join('\n');
 }
 
 function readSection(text) {
+  // Windows の改行で書かれた SKILL.md も、同じ行の並びとして読むため
   const lines = text.replace(/\r\n/g, '\n').split('\n');
   const start = lines.findIndex((l) => l.trim() === LABEL);
   if (start < 0) return null;
@@ -90,12 +94,14 @@ export function main(argv) {
       for (let i = 0; i < Math.max(g.length, w.length); i++) if (g[i] !== w[i]) console.error(`${arg} の置き場の表の ${i + 1} 行目が定義と違う(今: ${g[i] ?? 'なし'} / 定義: ${w[i] ?? 'なし'})。node scripts/e2e-layout.mjs table ${skill} の出力に置き換えてください。`);
       return 1;
     }
-    console.error('使い方: node scripts/e2e-layout.mjs table "<スキルの名前>" か、check "<SKILL.md のパス>"');
+    console.error('引数の数か形が違う。node scripts/e2e-layout.mjs table "<スキルの名前>" か、check "<SKILL.md のパス>" の形で実行し直してください。');
     return 2;
   } catch (e) {
-    console.error(`${e.message}`);
+    // ファイルを読めない失敗(e.code を持つ)の文は直し方を持たないので、直し方を追加する
+    console.error(e.code ? `${arg} を読めない(${e.message})。${arg} があるか、読めるかを確かめてから、もう一度実行してください。` : e.message);
     return 2;
   }
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exit(main(process.argv.slice(2)));
+// リンクを通ったパスで直接実行しても動くように、実体のパスで比べる。実在しないパスのときは、import されたものとして扱う
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exit(main(process.argv.slice(2)));

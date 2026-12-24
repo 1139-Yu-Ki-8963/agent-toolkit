@@ -62,25 +62,25 @@ omitted:
 - 合格の例: 主ボタン 1 つと、副ボタン 2 つの画面
 - 違反の例: 主ボタンが 3 つ並ぶ画面
 
-### Components-02: button の部品 G001 は、対象を `button.btn`、`button.btn.btn-small`、`button.btn.order-only`、`button.ext-only` に当たる要素だけとし、そのどれかの作りにする
-- 出典: S3 「D3: button の部品 G001」
-- 決まりの対象: button の部品 G001 の要素
+### Components-02: button の部品は、対象を `button.btn`、`button.btn.btn-small`、`button.btn.order-only`、`button.ext-only` に当たる要素だけとし、そのどれかの作りにする
+- 出典: S3 「D3: button の部品」
+- 決まりの対象: button の部品
 - 重さ: 直す
 - 確かめる場所: コード
 - 合格の例: `<button class="btn">`
 - 違反の例: `<button class="btn" style="color:red">`
 
-### Components-03: input の部品 G002 のうち、クラス `x-field` をすべて持つ要素は、`input[type=text].x-field`(基本) のどれかの作りにする
-- 出典: S3 「D4: input の部品 G002」
-- 決まりの対象: input の部品 G002 の要素
+### Components-03: input の部品のうち、クラス `x-field` をすべて持つ要素は、`input[type=text].x-field`(基本) のどれかの作りにする
+- 出典: S3 「D4: input の部品」
+- 決まりの対象: input の部品
 - 重さ: 直す
 - 確かめる場所: コード
 - 合格の例: `<input type="text" class="x-field">`
 - 違反の例: `<input type="text" class="x-field" style="color:red">`
 
-### Components-04: x-widget の部品 G003 のうち、クラス `wide` をすべて持つ要素は、`x-widget[type=text].wide`(基本) のどれかの作りにする
-- 出典: S3 「D5: x-widget の部品 G003」
-- 決まりの対象: x-widget の部品 G003 の要素
+### Components-04: x-widget の部品のうち、クラス `wide` をすべて持つ要素は、`x-widget[type=text].wide`(基本) のどれかの作りにする
+- 出典: S3 「D5: x-widget の部品」
+- 決まりの対象: x-widget の部品
 - 重さ: 直す
 - 確かめる場所: コード
 - 合格の例: `<x-widget type="text" class="wide">`
@@ -110,4 +110,4 @@ omitted:
 
 - S1: ボタン(場所: docs/button.md、version: 0aa0c1708ede536c26e33574672d4935d73aa712b266e11558571764c28f0f78)
 - S2: 色(場所: docs/color.md、version: 919ec1ee6c22a65710179fc466a30e8271a3b82ff177deca39a82285fc09b44c)
-- S3: DESIGN.mdの決定の記録(場所: DESIGN.mdの決定の記録.json、version: 88deb8ea0967ce93ee10e337cf63fe51133d229f261cd4a1c9ac834ac4485fcb)
+- S3: DESIGN.mdの決定の記録(場所: DESIGN.mdの決定の記録.json、version: a8922392b0854476257c7a142ddc389a0f6b07a09136051527ba0d1ac8c413f8)

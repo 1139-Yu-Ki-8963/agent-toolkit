@@ -1,12 +1,13 @@
 #!/usr/bin/env node
-// 目的: detect-project-kinds.mjs の結果と、このスクリプトが持つ lint の対応表から、入れる lint のツールとパッケージと版を決め、対応表にない種類を対応外に出す。規則の仕分けの結果があるときは、写す規則がない htmlhint を入れない
-// 引数: "<detect-project-kinds.mjs の結果の JSON のファイル>" ["<規則の仕分けの結果の JSON のファイル>"]
+// 目的: detect-project-kinds.mjs の結果と、このスクリプトが持つ lint の対応表から、入れる lint のツールとパッケージと版を決め、対応表にない種類を対応外に出す。規則の仕分け結果があるときは、写す規則がない htmlhint を入れない
+// 引数: "<検出結果の JSON>" "<規則の仕分け結果の JSON か、なしを表す - >" "<lint の計画の JSON を書くパス>"
 // 読むもの: 引数の JSON のファイル、references/検出結果.schema.json、references/規則の仕分け結果.schema.json、references/lintの計画.schema.json
-// 書くもの: なし(標準出力に 1 行の JSON。引数の誤りは標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行)
-// 終了コード: 0 は決めた。1 は入力の JSON の形の違い。2 は引数の誤り。3 は lint を入れられる種類の画面のファイルが 0 件
+// 書くもの: lint の計画の JSON。止まるときは標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行
+// 終了コード: 0 は決めた。1 は入力の JSON を読めないか、入力か結果の JSON が形のファイルに合わないか、結果の JSON を書けない。2 は引数の誤り。5 は lint を入れられる種類の画面のファイルが 0 件
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { guardOrExit } from './guard-shape.mjs';
+import { readJson, writeJson } from './guard-shape.mjs';
+import { runMain, stop } from './stop-with-reason.mjs';
 
 // lint の対応表。実際に違反を出した組だけを持つ(確かめた版は、一時フォルダに入れた実物の package.json の版)。
 // html-validate、Tailwind v3、Tailwind を使わない JSX と TSX は、違反を確かめていないので持たない
@@ -40,35 +41,26 @@ export function plan(detected, table, mapping = null) {
   for (const k of kinds) if (!covered.has(k)) 対応外.push({ 種類: k, 理由: '対応表にない種類' });
   const 入れる = [];
   const すでにある = [];
+  // 入れる一覧を、ツールを調べた順によらず、いつも同じ並びでユーザーに見せる
   for (const [名前, 確かめた版] of [...pkgs].sort()) {
     const have = detected.すでにあるパッケージ[名前];
     if (have === undefined) 入れる.push({ 名前, 版: 確かめた版 });
     else すでにある.push({ 名前, 版の指定: have, 確かめた版 });
   }
-  return { ツール: tools, 入れるパッケージ: 入れる, すでにあるパッケージ: すでにある, 対応外, tailwind: detected.tailwind };
+  return { ツール: tools, 入れるパッケージ: 入れる, 入れるパッケージの引数: 入れる.map((p) => `${p.名前}@${p.版}`).join(' ') || 'なし', すでにあるパッケージ: すでにある, 対応外, tailwind: detected.tailwind };
 }
 
 function main() {
-  const [file, mapFile] = process.argv.slice(2);
-  if (!file) { console.error('理由: 引数がない。\nユーザーが次にすること: detect-project-kinds.mjs の結果の JSON のファイルを渡す。'); process.exit(2); }
-  let detected;
-  try { detected = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { console.error(`理由: ${file} を JSON として読めない(${e.message})。\nユーザーが次にすること: detect-project-kinds.mjs を実行し直す。`); process.exit(1); }
-  if (!Array.isArray(detected.種類) || !Array.isArray(detected.対応外) || typeof detected.すでにあるパッケージ !== 'object') {
-    console.error('理由: 入力の JSON が、種類、対応外、すでにあるパッケージの欄を持たない。\nユーザーが次にすること: detect-project-kinds.mjs の出力をそのまま渡す。'); process.exit(1);
-  }
-  guardOrExit('検出結果', detected, '入力');
-  let mapping = null;
-  if (mapFile) {
-    try { mapping = JSON.parse(fs.readFileSync(mapFile, 'utf8')); } catch (e) { console.error(`理由: ${mapFile} を JSON として読めない(${e.message})。\nユーザーが次にすること: 規則の仕分けの結果を書き直す。`); process.exit(1); }
-    guardOrExit('規則の仕分け結果', mapping, '入力');
-  }
+  const [file, mapFile, out] = process.argv.slice(2);
+  if (!out) stop(2, '引数が 3 つない', '検出結果の JSON、規則の仕分け結果の JSON(なければ -)、lint の計画の JSON を書くパスを渡す');
+  const detected = readJson('検出結果', file);
+  const mapping = mapFile === '-' ? null : readJson('規則の仕分け結果', mapFile);
   const result = plan(detected, TABLE, mapping);
   if (!result.ツール.length) {
     const why = result.対応外.length ? result.対応外.map((x) => `${x.種類}: ${x.理由}`).join('、') : '画面のファイル(css、scss、html、jsx、tsx)が 0 件';
-    console.error(`理由: lint を入れられる種類の画面のファイルがない(${why})。\nユーザーが次にすること: 対応表にある種類(css、scss、html、Tailwind v4 の jsx と tsx)の画面のファイルがあるプロジェクトで、もう一度実行する。`);
-    process.exit(3);
+    stop(5, `lint を入れられる種類の画面のファイルがない(${why})`, '対応表にある種類(css、scss、html、Tailwind v4 の jsx と tsx)の画面のファイルがあるプロジェクトで、もう一度実行する');
   }
-  guardOrExit('lintの計画', result, '出力');
-  console.log(JSON.stringify(result));
+  writeJson('lintの計画', out, result);
 }
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) main();
+// リンクを通ったパスで実行しても動くように、実体のパスで、直接の実行かを見分ける
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) runMain(main, '理由の行のファイルを読めるかを確かめてから、もう一度実行する');

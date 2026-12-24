@@ -1,0 +1,74 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "準備のファイルの決定",
+  "description": "step 5-8 が、一時フォルダの 準備のファイルの決定.json に書く JSON の形。中身の決まりは、決めた結果の JSON の形.md と check-decision-results.mjs prep が決める",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "決めたファイル",
+    "中身",
+    "addedInTest",
+    "locale"
+  ],
+  "properties": {
+    "決めたファイル": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "description": "e2e/ からのパス"
+      },
+      "minItems": 1,
+      "description": "決めたファイルのパス"
+    },
+    "中身": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^.+$": {
+          "type": "string",
+          "minLength": 1,
+          "description": "そのパスに書く全文"
+        }
+      },
+      "description": "決めたファイルのパスごとの、書く全文"
+    },
+    "addedInTest": {
+      "type": "boolean",
+      "description": "lib/users.mjs の ADDED_IN_TEST と同じ値"
+    },
+    "locale": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "file",
+        "line",
+        "quote"
+      ],
+      "properties": {
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "description": "e2e.config.ts の web の locale の値"
+        },
+        "file": {
+          "type": "string",
+          "minLength": 1,
+          "description": "e2e/ からのパス"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "行の番号"
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1,
+          "description": "その行にある字。value を含む"
+        }
+      },
+      "description": "web の locale の値と根拠"
+    }
+  }
+}

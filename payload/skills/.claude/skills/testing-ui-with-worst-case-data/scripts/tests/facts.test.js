@@ -122,11 +122,11 @@ t('CLI: 合格は終了コード 0、外れは 1 で、1 行ずつ「外れ:」�
   // 出力の頭が、answers[0].evidence の外れの行であることを確かめるため。
   assert.match(r.out, /^外れ: answers\[0\]\.evidence: /);
 });
-t('CLI: 2 回直しても外れたら、3 回目で終了コード 3 と「止まる:」', () => {
+t('CLI: 2 回直しても外れたら、3 回目で終了コード 6 と「止まる:」', () => {
   const d = good(); d.answers[0].evidence.quote = 'ありえない引用';
   // 同じ外れを 3 回続けて、外れた回数を数えさせるため。
   const codes = [1, 2, 3].map(() => run('target-answers', d, 'ng2'));
-  assert.deepStrictEqual(codes.map(c => c.code), [1, 1, 3]);
+  assert.deepStrictEqual(codes.map(c => c.code), [1, 1, 6]);
   // 3 回目の出力が止まる行であることを見るため。
   assert.match(codes[2].out, /止まる: target-answers を 2 回直しても外れた/);
 });
@@ -135,9 +135,9 @@ t('CLI: 合格すると外れた回数が消える', () => {
   run('target-answers', d, 'ng3'); run('target-answers', good(), 'ng3');
   assert.strictEqual(fs.existsSync(path.join(tmp, 'work-ng3', 'attempts', 'target-answers')), false);
 });
-t('CLI: 決まらないは「決まらない: <場所>」で終了コード 3(外れの回数に数えない)', () => {
+t('CLI: 決まらないは「決まらない: <場所>」で終了コード 6(外れの回数に数えない)', () => {
   const r = run('target-answers', { answers: [{ id: 'q3', answer: '決まらない' }] }, 'un');
-  assert.deepStrictEqual([r.code, r.out], [3, '決まらない: answers[0].answer\n']);
+  assert.deepStrictEqual([r.code, r.out], [6, '決まらない: answers[0].answer\n']);
   assert.strictEqual(fs.existsSync(path.join(tmp, 'work-un', 'attempts')), false);
 });
 t('CLI: JSON として読めない記入は外れ、引数の誤りは 2', () => {
@@ -154,17 +154,17 @@ t('CLI: tmp の target-questions.json の id で過不足を確かめる', () =>
 t('finish: 外れの回数は種類ごとに数える', () => {
   const v = { ok: false, violations: [{ path: 'a', reason: 'b' }], undecided: [] };
   const w = path.join(tmp, 'work-fin');
-  assert.deepStrictEqual([finish('items', v, w).code, finish('kit', v, w).code, finish('items', v, w).code, finish('items', v, w).code], [1, 1, 1, 3]);
+  assert.deepStrictEqual([finish('items', v, w).code, finish('kit', v, w).code, finish('items', v, w).code, finish('items', v, w).code], [1, 1, 1, 6]);
 });
-t('soften: 外れは終了コード 0 と「外れ:」の行、2 回直しても外れたときは「止まる:」の行を「進展なし:」の行に替えて 0、決まらないは 3 のまま', () => {
+t('soften: 外れは終了コード 0 と「外れ:」の行、2 回直しても外れたときは「止まる:」の行を「進展なし:」の行に替えて 0、決まらないは 6 のまま', () => {
   assert.deepStrictEqual(soften({ code: 1, lines: ['外れ: a: b'] }), { code: 0, lines: ['外れ: a: b'] });
-  assert.deepStrictEqual(soften({ code: 3, lines: ['外れ: a: b', '止まる: items を 2 回直しても外れた'] }), { code: 0, lines: ['外れ: a: b', '進展なし: items を 2 回直しても外れた'] });
-  assert.deepStrictEqual(soften({ code: 3, lines: ['決まらない: a'] }), { code: 3, lines: ['決まらない: a'] });
+  assert.deepStrictEqual(soften({ code: 6, lines: ['外れ: a: b', '止まる: items を 2 回直しても外れた'] }), { code: 0, lines: ['外れ: a: b', '進展なし: items を 2 回直しても外れた'] });
+  assert.deepStrictEqual(soften({ code: 6, lines: ['決まらない: a'] }), { code: 6, lines: ['決まらない: a'] });
   assert.deepStrictEqual(soften({ code: 0, lines: [] }), { code: 0, lines: [] });
 });
-t('CLI: --form は、記入の種類ごとの形(assets/ の JSON Schema)をそのまま出し、知らない種類は 2', () => {
+t('CLI: --form は、記入の種類ごとの形(references/ の JSON Schema)をそのまま出し、知らない種類は 2', () => {
   const r = spawnSync(process.execPath, [SCRIPT, '--form', 'texts'], { encoding: 'utf8' });
-  assert.deepStrictEqual([r.status, r.stdout], [0, fs.readFileSync(path.join(__dirname, '..', '..', 'assets', 'texts.schema.json'), 'utf8')]);
+  assert.deepStrictEqual([r.status, r.stdout], [0, fs.readFileSync(path.join(__dirname, '..', '..', 'references', 'texts.schema.json'), 'utf8')]);
   assert.strictEqual(spawnSync(process.execPath, [SCRIPT, '--form', 'nai']).status, 2);
 });
 

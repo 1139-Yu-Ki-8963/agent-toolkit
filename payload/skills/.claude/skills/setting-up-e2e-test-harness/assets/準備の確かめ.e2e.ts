@@ -96,6 +96,7 @@ describe('[準備] テスト用の DB の操作', { tags: ['prep'] }, () => {
 // 画面のパス。ログインしないで取りにいく。値の入る区切り(:名前)を持つ URL は、開くのに値が要るので外す。
 const INFO = JSON.parse(readFileSync(new URL('../info/準備情報.json', import.meta.url), 'utf8')).categories;
 const PATHS = [...new Set([...(INFO.画面.screens ?? []).map((s: { url: string }) => s.url), INFO.ログイン.urls.loginUrl.value, INFO.ログイン.urls.homeUrl.value])]
+  // 「なし」と、値の入る区切り(/:名前)を持つ URL は開けないので外すため
   .filter((u: string) => u !== 'なし' && !/\/:[^/]/.test(u));
 
 describe('[準備] 画面のパス', { tags: ['prep'] }, () => {

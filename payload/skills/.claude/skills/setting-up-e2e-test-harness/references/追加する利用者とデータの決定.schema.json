@@ -1,0 +1,116 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "追加する利用者とデータの決定",
+  "description": "step 4-12 が、一時フォルダの 追加する利用者とデータの決定.json に書く JSON の形。中身の決まりは、決めた結果の JSON の形.md と check-decision-results.mjs add が決める",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "追加する利用者",
+    "追加しない役割",
+    "追加するもの"
+  ],
+  "properties": {
+    "追加する利用者": {
+      "type": "array",
+      "maxItems": 0,
+      "description": "このスキルは追加しないので、空の配列"
+    },
+    "追加しない役割": {
+      "type": "array",
+      "maxItems": 0,
+      "description": "このスキルは決めないので、空の配列"
+    },
+    "追加するもの": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "種類",
+          "中身",
+          "ID",
+          "手段"
+        ],
+        "properties": {
+          "種類": {
+            "type": "string",
+            "enum": [
+              "既にある利用者",
+              "追加した利用者"
+            ],
+            "description": "利用者の種類"
+          },
+          "中身": {
+            "type": "string",
+            "minLength": 1,
+            "description": "利用者の <名前>"
+          },
+          "ID": {
+            "type": "array",
+            "maxItems": 0,
+            "description": "利用者の件では、空の配列"
+          },
+          "手段": {
+            "type": "string",
+            "enum": [
+              "アプリの管理の画面",
+              "初期データの仕組み",
+              "データベース",
+              "追加できない",
+              "決まらない"
+            ],
+            "description": "追加の仕方"
+          },
+          "コマンド": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "コマンドの名前か引数"
+            },
+            "description": "追加するコマンドの名前と引数。手段が「追加できない」のときは書かない"
+          },
+          "標準入力のファイル": {
+            "type": "string",
+            "minLength": 1,
+            "description": "コマンドの標準入力に渡すファイルの、リポジトリのいちばん上からのパス。渡さないときは書かない"
+          },
+          "理由": {
+            "type": "string",
+            "minLength": 1,
+            "description": "追加できない理由。手段が「追加できない」のときだけ書く"
+          },
+          "根拠": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "file",
+              "line",
+              "quote"
+            ],
+            "properties": {
+              "file": {
+                "type": "string",
+                "minLength": 1,
+                "description": "根拠のファイルのパス。決めた結果の JSON の形.md が、起点のフォルダを決める"
+              },
+              "line": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "行の番号"
+              },
+              "quote": {
+                "type": "string",
+                "minLength": 1,
+                "description": "その行にある字。read-masked.mjs の出力の <パスワードの字> は、そのまま写してよい"
+              }
+            },
+            "description": "根拠のファイルと行と、その行の字"
+          }
+        }
+      },
+      "description": "テスト用の環境にない利用者の、追加の仕方。なければ空の配列"
+    }
+  }
+}

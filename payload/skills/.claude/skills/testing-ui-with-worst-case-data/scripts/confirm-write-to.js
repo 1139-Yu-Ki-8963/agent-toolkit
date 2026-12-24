@@ -37,6 +37,7 @@ function answerWord(tmp, answer) {
   // 全角の数字でも候補の番号を読めるようにするため。
   const m = /^\s*候補\s*([0-9０-９]+)/.exec(answer);
   if (!m) return { word: answer.trim() };
+  // 全角の数字の答えも、番号として読むため。
   const n = Number(m[1].replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)));
   let doc;
   try { doc = JSON.parse(fs.readFileSync(path.join(tmp, 'place-question.json'), 'utf8')); } catch (e) { return { error: 'place-question.json を読めない(' + e.message + ')' }; }

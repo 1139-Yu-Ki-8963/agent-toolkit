@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // 目的: 点検の道が「DB」で作る範囲が「すべての流れ」のときに、合格したあとのアダプタと調べて合わせた記録と合わせ方を screens/<部品の名前>/ のファイルと比べ、プロジェクトが持つ部品の記録を準備情報の今の中身と比べ(project-parts.mjs record-preview)、中身の違うものがなければ、書く先にないファイルを写してから、準備の一式の work/worst-case/ を消す(make-db-tests.js --clean)。中身の違うものがあるときは、何も書かずに上書きするファイルの一覧を出す。--answer overwrite は、違うファイルも写して記録を書き、--answer keep は、何も写さず記録も書かない。--answer unasked(使う人に聞けなかったとき)は、keep と同じく何も写さず記録も書かずに、準備情報にアダプタの記録を追加する方法の塊を一時フォルダの adapter-unasked.txt に書く。どれも最後に work/worst-case/ を消す。点検の道が「DB」で作る範囲が「点検用のデータと切り替えだけ」のときは work/worst-case/ を消すだけにし、点検の道が「DB」でないときは何もしない。
 // 引数: --tmp <一時フォルダのパス> [--answer overwrite か keep か unasked]
-// 読むもの: <一時フォルダ>/confirmed-input.json、adapter-notes.json、adjust.json、<準備の一式のフォルダ>/work/worst-case/adapter.ts、<準備の一式のフォルダ>/screens/<部品の名前>/ のファイル、info/準備情報.json(project-parts.mjs が読む)、assets/e2e-layout.json(e2e-layout.mjs が読む)
-// 書くもの: <準備の一式のフォルダ>/screens/<部品の名前>/ の adapter.ts、adapter-notes.json、adjust.json と、info/準備情報.json の欄「プロジェクトが持つ部品」(project-parts.mjs record が書く)。--answer unasked のときは <一時フォルダ>/adapter-unasked.txt(show-results.js が読む)。<準備の一式のフォルダ>/work/worst-case/ を消す(make-db-tests.js --clean)
-// 終了コード: 0 は済んだ(標準出力に「写した: <書く先>」「記録した: …」「書いた: <adapter-unasked.txt のパス>」と、make-db-tests.js --clean の行か「対象外: …」の行)。3 は上書きするファイルがある(標準出力に見出し「上書きするアダプタと記録と準備情報」と「- <パス>: …」の行。書かず、消さない)。2 は中止か呼び出しの誤り(標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
+// 読むもの: <一時フォルダ>/confirmed-input.json、adapter-notes.json、adjust.json、<準備の一式のフォルダ>/work/worst-case/adapter.ts、<準備の一式のフォルダ>/screens/<部品の名前>/ のファイル、info/準備情報.json と references/準備情報.schema.json(project-parts.mjs が読む)、assets/e2e-layout.json(e2e-layout.mjs が読む)
+// 書くもの: <準備の一式のフォルダ>/screens/<部品の名前>/ の adapter.ts、adapter-notes.json、adjust.json と、info/準備情報.json の欄「プロジェクトが持つ部品」と、項目の「識別」と「番号」と、空の字の値の補い(project-parts.mjs record が書く)。--answer unasked のときは <一時フォルダ>/adapter-unasked.txt(show-results.js が読む)。<準備の一式のフォルダ>/work/worst-case/ を消す(make-db-tests.js --clean)
+// 終了コード: 0 は済んだ(標準出力に「写した: <書く先>」「記録した: …」「警告: …」(空の字の欄に「なし」を入れたとき)「書いた: <adapter-unasked.txt のパス>」と、make-db-tests.js --clean の行か「対象外: …」の行)。4 は上書きするファイルがある(標準出力に見出し「上書きするアダプタと記録と準備情報」と「- <パス>: …」の行。書かず、消さない)。2 は中止か呼び出しの誤り(標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -68,6 +68,9 @@ function pairsOf(tmp, kit, screen) {
   }
 }
 
+// project-parts.mjs が、原因ごとの直し方を標準エラーに出したときは、それを次にすることにするため。
+const nextOf = (stderr, other) => String(stderr || '').split('\n').find((l) => l.startsWith('ユーザーが次にすること: '))?.slice('ユーザーが次にすること: '.length) || other;
+
 function node(args) { return spawnSync(process.execPath, args, { encoding: 'utf8' }); }
 
 function clean(kit) {
@@ -88,14 +91,14 @@ function run(argv) {
   const wrote = wroteOf(a.tmp);
   const adapterSrc = path.join(e2ePath(kit, 'work/worst-case/**'), 'adapter.ts');
   const pv = node([path.join(HERE, 'project-parts.mjs'), 'record-preview', '--kit', kit, '--screen', screen, '--adapter', adapterSrc, '--wrote', wrote, '--check', '合格']);
-  if (pv.status !== 0) throw new Stop(`プロジェクトが持つ部品の記録を、準備情報の今の中身と比べられない(${firstLine(pv.stderr)})。`, `標準エラーの理由を確かめ、${kit}/info/準備情報.json を読めるかを確かめてから、もう一度実行する。`);
+  if (pv.status !== 0) throw new Stop(`プロジェクトが持つ部品の記録を、準備情報の今の中身と比べられない(${firstLine(pv.stderr)})。`, nextOf(pv.stderr, `標準エラーの理由を確かめ、${kit}/info/準備情報.json を読めるかを確かめてから、もう一度実行する。`));
   const preview = pv.stdout.trim();
   const recordDiff = preview.startsWith('違う:');
   const diff = pairs.filter((p) => p.result === '違う');
   if (a.answer === undefined && (diff.length || recordDiff)) {
     const lines = ['**上書きするアダプタと記録と準備情報**'].concat(diff.map((p) => `- ${rel(p.to)}: 中身が違う`));
-    if (recordDiff) lines.push(`- ${rel(preview.slice('違う:'.length).trim())}: 欄「プロジェクトが持つ部品」の screens/${screen}/adapter.ts の件を追加するか直す`);
-    return { code: 3, out: lines.join('\n') + '\n' };
+    if (recordDiff) lines.push(`- ${rel(preview.slice('違う:'.length).trim())}: 欄「プロジェクトが持つ部品」の screens/${screen}/adapter.ts の件を追加するか直し、項目の「識別」と「番号」と、空の字の値を補う`);
+    return { code: 4, out: lines.join('\n') + '\n' };
   }
   const out = [];
   // 使う人に聞けなかったときは、何も写さず記録も書かずに、追加しなかったものと追加する方法の塊を、step 8-11 の表示のために一時フォルダに書く。
@@ -118,8 +121,10 @@ function run(argv) {
     }
     if (recordDiff) {
       const rc = node([path.join(HERE, 'project-parts.mjs'), 'record', '--kit', kit, '--screen', screen, '--wrote', wrote, '--check', '合格']);
-      if (rc.status !== 0) throw new Stop(`${kit} の準備情報に、プロジェクトが持つ部品の記録を書けない(${firstLine(rc.stderr)})。`, `${kit}/info/準備情報.json の権限を確かめてから、もう一度実行する。`);
-      out.push(`記録した: ${rc.stdout.trim()}`);
+      if (rc.status !== 0) throw new Stop(`${kit} の準備情報に、プロジェクトが持つ部品の記録を書けない(${firstLine(rc.stderr)})。`, nextOf(rc.stderr, `${kit}/info/準備情報.json の権限を確かめてから、もう一度実行する。`));
+      // 1 行目は記録、2 行目からは「警告: 」の行
+      const [wroteLine, ...warnings] = rc.stdout.trim().split('\n');
+      out.push(`記録した: ${wroteLine}`, ...warnings);
     }
   }
   return { code: 0, out: (out.length ? out.join('\n') + '\n' : '') + clean(kit) };

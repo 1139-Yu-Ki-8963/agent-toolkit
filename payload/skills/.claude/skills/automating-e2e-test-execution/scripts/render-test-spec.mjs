@@ -13,9 +13,11 @@ import { e2ePath } from './e2e-layout.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const stop = (code, reason, next) => { console.error(`理由: ${reason}`); console.error(`ユーザーが次にすること: ${next}`); process.exit(code); };
 const [stage, json, ...extra] = process.argv.slice(2);
+// 工程の名前が . で始まるか区切りの / や \ を持つときに、呼び出しの誤りとして止めるため
 if (!stage || !json || extra.length > 0 || !/^[^/\\.][^/\\]*$/.test(stage)) {
   stop(2, '結果入りのテスト仕様書を書くスクリプトの呼び出しが誤っている(引数が <工程> と "<結果入りのテストケースの JSON のパス>" の 2 つでない)。', 'node "<SKILL.md があるフォルダ>/scripts/render-test-spec.mjs" <工程> "<結果入りのテストケースの JSON のパス>" を、<e2e のフォルダ> をカレントのフォルダにして、もう一度実行する。');
 }
+// 結果入りの JSON の名前から番号を取り出し、名前の形も確かめるため
 const num = path.basename(json).match(/^テストケース-結果-(\d+)\.json$/)?.[1];
 if (!num) stop(2, `${json} の名前が テストケース-結果-<番号>.json の形でない。`, 'step 6-1 の標準出力の 1 行目のパスを渡して、もう一度実行する。');
 if (!fs.existsSync(json)) stop(2, `${json} がない。`, 'step 6-1 を実行して結果入りのテストケースの JSON を書いてから、もう一度実行する。');

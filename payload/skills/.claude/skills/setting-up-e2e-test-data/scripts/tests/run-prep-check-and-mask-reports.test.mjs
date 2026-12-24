@@ -43,7 +43,9 @@ test('--copy-counts を渡さないときは、フォルダを消し、prep:chec
   const lines = r.stdout.split('\n');
   assert.deepEqual(JSON.parse(lines[0]), { 'prep:check の終了コード': 1 });
   assert.equal(lines[1], '伏せて読んだ setup と prep:check の報告:');
+  // 伏せて読んだ報告に、setup の報告のパスが出ることを確かめるため
   assert.match(r.stdout, /setup\/report\.json/);
+  // 伏せて読んだ報告に、prep の報告のパスが出ることを確かめるため
   assert.match(r.stdout, /prep\/report\.json/);
   assert.equal(fs.existsSync(path.join(e2e, 'work', '実行の方法の確認')), false);
   assert.equal(fs.existsSync(path.join(e2e, 'work', 'results', 'prep', 'counts.json')), false);
@@ -57,6 +59,7 @@ test('--copy-counts のときは件数を写し、写せないときは 2 と理
   fresh();
   const bad = run([e2e, '--copy-counts']);
   assert.equal(bad.status, 2);
+  // counts.json を写せないという理由の行を確かめるため
   assert.match(bad.stderr, /^理由: work\/logs\/counts.json を work\/results\/prep\/counts.json に写せない/m);
 });
 
@@ -64,7 +67,9 @@ test('prep の report.json がないときは 2 と理由、引数がないと�
   fresh();
   const r = run([e2e], { FAKE_NO_REPORT: '1' });
   assert.equal(r.status, 2);
+  // 準備の確かめの結果がないという理由の行を確かめるため
   assert.match(r.stderr, /^理由: 準備の確かめの結果 work\/results\/prep\/report.json がない/m);
+  // ユーザーが次にすることの行が出ることを確かめるため
   assert.match(r.stderr, /^ユーザーが次にすること: /m);
   assert.equal(run([]).status, 2);
   assert.equal(run([e2e, '結合']).status, 2);

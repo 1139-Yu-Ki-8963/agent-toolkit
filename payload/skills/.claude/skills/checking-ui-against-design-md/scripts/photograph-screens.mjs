@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: アプリのリポジトリの e2e/ のログインの状態で画面のパスを開き、画面の写真を撮って、一時フォルダの 写真の一覧.json と 写真/ に書く。4 つの動作を持つ。prepare は、写真を撮れる前提(画面のパス、e2e/ の仕組み)を確かめ、前提がそろえば権限の材料を集めて、写真の一覧.json を書く。前と後は、画面ごとに、画面の権限.json の権限のグループの利用者を順に試して開き、直す前と直したあとの写真を 1 枚ずつ撮る(後は、前に開けた利用者で開く)。照合は、画面ごとに、画面の権限.json の権限のグループの利用者(決まらない画面は、ログインできるすべての利用者)を順に試し、開けた利用者で、幅 1440、768、375 で写真を撮り、要素ごとの計算された見た目を測って、一時フォルダの 測った値.json に書く
 // 引数: prepare "<プロジェクトのフォルダ>" "<一時フォルダのパス>" "<画面のパス>"... か、前 か 後 か 照合 のあとに "<プロジェクトのフォルダ>" "<一時フォルダのパス>"
-// 読むもの: <プロジェクトのフォルダ>/e2e/(lib/run-e2e.mjs と e2e.config.ts と lib/users.mjs の利用者の名前と権限のグループだけ。ID とパスワードは読み出さない)、<一時フォルダのパス>/画面の権限.json と 写真の一覧.json(前と後と照合)、<一時フォルダのパス>/直しの案.json(後だけ。書き換えたファイルがあるか)、references/ の 写真の一覧.schema.json と 画面の権限.schema.json と、あるときだけ 直しの案.schema.json(後)と 測った値.schema.json(照合)
+// 読むもの: <プロジェクトのフォルダ>/e2e/(lib/run-e2e.mjs と e2e.config.ts と lib/users.mjs の利用者の名前と権限のグループだけ。ID とパスワードは読み出さない)、<一時フォルダのパス>/画面の権限.json と 写真の一覧.json(前と後と照合)、<一時フォルダのパス>/直しの案.json(後だけ。書き換えたファイルがあるか)、references/ の 写真の一覧.schema.json と 画面の権限.schema.json と 測定の生の結果.schema.json(open-screen.mjs の一時のテストが書いた JSON を、読む直前に確かめる)と、あるときだけ 直しの案.schema.json(後)と 測った値.schema.json(照合)
 // 書くもの: <一時フォルダのパス>/写真の一覧.json、<一時フォルダのパス>/写真/(前-<番号>.png、後-<番号>.png、照合のときは <画面の番号>-<幅>.png)、照合のときは <一時フォルダのパス>/測った値.json。prepare は、collect-access-sources.mjs が書く 権限の材料.json も書く。標準出力に 1 行の JSON。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は写真を撮れる状態か、撮った。1 は照合で画面を開けない。2 は呼び出しの誤りか、読めない。5 は写真の確かめをしない(画面のパスがない、画面のパスが / で始まらない、e2e/ がない、どの利用者でも開けない、書き換えたファイルがない。理由は 写真の一覧.json の欄「理由」と標準エラー)。6 は後で、直したあとに開けなくなった画面がある(開けなかった画面に理由を書いた)
 import fs from 'node:fs';
@@ -26,6 +26,9 @@ function mustFit(schemaName, file) {
   const r = checkShape(path.join(HERE, '..', 'references', `${schemaName}.schema.json`), file);
   if (r.code !== 0) throw new Error(`${path.basename(file)} が形のファイル ${schemaName}.schema.json に合わない(${r.lines.slice(0, 3).join('、')})`);
 }
+
+// open-screen.mjs の一時のテストは別のプロセスが書くので、壊れた結果を写真や測った値に使わないように、読む直前に形を確かめる
+const checkRaw = (file) => mustFit('測定の生の結果', file);
 
 export function writeList(tmp, list) {
   const file = path.join(tmp, '写真の一覧.json');
@@ -93,7 +96,7 @@ export async function photographBeforeAfter({ mode, project, tmp, open = openScr
       if (tried.length === 0) reasons.push(s.group === null ? 'ログインできる利用者が e2e/ にいない' : `権限のグループ「${s.group}」の利用者が e2e/ にいない`);
       for (const u of tried) {
         const name = `前-${num(n)}`;
-        const r = await open({ e2eDir: e2e, screen: s.画面のパス, user: u.name, outDir, name, projectDir: project, measure: false, ...PHOTO_SIZE });
+        const r = await open({ e2eDir: e2e, screen: s.画面のパス, user: u.name, outDir, name, projectDir: project, measure: false, checkRaw, ...PHOTO_SIZE });
         fs.rmSync(path.join(outDir, `${name}.json`), { force: true });
         if (r.code === 0) { done = { u, name }; break; }
         reasons.push(`${u.name}: ${r.reason}`);
@@ -118,7 +121,7 @@ export async function photographBeforeAfter({ mode, project, tmp, open = openScr
   for (const s of list.画面) {
     n += 1;
     const name = `後-${num(n)}`;
-    const r = await open({ e2eDir: e2e, screen: s.画面のパス, user: s.利用者, outDir, name, projectDir: project, measure: false, ...PHOTO_SIZE });
+    const r = await open({ e2eDir: e2e, screen: s.画面のパス, user: s.利用者, outDir, name, projectDir: project, measure: false, checkRaw, ...PHOTO_SIZE });
     fs.rmSync(path.join(outDir, `${name}.json`), { force: true });
     if (r.code === 0) s.後の写真 = `写真/${name}.png`;
     else {
@@ -203,7 +206,7 @@ export async function photographForCheck({ project, tmp, open = openScreen, user
       let ok = true;
       for (const width of WIDTHS) {
         const name = `${n}-${width}`;
-        const r = await open({ e2eDir: e2e, screen: s.画面のパス, user: u.name, outDir, name, projectDir: project, measure: true, width, height: 900 });
+        const r = await open({ e2eDir: e2e, screen: s.画面のパス, user: u.name, outDir, name, projectDir: project, measure: true, checkRaw, width, height: 900 });
         fs.rmSync(path.join(outDir, `${name}.json`), { force: true });
         if (r.code !== 0) { ok = false; reasons.push(`${u.name}(幅 ${width}): ${r.reason}`); break; }
         got.push({ url: s.画面のパス, number: n, width, photo: slash(path.join(outDir, `${name}.png`)), 利用者: u.name, 権限のグループ: s.group ?? (u.role || null), ...toContrast(r.result), 要素の数: r.result.要素.length, 要素: width === WIDTHS[0] ? groupElements(r.result.要素) : [] });

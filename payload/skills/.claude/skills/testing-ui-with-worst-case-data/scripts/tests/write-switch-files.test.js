@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: write-switch-files.js のテスト。比べた結果が「なし」の行を書き、「同じ」の行を書かないこと、「違う」の行があるときは --overwrite がなければ 1 つも書かずに終了コード 5 と書き換える既存のファイルの一覧を出すこと、--overwrite で書き換えること、書けないときと compare.json がないときに終了コード 2 と理由の 2 行で止まることを確かめる。
+// 目的: write-switch-files.js のテスト。比べた結果が「なし」の行を書き、「同じ」の行を書かないこと、「違う」の行があるときは --overwrite がなければ 1 つも書かずに終了コード 4 と書き換える既存のファイルの一覧を出すこと、--overwrite で書き換えること、書けないときと compare.json がないときに終了コード 2 と理由の 2 行で止まることを確かめる。
 // 引数: なし(node で直接実行する)
 // 読むもの: scripts/ の対象のスクリプト
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -44,10 +44,10 @@ try {
     assert.strictEqual(fs.readFileSync(path.join(c.work, 'data/members.worst-case.js'), 'utf8'), 'window.M_WORST_CASE = {};\n');
     assert.ok(!fs.existsSync(path.join(c.work, 'ほか.html')));
   });
-  t('「違う」の行があるときは、--overwrite がなければ 1 つも書かずに、終了コード 5 と書き換える既存のファイルの一覧を出す', () => {
+  t('「違う」の行があるときは、--overwrite がなければ 1 つも書かずに、終了コード 4 と書き換える既存のファイルの一覧を出す', () => {
     const c = setup({ 'index.html': '<p>元の全文</p>\n' });
     const r = c.run();
-    assert.strictEqual(r.status, 5);
+    assert.strictEqual(r.status, 4);
     assert.strictEqual(r.stdout, '**書き換える既存のファイル**\n- index.html: 読み込む行の直後に 3 行を追加する\n');
     assert.ok(!fs.existsSync(path.join(c.work, 'data/members.worst-case.js')));
     assert.strictEqual(fs.readFileSync(path.join(c.work, 'index.html'), 'utf8'), '<p>元の全文</p>\n');

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 決定の記録が項目「画面に出た部品の見た目」を持つとき、見本の画面の部品の使いみちが、決めた見た目の 10 の欄で描かれ、印が「決めた(画面で測った): <部品の使いみち>」になり、独自のタグの部品も使いみちの見本の部品に当てはめて描かれ、DESIGN.md の Components の規則に見た目の値が入り、確かめが取り違えを見つけることと、項目を持たない決定の記録は今までのとおり動くことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の sample-screen.mjs、check-html.mjs、check-inputs.mjs、build-html.mjs、decision-record.mjs、make-sample.mjs
+// 読むもの: 1 つ上の sample-screen.mjs、check-html.mjs、check-inputs.mjs、build-html.mjs、decision-record.mjs、make-sample.mjs、sample/決定の記録.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
@@ -10,17 +10,18 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { documentOf } from '../build-html.mjs';
 import { checkHtml } from '../check-html.mjs';
 import { MARK_MEASURED, MARK_UNDECIDED, looksCss, partState, renderScreen, undrawnParts } from '../sample-screen.mjs';
 import { parseRecord, recordProblems } from '../decision-record.mjs';
 import { parseDecisions } from '../read-decisions.mjs';
 import { withLooks, writeProject } from '../make-sample.mjs';
-import { inputStop } from '../check-inputs.mjs';
+import { inputStop, REMEASURE } from '../check-inputs.mjs';
 
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'screen-looks-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
-const sampleRecord = () => fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), 'sample', '決定の記録.json'), 'utf8');
+const sampleRecord = () => fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'sample', '決定の記録.json'), 'utf8');
 const buttonLook = (decisions) => decisions.looks.find((l) => l.use === 'ボタン');
 
 test('見た目の決定を持つ部品の使いみちは、決めた見た目の 10 の欄で描き、印は「決めた(画面で測った): <部品の使いみち>」で、同じタグの最初の要素の横に 1 つ出る', () => {
@@ -96,4 +97,23 @@ test('DESIGN.md の Components の規則に見た目の値が入り、デザイ�
   const wrongMark = html.replace('決めた(画面で測った): ボタン&lt;', '決めた(画面で測った): ボタンX&lt;');
   assert.notEqual(wrongMark, html);
   assert.match(checkHtml(wrongMark, dir).join('\n'), /「決めた\(画面で測った\)」の印「決めた\(画面で測った\): ボタンX」が、画面に出た見た目の決定と合わない/);
+});
+
+test('見た目の番号が、見た目から作る番号と違うときと、画面の見た目の現状調査結果の同じ使いみちの見た目の種類にないときは、理由と次にすることを出して止める', { skip: AJV_SKIP }, () => {
+  const p = path.join(D, 'numbers');
+  fs.mkdirSync(p);
+  writeProject(p, { looks: true });
+  const rec = path.join(p, 'DESIGN.mdの決定の記録.json');
+  const text = fs.readFileSync(rec, 'utf8');
+  assert.equal(inputStop(p), null);
+  const other = JSON.parse(text);
+  other['画面に出た部品の見た目'][0].見た目の番号 = 'm-ffffffffffffffff';
+  fs.writeFileSync(rec, JSON.stringify(other, null, 2));
+  assert.match(inputStop(p).reason, /\/画面に出た部品の見た目\/0\/見た目の番号: 値 m-ffffffffffffffff が、使いみちとタグと種類の属性とクラスと見た目から作る番号 m-[0-9a-f]{16} と違う/);
+  // 画面を測る前の結果に置き換えると、番号の指す先がなくなる。
+  writeProject(p);
+  fs.writeFileSync(rec, text);
+  const stop = inputStop(p);
+  assert.match(stop.reason, /使いみち ボタン の見た目の種類にない/);
+  assert.equal(stop.next, REMEASURE);
 });

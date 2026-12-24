@@ -8,12 +8,16 @@ import { test, after } from 'node:test';
 import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { documentOf } from '../build-html.mjs';
+import { bindRule, documentOf } from '../build-html.mjs';
 import { writeProject } from '../make-sample.mjs';
 import { groupNumber, partNumber } from '../check-inputs.mjs';
+import { addContentIds } from '../content-id.mjs';
+import { addRecordIds } from '../record-ids.mjs';
+import { readInventory, writeInventory } from '../inventory-file.mjs';
 import { build } from '../build-design-md.mjs';
 import { checkHtml, externalReferences } from '../check-html.mjs';
 
@@ -25,6 +29,7 @@ fs.mkdirSync(project, { recursive: true });
 writeProject(project);
 const r = AJV_SKIP ? { html: '' } : documentOf(project, '2026-12-04 10:30');
 const unesc = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+// 見本の画面は、iframe の srcdoc にエスケープして入っている。
 const screenDoc = AJV_SKIP ? '' : unesc(r.html.match(/data-sample-screen srcdoc="([^"]*)"/)[1]);
 
 test('概要の章は、画面の見た目の現状調査結果の部品のうち、仕組みのタグが真の部品のタグを出す(ないときは「なし」)', { skip: AJV_SKIP }, () => {
@@ -32,6 +37,7 @@ test('概要の章は、画面の見た目の現状調査結果の部品のう�
 });
 
 test('1 枚目の章は見本の画面で、2 枚目から一覧の章が続く', { skip: AJV_SKIP }, () => {
+  // 画面の並びを、section の順で確かめる。
   const ids = [...r.html.matchAll(/<section id="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(ids.slice(0, 7), ['ch-screen', 'ch-overview', 'ch-colors', 'ch-typography', 'ch-spacing', 'ch-omitted', 'part-D3']);
   assert.deepEqual(ids.slice(-2), ['ch-unbound', 'ch-hold']);
@@ -48,6 +54,7 @@ test('見本の画面に、決めた値の変数と部品の基本の作りが�
 });
 
 test('見本の画面に、決めた部品の同じタグの最初の要素の横へ「決めた」の実線の囲みが 1 つ出て、描けない決めた部品が説明の段落に挙がる', { skip: AJV_SKIP }, () => {
+  // 「決めた」の印の文だけを集める。
   const marks = [...screenDoc.matchAll(/<span class="ds-mark" data-ds-mark="決めた">([^<]*)<\/span>/g)].map((m) => m[1]);
   assert.deepEqual(marks, ['決めた: ボタン(button G001、D3、基本の作り button.btn)']);
   assert.match(screenDoc, /\.ds-mark\[data-ds-mark="決めた"\]\{border:1px solid #15803d/);
@@ -106,23 +113,37 @@ test('部品の仕組みのタグの部品は、見本の画面で外の仕組�
   j0.部品.push({ 決定の番号: 'D6', タグ: 'x-select', まとまりの内容の番号: groupNumber([selMain, selSub]), 作り: [{ 作りの名前: 'x-select[type=main].sel-main', タグ: 'x-select', 種類の属性: 'main', クラス: ['sel-main'], 区分: '基本', 別のまとまりに移った: false, 部品の内容の番号: selMain }], 根拠: null, 決めた日: '2026-12-04' });
   j0.規則.push({ 頭の語: 'Components', 番号: 5, 見出し: 'Components-05', 規則の文: 'x-select の部品 G004 のうち、クラス `sel-main` をすべて持つ要素は、`x-select[type=main].sel-main`(基本) のどれかの作りにする', 出典: { '文書の id': 'S3', ファイル: null, 行: null, 文: 'D6: x-select の部品 G004' }, 重さ: '直す', 確かめる場所: 'コード', 合格の例: '`<x-select type="main" class="sel-main">`', 違反の例: '`<x-select type="main" class="sel-main" style="color:red">`', トークン: [], 番号の由来: '部品の決定 D6', 採らなかった決まり: [] });
   j0.規則の番号の最大.Components = 5;
-  const rec = `${JSON.stringify(j0, null, 2)}\n`;
+  const rec = `${JSON.stringify(addRecordIds(j0), null, 2)}\n`;
   fs.writeFileSync(recFile, rec);
   fs.writeFileSync(path.join(p, 'DESIGN.md'), build({ recordText: rec, existingText: null, templateText: null }).text);
   const j = path.join(p, 'design-inventory-results/2026-01-10-0900/画面の見た目の現状調査結果.json');
-  const inv = JSON.parse(fs.readFileSync(j, 'utf8'));
+  const inv = readInventory(j);
   inv.部品.push({ id: 'C007', 内容の番号: selMain, タグ: 'x-select', 種類の属性: 'main', クラス: ['sel-main'], 回数: 1, 出現: [{ ファイル: 'src/shop.erb', 行: 1, 引用: '<x-select type="main" class="sel-main"/>' }], 出どころ: 'スクリプトが集めた', 仕組みのタグ: true });
   inv.部品.push({ id: 'C008', 内容の番号: selSub, タグ: 'x-select', 種類の属性: 'sub', クラス: ['sel-main'], 回数: 1, 出現: [{ ファイル: 'src/shop.erb', 行: 2, 引用: '<x-select type="sub" class="sel-main"/>' }], 出どころ: 'スクリプトが集めた', 仕組みのタグ: true });
   inv.部品のまとまり.push({ id: 'G004', 内容の番号: groupNumber([selMain, selSub]), タグ: 'x-select', 回数: 2, 変種: ['C007', 'C008'] });
+  // 引用が指すファイルを書き、調べた範囲に入れる。
+  const erb = '<x-select type="main" class="sel-main"/>\n<x-select type="sub" class="sel-main"/>\n';
+  fs.writeFileSync(path.join(p, 'src/shop.erb'), erb);
+  inv.調べた範囲.ファイル.push({ パス: 'src/shop.erb', sha256: crypto.createHash('sha256').update(erb).digest('hex') });
   inv.クラス['sel-main'] = { 回数: 2, ファイルの数: 1, 定義がある: true };
-  fs.writeFileSync(j, JSON.stringify(inv, null, 2));
+  writeInventory(j, addContentIds(inv));
   const h = documentOf(p, '2026-12-04 10:30').html;
+  // 見本の画面は、iframe の srcdoc にエスケープして入っている。
   const doc = unesc(h.match(/data-sample-screen srcdoc="([^"]*)"/)[1]);
   assert.match(doc, /<x-select class="sel-main" type="main" data-ds-role="search-select" data-ds-state="見た目は外の仕組みの CSS で決まる" data-ds-part="D6"/);
   assert.match(doc, /data-ds-mark="見た目は外の仕組みの CSS で決まる"/);
+  // 部品 D6 の画面の中だけを見る。
   const part = h.match(/<section id="part-D6"[\s\S]*?<\/section>/)[0];
   assert.match(part, /data-build-id="D6\|x-select\[type=main\].sel-main" data-kind="基本" data-state="見本"/);
   assert.match(unesc(part), /type="main"/);
   assert.doesNotMatch(unesc(part), /type="sub"/);
   assert.deepEqual(checkHtml(h, p), []);
+});
+
+test('出典の引用が「D<番号>: 」で始まる規則は、文にまとまりの番号がなくても、その決定の部品に結び付く。引用の決定が部品でないときは、合格の例の開きタグで結び付ける', () => {
+  const parts = [{ id: 'D3', group: 'G001', builds: [{ build: 'button.btn' }] }, { id: 'D4', group: 'G002', builds: [{ build: 'input[type=text]' }] }];
+  const rule = (quote, text = '決めた作りにする') => ({ quote, text, pass_example: '`<button class="btn">`' });
+  assert.equal(bindRule(rule('D4: 部品「入力」'), parts).part.id, 'D4');
+  assert.equal(bindRule(rule('D4: 部品「入力」', 'button の部品 G001 は、決めた作りにする'), parts).part.id, 'D4');
+  assert.deepEqual([bindRule(rule('ボタンの決まり。'), parts).part.id, bindRule(rule('D9: ボタンの画面に出た見た目'), parts).build], ['D3', 'button.btn']);
 });

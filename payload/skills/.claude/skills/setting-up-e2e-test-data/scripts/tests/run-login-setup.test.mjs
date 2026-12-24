@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: run-login-setup.mjs が、setup が 0 で report.json があれば 0、setup が 0 でなければ 3 と「実行していない」、report.json がなければ 2 と「理由: 」の行で終わるかを確かめる
+// 目的: run-login-setup.mjs が、setup が 0 で report.json があれば 0、setup が 0 でなければ 5 と「実行していない」、report.json がなければ 2 と「理由: 」の行で終わるかを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の run-login-setup.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(偽の npm と e2e のフォルダ。終わる前に消す)
@@ -40,10 +40,10 @@ test('setup が 0 なら 0 で、置き場を PLAYWRIGHT_BROWSERS_PATH に渡す
   assert.equal(fs.readFileSync(path.join(e2e, 'args.txt'), 'utf8'), 'run e2e -- run lib/auth.setup.e2e.ts --output work/results/setup|/opt/browsers');
 });
 
-test('setup が 0 でなければ 3 と「実行していない」', () => {
+test('setup が 0 でなければ 5 と「実行していない」', () => {
   clean();
   const r = run([e2e], { FAKE_NPM_EXIT: '1' });
-  assert.equal(r.status, 3, r.stderr);
+  assert.equal(r.status, 5, r.stderr);
   assert.equal(JSON.parse(r.stdout)['実行の方法の確認の結果'], '実行していない');
 });
 
@@ -51,7 +51,9 @@ test('report.json がなければ 2 と理由、引数がなければ 2', () => 
   clean();
   const r = run([e2e], { FAKE_NO_REPORT: '1' });
   assert.equal(r.status, 2);
+  // 結果のファイルがないことと、出力の最後の行が理由に出るのを確かめるため
   assert.match(r.stderr, /^理由: ログインの setup の結果 work\/results\/setup\/report.json がない\(last line\)/m);
+  // 「ユーザーが次にすること: 」の行が出ることを確かめるため
   assert.match(r.stderr, /^ユーザーが次にすること: /m);
   assert.equal(run([]).status, 2);
 });

@@ -47,10 +47,31 @@ try {
   r = run(app, '結合');
   // 2 回目の呼び出しが、行を追加しないことを確かめるため
   check('2 回目は追加しない', r.status === 0 && /追加した行の数: 0/.test(r.stdout) && fs.readFileSync(ex, 'utf8') === text);
+  // 実行の前後でフォルダの中身を比べるために、名前を並べ替えて 1 つの字にする
   const prevBefore = fs.readdirSync(path.join(app, 'e2e', 'work', '.e2e')).sort().join('\n');
   r = run(app);
   // 工程を渡さない呼び出しで写しを作らないことを、出力の字と、work/.e2e/ のファイルの一覧で確かめるため
   check('工程を渡さないときは、前の突き合わせの写しを作らない', r.status === 0 && /作らない\(工程がない\)/.test(r.stdout) && fs.readdirSync(path.join(app, 'e2e', 'work', '.e2e')).sort().join('\n') === prevBefore, r.stdout + r.stderr);
+  // アプリのリポジトリが git のルートの下のフォルダのとき、git の除外の行は git のルートからのパスで読まれるので、秘密の値のファイルが git に載らないことを、git の答えで確かめるため
+  // (フォルダの名前の [、*、空白と、先頭の # と ! は、git が記号として読む字を、字のまま読ませることを確かめるため)
+  for (const [i, sub] of ['apps/shop', '#店舗 [1]*/web', '!app'].entries()) {
+    const root = path.join(tmp, `nested${i}`);
+    const nested = path.join(root, sub);
+    fs.mkdirSync(path.join(nested, 'e2e', 'secrets'), { recursive: true });
+    spawnSync('git', ['init', '-q', root]);
+    for (const f of ['users.env', 'generated.env', 'メモ.txt']) fs.writeFileSync(path.join(nested, 'e2e', 'secrets', f), 'x\n');
+    const w = run(nested);
+    const nestedEx = path.join(root, '.git', 'info', 'exclude');
+    // 下のフォルダから実行しても、追加した行の数が 5 と出ることを確かめるため
+    check(`git のルートの下の ${sub} でも、行を 5 つ追加する`, w.status === 0 && /追加した行の数: 5/.test(w.stdout), w.stdout + w.stderr);
+    fs.writeFileSync(path.join(nested, 'e2e', 'work', '結果.txt'), 'x\n');
+    const others = spawnSync('git', ['-C', root, '-c', 'core.quotePath=false', 'ls-files', '--others', '--exclude-standard'], { encoding: 'utf8' });
+    check(`git のルートの下の ${sub} でも、e2e/secrets/ と e2e/work/ の下のファイルが git に載らない`, others.status === 0 && others.stdout === '', others.stdout + others.stderr);
+    const once = fs.readFileSync(nestedEx, 'utf8');
+    const again = run(nested);
+    // 2 回目は、追加した行の数が 0 と出ることを確かめるため
+    check(`git のルートの下の ${sub} でも、2 回目は追加しない`, /追加した行の数: 0/.test(again.stdout) && fs.readFileSync(nestedEx, 'utf8') === once, again.stdout + again.stderr);
+  }
   // --compare が、何も書かずに、書く先ごとに比べた結果の 1 行を出すことを確かめるため
   const app2 = path.join(tmp, 'app2');
   fs.mkdirSync(app2);
@@ -59,13 +80,18 @@ try {
   const exBefore = fs.existsSync(ex2) ? fs.readFileSync(ex2, 'utf8') : null;
   r = run('--compare', app2, '結合');
   const prev2 = path.join(app2, 'e2e', 'work', '.e2e', '突き合わせ-結合.前.json');
+  // 書く前の --compare が、e2e の置き場と前の写しを「ない」と出すことを確かめるため
   check('--compare は、書く前に「ない」と「違う」を出し、何も書かない', r.status === 0 && new RegExp(`ない: .*work.\\.e2e`).test(r.stdout) && /ない: .*突き合わせ-結合\.前\.json/.test(r.stdout) && !fs.existsSync(path.join(app2, 'e2e')) && (fs.existsSync(ex2) ? fs.readFileSync(ex2, 'utf8') : null) === exBefore, r.stdout + r.stderr);
+  // --compare の出力に、追加する除外の行が出ることを確かめるため
   check('--compare は、git の除外のファイルにない行を「追加する行: 」で出す', /追加する行: e2e\/secrets\//.test(r.stdout), r.stdout);
+  // 書いたあとは、「違う」「ない」の行がなく、「同じ」が 3 行であることを確かめるため
   check('書いたあとの --compare は、すべて「同じ」', run(app2, '結合').status === 0 && (() => { const c = run('--compare', app2, '結合'); return c.status === 0 && !/^(違う|ない): /m.test(c.stdout) && (c.stdout.match(/^同じ: /gm) || []).length === 3; })());
   fs.writeFileSync(prev2, '手で変えた\n');
   r = run('--compare', app2, '結合');
+  // 手で変えた前の写しが「違う」と出ることを確かめるため
   check('前の写しの中身が違うときは「違う」を出し、書き換えない', /違う: .*突き合わせ-結合\.前\.json/.test(r.stdout) && fs.readFileSync(prev2, 'utf8') === '手で変えた\n', r.stdout);
   r = run('--compare', app2);
+  // 前の写しの行が出ず、結果の行が 2 行であることを確かめるため
   check('--compare で工程を渡さないときは、前の写しの行を出さない', r.status === 0 && !/突き合わせ-/.test(r.stdout) && (r.stdout.match(/^(同じ|違う|ない): /gm) || []).length === 2, r.stdout);
   // --only が、書く先を 1 つだけ書き、ほかの書く先を書かないことを確かめるため(作業のフォルダを書く step の prepare-e2e-workspace.mjs は、書く先ごとに 1 件ずつ回す)
   const app3 = path.join(tmp, 'app3');
@@ -77,14 +103,19 @@ try {
   r = run('--only', 'work', app3, '結合');
   check('--only work は、work/.e2e/ だけを作り、git の除外のファイルと前の写しを書かない', r.status === 0 && fs.existsSync(path.join(app3, 'e2e', 'work', '.e2e')) && !fs.existsSync(prev3) && (fs.existsSync(ex3) ? fs.readFileSync(ex3, 'utf8') : null) === ex3Before, r.stdout + r.stderr);
   r = run('--only', 'exclude', app3, '結合');
+  // 出力の追加した行の数が 5 で、前の写しができないことを確かめるため
   check('--only exclude は、git の除外のファイルに行を追加し、前の写しを書かない', r.status === 0 && /追加した行の数: 5/.test(r.stdout) && !fs.existsSync(prev3), r.stdout + r.stderr);
   r = run('--only', 'prev', app3, '結合');
+  // --only prev の出力に、除外の行の追加の知らせが出ないことを確かめるため
   check('--only prev は、前の写しだけを書き、git の除外のファイルに行を追加しない', r.status === 0 && fs.readFileSync(prev3, 'utf8') === head('結合') && !/追加した行/.test(r.stdout), r.stdout + r.stderr);
   const c3 = run('--compare', app3, '結合');
+  // 3 つを書いたあとの出力で、「同じ」が 3 行であることを確かめるため
   check('--only で 3 つを書いたあとの --compare は、すべて「同じ」', c3.status === 0 && (c3.stdout.match(/^同じ: /gm) || []).length === 3, c3.stdout);
   r = run('--only', 'prev', app3);
+  // 工程がないときに、呼び出しの誤りと直し方が出ることを確かめるため
   check('工程を渡さない --only prev は終了コード 2', r.status === 2 && /呼び出しの誤り: .+。直し方: /.test(r.stderr), r.stdout + r.stderr);
   r = run('--only', 'record', app3, '結合');
+  // --only の値の誤りに、呼び出しの誤りと直し方が出ることを確かめるため
   check('--only の値が work、exclude、prev のどれでもないと終了コード 2', r.status === 2 && /呼び出しの誤り: .+。直し方: /.test(r.stderr), r.stdout + r.stderr);
   r = run(app, '');
   check('工程が空の字だと終了コード 2', r.status === 2);
@@ -121,6 +152,7 @@ try {
   // 失敗の文が、標準エラーに、何が起きたかと直し方を持つことを確かめるため
   for (const args of [[], [path.join(tmp, 'ない'), '結合']]) {
     const bad = run(...args);
+    // 引数の誤りが、標準エラーに直し方を添えて出ることを確かめるため
     check(`呼び出しの誤りは標準エラーに直し方を出す(${args.length} 引数)`, bad.status === 2 && bad.stdout === '' && /呼び出しの誤り: .+。直し方: /.test(bad.stderr), bad.stdout + bad.stderr);
   }
 } finally {

@@ -31,11 +31,13 @@ const DOMAIN_HEAD = /^(.+?)の?ドメイン$/;
 function headingsOf(text) {
   const out = [];
   let fence = '';
+  // 改行が CRLF の資料でも、見出しの名前と行の番号が LF の資料と同じになるようにする
   text.split(/\r?\n/).forEach((l, i) => {
     // コードブロックの中の「#」を見出しに数えないため、囲みの記号の行を見つけて、囲みの中の行を飛ばす。
     const f = l.match(/^(`{3,}|~{3,})/);
     if (f) { fence = fence === f[1][0] ? '' : (fence || f[1][0]); return; }
     if (fence) return;
+    // 見出しの深さで上下の見出しをたどるので、「#」の数と名前を分けて取る
     const m = l.match(/^(#{1,6})\s+(.*?)\s*$/);
     if (m) out.push({ line: i + 1, depth: m[1].length, name: m[2] });
   });
@@ -95,6 +97,7 @@ function takeBusiness(root, source, allFiles, designated = []) {
   const chain = chainAt(heads, start);
   let business = null;
   let taken = true;
+  // 業務の名前に拡張子が残らないようにする
   const baseName = path.basename(file).replace(/\.[^.]+$/, '');
   // 業務の指定が 1 つのときは必ずその名前。2 つ以上のときは、当たる指定の語を先に使う
   if (designated.length === 1) business = designated[0];

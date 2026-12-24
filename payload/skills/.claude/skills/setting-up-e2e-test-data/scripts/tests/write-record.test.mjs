@@ -47,6 +47,7 @@ test('節の形の外(欄の抜け、空の値、空の配列、決まった欄�
     mutate(s);
     const r = run(put('bad.json', s), path.join(tmp, 'e2e2'), '結合');
     assert.equal(r.status, 1, r.stderr);
+    // 記録の節の形の外だというエラーが出ることを確かめるため
     assert.match(r.stderr, /記録の節の形の外: /);
   }
   assert.equal(fs.existsSync(path.join(tmp, 'e2e2')), false);
@@ -66,7 +67,9 @@ test('JSON でない節と、引数の誤りは 2 で、理由の行を出す', 
   fs.writeFileSync(f, 'not json');
   let r = run(f, e2e, '結合');
   assert.equal(r.status, 2);
+  // 標準エラーに、理由の行が出ることを確かめるため
   assert.match(r.stderr, /^理由: /m);
+  // ユーザーが次にすることの行が出ることを確かめるため
   assert.match(r.stderr, /^ユーザーが次にすること: /m);
   assert.equal(run(f, e2e).status, 2);
   assert.equal(run(path.join(tmp, 'ない.json'), e2e, '結合').status, 2);
@@ -75,7 +78,9 @@ test('JSON でない節と、引数の誤りは 2 で、理由の行を出す', 
 
 test('見本の記録.json は、検査に通り、工程が違う記録は 1 になる', () => {
   assert.deepEqual(validateRecordFile(sample), []);
+  // 工程が決まった値の外だと、エラーが出ることを確かめるため
   assert.match(validateRecordFile({ ...sample, 工程: '全体' }).join('\n'), /工程: 決まった値/);
+  // 節の欄がない記録に、節を指すエラーが出ることを確かめるため
   assert.match(validateRecordFile({ 工程: '結合' }).join('\n'), /節/);
 });
 

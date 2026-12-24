@@ -285,12 +285,12 @@ body{background:var(--so-bg);color:var(--so-fg);overflow-wrap:anywhere}
 .mark.off>button{color:var(--so-sub)}
 .mark svg{width:76px;height:76px;fill:none;stroke:var(--so-surface);stroke-width:1.5}
 .mark svg circle:first-child{fill:var(--so-accent);stroke:var(--so-accent);stroke-width:2}
-.mark svg text{fill:var(--so-surface);stroke:none;font-family:var(--so-mono);font-size:10px;font-weight:var(--so-weight-h2);letter-spacing:1px}
+.mark svg text{fill:var(--so-surface);stroke:none;font-family:var(--so-mono);font-size:var(--so-text-caption);font-weight:var(--so-weight-h2);letter-spacing:1px}
 .mark.off svg{stroke:var(--so-sub)}
 .mark.off svg circle{stroke:var(--so-line);stroke-dasharray:4 4}
 .mark.off svg circle:first-child{fill:var(--so-surface);stroke:var(--so-line);stroke-dasharray:5 5}
 .mark.off svg text{fill:var(--so-sub)}
-.mark .state{font-weight:normal}
+.mark .state{font-weight:var(--so-weight-body)}
 .pop{position:absolute;top:100%;left:0;z-index:5;width:300px;max-width:calc(100vw - 2 * var(--so-space-lg));padding:var(--so-space-md) var(--so-space-lg);background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-md);text-align:left}
 .pop[hidden]{display:none}
 .pop h2{margin:0 0 var(--so-space-sm);font-size:var(--so-text-h3)}
@@ -321,7 +321,7 @@ body{background:var(--so-bg);color:var(--so-fg);overflow-wrap:anywhere}
 .phase li{display:grid;grid-template-columns:3.5em minmax(0,1fr) auto;gap:var(--so-space-sm)}
 .num{color:var(--so-sub)}
 .confirm{color:var(--so-warn);font-weight:var(--so-weight-h2);font-size:var(--so-text-caption)}
-#modal{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:var(--so-space-lg);background:rgba(0,0,0,.45)}
+#modal{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:var(--so-space-lg);background:light-dark(color-mix(in srgb,var(--so-fg) 45%,transparent),color-mix(in srgb,var(--so-bg) 70%,transparent))}
 #modal[hidden]{display:none}
 #modal .box{display:flex;flex-direction:column;width:min(1100px,100%);height:min(88vh,900px);overflow:hidden;background:var(--so-surface);border-radius:var(--so-radius-md)}
 .mhead{display:flex;justify-content:space-between;align-items:center;gap:var(--so-space-md);padding:var(--so-space-sm) var(--so-space-md);border-bottom:1px solid var(--so-line-row)}
@@ -349,95 +349,70 @@ body{background:var(--so-bg);color:var(--so-fg);overflow-wrap:anywhere}
 .scripts td:first-child{white-space:nowrap}
 .scripts th:last-child{white-space:nowrap}
 }
-</style><style>:root {
-  --sv-bg: #F3F4F6;
-  --sv-surface: #FFFFFF;
-  --sv-bar: #F9FAFB;
-  --sv-fg: #1F2937;
-  --sv-sub: #4B5563;
-  --sv-none: #6B7280;
-  --sv-line: #D1D5DB;
-  --sv-th: #F3F4F6;
-  --sv-accent: #1D4ED8;
-  --sv-chat-bg: #111315;
-  --sv-bubble: #1E2126;
-  --sv-bubble-fg: #E8EAED;
-  --sv-bubble-line: #3A3F47;
-  --sv-bubble-th: #262A30;
-  --sv-secret-bg: #FEF3C7;
-  --sv-secret-fg: #78350F;
-}
-.sv-root { background: var(--sv-bg); color: var(--sv-fg); font-family: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif; font-size: 14px; line-height: 1.8; border: 1px solid var(--sv-line); border-radius: 8px; overflow: hidden; }
+</style><style>/* 色、書体、文字の大きさ、余白、角の丸みは、共通の CSS(skill-output.css)の変数で書く。
+   共通の CSS を持たないページ(スキルと規約の一覧)でも崩れないよう、var() の 2 つ目の値に、明るい表示の値を書く。 */
+.sv-root { background: var(--so-bg, #eef0f3); color: var(--so-fg, #1f2328); font-family: var(--so-font, "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif); font-size: var(--so-text-menu, 14px); line-height: var(--so-leading-body, 1.7); border: 1px solid var(--so-line, #9aa1ab); border-radius: var(--so-radius-md, 10px); overflow: hidden; }
 .sv-root *, .sv-root *::before, .sv-root *::after { box-sizing: border-box; }
-.sv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 14px; background: var(--sv-bar); border-bottom: 1px solid var(--sv-line); color: var(--sv-sub); font-size: 13px; line-height: 1.5; }
-.sv-kicon { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 4px; border-radius: 4px; background: var(--sv-th); color: var(--sv-accent); font-family: ui-monospace, Menlo, monospace; font-size: 12px; font-weight: 700; }
-.sv-fname { font-family: ui-monospace, Menlo, monospace; color: var(--sv-fg); word-break: break-all; }
-.sv-tag { padding: 0 8px; border: 1px solid var(--sv-line); border-radius: 999px; background: var(--sv-surface); font-size: 12px; }
-.sv-extra, .sv-note { color: var(--sv-sub); font-size: 12px; }
+.sv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--so-space-sm, 8px) var(--so-space-md, 12px); padding: var(--so-space-sm, 8px) var(--so-space-lg, 16px); background: var(--so-surface, #ffffff); border-bottom: 1px solid var(--so-line, #9aa1ab); color: var(--so-sub, #5b6470); font-size: var(--so-text-caption, 13px); line-height: var(--so-leading-code, 1.5); }
+.sv-kicon { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 var(--so-space-xs, 4px); border-radius: var(--so-radius-sm, 6px); background: var(--so-th, #f0f2f5); color: var(--so-accent, #1f4e8c); font-family: var(--so-mono, ui-monospace, Menlo, monospace); font-size: var(--so-text-caption, 13px); font-weight: var(--so-weight-h2, 700); }
+.sv-fname { font-family: var(--so-mono, ui-monospace, Menlo, monospace); color: var(--so-fg, #1f2328); word-break: break-all; }
+.sv-tag { padding: 0 var(--so-space-sm, 8px); border: 1px solid var(--so-line, #9aa1ab); border-radius: var(--so-radius-full, 999px); background: var(--so-surface, #ffffff); font-size: var(--so-text-caption, 13px); }
+.sv-extra, .sv-note { color: var(--so-sub, #5b6470); font-size: var(--so-text-caption, 13px); }
 .sv-note { margin-left: auto; }
 .sv-toggle { display: inline-flex; margin-left: auto; gap: 0; }
-.sv-note + .sv-toggle { margin-left: 8px; }
-.sv-toggle button { min-height: 36px; padding: 0 14px; border: 1px solid var(--sv-line); background: var(--sv-surface); color: var(--sv-fg); font: inherit; font-size: 13px; cursor: pointer; }
-.sv-toggle button:first-child { border-radius: 6px 0 0 6px; }
-.sv-toggle button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
-.sv-toggle button[aria-pressed="true"] { background: var(--sv-accent); border-color: var(--sv-accent); color: #FFFFFF; }
-.sv-toggle button:focus-visible { outline: 2px solid var(--sv-accent); outline-offset: 2px; }
-.sv-body { max-width: 860px; margin: 0 auto; padding: 16px; }
+.sv-note + .sv-toggle { margin-left: var(--so-space-sm, 8px); }
+.sv-toggle button { min-height: 36px; padding: 0 var(--so-space-lg, 16px); border: 1px solid var(--so-line, #9aa1ab); background: var(--so-surface, #ffffff); color: var(--so-fg, #1f2328); font: inherit; font-size: var(--so-text-caption, 13px); cursor: pointer; }
+.sv-toggle button:first-child { border-radius: var(--so-radius-sm, 6px) 0 0 var(--so-radius-sm, 6px); }
+.sv-toggle button:last-child { border-radius: 0 var(--so-radius-sm, 6px) var(--so-radius-sm, 6px) 0; border-left: 0; }
+.sv-toggle button[aria-pressed="true"] { background: var(--so-accent, #1f4e8c); border-color: var(--so-accent, #1f4e8c); color: var(--so-on-accent, #ffffff); }
+.sv-toggle button:focus-visible { outline: 2px solid var(--so-accent, #1f4e8c); outline-offset: 2px; }
+.sv-body { width: 100%; max-width: 860px; margin: 0 auto; padding: var(--so-space-lg, 16px); }
 .sv-pane[hidden] { display: none; }
-.sv-doc { background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; padding: 20px 24px; font-size: 14px; line-height: 1.8; }
-.sv-doc h1 { font-size: 24px; line-height: 1.4; margin: 0 0 12px; }
-.sv-doc h2 { font-size: 18px; line-height: 1.5; margin: 24px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--sv-line); }
-.sv-doc h3 { font-size: 15px; line-height: 1.5; margin: 18px 0 8px; }
-.sv-doc h4 { font-size: 14px; margin: 14px 0 6px; }
-.sv-doc p { margin: 8px 0; }
-.sv-doc ul, .sv-doc ol { margin: 8px 0; padding-left: 24px; }
-.sv-doc hr { border: 0; border-top: 1px solid var(--sv-line); margin: 16px 0; }
-.sv-doc code, .sv-jcard code { font-family: ui-monospace, Menlo, monospace; font-size: 13px; background: var(--sv-th); padding: 1px 5px; border-radius: 4px; }
-.sv-code { margin: 10px 0; padding: 12px 14px; background: var(--sv-th); border: 1px solid var(--sv-line); border-radius: 6px; overflow-x: auto; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.6; white-space: pre; }
+.sv-doc { background: var(--so-surface, #ffffff); border: 1px solid var(--so-line, #9aa1ab); border-radius: var(--so-radius-md, 10px); padding: var(--so-space-xl, 20px) var(--so-space-2xl, 24px); font-size: var(--so-text-menu, 14px); line-height: var(--so-leading-body, 1.7); }
+.sv-doc h1 { font-size: var(--so-text-h1, 24px); line-height: var(--so-leading-h1, 1.4); margin: 0 0 var(--so-space-md, 12px); }
+.sv-doc h2 { font-size: var(--so-text-h2, 19px); line-height: var(--so-leading-h2, 1.4); margin: var(--so-space-2xl, 24px) 0 var(--so-space-md, 12px); padding-bottom: var(--so-space-sm, 8px); border-bottom: 1px solid var(--so-line, #9aa1ab); }
+.sv-doc h3 { font-size: var(--so-text-h3, 16px); line-height: var(--so-leading-h3, 1.5); margin: var(--so-space-xl, 20px) 0 var(--so-space-sm, 8px); }
+.sv-doc h4 { font-size: var(--so-text-menu, 14px); margin: var(--so-space-lg, 16px) 0 var(--so-space-sm, 8px); }
+.sv-doc p { margin: var(--so-space-sm, 8px) 0; }
+.sv-doc ul, .sv-doc ol { margin: var(--so-space-sm, 8px) 0; padding-left: var(--so-space-2xl, 24px); }
+.sv-doc hr { border: 0; border-top: 1px solid var(--so-line, #9aa1ab); margin: var(--so-space-lg, 16px) 0; }
+.sv-doc code, .sv-jcard code { font-family: var(--so-mono, ui-monospace, Menlo, monospace); font-size: var(--so-text-code, 13px); background: var(--so-th, #f0f2f5); padding: var(--so-space-2xs, 2px) var(--so-space-xs, 4px); border-radius: var(--so-radius-sm, 6px); }
+.sv-code { margin: var(--so-space-md, 12px) 0; padding: var(--so-space-md, 12px) var(--so-space-lg, 16px); background: var(--so-th, #f0f2f5); border: 1px solid var(--so-line, #9aa1ab); border-radius: var(--so-radius-sm, 6px); overflow-x: auto; font-family: var(--so-mono, ui-monospace, Menlo, monospace); font-size: var(--so-text-code, 13px); line-height: var(--so-leading-caption, 1.6); white-space: pre; }
 .sv-code code { background: none; padding: 0; }
-.sv-tablewrap { overflow-x: auto; margin: 10px 0; }
-.sv-doc table, .sv-jtable table { border-collapse: collapse; width: 100%; font-size: 13px; line-height: 1.6; }
-.sv-doc th, .sv-doc td, .sv-jtable th, .sv-jtable td { border: 1px solid var(--sv-line); padding: 6px 10px; text-align: left; vertical-align: top; }
-.sv-doc th, .sv-jtable th { background: var(--sv-th); font-weight: 700; }
-.sv-front { margin: 0 0 16px; }
+.sv-tablewrap { overflow-x: auto; margin: var(--so-space-md, 12px) 0; }
+.sv-doc table, .sv-jtable table { border-collapse: collapse; width: 100%; font-size: var(--so-text-caption, 13px); line-height: var(--so-leading-caption, 1.6); }
+.sv-doc th, .sv-doc td, .sv-jtable th, .sv-jtable td { border: 1px solid var(--so-line, #9aa1ab); padding: var(--so-space-xs, 4px) var(--so-space-sm, 8px); text-align: left; vertical-align: top; }
+.sv-doc th, .sv-jtable th { background: var(--so-th, #f0f2f5); font-weight: var(--so-weight-h2, 700); }
+.sv-jtable th, .sv-jtable td { min-width: 6em; }
+.sv-front { margin: 0 0 var(--so-space-lg, 16px); }
 .sv-front th { width: 140px; }
-.sv-jtable table { font-size: 12.5px; }
-.sv-raw { margin: 0; padding: 16px; background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; overflow-x: auto; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.6; white-space: pre; }
-.sv-jcard { background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; padding: 12px 16px; margin-bottom: 12px; }
-.sv-jcard .sv-jcard { margin: 10px 0 0; background: var(--sv-bar); }
-.sv-jhead { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
-.sv-k { color: var(--sv-accent); font-family: ui-monospace, Menlo, monospace; font-size: 13px; font-weight: 700; }
-.sv-count { color: var(--sv-sub); font-size: 12px; }
-.sv-kv { display: flex; gap: 14px; padding: 2px 0; }
+.sv-raw { margin: 0; padding: var(--so-space-lg, 16px); background: var(--so-surface, #ffffff); border: 1px solid var(--so-line, #9aa1ab); border-radius: var(--so-radius-md, 10px); overflow-x: auto; font-family: var(--so-mono, ui-monospace, Menlo, monospace); font-size: var(--so-text-code, 13px); line-height: var(--so-leading-caption, 1.6); white-space: pre; }
+.sv-jcard { background: var(--so-surface, #ffffff); border: 1px solid var(--so-line, #9aa1ab); border-radius: var(--so-radius-md, 10px); padding: var(--so-space-md, 12px) var(--so-space-lg, 16px); margin-bottom: var(--so-space-md, 12px); }
+.sv-jcard .sv-jcard { margin: var(--so-space-md, 12px) 0 0; background: var(--so-surface, #ffffff); }
+.sv-jhead { display: flex; align-items: baseline; gap: var(--so-space-md, 12px); margin-bottom: var(--so-space-sm, 8px); }
+.sv-k { color: var(--so-accent, #1f4e8c); font-family: var(--so-mono, ui-monospace, Menlo, monospace); font-size: var(--so-text-code, 13px); font-weight: var(--so-weight-h2, 700); }
+.sv-count { color: var(--so-sub, #5b6470); font-size: var(--so-text-caption, 13px); }
+.sv-kv { display: flex; gap: var(--so-space-lg, 16px); padding: var(--so-space-2xs, 2px) 0; }
 .sv-kv .sv-k { min-width: 120px; flex: none; }
 .sv-v { word-break: break-word; }
-.sv-none { color: var(--sv-none); }
-.sv-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.sv-chip { padding: 0 10px; border: 1px solid var(--sv-line); border-radius: 999px; background: var(--sv-th); font-size: 13px; }
-.sv-tree { list-style: none; margin: 0; padding: 14px 16px; background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 2; }
-.sv-node { display: flex; align-items: center; gap: 8px; }
-.sv-ico { display: inline-flex; width: 16px; justify-content: center; color: var(--sv-sub); }
-.sv-dir { color: var(--sv-accent); font-weight: 700; }
-.sv-secret { padding: 0 8px; border-radius: 999px; background: var(--sv-secret-bg); color: var(--sv-secret-fg); font-family: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif; font-size: 12px; line-height: 1.6; }
-.sv-lines { background: var(--sv-surface); border: 1px solid var(--sv-line); border-radius: 8px; padding: 10px 0; overflow-x: auto; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.7; }
+.sv-none { color: var(--so-sub, #5b6470); }
+.sv-chips { display: flex; flex-wrap: wrap; gap: var(--so-space-sm, 8px); }
+.sv-chip { padding: 0 var(--so-space-md, 12px); border: 1px solid var(--so-line, #9aa1ab); border-radius: var(--so-radius-full, 999px); background: var(--so-th, #f0f2f5); font-size: var(--so-text-caption, 13px); }
+.sv-tree { list-style: none; margin: 0; padding: var(--so-space-lg, 16px); background: var(--so-surface, #ffffff); border: 1px solid var(--so-line, #9aa1ab); border-radius: var(--so-radius-md, 10px); font-family: var(--so-mono, ui-monospace, Menlo, monospace); font-size: var(--so-text-code, 13px); line-height: var(--so-leading-body, 1.7); }
+.sv-node { display: flex; align-items: center; gap: var(--so-space-sm, 8px); }
+.sv-ico { display: inline-flex; width: 16px; justify-content: center; color: var(--so-sub, #5b6470); }
+.sv-dir { color: var(--so-accent, #1f4e8c); font-weight: var(--so-weight-h2, 700); }
+.sv-secret { padding: 0 var(--so-space-sm, 8px); border-radius: var(--so-radius-full, 999px); background: var(--so-warn-bg, #fff4e0); color: var(--so-warn, #8a5300); font-family: var(--so-font, "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif); font-size: var(--so-text-caption, 13px); line-height: var(--so-leading-caption, 1.6); }
+.sv-lines { background: var(--so-surface, #ffffff); border: 1px solid var(--so-line, #9aa1ab); border-radius: var(--so-radius-md, 10px); padding: var(--so-space-md, 12px) 0; overflow-x: auto; font-family: var(--so-mono, ui-monospace, Menlo, monospace); font-size: var(--so-text-code, 13px); line-height: var(--so-leading-body, 1.7); }
 .sv-line { display: flex; white-space: pre; }
-.sv-ln { flex: none; width: 48px; padding-right: 12px; text-align: right; color: var(--sv-none); user-select: none; }
-.sv-lt { padding-right: 16px; }
-.sv-k-chat { background: var(--sv-chat-bg); }
-.sv-k-chat .sv-bar { background: var(--sv-bubble); border-color: var(--sv-bubble-line); color: var(--sv-bubble-fg); }
-.sv-k-chat .sv-fname, .sv-k-chat .sv-extra, .sv-k-chat .sv-note { color: var(--sv-bubble-fg); }
-.sv-k-chat .sv-tag { background: var(--sv-bubble-th); border-color: var(--sv-bubble-line); color: var(--sv-bubble-fg); }
-.sv-chat { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
-.sv-msg { display: flex; gap: 12px; align-items: flex-start; }
-.sv-ai { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: var(--sv-accent); color: #FFFFFF; font-size: 12px; font-weight: 700; }
-.sv-bubble { min-width: 0; flex: 1; background: var(--sv-bubble); color: var(--sv-bubble-fg); border: 1px solid var(--sv-bubble-line); border-radius: 12px; padding: 14px 18px; }
-.sv-bubble.sv-doc { border-color: var(--sv-bubble-line); }
-.sv-bubble th, .sv-bubble td { border-color: var(--sv-bubble-line); }
-.sv-bubble th { background: var(--sv-bubble-th); }
-.sv-bubble code, .sv-bubble .sv-code { background: var(--sv-bubble-th); border-color: var(--sv-bubble-line); }
-.sv-bubble h2 { border-bottom-color: var(--sv-bubble-line); }
-.sv-bubble hr { border-top-color: var(--sv-bubble-line); }
-.sv-frame { display: block; width: 100%; height: 520px; border: 0; background: #FFFFFF; }
+.sv-ln { flex: none; width: 48px; padding-right: var(--so-space-md, 12px); text-align: right; color: var(--so-sub, #5b6470); user-select: none; }
+.sv-lt { padding-right: var(--so-space-lg, 16px); }
+.sv-k-chat { background: var(--so-bg, #eef0f3); }
+.sv-chat { max-width: 860px; margin: 0 auto; padding: var(--so-space-xl, 20px) var(--so-space-lg, 16px); }
+.sv-msg { display: flex; gap: var(--so-space-md, 12px); align-items: flex-start; }
+.sv-ai { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: var(--so-radius-full, 999px); background: var(--so-accent, #1f4e8c); color: var(--so-on-accent, #ffffff); font-size: var(--so-text-caption, 13px); font-weight: var(--so-weight-h2, 700); }
+.sv-bubble { min-width: 0; flex: 1; background: var(--so-surface, #ffffff); color: var(--so-fg, #1f2328); border: 1px solid var(--so-line, #9aa1ab); border-radius: var(--so-radius-md, 10px); padding: var(--so-space-lg, 16px) var(--so-space-xl, 20px); }
+.sv-frame { display: block; width: 100%; height: 520px; border: 0; background: var(--so-surface, #ffffff); }
 </style><script>/* 明るい表示と暗い表示の切り替えのボタン。skill-output.css の写しと一緒に、出力の HTML の <head> の中に写す。手で直さない */
 (() => {
   const root = document.documentElement;
@@ -463,7 +438,7 @@ body{background:var(--so-bg);color:var(--so-fg);overflow-wrap:anywhere}
 })();
 </script></head><body>
 <main class="page"><div class="paper">
-<header class="head"><div class="head-text"><p class="skillname">skill名: <span class="so-code">designing-business-flow-test-scenarios</span></p><h1>業務の流れのテストシナリオの設計</h1><p class="purpose">入力の定義が指す資料から、結合か総合のテストシナリオを作り、足りない箇所と仮に決めた点を同時に見つけるために、業務の資料の箇条書き、表、後に続く業務へ渡す文の行を 1 つ残らず表に並べて分け、確かめる流れの事実を流れの表に並べ、テストの決めごとで数える流れを決め、数える流れ 1 本を 1 件のシナリオにし、網羅の表でシナリオに覆われないものを足りない箇所に置き、シナリオの JSON とシナリオの HTML を書く。</p></div><div class="marks"><div class="mark off"><button type="button" aria-expanded="false" aria-controls="pop0"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up0" d="M14 50a36 36 0 0 1 72 0" stroke="none"/><path id="dn0" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up0" startOffset="50%">SAFETY</textPath></text><path d="M38 49l8 8 16-17" stroke-width="4"/></svg><span>安全性</span><span class="state">未確認</span></button><div class="pop" id="pop0" role="region" aria-label="安全性の認定" hidden><h2>安全性の認定</h2><p>まだ確かめていません。</p></div></div><div class="mark off"><button type="button" aria-expanded="false" aria-controls="pop1"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up1" d="M14 50a36 36 0 0 1 72 0" stroke="none"/><path id="dn1" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up1" startOffset="50%">QUALITY</textPath></text><path d="M50 36l4 9 10 1-8 7 2 10-8-5-8 5 2-10-8-7 10-1z" stroke-width="2.5"/></svg><span>品質</span><span class="state">未確認</span></button><div class="pop" id="pop1" role="region" aria-label="品質の認定" hidden><h2>品質の認定</h2><p>まだ確かめていません。</p></div></div><div class="mark off"><button type="button" aria-expanded="false" aria-controls="pop2"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up2" d="M14 50a36 36 0 0 1 72 0" stroke="none"/><path id="dn2" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up2" startOffset="50%">TESTED</textPath></text><path d="M43 38v24l20-12z" stroke-width="3"/></svg><span>動作確認</span><span class="state">未確認</span></button><div class="pop" id="pop2" role="region" aria-label="動作確認の認定" hidden><h2>動作確認の認定</h2><p>まだ確かめていません。</p></div></div></div></header>
+<header class="head"><div class="head-text"><p class="skillname">skill名: <span class="so-code">designing-business-flow-test-scenarios</span></p><h1>業務の流れのテストシナリオの設計</h1><p class="purpose">入力の定義が指す資料から、結合か総合のテストシナリオを作り、足りない箇所と仮に決めた点を同時に見つけるために、業務の資料の箇条書き、表、後に続く業務へ渡す文の行を 1 つ残らず表に並べて分け、確かめる流れの事実を流れの表に並べ、テストの決めごとで数える流れを決め、数える流れ 1 本を 1 件のシナリオにし、網羅の表でシナリオに覆われないものを足りない箇所に置き、シナリオの JSON とシナリオの HTML を書く。</p></div><div class="marks"><div class="mark"><button type="button" aria-expanded="false" aria-controls="pop0"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up0" d="M15 50a35 35 0 0 1 70 0" stroke="none"/><path id="dn0" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up0" startOffset="50%">SAFETY</textPath></text><text text-anchor="middle"><textPath href="#dn0" startOffset="50%">VERIFIED</textPath></text><path d="M38 49l8 8 16-17" stroke-width="4"/></svg><span>安全性</span><span class="state">確認済み</span></button><div class="pop" id="pop0" role="region" aria-label="安全性の認定" hidden><h2>安全性の認定</h2><p>危ないものが入っていません。書く前、上書きの前、消す前に聞き、想定の外では止まります。</p><ul><li>2026-12-24 の安全性のスクリプト 8 件がすべて合格</li></ul></div></div><div class="mark"><button type="button" aria-expanded="false" aria-controls="pop1"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up1" d="M15 50a35 35 0 0 1 70 0" stroke="none"/><path id="dn1" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up1" startOffset="50%">QUALITY</textPath></text><text text-anchor="middle"><textPath href="#dn1" startOffset="50%">VERIFIED</textPath></text><path d="M50 36l4 9 10 1-8 7 2 10-8-5-8 5 2-10-8-7 10-1z" stroke-width="2.5"/></svg><span>品質</span><span class="state">確認済み</span></button><div class="pop" id="pop1" role="region" aria-label="品質の認定" hidden><h2>品質の認定</h2><p>頼んだ人が承認した条件を満たす結果が出ます。</p><ul><li>2026-12-24 の書き方のスクリプトとスキルのテスト 14 件がすべて合格</li></ul></div></div><div class="mark off"><button type="button" aria-expanded="false" aria-controls="pop2"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="28"/><path id="up2" d="M15 50a35 35 0 0 1 70 0" stroke="none"/><path id="dn2" d="M8 50a42 42 0 0 0 84 0" stroke="none"/><text text-anchor="middle"><textPath href="#up2" startOffset="50%">TESTED</textPath></text><path d="M43 38v24l20-12z" stroke-width="3"/></svg><span>動作確認</span><span class="state">未確認</span></button><div class="pop" id="pop2" role="region" aria-label="動作確認の認定" hidden><h2>動作確認の認定</h2><p>まだ確かめていません。</p></div></div></div></header>
 <section class="chapter"><h2>1. 依頼の例</h2>
 <div class="ask">設定/入力の定義.json から返品の結合テストのシナリオを作って。出力先は 出力/。</div><div class="ask">入力の定義は 設定/入力の定義.json、業務は受注、工程は総合、出力先は 出力/。</div><div class="ask">設定/入力の定義.json から受注の結合テストのシナリオからテストケースまで作って。出力先は 出力/。</div>
 </section>
@@ -474,7 +449,7 @@ body{background:var(--so-bg);color:var(--so-fg);overflow-wrap:anywhere}
 <table class="so-table tbl"><tbody><tr><td>node と npm</td><td>先に入れておく</td></tr><tr><td>入力の定義のファイル</td><td>先に用意しておく</td></tr><tr><td>スキルごとの道具 3 個</td><td>初回にスキルが聞いてから入れる</td></tr></tbody></table>
 </section>
 <section class="chapter"><h2>4. 実行中に確認されること(最大 5 回)</h2>
-<table class="so-table tbl"><thead><tr><th>確認されること</th><th>何を見て決めるか</th></tr></thead><tbody><tr><td>不足している前提ツールをインストールするかをユーザーに聞く</td><td>足りないと表示されたツールを、この PC に入れてよいか。</td></tr><tr><td>依頼から読み取れなかった開始時の入力をユーザーに聞く</td><td>どの入力の定義で、どの業務を、結合と総合のどちらの工程で作り、どこに出力するか。</td></tr><tr><td>チャットで渡すパスの中の値をユーザーに聞く</td><td>依頼の文に書いていないパスの中の値を何にするか。</td></tr><tr><td>シナリオの JSON の上書きをユーザーに聞く</td><td>表示された上書きするパスのシナリオの JSON に、今回のシナリオを追加して書き直してよいか。</td></tr><tr><td>シナリオの HTML の上書きをユーザーに聞く</td><td>表示された上書きするパスのシナリオの HTML に、手で直して残したい中身があるか。</td></tr></tbody></table>
+<table class="so-table tbl"><thead><tr><th>確認されること</th><th>何を見て決めるか</th></tr></thead><tbody><tr><td>不足している前提ツールをインストールするかをユーザーに聞く</td><td>足りないと表示されたツールを、この PC に入れてよいか。</td></tr><tr><td>依頼から読み取れなかった開始時の入力をユーザーに聞く</td><td>どの入力の定義で、どの業務のシナリオを、結合と総合のどちらの工程で作り、どこに出力するか。</td></tr><tr><td>チャットで渡すパスの中の値をユーザーに聞く</td><td>依頼の文に書いていないパスの中の値を何にするか。</td></tr><tr><td>シナリオの JSON の上書きをユーザーに聞く</td><td>表示された上書きするパスのシナリオの JSON に、今回のシナリオを追加して書き直してよいか。</td></tr><tr><td>シナリオの HTML の上書きをユーザーに聞く</td><td>表示された上書きするパスのシナリオの HTML に、手で直して残したい中身があるか。</td></tr></tbody></table>
 </section>
 <section class="chapter"><h2>5. 読み書きする場所</h2>
 <h3>実行後に残るファイル</h3><table class="so-table tbl"><thead><tr><th>いつ</th><th>名前</th><th>場所</th></tr></thead><tbody><tr><td>毎回</td><td>出力先のフォルダ</td><td><code>&lt;出力先のフォルダ&gt;/&lt;業務の名前&gt;/</code></td></tr><tr><td>毎回</td><td>シナリオの JSON</td><td><code>&lt;出力先のフォルダ&gt;/&lt;業務の名前&gt;/シナリオ-&lt;工程&gt;.json</code></td></tr><tr><td>毎回</td><td>シナリオの HTML</td><td><code>&lt;出力先のフォルダ&gt;/&lt;業務の名前&gt;/シナリオ-&lt;工程&gt;.html</code></td></tr><tr><td>初回だけ</td><td>ツールのフォルダ</td><td><code>&lt;ツールのフォルダのパス&gt;/</code></td></tr></tbody></table><p class="note">作業用のファイルは、終わる前にスキルが消します。</p>
@@ -483,7 +458,7 @@ body{background:var(--so-bg);color:var(--so-fg);overflow-wrap:anywhere}
 <p class="note">6 つの段階、38 個の手順で動きます。印のある手順で、使う人の答えを待ちます。</p><div class="phase"><h3>1. 全スキル共通の決まりの読み込みと前提ツールの準備</h3><ol><li><span class="num">1-1</span><span>全スキル共通の決まりを読む</span><span></span></li><li><span class="num">1-2</span><span>前提ツールがあるかを探す</span><span></span></li><li><span class="num">1-3</span><span>不足している前提ツールをインストールするかをユーザーに聞く</span><span class="confirm">確認</span></li><li><span class="num">1-4</span><span>不足している前提ツールをインストールする</span><span></span></li></ol></div><div class="phase"><h3>2. 入力の確定</h3><ol><li><span class="num">2-1</span><span>依頼を読み取る</span><span></span></li><li><span class="num">2-2</span><span>依頼から読み取れなかった開始時の入力をユーザーに聞く</span><span class="confirm">確認</span></li><li><span class="num">2-3</span><span>一時フォルダを作る</span><span></span></li><li><span class="num">2-4</span><span>前の回の JSON を探して、形を確かめる</span><span></span></li><li><span class="num">2-5</span><span>前の回の JSON を読む</span><span></span></li></ol></div><div class="phase"><h3>3. 読む範囲の確定と束の決定</h3><ol><li><span class="num">3-1</span><span>入力の定義から読む範囲を確定する</span><span></span></li><li><span class="num">3-2</span><span>チャットで渡すパスの中の値をユーザーに聞く</span><span class="confirm">確認</span></li><li><span class="num">3-3</span><span>パスの中の値を候補から選ぶ</span><span></span></li><li><span class="num">3-4</span><span>業務の資料の置き場を束に切る</span><span></span></li><li><span class="num">3-5</span><span>確定した置き場の部分の JSON を書く</span><span></span></li></ol></div><div class="phase"><h3>4. 行の表と流れの表の作成とシナリオの作成</h3><ol><li><span class="num">4-1</span><span>束の一覧を 1 件ずつ処理する</span><span></span></li><li><span class="num">4-2</span><span>束の行を拾う</span><span></span></li><li><span class="num">4-3</span><span>行を分ける</span><span></span></li><li><span class="num">4-4</span><span>束の部分の JSON を書く</span><span></span></li><li><span class="num">4-5</span><span>総合の業務の結果と条件の組み合わせを決める</span><span></span></li><li><span class="num">4-6</span><span>結合の流れを決める</span><span></span></li><li><span class="num">4-7</span><span>流れの表を書く</span><span></span></li><li><span class="num">4-8</span><span>テストの決めごとで流れを数える</span><span></span></li><li><span class="num">4-9</span><span>流れの表の漏れと値の違いを別の文脈で確かめる</span><span></span></li><li><span class="num">4-10</span><span>確かめ役の指摘を流れの表に反映する</span><span></span></li><li><span class="num">4-11</span><span>シナリオを書く</span><span></span></li><li><span class="num">4-12</span><span>網羅の表の覆うべきものと、足りない箇所を決める</span><span></span></li><li><span class="num">4-13</span><span>まとめの部分の JSON を書く</span><span></span></li></ol></div><div class="phase"><h3>5. シナリオの JSON とシナリオの HTML の書き込みと確かめと、チャットの報告</h3><ol><li><span class="num">5-1</span><span>シナリオの JSON を書く</span><span></span></li><li><span class="num">5-2</span><span>シナリオの JSON の上書きをユーザーに聞く</span><span class="confirm">確認</span></li><li><span class="num">5-3</span><span>シナリオの JSON の形を確かめる</span><span></span></li><li><span class="num">5-4</span><span>シナリオの JSON のシナリオの決まりを確かめる</span><span></span></li><li><span class="num">5-5</span><span>シナリオの HTML を書く</span><span></span></li><li><span class="num">5-6</span><span>シナリオの HTML の上書きをユーザーに聞く</span><span class="confirm">確認</span></li><li><span class="num">5-7</span><span>シナリオの HTML を書いたあとの確かめをする</span><span></span></li><li><span class="num">5-8</span><span>シナリオの報告をチャットに表示する</span><span></span></li><li><span class="num">5-9</span><span>テストケースまでの依頼のとき、designing-black-box-test-cases を動かす</span><span></span></li><li><span class="num">5-10</span><span>中間成果物を消す</span><span></span></li></ol></div><div class="phase"><h3>6. 最終出力の確認とユーザーへの完了の報告</h3><ol><li><span class="num">6-1</span><span>最終出力を確かめて完了を報告する</span><span></span></li></ol></div>
 </section>
 <section class="chapter"><h2>7. スクリプトの一覧</h2>
-<table class="so-table tbl scripts"><thead><tr><th>スクリプト</th><th>役割</th><th>使う手順</th></tr></thead><tbody><tr><td><code>check-final-outputs.mjs</code></td><td>SKILL.md の最終出力の表の、出力の種類が「ファイル」と「フォルダ」の行を、作業フォルダの中身と比べる。</td><td>6-1</td></tr><tr><td><code>check-shape.mjs</code></td><td>確かめる JSON が、形のファイル(JSON Schema)に合うかを Ajv で確かめる。形のファイル自体が、閉じた形と必須の欄と空でない文字列を持つかも確かめる</td><td>4-11、4-12</td></tr><tr><td><code>read-request.mjs</code></td><td>依頼の文面(と、聞き取りの回答の文)から、この定義のファイル、業務の名前、工程、出力先のフォルダ、テストケースまでの依頼を読み取り、シナリオの JSON と HTML のパスを決めて、JSON で出す。パスは空白とかっこを含めて読む。</td><td>2-1、2-2</td></tr><tr><td><code>read-definition.mjs</code></td><td>入力の定義の JSON を確かめ、定義のパスの形に、業務のページと業務の名前から決めた値を当てて、読むファイルと見出し(確定した置き場)と、工程のテストの決めごとを確定する。読む範囲を、実行者の選び方で変えないようにする。</td><td>3-1</td></tr><tr><td><code>count-flows.mjs</code></td><td>実行者が事実だけを書いた流れの表から、数えるかと数えない理由はテストの決めごとの値で、区分と種類は流れの欄の値で決める。流れの表の段階で、結合では、差戻しもできない操作の記載も無い承認する人、結合の種類に無い種類、きっかけか相手の無い処理と連携、始まる画面か操作か行き先の無い画面の流れ、承認の順の承認でない段と承認する人の欠け、承認する人が 1 人でない差戻しと、行の表の「承認の経路」「外部連携」の行で、どの流れの出典にも欄「流れにしない行」にも無いものと、承認のノードの表で「許可」の引戻し、取止め、否認、保留、代理で、流れの表に無いものを出し、総合では、総合の種類に無い種類と欄の不足を出す。同じ流れの表と決めごとなら、何度実行しても同じ結果になる。</td><td>4-8、4-10</td></tr><tr><td><code>find-prev-json.mjs</code></td><td>出力先のフォルダの直下に、前の回のシナリオの JSON(シナリオ-&lt;工程&gt;.json)があるかを探し、あれば形が決まりに合うかを確かめる。</td><td>2-4</td></tr><tr><td><code>split-bundles.mjs</code></td><td>確定した置き場の業務の資料の見出しを、本文の行の数の和が 2000 行を超えない束に、置き場の順に切り、束の一覧を JSON に書く。</td><td>3-4</td></tr><tr><td><code>assemble-part.mjs</code></td><td>置き場、行の表、シナリオの案などの JSON を、write-scenarios-json.js が読む部分の JSON 1 つに束ねる。部分の番号が 1 のときは 置き場.json から、束の番号のときは、その束の行の下書きと行の表から、束のあとの番号のときは、数えた流れ、シナリオの案、覆うべきもの、指摘から作る。束のあとの部分は、シナリオの案と数える流れが 1 対 1 で合うことを確かめ、欄 種類、区分、出典の区分を、数えた流れから入れる。</td><td>3-5、4-4、4-13</td></tr><tr><td><code>extract-rows.mjs</code></td><td>束の範囲の見出しの本文から、箇条書きの行、表のデータ行、後に続く業務へ渡すものを書いた文の行を、1 つ残らず拾い、行の表の下書きを書く。パスワードの字は read-masked.mjs と同じ決まりで伏せる。</td><td>4-2</td></tr><tr><td><code>make-rows.mjs</code></td><td>AI が行の番号と分類だけを書いた分類のファイルから、原文を写して、行の表を作る。分類のない行は外れにする。</td><td>4-3</td></tr><tr><td><code>check-rows.mjs</code></td><td>AI が分類を付けた行の表が、下書きの行を 1 つも消さず、原文を変えず、どの行も分類を持ち、分類ごとの欄を埋めていること、下書きにない行が無いことを確かめる。実行のたびに、結果を記録のファイルへ追記する。</td><td>4-3</td></tr><tr><td><code>check-nodes.mjs</code></td><td>承認のノードの表で、「許可」の操作、差戻し先、分かれる条件のすべてに、業務の資料との照らし合わせの行があり、「無い」と「食い違い」の行に指摘があることを確かめる。</td><td>4-6</td></tr><tr><td><code>check-sentences.mjs</code></td><td>シナリオの案かシナリオの JSON の欄「シナリオ」の各件のシナリオ文と欄「要素」が、references/シナリオ文の書き方.json の決まりに合うかを確かめる</td><td>4-11</td></tr><tr><td><code>write-scenarios-json.js</code></td><td>AI が書いた部分の JSON を束ねて、シナリオに ID(SC-&lt;番号&gt;)、仮に決めた点に番号、指摘に番号を振り、網羅の表を作り、形とシナリオの決まりを通ったときだけ、シナリオの JSON(シナリオ-&lt;工程&gt;.json)を書く。前の回の JSON があるときは、同じ名前のシナリオの ID と番号を引き継ぐ。出力のシナリオは、今回の数える流れの分だけにする。</td><td>5-1</td></tr><tr><td><code>check-scenarios-json.js</code></td><td>シナリオの JSON(シナリオ-&lt;工程&gt;.json)の、形のファイル(references/シナリオの JSON の形.schema.json)で書けない決まり(ID と番号の重複、ID と番号が JSON の中にあること、網羅の ○ と × と理由の食い違い、識別の重複と作り方の食い違い、数えた流れとシナリオの 1 対 1、テストの決めごとの全件)を確かめる。直接実行すると、先に check-shape.mjs で形(欄の抜け、型、決まった値の外)を確かめる</td><td>5-3</td></tr><tr><td><code>check-scenarios.js</code></td><td>シナリオの JSON(シナリオ-&lt;工程&gt;.json)が、シナリオの決まり(すべてのシナリオが実在する出典を持つ、仮に決めた点がシナリオから指される、網羅の × の行が足りない箇所と指摘を持つ、出典が確定した置き場の中にある)に合うかを確かめる。工程が総合で「業務の結果を変える条件」の置き場に条件の表があるときは、表の形と、表の全部の行がどれかのシナリオの出典か、数えなかった流れの出典にあることも確かめる。</td><td>5-4</td></tr><tr><td><code>write-html.mjs</code></td><td>シナリオの JSON から、render-scenarios-html.js でシナリオの HTML を作り、書く先に同じ中身のファイルがあれば書かず、違う中身のファイルがあれば --yes があるときだけ上書きする。</td><td>5-5</td></tr><tr><td><code>show-report.mjs</code></td><td>シナリオの JSON から、シナリオの件数、網羅の ○ と × と全件の数、前の回との差、足りない箇所と仮に決めた点の件数、指摘の種類ごとの件数、読んだファイルの数、数えなかった流れの件数を数え、チャットに出す報告「シナリオを作りました」の文面を作る。</td><td>5-8</td></tr><tr><td><code>check-html-written.mjs</code></td><td>write-html.mjs が書いたシナリオの HTML が、書く先のパスにあり、空でなく、HTML の文書の宣言で始まることを確かめる。</td><td>5-7</td></tr></tbody></table>
+<table class="so-table tbl scripts"><thead><tr><th>スクリプト</th><th>役割</th><th>使う手順</th></tr></thead><tbody><tr><td><code>check-final-outputs.mjs</code></td><td>SKILL.md の最終出力の表の、出力の種類が「ファイル」と「フォルダ」の行を、作業フォルダの中身と比べる。</td><td>6-1</td></tr><tr><td><code>check-shape.mjs</code></td><td>確かめる JSON が、形のファイル(JSON Schema)に合うかを Ajv で確かめる。形のファイル自体が、閉じた形と必須の欄と空でない文字列を持つかも確かめる</td><td>4-11、4-12</td></tr><tr><td><code>read-request.mjs</code></td><td>依頼の文面(と、聞き取りの回答の文)から、この定義のファイル、業務の名前、工程、出力先のフォルダ、テストケースまでの依頼を読み取り、シナリオの JSON と HTML のパスを決めて、JSON で出す。パスは空白とかっこを含めて読む。</td><td>2-1、2-2</td></tr><tr><td><code>read-definition.mjs</code></td><td>入力の定義の JSON を確かめ、定義のパスの形に、業務のページと業務の名前から決めた値を当てて、読むファイルと見出し(確定した置き場)と、工程のテストの決めごとを確定する。読む範囲を、実行者の選び方で変えないようにする。</td><td>3-1</td></tr><tr><td><code>count-flows.mjs</code></td><td>実行者が事実だけを書いた流れの表から、数えるかと数えない理由はテストの決めごとの値で、区分と種類は流れの欄の値で決める。流れの表の段階で、結合では、差戻しもできない操作の記載も無い承認する人、結合の種類に無い種類、きっかけか相手の無い処理と連携、始まる画面か操作か行き先の無い画面の流れ、承認の順の承認でない段と承認する人の欠け、承認する人が 1 人でない差戻しと、行の表の「承認の経路」「外部連携」の行で、どの流れの出典にも欄「流れにしない行」にも無いものと、承認のノードの表で「許可」の引戻し、取止め、否認、保留、代理で、流れの表に無いものを出し、総合では、総合の種類に無い種類と欄の不足を出す。総合で条件の表の行を出典に持つ流れは、決めごとにかかわらず数える。同じ流れの表と決めごとなら、何度実行しても同じ結果になる。</td><td>4-8</td></tr><tr><td><code>find-prev-json.mjs</code></td><td>出力先のフォルダの直下に、前の回のシナリオの JSON(シナリオ-&lt;工程&gt;.json)があるかを探し、あれば形が決まりに合うかを確かめる。</td><td>2-4</td></tr><tr><td><code>split-bundles.mjs</code></td><td>確定した置き場の業務の資料の見出しを、本文の行の数の和が 2000 行を超えない束に、置き場の順に切り、束の一覧を JSON に書く。</td><td>3-4</td></tr><tr><td><code>assemble-part.mjs</code></td><td>置き場、行の表、シナリオの案などの JSON を、write-scenarios-json.js が読む部分の JSON 1 つに束ねる。部分の番号が 1 のときは 置き場.json から、束の番号のときは、その束の行の下書きと行の表から、束のあとの番号のときは、数えた流れ、シナリオの案、覆うべきもの、指摘から作る。束のあとの部分は、シナリオの案と数える流れが 1 対 1 で合うことを確かめ、欄 種類、区分、出典の区分を、数えた流れから入れる。</td><td>3-5、4-4、4-13</td></tr><tr><td><code>extract-rows.mjs</code></td><td>束の範囲の見出しの本文から、箇条書きの行、表のデータ行、後に続く業務へ渡すものを書いた文の行を、1 つ残らず拾い、行の表の下書きを書く。パスワードの字は read-masked.mjs と同じ決まりで伏せる。</td><td>4-2</td></tr><tr><td><code>make-rows.mjs</code></td><td>AI が行の番号と分類だけを書いた分類のファイルから、原文を写して、行の表を作る。分類のない行は外れにする。</td><td>4-3</td></tr><tr><td><code>check-rows.mjs</code></td><td>AI が分類を付けた行の表が、下書きの行を 1 つも消さず、原文を変えず、どの行も分類を持ち、分類ごとの欄を埋めていること、下書きにない行が無いことを確かめる。実行のたびに、結果を記録のファイルへ追記する。</td><td>4-3</td></tr><tr><td><code>check-nodes.mjs</code></td><td>承認のノードの表で、「許可」の操作、差戻し先、分かれる条件のすべてに、業務の資料との照らし合わせの行があり、「無い」と「食い違い」の行に指摘があることを確かめる。</td><td>4-6</td></tr><tr><td><code>check-sentences.mjs</code></td><td>シナリオの案かシナリオの JSON の欄「シナリオ」の各件のシナリオ文と欄「要素」が、assets/シナリオ文の書き方.json の決まりに合うかを確かめる</td><td>4-11</td></tr><tr><td><code>write-scenarios-json.js</code></td><td>AI が書いた部分の JSON を束ねて、シナリオに ID(SC-&lt;番号&gt;)、仮に決めた点に番号、指摘に番号を振り、網羅の表を作り、形とシナリオの決まりを通ったときだけ、シナリオの JSON(シナリオ-&lt;工程&gt;.json)を書く。前の回の JSON があるときは、同じ名前のシナリオの ID と番号を引き継ぐ。出力のシナリオは、今回の数える流れの分だけにする。</td><td>5-1</td></tr><tr><td><code>check-scenarios-json.js</code></td><td>シナリオの JSON(シナリオ-&lt;工程&gt;.json)の、形のファイル(references/シナリオの JSON の形.schema.json)で書けない決まり(ID と番号の重複、ID と番号が JSON の中にあること、網羅の ○ と × と理由の食い違い、識別の重複と作り方の食い違い、数えた流れとシナリオの 1 対 1、テストの決めごとの全件)を確かめる。直接実行すると、先に check-shape.mjs で形(欄の抜け、型、決まった値の外)を確かめる</td><td>5-3</td></tr><tr><td><code>check-scenarios.js</code></td><td>シナリオの JSON(シナリオ-&lt;工程&gt;.json)が、シナリオの決まり(すべてのシナリオが実在する出典を持つ、仮に決めた点がシナリオから指される、網羅の × の行が足りない箇所と指摘を持つ、出典が確定した置き場の中にある)に合うかを確かめる。工程が総合で「業務の結果を変える条件」の置き場に条件の表があるときは、表の形と、表の全部の行がどれかのシナリオの出典か、数えなかった流れの出典にあることも確かめる。</td><td>5-4</td></tr><tr><td><code>write-html.mjs</code></td><td>シナリオの JSON から、render-scenarios-html.js でシナリオの HTML を作り、書く先に同じ中身のファイルがあれば書かず、違う中身のファイルがあれば --yes があるときだけ上書きする。</td><td>5-5</td></tr><tr><td><code>show-report.mjs</code></td><td>シナリオの JSON から、シナリオの件数、網羅の ○ と × と全件の数、前の回との差、足りない箇所と仮に決めた点の件数、指摘の種類ごとの件数、読んだファイルの数、数えなかった流れの件数を数え、チャットに出す報告「シナリオを作りました」の文面を作る。</td><td>5-8</td></tr><tr><td><code>check-html-written.mjs</code></td><td>write-html.mjs が書いたシナリオの HTML が、書く先のパスにあり、空でなく、HTML の文書の宣言で始まることを確かめる。</td><td>5-7</td></tr></tbody></table>
 </section>
 </div></main>
 <div id="modal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="mhead"><span class="fname" id="mt"></span><button type="button" class="so-btn" id="mx">閉じる</button></div><div id="mb"></div></div></div>
@@ -670,7 +645,7 @@ body{background:var(--so-bg);color:var(--so-fg);overflow-wrap:anywhere}
   function folderToHtml(text) {
     var items = folderParse(text);
     return '<ul class="sv-tree">' + items.map(function (it) {
-      return '<li class="sv-node" style="padding-left:' + (it.depth * 20) + 'px"><span class="sv-ico ' + (it.dir ? 'sv-dir' : 'sv-file') + '">' + (it.dir ? '▸' : '·') + '</span><span class="sv-name">' + esc(it.name) + '</span>' +
+      return '<li class="sv-node" style="padding-left:calc(var(--so-space-xl, 20px) * ' + it.depth + ')"><span class="sv-ico ' + (it.dir ? 'sv-dir' : 'sv-file') + '">' + (it.dir ? '▸' : '·') + '</span><span class="sv-name">' + esc(it.name) + '</span>' +
         (it.secret ? '<span class="sv-secret">秘密の値</span>' : '') + '</li>';
     }).join('') + '</ul>';
   }

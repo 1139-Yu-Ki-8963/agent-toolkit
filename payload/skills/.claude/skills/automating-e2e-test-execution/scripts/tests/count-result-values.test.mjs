@@ -21,6 +21,7 @@ const write = (values) => {
   fs.writeFileSync(f, JSON.stringify({ 工程: '結合', テストケース: values.map((v, i) => ({ ID: `TC-00${i + 1}`, 結果: { 結果: v } })) }));
   return f;
 };
+// 中止のときの「理由: 」と「ユーザーが次にすること: 」の連続する 2 行を見分ける
 const twoLines = (r) => assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/m);
 
 test('値ごとの行の数と、終わりの条件の結果の行「- 結果の件数: …」を出す', () => {
@@ -32,14 +33,17 @@ test('値ごとの行の数と、終わりの条件の結果の行「- 結果の
 test('0 行でも数えられ、ID と数のほかの字を出さない', () => {
   const r = run(write([]));
   assert.equal(r.status, 0, r.stderr);
+  // 0 行の入力で、合格、不合格、保留がどれも 0 件と出ることを確かめる
   assert.match(r.stdout, /- 結果の件数: 合格 0 件、不合格\(アプリの不具合の候補\) 0 件、保留 0 件/);
 });
 
 test('結果が「実行前」のままの行か、値の外の行があるときは 1 で、その行の ID を標準エラーに出し、2 行を出す', () => {
   const r = run(write(['合格', '実行前', 'はい']));
   assert.equal(r.status, 1);
+  // 値の外の行が、ID と値を持って出ることを確かめる
   assert.match(r.stderr, /TC-002\("実行前"\)、TC-003\("はい"\)/);
   twoLines(r);
+  // 合格 1 件が件数の行に出ることを確かめる
   assert.match(r.stdout, /- 結果の件数: 合格 1 件/);
 });
 
@@ -53,6 +57,7 @@ test('呼び出しの誤りと、読めない JSON と、欄「テストケー�
   fs.writeFileSync(f, '{"工程":"結合"}');
   const r = run(f);
   assert.equal(r.status, 2);
+  // 欄「テストケース」のない JSON が、配列の外れになることを確かめる
   assert.match(r.stderr, /欄「テストケース」の配列がない/);
   twoLines(r);
 });

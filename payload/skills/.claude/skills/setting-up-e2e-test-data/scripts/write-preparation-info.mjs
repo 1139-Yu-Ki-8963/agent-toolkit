@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 準備情報の下書きを、今の 準備情報.json と 準備情報.html と比べ、この実行の前からあり中身が違うファイルがあるときは書かずに止め、ほかのときは、違うか、ないファイルだけを書き(準備情報.json は下書きの写し、準備情報.html は build-preparation-info.mjs で作る)。
+// 目的: 準備情報の下書きを、今の 準備情報.json と 準備情報.html と比べ、この実行の前からあり中身が違うファイルがあるときは書かずに止め、ほかのときは、違うか、ないファイルだけを書き(準備情報.json は下書きに識別と番号を補ったもの、準備情報.html は build-preparation-info.mjs で作る)。
 // 引数: [--overwrite] [--written "<この実行で書いたパス>"]... "<準備情報の下書きの JSON>" "<e2e のフォルダ>"
 // 読むもの: <準備情報の下書きの JSON>、<e2e のフォルダ>/info/準備情報.json、<e2e のフォルダ>/reports/準備情報.html(build-preparation-info.mjs が読む)
 // 書くもの: <e2e のフォルダ>/info/準備情報.json、<e2e のフォルダ>/reports/準備情報.html。標準出力に {"results": [{"path", "state"}]} の JSON(state は「同じ」か「この実行で書いた」)。上書きするファイルがあるときは、標準出力に「上書きするパス: <パス>」の行
@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { writePreparationInfo } from './build-preparation-info.mjs';
 
 const here = path.dirname(fs.realpathSync(fileURLToPath(import.meta.url)));
 const builder = path.join(here, 'build-preparation-info.mjs');
@@ -49,8 +50,7 @@ const results = [];
 if (stateOf(info) === '同じ') results.push({ path: info, state: '同じ' });
 else {
   try {
-    fs.mkdirSync(path.dirname(info), { recursive: true });
-    fs.copyFileSync(draft, info);
+    writePreparationInfo(draft, info);
   } catch {
     stop(`${info} を書けない。`, `${e2e}/ に書けるかを確かめてから、もう一度依頼する。`);
   }

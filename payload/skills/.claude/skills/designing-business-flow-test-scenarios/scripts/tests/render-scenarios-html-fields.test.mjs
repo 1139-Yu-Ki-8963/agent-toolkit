@@ -19,6 +19,7 @@ const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'render-
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const make = (json, name) => { const out = path.join(tmp, name + '.html'); const r = spawnSync(process.execPath, [render, json, out], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return fs.readFileSync(out, 'utf8'); };
 const newJson = (s) => path.join(here, '新しい欄の見本', `シナリオ-${s}.json`);
+// 帯と表は改行を含むので、次の閉じタグまでを、改行を含めて最短で取る。タグは列の区切りに置き換える
 const bandOf = (html) => html.match(/<div class="sec so-card scopebar"[\s\S]*?<\/div>/)[0];
 const head = (html) => (html.match(/<table class="mx scn2[^"]*">[\s\S]*?<\/thead>/) || [''])[0].replace(/<[^>]+>/g, ',').replace(/,+/g, ',');
 
@@ -36,6 +37,7 @@ test('結合(新しい欄あり): 区分のカードを出さず、区分の件�
   for (const s of ['すべて 5', '内部結合 4', '外部結合 1']) assert.ok(html.includes('>' + s + '</button>'), s);
   assert.equal(head(html), ',ID,シナリオ文,区分,出典,');
   assert.ok(html.includes('class="srcpill sp-dd">詳細設計</span>'));
+  // 最初の流れの行だけを、改行を含めて最短で取り、次の行を混ぜない
   const detail = html.match(/<tr class="scn-flow"[\s\S]*?<\/tr>/)[0];
   assert.deepEqual([...detail.matchAll(/<dt>([^<]*)<\/dt>/g)].map((m) => m[1]), ['始点', '終点', '受け渡すデータ', '受け渡し後の期待結果']);
   assert.ok(!detail.includes('scn-sentence'), '詳細にシナリオ文を出さない');
@@ -47,6 +49,7 @@ test('総合(新しい欄あり): 帯は濃い緑、一覧は 4 列、詳細は�
   const html = make(newJson('総合'), 'all');
   assert.ok(bandOf(html).includes('data-stg="all"') && bandOf(html).includes('このシナリオで見ること:</b> 業務の結果が、要件どおりになるか(請求、返金、状態、相手に届くもの)'));
   assert.ok(html.includes('受注の業務の結果と、結果を左右する条件') && html.includes('条件の組み合わせ 1 つが、シナリオ 1 件'));
+  // 条件の表だけを、改行を含めて最短で取り、ほかの表を混ぜない
   const cond = html.match(/<table class="mx cond">[\s\S]*?<\/table>/)[0];
   assert.ok(cond.includes('<b>差戻し</b>') && cond.includes('<b>判断前</b>') && cond.includes('<b>承認待ち</b>'));
   assert.ok(!cond.includes('<b>承認</b>') && !cond.includes('<b>取り消さない</b>'), '多数の値は太字にしない');
@@ -55,6 +58,7 @@ test('総合(新しい欄あり): 帯は濃い緑、一覧は 4 列、詳細は�
   assert.equal(head(html), ',ID,シナリオ文,出典,前後に連結するシナリオ,');
   assert.ok(html.includes('<td class="chaincol">') && html.includes('.mx td.chaincol{min-width:9em}') && html.includes('.mx.scn2 td.chaincol{width:5.5em;min-width:5.5em;white-space:normal;overflow-wrap:anywhere}'));
   assert.ok(html.includes('前: <a class="mono" href="#sc-001">SC-001</a>') && html.includes('次: <a class="mono" href="#sc-005">SC-005</a>'));
+  // 最初の流れの行だけを、改行を含めて最短で取り、次の行を混ぜない
   const detail = html.match(/<tr class="scn-flow"[\s\S]*?<\/tr>/)[0];
   assert.deepEqual([...detail.matchAll(/<dt>([^<]*)<\/dt>/g)].map((m) => m[1]), ['誰が', 'どんな状態で', '確かめる業務の結果']);
   assert.ok(detail.indexOf('class="fc-head"') < detail.indexOf('<dt>誰が') && detail.indexOf('結果を左右する条件') < detail.indexOf('class="steps2"'));

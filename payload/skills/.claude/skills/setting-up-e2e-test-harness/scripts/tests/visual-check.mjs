@@ -3,7 +3,7 @@
 // 引数: <HTML のパス>...(1 つ以上)。--json を付けると、結果を JSON で出す
 // 読むもの: 引数の HTML
 // 書くもの: なし
-// 終了コード: 0 は違反なし。1 は違反あり(標準出力に、HTML ごとに 1 行 1 件)。2 は引数の誤り。3 は Playwright がない。5 はブラウザを起動できない
+// 終了コード: 0 は違反なし。1 は違反あり(標準出力に、HTML ごとに 1 行 1 件)。2 は引数の誤り。5 はブラウザを起動できない。6 は Playwright がない
 // 確かめること:
 //   1. 本文の見出しと文の要素が、どれも白い枠(背景が --so-surface で、枠の線を持つ要素)の中にある
 //   2. 白い枠の中に、線付きの枠(4 辺に線を持つ、行の中に並ばない要素)が入っていない。data-so-keep を持つ要素の中と、その要素自身は除く
@@ -35,6 +35,7 @@ export function loadPlaywright() {
 function audit(opts) {
   const out = [];
   const add = (check, el, extra) => { out.push({ check, where: describe(el), text: extra || '' }); };
+  // 指摘する要素を見分けられるように、1 つ目のクラス名を空白で区切って取り出すため
   const describe = (e) => (e.id ? '#' + e.id : e.tagName.toLowerCase() + (e.className && typeof e.className === 'string' ? '.' + e.className.split(/\s+/)[0] : ''));
   const probe = document.createElement('div');
   probe.style.cssText = 'position:absolute;visibility:hidden;background:var(--so-surface,#fff)';
@@ -42,9 +43,13 @@ function audit(opts) {
   const surface = getComputedStyle(probe).backgroundColor;
   probe.remove();
   const parse = (c) => {
+    // rgb() か rgba() の色の字から、中の値を取り出すため
     const m = String(c).match(/rgba?\(([^)]+)\)/);
+    // 色の値を空白、カンマ、/ で区切り、数に直すため
     if (m) { const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; }
+    // color(srgb …) の形の色の字から、中の値を取り出すため
     const s = String(c).match(/color\(srgb ([^)]+)\)/);
+    // color(srgb) の値を空白と / で区切り、数に直すため
     if (s) { const p = s[1].split(/[ /]+/).map(Number); return { r: p[0] * 255, g: p[1] * 255, b: p[2] * 255, a: p.length > 3 ? p[3] : 1 }; }
     return { r: 0, g: 0, b: 0, a: 0 };
   };
@@ -76,6 +81,7 @@ function audit(opts) {
     const tag = e.tagName;
     if (['TD', 'TH', 'BUTTON', 'INPUT', 'SELECT', 'TEXTAREA', 'SUMMARY', 'DIALOG', 'IMG', 'SVG', 'A'].includes(tag)) return;
     const s = getComputedStyle(e);
+    // inline で始まる表示の要素と contents の要素は、調べる対象から外すため
     if (/^inline/.test(s.display) || s.display === 'contents') return;
     if (!fourSides(s)) return;
     // 状態の札、小さな印、押す道具は、枠ではなく部品とする
@@ -105,6 +111,7 @@ function audit(opts) {
 
   // 4. 見える文の「-」とファイルの場所
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  // フォルダの区切りと拡張子を持つ字を、ファイルの場所として見つけるため
   const PATH = /(?:[^\s/:()「」、。]+\/)+[^\s/:()「」、。]*\.(?:md|json|js|mjs|cjs|html|css|txt|csv|png|jpg|log|ya?ml|tsx?|sql|sh)\b/;
   const seen = new Set();
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -112,13 +119,17 @@ function audit(opts) {
     if (!e || !visible(e) || e.closest('script,style,template,noscript') || inRecord(e)) continue;
     const t = n.textContent.trim();
     if (!t) continue;
+    // 横線 1 字だけの値を見つけるため
     if (/^[-−–—]$/.test(t)) add('「-」だけの値', e, t);
+    // ファイルの場所のうち、URL(:// を持つ字)を除いて指摘するため
     else if (PATH.test(t) && !/:\/\//.test(t)) add('ファイルの場所', e, t.slice(0, 50));
   }
   document.querySelectorAll('h1,h2,h3,h4,p,dt,dd,td,th,li,div,span,small,b').forEach((e) => {
     if (!visible(e) || e.closest('script,style,template') || inRecord(e) || seen.has(e)) return;
     if (e.children.length > 3) return;
+    // 改行や続く空白を 1 つの空白にそろえ、末尾の形を調べるため
     const t = e.textContent.replace(/\s+/g, ' ').trim();
+    // 末尾が空白と横線の見出しを見つけるため。直前に + がある字は除く
     if (t.length > 1 && /\s[-−–—]$/.test(t) && !/[+＋]/.test(t.slice(-4))) add('見出しにつながった「-」', e, t.slice(-30));
   });
 
@@ -179,15 +190,15 @@ export async function launch(pw) {
   try { return await pw.chromium.launch(); } catch (e) { const err = new Error(String(e.message).split('\n')[0]); err.code = 'LAUNCH'; throw err; }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const asJson = args.includes('--json');
   const files = args.filter((a) => a !== '--json');
-  if (!files.length) { process.stderr.write('使い方: node check-visual.mjs <HTML のパス>... [--json]\n'); process.exit(2); }
+  if (!files.length) { process.stderr.write('失敗: HTML のパスがない。直し方: node visual-check.mjs <HTML のパス>... [--json] の形で実行し直す\n'); process.exit(2); }
   const pw = loadPlaywright();
-  if (!pw) { process.stderr.write('失敗: Playwright がない(NODE_PATH に playwright-core の置き場を入れる)\n'); process.exit(3); }
+  if (!pw) { process.stderr.write('失敗: Playwright がない(NODE_PATH に playwright-core の置き場を入れる)\n'); process.exit(6); }
   let browser;
-  try { browser = await launch(pw); } catch (e) { process.stderr.write('失敗: ブラウザを起動できない(' + e.message + ')\n'); process.exit(5); }
+  try { browser = await launch(pw); } catch (e) { process.stderr.write('失敗: ブラウザを起動できない(' + e.message + ')。直し方: Chromium を入れるか、サンドボックスの外で実行し直す\n'); process.exit(5); }
   const all = [];
   for (const f of files) { try { all.push(...await auditFile(pw, browser, f)); } catch (e) { all.push({ file: f, width: 0, scheme: '-', check: '開けない', where: '', text: String(e.message).split('\n')[0] }); } }
   await browser.close();

@@ -37,6 +37,7 @@ test('--from は、試しを書く行のファイルを書き、e2e を実行し
   assert.equal(fs.readFileSync(path.join(e2e, 'cases', '結合', '試し-TC-001.e2e.ts'), 'utf8'), "import { test } from '../../lib/fixtures.ts';\n");
   assert.equal(fs.existsSync(path.join(e2e, 'cases', '結合', '試し-TC-002.e2e.ts')), false);
   assert.equal(fs.readFileSync(path.join(e2e, 'work', 'logs', 'npm-args.txt'), 'utf8'), 'run e2e -- run --tag try --output work/results/try lib/ cases/結合/');
+  // 出力に、試しのテストの題名が出ることを確かめるため
   assert.match(r.stdout, /試し 結合-TC-001/);
 });
 
@@ -52,7 +53,9 @@ test('report.json がないときは、終了コード 1 と理由の 2 行で�
   const { e2e, json } = setup('c');
   const r = run({ FAKE_REPORT: '0' }, e2e, '結合', '--from', json);
   assert.equal(r.status, 1);
+  // 理由の行が、試しの結果がないことと e2e の出力の最後の行を出すことを確かめるため
   assert.match(r.stderr, /^理由: 試しのテストの結果 work\/results\/try\/report.json がない\(e2e の出力の最後の行\)$/m);
+  // ユーザーが次にすることの行が出ることを確かめるため
   assert.match(r.stderr, /^ユーザーが次にすること: /m);
 });
 
@@ -61,6 +64,7 @@ test('試しを書く行が中身を持たないときと、引数の誤りは�
   fs.writeFileSync(json, JSON.stringify({ 行: [{ ID: 'TC-001', 種類: '一致', 試しを書く: true }] }));
   const r = run({ FAKE_REPORT: '1' }, e2e, '結合', '--from', json);
   assert.equal(r.status, 2);
+  // エラーに、対象の ID が出ることを確かめるため
   assert.match(r.stderr, /TC-001/);
   assert.equal(run({}, e2e, '結合').status, 2);
 });

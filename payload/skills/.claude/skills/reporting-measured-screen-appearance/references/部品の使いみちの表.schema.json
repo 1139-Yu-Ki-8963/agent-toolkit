@@ -1,0 +1,98 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "部品の使いみちの表の形",
+  "description": "assets/部品の使いみちの表.json の形。画面に出た要素を、部品の使いみちに分ける条件を持つ。使いみちは、9 つの名前のすべてを 1 回ずつ持つ",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "説明",
+    "使いみち"
+  ],
+  "properties": {
+    "説明": {
+      "type": "string",
+      "minLength": 1
+    },
+    "使いみち": {
+      "type": "array",
+      "minItems": 9,
+      "maxItems": 9,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "使いみち",
+          "標準のタグ",
+          "条件"
+        ],
+        "properties": {
+          "使いみち": {
+            "enum": [
+              "画面の題名",
+              "ボタン",
+              "入力欄",
+              "選択欄",
+              "メッセージの欄",
+              "一覧の表",
+              "一覧の見出しのセル",
+              "一覧のセル",
+              "ページ送りのリンク"
+            ]
+          },
+          "標準のタグ": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*$"
+          },
+          "条件": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "minProperties": 1,
+                "required": [],
+              "properties": {
+                "タグ": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9]*$"
+                  }
+                },
+                "種類の属性": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "クラスに含む語": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "独自のタグ名に含む語": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "独自のタグ名の正規表現": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

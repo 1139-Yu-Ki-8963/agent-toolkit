@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: scripts/check-test-cases-json.js が designing-black-box-test-cases の同じ名前のファイルと 1 字も違わないことと、テストケースの JSON を読んで準備(場所の JSON、突き合わせ、準備の検査)ができることと、元のテストケースの JSON を書き換えないことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の test-cases-json.mjs、check-test-cases-json.js、inspect-test-case-json.mjs、write-test-case-place.mjs、write-matching.mjs、check-e2e-setup.mjs、designing-black-box-test-cases の check-test-cases-json.js と samples/テストケース-単体.json
+// 読むもの: 1 つ上の test-cases-json.mjs、check-test-cases-json.js、inspect-test-case-json.mjs、write-test-case-place.mjs、write-matching.mjs、check-e2e-setup.mjs、designing-black-box-test-cases の check-test-cases-json.js と samples/テストケース-単体.json、このスキルと designing-black-box-test-cases の references/テストケースの JSON の形.schema.json と references/テストケースの JSON の形.つながり.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
@@ -41,6 +41,7 @@ test('前提条件の 1 文は、役割、画面の名前と URL か仮の番号
 });
 
 test('テストケースの表の形は、ID、前提条件、つながる前の行、準備、番号付きの手順と期待結果を持ち、元の文を探す字に JSON の欄の字を含む', () => {
+  // 番号付きの手順を持つテストケースの表を、JSON にして検査の材料にするため
   const obj = validCases('| ID | 前提条件 | つながる前の行 | 準備 | 手順 | 期待結果 |\n|---|---|---|---|---|---|\n| TC-001 | だれ: 店員。画面: 一覧(/list)。データ: なし。 | なし | なし | 1. 開く。 2. 押す。 | 2. 出る。 |\n| TC-002 | だれ: 店長。画面: 詳細(/d)。データ: なし。 | TC-001 | 値: 3 | 1. 押す。 | 1. 出る。 |\n');
   const t = casesTable(obj);
   const col = (n) => t.cols.indexOf(n);
@@ -61,6 +62,7 @@ test('JSON のテストケースを読んで、形の確かめ、場所の JSON�
   const e2e = path.join(app, 'e2e');
   fs.mkdirSync(path.join(e2e, 'secrets'), { recursive: true });
   fs.writeFileSync(path.join(e2e, 'secrets', 'users.env'), 'E2E_USER_CLERK_ID=clerk.k7q2\nE2E_USER_CLERK_ROLE=店員\nE2E_USER_CLERK_PASSWORD=Zq9-clerk-Xw7\n');
+  // /orders/:id の形の画面を持つテストケースの表を、JSON にして材料にするため
   const src = validCases('| ID | 前提条件 | つながる前の行 | 準備 | 手順 | 期待結果 |\n|---|---|---|---|---|---|\n| TC-001 | だれ: 店員。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | なし | なし | 1. 開く。 2. 見る。 | 2. 注文が出る。 |\n| TC-002 | だれ: 店員。画面: 注文の詳細(/orders/:id)。データ: 注文が 1 件ある。 | TC-001 | なし | 1. 開く。 2. 見る。 | 2. 状態が出る。 |\n', '結合');
   const srcPath = put(path.join(tmp, 'docs', 'テストケース-結合.json'), src);
   const before = sha(srcPath);

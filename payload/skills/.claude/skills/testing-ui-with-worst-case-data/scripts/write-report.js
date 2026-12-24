@@ -3,7 +3,7 @@
 // 引数: --tmp <一時フォルダのパス> [--answer overwrite]
 // 読むもの: <一時フォルダ>/report.json、photos.json、confirmed-input.json(レポートの置き場と部品の名前)、compare.json、書く先の崩れのレポート
 // 書くもの: <一時フォルダ>/report.html、<一時フォルダ>/report-line.txt(render-report.js の「書いた:」の行)、<一時フォルダ>/compare.json、<レポートの置き場>/<部品の名前>.崩れのレポート.html(書く先にないときと、--answer overwrite のとき)
-// 終了コード: 0 は書いたか、中身が同じで書かなかった(標準出力に「書いた: <パス>」「変更なし: <パス>」「上書きした: <パス>」のどれか 1 行)。3 は上書きするファイルがある(標準出力に「上書きするファイル: <パス>」の 1 行。書かない)。2 は中止か呼び出しの誤り(標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
+// 終了コード: 0 は書いたか、中身が同じで書かなかった(標準出力に「書いた: <パス>」「変更なし: <パス>」「上書きした: <パス>」のどれか 1 行)。4 は上書きするファイルがある(標準出力に「上書きするファイル: <パス>」の 1 行。書かない)。2 は中止か呼び出しの誤り(標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -60,7 +60,7 @@ function run(argv) {
   const c = spawnSync(process.execPath, [path.join(HERE, 'texts-for-user.js'), 'record-compare', '--tmp', tmp, '--output', '崩れのレポート', '--path', report.file, '--write', html], { encoding: 'utf8' });
   if (c.status !== 0) throw new Stop(report.file + ' と ' + html + ' を比べられない(' + firstLine(c.stderr) + ')。', '標準エラーの理由を確かめ、そのファイルの権限を確かめてから、もう一度実行する。');
   const result = c.stdout.trim();
-  if (result === '違う') return { code: 3, out: '上書きするファイル: ' + report.file + '\n' };
+  if (result === '違う') return { code: 4, out: '上書きするファイル: ' + report.file + '\n' };
   if (result === '同じ') return { code: 0, out: '変更なし: ' + report.file + '\n' };
   copy(html, report.file, report.dir);
   return { code: 0, out: '書いた: ' + report.file + '\n' };

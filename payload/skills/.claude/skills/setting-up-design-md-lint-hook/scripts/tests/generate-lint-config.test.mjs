@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: generate-lint-config.mjs が、値から lint の設定と検査のスクリプトを書き、同じ中身のファイルを書き直さないことを確かめる
+// 目的: generate-lint-config.mjs が、値から lint の設定と検査のスクリプトの下書きを作ることを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: scripts/generate-lint-config.mjs
 // 書くもの: $TMPDIR の下の一時フォルダ(終わりに消す)
@@ -23,8 +23,10 @@ const mapping = (to) => ({ 規則: [{ 規則の番号: 'Colors-01', 答え: 'は
 
 test('stylelint の設定は、トークンの値と var(--) だけを許す', () => {
   const f = buildConfigs(tokens, plan(['stylelint']), null);
+  // 設定は ES モジュールの文字列なので、JSON として読めるように、前の export default と後ろの「;」を除く
   const cfg = JSON.parse(f['stylelint.config.mjs'].replace(/^export default /, '').replace(/;\n$/, ''));
   const colorRe = Object.entries(cfg.rules['declaration-property-value-allowed-list']).find(([k]) => k.includes('background-color'))[1][0];
+  // stylelint は「/正規表現/i」の文字列で受け取るので、テストでも同じ正規表現にするために、両端の「/」と末尾の i を分ける
   const re = new RegExp(colorRe.slice(1, colorRe.lastIndexOf('/')), 'i');
   assert.ok(re.test('#1a1a1c') && re.test('var(--x)') && !re.test('#999999'));
   assert.ok(f['runner.json'] && f['check-file.mjs']);
@@ -35,7 +37,7 @@ test('htmlhint は、style 属性の規則への写しがあるときだけ設�
   assert.equal(buildConfigs(tokens, plan(['stylelint', 'htmlhint']), null)['htmlhint.json'], undefined);
   const f = buildConfigs(tokens, plan(['stylelint', 'htmlhint']), mapping('inline-style'));
   assert.match(f['htmlhint.json'], /inline-style-disabled/);
-  assert.ok(JSON.parse(f['runner.json']).ツール.htmlhint);
+  assert.deepEqual(JSON.parse(f['runner.json']).ツール.map((x) => [x.識別, x.番号]), [['stylelint', 'T001'], ['htmlhint', 'T002']]);
 });
 
 test('eslint の設定は、entry の CSS と任意値の禁止を持つ', () => {
@@ -44,14 +46,12 @@ test('eslint の設定は、entry の CSS と任意値の禁止を持つ', () =>
   assert.match(f['eslint.config.mjs'], /rounded/);
 });
 
-test('2 回目の実行は、同じ中身のファイルを書かない', { skip: AJV_SKIP }, (t) => {
+test('下書きを、渡したフォルダの .design-md-lint/ に書く', { skip: AJV_SKIP }, (t) => {
   const d = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'gl-'));
   t.after(() => fs.rmSync(d, { recursive: true, force: true }));
   fs.writeFileSync(path.join(d, 't.json'), JSON.stringify(tokens));
-  fs.writeFileSync(path.join(d, 'p.json'), JSON.stringify({ ...plan(['stylelint']), 入れるパッケージ: [], すでにあるパッケージ: [], 対応外: [] }));
-  const run = () => JSON.parse(spawnSync(process.execPath, [SCRIPT, path.join(d, 't.json'), path.join(d, 'p.json'), '-', d], { encoding: 'utf8' }).stdout);
-  assert.equal(run().書いた.length, 3);
-  const second = run();
-  assert.deepEqual(second.書いた, []);
-  assert.equal(second.変更なし.length, 3);
+  fs.writeFileSync(path.join(d, 'p.json'), JSON.stringify({ ...plan(['stylelint']), 入れるパッケージ: [], 入れるパッケージの引数: 'なし', すでにあるパッケージ: [], 対応外: [] }));
+  const r = spawnSync(process.execPath, [SCRIPT, path.join(d, 't.json'), path.join(d, 'p.json'), '-', path.join(d, 'out')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(fs.readdirSync(path.join(d, 'out', '.design-md-lint')).sort(), ['check-file.mjs', 'runner.json', 'runner.schema.json', 'stylelint.config.mjs']);
 });

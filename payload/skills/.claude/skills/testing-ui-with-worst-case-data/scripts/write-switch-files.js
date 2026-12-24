@@ -10,7 +10,7 @@ const path = require('path');
 
 const USAGE = '使い方: node write-switch-files.js --tmp <一時フォルダ> [--overwrite] [--cwd <基準のフォルダ>]\n';
 const OUTPUTS = ['点検用のデータ', '切り替えの組み込み'];
-const OVERWRITE = 5;
+const OVERWRITE = 4;
 
 class Stop extends Error { constructor(reason, next) { super(reason); this.reason = reason; this.next = next; } }
 

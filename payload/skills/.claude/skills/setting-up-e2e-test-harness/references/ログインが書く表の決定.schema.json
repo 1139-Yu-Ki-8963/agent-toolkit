@@ -1,0 +1,52 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ログインが書く表の決定",
+  "description": "step 4-18 が、一時フォルダの ログインが書く表の決定.json に書く JSON の形。中身の決まりは、決めた結果の JSON の形.md と check-decision-results.mjs rows が決める",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "決めたか",
+    "理由",
+    "cleanupRows"
+  ],
+  "properties": {
+    "決めたか": {
+      "type": "string",
+      "enum": [
+        "決めた",
+        "決めない",
+        "決まらない"
+      ],
+      "description": "ログインの前とあとの件数があり、ログインできたときは「決めた」、ほかのときは「決めない」"
+    },
+    "理由": {
+      "type": "string",
+      "minLength": 1,
+      "description": "決めない理由。決めたときは「なし」"
+    },
+    "cleanupRows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "value"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "ログインが行を書く表の名前"
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "description": "消す行の条件"
+          }
+        }
+      },
+      "description": "ログインが書く表ごとに 1 件。増えた表がないときと、決めないときは空の配列"
+    }
+  }
+}

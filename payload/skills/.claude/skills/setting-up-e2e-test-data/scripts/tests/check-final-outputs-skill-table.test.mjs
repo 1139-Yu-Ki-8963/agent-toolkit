@@ -25,7 +25,9 @@ function argNamesOfTable() {
   const need = new Set();
   for (const l of table) {
     const how = l.split('|')[3];
+    // 書き方の列から、最初のバッククォートの中の字を取り出し、なければ括弧の前の字を使うため
     const tick = [...how.matchAll(/`([^`]+)`/g)].map((m) => m[1])[0] ?? how.split(/[(（]/)[0];
+    // 取り出した字の中の <名前> の形の置き換えの箇所を、必要な値の名前として集めるため
     for (const m of tick.matchAll(/<([^<>]+)>/g)) need.add(m[1]);
   }
   return [...need];
@@ -71,5 +73,6 @@ test('最終出力の表の見分け方の山かっこの名前は、すべて�
 test('いいえの行のファイルがないと、終了コード 1 で、その行の名前を標準エラーに出す', () => {
   const r = build('結合', { drop: 'cases/結合/突き合わせ.json' });
   assert.equal(r.status, 1);
+  // 出力の食い違いを知らせるエラーに「突き合わせ」が出ることを確かめるため
   assert.match(r.stderr, /突き合わせ/);
 });

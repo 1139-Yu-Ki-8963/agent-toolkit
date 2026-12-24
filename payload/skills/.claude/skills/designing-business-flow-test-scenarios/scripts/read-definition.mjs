@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // 目的: 入力の定義の JSON を確かめ、定義のパスの形に、業務のページと業務の名前から決めた値を当てて、読むファイルと見出し(確定した置き場)と、工程のテストの決めごとを確定する。読む範囲を、実行者の選び方で変えないようにする。
 // 引数: "<一時フォルダのパス>" "<作業フォルダ>" "<この定義のファイル>" "<業務の名前>" "<工程(結合か総合)>" [--request "<依頼の文面>"] [--value "{名前}=中身"]...
-// 読むもの: 入力の定義、資料のフォルダの下のファイル、references/シナリオに要る情報の項目.json、references/テストの決めごと.json、<一時フォルダのパス>/値の選び.json(実行者が候補から選んだ値。[{"値": "{名前}", "選び": [{"中身": "…", "使う": "はい|いいえ", "理由": "…", "根拠": [{"ファイル": "…", "行": 1}]}]}])
+// 読むもの: 入力の定義、資料のフォルダの下のファイル、assets/シナリオに要る情報の項目.json、assets/テストの決めごと.json、この 3 つの形のファイル(references/ の下の、同じ名前の .schema.json)、load-ajv.mjs が読む Ajv 一式、<一時フォルダのパス>/値の選び.json(実行者が候補から選んだ値。[{"値": "{名前}", "選び": [{"中身": "…", "使う": "はい|いいえ", "理由": "…", "根拠": [{"ファイル": "…", "行": 1}]}]}])
 // 書くもの: 確定できたときだけ <一時フォルダのパス>/置き場.json。標準出力に、確定した結果か、選ぶ候補の JSON を 1 つ出す
-// 終了コード: 0 は確定した。1 は定義に外れがある(全件を標準エラーに出す)。6 は値の選びに外れがある(実行者が値の選び.json を直す。全件を標準エラーに出す)。2 は引数の誤りか、定義を読めない。3 は実行者が値を候補から選ぶ必要がある(標準出力に候補)。4 はチャットで渡す値が足りない(標準出力に名前)。5 は無いと止める情報の資料が無い
+// 終了コード: 0 は確定した。1 は定義に外れがある(全件を標準エラーに出す)。6 は値の選びに外れがある(実行者が値の選び.json を直す。全件を標準エラーに出す)。2 は引数の誤りか、定義かスキルのファイルか Ajv 一式を読めない。3 は実行者が値を候補から選ぶ必要がある(標準出力に候補)。4 はチャットで渡す値が足りない(標準出力に名前)。5 は無いと止める情報の資料が無い
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { describeError, run as checkShape } from './check-shape.mjs';
+import { loadAjv } from './load-ajv.mjs';
 import { placesToHeadings, readHeadings, resolvePlace } from './places-to-headings.mjs';
 import { cleanValue } from './read-request.mjs';
 
@@ -21,24 +23,36 @@ const CONDITION = { phase: '総合', info: '業務の結果を変える条件' }
 const BUSINESS = '{業務}';
 
 const REF = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references');
-const ref = (name) => JSON.parse(fs.readFileSync(path.join(REF, name), 'utf8'));
+const ASSETS = path.join(REF, '..', 'assets');
 const die = (code, reason, next) => { process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${next}\n`); process.exit(code); };
+const REINSTALL = 'スキルを入れ直してから、もう一度実行する';
+// スキルが持つ決まりの JSON を、形のファイルに合うかを確かめてから読む
+const ref = (name) => {
+  const file = path.join(ASSETS, `${name}.json`);
+  const shape = checkShape(path.join(REF, `${name}.schema.json`), file);
+  if (shape.code !== 0) die(2, `スキルのファイル ${file} を使えない\n${shape.lines.join('\n')}`, REINSTALL);
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
+};
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isStr = (v) => typeof v === 'string' && v !== '';
 const nfc = (s) => String(s).normalize('NFC');
 const slash = (p) => p.split(path.sep).join('/');
+// 同じ {名前} が 1 つのパスに 2 回あっても、値を決める処理を 1 回にする
 const holes = (p) => [...new Set(String(p).match(/\{[^{}]*\}/g) ?? [])];
+// パスや名前の中の記号(かっこ、点など)が、正規表現の記号として働かないようにする
 const reEsc = (s) => s.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&');
 
 // パスの 1 区切りを正規表現にする。決まった値は文字のとおりに、決まっていない {名前} は取り出す組にする
 function segmentRe(seg, fixed) {
   const names = [];
+  // {名前} の所と文字のままの所を交互に取り出し、文字の所だけの記号を無効にする
   const body = nfc(seg).split(/(\{[^{}]*\})/).map((part, i) => {
     if (i % 2 === 0) return reEsc(part);
     if (fixed[part] !== undefined) return reEsc(nfc(fixed[part]));
     names.push(part);
     return '(.+?)';
   }).join('');
+  // 名前の一部だけが当たるファイルを拾わないように、区切り 1 つの全体で比べる
   return { re: new RegExp(`^${body}$`), names };
 }
 
@@ -52,6 +66,7 @@ export function matchFiles(root, pattern, fixed = {}) {
     const next = [];
     for (const f of found) {
       let entries;
+      // フォルダを読む順は OS で変わるので、名前の順にして、どの PC でも同じ結果にする
       try { entries = fs.readdirSync(f.dir).sort(); } catch { continue; }
       for (const name of entries) {
         const m = nfc(name).match(re);
@@ -73,12 +88,14 @@ export function matchFiles(root, pattern, fixed = {}) {
 
 function walk(dir) {
   let entries;
+  // フォルダを読む順は OS で変わるので、名前の順にして、どの PC でも同じ結果にする
   try { entries = fs.readdirSync(dir).sort(); } catch { return []; }
   return entries.filter((n) => !n.startsWith('.') && n !== 'node_modules').flatMap((n) => {
     const full = path.join(dir, n);
     let st;
     try { st = fs.statSync(full); } catch { return []; }
     if (st.isDirectory()) return walk(full);
+    // 見出しを読めるのは文字の資料だけなので、画像などを業務のページの候補に入れない
     return /\.(md|txt)$/i.test(n) ? [full] : [];
   });
 }
@@ -87,11 +104,38 @@ function walk(dir) {
 function pageTitle(file) {
   const h = readHeadings(fs.readFileSync(file, 'utf8')).headings[0];
   if (!h) return null;
+  // 依頼の業務の名前は、章の番号も「の業務フロー」も持たないので、見出しから両方を外して比べる
   const name = h.名前.replace(/^\d+(?:[.-]\d+)*[.)]?\s+/, '').replace(/(?:の業務フロー|の業務の流れ|の業務|の流れ|のフロー)$/, '');
   return { name, line: h.開始 };
 }
 
 // 定義の形、名前、値、実在を確かめる。外れは errors に全件、知らない情報の名前は notices に積む
+// 入力の定義が形のファイルに合うかを確かめ、外れを、止めるものと、知らせて進むものに分ける。
+// 書いていなくても読む範囲が変わらない外れ(知らない欄、空の備考と見出しと根拠)で、使っている定義を止めないためである
+const EMPTY_OK = ['備考', '見出し', '根拠'];
+function shapeOf(def) {
+  let check;
+  try {
+    const { Ajv, addFormats, ajvKeywords } = loadAjv();
+    const ajv = new Ajv({ strict: true, allErrors: true });
+    addFormats(ajv);
+    ajvKeywords(ajv);
+    check = ajv.compile(JSON.parse(fs.readFileSync(path.join(REF, '入力の定義.schema.json'), 'utf8')));
+  } catch (e) { die(2, `入力の定義の形を確かめられない(${e.message})`, '前提ツールの ajv、ajv-formats、ajv-keywords があるかを確かめてから、もう一度実行する'); }
+  const stops = [];
+  const notices = [];
+  if (check(def)) return { stops, notices };
+  for (const e of check.errors) {
+    const last = e.instancePath.split('/').at(-1);
+    // 知らない情報の名前は、validate が、使わないことを知らせる
+    if (e.keyword === 'enum' && last === '情報') continue;
+    if (e.keyword === 'additionalProperties') notices.push(`入力の定義の ${e.instancePath || '/'} の欄「${e.params.additionalProperty}」は、このスキルが知らない欄なので使わない`);
+    else if (e.keyword === 'minLength' && EMPTY_OK.includes(last)) notices.push(`入力の定義の ${e.instancePath} が空なので、書いていないものとして扱う`);
+    else stops.push(`入力の定義の ${describeError(e)}`);
+  }
+  return { stops, notices };
+}
+
 function validate(def, items, rules, work, base, business) {
   const errors = [];
   const notices = [];
@@ -118,6 +162,7 @@ function validate(def, items, rules, work, base, business) {
   }
   const valueNames = [];
   for (const [i, v] of get(F.values, Array.isArray, '並び', []).entries()) {
+    // 波かっこの中が空か、入れ子の名前は、パスの中で見つけられないので、定義の段階で止める
     if (!isObj(v) || !isStr(v.値) || !/^\{[^{}]+\}$/.test(v.値)) { bad(`${F.values} の ${i + 1} 件目の値が {名前} の形でない`); continue; }
     if (valueNames.includes(v.値)) bad(`${F.values} の値「${v.値}」が 2 回ある`);
     valueNames.push(v.値);
@@ -143,6 +188,7 @@ function validate(def, items, rules, work, base, business) {
       const p = doc.パス;
       let ok = true;
       if (!KINDS.includes(doc.種類)) { bad(`${at} の資料の種類「${doc.種類}」は受け付けない(受け付ける種類: ${KINDS.join('、')})`); ok = false; }
+      // Windows のドライブの名前で始まるパスも、絶対パスとして止める
       if (p.startsWith('/') || /^[A-Za-z]:/.test(p)) { bad(`${at} のパス「${p}」が、資料のフォルダからの相対でない`); ok = false; }
       if (p.includes('\\')) { bad(`${at} のパス「${p}」が「\\」を含む`); ok = false; }
       if (p.includes('..')) { bad(`${at} のパス「${p}」が「..」を含む`); ok = false; }
@@ -176,6 +222,7 @@ const showFrom = (work, full) => { const r = path.relative(work, full); return s
 // 依頼の文の「<名前>は<中身>」から、チャットで渡す値を取る
 function fromRequest(request, name) {
   const key = reEsc(name.slice(1, -1));
+  // 値は、引用の記号の中ならその中の全部、記号が無ければ次の句読点までとし、後ろに続く文を値に混ぜない
   const m = String(request).match(new RegExp(`${key}(?:の名前)?は\\s*(?:[「『"]([^」』"]+)[」』"]|([^、。\\n]+))`));
   return m ? m[1]?.trim() ?? cleanValue(m[2]) : null;
 }
@@ -193,19 +240,26 @@ function main(argv) {
   const request = take('--request') ?? '';
   const given = {};
   for (let v = take('--value'); v !== null; v = take('--value')) {
+    // 値の中の = を残すため、最初の } の直後の = だけで、名前と値を分ける
     const m = v.match(/^(\{[^{}]+\})=(.+)$/);
     if (!m) die(2, `--value が {名前}=中身 の形でない: ${v}`, '引数をこの形にそろえて、もう一度実行する');
     given[m[1]] = m[2];
   }
   const [tmp, work, defPath, business, phase] = args;
   if (args.length !== 5 || !PHASES.includes(phase) || !business) die(2, '引数が、node read-definition.mjs <一時フォルダのパス> <作業フォルダ> <この定義のファイル> <業務の名前> <結合か総合> の形でない', '引数をこの形にそろえて、もう一度実行する');
+  // 業務の名前は出力先のフォルダの名前になるので、ほかのフォルダを指す文字を止める
   if (/[\/\\]|^\.\.?$/.test(business)) die(2, `業務の名前「${business}」に、フォルダの区切りが入っている`, '業務の名前を 1 つだけ書いて、もう一度頼む');
   let def;
+  // 先頭に BOM を付けて保存する編集ソフトがあり、残すと JSON として読めない
   try { def = JSON.parse(fs.readFileSync(path.resolve(work, defPath), 'utf8').replace(/^\uFEFF/, '')); } catch (e) { die(2, `入力の定義 ${defPath} を JSON として読めない(${e.code || e.message})`, 'この定義のファイルと中身を確かめてから、もう一度頼む'); }
-  const items = ref('シナリオに要る情報の項目.json');
-  const rules = ref('テストの決めごと.json');
+  const items = ref('シナリオに要る情報の項目');
+  const rules = ref('テストの決めごと');
   // 資料のフォルダの相対パスは、入力の定義のファイルがあるフォルダから数える
   const { errors, notices, folders } = validate(def, items, rules, work, path.dirname(path.resolve(work, defPath)), business);
+  const shape = shapeOf(def);
+  notices.push(...shape.notices);
+  // validate は、同じ外れを、受け付ける値と一緒に出す。同じ外れを 2 回出さないように、validate が外れを見つけなかったときだけ足す
+  if (!errors.length) errors.push(...shape.stops);
   const report = () => die(1, `入力の定義か値に外れが ${errors.length} 件ある\n${[...new Set(errors)].join('\n')}`, '入力の定義を直してから、もう一度頼む(定義の書き方は references/入力の定義の書き方.md)');
 
   const show = (full) => showFrom(work, full);
@@ -230,6 +284,7 @@ function main(argv) {
     // ページは、{業務} を持つパスの形に当たるファイルから選ぶ。そこに当たる見出しが無い定義(パスの形がページのファイルを {業務} で指さない)は、フォルダの全部から選ぶ
     const titled = (files, tables) => files.filter((f) => !tables.has(f)).map((f) => ({ file: f, title: pageTitle(f) })).filter((x) => x.title && nfc(x.title.name) === nfc(business));
     const shaped = [...new Set(mapped().filter((d) => d.情報 !== CONDITION.info && holes(d.パス).includes(BUSINESS))
+      // 見出しを読めるのは文字の資料だけである。フォルダを読む順によらないように、名前の順にする
       .flatMap((d) => matchFiles(folders.業務の資料, d.パス).map((m) => m.full)).filter((f) => /\.(md|txt)$/i.test(f)))].sort();
     let tables = tablesOf(new Set());
     let pages = titled(shaped, tables);
@@ -269,6 +324,7 @@ function main(argv) {
       for (const h of known) combos = combos.flatMap((c) => values.get(h).map((v) => ({ ...c, [h]: v })));
       for (const c of combos) for (const m of matchFiles(folders[d.種類], d.パス, c)) if (m.got[name] !== undefined) out.add(nfc(m.got[name]));
     }
+    // 候補を、パスを調べた順によらず、いつも同じ順で実行者に見せる
     return [...out].sort();
   };
 
@@ -282,6 +338,7 @@ function main(argv) {
   const captured = (list, name) => [...new Set(list.flatMap((d) => fromPage(d.パス)).map((got) => got[name]).filter((v) => v !== undefined).map(nfc))];
   for (const name of used.filter((n) => how.get(n) === HOW.page)) {
     const got = captured(patterns.filter((d) => holes(d.パス).includes(name)), name);
+    // 読むファイルの順が、定義の行の並びで変わらないようにする
     if (got.length) values.set(name, got.sort());
   }
   // {業務} に当てる値は、{業務} を持つ形で業務のページから決めた値と、業務の名前
@@ -293,6 +350,7 @@ function main(argv) {
   const fallback = () => {
     if (captured(patterns.filter((d) => holes(d.パス).includes(BUSINESS)), BUSINESS).length) return [];
     const single = [...new Set(patterns.filter((d) => holes(d.パス).length === 1).flatMap((d) => fromPage(d.パス)).flatMap((got) => Object.values(got)).map(nfc))];
+    // 定義のパスは拡張子を別に書くので、ファイルの名前から拡張子を外して値にする
     return single.length ? single : [nfc(path.basename(page.file).replace(/\.(md|txt)$/i, ''))];
   };
   const pending = used.filter((n) => how.get(n) === HOW.page && !values.has(n));
@@ -302,6 +360,7 @@ function main(argv) {
     try { choices = JSON.parse(fs.readFileSync(choicePath, 'utf8')); } catch (e) { die(6, `値の選び.json を JSON として読めない(${e.message})`, '値の選び.json を書き直してから、もう一度実行する'); }
     if (!Array.isArray(choices)) die(6, '値の選び.json が並びでない', '値の選び.json を書き直してから、もう一度実行する');
   }
+  // 根拠の行の番号が、改行が CRLF の資料でも同じになるようにする
   const pageLines = fs.readFileSync(page.file, 'utf8').split(/\r?\n/);
   const ask = [];
   const noFile = new Map();
@@ -311,6 +370,7 @@ function main(argv) {
     for (const b of basis) {
       const line = b && path.resolve(work, String(b.ファイル)) === path.resolve(page.file) ? pageLines[b.行 - 1] : undefined;
       if (line === undefined || !Number.isInteger(b.行)) errors.push(`${at} の根拠が、業務のページ ${show(page.file)} の行でない`);
+      // 見出しと空の行は、業務の人かシステムがすることを書いていないので、根拠にさせない
       else if (line.trim() === '' || /^\s*#/.test(line)) errors.push(`${at} の根拠の ${b.行} 行が、空の行か見出しである`);
       else if (linkOnly(line)) errors.push(`${at} の根拠の ${b.行} 行が、リンクだけの行である(業務の人かシステムがすることを書いた行を根拠にする)`);
       else lines.push(line);
@@ -357,6 +417,7 @@ function main(argv) {
       if (!lines.some((l) => nfc(l).includes(nfc(c.中身)))) { errors.push(`${at} が、根拠の行に書かれていない`); continue; }
       noFile.set(name, [...(noFile.get(name) ?? []), nfc(c.中身)]);
     }
+    // 読むファイルの順が、実行者が答えを書いた順で変わらないようにする
     values.set(name, [...new Set(picked.map((p) => p.中身))].sort());
     evidence.set(name, picked.flatMap((p) => p.根拠.map((b) => ({ ファイル: show(path.resolve(work, String(b.ファイル))), 行: b.行 }))));
   }
@@ -383,6 +444,7 @@ function main(argv) {
     if (phase === CONDITION.phase && d.情報 === CONDITION.info) {
       const byName = new Map();
       for (const r of hit) if (r.c[BUSINESS] !== undefined && r.c[BUSINESS] !== business) byName.set(r.c[BUSINESS], [...(byName.get(r.c[BUSINESS]) ?? []), ...r.files.map((x) => x.full)]);
+      // 同じファイルの組を、見つけた順の違いで別の組に数えないようにする
       const sets = new Set([...byName.values()].map((v) => JSON.stringify([...v].sort())));
       if (sets.size > 1) errors.push(`条件の表が 1 つに決まらない(${[...new Set([...byName.values()].flat())].map(show).join('、')})。パス「${d.パス}」に当たる表を 1 つにする`);
     }
@@ -456,4 +518,4 @@ function main(argv) {
   process.stdout.write(JSON.stringify({ 読むファイル: read, ...rest }, null, 2) + '\n');
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv.slice(2));
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv.slice(2));

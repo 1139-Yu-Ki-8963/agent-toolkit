@@ -43,7 +43,9 @@ test('--copy-counts を渡さないときは、フォルダを消し、prep:chec
   const lines = r.stdout.split('\n');
   assert.deepEqual(JSON.parse(lines[0]), { 'prep:check の終了コード': 1 });
   assert.equal(lines[1], '伏せて読んだ setup と prep:check の報告:');
+  // 出力に、setup の report.json が出ることを確かめるため
   assert.match(r.stdout, /setup\/report\.json/);
+  // 出力に、prep の report.json が出ることを確かめるため
   assert.match(r.stdout, /prep\/report\.json/);
   assert.equal(fs.existsSync(path.join(e2e, 'work', '実行の方法の確認')), false);
   assert.equal(fs.existsSync(path.join(e2e, 'work', 'results', 'prep', 'counts.json')), false);
@@ -57,6 +59,7 @@ test('--copy-counts のときは件数を写し、写せないときは 2 と理
   fresh();
   const bad = run([e2e, '--copy-counts']);
   assert.equal(bad.status, 2);
+  // counts.json を写せないことが、理由に出るのを確かめるため
   assert.match(bad.stderr, /^理由: work\/logs\/counts.json を work\/results\/prep\/counts.json に写せない/m);
 });
 
@@ -64,7 +67,9 @@ test('prep の report.json がないときは 2 と理由、引数がないと�
   fresh();
   const r = run([e2e], { FAKE_NO_REPORT: '1' });
   assert.equal(r.status, 2);
+  // 準備の確かめの結果がないことが、理由に出るのを確かめるため
   assert.match(r.stderr, /^理由: 準備の確かめの結果 work\/results\/prep\/report.json がない/m);
+  // 結果がないときも、次にすることの行が出ることを確かめるため
   assert.match(r.stderr, /^ユーザーが次にすること: /m);
   assert.equal(run([]).status, 2);
   assert.equal(run([e2e, '結合']).status, 2);
@@ -89,7 +94,10 @@ test('大きい報告(3 MB の report.json)も、最後の行まで切れずに�
   fs.writeFileSync(path.join(e2e, 'work', 'results', 'setup', 'report.json'), `${big}最後の行\n`);
   const r = spawnSync(process.execPath, [script, e2e], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` } });
   assert.equal(r.status, 0, r.stderr);
+  // 長い出力が、最後の行と「伏せた行: 」の行まで届くことを確かめるため
   assert.ok(r.stdout.includes('最後の行') && /伏せた行: .*\n$/.test(r.stdout), '出力が途中で切れている');
+  // 出力を流し切れるように、終了コードを process.exitCode で渡していることを確かめるため
   assert.match(fs.readFileSync(script, 'utf8'), /process\.exitCode = 0/);
+  // 出力を途中で切る process.exit(0) の行がないことを確かめるため
   assert.doesNotMatch(fs.readFileSync(script, 'utf8'), /^process\.exit\(0\)/m);
 });

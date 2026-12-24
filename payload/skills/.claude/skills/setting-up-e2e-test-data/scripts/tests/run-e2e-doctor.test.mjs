@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: run-e2e-doctor.mjs が、ブラウザの確かめが通れば 0 と「要らない」、環境の置き場で通れば 0 と「環境の置き場を使う: 」、置き場がなければ 3 と「npm で入れる: 」、--install で入れて doctor が通れば 0、doctor の JSON を読めなければ 2 と「理由: 」の行で終わるかを確かめる
+// 目的: run-e2e-doctor.mjs が、ブラウザの確かめが通れば 0 と「要らない」、環境の置き場で通れば 0 と「環境の置き場を使う: 」、置き場がなければ 5 と「npm で入れる: 」、--install で入れて doctor が通れば 0、doctor の JSON を読めなければ 2 と「理由: 」の行で終わるかを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の run-e2e-doctor.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(偽の npm と npx、ブラウザの置き場。終わる前に消す)
@@ -67,21 +67,23 @@ test('PATH の上の e2e のコマンドの実体が渡す置き場で通ると�
   assert.equal(JSON.parse(r.stdout)['使った置き場'], browsers);
 });
 
-test('置き場がないときは 3 と「npm で入れる: 」の導入のコマンド', () => {
+test('置き場がないときは 5 と「npm で入れる: 」の導入のコマンド', () => {
   const r = run([e2e]);
-  assert.equal(r.status, 3, r.stderr);
+  assert.equal(r.status, 5, r.stderr);
   assert.equal(JSON.parse(r.stdout)['ブラウザの入れ方'], 'npm で入れる: npx @e2e-dev/web install chromium');
 });
 
 test('渡した置き場で通らないときも 3', () => {
   const r = run([e2e, '--browsers-path', path.join(tmp, 'nowhere')]);
-  assert.equal(r.status, 3, r.stderr);
+  assert.equal(r.status, 5, r.stderr);
 });
 
 test('--install で入れて doctor が通るときは 0、入れられないときは 2 と理由', () => {
   const bad = run([e2e, '--install'], { FAKE_INSTALL_FAIL: '1' });
   assert.equal(bad.status, 2);
+  // 失敗した導入のコマンドと終了コードが、理由に出ることを確かめるため
   assert.match(bad.stderr, /^理由: npx @e2e-dev\/web install chromium の終了コードが 1 だった/m);
+  // 導入の失敗でも、次にすることの行が出ることを確かめるため
   assert.match(bad.stderr, /^ユーザーが次にすること: /m);
   const r = run([e2e, '--install']);
   assert.equal(r.status, 0, r.stderr);
@@ -92,6 +94,7 @@ test('--install で入れて doctor が通るときは 0、入れられないと
 test('doctor の JSON を読めず 0 でないときは 2 と理由、引数がないときも 2', () => {
   const r = run([e2e], { FAKE_DOCTOR_BROKEN: '1' });
   assert.equal(r.status, 2);
+  // doctor を実行できない原因が、理由に出ることを確かめるため
   assert.match(r.stderr, /^理由: e2e の doctor を実行できない\(boom\)/m);
   assert.equal(run([]).status, 2);
 });

@@ -15,7 +15,9 @@ if (!stage || paths.length === 0 || !/^[^/\\.][^/\\]*$/.test(stage)) {
 }
 // 消してよい置き場は、定義 assets/e2e-layout.json の置き場から作る。末尾の / を外して、引数の形と比べる。
 const TRY = e2ePath('', 'work/.e2e/try-files/**').replace(/\/$/, '');
+// テストのファイルの置き場を定義から作り、末尾の / を外すため
 const CASES = e2ePath('', 'cases/<工程>/', { 工程: stage }).replace(/\/$/, '');
+// パスの中の正規表現の記号を、ただの字として当てるために \ を付けるため
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // テストのファイルの名前は <工程>-<ID>.e2e.ts で、ID は区切りの字を持たない。
 const TEST_FILE = new RegExp(`^${escape(CASES)}/${escape(stage)}-[^/\\\\]+\\.e2e\\.ts$`);
@@ -29,7 +31,9 @@ const ownTry = (p) => {
 };
 // try-files の直下の「試し-」で始まるもののうち、.e2e.ts のファイルでないもの(ほかの拡張子のファイルとフォルダ)は、消さずに案内する
 const oddTry = (p) => {
+  // 引数のパスの末尾の / を外し、フォルダを指す書き方も同じに扱うため
   const q = p.replace(/\/+$/, '');
+  // try-files の直下の「試し-」で始まるものでないか、その下の階層を指すパスを除くため
   if (!q.startsWith(`${TRY}/試し-`) || /[/\\]/.test(q.slice(TRY.length + 1))) return false;
   return !TRY_FILE.test(q) || (fs.existsSync(q) && fs.statSync(q).isDirectory());
 };

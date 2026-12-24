@@ -20,6 +20,7 @@ const write = (p, obj) => { fs.mkdirSync(path.dirname(p), { recursive: true }); 
 // 例 1(結合、注文の一覧と詳細。元の JSON は docs/ の下でアプリの外): TC-001 の前提条件は前の行の ID を指し、TC-002 は「A か B」の呼び名と先に行うテストケース TC-001 を持つ
 const table1 = '| ID | 前提条件 | つながる前の行 | 準備 | 手順 | 期待結果 |\n|---|---|---|---|---|---|\n'
   + '| TC-001 | だれ: 店員。画面: 注文の一覧(/orders)。データ: TC-009 で作った注文が 1 件ある。 | なし | なし | 1. 押す。 2. 見る。 | 2. 出る。 |\n'
+  // 前提条件の画面が /orders/:id の形で、前の行につながる表の行を作るため
   + '| TC-002 | だれ: 店員か店長。画面: 注文の詳細(/orders/:id)。データ: 注文が 1 件ある。 | TC-001 | なし | 1. 押す。 2. 見る。 | 2. 出る。 |\n';
 const src1 = validCases(table1, '結合');
 // 例 2(単体、図書の貸し出しと返却。元の JSON はアプリのリポジトリの中)
@@ -31,13 +32,14 @@ try {
   const place1 = path.join(e2e1, 'cases', '結合', 'テストケースの場所.json');
   // --compare が、場所の JSON を書かずに、比べた結果と提案の行を出すことを確かめるため
   let r = run('--compare', srcPath, e2e1);
+  // 出力に TC-001 の提案の行が出て、場所の JSON ができないことを確かめるため
   check('--compare は、書く前に「ない」を出し、提案の行も出し、場所の JSON を書かない', r.status === 0 && r.stdout.includes(`ない: ${place1}`) && /提案: TC-001/.test(r.stdout) && !fs.existsSync(place1));
   r = run(srcPath, e2e1);
   check('書いたあとの --compare は「同じ」を出す', run('--compare', srcPath, e2e1).stdout.includes(`同じ: ${place1}`));
   fs.writeFileSync(place1, '{}\n');
   check('中身の違う場所の JSON は、--compare で「違う」を出し、書き換えない', run('--compare', srcPath, e2e1).stdout.includes(`違う: ${place1}`) && fs.readFileSync(place1, 'utf8') === '{}\n');
   r = run('--ask', srcPath, e2e1);
-  check('--ask は、中身の違う場所の JSON を書かずに終了コード 3 と上書きするファイルの行を出す', r.status === 3 && r.stdout.includes(`上書きするファイル: ${place1}`) && fs.readFileSync(place1, 'utf8') === '{}\n');
+  check('--ask は、中身の違う場所の JSON を書かずに終了コード 4 と上書きするファイルの行を出す', r.status === 4 && r.stdout.includes(`上書きするファイル: ${place1}`) && fs.readFileSync(place1, 'utf8') === '{}\n');
   r = run(srcPath, e2e1);
   check('決まった形の JSON は終了コード 0', r.status === 0);
   // 場所の JSON は、元の JSON の絶対パスを欄「テストケースの JSON」に持つ 1 欄だけの JSON
@@ -47,6 +49,7 @@ try {
   check('--ask は、中身が同じなら書かずに終了コード 0', r.status === 0 && r.stdout.includes(`同じ: ${place1}`) && !r.stdout.includes('書いた: '));
   const e2eAsk = path.join(tmp, 'e2e-ask');
   r = run('--ask', srcPath, e2eAsk);
+  // 出力に「書いた」の行が出ることを確かめるため
   check('--ask は、ない場所の JSON を書いて終了コード 0', r.status === 0 && /^書いた: /m.test(r.stdout) && fs.existsSync(path.join(e2eAsk, 'cases', '結合', 'テストケースの場所.json')));
   check('元の JSON を書き換えない', fs.readFileSync(srcPath, 'utf8') === srcText);
   check('写しを作らない', !fs.existsSync(path.join(e2e1, 'テストケース')));
@@ -64,6 +67,7 @@ try {
   dup.テストケース.push(JSON.parse(JSON.stringify(dup.テストケース[0])));
   const dupPath = write(path.join(tmp, '重なり.json'), dup);
   r = run(dupPath, path.join(tmp, 'e2e-dup'));
+  // 出力に重複と直し方が出ることを確かめるため
   check('ID の重なりは終了コード 1 で、場所の JSON を書かない', r.status === 1 && /重複/.test(r.stderr) && /問題あり: .+。直し方: /.test(r.stderr) && !fs.existsSync(path.join(tmp, 'e2e-dup')));
   // JSON の形の外れ(欄の抜け、空の値、決まった値の外の値)を、終了コード 1 で出す
   const gaps = JSON.parse(JSON.stringify(src1));
@@ -72,6 +76,7 @@ try {
   gaps.テストケース[1].結果.結果 = '未実施';
   const gapsPath = write(path.join(tmp, '外れ.json'), gaps);
   r = run(gapsPath, path.join(tmp, 'e2e-gaps'));
+  // 出力に、欄の抜け、短すぎる名前、結果の欄の違反が出ることを確かめるため
   check('欄の抜けと空の値と決まった値の外の値は終了コード 1 で、場所の JSON を書かない', r.status === 1 && /準備: 必須の欄がない/.test(r.stderr) && /名前: 文字列が 1 文字未満/.test(r.stderr) && /テストケース\/1\/結果/.test(r.stderr) && !fs.existsSync(path.join(tmp, 'e2e-gaps')));
   const noStage = JSON.parse(JSON.stringify(src1));
   noStage.工程 = '設計';
@@ -82,8 +87,10 @@ try {
   check('JSON でない元の文書は場所の JSON を書かずに終了コード 2', r.status === 2 && !fs.existsSync(path.join(tmp, 'e2e-md')));
   check('ない JSON は終了コード 2', run(path.join(tmp, 'ない.json'), e2e1).status === 2);
   r = run('--ask', path.join(tmp, 'ない.json'), e2e1);
+  // 理由と次にすることの 2 行が出ることを確かめるため
   check('--ask で読めない JSON は終了コード 2 と理由の 2 行', r.status === 2 && /^理由: 元のテストケースの JSON /m.test(r.stderr) && /^ユーザーが次にすること: /m.test(r.stderr));
   r = run('--ask', dupPath, path.join(tmp, 'e2e-dup'));
+  // 形が違うという理由の行を確かめるため
   check('--ask で形が違うと終了コード 1 と理由の 2 行', r.status === 1 && /^理由: 元のテストケースの JSON .*の形が違う/m.test(r.stderr));
   check('引数が足りないと終了コード 2', run(srcPath).status === 2);
 } finally {

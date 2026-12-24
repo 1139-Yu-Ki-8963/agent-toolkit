@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: make-db-tests.js のテスト。雛形の取り出しと値の入れ方、記入(kit.json と kit-db.json)の確かめ(形が違う、引用がその行にない、決まらない(終了コード 4 で調べて合わせるに回す)、選択肢の外、2 回直しても外れる)、
+// 目的: make-db-tests.js のテスト。雛形の取り出しと値の入れ方、記入(kit.json と kit-db.json)の確かめ(形が違う、引用がその行にない、決まらない(終了コード 7 で調べて合わせるに回す)、選択肢の外、2 回直しても外れる)、
 // 引数: なし(node で直接実行する)
 // 読むもの: scripts/ の対象のスクリプトと、scripts/tests/.fixtures/ の架空の見本
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -288,6 +288,10 @@ try {
     const a = run(['--plan-only', '--tmp', setTmp('tq1', bad, goodDb()), '--kit', kit2]);
     // 複数行の出力から、行の頭が「外れ: screenPath」の行を見つけるため。
     assert.strictEqual(a.status, 0); assert.ok(/^外れ: screenPath/m.test(a.stdout), a.stdout);
+    // 準備情報の「なし」は値がないことを表すので、画面のパスとして使わないため。
+    const none = goodKit(); none.screenPath.value = 'なし';
+    const n = run(['--plan-only', '--tmp', setTmp('tq3', none, goodDb()), '--kit', kit2]);
+    assert.ok(/^外れ: screenPath/m.test(n.stdout), n.stdout + n.stderr);
     const k = makeKit('kitr', { ops: ['insertRows'] });
     const b = run(['--plan-only', '--tmp', setTmp('tq2', goodKit(), goodDb()), '--kit', k]);
     assert.strictEqual(b.status, 2);
@@ -344,10 +348,10 @@ try {
     // 複数行の出力から、行の頭が「外れ: service.evidence」の行を見つけるため。
     assert.strictEqual(r.status, 0); assert.ok(/^外れ: service\.evidence: /m.test(r.stdout), r.stdout);
   });
-  t('決まらないを書いた記入(外れはない)は、中止せずに、「回す: 調べて合わせる」と「理由:」と「決まらない: <場所>」の行で終了コード 4 になり、ファイルを書かない', () => {
+  t('決まらないを書いた記入(外れはない)は、中止せずに、「回す: 調べて合わせる」と「理由:」と「決まらない: <場所>」の行で終了コード 7 になり、ファイルを書かない', () => {
     const bad = goodKit(); bad.authState.value = '決まらない';
     const r = run(['--tmp', setTmp('t4', bad, goodDb()), '--kit', kit]);
-    assert.strictEqual(r.status, 4, r.stdout + r.stderr);
+    assert.strictEqual(r.status, 7, r.stdout + r.stderr);
     assert.deepStrictEqual(r.stdout.trim().split('\n'), ['回す: 調べて合わせる', '理由: 準備の記入(kit.json か kit-db.json)に、事実が決まらない欄がある(authState.value)', '決まらない: authState.value']);
     assert.ok(!fs.existsSync(path.join(kit, 'work', 'worst-case')));
   });
@@ -1019,7 +1023,7 @@ console.log(JSON.stringify(out));
     const r = checkExtra(u);
     assert.deepStrictEqual([r.violations, r.undecided], [[], ['login.lookup.where.name']]);
   });
-  t('CLI: lookup の記入で 8 つのファイルを書き、共通の部品は lookup を持ち、--verify は合格する。where の値の決まらない(ログインした人の値が決まらない)は、終了コード 4 で調べて合わせるに回す', () => {
+  t('CLI: lookup の記入で 8 つのファイルを書き、共通の部品は lookup を持ち、--verify は合格する。where の値の決まらない(ログインした人の値が決まらない)は、終了コード 7 で調べて合わせるに回す', () => {
     const k = makeKit('kit-lookup'); w(path.join(k, 'prep', 'data.ts'), "INSERT INTO team (name) VALUES ('e2e-team-a') RETURNING id\n");
     const T = setTmp('tlookup', goodKit(), lookupDb());
     const r = run(['--tmp', T, '--kit', k]);
@@ -1031,7 +1035,7 @@ console.log(JSON.stringify(out));
     const u = lookupDb(); u.login.lookup.where.name = '決まらない'; u.login.valueEvidence = ev('prep/data.ts', 1, 'INSERT INTO team');
     const x = run(['--tmp', setTmp('tlookup3', goodKit(), u), '--kit', k]);
     // 2 つの行が、それぞれ 1 行としてそのまま出ることを確かめるため。
-    assert.strictEqual(x.status, 4, x.stdout); assert.ok(/^回す: 調べて合わせる$/m.test(x.stdout) && /^決まらない: login\.lookup\.where\.name$/m.test(x.stdout), x.stdout);
+    assert.strictEqual(x.status, 7, x.stdout); assert.ok(/^回す: 調べて合わせる$/m.test(x.stdout) && /^決まらない: login\.lookup\.where\.name$/m.test(x.stdout), x.stdout);
   });
   // 共通の部品が lookup で引いた値を、画面に出る行の数、ふだんの 1 行、点検用の行の login の列に使うかを、偽の DB のサービスで確かめる。
   const probe8 = String.raw`
@@ -1472,11 +1476,11 @@ console.log(JSON.stringify(out));
     assert.match(run(['--clean', '--kit', k]).stdout, /^消した: /);
     assert.ok(!fs.existsSync(path.join(k, 'work', 'worst-case')));
   });
-  t('決まらない(終了コード 4 で調べて合わせるに回す)で止まるときも、前の実行が書いた worst-case/ を消し、work/ は残る', () => {
+  t('決まらない(終了コード 7 で調べて合わせるに回す)で止まるときも、前の実行が書いた worst-case/ を消し、work/ は残る', () => {
     const k = makeKit('kit-stop3'); w(path.join(k, 'work', 'worst-case', 'old.txt'), 'x');
     const d = goodDb(); d.parent = '決まらない';
     const r = run(['--tmp', setTmp('tstop3', goodKit(), d), '--kit', k]);
-    assert.strictEqual(r.status, 4, r.stdout);
+    assert.strictEqual(r.status, 7, r.stdout);
     assert.deepStrictEqual([fs.existsSync(path.join(k, 'work')), fs.existsSync(path.join(k, 'work', 'worst-case'))], [true, false]);
   });
   t('2 回直しても外れた(「進展なし:」の行)ときは、調べて合わせるに回さずに終え、worst-case/ を消す', () => {

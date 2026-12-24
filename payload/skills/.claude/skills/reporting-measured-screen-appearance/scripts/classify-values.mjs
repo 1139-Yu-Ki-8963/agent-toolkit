@@ -10,7 +10,9 @@ import { fileURLToPath } from 'node:url';
 export const CATEGORIES = ['色', '書体', '文字の大きさ', '文字の太さ', '行の高さ', '字間', '余白', '角の丸み', '影', '動き'];
 
 const NAMED = new Set(('aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen').split(' '));
+// 色の名前(red など)を色と数えてよいプロパティだけを見分ける。
 const COLOR_PROP = /^(--|\$|@)|color|background|border|outline|shadow|^fill$|^stroke$|^column-rule|^text-decoration/;
+// 見た目の値を持たない語(inherit など)を、値の一覧から除く。
 const IGNORE = /^(inherit|initial|unset|revert|revert-layer|none|auto|normal|transparent|currentcolor)$/i;
 
 // 括弧の中の区切りを残して、深さ 0 の区切りで分ける。
@@ -31,17 +33,22 @@ export function splitTop(value, sep) {
 
 export function colorsIn(prop, value) {
   const out = [];
+  // url() と引用符の中の文字を、色の値と読み違えないように消す。
   let v = value.replace(/url\([^)]*\)/gi, ' ').replace(/"[^"]*"|'[^']*'/g, ' ');
+  // 関数の形の色を拾う。引数に変数を持つものは、値が決まらないので拾わない。
   v = v.replace(/(?<![\w-])(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(([^()]*(?:\([^()]*\)[^()]*)*)\)/gi, (m, fn, args) => {
+    // 変数($、@ を含む)がない引数だけを残し、カンマと空白の書き方だけが違う色を 1 種類に数えるため、空白をそろえる。
     if (!/var\(|\$|@/.test(args)) out.push({ 値: `${fn}(${args.trim().replace(/\s*([,/])\s*/g, '$1').replace(/\s+/g, ' ')})`.toLowerCase(), 書き方: fn.toLowerCase() });
     return ' ';
   });
+  // 16 進数の色を拾う。桁の数が色に合わない # の語は除く。
   v = v.replace(/(?<![\w&-])#([0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\w-])/g, (m, h) => {
     const full = h.length <= 4 ? [...h].map((c) => c + c).join('') : h;
     out.push({ 値: `#${full.toLowerCase()}`, 書き方: 'hex' });
     return ' ';
   });
   if (COLOR_PROP.test(prop)) {
+    // 色の名前を拾う。変数の名前、クラスの名前、関数の名前の一部は除く。
     for (const m of v.matchAll(/(?<![\w$@.-])[A-Za-z]+(?![\w(-])/g)) {
       if (NAMED.has(m[0].toLowerCase())) out.push({ 値: m[0].toLowerCase(), 書き方: 'name' });
     }
@@ -50,7 +57,9 @@ export function colorsIn(prop, value) {
 }
 
 export function notationOf(token) {
+  // 計算の式は、単位が 1 つに決まらないので、書き方を「式」とする。
   if (/^(calc|min|max|clamp)\(/i.test(token)) return '式';
+  // 数値と単位を分け、単位を書き方とする。
   const unit = token.match(/^-?(?:\d+\.?\d*|\.\d+)([a-z%]*)$/i);
   if (unit) return unit[1] ? unit[1].toLowerCase() : '数値';
   return '言葉';
@@ -58,7 +67,9 @@ export function notationOf(token) {
 
 // 値が、px、em、rem のほかの長さの単位を持つ数(0 を除く)を含むか。色の関数と # の色の中の % は、長さでないので外す。
 const OTHER_UNITS = 'pt|pc|mm|cm|in|q|%|[sld]?v(?:h|w|i|b|min|max)|ex|rex|ch|rch|cap|rcap|ic|ric|lh|rlh|cq(?:w|h|i|b|min|max)';
+// 前が名前の字か「#」の数は、クラスの名前や色の一部なので外す。
 const FOREIGN = new RegExp(`(?<![\\w#.-])-?((?:\\d+\\.?\\d*|\\.\\d+)(?:e[+-]?\\d+)?)(?:${OTHER_UNITS})(?![A-Za-z0-9])`, 'gi');
+// 色の関数の始まりを見つける。前が名前の字のときは、ほかの関数の名前の一部なので外す。
 const COLOR_CALL = /(?<![\w-])(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\(/i;
 // 色の関数を、入れ子の括弧ごと外す。
 function withoutColorCalls(text) {
@@ -72,19 +83,24 @@ function withoutColorCalls(text) {
   return out;
 }
 export function hasForeignUnit(value) {
+  // 「#」の色の中の英数字を、単位を持つ数と読み違えないように消す。
   const bare = withoutColorCalls(String(value)).replace(/#[0-9a-fA-F]{3,8}/g, ' ');
   return [...bare.matchAll(FOREIGN)].some((m) => Number(m[1]) !== 0);
 }
 
+// 変数の参照は、値が 1 つに決まらないので、値に数えない。
 const usable = (t) => t && !IGNORE.test(t) && !/^var\(/i.test(t) && !/^-?[$@]/.test(t);
+// 計算の式は、中の変数の名前が大文字と小文字を区別するので、小文字にそろえない。
 const measure = (分類, t) => ({ 分類, 値: /^(calc|min|max|clamp)\(/i.test(t) ? t : t.toLowerCase(), 書き方: notationOf(t) });
 
 function family(value) {
   if (!usable(value)) return [];
+  // 引用符の有無だけが違う書体を 1 種類に数えるため、前後の引用符を除く。
   return [{ 分類: '書体', 値: splitTop(value, /,/).map((f) => f.replace(/^["']|["']$/g, '')).join(', '), 書き方: '名前の並び' }];
 }
 
 function weight(t) {
+  // normal は、単位も数も持たないが、太さ 400 と決まっているので残す。
   if (!usable(t) && !/^normal$/i.test(t)) return [];
   const word = { normal: '400', bold: '700' }[t.toLowerCase()];
   return [{ 分類: '文字の太さ', 値: word ?? t.toLowerCase(), 書き方: word ? '言葉' : notationOf(t) }];
@@ -93,6 +109,7 @@ function weight(t) {
 export function classifyDeclaration(prop, raw) {
   const value = String(raw).trim();
   const out = colorsIn(prop, value).map((c) => ({ 分類: '色', ...c }));
+  // 空白とカンマの書き方だけが違う値を 1 種類に数えるため、前後の空白をそろえる。
   const whole = (分類, t) => (usable(t) ? [{ 分類, 値: t.replace(/\s+/g, ' ').replace(/\s*,\s*/g, ','), 書き方: '組み合わせ' }] : []);
   const single = (分類, t) => (usable(t) ? [measure(分類, t)] : []);
   if (prop === 'font-family') out.push(...family(value));
@@ -101,17 +118,25 @@ export function classifyDeclaration(prop, raw) {
   else if (prop === 'line-height') out.push(...single('行の高さ', value));
   else if (prop === 'letter-spacing') out.push(...single('字間', value));
   else if (prop === 'font') {
+    // font の一括指定の 1 つの値から、大きさ、行の高さ、書体を分ける。
     const m = value.match(new RegExp(`^(.*?)(?<![\\w.])(-?(?:\\d+\\.?\\d*|\\.\\d+)(?:px|rem|em|${OTHER_UNITS})|(?:x{1,2}-)?(?:small|large)|medium)(?:\\s*\\/\\s*([\\w.%]+))?\\s+(.+)$`, 'i'));
     if (m) {
       out.push(...single('文字の大きさ', m[2]), ...(m[3] ? single('行の高さ', m[3]) : []), ...family(m[4]));
+      // 大きさの前の語のうち、太さを表すものだけを拾う。
       for (const t of m[1].split(/\s+/)) if (/^(bold|bolder|lighter|[1-9]00)$/i.test(t)) out.push(...weight(t));
     }
+  // 余白のプロパティ(向きを付けた形と gap を含む)を見分け、0 の値は除く。
   } else if (/^(margin|padding)(-[a-z-]+)?$|^(grid-)?((row|column)-)?gap$/.test(prop)) {
+    // 1 つの宣言が 4 つまでの余白を持つので、空白で分ける。0 は余白がない意味なので除く。
     for (const t of splitTop(value, /\s/)) if (!/^-?0[a-z%]*$/i.test(t)) out.push(...single('余白', t));
+  // 角の丸みのプロパティ(角ごとの形を含む)を見分け、0 の値は除く。
   } else if (/^border(-[a-z]+)*-radius$/.test(prop)) {
+    // 横と縦の丸みは「/」で分かれるので、空白と「/」で分ける。0 は丸みがない意味なので除く。
     for (const t of splitTop(value, /[\s/]/)) if (!/^-?0[a-z%]*$/i.test(t)) out.push(...single('角の丸み', t));
   } else if (prop === 'box-shadow' || prop === 'text-shadow') out.push(...whole('影', value));
+  // 動きのプロパティを見分け、0 秒の値は除く。
   else if (/^(transition|animation)(-(duration|delay|timing-function))?$/.test(prop)) {
+    // 2 つ以上の動きは、カンマで並ぶので分ける。0 秒は動きがない意味なので除く。
     for (const t of splitTop(value, /,/)) if (!/^0m?s$/i.test(t)) out.push(...whole('動き', t));
   }
   return out;
@@ -123,4 +148,4 @@ function main(argv) {
   return 0;
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exitCode = main(process.argv.slice(2));
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));

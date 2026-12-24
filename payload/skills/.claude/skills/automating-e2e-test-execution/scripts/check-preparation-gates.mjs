@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// 目的: 準備の検査 11 個を実行して、テストの準備を確かめ、「A か B」の呼び名の役割と、当たる利用者のいない呼び名の行を出す(step 2-8)
+// 目的: 準備の検査 11 個を実行して、テストの準備を確かめ、「A か B」の呼び名の役割と、当たる利用者のいない呼び名の行を出す(step 2-10)
 // 引数: <工程>(<e2e のフォルダ> をカレントのフォルダにして実行する)
 // 読むもの: package.json、package-lock.json、e2e.config.ts、info/準備情報.json、lib/、cases/<工程>/ の計画と突き合わせとテストケースの場所.json が指す元のテストケースの JSON、work/results/ の setup と prep と try の report.json と counts.json、secrets/users.env と secrets/generated.env(値は出さない)
 // 書くもの: work/results/setup/ と work/results/prep/(npm run の実行の結果)。標準出力に、準備の検査ごとの違反の行と「準備の検査 <名前>: 終了コード <値>」の行と、「呼び名の役割: …」「当たる利用者のいない呼び名の行: …」の行を出す。秘密の値と npm の出力は出さない
-// 終了コード: 準備の検査がすべて合格のときは、準備情報.json の データ.counting.dbFile があるファイルを指すなら 0、dbFile がファイルを指さない(「なし」を含む)なら 3(当たる利用者のいない呼び名の行の件数は、終了コードを変えない)。1 は不合格あり、2 は呼び出しの誤りか、読むファイルがない(counts.json がないときは 1)。1 と 2 のときは、標準エラーに、中止の表示に写す「理由: <不合格の準備の検査の名前の一覧を持つ起きたこと>」と「ユーザーが次にすること: <すること>」の 2 行を出す
+// 終了コード: 準備の検査がすべて合格のときは、準備情報.json の データ.counting.dbFile があるファイルを指すなら 0、dbFile がファイルを指さない(「なし」を含む)なら 5(当たる利用者のいない呼び名の行の件数は、終了コードを変えない)。1 は不合格あり、2 は呼び出しの誤りか、読むファイルがない(counts.json がないときは 1)。1 と 2 のときは、標準エラーに、中止の表示に写す「理由: <不合格の準備の検査の名前の一覧を持つ起きたこと>」と「ユーザーが次にすること: <すること>」の 2 行を出す
 // ── 確かめる中身(SKILL.md の手順から移した説明) ──
 // 準備の検査は、setting-up-e2e-test-data の準備の検査 11 個と同じ確かめを、check-preparation-gates.mjs で実行し直す(準備の検査 1 は、`node_modules` が環境の node_modules へのリンクで `package-lock.json` がないときは、リンク先の `node_modules/<名前>/package.json` の版を `package.json` の版と比べ、準備の検査 5 は空でない消し方と、準備情報.json を読む setting-up-e2e-test-data の確かめ counts(`counts <counts.json> <report.json> <準備情報.json>`)と同じ確かめ(check-e2e-setup.mjs の関数 checkCounts の写し)で、`work/results/try/counts.json` の、`work/results/try/report.json` の実行の中の時刻、表の一覧、0 以上の整数の件数と、準備情報.json の `データ.counting.listQuery`(表の一覧を取る問い合わせ)が counts.json の listQuery と同じで `lib/` のコードの中にあり表の名前を書き並べないことと、`データ.counting.dbFile`(DB のファイル)がファイルを指すときはそのファイルから node:sqlite で読んだ表の一覧が tables と同じことと、`データ.cleanupRows`(数える前に消す行。欄 name が表)の表が tables にあり counts.json の removed がその表だけを 0 以上の整数で持つことを見て、群「[準備] <工程>-<ID>」を当たる利用者のいない呼び名の行の ID では求めず、準備の検査 6 は表「テストケースの修正の提案」と、setting-up-e2e-test-data の確かめ undecided(仮-番号の行と、画面の URL を決めていない行(仮-番号の画面と、括弧のない画面)が、種類「値を決めていない」と根拠の合う提案の行を持つ)、準備の検査 7 は「合わない」の行の提案、準備の検査 8 は、元のテストケースの JSON の前提条件(形に合う行)から作った「データ:」の文(括弧と鉤括弧の外の「。」で分けた文)ごとの ID と、準備情報.json の `データ.requiredData` の欄 caseIds が同じことと、準備情報.json の `アカウント` が、`usersFile`(字のまま `e2e/secrets/users.env`)と `addMethod`(「e2e の seed で追加する」「サービスが起動のときに」「テストの中で作る」「追加できない: <理由>」のどれかで始まる文)を持ち、前の形の欄(`passwordFile`、`accounts`、`usages`)を持たないことと、`e2e.config.ts` があり、`import { credentialsFromSecrets } from './lib/users.mjs'` と `credentials: credentialsFromSecrets()` を持ち、`process.loadEnvFile` を呼ばないことと、形に合わない行が提案の表に同じ ID の行を持つことと、`secrets/` の 2 つのファイルの利用者ごとに(`アカウント.addMethod` が「テストの中で作る」で始まるときは、テストの中で作る `generated.env` の利用者を除く)、題名「<名前> でログインする」のテストが合格したことと、`データ.requiredData` の欄 status が「できている」で、その根拠のテスト(群「[準備] <工程>-<ID>」)が合格したこと(当たる利用者のいない呼び名の行の ID だけを持つ `データ.requiredData` の行は、状態と根拠のテストを求めない)、準備の検査 9 は、setting-up-e2e-test-data の確かめ secrets と passwords に当たる確かめで、`secrets/users.env` と `secrets/generated.env`(node:util の parseEnv で読む。ないファイルは利用者のいないファイルとし、読めないときは準備の検査 9 を終了コード 2 にする)が、利用者ごとに `E2E_USER_<名前>_ID`、`_ROLE`、`_PASSWORD` の 3 行を空でない値で持ち、同じ `<名前>` が 2 つのファイルの両方になく、パスワードが 6 字以上で、`generated.env` の利用者は `<名前>` が `E2E_` で、ID が `e2e-` で始まることと、利用者の `_ID` と `_PASSWORD` の 6 文字以上の値が、元のテストケースの JSON のほかの、`info/`、`lib/`、`cases/`、`reports/`、`e2e.config.ts`、`work/.e2e/try-files/` のファイルにないこと(元のテストケースの JSON は実のパスで比べて探す先から外す。元のテストケースの JSON が字のまま書いたパスワードも、突き合わせのようなほかのファイルに写っていれば違反にする)と、e2e のフォルダが git のリポジトリの中にあるときは、git の除外が `secrets/` のファイルに効いていることと、パスワードの値が利用者の名前、呼び名、テストの題名、準備情報の字に含まれないことを、値も当たった字も出さずに(ファイルの名前と種類の数と、利用者の `<名前>` と、準備情報の欄の道筋か、テストのファイルと行だけを出して)見て、準備の検査 11 は、テストのファイルごとに、その行の前提条件の「画面:」の括弧の中の URL だけを開き(括弧の中が仮-番号の行と、括弧のない画面の行は、どの URL も開かず)、`lib/auth.setup.e2e.ts` は準備情報.json の `ログイン.urls.loginUrl`(ログインの画面の URL)と `ログイン.urls.homeUrl`(ログインのあとの最初の画面の URL)だけを開き、共有の部品とほかの部品は URL を開かず、`cases/<工程>/`、`lib/`、`work/.e2e/try-files/` の外の部品と、e2e のフォルダの直下のファイル(`e2e.config.ts` の型の `import type` を除く)と、node: の組み込みと `e2e` と `@e2e-dev/web` のほかのパッケージを読まないことと、準備情報.json が `ログイン.urls.loginUrl` と `ログイン.urls.homeUrl` を持つことを見る)。
 // 準備の検査 6 は、承認を使う人がこのスキルの対話で答え(approve-proposals.mjs が突き合わせ.json の欄「承認」に書き)、このスキルが追加した提案の承認は「未承認」なので、承認の値が「未承認」か「しない」であることだけを見て(「する」は違反)、setting-up-e2e-test-data の確かめ proposals(承認が空か、前の突き合わせの写しと同じ)は実行しない。
@@ -115,6 +115,7 @@ function needsFrom(t) {
   let formed = 0;
   for (const r of t.rows) {
     const pre = r[pc] ?? '';
+    // 前提条件が「だれ: …。画面: …。データ: …。」の形の行だけを調べ、形の違う行を控えるため
     if (!/^だれ: [^。]+。画面: [^。]+。データ: .+。$/u.test(pre)) { loose.push(r[ic]); continue; }
     formed++;
     for (const n of whoNames(pre)) add(who, n, r[ic]);
@@ -126,6 +127,7 @@ function needsFrom(t) {
 // ほかの工程の行は、cases/<ほかの工程>/テストケースの場所.json が指すテストケースの JSON の前提条件から作った、文と ID の組に合い、いまの工程の組に合わない行とする。
 // どの工程の組にも合わない行は残し、needs の違反にする。ほかの工程の JSON を読めないときも、その工程の行を残す。
 const sameFile = (a, b) => { const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } }; return real(a) === real(b); };
+// ID の重なりと並びによらず、同じ名前と ID の組を同じキーにするため
 const needKey = (name, ids) => JSON.stringify([name, [...new Set(ids)].sort()]);
 function stageRows(rows, own, casesFile) {
   const keys = (data) => [...data].map(([name, ids]) => needKey(name, ids));
@@ -145,6 +147,7 @@ function stageRows(rows, own, casesFile) {
 function dataSentences(pre) {
   const out = [''];
   let depth = 0;
+  // 前提条件の「データ: 」より後ろを取り出し、1 字ずつ文に分けるため
   for (const c of pre.match(/データ: (.+)$/u)?.[1] ?? '') {
     if ('(（「'.includes(c)) depth++;
     else if (')）」'.includes(c) && depth > 0) depth--;
@@ -165,6 +168,7 @@ function checkTable(t, label, keys, conds, allowEmpty = false) {
   }
   for (const [name, re] of Object.entries(conds)) {
     const c = col(t, name);
+    // 列の値が、引数の条件の正規表現に合うかを確かめるため
     if (c >= 0) t.rows.forEach((r) => { if (!new RegExp(re, 'u').test(r[c] ?? '')) fail(`${label}: ${r[0]}: 列「${name}」が /${re}/ に合わない`); });
   }
 }
@@ -499,6 +503,7 @@ function checkOpenUrls({ stage, cases, files, login, roots = URL_ROOTS, screens 
   const alt = [...ids].sort((a, b) => b.length - a.length).map(esc).join('|');
   // テストのファイルの置き場を、assets/e2e-layout.json の定義から作り、末尾の / を外すため
   const caseDir = e2ePath('.', 'cases/<工程>/', { 工程: stage }).replace(/\/$/, '');
+  // 置き場の定義から得たパスの末尾の / を外し、後ろに / を足してつなげるようにするため
   const tryDir = e2ePath('.', 'work/.e2e/try-files/**').replace(/\/$/, '');
   // テストのファイルの ID を、置き場と名前の両方で決めるため(ほかの置き場の同じ名前のファイルは、共有の部品とする)
   const byName = new RegExp(`^${esc(caseDir)}/(?:${esc(stage)}|試し)-(${alt})\\.e2e\\.[a-z]+$`, 'u');
@@ -590,12 +595,14 @@ function untriedRows(a) {
   const ls = (d) => (fs.existsSync(d) ? fs.readdirSync(d).filter((n) => /^試し-.+\.e2e\.[a-z]+$/u.test(n) && fs.statSync(`${d}/${n}`).isFile()) : []);
   // この工程の試しのファイルと ID の組。try-files のファイルは、持ち主の工程がこの工程のものだけを見る。
   const tries = [
+    // 試しのファイルの名前の「試し-」と「.e2e.」の間から ID を取り出すため
     ...ls(`cases/${stage}`).map((n) => ({ file: `cases/${stage}/${n}`, id: n.match(/^試し-(.+)\.e2e\./u)[1] })),
     ...ls('work/.e2e/try-files').map((n) => { const file = `work/.e2e/try-files/${n}`; const o = tryFileOwner(n, fs.readFileSync(file, 'utf8')); return { file, id: o?.stage === stage ? o.id : null }; }),
   ];
   const out = [];
   for (const r of a.rows) {
     const pre = r[pc] ?? '';
+    // 「だれ:」の呼び名か「データ:」が仮-番号を持つ行を見分け、実行しない理由を付けるため
     const why = startOf(pre, r[sc] ?? '', r[rc] ?? '').kind === 'undecided' ? '前提条件の「画面:」の URL をテストケースが決めていない行' : [...whoNames(pre), pre.match(/データ: (.+)。\s*$/)?.[1] ?? ''].some((n) => /仮-\d+/.test(n)) ? '前提条件の「だれ:」の呼び名か「データ:」が仮-番号を持つ行(テストケースが利用者かデータを決めていない行)' : '';
     if (!why) continue;
     for (const f of tries.filter((t) => t.id === r[ic])) out.push(`${r[ic]}: ${why}に、試しのテストのファイル ${f.file} がある(試しを書かず、修正の提案だけにする)`);
@@ -716,7 +723,9 @@ function missingRows() {
   const out = [];
   for (const r of t.rows) {
     const pre = r[pc] ?? '';
+    // 前提条件が決まった形の行だけから、呼び名を読むため
     if (!/^だれ: [^。]+。画面: [^。]+。データ: .+。$/u.test(pre)) continue;
+    // 仮-番号を持つ呼び名を除き、決まった呼び名だけで利用者を探すため
     for (const n of whoNames(pre).filter((x) => !/仮-\d+/.test(x))) for (const x of rolesOf(n, s.users)) if (x.users.length === 0) out.push([r[ic], x.role]);
   }
   return out;
@@ -907,6 +916,7 @@ const GATES = [
   // 準備の検査 2: e2e の telemetry の出力が Status: disabled を持ち、保存した設定が止めた状態。
   ['telemetry', () => {
     const r = npm(['run', 'e2e', '--', 'telemetry']);
+    // telemetry が止まっていることを、出力の「Status: disabled」で確かめるため
     if (r.status !== 0 || !/Status: disabled/.test(r.out)) fail('npm run e2e -- telemetry の出力が「Status: disabled」を持たない');
     if (readJson('.config/e2e/telemetry.json').enabled !== false) fail('.config/e2e/telemetry.json の enabled が false でない');
   }],
@@ -976,6 +986,7 @@ const GATES = [
     for (const r of a.rows) {
       const row = b.rows.find((x) => x[bid] === r[0]);
       if (!row) { fail(`${r[0]}: 突き合わせの行がない`); continue; }
+      // つながる前の行がある行は、つながりが決まった 3 つの値のどれかであることを確かめるため
       const ok = r[prev] === 'なし' ? row[ln] === 'なし' : /^(合う|合わない|割れたまま)$/.test(row[ln]);
       if (!ok) fail(`${r[0]}: つながる前の行が「${r[prev]}」で、つながりが「${row[ln]}」`);
       if (row[ln] === '合わない' && !(pid >= 0 && p.rows.some((x) => x[pid] === r[0]))) fail(`${r[0]}: つながりが「合わない」で、表「${PROPOSAL}」にこの ID の行がない`);
@@ -1010,6 +1021,7 @@ const GATES = [
       const conf = blankCode(read('e2e.config.ts'));
       // e2e.config.ts が、credentialsFromSecrets を ./lib/users.mjs から読み、引数なしで呼ぶかを見る。
       if (!/\bimport\s*\{[^}]*\bcredentialsFromSecrets\b[^}]*\}\s*from\s*(['"])\.\/lib\/users\.mjs\1/.test(conf) || !/\bcredentialsFromSecrets\s*\(\s*\)/.test(conf)) fail("e2e.config.ts が、import { credentialsFromSecrets } from './lib/users.mjs' と credentials: credentialsFromSecrets() を持たない(準備のファイルの雛形のとおりに書く)");
+      // e2e.config.ts が loadEnvFile を呼び出していないかを見つけるため
       if (/\bloadEnvFile\s*\(/.test(conf)) fail('e2e.config.ts が、process.loadEnvFile を呼ぶ(パスワードは lib/users.mjs が secrets/ から読む)');
     }
     // アカウント.addMethod が「テストの中で作る」で始まるときは、lib/users.mjs が loginUsers(テストの前にいる利用者)を書き出し、lib/auth.setup.e2e.ts が users でなく loginUsers を回す(setting-up-e2e-test-data の accounts と同じ確かめ)。
@@ -1031,6 +1043,7 @@ const GATES = [
       const rows = need.filter((r) => r.name === k);
       // ID の並びによらずに比べるために、重なりを除いて並べる。
       const got = [...new Set(rows.flatMap(idsOf))].sort();
+      // ID の並びによらずに、行の ID の組と比べられるようにするため
       const exp = [...ids].sort();
       if (rows.length === 0) fail(`要るデータの条件(データ.requiredData)「${k}」の行がない(テストケースの JSON の ${exp.join('、')} が使う)`);
       else if (rows.length > 1) fail(`要るデータの条件(データ.requiredData)「${k}」の行が ${rows.length} 行ある(1 行のはず)`);
@@ -1062,7 +1075,7 @@ const GATES = [
   // 準備の検査 9: setting-up-e2e-test-data の確かめ secrets と passwords に当たる確かめ。値も当たった字も出さず、ファイルの名前と種類の数と、場所の種類と利用者の <名前> だけを出す。
   // secrets: secrets/ の 2 つのファイル(ないファイルは、利用者のいないファイル)が secretProblems の形に合い、利用者の _ID と _PASSWORD の 6 文字以上の値が、
   // 元のテストケースの JSON のほかの、info/、lib/、cases/、reports/、e2e.config.ts、work/.e2e/try-files/ のファイルにない(元のテストケースの JSON が字のまま書いたパスワードも、元のテストケースの JSON から写したファイルにあれば見つける)。
-  // 元のテストケースの JSON は、実のパスで比べて探す先から外す。secrets/ のファイルがあり、e2e のフォルダが git のリポジトリの中にあるときは、git の除外がそのファイルに効いている。
+  // 元のテストケースの JSON は、実のパスで比べて探す先から外す。secrets/ のファイルがあり、e2e のフォルダが git のリポジトリの中にあるときは、git の除外が、secrets/ のフォルダと、そのファイルに効いている。
   // passwords: 利用者の _PASSWORD の値が、利用者の名前と呼び名、cases/ と lib/ の下の *.e2e.ts のテストの題名、準備情報.json のすべての文字の値に、部分の字として含まれない
   // (当たった場所の種類と利用者の <名前> だけを出す)。
   ['秘密の値', () => {
@@ -1078,7 +1091,9 @@ const GATES = [
       const n = new Set(vals.filter(([v, own]) => hasSecret(text, v, own)).map(([v]) => v)).size;
       if (n > 0) fail(`${f.split(path.sep).join('/')}: 秘密の値が ${n} 種類ある`);
     }
-    if (repoTop()) for (const { file, exists } of s.files) if (exists && spawnSync('git', ['check-ignore', '-q', file]).status !== 0) fail(`${file} が、git の除外にない(setting-up-e2e-test-harness が .git/info/exclude に e2e/secrets/ を追加する)`);
+    // secrets/ のフォルダが除外に当たるかを聞くのは、*.env のような行だけがあるときに、secrets/ のほかのファイルが git に載るのを見つけるため。ファイルごとにも聞くのは、git に載せたあとのファイルを見つけるため
+    if (repoTop() && s.files.some((x) => x.exists) && spawnSync('git', ['check-ignore', '-q', '--no-index', 'secrets/']).status !== 0) fail('secrets/ が、git の除外にない(setting-up-e2e-test-harness が、git の除外のファイルに、git のルートからのパスで e2e/secrets/ を追加する)');
+    if (repoTop()) for (const { file, exists } of s.files) if (exists && spawnSync('git', ['check-ignore', '-q', file]).status !== 0) fail(`${file} が、git の除外にない(setting-up-e2e-test-harness が、git の除外のファイルに、git のルートからのパスで e2e/secrets/ を追加する)`);
     const places = [];
     for (const u of s.users) { places.push([`利用者の名前 ${u.name}`, u.name]); if (u.role) places.push([`利用者 ${u.key} の呼び名`, u.role]); }
     for (const f of walk(['cases', 'lib']).filter((x) => x.endsWith('.e2e.ts'))) {
@@ -1160,10 +1175,10 @@ for (const m of ROLE_MAP.errors) console.log(`利用者の呼び名.json の形�
 // 不合格の準備の検査の名前を、準備の検査の順に並べて、中止の理由に入れる。終了コードが 2 のときは、標準出力の 1 行目の理由を括弧に添える。
 const failedNames = GATES.filter((_, k) => codes[k] !== 0).map(([name]) => name).join('、');
 if (total !== 0) abort(total, `準備の検査 ${failedNames} の終了コードが 0 でない${total === 2 ? `(呼び出しの誤りか読むファイルがない: ${reason})` : ''}。`, NEXT);
-// 準備の検査 5 が件数の値を DB のファイルと照らしたか(dbFile があるファイルを指すか)で、step 2-8 のあとの行き先を分ける。
-// 照らしていないときは 3(件数を数えるサービスのコードを読む step へ)、照らしたときは 0 とする(当たる利用者のいない呼び名の行の件数は、終了コードを変えない)。
-// 3 は中止でないので、標準エラーに何も出さない。
+// 準備の検査 5 が件数の値を DB のファイルと照らしたか(dbFile があるファイルを指すか)で、step 2-10 のあとの行き先を分ける。
+// 照らしていないときは 5(件数を数えるサービスのコードを読む step へ)、照らしたときは 0 とする(当たる利用者のいない呼び名の行の件数は、終了コードを変えない)。
+// 5 は中止でないので、標準エラーに何も出さない。
 const dbFile = infoOrNull()?.categories?.データ?.counting?.dbFile?.value;
 let isDbFile = false;
 try { isDbFile = typeof dbFile === 'string' && dbFile.trim() !== 'なし' && fs.statSync(dbFile.trim()).isFile(); } catch { isDbFile = false; }
-process.exit(!isDbFile ? 3 : 0);
+process.exit(!isDbFile ? 5 : 0);

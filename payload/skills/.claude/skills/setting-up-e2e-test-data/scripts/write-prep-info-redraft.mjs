@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 準備のファイルの中身を決める step で決め直した準備情報の下書きを、build-preparation-info.mjs --compare --from で形で確かめて今の中身と比べ、形に合えば、中身が違うか、ない書く先だけを書き直す(info/準備情報.json は下書きの写し、reports/準備情報.html は作り直し)。この実行で書いた準備情報の書き直しなので、上書きを聞かない
+// 目的: 準備のファイルの中身を決める step で決め直した準備情報の下書きを、build-preparation-info.mjs --compare --from で形で確かめて今の中身と比べ、形に合えば、中身が違うか、ない書く先だけを書き直す(info/準備情報.json は下書きに識別と番号を補ったもの、reports/準備情報.html は作り直し)。この実行で書いた準備情報の書き直しなので、上書きを聞かない
 // 引数: "<準備情報の下書きの JSON>" "<e2e のフォルダ>"
 // 読むもの: <準備情報の下書きの JSON>、<e2e のフォルダ>/info/準備情報.json と reports/準備情報.html(build-preparation-info.mjs が読む)
 // 書くもの: <e2e のフォルダ>/info/準備情報.json と reports/準備情報.html(中身が違うか、ないときだけ)。標準出力に、形に合うときは JSON(compared、written、warnings)、形に合わないときは形に合わない欄ごとの行
@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { writePreparationInfo } from './build-preparation-info.mjs';
 
 const builder = path.join(path.dirname(fileURLToPath(import.meta.url)), 'build-preparation-info.mjs');
 const stop = (reason, next) => { console.error(`理由: ${reason}`); console.error(`ユーザーが次にすること: ${next}`); process.exit(2); };
@@ -24,6 +25,7 @@ if (cmp.status !== 0) stop(`build-preparation-info.mjs を実行できない(${f
 const compared = {};
 const warnings = [];
 for (const l of cmp.stdout.split('\n')) {
+  // 比べた結果の行を、結果(同じ、違う、ない)とパスに分けるため
   const m = l.match(/^(同じ|違う|ない): (.+)$/);
   if (m) compared[m[2]] = m[1];
   else if (l.startsWith('警告: ')) warnings.push(l.slice(4));
@@ -33,7 +35,7 @@ const html = path.join(dir, 'reports', '準備情報.html');
 const stateOf = (p) => Object.entries(compared).find(([k]) => path.resolve(k) === path.resolve(p))?.[1] ?? 'ない';
 const written = [];
 if (stateOf(info) !== '同じ') {
-  try { fs.mkdirSync(path.dirname(info), { recursive: true }); fs.copyFileSync(draft, info); written.push('info/準備情報.json'); }
+  try { writePreparationInfo(draft, info); written.push('info/準備情報.json'); }
   catch { stop(`${info} を書けない。`, `${dir} に書けるかを確かめてから、もう一度依頼する。`); }
 }
 if (stateOf(html) !== '同じ') {

@@ -2,8 +2,8 @@
 // 目的: DB の道で、測る設定 measure.json を書き、点検のテスト「ふだんの 1 行を読む」を実行して、画面に出る子の表のふだんの 1 行と列の一覧を kit-rows.json に書かせる。テストの失敗が、記入の事実が画面の行と合わない失敗のときは、調べて合わせるに回す。
 // 引数: --tmp <一時フォルダ>
 // 読むもの: <一時フォルダ> の target.json(measure-breaks.js --config-from が読む)と db-run.json(cwd と normalRow のコマンド)
-// 書くもの: <一時フォルダ>/measure.json(measure-breaks.js が書く)、<一時フォルダ>/kit-rows.json(点検のテストが書く)。標準出力は、終了コード 4 のときだけ「回す: 調べて合わせる」と「理由: <テストの失敗の 1 行目>」の 2 行
-// 終了コード: 0 は正常、4 は調べて合わせるに回す、2 は中止(標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)か呼び出しの誤り
+// 書くもの: <一時フォルダ>/measure.json(measure-breaks.js が書く)、<一時フォルダ>/kit-rows.json(点検のテストが書く)。標準出力は、終了コード 7 のときだけ「回す: 調べて合わせる」と「理由: <テストの失敗の 1 行目>」の 2 行
+// 終了コード: 0 は正常、7 は調べて合わせるに回す、2 は中止(標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)か呼び出しの誤り
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -18,6 +18,7 @@ const NEXT = 'ユーザーが次にすること: 理由の行が挙げた事実�
 function parseCommand(line) {
   const env = {};
   let rest = String(line).trim();
+  // コマンドの前に書かれた環境変数を、シェルを通さずに渡せるように、1 つずつ取り出すため。
   for (let m; (m = /^([A-Z_][A-Z0-9_]*)="([^"]*)"\s+/.exec(rest)); rest = rest.slice(m[0].length)) env[m[1]] = m[2];
   const args = rest.split(/\s+/).filter(Boolean);
   if (args[0] !== 'npm') throw new Error('db-run.json の normalRow が npm のコマンドでない');
@@ -55,7 +56,7 @@ function main(argv) {
   // 調べて合わせるサブエージェントが原因を読めるよう、テストの出力の終わりを標準エラーに残す。
   process.stderr.write(out.split('\n').filter(Boolean).slice(-20).map(l => '| ' + l).join('\n') + '\n');
   const routed = out.split('\n').map(l => l.trim()).find(l => ROUTE_WORDS.some(w => l.includes(w)));
-  if (routed) { process.stdout.write('回す: 調べて合わせる\n理由: ' + routed + '\n'); return 4; }
+  if (routed) { process.stdout.write('回す: 調べて合わせる\n理由: ' + routed + '\n'); return 7; }
   return stop('ふだんの 1 行を読むテストが失敗した(' + failureLine(out) + ')', NEXT);
 }
 

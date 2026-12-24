@@ -3,7 +3,7 @@
 // 引数: <--compare か --write> "<アプリのリポジトリのパス>" ["<phase の名前>=<始めた時刻>=<終えた時刻>"...](「=」を 2 つ持つ引数を時刻の引数とする)
 // 読むもの: このスクリプトと同じフォルダの find-legacy-kit.mjs と prepare-e2e-folder.mjs が読むもの、1 つ上の assets/記録の初め.json、<アプリのリポジトリのパス>/e2e/info/記録.json、git のコマンドの出力
 // 書くもの: --compare のときはなし。--write のときは、prepare-e2e-folder.mjs --only が書く e2e/work/.e2e/、git の除外のファイルの追加する行、記録。どちらも、書く先の一覧と比べた結果の JSON を標準出力に出し、中止するときは「理由: 」と「ユーザーが次にすること: 」で始まる 2 行を標準エラーに出す
-// 終了コード: --compare は、0 は書く先がすべて「同じ」、4 は「違う」か「ない」の書く先がある。--write は、0 は書けた。1 は中止(見分けられない、比べられない、書けない)。2 は呼び出しの誤り
+// 終了コード: --compare は、0 は書く先がすべて「同じ」、5 は「違う」か「ない」の書く先がある。--write は、0 は書けた。1 は中止(見分けられない、比べられない、書けない)。2 は呼び出しの誤り
 // 前の形の一式と古い名前のファイル(assets/e2e-layout.json の renamed の from)は、止めずに、find-legacy-kit.mjs が出す移す手順を、出力の JSON の欄「移す手順」に入れる。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,7 +13,7 @@ import { validateRecordFile } from './check-sort-record-json.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const [mode, ...rest] = process.argv.slice(2);
-const usage = () => { console.error('呼び出しの誤り: 引数が足りないか違う。直し方: node prepare-e2e-workspace.mjs <--compare か --write> "<アプリのリポジトリのパス>" ["<phase の名前>=<始めた時刻>=<終えた時刻>"...] の形で実行し直す'); process.exit(2); };
+const usage = () => { console.error('理由: 呼び出しの誤り: 引数が足りないか違う。\nユーザーが次にすること: node prepare-e2e-workspace.mjs <--compare か --write> "<アプリのリポジトリのパス>" ["<phase の名前>=<始めた時刻>=<終えた時刻>"...] の形で実行し直す'); process.exit(2); };
 // 「=」を 2 つ持つ引数を時刻の引数とし、ほかを位置の引数とする。時刻の引数は、位置の引数のあとにだけ置ける
 const isTime = (a) => a.split('=').length === 3;
 const firstTime = rest.findIndex(isTime);
@@ -34,6 +34,7 @@ const lout = legacy.stdout.split('\n');
 const legacyKit = lout.includes('前の形の一式: ある') ? 'ある' : 'ない';
 const renamed = lout.includes('古い名前のファイル: ある') ? 'ある' : 'ない';
 const moves = lout.filter((l) => l.startsWith('移す手順: ')).map((l) => l.slice('移す手順: '.length));
+// 「書く先: <扱い>: <パス>」の行を、扱いとパスに分けるため
 const places = lout.filter((l) => l.startsWith('書く先: ')).map((l) => { const [, how, p] = l.match(/^書く先: ([^:]+): (.*)$/); return { 扱い: how, パス: p }; });
 
 const ex = git(['rev-parse', '--git-path', 'info/exclude']);
@@ -51,6 +52,7 @@ if (cmp.status !== 0) abort(`作業のフォルダか git の除外のファイ�
 const cout = cmp.stdout.split('\n');
 const addLines = cout.filter((l) => l.startsWith('追加する行: ')).map((l) => l.slice('追加する行: '.length));
 const names = ['work', 'exclude'];
+// 比べた結果の行(同じ、違う、ない)を選び、結果とパスに分けるため
 const results = cout.filter((l) => /^(同じ|違う|ない): /.test(l)).map((l, i) => { const [, r, p] = l.match(/^(同じ|違う|ない): (.*)$/); return { 書く先の名前: names[i], 結果: r, パス: p }; });
 
 // 記録の初めの中身は、このスキルの assets/記録の初め.json の時刻の行を phase の時刻で埋めたもの(時刻がないときは「なし」)。記録は工程を持たないので、いつも e2e/info/記録.json に書き、書く前に check-sort-record-json.mjs と同じ検査を通す
@@ -74,7 +76,7 @@ for (const r of results) r.前からあった = r.結果 !== 'ない';
 const out = () => console.log(JSON.stringify({ 作業のフォルダのパス: e2e, 'git の除外のファイルのパス': excludePath, 'git の除外のファイルが効く範囲': scope, 書く先: places, 前の形の一式: legacyKit, 古い名前のファイル: renamed, 移す手順: moves, 追加する行: addLines, 記録のパス: recordPath, 書く先の比べた結果: results }, null, 2));
 if (mode === '--compare') {
   out();
-  process.exit(results.some((r) => r.結果 !== '同じ') ? 4 : 0);
+  process.exit(results.some((r) => r.結果 !== '同じ') ? 5 : 0);
 }
 for (const r of results) {
   if (r.結果 === '同じ') continue;

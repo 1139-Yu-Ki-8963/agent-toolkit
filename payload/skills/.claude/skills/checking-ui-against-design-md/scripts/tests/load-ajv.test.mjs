@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: load-ajv.mjs が、Ajv 一式を読めるときに 3 つの部品を返し、.tools がないときと node_modules が空のときに理由とユーザーが次にすることを持つ Error を投げるかを確かめる
 // 引数: なし
-// 読むもの: なし
+// 読むもの: ../load-ajv.mjs、../../.tools/node_modules(環境変数 SKILL_DATA_CHECK_TOOLS があるときは、そのフォルダ)の Ajv 一式、リンクを通ったパスで実行する scripts/ のスクリプト(check-shape.mjs、check-links.mjs、fingerprint.mjs のうち、あるもの)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import assert from 'node:assert/strict';

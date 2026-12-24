@@ -722,7 +722,8 @@ async function withPages(c, fn) {
     const sets = c.api ? JSON.parse(fs.readFileSync(c.values, 'utf8')).sets : undefined;
     let base = c.url;
     if (!str(base)) { server = await serve(c.root); base = 'http://127.0.0.1:' + server.address().port + '/' + c.page.split('/').map(encodeURIComponent).join('/'); }
-    browser = await require(path.join(c.tools, 'node_modules', 'playwright')).chromium.launch({ headless: true });
+    // Chromium がタイルの一部だけを描き直すと、同じページの写真でも丸い角の縁の濃さが 1 段変わるので、いつもタイルの全体を描かせるため。
+    browser = await require(path.join(c.tools, 'node_modules', 'playwright')).chromium.launch({ headless: true, args: ['--disable-partial-raster'] });
     return await fn((cond, state, f) => openPage(browser, c, base, cond, state, f, sets));
   } finally {
     if (browser) await browser.close();

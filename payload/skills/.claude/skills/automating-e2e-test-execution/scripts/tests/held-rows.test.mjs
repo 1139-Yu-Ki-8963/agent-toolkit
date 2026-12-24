@@ -42,6 +42,7 @@ test('check-test-file-plan: 案の欄「保留にした行」の行が実行し�
   assert.equal(ok.status, 0, ok.stderr);
   const ng = runPlan(e2e, 'check', planOf(e2e, { テストのファイル: [file('TC-01'), file('TC-03')], 実行しない行: ['TC-02'], 保留にした行: [{ ID: 'TC-03', 理由: NO_MAP }] }));
   assert.equal(ng.status, 1);
+  // 保留にした TC-03 が実行しない行にない外れを確かめる
   assert.match(ng.stderr, /保留にした行\[0\]\(TC-03\): ID「TC-03」が実行しない行にない/);
 });
 
@@ -49,7 +50,9 @@ test('check-test-file-plan: 計画の今の欄「保留にした行」にある�
   const e2e = make([{ ID: 'TC-02', 理由: '事前のデータを追加できない' }, { ID: 'TC-03', 理由: NO_MAP }]);
   const r = runPlan(e2e, 'check', planOf(e2e, { テストのファイル: [file('TC-01'), file('TC-02'), file('TC-03')] }));
   assert.equal(r.status, 1);
+  // 今の欄で保留の TC-02 が、案の実行しない行にない外れを確かめる
   assert.match(r.stderr, /保留にした行\(TC-02\): 欄「保留にした行」にあるのに、実行しない行にない/);
+  // 呼び名の理由で保留だった TC-03 は、外れに出ないことを確かめる
   assert.doesNotMatch(r.stderr, /保留にした行\(TC-03\)/);
 });
 
@@ -72,7 +75,8 @@ test('write-case-files: compare は、計画の欄「保留にした行」が変
   const same = runPlan(e2e, 'compare', planOf(e2e, { 実行しない行: ['TC-02'], 保留にした行: [{ ID: 'TC-02', 理由: NO_MAP }] }));
   assert.equal(same.status, 0, same.stderr);
   const changed = runPlan(e2e, 'compare', planOf(e2e, { 実行しない行: ['TC-01'], 保留にした行: [{ ID: 'TC-01', 理由: NO_MAP }] }));
-  assert.equal(changed.status, 3);
+  assert.equal(changed.status, 4);
+  // 保留の行が変わると、テストデータの計画の上書きが出ることを確かめる
   assert.match(changed.stdout, /上書き: cases\/結合\/テストデータの計画\.json/);
 });
 

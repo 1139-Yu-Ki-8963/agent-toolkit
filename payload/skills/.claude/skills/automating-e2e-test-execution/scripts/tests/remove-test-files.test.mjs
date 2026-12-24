@@ -17,6 +17,7 @@ const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'remove-
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const put = (rel, s = 'x\n') => { fs.mkdirSync(path.dirname(path.join(tmp, rel)), { recursive: true }); fs.writeFileSync(path.join(tmp, rel), s); };
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8', cwd: tmp });
+// 中止のときの「理由: 」と「ユーザーが次にすること: 」の連続する 2 行を見分ける
 const twoLines = (r) => assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/m);
 
 test('試しのファイルの置き場と、テストのファイルを消し、ほかのファイルを残す', () => {
@@ -29,6 +30,7 @@ test('試しのファイルの置き場と、テストのファイルを消し�
   assert.deepEqual(fs.readdirSync(path.join(tmp, 'work/.e2e/try-files')), []);
   assert.equal(fs.existsSync(path.join(tmp, 'cases/結合/結合-TC-009.e2e.ts')), false);
   assert.equal(fs.existsSync(path.join(tmp, 'cases/結合/結合-TC-001.e2e.ts')), true);
+  // 消した TC-009 のファイルが「消した: 」の行に出ることを確かめる
   assert.match(r.stdout, /^消した: cases\/結合\/結合-TC-009\.e2e\.ts$/m);
 });
 

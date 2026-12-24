@@ -21,6 +21,7 @@ const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'bu
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'build-results-json-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const run = (cwd, ...a) => spawnSync(process.execPath, [script, ...a], { cwd, encoding: 'utf8' });
+// 中止の出力が、理由とユーザーが次にすることの両方の行を持つかを見分けるため
 const aborts = (r) => /^理由: .+/m.test(r.stderr) && /^ユーザーが次にすること: .+/m.test(r.stderr);
 const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 
@@ -85,6 +86,7 @@ test('合格の行は、期待結果の文と判定と、2 回目の全行の実
   run(d, '結合');
   const x = byId(read(d, 'cases/結合/テストケース-結果-1.json'))['TC-001'];
   assert.deepEqual(x.実際の結果, ['期待結果「注文の状態が「受付」と出る」のとおりになった']);
+  // 判定の文が、すべて合格であることを示すのを確かめるため
   assert.match(x.判定, /すべて合格/);
   assert.deepEqual(x.証跡, [{ 名前: '2 回目の全行の実行の記録', パス: 'work/results/all-2/report.json' }]);
   assert.equal(x.保留の理由, '');
@@ -104,10 +106,13 @@ test('保留の行は、保留の理由と、その ID の修正の提案(元の
   const { d } = setup();
   run(d, '結合');
   const res = byId(read(d, 'cases/結合/テストケース-結果-1.json'));
+  // TC-003 の保留の理由に、テストケースの修正の提案の件数が出ることを確かめるため
   assert.match(res['TC-003'].保留の理由, /テストケースの修正の提案がある\(1 件/);
   assert.deepEqual(res['TC-003'].修正の提案, [{ 元の文: PROP.元の文, 直す案: PROP.直す案, 根拠: PROP.根拠, 承認: 'しない' }]);
+  // TC-004 の保留の理由に、実行していないわけが出ることを確かめるため
   assert.match(res['TC-004'].保留の理由, /実行していない\(テストケースが利用者かデータを決めていない\)/);
   assert.deepEqual(res['TC-004'].証跡, [{ 名前: 'テストケースの修正の提案', パス: 'cases/結合/突き合わせ.json' }]);
+  // TC-005 の保留の理由に、設計書への質問の指摘の番号が出ることを確かめるため
   assert.match(res['TC-005'].保留の理由, /設計書への質問がある\(指摘-4\)/);
   assert.deepEqual(res['TC-005'].修正の提案, []);
 });
@@ -137,16 +142,19 @@ test('承認が「する」の提案があるときと、4 点が外れた保留
   let s = setup({ proposals: [{ ...PROP, 承認: 'する' }] });
   let r = run(s.d, '結合');
   assert.equal(r.status, 1);
+  // 承認が「する」の提案が残ると、TC-003 を挙げて止まることを確かめるため
   assert.match(r.stdout, /TC-003: .*承認が「する」の提案がある/);
   assert.ok(aborts(r));
   assert.equal(fs.existsSync(path.join(s.d, 'cases/結合/テストケース-結果-1.json')), false);
   s = setup({ sort: SORT([sortRow({ ID: 'TC-003', 分類: '保留(設計書への質問)', '4 点の点検': '操作する人 外れた、事前データと場面 見ていない、手順のとおり 見ていない、確かめる文 見ていない', '判定(はいの数/人数)': 'なし' })]) });
   r = run(s.d, '結合');
   assert.equal(r.status, 1);
+  // 設計書への質問の行で 4 点の点検が合わないと、TC-003 を挙げることを確かめるため
   assert.match(r.stdout, /TC-003: 分類が「保留\(設計書への質問\)」で、4 点の点検が/);
   s = setup({ sort: SORT([sortRow({ ID: 'TC-001', 分類: '保留(テストケースの修正の提案)', '判定(はいの数/人数)': 'なし' })]) });
   r = run(s.d, '結合');
   assert.equal(r.status, 1);
+  // 提案の表に行がない保留の行を、TC-001 として挙げることを確かめるため
   assert.match(r.stdout, /TC-001: 分類が保留\(テストケースの修正の提案\)で、.*この ID の行がない/);
 });
 
@@ -154,6 +162,7 @@ test('落ちたのに、仕分けで分かれていない行は、1 で止まる
   const s = setup({ sort: SORT([]) });
   const r = run(s.d, '結合');
   assert.equal(r.status, 1);
+  // 実行の結果で落ちたのに分類が「なし」の行を、TC-002 として挙げることを確かめるため
   assert.match(r.stdout, /TC-002: work\/results\/all-1\/report\.json で落ちたが、同じ回の仕分けの行の分類が「なし」/);
   assert.ok(aborts(r));
 });

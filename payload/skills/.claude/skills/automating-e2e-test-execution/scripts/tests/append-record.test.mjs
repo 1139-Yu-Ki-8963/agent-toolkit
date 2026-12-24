@@ -38,6 +38,7 @@ const putRecord = (w, obj) => { fs.mkdirSync(path.dirname(w.record), { recursive
 const run = (w, mode, ...rest) => spawnSync(process.execPath, [script, mode, ...(rest.length ? rest : ['e2e', '結合', 'tmp/節.json'])], { encoding: 'utf8', cwd: w.work });
 const read = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
 const twoLines = (r, reason, next) => {
+  // 標準エラーに、理由とユーザーが次にすることの 2 行が続けて出ることを確かめるため
   assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/m);
   if (reason) assert.ok(r.stderr.includes(`理由: ${reason}\n`), r.stderr);
   if (next) assert.ok(r.stderr.includes(`ユーザーが次にすること: ${next}\n`), r.stderr);
@@ -53,27 +54,27 @@ test('compare: 記録.json がないときは、節 1 つの全文を 記録の�
   assert.equal(fs.existsSync(w.record), false);
 });
 
-test('compare: 記録.json があり末尾の節が違うときは、前の節を残して節を末尾に追加した全文を書いて 3 で終わり、記録.json を変えない', () => {
+test('compare: 記録.json があり末尾の節が違うときは、前の節を残して節を末尾に追加した全文を書いて 4 で終わり、記録.json を変えない', () => {
   const w = setup();
   putRecord(w, OLD);
   const r = run(w, 'compare');
-  assert.equal(r.status, 3, r.stderr);
+  assert.equal(r.status, 4, r.stderr);
   assert.deepEqual(read(w.out), { 工程: '結合', 節: [OLD.節[0], SECTION()] });
   assert.deepEqual(read(w.record), OLD);
 });
 
-test('compare: 記録.json の節が 0 件でも、節を追加した全文を書いて 3 で終わる', () => {
+test('compare: 記録.json の節が 0 件でも、節を追加した全文を書いて 4 で終わる', () => {
   const w = setup();
   putRecord(w, { 工程: '結合', 節: [] });
-  assert.equal(run(w, 'compare').status, 3);
+  assert.equal(run(w, 'compare').status, 4);
   assert.deepEqual(read(w.out).節, [SECTION()]);
 });
 
-test('compare: 記録.json の末尾の節が追加する節と同じときは 4 で終わる(同じ節を 2 回追加しない)', () => {
+test('compare: 記録.json の末尾の節が追加する節と同じときは 3 で終わる(同じ節を 2 回追加しない)', () => {
   const w = setup();
   putRecord(w, { 工程: '結合', 節: [SECTION()] });
   const r = run(w, 'compare');
-  assert.equal(r.status, 4, r.stderr);
+  assert.equal(r.status, 3, r.stderr);
   assert.equal(r.stdout, `記録の全文: ${w.out}\n`);
 });
 
@@ -82,13 +83,14 @@ test('write: 記録.json がなく cases/<工程>/ もないときは、フォ�
   const r = run(w, 'write');
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(read(w.record), { 工程: '結合', 節: [SECTION()] });
+  // 標準出力の行「書いた: …記録.json」が、書いた先を持って出ることを確かめるため
   assert.match(r.stdout, /^書いた: .*記録\.json$/m);
 });
 
 test('write: 記録.json があるときは、compare と同じ全文を記録.json に書いて 0 で終わる', () => {
   const w = setup();
   putRecord(w, OLD);
-  assert.equal(run(w, 'compare').status, 3);
+  assert.equal(run(w, 'compare').status, 4);
   const r = run(w, 'write');
   assert.equal(r.status, 0, r.stderr);
   assert.equal(fs.readFileSync(w.record, 'utf8'), fs.readFileSync(w.out, 'utf8'));
@@ -110,6 +112,7 @@ test('記録.json があるのに読めないか、JSON でないか、形が違
   putRecord(w, { 工程: '結合', 節: [{ スキル: 'x' }] });
   const r = run(w, 'compare');
   assert.equal(r.status, 1);
+  // 標準エラーに、記録の形に合わないという理由が出ることを確かめるため
   assert.match(r.stderr, /記録の形に合わない/);
 });
 

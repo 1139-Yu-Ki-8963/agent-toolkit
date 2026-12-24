@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // 目的: テストケースの JSON(designing-black-box-test-cases が書く)と、突き合わせ.json、テストデータの計画.json、仕分け.json、記録.json の読み書きを 1 か所に集める。ほかのスクリプトは、この部品を通して JSON の欄を読む。
 // 引数: なし(ほかのスクリプトが import する部品で、単体では実行しない)
-// 読むもの: cases/<工程>/テストケースの場所.json、それが指すテストケースの JSON、突き合わせ.json、テストデータの計画.json、仕分け.json、記録.json
-// 書くもの: writeJson が渡されたパスに JSON を書く(スクリプト単体は何も書かない)
+// 読むもの: cases/<工程>/テストケースの場所.json、それが指すテストケースの JSON、突き合わせ.json、テストデータの計画.json、仕分け.json、記録.json、info/利用者の呼び名.json、このスキルの references/テストケースの JSON の形.schema.json と references/テストケースの JSON の形.つながり.json
+// 書くもの: writeJson が渡されたパスに JSON を書く。形の確かめは、OS の一時フォルダの下の test-cases-shape-<乱数>/ に確かめる JSON を書き、終わる前に消す(スクリプト単体は何も書かない)
 // 終了コード: 0(単体で実行しても何もせず終わる。読めないときの失敗は、import した側が受ける Error で返る)
 // 欄の名前は、突き合わせ.json と テストデータの計画.json を書く setting-up-e2e-test-data と決める契約の値。決まりが変わるときは、このファイルの定数 MATCH_KEYS、PLAN_KEYS を直す。
 import fs from 'node:fs';
@@ -62,11 +62,13 @@ export const RECORD_TABLES = {
   手順書で進められなかった点: ['段', '起きたこと', 'どう進めたか'],
 };
 
+// 先頭の BOM があると JSON.parse が失敗するので、外す
 export const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
 export const writeJson = (file, obj) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, `${JSON.stringify(obj, null, 2)}\n`);
 };
+// 工程のフォルダのパスから、末尾の区切りの字を外すため
 export const casesDir = (e2e, stage) => e2ePath(e2e, 'cases/<工程>/', { 工程: stage }).replace(/[\\/]+$/, '');
 export const placeFile = (e2e, stage) => e2ePath(e2e, 'cases/<工程>/テストケースの場所.json', { 工程: stage });
 export const matchFile = (e2e, stage) => e2ePath(e2e, 'cases/<工程>/突き合わせ.json', { 工程: stage });
@@ -127,7 +129,9 @@ const joinSteps = (list) => list.map((s, i) => (s === '' ? null : `${i + 1}. ${s
 // 利用者、画面、データの文の末尾の「。」は外す(仮の番号を「。」の前に付け、setting-up-e2e-test-data の preText と同じ文にする)。
 // 文の中に仮の番号があるときは、足さない。
 export function preText(r) {
+  // 仮の番号を「。」の前に付けられるように、文の末尾の「。」を外す
   const noStop = (s) => String(s ?? '').trim().replace(/。+$/u, '');
+  // 文の中に仮の番号があるかを見分け、番号を二重に付けないため
   const withKari = (text, nums) => (nums.length > 0 && !/仮-\d+/.test(text) ? `${text}(${kari(nums).join('、')})` : text);
   const who = withKari(noStop(r.役割), r.役割の仮);
   const name = noStop(r.画面名);
@@ -137,7 +141,7 @@ export function preText(r) {
   return `だれ: ${who}。画面: ${screen}。データ: ${data}。`;
 }
 
-// 前提条件の文の「だれ:」の呼び名か「データ:」が仮-番号を持つか(テストケースが利用者かデータを決めていない行)。check-preparation-gates.mjs の untriedRows と同じ条件。
+// 前提条件の文の「だれ:」の呼び名か「データ:」が仮-番号を持つか(テストケースが利用者かデータを決めていない行)。automating-e2e-test-execution の check-preparation-gates.mjs の untriedRows と同じ条件。
 export const undecidedPerson = (pre) => /仮-\d+/.test(String(pre ?? '').match(/だれ: ([^。]+)。/)?.[1] ?? '') || /仮-\d+/.test(String(pre ?? '').match(/データ: (.+)。\s*$/)?.[1] ?? '');
 
 // テストケースの JSON を、列の名前と行の値(文字列)の表の形にする。検査は、この表の列「ID」「前提条件」「準備」「手順」「期待結果」を読む。
@@ -190,28 +194,35 @@ export function sortTable(e2e, stage) {
 }
 export const emptySort = (stage) => ({ 工程: stage, [SORT_KEYS.rows]: [] });
 
-// ── 行の始まりの画面の URL。check-test-files.mjs、check-preparation-gates.mjs、list-start-urls.mjs が使う。──
+// ── 行の始まりの画面の URL。automating-e2e-test-execution の check-test-files.mjs、check-preparation-gates.mjs、list-start-urls.mjs が使う。──
 // 前提条件の文(preText の形)と、列「手順」と「準備」の字から決める。括弧の中の読点のあとの語は読まない。戻り値: { kind, urls }。
 // url: 括弧の頭が / か origin 付きの URL の画面。api: 「外部:」でない「なし(…)」(API だけの行)と、「画面:」のない行。urls は空。
 // external: 「なし(外部: …)」で、手順の「」の中か、準備の「<名前>URL: <URL>。」に、/ か origin 付きの URL を持つ行。urls はその URL(テストケースが決めた URL)。
 // undecided: 括弧の中が仮-番号の画面と、括弧のない画面と、URL を持たない「なし(外部: …)」。テストケースが始まりの URL を決めていないので、urls は空。
 export function startOf(pre, steps = '', prep = '', head = '') {
   const isUrl = (u) => /^(https?:\/\/|\/)/.test(u);
+  // 事前の文の「画面: 」から「。」の前までを、画面の欄として取り出すため
   const v = pre.match(/画面: ([^。]+)。/)?.[1]?.trim() ?? '';
+  // 画面の欄が空か、外部でない「なし」のテストケースを、API だけのものと見分けるため
   if (v === '' || (v.startsWith('なし') && !/^なし[(（]外部:/.test(v))) return { kind: 'api', urls: [] };
   if (v.startsWith('なし')) {
+    // 手順の「」の中の字と、準備の「URL: 」の値を集め、外部の URL の候補にするため
     const urls = [...new Set([...[...steps.matchAll(/「([^」]*)」/g)].map((m) => m[1].trim()), ...[...prep.matchAll(/URL: ([^。\s]+)。/g)].map((m) => m[1])].filter(isUrl))].map((u) => withPublicPrefix(u, head));
     return { kind: urls.length > 0 ? 'external' : 'undecided', urls };
   }
+  // 画面の欄の末尾の括弧の中から、1 つ目の値を取り出すため
   const inner = v.match(/[(（]([^)）]*)[)）]$/)?.[1]?.split('、')[0]?.trim() ?? '';
   return isUrl(inner) ? { kind: 'url', urls: [withPublicPrefix(inner, head)] } : { kind: 'undecided', urls: [] };
 }
 // startOf が undecided とした行の、URL を決めていない形を 1 つの語にする。
 export function undecidedWhy(pre) {
+  // 事前の文の「画面: 」から「。」の前までを、画面の欄として取り出すため
   const v = pre.match(/画面: ([^。]+)。/)?.[1]?.trim() ?? '';
   if (v.startsWith('なし')) return '外部の URL がない';
+  // 画面の欄の末尾に括弧があるかを見分け、その中身を取り出すため
   const paren = v.match(/[(（]([^)）]*)[)）]$/);
   if (!paren) return '括弧のない画面';
+  // 括弧の中の 1 つ目の値が仮の番号なら、その番号を理由の語にするため
   return paren[1].split('、')[0].trim().match(/仮-\d+/)?.[0] ?? '括弧の中が URL でない';
 }
 
@@ -260,7 +271,7 @@ export function validateRecord(obj) {
   return obj[RECORD_KEYS.sections].flatMap((s, i) => validateRecordSection(s).map((m) => `${RECORD_KEYS.sections}[${i}].${m}`));
 }
 
-// ── 保留の行の確かめ(check-end-conditions.mjs と build-results-json.mjs が使う)──
+// ── 保留の行の確かめ(automating-e2e-test-execution の check-end-conditions.mjs と build-results-json.mjs が使う)──
 // 引数: t は仕分けの表、p は表「テストケースの修正の提案」(どれも { cols, rows })。sortName と matchName は、違反の行に出す仕分けと突き合わせのファイルの名前。
 // 保留の行は 4 点とも通る(役割か所属を決めていない提案を持つ保留(テストケースの修正の提案)の行だけは、1 点目が外れてもよい)。
 // 保留(テストケースの修正の提案)の行は、突き合わせ.json の欄「テストケースの修正の提案」の欄「ID」に同じ ID の行を持つ。
@@ -283,7 +294,7 @@ export function heldRows(t, p, sortName, matchName) {
   return out;
 }
 
-// ── 総合の手順の途中で開いてよい URL。check-test-files.mjs、check-preparation-gates.mjs(実行のスキル)と、準備の検査(テストデータの計画のスキル)が使う。──
+// ── 総合の手順の途中で開いてよい URL。automating-e2e-test-execution の check-test-files.mjs と check-preparation-gates.mjs と、setting-up-e2e-test-harness と setting-up-e2e-test-data の check-e2e-setup.mjs が使う。──
 // 次の 3 つがそろう手順だけ、その手順の注記(// <番号>. )の下で、その URL を開いてよい。
 //   - 工程が「総合」である。
 //   - 手順の文が、「」で画面の名前を名指ししている。
@@ -297,6 +308,7 @@ export function screenUrlMap(info) {
   for (const r of Array.isArray(rows) ? rows : []) {
     const name = typeof r?.name === 'string' ? r.name.trim() : '';
     const url = typeof r?.url === 'string' ? r.url.trim() : '';
+    // http(s) で始まる URL か / で始まるパスを持つ行だけを、画面の一覧に入れるため
     if (name !== '' && /^(https?:\/\/|\/)/.test(url) && !out.has(name)) out.set(name, url);
   }
   return out;
@@ -306,6 +318,7 @@ export function middleUrlsOf(stage, steps, screens, head = '') {
   if (stage !== MIDDLE_URL_STAGE || !(screens instanceof Map)) return [];
   const out = [];
   (steps ?? []).forEach((text, i) => {
+    // 手順の文の「」の中の字を、重ねずに画面の名前の候補として取り出すため
     const names = [...new Set([...String(text ?? '').matchAll(/「([^」]*)」/g)].map((m) => m[1].trim()))];
     for (const name of names) if (screens.has(name)) out.push({ no: i + 1, url: withPublicPrefix(screens.get(name), head), name });
   });

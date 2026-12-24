@@ -41,7 +41,7 @@ try {
   check('DB の種類が sqlite、postgres、mysql、sqlserver のどれでもないと 2', run(tmp, 'oracle').status === 2);
   check('フォルダがないと 2', run(path.join(tmp, 'ない'), 'sqlite').status === 2);
 
-  // 書く場所: lib/data.ts の全体を作り直す。プロジェクトが持つファイルは上書きせずに 3 で終わる。
+  // 書く場所: lib/data.ts の全体を作り直す。プロジェクトが持つファイルは上書きせずに 5 で終わる。
   const USER = "// 例 1(注文の一覧と詳細)の、前の形の手で書いた行。\nexport const old = 1;\n";
   const s0 = await load('sqlite');
   const text0 = fs.readFileSync(path.join(s0.dir, 'lib', 'data.ts'), 'utf8');
@@ -61,28 +61,32 @@ try {
   fs.writeFileSync(f1, PROJECT);
   const r4 = run(s1.dir, 'sqlite');
   // プロジェクトが持つファイルを書かなかったことを、出力の字で確かめるため
-  check('頭にプロジェクトの行があるファイルは、書かずに 3 で終わる', r4.status === 3 && fs.readFileSync(f1, 'utf8') === PROJECT && /プロジェクトが持つ/.test(r4.stderr), r4.stderr);
-  // 前の版の印と、印の外の架空の関数 createOrder を持つファイルは、書かずに 4 で終わり、ファイルが変わらない
+  check('頭にプロジェクトの行があるファイルは、書かずに 5 で終わる', r4.status === 5 && fs.readFileSync(f1, 'utf8') === PROJECT && /プロジェクトが持つ/.test(r4.stderr), r4.stderr);
+  // 前の版の印と、印の外の架空の関数 createOrder を持つファイルは、書かずに 6 で終わり、ファイルが変わらない
   const OLD = "import { x } from './x';\n// ── 汎用の DB の操作(write-db-crud.mjs が書く。手で直さない) ──\nexport function insertRows() {}\n// ── 汎用の DB の操作、ここまで ──\nexport function createOrder() { return 1; }\n";
   fs.writeFileSync(f1, OLD);
   const r5 = run(s1.dir, 'sqlite');
-  check('前の版の印があるファイルは、書かずに 4 で終わり、ファイルが変わらない', r5.status === 4 && fs.readFileSync(f1, 'utf8') === OLD, r5.stderr);
+  check('前の版の印があるファイルは、書かずに 6 で終わり、ファイルが変わらない', r5.status === 6 && fs.readFileSync(f1, 'utf8') === OLD, r5.stderr);
   check('前の版の印の行と、移す先を出す', r5.stderr.includes('前の版の印: // ── 汎用の DB の操作(write-db-crud.mjs が書く。手で直さない) ──。印の外の行を lib/services/app-data.ts に移してから流し直す'), r5.stderr);
   // --compare が、書かずに、今の中身と比べた結果だけを出すことを確かめるため
   const runCompare = (dir, kind) => spawnSync(process.execPath, [script, '--compare', dir, kind], { encoding: 'utf8' });
   const cmp = (kind) => runCompare(s1.dir, kind);
   const c5 = cmp('sqlite');
+  // 前の版の印を持つファイルが、「違う」の行で出ることを確かめるため
   check('--compare は、前の版の印を持つファイルを「違う」とし、書かずに 0 で終わる', c5.status === 0 && /^違う: lib\/data\.ts\(前の版の印を持つ\)$/m.test(c5.stdout) && fs.readFileSync(f1, 'utf8') === OLD, c5.stdout + c5.stderr);
   fs.writeFileSync(f1, PROJECT);
   const c4 = cmp('sqlite');
+  // プロジェクトが持つファイルが、「同じ」の行で出ることを確かめるため
   check('--compare は、プロジェクトが持つファイルを「同じ」とし、0 で終わる', c4.status === 0 && /^同じ: lib\/data\.ts\(プロジェクトが持つ。書かない\)$/m.test(c4.stdout) && fs.readFileSync(f1, 'utf8') === PROJECT, c4.stdout);
   fs.writeFileSync(f1, text2);
   const c2 = cmp('postgres');
   const c3 = cmp('sqlite');
+  // 中身が同じときは「同じ」、DB の種類が違うときは「違う」の行が出ることを確かめるため
   check('--compare は、中身が同じなら「同じ」、DB の種類が違えば「違う」を出し、書かない', /^同じ: lib\/data\.ts$/m.test(c2.stdout) && /^違う: lib\/data\.ts$/m.test(c3.stdout) && fs.readFileSync(f1, 'utf8') === text2, c2.stdout + c3.stdout);
   const emptyDir = path.join(tmp, 'e2e-compare-empty');
   fs.mkdirSync(emptyDir, { recursive: true });
   const c0 = runCompare(emptyDir, 'sqlite');
+  // ファイルがないときに、「ない」の行が出ることを確かめるため
   check('--compare は、ファイルがないときに「ない」を出し、作らない', c0.status === 0 && /^ない: lib\/data\.ts$/m.test(c0.stdout) && !fs.existsSync(path.join(emptyDir, 'lib')), c0.stdout);
   // node が型を外してそのまま実行できない書き方と、コマンドを動かす書き方がないことを確かめるため
   check('書いた TypeScript は enum、namespace、テンプレートの文字列、eval を持たない', !/\benum\b|\bnamespace\b|`|\beval\b|new\s+Function|\bexec\b|shell:/.test(text0 + text2));
@@ -168,6 +172,7 @@ try {
   {
     const tpl = fs.readFileSync(path.join(here, '..', '..', 'assets', 'app-data.ts'), 'utf8');
     const block = tpl.slice(tpl.indexOf('// ── ログインが書いた行の片づけ(removeLoginRows) ──'));
+    // 生成したファイルの LOGIN_ROWS の配列の定義を、閉じ括弧の行まで見つけるため
     const rowsLine = /export const LOGIN_ROWS[\s\S]*?\n\];\n/;
     check('雛形 app-data.ts が removeLoginRows の区間と LOGIN_ROWS を持つ', block.length > 100 && rowsLine.test(block));
     const filled = block.replace(rowsLine, `export const LOGIN_ROWS = [
@@ -191,11 +196,13 @@ try {
     lr.close();
     const ldb = { kind: 'sqlite', file: loginFile };
     const got = await removeLoginRows(ldb, '2026-01-02T03:00:00.000Z', ['clerk01', 'e2e-clerk']);
+    // 行が返る順によらず比べるため、ID を小さい順に並べる
     const ids = (t) => q.selectRows(ldb, t).map((r) => Number(r.id)).sort();
     check('removeLoginRows は日時の型の表で、e2e- の行と起動の時刻より後の行だけを消す', got.login_dt === 2 && same(ids('login_dt'), [2, 4]), JSON.stringify({ got, left: ids('login_dt') }));
     check('removeLoginRows は文字の型の表で、ISO の字、時差のない字、ミリ秒の字を比べて消す', got.login_tx === 3 && same(ids('login_tx'), [1, 3]), JSON.stringify({ got, left: ids('login_tx') }));
     // 日時の型でも文字の型でもない時刻の列は、消す行を決められないので、片づけを止めて知らせることを、理由の字で確かめるため
     const { timeOf } = await import(pathToFileURL(appData).href);
+    // 例外の文が、列の型が合わないことを伝えるかを確かめるため
     check('timeOf は日時の型でも文字の型でもない列を例外にする', (() => { try { timeOf(1767322800, 'INTEGER', 'Z'); return false; } catch (e) { return /日時の型でも文字の型でもない/.test(e.message); } })());
     check('timeOf は日時の型の時差付きの字(PostgreSQL の +00 の形)を読む', timeOf('2026-01-02 03:00:00.123456+00', 'timestamp with time zone', '+09:00') === Date.parse('2026-01-02T03:00:00.123Z'));
   }

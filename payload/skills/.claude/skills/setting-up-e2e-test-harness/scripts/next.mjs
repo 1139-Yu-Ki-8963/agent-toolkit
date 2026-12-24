@@ -1,19 +1,20 @@
 #!/usr/bin/env node
 // 目的: 手順の進め方のスクリプトとして、assets/手順の進め方/流れ.md の step(スクリプトを実行して終了コードで次へ進むだけの step)を、渡された番号の step から順に実行し、SKILL.md にある step か中止で止まって、次の step の番号と、変わった値と、実行したコマンドと、チャットに出す行を JSON で出す
 // 引数: "<一時フォルダのパス>" <step の番号> [--set <値の名前>=<値>]...(値が [ か { で始まるときは JSON として読む)。テストのときだけ、環境変数 SETTING_UP_E2E_SKILL_DIR で、スクリプトを読むスキルのフォルダを差し替える
-// 読むもの: <一時フォルダのパス>/手順の進め方の値.json、一時フォルダの決める手順の結果の JSON(準備情報.json)、各 step のスクリプトの出力
-// 書くもの: <一時フォルダのパス>/手順の進め方の値.json(step 6-5 で一時フォルダを消したあとは書かない)、各 step のスクリプトが書くもの。標準出力に JSON({"次の step", "値", "実行したコマンド", "表示"})。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 読むもの: <一時フォルダのパス>/手順の進め方の値.json、references/手順の進め方の値.schema.json と Ajv 一式、一時フォルダの決める手順の結果の JSON(準備情報.json、利用者の確かめ方.json、追加する利用者とデータの決定.json、ログインの手段.json、依存と e2e の入れ方.json、準備のファイルの決定.json、ブラウザの置き場.json、実行の方法の確認の決定.json)、各 step のスクリプトの出力
+// 書くもの: <一時フォルダのパス>/手順の進め方の値.json、各 step のスクリプトが書くもの。標準出力に JSON({"次の step", "値", "実行したコマンド", "表示"})。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は SKILL.md の step で止まった。1 は中止した。2 は呼び出しの誤り(SKILL.md の step の番号か、流れ.md にない番号を渡した、値かファイルが足りない。標準エラーに、足りない値の名前と渡し方)
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+import { formErrors } from './form-errors.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const skillDir = () => process.env.SETTING_UP_E2E_SKILL_DIR || path.resolve(HERE, '..');
 const VALUES_FILE = '手順の進め方の値.json';
 const RESULTS = '書く先の比べた結果';
-// 1 回の呼び出しで実行する step の上限。流れ.md の step は 22 個なので、その約 3 倍を超えたら、終了コードの行き先が輪になっていると見て止める
+// 1 回の呼び出しで実行する step の上限。流れ.md の step は 28 個なので、やり直しで同じ step を何度か通る分を見込んだ 100 を超えたら、終了コードの行き先が輪になっていると見て止める
 const MAX_STEPS = 100;
 // 比べた結果の状態。write-prep-templates.mjs は、プロジェクトが持つファイルに「(プロジェクトが持つ。書かない)」を添えて出し、step 5-28 がその添え書きで行き先を分けるので、添え書きつきの値もそのまま残す
 const STATES = ['同じ', '違う', 'ない'];
@@ -79,9 +80,11 @@ function makeCtx(tmp, values) {
       const facts = ctx.prepInfo.環境?.facts;
       const fact = Array.isArray(facts) ? facts.find((f) => f?.name === '使う node のパスと版') : undefined;
       if (!fact) throw new Missing([`足りない値: 「準備情報の中身」の 環境.facts の行「使う node のパスと版」。渡し方: step 4-1 で ${tmpFile('準備情報.json')} に書いてから、もう一度実行する。`]);
+      // 版の文の中から、node の絶対パス(/ かドライブの字で始まる字)を取り出すため
       const m = /(?:^|[\s:(（「])((?:\/|[A-Za-z]:[\\/])[^\s、。,()（）「」]+)/u.exec(String(fact.value ?? ''));
       if (!m) return path.dirname(process.execPath);
       const p = m[1];
+      // 取り出したパスが node の実行ファイルを指すかを見分け、そのときは親のフォルダを返すため
       if (/^node(\.exe)?$/i.test(path.basename(p))) return path.dirname(p);
       try { if (fs.statSync(p).isDirectory()) return p; } catch { /* ないパスは、実行ファイルのパスとみなす */ }
       return path.dirname(p);
@@ -138,6 +141,7 @@ const overwriteLines = (stdout, json) => {
 };
 const compareLines = (ctx, stdout) => {
   for (const l of lines(stdout)) {
+    // 比べた結果と書いた結果の行を、種類とパスに分けるため
     const m = /^(同じ|違う|ない|書いた|上書き|上書きするパス|上書きするファイル): (.+)$/.exec(l);
     if (m) ctx.merge(m[2], m[1] === '書いた' ? 'この実行で書いた' : m[1].startsWith('上書き') ? '違う' : m[1]);
   }
@@ -148,9 +152,11 @@ const mergeObject = (ctx, json, stdout) => {
   for (const p of json?.written ?? []) ctx.merge(p, 'この実行で書いた');
 };
 
-// ---- step の定義(assets/手順の進め方/流れ.md の 22 個) ----
+// ---- step の定義(assets/手順の進め方/流れ.md の 28 個) ----
 // script: 実行するスクリプト。args: 引数。read: 標準出力から値を決める。next: 終了コードごとの次の step(ない終了コードは中止)
 
+// 前の版の lib/data.ts の移し方を step 5-13 が決めたときだけ、書くスクリプトに渡す
+const migration = (c) => { const f = c.tmpFile('前の版の data.ts の移し方.json'); return fs.existsSync(f) ? ['--migration', f] : []; };
 const readTemplates = (c, r, j) => { if (j) { c.set('雛形から書いた準備のファイルの結果', j); mergeObject(c, j); } else compareLines(c, r.stdout); };
 
 export const STEPS = {
@@ -160,6 +166,7 @@ export const STEPS = {
     read: (c, r, j) => { for (const x of j?.[RESULTS] ?? []) c.merge(x.パス, x.結果, x.この実行で書いた === true); },
     next: { 0: '4-1' },
   },
+  '4-6': { script: 'check-node-version.mjs', args: (c) => [c.nodeDir], next: { 0: '4-7' } },
   '4-7': {
     script: 'check-preparation-users-and-env.mjs',
     args: (c) => [c.e2e, c.file('準備情報.json', '4-1')],
@@ -168,10 +175,51 @@ export const STEPS = {
       c.set('利用者の確かめの結果', j.users);
       if (j.running) c.append('手で立てた結果', [{ '応答を確かめた URL': j.running.url, 終了コード: j.running.exitCode }]);
     },
-    next: { 0: '4-8', 3: '4-10' },
+    next: { 0: '4-8', 5: '4-10' },
   },
-  '4-15': { script: 'route-preparation-env.mjs', args: (c) => ['login', c.file('準備情報.json', '4-1'), c.e2e], next: { 0: '4-16', 3: '4-17', 4: '4-18' } },
-  '4-20': { script: 'route-preparation-env.mjs', args: (c) => ['stop', c.file('準備情報.json', '4-1'), c.e2e], next: { 0: '4-21', 3: '4-22' } },
+  '4-11': {
+    script: 'find-and-add-users.mjs',
+    args: (c) => ['find', c.file('利用者の確かめ方.json', '4-10'), c.e2e],
+    // やり直しで 2 回目に来たときに、前の回の追加の結果を step 4-22 が読まないように、前の結果を空にする
+    read: (c, r, j) => { c.set('テスト用の環境にない利用者とデータ', j?.ない利用者 ?? []); for (const k of ['追加した結果', '追加できない利用者とデータ', '追加したあとも環境にない利用者とデータ']) c.set(k, []); },
+    next: { 0: '4-12' },
+  },
+  '4-13': {
+    script: 'find-and-add-users.mjs',
+    args: (c) => ['add', c.file('追加する利用者とデータの決定.json', '4-12'), c.e2e],
+    read: (c, r, j) => { c.set('追加した結果', j?.追加した結果 ?? []); c.set('追加できない利用者とデータ', j?.追加できない利用者 ?? []); },
+    next: { 0: '4-14' },
+  },
+  '4-14': {
+    script: 'find-and-add-users.mjs',
+    args: (c) => ['find', c.file('利用者の確かめ方.json', '4-10'), c.e2e],
+    read: (c, r, j) => {
+      const cannot = (c.values['追加できない利用者とデータ'] ?? []).map((x) => x.名前);
+      c.set('追加したあとも環境にない利用者とデータ', (j?.ない利用者 ?? []).filter((n) => !cannot.includes(n)));
+    },
+    next: { 0: '4-15' },
+  },
+  '4-15': {
+    script: 'route-preparation-env.mjs',
+    args: (c) => ['login', c.file('準備情報.json', '4-1'), c.e2e],
+    // やり直しで 2 回目に来たときに、前の回の件数を step 4-18 が読まないように、前の結果を消す
+    read: (c, r) => { c.set('ログインに使う利用者', firstLine(r.stdout)); c.set('ログインの前とあとの件数', null); },
+    next: { 0: '4-16', 5: '4-16', 6: '4-18' },
+  },
+  '4-17': {
+    script: 'measure-login-rows.mjs',
+    args: (c) => [c.file('準備情報.json', '4-1'), c.file('ログインの手段.json', '4-16'), c.e2e],
+    read: (c, r, j) => { c.set('ログインの前とあとの件数', j); },
+    next: { 0: '4-18', 5: '4-18' },
+  },
+  '4-19': {
+    script: 'try-long-rows.mjs',
+    args: (c) => [c.file('準備情報.json', '4-1'), c.e2e],
+    read: (c, r, j) => { c.set('1 万字の行の結果', j); },
+    next: { 0: '4-20', 5: '4-20' },
+  },
+  '4-20': { script: 'route-preparation-env.mjs', args: (c) => ['stop', c.file('準備情報.json', '4-1'), c.e2e], next: { 0: '4-21', 5: '4-22' } },
+  '4-23': { script: 'route-preparation-env.mjs', args: (c) => ['ask', c.file('追加する利用者とデータの決定.json', '4-12'), c.values['step 4-24 の回答'] ?? 'なし'], next: { 0: '4-24', 5: '4-25' } },
   '4-25': {
     script: 'write-preparation-info.mjs',
     args: (c) => [...writtenFlags(c, ['info/準備情報.json', 'reports/準備情報.html'], true), c.file('準備情報.json', '4-1'), c.e2e],
@@ -188,7 +236,7 @@ export const STEPS = {
     script: 'write-prep-templates.mjs',
     args: (c) => [c.e2e, c.shape, c.tmpFile('この実行で書いたファイル.json')],
     read: readTemplates,
-    next: { 0: '5-4', 3: '5-2' },
+    next: { 0: '5-4', 4: '5-2' },
   },
   '5-3': {
     script: 'write-prep-templates.mjs',
@@ -215,33 +263,36 @@ export const STEPS = {
   },
   '5-12': {
     script: 'write-prep-decision-files.mjs',
-    args: (c) => [c.file('準備のファイルの決定.json', '5-8'), c.e2e, c.dbKind, c.tmpFile('この実行で書いたファイル.json')],
+    args: (c) => [c.file('準備のファイルの決定.json', '5-8'), c.e2e, c.dbKind, c.tmpFile('この実行で書いたファイル.json'), ...migration(c)],
     read: (c, r, j) => mergeObject(c, j, r.stdout),
-    next: { 0: '5-17', 3: '5-13', 4: '5-15' },
+    next: { 0: '5-16', 4: '5-14', 6: '5-13' },
   },
-  '5-14': {
+  '5-15': {
     script: 'write-prep-decision-files.mjs',
-    args: (c) => [c.file('準備のファイルの決定.json', '5-8'), c.e2e, c.dbKind, c.tmpFile('この実行で書いたファイル.json'), '--yes'],
+    args: (c) => [c.file('準備のファイルの決定.json', '5-8'), c.e2e, c.dbKind, c.tmpFile('この実行で書いたファイル.json'), '--yes', ...migration(c)],
     read: (c, r, j) => mergeObject(c, j, r.stdout),
-    next: { 0: '5-17', 4: '5-15' },
+    next: { 0: '5-16' },
   },
   '5-16': {
-    script: 'write-prep-decision-files.mjs',
-    args: (c) => [c.file('準備のファイルの決定.json', '5-8'), c.e2e, c.dbKind, c.tmpFile('この実行で書いたファイル.json'), '--yes', '--after-migration'],
-    read: (c, r, j) => mergeObject(c, j, r.stdout),
-    next: { 0: '5-17' },
-  },
-  '5-17': {
     script: 'check-prep-passwords.mjs',
     args: (c) => [c.e2e],
     read: (c, r) => { if (r.status === 1) c.set('準備の確かめの違反', lines(r.stdout)); },
-    next: { 0: '5-19', 1: '5-18' },
+    next: { 0: '5-18', 1: '5-17' },
   },
-  '5-19': {
+  '5-18': {
     script: 'run-e2e-doctor.mjs',
     args: (c) => [c.e2e],
     read: (c, r, j) => { if (j) { c.set('ブラウザの入れ方', j['ブラウザの入れ方']); c.set('doctor の終了コード', j['doctor の終了コード']); } },
-    next: { 0: '5-23', 3: '5-20' },
+    next: { 0: '5-23', 5: '5-19' },
+  },
+  '5-20': {
+    script: 'run-e2e-doctor.mjs',
+    args: (c) => {
+      const where = readJson(c.file('ブラウザの置き場.json', '5-19')).置き場;
+      return [c.e2e, ...(where === '示さない' ? [] : ['--browsers-path', where])];
+    },
+    read: (c, r, j) => { if (j) { c.set('ブラウザの入れ方', j['ブラウザの入れ方']); c.set('doctor の終了コード', j['doctor の終了コード']); } },
+    next: { 0: '5-23', 5: '5-21' },
   },
   '5-22': {
     script: 'run-e2e-doctor.mjs',
@@ -257,11 +308,11 @@ export const STEPS = {
       c.set('setup の終了コード', j['setup の終了コード']);
       if (j['実行の方法の確認の結果'] !== null && j['実行の方法の確認の結果'] !== undefined) c.set('実行の方法の確認の結果', j['実行の方法の確認の結果']);
     },
-    next: { 0: '5-24', 3: '5-27' },
+    next: { 0: '5-24', 5: '5-27' },
   },
   '5-25': {
     script: 'run-other-config-trial.mjs',
-    args: (c) => [c.e2e, ...c.browsersPath],
+    args: (c) => [c.e2e, c.file('実行の方法の確認の決定.json', '5-24'), ...c.browsersPath],
     read: (c, r) => { const j = tryJson(firstLine(r.stdout)); if (j) c.set('実行の方法の確認の結果', j['実行の方法の確認の結果']); },
     next: { 0: '5-26' },
   },
@@ -273,7 +324,7 @@ export const STEPS = {
       if (j) c.set('prep:check の終了コード', j['prep:check の終了コード']);
       const all = String(r.stdout).split('\n');
       const at = all.findIndex((l) => l.startsWith('伏せて読んだ setup と prep:check の報告:'));
-      if (at >= 0) c.set('伏せて読んだ setup と prep:check の報告', all.slice(at + 1).join('\n'));
+      if (at >= 0) c.set('伏せて読んだ setup と prep:check の報告', all.slice(at + 1).join('\n') || 'なし');
     },
     next: { 0: '5-28' },
   },
@@ -285,22 +336,15 @@ export const STEPS = {
       if (Array.isArray(j['警告']) && j['警告'].length) c.append('手順書で進められなかった点', j['警告']);
       for (const x of j[RESULTS] ?? []) c.merge(x.パス, x.結果, x.この実行で書いた === true);
       if (r.status === 1) c.set('準備情報の形の違反', j['準備情報の形の違反'] ?? []);
-      if (r.status === 3) c.set('準備の確かめの違反', j['準備の確かめの違反'] ?? []);
+      if (r.status === 6) c.set('準備の確かめの違反', j['準備の確かめの違反'] ?? []);
     },
-    next: { 0: '6-1', 1: '5-35', 3: '5-36' },
+    next: { 0: '6-1', 1: '5-35', 6: '5-36' },
   },
   '6-1': {
     script: 'run-prep-checks.mjs',
     args: (c) => [c.e2e],
     read: (c, r, j) => { if (j) c.set('準備の検査のコマンドの終了コード', j); },
-    next: { 0: '6-2', 3: '6-2' },
-  },
-  '6-5': {
-    script: null,
-    command: (c) => ['-e', "require('fs').rmSync(process.argv[1],{recursive:true,force:true})", c.tmp],
-    removesTmp: true,
-    next: { 0: '7-1' },
-    stopText: (c) => [`理由: ${c.tmp} を消せない。`, `ユーザーが次にすること: ${c.tmp} を自分で消してから、もう一度実行する。`],
+    next: { 0: '6-2', 5: '6-2' },
   },
 };
 
@@ -316,7 +360,6 @@ function stopText(step, def, ctx, r, name) {
   const reason = lines(r.stderr).find((l) => l.startsWith('理由: '));
   const todo = lines(r.stderr).find((l) => l.startsWith('ユーザーが次にすること: '));
   if (reason && todo) return [reason, todo];
-  if (def.stopText) return def.stopText(ctx, r);
   return [
     `理由: step ${step} の ${name} が終了コード ${r.status} で終わった(${firstLine(r.stderr)})。`,
     `ユーザーが次にすること: ${name} の標準エラーを確かめてから、もう一度実行する。`,
@@ -325,6 +368,7 @@ function stopText(step, def, ctx, r, name) {
 
 // ---- 呼び出し ----
 
+// 空白や記号を持つ引数だけを引用符で囲み、表示したコマンドをそのまま実行できるようにするため
 const quote = (a) => (/^[\w./=-]+$/u.test(a) ? a : `"${a}"`);
 
 function main(argv) {
@@ -340,6 +384,7 @@ function main(argv) {
       if (at <= 0) return fail2([`呼び出しの誤り: --set のあとが「<値の名前>=<値>」の形でない(${kv ?? 'なし'})。`, `渡し方: ${usage}`]);
       const name = kv.slice(0, at);
       let v = kv.slice(at + 1);
+      // 値が [ か { で始まるときは JSON として読むため
       if (/^[[{]/.test(v)) {
         try { v = JSON.parse(v); } catch { return fail2([`呼び出しの誤り: --set ${name} の値が [ か { で始まるのに、JSON として読めない。`, `渡し方: --set ${name}=<JSON> の形で渡す。`]); }
       }
@@ -354,7 +399,7 @@ function main(argv) {
   const valuesFile = path.join(tmp, VALUES_FILE);
   let values = {};
   if (fs.existsSync(valuesFile)) {
-    try { values = readJson(valuesFile); } catch { return fail2([`読めないファイル: ${valuesFile}。`, `渡し方: ${valuesFile} を JSON の形に直すか消してから、--set で値を渡し直す。`]); }
+    try { values = readJson(valuesFile); if (formErrors('手順の進め方の値', values).length > 0) throw new Error('形が違う'); } catch { return fail2([`読めないファイル: ${valuesFile}。`, `渡し方: ${valuesFile} を JSON の形に直すか消してから、--set で値を渡し直す。`]); }
   }
   const ctx = makeCtx(tmp, values);
   // 「書く先の比べた結果に加える」は、SKILL.md の step が実行したスクリプトの比べた結果({パス: 「同じ」「違う」「ない」「この実行で書いた」})で、置き換えずに追加する
@@ -362,8 +407,10 @@ function main(argv) {
     if (k === '書く先の比べた結果に加える' && v && typeof v === 'object') for (const [pth, st] of Object.entries(v)) ctx.merge(pth, st);
     else ctx.set(k, v);
   }
-  let tmpRemoved = false;
-  const save = () => { if (!tmpRemoved) fs.writeFileSync(valuesFile, JSON.stringify(values, null, 2) + '\n'); };
+  // 一覧にない名前の値を受けて、使われないまま先へ進むのを防ぐため
+  const outside = formErrors('手順の進め方の値', values);
+  if (outside.length > 0) return fail2([`呼び出しの誤り: --set の値が、手順の進め方の値の形に合わない(${outside.join('、')})。`, '渡し方: 値の名前を、references/手順の進め方の値.schema.json の properties の名前と型に合わせて渡す。']);
+  const save = () => { fs.writeFileSync(valuesFile, JSON.stringify(values, null, 2) + '\n'); };
   const finish = (code, err) => {
     save();
     out.値 = ctx.changed;
@@ -383,18 +430,17 @@ function main(argv) {
     const def = STEPS[step];
     let args;
     try {
-      args = def.script ? [s(def.script), ...def.args(ctx)] : def.command(ctx);
+      args = [s(def.script), ...def.args(ctx)];
     } catch (e) {
       if (!(e instanceof Missing)) return unexpected(e);
       out['次の step'] = step;
       return finish(2, e.lines);
     }
-    const name = def.script ?? 'node -e';
+    const name = def.script;
     const r = spawnSync(process.execPath, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 } /* step のスクリプトは、伏せた report.json や trace.md の全文を標準出力に出し、Node の既定の 1 MB を超えうる。上限は、step のスクリプトがそれぞれの子のプロセスに使う 64 MB にそろえる */);
     const status = r.status ?? (r.error ? -1 : 1);
     const res = { status, stdout: r.stdout ?? '', stderr: r.stderr ?? (r.error ? String(r.error.message) : '') };
     out.実行したコマンド.push({ step, コマンド: ['node', ...args].map(quote).join(' '), 終了コード: status });
-    if (def.removesTmp && status === 0) tmpRemoved = true;
     const json = tryJson(res.stdout);
     const next = def.next[status];
     if (!next) {
@@ -420,6 +466,6 @@ function main(argv) {
   return finish(1, [`理由: 手順の進め方のスクリプトが 1 回の呼び出しで ${MAX_STEPS} 個の step を実行しても、SKILL.md の step に止まらなかった(最後の step ${step})。`, 'ユーザーが次にすること: 標準出力の「実行したコマンド」の繰り返しを確かめてから、もう一度実行する。']);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   process.exitCode = main(process.argv.slice(2));
 }

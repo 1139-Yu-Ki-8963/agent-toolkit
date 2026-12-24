@@ -12,13 +12,13 @@ import { parseRecord, PREFIXES, recordProblems, renderRecord, renderRule } from 
 const data = () => ({
   values: [{ id: 'D1', role: '主の色', token: 'colors.primary', value: '#1A5FB4', contentId: 'v-0000000000000001', evidence: { file: 'a.css', line: 2, quote: '.a{}' }, count: 3, date: '2026-01-01' }],
   parts: [{ id: 'D2', tag: 'th', groupContentId: 'g-0000000000000003', group: 'g-0000000000000003', builds: [{ build: 'th[type=text].cell', tag: 'th', attr: 'text', classes: ['cell'], kind: '基本', moved: false, contentId: 'p-0000000000000001' }, { build: 'th.old', tag: 'th', attr: null, classes: ['old'], kind: '使わない', moved: true, contentId: 'p-0000000000000002' }], evidence: null, date: '2026-01-01' }],
-  project: { name: '見本の店', description: '見本の説明', overview: [{ source: 'S1', file: '', text: 'ボタンは、見つけやすくします。' }] },
+  project: { name: '見本の店', description: '見本の説明', overview: [{ source: 'S1', file: '', line: 3, text: 'ボタンは、見つけやすくします。' }] },
   sources: [
     { id: 'S1', title: 'ボタン', location: 'docs/button.md', version: 'abc', state: '新規' },
     { id: 'S2', title: 'DESIGN.mdの決定の記録', location: 'DESIGN.mdの決定の記録.json', version: 'なし', state: '決定の記録' },
   ],
   existing: { form: 'なし', sources: [{ id: 'S9', title: '昔(版)', location: 'a.md', version: 'v' }], max: { Colors: 2 }, sha256: 'なし' },
-  tokens: [{ name: 'colors.text', value: '#1A1A1C', source: 'S1', file: 'a/b.md', quote: 'Ink-900 は #1A1A1C です。' }, { name: 'typography.body-md.fontFamily', value: 'Example `Sans`', source: 'S1', file: '', quote: '書体は Example Sans。' }],
+  tokens: [{ name: 'colors.text', value: '#1A1A1C', source: 'S1', file: 'a/b.md', line: 7, quote: 'Ink-900 は #1A1A1C です。' }, { name: 'typography.body-md.fontFamily', value: 'Example `Sans`', source: 'S1', file: '', line: 8, quote: '書体は Example Sans。' }],
   rules: [
     { prefix: 'Colors', number: 3, text: '本文の文字の色は `colors.text` とする', source: 'S1', file: 'a/b.md', line: 3, quote: '本文のテキストには、Ink-900 を使用します。', weight: '直す', place: 'コード', scope: 'どの画面でも、本文の文字の色', textOrigin: '実行者が書いた', pass: '`color: #1A1A1C;`', fail: '`color: #333333;`', tokens: ['colors.text'], origin: '新規', rejected: [{ source: 'S1', file: 'a/b.md', line: 4, quote: '本文は黒とする。', reason: '食い違う' }] },
     { prefix: 'Components', number: 1, text: 'th の部品 G003 のうち、クラス `cell` をすべて持つ要素は、`th[type=text].cell`(基本) のどれかの作りにする', source: 'S2', file: '', line: null, quote: 'D2: th の部品 G003', weight: '直す', place: 'コード', scope: '', pass: '`<th type="text" class="cell">`', fail: '`<th type="text" class="cell" style="color:red">`', tokens: [], origin: '部品の決定 D2', rejected: [] },
@@ -55,8 +55,8 @@ test('データから組み立てた JSON の全文を読み直すと、同じ�
 test('ルールの文書の文は、規則の出典の文書の id、ファイル、行、文と、採らなかった決まりと入れなかった決まりに、文そのものを持つ', () => {
   const j = JSON.parse(renderRecord(data()));
   assert.deepEqual(j.規則[0].出典, { '文書の id': 'S1', ファイル: 'a/b.md', 行: 3, 文: '本文のテキストには、Ink-900 を使用します。' });
-  assert.deepEqual(j.規則[0].採らなかった決まり, [{ '文書の id': 'S1', ファイル: 'a/b.md', 行: 4, 文: '本文は黒とする。', 採らなかった理由: '食い違う' }]);
-  assert.deepEqual(j.入れなかった決まり, [{ '文書の id': 'S1', ファイル: 'a/b.md', 行: 5, 文: '文書は四半期ごとに更新する。', 入れなかった理由: '8 個の節のどれにも当たらない' }]);
+  assert.deepEqual(j.規則[0].採らなかった決まり, [{ 識別: j.規則[0].採らなかった決まり[0].識別, 番号: 'R001', '文書の id': 'S1', ファイル: 'a/b.md', 行: 4, 文: '本文は黒とする。', 採らなかった理由: '食い違う' }]);
+  assert.deepEqual(j.入れなかった決まり, [{ 識別: j.入れなかった決まり[0].識別, 番号: 'E001', '文書の id': 'S1', ファイル: 'a/b.md', 行: 5, 文: '文書は四半期ごとに更新する。', 入れなかった理由: '8 個の節のどれにも当たらない' }]);
   assert.deepEqual(j.規則[1].出典, { '文書の id': 'S2', ファイル: null, 行: null, 文: 'D2: th の部品 G003' });
   assert.equal(j.規則[0].見出し, 'Colors-03');
   assert.equal(j.部品[0].作り[0].種類の属性, 'text');

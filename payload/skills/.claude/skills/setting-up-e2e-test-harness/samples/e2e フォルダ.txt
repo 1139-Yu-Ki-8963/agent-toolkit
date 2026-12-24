@@ -14,7 +14,9 @@ e2e/
 │   ├── auth.setup.e2e.ts
 │   ├── 準備の確かめ.e2e.ts
 │   └── services/
-│       └── db.ts
+│       ├── app-data.ts
+│       ├── db.ts
+│       └── state.ts
 ├── reports/
 │   └── 準備情報.html
 ├── secrets/

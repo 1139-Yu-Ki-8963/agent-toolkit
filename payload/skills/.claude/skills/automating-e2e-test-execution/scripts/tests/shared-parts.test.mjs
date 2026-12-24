@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: test-cases.mjs の、総合の手順の途中で開いてよい URL(middleUrlsOf)、保留にした行(heldMap、notRunRow)、呼び名を役割に引く関数(rolesForName、loadRoleMap)が、3 つのスキルで同じ決まりを守ることを確かめる
+// 目的: test-cases.mjs の、総合の手順の途中で開いてよい URL(middleUrlsOf)、保留にした行(heldMap、notRunRow)、呼び名を役割に引く関数(rolesForName、loadRoleMap)が、3 つのスキルで同じ決まりを守ることと、直接実行を見分けるスクリプトが、リンク越しのパスでも実行されることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の test-cases.mjs
+// 読むもの: このテストの 1 つ上の test-cases.mjs と、直接実行を見分ける行を持つスクリプト
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
@@ -9,6 +9,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { writeJson, screenUrlMap, middleUrlsOf, middleUrlLine, heldMap, withHeldRow, notRunRow, loadRoleMap, rolesForName, roleMapLine } from '../test-cases.mjs';
 
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'shared-parts-'));
@@ -80,5 +82,21 @@ test('loadRoleMap は、ファイルが無いときは空、あるときは役�
   const r = loadRoleMap(e2e);
   assert.deepEqual([...r.map], [['図書係', ['司書']], ['管理者', ['館長', '司書']]]);
   assert.equal(r.errors.length, 1);
+  // 役割の対応の行に、呼び名「来館者」が入ることを確かめるため
   assert.match(roleMapLine('来館者'), /"呼び名": "来館者"/);
+});
+
+// ── リンク越しの実行 ──
+test('直接実行を見分けるスクリプトは、リンクを通ったパスで実行しても、実体のパスで実行したときと同じ終了コードと出力を返し、何もせずに終わらない', () => {
+  const scripts = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const link = path.join(tmp, 'link-to-scripts');
+  fs.symlinkSync(scripts, link, 'junction');
+  // 直接実行を見分ける行「if (process.argv[1] …」を持つ .mjs だけを、引数なしで実行する
+  const names = fs.readdirSync(scripts).filter((n) => n.endsWith('.mjs') && fs.readFileSync(path.join(scripts, n), 'utf8').includes('if (process.argv[1]'));
+  assert.ok(names.length > 0);
+  for (const n of names) {
+    const [real, linked] = [scripts, link].map((dir) => spawnSync(process.execPath, [path.join(dir, n)], { encoding: 'utf8', cwd: tmp }));
+    assert.equal(linked.status, real.status, n);
+    assert.notEqual(linked.stdout + linked.stderr, '', `${n} は、リンク越しに実行すると何も出さない`);
+  }
 });

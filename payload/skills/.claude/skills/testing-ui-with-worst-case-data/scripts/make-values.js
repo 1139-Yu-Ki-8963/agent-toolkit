@@ -93,6 +93,7 @@ const VIEW_ORDER = [...new Set(ROWS.map(r => r[0]))].concat(['処理が止まる
 
 // 項目を名前の順に、ふだんの 1 行をキーの順に並べ替えた入力を返す。
 function ordered(d) {
+  // 項目を渡した順によらず、同じ項目から同じ値の JSON を書くため。
   return Object.assign({}, d, { items: [...d.items].sort((a, b) => cmp(a.name, b.name)), normal: Object.fromEntries(Object.keys(d.normal).sort(cmp).map(k => [k, d.normal[k]])) });
 }
 
@@ -126,6 +127,7 @@ function make(input) {
   values.push({ viewpoint: '1,000 件', item: 'すべての行', label: '1,000 件', search: [], state: 'many' });
   // 入れた値の一覧を、観点の順、同じ観点の中は行の番号の順、同じ行の中は値の字の順、同じ値は項目の画面に出す名前の順に並べ、画面か DB の返す順によらず実行ごとに同じ並びにするため。
   const rowNo = v => (v.row === undefined ? -1 : v.row);
+  // 観点、行の番号の順に並べ、同じ順位は名前で決めて、流すたびに同じ並びにするため。
   values.sort((a, b) => VIEW_ORDER.indexOf(a.viewpoint) - VIEW_ORDER.indexOf(b.viewpoint) || rowNo(a) - rowNo(b) || cmp(a.label, b.label) || cmp(a.item, b.item));
   // 画面の状態ごとに入れるデータを決め、1,000 件の組で件数の多い画面を見るため。
   // sets の 6 つの組は、sample(ふだんのデータ)、worst(点検用のデータ)、empty(0 件)、one(1 件)、many(1,000 件)、stop(処理が止まる値)とする。実行者はデータの全文を書かず、--data がこの sets を値を変えずにそのまま入れて書く。

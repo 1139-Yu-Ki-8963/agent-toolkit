@@ -51,6 +51,7 @@ for (const stage of ['結合', '総合']) {
       assert.ok(sc['出典'].length >= 1, `${sc['ID']} が出典を持たない`);
       for (const src of sc['出典']) {
         const text = fs.readFileSync(path.join(skill, src['ファイル']), 'utf8').split('\n');
+        // 見本の出典は「#」を持たない見出しの名前なので、資料の行から「#」を外して比べる
         assert.ok(text.some((l) => l.replace(/^#+\s+/, '') === src['見出し'] && l.startsWith('#')), `${src['ファイル']} に見出し ${src['見出し']} がない`);
       }
     }
@@ -206,6 +207,7 @@ test('識別と引用と指紋: 1 回目は指摘の状態がすべて「新し�
   assert.ok(j1['節']['業務の資料への指摘'].length > 0, '指摘が 0 件で、この確かめにならない');
   assert.ok(j1['節']['今回の状態']['指摘の状態'].every((s) => s['状態'] === '新しく出た'));
   for (const f of j1['節']['業務の資料への指摘']) {
+    // 引用は空白をそろえて書かれるので、資料の行も同じ形にして比べる
     const line = fs.readFileSync(path.join(skill, f['ファイル']), 'utf8').split('\n')[f['行'] - 1].replace(/\s+/g, ' ').trim();
     assert.equal(f['引用'], line, '引用が、ファイルの行の文と違う');
   }

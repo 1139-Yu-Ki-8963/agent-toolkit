@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 架空の調べる skill の結果と、架空の画面で測った要素から、補った版の結果を一時フォルダに作り、報告の HTML を見本のフォルダに書く(同じ入力から、いつも同じ中身になる)。テストが使う架空の結果と測った要素の部品(関数 sampleInventory、sampleMeasured)も持つ
+// 目的: 架空の調べるスキルの結果と、架空の画面で測った要素から、補った版の結果を一時フォルダに作り、報告の HTML を見本のフォルダに書く(同じ入力から、いつも同じ中身になる)。テストが使う架空の結果と測った要素の部品(関数 sampleInventory、sampleMeasured)も持つ
 // 引数: "<見本のフォルダ>"
-// 読むもの: ./build-augmented.mjs、./build-report.mjs、./usage-table.mjs、./content-id.mjs
+// 読むもの: 部品の usage-table.mjs と group-parts.mjs が読む assets/値の使いみちの表.json と assets/部品の使いみちの表.json、references/ の同じ名前の形のファイル(値の使いみちの表.schema.json、部品の使いみちの表.schema.json)、build-augmented.mjs と build-report.mjs が頭の「読むもの」に書いたもの
 // 書くもの: <見本のフォルダ>/画面の見た目の現状調査結果.html。環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 は書いた。2 は呼び出しの誤り
 import fs from 'node:fs';
@@ -10,14 +10,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { augment } from './build-augmented.mjs';
 import { buildHtml } from './build-report.mjs';
-import { valueId } from './content-id.mjs';
+import { addContentIds, valueId } from './content-id.mjs';
 import { buildFindings } from './usage-table.mjs';
 
 // 1 画素の PNG(写真の見本)
 export const TINY_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const CATEGORIES = ['色', '書体', '文字の大きさ', '文字の太さ', '行の高さ', '字間', '余白', '角の丸み', '影', '動き'];
 
-// 架空の調べる skill の結果。ファイルの色 #333333 と、文字の大きさ 14px だけを持つ
+// 架空の調べるスキルの結果。ファイルの色 #333333 と、文字の大きさ 14px だけを持つ
 export function sampleInventory() {
   const values = Object.fromEntries(CATEGORIES.map((c) => [c, []]));
   const add = (kind, n, value, prop, selector, line) => values[kind].push({ id: `V${String(n).padStart(3, '0')}`, 内容の番号: valueId(kind, value), 値: value, 書き方: value, 回数: 1, 出現: [{ ファイル: 'app/css/main.css', 行: line, 引用: `${prop}: ${value};`, プロパティ: prop, セレクタ: selector }] });
@@ -28,7 +28,7 @@ export function sampleInventory() {
     値: values, CSS変数: [], 部品: [], クラス: {}, 組: [], 外部: { 読み込み: [], 定義のないクラス: [] }, 文書の候補: [], 保留: [], 部品のまとまり: [],
   };
   inv['値の使いみちごとの見つかり方'] = buildFindings(inv);
-  return inv;
+  return addContentIds(inv);
 }
 
 const css = (file, kind, selector) => ({ ファイル: file, 種類: kind, セレクタ: selector });
@@ -68,4 +68,4 @@ function main(argv) {
   }
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exitCode = main(process.argv.slice(2));
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));

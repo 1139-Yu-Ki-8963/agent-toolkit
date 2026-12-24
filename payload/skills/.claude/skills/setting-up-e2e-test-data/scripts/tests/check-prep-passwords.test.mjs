@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-prep-passwords.mjs が、パスワードの値がどこにもないときに 0、generated.env の利用者のパスワードがテストの題名にあるときに 1 と違反の行、users.env の利用者のパスワードのときに 4 と理由の行、準備情報がないときに 2 を返すことを確かめる
+// 目的: check-prep-passwords.mjs が、パスワードの値がどこにもないときに 0、generated.env の利用者のパスワードがテストの題名にあるときに 1 と違反の行、users.env の利用者のパスワードのときに 6 と理由の行、準備情報がないときに 2 を返すことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の check-prep-passwords.mjs、check-e2e-setup.mjs、check-users-env.mjs、assets/準備情報.json(架空の準備情報)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -36,16 +36,19 @@ test('generated.env の利用者のパスワードがテストの題名にある
   const e2e = setup('generated.env');
   fs.writeFileSync(path.join(e2e, 'lib', 'a.e2e.ts'), `test('題名 ${PW}', async () => {});\n`);
   const r = run(e2e);
+  // どの利用者の変数のパスワードかが出ることを確かめるため
   assert.equal(r.status, 1, r.stderr); assert.match(r.stdout, /パスワードの変数 E2E_USER_E2E_ADMIN_PASSWORD/); assert.ok(!r.stdout.includes(PW));
 });
 
-test('users.env の利用者のパスワードのときは 4 で理由の行を出し、準備情報がないときは 2', () => {
+test('users.env の利用者のパスワードのときは 6 で理由の行を出し、準備情報がないときは 2', () => {
   const e2e = setup('users.env');
   fs.writeFileSync(path.join(e2e, 'lib', 'a.e2e.ts'), `test('題名 ${PW}', async () => {});\n`);
   let r = run(e2e);
-  assert.equal(r.status, 4, r.stderr); assert.match(r.stderr, /^理由: users.env の利用者 E2E_ADMIN のパスワードが/m);
+  // 理由の行が、利用者の名前を指すことを確かめるため
+  assert.equal(r.status, 6, r.stderr); assert.match(r.stderr, /^理由: users.env の利用者 E2E_ADMIN のパスワードが/m);
   fs.rmSync(path.join(e2e, 'info', '準備情報.json'));
   r = run(e2e);
+  // 確かめを実行できないという理由の行が出ることを確かめるため
   assert.equal(r.status, 2); assert.match(r.stderr, /^理由: パスワードの確かめを実行できない/m);
   assert.equal(run().status, 2);
 });

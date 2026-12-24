@@ -24,11 +24,12 @@ test('追加する利用者がすべてあるときと 0 件のときは 0、足
   assert.equal(run(e2e, 'E2E_ADMIN').status, 0);
   assert.equal(run(e2e).status, 0);
   const r = run(e2e, 'E2E_ADMIN', 'E2E_CLERK');
-  assert.equal(r.status, 3); assert.deepEqual(JSON.parse(r.stdout).missing, ['E2E_CLERK']);
+  assert.equal(r.status, 5); assert.deepEqual(JSON.parse(r.stdout).missing, ['E2E_CLERK']);
   assert.ok(!r.stdout.includes('Zq7-long-pass-81'), 'パスワードを出さない');
 });
 
 test('引数の誤りは 2', () => {
   const r = run();
+  // 実行できないときに、理由の行が出ることを確かめるため
   assert.equal(r.status, 2); assert.match(r.stderr, /^理由: /m);
 });

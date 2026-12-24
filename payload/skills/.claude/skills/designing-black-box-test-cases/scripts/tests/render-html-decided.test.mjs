@@ -81,7 +81,7 @@ for (const n of [0, 2]) {
     const h = path.join(tmp, 'chk' + n + '.html');
     render(j, h);
     const r = spawnSync(process.execPath, [path.join(here, '..', 'check-html.js'), j, h], { encoding: 'utf8' });
-    if (r.status === 3 || r.status === 5) return t.skip('Playwright かブラウザがなく、check-html.js を流せない(終了コード ' + r.status + ')');
+    if (r.status === 7 || r.status === 5) return t.skip('Playwright かブラウザがなく、check-html.js を流せない(終了コード ' + r.status + ')');
     assert.equal(r.status, 0, r.stdout + r.stderr);
   });
 }

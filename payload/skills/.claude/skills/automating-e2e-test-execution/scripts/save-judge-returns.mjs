@@ -20,10 +20,12 @@ try { text = fs.readFileSync(receipt, 'utf8'); } catch { noReturns(); }
 
 // 行「=== 返り値 ===」から次の同じ行の前までを 1 人の返り値とする。最初の行の前の文は、返り値に入れない。
 const returns = [];
+// 入力を改行の種類によらず行に分け、区切りの行を探すため
 for (const line of text.split(/\r?\n/)) {
   if (line.trim() === MARK) returns.push([]);
   else if (returns.length > 0) returns.at(-1).push(line);
 }
+// 返り値の頭の空の行と末尾の空白を除き、本文だけにするため
 const bodies = returns.map((lines) => lines.join('\n').replace(/^(\s*\n)+/, '').trimEnd());
 // 中身が空の返り値が 1 つでもあると、判定者の番号がずれて多数の数え方が変わるので、0 件と同じに断る。
 if (bodies.length === 0 || bodies.some((b) => b.trim() === '')) noReturns();

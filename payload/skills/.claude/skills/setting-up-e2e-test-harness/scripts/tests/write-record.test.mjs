@@ -54,6 +54,7 @@ test('記録の形に合わない節は 1 で、直す箇所を標準エラー�
   put(bad);
   const r = run(draft, e2e2);
   assert.equal(r.status, 1);
+  // 実行したコマンドが空の配列であることが、理由に出るのを確かめるため
   assert.match(r.stderr, /実行したコマンド: 空の配列/);
   assert.equal(fs.existsSync(path.join(e2e2, 'info', '記録.json')), false);
 });
@@ -63,6 +64,7 @@ test('引数が足りないときと、節のファイルを読めないとき�
   assert.equal(run(draft, e2e, 'x').status, 2);
   const r = run(path.join(tmp, 'ない.json'), e2e);
   assert.equal(r.status, 2);
+  // 「理由: 」の行が出ることを確かめるため
   assert.match(r.stderr, /^理由: /m);
   fs.writeFileSync(draft, '{');
   assert.equal(run(draft, e2e).status, 2);

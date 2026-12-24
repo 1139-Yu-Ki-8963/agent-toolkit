@@ -44,13 +44,19 @@ export const LOGIN_ROWS: { table: string; userColumn: string; timeColumn: string
  */
 export function timeOf(value: Value, type: string, naiveZone: string): number {
   const s = String(value ?? '').trim();
+  // 列の型の名前が、日時の型かを見分けるため
   const isDate = /date|time/i.test(type);
+  // 日時の型でない列のうち、型の名前が文字の型かを見分けるため
   const isText = !isDate && /char|text|clob|string/i.test(type);
   if (!isDate && !isText) throw new Error(`時刻の列の型「${type}」は、日時の型でも文字の型でもない。LOGIN_ROWS の timeColumn を確かめる`);
+  // 文字の列の 13 桁の数字を、ミリ秒の時刻として読むため
   if (isText && /^\d{13}$/.test(s)) return Number(s);
+  // 文字の列の 10 桁の数字を、秒の時刻とみなしてミリ秒にするため
   if (isText && /^\d{10}$/.test(s)) return Number(s) * 1000;
+  // 時刻の文字を、日付、時刻、秒の小数、時差に分けるため
   const m = s.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)(?:[.,](\d+))?\s*(Z|[+-]\d{2}(?::?\d{2})?)?$/i);
   if (!m) throw new Error(`時刻の列の値の形を読めない(列の型「${type}」)。LOGIN_ROWS の timeColumn と naiveZone を確かめる`);
+  // 時差の +09 や +0900 の形を、+09:00 の形にそろえるため
   const zone = (m[4] ?? naiveZone).toUpperCase().replace(/^([+-]\d{2})$/, '$1:00').replace(/^([+-]\d{2})(\d{2})$/, '$1:$2');
   const t = Date.parse(`${m[1]}T${m[2]}${m[3] ? `.${m[3].slice(0, 3).padEnd(3, '0')}` : ''}${zone}`);
   if (Number.isNaN(t)) throw new Error(`時刻の列の値を読めない(列の型「${type}」、時差「${zone}」)`);

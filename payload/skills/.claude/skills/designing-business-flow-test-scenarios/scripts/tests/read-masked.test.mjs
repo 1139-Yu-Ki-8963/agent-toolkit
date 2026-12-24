@@ -249,8 +249,23 @@ test('ないファイルは「読めない」を出して終了コード 1、引
   // ないファイルを、読めないことを知らせる行で出すことを確かめるため
   assert.match(r.stderr, /^読めない: .+。直し方: /);
   assert.equal(run().status, 2);
+  // 引数の誤りも、理由と直し方の両方を持つ行で知らせることを確かめるため
   assert.match(run().stderr, /呼び出しの誤り: .+。直し方: /);
   assert.equal(run('--lines', 'x', 'a.md').status, 2);
+});
+
+test('--out のフォルダと --run の一時フォルダに書けないときは、理由と次にすることを出して終了コード 2', () => {
+  // フォルダの権限で書き込みを止められない環境(管理者での実行、Windows)でも同じ結果になるように、消せないフォルダと、ないフォルダを使う
+  const outDir = path.join(tmp, 'out-ng');
+  fs.mkdirSync(path.join(outDir, '伏せて読んだ中身-001.txt'), { recursive: true });
+  const out = run('--out', outDir, write('out-ng.md', `パスワード: ${S1}\n`));
+  const noTmp = spawnSync(process.execPath, [script, '--run', process.execPath, '-e', '0'], { encoding: 'utf8', env: { ...process.env, TMPDIR: path.join(tmp, 'ない一時フォルダ') } });
+  for (const [r, reason] of [[out, '--out のフォルダに書けない'], [noTmp, '一時フォルダを作れない']]) {
+    quiet(r);
+    assert.equal(r.status, 2, r.stderr);
+    assert.equal(r.stdout, '');
+    for (const word of [reason, '理由: ', 'ユーザーが次にすること: ']) assert.ok(r.stderr.includes(word), r.stderr);
+  }
 });
 
 test('2 周目: md の列「準備」で伏せた値を、同じ行の列「手順」の「パスワードの欄に <値> を入れる。」でも伏せる', () => {
@@ -360,6 +375,7 @@ for (const [ext, left, right, role] of [
     assert.ok(lineOf(r, 1).includes(MASK), `右側の文字列を伏せる: ${lineOf(r, 1)}`);
     assert.ok(lineOf(r, 2).includes(MASK), `左側の文字列を伏せる: ${lineOf(r, 2)}`);
     assert.equal(lineOf(r, 3), role, 'パスワードの語を持たない式と比べる文字列は残す');
+    // 伏せる処理が、値と一緒に比べる記号を消していないかを見るため
     assert.ok(/(===|!==|==|!=|<>|eq)/.test(lineOf(r, 1) + lineOf(r, 2)), '比べる記号は残す');
   });
 }

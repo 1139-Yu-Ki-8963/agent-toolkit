@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 画面で測った要素の見た目を、調べる skill の結果の値(色、書体、文字の大きさ、文字の太さ、行の高さ、余白、角の丸み)に、出どころ「画面で測った」として追加し、値の使いみちごとの見つかり方に、案件の中で決まっていない使いみちの画面で測った値を入れて判定を直す部品
+// 目的: 画面で測った要素の見た目を、調べるスキルの結果の値(色、書体、文字の大きさ、文字の太さ、行の高さ、余白、角の丸み)に、出どころ「画面で測った」として追加し、値の使いみちごとの見つかり方に、案件の中で決まっていない使いみちの画面で測った値を入れて判定を直す部品
 // 引数: なし(部品。実行しない)
-// 読むもの: ./usage-table.mjs、./content-id.mjs、./classify-values.mjs
+// 読むもの: ./usage-table.mjs、./content-id.mjs、assets/値の使いみちの表.json と references/値の使いみちの表.schema.json(usage-table.mjs 経由)
 // 書くもの: なし
 // 終了コード: なし
 import { candidateValue, MAX_FOUND_VALUES, order, same, matchesUse, UNDECIDED, USAGES } from './usage-table.mjs';
@@ -77,6 +77,7 @@ export function mergeValues(values, facts) {
         fresh.push({ value: x.value, total, items: x.items });
       }
     }
+    // 多く測った値から番号を付ける。同じ数の値は、値の文字の順にして、番号が実行のたびに変わらないようにする
     fresh.sort((a, b) => b.total - a.total || order(a.value, b.value));
     for (const f of fresh) {
       maxId += 1;
@@ -90,7 +91,7 @@ export function mergeValues(values, facts) {
 export function mergeFindings(findings, facts) {
   return findings.map((f) => {
     if (f.判定 !== UNDECIDED) return f;
-    const usage = USAGES.find((u) => u.トークンの名前 === f.値の使いみち.トークンの名前);
+    const usage = USAGES().find((u) => u.トークンの名前 === f.値の使いみち.トークンの名前);
     if (!usage) return f;
     const hits = new Map();
     for (const x of facts.filter((y) => y.kind === usage.値の種類)) {
@@ -100,6 +101,7 @@ export function mergeFindings(findings, facts) {
       h.items.push({ 画面のパス: x.画面のパス, タグ: x.タグ, クラス: x.クラス, 当たった要素の数: x.当たった要素の数, ファイル: x.ファイル, 種類: x.種類 });
       hits.set(same(x.value), h);
     }
+    // 見つかった値は件数に上限があるので、多く測った値から残す。同じ数の値は、値の文字の順にする
     const ranked = [...hits.values()].sort((a, b) => b.count - a.count || order(a.value, b.value)).slice(0, MAX_FOUND_VALUES);
     if (ranked.length === 0) return f;
     const found = f.見つかった値.map((v) => ({ ...v }));
@@ -107,6 +109,7 @@ export function mergeFindings(findings, facts) {
       const same1 = found.find((v) => same(v.値) === same(r.value));
       if (same1) { same1.出どころ = ['ファイル', MEASURED]; same1.画面で測った = r.items; same1.場所の数 += r.count; } else found.push({ 値: r.value, 場所の数: r.count, 場所: [], 出どころ: [MEASURED], 画面で測った: r.items });
     }
+    // ファイルから見つかった値と測った値を合わせたあとも、場所の数の多い順にそろえる
     found.sort((a, b) => b.場所の数 - a.場所の数 || order(a.値, b.値));
     // 判定は、いちばん多い画面で測った値の、当たった要素の数が多い側の css(外の css が同数なら外)で決める
     const top = ranked[0];

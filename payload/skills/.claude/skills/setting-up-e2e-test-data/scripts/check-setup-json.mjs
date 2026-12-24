@@ -117,7 +117,7 @@ export function validateMatching(obj) {
 
 const VALIDATORS = { place: validatePlace, plan: validatePlan, matching: validateMatching };
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [kind, file, ...extra] = process.argv.slice(2);
   if (!VALIDATORS[kind] || !file || extra.length > 0) {
     console.error('使い方: node check-setup-json.mjs <place か plan か matching> "<JSON のパス>"');

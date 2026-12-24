@@ -33,6 +33,7 @@ const VIEW_TABLE = ['## 縦軸', '', '| 品質特性 |', '|---|', ...['機能性
   '| 結合 | 機能性、相互運用性 | 結合テストでは、業務の流れの中で見る。 |',
   '| 総合 | 機能性、相互運用性、セキュリティ、信頼性、使用性、効率性、移植性 | 総合テストでは、システム全体を見る。 |', ''].join('\n');
 
+// 表の 1 マスが崩れないように、値の | を \| に、改行を空白に置き換える
 const cell = (s) => String(s == null ? '' : s).replace(/\|/g, '\\|').replace(/\n/g, ' ');
 const table = (head, rows) => ['| ' + head.join(' | ') + ' |', '|' + head.map(() => '---').join('|') + '|', ...rows.map((r) => '| ' + r.map(cell).join(' | ') + ' |')].join('\n');
 const list = (a) => (a.length ? a.join('、') : 'なし');
@@ -70,14 +71,20 @@ function toMd(J) {
 
 // HTML から、サイドバーの項目(まとまりの名前、項目の名前と件数と行き先)と、画面ごとの見出しの並びを取り出す
 function shape(html) {
+  // 比べる字だけにするため、タグを消し、続く空白を 1 つにする
   const text = (s) => s.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  // サイドバーの nav の範囲だけを取り出す
   const side = (html.match(/<nav class="side"[\s\S]*?<\/nav>/) || [''])[0];
   const sidebar = [];
   for (const m of side.matchAll(/<a class="item[^"]*" href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g)) sidebar.push('項目 ' + m[1] + ' ' + text(m[2].replace(/<\/span><span/g, '</span> <span')).replace(/ (件|決まり|見出し|マス|技法|か所)$/, '')); // 今の版は件数を数字だけで出すので、基準の版の単位を外して比べる
+  // 版の間で並び順が違っても比べられるように、項目を文字の順に並べる
   sidebar.sort();
+  // 本文の節だけを数えるため、template と dialog と script の中身を消す
   const stripped = html.replace(/<template[\s\S]*?<\/template>/g, '').replace(/<dialog[\s\S]*?<\/dialog>/g, '').replace(/<script[\s\S]*?<\/script>/g, '');
   const views = [];
+  // view の節ごとに、id と中身を、次の節か main の終わりまで取り出す
   for (const m of stripped.matchAll(/<section class="view[^"]*" id="([^"]+)"[^>]*>([\s\S]*?)(?=<section class="view|<\/main>)/g)) {
+    // 節の中の h1 と h3 の見出しを、段と字の組にして並べる
     views.push(m[1] + ' | ' + [...m[2].matchAll(/<h([13])[^>]*>([\s\S]*?)<\/h\1>/g)].map((h) => 'h' + h[1] + ' ' + text(h[2])).join(' / '));
   }
   return { sidebar, views };
@@ -114,6 +121,7 @@ for (const sample of samples) {
     assert.deepEqual(cur.sidebar, renamed(base.sidebar));
     // 種類ごとの表は、欄 テストの種類 を持つ今の版だけにある
     assert.deepEqual(cur.views.map((x) => x.replace(' / h3 テストの種類ごとの件数と結果', '')).sort(), renamed(base.views));
+    // 単体・結合・総合の切り替えのリンクの属性が、HTML にないことを確かめる
     for (const h of [fs.readFileSync(path.join(dir, "out", "テスト仕様書.html"), "utf8"), fs.readFileSync(now, "utf8")]) assert.ok(!/class="sw[ "]|data-s="/.test(h), "サイドバーに、単体・結合・総合の切り替えがない");
   });
 }

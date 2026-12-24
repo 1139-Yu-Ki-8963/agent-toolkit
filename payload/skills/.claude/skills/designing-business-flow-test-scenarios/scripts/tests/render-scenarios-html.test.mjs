@@ -52,9 +52,11 @@ for (const stage of ['結合', '総合', '販売と在庫']) {
   });
 
   test(`${stage}: サイドバーの頭は、小さい字「シナリオ」、名前、工程の印で、項目は 概要、シナリオ、網羅の表 と まとまり「シナリオの補足」と 記録、読み方`, { skip: AJV_SKIP }, () => {
+    // サイドバーは改行を含むので、閉じタグまでを最短で取り、本文を混ぜない
     const side = html.match(/<nav class="side"[\s\S]*?<\/nav>/)[0];
     assert.ok(side.includes('<div class="stitle">シナリオ</div>'));
     assert.ok(side.includes(`<div class="ssub"><span class="spill">${shown}</span></div>`));
+    // サイドバーの項目の名前と件数を、件数の無い項目も落とさずに 1 回で取る
     const items = [...side.matchAll(/<a class="item[^"]*" href="#(\w+)"[^>]*><span>([^<]*)<\/span>(?:<span class="cnt[^"]*">(\d+)<\/span>)?/g)].map((m) => `${m[2]}:${m[3] ?? ''}`);
     assert.deepEqual(items, ['概要:', `シナリオ:${json['シナリオ'].length}`, `網羅の表:${json['節']['網羅'].length}`, `仮に決めた点:${json['節']['仮に決めた点'].length}`, `足りない箇所:${json['節']['足りない箇所'].length}`, `業務の資料への指摘:${json['節']['業務の資料への指摘'].length}`, `読んだ範囲:${json['節']['読んだ範囲']['ファイル'].length}`, `数えた流れと決めごと:${json['数えた流れ'].filter((f) => !f['数える']).length}`, '記録:', '読み方:']);
     assert.ok(side.indexOf('<div class="grp">シナリオの補足</div>') > side.indexOf('網羅の表'));
@@ -62,6 +64,7 @@ for (const stage of ['結合', '総合', '販売と在庫']) {
   });
 
   test(`${stage}: 上の帯は、名前、「${stage}のシナリオ」の印、業務の資料のファイル名、次に作るテストケースの HTML の名前を持つ`, { skip: AJV_SKIP }, () => {
+    // 帯は改行を含むので、閉じタグまでを最短で取り、次の部品を混ぜない
     const band = html.match(/<div class="sec so-card scopebar"[\s\S]*?<\/div>/)[0];
     assert.ok(band.includes(`${shown}のシナリオ`));
     for (const f of json['業務の資料']) assert.ok(band.includes(path.basename(f)));
@@ -70,12 +73,14 @@ for (const stage of ['結合', '総合', '販売と在庫']) {
 
   test(`${stage}: 単体・結合・総合の切り替えがない`, { skip: AJV_SKIP }, () => {
     assert.ok(!/class="swrow|class="sw[ "]|data-s="/.test(html));
+    // サイドバーは改行を含むので、閉じタグまでを最短で取り、本文を混ぜない
     const side = html.match(/<nav class="side"[\s\S]*?<\/nav>/)[0].replace(/<[^>]+>/g, ' ');
     const others = ['単体', '結合', '総合'].filter((w) => w !== shown);
     for (const w of others) assert.ok(!side.includes(w), `サイドバーに ${w} がある`);
   });
 
   test(`${stage}: シナリオの一覧の見出しは、JSON の新しい欄の列。1 行ごとに、閉じた流れの行がある`, { skip: AJV_SKIP }, () => {
+    // 列の名前だけを比べるため、タグを区切りの記号 1 つに置き換える
     const head = html.match(/<table class="mx scn[^"]*">[\s\S]*?<\/thead>/)[0].replace(/<[^>]+>/g, ',').replace(/,+/g, ',');
     // 見本の JSON は、工程ごとの新しい欄を持つので、一覧は新しい列(結合は シナリオ文 から 出典 まで、総合は シナリオ文、出典、前後に連結するシナリオ)
     const want = shown === '結合' ? ',ID,シナリオ文,区分,出典,' : ',ID,シナリオ文,出典,前後に連結するシナリオ,';
@@ -94,6 +99,7 @@ for (const stage of ['結合', '総合', '販売と在庫']) {
 test('業務の絞り込みの選択は「すべて」と「<業務>(<件数>)」で、ドメインがあるときだけドメインの選択を前に置き、塊の頭に業務の名前と主要と例外の内訳を出す', { skip: AJV_SKIP }, () => {
   const json = JSON.parse(fs.readFileSync(sample('販売と在庫'), 'utf8'));
   const html = fs.readFileSync(path.join(tmp, '販売と在庫.html'), 'utf8');
+  // 絞り込みの欄は改行を含むので、閉じタグまでを最短で取り、次の部品を混ぜない
   const bar = html.match(/<div class="filters"[\s\S]*?<\/div>/)[0];
   assert.ok(bar.indexOf('f-dom') > 0 && bar.indexOf('f-dom') < bar.indexOf('f-biz'));
   const count = (key, val) => json['シナリオ'].filter((x) => x[key] === val).length;

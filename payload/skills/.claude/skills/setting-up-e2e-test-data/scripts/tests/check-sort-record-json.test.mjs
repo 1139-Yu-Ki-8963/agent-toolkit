@@ -28,6 +28,7 @@ test('引数が足りないときは、終了コード 2 を返す', () => {
 test('JSON として読めないファイルは、終了コード 1 を返す', () => {
   const r = run('記録', write('壊れた.json', '{ これは JSON ではない'));
   assert.equal(r.status, 1);
+  // JSON として読めないことが理由に出るのを確かめるため
   assert.match(r.stderr, /JSON として読めない/);
 });
 

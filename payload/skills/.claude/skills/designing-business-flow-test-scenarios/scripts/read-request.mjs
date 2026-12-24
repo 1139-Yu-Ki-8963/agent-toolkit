@@ -12,11 +12,13 @@ const fail = (msg, next) => { process.stderr.write(`理由: ${msg}\nユーザー
 
 // 欄の見出しの語。値の終わりは、句読点、改行、ほかの見出しの語とする
 const LABEL = {
+  // 依頼の書き方は人によって違うので、助詞の「は」とコロン、「のパス」などの言い添えのどれでも、同じ欄として読む
   定義: /(?:入力の定義|定義)(?:の\s*JSON)?(?:のパス|のファイル)?\s*(?:は|[:：])\s*/g,
   出力先: /出力先(?:のフォルダ)?\s*(?:は|[:：])\s*/g,
   業務: /業務(?:の名前|の指定)?\s*(?:は|[:：])\s*/g,
   工程: /工程\s*(?:は|[:：])\s*/g,
 };
+// 句読点なしで次の欄が続く依頼で、次の欄の見出しを値に混ぜないようにする
 const NEXT_LABEL = /(?:入力の定義|定義(?:の\s*JSON|のパス|のファイル)?|業務(?:の名前|の指定)?|工程|出力先(?:のフォルダ)?)\s*(?:は|[:：])/;
 const QUOTE = { '「': '」', '『': '』', '"': '"', '\'': '\'', '`': '`' };
 
@@ -31,9 +33,12 @@ const trimTail = cleanValue;
 
 // 読点で分かれた続きが、同じ出力先のフォルダの名前の一部かを返す
 function continuesPath(head, part, work) {
+  // 区切りで終わるフォルダ、ほかの欄の見出し、工程の語のあとは、フォルダの名前の続きではない
   if (/[\/\\]\s*$/.test(head) || NEXT_LABEL.test(part) || /^\s*(?:結合|総合)/.test(part)) return false;
   const seg = cleanValue(part);
+  // .json は入力の定義のパスなので、出力先の名前につなげない
   if (!seg || /\.json$/i.test(seg)) return false;
+  // ひらがなか空白を含む続きは依頼の文であることが多いので、実在するフォルダのときだけ名前の続きにする
   return /[\/\\]/.test(seg) || !/[\p{Script=Hiragana}\s]/u.test(seg) || (work !== undefined && fs.existsSync(path.resolve(work, `${head.trim()}、${seg}`)));
 }
 
@@ -42,6 +47,7 @@ function joinPaths(parts, work) {
   const out = [];
   for (const part of parts) {
     const head = out.at(-1);
+    // 区切りを持つ語だけをフォルダとみなし、業務の名前の並びをつなげない
     if (head !== undefined && /[\/\\]/.test(head) && continuesPath(head, part, work)) out[out.length - 1] = `${head}、${part}`;
     else out.push(part);
   }
@@ -57,9 +63,11 @@ function valueAt(text, at, kind, work) {
     if (end > 0) return { value: rest.slice(1, end), from: at, to: at + end + 1 };
   }
   if (kind === '定義') {
+    // パスは空白や読点を含んでよいので、区切りの文字でなく、最初の .json までを取る
     const m = rest.match(/^[^\n]*?\.json(?![A-Za-z0-9])/i);
     if (m) return { value: m[0].trim(), from: at, to: at + m[0].length };
   }
+  // 出力先の名前は読点を含むことがあるので、読点では切らず、このあとの処理で続きかを決める
   const stop = rest.search(kind === '出力先' ? /[。\n]/ : /[。、\n]/);
   let cut = stop < 0 ? rest : rest.slice(0, stop);
   if (kind === '出力先') {
@@ -87,6 +95,7 @@ export function parse(text, work) {
   let definition = null;
   let output = null;
   const d = labeled(text, '定義');
+  // 「定義は」の後ろが .json でない文は、入力の定義のパスを述べた文ではない
   if (d && /\.json$/i.test(d.value)) { definition = d.value; cut(d); }
   const o = labeled(rest, '出力先', work);
   if (o && o.value) { output = trimTail(o.value); cut(o); }
@@ -113,19 +122,24 @@ export function parse(text, work) {
   const b = labeled(rest, '業務');
   if (b && b.value) {
     const v = cleanValue(b.value);
+    // 業務は 1 回に 1 つだけ作るので、並べる記号と、後ろに文字が続く「と」で分けて、2 つ以上かを見る
     const parts = v.split(/[、,，・･]|と(?=[^\s])/).filter(Boolean);
     many = parts.length > 1;
     business = many ? null : v;
     cut(b);
   } else {
+    // 「業務は」の見出しが無い依頼では、工程の語の直前の名前を業務とみなす
     const m = rest.match(/([^\s、。「」『』()（）]+?)の(?:結合|総合)(?:テスト)?の/);
     if (m) {
       // 名前の中の「も」「に」などでは切らない。この定義のファイルの名前の直後の助詞と、「定義で」のような言い添えだけを除く
       let v = m[1].split(/から|を使って|を使い|(?:定義|資料|ファイル)(?:で|を|の)|を(?:基に|元に|もとに)?/).pop();
       // この定義のファイルの名前の直後の言い添えは、まとまりとして除く。名前の中の 1 文字の助詞では切らない
       const after = m.index - definitionEnd;
+      // 名前の先頭の文字を助詞と取り違えないように、この定義のファイルの名前の直後だけで、言い添えを外す
       if (definitionEnd > 0 && after >= 0 && after <= 1) v = v.replace(/^(?:をもとに|を基に|を元に|に基づいて|に基づき|に沿って|に従って|に従い|を使って|を使い|を参照して|から|で|の|に|は)/, '');
+      // 資料を指す語は業務の名前ではないので、足りない項目として聞き取りに回す
       if (v && !/(?:フォルダ|ファイル|資料|定義)$/.test(v)) {
+        // 業務が 2 つ以上のときは、片方を選ばずに聞き取りに回す
         many = /[・･]|.と./.test(v);
         business = many ? null : v;
       }
@@ -144,9 +158,12 @@ export function parse(text, work) {
 // 見出しの語を持たない回答は、尋ねた項目の値そのものとして読む
 function bare(answer, found, work) {
   const out = {};
+  // 見出しの語の無い回答は、句点と改行と読点ごとに、別の項目の答えとして読む
   const lines = answer.split(/[。\n]/).flatMap((x) => joinPaths(x.split('、'), work));
   for (const line of lines.map((x) => x.trim()).filter(Boolean)) {
+    // 回答を囲む引用の記号は、値の一部ではないので外す
     const v = line.replace(/^[「『"'`](.*)[」』"'`]$/, '$1');
+    // 見出しの語が無いので、拡張子、工程の語、フォルダの区切りの順に、間違えにくい手がかりから項目を決める
     if (/\.json$/i.test(v)) out.definition ??= v;
     else if (/^(?:結合|総合)(?:テスト)?$/.test(v)) out.stage ??= v.slice(0, 2);
     else if (/[\/\\]/.test(v)) out.output ??= trimTail(v);
@@ -165,12 +182,15 @@ function main(argv) {
   const got = parse(request, work);
   for (const answer of answers) {
     const a = parse(answer, work);
+    // g の付いた正規表現は前に探した位置を覚えるので、同じ式を作り直して、先頭から探す
     const hasLabel = Object.values(LABEL).some((re) => new RegExp(re.source).test(answer));
     const b = hasLabel ? {} : bare(answer, got, work);
     for (const k of ['definition', 'business', 'stage', 'output']) got[k] ??= (hasLabel ? a[k] : b[k] ?? a[k]) ?? null;
     got.cases ||= a.cases;
   }
+  // 末尾の区切りの有無で、同じフォルダのパスが 2 通りにならないようにする。ルートの / だけは残す
   const output = got.output ? got.output.replace(/(?!^)[\/\\]+$/, '') : null;
+  // 業務の名前は出力先のフォルダの名前になるので、ほかのフォルダを指す名前を使わない
   const business = got.business && !/[\/\\]|^\.\.?$/.test(got.business) ? got.business : null;
   const missing = [];
   if (!got.definition) missing.push('この定義のファイル');
@@ -193,4 +213,4 @@ function main(argv) {
   }, null, 2) + '\n');
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv.slice(2));
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv.slice(2));

@@ -5,24 +5,18 @@
   "required": ["ツール"],
   "properties": {
     "ツール": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [],
-      "properties": {
-        "stylelint": { "$ref": "#/definitions/検査のツール" },
-        "htmlhint": { "$ref": "#/definitions/検査のツール" },
-        "eslint": { "$ref": "#/definitions/検査のツール" }
-      }
-    }
-  },
-  "definitions": {
-    "検査のツール": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["拡張子", "規則"],
-      "properties": {
-        "拡張子": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
-        "規則": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["識別", "番号", "拡張子", "規則"],
+        "properties": {
+          "識別": { "enum": ["stylelint", "htmlhint", "eslint"] },
+          "番号": { "type": "string", "pattern": "^T[0-9]{3}$" },
+          "拡張子": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+          "規則": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+        }
       }
     }
   }

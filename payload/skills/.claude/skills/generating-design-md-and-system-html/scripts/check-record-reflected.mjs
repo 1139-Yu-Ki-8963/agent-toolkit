@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { frontTokensOf, parseRecord, renderRule } from './decision-record.mjs';
 import { getLeaf, splitBlocks, splitDocument, splitSections } from './front-matter.mjs';
 
+// 色の大文字と小文字、書体の並びの空白が違うだけの値を、同じ値として比べる。
 const norm = (v) => String(v).toLowerCase().replace(/\s+/g, '');
 const pad2 = (n) => String(n).padStart(2, '0');
 
@@ -21,6 +22,7 @@ export function unreflected(draft, recordText, report, recordSha) {
   const said = [...(report.同じ値で名前が違うトークン ?? []), ...(report.食い違ったトークン ?? []), ...(report.仮の値 ?? [])].join('\n');
   const decided = new Set();
   for (const d of rec.values) {
+    // 影の値は、front matter に書かず、規則の文にだけ残すので、トークンとして探さない。
     if (/^elevation\./.test(d.token)) continue;
     decided.add(d.token);
     if (norm(tokens.get(d.token) ?? '') !== norm(d.value)) out.push(`${d.id}: front matter の ${d.token} が ${d.value} でない(今の値: ${tokens.get(d.token) ?? 'なし'})`);
@@ -28,12 +30,14 @@ export function unreflected(draft, recordText, report, recordSha) {
   for (const t of rec.tokens) {
     if (decided.has(t.name)) continue;
     if (tokens.has(t.name) && norm(tokens.get(t.name)) === norm(t.value)) continue;
+    // 部品のトークンは、部品の名前ごとに 1 回だけ確かめる。
     const comp = t.name.match(/^components\.([^.]+)\./);
     if (said.includes(`${t.name} `) || said.includes(`${t.name}(`) || said.includes(t.name) || (comp && said.includes(`components.${comp[1]}`))) continue;
     if (comp && tokens.has(t.name)) continue;
     out.push(`ルールの文書のトークン ${t.name}(${t.value})が、下書きの front matter にも、組み立ての記録の名前の違いにも、ない`);
   }
   const blocks = new Map();
+  // 規則の見出し「### Colors-01: 」の番号だけを取る。
   for (const s of sections) for (const b of splitBlocks(s.lines).blocks) { const m = b.heading.match(/^###\s+(\S+?-\d{2,}): /); if (m) blocks.set(m[1], { heading: b.heading, lines: b.lines.map((l) => l.trimEnd()) }); }
   for (const r of rec.rules) {
     const id = `${r.prefix}-${pad2(r.number)}`;
@@ -43,10 +47,12 @@ export function unreflected(draft, recordText, report, recordSha) {
     if (b.heading !== want[0]) out.push(`規則 ${id} の見出しが決定の記録と違う`);
     // 決まりの対象が空の規則は、行を持たない。
     if (String(r.scope ?? '').trim() === '' && b.lines.some((l) => /^- 決まりの対象:/.test(l))) out.push(`規則 ${id} の決まりの対象が空なのに、下書きが「- 決まりの対象:」の行を持つ`);
+    // トークンと番号の由来の行は、組み立てが DESIGN.md に書かない行なので、比べない。
     for (const l of want.slice(1).filter((x) => !/^- (トークン|番号の由来): /.test(x))) if (!b.lines.includes(l)) out.push(`規則 ${id} の行「${l.slice(0, 40)}」が下書きにない`);
   }
   for (const id of rec.removed) {
     const b = blocks.get(id);
+    // 消す規則は、番号を使い回さないように、見出しだけを「(消した規則)」で残す。
     if (b && !/\(消した規則\)\s*$/.test(b.heading)) out.push(`消す規則 ${id} の見出しが「(消した規則)」でない`);
   }
   const rows = [];
@@ -76,4 +82,4 @@ function main(argv) {
   return list.length === 0 ? 0 : 1;
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exitCode = main(process.argv.slice(2));
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));

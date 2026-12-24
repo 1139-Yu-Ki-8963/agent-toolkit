@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
   "additionalProperties": false,
-  "required": ["ツール", "入れるパッケージ", "すでにあるパッケージ", "対応外", "tailwind"],
+  "required": ["ツール", "入れるパッケージ", "入れるパッケージの引数", "すでにあるパッケージ", "対応外", "tailwind"],
   "properties": {
     "ツール": {
       "type": "array",
@@ -29,6 +29,7 @@
         }
       }
     },
+    "入れるパッケージの引数": { "type": "string", "minLength": 1 },
     "すでにあるパッケージ": {
       "type": "array",
       "items": {

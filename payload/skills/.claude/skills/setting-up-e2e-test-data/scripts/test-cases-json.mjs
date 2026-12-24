@@ -39,6 +39,7 @@ export function preconditionText(c) {
   const who = isObj(pre.実施する利用者) ? pre.実施する利用者 : {};
   const scr = isObj(pre.開始する画面) ? pre.開始する画面 : {};
   const dat = isObj(pre.事前のデータ) ? pre.事前のデータ : {};
+  // 文が「仮-数字」をまだ持たないときを見分け、仮の番号を括弧で添えるため
   const withKari = (text, nums) => (kari(nums) !== '' && !/仮-\d+/.test(text) ? `${text}(${kari(nums)})` : text);
   const role = withKari(noStop(who.役割), who.仮の番号);
   const name = noStop(scr.名前);
@@ -96,6 +97,7 @@ export const urlDecided = (row, from, basis) => {
   const at = hay.indexOf(head);
   if (at < 0) return false;
   const inner = hay.slice(at + head.length).split(')')[0];
+  // 括弧の中が http の URL か / で始まるパスかを見分けるため
   return /^(https?:\/\/|\/)/.test(inner.trim()) && !unsettled(inner);
 };
 

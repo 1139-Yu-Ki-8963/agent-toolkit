@@ -1,17 +1,23 @@
 #!/usr/bin/env node
 // 目的: group-parts.mjs の、要素の部品の使いみちへの分け方(標準のタグ、ボタンの種類の属性、独自のタグ、メッセージの欄のクラス)と、同じ見た目の要素のまとめ方、回数の多い順を確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ../group-parts.mjs
+// 読むもの: ../group-parts.mjs、assets/部品の使いみちの表.json
 // 書くもの: なし
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { groupParts, roleOf } from '../group-parts.mjs';
+import { AJV_SKIP } from './ajv-skip.mjs';
+import { groupParts, ROLE_ORDER, ROLE_TABLE, roleOf } from '../group-parts.mjs';
 
 const el = (タグ, クラス = [], 種類の属性 = null, 独自のタグ = false) => ({ タグ, クラス, 種類の属性, 独自のタグ });
 const look = (bg) => Object.fromEntries(['背景の色', '文字の色', '書体', '文字の大きさ', '文字の太さ', '行の高さ', '内側の余白', '外側の余白', '枠線', '角の丸み'].map((k) => [k, { 値: k === '背景の色' ? bg : '0px', css: null }]));
 
-test('標準のタグと独自のタグを、部品の使いみちに分ける', () => {
+test('部品の使いみちの表は、形のファイルに合い、結果の欄の順の 9 つの使いみちを 1 回ずつ持つ', { skip: AJV_SKIP }, () => {
+  // 表は当てる順、欄は見せる順で並びが違うので、名前の組だけを比べる
+  assert.deepEqual(ROLE_TABLE().map((r) => r.使いみち).sort(), [...ROLE_ORDER].sort());
+});
+
+test('標準のタグと独自のタグを、部品の使いみちに分ける', { skip: AJV_SKIP }, () => {
   assert.equal(roleOf(el('button')), 'ボタン');
   assert.equal(roleOf(el('input', [], 'submit')), 'ボタン');
   assert.equal(roleOf(el('input', [], 'text')), '入力欄');
@@ -29,7 +35,7 @@ test('標準のタグと独自のタグを、部品の使いみちに分ける',
   assert.equal(roleOf(el('x-button', [], null, false)), null);
 });
 
-test('同じ見た目の要素を 1 件にまとめ、回数の多い順に並べ、画面のパスと css を集める', () => {
+test('同じ見た目の要素を 1 件にまとめ、回数の多い順に並べ、画面のパスと css を集める', { skip: AJV_SKIP }, () => {
   const b = (bg, css) => ({ ...el('button', ['btn']), 見た目: { ...look(bg), 背景の色: { 値: bg, css } } });
   const kit = { ファイル: '/kit.css', 種類: '外の css', セレクタ: '.btn' };
   const parts = groupParts([

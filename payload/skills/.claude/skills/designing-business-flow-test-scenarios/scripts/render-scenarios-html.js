@@ -31,11 +31,14 @@ function displayNames(paths) {
   }));
 }
 const pathsOf = (J) => [...(J.業務の資料 || []), ...(J.詳細設計の資料 || []), ...(J.確定した置き場 || []).map((p) => p.ファイル), ...(J.節.読んだ範囲.ファイル || []).map((r) => r.テストベースのファイル)];
+// 画面には、フォルダの場所でなく、ファイルの名前だけを出す
 const baseName = (p) => shownNames.get(String(p)) ?? String(p).replace(/^.*\//, '');
 // 文の中の「フォルダ/…/ファイル名.拡張子」は、表に出す名前にする。JSON にあるパスは、空白とかっこを含んでいても先に置き換える
 const stripDirs = (s) => {
   let text = String(s == null ? '' : s);
+  // 短いパスが長いパスの一部のとき、先に置き換えると長いパスが壊れるので、長い順に置き換える
   for (const [full, short] of [...shownNames].sort((a, b) => b[0].length - a[0].length)) if (full.includes('/')) text = text.split(full).join(short);
+  // 一覧に無いパスも名前だけにする。句読点とかっこは文の側の文字なので、パスに含めない
   return text.replace(/(?:[^\s、。()()「」『』`<>|:/]+\/)+([^\s、。()()「」『』`<>|:/]+\.[A-Za-z0-9]+)(:\d+(?:-\d+)?)?/g, (all, file, line) => (shownNames.has(all) ? all : file + (line ?? '')));
 };
 // 業務の資料の名前。ファイル名から、フォルダと拡張子を除く。2 本以上のときは「<最初のファイル名> ほか <残りの本数> 本」。業務の名前が 1 つもないときの表題に使う
@@ -65,6 +68,7 @@ const KUBUNS = [
 // 文の中の「指摘-<番号>」を、指摘の行へのリンクに置き換える
 const fLink = (s) => esc(s).replace(/指摘-\d+/g, (n) => '<a href="#' + n + '">' + n + '</a>');
 // 文の中の 仮-番号、指摘-番号、SC-番号 に印を付ける
+// 番号から指摘の行へ移れるようにし、仮に決めた点を、決まった事実と見分けられるようにする
 const rich = (s) => esc(stripDirs(s))
   .replace(/指摘-\d+/g, (n) => '<a href="#' + n + '">' + n + '</a>')
   .replace(/仮-\d+/g, (t) => '<span class="tmp">' + t + '</span>');
@@ -86,6 +90,7 @@ function build(J) {
 function page(J, S, N, scs, name) {
   const nMain = scs.filter((x) => x.種類 === '主要').length, nExc = scs.length - nMain;
   const cover = N.網羅, ok = cover.filter((r) => r.網羅 === '○').length, ng = cover.length - ok;
+  // 指摘を、本文が指す番号の小さい順に並べて、読む人が探せるようにする
   const tmpRows = N.仮に決めた点, gapRows = N.足りない箇所, fRows = N.業務の資料への指摘.slice().sort((a, b) => a.番号 - b.番号);
   const rd = N.読んだ範囲;
   const next = 'テスト仕様書-' + S + '.html';
@@ -277,6 +282,7 @@ function page(J, S, N, scs, name) {
   // ---------- サイドバー ----------
   const item = (v, label, n, cls) => '<a class="item' + (cls ? ' ' + cls : '') + '" href="#' + v + '" data-v="' + v + '"><span>' + label + '</span>' + (n == null ? '' : '<span class="cnt' + (v === 'findings' && n > 0 ? ' warn' : '') + '">' + n + '</span>') + '</a>';
   const side = '<nav class="side" aria-label="目次"><button type="button" class="tocbtn" aria-expanded="false">目次</button><div class="sidebody">'
+    // 長い名前が幅の狭いサイドバーからはみ出さないように、記号の後ろで折り返せるようにする
     + '<div class="stitle">シナリオ</div><div class="sname" title="' + esc(name) + '">' + esc(name).replace(/([_-])/g, '$1<wbr>') + '</div><div class="ssub"><span class="spill">' + esc(S) + '</span></div>'
     + item('state', '概要', null, 'top') + item('scn', 'シナリオ', scs.length) + item('cover', '網羅の表', cover.length)
     + '<div class="grp">シナリオの補足</div>' + item('tmp', '仮に決めた点', tmpRows.length) + item('gaps', '足りない箇所', gapRows.length) + item('findings', '業務の資料への指摘', fRows.length) + item('read', '読んだ範囲', rd.ファイル.length) + item('flows', '数えた流れと決めごと', dropped.length)
@@ -383,7 +389,7 @@ details.grp{margin-top:0;border-top:0;padding:0;font-size:var(--so-text-body);fo
 `;
 const STYLE = SO_CSS + '\n' + CSS_BODY;
 
-// ブラウザで動く部分。単体、結合、総合の切り替えは持たない
+// ブラウザで動く部分。単体、結合、総合の切り替えは持たない。アドレスの # の後ろが、シナリオの ID か指摘の番号の全体と合うときだけ、その行を開く
 const SCRIPT = `var VIEWS=['state','scn','cover','tmp','gaps','findings','read','flows','record','guide'];
 function rows(){return Array.prototype.slice.call(document.querySelectorAll('.scn-row'));}
 function setOpen(row,open){

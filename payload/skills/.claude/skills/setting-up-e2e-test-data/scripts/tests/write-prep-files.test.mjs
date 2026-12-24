@@ -26,7 +26,9 @@ test('--case の工程の行ごとの準備の確かめだけを書き、2 回�
     assert.ok(fs.existsSync(target));
     // lib/ の下と直下のファイルは、setting-up-e2e-test-harness が書くので、このスクリプトは書かないことを確かめるため
     assert.deepEqual(fs.readdirSync(e2e), ['cases']);
+    // 出力に、書いたファイルと作り直してよい旨の行が出ることを確かめるため
     assert.ok(/^書いた: cases\/結合\/準備の確かめ\.e2e\.ts\(スキルが作り直してよい。<…> を、準備情報の値で埋める\)$/m.test(r1.stdout), r1.stdout);
+    // 2 回目の出力が「変更なし」になることを確かめるため
     assert.ok(/^変更なし: cases\/結合\/準備の確かめ\.e2e\.ts$/m.test(run(e2e, '--case', '結合').stdout));
     fs.writeFileSync(target, '// 手で直した\n');
     assert.equal(run(e2e, '--case', '結合').status, 0);
@@ -43,9 +45,11 @@ test('--compare は何も書かずに、ファイルごとに「ない」「同�
     fs.mkdirSync(e2e, { recursive: true });
     const c1 = run('--compare', e2e, '--case', '結合');
     assert.equal(c1.status, 0, c1.stderr);
+    // 書く前の比較が「ない」になることを確かめるため
     assert.ok(/^ない: cases\/結合\/準備の確かめ\.e2e\.ts$/m.test(c1.stdout), c1.stdout);
     assert.deepEqual(fs.readdirSync(e2e), []);
     assert.equal(run(e2e, '--case', '結合').status, 0);
+    // 書いたあとの比較が「同じ」になることを確かめるため
     assert.ok(/^同じ: cases\/結合\/準備の確かめ\.e2e\.ts$/m.test(run('--compare', e2e, '--case', '結合').stdout));
     fs.writeFileSync(path.join(e2e, 'cases/結合/準備の確かめ.e2e.ts'), '// 手で直した\n');
     const c2 = run('--compare', e2e, '--case', '結合');

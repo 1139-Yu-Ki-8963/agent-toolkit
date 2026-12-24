@@ -15,6 +15,7 @@ const boundsOf = (r) => { const [a, b] = String(r).split('-').map(Number); retur
 // 総合の条件の表。列は、この 4 つをこの順に持つ
 const CONDITION_INFO = '業務の結果を変える条件';
 const CONDITION_COLUMNS = ['条件', '取る値', 'その値で変わる業務の結果', '根拠'];
+// 行頭と行末の | は空のセルになるので先に外し、\| はセルの中の文字なので区切りに使わない
 const cellsOf = (line) => line.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim());
 const separator = (line) => line !== undefined && line.includes('-') && /^[\s|:-]+$/.test(line);
 
@@ -28,6 +29,7 @@ function conditionRows(obj, root, err) {
   const out = new Map();
   for (const place of (obj['確定した置き場'] || []).filter((p) => p['情報'] === CONDITION_INFO)) {
     let lines;
+    // 改行が CRLF の資料でも、行末の文字がセルの値に残らないようにする
     try { lines = fs.readFileSync(path.resolve(root, place['ファイル']), 'utf8').split(/\r?\n/); } catch { err('確定した置き場', `ファイルを読めない: ${place['ファイル']}`); continue; }
     const [a, b] = boundsOf(place['行の範囲']);
     for (let i = a - 1; i < Math.min(b, lines.length); i++) {
@@ -71,6 +73,7 @@ function checkConditionTable(obj, root, err) {
 
 const headingNames = (text) => {
   const names = new Set();
+  // 改行が CRLF の資料でも、見出しの名前が LF の資料と同じになるようにする
   for (const line of text.split(/\r?\n/)) {
     // 見出しは、行頭の 1〜6 個の「#」と空白に続く名前とする(出典の見出しの名前が、業務の資料にあるかを見るため)
     const m = line.match(/^#{1,6}\s+(.*?)\s*$/);
@@ -152,6 +155,7 @@ function validateScenarios(obj, root) {
 
 // 外れから、次にすることを決める。条件の表の形と値の外れは、直す資料を指す。ほかの外れは other の案内にする
 function nextAction(errors, other) {
+  // シナリオの側で直す外れ(出典に無い行)を除き、資料の側で直す外れだけから、直す資料の名前を取る
   const inDocument = (m) => m.match(/^(.+?) の \d+ 行(?:の条件の表)?: (?!条件の表の行\(条件)/)?.[1];
   const docs = [...new Set(errors.map(inDocument).filter(Boolean))];
   if (!docs.length) return other;

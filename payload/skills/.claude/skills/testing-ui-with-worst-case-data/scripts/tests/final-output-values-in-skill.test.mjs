@@ -24,9 +24,11 @@ function steps(text) {
   let cur = null;
   let fence = false;
   for (const line of text.split('\n')) {
+    // コードの囲みの中の「#」の行を、見出しと数えないため
     if (/^(```|````)/.test(line)) fence = !fence;
     if (!fence && /^#{2,3} /.test(line)) {
       cur = null;
+      // step の番号と、やり方の種類を取り出すため
       const m = line.match(/^### step (\d+-\d+) .*\[(.+)\]$/);
       if (m) { cur = { no: m[1], kind: m[2], body: [] }; out.push(cur); }
       continue;
@@ -38,6 +40,7 @@ function steps(text) {
 const all = steps(md);
 // step の番号の並びで、SKILL.md と流れ.md の step を 1 つの並びにする
 const order = (s) => s.no.split('-').map(Number);
+// SKILL.md と流れ.md に分かれた step を、実行の順に並べるため
 const both = [...all, ...steps(flowMd)].sort((a, b) => order(a)[0] - order(b)[0] || order(a)[1] - order(b)[1]);
 const decide = both.find((s) => s.body.some((l) => l.includes('scripts/final-output-values.js"')));
 const last = all.at(-1);
@@ -45,6 +48,7 @@ const last = all.at(-1);
 // 全スキル共通の決まりの 5 章のコマンドから、二重引用符で囲んだ引数を取り出し、最後の「<山かっこの名前>=<値>」の形の引数を除いた 3 つを返す。
 function commandHead() {
   const ch = common.slice(common.indexOf('## 5. '));
+  // SKILL.md が書いたコマンドを、書かれたとおりに実行するため
   const body = ch.match(/`(node "<SKILL\.md があるフォルダ>\/scripts\/check-final-outputs\.mjs"[^`]+)`/)[1];
   const args = [...body.matchAll(/"([^"]*)"/g)].map((m) => m[1]);
   assert.equal(args.at(-1), '<山かっこの名前>=<値>', '5 章のコマンドの最後の引数が「<山かっこの名前>=<値>」である');
@@ -53,6 +57,7 @@ function commandHead() {
 
 // final-output-values.js を実行する step のコマンドの引数を、一時フォルダとツールのフォルダで埋めて実行し、標準出力の「名前=値」の行を返す。
 function valuesOf(toolsDir, input) {
+  // SKILL.md が書いたコマンドの引数を、書かれたとおりに渡すため
   const cmd = decide.body.join('\n').match(/`node "<SKILL\.md があるフォルダ>\/scripts\/final-output-values\.js"([^`]*)`/);
   assert.ok(cmd, 'final-output-values.js を実行するコマンドがある');
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'fov-in-skill-'));
@@ -73,6 +78,7 @@ function valuesOf(toolsDir, input) {
 
 // 5 章のコマンドの山かっこを埋め、final-output-values.js の出力を追加して実行し、終了コードと標準エラーを返す。
 function run(work, toolsDir, input) {
+  // 山かっこの空欄を、テストの値で埋めるため
   const fill = (s) => s.replace(/<([^<>]+)>/g, (m, name) => {
     if (name === 'SKILL.md があるフォルダ') return skillDir;
     if (name === '作業フォルダ') return work;
@@ -175,8 +181,10 @@ test('final-output-values.js の 3 つの道の出力が、最終出力の表の
   const table = md.slice(md.indexOf('### 最終出力'), md.indexOf('## できないこと'));
   const names = new Set();
   for (const l of table.split('\n')) {
+    // 表の値の中の「\|」で、列を分けないため
     const cells = l.split(/(?<!\\)\|/).slice(1, -1).map((c) => c.trim());
     if (cells.length === 4 && (cells[1] === 'ファイル' || cells[1] === 'フォルダ')) {
+      // 見分け方の列の、山かっこの名前をすべて集めるため
       const tick = cells[2].match(/`([^`]+)`/);
       for (const m of tick[1].matchAll(/<([^<>]+)>/g)) names.add(m[1]);
     }

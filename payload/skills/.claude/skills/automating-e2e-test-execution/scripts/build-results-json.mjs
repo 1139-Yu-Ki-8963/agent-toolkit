@@ -17,6 +17,7 @@ import path from 'node:path';
 import { e2ePath } from './e2e-layout.mjs';
 import { caseJsonPath, loadCaseFile, rowsOf, sortTable, matchTables, proposalsOf, heldRows, validate, casesDir, planFile, readJson as readJsonFile, notRunRow, heldMap } from './test-cases.mjs';
 
+// 期待結果の「外した項目: …(設計書の矛盾。指摘-番号)」の字を見分け、設計書への質問がある行として扱うため
 const OMITTED = /外した項目: [^(]+\(設計書の矛盾。指摘-\d+\)/;
 const [stage, ...extra] = process.argv.slice(2);
 const cwd = process.cwd();
@@ -103,6 +104,7 @@ function failedIn(id) {
     const mine = (run.results ?? []).filter((x) => x.selected && x.kind === 'test' && x.file === file);
     if (mine.length === 0) { errors.push(`${id}: ${p} の中の ${file} のテストが 0 件(1 件以上のはず)`); return null; }
     const bad = mine.filter((x) => x.status !== 'passed');
+    // 落ちたテストの題名の末尾の括弧から役割の名前を取り出し、どの役割が落ちたかを示すため
     if (bad.length > 0) return { path: p, roles: mine.length > 1 ? bad.map((x) => (x.titlePath ?? []).at(-1)?.match(/[((]([^()()]+)[))]$/)?.[1] ?? (x.titlePath ?? []).at(-1) ?? '') : [] };
   }
   return null;
@@ -111,7 +113,9 @@ function failedIn(id) {
 // 仕分けの根拠の字から、e2e のフォルダの中にあるファイルのパス(cases/、work/、lib/ で始まるもの)を取り出す。
 function evidenceFiles(group) {
   const out = [];
+  // 根拠の文から cases/、work/、lib/ で始まるパスを、空白、読点、括弧の手前まで取り出すため
   for (const r of group) for (const m of String(r[sIdx['根拠']] ?? '').matchAll(/(?:cases|work|lib)\/[^\s、:()()「」]+/g)) {
+    // パスの末尾に付いた句読点を外し、ファイルの名前にするため
     const p = m[0].replace(/[。,.]+$/, '');
     if (fs.existsSync(p) && !out.includes(p)) out.push(p);
   }
@@ -131,6 +135,7 @@ function fill(id, expectedList) {
   const doubt = classes.includes('保留(設計書への質問)') || OMITTED.test(expectedList.join(' '));
   const props = mine.map((x) => ({ 元の文: x.from.trim() || '(なし)', 直す案: x.to.trim() || '(なし)', 根拠: x.why.trim() || '(なし)', 承認: x.raw.承認 }));
   const skipBy = notRunOf(id);
+  // 期待結果の文から「指摘-番号」をすべて取り出し、保留の理由に並べるため
   const holdReason = (extra = []) => [ask && `テストケースの修正の提案がある(${mine.length} 件。${matchPath} の欄「テストケースの修正の提案」)`, ...extra, doubt && `設計書への質問がある(${[...expectedList.join(' ').matchAll(/指摘-\d+/g)].map((m) => m[0]).join('、') || sortPath})`].filter(Boolean);
   if (skipBy) {
     // 欄「保留にした行」にある行は、欄の理由の字を、実際の結果と保留の理由に出す。
@@ -143,10 +148,13 @@ function fill(id, expectedList) {
   const failed = hit?.path ?? null;
   const notes = [];
   if (open.length > 0) notes.push(`直す案の値が決まっていない(${matchPath} の ${id} の、直す案が <決める値: …> を持つ提案 ${open.length} 件)`);
+  // 「はいの数/人数」の形の欄のうち、同数か人数が 2 未満の行を選び、判定が決まっていないと示すため
   const split = voteCol < 0 ? [] : group.map((r) => String(r[voteCol] ?? '').match(/^(\d+)\/(\d+)$/)).filter((m) => m && (2 * m[1] === +m[2] || +m[2] < 2));
   if (split.length > 0) notes.push(`${SPLIT}(はいの数/人数 ${split.map((m) => m[0]).join('、')})`);
   const causes = group.length > 0 ? group.map((r) => `${r[sIdx['原因']] || 'なし'}`) : [];
+  // 期待結果の末尾の「。」を外し、「…のとおりになった」に続けられるようにするため
   const actualFail = failed ? [...(hit.roles.length > 0 ? [`落ちた役割: ${hit.roles.join('、')}`] : []), ...causes] : expectedList.length > 0 ? expectedList.map((x) => `期待結果「${x.replace(/。$/, "")}」のとおりになった`) : ['期待結果のとおりになった'];
+  // 「はいの数/人数」の形の欄だけを集め、判定の数を取り出すため
   const votes = group.map((r) => String(r[voteCol] ?? '').match(/^(\d+)\/(\d+)$/)).filter(Boolean);
   const voteSentence = votes.length > 0 ? `判定者 ${votes.map((m) => m[2]).join('、')} 人中 ${votes.map((m) => m[1]).join('、')} 人が、アプリの不具合と判断` : '';
   const evid = [];

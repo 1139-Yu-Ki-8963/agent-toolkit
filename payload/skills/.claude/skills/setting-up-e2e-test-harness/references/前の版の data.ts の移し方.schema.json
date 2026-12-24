@@ -1,0 +1,35 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "前の版の data.ts の移し方",
+  "description": "step 5-13 が、一時フォルダの 前の版の data.ts の移し方.json に書く JSON の形。中身の決まりは、決めた結果の JSON の形.md と check-decision-results.mjs move が決める",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "移す関数",
+    "中身"
+  ],
+  "properties": {
+    "移す関数": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "description": "関数の名前。決められないときは「決まらない」"
+      },
+      "description": "前の版の lib/data.ts の、汎用の DB の操作の範囲の外にあり、移す関数の名前。ないときは空の配列"
+    },
+    "中身": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^lib/(?!data\\.ts$).+$": {
+          "type": "string",
+          "minLength": 1,
+          "description": "書く全文"
+        }
+      },
+      "description": "書くファイルの e2e/ からのパスごとの全文。移す関数がないときは空のオブジェクト。lib/data.ts は、スクリプトが作り直すので持たない"
+    }
+  }
+}

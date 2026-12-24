@@ -52,10 +52,10 @@ t('見本の画面 1: 開き直しで出たときは reopen が true。回数は
   // 回数が開き直しの中の 4 回目、待ちが 3.4 秒の 2 倍の 6800 ミリ秒になることを見るため。
   assert.deepStrictEqual(get(d, 'adjust.json'), { narrow: { tries: 4, waitMs: 6800, reopen: true } });
 });
-t('見本の画面 1: どの回も出ないときと、DB が受け付けなかったときは、終了コード 4 で adjust.json を書かない', () => {
+t('見本の画面 1: どの回も出ないときと、DB が受け付けなかったときは、終了コード 7 で adjust.json を書かない', () => {
   const d = notShown([{ way: 'narrow', shown: false, seconds: 5 }, { way: 'reopen', shown: false, seconds: 5 }]);
-  const r = run(d); assert.strictEqual(r.code, 4); assert.ok(r.out.startsWith('合わせ方がない: '), r.out); assert.strictEqual(get(d, 'adjust.json'), undefined);
-  const e = notShown([], true); assert.strictEqual(run(e).code, 4); assert.strictEqual(get(e, 'adjust.json'), undefined);
+  const r = run(d); assert.strictEqual(r.code, 7); assert.ok(r.out.startsWith('合わせ方がない: '), r.out); assert.strictEqual(get(d, 'adjust.json'), undefined);
+  const e = notShown([], true); assert.strictEqual(run(e).code, 7); assert.strictEqual(get(e, 'adjust.json'), undefined);
   // 0.4 秒で出たときも、回数と待ちの下限を使うことを見るため。
   assert.deepStrictEqual(decideNarrow({ tries: [{ way: 'narrow', shown: true, seconds: 0.4 }] }).set, { narrow: { tries: 3, waitMs: 5000, reopen: false } });
 });
@@ -76,19 +76,19 @@ t('見本の画面 2: 値なしの列は fill に入る(ふだんの 1 行の値
   assert.strictEqual(run(d).code, 0);
   assert.deepStrictEqual(get(d, 'adjust.json'), { fill: [{ side: 'child', column: 'rank', value: 2 }, { side: 'child', column: 'memo', value: '' }, { side: 'parent', column: 'size', value: 0 }, { side: 'parent', column: 'open', value: false }] });
 });
-t('見本の画面 2: 長さの列と、型を決められない主キーがあると終了コード 4 で、合わせられる分は書く', () => {
+t('見本の画面 2: 長さの列と、型を決められない主キーがあると終了コード 7 で、合わせられる分は書く', () => {
   const d = rejected([{ table: 'clients', column: 'code', why: '採番なしの主キー', type: 'TEXT' }, { table: 'clients', column: 'name', why: '長さ', type: 'VARCHAR(10)' }, { table: 'groups', column: 'id', why: '採番なしの主キー', type: 'BLOB' }]);
-  const r = run(d); assert.strictEqual(r.code, 4);
+  const r = run(d); assert.strictEqual(r.code, 7);
   assert.deepStrictEqual(get(d, 'adjust.json'), { keys: { child: 'mark' } });
   assert.ok(r.out.includes('合わせ方がない: clients.name(長さ)\n'), r.out);
   assert.ok(r.out.includes('合わせ方がない: groups.id(採番なしの主キー)\n'), r.out);
 });
-t('見本の画面 2: uuid の型の主キーは、目印の文字が入らないので、合わせ方がない(終了コード 4)', () => {
+t('見本の画面 2: uuid の型の主キーは、目印の文字が入らないので、合わせ方がない(終了コード 7)', () => {
   const d = rejected([{ table: 'clients', column: 'id', why: '採番なしの主キー', type: 'uuid' }]);
-  const r = run(d); assert.strictEqual(r.code, 4);
+  const r = run(d); assert.strictEqual(r.code, 7);
   assert.ok(r.out.includes('合わせ方がない: clients.id(採番なしの主キー)\n'), r.out);
 });
-t('見本の画面 2: columns が空なら終了コード 4', () => { const d = rejected([]); assert.strictEqual(run(d).code, 4); assert.strictEqual(get(d, 'adjust.json'), undefined); });
+t('見本の画面 2: columns が空なら終了コード 7', () => { const d = rejected([]); assert.strictEqual(run(d).code, 7); assert.strictEqual(get(d, 'adjust.json'), undefined); });
 
 // 見本の画面 3
 t('見本の画面 3: 値を持たない列の見出しだけなら、終了コード 0 で「書く: 項目にしない見出し」(adjust.json は書かない)', () => {
@@ -97,9 +97,9 @@ t('見本の画面 3: 値を持たない列の見出しだけなら、終了コ�
   assert.strictEqual(r.out, '書く: 項目にしない見出し 「操作」、「★」(step 6-2)\n');
   assert.strictEqual(get(d, 'adjust.json'), undefined);
 });
-t('見本の画面 3: 値を持つ列か、probe にない見出しが混ざれば終了コード 4', () => {
-  assert.strictEqual(run(headings(['操作', '名前'], [{ heading: '名前', holdsRowValue: true }, { heading: '操作', holdsRowValue: false }])).code, 4);
-  assert.strictEqual(run(headings(['操作', '備考'], [{ heading: '操作', holdsRowValue: false }])).code, 4);
+t('見本の画面 3: 値を持つ列か、probe にない見出しが混ざれば終了コード 7', () => {
+  assert.strictEqual(run(headings(['操作', '名前'], [{ heading: '名前', holdsRowValue: true }, { heading: '操作', holdsRowValue: false }])).code, 7);
+  assert.strictEqual(run(headings(['操作', '備考'], [{ heading: '操作', holdsRowValue: false }])).code, 7);
 });
 
 t('前の adjust.json の項目は残り、決めた項目だけ上書きする', () => {

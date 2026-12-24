@@ -197,6 +197,7 @@ test('応答がないときは 1 で、3 行を出す', () => {
 test('users.env がないときと引数の誤りは 2 で、理由を出す', () => {
   const r = runSync(path.join(tmp, 'ない'), 'STAFF', 'http://127.0.0.1:1/', 'u', 'p', 'なし');
   assert.equal(r.status, 2);
+  // 「理由: 」の行が出ることを確かめるため
   assert.match(r.stderr, /^理由: /m);
   assert.equal(runSync(e2e).status, 2);
   // 6 つ目の引数がない呼び出しも、呼び出しの誤り

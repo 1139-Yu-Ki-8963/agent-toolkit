@@ -67,8 +67,10 @@ export function checkPlan(r, ids, proposals, noPerson, errors, planHeld = new Ma
   parts.forEach((p, k) => {
     const where = `部品[${k}](${p?.パス ?? 'パスなし'})`;
     if (!text(p?.パス) || !writable(p.パス, true, { 工程: stage })) ng(errors, where, `パス「${p?.パス}」が、持ち主がプロジェクトで、このスキルが作るか書き換える置き場にない`, 'パスを、このスキルが改造してよいプロジェクトの部品の、e2e のフォルダからのパスにする');
+    // 全文の頭の 5 行を改行の種類によらず取り出し、持ち主の行を探すため
     const head = typeof p?.全文 === 'string' ? p.全文.split(/\r?\n/).slice(0, 5).map((l) => l.trim()) : [];
     if (!head.includes(OWNER_LINE)) ng(errors, where, `全文の頭の 5 行に、持ち主の行「${OWNER_LINE}」がない`, '頭の持ち主の行を残して改造した全文にする');
+    // 何を調べて書いたかが、改行を持たない 1 行かを確かめるため
     if (!text(p?.何を調べて書いたか) || /\r?\n/.test(p.何を調べて書いたか.trim())) ng(errors, where, '何を調べて書いたかが空でない 1 行でない', '何を調べて書いたかを 1 行で書く');
   });
 
@@ -129,4 +131,4 @@ export function main(argv) {
   return 0;
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exit(main(process.argv.slice(2)));
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exit(main(process.argv.slice(2)));

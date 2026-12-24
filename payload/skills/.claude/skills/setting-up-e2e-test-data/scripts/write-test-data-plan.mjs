@@ -3,7 +3,7 @@
 // 引数: "<テストデータの計画の下書きの JSON>" "<e2e のフォルダ>" <工程> "<この実行で書いたファイルの一覧の JSON>" [--yes]
 // 読むもの: 下書きの JSON、<e2e のフォルダ>/cases/<工程>/テストデータの計画.json(あるときだけ)、この実行で書いたファイルの一覧の JSON
 // 書くもの: <e2e のフォルダ>/cases/<工程>/テストデータの計画.json と、この実行で書いたファイルの一覧の JSON(書いたときだけ)。標準出力に「同じ: <パス>」「書いた: <パス>」「上書き: <パス>」の 1 行
-// 終了コード: 0 は書いたか、中身が同じで書かなかった。2 は呼び出しの誤りか、読めないか書けないか、下書きが決まった形でない(標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行)。3 はこの実行の前からあり中身が違うので、--yes がなく書かなかった
+// 終了コード: 0 は書いたか、中身が同じで書かなかった。2 は呼び出しの誤りか、読めないか書けないか、下書きが決まった形でない(標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行)。4 はこの実行の前からあり中身が違うので、--yes がなく書かなかった
 import fs from 'node:fs';
 import path from 'node:path';
 import { readWritten, addWritten } from './written-files-list.mjs';
@@ -30,7 +30,7 @@ if (fs.existsSync(target)) {
 }
 if (before === body) { console.log(`同じ: ${rel}`); process.exit(0); }
 // この実行の前からあり中身が違うファイルだけを、上書きの前に聞くため、この実行で書いたファイルは聞かずに書き直す
-if (before !== null && !yes && !readWritten(listFile).includes(rel)) { console.log(`上書き: ${rel}`); process.exit(3); }
+if (before !== null && !yes && !readWritten(listFile).includes(rel)) { console.log(`上書き: ${rel}`); process.exit(4); }
 try {
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.writeFileSync(target, body);

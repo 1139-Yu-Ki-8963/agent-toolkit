@@ -33,6 +33,7 @@ function patternOf(from) {
   const src = from.split(HOLE).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   // tests/<工程>-<ID>.e2e.ts の「結合-TC-001」を、工程「結合」と ID「TC-001」に分けられるようにする。
   const body = src.map((x, i) => x + (i < names.length ? (names[i] === '<番号>' ? '(\\d+)' : names[i] === '<工程>' ? '(.+?)' : '(.+)') : '')).join('');
+  // 組み立てた形がパスの全体に当たる正規表現にし、名前の部分を取り出せるようにするため
   return { names, re: new RegExp(`^${body}$`, 'u') };
 }
 // cases/<工程>/<工程>-<ID>.e2e.ts のように同じ置き換えが 2 回あるパスも埋めるため、置き換えのすべてを取り出した字にする。
@@ -62,6 +63,7 @@ for (const r of rows) {
   }
 }
 const ax = layout.legacy.findIndex((r) => r.from === AUX);
+// 直下のファイルを名前の順に調べ、移す手順の順を毎回同じにするため
 if (ax >= 0) for (const n of list('').sort()) if (isFile(n) && !used.has(n) && !layout.rootFiles.includes(n) && !n.startsWith('.')) moves.push([ax, n, layout.legacy[ax].to.split(AUX).join(n)]);
 // 移す手順は、定義の表の行の順に出す。
 moves.sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));

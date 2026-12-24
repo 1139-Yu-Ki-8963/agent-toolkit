@@ -13,6 +13,8 @@ const { spawnSync } = require("child_process");
 const S = path.join(__dirname, "..", "check-design-md-spec.js");
 const { parseForm, sha256Of, compare, installedVersion, specSha256, readRecord } = require(S);
 const FORM = path.join(__dirname, "..", "..", "references", "DESIGN.mdの形.md");
+// 記録のファイルの形は Ajv で確かめるので、Ajv がないときは、記録を読むか書くテストを飛ばす。
+const skip = require("child_process").spawnSync(process.execPath, ["--input-type=module", "-e", `import { AJV_SKIP } from ${JSON.stringify(require("url").pathToFileURL(path.join(__dirname, "ajv-skip.mjs")).href)}; process.exit(AJV_SKIP ? 1 : 0)`]).status === 0 ? false : "Ajv がない";
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "test-check-design-md-spec-"));
 process.on("exit", () => fs.rmSync(D, { recursive: true, force: true }));
 
@@ -119,15 +121,17 @@ test("入っている版と spec の sha256 を道具のフォルダから読む
   assert.strictEqual(specSha256(dir), SPEC_SHA);
 });
 
-test("記録のファイルがないか、形が違えば null を返す", () => {
-  assert.strictEqual(readRecord(null), null);
-  assert.strictEqual(readRecord(path.join(D, "no-record.json")), null);
+test("記録のファイルがないか、形が違えば、記録がないものとして null を返す", { skip }, async () => {
+  assert.strictEqual(await readRecord(null), null);
+  assert.strictEqual(await readRecord(path.join(D, "no-record.json")), null);
   const bad = path.join(D, "bad-record.json");
   fs.writeFileSync(bad, "{");
-  assert.strictEqual(readRecord(bad), null);
+  assert.strictEqual(await readRecord(bad), null);
+  fs.writeFileSync(bad, JSON.stringify({ version: "0.5.0", sha256: "x" }));
+  assert.strictEqual(await readRecord(bad), null);
   const good = path.join(D, "good-record.json");
   fs.writeFileSync(good, JSON.stringify({ version: "0.5.0", sha256: SPEC_SHA }));
-  assert.deepStrictEqual(readRecord(good), { version: "0.5.0", sha256: SPEC_SHA });
+  assert.deepStrictEqual(await readRecord(good), { version: "0.5.0", sha256: SPEC_SHA });
 });
 
 test("形の版の道具で一致し、最新版が形の版なら、JSON を出して終了コード 0", () => {
@@ -145,13 +149,13 @@ test("sha256 が違えば終了コード 1 で、中止の 2 行を標準エラ�
   assert.match(r.stderr, /^理由: ツールのフォルダの @google\/design\.md 0\.4\.0 の仕様の sha256 .+\nユーザーが次にすること: .+/);
 });
 
-test("最新版の仕様をまだ確かめていなければ終了コード 3", () => {
+test("最新版の仕様をまだ確かめていなければ終了コード 5", () => {
   const r = run(["--tools", makeTools("tools-old", "0.4.0"), "--form", writeForm("old.md", "0.4.0", SPEC_SHA), "--latest", "0.5.0"]);
-  assert.strictEqual(r.status, 3);
+  assert.strictEqual(r.status, 5);
   assert.strictEqual(JSON.parse(r.stdout).latestCheckNeeded, true);
 });
 
-test("記録が最新版を持てば終了コード 0", () => {
+test("記録が最新版を持てば終了コード 0", { skip }, () => {
   const rec = path.join(D, "record-ok.json");
   fs.writeFileSync(rec, JSON.stringify({ version: "0.5.0", sha256: SPEC_SHA }));
   const r = run(["--tools", makeTools("tools-rec", "0.4.0"), "--form", writeForm("rec.md", "0.4.0", SPEC_SHA), "--latest", "0.5.0", "--record", rec]);
@@ -165,7 +169,7 @@ test("最新版を入れた一時のフォルダで仕様が同じなら終了�
   assert.strictEqual(JSON.parse(r.stdout).specVersion, "0.5.0");
 });
 
-test("--write-record は、道具が最新版で仕様が同じときだけ記録を書いて終了コード 0", () => {
+test("--write-record は、道具が最新版で仕様が同じときだけ記録を書いて終了コード 0", { skip }, () => {
   const rec = path.join(D, "written-record.json");
   const r = run(["--tools", makeTools("tools-write", "0.5.0"), "--form", writeForm("write.md", "0.4.0", SPEC_SHA), "--latest", "0.5.0", "--write-record", rec]);
   assert.strictEqual(r.status, 0, r.stderr);
@@ -180,10 +184,10 @@ test("--write-record は、道具の版が最新版でないときに、記録�
   assert.strictEqual(fs.existsSync(rec), false);
 });
 
-test("--write-record は、最新版の仕様が形と違うときに、中止せず、違いを記録に書いて終了コード 4 と、違いありの JSON を出す", () => {
+test("--write-record は、最新版の仕様が形と違うときに、中止せず、違いを記録に書いて終了コード 6 と、違いありの JSON を出す", { skip }, () => {
   const rec = path.join(D, "differs-record.json");
   const r = run(["--tools", makeTools("tools-changed", "0.5.0"), "--form", writeForm("changed.md", "0.4.0", "d".repeat(64)), "--latest", "0.5.0", "--write-record", rec]);
-  assert.strictEqual(r.status, 4, r.stderr);
+  assert.strictEqual(r.status, 6, r.stderr);
   assert.strictEqual(r.stderr, "");
   const j = JSON.parse(r.stdout);
   assert.strictEqual(j.match, false);

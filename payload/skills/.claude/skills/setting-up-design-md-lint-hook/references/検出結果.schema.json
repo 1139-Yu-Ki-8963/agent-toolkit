@@ -42,6 +42,7 @@
     "すでにあるパッケージ": {
       "type": "object",
       "additionalProperties": false,
+      "required": [],
       "patternProperties": { "^.+$": { "type": "string", "minLength": 1 } }
     }
   }

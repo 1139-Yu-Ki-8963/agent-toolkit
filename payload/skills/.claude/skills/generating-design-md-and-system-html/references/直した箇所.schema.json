@@ -1,0 +1,45 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "直した箇所.json",
+  "description": "fix-draft.mjs が、決まった直し方で直した箇所を追加して一時フォルダに書く一覧の形。run-checks.mjs が、直した箇所を検査の結果に数えないために読む。",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "rule",
+      "path",
+      "前",
+      "後",
+      "古い行"
+    ],
+    "properties": {
+      "rule": {
+        "type": "string",
+        "minLength": 1
+      },
+      "path": {
+        "type": "string",
+        "minLength": 1
+      },
+      "前": {
+        "description": "直す前の値",
+        "type": "string",
+        "pattern": "^.*$"
+      },
+      "後": {
+        "description": "直した後の値か、行を消したことを言う文",
+        "type": "string",
+        "pattern": "^.*$"
+      },
+      "古い行": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": "直す前の既にある行。検査し直すときに、消えた行として数えない"
+      }
+    }
+  }
+}

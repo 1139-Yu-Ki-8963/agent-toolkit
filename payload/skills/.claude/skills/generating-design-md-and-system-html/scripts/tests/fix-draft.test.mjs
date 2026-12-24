@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fix } from '../fix-draft.mjs';
+import { AJV_SKIP } from './ajv-skip.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'test-fix-draft-'));
@@ -61,19 +62,23 @@ test('直し方が決まらない指摘(色の値が CSS の色でない、missi
   assert.equal(r.remaining.length, 3);
 });
 
-test('コマンドは、直したときに下書きと直した箇所を書き、残りがあるときは終了コード 3 を返す', () => {
+test('コマンドは、直したときに下書きと直した箇所を書き、残りがあるときは終了コード 5 を返す', { skip: AJV_SKIP }, () => {
   const S = path.join(HERE, '..', 'fix-draft.mjs');
   const tmp = path.join(D, 'tmp');
   const project = path.join(D, 'project');
   fs.mkdirSync(tmp, { recursive: true });
   fs.mkdirSync(project, { recursive: true });
   fs.writeFileSync(path.join(tmp, 'DESIGN.mdの下書き.md'), doc(BASE));
-  fs.writeFileSync(path.join(tmp, '検査の結果.json'), JSON.stringify({ contrast: { items: [{ category: 'new', path: 'components.card', message: 'x' }] }, unreflected: ['足りない'] }));
+  fs.writeFileSync(path.join(tmp, '検査の結果.json'), JSON.stringify({ errors: 0, warnings: 1, errorFindings: [], contrast: { errors: 0, counts: { translucent: 0, existing: 0, 'rule-document': 0, new: 1 }, items: [{ category: 'new', path: 'components.card', message: 'x', compositeRatio: null }], pass: false }, decidedContrast: [], otherWarnings: [], missing: [], violations: [], unreflected: ['足りない'], pass: false }));
   const r = spawnSync(process.execPath, [S, '--tools', 'x', '--tmp', tmp, '--project', project], { encoding: 'utf8' });
-  assert.equal(r.status, 3, r.stderr);
+  assert.equal(r.status, 5, r.stderr);
   assert.match(fs.readFileSync(path.join(tmp, 'DESIGN.mdの下書き.md'), 'utf8'), /\{colors.white\}/);
   assert.equal(JSON.parse(fs.readFileSync(path.join(tmp, '直した箇所.json'), 'utf8')).length, 1);
   assert.equal(spawnSync(process.execPath, [S], { encoding: 'utf8' }).status, 2);
+  fs.writeFileSync(path.join(tmp, '検査の結果.json'), '{}');
+  const broken = spawnSync(process.execPath, [S, '--tools', 'x', '--tmp', tmp, '--project', project], { encoding: 'utf8' });
+  assert.equal(broken.status, 2);
+  assert.match(broken.stderr, /^理由: 検査の結果\.json が形のファイル 検査の結果\.schema\.json に合わない/);
 });
 
 test('既にある部品は、色の比が足りなくても行を変えず、決めた値を指す分は残りにせず、それ以外は残りにする', () => {

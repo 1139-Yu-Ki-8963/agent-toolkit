@@ -1,15 +1,15 @@
 #!/usr/bin/env node
-// 目的: 実行者が文の欄だけを書いた texts.json を、形(facts.js の checkFacts('texts') と assets/texts.schema.json。where の file と line があるかも facts.js が確かめる)で確かめたあと、レポートの下書き draft.json と照らし合わせ、番号と欄の名前の違いと、文の決まりに合わない文を挙げる。指摘がないときは、draft.json と texts.json からレポートの中身 report.json を、draft.json と同じフォルダに書く。
+// 目的: 実行者が文の欄だけを書いた texts.json を、形(facts.js の checkFacts('texts') と references/texts.schema.json。where の file と line があるかも facts.js が確かめる)で確かめたあと、レポートの下書き draft.json と照らし合わせ、番号と欄の名前の違いと、文の決まりに合わない文を挙げる。指摘がないときは、draft.json と texts.json からレポートの中身 report.json を、draft.json と同じフォルダに書く。
 // 引数: <レポートの下書きの JSON のパス> <文の欄の JSON のパス> [--base <作業フォルダ>] [--tmp <一時フォルダ>]
-// 読むもの: draft.json、texts.json、assets/texts.schema.json、texts.json の where が指すファイル
+// 読むもの: draft.json、texts.json、references/texts.schema.json、texts.json の where が指すファイル
 // 書くもの: 下書きと同じフォルダの report.json(外れがないときだけ)と、<一時フォルダ>/attempts/texts
-// 終了コード: 0 は合格(report.json を書く)、1 は直せる外れ(「外れ:」の行。2 回直しても外れたときは「進展なし:」の行も)、3 は決まらない(標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行)、2 は中止か呼び出しの誤り(標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行)
+// 終了コード: 0 は合格(report.json を書く)、1 は直せる外れ(「外れ:」の行。2 回直しても外れたときは「進展なし:」の行も)、6 は決まらない(標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行)、2 は中止か呼び出しの誤り(標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行)
 // 使い方: node check-report.js <レポートの下書きの JSON のパス> <文の欄の JSON のパス> [--base <where のファイルの相対パスの基準にする作業フォルダ。既定は今のフォルダ>] [--tmp <一時フォルダ。既定は下書きと同じフォルダ>]
 // where は [{ "file": "<作業フォルダからの相対パス(絶対パスと「..」は外れ)>", "line": <1 から始まる行番号>, "text": "<直す場所の言い回し>" }] の配列(1 件以上)とする。facts.js が、file がその作業フォルダにあり、line がその行数以内かを確かめる。このスクリプトは、text が「最悪」「見本」「確かめていない」「未確認」を持たないかを確かめる(file のパスの中は確かめない)。line は、切り替えを組み込む前の元のファイルの行とする。
 // 外れた回数は facts.js の finish が <一時フォルダ>/attempts/texts に数え、3 回目(2 回直しても外れた)は、外れの行のあとに「進展なし: texts を 2 回直しても外れた」を出して終了コード 1 で終わる。合うと数を消す。
 // texts.json の形: { "fixes": [{ "no": 1, "title", "expected", "actual", "frameLabel", "fix", "where" }], "decisions": [{ "no": 1, "title", "expected", "actual", "candidates", "recommend" }] }。決めてほしいことの actual は、下書きの actual が空でないとき下書きのものを使い、texts.json の actual は読まない。
 // draft.json と同じフォルダに photos.json があり、その fixes.<番号>.frames が 0 の直すところは、frameLabel を空でよいとする(photo.frames が空でないのに写真で枠が描けなかったとき)。photos.json がないときは、photo.frames が空の直すところだけが空でよい。
-// 終了コード: 0 は正常(標準出力に「合っている:」で始まる 1 行。report.json を書く)、1 は直せる外れ(標準出力に「外れ: <texts.json の道>: <理由>」を 1 件 1 行。2 回直しても外れたときは、そのあとに「進展なし:」の 1 行。report.json を書かない)、3 は決まらない(texts.json に文字列「決まらない」がある。標準出力に「決まらない: <道>」を 1 行ずつ、標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行)、2 は中止か呼び出しの誤り(標準エラーに「理由: 文の欄を確かめられない(…)」と「ユーザーが次にすること: 」の 2 行)。
+// 終了コード: 0 は正常(標準出力に「合っている:」で始まる 1 行。report.json を書く)、1 は直せる外れ(標準出力に「外れ: <texts.json の道>: <理由>」を 1 件 1 行。2 回直しても外れたときは、そのあとに「進展なし:」の 1 行。report.json を書かない)、6 は決まらない(texts.json に文字列「決まらない」がある。標準出力に「決まらない: <道>」を 1 行ずつ、標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行)、2 は中止か呼び出しの誤り(標準エラーに「理由: 文の欄を確かめられない(…)」と「ユーザーが次にすること: 」の 2 行)。
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -130,6 +130,7 @@ function build(draft, texts) {
 
 // 中止の理由とユーザーが次にすることを、中止の表示に写せる 2 行で標準エラーに出すため。
 function stop(why) {
+  // 理由の後ろの改行で、行の途中が切れないようにするため。
   process.stderr.write('理由: 文の欄を確かめられない(' + why.replace(/\n+$/, '') + ')。\nユーザーが次にすること: texts.json が JSON の形かを確かめてから、もう一度実行する。\n');
   return 2;
 }
@@ -162,7 +163,7 @@ function main(args) {
     });
     const raw = finish('texts', result, tmp);
     // 外れと進展がないときは、終了コード 1 と頭の語の行(「外れ:」、2 回直しても外れたときは「進展なし:」)で返し、report.json を書かない。
-    // 決まらないときは、終了コード 3 と「決まらない:」の行を標準出力に出し、中止の理由を標準エラーに出す。
+    // 決まらないときは、終了コード 6 と「決まらない:」の行を標準出力に出し、中止の理由を標準エラーに出す。
     const out = soften(raw);
     if (out.lines.length) process.stdout.write(out.lines.join('\n') + '\n');
     if (raw.code !== 0 && out.code === 0) return 1;

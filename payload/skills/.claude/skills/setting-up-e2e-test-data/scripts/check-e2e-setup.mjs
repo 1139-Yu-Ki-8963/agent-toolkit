@@ -5,7 +5,7 @@
 // 書くもの: なし(合格の行と注記を標準出力に、失敗の行と直し方を標準エラーに出す)
 // 終了コード: 0 は合格。1 は不合格。2 は呼び出しの誤りか、読むファイルがない
 // 確かめの名前: schema、table、report、prep、paths、link、undecided、accounts、needs、verified、proposals、urls、counts、secrets、passwords、pins、telemetry、tryfiles、crud、teardown、info、parts。
-// accounts、needs、verified、urls、counts、passwords、paths、teardown、info は、引数の準備情報.json(info/準備情報.json。形は build-preparation-info.mjs の SCHEMA)を読む。
+// accounts、needs、verified、urls、counts、passwords、paths、teardown、info は、引数の準備情報.json(info/準備情報.json。形は references/準備情報.schema.json)を読む。
 // accounts、verified、secrets、passwords は、secrets/users.env と secrets/generated.env を check-users-env.mjs の readSecrets と inspectSecrets で読む(値は出さず、<名前>、呼び名、場所、数だけを出す)。
 // accounts と urls は、テストケースの JSON の引数に - を受け、JSON を渡さない形(setting-up-e2e-test-harness)で確かめる。verified は、工程の引数に - を受け、データ.requiredData の行を確かめない。
 // prep と verified は、任意の最後の引数でテストケースの JSON を受け、呼び名に当たる利用者のいない役割(inspectSecrets の missingRoles)の呼び名を持つ ID の群を求めない。accounts は、括弧の全角と半角だけが違う _ROLE の利用者がいる呼び名(inspectSecrets の widthByRole)を注記に出す。
@@ -91,6 +91,7 @@ function needsFrom(t) {
 // ほかの工程の行は、cases/<ほかの工程>/テストケースの場所.json が指すテストケースの JSON の前提条件から作った、文と ID の組に合い、いまの工程の組に合わない行とする。
 // どの工程の組にも合わない行は残し、needs の違反にする。ほかの工程の JSON を読めないときも、その工程の行を残す。
 const sameFile = (a, b) => { const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } }; return real(a) === real(b); };
+// ID の重なりを除いて並べ替え、ID の順が違っても同じ組を同じキーにするため
 const needKey = (name, ids) => JSON.stringify([name, [...new Set(ids)].sort()]);
 function stageRows(rows, own, casesFile) {
   const keys = (data) => [...data].map(([name, ids]) => needKey(name, ids));
@@ -446,6 +447,7 @@ function checkOpenUrls({ stage, cases, files, login, roots = URL_ROOTS, screens 
   const alt = [...ids].sort((a, b) => b.length - a.length).map(esc).join('|');
   // テストのファイルの置き場を、assets/e2e-layout.json の定義から作り、末尾の / を外すため
   const caseDir = e2ePath('.', 'cases/<工程>/', { 工程: stage }).replace(/\/$/, '');
+  // 置き場の定義から得たパスの末尾の / を外し、後ろに / を足してつなげるようにするため
   const tryDir = e2ePath('.', 'work/.e2e/try-files/**').replace(/\/$/, '');
   // テストのファイルの ID を、置き場と名前の両方で決めるため(ほかの置き場の同じ名前のファイルは、共有の部品とする)
   const byName = new RegExp(`^${esc(caseDir)}/(?:${esc(stage)}|試し)-(${alt})\\.e2e\\.[a-z]+$`, 'u');
@@ -538,6 +540,7 @@ function untriedRows(a, stage) {
   const ls = (d) => (fs.existsSync(d) ? fs.readdirSync(d).filter((n) => /^試し-.+\.e2e\.[a-z]+$/u.test(n) && fs.statSync(`${d}/${n}`).isFile()) : []);
   // この工程の試しのファイルと ID の組。try-files のファイルは、持ち主の工程がこの工程のものだけを見る。
   const tries = [
+    // 試しのファイルの名前から、「試し-」と「.e2e.」の間の ID を取り出すため
     ...ls(`cases/${stage}`).map((n) => ({ file: `cases/${stage}/${n}`, id: n.match(/^試し-(.+)\.e2e\./u)[1] })),
     ...ls('work/.e2e/try-files').map((n) => { const file = `work/.e2e/try-files/${n}`; const o = tryFileOwner(n, fs.readFileSync(file, 'utf8')); return { file, id: o?.stage === stage ? o.id : null }; }),
   ];
@@ -698,11 +701,13 @@ function heldIds(casesFile) {
 // 準備情報のカテゴリー cat の配列の欄 key を返す。配列でないときは違反にし、空の配列を返す。
 const listOf = (info, cat, key) => { const v = info?.categories?.[cat]?.[key]; if (Array.isArray(v)) return v; fail(`準備情報.json に、配列 ${cat}.${key} がない`); return []; };
 // 行が欄 notCreated(作らない理由)を持ち、key(条件)が仮-番号を持つか。テストケースがデータを決めていない行は、作らずに残してよい。
+// 仮の番号(仮-1 など)を持つ条件だけを、まだ決まっていないデータと見るため
 const unmade = (key, r) => typeof r?.notCreated === 'string' && r.notCreated.trim() !== '' && /仮-\d+/.test(key ?? '');
 const DONE = 'できている';
 // 値を囲む ` を外した字と、中身が「<…>」の山かっこのまま(雛形の字のまま)かを見る関数。
 // 雛形の山かっこは、値の全体が「<…>」で、引用符の外の中身が日本語の字(ひらがな、かたかな、漢字。語「か」を含む)を持つものとする。
 // HTML のタグ(<html lang="ja">)と型(<T>)のような、引用符の外に日本語の字を持たないコードの字と、閉じるタグ「</」を持つ HTML の要素(<button>ログイン</button>)は、雛形の山かっこと見ない。
+// 値を囲む ` は、読む人のための飾りで、値の字ではないので外す
 const bare = (v) => String(v ?? '').trim().replace(/^`(.*)`$/u, '$1').trim();
 // ひらがな、かたかな、漢字を、雛形の山かっこの中身の日本語の字として見分けるため
 const JA_CHAR = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
@@ -710,7 +715,7 @@ const JA_CHAR = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
 const placeholder = (v) => { const b = bare(v); return /^<.*>$/su.test(b) && !b.includes('</') && JA_CHAR.test(b.slice(1, -1).replace(/"[^"]*"|'[^']*'/gu, '')); };
 // 突き合わせの元の文で、テストケースの JSON が字のまま書いたパスワードの字の代わりに書く字。
 const PASSWORD_MARK = '<パスワードの字>';
-// アカウント.usersFile の値と、アカウント.addMethod の値の頭(build-preparation-info.mjs の USERS_FILE と ADD_METHODS と同じ)。
+// アカウント.usersFile の値と、アカウント.addMethod の値の頭(形のファイル references/準備情報.schema.json の usersFile と addMethod と同じ)。
 const USERS_FILE = 'e2e/secrets/users.env';
 const ADD_METHODS = ['e2e の seed で追加する', 'サービスが起動のときに', 'テストの中で作る', '追加できない: '];
 // lib/users.mjs が書き出す部品。
@@ -1072,7 +1077,8 @@ const COMMANDS = {
     const inUsers = new Set(users.filter((u) => u.file === 'users.env').map((u) => u.key));
     for (const u of users) if (u.file === 'generated.env' && inUsers.has(u.key)) fail(`${u.key}: secrets/users.env と secrets/generated.env の両方にある(1 か所だけに置く)`);
     const inRepo = spawnSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).status === 0;
-    if (inRepo && spawnSync('git', ['check-ignore', '-q', 'secrets/users.env']).status !== 0) fail('secrets/ が git の除外にない(git の除外に e2e/secrets/ を追加する)');
+    // secrets/ のフォルダが除外に当たるかを聞くのは、*.env のような行だけがあるときに、secrets/ のほかのファイルが git に載るのを見つけるため。users.env も聞くのは、git に載せたあとのファイルを見つけるため
+    if (inRepo && (spawnSync('git', ['check-ignore', '-q', '--no-index', 'secrets/']).status !== 0 || spawnSync('git', ['check-ignore', '-q', 'secrets/users.env']).status !== 0)) fail('secrets/ が git の除外にない(git の除外に、git のルートからのパスで e2e/secrets/ を追加する)');
     // 追加した利用者の ID は、利用者の名前と同じ字になる(E2E_ADMIN の ID と名前は e2e-admin)。名前は出してよい字なので、名前と同じ ID は探さない。
     const vals = users.flatMap((u) => [u.id === u.name ? '' : u.id, u.password].filter((v) => typeof v === 'string' && v.length >= 6).map((v) => [v, ownOf(u)]));
     for (const f of walk(['info', 'lib', 'cases', 'reports', 'e2e.config.ts', path.join('work', '.e2e', 'try-files')])) {
@@ -1175,6 +1181,7 @@ const COMMANDS = {
     const urls = c.ログイン?.urls ?? {};
     // 雛形 lib/準備の確かめ.e2e.ts の群と同じ選び方で、確かめるパスを決めるため
     const want = [...new Set([...(c.画面?.screens ?? []).map((s) => s.url), urls.loginUrl?.value, urls.homeUrl?.value])]
+      // 「なし」の url と、「/:名前」の形の可変の部分を持つ url を、確かめるパスから外すため
       .filter((u) => typeof u === 'string' && u !== 'なし' && !/\/:[^/]/u.test(u));
     const mine = results([report]).filter((x) => x.kind === 'test' && x.titlePath[0] === PATHS_GROUP);
     for (const p of want) {
@@ -1185,7 +1192,7 @@ const COMMANDS = {
   },
   // teardown <準備情報.json>: lib/users.mjs が addUser と removeUsers を書き出し、lib/services/ のコードが、終わりの件数(after)を書いたあとで removeUsers を呼ぶ。
   // removeUsers は、secrets/generated.env の利用者(追加した利用者)だけを消す(lib/users.mjs の雛形のとおり)。
-  // 2 つの関数は、lib/data.ts の DB の操作と同じ接続を 1 つ目の引数で受け、サービスは、その接続を渡して呼ぶ(addUser(db)、removeUsers(db))。
+  // 2 つの関数は、lib/data.ts の DB の操作と同じ接続を引数で受け、サービスは、その接続を渡して呼ぶ(addUser(<役割>, db)、removeUsers(db))。
   // 環境.shape.shape が「実行のたびに立てて止める」のときは、テスト用の DB を消す。sqlite は、試しを実行したあとに DB のファイル(データ.db.command)が残っていず、
   // 表の写し(データ.counting.dbFile)を持つ。ほかの DB は、lib/services/ のコードが、ボリュームごと消すコマンド(down -v か --volumes か volume rm か supabase stop … --no-backup)を持つ。
   teardown() {
@@ -1203,7 +1210,7 @@ const COMMANDS = {
     const calls = svc.filter(([, s]) => /removeUsers\s*\(/.test(s));
     if (calls.length === 0) fail('lib/services/: removeUsers を呼ぶサービスがない(止まるときに、追加した利用者を消す)');
     // 接続を受ける関数を、接続なしで呼ぶサービスを見つけるため
-    for (const [f, s] of svc) for (const m of s.matchAll(/\b(addUser|removeUsers)\s*\(\s*\)/g)) fail(`${f}: ${m[1]} を、DB の接続を渡さずに呼んでいる(${m[1]}(db) の形で呼ぶ)`);
+    for (const [f, s] of svc) for (const m of s.matchAll(/\b(addUser|removeUsers)\s*\(\s*\)/g)) fail(`${f}: ${m[1]} を、DB の接続を渡さずに呼んでいる(${m[1] === 'addUser' ? 'addUser(<役割>, db)' : 'removeUsers(db)'} の形で呼ぶ)`);
     for (const [f, s] of calls) if (s.lastIndexOf('removeUsers(') < s.lastIndexOf('after')) fail(`${f}: removeUsers を、終わりの件数(after)を書く前に呼んでいる(件数の確かめの前と後がずれる)`);
     if (c.環境?.shape?.shape?.value !== '実行のたびに立てて止める') return;
     const kind = c.データ?.db?.kind?.value;
@@ -1218,7 +1225,7 @@ const COMMANDS = {
     // 止めるときにテスト用の DB をボリュームごと消すかを見るため
     if (!/\bdown\b[\s\S]{0,80}?(['"\s]-v\b|--volumes)|volume['"]?\s*,\s*['"]rm\b|volume rm\b|\bsupabase\b[\s\S]{0,40}?\bstop\b[\s\S]{0,80}?--no-backup\b/.test(all)) fail('lib/services/: 止めるときに、テスト用の DB をボリュームごと消すコマンド(down -v か --volumes か volume rm か supabase stop … --no-backup)がない');
   },
-  // info <準備情報.json>: 準備情報が build-preparation-info.mjs の SCHEMA の形(16 のカテゴリー、欄、状態の 3 つの値、根拠、題名)に合い、
+  // info <準備情報.json>: 準備情報が references/準備情報.schema.json の形(16 のカテゴリー、欄、状態の 3 つの値、根拠、題名)に合い、
   // 画面の部品.components の name が PART_KINDS の 5 つを持ち、画面の言語が BCP 47 の語で、configSpec がその locale を持ち、
   // データ.db の checkColumn が「<表>: <文字の列>」の形で、marker が E2E- で始まり、どの文字列の値も「<…>」の雛形の字のままでない。
   async info() {
@@ -1226,7 +1233,9 @@ const COMMANDS = {
     if (!file) usage('info <準備情報.json>');
     const data = infoOf(file);
     const { validate } = await import(new URL('./build-preparation-info.mjs', import.meta.url).href);
-    const errs = validate(data);
+    const { fillEmpty } = await import(new URL('./read-preparation-info.mjs', import.meta.url).href);
+    // 前の版が空の字で書いた値では止まらないように、埋めてから確かめる
+    const errs = validate(fillEmpty(data).data);
     errs.forEach((e) => fail(`${file}: ${e}`));
     if (errs.length > 0) return;
     const c = data.categories;
@@ -1262,9 +1271,11 @@ const COMMANDS = {
       if (!h.includes(PROJECT)) fail(`${x.file}: 頭に行「${PROJECT}」がない`);
       // 頭の行「// 雛形: <雛形の名前> <版>」から、書いたときの雛形の版を読むため
       const m = h.join('\n').match(/^\/\/ 雛形: (.*) ([0-9]+\.[0-9]+\.[0-9]+)$/m);
-      if (!m) fail(`${x.file}: 頭に行「// 雛形: <雛形の名前> <版>」がない`);
+      // 雛形から書いていないファイル(automating-e2e-test-execution が追加した部品など)は、一覧の版が「なし」で、頭に雛形の行を持たない
+      if (!m && x.version !== 'なし') fail(`${x.file}: 頭に行「// 雛形: <雛形の名前> <版>」がない`);
+      else if (!m) { /* 版「なし」は、比べる版がない */ }
       else if (m[2] !== x.version) fail(`${x.file}: 頭の版 ${m[2]} が、一覧の版 ${x.version} と違う`);
-      // 最後に確かめた結果を、build-preparation-info.mjs の LAST_CHECK と同じ 3 つの形に限るため
+      // 最後に確かめた結果を、形のファイル references/準備情報.schema.json の lastCheck と同じ 3 つの形に限るため
       if (!/^(合格|未確認|不合格: .+)$/.test(x.lastCheck ?? '')) fail(`${x.file}: 最後に確かめた結果「${x.lastCheck}」が、合格、未確認、「不合格: <理由>」のどれでもない`);
     }
     const listed = new Set(list.map((x) => x.file));
@@ -1287,7 +1298,7 @@ const FIX = {
   proposals: '上の行が挙げた ID の行の承認、元の文、直す案を、前の写しの同じ行に合わせて戻す',
   urls: '上の行が挙げたファイルの URL を開く呼び出しを、前提条件の「画面:」の URL 1 つだけの形に直す',
   counts: '上の行が挙げた件数か info/準備情報.json の データ.counting と データ.cleanupRows を、work/logs/counts.json に合わせて直し、サービスを直して実行し直す',
-  secrets: '上の行が挙げたファイルから秘密の値を消し、git の除外に e2e/secrets/ を追加する',
+  secrets: '上の行が挙げたファイルから秘密の値を消し、git の除外に、git のルートからのパスで e2e/secrets/ を追加する',
   passwords: '上の行が挙げた場所の題名か準備情報の値を変えるか、使う人にパスワードを変えてもらう',
   pins: 'package.json と package-lock.json と .npmrc の版を、^ と ~ のない同じ版にそろえて入れ直す',
   telemetry: 'lib/run-e2e.mjs と .config/e2e/telemetry.json を、利用データの送信を止める形に直す',

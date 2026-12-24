@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-preparation-draft.mjs が、警告がないときに 0、警告を初めて出したときに 3、直したあとも同じ警告が残るときに 4、一部が消えたときに 0、形に合わないときに 1、引数の誤りで 2 になるかと、環境.shape.shape が「許す文がない」ときに、形と警告を確かめずに 0 で shape を出すかを確かめる。
+// 目的: check-preparation-draft.mjs が、警告がないときに 0、警告を初めて出したときに 5、直したあとも同じ警告が残るときに 6、一部が消えたときに 0、形に合わないときに 1、引数の誤りで 2 になるかと、環境.shape.shape が「許す文がない」ときに、形と警告を確かめずに 0 で shape を出すかを確かめる。
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の check-preparation-draft.mjs と build-preparation-info.mjs、2 つ上の assets/準備情報.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -26,7 +26,7 @@ function setup(name, withReadme) {
   if (withReadme) fs.writeFileSync(path.join(repo, 'README.md'), Array.from({ length: 50 }, (_, i) => `行 ${i}`).join('\n'));
   const draft = path.join(repo, '下書き.json');
   fs.writeFileSync(draft, JSON.stringify(sample));
-  return { e2e: path.join(repo, 'e2e'), draft, warned: path.join(repo, '警告.txt') };
+  return { e2e: path.join(repo, 'e2e'), draft, warned: path.join(repo, '警告.json') };
 }
 
 test('警告がないときは 0 で、比べた結果を JSON で出す', { skip: !hasTools }, () => {
@@ -39,12 +39,12 @@ test('警告がないときは 0 で、比べた結果を JSON で出す', { ski
   assert.equal(j.shape, '実行のたびに立てて止める');
 });
 
-test('警告を初めて出すと 3、同じ警告が残ると 4、一部が消えると 0', { skip: !hasTools }, () => {
+test('警告を初めて出すと 5、同じ警告が残ると 6、一部が消えると 0', { skip: !hasTools }, () => {
   const s = setup('warn', false);
-  assert.equal(run(s.draft, s.e2e, s.warned).status, 3);
+  assert.equal(run(s.draft, s.e2e, s.warned).status, 5);
   assert.ok(fs.readFileSync(s.warned, 'utf8').includes('警告:'));
-  assert.equal(run(s.draft, s.e2e, s.warned).status, 4);
-  fs.appendFileSync(s.warned, '警告: 根拠のファイルがない: 消えた.md\n');
+  assert.equal(run(s.draft, s.e2e, s.warned).status, 6);
+  fs.writeFileSync(s.warned, JSON.stringify([...JSON.parse(fs.readFileSync(s.warned, 'utf8')), '警告: 根拠のファイルがない: 消えた.md']));
   const r = run(s.draft, s.e2e, s.warned);
   assert.equal(r.status, 0);
   assert.ok(JSON.parse(r.stdout).warnings.length > 0);
@@ -55,7 +55,9 @@ test('形に合わない下書きは 1 で、理由とユーザーが次にす�
   fs.writeFileSync(s.draft, JSON.stringify({ meta: {} }));
   const r = run(s.draft, s.e2e, s.warned);
   assert.equal(r.status, 1);
+  // 「理由: 」の行が出ることを確かめるため
   assert.match(r.stderr, /^理由: /m);
+  // 「ユーザーが次にすること: 」の行が出ることを確かめるため
   assert.match(r.stderr, /^ユーザーが次にすること: /m);
 });
 
@@ -103,7 +105,9 @@ test('users.env の役割の行が下書きにないときは、理由とユー�
   const before = fs.readFileSync(s.draft, 'utf8');
   const r = run(s.draft, s.e2e, s.warned);
   assert.equal(r.status, 1);
+  // 理由に、役割の名前「店長」が出ることを確かめるため
   assert.match(r.stderr, /店長/);
+  // 失敗のときも、次にすることの行が出ることを確かめるため
   assert.match(r.stderr, /^ユーザーが次にすること: /m);
   assert.equal(fs.readFileSync(s.draft, 'utf8'), before);
 });
@@ -117,7 +121,7 @@ test('できる仕事が「リポジトリに書かれていない」の役割�
   fs.writeFileSync(path.join(repo, '.env.local'), 'ROLE=副店長\n');
   withUsers(s, ['店長', '副店長'], [roleRow('店長', 'リポジトリに書かれていない'), roleRow('副店長', 'リポジトリに書かれていない')]);
   const r = run(s.draft, s.e2e, s.warned);
-  assert.equal(r.status, 3, r.stderr);
+  assert.equal(r.status, 5, r.stderr);
   const w = JSON.parse(r.stdout).warnings;
   assert.ok(w.some((x) => x.includes('店長') && x.includes('src/menu.ts:2')), w.join('\n'));
   assert.ok(!w.some((x) => x.includes('seed.ts') || x.includes('.env.local') || x.includes('Zq9')), w.join('\n'));

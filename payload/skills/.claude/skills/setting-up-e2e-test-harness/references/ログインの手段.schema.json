@@ -1,0 +1,91 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ログインの手段",
+  "description": "step 4-16 が、一時フォルダの ログインの手段.json に書く JSON の形。中身の決まりは、決めた結果の JSON の形.md と measure-login-rows.mjs --check が決める",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "利用者",
+    "名前",
+    "ログインの API の URL",
+    "ID の欄",
+    "パスワードの欄",
+    "ログインの画面",
+    "追加するコマンド",
+    "消すコマンド",
+    "件数を数えるコマンド"
+  ],
+  "properties": {
+    "利用者": {
+      "type": "string",
+      "enum": [
+        "一時の利用者",
+        "既にある利用者",
+        "決まらない"
+      ],
+      "description": "ログインに使う利用者"
+    },
+    "名前": {
+      "type": "string",
+      "minLength": 1,
+      "description": "既にある利用者のときは、secrets/users.env の利用者の <名前>。一時の利用者のときは「なし」"
+    },
+    "ログインの API の URL": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(https?://.+|決まらない)$",
+      "description": "ログインの要求を送る URL"
+    },
+    "ID の欄": {
+      "type": "string",
+      "minLength": 1,
+      "description": "要求の本文の、利用者の ID の欄の名前"
+    },
+    "パスワードの欄": {
+      "type": "string",
+      "minLength": 1,
+      "description": "要求の本文の、パスワードの欄の名前"
+    },
+    "ログインの画面": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(https?://.+|/.*|なし|決まらない)$",
+      "description": "ログインの画面の URL。/ で始まるときは、ログインの API の URL を元に開く。画面がないときは「なし」"
+    },
+    "追加するコマンド": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "description": "コマンドか引数"
+      },
+      "description": "一時の利用者を追加するコマンドと引数。ID とパスワードを、環境変数 E2E_TEMP_ID と E2E_TEMP_PASSWORD で受ける。既にある利用者のときは空の配列"
+    },
+    "消すコマンド": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "description": "コマンドか引数"
+      },
+      "description": "一時の利用者を消すコマンドと引数。ID を、環境変数 E2E_TEMP_ID で受ける。既にある利用者のときは空の配列"
+    },
+    "件数を数えるコマンド": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^.+$": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "description": "コマンドか引数"
+          },
+          "description": "その表の件数を、数だけで標準出力に出すコマンドと引数",
+          "minItems": 1
+        }
+      },
+      "description": "準備情報の データ.db.kind が project のときの、表ごとの、件数を数えるコマンド。ほかの kind のときは、スクリプトが数えるので空のオブジェクト"
+    }
+  }
+}

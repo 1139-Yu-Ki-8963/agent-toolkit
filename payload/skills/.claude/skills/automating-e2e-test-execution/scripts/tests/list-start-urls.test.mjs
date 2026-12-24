@@ -21,6 +21,7 @@ const row = (id, pre, prep = '値', steps = '1. 押す。') => `| ${id} | 対象
 // 例 1(予約と確定)の行。TC-02 は括弧の中に読点の添えの語を持ち、TC-09 の手順はパスワードになりうる字を持つ。
 const ROWS = [
   row('TC-01', 'だれ: 店員。画面: 予約の一覧(/reservations?status=open)。データ: 予約が 1 件ある。'),
+  // URL の後ろに読点で仮の番号を添えた画面の列を持つ TC-02 の行を作る
   row('TC-02', 'だれ: 店員。画面: 予約の詳細(/reservations/:id、仮-1)。データ: 予約が 1 件ある。'),
   row('TC-03', 'だれ: 店員。画面: なし(API だけ)。データ: 予約が 1 件ある。'),
   row('TC-04', 'だれ: 店員。画面: 予約の確認(仮-2)。データ: 予約が 1 件ある。'),
@@ -44,6 +45,7 @@ test('行ごとに、始まりの URL か、URL のない理由を、元の JSON
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(r.stdout.trim().split('\n'), [
     'TC-01: /reservations?status=open',
+    // 添えの語を除いた TC-02 の URL が出ることを確かめる
     'TC-02: /reservations/:id',
     'TC-03: なし(API だけの行)',
     'TC-04: なし(テストケースが画面の URL を決めていない(仮-2))',
@@ -66,20 +68,25 @@ test('「なし(外部: …)」の行は、手順の「」の中の URL も始�
 test('場所のファイルがないときと、元の JSON がスキーマの形でないときと、引数の誤りは、終了コード 2 で直し方を出す', () => {
   const noPlace = run(make(ROWS, false).e2e, '結合');
   assert.equal(noPlace.status, 2);
+  // 場所のファイルが読めないことが、直し方を添えて出ることを確かめる
   assert.match(noPlace.stderr, /テストケースの場所\.json を JSON として読めない\(.*。直し方: /);
   // 中止の表示に写す 2 行を、誤りの 1 行を括弧に入れ、<工程> を引数の工程で埋めて出す。
   assert.match(noPlace.stderr, /^理由: 始まりの URL を並べるスクリプトの呼び出しが誤っているか、場所のファイルか元の JSON を読めない\(.*テストケースの場所\.json を JSON として読めない.*\)。$/m);
+  // 「ユーザーが次にすること: 」の行が、結合の場所のファイルを確かめる指示を持つことを確かめる
   assert.match(noPlace.stderr, /^ユーザーが次にすること: 場所のファイル `cases\/結合\/テストケースの場所\.json` と、その欄が指す元の JSON があるかを確かめてから、もう一度依頼する。$/m);
   const { e2e, md } = make();
   fs.writeFileSync(md, fs.readFileSync(md, 'utf8').replace('"前提条件"', '"条件"'));
   const noCol = run(e2e, '結合');
   assert.equal(noCol.status, 2);
+  // 前提条件の列がない JSON が、形の外れと直し方で出ることを確かめる
   assert.match(noCol.stderr, /スキーマの形を満たさない.*。直し方: /);
   assert.equal(run(e2e).status, 2);
   // 工程が名前の形でない引数の誤りは、<工程> を埋めずに 2 行を出す。
   const badArg = run(e2e, '../結合');
   assert.equal(badArg.status, 2);
+  // 工程が名前の形でないとき、理由の行が引数の誤りを持つことを確かめる
   assert.match(badArg.stderr, /^理由: .*\(呼び出しの誤り: 引数が <工程> の 1 つでない\)。$/m);
+  // 「ユーザーが次にすること: 」の行が、工程を埋めないパスを持つことを確かめる
   assert.match(badArg.stderr, /^ユーザーが次にすること: 場所のファイル `cases\/<工程>\/テストケースの場所\.json` と/m);
 });
 

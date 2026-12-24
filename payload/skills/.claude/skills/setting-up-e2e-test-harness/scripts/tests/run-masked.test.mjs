@@ -33,7 +33,9 @@ test('コマンドの終了コードが 0 でないときは、その終了コ�
 test('起動できないコマンドと、足りない引数は 2 で、理由の行を出す', () => {
   const r = run(e2e, path.join(tmp, 'ないコマンド'));
   assert.equal(r.status, 2);
+  // 「理由: 」の行が出ることを確かめるため
   assert.match(r.stderr, /^理由: /m);
+  // 「ユーザーが次にすること: 」の行が出ることを確かめるため
   assert.match(r.stderr, /^ユーザーが次にすること: /m);
   assert.equal(run(e2e).status, 2);
 });

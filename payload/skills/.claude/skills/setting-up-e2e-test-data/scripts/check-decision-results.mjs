@@ -90,6 +90,7 @@ function checkEvidence(ev, baseDir, where, errors) {
   }
   const full = path.resolve(baseDir, ev.file);
   if (!exists(full)) { ng(errors, where, `根拠のファイル ${ev.file} がない`, `file を、${baseDir} からのパスで、あるファイルにする`); return; }
+  // 改行を LF と CRLF の両方で区切り、根拠の行の番号が指す 1 行を取り出すため
   const text = fs.readFileSync(full, 'utf8').split(/\r?\n/)[ev.line - 1];
   if (text === undefined) { ng(errors, where, `${ev.file} に ${ev.line} 行目がない`, `line を、${ev.file} の行の数以下にする`); return; }
   const parts = ev.quote.split(PASSWORD_MARK).filter((s) => s !== '');
@@ -117,6 +118,7 @@ function checkSurvey(r, repo, errors) {
   if (!Array.isArray(r.標準の文書)) { ng(errors, '標準の文書', '標準の文書が配列でない', '標準の文書を、読んだファイルの名前の配列にする'); return; }
   for (const d of r.標準の文書) if (!STANDARD_DOCS.includes(d)) ng(errors, '標準の文書', `標準の文書 ${d} が ${STANDARD_DOCS.join('、')} のどれでもない`, `${d} を消し、${STANDARD_DOCS.join('、')} のうち、リポジトリの直下にあるファイルだけを並べる`);
   const present = STANDARD_DOCS.filter((d) => exists(path.join(repo, d)));
+  // 結果と実際の標準の文書の名前を、並びの違いを除いて比べるために並べ替える
   if (!sameList([...r.標準の文書].sort(), [...present].sort())) ng(errors, '標準の文書', `標準の文書が、リポジトリの直下にあるファイル(${present.join('、') || 'なし'})と同じでない`, `標準の文書を、${present.join('、') || '空の配列'} にする`);
   if (!Array.isArray(r.読まなかった範囲)) ng(errors, '読まなかった範囲', '読まなかった範囲が配列でない', '読まなかった範囲を、配列(なければ空の配列)にする');
 }
@@ -138,6 +140,7 @@ function checkNeeds(r, ids, casesText, errors) {
     if (u.所属 !== SHAPES.needs.所属なしの値 && (typeof u.所属 !== 'string' || u.所属 === '' || !String(u.呼び名).includes(u.所属))) ng(errors, where, `所属「${u.所属}」が呼び名の中の語でも「なし」でもない`, '所属を、呼び名の中の語か「なし」にする');
     idList(errors, where, u.ID, ids);
     if (typeof u.作らない !== 'boolean') ng(errors, where, '欄「作らない」が真偽でない', '欄「作らない」を true か false にする');
+    // 呼び名の中の「仮-数字」の有無を見分け、欄「作らない」の真偽と合うかを比べるため
     else if (/仮-[0-9]+/.test(String(u.呼び名)) !== u.作らない) ng(errors, where, '仮-番号を持つ呼び名だけが「作らない」が true でない', '仮-番号を持つ呼び名は true、ほかは false にする');
   });
   r.データ.forEach((d, i) => {
@@ -145,6 +148,7 @@ function checkNeeds(r, ids, casesText, errors) {
     if (!inCases(casesText, d.文)) ng(errors, where, `文「${d.文}」が元の JSON にない`, '文を、元の JSON の前提条件の「データ:」の文の字のままにする');
     idList(errors, where, d.ID, ids);
     if (typeof d.作らない !== 'boolean') ng(errors, where, '欄「作らない」が真偽でない', '欄「作らない」を true か false にする');
+    // 文の中の「仮-数字」の有無を見分け、欄「作らない」の真偽と合うかを比べるため
     else if (/仮-[0-9]+/.test(String(d.文)) !== d.作らない) ng(errors, where, '仮-番号を持つ文だけが「作らない」が true でない', '仮-番号を持つ文は true、ほかは false にする');
   });
   r.役割か所属を決めていない行.forEach((x, i) => {
@@ -170,6 +174,7 @@ function checkAdd(r, repo, ids, casesText, casesPath, errors) {
   const seen = new Set();
   r.追加する利用者.forEach((u, i) => {
     const where = `追加する利用者[${i}]`;
+    // 追加する利用者の名前が、定義の「名前の形」の字の並びに合うかを見分けるため
     if (typeof u.名前 !== 'string' || !new RegExp(S.名前の形).test(u.名前)) ng(errors, where, `名前「${u.名前}」が E2E_ で始まる英大文字と数字と _ の字でない`, '名前を、E2E_<役割を表す短い英語の大文字> にする');
     else {
       if (seen.has(u.名前)) ng(errors, where, `名前 ${u.名前} が、ほかの追加する利用者と同じ`, '名前を、互いに違う字にする');
@@ -250,6 +255,7 @@ function checkPrep(r, repo, errors) {
   if (!loc || !loc.value) ng(errors, 'locale', 'locale の値がない', 'locale の value に、e2e.config.ts の web の locale の値を書く');
   else {
     const text = textOf(String(loc.file));
+    // 改行を LF と CRLF の両方で区切り、locale の根拠の行を取り出すため
     const line = text === undefined || !Number.isInteger(loc.line) ? undefined : text.split(/\r?\n/)[loc.line - 1];
     if (!loc.file || !loc.quote || !Number.isInteger(loc.line)) ng(errors, 'locale の根拠', '根拠が { file, line, quote } の形でない', 'locale の file、line(整数)、quote を書く');
     else if (text === undefined) ng(errors, 'locale の根拠', `${loc.file} の中身が、欄「中身」にも e2e/ にもない`, 'file を、決めたファイルのパスにする');
@@ -258,6 +264,7 @@ function checkPrep(r, repo, errors) {
   }
   const users = textOf('lib/users.mjs');
   if (users !== undefined && typeof r.addedInTest === 'boolean') {
+    // lib/users.mjs の ADDED_IN_TEST の定義の行から、true か false の値を取り出すため
     const m = users.match(/const ADDED_IN_TEST = (true|false);/);
     if (!m) ng(errors, 'lib/users.mjs', 'lib/users.mjs に「const ADDED_IN_TEST = true か false;」の行がない', 'lib/users.mjs に、その行を書く');
     else if ((m[1] === 'true') !== r.addedInTest) ng(errors, 'addedInTest', `addedInTest が lib/users.mjs の ADDED_IN_TEST(${m[1]})と違う`, `addedInTest を ${m[1]} にするか、lib/users.mjs の ADDED_IN_TEST を直す`);
@@ -297,11 +304,14 @@ function checkStatus(r, repo, ids, errors) {
   const tests = [...reportTests(path.join(repo, 'e2e', REPORTS.setup)), ...reportTests(path.join(repo, 'e2e', REPORTS.prep))];
   // ADDED_IN_TEST が true のアプリは、ログインの setup が users.env の利用者だけでログインするので、generated の利用者(E2E_ で始まる名前)を欄「利用者」に持たない
   let inTest = false;
+  // lib/users.mjs が ADDED_IN_TEST を true と定義しているかを見分けるため
   try { inTest = /const ADDED_IN_TEST = true;/.test(fs.readFileSync(path.join(repo, 'e2e', 'lib', 'users.mjs'), 'utf8')); } catch { inTest = false; }
   r.利用者.forEach((u, i) => {
     const where = `利用者[${i}]`;
+    // 利用者の名前が、英大文字と数字と _ の字だけでできているかを見分けるため
     if (typeof u.名前 !== 'string' || !/^[A-Z0-9_]+$/.test(u.名前)) { ng(errors, where, `名前「${u.名前}」が英大文字と数字と _ の字でない`, '名前を、利用者の <名前> にする'); return; }
     if (inTest && u.名前.startsWith('E2E_')) ng(errors, where, `lib/users.mjs の ADDED_IN_TEST が true なのに、テストの中で作る利用者 ${u.名前} を持つ`, `${u.名前} を欄「利用者」から消す(ログインの setup は、users.env の利用者だけでログインする)`);
+    // 利用者の名前を小文字にして _ を - に置き換え、ログインの setup のテストの題名にするため
     const title = `${u.名前.toLowerCase().replace(/_/g, '-')} でログインする`;
     if (u.テスト !== title) ng(errors, where, `テストが「${title}」でない`, `テストを「${title}」にする`);
     if (!S.合格.includes(u.合格)) { ng(errors, where, '合格が「はい」か「いいえ」でない', '合格を「はい」か「いいえ」にする'); return; }
@@ -382,6 +392,7 @@ function checkInspect(r, repo, ids, casesText, errors) {
     }
   }
   if (r.種類 === 'なし' && r.アプリの実際 !== 'なし') ng(errors, 'アプリの実際', '種類が「なし」なのに、アプリの実際が「なし」でない', 'アプリの実際を「なし」にする');
+  // 試しの直しのパスが、cases/<工程>/試し-<ID>.e2e.ts の形かを見分けるため
   for (const f of r.試しの直し) if (typeof f !== 'string' || !/^cases\/[^/]+\/試し-[^/]+\.e2e\.ts$/.test(f)) ng(errors, '試しの直し', `パス「${f}」が cases/<工程>/試し-<ID>.e2e.ts の形でない`, 'パスを、e2e/ からの試しのファイルのパスにする');
   let dbKind;
   try { dbKind = JSON.parse(fs.readFileSync(path.join(repo, 'e2e', 'info', '準備情報.json'), 'utf8'))?.データ?.db?.kind; } catch { dbKind = undefined; }
@@ -456,7 +467,7 @@ export function check(kind, repo, result, ids, casesText = '', casesPath = undef
   return errors;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [kind, repo, jsonPath, casesPath] = process.argv.slice(2);
   if (!Object.keys(SHAPES).includes(kind) || !repo || !jsonPath) usage('引数が足りないか、結果の種類が違う', 'node check-decision-results.mjs <survey か needs か running か add か plan か prep か status か draft か inspect か matching> "<アプリのリポジトリのパス>" "<結果の JSON>" ["<元の JSON>"] の形で実行し直す');
   let result;

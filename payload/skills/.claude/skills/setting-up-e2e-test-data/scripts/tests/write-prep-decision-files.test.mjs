@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: write-prep-decision-files.mjs が、決定の中身のファイルを書き、前からあり中身が違うファイルで終了コード 3 を返し、--yes で書き、このスキルが書かないファイルを持つ決定で 2 を返すことを確かめる
+// 目的: write-prep-decision-files.mjs が、決定の中身のファイルを書き、前からあり中身が違うファイルで終了コード 4 を返し、--yes で書き、このスキルが書かないファイルを持つ決定で 2 を返すことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の write-prep-decision-files.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -32,11 +32,12 @@ test('ないファイルを書き、2 回目は同じなので書かない', () 
   assert.equal(r.status, 0); assert.deepEqual(JSON.parse(r.stdout).written, []);
 });
 
-test('前からあり中身が違うファイルは 3 で書かず、--yes で書く', () => {
+test('前からあり中身が違うファイルは 4 で書かず、--yes で書く', () => {
   const s = setup({ 'lib/users.mjs': 'export const users = [];\n', 'lib/services/orders.ts': 'export {};\n' });
   fs.writeFileSync(path.join(s.e2e, 'lib/users.mjs'), '// 前\n');
   let r = run(s.file, s.e2e, s.list);
-  assert.equal(r.status, 3); assert.match(r.stdout, /^上書き: lib\/users.mjs$/m);
+  // 上書きするファイル lib/users.mjs の行が出ることを確かめるため
+  assert.equal(r.status, 4); assert.match(r.stdout, /^上書き: lib\/users.mjs$/m);
   assert.equal(fs.readFileSync(path.join(s.e2e, 'lib/users.mjs'), 'utf8'), '// 前\n');
   r = run(s.file, s.e2e, s.list, '--yes');
   assert.equal(r.status, 0, r.stderr);
@@ -47,6 +48,7 @@ test('setting-up-e2e-test-harness が書くファイルを持つ決定は、書�
   for (const rel of ['e2e.config.ts', 'lib/data.ts', 'lib/auth.setup.e2e.ts', 'lib/準備の確かめ.e2e.ts', 'lib/run-e2e.mjs', 'package.json']) {
     const s = setup({ [rel]: 'x\n', 'lib/fixtures.ts': 'y\n' });
     const r = run(s.file, s.e2e, s.list, '--yes');
+    // 仕組みを作るスキルを案内するエラーが出ることを確かめるため
     assert.equal(r.status, 2, rel); assert.match(r.stderr, /setting-up-e2e-test-harness/);
     assert.ok(!fs.existsSync(path.join(s.e2e, 'lib/fixtures.ts')), `${rel} のときは何も書かない`);
   }
@@ -54,6 +56,7 @@ test('setting-up-e2e-test-harness が書くファイルを持つ決定は、書�
 
 test('決定の JSON を読めないときと引数の誤りは 2', () => {
   const r = run(path.join(tmp, 'ない.json'), tmp, path.join(tmp, 'l.json'));
+  // ユーザーが次にすることの行が出ることを確かめるため
   assert.equal(r.status, 2); assert.match(r.stderr, /^ユーザーが次にすること: /m);
   assert.equal(run().status, 2);
   assert.equal(run(path.join(tmp, 'ない.json'), tmp, 'sqlite', path.join(tmp, 'l.json')).status, 2);

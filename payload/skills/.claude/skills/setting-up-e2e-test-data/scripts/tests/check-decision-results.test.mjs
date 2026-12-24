@@ -37,12 +37,15 @@ test('survey: リポジトリの直下の標準の文書がすべて挙がって
   assert.equal(run('survey', surveyOk(), false).status, 0);
   const r = run('survey', { ...surveyOk(), 標準の文書: [] }, false);
   assert.equal(r.status, 1);
+  // 標準の文書が直下のファイルと違うことを知らせるエラーが出ることを確かめるため
   assert.match(r.stderr, /標準の文書が、リポジトリの直下にあるファイル/);
 });
 
 test('survey: 場所のファイルのパスが決まった形でないときと、元の JSON の絶対パスがないときと、工程が空のときに外れる', () => {
   assert.equal(run('survey', { ...surveyOk(), 場所のファイルのパス: '/x' }, false).status, 1);
+  // 元の JSON の絶対パスが「なし」のときのエラーが出ることを確かめるため
   assert.match(run('survey', { ...surveyOk(), '元の JSON の絶対パス': 'なし' }, false).stderr, /元の JSON の絶対パスが、絶対パスでないか、ファイルがない/);
+  // 工程が空のときのエラーが出ることを確かめるため
   assert.match(run('survey', { ...surveyOk(), 工程: '' }, false).stderr, /工程が空/);
 });
 
@@ -54,6 +57,7 @@ test('plan: ID が元の JSON と同じで、根拠の引用が行にあれば�
   assert.equal(run('plan', { 行: [row('TC-001'), row('TC-002', '会員')] }).status, 0);
   const bad = run('plan', { 行: [row('TC-001'), { ...row('TC-002', '会員'), 根拠: { ...ev, quote: '存在しない字' } }] });
   assert.equal(bad.status, 1);
+  // 元の JSON にない引用を外すエラーが出ることを確かめるため
   assert.match(bad.stderr, /引用/);
   assert.equal(run('plan', { 行: [row('TC-001')] }).status, 1);
 });
@@ -77,7 +81,9 @@ test('prep: まだ書いていないファイルは、欄「中身」の決め�
   assert.equal(run('prep', ok, false).status, 0, run('prep', ok, false).stderr);
   const r = run('prep', { ...ok, addedInTest: false, locale: { ...ok.locale, line: 1 } }, false);
   assert.equal(r.status, 1);
+  // addedInTest が lib/users.mjs の定義と違うエラーが出ることを確かめるため
   assert.match(r.stderr, /addedInTest が lib\/users\.mjs の ADDED_IN_TEST\(true\)と違う/);
+  // locale の根拠の行が引用と合わないエラーが出ることを確かめるため
   assert.match(r.stderr, /e2e\.config\.ts の 1 行目が、引用/);
 });
 
@@ -114,6 +120,7 @@ test('matching: JSON にない元の文、未承認でない承認、提案の�
   const noValueProposal = matchOk(); noValueProposal.提案 = [noValueProposal.提案[1]];
   const badKind = matchOk(); badKind.行[0].種類 = '似ている';
   const badOrder = matchOk(); badOrder.行.reverse();
+  // 外れの種類ごとの結果が、それぞれ対のエラーの字を出すことを確かめるため
   for (const [bad, re] of [[notInMd, /元の文が元の JSON にない/], [approved, /承認が「未承認」でも欄の省略でもない/], [noLinkProposal, /つながりが「合わない」なのに/], [noValueProposal, /種類が「値を決めていない」なのに/], [badKind, /種類が、/], [badOrder, /行の ID が/]]) {
     const r = runMatch(bad);
     assert.equal(r.status, 1);
@@ -141,6 +148,7 @@ test('needs: JSON にない呼び名、呼び名の外の役割、ない ID、�
   bad.役割か所属を決めていない行[0].根拠 = '役割がない';
   const r = runNeeds(bad);
   assert.equal(r.status, 1);
+  // 呼び名、仮-番号、ID、根拠の 4 つの外れのエラーがすべて出ることを確かめるため
   for (const x of [/呼び名「南店の店員」が元の JSON にない/, /仮-番号を持つ呼び名だけ/, /ID TC-009 が元の JSON の ID にない/, /根拠が「テストケースが役割か所属を決めていない。」で始まらない/]) assert.match(r.stderr, x);
 });
 
@@ -177,13 +185,16 @@ test('add: 名前の形、secrets にある名前、重なる名前、決めて�
   bad.追加するもの[0].根拠 = { ...addEv, quote: '存在しない字' };
   const r = runAdd(bad);
   assert.equal(r.status, 1);
+  // 追加する利用者の名前、重なり、役割、手段、引用の外れのエラーがすべて出ることを確かめるため
   for (const x of [/E2E_ で始まる英大文字/, /secrets\/users\.env か secrets\/generated\.env の利用者と同じ/, /ほかの追加する利用者と同じ/, /テストケースが利用者を決めていない/, /利用者のいない役割(.*)にない/, /パスワードを書く手段「データベース」/, /引用「存在しない字」/]) assert.match(r.stderr, x);
   const lack = runAdd({ ...addOk(), 追加する利用者: [] });
   assert.equal(lack.status, 1);
+  // 追加する利用者がない役割を知らせるエラーが出ることを確かめるため
   assert.match(lack.stderr, /利用者のいない役割「北店の店員」が、追加する利用者にも追加しない役割にもない/);
   // 手段が「決まらない」の件は、決まらない欄として外れる
   const und = addOk();
   und.追加するもの[0].手段 = UNDECIDED;
+  // 手段が「決まらない」の件が、欄の名前を添えたエラーになることを確かめるため
   assert.match(runAdd(und).stderr, /追加するもの\[0\]\.手段: 値が「決まらない」/);
 });
 
@@ -196,9 +207,11 @@ test('呼び出しの誤りは終了コード 2 で止まる', () => {
 test('結果が「決まらない」を持つと、終了コード 1 と、決まらない欄の名前を出す', () => {
   const s = run('survey', { ...surveyOk(), 工程: UNDECIDED }, false);
   assert.equal(s.status, 1);
+  // survey の工程が「決まらない」とき、欄の名前を添えたエラーが出ることを確かめるため
   assert.match(s.stderr, /工程: 値が「決まらない」/);
   const d = run('draft', { 行: [{ ID: 'TC-001', 種類: UNDECIDED, 試しを書く: false }, { ID: 'TC-002', 種類: '一致', アプリの実際: 'なし', 試しを書く: true }] });
   assert.equal(d.status, 1);
+  // draft の行の種類が「決まらない」とき、欄の位置を添えたエラーが出ることを確かめるため
   assert.match(d.stderr, /行\[0\]\.種類: 値が「決まらない」/);
 });
 
@@ -206,16 +219,20 @@ test('失敗の文は、直す箇所と直し方を持つ', () => {
   const r = run('plan', { 行: [row('TC-001'), { ...row('TC-002', '会員'), 根拠: { ...ev, quote: '存在しない字' } }] });
   assert.equal(r.status, 1);
   const lines = r.stderr.trim().split('\n');
+  // 理由の 2 行の前の行が、すべて行の根拠の外れと直し方の形であることを確かめるため
   for (const line of lines.slice(0, -2)) assert.match(line, /^行 TC-002 の根拠: .+\(直し方: .+\)$/);
   // 最後の 2 行は、中止の表示に写す「理由: 」と「ユーザーが次にすること: 」
   assert.match(lines.at(-2), /^理由: テストデータの計画の結果が確かめに合わない\(行 TC-002 の根拠: .+\)。$/);
+  // 最後の行が、ユーザーが次にすることの行であることを確かめるため
   assert.match(lines.at(-1), /^ユーザーが次にすること: 標準エラーの行が指す、元のテストケースの JSON の行か、アプリのコードを確かめてから、もう一度実行する。$/);
 });
 
 test('結果の種類は、外れたときに中止の 2 行を出す', () => {
   const r = run('plan', { 行: [] });
   assert.equal(r.status, 1);
+  // 結果の種類の外れでも、理由の行が出ることを確かめるため
   assert.match(r.stderr, /^理由: テストデータの計画の結果が確かめに合わない\(.+\)。$/m);
+  // 結果の種類の外れでも、ユーザーが次にすることの行が出ることを確かめるため
   assert.match(r.stderr, /^ユーザーが次にすること: .+もう一度実行する。$/m);
 });
 
@@ -260,14 +277,18 @@ test('status: report.json と違う合否、確認の方法の食い違い、落
   writeReports([t1(['e2e-clerk でログインする'], 'failed')], [t1(['[準備] 結合-TC-002', '手順の最初の画面に対象のデータが出る']), ...[1, 2, 3, 4, 5].map((n) => t1([dbGroup, `t${n}`]))]);
   const r = run('status', statusOk());
   assert.equal(r.status, 1);
+  // 合格「はい」が report.json の結果と違うエラーが出ることを確かめるため
   assert.match(r.stderr, /合格「はい」が、report\.json の「e2e-clerk でログインする」の結果/);
   const bad = statusOk();
   bad.利用者[0].合格 = 'いいえ';
   const r2 = run('status', bad);
+  // ログインできるの状態が利用者の合格と食い違うエラーが出ることを確かめるため
   assert.match(r2.stderr, /ログインできるの状態が、欄「利用者」の合格と食い違う/);
+  // 不足も違反もないことを知らせるエラーが出ることを確かめるため
   assert.match(r2.stderr, /環境の不足も準備の確かめの違反もなく/);
   goodReports();
   const r3 = run('status', { ...statusOk(), 利用者の追加の仕方の委任が要るか: '要る' });
+  // E2E_ の利用者のログインが落ちていないエラーが出ることを確かめるため
   assert.match(r3.stderr, /E2E_ で始まる利用者のログインが落ちていない/);
 });
 
@@ -277,6 +298,7 @@ test('status: 環境の不足の根拠が trace.md の行の字を持たない�
   assert.equal(run('status', ok).status, 0, run('status', ok).stderr);
   const r = run('status', { ...ok, 環境の不足: [{ ...ok.環境の不足[0], 根拠: { file: trace, line: 1, quote: 'ログインに失敗' } }] });
   assert.equal(r.status, 1);
+  // trace にない引用を外すエラーが出ることを確かめるため
   assert.match(r.stderr, /引用/);
 });
 
@@ -298,12 +320,17 @@ test('inspect: 外れた点の直しと、4 点とも通った不一致と、環
 
 test('inspect: 直しのない外れた点、直しの種類と欄の食い違い、DB の種類に合わない lib/data.ts、試しの形でないパス、1 点目の外れのない役割の提案で外れる', () => {
   const r = run('inspect', { ...inspectOk(), 直しの種類: [], 準備のファイルの直し: [] });
+  // 外れた点があるのに直しも提案もないエラーが出ることを確かめるため
   assert.match(r.stderr, /外れた点があるのに、試しの直しも準備のファイルの直しも提案もない/);
+  // 直しの種類と準備のファイルの直しの件数が食い違うエラーが出ることを確かめるため
   assert.match(run('inspect', { ...inspectOk(), 準備のファイルの直し: [] }).stderr, /直しの種類の「準備のファイルの直し」と、欄「準備のファイルの直し」の件数が食い違う/);
+  // DB の種類に合わない lib/data.ts の直しを外すエラーが出ることを確かめるため
   assert.match(run('inspect', { ...inspectOk(), 準備のファイルの直し: ['lib/data.ts'] }).stderr, /lib\/data\.ts を直す/);
+  // 試しの直しのパスが試しのファイルの形でないエラーが出ることを確かめるため
   assert.match(run('inspect', { ...inspectOk(), 直しの種類: ['準備のファイルの直し', '試しの直し'], 試しの直し: ['lib/x.ts'] }).stderr, /cases\/<工程>\/試し-<ID>\.e2e\.ts の形でない/);
   const role = { ...inspectOk(), 直しの種類: ['準備のファイルの直し', '提案'], 提案: [{ 元の文: 'だれ: 倉庫係', 直す案: 'だれ: 第 2 倉庫の倉庫係。', 根拠: 'テストケースが役割か所属を決めていない。docs/x.md:1' }] };
   const rr = spawnSync(process.execPath, [script, 'inspect', repo, w(path.join(tmp, `i-${Math.random()}.json`), JSON.stringify(role)), needsMd], { encoding: 'utf8' });
+  // 1 点目の外れがないのに役割の提案があるエラーが出ることを確かめるため
   assert.match(rr.stderr, /1 点目が外れていないのに、根拠が「テストケースが役割か所属を決めていない。」で始まる提案がある/);
   assert.equal(run('inspect', inspectOk(), false).status, 2);
 });
@@ -318,6 +345,7 @@ test('status: ADDED_IN_TEST が true のアプリは、setup にログインの�
     assert.equal(run('status', ok).status, 0, run('status', ok).stderr);
     const r = run('status', { ...ok, 利用者: [...ok.利用者, { 名前: 'E2E_CLERK', テスト: 'e2e-clerk でログインする', 合格: 'いいえ' }] });
     assert.equal(r.status, 1);
+    // ADDED_IN_TEST が true のときに、作る利用者を持つエラーが出ることを確かめるため
     assert.match(r.stderr, /ADDED_IN_TEST が true なのに、テストの中で作る利用者 E2E_CLERK を持つ/);
   } finally { fs.writeFileSync(users, before); }
 });
@@ -328,5 +356,6 @@ test('inspect: 待ち方の直しは 4 点目、部品の取り方の直しは 3
   const locator = { ...fix({ '3 点目': 'いいえ' }), 直しの種類: ['試しの直し', '準備のファイルの直し'], 準備のファイルの直し: ['info/準備情報.json'] };
   assert.equal(run('inspect', locator).status, 0, run('inspect', locator).stderr);
   const allPass = fix({});
+  // 4 点とも通ったのに直しがあるエラーが出ることを確かめるため
   assert.match(run('inspect', allPass).stderr, /4 点とも通ったのに、直しがある/);
 });

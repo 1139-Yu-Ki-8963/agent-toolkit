@@ -34,11 +34,13 @@ const run = (e2e, obj) => {
   w(json, typeof obj === 'string' ? obj : JSON.stringify(obj));
   return spawnSync(process.execPath, [script, e2e, json], { encoding: 'utf8' });
 };
+// 中止のときの「理由: 」と「ユーザーが次にすること: 」の連続する 2 行を見分ける
 const twoLines = (r) => assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/m);
 
 test('正しい案は 0 で、標準出力に「合格: 」の 1 行を出す', () => {
   const r = run(make(), PLAN());
   assert.equal(r.status, 0, r.stderr);
+  // 正しい案の件数の行が、ファイル、部品、実行しない行、提案の数を持って出ることを確かめる
   assert.match(r.stdout, /^合格: テストのファイル 2 件、部品 0 件、実行しない行 1 件、実行しない行の提案 0 件/);
   assert.equal(r.stdout.trim().split('\n').length, 1);
 });
@@ -47,16 +49,22 @@ test('欄の形の外れは 1 で、外れた箇所の行と 2 行を出す', ()
   const p = { ...PLAN(), 戻ったとき: 'no', 部品: {}, 決まらない: null };
   const r = run(make(), p);
   assert.equal(r.status, 1);
+  // 「戻ったとき: 」で始まる外れの行が出ることを確かめる
   assert.match(r.stderr, /^戻ったとき: /m);
+  // 配列でない欄「部品」の行が出ることを確かめる
   assert.match(r.stderr, /^部品: 欄「部品」が配列でない/m);
+  // null の欄「決まらない」が、配列の外れの行になることを確かめる
   assert.match(r.stderr, /^決まらない: 欄「決まらない」が配列でない/m);
+  // 「理由: 」の行が、括弧の中に外れの中身を持つことを確かめる
   assert.match(r.stderr, /^理由: テストのファイルの案が確かめに合わない\(.+\)。$/m);
+  // 「ユーザーが次にすること: 」の行が、標準エラーの指す箇所を見る指示を持つことを確かめる
   assert.match(r.stderr, /^ユーザーが次にすること: 標準エラーの行が指す箇所を、/m);
 });
 
 test('工程が文字の値でないときは 1', () => {
   const r = run(make(), { ...PLAN(), 工程: 3 });
   assert.equal(r.status, 1);
+  // 数の工程が「工程: 」の行になることを確かめる
   assert.match(r.stderr, /^工程: /m);
   twoLines(r);
 });
@@ -66,10 +74,15 @@ test('テストのファイルの ID、パス、全文、重なり、実行し�
   p.テストのファイル = [{ ...file('TC-03'), パス: 'cases/結合/TC-03.e2e.ts' }, { ...file('TC-05'), 全文: ' ' }, file('TC-05'), file('TC-99'), file('TC-08')];
   const r = run(make(), p);
   assert.equal(r.status, 1);
+  // 決まった形でないパスが、番号、ID、パスを持つ行で出ることを確かめる
   assert.match(r.stderr, /テストのファイル\[0\]\(TC-03\): パス「cases\/結合\/TC-03\.e2e\.ts」が/);
+  // 空白だけの全文が外れになることを確かめる
   assert.match(r.stderr, /テストのファイル\[1\]\(TC-05\): 全文が空でない文字でない/);
+  // 同じ ID のテストのファイルが重なる外れを確かめる
   assert.match(r.stderr, /テストのファイル\[2\]\(TC-05\): ID「TC-05」のテストのファイルが 2 件以上ある/);
+  // 元のテストケースにない ID が外れになることを確かめる
   assert.match(r.stderr, /テストのファイル\[3\]\(TC-99\): ID「TC-99」が元のテストケースの JSON の列「ID」にない/);
+  // 実行しない行にある ID のファイルが外れになることを確かめる
   assert.match(r.stderr, /テストのファイル\[4\]\(TC-08\): ID「TC-08」が実行しない行にある/);
 });
 
@@ -80,8 +93,11 @@ test('戻ったときが false で、元のテストケースの JSON の ID が
   p.部品 = [{ パス: 'lib/fixtures.ts', 全文: '// 雛形: x 1\n// プロジェクトが持つ。スキルは上書きしない\n', 何を調べて書いたか: 'x' }];
   const r = run(make(), p);
   assert.equal(r.status, 1);
+  // 案のどちらにもない元の行 TC-05 が出ることを確かめる
   assert.match(r.stderr, /元のテストケースの JSON の行\(TC-05\): テストのファイルにも実行しない行にもない/);
+  // 戻ったときが false の案の部品が外れになることを確かめる
   assert.match(r.stderr, /^部品: 戻ったときが false なのに、部品が 0 件でない/m);
+  // 実行しない行の、元にない ID が外れになることを確かめる
   assert.match(r.stderr, /実行しない行\[1\]\(TC-77\): ID「TC-77」が元のテストケースの JSON の列「ID」にない/);
 });
 
@@ -89,8 +105,11 @@ test('突き合わせの提案の根拠が実行しない行の根拠で始ま�
   const rows = '| TC-08 | 画面: 予約の確認(仮-2)。 | x | テストケースが画面の URL を決めていない(仮-2) | しない |\n| TC-05 | 2. 別のブラウザで押す。 | x \\| y | テストケースの手順を、この e2e の道具ではそのまま行えない(機能がない) | |\n| TC-03 | 準備: 値(仮-1)。 | x | テストケースが値を決めていない(仮-1) | |\n';
   const r = run(make(TSUKI(rows)), PLAN());
   assert.equal(r.status, 1);
+  // 根拠が決まった書き出しで始まる TC-05 が、実行しない行にない外れを確かめる
   assert.match(r.stderr, /突き合わせの提案\(TC-05\): .*「テストケースの手順を、この e2e の道具ではそのまま行えない」で始まる/);
+  // TC-03 が外れの行に出ないことを確かめる
   assert.doesNotMatch(r.stderr, /TC-03/);
+  // TC-08 の提案が外れの行に出ないことを確かめる
   assert.doesNotMatch(r.stderr, /突き合わせの提案\(TC-08\)/);
 });
 
@@ -107,8 +126,11 @@ const personPlan = (written, skipped) => ({ ...PLAN(), テストのファイル:
 test('利用者か事前のデータが仮の番号の行が、実行しない行にないときは 1', () => {
   const r = run(makePerson(), personPlan(['TC-01', 'TC-02', 'TC-03'], []));
   assert.equal(r.status, 1);
+  // 仮の番号を持つ TC-02 が、実行しない行にない外れで出ることを確かめる
   assert.match(r.stderr, /元のテストケースの JSON の行\(TC-02\): .*仮の番号を持つのに、実行しない行にない/);
+  // 仮の番号を持つ TC-03 も、同じ外れで出ることを確かめる
   assert.match(r.stderr, /元のテストケースの JSON の行\(TC-03\): .*仮の番号を持つのに、実行しない行にない/);
+  // 仮の番号のない TC-01 が出ないことを確かめる
   assert.doesNotMatch(r.stderr, /TC-01/);
 });
 
@@ -131,9 +153,13 @@ test('実行しない行の提案の ID と、3 つの欄と、根拠の頭を�
   ];
   const r = run(make(), p);
   assert.equal(r.status, 1);
+  // 実行しない行にない ID の提案が外れになることを確かめる
   assert.match(r.stderr, /実行しない行の提案\[1\]\(TC-03\): ID「TC-03」が実行しない行にない/);
+  // 提案の空の元の文が外れになることを確かめる
   assert.match(r.stderr, /実行しない行の提案\[1\]\(TC-03\): 元の文が空でない文字でない/);
+  // 根拠が決まった書き出しで始まらない提案の外れが出ることを確かめる
   assert.match(r.stderr, /実行しない行の提案\[1\]\(TC-03\): 根拠が「/);
+  // 正しい 1 件目の提案が出ないことを確かめる
   assert.doesNotMatch(r.stderr, /実行しない行の提案\[0\]/);
 });
 
@@ -148,14 +174,18 @@ test('戻ったときが true では、直したファイルだけを持ち、�
   ] };
   r = run(make(null), p);
   assert.equal(r.status, 1);
+  // 持ち主がプロジェクトの部品を案が書くと、パスを持つ行で外れることを確かめる
   assert.match(r.stderr, /部品\[0\]\(lib\/data\.ts\): パス「lib\/data\.ts」が、持ち主がプロジェクトで/);
+  // 頭の 5 行に持ち主の行がない全文が外れになることを確かめる
   assert.match(r.stderr, /部品\[1\]\(lib\/nav\.ts\): 全文の頭の 5 行に、持ち主の行/);
+  // 2 行にわたる「何を調べて書いたか」が外れになることを確かめる
   assert.match(r.stderr, /部品\[2\]\(lib\/nav\.ts\): 何を調べて書いたかが空でない 1 行でない/);
 });
 
 test('決まらない行があるときは 1 で、理由に「決まらない: <ID>(<理由>)」を入れる', () => {
   const r = run(make(), { ...PLAN(), 決まらない: [{ ID: 'TC-05', 理由: '期待結果の画面が 2 通りに読める' }] });
   assert.equal(r.status, 1);
+  // 「理由: 」の行が、決まらない行の ID と理由を持つことを確かめる
   assert.match(r.stderr, /^理由: .*決まらない: TC-05\(期待結果の画面が 2 通りに読める\)/m);
   twoLines(r);
 });
@@ -169,14 +199,17 @@ test('引数の誤りと、読めない JSON と、読めない場所のファ�
   twoLines(r);
   r = run(make(), { ...PLAN(), 工程: '単体' });
   assert.equal(r.status, 2);
+  // 工程のフォルダが読めないとき、理由の行が場所のファイル名を持つことを確かめる
   assert.match(r.stderr, /^理由: .*テストケースの場所\.json/m);
   twoLines(r);
   r = run(make(null), PLAN());
   assert.equal(r.status, 2);
+  // 突き合わせ.json がないとき、理由の行が読めないファイルを示すことを確かめる
   assert.match(r.stderr, /^理由: .*突き合わせ\.json を JSON として読めない/m);
   const noList = make(null);
   fs.writeFileSync(path.join(noList, 'cases', '結合', '突き合わせ.json'), '{"行":[]}');
   r = run(noList, PLAN());
   assert.equal(r.status, 2);
+  // 欄の配列がないとき、理由の行がその欄の名前を持つことを確かめる
   assert.match(r.stderr, /^理由: .*欄「テストケースの修正の提案」の配列がない/m);
 });

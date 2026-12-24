@@ -10,7 +10,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
-import { CATEGORY_NAMES, SUBTITLE, validate } from '../build-preparation-info.mjs';
+import { CATEGORY_NAMES, SCHEMA, validate } from '../build-preparation-info.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'build-preparation-info.mjs');
 const MODULES = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '.tools', 'node_modules');
@@ -24,7 +24,7 @@ const EV = [{ source: { file: 'README.md', line: 1 } }];
 const v = (value) => ({ value, evidence: EV });
 const PART_KINDS = ['マウスを重ねると出る操作', '確認のダイアログ', '遅れて出る表示', '表示し終わったことの見分け方', '一覧を絞り込む操作'];
 const minimal = () => ({
-  meta: { title: '注文の店 E2E テスト準備情報', subtitle: SUBTITLE, app: '注文の店', sources: ['README.md'] },
+  meta: { title: '注文の店 E2E テスト準備情報', subtitle: SCHEMA.properties.meta.properties.subtitle.enum[0], app: '注文の店', sources: ['README.md'] },
   プロジェクトが持つ部品: [{ file: 'lib/users.mjs', template: 'lib/users.mjs の雛形', version: '1.0.0', wrote: '利用者を管理の API で追加する形に書いた', lastCheck: '合格' }],
   categories: {
     環境: { shape: { shape: v('実行のたびに立てて止める'), runningUrl: v('なし') }, facts: [], processes: [] },
@@ -86,6 +86,7 @@ try {
   // DB に入るコマンドの形(postgres、mysql、sqlserver は JSON の配列)
   const dbOf = (kind, command) => { const d = minimal(); d.categories.データ.db.kind = v(kind); d.categories.データ.db.command = v(command); return validate(d); };
   const single = dbOf('postgres', "['docker', 'exec', '-i', 'shop-e2e-db', 'psql']");
+  // 単引用符の配列を渡すと、二重引用符で直すことを書いた行が出るのを確かめるため
   check('validate は、データ.db.command が単引用符の配列のとき、直し方を添えて出す', single.length === 1 && /db\.command\.value: .*JSON の配列として読めない。直し方: .*二重引用符の JSON の配列/.test(single[0]), single.join('\n'));
   const json = dbOf('mysql', JSON.stringify(['docker', 'exec', '-i', 'rooms-e2e-db', 'mariadb', '-u', 'root', 'rooms']));
   check('validate は、データ.db.command が二重引用符の JSON の配列のとき合格にする', json.length === 0, json.join('\n'));
@@ -98,6 +99,7 @@ try {
   const noHead = minimal();
   noHead.categories.画面.facts = [];
   const eh0 = validate(noHead);
+  // 「公開パスの頭」の行がないと、行の数と直し方が出ることを確かめるため
   check('validate は、画面.facts に行「公開パスの頭」がないときを出す', eh0.length === 1 && /画面\.facts: 行「公開パスの頭」が 0 行ある.*直し方:/.test(eh0[0]), eh0.join('\n'));
   const eh1 = headed('/app', (c) => { c.ログイン.urls.loginUrl = v('/login'); c.ログイン.urls.homeUrl = v('/orders'); });
   check('validate は、公開パスの頭が /app のとき、/app で始まらない ログイン.urls の 2 つの URL を、直し方を添えて出す', eh1.length === 2 && eh1.some((x) => /loginUrl\.value: 「\/login」が、公開パスの頭 \/app で始まらない。直し方: /.test(x)) && eh1.some((x) => /homeUrl\.value: /.test(x)), eh1.join('\n'));
@@ -106,15 +108,18 @@ try {
   const eh3 = headed('なし', (c) => { c.ログイン.urls.loginUrl = v('/rooms'); });
   check('validate は、公開パスの頭が「なし」のとき、url の頭を求めない', eh3.length === 0, eh3.join('\n'));
   const eh4 = headed('/app/');
+  // 公開パスの頭が / で終わると、その値と正しい形が出ることを確かめるため
   check('validate は、公開パスの頭が / で終わるときを出す', eh4.length === 1 && /「\/app\/」が、\/ で始まり \/ で終わらないパス/.test(eh4[0]), eh4.join('\n'));
 
   // 画面の一覧(画面.screens): 形に残す欄で、公開パスの頭で始まらない url を出す。# のあとの字は、頭のあとの / と ? と同じに扱う
   const scrRow = (url) => ({ id: 'screen-1', name: '部屋の一覧', url, howToReach: 'メニュー', paramSource: 'なし', opened: 'できている', evidence: EV });
   const es1 = headed('/app', (c) => { c.ログイン.urls.loginUrl = v('/app/login'); c.ログイン.urls.homeUrl = v('/app/rooms'); c.画面.screens = [scrRow('/rooms')]; });
+  // 公開パスの頭を持たない url が、欄の場所と直し方つきで出ることを確かめるため
   check('validate は、公開パスの頭で始まらない 画面.screens の url を、直し方を添えて出す', es1.length === 1 && /画面\.screens\[0\]\.url: 「\/rooms」が、公開パスの頭 \/app で始まらない。直し方: /.test(es1[0]), es1.join('\n'));
   const es2 = headed('/app', (c) => { c.ログイン.urls.loginUrl = v('/app#/login'); c.ログイン.urls.homeUrl = v('/app/rooms'); c.画面.screens = [scrRow('/app#/rooms'), scrRow('/app/rooms/:id')]; });
   check('validate は、頭のあとが # の url と、頭で始まる 画面.screens の url を合格にする', es2.length === 0, es2.join('\n'));
   const es3 = headed('/app', (c) => { c.ログイン.urls.loginUrl = v('/apps/login'); c.ログイン.urls.homeUrl = v('/app/rooms'); });
+  // /apps は /app の下と数えず、違反に出ることを確かめるため
   check('validate は、/apps/login を、頭 /app で始まらない url として出す', es3.length === 1 && /loginUrl\.value: 「\/apps\/login」/.test(es3[0]), es3.join('\n'));
   const noScreens = minimal();
   delete noScreens.categories.画面.screens;
@@ -129,6 +134,7 @@ try {
   // 起動済みの環境をテストに使う許し
   const running = (allowed) => { const d = minimal(); d.categories.環境.shape.shape = v('起動済みのテスト専用の環境を使う'); d.categories.環境.shape.runningUrl = v('http://127.0.0.1:4100/health'); if (allowed) d.categories.環境.facts = [{ id: 'running-allowed', name: '起動済みの環境をテストに使う許し', value: allowed, evidence: EV }]; return validate(d); };
   const er0 = running(null);
+  // 起動済みの環境の許しの行がないと、直し方つきで出ることを確かめるため
   check('validate は、起動済みの環境を使う形で、許しの行がないときを出す', er0.length === 1 && /環境\.facts: 起動済みのテスト専用の環境を使う形なのに.*直し方:/.test(er0[0]), er0.join('\n'));
   check('validate は、許しの行が引用かユーザーの答えを持たないときを出す', running('許されていると思う').length === 1);
   check('validate は、依頼の文、決まりのファイルの行、会話、ユーザーの答えの許しを合格にする', running('依頼の文: 「テストには、立ち上がっている検証用の環境を使って」').length === 0 && running('docs/開発の手順.md:20: 「E2E テストは、検証用の環境を使ってよい」').length === 0 && running('会話: 「立ち上がっている検証用の環境で E2E を流して」').length === 0 && running('ユーザーの答え: 使う').length === 0);
@@ -190,6 +196,7 @@ try {
   // 違反の欄の文と、違反の件数の行を出すことを確かめるため
   check('形に合わない準備情報.json のフォルダで終了コード 1', r1.status === 1 && /欄 用語 がない/.test(r1.stderr) && /問題あり: 準備情報\.json が形に合わない欄 1 件。直し方: /.test(r1.stderr) && r1.stdout === '', r1.stdout + r1.stderr);
   const r2 = run(e2eDir('{ "meta": '));
+  // JSON として読めない入力で、標準エラーに直し方が出ることを確かめるため
   check('JSON でない準備情報.json のフォルダで終了コード 1 と、標準エラーの直し方', r2.status === 1 && /直し方: /.test(r2.stderr) && r2.stdout === '', r2.stdout + r2.stderr);
 
   // HTML の書き出し
@@ -217,8 +224,11 @@ try {
       fs.mkdirSync(moved, { recursive: true });
       fs.copyFileSync(htmlPath, path.join(moved, '準備情報.html'));
       const m = fs.readFileSync(path.join(moved, '準備情報.html'), 'utf8');
+      // 作った HTML の id を集め、リンクの行き先があるかを調べるため
       const ids = new Set([...m.matchAll(/\sid="([^"]+)"/g)].map((x) => x[1]));
+      // HTML の href の値を集めるため。画面の側で組み立てる値は除く
       const hrefs = [...m.matchAll(/\shref="([^"]*)"/g)].map((x) => x[1]).filter((h) => !h.includes('esc(h.url)'));
+      // 検索の索引の url の値を集め、行き先があるかを調べるため
       const urls = [...m.matchAll(/"url":"([^"]*)"/g)].map((x) => x[1]);
       // #<カテゴリー> は page-<カテゴリー> の画面を、#<カテゴリー>--… は行か節の id を指す
       const broken = [...hrefs, ...urls].filter((h) => !(h.startsWith('#') && (ids.has(h.slice(1)) || ids.has(`page-${h.slice(1)}`))));
@@ -270,9 +280,13 @@ try {
 
     // 共通の見た目の決まり: 本文のすべての節が白い枠(.so-card)に入り、題と説明を本文の頭で繰り返さず、根拠と場所は「詳しい記録」の中、値なしは「なし」
     const intro = (html.match(/<div class="page" id="page-intro"[\s\S]*?\n    <\/div>/) || [''])[0];
+    // はじめにの画面の本文に、題と説明の要素がないことを確かめるため
     check('「はじめに」の画面は、題(h1)と説明(lead、subtitle)を持たない(上の帯に出すため)', intro.length > 0 && !/<h1[ >]/.test(intro) && !intro.includes('class="lead"') && !intro.includes('class="subtitle'), intro.slice(0, 200));
+    // 白い枠を持たない節がなく、すべての節が .so-card を持つことを確かめるため
     check('すべての節が .so-card の白い枠に入り、枠の外に置く節がない', (html.match(/<section class="section(?! so-card)/g) || []).length === 0 && (html.match(/<section class="section so-card/g) || []).length >= 5);
+    // 折りたたみを取り除いた残りに、根拠の要素がないことを確かめるため
     check('根拠は「詳しい記録」の折りたたみの中にあり、本文に出さない', !/<span class="evidence[^>]*>/.test(html.replace(/<details class="rec"><summary>詳しい記録<\/summary><span class="evidence[\s\S]*?<\/details>/g, '')));
+    // 値のない欄に「—」の表示が残っていないことを確かめるため
     check('値が無い欄は「なし」と出し、「—」と「行なし」を出さない', html.includes('<p class="empty">なし</p>') && !/<span class="none">—/.test(html) && !html.includes('行なし'));
     check('サイドバーと上の帯は data-so-chrome を持つ', html.includes('<header class="top" data-so-chrome>') && html.includes('id="toc" data-so-chrome'));
 
@@ -304,6 +318,7 @@ try {
                 document.querySelectorAll('.toc nav a, .toc nav .group').forEach((e) => {
                   out.items++;
                   let p = e, found = null;
+                  // 透明でない背景色を持つ親を見つけ、実際に見える地の色を知るため
                   for (; p; p = p.parentElement) { const c = getComputedStyle(p).backgroundColor; if (!/rgba\(.*, 0\)|transparent/.test(c)) { found = c; break; } }
                   // 選んでいる項目と、マウスを載せた項目は、白い地の上に薄い色の地を持つので、その地の外側まで、白い地が続くことを見る
                   if (found === soft) { for (p = p.parentElement; p; p = p.parentElement) { const c = getComputedStyle(p).backgroundColor; if (!/rgba\(.*, 0\)|transparent/.test(c)) { found = c; break; } } }
@@ -337,11 +352,13 @@ try {
     const fresh = path.join(tmp, 'fresh-e2e');
     fs.mkdirSync(fresh);
     const c3 = run('--compare', '--from', draft, fresh);
+    // 書く先がないときに、「ない」の行が 2 行出ることを確かめるため
     check('--compare --from は、書く先がないときに 2 つとも「ない」を出し、作らない', c3.status === 0 && (c3.stdout.match(/^ない: /gm) || []).length === 2 && fs.readdirSync(fresh).length === 0, c3.stdout + c3.stderr);
     const badDraft = structuredClone(data);
     delete badDraft.categories.用語;
     fs.writeFileSync(draft, JSON.stringify(badDraft));
     const c4 = run('--compare', '--from', draft, dir);
+    // 形に合わない下書きで、足りない欄の名前が標準エラーに出ることを確かめるため
     check('--compare --from は、形に合わない下書きで終了コード 1 と欄の行を出す', c4.status === 1 && /欄 用語 がない/.test(c4.stderr), c4.stdout + c4.stderr);
     check('--compare に --from がないと終了コード 2', run('--compare', dir).status === 2);
   } else {

@@ -9,6 +9,7 @@ import path from 'node:path';
 
 const die = (code, reason, next) => { process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${next}\n`); process.exit(code); };
 const [dir, nStr] = process.argv.slice(2);
+// 部分の番号はファイルの名前に入るので、数字だけを受け取り、別のファイルを指す文字を止める
 if (process.argv.length !== 4 || !dir || !/^\d+$/.test(nStr)) die(2, '引数が、node make-rows.mjs <一時フォルダのパス> <部分の番号> の形でない', '引数をこの形にそろえて、もう一度実行する');
 const read = (name) => { try { return JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')); } catch (e) { return die(1, `${name} を JSON として読めない(${e.code || e.message})`, 'ファイルを書いてから、もう一度実行する'); } };
 const draft = read(`束-${nStr}-行の下書き.json`)['行'];

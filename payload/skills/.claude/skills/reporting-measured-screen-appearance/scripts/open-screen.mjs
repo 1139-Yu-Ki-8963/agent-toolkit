@@ -3,7 +3,7 @@
 // 引数: --e2e "<e2e/ のフォルダ>" --screen "<画面のパス>" --user "<利用者の名前>" --out "<出力のフォルダ>" --name "<出力の名前>" [--project "<アプリのリポジトリ>"] [--no-measure] [--width 1280] [--height 800] [--timeout 120000]
 // 読むもの: <e2e/ のフォルダ>/lib/run-e2e.mjs と、e2e/lib/users.mjs(関数 listLoginUsers だけ。ID とパスワードは読み出さない)、<アプリのリポジトリ> の下の css のファイルの名前
 // 書くもの: <出力のフォルダ>/<出力の名前>.json、<出力のフォルダ>/<出力の名前>.png、e2e/cases/screen-measure-<乱数>/measure.e2e.ts(流したあとに消す)、<出力のフォルダ>/.screen-measure-<乱数>.json と .raw の一時のファイル(流したあとに消す)
-// 終了コード: 0 は画面を開けて書いた。1 は画面を開けなかった(JSON に理由を書いた)。2 は呼び出しの誤りか、e2e/ がないか、e2e の実行が結果を書かずに終わった(標準エラーに「理由: 」と「ユーザーが次にすること: 」)
+// 終了コード: 0 は画面を開けて書いた。1 は画面を開けなかった(JSON に理由を書いた)。2 は呼び出しの誤りか、e2e/ がないか、e2e の実行が結果を書かずに終わったか、ファイルの読み書きに失敗した(標準エラーに「理由: 」と「ユーザーが次にすること: 」)
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
@@ -30,6 +30,7 @@ export function listCssFiles(projectDir) {
     let entries;
     try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
     for (const e of entries) {
+      // 値を決めた css の元を探すため、変換の前の scss、sass、less も、css と同じに集める
       if (e.isDirectory()) { if (!SKIP_DIRS.has(e.name) && !e.name.startsWith('.')) walk(path.join(dir, e.name), rel ? `${rel}/${e.name}` : e.name); } else if (/\.(css|scss|sass|less)$/i.test(e.name)) out.push(rel ? `${rel}/${e.name}` : e.name);
     }
   };
@@ -65,6 +66,7 @@ test('画面を開いて測る', { session: job.user }, async ({ app, browser })
 
 const stop = (code, reason, next) => ({ code, result: null, reason, next });
 
+// 画面 1 つを開いて測る。opts.checkRaw は、一時のテストが書いた結果(.raw の JSON)を、読む直前に形のファイルで確かめる関数(呼ぶスキルが渡す。外れたら例外を投げる)
 export async function openScreen(opts) {
   const { e2eDir, screen, user, outDir, name } = opts;
   const width = opts.width ?? 1280;
@@ -102,6 +104,7 @@ export async function openScreen(opts) {
       fs.writeFileSync(path.join(outDir, `${name}.json`), `${JSON.stringify(result, null, 2)}\n`);
       return { code: 2, result, jsonPath: path.join(outDir, `${name}.json`), photoPath: null, reason, next: 'e2e/ の準備の検査を確かめてから、もう一度実行する' };
     }
+    if (opts.checkRaw) opts.checkRaw(rawPath);
     const raw = JSON.parse(fs.readFileSync(rawPath, 'utf8'));
     let photoPath = null;
     if (raw.写真 && fs.existsSync(raw.写真)) {
@@ -150,7 +153,11 @@ if (isMain) {
     process.stderr.write(`理由: ${e.message}。\nユーザーが次にすること: --e2e、--screen、--user、--out、--name を付けて、もう一度実行する。\n`);
     process.exit(2);
   }
-  const r = await openScreen({ e2eDir: a.e2e, screen: a.screen, user: a.user, outDir: a.out, name: a.name, projectDir: a.project, measure: a.measure, width: a.width ? Number(a.width) : undefined, height: a.height ? Number(a.height) : undefined, timeoutMs: a.timeout ? Number(a.timeout) : undefined });
+  let r;
+  try { r = await openScreen({ e2eDir: a.e2e, screen: a.screen, user: a.user, outDir: a.out, name: a.name, projectDir: a.project, measure: a.measure, width: a.width ? Number(a.width) : undefined, height: a.height ? Number(a.height) : undefined, timeoutMs: a.timeout ? Number(a.timeout) : undefined }); } catch (e) {
+    process.stderr.write(`理由: 画面を測る途中で止まった(${String(e?.message ?? e).split('\n')[0]})。\nユーザーが次にすること: --out のフォルダに書けるかと、e2e/ の準備の検査を確かめてから、もう一度実行する。\n`);
+    process.exit(2);
+  }
   if (r.code !== 0) {
     process.stderr.write(`理由: ${r.reason}。\nユーザーが次にすること: ${r.next ?? 'その利用者の権限と画面のパスを確かめ、別の利用者で試す'}。\n`);
   }

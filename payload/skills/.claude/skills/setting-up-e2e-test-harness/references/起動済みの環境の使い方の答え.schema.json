@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "起動済みの環境の使い方の答え",
+  "description": "step 4-4 が、一時フォルダの 起動済みの環境の使い方の答え.json に書く JSON の形。中身の決まりは、決めた結果の JSON の形.md と check-decision-results.mjs running が決める",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "答え"
+  ],
+  "properties": {
+    "答え": {
+      "type": "string",
+      "enum": [
+        "使う",
+        "使わない",
+        "聞く",
+        "聞けない",
+        "決まらない"
+      ],
+      "description": "起動済みの環境をテストに使うか"
+    },
+    "引用": {
+      "type": "string",
+      "minLength": 2,
+      "description": "会話の、答えを書いた文の字そのまま。答えが「使う」か「使わない」のときだけ書く"
+    }
+  }
+}

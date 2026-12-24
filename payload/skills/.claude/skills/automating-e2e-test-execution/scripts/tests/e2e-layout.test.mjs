@@ -63,6 +63,7 @@ test('renamed は、from と to を持つ組の配列で、to が places にあ�
   assert.ok(Array.isArray(layout.renamed) && layout.renamed.length > 0, 'renamed が空でない配列でない');
   const paths = layout.places.map((p) => p.path);
   for (const r of layout.renamed) {
+    // 欄の並びの違いを、外れにしないため
     assert.deepEqual(Object.keys(r).sort(), ['from', 'to'], `renamed の ${JSON.stringify(r)} が from と to だけを持たない`);
     assert.ok(paths.includes(r.to), `renamed の to ${r.to} が places にない`);
     assert.ok(!paths.includes(r.from), `renamed の from ${r.from} が places にある`);

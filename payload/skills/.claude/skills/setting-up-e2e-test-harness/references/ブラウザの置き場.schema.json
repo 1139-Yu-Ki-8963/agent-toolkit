@@ -1,0 +1,23 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ブラウザの置き場",
+  "description": "step 5-19 が、一時フォルダの ブラウザの置き場.json に書く JSON の形。中身の決まりは、決めた結果の JSON の形.md と check-decision-results.mjs browsers が決める",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "置き場",
+    "引用"
+  ],
+  "properties": {
+    "置き場": {
+      "type": "string",
+      "minLength": 1,
+      "description": "文書か依頼の文が示すブラウザの置き場の絶対パスか、「示さない」か「決まらない」"
+    },
+    "引用": {
+      "type": "string",
+      "minLength": 1,
+      "description": "置き場を示す文の字そのまま。示さないときは「なし」"
+    }
+  }
+}

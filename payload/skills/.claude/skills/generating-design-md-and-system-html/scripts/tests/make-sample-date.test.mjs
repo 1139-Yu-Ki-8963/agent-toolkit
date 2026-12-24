@@ -41,6 +41,7 @@ test('流す日と時刻を差し替えて 2 回作った見本は、すべて�
   makeAt(b, '2027-03-02T23:45:00');
   const ra = readAll(a);
   const rb = readAll(b);
+  // ファイルを読んだ順の違いを、中身の違いとしないように、名前の順に並べて比べる
   assert.deepEqual(Object.keys(ra).sort(), Object.keys(rb).sort());
   for (const k of Object.keys(ra)) assert.equal(ra[k], rb[k], `${k} が、流す日によって変わる`);
 });

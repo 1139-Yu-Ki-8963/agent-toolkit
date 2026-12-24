@@ -200,9 +200,9 @@ t('わざと外した記入: 引用がその行にない', () => {
   const d = set(facts(), 1, { source: ev('members.js', 4, "name: '架空 太郎'") });
   const r = run(setup('ブラウザ側'), d); assert.strictEqual(r.code, 0); assert.match(r.out, /items\[1\]\.source: members\.js の 4 行目に引用/);
 });
-t('わざと外した記入: 決まらない が 1 つでもあれば、場所を挙げて終了コード 3', () => {
+t('わざと外した記入: 決まらない が 1 つでもあれば、場所を挙げて終了コード 6', () => {
   const d = facts(); d.items[3].type.q5 = { answer: '決まらない' };
-  const r = run(setup('ブラウザ側'), d); assert.deepStrictEqual([r.code, r.out, r.items], [3, '決まらない: items[3].type.q5.answer\n', undefined]);
+  const r = run(setup('ブラウザ側'), d); assert.deepStrictEqual([r.code, r.out, r.items], [6, '決まらない: items[3].type.q5.answer\n', undefined]);
   assert.strictEqual(r.err, '理由: 決まらない: items[3].type.q5.answer\nユーザーが次にすること: その行が挙げた項目の事実を、対象のファイルと references/問いの例.md で確かめて書き直してから、もう一度実行する\n');
 });
 t('わざと外した記入: ふだんの 1 行にない項目の名前、heading の文字が引用にない、英字の括弧、列の番号、上限が引用にない', () => {
@@ -326,6 +326,7 @@ t('--keys: 道ごとのふだんの 1 行のキーを、キーの文字の順に
   assert.ok(!fs.existsSync(path.join(b, 'items.json')));
   const a = setup('API'); put(a, 'api-sample.json', { data: { items: [{ id: 'A-9', title: 'x' }] } }); put(a, 'measure.json', { api: { rows: 'data.items' } });
   assert.strictEqual(keys(a).stdout, '項目の候補: id\n項目の候補: title\n');
+  // 項目の候補の行は名前の順で出るので、同じ順にしてから 1 件目を比べるため。
   const d = setupDb(); assert.deepStrictEqual([keys(d).status, keys(d).stdout.split('\n')[0]], [0, '項目の候補: ' + Object.keys(kitRows().row).sort()[0]]);
   // ふだんの 1 行のキーの順が入れ替わっても、同じ順で出すことを見るため。
   const p = setup('API'); put(p, 'api-sample.json', { data: { items: [{ title: 'x', id: 'A-9' }] } }); put(p, 'measure.json', { api: { rows: 'data.items' } });

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: prepare-e2e-workspace.mjs が、工程を渡したときに、書く先を比べた結果で終了コード 4、0 を返し、--write で「同じ」でない書く先だけを書き、古い名前のファイルを止めずに移す手順に入れ、中止のときに理由の 2 行を出すことを確かめる
+// 目的: prepare-e2e-workspace.mjs が、工程を渡したときに、書く先を比べた結果で終了コード 5、0 を返し、--write で「同じ」でない書く先だけを書き、古い名前のファイルを止めずに移す手順に入れ、中止のときに理由の 2 行を出すことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: このテストの 1 つ上の prepare-e2e-workspace.mjs と e2e-layout.mjs(assets/e2e-layout.json の renamed)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -18,12 +18,12 @@ const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'prepare
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
 
-test('工程を渡す実行: 初めは 4、書いたあとは 0、記録.json を雛形で書く', () => {
+test('工程を渡す実行: 初めは 5、書いたあとは 0、記録.json を雛形で書く', () => {
   const app = path.join(tmp, 'app1');
   fs.mkdirSync(app);
   spawnSync('git', ['init', '-q', app]);
   let r = run('--compare', app, '結合');
-  assert.equal(r.status, 4, r.stderr);
+  assert.equal(r.status, 5, r.stderr);
   const j = JSON.parse(r.stdout);
   assert.equal(j.書く先の比べた結果.length, 4);
   assert.equal(j.追加する行.length, 5);
@@ -45,7 +45,7 @@ test('古い名前のファイルがある今の形の e2e/ は、止めずに�
   const [old] = layout.renamed;
   for (const rel of ['e2e.config.ts', 'info/準備情報.json', old.from]) { fs.mkdirSync(path.dirname(path.join(app, 'e2e', rel)), { recursive: true }); fs.writeFileSync(path.join(app, 'e2e', rel), 'x\n'); }
   const r = run('--compare', app, '結合');
-  assert.equal(r.status, 4, r.stderr);
+  assert.equal(r.status, 5, r.stderr);
   const j = JSON.parse(r.stdout);
   assert.equal(j.前の形の一式, 'ない');
   assert.equal(j.古い名前のファイル, 'ある');
@@ -59,7 +59,9 @@ test('git のリポジトリでないときは 1 と理由の 2 行', () => {
   const r = run('--compare', dir, '結合');
   if (spawnSync('git', ['-C', dir, 'rev-parse']).status === 0) return;
   assert.equal(r.status, 1);
+  // 標準エラーに、理由の行が出ることを確かめるため
   assert.match(r.stderr, /^理由: /m);
+  // 標準エラーに、ユーザーが次にすることの行が出ることを確かめるため
   assert.match(r.stderr, /^ユーザーが次にすること: /m);
 });
 
@@ -85,5 +87,6 @@ test('記録.json が前の節を持つときは、書き直さず「同じ」�
   fs.writeFileSync(rec, JSON.stringify({ 工程: '結合', 節: [{ スキル: 'x' }] }));
   const bad = run('--compare', app, '結合');
   assert.equal(bad.status, 1);
+  // 失敗したときに、理由の行が出ることを確かめるため
   assert.match(bad.stderr, /^理由: /m);
 });

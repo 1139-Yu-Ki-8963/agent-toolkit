@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 依頼の文面から、画面のパス(/ で始まるパスか、URL のパス。実在するフォルダのパスは除く)の一覧と、アプリのリポジトリ(依頼の文面にある、実在するフォルダの絶対パスのうち最初のもの。なければ作業のフォルダの git の根、それもなければ作業のフォルダ)と、結果のフォルダ(調べる skill の結果のフォルダ design-inventory-results/ の下の、日時のフォルダ)と、開始日時を決める
+// 目的: 依頼の文面から、画面のパス(/ で始まるパスか、URL のパス。実在するフォルダのパスは除く)の一覧と、アプリのリポジトリ(依頼の文面にある、実在するフォルダの絶対パスのうち最初のもの。なければ作業のフォルダの git の根、それもなければ作業のフォルダ)と、結果のフォルダ(調べるスキルの結果のフォルダ design-inventory-results/ の下の、日時のフォルダ)と、開始日時を決める
 // 引数: "<作業のフォルダ>" "<依頼の文面>" ["<日時 YYYY-MM-DDTHH:MM。テストのときだけ>"]
 // 読むもの: 依頼の文面にあるパスが指すフォルダがあるか、作業のフォルダの git の状態、<アプリのリポジトリ>/design-inventory-results/ の日時のフォルダの名前
 // 書くもの: なし(標準出力に {"アプリのリポジトリ", "画面のパス", "結果のフォルダ", "開始日時"} の 1 行の JSON。パスの区切りは /。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
@@ -22,9 +22,12 @@ export function pathsInRequest(request) {
   // URL は、パスの部分だけを画面のパスにする
   const urls = [...text.matchAll(/https?:\/\/[^\s/"'`「」()()、。]+(\/[^\s"'`「」()()、。,]*)?/g)];
   for (const m of urls) if (m[1]) screens.push(clean(m[1].split(/[?#]/)[0]));
+  // URL の中のパスをもう一度拾わないように、先に除く
   const rest = text.replace(/https?:\/\/[^\s"'`「」()()、。]+/g, ' ');
+  // 語の途中の /(例: a/b、~/x、./x)は、画面のパスの始まりでないので、直前が英数字か _ . : ~ - の / を除く
   for (const m of rest.matchAll(/(?<![\w.:~-])\/[^\s"'`「」()()、。,]+/g)) {
     const p = clean(m[0]);
+    // 画面を見分けるのは「?」と「#」より前のパスなので、後ろを除く
     if (fs.statSync(p, { throwIfNoEntry: false })?.isDirectory()) { if (folder === null) folder = p; } else screens.push(p.split(/[?#]/)[0]);
   }
   return { folder, screens: [...new Set(screens)] };
@@ -59,4 +62,4 @@ function main(argv) {
   return 0;
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exitCode = main(process.argv.slice(2));
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));

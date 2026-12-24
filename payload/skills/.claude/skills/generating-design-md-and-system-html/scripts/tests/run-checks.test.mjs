@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: run-checks.mjs が、組み立てた下書きを Google の検査の道具(スキルの .tools/)と 4 つのスクリプトで検査して 5 つの条件を出し、通るときは終了コード 0、通らないときは 3(--last のときは 1)を返し、決めた値で置き換わった既にある行と、直した箇所を数えないことを確かめる
+// 目的: run-checks.mjs が、組み立てた下書きを Google の検査の道具(スキルの .tools/)と 4 つのスクリプトで検査して 5 つの条件を出し、通るときは終了コード 0、通らないときは 5(--last のときは 1)を返し、決めた値で置き換わった既にある行と、直した箇所を数えないことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の run-checks.mjs と build-design-md.mjs と fix-draft.mjs と make-sample.mjs、スキルの .tools/
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -12,11 +12,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { run } from '../build-design-md.mjs';
 import { writeFixture } from '../make-sample.mjs';
+import { AJV_SKIP } from './ajv-skip.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const S = path.join(HERE, '..', 'run-checks.mjs');
 const TOOLS = path.join(HERE, '..', '..', '.tools');
-const SKIP = fs.existsSync(path.join(TOOLS, 'node_modules', '@google', 'design.md', 'dist', 'linter', 'index.js')) ? false : '道具(.tools/)がない';
+const SKIP = AJV_SKIP || (fs.existsSync(path.join(TOOLS, 'node_modules', '@google', 'design.md', 'dist', 'linter', 'index.js')) ? false : '道具(.tools/)がない');
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'test-run-checks-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
 const RECORD = fs.readFileSync(path.join(HERE, 'sample', '決定の記録.json'), 'utf8');
@@ -42,12 +43,12 @@ test('組み立てた下書きは、5 つの条件がすべて成り立つ', { s
   assert.deepEqual([j.errors, j.contrast.counts.new, j.missing.length, j.violations.length, j.unreflected.length], [0, 0, 0, 0, 0]);
 });
 
-test('lint の error と、決定の記録の決定が下書きにないときは、条件が成り立たず、終了コード 3(--last のときは 1)を返す', { skip: SKIP }, () => {
+test('lint の error と、決定の記録の決定が下書きにないときは、条件が成り立たず、終了コード 5(--last のときは 1)を返す', { skip: SKIP }, () => {
   const s = setup('b');
   const f = path.join(s.tmp, 'DESIGN.mdの下書き.md');
   fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('primary: "#1A5FB4"', 'primary: "赤い色!!"'));
   const r = check(s);
-  assert.equal(r.status, 3);
+  assert.equal(r.status, 5);
   const j = JSON.parse(r.stdout);
   assert.ok(j.errors >= 1);
   assert.ok(j.unreflected.some((x) => /colors.primary/.test(x)));
@@ -73,4 +74,19 @@ test('引数の誤りと下書きがないときは、終了コード 2 と中�
   assert.match(a.stderr, /^理由: .*\nユーザーが次にすること: /);
   const b = spawnSync(process.execPath, [S, '--tools', TOOLS, '--tmp', path.join(D, 'ない'), '--project', D], { encoding: 'utf8' });
   assert.equal(b.status, 2);
+});
+
+test('一時フォルダの JSON が形に合わないときと、今の形の DESIGN.md を lint できないときは、比べずに通さず、終了コード 2 で止まる', { skip: SKIP }, () => {
+  const s = setup('broken');
+  const build = path.join(s.tmp, '組み立ての記録.json');
+  const good = fs.readFileSync(build, 'utf8');
+  fs.writeFileSync(build, '{}');
+  const a = check(s);
+  assert.equal(a.status, 2);
+  assert.match(a.stderr, /^理由: 組み立ての記録\.json が形のファイル 組み立ての記録\.schema\.json に合わない/);
+  fs.writeFileSync(build, good);
+  fs.writeFileSync(path.join(s.tmp, '直した箇所.json'), '[{"rule": 1}]');
+  const b = check(s);
+  assert.equal(b.status, 2);
+  assert.match(b.stderr, /^理由: 直した箇所\.json が形のファイル/);
 });

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: step 4-1 で、プロジェクトの直下の DESIGN.mdの決定の記録.json と、既にある DESIGN.md(あるときだけ)と、雛形の一覧(assets/雛形の一覧.json)で決定の記録の雛形の場所と version に当たる行の雛形(記録が「使う」のときだけ)から、DESIGN.md の下書きを、AI の判断なしに組み立てる。値の決定、ルールの文書のトークン、規則の塊、消す規則、出典、プロジェクトの name と description と Overview を、リファレンス DESIGN.mdの組み立て方.md の表のとおりに写し、既にある DESIGN.md の行は 1 字も変えずに残す。決定の記録を書いたあとに DESIGN.md が変わっていたときは止まる。この決定の記録から作った DESIGN.md が既にあるときは、書き換えない
+// 目的: プロジェクトの直下の DESIGN.mdの決定の記録.json と、既にある DESIGN.md(あるときだけ)と、雛形の一覧(assets/雛形の一覧.json)で決定の記録の雛形の場所と version に当たる行の雛形(記録が「使う」のときだけ)から、DESIGN.md の下書きを、AI の判断なしに組み立てる。値の決定、ルールの文書のトークン、規則の塊、消す規則、出典、プロジェクトの name と description と Overview を、リファレンス DESIGN.mdの組み立て方.md の表のとおりに写し、既にある DESIGN.md の行は 1 字も変えずに残す。決定の記録を書いたあとに DESIGN.md が変わっていたときは止まる。この決定の記録から作った DESIGN.md が既にあるときは、書き換えない
 // 引数: "<プロジェクトのフォルダ>" "<一時フォルダのパス>"
-// 読むもの: <プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json、<プロジェクトのフォルダ>/DESIGN.md(あるときだけ)、assets/雛形の一覧.json と、その行が指すスキルの references/ の雛形と雛形の入れなかった決まり(記録が雛形を使うときだけ) と、スキルの references/ の形のファイル(DESIGN.mdの決定の記録.schema.json、画面の見た目の現状調査結果.schema.json)とつながりの一覧(<形の名前>.つながり.json)
+// 読むもの: <プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json、<プロジェクトのフォルダ>/DESIGN.md(あるときだけ)、assets/雛形の一覧.json と、その行が指すスキルの references/ の雛形と雛形の入れなかった決まり(記録が雛形を使うときだけ) と、スキルの references/ の形のファイル(DESIGN.mdの決定の記録.schema.json、画面の見た目の現状調査結果.schema.json)とつながりの一覧(<形の名前>.つながり.json)、組み立ての記録.schema.json
 // 書くもの: <一時フォルダのパス>/DESIGN.mdの下書き.md、組み立ての記録.json({"規則の件数","消した規則","入れなかった決まりの件数","食い違ったトークン","同じ値で名前が違うトークン","前の版の形から移した組","仮の値","書き換えの有無",…})、入れなかった決まりの一覧.md。標準出力に組み立ての記録の JSON の 1 行。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は下書きを書いた(既にある DESIGN.md と違う)。3 は下書きが既にある DESIGN.md と同じ(書き換えない)。1 は決定の記録が読めないか食い違うか、DESIGN.md が記録のあとに変わっている。2 は呼び出しの誤りか、読めないか書けないか、雛形の一覧に決定の記録の雛形の行がない(決定の記録と画面の見た目の現状調査結果.json の形かつながりが外れたときも、読む直前の確かめで止まる)
 import crypto from 'node:crypto';
@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { inputStop } from './check-inputs.mjs';
 import { frontTokensOf, parseRecord, recordProblems, renderRule } from './decision-record.mjs';
 import { formOf, sourcesOf } from './read-existing-design.mjs';
+import { TempError, writeTemp } from './temp-json.mjs';
 import { appendToBlock, childKeys, getLeaf, omittedSections, removeKey, setLeaf, splitBlocks, splitDocument, splitSections, yamlValue } from './front-matter.mjs';
 import { migrate } from './migrate-old-form.mjs';
 import { readTemplates, templateExcludedPath, templateFor, templatePath } from './template-list.mjs';
@@ -24,6 +25,7 @@ const RULE_SECTIONS = { Colors: 'Colors', Typography: 'Typography', Layout: 'Lay
 const ALIAS = { 'Brand & Style': 'Overview', 'Layout & Spacing': 'Layout', Elevation: 'Elevation & Depth', 'Motion & Micro-interaction': 'Motion', 'Motion & Micro-interactions': 'Motion' };
 const canon = (t) => ALIAS[t] ?? t;
 const pad2 = (n) => String(n).padStart(2, '0');
+// 色の値の大文字と小文字、書体の並びの空白が違うだけの値を、同じ値として比べる。
 const norm = (v) => String(v).toLowerCase().replace(/\s+/g, '');
 export const sha256 = (s) => crypto.createHash('sha256').update(Buffer.isBuffer(s) ? s : Buffer.from(String(s), 'utf8')).digest('hex');
 
@@ -32,8 +34,10 @@ export class Stop extends Error {
 }
 const AGAIN = 'generating-design-decision-record を流して決定の記録を作り直してから、もう一度依頼する。';
 
+// 規則の見出し「### Colors-01: 」の番号だけを取る。
 const idOf = (heading) => heading.match(/^###\s+(\S+?-\d{2,}): /)?.[1] ?? null;
 const ruleId = (r) => `${r.prefix}-${pad2(r.number)}`;
+// トークンと番号の由来の行は、決定の記録だけが使う行なので、DESIGN.md の塊から外す。
 const blockOf = (r) => ({ heading: `### ${ruleId(r)}: ${String(r.text).replace(/\s+/g, ' ')}`, lines: renderRule(r).split('\n').slice(1).filter((l) => !/^- (トークン|番号の由来): /.test(l)) });
 const blank = (l) => l.trim() === '';
 const trimEnd = (lines) => { const a = [...lines]; while (a.length && blank(a[a.length - 1])) a.pop(); return a; };
@@ -45,6 +49,7 @@ function applyBlocks(sec, ops) {
   let count = 0;
   for (const b of blocks) {
     const id = idOf(b.heading);
+    // 前に消した規則の見出しを、もう一度書き換えないため、「(消した規則)」で終わる見出しを除く。
     if (id && ops.remove.has(id) && !/\(消した規則\)\s*$/.test(b.heading)) {
       result.push(`### ${id}: (消した規則)`, '');
       ops.removed.push(id);
@@ -78,7 +83,9 @@ function mergeTokens(F, incoming, decided, report) {
   const leaves = () => frontTokensOf(['---', ...F, '---'].join('\n'));
   const alias = new Map();
   const nameOf = (t) => t.name;
+  // 食い違ったトークンの新しい名前の末尾を、出典の番号の数字だけ(-s2)にする。
   const sid = (t) => String(t.source).replace(/^S/, '');
+  // 値が「{colors.primary}」のように参照だけのとき、指す先の名前を、追加したときの名前に直す。
   const resolve = (t, v) => { const m = String(v).match(/^\{([^}]+)\}$/); return m && alias.has(`${t.source}|${m[1]}`) ? `{${alias.get(`${t.source}|${m[1]}`)}}` : v; };
   const bySource = (list) => list.filter((t) => !decided.has(nameOf(t)));
   const add = (t, name) => { setLeaf(F, `${name}`.split('.'), resolve(t, t.value)); };
@@ -146,6 +153,7 @@ function dropBrokenRefs(F, names, report) {
   for (const name of names) {
     for (const prop of childKeys(F, ['components', name])) {
       const v = getLeaf(F, ['components', name, prop]);
+      // 値の全体が 1 つの参照「{…}」の行だけを、指す先の有無を確かめる対象にする。
       const m = String(v).match(/^\{([^}]+)\}$/);
       if (!m) continue;
       const p = m[1].split('.');
@@ -193,6 +201,7 @@ export function build({ recordText, existingText, templateText, templateExcluded
   // 2 値の決定は、ルールの文書のトークンと既にある値より優先する。
   const decided = new Set();
   for (const d of rec.values) {
+    // 影の値の形は、Google の仕様の front matter のキーにないので、規則の文にだけ残す。
     if (/^elevation\./.test(d.token)) { report.採らなかったトークン.push(`${d.token}(影は front matter に書かない)`); continue; }
     setLeaf(F, d.token.split('.'), d.value, true);
     decided.add(d.token);
@@ -204,6 +213,7 @@ export function build({ recordText, existingText, templateText, templateExcluded
   const row = tpl ? (templateRow ?? templateFor(tpl, readTemplates())) : null;
   if (tpl && !row) throw new Stop(2, `雛形の一覧 assets/雛形の一覧.json に、決定の記録の雛形(場所 ${tpl.location}、version ${tpl.version})の行がない。`, 'スキルを入れ直すか、generating-design-decision-record を流して決定の記録を作り直してから、もう一度依頼する。');
   const skipTokens = new Set(row?.['雛形から入れないトークン'] ?? []);
+  // 雛形の一覧の行が持つ形の文字列を、正規表現にする。形がない行は、当てる行がないものとする。
   const lineRe = (k) => (row?.[k] ? new RegExp(row[k]) : null);
   const dropOverview = lineRe('Overview から外す行の形');
   const addOverview = lineRe('既にある Overview に足す行の形');
@@ -239,11 +249,13 @@ export function build({ recordText, existingText, templateText, templateExcluded
   for (const r of rec.rules) {
     const id = ruleId(r);
     if (existingIds.has(id)) {
+      // 番号の由来が「新規」の規則は、新しい番号を持つはずなので、既にある規則と重なるときは止める。
       if (/^新規/.test(r.origin)) throw new Stop(1, `規則 ${id} の番号が、既にある DESIGN.md の規則と重なっている(番号の由来が「新規」)。`, AGAIN);
       ops[r.prefix].replace.set(id, blockOf(r));
     } else ops[r.prefix].add.push(blockOf(r));
     report.規則の件数++;
   }
+  // 消す規則「Colors-03」の番号を除いた頭の語で、直す節を選ぶ。
   for (const x of rec.removed) { const p = x.replace(/-\d+$/, ''); if (ops[p]) ops[p].remove.add(x); }
   // 雛形の規則は、章「規則の番号の最大」の次から、頭の語ごとに振る。
   if (tpl) {
@@ -253,6 +265,7 @@ export function build({ recordText, existingText, templateText, templateExcluded
       let n = rec.max[p] ?? 0;
       for (const b of splitBlocks(t.lines).blocks) {
         n++;
+        // 雛形の中の出典の番号を、この DESIGN.md で雛形に付けた出典の番号に置き換える。
         const lines = trimEnd(b.lines).map((l) => l.replace(/^(- (?:出典|採らなかった決まり): )S\d+ /, `$1${tpl.source} `));
         ops[p].add.push({ heading: b.heading.replace(/^###\s+\S+?-\d{2,}: /, `### ${p}-${pad2(n)}: `), lines });
         report.規則の件数++;
@@ -280,7 +293,9 @@ export function build({ recordText, existingText, templateText, templateExcluded
   // 5-3 Sources
   const src = find('Sources');
   const rows = src.lines.filter((l) => /^- S\d+: /.test(l));
+  // 出典の行でない文(人が書いた説明)を、出典の行の前に残す。
   const prose = src.lines.filter((l) => !/^- S\d+: /.test(l) && !blank(l));
+  // 章 Sources の行の出典の番号だけを取る。
   const rowMap = new Map(rows.map((l) => [l.match(/^- (S\d+): /)[1], l]));
   const order = rows.map((l) => l.match(/^- (S\d+): /)[1]);
   const put = (id, line) => { if (!rowMap.has(id)) order.push(id); rowMap.set(id, line); };
@@ -288,16 +303,19 @@ export function build({ recordText, existingText, templateText, templateExcluded
   for (const s of rec.sources) {
     if (s.state === '新規' || s.state === '版更新') put(s.id, rowOf(s, s.version));
     else if (s.state === '決定の記録') put(s.id, rowOf(s, recSha));
+    // 雛形の出典の行は、題名と URL を変えず、番号だけを振り直す。
     else if (s.state === '雛形を使う' && tplRow) put(s.id, tplRow.replace(/^- S\d+: /, `- ${s.id}: `));
     else if (s.state === '雛形を使う') put(s.id, rowOf(s, s.version));
   }
+  // S10 が S2 より前に来ないように、番号の数で並べる。
   order.sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
   src.lines = ['', ...prose.flatMap((l) => [l, '']), ...order.map((id) => rowMap.get(id)), ''];
   // 5-4 題名
   const pre = [...sp.pre];
   if (!pre.some((l) => /^# /.test(l))) { if (pre.length && !blank(pre[pre.length - 1])) pre.push(''); pre.push(`# ${name} のデザインの決まり`, ''); }
   if (!blank(pre[0] ?? '')) pre.unshift('');
-  const text = [['---', ...F, '---'].join('\n'), ...pre, ...sections.flatMap((s) => [`## ${s.title}`, ...s.lines])].join('\n').replace(/\n{3,}/g, (m, off, all) => m).replace(/\n*$/, '\n');
+  // 同じ入力から 1 字も違わない全文を作るため、末尾の改行を 1 つにそろえる。
+  const text = [['---', ...F, '---'].join('\n'), ...pre, ...sections.flatMap((s) => [`## ${s.title}`, ...s.lines])].join('\n').replace(/\n*$/, '\n');
   report.入れなかった決まりの件数 += tpl && templateExcludedText ? templateExcludedText.split('\n').filter((l) => /^\*\*\d+\. /.test(l)).length : 0;
   report.書き換えの有無 = text === existingText ? '変更なし' : '書く';
   return { text, report, excluded: rec.excluded, same: text === existingText };
@@ -324,7 +342,7 @@ export function run(project, tmp) {
   const templateExcludedText = templateRow ? readOpt(templateExcludedPath(templateRow)) : null;
   const r = build({ recordText, existingText, templateText, templateExcludedText, templateRow, project });
   fs.writeFileSync(path.join(tmp, DRAFT_NAME), r.text);
-  fs.writeFileSync(path.join(tmp, BUILD_NAME), JSON.stringify({ ...r.report, 規則の件数: countRules(r.text) }, null, 2) + '\n');
+  writeTemp('組み立ての記録', path.join(tmp, BUILD_NAME), { ...r.report, 規則の件数: countRules(r.text) });
   const ex = [`# DESIGN.md に入れなかった決まり`, '', ...(r.excluded.length ? r.excluded.map((x) => `- ${x.source} ${x.file ? `${x.file} ` : ''}「${x.quote}」(入れなかった理由: ${x.reason})`) : ['- なし']), ''];
   fs.writeFileSync(path.join(tmp, EXCLUDED_NAME), ex.join('\n'));
   return { ...r.report, 規則の件数: countRules(r.text), 同じ: r.same };
@@ -344,8 +362,9 @@ function main(argv) {
     return r.書き換えの有無 === '変更なし' ? 3 : 0;
   } catch (e) {
     if (e instanceof Stop) return stop(e.code, e.reason, e.next);
+    if (e instanceof TempError) return stop(2, e.reason, e.next);
     return stop(2, `build-design-md.mjs が止まった(${String(e?.message ?? e).split('\n')[0]})。`, 'プロジェクトのフォルダと一時フォルダに読み書きできるかを確かめてから、もう一度実行する。');
   }
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exitCode = main(process.argv.slice(2));
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));

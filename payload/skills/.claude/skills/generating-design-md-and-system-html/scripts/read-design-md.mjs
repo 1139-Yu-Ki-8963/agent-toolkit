@@ -1,12 +1,9 @@
 #!/usr/bin/env node
-// 目的: step 6-2 と step 6-3 が使う部品として、DESIGN.md の規則(「(消した規則)」を除く)ごとの番号、節、見出しの行の番号、規則の文、重さ、確かめる場所、合格の例、違反の例と、front matter の全文と、front matter のトークンの値と、DESIGN.md の形に合わない点を読み、JSON に書く。front matter がない、規則が 0 件、規則の見出しの形が違う、規則の番号の頭の語と節の見出しの最初の語が違うときは中止する
-// 引数: "<DESIGN.md のパス>" "<書く JSON のパス>"
-// 読むもの: <DESIGN.md のパス>
-// 書くもの: <書く JSON のパス>({"rules": [{"id", "section", "section_title", "line", "text", "weight", "where", "pass_example", "fail_example"}], "front": <front matter の全文の対応>, "tokens": {"colors", "typography", "rounded", "spacing", "components", "motion"}, "mismatches": [<合わない点の 1 文>]})。標準出力の最後の行に要約の JSON({"規則の数", "合わない点の数"})。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は書いた。1 は DESIGN.md の形と違うので中止した(中止の 4 つの条件と、front matter に読めない行があるとき)。2 は呼び出しの誤りか、DESIGN.md を読めないか、JSON を書けないか、思わぬ誤りで止まった
-import fs from 'node:fs';
-import { fileURLToPath } from 'node:url';
-
+// 目的: build-html.mjs と check-html.mjs が使う部品として、DESIGN.md の全文から、規則(「(消した規則)」を除く)ごとの番号、節、見出しの行の番号、規則の文、出典の引用、重さ、確かめる場所、合格の例、違反の例と、front matter の全文と、front matter のトークンの値と、DESIGN.md の形に合わない点を読む。front matter がない、規則が 0 件、規則の見出しの形が違う、規則の番号の頭の語と節の見出しの最初の語が違うときは、理由を持つ誤りを投げる
+// 引数: なし(部品。実行しない)
+// 読むもの: なし(引数で渡した DESIGN.md の全文だけを読む)
+// 書くもの: なし
+// 終了コード: なし(DESIGN.md の形と違うときは、DesignFormError を投げる)
 // 規則を置く 8 つの節の、規則の番号の頭の語。DESIGN.md の形の節の順に並べる。
 export const HEAD_WORDS = ['Colors', 'Typography', 'Layout', 'Elevation', 'Shapes', 'Motion', 'Components', 'Accessibility'];
 // DESIGN.md の形の 10 個の見出し。この順に並ぶ(@google/design.md 0.5.0 の節の順で、Motion は Components の前)。
@@ -28,11 +25,12 @@ export const BLOCK_ROWS = ['出典', '重さ', '確かめる場所', '合格の�
 const NONE = 'なし';
 const DELETED = '(消した規則)';
 
-class Stop extends Error {
-  constructor(code, reason, next) { super(reason); this.code = code; this.reason = reason; this.next = next; }
+// reason は止まった理由、next はユーザーが次にすること。
+export class DesignFormError extends Error {
+  constructor(reason, next) { super(reason); this.reason = reason; this.next = next; }
 }
 const REMAKE = 'generating-design-decision-record で決めてから、generating-design-md-and-system-html で DESIGN.md を作り直して、もう一度依頼する。';
-const formStop = (points) => new Stop(1, `DESIGN.md の形と違う(${points.join(' / ')})。`, REMAKE);
+const formStop = (points) => new DesignFormError(`DESIGN.md の形と違う(${points.join(' / ')})。`, REMAKE);
 
 // front matter の 1 つの値の文字の並びを、引用符を外した文字列にする。
 function scalar(raw) {
@@ -52,6 +50,7 @@ export function stripComment(text) {
     const c = text[i];
     if (quote) { if (c === quote) quote = null; continue; }
     if (c === '"' || c === "'") quote = c;
+    // YAML の注記は、行の頭か空白の後ろの「#」から始まる。
     else if (c === '#' && (i === 0 || /\s/.test(text[i - 1]))) return text.slice(0, i).trimEnd();
   }
   return text;
@@ -137,7 +136,7 @@ const isColor = (v) => typeof v === 'string' && (
   // DESIGN.md の形が認める色の書き方は、#RGB、#RRGGBB、#RRGGBBAA、rgb()、rgba()、transparent の 6 つ。
   /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(v) || /^rgba?\([^()]*\)$/i.test(v) || v === 'transparent');
 
-// front matter の対応から、トークンの値を作る。元の step 4-2 の決まりのとおり、front matter にないキーと、omitted にあるキーだけを「なし」にし、ほかは書かれた値をそのまま読む。
+// front matter の対応から、トークンの値を作る。front matter にないキーと、omitted にあるキーだけを「なし」にし、ほかは書かれた値をそのまま読む。
 export function tokensOf(fm) {
   const omitted = (Array.isArray(fm.omitted) ? fm.omitted : []).map((o) => (o && typeof o === 'object' ? String(o.section ?? '') : String(o))).filter(Boolean);
   const tokens = {};
@@ -157,6 +156,7 @@ const canonical = (title) => (TEN_HEADINGS.includes(title) ? title : ALIASES[tit
 const isDosAndDonts = (title) => /^Do['’]s and Don['’]ts$/.test(title);
 
 export function readDesign(text) {
+  // 行の番号を、改行が CRLF のファイルでも同じにする。
   const fileLines = text.split(/\r?\n/);
   const fm = splitFrontMatter(fileLines);
   if (!fm) throw formStop(['DESIGN.md が front matter を持たない']);
@@ -177,7 +177,7 @@ export function readDesign(text) {
   // コードブロックを開いた囲みの文字(``` か ~~~)。空のときは、コードブロックの外。
   let fence = '';
   for (let i = fm.bodyStart; i < fileLines.length; i++) {
-    // 見出しは、行の頭から始まる「## 」「### 」だけとする(元の step 4-2 の決まり)。行の後ろの空白と改行の文字だけを除く。
+    // 見出しは、行の頭から始まる「## 」「### 」だけとする。行の後ろの空白と改行の文字だけを除く。
     const line = fileLines[i].trimEnd();
     // コードブロックの中の「## 」「### 」の行は、例として書いた文なので、見出しとして読まない。囲みは、開いたときと同じ文字で閉じる。
     const mark = line.match(/^(```|~~~)/);
@@ -204,8 +204,8 @@ export function readDesign(text) {
       const ruleText = rest.trim();
       // 消した規則の番号は、今の DESIGN.md にない番号として扱うため、規則の一覧に入れない。
       if (ruleText === DELETED) { current = null; continue; }
-      // 合格の例と違反の例の行がないときの値は、元の step 4-2 の文が決めていないので、このスクリプトが「なし」と決める。
-      current = { id, section, section_title: sectionTitle, line: i + 1, text: ruleText, weight: '直す', where: 'コードと画面', pass_example: NONE, fail_example: NONE, rows: new Set() };
+      // 合格の例と違反の例の行がないときの値は、「なし」とする。
+      current = { id, section, section_title: sectionTitle, line: i + 1, text: ruleText, quote: '', weight: '直す', where: 'コードと画面', pass_example: NONE, fail_example: NONE, rows: new Set() };
       rules.push(current);
       continue;
     }
@@ -218,9 +218,11 @@ export function readDesign(text) {
     if (!row || !BLOCK_ROWS.includes(row[1])) continue;
     current.rows.add(row[1]);
     const value = row[2].trim();
-    // 重さは、行があるときは書かれた値をそのまま読む。行がないときだけ、既定の「直す」のままにする(元の step 4-2 の決まり)。
+    // 重さは、行があるときは書かれた値をそのまま読む。行がないときだけ、既定の「直す」のままにする。
     if (row[1] === '重さ') current.weight = value;
-    // 行があるときは書かれた値をそのまま読み、行がないときだけ既定の値のままにする(元の step 4-2 の決まり)。
+    // 出典の行「S3 <ファイル> 「<引用>」」から、いちばん外の「」の中を引用とする。引用の中の「」も残す。
+    if (row[1] === '出典') current.quote = value.match(/「(.*)」\s*$/)?.[1] ?? '';
+    // 行があるときは書かれた値をそのまま読み、行がないときだけ既定の値のままにする。
     if (row[1] === '確かめる場所') current.where = value;
     if (row[1] === '合格の例') current.pass_example = value;
     if (row[1] === '違反の例') current.fail_example = value;
@@ -257,32 +259,3 @@ export function readDesign(text) {
     mismatches,
   };
 }
-
-function main(argv) {
-  try {
-    if (argv.length !== 2) throw new Stop(2, 'read-design-md.mjs の引数が 2 つでない', 'node "<SKILL.md があるフォルダ>/scripts/read-design-md.mjs" "<DESIGN.md のパス>" "<書く JSON のパス>" の形で、もう一度実行する。');
-    const [design, out] = argv;
-    let text;
-    try {
-      text = fs.readFileSync(design, 'utf8');
-    } catch (e) {
-      throw new Stop(2, `DESIGN.md ${design} を読めない(${e.code ?? e.message})`, 'そのファイルの権限を確かめてから、もう一度依頼する。');
-    }
-    const result = readDesign(text);
-    try {
-      fs.writeFileSync(out, JSON.stringify(result, null, 2) + '\n');
-    } catch (e) {
-      throw new Stop(2, `${out} を書けない(${e.code ?? e.message})`, '一時ファイルを置くフォルダ(環境変数 TMPDIR のフォルダ)に書けるかを確かめてから、もう一度実行する。');
-    }
-    process.stdout.write(JSON.stringify({ 規則の数: result.rules.length, 合わない点の数: result.mismatches.length }) + '\n');
-    return 0;
-  } catch (e) {
-    // 決めていない誤りも、中止の 2 行で止める。
-    if (!(e instanceof Stop)) e = new Stop(2, `read-design-md.mjs が思わぬ誤りで止まった(${String(e?.message ?? e).split('\n')[0]})`, 'DESIGN.md の形を確かめてから、もう一度実行する。');
-    // formStop の理由は、句点で終わる文として作るので、ほかの理由とそろえて句点を 1 つにする。
-    process.stderr.write(`理由: ${e.reason.replace(/。$/, '')}。\nユーザーが次にすること: ${e.next}\n`);
-    return e.code;
-  }
-}
-
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exitCode = main(process.argv.slice(2));

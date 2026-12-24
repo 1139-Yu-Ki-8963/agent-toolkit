@@ -1,25 +1,492 @@
 {
-  "meta": {"title":"注文の店 E2E テスト準備情報","subtitle":"テスト用の環境、アカウント、画面、データ、実行の方法","app":"注文の店","sources":["README.md"]},
+  "meta": {
+    "title": "注文の店 E2E テスト準備情報",
+    "subtitle": "テスト用の環境、アカウント、画面、データ、実行の方法",
+    "app": "注文の店",
+    "sources": [
+      "README.md"
+    ]
+  },
   "プロジェクトが持つ部品": [
-    {"file":"lib/users.mjs","template":"lib/users.mjs の雛形","version":"1.0.0","wrote":"注文の店の管理の API で、店員と店長の利用者を追加して消す形に書いた","lastCheck":"合格"},
-    {"file":"lib/services/db.ts","template":"lib/services/db.ts の雛形","version":"1.0.0","wrote":"テスト用の DB のファイルを写して立て、止めるときに消す形に書いた","lastCheck":"不合格: 件数が戻らない(orders の表)"}
+    {
+      "file": "lib/users.mjs",
+      "template": "lib/users.mjs の雛形",
+      "version": "1.0.0",
+      "wrote": "注文の店の管理の API で、店員と店長の利用者を追加して消す形に書いた",
+      "lastCheck": "合格",
+      "識別": "c0f380d21531",
+      "番号": "B001"
+    },
+    {
+      "file": "lib/auth.setup.e2e.ts",
+      "template": "lib/auth.setup.e2e.ts の雛形",
+      "version": "1.0.0",
+      "wrote": "ログインの画面のユーザー名とパスワードの欄のラベルを書いた",
+      "lastCheck": "合格",
+      "識別": "52c630281195",
+      "番号": "B002"
+    },
+    {
+      "file": "lib/services/db.ts",
+      "template": "lib/services/db.ts の雛形",
+      "version": "1.0.0",
+      "wrote": "テスト用の DB のファイルを写して立て、止めるときに消す形に書いた",
+      "lastCheck": "不合格: 件数が戻らない(orders の表)",
+      "識別": "62b53d82a5f4",
+      "番号": "B003"
+    }
   ],
   "categories": {
-    "環境": {"shape":{"shape":{"value":"実行のたびに立てて止める","evidence":[{"source":{"file":"README.md","line":1}}]},"runningUrl":{"value":"なし","evidence":[{"source":{"file":"README.md","line":1}}]}},"facts":[],"processes":[]},
-    "ログイン": {"urls":{"loginUrl":{"value":"/login","evidence":[{"source":{"file":"README.md","line":1}}]},"homeUrl":{"value":"/orders","evidence":[{"source":{"file":"README.md","line":1}}]}},"facts":[],"elements":[]},
-    "アカウント": {"usersFile":{"value":"e2e/secrets/users.env","evidence":[{"source":{"file":"README.md","line":1}}]},"addMethod":{"value":"e2e の seed で追加する","evidence":[{"source":{"file":"README.md","line":1}}]},"roles":[{"id":"role-1","name":"店員","canDo":"注文の一覧を見て、注文を受け付ける","evidence":[{"source":{"file":"README.md","line":1}}]}]},
-    "画面": {"language":{"locale":{"value":"ja-JP","evidence":[{"source":{"file":"README.md","line":1}}]},"configSpec":{"value":"web({ browser: 'chromium', locale: 'ja-JP' })","evidence":[{"source":{"file":"README.md","line":1}}]}},"facts":[{"id":"path-head","name":"公開パスの頭","value":"なし","evidence":[{"source":{"file":"README.md","line":1}}]}],"caseScreens":[]},
-    "画面の部品": {"components":[{"id":"c0","name":"マウスを重ねると出る操作","structure":"画面の中の部品","locator":"getByRole('button')","wait":"出るまで待つ","quirk":"なし","evidence":[{"source":{"file":"README.md","line":1}}]}]},
-    "データ": {"kinds":[],"db":{"kind":{"value":"sqlite","evidence":[{"source":{"file":"README.md","line":1}}]},"command":{"value":"sqlite3 work/.e2e-db/test.db","evidence":[{"source":{"file":"README.md","line":1}}]},"checkColumn":{"value":"orders: note","evidence":[{"source":{"file":"README.md","line":1}}]},"marker":{"value":"E2E-","evidence":[{"source":{"file":"README.md","line":1}}]}},"counting":{"listQuery":{"value":"SELECT name FROM sqlite_master WHERE type = 'table'","evidence":[{"source":{"file":"README.md","line":1}}]},"dbFile":{"value":"なし","evidence":[{"source":{"file":"README.md","line":1}}]}},"cleanupRows":[],"dbAccess":[],"states":[],"requiredData":[]},
-    "アプリの前提": {"premises":[]},
-    "テストの実行": {"commands":[{"id":"run-all","name":"すべてのテストを実行する","command":"npm run e2e","cwd":"e2e","status":"確かめていない","evidence":[{"source":{"file":"README.md","line":1}}]}],"rules":[],"outsideSandbox":[]},
-    "根拠": {"files":[{"id":"readme","name":"README.md","what":"起動の手順","ref":"README.md","evidence":[{"source":{"file":"README.md","line":1}}]}]},
-    "情報の置き場所": {"locations":[]},
-    "初回の準備": {"prerequisites":[],"steps":[]},
-    "依存と外部サービス": {"deps":[]},
-    "既知の初期状態": {"facts":[]},
-    "確認の方法": {"checks":[{"id":"login","name":"ログインできる","status":"まだ","result":"まだ実行していない","evidence":[{"source":{"file":"README.md","line":1}}]}],"next":[]},
-    "つまずきやすい点": {"pitfalls":[]},
-    "用語": {"terms":[]}
+    "環境": {
+      "shape": {
+        "shape": {
+          "value": "実行のたびに立てて止める",
+          "evidence": [
+            {
+              "source": {
+                "file": "README.md",
+                "line": 1
+              }
+            }
+          ]
+        },
+        "runningUrl": {
+          "value": "なし",
+          "evidence": [
+            {
+              "source": {
+                "file": "README.md",
+                "line": 1
+              }
+            }
+          ]
+        }
+      },
+      "facts": [],
+      "processes": []
+    },
+    "ログイン": {
+      "urls": {
+        "loginUrl": {
+          "value": "/login",
+          "evidence": [
+            {
+              "source": {
+                "file": "README.md",
+                "line": 1
+              }
+            }
+          ]
+        },
+        "homeUrl": {
+          "value": "/orders",
+          "evidence": [
+            {
+              "source": {
+                "file": "README.md",
+                "line": 1
+              }
+            }
+          ]
+        }
+      },
+      "facts": [],
+      "elements": []
+    },
+    "アカウント": {
+      "usersFile": {
+        "value": "e2e/secrets/users.env",
+        "evidence": [
+          {
+            "verified": {
+              "command": "node check-preparation-users-and-env.mjs {e2e フォルダ} {準備情報の下書き}",
+              "exitCode": 0,
+              "at": "2026-12-01T09:30:00+09:00"
+            }
+          }
+        ]
+      },
+      "addMethod": {
+        "value": "e2e の seed で追加する",
+        "evidence": [
+          {
+            "source": {
+              "file": "README.md",
+              "line": 1
+            }
+          }
+        ]
+      },
+      "roles": [
+        {
+          "id": "role-1",
+          "name": "店員",
+          "description": "注文の一覧を見て、注文を受け付ける",
+          "evidence": [
+            {
+              "source": {
+                "file": "README.md",
+                "line": 1
+              }
+            }
+          ],
+          "識別": "ec1424a3d333",
+          "番号": "J001"
+        },
+        {
+          "id": "role-2",
+          "name": "店長",
+          "description": "店員の仕事に加えて、注文を取り消せる",
+          "evidence": [
+            {
+              "source": {
+                "file": "README.md",
+                "line": 1
+              }
+            }
+          ],
+          "識別": "217904396266",
+          "番号": "J002"
+        }
+      ]
+    },
+    "画面": {
+      "language": {
+        "locale": {
+          "value": "ja-JP",
+          "evidence": [
+            {
+              "source": {
+                "file": "README.md",
+                "line": 1
+              }
+            }
+          ]
+        },
+        "configSpec": {
+          "value": "web({ browser: 'chromium', locale: 'ja-JP' })",
+          "evidence": [
+            {
+              "source": {
+                "file": "README.md",
+                "line": 1
+              }
+            }
+          ]
+        }
+      },
+      "facts": [
+        {
+          "id": "path-head",
+          "name": "公開パスの頭",
+          "value": "なし",
+          "evidence": [
+            {
+              "source": {
+                "file": "README.md",
+                "line": 1
+              }
+            }
+          ],
+          "識別": "9a7d8e2b91dd",
+          "番号": "J003"
+        }
+      ],
+      "screens": [],
+      "caseScreens": []
+    },
+    "画面の部品": {
+      "components": [
+        {
+          "id": "c0",
+          "name": "マウスを重ねると出る操作",
+          "structure": "画面の中の部品",
+          "locator": "getByRole('button')",
+          "wait": "出るまで待つ",
+          "quirk": "なし",
+          "evidence": [
+            {
+              "source": {
+                "file": "README.md",
+                "line": 1
+              }
+            }
+          ],
+          "識別": "f31a4b886c0c",
+          "番号": "J004"
+        },
+        {
+          "id": "c1",
+          "name": "確認のダイアログ",
+          "structure": "画面の中の部品",
+          "locator": "getByRole('button')",
+          "wait": "出るまで待つ",
+          "quirk": "なし",
+          "evidence": [
+            {
+              "source": {
+                "file": "README.md",
+                "line": 1
+              }
+            }
+          ],
+          "識別": "e6202cc3273c",
+          "番号": "J005"
+        },
+        {
+          "id": "c2",
+          "name": "遅れて出る表示",
+          "structure": "画面の中の部品",
+          "locator": "getByRole('button')",
+          "wait": "出るまで待つ",
+          "quirk": "なし",
+          "evidence": [
+            {
+              "source": {
+                "file": "README.md",
+                "line": 1
+              }
+            }
+          ],
+          "識別": "ecf13919234f",
+          "番号": "J006"
+        },
+        {
+          "id": "c3",
+          "name": "表示し終わったことの見分け方",
+          "structure": "画面の中の部品",
+          "locator": "getByRole('button')",
+          "wait": "出るまで待つ",
+          "quirk": "なし",
+          "evidence": [
+            {
+              "source": {
+                "file": "README.md",
+                "line": 1
+              }
+            }
+          ],
+          "識別": "8307f9e65565",
+          "番号": "J007"
+        },
+        {
+          "id": "c4",
+          "name": "一覧を絞り込む操作",
+          "structure": "画面の中の部品",
+          "locator": "getByRole('button')",
+          "wait": "出るまで待つ",
+          "quirk": "なし",
+          "evidence": [
+            {
+              "source": {
+                "file": "README.md",
+                "line": 1
+              }
+            }
+          ],
+          "識別": "1651feb1049e",
+          "番号": "J008"
+        }
+      ]
+    },
+    "データ": {
+      "kinds": [],
+      "db": {
+        "kind": {
+          "value": "sqlite",
+          "evidence": [
+            {
+              "source": {
+                "file": "README.md",
+                "line": 1
+              }
+            }
+          ]
+        },
+        "command": {
+          "value": "work/.e2e-db/test.db",
+          "evidence": [
+            {
+              "source": {
+                "file": "README.md",
+                "line": 1
+              }
+            }
+          ]
+        },
+        "checkColumn": {
+          "value": "orders: note",
+          "evidence": [
+            {
+              "source": {
+                "file": "README.md",
+                "line": 1
+              }
+            }
+          ]
+        },
+        "marker": {
+          "value": "E2E-{工程}-{テストの ID}-",
+          "evidence": [
+            {
+              "source": {
+                "file": "README.md",
+                "line": 1
+              }
+            }
+          ]
+        }
+      },
+      "counting": {
+        "listQuery": {
+          "value": "SELECT name FROM sqlite_master WHERE type = 'table'",
+          "evidence": [
+            {
+              "source": {
+                "file": "README.md",
+                "line": 1
+              }
+            }
+          ]
+        },
+        "dbFile": {
+          "value": "work/logs/counts-db.sqlite",
+          "evidence": [
+            {
+              "source": {
+                "file": "README.md",
+                "line": 1
+              }
+            }
+          ]
+        }
+      },
+      "cleanupRows": [],
+      "dbAccess": [],
+      "states": [],
+      "requiredData": []
+    },
+    "アプリの前提": {
+      "premises": []
+    },
+    "テストの実行": {
+      "commands": [
+        {
+          "id": "run-all",
+          "name": "すべてのテストを実行する",
+          "command": "npm run e2e",
+          "cwd": "e2e",
+          "status": "確かめていない",
+          "evidence": [
+            {
+              "source": {
+                "file": "README.md",
+                "line": 1
+              }
+            }
+          ],
+          "識別": "8eff789148d6",
+          "番号": "J009"
+        },
+        {
+          "id": "run-one",
+          "name": "1 本だけ実行するコマンド",
+          "command": "npm run e2e -- run lib/auth.setup.e2e.ts --output work/results/setup",
+          "cwd": "e2e",
+          "status": "できている",
+          "evidence": [
+            {
+              "verified": {
+                "command": "npm run e2e -- run lib/auth.setup.e2e.ts --output work/results/setup",
+                "exitCode": 0,
+                "at": "2026-12-01T09:30:00+09:00"
+              }
+            }
+          ],
+          "識別": "0d3cf24fa3b9",
+          "番号": "J010"
+        },
+        {
+          "id": "run-other-config",
+          "name": "別の設定のファイルで実行するコマンド",
+          "command": "npm run e2e -- run --config work/実行の方法の確認/e2e.config.ts tests/試し-最初の画面.e2e.ts --output results/実行の方法",
+          "cwd": "e2e",
+          "status": "できている",
+          "evidence": [
+            {
+              "verified": {
+                "command": "npm run e2e -- run --config work/実行の方法の確認/e2e.config.ts tests/試し-最初の画面.e2e.ts --output results/実行の方法",
+                "exitCode": 0,
+                "at": "2026-12-01T09:30:00+09:00"
+              }
+            }
+          ],
+          "識別": "5d6c46b71105",
+          "番号": "J011"
+        }
+      ],
+      "rules": [],
+      "outsideSandbox": []
+    },
+    "根拠": {
+      "files": [
+        {
+          "id": "readme",
+          "name": "README.md",
+          "what": "起動の手順",
+          "ref": "README.md",
+          "evidence": [
+            {
+              "source": {
+                "file": "README.md",
+                "line": 1
+              }
+            }
+          ],
+          "識別": "f4d129adf656",
+          "番号": "J012"
+        }
+      ]
+    },
+    "情報の置き場所": {
+      "locations": []
+    },
+    "初回の準備": {
+      "prerequisites": [],
+      "steps": []
+    },
+    "依存と外部サービス": {
+      "deps": []
+    },
+    "既知の初期状態": {
+      "facts": []
+    },
+    "確認の方法": {
+      "checks": [
+        {
+          "id": "login",
+          "name": "ログインできる",
+          "status": "まだ",
+          "result": "まだ実行していない",
+          "evidence": [
+            {
+              "source": {
+                "file": "README.md",
+                "line": 1
+              }
+            }
+          ],
+          "識別": "e435d0e74b9f",
+          "番号": "J013"
+        }
+      ],
+      "next": []
+    },
+    "つまずきやすい点": {
+      "pitfalls": []
+    },
+    "用語": {
+      "terms": []
+    }
   }
 }

@@ -1,0 +1,39 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "実行の方法の確認の決定",
+  "description": "step 5-24 が、一時フォルダの 実行の方法の確認の決定.json に書く JSON の形。中身の決まりは、決めた結果の JSON の形.md と check-decision-results.mjs trial が決める",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "中身"
+  ],
+  "properties": {
+    "中身": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "e2e.config.ts",
+        "tests/auth.setup.e2e.ts",
+        "tests/試し-最初の画面.e2e.ts"
+      ],
+      "properties": {
+        "e2e.config.ts": {
+          "type": "string",
+          "minLength": 1,
+          "description": "実行の方法の確認の設定の全文"
+        },
+        "tests/auth.setup.e2e.ts": {
+          "type": "string",
+          "minLength": 1,
+          "description": "ログインの setup を読み込むファイルの全文"
+        },
+        "tests/試し-最初の画面.e2e.ts": {
+          "type": "string",
+          "minLength": 1,
+          "description": "最初の画面を開く試しのテストの全文"
+        }
+      },
+      "description": "work/実行の方法の確認/ からのパスごとの全文"
+    }
+  }
+}

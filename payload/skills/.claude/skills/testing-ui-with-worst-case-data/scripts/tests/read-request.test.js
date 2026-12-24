@@ -94,17 +94,17 @@ t('わざと外した記入: 形が違う(欄がない、はい に引用がな�
   assert.match(r.out, /noReport\.quote: 欄「quote」がない/);
   assert.match(r.out, /wideWidth: 値は「ない」だけ/);
 });
-t('わざと外した記入: 作る範囲の問いが 決まらない なら、「決まらない:」を出して終了コード 3', () => {
+t('わざと外した記入: 作る範囲の問いが 決まらない なら、「決まらない:」を出して終了コード 6', () => {
   const r = run(Object.assign(none(), { noReport: { answer: '決まらない' } }));
-  assert.deepStrictEqual([r.code, r.out], [3, '決まらない: noReport.answer\n']);
+  assert.deepStrictEqual([r.code, r.out], [6, '決まらない: noReport.answer\n']);
 });
 t('2 回直しても外れたら、3 回目で止まる', () => {
   const dir = path.join(tmpRoot, 'again'); fs.mkdirSync(dir);
   fs.writeFileSync(path.join(dir, 'request.txt'), TEXT);
   fs.writeFileSync(path.join(dir, 'request.json'), '{');
-  // 同じ外れで 3 回続けて流し、3 回目だけが終了コード 3 で止まることを見るため。
+  // 同じ外れで 3 回続けて流し、3 回目だけが終了コード 6 で止まることを見るため。
   const codes = [1, 2, 3].map(() => spawnSync(process.execPath, [SCRIPT, '--tmp', dir], { encoding: 'utf8' }).status);
-  assert.deepStrictEqual(codes, [1, 1, 3]);
+  assert.deepStrictEqual(codes, [1, 1, 6]);
 });
 t('引数の誤りと request.txt がないときは終了コード 2 で、標準エラーに「理由: 」と「ユーザーが次にすること: 」の行を出す', () => {
   assert.strictEqual(spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8' }).status, 2);

@@ -40,9 +40,13 @@ test('頭の 3 行、部品、除いた利用者、次に使うスキルの行�
   assert.equal(lines[0], '準備の検査の結果');
   assert.equal(lines[1], '- 書いたファイルとフォルダ: info/準備情報.json');
   assert.equal(lines[2], '- 準備の検査: pins 0、setup 1');
+  // プロジェクトが持つ部品の行が、雛形の版つきで出ることを確かめるため
   assert.match(r.stdout, /^- プロジェクトが持つ部品: lib\/users\.mjs\(雛形 lib\/users\.mjs の雛形 1\.0\.0。/m);
+  // 除いた利用者の行が出ることを確かめるため
   assert.match(r.stdout, /^- 除いた利用者: E2E_OLD\(/m);
+  // 最後の行が、次に使うスキルの案内であることを確かめるため
   assert.match(lines[lines.length - 1], /^- 次に使うスキル: .*setting-up-e2e-test-data を呼ぶ/);
+  // 当てはまらない見出しの行が出ないことを確かめるため
   assert.doesNotMatch(r.stdout, /テストケースの修正の提案|利用者のいない呼び名|移す手順/);
 });
 
@@ -50,7 +54,9 @@ test('users.env がないときの直し方と、--set の伏せ漏れを出す'
   const tmp = make({ 準備の検査のコマンドの終了コード: checks, 利用者の確かめの結果: { usersFile: 'ない', excluded: [], problems: [] } });
   const r = run(tmp, '--set', '伏せ漏れ=["伏せ漏れ: src/seed.ts:12"]');
   assert.equal(r.status, 0, r.stderr);
+  // users.env の直し方の行が出ることを確かめるため
   assert.match(r.stdout, /^- users\.env の直し方: secrets\/users\.env がない\(/m);
+  // 伏せ漏れの行が、見出しを重ねずに出ることを確かめるため
   assert.match(r.stdout, /^- 伏せ漏れ: src\/seed\.ts:12$/m);
 });
 
@@ -59,18 +65,24 @@ test('前の形の一式と古い名前のファイルの移す手順を、そ�
   const both = JSON.stringify({ 前の形の一式: 'ある', 古い名前のファイル: 'ある', 移す手順: ['準備情報.json を info/準備情報.json に移す', 'info/記録-土台.md を info/記録.json に移す'] });
   const r = run(tmp, '--set', `前の形の一式の移す手順=${both}`);
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /^- 移す手順: 準備情報\.json を info\/準備情報\.json に移す\(ユーザーが移す。このスキルは、前の形のファイルを/m);
-  assert.match(r.stdout, /^- 移す手順: info\/記録-土台\.md を info\/記録\.json に移す\(ユーザーが移す。このスキルは、古い名前のファイルを/m);
+  // 前の形の一式の移す手順の行が出ることを確かめるため
+  assert.match(r.stdout, /^- 移す手順: 準備情報\.json を info\/準備情報\.json に移す\(移すときは、この行をそのまま実行者に依頼する。このスキルは、前の形のファイルを/m);
+  // 古い名前のファイルの移す手順が、別の説明つきで出ることを確かめるため
+  assert.match(r.stdout, /^- 移す手順: info\/記録-土台\.md を info\/記録\.json に移す\(移すときは、この行をそのまま実行者に依頼する。このスキルは、古い名前のファイルを/m);
+  // 前のパスワードのファイルの行が出ることを確かめるため
   assert.match(r.stdout, /^- 前のパスワードのファイル: /m);
   const only = JSON.stringify({ 前の形の一式: 'ない', 古い名前のファイル: 'ある', 移す手順: ['lib/準備の確かめ-土台.e2e.ts を lib/準備の確かめ.e2e.ts に移す'] });
   const o = run(tmp, '--set', `前の形の一式の移す手順=${only}`);
+  // 移す手順の行が 1 行だけ出ることを確かめるため
   assert.equal((o.stdout.match(/^- 移す手順: /gm) || []).length, 1);
+  // 前の形の一式がないときは、前のパスワードのファイルの行が出ないことを確かめるため
   assert.doesNotMatch(o.stdout, /前のパスワードのファイル/);
 });
 
 test('値のファイルがないときと、準備の検査の結果がないときは、中止の 2 行で終了コード 2', () => {
   const none = run(fs.mkdtempSync(path.join(base, 'none-')));
   assert.equal(none.status, 2);
+  // 失敗のときに、理由と次にすることの 2 行が出ることを確かめるため
   assert.match(none.stderr, /^理由: .+\nユーザーが次にすること: .+/);
   const tmp = make({});
   assert.equal(run(tmp).status, 2);
@@ -84,5 +96,6 @@ test('雛形の直す提案は {file, lines} から作る', () => {
   });
   const r = run(tmp);
   assert.equal(r.status, 0, r.stderr);
+  // 雛形の直す提案の行が、版と足し引きの行数つきで出ることを確かめるため
   assert.match(r.stdout, /^- 雛形の直す提案: lib\/users\.mjs\(1\.0\.0 → 1\.1\.0\)\(このスキルは上書きしない。\+ の行を、改造を残して入れる提案: \+ 2 行、- 1 行\)$/m);
 });

@@ -47,8 +47,16 @@ test('Tailwind がない TSX は対応外に出す', (t) => {
 test('DESIGN.md がないとき、終了コード 1 と理由を標準エラーに出す', (t) => {
   const d = mk({ 'a.css': '' });
   t.after(() => fs.rmSync(d, { recursive: true, force: true }));
-  const r = spawnSync(process.execPath, [SCRIPT, d], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [SCRIPT, d, path.join(d, 'o.json')], { encoding: 'utf8' });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /^理由: /);
   assert.match(r.stderr, /ユーザーが次にすること: /);
+});
+
+test('package.json が JSON でないとき、終了コード 1 で、ファイルの名前を持つ中止の 2 行を出す', (t) => {
+  const d = mk({ 'a.css': '', 'DESIGN.md': '', 'package.json': '{ 壊れた' });
+  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  const r = spawnSync(process.execPath, [SCRIPT, d, path.join(d, 'o.json')], { encoding: 'utf8' });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /^理由: .*package\.json を JSON として読めない.*\nユーザーが次にすること: .+\n$/);
 });

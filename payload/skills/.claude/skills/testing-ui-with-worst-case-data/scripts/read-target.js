@@ -3,7 +3,7 @@
 // 引数: --collect --tmp <一時フォルダ> [--cwd <作業フォルダ>] か、--decide --tmp <一時フォルダ> [--cwd <作業フォルダ>]
 // 読むもの: <一時フォルダ> の confirmed-request.json、target-answers.json、target-fix.json と、対象のファイルと読み込み先、準備の一式、assets/e2e-layout.json の legacy
 // 書くもの: <一時フォルダ> の target-scan.json、target-questions.json、target.json
-// 終了コード: 0 は正常か、--decide の直せる外れ(「外れ:」の行)か、進展がない(「進展なし:」の行)か、調べて合わせるへの回し(「回す: 調べて合わせる」の行)、2 は中止(標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行)か呼び出しの誤り、3 は決まらない
+// 終了コード: 0 は正常か、--decide の直せる外れ(「外れ:」の行)か、進展がない(「進展なし:」の行)か、調べて合わせるへの回し(「回す: 調べて合わせる」の行)、2 は中止(標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行)か呼び出しの誤り、6 は決まらない
 // 使い方:
 //   node read-target.js --collect <confirmed-request.json> --tmp <一時フォルダ> [--root <作業フォルダ>]
 //     対象のファイルを集め(テストのフォルダ、.test. と .spec. のファイルを除く。100 件まで。シンボリックリンクのフォルダとファイルはリンク先をたどり、実体のパスが同じフォルダは 1 回だけたどる。サーバーのコードと準備の一式を探すときも同じ)、<script src>、import、export、動的 import、require、fetch の固定の文字列の読み込み先をたどり、
@@ -21,7 +21,7 @@
 //   file は作業フォルダからの相対パスで、サーバーの言語のファイル。quote は、その行の文字そのまま 4 文字以上で、画面の行を返す経路か問い合わせの行)を確かめ、そのファイルをサーバー側のスクリプトにする。
 // 終了コード: 0 は正常か、答えが確かめに外れた(「外れ:」の行。target.json を書かない)か、2 回直しても外れた(「外れ:」の行のあとに「進展なし:」の行。target.json を書かない)か、
 //   調べて合わせるに回す(アプリの作りの違いで、サーバー側のスクリプトを見つけられないときか、target-fix.json が確かめに外れたとき。「回す: 調べて合わせる」と「理由:」の行と、外れの行を出す。target.json を書かない)、
-//   2 は中止(中止の 3 行を標準出力に出す)か呼び出しの誤り、3 は答えに「決まらない」がある(「決まらない: <場所>」を出す)。
+//   2 は中止(中止の 3 行を標準出力に出す)か呼び出しの誤り、6 は答えに「決まらない」がある(「決まらない: <場所>」を出す)。
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -743,8 +743,10 @@ function inspectKit(configAbs, root) {
   if (!cfg || !/\bdefineConfig\s*\(/.test(cfg)) missing.push('設定のファイル(e2e.config.ts の defineConfig)');
   if (!isFile(path.join(dir, P.run))) missing.push(`e2e を呼ぶスクリプト(${P.run})`);
   let db = null; try { db = JSON.parse(readSafe(path.join(dir, P.info))).categories['データ'].db; } catch (e) { db = null; }
-  if (!db || !db.kind || typeof db.kind.value !== 'string') missing.push(`準備情報(${P.info} の \`データ.db\`)`);
+  // 空の字と「なし」は、値がないことを表すため。
+  if (!db || !db.kind || typeof db.kind.value !== 'string' || ['', 'なし'].includes(db.kind.value.trim())) missing.push(`準備情報(${P.info} の \`データ.db\`)`);
   const auth = readSafe(path.join(dir, P.auth));
+  // ログインの状態を本当に保存する setup かを、呼び出しの形で見分けるため。
   if (!auth || !/session\.save\(/.test(auth)) missing.push(`ログインの状態を保存する setup(${P.auth} の session.save)`);
   // 点検のテストが userFor でログインの状態の名前を引くため。
   if (P.users && !/\buserFor\b/.test(readSafe(path.join(dir, P.users)) || '')) missing.push(`利用者を役割で引く部品(${P.users} の userFor)`);
@@ -1157,15 +1159,16 @@ function decide(args) {
   if (!isFile(answersPath)) { process.stdout.write('外れ: target-answers.json: ファイルがない\n'); process.exit(0); }
   const data = readJson(answersPath, 'target-answers.json');
   const f = verifyWithFacts(args, answersPath);
-  // facts.js の直せる外れ(1)と、2 回直しても外れた(3 と「止まる:」の行)は、終了コード 0 と頭の語の行(「外れ:」、「進展なし:」)で返す。決まらない(3 と「決まらない:」の行)と呼び出しの誤りは、そのまま返す。
+  // facts.js の直せる外れ(1)と、2 回直しても外れた(6 と「止まる:」の行)は、終了コード 0 と頭の語の行(「外れ:」、「進展なし:」)で返す。決まらない(6 と「決まらない:」の行)と呼び出しの誤りは、そのまま返す。
   if (f.used && f.status !== 0) {
-    const soft = f.status === 1 || (f.status === 3 && /^止まる: /m.test(f.stdout));
+    // facts.js の「止まる: 」の行は、答えを直して続けられるので、この段の「進展なし: 」に読み替えるため。
+    const soft = f.status === 1 || (f.status === 6 && /^止まる: /m.test(f.stdout));
     process.stdout.write(soft ? f.stdout.replace(/^止まる: /mg, '進展なし: ') : f.stdout); process.stderr.write(f.stderr);
     process.exit(soft ? 0 : f.status === null ? 2 : f.status);
   }
   const { errs, undecided } = checkAnswers(args, qdoc.questions, data);
   if (errs.length > 0) { process.stdout.write(errs.join('\n') + '\n'); process.exit(0); }
-  if (undecided.length > 0) { process.stdout.write(`決まらない: ${undecided.join('、')}\n`); process.exit(3); }
+  if (undecided.length > 0) { process.stdout.write(`決まらない: ${undecided.join('、')}\n`); process.exit(6); }
   const ans = new Map(data.answers.map((a) => [a.id, a.answer]));
   const yes = (id) => ans.get(id) === 'はい';
   const root = args.root;
@@ -1203,6 +1206,7 @@ function decide(args) {
   };
   // 崩れのレポートは、依頼で聞かずに e2e/ の reports/ に書く。一式が 1 つ見つかったとき(道がブラウザ側か API でも)はその一式の reports/、ないときは <リポジトリのいちばん上か、ないときはプロジェクトのフォルダ>/e2e/reports とする。
   const kitOne = scan.kit.configs.length === 1 && scan.kit.items ? scan.kit.items : null;
+  // フォルダのパスを、後ろの区切りの字のない形にそろえるため。
   out.reportsDir = posix(e2ePath(kitOne ? kitOne.dir : path.join(scan.repoRoot || scan.projectDir, 'e2e'), 'reports/').replace(/\/$/, ''));
   if (kitOne) { out.kitLayout = kitOne.layout; out.kitMigrate = kitOne.migrate; }
   const finish = () => {
@@ -1269,6 +1273,7 @@ function decide(args) {
   const kit = kitInfo.items;
   out.kitDir = kit.dir;
   out.e2eTestDirs = kit.testsDirs;
+  // フォルダのパスを、後ろの区切りの字のない形にそろえるため。
   out.screensDir = posix(e2ePath(kit.dir, 'screens/<画面>/', { 画面: scan.componentName }).replace(/\/$/, ''));
   if (isDir(path.resolve(root, req.targetPath))) abort('DB に入れる道では、対象のパスがフォルダで、点検する画面のファイルを 1 つに決められない。', '点検する画面のファイルのパスを書いて、もう一度実行する。');
   if (req.dataOnly) abort('DB の道は、点検用のデータと切り替えのファイルを作らないので、作る範囲「点検用のデータと切り替えだけ」で作るものがない。', '作る範囲を「すべての流れ」にするか、ふだんのデータをファイルで持つ画面のパスを確かめてから、もう一度実行する。');

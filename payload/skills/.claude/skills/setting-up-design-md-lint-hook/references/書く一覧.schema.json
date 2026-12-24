@@ -1,0 +1,23 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["書く一覧", "上書きするファイル", "変更なし"],
+  "properties": {
+    "書く一覧": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["書く先", "一時フォルダの中のパス", "既にあるか"],
+        "properties": {
+          "書く先": { "type": "string", "minLength": 1 },
+          "一時フォルダの中のパス": { "type": "string", "minLength": 1 },
+          "既にあるか": { "type": "boolean" }
+        }
+      }
+    },
+    "上書きするファイル": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "変更なし": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+  }
+}

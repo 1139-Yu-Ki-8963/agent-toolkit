@@ -25,7 +25,9 @@ function argNamesOfTable() {
   const need = new Set();
   for (const l of table) {
     const how = l.split('|')[3];
+    // 表の欄の ` で囲んだ字を取り出し、ないときは括弧の前の字を使うため
     const tick = [...how.matchAll(/`([^`]+)`/g)].map((m) => m[1])[0] ?? how.split(/[(（]/)[0];
+    // パスの中の <名前> の形の置き字を集め、値が要る名前を知るため
     for (const m of tick.matchAll(/<([^<>]+)>/g)) need.add(m[1]);
   }
   return [...need];
@@ -76,8 +78,10 @@ test('最終出力の表の見分け方の山かっこの名前は、すべて�
 test('いいえの行のファイルがないと、終了コード 1 で、その行の名前を標準エラーに出す', () => {
   const r = build({ drop: 'package.json' });
   assert.equal(r.status, 1);
+  // 理由に、準備のファイル(package.json)の名前が出ることを確かめるため
   assert.match(r.stderr, /準備のファイル\(package\.json\)/);
   const noRecord = build({ drop: 'info/記録.json' });
   assert.equal(noRecord.status, 1);
+  // 理由に、最終出力の表の「記録」の行が出ることを確かめるため
   assert.match(noRecord.stderr, /最終出力の表の行「記録」/);
 });

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: write-test-data-plan.mjs が、ないときに書き、同じときに書かず、前からあり中身が違うときに終了コード 3 で書かず、--yes とこの実行で書いたファイルでは書き、読めない下書きで中止することを確かめる
+// 目的: write-test-data-plan.mjs が、ないときに書き、同じときに書かず、前からあり中身が違うときに終了コード 4 で書かず、--yes とこの実行で書いたファイルでは書き、読めない下書きで中止することを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の write-test-data-plan.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -42,9 +42,11 @@ test('ないときは書き、同じときは書かず、この実行で書い�
   const draft = path.join(tmp, 'a', '計画.json'); const list = path.join(tmp, 'a', 'list.json');
   put(draft, plan(1));
   let r = run(draft, e2e, '結合', list);
+  // 書いた計画のパスが出ることを確かめるため
   assert.equal(r.status, 0); assert.match(r.stdout, /書いた: cases\/結合\/テストデータの計画.json/);
   assert.equal(JSON.parse(fs.readFileSync(planPath(e2e), 'utf8')).行[0].作るデータ, '受付前の注文 1 件');
   r = run(draft, e2e, '結合', list);
+  // 2 回目は「同じ」の行が出ることを確かめるため
   assert.equal(r.status, 0); assert.match(r.stdout, /同じ: /);
   put(draft, plan(2));
   r = run(draft, e2e, '結合', list);
@@ -52,13 +54,14 @@ test('ないときは書き、同じときは書かず、この実行で書い�
   assert.equal(JSON.parse(fs.readFileSync(planPath(e2e), 'utf8')).行[0].作るデータ, '受付前の注文 2 件');
 });
 
-test('前からあり中身が違うときは 3 で書かず、--yes で書く', () => {
+test('前からあり中身が違うときは 4 で書かず、--yes で書く', () => {
   const e2e = path.join(tmp, 'b', 'e2e');
   put(planPath(e2e), plan(1));
   const draft = path.join(tmp, 'b', '計画.json'); const list = path.join(tmp, 'b', 'list.json');
   put(draft, plan(3));
   let r = run(draft, e2e, '結合', list);
-  assert.equal(r.status, 3); assert.match(r.stdout, /上書き: cases\/結合\/テストデータの計画.json/);
+  // 上書きする計画のパスが出ることを確かめるため
+  assert.equal(r.status, 4); assert.match(r.stdout, /上書き: cases\/結合\/テストデータの計画.json/);
   assert.equal(JSON.parse(fs.readFileSync(planPath(e2e), 'utf8')).行[0].作るデータ, '受付前の注文 1 件');
   r = run(draft, e2e, '結合', list, '--yes');
   assert.equal(r.status, 0);
@@ -76,17 +79,23 @@ test('欄の抜け、空の値、決まった値の外の値、決まった欄�
   const draft = put(path.join(tmp, 'c', '計画.json'), bad);
   const r = run(draft, e2e, '結合', list);
   assert.equal(r.status, 2);
+  // fixture の欄の抜けのエラーが出ることを確かめるため
   assert.match(r.stderr, /fixture: 欄がない/);
+  // 消し方が空の値だというエラーが出ることを確かめるため
   assert.match(r.stderr, /消し方: 空の値/);
+  // 工程が決まった値の外だというエラーが出ることを確かめるため
   assert.match(r.stderr, /工程: 決まった値/);
+  // 余りの欄のエラーが出ることを確かめるため
   assert.match(r.stderr, /余り: 決まった欄の外の欄/);
   assert.equal(fs.existsSync(planPath(e2e)), false);
 });
 
 test('下書きを読めないときと、JSON でない下書きと、引数の誤りは 2 で、理由の行を出す', () => {
   let r = run(path.join(tmp, 'ない.json'), tmp, '結合', path.join(tmp, 'l.json'));
+  // 理由と次にすることの 2 行が出ることを確かめるため
   assert.equal(r.status, 2); assert.match(r.stderr, /^理由: /m); assert.match(r.stderr, /^ユーザーが次にすること: /m);
   r = run(put(path.join(tmp, 'd', '計画.json'), '# 計画\n'), tmp, '結合', path.join(tmp, 'l.json'));
+  // JSON として読めないというエラーが出ることを確かめるため
   assert.equal(r.status, 2); assert.match(r.stderr, /JSON として読めない/);
   assert.equal(run().status, 2);
 });

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: このスキルの scripts/render-html.js と scripts/check-test-cases-json.js が、designing-black-box-test-cases の同じ名前のファイルと 1 字も違わないかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 2 つ上の scripts/render-html.js と check-test-cases-json.js と、隣のフォルダの designing-black-box-test-cases の scripts の同じ名前のファイル
+// 読むもの: このテストの 2 つ上の scripts/render-html.js と check-test-cases-json.js と、隣のフォルダの designing-black-box-test-cases の scripts の同じ名前のファイル。このスキルと designing-black-box-test-cases の references/テストケースの JSON の形.schema.json と references/テストケースの JSON の形.つながり.json
 // 書くもの: なし
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test } from 'node:test';

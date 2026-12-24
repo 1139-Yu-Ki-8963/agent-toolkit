@@ -35,17 +35,20 @@ function run(argv) {
     catch (e) { throw new Stop('崩れの一覧の文面を作れない(' + firstLine(e.message) + ')。', '標準エラーの理由を確かめてから、もう一度実行する。'); }
     const r = texts(['summary-list', '--tmp', tmp, '--render-line', line]);
     if (r.status !== 0) throw new Stop('崩れの一覧の文面を作れない(' + firstLine(r.stderr) + ')。', '標準エラーの理由を確かめてから、もう一度実行する。');
+    // 塊の間の空の行を、いつも 1 行にするため。
     parts.push(r.stdout.replace(/\n+$/, ''));
   }
   if (inp['準備の一式の形'] === '前の形') {
     const r = texts(['done', '--tmp', tmp]);
     if (r.status !== 0) throw new Stop('準備の一式を新しい形へ移す手順の文面を作れない(' + firstLine(r.stderr) + ')。', '標準エラーの理由を確かめてから、もう一度実行する。');
     const at = r.stdout.indexOf(MIGRATE);
+    // 塊の間の空の行を、いつも 1 行にするため。
     if (at >= 0) parts.push(r.stdout.slice(at).replace(/\n+$/, ''));
   }
   // 使う人に聞けずにアダプタの記録を追加しなかったときに、追加する方法を、完了の報告の前に見せるため。
   const unasked = path.join(tmp, UNASKED);
   if (fs.existsSync(unasked)) {
+    // 塊の間の空の行を、いつも 1 行にするため。
     try { parts.push(fs.readFileSync(unasked, 'utf8').replace(/\n+$/, '')); }
     catch (e) { throw new Stop(unasked + ' を読めない(' + firstLine(e.message) + ')。', 'OS の一時フォルダを読めるかを確かめてから、もう一度実行する。'); }
   }

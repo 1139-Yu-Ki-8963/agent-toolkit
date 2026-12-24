@@ -18,6 +18,7 @@ function tokenize(line) {
   let cur = null, quoted = false;
   for (const ch of line) {
     if (ch === '"') { quoted = !quoted; cur = cur === null ? '' : cur; continue; }
+    // 引用符の中の空白では、引数を分けないため。
     if (!quoted && /\s/.test(ch)) { if (cur !== null) { out.push(cur); cur = null; } continue; }
     cur = (cur === null ? '' : cur) + ch;
   }
@@ -30,6 +31,7 @@ function tokenize(line) {
 function parseCommand(line) {
   const words = tokenize(line);
   const env = {};
+  // コマンドの前に書かれた環境変数を、引数と分けて渡すため。
   while (words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0])) { const w = words.shift(); const i = w.indexOf('='); env[w.slice(0, i)] = w.slice(i + 1); }
   if (!words.length) throw new Error('コマンドがない: ' + line);
   return { env, cmd: words[0], args: words.slice(1) };

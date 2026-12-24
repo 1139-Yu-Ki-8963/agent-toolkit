@@ -79,6 +79,7 @@ function links(name, docs, groups = ['店員', '店長']) {
   fs.mkdirSync(root, { recursive: true });
   for (const [file, lines] of Object.entries(docs)) fs.writeFileSync(path.join(root, file), lines.join('\n'));
   const cand = findLines(root, ['/a/list'], { 権限のグループの名前: groups })[0].候補[0];
+  // 集まった行の組だけを比べるので、順を除く
   return cand.つながりの行.map((l) => `${l.ファイル}:${l.行}`).sort();
 }
 

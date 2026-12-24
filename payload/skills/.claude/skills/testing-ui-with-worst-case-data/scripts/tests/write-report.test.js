@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: write-report.js のテスト。書く先に崩れのレポートがないときは書いて終了コード 0、中身が同じときは書かずに 0、中身が違うときは書かずに終了コード 3 と上書きするファイルの行、--answer overwrite で上書きして 0、レポートを作れないときと引数の誤りで標準エラーの「理由: 」「ユーザーが次にすること: 」の 2 行と終了コード 2 になることと、report-line.txt と compare.json を書くことを、架空の見本で確かめる。
+// 目的: write-report.js のテスト。書く先に崩れのレポートがないときは書いて終了コード 0、中身が同じときは書かずに 0、中身が違うときは書かずに終了コード 4 と上書きするファイルの行、--answer overwrite で上書きして 0、レポートを作れないときと引数の誤りで標準エラーの「理由: 」「ユーザーが次にすること: 」の 2 行と終了コード 2 になることと、report-line.txt と compare.json を書くことを、架空の見本で確かめる。
 // 引数: なし(node で直接実行する)
 // 読むもの: scripts/write-report.js、scripts/tests/.fixtures/render-report-sample/ の架空の見本、ツールのフォルダの mustache(render-report.js が読む)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -30,7 +30,7 @@ function setup() {
 }
 const run = (s, ...extra) => spawnSync(process.execPath, [SCRIPT, '--tmp', s.tmp, ...extra], { cwd: s.work, encoding: 'utf8' });
 
-test('書く先にないときは、レポートの置き場を作って書き、同じ中身のときは書かず、違う中身のときは書かずに 3 と上書きするファイルを出す', () => {
+test('書く先にないときは、レポートの置き場を作って書き、同じ中身のときは書かず、違う中身のときは書かずに 4 と上書きするファイルを出す', () => {
   const s = setup();
   try {
     const first = run(s);
@@ -47,7 +47,7 @@ test('書く先にないときは、レポートの置き場を作って書き�
 
     fs.writeFileSync(s.dest, '前の実行の崩れのレポート\n');
     const diff = run(s);
-    assert.equal(diff.status, 3, diff.stderr);
+    assert.equal(diff.status, 4, diff.stderr);
     assert.equal(diff.stdout, '上書きするファイル: e2e/reports/会員の一覧.崩れのレポート.html\n');
     assert.equal(fs.readFileSync(s.dest, 'utf8'), '前の実行の崩れのレポート\n', '違うときは書かない');
 

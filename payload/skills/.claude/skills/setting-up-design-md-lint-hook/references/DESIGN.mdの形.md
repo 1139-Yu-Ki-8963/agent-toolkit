@@ -1,65 +1,10 @@
 # DESIGN.md の形
 
-このファイルは、このスキルが読む DESIGN.md の形を決めます。形は、Google の DESIGN.md の仕様の形に、規則を番号で指すための規則の塊と、出典の一覧を追加した形です。
-
-## 目次
-
-- ファイルの置き場と名前
-- 全体の形
-- 規則の書き方
-
-## ファイルの置き場と名前
-
-- DESIGN.md は、プロジェクトの直下に置く。
-- ファイルの名前は `DESIGN.md` とする。
-
-## 全体の形
-
-DESIGN.md は、頭の front matter と、本文の節を、この順に持つ。
-
-```markdown
----
-version: alpha
-name: <プロジェクトの名前>
-description: <プロジェクトの画面の一言の説明>
-colors:
-  primary: "#0017C1"
-  text: "#1A1A1C"
-typography:
-  body-md:
-    fontFamily: Example Sans
-    fontSize: 16px
-    fontWeight: 400
-    lineHeight: 1.7
-rounded:
-  sm: 4px
-spacing:
-  sm: 8px
-  md: 16px
----
-
-# <プロジェクトの名前> のデザインの決まり
-
-## Overview
-## Colors
-## Typography
-## Layout
-## Elevation & Depth
-## Shapes
-## Motion
-## Components
-## Accessibility
-## Sources
-```
-
-- front matter のトークンは、平らなキーで書く。このスキルは、`colors`、`rounded`、`spacing` の値と、`typography` の各名前の `fontSize` の値を、lint の許す値にする。
-- 色の値は、`#RRGGBB` などの CSS の色で書く。大きさの値は、`px`、`em`、`rem` のどれかの単位を付けた文字列で書く(例: `16px`)。
-- 本文の節は、上の 10 個の `## ` の見出しを、この順に持つ。`## Colors` から `## Accessibility` までの 8 個の節は、規則の塊を置く。当たる規則がない節は、見出しの下に「規則なし」とだけ書く。
-- 規則の番号の頭の語は、節ごとに決まる。`## Colors` は `Colors`、`## Typography` は `Typography`、`## Layout` は `Layout`、`## Elevation & Depth` は `Elevation`、`## Shapes` は `Shapes`、`## Motion` は `Motion`、`## Components` は `Components`、`## Accessibility` は `Accessibility` とする。
+このファイルは、このスキルが読む DESIGN.md の本文の、規則の塊の形を決めます。
 
 ## 規則の書き方
 
-規則を置く 8 個の節の中の規則は、1 つずつ、次の形の塊で書く。
+`## Colors` のような節の中の規則は、1 つずつ、次の形の塊で書く。
 
 ```markdown
 ### Colors-01: 本文の文字と背景の色の比は 4.5:1 以上とする

@@ -17,6 +17,7 @@ const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-c
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const w = (p, s) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, s); };
 const r = (e2e, rel) => fs.readFileSync(path.join(e2e, rel), 'utf8');
+// 中止のときの「理由: 」と「ユーザーが次にすること: 」が、どちらも「。」で終わる形を見分ける
 const twoLines = (x) => assert.match(x.stderr, /^理由: .+。\nユーザーが次にすること: .+。$/m);
 // secrets/users.env の値は、read-masked.mjs と同じく node の parseEnv で読むので、# から後ろを注記として読まない字にする。
 const SECRET = 'Zq7-kd92xY';
@@ -49,10 +50,10 @@ const PLAN = { 工程: '結合', 戻ったとき: false, テストのファイ�
 const ROW = { ID: 'TC-01', 落ちた実行: 'work/results/all-1', 分類: 'コードの誤り', 原因: '「返す|返却」のボタンが見つからない', '4 点の点検': '操作する人 通った、事前データと場面 通った、手順のとおり 外れた、確かめる文 見ていない', '判定(はいの数/人数)': 'なし', 根拠: 'cases/結合/結合-TC-01.e2e.ts:9', 直したファイル: 'cases/結合/結合-TC-01.e2e.ts', 直したか: 'はい', 変える前の確かめる文: 'なし', 変えた後の確かめる文: 'なし' };
 const FIX = { 工程: '結合', 直すファイル: [{ パス: 'cases/結合/結合-TC-01.e2e.ts', ID: ['TC-01'], 根拠: [], 全文: TEST.全文 }, { パス: 'cases/結合/テストデータの計画.json', ID: ['TC-01'], 根拠: [], 全文: '# 結合のテストデータの計画\n\n本を 1 冊追加する。\n' }], 追加する提案: [], 改造した部品: [], 仕分けの行: [ROW] };
 
-test('案: compare は突き合わせの上書きだけを 3 で出し、proposals は欄「テストケースの修正の提案」の最後に提案を追加し、write はテストのファイルと 0 行の仕分けを書いて突き合わせを書かない', () => {
+test('案: compare は突き合わせの上書きだけを 4 で出し、proposals は欄「テストケースの修正の提案」の最後に提案を追加し、write はテストのファイルと 0 行の仕分けを書いて突き合わせを書かない', () => {
   const e2e = make();
   let x = run(e2e, 'compare', PLAN);
-  assert.equal(x.status, 3, x.stderr);
+  assert.equal(x.status, 4, x.stderr);
   assert.equal(x.stdout, '上書き: cases/結合/突き合わせ.json\n');
   assert.equal(r(e2e, 'cases/結合/突き合わせ.json'), MATCH);
   x = run(e2e, 'proposals', PLAN);
@@ -81,7 +82,7 @@ test('案: compare は突き合わせの上書きだけを 3 で出し、proposa
   assert.equal(x.stdout, '同じなので書かない: cases/結合/結合-TC-01.e2e.ts\n同じなので書かない: cases/結合/仕分け.json\n');
 });
 
-test('案: 部品を持つ戻ったときの案は、部品を書いて 3 で終わり、仕分けを書かない。伏せた字の元の文を持つ提案は、パスワードの字のまま持つ行と同じ行とする', () => {
+test('案: 部品を持つ戻ったときの案は、部品を書いて 5 で終わり、仕分けを書かない。伏せた字の元の文を持つ提案は、パスワードの字のまま持つ行と同じ行とする', () => {
   const e2e = make();
   const part = { パス: 'lib/nav.ts', 全文: `${HEAD}export const go = () => 1;\n`, 何を調べて書いたか: '返却の一覧へたどる部品を書いた' };
   const plan = { ...PLAN, 戻ったとき: true, 部品: [part], 実行しない行の提案: [{ ...PROPOSAL, ID: 'TC-03', 元の文: '1. 「<パスワードの字>」を入れる。' }] };
@@ -89,7 +90,7 @@ test('案: 部品を持つ戻ったときの案は、部品を書いて 3 で終
   assert.equal(x.status, 0, x.stderr);
   assert.equal(x.stdout, '');
   x = run(e2e, 'write', plan);
-  assert.equal(x.status, 3, x.stderr);
+  assert.equal(x.status, 5, x.stderr);
   assert.equal(x.stdout, '書いた: cases/結合/結合-TC-01.e2e.ts\n書いた: lib/nav.ts\n');
   assert.equal(fs.existsSync(path.join(e2e, 'cases/結合/仕分け.json')), false);
 });
@@ -103,14 +104,15 @@ test('パスワードの値を持つ今の部品を、伏せた形の同じ中�
   assert.equal(x.status, 0, x.stderr);
   assert.ok(!x.stdout.includes('lib/fixtures.ts'));
   x = run(e2e, 'write', fix);
-  assert.equal(x.status, 3, x.stderr);
+  assert.equal(x.status, 5, x.stderr);
+  // 中身の同じ lib/fixtures.ts を書かないと出ることを確かめる
   assert.match(x.stdout, /^同じなので書かない: lib\/fixtures\.ts$/m);
   assert.equal(r(e2e, 'lib/fixtures.ts'), before);
   assert.ok(!x.stdout.includes(SECRET) && !x.stderr.includes(SECRET));
   // 伏せた形でも違う中身(本の数を変えた)は「上書き:」に出す。
   const changed = { ...fix, 直すファイル: [{ ...fix.直すファイル[0], 全文: masked.replace('[]', '[1]') }] };
   x = run(e2e, 'compare', changed);
-  assert.equal(x.status, 3);
+  assert.equal(x.status, 4);
   assert.equal(x.stdout, '上書き: lib/fixtures.ts\n');
 });
 
@@ -124,6 +126,7 @@ test('パスワードの語のない行の値も、secrets/generated.env にあ�
   let x = run(e2e, 'compare', fix);
   assert.equal(x.status, 0, x.stdout + x.stderr);
   x = run(e2e, 'write', fix);
+  // 中身の同じ lib/seed.ts を書かないと出ることを確かめる
   assert.match(x.stdout, /^同じなので書かない: lib\/seed\.ts$/m);
   assert.equal(r(e2e, 'lib/seed.ts'), before);
   assert.ok(!x.stdout.includes(GEN) && !x.stderr.includes(GEN));
@@ -134,7 +137,7 @@ test('直し方: compare はテストデータの計画の上書きを出し、w
   w(path.join(e2e, 'cases/結合/仕分け.json'), `${JSON.stringify({ 工程: '結合', 行: [{ ID: 'TC-02', 落ちた実行: 'work/results/all-1', 分類: '時々落ちる', 原因: 'a', '4 点の点検': 'なし', '判定(はいの数/人数)': 'なし', 根拠: 'b', 直したファイル: 'c.ts', 直したか: 'はい', 変える前の確かめる文: 'なし', 変えた後の確かめる文: 'なし' }] }, null, 2)}\n`);
   const fix = { ...FIX, 追加する提案: [PROPOSAL] };
   let x = run(e2e, 'compare', fix);
-  assert.equal(x.status, 3, x.stderr);
+  assert.equal(x.status, 4, x.stderr);
   assert.equal(x.stdout, '上書き: cases/結合/テストデータの計画.json\n上書き: cases/結合/突き合わせ.json\n');
   x = run(e2e, 'write', fix);
   assert.equal(x.status, 0, x.stderr);
@@ -176,6 +179,7 @@ test('引数の誤り、JSON でない案、どちらの形でもない案、工
   assert.equal(x.status, 2);
   x = run(e2e, 'compare', '{ 壊れた');
   assert.equal(x.status, 2);
+  // 「理由: 」の行が、JSON として読めないことを持つことを確かめる
   assert.match(x.stderr, /^理由: .*JSON として読めない/m);
   twoLines(x);
   x = run(e2e, 'compare', { 工程: '結合' });
@@ -193,6 +197,7 @@ test('読めないファイルと書けないフォルダは 1 で、理由と�
   fs.chmodSync(path.join(e2e, 'lib', 'fixtures.ts'), 0o000);
   let x = run(e2e, 'compare', { ...FIX, 直すファイル: [{ パス: 'lib/fixtures.ts', ID: ['TC-01'], 根拠: [], 全文: 'x' }] });
   assert.equal(x.status, 1);
+  // 読めないファイル名と、権限を確かめる指示の 2 行を確かめる
   assert.match(x.stderr, /^理由: lib\/fixtures\.ts を読めない。\nユーザーが次にすること: ファイルの権限を確かめてから、もう一度実行する。$/m);
   e2e = make();
   fs.mkdirSync(path.join(e2e, 'cases', '結合'), { recursive: true });
@@ -200,6 +205,7 @@ test('読めないファイルと書けないフォルダは 1 で、理由と�
   x = run(e2e, 'write', PLAN);
   fs.chmodSync(path.join(e2e, 'cases', '結合'), 0o755);
   assert.equal(x.status, 1);
+  // 書けないファイル名と、フォルダの権限を確かめる指示の 2 行を確かめる
   assert.match(x.stderr, /^理由: cases\/結合\/結合-TC-01\.e2e\.ts を書けない。\nユーザーが次にすること: フォルダの権限を確かめてから、もう一度実行する。$/m);
 });
 

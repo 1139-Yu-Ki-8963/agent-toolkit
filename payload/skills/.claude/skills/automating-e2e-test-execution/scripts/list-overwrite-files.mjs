@@ -3,7 +3,7 @@
 // 引数: <工程> "<案の JSON>"(<e2e のフォルダ> をカレントのフォルダにして実行する。案の JSON は、step 3-1 で check-test-file-plan.mjs が合格にした JSON)
 // 読むもの: 案の JSON(欄「戻ったとき」と「実行しない行」)、戻ったときが false のときの cases/<工程>/テストケースの場所.json が指す元のテストケースの JSON(欄「ID」だけ)、探す範囲のファイルとフォルダがあるか、このスクリプトの 1 つ上の assets/e2e-layout.json
 // 書くもの: なし(標準出力に、1 件 1 行で「<削除か上書きか作り直し>: <e2e のフォルダからのパス>」を出す。フォルダのパスは末尾に / を付ける。終了コード 2 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行を出す)
-// 終了コード: 3 は削除の件が 1 件以上。4 は削除の件が 0 件で、上書きか作り直しの件が 1 件以上。0 はどの件も 0 件。2 は呼び出しの誤りか、読むファイルを読めない
+// 終了コード: 0 はどの件も 0 件。2 は呼び出しの誤りか、読むファイルを読めない。4 は削除の件が 0 件で、上書きか作り直しの件が 1 件以上。5 は削除の件が 1 件以上
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,6 +39,7 @@ export function main(argv) {
     let names = [];
     try { names = fs.readdirSync(casesDir); } catch (e) { if (e.code !== 'ENOENT') stop(2, `${casesDir} を読めない(${e.code ?? e.message})。`, 'フォルダの権限を確かめてから、もう一度実行する。'); }
     const head = `${stage}-`, tail = '.e2e.ts';
+    // テストのファイルを名前の順に並べ、一覧の順を毎回同じにするため
     for (const name of names.sort()) {
       if (!name.startsWith(head) || !name.endsWith(tail) || name.length <= head.length + tail.length) continue;
       const id = name.slice(head.length, -tail.length);
@@ -51,6 +52,7 @@ export function main(argv) {
     for (const name of fs.existsSync(tryDir) ? fs.readdirSync(tryDir).sort() : []) {
       const file = path.join(tryDir, name);
       if (!name.startsWith('試し-')) continue;
+      // 名前が .e2e.ts で終わらないものを選び、消さずに案内するため
       if (!/\.e2e\.ts$/u.test(name) || !fs.statSync(file).isFile()) { console.error(`案内: ${file}: 試しのファイルの形(試し-<工程>-<ID>.e2e.ts のファイル)でないので、消さない。要らなければ e2e のフォルダの外に移す`); continue; }
       const owner = tryFileOwner(name, fs.readFileSync(file, 'utf8'));
       if (!owner) console.error(`案内: ${file}: ${TRY_UNKNOWN}`);
@@ -63,8 +65,8 @@ export function main(argv) {
   }
 
   for (const [kind, p] of found) console.log(`${kind}: ${p}`);
-  if (found.some(([k]) => k === '削除')) return 3;
+  if (found.some(([k]) => k === '削除')) return 5;
   return found.length > 0 ? 4 : 0;
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exit(main(process.argv.slice(2)));
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exit(main(process.argv.slice(2)));

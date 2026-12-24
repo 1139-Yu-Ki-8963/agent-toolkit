@@ -53,6 +53,7 @@ test('check-scenarios-html.js は、単体・結合・総合の切り替えが�
   const bad = (name, text) => { const f = path.join(tmp, name + '.html'); fs.writeFileSync(f, text); return check('結合', f); };
   let r = bad('switch', html.replace('<div class="ssub">', '<div class="swrow"><a class="sw" data-s="単体" href="#scn">単体</a></div><div class="ssub">'));
   assert.equal(r.status, 1); assert.ok(r.stdout.includes('切り替え'), r.stdout);
+  // 一覧の行と流れの行を 1 組だけ消して、件数の違いを見つけるかを見る
   r = bad('rows', html.replace(/<tr class="scn-row"[\s\S]*?<\/tr>\s*<tr class="scn-flow"[\s\S]*?<\/tr>/, ''));
   assert.equal(r.status, 1); assert.ok(r.stdout.includes('件数'), r.stdout);
   r = bad('data', html.replace('"確かめる範囲":"', '"確かめる範囲":"違う'));
@@ -68,6 +69,7 @@ test('check-scenarios-html.js は、業務の絞り込みが効かない HTML �
   let r = check('販売と在庫', nofilt);
   assert.equal(r.status, 1); assert.ok(r.stdout.includes('絞り込み'), r.stdout);
   const moved = path.join(tmp, 'moved.html');
+  // 業務の見出しの 1 つだけを書き換えて、ほかの箇所を変えずに外れを作る
   fs.writeFileSync(moved, base.replace(/(<details class="grp bgrp" open data-dom="d0" data-biz="d0b0">[\s\S]*?<\/details>)/, (m) => m.replace('<summary><b>受注</b>', '<summary><b>返品</b>')));
   r = check('販売と在庫', moved);
   assert.equal(r.status, 1); assert.ok(r.stdout.includes('塊'), r.stdout);

@@ -1,30 +1,20 @@
 #!/usr/bin/env node
-// 目的: read-design-md.mjs が、DESIGN.md の規則とトークンと合わない点を JSON に書くことと、中止の 4 つの条件(front matter がない、規則が 0 件、見出しの形が違う、頭の語と節の見出しの最初の語が違う)で終了コード 1、読めないときと呼び出しの誤りで終了コード 2 と 2 行を出すことを確かめる
+// 目的: read-design-md.mjs が、DESIGN.md の規則と出典の引用とトークンと合わない点を読むことと、中止の 4 つの条件(front matter がない、規則が 0 件、見出しの形が違う、頭の語と節の見出しの最初の語が違う)で、理由と次にすることを持つ誤りを投げることを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の read-design-md.mjs
-// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 書くもの: なし
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
-import { test, after } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { DesignFormError, readDesign } from '../read-design-md.mjs';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'read-design-md.mjs');
-const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'read-design-md-'));
-after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-let n = 0;
+// 読めたときは status 0 と読んだ中身を、形と違うときは status 1 と理由と次にすることを返す。
 const run = (text) => {
-  n++;
-  const design = path.join(tmp, `DESIGN-${n}.md`);
-  const out = path.join(tmp, `rules-${n}.json`);
-  fs.writeFileSync(design, text);
-  const r = spawnSync(process.execPath, [script, design, out], { encoding: 'utf8' });
-  return { ...r, out, json: fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, 'utf8')) : null };
+  try { return { status: 0, stderr: '', json: readDesign(text) }; } catch (e) {
+    if (!(e instanceof DesignFormError)) throw e;
+    return { status: 1, stderr: `理由: ${e.reason}\nユーザーが次にすること: ${e.next}\n`, json: null };
+  }
 };
-const lastLine = (s) => JSON.parse(s.trim().split('\n').at(-1));
 const STOP_NEXT = 'ユーザーが次にすること: generating-design-decision-record で決めてから、generating-design-md-and-system-html で DESIGN.md を作り直して、もう一度依頼する。';
 
 const FRONT = `---
@@ -79,11 +69,11 @@ const RULE1 = `### Colors-01: 本文の文字の色は \`colors.text\` とする
 test('DESIGN.md から、消した規則を除く規則とトークンを書き、塊の行の抜けを合わない点に入れる', () => {
   const r = run(FRONT + SECTIONS(`${RULE1}\n### Colors-02: (消した規則)\n### Colors-03: 見出しの色は \`colors.primary\` とする`));
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(lastLine(r.stdout), { 規則の数: 2, 合わない点の数: 5 });
+  assert.deepEqual([r.json.rules.length, r.json.mismatches.length], [2, 5]);
   const [a, b] = r.json.rules;
-  assert.deepEqual(a, { id: 'Colors-01', section: 'Colors', section_title: 'Colors', line: 24, text: '本文の文字の色は `colors.text` とする', weight: 'できれば直す', where: 'コード', pass_example: '`color: #1A1A1C;`', fail_example: '`color: #333333;`' });
+  assert.deepEqual(a, { id: 'Colors-01', section: 'Colors', section_title: 'Colors', line: 24, text: '本文の文字の色は `colors.text` とする', quote: '本文は墨の色', weight: 'できれば直す', where: 'コード', pass_example: '`color: #1A1A1C;`', fail_example: '`color: #333333;`' });
   // 重さと確かめる場所の行がない規則は、既定の値になり、塊の行の抜けを 1 行ずつ合わない点に入れる。
-  assert.deepEqual(b, { id: 'Colors-03', section: 'Colors', section_title: 'Colors', line: 31, text: '見出しの色は `colors.primary` とする', weight: '直す', where: 'コードと画面', pass_example: 'なし', fail_example: 'なし' });
+  assert.deepEqual(b, { id: 'Colors-03', section: 'Colors', section_title: 'Colors', line: 31, text: '見出しの色は `colors.primary` とする', quote: '', weight: '直す', where: 'コードと画面', pass_example: 'なし', fail_example: 'なし' });
   assert.equal(r.json.mismatches.length, 5);
   assert.ok(r.json.mismatches.every((m) => m.startsWith('31 行目の規則 Colors-03 の塊が、')));
   assert.deepEqual(r.json.tokens.colors, { primary: '#0017C1', text: '#1A1A1C' });
@@ -152,13 +142,11 @@ test('頭の語が節の見出しの最初の語と違うときと、Overview �
   assertStop(run(FRONT + SECTIONS(RULE1) + '### Colors-06: 出典の規則\n'), '規則 Colors-06 の頭の語が、節の見出しの最初の語「Sources」と違う');
 });
 
-test('読めないときと呼び出しの誤りは、終了コード 2 と 2 行', () => {
-  let r = spawnSync(process.execPath, [script, path.join(tmp, 'ない.md'), path.join(tmp, 'x.json')], { encoding: 'utf8' });
-  assert.equal(r.status, 2);
-  assert.match(r.stderr, /^理由: DESIGN\.md .+ を読めない\(ENOENT\)。\nユーザーが次にすること: .+\n$/);
-  r = spawnSync(process.execPath, [script], { encoding: 'utf8' });
-  assert.equal(r.status, 2);
-  assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+\n$/);
+test('出典の行のいちばん外の「」の中を、引用として読む。出典の行がないときは空にする', () => {
+  // 引用の中に「」がある出典の行に置き換える。
+  const quote = run(FRONT + SECTIONS(RULE1.replace(/- 出典: .*/, '- 出典: S3 「D3: 部品「送信」の button」'))).json.rules[0].quote;
+  assert.equal(quote, 'D3: 部品「送信」の button');
+  assert.equal(run(FRONT + SECTIONS(RULE1.replace(/- 出典: .*\n/, ''))).json.rules[0].quote, '');
 });
 
 test('コードブロックの中の見出しを読まず、重さの行の値はそのまま読み、節の見出しの全文を section_title に書く', () => {
@@ -210,7 +198,7 @@ test('行「決まりの対象:」を持つ塊と持たない塊の両方を、�
   const b = run(FRONT + SECTIONS(RULE1));
   assert.equal(a.status, 0, a.stderr);
   assert.equal(b.status, 0, b.stderr);
-  assert.deepEqual(lastLine(a.stdout), { 規則の数: 1, 合わない点の数: 0 });
+  assert.deepEqual([a.json.rules.length, a.json.mismatches.length], [1, 0]);
   assert.deepEqual(a.json.rules.map(({ line, ...r }) => r), b.json.rules.map(({ line, ...r }) => r));
   assert.deepEqual(a.json.mismatches, []);
 });

@@ -44,6 +44,7 @@ function checkEvidence(ev, e2e, where, errors) {
   }
   const full = [path.resolve(e2e, ev.file), path.resolve(e2e, '..', ev.file)].find((p) => fs.existsSync(p) && fs.statSync(p).isFile());
   if (!full) { ng(errors, where, `根拠のファイル ${ev.file} がない`, 'file を、e2e のフォルダかアプリのリポジトリからのパスで、あるファイルにする'); return; }
+  // 根拠のファイルを改行の種類によらず行に分け、指定の行番号の行を取り出すため
   const line = fs.readFileSync(full, 'utf8').split(/\r?\n/)[ev.line - 1];
   if (line === undefined) { ng(errors, where, `${ev.file} に ${ev.line} 行目がない`, `line を、${ev.file} の行の数以下にする`); return; }
   const parts = ev.quote.split(PASSWORD_MARK).filter((s) => s !== '');
@@ -59,8 +60,10 @@ function checkEvidenceList(list, e2e, where, errors) {
 
 // 定義の置き場の path(<…> と末尾の **)を、e2e のフォルダからの相対のパスに当てる正規表現にする。values の <名前> は、その値の字に当てる。
 const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, (c) => `\\${c}`);
+// 置き場の path を <名前> と ** の区切りで分け、区切りも残して正規表現を組み立てるため
 const placeRe = (p, values) => new RegExp(`^${p.split(/(<[^>]+>|\*\*)/).map((x) => {
   if (x === '**') return '.+';
+  // <名前> の形の区切りから、名前だけを取り出すため
   const name = x.match(/^<([^>]+)>$/)?.[1];
   if (name === undefined) return esc(x);
   return values[name] !== undefined ? esc(values[name]) : '[^/]+';
@@ -69,8 +72,11 @@ const placeRe = (p, values) => new RegExp(`^${p.split(/(<[^>]+>|\*\*)/).map((x) 
 // 絶対パスと、..、.、空の区切りを持つパスは、どの置き場にも当てない。
 export function placeOf(file, values = {}) {
   if (typeof file !== 'string' || path.isAbsolute(file) || file.split('/').some((x) => x === '..' || x === '.' || x === '')) return null;
+  // path の <名前> と ** の数を数え、どれだけ広く当たる置き場かを比べるため
   const wild = (p) => (p.match(/<[^>]+>|\*\*/g) ?? []).length;
+  // path から <名前> と ** を除いた字の長さを数え、どれだけ具体的な置き場かを比べるため
   const literal = (p) => p.replace(/<[^>]+>|\*\*/g, '').length;
+  // 当たる置き場のうち、ワイルドカードが少なく、次に固定の字が長いものを先にするため
   return layout.places.filter((p) => placeRe(p.path, values).test(file)).sort((a, b) => wild(a.path) - wild(b.path) || literal(b.path) - literal(a.path))[0] ?? null;
 }
 // このスキルが作るか書き換える置き場に当たるかを見る。project が true のときは、持ち主がプロジェクトの置き場だけに限る。
@@ -97,10 +103,13 @@ export function checkClassify(r, e2e, ids, errors) {
       if (row.提案 !== null && !['元の文', '直す案', '根拠'].every((x) => text(row.提案?.[x]))) ng(errors, where, '提案が、元の文、直す案、根拠の 3 つを持たない', '提案を { 元の文, 直す案, 根拠 } にするか、突き合わせに同じ行があるときは null にする');
     } else if (row?.提案 !== null) ng(errors, where, '分類が保留(テストケースの修正の提案)でないのに、提案が null でない', '提案を null にする');
     if (pt.確かめる文 === '外れた') {
+      // 照らした期待結果の番号が、数字だけの字かを確かめるため
       if (!text(row?.変える前の確かめる文) || typeof row?.照らした期待結果の番号 !== 'string' || !/^\d+$/.test(row.照らした期待結果の番号)) ng(errors, where, '確かめる文が外れたのに、変える前の確かめる文か、照らした期待結果の番号(数字の字)がない', '落ちた expect の文と、それが確かめる期待結果の番号を書く');
     } else if (row?.変える前の確かめる文 !== null || row?.照らした期待結果の番号 !== null) ng(errors, where, '確かめる文が外れていないのに、変える前の確かめる文か、照らした期待結果の番号が null でない', '2 つを null にする');
   });
+  // 分類がアプリの不具合の行の ID を並べ、順によらず比べられるようにするため
   const want = r.行.filter((x) => x?.分類 === 'アプリの不具合').map((x) => x.ID).sort();
+  // 判定にかける行も同じ順に並べ、期待の ID と 1 件ずつ比べるため
   const got = Array.isArray(r.判定にかける行) ? [...r.判定にかける行].sort() : null;
   if (!got || got.length !== want.length || got.some((v, i) => v !== want[i])) ng(errors, '判定にかける行', `判定にかける行(${got ? got.join('、') || 'なし' : '配列でない'})が、分類がアプリの不具合の行の ID(${want.join('、') || 'なし'})と同じでない`, '判定にかける行を、分類がアプリの不具合の行の ID の配列にする');
 }
@@ -178,4 +187,4 @@ export function main(argv) {
   return errors.length > 0 ? 1 : 0;
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exit(main(process.argv.slice(2)));
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exit(main(process.argv.slice(2)));

@@ -13,6 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TINY_PNG, sampleInventory, sampleMeasured } from '../make-sample.mjs';
+import { packInventory } from '../inventory-file.mjs';
 import { AJV_SKIP } from './ajv-skip.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -27,7 +28,12 @@ function setup() {
   const project = path.join(root, 'project');
   const orig = path.join(project, 'design-inventory-results', '2026-01-01-0000');
   fs.mkdirSync(orig, { recursive: true });
-  fs.writeFileSync(path.join(orig, '画面の見た目の現状調査結果.json'), `${JSON.stringify(sampleInventory(), null, 2)}\n`);
+  fs.writeFileSync(path.join(orig, '画面の見た目の現状調査結果.json'), `${JSON.stringify(packInventory(sampleInventory()), null, 2)}\n`);
+  // 見本の引用がある、プロジェクトのファイル
+  for (const [rel, text] of [['app/css/main.css', '/* 1 */\nbody {\n  color: #333333;\n  font-size: 14px;\n}\n'], ['docs/auth.md', '# 権限\n\n## 店員\n\n- 店員は、注文の検索(/orders/search)を開ける。\n']]) {
+    fs.mkdirSync(path.dirname(path.join(project, rel)), { recursive: true });
+    fs.writeFileSync(path.join(project, rel), text);
+  }
   fs.writeFileSync(path.join(orig, '画面の見た目の現状調査結果.html'), '<p>元の報告</p>\n');
   const temp = path.join(root, 'temp');
   fs.mkdirSync(path.join(temp, '測定'), { recursive: true });
@@ -78,6 +84,15 @@ test('確かめは、回数の式、出どころ、依頼の画面の抜けを�
   assert.match(c.stderr, /回数/);
   assert.match(c.stderr, /出どころ/);
   assert.match(c.stderr, /\/extra が.*0 回/);
+});
+
+test('古い形の元の結果は、流し直す案内を出して 1 で止まる', { skip: AJV_SKIP }, () => {
+  const s = setup();
+  fs.writeFileSync(path.join(s.orig, '画面の見た目の現状調査結果.json'), JSON.stringify(sampleInventory()));
+  const r = run('build-augmented.mjs', s.orig, s.temp, s.out, '2026-01-01T00:01:00');
+  assert.equal(r.status, AJV_SKIP ? 2 : 1);
+  if (!AJV_SKIP) assert.match(r.stderr, /^理由: .+古い形.+\nユーザーが次にすること: .*流し直す/);
+  assert.equal(fs.existsSync(s.out), false);
 });
 
 test('結果のフォルダが既にあるときは 1、引数が足りないときは 2 で、理由を標準エラーに出す', { skip: AJV_SKIP }, () => {

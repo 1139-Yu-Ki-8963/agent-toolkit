@@ -3,7 +3,7 @@
 // 引数: "<準備のファイルの決定の JSON>" "<e2e のフォルダ>" "<この実行で書いたファイルの一覧の JSON>" [--yes]
 // 読むもの: 準備のファイルの決定の JSON、<e2e のフォルダ> の下の書く先の今の中身、この実行で書いたファイルの一覧の JSON
 // 書くもの: <e2e のフォルダ> の下の、欄「中身」のファイル(中身が違うか、ないときだけ)、この実行で書いたファイルの一覧の JSON。標準出力に、上書きするときは「上書き: <パス>」の行、ほかのときは JSON(compared、written、notes)
-// 終了コード: 0 は書き終えた。2 は呼び出しの誤りか、読めないか書けないか、欄「中身」が書いてよいファイルのほかを持つ(標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行)。3 はこの実行の前からあり中身が違うファイルがあるので、--yes がなく書かなかった
+// 終了コード: 0 は書き終えた。2 は呼び出しの誤りか、読めないか書けないか、欄「中身」が書いてよいファイルのほかを持つ(標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行)。4 はこの実行の前からあり中身が違うファイルがあるので、--yes がなく書かなかった
 import fs from 'node:fs';
 import path from 'node:path';
 import { readWritten, addWritten } from './written-files-list.mjs';
@@ -33,7 +33,7 @@ if (unread.length > 0) stop(`${unread.join('、')} を読めない。`, `${dir} 
 // この実行の前からあり中身が違うファイルだけを、書く前に聞くため、この実行で書いたファイルは聞かずに書き直す
 const done = readWritten(listFile);
 const overwrite = Object.entries(compared).filter(([rel, s]) => s === '違う' && !done.includes(rel)).map(([rel]) => rel);
-if (overwrite.length > 0 && !yes) { for (const r of overwrite) console.log(`上書き: ${r}`); process.exit(3); }
+if (overwrite.length > 0 && !yes) { for (const r of overwrite) console.log(`上書き: ${r}`); process.exit(4); }
 const written = [];
 const failed = [];
 for (const rel of files) {

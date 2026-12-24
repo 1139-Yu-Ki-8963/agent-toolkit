@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: register-hook.mjs が、登録を追加し、同じ登録が既にあるときは書かず、ほかの設定を残すことを確かめる
+// 目的: register-hook.mjs が、登録を追加した下書きを作り、同じ登録が既にあるときは今の中身のままの下書きを作り、ほかの設定を残し、プロジェクトの settings.json を書き換えないことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: scripts/register-hook.mjs
 // 書くもの: $TMPDIR の下の一時フォルダ(終わりに消す)
@@ -31,21 +31,46 @@ test('ほかの設定と、ほかの hook を残す', () => {
   assert.deepEqual(r.settings.hooks.Stop, []);
 });
 
-test('同じ登録が既にあるときは変更なしで、ファイルを書かない', { skip: AJV_SKIP }, (t) => {
+const run = (f, d) => spawnSync(process.execPath, [SCRIPT, f, path.join(d, '書く中身'), path.join(d, 'r.json')], { encoding: 'utf8' });
+const draftOf = (d) => fs.readFileSync(path.join(d, '書く中身', '.claude', 'settings.json'), 'utf8');
+
+test('settings.json がないときは、登録だけを持つ下書きを作る', { skip: AJV_SKIP }, (t) => {
   const d = tmp(t);
   const f = path.join(d, '.claude', 'settings.json');
-  assert.equal(JSON.parse(spawnSync(process.execPath, [SCRIPT, f], { encoding: 'utf8' }).stdout).変更, true);
-  const before = fs.statSync(f).mtimeMs;
-  const r2 = spawnSync(process.execPath, [SCRIPT, f], { encoding: 'utf8' });
-  assert.equal(JSON.parse(r2.stdout).変更, false);
-  assert.equal(fs.statSync(f).mtimeMs, before);
+  const r = run(f, d);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(JSON.parse(draftOf(d)).hooks.PostToolUse.length, 1);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(d, 'r.json'), 'utf8')), { 変更: true, パス: f });
+  assert.equal(fs.existsSync(f), false);
 });
 
-test('settings.json が JSON でないとき、終了コード 1 で書かない', { skip: AJV_SKIP }, (t) => {
+test('同じ登録が既にあるときは、今の中身と 1 字も違わない下書きを作り、変更を false にする', { skip: AJV_SKIP }, (t) => {
   const d = tmp(t);
   const f = path.join(d, 'settings.json');
-  fs.writeFileSync(f, '{ 壊れた');
-  const r = spawnSync(process.execPath, [SCRIPT, f], { encoding: 'utf8' });
-  assert.equal(r.status, 1);
-  assert.equal(fs.readFileSync(f, 'utf8'), '{ 壊れた');
+  const text = JSON.stringify(addRegistration({ model: 'x' }).settings);
+  fs.writeFileSync(f, text);
+  assert.equal(run(f, d).status, 0);
+  assert.equal(draftOf(d), text);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(d, 'r.json'), 'utf8')).変更, false);
+});
+
+test('登録のない settings.json があるときは、ほかの設定を残した下書きを作り、元のファイルを変えない', { skip: AJV_SKIP }, (t) => {
+  const d = tmp(t);
+  const f = path.join(d, 'settings.json');
+  fs.writeFileSync(f, '{"model":"x"}');
+  assert.equal(run(f, d).status, 0);
+  assert.equal(JSON.parse(draftOf(d)).model, 'x');
+  assert.equal(fs.readFileSync(f, 'utf8'), '{"model":"x"}');
+});
+
+test('settings.json が JSON でないときと、hooks.PostToolUse が配列でないとき、終了コード 1 と中止の 2 行で、下書きを作らない', { skip: AJV_SKIP }, (t) => {
+  for (const text of ['{ 壊れた', '{"hooks":{"PostToolUse":{}}}']) {
+    const d = tmp(t);
+    const f = path.join(d, 'settings.json');
+    fs.writeFileSync(f, text);
+    const r = run(f, d);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+\n$/);
+    assert.equal(fs.existsSync(path.join(d, '書く中身')), false);
+  }
 });

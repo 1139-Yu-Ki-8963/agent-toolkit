@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: prepare-e2e-workspace.mjs が、書く先を比べた結果で終了コード 4 と 0 を返し、--write で「同じ」でない書く先だけを書き、このスキルの記録の初めで記録を書き、古い名前のファイルの移す手順を出し、中止のときに理由の 2 行を出すことを確かめる
+// 目的: prepare-e2e-workspace.mjs が、書く先を比べた結果で終了コード 5 と 0 を返し、--write で「同じ」でない書く先だけを書き、このスキルの記録の初めで記録を書き、古い名前のファイルの移す手順を出し、中止のときに理由の 2 行を出すことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: このテストの 1 つ上の prepare-e2e-workspace.mjs と、2 つ上の assets/記録の初め.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -19,12 +19,12 @@ after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
 const TIME = 'phase 2 入力の確定=2026-12-10T10:00=2026-12-10T10:05';
 
-test('初めは 4、書いたあとは 0、記録を info/記録.json にこのスキルの記録の初め(記録の検査を通る JSON)で書く', () => {
+test('初めは 5、書いたあとは 0、記録を info/記録.json にこのスキルの記録の初め(記録の検査を通る JSON)で書く', () => {
   const app = path.join(tmp, 'app1');
   fs.mkdirSync(app);
   spawnSync('git', ['init', '-q', app]);
   let r = run('--compare', app, TIME);
-  assert.equal(r.status, 4, r.stderr);
+  assert.equal(r.status, 5, r.stderr);
   const j = JSON.parse(r.stdout);
   // 書く先は、作業のフォルダと git の除外のファイルと記録の 3 つ
   assert.equal(j.書く先の比べた結果.length, 3);
@@ -54,10 +54,11 @@ test('古い名前のファイルがあるときは、止めずに、欄「古�
   spawnSync('git', ['init', '-q', app]);
   for (const f of ['e2e.config.ts', 'info/準備情報.json', 'info/記録-土台.md', 'lib/準備の確かめ-土台.e2e.ts']) fs.writeFileSync(path.join(app, 'e2e', f), 'x\n');
   const r = run('--compare', app, TIME);
-  assert.equal(r.status, 4, r.stderr);
+  assert.equal(r.status, 5, r.stderr);
   const j = JSON.parse(r.stdout);
   assert.equal(j.前の形の一式, 'ない');
   assert.equal(j.古い名前のファイル, 'ある');
+  // 移す手順の 2 行がそろうことを、順によらず確かめるため並べて比べる
   assert.deepEqual(j.移す手順.sort(), ['info/記録-土台.md を info/記録.json に移す', 'lib/準備の確かめ-土台.e2e.ts を lib/準備の確かめ.e2e.ts に移す'].sort());
 });
 
@@ -67,7 +68,9 @@ test('git のリポジトリでないときは 1 と理由の 2 行', () => {
   const r = run('--compare', dir);
   if (spawnSync('git', ['-C', dir, 'rev-parse']).status === 0) return;
   assert.equal(r.status, 1);
+  // 「理由: 」の行が出ることを確かめるため
   assert.match(r.stderr, /^理由: /m);
+  // 「ユーザーが次にすること: 」の行が出ることを確かめるため
   assert.match(r.stderr, /^ユーザーが次にすること: /m);
 });
 

@@ -6,11 +6,14 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 // check-e2e-setup.mjs のテスト。一時のフォルダを e2e のフォルダ(info/、lib/、cases/、secrets/、work/ の置き場)として作り、終わりに消す。
 // 利用者は secrets/users.env と secrets/generated.env に E2E_USER_<名前>_ID、_ROLE、_PASSWORD の 3 行で置き、ID とパスワードの値が出力に出ないかも確かめる。
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { parseEnv } from 'node:util';
 import { fileURLToPath } from 'node:url';
+import { AJV_SKIP } from './ajv-skip.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'check-e2e-setup.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'check-test-'));
@@ -31,6 +34,7 @@ const syncRoles = (infoRel) => {
   const acc = d?.categories?.アカウント;
   if (!Array.isArray(acc?.roles) || !acc.roles.every((x) => x.description === 'できる仕事')) return;
   const env = parseEnv(fs.readFileSync(up, 'utf8'));
+  // 利用者の変数の名前から利用者の名前を重ねずに取り出し、順を固定するため名前の順に並べる
   const keys = [...new Set(Object.keys(env).map((k) => k.match(/^E2E_USER_([A-Za-z0-9_]+)_(ID|ROLE|PASSWORD)$/)?.[1]).filter(Boolean))].sort();
   const roles = [...new Set(keys.filter((k) => ['ID', 'ROLE', 'PASSWORD'].every((x) => (env[`E2E_USER_${k}_${x}`] ?? '') !== '')).map((k) => env[`E2E_USER_${k}_ROLE`]))];
   acc.roles = roles.map((name, i) => ({ id: `role-${i + 1}`, name, description: 'できる仕事', evidence: EV }));
@@ -97,6 +101,7 @@ const wi = (p, ...changes) => { const d = infoBase(); for (const f of changes.fl
 // ── e2e.config.ts と lib/users.mjs(準備のファイルの雛形の最小の字)。──
 const CONF = "import { defineConfig } from 'e2e';\nimport { credentialsFromSecrets } from './lib/users.mjs';\n\nexport default defineConfig({\n  tests: ['lib/**/*.e2e.ts', 'cases/**/*.e2e.ts'],\n  output: 'work/.e2e',\n  credentials: credentialsFromSecrets(),\n});\n";
 const conf = (s = CONF) => w('e2e.config.ts', s);
+// 下の配列の中の正規表現は、ID の変数の名前から利用者の名前を取り出し、順が同じになるように名前の順に並べるためのもの
 const USERS_LIB = [
   "import { existsSync, readFileSync } from 'node:fs';",
   "import { parseEnv } from 'node:util';",
@@ -106,6 +111,7 @@ const USERS_LIB = [
   '  if (!existsSync(file)) return [];',
   "  const env = parseEnv(readFileSync(file, 'utf8'));",
   "  const whole = (k) => ['ID', 'ROLE', 'PASSWORD'].every((x) => (env[`E2E_USER_${k}_${x}`] ?? '') !== '');",
+  // 雛形の lib/users.mjs と同じ、ID の変数の名前から利用者の名前を取り出す行
   '  const keys = Object.keys(env).map((k) => k.match(/^E2E_USER_([A-Z0-9_]+)_ID$/)?.[1]).filter(Boolean).filter((k) => !dropIncomplete || whole(k)).sort();',
   "  return keys.map((key) => ({ name: nameOf(key), role: env[`E2E_USER_${key}_ROLE`] ?? '', username: env[`E2E_USER_${key}_ID`], password: env[`E2E_USER_${key}_PASSWORD`] ?? '' }));",
   '}',
@@ -150,6 +156,7 @@ const urls = (change, files) => {
   for (const [p, s] of Object.entries(files)) w(p, s);
   return run('urls', '-', 'info/準備情報-URL.json');
 };
+test('確かめごとに、合格と不合格の形がすべて合格する', { skip: AJV_SKIP }, async () => {
 try {
   sec(S1);
   conf();
@@ -165,8 +172,10 @@ try {
   // アカウント.roles は、users.env の役割と 1 行ずつ揃う(行が足りないときと、users.env にない行があるときは出す)。
   const rolesOnly = (names) => (d) => { d.categories.アカウント.roles = names.map((name, i) => ({ id: `role-${i + 1}`, name, description: '注文を扱う', evidence: EV })); };
   const rShort = run('accounts', '-', wi('info/準備情報-役割-足りない.json', rolesOnly(['店員'])));
+  // users.env の役割が準備情報にないことが出るのを確かめるため
   check('accounts は users.env の役割(店長)の行が アカウント.roles にないと出す', rShort.status === 1 && /アカウント\.roles に、secrets\/users\.env の役割「店長」の行が 0 行ある/.test(rShort.stdout), rShort.stdout);
   const rExtra = run('accounts', '-', wi('info/準備情報-役割-多い.json', rolesOnly(['店員', '店長', '誰か'])));
+  // users.env にない役割の行が出ることを確かめるため
   check('accounts は users.env にない役割の行を アカウント.roles に持つと出す', rExtra.status === 1 && /アカウント\.roles の行「誰か」が、secrets\/users\.env のどの利用者の _ROLE とも同じ字でない/.test(rExtra.stdout), rExtra.stdout);
   check('accounts は アカウント.roles が users.env の役割と 1 行ずつ揃うと合格にする', run('accounts', '-', wi('info/準備情報-役割-揃う.json', rolesOnly(['店員', '店長']))).status === 0);
   // 準備情報の アカウント の欄の形。
@@ -224,6 +233,7 @@ try {
   check('accounts は e2e.config.ts がないと出す', cfNone.status === 1 && /e2e\.config\.ts がない/.test(cfNone.stdout), cfNone.stdout);
   conf();
   // lib/users.mjs の 5 つの export。
+  // userFor と removeUsers を export しない lib/users.mjs を作るため
   usersLib(USERS_LIB.replace('export function userFor(role)', 'function userFor(role)').replace('export async function removeUsers(db)', 'async function removeUsers(db)'));
   const ul = run('accounts', '-', 'info/準備情報.json');
   // 出力の行を、一部の字「lib/users.mjs が、userFor を」で見分けるため
@@ -247,6 +257,7 @@ try {
     // 3 行がそろわない既存の利用者が lib/users.mjs の users に残る(除かない)形の lib/users.mjs を作るため
     usersLib(USERS_LIB.replace('.filter((k) => !dropIncomplete || whole(k))', ''));
     const p1b = run('accounts', '-', 'info/準備情報.json');
+    // 3 行がそろわない利用者の名前が出ることを確かめるため
     check('accounts は、3 行がそろわない既存の利用者を lib/users.mjs が除かないときに、その利用者の名前を出す', p1b.status === 1 && /lib\/users\.mjs の users に、3 行がそろわない既存の利用者 ADMIN がいる/.test(p1b.stdout) && noValues(p1b.stdout, ['admin.r5t1', 'Zq9-admin-Hh3', 'Zq9-clerk-Xw7']), p1b.stdout);
     usersLib();
     sec(S1);
@@ -406,6 +417,7 @@ try {
   check('urls は 3 つのフォルダの外の import と、文字列でない import を出す', has('cases/結合/c.e2e.ts:8: import ../../tools/x.mjs') && has('cases/結合/c.e2e.ts:9:'), u2.stdout);
   check('urls は lib/ の下の node_modules と sessions のファイルも読む', has('lib/node_modules/pkg/index.js:1:') && has('lib/sessions/x.mjs:1:'), u2.stdout);
   // 言い換えの違反。文字列とテンプレートと正規表現で隠す書き方と、画面を差し替える呼び出し。
+  // 下の配列の中の正規表現は、引用符 1 字の正規表現の後ろに置いた app.open も拾えるかを確かめるための入力
   const pz = urls(null, {
     'cases/結合/d.e2e.ts': [
       "const t = `${await app.open('/admin')}`;",
@@ -535,18 +547,23 @@ try {
     check('counts は、DB から取り直した表の一覧にあり tables にない表を出す', gap.status === 1 && /login_logs: DB から取り直した表の一覧にあり、work\/results\/try\/counts\.json の tables にない/.test(gap.stdout), gap.stdout);
     w('work/results/try/counts.json', JSON.stringify({ ...C1, tables: [...C1.tables, 'audit_logs'], before: { ...C1.before, audit_logs: 0 }, after: { ...C1.after, audit_logs: 0 } }));
     const extra = counts('info/準備情報-数-取り直し.json');
+    // DB にある表と合わない表の名前が出ることを確かめるため
     check('counts は、tables にあり DB から取り直した表の一覧にない表を出す', extra.status === 1 && /audit_logs: work\/results\/try\/counts\.json の tables にあり、DB から取り直した表の一覧にない/.test(extra.stdout), extra.stdout);
     // DB のコマンドを実行できないとき: 起動済みの環境は違反、実行のたびに立てて止める環境は、実行のあとに DB がないので違反にしない。
     w('work/results/try/counts.json', JSON.stringify(C1));
     const gone = (d) => { live(d); d.categories.データ.db.command = v(JSON.stringify([path.join(tmp, 'ない-psql')])); };
     const down = counts(wi('info/準備情報-数-つながらない.json', counting(Q1, 'なし', [['sessions', 'ユーザー名の頭が e2e- の行'], ['login_logs', 'ユーザー名の頭が e2e- の行']]), gone));
+    // 表の一覧を取り直せないことが出るのを確かめるため
     check('counts は、起動済みの環境の DB の表の一覧を取り直せないときを出す', down.status === 1 && /DB の表の一覧を取り直せない/.test(down.stdout), down.stdout);
     const stopped = counts(wi('info/準備情報-数-止めた.json', counting(Q1, 'なし', [['sessions', 'ユーザー名の頭が e2e- の行'], ['login_logs', 'ユーザー名の頭が e2e- の行']]), (d) => { gone(d); d.categories.環境.shape.shape = v('実行のたびに立てて止める'); }));
+    // 止まる環境では、違反にせず「取り直さなかった」と出ることを確かめるため
     check('counts は、実行のたびに立てて止める環境の DB の表の一覧を取り直せないときを、違反にせず「取り直さなかった」で出す', stopped.status === 0 && /表の一覧を取り直さなかった: DB の表の一覧を取り直せない/.test(stopped.stdout), stopped.stdout);
     const noList = counts(wi('info/準備情報-数-不明.json', counting(Q1, 'なし', [['sessions', 'ユーザー名の頭が e2e- の行'], ['login_logs', 'ユーザー名の頭が e2e- の行']]), (d) => { live(d); d.categories.データ.db.command = v('psql'); }));
+    // DB のコマンドが配列でないことが出るのを確かめるため
     check('counts は、データ.db.command が JSON の配列でないときを出す', noList.status === 1 && /データ\.db\.command が、コマンドと引数の JSON の配列/.test(noList.stdout), noList.stdout);
     w('lib/data.ts', `export const LIST_TABLES_QUERY = \`${Q1}\`;\n`);
     const noFn = counts('info/準備情報-数-取り直し.json');
+    // listColumns の export がないことが出るのを確かめるため
     check('counts は、lib/data.ts が listColumns を export しないときを出す', noFn.status === 1 && /lib\/data\.ts が、listColumns を export しない/.test(noFn.stdout), noFn.stdout);
     rm('lib/data.ts');
   }
@@ -659,6 +676,7 @@ try {
     check('secrets は同じ利用者の役割の字の中のパスワードの一致を違反にしない', run('secrets').status === 0);
     w('lib/a.ts', "const p = 'keeper';\n");
     const rro = run('secrets');
+    // 役割の字の外に出たパスワードだけが、違反に出ることを確かめるため
     check('secrets は同じ利用者の役割の字の外に出たパスワードを違反にする', rro.status === 1 && /lib\/a\.ts: 秘密の値が 1 種類ある/.test(rro.stdout) && !/info\/役割\.txt/.test(rro.stdout) && !/keeper/.test(rro.stdout), rro.stdout);
     rm('info/役割.txt'); rm('lib/a.ts');
     sec(S1);
@@ -689,7 +707,24 @@ try {
     fs.appendFileSync(path.join(repo, '.git', 'info', 'exclude'), 'e2e/secrets/\ne2e/work/\n');
     const g1s = inRepo();
     check('secrets は .git/info/exclude に e2e/secrets/ があると合格にする', g1s.status === 0, g1s.stdout);
+    // *.env の行だけでは、secrets/ のほかのファイルが git に載るので、違反にすることを確かめるため
+    fs.writeFileSync(path.join(repo, '.git', 'info', 'exclude'), '*.env\n');
+    const g2 = inRepo();
+    // secrets/ が git の除外にないことが出るのを確かめるため
+    check('secrets は、*.env の行だけのとき、secrets/ が git の除外にないと出す', g2.status === 1 && /secrets\/ が git の除外にない/.test(g2.stdout), g2.stdout);
     rm('app-git');
+    // e2e/ が git のルートの下のフォルダにあるときは、git のルートからのパスの行だけを合格にすることを確かめるため
+    const nestedRoot = path.join(tmp, 'nested-git');
+    const nestedE2e = path.join(nestedRoot, 'apps', 'shop', 'e2e');
+    fs.mkdirSync(path.join(nestedE2e, 'secrets'), { recursive: true });
+    spawnSync('git', ['init', '-q', nestedRoot], { env: gitEnv });
+    fs.writeFileSync(path.join(nestedE2e, 'secrets', 'users.env'), env3(U_CLERK));
+    const nestedRun = (line) => { fs.mkdirSync(path.join(nestedRoot, '.git', 'info'), { recursive: true }); fs.writeFileSync(path.join(nestedRoot, '.git', 'info', 'exclude'), line); return spawnSync(process.execPath, [script, nestedE2e, 'secrets'], { encoding: 'utf8', env: gitEnv }); };
+    const n0 = nestedRun('e2e/secrets/\n');
+    check('secrets は、git のルートの下のアプリで、アプリからのパスの行だけのとき、違反にする', n0.status === 1, n0.stdout + n0.stderr);
+    const n1 = nestedRun('apps/shop/e2e/secrets/\n');
+    check('secrets は、git のルートの下のアプリで、git のルートからのパスの行があると合格にする', n1.status === 0, n1.stdout + n1.stderr);
+    rm('nested-git');
   }
 
   // ── passwords: secrets の _PASSWORD の値が、利用者の名前、_ROLE、lib/ と cases/ のテストの題名、準備情報の文字の値に含まれないか。──
@@ -774,8 +809,10 @@ try {
   // 出力の行を、一部の字「checkColumn が「orders」」で見分けるため
   check('info は形に合わない確かめに使う表と列と、E2E- で始まらない目印を出す', in8.status === 1 && /checkColumn が「orders」/.test(in8.stdout) && /marker が「TEST-」で、E2E- で始まらない/.test(in8.stdout), in8.stdout);
   const inDb = gi('info/準備情報-DB のコマンド.json', (d) => { d.categories.データ.db.kind = v('postgres'); d.categories.データ.db.command = v("['docker', 'exec', '-i', 'shop-e2e-db', 'psql']"); });
+  // 配列として読めないコマンドが、直し方つきで出ることを確かめるため
   check('info は、データ.db.command が JSON の配列として読めないときを、直し方を添えて出す', inDb.status === 1 && /db\.command\.value: .*JSON の配列として読めない。直し方: .*二重引用符の JSON の配列/.test(inDb.stdout), inDb.stdout);
   const inHead = gi('info/準備情報-頭.json', (d) => { d.categories.画面.facts[0].value = '/app'; d.categories.ログイン.urls = { loginUrl: v('/login'), homeUrl: v('/app/orders') }; });
+  // 公開パスの頭を持たないログインの画面だけが出ることを確かめるため
   check('info は、公開パスの頭を含まないログインの画面のパスを出す', inHead.status === 1 && /ログイン\.urls\.loginUrl\.value: 「\/login」が、公開パスの頭 \/app で始まらない/.test(inHead.stdout) && !/homeUrl/.test(inHead.stdout), inHead.stdout);
   const in9 = gi('info/準備情報-選択肢.json', (d) => { d.categories.環境.shape.shape = v('その都度'); d.categories.データ.db.kind = v('oracle'); });
   // 出力の行を、一部の字「"その都度" は」で見分けるため
@@ -835,11 +872,13 @@ try {
   w('work/results/prep/report-paths-違う.json', report([[[PG, '/app/rooms を開ける'], 'failed'], [['[準備] テスト用の DB の操作', '/app/login を開ける'], 'passed']]));
   const pa = run('paths', 'work/results/prep/report-paths-違う.json', pInfo);
   check('paths の直し方は、lib/ に絞った prep:check を案内する', pa.stdout.includes('npm run prep:check -- lib/ を実行し直す'), pa.stdout);
+  // 落ちたパスとテストのないパスが出ることを確かめるため
   check('paths は、落ちたかテストのないパスを、直し方を添えて出す(別の群の同じ題名は数えない)', pa.status === 1 && /\/app\/rooms: テスト「\/app\/rooms を開ける」が failed/.test(pa.stdout) && /\/app\/login: 群「\[準備\] 画面のパス」に、テスト「\/app\/login を開ける」がない/.test(pa.stdout) && /直し方: .*公開パスの頭/.test(pa.stdout), pa.stdout);
   // 画面の一覧(画面.screens)の url も、:名前 を持たないものは、ログインの 2 つのパスと同じに、合格したテストを求める
   const sInfo = wi('info/準備情報-パス-画面.json', (d) => { d.categories.画面.facts[0].value = '/app'; d.categories.ログイン.urls = { loginUrl: v('/app/login'), homeUrl: v('/app/rooms') }; d.categories.画面.screens = [scr('部屋の詳細', '/app/rooms/:id'), scr('備品の一覧', '/app/items')]; });
   w('work/results/prep/report-paths-画面.json', report([[[PG, '/app/rooms を開ける'], 'passed'], [[PG, '/app/login を開ける'], 'passed']]));
   const ps = run('paths', 'work/results/prep/report-paths-画面.json', sInfo);
+  // テストのない画面の url が出ることを確かめるため
   check('paths は、画面.screens の url のテストがないときに出し、:名前 を持つ url は求めない', ps.status === 1 && /\/app\/items: 群「/.test(ps.stdout) && !ps.stdout.includes(':id'), ps.stdout);
   w('work/results/prep/report-paths-画面-合格.json', report([[[PG, '/app/rooms を開ける'], 'passed'], [[PG, '/app/login を開ける'], 'passed'], [[PG, '/app/items を開ける'], 'passed']]));
   check('paths は、画面.screens の url のテストも合格していれば合格にする', run('paths', 'work/results/prep/report-paths-画面-合格.json', sInfo).status === 0, run('paths', 'work/results/prep/report-paths-画面-合格.json', sInfo).stdout);
@@ -958,19 +997,25 @@ docker(['compose', '-p', 'shop-e2e', 'down', '-v']);
     const miss = run('parts', pinfo([{ file: 'lib/users.mjs', template: 'lib/users.mjs の雛形', version: '1.0.0', wrote: 'x', lastCheck: '未確認' }, { file: 'lib/auth.setup.e2e.ts', template: 'x', version: '1.0.0', wrote: 'x', lastCheck: '未確認' }]));
     // 出力の行を、一部の字「screens/members/adapter.ts」で見分けるため
     check('parts は、一覧にないプロジェクトのファイルと、ないファイルを出す', miss.status === 1 && /screens\/members\/adapter\.ts: プロジェクトが持つファイルなのに/.test(miss.stdout) && /lib\/auth\.setup\.e2e\.ts: 一覧にあるのに、ファイルがない/.test(miss.stdout), miss.stdout);
+    // automating-e2e-test-execution が追加した部品は、雛形の行を持たず、一覧の版が「なし」になる
+    rm('screens'); w('lib/orders.ts', '// プロジェクトが持つ。スキルは上書きしない\nexport const y = 1;\n');
+    const noHead = (version) => run('parts', pinfo([{ file: 'lib/users.mjs', template: 'lib/users.mjs の雛形', version: '1.0.0', wrote: 'x', lastCheck: '合格' }, { file: 'lib/orders.ts', template: 'なし', version, wrote: 'x', lastCheck: '合格' }]));
+    const none = noHead('なし');
+    check('parts は、版が「なし」のファイルに雛形の行を求めず、版があるのに雛形の行がないファイルを出す', none.status === 0 && noHead('1.0.0').status === 1, none.stdout);
     check('parts は、準備情報の引数がないと 2', run('parts').status === 2);
     rm('lib'); rm('screens');
   }
   // 失敗の文は標準エラーに出し、最後の行が直し方を持ち、標準出力に失敗の文を出さない
   {
     const bad = runRaw('pins');
+    // 失敗の文が、標準エラーにだけ直し方つきで出ることを確かめるため
     check('失敗の確かめは、標準エラーに「問題あり」と直し方を出し、標準出力に失敗の文を出さない', bad.status === 1 && /問題あり: pins \d+ 件。直し方: .+/.test(bad.stderr) && !/問題あり/.test(bad.stdout), bad.stdout + bad.stderr);
     const miss = runRaw('nothing');
+    // 呼び出しの誤りが、直し方つきで標準エラーに出ることを確かめるため
     check('確かめの名前がないときは、標準エラーに誤りと直し方を出して 2', miss.status === 2 && miss.stdout === '' && /呼び出しの誤り: .+。直し方: /.test(miss.stderr), miss.stderr);
   }
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
-for (const f of failures) console.log(`失敗: ${f}`);
-console.log(failures.length > 0 ? `失敗の数: ${failures.length}` : '成功');
-process.exit(failures.length > 0 ? 1 : 0);
+assert.equal(failures.length, 0, failures.map((f) => `失敗: ${f}`).join('\n'));
+});

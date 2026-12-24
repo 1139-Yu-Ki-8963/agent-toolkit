@@ -10,6 +10,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import { sha256 } from '../build-design-md.mjs';
 import { PREFIXES, renderRecord } from '../decision-record.mjs';
 import { fixtureNumbers, writeFixture } from '../make-sample.mjs';
@@ -19,11 +20,11 @@ import { readTemplates } from '../template-list.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SK = path.join(HERE, '..');
-// 雛形ありの流れは、実物の雛形の一覧の 1 行目の雛形を使う。
-const REAL = readTemplates()[0];
+// 雛形ありの流れは、実物の雛形の一覧の 1 行目の雛形を使う。 Ajv がないときは、一覧を読めないので null にし、使うテストを飛ばす
+const REAL = AJV_SKIP ? null : readTemplates()[0];
 const TOOLS = path.join(SK, '..', '.tools');
 const HAS_TOOLS = fs.existsSync(path.join(TOOLS, 'node_modules', '@google', 'design.md', 'dist', 'linter', 'index.js'));
-const SKIP = HAS_TOOLS ? false : '道具(.tools/)がない';
+const SKIP = AJV_SKIP || (HAS_TOOLS ? false : '道具(.tools/)がない');
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'test-pipeline-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
 const node = (script, ...args) => spawnSync(process.execPath, [path.join(SK, script), ...args], { encoding: 'utf8' });

@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 // 目的: 案の JSON(テストのファイルの案の欄「部品」か、直し方の案の欄「改造した部品」)の部品のすべてが、このスキルが改造してよいプロジェクトが持つ部品の置き場(定義 assets/e2e-layout.json)にあり、頭に持ち主の行を残しているかを確かめ、info/準備情報.json の欄「プロジェクトが持つ部品」の、その件の wrote と lastCheck をまとめて書き換える(step 3-11、3-13、5-12、5-14)
 // 引数: "<e2e のフォルダ>" --plan "<案の JSON>" 未確認(step 3-11、5-12)か、"<e2e のフォルダ>" --plan "<案の JSON>" --rerun-result '<rerun-fixed-tests.mjs の標準出力の最後の行の JSON の字>'(step 3-13、5-14)
-// 読むもの: 案の JSON、部品ごとの <e2e のフォルダ>/<パス> の頭の 5 行、<e2e のフォルダ>/info/準備情報.json、定義 assets/e2e-layout.json(check-triage-results.mjs の writable で読む)
+// 読むもの: references/準備情報.schema.json(read-preparation-info.mjs で読む)、案の JSON、部品ごとの <e2e のフォルダ>/<パス> の頭の 5 行、<e2e のフォルダ>/info/準備情報.json、定義 assets/e2e-layout.json(check-triage-results.mjs の writable で読む)
 // 書くもの: <e2e のフォルダ>/info/準備情報.json(欄「プロジェクトが持つ部品」の、部品の件だけ。wrote は何を調べて書いたか、lastCheck は「未確認」か、--rerun-result の準備の検査 4 と 5 から決めた「合格」か「不合格: 準備の検査 <番号> が合格でない」。件がないときは、雛形を「なし」、版を「なし」にして末尾に追加する。未確認のときは、今の wrote が何を調べて書いたかと同じで、今の lastCheck が「未確認」の件は書かない)。標準出力に、部品ごとの「書いた: <パス>(<lastCheck>)」か「書かない(同じ中身): <パス>」の行。部品が 0 件のときは、標準出力に「部品が 0 件なので、準備情報を書かない」の 1 行だけを出す。終了コード 1 と 2 のときは、標準エラーに、誤りの 1 行のあとに、中止の表示に写す「理由: <起きたこと>」と「ユーザーが次にすること: <すること>」の 2 行を出す
 // 終了コード: 0 は書けたか、部品が 0 件(--rerun-result の JSON も読まずに終える)、1 は部品のどれかが持ち主の行を持たないか、プロジェクトが持つ部品の置き場にない、2 は引数の誤りか、案の JSON か準備情報を読めないか、--rerun-result の JSON が準備の検査 4 と 5 の合否を持たないか、準備情報を書けない(1 と 2 のときは、準備情報のどの件も書かない)
 import fs from 'node:fs';
 import path from 'node:path';
 import { layout, e2ePath } from './e2e-layout.mjs';
 import { writable } from './check-triage-results.mjs';
+import { numberItems } from './number-preparation-items.mjs';
+import { fillEmpty, partProblems } from './read-preparation-info.mjs';
 
 // 持ち主の行は、定義 assets/e2e-layout.json の projectHeader の 2 行目「// プロジェクトが持つ。スキルは上書きしない」とする。
 const OWNER_LINE = layout.projectHeader[1];
@@ -31,6 +33,7 @@ const stop = (code, m, { file, next } = {}) => {
 const USAGE = '使い方: node scripts/update-project-parts.mjs "<e2e のフォルダ>" --plan "<案の JSON>" 未確認 か、"<e2e のフォルダ>" --plan "<案の JSON>" --rerun-result \'<実行し直しの結果の JSON の字>\'';
 const unchecked = args.length === 4 && args[3] === UNCHECKED;
 const rerun = args.length === 5 && args[3] === '--rerun-result';
+// 使い方の文から頭の「使い方: 」を外し、次に実行する形として出すため
 if (!dir || args[1] !== '--plan' || !args[2] || !(unchecked || rerun)) stop(2, USAGE, { next: `\`${USAGE.replace(/^使い方: /, '')}\` の形で、もう一度実行する。` });
 const planPath = args[2];
 const planNext = `\`${planPath}\` が、テストのファイルの案(欄「部品」)か直し方の案(欄「改造した部品」)の形の JSON かを確かめてから、もう一度実行する。`;
@@ -83,6 +86,9 @@ for (const p of parts) {
 const info = infoPath();
 let json;
 try { json = JSON.parse(fs.readFileSync(info, 'utf8')); } catch { stop(2, `${info} を JSON として読めない。setting-up-e2e-test-harness で準備情報を作り直してください。`); }
+// 前の版が空の字で書いた値を埋める(書くときに、今の形に直る)。
+const before = json;
+json = fillEmpty(json).data;
 // 欄がないか配列でないときは、空の配列にして、件を追加できるようにする。
 const list = Array.isArray(json[KEY]) ? json[KEY] : (json[KEY] = []);
 const out = [];
@@ -100,5 +106,20 @@ for (const p of parts) {
 }
 // 人が読めるように、字下げ 2 の JSON に末尾の改行を付けて書く。
 // 書けないときは、終了コード 1(持ち主の行の誤り)と分けるため、2 で終える。
-if (changed) try { fs.writeFileSync(info, JSON.stringify(json, null, 2) + '\n'); } catch (e) { stop(2, `${info} を書けない(${e.code ?? e.message})。`); }
+// 部品の件が形に合うかを、書く前と、書いたあとに読み直して確かめる。ほかの欄の外れ(前の版の形)では止まらない。
+const stopIfBad = (value) => {
+  let bad;
+  try { bad = partProblems(value); } catch (e) { stop(2, e.message); }
+  if (bad.length > 0) stop(2, `部品の件が形に合わない(${bad.join('、')})。`);
+};
+if (changed) {
+  json = numberItems(json, before);
+  stopIfBad(json);
+  let after;
+  try {
+    fs.writeFileSync(info, JSON.stringify(json, null, 2) + '\n');
+    after = JSON.parse(fs.readFileSync(info, 'utf8'));
+  } catch (e) { stop(2, `${info} を書けない(${e.code ?? e.message})。`); }
+  stopIfBad(after);
+}
 for (const l of out) console.log(l);

@@ -18,8 +18,8 @@ import { parseRecord, recordProblems, renderRecord, renderRule, PREFIXES } from 
 import { readTemplates, templatePath } from '../template-list.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-// 実物の雛形の一覧の 1 行目の雛形。
-const REAL = readTemplates()[0];
+// 実物の雛形の一覧の 1 行目の雛形。Ajv がないときは、一覧を読めないので null にし、使うテストを飛ばす。
+const REAL = AJV_SKIP ? null : readTemplates()[0];
 const SAMPLE = fs.readFileSync(path.join(HERE, 'sample', '決定の記録.json'), 'utf8');
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'test-build-design-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
@@ -29,6 +29,7 @@ const zero = () => Object.fromEntries(PREFIXES.map((p) => [p, 0]));
 function record({ values = [], parts = [], project, sources, existing, tokens = [], rules = [], removed = [], excluded = [], template = null, max }) {
   return renderRecord({ values, parts, project, sources, existing, tokens, rules, removed, excluded, template, max: { ...zero(), ...max } });
 }
+// 作りの名前から、タグとクラスを分ける。
 const build1 = (name, kind) => { const tag = name.match(/^[^.[]+/)[0]; const classes = name.split('.').slice(1); return { build: name, tag, attr: null, classes, kind, moved: false, contentId: partNumber({ tag, attr: null, classes }) }; };
 const rule = (o) => ({ prefix: 'Colors', number: 1, text: 'x', source: 'S1', file: '', quote: 'q', weight: '直す', place: 'コード', pass: '`a`', fail: '`b`', tokens: [], origin: '新規', rejected: [], ...o });
 
@@ -41,9 +42,9 @@ test('DESIGN.md がないときは、記録のサンプルから、10 個の節�
   assert.deepEqual(heads, ['## Overview', '## Colors', '## Typography', '## Layout', '## Elevation & Depth', '## Shapes', '## Motion', '## Components', '## Accessibility', '## Sources']);
   assert.match(r.text, /- S3: DESIGN.mdの決定の記録\(場所: DESIGN.mdの決定の記録.json、version: [0-9a-f]{64}\)/);
   assert.equal(r.report.規則の件数, 5);
-  assert.match(r.text, /### Components-02: button の部品 G001 は、対象を/);
+  assert.match(r.text, /### Components-02: button の部品は、対象を/);
   // 種類の属性を持つ部品の規則は、作りの名前に [type=値] を持つ。出典の行は、ファイルが null のときパスを持たない。
-  assert.match(r.text, /### Components-04: x-widget の部品 G003 のうち、クラス `wide` をすべて持つ要素は、`x-widget\[type=text\].wide`\(基本\) のどれかの作りにする\n- 出典: S3 「D5: x-widget の部品 G003」\n/);
+  assert.match(r.text, /### Components-04: x-widget の部品のうち、クラス `wide` をすべて持つ要素は、`x-widget\[type=text\].wide`\(基本\) のどれかの作りにする\n- 出典: S3 「D5: x-widget の部品」\n/);
   assert.match(r.text, /### Colors-01: 本文の文字の色は `colors.text` とする\n- 出典: S2 「本文のテキストには、Ink-900 を使用します。」\n/);
 });
 
@@ -159,6 +160,7 @@ test('front matter のトークンの形の DESIGN.md には、既にある行�
 
 test('既にある行は、置き換えと消しの指示の行を除いて、1 字も変わらず順に残る', () => {
   const r = build({ recordText: existingRecord(), existingText: EXISTING, templateText: null });
+  // 置き換えと消しの指示に当たる行を除き、残るはずの行だけにする。
   const kept = EXISTING.split('\n').filter((l) => !/primary: "#0017C1"|^- S[12]: |^### Colors-02|^- (出典|重さ|確かめる場所|合格の例|違反の例): .*(古い文|^`a`|^`b`)|^- 合格の例: `a`|^- 違反の例: `b`/.test(l));
   let at = 0;
   for (const line of r.text.split('\n')) if (at < kept.length && line === kept[at]) at++;
@@ -173,7 +175,7 @@ test('記録の形が違うときは、止まる', () => {
   assert.throws(() => build({ recordText: SAMPLE.replace('"見出し": "Colors-01"', '"見出し": "Colors-1"'), existingText: null, templateText: null }), (e) => e instanceof Stop && /決めた形と合わない/.test(e.reason));
 });
 
-test('実物の雛形の一覧の雛形を使うときは、雛形の規則の番号を記録の最大の次から振り、出典の番号を振り直す', () => {
+test('実物の雛形の一覧の雛形を使うときは、雛形の規則の番号を記録の最大の次から振り、出典の番号を振り直す', { skip: AJV_SKIP }, () => {
   const tpl = fs.readFileSync(templatePath(REAL), 'utf8');
   const text = existingRecord({ template: { state: '使う', source: 'S3', location: REAL['ZIP の場所'], version: REAL.sha256 } });
   const r = build({ recordText: text, existingText: EXISTING, templateText: tpl, templateExcludedText: '**1. S1 a**\n**2. S1 b**\n' });
@@ -252,7 +254,7 @@ test('架空の雛形の行で、既にある Overview には、足す行の形�
   assert.doesNotMatch(n.text, /出典：見本/);
 });
 
-test('雛形の一覧に、決定の記録の雛形の場所と version の行がないときは、終了コード 2 で止まる', () => {
+test('雛形の一覧に、決定の記録の雛形の場所と version の行がないときは、終了コード 2 で止まる', { skip: AJV_SKIP }, () => {
   assert.throws(() => build({ recordText: fakeRecord(EXISTING), existingText: EXISTING, templateText: FAKE_TPL, templateExcludedText: '' }), (e) => e instanceof Stop && e.code === 2 && /雛形の一覧/.test(e.reason));
 });
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: AI が分類を付けた行の表が、下書きの行を 1 つも消さず、原文を変えず、どの行も分類を持ち、分類ごとの欄を埋めていること、下書きにない行が無いことを確かめる。実行のたびに、結果を記録のファイルへ追記する。
 // 引数: "<一時フォルダのパス>" "<部分の番号>" "<作業フォルダ>"(束と行の表のファイルのパスを解くフォルダ。省くと今のフォルダ)
-// 読むもの: <一時フォルダのパス>/束-<部分の番号>-行の下書き.json、束-<部分の番号>-行の表.json、references/行の表の決まり.json
+// 読むもの: <一時フォルダのパス>/束-<部分の番号>-行の下書き.json、束-<部分の番号>-行の表.json、assets/行の表の決まり.json
 // 書くもの: 記録のファイル(環境変数 SKILL_ROW_CHECK_LOG のパス。ないときは <スキルのフォルダ>/.tools/行の表の確かめの記録.jsonl)への追記。外れは標準エラーに 1 件 1 行で出す
 // 終了コード: 0 は合う。1 は外れがあるか、ファイルを読めない。2 は引数の誤り
 import fs from 'node:fs';
@@ -11,9 +11,10 @@ import { maskLines } from './read-masked.mjs';
 
 const die = (code, reason, next) => { process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${next}\n`); process.exit(code); };
 const [dir, nStr, work = '.'] = process.argv.slice(2);
+// 部分の番号はファイルの名前に入るので、数字だけを受け取り、別のファイルを指す文字を止める
 if (![4, 5].includes(process.argv.length) || !dir || !/^\d+$/.test(nStr)) die(2, '引数が、node check-rows.mjs <一時フォルダのパス> <部分の番号> <作業フォルダ> の形でない', '引数をこの形にそろえて、もう一度実行する');
 const skill = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const CLASSES = JSON.parse(fs.readFileSync(path.join(skill, 'references', '行の表の決まり.json'), 'utf8'))['分類'];
+const CLASSES = JSON.parse(fs.readFileSync(path.join(skill, 'assets', '行の表の決まり.json'), 'utf8'))['分類'];
 const read = (name) => { try { return JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')); } catch (e) { return die(1, `${name} を JSON として読めない(${e.code || e.message})`, 'ファイルを書いてから、もう一度実行する'); } };
 const draft = read(`束-${nStr}-行の下書き.json`);
 const table = read(`束-${nStr}-行の表.json`);

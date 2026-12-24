@@ -92,9 +92,10 @@
         "value": "e2e/secrets/users.env",
         "evidence": [
           {
-            "source": {
-              "file": "README.md",
-              "line": 1
+            "verified": {
+              "command": "node check-preparation-users-and-env.mjs {e2e フォルダ} {準備情報の下書き}",
+              "exitCode": 0,
+              "at": "2026-12-01T09:30:00+09:00"
             }
           }
         ]
@@ -281,7 +282,7 @@
           ]
         },
         "command": {
-          "value": "sqlite3 work/.e2e-db/test.db",
+          "value": "work/.e2e-db/test.db",
           "evidence": [
             {
               "source": {
@@ -303,7 +304,7 @@
           ]
         },
         "marker": {
-          "value": "E2E-",
+          "value": "E2E-{工程}-{テストの ID}-",
           "evidence": [
             {
               "source": {
@@ -327,7 +328,7 @@
           ]
         },
         "dbFile": {
-          "value": "なし",
+          "value": "work/logs/counts-db.sqlite",
           "evidence": [
             {
               "source": {
@@ -359,6 +360,38 @@
               "source": {
                 "file": "README.md",
                 "line": 1
+              }
+            }
+          ]
+        },
+        {
+          "id": "run-one",
+          "name": "1 本だけ実行するコマンド",
+          "command": "npm run e2e -- run lib/auth.setup.e2e.ts --output work/results/setup",
+          "cwd": "e2e",
+          "status": "できている",
+          "evidence": [
+            {
+              "verified": {
+                "command": "npm run e2e -- run lib/auth.setup.e2e.ts --output work/results/setup",
+                "exitCode": 0,
+                "at": "2026-12-01T09:30:00+09:00"
+              }
+            }
+          ]
+        },
+        {
+          "id": "run-other-config",
+          "name": "別の設定のファイルで実行するコマンド",
+          "command": "npm run e2e -- run --config work/実行の方法の確認/e2e.config.ts tests/試し-最初の画面.e2e.ts --output results/実行の方法",
+          "cwd": "e2e",
+          "status": "できている",
+          "evidence": [
+            {
+              "verified": {
+                "command": "npm run e2e -- run --config work/実行の方法の確認/e2e.config.ts tests/試し-最初の画面.e2e.ts --output results/実行の方法",
+                "exitCode": 0,
+                "at": "2026-12-01T09:30:00+09:00"
               }
             }
           ]

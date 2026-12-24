@@ -19,6 +19,7 @@ const skill = path.join(here, '..', '..');
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'next-')));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
+// 手順の文書の「### step」の見出しから、step の番号を取り出す
 const headings = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/^### step (\d+-\d+) /gm)].map((m) => m[1]);
 
 // 偽のスクリプトは、受けた引数とカレントのフォルダを <スキル>/calls.jsonl に 1 行ずつ追加し、<スキル>/behavior.json の、スクリプトの名前の配列の n 回目の {stdout, stderr, code} を返す
@@ -51,6 +52,7 @@ const ran = (r) => outOf(r)['実行したコマンド'].map((x) => [x.step, x.�
 test('流れ.md の step の番号の集合が、next.mjs の step の定義の番号の集合と同じ', () => {
   const flow = headings(path.join(skill, 'assets', '手順の進め方', '流れ.md'));
   assert.equal(flow.length, 6);
+  // 記述の順に左右されず比べるため、両方の番号の集合を並べ替える
   assert.deepEqual([...flow].sort(), Object.keys(STEPS).sort());
 });
 
@@ -128,6 +130,7 @@ test('2 行を出さずに止まったスクリプトは、終了コードと標
   const c = setup({ 'run-e2e-tests.mjs': [{ code: 2, stderr: '呼び出しの誤り: x\n' }] });
   const r = run(c, '4-1');
   assert.equal(r.status, 1);
+  // 2 行を出さずに止まったスクリプトから、終了コードと 1 行目で理由の行が作られることを確かめる
   assert.match(r.stderr, /^理由: step 4-1 の run-e2e-tests\.mjs が終了コード 2 で終わった\(呼び出しの誤り: x\)。\nユーザーが次にすること: /);
 });
 
@@ -137,16 +140,19 @@ test('SKILL.md の step の番号、足りない値、一時フォルダがな�
   assert.equal(r.status, 2);
   r = run(c, '6-2');
   assert.equal(r.status, 2);
+  // 足りない値の名前が、結果の JSON のパスと出ることを確かめる
   assert.match(r.stderr, /^足りない値: 結果の JSON のパス。/);
   // 値のファイルを持たない新しい一時フォルダで、e2e のフォルダと工程を渡さずに呼ぶ
   const fresh = setup({});
   r = spawnSync(process.execPath, [script, fresh.work, '3-14'], { encoding: 'utf8', cwd: fresh.root, env: { ...process.env, AUTOMATING_E2E_TEST_EXECUTION_SKILL_DIR: fresh.dir } });
   assert.equal(r.status, 2);
+  // 足りない値の名前が、3 つの値のどれかで出ることを確かめる
   assert.match(r.stderr, /^足りない値: (準備の検査の結果|工程|e2e のフォルダ)。/);
   // e2e のフォルダと工程だけを渡し、準備の検査の結果を渡し忘れた最初の呼び出しも、終了コード 2 で止まり、スクリプトを実行しない
   const noGates = setup({});
   r = spawnSync(process.execPath, [script, noGates.work, '3-14', '--set', 'e2e のフォルダ=app/e2e', '--set', '工程=結合'], { encoding: 'utf8', cwd: noGates.root, env: { ...process.env, AUTOMATING_E2E_TEST_EXECUTION_SKILL_DIR: noGates.dir } });
   assert.equal(r.status, 2);
+  // 渡し忘れた準備の検査の結果が、足りない値として出ることを確かめる
   assert.match(r.stderr, /^足りない値: 準備の検査の結果。/);
   assert.equal(fs.existsSync(path.join(noGates.dir, 'calls.jsonl')), false);
   r = spawnSync(process.execPath, [script, path.join(tmp, 'ない'), '3-14'], { encoding: 'utf8' });

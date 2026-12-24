@@ -5,16 +5,21 @@
 // 書くもの: なし
 // 終了コード: なし
 
+// YAML の入れ子は、行の頭の空白の数で決まる。
 const indentOf = (l) => l.match(/^ */)[0].length;
 const isBlank = (l) => l.trim() === '' || l.trim().startsWith('#');
+// 引用符で始まる値の中の「 #」は、注記でなく値なので残す。
 export const unquote = (v) => String(v ?? '').trim().replace(/\s+#.*$/, (m, off, s) => (/^["']/.test(s.trim()) ? m : '')).replace(/^(["'])(.*)\1$/, '$2');
 const keyOf = (l) => {
+  // 「キー: 値」の行を、字下げ、キー、値に分ける。引用符の付いたキーと、値のない行もある。
   const m = l.match(/^( *)("[^"]*"|'[^']*'|[^\s:#-][^:]*?):(?:\s+(.*))?$/);
+  // 引用符の付いたキーと付かないキーを、同じキーとして比べる。
   return m ? { indent: m[1].length, key: m[2].replace(/^["']|["']$/g, '').trim(), rest: m[3] ?? '' } : null;
 };
 
 // 文章の全文を、front matter の行(なければ null)と、本文の行に分ける。front matter の前の BOM と CR は取り除く。
 export function splitDocument(text) {
+  // 先頭の BOM と CRLF があっても、front matter の始まりの「---」を見つける。
   const lines = String(text).replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').split('\n');
   if (lines.length && lines[lines.length - 1] === '') lines.pop();
   if ((lines[0] ?? '').trim() !== '---') return { front: null, body: lines };
@@ -26,7 +31,9 @@ export function splitDocument(text) {
 // 値を YAML の 1 つの値の文字にする。色と参照と記号を持つ文字は二重引用符で囲み、数と単位つきの大きさと普通の語はそのまま書く。
 export function yamlValue(v) {
   const s = String(v);
+  // 数は、引用符なしで書いても同じ値として読まれる。
   if (/^-?\d+(\.\d+)?$/.test(s)) return s;
+  // YAML が別の意味に読む値(記号で始まる、「: 」を含む、真偽の語)だけを、引用符で囲む。
   if (/^[#{[\]"'&*!|>%@`,?:-]|: | #|\s$|^\s|^(?:true|false|null|yes|no|on|off|~)$/i.test(s)) return `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
   return s;
 }
@@ -151,6 +158,7 @@ export function omittedSections(front) {
   const at = findKey(front, 0, front.length, 0, 'omitted');
   if (at < 0) return [];
   const end = endOf(front, at, front.length);
+  // 項目 omitted の「- section: <名前>」の名前だけを取る。
   return front.slice(at + 1, end).map((l) => l.match(/^\s*-\s+section:\s*(.+?)\s*$/)?.[1]).filter(Boolean);
 }
 
@@ -160,8 +168,10 @@ export function splitSections(body) {
   const sections = [];
   let fence = null;
   for (const line of body) {
+    // コードブロックの中の見出しを、節として読まないため、囲みの行を見分ける。
     const f = line.match(/^\s*(```+|~~~+)/);
     if (f) { if (fence === null) fence = f[1][0]; else if (f[1][0] === fence) fence = null; }
+    // 「### 」の見出しを節に数えないように、「## 」の後ろの空白まで比べる。
     const h = fence === null ? line.match(/^##\s+(.+?)\s*$/) : null;
     if (h) sections.push({ title: h[1], lines: [] });
     else (sections.length ? sections[sections.length - 1].lines : pre).push(line);
@@ -175,8 +185,10 @@ export function splitBlocks(lines) {
   const blocks = [];
   let fence = null;
   for (const line of lines) {
+    // コードブロックの中の見出しを、規則として読まないため、囲みの行を見分ける。
     const f = line.match(/^\s*(```+|~~~+)/);
     if (f) { if (fence === null) fence = f[1][0]; else if (f[1][0] === fence) fence = null; }
+    // 規則の塊は、「### 」の見出しから次の見出しの前までとする。
     if (fence === null && /^###\s/.test(line)) blocks.push({ heading: line, lines: [] });
     else (blocks.length ? blocks[blocks.length - 1].lines : pre).push(line);
   }

@@ -65,6 +65,7 @@ test('--compare は何も書かずに、ファイルごとに「ない」「同�
     fs.mkdirSync(e2e, { recursive: true });
     const c1 = run('--compare', e2e, '実行のたびに立てて止める');
     assert.equal(c1.status, 0, c1.stderr);
+    // 書く前の比べで、準備のファイルが「ない」の行で出ることを確かめるため
     assert.ok(/^ない: package\.json$/m.test(c1.stdout) && /^ない: lib\/users\.mjs$/m.test(c1.stdout) && /^ない: lib\/準備の確かめ\.e2e\.ts$/m.test(c1.stdout) && !/cases\//.test(c1.stdout), c1.stdout);
     assert.deepEqual(fs.readdirSync(e2e), []);
     assert.equal(run(e2e, '実行のたびに立てて止める').status, 0);
@@ -93,15 +94,18 @@ test('--only は、--compare の行のパスの 1 本だけを書き、プロジ
     assert.ok(!fs.existsSync(path.join(e2e, 'package.json')) && fs.readdirSync(path.join(e2e, 'lib')).length === 1);
     const r2 = run(e2e, '実行のたびに立てて止める', '--only', 'package.json');
     assert.equal(r2.status, 0, r2.stderr);
+    // 「書いた: 」の行が出て、「部品: 」の行が出ないことを確かめるため
     assert.ok(/^書いた: package\.json/m.test(r2.stdout) && !/^部品: /m.test(r2.stdout), r2.stdout);
     // 中身が同じファイルは、--only でも書かずに「変更なし:」を出すことを確かめるため
     assert.ok(/^変更なし: package\.json$/m.test(run(e2e, '実行のたびに立てて止める', '--only', 'package.json').stdout));
     // プロジェクトが持つファイルは、--compare が「同じ」としても、--only で部品の行と、雛形が新しいときの差分を出すことを確かめるため
     fs.mkdirSync(path.join(e2e, 'lib'), { recursive: true });
     fs.writeFileSync(path.join(e2e, 'lib/fixtures.ts'), '// 雛形: lib/fixtures.ts の雛形 0.9.0\n// プロジェクトが持つ。スキルは上書きしない\nexport const mine = 1;\n');
+    // プロジェクトが持つファイルが、「同じ」の行で出ることを確かめるため
     assert.ok(/^同じ: lib\/fixtures\.ts\(プロジェクトが持つ。書かない\)$/m.test(run('--compare', e2e, '実行のたびに立てて止める').stdout));
     const r3 = run(e2e, '実行のたびに立てて止める', '--only', 'lib/fixtures.ts');
     assert.equal(r3.status, 0, r3.stderr);
+    // 「部品: 」の行と「雛形が新しい: 」の行が出ることを確かめるため
     assert.ok(/^部品: \{"file":"lib\/fixtures\.ts"/m.test(r3.stdout) && /^雛形が新しい: lib\/fixtures\.ts/m.test(r3.stdout), r3.stdout);
     assert.ok(fs.readFileSync(path.join(e2e, 'lib/fixtures.ts'), 'utf8').includes('export const mine = 1;'));
   } finally {

@@ -267,6 +267,7 @@ export async function shownCount(svc: any): Promise<number> {
 
 // 主キーの列か。準備の一式の listColumns は主キーかを返さないことがあるので、kit-db.json の primaryKey(表の定義の引用を根拠に持つ)でも見分ける。
 const isKey = (c: { name: string; primaryKey?: boolean }, key: string) => c.primaryKey === true || c.name === key;
+// 数を入れる列を、DB の種類ごとに違う型の名前のどれでも見分けるため。
 const NUM_TYPE = /int|num|dec|real|float|double|serial|money/i;
 const BOOL_TYPE = /bool/i;
 
@@ -537,6 +538,7 @@ export async function insertState(svc: any, normal: Normal, values: Row[], mark:
     const bad = new Set<number>(c.failed.map((f: any) => f.index));
     await keptKeys(svc, 'child', KIT.child.table, KIT.child.primaryKey, live.filter((_, k) => !bad.has(k)).map((i) => built[i].child), c.inserted, cpre);
   }
+  // DB が断った行を、入れた順のとおりに報告するため。
   return rejected.sort((a, b) => a.index - b.index);
 }
 
@@ -731,6 +733,7 @@ export async function probeRejected(svc: any, normal: Normal, values: Row[], mar
 function headingCells(o: { scope: string; needles: string[] }): { heading: string; holdsRowValue: boolean }[] {
   const root = o.scope ? document.querySelector(o.scope) : document.body;
   if (!root) return [];
+  // 画面の折り返しの空白の違いで、同じ文字を違うと数えないため。
   const flat = (e: Element | null) => (e ? ((e as HTMLElement).innerText || e.textContent || '') : '').replace(/[ \t\r\n]+/g, ' ').trim();
   const shown = (e: Element) => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0; };
   const out: { heading: string; holdsRowValue: boolean }[] = [];

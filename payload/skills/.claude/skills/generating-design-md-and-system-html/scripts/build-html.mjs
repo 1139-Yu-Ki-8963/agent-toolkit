@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: step 6-1 で、プロジェクトの直下の DESIGN.md、DESIGN.mdの決定の記録.json、画面の見た目の現状調査結果.json、リポジトリの css から、人が見て確かめるデザインシステムの HTML を、外のファイルを読まない 1 ファイルとして結果のフォルダに書く。1 枚目は、決定の記録の値と部品の基本の作りで描いた見本の画面(決めた部品の同じタグの最初の要素の横には「決めた」の実線の囲み、決めていない部品の上か横には「決めていない」の点線の囲み、外の仕組みの CSS で見た目が決まる部品の上か横にはその点線の囲みを置く。見本の画面の部品の使いみちに当たらない決めた部品は、説明の段落に挙げる。見本の画面の部品から部品の説明へ移れる)で、2 枚目から、概要、色、文字、余白と角と影と動き、値を入れていない項目、部品(部品の行ごとに 1 画面。使わない作りは見本を描かず、使わないの印を付けて並べる)、部品に結び付かない規則、保留の部品の章を切り替える
+// 目的: プロジェクトの直下の DESIGN.md、DESIGN.mdの決定の記録.json、画面の見た目の現状調査結果.json、リポジトリの css から、人が見て確かめるデザインシステムの HTML を、外のファイルを読まない 1 ファイルとして結果のフォルダに書く。1 枚目は、決定の記録の値と部品の基本の作りで描いた見本の画面(決めた部品の同じタグの最初の要素の横には「決めた」の実線の囲み、決めていない部品の上か横には「決めていない」の点線の囲み、外の仕組みの CSS で見た目が決まる部品の上か横にはその点線の囲みを置く。見本の画面の部品の使いみちに当たらない決めた部品は、説明の段落に挙げる。見本の画面の部品から部品の説明へ移れる)で、2 枚目から、概要、色、文字、余白と角と影と動き、値を入れていない項目、部品(部品の行ごとに 1 画面。使わない作りは見本を描かず、使わないの印を付けて並べる)、部品に結び付かない規則、保留の部品の章を切り替える
 // 引数: "<プロジェクトのフォルダ>" "<結果のフォルダ>" "<作った日時>"
-// 読むもの: <プロジェクトのフォルダ>/DESIGN.md、find-inputs.mjs が決める決定の記録、画面の見た目の現状調査結果.json、css と、スキルのフォルダの assets/skill-output.css と assets/skill-output-theme.js と assets/見本の画面.html(find-inputs.mjs が、読む前に形とつながりを確かめる)
+// 読むもの: <プロジェクトのフォルダ>/DESIGN.md、find-inputs.mjs が決める決定の記録、画面の見た目の現状調査結果.json、css と、スキルのフォルダの assets/skill-output.css と assets/skill-output-theme.js と assets/見本の画面.html(find-inputs.mjs が、読む前に形とつながりを確かめる)。部品の sample-parts.mjs が、assets/標準のタグの名前.json と assets/画面のファイルの書き方.json を、references/ の同じ名前の形のファイル(標準のタグの名前.schema.json、画面のファイルの書き方.schema.json)で確かめてから読む
 // 書くもの: <結果のフォルダ>/デザインシステム.html。標準出力に {"HTML", "見本の数", "保留の数", "消した数"} の 1 行の JSON。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いた。1 は入力を読めない(find-inputs.mjs と同じ理由)。2 は呼び出しの誤りか、書けない
 import fs from 'node:fs';
@@ -12,6 +12,7 @@ import { readDesign } from './read-design-md.mjs';
 import { MARK_EXTERNAL, MARK_MEASURED, MARK_UNDECIDED, renderScreen, undrawnParts } from './sample-screen.mjs';
 import { parseDecisions } from './read-decisions.mjs';
 import { cleanCss, extractElement, matchesAttrs, parseBuild } from './sample-parts.mjs';
+import { AssetError } from './read-asset.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SKILL_OUTPUT_CSS = fs.readFileSync(path.join(HERE, '..', 'assets', 'skill-output.css'), 'utf8');
@@ -30,7 +31,9 @@ export const COLOR_ROLES = [['主の色', 'primary'], ['副の色', 'secondary']
 const HOLD_UNDEFINED = '外の CSS にしか定義のないクラスだけの作り';
 
 export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+// 決定の記録の値が、style 属性や CSS の宣言の外に出ないように、区切りになる文字を除く。
 const safeCss = (v) => String(v).replace(/[;"'<>{}\\]/g, '');
+// 色の比は、3 桁か 6 桁の 16 進の色だけから計算できる。
 const isHex = (v) => typeof v === 'string' && /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(v);
 
 // 入れ子の対応を、名前を「.」でつないだ葉の一覧にする。
@@ -45,19 +48,27 @@ const lum = (hex) => {
   const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
+// 明るいほうを分子にするため、輝度の大きい順に並べる。
 export const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 
-// 規則を部品の行に結び付ける。規則の文がまとまりの id を含めばその部品、含まなければ合格の例の開きタグの作りが部品のどれかの作りと同じ部品、どちらでもなければ null。
+// 規則を部品の行に結び付ける。出典の行の引用が部品の決定の番号(「D<番号>: 」)で始まればその決定の部品、規則の文がまとまりの id を含めばその部品、含まなければ合格の例の開きタグの作りが部品のどれかの作りと同じ部品、どちらでもなければ null。
 export function bindRule(rule, parts) {
+  // generating-design-decision-record は、部品の決定から作った規則の出典の引用を「D<決定の番号>: 」で始める。
+  const decision = (rule.quote ?? '').match(/^(D\d+): /)?.[1];
+  const decided = decision === undefined ? undefined : parts.find((p) => p.id === decision);
+  if (decided) return { part: decided, build: null };
   let best = null;
   for (const p of parts) {
+    // G01 が G012 に当たらないように、番号の前後の英数字を除く。
     const m = new RegExp(`(?<![A-Za-z0-9])${p.group}(?![0-9])`).exec(rule.text);
     if (m && (best === null || m.index < best.index)) best = { part: p, index: m.index };
   }
   if (best) return { part: best.part, build: null };
+  // 合格の例の最初のコードの中だけを読む。コードの囲みがないときは、例の全文を読む。
   const code = (rule.pass_example.match(/`([^`]+)`/) ?? [null, rule.pass_example])[1];
   const open = code.match(/<([A-Za-z][\w-]*)\b([^>]*)>/);
   if (!open) return null;
+  // クラスの値は、二重引用符と一重引用符のどちらの書き方もある。
   const cm = open[2].match(/\bclass\s*=\s*(?:"([^"]*)"|'([^']*)')/);
   const classes = cm ? (cm[1] ?? cm[2]).split(/\s+/).filter(Boolean) : [];
   for (const p of parts) {
@@ -93,6 +104,7 @@ export function documentOf(project, now) {
   for (const c of paths.css) { const r = cleanCss(fs.readFileSync(c, 'utf8')); removed += r.removed; cssText += `${r.css}\n`; }
   const flatColors = Object.fromEntries(flatten(front.colors));
   const invCounts = new Map();
+  // 色の書き方の大文字と小文字、空白が違うだけの値を、同じ色として数える。
   for (const e of inventory['値']?.['色'] ?? []) invCounts.set(String(e['値']).toLowerCase().replace(/\s+/g, ''), (invCounts.get(String(e['値']).toLowerCase().replace(/\s+/g, '')) ?? 0) + (e['回数'] ?? 0));
   const menu = [];
   const screens = [];
@@ -101,14 +113,12 @@ export function documentOf(project, now) {
   // 1 見本の画面(1 枚目)
   const screen = renderScreen({ decisions, inventory });
   const partIds = [...new Set(screen.slots.map((x) => x.part).filter(Boolean))];
-  const kinds = Object.fromEntries([...new Set(screen.slots.map((x) => `${x.tag}|${x.state}`))].map((k) => [k, 1]));
   const screenDoc = `<!doctype html><html><head><meta charset="utf-8"><style>${screen.css}\n${cssText}</style></head><body>${screen.html}<script>document.addEventListener('click',function(e){var t=e.target.closest('[data-ds-part]');if(t){e.preventDefault();parent.postMessage({dsPart:t.getAttribute('data-ds-part')},'*');}});function h(){parent.postMessage({dsHeight:Math.ceil(Math.max(document.documentElement.getBoundingClientRect().height,document.body.scrollHeight))},'*');}window.addEventListener('load',h);var w=window.innerWidth;window.addEventListener('resize',function(){if(window.innerWidth!==w){w=window.innerWidth;h();}});</script></body></html>`;
   const tokenList = screen.tokenRows.map((t) => `<li data-ds-token="${esc(t.token)}" data-ds-state="${esc(t.state)}"><code>${esc(t.token)}</code> ${esc(t.use)}: ${t.value === null ? `<span class="mark">${MARK_UNDECIDED}</span>` : `決めた値 <code>${esc(t.value)}</code>`}</li>`);
   const partLinks = partIds.map((id) => { const p = decisions.parts.find((x) => x.id === id); return `<li><button type="button" data-goto="part-${esc(id)}">${esc(p.tag)} ${esc(p.group)}(${esc(id)})の説明へ</button> 見本の画面の ${screen.slots.filter((x) => x.part === id).length} 個の部品</li>`; });
   const missingTags = [...new Set(screen.slots.filter((x) => x.state === MARK_UNDECIDED).map((x) => x.tag))];
   const externalTags = [...new Set(screen.slots.filter((x) => x.state === MARK_EXTERNAL).map((x) => x.tag))];
   const undrawn = undrawnParts(decisions?.parts ?? [], decisions?.looks ?? []);
-  void kinds;
   add('ch-screen', '見本の画面', `<p>決定の記録の値と、部品の基本の作りで描いた、全プロジェクトで同じ固定の見本の画面です。決めていない値と部品は、中立の見た目で描いています。決めた部品の同じタグの最初の要素の横には、「決めた」の実線の囲みを置いています。決めていない部品の上か横には、「${MARK_UNDECIDED}」の点線の囲みを置いています。外の仕組みの CSS でしか見た目が決まらない部品の上か横には、「${MARK_EXTERNAL}」の点線の囲みを置いています。</p>${(decisions?.looks ?? []).length > 0 ? `<p data-screen-measured>決定の記録に画面に出た見た目の決定がある部品の使いみちは、その見た目の値(背景の色、文字の色、書体、文字の大きさ、文字の太さ、行の高さ、内側の余白、外側の余白、枠線、角の丸み)で描き、同じタグの最初の要素の横に「${MARK_MEASURED}: <部品の使いみち>」の実線の囲みを置いています。</p>` : ''}<iframe class="screen" sandbox="allow-scripts" title="見本の画面" data-sample-screen srcdoc="${esc(screenDoc)}"></iframe><h3>この画面の部品の説明</h3><ul data-screen-parts>${partLinks.join('') || '<li>基本の作りを決めた部品がない</li>'}</ul><p data-screen-missing>${MARK_UNDECIDED}部品のタグ: ${esc(missingTags.join('、') || 'なし')} / ${MARK_EXTERNAL}部品のタグ: ${esc(externalTags.join('、') || 'なし')}</p><p data-screen-not-drawn>見本の画面に描けない決めた部品: ${esc(undrawn.map((p) => `${p.tag} ${p.group}(${p.id})`).join('、') || 'なし')}</p><h3>この画面が使う決めた値</h3><ul class="tokens">${tokenList.join('')}</ul>`);
 
   // 2 概要
@@ -120,6 +130,7 @@ export function documentOf(project, now) {
   const decisionValues = decisions?.values ?? [];
   const colorRows = Object.entries(flatColors).map(([name, v]) => {
     const dv = decisionValues.find((d) => d.token === name || d.token === `colors.${name}`);
+    // 数えたときと同じそろえ方で引く。
     const n = invCounts.get(String(v).toLowerCase().replace(/\s+/g, ''));
     const band = isHex(v) ? `<div class="band" style="background:${esc(v)}"></div>` : '<div class="band none">帯を描けない値</div>';
     return `<li data-token="colors.${esc(name)}">${band}<b>${esc(name)}</b> <code>${esc(v)}</code><br>決定の記録の根拠: ${dv ? evidenceHtml(dv.evidence) : '決定の記録にない'}<br>画面の見た目の現状調査結果の回数: ${n === undefined ? '画面の見た目の現状調査結果に出現なし' : n}</li>`;
@@ -127,6 +138,7 @@ export function documentOf(project, now) {
   const pairs = [];
   for (const [cname, comp] of Object.entries(front.components ?? {})) {
     if (!comp || typeof comp !== 'object') continue;
+    // 「{colors.…}」の参照だけの値を、指す先の色の値に置き換える。
     const ref = (v) => { const m = String(v ?? '').match(/^\{colors\.([^}]+)\}$/); return m ? flatColors[m[1]] : v; };
     const fg = ref(comp.textColor);
     const bg = ref(comp.backgroundColor);
@@ -265,8 +277,9 @@ function main(argv) {
     return 0;
   } catch (e) {
     if (e instanceof InputStop) return stop(1, e.reason, e.next);
+    if (e instanceof AssetError) return stop(2, e.reason, e.next);
     return stop(2, `build-html.mjs が思わぬ誤りで止まった(${String(e?.message ?? e).split('\n')[0]})`, '入力のファイルを確かめてから、もう一度実行する。');
   }
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exitCode = main(process.argv.slice(2));
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));

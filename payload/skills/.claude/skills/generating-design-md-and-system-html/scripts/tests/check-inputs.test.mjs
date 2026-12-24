@@ -25,7 +25,7 @@ const invFile = (p) => path.join(p, 'design-inventory-results/2026-01-10-0900/�
 const edit = (file, fn) => { const j = JSON.parse(fs.readFileSync(file, 'utf8')); const r = fn(j) ?? j; fs.writeFileSync(file, `${JSON.stringify(r, null, 2)}\n`); };
 const problems = (p, phase = 'all') => { const r = verifyInputs(p, recFile(p), latestInventory(p), phase); return [...r.record, ...r.inventory]; };
 
-test('内容の番号は、番号とつながりの決まりの例と同じ番号になり、クラスの並びと重複に左右されない', () => {
+test('内容の番号は、content-id.mjs の番号の決まりの例と同じ番号になり、クラスの並びと重複に左右されない', () => {
   assert.equal(partNumber({ tag: 'button', attr: null, classes: ['btn-small', 'btn'] }), 'p-65c61d77ec7a436d');
   assert.equal(partNumber({ tag: 'button', attr: null, classes: ['btn', 'btn-small', 'btn'] }), 'p-65c61d77ec7a436d');
   assert.equal(partNumber({ tag: 'input', attr: 'checkbox', classes: ['agree'] }), 'p-5c96c61053e4550f');
@@ -101,8 +101,15 @@ test('引用が、そのファイルのその行にない根拠と、画面の�
   assert.match(text, /決定の記録 \/値\/0\/根拠\/引用: css\/main.css の 2 行に引用がない/);
   assert.match(text, /決定の記録 \/部品\/0\/根拠\/行: src\/order.html は \d+ 行で、99 行がない/);
   const q = project();
-  edit(invFile(q), (j) => { j.CSS変数[0].引用 = 'ない文'; });
-  assert.match(problems(q).join('\n'), /画面の見た目の現状調査結果 \/CSS変数\/0\/引用: css\/main.css の 1 行に引用がない/);
+  edit(invFile(q), (j) => { j.引用の一覧.find((x) => x.id === j.CSS変数[0].引用の番号[0]).引用 = 'ない文'; });
+  assert.match(problems(q).join('\n'), /画面の見た目の現状調査結果 \/引用の一覧\/\d+\/引用: css\/main.css の 1 行に引用がない/);
+});
+
+test('画面の見た目の現状調査結果が古い形(引用の一覧がない)のときは、流し直す案内で止まる', () => {
+  const p = project();
+  edit(invFile(p), (j) => { delete j.引用の一覧; });
+  assert.match(inputStop(p).reason, /古い形/);
+  assert.match(inputStop(p).next, /reporting-repository-design-inventory で画面の見た目の現状調査を流し直す/);
 });
 
 test('決定の記録がないときと、画面の見た目の現状調査結果がないときは、それぞれの案内で止まる', () => {
@@ -127,8 +134,9 @@ test('build-design-md.mjs、run-checks.mjs、fix-draft.mjs は、読む直前の
   assert.match(a.stderr, /^理由: 決定の記録 .*\/規則\/0\/重さ/);
   assert.equal(fs.readdirSync(tmp).length, 0);
   fs.writeFileSync(path.join(tmp, 'DESIGN.mdの下書き.md'), '---\nname: x\n---\n');
-  fs.writeFileSync(path.join(tmp, '組み立ての記録.json'), '{}');
-  fs.writeFileSync(path.join(tmp, '検査の結果.json'), '{}');
+  // 一時フォルダの JSON は形に合うものを置き、決定の記録の外れだけで止まることを確かめる。
+  fs.writeFileSync(path.join(tmp, '組み立ての記録.json'), JSON.stringify({ 規則の件数: 1, 追加した規則: [], 置き換えた規則: [], 消した規則: [], 入れなかった決まりの件数: 0, 食い違ったトークン: [], 同じ値で名前が違うトークン: [], 追加した部品: [], 前の版の形から移した組: [], 仮の値: [], 雛形: 'なし', 書き換えの有無: '書く', 決定の記録のsha256: '0'.repeat(64), 決めた値の件数: 0, 採らなかったトークン: [] }));
+  fs.writeFileSync(path.join(tmp, '検査の結果.json'), JSON.stringify({ errors: 0, warnings: 0, errorFindings: [], contrast: { errors: 0, counts: { translucent: 0, existing: 0, 'rule-document': 0, new: 0 }, items: [], pass: true }, decidedContrast: [], otherWarnings: [], missing: [], violations: [], unreflected: [], pass: true }));
   const b = run('run-checks.mjs', ['--tools', 'x', '--tmp', tmp, '--project', p]);
   assert.equal(b.status, 1);
   assert.match(b.stderr, /^理由: 決定の記録 .*\/規則\/0\/重さ/);

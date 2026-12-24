@@ -22,10 +22,13 @@ export function tablesOfText(text) {
   let fence = false;
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
+    // コードの囲みの始まりと終わりの行を見分け、囲みの中の表を読まないため
     if (/^\s*(```|~~~)/.test(l)) { fence = !fence; continue; }
     if (fence) continue;
+    // 見出しの行を見分け、# を除いた見出しの字を取り出すため
     const h = l.match(/^#{1,6}\s+(.*)$/);
     if (h) { head = h[1].trim(); continue; }
+    // 次の行が区切りの行である | で始まる行を、表の見出しの行と見分けるため
     if (l.trim().startsWith('|') && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] ?? '')) {
       const t = { head, cols: cells(l), rows: [] };
       i += 2;
@@ -37,11 +40,14 @@ export function tablesOfText(text) {
   return out;
 }
 
+// 1 行目の「# <工程>の<文書の種類>」の見出しから、工程の名前を取り出すため
 const stageOf = (text, fallback) => text.split('\n')[0].match(/^#\s+(.+?)の(?:テストケース|突き合わせ|テストデータの計画)\s*$/)?.[1] ?? fallback;
+// 字の中の「仮-数字」をすべて探し、番号を数にして取り出すため
 const kariNums = (s) => [...String(s).matchAll(/仮-(\d+)/g)].map((m) => Number(m[1]));
 
 // 前提条件の 1 文を、役割、画面、事前のデータに分ける。1 文の形に合わないときは、全体を事前のデータの内容にする
 function preconditionOf(pre) {
+  // 前提条件の字を、だれ、画面、データの 3 つに分けるため
   const m = pre.match(/^だれ: (.*?)。画面: (.*?)。データ: (.*)。$/u);
   if (!m) return { 実施する利用者: { 役割: 'ログインしていない', 仮の番号: [] }, 開始する画面: { 名前: '一覧', URL: '/', 仮の番号: [] }, 事前のデータ: { 内容: pre, 仮の番号: [] } };
   const [, role, screen, data] = m;
@@ -50,9 +56,11 @@ function preconditionOf(pre) {
   let nums = [];
   // 「なし(外部: …)」と「なし(API: …)」は、名前が括弧を持つので分けない
   const p = screen.match(/^(.*?)[(（]([^)）]*)[)）]$/u);
+  // 画面の字が「名前(中身)」の形で、「なし」で始まらないときを見分けるため
   if (p && !/^なし/.test(screen)) {
     name = p[1];
     const first = p[2].split('、')[0].trim();
+    // 括弧の中の最初の字が、http の URL か / で始まるパスのときだけ URL にするため
     if (/^(https?:\/\/|\/)/.test(first)) url = first;
     nums = kariNums(p[2]);
   }
@@ -61,9 +69,11 @@ function preconditionOf(pre) {
 
 // 「1. 押す 2. 出る」のように番号で始まる字を、番号ごとの文に分ける
 function numbered(cell) {
+  // 番号と点の前の <br> か空白で区切り、番号ごとの文に分けるため
   const parts = cell.split(/(?:<br>|\s)(?=\d+\.\s)/u).map((x) => x.trim()).filter(Boolean);
   const map = new Map();
   for (const x of parts) {
+    // 各文を、番号と本文に分けるため
     const m = x.match(/^(\d+)\.\s*(.*)$/su);
     if (m) map.set(Number(m[1]), m[2]);
     else if (x !== '') map.set(map.size + 1, x);
@@ -126,10 +136,15 @@ export function planFromTable(text, stageFallback = '結合') {
 // テストが e2e のフォルダに書く字を、書く先のパスで見分けて JSON にする。JSON の字は、そのまま返す
 export function jsonFor(rel, text) {
   if (typeof text !== 'string') return text;
+  // { か [ で始まる、すでに JSON の字を見分け、変えずに返すため
   if (/^\s*[{[]/.test(text)) return text;
+  // パスの cases/ の下か前の写しの名前から、工程の名前を取り出すため
   const stage = rel.match(/cases\/([^/]+)\//)?.[1] ?? rel.match(/突き合わせ-([^.]+)\.前/)?.[1] ?? '結合';
+  // テストケースのファイルを見分け、表をテストケースの JSON にするため
   if (/(^|\/)元\/.*\.json$/.test(rel) || /テストケース[^/]*\.json$/.test(rel)) return JSON.stringify(casesFromTable(text, stage), null, 2);
+  // 突き合わせのファイルを見分け、表を突き合わせの JSON にするため
   if (/突き合わせ[^/]*\.json$/.test(rel)) return JSON.stringify(matchingFromTable(text, stage), null, 2);
+  // テストデータの計画のファイルを見分け、表を計画の JSON にするため
   if (/テストデータの計画[^/]*\.json$/.test(rel)) return JSON.stringify(planFromTable(text, stage), null, 2);
   return text;
 }
@@ -148,6 +163,7 @@ export function validCases(text, stage = '結合') {
     for (const s of c.手順) s.手順 ||= '画面を操作する。';
     if (!c.手順.some((s) => s.期待結果 !== '')) c.手順[c.手順.length - 1].期待結果 = '期待どおりに出る。';
   }
+  // ID の数字以外の字を除き、いちばん大きい番号を求めるため
   const max = Math.max(0, ...obj.テストケース.map((c) => Number(String(c.ID).replace(/\D/g, '')) || 0));
   obj.節 = {
     今回の状態: { 指摘の状態: [], 回: '1 回目', 前の回: 'なし', 調べた候補: '依頼の文面で指定した', 消えた指摘: [], 増えた指摘: [], 残った指摘: [], 仮に決めた点の件数: { 前の回: null, 今回: 0 }, この工程に影響のある指摘: [], 追加したテストケース: [], 消したテストケース: [], 中身が変わったテストケース: [], これまでに振った最大の番号: { TC: max, 仮: 0 } },

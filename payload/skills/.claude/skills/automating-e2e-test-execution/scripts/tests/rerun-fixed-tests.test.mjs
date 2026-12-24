@@ -110,6 +110,7 @@ try {
   check('最後の行の JSON が output ごとの合否を持ち、prep が null', j && j.prep === null && j.outputs.map((o) => `${o.output}|${o.passed}|${o.failedIds.length}`).join(',') === 'work/results/all-2|true|0,work/results/single/結合-TC-001|true|0', r.stdout);
   const log = fs.readFileSync(path.join(dir, 'work/logs', 'rerun-single-結合-TC-001.txt'), 'utf8');
   check('ログを work/logs/rerun-<実行の名前>.txt に書き、普通の行を残す', fs.existsSync(path.join(dir, 'work/logs', 'rerun-all-2.txt')) && log.includes('普通の行') && log.includes('標準エラーの普通の行'), log);
+  // 秘密の名前、eyJ で始まる字、sk_test_ の鍵がログに残らないことを確かめる
   check('ログは秘密の語と鍵の形の文字列の行を除く', !/PASSWORD|eyJ|sk_test_/.test(log), log);
 
   r = run(setup(), ['結合', '--outputs', 'work/results/all-2'], { lastFailed: LAST, fail: [F2] });
@@ -132,6 +133,7 @@ try {
   j = last(r);
   check('準備の群が落ちれば終了コード 1 で、計画の行の ID を出す', r.status === 1 && j && j.prep.passed === false && JSON.stringify(j.prep.failedIds) === '["TC-001"]', r.stdout);
   r = run(setup({ 'cases/結合/テストデータの計画.md': '| ID | 作るデータ | 消し方 | 読むデータ | fixture |\n|---|---|---|---|---|\n| TC-001 | 記事 1 件 | 作った ID で消す | 一覧の API | oneItem |\n' }), ['結合', '--outputs', 'work/results/all-2', '--prep'], { lastFailed: LAST, prepGroups: ['[準備] 結合-TC-001'] });
+  // 計画に TC-002 の行がないことが出ることを確かめる
   check('計画にテストケースの md の行がなければ終了コード 1', r.status === 1 && /TC-002 の行が 0 行/.test(r.stdout), r.stdout);
 
   // 例 2 の続き(phase 3 で部品を直したあと): --outputs なしの --prep は、準備の検査 4 と 5 だけを実行する。
@@ -146,19 +148,26 @@ try {
   check('--outputs も --prep もなければ終了コード 2 で、1 行目に理由', r.status === 2 && r.first.startsWith('呼び出しの誤り'), `${r.status} ${r.first}`);
   check('引数の誤りの中止は、標準エラーに理由とユーザーが次にすることの 2 行を出す', aborts(r), r.stderr);
   r = run(setup(), ['結合', '--outputs', 'work/results/all-1']);
+  // ない output の report.json のパスが 1 行目に出ることを確かめる
   check('output に report.json がなければ終了コード 2', r.status === 2 && /results\/all-1\/report\.json/.test(r.first) && r.calls.length === 0, `${r.status} ${r.first}`);
+  // 「ユーザーが次にすること: 」の行が output のパスの確かめになり、prep:check を含まないことを確かめる
   check('--outputs の中止は、ユーザーが次にすることに output のパスの確かめを持ち、準備の検査の確かめを持たない', aborts(r) && /^ユーザーが次にすること: 実行の結果の要約の output のパスを確かめてから/m.test(r.stderr) && !/prep:check/.test(r.stderr), r.stderr);
   r = run(setup(), ['結合', '--outputs', '../all-2']);
   check('output が work/results/ の下でなければ終了コード 2', r.status === 2 && r.calls.length === 0, `${r.status} ${r.first}`);
   dir = setup({ 'lib/auth.setup.e2e.ts': null });
   r = run(dir, ['結合', '--prep']);
+  // 理由の行が auth.setup.e2e.ts を持ち、output のパスの指示が出ないことを確かめる
   check('--outputs なしの --prep の中止は、ユーザーが次にすることに e2e のフォルダの package.json と lib/auth.setup.e2e.ts のパスを持つ', r.status === 2 && aborts(r) && /^理由: .*auth\.setup\.e2e\.ts/m.test(r.stderr) && r.stderr.includes(path.join(fs.realpathSync(dir), 'package.json')) && r.stderr.includes(path.join(fs.realpathSync(dir), 'lib', 'auth.setup.e2e.ts')) && !/output のパス/.test(r.stderr), r.stderr);
   r = run(setup({ 'cases/結合/テストデータの計画.md': null }), ['結合', '--outputs', 'work/results/all-2', '--prep']);
+  // 計画がないことが、そのパスを持つ 1 行目で出ることを確かめる
   check('--prep で計画がなければ終了コード 2', r.status === 2 && /cases\/結合\/テストデータの計画\.json/.test(r.first) && r.calls.length === 0, `${r.status} ${r.first}`);
   r = run(setup(), ['結合', '--outputs', 'work/results/all-2'], { noReport: ['work/results/all-2'] });
+  // report.json が書かれていないことが 1 行目に出ることを確かめる
   check('古い report.json しかなければ終了コード 2', r.status === 2 && /report\.json が書かれていない/.test(r.first), `${r.status} ${r.first}`);
   r = run(setup(), ['結合', '--outputs', 'work/results/all-2'], { lastFailed: {} });
+  // 行の ID がないことが 1 行目に出ることを確かめる
   check('落ちたが行の ID がなければ終了コード 2', r.status === 2 && /行の ID がない/.test(r.first), `${r.status} ${r.first}`);
+  // 「理由: 」の行が、行の ID がないことを持つことを確かめる
   check('実行のあとの中止も、理由に誤りの中身を持つ', aborts(r) && /^理由: .*行の ID がない/m.test(r.stderr), r.stderr);
 
   // 例 1(注文の一覧と詳細): TC-002 は、前の回のコードの誤りの行のあとに、最後の行がアプリの不具合になった。落ちても数えない。
@@ -187,8 +196,10 @@ try {
   check('落ちたテストがすべて保留の output は、npm を呼ばずに合格にする', r.status === 0 && r.calls.length === 0 && j && j.outputs[0].skipped === true, r.stdout);
 
   r = run(setup({ 'cases/結合/テストデータの計画.md': '| ID | 作るデータ | 消し方 | 読むデータ | fixture |\n|---|---|---|---|---|\n| TC-001 | 記事 1 件 |  | 一覧の API | oneItem |\n| TC-002 | なし | なし | なし | なし |\n' }), ['結合', '--outputs', 'work/results/all-2', '--prep'], { lastFailed: LAST, prepGroups: ['[準備] 結合-TC-001'] });
+  // 消し方が空の TC-001 が出ることを確かめる
   check('--prep で消し方が空なら終了コード 1', r.status === 1 && /TC-001 の列「消し方」が空/.test(r.stdout), r.stdout);
   r = run(setup({ 'cases/結合/仕分け.md': null }), ['結合', '--outputs', 'work/results/all-2']);
+  // 仕分けがないことが、そのパスを持つ 1 行目で出ることを確かめる
   check('仕分けがなければ終了コード 2', r.status === 2 && /cases\/結合\/仕分け\.json/.test(r.first) && r.calls.length === 0, `${r.status} ${r.first}`);
 } finally {
   fs.rmSync(root, { recursive: true, force: true });

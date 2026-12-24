@@ -416,6 +416,7 @@ function checkOpenUrls({ stage, cases, files, login, roots = URL_ROOTS, screens 
   const alt = [...ids].sort((a, b) => b.length - a.length).map(esc).join('|');
   // テストのファイルの置き場を、assets/e2e-layout.json の定義から作り、末尾の / を外すため
   const caseDir = e2ePath('.', 'cases/<工程>/', { 工程: stage }).replace(/\/$/, '');
+  // 置き場の定義から得たパスの末尾の / を外し、後ろに / を足してつなげるようにするため
   const tryDir = e2ePath('.', 'work/.e2e/try-files/**').replace(/\/$/, '');
   // テストのファイルの ID を、置き場と名前の両方で決めるため(ほかの置き場の同じ名前のファイルは、共有の部品とする)
   const byName = new RegExp(`^${esc(caseDir)}/(?:${esc(stage)}|試し)-(${alt})\\.e2e\\.[a-z]+$`, 'u');
@@ -518,6 +519,7 @@ function receiverValues(text) {
   names.delete('location');
   const out = [];
   const lineOf = (i) => s.slice(0, i).split('\n').length;
+  // ほかの字の続きやメンバー(. の後ろ)でない名前を 1 つずつ取り出し、使い方を調べるため
   for (const m of bare.matchAll(/(?<![.\w$])[A-Za-z_$][\w$]*(?![\w$])/g)) {
     const name = m[0];
     if (!names.has(name) || bare[m.index] !== s[m.index]) continue;
@@ -536,12 +538,15 @@ function receiverValues(text) {
     if ((o === '(' && isParams(bare, open)) || ((o === '{' || o === '[') && isPattern(bare, open))) continue;
     let kind = '式の値';
     if (o === '(') {
+      // ( の直前が名前か閉じ括弧なら呼び出しとみなし、呼んでいる名前の並びを取るため
       const callee = /[\w$)\]]/.test(bare[prevAt(bare, open)] ?? '') ? chainBefore(s, open) : [];
       // 確かめの相手として受け手を渡す expect(page) は許す。
       if (callee !== null && callee[0] === 'expect' && (pc === '(' || pc === ',')) continue;
+      // ( の前が if や for のような語でなければ、関数に値を渡していると見分けるため
       if (callee === null || (callee.length > 0 && !/^(if|for|while|switch|catch|return|typeof|await|new|in|of)$/.test(callee[callee.length - 1]))) kind = '関数の呼び出しの引数';
     } else if (o === '[') kind = '配列の要素';
     else if (o === '{' && (pc === ':' || pc === '{' || pc === ',')) kind = 'オブジェクトの要素';
+    // = の直前が比較や演算の記号でないときだけを、代入として扱うため
     if (isAssign(bare, p) && !/[=!<>+\-*/%&|^]/.test(bare[p - 1] ?? '')) kind = '代入の右辺';
     // 文の頭に受け手だけを置いた形(page; のような式の文)と、if (page) のような条件は、値を渡さないので飛ばす。
     if (kind === '式の値' && (pc === ';' || pc === '{' || pc === '}' || p < 0 || (o === '(' && pc === '(' && /^(if|while|switch)$/.test((chainBefore(s, open) ?? [])[0] ?? '')))) continue;
@@ -563,6 +568,7 @@ function topLevelProblem(s, bare, at) {
   const TEST = /^test(\.(only|skip|fixme|slow))?$/;
   // test.step( は、渡した関数をその場で実行して待つので、テストの本体の中の test.step( の関数の最上段も許す。
   const STEP = 'test.step';
+  // describe と、その only や serial を付けた呼び出しを見分けるため
   const DESCRIBE = /^(test\.)?describe(\.(only|skip|fixme|serial|parallel))*$/;
   if (bare[inner] !== '{') return '呼び出しの引数か配列の中にある';
   // { がどの呼び出しに渡した関数の本体かを返す。関数の本体でないときは null。
@@ -575,10 +581,13 @@ function topLevelProblem(s, bare, at) {
       const typed = bare.slice(0, q + 1).match(/\)\s*:[^;{}()=]*$/);
       if (typed) start = openersAt(bare, q + 1 - typed[0].length).pop();
       else if (bare[q] === ')') start = openersAt(bare, q).pop();
+      // q の位置で終わる名前の長さを引き、名前の始まりの位置を求めるため
       else start = q - (bare.slice(0, q + 1).match(/[\w$]+$/)?.[0].length ?? 1) + 1;
     } else if (bare[b] === ')') {
       const open = openersAt(bare, b).pop();
+      // ) の前の ( が function の引数でなければ、関数の本体でないと見分けるため
       if (open === undefined || !/\bfunction\s*\*?\s*[\w$]*\s*$/.test(bare.slice(0, open))) return null;
+      // 関数の始まりを、function の語の位置にするため
       start = bare.slice(0, open).search(/\bfunction\s*\*?\s*[\w$]*\s*$/);
     } else return null;
     if (start === undefined || start < 0) return null;
@@ -608,9 +617,11 @@ function topLevelProblem(s, bare, at) {
   let k = prevAt(bare, at);
   if (bare.slice(0, k + 1).endsWith('await')) k = prevAt(bare, k - 4);
   if (bare.startsWith('=>', k - 1)) return 'アロー関数の本体の式にある';
+  // 直前が else か do の語なら、実行しないことがある位置と見分けるため
   if (/(?<![.\w$])(else|do)$/.test(bare.slice(0, k + 1))) return '条件か繰り返しの中にある';
   if (bare[k] === ')') {
     const open = openersAt(bare, k).pop();
+    // ( の直前が for、while、if、with の語かを調べ、条件や繰り返しの文を見分けるため
     const head = open === undefined ? null : bare.slice(0, open).match(/(?<![.\w$])(for|while|if|with)\s*$/);
     if (head) {
       const w = open - head[0].length;
@@ -702,9 +713,11 @@ function valuesOf(arg, out, all = false) {
   const a = arg.trim();
   let m;
   if (a === '') return;
+  // 引数が 1 つの文字列リテラルなら、引用符の中の字を、エスケープを戻して控えるため
   if ((m = a.match(/^(['"])((?:\\.|(?!\1)[^\\])*)\1$/su))) { out.vals.push(m[2].replace(/\\(.)/g, '$1')); return; }
   // ${…} を持つテンプレートを変数に入れるのは、式を埋めた突き合わせる値を、照らせない値として出すため。
   if ((m = a.match(/^`((?:\\.|[^`\\])*)`$/su))) { if (m[1].includes('${')) out.vars.push(a); else out.vals.push(m[1].replace(/\\(.)/g, '$1')); return; }
+  // 引数が正規表現のリテラルなら、区切りの / の間の中身を取り出すため
   if ((m = a.match(/^\/((?:\\.|\[(?:\\.|[^\]\\])*\]|[^/\\])+)\/[a-z]*$/su))) {
     // 錨の ^ と $ の両方を持たない正規表現を控えるのは、期待結果の一部だけに当たる正規表現を違反にするため。
     if (!/^\^/.test(m[1]) || !/(?<!\\)\$$/.test(m[1])) out.partial.push(a);
@@ -782,6 +795,7 @@ function blocksAt(bare, at) {
       let d = 0;
       let k = before.length - 1;
       for (; k >= 0; k--) { if (before[k] === ')') d++; else if (before[k] === '(' && --d === 0) break; }
+      // 括弧の直前の語が if か catch かを取り、波括弧の種類を決めるため
       kind = before.slice(0, k).match(/\b(if|catch)\s*$/)?.[1] ?? 'other';
     }
     stack.push(kind);
@@ -810,6 +824,7 @@ if (/\bagents\s*:/.test(read('e2e.config.ts'))) fail('e2e.config.ts: agents を�
 for (const f of code) {
   const t = read(f);
   const b = blankCode(t, true);
+  // screen.locator( の呼び出しを、空白や改行が挟まる書き方も含めて見つけるため
   for (const x of blankCode(t).matchAll(/\bscreen\s*\.\s*locator\s*\(/g)) if (b[x.index] !== ' ') fail(`${f.split(path.sep).join('/')}:${t.slice(0, x.index).split('\n').length}: screen.locator( を呼んでいる(e2e の screen は locator を持たない。getByRole、getByLabel、getByText で取る)`);
 }
 
@@ -987,10 +1002,13 @@ for (const f of files) {
     const seg = bare.slice(Math.max(before.lastIndexOf(';'), before.lastIndexOf('{'), before.lastIndexOf('}')) + 1, st.at);
     // try、catch、if の中か、else、if (、&&、縦棒 2 つ、? のあとの文を違反にするのは、失敗を受け止めるか、実行しないことがある確かめを見つけるため。
     if (kinds.some((k) => k !== 'other') || /^\s*(?:else\b|if\s*\()|&&|\|\||\?/.test(seg)) fail(`${where} try か catch か条件の中の expect の文`);
+    // expect の後ろに .catch、.then、.finally を続けて、失敗を捨てる形を見つけるため
     if (/\.\s*(?:catch|then|finally)\s*\(/.test(st.text)) fail(`${where} .catch( などを続けて、expect の失敗を捨てている`);
+    // exact: false の指定で、部分の一致にする形を見つけるため
     if (/\bexact\s*:\s*false\b/.test(st.text)) fail(`${where} exact: false で部分の一致にしている`);
     // 引数の ignoreCase と useInnerText(キーの書き方によらず、文の中の語)を違反にするのは、大文字と小文字の違いや、見えない字の違いを無視する一致で、期待結果を弱める形を見つけるため。
     for (const x of st.text.matchAll(/\b(ignoreCase|useInnerText)\b/g)) fail(`${where} ${x[1]} で一致を弱めている(突き合わせる値は、期待結果の値と一字一句同じ字で確かめる)`);
+    // 文字列か配列の文字列を渡す toContainText を見つけ、部分の一致を違反にするため
     if (/\.\s*toContainText\s*\(\s*\[?\s*['"`]/.test(st.text)) fail(`${where} 突き合わせの値が文字列の toContainText で、部分の一致にしている(文字列の値は toHaveText で全体を確かめる)`);
     // expect の最初の引数を取り出すのは、確かめる相手を見るため。
     const first = splitArgs(st.text.slice(st.text.indexOf('(') + 1, argsSpan(blankCode(st.text, true), st.text.indexOf('('))[1] - 1))[0] ?? '';
@@ -999,6 +1017,7 @@ for (const f of files) {
     const calls = checkedValues(st.text);
     // ロケーターを変数に入れて expect に渡すときは、変数を作った文の突き合わせる値も読む。
     const ref = st.text.match(/^expect\s*(?:\.\s*\w+\s*)?\(\s*([A-Za-z_$][\w$]*)\s*[,)]/)?.[1];
+    // 受け手の変数を const、let、var で作った文の右辺を取り出し、突き合わせる値を読むため
     const decl = ref ? s.match(new RegExp(`\\b(?:const|let|var)\\s+${ref}\\s*=\\s*([^;]*)`))?.[1] : undefined;
     if (decl) calls.push(...checkedValues(decl).filter((c) => !c.kind.startsWith('to')));
     // 文が入る期待結果の番号の範囲を探すのは、文を番号に結び付けるため。
@@ -1086,6 +1105,7 @@ for (const f of files) {
     if (t.session === null) fail(`${CASES}/${f}:${lineOf(t.at)}: テスト「${t.title}」の session が「${t.raw}」で、userFor('<呼び名>') の形でない(利用者は lib/users.mjs の userFor で呼び名から引く)`);
     else if (!allowedNames.has(t.session)) fail(`${CASES}/${f}:${lineOf(t.at)}: テスト「${t.title}」の session の呼び名「${t.session}」が、${id} の前提条件の「だれ:」の呼び名(${[...allowedNames].join('、') || 'なし'})にない`);
   }
+  // credentials.user( の呼び出しを、空白が挟まる書き方も含めて見つけるため
   for (const m of text.matchAll(/\bcredentials\s*\.\s*user\s*\(/g)) {
     const [a, b] = argsSpan(text, m.index + m[0].length - 1);
     const arg = text.slice(a + 1, b - 1).trim();

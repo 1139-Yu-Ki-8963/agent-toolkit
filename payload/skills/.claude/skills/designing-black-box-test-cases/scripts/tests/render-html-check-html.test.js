@@ -121,7 +121,7 @@ test('引数が足りないときは終了コード 2', () => {
 // ---------- check-html.js(ブラウザが要るテスト) ----------
 const good = render(fx.withResults());
 const probe = spawnSync(process.execPath, [CHECK, good.j, good.h], { encoding: 'utf8' });
-const noBrowser = probe.status === 3 || probe.status === 5;
+const noBrowser = probe.status === 7 || probe.status === 5;
 const skip = noBrowser ? 'Playwright のブラウザを起動できないので飛ばす(終了コード ' + probe.status + ')' : false;
 const check = (j, h, ...rest) => spawnSync(process.execPath, [CHECK, j, h, ...rest], { encoding: 'utf8' });
 
@@ -142,7 +142,7 @@ test('check-html.js は、集計の箱、一覧の行、リンクの先、バッ
   assert.match(g(good.html.replace('年齢 17(下限より 1 小さい)は、エラーになる</td>', '年齢 `17` は、エラーになる</td>')), /バッククォート/);
 });
 
-test('check-html.js は、引数の誤りで終了コード 2、JSON がないとき終了コード 4', () => {
+test('check-html.js は、引数の誤りで終了コード 2、JSON がないとき終了コード 8', () => {
   assert.equal(spawnSync(process.execPath, [CHECK], { encoding: 'utf8' }).status, 2);
-  assert.equal(check(path.join(tmp, 'ない.json'), good.h).status, 4);
+  assert.equal(check(path.join(tmp, 'ない.json'), good.h).status, 8);
 });

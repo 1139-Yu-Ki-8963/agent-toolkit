@@ -16,6 +16,7 @@ const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'sh
 const base = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'show-result-'));
 after(() => fs.rmSync(base, { recursive: true, force: true }));
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+// 中止のときの「理由: 」と「ユーザーが次にすること: 」の連続する 2 行を見分ける
 const twoLines = (r) => assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/m);
 // 結果入りのテストケースの JSON の見本(行の結果の欄だけを持つ。件数を数えるスクリプトは、欄「ID」と欄「結果」の欄「結果」だけを読む)。
 const RESULT = JSON.stringify({ 工程: '結合', テストケース: [{ ID: 'TC-001', 結果: { 結果: '合格' } }, { ID: 'TC-003', 結果: { 結果: '不合格' } }, { ID: 'TC-007', 結果: { 結果: '保留' } }] });

@@ -44,6 +44,7 @@ try {
   const notGit = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'inspect-notgit-'));
   r = run(jsonPath, notGit);
   fs.rmSync(notGit, { recursive: true, force: true });
+  // git の外では、理由と次にすることの 2 行が出ることを確かめるため
   check('git のリポジトリでないと終了コード 2 と理由の 2 行', (r.status === 2 && /^理由: /m.test(r.stderr) && /^ユーザーが次にすること: /m.test(r.stderr)) || r.status === 0);
   // 形の外れ(欄の抜け、空の値、決まった値の外の値)を、終了コード 1 と理由の 2 行で止める
   const gaps = JSON.parse(JSON.stringify(ok));
@@ -51,12 +52,15 @@ try {
   gaps.テストケース[1].手順[0].手順 = '';
   gaps.テストケース[1].結果.結果 = '未実施';
   r = run(put('gaps.json', gaps), app);
+  // 欄の抜けの違反と、形が違うという理由と、次に使うスキルの行が出ることを確かめるため
   check('欄の抜け、空の値、決まった値の外の値は終了コード 1 で、外れの件数と理由の 2 行を出す', r.status === 1 && JSON.parse(r.stdout).外れの件数 >= 3 && /準備: 必須の欄がない/.test(r.stderr) && /^理由: テストケースの JSON .*check-test-cases-json\.js の決めた形と違う/m.test(r.stderr) && /^ユーザーが次にすること: designing-black-box-test-cases/m.test(r.stderr));
   const empty = JSON.parse(JSON.stringify(ok));
   empty.テストケース = [];
   r = run(put('empty.json', empty), app);
+  // テストケースが 0 件のときに、理由の行が出ることを確かめるため
   check('テストケースが 0 件の JSON は終了コード 1', r.status === 1 && /^理由: /m.test(r.stderr));
   r = run(put('md.json', '# 結合のテストケース\n\n| ID |\n|---|\n'), app);
+  // JSON でない文書に、理由の行が出ることを確かめるため
   check('JSON でない元の文書は終了コード 2 と理由の行', r.status === 2 && /^理由: /m.test(r.stderr));
   // 結果入りの JSON(合格の行)は、読むだけで、結果の欄が空の実行前でなくてもよい
   const done = JSON.parse(JSON.stringify(ok));
@@ -72,12 +76,14 @@ try {
   check('設計書が絶対パスで別のフォルダにある指摘の JSON は終了コード 0', r.status === 0);
   cited.節.テストベースへの指摘 = [findingRow(far, '店員が承認する')];
   r = run(put('cited-bad.json', cited), app);
+  // 出力に、引用がないというエラーが出ることを確かめるため
   check('絶対パスの設計書でも、引用の文が違うと終了コード 1', r.status === 1 && /引用がない/.test(r.stderr));
   // 元の JSON は書き換えない
   const before = fs.readFileSync(jsonPath, 'utf8');
   run(jsonPath, app);
   check('元の JSON を書き換えない', fs.readFileSync(jsonPath, 'utf8') === before);
   r = run(path.join(tmp, 'none.json'), app);
+  // ファイルがないときに、理由の行が出ることを確かめるため
   check('ない JSON は終了コード 2 と理由の行', r.status === 2 && /^理由: /m.test(r.stderr));
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

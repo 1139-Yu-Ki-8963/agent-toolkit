@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 5-4 で、スクリプトが最終の置き場に直接書いた DESIGN.md を確かめる。ファイルを書くツールに掛かる hook は、スクリプトが書くファイルには動かないので、hook が確かめている中身を、このスクリプトが確かめる。確かめる中身は、書く先のパスにファイルがあること、パスが .md で終わるファイルのリンク先のファイルがあること(hook の検査 checkLinks)、パスが .md で終わるファイルが禁止語の辞書 ai-words-dict.json の語を持たないこと(hook の検査 checkBannedWords。textlint か辞書がない環境では、検査を飛ばしたことと理由を標準出力の「禁止語の確かめ: 飛ばした(<理由>)」の行に出して続ける。黙って飛ばさない)
+// 目的: スクリプトが最終の置き場に直接書いた DESIGN.md を確かめる。ファイルを書くツールに掛かる hook は、スクリプトが書くファイルには動かないので、hook が確かめている中身を、このスクリプトが確かめる。確かめる中身は、書く先のパスにファイルがあること、パスが .md で終わるファイルのリンク先のファイルがあること(hook の検査 checkLinks)、パスが .md で終わるファイルが禁止語の辞書 ai-words-dict.json の語を持たないこと(hook の検査 checkBannedWords。textlint か辞書がない環境では、検査を飛ばしたことと理由を標準出力の「禁止語の確かめ: 飛ばした(<理由>)」の行に出して続ける。黙って飛ばさない)
 // 引数: "<書いたファイルのパス>"(1 つ以上)。環境変数 TEXTLINT_JS は textlint.js のパス、TEXTLINT_DIR は .textlintrc.json と ai-words-dict.json を置くフォルダ(TEXTLINT_JS か TEXTLINT_DIR を決めないときは、禁止語の検査を飛ばす)
 // 読むもの: 引数のファイル、そのファイルのリンク先のファイルの有無、textlint と辞書(あるときだけ)
 // 書くもの: なし(標準出力に、結果の表示の 2 行「書いたファイルの確かめ: 合格(<件数> ファイル)」と「禁止語の確かめ: 通った」か「禁止語の確かめ: 飛ばした(<理由>)」か「禁止語の確かめ: 対象なし(.md のファイルがない)」。確かめに合わないときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
@@ -12,8 +12,10 @@ import { fileURLToPath } from 'node:url';
 // hook の検査 checkLinks と同じ中身。角括弧の文字列に丸括弧のリンク先を続けた形のうち、リンク先から「#」以降を除いた値が、空でなく、「<英字>:」で始まらず、「/」で始まらないものを、そのファイルのフォルダからの相対パスとして確かめる。
 export function brokenLinks(text, file) {
   const broken = [];
+  // Markdown のリンク「[文](先)」の先だけを取る。題名の付いたリンクは、空白の前までを先とする。
   for (const m of text.matchAll(/\[[^\]]*\]\(([^)\s]+)\)/g)) {
     const target = m[1].split('#')[0];
+    // URL と絶対パスは、プロジェクトの中のファイルを指さないので、有無を確かめない。
     if (target === '' || /^[a-z]+:/i.test(target) || target.startsWith('/')) continue;
     let decoded = target;
     try { decoded = decodeURI(target); } catch { decoded = target; }
@@ -63,4 +65,4 @@ function main(argv) {
   return 0;
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exitCode = main(process.argv.slice(2));
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));

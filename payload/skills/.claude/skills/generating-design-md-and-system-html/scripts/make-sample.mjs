@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 架空の画面の見た目の現状調査結果.json と画面のファイルと決定の記録を持つプロジェクトを書き、このスキルのスクリプトを順に流して(DESIGN.md の下書きの組み立て、検査、DESIGN.md の書き出し、デザインシステムの HTML の組み立てと確かめ)、DESIGN.md とデザインシステムの HTML の見本を書く(見本を作るコマンド)。日時と乱数を持たない。テストも writeFixture を使う
 // 引数: "<見本のフォルダ>"
-// 読むもの: scripts/tests/sample/決定の記録.json
+// 読むもの: scripts/tests/sample/決定の記録.json。呼び出す build-design-md.mjs、build-html.mjs、check-inputs.mjs が頭の「読むもの」に書いたもの(assets/標準のタグの名前.json と assets/画面のファイルの書き方.json と、references/ の同じ名前の形のファイルを含む)
 // 書くもの: <見本のフォルダ>/sample-project/ の下の src/、css/、design-inventory-results/2026-01-10-0900/画面の見た目の現状調査結果.json、DESIGN.mdの決定の記録.json、DESIGN.md、design-system-results/2026-12-04-1030/(.gitignore、デザインシステム.html)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は見本を書いた。1 は見本の途中のスクリプトが失敗した。2 は呼び出しの誤り
 import crypto from 'node:crypto';
@@ -11,6 +11,9 @@ import { fileURLToPath } from 'node:url';
 import { build } from './build-design-md.mjs';
 import { documentOf } from './build-html.mjs';
 import { groupNumber, partNumber, valueNumber } from './check-inputs.mjs';
+import { addContentIds, LOOK_FIELDS, lookId } from './content-id.mjs';
+import { packInventory } from './inventory-file.mjs';
+import { addRecordIds } from './record-ids.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const RESULT_REL = 'design-system-results/2026-12-04-1030';
@@ -36,9 +39,6 @@ const MEASURED_COMPONENTS = [
   { 使いみち: 'ボタン', 標準のタグ: 'button', 見た目の種類: [{ タグ: 'x-widget', クラス: ['wide'], 種類の属性: 'text', 見た目: LOOK('#0b6e4f', '#ffffff', '16px', '700', '24px', '12px 24px 12px 24px', '0px none #0b6e4f', '8px'), 回数: 3, 画面のパス: ['/app/orders'], 決めているcss: [{ ファイル: EXTERNAL_CSS, 種類: '外の css' }] }] },
   { 使いみち: '画面の題名', 標準のタグ: 'h1', 見た目の種類: [{ タグ: 'h1', クラス: [], 種類の属性: null, 見た目: LOOK('#ffffff', '#1a1a1c', '24px', '700', '32px', '0px 0px 0px 0px', '0px none #1a1a1c', '0px'), 回数: 2, 画面のパス: ['/app/orders', '/app/orders/edit'], 決めているcss: [{ ファイル: EXTERNAL_CSS, 種類: '外の css' }] }] },
 ];
-// 見た目の番号は、使いみち、タグ、種類の属性、クラス、見た目の 10 の欄から作る(generating-design-decision-record と同じ作り方)。
-const LOOK_FIELDS = ['背景の色', '文字の色', '書体', '文字の大きさ', '文字の太さ', '行の高さ', '内側の余白', '外側の余白', '枠線', '角の丸み'];
-const lookNumber = (use, kind) => `m-${crypto.createHash('sha256').update(JSON.stringify([use, kind.タグ, kind.種類の属性, kind.クラス, ...LOOK_FIELDS.map((k) => kind.見た目[k])])).digest('hex').slice(0, 16)}`;
 
 // 見本の決定の記録に、画面で測った見た目の決定 2 件(ボタンは独自のタグ x-widget の部品に当てはめる)と、その規則 2 件を足した全文。足した決定は、D6、D7 とし、規則は Components-05、06 とする。
 export function withLooks(recordText) {
@@ -46,7 +46,7 @@ export function withLooks(recordText) {
   const looks = MEASURED_COMPONENTS.map((u, i) => {
     const k = u.見た目の種類[0];
     const build = `${k.タグ}${k.種類の属性 ? `[type=${k.種類の属性}]` : ''}${k.クラス.map((c) => `.${c}`).join('')}`;
-    return { 決定の番号: `D${6 + i}`, 使いみち: u.使いみち, 標準のタグ: u.標準のタグ, タグ: k.タグ, クラス: k.クラス, 種類の属性: k.種類の属性, 作りの名前: build, 見た目の番号: lookNumber(u.使いみち, k), 見た目: k.見た目, 回数: k.回数, 画面のパス: k.画面のパス, 決めているcss: k.決めているcss, 決めた日: '2026-12-04' };
+    return { 決定の番号: `D${6 + i}`, 使いみち: u.使いみち, 標準のタグ: u.標準のタグ, タグ: k.タグ, クラス: k.クラス, 種類の属性: k.種類の属性, 作りの名前: build, 見た目の番号: lookId(u.使いみち, k), 見た目: k.見た目, 回数: k.回数, 画面のパス: k.画面のパス, 決めているcss: k.決めているcss, 決めた日: '2026-12-04' };
   });
   looks.forEach((d, i) => {
     const values = LOOK_FIELDS.map((f) => `${f} \`${d.見た目[f]}\``).join('、');
@@ -55,7 +55,7 @@ export function withLooks(recordText) {
   });
   r.規則の番号の最大.Components = 6;
   r['画面に出た部品の見た目'] = looks;
-  return `${JSON.stringify(r, null, 2)}\n`;
+  return `${JSON.stringify(addRecordIds(r), null, 2)}\n`;
 }
 
 // 架空のプロジェクトを <dir> に書く。画面の見た目の現状調査結果.json の sha256 は、書いたファイルから計算する。measured が true のときは、画面の測定(画面を開いて測った値。補った版)を足す。
@@ -92,7 +92,7 @@ export function writeFixture(dir, { measured = false } = {}) {
       画面に出た部品: MEASURED_COMPONENTS,
     };
   }
-  w('design-inventory-results/2026-01-10-0900/画面の見た目の現状調査結果.json', JSON.stringify(inventory, null, 2));
+  w('design-inventory-results/2026-01-10-0900/画面の見た目の現状調査結果.json', JSON.stringify(packInventory(addContentIds(inventory)), null, 2));
   return dir;
 }
 
@@ -132,4 +132,4 @@ function main(argv) {
   }
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exitCode = main(process.argv.slice(2));
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));

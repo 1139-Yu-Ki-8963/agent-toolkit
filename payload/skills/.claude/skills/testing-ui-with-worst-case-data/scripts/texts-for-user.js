@@ -359,6 +359,7 @@ function main(argv) {
   try { process.stdout.write(run(argv)); return 0; }
   // 使い方の誤りには「失敗:」を付けず、誤りの種類を伝えるため。
   catch (e) {
+    // 使い方の行は、失敗の理由でなく呼び出し方なので、頭に「失敗: 」を付けないため。
     process.stderr.write((e.fail && /^使い方/.test(e.message) ? '' : '失敗: ') + e.message + '\n');
     // 中止する step が、中止の表示の理由とユーザーが次にすることを、標準エラーの 2 行から写せるようにするため。
     process.stderr.write('理由: ユーザーに見せる文面を作れない(' + e.message.split('\n')[0] + ')。\nユーザーが次にすること: 標準エラーの理由を確かめてから、もう一度実行する。\n');

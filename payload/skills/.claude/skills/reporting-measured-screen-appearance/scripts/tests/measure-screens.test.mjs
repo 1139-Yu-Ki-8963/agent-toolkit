@@ -18,7 +18,7 @@ import { candidates, missedReason } from '../measure-screens.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SAMPLE = path.join(HERE, 'sample-app');
 const MODULES = process.env.SCREEN_MEASURE_E2E_NODE_MODULES;
-const SKIP = AJV_SKIP || !fs.existsSync(SAMPLE) ? '同じフォルダに sample-app/ がない' : !MODULES || !fs.existsSync(MODULES) ? '環境変数 SCREEN_MEASURE_E2E_NODE_MODULES がない(e2e の node_modules を指す)' : false;
+const SKIP = AJV_SKIP || (!fs.existsSync(SAMPLE) ? '同じフォルダに sample-app/ がない' : !MODULES || !fs.existsSync(MODULES) ? '環境変数 SCREEN_MEASURE_E2E_NODE_MODULES がない(e2e の node_modules を指す)' : false);
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'measure-screens-'));
 process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
 
@@ -50,11 +50,11 @@ test('実際のブラウザで、画面ごとに利用者を選んで測り、�
   const shot = Object.fromEntries(list.測った画面.map((s) => [s.画面のパス, s]));
   assert.equal(shot['/orders/search'].利用者.名前, 'staff');
   assert.equal(shot['/admin/users'].利用者.名前, 'manager');
-  assert.equal(shot['/admin/users'].利用者.権限のグループ, '店長');
+  assert.equal(shot['/admin/users'].利用者.権限のグループ, null);
   assert.ok(fs.existsSync(path.join(temp, shot['/admin/users'].写真ファイル)));
   assert.deepEqual(list.測れなかった画面.map((m) => m.画面のパス), ['/nobody/zone']);
   assert.deepEqual(list.測れなかった画面[0].試した利用者, ['manager', 'staff']);
-  assert.match(list.測れなかった画面[0].理由, /どの利用者でも開けなかった/);
+  assert.match(list.測れなかった画面[0].理由, /どの利用者でも開けなかった.*権限のグループが「決まらない」\(候補の行が 0 件\)/);
   // 開けなかった試行の JSON と写真は残らない
   assert.deepEqual(fs.readdirSync(path.join(temp, '測定')).filter((f) => f.includes('nobody') || f.includes('-staff') && f.startsWith('002')), []);
 });
@@ -68,4 +68,6 @@ test('開けなかった画面の理由は、利用者ごとの応答の状態�
   assert.match(all500, /権限でなく、画面の開き方\(引数が要る、別の画面から開くなど\)による見込み。画面のパスに要る引数を付けて渡すと測れる/);
   const mixed = missedReason(reasons, [{ 名前: 'staff', 状態: 500 }, { 名前: 'mgr', 状態: 403 }], last);
   assert.ok(!mixed.includes('見込み'));
+  assert.ok(!mixed.includes('決まらない'));
+  assert.match(missedReason(reasons, [], null, '候補の行が 0 件'), /権限のグループが「決まらない」\(候補の行が 0 件\)ので、ログインできる利用者を順に試した/);
 });

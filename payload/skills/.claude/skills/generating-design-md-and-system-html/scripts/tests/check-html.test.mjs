@@ -65,6 +65,7 @@ test('外の仕組みの CSS で決まる部品の要素が data-external-style 
 });
 
 test('部品の要素が 1 つ消えたときは、数が合わない点として出す', { skip: AJV_SKIP }, () => {
+  // 見本の画面から、部品 1 つを消した HTML を作る。
   const gone = good.replace(/&lt;td data-ds-role=&quot;td-text&quot;.*?&lt;\/td&gt;/, '');
   assert.notEqual(gone, good);
   assert.ok(checkScreen(gone, project).some((x) => /部品の使いみち td-text の要素が \d+ 個ある/.test(x)), checkScreen(gone, project).join('\n'));
@@ -95,6 +96,7 @@ test('コマンドは、合格のとき 0、外れたとき 1、引数の誤り�
 });
 
 test('決めた値の変数を、見本の画面の CSS が使っていないときは、点として出す', { skip: AJV_SKIP }, () => {
+  // 決めた値を使わない見本の画面を作る。
   const unused = good.replace(/var\(--ds-colors-primary,/g, 'var(--ds-colors-other,');
   assert.ok(checkScreen(unused, project).some((x) => /決めた値 colors.primary を、見本の画面の CSS が使っていない/.test(x)));
 });

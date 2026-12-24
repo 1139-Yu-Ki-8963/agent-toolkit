@@ -29,6 +29,7 @@ function setup(num = 1) {
   return { e2e, json };
 }
 const run = (cwd, env, ...a) => spawnSync(process.execPath, [script, ...a], { cwd, encoding: 'utf8', env: { ...process.env, ...env } });
+// 中止のときの「理由: 」と「ユーザーが次にすること: 」の連続する 2 行を見分ける
 const twoLines = (r) => assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/m);
 
 test('本物の render-html.js で、reports/テスト仕様書-<工程>-<番号>.html を書き、1 行目に相対パスを出す', () => {
@@ -37,7 +38,9 @@ test('本物の render-html.js で、reports/テスト仕様書-<工程>-<番号
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout.trim(), 'reports/テスト仕様書-結合-3.html');
   const html = fs.readFileSync(path.join(e2e, 'reports/テスト仕様書-結合-3.html'), 'utf8');
+  // 書いたファイルが HTML の文書であることを確かめる
   assert.match(html, /<html/);
+  // 行の ID TC-001 が HTML に出ることを確かめる
   assert.match(html, /TC-001/);
 });
 
@@ -67,6 +70,7 @@ test('環境変数で差し替えた render-html.js を、JSON のパスと HTML
   fs.rmSync(path.join(e2e, 'reports/テスト仕様書-結合-2.html'), { force: true });
   r = run(e2e, { AUTOMATING_E2E_TEST_EXECUTION_RENDER_HTML: fake }, '結合', json);
   assert.equal(r.status, 1);
+  // 空の HTML を書く描画では、空だという理由が出ることを確かめる
   assert.match(r.stderr, /空/);
 });
 

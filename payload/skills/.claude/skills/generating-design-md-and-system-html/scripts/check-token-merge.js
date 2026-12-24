@@ -14,6 +14,7 @@ const GROUPS = ["colors", "typography", "rounded", "spacing"];
 const TYPO_KEYS = ["fontFamily", "fontSize", "fontWeight", "lineHeight", "letterSpacing"];
 
 function frontMatterText(text) {
+  // 改行が CRLF の DESIGN.md でも、行の比べ方を同じにする。
   const lines = text.replace(/\r\n/g, "\n").split("\n");
   if (lines[0] !== "---") return "";
   const end = lines.indexOf("---", 1);

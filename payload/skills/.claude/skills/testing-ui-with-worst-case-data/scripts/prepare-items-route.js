@@ -56,6 +56,7 @@ function copyPrevious(tmp, kitDir, screen) {
 function db(tmp, target) {
   const kitDir = target.kitDir, screen = target.componentName;
   if (typeof kitDir !== 'string' || typeof screen !== 'string') throw new Stop('target.json に準備の一式のフォルダ kitDir か部品の名前 componentName がない', '理由の行が挙げたことを確かめてから、もう一度実行する');
+  // 後ろの区切りの字を除き、続けてファイルの名前をつなげられるようにするため。
   const place = e2ePath(kitDir, 'screens/<画面>/', { '画面': screen }).replace(/[\\/]$/, '');
   try { copyPrevious(tmp, kitDir, screen); }
   catch (e) { throw new Stop('前の実行のアダプタと記録を一時フォルダに写せない(' + firstLine(e.message) + ')', place + ' の adapter.ts、adapter-notes.json、adjust.json を読めるかを確かめてから、もう一度実行する'); }

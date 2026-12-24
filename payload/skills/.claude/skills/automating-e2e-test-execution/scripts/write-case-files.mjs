@@ -3,7 +3,7 @@
 // 引数: <compare か proposals か write> <工程> "<案の JSON のパス>"(<e2e のフォルダ> をカレントのフォルダにして実行する。案の JSON は、欄「テストのファイル」を持つときはテストのファイルの案(リファレンス references/書くファイルの形.md の「テストのファイルの案の JSON の形」の章)、欄「直すファイル」を持つときは直し方の案(リファレンス references/仕分けの JSON の形.md の「直し方の案の JSON の形」の章))
 // 読むもの: 案の JSON、書く候補のパスの今のファイル、cases/<工程>/突き合わせ.json と cases/<工程>/仕分け.json(行を追加するとき)、secrets/users.env と secrets/generated.env(伏せる値を集めるだけで、値は出さない)、このスクリプトの 1 つ上の assets/e2e-layout.json
 // 書くもの: compare はなし(今の中身と書く中身が違う既にあるテスト準備のファイルごとに「上書き: <パス>」の行を標準出力に出す)。proposals は cases/<工程>/突き合わせ.json(今の中身と違うときだけ)。write は書く候補のうち、ないファイルと今の中身と違うファイル(案のときは突き合わせを除く)。proposals と write は、ファイルごとに「書いた: <パス>」か「同じなので書かない: <パス>」の行を標準出力に出す。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行を出す
-// 終了コード: 0 は終わった(compare は上書きするテスト準備のファイルが 0 件、write は部品の件数が 0 件)。1 は読めないか書けないファイルがある。2 は呼び出しの誤りか、案の JSON を読めないか、書く候補のパスがこのスキルの書く置き場にないか、突き合わせ.json に欄「テストケースの修正の提案」がない。3 は compare で上書きするテスト準備のファイルが 1 件以上あるか、write で部品(案は欄「部品」、直し方は欄「改造した部品」)が 1 件以上ある
+// 終了コード: 0 は終わった(compare は上書きするテスト準備のファイルが 0 件、write は部品の件数が 0 件)。1 は読めないか書けないファイルがある。2 は呼び出しの誤りか、案の JSON を読めないか、書く候補のパスがこのスキルの書く置き場にないか、突き合わせ.json に欄「テストケースの修正の提案」がない。4 は compare で上書きするテスト準備のファイルが 1 件以上ある。5 は write で部品(案は欄「部品」、直し方は欄「改造した部品」)が 1 件以上ある
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
@@ -33,12 +33,14 @@ function secretValues() {
     const sameAsName = (k, v) => /_ID$/.test(k) && v === k.slice(9, -3).toLowerCase().replaceAll('_', '-');
     known.push(...Object.entries(parseEnv(t)).filter(([k, v]) => /^E2E_USER_[A-Za-z0-9_]+_(ID|PASSWORD)$/.test(k) && v.length >= 4 && !sameAsName(k, v)).map(([, v]) => v));
   }
+  // 長い値から先に伏せ、短い値が長い値の一部だけを伏せないようにするため
   return [...new Set(known)].sort((a, b) => b.length - a.length);
 }
 
 // 今の中身と書く中身を、同じ決まりで伏せた形どうしで比べる。2 周目で伏せる値は、両方の全文から集めて両方に使う(片方だけで見つかった値で、伏せた形がずれないため)。
 function sameMasked(file, cur, next, known) {
   const code = CODE.test(file);
+  // 両方から集めた値も長い順に並べ、短い値が先に長い値の一部を伏せないようにするため
   const seen = [...new Set([...valuesOf(cur, { code, known }), ...valuesOf(next, { code, known })])].sort((a, b) => b.length - a.length);
   const m = (t) => maskLines(t, { code, known, seen }).lines.join('\n');
   return m(cur) === m(next);
@@ -160,7 +162,7 @@ export function main(argv) {
   if (mode === 'compare') {
     const over = judged.filter((c) => prep(c.path) && c.exists && !c.same);
     for (const c of over) console.log(`上書き: ${c.path}`);
-    return over.length > 0 ? 3 : 0;
+    return over.length > 0 ? 4 : 0;
   }
   for (const c of judged) {
     if (c.same) { console.log(`同じなので書かない: ${c.path}`); continue; }
@@ -171,10 +173,10 @@ export function main(argv) {
     console.log(`書いた: ${c.path}`);
   }
   if (mode === 'proposals') return 0;
-  return partCount > 0 ? 3 : 0;
+  return partCount > 0 ? 5 : 0;
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try { process.exit(main(process.argv.slice(2))); } catch (e) {
     if (!(e instanceof Stop)) throw e;
     console.error(`理由: ${e.message}`);

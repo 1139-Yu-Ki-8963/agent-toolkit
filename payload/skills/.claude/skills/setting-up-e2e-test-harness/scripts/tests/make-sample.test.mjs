@@ -11,17 +11,20 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { AJV_SKIP } from './ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', 'make-sample.mjs');
 const hasTools = fs.existsSync(path.join(here, '..', '..', '.tools', 'node_modules', 'eta'));
 
-test('見本を書き、2 回流しても同じ中身になる', { skip: hasTools ? false : 'スキルのツールのフォルダに eta がない' }, () => {
+test('見本を書き、2 回流しても同じ中身になる', { skip: AJV_SKIP || (hasTools ? false : 'スキルのツールのフォルダに eta がない') }, () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sample-'));
   try {
     const a = path.join(tmp, 'a');
     const b = path.join(tmp, 'b');
     for (const d of [a, b]) assert.equal(spawnSync(process.execPath, [script, d], { encoding: 'utf8' }).status, 0);
+    const info = JSON.parse(fs.readFileSync(path.join(a, 'e2e', 'info', '準備情報.json'), 'utf8'));
+    assert.ok(info['プロジェクトが持つ部品'].every((x) => x.識別 && x.番号), '部品の項目が、識別と番号を持つ');
     const html = fs.readFileSync(path.join(a, 'e2e', 'reports', '準備情報.html'), 'utf8');
     assert.ok(html.includes('注文の店 E2E テスト準備情報') && html.includes('プロジェクトが持つ部品'));
     assert.equal(html, fs.readFileSync(path.join(b, 'e2e', 'reports', '準備情報.html'), 'utf8'));

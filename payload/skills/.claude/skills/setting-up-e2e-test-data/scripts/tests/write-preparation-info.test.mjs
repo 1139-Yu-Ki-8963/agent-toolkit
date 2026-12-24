@@ -33,11 +33,34 @@ test('書く、同じなら書かない、違えば 4、--overwrite と --writte
   r = run(draft, e2e);
   assert.equal(r.status, 0);
   assert.deepEqual(JSON.parse(r.stdout).results.map((x) => x.state), ['同じ', '同じ']);
+  // 前の形(識別と番号がない)のファイルも、ほかの値が同じなら書き直さず、上書きも聞かない
+  const PARTS = 'プロジェクトが持つ部品';
+  const first = JSON.parse(fs.readFileSync(info, 'utf8'))[PARTS];
+  assert.ok(first.every((x) => x.識別 && x.番号));
+  fs.writeFileSync(info, JSON.stringify(sample));
+  r = run(draft, e2e);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout).results.map((x) => x.state), ['同じ', '同じ']);
+  // 別のスキルが画面のアダプタの件を先頭に追加したあとに、番号のない下書きで書き直しても、番号が変わらない
+  const added = JSON.parse(fs.readFileSync(info, 'utf8'));
+  const adapter = { ...sample[PARTS][0], file: 'screens/orders/adapter.ts' };
+  added[PARTS] = [{ ...adapter, 番号: 'B099' }, ...first];
+  fs.writeFileSync(info, JSON.stringify(added));
+  const withAdapter = structuredClone(sample);
+  withAdapter[PARTS].push(adapter);
+  withAdapter.meta.sources = ['docs/c.md'];
+  fs.writeFileSync(draft, JSON.stringify(withAdapter));
+  assert.equal(run('--overwrite', draft, e2e).status, 0);
+  const kept = Object.fromEntries(JSON.parse(fs.readFileSync(info, 'utf8'))[PARTS].map((x) => [x.file, x.番号]));
+  assert.deepEqual(kept, { ...Object.fromEntries(first.map((x) => [x.file, x.番号])), 'screens/orders/adapter.ts': 'B099' });
+  fs.writeFileSync(draft, JSON.stringify(sample));
+  assert.equal(run('--overwrite', draft, e2e).status, 0);
   const changed = structuredClone(sample);
   changed.meta.sources = ['README.md', 'docs/a.md'];
   fs.writeFileSync(draft, JSON.stringify(changed));
   r = run(draft, e2e);
   assert.equal(r.status, 4);
+  // 「上書きするパス: 」の行が出ることを確かめるため
   assert.match(r.stdout, /^上書きするパス: /m);
   assert.deepEqual(JSON.parse(fs.readFileSync(info, "utf8")).meta.sources, sample.meta.sources, '4 のときは書かない');
   assert.equal(run('--written', info, '--written', path.join(e2e, 'reports', '準備情報.html'), draft, e2e).status, 0);
@@ -53,8 +76,35 @@ test('下書きが形に合わないときと引数の誤りは 2 で、理由�
   fs.mkdirSync(path.join(tmp, 'r2', 'e2e'), { recursive: true });
   const r = run(draft, path.join(tmp, 'r2', 'e2e'));
   assert.equal(r.status, 2);
+  // 「理由: 」の行が出ることを確かめるため
   assert.match(r.stderr, /^理由: /m);
+  // 「ユーザーが次にすること: 」の行が出ることを確かめるため
   assert.match(r.stderr, /^ユーザーが次にすること: /m);
   assert.equal(run('x').status, 2);
   assert.equal(run(draft, path.join(tmp, 'r2', 'e2e'), '結合').status, 2);
+});
+
+test('前の版が空の字で書いた値を持つ下書きでも止まらず、埋めて書き、空の字の欄を警告に出す', { skip: !hasTools }, () => {
+  const e2e = path.join(tmp, 'old', 'e2e');
+  fs.mkdirSync(e2e, { recursive: true });
+  const old = structuredClone(sample);
+  old.categories.環境.shape.runningUrl.value = '';
+  old.meta.resultsAt = '';
+  const draft = path.join(tmp, 'old.json');
+  fs.writeFileSync(draft, JSON.stringify(old));
+  const cmp = spawnSync(process.execPath, [path.join(here, '..', 'build-preparation-info.mjs'), '--compare', '--from', draft, e2e], { encoding: 'utf8' });
+  assert.equal(cmp.status, 0, cmp.stderr);
+  assert.ok(cmp.stdout.includes('警告: 空の字の欄に「なし」を入れた: $.categories.環境.shape.runningUrl.value。理由: 起動済みの環境を使わない形なので、つなぐ URL がない'), cmp.stdout);
+  const r = run(draft, e2e);
+  assert.equal(r.status, 0, r.stderr);
+  const now = JSON.parse(fs.readFileSync(path.join(e2e, 'info', '準備情報.json'), 'utf8'));
+  assert.equal(now.categories.環境.shape.runningUrl.value, 'なし');
+  assert.equal('resultsAt' in now.meta, false);
+  // ログインの URL のように、値をそのまま使う欄が空のときは、文で埋めずに、欄の場所を出して止まり、書かない
+  old.categories.ログイン.urls.loginUrl.value = '';
+  fs.writeFileSync(draft, JSON.stringify(old));
+  const stopped = run(draft, e2e);
+  assert.equal(stopped.status, 2);
+  assert.ok(stopped.stderr.includes('$.categories.ログイン.urls.loginUrl.value: 値がない(空の字)'), stopped.stderr);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(e2e, 'info', '準備情報.json'), 'utf8')), now);
 });

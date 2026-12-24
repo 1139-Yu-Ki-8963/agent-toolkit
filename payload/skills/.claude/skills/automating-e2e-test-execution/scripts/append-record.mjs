@@ -3,7 +3,7 @@
 // 引数: <compare か write> "<e2e のフォルダ>" <工程> "<節のファイル>"(作業フォルダで実行する。節のファイルは、実行者が一時フォルダに書いた、リファレンス references/書くファイルの形.md の「記録の雛形」の章の形の節 1 つの JSON)
 // 読むもの: <節のファイル>、<e2e のフォルダ>/cases/<工程>/記録.json(あるときだけ)、このスクリプトの 1 つ上の assets/e2e-layout.json
 // 書くもの: compare のときは、節のファイルと同じフォルダの 記録の全文.json に書く全文を書き、標準出力に「記録の全文: <記録の全文.json のパス>」の 1 行を出す。write のときは、書く全文を <e2e のフォルダ>/cases/<工程>/記録.json に書き(cases/<工程>/ がないときは作る)、標準出力に「書いた: <記録.json のパス>」の 1 行を出す。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行を出す
-// 終了コード: compare は、0 は記録.json がない、3 は記録.json があり今の中身と書く全文が違う、4 は記録.json があり今の中身と書く全文が同じ。write は、0 は書けた。どちらも、1 は記録.json があるのに読めないか形が違うか、記録.json を書けない。2 は呼び出しの誤りか、節のファイルを読めないか形が違うか、記録の全文.json を書けない
+// 終了コード: compare は、0 は記録.json がない、3 は記録.json があり今の中身と書く全文が同じ、4 は記録.json があり今の中身と書く全文が違う。write は、0 は書けた。どちらも、1 は記録.json があるのに読めないか形が違うか、記録.json を書けない。2 は呼び出しの誤りか、節のファイルを読めないか形が違うか、記録の全文.json を書けない
 import fs from 'node:fs';
 import path from 'node:path';
 import { e2ePath } from './e2e-layout.mjs';
@@ -45,7 +45,7 @@ if (mode === 'compare') {
   console.log(`記録の全文: ${out}`);
   // 今の記録.json の節の並びの末尾に、同じ節がもう入っているときが「同じ」(同じ節を 2 回追加しない)
   const last = current[RECORD_KEYS.sections].at(-1);
-  process.exit(currentText === null ? 0 : last !== undefined && JSON.stringify(last) === JSON.stringify(section) ? 4 : 3);
+  process.exit(currentText === null ? 0 : last !== undefined && JSON.stringify(last) === JSON.stringify(section) ? 3 : 4);
 }
 try {
   fs.mkdirSync(e2ePath(e2e, 'cases/<工程>/', { 工程: stage }), { recursive: true });

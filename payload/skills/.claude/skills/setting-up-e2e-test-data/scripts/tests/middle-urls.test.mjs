@@ -38,6 +38,7 @@ test('urls は、総合で、3 つがそろう手順 2 の注記の下の URL �
 test('urls は、総合でも、別の手順の注記の下の URL を出す', () => {
   const r = run({ stage: '総合', code: FILE(3, '/returns/confirm') });
   assert.equal(r.status, 1);
+  // 出力に、ファイルと行の番号と開いてよい URL を添えた違反が出ることを確かめるため
   assert.match(r.out, /cases\/総合\/総合-TC-01\.e2e\.ts:4: \/returns\/confirm\(TC-01 が開いてよい URL: \/loans\)/);
 });
 test('urls は、画面の URL が一覧にないときと、手順の文が「」で名指ししないときは、途中の URL を出す', () => {

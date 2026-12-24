@@ -323,6 +323,7 @@ const CONDITIONS = [
       // 4 点の点検の確かめる文が外れた行は、変える前と後の文を「なし」にしない。
       if (before < 0 || after < 0) continue;
       const [b, a] = [r[before] ?? '', r[after] ?? ''];
+      // 4 点の点検の欄が「確かめる文 外れた」で終わる行を見分け、前後の文が要る行にするため
       if (/確かめる文 外れた$/.test(r[four] ?? '') && (b === 'なし' || a === 'なし')) { fail(`${SORT}: ${id}: 4 点の点検の確かめる文が「外れた」で、変える前か後の確かめる文が「なし」`); continue; }
       if (b === 'なし' && a === 'なし') continue;
       // 変える前と後の文の組を、「期待結果 <番号>: <文>」を「 / 」でつないだ決まった形で書いたかを見るため。
@@ -393,6 +394,7 @@ const CONDITIONS = [
   // 結果を入れたテストケースの JSON(cases/<工程>/テストケース-結果-<番号>.json の最も大きい番号)が、スキーマの形を満たし、行の中身が元のテストケースの JSON と、結果の欄のほかは同じで、
   // 結果の入った行(合格、不合格、保留)の実施した環境が空でない。
   ['結果の JSON', () => {
+    // 結果入りの JSON の名前だけを選び、番号の小さい順に並べて、最新を選べるようにするため
     const names = list(CASES).map((n) => n.match(/^テストケース-結果-(\d+)\.json$/)).filter(Boolean).sort((a, b) => Number(a[1]) - Number(b[1]));
     if (names.length === 0) throw new Unreadable(`${CASES}/テストケース-結果-<番号>.json がない`);
     const file = `${CASES}/${names.at(-1)[0]}`;
@@ -409,10 +411,12 @@ const CONDITIONS = [
   // この工程の試しのファイルと、工程が決まらない試しのファイルがない。ほかの工程の試しのファイルは残す。
   ['試しのファイル', () => {
     const dir = 'work/.e2e/try-files';
+    // 試しのファイルを名前の順に調べ、出る行の順を毎回同じにするため
     for (const name of fs.existsSync(dir) ? fs.readdirSync(dir).sort() : []) {
       if (!name.startsWith('試し-')) continue;
       // フォルダは試しのファイルでないので、読まず、消さず、違反にもしないで案内だけを出す
       if (fs.statSync(`${dir}/${name}`).isDirectory()) { notes.push(`案内: ${dir}/${name}: フォルダは試しのファイルでないので消さない。要らなければ e2e のフォルダの外に移す`); continue; }
+      // 「試し-….e2e.<拡張子>」の名前のファイルだけを、試しのファイルとして扱うため
       if (!/^試し-.+\.e2e\.[a-z]+$/u.test(name)) continue;
       const owner = tryFileOwner(name, fs.readFileSync(`${dir}/${name}`, 'utf8'));
       if (!owner) fail(`${dir}/${name}: ${TRY_UNKNOWN}`);

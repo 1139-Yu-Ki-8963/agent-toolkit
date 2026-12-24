@@ -1,17 +1,13 @@
 #!/usr/bin/env node
-// 目的: AI が書いた規則の仕分けの JSON を、形のファイルとつながりの一覧(共通の確かめのスクリプト)で確かめ、候補の規則のすべてが 1 回ずつあることと、答えと写し先が食い違わないことを確かめる
-// 引数: "<規則の仕分けの JSON>" "<値の JSON(extract-design-tokens.mjs の結果)>" "<プロジェクトのフォルダ>"
-// 読むもの: 引数の 2 つの JSON、references/規則の仕分け結果.schema.json、references/規則の仕分け結果.つながり.json、プロジェクトの DESIGN.md
-// 書くもの: なし(外れを 1 件 1 行で標準エラーに出す)
-// 終了コード: 0 は合う。1 は外れ(直す箇所を標準エラーに出す)。2 は引数の誤りか、読めないファイル。3 は答えに「決まらない」がある(中止の理由を標準エラーに出す)
+// 目的: 形とつながりの確かめを通った規則の仕分け結果で、候補の規則のすべてが 1 回ずつあることと、答えと写し先が食い違わないことを確かめる
+// 引数: "<規則の仕分け結果の JSON>" "<値と規則の JSON(extract-design-tokens.mjs の結果)>"
+// 読むもの: 引数の 2 つの JSON、references/値.schema.json、references/規則の仕分け結果.schema.json
+// 書くもの: なし(外れを 1 件 1 行で標準エラーに出す。外れのほかで止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行)
+// 終了コード: 0 は合う。1 は規則の仕分け結果の外れ(形のファイルに合わないときを含む)。2 は引数の誤りか、値と規則の JSON を読めないか形のファイルに合わない。5 は答えに「決まらない」がある
 import fs from 'node:fs';
-import path from 'node:path';
-import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { guardOrExit } from './guard-shape.mjs';
-
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const REF = path.join(HERE, '..', 'references');
+import { readJson } from './guard-shape.mjs';
+import { runMain, stop } from './stop-with-reason.mjs';
 
 // 食い違いを、直す箇所の分かる文にして返す
 export function consistency(result, tokens) {
@@ -32,24 +28,15 @@ export function consistency(result, tokens) {
 }
 
 function main() {
-  const [resultFile, tokensFile, project] = process.argv.slice(2);
-  if (!project) { console.error('引数が 3 つない。仕分けの JSON、値の JSON、プロジェクトのフォルダを渡す'); process.exit(2); }
-  let result, tokens;
-  try { result = JSON.parse(fs.readFileSync(resultFile, 'utf8')); tokens = JSON.parse(fs.readFileSync(tokensFile, 'utf8')); }
-  catch (e) { console.error(`JSON を読めない: ${e.message}`); process.exit(2); }
-  guardOrExit('値', tokens, '入力');
-  const run = (script, args) => spawnSync(process.execPath, [path.join(HERE, script), ...args], { encoding: 'utf8' });
-  const shape = run('check-shape.mjs', [path.join(REF, '規則の仕分け結果.schema.json'), resultFile]);
-  if (shape.status !== 0) { process.stderr.write(shape.stderr); process.exit(shape.status === 2 ? 2 : 1); }
-  const links = run('check-links.mjs', [path.join(REF, '規則の仕分け結果.つながり.json'), resultFile, project]);
-  if (links.status !== 0) { process.stderr.write(links.stderr); process.exit(links.status === 2 ? 2 : 1); }
+  const [resultFile, tokensFile] = process.argv.slice(2);
+  if (!tokensFile) stop(2, '引数が 2 つない', '規則の仕分け結果の JSON と、値と規則の JSON を渡す');
+  const tokens = readJson('値', tokensFile, 2);
+  const result = readJson('規則の仕分け結果', resultFile);
   const errs = consistency(result, tokens);
   if (errs.length) { for (const e of errs) console.error(e); process.exit(1); }
-  // 「決まらない」は、直して確かめ直すのでなく、スキルを中止する(終了コード 3)
+  // 「決まらない」は、JSON を直しても答えが出ないので、外れ(1)と別の終了コードで、スキルを中止させる
   const undecided = result.規則.filter((r) => r.答え === '決まらない').map((r) => r.規則の番号);
-  if (undecided.length) {
-    console.error(`理由: 規則 ${undecided.join('、')} が、lint の規則のどれかで違反を出せるか決まらない。\nユーザーが次にすること: DESIGN.md のその規則の文を、値と合否が 1 つに決まる文に直してから、もう一度実行する。`);
-    process.exit(3);
-  }
+  if (undecided.length) stop(5, `規則 ${undecided.join('、')} が、lint の規則のどれかで違反を出せるか決まらない`, 'DESIGN.md のその規則の文を、値と合否が 1 つに決まる文に直してから、もう一度実行する');
 }
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) main();
+// リンクを通ったパスで実行しても動くように、実体のパスで、直接の実行かを見分ける
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) runMain(main, '理由の行のファイルを読めるかを確かめてから、もう一度実行する');

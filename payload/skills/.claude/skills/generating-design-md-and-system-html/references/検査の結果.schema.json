@@ -1,0 +1,229 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "検査の結果.json",
+  "description": "run-checks.mjs が、下書きの検査の結果として一時フォルダに書く JSON の形。fix-draft.mjs が、直す指摘を選ぶために読む。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "errors",
+    "warnings",
+    "errorFindings",
+    "contrast",
+    "decidedContrast",
+    "otherWarnings",
+    "missing",
+    "violations",
+    "unreflected",
+    "pass"
+  ],
+  "properties": {
+    "errors": {
+      "description": "lint の error の件数",
+      "type": "integer",
+      "minimum": 0
+    },
+    "warnings": {
+      "description": "lint の warning の件数",
+      "type": "integer",
+      "minimum": 0
+    },
+    "errorFindings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "message"
+        ],
+        "properties": {
+          "rule": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "description": "指摘の場所の名前。場所を持たない指摘は空の文字列か、欄がない",
+            "type": "string",
+            "pattern": "^.*$"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "contrast": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "errors",
+        "counts",
+        "items",
+        "pass"
+      ],
+      "properties": {
+        "errors": {
+          "description": "lint の error の件数",
+          "type": "integer",
+          "minimum": 0
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "translucent",
+            "existing",
+            "rule-document",
+            "new"
+          ],
+          "properties": {
+            "translucent": {
+              "description": "半透明の背景を重ねると 4.5:1 以上の件数",
+              "type": "integer",
+              "minimum": 0
+            },
+            "existing": {
+              "description": "既にある DESIGN.md と同じ件数",
+              "type": "integer",
+              "minimum": 0
+            },
+            "rule-document": {
+              "description": "雛形と同じ件数",
+              "type": "integer",
+              "minimum": 0
+            },
+            "new": {
+              "description": "ほかの件数",
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "message",
+              "category",
+              "compositeRatio"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1
+              },
+              "category": {
+                "enum": [
+                  "translucent",
+                  "existing",
+                  "rule-document",
+                  "new"
+                ]
+              },
+              "compositeRatio": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "pass": {
+          "type": "boolean"
+        }
+      }
+    },
+    "decidedContrast": {
+      "description": "決めた値を指す既にある部品のうち、色の比が足りないものの名前",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "otherWarnings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+          "rule": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "pattern": "^.*$"
+          }
+        }
+      }
+    },
+    "missing": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "line",
+          "text"
+        ],
+        "properties": {
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "text": {
+            "description": "下書きにない、既にある行。空の行は空の文字列",
+            "type": "string",
+            "pattern": "^.*$"
+          }
+        }
+      }
+    },
+    "violations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "path"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "existing": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "unreflected": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "pass": {
+      "type": "boolean"
+    }
+  }
+}

@@ -3,7 +3,7 @@
 // 引数: "<見本のフォルダ>"
 // 読むもの: scripts/tests/見本の JSON/テストケース-結果-単体.json と scripts/tests/受注の見本/テストケース-結合.json と シナリオ-結合.json(読むだけで書き換えない)、render-html.js と show-report.mjs が読むもの
 // 書くもの: <見本のフォルダ>/テスト仕様書.html と テスト仕様書-結合.html と チャットの報告.txt(フォルダがなければ作る)。環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
-// 終了コード: 0 は書けた。1 は見本の JSON を読めないか、render-html.js が失敗した。2 は引数の誤り
+// 終了コード: 0 は書けたか、同じ中身の HTML があって書かなかった。1 は見本の JSON を読めないか、render-html.js が失敗した。2 は引数の誤り
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -41,6 +41,8 @@ for (const [source, name] of [[unitCopy, samples[0][1]], samples[1]]) {
   try {
     execFileSync(process.execPath, [path.join(skill, 'scripts', 'render-html.js'), source, target], { stdio: ['ignore', 'ignore', 'inherit'] });
   } catch (e) {
+    // 終了コード 3 は、見本のフォルダに同じ中身の HTML があって書かなかったことなので、失敗にしない
+    if (e.status === 3) { console.log(`変更なし: ${target}`); continue; }
     console.error(`render-html.js が終了コード ${e.status} で失敗した。上の標準エラーの理由を直してから、もう一度実行してください。`);
     process.exit(1);
   }

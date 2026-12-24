@@ -1,0 +1,661 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "手順の進め方の値",
+  "description": "next.mjs が、一時フォルダの 手順の進め方の値.json に書く JSON の形。next.mjs は、この一覧にない名前の値を受け取らない",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [],
+  "properties": {
+    "アプリのリポジトリのパス": {
+      "type": "string",
+      "minLength": 1,
+      "description": "依頼が示すアプリのリポジトリ"
+    },
+    "e2e": {
+      "type": "string",
+      "minLength": 1,
+      "description": "e2e のフォルダのパス。ないときは、アプリのリポジトリのパスの下の e2e"
+    },
+    "phase 2 を始めた時刻": {
+      "type": "string",
+      "minLength": 1,
+      "description": "step 3-3 が記録に書く時刻"
+    },
+    "phase 2 を終えた時刻": {
+      "type": "string",
+      "minLength": 1,
+      "description": "step 3-3 が記録に書く時刻"
+    },
+    "書く先の比べた結果": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^.+$": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "結果",
+            "この実行で書いた"
+          ],
+          "properties": {
+            "結果": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "「同じ」「違う」「ない」か、プロジェクトが持つファイルの添え書きを持つ「同じ」。まだ比べていないときは null"
+            },
+            "この実行で書いた": {
+              "type": "boolean",
+              "description": "この実行で書いたか"
+            }
+          }
+        }
+      },
+      "description": "パスごとの、比べた結果と、この実行で書いたか"
+    },
+    "利用者の確かめの結果": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "users"
+          ],
+          "properties": {
+            "usersFile": {
+              "type": "string",
+              "minLength": 1,
+              "description": "users.env が「ある」か「ない」か"
+            },
+            "generatedFile": {
+              "type": "string",
+              "minLength": 1,
+              "description": "generated.env が「ある」か「ない」か"
+            },
+            "users": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "users.env の利用者の名前"
+            },
+            "roles": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "users.env の役割"
+            },
+            "generated": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "generated.env の利用者の名前"
+            },
+            "excluded": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "除いた利用者の行"
+            },
+            "problems": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "問題の行"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "step 4-7 が出す、secrets の利用者の確かめの結果"
+    },
+    "手で立てた結果": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "応答を確かめた URL",
+          "終了コード"
+        ],
+        "properties": {
+          "応答を確かめた URL": {
+            "type": "string",
+            "minLength": 1,
+            "description": "起動済みの環境の URL"
+          },
+          "終了コード": {
+            "type": "integer",
+            "description": "応答を確かめたコマンドの終了コード"
+          }
+        }
+      },
+      "description": "テスト用の環境を手で立てた step が控える行"
+    },
+    "テスト用の環境にない利用者とデータ": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "step 4-11 が出す、テスト用の環境にない利用者の名前"
+    },
+    "追加した結果": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "名前",
+          "終了コード"
+        ],
+        "properties": {
+          "名前": {
+            "type": "string",
+            "minLength": 1,
+            "description": "利用者の名前"
+          },
+          "手段": {
+            "type": "string",
+            "minLength": 1,
+            "description": "追加する手段"
+          },
+          "コマンド": {
+            "type": "string",
+            "minLength": 1,
+            "description": "実行したコマンド"
+          },
+          "終了コード": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "コマンドの終了コード。シグナルで終わったときは null"
+          },
+          "出力": {
+            "type": "string",
+            "minLength": 1,
+            "description": "伏せた出力の末尾の 10 行か「なし」"
+          }
+        }
+      },
+      "description": "step 4-13 が出す、追加するコマンドの結果"
+    },
+    "追加できない利用者とデータ": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "名前",
+          "理由"
+        ],
+        "properties": {
+          "名前": {
+            "type": "string",
+            "minLength": 1,
+            "description": "利用者の名前"
+          },
+          "理由": {
+            "type": "string",
+            "minLength": 1,
+            "description": "追加できない理由"
+          }
+        }
+      },
+      "description": "step 4-13 が出す、追加できない利用者と理由"
+    },
+    "追加したあとも環境にない利用者とデータ": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "step 4-14 が出す利用者の名前"
+    },
+    "ログインに使う利用者": {
+      "type": "string",
+      "minLength": 1,
+      "description": "step 4-15 が出す"
+    },
+    "ログインの前とあとの件数": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ログイン",
+            "理由"
+          ],
+          "properties": {
+            "利用者": {
+              "type": "string",
+              "minLength": 1,
+              "description": "件数を数えた利用者の種類"
+            },
+            "状態": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string",
+                  "minLength": 1
+                }
+              ],
+              "description": "ログインの応答の状態"
+            },
+            "形": {
+              "type": "string",
+              "minLength": 1,
+              "description": "ログインの応答の形"
+            },
+            "ログイン": {
+              "type": "string",
+              "minLength": 1,
+              "description": "「できた」か「できなかった」"
+            },
+            "前": {
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^.+$": {
+                  "type": "integer"
+                }
+              },
+              "description": "ログインの前の表ごとの件数"
+            },
+            "あと": {
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^.+$": {
+                  "type": "integer"
+                }
+              },
+              "description": "ログインのあとの表ごとの件数"
+            },
+            "増えた表": {
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^.+$": {
+                  "type": "integer"
+                }
+              },
+              "description": "増えた表ごとの増えた数"
+            },
+            "理由": {
+              "type": "string",
+              "minLength": 1,
+              "description": "できなかった理由か「なし」"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "step 4-17 が出す"
+    },
+    "1 万字の行の結果": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "受け付けた",
+            "理由"
+          ],
+          "properties": {
+            "表": {
+              "type": "string",
+              "minLength": 1,
+              "description": "表の名前"
+            },
+            "列": {
+              "type": "string",
+              "minLength": 1,
+              "description": "列の名前"
+            },
+            "受け付けた": {
+              "type": "string",
+              "minLength": 1,
+              "description": "「はい」か「いいえ」"
+            },
+            "理由": {
+              "type": "string",
+              "minLength": 1,
+              "description": "理由か「なし」"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "step 4-19 が出す"
+    },
+    "step 4-24 の回答": {
+      "type": "string",
+      "minLength": 1,
+      "description": "ユーザーの回答「追加した」"
+    },
+    "雛形から書いた準備のファイルの結果": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "compared",
+        "written",
+        "parts",
+        "templateNewer"
+      ],
+      "properties": {
+        "compared": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": {
+            "^.+$": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "description": "パスごとの、比べた結果"
+        },
+        "written": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "書いたファイル"
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "file",
+              "template",
+              "version"
+            ],
+            "properties": {
+              "file": {
+                "type": "string",
+                "minLength": 1,
+                "description": "ファイルのパス"
+              },
+              "template": {
+                "type": "string",
+                "minLength": 1,
+                "description": "雛形の名前"
+              },
+              "version": {
+                "type": "string",
+                "minLength": 1,
+                "description": "雛形の版"
+              }
+            }
+          },
+          "description": "プロジェクトが持つ部品"
+        },
+        "templateNewer": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "file",
+              "lines"
+            ],
+            "properties": {
+              "file": {
+                "type": "string",
+                "minLength": 1,
+                "description": "ファイルのパス"
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": "雛形が新しいことと差分の行"
+              }
+            }
+          },
+          "description": "雛形が新しいファイル"
+        }
+      },
+      "description": "step 5-1 と 5-3 が出す"
+    },
+    "準備の確かめの違反": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "違反の行"
+    },
+    "手順書で進められなかった点": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "記録に書く行"
+    },
+    "ブラウザの入れ方": {
+      "type": "string",
+      "minLength": 1,
+      "description": "step 5-18、5-20 が出す"
+    },
+    "doctor の終了コード": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "doctor の終了コード"
+    },
+    "setup の終了コード": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "ログインの setup の終了コード"
+    },
+    "prep:check の終了コード": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "prep:check の終了コード"
+    },
+    "実行の方法の確認の結果": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "終了コード",
+            "report.json",
+            "合格した試しのテストの題名",
+            "落ちたテスト"
+          ],
+          "properties": {
+            "終了コード": {
+              "type": "integer",
+              "description": "試しの終了コード"
+            },
+            "report.json": {
+              "type": "string",
+              "minLength": 1,
+              "description": "「ある」か「ない」"
+            },
+            "合格した試しのテストの題名": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "合格したテストの題名"
+            },
+            "落ちたテスト": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "落ちたテストの題名と状態"
+            }
+          }
+        },
+        {
+          "type": "string",
+          "minLength": 1
+        }
+      ],
+      "description": "実行の方法の確認の終了コードとテストの題名か、「実行していない」"
+    },
+    "伏せて読んだ setup と prep:check の報告": {
+      "type": "string",
+      "minLength": 1,
+      "description": "伏せた報告の全文。ないときは「なし」"
+    },
+    "準備情報の形の違反": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "step 5-34 が出す、形に合わない欄の行"
+    },
+    "準備の検査のコマンドの終了コード": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "allPassed"
+      ],
+      "properties": {
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "number",
+              "name",
+              "exitCode",
+              "returnPhase",
+              "commands",
+              "violations"
+            ],
+            "properties": {
+              "number": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                ]
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "description": "検査の名前"
+              },
+              "exitCode": {
+                "type": "integer",
+                "description": "終了コード"
+              },
+              "returnPhase": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                ]
+              },
+              "commands": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "command",
+                    "exitCode"
+                  ],
+                  "properties": {
+                    "command": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "実行したコマンド"
+                    },
+                    "exitCode": {
+                      "type": "integer",
+                      "description": "終了コード"
+                    }
+                  }
+                }
+              },
+              "violations": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": "違反の行"
+              }
+            }
+          },
+          "description": "検査ごとの結果"
+        },
+        "allPassed": {
+          "type": "boolean",
+          "description": "すべての検査の終了コードが 0 か"
+        }
+      },
+      "description": "step 6-1 が出す、検査ごとの結果"
+    }
+  }
+}

@@ -38,5 +38,6 @@ test('形に合わない下書きは 1 で何も書かず、引数の誤りは 2
   assert.equal(r.status, 1); assert.ok(r.stdout.trim().length > 0);
   assert.ok(!fs.existsSync(path.join(e2e, 'info', '準備情報.json')));
   const u = run();
+  // 終了コード 2 で、理由の行が出ることを確かめるため
   assert.equal(u.status, 2); assert.match(u.stderr, /^理由: /m);
 });

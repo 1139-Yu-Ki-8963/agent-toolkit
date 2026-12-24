@@ -118,7 +118,8 @@ test('呼び出しの誤りは終了コード 2', () => {
 test('呼び出しの誤りは、標準エラーに、何が起きたかと直し方を出し、標準出力に出さない', () => {
   for (const r of [run(), run(path.join(tmp, 'ない')), run(e2e(null), path.join(tmp, 'ない.json'))]) {
     assert.equal(r.stdout, '');
-    assert.match(r.stderr, /呼び出しの誤り: .+。直し方: /);
+    // 標準エラーに、呼び出しの誤りと直し方が出ることを確かめるため
+    assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: /m);
   }
 });
 

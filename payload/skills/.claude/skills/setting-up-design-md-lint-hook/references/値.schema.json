@@ -36,6 +36,7 @@
     "名前と値": {
       "type": "object",
       "additionalProperties": false,
+      "required": [],
       "patternProperties": { "^.+$": { "type": "string", "minLength": 1 } }
     }
   }

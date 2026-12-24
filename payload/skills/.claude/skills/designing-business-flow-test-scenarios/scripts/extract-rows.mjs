@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 束の範囲の見出しの本文から、箇条書きの行、表のデータ行、後に続く業務へ渡すものを書いた文の行を、1 つ残らず拾い、行の表の下書きを書く。パスワードの字は read-masked.mjs と同じ決まりで伏せる。
 // 引数: "<一時フォルダのパス>" "<部分の番号>" "<作業フォルダ>"(束と行の表のファイルのパスを解くフォルダ。省くと今のフォルダ)
-// 読むもの: <一時フォルダのパス>/束の一覧.json、束の見出しがある業務の資料(作業フォルダから解く)、references/行の表の決まり.json
+// 読むもの: <一時フォルダのパス>/束の一覧.json、束の見出しがある業務の資料(作業フォルダから解く)、assets/行の表の決まり.json
 // 書くもの: <一時フォルダのパス>/束-<部分の番号>-行の下書き.json(欄 ファイル と 行。行は、番号(1 からの通し番号)、ファイル、行番号、原文)。標準出力に、書いたパスと行の件数の JSON を出す
 // 終了コード: 0 は書けた。1 は束か業務の資料を読めないか、拾う行もコードフェンスもない。2 は引数の誤り
 import fs from 'node:fs';
@@ -14,12 +14,13 @@ const [dir, nStr, work = '.'] = process.argv.slice(2);
 const n = Number(nStr);
 if (![4, 5].includes(process.argv.length) || !dir || !Number.isInteger(n)) die(2, '引数が、node extract-rows.mjs <一時フォルダのパス> <部分の番号> <作業フォルダ> の形でない', '引数をこの形にそろえて、もう一度実行する');
 const here = path.dirname(fileURLToPath(import.meta.url));
-const words = JSON.parse(fs.readFileSync(path.join(here, '..', 'references', '行の表の決まり.json'), 'utf8'))['後に続く業務へ渡すものを書いた文の語'];
+const words = JSON.parse(fs.readFileSync(path.join(here, '..', 'assets', '行の表の決まり.json'), 'utf8'))['後に続く業務へ渡すものを書いた文の語'];
 let bundles;
 try { bundles = JSON.parse(fs.readFileSync(path.join(dir, '束の一覧.json'), 'utf8')); } catch (e) { die(1, `束の一覧.json を読めない(${e.code || e.message})`, '束を作る step を実行してから、もう一度実行する'); }
 const bundle = bundles.find((b) => b['部分の番号'] === n);
 if (!bundle) die(1, `束の一覧に、部分の番号 ${n} の束がない`, '束の一覧の部分の番号を渡して、もう一度実行する');
 
+// 業務の資料は、記号、番号、丸数字のどれでも箇条書きを書くので、書き方の違いで行を落とさない
 const BULLET = /^\s*(?:(?:[-*+]|[0-9０-９]+[.)．）])\s+\S|[・•①-⑳]\s*\S)/;
 // 表は、区切りの行(- と : と | と空白だけで、| を持つ行)の次から、| を持つ行が続く間とする(行頭の | がない表も拾う)
 const SEPARATOR = /^(?=[^-]*-)(?=[^|]*\|)[\s|:-]+$/;
@@ -38,6 +39,7 @@ function picks(lines) {
     // 区切りの行の次の行から、表のデータ行にする(見出しの行と区切りの行は拾わない)
     if (SEPARATOR.test(l) && i > 0 && lines[i - 1].includes('|')) { inTable = true; return; }
     inTable = false;
+    // 見出しは、渡すものの語を含んでいても、業務の事実の行ではないので拾わない
     if (/^#{1,6}\s/.test(l)) return;
     if (BULLET.test(l) || words.some((w) => l.includes(w))) picked.add(i);
   });

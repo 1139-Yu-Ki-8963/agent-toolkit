@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { TRY_UNKNOWN } from './e2e-layout.mjs';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const skillDir = () => process.env.SETTING_UP_E2E_SKILL_DIR || path.resolve(HERE, '..');
@@ -91,9 +91,11 @@ function makeCtx(tmp, values) {
       const facts = ctx.prepInfo.環境?.facts;
       const fact = Array.isArray(facts) ? facts.find((f) => f?.name === '使う node のパスと版') : undefined;
       if (!fact) throw new Missing([`足りない値: 「準備情報の中身」の 環境.facts の行「使う node のパスと版」。渡し方: step 5-1 で ${tmpFile('準備情報.json')} に書いてから、もう一度実行する。`]);
+      // 値の文の中から、区切りの字のあとにある / かドライブ名で始まる絶対パスを取り出すため
       const m = /(?:^|[\s:(（「])((?:\/|[A-Za-z]:[\\/])[^\s、。,()（）「」]+)/u.exec(String(fact.value ?? ''));
       if (!m) return path.dirname(process.execPath);
       const p = m[1];
+      // 取り出したパスが node の実行ファイルそのものかを見分け、そのフォルダを返すため
       if (/^node(\.exe)?$/i.test(path.basename(p))) return path.dirname(p);
       try { if (fs.statSync(p).isDirectory()) return p; } catch { /* ないパスは、実行ファイルのパスとみなす */ }
       return path.dirname(p);
@@ -111,6 +113,7 @@ function makeCtx(tmp, values) {
         v = readJson(p);
       }
       if (v && !Array.isArray(v) && typeof v === 'object') v = v['追加する利用者'] ?? [];
+      // 1 つの文字列で渡された利用者の名前を、空白と読点とカンマで区切って配列にするため
       if (typeof v === 'string') v = v.split(/[\s、,]+/).filter(Boolean);
       if (!Array.isArray(v)) throw needValue('追加する利用者の一覧');
       return v.map((x) => (typeof x === 'string' ? x : x?.名前)).filter(Boolean);
@@ -164,6 +167,7 @@ const overwriteLines = (stdout, json) => {
 // read-masked.mjs の出力から、行の番号と見出しと「伏せた行:」の行を外して、元の字に戻す
 const unmask = (text) => lines(text).map((l) => /^\s*\d+\t(.*)$/.exec(l)?.[1]).filter((l) => l !== undefined).join('\n');
 const findTrace = (o) => {
+  // 値の中から、trace.md で終わるパスを見分けるため
   if (typeof o === 'string') return /trace\.md$/.test(o) ? o : null;
   if (o && typeof o === 'object') for (const x of Object.values(o)) { const t = findTrace(x); if (t) return t; }
   return null;
@@ -171,6 +175,7 @@ const findTrace = (o) => {
 const placeFile = (ctx) => path.join(ctx.e2e, 'cases', ctx.stage, 'テストケースの場所.json');
 const compareLines = (ctx, stdout) => {
   for (const l of lines(stdout)) {
+    // 出力の「<比べた結果か書き方>: <パス>」の行を見分け、2 つに分けて取り出すため
     const m = /^(同じ|違う|ない|書いた|上書き|上書きするパス|上書きするファイル): (.+)$/.exec(l);
     if (m) ctx.merge(m[2], m[1] === '書いた' ? 'この実行で書いた' : m[1].startsWith('上書き') ? '違う' : m[1]);
   }
@@ -204,7 +209,7 @@ export const STEPS = {
       c.set('形に合わない前提条件の行', p.length ? p : 'なし');
       compareLines(c, r.stdout);
     },
-    next: { 0: '5-1', 3: '4-3' },
+    next: { 0: '5-1', 4: '4-3' },
   },
   '4-4': {
     script: 'write-test-case-place.mjs',
@@ -220,9 +225,9 @@ export const STEPS = {
       c.set('利用者の確かめの結果', j.users);
       if (j.running) c.append('手で立てた結果', [{ '応答を確かめた URL': j.running.url, 終了コード: j.running.exitCode }]);
     },
-    next: { 0: '5-6', 3: '5-8' },
+    next: { 0: '5-6', 5: '5-8' },
   },
-  '5-13': { script: 'route-preparation-env.mjs', args: (c) => ['stop', c.file('準備情報.json', '5-1'), c.e2e], next: { 0: '5-14', 3: '5-15' } },
+  '5-13': { script: 'route-preparation-env.mjs', args: (c) => ['stop', c.file('準備情報.json', '5-1'), c.e2e], next: { 0: '5-14', 5: '5-15' } },
   '5-18': {
     script: 'write-preparation-info.mjs',
     args: (c) => [...writtenFlags(c, ['info/準備情報.json', 'reports/準備情報.html'], true), c.file('準備情報.json', '5-1'), c.e2e],
@@ -239,7 +244,7 @@ export const STEPS = {
     script: 'write-test-data-plan.mjs',
     args: (c) => [c.file('テストデータの計画の下書き.json', '6-4'), c.e2e, c.stage, c.tmpFile('この実行で書いたファイル.json')],
     read: (c, r) => compareLines(c, r.stdout),
-    next: { 0: '7-1', 3: '6-6' },
+    next: { 0: '7-1', 4: '6-6' },
   },
   '6-7': {
     script: 'write-test-data-plan.mjs',
@@ -251,7 +256,7 @@ export const STEPS = {
     script: 'write-prep-templates.mjs',
     args: (c) => [c.e2e, c.shape, c.stage, c.tmpFile('この実行で書いたファイル.json')],
     read: (c, r, j) => { if (j) { c.set('雛形から書いた準備のファイルの結果', j); mergeObject(c, j); } else compareLines(c, r.stdout); },
-    next: { 0: '7-4', 3: '7-2' },
+    next: { 0: '7-4', 4: '7-2' },
   },
   '7-3': {
     script: 'write-prep-templates.mjs',
@@ -275,7 +280,7 @@ export const STEPS = {
     script: 'write-prep-decision-files.mjs',
     args: (c) => [c.file('準備のファイルの決定.json', '7-5'), c.e2e, c.tmpFile('この実行で書いたファイル.json')],
     read: (c, r, j) => mergeObject(c, j, r.stdout),
-    next: { 0: '7-12', 3: '7-10' },
+    next: { 0: '7-12', 4: '7-10' },
   },
   '7-11': {
     script: 'write-prep-decision-files.mjs',
@@ -296,7 +301,7 @@ export const STEPS = {
       now.problems = [...keep, ...(Array.isArray(j.problems) ? j.problems : [])];
       c.set('利用者の確かめの結果', now);
     },
-    next: { 0: '7-14', 3: '7-13' },
+    next: { 0: '7-14', 5: '7-13' },
   },
   '7-14': {
     script: 'check-prep-passwords.mjs',
@@ -308,13 +313,13 @@ export const STEPS = {
     script: 'run-e2e-doctor.mjs',
     args: (c) => [c.e2e],
     read: (c, r, j) => { if (j) { c.set('ブラウザの入れ方', j['ブラウザの入れ方']); c.set('doctor の終了コード', j['doctor の終了コード']); } },
-    next: { 0: '7-18', 3: '7-17' },
+    next: { 0: '7-18', 5: '7-17' },
   },
   '7-18': {
     script: 'run-login-setup.mjs',
     args: (c) => [c.e2e, ...c.browsersPath],
     read: (c, r, j) => { if (j) c.set('setup の終了コード', j['setup の終了コード']); },
-    next: { 0: '7-19', 3: '7-19' },
+    next: { 0: '7-19', 5: '7-19' },
   },
   '7-19': {
     script: 'run-prep-check-and-mask-reports.mjs',
@@ -336,9 +341,9 @@ export const STEPS = {
       if (Array.isArray(j['警告']) && j['警告'].length) c.append('手順書で進められなかった点', j['警告']);
       for (const x of j[RESULTS] ?? []) c.merge(x.パス, x.結果, x.この実行で書いた === true);
       if (r.status === 1) c.set('準備情報の形の違反', j['準備情報の形の違反'] ?? []);
-      if (r.status === 3) c.set('準備の確かめの違反', j['準備の確かめの違反'] ?? []);
+      if (r.status === 6) c.set('準備の確かめの違反', j['準備の確かめの違反'] ?? []);
     },
-    next: { 0: '8-1', 5: '8-2', 1: '7-27', 3: '7-28' },
+    next: { 0: '8-1', 5: '8-2', 1: '7-27', 6: '7-28' },
   },
   '8-2': {
     script: 'run-try-tests.mjs',
@@ -369,9 +374,9 @@ export const STEPS = {
       if (!j) return;
       for (const x of j['比べた結果'] ?? []) c.merge(x.パス, x.結果);
       for (const p of j['書いた'] ?? []) c.merge(p, 'この実行で書いた');
-      if (r.status === 3) c.set('上書きするファイルの一覧', j['上書きするファイル'] ?? []);
+      if (r.status === 4) c.set('上書きするファイルの一覧', j['上書きするファイル'] ?? []);
     },
-    next: { 0: '8-10', 3: '8-8' },
+    next: { 0: '8-10', 4: '8-8' },
   },
   '8-9': {
     script: 'finish-try-tests.mjs',
@@ -392,7 +397,7 @@ export const STEPS = {
       if (isState(j['比べた結果'])) c.merge(rel, j['比べた結果'], j['書いた'] === true);
       if (typeof j['中身'] === 'string') c.set('突き合わせの中身', j['中身']);
     },
-    next: { 0: '9-1', 3: '8-15' },
+    next: { 0: '9-1', 4: '8-15' },
   },
   '8-16': {
     script: 'write-matching.mjs',
@@ -408,7 +413,7 @@ export const STEPS = {
     script: 'run-prep-checks.mjs',
     args: (c) => [c.e2e, c.stage, c.casesAbs],
     read: (c, r, j) => { if (j) c.set('準備の検査のコマンドの終了コード', j); },
-    next: { 0: '9-2', 3: '9-2' },
+    next: { 0: '9-2', 5: '9-2' },
   },
   '9-5': {
     script: null,
@@ -440,6 +445,7 @@ function stopText(step, def, ctx, r, name) {
 
 // ---- 呼び出し ----
 
+// 空白や記号を持つ引数だけを引用符で囲み、表示したコマンドをそのまま実行できるようにするため
 const quote = (a) => (/^[\w./=-]+$/u.test(a) ? a : `"${a}"`);
 
 function main(argv) {
@@ -455,6 +461,7 @@ function main(argv) {
       if (at <= 0) return fail2([`呼び出しの誤り: --set のあとが「<値の名前>=<値>」の形でない(${kv ?? 'なし'})。`, `渡し方: ${usage}`]);
       const name = kv.slice(0, at);
       let v = kv.slice(at + 1);
+      // --set の値が [ か { で始まるかを見分け、JSON として読む値を選ぶため
       if (/^[[{]/.test(v)) {
         try { v = JSON.parse(v); } catch { return fail2([`呼び出しの誤り: --set ${name} の値が [ か { で始まるのに、JSON として読めない。`, `渡し方: --set ${name}=<JSON> の形で渡す。`]); }
       }
@@ -535,6 +542,6 @@ function main(argv) {
   return finish(1, [`理由: 手順の進め方のスクリプトが 1 回の呼び出しで ${MAX_STEPS} 個の step を実行しても、SKILL.md の step に止まらなかった(最後の step ${step})。`, 'ユーザーが次にすること: 標準出力の「実行したコマンド」の繰り返しを確かめてから、もう一度実行する。']);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   process.exitCode = main(process.argv.slice(2));
 }

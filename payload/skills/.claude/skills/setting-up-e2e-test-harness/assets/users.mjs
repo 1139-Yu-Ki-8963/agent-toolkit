@@ -11,6 +11,7 @@ function readUsers(file, dropIncomplete) {
   if (!existsSync(file)) return [];
   const env = parseEnv(readFileSync(file, 'utf8'));
   const whole = (k) => ['ID', 'ROLE', 'PASSWORD'].every((x) => (env[`E2E_USER_${k}_${x}`] ?? '') !== '');
+  // ID の変数の名前から利用者の名前を取り出し、順がいつも同じになるように名前の順に並べる
   const keys = Object.keys(env).map((k) => k.match(/^E2E_USER_([A-Z0-9_]+)_ID$/)?.[1]).filter(Boolean).filter((k) => !dropIncomplete || whole(k)).sort();
   return keys.map((key) => ({ name: nameOf(key), role: env[`E2E_USER_${key}_ROLE`] ?? '', username: env[`E2E_USER_${key}_ID`], password: env[`E2E_USER_${key}_PASSWORD`] ?? '' }));
 }

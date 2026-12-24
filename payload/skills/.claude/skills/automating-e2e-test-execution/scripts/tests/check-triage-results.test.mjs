@@ -48,9 +48,13 @@ test('分類の案: 実在しない引用、選択肢にない分類、JSON に�
   const bad = { ...ROW, ID: 'TC-999', 分類: '不明', 根拠: [{ file: 'cases/結合/結合-TC-003.e2e.ts', line: 2, quote: 'ない字' }] };
   const r = run('classify', e2e, { 工程: '結合', 行: [bad], 判定にかける行: ['TC-999'] });
   assert.equal(r.status, 1);
+  // 根拠の行が引用の字を持たないことが、直し方を添えて出ることを確かめる
   assert.match(r.stderr, /2 行目が、引用「ない字」を持たない\(直し方: /);
+  // 決まっていない分類「不明」が出ることを確かめる
   assert.match(r.stderr, /分類「不明」が/);
+  // 元のテストケースにない ID が出ることを確かめる
   assert.match(r.stderr, /ID「TC-999」が元のテストケースの JSON の欄「ID」にない/);
+  // 判定にかける行の ID が、アプリの不具合の行と合わない外れを確かめる
   assert.match(r.stderr, /判定にかける行\(TC-999\)が、分類がアプリの不具合の行の ID\(なし\)と同じでない/);
   assert.equal(r.stdout, '');
   // 中止の表示に写す 2 行を、classify の文で、直す箇所の行のすべてを括弧に入れて出す。
@@ -65,6 +69,7 @@ test('分類の案: 伏せた字「<パスワードの字>」を含む引用は�
   assert.equal(run('classify', e2e, { 工程: '結合', 行: [masked], 判定にかける行: [] }).status, 0);
   const r = run('classify', e2e, { 工程: '結合', 行: [{ ...ROW, '4 点の点検': { ...PASS, 確かめる文: '外れた' } }], 判定にかける行: [] });
   assert.equal(r.status, 1);
+  // 外れた確かめる文に、直す前の文か期待結果の番号を求める行が出ることを確かめる
   assert.match(r.stderr, /変える前の確かめる文か、照らした期待結果の番号\(数字の字\)がない/);
 });
 
@@ -79,11 +84,15 @@ test('直し方の案: 例 2(図書の貸し出しと返却の構成)の正し�
   const ng = { ...ok, 直すファイル: [...ok.直すファイル, { パス: 'lib/users.mjs', ID: ['TC-003'], 根拠: EV, 全文: 'x' }], 改造した部品: [], 仕分けの行: [TRIAGE({ ID: 'TC-003', 分類: 'アプリの不具合', 直したファイル: 'lib/fixtures.ts', 直したか: 'はい' })] };
   const r = run('fix', e2e, ng);
   assert.equal(r.status, 1);
+  // 定義の置き場の外の lib/users.mjs が出ることを確かめる
   assert.match(r.stderr, /パス「lib\/users\.mjs」が、定義 assets\/e2e-layout\.json でこのスキルが作るか書き換える置き場にない/);
+  // 直したプロジェクトの部品が改造した部品にない外れを確かめる
   assert.match(r.stderr, /プロジェクトの部品を直すのに、改造した部品にない/);
+  // アプリの不具合の行を直した扱いにする外れを確かめる
   assert.match(r.stderr, /分類がアプリの不具合なのに、直したかが「はい」/);
   // 中止の表示に写す 2 行を、fix の文で出す。
   assert.match(r.stderr, /^理由: 直し方の案が確かめに合わない\(.*プロジェクトの部品を直すのに、改造した部品にない.*\)。$/m);
+  // 「ユーザーが次にすること: 」の行が、根拠か元の JSON を直す指示を持つことを確かめる
   assert.match(r.stderr, /^ユーザーが次にすること: 標準エラーの行が指す根拠のファイルか、場所のファイル `cases\/結合\/テストケースの場所\.json` が指す元のテストケースの JSON を直してから、もう一度実行する。$/m);
   // 合格のときは、中止の 2 行を出さない。
   assert.equal(run('fix', e2e, ok).stderr, '');
@@ -120,17 +129,22 @@ test('直し方の案: 全文のない直すファイル、欄の欠けた追加
   const noText = { ...FIXOK, 直すファイル: [{ ...FIXOK.直すファイル[0], 全文: '' }] };
   let r = run('fix', e2e, noText);
   assert.equal(r.status, 1);
+  // 空の全文が、直すファイルの番号とパスを持って出ることを確かめる
   assert.match(r.stderr, /直すファイル\[0\]\(lib\/fixtures\.ts\): 全文が空でない文字でない/);
   r = run('fix', e2e, { ...FIXOK, 追加する提案: [{ ID: 'TC-003', 元の文: '1. 押す。', 直す案: '', 根拠: 'a' }, { ID: 'TC-999', 元の文: 'a', 直す案: 'b', 根拠: 'c' }] });
   assert.equal(r.status, 1);
+  // 追加する提案の空の直す案が出ることを確かめる
   assert.match(r.stderr, /追加する提案\[0\]\(TC-003\): 欄 直す案 が空でない文字でない/);
+  // 追加する提案の、元にない ID が出ることを確かめる
   assert.match(r.stderr, /追加する提案\[1\]\(TC-999\): ID「TC-999」が元のテストケースの JSON の欄「ID」にない/);
   const { 追加する提案: _drop, ...noAdds } = FIXOK;
   r = run('fix', e2e, noAdds);
   assert.equal(r.status, 1);
+  // 欄「追加する提案」のない案が配列の外れになることを確かめる
   assert.match(r.stderr, /欄「追加する提案」が配列でない/);
   r = run('fix', e2e, { ...FIXOK, 仕分けの行: [TRIAGE({ '判定(はいの数/人数)': '', 変えた後の確かめる文: undefined })] });
   assert.equal(r.status, 1);
+  // 仕分けの行の空の欄と欠けた欄の名前が並んで出ることを確かめる
   assert.match(r.stderr, /仕分けの行\[0\]\(TC-005\): 欄 判定\(はいの数\/人数\)、変えた後の確かめる文 が空でない文字でない/);
   // 追加する提案が 4 つの欄を持ち、ID が JSON にあれば合格する。
   assert.equal(run('fix', e2e, { ...FIXOK, 追加する提案: [{ ID: 'TC-003', 元の文: '1. 押す。', 直す案: '1. 「取り消す」を押す。', 根拠: 'テストケースの手順を、この e2e の道具ではそのまま行えない(x)' }] }).status, 0);
@@ -144,10 +158,15 @@ test('分類の案: 順の違う引用と、1 字の引用と、分類に合わ�
   const num = { ...ROW, '4 点の点検': { ...PASS, 確かめる文: '外れた' }, 変える前の確かめる文: "await expect(a).toHaveText('b')", 照らした期待結果の番号: 3 };
   const r = run('classify', e2e, { 工程: '結合', 行: [swapped, one, extra, num], 判定にかける行: [] });
   assert.equal(r.status, 1);
+  // 伏せ字の入れ方が違う引用が、根拠の行にない外れになることを確かめる
   assert.match(r.stderr, /行\[0\].*引用「'取り消す'<パスワードの字>getByRole」を持たない/);
+  // 括弧 1 字の引用も、行にない外れになることを確かめる
   assert.match(r.stderr, /行\[1\].*引用「\(」を持たない/);
+  // null でない欄「提案」が外れになることを確かめる
   assert.match(r.stderr, /提案が null でない/);
+  // 確かめる文が外れていないのに直す前の文がある外れを確かめる
   assert.match(r.stderr, /確かめる文が外れていないのに/);
+  // 4 行目の期待結果の番号が数の型のとき、外れになることを確かめる
   assert.match(r.stderr, /行\[3\].*照らした期待結果の番号\(数字の字\)がない/);
 });
 
@@ -157,6 +176,7 @@ test('元のテストケースの JSON がスキーマの形を満たさない�
   fs.writeFileSync(json, '{"工程":"結合"}');
   const r = run('classify', e2e, { 工程: '結合', 行: [ROW], 判定にかける行: [] });
   assert.equal(r.status, 2, r.stderr);
+  // 元の JSON が形を満たさないとき、理由の行が呼び出しの誤りを持つことを確かめる
   assert.match(r.stderr, /^理由: 分類の案が確かめに合わない\(呼び出しの誤り: 場所のファイルか、それが指す元のテストケースの JSON を読めない/m);
 });
 
@@ -164,13 +184,18 @@ test('呼び出しの誤りと、JSON でない結果は、終了コード 2 で
   const e2e = make();
   const a = spawnSync(process.execPath, [script, 'classify'], { encoding: 'utf8' });
   assert.equal(a.status, 2);
+  // 引数が足りないとき、標準エラーが「呼び出しの誤り: 」で始まることを確かめる
   assert.match(a.stderr, /^呼び出しの誤り: /);
   // 中止の表示に写す 2 行を出す。工程を読む前なので、<工程> は埋めない。
   assert.match(a.stderr, /^理由: 分類の案が確かめに合わない\(呼び出しの誤り: 引数が足りないか、1 つ目が classify か fix でない\)。$/m);
+  // 「ユーザーが次にすること: 」の行が、工程を埋めない場所のファイルのパスを持つことを確かめる
   assert.match(a.stderr, /^ユーザーが次にすること: .*`cases\/<工程>\/テストケースの場所\.json`/m);
   const b = run('classify', e2e, '{ 壊れた');
   assert.equal(b.status, 2);
+  // 壊れた入力が JSON として読めないと出ることを確かめる
   assert.match(b.stderr, /JSON として読めない/);
+  // 「理由: 」の行が、JSON として読めない誤りを括弧に持つことを確かめる
   assert.match(b.stderr, /^理由: 分類の案が確かめに合わない\(呼び出しの誤り: .*JSON として読めない.*\)。$/m);
+  // 「ユーザーが次にすること: 」の行も出ることを確かめる
   assert.match(b.stderr, /^ユーザーが次にすること: /m);
 });

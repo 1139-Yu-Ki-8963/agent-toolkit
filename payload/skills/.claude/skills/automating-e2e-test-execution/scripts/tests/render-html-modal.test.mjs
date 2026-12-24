@@ -111,6 +111,7 @@ for (const w of [1280, 375]) {
     assert.ok(m.dlgOver <= 1, 'モーダルの中身が、横に ' + m.dlgOver + 'px はみ出す');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'ページが横にはみ出す');
     assert.equal(await page.evaluate(() => document.querySelectorAll('.tc-row .c-date, .tc-row .c-tester, .tc-row .c-method').length), 0, '一覧に、実施方法、実施日、実施者の列を書かない');
+    // モーダルの本文に、実施日か実施者の「なし」がないことを確かめる
     assert.ok(!/実施(日|者)\s*なし/.test(await page.evaluate(() => document.querySelector('#mbody').innerText)), '「なし」と出さない');
     await ctx.close();
   });
@@ -146,10 +147,14 @@ test('幅 1280px: 上の欄の表、手順と期待結果の表、結果の記�
 test('期待結果は、文ごとに 1 行にし、「」で囲んだ名前が 4 つ以上続く文だけを「次の <個数> 個」の行と名前の箇条書きに分け、字を変えない', () => {
   const d = manyStepsDoc();
   const { html } = render(d);
+  // 先頭のテストケースの ID を小文字で持つ template を取り出す
   const tpl = html.match(new RegExp('<template id="[^"]*' + d.テストケース[0].ID.toLowerCase() + '"[^>]*>[\\s\\S]*?</template>'))[0];
+  // 手順の表の各行の 3 列目(期待結果)の中身を取り出す
   const cells = [...tpl.match(/<table class="tbl steps">[\s\S]*?<\/table>/)[0].matchAll(/<tr><td class="mono dim">\d+<\/td><td>[\s\S]*?<\/td><td>([\s\S]*?)<\/td><\/tr>/g)].map((x) => x[1]);
   assert.equal(cells.length, 15, '手順の表は、手順と同じ 15 行');
+  // タグを消し、&quot; などの 4 つの実体参照を元の字に戻して比べる
   const text = (s) => s.replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  // 期待結果の行ごとに、頭の文と名前の箇条書きを分けて取り出す
   const lines = (cell) => [...cell.matchAll(/<div class="exp-line[^"]*">([\s\S]*?)<\/div>/g)].map((x) => ({ head: text(x[1].replace(/<ul class="exp-names">[\s\S]*?<\/ul>/, '')), names: [...(x[1].match(/<ul class="exp-names">([\s\S]*?)<\/ul>/) || ['', ''])[1].matchAll(/<li>([\s\S]*?)<\/li>/g)].map((y) => text(y[1])), after: /^<div class="exp-line after-list">/.test(x[0]) }));
   // 手順 1: 「次の 5 個」の行と 5 つの箇条書き、そのあとの文は点線で区切った 2 行目
   const one = lines(cells[0]);
@@ -169,22 +174,28 @@ test('期待結果は、文ごとに 1 行にし、「」で囲んだ名前が 4
 test('帯の工程は札で出し、見出し「結果の記録」は、手順と期待結果の表のあと、結果の記録の表の上に置く', () => {
   const d = manyStepsDoc();
   const { html } = render(d);
+  // 先頭のテストケースの ID を小文字で持つ template を取り出す
   const tpl = html.match(new RegExp('<template id="[^"]*' + d.テストケース[0].ID.toLowerCase() + '"[^>]*>[\\s\\S]*?</template>'))[0];
+  // 帯の header の中に、工程の札があることを確かめる
   assert.ok(/<header class="mtop">[\s\S]*<span class="m-stage">/.test(tpl.match(/<header class="mtop">[\s\S]*?<\/header>/)[0]), '帯の中に工程の札がある');
   const head = tpl.indexOf('<h3>結果の記録</h3>');
   assert.ok(head > tpl.indexOf('<table class="tbl steps">') && head < tpl.indexOf('<table class="kv mrec">'), '見出し「結果の記録」の位置');
+  // 工程の札の style が、1px の実線の枠を持つことを確かめる
   assert.ok(/<style>[\s\S]*\.m-stage\{[^}]*border:1px solid/.test(html), '工程の札は線で囲む');
 });
 
 test('実施した環境の 1 行は、集計の箱の下に出て、E2E の道具はモーダルの詳しい記録の中だけに出る', () => {
   const { html } = render(longTargetDoc());
+  // 実施した環境の 1 行の字を取り出す
   const line = html.match(/<p class="note" data-env-line>([^<]*)<\/p>/);
   assert.ok(line, '環境の行がある');
   assert.equal(line[1], '実施した環境: chromium 120.0 / e2e 1.2.3');
   assert.ok(html.indexOf('data-env-line') > html.indexOf('消化率は、'), '数え方の説明の 1 行の下');
   assert.ok(html.indexOf('data-env-line') < html.indexOf('data-filter') || html.indexOf('data-env-line') < html.indexOf('class="filters"'), '絞り込みのボタンの上');
+  // e2e の版を持つテストケースの template を選ぶ
   const tpl = html.match(/<template id="[^"]+-tc-\d+"[^>]*>[\s\S]*?<\/template>/g).find((t) => t.includes('e2e 1.2.3'));
   assert.ok(tpl, 'e2e の版は、モーダルの中にある');
+  // 詳しい記録の外に版が出ていないかを見るため、details とタグを消す
   const outside = tpl.replace(/<details class="more">[\s\S]*?<\/details>/, '').replace(/<[^>]+>/g, '');
   assert.ok(!outside.includes('e2e 1.2.3'), '詳しい記録の外に、E2E の道具を出さない');
   assert.ok(tpl.includes('<dt>ブラウザ</dt>') && !tpl.includes('<dt>実施した環境</dt>'));
@@ -196,10 +207,12 @@ test('行によってブラウザが違うときは、「行ごとに違う」�
   assert.ok(run.length >= 2, '見本に、結果の入った行が 2 行ある');
   run[1].結果.実施した環境 = 'firefox 121.0 / e2e 1.2.3';
   const { html } = render(d);
+  // 環境が行ごとに違うときの 1 行が出ることを確かめる
   assert.match(html, /data-env-line>実施した環境: 行ごとに違う\(モーダルのブラウザの欄を見る\)<\/p>/);
   const none = clone(d);
   none.テストケース.forEach((c) => { c.結果 = clone(NOT_RUN); });
   const r = render(none);
   assert.ok(!r.html.includes('data-env-line'), '結果の入った行が無いときは出さない');
+  // 結果のない HTML で、実施日と実施者の欄に「なし」がないことを確かめる
   assert.ok(!/実施(日|者)<\/dt><dd[^>]*>なし/.test(r.html), 'モーダルの実施日と実施者に「なし」を出さない');
 });

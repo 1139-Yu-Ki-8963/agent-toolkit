@@ -59,11 +59,11 @@ test('JSON でない文字列は problems に挙げ、画面の見た目の現�
   assert.deepEqual(['G010', 'G002', 'g-2', 'g-1'].sort(compareGroups), ['G002', 'G010', 'g-1', 'g-2']);
 });
 
-test('前の版の決定の記録の欄「役割」は、「値の使いみち」として読み、欄の並びを変えない', () => {
+test('前の版の決定の記録の欄「役割」は、「値の使いみち」として読み、欄の並びを変えず、識別を先頭に付ける', () => {
   // 前の版の欄の名前は、この試験の中だけで、読み替えの入力として書く。
   const old = { 値: [{ 決定の番号: 'D1', 役割: '主の色', トークンの名前: 'colors.primary', 値: '#111111', 値の内容の番号: 'v-0000000000000004', 根拠: null, 使われた回数: 3, 決めた日: '2026-01-01' }], 部品: [] };
   const migrated = migrateRecord(old);
-  assert.deepEqual(Object.keys(migrated['値'][0]), ['決定の番号', '値の使いみち', 'トークンの名前', '値', '値の内容の番号', '根拠', '使われた回数', '決めた日']);
+  assert.deepEqual(Object.keys(migrated['値'][0]), ['識別', '決定の番号', '値の使いみち', 'トークンの名前', '値', '値の内容の番号', '根拠', '使われた回数', '決めた日']);
   assert.equal(parseDecisions(JSON.stringify(old)).values[0].role, '主の色');
   assert.deepEqual(migrateRecord(migrated), migrated);
 });

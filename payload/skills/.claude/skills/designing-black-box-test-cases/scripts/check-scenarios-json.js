@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // 目的: シナリオの JSON(シナリオ-<工程>.json)の、形のファイル(references/シナリオの JSON の形.schema.json)で書けない決まり(ID と番号の重複、ID と番号が JSON の中にあること、網羅の ○ と × と理由の食い違い、識別の重複と作り方の食い違い、数えた流れとシナリオの 1 対 1、テストの決めごとの全件)を確かめる。直接実行すると、先に check-shape.mjs で形(欄の抜け、型、決まった値の外)を確かめる
 // 引数: <シナリオの JSON のパス> [<引用の基準のフォルダ>]
-// 読むもの: 引数の JSON と、check-shape.mjs と references/シナリオの JSON の形.schema.json と references/テストの決めごと.json。基準のフォルダがあるときは、references/シナリオの JSON の形.つながり.json と check-links.mjs と、基準のフォルダの下の引用のファイルも読む
-// 書くもの: なし(外れを標準エラーに 1 行 1 件で出す。問題がなければ標準出力に「問題なし:」で始まる 1 行を出す)
+// 読むもの: 引数の JSON と、check-shape.mjs と references/シナリオの JSON の形.schema.json と assets/テストの決めごと.json。基準のフォルダがあるときは、references/シナリオの JSON の形.つながり.json と check-links.mjs と、基準のフォルダの下の引用のファイルも読む
+// 書くもの: validateObject が環境変数 TMPDIR の下に作る一時フォルダ(終わる前に消す)。直接実行したときは、書くファイルはなし(外れを標準エラーに 1 行 1 件で出す。問題がなければ標準出力に「問題なし:」で始まる 1 行を出す)
 // 終了コード: 0 は問題なし。1 は外れがあるか、JSON を読めない。2 は引数の誤り
 // export: validate(obj) は、形が合った JSON の外れの文字列の配列を返す。identityOf(種類, 行) と assignIdentities(行の配列, 種類) は識別を作る。validateFile(パス) は、形の確かめ(check-shape.mjs)のあとに validate を通した外れの配列を返す。validateObject(オブジェクト) は、同じ確かめをメモリの中の JSON に行う
 'use strict';
@@ -11,6 +11,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawnSync } = require('child_process');
 
+// シナリオの ID と指摘の番号の、決まった形だけを通すため
 const SC_RE = /^SC-\d+$/;
 const FINDING_RE = /^指摘-\d+$/;
 
@@ -37,6 +38,9 @@ function identityInput(kind, row) {
   if (kind === '仮') return { テストベースのどこが読めなかったか: r['テストベースのどこが読めなかったか'] };
   if (kind === '指摘') return { ファイル: r['ファイル'], 引用: isStr(r['引用']) ? norm(r['引用']) : r['引用'], 種類: r['種類'] };
   if (kind === '候補') return { 名前: r['名前'], 出典: r['出典'] };
+  if (kind === '流れ') return { 流れ: r['流れ'], 出典: r['出典'] };
+  if (kind === '網羅') return { 種類: r['種類'], 確かめるべきもの: r['確かめるべきもの'] };
+  if (kind === '足りない箇所') return { 種類: r['種類'], 名前: r['名前'] };
   throw new Error('識別の種類が決まった値でない: ' + kind);
 }
 // 同じ中身が 2 件以上あるときは、2 件目から出現の順の番号を足して分ける(同じ入力なら、何度作り直しても同じになる)
@@ -108,7 +112,7 @@ function validate(obj, opts = {}) {
   const idList = (v, p) => A(v).forEach((q, i) => { if (isStr(q) && SC_RE.test(q) && !scenarioIds.has(q)) err(`${p}[${i}]`, `トップの シナリオ に無い ID: ${q}`); });
 
   // ---- テストの決めごと: 工程の決めごとの全件を、1 回ずつ持つ ----
-  const ruleDefs = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'references', 'テストの決めごと.json'), 'utf8'))[obj['工程']];
+  const ruleDefs = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'assets', 'テストの決めごと.json'), 'utf8'))[obj['工程']];
   if (ruleDefs && Array.isArray(obj['テストの決めごと'])) {
     const rows = obj['テストの決めごと'].map(O);
     for (const d of ruleDefs) {
@@ -141,6 +145,12 @@ function validate(obj, opts = {}) {
       if ((sc['区分'] ?? '') !== f['区分']) err(`${p}.区分`, `シナリオ ${sc.ID} の区分と違う`);
     });
     for (const sc of scenarios) if (isObj(sc) && !used.has(sc.ID)) err(`シナリオ(${sc.ID})`, '数えた流れに、このシナリオに当たる流れが無い');
+  }
+
+  // ---- 識別が任意の欄(数えた流れ、網羅、足りない箇所): 持つ行だけ、作り方で作った値と同じかを確かめる ----
+  for (const [rows, kind, at, from] of [[obj['数えた流れ'], '流れ', '数えた流れ', '流れと出典'], [sections['網羅'], '網羅', '節.網羅', '種類と確かめるべきもの'], [sections['足りない箇所'], '足りない箇所', '節.足りない箇所', '種類と名前']]) {
+    const ids = assignIdentities(rows, kind);
+    A(rows).forEach((row, i) => { if (isObj(row) && isStr(row['識別']) && row['識別'] !== ids[i]) err(`${at}[${i}].識別`, `識別が、${from}から作った値 ${ids[i]} と違う`); });
   }
 
   // ---- 指摘 ----

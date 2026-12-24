@@ -34,6 +34,7 @@ test('対応のファイルが無いときは、字が同じ役割と「A か B�
   assert.deepEqual(r.roleUsers['司書'], ['LIBRARIAN']);
   assert.deepEqual(r.missingByName['図書係'], ['図書係']);
   assert.deepEqual(r.missingByName['司書か会員'], ['会員']);
+  // 利用者のいない役割の集まりを、順の違いを除いて比べるために並べ替える
   assert.deepEqual([...r.missingRoles].sort(), ['会員', '図書係', '来館者', '管理者'].sort());
 });
 
@@ -42,12 +43,14 @@ test('対応のファイルがあるときは、字が同じ役割、対応の�
   const r = inspect();
   assert.deepEqual(r.roleUsers['司書'], ['LIBRARIAN']);
   assert.deepEqual(r.roleUsers['図書係'], ['LIBRARIAN']);
+  // 管理者に当たる利用者 2 人を、順の違いを除いて比べるために並べ替える
   assert.deepEqual([...r.roleUsers['管理者']].sort(), ['DIRECTOR', 'LIBRARIAN']);
   assert.equal(r.missingByName['図書係'], undefined);
   assert.equal(r.missingByName['管理者'], undefined);
   // 「A か B」の B(会員)は、対応の先の登録者にも利用者がいないので、会員が足りない役割になる
   assert.deepEqual(r.missingByName['司書か会員'], ['会員']);
   assert.deepEqual(r.unmappedNames, ['来館者']);
+  // 対応のない呼び名と、追加する行の案が出ることを確かめるため
   assert.match(r.roleMapLines[0], /呼び名の対応が無い: 来館者。追加する行: \{ "呼び名": "来館者"/);
   assert.deepEqual(r.problems, []);
 });

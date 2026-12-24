@@ -39,8 +39,8 @@ test('違反の見本に使う値は、トークンにない値になる', () =>
 
 test('見本は runner.json のツールの分だけ作る', () => {
   const c = pickCategory(tokens);
-  assert.deepEqual(samplesFor({ ツール: { stylelint: { 拡張子: ['css'] } } }, c).map((s) => s.name), ['bad.css', 'clean.css']);
-  assert.ok(samplesFor({ ツール: { eslint: { 拡張子: ['tsx'] } } }, c).some((s) => s.name === 'bad.tsx'));
+  assert.deepEqual(samplesFor({ ツール: [{ 識別: 'stylelint', 拡張子: ['css'] }] }, c).map((s) => s.name), ['bad.css', 'clean.css']);
+  assert.ok(samplesFor({ ツール: [{ 識別: 'eslint', 拡張子: ['tsx'] }] }, c).some((s) => s.name === 'bad.tsx'));
 });
 
 test('偽の stylelint で、違反が 2、合格が 0 になり、見本のフォルダが消える', { skip: AJV_SKIP }, (t) => {
@@ -53,9 +53,9 @@ const bad = fs.readFileSync(f, 'utf8').includes('#0a0b');
 console.error(JSON.stringify([{ source: f, warnings: bad ? [{ rule: 'declaration-property-value-allowed-list', line: 1, column: 6, text: '違反' }] : [] }]));
 process.exit(bad ? 2 : 0);
 `);
-  const r = spawnSync(process.execPath, [SCRIPT, d, path.join(d, 't.json')], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [SCRIPT, d, path.join(d, 't.json'), path.join(d, 'v.json')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(JSON.parse(r.stdout).確かめた.map((x) => x.結果), [2, 0]);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(d, 'v.json'), 'utf8')).確かめた.map((x) => x.結果), [2, 0]);
   assert.equal(fs.existsSync(path.join(d, '.design-md-lint', 'samples')), false);
 });
 
@@ -64,7 +64,7 @@ test('lint が出力を JSON で返せないとき、終了コード 1 で止ま
   const bin = path.join(d, 'node_modules', 'stylelint', 'bin');
   fs.mkdirSync(bin, { recursive: true });
   fs.writeFileSync(path.join(bin, 'stylelint.mjs'), "console.error('設定が壊れている'); process.exit(78);\n");
-  const r = spawnSync(process.execPath, [SCRIPT, d, path.join(d, 't.json')], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [SCRIPT, d, path.join(d, 't.json'), path.join(d, 'v.json')], { encoding: 'utf8' });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /期待の終了コード 2、結果 1/);
 });
@@ -73,7 +73,7 @@ const REAL = process.env.DESIGN_MD_LINT_NODE_MODULES;
 test('実物の lint で、css と scss と html の違反を止める', { skip: REAL ? AJV_SKIP : '道具(lint の node_modules)がない' }, (t) => {
   const d = mkProject(t);
   fs.symlinkSync(REAL, path.join(d, 'node_modules'));
-  const r = spawnSync(process.execPath, [SCRIPT, d, path.join(d, 't.json')], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [SCRIPT, d, path.join(d, 't.json'), path.join(d, 'v.json')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
 });
 
@@ -88,8 +88,8 @@ test('実物の htmlhint と eslint で、style 属性と Tailwind の任意値�
   for (const [n, b] of Object.entries(buildConfigs(tokens, p2, { 規則: [{ 答え: 'はい', 写し先: 'inline-style' }] }))) fs.writeFileSync(path.join(d, '.design-md-lint', n), b);
   fs.writeFileSync(path.join(d, 't.json'), JSON.stringify(tokens));
   fs.symlinkSync(REAL, path.join(d, 'node_modules'));
-  const r = spawnSync(process.execPath, [SCRIPT, d, path.join(d, 't.json')], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [SCRIPT, d, path.join(d, 't.json'), path.join(d, 'v.json')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
-  const names = JSON.parse(r.stdout).確かめた.map((x) => x.ファイル);
+  const names = JSON.parse(fs.readFileSync(path.join(d, 'v.json'), 'utf8')).確かめた.map((x) => x.ファイル);
   assert.ok(names.some((n) => n.endsWith('inline-bad.html')) && names.some((n) => n.endsWith('bad.tsx')));
 });

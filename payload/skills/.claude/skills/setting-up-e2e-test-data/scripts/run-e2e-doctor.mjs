@@ -3,7 +3,7 @@
 // 引数: "<e2e のフォルダ>" [--browsers-path "<置き場>"] [--install]
 // 読むもの: doctor の出力の JSON、環境変数 PLAYWRIGHT_BROWSERS_PATH、PATH の上の e2e のコマンドの実体のファイル
 // 書くもの: --install のときは、導入のコマンドが入れるブラウザ。標準出力に JSON({"ブラウザの入れ方": <字>, "doctor の終了コード": <数>, "使った置き場": <置き場か null>})
-// 終了コード: 0 はブラウザの入れ方が「要らない」か「環境の置き場を使う: 」(--install のときは、入れたあとの doctor が通った)。3 はブラウザの入れ方が「npm で入れる: 」。2 は中止(呼び出しの誤り、doctor を実行できない、導入のコマンドか doctor が 0 で終わらない。標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行)
+// 終了コード: 0 はブラウザの入れ方が「要らない」か「環境の置き場を使う: 」(--install のときは、入れたあとの doctor が通った)。5 はブラウザの入れ方が「npm で入れる: 」。2 は中止(呼び出しの誤り、doctor を実行できない、導入のコマンドか doctor が 0 で終わらない。標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行)
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -21,6 +21,7 @@ const install = args.includes('--install');
 if (!e2e || e2e.startsWith('--') || (pathAt >= 0 && !givenPath)) abort('run-e2e-doctor.mjs の引数が足りない', '"<e2e のフォルダ>" [--browsers-path "<置き場>"] [--install] の形で、もう一度実行する。');
 if (!fs.existsSync(e2e)) abort(`${e2e} がない`, 'アプリのリポジトリのパスを確かめてから、もう一度依頼する。');
 
+// 出力の最後の行を取り出し、失敗の理由に使うため
 const lastLine = (r) => `${r.stdout || ''}${r.stderr || ''}`.trim().split(/\r?\n/).pop() || '出力なし';
 // 置き場を渡すときだけ PLAYWRIGHT_BROWSERS_PATH を追加し、ほかの環境変数はそのまま渡す。
 const envWith = (where) => (where ? { ...process.env, PLAYWRIGHT_BROWSERS_PATH: where } : process.env);
@@ -39,6 +40,7 @@ const browserBad = (report) => (report.checks || []).some((c) => c.id === 'brows
 const installCommand = (report) => {
   for (const c of report.checks || []) {
     if (c.id !== 'browser') continue;
+    // doctor の文の中から、ブラウザを入れる npx のコマンドを取り出すため
     const m = /run "(npx [^"]+)"/.exec(c.message || '');
     if (m) return m[1];
   }
@@ -56,6 +58,7 @@ const pathShimPlace = () => {
     if (!dir || !fs.existsSync(f)) continue;
     let text = '';
     try { text = fs.readFileSync(fs.realpathSync(f), 'utf8'); } catch { continue; }
+    // ファイルの中の PLAYWRIGHT_BROWSERS_PATH の指定から、ブラウザの置き場を取り出すため
     const m = /PLAYWRIGHT_BROWSERS_PATH=["']?([^"'\s;]+)/.exec(text);
     if (m) return m[1];
   }
@@ -67,6 +70,7 @@ let d = run(givenPath);
 if (install) {
   const cmd = installCommand(d.report || {});
   if (!cmd) abort('doctor の出力に、npm のブラウザの導入のコマンドがない', 'npm run e2e -- doctor --json の出力を確かめ、ブラウザを入れられる環境で、もう一度依頼する。');
+  // コマンドの字を空白で区切り、実行するファイルの名前と引数に分けるため
   const [bin, ...rest] = cmd.split(/\s+/);
   const ins = spawnSync(bin, rest, { cwd: e2e, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   if (ins.status !== 0) abort(`${cmd} の終了コードが ${ins.status} だった`, 'コマンドの出力を確かめ、ブラウザを入れられる環境で、もう一度依頼する。');
@@ -92,4 +96,4 @@ if (!givenPath) {
 const cmd = installCommand(d.report);
 if (!cmd) abort('doctor のブラウザの確かめが通らず、出力に npm のブラウザの導入のコマンドがない', 'npm run e2e -- doctor --json の出力を確かめ、ブラウザを入れてから、もう一度依頼する。');
 print(`npm で入れる: ${cmd}`, d.r.status, null);
-process.exit(3);
+process.exit(5);

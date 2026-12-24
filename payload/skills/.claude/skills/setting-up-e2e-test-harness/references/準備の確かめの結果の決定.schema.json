@@ -1,0 +1,228 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "準備の確かめの結果の決定",
+  "description": "step 5-28 が、一時フォルダの 準備の確かめの結果の決定.json に書く JSON の形。中身の決まりは、決めた結果の JSON の形.md と check-decision-results.mjs status が決める",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "利用者",
+    "要るデータの行",
+    "DB の操作",
+    "確認の方法",
+    "利用者の追加の仕方の委任が要るか",
+    "環境の不足",
+    "準備の確かめの違反"
+  ],
+  "properties": {
+    "利用者": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "名前",
+          "テスト",
+          "合格"
+        ],
+        "properties": {
+          "名前": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[A-Z0-9_]+$",
+            "description": "利用者の <名前>"
+          },
+          "テスト": {
+            "type": "string",
+            "minLength": 1,
+            "description": "ログインのテストの題名"
+          },
+          "合格": {
+            "type": "string",
+            "enum": [
+              "はい",
+              "いいえ",
+              "決まらない"
+            ],
+            "description": "テストが合格したか"
+          }
+        }
+      },
+      "description": "利用者ごとのログインの合否"
+    },
+    "要るデータの行": {
+      "type": "array",
+      "maxItems": 0,
+      "description": "このスキルは確かめないので、空の配列"
+    },
+    "DB の操作": {
+      "type": "string",
+      "enum": [
+        "はい",
+        "いいえ",
+        "決まらない"
+      ],
+      "description": "群「[準備] テスト用の DB の操作」の合否"
+    },
+    "確認の方法": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "アプリが応答する",
+        "ログインできる",
+        "DB の操作ができる"
+      ],
+      "properties": {
+        "アプリが応答する": {
+          "type": "string",
+          "enum": [
+            "できている",
+            "まだ",
+            "決まらない"
+          ],
+          "description": "確認の方法の行の状態"
+        },
+        "ログインできる": {
+          "type": "string",
+          "enum": [
+            "できている",
+            "まだ",
+            "決まらない"
+          ],
+          "description": "確認の方法の行の状態"
+        },
+        "DB の操作ができる": {
+          "type": "string",
+          "enum": [
+            "できている",
+            "まだ",
+            "決まらない"
+          ],
+          "description": "確認の方法の行の状態"
+        }
+      },
+      "description": "準備情報の 確認の方法.checks の 3 行の状態"
+    },
+    "利用者の追加の仕方の委任が要るか": {
+      "type": "string",
+      "enum": [
+        "要る",
+        "要らない",
+        "決まらない"
+      ],
+      "description": "step 5-30 の委任が要るか"
+    },
+    "環境の不足": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ID",
+          "理由",
+          "根拠"
+        ],
+        "properties": {
+          "ID": {
+            "type": "string",
+            "minLength": 1,
+            "description": "利用者の <名前>"
+          },
+          "理由": {
+            "type": "string",
+            "minLength": 1,
+            "description": "ない利用者と、落ち方"
+          },
+          "根拠": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "file",
+              "line",
+              "quote"
+            ],
+            "properties": {
+              "file": {
+                "type": "string",
+                "minLength": 1,
+                "description": "根拠のファイルのパス。決めた結果の JSON の形.md が、起点のフォルダを決める"
+              },
+              "line": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "行の番号"
+              },
+              "quote": {
+                "type": "string",
+                "minLength": 1,
+                "description": "その行にある字。read-masked.mjs の出力の <パスワードの字> は、そのまま写してよい"
+              }
+            },
+            "description": "根拠のファイルと行と、その行の字"
+          }
+        }
+      },
+      "description": "利用者がテスト用の環境にないために落ちたテスト。なければ空の配列"
+    },
+    "準備の確かめの違反": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ファイル",
+          "理由",
+          "根拠"
+        ],
+        "properties": {
+          "ファイル": {
+            "type": "string",
+            "minLength": 1,
+            "description": "直す準備のファイルの、e2e/ からのパス"
+          },
+          "理由": {
+            "type": "string",
+            "minLength": 1,
+            "description": "落ちた理由"
+          },
+          "根拠": {
+            "description": "根拠。根拠のファイルがない違反では「なし」",
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "なし"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "file",
+                  "line",
+                  "quote"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "根拠のファイルのパス。決めた結果の JSON の形.md が、起点のフォルダを決める"
+                  },
+                  "line": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "行の番号"
+                  },
+                  "quote": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "その行にある字。read-masked.mjs の出力の <パスワードの字> は、そのまま写してよい"
+                  }
+                },
+                "description": "根拠のファイルと行と、その行の字"
+              }
+            ]
+          }
+        }
+      },
+      "description": "準備のファイルの誤りで落ちたテスト。なければ空の配列"
+    }
+  }
+}

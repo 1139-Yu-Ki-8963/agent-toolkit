@@ -38,6 +38,7 @@ function printPlaces() {
   for (const p of layout.places.filter((x) => x.create.includes(SKILL))) {
     // 工程を渡さない呼び出しでは、テストケースに結び付く置き場を書かないため
     if (stage === undefined && (p.path.includes('<工程>') || p.path === 'work/.e2e/try-files/**')) continue;
+    // 置き場の末尾の /** を / に置き換え、フォルダのパスとして比べるため
     let rel = p.path.replaceAll('<工程>', stage ?? '<工程>').replace(/\/\*\*$/, '/');
     // <ID> や <補助の設定ファイル> のように名前が実行ごとに決まる置き場は、それを置くフォルダで確かめるため
     if (rel.includes('<')) rel = rel.slice(0, rel.lastIndexOf('/', rel.indexOf('<')) + 1);
@@ -98,6 +99,7 @@ for (const p of [...list('.'), ...subDirs.flatMap(list)]) {
     row.names.forEach((n, i) => { to = to.replaceAll(n, m[i + 1]); });
     const isDir = row.from.endsWith('/');
     found.push([isDir ? `${p}/` : p, to]);
+  // 古い名前の記録のファイル(記録-<名前>.md)を見分けるため
   } else if (/^記録-[^/]+\.md$/.test(p)) {
     // 工程ごとの前の記録(記録-<工程>.md)は、定義の legacy の表に行がないので、ここで cases/<工程>/記録.json への移す手順にする(補助の設定ファイルにしない)
     found.push([p, `cases/${p.slice('記録-'.length, -'.md'.length)}/記録.json`]);

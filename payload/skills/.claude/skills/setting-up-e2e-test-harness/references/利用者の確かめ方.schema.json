@@ -1,0 +1,32 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "利用者の確かめ方",
+  "description": "step 4-10 が、一時フォルダの 利用者の確かめ方.json に書く JSON の形。中身の決まりは、決めた結果の JSON の形.md と check-decision-results.mjs find が決める",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "確かめる利用者",
+    "読むコマンド"
+  ],
+  "properties": {
+    "確かめる利用者": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "description": "secrets の 2 つのファイルの利用者の <名前>"
+      },
+      "description": "テスト用の環境にあるかを確かめる利用者。確かめる利用者がないときは空の配列"
+    },
+    "読むコマンド": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "description": "コマンドの名前か引数。1 つに決められないときは「決まらない」"
+      },
+      "description": "利用者の表の ID をすべて標準出力に出すコマンドと引数。確かめる利用者がないときは空の配列"
+    }
+  }
+}

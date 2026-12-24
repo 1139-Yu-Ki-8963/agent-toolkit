@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// 目的: e2e の準備情報(<e2e のフォルダ>/info/準備情報.json)を形 SCHEMA で確かめ、人が読む HTML の「E2E テスト準備情報」を <e2e のフォルダ>/reports/準備情報.html の 1 ファイルに作る。--compare --from のときは、一時フォルダの準備情報の下書きを形で確かめ、何も書かずに、準備情報.json と準備情報.html を今の中身と比べた結果だけを出す
+// 目的: e2e の準備情報(<e2e のフォルダ>/info/準備情報.json)を形のファイルで確かめ、人が読む HTML の「E2E テスト準備情報」を <e2e のフォルダ>/reports/準備情報.html の 1 ファイルに作る。--compare --from のときは、一時フォルダの準備情報の下書きを形で確かめ、何も書かずに、準備情報.json と準備情報.html を今の中身と比べた結果だけを出す
 // 引数: [--compare --from "<準備情報の下書きの JSON>"] "<e2e のフォルダ>"
-// 読むもの: このスキルの assets/skill-output.css(共通の見た目)、<e2e のフォルダ>/info/準備情報.json(--compare のときは、下書きの JSON と、今の準備情報.json と準備情報.html)、このスキルのツールのフォルダ .tools/node_modules の eta と minisearch、根拠のファイル(あるかだけ)
+// 読むもの: references/準備情報.schema.json(準備情報の形)、このスキルの assets/skill-output.css(共通の見た目)と assets/skill-output-theme.js(明るい表示と暗い表示の切り替え)、<e2e のフォルダ>/info/準備情報.json(--compare のときは、下書きの JSON と、今の準備情報.json と準備情報.html)、このスキルのツールのフォルダ .tools/node_modules の eta と minisearch と、load-ajv.mjs が読む Ajv 一式、根拠のファイル(あるかだけ)
 // 書くもの: <e2e のフォルダ>/reports/準備情報.html(--compare のときは書かず、「同じ: <パス>」「違う: <パス>」「ない: <パス>」の 2 行を標準出力に出す)
-// 終了コード: 0 は HTML を書いたか、比べた。1 は準備情報.json(--compare のときは下書き)が形に合わないか読めない。2 は呼び出しの誤りか、eta か minisearch を読めない
-// 1. 準備情報.json を、このスクリプトが持つ JSON Schema(SCHEMA)で確かめる。合わない欄があれば、欄ごとに 1 行を出し、終了コード 1 で止まる。文字の欄に「step <数>-<数>」(手順書の番号)があるときも、形の違反として止まる。形に合ったときは、欄の間の決まり(DB の種類が postgres、mysql、sqlserver のときの データ.db.command が JSON の配列か、画面.facts の行「公開パスの頭」が 1 行あり、画面.screens の url と ログイン.urls がその頭で始まるか、起動済みの環境を使う形のときの 環境.facts の行「起動済みの環境をテストに使う許し」)も確かめ、外れた欄を直し方とともに出す。
+// 終了コード: 0 は HTML を書いたか、比べた。1 は準備情報.json(--compare のときは下書き)が形に合わないか読めない。2 は呼び出しの誤りか、eta か minisearch か Ajv 一式を読めない
+// 1. 準備情報.json を、references/準備情報.schema.json(SCHEMA)の形で、Ajv で確かめる。合わない欄があれば、欄ごとに 1 行を出し、終了コード 1 で止まる。文字の欄に「step <数>-<数>」(手順書の番号)があるときも、形の違反として止まる。形に合ったときは、欄の間の決まり(DB の種類が postgres、mysql、sqlserver のときの データ.db.command が JSON の配列か、画面.facts の行「公開パスの頭」が 1 行あり、画面.screens の url と ログイン.urls がその頭で始まるか、起動済みの環境を使う形のときの 環境.facts の行「起動済みの環境をテストに使う許し」)も確かめ、外れた欄を直し方とともに出す。
 // 2. このスキルの .tools/node_modules の eta で 1 枚の HTML を組む(HTML の作り方はスキル本体なので、道具も e2e/ でなくスキルの側に置く)。CSS、minisearch(UMD)、検索の索引、画面を切り替える JS は、すべてその HTML の中に入れ、外のファイルを読まない。
 // 3. 左のメニューで選んだカテゴリー(と「はじめに」)だけを出す。切り替えはアンカー(#<カテゴリーの id>)、行のアンカーは <カテゴリーの id>--<節>-<行の id>。
 // 根拠の source.file と、行の ref は、リポジトリのいちばん上からの相対パスか絶対パス。絶対パスはそのまま確かめ、HTML にも絶対パスで出す。ref は、HTML を別のフォルダに写してもリンクが切れないように、リンクにせず、パスを文字(code)で出す。ファイルがないときは警告を出す。
@@ -13,188 +13,27 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileS
 import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { loadAjv } from './load-ajv.mjs';
+import { numberItems } from './number-preparation-items.mjs';
+import { fillEmpty } from './read-preparation-info.mjs';
 
 // ── 準備情報.json の形 ──
 // すべての項目は、根拠(evidence)を 1 つ以上持つ。根拠は、ファイルと行(source)か、実行したコマンドと終了コードと時刻(verified)。
 // アプリの標準のファイルは中身を写さず、ref でリポジトリのいちばん上からのパスか絶対パスを指す。決まらない値は「リポジトリに書かれていない」と書く。
 const STATUS = ['できている', 'まだ', '確かめていない'];
-const id = { $ref: '#/$defs/id' };
-const evidence = { $ref: '#/$defs/evidence' };
-const ref = { $ref: '#/$defs/ref' };
-const str = (title, extra = {}) => ({ type: 'string', title, ...extra });
-const code = (title) => str(title, { 'x-code': true });
-const status = (title) => ({ $ref: '#/$defs/status', title });
-const ids = (title) => ({ type: 'array', title, minItems: 1, items: { type: 'string' } });
-const list = (title, def) => ({ type: 'array', title, items: { $ref: `#/$defs/${def}` } });
-const item = (title, value) => ({ type: 'object', title, required: ['value', 'evidence'], additionalProperties: false, properties: { value, evidence } });
-// 欄の集まりの節(1 つの値ごとに 1 行の表で出す)。
-const items = (title, props) => ({ type: 'object', title, 'x-items': true, required: Object.keys(props), additionalProperties: false, properties: props });
-const row = (required, properties) => ({ type: 'object', required: ['id', 'name', ...required, 'evidence'], additionalProperties: false, properties: { id, ...properties, evidence } });
-const cat = (properties) => ({ type: 'object', required: Object.keys(properties), additionalProperties: false, properties });
-
 // SCHEMA と HTML と check-e2e-setup.mjs が、同じ 16 のカテゴリーを同じ順で使うため
 export const CATEGORY_NAMES = ['環境', 'ログイン', 'アカウント', '画面', '画面の部品', 'データ', 'アプリの前提', 'テストの実行', '根拠', '情報の置き場所', '初回の準備', '依存と外部サービス', '既知の初期状態', '確認の方法', 'つまずきやすい点', '用語'];
-// 副題を、HTML と SCHEMA の enum で同じ 1 つの字にするため
-export const SUBTITLE = 'テスト用の環境、アカウント、画面、データ、実行の方法';
 export const NOT_WRITTEN = 'リポジトリに書かれていない';
-// アカウント.usersFile の value(利用者の定義のファイルのパス。字のまま)。
-export const USERS_FILE = 'e2e/secrets/users.env';
 // アカウント.addMethod の value の頭(テスト専用の利用者の追加の仕方)。check-e2e-setup.mjs の accounts も、この 4 つを使う。
 export const ADD_METHODS = ['e2e の seed で追加する', 'サービスが起動のときに', 'テストの中で作る', '追加できない: '];
 // 最上位の欄「プロジェクトが持つ部品」の名前。準備のスキルが作り、UI を壊すスキルが screens/ の件を追加する(改造の跡)。
 export const PARTS_KEY = 'プロジェクトが持つ部品';
-// lastCheck の値: 合格、未確認、「不合格: <理由>」のどれか。
-export const LAST_CHECK = '^(合格|未確認|不合格: .+)$';
+export const SCHEMA = JSON.parse(readFileSync(new URL('../references/準備情報.schema.json', import.meta.url), 'utf8'));
+// 形のファイルの $comment のうち、値を等幅の字で出す欄と、欄ごとに 1 行の表で出す節を見分ける文。Ajv は決まっていない語を拒むので、見せ方は $comment で持つ
+const AS_CODE = 'HTML では、コマンドや URL と同じ、等幅の字で出す';
+const AS_ITEMS = 'HTML では、欄ごとに 1 行の表で出す';
 
-export const SCHEMA = {
-  title: 'E2E テスト準備情報',
-  description: 'AI が読む E2E テストの準備情報。16 のカテゴリーを持ち、すべての項目は根拠(source か verified)を 1 つ以上持つ。アプリの標準のファイルは中身を写さず ref で指す。',
-  type: 'object',
-  required: ['meta', PARTS_KEY, 'categories'],
-  additionalProperties: false,
-  properties: {
-    [PARTS_KEY]: {
-      type: 'array', title: 'プロジェクトが持つ部品',
-      items: {
-        type: 'object', required: ['file', 'template', 'version', 'wrote', 'lastCheck'], additionalProperties: false,
-        properties: {
-          // 雛形の版を、write-prep-files.mjs が数の組で比べる <数>.<数>.<数> の形に限るため
-          file: str('ファイル(e2e/ からの相対パス)'), template: str('雛形の名前'), version: str('雛形の版', { pattern: '^[0-9]+\\.[0-9]+\\.[0-9]+$' }),
-          wrote: str('何を調べて書いたか'), lastCheck: str('最後に確かめた結果', { pattern: LAST_CHECK }),
-        },
-      },
-    },
-    meta: {
-      type: 'object', required: ['title', 'subtitle', 'app', 'sources'], additionalProperties: false,
-      properties: {
-        title: str('題名(<アプリの名前> E2E テスト準備情報)'),
-        subtitle: str('副題', { enum: [SUBTITLE] }),
-        app: str('アプリの名前'),
-        sources: { type: 'array', title: '元の文書', minItems: 1, items: { type: 'string' } },
-        resultsAt: str('最後の結果の時刻'),
-      },
-    },
-    categories: {
-      type: 'object', required: CATEGORY_NAMES, additionalProperties: false,
-      properties: {
-        環境: cat({
-          shape: items('テスト用の環境の形', {
-            shape: item('形', { type: 'string', enum: ['実行のたびに立てて止める', '起動済みのテスト専用の環境を使う'] }),
-            runningUrl: item('起動済みのときの応答を確かめる URL', { type: 'string', 'x-code': true }),
-          }),
-          facts: list('テスト用の環境の分け方', 'fact'),
-          processes: list('起動と停止', 'process'),
-        }),
-        ログイン: cat({
-          urls: items('ログインの URL', {
-            loginUrl: item('ログインの画面の URL', { type: 'string', 'x-code': true }),
-            homeUrl: item('ログインのあとの最初の画面の URL', { type: 'string', 'x-code': true }),
-          }),
-          facts: list('ログインの仕方', 'fact'),
-          elements: list('ログインで使う部品', 'element'),
-        }),
-        アカウント: cat({
-          // 利用者の ID、役割、変数の名前、パスワードは持たない。利用者は、secrets/ の 2 つのファイルだけが持つ。
-          usersFile: item('利用者の定義のファイル', { type: 'string', 'x-code': true, enum: [USERS_FILE] }),
-          // 追加の仕方を ADD_METHODS の初めの 3 つか、空白でない理由を持つ「追加できない: 」の 4 つの形に限るため
-          addMethod: item('テスト専用の利用者の追加の仕方', { type: 'string', pattern: `^(${ADD_METHODS.slice(0, 3).join('|')}|追加できない: \\S)` }),
-          // 役割の使い道(できる仕事と根拠)。users.env は秘密のファイルなので、画面を受け取るスキルが画面を開く役割を選ぶ手がかりを、ここに持たせる。1 行は users.env の ROLE の値 1 つ。
-          roles: list('役割の一覧', 'role'),
-        }),
-        画面: cat({
-          language: items('画面の言語', {
-            locale: item('画面の言語', { type: 'string', 'x-code': true }),
-            configSpec: item('e2e.config.ts での指定', { type: 'string', 'x-code': true }),
-          }),
-          facts: list('画面の道筋', 'fact'),
-          // 画面の一覧。どのスキルも行を書かず、初めは空の配列にする。前の準備情報に行があるときは、値を変えずに残す。
-          screens: list('画面の一覧', 'screen'),
-          caseScreens: list('テストケースに出る画面', 'caseScreen'),
-        }),
-        画面の部品: cat({ components: list('画面の標準の部品の作りと待ち方と注意すべき動き', 'component') }),
-        データ: cat({
-          kinds: list('データの作り方', 'dataKind'),
-          db: items('テスト用の DB の操作', {
-            // 4 つ以外の DB は、スキルが lib/data.ts を書かず、プロジェクトが書くので、値を project にする
-            kind: item('DB の種類', { type: 'string', enum: ['sqlite', 'postgres', 'mysql', 'sqlserver', 'project'] }),
-            command: item('DB に入るコマンド', { type: 'string', 'x-code': true }),
-            checkColumn: item('確かめに使う表と列', { type: 'string', 'x-code': true }),
-            marker: item('目印', { type: 'string', 'x-code': true }),
-          }),
-          counting: items('件数の数え方', {
-            listQuery: item('表の一覧を取る問い合わせ', { type: 'string', 'x-code': true }),
-            dbFile: item('DB のファイル', { type: 'string', 'x-code': true }),
-          }),
-          cleanupRows: list('数える前に消す行', 'cleanupRow'),
-          dbAccess: list('DB の操作の決まり', 'fact'),
-          states: list('データの状態の作り方', 'fact'),
-          requiredData: list('要るデータ', 'requiredDatum'),
-        }),
-        アプリの前提: cat({ premises: list('製品の前提', 'fact') }),
-        テストの実行: cat({
-          commands: list('テストを実行するコマンド', 'command'),
-          rules: list('実行するときの決まり', 'fact'),
-          outsideSandbox: list('サンドボックスの外で実行する操作', 'fact'),
-        }),
-        根拠: cat({ files: list('読んだファイルの一覧', 'readFile') }),
-        情報の置き場所: cat({ locations: list('結果と設定のファイル', 'location') }),
-        初回の準備: cat({ prerequisites: list('前提', 'fact'), steps: list('初めて実行する前に実行するコマンド', 'command') }),
-        依存と外部サービス: cat({ deps: list('依存と外部サービス', 'dependency') }),
-        既知の初期状態: cat({ facts: list('実行を始めたときの DB とアカウント', 'fact') }),
-        確認の方法: cat({ checks: list('準備の状況', 'check'), next: list('このあとにすること', 'fact') }),
-        つまずきやすい点: cat({ pitfalls: list('気を付けること', 'fact') }),
-        用語: cat({ terms: list('この準備情報で使う言葉', 'fact') }),
-      },
-    },
-  },
-  $defs: {
-    // id を、HTML の行のアンカーと検索の id に使える英小文字と数字と - の字に限るため
-    id: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]*$' },
-    status: { type: 'string', enum: STATUS },
-    ref: { type: 'string', title: 'ファイル', description: 'リポジトリのいちばん上からの相対パスか、絶対パス。中身は写さない。' },
-    source: { type: 'object', required: ['file', 'line'], additionalProperties: false, properties: { file: { type: 'string' }, line: { type: 'integer', minimum: 1 } } },
-    verified: { type: 'object', required: ['command', 'exitCode', 'at'], additionalProperties: false, properties: { command: { type: 'string' }, exitCode: { type: 'integer' }, at: { type: 'string' } } },
-    evidenceItem: {
-      oneOf: [
-        { type: 'object', required: ['source'], additionalProperties: false, properties: { source: { $ref: '#/$defs/source' } } },
-        { type: 'object', required: ['verified'], additionalProperties: false, properties: { verified: { $ref: '#/$defs/verified' } } },
-      ],
-    },
-    evidence: { type: 'array', title: '根拠', minItems: 1, items: { $ref: '#/$defs/evidenceItem' } },
-    fact: row(['value'], { name: str('項目'), value: str('中身'), ref }),
-    process: row(['start', 'cwd', 'stop', 'ports', 'envVars', 'healthUrl'], {
-      name: str('プロセス'), start: code('起動のコマンド'), cwd: str('実行するフォルダ'), stop: str('停止のコマンド'),
-      ports: str('使うポート'), envVars: str('要る環境変数'), healthUrl: code('応答を確かめる URL'), ref,
-    }),
-    element: row(['locator', 'how'], { name: str('部品'), locator: code('ロケーター'), how: str('作りと探し方') }),
-    screen: row(['url', 'howToReach', 'paramSource', 'opened'], {
-      name: str('画面'), url: code('URL'), howToReach: str('ログインのあとの最初の画面からのたどり方'),
-      paramSource: str('開くのに要る値の作り方'), opened: status('テストで開いたか'),
-    }),
-    role: row(['description'], { name: str('役割'), description: str('できる仕事'), ref }),
-    caseScreen: row(['url', 'howToReach'], { name: str('画面'), url: code('URL'), howToReach: str('ログインのあとの最初の画面からのたどり方') }),
-    component: row(['structure', 'locator', 'wait', 'quirk'], {
-      name: str('部品'), structure: str('作り'), locator: code('ロケーター'), wait: str('待ち方'), quirk: str('注意すべき動き'), ref,
-    }),
-    dataKind: row(['create', 'read', 'remove', 'count', 'needForScreen', 'appAdds', 'safeValue', 'asyncWork'], {
-      name: str('データの種類'), create: str('作る手段'), read: str('読む手段'), remove: str('消す手段'), count: str('数える手段'),
-      needForScreen: str('画面が出すのに要るもの'), appAdds: str('アプリが裏で追加するもの'), safeValue: str('既定を動かさない値'), asyncWork: str('遅れて終わる処理'),
-    }),
-    cleanupRow: row(['value'], { name: str('表'), value: str('消す行の条件') }),
-    requiredDatum: row(['caseIds', 'status'], {
-      name: str('条件'), caseIds: ids('使う ID'), status: status('確かめ'), notCreated: str('作らない理由(テストケースが決めていない仮-番号)'),
-    }),
-    command: row(['command', 'cwd', 'status'], {
-      name: str('すること'), command: code('コマンド'), cwd: str('実行するフォルダ'), result: code('結果のファイル'), status: status('実行したか'),
-    }),
-    readFile: row(['what', 'ref'], { name: str('パス'), what: str('書いてあること'), ref }),
-    location: row(['ref', 'what'], { name: str('情報'), ref, what: str('書いてあること') }),
-    dependency: row(['version', 'use'], { name: str('名前'), version: str('版'), use: str('使い道'), ref }),
-    check: row(['status', 'result'], { name: str('確かめること'), status: status('状態'), result: str('確かめた結果') }),
-  },
-};
-
-// ── 形の確かめ(内部の $ref、type、enum、pattern、minimum、required、additionalProperties、items、minItems、oneOf を読む) ──
+// ── 形の確かめ(Ajv で SCHEMA に照らす) ──
 export function resolveRef(node) {
   while (node && node.$ref) {
     // $ref の #/ のあとを / で分けて SCHEMA の中をたどり、内部の $ref だけを読むため
@@ -204,34 +43,41 @@ export function resolveRef(node) {
   }
   return node;
 }
-const typeOf = (v) => (Array.isArray(v) ? 'array' : v === null ? 'null' : Number.isInteger(v) ? 'integer' : typeof v);
-function check(value, node, path, errors) {
-  node = resolveRef(node);
-  if (node.oneOf) {
-    const ok = node.oneOf.filter((alt) => { const e = []; check(value, alt, path, e); return e.length === 0; });
-    if (ok.length !== 1) errors.push(`${path}: source か verified のどちらか 1 つだけを持つ形に合わない`);
-    return;
+// 値を、JSON のパス(/categories/画面)でたどるため
+const valueAt = (data, pointer) => pointer.split('/').slice(1).map((s) => s.replace(/~1/gu, '/').replace(/~0/gu, '~')).reduce((o, k) => o?.[k], data);
+// Ajv の外れ 1 件を、場所と、合わない理由の 1 行にする
+function lineOf(e, data) {
+  // JSON のパスの、数だけの要素を [数]、ほかの要素を .名前 に直すため
+  const at = `$${e.instancePath.replace(/\/([^/]+)/gu, (_, k) => (/^\d+$/u.test(k) ? `[${k}]` : `.${k.replace(/~1/gu, '/').replace(/~0/gu, '~')}`))}`;
+  const v = valueAt(data, e.instancePath);
+  switch (e.keyword) {
+    case 'required': return `${at}: 欄 ${e.params.missingProperty} がない`;
+    case 'additionalProperties': return `${at}: 決まっていない欄 ${e.params.additionalProperty}`;
+    case 'type': return `${at}: 型が ${e.params.type} でない(${Array.isArray(v) ? 'array' : v === null ? 'null' : typeof v})`;
+    case 'enum': return `${at}: ${JSON.stringify(v)} は ${e.params.allowedValues.join('、')} のどれでもない`;
+    case 'pattern': return `${at}: 形 ${e.params.pattern} に合わない`;
+    case 'minimum': return `${at}: ${e.params.limit} より小さい`;
+    case 'minItems': return `${at}: 要素が ${e.params.limit} 個より少ない`;
+    case 'minLength': return `${at}: 値がない(空の字)。直し方: アプリのリポジトリを調べて値を書く`;
+    case 'oneOf': return `${at}: source か verified のどちらか 1 つだけを持つ形に合わない`;
+    default: return `${at}: ${e.message}`;
   }
-  const t = typeOf(value);
-  if (node.type && !(t === node.type || (node.type === 'number' && t === 'integer'))) { errors.push(`${path}: 型が ${node.type} でない(${t})`); return; }
-  if (node.enum && !node.enum.includes(value)) errors.push(`${path}: ${JSON.stringify(value)} は ${node.enum.join('、')} のどれでもない`);
-  // pattern を持つ欄の字の形を、日本語の字も 1 字として読む u の指定で確かめるため
-  if (node.pattern && t === 'string' && !new RegExp(node.pattern, 'u').test(value)) errors.push(`${path}: 形 ${node.pattern} に合わない`);
-  if (node.minimum !== undefined && typeof value === 'number' && value < node.minimum) errors.push(`${path}: ${node.minimum} より小さい`);
-  if (t === 'object') {
-    for (const k of node.required ?? []) if (!(k in value)) errors.push(`${path}: 欄 ${k} がない`);
-    for (const [k, sub] of Object.entries(node.properties ?? {})) if (k in value) check(value[k], sub, `${path}.${k}`, errors);
-    if (node.additionalProperties === false) for (const k of Object.keys(value)) if (!(k in (node.properties ?? {}))) errors.push(`${path}: 決まっていない欄 ${k}`);
+}
+let compiled = null;
+function check(data) {
+  if (!compiled) {
+    const { Ajv } = loadAjv();
+    compiled = new Ajv({ strict: true, allErrors: true }).compile(SCHEMA);
   }
-  if (t === 'array') {
-    if (node.minItems !== undefined && value.length < node.minItems) errors.push(`${path}: 要素が ${node.minItems} 個より少ない`);
-    if (node.items) value.forEach((v, i) => check(v, node.items, `${path}[${i}]`, errors));
-  }
+  if (compiled(data)) return [];
+  const found = compiled.errors;
+  // どちらか 1 つの形の外れは、2 つの形の外れを重ねて出さず、1 行にする
+  const either = found.filter((e) => e.keyword === 'oneOf').map((e) => e.instancePath);
+  return found.filter((e) => e.keyword === 'oneOf' || !either.some((p) => e.instancePath === p || e.instancePath.startsWith(`${p}/`))).map((e) => lineOf(e, data));
 }
 // 準備情報の値を SCHEMA で確かめ、合わない欄の行の配列を返す(合うときは空の配列)。題名が「<meta.app> E2E テスト準備情報」かも見る。
 export function validate(data) {
-  const errors = [];
-  check(data, SCHEMA, '$', errors);
+  const errors = check(data);
   // 人が読む欄に、手順書の step の番号を書かない。
   (function walk(v, path) {
     // 手順書の番号「step <数>-<数>」を人が読む欄に残さず、何で確かめるかを書かせるため
@@ -489,7 +335,7 @@ code, pre { font-family: var(--so-mono); }
 .search { position: relative; flex: 1; max-width: 480px; margin-left: auto; }
 .search input { width: 100%; font: inherit; min-height: 44px; padding: var(--so-space-sm) var(--so-space-md); border: 1px solid var(--so-line); border-radius: var(--so-radius-sm); background: var(--so-th); color: var(--so-fg); }
 .search input:focus { outline: 2px solid var(--so-accent); outline-offset: -1px; border-color: var(--so-accent); }
-.results { position: absolute; left: 0; right: 0; top: calc(100% + var(--so-space-xs)); background: var(--so-th); box-shadow: 0 4px 12px rgba(0,0,0,.12); border: 1px solid var(--so-line); border-radius: var(--so-radius-sm); max-height: 60vh; overflow: auto; }
+.results { position: absolute; left: 0; right: 0; top: calc(100% + var(--so-space-xs)); background: var(--so-th); box-shadow: 0 4px 12px var(--so-line); border: 1px solid var(--so-line); border-radius: var(--so-radius-sm); max-height: 60vh; overflow: auto; }
 .results ul { list-style: none; margin: 0; padding: var(--so-space-xs) 0; }
 .results a { display: flex; justify-content: space-between; gap: var(--so-space-md); padding: var(--so-space-sm) var(--so-space-md); color: var(--so-fg); }
 .results a:hover { background: var(--so-accent-soft); text-decoration: none; }
@@ -568,6 +414,7 @@ const STYLE_EXTRA = `
 `;
 
 // 目次の畳み方、アンカー(#<カテゴリー>、#<カテゴリー>--<行>)による画面の切り替え、検索。外のファイルを読まず、同じファイルの中の値だけを使う。
+// 下の文字列の正規表現は、URL の先頭の # を外してページの名前を取り出し、HTML で意味を持つ 5 つの字を文字参照に置き換えて検索の結果を字のまま表示するためのもの
 const APP_JS = `(function () {
   var toc = document.getElementById('toc');
   var narrow = window.matchMedia('(max-width: 800px)');
@@ -578,6 +425,7 @@ const APP_JS = `(function () {
   Array.prototype.forEach.call(document.querySelectorAll('.page'), function (p) { pages[p.getAttribute('data-page')] = p; });
   var links = document.querySelectorAll('.toc a[data-page]');
   function route() {
+    // ページの名前と比べられるように、URL の # を外す
     var h = location.hash.replace(/^#/, '');
     try { h = decodeURIComponent(h); } catch (e) {}
     var slug = h.split('--')[0];
@@ -598,6 +446,7 @@ const APP_JS = `(function () {
   if (!input || !box || !window.MiniSearch || !window.SEARCH_INDEX) return;
   var ms = window.MiniSearch.loadJS(window.SEARCH_INDEX, { fields: window.SEARCH_FIELDS, storeFields: ['name', 'category', 'url'], tokenize: window.SEARCH_TOKENIZE });
   function esc(s) {
+    // 検索の結果の字を、HTML のタグとして解釈させないため
     return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
   }
   function show() {
@@ -618,12 +467,14 @@ const APP_JS = `(function () {
 })();
 `;
 
-// 日本語は 2 文字ずつ、英数字は語ごとに区切る。ブラウザの検索も、search-index.js に書いた同じ関数を使う。
+// 日本語は 2 文字ずつ、英数字は語ごとに区切る。ブラウザの検索も、この関数の字を HTML に埋め込んで使う(TOKENIZE_SRC)。
 const tokenize = function (text) {
   var out = [];
+  // 英数字と _ の連なりは語として、記号と空白を除いた日本語などの連なりはまとまりとして取り出すため
   var parts = String(text).match(/[A-Za-z0-9_]+|[^\sA-Za-z0-9_!-\/:-@\[-\x60{-~、。，．・「」『』（）［］｛｝〈〉《》【】…—―〜]+/g) || [];
   for (var i = 0; i < parts.length; i++) {
     var w = parts[i];
+    // 英数字の語は 2 文字ずつに分けず、小文字にそろえて 1 語で登録するため
     if (/^[A-Za-z0-9_]/.test(w)) { out.push(w.toLowerCase()); continue; }
     var ch = Array.from(w);
     if (ch.length === 1) { out.push(w); continue; }
@@ -636,13 +487,14 @@ const TOKENIZE_SRC = tokenize.toString();
 // 状態ごとに、バッジの色の class を分けるため
 const STATUS_CLASS = { できている: 'ok', まだ: 'todo', 確かめていない: 'unk' };
 // id と根拠を、表の列に並べないため
-const SKIP = new Set(['id', 'evidence']);
+const SKIP = new Set(['id', '識別', '番号', 'evidence']);
 
 // フォルダの区切りと拡張子を持つ 1 語の字は、使う人が開かないファイルの場所なので、本文にはファイルの名前だけを出し、全体を「詳しい記録」の中に出す
 const isPath = (v) => typeof v === 'string' && !/\s|:\/\//u.test(v) && /\//u.test(v) && /\.[A-Za-z0-9]+(:\d+)?$/u.test(v);
+// 末尾の「:行番号」を外し、ファイルの名前だけを取り出すため
 const baseName = (v) => v.replace(/:\d+$/u, '').split('/').pop();
 
-// 1 つの節の表を作る。配列の節は、要素ごとに 1 行。欄の集まりの節(x-items)は、欄ごとに 1 行の「項目」と「中身」の表。
+// 1 つの節の表を作る。配列の節は、要素ごとに 1 行。欄の集まりの節($comment が AS_ITEMS)は、欄ごとに 1 行の「項目」と「中身」の表。
 // アンカーは、カテゴリーの id を頭に付け(<カテゴリーの id>--<節>-<行の id>)、カテゴリーが違っても重ならない。
 function buildSection(slug, key, secSchema, value) {
   const sectionAnchor = `${slug}--${key}`;
@@ -653,15 +505,15 @@ function buildSection(slug, key, secSchema, value) {
     if (p.enum && STATUS.includes(v)) return { kind: 'status', text: v, cls: STATUS_CLASS[v] };
     if (isPath(v)) return { kind: 'path', text: baseName(v), full: v };
     if (k === 'ref') return v === NOT_WRITTEN ? { text: v } : { kind: 'code', text: v };
-    if (p['x-code']) return { kind: 'code', text: v };
+    if (p.$comment === AS_CODE) return { kind: 'code', text: v };
     return { text: v };
   };
   // 1 つの値の節(item。例: アカウント.usersFile)は、「項目」と「中身」の 1 行の表。
-  if (!secSchema['x-items'] && !secSchema.items && secSchema.properties?.value) {
+  if (secSchema.$comment !== AS_ITEMS && !secSchema.items && secSchema.properties?.value) {
     const r = { id: key, anchor: `${sectionAnchor}-${key}`, evidence: value.evidence, cells: [{ text: secSchema.title }, cellOf('value', secSchema.properties.value, value.value)] };
     return { key, anchor: sectionAnchor, title: secSchema.title, mode: 'table', columns: [{ title: '項目' }, { title: '中身' }], rows: [r], docs: [{ anchor: r.anchor, name: r.cells[0].text, text: r.cells[1].text }] };
   }
-  if (secSchema['x-items']) {
+  if (secSchema.$comment === AS_ITEMS) {
     const rows = Object.entries(secSchema.properties).map(([k, p]) => ({
       id: k, anchor: `${sectionAnchor}-${k}`, evidence: value[k].evidence,
       cells: [{ text: p.title }, cellOf('value', p.properties.value, value[k].value)],
@@ -675,7 +527,7 @@ function buildSection(slug, key, secSchema, value) {
   const docs = value.map((r) => ({
     anchor: `${sectionAnchor}-${r.id}`, name: r.name,
     // 検索の本文に、id と名前と根拠を重ねて入れないため
-    text: Object.entries(r).filter(([k]) => !['id', 'name', 'evidence'].includes(k)).map(([, v]) => (Array.isArray(v) ? v.join(' ') : String(v))).join(' '),
+    text: Object.entries(r).filter(([k]) => !['id', '識別', '番号', 'name', 'evidence'].includes(k)).map(([, v]) => (Array.isArray(v) ? v.join(' ') : String(v))).join(' '),
   }));
   // 列が 5 つより多い節を、縦に並べて読めるようにするため
   return { key, anchor: sectionAnchor, title: secSchema.title, mode: columns.length > 5 ? 'list' : 'table', columns: columns.map(({ key: k, title }) => ({ key: k, title })), rows, docs };
@@ -683,6 +535,17 @@ function buildSection(slug, key, secSchema, value) {
 
 // <script> の中に置く JS と JSON が、</script や <!-- で閉じないようにする。
 const safeScript = (s) => s.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
+
+// 準備情報の下書きに識別と番号を補って、準備情報.json に書く。前に振った番号は、今の準備情報.json から引き継ぐ。書いた直後に読み直し、形に合わないときは例外を投げる
+export function writePreparationInfo(draft, info) {
+  let previous = null;
+  // 今のファイルがないか、JSON として読めないときは、引き継ぐ番号がないものとする
+  try { previous = JSON.parse(readFileSync(info, 'utf8')); } catch { previous = null; }
+  mkdirSync(dirname(info), { recursive: true });
+  writeFileSync(info, `${JSON.stringify(numberItems(fillEmpty(JSON.parse(readFileSync(draft, 'utf8'))).data, previous), null, 2)}\n`);
+  const errors = validate(JSON.parse(readFileSync(info, 'utf8')));
+  if (errors.length > 0) throw new Error(errors.join('、'));
+}
 
 async function main() {
   const args = process.argv.slice(2);
@@ -696,7 +559,11 @@ async function main() {
   const file = compare ? resolve(args[2]) : info;
   let data;
   try { data = JSON.parse(readFileSync(file, 'utf8')); } catch (e) { console.error(`${file}: 読めないか、JSON でない(${e.message})。直し方: info/準備情報.json を、準備情報の雛形.md の形の JSON として書き直してから実行し直す`); process.exit(1); }
-  const errors = validate(data);
+  // 前の版が空の字で書いた値では止まらず、埋めて読み、埋めた欄を警告に出す
+  const empty = fillEmpty(data);
+  data = empty.data;
+  let errors;
+  try { errors = validate(data); } catch (e) { console.error(`呼び出しの誤り: ${e.message}`); process.exit(2); }
   if (errors.length > 0) {
     for (const e of errors) console.error(e);
     console.error(`問題あり: 準備情報.json が形に合わない欄 ${errors.length} 件。直し方: 上の行が挙げた欄を、準備情報の雛形.md の形に合わせて info/準備情報.json で直し、実行し直す`);
@@ -720,7 +587,7 @@ async function main() {
   const repo = join(e2e, '..');
   const placeOf = (p) => (isAbsolute(p) ? p : join(repo, p));
   const lineCounts = new Map();
-  const warnings = [];
+  const warnings = [...empty.filled.map((p) => `空の字の欄: ${p}`), ...empty.none.map((x) => `空の字の欄に「なし」を入れた: ${x.at}。理由: ${x.reason}`)];
   (function walk(v) {
     if (Array.isArray(v)) return v.forEach(walk);
     if (v && typeof v === 'object') {
@@ -765,6 +632,7 @@ async function main() {
     minisearch: safeScript(umdSource),
     searchData: safeScript(searchData),
     appJs: safeScript(APP_JS),
+    // 雛形のパスからフォルダの部分を外し、本文にファイルの名前だけを出すため
     parts: data[PARTS_KEY].map((p) => ({ ...p, short: baseName(p.file), templateShort: p.template.replace(/(?:[^\s/]+\/)+/gu, '') })),
     checks: withCls(c.確認の方法.checks), commands: withCls(c.テストの実行.commands), next: c.確認の方法.next,
     shapeNote: c.環境.shape.shape.value === '実行のたびに立てて止める' ? 'テスト用の環境は、実行のたびに立てて、終わったら止めます。' : '起動済みのテスト専用の環境を使い、起動も停止もしません。',
@@ -772,9 +640,9 @@ async function main() {
   });
   const out = join(e2e, 'reports', '準備情報.html');
   if (compare) {
-    // 準備情報.json は、読んだ値が同じなら同じとし、HTML は、作る字が同じなら同じとする。
+    // 準備情報.json は、識別と番号のほかの値が同じなら同じとし(識別と番号がない前の形のファイルは、次に書くときに補う)、HTML は、作る字が同じなら同じとする。
     const now = (p) => (existsSync(p) ? readFileSync(p, 'utf8') : null);
-    const sameJson = (t) => { try { return JSON.stringify(JSON.parse(t)) === JSON.stringify(data); } catch { return false; } };
+    const sameJson = (t) => { try { const v = JSON.parse(t); return JSON.stringify(numberItems(v, v)) === JSON.stringify(numberItems(data, v)); } catch { return false; } };
     const j = now(info);
     const h = now(out);
     console.log(`${j === null ? 'ない' : sameJson(j) ? '同じ' : '違う'}: ${info}`);
@@ -789,4 +657,4 @@ async function main() {
   for (const w of warnings) console.log(`警告: ${w}`);
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) await main();
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

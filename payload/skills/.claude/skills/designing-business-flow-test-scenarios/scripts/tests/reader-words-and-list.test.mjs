@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import { launch, loadPlaywright } from './visual-check.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -40,6 +41,7 @@ test('資料と JSON から来る文の「回目」は外れにせず、概要�
   const { j, h, html } = render('words', (d) => { d.シナリオ[0].シナリオ文 = '第 1 回目のみ受付の注文を出荷まで進める'; });
   let r = check(j, h);
   assert.equal(r.status, 0, r.stdout + r.stderr);
+  // 画面の説明の文の先頭にだけ、使わない語を足して、見つけるかを見る
   const added = html.replace(/(<section class="view" id="state"[\s\S]*?<p class="lead">)/, '$11 回目');
   assert.notEqual(added, html);
   fs.writeFileSync(h, added);
@@ -48,8 +50,9 @@ test('資料と JSON から来る文の「回目」は外れにせず、概要�
   assert.ok(r.stdout.includes('回目'), r.stdout);
 });
 
-test('記録の画面の見える文は、業務の資料のフォルダを出さず、ファイル名を出す', () => {
+test('記録の画面の見える文は、業務の資料のフォルダを出さず、ファイル名を出す', { skip: AJV_SKIP }, () => {
   const { html } = render('record', (d) => { d.業務の資料.push('/work/甲/流れ/受注.md'); });
+  // 使う人が読む文だけを調べるため、記録の画面を取り出し、タグを除く
   const text = html.match(/<section class="view" id="record"[\s\S]*?<\/section>/)[0].replace(/<[^>]+>/g, ' ');
   assert.ok(!text.includes('/work/'), text);
   assert.ok(text.includes('受注.md'), text);

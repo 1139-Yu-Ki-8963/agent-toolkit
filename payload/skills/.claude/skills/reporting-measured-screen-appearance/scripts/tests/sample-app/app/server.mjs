@@ -9,11 +9,13 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
 const usersFile = process.env.USERS_ENV || path.join(ROOT, 'e2e', 'secrets', 'users.env');
 const env = fs.existsSync(usersFile) ? parseEnv(fs.readFileSync(usersFile, 'utf8')) : {};
+// 利用者の数を決め打ちにしないため、ID の変数の名前から、利用者ごとの共通の名前を取り出す
 const users = Object.keys(env).map((k) => k.match(/^E2E_USER_([A-Z0-9_]+)_ID$/)?.[1]).filter(Boolean).map((k) => ({ id: env[`E2E_USER_${k}_ID`], pw: env[`E2E_USER_${k}_PASSWORD`], role: env[`E2E_USER_${k}_ROLE`] }));
 const sessions = new Map();
 const head = (title) => `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>${title}</title><link rel="stylesheet" href="/static/app.css"><link rel="stylesheet" href="/_lib/ui-kit.css"></head><body>`;
 const page = (title, body) => `${head(title)}<h1>${title}</h1>${body}</body></html>`;
 const send = (res, status, body, type = 'text/html; charset=utf-8') => { res.statusCode = status; res.setHeader('content-type', type); res.end(body); };
+// 同じ localhost の、ほかのアプリの cookie が一緒に届くことがあるので、sid の値だけを取り出す
 const cookieOf = (req) => (req.headers.cookie || '').match(/sid=([a-f0-9]+)/)?.[1];
 const roleOf = (req) => sessions.get(cookieOf(req));
 // 画面ごとに開ける権限のグループ。null は、どの利用者も開けない

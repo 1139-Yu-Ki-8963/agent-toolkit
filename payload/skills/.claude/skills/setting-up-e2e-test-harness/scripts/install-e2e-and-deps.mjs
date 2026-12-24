@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // 目的: 依存と e2e の入れ方の JSON のとおりに、e2e のフォルダをカレントのフォルダにし、使う node のフォルダを PATH の先頭に置いて、アプリの依存を入れ、e2e を node_modules のリンクか npm install か npm ci で入れ、e2e の利用データの送信を止める
 // 引数: "<依存と e2e の入れ方の JSON>" "<e2e のフォルダ>" "<使う node のフォルダ>"
-// 読むもの: 依存と e2e の入れ方の JSON(欄「アプリの依存の入れ方」「e2e の入れ方」「リンク先の node_modules」)
-// 書くもの: <e2e のフォルダ>/node_modules(リンクか npm が入れる部品)、<e2e のフォルダ>/.npm-cache/、package-lock.json と .config/ の下(npm と e2e が書く)。コマンドの出力は、そのまま標準出力と標準エラーに流す
+// 読むもの: 依存と e2e の入れ方の JSON(欄「アプリの依存の入れ方」「e2e の入れ方」「リンク先の node_modules」「消す node_modules」)
+// 書くもの: <e2e のフォルダ>/node_modules(リンクか npm が入れる部品。前からあるリンクと、欄「消す node_modules」が指す実体のフォルダは、リンクを張る前に消す)、<e2e のフォルダ>/.npm-cache/、package-lock.json と .config/ の下(npm と e2e が書く)。コマンドの出力は、そのまま標準出力と標準エラーに流す
 // 終了コード: 0 は入れ終えた。1 はコマンドの終了コードが 0 でなかった。2 は呼び出しの誤りか、JSON を読めない。1 と 2 は、標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行を出す
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -37,6 +37,8 @@ if (how === 'リンク' && !fs.existsSync(plan['リンク先の node_modules']))
 // 古いリンクと切れたリンクは、張り直す前と npm の前に外す(リンクの先は消さない)
 if (how !== '入れ済み' && stat?.isSymbolicLink()) fs.unlinkSync(own);
 if (how === 'リンク') {
+  // ユーザーに見せていない実体のフォルダを消さないため、決めた JSON が挙げたフォルダだけを消す
+  if (stat && !stat.isSymbolicLink() && plan['消す node_modules'] !== own) say(2, `実体の ${own} があるのに、欄「消す node_modules」がそのパスでない。`, '依存と e2e の入れ方を決める step からやり直す。');
   if (stat && !stat.isSymbolicLink()) fs.rmSync(own, { recursive: true, force: true });
   try { fs.symlinkSync(plan['リンク先の node_modules'], path.join(dir, 'node_modules'), 'junction'); }
   catch (e) { say(1, `node_modules を ${plan['リンク先の node_modules']} へのリンクにできなかった(${e.message})。`, 'コマンドの出力を確かめてから、もう一度依頼する。'); }

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-db-kit.js が、make-db-tests.js の結果(合格、外れ、進展なし、回す、決まらない、中止)を終了コード 0、1、4、2 にそろえ、--plan で合格したときだけ確認の文面の見出しと箇条書きを出すか、--kit がないときに target.json の kitDir を使うかを確かめる。make-db-tests.js と texts-for-user.js は、環境変数で結果を決める偽のスクリプトに置き換える。
+// 目的: check-db-kit.js が、make-db-tests.js の結果(合格、外れ、進展なし、回す、決まらない、中止)を終了コード 0、1、7、2 にそろえ、--plan で合格したときだけ確認の文面の見出しと箇条書きを出すか、--kit がないときに target.json の kitDir を使うかを確かめる。make-db-tests.js と texts-for-user.js は、環境変数で結果を決める偽のスクリプトに置き換える。
 // 引数: なし
 // 読むもの: ../check-db-kit.js
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -33,10 +33,10 @@ try {
     const b = run(base, { FAKE_OUT: '外れ: screenPath: x\n進展なし: kit を 2 回直しても外れた\n', FAKE_CODE: '0' });
     assert.strictEqual(b.status, 1);
   });
-  t('終了コード 0 と「回す: 調べて合わせる」の行と、終了コード 4 は、どちらも 4', () => {
-    assert.strictEqual(run(base, { FAKE_OUT: '回す: 調べて合わせる\n理由: x\n', FAKE_CODE: '0' }).status, 4);
-    const r = run(base, { FAKE_OUT: '回す: 調べて合わせる\n理由: y\n決まらない: authState.value\n', FAKE_CODE: '4' });
-    assert.deepStrictEqual([r.status, /^理由: y$/m.test(r.stdout)], [4, true]);
+  t('終了コード 0 と「回す: 調べて合わせる」の行と、終了コード 7 は、どちらも 7', () => {
+    assert.strictEqual(run(base, { FAKE_OUT: '回す: 調べて合わせる\n理由: x\n', FAKE_CODE: '0' }).status, 7);
+    const r = run(base, { FAKE_OUT: '回す: 調べて合わせる\n理由: y\n決まらない: authState.value\n', FAKE_CODE: '7' });
+    assert.deepStrictEqual([r.status, /^理由: y$/m.test(r.stdout)], [7, true]);
   });
   t('中止は 2 で、理由の行を標準エラーにそのまま出し、理由の行がないときは追加する', () => {
     const a = run(base, { FAKE_ERR: '理由: 準備の一式が足りない\nユーザーが次にすること: 用意する\n', FAKE_CODE: '2' });

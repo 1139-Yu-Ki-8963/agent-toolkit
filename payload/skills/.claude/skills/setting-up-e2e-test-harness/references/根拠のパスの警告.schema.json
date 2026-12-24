@@ -1,0 +1,13 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "根拠のパスの警告",
+  "description": "準備情報の下書きの、根拠のパスの警告の行",
+  "type": "array",
+  "items": {
+    "type": "string",
+    "minLength": 1,
+    "pattern": "^警告:",
+    "description": "「警告:」で始まる行"
+  },
+  "minItems": 1
+}

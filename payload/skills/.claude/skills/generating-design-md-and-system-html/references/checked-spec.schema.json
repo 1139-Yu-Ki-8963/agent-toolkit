@@ -1,0 +1,21 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "checked-spec.json",
+  "description": "check-design-md-spec.js が、@google/design.md の最新版の仕様を確かめたあとに、ツールのフォルダに書く記録の形。次の実行が、同じ最新版を確かめ直さないために読む。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "sha256"
+  ],
+  "properties": {
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

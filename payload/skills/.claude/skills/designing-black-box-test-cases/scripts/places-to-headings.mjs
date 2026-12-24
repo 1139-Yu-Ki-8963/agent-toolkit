@@ -9,21 +9,25 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const norm = (s) => s.normalize('NFC').trim();
+// 引用の見出しは番号を省いて書かれることがあるので、頭の章の番号を除いて比べるため
 const noNumber = (s) => norm(s).replace(/^\d+(?:[.-]\d+)*[.)]?\s+/, '');
 
 // 見出しを、ファイルの順に {深さ, 名前, 開始, 終わり} で返す。コードの囲みの中の「#」は見出しにしない
 export function readHeadings(text) {
+  // BOM と Windows の改行を持つファイルでも、行の番号と見出しの字が変わらないようにするため
   const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/);
   if (lines.at(-1) === '') lines.pop();
   const headings = [];
   let fence = null;
   lines.forEach((line, i) => {
+    // コードの囲みは、同じ記号で、開いたときと同じ長さ以上の行だけで閉じるので、記号の並びを取り出すため
     const mark = line.match(/^\s*(`{3,}|~{3,})/)?.[1];
     if (mark) {
       if (!fence) fence = mark;
       else if (mark[0] === fence[0] && mark.length >= fence.length) fence = null;
       return;
     }
+    // 見出しの後ろに # を付ける書き方でも、名前だけを取り出すため
     const m = fence ? null : line.match(/^(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/);
     if (m) headings.push({ 深さ: m[1].length, 名前: norm(m[2]), 開始: i + 1 });
   });
@@ -109,4 +113,5 @@ function main(args) {
   return 0;
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exit(main(process.argv.slice(2)));
+// リンクを通ったパスで直接実行しても動くように、実体のパスで比べる
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exit(main(process.argv.slice(2)));

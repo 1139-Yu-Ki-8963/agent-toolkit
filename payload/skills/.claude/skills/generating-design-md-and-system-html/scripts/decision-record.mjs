@@ -5,6 +5,7 @@
 // 書くもの: なし
 // 終了コード: なし(JSON として読めないときは、parseRecord が problems に食い違いを入れる)
 import { buildName, evidenceJson, LOOK_FIELDS, parseBuildName, readDecisionItems } from './read-decisions.mjs';
+import { addRecordIds, recordIdProblems } from './record-ids.mjs';
 
 // 画面で測った見た目を使うと選んだ記録だけが、11 個の項目の後ろに持つ項目の名前。
 export const LOOK_KEY = '画面に出た部品の見た目';
@@ -61,7 +62,7 @@ export function renderRule(r) {
   return lines.join('\n');
 }
 
-const ref = (r) => ({ '文書の id': r.source, ファイル: r.file || null, 文: oneLine(r.text ?? r.quote) });
+const ref = (r) => ({ '文書の id': r.source, ファイル: r.file || null, 行: r.line ?? null, 文: oneLine(r.text ?? r.quote) });
 const sentenceRef = (r) => ({ '文書の id': r.source, ファイル: r.file || null, 行: r.line ?? null, 文: oneLine(r.quote) });
 
 // 規則 1 件の JSON の組。引数の rule は、{prefix, number, text, source, file, line, quote, weight, place, pass, fail, tokens, origin, rejected}。
@@ -117,7 +118,7 @@ export function renderRecord(data) {
   out['雛形'] = data.template ? { 状態: data.template.state, '文書の id': data.template.source, 場所: data.template.location, version: data.template.version } : null;
   out['規則の番号の最大'] = Object.fromEntries(PREFIXES.map((x) => [x, data.max[x] ?? 0]));
   if ((data.looks ?? []).length > 0) out[LOOK_KEY] = data.looks.map((d) => ({ 決定の番号: d.id, 使いみち: d.use, 標準のタグ: d.std, タグ: d.tag, クラス: d.classes, 種類の属性: d.attr ?? null, 作りの名前: d.build, 見た目の番号: d.number, 見た目: Object.fromEntries(LOOK_FIELDS.map((k) => [k, d.look[k]])), 回数: d.count, 画面のパス: d.screens, 決めているcss: d.css.map((c) => ({ ファイル: c.file, 種類: c.kind })), 決めた日: d.date }));
-  return `${JSON.stringify(out, null, 2)}\n`;
+  return `${JSON.stringify(addRecordIds(out), null, 2)}\n`;
 }
 
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
@@ -130,7 +131,7 @@ export function parseRecord(text) {
   const decisions = readDecisionItems({ 値: json['値'] ?? [], 部品: json['部品'] ?? [], [LOOK_KEY]: json[LOOK_KEY] ?? [] });
   const srcOf = (x) => ({ source: x['文書の id'], file: x['ファイル'] ?? '', line: x['行'] ?? null, quote: x['文'] });
   const pj = json['プロジェクト'] ?? {};
-  const project = { name: pj.name ?? '', description: pj.description ?? '', overview: (pj['Overview の文'] ?? []).map((o) => { const s = srcOf(o); return { source: s.source, file: s.file, text: s.quote }; }) };
+  const project = { name: pj.name ?? '', description: pj.description ?? '', overview: (pj['Overview の文'] ?? []).map((o) => { const s = srcOf(o); return { source: s.source, file: s.file, line: s.line, text: s.quote }; }) };
   const sources = (json['出典'] ?? []).map((s) => ({ id: s['文書の id'], title: s['題名'], location: s['場所'], version: s.version, state: s['状態'] }));
   const ex = json['既にある DESIGN.md'] ?? {};
   const existing = {
@@ -139,7 +140,7 @@ export function parseRecord(text) {
     max: { ...(ex['規則の最大の番号'] ?? {}) },
     sha256: ex.sha256 ?? 'なし',
   };
-  const tokens = (json['ルールの文書のトークン'] ?? []).map((t) => { const s = srcOf(t['出典']); return { name: t['トークンの名前'], value: t['値'], source: s.source, file: s.file, quote: s.quote }; });
+  const tokens = (json['ルールの文書のトークン'] ?? []).map((t) => { const s = srcOf(t['出典']); return { name: t['トークンの名前'], value: t['値'], source: s.source, file: s.file, line: s.line, quote: s.quote }; });
   const rules = (json['規則'] ?? []).map((r) => {
     const s = srcOf(r['出典']);
     return {
@@ -153,6 +154,7 @@ export function parseRecord(text) {
   const template = tp ? { state: tp['状態'], source: tp['文書の id'], location: tp['場所'], version: tp.version } : null;
   // 見出しは、頭の語と番号から作る見出しと同じでなければならない(2 つの欄をまたぐ決まりで、形のファイルでは書けない)。
   const problems = (json['規則'] ?? []).filter((r) => r['見出し'] !== `${r['頭の語']}-${pad2(r['番号'])}`).map((r) => `規則 ${r['頭の語']}-${pad2(r['番号'])} の見出し「${r['見出し']}」が、頭の語と番号から作る見出しと違う`);
+  problems.push(...recordIdProblems(json));
   return { values: decisions.values, parts: decisions.parts, looks: decisions.looks, project, sources, existing, tokens, rules, removed: json['消す規則'] ?? [], excluded, template, max: { ...(json['規則の番号の最大'] ?? {}) }, problems };
 }
 

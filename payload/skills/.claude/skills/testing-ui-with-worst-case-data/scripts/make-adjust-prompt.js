@@ -34,6 +34,7 @@ function fill(text, values) {
   const lines = text.split('\n');
   const s = lines.indexOf('状況:');
   for (let i = s + 1; s >= 0 && i < lines.length && lines[i].trim() !== ''; i++) {
+    // 値を渡した空欄だけを埋め、指示文がもともと持つ山かっこの語を残すため。
     lines[i] = lines[i].replace(/<([^<>\n]+)>/g, (m, name) => (Object.hasOwn(values, name) ? values[name] : m));
   }
   return lines.join('\n');
@@ -48,6 +49,7 @@ function main(argv) {
   }
   if (!opt.tmp) stop('make-adjust-prompt.js に --tmp がない', 'SKILL.md の step のコマンドの形で実行し直す。');
   const tmp = path.resolve(opt.tmp), T = posix(tmp);
+  // 「step 」を付けて渡されても、番号だけで比べるため。
   const called = opt.called ? opt.called.replace(/^step\s*/, '') : null;
   if (called && opt.stopped === undefined) stop('--called には --stopped が要る', 'SKILL.md の step のコマンドの形で実行し直す。');
   if (!called && opt.failure === undefined) stop('測る段から呼ぶときは --failure が要る', 'SKILL.md の step のコマンドの形で実行し直す。');

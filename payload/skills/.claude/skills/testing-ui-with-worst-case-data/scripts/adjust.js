@@ -3,7 +3,7 @@
 // 引数: --tmp <一時フォルダ> か、--check-notes、--check-result、--summary のどれかと --tmp <一時フォルダ>
 // 読むもの: <一時フォルダ> の failure.json、probe.json、kit-rows.json、kit-db.json、adapter-notes.json、facts.json、draft.json
 // 書くもの: <一時フォルダ> の adjust.json(合わせ方)か、draft.json の adjusted
-// 終了コード: 0 は書いた・合格、1 は外れ(--check-notes と --check-result)、4 は機械の合わせ方がない、2 は読めないか引数の誤り(読めないときは、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行も出す)
+// 終了コード: 0 は書いた・合格、1 は外れ(--check-notes と --check-result)、7 は機械の合わせ方がない、2 は読めないか引数の誤り(読めないときは、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行も出す)
 // 使い方:
 //   node adjust.js --tmp <一時フォルダ>                 合わせ方を決めて adjust.json に書く
 //   node adjust.js --check-notes --tmp <一時フォルダ>   adapter-notes.json の形を確かめる(hooks と、測る前の段で書き直した記入 fills を合わせて 1 つ以上)
@@ -16,7 +16,7 @@
 //   not-shown: probe.json の rejected が真か、tries に shown が真の回がないときは、合わせ方がない。最初に出た回の way の中の何回目か p から、narrow = { tries: p と 3 の大きい方, waitMs: 5000 とその回の秒の 2 倍のミリ秒の大きい方, reopen: way が reopen か }。
 //   all-rejected: 採番なしの主キーは、型が文字の型なら mark、数の型なら max(表が子の表なら keys.child、親の表なら keys.parent)。値なしは fill に、ふだんの 1 行のその列の値(null でないとき)か、型ごとの決まった値(数 0、真偽 false、ほかは空の文字)を追加する。長さと、一意の重なりと、型を決められない主キーは、合わせ方がない。
 //   unknown-headings: 見出しのすべてが、probe.json の columns で holdsRowValue が false なら、adjust.json を書かずに、項目にしない見出しを書く step を示す。
-// 終了コード: 0 は書いた・合格・書く step を示した、1 は外れ(--check-notes と --check-result。「外れ: <道>: <理由>」を 1 行ずつ)、2 は読めないファイル・tag の食い違い・引数の誤り(「失敗:」か「使い方:」)、4 は機械の合わせ方がない(「合わせ方がない: …」を 1 行ずつ)。
+// 終了コード: 0 は書いた・合格・書く step を示した、1 は外れ(--check-notes と --check-result。「外れ: <道>: <理由>」を 1 行ずつ)、2 は読めないファイル・tag の食い違い・引数の誤り(「失敗:」か「使い方:」)、7 は機械の合わせ方がない(「合わせ方がない: …」を 1 行ずつ)。
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -148,8 +148,8 @@ function runDecide(tmp) {
   const d = decide(failure, probe, kit);
   const lines = [];
   if (d.tag === 'unknown-headings') {
-    // 合わせ方がない見出しが残ったことを、終了コード 4 で呼び出す側に伝えるため。
-    if (d.none.length) { for (const x of d.none) lines.push('合わせ方がない: ' + x); process.stdout.write(lines.join('\n') + '\n'); return 4; }
+    // 合わせ方がない見出しが残ったことを、終了コード 7 で呼び出す側に伝えるため。
+    if (d.none.length) { for (const x of d.none) lines.push('合わせ方がない: ' + x); process.stdout.write(lines.join('\n') + '\n'); return 7; }
     process.stdout.write('書く: 項目にしない見出し ' + d.headings.map(h => '「' + h + '」').join('、') + '(step 6-2)\n');
     return 0;
   }
@@ -162,7 +162,7 @@ function runDecide(tmp) {
   for (const x of d.none) lines.push('合わせ方がない: ' + x);
   process.stdout.write(lines.join('\n') + '\n');
   // 合わせられる分を書いたうえで、残りを次の step に渡すため。
-  return d.none.length ? 4 : 0;
+  return d.none.length ? 7 : 0;
 }
 
 // attempts の末尾から、同じ文字が続く数を返す。

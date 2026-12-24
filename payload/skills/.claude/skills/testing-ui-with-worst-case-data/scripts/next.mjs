@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const skillDir = () => process.env.TESTING_UI_WITH_WORST_CASE_DATA_SKILL_DIR || path.resolve(HERE, '..');
@@ -89,6 +89,7 @@ export const STEPS = {
     args: (c) => ['--question', ...T(c)],
     read: (c, r, j) => {
       if (r.status === 0) c.set('確定した入力', j ?? r.stdout);
+      // 文面の後ろの改行で、次の表示に空の行が増えないようにするため。
       if (r.status === 5) c.set('書く先のパスの質問の文', r.stdout.replace(/\n+$/, ''));
     },
     next: { 0: '4-1', 5: '3-5' },
@@ -104,9 +105,9 @@ export const STEPS = {
     args: (c) => [...T(c)],
     read: (c, r) => {
       if (r.status === 0) c.dropCalled('4-4');
-      if (r.status === 4) c.callAdjust('4-4', r.stdout);
+      if (r.status === 7) c.callAdjust('4-4', r.stdout);
     },
-    next: { 0: '4-5', 4: '6-4' },
+    next: { 0: '4-5', 7: '6-4' },
   },
   '4-5': {
     script: 'make-items.js',
@@ -120,9 +121,9 @@ export const STEPS = {
     read: (c, r) => {
       if (r.status === 0) { c.show(r.stdout); c.dropCalled('4-9'); }
       if (r.status === 1) c.set('記入の外れの一覧', lines(r.stdout).filter((l) => /^(外れ|進展なし): /.test(l)));
-      if (r.status === 4) c.callAdjust('4-9', r.stdout);
+      if (r.status === 7) c.callAdjust('4-9', r.stdout);
     },
-    next: { 0: '4-11', 1: '4-10', 4: '6-4' },
+    next: { 0: '4-11', 1: '4-10', 7: '6-4' },
   },
   '5-1': {
     script: 'read-route.js',
@@ -132,8 +133,8 @@ export const STEPS = {
   '5-4': {
     script: 'write-switch-files.js',
     args: (c) => [...T(c)],
-    read: (c, r) => { if (r.status === 5) c.show(r.stdout); },
-    next: { 0: '6-1', 5: '5-5' },
+    read: (c, r) => { if (r.status === 4) c.show(r.stdout); },
+    next: { 0: '6-1', 4: '5-5' },
   },
   '5-6': {
     script: 'write-switch-files.js',
@@ -177,8 +178,8 @@ export const STEPS = {
   '8-3': {
     script: 'write-report.js',
     args: (c) => [...T(c)],
-    read: (c, r) => { if (r.status === 3) c.set('上書きする崩れのレポートのパス', valuesOf(r.stdout, '上書きするファイル')[0] ?? null); },
-    next: { 0: '8-6', 3: '8-4' },
+    read: (c, r) => { if (r.status === 4) c.set('上書きする崩れのレポートのパス', valuesOf(r.stdout, '上書きするファイル')[0] ?? null); },
+    next: { 0: '8-6', 4: '8-4' },
   },
   '8-5': {
     script: 'write-report.js',
@@ -188,8 +189,9 @@ export const STEPS = {
   '8-6': {
     script: 'save-adapter.mjs',
     args: (c) => [...T(c)],
-    read: (c, r) => { if (r.status === 3) c.set('上書きするアダプタと記録と準備情報の一覧', r.stdout.replace(/\n+$/, '')); },
-    next: { 0: '8-10', 3: '8-7' },
+    // 文面の後ろの改行で、次の表示に空の行が増えないようにするため。
+    read: (c, r) => { if (r.status === 4) c.set('上書きするアダプタと記録と準備情報の一覧', r.stdout.replace(/\n+$/, '')); },
+    next: { 0: '8-10', 4: '8-7' },
   },
   '8-9': {
     script: 'save-adapter.mjs',
@@ -198,6 +200,8 @@ export const STEPS = {
       if (!['overwrite', 'keep', 'unasked'].includes(a)) throw new Missing([`値の誤り: アダプタの上書きの答え が overwrite、keep、unasked のどれでもない(${a})。渡し方: --set アダプタの上書きの答え=<overwrite か keep か unasked> を付けて、もう一度実行する。`]);
       return [...T(c), '--answer', a];
     },
+    // 空の字の欄に「なし」を入れて書き戻したことを、使う人に見せるため
+    read: (c, r) => c.show(lines(r.stdout).filter((l) => l.startsWith('警告: ')).join('\n')),
     next: { 0: '8-10' },
   },
   '8-10': {
@@ -222,6 +226,7 @@ function stopText(step, r, name) {
 
 // ---- 呼び出し ----
 
+// 空白や日本語を持つ引数を、そのまま貼って実行できる形で出すため。
 const quote = (a) => (/^[\w./=-]+$/u.test(a) ? a : `"${a}"`);
 
 function main(argv) {
@@ -237,6 +242,7 @@ function main(argv) {
       if (at <= 0) return fail2([`呼び出しの誤り: --set のあとが「<値の名前>=<値>」の形でない(${kv ?? 'なし'})。`, `渡し方: ${usage}`]);
       const name = kv.slice(0, at);
       let v = kv.slice(at + 1);
+      // JSON の形の値だけを読み、ほかの値は字のまま渡すため。
       if (/^[[{]/.test(v)) {
         try { v = JSON.parse(v); } catch { return fail2([`呼び出しの誤り: --set ${name} の値が [ か { で始まるのに、JSON として読めない。`, `渡し方: --set ${name}=<JSON> の形で渡す。`]); }
       }
@@ -314,6 +320,7 @@ function main(argv) {
   return finish(1, [`理由: 手順の進め方のスクリプトが 1 回の呼び出しで ${MAX_STEPS} 個の step を実行しても、SKILL.md の step に止まらなかった(最後の step ${step})。`, 'ユーザーが次にすること: 標準出力の「実行したコマンド」の繰り返しを確かめてから、もう一度実行する。']);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
+// リンクを通ったパスで直接実行しても動くように、実体のパスで比べる
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   process.exitCode = main(process.argv.slice(2));
 }

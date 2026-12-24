@@ -37,6 +37,7 @@ function printPlaces() {
   for (const p of layout.places.filter((x) => x.create.includes(SKILL))) {
     // 工程を渡さない呼び出しでは、テストケースに結び付く置き場を書かないため
     if (stage === undefined && (p.path.includes('<工程>') || p.path === 'work/.e2e/try-files/**')) continue;
+    // 置き場の <工程> を工程の名前に置き換え、末尾の /** を / にして、フォルダのパスにするため
     let rel = p.path.replaceAll('<工程>', stage ?? '<工程>').replace(/\/\*\*$/, '/');
     // <ID> や <補助の設定ファイル> のように名前が実行ごとに決まる置き場は、それを置くフォルダで確かめるため
     if (rel.includes('<')) rel = rel.slice(0, rel.lastIndexOf('/', rel.indexOf('<')) + 1);

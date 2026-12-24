@@ -7,6 +7,7 @@
   var enabled = true;
   var state = null;
   try {
+    // URL のほかの指定の値を混ぜずに、data の値だけを取り出すため。
     var m = /[?&]data=([^&#]*)/.exec(window.location.search || '');
     var v = m ? decodeURIComponent(m[1]) : null;
     for (var i = 0; i < STATES.length; i++) if (STATES[i][0] === v) state = v;
@@ -20,6 +21,7 @@
   };
 
   window.worstCaseUrl = function (url) {
+    // ? や # の付いた URL でも、拡張子の前だけを点検用の名前に変え、2 回呼ばれても 2 重に変えないため。
     return String(url).replace(/(?<!\.worst-case)\.json(?=[?#]|$)/, '.worst-case.json');
   };
 

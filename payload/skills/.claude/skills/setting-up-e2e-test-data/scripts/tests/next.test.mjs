@@ -19,6 +19,7 @@ const skill = path.join(here, '..', '..');
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'next-')));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
+// 流れの文書の「### step 番号」の見出しから、step の番号を取り出すため
 const headings = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/^### step (\d+-\d+) /gm)].map((m) => m[1]);
 
 // 偽のスクリプトは、受けた引数を <スキル>/calls.jsonl に 1 行ずつ追加し、<スキル>/behavior.json の、スクリプトの名前の配列の n 回目の {stdout, stderr, code} を返す
@@ -50,6 +51,7 @@ const prepInfo = { categories: { 環境: { shape: { shape: { value: '実行の�
 test('流れ.md の step の番号の集合が、next.mjs の step の定義の番号の集合と同じ', () => {
   const flow = headings(path.join(skill, 'assets', '手順の進め方', '流れ.md'));
   assert.equal(flow.length, 29);
+  // 流れの文書と定義の step の集まりを、順の違いを除いて比べるために並べ替える
   assert.deepEqual([...flow].sort(), Object.keys(STEPS).sort());
 });
 
@@ -79,7 +81,7 @@ test('続けて実行して SKILL.md の step で止まり、次の step と終�
 });
 
 test('調べた結果.json から工程と元の JSON の絶対パスを決め、9-1 に渡す', () => {
-  const c = setup({ 'run-prep-checks.mjs': [{ code: 3, stdout: JSON.stringify({ allPassed: false }) }] });
+  const c = setup({ 'run-prep-checks.mjs': [{ code: 5, stdout: JSON.stringify({ allPassed: false }) }] });
   writeTmp(c, '調べた結果.json', { 工程: '結合', '元の JSON の絶対パス': '/docs/結合.json' });
   const r = run(c, '9-1', '--set', `アプリのリポジトリのパス=${c.app}`);
   assert.equal(r.status, 0, r.stderr);
@@ -96,11 +98,12 @@ test('2-4 は、調べた結果.json がなくても、アプリのリポジト�
   assert.equal(values(c)['アプリのリポジトリのパス'], c.app);
   r = run(c, '2-4');
   assert.equal(r.status, 1);
+  // 次にすることの行が、仕組みを作るスキルを案内することを確かめるため
   assert.match(r.stderr, /^ユーザーが次にすること: setting-up-e2e-test-harness で/m);
 });
 
 test('スクリプトが中止の 2 行を出して 0 でない終了コードで終わると、その 2 行を写して終了コード 1 で終わる', () => {
-  const c = setup({ 'check-prep-passwords.mjs': [{ code: 4, stderr: 'ほかの行\n理由: users.env の利用者のパスワードが含まれる。\nユーザーが次にすること: 直してから、もう一度依頼する。\n' }] });
+  const c = setup({ 'check-prep-passwords.mjs': [{ code: 6, stderr: 'ほかの行\n理由: users.env の利用者のパスワードが含まれる。\nユーザーが次にすること: 直してから、もう一度依頼する。\n' }] });
   const r = run(c, '7-14', '--set', `アプリのリポジトリのパス=${c.app}`);
   assert.equal(r.status, 1);
   assert.equal(r.stderr, '理由: users.env の利用者のパスワードが含まれる。\nユーザーが次にすること: 直してから、もう一度依頼する。\n');
@@ -120,7 +123,9 @@ test('スクリプトが中止の 2 行を出さないときは、step の番号
   writeTmp(c, '準備情報.json', prepInfo);
   const r = run(c, '5-13', '--set', `アプリのリポジトリのパス=${c.app}`);
   assert.equal(r.status, 1);
+  // 理由の行が、落ちた step とスクリプトと終了コードを出すことを確かめるため
   assert.match(r.stderr, /^理由: step 5-13 の route-preparation-env.mjs が終了コード 2 で終わった\(読めない\)。$/m);
+  // 次にすることの行が、落ちたスクリプトの標準エラーを案内することを確かめるため
   assert.match(r.stderr, /^ユーザーが次にすること: route-preparation-env.mjs の標準エラーを確かめてから、もう一度実行する。$/m);
 });
 
@@ -129,6 +134,7 @@ test('SKILL.md の step の番号を渡すと終了コード 2 で、何も実�
   for (const n of ['5-1', '2-5', '9-4']) {
     const r = run(c, n, '--set', `アプリのリポジトリのパス=${c.app}`);
     assert.equal(r.status, 2, n);
+    // エラーが、読めない流れ.md の名前を出すことを確かめるため
     assert.match(r.stderr, /流れ.md/);
   }
   assert.equal(fs.existsSync(path.join(c.dir, 'calls.jsonl')), false);
@@ -138,12 +144,15 @@ test('足りない値は、終了コード 2 で、値の名前と --set の渡�
   const c = setup({});
   let r = run(c, '7-16');
   assert.equal(r.status, 2);
+  // 足りない値の名前と渡し方が出ることを確かめるため
   assert.match(r.stderr, /足りない値: アプリのリポジトリのパス。渡し方: --set アプリのリポジトリのパス=<値>/);
   r = run(c, '3-3', '--set', `アプリのリポジトリのパス=${c.app}`);
   assert.equal(r.status, 2);
+  // 工程を渡す引数の案内が出ることを確かめるため
   assert.match(r.stderr, /--set 工程=/);
   r = run(c, '8-4', '--set', `アプリのリポジトリのパス=${c.app}`);
   assert.equal(r.status, 2);
+  // trace.md のパスを渡す引数の案内が出ることを確かめるため
   assert.match(r.stderr, /--set いま処理している落ちた試しの trace.md のパス=/);
 });
 
@@ -158,7 +167,7 @@ test('書く先の比べた結果は、最後に比べた結果を使い、こ�
       { code: 0, stdout: JSON.stringify({ results: [{ path: info, state: '同じ' }, { path: html, state: '同じ' }] }) },
     ],
     'write-prep-info-redraft.mjs': [{ code: 0, stdout: JSON.stringify({ compared: { 'info/準備情報.json': '違う', 'reports/準備情報.html': '同じ' }, written: [], warnings: ['w1'] }) }],
-    'write-prep-decision-files.mjs': [{ code: 3, stdout: '上書き: lib/users.mjs\n' }],
+    'write-prep-decision-files.mjs': [{ code: 4, stdout: '上書き: lib/users.mjs\n' }],
   }));
   writeTmp(c, '準備情報.json', prepInfo);
   writeTmp(c, '準備のファイルの決定.json', {});
@@ -209,7 +218,7 @@ test('8-7 は印を持つ try-files のパスにだけ --written を付け、8-1
 });
 
 test('上書きを聞く step で止まるときは、上書きするパスを表示に出す', () => {
-  const c = setup({ 'write-prep-templates.mjs': [{ code: 3, stdout: '上書き: cases/結合/準備の確かめ.e2e.ts\n' }] });
+  const c = setup({ 'write-prep-templates.mjs': [{ code: 4, stdout: '上書き: cases/結合/準備の確かめ.e2e.ts\n' }] });
   writeTmp(c, '準備情報.json', prepInfo);
   writeTmp(c, '調べた結果.json', { 工程: '結合', '元の JSON の絶対パス': '/docs/結合.json' });
   const r = run(c, '7-1', '--set', `アプリのリポジトリのパス=${c.app}`);
@@ -253,7 +262,9 @@ test('一時フォルダの JSON を読めないときは、中止の 2 行を�
   writeTmp(c, '調べた結果.json', '{ 壊れた');
   const r = run(c, '9-1', '--set', `アプリのリポジトリのパス=${c.app}`);
   assert.equal(r.status, 1);
+  // 値かファイルを読めないという理由の行を確かめるため
   assert.match(r.stderr, /^理由: step 9-1 の値かファイルを読めない/m);
+  // ユーザーが次にすることの行が出ることを確かめるため
   assert.match(r.stderr, /^ユーザーが次にすること: /m);
   assert.equal(JSON.parse(r.stdout)['次の step'], '中止');
 });
@@ -285,5 +296,6 @@ test('8-9 は、工程が決まらない試しのファイルの案内を表示�
   const c = setup({ 'finish-try-tests.mjs': [{ code: 0, stdout: JSON.stringify({ 比べた結果: [], 書いた: [], 工程が決まらない試しのファイル: ['work/.e2e/try-files/試し-TC-009.e2e.ts'] }) }] });
   const r = run(c, '8-9', '--set', `アプリのリポジトリのパス=${c.app}`, '--set', '工程=結合');
   assert.equal(r.status, 0, r.stderr);
+  // 表示に、工程が決まらない試しのファイルの案内が出ることを確かめるため
   assert.match(JSON.parse(r.stdout)['表示'].join('\n'), /^案内: work\/\.e2e\/try-files\/試し-TC-009\.e2e\.ts: 試しのファイルの工程が決まらない/);
 });

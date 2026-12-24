@@ -1,22 +1,19 @@
 #!/usr/bin/env node
 // 目的: 補った版の画面の見た目の現状調査結果.json が、形のファイルとつながりの一覧に合い(共通の確かめ)、元の結果から変わっていないところと、値の回数と出どころ、内容の番号と id、判定と見つかった値、測った画面と測れなかった画面と写真が合うことと、元の結果の JSON と HTML が書き換わっていないことを確かめる
 // 引数: "<結果のフォルダ>" "<元の結果のフォルダ>" "<一時フォルダのパス>" "<アプリのリポジトリ>" "<画面のパス>"...
-// 読むもの: <結果のフォルダ>/画面の見た目の現状調査結果.json と 画面の写真/、<元の結果のフォルダ> の JSON と HTML、<一時フォルダのパス>/元の結果の指紋.json
+// 読むもの: <結果のフォルダ>/画面の見た目の現状調査結果.json と 画面の写真/、引用の一覧が挙げる <アプリのリポジトリ> のファイル、<元の結果のフォルダ> の JSON と HTML、<一時フォルダのパス>/元の結果の指紋.json、references/ の 画面の見た目の現状調査結果.schema.json と 画面の見た目の現状調査結果.つながり.json(inventory-file.mjs 経由)、元の結果の指紋.schema.json(temp-json.mjs 経由)、assets/値の使いみちの表.json と references/値の使いみちの表.schema.json(usage-table.mjs 経由)
 // 書くもの: なし(外れを 1 件 1 行で標準エラーに出す)
 // 終了コード: 0 はすべて合う。1 は外れ。2 は呼び出しの誤りか、読めない
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { run as checkLinks } from './check-links.mjs';
-import { run as checkShape } from './check-shape.mjs';
-import { valueId } from './content-id.mjs';
+import { numberMeasure, valueId } from './content-id.mjs';
+import { INVENTORY_NAME, InventoryError, inventoryLinks, QUOTES_KEY, readInventory } from './inventory-file.mjs';
+import { readTemp, TempError } from './temp-json.mjs';
 import { FINDINGS_KEY } from './usage-table.mjs';
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const REFS = path.join(HERE, '..', 'references');
 const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
-const JSON_NAME = '画面の見た目の現状調査結果.json';
 // 補った版が、元の結果から変えない欄
 const KEPT = ['調べた範囲', 'CSS変数', '部品', 'クラス', '組', '外部', '文書の候補', '保留', '部品のまとまり'];
 
@@ -59,6 +56,7 @@ export function problems(next, original, dir, screens) {
     if (!measuredJudge && f.判定 !== o.判定) out.push(`${where} の判定が元の結果と違う`);
   }
   if (next[FINDINGS_KEY].length !== original[FINDINGS_KEY].length) out.push(`/${FINDINGS_KEY} の件数が元の結果と違う`);
+  if (JSON.stringify(numberMeasure(m)) !== JSON.stringify(m)) out.push('/画面の測定 の id か内容の番号が、中身から作った番号と違う。直し方: build-augmented.mjs を実行し直す');
   const paths = [...m.測った画面.map((s) => s.画面のパス), ...m.測れなかった画面.map((s) => s.画面のパス)];
   for (const sc of screens) {
     const n = paths.filter((p) => p === sc).length;
@@ -71,35 +69,41 @@ export function problems(next, original, dir, screens) {
   return out;
 }
 
-// 一時フォルダの JSON を、形のファイル(references/)で確かめる。外れたときは、外れの行を持つ Error を投げる
-function mustFit(schemaName, file) {
-  const r = checkShape(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references', `${schemaName}.schema.json`), file);
-  if (r.code !== 0) throw new Error(`${path.basename(file)} が形のファイル ${schemaName}.schema.json に合わない(${r.lines.slice(0, 3).join('、')})`);
+// 補った版の引用の一覧が、元の結果の引用の一覧を、同じ順のまま先頭に持つかを確かめる。
+export function quoteProblems(nextFile, originalFile) {
+  const list = (f) => JSON.parse(fs.readFileSync(f, 'utf8'))[QUOTES_KEY];
+  const before = list(originalFile);
+  return JSON.stringify(list(nextFile).slice(0, before.length)) === JSON.stringify(before) ? [] : [`/${QUOTES_KEY} の先頭が、元の結果の引用の一覧と違う。直し方: build-augmented.mjs を実行し直す`];
 }
 
 function main(argv) {
+  const stop = (code, reason, next) => { process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${next}\n`); return code; };
   const [dir, orig, temp, project, ...screens] = argv;
-  if (!dir || !orig || !temp || !project) { process.stderr.write('引数が足りない。node check-augmented.mjs "<結果のフォルダ>" "<元の結果のフォルダ>" "<一時フォルダのパス>" "<アプリのリポジトリ>" "<画面のパス>"... の形で実行してください。\n'); return 2; }
+  if (!dir || !orig || !temp || !project) return stop(2, 'check-augmented.mjs の引数が足りない。', 'node "<SKILL.md があるフォルダ>/scripts/check-augmented.mjs" "<結果のフォルダ>" "<元の結果のフォルダ>" "<一時フォルダのパス>" "<アプリのリポジトリ>" "<画面のパス>"... の形で、もう一度実行する。');
   const out = [];
-  let next;
-  let original;
-  try { next = JSON.parse(fs.readFileSync(path.join(dir, JSON_NAME), 'utf8')); original = JSON.parse(fs.readFileSync(path.join(orig, JSON_NAME), 'utf8')); } catch (e) { process.stderr.write(`読めない: ${String(e.message).split('\n')[0]}。直し方: 結果のフォルダと元の結果のフォルダのパスを確かめる\n`); return 2; }
-  const shape = checkShape(path.join(REFS, '画面の見た目の現状調査結果.schema.json'), path.join(dir, JSON_NAME));
-  out.push(...shape.lines);
-  const links = checkLinks(path.join(REFS, '画面の見た目の現状調査結果.つながり.json'), path.join(dir, JSON_NAME), project);
-  out.push(...(links.lines ?? []));
-  out.push(...problems(next, original, dir, screens));
+  const nextFile = path.join(dir, INVENTORY_NAME);
+  const originalFile = path.join(orig, INVENTORY_NAME);
   try {
-    mustFit('元の結果の指紋', path.join(temp, '元の結果の指紋.json'));
-    const fp = JSON.parse(fs.readFileSync(path.join(temp, '元の結果の指紋.json'), 'utf8'));
-    if (sha(path.join(orig, JSON_NAME)) !== fp.json) out.push('元の結果の JSON が書き換わっている。直し方: 元の結果のフォルダには書かない');
+    const original = readInventory(originalFile);
+    const next = readInventory(nextFile);
+    out.push(...inventoryLinks(nextFile, project).lines, ...quoteProblems(nextFile, originalFile), ...problems(next, original, dir, screens));
+  } catch (e) {
+    if (!(e instanceof InventoryError)) throw e;
+    if (e.kind === 'read') return stop(2, e.reason, e.next);
+    out.push(e.reason, ...e.lines);
+  }
+  try {
+    const fp = readTemp('元の結果の指紋', path.join(temp, '元の結果の指紋.json'));
+    if (sha(path.join(orig, INVENTORY_NAME)) !== fp.json) out.push('元の結果の JSON が書き換わっている。直し方: 元の結果のフォルダには書かない');
     const h = path.join(orig, '画面の見た目の現状調査結果.html');
     if (fp.html !== null && (!fs.existsSync(h) || sha(h) !== fp.html)) out.push('元の結果の HTML が書き換わっている。直し方: 元の結果のフォルダには書かない');
-  } catch (e) { process.stderr.write(`読めない: 元の結果の指紋.json(${String(e.message).split('\n')[0]})。直し方: step 3-1 を行い直す\n`); return 2; }
+  } catch (e) {
+    if (e instanceof TempError) return stop(2, e.reason, e.next);
+    return stop(2, `元の結果のフォルダ ${orig} を読めない(${String(e.message).split('\n')[0]})。`, '元の結果のフォルダに 画面の見た目の現状調査結果.json があるかを確かめてから、もう一度依頼する。');
+  }
   if (path.resolve(dir) === path.resolve(orig)) out.push('結果のフォルダが元の結果のフォルダと同じである。直し方: 新しい日時のフォルダに書く');
   for (const l of out) process.stderr.write(`${l}\n`);
-  if (out.length) process.stderr.write('理由: 補った版が確かめに外れた(上の行)。\nユーザーが次にすること: 上の行の直し方に沿って、step 5-1 を行い直す。\n');
-  return out.length ? 1 : 0;
+  return out.length ? stop(1, `補った版が確かめに外れた(${out.length} 件。上の行)。`, '上の行が挙げる欄を確かめてから、もう一度依頼する。補った版は、新しい日時のフォルダに作り直される。') : 0;
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exitCode = main(process.argv.slice(2));
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));

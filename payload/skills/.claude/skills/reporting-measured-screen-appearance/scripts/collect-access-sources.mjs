@@ -1,28 +1,31 @@
 #!/usr/bin/env node
-// 目的: 画面ごとに開ける権限のグループを決める材料として、e2e/info/準備情報.json のアカウントの権限のグループと、その出典の行、e2e/lib/users.mjs の利用者(名前と権限のグループ)、アプリのリポジトリの文書(.md、.mdx、.txt、.adoc、.rst)の中で画面のパスか、そこから作った鍵(公開のパスの頭を除いたパス、道筋の定義のページとファイルの名前、最後の語をそろえた鍵)を持つ行(前後 2 行と、当たった鍵と、見出しと識別子をたどったつながりの行つき)を、一時フォルダの 権限の材料.json に書く
+// 目的: 画面ごとに開ける権限のグループを決める材料として、e2e/info/準備情報.json のアカウントの権限のグループと、その出典の行、e2e/lib/users.mjs の利用者(名前と権限のグループ)、アプリのリポジトリの全階層の文書(.md、.mdx、.txt、.adoc、.rst。フォルダ node_modules、.git、dist、build、design-inventory-results、vendor、.next、work の中を除く)の中で画面のパスか、そこから作った鍵(公開のパスの頭を除いたパス、道筋の定義のページとファイルの名前、最後の語をそろえた鍵)を持つ行(前後 2 行と、当たった鍵と、見出しと識別子をたどったつながりの行つき)を、一時フォルダの 権限の材料.json に書く
 // 引数: "<アプリのリポジトリ>" "<e2e/ のフォルダ>" "<一時フォルダのパス>" "<画面のパス>"...
-// 読むもの: <e2e/ のフォルダ>/info/準備情報.json、<e2e/ のフォルダ>/lib/users.mjs(関数 listLoginUsers だけ)、アプリのリポジトリの文書
+// 読むもの: <e2e/ のフォルダ>/info/準備情報.json、<e2e/ のフォルダ>/lib/users.mjs(関数 listLoginUsers だけ)、アプリのリポジトリの文書と、準備情報が挙げる画面の道筋の定義のファイル、references/ の 権限の材料.schema.json と 権限の材料.つながり.json(temp-json.mjs 経由)
 // 書くもの: <一時フォルダのパス>/権限の材料.json。標準出力に {"権限のグループの数", "利用者の数", "候補の行の数"} の 1 行の JSON。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は書いた。2 は呼び出しの誤りか、読めない
+// 終了コード: 0 は書いた。2 は呼び出しの誤りか、読めないか書けないか、書いた 権限の材料.json が形かつながりの確かめに外れたか確かめられない
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { run as checkShape } from './check-shape.mjs';
 import { listLoginUsers } from './open-screen.mjs';
+import { TempError, writeTemp } from './temp-json.mjs';
 
 const SKIP = new Set(['node_modules', '.git', 'dist', 'build', 'design-inventory-results', 'vendor', '.next', 'work']);
 export const MAX_LINES_PER_SCREEN = 20;
 export const MAX_LINKS_PER_LINE = 30;
+// Windows でも同じ結果になるように、パスの区切りを / にそろえる
 const slash = (p) => p.split(path.sep).join('/');
 
 function docFiles(root) {
   const out = [];
   const walk = (dir) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      // 文が読める形式の文書だけを探すため、拡張子で選ぶ
       if (e.isDirectory()) { if (!SKIP.has(e.name)) walk(path.join(dir, e.name)); } else if (/\.(md|mdx|txt|adoc|rst)$/i.test(e.name)) out.push(path.join(dir, e.name));
     }
   };
   walk(root);
+  // 候補の行の上限に入る文書が、実行のたびに変わらないように、パスの順にそろえる
   return out.sort();
 }
 
@@ -36,10 +39,14 @@ function routeNames(routeLines, bare) {
   const names = [];
   for (const { text } of routeLines) {
     if (!text.includes(bare)) continue;
+    // 道筋の定義は、ページとファイルの名前を引用符で囲んで書くので、囲まれた語を取り出す
     for (const m of text.matchAll(/['"`]([^'"`\s]+)['"`]/g)) {
       const v = m[1];
+      // 記号だけの語は、ページの名前にならないので除く
       if (v === bare || v === '/' || !/[A-Za-z0-9]/.test(v)) continue;
+      // 区切りの「/」も拡張子もない語は、道具の設定の値などで、ファイルの名前と見分けられないので除く
       if (!v.includes('/') && !/\.[A-Za-z0-9]+$/.test(v)) continue;
+      // 文書は、拡張子と、相対パスの頭(./、../、@/)を付けずに画面の名前を書くので、除いて比べる
       const noExt = v.replace(/\.[A-Za-z0-9]+$/, '').replace(/^(\.{1,2}\/)+/, '').replace(/^@\//, '');
       if (!noExt || noExt === bare.replace(/^\//, '')) continue;
       names.push(noExt);
@@ -53,6 +60,7 @@ function routeNames(routeLines, bare) {
 // 画面のパス 1 件の、探す鍵。種類と値の組を、1 から 4 の順に作る。ctx は { 公開のパスの頭, 道筋の定義の行: [{ text }] }
 export function buildKeys(screen, ctx = {}) {
   const keys = [{ 種類: '画面のパス', 値: screen }];
+  // 頭の終わりに「/」があってもなくても、同じ頭として扱う
   const head = ctx.公開のパスの頭 && ctx.公開のパスの頭 !== 'なし' ? ctx.公開のパスの頭.replace(/\/$/, '') : '';
   let bare = screen;
   if (head && (screen === head || screen.startsWith(`${head}/`))) bare = screen.slice(head.length) || '/';
@@ -67,6 +75,7 @@ export function buildKeys(screen, ctx = {}) {
 
 // 文書の行が、鍵のうち当たったものを返す(当たらないときは空)
 function matchKeys(line, keys) {
+  // 日本語の文の中の英数字の語を、1 語ずつ鍵と比べるために切り出す
   const words = new Set((line.match(/[A-Za-z0-9_-]+/g) ?? []).map(normalizeWord).filter(Boolean));
   return keys.filter((k) => (k.種類 === '最後の語をそろえた鍵' ? words.has(k.値) : k.値 !== '/' && line.includes(k.値)));
 }
@@ -76,9 +85,13 @@ const idCache = new Map();
 function identifiers(line) {
   let ids = idCache.get(line);
   if (ids) return ids;
+  // 識別子の書き方は文書によって違うので、コード表記の語、_ か : でつないだ語、見出しか表の欄にある - でつないだ語の 3 つの形で探す。- でつないだ語を文の中からも拾うと、普通の英単語が識別子になる
   const found = [
+    // コード表記の 1 語。「/」を持つ語はパスなので除く
     ...[...line.matchAll(/`([^`\s/]{2,})`/g)].map((m) => m[1]),
+    // _ か : でつないだ語。パスの一部を拾わないように、前後が区切りの字のものだけにする
     ...[...line.matchAll(/(?<![\w/.-])[A-Za-z][A-Za-z0-9]*(?:[_:][A-Za-z0-9]+)+(?![\w/-])/g)].map((m) => m[0]),
+    // 見出しの頭か表の欄の頭にある、- でつないだ語。後ろが欄か行の終わりか、括弧のものだけにする
     ...[...line.matchAll(/(?:^\s*(?:#{1,6}|={1,6})\s+|\|\s*)([A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)+)(?=\s*(?:\||$|[(（]))/g)].map((m) => m[1]),
   ];
   ids = [...new Set(found.filter((v) => /[A-Za-z]/.test(v)))];
@@ -91,6 +104,7 @@ function headingsAbove(lines, index) {
   const out = [];
   let level = 7;
   for (let i = index - 1; i >= 0 && level > 1; i -= 1) {
+    // 見出しの記号の数を階層として読む。Markdown は「#」、AsciiDoc は「=」を使う
     const m = lines[i].match(/^\s*(#{1,6}|={1,6})\s+/);
     if (m && m[1].length < level) { level = m[1].length; out.push(i); }
   }
@@ -116,6 +130,7 @@ function linkedLines(files, file, index, groupNames) {
 
   const origin = new Set([...identifiers(file.lines[index]), ...(heading === undefined ? [] : identifiers(file.lines[heading]))]);
   if (origin.size === 0) return out;
+  // 識別子の意味を決める行は、表の行か箇条書きの行に、識別子を 1 つだけ持つ
   const isDefinition = (line) => identifiers(line).length === 1 && /^\s*(\||[-*]\s)/.test(line);
   const hasOrigin = (line) => identifiers(line).some((v) => origin.has(v));
 
@@ -144,6 +159,7 @@ function linkedLines(files, file, index, groupNames) {
   const firstKeys = new Set(first.map(key));
   const secondOnly = second.filter((x) => !firstKeys.has(key(x)));
 
+  // 1 段目の行だけで上限が埋まると、識別子を権限のグループに結び付ける 2 段目の定義の行が落ちるので、残りの枠の半分を 2 段目に取り、余った枠は互いに使う。候補の行に近い 1 段目を先に並べる
   const rest = MAX_LINKS_PER_LINE - out.length;
   const n2 = Math.min(secondOnly.length, Math.max(Math.floor(rest / 2), rest - first.length));
   for (const [f, i] of [...first.slice(0, rest - n2), ...secondOnly.slice(0, n2)]) add(f, i);
@@ -153,6 +169,7 @@ function linkedLines(files, file, index, groupNames) {
 // 文書の行のうち、画面のパスか、そこから作った鍵を持つ行を、画面ごとに集める。引用は 1 行の文字列。ctx は buildKeys の第 2 引数と、権限のグループの名前(つながりの行を集める)
 export function findLines(project, screens, ctx = {}) {
   const groupNames = (ctx.権限のグループの名前 ?? []).filter(Boolean);
+  // 改行が CRLF の文書でも、行の番号と引用が同じになるようにする
   const files = docFiles(project).map((f) => ({ rel: slash(path.relative(project, f)), lines: fs.readFileSync(f, 'utf8').split(/\r?\n/) }));
   return screens.map((screen) => {
     const keys = buildKeys(screen, ctx);
@@ -172,21 +189,17 @@ export function findLines(project, screens, ctx = {}) {
 export function readRouteContext(project, info) {
   const facts = info.categories?.画面?.facts ?? [];
   const head = facts.find((x) => x.name === '公開パスの頭')?.value;
+  // 準備情報の欄の名前は調べた人が付けるので、「道筋」か「ルート」を持つ名前を、画面の道筋の定義とみなす。公開のパスの頭は、ファイルの一覧でないので除く
   const files = [...new Set(facts.filter((x) => /道筋|ルート/.test(x.name ?? '') && x.name !== '公開パスの頭').flatMap((x) => (x.evidence ?? []).map((e) => e.source?.file)).filter(Boolean))];
   const 道筋の定義の行 = [];
   for (const rel of files) {
     for (const base of [project, path.join(project, 'e2e')]) {
       const p = path.join(base, rel);
+      // 改行が CRLF のファイルでも、行の終わりに余分な字が残らないようにする
       if (fs.existsSync(p) && fs.statSync(p).isFile()) { for (const text of fs.readFileSync(p, 'utf8').split(/\r?\n/)) 道筋の定義の行.push({ text }); break; }
     }
   }
   return { 公開のパスの頭: typeof head === 'string' ? head : '', 道筋の定義の行 };
-}
-
-// 一時フォルダの JSON を、形のファイル(references/)で確かめる。外れたときは、外れの行を持つ Error を投げる
-function mustFit(schemaName, file) {
-  const r = checkShape(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references', `${schemaName}.schema.json`), file);
-  if (r.code !== 0) throw new Error(`${path.basename(file)} が形のファイル ${schemaName}.schema.json に合わない(${r.lines.slice(0, 3).join('、')})`);
 }
 
 async function main(argv) {
@@ -199,13 +212,13 @@ async function main(argv) {
     const users = await listLoginUsers(e2e);
     const screensLines = findLines(project, screens, { ...readRouteContext(project, info), 権限のグループの名前: roles.map((r) => r.名前) });
     const out = { 権限のグループ: roles, 利用者: users.map((u) => ({ 名前: u.name, 権限のグループ: u.role })), 画面ごとの候補の行: screensLines };
-    fs.writeFileSync(path.join(temp, '権限の材料.json'), `${JSON.stringify(out, null, 2)}\n`);
-    mustFit('権限の材料', path.join(temp, '権限の材料.json'));
+    writeTemp('権限の材料', path.join(temp, '権限の材料.json'), out, project);
     process.stdout.write(`${JSON.stringify({ 権限のグループの数: roles.length, 利用者の数: users.length, 候補の行の数: screensLines.reduce((n, s) => n + s.候補.length, 0) })}\n`);
     return 0;
   } catch (e) {
+    if (e instanceof TempError) return stop(2, e.reason, e.next);
     return stop(2, `collect-access-sources.mjs が止まった(${String(e?.message ?? e).split('\n')[0]})。`, 'e2e/info/準備情報.json と e2e/lib/users.mjs を確かめてから、もう一度依頼する。');
   }
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exitCode = await main(process.argv.slice(2));
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = await main(process.argv.slice(2));

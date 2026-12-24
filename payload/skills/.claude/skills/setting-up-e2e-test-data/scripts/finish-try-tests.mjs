@@ -3,7 +3,7 @@
 // 引数: "<e2e のフォルダ>" <工程> [--write] [--written "<e2e のフォルダからの try-files のパス>"]...(--write は、全件の実行と件数の写しをせずに、比べて書いて消すだけを、上書きするファイルがあっても行う。--written は、この実行で既に書いた try-files のパスで、上書きするファイルに数えない)
 // 読むもの: <e2e のフォルダ>/work/results/try/report.json(あるかだけ)、<e2e のフォルダ>/work/logs/counts.json、<e2e のフォルダ>/cases/<工程>/試し-*、<e2e のフォルダ>/work/.e2e/try-files/ の 試し-<工程>-<ID> と 試し-<ID> のファイル
 // 書くもの: この工程の旧い名前の try-files のファイル(試し-<ID>)は、新しい名前に置き換えて消す。e2e の実行が書く <e2e のフォルダ>/work/results/try/ と work/.e2e/ と work/logs/、<e2e のフォルダ>/work/results/try/counts.json、<e2e のフォルダ>/work/.e2e/try-files/試し-<工程>-*。<e2e のフォルダ>/cases/<工程>/試し-* を消す。標準出力に、比べた結果(パスごとの「同じ」「違う」「ない」)と、書いたパスと、消したパスの JSON(工程が決まらない試しのファイルがあるときは、欄「工程が決まらない試しのファイル」と、標準エラーの「案内: 」の行も出す)
-// 終了コード: 0 は書いて消した(中身が同じファイルは書かない)。3 はこの実行の前からあり中身が違う try-files のファイルがある(書かず、消さず、標準出力の JSON の欄「上書きするファイル」にパスの一覧)。1 は report.json か counts.json がないか、書けないか消せない(標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行)。2 は呼び出しの誤り
+// 終了コード: 0 は書いて消した(中身が同じファイルは書かない)。4 はこの実行の前からあり中身が違う try-files のファイルがある(書かず、消さず、標準出力の JSON の欄「上書きするファイル」にパスの一覧)。1 は report.json か counts.json がないか、書けないか消せない(標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行)。2 は呼び出しの誤り
 // 試しのテストが 0 本のときは、work/.e2e/try-files/ を空でも作り、全件の実行を、タグ try の代わりにタグ prep の準備の確かめにする
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,6 +27,7 @@ function npm(args, cwd) {
 const lastLine = (r) => (`${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? r.error.message : ''}`).trim().split('\n').pop() || '出力なし';
 
 const casesDir = path.join(e2e, 'cases', stage);
+// 名前が「試し-」で始まるファイルを選び、名前の順に処理するために並べ替える
 const names = fs.existsSync(casesDir) ? fs.readdirSync(casesDir).filter((f) => f.startsWith('試し-')).sort() : [];
 // work/.e2e/try-files/ は、試しのテストが 0 本でも作る
 try { fs.mkdirSync(path.join(e2e, 'work', '.e2e', 'try-files'), { recursive: true }); } catch (e) { stop(1, `work/.e2e/try-files/ を作れない(${e.message})`, `${e2e}/work/.e2e/ に書けるかを確かめてから、もう一度依頼する`); }
@@ -67,7 +68,9 @@ try {
 // 工程が決まらない旧い名前のファイルは、書き換えも消しもせず、ここで知らせる
 const tryDir = path.join(e2e, 'work', '.e2e', 'try-files');
 const unknown = fs.readdirSync(tryDir, { withFileTypes: true })
+  // try-files の中で、名前が試しのテストの形で、持ち主の工程が決まらないファイルを選ぶため
   .filter((d) => d.isFile() && /^試し-.+\.e2e\.[a-z]+$/u.test(d.name) && !tryFileOwner(d.name, fs.readFileSync(path.join(tryDir, d.name), 'utf8')))
+  // 知らせるパスの順が実行のたびに変わらないように、名前の順に並べ替える
   .map((d) => `work/.e2e/try-files/${d.name}`).sort();
 for (const p of unknown) console.error(`案内: ${p}: ${TRY_UNKNOWN}`);
 const notice = unknown.length > 0 ? { 工程が決まらない試しのファイル: unknown } : {};
@@ -75,7 +78,7 @@ const notice = unknown.length > 0 ? { 工程が決まらない試しのファイ
 const overwrite = compared.filter((x) => x.結果 === '違う' && !written.includes(x.パス)).map((x) => x.パス);
 if (!write && overwrite.length > 0) {
   console.log(JSON.stringify({ 上書きするファイル: overwrite, 比べた結果: compared, ...notice }, null, 2));
-  process.exit(3);
+  process.exit(4);
 }
 const wrote = [];
 try {

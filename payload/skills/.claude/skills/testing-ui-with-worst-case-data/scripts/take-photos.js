@@ -78,7 +78,7 @@ function regions(f) {
   return { full: { x: Math.max(0, x1 - f.width), y: y0, width: f.width, height: H }, crop: { x: x0, y: Math.round(c0), width: Math.max(1, x1 - x0), height: Math.max(1, Math.round(c1 - c0)) } };
 }
 
-// 同じ範囲を撮っても、Chromium の描画が負荷のときに、ときどき 1 画素だけ違う写真(丸い角の縁の濃さが 1 段違う)になる。同じ写真が SAME 回そろうまで撮り直し、そろった写真を書く(TRIES 回で足りないときは、いちばん多く出た写真を書く)。
+// 描画が落ち着く前の写真を残さないため、同じ写真が SAME 回そろうまで撮り直し、そろった写真を書く(TRIES 回で足りないときは、いちばん多く出た写真を書く)。
 const SAME = 3;
 // 同じ写真が SAME 回そろわないときも、撮り直しを決まった回数で終えるため。
 const TRIES = 12;

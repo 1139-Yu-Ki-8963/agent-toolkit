@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // 目的: --tools のフォルダの @google/design.md の版と、その道具の design.md spec が出す文の sha256 を、DESIGN.mdの形.md の章「元にした Google の仕様の版」の版と sha256 と比べ、npm の最新版の仕様をまだ確かめていないか(最新版が、形の版、記録の版、--tools の道具の版のどれでもないか)を決めて、JSON の 1 行を出す。--write-record を渡したときは、--tools の道具が最新版のとき、その版と仕様の sha256 を記録のファイルに書く(形と違うときも書き、違いありとして次の実行が同じ最新版で確かめ直さないようにする)。npm もネットワークも使わない(最新版は、npm view の出力を引数で受ける)
 // 引数: --tools "<仕様を出す道具を入れたフォルダ>" --form "<DESIGN.mdの形.md のパス>" --latest <npm view が出した最新版> [--record "<最新版の仕様を確かめた記録のファイルのパス>"] [--write-record "<記録を書くファイルのパス>"]
-// 読むもの: <DESIGN.mdの形.md のパス>、<--tools のフォルダ>/node_modules/@google/design.md/package.json、同じフォルダの dist/index.js の spec の出力(子のプロセスで実行する)、--record の記録のファイル(ないか、JSON として読めないか、sha256 が形の sha256 と違うときは、記録がないものとする)
+// 読むもの: <DESIGN.mdの形.md のパス>、<--tools のフォルダ>/node_modules/@google/design.md/package.json、同じフォルダの dist/index.js の spec の出力(子のプロセスで実行する)、--record の記録のファイル(読む直前に references/checked-spec.schema.json で確かめる。ないか、JSON として読めないか、形に合わないか、sha256 が形の sha256 と違うときは、記録がないものとして、最新版の仕様を確かめ直させる)
 // 書くもの: 標準出力に JSON の 1 行(latest、formVersion、formSha256、specVersion、sha256、match、recordedVersion、latestSpecDiffers、latestCheckNeeded。道具が入っていない項目は null)。--write-record のときは、そのファイルに {"version":"<版>","sha256":"<仕様の sha256>"} の 1 行。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は仕様の sha256 が形と同じで、最新版の仕様を確かめる要がない(--write-record のときは記録を書いた)。1 は仕様の sha256 が形と違うか、--write-record のときに道具の版が最新版でないか記録を書けない。2 は呼び出しの誤り。3 は仕様の sha256 が形と同じで、最新版の仕様をまだ確かめていない。4 は --write-record のときに、最新版の仕様の sha256 が形と違い、違いを記録のファイルに書いた
+// 終了コード: 0 は仕様の sha256 が形と同じで、最新版の仕様を確かめる要がない(--write-record のときは記録を書いた)。1 は仕様の sha256 が形と違うか、--write-record のときに道具の版が最新版でないか記録を書けない。2 は呼び出しの誤りか、記録のファイルを確かめる道具を読めない。5 は仕様の sha256 が形と同じで、最新版の仕様をまだ確かめていない。6 は --write-record のときに、最新版の仕様の sha256 が形と違い、違いを記録のファイルに書いた
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
@@ -46,15 +46,25 @@ function specSha256(toolsDir) {
   return sha256Of(execFileSync(process.execPath, [bin, "spec"], { maxBuffer: 64 * 1024 * 1024 }));
 }
 
-function readRecord(recordPath) {
+// temp-json.mjs は ES モジュールなので、CommonJS のこのファイルは import() で読む。
+const tempJson = () => import("./temp-json.mjs");
+
+async function readRecord(recordPath) {
   if (!recordPath || !fs.existsSync(recordPath)) return null;
+  const { readTemp, TempError } = await tempJson();
   try {
-    const r = JSON.parse(fs.readFileSync(recordPath, "utf8"));
-    if (typeof r.version !== "string" || typeof r.sha256 !== "string") return null;
-    return { version: r.version, sha256: r.sha256 };
+    return readTemp("checked-spec", recordPath);
   } catch (e) {
-    return null;
+    // 壊れた記録は、記録がないものとして、最新版の仕様を確かめ直させる。形を確かめる道具を読めないときは、止まる。
+    if (e instanceof TempError && e.kind !== "tool") return null;
+    throw e;
   }
+}
+
+// 記録を書き、書いた直後に形のファイルで確かめる。
+async function writeRecordFile(file, r) {
+  const { writeTemp } = await tempJson();
+  writeTemp("checked-spec", file, { version: r.latest, sha256: r.sha256 });
 }
 
 function compare(latest, specVersion, form, sha256, record) {
@@ -90,7 +100,7 @@ function parseArgs(argv) {
   return a;
 }
 
-function main() {
+async function main() {
   let a;
   try {
     a = parseArgs(process.argv.slice(2));
@@ -119,47 +129,53 @@ function main() {
     process.exit(2);
   }
   // npm view の出力の末尾の改行を版に入れないため、最新版の前後の空白と改行を除く。
-  const r = compare(a.latest.trim(), installedVersion(a.tools), form, sha, readRecord(a.record));
+  let record;
+  try {
+    record = await readRecord(a.record);
+  } catch (e) {
+    process.exit(stop(e.reason ?? `${a.record} を確かめられない(${e.message.split("\n")[0]})。`, e.next ?? "スキルを入れ直してから、もう一度依頼する。", 2));
+  }
+  const r = compare(a.latest.trim(), installedVersion(a.tools), form, sha, record);
   // --write-record で入れた最新版の仕様が形と違うときは、この実行が違いを見つけたので、出力にも違いありと書く。
   if (a.writeRecord && r.specVersion === r.latest && !r.match) r.latestSpecDiffers = true;
   console.log(JSON.stringify(r));
-  process.exit(decide(r, a.writeRecord));
+  process.exit(await decide(r, a.writeRecord));
 }
 
 // 中止の 2 行を標準エラーに出して、終了コードを返す。実行者は、この 2 行を中止の表示に写す。
-function stop(reason, next) {
+function stop(reason, next, code = 1) {
   console.error(`理由: ${reason}`);
   console.error(`ユーザーが次にすること: ${next}`);
-  return 1;
+  return code;
 }
 
 // --write-record は、最新版を入れた一時のフォルダの道具で呼ぶ形なので、道具の版が最新版であることを先に確かめる。
-function decide(r, writeRecord) {
+async function decide(r, writeRecord) {
   if (writeRecord && r.specVersion !== r.latest) {
     return stop(`@google/design.md の最新版 ${r.latest} を一時フォルダに入れられなかった(入っている版: ${r.specVersion ?? "なし"})。`, "npm がネットワークにつながることを確かめてから、もう一度実行する。");
   }
   if (!r.match && writeRecord) {
-    // 最新版の仕様が形と違うときは、中止せず、違いを記録して終了コード 4 を返す。検査は形と同じ版の道具が行うので、最新版の仕様の違いは、書く DESIGN.md の検査の結果を変えない。
+    // 最新版の仕様が形と違うときは、中止せず、違いを記録して終了コード 6 を返す。検査は形と同じ版の道具が行うので、最新版の仕様の違いは、書く DESIGN.md の検査の結果を変えない。
     try {
-      fs.writeFileSync(writeRecord, JSON.stringify({ version: r.latest, sha256: r.sha256 }) + "\n");
+      await writeRecordFile(writeRecord, r);
     } catch (e) {
-      return stop(`${writeRecord} を書けない(${e.message.split("\n")[0]})。`, "ツールのフォルダに書けるかを確かめてから、もう一度実行する。");
+      return stop(`${writeRecord} を書けないか、書いた中身が形に合わない(${(e.reason ?? e.message).split("\n")[0]})。`, "ツールのフォルダに書けるかを確かめてから、もう一度実行する。");
     }
-    return 4;
+    return 6;
   }
   if (!r.match) {
     return stop(`ツールのフォルダの @google/design.md ${r.specVersion ?? "なし"} の仕様の sha256 ${r.sha256 ?? "なし"} が、DESIGN.md の形の元にした仕様(@google/design.md ${r.formVersion})の sha256 ${r.formSha256} と違う。`, "スキルのフォルダの references/DESIGN.mdの形.md を、design.md spec が出す仕様に合わせて直し、章「元にした Google の仕様の版」の値を書き換えてから、もう一度実行する。ツールのフォルダが壊れたおそれがあるときは、ツールのフォルダを消してから、もう一度実行し、@google/design.md を入れ直す。");
   }
   if (writeRecord) {
     try {
-      fs.writeFileSync(writeRecord, JSON.stringify({ version: r.latest, sha256: r.sha256 }) + "\n");
+      await writeRecordFile(writeRecord, r);
     } catch (e) {
-      return stop(`${writeRecord} を書けない(${e.message.split("\n")[0]})。`, "ツールのフォルダに書けるかを確かめてから、もう一度実行する。");
+      return stop(`${writeRecord} を書けないか、書いた中身が形に合わない(${(e.reason ?? e.message).split("\n")[0]})。`, "ツールのフォルダに書けるかを確かめてから、もう一度実行する。");
     }
     return 0;
   }
   // 仕様は形と同じで、最新版の仕様をまだ確かめていないときは、最新版を一時フォルダに入れるかを聞く step へ進むので、中止と分ける。
-  return r.latestCheckNeeded ? 3 : 0;
+  return r.latestCheckNeeded ? 5 : 0;
 }
 
 if (require.main === module) main();

@@ -13,7 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { readJsonFile, casesTable } from './test-cases-json.mjs';
 import { loadRoleMap, rolesForName, splitNameByKa, NO_ROLE_MAP_REASON, roleMapLine } from './test-cases.mjs';
 
@@ -152,7 +152,7 @@ function main(args) {
   const [dir, second, ...extra] = args;
   const generatedOnly = second === '--generated-only';
   const casesPath = generatedOnly ? undefined : second;
-  const stop = (m, fix) => { console.error(`呼び出しの誤り: ${m}。直し方: ${fix}`); process.exit(2); };
+  const stop = (m, fix) => { console.error(`理由: 呼び出しの誤り: ${m}。`); console.error(`ユーザーが次にすること: ${fix}。`); process.exit(2); };
   if (!dir || extra.length > 0) stop('引数の数が違う', 'node check-users-env.mjs "<e2e のフォルダ>" ["<テストケースの JSON>" か --generated-only] の形で実行し直す');
   if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) stop(`e2e のフォルダがない: ${dir}`, 'アプリのリポジトリの e2e/ のパスを渡して実行し直す');
   if (casesPath !== undefined && !fs.existsSync(casesPath)) stop(`テストケースの JSON がない: ${casesPath}`, 'テストケースの JSON のパスを直して実行し直す。JSON を渡さないときは、引数を付けない');
@@ -170,4 +170,4 @@ function main(args) {
   process.exit(0);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) main(process.argv.slice(2));
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv.slice(2));

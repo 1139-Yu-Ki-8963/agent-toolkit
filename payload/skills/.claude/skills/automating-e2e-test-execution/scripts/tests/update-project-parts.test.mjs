@@ -38,9 +38,12 @@ const plan = (e2e, field, parts) => {
 };
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
 const infoFile = (e2e) => path.join(e2e, 'info', '準備情報.json');
-const parts = (e2e) => JSON.parse(fs.readFileSync(infoFile(e2e), 'utf8')).プロジェクトが持つ部品;
+// 識別と番号は、すべての件が持つことだけを確かめ、ほかの欄を比べる
+const parts = (e2e) => JSON.parse(fs.readFileSync(infoFile(e2e), 'utf8')).プロジェクトが持つ部品.map(({ 識別, 番号, ...rest }) => rest);
+const numbers = (e2e) => Object.fromEntries(JSON.parse(fs.readFileSync(infoFile(e2e), 'utf8')).プロジェクトが持つ部品.map((x) => [x.file, x.番号]));
 // rerun-fixed-tests.mjs の標準出力の最後の行の形({ prep: { passed, failedIds, violations }, outputs })で作る。
 const rerun = (violations) => JSON.stringify({ prep: { passed: violations.length === 0, failedIds: [], violations }, outputs: [] });
+// 中止のときの「理由: 」と「ユーザーが次にすること: 」の連続する 2 行を見分ける
 const twoLines = (r) => assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/m);
 
 test('例 1(図書の貸し出し): テストのファイルの案の部品をまとめて未確認で書き、既にある件の雛形と版を残し、ない件を追加する', () => {
@@ -96,6 +99,7 @@ test('未確認のとき、今の wrote が同じで lastCheck が未確認の�
   const p = plan(e2e, '改造した部品', [{ パス: 'lib/orders.ts', 何を調べて書いたか: '注文を作る関数を書いた' }]);
   assert.equal(run(e2e, '--plan', p, '未確認').status, 0);
   const before = fs.readFileSync(infoFile(e2e), 'utf8');
+  // 末尾の改行 1 つを除き、改行で終わらない準備情報.json を作る
   fs.writeFileSync(infoFile(e2e), before.replace(/\n$/, ''));
   const r = run(e2e, '--plan', p, '未確認');
   assert.equal(r.status, 0, r.stderr);
@@ -128,6 +132,7 @@ test('持ち主がプロジェクトでない置き場(lib/data.ts)と、作る�
   for (const file of ['lib/data.ts', 'lib/users.mjs']) {
     const r = run(e2e, '--plan', plan(e2e, '改造した部品', [{ パス: file, 何を調べて書いたか: '直した' }]), '--rerun-result', rerun([]));
     assert.equal(r.status, 1, r.stderr);
+    // 扱いのある置き場の外のパスが、外れになることを確かめる
     assert.match(r.stderr, /このスキルに作るか書き換えるの扱いがある置き場にない/);
     twoLines(r);
   }
@@ -154,6 +159,7 @@ test('引数の誤り、案の JSON の誤り、実行し直しの結果が準�
   for (const a of cases) {
     const r = run(...a);
     assert.equal(r.status, 2, `${a.join(' ')}\n${r.stderr}`);
+    // 「理由: 」の行が、部品の一覧を書けないことを持つことを確かめる
     assert.match(r.stderr, /^理由: プロジェクトが持つ部品の一覧を書けない\(/m);
     twoLines(r);
   }
@@ -169,6 +175,27 @@ test('準備情報が JSON でないときは終了コード 2 で、準備情�
   fs.writeFileSync(infoFile(e2e), '{ 壊れた');
   const r = run(e2e, '--plan', plan(e2e, '改造した部品', [{ パス: 'lib/fixtures.ts', 何を調べて書いたか: '直した' }]), '未確認');
   assert.equal(r.status, 2);
+  // 壊れた準備情報.json が読めないことまで、理由の行が持つことを確かめる
   assert.match(r.stderr, /^理由: プロジェクトが持つ部品の一覧を書けない\(.*準備情報\.json を JSON として読めない/m);
   assert.ok(r.stderr.includes(`ユーザーが次にすること: \`${infoFile(e2e)}\` があり JSON として読めるかを確かめてから、もう一度依頼する。`), r.stderr);
+});
+
+test('識別と番号を補い、ほかのスキルが振った番号を保つ。前の版が空の字で書いた値では止まらず、書くときに埋める', () => {
+  const e2e = make();
+  fs.writeFileSync(infoFile(e2e), JSON.stringify({ meta: { title: 'x', resultsAt: '' }, プロジェクトが持つ部品: [{ ...FIXTURES, wrote: '', 番号: 'B007' }] }));
+  const p = plan(e2e, '改造した部品', [{ パス: 'lib/orders.ts', 何を調べて書いたか: '注文を作る関数を書いた' }]);
+  assert.equal(run(e2e, '--plan', p, '未確認').status, 0);
+  assert.deepEqual(numbers(e2e), { 'lib/fixtures.ts': 'B007', 'lib/orders.ts': 'B008' });
+  assert.equal(parts(e2e)[0].wrote, '前の版が空で書いた値');
+  assert.deepEqual(JSON.parse(fs.readFileSync(infoFile(e2e), 'utf8')).meta, { title: 'x' });
+});
+
+test('部品の件が形に合わないときは、終了コード 2 で 2 行を出し、書かない', () => {
+  const e2e = make();
+  const broken = JSON.stringify({ meta: {}, プロジェクトが持つ部品: [{ ...FIXTURES, version: 1 }] });
+  fs.writeFileSync(infoFile(e2e), broken);
+  const r = run(e2e, '--plan', plan(e2e, '改造した部品', [{ パス: 'lib/orders.ts', 何を調べて書いたか: '書いた' }]), '未確認');
+  assert.equal(r.status, 2);
+  twoLines(r);
+  assert.equal(fs.readFileSync(infoFile(e2e), 'utf8'), broken);
 });

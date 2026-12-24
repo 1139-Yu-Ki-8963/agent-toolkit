@@ -39,7 +39,9 @@ const run = (answer, ...a) => {
 const lastTwo = (r) => {
   const l = r.stderr.trimEnd().split('\n');
   const [reason, next] = l.slice(-2);
+  // 末尾から 2 行目が「理由: …。」の形であることを確かめるため
   assert.match(reason, /^理由: .+。$/);
+  // 最後の行が「ユーザーが次にすること: …。」の形であることを確かめるため
   assert.match(next, /^ユーザーが次にすること: .+。$/);
   return [reason, next];
 };
@@ -78,16 +80,27 @@ test('答えが「決まらない」のときは 1 で、根拠の file:line の
 
 // 形の外れごとに、終了コード 1 と、標準エラーの外れた箇所の行と、理由の 2 行を確かめる。
 const shapes = [
+  // 答えが決まった 3 つの値でないときに、出る行を確かめるため
   ['答えが 3 つの値のどれでもない', (a) => { a.答え = 'たぶん'; }, /^答え: 答え「たぶん」が はい、いいえ、決まらない のどれでもない/m],
+  // 欄「工程」を消したときに、出る行を確かめるため
   ['工程がない', (a) => { delete a.工程; }, /^工程: 欄「工程」がないか、空/m],
+  // サービスのファイルが lib/services/ の外のときに、出る行を確かめるため
   ['サービスのファイルが lib/services/ の外', (a) => { a.サービスのファイル = 'lib/fixtures.ts'; }, /^サービスのファイル: サービスのファイル「lib\/fixtures\.ts」が、e2e のフォルダからの lib\/services\/ の下のパスでない/m],
+  // .. で lib/services/ の外に出るパスを、違反として出すことを確かめるため
   ['サービスのファイルが .. で外に出る', (a) => { a.サービスのファイル = 'lib/services/../../x.ts'; }, /^サービスのファイル: サービスのファイル「lib\/services\/\.\.\/\.\.\/x\.ts」が/m],
+  // サービスのファイルがないときに、そのパスを出すことを確かめるため
   ['サービスのファイルがない', (a) => { a.サービスのファイル = 'lib/services/none.ts'; }, /^サービスのファイル: サービスのファイル lib\/services\/none\.ts が、e2e のフォルダにない/m],
+  // 根拠が 0 件のときに、出る行を確かめるため
   ['根拠が空の配列', (a) => { a.根拠 = []; }, /^根拠: 根拠が 1 件もない/m],
+  // 根拠の line が数値でなく文字列のときに、形の違反を出すことを確かめるため
   ['根拠が { file, line, quote } の形でない', (a) => { a.根拠 = [{ file: 'lib/services/db.ts', line: '3', quote: 'count' }]; }, /^根拠\[0\]: 根拠が \{ file, line, quote \} の形でない/m],
+  // 根拠のファイルがないときに、そのパスを出すことを確かめるため
   ['根拠のファイルがない', (a) => { a.根拠[0].file = 'lib/services/gone.ts'; }, /^根拠\[0\]: 根拠のファイル lib\/services\/gone\.ts がない/m],
+  // 根拠の行番号がファイルの行の数を超えるときに、出る行を確かめるため
   ['根拠の行がない', (a) => { a.根拠[0].line = 99; }, /^根拠\[0\]: lib\/services\/db\.ts に 99 行目がない/m],
+  // 根拠の行が引用の字を持たないときに、行番号と引用を出すことを確かめるため
   ['根拠の行が引用を持たない', (a) => { a.根拠[0].quote = 'delete from'; }, /^根拠\[0\]: lib\/services\/db\.ts の 3 行目が、引用「delete from」を持たない/m],
+  // 伏せた字のほかが短すぎる引用は、当たったことにしないことを確かめるため
   ['伏せた字のほかが 2 字より少ない引用', (a) => { a.根拠[0] = { file: 'lib/services/db.ts', line: 6, quote: '<パスワードの字>;' }; }, /^根拠\[0\]: lib\/services\/db\.ts の 6 行目が、引用/m],
 ];
 for (const [name, change, line] of shapes) {
@@ -98,6 +111,7 @@ for (const [name, change, line] of shapes) {
     assert.equal(r.status, 1);
     assert.equal(r.stdout, '');
     assert.match(r.stderr, line);
+    // 違反の行に、直し方が添えられることを確かめるため
     assert.match(r.stderr, /\(直し方: /);
     const [reason, next] = lastTwo(r);
     assert.ok(reason.startsWith('理由: 件数の答えが確かめに合わない('), reason);
@@ -114,6 +128,7 @@ test('答えが「いいえ」でも、形が外れているときは、形の�
 test('JSON がオブジェクトでないときは、形の外れとして 1', () => {
   const r = run('[]');
   assert.equal(r.status, 1);
+  // JSON が配列のときに、オブジェクトでないと出すことを確かめるため
   assert.match(r.stderr, /^件数の答え: JSON がオブジェクトでない/m);
   lastTwo(r);
 });
@@ -130,8 +145,10 @@ test('引数の誤りと、読めない JSON は 2 で、理由の 2 行を出�
   lastTwo(r0);
   let r = run('{ 答え: はい');
   assert.equal(r.status, 2);
+  // 壊れた JSON は、JSON として読めないという理由を出すことを確かめるため
   assert.match(lastTwo(r)[0], /を JSON として読めない/);
   r = run(undefined, E2E, path.join(tmp, 'なし.json'));
   assert.equal(r.status, 2);
+  // ファイルがないときは、読めない理由に ENOENT が出ることを確かめるため
   assert.match(lastTwo(r)[0], /を JSON として読めない\(ENOENT\)/);
 });

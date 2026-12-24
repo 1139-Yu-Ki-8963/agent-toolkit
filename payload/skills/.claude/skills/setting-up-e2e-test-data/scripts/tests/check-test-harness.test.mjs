@@ -34,7 +34,9 @@ test('足りないファイルを理由に並べ、setting-up-e2e-test-harness �
   fs.rmSync(path.join(repo, 'e2e', 'node_modules'), { recursive: true });
   const r = run(repo);
   assert.equal(r.status, 1);
+  // 理由の行が、足りないファイルとフォルダの名前を出すことを確かめるため
   assert.match(r.stderr, /^理由: e2e\/lib\/準備の確かめ\.e2e\.ts、e2e\/node_modules がない。$/m);
+  // 次にすることの行が、仕組みを作るスキルを案内することを確かめるため
   assert.match(r.stderr, /^ユーザーが次にすること: setting-up-e2e-test-harness で、E2E テストを実行する仕組みを作ってから、もう一度依頼する。$/m);
   assert.equal(run(path.join(tmp, 'ない')).status, 1);
 });
@@ -43,6 +45,7 @@ test('準備情報が JSON として読めないときは 1', () => {
   const repo = make('broken');
   fs.writeFileSync(path.join(repo, 'e2e', 'info', '準備情報.json'), '{');
   const r = run(repo);
+  // 壊れた JSON を読めないというエラーが出ることを確かめるため
   assert.equal(r.status, 1); assert.match(r.stderr, /JSON として読めない/);
 });
 

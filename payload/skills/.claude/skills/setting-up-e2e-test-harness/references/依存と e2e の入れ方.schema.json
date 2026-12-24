@@ -1,0 +1,47 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "依存と e2e の入れ方",
+  "description": "step 5-4 が、一時フォルダの 依存と e2e の入れ方.json に書く JSON の形。decide-e2e-install.mjs が、欄「e2e の入れ方」と「リンク先の node_modules」を追記する",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "アプリの依存の入れ方",
+    "候補の node_modules"
+  ],
+  "properties": {
+    "アプリの依存の入れ方": {
+      "type": "string",
+      "minLength": 1,
+      "description": "アプリの依存のパッケージを入れるコマンドか「入れない」か「決まらない」"
+    },
+    "候補の node_modules": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "description": "e2e の入った node_modules のパス"
+      },
+      "description": "文書か依頼の文が示す node_modules のパス。ないときは空の配列"
+    },
+    "e2e の入れ方": {
+      "type": "string",
+      "enum": [
+        "入れ済み",
+        "リンク",
+        "npm ci",
+        "npm install"
+      ],
+      "description": "decide-e2e-install.mjs が書く"
+    },
+    "リンク先の node_modules": {
+      "type": "string",
+      "minLength": 1,
+      "description": "decide-e2e-install.mjs が書く。リンクしないときは「なし」"
+    },
+    "消す node_modules": {
+      "type": "string",
+      "minLength": 1,
+      "description": "decide-e2e-install.mjs が書く。リンクにするときに消す、実体の node_modules のパス。消さないときは「なし」"
+    }
+  }
+}

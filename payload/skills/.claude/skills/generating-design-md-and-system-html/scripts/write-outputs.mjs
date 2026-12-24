@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 5-1 と step 5-3 で、一時フォルダの DESIGN.md の下書きを、プロジェクトの直下の DESIGN.md と比べ(--compare)、人の承認のあとに DESIGN.md に書く(--yes)。DESIGN.md を書くのは、このスクリプトだけとする。下書きが既にある DESIGN.md と同じときは、書かない
+// 目的: 一時フォルダの DESIGN.md の下書きを、プロジェクトの直下の DESIGN.md と比べ(--compare)、人の承認のあとに DESIGN.md に書く(--yes)。DESIGN.md を書くのは、このスクリプトだけとする。下書きが既にある DESIGN.md と同じときは、書かない
 // 引数: --from "<一時フォルダのパス>" --design "<プロジェクトのフォルダ>/DESIGN.md" (--compare | --yes)
 // 読むもの: <一時フォルダのパス>/DESIGN.mdの下書き.md、--design の DESIGN.md(あるときだけ)
 // 書くもの: --yes のときだけ、--design の DESIGN.md。標準出力に JSON の 1 行({"書き換えの有無": "書く"か"変更なし", "上書きする DESIGN.md": パスか null})。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -22,7 +22,7 @@ function main(argv) {
   }
   if (!a.from || !a.design || a.compare === a.yes) return stop('--from、--design と、--compare か --yes のどちらか 1 つがそろっていない。', usage);
   let draft;
-  try { draft = fs.readFileSync(path.join(a.from, DRAFT_NAME), 'utf8'); } catch (e) { return stop(`${path.join(a.from, DRAFT_NAME)} を読めない(${e.code ?? e.message})。`, 'step 3-2 を行ってから、もう一度実行する。'); }
+  try { draft = fs.readFileSync(path.join(a.from, DRAFT_NAME), 'utf8'); } catch (e) { return stop(`${path.join(a.from, DRAFT_NAME)} を読めない(${e.code ?? e.message})。`, 'もう一度依頼する。DESIGN.md の下書きは、スキルが作り直す。'); }
   const exists = fs.existsSync(a.design);
   const same = exists && fs.readFileSync(a.design, 'utf8') === draft;
   const state = same ? '変更なし' : '書く';
@@ -33,4 +33,4 @@ function main(argv) {
   return same ? 3 : 0;
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exitCode = main(process.argv.slice(2));
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));

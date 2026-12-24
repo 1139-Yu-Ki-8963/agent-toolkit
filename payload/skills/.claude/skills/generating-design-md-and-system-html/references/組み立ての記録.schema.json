@@ -1,0 +1,122 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "組み立ての記録.json",
+  "description": "build-design-md.mjs が、DESIGN.md の下書きと一緒に一時フォルダに書く記録の形。run-checks.mjs が、組み立てが変えた行を検査の結果に数えないために読む。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "規則の件数",
+    "追加した規則",
+    "置き換えた規則",
+    "消した規則",
+    "入れなかった決まりの件数",
+    "食い違ったトークン",
+    "同じ値で名前が違うトークン",
+    "追加した部品",
+    "前の版の形から移した組",
+    "仮の値",
+    "雛形",
+    "書き換えの有無",
+    "決定の記録のsha256",
+    "決めた値の件数",
+    "採らなかったトークン"
+  ],
+  "properties": {
+    "規則の件数": {
+      "description": "下書きの規則の件数。消した規則を除く",
+      "type": "integer",
+      "minimum": 0
+    },
+    "追加した規則": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^(Colors|Typography|Layout|Elevation|Shapes|Motion|Components|Accessibility)-[0-9]{2,}$"
+      }
+    },
+    "置き換えた規則": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^(Colors|Typography|Layout|Elevation|Shapes|Motion|Components|Accessibility)-[0-9]{2,}$"
+      }
+    },
+    "消した規則": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^(Colors|Typography|Layout|Elevation|Shapes|Motion|Components|Accessibility)-[0-9]{2,}$"
+      }
+    },
+    "入れなかった決まりの件数": {
+      "description": "決定の記録の入れなかった決まりの件数に、雛形を作ったときに入れなかった決まりの件数を加えた数",
+      "type": "integer",
+      "minimum": 0
+    },
+    "食い違ったトークン": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "同じ値で名前が違うトークン": {
+      "description": "「<ルールの文書の名前> → <既にある名前>」の形",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "追加した部品": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "前の版の形から移した組": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "仮の値": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "雛形": {
+      "enum": [
+        "使う",
+        "作り直さない",
+        "なし"
+      ]
+    },
+    "書き換えの有無": {
+      "enum": [
+        "書く",
+        "変更なし"
+      ]
+    },
+    "決定の記録のsha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "決めた値の件数": {
+      "description": "決定の記録の項目「値」の件数",
+      "type": "integer",
+      "minimum": 0
+    },
+    "採らなかったトークン": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

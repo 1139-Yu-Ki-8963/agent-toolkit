@@ -33,6 +33,7 @@ const withFirst = (o, first) => { const r = {}; for (const k of first) if (k in 
 // 業務の資料の行の文(空白の連続を 1 つの空白にして、前後を除いたもの)。読めないときは null
 const lineText = (root, file, line) => {
   try {
+    // 引用は空白をそろえて比べるので、改行と空白の書き方の違いを消しておく
     const lines = fs.readFileSync(nodePath.resolve(root, file), 'utf8').split(/\r?\n/);
     return line >= 1 && line <= lines.length ? lines[line - 1].replace(/\s+/g, ' ').trim() : null;
   } catch (e) { return null; }
@@ -124,6 +125,7 @@ async function main() {
     const body = relabel({ ID: id, 名前: raw['名前'], 種類: raw['種類'], 担い手: raw['担い手'], 流れ: raw['流れ'], 始まりの状態: raw['始まりの状態'], 期待する業務の結果: raw['期待する業務の結果'], 出典: raw['出典'], ...Object.fromEntries(EXTRA_FIELDS.filter((k) => raw[k] !== undefined).map((k) => [k, raw[k]])) });
     // 結合は、出典の区分を埋めない(書かれていないときは、check-scenarios-json.js が外れにする)
     if (stage === '総合' && body['出典の区分'] === undefined) body['出典の区分'] = '業務の資料';
+    // シナリオの中で見つけた順によらず、同じ入力から同じ JSON を書く
     body['仮の番号'] = [...used].sort((a, b) => a - b);
     const bd = expectedFields(root, body, allFilesForBusiness, designated);
     body['業務'] = bd['業務'];
@@ -133,6 +135,7 @@ async function main() {
     idOfFlow.set(raw['流れの番号'], id);
     links.set(id, raw['覆う'] || []);
   }
+  // 前の回から残る ID があっても、ID の順に並べて、差分を読みやすくする
   const scenarios = [...finalScenarios.values()].sort((a, b) => num(a['ID']) - num(b['ID']));
   const finalIds = new Set(scenarios.map((s) => s['ID']));
   // 欄 前のシナリオ と 次のシナリオ に書かれたシナリオの名前は、同じ JSON にあるシナリオの ID に置き換える。同じ JSON に無いときは、つながる先の名前のまま残す
@@ -141,6 +144,7 @@ async function main() {
 
   // ---- 仮に決めた点: シナリオから指されるものだけを残す ----
   const referenced = new Set(scenarios.flatMap((s) => s['仮の番号']));
+  // 番号の順に並べて、同じ入力から同じ JSON を書く
   const provisional = [...provMap.values()].filter((r) => referenced.has(r['番号'])).sort((a, b) => a['番号'] - b['番号']).map(relabel);
 
   // ---- 網羅 ----
@@ -177,6 +181,7 @@ async function main() {
   const missing = [];
   const findings = new Map();
   for (const row of cover.values()) {
+    // 覆うシナリオを、書いた順によらず ID の順に並べて、同じ入力から同じ JSON を書く
     row['シナリオ'].sort();
     const covered = row['シナリオ'].length > 0;
     const name = `${row['種類']}: ${row['確かめるべきもの']}`;
@@ -228,6 +233,7 @@ async function main() {
   const prevNums = new Set(prevFindings.keys());
   const nowNums = new Set(findings.keys());
   const tag = (n) => `指摘-${n}`;
+  // 前の回との差を、番号の順に並べて報告に出す
   const kept = [...nowNums].filter((n) => prevNums.has(n)).sort((a, b) => a - b).map(tag);
   const gained = [...nowNums].filter((n) => !prevNums.has(n)).sort((a, b) => a - b).map(tag);
   const lost = [...prevNums].filter((n) => !nowNums.has(n)).sort((a, b) => a - b).map(tag);

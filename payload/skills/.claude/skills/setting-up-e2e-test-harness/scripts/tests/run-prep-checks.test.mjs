@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: run-prep-checks.mjs が、表の準備の検査をすべて実行して、すべて 0 なら 0、0 でない検査があれば 3 と違反と戻る phase の文の JSON、確かめのスクリプトが 2 なら 2 と「理由: 」の行で終わるかを確かめる
+// 目的: run-prep-checks.mjs が、表の準備の検査をすべて実行して、すべて 0 なら 0、0 でない検査があれば 5 と違反と戻る phase の文の JSON、確かめのスクリプトが 2 なら 2 と「理由: 」の行で終わるかを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の run-prep-checks.mjs と read-masked.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(偽の表、偽の確かめのスクリプト、偽の npm。終わる前に消す)
@@ -61,13 +61,15 @@ test('すべての検査が 0 なら 0 で、最初の表の検査を全件実�
   assert.equal(j.allPassed, true);
 });
 
-test('0 でない検査があれば 3 で、残りの検査も実行し、違反の行と戻る phase の文を持つ', () => {
+test('0 でない検査があれば 5 で、残りの検査も実行し、違反の行と戻る phase の文を持つ', () => {
   const r = run([e2e], { FAKE_CHECK_FAIL: 'pins', FAKE_NPM_EXIT: '1' });
-  assert.equal(r.status, 3, r.stderr);
+  assert.equal(r.status, 5, r.stderr);
   const j = JSON.parse(r.stdout);
   assert.equal(j.checks[0].exitCode, 1);
+  // 1 つ目の確かめの違反に、pins の文が入ることを確かめるため
   assert.match(j.checks[0].violations[0], /違反: pins/);
   assert.equal(j.checks[1].exitCode, 1);
+  // 2 つ目の確かめの違反に、コマンドと終了コードが入ることを確かめるため
   assert.match(j.checks[1].violations[0], /npm run e2e -- doctor --json: 終了コード 1/);
   assert.equal(j.checks[2].exitCode, 0);
   assert.equal(j.checks[0].returnPhase, 'phase 7');
@@ -77,7 +79,9 @@ test('0 でない検査があれば 3 で、残りの検査も実行し、違反
 test('確かめのスクリプトが 2 で終わったら、2 で終わり、理由とユーザーが次にすることを出す', () => {
   const r = run([e2e], { FAKE_CHECK_BROKEN: 'pins' });
   assert.equal(r.status, 2);
+  // 実行できないコマンドの誤りが、理由に出ることを確かめるため
   assert.match(r.stderr, /^理由: 準備の検査のコマンドを実行できない\(呼び出しの誤り: pins\)/m);
+  // 「ユーザーが次にすること: 」の行が出ることを確かめるため
   assert.match(r.stderr, /^ユーザーが次にすること: /m);
 });
 

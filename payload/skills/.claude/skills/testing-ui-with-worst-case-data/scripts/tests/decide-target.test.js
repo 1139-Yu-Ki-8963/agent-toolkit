@@ -75,23 +75,23 @@ try {
     assert.strictEqual(r.status, 1);
     assert.match(r.stdout, /^外れ: target-answers.json: ファイルがない$/m);
   });
-  t('サーバー側のスクリプトを見つけられないときは、終了コード 4 と「回す: 調べて合わせる」「理由:」の行を出す', () => {
+  t('サーバー側のスクリプトを見つけられないときは、終了コード 7 と「回す: 調べて合わせる」「理由:」の行を出す', () => {
     const sb = sandbox('kit-app');
     fs.rmSync(path.join(sb.root, 'kit-app/server/members.py'));
     collect(sb, 'kit-app/public/members.html');
     kitAnswers(sb);
     const r = run(sb);
-    assert.strictEqual(r.status, 4, r.stdout + r.stderr);
+    assert.strictEqual(r.status, 7, r.stdout + r.stderr);
     const lines = r.stdout.trim().split('\n');
     assert.strictEqual(lines[0], '回す: 調べて合わせる');
     assert.ok(lines[1].startsWith('理由: '), lines[1]);
   });
-  t('「決まらない」の答えがあるときは、終了コード 3 で、標準エラーに「理由: 決まらない:」と「ユーザーが次にすること:」の行を出す', () => {
+  t('「決まらない」の答えがあるときは、終了コード 6 で、標準エラーに「理由: 決まらない:」と「ユーザーが次にすること:」の行を出す', () => {
     const sb = sandbox('react-like');
     collect(sb, 'react-like/src/pages/MemberList.jsx');
     answer(sb, (q) => (q.kind === 'q3' ? '決まらない' : 'いいえ'));
     const r = run(sb);
-    assert.strictEqual(r.status, 3, r.stdout + r.stderr);
+    assert.strictEqual(r.status, 6, r.stdout + r.stderr);
     assert.match(r.stderr, /^理由: 決まらない: /m);
     assert.match(r.stderr, /^ユーザーが次にすること: その行が挙げた答えを/m);
   });

@@ -37,3 +37,9 @@ test('コードで確かめられない規則は、確かめる場所ごとに 1
   const r = makeReport(t, plan, { 規則: [] }, { 変更: true }, verify);
   assert.match(r, /写せなかった規則: 3 件\n- Layout-01、Layout-03\(確かめる場所が「画面」で、コードでは確かめられない\)\n- Layout-02\(確かめる場所が「文章」で、コードでは確かめられない\)\n/);
 });
+
+test('候補の規則の行を、確かめる場所ごとにまとめた行より前に出す', () => {
+  const t = { ...tokens, 規則: [{ 番号: 'Layout-01', 確かめる場所: '画面', 候補: false }, { 番号: 'Colors-01', 確かめる場所: 'コード', 候補: true }] };
+  const r = makeReport(t, plan, { 規則: [{ 規則の番号: 'Colors-01', 答え: 'いいえ', 写し先: 'なし', 根拠: 'a' }] }, { 変更: true }, verify);
+  assert.ok(r.indexOf('- Colors-01(') < r.indexOf('- Layout-01('));
+});

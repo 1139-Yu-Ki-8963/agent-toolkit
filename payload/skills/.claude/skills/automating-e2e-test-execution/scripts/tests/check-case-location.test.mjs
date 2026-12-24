@@ -29,6 +29,7 @@ fs.mkdirSync(path.dirname(json), { recursive: true });
 const ROW = '| TC-001 | 対象 | 観点 | こと | 技法 | だれ: 店員。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | なし | 値 | 1. 押す。 | 1. 出る。 |  |  |  |  |  |';
 const write = (obj = caseJsonFromRows([ROW], '結合')) => fs.writeFileSync(json, JSON.stringify(obj, null, 2));
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8', cwd: tmp });
+// 中止の出力が、理由とユーザーが次にすることの 2 行を持つことを確かめるため
 const twoLines = (r) => assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/m);
 
 test('場所のファイルの欄が依頼の JSON の絶対パスで、JSON が形を満たすなら 0 で、相対パスの依頼も同じに扱う', () => {
@@ -45,10 +46,12 @@ test('場所のファイルが違う JSON を指すときと、ないときは 1
   let r = run(e2e, '結合', json);
   assert.equal(r.status, 1);
   twoLines(r);
+  // テストの準備で作った JSON と違う場所を指すと、準備した JSON の場所を出すことを確かめるため
   assert.match(r.stderr, /setting-up-e2e-test-data が準備した JSON\(\/other\/テストケース-結合\.json\)/);
   fs.rmSync(placeFile);
   r = run(e2e, '結合', json);
   assert.equal(r.status, 1);
+  // 準備した JSON の記録がないときは、「なし」と出すことを確かめるため
   assert.match(r.stderr, /準備した JSON\(なし\)/);
 });
 
@@ -58,17 +61,21 @@ test('欄「工程」が引数の工程と違うときと、スキーマの形�
   let r = run(e2e, '結合', json);
   assert.equal(r.status, 1);
   twoLines(r);
+  // 欄「工程」と引数の工程が違うと、両方の値を出すことを確かめるため
   assert.match(r.stderr, /欄「工程」が 単体 で、引数の工程 結合 と違う/);
   const bad = caseJsonFromRows([ROW], '結合');
   delete bad.テストケース[0].準備;
   write(bad);
   r = run(e2e, '結合', json);
   assert.equal(r.status, 1);
+  // 必須の欄がない JSON は、スキーマの違反として欄の名前を出すことを確かめるため
   assert.match(r.stderr, /スキーマの形を満たさない\(.*準備: 必須の欄がない/);
+  // 次にすることとして、テストケースの JSON の作り直しを出すことを確かめるため
   assert.match(r.stderr, /^ユーザーが次にすること: designing-black-box-test-cases でテストケースの JSON を作り直し/m);
   fs.writeFileSync(json, '{');
   r = run(e2e, '結合', json);
   assert.equal(r.status, 1);
+  // 壊れた JSON は、JSON として読めないと出すことを確かめるため
   assert.match(r.stderr, /JSON として読めない/);
 });
 
@@ -97,5 +104,6 @@ test('指摘が 1 件あり、設計書が絶対パスで別のフォルダに�
   write(obj);
   r = run(e2e, '結合', json);
   assert.equal(r.status, 1);
+  // 引用のない JSON は、引用がないと出すことを確かめるため
   assert.match(r.stderr, /引用がない/);
 });

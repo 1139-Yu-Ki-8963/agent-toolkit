@@ -200,7 +200,7 @@ test('same で前の回の指摘の番号を引き継ぐ', () => {
   const w = wholePart();
   w['節']['テストベースへの指摘'][0]['same'] = 2;
   w['節']['テストベースへの指摘'][1]['same'] = 1;
-  const r = ok(run(path.join(d, 'out.json').replace('out', 'テストケース-単体-2'), put(d, 'p.json', w), '--prev', prevPath));
+  const r = ok(run(path.join(d, 'テストケース-単体-2.json'), put(d, 'p.json', w), '--prev', prevPath));
   assert.deepEqual(r.numbers, { '新-1': 2, '新-2': 1 });
   assert.deepEqual(r.diff, { removed: [], added: [], kept: [1, 2] });
 });

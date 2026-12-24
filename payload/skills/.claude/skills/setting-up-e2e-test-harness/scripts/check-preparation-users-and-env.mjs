@@ -3,7 +3,7 @@
 // 引数: "<e2e のフォルダ>" "<準備情報の下書きの JSON>"
 // 読むもの: <準備情報の下書きの JSON>、check-users-env.mjs が読む secrets/users.env と secrets/generated.env(値は出さない)
 // 書くもの: なし(標準出力に {"users": <check-users-env.mjs の出力の JSON>, "shape": <形>, "running": {"url", "exitCode"} か null} の JSON を出す)
-// 終了コード: 0 は「実行のたびに立てて止める」の形。3 は「起動済みのテスト専用の環境を使う」の形で、応答を確かめた(応答がないときも 3 で、running.exitCode が 1)。2 は呼び出しの誤りか、利用者の定義のファイルか下書きを確かめられない
+// 終了コード: 0 は「実行のたびに立てて止める」の形。5 は「起動済みのテスト専用の環境を使う」の形で、応答を確かめた(応答がないときも 5 で、running.exitCode が 1)。2 は呼び出しの誤りか、利用者の定義のファイルか下書きを確かめられない
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -49,4 +49,4 @@ try {
   exitCode = 1;
 }
 console.log(JSON.stringify({ users, shape, running: { url: runningUrl, exitCode } }, null, 2));
-process.exit(3);
+process.exit(5);

@@ -3,7 +3,7 @@
 // 引数: "<見本のフォルダ>"
 // 読むもの: このスクリプトの tests/見本の JSON/テストケース-結果-1.json と assets/skill-output.css(render-html.js が読む)
 // 書くもの: <見本のフォルダ>/テスト仕様書-結合-1.html(見本のフォルダがないときは作る)
-// 終了コード: 0 は書けた、1 は render-html.js が失敗した、2 は引数の誤り
+// 終了コード: 0 は書けたか、今ある見本が同じ中身なので書かなかった、1 は render-html.js が失敗したか、違う中身の見本がある、2 は引数の誤り
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -15,5 +15,7 @@ if (!dir || extra.length > 0) { console.error('呼び出しの誤り: node scrip
 const out = path.join(dir, 'テスト仕様書-結合-1.html');
 fs.mkdirSync(dir, { recursive: true });
 const r = spawnSync(process.execPath, [path.join(here, 'render-html.js'), path.join(here, 'tests', '見本の JSON', 'テストケース-結果-1.json'), out], { encoding: 'utf8' });
+// 3 は、今ある見本が同じ中身なので、書かなかった
+if (r.status === 3) { console.log(`変更なし: ${out}`); process.exit(0); }
 if (r.status !== 0) { console.error(`render-html.js が終了コード ${r.status} で終わった: ${(r.stderr || r.stdout).trim() || '出力なし'}`); process.exit(1); }
 console.log(`書いた: ${out}`);

@@ -31,6 +31,7 @@ function node(script, args) {
 // 実行したスクリプトが標準エラーに出した「理由:」「ユーザーが次にすること:」の行を、そのまま中止の 2 行にする。ないときは、決まった理由で止める。
 function passStop(r, reason) {
   const pick = re => { const m = (r.err + '\n' + r.out).split('\n').find(l => re.test(l)); return m ? m.replace(re, '') : null; };
+  // 呼んだスクリプトが出した理由と直し方を、そのまま中止の表示に使うため。
   const why = pick(/^理由: /), next = pick(/^ユーザーが次にすること: /);
   if (why && next) stop(why, next);
   stop(reason + '(' + firstErr(r) + ')', NEXT_CHECK);
@@ -42,6 +43,7 @@ const linesOf = (text, head) => text.split('\n').filter(l => l.startsWith(head))
 function splitCommand(line) {
   const env = {};
   let rest = String(line).trim();
+  // コマンドの前に書かれた環境変数を、シェルを通さずに渡せるように、1 つずつ取り出すため。
   for (let m; (m = rest.match(/^([A-Za-z_][A-Za-z0-9_]*)="([^"]*)"\s+/));) { env[m[1]] = m[2]; rest = rest.slice(m[0].length); }
   const argv = rest.split(/\s+/).filter(Boolean);
   return { env, argv };
@@ -64,12 +66,14 @@ function runTest(run, key) {
 function failureLine(r) {
   const all = (r.out + '\n' + r.err).split('\n');
   const e = all.find(l => /^\s*Error: /.test(l));
+  // Playwright が付ける頭の語を除き、失敗の中身だけを 1 行にするため。
   if (e) return e.replace(/^\s*Error: /, '').trim();
   return firstErr(r);
 }
 // アプリごとの作りの違いでは起きない失敗。合わせずに中止する。
 function blocked(r) {
   const text = r.out + '\n' + r.err;
+  // アダプタを直しても消えない失敗(残った行、権限)を、調べて合わせるに回さずに中止するため。
   return /頭が WC の行が|入れる前とあとで件数が違う/.test(failureLine(r)) || /EPERM|Operation not permitted|EACCES/.test(text);
 }
 
@@ -86,6 +90,7 @@ const adjustTo = (failure) => ({ result: '合わせる', failure });
 function decideBreaks(tmp, db) {
   const r = node('measure-breaks.js', ['--facts', path.join(tmp, 'measure.json')]);
   if (r.code === 2) {
+    // 理由の行の中で、頭の「失敗: 」が 2 重にならないようにするため。
     const line = firstErr(r).replace(/^失敗: /, '');
     // 入れた行が DB に入らないか画面に出ないのは、アプリごとの作りの違いなので、合わせる。
     if (/^(DB が|画面に出た点検用の行が|点検用のデータの画面が描かれない)/.test(line)) return adjustTo(line);
@@ -147,7 +152,7 @@ function fromStart(tmp) {
   if (p.code !== 0 && blocked(p)) stop('失敗の原因を調べるテストが失敗した(' + failureLine(p) + ')', NEXT_WC);
   if (p.code !== 0 || !fs.existsSync(path.join(tmp, 'probe.json'))) return adjustTo(line);
   const a = node('adjust.js', ['--tmp', tmp]);
-  if (a.code === 4) return adjustTo(line);
+  if (a.code === 7) return adjustTo(line);
   if (a.code !== 0) passStop(a, '合わせ方を決められない');
   const failure = readJson(failureFile);
   if (failure.tag === 'unknown-headings') return done({ result: '見出し', failure: line, headings: (failure.detail && failure.detail.headings) || [] });
@@ -156,7 +161,7 @@ function fromStart(tmp) {
 
 function fromHeadings(tmp) {
   const r = node('make-items.js', ['--tmp', tmp]);
-  if (r.code === 3) stop(linesOf(r.out, '決まらない:')[0] || firstErr(r), 'その行が挙げた項目にしない見出しを、対象のファイルと、測るテストの失敗の見出しで確かめてから、もう一度実行する。');
+  if (r.code === 6) stop(linesOf(r.out, '決まらない:')[0] || firstErr(r), 'その行が挙げた項目にしない見出しを、対象のファイルと、測るテストの失敗の見出しで確かめてから、もう一度実行する。');
   if (r.code !== 0) stop('項目にしない見出しを確かめられない(' + (linesOf(r.out, '止まる:')[0] || firstErr(r)) + ')', NEXT_CHECK);
   const misses = linesOf(r.out, '外れ:').concat(linesOf(r.out, '進展なし:'));
   if (misses.length) { process.stdout.write(misses.join('\n') + '\n'); return null; }

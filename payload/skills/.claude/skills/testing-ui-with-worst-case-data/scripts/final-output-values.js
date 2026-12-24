@@ -44,6 +44,7 @@ function parseArgs(argv) {
     a[k.slice(2).replace(/-([a-z])/g, (m, c) => c.toUpperCase())] = argv[++i];
   }
   for (const k of ARGS) {
+    // 引数の名前(--kit-dir の形)を、値を持つ欄の名前(kitDir の形)にそろえるため。
     const key = k.slice(2).replace(/-([a-z])/g, (m, c) => c.toUpperCase());
     if (a[key] === undefined) fail('使い方: ' + k + ' がない');
   }

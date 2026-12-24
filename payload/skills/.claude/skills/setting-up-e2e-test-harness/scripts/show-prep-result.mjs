@@ -17,6 +17,7 @@ for (let i = 0; i < rest.length; i++) {
   if (rest[i] !== '--set' || !rest[i + 1] || !rest[i + 1].includes('=')) stop(`引数 ${rest[i]} を読めない`, '--set <値の名前>=<値> の形で渡す。');
   const [k, ...val] = rest[++i].split('=');
   const s = val.join('=');
+  // 値が [ か { で始まるときは JSON として読むため
   if (/^[[{]/.test(s)) { try { v[k] = JSON.parse(s); } catch { stop(`--set ${k} の値が [ か { で始まるのに、JSON として読めない`, `--set ${k}=<JSON> の形で渡し直す。`); } } else v[k] = s;
 }
 const repo = v['アプリのリポジトリのパス'];
@@ -42,17 +43,20 @@ for (const p of list(info['プロジェクトが持つ部品'])) out.push(`- プ
 // 雛形が新しいファイルは、write-prep-templates.mjs が {file, lines} で出す。lines の 1 行目が「雛形が新しい: 」の行で、残りが差分の行
 for (const t of list(v['雛形から書いた準備のファイルの結果']?.templateNewer)) {
   const ls = list(t?.lines).map(String);
+  // 差分の 1 行目の「雛形が新しい:」を外し、ファイルの名前を残すため
   const head = (ls[0] ?? String(t?.file ?? '')).replace(/^雛形が新しい:\s*/, '');
   const plus = ls.slice(1).filter((l) => l.startsWith('+')).length;
   const minus = ls.slice(1).filter((l) => l.startsWith('-')).length;
   out.push(`- 雛形の直す提案: ${head}(このスキルは上書きしない。+ の行を、改造を残して入れる提案: + ${plus} 行、- ${minus} 行)`);
 }
 const ret = String(v['利用者の追加の仕方の返り値'] ?? '');
+// 返り値が「越えられない」かを行の頭で見分け、「用意してもらうもの:」の頭を外すため
 if (/^結果: 越えられない/m.test(ret)) for (const l of ret.split('\n').filter((x) => x.startsWith('用意してもらうもの:'))) out.push(`- プロジェクトが用意するもの: ${l.replace(/^用意してもらうもの:\s*/, '')}(スキルでは越えられないので、ユーザーが用意してから、このスキルをもう一度呼ぶ)`);
 
 // 利用者の行は、名前と呼び名と数だけを出す
 const users = v['利用者の確かめの結果'] ?? {};
 for (const ex of list(users.excluded)) {
+  // 除いた利用者の行から、利用者の名前と足りない行を取り出すため
   const m = String(ex).match(/除いた利用者: (.+?)。足りない行: (.+)$/);
   out.push(`- 除いた利用者: ${m ? m[1] : ex}(3 行がそろわないので、このスキルは使わない。ユーザーが、${e2e}/secrets/users.env に、${m ? m[2] : '足りない行'}を追加し、_ROLE をテストケースの「だれ:」の呼び名にしてから、このスキルをもう一度呼ぶ。パスワードは 6 字以上にする。値は、このスキルに見せない)`);
 }
@@ -62,14 +66,18 @@ for (const pr of list(users.problems)) out.push(fixUsers(pr));
 const legacy = v['前の形の一式の移す手順'];
 // 古い名前のファイルの移す手順は、移す前のパスが renamed の from の行とする
 const renamedFrom = new Set((layout.renamed ?? []).map((r) => r.from));
+// 移す手順の行から移す前のパスを取り出し、名前を変えたファイルの手順かを見分けるため
 const isRenamed = (s) => renamedFrom.has(String(s).replace(/^移す手順:\s*/, '').split(' を ')[0]);
 if (legacy && legacy['古い名前のファイル'] === 'ある') {
-  for (const s of list(legacy['移す手順']).filter(isRenamed)) out.push(`- 移す手順: ${String(s).replace(/^移す手順:\s*/, '')}(ユーザーが移す。このスキルは、古い名前のファイルを消さず、動かさない。lib の古い名前の準備の確かめは、lib/準備の確かめ.e2e.ts と同じ群を持つので、移すときは消してよい)`);
+  // 行の頭に見出しを付け直すので、元の行の「移す手順:」を外す
+  for (const s of list(legacy['移す手順']).filter(isRenamed)) out.push(`- 移す手順: ${String(s).replace(/^移す手順:\s*/, '')}(移すときは、この行をそのまま実行者に依頼する。このスキルは、古い名前のファイルを消さず、動かさない。lib の古い名前の準備の確かめは、lib/準備の確かめ.e2e.ts と同じ群を持つので、移すときは消してよい)`);
 }
 if (legacy && legacy['前の形の一式'] === 'ある') {
-  for (const s of list(legacy['移す手順']).filter((x) => !isRenamed(x))) out.push(`- 移す手順: ${String(s).replace(/^移す手順:\s*/, '')}(ユーザーが移す。このスキルは、前の形のファイルを消さず、動かさない。移したあとに、ユーザーが \`e2e.config.ts\` の読み込みを、新しい置き場に合わせて書き直す: \`tests\` を \`['lib/**/*.e2e.ts', 'cases/**/*.e2e.ts']\`、\`output\` を \`'work/.e2e'\`、サービスを \`./lib/services/\` から、補助の設定ファイルを \`./lib/\` から読む形にする)`);
+  // 見出しが二重にならないように、元の行の「移す手順:」を外す
+  for (const s of list(legacy['移す手順']).filter((x) => !isRenamed(x))) out.push(`- 移す手順: ${String(s).replace(/^移す手順:\s*/, '')}(移すときは、この行をそのまま実行者に依頼する。このスキルは、前の形のファイルを消さず、動かさない。移したあとに、このスキルをもう一度呼ぶと、スキルが \`e2e.config.ts\` を、新しい置き場(テストは \`lib/\` と \`cases/\`、サービスは \`lib/services/\`、補助の設定ファイルは \`lib/\`、出力は \`work/.e2e\`)から読む形で書く)`);
   out.push(`- 前のパスワードのファイル: リポジトリの外に置いた前のパスワードのファイル(1 行に 1 つ \`E2E_USER_<名前>_PASSWORD=<値>\`)があるときは、ユーザーが、利用者ごとに \`_ID\`、\`_ROLE\`、\`_PASSWORD\` の 3 行の形に書き直して ${e2e}/secrets/users.env に置く(このスキルは、そのファイルを読まず、動かさない)`);
 }
+// 見出しが二重にならないように、元の行の「伏せ漏れ:」を外す
 for (const l of list(v['伏せ漏れ'])) out.push(`- 伏せ漏れ: ${String(l).replace(/^伏せ漏れ:\s*/, '')}`);
 
 out.push(`- 次に使うスキル: テストケースの JSON ができたら、テストケースの JSON のパスとアプリのリポジトリのパス ${repo} を添えて、setting-up-e2e-test-data を呼ぶ(場所のファイル、テストデータの計画、突き合わせ、行ごとの準備の確かめを作り、準備情報に requiredData と caseScreens の行を追加して、E2E テスト準備情報を作り直す)`);

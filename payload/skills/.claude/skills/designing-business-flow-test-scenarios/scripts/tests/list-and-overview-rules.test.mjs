@@ -28,6 +28,7 @@ const render = (json) => {
   assert.equal(r.status, 0, r.stderr);
   return fs.readFileSync(out, 'utf8');
 };
+// 画面は改行を含むので、次の閉じタグまでを、改行を含めて最短で取る
 const titleOf = (html) => html.match(/<title>([^<]*)<\/title>/)[1];
 const viewOf = (html, id) => html.match(new RegExp('<section class="view" id="' + id + '"[\\s\\S]*?</section>'))[0];
 
@@ -69,6 +70,7 @@ test('出典を選んでも業務の選択を書き換えず、ページを開�
 
 test('概要の画面は決めた頭の文だけを持ち、流す人向けの文と回を出さない', { skip: AJV_SKIP }, () => {
   const html = render(fixture('受注の見本', '総合'));
+  // 使う人が見る文だけを調べるため、スクリプトと CSS を先に除く
   const body = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, '');
   assert.ok(body.includes('<h1>概要</h1><p class="lead">シナリオの件数、網羅、確認が要る点の件数。</p>'));
   for (const w of ['今回の状態', 'もう一度流す', '回目', '前の回', 'スキルを流し直す', 'チャットで伝える', '終わりの条件', '<dt>回</dt>']) assert.ok(!body.includes(w), w);
@@ -76,6 +78,7 @@ test('概要の画面は決めた頭の文だけを持ち、流す人向けの�
 });
 
 test('読んだ範囲の title 属性は、ファイル名だけ', { skip: AJV_SKIP }, () => {
+  // 画面に短い名前で出すファイルの、元のパスを title の値から取る
   const titles = [...viewOf(render(fixture('受注の見本', '結合')), 'read').matchAll(/title="([^"]*)"/g)].map((m) => m[1]);
   assert.ok(titles.length > 0 && titles.every((t) => !t.includes('/')), titles.join());
 });

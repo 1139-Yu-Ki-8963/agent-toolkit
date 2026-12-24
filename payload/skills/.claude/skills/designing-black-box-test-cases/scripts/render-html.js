@@ -3,7 +3,7 @@
 // 引数: <テストケースの JSON のパス> <出力する HTML のパス> [--yes](既にある違う中身の HTML を上書きする)
 // 読むもの: 引数の JSON、出力する HTML のパスにある今のファイル、assets/skill-output.css と skill-output-theme.js、references/テスト観点表.md(ないときは、同じ値を持つ、このファイルの定数)
 // 書くもの: 出力する HTML(JSON が外れのとき、引数の誤りのとき、今のファイルと同じ中身のとき、上書きの承認がないときは書かない。元の JSON は書き換えない)。標準出力に、書いたときは「書いた: <パス>(テストケース <件数> 件)」、今のファイルと同じ中身のときは「変更なし: <パス>」、上書きの承認がないときは「上書き: <パス>」の 1 行
-// 終了コード: 0 は書けたか、同じ中身で書かなかった。1 は JSON を読めないか、形が外れている(標準エラーに「理由:」と「ユーザーが次にすること:」で始まる 2 行)。2 は引数の誤り。3 は既にある違う中身の HTML があり、--yes がないので書かなかった
+// 終了コード: 0 は書けた。1 は JSON を読めないか、形が外れている(標準エラーに「理由:」と「ユーザーが次にすること:」で始まる 2 行)。2 は引数の誤り。3 は今のファイルと同じ中身で書かなかった。4 は既にある違う中身の HTML があり、--yes がないので書かなかった
 //
 // 画面の作りは、コミット 6cfb65e2 の render-html.js(テストケースの md から書いた版)と同じで、入力だけをテストケースの JSON にした。
 // JSON は 1 工程だけを持つので、サイドバーの「この工程の指摘」と「全工程の指摘」は、同じ件数になる。
@@ -71,6 +71,7 @@ const KINDS = ['欠落', '矛盾', '曖昧'];
 const TECH_NOTE = { 境界値分析: '境界値分析(境界の両側の 2 値)', 同値分割法: '同値分割法(値のまとまりごとに 1 つ)', デシジョンテーブルテスト: 'デシジョンテーブルテスト(条件の組み合わせの列ごとに 1 つ)', 状態遷移テスト: '状態遷移テスト(決まった移り変わりごとに 1 つ)', 直交表: '直交表(2 つの因子の値の組ごとに、どれかの行で 1 回)', シナリオテスト: 'シナリオテスト(業務の流れごとに 1 つ)' };
 // 指摘の番号の一覧を、続く番号をまとめて書く(指摘-13〜16)
 function joinFindings(list) {
+  // 続く番号をまとめられるように、指摘の番号を小さい順に並べるため
   const ns = [...new Set(list)].map(x => +x.replace('指摘-', '')).sort((a, b) => a - b);
   const out = [];
   for (let i = 0; i < ns.length;) { let j = i; while (j + 1 < ns.length && ns[j + 1] === ns[j] + 1) j++; out.push(j - i >= 2 ? '指摘-' + ns[i] + '〜' + ns[j] : ns.slice(i, j + 1).map(n => '指摘-' + n).join('、')); i = j + 1; }
@@ -78,9 +79,11 @@ function joinFindings(list) {
 }
 
 function fail(msg, next) { process.stderr.write('理由: ' + msg + '\nユーザーが次にすること: ' + (next || 'スキルのフォルダの references/ のファイルを確かめ、スキルを入れ直してから、もう一度実行する') + '\n'); process.exit(1); }
+// HTML のタグと属性の区切りに読まれる 4 つの字を、文字の参照に置き換えるため
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 function splitRow(line) {
+  // 行の両端の | を除き、空のセルが両端にできないようにするため
   const t = line.trim().replace(/^\|/, '').replace(/\|$/, '');
   const cells = [];
   let cur = '';
@@ -96,6 +99,7 @@ function splitRow(line) {
 function loadViewTable() {
   let text;
   text = fs.existsSync(VIEW_TABLE) ? fs.readFileSync(VIEW_TABLE, 'utf8') : VIEW_TABLE_DEFAULT;
+  // Windows の改行で書かれた表も、同じ行の並びとして読むため
   const lines = text.split(/\r?\n/);
   // 章の見出しの次の行から、次の章の前までにある最初の表の見出しの名前と行(見出しの行と区切りの行を除く)を返す。
   // 差し替えてよい見出しの名前(縦軸の表と横軸の表の 1 列目)は列の数だけを確かめ、ほかの見出しの名前は fixed の名前と同じかを確かめる
@@ -103,11 +107,14 @@ function loadViewTable() {
     const at = lines.findIndex(l => l.trim() === '## ' + name);
     if (at < 0) fail(VIEW_TABLE + ' が、章「' + name + '」を持たない');
     let i = at + 1;
+    // 次の章の見出しか、表の見出しの行(次の行が区切りの行である | の行)が出るまで進むため
     while (i < lines.length && !/^## /.test(lines[i]) && !(/^\|/.test(lines[i]) && /^\|\s*-/.test(lines[i + 1] || ''))) i++;
+    // 章の終わりに着いたときは、表がないものとして扱うため
     const head = i < lines.length && !/^## /.test(lines[i]) ? splitRow(lines[i]) : [];
     if (head.length !== cols || head.some(c => !c)) fail(VIEW_TABLE + ' の章「' + name + '」の表の見出しが、名前のある ' + cols + ' 列でない');
     fixed.forEach((f, k) => { if (f && head[k] !== f) fail(VIEW_TABLE + ' の章「' + name + '」の表の ' + (k + 1) + ' 列目の見出しが「' + f + '」でない'); });
     const rows = [];
+    // | で始まる行が続く間だけを、表の行として読むため
     for (i += 2; i < lines.length && /^\|/.test(lines[i]); i++) {
       const r = splitRow(lines[i]);
       if (r.length !== head.length || r.some(c => !c)) fail(VIEW_TABLE + ' の章「' + name + '」の行「' + lines[i].trim() + '」が、値のある ' + head.length + ' 個のセルを持たない');
@@ -144,16 +151,20 @@ function loadViewTable() {
 // 章「結合」「総合」の表(列 種類、印、範囲と確かめること)から、工程ごとの種類の一覧を読む
 function loadTypes() {
   const text = fs.existsSync(TYPE_FILE) ? fs.readFileSync(TYPE_FILE, 'utf8') : TYPE_DEFAULT;
+  // Windows の改行で書かれた表も、同じ行の並びとして読むため
   const lines = text.split(/\r?\n/);
   TYPE_LIST = {};
   for (const stage of ['結合', '総合']) {
     const at = lines.findIndex(l => l.trim() === '## ' + stage);
     if (at < 0) fail(TYPE_FILE + ' が、章「' + stage + '」を持たない');
     let i = at + 1;
+    // 次の章の見出しか、表の見出しの行(次の行が区切りの行である | の行)が出るまで進むため
     while (i < lines.length && !/^## /.test(lines[i]) && !(/^\|/.test(lines[i]) && /^\|\s*-/.test(lines[i + 1] || ''))) i++;
+    // 章の終わりに着いたときは、表がないものとして扱うため
     const head = i < lines.length && !/^## /.test(lines[i]) ? splitRow(lines[i]) : [];
     if (head.join('|') !== '種類|印|範囲と確かめること') fail(TYPE_FILE + ' の章「' + stage + '」の表の見出しが、「種類、印、範囲と確かめること」の 3 列でない');
     const rows = [];
+    // | で始まる行が続く間だけを、表の行として読むため
     for (i += 2; i < lines.length && /^\|/.test(lines[i]); i++) {
       const r = splitRow(lines[i]);
       if (r.length !== 3 || r.some(c => !c)) fail(TYPE_FILE + ' の章「' + stage + '」の行「' + lines[i].trim() + '」が、値のある 3 個のセルを持たない');
@@ -172,9 +183,11 @@ const baseCount = s => splitBases(s).length;
 const stripDirs = s => restoreShown(holdShown(String(s == null ? '' : s)).replace(/(?:[^\s、。()()「」『』`<>|:/]+\/)+([^\s、。()()「」『』`<>|:/]+\.[A-Za-z0-9]+)(:\d+(?:-\d+)?)?/g, (all, name, line = '') => name + line));
 // 同じ名前を持つ資料のパス(空白やかっこを含んでもよい)は、長い順に仮の印に置き換え、ファイル名だけにしたあとで表示の名前に戻す
 const holdShown = s => [...SHOWN.keys()].sort((a, b) => b.length - a.length).reduce((t, p, i) => t.split(p).join('\u0001' + i + '\u0001'), s);
+// 仮の印の番号を、置き換えたときと同じ長い順の並びで引き、表示の名前に戻すため
 const restoreShown = s => { const keys = [...SHOWN.keys()].sort((a, b) => b.length - a.length); return s.replace(/\u0001(\d+)\u0001/g, (all, i) => SHOWN.get(keys[+i])); };
 // 実施した環境「<ブラウザの名前と版> / e2e <版>」を、ブラウザと E2E の道具に分ける。形が違う値は、全体をブラウザにする
 const splitEnv = v => { const m = String(v || '').match(/^(.*?)\s*\/\s*(e2e.*)$/); return m ? { browser: m[1].trim(), tool: m[2].trim() } : { browser: String(v || '').trim(), tool: '' }; };
+// パスの最後の / までを除き、ファイルの名前だけにするため
 const baseName = p => String(p).replace(/^.*\//, '');
 // 同じファイルの名前を持つ資料が 2 つ以上あるときの、資料のパスごとの表示の名前(見分けが付くところまで上のフォルダを付けた名前)
 let SHOWN = new Map();
@@ -240,6 +253,7 @@ function scenarioInfo(J, dir) {
   // 業務の並びは、シナリオの JSON で最初に出る順。シナリオの JSON にない業務は、テストケースの順に後ろへ足す
   J.テストケース.forEach(c => { if (c.シナリオ && c.業務 && !(c.シナリオ in bizOf)) bizOf[c.シナリオ] = c.業務; if (c.業務 && !bizOrder.includes(c.業務)) bizOrder.push(c.業務); });
   const ids = [...new Set(J.テストケース.map(c => c.シナリオ).filter(Boolean))];
+  // 文字の順でなく、ID の番号の小さい順にシナリオを並べるため
   ids.sort((a, b) => parseInt(a.slice(3), 10) - parseInt(b.slice(3), 10));
   if (total === null) total = ids.length;
   const hasBiz = J.テストケース.some(c => c.業務);
@@ -250,6 +264,7 @@ function toDoc(J, file, dir) {
   const sd = stripDirs;
   const list = a => (a.length ? a.join('、') : 'なし');
   const tags = l => l.map(n => '仮-' + n).join(' ');
+  // 句点で終わる文に、句点を重ねて付けないため
   const sentences = lines => lines.map(l => (/[。.]$/.test(l) ? l : l + '。')).join('');
   const cases = J.テストケース.map(c => {
     const r = c.結果, p = c.前提条件;
@@ -283,12 +298,14 @@ function toDoc(J, file, dir) {
     { head: ['候補', '書かれている所', '中身の濃さ', '扱い'], rows: N.読んだ範囲.候補.map(x => [sd(x.名前), x.出典.map(o => materialName(o.ファイル) + '(' + sd(o.見出し) + '、' + o.行の範囲 + ')').join('、'), x.中身の濃さ, x.扱い]) },
   ];
   const doc = { stage: S, file, base: J.テストベース.join('、'), bases: J.テストベース.slice(), range: sd(J.確かめる範囲), env: J.テスト環境, cases, proposals, coverage, trace, techs, tmp, heads, missing, outScope, read, scn };
+  // 指摘を、番号の小さい順に並べるため
   const findings = N.テストベースへの指摘.map(x => ({ n: x.番号, no: '指摘-' + x.番号, kind: x.種類, place: sd(x.場所), problem: sd(x.問題), fix: sd(x.直し方の案), ask: sd(x.確かめる相手), file: x.ファイル, line: x.行, impacts: { [S]: sd(x.影響) } })).sort((a, b) => a.n - b.n);
   return { doc, store: { next: findings.length + 1, bases: J.テストベース.slice(), updated: {}, findings } };
 }
 
 // 「TC-001〜TC-004」「指摘-1〜指摘-9」を 1 件ずつに広げる
 function expand(s, prefix) {
+  // 1 件だけの番号と「〜」でつないだ範囲の、始まりと終わりの番号を取るため
   const re = new RegExp(prefix + '(\\d+)(?:〜' + prefix + '(\\d+))?', 'g');
   const out = [];
   let m;
@@ -305,21 +322,29 @@ const tcId = (stage, id) => stage + '-' + id.toLowerCase();
 let CUR_IDS = new Set();
 const tcA = (stage, id) => CUR_IDS.has(id) ? '<a class="mono" href="#' + tcId(stage, id) + '">' + id + '</a>' : '<span class="mono miss" title="この JSON にないテストケース">' + id + '</span>';
 const tcLinks = (stage, s) => expand(s, 'TC-').map(id => tcA(stage, id)).join(' ');
+// 文の中の指摘の番号を、その指摘へのリンクにするため
 const fLinks = s => esc(s).replace(/指摘-\d+/g, n => '<a href="#' + n + '">' + n + '</a>');
 // 文の中の TC-番号、仮-番号、「画面の外:」に印を付ける
 function rich(s, stage) {
   return esc(s)
+    // 文の中のテストケースの ID を、そのテストケースへのリンクにするため
     .replace(/TC-\d+/g, id => stage ? tcA(stage, id) : id)
+    // 文の中の指摘の番号を、その指摘へのリンクにするため
     .replace(/指摘-\d+/g, n => '<a href="#' + n + '">' + n + '</a>')
+    // 文の中の仮の番号に、見た目の印を付けるため
     .replace(/仮-\d+/g, t => '<span class="tmp">' + t + '</span>')
+    // 「画面の外:」と「外した項目:」を、印の付いた語にし、「外した項目:」の前で行を変えるため
     .replace(/画面の外:/g, '<span class="off">画面の外</span>').replace(/\s*外した項目: /g, '<br><span class="off">外した項目</span> ');
 }
 function numbered(s) {
   const map = new Map();
+  // 「1. 」「2. 」のような番号の前で文を分けるため
   const parts = String(s).split(/\s(?=\d+\.\s)/);
+  // 番号と、その番号の文に分けるため
   for (const p of parts) { const m = p.match(/^(\d+)\.\s*(.*)$/); if (m) map.set(+m[1], m[2]); }
   return map;
 }
+// 後ろに理由が付く「不合格」と「保留」も、頭の語で結果の種類を決めるため
 const resultOf = c => c.result || '実行前', RESULT_KIND = [['合格', /^合格$/, 'r-pass'], ['不合格', /^不合格/, 'r-fail'], ['保留', /^保留/, 'r-hold']], resultKind = c => RESULT_KIND.find(k => k[1].test(c.result || '')) || ['実行前', null, 'r-none'];
 
 // 実際の結果と証跡の文を、人向けの文と、ファイルの場所の一覧に分ける。
@@ -328,20 +353,27 @@ const resultOf = c => c.result || '実行前', RESULT_KIND = [['合格', /^合�
 const FILE_EXT = 'md|json|js|mjs|cjs|html|css|txt|csv|png|jpg|log|yml|yaml|ts|tsx|sql|sh';
 const PATH_CH = '[^\\s、。,()()「」『』`<>|:]';
 const PATH_SRC = PATH_CH + '+\\.(?:' + FILE_EXT + ')(?::\\d+(?:-\\d+)?)?';
+// 字の全体が場所だけかと、文の中の場所と後ろの助詞を、見分けるため
 const PATH_ONLY = new RegExp('^' + PATH_SRC + '$'), PATH_IN_TEXT = new RegExp(PATH_SRC + '(?:\\s*(?:から|[をにでのとへはが]))?', 'g');
+// 修正の提案の文を、後ろのかっこの中身と句点まで取るため
 const PROPOSAL_SENTENCE = new RegExp(PROPOSAL + '(?:[((][^))]*[))])?[。.]?', 'g');
 function human(s, dropProposal) {
   let t = String(s == null ? '' : s);
   if (dropProposal) t = t.replace(PROPOSAL_SENTENCE, '');
   const paths = [], codes = [];
+  // バッククォートで囲んだ字を、場所は一覧へ、ほかの字は仮の印へ移すため
   t = t.replace(/`([^`]+)`/g, (_, inner) => {
     if (PATH_ONLY.test(inner.trim())) { paths.push(inner.trim()); return ''; }
     codes.push(inner);
     return '\u0000' + (codes.length - 1) + '\u0000';
   });
+  // 文から抜いた場所を、後ろの助詞を除いて一覧に入れるため
   t = t.replace(PATH_IN_TEXT, m => { paths.push(m.replace(/\s*(?:から|[をにでのとへはが])$/, '')); return ''; });
+  // 場所を抜いたあとに残る空のかっこ、続いた空白、重なった句読点、頭の句読点を除くため
   t = t.replace(/[((]\s*[))]|「\s*」/g, '').replace(/\s{2,}/g, ' ').replace(/([。、])\1+/g, '$1').replace(/、([。])/g, '$1').replace(/^[。、\s]+/, '').trim();
+  // 句点を文の側に残したまま、句点の後ろで 1 文ずつに分けるため
   const lines = t.split(/(?<=。)/).map(x => x.trim()).filter(x => x && x !== '。');
+  // 仮の印を、エスケープのあとで、コードの見た目の字に戻すため
   const html = lines.map(x => '<span class="sent">' + esc(x).replace(/\u0000(\d+)\u0000/g, (_, i) => '<code class="so-code">' + esc(codes[+i]) + '</code>') + '</span>').join('');
   return { html, paths };
 }
@@ -454,8 +486,10 @@ function splitExpected(s) {
   }
   out.push(cur);
   return out.map(t => t.trim()).filter(Boolean).map(t => {
+    // 「」で囲んだ名前が 4 つ以上続く所を見つけるため
     const m = t.match(NAME_RUN);
     if (!m) return { text: t, names: null };
+    // 続く名前を 1 つずつに分け、囲みの「」を除くため
     const names = m[0].match(/「[^「」]*」/g).map(x => x.slice(1, -1));
     return { text: t.slice(0, m.index) + '次の ' + names.length + ' 個' + t.slice(m.index + m[0].length), names };
   });
@@ -525,6 +559,7 @@ function renderStage(doc, bases, store) {
   const statePage = page('state', '概要', 'テストケースの件数と結果、確認が要る点の件数。',
     '<div class="kpis">' + kpi('テストケース', doc.cases.length, doc.scn ? 'シナリオ ' + doc.scn.total + ' 件から' : S === '結合' && flowCount ? '業務の流れ ' + flowCount + ' 本から' : '対象 ' + targetCount + ' 個から')
     + kpi('この工程に影響のある指摘', aff, '欠落 ' + kindN('欠落') + '・矛盾 ' + kindN('矛盾') + '・曖昧 ' + kindN('曖昧'), aff > 0)
+    // 「決めた: 」で始まる行を、決めた仮として数えるため
     + kpi('仮に決めた点', tmpRows.length, '決めた仮 ' + tmpRows.filter(r => /^決めた: /.test(r[2])).length + ' 件・まだ決まっていない仮 ' + tmpRows.filter(r => !/^決めた: /.test(r[2])).length + ' 件<br>確かめる相手: ' + Object.entries(byAsk).map(([k, v]) => esc(k) + ' ' + v).concat(TESTER + ' ' + tester).join('・'), others.length > 0)
     + kpi('結果', doc.cases.length, resultText) + '</div>' + summaryHtml(doc.cases) + typeTable + bizTable, scopeCard);
 
@@ -532,6 +567,7 @@ function renderStage(doc, bases, store) {
   const details = doc.cases.map(c => {
     const expHtml = e => { const parts = splitExpected(e); return parts.map((p, i) => '<div class="exp-line' + (i > 0 && parts[i - 1].names ? ' after-list' : '') + '">' + R(p.text) + (p.names ? '<ul class="exp-names">' + p.names.map(n => '<li>' + R(n) + '</li>').join('') + '</ul>' : '') + '</div>').join(''); };
     const rows = c.stepList.map((s, i) => '<tr><td class="mono dim">' + (i + 1) + '</td><td>' + R(s.step) + '</td><td>' + (s.expected ? expHtml(s.expected) : '<span class="faint">この手順では見ない</span>') + '</td></tr>').join('');
+    // テストケースの 4 つの欄が使う仮の番号を、重なりなく集めるため
     const used = [...new Set([c.precondition, c.preparation, c.steps, c.expected].join(' ').match(/仮-\d+/g) || [])];
     const tmpHtml = used.length ? '<div class="tmpbox"><div class="lbl warn">仕様に書かれていない点(このテストケースで仮に決めたこと)</div><ul>' + used.map(t => {
       const r = tmpById[t];
@@ -576,17 +612,21 @@ ${recHtml}
 
   // 頭の文は 1 行。表示している件数(class shown)は、絞り込みに合わせて画面の JS が書き換える
   const ran = doc.cases.filter(c => resultKind(c)[0] !== '実行前').length;
+  // 保留と実行前を除き、合否が決まったテストケースだけを数えるため
   const judged = doc.cases.filter(c => /^(合格|不合格)$/.test(resultKind(c)[0])).length;
   const casesLead = doc.cases.length + ' 件のうち <span class="shown">' + doc.cases.length + '</span> 件を表示 ・ 実行済み ' + ran + ' 件(消化率 ' + (doc.cases.length ? Math.round(judged / doc.cases.length * 100) : 0) + '%)';
   const casesPage = page('cases', 'テストケース', casesLead,
     doc.cases.length ? listHtml(S, doc.cases, doc.scn, tx) + details.join('\n') : '<p class="sub">テストケースはありません</p>', scopeBand);
   const usedBy = {};
+  // 仮の番号ごとに、その仮を使うテストケースの ID を集めるため
   doc.cases.forEach(c => { for (const t of new Set([c.precondition, c.preparation, c.steps, c.expected].join(' ').match(/仮-\d+/g) || [])) (usedBy[t] = usedBy[t] || []).push(c.id); });
   // 決めた仮(「決めた: 」で始まる行)が 1 件以上あるときだけ、画面を「決めた仮」と「まだ決まっていない仮」の 2 つの表に分ける。0 件のときは 1 つの表のまま出す。
   const tmpRowHtml = r => '<tr><td class="nw"><span class="tmp">' + esc(r[0]) + '</span></td><td>' + R(r[1]) + '</td><td>' + R(r[2]) + '</td><td>' + esc(r[3]) + '</td><td class="nw">' + (r[4] && r[4] !== 'なし' ? fLinks(r[4]) : 'なし') + '</td><td class="ids">' + ((usedBy[r[0]] || []).map(id => tcA(S, id)).join(' ') || 'なし') + '</td></tr>';
   const tmpTableOf = (rows) => foldTable(rows.length, '仮に決めた点の表', '<div class="scroll"><table class="mx"><thead><tr><th>番号</th><th>テストベースのどこが読めなかったか</th><th>仮に決めた中身</th><th>確かめる相手</th><th>指摘</th><th>使うテストケース</th></tr></thead><tbody>' + rows.map(tmpRowHtml).join('') + '</tbody></table></div>');
+  // 「決めた: 」で始まる行を、決めた仮として見分けるため
   const isDecided = r => /^決めた: /.test(r[2]);
   const decidedRows = tmpRows.filter(isDecided);
+  // 「決めた: <値>(決めた人: …、決めた日: …。テストのために決めた値)」の文を、値、決めた人、決めた日に分けるため
   const decidedRowHtml = r => { const m = /^決めた: ([\s\S]*?)\((決めた人: (.+?)、決めた日: ([^。)]+)。テストのために決めた値)\)$/.exec(r[2]); const v = m ? m[1] : r[2], who = m ? m[3] : 'なし', day = m ? m[4] : 'なし'; return '<tr><td class="nw"><span class="tmp">' + esc(r[0]) + '</span></td><td>' + R(v) + '</td><td>' + esc(who) + '</td><td class="nw">' + esc(day) + '</td><td>' + esc(r[3]) + '</td><td class="nw">' + (r[4] && r[4] !== 'なし' ? fLinks(r[4]) : 'なし') + '</td></tr>'; };
   const decidedTable = foldTable(decidedRows.length, '決めた仮の表', '<div class="scroll"><table class="mx"><thead><tr><th>番号</th><th>決めた値</th><th>決めた人</th><th>決めた日</th><th>確かめる相手</th><th>指摘</th></tr></thead><tbody>' + decidedRows.map(decidedRowHtml).join('') + '</tbody></table></div>');
   const undecidedRows = tmpRows.filter(r => !isDecided(r));
@@ -606,6 +646,7 @@ ${recHtml}
   const lineCount = Object.keys(kindOfLine).length;
   const cells = {};
   doc.coverage.filter(r => r[1] === 'テスト観点').forEach(r => {
+    // 「<名前>(<縦軸> × <横軸>)」の文を、名前と縦軸と横軸に分けるため
     const m = r[0].match(/^(.*)\(([^×()]+?)\s*×\s*([^()]+?)\)$/);
     // テスト観点表.md の縦軸と横軸にないマスは、数えない
     if (!m || !QUALITIES.includes(m[2].trim()) || !AREAS.includes(m[3].trim())) return;
@@ -616,17 +657,24 @@ ${recHtml}
   const seenRows = QUALITIES.filter(q => STAGE_ROWS[S].includes(q) || AREAS.some(a => cells[q + '|' + a]));
   const seen = seenRows.length * AREAS.length;
   const okCells = Object.values(cells).filter(v => v.some(x => x.mark === '○')).length;
+  // 選定の表に「使った」で始まるセルを 1 つ以上持つ技法を集めるため
   const usedTechs = TECHS.filter((t, j) => (doc.techs || []).some(r => /^使った/.test(r[j + 1])));
   // 仕様のカード: 見出しと空の行は、決まりを含まない行に入れる
   const specGroups = {};
+  // 工程の名前が違う「別の工程で扱う」を、1 つの扱いにまとめて数えるため
   Object.values(kindOfLine).forEach(k => { const g = (k === '見出し' || k === '空の行' || k === '決まりを含まない') ? '決まりを含まない' : k.replace(/^別の工程で扱う.*$/, '別の工程で扱う'); specGroups[g] = (specGroups[g] || 0) + 1; });
+  // 決まりを挙げた行を先頭に、決まりを含まない行を最後に並べるため
   const specOrder = Object.keys(specGroups).sort((a, b) => (a === '決まりを挙げた' ? -1 : b === '決まりを挙げた' ? 1 : a === '決まりを含まない' ? 1 : b === '決まりを含まない' ? -1 : 0));
+  // 「候補」で終わる扱いの名前だけは、後ろに「の行」を付けて読める文にするため
   const specText = specOrder.map(k => esc(k) + (/候補$/.test(k) ? 'の行 ' : '行 ') + specGroups[k]).join('、');
   // 見ない行が 1 行だけのときは「<見ない行>を除く <見る行の数> 行」、ほかは見る行を「と」でつなぐ
   const leftRows = QUALITIES.filter(q => !seenRows.includes(q));
   const rowsText = leftRows.length === 1 && seenRows.length >= 2 ? leftRows[0] + 'を除く ' + seenRows.length + ' 行' : seenRows.join('と') + 'の行';
+  // テストケースのないマスの理由から、指摘の番号を集めるため
   const gapFindings = joinFindings(Object.values(cells).filter(v => !v.some(x => x.mark === '○')).flatMap(v => v.flatMap(x => (x.reason.match(/指摘-\d+/g) || []))));
+  // 技法を掛けないと決めた条件を除き、使わなかった技法を集めるため
   const notUsed = TECHS.filter(t => !usedTechs.includes(t) && (doc.techs || []).some(rw => !/^掛けない/.test(rw[TECHS.indexOf(t) + 1])));
+  // 使わなかった技法のうち、「使えなかった」と書いた技法を見分けるため
   const cantUse = notUsed.filter(t => (doc.techs || []).some(rw => /^使えなかった/.test(rw[TECHS.indexOf(t) + 1])));
   const skipped = notUsed.length - cantUse.length;
   const techRest = [skipped ? '見送った ' + skipped + ' 技法' : '', cantUse.length ? '使えなかった ' + cantUse.length + ' 技法' : ''].filter(Boolean).join('と、');
@@ -680,16 +728,20 @@ ${recHtml}
       const key = ok ? null : v.map(x => x.name + '|' + x.reason).join('/');
       const same = key && key === prev;
       prev = key;
+      // 同じ理由が続くマスでも、理由の中の指摘の番号を残すため
       if (same) return '<td class="nospec">同上(' + joinFindings(v.flatMap(x => x.reason.match(/指摘-\d+/g) || [])) + ')</td>';
       return '<td class="' + (ok ? 'covered' : 'nospec') + '">' + v.map(x => ok ? '<div class="sub">' + esc(x.name) + '</div>' + L(x.cases) : '<div class="small">' + esc(x.name) + '</div>' + R(x.reason)).join('') + '</td>';
     }).join('') + '</tr>';
   }).join('');
   const techHtml = (() => {
     const rows = doc.techs.map((r, ri) => {
+      // すべての技法が「掛けない」の行を、1 つのセルにまとめ、頭の語を重ねて出さないため
       if (r.slice(1).every(c => /^掛けない/.test(c))) return '<tr><th>' + esc(r[0]) + '</th><td class="skip" colspan="' + TECHS.length + '"><b>技法を掛けない</b>: ' + R(r[1].replace(/^掛けない:\s*/, '')) + '</td></tr>';
       return '<tr><th>' + esc(r[0]) + '</th>' + r.slice(1).map((c, ci) => {
         const above = ri > 0 ? doc.techs[ri - 1][ci + 1] : null;
+        // 上の行と同じ理由の「見送った」「使えなかった」を、「同上」に短くするため
         if (above && above === c && !/^(使った|掛けない)/.test(c)) c = c.replace(/^(見送った|使えなかった):.*$/, '$1: 同上');
+        // セルの頭の扱いの語と、その理由に分けるため
         const m = c.match(/^(使った|見送った|使えなかった|掛けない):\s*(.*)$/);
         const k = m ? m[1] : '';
         const cls = k === '使った' ? 'use' : k === '使えなかった' ? 'nospec' : 'skip';
@@ -701,10 +753,12 @@ ${recHtml}
   const values = {};
   doc.coverage.filter(r => VALUE_KIND[r[1]]).forEach(r => { (values[VALUE_KIND[r[1]]] = values[VALUE_KIND[r[1]]] || []).push(r); });
   const valueRows = Object.values(values).reduce((a, x) => a + x.length, 0);
+  // 「値のグループ」か「業務の流れ」で始まる種類の行にだけ、種類の印を付けるため
   const valuesHtml = Object.keys(values).length ? foldTable(valueRows, '技法が求める値の表', '<div class="scroll"><table class="mx"><thead><tr><th>技法</th><th>技法が求める値</th><th>テストケース</th></tr></thead><tbody>' + Object.entries(values).map(([t, rs]) => rs.map((r, j) => '<tr>' + (j === 0 ? '<td rowspan="' + rs.length + '">' + (TECH_NOTE[t] || t) + '</td>' : '') + '<td>' + esc(r[0]) + (/^(値のグループ|業務の流れ)/.test(r[1]) ? '<span class="sub">' + esc(r[1].replace(/^(値のグループ|業務の流れ)/, '')) + '</span>' : '') + '</td><td>' + (r[3] === '○' ? L(r[2]) : '<span class="miss">なし</span> ' + R(r[4])) + '</td></tr>').join('')).join('') + '</tbody></table></div>') : '<p class="sub">技法が求める値はない(技法を掛けていない)。</p>';
   const simple = (t, empty) => t && t.rows.length ? '<div class="scroll"><table class="mx"><thead><tr>' + t.head.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + t.rows.map(r => '<tr>' + r.map(x => '<td>' + R(x) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>' : '<p class="sub">' + empty + '</p>';
   // テストできなかった単位は、「足りない箇所」の工程の単位の行と、網羅の工程の単位の行のうち、理由が「どの候補の流れにも入らなかった」で始まる行
   const unitRows = (doc.missing ? doc.missing.rows.filter(r => /^工程の単位:/.test(r[0])).map(r => [r[0].replace(/^工程の単位:\s*/, ''), r[1] + (r[3] && r[3] !== 'なし' ? '(' + r[3] + ')' : '')]) : [])
+    // 網羅の行から、どの候補の流れにも入らなかった工程の単位を選び、頭の語を除いて単位の名前にするため
     .concat(doc.coverage.filter(r => r[1] === '工程の単位' && /^どの候補の流れにも入らなかった/.test(r[4] || '')).map(r => [r[0].replace(/^工程の単位:\s*/, ''), r[4]]));
   const units = doc.missing || unitRows.length ? { head: ['単位', '理由'], rows: unitRows } : null;
   const moveRows = doc.coverage.filter(r => r[1] === MOVE_KIND);
@@ -716,13 +770,16 @@ ${recHtml}
     moveRows.forEach(r => { const x = splitMove(r[0]); if (!byFlow[x.flow]) { byFlow[x.flow] = []; flows.push(x.flow); } byFlow[x.flow].push({ move: x.move, r }); });
     const ok = moveRows.filter(r => r[3] === '○').length;
     const table = flows.map(f => byFlow[f].map((x, j) => '<tr class="move">' + (j === 0 ? '<td rowspan="' + byFlow[f].length + '">' + esc(f) + '</td>' : '') + '<td class="mono-w">' + esc(x.move) + '</td><td class="' + (x.r[3] === '○' ? 'covered' : 'nospec') + '">' + (x.r[3] === '○' ? L(x.r[2]) : '<span class="miss">なし</span> ' + R(x.r[4])) + '</td></tr>').join('')).join('');
+    // 「業務の流れ」で始まる種類の行を、流れを通すシナリオの表の行として選ぶため
     const flowRows = doc.coverage.filter(r => /^業務の流れ/.test(r[1]));
     const flowOk = flowRows.filter(r => r[3] === '○').length;
     movesSub = '業務の流れ ' + flows.length + ' 本の中で、テストケースの単位(段か連携) ' + moveRows.length + ' か所。テストケースで確かめたのは ' + ok + ' か所。確かめていない所は、移る先か移る先へつなぐ機能が書かれていない所で、理由と指摘を書く。' + (flowRows.length ? '流れを通すシナリオは ' + flowRows.length + ' 本で、テストケースで確かめたのは ' + flowOk + ' 本。' : '流れを通すシナリオはない。');
+    // 種類の値から、頭の「業務の流れ」と両端のかっこを除いた名前を出すため
     const flowTable = flowRows.length ? '<h3>流れを通すシナリオ</h3><div class="scroll"><table class="mx"><thead><tr><th style="width:22%">種類</th><th>通る並び</th><th style="width:34%">テストケース</th></tr></thead><tbody>' + flowRows.map(r => '<tr class="flow"><td>' + esc(r[1].replace(/^業務の流れ/, '').replace(/^\(|\)$/g, '')) + '</td><td class="mono-w">' + esc(r[0]) + '</td><td class="' + (r[3] === '○' ? 'covered' : 'nospec') + '">' + (r[3] === '○' ? L(r[2]) : '<span class="miss">なし</span> ' + R(r[4])) + '</td></tr>').join('') + '</tbody></table></div>' : '';
     return foldTable(moveRows.length, '移るところの表', '<div class="scroll"><table class="mx"><thead><tr><th style="width:22%">業務の流れ</th><th>移るところ</th><th style="width:34%">テストケース</th></tr></thead><tbody>' + table + '</tbody></table></div>') + flowTable;
   })();
   const candT = doc.read[1];
+  // 扱いが「テストケースにしていない」の候補だけを選ぶため
   const cands = candT ? { head: ['候補', '書かれている所', '中身の濃さ'], rows: candT.rows.filter(r => /テストケースにしていない/.test(r[3])).map(r => r.slice(0, 3)) } : null;
 
   // ---------- 見出しの分け方 ----------
@@ -776,7 +833,9 @@ ${recHtml}
 }
 // テストベースへの指摘の画面
 function renderFindings(store, stagesWithMd, tcIds, askList) {
+  // 指摘を、番号の小さい順に並べるため
   const F = store.findings.slice().sort((a, b) => a.n - b.n);
+  // 今の工程にあるテストケースの ID だけを、リンクにするため
   const caseLink = (stage, t) => esc(t).replace(/TC-\d+/g, id => (tcIds[stage] || new Set()).has(id) ? '<a class="mono" href="#' + tcId(stage, id) + '">' + id + '</a>' : id);
   const rows = F.map(x => '<details class="frow" id="' + esc(x.no) + '" data-st="' + STAGES.filter(st => x.impacts[st]).join(' ') + '" data-ask="' + askList.indexOf(x.ask) + '"><summary><span class="mono">' + esc(x.no) + '</span><span class="kind k-' + esc(x.kind) + '">' + esc(x.kind) + '</span><span class="fplace">' + esc(x.place) + '</span><span class="fprob">' + esc(x.problem) + '</span><span class="fask">' + esc(x.ask) + '</span></summary>'
     + '<dl class="fbody"><div><dt>場所</dt><dd>' + esc(x.place) + '</dd></div><div><dt>確かめる相手</dt><dd>' + esc(x.ask) + '</dd></div><div><dt>何が問題か</dt><dd>' + esc(x.problem) + '</dd></div><div><dt>直し方の案</dt><dd>' + esc(x.fix) + '</dd></div><div><dt>影響(工程ごと)</dt><dd>' + STAGES.filter(st => x.impacts[st]).map(st => '<div class="imp"><span class="stg">' + st + '</span> ' + caseLink(st, x.impacts[st]) + '</div>').join('') + '</dd></div></dl><details class="more"><summary>詳しい記録</summary><code class="so-code">' + esc(x.file) + ':' + esc(x.line) + '</code></details></details>');
@@ -972,6 +1031,7 @@ document.addEventListener('change',function(e){
 function renderPage(docs, store, J) {
   const stagesWithMd = docs.map(d => d.stage);
   const bases = [...new Set([...docs.flatMap(d => splitBases(d.base)), ...store.bases])];
+  // 確かめる相手を、指摘の番号の順で最初に出た順に並べるため
   const askList = [...new Set(store.findings.slice().sort((a, b) => a.n - b.n).map(x => x.ask))];
   const parts = docs.map(d => renderStage(d, bases, store));
   // 工程ごとのサイドバー。件数は、その工程のテストケースの JSON から数える
@@ -982,6 +1042,7 @@ function renderPage(docs, store, J) {
     const S = d.stage, c = parts[i].counts;
     const modeSw = '<div class="swrow mode" role="group" aria-label="サイドバーに出す項目"><button type="button" class="mw on" data-m="run" aria-pressed="true">テスト実施</button><button type="button" class="mw" data-m="design" aria-pressed="false">テスト設計</button></div>';
     return '<nav class="side" data-side="' + esc(S) + '" aria-label="目次" hidden><button type="button" class="tocbtn" aria-expanded="false">目次</button><div class="sidebody">'
+      // 長い名前を、「_」「・」「-」の後ろで折り返せるようにするため
       + '<div class="stitle">テスト仕様書</div><div class="sname" title="' + esc(docName(d)) + '">' + esc(docName(d)).replace(/([_・-])/g, '$1<wbr>') + '</div><div class="ssub"><span class="pill stage-pill">' + esc(S) + '</span></div>' + modeSw
       + '<a class="item top" href="#state-' + esc(S) + '" data-v="state"' + md('both') + '><span>概要</span></a>'
       + '<div class="grp"' + md('design') + '>テストケースの補足</div>' + item(S, 'cases', 'テストケース', c.cases, 'run') + item(S, 'tmp', '仮に決めた点', c.tmp, 'design') + item(S, 'gaps', '足りない箇所', c.gaps, 'design') + item(S, 'out', 'テストしない範囲', c.out, 'run')
@@ -996,7 +1057,11 @@ function renderPage(docs, store, J) {
   d0.cases.forEach(c => { cnt[resultKind(c)[0]] = (cnt[resultKind(c)[0]] || 0) + 1; });
   const extra = { stage: d0.stage, total: d0.cases.length, counts: Object.fromEntries(['合格', '不合格', '保留', '実行前'].map(k => [k, cnt[k] || 0])), sections: { 網羅: J.節.網羅.length, トレーサビリティ: J.節.トレーサビリティ.length, テスト技法の選定: J.節.テスト技法の選定.length, 仮に決めた点: J.節.仮に決めた点.length, 足りない箇所: J.節.足りない箇所.length, テストしない範囲: J.節.テストしない範囲.length, '読んだ範囲-ファイル': J.節.読んだ範囲.ファイル.length, '読んだ範囲-候補': J.節.読んだ範囲.候補.length, 見出しの分け方: J.節.見出しの分け方.length, 指摘: J.節.テストベースへの指摘.length } };
   const summary = { stages: Object.fromEntries(docs.map((d, i) => [d.stage, { file: d.file, open: [...new Set([d.cases[0], d.cases.find(c => resultKind(c)[0] === '保留')].filter(Boolean).map(c => tcId(d.stage, c.id)))], cases: d.cases.length, coverage: d.coverage.length, moves: d.coverage.filter(r => r[1] === MOVE_KIND).length, ids: d.cases.map(c => c.id), pages: parts[i].ids }])), findings: store.findings.length, bases: bases.length };
+  // JSON の中の < を逃がし、</script> の字があっても script の要素が途中で閉じないようにするため
   const data = JSON.stringify(J).replace(/</g, '\\u003c');
+  // このあとのテンプレートの中の置き換えと正規表現の理由(テンプレートの中に書くと、書いた注釈が HTML に出るため、ここにまとめる)。
+  // - summary、IDS、ASKS の JSON の < の置き換え: script の要素が途中で閉じないようにするため
+  // - PAGE と、関数 show の正規表現: URL の # の後ろの字(cases-結合、findings-結合、who-結合-1、指摘-3、tr-結合-5 など)から、開く画面、工程、絞り込む相手、行を決めるため
   return `<!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(docName(d0))}のテスト仕様書(${esc(d0.stage)})</title>
@@ -1020,7 +1085,7 @@ ${renderGuide()}
 <script>
 var IDS=${JSON.stringify(Object.fromEntries(docs.map(d => [d.stage, d.cases.map(c => c.id)]))).replace(/</g, '\\u003c')};
 var STAGES=${JSON.stringify(stagesWithMd)};var ASKS=${JSON.stringify(askList).replace(/</g, '\\u003c')};var cur={stage:STAGES[0]||null,v:'state'};
-var PAGE=/^(state|cases|tmp|gaps|moves|trace|heads|matrix|tech|out|record)-(.+)$/;
+${/* URL の # の字を、画面の名前と工程に分け、知らない画面の名前では開かないため */''}var PAGE=/^(state|cases|tmp|gaps|moves|trace|heads|matrix|tech|out|record)-(.+)$/;
 function has(s){return STAGES.indexOf(s)>=0;}
 var DLG=document.getElementById('tcdlg'),opened=null;
 function tid(s,id){return s+'-'+id.toLowerCase();}
@@ -1076,7 +1141,7 @@ function applyMode(){
 function show(){
  var h=decodeURIComponent(location.hash.slice(1)),target=null,filt=null,m,cs=findCase(h);
  if(cs){cur.v='cases';cur.stage=cs.s;}
- else if((m=h.match(PAGE))&&has(m[2])){cur.v=m[1];cur.stage=m[2];}
+${/* ここから下の行は、前の版の # の名前(spec、coverage、fs など)と、絞り込みや行を指す # を、今の画面と工程に読み替えるため */''} else if((m=h.match(PAGE))&&has(m[2])){cur.v=m[1];cur.stage=m[2];}
  else if((m=h.match(/^(spec|coverage)-(.+)$/))&&has(m[2])){cur.v=m[1]==='spec'?'cases':'trace';cur.stage=m[2];}
  else if(h==='spec'||h==='coverage'){cur.v=h==='spec'?'cases':'trace';}
  else if((m=h.match(/^(findings|fs)-(.+)$/))&&has(m[2])){cur.v='findings';cur.stage=m[2];filt={st:m[2],key:'findings-'+m[2]};}
@@ -1140,7 +1205,7 @@ const html = codeSpans(renderPage([DOC], STORE, J));
 // 書く前に、今ある HTML と書く中身を比べる。同じ中身なら書かず、違う中身は --yes があるときだけ上書きする
 let current = null;
 try { current = fs.readFileSync(outPath, 'utf8'); } catch (e) { if (e.code !== 'ENOENT') fail(outPath + ' を読めない(' + e.code + ')', '出力する HTML のパスの権限を確かめてから、もう一度実行する'); }
-if (current === html) { process.stdout.write('変更なし: ' + outPath + '\n'); process.exit(0); }
-if (current !== null && !yes) { process.stdout.write('上書き: ' + outPath + '\n'); process.exit(3); }
+if (current === html) { process.stdout.write('変更なし: ' + outPath + '\n'); process.exit(3); }
+if (current !== null && !yes) { process.stdout.write('上書き: ' + outPath + '\n'); process.exit(4); }
 try { fs.mkdirSync(path.dirname(path.resolve(outPath)), { recursive: true }); fs.writeFileSync(outPath, html); } catch (e) { fail(outPath + ' を書けない(' + e.code + ')', '出力する HTML のフォルダに書けるかを確かめてから、もう一度実行する'); }
 process.stdout.write('書いた: ' + outPath + '(テストケース ' + J.テストケース.length + ' 件)\n');

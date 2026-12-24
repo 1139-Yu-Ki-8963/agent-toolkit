@@ -142,9 +142,9 @@ try {
     const a = textsOf(filled()); a.fixes[1].fix = '   '; write('sp.json', a);
     const r = fresh(['d.json', 'sp.json']); assert.deepStrictEqual([r.status, r.stdout], [1, '外れ: fixes[1].fix: 直し方が空\n']);
   });
-  t('文字列「決まらない」が texts.json にあるときは、終了コード 3 で「決まらない: <道>」を出す', () => {
+  t('文字列「決まらない」が texts.json にあるときは、終了コード 6 で「決まらない: <道>」を出す', () => {
     const a = textsOf(filled()); a.fixes[0].title = '決まらない'; write('un.json', a);
-    const r = fresh(['d.json', 'un.json']); assert.deepStrictEqual([r.status, r.stdout], [3, '決まらない: fixes[0].title\n']); assert.match(r.stderr, /^理由: 決まらない: fixes\[0\]\.title\nユーザーが次にすること: /);
+    const r = fresh(['d.json', 'un.json']); assert.deepStrictEqual([r.status, r.stdout], [6, '決まらない: fixes[0].title\n']); assert.match(r.stderr, /^理由: 決まらない: fixes\[0\]\.title\nユーザーが次にすること: /);
   });
   t('決めてほしいことの実際の表示は、下書きに文があれば下書きのものを使い、texts.json のものは読まない', () => {
     const d = draft(); d.decisions[0].actual = '下書きの文。'; write('d2.json', d);

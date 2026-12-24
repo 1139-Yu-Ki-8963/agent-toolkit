@@ -39,5 +39,6 @@ test('heldRows は、4 点の点検を通っていない保留の行を外れに
   const rows = [['T-1', '保留(外部の事情)', ok], ['T-2', '保留(外部の事情)', '操作する人 外れた、事前データと場面 通った、手順のとおり 通った、確かめる文 通った']];
   const out = heldRows({ cols, rows }, { cols: pcols, rows: [] }, '仕分け.json', '突き合わせ.json');
   assert.equal(out.length, 1);
+  // 1 行目の指摘が、T-2 を指すことを確かめるため
   assert.match(out[0], /T-2/);
 });

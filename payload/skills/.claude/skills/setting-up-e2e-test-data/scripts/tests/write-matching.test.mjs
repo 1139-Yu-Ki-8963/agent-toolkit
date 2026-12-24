@@ -90,11 +90,12 @@ test('元の文か直す案が変わった行の承認は「未承認」に戻�
   fs.rmSync(target);
   const r = run(e2e, '結合', json, casesPath);
   assert.equal(r.status, 1);
+  // 決まった値の外だというエラーが出ることを確かめるため
   assert.match(r.stderr, /決まった値/);
   assert.equal(fs.existsSync(target), false);
 });
 
-test('中身が同じなら書かず、この実行の前からあり中身が違うときは終了コード 3 で止まり、--yes か --written で書く', () => {
+test('中身が同じなら書かず、この実行の前からあり中身が違うときは終了コード 4 で止まり、--yes か --written で書く', () => {
   const { e2e, casesPath, json, target } = setup('b');
   run(e2e, '結合', json, casesPath);
   let r = run(e2e, '結合', json, casesPath);
@@ -102,7 +103,7 @@ test('中身が同じなら書かず、この実行の前からあり中身が�
   assert.equal(JSON.parse(r.stdout).書いた, false);
   fs.writeFileSync(target, '{}\n');
   r = run(e2e, '結合', json, casesPath);
-  assert.equal(r.status, 3);
+  assert.equal(r.status, 4);
   assert.deepEqual(JSON.parse(r.stdout).上書きするファイル, ['cases/結合/突き合わせ.json']);
   assert.equal(fs.readFileSync(target, 'utf8'), '{}\n');
   assert.equal(run(e2e, '結合', json, casesPath, '--written').status, 0);
@@ -116,7 +117,9 @@ test('前の写しを読めないときは終了コード 1 と理由の 2 行�
   fs.rmSync(path.join(e2e, 'work', '.e2e', '突き合わせ-結合.前.json'));
   const r = run(e2e, '結合', json, casesPath);
   assert.equal(r.status, 1);
+  // 前の写しを読めないという理由の行を確かめるため
   assert.match(r.stderr, /^理由: 読めない: .*突き合わせ-結合\.前\.json$/m);
+  // ユーザーが次にすることの行が出ることを確かめるため
   assert.match(r.stderr, /^ユーザーが次にすること: /m);
   assert.equal(run(e2e, '結合').status, 2);
   fs.writeFileSync(json, '{"行":[]}');

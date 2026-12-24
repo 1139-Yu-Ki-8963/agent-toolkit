@@ -1,0 +1,12 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "この実行で書いたファイル",
+  "description": "この実行で書いたファイル",
+  "type": "array",
+  "items": {
+    "type": "string",
+    "minLength": 1,
+    "description": "e2e のフォルダからのパス"
+  },
+  "uniqueItems": true
+}

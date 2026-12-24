@@ -32,6 +32,7 @@ const syncRoles = (infoRel) => {
   const acc = d?.categories?.アカウント;
   if (!Array.isArray(acc?.roles) || !acc.roles.every((x) => x.description === 'できる仕事')) return;
   const env = parseEnv(fs.readFileSync(up, 'utf8'));
+  // users.env の変数の名前から利用者の名前を重なりなく取り出し、順を固定するために並べ替える
   const keys = [...new Set(Object.keys(env).map((k) => k.match(/^E2E_USER_([A-Za-z0-9_]+)_(ID|ROLE|PASSWORD)$/)?.[1]).filter(Boolean))].sort();
   const roles = [...new Set(keys.filter((k) => ['ID', 'ROLE', 'PASSWORD'].every((x) => (env[`E2E_USER_${k}_${x}`] ?? '') !== '')).map((k) => env[`E2E_USER_${k}_ROLE`]))];
   acc.roles = roles.map((name, i) => ({ id: `role-${i + 1}`, name, description: 'できる仕事', evidence: EV }));
@@ -113,6 +114,7 @@ const USERS_LIB = [
   '  if (!existsSync(file)) return [];',
   "  const env = parseEnv(readFileSync(file, 'utf8'));",
   "  const whole = (k) => ['ID', 'ROLE', 'PASSWORD'].every((x) => (env[`E2E_USER_${k}_${x}`] ?? '') !== '');",
+  // 書き込む lib/users.mjs が、_ID で終わる変数の名前から利用者の名前を取り出せるようにするため
   '  const keys = Object.keys(env).map((k) => k.match(/^E2E_USER_([A-Z0-9_]+)_ID$/)?.[1]).filter(Boolean).filter((k) => !dropIncomplete || whole(k)).sort();',
   "  return keys.map((key) => ({ name: nameOf(key), role: env[`E2E_USER_${key}_ROLE`] ?? '', username: env[`E2E_USER_${key}_ID`], password: env[`E2E_USER_${key}_PASSWORD`] ?? '' }));",
   '}',
@@ -200,8 +202,10 @@ try {
   // アカウント.roles は、users.env の役割と 1 行ずつ揃う(行が足りないときと、users.env にない行があるときは出す)。
   const rolesOnly = (names) => (d) => { d.categories.アカウント.roles = names.map((name, i) => ({ id: `role-${i + 1}`, name, description: '注文を扱う', evidence: EV })); };
   const rShort = run('accounts', '-', wi('info/準備情報-役割-足りない.json', rolesOnly(['店員'])));
+  // 出力に、users.env の役割「店長」の行がないという違反が出ることを確かめるため
   check('accounts は users.env の役割(店長)の行が アカウント.roles にないと出す', rShort.status === 1 && /アカウント\.roles に、secrets\/users\.env の役割「店長」の行が 0 行ある/.test(rShort.stdout), rShort.stdout);
   const rExtra = run('accounts', '-', wi('info/準備情報-役割-多い.json', rolesOnly(['店員', '店長', '誰か'])));
+  // 出力に、users.env にない役割「誰か」の行の違反が出ることを確かめるため
   check('accounts は users.env にない役割の行を アカウント.roles に持つと出す', rExtra.status === 1 && /アカウント\.roles の行「誰か」が、secrets\/users\.env のどの利用者の _ROLE とも同じ字でない/.test(rExtra.stdout), rExtra.stdout);
   check('accounts は アカウント.roles が users.env の役割と 1 行ずつ揃うと合格にする', run('accounts', '-', wi('info/準備情報-役割-揃う.json', rolesOnly(['店員', '店長']))).status === 0);
   // 準備情報の アカウント の欄の形。
@@ -282,6 +286,7 @@ try {
     // 3 行がそろわない既存の利用者が lib/users.mjs の users に残る(除かない)形の lib/users.mjs を作るため
     usersLib(USERS_LIB.replace('.filter((k) => !dropIncomplete || whole(k))', ''));
     const p1b = run('accounts', '-', 'info/準備情報.json');
+    // 出力に、3 行がそろわない利用者 ADMIN の名前が、秘密の値を含まずに出ることを確かめるため
     check('accounts は、3 行がそろわない既存の利用者を lib/users.mjs が除かないときに、その利用者の名前を出す', p1b.status === 1 && /lib\/users\.mjs の users に、3 行がそろわない既存の利用者 ADMIN がいる/.test(p1b.stdout) && noValues(p1b.stdout, ['admin.r5t1', 'Zq9-admin-Hh3', 'Zq9-clerk-Xw7']), p1b.stdout);
     usersLib();
     sec(S1);
@@ -376,6 +381,7 @@ try {
 
   // undecided: 例 1(注文の一覧と詳細)は、準備の仮-番号と、文言のない期待結果の行が、種類「値を決めていない」と提案の行を持つ。
   const UND = '| ID | 前提条件 | 準備 | 手順 | 期待結果 |\n|---|---|---|---|---|\n'
+    // 表の前提条件に、/orders/:id の形の画面と仮の番号を持つ行を作るため
     + '| TC-011 | だれ: 店長。画面: 注文の詳細(/orders/:id)。データ: 注文が 1 件ある。 | 注文の番号: 仮-2 | 1. 「取り消す」を押す。 | 1. 「取り消し」と出る。 |\n'
     + '| TC-012 | だれ: 店長。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | なし | 1. 「返金」を押す。 | 1. 注文の状態の表示が変わる。 |\n';
   w('元/テストケース-値.json', UND);
@@ -398,6 +404,7 @@ try {
     + '| TC-021 | だれ: 店長。画面: 決済(仮-4)。データ: 注文が 1 件ある。 | なし | 1. 「支払う」を押す。 | 1. 「支払い済み」と出る。 |\n'
     + '| TC-022 | だれ: 店長。画面: 返金(https://shop.example.com/refunds、仮-5)。データ: 注文が 1 件ある。 | なし | 1. 「返金する」を押す。 | 1. 「返金済み」と出る。 |\n'
     + '| TC-023 | だれ: 店長。画面: 決済(仮-4)。データ: 注文が 1 件ある。 | なし | 1. 「支払う」を押す。 | 1. 「支払い済み」と出る。 |\n');
+  // 突き合わせの表に、値を決めていない行と、仮の番号を持つ提案の行を作るため
   w(M('画面'), `| ID | 種類 |\n|---|---|\n| TC-021 | 値を決めていない |\n| TC-022 | 一致 |\n| TC-023 | 値を決めていない |\n\n${PROPOSAL}| TC-021 | 画面: 決済(仮-4)。 | 画面: 決済(<決める値: 決済の画面の URL>)。 | テストケースが画面の URL を決めていない(仮-4)。決める値がない | |\n| TC-023 | 画面: 決済(仮-4)。 | 画面: 決済(/orders/:id/pay)。 | テストケースが値を決めていない(仮-4)。docs/設計/決済.md:5 | |\n`);
   const us = run('undecided', '元/テストケース-画面.json', M('画面'));
   // 出力の行を、一部の字「TC-021」で見分けるため
@@ -440,11 +447,13 @@ try {
   w('cases/形/テストケースの場所.json', JSON.stringify({ 'テストケースの JSON': '/srv/docs/テストケース-結合.json' }));
   check('schema place は決まった形を合格にする', run('schema', 'place', 'cases/形/テストケースの場所.json').status === 0);
   w('cases/形/場所-外れ.json', JSON.stringify({ 'テストケースの JSON': 'docs/相対.json' }));
+  // 出力に、絶対パスでないという違反が出ることを確かめるため
   check('schema place は絶対パスでない値を 1 にする', run('schema', 'place', 'cases/形/場所-外れ.json').status === 1 && /絶対パスでない/.test(run('schema', 'place', 'cases/形/場所-外れ.json').stdout));
   w(M('形'), JSON.stringify({ 工程: '結合', 行: [{ ID: 'TC-001', 種類: '一致', 扱い: '期待結果のまま書く', アプリの実際: 'なし', 不具合の候補: 'いいえ', つながり: 'なし', 根拠: 'src/a.ts:1' }], テストケースの修正の提案: [{ ID: 'TC-001', 元の文: 'a', 直す案: 'b', 根拠: 'docs/x.md:1', 承認: '未承認' }] }));
   check('schema matching は決まった形を合格にする', run('schema', 'matching', M('形')).status === 0);
   w(M('形外'), JSON.stringify({ 工程: '結合', 行: [{ ID: 'TC-001', 種類: '一致', 扱い: '期待結果のまま書く', アプリの実際: '', 不具合の候補: 'いいえ', つながり: 'なし' }], テストケースの修正の提案: [{ ID: 'TC-001', 元の文: 'a', 直す案: 'b', 根拠: 'docs/x.md:1', 承認: '' }] }));
   const sm = run('schema', 'matching', M('形外'));
+  // 出力に、欄の抜け、空の値、決まった値の外の 3 つの違反が出ることを確かめるため
   check('schema matching は欄の抜けと空の値と承認の外の値を 1 にする', sm.status === 1 && /根拠: 欄がない/.test(sm.stdout) && /アプリの実際: 空の値/.test(sm.stdout) && /承認: 決まった値/.test(sm.stdout), sm.stdout);
   w('cases/形/テストデータの計画.json', JSON.stringify({ 工程: '結合', 行: [{ ID: 'TC-001', 作るデータ: 'なし', 作るとき: 'なし', 消すとき: 'なし', 消し方: 'なし', 読むデータ: 'なし', fixture: 'なし' }], 作らない理由: [], fixtureごとの作るデータ: [], 決めた経緯: ['見本'], アプリが書く表: [] }));
   check('schema plan は決まった形を合格にする', run('schema', 'plan', 'cases/形/テストデータの計画.json').status === 0);
@@ -741,6 +750,7 @@ try {
   const pz = urls(MD1, GUIDE_URL, {
     'cases/結合/結合-TC-001.e2e.ts': [
       "const t = `${await app.open('/admin')}`;",
+      // 引用符を含む正規表現のあとの app.open を、検査が読み落とさないかを試す行を作るため
       "const r = /'/; await app.open('/admin2');",
       "await app['go' + 'to']('/admin');",
       "const f = page.goto;",
@@ -939,18 +949,23 @@ try {
     check('counts は、DB から取り直した表の一覧にあり tables にない表を出す', gap.status === 1 && /login_logs: DB から取り直した表の一覧にあり、work\/results\/try\/counts\.json の tables にない/.test(gap.stdout), gap.stdout);
     w('work/results/try/counts.json', JSON.stringify({ ...C1, tables: [...C1.tables, 'audit_logs'], before: { ...C1.before, audit_logs: 0 }, after: { ...C1.after, audit_logs: 0 } }));
     const extra = counts('info/準備情報-数-取り直し.json');
+    // 出力に、取り直した一覧にない表 audit_logs の行が出ることを確かめるため
     check('counts は、tables にあり DB から取り直した表の一覧にない表を出す', extra.status === 1 && /audit_logs: work\/results\/try\/counts\.json の tables にあり、DB から取り直した表の一覧にない/.test(extra.stdout), extra.stdout);
     // DB のコマンドを実行できないとき: 起動済みの環境は違反、実行のたびに立てて止める環境は、実行のあとに DB がないので違反にしない。
     w('work/results/try/counts.json', JSON.stringify(C1));
     const gone = (d) => { live(d); d.categories.データ.db.command = v(JSON.stringify([path.join(tmp, 'ない-psql')])); };
     const down = counts(wi('info/準備情報-数-つながらない.json', counting(Q1, 'なし', [['sessions', 'ユーザー名の頭が e2e- の行'], ['login_logs', 'ユーザー名の頭が e2e- の行']]), gone));
+    // 出力に、DB の表の一覧を取り直せないという違反が出ることを確かめるため
     check('counts は、起動済みの環境の DB の表の一覧を取り直せないときを出す', down.status === 1 && /DB の表の一覧を取り直せない/.test(down.stdout), down.stdout);
     const stopped = counts(wi('info/準備情報-数-止めた.json', counting(Q1, 'なし', [['sessions', 'ユーザー名の頭が e2e- の行'], ['login_logs', 'ユーザー名の頭が e2e- の行']]), (d) => { gone(d); d.categories.環境.shape.shape = v('実行のたびに立てて止める'); }));
+    // 出力に、違反にせず「取り直さなかった」と出ることを確かめるため
     check('counts は、実行のたびに立てて止める環境の DB の表の一覧を取り直せないときを、違反にせず「取り直さなかった」で出す', stopped.status === 0 && /表の一覧を取り直さなかった: DB の表の一覧を取り直せない/.test(stopped.stdout), stopped.stdout);
     const noList = counts(wi('info/準備情報-数-不明.json', counting(Q1, 'なし', [['sessions', 'ユーザー名の頭が e2e- の行'], ['login_logs', 'ユーザー名の頭が e2e- の行']]), (d) => { live(d); d.categories.データ.db.command = v('psql'); }));
+    // 出力に、データ.db.command が JSON の配列でないという違反が出ることを確かめるため
     check('counts は、データ.db.command が JSON の配列でないときを出す', noList.status === 1 && /データ\.db\.command が、コマンドと引数の JSON の配列/.test(noList.stdout), noList.stdout);
     w('lib/data.ts', `export const LIST_TABLES_QUERY = \`${Q1}\`;\n`);
     const noFn = counts('info/準備情報-数-取り直し.json');
+    // 出力に、lib/data.ts が listColumns を export しないという違反が出ることを確かめるため
     check('counts は、lib/data.ts が listColumns を export しないときを出す', noFn.status === 1 && /lib\/data\.ts が、listColumns を export しない/.test(noFn.stdout), noFn.stdout);
     rm('lib/data.ts');
   }
@@ -1116,6 +1131,7 @@ try {
     check('secrets は同じ利用者の役割の字の中のパスワードの一致を違反にしない', run('secrets').status === 0);
     w('lib/a.ts', "const p = 'keeper';\n");
     const rro = run('secrets');
+    // 出力の違反が lib/a.ts の 1 件で、役割の字の行と別の利用者の名前が出ないことを確かめるため
     check('secrets は同じ利用者の役割の字の外に出たパスワードを違反にする', rro.status === 1 && /lib\/a\.ts: 秘密の値が 1 種類ある/.test(rro.stdout) && !/info\/役割\.txt/.test(rro.stdout) && !/keeper/.test(rro.stdout), rro.stdout);
     rm('info/役割.txt'); rm('lib/a.ts');
     sec(S1);
@@ -1153,7 +1169,24 @@ try {
     fs.appendFileSync(path.join(repo, '.git', 'info', 'exclude'), 'e2e/secrets/\ne2e/work/\n');
     const g1s = inRepo();
     check('secrets は .git/info/exclude に e2e/secrets/ があると合格にする', g1s.status === 0, g1s.stdout);
+    // *.env の行だけでは、secrets/ のほかのファイルが git に載るので、違反にすることを確かめるため
+    fs.writeFileSync(path.join(repo, '.git', 'info', 'exclude'), '*.env\n');
+    const g2 = inRepo();
+    // 出力に、secrets/ が git の除外にないという違反が出ることを確かめるため
+    check('secrets は、*.env の行だけのとき、secrets/ が git の除外にないと出す', g2.status === 1 && /secrets\/ が git の除外にない/.test(g2.stdout), g2.stdout);
     rm('app-git');
+    // e2e/ が git のルートの下のフォルダにあるときは、git のルートからのパスの行だけを合格にすることを確かめるため
+    const nestedRoot = path.join(tmp, 'nested-git');
+    const nestedE2e = path.join(nestedRoot, 'apps', 'shop', 'e2e');
+    fs.mkdirSync(path.join(nestedE2e, 'secrets'), { recursive: true });
+    spawnSync('git', ['init', '-q', nestedRoot], { env: gitEnv });
+    fs.writeFileSync(path.join(nestedE2e, 'secrets', 'users.env'), env3(U_CLERK));
+    const nestedRun = (line) => { fs.mkdirSync(path.join(nestedRoot, '.git', 'info'), { recursive: true }); fs.writeFileSync(path.join(nestedRoot, '.git', 'info', 'exclude'), line); return spawnSync(process.execPath, [script, nestedE2e, 'secrets'], { encoding: 'utf8', env: gitEnv }); };
+    const n0 = nestedRun('e2e/secrets/\n');
+    check('secrets は、git のルートの下のアプリで、アプリからのパスの行だけのとき、違反にする', n0.status === 1, n0.stdout + n0.stderr);
+    const n1 = nestedRun('apps/shop/e2e/secrets/\n');
+    check('secrets は、git のルートの下のアプリで、git のルートからのパスの行があると合格にする', n1.status === 0, n1.stdout + n1.stderr);
+    rm('nested-git');
   }
 
   // ── passwords: secrets の _PASSWORD の値が、利用者の名前、_ROLE、lib/ と cases/ のテストの題名、準備情報の文字の値に含まれないか。──
@@ -1197,6 +1230,7 @@ try {
   check('tryfiles は cases/<工程>/ の試しのファイルを出す', tf.status === 1 && /cases\/結合\/試し-TC-001\.e2e\.ts: 試しのファイルが残っている/.test(tf.stdout), tf.stdout);
   w('cases/単体/試し-TC-001.e2e.ts', '');
   const other = run('tryfiles', '結合');
+  // 出力の「ほかの工程の残り」が単体の行にだけ付き、結合の行に付かないことを確かめるため
   check('tryfiles は、ほかの工程の残りにそう書き、この工程の行には書かない', other.status === 1 && /cases\/単体\/試し-TC-001\.e2e\.ts: 試しのファイルが残っている\(ほかの工程の残り/.test(other.stdout) && /cases\/結合\/試し-TC-001\.e2e\.ts: 試しのファイルが残っている(?!\()/.test(other.stdout), other.stdout);
   rm('cases/単体/試し-TC-001.e2e.ts');
   rm('cases/結合/試し-TC-001.e2e.ts');
@@ -1242,8 +1276,10 @@ try {
   // 出力の行を、一部の字「checkColumn が「orders」」で見分けるため
   check('info は形に合わない確かめに使う表と列と、E2E- で始まらない目印を出す', in8.status === 1 && /checkColumn が「orders」/.test(in8.stdout) && /marker が「TEST-」で、E2E- で始まらない/.test(in8.stdout), in8.stdout);
   const inDb = gi('info/準備情報-DB のコマンド.json', (d) => { d.categories.データ.db.kind = v('postgres'); d.categories.データ.db.command = v("['docker', 'exec', '-i', 'shop-e2e-db', 'psql']"); });
+  // 出力に、db.command が JSON の配列として読めない違反と直し方が出ることを確かめるため
   check('info は、データ.db.command が JSON の配列として読めないときを、直し方を添えて出す', inDb.status === 1 && /db\.command\.value: .*JSON の配列として読めない。直し方: .*二重引用符の JSON の配列/.test(inDb.stdout), inDb.stdout);
   const inHead = gi('info/準備情報-頭.json', (d) => { d.categories.画面.facts[0].value = '/app'; d.categories.ログイン.urls = { loginUrl: v('/login'), homeUrl: v('/app/orders') }; });
+  // 出力に、公開パスの頭がない loginUrl だけが出て、homeUrl が出ないことを確かめるため
   check('info は、公開パスの頭を含まないログインの画面のパスを出す', inHead.status === 1 && /ログイン\.urls\.loginUrl\.value: 「\/login」が、公開パスの頭 \/app で始まらない/.test(inHead.stdout) && !/homeUrl/.test(inHead.stdout), inHead.stdout);
   const in9 = gi('info/準備情報-選択肢.json', (d) => { d.categories.環境.shape.shape = v('その都度'); d.categories.データ.db.kind = v('oracle'); });
   // 出力の行を、一部の字「"その都度" は」で見分けるため
@@ -1303,11 +1339,13 @@ try {
   w('work/results/prep/report-paths-違う.json', report([[[PG, '/app/rooms を開ける'], 'failed'], [['[準備] テスト用の DB の操作', '/app/login を開ける'], 'passed']]));
   const pa = run('paths', 'work/results/prep/report-paths-違う.json', pInfo);
   check('paths の直し方は、工程に絞った prep:check を案内する', pa.stdout.includes('npm run prep:check -- lib/ cases/<工程>/ を実行し直す'), pa.stdout);
+  // 出力に、落ちたパスとテストのないパスが、直し方を添えて出ることを確かめるため
   check('paths は、落ちたかテストのないパスを、直し方を添えて出す(別の群の同じ題名は数えない)', pa.status === 1 && /\/app\/rooms: テスト「\/app\/rooms を開ける」が failed/.test(pa.stdout) && /\/app\/login: 群「\[準備\] 画面のパス」に、テスト「\/app\/login を開ける」がない/.test(pa.stdout) && /直し方: .*公開パスの頭/.test(pa.stdout), pa.stdout);
   // 画面の一覧(画面.screens)の url も、:名前 を持たないものは、ログインの 2 つのパスと同じに、合格したテストを求める
   const sInfo = wi('info/準備情報-パス-画面.json', (d) => { d.categories.画面.facts[0].value = '/app'; d.categories.ログイン.urls = { loginUrl: v('/app/login'), homeUrl: v('/app/rooms') }; d.categories.画面.screens = [scr('部屋の詳細', '/app/rooms/:id'), scr('備品の一覧', '/app/items')]; });
   w('work/results/prep/report-paths-画面.json', report([[[PG, '/app/rooms を開ける'], 'passed'], [[PG, '/app/login を開ける'], 'passed']]));
   const ps = run('paths', 'work/results/prep/report-paths-画面.json', sInfo);
+  // 出力に、テストのない url の違反が出て、:id を持つ url が出ないことを確かめるため
   check('paths は、画面.screens の url のテストがないときに出し、:名前 を持つ url は求めない', ps.status === 1 && /\/app\/items: 群「/.test(ps.stdout) && !ps.stdout.includes(':id'), ps.stdout);
   w('work/results/prep/report-paths-画面-合格.json', report([[[PG, '/app/rooms を開ける'], 'passed'], [[PG, '/app/login を開ける'], 'passed'], [[PG, '/app/items を開ける'], 'passed']]));
   check('paths は、画面.screens の url のテストも合格していれば合格にする', run('paths', 'work/results/prep/report-paths-画面-合格.json', sInfo).status === 0, run('paths', 'work/results/prep/report-paths-画面-合格.json', sInfo).stdout);
@@ -1426,6 +1464,11 @@ docker(['compose', '-p', 'shop-e2e', 'down', '-v']);
     const miss = run('parts', pinfo([{ file: 'lib/users.mjs', template: 'lib/users.mjs の雛形', version: '1.0.0', wrote: 'x', lastCheck: '未確認' }, { file: 'lib/auth.setup.e2e.ts', template: 'x', version: '1.0.0', wrote: 'x', lastCheck: '未確認' }]));
     // 出力の行を、一部の字「screens/members/adapter.ts」で見分けるため
     check('parts は、一覧にないプロジェクトのファイルと、ないファイルを出す', miss.status === 1 && /screens\/members\/adapter\.ts: プロジェクトが持つファイルなのに/.test(miss.stdout) && /lib\/auth\.setup\.e2e\.ts: 一覧にあるのに、ファイルがない/.test(miss.stdout), miss.stdout);
+    // automating-e2e-test-execution が追加した部品は、雛形の行を持たず、一覧の版が「なし」になる
+    rm('screens'); w('lib/orders.ts', '// プロジェクトが持つ。スキルは上書きしない\nexport const y = 1;\n');
+    const noHead = (version) => run('parts', pinfo([{ file: 'lib/users.mjs', template: 'lib/users.mjs の雛形', version: '1.0.0', wrote: 'x', lastCheck: '合格' }, { file: 'lib/orders.ts', template: 'なし', version, wrote: 'x', lastCheck: '合格' }]));
+    const none = noHead('なし');
+    check('parts は、版が「なし」のファイルに雛形の行を求めず、版があるのに雛形の行がないファイルを出す', none.status === 0 && noHead('1.0.0').status === 1, none.stdout);
     check('parts は、準備情報の引数がないと 2', run('parts').status === 2);
     rm('lib'); rm('screens');
   }
@@ -1443,10 +1486,13 @@ docker(['compose', '-p', 'shop-e2e', 'down', '-v']);
     let r = two(now, old);
     check('needs は先に準備したほかの工程の行を、外れにしない', r.status === 0, r.stdout);
     r = two(now, old, need('在庫が 1 つある', ['TC-900']));
+    // 出力に、どの工程の組にも合わない行だけが外れとして出ることを確かめるため
     check('needs はどの工程の組にも合わない行を外れにする', r.status === 1 && /「在庫が 1 つある」は、テストケースの JSON の前提条件にない/.test(r.stdout) && !/会員/.test(r.stdout), r.stdout);
     r = two(now, need('会員が 1 人いる', ['TC-102']));
+    // 出力に、ID が違う行が外れとして出ることを確かめるため
     check('needs は文が同じで ID が違うほかの工程の行を外れにする', r.status === 1 && /「会員が 1 人いる」は、テストケースの JSON の前提条件にない/.test(r.stdout), r.stdout);
     r = two(old);
+    // 出力に、いまの工程の行の抜けが出ることを確かめるため
     check('needs はいまの工程の行の抜けを外れにする', r.status === 1 && /「注文が 1 件ある」の行がない/.test(r.stdout), r.stdout);
     wi('info/準備情報-二工程.json', datas([now, old]));
     w('work/results/two/setup.json', report([[['setup', 'clerk でログインする'], 'passed'], [['setup', 'manager でログインする'], 'passed']]));
@@ -1462,9 +1508,11 @@ docker(['compose', '-p', 'shop-e2e', 'down', '-v']);
     r = urls(MD_U, login, files('/members'));
     check('urls はほかの工程のテストのファイルを、その工程の行の URL で合格にする', r.status === 0, r.stdout);
     r = urls(MD_U, login, files('/orders'));
+    // 出力に、行にない URL を開く単体のファイルが出ることを確かめるため
     check('urls はほかの工程のファイルが、その工程の行にない URL を開くと外れにする', r.status === 1 && /cases\/単体\/単体-TC-101\.e2e\.ts/.test(r.stdout), r.stdout);
     rm('cases/単体/テストケースの場所.json');
     r = urls(MD_U, login, files('/members'));
+    // 出力に、ID を持たない部品が URL を開く違反が出ることを確かめるため
     check('urls は場所のファイルがない置き場のファイルが URL を開くと外れにする', r.status === 1 && /テストケースの ID を持たない部品は URL を開かない/.test(r.stdout), r.stdout);
     rm('cases/単体');
     rm('cases/結合/結合-TC-001.e2e.ts');
@@ -1476,12 +1524,15 @@ docker(['compose', '-p', 'shop-e2e', 'down', '-v']);
     const row = `${PROPOSAL}| TC-003 | 決済 | 決済(/pay) | テストケースが画面の URL を決めていない。 | する |\n`;
     const go = (url, now) => { w('元/テストケース-URL の提案.json', md(url)); w(P('URL の提案'), row); w(M('URL の提案'), now); return run('proposals', M('URL の提案'), P('URL の提案'), '元/テストケース-URL の提案.json'); };
     let r = go('/pay', PROPOSAL);
+    // 出力に、TC-003 が片づいた提案として出ることを確かめるため
     check('proposals は URL が決まった提案の行が消えたのを、片づいた提案にする', r.status === 0 && /元の JSON で片づいた提案: TC-003/.test(r.stdout), r.stdout);
     r = go('なし', PROPOSAL);
     check('proposals は画面の括弧の中が URL でない字のとき、消えた提案の行を外れにする', r.status === 1, r.stdout);
     r = go('/pay', row);
+    // 出力に、TC-003 の承認の行が残る違反が出ることを確かめるため
     check('proposals は URL が決まったのに承認の行が残ると外れにする', r.status === 1 && /TC-003: 承認が「する」で/.test(r.stdout), r.stdout);
     r = go('仮-2', PROPOSAL);
+    // 出力に、TC-003 の提案の行が消された違反が出ることを確かめるため
     check('proposals は URL が仮のままで提案の行が消えると外れにする', r.status === 1 && /TC-003: 前の突き合わせの承認「する」の行が、消されて/.test(r.stdout), r.stdout);
     r = go('仮-2', row);
     check('proposals は URL が仮のままで承認の行が残るのを合格にする', r.status === 0, r.stdout);
@@ -1493,14 +1544,18 @@ docker(['compose', '-p', 'shop-e2e', 'down', '-v']);
     const value = '| MB-05 | 確認メールのリンク 1 つ(用意の仕方は仮-5)。 | 確認メールのリンク 1 つ(<決める値: 用意の仕方>)。 | テストケースが値を決めていない(仮-5)。決める値がない | する |\n';
     const go = (prep, before, now) => { w('元/テストケース-外部の提案.json', md(prep)); w(P('外部の提案'), before); w(M('外部の提案'), now); return run('proposals', M('外部の提案'), P('外部の提案'), '元/テストケース-外部の提案.json'); };
     let r = go('確認URL: /members/confirm。', PROPOSAL + url, PROPOSAL);
+    // 出力に、MB-05 が片づいた提案として出ることを確かめるため
     check('proposals は外部の行の URL が準備で決まった提案の行が消えたのを、片づいた提案にする', r.status === 0 && /元の JSON で片づいた提案: MB-05/.test(r.stdout), r.stdout);
     r = go('確認URL: /members/confirm。', PROPOSAL + url, PROPOSAL + url);
+    // 出力に、MB-05 の承認の行が残る違反が出ることを確かめるため
     check('proposals は外部の行の URL が決まったのに承認の行が残ると外れにする', r.status === 1 && /MB-05: 承認が「する」で/.test(r.stdout), r.stdout);
     for (const prep of ['なし', '確認URL: 仮-5。一覧URL: /list。', '確認URL: <決める値: URL>。一覧URL: /list。', '確認URL: /members/confirm?token=仮-5。', '確認URL: /members/confirm/<決める値:token>。']) {
       r = go(prep, PROPOSAL + url, PROPOSAL);
+      // 出力に、MB-05 の提案の行が消された違反が出ることを確かめるため
       check(`proposals は外部の行の URL が決まっていないとき(準備「${prep}」)、消えた提案の行を外れにする`, r.status === 1 && /MB-05: 前の突き合わせの承認「する」の行が、消されて/.test(r.stdout), r.stdout);
     }
     r = go('確認メールのリンク 1 つ(用意の仕方は仮-5)。確認URL: /members/confirm。', PROPOSAL + url + value, PROPOSAL);
+    // 出力に、MB-05 が片づいた提案と消された違反の両方で出て、「消されて」が 1 回だけであることを確かめるため
     check('proposals は外部の行の URL が決まっても、同じ行の値の提案が消えると外れにする', r.status === 1 && /MB-05: 前の突き合わせの承認「する」の行が、消されて/.test(r.stdout) && /元の JSON で片づいた提案: MB-05/.test(r.stdout) && (r.stdout.match(/消されて/g) ?? []).length === 1, r.stdout);
   }
   // 「なし(外部: …)」の行の提案で、画面が URL を持つ画面に直された行も、片づいた提案にする。仮の値を持つ URL は、片づいていない。
@@ -1509,15 +1564,19 @@ docker(['compose', '-p', 'shop-e2e', 'down', '-v']);
     const url = '| MB-05 | 準備した確認メールのリンクを押す。 | ブラウザのアドレス欄に「<決める値: 確認メールのリンクの URL>」を入れて開く。 | テストケースが画面の URL を決めていない(外部: 確認メール)。決める値がない | する |\n';
     const go = (u) => { w('元/テストケース-外部の画面.json', md(u)); w(P('外部の画面'), PROPOSAL + url); w(M('外部の画面'), PROPOSAL); return run('proposals', M('外部の画面'), P('外部の画面'), '元/テストケース-外部の画面.json'); };
     let r = go('/members/confirm');
+    // 出力に、MB-05 が片づいた提案として出ることを確かめるため
     check('proposals は外部の行の画面が URL を持つ画面に直されたら、片づいた提案にする', r.status === 0 && /元の JSON で片づいた提案: MB-05/.test(r.stdout), r.stdout);
     r = go('/members/confirm、仮-5');
+    // 出力に、仮の番号が残る MB-05 の消された違反が出ることを確かめるため
     check('proposals は直された画面の括弧に仮の番号が残れば、消えた提案の行を外れにする', r.status === 1 && /MB-05: 前の突き合わせの承認「する」の行が、消されて/.test(r.stdout), r.stdout);
   }
   // 失敗の文は標準エラーに出し、最後の行が直し方を持ち、標準出力に失敗の文を出さない
   {
     const bad = runRaw('pins');
+    // 「問題あり」と直し方が標準エラーにだけ出ることを確かめるため
     check('失敗の確かめは、標準エラーに「問題あり」と直し方を出し、標準出力に失敗の文を出さない', bad.status === 1 && /問題あり: pins \d+ 件。直し方: .+/.test(bad.stderr) && !/問題あり/.test(bad.stdout), bad.stdout + bad.stderr);
     const miss = runRaw('nothing');
+    // 標準エラーに、呼び出しの誤りと直し方が出ることを確かめるため
     check('確かめの名前がないときは、標準エラーに誤りと直し方を出して 2', miss.status === 2 && miss.stdout === '' && /呼び出しの誤り: .+。直し方: /.test(miss.stderr), miss.stderr);
   }
 } finally {

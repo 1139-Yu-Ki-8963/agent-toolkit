@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: step 6-2 が使う部品として、全プロジェクトで同じ固定の見本の画面(assets/見本の画面.html)の部品の使いみちを、決定の記録の値の決定(色、文字、余白、角、影)と、部品の決定の基本の作りで描く。部品と見本の画面の部品の対応は、タグと部品の使いみちの固定の表(ROLES)で決める。決めていない値と部品は、中立の見た目で描いてその部品の上か横に「決めていない」の点線の囲みを置き、外の仕組みの CSS でしか見た目が決まらない部品(定義がリポジトリにないクラスだけの作りと、部品の仕組みのタグ)はの上か横に「見た目は外の仕組みの CSS で決まる」の点線の囲みを置く。決めた部品も、同じタグの最初の要素の横に「決めた」の実線の囲みを置き、見本の画面の部品の使いみちに当たらない決めた部品は、undrawnParts が挙げる。決定の記録の項目「画面に出た部品の見た目」を持つ部品の使いみち(標準のタグ)は、その見た目の 10 の欄の値で描き(looksCss。要素に data-ds-look を付ける)、印を「決めた(画面で測った): <部品の使いみち>」にし、独自のタグの部品の決定も、その使いみちの見本の部品に当てはめて、描けない部品に挙げない。決めていない部品のすべての要素には data-undecided、外の仕組みの CSS で決まる部品のすべての要素には data-external-style の属性を、部品の名前を値にして付ける
+// 目的: build-html.mjs が使う部品として、全プロジェクトで同じ固定の見本の画面(assets/見本の画面.html)の部品の使いみちを、決定の記録の値の決定(色、文字、余白、角、影)と、部品の決定の基本の作りで描く。部品と見本の画面の部品の対応は、タグと部品の使いみちの固定の表(ROLES)で決める。決めていない値と部品は、中立の見た目で描いてその部品の上か横に「決めていない」の点線の囲みを置き、外の仕組みの CSS でしか見た目が決まらない部品(定義がリポジトリにないクラスだけの作りと、部品の仕組みのタグ)はの上か横に「見た目は外の仕組みの CSS で決まる」の点線の囲みを置く。決めた部品も、同じタグの最初の要素の横に「決めた」の実線の囲みを置き、見本の画面の部品の使いみちに当たらない決めた部品は、undrawnParts が挙げる。決定の記録の項目「画面に出た部品の見た目」を持つ部品の使いみち(標準のタグ)は、その見た目の 10 の欄の値で描き(looksCss。要素に data-ds-look を付ける)、印を「決めた(画面で測った): <部品の使いみち>」にし、独自のタグの部品の決定も、その使いみちの見本の部品に当てはめて、描けない部品に挙げない。決めていない部品のすべての要素には data-undecided、外の仕組みの CSS で決まる部品のすべての要素には data-external-style の属性を、部品の名前を値にして付ける
 // 引数: なし(部品。実行しない)
-// 読むもの: スキルの assets/見本の画面.html
+// 読むもの: スキルの assets/見本の画面.html。部品の sample-parts.mjs が、assets/標準のタグの名前.json と assets/画面のファイルの書き方.json を、references/ の同じ名前の形のファイル(標準のタグの名前.schema.json、画面のファイルの書き方.schema.json)で確かめてから読む
 // 書くもの: なし
 // 終了コード: なし
 import fs from 'node:fs';
@@ -69,6 +69,7 @@ export const TOKEN_USES = [
   ['rounded.md', 'メッセージの欄の角'],
   ['elevation.sm', 'メッセージの欄の影'],
 ];
+// CSS の変数の名前に「.」を使えない。
 export const varName = (token) => `--ds-${token.replace(/\./g, '-')}`;
 const v = (token, fallback) => `var(${varName(token)},${fallback})`;
 
@@ -95,6 +96,7 @@ export function baseCss() {
 
 // 決めた値の変数の宣言。決めたトークンだけを書く。
 export function varsCss(values) {
+  // 値が CSS の宣言の外に出ないように、区切りになる文字を除く。
   return `:root{${values.map((d) => `${varName(d.token)}:${String(d.value).replace(/[;{}<>\\]/g, '')}`).join(';')}}`;
 }
 
@@ -102,6 +104,7 @@ export function varsCss(values) {
 function partFor(std, parts) {
   return parts
     .filter((p) => standardTag(p.tag) === std && p.builds.some((b) => b.kind === '基本'))
+    // 同じタグの決定が 2 件以上あるときは、まとまりの番号の小さい決定を、見本の基本の作りにする。
     .sort((a, b) => compareGroups(a.group, b.group))[0] ?? null;
 }
 
@@ -180,6 +183,7 @@ export function renderScreen({ decisions, inventory, template = fs.readFileSync(
   const above = (mark) => (mark ? `<div class="ds-mark-row">${mark}</div>` : '');
   // 入力欄と選択欄の点線の囲みは、折り返しても離れないように、部品と縦にまとめる。
   const stacked = (mark, control) => (mark ? `<span class="ds-stack">${mark}${control}</span>` : control);
+  // 固定の見本の画面の置き場は、{{名前}}、{{open:名前|属性}}、{{close:名前}} の 3 つの形である。
   const html = template.replace(/\{\{(open:|close:)?([a-z-]+)(?:\|([^}]*))?\}\}/g, (all, kind, role, content = '') => {
     if (kind === 'close:') return `${element(role, '', true)}`;
     const e = element(role, content, false);

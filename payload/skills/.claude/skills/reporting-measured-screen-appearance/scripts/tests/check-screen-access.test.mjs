@@ -44,14 +44,22 @@ test('引用は画面のパスを持たなくてよく、つながりの行は�
   for (const bad of [{ ...link, ファイル: 'f.md' }, { ...link, 行: 6 }, { ...link, 引用: '| `perm:x` | 店員 |' }]) assert.match(check([link, bad])[0], /つながりの行\/1 が、その候補の行のつながりの行にない/);
 });
 
-test('コマンドは、外れのときに終了コード 1 で標準エラーに出し、引数が足りないときは 2', { skip: AJV_SKIP }, () => {
+test('コマンドは、形、引用、候補の行の外れのときに終了コード 1 で標準エラーに出し、合うときは 0、材料がないときと引数が足りないときは 2', { skip: AJV_SKIP }, () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-screen-access-'));
   try {
-    fs.writeFileSync(path.join(tmp, 'a.json'), JSON.stringify({ 判定した画面: [], 決まらない画面: [] }));
-    fs.writeFileSync(path.join(tmp, 'm.json'), JSON.stringify({ 権限のグループ: [{ 名前: '店員', 説明: '', 出典: [] }, { 名前: '店長', 説明: '', 出典: [] }], 利用者: [], 画面ごとの候補の行: [{ 画面のパス: '/a', 候補: [{ ファイル: 'd.md', 行: 3, 引用: '店長は /a を開ける', 前後の行: [] }] }] }));
-    const r = spawnSync(process.execPath, [path.join(HERE, '..', 'check-screen-access.mjs'), path.join(tmp, 'a.json'), path.join(tmp, 'm.json'), '/a'], { encoding: 'utf8' });
-    assert.equal(r.status, 1);
-    assert.match(r.stderr, /直し方/);
-    assert.equal(spawnSync(process.execPath, [path.join(HERE, '..', 'check-screen-access.mjs')], { encoding: 'utf8' }).status, 2);
+    const run = (access, ...args) => { fs.writeFileSync(path.join(tmp, '画面の権限.json'), typeof access === 'string' ? access : JSON.stringify(access)); return spawnSync(process.execPath, [path.join(HERE, '..', 'check-screen-access.mjs'), ...args], { encoding: 'utf8' }); };
+    fs.writeFileSync(path.join(tmp, 'd.md'), '1\n2\n店長は /a を開ける\n');
+    assert.equal(run({ 判定した画面: [row], 決まらない画面: [] }, tmp, tmp, '/a').status, 2, '権限の材料.json がないとき');
+    fs.writeFileSync(path.join(tmp, '権限の材料.json'), JSON.stringify({ 権限のグループ: [{ 名前: '店員', 説明: '', 出典: [] }, { 名前: '店長', 説明: '', 出典: [] }], 利用者: [], 画面ごとの候補の行: [{ 画面のパス: '/a', 候補: [{ ファイル: 'd.md', 行: 3, 引用: '店長は /a を開ける', 前後の行: [] }] }] }));
+    const good = run({ 判定した画面: [row], 決まらない画面: [] }, tmp, tmp, '/a');
+    assert.equal(good.status, 0, good.stderr);
+    // 抜け、形の外れ、JSON でない中身、文書の行にない引用の、4 つの外れ
+    for (const bad of [{ 判定した画面: [], 決まらない画面: [] }, { 判定した画面: [] }, '{', { 判定した画面: [{ ...row, 行: 1 }], 決まらない画面: [] }]) {
+      const r = run(bad, tmp, tmp, '/a');
+      assert.equal(r.status, 1, r.stderr);
+      assert.match(r.stderr, /直し方/);
+      assert.match(r.stderr, /理由: .*\nユーザーが次にすること: /);
+    }
+    assert.equal(run({ 判定した画面: [row], 決まらない画面: [] }).status, 2);
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 });

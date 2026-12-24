@@ -27,9 +27,11 @@ export function specificity(selector) {
     c += max[2];
     return ' ';
   });
+  // CSS の詳細度は、id、クラスと属性と疑似クラス、要素と疑似要素の 3 つの数で比べるので、記号の形ごとに分けて数える。:: を : と 2 重に数えないように、前後の : を外す
   a += (s.match(/#[\w-]+/g) || []).length;
   b += (s.match(/\.[\w-]+/g) || []).length + (s.match(/\[\]/g) || []).length + (s.match(/(?<!:):(?!:)[\w-]+/g) || []).length;
   c += (s.match(/::[\w-]+/g) || []).length;
+  // クラスや id の名前の中の英字を要素の名前と数えないように、先に消してから、つなぎの記号で分ける
   const tags = s.replace(/#[\w-]+|\.[\w-]+|\[\]|::?[\w-]+(?:\([^)]*\))?/g, ' ').split(/[\s>+~]+/).filter((t) => /^[a-zA-Z][\w-]*$/.test(t));
   c += tags.length;
   return [a, b, c];
@@ -37,6 +39,7 @@ export function specificity(selector) {
 
 // 色の文字列 1 つを、#rrggbb(アルファが 1 のとき)か rgba(r, g, b, a) の形にする。色でない文字列は、そのまま返す
 export function normalizeColor(text) {
+  // ブラウザは、同じ色を「,」区切りと空白と「/」区切りのどちらでも返すので、両方を同じ値として読む
   const m = String(text).trim().match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/i);
   if (!m) return String(text);
   const [r, g, b] = [m[1], m[2], m[3]].map((v) => Math.round(Number(v)));
@@ -48,6 +51,7 @@ export function normalizeColor(text) {
 
 // 文字列の中の rgb() と rgba() をすべて normalizeColor の形にする(枠線や影のように、色が文の中にあるとき)
 export function normalizeColorsIn(text) {
+  // 枠線や影の値は、色のほかに長さも持つので、色の部分だけを換えて、長さを残す
   return String(text).replace(/rgba?\([^)]*\)/gi, (m) => normalizeColor(m));
 }
 
@@ -59,6 +63,7 @@ export function classifySheet(source, { origin, cssFiles } = {}) {
   let u;
   try { u = new URL(source); } catch { return { ファイル: String(source), 種類: '外の css' }; }
   if (origin && u.origin !== origin) return { ファイル: String(source), 種類: '外の css' };
+  // リポジトリの css のパスは相対で始まるので、比べられるように先頭の / を外す
   const p = decodeURIComponent(u.pathname).replace(/^\/+/, '');
   if (!Array.isArray(cssFiles)) return { ファイル: p, 種類: '案件の css' };
   // URL のパスの後ろから短くしていき、リポジトリの css のパスの終わりと合う最初のものを探す(公開のパスの頭が、リポジトリのフォルダと違うことがあるため)
@@ -146,6 +151,7 @@ export function collectInPage(opts) {
   // 要素 1 つの、css のプロパティ 1 つの値を決めている宣言(なければ null)
   const winnerOf = (el, prop) => {
     let win = null;
+    // ブラウザが値を決める css の優先の順(!important、style 属性、詳細度、後に書いた宣言)と同じ順で比べ、画面に出た値を決めた宣言を選ぶ
     const better = (c) => {
       if (!win) return true;
       if (c.imp !== win.imp) return c.imp;
@@ -172,6 +178,7 @@ export function collectInPage(opts) {
       let cur = el;
       for (let depth = 0; cur && depth < 40; depth++) {
         const w = winnerOf(cur, prop);
+        // これらの語は、親か初めの値を使う指定で、値を決めた css ではないので、親へたどり続ける
         if (w && !/^(inherit|initial|unset|revert)/.test(w.v)) return { 元: w.from, セレクタ: w.sel };
         if (!INHERITED.has(prop)) break;
         cur = cur.parentElement;
@@ -211,6 +218,7 @@ export function collectInPage(opts) {
     const cs = getComputedStyle(el);
     if (!visible(el, cs)) continue;
     if (elements.length >= opts.limit) { skipped++; continue; }
+    // HTML の改行と字下げは画面に出ないので、1 つの空白にそろえ、見えている文と同じ形で残す
     const own = Array.from(el.childNodes).filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').replace(/\s+/g, ' ').trim().slice(0, 30);
     const tag = el.tagName.toLowerCase();
     elements.push({
@@ -239,6 +247,7 @@ export function stateScript() {
       const r = e.getBoundingClientRect();
       return r.width > 0 && r.height > 0;
     });
+    // 見出しの改行や連続の空白で、権限の誤りの文の途中が切れて見つからなくなるのを防ぐため、1 つの空白にそろえる
     return { origin: location.origin, 最終のパス: location.pathname, 応答の状態: nav && nav.responseStatus ? nav.responseStatus : 0, パスワード欄あり: pw, 見出し: (document.title + ' ' + (document.body ? document.body.innerText : '')).replace(/\s+/g, ' ').slice(0, 300) };
   };
   return `(${fn.toString()})()`;
@@ -246,10 +255,13 @@ export function stateScript() {
 
 // 画面が開けたかを決める。state は stateScript の結果、requested は依頼の画面のパス。開けたときは null、開けなかったときは理由の文を返す
 export function judgeOpened(state, requested) {
+  // 検索の条件や末尾の / だけが違う同じ画面を、別の画面に移ったと取り違えないため、外してから比べる
   const strip = (p) => String(p).split(/[?#]/)[0].replace(/\/+$/, '') || '/';
   if (state.応答の状態 >= 400) return `応答の状態が ${state.応答の状態} だった`;
   if (strip(state.最終のパス) !== strip(requested)) return `別の画面(${state.最終のパス})に移った`;
+  // ログインの画面そのものを頼まれたときは、パスワードの欄があっても正しく開けているため、除く
   if (state.パスワード欄あり && !/login|signin|sign-in|ログイン/i.test(requested)) return 'ログインの画面が出た';
+  // 権限の誤りを、応答の状態 200 のまま文だけで出すアプリがあるので、文でも見分ける。403 は、金額などの数字の一部に当てないため、語の境目を付ける
   if (/権限がありません|権限がない|アクセスできません|アクセス権|許可されていません|閲覧できません|Forbidden|Access Denied|Not Authorized|Unauthorized|\b403\b/i.test(state.見出し)) return '権限の誤りの画面が出た';
   return null;
 }

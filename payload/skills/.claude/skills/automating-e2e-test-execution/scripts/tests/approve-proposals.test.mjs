@@ -59,7 +59,9 @@ test('--all は、依頼の文に添えた答え(承認しない)を、未承認
   const r = run(e2e, '結合', '--all', 'しない');
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(read(file).テストケースの修正の提案.map((p) => p.承認), ['しない', 'しない', 'しない']);
+  // 出力の行「承認を書いた: …」が、ID と答えと件数を持って出ることを確かめるため
   assert.match(r.stdout, /承認を書いた: TC-03 = しない\(1 件\)/);
+  // 決まっている提案は書かないと、ID と今の答えを出すことを確かめるため
   assert.match(r.stdout, /決まっているので書かない: TC-09\(しない\)/);
 });
 
@@ -80,6 +82,7 @@ test('答えが「する」「しない」の外のときと、突き合わせ�
   for (const args of [['結合', 'TC-03=はい'], ['結合', 'TC-03'], ['結合', '--all', '未承認'], ['結合', 'TC-99=する'], ['結合'], ['../x', 'TC-03=する']]) {
     const r = run(e2e, ...args);
     assert.equal(r.status, 2, args.join(' '));
+    // 呼び出しの誤りで、理由とユーザーが次にすることの 2 行が出ることを確かめるため
     assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/m);
   }
   assert.equal(fs.readFileSync(file, 'utf8'), text);

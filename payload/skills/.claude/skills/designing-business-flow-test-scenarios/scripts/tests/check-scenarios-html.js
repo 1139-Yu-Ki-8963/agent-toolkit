@@ -43,6 +43,7 @@ if (bad.length) fail(jsonPath + ' が、シナリオの JSON の形から外れ�
 
 const problems = [];
 const S = doc.節, scs = doc.シナリオ;
+// 埋め込んだ JSON は改行を含むので、次の閉じタグまでを、改行を含めて最短で取る
 const pick = (id) => { const m = html.match(new RegExp('<script[^>]*id="' + id + '"[^>]*>([\\s\\S]*?)</script>')); if (!m) fail(htmlPath + ' に ' + id + ' の欄がない', 'node render-scenarios-html.js で HTML を作り直してから、もう一度実行する'); try { return JSON.parse(m[1]); } catch (e) { return fail(htmlPath + ' の ' + id + ' の欄を JSON として読めない', 'node render-scenarios-html.js で HTML を作り直してから、もう一度実行する'); } };
 const summary = pick('summary');
 const data = pick('data');
@@ -55,6 +56,7 @@ for (const [v, n] of Object.entries(want)) {
   const got = sideCount(v);
   if (got !== n) problems.push('件数: サイドバーの「' + v + '」が ' + got + ' で、JSON の ' + n + ' でない');
 }
+// 画面と表は改行を含むので、次の閉じタグまでを、改行を含めて最短で取る。隣の画面まで取らないため
 const view = (id) => (html.match(new RegExp('<section class="view" id="' + id + '"[\\s\\S]*?</section>')) || [''])[0];
 const bodyRows = (part) => ((part.match(/<tbody>[\s\S]*?<\/tbody>/) || [''])[0].match(/<tr[ >]/g) || []).length;
 const coverRows = new Set((view('cover').match(/<tr data-r="\d+"/g) || [])).size;
@@ -68,6 +70,7 @@ if (frows !== S.業務の資料への指摘.length) problems.push('件数: 業�
 
 // ---------- 2. シナリオの一覧と流れ ----------
 const scnView = view('scn');
+// 一覧の行と、その下の流れの行は別の部品なので、class の名前で分けて数える
 const scRowsAll = scnView.match(/<tr class="scn-row"[\s\S]*?<\/tr>/g) || [];
 const flowRowsAll = scnView.match(/<tr class="scn-flow"[\s\S]*?<\/tr>/g) || [];
 // 一覧は業務(とドメイン)の塊の順に並ぶので、JSON の順でなく、ID で行を引く
@@ -75,6 +78,7 @@ const scRows = scs.map((sc) => scRowsAll.find((r) => r.includes('data-sc="' + sc
 const flowRows = scs.map((sc) => flowRowsAll.find((r) => r.includes('id="flow-' + sc.ID + '"')) || '');
 if (scRowsAll.length !== scs.length) problems.push('件数: シナリオの一覧の行が ' + scRowsAll.length + ' 行で、JSON の ' + scs.length + ' 件でない');
 if (flowRowsAll.length !== scs.length) problems.push('件数: 流れの行が ' + flowRowsAll.length + ' 行で、JSON の ' + scs.length + ' 件でない');
+// 列の名前だけを比べるため、タグを区切りの記号 1 つに置き換える
 const head = ((scnView.match(/<table class="mx scn[^"]*">[\s\S]*?<\/thead>/) || [''])[0]).replace(/<[^>]+>/g, ',').replace(/,+/g, ',');
 // 一覧の列は、工程で決まる。区分、出典、連結の列は、JSON に値があるときだけ(総合の出典と連結は、いつも出す)
 const any = (f) => scs.some(f);
@@ -95,6 +99,7 @@ scs.forEach((sc, i) => {
 // ---------- 3. リンクの先 ----------
 const ids = new Set((html.match(/\sid="([^"]+)"/g) || []).map((x) => x.slice(5, -1)));
 const views = ['state', 'scn', 'cover', 'tmp', 'gaps', 'findings', 'read', 'record', 'guide'];
+// ページの中のリンクだけを取り、行き先の id があるかを見る
 for (const m of html.matchAll(/href="#([^"]*)"/g)) {
   const h = decodeURIComponent(m[1]);
   if (!(views.includes(h) || ids.has(h))) problems.push('リンク: #' + h + ' の先がない');
@@ -104,10 +109,13 @@ for (const m of html.matchAll(/href="#([^"]*)"/g)) {
 const unesc = (t) => String(t).replace(/<wbr>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 let names = (doc['業務の指定'] || []).filter(Boolean);
 if (!names.length) names = [...new Set(scs.map((x) => x.業務).filter(Boolean))];
+// 表題に使う資料の名前は、拡張子を持たない
 if (!names.length) { const files = doc['業務の資料'].map((p) => path.basename(p).replace(/\.[^.]+$/, '')); names = [files.length >= 2 ? files[0] + ' ほか ' + (files.length - 1) + ' 本' : files[0]]; }
 else names = [names.length >= 4 ? names[0] + ' ほか ' + (names.length - 1) + ' 業務' : names.join('・')];
+// 表題は記号を実体参照で持つので、取り出したあとに元の字へ戻して比べる
 const title = unesc((html.match(/<title>([^<]*)<\/title>/) || ['', ''])[1]);
 if (title !== names[0] + 'のシナリオ(' + doc['工程'] + ')') problems.push('表題: <title> が「' + title + '」で、「' + names[0] + 'のシナリオ(' + doc['工程'] + ')」でない');
+// 名前は折り返しのタグを含むので、div の終わりまでを取ってから比べる
 const sname = unesc((html.match(/<div class="sname"[^>]*>([\s\S]*?)<\/div>/) || ['', ''])[1]);
 if (sname !== names[0]) problems.push('表題: サイドバーの名前が「' + sname + '」で、「' + names[0] + '」でない');
 
@@ -177,9 +185,11 @@ function loadPlaywright() {
       if (hasDom && (!q || q.dom !== (sc.ドメイン || 'ドメインなし'))) problems.push('塊(' + w + 'px): ' + sc.ID + ' が、ドメイン「' + (sc.ドメイン || 'ドメインなし') + '」の塊の中にない');
       if (!hasDom && q && q.dom !== null) problems.push('塊(' + w + 'px): ドメインがないのに、ドメインの塊がある');
     }
+    // 並びの違いを外れにせず、出ている行の集まりだけを比べるため、両方を同じ順にする
     const visibleRows = () => page.evaluate(() => Array.from(document.querySelectorAll('#scn .scn-row')).filter((r) => r.getClientRects().length > 0).map((r) => r.dataset.sc).sort());
     if (bizNames.length >= 2) {
       const first = await page.evaluate(() => Array.from(document.querySelectorAll('#scn .f-biz option')).filter((o) => o.value).map((o) => ({ v: o.value, t: o.textContent })));
+      // 並びの違いを外れにせず、行の集まりだけを比べる
       const want = scs.filter((x) => x.業務 === bizNames[0]).map((x) => x.ID).sort();
       const opt = first.find((o) => o.t.startsWith(bizNames[0] + '('));
       if (!opt) problems.push('絞り込み(' + w + 'px): 業務の選択に「' + bizNames[0] + '(件数)」がない');
@@ -199,10 +209,13 @@ function loadPlaywright() {
       if (!opt) problems.push('絞り込み(' + w + 'px): ドメインの選択に「' + names[0] + '(件数)」がない');
       else {
         await page.selectOption('#scn .f-dom', opt.v);
+        // 並びの違いを外れにせず、行の集まりだけを比べる
         const want = scs.filter((x) => (x.ドメイン || 'ドメインなし') === names[0]).map((x) => x.ID).sort();
         const got = await visibleRows();
         if (JSON.stringify(got) !== JSON.stringify(want)) problems.push('絞り込み(' + w + 'px): ドメイン「' + names[0] + '」を選ぶと、見える行が ' + got.join('、') + ' で、' + want.join('、') + ' でない');
+        // 選択肢の並びの違いを外れにしないため、あとで並べ替えて比べる値だけを取る
         const bizOpts = bizNames.length < 2 ? null : await page.evaluate(() => Array.from(document.querySelectorAll('#scn .f-biz option')).filter((o) => o.value && !o.disabled).map((o) => o.textContent.replace(/\(\d+\)$/, '')));
+        // 選択肢の並びの違いを外れにせず、選べる業務の集まりだけを比べる
         const wantBiz = [...new Set(scs.filter((x) => (x.ドメイン || 'ドメインなし') === names[0]).map((x) => x.業務))].sort();
         if (bizOpts && JSON.stringify(bizOpts.slice().sort()) !== JSON.stringify(wantBiz)) problems.push('絞り込み(' + w + 'px): ドメイン「' + names[0] + '」を選んだときの業務の選択が ' + bizOpts.join('、') + ' で、' + wantBiz.join('、') + ' でない');
         await page.selectOption('#scn .f-dom', '');

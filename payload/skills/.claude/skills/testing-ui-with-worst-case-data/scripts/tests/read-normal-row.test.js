@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: read-normal-row.js が、測る設定を書いたあとに db-run.json の normalRow のコマンドを環境変数つきで npm で実行し、合格は 0、記入の事実が画面の行と合わない失敗は 4 と「回す: 調べて合わせる」の行、ほかの失敗と測る設定の失敗は 2 と理由の 2 行にするかを確かめる。measure-breaks.js は偽のスクリプトに、テストは npm run e2e で動く偽のスクリプトに置き換える。
+// 目的: read-normal-row.js が、測る設定を書いたあとに db-run.json の normalRow のコマンドを環境変数つきで npm で実行し、合格は 0、記入の事実が画面の行と合わない失敗は 7 と「回す: 調べて合わせる」の行、ほかの失敗と測る設定の失敗は 2 と理由の 2 行にするかを確かめる。measure-breaks.js は偽のスクリプトに、テストは npm run e2e で動く偽のスクリプトに置き換える。
 // 引数: なし
 // 読むもの: ../read-normal-row.js
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -47,9 +47,9 @@ try {
     assert.deepStrictEqual([k.skill, k.args.slice(-3)], [root, ['--config', 'work/worst-case/e2e.config.ts', 'normal-row.e2e.ts']]);
     assert.ok(fs.existsSync(path.join(tmp, 'measure.json')));
   });
-  t('記入の事実が画面の行と合わない失敗は、4 と「回す: 調べて合わせる」と「理由:」の行', () => {
+  t('記入の事実が画面の行と合わない失敗は、7 と「回す: 調べて合わせる」と「理由:」の行', () => {
     const r = run({ FAKE_TEST: '子の行が結ぶ親の行が 1 行でない(2 行)' });
-    assert.strictEqual(r.status, 4, r.stderr);
+    assert.strictEqual(r.status, 7, r.stderr);
     assert.deepStrictEqual(r.stdout.split('\n').slice(0, 2), ['回す: 調べて合わせる', '理由: Error: 子の行が結ぶ親の行が 1 行でない(2 行)']);
   });
   t('ほかの失敗は 2 と、理由とユーザーが次にすることの 2 行', () => {

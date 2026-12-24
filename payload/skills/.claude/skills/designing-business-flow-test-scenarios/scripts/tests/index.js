@@ -8,4 +8,5 @@
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
+// テストの部品(名前に .test. が無いファイル)を除き、どの PC でも同じ順で流す
 for (const name of fs.readdirSync(__dirname).filter((f) => /\.test\.m?js$/.test(f)).sort()) import(pathToFileURL(path.join(__dirname, name)).href);

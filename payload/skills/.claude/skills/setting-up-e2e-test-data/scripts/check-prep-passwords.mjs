@@ -3,7 +3,7 @@
 // 引数: "<e2e のフォルダ>"
 // 読むもの: <e2e のフォルダ>/info/準備情報.json、lib/ と cases/ の *.e2e.ts、secrets/users.env と secrets/generated.env(check-e2e-setup.mjs と check-users-env.mjs が読む。値は出さない)
 // 書くもの: なし(直せる違反の行を標準出力に出す)
-// 終了コード: 0 はパスワードの値がどこにも含まれない。1 は直せる違反がある(標準出力の行)。2 は呼び出しの誤りか、確かめを実行できない。4 は users.env の利用者のパスワードが含まれる。2 と 4 は、標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行を出す
+// 終了コード: 0 はパスワードの値がどこにも含まれない。1 は直せる違反がある(標準出力の行)。2 は呼び出しの誤りか、確かめを実行できない。6 は users.env の利用者のパスワードが含まれる。2 と 6 は、標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行を出す
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +23,6 @@ try { usersKeys = JSON.parse(u.stdout).users ?? []; } catch { say(2, `パスワ�
 const lines = r.stderr.split('\n').filter((l) => l.startsWith('パスワードの変数 '));
 // 既にある利用者のパスワードは、スキルが変えられないので、使う人に変えてもらう
 const owners = lines.map((l) => l.match(/^パスワードの変数 E2E_USER_(.+?)_PASSWORD /)?.[1]).filter((k) => k && usersKeys.includes(k));
-if (owners.length > 0) say(4, `users.env の利用者 ${[...new Set(owners)].join('、')} のパスワードが、準備情報か準備のファイルの値と同じ字を持つ。`, `その利用者のパスワードを、${path.join(dir, 'secrets', 'users.env')} とアプリの両方で変えてから、もう一度依頼する。`);
+if (owners.length > 0) say(6, `users.env の利用者 ${[...new Set(owners)].join('、')} のパスワードが、準備情報か準備のファイルの値と同じ字を持つ。`, `その利用者のパスワードを、${path.join(dir, 'secrets', 'users.env')} とアプリの両方で変えてから、もう一度依頼する。`);
 for (const l of lines) console.log(l);
 process.exit(1);

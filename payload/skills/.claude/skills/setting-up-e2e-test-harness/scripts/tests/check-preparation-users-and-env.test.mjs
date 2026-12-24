@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-preparation-users-and-env.mjs が、「実行のたびに立てて止める」で 0、「起動済みのテスト専用の環境を使う」で 3(応答がないときは running.exitCode が 1)、下書きを読めないときと引数の誤りで 2 になるかを確かめる。
+// 目的: check-preparation-users-and-env.mjs が、「実行のたびに立てて止める」で 0、「起動済みのテスト専用の環境を使う」で 5(応答がないときは running.exitCode が 1)、下書きを読めないときと引数の誤りで 2 になるかを確かめる。
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の check-preparation-users-and-env.mjs と check-users-env.mjs、2 つ上の assets/準備情報.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -33,21 +33,23 @@ test('実行のたびに立てて止める形は 0 で、利用者の結果を�
   assert.ok(!r.stdout.includes('"x"'), 'パスワードの字を出さない');
 });
 
-test('起動済みの形は 3 で、応答がないときは exitCode が 1', () => {
+test('起動済みの形は 5 で、応答がないときは exitCode が 1', () => {
   const d = structuredClone(sample);
   d.categories['環境'].shape.shape.value = '起動済みのテスト専用の環境を使う';
   d.categories['環境'].shape.runningUrl.value = 'http://127.0.0.1:1/health';
   const draft = path.join(tmp, 'b.json');
   fs.writeFileSync(draft, JSON.stringify(d));
   const r = run(e2e, draft);
-  assert.equal(r.status, 3, r.stderr);
+  assert.equal(r.status, 5, r.stderr);
   assert.equal(JSON.parse(r.stdout).running.exitCode, 1);
 });
 
 test('下書きを読めないときは 2 で、理由を出す', () => {
   const r = run(e2e, path.join(tmp, 'ない.json'));
   assert.equal(r.status, 2);
+  // 「理由: 」の行が出ることを確かめるため
   assert.match(r.stderr, /^理由: /m);
+  // 「ユーザーが次にすること: 」の行が出ることを確かめるため
   assert.match(r.stderr, /^ユーザーが次にすること: /m);
 });
 

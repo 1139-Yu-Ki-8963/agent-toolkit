@@ -20,6 +20,7 @@ let n = 0;
 const dir = () => { const d = path.join(tmp, `t${++n}`); fs.mkdirSync(d); return d; };
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
 const twoLines = (r, reason, next) => {
+  // 標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行が続けて出ることを確かめる
   assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/m);
   if (reason) assert.ok(r.stderr.includes(`理由: ${reason}\n`), r.stderr);
   if (next) assert.ok(r.stderr.includes(`ユーザーが次にすること: ${next}\n`), r.stderr);

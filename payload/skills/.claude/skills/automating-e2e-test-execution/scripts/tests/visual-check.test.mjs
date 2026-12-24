@@ -33,6 +33,7 @@ const audit = async (body) => {
   fs.writeFileSync(f, '<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + CSS + '</style></head><body>' + body + '</body></html>');
   return auditFile(pw, browser, f);
 };
+// 指摘の順によらず比べるため、指摘の種類を重ねずに並べる
 const kinds = (r) => [...new Set(r.map((x) => x.check))].sort();
 
 test('決まりを守る HTML は、違反 0 件', { skip }, async () => {
@@ -44,7 +45,9 @@ test('白い枠の外の見出しと文を見つける(明るい表示と暗い�
   const r = await audit('<h2>枠の外の見出し</h2><section class="card"><p>枠の中</p></section>');
   assert.deepEqual(kinds(r), ['白い枠の外']);
   assert.equal(r.length, 4, '2 つの表示 × 2 つの幅で、同じ違反が 4 回出る');
+  // 調べた画面の幅を重ねずに取り出し、小さい順にして期待と比べる
   assert.deepEqual([...new Set(r.map((x) => x.width))].sort((a, b) => a - b), [375, 1280]);
+  // 調べた配色を重ねずに取り出し、順を固定して期待と比べる
   assert.deepEqual([...new Set(r.map((x) => x.scheme))].sort(), ['dark', 'light']);
 });
 
@@ -65,6 +68,7 @@ test('白い枠の中の線付きの枠を見つけ、data-so-keep の箱と、�
 test('状態の札の文字と地のコントラスト比が 4.5 より低いとき見つける', { skip }, async () => {
   const r = await audit('<section class="card"><p>札: <span class="pill" style="color:#9aa1ab;background:#ffffff">不合格</span></p></section>');
   assert.deepEqual(kinds(r), ['札のコントラスト']);
+  // 指摘の文に、不合格の値が小数 2 桁で出ることを確かめるため
   assert.match(r[0].text, /不合格 \d\.\d\d/);
 });
 

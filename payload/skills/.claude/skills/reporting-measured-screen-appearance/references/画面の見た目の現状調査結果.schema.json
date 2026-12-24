@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "画面の見た目の現状調査結果の形",
-  "description": "画面の見た目の現状調査結果.json の形。書く skill は reporting-repository-design-inventory、読む skill は generating-design-decision-record と generating-design-md-and-system-html。番号の作り方とつながりの決まりは references/画面の見た目の現状調査結果の番号とつながりの決まり.md が決める。内容の番号の作り方の版は inventoryContent/v1。欄「画面の測定」と、値と見つかり方の「画面で測った」の欄は、画面を開いて測った補った版(reporting-measured-screen-appearance が書く)だけが持つ。",
+  "description": "画面の見た目の現状調査結果.json の形。書くスキルは reporting-repository-design-inventory、読むスキルは generating-design-decision-record と generating-design-md-and-system-html。番号の作り方は scripts/content-id.mjs の頭の注釈「番号の決まり」が決める。内容の番号の作り方の版は inventoryContent/v1。欄「画面の測定」と、値と見つかり方の「画面で測った」の欄は、画面を開いて測った補った版(reporting-measured-screen-appearance が書く)だけが持つ。",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -15,7 +15,8 @@
     "文書の候補",
     "保留",
     "部品のまとまり",
-    "値の使いみちごとの見つかり方"
+    "値の使いみちごとの見つかり方",
+    "引用の一覧"
   ],
   "properties": {
     "調べた範囲": {
@@ -77,10 +78,22 @@
             "type": "object",
             "additionalProperties": false,
             "required": [
+              "id",
+              "内容の番号",
               "パス",
               "sha256"
             ],
             "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^F\\d{3,}$",
+                "description": "人が読む通し番号"
+              },
+              "内容の番号": {
+                "type": "string",
+                "pattern": "^f-[0-9a-f]{16}$",
+                "description": "作り方は scripts/content-id.mjs の頭の注釈「番号の決まり」に従う"
+              },
               "パス": {
                 "type": "string",
                 "minLength": 1
@@ -178,15 +191,25 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "id",
+          "内容の番号",
           "名前",
           "値",
-          "ファイル",
-          "行",
-          "引用",
+          "引用の番号",
           "セレクタ",
           "使った回数"
         ],
         "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^D\\d{3,}$",
+            "description": "人が読む通し番号"
+          },
+          "内容の番号": {
+            "type": "string",
+            "pattern": "^d-[0-9a-f]{16}$",
+            "description": "作り方は scripts/content-id.mjs の頭の注釈「番号の決まり」に従う"
+          },
           "名前": {
             "type": "string",
             "minLength": 1
@@ -195,17 +218,14 @@
             "type": "string",
             "minLength": 1
           },
-          "ファイル": {
-            "type": "string",
-            "minLength": 1
-          },
-          "行": {
-            "type": "integer",
-            "minimum": 1
-          },
-          "引用": {
-            "type": "string",
-            "minLength": 1
+          "引用の番号": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^Q\\d{3,}$"
+            },
+            "description": "引用の一覧の id。複数の行にわたる引用は、行の順に並べる"
           },
           "セレクタ": {
             "type": "string",
@@ -242,7 +262,7 @@
           "内容の番号": {
             "type": "string",
             "pattern": "^p-[0-9a-f]{16}$",
-            "description": "作り方は references/画面の見た目の現状調査結果の番号とつながりの決まり.md の章「内容の番号の作り方」に従う"
+            "description": "作り方は scripts/content-id.mjs の頭の注釈「番号の決まり」に従う"
           },
           "タグ": {
             "type": "string",
@@ -277,22 +297,17 @@
               "type": "object",
               "additionalProperties": false,
               "required": [
-                "ファイル",
-                "行",
-                "引用"
+                "引用の番号"
               ],
               "properties": {
-                "ファイル": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "行": {
-                  "type": "integer",
-                  "minimum": 1
-                },
-                "引用": {
-                  "type": "string",
-                  "minLength": 1
+                "引用の番号": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^Q\\d{3,}$"
+                  },
+                  "description": "引用の一覧の id。複数の行にわたる引用は、行の順に並べる"
                 }
               }
             }
@@ -317,6 +332,7 @@
     },
     "クラス": {
       "type": "object",
+      "required": [],
       "additionalProperties": false,
       "patternProperties": {
         "^.+$": {
@@ -350,6 +366,7 @@
         "additionalProperties": false,
         "required": [
           "id",
+          "内容の番号",
           "部品",
           "重なり",
           "答え",
@@ -358,7 +375,13 @@
         "properties": {
           "id": {
             "type": "string",
-            "pattern": "^P\\d{3,}$"
+            "pattern": "^P\\d{3,}$",
+            "description": "人が読む通し番号"
+          },
+          "内容の番号": {
+            "type": "string",
+            "pattern": "^k-[0-9a-f]{16}$",
+            "description": "作り方は scripts/content-id.mjs の頭の注釈「番号の決まり」に従う"
           },
           "部品": {
             "type": "array",
@@ -404,14 +427,24 @@
             "type": "object",
             "additionalProperties": false,
             "required": [
+              "id",
+              "内容の番号",
               "種類",
               "先",
-              "ファイル",
-              "行",
-              "引用",
+              "引用の番号",
               "リポジトリの中"
             ],
             "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^L\\d{3,}$",
+                "description": "人が読む通し番号"
+              },
+              "内容の番号": {
+                "type": "string",
+                "pattern": "^l-[0-9a-f]{16}$",
+                "description": "作り方は scripts/content-id.mjs の頭の注釈「番号の決まり」に従う"
+              },
               "種類": {
                 "enum": [
                   "stylesheet",
@@ -423,17 +456,14 @@
                 "type": "string",
                 "minLength": 1
               },
-              "ファイル": {
-                "type": "string",
-                "minLength": 1
-              },
-              "行": {
-                "type": "integer",
-                "minimum": 1
-              },
-              "引用": {
-                "type": "string",
-                "minLength": 1
+              "引用の番号": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "pattern": "^Q\\d{3,}$"
+                },
+                "description": "引用の一覧の id。複数の行にわたる引用は、行の順に並べる"
               },
               "リポジトリの中": {
                 "type": "boolean"
@@ -456,11 +486,23 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "id",
+          "内容の番号",
           "パス",
           "行数",
           "一致した語"
         ],
         "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^W\\d{3,}$",
+            "description": "人が読む通し番号"
+          },
+          "内容の番号": {
+            "type": "string",
+            "pattern": "^w-[0-9a-f]{16}$",
+            "description": "作り方は scripts/content-id.mjs の頭の注釈「番号の決まり」に従う"
+          },
           "パス": {
             "type": "string",
             "minLength": 1
@@ -486,16 +528,28 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "id",
+          "内容の番号",
           "種類",
           "何が",
           "ファイル",
           "行",
-          "引用",
+          "引用の番号",
           "なぜ",
           "人が渡すもの",
           "回数"
         ],
         "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^H\\d{3,}$",
+            "description": "人が読む通し番号"
+          },
+          "内容の番号": {
+            "type": "string",
+            "pattern": "^h-[0-9a-f]{16}$",
+            "description": "作り方は scripts/content-id.mjs の頭の注釈「番号の決まり」に従う"
+          },
           "種類": {
             "type": "string",
             "minLength": 1
@@ -513,10 +567,13 @@
             "minimum": 0,
             "description": "読めないファイルのときは 0"
           },
-          "引用": {
-            "type": "string",
-            "pattern": "^[\\s\\S]*$",
-            "description": "読めないファイルのときは空の文字列を許す"
+          "引用の番号": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^Q\\d{3,}$"
+            },
+            "description": "引用の一覧の id。読めないファイルと設定ファイルのように、引用がない項目は空の配列"
           },
           "なぜ": {
             "type": "string",
@@ -554,7 +611,7 @@
           "内容の番号": {
             "type": "string",
             "pattern": "^g-[0-9a-f]{16}$",
-            "description": "作り方は references/画面の見た目の現状調査結果の番号とつながりの決まり.md の章「内容の番号の作り方」に従う"
+            "description": "作り方は scripts/content-id.mjs の頭の注釈「番号の決まり」に従う"
           },
           "タグ": {
             "type": "string",
@@ -583,6 +640,8 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "id",
+          "内容の番号",
           "値の使いみち",
           "判定",
           "見つかった値",
@@ -591,6 +650,16 @@
           "人にしてほしいこと"
         ],
         "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^U\\d{3,}$",
+            "description": "人が読む通し番号"
+          },
+          "内容の番号": {
+            "type": "string",
+            "pattern": "^u-[0-9a-f]{16}$",
+            "description": "作り方は scripts/content-id.mjs の頭の注釈「番号の決まり」に従う"
+          },
           "値の使いみち": {
             "type": "object",
             "additionalProperties": false,
@@ -783,6 +852,46 @@
         }
       }
     },
+    "引用の一覧": {
+      "type": "array",
+      "description": "ファイルから写した文。同じファイルの同じ行の同じ文は 1 件にし、ほかの項目は id で指す",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "内容の番号",
+          "ファイル",
+          "行",
+          "引用"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^Q\\d{3,}$",
+            "description": "人が読む通し番号"
+          },
+          "内容の番号": {
+            "type": "string",
+            "pattern": "^q-[0-9a-f]{16}$",
+            "description": "作り方は scripts/content-id.mjs の頭の注釈「番号の決まり」に従う"
+          },
+          "ファイル": {
+            "type": "string",
+            "minLength": 1
+          },
+          "行": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "引用": {
+            "type": "string",
+            "minLength": 1,
+            "description": "1 行の文。前後の空白は除く"
+          }
+        }
+      }
+    },
     "画面の測定": {
       "type": "object",
       "additionalProperties": false,
@@ -813,6 +922,8 @@
             "type": "object",
             "additionalProperties": false,
             "required": [
+              "id",
+              "内容の番号",
               "画面のパス",
               "利用者",
               "最終のパス",
@@ -822,6 +933,16 @@
               "写真"
             ],
             "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^S\\d{3,}$",
+                "description": "人が読む通し番号"
+              },
+              "内容の番号": {
+                "type": "string",
+                "pattern": "^s-[0-9a-f]{16}$",
+                "description": "作り方は scripts/content-id.mjs の頭の注釈「番号の決まり」に従う"
+              },
               "画面のパス": {
                 "type": "string",
                 "minLength": 1
@@ -859,22 +980,17 @@
                         "type": "object",
                         "additionalProperties": false,
                         "required": [
-                          "ファイル",
-                          "行",
-                          "引用"
+                          "引用の番号"
                         ],
                         "properties": {
-                          "ファイル": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "行": {
-                            "type": "integer",
-                            "minimum": 1
-                          },
-                          "引用": {
-                            "type": "string",
-                            "minLength": 1
+                          "引用の番号": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "string",
+                              "pattern": "^Q\\d{3,}$"
+                            },
+                            "description": "引用の一覧の id。複数の行にわたる引用は、行の順に並べる"
                           }
                         }
                       }
@@ -912,11 +1028,23 @@
             "type": "object",
             "additionalProperties": false,
             "required": [
+              "id",
+              "内容の番号",
               "画面のパス",
               "理由",
               "試した利用者"
             ],
             "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^N\\d{3,}$",
+                "description": "人が読む通し番号"
+              },
+              "内容の番号": {
+                "type": "string",
+                "pattern": "^n-[0-9a-f]{16}$",
+                "description": "作り方は scripts/content-id.mjs の頭の注釈「番号の決まり」に従う"
+              },
               "画面のパス": {
                 "type": "string",
                 "minLength": 1
@@ -941,11 +1069,23 @@
             "type": "object",
             "additionalProperties": false,
             "required": [
+              "id",
+              "内容の番号",
               "使いみち",
               "標準のタグ",
               "見た目の種類"
             ],
             "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^O\\d{3,}$",
+                "description": "人が読む通し番号"
+              },
+              "内容の番号": {
+                "type": "string",
+                "pattern": "^o-[0-9a-f]{16}$",
+                "description": "作り方は scripts/content-id.mjs の頭の注釈「番号の決まり」に従う"
+              },
               "使いみち": {
                 "enum": [
                   "画面の題名",
@@ -979,6 +1119,8 @@
                   "type": "object",
                   "additionalProperties": false,
                   "required": [
+                    "id",
+                    "内容の番号",
                     "タグ",
                     "クラス",
                     "種類の属性",
@@ -988,6 +1130,16 @@
                     "決めているcss"
                   ],
                   "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^K\\d{3,}$",
+                      "description": "人が読む通し番号"
+                    },
+                    "内容の番号": {
+                      "type": "string",
+                      "pattern": "^m-[0-9a-f]{16}$",
+                      "description": "作り方は scripts/content-id.mjs の頭の注釈「番号の決まり」に従う"
+                    },
                     "タグ": {
                       "type": "string",
                       "minLength": 1
@@ -1134,7 +1286,7 @@
         "内容の番号": {
           "type": "string",
           "pattern": "^v-[0-9a-f]{16}$",
-          "description": "作り方は references/画面の見た目の現状調査結果の番号とつながりの決まり.md の章「内容の番号の作り方」に従う"
+          "description": "作り方は scripts/content-id.mjs の頭の注釈「番号の決まり」に従う"
         },
         "値": {
           "type": "string",
@@ -1156,24 +1308,19 @@
             "type": "object",
             "additionalProperties": false,
             "required": [
-              "ファイル",
-              "行",
-              "引用",
+              "引用の番号",
               "プロパティ",
               "セレクタ"
             ],
             "properties": {
-              "ファイル": {
-                "type": "string",
-                "minLength": 1
-              },
-              "行": {
-                "type": "integer",
-                "minimum": 1
-              },
-              "引用": {
-                "type": "string",
-                "minLength": 1
+              "引用の番号": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "pattern": "^Q\\d{3,}$"
+                },
+                "description": "引用の一覧の id。複数の行にわたる引用は、行の順に並べる"
               },
               "プロパティ": {
                 "type": "string",

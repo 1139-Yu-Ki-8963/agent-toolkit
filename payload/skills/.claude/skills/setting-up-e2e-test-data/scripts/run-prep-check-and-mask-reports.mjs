@@ -35,6 +35,7 @@ try { fs.rmSync(trial, { recursive: true, force: true }); } catch {
 const env = where ? { ...process.env, PLAYWRIGHT_BROWSERS_PATH: where } : process.env;
 // maxBuffer(64 * 1024 * 1024): e2e の実行の出力、伏せた report.json、DB の行は、Node の既定の 1 MB を超えうるので、上限を上げて受ける
 const r = spawnSync('npm', ['run', 'prep:check', '--', 'lib/', ...(stage ? [`cases/${stage}/`] : [])], { cwd: e2e, encoding: 'utf8', env, maxBuffer: 64 * 1024 * 1024 });
+// 出力の最後の行を取り出し、失敗の理由に使うため
 const last = `${r.stdout || ''}${r.stderr || ''}`.trim().split(/\r?\n/).pop() || '出力なし';
 if (!fs.existsSync(path.join(e2e, 'work', 'results', 'prep', 'report.json'))) abort(`準備の確かめの結果 work/results/prep/report.json がない(${last})`, 'e2e のコマンドを自分のターミナルで実行できるかを確かめてから、もう一度依頼する。');
 if (copyCounts) {
@@ -43,12 +44,14 @@ if (copyCounts) {
     fs.mkdirSync(path.join(e2e, 'work', 'results', 'prep'), { recursive: true });
     fs.copyFileSync(path.join(e2e, 'work', 'logs', 'counts.json'), path.join(e2e, 'work', 'results', 'prep', 'counts.json'));
   } catch (e) {
+    // 写しに失敗した例外の文の 1 行目だけを、理由に出すため
     abort(`work/logs/counts.json を work/results/prep/counts.json に写せない(${String(e.message).split(/\r?\n/)[0]})`, `件数を数えるサービスが work/logs/counts.json を書くかと、${path.join(e2e, 'work')}/ に書けるかを確かめてから、もう一度依頼する。`);
   }
 }
 // 2 つの report.json を 1 回の呼び出しで渡し、2 周目で同じ値を両方のファイルで伏せる。
 // maxBuffer(64 * 1024 * 1024): e2e の実行の出力、伏せた report.json、DB の行は、Node の既定の 1 MB を超えうるので、上限を上げて受ける
 const m = spawnSync(process.execPath, [path.join(here, 'read-masked.mjs'), '--secrets', e2e, 'work/results/setup/report.json', 'work/results/prep/report.json'], { cwd: e2e, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+// 伏せて読めないときに、エラーの出力の 1 行目だけを理由に出すため
 if (m.status !== 0) abort(`ログインの setup と準備の確かめの結果を伏せて読めない(${(m.stderr || m.stdout || '').trim().split(/\r?\n/)[0]})`, `${path.join(e2e, 'work', 'results')}/ の setup と prep の report.json を読めるかを確かめてから、もう一度依頼する。`);
 console.log(JSON.stringify({ 'prep:check の終了コード': r.status ?? 1 }));
 console.log('伏せて読んだ setup と prep:check の報告:');

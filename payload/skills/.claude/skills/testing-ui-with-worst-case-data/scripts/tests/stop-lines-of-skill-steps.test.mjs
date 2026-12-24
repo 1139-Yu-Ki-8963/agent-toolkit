@@ -27,11 +27,11 @@ test('使い方の誤りで、終了コード 2 と中止の 2 行を出す', ()
   }
 });
 
-test('facts.js は、記入の答えが決まらないときに終了コード 3 と、決まらない場所を理由に持つ中止の 2 行を出す', () => {
+test('facts.js は、記入の答えが決まらないときに終了コード 6 と、決まらない場所を理由に持つ中止の 2 行を出す', () => {
   const file = path.join(tmp, 'overwrite.json');
   fs.writeFileSync(file, JSON.stringify({ answer: '決まらない' }));
   const r = run('facts.js', 'overwrite', file, '--tmp', tmp);
-  assert.equal(r.status, 3, r.stdout + r.stderr);
+  assert.equal(r.status, 6, r.stdout + r.stderr);
   assert.match(r.stdout, /^決まらない: /m);
   assert.ok(twoLines(r), r.stderr);
   assert.match(r.stderr, /^理由: 記入の答えが決まらない\(決まらない: /m);

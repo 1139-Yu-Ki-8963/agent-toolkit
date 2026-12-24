@@ -19,6 +19,7 @@ const skill = path.join(here, '..', '..');
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'next-')));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
+// 文書の見出しにある step の番号を、並びのとおりに集めるため
 const headings = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/^### step (\d+-\d+) /gm)].map((m) => m[1]);
 
 // 偽のスクリプトは、受けた引数を <スキル>/calls.jsonl に 1 行ずつ追加し、<スキル>/behavior.json の、スクリプトの名前の配列の n 回目の {stdout, stderr, code} を返す
@@ -103,8 +104,8 @@ test('4-1 は点検の道が API なら 4-5 へ続けて、項目の候補の一
   assert.deepEqual(outOf(r)['表示'], []);
 });
 
-test('4-4 の終了コード 4 で、測る前に呼んだ step を 4-4 にし、理由の行の値を持って 6-4 で止まる', () => {
-  const c = setup({ 'read-normal-row.js': [{ code: 4, stdout: '回す: 調べて合わせる\n理由: ふだんの 1 行を読めない\n' }] });
+test('4-4 の終了コード 7 で、測る前に呼んだ step を 4-4 にし、理由の行の値を持って 6-4 で止まる', () => {
+  const c = setup({ 'read-normal-row.js': [{ code: 7, stdout: '回す: 調べて合わせる\n理由: ふだんの 1 行を読めない\n' }] });
   const r = run(c, '4-4');
   assert.equal(outOf(r)['次の step'], '6-4', r.stderr);
   assert.equal(values(c)['測る前に呼んだ step'], '4-4');
@@ -152,8 +153,8 @@ test('5-1 は標準出力が「ブラウザ側」なら 5-2 で止まり、7-1 �
   assert.deepEqual(calls(c)[2].args, [path.join(c.work, 'measure.json')]);
 });
 
-test('5-4 の終了コード 5 で、書き換える既存のファイルの一覧を表示に出して 5-5 で止まり、5-6 は --overwrite を付ける', () => {
-  const c = setup({ 'write-switch-files.js': [{ code: 5, stdout: '**書き換える既存のファイル**\n- src/a.html: 行 8\n' }, { code: 0 }], 'measure-screen.js': [{ code: 0, stdout: JSON.stringify({ result: '見出し', failure: '項目にない見出し', headings: ['操作'] }) }] });
+test('5-4 の終了コード 4 で、書き換える既存のファイルの一覧を表示に出して 5-5 で止まり、5-6 は --overwrite を付ける', () => {
+  const c = setup({ 'write-switch-files.js': [{ code: 4, stdout: '**書き換える既存のファイル**\n- src/a.html: 行 8\n' }, { code: 0 }], 'measure-screen.js': [{ code: 0, stdout: JSON.stringify({ result: '見出し', failure: '項目にない見出し', headings: ['操作'] }) }] });
   let r = run(c, '5-4');
   assert.equal(outOf(r)['次の step'], '5-5');
   assert.deepEqual(outOf(r)['表示'], ['**書き換える既存のファイル**', '- src/a.html: 行 8']);
@@ -185,8 +186,8 @@ test('6-7 の欄 result が「合わせる」なら、失敗の 1 行目を持�
   assert.match(r.stderr, /^理由: step 6-7 の measure-screen.js が終了コード 0 で終わった/m);
 });
 
-test('8-3 の終了コード 3 で、上書きする崩れのレポートのパスを持って 8-4 で止まり、8-6 の終了コード 3 で一覧を持って 8-7 で止まる', () => {
-  const c = setup({ 'write-report.js': [{ code: 3, stdout: '上書きするファイル: e2e/reports/会員.崩れのレポート.html\n' }], 'save-adapter.mjs': [{ code: 3, stdout: '**上書きするアダプタと記録と準備情報**\n- e2e/screens/会員/adapter.ts: 違う\n' }] });
+test('8-3 の終了コード 4 で、上書きする崩れのレポートのパスを持って 8-4 で止まり、8-6 の終了コード 4 で一覧を持って 8-7 で止まる', () => {
+  const c = setup({ 'write-report.js': [{ code: 4, stdout: '上書きするファイル: e2e/reports/会員.崩れのレポート.html\n' }], 'save-adapter.mjs': [{ code: 4, stdout: '**上書きするアダプタと記録と準備情報**\n- e2e/screens/会員/adapter.ts: 違う\n' }] });
   let r = run(c, '8-3');
   assert.equal(outOf(r)['次の step'], '8-4');
   assert.equal(values(c)['上書きする崩れのレポートのパス'], 'e2e/reports/会員.崩れのレポート.html');
@@ -207,6 +208,14 @@ test('8-9 は、アダプタの上書きの答えを --answer に渡し、ない
   r = run(c, '8-9', '--set', 'アダプタの上書きの答え=keep', '--set', 'ツールのフォルダのパス=/s/.tools');
   assert.equal(outOf(r)['次の step'], '8-11', r.stderr);
   assert.deepEqual(calls(c)[0].args, ['--tmp', c.work, '--answer', 'keep']);
+});
+
+test('8-9 は、save-adapter.mjs の「警告: 」の行だけを、表示に出す', () => {
+  const c = setup({ 'save-adapter.mjs': [{ code: 0, stdout: '記録した: 会員\n警告: 空の字の欄に「なし」を入れた: categories.環境.x。理由: 値がないため\n' }], 'final-output-values.js': [{ code: 0, stdout: 'a=b\n' }] });
+  const r = run(c, '8-9', '--set', 'アダプタの上書きの答え=overwrite', '--set', 'ツールのフォルダのパス=/s/.tools');
+  assert.equal(outOf(r)['次の step'], '8-11', r.stderr);
+  assert.match(r.stdout, /警告: 空の字の欄に「なし」を入れた: categories\.環境\.x/);
+  assert.doesNotMatch(r.stdout, /記録した: 会員/);
 });
 
 test('スクリプトが中止の 2 行を出して 0 でない終了コードで終わると、その 2 行を写して終了コード 1 で終わる', () => {

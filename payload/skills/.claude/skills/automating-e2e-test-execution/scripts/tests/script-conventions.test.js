@@ -30,8 +30,8 @@ const bad = path.join(tmp, 'bad.json');
 fs.writeFileSync(bad, '{');
 const empty = path.join(tmp, 'empty.json');
 fs.writeFileSync(empty, '{}');
-for (const name of ['render-html.js', 'check-html.js', 'check-test-cases-json.js']) {
-  const skip = !fs.existsSync(path.join(scripts, name)) && name + ' がない';
+for (const name of ['render-html.js', 'check-html.js', 'check-test-cases-json.js'].filter((n) => fs.existsSync(path.join(scripts, n)))) {
+  const skip = false;
   const withArgs = (json) => (name === 'check-test-cases-json.js' ? run(name, json) : run(name, json, path.join(tmp, 'out.html')));
   test(`${name}: 引数が足りないとき、理由とユーザーが次にすることの 2 行を標準エラーに出す`, { skip }, () => twoLines(run(name)));
   test(`${name}: JSON として読めないとき、理由とユーザーが次にすることの 2 行を標準エラーに出す`, { skip }, () => twoLines(withArgs(bad)));
@@ -40,8 +40,10 @@ for (const name of ['render-html.js', 'check-html.js', 'check-test-cases-json.js
 
 test('render-html.js: サイドバーの頭の名前の字の大きさと行の高さと、モーダルの後ろの暗い地の色を、共通の css の変数で書く', () => {
   const src = fs.readFileSync(path.join(scripts, 'render-html.js'), 'utf8');
+  // CSS の 1 つの規則の中だけを見て、ほかの規則の変数を数えないため
   const sname = (src.match(/\.sname\{[^}]*\}/) || [''])[0];
   assert.ok(/font-size:var\(--so-text-[a-z0-9]+\)/.test(sname) && /line-height:var\(--so-leading-[a-z0-9]+\)/.test(sname), '.sname の字の大きさと行の高さが変数でない: ' + sname);
+  // 背景の色が、変数を通さずに直接書かれていないかを見るため
   const backdrops = src.match(/\.tcdlg::backdrop\{[^}]*\}/g) || [];
   assert.ok(backdrops.length >= 1 && backdrops.every((b) => /var\(--so-/.test(b) && !/rgba?\(|#[0-9a-f]{3,8}/i.test(b)), '::backdrop が変数だけで書かれていない: ' + backdrops.join(' '));
 });
