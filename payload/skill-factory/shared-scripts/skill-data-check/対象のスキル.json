@@ -181,6 +181,19 @@
     "scripts/tests/load-ajv.test.mjs",
     "scripts/tests/ajv-skip.mjs"
    ]
+  },
+  {
+   "名前": "managing-test-input-definition",
+   "正本": "payload/skills/.claude/skills/managing-test-input-definition",
+   "写すファイル": [
+    "scripts/check-shape.mjs",
+    "scripts/check-links.mjs",
+    "scripts/load-ajv.mjs",
+    "scripts/tests/check-shape.test.mjs",
+    "scripts/tests/check-links.test.mjs",
+    "scripts/tests/load-ajv.test.mjs",
+    "scripts/tests/ajv-skip.mjs"
+   ]
   }
  ]
 }

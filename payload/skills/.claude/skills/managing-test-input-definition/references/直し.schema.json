@@ -1,0 +1,358 @@
+{
+  "type": "array",
+  "minItems": 1,
+  "items": {
+    "oneOf": [
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "直し",
+          "工程",
+          "情報",
+          "種類",
+          "パス"
+        ],
+        "properties": {
+          "直し": {
+            "const": "資料を足す"
+          },
+          "工程": {
+            "enum": [
+              "結合",
+              "総合"
+            ]
+          },
+          "情報": {
+            "enum": [
+              "承認や画面遷移の経路",
+              "各段で登録・更新・表示されるデータ",
+              "処理対象者の決まり",
+              "外部 I/F とバッチの一覧",
+              "失敗したときの扱い",
+              "画面の項目と操作の名前",
+              "状態の値",
+              "業務の一覧と業務の結果",
+              "業務の結果を変える条件",
+              "後に続く業務",
+              "担い手"
+            ]
+          },
+          "種類": {
+            "enum": [
+              "業務の資料",
+              "詳細設計"
+            ]
+          },
+          "パス": {
+            "type": "string",
+            "minLength": 1
+          },
+          "見出し": {
+            "anyOf": [
+              {
+                "const": ""
+              },
+              {
+                "type": "string",
+                "minLength": 1
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "直し",
+          "工程",
+          "情報",
+          "パス"
+        ],
+        "properties": {
+          "直し": {
+            "const": "資料を消す"
+          },
+          "工程": {
+            "enum": [
+              "結合",
+              "総合"
+            ]
+          },
+          "情報": {
+            "enum": [
+              "承認や画面遷移の経路",
+              "各段で登録・更新・表示されるデータ",
+              "処理対象者の決まり",
+              "外部 I/F とバッチの一覧",
+              "失敗したときの扱い",
+              "画面の項目と操作の名前",
+              "状態の値",
+              "業務の一覧と業務の結果",
+              "業務の結果を変える条件",
+              "後に続く業務",
+              "担い手"
+            ]
+          },
+          "パス": {
+            "type": "string",
+            "minLength": 1
+          },
+          "見出し": {
+            "anyOf": [
+              {
+                "const": ""
+              },
+              {
+                "type": "string",
+                "minLength": 1
+              }
+            ]
+          },
+          "種類": {
+            "anyOf": [
+              {
+                "const": ""
+              },
+              {
+                "enum": [
+                  "業務の資料",
+                  "詳細設計"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "直し",
+          "工程",
+          "情報"
+        ],
+        "properties": {
+          "直し": {
+            "const": "備考を書く"
+          },
+          "工程": {
+            "enum": [
+              "結合",
+              "総合"
+            ]
+          },
+          "情報": {
+            "enum": [
+              "承認や画面遷移の経路",
+              "各段で登録・更新・表示されるデータ",
+              "処理対象者の決まり",
+              "外部 I/F とバッチの一覧",
+              "失敗したときの扱い",
+              "画面の項目と操作の名前",
+              "状態の値",
+              "業務の一覧と業務の結果",
+              "業務の結果を変える条件",
+              "後に続く業務",
+              "担い手"
+            ]
+          },
+          "備考": {
+            "anyOf": [
+              {
+                "const": ""
+              },
+              {
+                "type": "string",
+                "minLength": 1
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "直し",
+          "工程",
+          "決めごと"
+        ],
+        "properties": {
+          "直し": {
+            "const": "決めを替える"
+          },
+          "工程": {
+            "enum": [
+              "結合",
+              "総合"
+            ]
+          },
+          "決めごと": {
+            "enum": [
+              "シナリオの区分",
+              "テストの種類",
+              "詳細設計にだけある申請の種類",
+              "資料に例も決まりも無い流れ",
+              "次の段へ何も渡らない失敗",
+              "1 つの画面の中だけで終わる操作",
+              "資料どうしが食い違う所"
+            ]
+          },
+          "決め": {
+            "anyOf": [
+              {
+                "const": ""
+              },
+              {
+                "enum": [
+                  "内部結合と外部結合",
+                  "内部結合だけ",
+                  "外部結合だけ",
+                  "3 つとも",
+                  "シナリオテストだけ",
+                  "段の並びか承認する人が違うときだけ数える",
+                  "いつも数える",
+                  "数えない",
+                  "シナリオにしない",
+                  "シナリオにする",
+                  "業務の資料の側だけ",
+                  "両方作る"
+                ]
+              }
+            ]
+          },
+          "根拠": {
+            "anyOf": [
+              {
+                "const": ""
+              },
+              {
+                "type": "string",
+                "minLength": 1
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "直し",
+          "種類",
+          "フォルダ"
+        ],
+        "properties": {
+          "直し": {
+            "const": "フォルダを書く"
+          },
+          "種類": {
+            "enum": [
+              "業務の資料",
+              "詳細設計"
+            ]
+          },
+          "フォルダ": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "直し",
+          "種類"
+        ],
+        "properties": {
+          "直し": {
+            "const": "種類を消す"
+          },
+          "種類": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "直し",
+          "値",
+          "決まり方"
+        ],
+        "properties": {
+          "直し": {
+            "const": "パスの中の値を足す"
+          },
+          "値": {
+            "type": "string",
+            "minLength": 1
+          },
+          "決まり方": {
+            "enum": [
+              "チャットで渡す",
+              "業務の流れのページから",
+              "フォルダにあるものを全部"
+            ]
+          }
+        }
+      },
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "直し",
+          "値"
+        ],
+        "properties": {
+          "直し": {
+            "const": "パスの中の値を消す"
+          },
+          "値": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "直し",
+          "欄"
+        ],
+        "properties": {
+          "直し": {
+            "const": "欄を作り直す"
+          },
+          "欄": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "直し",
+          "場所"
+        ],
+        "properties": {
+          "直し": {
+            "const": "場所を消す"
+          },
+          "場所": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    ]
+  }
+}

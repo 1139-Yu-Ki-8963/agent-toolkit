@@ -1,0 +1,28 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["求める情報", "チャットで渡す情報", "チャットに入力する文の例"],
+  "properties": {
+    "求める情報": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "patternProperties": { "^.+$": { "type": "string", "minLength": 1 } }
+    },
+    "チャットで渡す情報": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["情報", "必須", "例"],
+        "properties": {
+          "情報": { "type": "string", "minLength": 1 },
+          "必須": { "type": "boolean" },
+          "例": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "チャットに入力する文の例": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+  }
+}

@@ -28,7 +28,7 @@ textarea{width:100%;min-height:9rem;font-family:var(--so-mono)}
 
 // 画面で動くスクリプト。定義の中身は textContent と value だけに入れる
 function client(data) {
-  const { F, HOW, def, voc, name } = data;
+  const { F, HOW, def, voc, samples, name } = data;
   const fixes = [];
   const el = (tag, props, ...children) => {
     const node = document.createElement(tag);
@@ -65,9 +65,9 @@ function client(data) {
       const memo = input('備考', note);
       root.append(el('div', { className: 'card' },
         el('strong', { textContent: item['表示の名前'] }),
-        el('div', { className: 'sub', textContent: item['名前'] + ': ' + item['使いみち'] }),
+        el('div', { className: 'sub', textContent: item['名前'] + ': ' + voc['使いみちの文'].find((u) => u['番号'] === item['使いみちの番号'])['文'] }),
         docs.length ? el('ul', {}, ...docs.map((d) => el('li', {}, d['種類'] + ': ' + d['パス'] + (d['見出し'] ? ' # ' + d['見出し'] : '') + ' ',
-          button('この資料を消す', () => add(Object.assign({ '直し': '資料を消す' }, base, { 'パス': d['パス'] }, d['見出し'] ? { '見出し': d['見出し'] } : {}))))))
+          button('この資料を消す', () => add(Object.assign({ '直し': '資料を消す' }, base, { '種類': d['種類'], 'パス': d['パス'] }, d['見出し'] ? { '見出し': d['見出し'] } : {}))))))
           : el('div', { textContent: '当てた資料: なし' }),
         el('div', {}, kind, path, heading, button('資料を足す', () => {
           if (!path.value) return path.focus();
@@ -89,7 +89,7 @@ function client(data) {
     }
   }
   byId('chat').append(...(def[F.chat] || []).map((c) => el('li', { textContent: c['情報'] + (c['必須'] ? '(必須)' : '(任意)') + (voc.examples[c['情報']] ? ' 例: ' + voc.examples[c['情報']] : '') })));
-  byId('samples').append(...voc['チャットに入力する文の例'].map((s) => el('li', { textContent: s })));
+  byId('samples').append(...samples.map((s) => el('li', { textContent: s })));
   const folders = def[F.folders] || {};
   for (const [k] of kinds) {
     const dir = input('資料のフォルダ', folders[k]);
@@ -116,9 +116,10 @@ function client(data) {
   render();
 }
 
-export function renderScreen(def, voc, fileName) {
+// samples は、チャットに入力する文の例。同じ文を 2 つの JSON に持たないように、言葉の一覧に入れず、呼ぶ側が assets/表示の名前.json から渡す
+export function renderScreen(def, voc, samples, fileName) {
   const examples = Object.fromEntries(voc['チャットで渡す情報'].map((c) => [c['情報'], c['例']]));
-  const data = { F, HOW, def, voc: { ...voc, examples }, name: fileName };
+  const data = { F, HOW, def, voc: { ...voc, examples }, samples, name: fileName };
   const phases = voc['工程'].map((p) => `<h2>${esc(p)}テストが求める情報と、当てた資料</h2>\n<div id="phase-${esc(p)}"></div>\n<h2>${esc(p)}テストの決めごと</h2>\n<div id="rules-${esc(p)}"></div>`).join('\n');
   return `<!doctype html>
 <html lang="ja">

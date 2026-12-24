@@ -17,6 +17,7 @@ const read = (p) => fs.readFileSync(p, 'utf8');
 const voc = JSON.parse(read(path.join(SKILL, 'assets', '言葉の一覧.json')));
 
 test('新しい定義の欄は、5 つの欄の名前と同じ', () => {
+  // 欄の書かれた順は比べないので、名前の順にそろえる
   assert.deepEqual(Object.keys(createDefinition(voc)).sort(), Object.values(F).sort());
   assert.equal(SCREEN_NAME, '入力の定義を確かめる.html');
 });

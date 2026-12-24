@@ -1,0 +1,87 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["工程", "求める情報", "使いみちの文", "決めごと", "決めごとの取得元", "資料の種類", "チャットで渡す情報"],
+  "properties": {
+    "工程": { "type": "array", "minItems": 1, "items": { "enum": ["結合", "総合"] } },
+    "求める情報": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["結合", "総合"],
+      "properties": { "結合": { "$ref": "#/definitions/求める情報の並び" }, "総合": { "$ref": "#/definitions/求める情報の並び" } }
+    },
+    "決めごと": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["結合", "総合"],
+      "properties": { "結合": { "$ref": "#/definitions/決めごとの並び" }, "総合": { "$ref": "#/definitions/決めごとの並び" } }
+    },
+    "決めごとの取得元": { "enum": ["テストの決めごと.json", "なし"] },
+    "資料の種類": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+    "チャットで渡す情報": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["識別", "番号", "情報", "必須", "例"],
+        "properties": {
+          "識別": { "type": "string", "minLength": 1 },
+          "番号": { "type": "string", "pattern": "^C[0-9]{3}$" },
+          "情報": { "type": "string", "minLength": 1 },
+          "必須": { "type": "boolean" },
+          "例": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "使いみちの文": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["識別", "番号", "文", "ファイル", "行"],
+        "properties": {
+          "識別": { "type": "string", "minLength": 1 },
+          "番号": { "type": "string", "pattern": "^U[0-9]{3}$" },
+          "文": { "type": "string", "minLength": 1 },
+          "ファイル": { "type": "string", "minLength": 1 },
+          "行": { "type": "integer", "minimum": 1 }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "求める情報の並び": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["識別", "番号", "名前", "表示の名前", "使いみちの番号"],
+        "properties": {
+          "識別": { "type": "string", "minLength": 1 },
+          "番号": { "type": "string", "pattern": "^I[0-9]{3}$" },
+          "名前": { "type": "string", "minLength": 1 },
+          "表示の名前": { "type": "string", "minLength": 1 },
+          "使いみちの番号": { "type": "string", "pattern": "^U[0-9]{3}$" }
+        }
+      }
+    },
+    "決めごとの並び": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["識別", "番号", "名前", "既定", "選べる値"],
+        "properties": {
+          "識別": { "type": "string", "minLength": 1 },
+          "番号": { "type": "string", "pattern": "^R[0-9]{3}$" },
+          "名前": { "type": "string", "minLength": 1 },
+          "既定": { "anyOf": [{ "const": "" }, { "type": "string", "minLength": 1 }] },
+          "選べる値": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+        }
+      }
+    }
+  }
+}
