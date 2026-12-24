@@ -30,7 +30,9 @@ const BINARIES = [
 function inPlaywright(root) {
   // フォルダの名前の末尾の版の番号を取り出す。番号の大きい版を先に使う
   const revision = (name) => Number(name.split('-').pop()) || 0;
+  // 画面を出さずに使うので、画面を出さない版を先に探す
   for (const prefix of ['chromium_headless_shell-', 'chromium-']) {
+    // 古い版が残っていても、最後に入れた版を選べるように、番号の大きい順に並べる
     for (const dir of entries(root).filter((n) => n.startsWith(prefix)).sort((a, b) => revision(b) - revision(a))) {
       for (const sub of entries(path.join(root, dir))) {
         for (const binary of BINARIES) {

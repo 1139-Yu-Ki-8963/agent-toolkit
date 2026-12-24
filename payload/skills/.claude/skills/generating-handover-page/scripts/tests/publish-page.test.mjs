@@ -24,6 +24,7 @@ test('新しく書き、同じ中身は書かず、違う中身は確認が要�
   assert.equal(fs.readFileSync(target, 'utf8'), '1');
   const same = run('publish-page.mjs', [source, kit]);
   assert.equal(same.status, 3);
+  // 書かなかったことが、書き先の行だけで分かることを見る
   assert.match(same.stdout, /これだけお読みください\.html\(変更なし\)/);
   fs.writeFileSync(source, '2');
   assert.equal(run('publish-page.mjs', [source, kit]).status, 4);
@@ -43,4 +44,25 @@ test('シンボリックリンクには書かない', () => {
 
 test('引数の誤りは 2', () => {
   assert.equal(run('publish-page.mjs', [source]).status, 2);
+});
+
+test('確かめた HTML を読めないときと、書けないときは、原因のパスと直し方を出す', () => {
+  const missing = path.join(tmp, 'ない.html');
+  const unread = run('publish-page.mjs', [missing, kit]);
+  assert.equal(unread.status, 1);
+  assert.ok(unread.stderr.startsWith(`理由: 確かめた HTML ${missing} を読めない`) && !unread.stderr.includes('書ける'), unread.stderr);
+  const noKit = path.join(tmp, 'ない一式');
+  const unwritten = run('publish-page.mjs', [source, noKit]);
+  assert.equal(unwritten.status, 1);
+  assert.ok(unwritten.stderr.includes('を書けない') && unwritten.stderr.includes('一式のフォルダに書けるか'), unwritten.stderr);
+});
+
+test('作り直しの依頼で最初から --yes を付けても、新しく書き、同じ中身は書かず、違う中身は聞かずに上書きする', () => {
+  fs.rmSync(target, { force: true });
+  fs.writeFileSync(source, '3');
+  assert.equal(run('publish-page.mjs', [source, kit, '--yes']).status, 0);
+  assert.equal(run('publish-page.mjs', [source, kit, '--yes']).status, 3);
+  fs.writeFileSync(source, '4');
+  assert.equal(run('publish-page.mjs', [source, kit, '--yes']).status, 0);
+  assert.equal(fs.readFileSync(target, 'utf8'), '4');
 });

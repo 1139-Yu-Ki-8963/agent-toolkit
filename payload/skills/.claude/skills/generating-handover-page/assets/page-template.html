@@ -10,7 +10,8 @@
 /* 並び(幅、格子、表示の切り替え)だけを書く。色、余白、角、文字は、上の共通の CSS の変数で書く */
 *, *::before, *::after { box-sizing: border-box; }
 h1, h2, h3, p { margin: 0; }
-a { overflow-wrap: anywhere; }
+p, a, .ask-button, .tree b, .field > legend, .segment span, .tag, .step > h3 > span { overflow-wrap: anywhere; }
+.step > h3 > span:last-child { min-width: 0; }
 code { font-family: var(--so-mono); font-size: var(--so-text-code); background: var(--so-code); border-radius: var(--so-radius-sm); padding: var(--so-space-2xs) var(--so-space-sm); display: inline-block; max-width: 100%; vertical-align: baseline; overflow-wrap: anywhere; }
 /* 上の余白は、右上に固定した切り替えのボタン(高さ 44px)の下から始める */
 .layout { display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: var(--so-space-lg); align-items: start; max-width: 1256px; margin: 0 auto; padding: calc(44px + var(--so-space-2xl)) var(--so-space-lg) var(--so-space-2xl); }
@@ -32,6 +33,9 @@ h1 { margin-bottom: var(--so-space-md); }
 .flow { display: flex; flex-wrap: wrap; align-items: stretch; row-gap: var(--so-space-md); margin: 0; padding: 0; list-style: none; }
 .skill { flex: 0 0 calc((100% - 96px) / 4); min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--so-space-sm); padding: var(--so-space-md); border: 1px solid var(--so-line); border-radius: var(--so-radius-md); }
 .skill.done { border-style: dashed; }
+/* 順に使わないときは、矢印の幅の分の間をあける */
+.flow.loose { column-gap: var(--so-space-3xl); }
+.place { color: var(--so-sub); font-size: var(--so-text-caption); overflow-wrap: anywhere; }
 .arrow { flex: 0 0 32px; display: grid; place-items: center; color: var(--so-sub); }
 .skill-title { display: flex; gap: var(--so-space-sm); align-items: flex-start; font-weight: var(--so-weight-h3); line-height: var(--so-leading-h3); overflow-wrap: anywhere; }
 .num { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: var(--so-radius-full); background: var(--so-accent); color: var(--so-on-accent); font-size: var(--so-text-caption); font-weight: var(--so-weight-h3); }

@@ -25,7 +25,7 @@ const { loadAjv } = await import(pathToFileURL(mod).href);
 
 // Ajv 一式を読めるかを確かめる部分だけが、.tools/ に Ajv 一式がそろわないときに飛ばされる
 test('.tools/ に Ajv 一式があるときは、3 つの部品を返し、Ajv が動く', { skip: AJV_SKIP }, () => {
-  delete process.env.SKILL_DATA_CHECK_TOOLS;
+  // 飛ばすかを決めた置き場(環境変数か .tools/)と同じ置き場から読む
   const r = loadAjv();
   assert.equal(typeof r.Ajv, 'function', 'Ajv が関数');
   assert.equal(typeof r.addFormats, 'function', 'ajv-formats が関数');

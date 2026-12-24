@@ -3,12 +3,12 @@
 // 引数: <形のファイル(JSON Schema)> <確かめる JSON のファイル>
 // 読むもの: 引数の 2 ファイルと、load-ajv.mjs が読む Ajv 一式
 // 書くもの: なし(外れを 1 件 1 行で標準エラーに出す)
-// 終了コード: 0 は合う。1 は外れ(JSON の外れか、形のファイルの不備)。2 は引数の誤りか、ファイルを読めない
+// 終了コード: 0 は合う。1 は外れ(JSON の外れか、形のファイルの不備)。2 は引数の誤りか、引数のファイルか Ajv 一式を読めない
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { loadAjv } from './load-ajv.mjs';
 
-// JSON ポインタの 1 要素で、~ と / を置き換える(仕様で決まっている書き方)
+// 欄の名前の中の ~ と / を、パスの区切りと取り違えないように、JSON ポインタの仕様(RFC 6901)の書き方に置き換える
 const esc = (s) => String(s).replace(/~/g, '~0').replace(/\//g, '~1');
 const show = (p) => (p === '' ? '/' : p);
 

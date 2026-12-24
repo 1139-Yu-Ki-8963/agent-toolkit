@@ -24,6 +24,7 @@ const assertNamed = (stderr) => assert.ok(stderr.startsWith(`理由: 置いた�
 test('置いたファイルがないときは 1 で終わり、理由と次にすることを出す', () => {
   const result = run('check-published.mjs', [source, kit]);
   assert.equal(result.status, 1);
+  // 2 行が、この順で続くことを見る
   assert.match(result.stderr, /^理由: .*\nユーザーが次にすること: /);
   assertNamed(result.stderr);
 });
@@ -39,4 +40,12 @@ test('同じ中身なら 0、違う中身なら 1', () => {
 
 test('引数が足りないときは 2', () => {
   assert.equal(run('check-published.mjs', [source]).status, 2);
+});
+
+test('確かめた HTML だけがないときは、そのパスを出す', () => {
+  fs.copyFileSync(source, target);
+  const missing = path.join(tmp, 'ない.html');
+  const result = run('check-published.mjs', [missing, kit]);
+  assert.equal(result.status, 1);
+  assert.ok(result.stderr.includes(`${missing} を読めない`) && !result.stderr.includes(target), result.stderr);
 });

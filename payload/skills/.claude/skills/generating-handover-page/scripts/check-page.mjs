@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 作った説明の HTML の、ページと章、リンクの先、コピーのボタン、外部の読み込み、PC のパス、書かない語、幅 375px と 1280px の横のはみ出しを確かめる
+// 目的: 作った説明の HTML の、ページと章、リンクの先、コピーのボタン、外部の読み込み、PC のパス、幅 375px と 1280px の横のはみ出しを確かめる
 // 引数: "<確かめる HTML のパス>" "<一式のフォルダのパス>" [--user](ユーザーが自分のターミナルで実行するときに付ける。最後に全体の結果の行を出し、ブラウザを起動できないときも 1 で終わる)
 // 読むもの: 確かめる HTML、一式のフォルダの中のリンクの先の有無、playwright の Chromium
 // 書くもの: 環境変数 TMPDIR の下の、ブラウザの一時のプロファイルのフォルダ(終わる前に消す)。確かめの結果の行を標準出力に出す
@@ -8,18 +8,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { findBrowser, openBrowser } from './cdp.mjs';
-import { hasPcPath, BANNED_WORDS } from './validate-config.mjs';
+import { hasPcPath, isMissing, isOutside } from './validate-config.mjs';
 
 export const WIDTHS = [375, 1280];
-
-// 画面に見える文。script と style と SVG の線を除き、読み上げと入力欄の文を含める
-export function visibleText(html) {
-  // コメント、script、style は画面に出ないので、見える文から除く
-  const body = html.replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, ' ');
-  // 属性の値も画面や読み上げに出るので、見える文に含める
-  const attributes = [...body.matchAll(/\b(?:aria-label|placeholder|title|alt|data-label)="([^"]*)"/g)].map((m) => m[1]);
-  return [body.replace(/<[^>]*>/g, ' '), ...attributes].join(' ');
-}
 
 // 戻り値: [{ 項目, 問題: [文] }]。ブラウザを使わない確かめ
 export function staticChecks(html, kitDir) {
@@ -28,43 +19,43 @@ export function staticChecks(html, kitDir) {
   const markup = html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, '');
   const results = [];
   const add = (item, problems) => results.push({ 項目: item, 問題: problems });
-  // 章立ての印を持つ section を数える
-  const pages = (markup.match(/<section class="page" [^>]*data-page>/g) || []).length;
-  const chapters = (markup.match(/<section class="chapter" [^>]*data-chapter>/g) || []).length;
-  add('2 つのページと 7 つの章', pages === 2 && chapters === 7 ? [] : [`ページ ${pages}、章 ${chapters}`]);
+  // ページの印を持つ section で分けて、ページごとの章の印を持つ section を数える
+  const chapters = markup.split(/<section class="page" [^>]*data-page>/).slice(1).map((page) => (page.match(/<section class="chapter" [^>]*data-chapter>/g) || []).length);
+  add('2 つのページのどちらにも章がある', chapters.length === 2 && chapters.every((n) => n > 0) ? [] : [`ページ ${chapters.length}、ページごとの章 ${chapters.join(' と ') || 0}`]);
 
   const kitReal = fs.realpathSync(kitDir);
   const links = [];
-  // すべてのリンクの先を拾う
+  // 受け取る人が開けないリンクを残さないため、すべてのリンクの先を取り出して、一式の中にあるかを見る
   for (const [tag, target] of markup.matchAll(/<a\b[^>]*\bhref="([^"]*)"[^>]*>/g)) {
     if (target.startsWith('#') || target.startsWith('https://')) continue;
     let real = null;
-    try { real = fs.realpathSync(path.resolve(kitReal, decodeURIComponent(target))); } catch {}
+    let unread = '';
+    try { real = fs.realpathSync(path.resolve(kitReal, decodeURIComponent(target))); } catch (e) { if (!isMissing(e)) unread = e.code || e.message; }
     const inside = real === null ? null : path.relative(kitReal, real);
-    if (inside === null || inside.startsWith('..') || path.isAbsolute(inside)) links.push(`${target} の先が一式の中にない`);
-    // 新しいタブで開く指定と、開いた先から元のページを操作させない指定の両方を見る
+    if (unread) links.push(`${target} の先を読めない(${unread})`);
+    else if (inside === null || isOutside(inside)) links.push(`${target} の先が一式の中にない`);
+    // 見本を開いても説明のページが残り、開いた先から元のページを操作されないように、新しいタブの指定と noopener の両方を見る
     if (!/target="_blank"/.test(tag) || !/rel="[^"]*noopener/.test(tag)) links.push(`${target} に新しいタブで開く指定がない`);
   }
-  // 見本のリンクが持つ属性の有無で、見本のリンクがあるかを見る
-  if (!/data-sample/.test(markup)) links.push('見本のリンクがない');
   add('見本と補足資料のリンクの先', links);
 
-  // プロンプトの欄と、コピーのボタンの数がそろうかを数える
+  // コピーできないプロンプトを見つけるため、プロンプトの欄とコピーのボタンの数を比べる
   const prompts = count(/<pre id="prompt-\d+">/g);
   const buttons = count(/data-copy="prompt-\d+"/g);
-  add('プロンプトのコピーのボタン', prompts === 2 && buttons === prompts ? [] : [`プロンプト ${prompts}、ボタン ${buttons}`]);
+  add('プロンプトのコピーのボタン', buttons === prompts ? [] : [`プロンプト ${prompts}、ボタン ${buttons}`]);
 
   const loads = [
-    // 外のファイルを読み込むタグを拾う
+    // 渡した先は通信できないことがあり、1 枚だけで開けるようにするため、外のファイルを読み込むタグを見つける
     /<script\b[^>]*\bsrc=/i, /<link\b/i, /<(img|iframe|video|audio|source|embed|object)\b/i,
   ].filter((re) => re.test(markup)).map((re) => `外のファイルを読むタグがある(${re.source})`);
-  // CSS からの外の読み込みを拾う
-  if (/@import|url\(\s*["']?(https?:)?\/\//i.test(html)) loads.push('CSS が外のファイルを読む');
+  // 本文の説明の文にある @import や url( を読み込みと間違えないように、style の中と style 属性の値だけを取り出す
+  const css = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi), ...markup.matchAll(/<[^>]*\sstyle="([^"]*)"/gi)].map((m) => m[1]).join('\n');
+  // CSS も外のファイルを読めるので、@import と、外の URL を指す url( を見つける
+  if (/@import|url\(\s*["']?(https?:)?\/\//i.test(css)) loads.push('CSS が外のファイルを読む');
   add('外のファイルと通信を使わない', loads);
 
-  add('PC のパスがない', hasPcPath(html) ? ['PC のパスがある'] : []);
-  const text = visibleText(html);
-  add(`書かない語(${BANNED_WORDS.join('、')})がない`, BANNED_WORDS.filter((w) => text.includes(w)).map((w) => `「${w}」がある`));
+  // 一式の中の home/ や tmp/ を指すリンク「./home/」を PC のパスと間違えないように、リンクの頭の ./ を除く
+  add('PC のパスがない', hasPcPath(html.replace(/href="\.\//g, 'href="')) ? ['PC のパスがある'] : []);
   return results;
 }
 
@@ -78,8 +69,10 @@ function nextSteps(failed, askUser) {
   if (askUser) return '同じコマンドに --user を付けて、自分のターミナルで実行する。';
   const problems = failed.flatMap((r) => r.問題);
   const unchecked = problems.filter((p) => p.startsWith('確かめられなかった'));
+  const unread = problems.filter((p) => p.includes(' の先を読めない'));
   const steps = [];
-  if (unchecked.length < problems.length) steps.push('不合格の項目が指す値を、一式の設定のファイルを作った AI に伝えて作り直させてから、もう一度頼む。');
+  if (unchecked.length + unread.length < problems.length) steps.push('不合格の項目が指す値を、一式の設定のファイルを作った AI に伝えて作り直させてから、もう一度頼む。');
+  if (unread.length) steps.push('一式のフォルダの、リンクの先のファイルを読めるかを確かめてから、もう一度頼む。');
   if (unchecked.includes(NO_BROWSER)) steps.push('SKILL.md の前提ツールの表の playwright のコマンドで Chromium を入れてから、もう一度頼む。');
   else if (unchecked.length && steps.length) steps.push('幅は、そのときに確かめ直す。');
   else if (unchecked.length) steps.push('ブラウザが動かない理由を確かめ、SKILL.md の前提ツールの表の playwright のコマンドで Chromium を入れ直してから、もう一度頼む。');
@@ -103,10 +96,13 @@ export async function overflowChecks(htmlPath) {
       const loaded = browser.waitFor('Page.loadEventFired');
       await browser.send('Page.navigate', { url: pathToFileURL(path.resolve(htmlPath)).href });
       await loaded;
-      for (const page of ['page-1', 'page-2']) {
+      // ページにある全部の画面で確かめる
+      const screens = await browser.evaluate(`[...document.querySelectorAll('.page')].map((p) => p.id)`);
+      for (const page of screens) {
         const over = await browser.evaluate(`(() => {
           document.querySelectorAll('.page').forEach((p) => { p.hidden = p.id !== '${page}'; });
           const root = document.documentElement;
+          // 小数の幅の丸めの差を、はみ出しと数えないように、0.5px を足して比べる
           const wide = [...document.querySelectorAll('body *')].filter((e) => e.getClientRects().length && e.getBoundingClientRect().right > root.clientWidth + 0.5);
           // スクロールできる幅に現れないはみ出し(親が切り取る要素)も拾うため、要素の右端も測って大きい方を取る
           return Math.max(root.scrollWidth - root.clientWidth, wide.length ? Math.ceil(Math.max(...wide.map((e) => e.getBoundingClientRect().right)) - root.clientWidth) : 0);

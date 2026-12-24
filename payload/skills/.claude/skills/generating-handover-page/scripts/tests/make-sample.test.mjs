@@ -22,6 +22,25 @@ test('架空の一式と、合格する HTML を書く', { skip: AJV_SKIP }, () 
   assert.deepEqual(staticChecks(html, tmp).filter((r) => r.問題.length), []);
 });
 
+for (const type of ['規約', '混在']) {
+  test(`${type}の架空の一式も、合格する HTML を書く`, { skip: AJV_SKIP }, () => {
+    const dir = path.join(tmp, type);
+    const r = run('make-sample.mjs', [dir, type]);
+    assert.equal(r.status, 0, r.stderr);
+    const html = fs.readFileSync(path.join(dir, 'これだけお読みください.html'), 'utf8');
+    assert.deepEqual(staticChecks(html, dir).filter((x) => x.問題.length), []);
+  });
+}
+
 test('引数の誤りは 2', () => {
   assert.equal(run('make-sample.mjs', []).status, 2);
+  assert.equal(run('make-sample.mjs', [tmp, 'ほか']).status, 2);
+});
+
+test('書けないときは、書くフォルダの直し方だけを出す', () => {
+  const file = path.join(tmp, 'ファイル');
+  fs.writeFileSync(file, 'x');
+  const r = run('make-sample.mjs', [file]);
+  assert.equal(r.status, 1);
+  assert.ok(r.stderr.startsWith('理由: 見本を書けない') && r.stderr.includes('書けるか') && !r.stderr.includes('Ajv'), r.stderr);
 });

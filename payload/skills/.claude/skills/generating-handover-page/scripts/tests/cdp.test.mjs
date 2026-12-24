@@ -40,5 +40,6 @@ test('起動してすぐ終わる実行ファイルは Error', async () => {
 test('リンクを通して実行しても、ブラウザがなければ 1 で終わる', () => {
   const r = runByLink('cdp.mjs', [], { PLAYWRIGHT_BROWSERS_PATH: path.join(tmp, 'ない') });
   assert.equal(r.status, 1, r.stdout + r.stderr);
+  // 前に別の文が出ても見つかるように、行の頭で探す
   assert.match(r.stderr, /^理由: /m);
 });

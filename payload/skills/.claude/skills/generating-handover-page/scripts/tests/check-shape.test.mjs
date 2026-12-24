@@ -24,6 +24,7 @@ test('check-shape.mjs は、合う JSON で 0、外れで 1、閉じていない
       properties: {
         名前: { type: 'string', minLength: 1 },
         種別: { enum: ['あ', 'い'] },
+        // 字の形が合わない外れも作れるように、番号を数字だけに限る
         一覧: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['番号'], properties: { 番号: { type: 'string', pattern: '^[0-9]+$' } } } },
       },
     });
