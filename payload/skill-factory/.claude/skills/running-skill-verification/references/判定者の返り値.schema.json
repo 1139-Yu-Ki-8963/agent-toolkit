@@ -1,0 +1,68 @@
+{
+  "title": "判定者 1 人の返り値の形",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "判定",
+    "手順と違う動き"
+  ],
+  "properties": {
+    "判定": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "番号",
+          "答え",
+          "パス",
+          "行",
+          "引用"
+        ],
+        "properties": {
+          "番号": {
+            "type": "string",
+            "minLength": 1
+          },
+          "答え": {
+            "type": "string",
+            "enum": [
+              "はい",
+              "いいえ",
+              "決まらない"
+            ]
+          },
+          "パス": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[^/]",
+            "description": "回のフォルダからの相対パス"
+          },
+          "行": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "引用": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "手順と違う動き": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

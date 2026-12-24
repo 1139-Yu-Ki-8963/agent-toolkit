@@ -1,0 +1,13 @@
+{
+  "title": "流す前の題材のファイルの、パスとハッシュの対応の形",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [],
+  "patternProperties": {
+    "^.+$": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "description": "パスごとの sha256"
+}

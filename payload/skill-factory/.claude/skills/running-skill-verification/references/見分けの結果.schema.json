@@ -1,0 +1,87 @@
+{
+  "title": "step 4-3 で決めた見分けの結果の形",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "種類",
+    "質問",
+    "表の行",
+    "回答",
+    "根拠"
+  ],
+  "properties": {
+    "種類": {
+      "type": "string",
+      "enum": [
+        "表の質問",
+        "表にない質問",
+        "答えられない質問",
+        "質問でない",
+        "決まらない"
+      ]
+    },
+    "質問": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "description": "聞かれたことの 1 文。質問でないときは null"
+    },
+    "表の行": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "番号"
+        ],
+        "properties": {
+          "番号": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "maxItems": 1,
+      "description": "表の質問のときだけ、回答の一覧の番号を 1 件持つ"
+    },
+    "回答": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[^\\r\\n]+$",
+      "description": "表にない質問の、1 行の回答の文。ほかは null"
+    },
+    "根拠": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "パス",
+          "行",
+          "引用"
+        ],
+        "properties": {
+          "パス": {
+            "type": "string",
+            "minLength": 1,
+            "description": "検証計画書のパス"
+          },
+          "行": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "引用": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "maxItems": 1,
+      "description": "表にない質問のときだけ、検証計画書の行を 1 件持つ"
+    }
+  }
+}

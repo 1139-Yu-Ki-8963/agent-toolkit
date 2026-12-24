@@ -1,0 +1,35 @@
+{
+  "title": "題材の外の状態を調べるコマンドの結果の形",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "コマンド",
+    "終了コード",
+    "標準出力",
+    "標準エラー"
+  ],
+  "properties": {
+    "コマンド": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[\\s\\S]*$",
+        "description": "コマンドの名前か引数"
+      },
+      "minItems": 1
+    },
+    "終了コード": {
+      "type": "integer"
+    },
+    "標準出力": {
+      "type": "string",
+      "pattern": "^[\\s\\S]*$",
+      "description": "コマンドの標準出力。空のことがある"
+    },
+    "標準エラー": {
+      "type": "string",
+      "pattern": "^[\\s\\S]*$",
+      "description": "コマンドの標準エラー。空のことがある"
+    }
+  }
+}
