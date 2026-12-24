@@ -287,9 +287,14 @@
           "name": "skill-writing-rule",
           "ja": "スキルの書き方",
           "docs": [
-            "skill-writing/skill-writing-rule/skill-writing-rule.md"
+            "skill-writing/skill-writing-rule/skill-writing-rule.md",
+            "skill-writing/skill-template-rule/skill-template-rule.md"
           ],
-          "extra": "雛形と完成例が 2 つある"
+          "extra": "雛形と完成例が 2 つある",
+          "labels": [
+            "書き方の規約",
+            "雛形の規約"
+          ]
         }
       ],
       "groups": [

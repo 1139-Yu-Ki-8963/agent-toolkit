@@ -6,7 +6,7 @@
 //   --check: 書かずに、次のどれかに当たれば終了コード 1 で止まる
 //     1. HTML が、今の payload と skill-catalog.json と catalog/ から作ったものと違う
 //     2. 配布フォルダの SKILL.md を持つスキルと、skill-catalog.json の folders の skills が 1 対 1 で合わない
-//     3. 配布フォルダの規約の md(template を含むパスを除く)と、folders の rules の docs が 1 対 1 で合わない。または、規則を 1 つも取り出せない規約がある
+//     3. 配布フォルダの規約の md(雛形と完成例を除く)と、folders の rules の docs が 1 対 1 で合わない。または、規則を 1 つも取り出せない規約がある
 //     4. 物の表を catalog/schema.sql の表に読み込めない(id の重なり、値を決める表にない値)。または、出どころが「自作」の物が payload にない
 //     5. 物が全工程にもどの工程にもない。観点が空。工程に置いた物が cat を持たない
 //     6. catalog/設計書/06-作り方と確かめ方.md の「--check が止める条件」に当たる(目的と関連と出力と規約の説明の食い違い、関連の輪、目的の絵の定義の誤り)
@@ -123,7 +123,7 @@ const folders = conf.folders.map((f) => {
   const ruleDocs = [];
   const walk = (d) => { if (!fs.existsSync(d)) return; for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (e.name.endsWith(".md")) ruleDocs.push(path.relative(rulesDir, p)); } };
   walk(rulesDir);
-  const docsOnDisk = ruleDocs.filter((p) => !/template/i.test(p)).sort();
+  const docsOnDisk = ruleDocs.filter((p) => !/template/i.test(p) || p.endsWith("-rule.md")).sort();
   const docsListed = f.rules.flatMap((r) => r.docs);
   docsOnDisk.filter((p) => !docsListed.includes(p)).forEach((p) => errors.push(`payload/${f.dir} の規約 ${p} が、skill-catalog.json の folders にありません。`));
   docsListed.filter((p) => !docsOnDisk.includes(p)).forEach((p) => errors.push(`skill-catalog.json の folders の規約 ${p} が、payload/${f.dir}/.claude/rules/ にありません。`));
