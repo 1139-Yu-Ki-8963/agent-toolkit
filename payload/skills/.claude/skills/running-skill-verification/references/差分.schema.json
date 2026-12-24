@@ -1,0 +1,53 @@
+{
+  "title": "元のskillとコピーしたskillの差分の形",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "直し"
+  ],
+  "properties": {
+    "直し": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "番号",
+          "skill",
+          "ファイル",
+          "位置",
+          "前の文",
+          "後の文"
+        ],
+        "properties": {
+          "番号": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "skill": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ファイル": {
+            "type": "string",
+            "minLength": 1
+          },
+          "位置": {
+            "type": "string",
+            "minLength": 1
+          },
+          "前の文": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$",
+            "description": "元の文。追加だけの直しでは空"
+          },
+          "後の文": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$",
+            "description": "直した文。消すだけの直しでは空"
+          }
+        }
+      }
+    }
+  }
+}

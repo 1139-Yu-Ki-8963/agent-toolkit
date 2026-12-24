@@ -1,14 +1,17 @@
 #!/usr/bin/env node
 // 目的: 検証計画書を読む部品と、ほかのスクリプトが共通で使う部品(パスの確かめ、控えとの比べ、コマンドの実行、状態のファイル、段階の合否)を持つ
 // 引数: なし
-// 読むもの: 呼んだスクリプトが渡すパスのファイルとフォルダ
-// 書くもの: 呼んだスクリプトが渡すパスのファイルとフォルダ
-// 終了コード: なし
+// 読むもの: 呼んだスクリプトが渡すパスのファイルとフォルダ、回のフォルダの 採点.json と 出力の一覧.json、流す担当の会話の記録があるかを見るフォルダ(環境変数 CLAUDE_CONFIG_DIR のフォルダか、ないときはホームの .claude の、projects の下の、環境変数 CLAUDE_CODE_SESSION_ID のセッションの subagents)
+// 書くもの: 呼んだスクリプトが渡すパスのファイルとフォルダ、前の版の状態を移すときの 採点.json と 出力の一覧.json。中止のときは、検証用のフォルダに書いたファイルのパスを標準出力に出す
+// 終了コード: 直接は実行しない。呼んだスクリプトを、中止のときは 1(呼んだスクリプトが別の番号を決めたときはその番号)、結果を直すときは 1、引数の誤りのときは 2 で終える
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { identity, linkProblems, readJson, shapeProblems, writeJson, writeJsonIfChanged } from './data.mjs';
+
+export { linkProblems, readJson, shapeProblems, writeJson, writeJsonIfChanged } from './data.mjs';
 
 export const CHAPTERS = ['目的', 'この計画書を読む AI の役割', '進め方', '守ること', '対象', '前提条件と責務', '確かめる順', '段階', '期待値と合否の条件', '流す回数の上限と止める条件', '依頼の文と回答の文', '計画の直しの記録'];
 export const NONE = 'なし';
@@ -16,10 +19,34 @@ export const QUESTION_HEADING = '質問されたら、次のとおり答える�
 
 export class PlanError extends Error {}
 
+// 検証用のフォルダのファイルごとの、書いたか、中身が同じで 1 回も書かなかったかの記録。中止で終わるときも、書いたファイルのパスを標準出力に出す
+const saved = new Map();
+export const note = (file, wrote) => {
+  saved.set(file, wrote || saved.get(file) === true);
+};
+export const renamed = (from, to) => {
+  saved.delete(from);
+  saved.set(to, true);
+};
+const label = (wrote) => (wrote ? '書いたファイル' : '変更なし');
+export const savedLines = (head = '') => [...saved].map(([file, wrote]) => `${head}${label(wrote)}: ${file}\n`).join('');
+const savedFiles = () => Object.fromEntries([true, false].map((wrote) => [label(wrote), [...saved].filter(([, w]) => w === wrote).map(([file]) => file).join('、')]).filter(([, files]) => files !== ''));
+// 中止の終了コード。終了コード 1 を「結果を直す」に使うスクリプトは、読み込んだあとに 5 にする
+export const stopCode = { 値: 1 };
 export const stop = (reason, todo) => {
+  process.stdout.write(savedLines());
   process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${todo}\n`);
+  process.exit(stopCode.値);
+};
+// AI が決めた結果の外れを、直す所が分かる形で標準エラーに出し、結果を直す終了コード 1 で終わる
+export const redo = (problems) => {
+  process.stdout.write(savedLines());
+  process.stderr.write(`直す箇所:\n${problems.map((t) => `- ${t}`).join('\n')}\n`);
   process.exit(1);
 };
+// 結果を直すのは 2 回までとし、3 回目の外れで止める
+export const REDO_LIMIT = 2;
+export const askPlan = (what) => `${what}ように、検証計画書を書いた AI に頼んでから、もう一度依頼する。`;
 export const usage = (message) => {
   process.stderr.write(`理由: 呼び出しの誤り。${message}\nユーザーが次にすること: 引数を SKILL.md の step のコマンドの形にして、もう一度実行する。\n`);
   process.exit(2);
@@ -27,12 +54,8 @@ export const usage = (message) => {
 // 想定していない例外も、中止の 2 行の形で出す
 process.on('uncaughtException', (e) => stop(e.message, '標準エラーの理由が指すファイルとフォルダを直してから、もう一度実行する。'));
 
-export const print = (value) => process.stdout.write(`${JSON.stringify(value, null, 2)}\n`);
-export const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
-export const writeJson = (file, value) => {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
-};
+// JSON を標準出力に出す。検証用のフォルダのファイルを保存したスクリプトでは、欄「書いたファイル」か「変更なし」を加える
+export const print = (value) => process.stdout.write(`${JSON.stringify({ ...value, ...savedFiles() }, null, 2)}\n`);
 export const writeText = (file, text) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, text);
@@ -100,7 +123,7 @@ export function compareBaseline(plan) {
   ];
 }
 
-// コマンドの引数に使える 4 つの名前だけを値に置き換え、ほかの山かっこは残す
+// コマンドの引数に使える 4 つの名前だけを値に置き換え、ほかの山かっこは、コマンドの中の文字のことがあるので残す
 export const fillArgs = (argv, values) => argv.map((a) => expandHome(a.replace(/<(題材|検証用のフォルダ|回のフォルダ|会話の記録)>/g, (m, name) => values[name] ?? m)));
 
 // コマンドは、シェルを通さずに、名前と引数の配列で実行する
@@ -133,18 +156,18 @@ export function listFiles(dir, skip = () => false, rel = '') {
   }).sort();
 }
 
-// 今の中身と違うときだけ書く。書いたときは true を返す
+// 今の中身と違うときだけ書き、書いたかを記録する
 export function writeIfChanged(file, text) {
-  if (fs.existsSync(file) && fs.readFileSync(file, 'utf8') === text) return false;
-  writeText(file, text);
-  return true;
+  const same = fs.existsSync(file) && fs.readFileSync(file, 'utf8') === text;
+  if (!same) writeText(file, text);
+  note(file, !same);
 }
 
 export const copiedDir = (plan, skill) => path.join(plan.題材, '.claude', 'skills', skill);
 
 // ---- 検証計画書の読み取り ----
 
-// 前に逆斜線のない縦線だけで列に区切り、打ち消した縦線は文字に戻す
+// 表のセルの中の縦線は「\|」と書くので、前に逆斜線のない縦線だけで列に区切り、打ち消した縦線は文字に戻す
 export const splitRow = (line) => line.trim().split(/(?<!\\)\|/).slice(1, -1).map((c) => c.trim().replace(/\\\|/g, '|'));
 // 値をバッククォートで囲んで書いた行も、同じ値として読む
 const unwrap = (text) => text.trim().replace(/^`(.*)`$/, '$1').trim();
@@ -154,17 +177,45 @@ export function chapterRanges(lines) {
   const heads = lines.map((l, i) => ({ i, m: /^## (\d+)\. (.+?)\s*$/.exec(l) })).filter((h) => h.m);
   const found = heads.map((h) => `${h.m[1]}. ${h.m[2]}`);
   const want = CHAPTERS.map((title, i) => `${i + 1}. ${title}`);
-  if (found.join('\n') !== want.join('\n')) throw new PlanError(`章の見出しが、検証計画の雛形の 12 の章と順に合わない(${want.filter((w) => !found.includes(w)).join('、') || '順か数が違う'})。`);
+  const lost = want.filter((w) => !found.includes(w));
+  if (lost.length > 0) throw new PlanError(`検証計画の雛形の章がない(${lost.join('、')})。`);
+  if (found.join('\n') !== want.join('\n')) throw new PlanError(`章の見出しの順か数が、検証計画の雛形の 12 の章と違う(${found.join('、')})。`);
   return heads.map((h, n) => [h.i + 1, n + 1 < heads.length ? heads[n + 1].i : lines.length]);
 }
 
-// 表を 1 つ読む。見出しの列の名前が一致しないときは、形の違いとする
+// 雛形が決める欄。章 5 と章 10 の行の名前と、章ごとの表の列の名前。「/」で区切った名前は、どちらか 1 つがあればよい
+const TARGET_FIELDS = ['元のskill', 'コピーしたskill', '検証用のフォルダ', '題材', '初めの状態', '初めの状態の控え', '戻し方', '段階ごとの絞り方', '戻すコマンド', '控えの一覧のパス', '外の状態を調べるコマンド', '写さないパス', '流す役のモデル/流す担当のモデル'];
+const LIMIT_FIELDS = ['段階ごとの流す回数の上限', '直して流し直す回数の上限', '止める条件'];
+const COLUMNS = {
+  6: ['skill', '前提条件', '責務'],
+  7: ['順', 'skill', '入力', '用意した入力のファイルの置き場'],
+  8: ['段階', 'skill', '題材の範囲', '流す前に置くコマンド'],
+  9: ['番号', 'skill', '段階', '期待値', '合否の条件', '決まり方', '確かめるコマンド', '流す回数', '合格に要る「はい」の回数'],
+  12: ['日時', '直した欄', '前の値', '後の値', '理由'],
+};
+// 「- 名前: 値」の行の値を、全角と半角のコロンのどちらでも読む
+const lineValues = (lines, name) => lines.map((l) => new RegExp(`^- ${name}\\s*[::]\\s*(.+)$`).exec(l)?.[1].trim()).filter(Boolean);
+
+// 雛形の欄のうち、検証計画書にないものの名前を、全件集める
+function missingFields(chapter) {
+  const lines = (n, names) => names.filter((name) => !name.split('/').some((one) => lineValues(chapter(n), one).length > 0)).map((name) => `章 ${n} の「- ${name.split('/')[0]}: 」`);
+  const columns = Object.entries(COLUMNS).flatMap(([n, names]) => {
+    const head = chapter(Number(n)).find((l) => l.trim().startsWith('|'));
+    const have = head ? splitRow(head) : [];
+    return names.filter((name) => !have.includes(name)).map((name) => `章 ${n} の表の列「${name}」`);
+  });
+  return [...lines(5, TARGET_FIELDS), ...lines(10, LIMIT_FIELDS), ...columns];
+}
+
+// 表を 1 つ読む。見出しの列の名前が一致しないときと、値のない欄があるときは、形の違いとする
 function table(lines, columns, where) {
   const rows = lines.filter((l) => l.trim().startsWith('|'));
   if (rows.length < 2 || splitRow(rows[0]).join('|') !== columns.join('|')) throw new PlanError(`${where}の表の列が「${columns.join('、')}」でない。`);
   return rows.slice(2).map((row) => {
     const cells = splitRow(row);
     if (cells.length !== columns.length) throw new PlanError(`${where}の表の行の列の数が違う(${row.slice(0, 80)})。`);
+    const blank = columns.filter((c, i) => cells[i] === '');
+    if (blank.length > 0) throw new PlanError(`${where}の表の行の「${blank.join('、')}」に値がない(${row.slice(0, 80)})。`);
     return Object.fromEntries(columns.map((c, i) => [c, cells[i]]));
   });
 }
@@ -202,9 +253,9 @@ export function parsePlan(text) {
   const lines = text.split(/\r?\n/);
   const ranges = chapterRanges(lines);
   const chapter = (n) => lines.slice(...ranges[n - 1]);
-  const target = chapter(5);
-  // 章 5 の「- 名前: 値」の行を、全角と半角のコロンのどちらでも読む
-  const values = (name) => target.map((l) => new RegExp(`^- ${name}\\s*[::]\\s*(.+)$`).exec(l)?.[1].trim()).filter(Boolean);
+  const lost = missingFields(chapter);
+  if (lost.length > 0) throw new PlanError(`検証計画の雛形の欄がない(${lost.join('、')})。`);
+  const values = (name) => lineValues(chapter(5), name);
   const value = (name) => {
     const found = values(name);
     if (found.length !== 1) throw new PlanError(`章 5 に「- ${name}: 」の行が 1 つでない。`);
@@ -220,7 +271,7 @@ export function parsePlan(text) {
     // 名前に使える文字を限り、置き場の外を指す名前を受け付けない
     const m = /^([a-z0-9][a-z0-9-]*)\s*[(（]置き場\s*[::]\s*(.+?)[)）]\s*$/.exec(v);
     if (!m) throw new PlanError(`章 5 の「- 元のskill: 」の行が「<名前>(置き場: <パス>)」の形でない(${v.slice(0, 80)})。`);
-    return { 名前: m[1], 元の置き場: toPath(m[2], '元のskillの置き場') };
+    return { 名前: m[1], 元の置き場: toPath(m[2], '元のスキルの置き場') };
   });
   if (skills.length === 0) throw new PlanError('章 5 に「- 元のskill: 」の行がない。');
   const uncopied = value('写さないパス');
@@ -238,21 +289,22 @@ export function parsePlan(text) {
     控えの一覧のパス: toPath(value('控えの一覧のパス'), '控えの一覧のパス'),
     外の状態を調べるコマンド: command(value('外の状態を調べるコマンド'), '章 5 の外の状態を調べるコマンド'),
     写さないパス: skip,
-    流す担当のモデル: value('流す担当のモデル'),
+    // 雛形の名前は「流す役のモデル」。「流す担当のモデル」と書いた計画書も読む
+    流す担当のモデル: value(values('流す役のモデル').length > 0 ? '流す役のモデル' : '流す担当のモデル'),
   };
   const names = skills.map((s) => s.名前);
   const known = (list, where) => {
-    if (list.length === 0 || list.some((n) => !names.includes(n))) throw new PlanError(`${where}の skill が章 5 の元のskillにない(${list.join('、')})。`);
+    if (list.length === 0 || list.some((n) => !names.includes(n))) throw new PlanError(`${where}の skill が章 5 の元のスキルにない(${list.join('、')})。`);
     return list;
   };
 
-  plan.段階 = table(chapter(8), ['段階', 'skill', '題材の範囲', '流す前に置くコマンド'], '章 8 ').map((r) => {
+  plan.段階 = table(chapter(8), COLUMNS[8], '章 8 ').map((r) => {
     const list = known(skillList(r.skill), '章 8 ');
     return { キー: stageKey(r.段階, list), 段階: r.段階, skill: list, 範囲: r.題材の範囲, 流す前のコマンド: command(r.流す前に置くコマンド, `章 8 の段階 ${r.段階}`) };
   });
   if (plan.段階.length === 0 || new Set(plan.段階.map((s) => s.キー)).size !== plan.段階.length) throw new PlanError('章 8 の段階の行がないか、同じ段階と skill の行が 2 つある。');
 
-  plan.条件 = table(chapter(9), ['番号', 'skill', '段階', '期待値', '合否の条件', '決まり方', '確かめるコマンド', '流す回数', '合格に要る「はい」の回数'], '章 9 ').map((r) => {
+  plan.条件 = table(chapter(9), COLUMNS[9], '章 9 ').map((r) => {
     const where = `章 9 の番号 ${r.番号} の行`;
     const key = stageKey(r.段階, known(skillList(r.skill), where));
     const stage = plan.段階.find((s) => s.キー === key)
@@ -325,10 +377,70 @@ export function work(tmp) {
 }
 
 export const stateFile = (plan) => path.join(plan.検証用のフォルダ, '状態.json');
-export const emptyState = () => ({ 回: [], 直し: [], 止めた理由: null, 残った流す担当: [], 残ったコピー: [], 決まりの直しの案: [] });
-export const loadState = (plan) => (fs.existsSync(stateFile(plan)) ? readJson(stateFile(plan)) : emptyState());
-export const saveState = (plan, state) => writeJson(stateFile(plan), state);
+export const emptyState = () => ({ 回: [], 直し: [], 止めた理由: null, 残った流す担当: [], 残ったコピー: [], 決まりの直しの案: [], 直したコピーの確かめ: null, 完了: false });
+// 検証計画書と回の状況にある文は写さず、番号と識別だけを残す
+export const missId = (runNumber, m) => ({ 識別: identity('外れ', runNumber, m.番号, m.内容), 番号: m.番号 });
+// 条件ごとの答え。識別は、採点.json の同じ条件の項目と同じ値にする
+export const conditionId = (runNumber, 番号) => identity('採点', runNumber, 番号);
+export const answerList = (runNumber, answers) => Object.entries(answers).map(([番号, 答え]) => ({ 識別: conditionId(runNumber, 番号), 番号, 答え }));
+export const answerOf = (r, 番号) => r.結果.条件.find((c) => c.番号 === 番号)?.答え;
+export const runId = (r) => ({ 識別: identity('回', r.番号, r.キー), 番号: r.番号, キー: r.キー, 段階: r.段階, skill: r.skill });
+// 文字列の一覧を、1 件ごとに識別と番号を持つ項目の一覧にする。key は中身の欄の名前
+export const itemList = (key, values) => values.map((v, i) => ({ 識別: identity(key, v), 番号: i + 1, [key]: v }));
+export const addItem = (key, items, value) => itemList(key, [...new Set([...items.map((x) => x[key]), value])]);
+// 直しの 1 件に、識別と番号と、前の文があったファイルのパスと行を付ける。lineOf は、前の文が始まる行を返す。misses は、その回の外れの一覧
+export function fixId(plan, f, i, lineOf, misses) {
+  const pathOf = (name) => (name === '検証計画書' ? plan.検証計画書のパス : path.join(plan.題材, '.claude', 'skills', name));
+  return {
+    識別: identity('直し', f.回, f.直し), 番号: i + 1, 回: f.回,
+    原因: f.原因.map((c) => ({ 識別: identity('原因', f.回, c.番号, c.原因), 外れの識別: misses.find((m) => m.番号 === c.番号).識別, 番号: c.番号, 原因: c.原因 })),
+    直し: f.直し.map((d, n) => ({ 識別: identity('直しの文', f.回, d.ファイル, d.前の文, d.後の文), 番号: n + 1, ファイル: d.ファイル, パス: pathOf(d.ファイル), 行: lineOf(d), 前の文: d.前の文, 後の文: d.後の文, 理由: d.理由 })),
+  };
+}
+export function saveState(plan, state) {
+  note(stateFile(plan), writeJsonIfChanged(stateFile(plan), state, { 番号: plan.検証用のフォルダ }));
+}
+export function loadState(plan) {
+  const file = stateFile(plan);
+  if (!fs.existsSync(file)) return emptyState();
+  // 識別を持たない前の版の状態は、識別と番号と足りない欄を加え、根拠と手順と違う動きを回のフォルダの 採点.json に移してから読む
+  const old = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (Object.keys(emptyState()).some((k) => !(k in old)) || [...(old.回 ?? []), ...(old.直し ?? [])].some((x) => !x.識別)) {
+    const next = { ...emptyState(), ...old };
+    // 移すときは、相手の 計画.json と 外れの一覧.json がまだないので、形だけを確かめる。状態から 採点.json へのつながりは、下の saveState が確かめる
+    const moved = (target, value) => {
+      writeJson(target, value);
+      note(target, true);
+    };
+    for (const r of next.回.filter((x) => x.結果)) {
+      const record = path.join(runDir(plan, r.番号), '採点.json');
+      const rows = Object.entries(r.結果.条件).map(([番号, 合否]) => ({ 識別: conditionId(r.番号, 番号), 番号, 合否, 根拠: r.根拠?.[番号] ?? 'なし' }));
+      if (rows.length > 0 && !fs.existsSync(record)) moved(record, { 回の識別: runId(r).識別, 条件: rows, 外れ: r.外れ.map((m) => missId(r.番号, m)), 手順と違う動き: itemList('文', r.手順と違う動き ?? []) });
+    }
+    // 前の版の 出力の一覧.json は、パスの文字列だけの一覧なので、今の形に移す
+    for (const r of next.回) {
+      const outputs = path.join(runDir(plan, r.番号), '出力の一覧.json');
+      const list = fs.existsSync(outputs) ? JSON.parse(fs.readFileSync(outputs, 'utf8')) : null;
+      if (list && !('写しの確かめ' in list)) moved(outputs, { 書いたか変えたファイル: itemList('パス', list.書いたか変えたファイル), 消えたファイル: itemList('パス', list.消えたファイル), 写しの確かめ: null });
+    }
+    // 前の版は行を持たないので、行は null にする
+    saveState(plan, { ...next, 回: next.回.map((r) => ({ ...runId(r), 有効: r.有効, 結果: r.結果 && { 条件: answerList(r.番号, r.結果.条件), 止まりの外れ: itemList('文', r.結果.止まりの外れ) }, 外れ: r.外れ.map((m) => missId(r.番号, m)) })), 直し: next.直し.map((f, i) => fixId(plan, f, i, () => null, next.回.find((r) => r.番号 === f.回).外れ.map((m) => missId(f.回, m)))), 残った流す担当: itemList('流す担当の ID', next.残った流す担当), 残ったコピー: itemList('パス', next.残ったコピー), 決まりの直しの案: itemList('文', next.決まりの直しの案) });
+  }
+  return readJson(file);
+}
 export const runDir = (plan, n) => path.join(plan.検証用のフォルダ, 'runs', String(n));
+
+// 回ごとの、条件の番号ごとの根拠と、手順と違う動き。採点.json から読む
+export function runRecords(plan, state) {
+  return Object.fromEntries(state.回.map((r) => {
+    const file = path.join(runDir(plan, r.番号), '採点.json');
+    if (!r.結果 || !fs.existsSync(file)) return [r.番号, { 根拠: {}, 手順と違う動き: [], 写しの確かめ: null }];
+    const record = readJson(file);
+    const outputs = path.join(runDir(plan, r.番号), '出力の一覧.json');
+    const checked = fs.existsSync(outputs) ? readJson(outputs).写しの確かめ : null;
+    return [r.番号, { 根拠: Object.fromEntries(record.条件.map((c) => [c.番号, c.根拠])), 手順と違う動き: record.手順と違う動き.map((m) => m.文), 写しの確かめ: checked }];
+  }));
+}
 
 // 段階の合否。「合格」「外れ」「未了」のどれか
 export function stageResult(plan, state, stage) {
@@ -339,11 +451,11 @@ export function stageResult(plan, state, stage) {
   let passed = runs.length >= required;
   for (const c of conditions) {
     if (c.決まり方 === '機械') {
-      if (runs.some((r) => r.結果.条件[c.番号] !== 'はい')) return '外れ';
+      if (runs.some((r) => answerOf(r, c.番号) !== 'はい')) return '外れ';
       continue;
     }
     const counted = runs.slice(0, c.流す回数);
-    const yes = counted.filter((r) => r.結果.条件[c.番号] === 'はい').length;
+    const yes = counted.filter((r) => answerOf(r, c.番号) === 'はい').length;
     if (yes + (c.流す回数 - counted.length) < c.はいの回数) return '外れ';
     if (yes < c.はいの回数) passed = false;
   }
@@ -356,14 +468,13 @@ export function latestStatus(plan, state) {
   return plan.段階.map((s) => ({ ...s, 合否: stageResult(plan, state, s) }));
 }
 
-// 行が引用の文字を持つかを確かめる。base の外のパスは、ないものとする
-export function quoteHolds(base, evidence) {
-  if (!evidence || typeof evidence.パス !== 'string' || !Number.isInteger(evidence.行) || typeof evidence.引用 !== 'string' || evidence.引用.trim() === '') return false;
-  const full = path.resolve(base, evidence.パス);
-  if (!isInside(path.resolve(base), full) || !fs.existsSync(full) || !fs.statSync(full).isFile()) return false;
-  // 根拠の行の番号は 1 から数えるので、1 を引く
-  const line = fs.readFileSync(full, 'utf8').split(/\r?\n/)[evidence.行 - 1];
-  return line !== undefined && line.includes(evidence.引用);
+// 判定者の返り値の前後のコードブロックの印を除いて書き直し、形と番号のつながりの外れを返す
+export function judgeProblems(file, bases) {
+  // 返り値の全体をコードブロックで囲む判定者がいて、そのままでは JSON として読めないので、前後の印だけを除く
+  const text = fs.readFileSync(file, 'utf8').replace(/^\s*\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60\s*$/g, '');
+  writeText(file, text);
+  const problems = shapeProblems(file);
+  return problems.length === 0 && bases ? linkProblems(file, bases) : problems;
 }
 
 // 流す担当の会話の記録を、セッション ID と流す担当の ID で探す
@@ -407,7 +518,7 @@ export function fillInstruction(referenceFile, values) {
     if (start < 0 || open < 0 || close < 0) throw new PlanError(`${referenceFile} に章「${chapterName}」のコードブロックがない。`);
     return lines.slice(open + 1, close).join('\n');
   };
-  // 指示文の <名前> を、values の同じ名前の値に置き換える。名前がない山かっこは残す
+  // 指示文の <名前> を、values の同じ名前の値に置き換える。値のない山かっこは、サブエージェントが自分で埋める欄なので残す
   const filled = block('委任の指示文').replace(/<([^<>\n]+)>/g, (m, name) => (name in values ? values[name] : m));
   return `${filled}\n\nサブエージェントが返す書式:\n\n${block('サブエージェントが返す書式')}\n`;
 }

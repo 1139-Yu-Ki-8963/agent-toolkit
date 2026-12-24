@@ -1,57 +1,57 @@
 #!/usr/bin/env node
 // 目的: 外れの原因と直しの案の形を確かめ、直しを写しに当てて前の回の出力で確かめ、直しの判定者への指示文を作る
 // 引数: "<一時フォルダのパス>/直しの結果.json"
-// 読むもの: <一時フォルダのパス>/直しの結果.json と 外れの一覧.json と 直す先の一覧.json と 計画.json と 回.json と 回の状況.json、検証計画書、コピーしたskill、回のフォルダ、references/直しの判定者への指示.md
-// 書くもの: <一時フォルダのパス>/確かめ/、直しの判定者への指示文.md、回の状況.json、直せないときは <検証用のフォルダ>/状態.json
-// 終了コード: 0 は次の step を出した(通った、直しの案を作り直す、直せる直しがない)。1 は中止(原因が決まらないか、結果の形が違う)。2 は引数の誤り
+// 読むもの: <一時フォルダのパス>/直しの結果.json と 外れの一覧.json と 直す先の一覧.json と 計画.json と 回.json と 回の状況.json、<検証用のフォルダ>/状態.json と runs/ の下の 採点.json、検証計画書、コピーしたskill、回のフォルダ、題材(検証計画書の直しがあるとき)、references/ の 直しの判定者への指示.md と、読み書きする JSON の形のファイルと、直しの結果 と 状態 のつながりの一覧
+// 書くもの: <一時フォルダのパス>/確かめ/、直しの判定者への指示文.md、回の状況.json、<検証用のフォルダ>/状態.json(決まりの直しの案と、直しをやめる理由)。前の直しの案への 直しの判定-<番号>.json は消す
+// 終了コード: 0 は次の step を出した(通った、直せる直しがない)。1 は直しの結果が確かめに外れた(直す箇所を標準エラーに出す)。2 は引数の誤り。5 は中止(原因が決まらないか、3 回続けて外れた)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkFix, giveUp, readFix } from './fix.mjs';
+import { checkFix, fixProblems, giveUp } from './fix.mjs';
 import { forbidden } from './prompt.mjs';
-import { copiedDir, fillInstruction, loadState, print, readJson, runDir, saveState, stop, usage, work, writeJson, writeText } from './plan.mjs';
+import { addItem, copiedDir, fillInstruction, linkProblems, loadState, print, readJson, REDO_LIMIT, redo, runDir, saveState, shapeProblems, stop, stopCode, usage, work, writeJson, writeText } from './plan.mjs';
 
+stopCode.値 = 5;
 const resultPath = process.argv[2];
 if (!resultPath) usage('直しの結果.json のパスを引数に渡してください。');
 const { plan, tmp, file } = work(path.dirname(resultPath));
 const run = readJson(file('回.json'));
 const state = loadState(plan);
 const entry = state.回.find((r) => r.番号 === run.番号);
-let fix;
-try {
-  fix = readFix(plan, run, entry, resultPath);
-  const misses = readJson(file('外れの一覧.json')).map((m) => m.番号);
-  const targets = readJson(file('直す先の一覧.json'));
-  if (fix.外れ.some((r) => !misses.includes(String(r.番号)))) throw new Error('欄「番号」が外れの一覧にない。');
-  if (fix.直し.some((f) => !targets.includes(f.ファイル))) throw new Error('欄「ファイル」が直す先の一覧にない。');
-} catch (e) {
-  stop('外れの原因と直しの結果を使えない。' + e.message, '回のフォルダ ' + runDir(plan, run.番号) + ' の 採点.md を確かめて原因を直してから、もう一度依頼する。');
+// 直すのは 2 回までとし、3 回目の外れで中止する
+function missed(problems) {
+  const situation = readJson(file('回の状況.json'));
+  situation.直しの確かめの試行 += 1;
+  writeJson(file('回の状況.json'), situation);
+  if (situation.直しの確かめの試行 > REDO_LIMIT) stop('直しの結果が 3 回続けて確かめに外れた(' + problems.join(' ') + ')。', '回のフォルダ ' + runDir(plan, run.番号) + ' の記録で外れの行を確かめてから、もう一度依頼する。');
+  redo(problems);
 }
-const leaked = forbidden(plan, fix.決まりの直しの案.join('\n'));
-if (leaked.length > 0) fix.決まりの直しの案 = [];
-state.決まりの直しの案 = [...new Set([...state.決まりの直しの案, ...fix.決まりの直しの案])];
+const shape = shapeProblems(resultPath);
+if (shape.length > 0) missed(shape);
+const fix = readJson(resultPath);
+const unknown = fix.外れ.filter((r) => r.原因 === '決まらない').map((r) => r.番号);
+if (unknown.length > 0) stop('番号 ' + unknown.join('、') + ' の外れの原因が決まらない。', '回のフォルダ ' + runDir(plan, run.番号) + ' の記録で外れの原因を確かめ、コピーしたskillか検証計画書を書いた AI に直しを頼んでから、もう一度依頼する。');
+const loose = [...linkProblems(resultPath, { 番号: tmp, 引用: tmp }), ...fixProblems(plan, run, entry, fix)];
+if (loose.length > 0) missed(loose);
+
+const leaked = fix.決まりの直しの案.flatMap((t, i) => {
+  const words = forbidden(plan, t);
+  return words.length > 0 ? ['/決まりの直しの案/' + i + ': 案件の情報かパスを含む語 ' + words.join('、') + ' を除いた文にする。'] : [];
+});
+if (leaked.length === 0) for (const t of fix.決まりの直しの案) state.決まりの直しの案 = addItem('文', state.決まりの直しの案, t);
 if (fix.直し.length === 0 && leaked.length === 0) {
   giveUp(state, '直す先がコピーしたskillと検証計画書にない外れが残った。');
   saveState(plan, state);
   print({ 次: '3-1', 結果: '直せる直しがない' });
   process.exit(0);
 }
-saveState(plan, state);
 const problems = checkFix(plan, run, entry, fix, tmp);
-if (leaked.length > 0) problems.push('決まりの直しの案に、案件の情報かパスを含む語がある: ' + leaked.join('、'));
-const situation = readJson(file('回の状況.json'));
-if (problems.length > 0) {
-  situation.直しの試行 += 1;
-  writeJson(file('回の状況.json'), situation);
-  process.stderr.write('直す箇所:\n' + problems.map((t) => '- ' + t).join('\n') + '\n');
-  const retry = situation.直しの試行 < 3;
-  if (!retry) {
-    giveUp(state, '直しの案が 3 回続けて確かめを通らなかった。');
-    saveState(plan, state);
-  }
-  print({ 次: retry ? '6-1' : '3-1', 結果: '確かめで外れた' });
-  process.exit(0);
-}
+problems.push(...leaked);
+if (problems.length > 0) missed(problems);
+// 確かめに外れた直しの案の決まりの案を残さないように、通ったあとに書く
+saveState(plan, state);
+// 判定者に合わないとされて戻ったときに、確かめの回数を初めから数える
+writeJson(file('回の状況.json'), { ...readJson(file('回の状況.json')), 直しの確かめの試行: 0 });
 // 前の直しの案への判定が、次の案の票に混ざらないように消す
 for (const name of fs.readdirSync(tmp)) if (/^直しの判定-\d+\.json$/.test(name)) fs.rmSync(file(name));
 const reference = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references', '直しの判定者への指示.md');

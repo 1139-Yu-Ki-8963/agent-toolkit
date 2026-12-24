@@ -44,19 +44,27 @@ export const PLAN = (p) => `# 検証計画: sample-listing
 - コピーしたskill: ${p.copy}/
 - 検証用のフォルダ: ${p.verification}/
 - 題材: ${p.subject}/(架空の題材)
+- 初めの状態: app.txt だけがある
+- 初めの状態の控え: baseline.txt に、パスとハッシュを置く
+- 戻し方: 戻すコマンドで app.txt だけにする
+- 段階ごとの絞り方: なし
 - 戻すコマンド: ["node","${p.verification}/commands/restore.mjs"]
 - 控えの一覧のパス: ${p.verification}/baseline.txt
 - 外の状態を調べるコマンド: ["node","-e","console.log(0)"]
 - 写さないパス: ["secret"]
-- 流す担当のモデル: なし
+- 流す役のモデル: なし
 
 ## 6. 前提条件と責務
 
-なし
+| skill | 前提条件 | 責務 |
+|---|---|---|
+| sample-listing | なし | 一覧の形を決める |
 
 ## 7. 確かめる順
 
-なし
+| 順 | skill | 入力 | 用意した入力のファイルの置き場 |
+|---|---|---|---|
+| 1 | sample-listing | 題材 | なし |
 
 ## 8. 段階
 
@@ -155,7 +163,7 @@ export function collected(p, good = true) {
 
 export function judged(p, answers = ['はい', 'はい']) {
   const 引用 = fs.readFileSync(path.join(p.subject, 'list.md'), 'utf8').trim();
-  answers.forEach((答え, i) => p.write(`判定-${i + 1}.json`, { 判定: [{ 番号: '3', 答え, 根拠: { パス: '出力/list.md', 行: 1, 引用 } }], 手順と違う動き: [] }));
+  answers.forEach((答え, i) => p.write(`判定-${i + 1}.json`, { 判定: [{ 番号: '3', 答え, パス: '出力/list.md', 行: 1, 引用 }], 手順と違う動き: [] }));
 }
 
 // 外れのある回の採点まで進める
@@ -164,25 +172,30 @@ export function failed(p) {
   collected(p, false);
   judged(p);
   p.ok('count-judges', p.tmp);
-  if (p.run('write-score', p.tmp).status !== 3) throw new Error('外れの回の write-score が 3 でない');
+  p.ok('write-score', p.tmp);
 }
 
 export const FIX = {
-  外れ: [{ 番号: '2', 原因: 'skill', 根拠: { パス: '出力/list.md', 行: 1, 引用: 'none' } }],
+  外れ: [{ 番号: '2', 原因: 'skill', パス: '<回のフォルダ>/出力/list.md', 行: 1, 引用: 'none' }],
   直し: [{ ファイル: 'sample-listing/SKILL.md', 前の文: '一覧を作る。', 後の文: '一覧を item の行で作る。', 理由: '行の形が決まっていないため' }],
   決まりの直しの案: [],
 };
 
+// 根拠のパスは絶対パスなので、テストごとの一時フォルダの場所を入れて書く
 export const checkFix = (p, value) => {
-  p.write('直しの結果.json', value);
+  // 根拠のパスは、テストごとに違う一時フォルダの下なので、確かめる直前に入れる
+  p.write('直しの結果.json', JSON.stringify(value).replaceAll('<回のフォルダ>', path.join(p.verification, 'runs', '1')));
   return p.run('check-fix', path.join(p.tmp, '直しの結果.json'));
 };
+
+// 6 つの問いの答えを、番号の順に渡す。渡さない問いは「はい」とする
+export const verdict = (...answers) => ({ 答え: Array.from({ length: 6 }, (_, i) => ({ 番号: i + 1, 答え: answers[i] ?? 'はい', 理由: '確かめた' })) });
 
 export function fixed(p) {
   failed(p);
   checkFix(p, FIX);
-  p.write('直しの判定-1.json', { 合否: '合う', 理由: 'x' });
-  p.write('直しの判定-2.json', { 合否: '合う', 理由: 'x' });
+  p.write('直しの判定-1.json', verdict());
+  p.write('直しの判定-2.json', verdict());
   p.ok('apply-fix', p.tmp);
   for (const item of p.json('書く一覧.json').書く一覧) fs.copyFileSync(item.一時フォルダの中のパス, item.書くパス);
   p.ok('apply-fix', p.tmp, '--verify');
@@ -198,4 +211,4 @@ export function passed(p) {
   p.ok('write-score', p.tmp);
 }
 
-export const PROMPT = { 理由: [{ 番号: 1, 理由: '行の形が決まっていないため' }], 決まりの直しの案: [] };
+export const PROMPT = { 理由: [{ 番号: 1, 理由: '行の形が決まっていないため' }] };

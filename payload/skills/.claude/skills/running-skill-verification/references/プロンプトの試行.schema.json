@@ -1,0 +1,14 @@
+{
+  "title": "プロンプトの結果が確かめに外れた回数の形",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "回数"
+  ],
+  "properties": {
+    "回数": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

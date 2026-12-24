@@ -1,0 +1,51 @@
+{
+  "title": "いま流している回の、回答の往復と直しの回数と止まり方の外れの形",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "往復",
+    "見分けの試行",
+    "判定の試行",
+    "直しの確かめの試行",
+    "直しの試行",
+    "止まりの外れ",
+    "会話の記録のハッシュ"
+  ],
+  "properties": {
+    "往復": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "見分けの試行": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "判定の試行": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "直しの確かめの試行": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "直しの試行": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "止まりの外れ": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "会話の記録のハッシュ": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "元の会話の記録の sha256。写す前と、時間超過で元の記録がないときは null"
+    }
+  }
+}
