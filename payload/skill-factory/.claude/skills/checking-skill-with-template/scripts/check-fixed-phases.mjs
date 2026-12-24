@@ -138,7 +138,7 @@ else {
   }
 }
 
-// phase 2 の step 2-1 は「依頼を読み取る [AI]」か「依頼を読み取る [固定]」とし、聞き取りの step は step 2-2 とする。[固定] の step は、依頼の文面を渡してスクリプトを実行する行と、「終了コード 0 →」で始まる行を持つ。作業の開始の宣言は、聞き取りの step があればその step で、なければ step「依頼を読み取る」で出す。
+// phase 2 の step 2-1 は「依頼を読み取る [AI]」か「依頼を読み取る [固定]」とし、聞き取りの step は step 2-2 とする。[固定] の step は、依頼の文面を渡してスクリプトを実行する行と、「終了コード 0 →」で始まる行を持つ。作業の開始の宣言は、聞き取りの step があればその step で出す。なければ、phase 2 に step「入力を確定する」があればその step で、どちらもなければ step「依頼を読み取る」で出す。
 const READ = '### step 2-1 依頼を読み取る [AI] か [固定]';
 const ASK = '依頼から読み取れなかった開始時の入力をユーザーに聞く';
 if (phases.length > 2) {
@@ -154,13 +154,15 @@ if (phases.length > 2) {
   const ask = H.findIndex((s) => /^### step [0-9]+-[0-9]+ /.test(s) && s.includes(` ${ASK}`));
   if (ask !== -1 && !new RegExp(`^### step 2-2 ${ASK} \\[(AI|固定)\\]$`).test(H[ask])) row(ask + 1, `### step 2-2 ${ASK} [AI] か [固定]`, `「${H[ask]}」がある`);
   const DECL = '作業の開始をユーザーに伝える宣言を出す → step';
-  const want = ask !== -1 ? ask : s21;
+  // 開始時の入力を後の step で確定するスキルは、step「依頼を読み取る」では宣言に書く値がないため
+  const fix = H.findIndex((s) => /^### step 2-[0-9]+ 入力を確定する \[(AI|固定)\]$/.test(s));
+  const want = ask !== -1 ? ask : fix !== -1 ? fix : s21;
   const declAt = H.findIndex((s) => s.includes(DECL));
   if (declAt === -1) row(phases[1][1] + 1, '規約集 skill-template-rule の規則「チャットへの表示の書式に値を入れる表示」', `作業の開始をユーザーに伝える宣言を出す行(「${DECL} <番号>。」)がない`);
   else if (want !== -1) {
     let st = declAt;
     while (st >= 0 && !/^### step /.test(H[st])) st--;
-    if (st !== want) row(declAt + 1, '規約集 skill-template-rule の規則「チャットへの表示の書式に値を入れる表示」', `作業の開始の宣言が、step「${ask !== -1 ? ASK : '依頼を読み取る'}」でない step にある`);
+    if (st !== want) row(declAt + 1, '規約集 skill-template-rule の規則「チャットへの表示の書式に値を入れる表示」', `作業の開始の宣言が、step「${ask !== -1 ? ASK : fix !== -1 ? '入力を確定する' : '依頼を読み取る'}」でない step にある`);
   }
 }
 process.exit(n ? 1 : 0);

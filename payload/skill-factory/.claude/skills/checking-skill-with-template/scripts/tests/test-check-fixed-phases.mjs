@@ -53,6 +53,11 @@ try {
   assert.equal(r2.status, 0, `聞き取りの step 2-2 で宣言を出す形も 0: ${r2.stdout}`);
 
   const W = withTools.join('\n');
+  // 聞き取りがなく、step「入力を確定する」がある形は、その step で宣言を出す。
+  const DECL = '作業の開始をユーザーに伝える宣言を出す → step 3-1。';
+  const later = W.replace(DECL, '→ step 2-2。').replace('## phase 3 ', `### step 2-2 入力を確定する [固定]\n\n確定する。\n${DECL}\n\n## phase 3 `);
+  const r5 = run(put('later-ok', skill(true, later.split('\n'))));
+  assert.equal(r5.status, 0, `step「入力を確定する」で宣言を出す形は 0: ${r5.stdout}`);
   // step 2-1 を [固定] にして、依頼の文面を渡してスクリプトを実行する形。
   const FIXED_HEAD = W.replace('### step 2-1 依頼を読み取る [AI]', '### step 2-1 依頼を読み取る [固定]');
   const NODE_LINE = '`node "<SKILL.md があるフォルダ>/scripts/read.mjs" "<スキルを呼んだ作業のフォルダ>" "<依頼の文面>"` を実行し、標準出力の JSON を「読み取った値」(パス 1 つ)にする。\n';
@@ -75,6 +80,7 @@ try {
     ['read-no-exit', fixedNoExit, COND, '「終了コード 0 →」で始まる行がない'],
     ['read-name',W.replace('### step 2-1 依頼を読み取る [AI]', '### step 2-1 依頼を解釈する [AI]'), COND, '「### step 2-1 依頼を解釈する [AI]」がある'],
     ['ask-place', W.replace('## phase 3 ', '### step 2-3 依頼から読み取れなかった開始時の入力をユーザーに聞く [固定]\n\n聞く。\n\n## phase 3 '), COND, '「### step 2-3 依頼から読み取れなかった'],
+    ['decl-early', W.replace('## phase 3 ', '### step 2-2 入力を確定する [固定]\n\n確定する。\n\n## phase 3 '), COND, 'step「入力を確定する」でない step にある'],
     ['decl', W.replace('作業の開始をユーザーに伝える宣言を出す → step 3-1。', '→ step 3-1。'), COND, '宣言を出す行'],
   ];
   for (const [name, text, cond, want] of cases) {
