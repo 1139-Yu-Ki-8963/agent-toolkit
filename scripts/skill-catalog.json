@@ -216,7 +216,7 @@
         },
         {
           "name": "generating-handover-page",
-          "ja": "渡す一式の説明の HTML を作る",
+          "ja": "プロジェクトへ渡す納品物の説明のHTMLを作る",
           "cat": "管理"
         }
       ]
