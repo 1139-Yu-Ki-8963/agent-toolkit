@@ -25,27 +25,24 @@ Web 開発のどの工程で何を使えるかは、[`payload/スキルと規約
 
 ## payload 構成
 
-フォルダに分けるのは、スキルが同じフォルダのほかのファイル(規約、デザインシステム、雛形)を使うときだけである。単体で動くスキルは `skills/` にまとめ、手直しが要るスキルは `隔離/` に置く。すべて公開している。
+フォルダに分けるのは、スキルが同じフォルダのほかのファイル(規約、デザインシステム、雛形)を使うときだけである。単体で動くスキルは `skills/` にまとめる。
 
 ```
 payload/
 ├── スキルと規約の一覧.html    目的か工程から探す、スキルの流れと出力と守る規約(scripts/build-skill-catalog.mjs が作る)
 ├── feature-devで進めるウォーターフォール開発.html  feature-dev を要件定義から製造まで使う形の 1 枚の資料(手で書いた HTML)
-├── skills/                    単体で動くスキル 19 本
+├── skills/                    単体で動くスキル 33 本
 │   ├── LICENSE、NOTICE.md     testing-ui-with-worst-case-data がもとにした break-ui の表示を含む
 │   ├── docs/                  もとのスキル集(public-skills、skill-static-checker)の規約、文書、README、テストの記録
 │   └── .claude/
 │       ├── skills/
 │       └── rules/             単体で使う規約(commit-and-pr-writing: コミットと PR の書き方の規約)
-├── skill-factory/             スキルを作る流れのスキル 18 本と、その規約と hook
+├── skill-factory/             スキルを作る流れのスキル 16 本と、その規約と hook
 ├── slide-creator-studio/      スライドを作るスキル 2 本と、デザインシステム、tools、資料
-├── ai-consulting-toolkit/     AI 推進コンサルのスキル 15 本と、docs、templates、portal
-└── 隔離/                      手直しが要るスキル 16 本(公開のまま)
-    ├── engineering-handbook/  pstack を訳したスキル 9 本と規約 2 本
-    └── test-skills/           pstack と gstack を訳したまま、雛形で作り直していないスキル 7 本
+└── ai-consulting-toolkit/     AI 推進コンサルの docs、templates、portal
 ```
 
-2026-12-03 に、public-skills、test-skills、engineering-handbook、skill-static-checker の 4 つのスキル集をやめ、上の形に移した。revising-skill-writing-rule は skill-factory に移した。public-skills の規約と docs と README、skill-static-checker の README と報告の見本と説明の文書とテストは `skills/docs/` に、test-skills の setup.sh は `隔離/test-skills/` に置いた。test-skills の工程の一覧の HTML は、`スキルの一覧.html` に置き換えた。
+2026-12-03 に、public-skills、test-skills、engineering-handbook、skill-static-checker の 4 つのスキル集をやめ、上の形に移した。revising-skill-writing-rule は skill-factory に移した。public-skills の規約と docs と README、skill-static-checker の README と報告の見本と説明の文書とテストは `skills/docs/` に置いた。test-skills の工程の一覧の HTML は、`スキルの一覧.html` に置き換えた。
 
 ## ai-consulting-toolkit(AI 推進コンサルタントの道具箱)
 
@@ -73,13 +70,11 @@ slide-creator-studio の側では、作ったスライドを非公開の `output
 
 資料「会員サイトの申込の画面の作り直しの提案」は、デザインシステム「紺と紫」で作った、Web 開発の提案の見本 19 枚(課題、提案、進め方の 3 つの章と、数字の出どころの付録)を、1 つの HTML にまとめたもの([`payload/slide-creator-studio/slides/2026-11-24_会員サイトの申込の画面の作り直しの提案/会員サイトの申込の画面の作り直しの提案スライド.html`](payload/slide-creator-studio/slides/2026-11-24_会員サイトの申込の画面の作り直しの提案/会員サイトの申込の画面の作り直しの提案スライド.html))。中身は架空。ファイルを落としてブラウザで開き、← → かスペースでページを送る。2026-11-25 に公開を始めた。
 
-## skills と 隔離
+## skills
 
-`skills/` の 19 本は、それぞれ単体で動く。`skills/` と `隔離/` の正本は、private な作業環境の中に payload と同じ形で置き、同期の対応表は `skills/` と `隔離/` をそれぞれ 1 つの対応で写す。
+`skills/` の 33 本は、それぞれ単体で動く。`skills/` の正本は、private な作業環境の中に payload と同じ形で置く。
 
-隔離のほかの 52 本のうち 49 本は、`references/スキルの構成.html` に、説明のマインドマップ(一言で、入力、出力、フロー、リファレンス、スクリプトの 6 本の枝)を持つ。新しい形に移したスキルは、この図の代わりに、スキル generating-skill-guide がスクリプトで作る `guide.html`(章「skill構成のマインドマップ」「skill出力の見本」「skillスクリプトの一覧」「skillを使う前に」)を持つ。`スキルと規約の一覧.html` は、この図があるスキルで、図へのリンクを出す。
-
-`隔離/` の 16 本は、ほかの作品(pstack、gstack)を訳した形のままで、スキルの雛形(phase と step、全スキル共通の決まり.md)で作り直していないものである。作り直したら、`skills/` に移す。もとにした作品のライセンスは、`隔離/engineering-handbook/LICENSE`、`隔離/test-skills/LICENSE`、`隔離/test-skills/NOTICE.md`、`隔離/test-skills/third-party/` にある。`隔離/engineering-handbook/` の README と NOTICE は、2026-12-03 の時点の公開の版のまま止めている(対応表の manual)。
+公開しているスキルの一部は、`references/スキルの構成.html` に、説明のマインドマップ(一言で、入力、出力、フロー、リファレンス、スクリプトの 6 本の枝)を持つ。新しい形に移したスキルは、この図の代わりに、スキル generating-skill-guide がスクリプトで作る `guide.html`(章「skill構成のマインドマップ」「skill出力の見本」「skillスクリプトの一覧」「skillを使う前に」)を持つ。`スキルと規約の一覧.html` は、この図があるスキルで、図へのリンクを出す。
 
 ## 更新(payload の同期)
 
