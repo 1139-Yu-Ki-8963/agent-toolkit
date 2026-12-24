@@ -2,7 +2,7 @@
 // 目的: 指摘の一覧のフォルダから、直す対象の一覧(回の数が最も大きい調べ直し-<回>/調べ直しの結果.json か、なければ 指摘の一覧.json)と同じフォルダの 直す指摘の選択.json を探し、読む直前に共通の確かめ(形と、承認の番号が一覧にあること)を行い、一覧の版が今の一覧と合う最後の承認があるかを確かめる(step 2-2)
 // 引数: "<指摘の一覧のフォルダ>"
 // 読むもの: <指摘の一覧のフォルダ> の直下のフォルダの名前、直す対象の一覧の JSON、同じフォルダの 直す指摘の選択.json、同じフォルダの 照合の記録/確定した入力.json の「終わり方」
-// 書くもの: なし(標準出力に、選択のファイルの絶対パス 1 行。終了コード 1 と 2 のときは、標準エラーに外れの行と、「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ fixing-ui-approval-<乱数>(承認 1 件の JSON を置き、どの終了コードで終わるときも消す)。標準出力に、選択のファイルの絶対パス 1 行(終了コード 1 と 2 のときは、標準エラーに外れの行と、「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
 // 終了コード: 0 は選択のファイルがあり、形とつながりに合い、一覧の版が今の一覧と合う承認がある。1 は形かつながりに外れたか、合う承認がないか、選択のファイルがなく終わり方が「修正まで」である。2 は呼び出しの誤りか、直す対象の一覧を読めない。3 は選択のファイルがなく、終わり方が「修正まで」でない
 import fs from 'node:fs';
 import path from 'node:path';
@@ -44,12 +44,9 @@ if (!approval) stop(1, `選択のファイル ${selPath} の承認の一覧の�
 
 // つながりの確かめ(承認の fix と skip の番号が、一覧にあること)。承認 1 件を取り出した JSON を、つながりの一覧と突き合わせる
 const tmp = fs.mkdtempSync(path.join(V.tmpRoot(), 'fixing-ui-approval-'));
-try {
-  const one = path.join(tmp, '承認.json');
-  fs.writeFileSync(one, JSON.stringify({ fix: approval.fix, skip: approval.skip }));
-  const r = V.withBase({ list: target }, (base) => V.links('直す指摘の選択.つながり.json', one, base));
-  if (r.code !== 0) stop(1, `選択のファイル ${selPath} の承認が、指摘の一覧にない番号を指す。`, HOW, r.lines);
-} finally {
-  fs.rmSync(tmp, { recursive: true, force: true });
-}
+process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
+const one = path.join(tmp, '承認.json');
+fs.writeFileSync(one, JSON.stringify({ fix: approval.fix, skip: approval.skip }));
+const r = V.withBase({ list: target }, (base) => V.links('直す指摘の選択.つながり.json', one, base));
+if (r.code !== 0) stop(1, `選択のファイル ${selPath} の承認が、指摘の一覧にない番号を指す。`, HOW, r.lines);
 console.log(selPath);

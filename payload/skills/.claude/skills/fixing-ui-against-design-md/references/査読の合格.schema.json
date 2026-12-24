@@ -1,0 +1,21 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "合格.json の形",
+  "description": "check-fix-review.mjs が、起きる問題の残らない直しだけを 査読/合格.json へ書く。回 は合格した査読の回、直し は合格した直しの reviewKey の値。write-fixes.mjs が、書く前に読む。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "回",
+    "直し"
+  ],
+  "properties": {
+    "回": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "直し": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

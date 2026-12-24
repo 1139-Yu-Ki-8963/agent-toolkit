@@ -1,14 +1,15 @@
 #!/usr/bin/env node
-// 目的: 直しの案の JSON の files のうち status が「書く」の画面のファイルごとに、apply-fixes.js を --write で実行して直しの組を書き、書けたかを確かめ、1 件以上書いたときは、直した番号と直した行を 直した行.json に記録する(書く前に、共通の確かめ(形)を行う)
+// 目的: 直しの案の JSON の files のうち status が「書く」の画面のファイルごとに、書く前に直しの査読の合格の記録と今の中身が同じかを確かめ、apply-fixes.js を --write で実行して直しの組を書き、書けたかを確かめ、1 件以上書いたときは、直した番号と直した行を 直した行.json に記録する(書く前に、共通の確かめ(形)を行う)
 // 引数: "<一時フォルダのパス>"
-// 読むもの: <一時フォルダのパス>/直しの案.json と、その files の edits が指す直しの組の json、files の path の画面のファイル。apply-fixes.js の出力(子のプロセスで実行する)。直しの案の folder の直下の 調べ直し-<回>/調べ直しの結果.json の名前(直す対象の一覧を決めるため)
+// 読むもの: <一時フォルダのパス>/直しの案.json と、その files の edits が指す直しの組の json、files の path の画面のファイル。「書く」のファイルがあるときの <一時フォルダのパス>/査読/合格.json(check-fix-review.mjs が書く)。apply-fixes.js の出力(子のプロセスで実行する)。直しの案の folder の直下の 調べ直し-<回>/調べ直しの結果.json の名前(直す対象の一覧を決めるため)
 // 書くもの: files の status が「書く」の画面のファイル(apply-fixes.js が書く)と、書く前の画面のファイルの写し(<一時フォルダのパス>/元のファイル/<連番> と 元のファイルの一覧.json)と、1 件以上書いたときの <直しの案の folder>/直した行.json({"target", "fixed_numbers", "files": [{"path", "file", "lines": [[始め, 終わり], ...]}]}。lines は、直した後の中身での、前の文から実際に変わった行。同じ target の記録が既にあるときは、前の fixed_numbers と、今回書いていない画面のファイルの組を残す)。標準出力に、書いたファイルごとの「書いた: <パス>」の行と、直した行.json を書いたときの「直した行の記録: <パス>」の行。止まるときは、標準エラーに「理由: 」(書けないファイルで止まったときは、それまでに書いたファイルのパスを持つ)と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は「書く」のファイルをすべて書いた(0 件を含む)。1 は書けないファイルがあった。2 は呼び出しの誤りか、直しの案の JSON を読めない
+// 終了コード: 0 は「書く」のファイルをすべて書いた(0 件を含む)。1 は書けないファイルがあったか、直しの査読に合格していないか、査読のあとに直しの組か画面のファイルが変わった(このときは 1 つも書かない)。2 は呼び出しの誤りか、直しの案の JSON を読めない
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { reviewKey } from './check-fix-review.mjs';
 
 const require = createRequire(import.meta.url);
 const { findTarget } = require('./sarif-findings.js');
@@ -22,6 +23,18 @@ let plan;
 try { plan = JSON.parse(fs.readFileSync(planPath, 'utf8')); } catch { stop(2, `${planPath} を読めないか、JSON として読めない。`, 'step 3-2 から、もう一度返事をする。'); }
 if (!plan || !Array.isArray(plan.files) || plan.files.some((f) => !f || typeof f.path !== 'string' || !['書く', '変更なし'].includes(f.status) || (f.status === '書く' && typeof f.edits !== 'string'))) {
   stop(2, `${planPath} の files が、path と status(「書く」か「変更なし」)と、「書く」のときの edits を持つ配列でない。`, 'step 3-2 から、もう一度返事をする。');
+}
+// 査読に合格した直しだけを書くために、書く前に 1 回だけ、合格の記録の「直し」と今の中身の値を比べる(1 つ書くと、値が変わるため)
+if (plan.files.some((f) => f.status === '書く')) {
+  const passPath = path.join(tmp, '査読', '合格.json');
+  let ok = false;
+  if (fs.existsSync(passPath)) {
+    const checked = V.shape('査読の合格.schema.json', passPath);
+    for (const l of checked.lines) console.error(l);
+    // 読めないファイルがあるときも、合格した中身と同じと言えないので、書かない
+    try { ok = checked.code === 0 && JSON.parse(fs.readFileSync(passPath, 'utf8')).直し === reviewKey(plan); } catch { ok = false; }
+  }
+  if (!ok) stop(1, '直しの査読に合格していないか、査読のあとに直しの組か画面のファイルが変わった(それまでに書いたファイル: なし)。', 'step 3-3 の査読から、もう一度実行する。');
 }
 // 行を、字下げと行末の空白を除いて比べる
 const key = (l) => l.trim();

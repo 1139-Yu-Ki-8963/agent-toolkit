@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: レビュアー 2 人の指摘(返り値の「判定」の「当たる」の指摘と、「指摘」の指摘)をまとめ、single(1 人だけが指摘なら true)と、split(1 人だけが指摘し、もう 1 人が同じ挙げた行を「当たらない」と答えたなら true。split_yes と split_no に両方の理由を持つ)と、案ごとの直したあとの見た目(after_look)と変更の組の 2 件目からの変更(other_changes)と、「決まらない」と答えられ「当たる」と答えた人がいない行(決まらなかった箇所)と、重さと規則の行の番号と通し番号を付け、重さごとと DESIGN.md の節ごとの件数を数える。まとめ方は次のとおり。渡したパスの重なりを除いて読み、今の DESIGN.md にない規則の番号(「(消した規則)」の番号を含む)の指摘を外して、外した件数を excluded に出す。file をプロジェクトのフォルダからの相対パスにそろえ、CSS の変数の一覧にない変数を書く案を外し、同じ規則の指摘のうち、ファイルの行の範囲が重なる指摘と、同じオブジェクト(同じ変数や同じ要素の style)に宣言を追加する指摘と、画面で同じ要素をセレクタの違いだけで指す指摘を 1 件にまとめて案を合わせ、違う規則の指摘は、同じ箇所で共通する案があるときだけ、共通する案だけを残して 1 件にまとめる(related_rules)。案の各行の字下げは、fix_before の 1 行目の字下げにそろえる。案は、空白の並びか、名前と値の組(`color: var(--x)` のような)が同じものを 1 つにし、案を合わせたときは、理由の文を案の数に合わせる。同じ箇所に違う直しのほかの指摘があるときは、互いの番号を same_place_numbers に書く。案が 1 つも残らない指摘は、外した指摘の JSON に書き、その件数を dropped に出す
+// 目的: レビュアー 2 人の指摘(返り値の「判定」の「当たる」の指摘と、「指摘」の指摘)をまとめ、single(1 人だけが指摘なら true)と、split(1 人だけが指摘し、もう 1 人が同じ挙げた行を「当たらない」と答えたなら true。もう 1 人が同じ箇所を別の規則で指摘していても true。もう 1 人が、同じ規則の重なる箇所も指摘しているときは除く。split_yes と split_no に両方の理由を持ち、2 つ以上の規則をまとめた指摘は、理由の頭に「<規則の番号>: 」を付ける)と、案ごとの直したあとの見た目(after_look)と変更の組の 2 件目からの変更(other_changes)と、「決まらない」と答えられ「当たる」と答えた人がいない行(決まらなかった箇所)と、重さと規則の行の番号と通し番号を付け、重さごとと DESIGN.md の節ごとの件数を数える。まとめ方は次のとおり。渡したパスの重なりを除いて読み、今の DESIGN.md にない規則の番号(「(消した規則)」の番号を含む)の指摘を外して、外した件数を excluded に出す。file をプロジェクトのフォルダからの相対パスにそろえ、CSS の変数の一覧にない変数を書く案を外し、同じ規則の指摘のうち、ファイルの行の範囲が重なる指摘と、同じオブジェクト(同じ変数や同じ要素の style)に宣言を追加する指摘と、画面で同じ要素をセレクタの違いだけで指す指摘を 1 件にまとめて案を合わせ、同じ規則の指摘のうち、どちらも同じ class の囲みを作るだけの直しで、両方を直すと同じ class の囲みが入れ子になる指摘も 1 件にまとめて、広い範囲を囲む方の案と行の範囲だけを残し、違う規則の指摘は、同じ箇所で共通する案があるときだけ、共通する案だけを残して 1 件にまとめる(related_rules)。案の各行の字下げは、fix_before の 1 行目の字下げにそろえる。案は、空白の並びか、名前と値の組(`color: var(--x)` のような)が同じものを 1 つにし、案を合わせたときは、理由の文を案の数に合わせる。同じ箇所に違う直しのほかの指摘があるときは、互いの番号を same_place_numbers に書く。案が 1 つも残らない指摘は、外した指摘の JSON に書き、その件数を dropped に出す
 // 引数: --design "<DESIGN.md のパス>" --out "<まとめた指摘の JSON>" [--root "<プロジェクトのフォルダ>"] [--css-vars "<CSS の変数の一覧の JSON>"] [--dropped "<外した指摘の JSON>"] [--scope "<部品の規則の対象の JSON>"] [--out-of-scope "<対象の外の指摘の JSON>"] [--undecided "<決まらなかった箇所の JSON>"] "<レビュアーの返り値のファイルのパス>"...
 // 読むもの: <DESIGN.md のパス>、<CSS の変数の一覧の JSON>、<部品の規則の対象の JSON>(make-bundles.mjs が書く。部品の規則の指摘のうち、規則の対象の要素の行の範囲と重ならないコードの指摘を、対象の外の指摘に分ける)、レビュアーの返り値のファイル、案の上限の値の根拠(limit_evidence)が指すファイル
 // 書くもの: <まとめた指摘の JSON>、<外した指摘の JSON>、<対象の外の指摘の JSON>(--scope を付けたとき)。標準出力に件数の JSON({total, excluded, dropped, out_of_scope(--scope を付けたときだけ), by_weight, by_section})。止まったときは、標準出力に誤りの 1 行と、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行
@@ -8,6 +8,7 @@ const fs = require("fs");
 const path = require("path");
 const { problemOf, squash, optionsOf, undefinedVars, optionKey, strictKey, otherPlace, duplicates, readReturn, hitKey } = require("./check-findings.js");
 const { PLACEHOLDER, addedLimits, gate } = require("./limit-values.js");
+const { nestedWrappers, addedClasses, onlyWrappers } = require("./wrappers.js");
 // 入力の上限の決まりの指摘を見分ける語
 const LIMIT_RULE = /maxlength|minlength|入力桁数|(入力|文字)[^。]{0,10}(桁数|文字数|上限)/i;
 // 止まるときは、前からの標準出力の 1 行に加えて、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行を出す(手順の進め方 next.mjs と実行者が、中止の表示に写す)。
@@ -322,6 +323,235 @@ function hasHole(before, options, meta) {
   return options.some((o) => [{ before, after: o }, ...(meta.get(strictKey(o))?.others ?? [])].some((p) => addedLimits(p.before, p.after).some((x) => x.value === PLACEHOLDER)));
 }
 
+const lf = (text) => String(text ?? "").replace(/\r\n?/g, "\n");
+
+function applyChanges(text, changes) {
+  // 前の変更で後ろの位置がずれないように、後ろの変更から当てる。
+  return [...changes].sort((a, b) => b.start - a.start).reduce((out, c) => out.slice(0, c.start) + c.after + out.slice(c.end), text);
+}
+
+function overlapping(changes) {
+  const sorted = [...changes].sort((a, b) => a.start - b.start);
+  return sorted.some((c, i) => i > 0 && c.start < sorted[i - 1].end);
+}
+
+// 1 件目の直しの位置。引用の位置に最も近い「直す前の文」とし、引用か直す前の文が見つからないときと、同じ近さの箇所が引用の前と後ろにあるときは null。
+function fixPlace(f, text) {
+  const quote = lf(f.quote);
+  const before = lf(f.fix_before);
+  if (f.kind === "insert" || quote.trim() === "" || before.trim() === "") return null;
+  let q = -1;
+  for (let n = 0; n < f.occurrence; n++) {
+    q = text.indexOf(quote, q + 1);
+    if (q < 0) return null;
+  }
+  // 出現の番号と行が違う箇所を指す指摘は、どちらが正しいかが決まらない。
+  if (text.slice(0, q).split("\n").length !== f.line) return null;
+  let best = null;
+  for (let i = text.indexOf(before); i >= 0; i = text.indexOf(before, i + 1)) {
+    const distance = Math.max(0, q - (i + before.length), i - (q + quote.length));
+    if (!best || distance < best.distance) best = { start: i, end: i + before.length, distance, tie: false };
+    else if (distance === best.distance && distance > 0) best.tie = true;
+  }
+  return best && !best.tie ? { start: best.start, end: best.end } : null;
+}
+
+// 2 件目からの変更の位置。occurrence 番目の before とし、見つからないときは null。
+function changePlace(c, text) {
+  const before = lf(c.before);
+  if (before === "") return null;
+  let i = text.indexOf(before);
+  for (let n = 1; i >= 0 && n < (c.occurrence ?? 1); n++) i = text.indexOf(before, i + before.length);
+  return i < 0 ? null : { start: i, end: i + before.length };
+}
+
+const WRAPPER_TAG = /<!--[\s\S]*?-->|\{\/\*[\s\S]*?\*\/\s*\}|<\/(div|section|article)\s*>|<(div|section|article)(?=[\s/>])((?:"[^"]*"|'[^']*'|\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}|[^"'{}>])*)>/gi;
+const CLASS_ATTR = /(?:^|\s)class(?:name)?\s*=\s*("[^"]*"|'[^']*'|\{(?:[^{}]|\{[^{}]*\})*\}|[^\s"'{}>]+)/i;
+
+// 中身を、囲みの開くタグ、囲みの閉じるタグ、ほかの空白でない 1 文字ずつの並びにする。余白の class と式の class も、見落とさないように class の並びに入れる。
+function wrapperTokens(text) {
+  const out = [];
+  let pos = 0;
+  const chars = (part) => { for (const ch of part.replace(/\s+/g, "")) out.push({ kind: "text", value: ch }); };
+  for (const m of text.matchAll(WRAPPER_TAG)) {
+    chars(text.slice(pos, m.index));
+    pos = m.index + m[0].length;
+    if (m[1]) out.push({ kind: "close", value: m[1].toLowerCase() });
+    else if (!m[2]) chars(m[0]);
+    else {
+      const single = /\/\s*$/.test(m[3]);
+      const attrs = m[3].replace(/\/\s*$/, "");
+      const raw = attrs.match(CLASS_ATTR)?.[1] ?? "";
+      const plain = raw.match(/^\{\s*(["'`])([^"'`$]*)\1\s*\}$/)?.[2] ?? (/^["']/.test(raw) ? raw.slice(1, -1) : raw.startsWith("{") ? raw.replace(/\s+/g, "") : raw);
+      out.push({ kind: "open", value: m[2].toLowerCase() + (single ? "/" : "") + " " + attrs.replace(CLASS_ATTR, "").replace(/\s+/g, ""), bare: attrs.replace(CLASS_ATTR, "").trim() === "", tag: m[2].toLowerCase(), single, classes: new Set(plain.split(/\s+/).filter(Boolean)) });
+    }
+  }
+  chars(text.slice(pos));
+  return out;
+}
+
+const SPACING = /^[mp][trblxy]?-\d+$/;
+
+// 直す前の並びに、classes のどれかを持つ囲みを足すか、今ある囲みに classes のどれかを足すだけで、直した後の並びになるか。足す囲みと足す class に付く余白の class は許す(両方の案の余白の class が同じかは、wrapsTwice が見る)。
+function onlyAddsWrapper(before, after, classes) {
+  const allowed = (list) => list.some((c) => classes.has(c)) && list.every((c) => classes.has(c) || SPACING.test(c));
+  let reached = new Set([0]);
+  for (const t of after) {
+    const next = new Set();
+    for (const i of reached) {
+      if (t.kind === "close" || (t.kind === "open" && !t.single && t.bare && allowed([...t.classes]))) next.add(i);
+      const b = before[i];
+      if (!b || b.kind !== t.kind || b.value !== t.value) continue;
+      if (t.kind !== "open") next.add(i + 1);
+      else if ([...b.classes].every((c) => t.classes.has(c))) {
+        const added = [...t.classes].filter((c) => !b.classes.has(c));
+        if (added.length === 0 || allowed(added)) next.add(i + 1);
+      }
+    }
+    if (next.size === 0) return false;
+    reached = next;
+  }
+  return reached.has(before.length);
+}
+
+function tokenCounts(tokens) {
+  const n = new Map();
+  const add = (k) => n.set(k, (n.get(k) ?? 0) + 1);
+  tokens.forEach((t, i) => {
+    if (t.kind === "close") add("閉じる " + t.value);
+    if (t.kind !== "open") return;
+    if (!t.single) add("開く " + t.tag);
+    if (tokens[i + 1]?.kind === "close") add("空の囲み");
+    for (const c of t.classes) add("class " + c);
+  });
+  return n;
+}
+
+// 案が足す囲みと、class を足す囲みが占める範囲を、直す前の中身の位置で返す。after は変更をすべて当てた後の中身。
+function wrappedRange(changes, after, classes) {
+  let shift = 0;
+  // 変更ごとの、直した後の中身の位置と、そこまでの長さの差。
+  const parts = [...changes].sort((a, b) => a.start - b.start).map((x) => {
+    const from = x.start + shift;
+    shift += x.after.length - (x.end - x.start);
+    return { from, to: from + x.after.length, start: x.start, end: x.end, shift };
+  });
+  const original = (pos, last) => {
+    let moved = 0;
+    for (const p of parts) {
+      if (pos < p.from) break;
+      if (pos < p.to) return last ? p.end : p.start;
+      moved = p.shift;
+    }
+    return pos - moved;
+  };
+  const open = [];
+  const ranges = [];
+  for (const m of after.matchAll(WRAPPER_TAG)) {
+    if (m[2] && !/\/\s*$/.test(m[3])) {
+      const names = (m[3].match(CLASS_ATTR)?.[1] ?? "").split(/[\s"'`{}]+/);
+      open.push({ tag: m[2].toLowerCase(), at: m.index, mine: names.some((c) => classes.has(c)) && parts.some((p) => m.index < p.to && m.index + m[0].length > p.from) });
+    } else if (m[1]) {
+      const k = open.findLastIndex((o) => o.tag === m[1].toLowerCase());
+      if (k < 0) continue;
+      const o = open[k];
+      open.length = k;
+      if (o.mine) ranges.push([original(o.at, false), original(m.index + m[0].length - 1, true) + 1]);
+    }
+  }
+  const all = ranges.length > 0 ? ranges : changes.map((x) => [x.start, x.end]);
+  return { from: Math.min(...all.map((r) => r[0])), to: Math.max(...all.map((r) => r[1])) };
+}
+
+// 塊のすべての案が、同じファイルに、同じ class の囲みを足すか、今ある囲みにその class を足すだけの直しなら、中身と案ごとの変更を返す。1 つでも違うか、位置が決まらない案があれば null。
+function wrapperPlan(c, root, cache) {
+  const f = c.rep.f;
+  if (isScreen(f) || !f.file || c.options.length === 0) return null;
+  const optionChanges = c.options.map((o) => c.meta.get(strictKey(o))?.others ?? []);
+  // 別のファイルの変更は、まとめると消える。
+  if (optionChanges.flat().some((x) => toRel(x.file, root) !== f.file)) return null;
+  const lines = readLines(fullPath(f, root), cache);
+  if (!lines) return null;
+  const text = lines.join("\n");
+  const first = fixPlace(f, text);
+  if (!first) return null;
+  const tokens = wrapperTokens(text);
+  const base = tokenCounts(tokens);
+  const options = [];
+  for (let k = 0; k < c.options.length; k++) {
+    const changes = [{ ...first, after: lf(c.options[k]) }];
+    for (const x of optionChanges[k]) {
+      const at = changePlace(x, text);
+      if (!at) return null;
+      changes.push({ ...at, after: lf(x.after) });
+    }
+    if (overlapping(changes)) return null;
+    const after = applyChanges(text, changes);
+    const classes = new Set(addedClasses(text, after));
+    if (classes.size === 0) return null;
+    for (const x of changes) {
+      const one = applyChanges(text, [x]);
+      if (!onlyWrappers(text, one) || !onlyAddsWrapper(tokens, wrapperTokens(one), classes)) return null;
+    }
+    const counts = tokenCounts(wrapperTokens(after));
+    const more = (key) => (counts.get(key) ?? 0) - (base.get(key) ?? 0);
+    // 開くタグと閉じるタグの数が合わない案は、囲む直しにならない。
+    if (["div", "section", "article"].some((tag) => more("開く " + tag) !== more("閉じる " + tag))) return null;
+    // 中身のない要素を足す案は、囲む直しではないので、まとめるとその要素が消える。
+    if (more("空の囲み") > 0) return null;
+    const spacing = [...counts.keys()].filter((key) => key.startsWith("class ") && !classes.has(key.slice(6)) && more(key) > 0).map((key) => key + " " + more(key)).sort().join(",");
+    options.push({ changes, ...wrappedRange(changes, after, classes), classes, spacing, many: [...classes].some((x) => more("class " + x) > 1), nested: nestedWrappers(text, after) });
+  }
+  return { text, options, start: Math.min(...options.map((o) => o.from)), end: Math.max(...options.map((o) => o.to)) };
+}
+
+// 同じ規則の 2 つの塊のどの案の組でも、両方を当てると、片方だけでは入れ子にならない同じ class の囲みが入れ子になるか。
+function wrapsTwice(a, b, planOf) {
+  if (a.rep.f.rule_id !== b.rep.f.rule_id || a.rep.f.file !== b.rep.f.file) return false;
+  const pa = planOf(a);
+  const pb = pa && planOf(b);
+  if (!pb) return false;
+  return pa.options.every((x) => pb.options.every((y) => {
+    // 囲む範囲が離れた 2 件は入れ子にならないので、中身の全体に当てて数える前に外す。
+    if (x.to <= y.from || y.to <= x.from) return false;
+    const changes = [...x.changes, ...y.changes];
+    if (overlapping(changes)) return false;
+    const nested = nestedWrappers(pa.text, applyChanges(pa.text, changes));
+    if (nested.length === 0 || nested.some((c) => x.nested.includes(c) || y.nested.includes(c))) return false;
+    // 片方だけが足す class か余白の class は、まとめると消える。
+    const same = (classes) => classes.size === nested.length && nested.every((c) => classes.has(c));
+    return same(x.classes) && same(y.classes) && x.spacing === y.spacing;
+  }));
+}
+
+// 両方を直すと同じ class の囲みが入れ子になる塊を、1 つの塊にする。離れた箇所の案と行の範囲を混ぜないため、残す塊の案と行の範囲をそのまま使い、ほかの塊からは、指摘した人と材料だけを合わせる。
+function joinWrappers(clusters, root, cache) {
+  const plans = new Map();
+  const planOf = (c) => {
+    if (!plans.has(c)) plans.set(c, wrapperPlan(c, root, cache));
+    return plans.get(c);
+  };
+  const size = (c) => planOf(c).end - planOf(c).start;
+  // どちらのレビュアーを先に読んでも同じ塊を残すため、最も広い範囲を囲む塊(同じ広さなら、ファイルの前の塊)を残す。
+  const wider = (a, b) => (size(b) > size(a) || (size(b) === size(a) && planOf(b).start < planOf(a).start) ? b : a);
+  // 残さない塊の案が、囲みを 2 か所以上に足すときは、まとめるとその囲みが消えるので、つながない。
+  const linked = (a, b) => wrapsTwice(a, b, planOf) && !planOf(wider(a, b) === a ? b : a).options.some((o) => o.many);
+  return groups(clusters, linked).flatMap((g) => {
+    if (g.length === 1) return g;
+    // 並んだ 2 つの囲みと、その両方を囲む 1 つの囲みのように、入れ子にならない組があるときは、片方の囲みが消えるので、まとめない。
+    if (!g.every((a, i) => g.slice(i + 1).every((b) => linked(a, b)))) return g;
+    const keep = g.reduce(wider);
+    const checked = unionList([keep, ...g].flatMap((c) => c.rep.f.checked_by || []));
+    return [{
+      ...keep,
+      members: g.flatMap((c) => c.members),
+      who: new Set(g.flatMap((c) => [...c.who])),
+      keys: unionList(g.flatMap((c) => c.keys)),
+      rep: { ...keep.rep, f: { ...keep.rep.f, ...(checked.length > 0 ? { checked_by: checked } : {}) } },
+    }];
+  });
+}
+
 function merge(lists, rules, opts = {}) {
   const byId = new Map(rules.map((r) => [r.id, r]));
   const cache = new Map();
@@ -395,9 +625,9 @@ function merge(lists, rules, opts = {}) {
     rule_id: c.members[0].f.rule_id, file: c.members[0].f.file, line: c.members[0].f.line, problem: c.members[0].f.problem,
     undefined_vars: unionList(c.members.flatMap((m) => m.undef)),
   }));
-  const kept = clusters.filter((c) => !c.dropped);
+  const separate = clusters.filter((c) => !c.dropped);
   // 違う規則の案は、値を確かめたあとの形で比べる(根拠のない 80 と 100 が、どちらも {値} の同じ直しになるため)
-  for (const c of kept) {
+  for (const c of separate) {
     const metaOf = new Map();
     for (const m of [c.rep, ...c.members]) for (const [k, v] of m.meta ?? []) addMeta(metaOf, k, v);
     const res = gateOptions(c.rep.f.fix_before ?? "", c.options, metaOf, opts.root, isLimitRule(c.rep.f, byId.get(c.rep.f.rule_id)));
@@ -406,6 +636,7 @@ function merge(lists, rules, opts = {}) {
     c.meta = res.meta;
     c.conflicts = res.conflicts;
   }
+  const kept = joinWrappers(separate, opts.root, cache);
   const samePlaceOfFix = (a, b) => isScreen(a.rep.f) === isScreen(b.rep.f) &&
     (isScreen(a.rep.f) ? samePlaceOnScreen(a.rep.f, b.rep.f) : a.rep.f.file === b.rep.f.file && overlap(a, b) && !otherPlace(a.rep.f, b.rep.f));
   const ruleOrder = (c) => [sectionOrder(byId.get(c.rep.f.rule_id).section), ruleNumber(c.rep.f.rule_id)];
@@ -476,21 +707,26 @@ function merge(lists, rules, opts = {}) {
       ...(gated.basis.length > 0 ? { limit_basis: gated.basis } : {}),
       section: rule.section,
     };
-    // 1 人だけが「当たる」とし、もう 1 人が同じ挙げた行を「当たらない」とした指摘は、「照合する人で分かれた」として、両方の理由を残す。「決まらない」と答えたもう 1 人は、分かれた数に入れない。
-    const hitKeys = unionList(group.flatMap((c) => c.members.map((m) => m.hit).filter(Boolean)));
-    if (finding.single && opts.judgments && hitKeys.length > 0) {
-      const own = [...who][0];
+    // 1 人だけが「当たる」とし、もう 1 人が同じ挙げた行を「当たらない」とした指摘は、「照合する人で分かれた」として、両方の理由を残す。もう 1 人が同じ箇所を別の規則で指摘して 1 件にまとまっても印が消えないように、まとめる前の、同じ規則の塊ごとに決める。「決まらない」と答えたもう 1 人は、分かれた数に入れない。
+    const yes = [];
+    const no = [];
+    for (const c of opts.judgments ? group : []) {
+      if (c.who.size >= 2) continue;
+      const own = [...c.who][0];
       const partner = own === "1" ? "2" : own === "2" ? "1" : null;
-      for (const k of hitKeys) {
-        const mine = opts.judgments.get(own)?.get(k);
-        const theirs = partner ? opts.judgments.get(partner)?.get(k) : undefined;
-        if (mine && theirs && theirs.verdict === "当たらない") {
-          finding.split = true;
-          finding.split_yes = mine.reason;
-          finding.split_no = theirs.reason;
-          break;
-        }
+      for (const m of c.members) {
+        const mine = m.hit ? opts.judgments.get(own)?.get(m.hit) : undefined;
+        const theirs = m.hit && partner ? opts.judgments.get(partner)?.get(m.hit) : undefined;
+        if (!mine || theirs?.verdict !== "当たらない") continue;
+        const head = related.length > 0 ? `${m.f.rule_id}: ` : "";
+        yes.push(head + mine.reason);
+        no.push(head + theirs.reason);
       }
+    }
+    if (no.length > 0) {
+      finding.split = true;
+      finding.split_yes = unionList(yes).join(" ");
+      finding.split_no = unionList(no).join(" ");
     }
     if (checked.length > 0) finding.checked_by = checked;
     if (related.length > 0) finding.related_rules = related;

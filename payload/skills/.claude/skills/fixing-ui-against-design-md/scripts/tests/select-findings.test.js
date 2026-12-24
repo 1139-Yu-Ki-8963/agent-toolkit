@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: select-findings.js が、返事のファイルの形ごとに直す番号、直さない番号と理由、選んだ案、勧める案がなく案 1 にした番号を出して選んだ指摘の JSON に書くことと、勧める案を直す対象の json の結果ごとの 勧める案 から読むことと、一覧にない番号と読み取れない返事で終了コード 1、引数と json と返事のファイルの誤りで終了コード 2 になり、止まるときに標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行を出すことを確かめる
+// 目的: select-findings.js が、返事のファイルの形ごとに直す番号、直さない番号と理由、使う案(返事で案を選んでいないときも、案が 2 つ以上の指摘は、勧める案、なければ 1)、勧める案がなく案 1 にした番号を出して選んだ指摘の JSON に書くことと、勧める案を直す対象の json の結果ごとの 勧める案 から読むことと、一覧にない番号と読み取れない返事で終了コード 1、引数と json と返事のファイルの誤りで終了コード 2 になり、止まるときに標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行を出すことを確かめる
 // 引数: なし
 // 読むもの: 1 つ上の select-findings.js
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -26,11 +26,11 @@ const OUT = path.join(D, "選んだ指摘.json");
 const call = (args) => { let a = args; if (args.length >= 2) { const f = path.join(D, `返事-${++k}.txt`); fs.writeFileSync(f, args[1]); a = [args[0], f, OUT, ...args.slice(2)]; } return spawnSync(process.execPath, [S, ...a], { encoding: "utf8" }); };
 const t = (name, args, code, check) => { const r = call(args); let ok = r.status === code; if (ok && check) { try { ok = check(r.stdout); } catch { ok = false; } } if (ok) { pass++; console.log(`成功: ${name}`); } else { fail++; console.log(`失敗: ${name}(終了コード ${r.status}、出力 ${(r.stdout + r.stderr).trim()})`); } };
 const is = (want) => (o) => JSON.stringify(JSON.parse(o)) === JSON.stringify(want);
-t("「全部直して」は、すべての番号を重さの順に並べる", [J, "全部直して"], 0, is({ fix: [2, 3, 4, 1, 9], skip: [], plans: {} }));
+t("「全部直して」は、すべての番号を重さの順に並べる", [J, "全部直して"], 0, is({ fix: [2, 3, 4, 1, 9], skip: [], plans: { 9: 2 } }));
 t("選んだ指摘の JSON のファイルに、標準出力と同じ JSON を書く", [J, "1、3 を直して"], 0, (o) => fs.readFileSync(OUT, "utf8").trim() === o.trim());
 t("「1、3 を直して。9 は案 2」は、番号と案を読み取る", [J, "1、3 を直して。9 は案 2"], 0, is({ fix: [3, 1, 9], skip: [], plans: { 9: 2 } }));
 t("「4 は直さない(理由)」は、直さない番号と理由を読み取る", [J, "4 は直さない(独自のフォーカスの表示を持つため)"], 0, is({ fix: [], skip: [{ number: 4, reason: "独自のフォーカスの表示を持つため" }], plans: {} }));
-t("「全部直して」と直さない番号を合わせると、直さない番号を除く", [J, "全部直して。4 は直さない（理由。）"], 0, is({ fix: [2, 3, 1, 9], skip: [{ number: 4, reason: "理由。" }], plans: {} }));
+t("「全部直して」と直さない番号を合わせると、直さない番号を除く", [J, "全部直して。4 は直さない（理由。）"], 0, is({ fix: [2, 3, 1, 9], skip: [{ number: 4, reason: "理由。" }], plans: { 9: 2 } }));
 t("理由のない直さない番号は、理由を空にする", [J, "1 を直して、4 は直さない"], 0, is({ fix: [1], skip: [{ number: 4, reason: "" }], plans: {} }));
 t("全角の数字と読点を読み取る", [J, "１，３を直して"], 0, is({ fix: [3, 1], skip: [], plans: {} }));
 t("一覧にない番号は、終了コード 1 でその番号を出す", [J, "1、7 を直して"], 1, (o) => o.includes("一覧にない番号: 7"));
@@ -53,6 +53,11 @@ t("同じ文の「全部直して、勧める案で」も読む", [J, "全部直
 t("番号で選んだ案は、勧める案より先に使う", [J, "全部直して。9 は案 1。ほかは勧める案で"], 0, is({ fix: [2, 3, 4, 1, 9], skip: [], plans: { 9: 1 }, no_recommended: [] }));
 t("勧める案が一覧の JSON にない指摘は、案 1 にして no_recommended に出す", [J2, "全部直して。決めてもらう指摘は、勧める案で"], 0, is({ fix: [1, 9, 10], skip: [], plans: { 9: 2, 10: 1 }, no_recommended: [10] }));
 t("調べ直しの結果.json のときは、調べ直しの結果.json の結果ごとの勧める案を使う", [J3, "全部直して。決めてもらう指摘は、勧める案で"], 0, is({ fix: [1, 9, 10], skip: [], plans: { 9: 2, 10: 3 }, no_recommended: [] }));
+// 直す指摘の選択のファイル(承認の配列を持つ JSON)を返事のファイルにする。plans は { 番号: 案 } で、承認の fix の要素の plan にする。old は、前の一覧の版を持つ承認(追記だけで残る古い承認)を、先頭に足す
+const selection = (jsonFile, over) => { const fix = (over.fix ?? []).map((number) => (over.plans && over.plans[number] ? { number, plan: over.plans[number] } : { number })); const approval = { 一覧: path.basename(jsonFile), 一覧の版: listVersion(fs.readFileSync(jsonFile)), 承認した日: "2026-12-17", fix, skip: over.skip ?? [], ...over.extra }; const olds = over.old ? [{ ...approval, 一覧の版: "b".repeat(64), fix: [{ number: 1 }] }] : []; return JSON.stringify({ 承認: [...olds, approval] }); };
+t("案を選んでいない返事でも、案が 2 つ以上の指摘は、勧める案、なければ 1 を plans に持ち、no_recommended は持たない", [J2, "全部直して"], 0, is({ fix: [1, 9, 10], skip: [], plans: { 9: 2, 10: 1 } }));
+t("番号だけで頼んだ指摘も、案が 2 つ以上なら plans に番号を持つ", [J2, "10 を直して"], 0, is({ fix: [10], skip: [], plans: { 10: 1 } }));
+t("選択のファイルで案を選んでいない指摘も、plans に番号を持つ", [J2, selection(J2, { fix: [1, 9, 10], plans: { 9: 1 } })], 0, is({ fix: [1, 9, 10], skip: [], plans: { 9: 1, 10: 1 } }));
 t("「決めてもらう指摘は、案 2 で」は、決めてもらう指摘のすべてを案 2 にする", [J2, "全部直して。決めてもらう指摘は、案 2 で"], 0, is({ fix: [1, 9, 10], skip: [], plans: { 9: 2, 10: 2 } }));
 t("「決めてもらう指摘は、案 3 で」で案 3 がない指摘は、終了コード 1", [J2, "全部直して。決めてもらう指摘は、案 3 で"], 1, (o) => o.includes("読み取れない返事: 9 は案 3"));
 const two = (args, code) => { const r = call(args); const ok = r.status === code && /^理由: .+\nユーザーが次にすること: .+/m.test(r.stderr); if (ok) { pass++; console.log(`成功: 終了コード ${code} で、標準エラーに 2 行を出す(${args.length} 個の引数)`); } else { fail++; console.log(`失敗: 終了コード ${code} の 2 行(終了コード ${r.status}、標準エラー ${r.stderr.trim()})`); } };
@@ -60,8 +65,6 @@ two([J, "1、7 を直して"], 1);
 two([J, "よろしく"], 1);
 two([J], 2);
 two([path.join(D, "none.json"), "全部直して"], 2);
-// 直す指摘の選択のファイル(承認の配列を持つ JSON)を返事のファイルにする。plans は { 番号: 案 } で、承認の fix の要素の plan にする。old は、前の一覧の版を持つ承認(追記だけで残る古い承認)を、先頭に足す
-const selection = (jsonFile, over) => { const fix = (over.fix ?? []).map((number) => (over.plans && over.plans[number] ? { number, plan: over.plans[number] } : { number })); const approval = { 一覧: path.basename(jsonFile), 一覧の版: listVersion(fs.readFileSync(jsonFile)), 承認した日: "2026-12-17", fix, skip: over.skip ?? [], ...over.extra }; const olds = over.old ? [{ ...approval, 一覧の版: "b".repeat(64), fix: [{ number: 1 }] }] : []; return JSON.stringify({ 承認: [...olds, approval] }); };
 t("選択のファイルの fix と skip(理由つき)と plans を使う", [J, selection(J, { fix: [2, 9], skip: [{ number: 4, reason: "独自の表示のため" }], plans: { 9: 2 } })], 0, is({ fix: [2, 9], skip: [{ number: 4, reason: "独自の表示のため" }], plans: { 9: 2 } }));
 t("選択のファイルの「勧める案で」が true なら、一覧の JSON の勧める案を選んだ案にする", [J, selection(J, { fix: [9], extra: { 勧める案で: true } })], 0, is({ fix: [9], skip: [], plans: { 9: 2 }, no_recommended: [] }));
 t("選択のファイルの承認の一覧の版が、今の一覧と違うと、承認を使わずに終了コード 1", [J, selection(J, { fix: [2], extra: { 一覧の版: "a".repeat(64) } })], 1);

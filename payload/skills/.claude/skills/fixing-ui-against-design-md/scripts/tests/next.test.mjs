@@ -58,18 +58,18 @@ test('step の定義の行き先は、すべて流れ.md の step か SKILL.md �
   }
 });
 
-test('3-4 は一時フォルダのパスを渡して write-fixes.mjs を実行し、書いたファイルのパスを値に持って 3-5 で止まる', () => {
+test('3-8 は一時フォルダのパスを渡して write-fixes.mjs を実行し、書いたファイルのパスを値に持って 3-9 で止まる', () => {
   const c = setup({ 'write-fixes.mjs': { code: 0, stdout: '書いた: /p/a.css\n書いた: /p/b.tsx\n' } });
-  const r = run(c, '3-4');
+  const r = run(c, '3-8');
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(outOf(r)['次の step'], '3-5');
+  assert.equal(outOf(r)['次の step'], '3-9');
   assert.deepEqual(calls(c)[0].args, [c.work]);
   assert.deepEqual(values(c)['直した画面のファイルのパスの一覧'], ['/p/a.css', '/p/b.tsx']);
 });
 
 test('スクリプトが中止の 2 行を出して止まると、その 2 行を写して終了コード 1 で中止する', () => {
   const c = setup({ 'write-fixes.mjs': { code: 1, stderr: '理由: /p/a.css を書けない。\nユーザーが次にすること: 権限を確かめる。\n' } });
-  const r = run(c, '3-4');
+  const r = run(c, '3-8');
   assert.equal(r.status, 1);
   assert.equal(outOf(r)['次の step'], '中止');
   assert.equal(r.stderr, '理由: /p/a.css を書けない。\nユーザーが次にすること: 権限を確かめる。\n');
@@ -77,15 +77,15 @@ test('スクリプトが中止の 2 行を出して止まると、その 2 行�
 
 test('2 行を出さずに止まったスクリプトは、終了コードと標準エラーの 1 行目で 2 行を作る', () => {
   const c = setup({ 'write-fixes.mjs': { code: 2, stderr: '呼び出しの誤り: x\n' } });
-  const r = run(c, '3-4');
+  const r = run(c, '3-8');
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /^理由: step 3-4 の write-fixes\.mjs が終了コード 2 で終わった\(呼び出しの誤り: x\)。\nユーザーが次にすること: /);
+  assert.match(r.stderr, /^理由: step 3-8 の write-fixes\.mjs が終了コード 2 で終わった\(呼び出しの誤り: x\)。\nユーザーが次にすること: /);
 });
 
 test('SKILL.md の step の番号、一時フォルダがない、--set の形が違うときは、終了コード 2', () => {
   const c = setup({});
-  assert.equal(run(c, '3-5').status, 2);
-  assert.equal(spawnSync(process.execPath, [script, path.join(tmp, 'ない'), '3-4'], { encoding: 'utf8' }).status, 2);
-  assert.equal(run(c, '3-4', '--set', 'x').status, 2);
+  assert.equal(run(c, '3-9').status, 2);
+  assert.equal(spawnSync(process.execPath, [script, path.join(tmp, 'ない'), '3-8'], { encoding: 'utf8' }).status, 2);
+  assert.equal(run(c, '3-8', '--set', 'x').status, 2);
   assert.equal(fs.existsSync(path.join(c.dir, 'calls.jsonl')), false);
 });

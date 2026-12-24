@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: compare-findings.mjs が、今の回のまとめた指摘と前の回の一覧を指紋で突き合わせて、前の回と比べた状態(新しく出た、変わらない、変わった、なくなった)と、直さないと決めた箇所の一覧との突き合わせを付けることを確かめる。直さないと決めた記録が、コードが変わらない限り、調べ直しを重ねても残り、引用がなくなったときだけ消えることも確かめる
+// 目的: compare-findings.mjs が、今の回のまとめた指摘と前の回の一覧を指紋で突き合わせて、前の回と比べた状態(新しく出た、変わらない、変わった、なくなった)と、直さないと決めた箇所の一覧との突き合わせを付けることを確かめる。直さないと決めた記録が、コードが変わらない限り、調べ直しを重ねても残り、引用がなくなったときだけ消えることも確かめる。前の回の指摘の当て方(指紋の 3 回りの順、直した記録にある番号の扱い、引用の id と name などの値での当て方)も確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の compare-findings.mjs ほか、helper.mjs が流すスクリプト
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileQuote } from '../fingerprint.mjs';
 import { displayOf } from '../list-sarif.mjs';
+import { pairByFingerprint, pairUnfixed } from '../compare-findings.mjs';
 import { world, round, finding, checkAndWrite, run, resultsOf, readJson, DESIGN_LINES } from './helper.mjs';
 
 const worlds = [];
@@ -188,4 +189,176 @@ test('直した行.json が直した行の形に合わないときは、終了�
   assert.equal(out.step, 'compare');
   assert.equal(out.status, 1);
   assert.match(out.stderr, /直した行の形に合わない/);
+});
+
+// ここから、前の回の指摘の当て方。架空の結果 1 件(指紋は、ファイルと引用から作る)
+const result = (number, ruleId, quote, { file = 'form.html', related = [], ...props } = {}) => ({
+  ruleId, level: 'error', message: { text: '問題' },
+  locations: [{ physicalLocation: { artifactLocation: { uri: file }, region: { snippet: { text: quote }, startLine: 1, endLine: 1 } } }],
+  partialFingerprints: { 'fileQuote/v1': fileQuote(file, quote) },
+  properties: { number, ...(related.length > 0 ? { related_rules: related } : {}), ...props },
+});
+const wrapCur = (list) => list.map((res) => ({ f: {}, res }));
+const numbers = (matched) => matched.map((p) => p?.properties.number ?? null);
+const fixedNumbers = (...n) => ({ numbers: new Set(n), files: [] });
+const byPrint = (cur, prev, fixed = null) => numbers(pairByFingerprint(wrapCur(cur), prev, new Set(), fixed));
+const byPart = (cur, prev, fixed = null) => numbers(pairUnfixed(wrapCur(cur), cur.map(() => null), prev, new Set(), fixed));
+// 直した行.json を書く
+const writeFixed = (w, r, file, fixed, lines) => fs.writeFileSync(path.join(w.results, '直した行.json'), JSON.stringify({ target: r.listFile, fixed_numbers: fixed, files: [{ path: path.join(w.proj, file), file, lines }] }));
+
+test('直した指摘と同じ行に別の規則の指摘が出ても、直した指摘は直ったで、別の規則の指摘は新しい番号になる', { skip: AJV_SKIP }, () => {
+  const w = mk();
+  const r1 = round(w);
+  checkAndWrite(w, r1, [finding(w, 'Colors-01', 3)]);
+  writeFixed(w, r1, 'a.css', [1], [[3, 3]]);
+  const r2 = round(w, { recheck: true });
+  const out = checkAndWrite(w, r2, [finding(w, 'Layout-01', 3)]);
+  assert.equal(out.status, 0, out.stderr);
+  const rs = resultsOf(r2.listFile);
+  assert.deepEqual(rs.map((x) => [x.properties.number, x.ruleId, displayOf(x.properties).label]), [[1, 'Colors-01', '直った'], [2, 'Layout-01', '新しく出た(直しで書き換えた行)']]);
+  assert.deepEqual(out.compare.fixed, [1]);
+  assert.deepEqual(out.compare.remaining, []);
+});
+
+test('直した記録にある指摘と、指紋も規則も同じ指摘が今の回にあれば、残っているで、番号を前のまま持つ', { skip: AJV_SKIP }, () => {
+  const w = mk();
+  const r1 = round(w);
+  checkAndWrite(w, r1, [finding(w, 'Colors-01', 3)]);
+  writeFixed(w, r1, 'a.css', [1], [[3, 3]]);
+  const r2 = round(w, { recheck: true });
+  const out = checkAndWrite(w, r2, [finding(w, 'Colors-01', 3)]);
+  assert.equal(out.status, 0, out.stderr);
+  assert.deepEqual(resultsOf(r2.listFile).map((x) => [x.properties.number, displayOf(x.properties).label]), [[1, '残っている']]);
+  assert.deepEqual(out.compare.fixed, []);
+});
+
+test('直していない指摘は、同じ行の別の属性が変わって指紋が変わっても、前の番号のままで、変わらないになる', { skip: AJV_SKIP }, () => {
+  const w = mk();
+  const before = '<input id="mail" name="mail" type="email" class="h-8 text-sm">';
+  const now = '<input id="mail" name="mail" type="email" class="h-12 text-sm">';
+  w.writeFile('form.html', `<form>\n${before}\n</form>\n`);
+  const at = (id, quote) => finding(w, id, 2, { file: 'form.html', quote, fix_after: `fixed ${id}` });
+  const r1 = round(w, { pairs: ['form.html'] });
+  assert.equal(checkAndWrite(w, r1, [at('Layout-01', before), at('Colors-01', before)]).status, 0);
+  const num = (id) => resultsOf(r1.listFile).find((x) => x.ruleId === id).properties.number;
+  const [fixedNumber, left] = [num('Layout-01'), num('Colors-01')];
+  // 直しのスキルが、Layout-01 の指摘だけを直し、同じ行の class を書き換える
+  w.writeFile('form.html', `<form>\n${now}\n</form>\n`);
+  writeFixed(w, r1, 'form.html', [fixedNumber], [[2, 2]]);
+  const r2 = round(w, { pairs: ['form.html'], recheck: true });
+  const out = checkAndWrite(w, r2, [at('Colors-01', now)]);
+  assert.equal(out.status, 0, out.stderr);
+  const rs = resultsOf(r2.listFile);
+  assert.equal(rs.length, 2);
+  const same = rs.find((x) => x.ruleId === 'Colors-01');
+  assert.equal(same.properties.number, left);
+  assert.equal(same.properties['前の回との比較'], '変わらない');
+  assert.deepEqual(out.compare.fixed, [fixedNumber]);
+  assert.deepEqual(out.compare.new, []);
+});
+
+test('指紋が同じ指摘は、並びの順によらず、規則が同じものを、まとめた規則が同じものより先に当てる', () => {
+  const prev = [result(1, 'Colors-01', 'q')];
+  const same = result(1, 'Colors-01', 'q');
+  const related = result(2, 'Layout-01', 'q', { related: ['Colors-01'] });
+  assert.deepEqual(byPrint([related, same], prev), [null, 1]);
+  assert.deepEqual(byPrint([same, related], prev), [1, null]);
+});
+
+test('指紋が同じ指摘は、並びの順によらず、まとめた規則が同じものを、規則が違うものより先に当てる', () => {
+  const prev = [result(1, 'Colors-01', 'q', { related: ['Motion-01'] })];
+  const related = result(1, 'Layout-01', 'q', { related: ['Motion-01'] });
+  const other = result(2, 'Components-01', 'q');
+  assert.deepEqual(byPrint([other, related], prev), [null, 1]);
+  assert.deepEqual(byPrint([related, other], prev), [1, null]);
+});
+
+test('指紋が同じ前の回の指摘が 3 件あるとき、3 回りの順で 1 件ずつ当たり、1 度当てた前の回の指摘は 2 度使わない', () => {
+  const prev = [result(1, 'Colors-01', 'q'), result(2, 'Layout-01', 'q', { related: ['Motion-01'] }), result(3, 'Typography-01', 'q')];
+  const same = result(1, 'Colors-01', 'q');
+  const related = result(2, 'Motion-01', 'q');
+  const other = result(3, 'Components-01', 'q');
+  assert.deepEqual(byPrint([other, related, same], prev), [3, 2, 1]);
+  assert.deepEqual(byPrint([same, related, other], prev), [1, 2, 3]);
+  assert.deepEqual(byPrint([same, same], [prev[0]]), [1, null]);
+});
+
+test('直した記録にある番号の指摘には、指紋が同じでも規則が違う指摘を当てず、規則が同じか、まとめた規則が同じ指摘は当てる', () => {
+  const prev = [result(1, 'Colors-01', 'q', { related: ['Motion-01'] })];
+  assert.deepEqual(byPrint([result(1, 'Layout-01', 'q')], prev, fixedNumbers(1)), [null]);
+  assert.deepEqual(byPrint([result(1, 'Layout-01', 'q')], prev, fixedNumbers(2)), [1], '直した記録にない番号には当てる');
+  assert.deepEqual(byPrint([result(1, 'Layout-01', 'q')], prev, null), [1], '直した記録がないときも当てる');
+  assert.deepEqual(byPrint([result(1, 'Colors-01', 'q')], prev, fixedNumbers(1)), [1]);
+  assert.deepEqual(byPrint([result(1, 'Motion-01', 'q')], prev, fixedNumbers(1)), [1]);
+});
+
+test('2 段目は、同じ name のラジオボタンを、並びの順によらず value で分けて当てる', () => {
+  const radio = (n, value, cls) => result(n, 'Colors-01', `<input type="radio" name="plan" value="${value}" class="${cls}">`);
+  const prev = [radio(1, 'light', 'a'), radio(2, 'full', 'a')];
+  assert.deepEqual(byPart([radio(1, 'full', 'b'), radio(2, 'light', 'b')], prev), [2, 1]);
+  assert.deepEqual(byPart([radio(1, 'other', 'b')], prev), [null]);
+});
+
+test('2 段目は、type が違う部品には当てず、属性の並びと引用符の違いは同じ値として当てる', () => {
+  const prev = [result(1, 'Colors-01', '<input type="text" id="tel" class="a">')];
+  assert.deepEqual(byPart([result(1, 'Colors-01', '<input type="tel" id="tel" class="b">')], prev), [null]);
+  assert.deepEqual(byPart([result(1, 'Colors-01', "<input class='b' id='tel' type=text>")], prev), [1]);
+});
+
+test('2 段目は、直した記録にある番号の指摘には当てない', () => {
+  const prev = [result(1, 'Colors-01', '<input id="mail" class="a">')];
+  const cur = [result(1, 'Colors-01', '<input id="mail" class="b">')];
+  assert.deepEqual(byPart(cur, prev, fixedNumbers(1)), [null]);
+  assert.deepEqual(byPart(cur, prev, fixedNumbers(2)), [1]);
+  assert.deepEqual(byPart(cur, prev, null), [1], '直した記録がないときも当てる');
+});
+
+test('2 段目は、規則が違う指摘と、ファイルが違う指摘には当てない', () => {
+  const prev = [result(1, 'Colors-01', '<input id="mail" class="a">')];
+  const now = '<input id="mail" class="b">';
+  assert.deepEqual(byPart([result(1, 'Layout-01', now)], prev), [null]);
+  assert.deepEqual(byPart([result(1, 'Layout-01', now, { related: ['Colors-01'] })], prev), [null], 'まとめた規則は見ない');
+  assert.deepEqual(byPart([result(1, 'Colors-01', now, { file: 'other.html' })], prev), [null]);
+});
+
+test('2 段目は、空でない id も name も持たない引用には当てない', () => {
+  const pair = (attrs) => byPart([result(1, 'Colors-01', `<input ${attrs} class="b">`)], [result(1, 'Colors-01', `<input ${attrs} class="a">`)]);
+  assert.deepEqual(pair('type="radio" value="light"'), [null]);
+  assert.deepEqual(pair('id="" name=" " type="text"'), [null]);
+  assert.deepEqual(pair('id="" name="mail"'), [1]);
+  assert.deepEqual(byPart([result(1, 'Colors-01', 'color: blue;')], [result(1, 'Colors-01', 'color: red;')]), [null]);
+});
+
+test('2 段目は、data-id と data-name のような別の属性の名前の一部と、別の属性の値の中の文を、id と name に数えない', () => {
+  const pair = (attrs) => byPart([result(1, 'Colors-01', `<div ${attrs} class="b">`)], [result(1, 'Colors-01', `<div ${attrs} class="a">`)]);
+  assert.deepEqual(pair('data-id="x"'), [null]);
+  assert.deepEqual(pair('data-name="x"'), [null]);
+  assert.deepEqual(pair('title="例: name=x と id=y"'), [null]);
+  assert.deepEqual(pair('onClick={() => { open({ id: 1 }); name = 2; }}'), [null]);
+  // 比べる式(===)は、属性ではない
+  assert.deepEqual(byPart([result(1, 'Colors-01', "{open && name === 'b' && <p className=\"b\">}")], [result(1, 'Colors-01', "{open && name === 'a' && <p className=\"a\">}")]), [null]);
+  // data-id の値が違っても、id が同じなら当てる
+  assert.deepEqual(byPart([result(1, 'Colors-01', '<div id="card" data-id="2">')], [result(1, 'Colors-01', '<div id="card" data-id="1">')]), [1]);
+});
+
+test('2 段目は、JSX の式の値を持つ id と name も読む', () => {
+  const field = (n, id, cls) => result(n, 'Colors-01', `<input className="${cls}" onChange={(e) => { set({ v: e.target.value }); }} id={\`row-\${${id}}\`} />`);
+  assert.deepEqual(byPart([field(1, 'b', 'y'), field(2, 'a', 'y')], [field(1, 'a', 'x'), field(2, 'b', 'x')]), [2, 1]);
+});
+
+test('2 段目は、引用がない指摘の、引用の代わりの文を読まない', () => {
+  const url = 'http://localhost:3000/';
+  const screen = (n, width) => result(n, 'Colors-01', `${url} の input[type=text] name=mail ${width}`, { 画面: { url } });
+  assert.deepEqual(byPart([screen(1, 320)], [screen(1, 640)]), [null]);
+  const insert = (n, cls) => { const line = `<input id="mail" class="${cls}">`; return result(n, 'Colors-01', line, { kind: 'insert', insert_after: line }); };
+  assert.deepEqual(byPart([insert(1, 'b')], [insert(1, 'a')]), [null]);
+});
+
+test('2 段目は、1 段目で当たった今の回の指摘を変えず、1 度当てた前の回の指摘を 2 度使わない', () => {
+  const prev = [result(1, 'Colors-01', '<input id="mail" class="a">'), result(2, 'Colors-01', '<input id="mail" class="b">')];
+  const cur = wrapCur([result(1, 'Colors-01', '<input id="mail" class="c">'), prev[0], result(3, 'Colors-01', '<input id="mail" class="d">')]);
+  const used = new Set();
+  const matched = pairByFingerprint(cur, prev, used, null);
+  assert.deepEqual(numbers(matched), [null, 1, null]);
+  assert.deepEqual(numbers(pairUnfixed(cur, matched, prev, used, null)), [2, 1, null]);
 });

@@ -258,7 +258,7 @@ function findingBlock(f, model, st) {
   if (f.needs_value === '値') lines.push(`- 値: 入力の上限の値は人が決める。値を決めて「${f.number} は (値) で直して」の形で返事をする。`);
   else if (f.needs_value === '手') lines.push(`- 値: 値は人が決める。案の値の決まらない箇所は返事の値では埋められないので、手で直すか、「${f.number} は直さない(理由)」と返事をする。`);
   lines.push(`- 確かめ方: ${checkedBy(f)}`);
-  if (f.split === true) lines.push(`- 突き合わせる人で分かれた: 1 人は「当たる」(${safeProse(f.split_yes)})、もう 1 人は「当たらない」(${safeProse(f.split_no)})`);
+  if (f.split === true) lines.push(`- 照合する人で分かれた: 1 人は「当たる」(${safeProse(f.split_yes)})、もう 1 人は「当たらない」(${safeProse(f.split_no)})`);
   else if (f.single === true) lines.push('- 1 人だけが指摘');
   return lines;
 }
@@ -617,7 +617,7 @@ export function renderHtml(model, md = renderBody(model)) {
   });
   // 画面「直す指摘を選ぶ」には、残っている指摘と新しく出た指摘だけを出す(直った、範囲の外、直さないと決めた、別の決まりの指摘、規則が消えたは、選べない)。
   const findings = list.filter((f) => SELECTABLE_LABELS.has(f.display)).map((f) => {
-    return { number: f.number, weight: f.weight, place: placeKey(f), viewpoint: oneLine(f.rule_viewpoint), problem: `${f.split === true ? `【突き合わせる人で分かれた】1 人は「当たる」(${oneLine(f.split_yes)})、もう 1 人は「当たらない」(${oneLine(f.split_no)})。` : ''}${oneLine(f.problem)}`, decision_needed: f.decision_needed === true, options: f.decision_needed === true ? optionsOf(f).map((o) => oneLine(o)) : [], recommended: f.recommended ?? 1, needs_value: f.needs_value ?? null };
+    return { number: f.number, weight: f.weight, place: placeKey(f), viewpoint: oneLine(f.rule_viewpoint), problem: `${f.split === true ? `【照合する人で分かれた】1 人は「当たる」(${oneLine(f.split_yes)})、もう 1 人は「当たらない」(${oneLine(f.split_no)})。` : ''}${oneLine(f.problem)}`, decision_needed: f.decision_needed === true, options: f.decision_needed === true ? optionsOf(f).map((o) => oneLine(o)) : [], recommended: f.recommended ?? 1, needs_value: f.needs_value ?? null };
   });
   const data = JSON.stringify({ listName: model.listName, listVersion: model.listVersion, approvals: model.approvals, findings }).replace(/</g, '\\u003c');
   const selectPane = `<section id="select"><h2>直す指摘を選ぶ</h2><p>指摘ごとに「直す」か「直さない」を選び、「選んだ結果を保存」を押してください。保存したファイル「直す指摘の選択.json」は、この HTML と同じフォルダに、名前を変えずに置きます。</p>${findings.length === 0 ? '<p>選べる指摘は 0 件です。</p>' : ''}<div id="form"></div><button class="so-btn-primary" id="save" type="button">選んだ結果を保存</button><div id="msg"></div></section>`;

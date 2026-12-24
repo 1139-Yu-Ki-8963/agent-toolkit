@@ -1,0 +1,125 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "材料.json の形",
+  "description": "make-fix-review.mjs が、査読の回ごとに 査読/<回>/材料.json へ書く。project はプロジェクトのフォルダ、design は DESIGN.md の絶対パス。直し は、check-fix-review.mjs の reviewKey の値。files は、書く画面のファイルごとの、直す前の中身(before)、直したあとの中身(after)、差分(diff)のファイルの絶対パスと、直しの指摘の番号。findings は、直した指摘ごとの規則、問題、選んだ案の変更、直したあとの見た目(look)。変更に before がないものは追加、after がないものは削除。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project",
+    "design",
+    "直し",
+    "files",
+    "findings"
+  ],
+  "properties": {
+    "project": {
+      "type": "string",
+      "minLength": 1
+    },
+    "design": {
+      "type": "string",
+      "minLength": 1
+    },
+    "直し": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "files": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file",
+          "before",
+          "after",
+          "diff",
+          "numbers"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "before": {
+            "type": "string",
+            "minLength": 1
+          },
+          "after": {
+            "type": "string",
+            "minLength": 1
+          },
+          "diff": {
+            "type": "string",
+            "minLength": 1
+          },
+          "numbers": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "number",
+          "rule",
+          "changes"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "rule": {
+            "type": "string",
+            "pattern": "^[A-Za-z]+-[0-9]{2,}$"
+          },
+          "problem": {
+            "type": "string",
+            "minLength": 1
+          },
+          "changes": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "file"
+              ],
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "before": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "after": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "look": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

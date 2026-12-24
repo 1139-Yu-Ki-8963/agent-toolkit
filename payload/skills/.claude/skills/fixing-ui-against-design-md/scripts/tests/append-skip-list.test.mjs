@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: append-skip-list.mjs が、直しの案の skip_rows の件を、指摘の一覧の指紋(そのまま写す)と場所と引用と決めた日つきで、直さないと決めた箇所の一覧に追加し(前の件を残し、指紋と規則が同じ件は追加しない。場所の決まらない指摘は「場所の決まらない記録」に置く)、書く前に共通の確かめ(形、番号が一覧と DESIGN.md にあること、引用が画面のファイルのその行にあること)に外れた追加を 1 で止め、追加する件が 0 件のときは書かず、呼び出しの誤りは 2 で、1 と 2 で「理由: 」「ユーザーが次にすること: 」の 2 行を出すかを確かめる
+// 目的: append-skip-list.mjs が、直しの案の skip_rows の件を、指摘の一覧の指紋(そのまま写す)と場所と引用と決めた日つきで、直さないと決めた箇所の一覧に追加し(前の件を残し、流す前の一覧にある件と指紋と規則が同じ件は追加せず、今回の指摘どうしは番号ごとに追加する。直しで動いた件の行を合わせ、書き換わった件には書き換えたあとの件を足す。場所の決まらない指摘は「場所の決まらない記録」に置く)、書く前に共通の確かめ(形、番号が一覧と DESIGN.md にあること、引用が画面のファイルのその行にあること)に外れた追加を 1 で止め、追加する件が 0 件のときは書かず、確かめ用のフォルダを残さず、呼び出しの誤りは 2 で、1 と 2 で「理由: 」「ユーザーが次にすること: 」の 2 行を出すかを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: このテストの 1 つ上の append-skip-list.mjs と、sarif-fixture.js
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const { toSarif, makeProject, legacyItem, fileQuote } = require('./sarif-fixture.js');
@@ -165,4 +165,175 @@ test('引数の誤りと、読めない直しの案と、一覧にない番号�
   const r3 = run(c.work);
   assert.equal(r3.status, 2);
   twoLines(r3);
+});
+
+// 直しで中身が変わる例: 店の注文の画面(src/order.html)を、直す前の行と、直したあとの行で渡す。outside が true のときは、プロジェクトの外のファイルにし、絶対パスで指す
+const { fileQuote: realQuote } = await import(pathToFileURL(path.join(path.dirname(script), 'fingerprint.mjs')));
+const changed = ({ before, after, found, rows, prior = [], eol = '\n', outside = false, revert = false }) => {
+  const d = fs.mkdtempSync(path.join(tmp, 'changed-'));
+  const project = makeProject(d);
+  const file = outside ? path.join(d, 'shared', 'order.html') : path.join(project, 'src', 'order.html');
+  const uri = outside ? file : 'src/order.html';
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const folder = path.join(d, 'results'), work = path.join(d, 'work');
+  fs.mkdirSync(folder);
+  fs.mkdirSync(path.join(work, '元のファイル'), { recursive: true });
+  const findings = found.map(([number, line, extra]) => legacyItem(number, '直す', { rule_id: 'Components-02', file: uri, line, quote: before[line - 1].trim(), ...extra }));
+  fs.writeFileSync(path.join(folder, '指摘の一覧.json'), JSON.stringify(toSarif(findings, { project })));
+  fs.writeFileSync(path.join(work, '直しの案.json'), JSON.stringify({ folder, project, skip_rows: rows.map(([number, reason = '店の決まりのため', rule = 'Components-02']) => ({ number, rule, reason })) }));
+  fs.writeFileSync(path.join(work, '元のファイル', '1'), before.join(eol));
+  fs.writeFileSync(path.join(work, '元のファイルの一覧.json'), JSON.stringify([{ path: file, backup: path.join(work, '元のファイル', '1') }]));
+  fs.writeFileSync(file, (revert ? before : after).join(eol));
+  const list = path.join(project, 'ui-check-results', '直さないと決めた箇所の一覧.json');
+  const old = (number, line, quote = before[line - 1].trim()) => ({ 指摘の番号: number, 引用: quote, 規則: 'Components-02', 理由: '前の理由', 指紋: realQuote(uri, quote), 決めた日: '2026-11-01', ファイル: uri, 行: line });
+  if (prior.length) { fs.mkdirSync(path.dirname(list)); fs.writeFileSync(list, JSON.stringify({ 記録: prior.map((p) => old(...p)), 場所の決まらない記録: [] })); }
+  return { work, list, uri, file, project, folder };
+};
+// 確かめ用のフォルダが残らないことを、専用の TMPDIR で毎回確かめる
+const flow = (c, code = 0) => {
+  const TMPDIR = fs.mkdtempSync(path.join(tmp, 'tmpdir-'));
+  const r = spawnSync(process.execPath, [script, c.work], { encoding: 'utf8', env: { ...process.env, TMPDIR } });
+  assert.equal(r.status, code, r.stderr);
+  assert.deepEqual(fs.readdirSync(TMPDIR), [], '確かめ用のフォルダを残さない');
+  return r;
+};
+// 流し直しても、一覧が 1 字も変わらないことを確かめる
+const again = (c) => { const once = fs.readFileSync(c.list, 'utf8'); assert.equal(flow(c).stdout.trim(), '書かなかった: 追加する件が 0 件'); assert.equal(fs.readFileSync(c.list, 'utf8'), once); };
+const brief = (c) => read(c).記録.map((r) => [r.指摘の番号, r.行, r.引用]);
+const BUTTON = '<button class="btn wide" type="submit">注文</button>';
+const BUTTON2 = '<button class="btn wide" type="submit" aria-label="注文を送る">注文</button>';
+const PAGE = ['<main>', `  ${BUTTON}`, '  <p>合計</p>', '</main>', ''];
+
+test('同じ箇所の同じ規則の 2 件は、番号ごとに 1 件ずつ残り、流し直しても増えない', { skip: AJV_SKIP }, () => {
+  const c = changed({ before: PAGE, after: PAGE, found: [[1, 2], [2, 2]], rows: [[1, '理由 1'], [2, '理由 2'], [2, '理由 2']] });
+  flow(c);
+  assert.deepEqual(read(c).記録.map((r) => [r.指摘の番号, r.理由, r.行]), [[1, '理由 1', 2], [2, '理由 2', 2]]);
+  assert.equal(read(c).記録[0].指紋, read(c).記録[1].指紋);
+  again(c);
+});
+
+test('直しが件の行を動かしただけのときは、今回の件も前の回の件も、行の番号を今の中身に合わせる', { skip: AJV_SKIP }, () => {
+  for (const eol of ['\n', '\r\n']) {
+    const c = changed({ before: PAGE, after: ['<header>', '</header>', ...PAGE], found: [[1, 2]], rows: [[1]], prior: [[9, 3]], eol });
+    flow(c);
+    assert.deepEqual(brief(c), [[9, 5, '<p>合計</p>'], [1, 4, BUTTON]]);
+    again(c);
+  }
+});
+
+test('引用の行が離れた位置へ移り、元の位置に似た行が足されたときは、行の番号だけを合わせ、足された行の件を作らない', { skip: AJV_SKIP }, () => {
+  const c = changed({ before: ['<main>', BUTTON, '<p>合計</p>', '<p>税</p>', '</main>'], after: ['<main>', BUTTON2, '<p>合計</p>', '<p>税</p>', BUTTON, '</main>'], found: [[1, 2]], rows: [[1]] });
+  flow(c);
+  assert.deepEqual(brief(c), [[1, 5, BUTTON]]);
+  again(c);
+});
+
+test('同じ文の行が並ぶファイルで行が動いても、流し直しで 2 回動かさない', { skip: AJV_SKIP }, () => {
+  const before = ['<ul>', '<li class="row">品</li>', '<li class="row">品</li>', '<li class="row">品</li>', '</ul>'];
+  const c = changed({ before, after: ['<h1>一覧</h1>', ...before], found: [[1, 1]], rows: [[1]], prior: [[8, 2], [9, 3]] });
+  flow(c);
+  assert.deepEqual(brief(c).map(([n, line]) => [n, line]), [[8, 3], [9, 4], [1, 2]]);
+  again(c);
+});
+
+test('直しが引用の行を書き換えたときは、直す前の件を残し、書き換えたあとの引用と行と指紋を持つ件を足す', { skip: AJV_SKIP }, () => {
+  for (const eol of ['\n', '\r\n']) {
+    const c = changed({ before: PAGE, after: ['<main>', '  <h1>注文</h1>', `  ${BUTTON2}`, ...PAGE.slice(2)], found: [[1, 2], [2, 2]], rows: [[1], [2]], eol });
+    flow(c);
+    assert.deepEqual(brief(c), [[1, 2, BUTTON], [2, 2, BUTTON], [1, 3, BUTTON2]], '2 件から作った件は、指紋と規則が同じなので 1 件にする');
+    assert.equal(read(c).記録[2].指紋, realQuote('src/order.html', BUTTON2));
+    again(c);
+  }
+});
+
+test('引用が行の一部のときは、行のほかの所だけの変更では件を足さず、引用の変更では引用だけを書き換える', { skip: AJV_SKIP }, () => {
+  const before = ['<div>', '<input class="qty small" name="qty"><em>個</em>', '</div>'];
+  const quote = { quote: '<input class="qty small" name="qty">' };
+  const c = changed({ before, after: ['<div>', '<input class="qty small" name="qty"><em>冊</em>', '</div>'], found: [[1, 2, quote]], rows: [[1]] });
+  flow(c);
+  assert.deepEqual(brief(c), [[1, 2, quote.quote]]);
+  const c2 = changed({ before, after: ['<div>', '<input class="qty small" name="qty" maxlength="3"><em>個</em>', '</div>'], found: [[1, 2, quote]], rows: [[1]] });
+  flow(c2);
+  assert.deepEqual(brief(c2), [[1, 2, quote.quote], [1, 2, '<input class="qty small" name="qty" maxlength="3">']]);
+});
+
+test('複数行の引用も、書き換えたあとの行の範囲で件を足す', { skip: AJV_SKIP }, () => {
+  const before = ['<form>', '<input class="qty small"', '  name="qty">', '</form>'];
+  const c = changed({ before, after: ['<!-- 注文 -->', '<form>', '<input class="qty small" type="text"', '  name="qty">', '</form>'], found: [[1, 2, { line_end: 3, quote: '<input class="qty small"\n  name="qty">' }]], rows: [[1]] });
+  flow(c);
+  assert.deepEqual(brief(c)[1], [1, 3, '<input class="qty small" type="text"\n  name="qty">']);
+  again(c);
+});
+
+test('行を消して別の行を足したときと、同じ点の行が 2 行以上あるときは、書き換えたあとの件を足さない', { skip: AJV_SKIP }, () => {
+  const c = changed({ before: PAGE, after: ['<main>', '  <a class="link" href="/cart">かごへ</a>', ...PAGE.slice(2)], found: [[1, 2]], rows: [[1]] });
+  flow(c);
+  assert.deepEqual(brief(c), [[1, 2, BUTTON]]);
+  const c2 = changed({ before: PAGE, after: ['<main>', BUTTON2, BUTTON2.replace('aria-label', 'title'), ...PAGE.slice(2)], found: [[1, 2]], rows: [[1]] });
+  flow(c2);
+  assert.deepEqual(brief(c2), [[1, 2, BUTTON]]);
+  // 語は半分より多く残っていても、値の語が半分以下の行は、書き換えたあとの行としない
+  const c3 = changed({ before: ['<p>', '<a class="link" title="x" href="/a">次</a>', '</p>'], after: ['<p>', '<a class="link" title="y" href="/b">前</a>', '</p>'], found: [[1, 2]], rows: [[1]] });
+  flow(c3);
+  assert.equal(brief(c3).length, 1);
+});
+
+test('プロジェクトの外のファイルの件も、書く前の写しで確かめ、動いた行と書き換えたあとの件を持つ', { skip: AJV_SKIP }, () => {
+  const c = changed({ before: PAGE, after: ['<main>', '<h1>注文</h1>', BUTTON2, ...PAGE.slice(2)], found: [[1, 2], [3, 3]], rows: [[1], [3]], outside: true });
+  flow(c);
+  assert.deepEqual(brief(c), [[1, 2, BUTTON], [3, 4, '<p>合計</p>'], [1, 3, BUTTON2]]);
+  assert.ok(read(c).記録.every((r) => r.ファイル === c.file));
+  again(c);
+  const bad = changed({ before: PAGE, after: PAGE, found: [[1, 2, { quote: '<b>ない</b>' }]], rows: [[1]], outside: true });
+  const r = flow(bad, 1);
+  assert.ok(r.stderr.includes(`/記録/0/引用: ${bad.file} の 2 行`), r.stderr);
+  twoLines(r);
+  assert.equal(fs.existsSync(bad.list), false);
+});
+
+test('追加する件が 0 件でも、前の回の件が動いたか書き換わったときは、一覧を書く', { skip: AJV_SKIP }, () => {
+  const after = ['<main>', '<h1>注文</h1>', BUTTON2, ...PAGE.slice(2)];
+  const c = changed({ before: PAGE, after, found: [[5, 1]], rows: [], prior: [[7, 2], [8, 3], [9, 4, '合わない引用']] });
+  assert.match(flow(c).stdout, /^書いた: /);
+  assert.deepEqual(brief(c), [[7, 2, BUTTON], [8, 4, '<p>合計</p>'], [9, 4, '合わない引用'], [7, 3, BUTTON2]], '直す前から行が合わない件は、触らない');
+  assert.equal(read(c).記録[3].決めた日, '2026-11-01');
+  assert.equal(read(c).記録[3].理由, '前の理由');
+  again(c);
+});
+
+test('前の回の件から作った件が今回の件と同じになるときは、今回の番号と理由を残し、2 件にしない', { skip: AJV_SKIP }, () => {
+  const c = changed({ before: PAGE, after: ['<main>', BUTTON2, ...PAGE.slice(2)], found: [[1, 2]], rows: [[1, '今回の理由']], prior: [[7, 2]] });
+  flow(c);
+  assert.deepEqual(read(c).記録.map((r) => [r.指摘の番号, r.理由, r.引用]), [[7, '前の理由', BUTTON], [1, '今回の理由', BUTTON2]]);
+  again(c);
+});
+
+test('写真の確かめで元のファイルに戻ったときは、書き換えたあとの件を足さない', { skip: AJV_SKIP }, () => {
+  const c = changed({ before: PAGE, after: ['<main>', BUTTON2, ...PAGE.slice(2)], found: [[1, 2]], rows: [[1]], prior: [[7, 3]], revert: true });
+  flow(c);
+  assert.deepEqual(brief(c), [[7, 3, '<p>合計</p>'], [1, 2, BUTTON]]);
+  again(c);
+});
+
+test('書く前の写しに引用がない件は 1 で止まり、写しを読めないときは 2 で止まり、どちらも一覧を書かない', { skip: AJV_SKIP }, () => {
+  const c = changed({ before: PAGE, after: ['<main>', BUTTON2, ...PAGE.slice(2)], found: [[1, 2, { quote: BUTTON2 }]], rows: [[1]] });
+  const r = flow(c, 1);
+  assert.match(r.stderr, /\/記録\/0\/引用: src\/order\.html の 2 行に引用がない/);
+  twoLines(r);
+  assert.equal(fs.existsSync(c.list), false);
+  const c2 = changed({ before: PAGE, after: PAGE, found: [[1, 2]], rows: [[1]] });
+  fs.rmSync(path.join(c2.work, '元のファイル', '1'));
+  twoLines(flow(c2, 2));
+  assert.equal(fs.existsSync(c2.list), false);
+});
+
+test('似た行が並び、片方を書き換えて片方を消したときは、消した行の件を、隣の行の件として足さない', { skip: AJV_SKIP }, () => {
+  const near = (name, more = '') => `<input class="x y z" name="${name}"${more}>`;
+  const before = ['<main>', near('first'), near('second'), '</main>'];
+  const c = changed({ before, after: ['<main>', near('first', ' maxlength="3"'), '</main>'], found: [[1, 3, { quote: near('second') }]], rows: [[1]] });
+  flow(c);
+  assert.deepEqual(read(c).記録.map((r) => [r.指摘の番号, r.引用]), [[1, near('second')]]);
+  const c2 = changed({ before, after: ['<main>', near('first', ' maxlength="3"'), '</main>'], found: [[1, 2, { quote: near('first') }]], rows: [[1]] });
+  flow(c2);
+  assert.deepEqual(read(c2).記録.map((r) => [r.行, r.引用]), [[2, near('first')], [2, near('first', ' maxlength="3"')]]);
 });

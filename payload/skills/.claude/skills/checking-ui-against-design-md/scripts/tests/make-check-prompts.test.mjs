@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: make-check-prompts.mjs が、突き合わせの束ごとにレビュアー 2 人分の指示文を、references/照合の委任.md の空欄 13 個を埋めて章「レビュアーが返す書式」の全文を続けた形で書くことと、章がないとき、空欄が埋まらないとき、束の一覧の形が違うときに終了コード 1、読めないときと呼び出しの誤りで終了コード 2 と 2 行を出すことを確かめる
+// 目的: make-check-prompts.mjs が、突き合わせの束ごとにレビュアー 2 人分の指示文を、references/照合の委任.md の空欄 14 個を埋めて章「レビュアーが返す書式」の全文を続けた形で書くことと、章がないとき、空欄が埋まらないとき、束の一覧の形が違うときに終了コード 1、読めないときと呼び出しの誤りで終了コード 2 と 2 行を出すことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の make-check-prompts.mjs、2 つ上の references/照合の委任.md
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -19,7 +19,7 @@ const reference = fs.readFileSync(path.join(scripts, '..', 'references', '照合
 const root = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-check-prompts-'));
 after(() => fs.rmSync(root, { recursive: true, force: true }));
 const slash = (p) => p.split(path.sep).join('/');
-const BLANKS = ['<DESIGN.md のパス>', '<節の名前と規則の番号の一覧>', '<画面のファイルのパスの一覧>', '<下調べで当たった箇所>', '<規則ごとの決まりの対象>', '<部品の規則の対象の要素>', '<直さないと決めた箇所の一覧>', '<画面で確かめる規則の番号の一覧か「なし」>', '<測った値のパスか「なし」>', '<写真のパスの一覧か「なし」>', '<CSS の変数の一覧のパス>', '<置く先の CSS のファイルか「なし」>', '<返り値を書くファイルのパス>'];
+const BLANKS = ['<DESIGN.md のパス>', '<節の名前と規則の番号の一覧>', '<画面のファイルのパスの一覧>', '<下調べで当たった箇所>', '<規則ごとの決まりの対象>', '<部品の規則の対象の要素>', '<直さないと決めた箇所の一覧>', '<画面で確かめる規則の番号の一覧か「なし」>', '<測った値のパスか「なし」>', '<写真のパスの一覧か「なし」>', '<CSS の変数の一覧のパス>', '<置く先の CSS のファイルか「なし」>', '<作業用のフォルダのパス>', '<返り値を書くファイルのパス>'];
 const RULES = [
   { id: 'Colors-01', section: 'Colors', where: 'コード', scope: 'どの画面でも、本文の文字の色' },
   { id: 'Colors-02', section: 'Colors', where: '画面' },
@@ -57,7 +57,7 @@ test('指示文は、規則ごとの決まりの対象を書き(行がない規�
   assert.ok(p.includes('other_changes') && p.includes('after_look'));
 });
 
-test('束ごとにレビュアー 2 人分の指示文を書き、空欄 13 個を埋めて返す書式の章を続ける', () => {
+test('束ごとにレビュアー 2 人分の指示文を書き、空欄 14 個を埋めて返す書式の章を続ける', () => {
   const tmp = setup();
   const r = run(tmp);
   assert.equal(r.status, 0, r.stderr);
@@ -86,6 +86,21 @@ test('束ごとにレビュアー 2 人分の指示文を書き、空欄 13 個�
   // 束 2 は、測った値と写真と画面で確かめる規則を「なし」にし、下調べで当たった箇所が 0 件なら「なし」とする。
   assert.ok(q.includes('\n   Components: Components-01\n3. '));
   assert.equal(q.split('\n   なし\n').length - 1, 5, q);
+});
+
+test('レビュアー 2 人の作業用のフォルダは、パスが違い、どちらも空のフォルダとしてあり、指示文に書かれる', () => {
+  const tmp = setup();
+  const r = run(tmp);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(BLANKS.length, 14);
+  const works = [1, 2].map((k) => {
+    const p = read(tmp, `1-${k}.md`);
+    for (const b of BLANKS) assert.ok(!p.includes(b), `${b} が残る`);
+    return p.match(/このフォルダの中に書いてください。\n {3}(.+)\n/)[1];
+  });
+  assert.deepEqual(works, ['1-1', '1-2'].map((x) => slash(path.join(tmp, '作業', x))));
+  assert.notEqual(works[0], works[1]);
+  for (const d of works) assert.deepEqual(fs.readdirSync(d), []);
 });
 
 test('測った値.json がないときは、束 1 でも測った値と写真を「なし」とし、直さないと決めた箇所が 0 件なら「なし」とする', () => {

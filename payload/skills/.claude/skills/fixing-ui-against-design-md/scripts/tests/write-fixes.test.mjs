@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: write-fixes.mjs が、直しの案の JSON の status が「書く」のファイルだけを apply-fixes.js で書いて「書いた: 」の行を出すことと、1 件以上書いたときに直した行.json(target、fixed_numbers、変わった行だけの lines)を書くことと、書けないときに終了コード 1、呼び出しと JSON の誤りで終了コード 2 になり、標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行を出すことを確かめる
+// 目的: write-fixes.mjs が、直しの案の JSON の status が「書く」のファイルだけを apply-fixes.js で書いて「書いた: 」の行を出すことと、1 件以上書いたときに直した行.json(target、fixed_numbers、変わった行だけの lines)を書くことと、書けないときに終了コード 1、呼び出しと JSON の誤りで終了コード 2 になり、標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行を出すことと、直しの査読の合格の記録がないか、査読のあとに中身が変わったときに 1 つも書かないことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の write-fixes.mjs と apply-fixes.js
+// 読むもの: 1 つ上の write-fixes.mjs と apply-fixes.js と check-fix-review.mjs(合格の記録を作る reviewKey)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
@@ -12,15 +12,22 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { reviewKey } from '../check-fix-review.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'write-fixes.mjs');
 const base = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-fixes-'));
 after(() => fs.rmSync(base, { recursive: true, force: true }));
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
 const twoLines = (r) => assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/m);
+// 直しの査読に合格したときの記録を、今の直しの案と中身から作る(check-fix-review.mjs が書く形)
+const approve = (tmp) => {
+  fs.mkdirSync(path.join(tmp, '査読'), { recursive: true });
+  fs.writeFileSync(path.join(tmp, '査読', '合格.json'), JSON.stringify({ 回: 1, 直し: reviewKey(JSON.parse(fs.readFileSync(path.join(tmp, '直しの案.json'), 'utf8'))) }));
+};
 const make = (files) => {
   const tmp = fs.mkdtempSync(path.join(base, 'case-'));
   fs.writeFileSync(path.join(tmp, '直しの案.json'), JSON.stringify({ folder: base, project: '/p', files: files(tmp), unresolved: [], skip: [], no_recommended: [] }));
+  approve(tmp);
   return tmp;
 };
 const edit = (tmp, name, before, after) => { const e = path.join(tmp, name); fs.writeFileSync(e, JSON.stringify([{ numbers: [1], quote: before, occurrence: 1, before, after }])); return e; };
@@ -45,14 +52,15 @@ test('files が空のときは、何も書かずに 0', () => {
   assert.equal(r.stdout, '');
 });
 
-test('前の文がなくなったファイルは、終了コード 1 と 2 行', () => {
+test('前の文がなくなったファイルは、終了コード 1 と 2 行', { skip: AJV_SKIP }, () => {
   const tmp = make((t) => { const a = path.join(t, 'a.css'); fs.writeFileSync(a, '.a { color: #222; }\n'); return [{ path: a, status: '書く', edits: edit(t, '直しの組-1.json', 'color: #999;', 'color: #111;') }]; });
   const r = run(tmp);
   assert.equal(r.status, 1);
   twoLines(r);
+  assert.match(r.stderr, /^理由: .*a\.css を書けないか/m);
 });
 
-test('1 つ目を書いて 2 つ目で止まったときは、終了コード 1 で、理由の行が 1 つ目のパスを持つ', () => {
+test('1 つ目を書いて 2 つ目で止まったときは、終了コード 1 で、理由の行が 1 つ目のパスを持つ', { skip: AJV_SKIP }, () => {
   let a, b;
   const tmp = make((t) => {
     a = path.join(t, 'a.css'); fs.writeFileSync(a, '.a { color: #999; }\n');
@@ -87,6 +95,7 @@ const makeIn = (file, content, edits, name = 'a.css') => {
   const f = path.join(tmp, name); fs.writeFileSync(f, content);
   const e = path.join(tmp, '直しの組-1.json'); fs.writeFileSync(e, JSON.stringify(edits));
   fs.writeFileSync(path.join(tmp, '直しの案.json'), JSON.stringify({ folder: tmp, project: '/p', files: [{ path: f, file: name, status: '書く', edits: e }], unresolved: [], skip: [], no_recommended: [] }));
+  approve(tmp);
   return { tmp, f };
 };
 
@@ -148,6 +157,7 @@ test('同じ直す対象の一覧の記録が既にあるときは、前の直�
     const a = path.join(t, 'a.css'); fs.writeFileSync(a, `.a { color: ${word}; }\n`);
     const e = path.join(t, 'e.json'); fs.writeFileSync(e, JSON.stringify([{ numbers: [n], quote: `color: ${word};`, occurrence: 1, before: `color: ${word};`, after: 'color: #111;' }]));
     fs.writeFileSync(path.join(t, '直しの案.json'), JSON.stringify({ folder, project: '/p', files: [{ path: a, file: 'a.css', status: '書く', edits: e }], unresolved: [], skip: [], no_recommended: [] }));
+    approve(t);
     return t;
   };
   const folder = path.join(base, 'merge-a');
@@ -187,4 +197,58 @@ test('書く前の画面のファイルを、一時フォルダの 元のファ�
   assert.equal(list[0].path, a);
   assert.equal(fs.readFileSync(list[0].backup, 'utf8'), '.a { color: #999; }\n');
   assert.equal(fs.readFileSync(a, 'utf8'), '.a { color: #111; }\n');
+});
+
+// 査読に合格していないときの 2 行
+const NOT_PASSED = '理由: 直しの査読に合格していないか、査読のあとに直しの組か画面のファイルが変わった(それまでに書いたファイル: なし)。\nユーザーが次にすること: step 3-3 の査読から、もう一度実行する。\n';
+const two = () => {
+  const paths = [];
+  const tmp = make((t) => ['a.css', 'b.css'].map((name, i) => {
+    const p = path.join(t, name); fs.writeFileSync(p, '.a { color: #999; }\n'); paths.push(p);
+    return { path: p, file: name, status: '書く', edits: edit(t, `直しの組-${i + 1}.json`, 'color: #999;', 'color: #111;') };
+  }));
+  return { tmp, paths, pass: path.join(tmp, '査読', '合格.json') };
+};
+const notWritten = (c, r, name) => {
+  assert.equal(r.status, 1, name);
+  assert.ok(r.stderr.endsWith(NOT_PASSED), `${name}: ${r.stderr}`);
+  assert.equal(r.stdout, '', name);
+  for (const p of c.paths) if (fs.existsSync(p)) assert.match(fs.readFileSync(p, 'utf8'), /color: #999;/, name);
+  assert.equal(fs.existsSync(path.join(c.tmp, '元のファイル')), false, name);
+};
+
+test('合格の記録がないか、形に合わないときは、1 つも書かず、写しも取らずに 1', { skip: AJV_SKIP }, () => {
+  const cases = {
+    ない: (c) => fs.rmSync(c.pass),
+    'JSON でない': (c) => fs.writeFileSync(c.pass, '合格'),
+    空: (c) => fs.writeFileSync(c.pass, 'null'),
+    余分な欄: (c) => fs.writeFileSync(c.pass, JSON.stringify({ ...JSON.parse(fs.readFileSync(c.pass, 'utf8')), 印: 'x' })),
+    値が違う: (c) => fs.writeFileSync(c.pass, JSON.stringify({ 回: 1, 直し: 'a'.repeat(64) })),
+  };
+  for (const [name, fn] of Object.entries(cases)) { const c = two(); fn(c); notWritten(c, run(c.tmp), name); }
+});
+
+test('査読のあとに直しの組か画面のファイルが変わるか、読めなくなったときは、1 つも書かずに 1', { skip: AJV_SKIP }, () => {
+  const cases = {
+    直しの組: (c) => edit(c.tmp, '直しの組-2.json', 'color: #999;', 'color: #222;'),
+    画面のファイル: (c) => fs.appendFileSync(c.paths[1], '.b { }\n'),
+    画面のファイルがない: (c) => fs.rmSync(c.paths[1]),
+    直しの組がない: (c) => fs.rmSync(path.join(c.tmp, '直しの組-2.json')),
+  };
+  for (const [name, fn] of Object.entries(cases)) { const c = two(); fn(c); notWritten(c, run(c.tmp), name); }
+});
+
+test('合格した直しは、2 つのファイルとも書く(1 つ目を書いたあとに、合格の記録と比べ直さない)', { skip: AJV_SKIP }, () => {
+  const c = two();
+  const r = run(c.tmp);
+  assert.equal(r.status, 0, r.stderr);
+  for (const p of c.paths) assert.equal(fs.readFileSync(p, 'utf8'), '.a { color: #111; }\n');
+});
+
+test('「書く」が 0 件のときは、合格の記録がなくても 0', () => {
+  const tmp = make((t) => { const a = path.join(t, 'a.css'); fs.writeFileSync(a, '.a { color: #111; }\n'); return [{ path: a, status: '変更なし', edits: edit(t, '直しの組-1.json', 'color: #999;', 'color: #111;') }]; });
+  fs.rmSync(path.join(tmp, '査読'), { recursive: true });
+  const r = run(tmp);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, '');
 });

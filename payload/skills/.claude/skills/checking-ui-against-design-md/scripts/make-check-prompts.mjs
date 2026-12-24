@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// 目的: step 6-2 で、突き合わせの束ごとに、references/照合の委任.md の章「突き合わせの委任の指示文」のコードブロックの空欄 13 個(規則ごとの決まりの対象を含む)を埋め、後ろに章「レビュアーが返す書式」の全文を続けた指示文を、レビュアーの番号(1 と 2)ごとに書く
+// 目的: step 6-2 で、突き合わせの束ごとに、references/照合の委任.md の章「突き合わせの委任の指示文」のコードブロックの空欄 14 個(規則ごとの決まりの対象を含む)を埋め、後ろに章「レビュアーが返す書式」の全文を続けた指示文を、レビュアーの番号(1 と 2)ごとに書く
 // 引数: "<一時フォルダのパス>"
 // 読むもの: このスクリプトの 1 つ上のフォルダの references/照合の委任.md、<一時フォルダのパス>/照合の束の一覧.json、<一時フォルダのパス>/DESIGN.mdの規則の一覧.json(節の名前と、規則ごとの決まりの対象)、<一時フォルダのパス>/確定した入力.json(DESIGN.md のパス、直さないと決めた箇所の一覧)、<一時フォルダのパス>/測った値.json(あるときだけ。写真のパスの一覧)、<一時フォルダのパス>/手順の進め方の値.json(置く先の CSS のファイル)
-// 書くもの: <一時フォルダのパス>/指示文/<束の番号>-<レビュアーの番号>.md。標準出力の最後の行に要約の JSON {"指示文の数", "指示文のファイル": [<パス>]}。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 書くもの: <一時フォルダのパス>/指示文/<束の番号>-<レビュアーの番号>.md、レビュアーごとの空のフォルダ <一時フォルダのパス>/作業/<束の番号>-<レビュアーの番号>/。標準出力の最後の行に要約の JSON {"指示文の数", "指示文のファイル": [<パス>]}。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いた。1 は中止(画面のパスがあるのに 測った値.json がない、照合の委任.md の章がない、空欄が埋まらない、束の一覧の形が違う)。2 は呼び出しの誤りか、読むファイルを読めないか、書けないか、思わぬ誤りで止まった
 import fs from 'node:fs';
 import path from 'node:path';
@@ -56,7 +56,7 @@ export function codeBlockOf(chapter) {
   return lines.slice(open + 1, close).join('\n');
 }
 
-// 章の説明の文「空欄は、`<…>`、… の 12 個。」から、空欄の名前を順に取る。コードブロックの中のほかの山かっこ(「<番号の頭の語>」など)は空欄でないので、この文に並ぶ名前だけを空欄とする。
+// 章の説明の文「空欄は、`<…>`、… の 14 個。」から、空欄の名前を順に取る。コードブロックの中のほかの山かっこ(「<番号の頭の語>」など)は空欄でないので、この文に並ぶ名前だけを空欄とする。
 export function blanksOf(chapter) {
   const m = chapter.match(/空欄は、([^。]*)/);
   if (!m) return [];
@@ -189,7 +189,8 @@ export function makePrompts(tmp, reference) {
       '<置く先の CSS のファイルか「なし」>': typeof target === 'string' && target !== '' ? target : undefined,
     };
     for (const k of CHECKERS) {
-      const values = { ...common, '<返り値を書くファイルのパス>': slash(path.join(tmp, '照合', `${b.number}-${k}.json`)) };
+      const work = path.join(tmp, '作業', `${b.number}-${k}`);
+      const values = { ...common, '<作業用のフォルダのパス>': slash(work), '<返り値を書くファイルのパス>': slash(path.join(tmp, '照合', `${b.number}-${k}.json`)) };
       // 照合の委任.md の空欄のうち、値を決められないものと、このスクリプトが知らない名前のものは、埋まらない空欄とする。
       const unfilled = blanks.filter((n) => typeof values[n] !== 'string' || values[n] === '');
       const absent = blanks.filter((n) => !template.includes(n));
@@ -205,6 +206,7 @@ export function makePrompts(tmp, reference) {
       const file = path.join(outDir, `${b.number}-${k}.md`);
       try {
         fs.mkdirSync(outDir, { recursive: true });
+        fs.mkdirSync(work, { recursive: true });
         fs.writeFileSync(file, `${filled}\n\n${formatChapter}\n`);
       } catch (e) {
         throw new Stop(2, `${slash(file)} を書けない(${e.code ?? e.message})`, '一時ファイルを置くフォルダ(環境変数 TMPDIR のフォルダ)に書けるかを確かめてから、もう一度実行する。');

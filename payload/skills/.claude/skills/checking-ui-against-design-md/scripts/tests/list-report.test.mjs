@@ -179,7 +179,7 @@ test('指摘が 0 件の HTML は、章「指摘」と章「決めてもらう�
   assert.equal(renderHtml(buildModel(r.tmp)).includes('<!doctype html>'), true);
 });
 
-test('突き合わせる人で分かれた指摘と、直したあとの見た目と、変更の組の 2 件目からの変更と、決まらなかった箇所を、一覧の HTML と選ぶ画面に出す', { skip: AJV_SKIP }, () => {
+test('照合する人で分かれた指摘と、直したあとの見た目と、変更の組の 2 件目からの変更と、決まらなかった箇所を、一覧の HTML と選ぶ画面に出す', { skip: AJV_SKIP }, () => {
   const w = mk();
   const r = round(w);
   const abs = path.join(w.proj, 'a.css');
@@ -194,14 +194,14 @@ test('突き合わせる人で分かれた指摘と、直したあとの見た�
   const done = renderAll(w, r);
   assert.equal(done.status, 0, done.stderr);
   const html = fs.readFileSync(path.join(w.results, '指摘の一覧.html'), 'utf8');
-  assert.match(html, /突き合わせる人で分かれた: 1 人は「当たる」\(色が違う。\)、もう 1 人は「当たらない」\(決まりの対象の外の行。\)/);
+  assert.match(html, /照合する人で分かれた: 1 人は「当たる」\(色が違う。\)、もう 1 人は「当たらない」\(決まりの対象の外の行。\)/);
   assert.doesNotMatch(html, /1 人だけが指摘/);
   assert.match(html, /直したあとの見た目: 見出しの文字は中央寄せのまま/);
   assert.match(html, /同じ直しで変えるほかの場所 1: <code class="so-code">b\.css<\/code> の直す前/);
   assert.match(html, /<h2>決まらなかった箇所<\/h2>/);
   assert.match(html, /Colors-01 .*a.css:7.* 規則の文だけでは決まらない。/);
   // 選ぶ画面は、分かれた指摘を、ほかの指摘と同じに選べる(直す・直さないを選ぶ行を持つ)。
-  assert.match(html, /【突き合わせる人で分かれた】1 人は「当たる」/);
+  assert.match(html, /【照合する人で分かれた】1 人は「当たる」/);
   const list = JSON.parse(fs.readFileSync(r.listFile, 'utf8')).runs[0];
   assert.equal(list.results[0].properties['照合する人で分かれた'].当たらない, '決まりの対象の外の行。');
   assert.equal(list.properties.決まらなかった箇所.length, 1);

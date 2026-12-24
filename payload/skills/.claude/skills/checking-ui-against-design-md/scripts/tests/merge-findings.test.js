@@ -235,6 +235,91 @@ t("kind が insert の画面の指摘をまとめ、kind、file、insert_after �
   t("前の文を消すだけの直し(fix_after が空の文字列)の指摘をまとめる", del.status === 0 && JSON.parse(fs.readFileSync(mo, "utf8"))[0].fix_after === "");
 }
 {
+  // もう 1 人が同じ箇所を別の規則で指摘したときと、同じ規則の重なる箇所を指摘したときの、分かれた印。
+  const at12 = (rule_id, extra = {}) => ({ ...color, rule_id, rule_viewpoint: rule_id, line: 12, ...extra });
+  const yes = (rule_id, line, reason, finding) => ({ rule_id, file: "index.html", line, verdict: "当たる", reason, finding });
+  const no = (rule_id, line, reason, verdict = "当たらない") => ({ rule_id, file: "index.html", line, verdict, reason });
+  const splitCase = (n, x, y) => { const o = path.join(D, `分かれた印-${n}.json`); const r2 = run(["--design", design, "--out", o, w(`${n}-1.json`, { 判定: x, 指摘: [] }), w(`${n}-2.json`, { 判定: y[0], 指摘: y[1] ?? [] })]); return r2.status === 0 ? JSON.parse(fs.readFileSync(o, "utf8")) : []; };
+  const other = splitCase(21, [yes("Colors-01", 12, "色が外れる。", at12("Colors-01"))], [[no("Colors-01", 12, "対象の外の行。")], [at12("Colors-02")]]);
+  t("もう 1 人が同じ箇所を別の規則で指摘し、single が false でも、split が true になる", other.length === 1 && other[0].single === false && other[0].related_rules.length === 1 && other[0].split === true);
+  t("2 つ以上の規則をまとめた指摘の split_yes と split_no は、規則の番号で始まる", other[0].split_yes === "Colors-01: 色が外れる。" && other[0].split_no === "Colors-01: 対象の外の行。");
+  const twoRules = splitCase(22, [yes("Colors-01", 12, "色が外れる。", at12("Colors-01"))], [[no("Colors-01", 12, "対象の外の行。"), yes("Colors-02", 12, "2 つ目のボタン。", at12("Colors-02"))]]);
+  t("主でない規則に「当たる」と答えた人がいても、分かれた規則の理由だけを持つ", twoRules.length === 1 && twoRules[0].split_yes === "Colors-01: 色が外れる。");
+  const cross = splitCase(23, [yes("Colors-01", 12, "色が外れる。", at12("Colors-01")), no("Colors-02", 12, "ボタンは 1 つ。")], [[no("Colors-01", 12, "対象の外の行。"), yes("Colors-02", 12, "2 つ目のボタン。", at12("Colors-02"))]]);
+  t("2 人が互いの規則を「当たらない」としたときは、規則ごとの理由を空白でつなぐ", cross.length === 1 && cross[0].split_yes === "Colors-01: 色が外れる。 Colors-02: 2 つ目のボタン。" && cross[0].split_no === "Colors-01: 対象の外の行。 Colors-02: ボタンは 1 つ。");
+  const sameRule = splitCase(24, [yes("Colors-01", 12, "色が外れる。", at12("Colors-01"))], [[no("Colors-01", 12, "対象の外の行。")], [at12("Colors-01")]]);
+  t("同じ規則の重なる箇所を 2 人とも指摘したときは、split が付かない", sameRule.length === 1 && sameRule[0].single === false && !("split" in sameRule[0]) && !("split_no" in sameRule[0]));
+  const sameBoth = splitCase(25, [yes("Colors-01", 12, "色が外れる。", at12("Colors-01")), yes("Colors-02", 12, "2 つ目のボタン。", at12("Colors-02"))], [[no("Colors-01", 12, "対象の外の行。"), no("Colors-02", 12, "ボタンは 1 つ。", "決まらない")]]);
+  t("別の規則を「決まらない」とした答えは、分かれた理由に入れない", sameBoth.length === 1 && sameBoth[0].split_no === "Colors-01: 対象の外の行。");
+  const joinedLines = splitCase(26, [yes("Colors-01", 12, "色が外れる。", at12("Colors-01")), yes("Colors-01", 13, "枠の色も外れる。", at12("Colors-01"))], [[no("Colors-01", 12, "対象の外の行。"), no("Colors-01", 13, "対象の外の行。")]]);
+  t("1 つの規則の 2 つの行が分かれたときは、違う理由を空白でつなぎ、同じ理由を 1 回だけ書き、規則の番号を付けない", joinedLines.length === 1 && joinedLines[0].split_yes === "色が外れる。 枠の色も外れる。" && joinedLines[0].split_no === "対象の外の行。");
+}
+{
+  // 同じ class の囲みを足すだけの、離れた 2 件。外側は見出しから結びの文までを、内側はフォームを囲む。
+  const page = ["<main>", "<h1>注文</h1>", '<form id="f">', '<input name="q">', "</form>", "<p>以上</p>", "</main>", ""].join("\n");
+  const pageFile = "src/order.html";
+  const change = (before, after, extra = {}) => ({ file: pageFile, before, occurrence: 1, after, ...extra });
+  const fix = (line, before, after, others = [], extra = {}) => ({ ...k, file: pageFile, line, quote: before, fix_before: before, fix_after: after, decision_needed: Array.isArray(after), other_changes: Array.isArray(after) ? others : [others], ...extra });
+  const outer = (extra = {}) => fix(2, "<h1>注文</h1>", '<div class="box">\n<h1>注文</h1>', [change("<p>以上</p>", "<p>以上</p>\n</div>")], extra);
+  const inner = (extra = {}) => fix(3, '<form id="f">', '<div class="box">\n<form id="f">', [change("</form>", "</form>\n</div>")], extra);
+  let n = 0;
+  const wrap = (x, y, html = page) => {
+    w(pageFile, html);
+    const o = path.join(D, `囲み-${++n}.json`);
+    const r2 = run(["--design", design, "--root", D, "--out", o, w(`囲み-${n}-1.json`, x), w(`囲み-${n}-2.json`, y)]);
+    if (r2.status !== 0) console.log(r2.stdout, r2.stderr);
+    return r2.status === 0 ? JSON.parse(fs.readFileSync(o, "utf8")) : [];
+  };
+  // 残った案を 1 つずつ当てたときに、囲み box が増える数。
+  const boxes = (html, f) => [f.fix_after].flat().map((after, i) => [{ before: f.fix_before, after }, ...(f.other_changes?.[i] ?? [])].reduce((text, c) => text.replace(c.before, () => c.after), html).split('class="box"').length - html.split('class="box"').length);
+  const one = wrap([outer()], [inner()]);
+  t("同じ囲みを足すだけの、行の離れた 2 件は、2 人の指摘の 1 件になる", one.length === 1 && one[0].single === false);
+  t("まとめた 1 件は、広い範囲を囲む方の案と変更と行の範囲だけを持ち、当てると囲みが 1 つ増える", one[0].line === 2 && one[0].line_end === 2 && one[0].fix_before === "<h1>注文</h1>" && one[0].other_changes[0].length === 1 && boxes(page, one[0]).join() === "1");
+  t("2 件の並びの順を変えても、同じ案を残す", (() => { const x = wrap([inner()], [outer()]); return x.length === 1 && x[0].fix_before === one[0].fix_before; })());
+  t("改行が CRLF のファイルでも、1 件になる", wrap([outer()], [inner()], page.replace(/\n/g, "\r\n")).length === 1);
+  const shell = page.replace("<main>", '<div id="m" class="page">').replace("</main>", "</div>");
+  const addClass = fix(1, '<div id="m" class="page">', '<div id="m" class="page box">');
+  t("今ある囲みに class を足す直しと、同じ class の囲みを足す直しは、1 件になる", (() => { const x = wrap([addClass], [inner()], shell); return x.length === 1 && x[0].single === false && x[0].line === 1; })());
+  const deep = '<main>\n<div id="a">\n<p>上</p>\n  <div id="b">\n<p>下</p>\n  </div>\n</div>\n</main>\n';
+  const onA = fix(2, '<div id="a">', '<div id="a" class="box">');
+  const onB = fix(4, '  <div id="b">', '  <div id="b" class="box">');
+  t("直す前の文の字下げの長さが違っても、外側の囲みに class を足す直しを残す", [wrap([onA], [onB], deep), wrap([onB], [onA], deep)].every((x) => x.length === 1 && x[0].line === 2));
+  const whole = fix(1, "<main>", '<div class="box">\n<main>', [change("</main>", "</main>\n</div>")]);
+  t("互いに入れ子になる 3 件は、1 件になり、当てると囲みが 1 つ増える", (() => { const x = wrap([whole, inner()], [outer()]); return x.length === 1 && x[0].line === 1 && boxes(page, x[0]).join() === "1"; })());
+  const twoOptions = outer({ decision_needed: true, fix_after: ['<div class="box">\n<h1>注文</h1>', '<section class="box">\n<h1>注文</h1>'], other_changes: [[change("<p>以上</p>", "<p>以上</p>\n</div>")], [change("<p>以上</p>", "<p>以上</p>\n</section>")]] });
+  t("案が 2 つでも、どの組も入れ子になれば 1 件になり、残る案のどれも囲みを 1 つだけ足す", (() => { const x = wrap([twoOptions], [inner()]); return x.length === 1 && x[0].fix_after.length === 2 && boxes(page, x[0]).join() === "1,1"; })());
+  const mid = fix(4, '<input name="q">', '<input name="q" required>', [], { rule_id: "Colors-02" });
+  t("離れた 2 件の間の行にある別の規則の指摘は、別の指摘のままで、同じ箇所の指摘にしない", (() => { const x = wrap([outer(), mid], [fix(5, "</form>", "</form>\n</div>", [change('<form id="f">', '<div class="box">\n<form id="f">')])]); return x.length === 2 && x.every((f) => !f.same_place_numbers && !f.related_rules); })());
+  t("まとめた 2 件の片方を、もう 1 人が「当たらない」と答えていても、2 人が指摘した塊には split が付かない", (() => { const x = wrap({ 判定: [{ rule_id: "Colors-01", file: pageFile, line: 2, verdict: "当たる", reason: "囲みがない。", finding: outer() }], 指摘: [] }, { 判定: [{ rule_id: "Colors-01", file: pageFile, line: 2, verdict: "当たらない", reason: "見出しの行。" }], 指摘: [inner()] }); return x.length === 1 && x[0].single === false && !("split" in x[0]); })());
+
+  const stays = (name, x, y, html) => t(`${name}は、2 件のまま`, wrap([x], [y], html).length === 2);
+  stays("ほかの属性も変える直し", outer(), inner({ fix_after: '<div class="box">\n<form id="f" novalidate>' }));
+  stays("足す囲みに id も付ける直し", outer(), inner({ fix_after: '<div class="box" id="g">\n<form id="f">' }));
+  stays("今ある class を外して、その class を足す直し", { ...addClass, fix_after: '<div id="m" class="box">' }, inner(), shell);
+  stays("片方だけが余白の class も足す直し", outer(), inner({ fix_after: '<div class="box mt-10">\n<form id="f">' }));
+  stays("片方だけがほかの class も足す直し", outer(), inner({ fix_after: '<div class="box wide">\n<form id="f">' }));
+  stays("class を持たない囲みも足す直し", outer(), inner({ fix_after: '<div class="box">\n<div>\n<form id="f">', other_changes: [[change("</form>", "</form>\n</div>\n</div>")]] }));
+  stays("片方が別のファイルの変更を持つ直し", outer(), inner({ other_changes: [[change("</form>", "</form>\n</div>"), { file: "src/order.css", before: ".box {}", occurrence: 1, after: ".box { border: 0; }" }]] }));
+  const narrow = outer({ decision_needed: true, fix_after: ['<div class="box">\n<h1>注文</h1>', '<div class="box">\n<h1>注文</h1>\n</div>'], other_changes: [[change("<p>以上</p>", "<p>以上</p>\n</div>")], []] });
+  stays("入れ子にならない案の組がある直し", narrow, inner());
+  stays("並んだ囲みになる直し", fix(2, "<h1>注文</h1>", '<div class="box">\n<h1>注文</h1>\n</div>'), inner());
+  stays("片方だけでも、元からある同じ囲みの中に入る直し", outer(), inner(), `<div class="box">${page.trim()}</div>\n`);
+  stays("変更の位置が重なる直し", outer({ other_changes: [[change("</form>\n<p>以上</p>", "</form>\n<p>以上</p>\n</div>")]] }), inner());
+  stays("2 件目からの変更の位置が決まらない直し", { ...addClass, other_changes: [[change('<div id="z">', '<div id="z" class="box">')]] }, inner(), shell);
+  const twice = page.replace("<h1>注文</h1>\n", "<h1>注文</h1>\n<hr>\n<h1>注文</h1>\n");
+  stays("引用から同じ近さに直す前の文が 2 つある直し", fix(3, "<h1>注文</h1>", '<div class="box">\n<h1>注文</h1>', [change("<p>以上</p>", "<p>以上</p>\n</div>")], { quote: "<hr>" }), { ...inner(), line: 5 }, twice);
+  t("残す広い側の案が、同じ囲みを 2 か所に足す 2 件は、並びの順によらず 1 件になり、広い側の案を残す", (() => { const two = outer({ fix_after: '<div class="box">\n<h1>注文</h1>\n</div>\n<div class="box">' }); return [wrap([two], [inner()]), wrap([inner()], [two])].every((x) => x.length === 1 && x[0].line === 2 && x[0].single === false && boxes(page, x[0]).join() === "2"); })());
+  stays("残さない狭い側の案が、同じ囲みを 2 か所に足す直し", outer(), fix(3, '<form id="f">', '<div class="box">\n<form id="f">', [change('<input name="q">', '<div class="box">\n<input name="q">\n</div>'), change("</form>", "</form>\n</div>")]));
+  stays("閉じるタグのない囲みを足す直し", outer({ other_changes: [[]] }), inner());
+  stays("中身のない要素を足す直し", outer(), inner({ fix_after: '<div class="box"></div>\n<form id="f">', other_changes: [[]] }));
+  const nestedDiv = '<div>\n<p>上</p>\n<div>\n<p>下</p>\n</div>\n</div>\n';
+  t("同じ文の、外側と内側の今ある囲みに同じ class を足す 2 件は、1 件になり、外側の直しを残す", (() => { const x = wrap([fix(3, "<div>", '<div class="box">', [], { occurrence: 2 })], [fix(1, "<div>", '<div class="box">')], nestedDiv); return x.length === 1 && x[0].line === 1; })());
+  stays("違う規則の、同じ囲みを足す直し", outer(), inner({ rule_id: "Colors-02" }));
+  const forms = '<main>\n<form id="a">\n</form>\n<form id="b">\n</form>\n</main>\n';
+  const formBox = (line, id, occurrence) => fix(line, `<form id="${id}">`, `<div class="box">\n<form id="${id}">`, [change("</form>", "</form>\n</div>", { occurrence })]);
+  t("並んだ 2 つの囲みと、その両方を囲む 1 つの囲みは、まとめずに 3 件のまま", wrap([formBox(2, "a", 1), formBox(4, "b", 2)], [whole], forms).length === 3);
+}
+{
   const bad = run(["--知らない引数のテスト"]);
   t("呼び出しの誤りは終了コード 2 で、標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行を出す", bad.status === 2 && /^理由: .+\nユーザーが次にすること: .+/m.test(bad.stderr));
 }

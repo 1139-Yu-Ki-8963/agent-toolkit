@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: show-fix-report.mjs が、直しの案の JSON と確かめのコマンドの結果から直しの報告の行を決まった順に出し、調べ直しを頼む 4 行を直したファイルが 0 件のときも出すことと、引数と JSON の誤りで終了コード 2 になり、標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行を出すことを確かめる
+// 目的: show-fix-report.mjs が、直しの案の JSON と確かめのコマンドの結果から直しの報告の行を決まった順に出し、調べ直しを頼む 4 行を直したファイルが 0 件のときも出すことと、写真を撮った画面の行、元に戻した番号を出さない行、直しで崩れるか壊れる指摘の文面を出すことと、読めない残った箇所.json と、引数と JSON の誤りで終了コード 2 になり、標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行を出すことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の show-fix-report.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -124,4 +124,66 @@ test('写真の確かめをしなかったときは、1 行目に「写真で確
   const lines = r.stdout.trim().split('\n');
   assert.equal(lines[0], '1、3 を直しました(写真で確かめていない)。');
   assert.ok(lines.includes('直しは書いたが、画面の写真で確かめていない(完了ではない)。理由: e2e/ の仕組みがない'));
+});
+
+test('写真の確かめをしたときは、写真を撮った画面を、重ねずに 1 行で、写真の確かめの行の先頭に出す', () => {
+  const shot = (screen, n) => ({ 画面のパス: screen, 利用者: 'staff', 権限のグループ: '店員', 前の写真: `写真/前-00${n}.png`, 後の写真: `写真/後-00${n}.png` });
+  const r = run(withPhotos(PHOTO_PLAN, { 画面のパス: ['/a', '/b'], 画面: [shot('/a', 1), shot('/a', 2), shot('/b', 3)] }, [J('直したあとの見た目のとおり')]), '--checks', '[]');
+  assert.equal(r.status, 0, r.stderr);
+  const lines = r.stdout.trim().split('\n');
+  const at = lines.indexOf('写真を撮った画面: /a、/b。ほかの画面の写真は撮っていない。');
+  assert.ok(at > 0, r.stdout);
+  assert.equal(lines[at + 1], '写真で確かめた画面(直したあとの見た目のとおり): /a');
+  const none = run(withPhotos(PHOTO_PLAN, { 確かめる: false, 理由: 'e2e/ の仕組みがない', 画面: [] }), '--checks', '[]');
+  assert.ok(!none.stdout.includes('写真を撮った画面'));
+});
+
+const LEFT = [{ number: 1, file: 'a.css', line: 2, line_end: 6, rest: [5] }, { number: 5, file: 'b.css', line: 1, line_end: 9, rest: [7, 8] }];
+const TWO_FILES = { ...PHOTO_PLAN, files: [...PHOTO_PLAN.files, { path: '/p/b.css', file: 'b.css', guessed: false, status: '書く', edits: 'y', fixes: [{ number: 5, line: 1, change: '余白を変えた' }] }], no_recommended: [1, 5] };
+
+test('「1 か所だけを直しました」と「案 1 で直した指摘」の行は、直した番号だけを出し、元に戻した番号と直していない番号を出さない', () => {
+  const one = (n, range, file, rest) => `指摘 ${n} は 1 か所だけを直しました。範囲(直す前の ${range} 行目)の ${file} の ${rest} 行目(直す前の行の番号)に同じ文が残っています。直すかどうかを決めてください。`;
+  const report = (tmp) => { fs.writeFileSync(path.join(tmp, '残った箇所.json'), JSON.stringify(LEFT)); const r = run(tmp, '--checks', '[]'); assert.equal(r.status, 0, r.stderr); return r.stdout.trim().split('\n'); };
+  const all = report(withPhotos(TWO_FILES, {}, [J('直したあとの見た目のとおり')]));
+  assert.ok(all.includes(one(1, '2〜6', 'a.css', '5')) && all.includes(one(5, '1〜9', 'b.css', '7、8')), all.join('\n'));
+  assert.ok(all.includes('勧める案が指摘の一覧にないため案 1 で直した指摘: 1、5'));
+  const back = report(withPhotos(TWO_FILES, { 元に戻した番号: [1, 3], 元に戻したファイル: ['/p/a.css'] }, [J('崩れている')]));
+  assert.ok(back.includes(one(5, '1〜9', 'b.css', '7、8')), back.join('\n'));
+  assert.ok(!back.some((l) => l.startsWith('指摘 1 は 1 か所だけ')));
+  assert.ok(back.includes('勧める案が指摘の一覧にないため案 1 で直した指摘: 5'));
+  const none = report(withPhotos(TWO_FILES, { 元に戻した番号: [1, 3, 5], 元に戻したファイル: ['/p/a.css', '/p/b.css'] }, [J('崩れている')]));
+  assert.ok(!none.some((l) => /1 か所だけを直しました|案 1 で直した指摘/.test(l)));
+  const unresolved = report(make({ ...TWO_FILES, files: PHOTO_PLAN.files, unresolved: [{ number: 5, url: '', width: [], where: 'b.css:1', guessed_file: 'なし', reason: '査読で見つかった問題を直せない' }] }));
+  assert.ok(unresolved.includes('勧める案が指摘の一覧にないため案 1 で直した指摘: 1'));
+});
+
+test('直すと崩れるか壊れる指摘は、「画面のファイルを決められない」の文面に入れず、専用の文面で出す', () => {
+  const u = (number, where, reason) => ({ number, url: '', width: [], where, guessed_file: 'なし', reason });
+  const r = run(make({ ...PLAN, unresolved: [u(8, 'src/b.html:4', '査読で見つかった問題を直せない'), u(6, 'src/a.html:7', '直した後の文がつり合いを崩す'), ...PLAN.unresolved] }), '--checks', '[]');
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(r.stdout.trim().split('\n').slice(-7), [
+    '案のとおりに書くと崩れるか壊れるため、直していない指摘があります。',
+    '8. src/b.html:4。理由: 査読で見つかった問題を直せない',
+    '6. src/a.html:7。理由: 直した後の文がつり合いを崩す',
+    '直すときは、直し方を決めて、画面のファイルを手で直してください。直さないときは、「6 は直さない(理由)」の形で、番号と理由を返事に書いてください。',
+    '画面のファイルを決められず、直していない指摘があります。',
+    '12. http://localhost:3000/login(幅 375)の 上から 2 つ目のカードの右下のボタン。推し量ったファイル: なし。理由: file が空',
+    '直すときは、画面のファイルを決めて直してください。直さないときは、「12 は直さない(理由)」の形で、番号と理由を返事に書いてください。',
+  ]);
+  const only = run(make({ ...PLAN, unresolved: [u(8, 'src/b.html:4', '査読で見つかった問題を直せない')] }), '--checks', '[]');
+  assert.ok(!only.stdout.includes('画面のファイルを決められず'));
+});
+
+test('残った箇所.json があるのに、JSON の配列として読めないときは、終了コード 2 と 2 行で、報告を出さない', () => {
+  for (const body of ['{', '{}', 'null', '']) {
+    const tmp = make(PLAN);
+    fs.writeFileSync(path.join(tmp, '残った箇所.json'), body);
+    const r = run(tmp, '--checks', '[]');
+    assert.equal(r.status, 2, body);
+    assert.equal(r.stdout, '');
+    twoLines(r);
+  }
+  const tmp = make(PLAN);
+  fs.mkdirSync(path.join(tmp, '残った箇所.json'));
+  assert.equal(run(tmp, '--checks', '[]').status, 2, 'ファイルとして読めない');
 });

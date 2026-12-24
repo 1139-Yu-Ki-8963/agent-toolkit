@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: find-selection.mjs が、直す対象の一覧と同じフォルダの 直す指摘の選択.json を探し、形とつながりに合い、一覧の版が今の一覧と合う最後の承認があればパスを出し(0)、合う承認がないか、形かつながりに外れれば 1、ないときは終わり方が「修正まで」なら 1、ほかは 3、引数の誤りは 2 になるかを確かめる
+// 目的: find-selection.mjs が、直す対象の一覧と同じフォルダの 直す指摘の選択.json を探し、形とつながりに合い、一覧の版が今の一覧と合う最後の承認があればパスを出し(0)、合う承認がないか、形かつながりに外れれば 1、ないときは終わり方が「修正まで」なら 1、ほかは 3、引数の誤りは 2 になるかと、承認の確かめに使う一時フォルダが残らないかを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の find-selection.mjs と sarif-findings.js
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -100,6 +100,18 @@ test('承認の番号が一覧にないと、つながりの確かめに外れ�
   const r2 = run(d);
   assert.equal(r2.status, 1);
   assert.match(r2.stderr, /\/skip\/0\/number: 値 8 が/);
+});
+
+test('承認の番号が一覧にあってもなくても、終わったあとに一時フォルダが残らない', { skip: AJV_SKIP }, () => {
+  for (const [fix, code] of [[[{ number: 1 }], 0], [[{ number: 9 }], 1]]) {
+    const d = make('報告まで');
+    select(d, { fix });
+    const TMPDIR = fs.mkdtempSync(path.join(base, 'tmpdir-'));
+    const r = spawnSync(process.execPath, [script, d], { encoding: 'utf8', env: { ...process.env, TMPDIR } });
+    assert.equal(r.status, code, r.stderr);
+    if (code === 1) assert.match(r.stderr, /承認が、指摘の一覧にない番号を指す/);
+    assert.deepEqual(fs.readdirSync(TMPDIR), []);
+  }
 });
 
 test('最も大きい回の調べ直しの結果.json と同じフォルダの選択のファイルを探す(回は数で比べる)', { skip: AJV_SKIP }, () => {

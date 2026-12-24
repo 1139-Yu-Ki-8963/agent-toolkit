@@ -2,6 +2,7 @@
 1. src/pages/loan.tsx:42 本文の文字の色を colors.text の #1A1A1C にした
 3. src/pages/loan.tsx:58 ボタンの角の丸みを rounded.md の 8px にした
 9. src/components/Card.tsx:12 案 2 のとおり、カードの余白を spacing の 16px にした(推し量ったファイル)
+写真を撮った画面: /loans。ほかの画面の写真は撮っていない。
 写真で確かめた画面(直したあとの見た目のとおり): /loans
 写真の置き場: /work/ui-check-results/library-app/2026-01-15-1000/直しの写真/20260115-101500
 変更なし(直し済み)のファイル: なし

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 今の回のまとめた指摘から SARIF の結果を作り、前の回の指摘の一覧と指紋(fileQuote/v1)で突き合わせて、前の回と比べた状態(新しく出た、変わらない、変わった、なくなった)と、直さないと決めた箇所の一覧との突き合わせ(なし、直さないと決めた、別の決まりの指摘)を付け、番号を付ける。最初の突き合わせは、前の回がないので、すべて新しく出たになる。前の回にあって今回ない結果(なくなった)は、前の回の写しを残し、範囲の外(今回突き合わせていないファイルか URL)、規則が消えた(今の DESIGN.md にない規則)、直した記録にある(直した行.json の fixed_numbers にある)の印を付ける。直さないと決めた箇所の一覧の記録のうち、今の回で当たらなくなったもの(引用が今のファイルにない)を、報告用に出す。fingerprint.mjs の compare は、なくなった指紋と古い記録を決めるのに使い、規則か重さが変わったかは、compare が持たない結果ごとの突き合わせなので、この部品が決める
+// 目的: 今の回のまとめた指摘から SARIF の結果を作り、前の回の指摘の一覧と指紋(fileQuote/v1)で突き合わせて、前の回と比べた状態(新しく出た、変わらない、変わった、なくなった)と、直さないと決めた箇所の一覧との突き合わせ(なし、直さないと決めた、別の決まりの指摘)を付け、番号を付ける。最初の突き合わせは、前の回がないので、すべて新しく出たになる。前の回の指摘は、2 段で当てる。1 段目は、指紋が同じものを、規則が同じもの、まとめた規則も含めて同じ規則を持つもの、規則が違うもの(直した行.json の fixed_numbers にある指摘には当てない)の順に当てる。2 段目は、指紋で当たらない今の回の指摘を、直した記録にない前の回の指摘のうち、規則とファイルと、引用の id と name(value と type を含む)の値が同じものに当てる。前の回にあって今回ない結果(なくなった)は、前の回の写しを残し、範囲の外(今回突き合わせていないファイルか URL)、規則が消えた(今の DESIGN.md にない規則)、直した記録にある(直した行.json の fixed_numbers にある)の印を付ける。直さないと決めた箇所の一覧の記録のうち、今の回で当たらなくなったもの(引用が今のファイルにない)を、報告用に出す。fingerprint.mjs の compare は、なくなった指紋と古い記録を決めるのに使い、規則か重さが変わったかは、compare が持たない結果ごとの突き合わせなので、この部品が決める
 // 引数: "<一時フォルダのパス>"
 // 読むもの: <一時フォルダのパス>/確定した入力.json、まとめた指摘.json、DESIGN.mdの規則の一覧.json、画面のファイルと当てる節の組.json、前の回の一覧の JSON(調べ直しのとき)、<プロジェクトのフォルダ>/ui-check-results/直さないと決めた箇所の一覧.json(あるときだけ)、前の回の一覧と同じフォルダか結果のフォルダの 直した行.json(あるときだけ)、結果のフォルダの下のすべての回の一覧(番号の最大値を見る)
 // 書くもの: <一時フォルダのパス>/突き合わせた結果.json({results, rules, 当たらなくなった直さない記録, 件数})と、fingerprint.mjs の compare に渡す一時ファイル 3 つ。標準出力の最後の行に件数の JSON({fixed, out_of_range, not_fix, not_fix_other_rule, rule_removed, new, new_on_fixed_lines, new_on_other_lines, remaining, remaining_count})。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -23,6 +23,7 @@ const readJson = (file, step) => {
   }
 };
 const ids = (res) => [res.ruleId, ...(res.properties.related_rules ?? [])];
+const fp = (res) => res.partialFingerprints['fileQuote/v1'];
 const FIXED_SHAPE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references', '直した行.schema.json');
 
 // 直した行.json を、前の回の一覧と同じフォルダか結果のフォルダから読む。target が前の回の一覧の JSON と同じものだけを使う
@@ -65,6 +66,61 @@ const onFixedLines = (f, record) => {
   return record.files.some((x) => x.file === f.file && x.lines.some(([a, b]) => f.line <= b && a <= end));
 };
 
+// 1 段目。指紋が同じ前の回の指摘を当てる。cur は {f, res} の配列。返す値は、cur と同じ並びの、当てた前の回の指摘か null の配列。当てた前の回の指摘は used に足し、2 度使わない。
+// 規則の違う指摘が、規則の同じ指摘の相手を先に取らないように、1 件ごとでなく、回りごとに今の回の指摘の全部を見る
+export function pairByFingerprint(cur, prevResults, used, fixedRecord) {
+  const passes = [
+    (res, p) => p.ruleId === res.ruleId,
+    (res, p) => ids(p).some((id) => ids(res).includes(id)),
+    // 直した指摘に別の規則の指摘を当てると、直した指摘が残っていると表示される
+    (res, p) => !fixedRecord?.numbers.has(p.properties.number),
+  ];
+  const matched = cur.map(() => null);
+  for (const fits of passes) {
+    cur.forEach(({ res }, i) => {
+      if (matched[i]) return;
+      const hit = prevResults.find((p) => !used.has(p) && fp(p) === fp(res) && fits(res, p));
+      if (!hit) return;
+      matched[i] = hit;
+      used.add(hit);
+    });
+  }
+  return matched;
+}
+
+// 属性 1 つ(名前=値)。名前の全体と値の全体を読み進めるので、data-id のような別の属性の名前の一部と、別の属性の値の中の文には当たらない。値は、引用符、{ }(中の { } は 2 重まで)、引用符なしのどれか
+const ATTRIBUTE = /(?<![^\s"'}])([^\s"'<>/={}]+)\s*=(?!=)\s*(?:"([^"]*)"|'([^']*)'|(\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})|([^\s"'<>]+))/g;
+const PART_NAMES = new Set(['id', 'name', 'value', 'type']);
+
+// 引用の中の id、name、value、type の「名前=値」を並べ替えてつないだ文。空でない id か name を持たない引用は null。value と type は、同じ name を持つラジオボタンを分けるために入れる
+function partValue(res) {
+  const region = res.locations?.[0]?.physicalLocation?.region;
+  const text = region?.snippet?.text ?? '';
+  const { 画面: screen, kind, insert_after: insertAfter } = res.properties;
+  // 引用がない指摘の snippet は、引用の代わりの文(URL と場所か、CSS を置く先の行)なので、読まない
+  if ((screen && text.startsWith(`${screen.url} の `)) || (kind === 'insert' && text === insertAfter)) return null;
+  const pairs = [...text.matchAll(ATTRIBUTE)]
+    .map(([, name, ...values]) => [name.toLowerCase(), (values.find((v) => v !== undefined) ?? '').replace(/\s+/g, ' ').trim()])
+    .filter(([name]) => PART_NAMES.has(name));
+  if (!pairs.some(([name, value]) => (name === 'id' || name === 'name') && value !== '')) return null;
+  return pairs.map(([name, value]) => `${name}=${value}`).sort().join('\n');
+}
+
+// 2 段目。1 段目で当たらなかった今の回の指摘を、直した記録にない前の回の指摘のうち、ruleId、ファイル、部品の値がすべて同じものに当てる。matched の null の場所に書き、同じ配列を返す。同じ行の別の属性を直すと指紋が変わるので、直していない指摘が新しい番号でも出ないようにするため
+export function pairUnfixed(cur, matched, prevResults, used, fixedRecord) {
+  const uri = (res) => res.locations?.[0]?.physicalLocation?.artifactLocation?.uri;
+  cur.forEach(({ res }, i) => {
+    if (matched[i]) return;
+    const part = partValue(res);
+    if (part === null) return;
+    const hit = prevResults.find((p) => !used.has(p) && !fixedRecord?.numbers.has(p.properties.number) && p.ruleId === res.ruleId && uri(p) === uri(res) && partValue(p) === part);
+    if (!hit) return;
+    matched[i] = hit;
+    used.add(hit);
+  });
+  return matched;
+}
+
 // 今の回のまとめた指摘と前の回の SARIF を突き合わせる。env は、読んだ入力
 export function compareRounds(env) {
   const { findings, previous, records, design, checked, urls, root, fixedRecord, tmp, resultsDir } = env;
@@ -72,7 +128,6 @@ export function compareRounds(env) {
   const prevAll = previous ? previous.runs[0].results : [];
   // 前の回で既になくなった結果は、前の回の写しなので、突き合わせの相手にしない
   const prevResults = prevAll.filter((r) => r.properties['前の回との比較'] !== 'なくなった');
-  const fp = (r) => r.partialFingerprints['fileQuote/v1'];
   const slim = (r) => ({ ruleId: r.ruleId, level: r.level, partialFingerprints: r.partialFingerprints });
   const wrap = (rs) => ({ version: '2.1.0', runs: [{ results: rs.map(slim) }] });
   const paths = { prev: path.join(tmp, '比べる前の回.json'), cur: path.join(tmp, '比べる今の回.json'), rec: path.join(tmp, '比べる直さない記録.json') };
@@ -92,12 +147,8 @@ export function compareRounds(env) {
   };
 
   const used = new Set();
-  const matched = cur.map(({ res }) => {
-    const cands = prevResults.filter((p) => !used.has(p) && fp(p) === fp(res));
-    const hit = cands.find((p) => p.ruleId === res.ruleId) ?? cands[0] ?? null;
-    if (hit) used.add(hit);
-    return hit;
-  });
+  const matched = pairByFingerprint(cur, prevResults, used, fixedRecord);
+  pairUnfixed(cur, matched, prevResults, used, fixedRecord);
   const gone = prevResults.filter((p) => !used.has(p));
 
   let next = maxNumber(resultsDir, prevAll.map((r) => r.properties.number));

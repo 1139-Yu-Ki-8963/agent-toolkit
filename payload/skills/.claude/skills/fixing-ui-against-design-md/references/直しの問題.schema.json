@@ -1,0 +1,73 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "問題.json の形",
+  "description": "check-fix-review.mjs が、査読者 2 人の問題を 1 つにまとめ、通しの番号 id を付けて 査読/<回>/問題.json へ書く。id のほかの欄は、査読の返り値の problems と同じ。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "problems"
+  ],
+  "properties": {
+    "problems": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "file",
+          "quote",
+          "numbers",
+          "kind",
+          "result",
+          "fix"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "quote": {
+            "type": "string",
+            "minLength": 1
+          },
+          "numbers": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "動きが壊れる",
+              "表示が崩れる",
+              "重なる",
+              "直っていない",
+              "別の決まりに反する"
+            ]
+          },
+          "rule": {
+            "type": "string",
+            "pattern": "^[A-Za-z]+-[0-9]{2,}$"
+          },
+          "result": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fix": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}
