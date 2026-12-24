@@ -22,7 +22,10 @@ const tmpRoot = () => process.env.TMPDIR || os.tmpdir();
 function runChild(script, args) {
   const r = spawnSync(process.execPath, [path.join(__dirname, script), ...args], { encoding: "utf8" });
   const lines = String(r.stderr || "").split("\n").filter((l) => l !== "");
-  return { code: r.status === null ? 2 : r.status, lines };
+  const code = r.status === null ? 2 : r.status;
+  // 呼んだスクリプトが止まるときに「理由: 」と「ユーザーが次にすること: 」を出すので、同じ名前の行が 2 組にならないように、子のプロセスの文を 1 行にまとめる
+  if (code === 2 && lines.length > 0) return { code, lines: [`${script} の文: ${lines.map((l) => l.replace(/^(?:理由|ユーザーが次にすること): /, "")).join(" ")}`] };
+  return { code, lines };
 }
 
 // 形のファイル(references/<名前>)で json を確かめる

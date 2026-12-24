@@ -106,3 +106,12 @@ test("skipQuotes は、複数行の引用の件と絶対パスのファイルの
   // 絶対パスの件の場所が出ることを見る
   assert.match(l[1], /^\/記録\/2\/引用: /);
 });
+
+test("止まったときの文は、子のプロセスの理由と次にすることを 1 行にまとめ、「理由: 」で始まる行を持たない", () => {
+  for (const r of [V.shape("直した行.schema.json", path.join(tmp, "none.json")), V.links("直した行.つながり.json", path.join(tmp, "none.json"), tmp)]) {
+    assert.equal(r.code, 2);
+    assert.equal(r.lines.length, 1, r.lines.join("\n"));
+    assert.match(r.lines[0], /^check-(?:shape|links)\.mjs の文: .*none\.json/);
+    assert.ok(!/(?:理由|ユーザーが次にすること): /.test(r.lines[0]));
+  }
+});

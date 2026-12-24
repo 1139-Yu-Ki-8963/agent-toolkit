@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: photograph-screens.mjs が、写真を撮れない前提(画面のパスがない、e2e/ がない)で確かめをしないと写真の一覧.json に書くこと、画面を開く関数を差し替えたときに、権限のグループの利用者を順に試して前と後の写真を撮り、開けない画面があると確かめをしないこと、色の比を測った要素から作ること、呼び出しの誤りで終了コード 2 になることと、同じフォルダの sample-app/ と環境変数 SCREEN_MEASURE_E2E_NODE_MODULES がそろうときの実際のブラウザでの前と後の写真を確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ../photograph-screens.mjs、../../references/ の 写真の一覧.schema.json と 画面の権限.schema.json と、あるときだけ 直しの案.schema.json と 測った値.schema.json、同じフォルダの sample-app/(あるときだけ)、環境変数 SCREEN_MEASURE_E2E_NODE_MODULES のフォルダ
+// 読むもの: ../photograph-screens.mjs、../../references/ の 写真の一覧.schema.json と 画面の権限.schema.json と 測定の生の結果.schema.json と、あるときだけ 直しの案.schema.json と 測った値.schema.json、同じフォルダの sample-app/(あるときだけ)、環境変数 SCREEN_MEASURE_E2E_NODE_MODULES のフォルダ
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import assert from 'node:assert/strict';
@@ -295,4 +295,18 @@ test('同じタグ、クラス、見た目の要素は 1 件にまとめて数�
   const el = (tag, color) => ({ タグ: tag, クラス: ['c'], 種類の属性: null, 文字: 'x', 独自のタグ: false, 見た目: { 文字の色: { 値: color, css: null } } });
   const g = groupElements([el('p', '#000000'), el('p', '#000000'), el('p', '#111111'), el('b', '#000000')]);
   assert.deepEqual(g.map((e) => [e.タグ, e.見た目.文字の色.値, e.数]), [['p', '#000000', 2], ['p', '#111111', 1], ['b', '#000000', 1]]);
+});
+
+test('画面を開く部品に、一時のテストが書いた結果を読む直前に確かめる関数を渡し、形に合わない結果では止まる', { skip: AJV_SKIP }, async () => {
+  const t = dir('raw');
+  listOf(t);
+  setup(t, access([['/admin', '店長']]));
+  const raw = path.join(t, '結果.raw');
+  const openWith = (value) => async (o) => {
+    fs.writeFileSync(raw, JSON.stringify(value));
+    o.checkRaw(raw);
+    return fakeOpen([['manager', '/admin']])(o);
+  };
+  assert.equal((await photographBeforeAfter({ mode: '前', project: t, tmp: t, open: openWith({ 開いたか: true, 写真: null }), users: USERS })).code, 0);
+  await assert.rejects(photographBeforeAfter({ mode: '前', project: t, tmp: t, open: openWith({ 写真: null }), users: USERS }), /測定の生の結果\.schema\.json に合わない/);
 });
