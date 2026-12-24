@@ -1,0 +1,20 @@
+baseURL = '/'
+relativeURLs = true
+languageCode = 'ja'
+title = "<題名>"
+theme = 'hugo-theme-relearn'
+disableHugoGeneratorInject = true
+
+[params]
+  mermaidZoom = true
+  themeVariant = 'sekkei'
+  disableGeneratorVersion = true
+  disableLandingPageButton = true
+  disableNextPrev = true
+  sidebarmenus = []
+  search.disable = true
+  search.index.disable = true
+  search.page.disable = true
+
+[markup.highlight]
+  noClasses = false
