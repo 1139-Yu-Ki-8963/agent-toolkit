@@ -211,10 +211,10 @@
       "title": "スキルを作る流れ",
       "rules": [
         {
-          "name": "behavior-rule",
-          "ja": "回答とファイルが持つものを決める",
+          "name": "agent-rule",
+          "ja": "AI エージェントルール",
           "docs": [
-            "behavior/behavior-rule.md"
+            "agent/agent-rule.md"
           ]
         },
         {
@@ -244,13 +244,6 @@
           "ja": "文章の書き方",
           "docs": [
             "text-writing/text-writing-rule.md"
-          ]
-        },
-        {
-          "name": "thinking-rule",
-          "ja": "作業の進め方と考え方",
-          "docs": [
-            "thinking/thinking-rule.md"
           ]
         },
         {

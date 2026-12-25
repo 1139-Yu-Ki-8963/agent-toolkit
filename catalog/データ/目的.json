@@ -444,8 +444,7 @@
       "folder": "skill-factory",
       "flow": [],
       "rules": [
-        "behavior-rule",
-        "thinking-rule"
+        "agent-rule"
       ]
     },
     {
