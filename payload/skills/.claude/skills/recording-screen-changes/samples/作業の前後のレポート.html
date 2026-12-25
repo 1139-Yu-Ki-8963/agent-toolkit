@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>作業の前後のレポート</title>
+<style>
+/* DESIGN.md から scripts/build-css.mjs が作ったファイル。手で直さない */
+
+:root {
+  color-scheme: light;
+  --so-font: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif;
+  --so-mono: ui-monospace, Menlo, monospace;
+  --so-accent: #1f4e8c;
+  --so-accent-soft: #e8eef7;
+  --so-on-accent: #ffffff;
+  --so-fg: #1f2328;
+  --so-sub: #5b6470;
+  --so-bg: #eef0f3;
+  --so-surface: #ffffff;
+  --so-line: #9aa1ab;
+  --so-line-row: #e3e6ea;
+  --so-th: #f0f2f5;
+  --so-code: #eef1f5;
+  --so-fix: #b42318;
+  --so-fix-bg: #fdecea;
+  --so-warn: #8a5300;
+  --so-warn-bg: #fff4e0;
+  --so-ok: #166c2f;
+  --so-ok-bg: #e6f4ea;
+  --so-space-2xs: 2px;
+  --so-space-xs: 4px;
+  --so-space-sm: 8px;
+  --so-space-md: 12px;
+  --so-space-lg: 16px;
+  --so-space-xl: 20px;
+  --so-space-2xl: 24px;
+  --so-space-3xl: 32px;
+  --so-radius-sm: 6px;
+  --so-radius-md: 10px;
+  --so-radius-full: 999px;
+  --so-text-h1: 24px;
+  --so-weight-h1: 700;
+  --so-leading-h1: 1.4;
+  --so-text-h2: 19px;
+  --so-weight-h2: 700;
+  --so-leading-h2: 1.4;
+  --so-text-h3: 16px;
+  --so-weight-h3: 600;
+  --so-leading-h3: 1.5;
+  --so-text-body: 15px;
+  --so-weight-body: 400;
+  --so-leading-body: 1.7;
+  --so-text-menu: 14px;
+  --so-weight-menu: 400;
+  --so-leading-menu: 1.7;
+  --so-text-caption: 13px;
+  --so-weight-caption: 400;
+  --so-leading-caption: 1.6;
+  --so-text-code: 13px;
+  --so-weight-code: 400;
+  --so-leading-code: 1.5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --so-accent: #8fb3ec;
+    --so-accent-soft: #26344a;
+    --so-on-accent: #16181c;
+    --so-fg: #e6e8eb;
+    --so-sub: #a2a9b3;
+    --so-bg: #0f1114;
+    --so-surface: #181b20;
+    --so-line: #5a626d;
+    --so-line-row: #2a2f36;
+    --so-th: #20242a;
+    --so-code: #20242a;
+    --so-fix: #ff9a8f;
+    --so-fix-bg: #3d2220;
+    --so-warn: #f2b866;
+    --so-warn-bg: #3b2c12;
+    --so-ok: #7fd49a;
+    --so-ok-bg: #173525;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --so-accent: #8fb3ec;
+  --so-accent-soft: #26344a;
+  --so-on-accent: #16181c;
+  --so-fg: #e6e8eb;
+  --so-sub: #a2a9b3;
+  --so-bg: #0f1114;
+  --so-surface: #181b20;
+  --so-line: #5a626d;
+  --so-line-row: #2a2f36;
+  --so-th: #20242a;
+  --so-code: #20242a;
+  --so-fix: #ff9a8f;
+  --so-fix-bg: #3d2220;
+  --so-warn: #f2b866;
+  --so-warn-bg: #3b2c12;
+  --so-ok: #7fd49a;
+  --so-ok-bg: #173525;
+}
+
+body {
+  margin: 0;
+  font-family: var(--so-font);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.7;
+  color: var(--so-fg);
+  background: var(--so-bg);
+}
+
+h1 {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h2 {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h3 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+a {
+  color: var(--so-accent);
+}
+
+.so-sub {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--so-sub);
+}
+
+.so-card {
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+  border-radius: var(--so-radius-md);
+  padding: 16px 20px;
+}
+
+.so-tag {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 2px 12px;
+  border-radius: var(--so-radius-full);
+}
+
+.so-tag-fix {
+  color: var(--so-fix);
+  background: var(--so-fix-bg);
+}
+
+.so-tag-warn {
+  color: var(--so-warn);
+  background: var(--so-warn-bg);
+}
+
+.so-tag-ok {
+  color: var(--so-ok);
+  background: var(--so-ok-bg);
+}
+
+.so-btn, .so-btn-primary {
+  font: inherit;
+  font-size: 15px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: var(--so-radius-sm);
+  cursor: pointer;
+}
+
+.so-btn {
+  color: var(--so-fg);
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+}
+
+.so-btn-primary {
+  color: var(--so-on-accent);
+  background: var(--so-accent);
+  border: 1px solid var(--so-accent);
+  font-weight: 600;
+}
+
+.so-theme-toggle {
+  position: fixed;
+  top: var(--so-space-md);
+  right: var(--so-space-md);
+  z-index: 10;
+  min-width: 44px;
+  padding: 0;
+}
+
+.so-code {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: nowrap;
+  vertical-align: bottom;
+  font-family: var(--so-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 2px 8px;
+  border-radius: var(--so-radius-sm);
+  background: var(--so-code);
+}
+
+.so-table {
+  border-collapse: collapse;
+  font-size: 14px;
+  border: 0;
+}
+
+.so-table th {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--so-sub);
+  background: var(--so-th);
+  padding: 8px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--so-line-row);
+}
+
+td {
+  background: var(--so-surface);
+}
+
+.so-table td {
+  padding: 8px 12px;
+  border-top: 1px solid var(--so-line-row);
+  background: var(--so-surface);
+}
+
+.so-nav a {
+  display: block;
+  font-size: 14px;
+  padding: 8px 12px;
+  border-radius: var(--so-radius-sm);
+  color: var(--so-fg);
+  text-decoration: none;
+}
+
+.so-nav a:hover, .so-nav a.on {
+  color: var(--so-accent);
+  background: var(--so-accent-soft);
+}
+
+.so-nav a.on {
+  font-weight: 600;
+}
+
+.so-card .so-card:not([data-so-keep]) {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--so-line-row);
+  border-radius: 0;
+  padding: var(--so-space-md) 0 0;
+}
+
+.so-card .so-table {
+  border: 0;
+}
+
+*{box-sizing:border-box}
+body{overflow-wrap:anywhere}
+button{font:inherit;color:inherit;cursor:pointer;background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);padding:var(--so-space-sm) var(--so-space-lg)}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--so-space-sm) var(--so-space-3xl);padding:var(--so-space-xl) var(--so-space-3xl);background:var(--so-surface)}
+h1{margin:0;font-size:var(--so-text-h1);line-height:1.4}
+.times{display:flex;flex-wrap:wrap;gap:var(--so-space-xs) var(--so-space-xl);color:var(--so-sub);font-size:var(--so-text-menu)}
+.counts{display:flex;flex-wrap:wrap;gap:var(--so-space-xs) var(--so-space-xl);margin-left:auto;font-weight:700}
+.warn{margin:0;padding:var(--so-space-md) var(--so-space-3xl);background:var(--so-warn-bg);color:var(--so-warn);font-weight:700;border-bottom:1px solid var(--so-warn)}
+.layout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:var(--so-space-2xl);padding:var(--so-space-2xl) var(--so-space-3xl);align-items:start}
+nav h2{margin:var(--so-space-md) 0 var(--so-space-sm);font-size:var(--so-text-menu);color:var(--so-sub)}
+nav button{display:flex;width:100%;justify-content:space-between;gap:var(--so-space-md);margin-bottom:var(--so-space-sm);text-align:left}
+nav button[aria-current="true"]{background:var(--so-accent);border-color:var(--so-accent);color:var(--so-on-accent)}
+nav .fix{font-size:var(--so-text-caption);white-space:nowrap}
+nav .open{margin-top:var(--so-space-md);justify-content:flex-start;background:var(--so-bg)}
+main{background:var(--so-surface);border-radius:var(--so-radius-md);padding:var(--so-space-2xl) var(--so-space-3xl);min-width:0}
+.head{display:flex;flex-wrap:wrap;gap:var(--so-space-md);justify-content:space-between;align-items:flex-start}
+.head h2{margin:0;font-size:var(--so-text-h2);line-height:1.4}
+.path{margin:0;color:var(--so-sub)}
+.tools{display:flex;flex-wrap:wrap;gap:var(--so-space-sm)}
+.tools button[aria-pressed="true"]{background:var(--so-fg);border-color:var(--so-fg);color:var(--so-surface)}
+.tools .paint{margin-left:var(--so-space-lg);border-color:var(--so-warn);color:var(--so-warn)}
+.tools .paint[aria-pressed="true"]{background:var(--so-warn);border-color:var(--so-warn);color:var(--so-surface)}
+.reason{margin:var(--so-space-lg) 0 0;padding:var(--so-space-sm) var(--so-space-md);background:var(--so-th);border-left:4px solid var(--so-line)}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--so-space-2xl);margin-top:var(--so-space-xl)}
+.pair h3,.fixes h3{margin:0 0 var(--so-space-sm);font-size:var(--so-text-h3);line-height:1.5}
+.shot{display:block;position:relative;width:100%;padding:0;text-align:left;margin:0 auto}
+.shot img{display:block;width:100%;height:auto}
+.shot img.over{position:absolute;left:0;top:0}
+.none{border:1px dashed var(--so-line);padding:var(--so-space-3xl) var(--so-space-lg);text-align:center;color:var(--so-sub)}
+.fixes{margin-top:var(--so-space-2xl)}
+.fixes ol{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--so-space-xs) var(--so-space-3xl);margin:0 0 var(--so-space-sm);padding-left:var(--so-space-2xl)}
+dialog{padding:0;border:0;width:96vw;max-width:96vw;height:94vh}
+dialog .bar{position:sticky;top:0;left:0;z-index:1;display:flex;justify-content:flex-end;padding:var(--so-space-sm);background:var(--so-fg)}
+dialog .full{position:relative;width:max-content}
+dialog img{display:block}
+dialog img.over{position:absolute;left:0;top:0}
+[hidden]{display:none!important}
+@media (max-width:900px){header,.warn{padding-left:var(--so-space-lg);padding-right:var(--so-space-lg)}.counts{margin-left:0}.layout{grid-template-columns:minmax(0,1fr);padding:var(--so-space-lg);gap:var(--so-space-lg)}main{padding:var(--so-space-lg) var(--so-space-md)}.pair,.fixes ol{grid-template-columns:minmax(0,1fr)}.tools .paint{margin-left:0}}
+
+header::after{content:"";flex:0 0 var(--so-space-3xl)}
+</style>
+<script>
+/* 明るい表示と暗い表示の切り替えのボタン。skill-output.css の写しと一緒に、出力の HTML の <head> の中に写す。手で直さない */
+(() => {
+  const root = document.documentElement;
+  try { const saved = localStorage.getItem('so-theme'); if (saved === 'light' || saved === 'dark') root.dataset.theme = saved; } catch {}
+  const mq = matchMedia('(prefers-color-scheme: dark)');
+  const now = () => root.dataset.theme || (mq.matches ? 'dark' : 'light');
+  const add = () => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'so-btn so-theme-toggle';
+    btn.setAttribute('aria-label', '明るい表示と暗い表示を切り替える');
+    const show = () => { btn.textContent = now() === 'dark' ? '☀' : '☾'; };
+    btn.addEventListener('click', () => {
+      root.dataset.theme = now() === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('so-theme', root.dataset.theme); } catch {}
+      show();
+    });
+    mq.addEventListener('change', show);
+    show();
+    document.body.appendChild(btn);
+  };
+  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+})();
+</script>
+</head>
+<body>
+<header>
+<h1>作業の前後のレポート</h1>
+<div class="times"><span>作業の前 2026/01/15 10:01</span><span>作業の後 2026/01/15 11:20</span></div>
+<div class="counts"><span>変わった画面 1</span><span>比べられない画面 0</span><span>変わらない画面 0</span></div>
+</header>
+<div class="layout"><nav></nav><main></main></div>
+<dialog id="zoom"></dialog>
+<script type="application/json" id="data">{"result":{"前の日時":"2026/01/15 10:01","後の日時":"2026/01/15 11:20","反映されていない疑い":false,"画面":[{"識別":"screen-000000000001","番号":"画面01","パス":"/orders","名前":"注文の一覧","利用者":"staff","結果":"変わった","後の状態":"撮れた","修正":["検索ボタンの色を、決まりの青にそろえた"],"幅ごと":[{"幅":1280,"結果":"変わった","理由":null,"前の写真":"a1280.png","後の写真":"b1280.png","違う所":null},{"幅":375,"結果":"変わった","理由":null,"前の写真":"a375.png","後の写真":"b375.png","違う所":null}]}]},"images":{"a1280.png":"data:image/png;base64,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","b1280.png":"data:image/png;base64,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","a375.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAXcAAAGkCAYAAADKamV/AAAFkklEQVR4Ae3BsamUYQAEwHX5Wrjg4MDAxKJMLcBKXgEvtScTA4ODP7gitAoR1pn58PHT598BYEoDwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMOf8+vkjAGxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmnAD/pS9fv4V/5/v7W/6mBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYM4J8F/6/v4WdjUAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzzvN6BYAtDQBzzuN+CwBbGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYM55Xq8AsKUBYM553G8BYEsDwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMOc/rFQC2NADMOY/7LQBsaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDnneb0CwJYGgDnncb8FgC0NAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAw5zyvVwDY0gAw5zzutwCwpQFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOac5/UKAFsaAOacx/0WALY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnPO8XgFgSwPAnPO43wLAlgaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5fwDmCyE0xV3cHgAAAABJRU5ErkJggg==","b375.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAXcAAAGkCAYAAADKamV/AAAFkElEQVR4Ae3BsYmUYQAFwOfja2GDhQUFE7uxmKvDYqzGxOCCHzbYIrQKEd7NzKfPX7/9CQBTGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA55/33rwCwpQFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmHMCfEhfvv8I/8/7z7f8Sw0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcE+BDev/5FnY1AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0Ac871fAWALQ0Ac87jfgsAWxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWDOuZ6vALClAWDOedxvAWBLA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzDnX8xUAtjQAzDmP+y0AbGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA553q+AsCWBoA553G/BYAtDQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMOdcz1cA2NIAMOc87rcAsKUBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmnOv5CgBbGgDmnMf9FgC2NADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJxzPV8BYEsDwJzzuN8CwJYGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOX8B3KUhak7pLt0AAAAASUVORK5CYII="}}</script>
+<script>
+// レポートの操作。結果.json と写真は、id が data の要素が持つ。文字は textContent だけで入れる。
+const data = JSON.parse(document.getElementById('data').textContent);
+const result = data.result;
+const state = { screen: 0, width: 0, paint: false, fixes: false, same: false };
+const el = (tag, props = {}, ...children) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k in e) e[k] = v; else e.setAttribute(k, v);
+  e.append(...children.filter((c) => c !== null && c !== false));
+  return e;
+};
+const groups = ['変わった', '比べられない', '変わらない'];
+const indexes = (g) => result.画面.map((s, i) => (s.結果 === g ? i : -1)).filter((i) => i >= 0);
+const first = groups.flatMap(indexes)[0] ?? 0;
+state.screen = first;
+state.same = result.画面[first]?.結果 === '変わらない';
+
+function item(i) {
+  const s = result.画面[i];
+  return el('button', { type: 'button', 'aria-current': String(i === state.screen), onclick: () => { Object.assign(state, { screen: i, width: 0, fixes: false }); draw(); } },
+    el('span', { textContent: s.名前 }), s.修正 ? el('span', { className: 'fix', textContent: `修正 ${s.修正.length} 件` }) : null);
+}
+function nav() {
+  const out = [];
+  for (const g of ['変わった', '比べられない']) if (indexes(g).length) out.push(el('h2', { textContent: `${g}画面` }), ...indexes(g).map(item));
+  const same = indexes('変わらない');
+  if (same.length) {
+    out.push(el('button', { type: 'button', className: 'open', 'aria-expanded': String(state.same), textContent: state.same ? `変わらない画面 ${same.length} 件を閉じる` : `変わらない画面 ${same.length} 件を開く`, onclick: () => { state.same = !state.same; draw(); } }));
+    if (state.same) out.push(...same.map(item));
+  }
+  return out;
+}
+function zoom(srcs, label) {
+  const dialog = document.getElementById('zoom');
+  const imgs = srcs.map((src, n) => el('img', { src, alt: n ? '' : label, className: n ? 'over' : '' }));
+  dialog.replaceChildren(el('div', { className: 'bar' }, el('button', { type: 'button', textContent: '閉じる', onclick: () => dialog.close() })), el('div', { className: 'full' }, ...imgs));
+  dialog.showModal();
+}
+function shot(title, file, over, missing, width) {
+  if (!file) return el('section', {}, el('h3', { textContent: title }), el('p', { className: 'none', textContent: missing }));
+  const srcs = [data.images[file], ...(over ? [data.images[over]] : [])];
+  const button = el('button', { type: 'button', className: 'shot', title: '元の大きさで見る', onclick: () => zoom(srcs, title) }, ...srcs.map((src, n) => el('img', { src, alt: n ? '' : title, className: n ? 'over' : '' })));
+  button.style.maxWidth = `${width}px`;
+  return el('section', {}, el('h3', { textContent: title }), button);
+}
+function fixes(s) {
+  if (s.修正 === null) return el('section', { className: 'fixes' }, el('h3', { textContent: '修正の記録なし' }));
+  if (!s.修正.length) return el('section', { className: 'fixes' }, el('h3', { textContent: '修正 0 件' }));
+  const shown = state.fixes ? s.修正 : s.修正.slice(0, 5);
+  const rest = s.修正.length - shown.length;
+  return el('section', { className: 'fixes' }, el('h3', { textContent: `このページで行った修正 ${s.修正.length} 件` }),
+    el('ol', {}, ...shown.map((t) => el('li', { textContent: t }))),
+    rest > 0 ? el('button', { type: 'button', textContent: `残り ${rest} 件を開く`, onclick: () => { state.fixes = true; draw(); } }) : null);
+}
+function panel() {
+  const s = result.画面[state.screen];
+  const w = s.幅ごと[state.width];
+  const tools = s.幅ごと.map((x, n) => el('button', { type: 'button', 'aria-pressed': String(n === state.width), textContent: `幅 ${x.幅}px`, onclick: () => { state.width = n; draw(); } }));
+  if (w.違う所) tools.push(el('button', { type: 'button', className: 'paint', 'aria-pressed': String(state.paint), textContent: '違う所に色を付ける', onclick: () => { state.paint = !state.paint; draw(); } }));
+  const missing = w.理由 || '写真がない';
+  return [
+    el('div', { className: 'head' }, el('div', {}, el('h2', { textContent: s.名前 }), s.名前 !== s.パス ? el('p', { className: 'path', textContent: s.パス }) : null), el('div', { className: 'tools' }, ...tools)),
+    w.理由 ? el('p', { className: 'reason', textContent: w.結果 === '比べられない' ? `比べられない理由: ${w.理由}` : w.理由 }) : null,
+    el('div', { className: 'pair' }, shot('作業の前', w.前の写真, null, missing, w.幅), shot('作業の後', w.後の写真, state.paint ? w.違う所 : null, missing, w.幅)),
+    fixes(s),
+  ].filter(Boolean);
+}
+function draw() {
+  document.querySelector('nav').replaceChildren(...nav());
+  document.querySelector('main').replaceChildren(...panel());
+}
+draw();
+</script>
+</body>
+</html>

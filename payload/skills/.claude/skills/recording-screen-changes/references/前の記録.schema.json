@@ -1,0 +1,203 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "撮った日時",
+    "幅",
+    "隠す箇所",
+    "環境",
+    "画面"
+  ],
+  "properties": {
+    "撮った日時": {
+      "type": "string",
+      "minLength": 1
+    },
+    "幅": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "minItems": 1
+    },
+    "隠す箇所": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "パス",
+          "セレクタ"
+        ],
+        "properties": {
+          "パス": {
+            "type": "string",
+            "minLength": 1
+          },
+          "セレクタ": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "環境": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "platform",
+        "browserVersion",
+        "devicePixelRatio",
+        "locale",
+        "timezone"
+      ],
+      "properties": {
+        "platform": {
+          "type": "string",
+          "minLength": 1
+        },
+        "browserVersion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "devicePixelRatio": {
+          "type": "number"
+        },
+        "locale": {
+          "type": "string",
+          "minLength": 1
+        },
+        "timezone": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "画面": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "識別",
+          "番号",
+          "パス",
+          "名前",
+          "利用者",
+          "状態",
+          "理由",
+          "利用者の候補",
+          "写真"
+        ],
+        "properties": {
+          "識別": {
+            "type": "string",
+            "pattern": "^screen-[0-9a-f]{12}$"
+          },
+          "番号": {
+            "type": "string",
+            "pattern": "^画面[0-9]{2,}$"
+          },
+          "パス": {
+            "type": "string",
+            "minLength": 1
+          },
+          "名前": {
+            "type": "string",
+            "minLength": 1
+          },
+          "利用者": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "状態": {
+            "enum": [
+              "撮れた",
+              "安定しない",
+              "開けない"
+            ]
+          },
+          "理由": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "利用者の候補": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "写真": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "幅",
+                "ファイル",
+                "sha256",
+                "安定"
+              ],
+              "properties": {
+                "幅": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "ファイル": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "sha256": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "安定": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "minItems": 1
+          }
+        }
+      },
+      "minItems": 1
+    }
+  }
+}

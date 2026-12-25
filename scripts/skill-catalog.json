@@ -114,6 +114,12 @@
           "cat": "UI"
         },
         {
+          "name": "recording-screen-changes",
+          "ja": "画面を直す作業の前と後の画面を撮り、どう変わったかをレポートにする",
+          "stage": "画面の検査 2",
+          "cat": "UI"
+        },
+        {
           "name": "managing-design-md-rules-from-review-findings",
           "ja": "繰り返し出た指摘を、DESIGN.md の決定の記録に反映する",
           "stage": "画面の検査 3",

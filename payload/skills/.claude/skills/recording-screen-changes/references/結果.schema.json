@@ -1,0 +1,172 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "前の日時",
+    "後の日時",
+    "反映されていない疑い",
+    "画面"
+  ],
+  "properties": {
+    "前の日時": {
+      "type": "string",
+      "minLength": 1
+    },
+    "後の日時": {
+      "type": "string",
+      "minLength": 1
+    },
+    "反映されていない疑い": {
+      "type": "boolean"
+    },
+    "画面": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "識別",
+          "番号",
+          "パス",
+          "名前",
+          "利用者",
+          "結果",
+          "後の状態",
+          "修正",
+          "幅ごと"
+        ],
+        "properties": {
+          "識別": {
+            "type": "string",
+            "pattern": "^screen-[0-9a-f]{12}$"
+          },
+          "番号": {
+            "type": "string",
+            "pattern": "^画面[0-9]{2,}$"
+          },
+          "パス": {
+            "type": "string",
+            "minLength": 1
+          },
+          "名前": {
+            "type": "string",
+            "minLength": 1
+          },
+          "利用者": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "結果": {
+            "enum": [
+              "変わった",
+              "変わらない",
+              "比べられない"
+            ]
+          },
+          "後の状態": {
+            "enum": [
+              "撮れた",
+              "安定しない",
+              "開けない"
+            ]
+          },
+          "修正": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "幅ごと": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "幅",
+                "結果",
+                "理由",
+                "前の写真",
+                "後の写真",
+                "違う所"
+              ],
+              "properties": {
+                "幅": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "結果": {
+                  "enum": [
+                    "変わった",
+                    "変わらない",
+                    "比べられない"
+                  ]
+                },
+                "理由": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "前の写真": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "後の写真": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "違う所": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "minItems": 1
+          }
+        }
+      },
+      "minItems": 1
+    }
+  }
+}

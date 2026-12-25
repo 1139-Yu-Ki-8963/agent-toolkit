@@ -453,6 +453,21 @@
       ]
     },
     {
+      "id": "recording-screen-changes",
+      "kind": "スキル",
+      "src": "自作",
+      "ja": "画面を直す作業の前と後の画面を撮り、どう変わったかをレポートにする",
+      "allPhases": false,
+      "phases": [
+        "単体テスト"
+      ],
+      "cat": "UI",
+      "views": [
+        "流す",
+        "レビュー"
+      ]
+    },
+    {
       "id": "managing-design-md-rules-from-review-findings",
       "kind": "スキル",
       "src": "自作",

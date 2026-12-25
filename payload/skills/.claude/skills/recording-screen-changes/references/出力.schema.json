@@ -1,0 +1,39 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "アプリのリポジトリ",
+    "証跡のフォルダ",
+    "後のフォルダ",
+    "表示の行"
+  ],
+  "properties": {
+    "アプリのリポジトリ": {
+      "type": "string",
+      "minLength": 1
+    },
+    "証跡のフォルダ": {
+      "type": "string",
+      "minLength": 1
+    },
+    "後のフォルダ": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "表示の行": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1
+    }
+  }
+}
