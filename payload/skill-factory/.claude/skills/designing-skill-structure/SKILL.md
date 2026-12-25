@@ -14,7 +14,7 @@ description: 承認された要件定義書と聞き取りの記録から作業�
   - ユーザーに質問する値は、スキルの分割で初めて生まれ、ユーザーにしか決められない値だけとする。
   - `<skill-writing-rule>` は、`<SKILL.md があるフォルダ>/../../rules/skill-writing/skill-writing-rule/skill-writing-rule.md` を指す。
   - `<skill-making-flow-rule>` は、`<SKILL.md があるフォルダ>/../../rules/skill-making-flow/skill-making-flow-rule.md` を指す。
-  - `<thinking-rule>` は、`<SKILL.md があるフォルダ>/../../rules/thinking/thinking-rule.md` を指す。
+  - `<agent-rule>` は、`<SKILL.md があるフォルダ>/../../rules/agent/agent-rule.md` を指す。
 
 ### 開始時の入力
 
@@ -25,7 +25,7 @@ description: 承認された要件定義書と聞き取りの記録から作業�
 | 出力先のフォルダ | ユーザーのチャット入力 | 任意 | 依頼の文面 | 既定の値を使う(値: 要件定義書のパスのフォルダ、step 2-1) |
 | 規約集 skill-writing-rule | 既存のファイル | 必須 | `<SKILL.md があるフォルダ>/../../rules/skill-writing/skill-writing-rule/skill-writing-rule.md` | 中止する(step 6-1) |
 | 規約集 skill-making-flow-rule | 既存のファイル | 必須 | `<SKILL.md があるフォルダ>/../../rules/skill-making-flow/skill-making-flow-rule.md` | 中止する(step 7-1) |
-| 規約集 thinking-rule | 既存のファイル | 必須 | `<SKILL.md があるフォルダ>/../../rules/thinking/thinking-rule.md` | 中止する(step 8-1) |
+| 規約集 agent-rule | 既存のファイル | 必須 | `<SKILL.md があるフォルダ>/../../rules/agent/agent-rule.md` | 中止する(step 8-1) |
 
 ### 最終出力
 
@@ -40,7 +40,7 @@ description: 承認された要件定義書と聞き取りの記録から作業�
 ## できないこと
 
 - 扱わない依頼: 要件を決める依頼、スキルの phase と step を切る依頼、スキルのファイルを書く依頼
-- 扱えない入力: 読めない要件定義書のパス、章「要求」「受入条件」「リスクに関わる要件」「要件」のどれかを持たない要件定義書、要件定義書と同じフォルダにない聞き取りの記録、章「調査の結果」「調べた範囲」のどちらかを持たない聞き取りの記録、作業の順の表が 0 行の要件定義書、読めない規約集 skill-writing-rule、skill-making-flow-rule、thinking-rule
+- 扱えない入力: 読めない要件定義書のパス、章「要求」「受入条件」「リスクに関わる要件」「要件」のどれかを持たない要件定義書、要件定義書と同じフォルダにない聞き取りの記録、章「調査の結果」「調べた範囲」のどちらかを持たない聞き取りの記録、作業の順の表が 0 行の要件定義書、読めない規約集 skill-writing-rule、skill-making-flow-rule、agent-rule
 
 ## 使い方の例
 
@@ -310,8 +310,8 @@ step 7-3 から戻ったときは、「直した下書き」を「突き合わ�
 ### step 8-1 分割で生まれ、ユーザーにしか決められない値を決める [AI]
 
 リファレンス `references/分割設計書の雛形と判定の基準.md` を、ファイルを読むツールで全文読み、リファレンス `references/分割設計書の雛形と判定の基準.md` の「分割で生まれた値の質問の基準」の章を使う。
-`<thinking-rule>`(規約集 thinking-rule)を、ファイルを読むツールで全文読む。
-読めないときは、中止する。理由: <thinking-rule> を読めない。ユーザーが次にすること: 規約集 thinking-rule のファイルがあるかを確かめてから、もう一度実行する。
+`<agent-rule>`(規約集 agent-rule)を、ファイルを読むツールで全文読む。
+読めないときは、中止する。理由: <agent-rule> を読めない。ユーザーが次にすること: 規約集 agent-rule のファイルがあるかを確かめてから、もう一度実行する。
 「受け渡しを通った下書き」の値を、「要件定義書の内容」と「聞き取りの記録の内容」と比べ、章の「質問にする値」の 3 つの条件をすべて満たす値を決める。
 スキルが 1 本のときと、決めた値が 0 件のときは、空の一覧を「質問の一覧」にする。
 決めた値の 1 件ごとに、その値の質問を、章の「質問の作り方」のとおりに作り、「質問の一覧」(番号、下書きの章と項目、質問の文の組の一覧)に加える。番号は、章 5 の行の数の次の番号から振り、章 5 に答えがある値は、質問にしない。
