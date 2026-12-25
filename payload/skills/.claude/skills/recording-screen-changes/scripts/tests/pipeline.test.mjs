@@ -48,7 +48,7 @@ test('作業の前と後の撮影からレポートまで', { skip: E2E_SKIP, ti
   // 前。設定のファイルは、ないときに初めの値で作り、あるときは書き換えない。
   fs.writeFileSync(settingsFile, JSON.stringify({ 反映の方法: '未記入', 撮る幅: [1280, 375], 隠す箇所: [] }));
   const settingsBefore = fs.readFileSync(settingsFile, 'utf8');
-  const before = ok(run({ 動作: '前', アプリのリポジトリ: repo, 画面: [...screens, { パス: '/jitter' }, { パス: '/admin', 名前: '管理の画面' }, { パス: '/nothing' }] }));
+  const before = ok(run({ 動作: '前', アプリのリポジトリ: repo, 画面: [...screens, { パス: '/jitter' }, { パス: '/moved' }, { パス: '/admin', 名前: '管理の画面' }, { パス: '/nothing' }] }));
   assert.equal(fs.readFileSync(settingsFile, 'utf8'), settingsBefore);
   assert.match(before.stdout, /^証跡のフォルダ: \//);
   assert.match(before.stdout, /反映の方法: 未記入/);
@@ -59,6 +59,8 @@ test('作業の前と後の撮影からレポートまで', { skip: E2E_SKIP, ti
   assert.deepEqual(states['/admin'], ['撮れた', 'boss'], '1 人目で開けない画面は 2 人目で開く');
   assert.equal(states['/jitter'][0], '安定しない');
   assert.equal(states['/nothing'][0], '開けない');
+  assert.equal(states['/moved'][0], '開けない', '転送した先が 404 の画面は開けない');
+  assert.match(record.画面.find((s) => s.パス === '/moved').理由, /404/);
   assert.equal(record.画面.at(-1).写真[0].ファイル, null);
   assert.equal(fs.readFileSync(path.join(repo, 'e2e', 'reports', '作業の前後', '.gitignore'), 'utf8'), '*\n');
   assert.ok(!fs.existsSync(path.join(e2e, 'cases')), '一時のテストが残らない');

@@ -70,9 +70,9 @@ description: 画面のコードを直す作業の前と後に画面の写真を�
 | npm | 前提 | なし | なし | `npm --version` | 1-4 |
 | pixelmatch | スキルごとのツール | 8.0.0 | `index.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','pixelmatch');process.exit(f.existsSync(p.join(d,'index.js'))&&require(p.join(d,'package.json')).version==='8.0.0'?0:1)" "<ツールのフォルダ>"` | 3-1 |
 | pngjs | スキルごとのツール | 7.0.0 | `lib/png.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','pngjs');process.exit(f.existsSync(p.join(d,'lib','png.js'))&&require(p.join(d,'package.json')).version==='7.0.0'?0:1)" "<ツールのフォルダ>"` | 3-1 |
-| ajv | スキルごとのツール | 8.20.0 | `dist/ajv.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv');process.exit(f.existsSync(p.join(d,'dist','ajv.js'))&&require(p.join(d,'package.json')).version==='8.20.0'?0:1)" "<ツールのフォルダ>"` | 3-1、3-2 |
-| ajv-formats | スキルごとのツール | 3.0.1 | `dist/index.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv-formats');process.exit(f.existsSync(p.join(d,'dist','index.js'))&&require(p.join(d,'package.json')).version==='3.0.1'?0:1)" "<ツールのフォルダ>"` | 3-1、3-2 |
-| ajv-keywords | スキルごとのツール | 5.1.0 | `dist/index.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv-keywords');process.exit(f.existsSync(p.join(d,'dist','index.js'))&&require(p.join(d,'package.json')).version==='5.1.0'?0:1)" "<ツールのフォルダ>"` | 3-1、3-2 |
+| ajv | スキルごとのツール | 8.20.0 | `dist/ajv.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv');process.exit(f.existsSync(p.join(d,'dist','ajv.js'))&&require(p.join(d,'package.json')).version==='8.20.0'?0:1)" "<ツールのフォルダ>"` | 2-3、3-1、3-2 |
+| ajv-formats | スキルごとのツール | 3.0.1 | `dist/index.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv-formats');process.exit(f.existsSync(p.join(d,'dist','index.js'))&&require(p.join(d,'package.json')).version==='3.0.1'?0:1)" "<ツールのフォルダ>"` | 2-3、3-1、3-2 |
+| ajv-keywords | スキルごとのツール | 5.1.0 | `dist/index.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv-keywords');process.exit(f.existsSync(p.join(d,'dist','index.js'))&&require(p.join(d,'package.json')).version==='5.1.0'?0:1)" "<ツールのフォルダ>"` | 2-3、3-1、3-2 |
 
 インストールの方法:
 
@@ -121,7 +121,7 @@ OS ごとのインストールのコマンド:
 
 質問: <不足しているツールの名前の一覧> がないか、版が表と違います。インストールしますか。スキルごとのツールは、"<ツールのフォルダ>" に入ります。そのフォルダに、.gitignore、package.json、package-lock.json、node_modules/ ができます。(1 つだけ選ぶ。選択肢にない回答: 同じ質問をもう一度表示する)
 質問の後ろに追加する文: `winget install OpenJS.NodeJS.LTS` は、管理者の権限を求めます。
-- インストールする(推奨)→ step 1-4。理由: step 3-1 と 3-2 の実行に、このツールが要るため。
+- インストールする(推奨)→ step 1-4。理由: step 2-3、3-1、3-2 の実行に、このツールが要るため。
 - やめる → 中止。理由: <不足しているツールの名前の一覧> がないか、版が表と違う。ユーザーが次にすること: インストールしてから、もう一度実行する。
 
 ### step 1-4 不足している前提ツールをインストールする [固定]

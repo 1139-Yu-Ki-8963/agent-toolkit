@@ -16,9 +16,10 @@ for (const c of job.captures) {
       await browser.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
       await browser.setViewport({ width: c.width, height: job.startHeight });
       // 開いた画面の応答コードを、開く前から待ち受ける。
-      const path = new URL(c.url, 'http://x').pathname;
-      const answered = browser.waitForResponse((r: any) => r.request.method === 'GET' && new URL(r.request.url).pathname === path, { timeout: 15_000 })
-        .then((r: any) => Number(typeof r.status === 'function' ? r.status() : r.status), () => 0);
+      // 新しいページで最初に届く、転送(300 番台)でない応答が、開いた画面の本体の応答になる。
+      const codeOf = (r: any) => Number(typeof r.status === 'function' ? r.status() : r.status);
+      const answered = browser.waitForResponse((r: any) => r.request.method === 'GET' && !(codeOf(r) >= 300 && codeOf(r) < 400), { timeout: 15_000 })
+        .then(codeOf, () => 0);
       await app.open(c.url);
       const status = await answered;
       const opened: any = status >= 400 ? { reason: `応答が ${status}` } : await browser.evaluate(job.openScript, { url: c.url });

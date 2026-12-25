@@ -22,6 +22,8 @@ http.createServer((req, res) => {
   }
   if (url === '/login') return res.end(page('<h1>ログイン</h1><form method="post" action="/login"><label>ID<input type="text" name="id"></label><label>パスワード<input type="password" name="pw"></label><button>入る</button></form>'));
   if (url === '/home') return res.end(page('<h1>ホーム</h1>'));
+  // 末尾の / へ転送した先が 404 の画面。見出しに権限の文を持たない。
+  if (url === '/moved') { res.writeHead(301, { location: '/moved/' }); return res.end(); }
   if (url === '/admin') {
     if (user !== 'boss' || variant === 'c') { res.statusCode = 403; return res.end(page('<h1>権限がありません</h1>')); }
     return res.end(page('<h1>管理の画面</h1>'));
