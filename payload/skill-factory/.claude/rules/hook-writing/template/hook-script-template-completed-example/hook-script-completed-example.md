@@ -13,6 +13,8 @@ paths:
 "use strict";
 const fs = require("fs");
 const path = require("path");
+const { runTextlint } = require("./post-tool-use-write-file/run-textlint.js");
+const { htmlText } = require("./post-tool-use-write-file/html-text.js");
 
 const EVENT = "PostToolUse";
 const PROMPT_DIR = path.join(__dirname, "post-tool-use-write-file");
@@ -25,14 +27,8 @@ function isMarkdown(filePath) {
   return typeof filePath === "string" && filePath.endsWith(".md");
 }
 
-function isRule(filePath) {
-  return isMarkdown(filePath) && /\/rules\/.+\.md$/.test(filePath);
-}
-
-function remindPinkElephants(input) {
-  const filePath = input.tool_input && input.tool_input.file_path;
-  if (!isRule(filePath)) return [];
-  return [{ kind: "prompt", source: "remindPinkElephants", text: readPrompt("remind-pink-elephants.md").replace("<ファイルのパス>", filePath) }];
+function isHtml(filePath) {
+  return typeof filePath === "string" && /\.html?$/i.test(filePath);
 }
 
 function checkLinks(input, text) {
@@ -103,71 +99,32 @@ function checkHookTests(input) {
   return [{ kind: "violation", source: "checkHookTests", text: "README の検査の表の列「テスト」の名前が、" + path.relative(hook.hooksDir, testFile) + " にない: " + missing.join("、") + "。規約集 hook-writing-rule の規則「スクリプト、README、点検の依頼の文が持つもの」により、テストは検査ごとに列「テスト」の名前を持つ。" }];
 }
 
-const RULES_DIR = path.join(__dirname, "..", "rules");
-const ALWAYS_CHECKED_RULES = ["text-writing/text-writing-rule.md"];
-
-// 全体の規約集のフォルダと、開いているプロジェクトの .claude/rules/(そのプロジェクトにだけ置く規約集)
-function ruleDirs() {
-  const dirs = [RULES_DIR];
-  const project = process.env.CLAUDE_PROJECT_DIR;
-  if (project) dirs.push(path.join(project, ".claude", "rules"));
-  return dirs.filter((dir) => fs.existsSync(dir));
-}
-
-function listRuleFiles(dir) {
-  const files = [];
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (fs.statSync(full).isDirectory()) files.push(...listRuleFiles(full));
-    else if (entry.name.endsWith(".md") && !full.includes("-completed-example")) files.push(full);
-  }
-  return files;
-}
-
-// リンクで 2 つのフォルダに同じ規約集があるときは、実体のパスで 1 本にする
-function allRuleFiles() {
-  const byReal = new Map();
-  for (const dir of ruleDirs()) for (const file of listRuleFiles(dir)) {
-    const real = fs.realpathSync(file);
-    if (!byReal.has(real)) byReal.set(real, file);
-  }
-  return [...byReal.values()];
-}
-
-function readPaths(ruleFile) {
-  const text = fs.readFileSync(ruleFile, "utf8");
-  const m = text.match(/^---\n([\s\S]*?)\n---/);
-  if (!m) return [];
-  return [...m[1].matchAll(/^\s*-\s*"?([^"\n]+?)"?\s*$/gm)].map((x) => x[1]);
-}
-
-function globToRegExp(glob) {
-  const escaped = glob.replace(/[.+^${}()|[\]\\]/g, "\\$&");
-  const body = escaped
-    .replace(/\*\*\//g, "\u0001")
-    .replace(/\*\*/g, "\u0002")
-    .replace(/\*/g, "[^/]*")
-    .replace(/\u0001/g, "(?:.*/)?")
-    .replace(/\u0002/g, ".*");
-  return new RegExp("(^|/)" + body + "$");
-}
-
-function matchingRules(filePath) {
-  const target = filePath.split(path.sep).join("/");
-  const matched = allRuleFiles().filter((rule) => readPaths(rule).some((glob) => globToRegExp(glob).test(target)));
-  const always = ALWAYS_CHECKED_RULES.map((rel) => path.join(RULES_DIR, rel));
-  return [...new Set([...always, ...matched])];
-}
-
-function requestRuleCheck(input) {
+// 禁止語の検査。textlint の実行は、run-textlint.js に置く。
+// HTML は、html-text.js が取り出した見える文(script と style の外の文、alt、title、aria-label、placeholder の値、script の中の日本語の文字列)を、
+// HTML と同じ行の数の一時のテキストのファイルに書いて、textlint にかける
+function checkBannedWords(input) {
   const filePath = input.tool_input && input.tool_input.file_path;
-  if (!isMarkdown(filePath)) return [];
-  const rules = matchingRules(filePath).join("\n");
-  const text = readPrompt("request-rule-check.md").replace("<ファイルのパス>", filePath).replace("<規約集のパスの一覧>", rules);
-  return [{ kind: "prompt", source: "requestRuleCheck", text }];
+  if (!(isMarkdown(filePath) || isHtml(filePath)) || !fs.existsSync(filePath)) return [];
+  let r;
+  if (isHtml(filePath)) {
+    const dir = fs.mkdtempSync(path.join(require("os").tmpdir(), "post-tool-use-html-"));
+    const file = path.join(dir, path.basename(filePath) + ".txt");
+    fs.writeFileSync(file, htmlText(fs.readFileSync(filePath, "utf8")));
+    r = runTextlint(file);
+    fs.rmSync(dir, { recursive: true, force: true });
+    if (r.status === "violation") r.output = r.output.split(file).join(filePath);
+  } else {
+    r = runTextlint(filePath);
+  }
+  if (r.status === "ok") return [];
+  if (r.status === "missing") {
+    return [{ kind: "prompt", source: "checkBannedWords", text: "禁止語の検査をしていない。textlint が " + r.bin + " にない。ユーザーに sudo sh ~/agent-home/config/nix/apply.sh の実行を頼む。" }];
+  }
+  const where = isHtml(filePath) ? "指摘の行の番号は、HTML の行の番号。" : "";
+  return [{ kind: "violation", source: "checkBannedWords", text: "禁止語がある。指摘のメッセージの言い換えで直す。" + where + "\n" + r.output }];
 }
 
-const CHECKS = [remindPinkElephants, checkLinks, checkHookRequires, checkHookTests, requestRuleCheck];
+const CHECKS = [checkLinks, checkHookRequires, checkHookTests, checkBannedWords];
 
 function summarize(results) {
   const lines = [];
