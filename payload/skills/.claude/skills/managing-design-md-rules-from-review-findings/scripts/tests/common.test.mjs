@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { DESIGN_MD } from '../make-sample.mjs';
-import { parseArgs, parseDesignMd, writeJson, norm, nowStamp } from '../common.mjs';
+import { StopError, guardShape, parseArgs, parseDesignMd, writeJson, norm, nowStamp } from '../common.mjs';
 
 test('parseDesignMd は、トークンと規則の塊と節ごとの最大の番号を読む', () => {
   const d = parseDesignMd(DESIGN_MD);
@@ -49,4 +49,8 @@ test('writeJson は、中身が同じときに書かず、false を返す', () =
 test('norm と nowStamp は、空白をそろえ、日時の形を返す', () => {
   assert.equal(norm('  a \n  b '), 'a b');
   assert.match(nowStamp(), /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+});
+
+test('guardShape は、読めないファイルの理由と次にすることを、見出しを重ねずに渡す', () => {
+  assert.throws(() => guardShape('仕分け結果', path.join(os.tmpdir(), 'ない.json')), (e) => e instanceof StopError && e.code === 2 && /読めない/.test(e.message) && !/理由:|ユーザーが次にすること/.test(e.message + e.fix));
 });

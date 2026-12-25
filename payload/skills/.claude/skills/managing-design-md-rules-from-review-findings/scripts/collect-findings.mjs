@@ -56,8 +56,10 @@ function fromUi(folder, projectDir, exclude) {
       if (bad && p['画面']?.file_guessed === true) real = false;
       else if (bad) problems.push(`指摘 ${p.number}: ${bad}`);
     }
+    // 引用のないコードの指摘は、引用の代わりの文が同じファイルで同じになる。別の行の指摘を 1 箇所と数えないように、突き合わせの側がファイルと行から作った指紋の値を識別に使う。前の版は、この指紋も fileQuote/v1 の名前で書くので、名前でなく、行を持たないことで見分ける
+    const byLine = fileName && start === null && p['画面'] === undefined ? Object.values(r.partialFingerprints)[0].split(':')[1] : null;
     findings.push({
-      識別: fileQuote(fileName ?? r.ruleId, quote ?? r.message.text), 番号: '', 単位: r.ruleId, 規則の文: ruleText.get(r.ruleId),
+      識別: byLine ? `fileQuote/v1:${byLine}` : fileQuote(fileName ?? r.ruleId, quote ?? r.message.text), 番号: '', 単位: r.ruleId, 規則の文: ruleText.get(r.ruleId),
       重さ: p['重さ'], ファイル: fileName, 行: real ? start : null, 引用: real ? quote : null, 画面の指摘: p['画面'] !== undefined, 文: r.message.text,
     });
   }

@@ -147,6 +147,26 @@ test('指紋の名前が 3 種類ある一覧の指摘を、1 件も落とさず
   assert.deepEqual(found.map((f) => [f.行, f.引用]), [[null, null], [2, 'color: #333333;'], [null, null], [null, null], [1, '<input name="title">'], [2, '<input name="nick">']]);
 });
 
+test('行だけで識別する指摘が同じファイルに 2 件あるときは、2 箇所と数え、同じ行の指摘は 1 箇所と数える', { skip: AJV_SKIP }, () => {
+  const { project, rec } = fresh('k');
+  const { folder } = placeThreeNames(project, (results) => {
+    const base = results.find((r) => r.partialFingerprints['fileLine/v1']);
+    const number = Math.max(...results.map((r) => r.properties.number));
+    // 1 件目は別の行、2 件目は元の指摘と同じ行とする
+    for (const [i, print] of [`fileLine/v1:${'b'.repeat(32)}`, base.partialFingerprints['fileLine/v1']].entries()) {
+      const copy = structuredClone(base);
+      copy.partialFingerprints = { 'fileLine/v1': print };
+      copy.properties.number = number + 1 + i;
+      results.push(copy);
+    }
+  });
+  collect(project, rec, { ui: [folder] });
+  const run = readJson(path.join(rec, '指摘の回の記録.json')).回[0];
+  assert.equal(run.指摘.length, 8);
+  const [unit] = classify({ runs: [run], log: { 記録: [] }, design: parseDesignMd(DESIGN_MD) }).単位;
+  assert.equal(unit.箇所数, 7);
+});
+
 test('前の版の、指紋の名前が fileQuote/v1 だけの一覧も、1 件も落とさずに取り込む', { skip: AJV_SKIP }, () => {
   const { project, rec } = fresh('h');
   const placed = placeThreeNames(project, (results) => {

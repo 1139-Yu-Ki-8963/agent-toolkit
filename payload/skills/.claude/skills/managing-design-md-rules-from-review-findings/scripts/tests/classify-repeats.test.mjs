@@ -6,6 +6,7 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { DESIGN_MD } from '../make-sample.mjs';
@@ -64,7 +65,7 @@ test('規則の番号の形の単位で、DESIGN.md に生きた規則がなけ�
 });
 
 test('引数が足りないときは、終了コード 2 で標準エラーに直し方を出す', () => {
-  const r = spawnSync(process.execPath, [path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'classify-repeats.mjs'), 'x'], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'classify-repeats.mjs'), 'x'], { encoding: 'utf8' });
   assert.equal(r.status, 2);
   assert.match(r.stderr, /ユーザーが次にすること:/);
 });

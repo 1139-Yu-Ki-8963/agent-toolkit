@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: check-links.mjs の終了コードが、番号と引用がつながるときに 0、つながらないときに 1、つながりの一覧の形の違いと引数の誤りで 2 になり、外れの行が場所と直し方を持つかを確かめる
 // 引数: なし
-// 読むもの: なし
+// 読むもの: ../check-links.mjs と、load-ajv.mjs が読む ../../.tools/node_modules(環境変数 SKILL_DATA_CHECK_TOOLS があるときは、そのフォルダ)の Ajv 一式
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import test from 'node:test';
@@ -57,10 +57,17 @@ test('check-links.mjs は、番号と引用がつながるときに 0、つな�
     const noArr = run(links, w('配列なし.json', { 指摘: 1 }), base);
     assert.equal(noArr.status, 1, '配列でないとき');
     assert.ok(noArr.stderr.includes('/参照:') && noArr.stderr.includes('/指摘:'), '配列の外れの場所');
-    assert.equal(run(w('形違い.json', { つながり: [{ 種類: '番号' }] }), good, base).status, 2, '一覧の形が違う');
-    assert.equal(run(links, path.join(tmp, 'ない.json'), base).status, 2, 'JSON が読めない');
-    assert.equal(run(links, good).status, 2, '引数が足りない');
-    assert.ok(run(links, good).stderr.includes('直し方'), '引数の誤りの文');
+    // 終了コード 2 の文は、理由の行と次にすることの行の、ちょうど 2 行とする
+    const two = (r, words) => { assert.equal(r.status, 2, r.stderr); assert.match(r.stderr, /^理由: [^\n]+。\nユーザーが次にすること: [^\n]+\n$/); for (const x of words) assert.ok(r.stderr.includes(x), `${x}: ${r.stderr}`); };
+    // 必須の欄が 4 つない一覧は、外れが 2 件以上になる。それでも理由の行は 1 行
+    const shape = run(w('形違い.json', { つながり: [{ 種類: '番号' }] }), good, base);
+    two(shape, ['つながりの一覧の形が違う', '一覧の欄を内蔵の形に合わせる']);
+    assert.ok(shape.stderr.split('つながりの一覧の形が違う').length > 2, '外れの全件を理由の行に持つ: ' + shape.stderr);
+    two(run(links, path.join(tmp, 'ない.json'), base), ['確かめる JSON', 'ない.json']);
+    two(run(links, good, path.join(tmp, 'ない基準')), ['基準フォルダ', 'フォルダのパスを直す']);
+    two(run(links, good), ['引数が 3 つでない', 'node check-links.mjs']);
+    // Ajv 一式がないとき。load-ajv.mjs の 1 行の文も、2 行に分かれる
+    two(spawnSync(process.execPath, [script, links, good, base], { encoding: 'utf8', env: { ...process.env, SKILL_DATA_CHECK_TOOLS: path.join(tmp, 'ない') } }), ['Ajv を入れていない', '前提ツールのインストールを行う']);
     console.log('check-links.test.mjs: すべて合格');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });

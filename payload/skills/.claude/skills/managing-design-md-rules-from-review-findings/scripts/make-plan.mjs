@@ -1,18 +1,24 @@
 #!/usr/bin/env node
 // 目的: 仕分け結果と判断の結果から、書き戻しの案(規則の追加、規則の強化、機械へ移す、剪定)を作り、案の JSON と見るだけの HTML を書く。決定の記録に書いたあとの形を、一時ファイルで確かめる
 // 引数: "<プロジェクトのフォルダ>" "<記録の置き場>" "<仕分け結果.json>" "<判断の結果.json>" "<結果のフォルダ>"
-// 読むもの: 引数の 2 つの JSON、<プロジェクトのフォルダ>/DESIGN.md と DESIGN.mdの決定の記録.json、<記録の置き場>/指摘の回の記録.json、assets/skill-output.css と assets/skill-output-theme.js
+// 読むもの: 引数の 2 つの JSON、<プロジェクトのフォルダ>/DESIGN.md と DESIGN.mdの決定の記録.json(前の版の記録は、識別と行を補って読む)、<記録の置き場>/指摘の回の記録.json、assets/skill-output.css と assets/skill-output-theme.js
 // 書くもの: <結果のフォルダ>/書き戻しの案.json と 書き戻しの案.html。標準出力に、案の件数、聞き取りの組(10 件ずつ)、機械へ移せない単位の JSON。形の確かめの一時ファイルは終わる前に消す
-// 終了コード: 0 は書いた。1 は形の外れか、案の元になる規則が DESIGN.md にも決定の記録にない。2 は引数の誤りか、読めないファイル
+// 終了コード: 0 は書いた。1 は形の外れか、決定の記録の中身と合わない番号か、案の元になる規則が DESIGN.md にも決定の記録にない。2 は引数の誤りか、読めないファイル
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SKILL_DIR, StopError, guardShape, main, parseDesignMd, readShaped, readText, sha256, writeJson, writeText } from './common.mjs';
+import { SKILL_DIR, StopError, guardRecordShape, guardShape, main, parseDesignMd, readRecord, readShaped, readText, sha256, writeJson, writeText } from './common.mjs';
+import { addRecordIds } from './record-ids.mjs';
 import { applyPlansToRecord } from './apply-writeback.mjs';
 
 const WEIGHT_ORDER = { 直す: 2, できれば直す: 1 };
 const KIND_ORDER = { 規則の追加: 0, 規則の強化: 1, 機械へ移す: 2, 剪定: 3 };
+
+// 規則の写しから、中身から作る番号を外す。案の形は番号を持たず、番号の付け直しで承認が古くならないようにするため
+function withoutIds(rule) {
+  const { 識別: _id, ...rest } = rule;
+  return { ...rest, 採らなかった決まり: rest.採らなかった決まり.map(({ 識別: _rid, 番号: _no, ...x }) => x) };
+}
 
 // 規則の文と例を 1 行にする(決定の記録の規則の塊は、1 項目 1 行のため)
 const oneLine = (s) => String(s).replace(/\s+/g, ' ').trim();
@@ -22,7 +28,7 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 // 決定の記録の規則 1 件の形の写しを、決定の記録か DESIGN.md の規則の塊から作る
 function baseRule(id, record, design, decisionSource) {
   const inRecord = record.規則.find((r) => r.見出し === id);
-  if (inRecord) return structuredClone(inRecord);
+  if (inRecord) return withoutIds(structuredClone(inRecord));
   const b = design.rules.find((r) => r.見出し === id && !r.消した);
   if (!b) throw new StopError(1, `規則 ${id} が、決定の記録にも DESIGN.md にもない`, 'DESIGN.md を、指摘を出した版に戻すか、その単位を外す');
   const tokens = (b.項目.トークン ?? 'なし') === 'なし' ? [] : b.項目.トークン.split('、').map((t) => t.trim());
@@ -119,17 +125,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (args.length !== 5) throw new StopError(2, '引数が足りない', 'node make-plan.mjs "<プロジェクトのフォルダ>" "<記録の置き場>" "<仕分け結果.json>" "<判断の結果.json>" "<結果のフォルダ>" の形で実行する');
     const [projectDir, recordDir, sortedPath, judgedPath, outDir] = args.map((a) => path.resolve(a));
     const recordPath = path.join(projectDir, 'DESIGN.mdの決定の記録.json');
-    const record = readShaped('DESIGN.mdの決定の記録', recordPath, '決定の記録');
+    const record = readRecord(recordPath);
     const design = parseDesignMd(readText(path.join(projectDir, 'DESIGN.md'), 'DESIGN.md'));
     const runs = readShaped('指摘の回の記録', path.join(recordDir, '指摘の回の記録.json'), '指摘の回の記録').回;
     const { plans, unmovable } = buildPlans({ sorted: readShaped('仕分け結果', sortedPath, '仕分け結果'), judged: readShaped('判断の結果', judgedPath, '判断の結果'), record, design });
-    // 書いたあとの決定の記録が形に合うかを、一時ファイルで先に確かめる
-    const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-plan-'));
-    try {
-      const tmpFile = path.join(tmp, 'DESIGN.mdの決定の記録.json');
-      writeJson(tmpFile, applyPlansToRecord(record, plans));
-      guardShape('DESIGN.mdの決定の記録', tmpFile);
-    } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+    // 書いたあとの決定の記録が形に合うかを、先に確かめる
+    guardRecordShape(addRecordIds(applyPlansToRecord(record, plans)));
     const when = runs.at(-1).日時;
     const planPath = path.join(outDir, '書き戻しの案.json');
     writeJson(planPath, { 作った日時: when, 案: plans });

@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // 目的: 承認が今の案の内容のハッシュと合う案だけを、決定の記録.json と書き戻しの記録.json に書き、結果の表示の文を標準出力に出す。承認が古い案、未回答の案、却下の案は書かない
 // 引数: "<プロジェクトのフォルダ>" "<記録の置き場>" "<書き戻しの案.json>" [--決めた日 <YYYY-MM-DD。既定は今日>]
-// 読むもの: 書き戻しの案.json、<記録の置き場>/承認の記録.json、指摘の回の記録.json、書き戻しの記録.json(あるときだけ)、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json と design-inventory-results/ の最も新しいフォルダの画面の見た目の現状調査結果.json
-// 書くもの: <プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json(書く案があるときだけ)、<記録の置き場>/書き戻しの記録.json(追記だけ)。書く前に、形とつながりを一時ファイルで確かめる。一時ファイルは終わる前に消す
-// 終了コード: 0 は書いたか、書く案がなかった。1 は形かつながりの外れ(何も書かない)。2 は引数の誤りか、読めないファイル、画面の見た目の現状調査結果がない
+// 読むもの: 書き戻しの案.json、<記録の置き場>/承認の記録.json、指摘の回の記録.json、書き戻しの記録.json(あるときだけ)、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json と、その根拠が指すファイル、design-inventory-results/ の最も新しいフォルダの画面の見た目の現状調査結果.json
+// 書くもの: <プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json(書く案があるときだけ)、<記録の置き場>/書き戻しの記録.json(追記だけ)。決定の記録は、前の版の記録に識別と行を補って読み、番号を付け直して書く。書く前に、形(一時ファイル)とつながりを確かめる。一時ファイルは終わる前に消す
+// 終了コード: 0 は書いたか、書く案がなかった。1 は形かつながりの外れか、中身と合わない番号(何も書かない)。2 は引数の誤りか、読めないファイル、画面の見た目の現状調査結果がない
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { StopError, guardLinks, guardShape, main, parseArgs, readShaped, sha256, writeJson } from './common.mjs';
+import { StopError, guardRecordLinks, guardRecordShape, guardShape, main, parseArgs, readRecord, readShaped, sha256, writeJson } from './common.mjs';
+import { addRecordIds } from './record-ids.mjs';
 
 const KIND_TO_LOG = { 規則の追加: '書き戻した', 規則の強化: '書き戻した', 機械へ移す: '移した', 剪定: '剪定した' };
 
@@ -32,7 +32,7 @@ export function applyPlansToRecord(record, plans) {
 // 最も新しい画面の見た目の現状調査結果のフォルダ(つながりの確かめの基準)を決める
 export function inventoryDir(projectDir) {
   const root = path.join(projectDir, 'design-inventory-results');
-  const names = fs.existsSync(root) ? fs.readdirSync(root).filter((n) => fs.existsSync(path.join(root, n, '画面の見た目の現状調査結果.json'))).sort() : [];
+  const names = fs.existsSync(root) ? fs.readdirSync(root).filter((n) => fs.existsSync(path.join(root, n, '画面の見た目の現状調査結果.json'))).sort() : []; // フォルダの名前は日時なので、名前の順の最後が最も新しい
   if (!names.length) throw new StopError(2, `${root} の下に画面の見た目の現状調査結果.json がない`, 'スキル reporting-repository-design-inventory を流してから、もう一度実行する');
   return path.join(root, names.at(-1));
 }
@@ -55,14 +55,11 @@ export function apply(projectDir, recordDir, planPath, day) {
   show('却下の案', status.却下);
   if (status.書く.length) {
     const recordPath = path.join(projectDir, 'DESIGN.mdの決定の記録.json');
-    const next = applyPlansToRecord(readShaped('DESIGN.mdの決定の記録', recordPath, '決定の記録'), status.書く);
-    const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'writeback-'));
-    try {
-      const tmpFile = path.join(tmp, 'DESIGN.mdの決定の記録.json');
-      writeJson(tmpFile, next);
-      guardShape('DESIGN.mdの決定の記録', tmpFile);
-      guardLinks('DESIGN.mdの決定の記録', tmpFile, inventoryDir(projectDir));
-    } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+    // 規則を変えると通し番号の並びが変わるので、書く直前に番号を付け直す
+    const before = readRecord(recordPath);
+    const next = addRecordIds(applyPlansToRecord(structuredClone(before), status.書く));
+    guardRecordShape(next);
+    guardRecordLinks(next, before, inventoryDir(projectDir), projectDir);
     const wrote = writeJson(recordPath, next);
     lines.push(`- 決定の記録: ${path.relative(projectDir, recordPath)}(${wrote ? '書き換えた' : '変更なし'})`);
     const runsPath = path.join(recordDir, '指摘の回の記録.json');
@@ -95,6 +92,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const { positional, named } = parseArgs(process.argv.slice(2));
     if (positional.length !== 3) throw new StopError(2, '引数が足りない', 'node apply-writeback.mjs "<プロジェクトのフォルダ>" "<記録の置き場>" "<書き戻しの案.json>" の形で実行する');
     const day = named['決めた日']?.[0] ?? today();
+    // --決めた日 は、記録の欄「決めた日」の形(YYYY-MM-DD)だけを受ける
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new StopError(2, `--決めた日 の値 ${day} が YYYY-MM-DD の形でない`, '日付を YYYY-MM-DD の形で渡す');
     const [projectDir, recordDir, planPath] = positional.map((p) => path.resolve(p));
     console.log(apply(projectDir, recordDir, planPath, day));

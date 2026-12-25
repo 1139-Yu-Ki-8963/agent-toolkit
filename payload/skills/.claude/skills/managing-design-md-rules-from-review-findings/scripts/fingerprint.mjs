@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const KEY = 'fileQuote/v1';
-// ファイルのパスに含まれる ~ と / を、区切りと取り違えないように、決まった文字に置き換える
+// 欄の名前に含まれる ~ と / を、外れの場所を示すパスの区切りと取り違えないように、決まった文字に置き換える
 const esc = (s) => String(s).replace(/~/g, '~0').replace(/\//g, '~1');
 
 export function fileQuote(file, quote) {

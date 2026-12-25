@@ -10,6 +10,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { HERE, StopError, main, writeJson } from './common.mjs';
+import { addRecordIds } from './record-ids.mjs';
 import { fileQuote } from './fingerprint.mjs';
 
 export const SAMPLE_DAY = '2026-12-20';
@@ -71,12 +72,12 @@ const sh = (cwd, args) => execFileSync(process.execPath, args, { cwd, encoding: 
 
 export function decisionRecord() {
   const zero = { Colors: 0, Typography: 0, Layout: 0, Elevation: 0, Shapes: 0, Motion: 0, Components: 0, Accessibility: 0 };
-  return {
+  return addRecordIds({
     値: [], 部品: [], プロジェクト: { name: '見本の画面', description: '架空の画面の見本', 'Overview の文': [] },
     出典: [{ '文書の id': 'S1', 題名: '見本のルール', 場所: 'rules/sample.md', version: '1', 状態: '決定の記録' }],
     '既にある DESIGN.md': { 形: 'front matter のトークンの形', 出典: [], 規則の最大の番号: { ...zero, Colors: 1 }, sha256: 'なし' },
     ルールの文書のトークン: [], 規則: [], 消す規則: [], 入れなかった決まり: [], 雛形: null, 規則の番号の最大: { ...zero, Colors: 1 },
-  };
+  });
 }
 
 // 見本の指摘の一覧(SARIF)を 1 つ書く。results は、{ruleId、file、line、quote} の並び
@@ -116,7 +117,7 @@ export function writeProject(projectDir) {
   for (const [name, color] of [['a', '#333333'], ['b', '#444444'], ['c', '#555555']]) fs.writeFileSync(path.join(projectDir, 'src', `${name}.css`), `.${name} {\n  color: ${color};\n}\n`);
   writeJson(path.join(projectDir, 'DESIGN.mdの決定の記録.json'), decisionRecord());
   // つながりの確かめが指す先として、値と部品のまとまりを 0 件で持つ、最小の画面の見た目の現状調査結果の代わりのファイルを置く
-  writeJson(path.join(projectDir, 'design-inventory-results', '2026-12-01-0900', '画面の見た目の現状調査結果.json'), { 値: [], 部品のまとまり: [] });
+  writeJson(path.join(projectDir, 'design-inventory-results', '2026-12-01-0900', '画面の見た目の現状調査結果.json'), { 値: {}, 部品: [], 部品のまとまり: [] });
 }
 
 export function build(out, stopAfter = 3) {

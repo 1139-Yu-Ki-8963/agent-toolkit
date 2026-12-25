@@ -1,14 +1,18 @@
 #!/usr/bin/env node
-// 目的: このスキルのスクリプトが import して使う部品。JSON の読み書き、形の確かめ、DESIGN.md の読み取り、ハッシュ、失敗の表示をまとめる
+// 目的: このスキルのスクリプトが import して使う部品。JSON の読み書き、形の確かめ、決定の記録の読み込みとつながりの確かめ、DESIGN.md の読み取り、ハッシュ、失敗の表示をまとめる
 // 引数: なし(import して使う)
-// 読むもの: 引数で渡されたファイル。形の確かめは、同じフォルダの check-shape.mjs を呼ぶ
-// 書くもの: writeJson に渡されたファイルだけ
+// 読むもの: 引数で渡されたファイルと references/ の形のファイルとつながりの一覧。形の確かめは、同じフォルダの check-shape.mjs を呼ぶ。決定の記録のつながりの確かめは、画面の見た目の現状調査結果.json と、根拠が指すプロジェクトのファイルも読む
+// 書くもの: writeJson と writeText に渡されたファイル。決定の記録の形の確かめは、一時ファイルを書き、終わる前に消す
 // 終了コード: 該当なし(import して使う部品。失敗の表示と終了は fail が行う)
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { INVENTORY_NAME } from './inventory-file.mjs';
+import { fillRecordIds, recordIdProblems } from './record-ids.mjs';
+import { recordLinkLines } from './record-links.mjs';
 
 export const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const SKILL_DIR = path.dirname(HERE);
@@ -43,11 +47,18 @@ export function writeJson(p, data) {
   return true;
 }
 
+// 確かめのスクリプトの終了コード 2 の表示を、理由と次にすることに分けて、StopError にする。そのまま包むと、見出しの行が 2 回ずつ出る
+function unchecked(what, stderr, fix) {
+  // 子のスクリプトの「理由: 」と「ユーザーが次にすること: 」の行から、見出しを除いた文を取り出すため
+  const part = (label) => stderr.match(new RegExp(`^${label}: (.*)$`, 'm'))?.[1];
+  return new StopError(2, `${what}: ${part('理由') ?? stderr.trim()}`, part('ユーザーが次にすること') ?? fix);
+}
+
 // 形のファイル(references/<形の名前>.schema.json)で JSON のファイルを確かめる。外れたときは StopError を投げる
 export function guardShape(shapeName, jsonPath) {
   const schema = path.join(REFS, `${shapeName}.schema.json`);
   const r = spawnSync(process.execPath, [path.join(HERE, 'check-shape.mjs'), schema, jsonPath], { encoding: 'utf8' });
-  if (r.status === 2) throw new StopError(2, `${path.basename(jsonPath)} を確かめられない:\n${r.stderr.trim()}`, 'パスと JSON の書き方を確かめる');
+  if (r.status === 2) throw unchecked(`${path.basename(jsonPath)} を確かめられない`, r.stderr, 'パスと JSON の書き方を確かめる');
   if (r.status !== 0) throw new StopError(1, `${path.basename(jsonPath)} が形「${shapeName}」に合わない:\n${r.stderr.trim()}`, '外れた欄の値を、形のファイルが決める値に直す');
 }
 
@@ -55,7 +66,7 @@ export function guardShape(shapeName, jsonPath) {
 export function guardLinks(shapeName, jsonPath, baseDir) {
   const list = path.join(REFS, `${shapeName}.つながり.json`);
   const r = spawnSync(process.execPath, [path.join(HERE, 'check-links.mjs'), list, jsonPath, baseDir], { encoding: 'utf8' });
-  if (r.status === 2) throw new StopError(2, `${path.basename(jsonPath)} のつながりを確かめられない:\n${r.stderr.trim()}`, 'パスとつながりの一覧を確かめる');
+  if (r.status === 2) throw unchecked(`${path.basename(jsonPath)} のつながりを確かめられない`, r.stderr, 'パスとつながりの一覧を確かめる');
   if (r.status !== 0) throw new StopError(1, `${path.basename(jsonPath)} のつながりが外れている:\n${r.stderr.trim()}`, '番号の欄を、指す先にある番号に直す');
 }
 
@@ -63,6 +74,41 @@ export function guardLinks(shapeName, jsonPath, baseDir) {
 export function readShaped(shapeName, p, what) {
   guardShape(shapeName, p);
   return readJson(p, what);
+}
+
+// 決定の記録の中身を、一時ファイルに書いて形を確かめる
+export function guardRecordShape(record) {
+  const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'record-shape-'));
+  try {
+    // 外れの表示に記録のファイル名が出るように、一時ファイルも同じ名前にする
+    const file = path.join(tmp, 'DESIGN.mdの決定の記録.json');
+    writeJson(file, record);
+    guardShape('DESIGN.mdの決定の記録', file);
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+}
+
+// 決定の記録を読む。前の版の記録(識別なし)は、識別と行を補ってから形を確かめる。中身と合わない番号があるときは止まる
+export function readRecord(p) {
+  const record = fillRecordIds(readJson(p, '決定の記録'));
+  guardRecordShape(record);
+  // 番号を付け直すと食い違いが消えるので、読んだままの番号を確かめる
+  const problems = recordIdProblems(record);
+  if (problems.length) throw new StopError(1, `${path.basename(p)} の番号が中身と合わない:\n${problems.join('\n')}`, 'スキル generating-design-decision-record を流して、決定の記録を作り直す');
+  return record;
+}
+
+// 決定の記録(record)の番号と根拠の引用が、指す先にあるかを確かめる。before は書き戻す前の記録、inventoryDir は 画面の見た目の現状調査結果.json のフォルダ、projectDir は根拠のファイルの基準のフォルダ
+export function guardRecordLinks(record, before, inventoryDir, projectDir) {
+  // 現状調査結果が壊れているときに、理由と直し方を表示して止まるため、先に読む
+  readJson(path.join(inventoryDir, INVENTORY_NAME), INVENTORY_NAME);
+  const list = readJson(path.join(REFS, 'DESIGN.mdの決定の記録.つながり.json'), 'つながりの一覧').つながり;
+  const of = (kind, data) => recordLinkLines(list.filter((l) => l.種類 === kind), data, inventoryDir, projectDir);
+  // 項目が増えると配列の番号がずれるので、外れの行の場所を除いた文で、書き戻す前と比べる
+  const reason = (line) => line.slice(line.indexOf(': ') + 2);
+  // 前の決定の根拠は、決めた時点の画面の行を指し、指摘を直すと今のファイルから消える。書き戻しが指摘の直しのあとに止まらないように、書き戻す前からある引用の外れを除く
+  const known = new Set(of('引用', before).map(reason));
+  const lines = [...of('番号', record), ...of('引用', record).filter((line) => !known.has(reason(line)))];
+  if (lines.length) throw new StopError(1, `DESIGN.mdの決定の記録.json のつながりが外れている:\n${lines.join('\n')}`, '外れの行の直し方のとおりに決定の記録を直すか、スキル generating-design-decision-record を流し直す');
 }
 
 // テキストのファイルを読む。読めないときは、終了コード 2 の止まり方にする

@@ -24,6 +24,7 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "識別",
           "決定の番号",
           "値の使いみち",
           "トークンの名前",
@@ -34,6 +35,11 @@
           "決めた日"
         ],
         "properties": {
+          "識別": {
+            "type": "string",
+            "pattern": "^dv-[0-9a-f]{16}$",
+            "description": "中身から作る番号。作り方は scripts/record-ids.mjs が決める"
+          },
           "決定の番号": {
             "type": "string",
             "minLength": 1,
@@ -106,6 +112,7 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "識別",
           "決定の番号",
           "タグ",
           "まとまりの内容の番号",
@@ -114,6 +121,11 @@
           "決めた日"
         ],
         "properties": {
+          "識別": {
+            "type": "string",
+            "pattern": "^dp-[0-9a-f]{16}$",
+            "description": "中身から作る番号。作り方は scripts/record-ids.mjs が決める"
+          },
           "決定の番号": {
             "type": "string",
             "minLength": 1,
@@ -250,11 +262,24 @@
             "type": "object",
             "additionalProperties": false,
             "required": [
+              "識別",
+              "番号",
               "文書の id",
               "ファイル",
+              "行",
               "文"
             ],
             "properties": {
+              "識別": {
+                "type": "string",
+                "pattern": "^o-[0-9a-f]{16}$",
+                "description": "中身から作る番号。作り方は scripts/record-ids.mjs が決める"
+              },
+              "番号": {
+                "type": "string",
+                "pattern": "^O\\d{3,}$",
+                "description": "人が読む通し番号"
+              },
               "文書の id": {
                 "type": "string",
                 "minLength": 1,
@@ -266,6 +291,14 @@
                   "null"
                 ],
                 "minLength": 1
+              },
+              "行": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1,
+                "description": "文がある行。前の版の記録から引き継いだ文は null"
               },
               "文": {
                 "type": "string",
@@ -282,6 +315,7 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "識別",
           "文書の id",
           "題名",
           "場所",
@@ -289,6 +323,11 @@
           "状態"
         ],
         "properties": {
+          "識別": {
+            "type": "string",
+            "pattern": "^s-[0-9a-f]{16}$",
+            "description": "中身から作る番号。作り方は scripts/record-ids.mjs が決める"
+          },
           "文書の id": {
             "type": "string",
             "minLength": 1,
@@ -343,12 +382,18 @@
             "type": "object",
             "additionalProperties": false,
             "required": [
+              "識別",
               "文書の id",
               "題名",
               "場所",
               "version"
             ],
             "properties": {
+              "識別": {
+                "type": "string",
+                "pattern": "^s-[0-9a-f]{16}$",
+                "description": "中身から作る番号。作り方は scripts/record-ids.mjs が決める"
+              },
               "文書の id": {
                 "type": "string",
                 "minLength": 1,
@@ -430,11 +475,23 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "識別",
+          "番号",
           "トークンの名前",
           "値",
           "出典"
         ],
         "properties": {
+          "識別": {
+            "type": "string",
+            "pattern": "^t-[0-9a-f]{16}$",
+            "description": "中身から作る番号。作り方は scripts/record-ids.mjs が決める"
+          },
+          "番号": {
+            "type": "string",
+            "pattern": "^T\\d{3,}$",
+            "description": "人が読む通し番号"
+          },
           "トークンの名前": {
             "type": "string",
             "minLength": 1,
@@ -450,6 +507,7 @@
             "required": [
               "文書の id",
               "ファイル",
+              "行",
               "文"
             ],
             "properties": {
@@ -464,6 +522,14 @@
                   "null"
                 ],
                 "minLength": 1
+              },
+              "行": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1,
+                "description": "文がある行。前の版の記録から引き継いだ文は null"
               },
               "文": {
                 "type": "string",
@@ -480,6 +546,7 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "識別",
           "頭の語",
           "番号",
           "見出し",
@@ -494,6 +561,11 @@
           "採らなかった決まり"
         ],
         "properties": {
+          "識別": {
+            "type": "string",
+            "pattern": "^r-[0-9a-f]{16}$",
+            "description": "中身から作る番号。作り方は scripts/record-ids.mjs が決める"
+          },
           "頭の語": {
             "enum": [
               "Colors",
@@ -604,6 +676,8 @@
               "type": "object",
               "additionalProperties": false,
               "required": [
+                "識別",
+                "番号",
                 "文書の id",
                 "ファイル",
                 "行",
@@ -611,6 +685,16 @@
                 "採らなかった理由"
               ],
               "properties": {
+                "識別": {
+                  "type": "string",
+                  "pattern": "^j-[0-9a-f]{16}$",
+                  "description": "中身から作る番号。作り方は scripts/record-ids.mjs が決める"
+                },
+                "番号": {
+                  "type": "string",
+                  "pattern": "^R\\d{3,}$",
+                  "description": "人が読む通し番号"
+                },
                 "文書の id": {
                   "type": "string",
                   "minLength": 1,
@@ -658,6 +742,8 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "識別",
+          "番号",
           "文書の id",
           "ファイル",
           "行",
@@ -665,6 +751,16 @@
           "入れなかった理由"
         ],
         "properties": {
+          "識別": {
+            "type": "string",
+            "pattern": "^e-[0-9a-f]{16}$",
+            "description": "中身から作る番号。作り方は scripts/record-ids.mjs が決める"
+          },
+          "番号": {
+            "type": "string",
+            "pattern": "^E\\d{3,}$",
+            "description": "人が読む通し番号"
+          },
           "文書の id": {
             "type": "string",
             "minLength": 1,
@@ -788,6 +884,7 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "識別",
           "決定の番号",
           "使いみち",
           "標準のタグ",
@@ -803,6 +900,11 @@
           "決めた日"
         ],
         "properties": {
+          "識別": {
+            "type": "string",
+            "pattern": "^dl-[0-9a-f]{16}$",
+            "description": "中身から作る番号。作り方は scripts/record-ids.mjs が決める"
+          },
           "決定の番号": {
             "type": "string",
             "minLength": 1,
