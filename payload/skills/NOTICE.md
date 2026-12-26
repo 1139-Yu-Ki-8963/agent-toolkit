@@ -27,8 +27,8 @@ pstack の skill の Codex 向けの設定のファイル(`agents/openai.yaml`)�
 - 元の作品: break-ui(https://github.com/emilkowalski/skills のフォルダ `skills/break-ui`)
 - 元の作者: Emil Kowalski
 - 元のライセンス: MIT License(下に全文を掲載)
-- このフォルダの skill: `.claude/skills/testing-ui-with-worst-case-data/`
-- 元から変えたこと: 日本語で、skill-factory の雛形(phase と step)の形に作り直した。元の文のうち、AI の動作を変えない文(人物を演じる設定、挨拶、語り口、理由だけの文)を入れなかった。最悪のデータの値を、日本の値だけにした。部品を直す作業を外した。名前を testing-ui-with-worst-case-data に変えた。
+- このフォルダの skill: `.claude/skills/checking-ui-breakage/`
+- 元から変えたこと: 日本語で、skill-factory の雛形(phase と step)の形に作り直した。元の文のうち、AI の動作を変えない文(人物を演じる設定、挨拶、語り口、理由だけの文)を入れなかった。最悪のデータの値を、日本の値だけにした。部品を直す作業を外した。名前を checking-ui-breakage に変えた。
 
 ## gstack から作った skill
 

@@ -1,6 +1,6 @@
 ---
 name: checking-ui-against-design-md
-description: プロジェクトの DESIGN.md の規則を基準に、範囲の中の画面のファイルと画面の写真をレビュアー 2 人に見比べさせ、指摘の一覧を結果のフォルダに書き、頼まれたときは続けて fixing-ui-against-design-md で指摘を直し、直したあとは同じ DESIGN.md で調べ直す。発動する場面は、画面のファイルを作るか直したあとに、「DESIGN.md で画面を突き合わせて」「この画面がデザインの決まりに合っているか調べて」「突き合わせて修正までやって」と頼まれたときと、fixing-ui-against-design-md の直しの報告の「結果のフォルダを調べ直して。プロジェクトのフォルダ: … 直したファイル: …」の文で頼まれたとき。発動しない場面は、画面の見た目の現状調査結果とルールの文書から DESIGN.md を決めて作るとき(決める generating-design-decision-record のあとに、作る generating-design-md-and-system-html を使う)、指摘の一覧の指摘だけを直す依頼(fixing-ui-against-design-md)、Markdown の文書を規約で突き合わせる依頼、最悪のデータで UI を壊す依頼(testing-ui-with-worst-case-data)、UI の磨き込みの助言(emil-design-eng)、UI の案を複数作る依頼。
+description: プロジェクトの DESIGN.md の規則を基準に、範囲の中の画面のファイルと画面の写真をレビュアー 2 人に見比べさせ、指摘の一覧を結果のフォルダに書き、頼まれたときは続けて fixing-ui-against-design-md で指摘を直し、直したあとは同じ DESIGN.md で調べ直す。発動する場面は、画面のファイルを作るか直したあとに、「DESIGN.md で画面を突き合わせて」「この画面がデザインの決まりに合っているか調べて」「突き合わせて修正までやって」と頼まれたときと、fixing-ui-against-design-md の直しの報告の「結果のフォルダを調べ直して。プロジェクトのフォルダ: … 直したファイル: …」の文で頼まれたとき。発動しない場面は、画面の見た目の現状調査結果とルールの文書から DESIGN.md を決めて作るとき(決める generating-design-decision-record のあとに、作る generating-design-md-and-system-html を使う)、指摘の一覧の指摘だけを直す依頼(fixing-ui-against-design-md)、Markdown の文書を規約で突き合わせる依頼、最悪のデータで UI を壊す依頼(checking-ui-breakage)、UI の磨き込みの助言(emil-design-eng)、UI の案を複数作る依頼。
 ---
 
 # DESIGN.md との画面の突き合わせ
@@ -75,7 +75,7 @@ description: プロジェクトの DESIGN.md の規則を基準に、範囲の�
 
 ## できないこと
 
-- 扱わない依頼: 画面の見た目の現状調査結果とルールの文書から DESIGN.md を決めて作る依頼(generating-design-decision-record と generating-design-md-and-system-html)、DESIGN.md を直す依頼、指摘の一覧の指摘だけを直す依頼(fixing-ui-against-design-md)、Markdown の文書を規約で突き合わせる依頼、最悪のデータで UI を壊す依頼(testing-ui-with-worst-case-data)、画面のファイルを新しく作る依頼
+- 扱わない依頼: 画面の見た目の現状調査結果とルールの文書から DESIGN.md を決めて作る依頼(generating-design-decision-record と generating-design-md-and-system-html)、DESIGN.md を直す依頼、指摘の一覧の指摘だけを直す依頼(fixing-ui-against-design-md)、Markdown の文書を規約で突き合わせる依頼、最悪のデータで UI を壊す依頼(checking-ui-breakage)、画面のファイルを新しく作る依頼
 - 扱えない入力: ないか DESIGN.md の形と違う DESIGN.md のパス、画面のファイルを持たない調べる範囲、`<プロジェクトのフォルダ>/e2e/` の仕組みがないのに指定した画面のパス、どの利用者でも開けない画面のパス、形かつながりに外れた画面の権限(step 5-7)、既にある結果のフォルダ(最初の突き合わせのとき)、指摘の一覧.json を持たない結果のフォルダ(調べ直しのとき)
 
 ## 使い方の例

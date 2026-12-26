@@ -1,4 +1,4 @@
-// 点検用の行をテスト用の DB に入れ、5 つの条件と 6 つのデータの状態で、画面の要素ごとの数を測る。スキル testing-ui-with-worst-case-data が書いたテスト。
+// 点検用の行をテスト用の DB に入れ、5 つの条件と 6 つのデータの状態で、画面の要素ごとの数を測る。スキル checking-ui-breakage が書いたテスト。
 import { test } from '@e2e-dev/web';
 import { createRequire } from 'node:module';
 import { existsSync, rmSync, writeFileSync } from 'node:fs';

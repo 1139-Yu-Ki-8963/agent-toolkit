@@ -1,6 +1,6 @@
 ---
 name: setting-up-e2e-test-harness
-description: アプリのリポジトリの e2e/ に、アプリ 1 つに 1 つの、E2E テストを実行する仕組み(準備情報と E2E テスト準備情報、e2e の設定、テスト用の環境の立ち上げと片付け、役割ごとのログイン、利用者、データ、DB の操作と画面のパスの準備の確かめ、記録、git の除外の行)を作り、準備の検査のコマンドで、仕組みが揃ったかを確かめる。発動する場面は、アプリのリポジトリのパスを添えて「E2E テストを実行する仕組みを作って」か「E2E テストの環境を用意して」と頼まれたときと、setting-up-e2e-test-data が、準備情報がないことか古い名前のファイルを理由に中止したとき。発動しない場面は、テストケースの JSON のパスを添えた E2E テストの準備の依頼(setting-up-e2e-test-data が受ける)、テストベースからテストケースを作る依頼(designing-black-box-test-cases が受ける)、画面の見た目を最悪のデータで試す依頼(testing-ui-with-worst-case-data が受ける)、E2E テストを書いて実行する依頼(automating-e2e-test-execution が受ける)、スマホのネイティブアプリとデスクトップアプリと画面を持たないバッチや API だけのシステムのテスト。
+description: アプリのリポジトリの e2e/ に、アプリ 1 つに 1 つの、E2E テストを実行する仕組み(準備情報と E2E テスト準備情報、e2e の設定、テスト用の環境の立ち上げと片付け、役割ごとのログイン、利用者、データ、DB の操作と画面のパスの準備の確かめ、記録、git の除外の行)を作り、準備の検査のコマンドで、仕組みが揃ったかを確かめる。発動する場面は、アプリのリポジトリのパスを添えて「E2E テストを実行する仕組みを作って」か「E2E テストの環境を用意して」と頼まれたときと、setting-up-e2e-test-data が、準備情報がないことか古い名前のファイルを理由に中止したとき。発動しない場面は、テストケースの JSON のパスを添えた E2E テストの準備の依頼(setting-up-e2e-test-data が受ける)、テストベースからテストケースを作る依頼(designing-black-box-test-cases が受ける)、画面の見た目を最悪のデータで試す依頼(checking-ui-breakage が受ける)、E2E テストを書いて実行する依頼(automating-e2e-test-execution が受ける)、スマホのネイティブアプリとデスクトップアプリと画面を持たないバッチや API だけのシステムのテスト。
 ---
 
 # E2E テストを実行する仕組みの作成
@@ -183,7 +183,7 @@ e2e フォルダの置き場:
 | アプリのリポジトリのパス | ユーザーのチャット入力 | 必須 | 依頼の文面 | 聞き取る(step 2-2) |
 | アプリのリポジトリ | 既存のファイル | 必須 | `<アプリのリポジトリのパス>`(git のリポジトリのフォルダ) | 中止する(step 2-4) |
 | アプリの標準の文書 | 既存のファイル | 任意 | `<アプリのリポジトリのパス>` の直下の `CLAUDE.md`、`AGENTS.md`、`README.md` | 既定の値を使う(値: なし、step 2-5) |
-| 既にある準備情報 | 既存のファイル | 任意 | `<アプリのリポジトリのパス>/e2e/info/準備情報.json`(前の実行のこのスキルが書き、setting-up-e2e-test-data と testing-ui-with-worst-case-data が行を追加する。`画面.screens` は、どのスキルも新しい行を書かない) | 既定の値を使う(値: `データ.requiredData` と `画面.caseScreens` と `画面.screens` は空の配列、step 4-1) |
+| 既にある準備情報 | 既存のファイル | 任意 | `<アプリのリポジトリのパス>/e2e/info/準備情報.json`(前の実行のこのスキルが書き、setting-up-e2e-test-data と checking-ui-breakage が行を追加する。`画面.screens` は、どのスキルも新しい行を書かない) | 既定の値を使う(値: `データ.requiredData` と `画面.caseScreens` と `画面.screens` は空の配列、step 4-1) |
 | 利用者のファイル | 既存のファイル | 任意 | `<アプリのリポジトリのパス>/e2e/secrets/users.env`(generating-e2e-users-template が書き、使う人がパスワードを書く。スクリプトだけが読む) | 既定の値を使う(値: なし、step 4-7) |
 | テストの種類 | 既存のファイル | 任意 | `references/テストの種類.md`(スキルに同梱した決まり) | 中止する |
 
@@ -226,7 +226,7 @@ e2e フォルダの置き場:
 
 ## できないこと
 
-- 扱わない依頼: テストケースの JSON ごとのテストデータの計画と突き合わせを作る依頼(setting-up-e2e-test-data が受ける)、テストベースからテストケースを作る依頼(designing-black-box-test-cases が受ける)、画面の見た目を最悪のデータで試す依頼(testing-ui-with-worst-case-data が受ける)、E2E テストを書いて実行する依頼(automating-e2e-test-execution が受ける)、アプリのコードを直す依頼、スマホのネイティブアプリとデスクトップアプリと画面を持たないバッチや API だけのシステムのテスト
+- 扱わない依頼: テストケースの JSON ごとのテストデータの計画と突き合わせを作る依頼(setting-up-e2e-test-data が受ける)、テストベースからテストケースを作る依頼(designing-black-box-test-cases が受ける)、画面の見た目を最悪のデータで試す依頼(checking-ui-breakage が受ける)、E2E テストを書いて実行する依頼(automating-e2e-test-execution が受ける)、アプリのコードを直す依頼、スマホのネイティブアプリとデスクトップアプリと画面を持たないバッチや API だけのシステムのテスト
 - 扱えない入力: git のリポジトリでないアプリのリポジトリ、テスト用の環境の DB が PostgreSQL、SQLite、MySQL、SQL Server のどれでもなく、プロジェクトが `lib/data.ts` を書いていないアプリ(スクリプト write-db-crud.mjs は、この 4 つ以外の DB の `lib/data.ts` を書かない)
 
 ## 使い方の例

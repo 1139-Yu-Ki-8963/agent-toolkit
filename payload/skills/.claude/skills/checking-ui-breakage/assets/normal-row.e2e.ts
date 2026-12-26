@@ -1,4 +1,4 @@
-// 画面に出る子の表の行のうち主キーが最小の行と、その行が結ぶ親の行を読み(行がないときは列の一覧から作り)、kit-rows.json に書く。スキル testing-ui-with-worst-case-data が書いたテスト。
+// 画面に出る子の表の行のうち主キーが最小の行と、その行が結ぶ親の行を読み(行がないときは列の一覧から作り)、kit-rows.json に書く。スキル checking-ui-breakage が書いたテスト。
 import { test } from '@e2e-dev/web';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';

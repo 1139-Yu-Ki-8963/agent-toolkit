@@ -1,4 +1,4 @@
-// 測るテストが失敗したときに、失敗の種類(failure.json の tag)ごとに原因を測り、probe.json に書く。スキル testing-ui-with-worst-case-data が書いたテスト。
+// 測るテストが失敗したときに、失敗の種類(failure.json の tag)ごとに原因を測り、probe.json に書く。スキル checking-ui-breakage が書いたテスト。
 import { test } from '@e2e-dev/web';
 import { createRequire } from 'node:module';
 import { existsSync, writeFileSync } from 'node:fs';

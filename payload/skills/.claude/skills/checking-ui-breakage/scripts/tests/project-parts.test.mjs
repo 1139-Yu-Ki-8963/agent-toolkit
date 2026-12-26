@@ -53,6 +53,24 @@ test('compare: ファイルがないときと版が同じときは 0、古い版
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('compare と record: 頭の行と準備情報の欄 template に、改名の前のスキルの名前が残っていても、版が同じなら雛形と同じとみなし、1 件のまま記録する', { skip: AJV_SKIP }, () => {
+  const dir = kit();
+  try {
+    const f = path.join(dir, 'screens', '会員', 'adapter.ts');
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    // このスキルは、改名の前に「testing-ui-with-worst-case-data」という名前で、使う人のプロジェクトに adapter.ts を書いた。
+    const old = fs.readFileSync(TEMPLATE, 'utf8').replace(headerOf(fs.readFileSync(TEMPLATE, 'utf8')).template, 'testing-ui-with-worst-case-data/adapter.ts');
+    fs.writeFileSync(f, old);
+    const r = run('compare', '--kit', dir, '--screen', '会員');
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /^同じか新しい: /);
+    for (const check of ['未確認', '合格']) assert.equal(run('record', '--kit', dir, '--screen', '会員', '--wrote', '前の名前の雛形から作った', '--check', check).status, 0);
+    const parts = JSON.parse(fs.readFileSync(path.join(dir, 'info', '準備情報.json'), 'utf8'))['プロジェクトが持つ部品'];
+    assert.deepEqual(parts.map((x) => [x.template, x.lastCheck]), [['testing-ui-with-worst-case-data/adapter.ts', '合格']]);
+    assert.equal(fs.readFileSync(f, 'utf8'), old);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('record: 1 件を追加し、同じファイルの件は番号を保って直し、ほかの値を変えない。形の誤りは 2', { skip: AJV_SKIP }, () => {
   const dir = kit();
   try {
@@ -65,7 +83,7 @@ test('record: 1 件を追加し、同じファイルの件は番号を保って�
     assert.deepEqual(info.meta, { x: 1 });
     const parts = info['プロジェクトが持つ部品'];
     assert.match(parts[0].識別, /^[0-9a-f]{12}$/);
-    assert.deepEqual(parts, [{ file: 'screens/会員/adapter.ts', template: 'testing-ui-with-worst-case-data/adapter.ts', version: '1.0.0', wrote: 'afterOpen に待ちを書いた', lastCheck: '合格', 識別: parts[0].識別, 番号: 'B001' }]);
+    assert.deepEqual(parts, [{ file: 'screens/会員/adapter.ts', template: 'checking-ui-breakage/adapter.ts', version: '1.0.0', wrote: 'afterOpen に待ちを書いた', lastCheck: '合格', 識別: parts[0].識別, 番号: 'B001' }]);
     assert.equal(run('record', '--kit', dir, '--screen', '会員', '--wrote', 'x', '--check', 'たぶん').status, 2);
     assert.equal(run('compare').status, 2);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
@@ -147,7 +165,7 @@ function oldKit() {
     },
     プロジェクトが持つ部品: [
       { file: 'lib/orders.ts', template: 'なし', version: 'なし', wrote: '注文を作る', lastCheck: '未確認' },
-      { file: 'screens/会員/adapter.ts', template: 'testing-ui-with-worst-case-data/adapter.ts', version: 'なし', wrote: '前の版の雛形から作った', lastCheck: '合格' },
+      { file: 'screens/会員/adapter.ts', template: 'checking-ui-breakage/adapter.ts', version: 'なし', wrote: '前の版の雛形から作った', lastCheck: '合格' },
     ],
   };
   fs.writeFileSync(info, JSON.stringify(old, null, 2) + '\n');

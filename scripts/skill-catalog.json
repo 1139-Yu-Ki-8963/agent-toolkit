@@ -126,7 +126,7 @@
           "cat": "UI"
         },
         {
-          "name": "testing-ui-with-worst-case-data",
+          "name": "checking-ui-breakage",
           "ja": "最悪のデータで画面の崩れを見る",
           "cat": "UI"
         },

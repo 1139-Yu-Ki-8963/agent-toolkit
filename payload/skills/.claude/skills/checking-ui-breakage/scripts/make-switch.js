@@ -158,24 +158,24 @@ function applyEdits(text, edits) {
 // 元と書き換えた全文を行で突き合わせ、決まった行(書き換える範囲の行と、追加する位置)のほかが 1 行も変わっていないことを確かめる。外れたら Error を投げる。
 function verifyEdits(orig, next, edits) {
   const o = orig.split('\n'), starts = lineStarts(orig);
-  const plan = new Map();
+  const draftList = new Map();
   for (const e of edits) {
     if (e.start === e.end && (e.start === 0 || orig[e.start - 1] === '\n') && e.text.endsWith('\n')) {
       const k = e.start === orig.length && starts[starts.length - 1] === orig.length ? o.length - 1 : lineIndexOf(starts, e.start);
-      plan.set('i' + k, { insert: e.text.slice(0, -1).split('\n') });
+      draftList.set('i' + k, { insert: e.text.slice(0, -1).split('\n') });
       continue;
     }
     const sl = lineIndexOf(starts, e.start), el = lineIndexOf(starts, Math.max(e.start, e.end - 1));
     const expected = (o[sl].slice(0, e.start - starts[sl]) + e.text + o[el].slice(e.end - starts[el])).split('\n');
-    plan.set('r' + sl, { to: el, expected });
+    draftList.set('r' + sl, { to: el, expected });
   }
   const n = next.split('\n');
   let j = 0;
   const bad = (k, why) => { throw new Error('元の ' + (k + 1) + ' 行目の付近が決まった行と違う(' + why + ')'); };
   for (let k = 0; k < o.length;) {
-    const ins = plan.get('i' + k);
+    const ins = draftList.get('i' + k);
     if (ins) { for (const l of ins.insert) { if (n[j] !== l) bad(k, '追加した行が違う'); j++; } }
-    const rep = plan.get('r' + k);
+    const rep = draftList.get('r' + k);
     if (rep) {
       for (const l of rep.expected) { if (n[j] !== l) bad(k, '書き換えた行が違う'); j++; }
       k = rep.to + 1;
@@ -535,11 +535,11 @@ async function run(opts) {
   if (sp.status !== 0) throw new Stop('点検用のデータのファイルを作れない(' + (sp.stderr || '').split('\n')[0] + ')。', '標準エラーの理由を確かめてから、もう一度実行する。');
 
   // 書き換えた全文と、元との比べ
-  const plan = [];
+  const draftList = [];
   // 点検用のデータの 1 の次の番号から付けるため。
   let seq = 2;
   const compare = { '点検用のデータ': [], '切り替えの組み込み': [] };
-  const push = (output, item) => { plan.push(Object.assign({ output }, item)); compare[output].push({ path: item.path, writePath: item.writePath, result: item.result, change: item.change }); };
+  const push = (output, item) => { draftList.push(Object.assign({ output }, item)); compare[output].push({ path: item.path, writePath: item.writePath, result: item.result, change: item.change }); };
   push('点検用のデータ', { path: disp(cwd, path.relative(cwd, dataPath)), writePath: dataWrite, existing: fs.existsSync(dataPath) ? '既存' : '新規', change: '新しく書く', result: compareResult(fs.readFileSync(dataWrite), dataPath) });
   push('切り替えの組み込み', { path: disp(cwd, path.relative(cwd, swPath)), writePath: SWITCH_SRC, existing: fs.existsSync(swPath) ? '既存' : '新規', change: 'worst-case-switch.js の写し', result: compareResult(fs.readFileSync(SWITCH_SRC), swPath) });
   for (const [abs, f] of files) {
@@ -552,13 +552,13 @@ async function run(opts) {
     fs.writeFileSync(w, next);
     push('切り替えの組み込み', { path: disp(cwd, path.relative(cwd, destPath)), writePath: w, existing: fs.existsSync(destPath) ? '既存' : '新規', change: f.changes.join('。'), result: compareResult(next, destPath) });
   }
-  const summary = { form: form.slice(2), name: form === '--json' ? null : (dataName || nameFromFile(dataBase)) + '_WORST_CASE', enabled: enabled(form === '--window' ? 'plain' : 'bundler'), files: plan };
+  const summary = { form: form.slice(2), name: form === '--json' ? null : (dataName || nameFromFile(dataBase)) + '_WORST_CASE', enabled: enabled(form === '--window' ? 'plain' : 'bundler'), files: draftList };
   fs.writeFileSync(path.join(tmp, 'switch-plan.json'), JSON.stringify(summary, null, 2) + '\n');
   let cmp = {};
   try { cmp = JSON.parse(fs.readFileSync(path.join(tmp, 'compare.json'), 'utf8')); } catch (e) { cmp = {}; }
   Object.assign(cmp, compare);
   fs.writeFileSync(path.join(tmp, 'compare.json'), JSON.stringify(cmp, null, 2) + '\n');
-  for (const p of plan) out.push('書いた: ' + p.writePath + '(' + p.path + '、' + p.change + '、比べた結果: ' + p.result + ')');
+  for (const p of draftList) out.push('書いた: ' + p.writePath + '(' + p.path + '、' + p.change + '、比べた結果: ' + p.result + ')');
   out.push('書き方: ' + form + '、変数の名前: ' + (summary.name || 'なし') + '、enabled の式: ' + summary.enabled);
   return { code: 0, out };
 }

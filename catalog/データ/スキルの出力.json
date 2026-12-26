@@ -228,7 +228,7 @@
         "直した行の記録"
       ]
     ],
-    "testing-ui-with-worst-case-data": [
+    "checking-ui-breakage": [
       [
         "ファイル",
         "e2e/reports/<部品>.崩れのレポート.html",

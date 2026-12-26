@@ -135,7 +135,7 @@ test('前の版の準備情報の識別と番号と空の字を補うだけの�
   const s = setup({});
   try {
     const file = path.join(s.kit, 'info', '準備情報.json');
-    const old = { categories: { 環境: { shape: { shape: { value: '立てて止める' }, runningUrl: { value: '' } } } }, プロジェクトが持つ部品: [{ file: 'screens/会員の一覧/adapter.ts', template: 'testing-ui-with-worst-case-data/adapter.ts', version: '1.0.0', wrote: '雛形の何もしない形から作った', lastCheck: '合格' }] };
+    const old = { categories: { 環境: { shape: { shape: { value: '立てて止める' }, runningUrl: { value: '' } } } }, プロジェクトが持つ部品: [{ file: 'screens/会員の一覧/adapter.ts', template: 'checking-ui-breakage/adapter.ts', version: '1.0.0', wrote: '雛形の何もしない形から作った', lastCheck: '合格' }] };
     const text = JSON.stringify(old);
     fs.writeFileSync(file, text);
     fs.mkdirSync(s.screens, { recursive: true });

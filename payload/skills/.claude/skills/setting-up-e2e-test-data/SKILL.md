@@ -1,6 +1,6 @@
 ---
 name: setting-up-e2e-test-data
-description: 承認したテストケースの JSON 1 つ(単体、結合、総合のどれかの工程 1 つ)ごとに、setting-up-e2e-test-harness が作った e2e/ の仕組みの上で、その JSON の E2E テストの準備を作り、準備の検査のコマンドで揃ったかを確かめる。発動する場面は、テストケースの JSON のパスとアプリのリポジトリのパスを添えて「E2E テストの準備をして」か「テストデータの計画を作って」と頼まれたときと、automating-e2e-test-execution が、場所のファイルか突き合わせがないことを理由に中止したとき。発動しない場面は、テストケースの JSON のパスを持たない依頼と、e2e/info/準備情報.json がないアプリの依頼(setting-up-e2e-test-harness が受ける)、テストベースからテストケースを作る依頼(designing-black-box-test-cases が受ける)、画面の見た目を最悪のデータで試す依頼(testing-ui-with-worst-case-data が受ける)、E2E テストを書いて実行する依頼(automating-e2e-test-execution が受ける)、スマホのネイティブアプリとデスクトップアプリと画面を持たないバッチや API だけのシステムのテスト。
+description: 承認したテストケースの JSON 1 つ(単体、結合、総合のどれかの工程 1 つ)ごとに、setting-up-e2e-test-harness が作った e2e/ の仕組みの上で、その JSON の E2E テストの準備を作り、準備の検査のコマンドで揃ったかを確かめる。発動する場面は、テストケースの JSON のパスとアプリのリポジトリのパスを添えて「E2E テストの準備をして」か「テストデータの計画を作って」と頼まれたときと、automating-e2e-test-execution が、場所のファイルか突き合わせがないことを理由に中止したとき。発動しない場面は、テストケースの JSON のパスを持たない依頼と、e2e/info/準備情報.json がないアプリの依頼(setting-up-e2e-test-harness が受ける)、テストベースからテストケースを作る依頼(designing-black-box-test-cases が受ける)、画面の見た目を最悪のデータで試す依頼(checking-ui-breakage が受ける)、E2E テストを書いて実行する依頼(automating-e2e-test-execution が受ける)、スマホのネイティブアプリとデスクトップアプリと画面を持たないバッチや API だけのシステムのテスト。
 ---
 
 # E2E テストのテストデータの計画
@@ -241,7 +241,7 @@ e2e フォルダの置き場:
 
 ## できないこと
 
-- 扱わない依頼: テストケースの JSON を持たない依頼と、E2E テストを実行する仕組みを作る依頼(setting-up-e2e-test-harness が受ける)、テストベースからテストケースを作る依頼(designing-black-box-test-cases が受ける)、画面の見た目を最悪のデータで試す依頼(testing-ui-with-worst-case-data が受ける)、E2E テストを書いて実行する依頼(automating-e2e-test-execution が受ける)、アプリのコードを直す依頼、スマホのネイティブアプリとデスクトップアプリと画面を持たないバッチや API だけのシステムのテスト
+- 扱わない依頼: テストケースの JSON を持たない依頼と、E2E テストを実行する仕組みを作る依頼(setting-up-e2e-test-harness が受ける)、テストベースからテストケースを作る依頼(designing-black-box-test-cases が受ける)、画面の見た目を最悪のデータで試す依頼(checking-ui-breakage が受ける)、E2E テストを書いて実行する依頼(automating-e2e-test-execution が受ける)、アプリのコードを直す依頼、スマホのネイティブアプリとデスクトップアプリと画面を持たないバッチや API だけのシステムのテスト
 - 扱えない入力: ないか読めないテストケースの JSON、`scripts/check-test-cases-json.js` の形(欄の抜け、空の値、決まった値の外の値、ID の重複、先に行うテストケースの循環の誤り)に合わないテストケースの JSON、欄「テストケース」が 0 件のテストケースの JSON、md のテストケース(どちらも designing-black-box-test-cases で JSON に作り直し、ユーザーが承認してから依頼する)、git のリポジトリでないアプリのリポジトリ、`info/準備情報.json` がないか、古い名前のファイルだけを持つ e2e/(setting-up-e2e-test-harness で作り直す)
 
 ## 使い方の例

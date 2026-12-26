@@ -330,7 +330,7 @@
       ]
     },
     {
-      "id": "testing-ui-with-worst-case-data",
+      "id": "checking-ui-breakage",
       "kind": "スキル",
       "src": "自作",
       "ja": "最悪のデータで画面の崩れを見る",

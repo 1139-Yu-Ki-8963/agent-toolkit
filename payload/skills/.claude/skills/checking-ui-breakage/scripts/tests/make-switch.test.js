@@ -96,8 +96,8 @@ t('--window: 入口の <script src> の直後に 3 行を追加し、点検用�
   ], lines.slice(k)).join('\n');
   assert.strictEqual(wr(c, '2-index.html'), expected);
   assert.ok(wr(c, '1-members.worst-case.js').startsWith('window.MEMBERS_WORST_CASE = {"sample":'));
-  const plan = JSON.parse(fs.readFileSync(path.join(c.tmp, 'switch-plan.json'), 'utf8'));
-  assert.deepStrictEqual([plan.form, plan.name, plan.enabled], ['window', 'MEMBERS_WORST_CASE', HOST]);
+  const draftList = JSON.parse(fs.readFileSync(path.join(c.tmp, 'switch-plan.json'), 'utf8'));
+  assert.deepStrictEqual([draftList.form, draftList.name, draftList.enabled], ['window', 'MEMBERS_WORST_CASE', HOST]);
 });
 t('--window: 書く先が入口と別のフォルダのとき、パスは入口から見た相対パスになる', async () => {
   const c = setup('window', { dataFile: 'data/members.js', hasProject: true, componentName: 'index', targetPath: 'index.html', dest: 'data', entries: [] }, MEM, MEM_N);

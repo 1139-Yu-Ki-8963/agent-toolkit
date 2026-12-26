@@ -322,7 +322,7 @@
           "only": "点検の道が DB のときだけ",
           "prep": true
         },
-        "testing-ui-with-worst-case-data"
+        "checking-ui-breakage"
       ],
       "rules": []
     },

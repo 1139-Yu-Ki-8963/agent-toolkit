@@ -83,9 +83,9 @@ function ligatureFont() {
   const lookup = cat(u16(4, 0, 1, 8), sub);
   // lookup の一覧に 1 つを置き、その位置を表の形のとおりに書くため。
   const lookupList = cat(u16(1, 4), lookup);
-  const feature = u16(0, 1, 0);
+  const fontFeature = u16(0, 1, 0);
   // liga の機能 1 つを置き、その位置を表の形のとおりに書くため。
-  const featureList = cat(u16(1), Buffer.from('liga'), u16(8), feature);
+  const featureList = cat(u16(1), Buffer.from('liga'), u16(8), fontFeature);
   // 決まった機能を持たない言語の組を、表の形のとおりに書くため。
   const langSys = u16(0, 0xFFFF, 1, 0);
   // 既定の言語の組の位置を、表の形のとおりに書くため。

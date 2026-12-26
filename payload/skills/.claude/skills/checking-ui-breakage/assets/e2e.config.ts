@@ -1,4 +1,4 @@
-// 点検用の設定。スキル testing-ui-with-worst-case-data が書いた。準備の一式の設定を読み込み、テストの場所と出力の置き場だけをこのフォルダの中にする。
+// 点検用の設定。スキル checking-ui-breakage が書いた。準備の一式の設定を読み込み、テストの場所と出力の置き場だけをこのフォルダの中にする。
 import { relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import base from '../../e2e.config.ts';

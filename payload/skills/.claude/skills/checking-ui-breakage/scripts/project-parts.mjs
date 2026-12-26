@@ -91,7 +91,7 @@ function planRecord(kit, screen, wrote, check, adapter) {
   const now = numberItems(filled.data, previous);
   const list = Array.isArray(data[KEY]) ? [...data[KEY]] : [];
   // 記録の 1 件の例(架空の画面。step 8-6 か 8-9 の save-adapter.mjs が書く): e2e/info/準備情報.json の欄「プロジェクトが持つ部品」の
-  // "プロジェクトが持つ部品": [{ "file": "screens/会員の一覧/adapter.ts", "template": "testing-ui-with-worst-case-data/adapter.ts", "version": "1.0.0", "wrote": "afterOpen: 開いたあと 1.5 秒待つ", "lastCheck": "合格" }]
+  // "プロジェクトが持つ部品": [{ "file": "screens/会員の一覧/adapter.ts", "template": "checking-ui-breakage/adapter.ts", "version": "1.0.0", "wrote": "afterOpen: 開いたあと 1.5 秒待つ", "lastCheck": "合格" }]
   // 欄「識別」と欄「番号」は、number-preparation-items.mjs が補う。
   // --wrote の改行を空白に変え、記録の 1 項目を 1 行に保つため。
   const item = { file: rel, template: h.template, version: h.version, wrote: wrote.replace(/\s*\n\s*/g, ' '), lastCheck: check };

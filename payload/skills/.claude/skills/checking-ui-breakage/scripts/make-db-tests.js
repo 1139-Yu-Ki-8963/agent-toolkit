@@ -316,12 +316,12 @@ function writePlan(tmp, kitDir, KIT, keyed) {
   const rowCount = Object.values(values.sets).reduce((n, rows) => n + (Array.isArray(rows) ? rows.length : 0), 0);
   const tables = [KIT.child.table].concat(KIT.parent ? [KIT.parent.table] : []);
   // 追加するファイルのパスは、準備の一式のフォルダや一時フォルダの渡し方(絶対か相対か)によらず、準備の一式のフォルダからの相対(work/worst-case/<名前>)で書く。
-  const plan = {
+  const draftList = {
     tables, rowCount, env: '準備の一式の準備情報が決めるテスト用の DB',
     files: FILES.map(([, name]) => name).concat(keyed ? [KEYS_FILE] : []).map(name => ({ path: posix(path.join(WORST_DIR, name)), result: 'なし', change: '新しく書く' })),
     seqTables: tables,
   };
-  fs.writeFileSync(path.join(tmp, 'db-plan.json'), JSON.stringify(plan, null, 2) + '\n');
+  fs.writeFileSync(path.join(tmp, 'db-plan.json'), JSON.stringify(draftList, null, 2) + '\n');
 }
 
 // 点検用の設定とテストを書く。戻り値は { kit, files, commands }。

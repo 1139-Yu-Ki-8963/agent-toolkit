@@ -1,6 +1,6 @@
-// 雛形: testing-ui-with-worst-case-data/adapter.ts 1.0.0
+// 雛形: checking-ui-breakage/adapter.ts 1.0.0
 // プロジェクトが持つ。スキルは上書きしない
-// そのアプリに合わせる処理の差し込み口。スキル testing-ui-with-worst-case-data が、初回だけ、何もしない形で書いた。以後は、プロジェクトと調べて合わせる実行者が、4 つの関数の中身を書き換える。
+// そのアプリに合わせる処理の差し込み口。スキル checking-ui-breakage が、初回だけ、何もしない形で書いた。以後は、プロジェクトと調べて合わせる実行者が、4 つの関数の中身を書き換える。
 type Row = Record<string, any>;
 export type Ctx = { app: any; browser: any; mark: string; rows: Row[]; kit: any };
 
