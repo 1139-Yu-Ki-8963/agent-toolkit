@@ -1185,7 +1185,7 @@ function decide(args) {
 
   // 前の実行の残り。
   const residueHit = scan.residue.filter((fl) => targetSet.has(fl) || dataFilesAll.includes(fl));
-  if (residueHit.length > 0) abort(`${residueHit.join('、')} に、前の実行の切り替えか、点検用のデータの読み込みが残っている。`, '前の実行が書き換えた箇所を元に戻し、前の実行が写した `worst-case-switch.js` と前の実行が書いた点検用のデータのファイルを消してから、もう一度実行する。');
+  if (residueHit.length > 0) abort(`${residueHit.join('、')} に、前の実行の切り替えか、点検用のデータの読み込みが残っている。`, '直しを確かめるときは、前の点検が書いた「<部品の名前>.崩れの指摘の一覧.json」のパスを書いて、調べ直しを頼む。はじめから点検するときは、前の実行が書き換えた箇所を元に戻し、前の実行が写した `worst-case-switch.js` と前の実行が書いた点検用のデータのファイルを消してから、もう一度実行する。');
   if (dataFiles.length >= 2) abort(`ふだんのデータのファイルが 2 つ以上ある(${dataFiles.join('、')})。`, '点検する画面が読むふだんのデータのファイルを 1 つにしてから、もう一度実行する。');
 
   // 切り替えを置く場所の候補を、名前の順の一覧にするため。

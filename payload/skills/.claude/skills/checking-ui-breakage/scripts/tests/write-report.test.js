@@ -25,8 +25,10 @@ function setup() {
   // 写真の一覧のパスを、一時フォルダの写真の絶対パスにするため(take-photos.js が書く photos.json と同じく、作業フォルダによらずに読める形)。
   const photos = fs.readFileSync(path.join(SAMPLE, 'photos.json'), 'utf8').replace(/"(s|sf|w|wf)\.png"/g, (m, n) => JSON.stringify(path.join(tmp, n + '.png')));
   fs.writeFileSync(path.join(tmp, 'photos.json'), photos);
+  // 直す場所の行の文字を、画面のファイルから読むため。
+  fs.writeFileSync(path.join(work, '一覧.html'), '<p>見本</p>\n'.repeat(40));
   fs.writeFileSync(path.join(tmp, 'confirmed-input.json'), JSON.stringify({ 'レポートの置き場': 'e2e/reports', '部品の名前': '会員の一覧', '作る範囲': 'すべての流れ' }));
-  return { root, tmp, work, dest: path.join(work, 'e2e', 'reports', '会員の一覧.崩れのレポート.html') };
+  return { root, tmp, work, dest: path.join(work, 'e2e', 'reports', '会員の一覧.崩れのレポート.html'), list: path.join(work, 'e2e', 'reports', '会員の一覧.崩れの指摘の一覧.json') };
 }
 const run = (s, ...extra) => spawnSync(process.execPath, [SCRIPT, '--tmp', s.tmp, ...extra], { cwd: s.work, encoding: 'utf8' });
 
@@ -35,14 +37,20 @@ test('書く先にないときは、レポートの置き場を作って書き�
   try {
     const first = run(s);
     assert.equal(first.status, 0, first.stderr);
-    assert.equal(first.stdout, '書いた: e2e/reports/会員の一覧.崩れのレポート.html\n');
+    assert.equal(first.stdout, '書いた: e2e/reports/会員の一覧.崩れのレポート.html\n書いた: e2e/reports/会員の一覧.崩れの指摘の一覧.json\n');
     assert.ok(fs.readFileSync(s.dest).equals(fs.readFileSync(path.join(s.tmp, 'report.html'))), '一時フォルダに作った崩れのレポートを書く');
     assert.match(fs.readFileSync(path.join(s.tmp, 'report-line.txt'), 'utf8'), /^書いた: .*直すところ \d+ 件、決めてほしいこと \d+ 件、問題がなかった値 \d+ 件.\n$/);
     assert.equal(JSON.parse(fs.readFileSync(path.join(s.tmp, 'compare.json'), 'utf8'))['崩れのレポート'][0].result, 'なし');
 
+    const list = JSON.parse(fs.readFileSync(s.list, 'utf8'));
+    assert.equal(list.version, '2.1.0');
+    const report = JSON.parse(fs.readFileSync(path.join(SAMPLE, 'report.json'), 'utf8'));
+    assert.deepEqual(list.runs[0].results.map((r) => [r.properties.number, r.ruleId, r.properties.decision_needed]), [...report.fixes.map((x) => [x.no, x.kind, false]), ...report.decisions.map((x) => [report.fixes.length + x.no, x.kind, true])]);
+    assert.equal(list.runs[0].results[0].locations[0].physicalLocation.region.snippet.text, '<p>見本</p>');
+
     const same = run(s);
     assert.equal(same.status, 0, same.stderr);
-    assert.equal(same.stdout, '変更なし: e2e/reports/会員の一覧.崩れのレポート.html\n');
+    assert.equal(same.stdout, '変更なし: e2e/reports/会員の一覧.崩れのレポート.html\n変更なし: e2e/reports/会員の一覧.崩れの指摘の一覧.json\n');
     assert.equal(JSON.parse(fs.readFileSync(path.join(s.tmp, 'compare.json'), 'utf8'))['崩れのレポート'][0].result, '同じ');
 
     fs.writeFileSync(s.dest, '前の実行の崩れのレポート\n');
@@ -53,7 +61,7 @@ test('書く先にないときは、レポートの置き場を作って書き�
 
     const over = run(s, '--answer', 'overwrite');
     assert.equal(over.status, 0, over.stderr);
-    assert.equal(over.stdout, '上書きした: e2e/reports/会員の一覧.崩れのレポート.html\n');
+    assert.equal(over.stdout, '上書きした: e2e/reports/会員の一覧.崩れのレポート.html\n上書きした: e2e/reports/会員の一覧.崩れの指摘の一覧.json\n');
     assert.ok(fs.readFileSync(s.dest).equals(fs.readFileSync(path.join(s.tmp, 'report.html'))), '--answer overwrite で上書きする');
   } finally {
     fs.rmSync(s.root, { recursive: true, force: true });

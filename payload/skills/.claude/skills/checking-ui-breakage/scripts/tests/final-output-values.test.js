@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: final-output-values.js のテスト。点検の道ごと(ブラウザ側のプロジェクトがあるときとないとき、API、DB、作る範囲が短いとき)に、最終出力の見分け方の値の 7 行が、前の版の手順に書いていた道ごとのコマンドの値と一字ずつ同じになることと、呼び出しの誤りで終了コード 2 になることを、架空の値で確かめる。
+// 目的: final-output-values.js のテスト。点検の道ごと(ブラウザ側のプロジェクトがあるときとないとき、API、DB、作る範囲が短いとき)に、最終出力の見分け方の値の 8 行が、前の版の手順に書いていた道ごとのコマンドの値と一字ずつ同じになることと、呼び出しの誤りで終了コード 2 になることを、架空の値で確かめる。
 // 引数: なし(node で直接実行する)
 // 読むもの: scripts/final-output-values.js
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(--tmp の形を確かめるテストが作り、終わる前に消す)
@@ -27,7 +27,7 @@ test('ブラウザ側でプロジェクトがあるときは、ふだんのデ�
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(lines(r), [
     'SKILL.md があるフォルダの実体=/s/skill', '書く先のパス=src', 'ふだんのデータのファイルの名前=members.list', '拡張子=js',
-    'レポートの置き場=e2e/reports', '部品の名前=会員の一覧', '準備の一式のフォルダ=なし',
+    'レポートの置き場=e2e/reports', '部品の名前=会員の一覧', '準備の一式のフォルダ=なし', '回=なし',
   ]);
 });
 
@@ -36,7 +36,7 @@ test('ブラウザ側でプロジェクトがないときは、部品の名前�
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(lines(r), [
     'SKILL.md があるフォルダの実体=/s/skill', '書く先のパス=src', 'ふだんのデータのファイルの名前=会員の一覧', '拡張子=js',
-    'レポートの置き場=e2e/reports', '部品の名前=会員の一覧', '準備の一式のフォルダ=なし',
+    'レポートの置き場=e2e/reports', '部品の名前=会員の一覧', '準備の一式のフォルダ=なし', '回=なし',
   ]);
 });
 
@@ -45,7 +45,7 @@ test('API の道は、書く先のパスとデータと準備の一式を「な�
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(lines(r), [
     'SKILL.md があるフォルダの実体=/s/skill', '書く先のパス=なし', 'ふだんのデータのファイルの名前=なし', '拡張子=なし',
-    'レポートの置き場=e2e/reports', '部品の名前=会員の一覧', '準備の一式のフォルダ=なし',
+    'レポートの置き場=e2e/reports', '部品の名前=会員の一覧', '準備の一式のフォルダ=なし', '回=なし',
   ]);
 });
 
@@ -54,7 +54,7 @@ test('DB の道は、確定した入力の書く先のパスがあっても「�
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(lines(r), [
     'SKILL.md があるフォルダの実体=/s/skill', '書く先のパス=なし', 'ふだんのデータのファイルの名前=なし', '拡張子=なし',
-    'レポートの置き場=e2e/reports', '部品の名前=会員の一覧', '準備の一式のフォルダ=e2e',
+    'レポートの置き場=e2e/reports', '部品の名前=会員の一覧', '準備の一式のフォルダ=e2e', '回=なし',
   ]);
 });
 
@@ -71,7 +71,7 @@ test('呼び出しの誤りは終了コード 2 になる', () => {
   assert.equal(run({ '--kit-dir': null }).status, 2, '引数が足りない');
 });
 
-test('--tmp の形は、一時フォルダの confirmed-input.json から値を取り、引数の形と同じ 7 行を出す', () => {
+test('--tmp の形は、一時フォルダの confirmed-input.json から値を取り、引数の形と同じ 8 行を出す', () => {
   const fs = require('fs');
   const os = require('os');
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'final-output-values-'));

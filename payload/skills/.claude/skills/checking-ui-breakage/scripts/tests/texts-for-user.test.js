@@ -120,6 +120,7 @@ t('作業の開始の宣言: 一時フォルダを読まずに、依頼の記入
     '- 成果物: 切り替えの組み込み(`<書く先のパス>/worst-case-switch.js`。点検の道が「ブラウザ側」のときだけ)',
     '- 成果物: 崩れのレポートの置き場(`<レポートの置き場>/`)',
     '- 成果物: 崩れのレポート(`<レポートの置き場>/<部品の名前>.崩れのレポート.html`)',
+    '- 成果物: 崩れの指摘の一覧(`<レポートの置き場>/<部品の名前>.崩れの指摘の一覧.json`)',
     '- 成果物: アダプタの置き場(`<準備の一式のフォルダ>/screens/<部品の名前>/`。点検の道が「DB」のときだけ)',
     '- 成果物: アダプタ(`<準備の一式のフォルダ>/screens/<部品の名前>/adapter.ts`。点検の道が「DB」のときだけ)',
     '- 成果物: 調べて合わせた記録(`<準備の一式のフォルダ>/screens/<部品の名前>/adapter-notes.json`。点検の道が「DB」のときだけ)',
@@ -145,7 +146,7 @@ const LEGACY_INPUT = Object.assign({}, INPUT, { '点検の道': 'DB', '書く先
 const MIGRATE = '\n**準備の一式を新しい形へ移す手順**\n- 一式のフォルダ: k/e2e\n- 準備情報.json → info/準備情報.json\n- prep/data.ts → lib/data.ts\n- 移し方: 使う人が、書いたファイルを消さずに上の行のとおりに移し、setting-up-e2e-test-harness を実行し直して e2e.config.ts の読み込み(./services/ を ./lib/services/)と tests の探す先(lib/ と cases/)を書き直す。リポジトリの外に置いた前のパスワードのファイルは、中身を secrets/users.env の利用者ごとの 3 行の形に書き直して置く。\n- この実行: 前の形のパスのまま点検し、点検のテストを k/e2e/work/worst-case/ に、アダプタを k/e2e/screens/ に、崩れのレポートを k/e2e/reports/ に書く。\n';
 t('準備の一式が前の形のときは、完了の報告の最後に、一式にある行だけの移す手順の塊を出し、新しい形のときは出さない。宣言は、一式を読む前に出すので、塊を持たない', () => {
   const tmp = mk({ 'confirmed-input.json': LEGACY_INPUT });
-  assert.ok(call('done', tmp).endsWith('list.崩れのレポート.html\n' + MIGRATE));
+  assert.ok(call('done', tmp).endsWith('list.崩れの指摘の一覧.json\n' + MIGRATE));
   const fresh = mk({ 'confirmed-input.json': Object.assign({}, LEGACY_INPUT, { '準備の一式の形': '新しい形', '移す手順': [] }) });
   assert.ok(!call('done', fresh).includes('移す手順'));
   assert.ok(!decl().includes('移す手順'));
@@ -194,7 +195,7 @@ t('完了の報告: 見出しの題名は SKILL.md の最初の「# 」の見出
   } });
   const toolsDir = path.join(SK, '.tools').split(path.sep).join('/') + '/';
   assert.ok(!toolsDir.startsWith('..'));
-  assert.strictEqual(call('done', tmp), '**' + title + ' が完了しました**\n- ツールのフォルダ: ' + toolsDir + '\n- 点検用のデータ: d/members.worst-case.js(変更なし)\n- 切り替えの組み込み: d/worst-case-switch.js(変更なし)、d/index.html(書き換えた)\n- 崩れのレポートの置き場: e2e/reports/\n- 崩れのレポート: d/list.崩れのレポート.html\n');
+  assert.strictEqual(call('done', tmp), '**' + title + ' が完了しました**\n- ツールのフォルダ: ' + toolsDir + '\n- 点検用のデータ: d/members.worst-case.js(変更なし)\n- 切り替えの組み込み: d/worst-case-switch.js(変更なし)、d/index.html(書き換えた)\n- 崩れのレポートの置き場: e2e/reports/\n- 崩れのレポート: d/list.崩れのレポート.html\n- 崩れの指摘の一覧: e2e/reports/list.崩れの指摘の一覧.json\n');
 });
 t('完了の報告: 作る範囲が切り替えだけのときは崩れのレポートの行を出さず、DB の道は点検用のデータと切り替えと点検のテストの行を出さない', () => {
   const only = call('done', mk({ 'confirmed-input.json': Object.assign({}, INPUT, { '作る範囲': '点検用のデータと切り替えだけ' }) }));
@@ -208,7 +209,7 @@ t('完了の報告: DB の道ですべての流れのときは、screens/<部品
   fs.mkdirSync(path.join(root, scr), { recursive: true });
   for (const f of ['adapter.ts', 'adapter-notes.json', 'adjust.json']) fs.writeFileSync(path.join(root, scr, f), '架空\n');
   const out = call('done', mk({ 'confirmed-input.json': Object.assign({}, INPUT, { '点検の道': 'DB', '書く先のパス': 'k/work/worst-case', 'アダプタの置き場': scr }) })).split('\n').filter(Boolean).slice(2);
-  assert.deepStrictEqual(out, ['- 崩れのレポートの置き場: e2e/reports/', '- 崩れのレポート: e2e/reports/list.崩れのレポート.html', '- アダプタの置き場: ' + scr + '/', '- アダプタ: ' + scr + '/adapter.ts', '- 調べて合わせた記録: ' + scr + '/adapter-notes.json', '- 合わせ方: ' + scr + '/adjust.json']);
+  assert.deepStrictEqual(out, ['- 崩れのレポートの置き場: e2e/reports/', '- 崩れのレポート: e2e/reports/list.崩れのレポート.html', '- 崩れの指摘の一覧: e2e/reports/list.崩れの指摘の一覧.json', '- アダプタの置き場: ' + scr + '/', '- アダプタ: ' + scr + '/adapter.ts', '- 調べて合わせた記録: ' + scr + '/adapter-notes.json', '- 合わせ方: ' + scr + '/adjust.json']);
 });
 t('完了の報告: DB の道の 3 つのファイルは、screens/<部品の名前>/ になく、一時フォルダに step 8-6 か 8-9 が写す元もないときは出さず、一時フォルダの adjust.json だけがあるときは合わせ方の行だけを出す', () => {
   const inp = Object.assign({}, INPUT, { '点検の道': 'DB', '書く先のパス': 'k/work/worst-case', 'アダプタの置き場': 'screens-none-' + (seq++) });

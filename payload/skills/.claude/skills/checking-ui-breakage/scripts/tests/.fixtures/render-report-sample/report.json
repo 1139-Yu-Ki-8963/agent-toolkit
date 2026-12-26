@@ -321,7 +321,8 @@
           "line": 12,
           "text": ""
         }
-      ]
+      ],
+      "key": "main > p.item1"
     },
     {
       "no": 2,
@@ -365,7 +366,8 @@
           "line": 12,
           "text": ""
         }
-      ]
+      ],
+      "key": "main > p.item2"
     },
     {
       "no": 3,
@@ -404,7 +406,8 @@
           "line": 12,
           "text": ""
         }
-      ]
+      ],
+      "key": "main > p.item3"
     }
   ],
   "decisions": [
@@ -422,7 +425,8 @@
       "expected": "出さない。",
       "actual": "「null」と出る。",
       "candidates": "省く、「—」",
-      "recommend": "省く。目立たせないため。"
+      "recommend": "省く。目立たせないため。",
+      "key": "main > p.item4"
     }
   ]
 }

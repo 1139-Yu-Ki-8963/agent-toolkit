@@ -190,6 +190,7 @@ function outputPaths(ctx, name) {
     case '切り替えの組み込み': return [{ path: joinDisp(dest, 'worst-case-switch.js') }].concat(hasProject ? [] : [{ path: joinDisp(dest, comp + '.worst-case.html') }]);
     case '崩れのレポートの置き場': return [{ path: joinDisp(inp['レポートの置き場'], '') }];
     case '崩れのレポート': return [{ path: reportPath(inp) }];
+    case '崩れの指摘の一覧': return [{ path: findingsPath(inp) }];
     // DB の道のフォルダは、done のときにあるものだけを出す。
     case 'アダプタの置き場': case '点検の作業用のフォルダ': {
       const p = name === 'アダプタの置き場' ? inp['アダプタの置き場'] : inp['準備の一式のフォルダ'];
@@ -215,12 +216,13 @@ function toolsDirDisp(cwd) {
   return (r === '..' || r.startsWith('../') ? posix(path.join(SK, '.tools')) : r) + '/';
 }
 function reportPath(inp) { return joinDisp(inp['レポートの置き場'], inp['部品の名前'] + '.崩れのレポート.html'); }
+function findingsPath(inp) { return joinDisp(inp['レポートの置き場'], inp['部品の名前'] + '.崩れの指摘の一覧.json'); }
 // その実行で作る最終出力の行(最終出力の表の順)。chat は、チャットへの表示の行。
 function outputRows(inp) {
   const route = inp['点検の道'], full = inp['作る範囲'] === FULL;
   const rows = [{ name: 'ツールのフォルダ' }, { name: '表示する値の一覧', chat: true }];
   if (route === 'ブラウザ側') rows.push({ name: '点検用のデータ' }, { name: '切り替えの組み込み' });
-  if (full) rows.push({ name: '崩れのレポートの置き場' }, { name: '崩れのレポート' }, { name: '崩れの一覧', chat: true });
+  if (full) rows.push({ name: '崩れのレポートの置き場' }, { name: '崩れのレポート' }, { name: '崩れの指摘の一覧' }, { name: '崩れの一覧', chat: true });
   return rows;
 }
 
@@ -233,6 +235,7 @@ const DECL_ROWS = [
   { name: '切り替えの組み込み', at: '<書く先のパス>/worst-case-switch.js', when: '点検の道が「ブラウザ側」のときだけ' },
   { name: '崩れのレポートの置き場', at: '<レポートの置き場>/', full: true },
   { name: '崩れのレポート', at: '<レポートの置き場>/<部品の名前>.崩れのレポート.html', full: true },
+  { name: '崩れの指摘の一覧', at: '<レポートの置き場>/<部品の名前>.崩れの指摘の一覧.json', full: true },
   { name: 'アダプタの置き場', at: '<準備の一式のフォルダ>/screens/<部品の名前>/', when: '点検の道が「DB」のときだけ', full: true },
   { name: 'アダプタ', at: '<準備の一式のフォルダ>/screens/<部品の名前>/adapter.ts', when: '点検の道が「DB」のときだけ', full: true },
   { name: '調べて合わせた記録', at: '<準備の一式のフォルダ>/screens/<部品の名前>/adapter-notes.json', when: '点検の道が「DB」のときだけ', full: true },
@@ -314,7 +317,7 @@ function done(ctx) {
   const inp = ctx.input;
   const rows = outputRows(inp);
   // DB の道の 2 つのフォルダと 3 つのファイルは、最終出力の表の順(崩れのレポートの後ろ)に、あるものだけを並べる。
-  if (inp['点検の道'] === 'DB' && inp['作る範囲'] === FULL) rows.splice(rows.findIndex(r => r.name === '崩れのレポート') + 1, 0, ...['アダプタの置き場', ...Object.keys(DB_FILES), '点検の作業用のフォルダ'].map(name => ({ name, optional: true })));
+  if (inp['点検の道'] === 'DB' && inp['作る範囲'] === FULL) rows.splice(rows.findIndex(r => r.name === '崩れの指摘の一覧') + 1, 0, ...['アダプタの置き場', ...Object.keys(DB_FILES), '点検の作業用のフォルダ'].map(name => ({ name, optional: true })));
   for (const r of rows) {
     if (r.chat) continue;
     if (r.optional && !outputPaths(ctx, r.name).length) continue;

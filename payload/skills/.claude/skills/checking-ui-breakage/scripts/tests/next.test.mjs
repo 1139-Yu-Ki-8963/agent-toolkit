@@ -244,7 +244,7 @@ test('4-1 の確定した入力が読めないときは、中止の 2 行を出�
 
 test('SKILL.md の step の番号を渡すと終了コード 2 で、何も実行しない', () => {
   const c = setup({});
-  for (const n of ['2-4', '3-2', '4-8', '6-4', '8-11', '9-1']) {
+  for (const n of ['2-4', '3-2', '4-8', '6-4', '8-11', '9-1', '10-1']) {
     const r = run(c, n);
     assert.equal(r.status, 2, n);
     assert.match(r.stderr, /流れ.md/);

@@ -600,7 +600,7 @@ function decide(facts, doc, c) {
     return shown.length ? where + 'に、' + shown.map(t => '「' + t + '」').join('、') + 'と出る。' : where + 'に、値がないときの文字が出る。';
   };
   const item = b => ({
-    no: b.no, weight: b.weight, kind: b.kind, viewpoint: b.viewpoint, viewpointLabel: vp(b.viewpoint).label, place: b.name,
+    no: b.no, weight: b.weight, kind: b.kind, viewpoint: b.viewpoint, viewpointLabel: vp(b.viewpoint).label, place: b.name, key: b.key,
     conditions: [...new Set(b.occs.map(o => labelOf(CONDITIONS, o.cond)))], states: [...new Set(b.occs.map(o => labelOf(STATES, o.state)))],
     values: b.layout ? [] : b.values.length ? b.values.map(v => Object.assign({ item: v.item, label: v.label }, v.byRow ? { sameRow: true } : {})) : (b.sameRow || []).map(v => ({ item: v.item, label: v.label, sameRow: true })),
     photo: { condition: b.shot.cond, state: b.shot.state, conditionLabel: labelOf(CONDITIONS, b.shot.cond), stateLabel: labelOf(STATES, b.shot.state), frames: b.key === 'ページ' || b.kind === '何も出ない' ? [] : b.shot.locs.slice(0, 3), sampleFrames: sampleAt(b) },

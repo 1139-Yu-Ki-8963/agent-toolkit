@@ -36,6 +36,18 @@ function setup(existing) {
 }
 
 try {
+  t('切り替えを組み込む元のファイルを、書き換える前に写し、originals.json にパスの組を書く。新しく書くファイルは写さない', () => {
+    const c = setup({ 'index.html': '<p>前の全文</p>\n' });
+    const f = path.join(c.tmp, 'compare.json');
+    const cmp = JSON.parse(fs.readFileSync(f, 'utf8'));
+    cmp['切り替えの組み込み'][0].edits = [{ 前: '', 後: 'x' }];
+    fs.writeFileSync(f, JSON.stringify(cmp));
+    const r = c.run('--overwrite');
+    assert.strictEqual(r.status, 0, r.stderr);
+    const map = JSON.parse(fs.readFileSync(path.join(c.tmp, 'originals.json'), 'utf8'));
+    assert.deepStrictEqual(Object.keys(map), ['index.html']);
+    assert.strictEqual(fs.readFileSync(map['index.html'], 'utf8'), '<p>前の全文</p>\n');
+  });
   t('「なし」の行は、書く先のフォルダを作って書き、「同じ」の行は書かずに「変更なし:」を出す(終了コード 0)。ほかの最終出力の行は書かない', () => {
     const c = setup({ 'index.html': '<p>書き換えた全文</p>\n' });
     const r = c.run();

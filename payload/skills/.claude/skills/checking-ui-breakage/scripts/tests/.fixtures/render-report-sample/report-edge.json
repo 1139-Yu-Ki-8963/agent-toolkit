@@ -320,7 +320,8 @@
           "line": 8,
           "text": ""
         }
-      ]
+      ],
+      "key": "main > p.item1"
     },
     {
       "no": 2,
@@ -365,7 +366,8 @@
           "line": 12,
           "text": ""
         }
-      ]
+      ],
+      "key": "main > p.item2"
     },
     {
       "no": 3,
@@ -404,7 +406,8 @@
           "line": 12,
           "text": ""
         }
-      ]
+      ],
+      "key": "main > p.item3"
     },
     {
       "no": 5,
@@ -448,7 +451,8 @@
           "line": 12,
           "text": ""
         }
-      ]
+      ],
+      "key": "main > p.item4"
     }
   ],
   "decisions": [
@@ -471,7 +475,8 @@
       "expected": "出さない。",
       "actual": "「null」と出る。",
       "candidates": "省く、「—」",
-      "recommend": "直すところ 2 の逆。省く。"
+      "recommend": "直すところ 2 の逆。省く。",
+      "key": "main > p.item5"
     }
   ],
   "targetLabel": "URL"

@@ -178,7 +178,7 @@ export const STEPS = {
   '8-3': {
     script: 'write-report.js',
     args: (c) => [...T(c)],
-    read: (c, r) => { if (r.status === 4) c.set('上書きする崩れのレポートのパス', valuesOf(r.stdout, '上書きするファイル')[0] ?? null); },
+    read: (c, r) => { if (r.status === 4) c.set('上書きする崩れのレポートのパス', valuesOf(r.stdout, '上書きするファイル').join('、') || null); },
     next: { 0: '8-6', 4: '8-4' },
   },
   '8-5': {

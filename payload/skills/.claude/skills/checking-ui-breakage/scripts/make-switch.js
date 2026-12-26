@@ -539,7 +539,7 @@ async function run(opts) {
   // 点検用のデータの 1 の次の番号から付けるため。
   let seq = 2;
   const compare = { '点検用のデータ': [], '切り替えの組み込み': [] };
-  const push = (output, item) => { draftList.push(Object.assign({ output }, item)); compare[output].push({ path: item.path, writePath: item.writePath, result: item.result, change: item.change }); };
+  const push = (output, item) => { draftList.push(Object.assign({ output }, item)); const { existing, ...row } = item; compare[output].push(row); };
   push('点検用のデータ', { path: disp(cwd, path.relative(cwd, dataPath)), writePath: dataWrite, existing: fs.existsSync(dataPath) ? '既存' : '新規', change: '新しく書く', result: compareResult(fs.readFileSync(dataWrite), dataPath) });
   push('切り替えの組み込み', { path: disp(cwd, path.relative(cwd, swPath)), writePath: SWITCH_SRC, existing: fs.existsSync(swPath) ? '既存' : '新規', change: 'worst-case-switch.js の写し', result: compareResult(fs.readFileSync(SWITCH_SRC), swPath) });
   for (const [abs, f] of files) {
@@ -550,7 +550,7 @@ async function run(opts) {
     const destPath = f.newPath || abs;
     const w = path.join(writeDir, seq++ + '-' + path.basename(destPath));
     fs.writeFileSync(w, next);
-    push('切り替えの組み込み', { path: disp(cwd, path.relative(cwd, destPath)), writePath: w, existing: fs.existsSync(destPath) ? '既存' : '新規', change: f.changes.join('。'), result: compareResult(next, destPath) });
+    push('切り替えの組み込み', Object.assign({ path: disp(cwd, path.relative(cwd, destPath)), writePath: w, existing: fs.existsSync(destPath) ? '既存' : '新規', change: f.changes.join('。'), result: compareResult(next, destPath) }, f.newPath ? { copyOf: disp(cwd, path.relative(cwd, abs)) } : { edits: f.edits.map(e => ({ 前: f.orig.slice(e.start, e.end), 後: e.text })) }));
   }
   const summary = { form: form.slice(2), name: form === '--json' ? null : (dataName || nameFromFile(dataBase)) + '_WORST_CASE', enabled: enabled(form === '--window' ? 'plain' : 'bundler'), files: draftList };
   fs.writeFileSync(path.join(tmp, 'switch-plan.json'), JSON.stringify(summary, null, 2) + '\n');
