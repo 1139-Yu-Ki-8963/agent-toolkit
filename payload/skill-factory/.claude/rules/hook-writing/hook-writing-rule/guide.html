@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hook の書き方の案内</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:#f7f8fa;color:#1d2330;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic UI",system-ui,sans-serif;overflow:hidden}
+button{font-family:inherit;cursor:pointer}
+a{color:#0b5f8a}
+header{flex:none;display:flex;flex-wrap:wrap;column-gap:20px;row-gap:2px;align-items:baseline;padding:10px 16px;background:#fff;border-bottom:1px solid #d5d9e2}
+header h1{margin:0;font-size:18px}
+header .sub{font-size:13px;color:#434b5c}
+header .about{flex-basis:100%;font-size:13px;line-height:1.7;color:#434b5c}
+#stage{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;cursor:grab;user-select:none}
+#stage.drag{cursor:grabbing}
+#world{position:absolute;left:0;top:0;transform-origin:0 0;display:flex;flex-direction:column;align-items:center}
+.root{padding:9px 32px;background:#1d2330;color:#fff;border-radius:8px;font-size:14px;font-weight:700;white-space:nowrap}
+.stem{width:2px;height:22px;background:#9aa2b1}
+.cols{display:flex;align-items:flex-start}
+.col{position:relative;width:262px;margin:0 14px;padding-top:22px;display:flex;flex-direction:column;align-items:stretch}
+.col::before{content:"";position:absolute;top:0;left:-14px;right:-14px;height:2px;background:#9aa2b1}
+.col:first-child::before{left:50%}
+.col:last-child::before{right:50%}
+.col:only-child::before{display:none}
+.col::after{content:"";position:absolute;top:0;left:calc(50% - 1px);width:2px;height:22px;background:#9aa2b1}
+.node{display:block;width:100%;margin:0;text-align:left;color:#1d2330;border:2px solid #56607a;border-radius:8px;background:#fff;padding:5px 9px}
+.node:focus-visible,.close:focus-visible{outline:3px solid #0b5f8a;outline-offset:2px}
+.chap{background:#e6e9f2;padding:8px 10px;min-height:96px}
+.chap .k{display:block;font-size:11px;line-height:1.5}
+.chap .n{display:block;font-size:14px;font-weight:700;line-height:1.45}
+.chap .w{display:block;font-size:12px;line-height:1.55;margin-top:2px}
+.leaves{display:flex;flex-direction:column;gap:6px;padding-top:14px;position:relative}
+.leaves::before{content:"";position:absolute;top:0;left:calc(50% - 1px);width:2px;height:14px;background:#9aa2b1}
+.leaves[hidden]{display:none}
+.leaf .k{display:block;font-size:11px;line-height:1.5}
+.leaf .n{display:block;font-size:12.5px;font-weight:700;line-height:1.45}
+.leaf.on{background:#fff3d6;border-color:#1d2330;box-shadow:0 0 0 2px #1d2330}
+#panel{position:absolute;right:14px;bottom:14px;width:500px;max-width:calc(100% - 28px);max-height:calc(100% - 28px);overflow:auto;background:#fff;border:2px solid #2f3b52;border-radius:10px;padding:16px 18px;box-shadow:0 6px 24px rgba(20,30,50,.18);cursor:auto;user-select:text}
+#panel[hidden]{display:none}
+#panel .where{font-size:12px;color:#434b5c}
+#panel h2{margin:4px 0 10px;font-size:16px;line-height:1.5}
+#panel .hooks{margin:0 0 10px;padding:8px 10px;background:#eef1f6;border-radius:8px;font-size:13px;line-height:1.7}
+#panel .hooks b{display:block}
+#panel .li{font-size:13px;line-height:1.75;margin:0 0 6px}
+#panel .li .lb{font-weight:700;color:#0b6e69}
+#panel p{font-size:13px;line-height:1.75;margin:0 0 6px}
+#panel pre{font-size:12px;line-height:1.6;background:#eef1f6;border-radius:8px;padding:8px 10px;overflow:auto}
+#panel .tw{overflow-x:auto;margin:0 0 8px}
+#panel table{border-collapse:collapse;font-size:12.5px;line-height:1.6}
+#panel th,#panel td{border-bottom:1px solid #d5d9e2;padding:4px 8px;text-align:left;vertical-align:top}
+#panel th{background:#eef1f6}
+.close{display:block;margin:6px 0 0 auto;border:0;background:transparent;padding:6px 0;font-size:13px;color:#1d2330;text-decoration:underline;text-underline-offset:5px}
+</style>
+</head>
+<body>
+<header>
+<h1>hook の書き方</h1>
+<span class="sub">規約 8 件 / 規則 17 件</span>
+<span class="sub">元の規約集: <a href="hook-writing-rule.md">hook-writing-rule.md</a></span>
+<div class="about">この規約集は、Claude Code の settings.json に登録する hook と、その hook が呼ぶスクリプトの書き方の規約集です。この規約集は、hook の登録の形、スクリプトと README と点検の依頼の文の置き場と名前と中身、スクリプトの入出力、ほかの仕組みが追加する登録の扱い、雛形が持つものを決めます。スクリプトの骨格は雛形 hook-script-template が、README の形は雛形 hook-readme-template が持ちます。規約は、語の定義、登録、名前とフォルダ、スクリプトと README と点検の依頼の文の中身、入出力、ほかの仕組みが追加する登録、雛形が持つもの、この規約集を直すときの順に並びます。</div>
+<div class="about">規則を押すと、規則の行が出ます。規約を押すと、その規約の規則をたたみます。図は、引いて動かし、ホイールで大きさを変えます。</div>
+</header>
+<main id="stage">
+<div id="world"></div>
+<section id="panel" aria-live="polite" hidden></section>
+</main>
+<script type="application/json" id="data">{"title":"hook の書き方","chapters":[{"no":1,"name":"この規約集で使う語の定義","when":"この規約集と、hook の登録とスクリプトと README と点検の依頼の文を読むとき、書くとき。","rules":[{"no":"1-1","title":"語は、次の定義の意味で使う","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"この規約集と、登録とスクリプトと README と点検の依頼の文の中では、次の表の語を、表の意味で使う。1 つのものは、1 つの語で呼ぶ。"},{"t":"table","rows":[["用語","意味"],["settings.json","Claude Code の設定ファイル。`hooks` の項目に、hook の書き込みを持つ"],["登録","settings.json の `hooks` の中の、hook 1 つ分の書き込み。いつ動かすか(発火点)、どのツールのときか(matcher)、何を動かすか(`type` と `command`)、何秒まで待つか(`timeout`)を持つ"],["発火点","登録をいつ動かすかを表す名前(`PostToolUse` はツールが動いたあと、`Stop` は AI が回答を終えたとき)。settings.json では、`hooks` の中の見出しの名前"],["matcher","登録を動かすツールの名前の条件(`Edit|Write` は Edit か Write のとき)。settings.json では、発火点の下の `matcher` の値"],["スクリプト","登録の `command` が呼ぶ、`hooks/` の直下の JavaScript のファイル 1 本。hook が動くときに Claude Code が実行する"],["スクリプトの名前","スクリプトのファイル名から拡張子 `.js` を除いたもの"],["検査","スクリプトの中の、1 つのことを確かめる関数"],["点検の依頼の文","検査が AI に渡す、文の意味の点検を頼む文を持つ `.md` のファイル 1 本"],["テスト","スクリプトのフォルダの中の、検査ごとの確かめを持つ node のテストのファイル 1 本。名前は `\u003cスクリプトの名前>.test.js`"],["まとめた文章","スクリプトが、検査の結果の全件を 1 つにまとめて AI に渡す文章"],["`hookSpecificOutput.additionalContext`","Claude Code が AI の文脈に足す文を受け取る、標準出力の JSON の項目"]]},{"t":"p","text":"次の見本は、settings.json の `hooks` の書き方である。この見本は、発火点 `PostToolUse`、matcher `Edit|Write` の登録を 1 つ持つ。"},{"t":"code","text":"{\n  \"hooks\": {\n    \"PostToolUse\": [\n      {\n        \"matcher\": \"Edit|Write\",\n        \"hooks\": [\n          { \"type\": \"command\", \"command\": \"node \u003cプロジェクトのパス>/hooks/post-tool-use-write-file.js\", \"timeout\": 60 }\n        ]\n      }\n    ]\n  }\n}"}],"hooks":[]}]},{"no":2,"name":"登録","when":"settings.json の `hooks` に登録を追加する、直す、消すとき。","rules":[{"no":"2-1","title":"登録が持つ type と command の値","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"登録の `type` は、Claude Code が登録をどう動かすかを選ぶ値で、コマンドを実行する `command` とする。"},{"t":"li","depth":0,"label":"","text":"登録の `command` は、`node \u003cスクリプトのパス>` の 1 つのコマンドとする。パスは、`/` か `~` で始まる文字列とする。"},{"t":"li","depth":0,"label":"採用した理由","text":"`type` が `command` の登録は、`command` の文字列をそのまま実行するので、登録を読めば、動くスクリプトが 1 つに決まる。"},{"t":"li","depth":0,"label":"採用した理由","text":"検査の中身の変更は、スクリプトの中だけで済む。"},{"t":"li","depth":0,"label":"採用した理由","text":"登録の `command` は、`node` とパスの 2 語だけなので、macOS、Linux、Windows の 3 つの OS で同じように動く。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"検査の本体を `command` に書く形は、settings.json を読む人に JSON の文字列の中のコードを読ませ、検査を追加する人に settings.json を書き換えさせる。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"`type` が `prompt` か `agent` の登録は、Claude Code が AI に文を渡して判定させる形で、検査の順と結果のまとめが AI の側に移り、機械的な検査を持てない。"}],"hooks":[]},{"no":"2-2","title":"発火点と matcher ごとに、スクリプトを 1 本とする","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"1 つの発火点と 1 つの matcher(matcher を持たない発火点では、1 つの発火点)は、この規約集に従う登録を 1 つだけ持つ。"},{"t":"li","depth":0,"label":"","text":"1 つのスクリプトを `command` で呼ぶ登録は、1 つとする。"},{"t":"li","depth":0,"label":"採用した理由","text":"Claude Code は、同じ発火点の登録を並列に動かし、結果を別々に AI に渡す。スクリプトを 1 本にすると、検査の順と、結果を 1 つにまとめる場所が、スクリプトの中に決まる。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"検査ごとに登録を分ける形は、結果を別々に AI に届け、各登録のスクリプトに同じファイルを読み直させる。"}],"hooks":[]},{"no":"2-3","title":"登録が持つ timeout","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"登録の `timeout` の値は、秒で 60 以下とする。"},{"t":"li","depth":0,"label":"採用した理由","text":"hook が止まったとき、Claude Code は、hook が動くたびに timeout の秒数を待ってから次に進む。60 秒は、外部のコマンドの起動を含む検査が終わる長さで、待ちに気づける長さである。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"既定の値 600 秒は、検査が止まったときの待ちが長い。"}],"hooks":[]}]},{"no":3,"name":"名前とフォルダ","when":"`hooks/` の下のスクリプトと README と点検の依頼の文を置くとき、名前を付けるとき。","rules":[{"no":"3-1","title":"hooks/ の中のどこに置くか","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"`hooks/` は、スクリプトと README と点検の依頼の文とテストを持つ。hook と、hook 以外の仕組みの両方が呼ぶコマンドは、`hooks/` の外に置く。スクリプトは、そのコマンドをパスで呼ぶ。"},{"t":"li","depth":0,"label":"","text":"スクリプトと README と点検の依頼の文とテストは、次の形で置く。"},{"t":"code","text":"hooks/\n├── \u003cスクリプトの名前>.js\n└── \u003cスクリプトの名前>/\n    ├── README.md\n    ├── \u003c点検の依頼の文のファイル名>\n    ├── \u003cスクリプトの名前>.test.js\n    └── \u003c2 本以上のスクリプトが require で読み込む部品のファイル名>.js"},{"t":"li","depth":0,"label":"","text":"2 本以上のスクリプトが `require` で読み込む部品は、その部品を読み込むスクリプトのうち、名前の辞書順で最初のスクリプトのフォルダに置く。"},{"t":"li","depth":0,"label":"採用した理由","text":"スクリプトが `hooks/` の直下に並ぶので、`hooks/` の一覧がそのまま登録の一覧になる。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"スクリプトもフォルダの中に置く形は、登録の `command` のパスが 1 段深くなり、`hooks/` の一覧にスクリプトが並ばない。"}],"hooks":[{"script":"post-tool-use-write-file.js","check":"checkHookRequires","what":"スクリプトの `require` の相対パスが、すべて `hooks/` の下を指す"}]},{"no":"3-2","title":"スクリプトの名前","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"スクリプトの名前は、`\u003c発火点の部分>-\u003cmatcher の部分>` の形とし、英小文字、数字、ハイフンで書く。"},{"t":"li","depth":0,"label":"","text":"発火点の部分は、発火点の名前を英小文字にして語の境をハイフンでつないだもの(`post-tool-use`)とする。"},{"t":"li","depth":0,"label":"","text":"matcher の部分は、matcher が指すツールを日常の語にしたもの(`Edit|Write` → `write-file`)とする。matcher を持たない発火点では、名前は発火点の部分だけ(`stop`)とする。"}],"hooks":[]}]},{"no":4,"name":"スクリプトと README と点検の依頼の文の中身","when":"スクリプトと README と点検の依頼の文を書くとき。","rules":[{"no":"4-1","title":"スクリプトを動かすものは node","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"スクリプトは、node で動く JavaScript とする。"},{"t":"li","depth":0,"label":"採用した理由","text":"node は、macOS、Linux、Windows の 3 つの OS で同じコマンド名で動く。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"sh は、PowerShell から起動される Windows の hook では動かない。"}],"hooks":[]},{"no":"4-2","title":"スクリプト、README、点検の依頼の文が持つもの","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"スクリプトは、雛形 hook-script-template の本文のとおりに書く。"},{"t":"li","depth":0,"label":"","text":"README は、雛形 hook-readme-template の本文のとおりに、日本語で書く。"},{"t":"li","depth":0,"label":"","text":"スクリプトの先頭の注釈は、README のパスの 1 行とする。"},{"t":"li","depth":0,"label":"","text":"点検の依頼の文は、日本語で書き、README の検査の表の「根拠の規約集と規則の観点」の値と同じ根拠を持つ。"},{"t":"li","depth":0,"label":"","text":"テストは、README の検査の表のすべての行について、列「テスト」の名前を持つテストを持つ。テストは、見本の標準入力をスクリプトに流し、終了コードと出力を比べる。"},{"t":"li","depth":0,"label":"採用した理由","text":"読む人は、README で中身を知る。注釈が README のパスだけを持つので、中身は README の 1 か所にある。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"注釈だけに書く形は、読む人がスクリプトを開くことになり、書く項目が揃わない。"}],"hooks":[{"script":"post-tool-use-write-file.js","check":"checkHookTests","what":"README の検査の表の列「テスト」の名前が、すべてテストのファイルにある"}]},{"no":"4-3","title":"検査が確かめることと、AI に点検を頼むこと","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"検査は、ファイルの有無、文字列の一致、外部のコマンドの終了コードのように、機械的に決まることを確かめる。"},{"t":"li","depth":0,"label":"","text":"文の意味で決まることは、検査が点検の依頼の文で AI に点検を頼む。"}],"hooks":[]}]},{"no":5,"name":"入出力","when":"スクリプトの入力と出力を書くとき。","rules":[{"no":"5-1","title":"標準入力の JSON が持つ項目","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"スクリプトは、Claude Code が標準入力に渡す JSON の全文を読む。この JSON は、次の表の項目を持つ。"},{"t":"table","rows":[["標準入力の JSON の項目","持つもの","持つ発火点"],["`hook_event_name`","発火点の名前","すべて"],["`session_id`","セッションの ID","すべて"],["`transcript_path`","親の会話の記録のファイルのパス。サブエージェントの中のツールのときも、親の会話の記録を指す","すべて"],["`agent_id`","サブエージェントの ID。サブエージェントの中のツールのときだけ持つ","すべて"],["`tool_name`","ツールの名前","PreToolUse、PostToolUse"],["`tool_input.file_path`","Edit か Write が変えるファイルのパス","PreToolUse、PostToolUse"],["`tool_input.notebook_path`","NotebookEdit が変えるファイルのパス","PreToolUse、PostToolUse"],["`stop_hook_active`","Stop の hook が同じ回答で既に 1 回動いたか(true か false)","Stop"]]},{"t":"li","depth":0,"label":"","text":"発火点が PostToolUse のときは、スクリプトは、ファイルの全文を `tool_input.file_path` のパスから読む。"},{"t":"li","depth":0,"label":"採用した理由","text":"ファイルの全文をパスから読むと、Edit と Write のどちらの編集でも、検査は同じ全文を見る。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"`tool_input` の `new_string` や `content` から中身を得る形は、Edit では変えた部分だけになり、検査がファイルの全文を見られない。"}],"hooks":[]},{"no":"5-2","title":"検査の結果の形","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"検査は、次の 3 つを持つ結果を 0 件以上返す。"},{"t":"li","depth":1,"label":"`kind`","text":"`violation`(機械的に決まった違反)か `prompt`(AI への点検の依頼)"},{"t":"li","depth":1,"label":"`source`","text":"検査の名前"},{"t":"li","depth":1,"label":"`text`","text":"AI に渡す文"},{"t":"li","depth":0,"label":"","text":"スクリプトは、結果の全件を、`kind` ごとの見出しの行(「違反」「点検の依頼」)と、`source` の行と、`text` の行で、まとめた文章にする。"}],"hooks":[]},{"no":"5-3","title":"終了コードと出力先","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"スクリプトは、次の表の場合のうち合う 1 つの行の終了コードと出力先と出力の形で終える。"},{"t":"table","rows":[["発火点","場合","終了コード","出力先","出力の形"],["すべて","標準入力が JSON として読めない","0","なし","なし"],["すべて","`hook_event_name` が登録の発火点と違う","0","なし","なし"],["すべて","結果が 0 件","0","なし","なし"],["Stop 以外","結果に `violation` が 1 件以上ある","2","標準エラー","まとめた文章"],["Stop 以外","結果が `prompt` だけ","0","標準出力","`hookSpecificOutput.additionalContext` の値にまとめた文章を入れた JSON"],["Stop","`stop_hook_active` が true で、スクリプトが、回答のたびに確かめる検査を持たない","0","なし","なし"],["Stop","結果が 1 件以上ある","2","標準エラー","まとめた文章"]]},{"t":"li","depth":0,"label":"採用した理由","text":"Claude Code は、終了コード 2 の標準エラーを AI に誤りとして渡し、終了コード 0 の `hookSpecificOutput.additionalContext` を文脈として渡す。スクリプトは、違反を直す対象として誤りの形で渡し、点検の依頼を文脈の形で渡す。"},{"t":"li","depth":0,"label":"採用した理由","text":"hook は同じ編集で 1 回だけ動き、終了コード 2 で終えるときは標準エラーの文章だけが AI に届く。見出しの行「点検の依頼」が、誤りと点検の依頼を AI に見分けさせる。"},{"t":"li","depth":0,"label":"採用した理由","text":"PreToolUse では、終了コード 2 で終えると、Claude Code はツールの呼び出しを止め、標準エラーの文を止めた理由として AI に渡す。"},{"t":"li","depth":0,"label":"採用した理由","text":"Stop では、終了コード 2 の標準エラーだけが AI に続きの回答を出させる。`stop_hook_active` が true のときに終了コード 0 で終える行が、hook を 1 回の回答につき 1 回だけ動かす。回答のたびに確かめる検査(ユーザーへの質問で終わる回答を止める検査)を持つスクリプトは、`stop_hook_active` が true の回答でも検査を動かし、止めたあとの回答が同じ違反を持つときに、もう一度止める。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"すべてを終了コード 0 で渡す形は、違反が文脈に埋もれて直されない。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"すべてを終了コード 2 で渡す形は、点検の依頼が誤りとして扱われ、AI が直す対象のない誤りを探す。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"終了コード 0 の JSON の `decision: \"block\"` と `reason` で違反を渡す形は、`reason` が 1 つの文字列で、`hookSpecificOutput.additionalContext` と並べて持てるかが公式の文書に書かれていない。"}],"hooks":[]}]},{"no":6,"name":"ほかの仕組みが追加する登録","when":"スキルや外部のアプリが settings.json に追加した登録を扱うとき。","rules":[{"no":"6-1","title":"この規約集が当てはまる登録の範囲","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"この規約集は、`command` が `hooks/` の直下のスクリプトを呼ぶ登録に当てはまる。"},{"t":"li","depth":0,"label":"","text":"ほかの登録は、この規約集の外とし、追加した仕組みが書いた形のままとする。"},{"t":"li","depth":0,"label":"採用した理由","text":"この規約集の外の登録は、それを追加した仕組みが保守する。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"スクリプトに取り込む形は、追加した仕組みが登録を書き直すたびに、取り込みをやり直す。"}],"hooks":[]},{"no":"6-2","title":"スクリプトの検査が確かめることと、スキルが追加する登録の検査が確かめることの違い","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"スクリプトの検査は、スキルが追加する登録の検査と別のことを確かめる。"},{"t":"li","depth":0,"label":"採用した理由","text":"Claude Code は、`command` の文字列が同じ登録だけを 1 回にまとめる。スクリプトの検査とスキルの登録の検査が別のことを確かめると、どの検査も、同じファイルに 1 回ずつ動く。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"スキルの雛形の登録をスクリプトを呼ぶ形に直すと、スキルとリファレンスとテスト計画書の直しが要る。"}],"hooks":[]}]},{"no":7,"name":"雛形が持つもの","when":"雛形 hook-script-template と hook-readme-template を書くとき、直すとき。","rules":[{"no":"7-1","title":"雛形が持つ部分","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"雛形は、使う場面と、省ける部分と、雛形の本文を持つ。"},{"t":"li","depth":0,"label":"","text":"雛形 hook-script-template の本文は、スクリプトの骨格の JavaScript を持ち、書く人が入れる部分を注釈で示す。"},{"t":"li","depth":0,"label":"","text":"雛形 hook-readme-template の本文は、README に書く項目を、表の列の名前か項目の名前で持ち、書く人が入れる値を山かっこで示す。"}],"hooks":[]},{"no":"7-2","title":"雛形の完成例が持つもの","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"雛形の完成例は、雛形の本文のとおりに書いたスクリプトか README の全文を、雛形ごとに 1 本持つ。"}],"hooks":[]}]},{"no":8,"name":"この規約集を直すとき","when":"この規約集に規則を追加する、直す、消すとき。","rules":[{"no":"8-1","title":"規約の順と、新しい規約を置く位置","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"規約は、節「この規約集について」に書いた順に並ぶ。"},{"t":"li","depth":0,"label":"","text":"新しい規約は、規約「この規約集を直すとき」の前に置く。"}],"hooks":[]}]}]}</script>
+<script>
+(function () {
+  var D = JSON.parse(document.getElementById("data").textContent);
+  var stage = document.getElementById("stage"), world = document.getElementById("world"), panel = document.getElementById("panel");
+  var view = { x: 0, y: 0, s: 1 }, picked = null, last = null;
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+  function apply() { world.style.transform = "translate(" + view.x + "px," + view.y + "px) scale(" + view.s + ")"; }
+  function fit() {
+    var w = world.offsetWidth, h = world.offsetHeight, sw = stage.clientWidth, sh = stage.clientHeight;
+    var s = Math.max(0.3, Math.min(1.15, (sw - 24) / w, (sh - 20) / h));
+    view = { s: s, x: w * s > sw - 24 ? 12 : (sw - w * s) / 2, y: 10 };
+    apply();
+  }
+  function show(target) {
+    var a = target.getBoundingClientRect(), b = stage.getBoundingClientRect();
+    if (a.left < b.left + 8) view.x += b.left + 8 - a.left; else if (a.right > b.right - 8) view.x -= a.right - b.right + 8;
+    if (a.top < b.top + 8) view.y += b.top + 8 - a.top; else if (a.bottom > b.bottom - 8) view.y -= a.bottom - b.bottom + 8;
+    apply();
+  }
+  function blocks(parent, list) {
+    list.forEach(function (b) {
+      if (b.t === "li") {
+        var d = el("div", "li"); d.style.paddingLeft = (b.depth * 18) + "px";
+        if (b.label) { d.appendChild(el("span", "lb", b.label + ": ")); }
+        d.appendChild(document.createTextNode(b.text)); parent.appendChild(d);
+      } else if (b.t === "table") {
+        var w = el("div", "tw"), t = el("table");
+        b.rows.forEach(function (r, i) { var tr = el("tr"); r.forEach(function (c) { tr.appendChild(el(i === 0 ? "th" : "td", null, c)); }); t.appendChild(tr); });
+        w.appendChild(t); parent.appendChild(w);
+      } else if (b.t === "code") { parent.appendChild(el("pre", null, b.text)); }
+      else { parent.appendChild(el("p", null, b.text)); }
+    });
+  }
+  function close() { if (picked) picked.classList.remove("on"); picked = null; panel.hidden = true; if (last) last.focus(); }
+  function open(btn, c, r) {
+    if (picked) picked.classList.remove("on");
+    picked = btn; last = btn; btn.classList.add("on");
+    panel.textContent = "";
+    panel.appendChild(el("div", "where", "規約" + c.no + " " + c.name));
+    panel.appendChild(el("h2", null, "規則" + r.no + "　" + r.title));
+    if (r.hooks && r.hooks.length) {
+      var h = el("div", "hooks"); h.appendChild(el("b", null, "止める hook"));
+      r.hooks.forEach(function (k) { h.appendChild(el("div", null, k.script + " の検査 " + k.check + ": " + k.what)); });
+      panel.appendChild(h);
+    }
+    blocks(panel, r.blocks);
+    var x = el("button", "close", "閉じる"); x.type = "button"; x.addEventListener("click", close); panel.appendChild(x);
+    panel.hidden = false; panel.scrollTop = 0;
+  }
+  world.appendChild(el("div", "root", D.title));
+  world.appendChild(el("div", "stem"));
+  var cols = el("div", "cols"); world.appendChild(cols);
+  D.chapters.forEach(function (c) {
+    var col = el("div", "col"), chap = el("button", "node chap"), leaves = el("div", "leaves");
+    chap.type = "button"; chap.setAttribute("aria-expanded", "true");
+    chap.appendChild(el("span", "k", "規約" + c.no + "　規則 " + c.rules.length + " 件"));
+    chap.appendChild(el("span", "n", c.name));
+    if (c.when) chap.appendChild(el("span", "w", c.when));
+    chap.addEventListener("click", function () { leaves.hidden = !leaves.hidden; chap.setAttribute("aria-expanded", String(!leaves.hidden)); });
+    chap.addEventListener("focus", function () { show(chap); });
+    col.appendChild(chap);
+    c.rules.forEach(function (r) {
+      var b = el("button", "node leaf"); b.type = "button";
+      b.appendChild(el("span", "k", "規則" + r.no + (r.hooks && r.hooks.length ? "　hook あり" : "")));
+      b.appendChild(el("span", "n", r.title));
+      b.addEventListener("click", function () { open(b, c, r); });
+      b.addEventListener("focus", function () { show(b); });
+      leaves.appendChild(b);
+    });
+    col.appendChild(leaves); cols.appendChild(col);
+  });
+  var drag = null;
+  stage.addEventListener("pointerdown", function (e) { if (panel.contains(e.target)) return; drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false }; });
+  stage.addEventListener("pointermove", function (e) {
+    if (!drag) return;
+    var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 5) return;
+    drag.moved = true; stage.classList.add("drag"); view.x = drag.vx + dx; view.y = drag.vy + dy; apply();
+  });
+  function up() { if (drag && drag.moved) { stage.addEventListener("click", function stop(e) { e.stopPropagation(); e.preventDefault(); stage.removeEventListener("click", stop, true); }, true); setTimeout(function () { stage.classList.remove("drag"); }, 0); } drag = null; }
+  stage.addEventListener("pointerup", up); stage.addEventListener("pointerleave", up); stage.addEventListener("pointercancel", up);
+  stage.addEventListener("wheel", function (e) {
+    if (panel.contains(e.target)) return;
+    e.preventDefault();
+    var b = stage.getBoundingClientRect(), px = e.clientX - b.left, py = e.clientY - b.top;
+    var s = Math.max(0.25, Math.min(2.5, view.s * (e.deltaY < 0 ? 1.08 : 1 / 1.08))), k = s / view.s;
+    view = { s: s, x: px - (px - view.x) * k, y: py - (py - view.y) * k }; apply();
+  }, { passive: false });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !panel.hidden) close(); });
+  window.addEventListener("resize", fit);
+  fit();
+})();
+</script>
+</body>
+</html>

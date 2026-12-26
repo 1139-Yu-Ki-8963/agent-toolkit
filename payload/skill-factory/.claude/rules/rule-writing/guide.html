@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>規約集の書き方の案内</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:#f7f8fa;color:#1d2330;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic UI",system-ui,sans-serif;overflow:hidden}
+button{font-family:inherit;cursor:pointer}
+a{color:#0b5f8a}
+header{flex:none;display:flex;flex-wrap:wrap;column-gap:20px;row-gap:2px;align-items:baseline;padding:10px 16px;background:#fff;border-bottom:1px solid #d5d9e2}
+header h1{margin:0;font-size:18px}
+header .sub{font-size:13px;color:#434b5c}
+header .about{flex-basis:100%;font-size:13px;line-height:1.7;color:#434b5c}
+#stage{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;cursor:grab;user-select:none}
+#stage.drag{cursor:grabbing}
+#world{position:absolute;left:0;top:0;transform-origin:0 0;display:flex;flex-direction:column;align-items:center}
+.root{padding:9px 32px;background:#1d2330;color:#fff;border-radius:8px;font-size:14px;font-weight:700;white-space:nowrap}
+.stem{width:2px;height:22px;background:#9aa2b1}
+.cols{display:flex;align-items:flex-start}
+.col{position:relative;width:262px;margin:0 14px;padding-top:22px;display:flex;flex-direction:column;align-items:stretch}
+.col::before{content:"";position:absolute;top:0;left:-14px;right:-14px;height:2px;background:#9aa2b1}
+.col:first-child::before{left:50%}
+.col:last-child::before{right:50%}
+.col:only-child::before{display:none}
+.col::after{content:"";position:absolute;top:0;left:calc(50% - 1px);width:2px;height:22px;background:#9aa2b1}
+.node{display:block;width:100%;margin:0;text-align:left;color:#1d2330;border:2px solid #56607a;border-radius:8px;background:#fff;padding:5px 9px}
+.node:focus-visible,.close:focus-visible{outline:3px solid #0b5f8a;outline-offset:2px}
+.chap{background:#e6e9f2;padding:8px 10px;min-height:96px}
+.chap .k{display:block;font-size:11px;line-height:1.5}
+.chap .n{display:block;font-size:14px;font-weight:700;line-height:1.45}
+.chap .w{display:block;font-size:12px;line-height:1.55;margin-top:2px}
+.leaves{display:flex;flex-direction:column;gap:6px;padding-top:14px;position:relative}
+.leaves::before{content:"";position:absolute;top:0;left:calc(50% - 1px);width:2px;height:14px;background:#9aa2b1}
+.leaves[hidden]{display:none}
+.leaf .k{display:block;font-size:11px;line-height:1.5}
+.leaf .n{display:block;font-size:12.5px;font-weight:700;line-height:1.45}
+.leaf.on{background:#fff3d6;border-color:#1d2330;box-shadow:0 0 0 2px #1d2330}
+#panel{position:absolute;right:14px;bottom:14px;width:500px;max-width:calc(100% - 28px);max-height:calc(100% - 28px);overflow:auto;background:#fff;border:2px solid #2f3b52;border-radius:10px;padding:16px 18px;box-shadow:0 6px 24px rgba(20,30,50,.18);cursor:auto;user-select:text}
+#panel[hidden]{display:none}
+#panel .where{font-size:12px;color:#434b5c}
+#panel h2{margin:4px 0 10px;font-size:16px;line-height:1.5}
+#panel .hooks{margin:0 0 10px;padding:8px 10px;background:#eef1f6;border-radius:8px;font-size:13px;line-height:1.7}
+#panel .hooks b{display:block}
+#panel .li{font-size:13px;line-height:1.75;margin:0 0 6px}
+#panel .li .lb{font-weight:700;color:#0b6e69}
+#panel p{font-size:13px;line-height:1.75;margin:0 0 6px}
+#panel pre{font-size:12px;line-height:1.6;background:#eef1f6;border-radius:8px;padding:8px 10px;overflow:auto}
+#panel .tw{overflow-x:auto;margin:0 0 8px}
+#panel table{border-collapse:collapse;font-size:12.5px;line-height:1.6}
+#panel th,#panel td{border-bottom:1px solid #d5d9e2;padding:4px 8px;text-align:left;vertical-align:top}
+#panel th{background:#eef1f6}
+.close{display:block;margin:6px 0 0 auto;border:0;background:transparent;padding:6px 0;font-size:13px;color:#1d2330;text-decoration:underline;text-underline-offset:5px}
+</style>
+</head>
+<body>
+<header>
+<h1>規約集の書き方</h1>
+<span class="sub">規約 6 件 / 規則 28 件</span>
+<span class="sub">元の規約集: <a href="rule-writing-rule.md">rule-writing-rule.md</a></span>
+<div class="about">この規約集は、`rules/` の下に置くすべての規約集に共通する、書き方の規約集です。個別の規約集は、この規約集が決める章と規約と規則の形で書きます。書いた AI とは別のレビュアーは、書いた規約集を、この規約集の規則と突き合わせて合否を確かめます。規約は、語の定義、形、名前とフォルダ、ファイルの分け方、規約集の読み込み、この規約集を直すときの順に並びます。</div>
+<div class="about">規則を押すと、規則の行が出ます。規約を押すと、その規約の規則をたたみます。図は、引いて動かし、ホイールで大きさを変えます。</div>
+</header>
+<main id="stage">
+<div id="world"></div>
+<section id="panel" aria-live="polite" hidden></section>
+</main>
+<script type="application/json" id="data">{"title":"規約集の書き方","chapters":[{"no":1,"name":"この規約集で使う語の定義","when":"この規約集と、規約集、雛形、完成例を読むとき、書くとき。","rules":[{"no":"1-1","title":"語は、次の定義の意味で使う","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"規約集、雛形、完成例の中では、次の表の語を、表の意味で使う。1 つのものは、1 つの語で呼ぶ。"},{"t":"table","rows":[["用語","意味"],["規約集","`rules/` の下の文書 1 本。規則「規約集が持つ章」の章を持つ"],["雛形","規約集と同じフォルダにある、成果物の形と書き方を持つ文書"],["完成例","雛形の本文に沿って書いた成果物の全文"],["章","「##」の見出しで区切ったまとまり。章「はじめに」と規約がある"],["はじめに","規約集の前置きの章。「## はじめに」の見出しで始まる"],["規約","規約集の本文の章 1 つ。「## 規約\u003c番号>:\u003c主題>」の見出しで始まる"],["節","「###」の見出しで区切ったまとまり。章「はじめに」の節と、規則がある"],["規則","規約の中の節 1 つ。「### 規則\u003c規約の番号>-\u003c番号>:\u003c観点>」の見出しと、判定の仕方の行と、箇条書きの組"],["主題","規約の見出しに書く、その規約が扱うまとまりの名前。規約を参照するときは、この名前で規約を指す"],["観点","規則の見出しに書く、その規則が何を決めているかを言う句。参照するときは、この句で規則を指す"]]}],"hooks":[]}]},{"no":2,"name":"形","when":"規約集の章と節、規約と規則の見出し、規則の文、判定の仕方を書くとき。","rules":[{"no":"2-1","title":"規約集が持つ章","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"規約集は、題名のあとに、章「はじめに」と、規約を、この順に持つ。"},{"t":"li","depth":0,"label":"","text":"章「はじめに」は、この規約集について、この規約集が満たすこと、適用する場面、前提とする規約集の節を、この順に持つ。「この規約集について」は、何のための規約集かと、規約の並べ方の決め方の 1 文を書く。「この規約集が満たすこと」は、箇条書きで書く。"},{"t":"li","depth":0,"label":"採用した理由","text":"2026-12-09 に、ユーザーは「守ることは章としてとらえません」と述べ、前置きの 5 つを「ぜんぶ、はじめにの章の節」とした。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"「前置きと本文の「守ること」を同じ段の章にする」形では、本文の主題が章の見出しに出ない。"},{"t":"li","depth":0,"label":"採用した理由(目次を持たない)","text":"2026-12-09 に、ユーザーは、目次の一覧をなくし、規約の並べ方の決め方を節「この規約集について」に 1 文で書くと決めた。"},{"t":"li","depth":0,"label":"採用しなかった理由(目次を持たない)","text":"「節「目次」に規約の一覧を持つ」形では、規約の主題を、規約の見出しと目次の一覧の 2 か所に書く。"}],"hooks":[]},{"no":"2-2","title":"規約と規則の書き方","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"規約は、「## 規約\u003c番号>:\u003c主題>」の見出しと、その規約を使う場面の 1 文と、規則を持つ。規則は、「### 規則\u003c規約の番号>-\u003c番号>:\u003c観点>」の見出しで始まる。観点の付け方は、規則「規則の見出しの観点の付け方」に従う。"},{"t":"li","depth":0,"label":"","text":"規約の番号は、規約集の中の並び順で、1 から空きなく並ぶ。規則の番号は、規約の中の並び順で、1 から空きなく並ぶ。観点は、その規約集の中で一意とし、規約の主題とも違う句とする。"},{"t":"li","depth":0,"label":"","text":"規約を参照するときは、「規約「\u003c主題>」」と書く。規則を参照するときは、「規則「\u003c観点>」」と書き、別の規約集の規則は、「規約集 \u003c規約集のファイル名> の規則「\u003c観点>」」と書く。番号では参照しない。"},{"t":"li","depth":0,"label":"採用した理由","text":"2026-12-09 に、ユーザーは、見出しの例「## 規約1:スキルと規約の違い」「### 規則1-1:どう発動するか」を示し、章を規約と呼ぶと決めた。ユーザーは、「規則 4」のように番号だけで指す形を、ユーザーに伝わらないとした。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"「見出しに番号を付けず、判定の仕方の行で規則を見分ける」案では、人は見出しだけで規則を見分けられない。"},{"t":"li","depth":0,"label":"","text":"成果物を作る順に、1 段の番号の章で並べるプロジェクトの規約集(slide-creator-studio の規約集 slide-writing-rule)は、自分の章「この規約集を直すとき」に決まりの書き方を持ち、規則「規約集が持つ章」と、この規則と、規則「規則ごとに、機械的に判定できるか、AI の推論で判定するかを書く」の形の代わりに、その書き方に従う。その規約集は、判定の仕方を検査の一覧に持ち、採用した理由を経緯の記録のファイルに持つ。"},{"t":"li","depth":0,"label":"採用した理由(プロジェクトの規約集の形)","text":"2026-11-23 に、ユーザーは、作る順に並んだ 1 段の番号の文書を見本に示し、スライドの規約集を同じ構成に作り直す案を承認した。規則ごとの見出しと判定の行が、スライドの規約集の行の 51% を占めていた。"},{"t":"li","depth":0,"label":"採用しなかった理由(プロジェクトの規約集の形)","text":"「すべての規約集を、この形に変える」案は、ほかの規約集の参照と突き合わせのスキルを、同時に作り直すことになる。"}],"hooks":[{"script":"post-tool-use-write-file.js","check":"writeRuleGuide","what":"規約集の md が変わったときに、同じフォルダの `guide.html`(規約と規則の木の図)を、md から作り直す。"}]},{"no":"2-3","title":"規則が当てはまるものを書く「対象」の行","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"規約集の節「適用する場面」だけでは、規則が何に当てはまるかが 1 つに決まらないときは、各規則は、「判定の仕方」の次の行に「対象: \u003c当てはまるもの>」を持つ。対象は、チャットに出す文、文書の本文の文、文書の見出しと項目の名前、ファイルやフォルダや値の名前のように、読む人が見分けられる種類で書く。"}],"hooks":[]},{"no":"2-4","title":"2 つ以上のものを見分ける規約集の書き方","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"2 つ以上の対象を区別する規約集(〜か〜か)は、各規則の下に対象ごとに 1 行を置き、すべての規則で同じ順に並べる。"},{"t":"li","depth":0,"label":"","text":"その規約集は、例を並べる規約を持ち、その規約の規則は、対象ごとに 1 行以上の表を置く。"}],"hooks":[]},{"no":"2-5","title":"1 行の文の書き方","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"各行は、成果物を見れば合格か違反かが決まる文とする。主語は、成果物の要素で、述語は、「〜を持つ」「〜以内」「〜とする」「〜に置く」。"}],"hooks":[]},{"no":"2-6","title":"規則ごとに、機械的に判定できるか、AI の推論で判定するかを書く","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"各規則は、見出しの下の最初の行に「判定の仕方: 機械的」か「判定の仕方: AI の推論」のどちらかを持つ。"},{"t":"li","depth":0,"label":"機械的","text":"成果物の有無、順、名前、数の一致で合否が決まる。機械的な規則の文は、数の条件を持ってよい。"},{"t":"li","depth":0,"label":"AI の推論","text":"AI が内容を決める箇所(文、観点、候補)が対象。書いた内容が依頼か入力の語句にたどれること、AI が決めた点に解釈が添えてあること、読む AI の動作を変えるものだけが書いてあること、その項目の目的(雛形の書き方にある)を満たしていることで合否を決める。"}],"hooks":[]},{"no":"2-7","title":"用語の定義の表の並び","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"用語の定義の表の用語は、大きい単位から小さい単位へ並び、同じ大きさの用語は、使う順に並ぶ。"}],"hooks":[]},{"no":"2-8","title":"規約集が持つ節「前提とする規約集」","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"節「前提とする規約集」は、その規約集の規則が参照する規約集のファイル名を、1 行に 1 本置いた箇条書きとする。"},{"t":"li","depth":0,"label":"","text":"前提とする規約集が 0 本の節は、「なし」の 1 行とする。"},{"t":"li","depth":0,"label":"","text":"規約集 rule-writing-rule は、すべての規約集の前提であり、節「前提とする規約集」の箇条書きは、規約集 rule-writing-rule 以外の規約集を持つ。"}],"hooks":[]},{"no":"2-9","title":"規則が参照できる規約集と、前提の向き","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"2 本の規約集の間の前提は、一方の規約集の節「前提とする規約集」だけに置く。"}],"hooks":[]},{"no":"2-10","title":"雛形と完成例が満たす規則","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"雛形は、同じ `rules/` 直下のフォルダにある規約集のすべての規則を満たす。"},{"t":"li","depth":0,"label":"","text":"完成例は、同じ `rules/` 直下のフォルダにある規約集のすべての規則を満たす。"}],"hooks":[]}]},{"no":3,"name":"名前とフォルダ","when":"規約集のファイルとフォルダ、雛形関連のファイルとフォルダ、題名、規約と規則の見出しに名前を付けるとき。","rules":[{"no":"3-1","title":"rules/ の中のどこに置くか","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"規約集は、`rules/` の直下の、何を書くときの規約集かを表すフォルダ(`text-writing/`、`rule-writing/`)に置く。そのフォルダの下は、規約集のファイルか、文書の種類ごとのフォルダ(`hook-writing-rule/`)の 1 段とする。"}],"hooks":[]},{"no":"3-2","title":"名前は「何について」の主語で始める","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"ファイル名と、種類ごとのフォルダ名は、何についての文書かを表す主語で始める(`text-writing-rule`、`hook-writing-rule`、`rule-writing-rule`)。2 つ以上のものを見分ける規約集は、「A-or-B」の形(`skill-or-rule`)とする。"}],"hooks":[]},{"no":"3-3","title":"名前に使う語","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"名前は、英小文字、数字、ハイフンで、単数形。語は、日本語の名前をそのまま英語にした日常の語(書き方 → writing、雛形 → template、完成例 → completed-example)。"}],"hooks":[]},{"no":"3-4","title":"1 つのフォルダに置く文書は 1 種類","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"1 つのフォルダには、1 種類の文書(規約集、雛形、完成例のどれか 1 つ)だけを置く。"},{"t":"li","depth":0,"label":"","text":"雛形の完成例は、雛形のフォルダの名前の後ろに `-completed-example` を付けたフォルダに置く。"}],"hooks":[]},{"no":"3-5","title":"完成例の名前","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"完成例は、`completed-example` のように、完成していることを名前で言う。"}],"hooks":[]},{"no":"3-6","title":"題名の付け方","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"題名は、ファイル名を日本語にしたもの。ファイル名の語 rule は「規約集」と訳し、末尾の `-rule` は訳さない(`text-writing-rule` → 文章の書き方、`rule-writing-rule` → 規約集の書き方、`skill-or-rule` → スキルか規約集か)。"},{"t":"li","depth":0,"label":"採用した理由","text":"2026-12-09 に、ユーザーは、ファイル 1 本を「規約集」と呼ぶと決めた。題名の末尾に「の規約」を付けると、本文の規約(章)と取り違える。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"「題名の末尾に「の規約集」を付ける」案では、題名が長くなり、ファイルの種類は題名を読まなくてもフォルダで分かる。"}],"hooks":[]},{"no":"3-7","title":"規則の見出しの観点の付け方","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"観点は、その規則が決めている状態を、初めて読む人が観点だけで分かる句で書く(例: 「規則の見出しが含む語」)。"},{"t":"li","depth":0,"label":"","text":"観点は、「何を」「どこに」「どうする」のどれかを含める(例: 「規約集が持つ章」「rules/ の中のどこに置くか」「同じ内容は 1 か所にだけ書く」)。"}],"hooks":[]}]},{"no":4,"name":"ファイルの分け方","when":"1 つの決まりを既存の規約集に追加するか、新しい規約集として立てるか決めるとき。1 つのフォルダの規約集の中で、決まりをどの規約に置くか決めるとき。","rules":[{"no":"4-1","title":"決まりを置く先の規約集","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"1 本の規約集が当たる成果物は、その規約集の節「適用する場面」にある成果物とする。"},{"t":"li","depth":0,"label":"","text":"新しい決まりが当たる成果物が既存の規約集の「適用する場面」にあるときは、その決まりは、その規約集の規約に置く。"},{"t":"li","depth":0,"label":"","text":"新しい決まりが当たる成果物がどの規約集の「適用する場面」にもないときは、その決まりは、新しいフォルダに置く新しい規約集とする。"},{"t":"li","depth":0,"label":"採用した理由","text":"判定は、「適用する場面」の文を読むだけで決まり、現在の 8 本の規約集の分け方と合う。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"paths で分ける案では、paths が同じ常時読み込みの 4 本の規約集が、1 本にまとまってしまう。規則「規約集が読み込まれる場面」は、paths を成果物に合わせて決めるので、paths を先に決めるこの案と合わない。"}],"hooks":[]},{"no":"4-2","title":"1 つのフォルダの規約集は 1 ファイルとし、対象と観点は規約で分ける","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"1 つのフォルダの規約集は、1 ファイルとする。次の 2 つの決まりは、規約で分ける。"},{"t":"li","depth":1,"label":"","text":"対象(hook-writing-rule なら登録、スクリプト、README、点検の依頼の文)ごとの決まり"},{"t":"li","depth":1,"label":"","text":"観点(表示、使う語)ごとの決まり"}],"hooks":[]},{"no":"4-3","title":"2 つ以上の対象に同じ形で掛かる決まりは、観点の規約に 1 回だけ書く","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"同じ観点の決まりが 2 つ以上の対象に掛かるときは、その観点の規約に、すべての対象の分を 1 回だけ書く。1 つの対象だけに掛かる決まりは、その対象の規約に書く。"},{"t":"li","depth":0,"label":"","text":"対象の規約が観点の決まりを使うときは、規則「規約と規則の書き方」の参照の形で、観点の規約の規則を観点だけで指す。"}],"hooks":[]},{"no":"4-4","title":"決まりをどの規約に置くかの例","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"table","rows":[["決まり","置く規約","理由"],["phase の見出しは「## phase 2 名前」","規約集 skill-template-rule の規約「phase」","雛形の構造に依存する決まりは、雛形にある"],["hook の登録の `command` は `node \u003cスクリプトのパス>` の 1 つのコマンドとする","規約集 hook-writing-rule の規約「登録」","雛形が何であっても当てはまる"],["文の主語の決まり","規約集 text-writing-rule の規約「文」","当たる成果物「文書の本文の文」が、text-writing-rule の「適用する場面」にある"],["hook のテストの決まり","新しいフォルダに置く新しい規約集の規約","当たる成果物「hook のテスト計画書」が、どの規約集の「適用する場面」にもない"]]}],"hooks":[]}]},{"no":5,"name":"規約集の読み込み","when":"規約集のファイルの先頭の `paths` を決めるとき。1 つの成果物に 2 本以上の規約集が当たるとき。","rules":[{"no":"5-1","title":"規約集が読み込まれる場面","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"規約集の `paths` は、その規約集が当てはまる成果物を触る場面に合わせる。チャットの文に当てはまる規約集は、`paths` を省いて、常に読み込まれる形にする。"}],"hooks":[]},{"no":"5-2","title":"2 本以上の規約集が当たる成果物で採る規則","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"1 つの成果物に 2 本以上の規約集が当たり、規則が食い違うときに成果物が従う規則は、節「適用する場面」が挙げる成果物の種類の数が少ない規約集の規則とする。"},{"t":"li","depth":0,"label":"","text":"種類の数が同じときに成果物が従う規則は、食い違う規則の両方を満たす形とする。"},{"t":"li","depth":0,"label":"採用した理由","text":"成果物の種類の数が少ない規約集は、その成果物のために書かれた規約集である。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"先に読み込まれた規約集を採る案は、settings.json で読み込まれる規約集と paths で読み込まれる規約集とで順が変わり、成果物を見ても合否が決まらない。"}],"hooks":[]}]},{"no":6,"name":"この規約集を直すとき","when":"規約集を追加する、直す、消す、分ける、まとめるとき。","rules":[{"no":"6-1","title":"規約集を追加する、直す、消す、分ける、まとめるときに守ること","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"追加する規則は、扱う内容が当たる規約に置く。AI は、規約か規則を追加するか消したときは、規約と規則の番号を規則「規約と規則の書き方」の並びにする。"},{"t":"li","depth":0,"label":"","text":"規則の観点は、参照に使う句である。AI は、観点を変えるときは、すべての参照を同じ変更の中で直す。"},{"t":"li","depth":0,"label":"","text":"AI は、追加した文と直した文を、規約集 agent-rule の規則「AI によるレビューと突き合わせを行うとき」に従って、規約集 text-writing-rule の規則と直し方(規約「ピンクの象」を含む)で突き合わせて直す。"},{"t":"li","depth":0,"label":"","text":"AI は、合わない箇所を同じ変更の中で直す。"}],"hooks":[]},{"no":"6-2","title":"新しい規約を置く位置","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"規約「この規約集を直すとき」を持つ規約集では、新しい規約は、その規約の前に置く。"}],"hooks":[]},{"no":"6-3","title":"用語を追加する、変える、廃止したときに揃えるもの","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"AI は、用語を追加するときは、その用語を規則「用語の定義の表の並び」の順の位置に置く。"},{"t":"li","depth":0,"label":"","text":"AI は、用語を変えるか廃止したときは、規約集、雛形、完成例と、`skills/` の下のすべてのスキルのファイルと、hook のスクリプトと文と、CLAUDE.md の中のその用語を、同じ変更の中で揃える。"}],"hooks":[]},{"no":"6-4","title":"規則を追加するか変えたときに追従させる成果物","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"規約集の規則を追加するか変えた変更は、その規約集の節「適用する場面」に当たる既にある成果物の一覧を持つ。"},{"t":"li","depth":0,"label":"","text":"一覧のすべての件は、追従の作業を行うスキルの名前か、追従させない理由を持つ。"}],"hooks":[]}]}]}</script>
+<script>
+(function () {
+  var D = JSON.parse(document.getElementById("data").textContent);
+  var stage = document.getElementById("stage"), world = document.getElementById("world"), panel = document.getElementById("panel");
+  var view = { x: 0, y: 0, s: 1 }, picked = null, last = null;
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+  function apply() { world.style.transform = "translate(" + view.x + "px," + view.y + "px) scale(" + view.s + ")"; }
+  function fit() {
+    var w = world.offsetWidth, h = world.offsetHeight, sw = stage.clientWidth, sh = stage.clientHeight;
+    var s = Math.max(0.3, Math.min(1.15, (sw - 24) / w, (sh - 20) / h));
+    view = { s: s, x: w * s > sw - 24 ? 12 : (sw - w * s) / 2, y: 10 };
+    apply();
+  }
+  function show(target) {
+    var a = target.getBoundingClientRect(), b = stage.getBoundingClientRect();
+    if (a.left < b.left + 8) view.x += b.left + 8 - a.left; else if (a.right > b.right - 8) view.x -= a.right - b.right + 8;
+    if (a.top < b.top + 8) view.y += b.top + 8 - a.top; else if (a.bottom > b.bottom - 8) view.y -= a.bottom - b.bottom + 8;
+    apply();
+  }
+  function blocks(parent, list) {
+    list.forEach(function (b) {
+      if (b.t === "li") {
+        var d = el("div", "li"); d.style.paddingLeft = (b.depth * 18) + "px";
+        if (b.label) { d.appendChild(el("span", "lb", b.label + ": ")); }
+        d.appendChild(document.createTextNode(b.text)); parent.appendChild(d);
+      } else if (b.t === "table") {
+        var w = el("div", "tw"), t = el("table");
+        b.rows.forEach(function (r, i) { var tr = el("tr"); r.forEach(function (c) { tr.appendChild(el(i === 0 ? "th" : "td", null, c)); }); t.appendChild(tr); });
+        w.appendChild(t); parent.appendChild(w);
+      } else if (b.t === "code") { parent.appendChild(el("pre", null, b.text)); }
+      else { parent.appendChild(el("p", null, b.text)); }
+    });
+  }
+  function close() { if (picked) picked.classList.remove("on"); picked = null; panel.hidden = true; if (last) last.focus(); }
+  function open(btn, c, r) {
+    if (picked) picked.classList.remove("on");
+    picked = btn; last = btn; btn.classList.add("on");
+    panel.textContent = "";
+    panel.appendChild(el("div", "where", "規約" + c.no + " " + c.name));
+    panel.appendChild(el("h2", null, "規則" + r.no + "　" + r.title));
+    if (r.hooks && r.hooks.length) {
+      var h = el("div", "hooks"); h.appendChild(el("b", null, "止める hook"));
+      r.hooks.forEach(function (k) { h.appendChild(el("div", null, k.script + " の検査 " + k.check + ": " + k.what)); });
+      panel.appendChild(h);
+    }
+    blocks(panel, r.blocks);
+    var x = el("button", "close", "閉じる"); x.type = "button"; x.addEventListener("click", close); panel.appendChild(x);
+    panel.hidden = false; panel.scrollTop = 0;
+  }
+  world.appendChild(el("div", "root", D.title));
+  world.appendChild(el("div", "stem"));
+  var cols = el("div", "cols"); world.appendChild(cols);
+  D.chapters.forEach(function (c) {
+    var col = el("div", "col"), chap = el("button", "node chap"), leaves = el("div", "leaves");
+    chap.type = "button"; chap.setAttribute("aria-expanded", "true");
+    chap.appendChild(el("span", "k", "規約" + c.no + "　規則 " + c.rules.length + " 件"));
+    chap.appendChild(el("span", "n", c.name));
+    if (c.when) chap.appendChild(el("span", "w", c.when));
+    chap.addEventListener("click", function () { leaves.hidden = !leaves.hidden; chap.setAttribute("aria-expanded", String(!leaves.hidden)); });
+    chap.addEventListener("focus", function () { show(chap); });
+    col.appendChild(chap);
+    c.rules.forEach(function (r) {
+      var b = el("button", "node leaf"); b.type = "button";
+      b.appendChild(el("span", "k", "規則" + r.no + (r.hooks && r.hooks.length ? "　hook あり" : "")));
+      b.appendChild(el("span", "n", r.title));
+      b.addEventListener("click", function () { open(b, c, r); });
+      b.addEventListener("focus", function () { show(b); });
+      leaves.appendChild(b);
+    });
+    col.appendChild(leaves); cols.appendChild(col);
+  });
+  var drag = null;
+  stage.addEventListener("pointerdown", function (e) { if (panel.contains(e.target)) return; drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false }; });
+  stage.addEventListener("pointermove", function (e) {
+    if (!drag) return;
+    var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 5) return;
+    drag.moved = true; stage.classList.add("drag"); view.x = drag.vx + dx; view.y = drag.vy + dy; apply();
+  });
+  function up() { if (drag && drag.moved) { stage.addEventListener("click", function stop(e) { e.stopPropagation(); e.preventDefault(); stage.removeEventListener("click", stop, true); }, true); setTimeout(function () { stage.classList.remove("drag"); }, 0); } drag = null; }
+  stage.addEventListener("pointerup", up); stage.addEventListener("pointerleave", up); stage.addEventListener("pointercancel", up);
+  stage.addEventListener("wheel", function (e) {
+    if (panel.contains(e.target)) return;
+    e.preventDefault();
+    var b = stage.getBoundingClientRect(), px = e.clientX - b.left, py = e.clientY - b.top;
+    var s = Math.max(0.25, Math.min(2.5, view.s * (e.deltaY < 0 ? 1.08 : 1 / 1.08))), k = s / view.s;
+    view = { s: s, x: px - (px - view.x) * k, y: py - (py - view.y) * k }; apply();
+  }, { passive: false });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !panel.hidden) close(); });
+  window.addEventListener("resize", fit);
+  fit();
+})();
+</script>
+</body>
+</html>

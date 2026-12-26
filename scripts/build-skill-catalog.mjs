@@ -416,7 +416,7 @@ const pageDomains = (goalsConf.targets || []).map((t) => ({ name: t.name, line: 
     const r = goalRuleInfo[nm], extra = (ruleConf.rules || {})[nm];
     if (!r || !extra) { errors.push(`目的.json の目的「${g.name}」の規約 ${nm} が、skill-catalog.json の folders か 規約の説明.json にありません。`); return null; }
     shownRules.add(nm);
-    return { name: nm, ja: r.ja, line: extra.line, src: (ruleConf.srcLabels || {})[extra.src] || `${r.folder} の規約`, when: r.paths.length ? (extra.when || "触るファイルが次に当たるとき: " + r.paths.join("、")) : "常に", docs: r.docs.map((p) => `${r.folder}/.claude/rules/${p}`) };
+    return { name: nm, ja: r.ja, line: extra.line, src: (ruleConf.srcLabels || {})[extra.src] || `${r.folder} の規約`, when: r.paths.length ? (extra.when || "触るファイルが次に当たるとき: " + r.paths.join("、")) : "常に", docs: r.docs.map((p) => `${r.folder}/.claude/rules/${p}`), guides: [...new Set(r.docs.map((p) => `${r.folder}/.claude/rules/${path.dirname(p)}/guide.html`))].filter((p) => fs.existsSync(path.join(payload, p))) };
   }).filter(Boolean);
   // 流れの外のスキルから受け取る関連(受け渡しと部品として使う)は、そのスキルを流れに持つ目的(つながる目的)を after に挙げる
   const flowSkills = items.filter((x) => x.s).map((x) => x.s);
@@ -1606,6 +1606,7 @@ function open(di, gi, item) {
       c.appendChild(el("span", "tag", r.src)); c.appendChild(el("span", "ja", r.ja)); c.appendChild(el("span", "en mono", r.name));
       c.appendChild(el("span", "ln", r.line)); c.appendChild(el("span", "wh", "読み込まれる場面: " + r.when));
       r.docs.forEach(function (p) { var a = el("a", null, "規約の md を開く(" + p.split("/").pop() + ")"); a.href = p; c.appendChild(a); });
+      (r.guides || []).forEach(function (p) { var a = el("a", null, "案内を開く(guide.html)"); a.href = p; a.target = "_blank"; a.rel = "noopener"; c.appendChild(a); });
       rg.appendChild(c);
     });
     rs.appendChild(rg);
@@ -1623,7 +1624,7 @@ var EXPORTED = document.documentElement.hasAttribute("data-export");
 function saveGoal() {
   var g = JSON.parse(JSON.stringify(curGoal)), used = {};
   g.after = [];
-  g.rules.forEach(function (r) { r.docs = []; });
+  g.rules.forEach(function (r) { r.docs = []; r.guides = []; });
   g.steps.forEach(function (st) { st.fig = ""; st.outs.forEach(function (y) { if (SAMPLES[y[3]]) used[y[3]] = SAMPLES[y[3]]; }); });
   var page = document.documentElement.cloneNode(true), find = function (q) { return page.querySelector(q); };
   var json = function (v) { return JSON.stringify(v).replace(/</g, "\\\\u003c"); };
