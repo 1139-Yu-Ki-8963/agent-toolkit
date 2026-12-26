@@ -19,6 +19,8 @@ const nt = (body) => `import { test } from "node:test";\n${body}\n`;
 
 let r = run([skill("ok", { "scripts/tests/a.test.mjs": nt(`test("a", () => {});`), "scripts/tests/test-b.mjs": "process.exit(0);\n", "scripts/tests/見本/x.test.mjs": "process.exit(1);\n" })]);
 t("成功するテストは、終了コード 0(見本のフォルダは流さない)", r.code === 0 && r.j && r.j.pass && r.j.tests === 2);
+r = run([skill("tool", { "scripts/test-entries.mjs": "process.exit(2);\n", "scripts/tests/a.test.mjs": nt(`test("a", () => {});`) })]);
+t("tests の外の test-*.mjs はスキルのスクリプトなので流さない", r.code === 0 && r.j && r.j.files.join() === "scripts/tests/a.test.mjs");
 r = run([skill("ng", { "scripts/tests/test-b.mjs": "process.exit(1);\n" })]);
 t("失敗するテストは、終了コード 1", r.code === 1 && r.j && r.j.fail === 1);
 r = run([skill("skip", { "scripts/tests/a.test.mjs": nt(`test("a", () => {}); test("b", { skip: "道具がない" }, () => {});`) })]);

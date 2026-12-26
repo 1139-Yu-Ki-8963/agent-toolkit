@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 調べるスキルに付いているテスト(*.test.mjs、*.test.js、test-*.mjs)を全部流し、終了コード 0、実行 1 件以上、飛ばし 0 件のときだけ合格とする。
+// 目的: 調べるスキルに付いているテスト(*.test.mjs、*.test.js、tests フォルダの下の test-*.mjs)を全部流し、終了コード 0、実行 1 件以上、飛ばし 0 件のときだけ合格とする。
 // 引数: <調べるスキルのフォルダ> [--out <結果の JSON のパス>]
 // 読むもの: そのフォルダの scripts/ の下のテスト、環境変数 SKILL_DATA_CHECK_TOOLS(ないときは、そのスキルの .tools、次に同じ置き場のほかのスキルの .tools のうち Ajv を持つもの)
 // 書くもの: --out のファイル(ないときは標準出力)。テストが書くものは、テストが決める
@@ -12,7 +12,7 @@ if (!DIR || (oi >= 0 && !OUT) || A.length !== (oi >= 0 ? 3 : 1) || !existsSync(j
 const root = resolve(DIR);
 // 見本のフォルダの中のテストは、スキルのテストが読む材料なので流さない。
 const walk = (d) => !existsSync(d) ? [] : readdirSync(d, { withFileTypes: true }).filter((e) => !e.name.startsWith(".") && e.name !== "node_modules" && !/見本|sample|fixture/i.test(e.name)).flatMap((e) => e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]);
-const files = walk(join(root, "scripts")).filter((p) => /(\.test\.m?js|[\\/]test-[^\\/]*\.mjs)$/.test(p)).sort();
+const files = walk(join(root, "scripts")).filter((p) => /(\.test\.m?js|[\\/]tests[\\/](.*[\\/])?test-[^\\/]*\.mjs)$/.test(relative(root, p))).sort();
 const hasAjv = (t) => ["ajv", "ajv-formats", "ajv-keywords"].every((m) => existsSync(join(t, "node_modules", m)));
 const near = () => [join(root, ".tools"), ...readdirSync(dirname(root)).sort().map((n) => join(dirname(root), n, ".tools"))].find(hasAjv);
 const tools = process.env.SKILL_DATA_CHECK_TOOLS || near();

@@ -27,6 +27,23 @@ r = run([sk], { DEPENDENCY_LIST: list([{ "重さ": "HIGH", "部品": "left-pad",
 t("一覧に脆弱性のある部品は、重さ「重大」で指摘する", r.code === 1 && r.j.findings[0].severity === "重大");
 r = run([sk, "--update"], { DEPENDENCY_LIST: join(D, "u.json"), npm_config_registry: "http://127.0.0.1:9/" });
 t("--update で登録所につながらないときは、状態「調べられなかった」", r.code === 1 && r.j.status === "調べられなかった");
+// overrides を持つ package.json が前提ツールの表にあるときは、その組み合わせで調べた結果を使う。
+const VULN = [{ "重さ": "MEDIUM", "部品": "glob", "版の範囲": "<15", "題名": "見本", "直し方": "上げる。" }];
+const pkg = (version, over) => JSON.stringify({ dependencies: { "left-pad": version }, ...(over ? { overrides: { glob: over } } : {}) });
+const inSection = (name, ...blocks) => { const d = join(D, name); mkdirSync(d, { recursive: true }); const s = md("| left-pad | スキルごとのツール | 1.3.0 | index.js | `node -e 0` |" + blocks.map((b) => `\n\n\`${b}\``).join("")); writeFileSync(join(d, "SKILL.md"), s); return d; };
+const keyOf = (d) => /部品「(組み合わせ:[0-9a-f]{12})」/.exec(run([d], { DEPENDENCY_LIST: join(D, "empty.json") }).j.findings.map((f) => f.message).join())?.[1];
+const listOf = (name, entries) => { const p = join(D, `${name}.json`); writeFileSync(p, JSON.stringify({ "部品": Object.fromEntries(Object.entries(entries).map(([k, v]) => [k, { "調べた日": "2026-12-26", "脆弱性": v }])) })); return p; };
+const fixed = inSection("fixed", pkg("1.3.0", "15.0.10")), key = keyOf(fixed);
+t("overrides のある組み合わせは、組み合わせの名前で一覧を引く", Boolean(key));
+r = run([fixed], { DEPENDENCY_LIST: listOf("a", { "left-pad@1.3.0": VULN, [key]: [] }) });
+t("組み合わせに脆弱性がなければ、終了コード 0", r.code === 0);
+r = run([fixed], { DEPENDENCY_LIST: listOf("b", { "left-pad@1.3.0": [], [key]: VULN }) });
+t("組み合わせに脆弱性があれば、終了コード 1", r.code === 1 && r.j.findings.length === 1);
+t("overrides の中身が変われば、組み合わせの名前が変わる", keyOf(inSection("other", pkg("1.3.0", "14.0.0"))) !== key);
+const bad = listOf("c", { "left-pad@1.3.0": VULN, [key]: [] });
+t("overrides がなければ、部品ごとに調べる", run([inSection("plain", pkg("1.3.0"))], { DEPENDENCY_LIST: bad }).code === 1);
+t("表の版と package.json の版が違う部品は、部品ごとに調べる", run([inSection("mismatch", pkg("1.2.0", "15.0.10"))], { DEPENDENCY_LIST: bad }).code === 1);
+t("package.json が 2 通りあるときは、部品ごとに調べる", run([inSection("two", pkg("1.3.0", "15.0.10"), pkg("1.3.0"))], { DEPENDENCY_LIST: bad }).code === 1);
 t("引数がないときは、終了コード 2", run([]).code === 2);
 t("SKILL.md のないフォルダは、終了コード 2", run([D]).code === 2);
 process.exit(fail);
