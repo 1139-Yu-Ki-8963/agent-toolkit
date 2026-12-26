@@ -180,6 +180,11 @@
         "checking-ui-against-design-md",
         "fixing-ui-against-design-md",
         {
+          "s": "recording-screen-changes",
+          "only": "fixing-ui-against-design-md が、直す前と後の画面を撮るときに呼ぶ部品",
+          "part": true
+        },
+        {
           "s": "checking-ui-accessibility-with-axe-core",
           "only": "照合を流さなくても単独で使える"
         },
@@ -190,24 +195,8 @@
       ],
       "rules": [],
       "after": [
-        "プロジェクトにデザインの仕組み(DESIGN.md と lint の hook)を入れる",
-        "画面を直す作業の前と後を、証跡とレポートに残す"
+        "プロジェクトにデザインの仕組み(DESIGN.md と lint の hook)を入れる"
       ]
-    },
-    {
-      "name": "画面を直す作業の前と後を、証跡とレポートに残す",
-      "line": "画面を直す作業の前と後の画面を撮って比べ、どう変わったかを人が 1 つのレポートで確かめる。",
-      "target": "UI",
-      "stage": "単発で使う",
-      "folder": "skills",
-      "flow": [
-        {
-          "s": "recording-screen-changes",
-          "only": "単独で使える"
-        }
-      ],
-      "rules": [],
-      "after": []
     },
     {
       "name": "繰り返し出た画面の指摘を DESIGN.md の規則に反映する仕組みを取り入れる",
@@ -295,19 +284,19 @@
     },
     {
       "name": "画面を悪いデータで壊して、崩れを見る",
-      "line": "長い文字や空のデータを画面に入れ、5 つの条件で崩れを測ってレポートにし、頼んだ崩れだけを直す。DB に行を追加して試すときは、先に E2E テストの準備の一式を作る。",
+      "line": "長い文字や空のデータを画面に入れ、5 つの条件で崩れを測ってレポートにし、頼んだ崩れだけを直す。DB に行を追加して試すときと、崩れを直すときは、先に E2E テストの準備の一式を作る。",
       "target": "UI",
       "stage": "単発で使う",
       "folder": "skills",
       "flow": [
         {
           "s": "generating-e2e-users-template",
-          "only": "点検の道が DB のときだけ",
+          "only": "点検の道が DB のときと、崩れを直すとき",
           "prep": true
         },
         {
           "human": "users.env にパスワードを入れる",
-          "only": "点検の道が DB のときだけ",
+          "only": "点検の道が DB のときと、崩れを直すとき",
           "changes": [
             [
               "ファイル",
@@ -319,16 +308,25 @@
         },
         {
           "s": "setting-up-e2e-test-harness",
-          "only": "点検の道が DB のときだけ",
+          "only": "点検の道が DB のときと、崩れを直すとき",
           "prep": true
         },
         "checking-ui-breakage",
-        "fixing-ui-breakage"
+        "fixing-ui-breakage",
+        {
+          "s": "recording-screen-changes",
+          "only": "fixing-ui-breakage が、直す前と後の画面を撮るときに呼ぶ部品",
+          "part": true
+        }
+      ],
+      "finals": [
+        "直した画面のファイル",
+        "直さないと決めた崩れの一覧.json",
+        "直しの報告",
+        "e2e/reports/作業の前後/<日時>/後-<番号>/作業の前後のレポート.html"
       ],
       "rules": [],
-      "after": [
-        "画面を直す作業の前と後を、証跡とレポートに残す"
-      ]
+      "after": []
     },
     {
       "name": "コミットと PR を作る",

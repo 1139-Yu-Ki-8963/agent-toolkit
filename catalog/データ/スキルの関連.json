@@ -1452,6 +1452,54 @@
       "kind": "戻る",
       "required": false,
       "oneOf": null
+    },
+    {
+      "id": "R-125",
+      "output": "準備のファイル(e2e.config.ts)",
+      "input": "e2e の仕組み",
+      "path": "e2e/e2e.config.ts",
+      "evidence": "recording-screen-changes/SKILL.md 表「開始時の入力」の行「e2e の仕組み」(`e2e.config.ts`、`lib/run-e2e.mjs`、`lib/users.mjs`(あるとき)、`node_modules`)",
+      "from": "setting-up-e2e-test-harness",
+      "to": "recording-screen-changes",
+      "kind": "受け渡し",
+      "required": true,
+      "oneOf": null
+    },
+    {
+      "id": "R-126",
+      "output": "準備のファイル(e2e を呼ぶスクリプト)",
+      "input": "e2e の仕組み",
+      "path": "e2e/lib/run-e2e.mjs",
+      "evidence": "recording-screen-changes/SKILL.md 表「開始時の入力」の行「e2e の仕組み」(`e2e.config.ts`、`lib/run-e2e.mjs`、`lib/users.mjs`(あるとき)、`node_modules`)",
+      "from": "setting-up-e2e-test-harness",
+      "to": "recording-screen-changes",
+      "kind": "受け渡し",
+      "required": true,
+      "oneOf": null
+    },
+    {
+      "id": "R-127",
+      "output": "準備のファイル(lib/users.mjs)",
+      "input": "e2e の仕組み",
+      "path": "e2e/lib/users.mjs",
+      "evidence": "recording-screen-changes/SKILL.md 表「開始時の入力」の行「e2e の仕組み」(`e2e.config.ts`、`lib/run-e2e.mjs`、`lib/users.mjs`(あるとき)、`node_modules`)",
+      "from": "setting-up-e2e-test-harness",
+      "to": "recording-screen-changes",
+      "kind": "受け渡し",
+      "required": false,
+      "oneOf": null
+    },
+    {
+      "id": "R-128",
+      "output": "npm の部品のフォルダ",
+      "input": "e2e の仕組み",
+      "path": "e2e/node_modules",
+      "evidence": "recording-screen-changes/SKILL.md 表「開始時の入力」の行「e2e の仕組み」(`e2e.config.ts`、`lib/run-e2e.mjs`、`lib/users.mjs`(あるとき)、`node_modules`)",
+      "from": "setting-up-e2e-test-harness",
+      "to": "recording-screen-changes",
+      "kind": "受け渡し",
+      "required": true,
+      "oneOf": null
     }
   ]
 }
