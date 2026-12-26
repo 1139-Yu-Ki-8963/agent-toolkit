@@ -381,18 +381,35 @@ function describingRow(finals, base, kind) {
     ?? (chat ? only(finals.filter((r) => plain(r['出力の種類']) === 'チャットへの表示(成果物の表示)')) : undefined);
 }
 
+// 見本のファイル名から、パスか名前が合う最終出力の行を決める。合う行がない .txt は、名前か見分け方にファイルの名前を持つチャットの表示の行に当てる。
+function namedRow(finals, base) {
+  const stem = base.replace(/\.[^.]*$/, '');
+  return rowByFileName(finals, base) ?? finals.find((r) => plain(r['名前']) === stem)
+    ?? (base.endsWith('.txt') ? finals.find((r) => r['出力の種類'].startsWith('チャットへの表示') && `${r['名前']} ${r['見分け方']}`.includes(stem)) : undefined);
+}
+
+// 必ず出すチャットの成果物の行のうち、見本がないものの名前を返す。最終出力の表がないスキルでは null を返す。
+// 見本は、samples/ のファイルと、guide.html に埋め込んだ見本の名前で探す。見本を作るコマンドは流さないので、道具のない公開先でも同じ結果になる。
+// ただ 1 つのチャットの行に当てる決め方は使わない。samples/ の .txt には、JSON やフォルダの図もあり、チャットの見本がないことを見落とすため。
+export function chatRowsWithoutSample(dirArg) {
+  const dir = path.resolve(dirArg);
+  const finals = rawTable(section(parseSkill(readLf(path.join(dir, 'SKILL.md'))).body, '### 最終出力'));
+  if (!finals.length) return null;
+  const folder = path.join(dir, 'samples');
+  const guide = path.join(dir, 'guide.html');
+  const embedded = fs.existsSync(guide) ? /<script type="application\/json" id="smpdata">(.*?)<\/script>/s.exec(fs.readFileSync(guide, 'utf8')) : null;
+  const names = [...(fs.existsSync(folder) ? fs.readdirSync(folder) : []), ...(embedded ? JSON.parse(embedded[1]).map((x) => path.posix.basename(x.rel)) : [])].map((n) => n.normalize('NFC'));
+  const covered = new Set(names.filter((n) => n.endsWith('.txt')).map((n) => namedRow(finals, n)));
+  return finals.filter((r) => plain(r['出力の種類']) === 'チャットへの表示(成果物の表示)' && plain(r['0 件でもよいか'] ?? '').startsWith('いいえ') && !covered.has(r)).map((r) => plain(r['名前']));
+}
+
 // チャットでない見本は、説明の行が決まるものだけをカードにする。決まらない見本は、見本を作るときに置いた入力のファイルとみなし、skipped に入れる。
 function sampleChapter(samples, finals) {
   const data = [];
   const skipped = [];
   const cards = (samples || []).flatMap((x) => {
     const base = path.posix.basename(x.rel);
-    const stem = base.replace(/\.[^.]*$/, '');
-    const named = rowByFileName(finals, base);
-    // 見本の種類は、パスか名前が合う行で決める。合う行がない .txt は、名前か見分け方にファイルの名前を持つチャットの表示の行に当てる。
-    const row = named ?? finals.find((r) => plain(r['名前']) === stem)
-      ?? (x.rel.endsWith('.txt') ? finals.find((r) => r['出力の種類'].startsWith('チャットへの表示') && `${r['名前']} ${r['見分け方']}`.includes(stem)) : undefined);
-    const kind = x.text === null ? undefined : sampleKind(x, row);
+    const kind = x.text === null ? undefined : sampleKind(x, namedRow(finals, base));
     const label = kind === 'chat' ? 'チャット' : kind === 'html' ? 'HTML' : 'ファイル';
     const described = describingRow(finals, base, kind);
     if (kind !== 'chat' && !described) { skipped.push(x.rel); return []; }

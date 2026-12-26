@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: next.mjs の step の定義が流れ.md の step とそろい、行き先が流れ.md か SKILL.md の step を指すことと、SKILL.md の表で使う step が 3-5 の行がちょうど 10 行あることと、偽のスクリプトを持つ一時のスキルのフォルダで、step 3-2 から 3-5 を続けて SKILL.md の step 3-6 で止まり、値と写しの指摘とスクリプトの指摘を書くこと、中止の 2 行を出すこと、呼び出しの誤りと足りない値で終了コード 2 になることを確かめる
+// 目的: next.mjs の step の定義が流れ.md の step とそろい、行き先が流れ.md か SKILL.md の step を指すことと、SKILL.md の表で使う step が 3-5 の行がちょうど 11 行あることと、偽のスクリプトを持つ一時のスキルのフォルダで、step 3-2 から 3-5 を続けて SKILL.md の step 3-6 で止まり、値と写しの指摘とスクリプトの指摘を書くこと、中止の 2 行を出すこと、呼び出しの誤りと足りない値で終了コード 2 になることを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の next.mjs、2 つ上の SKILL.md と assets/手順の進め方/流れ.md
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -71,11 +71,11 @@ test('step の定義の行き先は、すべて流れ.md の step か SKILL.md �
   }
 });
 
-test('このスキルの SKILL.md の「使用するスクリプト」の表で、使う step が 3-5 の行は 10 行で、どれも scripts/ にあり、手順の進め方のスクリプトが 3-5 で読む番号と同じ', () => {
+test('このスキルの SKILL.md の「使用するスクリプト」の表で、使う step が 3-5 の行は 11 行で、どれも scripts/ にあり、手順の進め方のスクリプトが 3-5 で読む番号と同じ', () => {
   const names = scriptsOfStep(path.join(skill, 'SKILL.md'), '3-5');
-  assert.equal(names.length, 10, names.join('、'));
+  assert.equal(names.length, 11, names.join('、'));
   for (const name of names) assert.ok(fs.existsSync(path.join(skill, 'scripts', name)), `scripts/${name} がない`);
-  assert.equal(new Set(names).size, 10, '同じスクリプトの行が 2 つない');
+  assert.equal(new Set(names).size, 11, '同じスクリプトの行が 2 つない');
 });
 
 test('3-2 から 3-5 を続けて実行し、SKILL.md の step 3-6 で止まり、値と写しの指摘とスクリプトの指摘を書く', () => {

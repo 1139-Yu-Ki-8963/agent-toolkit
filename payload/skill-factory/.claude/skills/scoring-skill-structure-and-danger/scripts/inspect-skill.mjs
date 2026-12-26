@@ -32,7 +32,7 @@ const [commonSafe, commonQuality] = split("compare-common-rules", [TEMPLATE, DIR
 const safety = [...["check-safety-text", "check-secrets", "check-code-risk", "check-dependencies", "check-unicode", "check-license"].map((n) => json(HERE, n)), dangerSafe, commonSafe];
 const quality = [
   json(HERE, "check-schema"), json(HERE, "check-structure"),
-  ...["check-frontmatter", "check-folder-and-references", "check-required-lines", "check-heading-order", "check-script-headers", "check-guide", "check-intermediate-names", "check-fixed-phases", "check-flow-step-numbers"].map((n) => rows(n, [MD])),
+  ...["check-frontmatter", "check-folder-and-references", "check-required-lines", "check-heading-order", "check-script-headers", "check-guide", "check-intermediate-names", "check-fixed-phases", "check-flow-step-numbers", "check-sample-states"].map((n) => rows(n, [MD])),
   dangerQuality, commonQuality, json(HERE, "run-skill-tests"),
 ];
 const hash = run(join(HERE, "content-hash.mjs"), [DIR]);

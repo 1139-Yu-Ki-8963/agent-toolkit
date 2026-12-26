@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: スキルのフォルダが規約の木の図にあるファイルとフォルダ(assets/guide/構成.md と assets/手順の進め方/ を含む。samples/ は直下に .txt か .html のファイルだけを持つ)だけを持つか、references/ のファイルが外に出してよい理由と章と主題の名前とリンクの決まりに当たり、使用するリファレンス(SKILL.md か assets/guide/構成.md の一方)の表が決まった列と値を持ち、列「章」が見出しと合うか、100 行を超える references/ と assets/ の .md が決まった形の目次を持つか、SKILL.md の相対パスのリンクの先があるか、step が AI に assets/ を読ませていないか、ファイルを出すスキルが見本を作るコマンドの行を SKILL.md か構成.md に 1 つ持つかを確かめる。
+// 目的: スキルのフォルダが規約の木の図にあるファイルとフォルダ(assets/guide/構成.md と assets/手順の進め方/ を含む。samples/ は直下に .txt か .html のファイルだけを持つ)だけを持つか、references/ のファイルが外に出してよい理由と章と主題の名前とリンクの決まりに当たり、使用するリファレンス(SKILL.md か assets/guide/構成.md の一方)の表が決まった列と値を持ち、列「章」が見出しと合うか、100 行を超える references/ と assets/ の .md が決まった形の目次を持つか、SKILL.md の相対パスのリンクの先があるか、step が AI に assets/ を読ませていないか、ファイルを出すスキルが見本を作るコマンドの行を SKILL.md か構成.md に 1 つ持つか、必ず出すチャットの成果物の行ごとに見本があるかを確かめる。
 // 引数: "<対象のスキルのフォルダ>/SKILL.md"
-// 読むもの: <SKILL.md のパス>、そのフォルダの下のファイルとフォルダの一覧、references/ と assets/ の .md、.tools/.gitignore。list-target-files.mjs(作業のフォルダの成果物の一覧だけを使う)。generate-guide.mjs(check-guide.mjs と同じ探し方で探し、見本を作るコマンドの行を読む関数だけを使う)
+// 読むもの: <SKILL.md のパス>、そのフォルダの下のファイルとフォルダの一覧、references/ と assets/ の .md、.tools/.gitignore。list-target-files.mjs(作業のフォルダの成果物の一覧だけを使う)。generate-guide.mjs(check-guide.mjs と同じ探し方で探し、見本を作るコマンドの行を読む関数と、見本がないチャットの行を返す関数だけを使う)
 // 書くもの: なし(外れた箇所を、雛形の照合の表の行の形で標準出力に出す)
 // 終了コード: 0 は外れなし。1 は外れあり(generate-guide.mjs が見つからないときを含む)。2 は引数の誤りか、SKILL.md を読めない
 import fs from 'node:fs';
@@ -246,7 +246,7 @@ for (let i = finalStart + 1; finalStart >= 0 && i < lines.length && !lines[i].st
 }
 const SAMPLE_RULE = 'guide.html と見本を作るコマンド';
 const gen = findGuideGenerator();
-const findSampleCommand = gen ? (await import(pathToFileURL(gen).href)).findSampleCommand : null;
+const { findSampleCommand, chatRowsWithoutSample } = gen ? await import(pathToFileURL(gen).href) : {};
 const sources = [[F, text], ...(layoutLines ? [[LAYOUT, layoutLines.join('\n')]] : [])];
 if (typeof findSampleCommand !== 'function') {
   if (writesFiles || sources.some(([, t]) => t.split('\n').some((l) => l.startsWith('見本を作るコマンド:')))) row(SAMPLE_RULE, F, '見本を作るコマンドの行を確かめられない(案内を作るスクリプトか、その関数 findSampleCommand が見つからない)');
@@ -260,6 +260,8 @@ if (typeof findSampleCommand !== 'function') {
   if (found > 1) row(SAMPLE_RULE, LAYOUT, '見本を作るコマンドの行が、SKILL.md と assets/guide/構成.md の両方にある(1 つだけにする)');
   if (writesFiles && found === 0) row(SAMPLE_RULE, F, '最終出力にファイルかフォルダがあるのに、SKILL.md にも assets/guide/構成.md にも「見本を作るコマンド: `node scripts/<名前> "<見本のフォルダ>"`」の行がない');
 }
+
+if (typeof chatRowsWithoutSample === 'function') for (const name of chatRowsWithoutSample(dir) ?? []) row(SAMPLE_RULE, F, `最終出力「${name}」の見本が samples/ にない(ファイル名を、最終出力の表の「名前」に合わせる)`);
 
 for (const r of rows) console.log(r);
 process.exit(rows.length ? 1 : 0);

@@ -120,7 +120,7 @@ export const STEPS = {
     next: { 0: '3-5', 1: '3-5' },
   },
   '3-5': {
-    // SKILL.md の「使用するスクリプト」の表で使う step が 3-5 の行(10 行)のスクリプトを、表の上から順に 1 本ずつ実行し、指摘の行を集める
+    // SKILL.md の「使用するスクリプト」の表で使う step が 3-5 の行(11 行)のスクリプトを、表の上から順に 1 本ずつ実行し、指摘の行を集める
     run: (c, runScript) => {
       const names = scriptsOfStep(path.join(skillDir(), 'SKILL.md'), '3-5');
       if (names.length === 0) {

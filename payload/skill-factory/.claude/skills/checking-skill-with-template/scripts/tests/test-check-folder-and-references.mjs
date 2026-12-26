@@ -156,6 +156,13 @@ try {
   assert.equal(sample('in-code', '\n```text\n見本を作るコマンド: `node scripts/make-sample.mjs "<見本のフォルダ>"`\n```\n').status, 1, 'コードブロックの中にしかない行は数えない');
   assert.equal(run(skill(base, 'tools-only', common, {}, '', '| ツールのフォルダ | フォルダ | `<ツールのフォルダのパス>/.tools/` | いいえ |\n')).status, 0, 'ツールのフォルダの行だけなら、見本を作るコマンドは要らない');
 
+  const chat = '| 仕分けの結果 | チャットへの表示(成果物の表示) | 見出し「仕分けの結果」 | いいえ |\n';
+  const lost = run(skill(base, 'chat-no-sample', common, { 'samples/一覧.txt': '{}\n' }, '', chat));
+  assert.equal(lost.status, 1, '必ず出すチャットの成果物の見本がなければ 1');
+  assert.ok(lost.stdout.includes('最終出力「仕分けの結果」の見本が samples/ にない'), lost.stdout);
+  assert.equal(run(skill(base, 'chat-sample', common, { 'samples/仕分けの結果.txt': '**仕分けの結果**\n' }, '', chat)).status, 0, '名前の合うチャットの見本があれば 0');
+  assert.equal(run(skill(base, 'chat-optional', common, {}, '', chat.replace('いいえ', 'はい'))).status, 0, '0 件でもよいチャットの行は、見本がなくても 0');
+
   assert.equal(run(skill(base, 'data-files', common, { 'references/結果.schema.json': '{}\n', 'references/結果.つながり.json': '{}\n' })).status, 0, '<形の名前>.schema.json と <形の名前>.つながり.json は、リファレンスの表に行がなくても 0'); assert.equal(run(skill(base, 'other-json', common, { 'references/結果.json': '{}\n' })).status, 1, '.schema.json でも .つながり.json でもない .json が references/ にあるときは 1'); assert.equal(run(skill(base, 'old-links-name', common, { 'references/結果.schema.json': '{}\n', 'references/つながりの一覧.json': '{}\n' })).status, 1, '名前が .つながり.json で終わらない「つながりの一覧.json」は、references/ の外れとして 1'); assert.equal(run().status, 2, '引数がないときは 2');
   assert.equal(run(path.join(tmp, 'none', 'SKILL.md')).status, 2, 'SKILL.md がないときは 2');
   console.log('test-check-folder-and-references.mjs: すべて合格');

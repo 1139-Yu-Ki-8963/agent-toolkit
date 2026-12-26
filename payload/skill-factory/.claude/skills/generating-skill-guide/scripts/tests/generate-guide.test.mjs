@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeFixtureSkill } from '../make-sample.mjs';
-import { e2eTree, findSampleCommand, schemaErrors } from '../generate-guide.mjs';
+import { e2eTree, chatRowsWithoutSample, findSampleCommand, schemaErrors } from '../generate-guide.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', 'generate-guide.mjs');
@@ -393,6 +393,19 @@ try {
       assert.equal(r.ok, false, name);
       assert.ok(typeof r.reason === 'string' && r.reason.length > 0, name);
     }
+  });
+
+  test('chatRowsWithoutSample は、見本のない必ず出すチャットの成果物の行を返し、表がないスキルでは null を返す', () => {
+    const dir = path.join(tmp, 'chat');
+    fs.mkdirSync(path.join(dir, 'samples'), { recursive: true });
+    const head = '---\nname: chat\n---\n\n# 架空\n';
+    fs.writeFileSync(path.join(dir, 'SKILL.md'), head);
+    assert.equal(chatRowsWithoutSample(dir), null);
+    fs.writeFileSync(path.join(dir, 'SKILL.md'), `${head}\n### 最終出力\n\n| 名前 | 出力の種類 | 見分け方 | 0 件でもよいか |\n|---|---|---|---|\n| 件数の報告 | チャットへの表示(成果物の表示) | 見出し「件数の報告」 | いいえ |\n| ユーザーへの完了の報告 | チャットへの表示(ユーザーへの完了の報告) | 1 行 | いいえ |\n`);
+    fs.writeFileSync(path.join(dir, 'samples/ファイルの中身.txt'), '{}');
+    assert.deepEqual(chatRowsWithoutSample(dir), ['件数の報告'], '名前の合わない .txt は、行が 1 つだけでも見本に数えない');
+    fs.writeFileSync(path.join(dir, 'guide.html'), '<script type="application/json" id="smpdata">[{"rel":"out/件数の報告.txt"}]</script>');
+    assert.deepEqual(chatRowsWithoutSample(dir), [], 'guide.html に埋め込んだ見本も数える');
   });
 
   test('見本を作るコマンドの山かっこがバッククォートの外にあるときと、行が 2 つあるときは 2', () => {
