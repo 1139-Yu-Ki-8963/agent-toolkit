@@ -43,7 +43,7 @@ t('パス、URL、幅、範囲の取り出し', () => {
 t('すべてを書いた依頼から、確定した依頼を書く(終了コード 0)', () => {
   const r = run(full());
   assert.strictEqual(r.code, 0);
-  assert.deepStrictEqual(r.confirmed, { target: 'テストの見本/会員の一覧.html', writeTo: 'out/data', devUrl: 'http://localhost:5173/members', scope: '#member-list', normalWidth: 1024, wideWidth: 1600, range: 'すべての流れ' });
+  assert.deepStrictEqual(r.confirmed, { target: 'テストの見本/会員の一覧.html', writeTo: 'out/data', devUrl: 'http://localhost:5173/members', scope: '#member-list', normalWidth: 1024, wideWidth: 1600, range: 'すべての流れ', finish: '報告まで' });
   // 後の step のスクリプトが書く中身を置く write/ を、一時フォルダの中に作る。
   assert.ok(fs.statSync(path.join(r.dir, 'write')).isDirectory());
 });

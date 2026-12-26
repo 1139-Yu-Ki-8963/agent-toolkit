@@ -144,6 +144,14 @@ test('反映の方法があるときの反映されていない疑いは、1 回
   assert.equal(after1(ready(), 1, doubt).status, 0);
 });
 
+test('ふだんの見た目が変わらない直しでは、変わった画面がなくても、反映されていない疑いにしない', { skip: AJV_SKIP }, () => {
+  const s = ready({ method: 'ビルドする' });
+  const file = path.join(s.t, '直しの案.json');
+  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), same_look: true }));
+  assert.equal(after1(s, 1, { kind: '変わらない', doubt: true }).status, 0);
+  assert.equal(list(s.t).反映されていない疑い, false);
+});
+
 test('直したあとに開けないときは 6 を返し、すべてのファイルを戻したあとの記録は、判定の材料を変えずに別の欄に入れる', { skip: AJV_SKIP }, () => {
   const s = ready();
   assert.equal(after1(s, 1, { kind: '比べられない', state: '開けない' }).status, 6);

@@ -89,7 +89,8 @@ export function select(listPath, tmp, { design = null, screen = null } = {}) {
       const { artifactLocation: { uri }, region } = l.physicalLocation;
       return { file: uri, line: lineOf(path.resolve(project, uri), region.startLine, region.snippet.text), quote: region.snippet.text };
     });
-    const item = { number: n, name: p.呼び名, kind: r.ruleId, weight: p.重さ, problem: r.message.text, actual: p.実際の表示, expected: p.after_look, how: p.直し方, candidates: p.候補, recommend: p.勧め, chosen, element: p.要素, places, ...(screen ? { url: screen } : {}) };
+    // 調べ直しで新しく出た崩れは、直したあとの見た目の文と場所を持たない
+    const item = { number: n, name: p.呼び名, kind: r.ruleId, weight: p.重さ, problem: r.message.text, actual: p.実際の表示, expected: p.after_look || `「${r.message.text}」の崩れがなくなる`, how: p.直し方, candidates: p.候補, recommend: p.勧め, chosen, element: p.要素, places, ...(screen ? { url: screen } : {}) };
     if (p.decision_needed && !chosen) human.push({ number: n, name: item.name, problem: item.problem, reason: '見せ方の候補が選ばれていない', candidates: `${p.候補}。勧める候補: ${p.勧め}` });
     else if (places.some((x) => x.line === 0)) human.push({ number: n, name: item.name, problem: item.problem, reason: '直す場所の行が、今のファイルにない(点検のあとに変わった)', candidates: '点検し直してから直す' });
     else { fix.push(n); contents.push(item); }

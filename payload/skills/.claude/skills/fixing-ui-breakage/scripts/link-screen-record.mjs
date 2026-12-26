@@ -152,7 +152,8 @@ export function resultAfter(tmp, stopped) {
     s.比べられない理由 = w.結果 === '比べられない' ? w.理由 ?? '理由の記録がない' : null;
   }
   list.直したあとに開けなかった画面 = nowClosed;
-  list.反映されていない疑い = result.反映されていない疑い;
+  // ふだんの見た目が変わらない直しでは、変わった画面がないことが、反映されていないことを示さない
+  list.反映されていない疑い = result.反映されていない疑い && readPlan(tmp).same_look !== true;
   list.レポート = report;
   writeList(tmp, list);
   if (nowClosed.length > 0) return { code: 6, reason: `直したあとに開けなくなった画面がある(${nowClosed.map((m) => m.画面のパス).join('、')})` };

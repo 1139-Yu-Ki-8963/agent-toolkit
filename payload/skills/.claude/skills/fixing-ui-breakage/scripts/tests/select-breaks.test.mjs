@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
 import { AJV_SKIP } from './ajv-skip.mjs';
 import { project } from './sample-project.mjs';
@@ -28,5 +29,17 @@ test('「全部直して」は、候補を選んでいない指摘を人が決�
     assert.equal(out.project, p.app);
     assert.equal(out.design, null);
     assert.deepEqual(p.json('選んだ指摘の中身').map((x) => [x.number, x.places[0].line, x.url]), [[1, 2, '/members'], [2, 3, '/members']]);
+  } finally { p.close(); }
+});
+
+test('調べ直しで新しく出た、直したあとの見た目の文も場所も持たない崩れを、直す崩れとして渡す', { skip: AJV_SKIP }, () => {
+  const p = project({ reply: '1 を直して' });
+  try {
+    const list = JSON.parse(fs.readFileSync(p.listPath, 'utf8'));
+    const one = list.runs[0].results[0];
+    one.locations = []; one.properties.after_look = '';
+    p.put(p.listPath, list);
+    assert.equal(p.select().status, 0);
+    assert.deepEqual(p.json('選んだ指摘の中身').map((x) => [x.expected, x.places]), [['「会員の名前が切れる」の崩れがなくなる', []]]);
   } finally { p.close(); }
 });

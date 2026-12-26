@@ -161,6 +161,10 @@
         "minimum": 1
       }
     },
+    "same_look": {
+      "type": "boolean",
+      "description": "true は、直しが、ふだんのデータの画面の見た目を変えなくてよいこと(最悪のデータのときの崩れの直し)。このとき、変わった画面がないことを、反映されていない疑いにしない"
+    },
     "no_recommended": {
       "type": "array",
       "items": {

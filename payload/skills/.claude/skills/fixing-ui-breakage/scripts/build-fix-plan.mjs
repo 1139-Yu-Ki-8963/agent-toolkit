@@ -69,7 +69,7 @@ export function build(tmp) {
     made.push({ path: f.path, file: f.file, guessed: false, status: out.written ? '書く' : '変更なし', edits, fixes: f.fixes.map((x) => ({ number: x.number, line: Math.min(...out.edits.flatMap((e, k) => (f.edits[k].numbers.includes(x.number) && Number.isInteger(e.line_after) ? [e.line_after] : [])), Infinity), change: x.change })).map((x) => ({ ...x, line: Number.isFinite(x.line) ? x.line : 0 })) });
   }
   if (wrong.length) throw new Trouble(1, '直しの記入.json の変更を当てられない。', FIX, wrong);
-  const draft = { folder: path.dirname(chosen.list), project: chosen.project, files: made, unresolved: [], looks: Object.fromEntries(fixes.map((x) => [x.number, items.get(x.number).expected])), skip: chosen.skip.map((x) => x.number) };
+  const draft = { folder: path.dirname(chosen.list), project: chosen.project, files: made, unresolved: [], looks: Object.fromEntries(fixes.map((x) => [x.number, items.get(x.number).expected])), skip: chosen.skip.map((x) => x.number), same_look: true };
   writeChecked(path.join(tmp, '直しの案.json'), draft, '直しの案');
   writeChecked(path.join(tmp, '人が決める件.json'), human, '人が決める件');
   writeChecked(path.join(tmp, '承認する直し.json'), made.filter((f) => f.status === '書く').map((f) => ({ path: f.path, before: shaOf(f.path), edits: shaOf(f.edits) })), '承認する直し');
