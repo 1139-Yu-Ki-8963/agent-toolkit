@@ -25,6 +25,11 @@ r = run([skill("ng", { "scripts/tests/test-b.mjs": "process.exit(1);\n" })]);
 t("失敗するテストは、終了コード 1", r.code === 1 && r.j && r.j.fail === 1);
 r = run([skill("skip", { "scripts/tests/a.test.mjs": nt(`test("a", () => {}); test("b", { skip: "道具がない" }, () => {});`) })]);
 t("飛ばしたテストがあれば、終了コード 1", r.code === 1 && r.j && r.j.skipped === 1);
+// 道具の置き場の一覧のとおりに、環境変数をテストへ渡す。
+const need = skill("need", { "scripts/tests/a.test.mjs": nt(`test("a", { skip: process.env.SAMPLE_TOOL_DIR ? false : "道具がない" }, () => {});`) });
+const listAt = (p) => { const f = join(D, "tools.json"); writeFileSync(f, JSON.stringify({ SAMPLE_TOOL_DIR: p })); return { ...process.env, TEST_TOOLS_LIST: f }; };
+t("一覧の置き場があれば、環境変数で渡して飛ばさない", spawnSync(process.execPath, [S, need], { env: listAt(D) }).status === 0);
+t("一覧の置き場がなければ、渡さずに終了コード 1", spawnSync(process.execPath, [S, need], { env: listAt(join(D, "ない")) }).status === 1);
 r = run([skill("none", {})]);
 t("テストのないスキルは、終了コード 1", r.code === 1 && r.j && r.j.why === "テストのファイルがない");
 t("引数がないときは、終了コード 2", run([]).code === 2);
