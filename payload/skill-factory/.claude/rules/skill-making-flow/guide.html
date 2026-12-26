@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>スキルを作る流れの案内</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:#f7f8fa;color:#1d2330;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic UI",system-ui,sans-serif;overflow:hidden}
+button{font-family:inherit;cursor:pointer}
+a{color:#0b5f8a}
+header{flex:none;display:flex;flex-wrap:wrap;column-gap:20px;row-gap:2px;align-items:baseline;padding:10px 16px;background:#fff;border-bottom:1px solid #d5d9e2}
+header h1{margin:0;font-size:18px}
+header .sub{font-size:13px;color:#434b5c}
+header .about{flex-basis:100%;font-size:13px;line-height:1.7;color:#434b5c}
+#stage{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;cursor:grab;user-select:none}
+#stage.drag{cursor:grabbing}
+#world{position:absolute;left:0;top:0;transform-origin:0 0;display:flex;flex-direction:column;align-items:center}
+.root{padding:9px 32px;background:#1d2330;color:#fff;border-radius:8px;font-size:14px;font-weight:700;white-space:nowrap}
+.stem{width:2px;height:22px;background:#9aa2b1}
+.cols{display:flex;align-items:flex-start}
+.col{position:relative;width:262px;margin:0 14px;padding-top:22px;display:flex;flex-direction:column;align-items:stretch}
+.col::before{content:"";position:absolute;top:0;left:-14px;right:-14px;height:2px;background:#9aa2b1}
+.col:first-child::before{left:50%}
+.col:last-child::before{right:50%}
+.col:only-child::before{display:none}
+.col::after{content:"";position:absolute;top:0;left:calc(50% - 1px);width:2px;height:22px;background:#9aa2b1}
+.node{display:block;width:100%;margin:0;text-align:left;color:#1d2330;border:2px solid #56607a;border-radius:8px;background:#fff;padding:5px 9px}
+.node:focus-visible,.close:focus-visible{outline:3px solid #0b5f8a;outline-offset:2px}
+.chap{background:#e6e9f2;padding:8px 10px;min-height:96px}
+.chap .k{display:block;font-size:11px;line-height:1.5}
+.chap .n{display:block;font-size:14px;font-weight:700;line-height:1.45}
+.chap .w{display:block;font-size:12px;line-height:1.55;margin-top:2px}
+.leaves{display:flex;flex-direction:column;gap:6px;padding-top:14px;position:relative}
+.leaves::before{content:"";position:absolute;top:0;left:calc(50% - 1px);width:2px;height:14px;background:#9aa2b1}
+.leaves[hidden]{display:none}
+.leaf .k{display:block;font-size:11px;line-height:1.5}
+.leaf .n{display:block;font-size:12.5px;font-weight:700;line-height:1.45}
+.leaf.on{background:#fff3d6;border-color:#1d2330;box-shadow:0 0 0 2px #1d2330}
+#panel{position:absolute;right:14px;bottom:14px;width:500px;max-width:calc(100% - 28px);max-height:calc(100% - 28px);overflow:auto;background:#fff;border:2px solid #2f3b52;border-radius:10px;padding:16px 18px;box-shadow:0 6px 24px rgba(20,30,50,.18);cursor:auto;user-select:text}
+#panel[hidden]{display:none}
+#panel .where{font-size:12px;color:#434b5c}
+#panel h2{margin:4px 0 10px;font-size:16px;line-height:1.5}
+#panel .hooks{margin:0 0 10px;padding:8px 10px;background:#eef1f6;border-radius:8px;font-size:13px;line-height:1.7}
+#panel .hooks b{display:block}
+#panel .li{font-size:13px;line-height:1.75;margin:0 0 6px}
+#panel .li .lb{font-weight:700;color:#0b6e69}
+#panel p{font-size:13px;line-height:1.75;margin:0 0 6px}
+#panel pre{font-size:12px;line-height:1.6;background:#eef1f6;border-radius:8px;padding:8px 10px;overflow:auto}
+#panel .tw{overflow-x:auto;margin:0 0 8px}
+#panel table{border-collapse:collapse;font-size:12.5px;line-height:1.6}
+#panel th,#panel td{border-bottom:1px solid #d5d9e2;padding:4px 8px;text-align:left;vertical-align:top}
+#panel th{background:#eef1f6}
+.close{display:block;margin:6px 0 0 auto;border:0;background:transparent;padding:6px 0;font-size:13px;color:#1d2330;text-decoration:underline;text-underline-offset:5px}
+</style>
+</head>
+<body>
+<header>
+<h1>スキルを作る流れ</h1>
+<span class="sub">規約 2 件 / 規則 8 件</span>
+<span class="sub">元の規約集: <a href="skill-making-flow-rule.md">skill-making-flow-rule.md</a></span>
+<div class="about">この規約集は、skill-factory のフォルダで Claude Code を起動した AI が、スキルを作る、直す、テストする依頼を受けたときに、どのスキルをどの順に使い、1 つのスキルが終わったら何をするかを決める規約集です。この規約集のスキルだけで動く 8 段階の流れは、段階のスキル 10 本と補助のスキル 3 本と、checking-skill-with-template が使うスキル generating-skill-guide だけで、端末の Claude Code で動く流れです。AI は、確認と承認の画面のスキル 2 本を、規則「確認と承認の画面を使うときに AI が追加する動作」が当たるときだけ、この流れに追加して使います。規約集 skill-writing-rule がスキルの書き方を決めるのに対して、この規約集は、スキルを作る作業の段階と、段階の間の進み方を決めます。規約は、段階の流れ、確認と承認の画面の順に並びます。</div>
+<div class="about">規則を押すと、規則の行が出ます。規約を押すと、その規約の規則をたたみます。図は、引いて動かし、ホイールで大きさを変えます。</div>
+</header>
+<main id="stage">
+<div id="world"></div>
+<section id="panel" aria-live="polite" hidden></section>
+</main>
+<script type="application/json" id="data">{"title":"スキルを作る流れ","chapters":[{"no":1,"name":"段階の流れ","when":"AI が、スキルを作る、直す、テストする依頼を受けて、使うスキルと段階を決めるとき。","rules":[{"no":"1-1","title":"スキルだけで動く 8 段階の流れ","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"対象","text":"AI がスキルを作る、直す、テストするときの作業の単位"},{"t":"li","depth":0,"label":"","text":"スキルを作る作業は、次の表の 8 段階からなる。AI は、段階を表の番号の順に進める。"},{"t":"li","depth":0,"label":"","text":"全段階に共通して読み込まれる規約集と、全段階で AI が行う動作は、次の 2 つとする。"},{"t":"li","depth":1,"label":"常に読み込まれる規約集","text":"text-writing-rule、skill-or-rule、agent-rule、skill-verification-rule と、この規約集"},{"t":"li","depth":1,"label":"AI が行う動作","text":"AI は、回答の中で Edit か Write で変えた Markdown と HTML のファイルの突き合わせと直し(checking-text-with-rules と fixing-text-with-rules)を、規約集 agent-rule の規則「AI によるレビューと突き合わせを行うとき」が決めたときに行う。突き合わせを行う回答がユーザーに質問するか承認を求めるときは、AI は、質問するか承認を求める前に、突き合わせと直しを終える。"},{"t":"li","depth":1,"label":"採用した理由(突き合わせの時期)","text":"2026-12-25 に、ユーザーは、古い 2 本の規約集を廃止して規約集 agent-rule にまとめ、skill-factory を規約集 agent-rule に合わせて直すと指示した。2 本の規約集が同じ時期を決めるので、突き合わせを行うときが、プロジェクトごとに変わらない。"},{"t":"li","depth":1,"label":"採用しなかった理由(突き合わせの時期)","text":"「スキルができたあとに、ユーザーが依頼したときだけ突き合わせる」案は、段階ごとの待ち時間(2026-11-12 の実行では、最後の突き合わせに 10 分かかった)を避けられるが、hook `stop.js` が、突き合わせの前の回答を止める。"},{"t":"li","depth":0,"label":"","text":"表の「当たる規約集」は、全段階に共通して読み込まれる規約集に加えて読み込まれる規約集とする。"},{"t":"li","depth":0,"label":"","text":"段階 1 から 3 の出力先のフォルダは、AI が表の値を渡す。表が値を決めている項目は、スキルの SKILL.md の既定の値より表の値を優先する。`\u003c作業のフォルダ>` と `\u003cスキルのフォルダ>` は、規則「作業のフォルダとスキルのフォルダのパスと作る時期」で決める。"},{"t":"table","rows":[["段階","スキル","入力","最終出力","次の段階に進む条件","当たる規約集"],["1","defining-skill-requirements","ユーザーの依頼(依頼の文)、要件定義書の出力先のフォルダ `\u003c作業のフォルダ>`","`\u003c作業のフォルダ>/要件定義書.md`、`\u003c作業のフォルダ>/聞き取りの記録.md`、`\u003c作業のフォルダ>/テストの見本/`","ユーザーが要件定義書の下書きを承認し、ユーザーへの完了の報告が出た","なし"],["2","designing-skill-structure","要件定義書のパス、そのフォルダの `聞き取りの記録.md`、出力先のフォルダ `\u003c作業のフォルダ>`","`\u003c作業のフォルダ>/分割設計書.md`、`\u003c作業のフォルダ>/テストの見本/` と、その下の受け渡しの見本","ユーザーが分割設計書を承認し、ユーザーへの完了の報告が出た","なし"],["3","designing-skill-phases","分割設計書のパスと、作る順の番号(1 から順に、スキル 1 本ごとに 1 回)、出力先のフォルダ `\u003cスキルのフォルダ>`、要件定義書 `\u003c作業のフォルダ>/要件定義書.md` と、そのフォルダの `聞き取りの記録.md`、却下の理由(段階 5 から戻ったときだけ)","`\u003cスキルのフォルダ>/構成の案.md`","ユーザーが構成の案を承認し、ユーザーへの完了の報告が出た","skill-writing-rule、skill-template-rule"],["4","drafting-skill-with-template","構成の案のパスと、出力先のフォルダ `\u003cスキルのフォルダ>`","`\u003cスキルのフォルダ>/SKILL.md`、`\u003cスキルのフォルダ>/references/`(`全スキル共通の決まり.md` と付属のリファレンス)、`\u003cスキルのフォルダ>/scripts/`(付属のスクリプト)、`\u003cスキルのフォルダ>/scripts/tests/`(スクリプトのテスト)","ユーザーへの完了の報告が出た","skill-writing-rule、skill-template-rule"],["5","checking-skill-with-template と fixing-skill","checking-skill-with-template: `\u003cスキルのフォルダ>` と、2 回目からの突き合わせでは前の回の保留の一覧。fixing-skill: 対象のスキルのフォルダと、出どころの文書(突き合わせの指摘の一覧は「会話の中の指摘の一覧」、ユーザーの依頼のときは `\u003cスキルのフォルダ>/依頼の一覧.md`、テストの不合格のときは判定の記録のパス)","突き合わせの指摘の一覧と、直したスキル","checking-skill-with-template がユーザーへの完了の報告を出し、その指摘の一覧が「指摘なし」である","skill-writing-rule、skill-template-rule"],["6","designing-skill-test-cases","`\u003cスキルのフォルダ>` と、要件定義書のパス `\u003c作業のフォルダ>/要件定義書.md`。出力先は、AI が既定の値 `\u003cスキルのフォルダ>/tests/` を渡す。始める時期は、規則「ユーザーへの完了の報告のあとに次の段階を始める」で決める","`\u003cスキルのフォルダ>/tests/テスト計画書.md`","段階 5 が終わり、ユーザーがテスト計画書を承認し、ユーザーへの完了の報告が出た","skill-writing-rule、skill-template-rule"],["7","designing-skill-test-scenarios","テスト計画書のパスと、実施するケースの番号(任意。既定の値は「すべて」)。スキルは、実施する範囲を「正常系だけ」に決め、ユーザーの承認を受ける","テスト計画書の章「シナリオテストの表」","ユーザーへの完了の報告が出た","skill-writing-rule、skill-template-rule"],["8","testing-skill-with-template と fixing-test-plan","testing-skill-with-template: テスト計画書のパス。fixing-test-plan: 判定の記録のパスと、直すケースの番号(fixing-skill の修正の結果が、テストの期待の誤りか判定の材料の不足としたケースの番号)","testing-skill-with-template: `\u003cスキルのフォルダ>/tests/\u003c実行日時>/判定の記録.md`。fixing-test-plan: 直したテスト計画書","判定の記録の実施した全ケースが合格である","skill-writing-rule、skill-template-rule"]]},{"t":"li","depth":0,"label":"段階 5 の進め方","text":"AI は、最初に checking-skill-with-template を流す。指摘の一覧が「指摘なし」なら、AI は、段階 5 を終える。指摘があれば、AI は、fixing-skill に「会話の中の指摘の一覧」を渡して直し、fixing-skill の修正の結果の保留と誤検知の指摘の一覧を開始時の入力「前の回の保留の一覧」に渡して、もう一度 checking-skill-with-template を流す。この突き合わせと修正の組は 3 回までとする。設計の欠けが出たときは、規則「ユーザーへの完了の報告のあとに次の段階を始める」のとおりに段階 3 へ戻る。依頼が「\u003cスキルの名前> の \u003c直す内容> を直して」のときは、AI は、fixing-skill を先に流し、そのあとに突き合わせと修正の組に入る。依頼がスキルのフォルダのパスだけか「\u003cスキルの名前> を突き合わせて」のときは、AI は、1 回目の突き合わせの指摘の一覧を見せて止まり、ユーザーが直すと答えてから突き合わせと修正の組に入り、段階 5 で作業を終える。段階 5 のユーザーへの完了の報告は、最後に流した checking-skill-with-template のものとする。各段階の承認は、そのスキルの手順が聞く。"},{"t":"li","depth":0,"label":"採用した理由(段階 7 の実施する範囲の既定「正常系だけ」)","text":"2026-11-12 に、ユーザーは、テストの推奨を正常系だけにすると決めた。2026-11-12 の実行では、「1 回の実行で終わるすべて」の 14 本のシナリオに実行役 16 体で 8 分かかり、スキルの動きを変える不具合は 0 件だった。"},{"t":"li","depth":0,"label":"","text":"採用しなかった理由(段階 7 の実施する範囲の既定「正常系だけ」): 「1 回の実行で終わるすべて」を既定にする案では、ユーザーは、短いスキルでも異常系と境界の実行を毎回待つ。"},{"t":"li","depth":0,"label":"","text":"採用した理由(表の入力、最終出力、当たる規約集と、段階 5 の突き合わせをやり直すときに渡すもの): 2026-12-14 に、スキルと規約の一覧の関連を拾う中で、SKILL.md との食い違いが見つかった。"}],"hooks":[]},{"no":"1-2","title":"作業のフォルダとスキルのフォルダのパスと作る時期","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"対象","text":"AI がスキルを作る作業で、成果物を置くフォルダ"},{"t":"li","depth":0,"label":"","text":"`\u003c作業のフォルダ>` は、`output/\u003c開始日時>/` とする。`\u003c開始日時>` は、AI が段階 1 を始めた日時を `YYYY-MM-DD-HHMM` の形で書いたものとする。AI は、段階 1 を始める前にこのフォルダを作る。"},{"t":"li","depth":0,"label":"","text":"`\u003cスキルの名前>` は、承認された分割設計書の章 3 の作る順の行の名前とする。`\u003cスキルのフォルダ>` は、`\u003c作業のフォルダ>/skills/\u003cスキルの名前>/` とする。AI は、段階 3 を始める前にこのフォルダを作る。"},{"t":"li","depth":0,"label":"","text":"作業の名前(ユーザーに見せる日本語の名前)は、AI が依頼の文から決め、段階 1 の最初の返事に書く。ユーザーが別の名前を言ったときは、AI はその名前に変える。段階 1 の要件定義書の題名は、「\u003c作業の名前>のスキルの要件定義書」とする。"},{"t":"li","depth":0,"label":"採用した理由","text":"スキルの名前と日本語の題名は、段階 2 の分割設計書の承認で決まる。開始日時のフォルダは、段階 1 を始める時点で作れ、スキルが 2 本以上でも `skills/` の下に 1 本ずつ置ける。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"「`output/\u003cスキルの名前>/` を段階 1 の前に作り、名前が変わったら移す」案では、移すたびに画面の状態と会話の記録の置き場が変わり、2 本目のスキルの成果物が 1 本目と同じパスに書かれる。"}],"hooks":[]},{"no":"1-3","title":"最初の依頼から始める段階を決める","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"対象","text":"skill-factory で起動した AI が受けた、スキルを作る、直す、突き合わせる、テストする最初の依頼"},{"t":"li","depth":0,"label":"","text":"AI は、依頼の文の形で、始める段階と最初に使うスキルを次の表のとおりに決める。依頼の文のスキルの名前は、`\u003cスキルのフォルダ>` を指す。"},{"t":"table","rows":[["依頼の文の形","始める段階","最初に使うスキル"],["「\u003c作業>をするスキルを作って」","1","defining-skill-requirements"],["要件定義書のパス(「\u003cパス>ができたから続きをやって」の形を含む)","2","designing-skill-structure"],["分割設計書のパス(「\u003cパス>ができたから続きをやって」の形を含む)","3","designing-skill-phases"],["構成の案のパス(「\u003cパス>ができたから続きをやって」の形を含む)","4","drafting-skill-with-template"],["スキルのフォルダのパスだけ、または「\u003cスキルの名前> を突き合わせて」","5","checking-skill-with-template"],["「\u003cスキルの名前> の \u003c直す内容> を直して」(文を追加する変更を含む)","5","fixing-skill(AI は、最初の返事の前に対象のスキルのファイルを読み、直す内容を、見出し「ユーザーの依頼の一覧」と、列「ファイルのパス」「前の文」「後の文」「直す理由」の表にした `\u003cスキルのフォルダ>/依頼の一覧.md` を書く。直す内容に、依頼の文に書かれておらず結果を変える値(書式、位置、基準など)があるときは、AI は、最初の返事に段階の番号とスキルの名前と、推奨を添えたその質問を書き、答えを受けてから表を書く。AI は、表を見せたターンでそのパスを出どころの文書にして fixing-skill を始める。承認は fixing-skill の手順が聞く。既存のスキルの出力の形や手順を変える依頼も、この形に含む)"],["スキルのフォルダのパスと「テストを作って」","5","checking-skill-with-template(指摘の一覧が「指摘なし」なら、AI は、段階 6 へ進む。指摘があるときは、AI は、「段階 5 の進め方」のとおりに fixing-skill で直す。`\u003cスキルのフォルダ>/tests/テスト計画書.md` が既にあるときは、作り直すか段階 8 で流すかをユーザーに聞く)"],["テスト計画書のパスと実施するケースの番号","7","designing-skill-test-scenarios"],["テスト計画書のパスと「テストを流して」","8","testing-skill-with-template"],["判定の記録のパス","5","fixing-skill(判定の記録のパスを出どころの文書にする)"]]},{"t":"li","depth":0,"label":"","text":"AI は、段階を決めたら、最初の返事に、始める段階の番号と最初に使うスキルの名前と、そのスキルの SKILL.md の開始時の入力の表で入力の種類が「ユーザーのチャット入力」の項目だけと、その値を書く。AI は、必須の項目で依頼から決まらない値を「ユーザーに聞く」と書き、任意の項目で依頼から決まらない値をその表の既定の値で書く。「ユーザーに聞く」の値が 0 件なら、AI は、最初の返事と同じターンでそのスキルを始める。1 件以上なら、AI は、その値を聞いて、答えを受けてから始める。"},{"t":"li","depth":0,"label":"","text":"AI は、依頼の文が指すファイルかフォルダがないときは、表で決まった始める段階の番号と、ファイルがなかった場所と、正しいパスを聞く質問だけを返す。AI は、`SKILL.md` を持つフォルダを、`output/` の下でも外でもスキルのフォルダとして扱う。要件定義書か分割設計書のパスから始めるときの `\u003c作業のフォルダ>` は、そのパスのフォルダとし、構成の案のパスから始めるときの `\u003cスキルのフォルダ>` は、そのパスのフォルダとする。"},{"t":"li","depth":0,"label":"","text":"AI は、依頼の文が表のどの形にも当たらないとき(挨拶、質問、作業を求めない発言を含む)は、表の 3 つの列の全行を、行ごとに「依頼の文の形」を太字にした塊(「- 始める段階: 」「- 最初に使うスキル: 」の 2 行。括弧の説明を含む)で示し、依頼の形を聞く 1 文を返す。"}],"hooks":[]},{"no":"1-4","title":"ユーザーへの完了の報告のあとに次の段階を始める","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"対象","text":"段階 1 から 7 のスキルがユーザーへの完了の報告を出したあとの AI の動作"},{"t":"li","depth":0,"label":"","text":"AI は、段階 n のスキルがユーザーへの完了の報告を出し、規則「スキルだけで動く 8 段階の流れ」の表の「次の段階に進む条件」が満たされたら、その報告の最終出力のパスを入力にして、段階 n+1 のスキルを同じ会話の中で始める。"},{"t":"li","depth":0,"label":"","text":"AI は、段階 3 を、分割設計書の章 3 のスキルの本数だけ繰り返し、段階 3 から 8 を、スキル 1 本ごとに通す。"},{"t":"li","depth":0,"label":"","text":"AI は、分割設計書の章 3 のすべてのスキルの段階 8 が合格したあと、要件定義書の章 1「要求」の頼むときの言葉(項目 17-2)を入力にして、作ったスキルだけを渡した実行役のサブエージェントに、作ったスキルを作る順に通して実行させる。"},{"t":"li","depth":0,"label":"採用した理由","text":"2026-11-01 の通しの実行は、スキルごとのテストで見ない不具合を 21 件見つけた。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"「スキルごとのテストだけで終える」案では、前のスキルの最終出力と次のスキルの入力の食い違いが、ユーザーが使うまで残る。"},{"t":"li","depth":0,"label":"","text":"AI は、段階 5 で、規則「スキルだけで動く 8 段階の流れ」の「段階 5 の進め方」のとおりに突き合わせと修正の組を繰り返す。3 回目の突き合わせの指摘の一覧が「指摘なし」でないときは、AI は止まり、指摘の一覧をユーザーに見せる。AI は、指摘の一覧を見せたあとに、進め方の問いを、選択肢を提示するツールで出す。"},{"t":"li","depth":0,"label":"","text":"AI は、段階 5 の fixing-skill の修正の結果の「致命的の候補」か「保留」に、構成の案にない中身(step、受け渡す値、前提ツール)の追加が要る指摘があり、`\u003cスキルのフォルダ>/構成の案.md` があるときは、突き合わせと修正の組を止める。AI は、その指摘を、段階 3 の designing-skill-phases の開始時の入力「却下の理由」に渡して構成の案を直し、段階 4 から進め直す。突き合わせと修正の組の回数は、1 回目から数え直す。この戻りは、1 本のスキルにつき 1 回までとする。戻ったあとの段階 5 で、構成の案にない中身の追加が要る指摘がまた出たときは、AI は止まり、指摘の一覧をユーザーに見せる。"},{"t":"li","depth":0,"label":"","text":"段階 3 に戻ったときは、AI は、戻る前に作った `\u003cスキルのフォルダ>/tests/テスト計画書.md` を「段階 5 の前からある」とせず、やり直した段階 5 のあとに、段階 6 でテスト計画書を作り直して、ユーザーの承認を得る。"},{"t":"li","depth":0,"label":"採用した理由(段階 3 に戻ること)","text":"fixing-skill の致命的な誤りの直し方の表に、設計の欠けを埋める直し(step の追加)がない。2026-10-24 の通しの検証で、突き合わせが見つけた設計の欠けを、段階 3 に戻す経路がなかった(問題 26)。"},{"t":"li","depth":0,"label":"採用しなかった理由(段階 3 に戻ること)","text":"「fixing-skill が step を追加する」案では、構成の案と SKILL.md の step が食い違う。"},{"t":"li","depth":0,"label":"","text":"AI は、段階 5 の 1 回目の checking-skill-with-template を流すときに、`\u003cスキルのフォルダ>/tests/テスト計画書.md` がなければ、同時に段階 6 の designing-skill-test-cases を、テスト計画書の承認の step の手前まで進める。段階 6 の承認の質問は、段階 5 が終わってから出す。段階 5 の fixing-skill の直しが、step の番号、中止の文、ユーザーに聞く候補、合格の条件、最終出力の表のどれかを変えたときは、AI は、段階 6 の承認の質問の前に、テスト計画書をその直しに合わせて書き直す。"},{"t":"li","depth":0,"label":"","text":"AI は、段階 5 の前からあるテスト計画書について、段階 5 の fixing-skill の直しが、上の行の項目(step の番号、中止の文、ユーザーに聞く候補、合格の条件、最終出力の表)のどれかを変えたときは、段階 6 でテスト計画書を作り直して、ユーザーの承認を得る。"},{"t":"li","depth":0,"label":"","text":"AI は、上の行に当たらないときは、段階 5 が終わったとき、`\u003cスキルのフォルダ>/tests/テスト計画書.md` が段階 5 の前からあれば段階 8 へ、なければ段階 6 の承認へ進む。"},{"t":"li","depth":0,"label":"採用した理由(段階 5 と段階 6 を同時に進めること)","text":"2026-11-12 に、ユーザーは「テスト計画を先に作って置ける」と指摘した。テスト計画書は SKILL.md とリファレンスから作れ、段階 5 の直しは承認を受けない限り step の番号を変えない。"},{"t":"li","depth":0,"label":"","text":"採用しなかった理由(段階 5 と段階 6 を同時に進めること): 「段階 5 が終わってから段階 6 を始める」案では、ユーザーは、突き合わせが終わったあとにテスト計画書ができるのを待つ。「段階 5 の承認と段階 6 の承認を同時に出す」案では、画面の状態のファイルが承認の問いを 2 つ持つ形になり、画面の約束(画面遷移設計書の章 4.3)を変える。"},{"t":"li","depth":0,"label":"","text":"AI は、段階 8 の判定の記録に不合格か「判定できない」のケースがあるときは、判定の記録のパスを入力にして fixing-skill を始め、fixing-skill の修正の結果がテストの期待の誤りか判定の材料の不足のケースを出したときは fixing-test-plan を始める。"},{"t":"li","depth":0,"label":"","text":"採用した理由(fixing-test-plan を始める条件): 2026-12-14 に、スキルと規約の一覧の関連を拾う中で、SKILL.md との食い違いが見つかった。"},{"t":"li","depth":0,"label":"","text":"AI は、fixing-skill か fixing-test-plan で直したあとに段階 8 を流し直すときは、fixing-skill の修正の結果の「回帰で流すテストケースの番号」を含むシナリオの番号だけを、testing-skill-with-template の開始時の入力「流すシナリオの番号の一覧」に渡す。流し直しが合格したあとの、すべてのシナリオの 1 回の実行は、規則「検査の結果の登録と、guide.html の 3 つのマーク」で決める。AI は、流し直しを、1 本のスキルにつき 3 回までとし、3 回目の判定の記録に不合格か「判定できない」のケースが残るときは、止まって、判定の記録のパスと残ったケースの番号をユーザーに見せる。"},{"t":"li","depth":0,"label":"採用した理由(流し直しのシナリオと回数)","text":"2026-12-10 に、ユーザーは、テストの実行が長く終わらない事故の調査と改善の案を受けて、直したあとは関係するシナリオだけを流し、流し直しの回数に上限を置く流れを承認した。調査では、4 回以上流し直したスキルが 10 本あり(最多 13 回)、checking-design-document-for-ai-input は直すたびに 11 本のシナリオを全件流し直して、4 周で約 2 時間かかった。"},{"t":"li","depth":0,"label":"採用しなかった理由(流し直しのシナリオと回数)","text":"「直すたびに全件を流し、全件が合格するまで続ける」形では、直した箇所に関係のないシナリオを流す時間と、実行ごとの揺れで新しく出た不合格を直す時間がかかり、終わる回数が決まらない。"},{"t":"li","depth":0,"label":"","text":"AI は、どの段階でも、スキルが中止の表示を出したときは止まり、中止の表示の「ユーザーが次にすること」をユーザーに示す。"}],"hooks":[]},{"no":"1-5","title":"段階 8 の全ケースが合格したあとに AI が返事に書く、スキルのフォルダのパスと使うためのコマンド","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"対象","text":"段階 8 の判定の記録の実施した全ケースが合格したあとの AI の返事"},{"t":"li","depth":0,"label":"","text":"AI は、返事を書く前に、`\u003cスキルのフォルダ>` のファイルのうち、直下の `tests/`、`構成の案.md`、`依頼の一覧.md` を除くすべて(`SKILL.md`、`references/`、`scripts/`、`assets/`、`samples/`、`guide.html` のうち、あるもの)を、スキルの正本の置き場 `\u003c正本のフォルダ>` に移す。`\u003c正本のフォルダ>` は、公開するスキルでは `\u003c正本のリポジトリ>/payload/skills/.claude/skills/\u003cスキルの名前>/`、公開しないスキルでは `\u003c正本のリポジトリ>/skills/\u003cスキルの名前>/` とする。`\u003c正本のリポジトリ>` は、ホームの直下にある、skill-factory の根の設定ファイル `shared-files.local.json` の `bases` の値の名前のフォルダである。`\u003c作業のフォルダ>` の要件定義書、テスト計画書、判定の記録は、作業の記録として `\u003c作業のフォルダ>` に残す。"},{"t":"li","depth":0,"label":"","text":"AI は、作ったスキルの `\u003c正本のフォルダ>` のパスと、次の 2 つのコマンドのうち、要件定義書の章 1「要求」の使うプロジェクト(項目 11-3)に当たるコマンドを返事に書く。要件定義書がないときは、2 つとも書く。"},{"t":"li","depth":1,"label":"1 つのプロジェクトで使うとき","text":"`mkdir -p \u003cプロジェクトのパス>/.claude/skills && ln -s \u003c正本のフォルダ> \u003cプロジェクトのパス>/.claude/skills/\u003cスキルの名前>`"},{"t":"li","depth":1,"label":"すべてのプロジェクトで使うとき","text":"`ln -s \u003c正本のフォルダ> $HOME/.claude/skills/\u003cスキルの名前>`"},{"t":"li","depth":0,"label":"","text":"AI は、正本に移したスキルを直すとき、skill-factory の中の、正本のリポジトリへのリンクを通したパス(`\u003cskill-factory のパス>/\u003c正本のリポジトリへのリンク>/payload/skills/.claude/skills/\u003cスキルの名前>/` か `\u003cskill-factory のパス>/\u003c正本のリポジトリへのリンク>/skills/\u003cスキルの名前>/`)を、直すスキルのフォルダとして fixing-skill に渡す。テストのやり直しは、`\u003c作業のフォルダ>` のテスト計画書のテスト対象のスキルのフォルダを、このパスにして流す。"},{"t":"li","depth":0,"label":"採用した理由(正本に移すこと)","text":"2026-12-03 に、AI は skill-factory の作業のフォルダで直したスキルを公開の写し元へ写し忘れ、直しが公開先に届かなかった。ユーザーは「agent homeと、 pay loadだけの管理にするべきでは？」と述べ、作業のフォルダの写しを消す案を承認した。skill-factory の規約集は skill-factory の中のパスにだけ読み込まれるので、正本は、正本のリポジトリへのリンクを通して直す。"},{"t":"li","depth":0,"label":"採用しなかった理由(正本に移すこと)","text":"「作業のフォルダで直し、そのたびに正本へ写す」案では、写し忘れても止める仕組みがなく、同じ取りこぼしが起きる。"}],"hooks":[]},{"no":"1-6","title":"検査の結果の登録と、guide.html の 3 つのマーク","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"対象","text":"skill-factory の根の設定ファイル `shared-files.local.json` がキー `catalog` を持つ環境で、AI がスキルを作る、直す、検査する作業。キー `catalog` がない環境では、AI は、この規則の動作を行わずに、8 段階の流れを進める。"},{"t":"li","depth":0,"label":"","text":"この規則は、突き合わせ(checking-skill-with-template)、危険の検査(scoring-skill-structure-and-danger)、テスト(testing-skill-with-template)、入口のスクリプトの検査(scoring-skill-structure-and-danger の `inspect-skill.mjs`)の 4 つを「検査」と呼ぶ。マークの「安全性」と「品質」は、入口のスクリプトの検査の結果だけで決まる。"},{"t":"li","depth":0,"label":"","text":"登録のコマンドは、`node \u003c正本のリポジトリ>/tools/catalog/skill-checks.mjs` とする。AI は、どの呼び出しにも、最後に `--factory \u003cskill-factory のパス>` を付ける。"},{"t":"li","depth":0,"label":"","text":"結果の JSON の書き先は、`\u003c作業のフォルダ>/検査の結果/\u003cスキルの名前>-\u003c突き合わせか危険>-\u003c日時>.json` とする。AI は、検査を始める前に、`検査の結果/` のフォルダを作る。"},{"t":"li","depth":0,"label":"","text":"AI は、次の時点で、次の動作を行う。"},{"t":"table","rows":[["時点","AI が行う動作"],["fixing-skill がスキルを直したあと","`marks \u003cスキルのフォルダ>` を実行する。中身が変わったスキルのマークは「未確認」に戻る"],["段階 5 の checking-skill-with-template を流すとき","開始時の入力「結果の JSON の書き先」を渡し、終わったら `add-check \u003c結果の JSON> \u003cスキルのフォルダ>` を実行する"],["段階 5 の指摘の一覧が「指摘なし」になったあと","scoring-skill-structure-and-danger を、開始時の入力「結果の JSON の書き先」を渡して流し、終わったら `add-check \u003c結果の JSON> \u003cスキルのフォルダ>` を実行する。危険の合否が不合格なら、指摘を `\u003cスキルのフォルダ>/依頼の一覧.md` に書いて fixing-skill で直し、段階 5 の突き合わせに戻る"],["段階 5 の指摘を直し終わったあと","`node \u003cscoring-skill-structure-and-danger>/scripts/inspect-skill.mjs \u003cスキルのフォルダ>` の出力を結果の JSON に書き、`add-check \u003c結果の JSON> \u003cスキルのフォルダ>` を実行する"],["段階 8 の testing-skill-with-template が終わったあと","`add-test \u003c判定の記録のパス> \u003cスキルのフォルダ>` を実行する"],["一部のシナリオだけの流し直しが合格したあと","テスト計画書のシナリオテストの表が「流す」とするすべてのシナリオを 1 回流し、`add-test` を実行する。この 1 回は、流し直しの 3 回に数えない。不合格のケースが残るときは、判定の記録のパスをユーザーに見せて止まる"],["新規のスキルを `\u003c正本のフォルダ>` へ移したあと","スキルの一覧の表 `item` にスキルを追加し、`marks \u003c正本のフォルダ>` を実行する"],["skill-factory のスキルを公開する前","`marks --check` を実行し、終了コード 0 を確かめる"]]},{"t":"li","depth":0,"label":"","text":"AI は、スキル、`assets/guide/認定.json`、`guide.html`、`catalog.sql`、検査の記録の原文を、同じ作業の中でコミットする。"},{"t":"li","depth":0,"label":"","text":"AI は、マークの状態を、登録のコマンドの計算だけで決める。`認定.json` を書くのは、登録のコマンドだけとする。"},{"t":"li","depth":0,"label":"採用した理由","text":"2026-12-23 に、ユーザーは、スキルを作る、直す仕組みは skill-factory に集め、テストの履歴は正本のリポジトリの DB で管理する設計を承認し、実装を指示した。検査を始めたときのスキルの中身のハッシュ値を結果と一緒に登録すると、検査のあとに中身が変わったスキルのマークを、スクリプトが「未確認」に戻せる。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"「AI がマークを手で書く」案では、確かめていない中身に「確認済み」が付いても、見つけられない。「流し直しのたびにすべてのシナリオを流す」案では、2026-12-10 にユーザーが承認した、関係するシナリオだけを流す決まりと食い違う。"}],"hooks":[]}]},{"no":2,"name":"確認と承認の画面","when":"AI が、確認と承認の画面を使うときと、画面のファイルを触るとき。","rules":[{"no":"2-1","title":"確認と承認の画面を使うときに AI が追加する動作","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"対象","text":"依頼の文の 1 行目が「画面: \u003c作業のフォルダ>」か「画面: 新規」のときの、段階 1 から 8 の AI の動作"},{"t":"li","depth":0,"label":"1 行目が「画面","text":"新規」のとき、AI は、規則「作業のフォルダとスキルのフォルダのパスと作る時期」の `\u003c作業のフォルダ>` を使う。"},{"t":"li","depth":0,"label":"","text":"AI は、次の 5 つの時点に、`\u003c作業のフォルダ>/ui/state.json` を書く。"},{"t":"li","depth":1,"label":"","text":"段階のスキルを始める前"},{"t":"li","depth":1,"label":"","text":"段階のスキルがユーザーに質問か承認を出す前"},{"t":"li","depth":1,"label":"","text":"段階の完了の報告のあと"},{"t":"li","depth":1,"label":"","text":"段階のスキルが成果物の表示(突き合わせの指摘の一覧、修正の結果、シナリオテストの結果、不合格の仕分けの結果、文書の突き合わせの結果、スキルができたことの返事)を出したあと。文書の突き合わせの結果は、分割設計書の最後のスキルの段階 8 が合格したあとの突き合わせで直した箇所が 1 件以上のときだけ書く"},{"t":"li","depth":1,"label":"","text":"AI が、規則「最初の依頼から始める段階を決める」と規則「ユーザーへの完了の報告のあとに次の段階を始める」で決めてもらうことをユーザーに出す前"},{"t":"li","depth":0,"label":"採用した理由(5 つの時点)","text":"2026-11-09 に承認した段階 2 から 8 の画面は、成果物の表示と AI の質問を、`state.json` のキー `screen` と追加したキーから出す(`docs/スキル作成の確認と承認の画面/画面遷移設計書.md` の章 4.3)。"},{"t":"li","depth":0,"label":"","text":"AI は、updating-skill-factory-ui-state を会話の中で 1 回だけ呼び、2 回目からは、そのスキルのリファレンス「画面の状態のファイルの形」と「段階のスキルの表示と state.json の値の対応表」のとおりに直接書く。会話の要約(compact)のあとは、もう一度スキルを呼ぶ。"},{"t":"li","depth":0,"label":"採用した理由(スキルを 1 回だけ呼ぶこと)","text":"2026-11-06 に前の会話の記録を調べると、AI は返事のたびにスキルを呼び、スキルの呼び出しから返事の終わりまでに 1 回 8〜17 秒かかっていた。"},{"t":"li","depth":0,"label":"採用しなかった理由(スキルを 1 回だけ呼ぶこと)","text":"「スキルを一度も呼ばず、AI が最初からリファレンスを読んで書く」案では、スキルの手順(値の組の照らし合わせ、前の値の持ち越し)を AI が通らない。"},{"t":"li","depth":0,"label":"","text":"AI は、段階のスキルが成果物を書いたあと、承認を求める前に、次の表の図を、drawing-skill-factory-figure で `\u003c作業のフォルダ>/ui/figures/` に描く。"},{"t":"table","rows":[["段階","描く図"],["3","phase と step の流れ図"],["7","シナリオテストが受け持つテストケース、シナリオの経路の図"],["8","判定の結果の図"]]},{"t":"li","depth":0,"label":"","text":"AI は、段階 1 のユーザーへの完了の報告のあと、要件定義書の突き合わせと直しを終えてから、`state.json` のキー `screen` を「画面 6」、キー `decision` を `null` にして止まる。"},{"t":"li","depth":0,"label":"採用した理由(画面 6 で止まること)","text":"2026-11-02 に AI が画面を通してスキルを実行したとき、hook の依頼を受けて `state.json` を画面 6 の状態にせず、突き合わせるかをユーザーに問うた。AI は、突き合わせと直しを、ユーザーに質問せずに終え、意味が変わる直しを前の文に戻すので、画面 6 の要件定義書は、ユーザーが承認した下書きと同じ中身を持つ。"},{"t":"li","depth":0,"label":"採用しなかった理由(画面 6 で止まること)","text":"「画面 6 を出したあとに突き合わせる」案では、画面 6 に出ている要件定義書の文が、ユーザーが読んでいる間に変わる。"},{"t":"li","depth":0,"label":"採用した理由","text":"この規約集が画面の動作を規則「スキルだけで動く 8 段階の流れ」と規則「ユーザーへの完了の報告のあとに次の段階を始める」に混ぜると、AI は、端末だけで使うときにも画面の状態と図を書く。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"「`ui/state.json` があるときだけ画面の動作をする」案では、1 回目の呼び出しの前にファイルがなく、AI が画面を使っているかを判定できない。"}],"hooks":[{"script":"post-tool-use-any-tool.js","check":"checkStateContract","what":"Write か Edit で書いた画面の状態のファイルが JSON として読め、その値の組が、画面の状態のファイルのインターフェース設計書の章 2 の 2 つの表(段階 1 の聞き取りの画面と、段階 2 から 8 の画面)と章 3 の聞き返しの形に合い、段階 2 から 8 で追加するキーの値がリファレンス「画面の状態のファイルの形」の型に合い、`rounds` の最後の回のまだ答えていない問いが、`questions.items` の同じ番号の問いと同じ `choices` と `results` を持つ"}]},{"no":"2-2","title":"画面のファイルを触るときに読む設計書","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"対象","text":"AI が、`ui/` の下のファイル、`docs/` の下の名前が「画面」で始まるファイル、`docs/画面のデザインシステム/` の下のファイルを読むか書く作業"},{"t":"li","depth":0,"label":"","text":"AI は、そのファイルを読むか書く前に、`docs/画面のデザインシステム/画面の作り方.md` を全文読む。"},{"t":"li","depth":0,"label":"採用した理由","text":"2026-12-09 に、ユーザーは、画面のデザインの規約集 ui-design-rule の中身を設計書に移し、この規約集に読む決まりを 1 行追加することを決めた。この規約集は skill-factory で常に読み込まれるので、設計書は画面のファイルを触るたびに読まれる。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"「規約集 ui-design-rule のまま残す」案では、ユーザーが見る規約集が 1 本残る。"}],"hooks":[]}]}]}</script>
+<script>
+(function () {
+  var D = JSON.parse(document.getElementById("data").textContent);
+  var stage = document.getElementById("stage"), world = document.getElementById("world"), panel = document.getElementById("panel");
+  var view = { x: 0, y: 0, s: 1 }, picked = null, last = null;
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+  function apply() { world.style.transform = "translate(" + view.x + "px," + view.y + "px) scale(" + view.s + ")"; }
+  function fit() {
+    var w = world.offsetWidth, h = world.offsetHeight, sw = stage.clientWidth, sh = stage.clientHeight;
+    var s = Math.max(0.3, Math.min(1.15, (sw - 24) / w, (sh - 20) / h));
+    view = { s: s, x: w * s > sw - 24 ? 12 : (sw - w * s) / 2, y: 10 };
+    apply();
+  }
+  function show(target) {
+    var a = target.getBoundingClientRect(), b = stage.getBoundingClientRect();
+    if (a.left < b.left + 8) view.x += b.left + 8 - a.left; else if (a.right > b.right - 8) view.x -= a.right - b.right + 8;
+    if (a.top < b.top + 8) view.y += b.top + 8 - a.top; else if (a.bottom > b.bottom - 8) view.y -= a.bottom - b.bottom + 8;
+    apply();
+  }
+  function blocks(parent, list) {
+    list.forEach(function (b) {
+      if (b.t === "li") {
+        var d = el("div", "li"); d.style.paddingLeft = (b.depth * 18) + "px";
+        if (b.label) { d.appendChild(el("span", "lb", b.label + ": ")); }
+        d.appendChild(document.createTextNode(b.text)); parent.appendChild(d);
+      } else if (b.t === "table") {
+        var w = el("div", "tw"), t = el("table");
+        b.rows.forEach(function (r, i) { var tr = el("tr"); r.forEach(function (c) { tr.appendChild(el(i === 0 ? "th" : "td", null, c)); }); t.appendChild(tr); });
+        w.appendChild(t); parent.appendChild(w);
+      } else if (b.t === "code") { parent.appendChild(el("pre", null, b.text)); }
+      else { parent.appendChild(el("p", null, b.text)); }
+    });
+  }
+  function close() { if (picked) picked.classList.remove("on"); picked = null; panel.hidden = true; if (last) last.focus(); }
+  function open(btn, c, r) {
+    if (picked) picked.classList.remove("on");
+    picked = btn; last = btn; btn.classList.add("on");
+    panel.textContent = "";
+    panel.appendChild(el("div", "where", "規約" + c.no + " " + c.name));
+    panel.appendChild(el("h2", null, "規則" + r.no + "　" + r.title));
+    if (r.hooks && r.hooks.length) {
+      var h = el("div", "hooks"); h.appendChild(el("b", null, "止める hook"));
+      r.hooks.forEach(function (k) { h.appendChild(el("div", null, k.script + " の検査 " + k.check + ": " + k.what)); });
+      panel.appendChild(h);
+    }
+    blocks(panel, r.blocks);
+    var x = el("button", "close", "閉じる"); x.type = "button"; x.addEventListener("click", close); panel.appendChild(x);
+    panel.hidden = false; panel.scrollTop = 0;
+  }
+  world.appendChild(el("div", "root", D.title));
+  world.appendChild(el("div", "stem"));
+  var cols = el("div", "cols"); world.appendChild(cols);
+  D.chapters.forEach(function (c) {
+    var col = el("div", "col"), chap = el("button", "node chap"), leaves = el("div", "leaves");
+    chap.type = "button"; chap.setAttribute("aria-expanded", "true");
+    chap.appendChild(el("span", "k", "規約" + c.no + "　規則 " + c.rules.length + " 件"));
+    chap.appendChild(el("span", "n", c.name));
+    if (c.when) chap.appendChild(el("span", "w", c.when));
+    chap.addEventListener("click", function () { leaves.hidden = !leaves.hidden; chap.setAttribute("aria-expanded", String(!leaves.hidden)); });
+    chap.addEventListener("focus", function () { show(chap); });
+    col.appendChild(chap);
+    c.rules.forEach(function (r) {
+      var b = el("button", "node leaf"); b.type = "button";
+      b.appendChild(el("span", "k", "規則" + r.no + (r.hooks && r.hooks.length ? "　hook あり" : "")));
+      b.appendChild(el("span", "n", r.title));
+      b.addEventListener("click", function () { open(b, c, r); });
+      b.addEventListener("focus", function () { show(b); });
+      leaves.appendChild(b);
+    });
+    col.appendChild(leaves); cols.appendChild(col);
+  });
+  var drag = null;
+  stage.addEventListener("pointerdown", function (e) { if (panel.contains(e.target)) return; drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false }; });
+  stage.addEventListener("pointermove", function (e) {
+    if (!drag) return;
+    var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 5) return;
+    drag.moved = true; stage.classList.add("drag"); view.x = drag.vx + dx; view.y = drag.vy + dy; apply();
+  });
+  function up() { if (drag && drag.moved) { stage.addEventListener("click", function stop(e) { e.stopPropagation(); e.preventDefault(); stage.removeEventListener("click", stop, true); }, true); setTimeout(function () { stage.classList.remove("drag"); }, 0); } drag = null; }
+  stage.addEventListener("pointerup", up); stage.addEventListener("pointerleave", up); stage.addEventListener("pointercancel", up);
+  stage.addEventListener("wheel", function (e) {
+    if (panel.contains(e.target)) return;
+    e.preventDefault();
+    var b = stage.getBoundingClientRect(), px = e.clientX - b.left, py = e.clientY - b.top;
+    var s = Math.max(0.25, Math.min(2.5, view.s * (e.deltaY < 0 ? 1.08 : 1 / 1.08))), k = s / view.s;
+    view = { s: s, x: px - (px - view.x) * k, y: py - (py - view.y) * k }; apply();
+  }, { passive: false });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !panel.hidden) close(); });
+  window.addEventListener("resize", fit);
+  fit();
+})();
+</script>
+</body>
+</html>

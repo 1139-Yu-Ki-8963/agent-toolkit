@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>skillの検証の案内</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:#f7f8fa;color:#1d2330;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic UI",system-ui,sans-serif;overflow:hidden}
+button{font-family:inherit;cursor:pointer}
+a{color:#0b5f8a}
+header{flex:none;display:flex;flex-wrap:wrap;column-gap:20px;row-gap:2px;align-items:baseline;padding:10px 16px;background:#fff;border-bottom:1px solid #d5d9e2}
+header h1{margin:0;font-size:18px}
+header .sub{font-size:13px;color:#434b5c}
+header .about{flex-basis:100%;font-size:13px;line-height:1.7;color:#434b5c}
+#stage{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;cursor:grab;user-select:none}
+#stage.drag{cursor:grabbing}
+#world{position:absolute;left:0;top:0;transform-origin:0 0;display:flex;flex-direction:column;align-items:center}
+.root{padding:9px 32px;background:#1d2330;color:#fff;border-radius:8px;font-size:14px;font-weight:700;white-space:nowrap}
+.stem{width:2px;height:22px;background:#9aa2b1}
+.cols{display:flex;align-items:flex-start}
+.col{position:relative;width:262px;margin:0 14px;padding-top:22px;display:flex;flex-direction:column;align-items:stretch}
+.col::before{content:"";position:absolute;top:0;left:-14px;right:-14px;height:2px;background:#9aa2b1}
+.col:first-child::before{left:50%}
+.col:last-child::before{right:50%}
+.col:only-child::before{display:none}
+.col::after{content:"";position:absolute;top:0;left:calc(50% - 1px);width:2px;height:22px;background:#9aa2b1}
+.node{display:block;width:100%;margin:0;text-align:left;color:#1d2330;border:2px solid #56607a;border-radius:8px;background:#fff;padding:5px 9px}
+.node:focus-visible,.close:focus-visible{outline:3px solid #0b5f8a;outline-offset:2px}
+.chap{background:#e6e9f2;padding:8px 10px;min-height:96px}
+.chap .k{display:block;font-size:11px;line-height:1.5}
+.chap .n{display:block;font-size:14px;font-weight:700;line-height:1.45}
+.chap .w{display:block;font-size:12px;line-height:1.55;margin-top:2px}
+.leaves{display:flex;flex-direction:column;gap:6px;padding-top:14px;position:relative}
+.leaves::before{content:"";position:absolute;top:0;left:calc(50% - 1px);width:2px;height:14px;background:#9aa2b1}
+.leaves[hidden]{display:none}
+.leaf .k{display:block;font-size:11px;line-height:1.5}
+.leaf .n{display:block;font-size:12.5px;font-weight:700;line-height:1.45}
+.leaf.on{background:#fff3d6;border-color:#1d2330;box-shadow:0 0 0 2px #1d2330}
+#panel{position:absolute;right:14px;bottom:14px;width:500px;max-width:calc(100% - 28px);max-height:calc(100% - 28px);overflow:auto;background:#fff;border:2px solid #2f3b52;border-radius:10px;padding:16px 18px;box-shadow:0 6px 24px rgba(20,30,50,.18);cursor:auto;user-select:text}
+#panel[hidden]{display:none}
+#panel .where{font-size:12px;color:#434b5c}
+#panel h2{margin:4px 0 10px;font-size:16px;line-height:1.5}
+#panel .hooks{margin:0 0 10px;padding:8px 10px;background:#eef1f6;border-radius:8px;font-size:13px;line-height:1.7}
+#panel .hooks b{display:block}
+#panel .li{font-size:13px;line-height:1.75;margin:0 0 6px}
+#panel .li .lb{font-weight:700;color:#0b6e69}
+#panel p{font-size:13px;line-height:1.75;margin:0 0 6px}
+#panel pre{font-size:12px;line-height:1.6;background:#eef1f6;border-radius:8px;padding:8px 10px;overflow:auto}
+#panel .tw{overflow-x:auto;margin:0 0 8px}
+#panel table{border-collapse:collapse;font-size:12.5px;line-height:1.6}
+#panel th,#panel td{border-bottom:1px solid #d5d9e2;padding:4px 8px;text-align:left;vertical-align:top}
+#panel th{background:#eef1f6}
+.close{display:block;margin:6px 0 0 auto;border:0;background:transparent;padding:6px 0;font-size:13px;color:#1d2330;text-decoration:underline;text-underline-offset:5px}
+</style>
+</head>
+<body>
+<header>
+<h1>skillの検証</h1>
+<span class="sub">規約 4 件 / 規則 24 件</span>
+<span class="sub">元の規約集: <a href="skill-verification-rule.md">skill-verification-rule.md</a></span>
+<div class="about">この規約集は、作り終えたskillを、プロジェクトの実際の題材で流して確かめる検証の進め方を決めます。規約は、検証の計画、流し方、外れたときの立て直し、見せ方と引き渡しの 4 つで、作業の順に並びます。</div>
+<div class="about">規則を押すと、規則の行が出ます。規約を押すと、その規約の規則をたたみます。図は、引いて動かし、ホイールで大きさを変えます。</div>
+</header>
+<main id="stage">
+<div id="world"></div>
+<section id="panel" aria-live="polite" hidden></section>
+</main>
+<script type="application/json" id="data">{"title":"skillの検証","chapters":[{"no":1,"name":"検証の計画","when":"AI が、流す前に、何をどう確かめるかを決めるとき。","rules":[{"no":"1-1","title":"コピーしたskillの置き場","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"検証を行う際は、検証用にskillをコピーして、プロジェクトの `.claude/skills/` へ置く。これを「コピーしたskill」、コピーの元を「元のskill」と呼ぶ。"},{"t":"li","depth":0,"label":"","text":"検証の中で流すのも直すのも、コピーしたskillとする。元のskillは、検証の間、読むだけとする。"},{"t":"li","depth":0,"label":"","text":"プロジェクトの `.claude/skills/` に、元のskillと同じ名前のskillが既にあるときは、AI は、置く前に、置き方をユーザーに聞く。"},{"t":"li","depth":0,"label":"","text":"検証を終えたら、AI は、コピーしたskillをプロジェクトから消し、置く前の `.claude/skills/` の形に戻す。"},{"t":"li","depth":0,"label":"採用した理由","text":"元のskillを読むだけにすると、確かめ終えていない直しが、利用者の使うskillに入らない。プロジェクトの `.claude/skills/` に置くと、skillは、利用者が使うときと同じ呼ばれ方で流れる。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"「元のskillをそのまま流して直す」案では、確かめ終える前の直しを、利用者が使う。"}],"hooks":[]},{"no":"1-2","title":"検証の記録の置き場","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"検証計画.md、流した回の会話の記録の写し、流した回の出力の写し、採点の記録、検証の報告は、プロジェクトの外の検証用のフォルダ 1 つに置く。"},{"t":"li","depth":0,"label":"採用した理由","text":"期待値と採点を、流す役が読む場所の外に置くと、流す役は期待値に合わせて動かない。プロジェクトの外に置くと、プロジェクトのフォルダを動かしても、記録は残る。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"「プロジェクトの中に記録を置く」案では、流す役が期待値のフォルダを一覧で見ることがあり、プロジェクトのフォルダを動かしたときに作業のフォルダごと消える。"}],"hooks":[]},{"no":"1-3","title":"skillの前提条件と責務","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"AI は、流す前に、skillごとに、次の 2 つを検証計画.md に書く。"},{"t":"li","depth":1,"label":"前提条件","text":"利用者がskillを使う前に用意しておくもの"},{"t":"li","depth":1,"label":"責務","text":"skillが自分で調べて決めるもの(入力のファイルを探す、題材から決まりを取り出す、など)"},{"t":"li","depth":0,"label":"","text":"依頼の文と期待値は、この 2 つから決める。"},{"t":"li","depth":0,"label":"採用した理由","text":"前提条件と責務を先に決めると、依頼の文に何を書くかと、何を期待値にするかが、その場の判断でなく、skillの範囲から決まる。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"「依頼の文と期待値を、流しながら決める」案では、skillの責務にあるものを依頼の文で渡してしまい、skillが自分で見つける動きを確かめられない。"}],"hooks":[]},{"no":"1-4","title":"検証計画.md の書き方","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"AI は、初めて流す前に、検証用のフォルダに `検証計画.md` を書く。書く前に、この規約集と同じフォルダの `template/verification-plan-template/verification-plan-template.md`(検証計画の雛形)を全文読み、雛形の章と欄の形で書く。"},{"t":"li","depth":0,"label":"","text":"検証計画.md は、雛形の章のすべてを持つ。段階は、題材の範囲を最小の単位(1 画面、1 ファイル、1 文書)から広げる順に並べる。"},{"t":"li","depth":0,"label":"","text":"AI は、ある段階のすべての合否の条件が合格してから、次の段階を流す。"},{"t":"li","depth":0,"label":"","text":"AI は、流したあとに計画を直すときは、前の値を残し、雛形の章「計画の直しの記録」に、直した欄と前の値と後の値と理由を追記する。"},{"t":"li","depth":0,"label":"採用した理由","text":"計画を決まった名前のファイルに雛形の形で書くと、流す前に期待値と止める条件を書いたかが、ファイルと章の有無で確かめられる。会話が要約されても、段階と期待値が消えない。雛形が欄ごとに書くものを決めると、依頼の文にパスを書くような外れを、書く時点で防げる。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"「計画を会話の中で決め、流しながら直す」案では、期待値を流しながら決めることになり、外れの原因が、skillにあるか題材の範囲にあるかを切り分けにくかった。"}],"hooks":[]},{"no":"1-5","title":"期待値と合否の条件の決め方","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"合否の条件は、機械で決まる条件(ファイルの有無、件数、値の一致、終了コード)と、AI の判断で決まる条件に分ける。"},{"t":"li","depth":0,"label":"","text":"AI の判断で決まる条件は、「はい」「いいえ」「決まらない」で答える問いとし、同じ入力で流す回数と、合格に要る「はい」の回数を持つ。"},{"t":"li","depth":0,"label":"","text":"どの段階も、「skillが Skill のツールで呼ばれた」を、機械で決まる条件として持つ。"},{"t":"li","depth":0,"label":"採用した理由","text":"機械で決まる条件は、何度採点しても同じ合否になる。AI の判断で決まる条件は回ごとに揺れるので、回数とそろう数を先に決めると、合否が 1 つに決まる。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"「すべての条件を AI に読ませて決める」案では、機械で決まる条件まで揺れる。"}],"hooks":[]},{"no":"1-6","title":"確かめる順と、つながったskill","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"確かめる順は、前提が少なく簡単なskillからとする。"},{"t":"li","depth":0,"label":"","text":"前のskillの出力を次のskillが受け取るときは、AI は、前のskillの出力を、用意した入力のファイルに替えて、skillを 1 本ずつ確かめる。後ろのskillは、用意した入力で先に確かめてよい。"},{"t":"li","depth":0,"label":"","text":"前後の関係のないskillも、検証計画.md の段階の表の順に、1 つずつ確かめる。"},{"t":"li","depth":0,"label":"","text":"AI は、すべてのskillが 1 本ずつ合格したあとに、つながったskillを通しで 1 回流し、つなぎ目で前のskillの出力が読まれたかを確かめる。"},{"t":"li","depth":0,"label":"採用した理由","text":"簡単なskillから確かめて確定させると、後のskillの外れの原因を、確定したskillの外に絞れる。前のskillの出力を用意した入力に替えると、後のskillの外れを、前のskillの外れと分けられる。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"「前提の多い、いちばん難しいskillから通しで流す」案では、外れの原因が 3 本のどこにあるかが決まらず、流し直しの回数が増えた。"}],"hooks":[]},{"no":"1-7","title":"依頼の文と回答の文の決め方","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"依頼の文は、利用者がskillを使う前から知っていること(プロジェクトの場所と、欲しい成果物)で書く。skillの責務にあるもの(入力のファイルの場所など)は、skillに探させる。"},{"t":"li","depth":0,"label":"","text":"回答の文は、skillが利用者に聞いたときに、利用者が答える文とする。"},{"t":"li","depth":0,"label":"当たる例","text":"「このプロジェクトの画面の一覧を作って」(プロジェクトと、欲しい成果物だけを持つ)。"},{"t":"li","depth":0,"label":"当たらない例","text":"「\u003c題材のフォルダ>/仕様書/画面定義.md から画面の一覧を作って」(どの文書を読むかは、skillが自分で決める責務である)。"},{"t":"li","depth":0,"label":"採用した理由","text":"利用者は、知らないプロジェクトで入力のファイルの場所を知らない。依頼の文を利用者が知っていることで書くと、skillが自分で見つける動きまで確かめられる。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"「流しが止まらないように、入力のファイルのパスを依頼の文に書く」案では、利用者が使うときに要る動きが確かめられない。"}],"hooks":[]}]},{"no":2,"name":"流し方","when":"AI が、コピーしたskillを流し、結果を採点するとき。","rules":[{"no":"2-1","title":"検証の手順を持つスキル","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"流す、写す、採点する、直す、報告する手順と順は、スキル running-skill-verification が持つ。この規約集は、誰が何を受け持つかと、守る決まりを持つ。"},{"t":"li","depth":0,"label":"採用した理由","text":"2026-12-16 に、ユーザーは、検証を検証計画書のとおりに最後まで進めるスキルを求め、規約集は受け持ちと決まりを持つ形にすると決めた。手順をスキルが持つと、順とコマンドがスクリプトで固定される。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"「手順を規約集にも書く」案では、同じ手順を 2 か所に持ち、片方だけが直る。"}],"hooks":[]},{"no":"2-2","title":"検証役と流す役の受け持ち","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"検証の依頼を受けたセッションの AI(検証役)は、準備、採点、直し、報告のすべてを受け持つ。検証役の作業を、ほかのセッションに任せない。"},{"t":"li","depth":0,"label":"","text":"検証役は、段階の 1 回ごとに、サブエージェントを起動するツールで流す役を新しく立てる。流す役は、検証役の作業フォルダ(題材のフォルダ)の `.claude/skills/` のskillを、Skill のツールで呼ぶ。"},{"t":"li","depth":0,"label":"","text":"AI の判断で決まる条件は、流す役と会話の記録を共有しない判定者のサブエージェントが判定する。"},{"t":"li","depth":0,"label":"採用した理由","text":"2026-12-16 に、ユーザーは、この受け持ちの分け方を設計の前提とした。公式の文書 https://code.claude.com/docs/en/sub-agents は、サブエージェントが親と別の会話の文脈を持つことを述べている。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"「流しを別のセッションで行う」案では、セッションを立てる操作と返事の待ちが入り、検証が人の手なしに進まないことがある。"}],"hooks":[]},{"no":"2-3","title":"使う人に頼まないこと","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"検証を始めたあとに検証役がユーザーに出すのは、作業の開始をユーザーに伝える宣言、回ごとの結果、元のskillを直すプロンプト、片付けで消せずに残ったものの表示、中止の表示、完了の報告だけとする。検証役は、ユーザーに操作と返事を頼まない。"},{"t":"li","depth":0,"label":"","text":"検証役は、流す前に、自分の作業フォルダが検証計画.md の題材であることを確かめる。違うときは、流さずに中止する。"},{"t":"li","depth":0,"label":"採用した理由","text":"2026-12-16 に、ユーザーは、使う人がすることを、題材のフォルダでセッションを開き、検証計画書のパスを添えた依頼を 1 回渡すことだけにすると決めた。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"「足りないことを途中でユーザーに聞く」案では、返事があるまで検証が止まる。"}],"hooks":[]},{"no":"2-4","title":"流す前の題材の戻し方","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"AI は、毎回の流しの前に、題材を初めの状態に戻し、題材のファイルのパスと中身のハッシュの一覧が、初めの状態の一覧と一致することをコマンドで確かめてから流す。"},{"t":"li","depth":0,"label":"","text":"AI は、流した回が終わるたびに、題材を戻す前に、skillが書いたファイルを、検証用のフォルダに写して残す。"},{"t":"li","depth":0,"label":"採用した理由","text":"前の回の出力が残ると、次の回のskillがそれを読み、外れの原因が分かれる。出力を残すと、直したあとに前の回の出力で確かめ直せる。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"「AI が見て戻ったかを確かめる」案では、小さな違いを見落とす。"}],"hooks":[]},{"no":"2-5","title":"流す役への渡し方","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"検証役が流す役に渡す文は、検証計画.md の依頼の文と回答の文だけとする。期待値、合否の条件、skillの名前と手順の説明は渡さない。"},{"t":"li","depth":0,"label":"","text":"表にない質問で、検証計画.md から答えが決まるものは、検証役が章「依頼の文と回答の文」の表に回答の行を追加してから答える。skillの動きに要る決まりは、skillの中に持たせる。"},{"t":"li","depth":0,"label":"採用した理由","text":"依頼の文と回答の文だけで流すと、skillは、利用者が使うときと同じ動きで流れる。skillの動きに要る決まりをskillに持たせると、検証で通った動きが、利用者が使うときにも同じく出る。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"「流しが止まらないように、手順書で決まりや指示を追加する」案では、検証ではskillが動いても、利用者が使うときには、その決まりが抜ける。"}],"hooks":[]},{"no":"2-6","title":"1 回の流しで、最後まで通す","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"1 回の流しは、題材を段階の範囲に絞ったうえで、skillを最後の step まで通す。途中で外れても、先へ進めるところまで流し、その回の外れを全部集める。"},{"t":"li","depth":0,"label":"","text":"小さくするのは題材の範囲とし、skillの手順は毎回最後まで通す。"},{"t":"li","depth":0,"label":"採用した理由","text":"最後まで通すと、1 回の流しで、その範囲のすべての外れが見つかり、全体の問題を早く見られる。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"「外れが出たところで止めて直し、流し直す」案では、問題が流すたびに 1 つずつ見つかり、全体の問題が見えるのが遅れ、流す回数が増えた。"}],"hooks":[]},{"no":"2-7","title":"採点の材料と仕方","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"AI は、流す役の会話の記録と、skillが書いたファイルを材料に採点する。"},{"t":"li","depth":0,"label":"","text":"機械で決まる条件は、コマンドかスクリプトで採点する。AI の判断で決まる条件は、互いの結果を知らない判定者のサブエージェント 2 人以上の多数で決め、割れたときだけ判定者を 1 人追加する。"},{"t":"li","depth":0,"label":"","text":"採点の記録は、条件ごとに、合否と根拠(コマンドと出力、またはファイルのパスと行と引用)を持つ。"},{"t":"li","depth":0,"label":"採用した理由","text":"会話の記録とできたファイルは、実際の動きをそのまま持つ。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"「流す役に、通った手順を報告させる」案では、報告の誤りとskillの外れを見分けられない。"}],"hooks":[]},{"no":"2-8","title":"skillの手順と違う動きの一覧","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"採点では、成果物とあわせて、会話の記録から、skillの手順と違う動き(飛ばした step、順の入れ替え、手順にない操作、自前のスクリプト、大きな指示文をパスで渡すなどの代わりの渡し方)を一覧にし、採点の記録に書く。"},{"t":"li","depth":0,"label":"","text":"手順と違う動きが外れにつながったときは、その動きを、skillの直す箇所として、規約「外れたときの立て直し」に回す。"},{"t":"li","depth":0,"label":"採用した理由","text":"手順と違う動きは、skillのその箇所が、利用者の手では手順どおりに動かしにくいことを示す。一覧にすると、成果物が合格していても、直す箇所を拾える。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"「成果物だけを採点する」案では、流す役が手順を補って合格したときに、skillの弱い箇所が残る。"}],"hooks":[]}]},{"no":3,"name":"外れたときの立て直し","when":"採点で期待値と違っていた結果があり、AI が原因を決めて直すとき。","rules":[{"no":"3-1","title":"原因の調査","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"検証の結果が期待値と違っていた場合、AI は、外れの 1 件ごとに、原因を、skill、skillを作る場所の決まり(規約、雛形)、題材、検証の準備、期待値のどれか 1 つに決め、根拠を採点の記録に書く。"},{"t":"li","depth":0,"label":"","text":"同じ入力で流した 2 回の出力の数か中身が違うときは、AI は、2 回の出力を比べ、違いが出た step を突き止めて、原因の根拠に書く。"},{"t":"li","depth":0,"label":"採用した理由","text":"原因を決めてから直すと、skillに原因のある外れだけがskillの直しになる。揺れの出た step を突き止めると、直す step が 1 つに決まる。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"「揺れの出所を調べずに、流し直して結果がそろうのを待つ」案では、何回流しても結果がそろわない。"}],"hooks":[]},{"no":"3-2","title":"直す時期と単位","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"AI は、その回の外れを全部集め、原因を決めてから、原因ごとにまとめて 1 回で直す。"},{"t":"li","depth":0,"label":"採用した理由","text":"外れを全部集めてから直すと、同じ原因の外れを 1 回の直しで消せる。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"「外れを 1 つ直すたびに流し直す」案では、同じ原因の外れを何回にも分けて直し、流す回数が増えた。"}],"hooks":[]},{"no":"3-3","title":"直す先","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"原因ごとに、直す先を次のとおりとする。"},{"t":"li","depth":1,"label":"skill","text":"コピーしたskill"},{"t":"li","depth":1,"label":"skillを作る場所の決まり","text":"元のskillへの修正のプロンプトに、決まりの直しの案として書く"},{"t":"li","depth":1,"label":"","text":"題材、検証の準備、期待値: 題材の範囲、検証の準備、検証計画.md"},{"t":"li","depth":0,"label":"","text":"skillの動きに要る決まりは、流す役への文でなく、skillに入れる。"},{"t":"li","depth":0,"label":"採用した理由","text":"原因のある所を直すと、直しが、利用者が使うときの動きにそのまま効く。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"「skillの判断を、流す役への手順書で補う」案では、検証では動いても、利用者が使うときにはその判断が抜ける。"}],"hooks":[]},{"no":"3-4","title":"skillの直しの形","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"skillを修正する場合、AI は、原因のstepだけでなく、skill全体を見直して修正方針を検討する。同じ原因の箇所をskill全体から探し、すべてに同じ直し方を当てる。"},{"t":"li","depth":0,"label":"","text":"直しは、外れの元の動作を置き換える形とする。値はスクリプトで作り、判断は「はい」「いいえ」「決まらない」の問いにし、結果はスクリプトで確かめる。"},{"t":"li","depth":0,"label":"","text":"AI は、直す前に、元の動作のどこを何に置き換えるかを、修正方針として採点の記録に書く。"},{"t":"li","depth":0,"label":"採用した理由","text":"元の動作を置き換えた直しは、何度流しても同じ動きになる。skill全体から同じ原因を探すと、次の回に同じ外れが別の箇所から出ない。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"「外れた箇所に、追加の文や禁止事項を追加する」案では、元の動作は変わらず、追加した文の読まれ方が回ごとに揺れて別の形で外れ、追加した禁止事項が別の所で検証を止めた。"}],"hooks":[]},{"no":"3-5","title":"直したあとの確かめと、流し直す範囲","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"AI は、直したあと、流し直す前に、次の 3 つを行う。"},{"t":"li","depth":1,"label":"","text":"直したskillが、skillを作る場所の規約に合うかを、判定者 2 人以上に照合させる。"},{"t":"li","depth":1,"label":"","text":"直しを、残しておいた前の回の出力に当て直し、前の回の外れが直り、前回の合格が合格のままかを確かめる。"},{"t":"li","depth":1,"label":"","text":"直した箇所を確かめられる最も小さい範囲(スクリプトのテスト 1 本、最小の単位 1 つ)で流し、合格してから大きな段階を流す。"},{"t":"li","depth":0,"label":"","text":"流し直すのは、直しに関係する段階と条件とする。前の回で合格し、直しに関係しない段階は、前の回の結果を使う。"},{"t":"li","depth":0,"label":"採用した理由","text":"前の回の出力に当て直すと、流し直さずに効き目を確かめられる。直しに関係する所だけを流すと、結果の分かっている流しにトークンを使わない。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"「直すたびに、すべてのskillを通しで流し直す」案では、毎回同じ結果になる流しも繰り返し、トークンと時間を使った。"}],"hooks":[]}]},{"no":4,"name":"見せ方と引き渡し","when":"AI が、検証の途中と終わりに、結果をユーザーに見せ、直しを元のskillに引き渡すとき。","rules":[{"no":"4-1","title":"途中の状況の見せ方","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"AI は、流した回ごとに、その時点の結果を先にユーザーに出す。中身は、どの段階を、どの範囲で流し、何が外れ、次に何をするかとする。"},{"t":"li","depth":0,"label":"採用した理由","text":"回ごとに出すと、ユーザーは、どこまで進み、何が残っているかを、聞かずに知れる。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"「すべて終わってから報告する」案では、ユーザーは、長い検証の間、進み具合を聞いて確かめる。"}],"hooks":[]},{"no":"4-2","title":"進め方の判断","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"直すか、流し直すかは、検証計画.md の止める条件に沿って AI が決め、止める条件に当たるまで進める。止める条件に当たったときは、そこまでの結果を検証の報告に書いて、ユーザーに見せる。"},{"t":"li","depth":0,"label":"採用した理由","text":"進め方を計画で決めておくと、検証が、ユーザーの返事を待たずに進む。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"「途中で、直すか、やり直すかをユーザーに聞く」案では、検証が止まり、ユーザーの時間を使った。"}],"hooks":[]},{"no":"4-3","title":"元のskillを修正するプロンプト","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"検証の中で直したskillがすべての段階に合格した場合(通しの段階で直したときは、通しの合格の後)、AI は、検証を終えるときに 1 回で、そのskillごとにコピーしたskillと元のskillの差分をコマンドで確かめ、元のskillを修正するプロンプトをチャットに出す。"},{"t":"li","depth":0,"label":"","text":"プロンプトは、受け取る側が検証の記録も案件も知らない前提で、直す箇所ごとに、ファイル、前の文、後の文、直す理由を文の中に書く。案件の情報とパスは書かず、例は架空の値で書く。原因がskillを作る場所の決まりの件は、決まりの直しの案として別に書く。"},{"t":"li","depth":0,"label":"採用した理由","text":"2026-12-16 に、ユーザーは、プロンプトを検証を終えたときに 1 回で出すと決めた。終わりに出すと、通しの段階の直しまで出し尽くしてから元のskillを直せ、同じskillへのプロンプトが後から小出しにならない。受け取る側が何も知らない前提で書くと、プロンプトだけで直せる。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"「段階ごとに合格した時点で出す」案では、合格したあとの通しの段階で同じskillを直したときに、同じskillへのプロンプトを 2 回に分けて出す。「合格したskillから順に出す」案では、ユーザーは、検証の途中で直しの作業を始めることになる。"}],"hooks":[]},{"no":"4-4","title":"検証の報告","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"検証の報告は、それだけで開ける HTML のファイル 1 本とし、結論(合否と、止まったときは止まった段階)、段階ごとの合否と根拠、外れの原因と直した箇所、流した回数を持つ。"},{"t":"li","depth":0,"label":"採用した理由","text":"1 つのファイルで、結果と根拠を読める。"},{"t":"li","depth":0,"label":"採用しなかった理由","text":"「記録を Markdown で書き、チャットに要点を出す」案では、根拠を見るために、ファイルを別々に開く。"}],"hooks":[]}]}]}</script>
+<script>
+(function () {
+  var D = JSON.parse(document.getElementById("data").textContent);
+  var stage = document.getElementById("stage"), world = document.getElementById("world"), panel = document.getElementById("panel");
+  var view = { x: 0, y: 0, s: 1 }, picked = null, last = null;
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+  function apply() { world.style.transform = "translate(" + view.x + "px," + view.y + "px) scale(" + view.s + ")"; }
+  function fit() {
+    var w = world.offsetWidth, h = world.offsetHeight, sw = stage.clientWidth, sh = stage.clientHeight;
+    var s = Math.max(0.3, Math.min(1.15, (sw - 24) / w, (sh - 20) / h));
+    view = { s: s, x: w * s > sw - 24 ? 12 : (sw - w * s) / 2, y: 10 };
+    apply();
+  }
+  function show(target) {
+    var a = target.getBoundingClientRect(), b = stage.getBoundingClientRect();
+    if (a.left < b.left + 8) view.x += b.left + 8 - a.left; else if (a.right > b.right - 8) view.x -= a.right - b.right + 8;
+    if (a.top < b.top + 8) view.y += b.top + 8 - a.top; else if (a.bottom > b.bottom - 8) view.y -= a.bottom - b.bottom + 8;
+    apply();
+  }
+  function blocks(parent, list) {
+    list.forEach(function (b) {
+      if (b.t === "li") {
+        var d = el("div", "li"); d.style.paddingLeft = (b.depth * 18) + "px";
+        if (b.label) { d.appendChild(el("span", "lb", b.label + ": ")); }
+        d.appendChild(document.createTextNode(b.text)); parent.appendChild(d);
+      } else if (b.t === "table") {
+        var w = el("div", "tw"), t = el("table");
+        b.rows.forEach(function (r, i) { var tr = el("tr"); r.forEach(function (c) { tr.appendChild(el(i === 0 ? "th" : "td", null, c)); }); t.appendChild(tr); });
+        w.appendChild(t); parent.appendChild(w);
+      } else if (b.t === "code") { parent.appendChild(el("pre", null, b.text)); }
+      else { parent.appendChild(el("p", null, b.text)); }
+    });
+  }
+  function close() { if (picked) picked.classList.remove("on"); picked = null; panel.hidden = true; if (last) last.focus(); }
+  function open(btn, c, r) {
+    if (picked) picked.classList.remove("on");
+    picked = btn; last = btn; btn.classList.add("on");
+    panel.textContent = "";
+    panel.appendChild(el("div", "where", "規約" + c.no + " " + c.name));
+    panel.appendChild(el("h2", null, "規則" + r.no + "　" + r.title));
+    if (r.hooks && r.hooks.length) {
+      var h = el("div", "hooks"); h.appendChild(el("b", null, "止める hook"));
+      r.hooks.forEach(function (k) { h.appendChild(el("div", null, k.script + " の検査 " + k.check + ": " + k.what)); });
+      panel.appendChild(h);
+    }
+    blocks(panel, r.blocks);
+    var x = el("button", "close", "閉じる"); x.type = "button"; x.addEventListener("click", close); panel.appendChild(x);
+    panel.hidden = false; panel.scrollTop = 0;
+  }
+  world.appendChild(el("div", "root", D.title));
+  world.appendChild(el("div", "stem"));
+  var cols = el("div", "cols"); world.appendChild(cols);
+  D.chapters.forEach(function (c) {
+    var col = el("div", "col"), chap = el("button", "node chap"), leaves = el("div", "leaves");
+    chap.type = "button"; chap.setAttribute("aria-expanded", "true");
+    chap.appendChild(el("span", "k", "規約" + c.no + "　規則 " + c.rules.length + " 件"));
+    chap.appendChild(el("span", "n", c.name));
+    if (c.when) chap.appendChild(el("span", "w", c.when));
+    chap.addEventListener("click", function () { leaves.hidden = !leaves.hidden; chap.setAttribute("aria-expanded", String(!leaves.hidden)); });
+    chap.addEventListener("focus", function () { show(chap); });
+    col.appendChild(chap);
+    c.rules.forEach(function (r) {
+      var b = el("button", "node leaf"); b.type = "button";
+      b.appendChild(el("span", "k", "規則" + r.no + (r.hooks && r.hooks.length ? "　hook あり" : "")));
+      b.appendChild(el("span", "n", r.title));
+      b.addEventListener("click", function () { open(b, c, r); });
+      b.addEventListener("focus", function () { show(b); });
+      leaves.appendChild(b);
+    });
+    col.appendChild(leaves); cols.appendChild(col);
+  });
+  var drag = null;
+  stage.addEventListener("pointerdown", function (e) { if (panel.contains(e.target)) return; drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false }; });
+  stage.addEventListener("pointermove", function (e) {
+    if (!drag) return;
+    var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 5) return;
+    drag.moved = true; stage.classList.add("drag"); view.x = drag.vx + dx; view.y = drag.vy + dy; apply();
+  });
+  function up() { if (drag && drag.moved) { stage.addEventListener("click", function stop(e) { e.stopPropagation(); e.preventDefault(); stage.removeEventListener("click", stop, true); }, true); setTimeout(function () { stage.classList.remove("drag"); }, 0); } drag = null; }
+  stage.addEventListener("pointerup", up); stage.addEventListener("pointerleave", up); stage.addEventListener("pointercancel", up);
+  stage.addEventListener("wheel", function (e) {
+    if (panel.contains(e.target)) return;
+    e.preventDefault();
+    var b = stage.getBoundingClientRect(), px = e.clientX - b.left, py = e.clientY - b.top;
+    var s = Math.max(0.25, Math.min(2.5, view.s * (e.deltaY < 0 ? 1.08 : 1 / 1.08))), k = s / view.s;
+    view = { s: s, x: px - (px - view.x) * k, y: py - (py - view.y) * k }; apply();
+  }, { passive: false });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !panel.hidden) close(); });
+  window.addEventListener("resize", fit);
+  fit();
+})();
+</script>
+</body>
+</html>
