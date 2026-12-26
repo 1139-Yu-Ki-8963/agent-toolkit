@@ -305,7 +305,7 @@ code { font-family: var(--so-mono); font-size: var(--so-text-code); }
 <li>上のボタンで zip を保存します。</li>
 <li>保存した zip を、スキルのフォルダに展開します。
 <p class="so-sub">Mac(ターミナル)</p>
-<pre>mkdir -p ~/.claude/skills &amp;&amp; unzip -o ~/Downloads/spec-ledger.zip -d ~/.claude/skills</pre>
+<pre>mkdir -p ~/.claude/skills &amp;&amp; cd ~/Downloads &amp;&amp; if [ -f spec-ledger.zip ]; then unzip -o spec-ledger.zip -d ~/.claude/skills; else cp -R spec-ledger ~/.claude/skills/; fi</pre>
 <p class="so-sub">Windows(PowerShell)</p>
 <pre>Expand-Archive -Force "$HOME\Downloads\spec-ledger.zip" "$HOME\.claude\skills"</pre></li>
 <li>Claude Code を開き直します。<code>/spec-ledger:</code> と入力すると、2 つのスキルが出ます。</li>

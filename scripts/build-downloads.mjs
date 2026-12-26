@@ -11,29 +11,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { execFileSync } from 'node:child_process';
+import { PLUGINS, macCommand, winCommand } from './download-sets.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const SKILLS = 'payload/skills/.claude/skills';
 const PAGE = 'payload/スキルのダウンロード.html';
 const HERE_MARK = '<SKILL.md があるフォルダ>';
 
-const PLUGINS = [
-  {
-    name: 'spec-ledger',
-    title: '設計書の仕様の引き継ぎを確かめる',
-    description: '要件、設計、コード、テストのつながりを仕様管理票にまとめ、抜けとずれを出す',
-    skills: [
-      ['generating-specification-ledger', '設計の文書とコードから、仕様管理票を作る'],
-      ['reconciling-specification-layers', '仕様管理票をもとに、抜けとずれを出す'],
-    ],
-    // 共通のスクリプトが読むが、スキルごとに中身が違うファイル。値のスキルのものを shared/ にも置く
-    alsoShared: { 'scripts/shape-guard.mjs': 'generating-specification-ledger' },
-  },
-];
-
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel));
-const skillFiles = (skill) => new Map(execFileSync('git', ['ls-files', '-z', `${SKILLS}/${skill}`], { cwd: ROOT, encoding: 'utf8' })
-  .split('\0').filter(Boolean).sort().map((f) => [f.slice(`${SKILLS}/${skill}/`.length), read(f)]));
+// 公開のコマンドは、写したファイルを git add する前にこのスクリプトを呼ぶので、まだ追加していないファイルも読む
+const skillFiles = (skill) => new Map([...new Set(execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard', `${SKILLS}/${skill}`], { cwd: ROOT, encoding: 'utf8' })
+  .split('\0'))].filter((f) => f && fs.existsSync(path.join(ROOT, f))).sort().map((f) => [f.slice(`${SKILLS}/${skill}/`.length), read(f)]));
 
 // スクリプトの参照のうち、shared/ に移したファイルを指すものを書き換える
 function rewriteScript(text, rel, shared) {
@@ -142,9 +130,9 @@ ${plugin.skills.map(([n, d]) => `<li><b>${d}</b><br><span class="so-sub">/${plug
 <li>上のボタンで zip を保存します。</li>
 <li>保存した zip を、スキルのフォルダに展開します。
 <p class="so-sub">Mac(ターミナル)</p>
-<pre>mkdir -p ~/.claude/skills &amp;&amp; unzip -o ~/Downloads/${plugin.name}.zip -d ~/.claude/skills</pre>
+<pre>${macCommand(plugin.name).replaceAll('&', '&amp;')}</pre>
 <p class="so-sub">Windows(PowerShell)</p>
-<pre>Expand-Archive -Force "$HOME\\Downloads\\${plugin.name}.zip" "$HOME\\.claude\\skills"</pre></li>
+<pre>${winCommand(plugin.name)}</pre></li>
 <li>Claude Code を開き直します。<code>/${plugin.name}:</code> と入力すると、${plugin.skills.length} つのスキルが出ます。</li>
 </ol>
 <p class="so-sub">スキルは共通のファイルを一緒に使います。<code>${plugin.name}</code> のフォルダは、分けずにそのまま置いてください。</p>
