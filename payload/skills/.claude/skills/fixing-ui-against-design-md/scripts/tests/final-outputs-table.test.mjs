@@ -45,7 +45,9 @@ test('画面の記録がないプロジェクトも、終了コード 0', () => 
   assert.equal(r.status, 0, r.stderr);
 });
 
-test('表にないファイルをツールのフォルダに置くと、終了コード 1', () => {
+// 目的ごとの zip の SKILL.md は、ツールを共通のフォルダに置き、最終出力の表に行「ツールのフォルダ」を持たないので、この 1 件を飛ばす
+const hasToolsRow = /^\| ツールのフォルダ \|/m.test(fs.readFileSync(skillMd, 'utf8'));
+test('表にないファイルをツールのフォルダに置くと、終了コード 1', { skip: hasToolsRow ? false : '最終出力の表に行「ツールのフォルダ」がない' }, () => {
   const s = setup();
   touch(s.skill, '.tools', 'メモ.txt');
   const r = run(s);
