@@ -83,6 +83,24 @@ test("流れのスキルの出力にない名前を finals に持つ目的を止
   assert.match(r.out, /finals の/);
 });
 
+test("見本のファイル名も、見本を置かない理由もない出力を止める", () => {
+  const r = checkWith((j) => { j.outputs["generating-specification-ledger"][1][3] = null; }, "スキルの出力.json");
+  assert.equal(r.code, 1);
+  assert.match(r.out, /generating-specification-ledger の出力「仕様管理票\.html」が、見本のファイル名も、見本を置かない理由/);
+});
+
+test("見本のファイル名と、見本を置かない理由の両方がある出力を止める", () => {
+  const r = checkWith((j) => { (j.noSample ??= {})["generating-specification-ledger"] = { ...j.noSample["generating-specification-ledger"], "仕様管理票.html": "理由" }; }, "スキルの出力.json");
+  assert.equal(r.code, 1);
+  assert.match(r.out, /の両方を持っています/);
+});
+
+test("outputs にない出力の、見本を置かない理由を止める", () => {
+  const r = checkWith((j) => { (j.noSample ??= {})["generating-specification-ledger"] = { ...j.noSample["generating-specification-ledger"], "ない出力": "理由" }; }, "スキルの出力.json");
+  assert.equal(r.code, 1);
+  assert.match(r.out, /「ない出力」が、outputs にありません/);
+});
+
 test("種類の表にない kind の物を止める", () => {
   const r = checkWith((j) => { j.items[0].kind = "道具"; }, "物.json");
   assert.equal(r.code, 1);

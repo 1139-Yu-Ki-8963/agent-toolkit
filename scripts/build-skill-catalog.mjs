@@ -313,6 +313,27 @@ folders.forEach((f) => f.rules.forEach((r) => {
   goalRuleInfo[r.name] = { ...r, paths: r.docs.flatMap((p) => rulePaths(path.join(payload, f.dir, ".claude/rules", p))) };
 }));
 
+// 出力は、見本のファイル名(4 つ目の値)か、noSample の理由のどちらか 1 つを持つ
+const noSample = outConf.noSample || {};
+const outName = (skill, name) => `スキルの出力.json の ${skill} の出力「${name}」`;
+for (const [skill, outs] of Object.entries(outConf.outputs)) for (const x of outs) {
+  const why = noSample[skill]?.[x[1]];
+  if (!x[3] && !why) errors.push(`${outName(skill, x[1])}が、見本のファイル名も、見本を置かない理由(noSample)も持っていません。`);
+  if (x[3] && why) errors.push(`${outName(skill, x[1])}が、見本のファイル名と、見本を置かない理由(noSample)の両方を持っています。`);
+}
+for (const [skill, m] of Object.entries(noSample)) for (const name of Object.keys(m)) if (!(outConf.outputs[skill] || []).some((x) => x[1] === name)) errors.push(`スキルの出力.json の noSample の ${skill} の「${name}」が、outputs にありません。`);
+// 必ず出すチャットの表示には、同じ名前の見本が要る。数え方は、スキルを直した人に知らせる検査と同じ関数を使う
+const { chatRowsWithoutSample } = await import(new URL("../payload/skill-factory/.claude/skills/generating-skill-guide/scripts/generate-guide.mjs", import.meta.url));
+for (const [skill, info] of Object.entries(skillInfo)) {
+  const dir = path.join(root, info.loc);
+  const rows = chatRowsWithoutSample(dir);
+  if (rows === null) warnings.push(`${skill} は SKILL.md に表「最終出力」がないので、チャットの見本があるかを判定できない`);
+  else rows.forEach((n) => errors.push(`${skill} の SKILL.md の表「最終出力」の行「${n}」に、同じ名前の見本がありません。`));
+  const used = new Set((outConf.outputs[skill] || []).map((x) => x[3]).filter(Boolean).map((n) => n.normalize("NFC")));
+  const rest = fs.existsSync(path.join(dir, "samples")) ? fs.readdirSync(path.join(dir, "samples")).filter((f) => /\.(html|txt)$/.test(f) && !used.has(f.normalize("NFC"))) : [];
+  if (rest.length) warnings.push(`${skill} の samples/ の ${rest.join("、")} は、スキルの出力.json のどの出力も指していない`);
+}
+
 // 出力の見本。スキルの出力.json の 4 つ目の値があれば、そのスキルの scripts/make-sample.mjs を一時フォルダに流し、
 // 同じ名前のファイルを読んで HTML に埋め込む。4 つ目の値は、画面で引くためのキー「<スキル>/<ファイル名>」に替える。
 const samples = {};
