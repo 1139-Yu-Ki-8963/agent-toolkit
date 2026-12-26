@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { collectParts } from './collect-parts.mjs';
 import { FIXED_TIME, MAX_HEIGHT, RANDOM_SEED, SKILL_DIR, sha256 } from './screen-lib.mjs';
 
 // 乱数は、決まった種から作る関数(mulberry32)に置き換えて、開くたびに同じ並びにする。
@@ -44,14 +45,14 @@ const SETTLE = `async (a) => {
 const ENVIRONMENT = `() => ({ browserVersion: (navigator.userAgent.match(/Chrome\\/([0-9]+)/) || [])[1] || navigator.userAgent, devicePixelRatio: window.devicePixelRatio, locale: navigator.language, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone })`;
 
 let round = 0;
-// captures は { id, url, width, user, masks } の配列。戻り値は id ごとの { ok, closed, error, stable, file, sha256, environment }。
+// captures は { id, url, width, user, masks } の配列。戻り値は id ごとの { ok, closed, error, stable, file, sha256, environment, parts }。
 // 利用者のログインに失敗しても、ほかの利用者の撮影を続けられるように、呼び出し側は利用者ごとに 1 回ずつ呼ぶ。
 export async function capture(e2e, tmp, captures) {
   round++;
   const outDir = path.resolve(tmp, `shots-${round}`);
   fs.mkdirSync(outDir, { recursive: true });
   const jobFile = path.resolve(tmp, `job-${round}.json`);
-  fs.writeFileSync(jobFile, JSON.stringify({ captures, outDir, fixedTime: FIXED_TIME, startHeight: 800, maxHeight: MAX_HEIGHT, maxShots: 5, initScript: INIT, openScript: OPEN, settleScript: SETTLE, animationScript: ANIMATION, environmentScript: ENVIRONMENT }));
+  fs.writeFileSync(jobFile, JSON.stringify({ captures, outDir, fixedTime: FIXED_TIME, startHeight: 800, maxHeight: MAX_HEIGHT, maxShots: 5, initScript: INIT, openScript: OPEN, settleScript: SETTLE, animationScript: ANIMATION, environmentScript: ENVIRONMENT, partsScript: String(collectParts) }));
   const casesExisted = fs.existsSync(path.join(e2e, 'cases'));
   const testDir = path.join(e2e, 'cases', `rsc-${randomBytes(5).toString('hex')}`);
   const clean = () => {

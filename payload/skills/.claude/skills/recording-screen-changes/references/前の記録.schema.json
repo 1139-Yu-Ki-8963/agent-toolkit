@@ -190,6 +190,10 @@
                 },
                 "安定": {
                   "type": "boolean"
+                },
+                "部品": {
+                  "type": "string",
+                  "minLength": 1
                 }
               }
             },

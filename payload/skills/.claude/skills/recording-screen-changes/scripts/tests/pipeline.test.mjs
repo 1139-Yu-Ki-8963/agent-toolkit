@@ -43,7 +43,7 @@ test('作業の前と後の撮影からレポートまで', { skip: E2E_SKIP, ti
   };
   const ok = (r) => { assert.equal(r.status, 0, r.stderr); return r; };
   const byPath = (result) => Object.fromEntries(result.画面.map((s) => [s.パス, s]));
-  const screens = ['/', '/tall', '/same'].map((p) => ({ パス: p }));
+  const screens = ['/', '/tall', '/same', '/parts'].map((p) => ({ パス: p }));
 
   // 前。設定のファイルは、ないときに初めの値で作り、あるときは書き換えない。
   fs.writeFileSync(settingsFile, JSON.stringify({ 反映の方法: '未記入', 撮る幅: [1280, 375], 隠す箇所: [] }));
@@ -90,6 +90,21 @@ test('作業の前と後の撮影からレポートまで', { skip: E2E_SKIP, ti
   assert.ok(byPath(r2)['/'].幅ごと[0].違う所);
   assert.deepEqual(byPath(r2)['/tall'].修正, []);
   assert.equal(r2.反映されていない疑い, false);
+  // 変わった部品、消えた部品、増えた部品を、値と一緒に出す。同じ変更は 1 つにまとめる。
+  const parts = byPath(r2)['/parts'].幅ごと[0].変更点;
+  const rows = Object.fromEntries(parts.一覧.map((c) => [c.部品, [c.種類, c.場所.length, c.変更.map((x) => `${x.項目} ${x.前} → ${x.後}`).join('、')]]));
+  assert.deepEqual(rows, {
+    '切り替え「未発送だけ」': ['変わった', 1, '状態 オフ → オン'],
+    '囲み「佐藤商店」': ['変わった', 3, rows['囲み「佐藤商店」'][2]],
+    'リンク「並べ替え」': ['消えた', 1, ''],
+    'ボタン「一括で発送する」': ['変わった', 1, '幅 160 → 320'],
+    '文字「3 件を表示中」': ['増えた', 1, ''],
+  });
+  assert.match(rows['囲み「佐藤商店」'][2], /角丸 4 → 12、内側の余白 12 → 16/);
+  assert.ok(parts.つられて変わった部品.includes('文字「奥付」'));
+  assert.deepEqual(byPath(r2)['/tall'].幅ごと[0].変更点.一覧.map((c) => [c.種類, c.部品, c.場所.length]), [['増えた', '文字「注文 31」', 10]]);
+  assert.equal(byPath(r2)['/same'].幅ごと[0].変更点, null);
+  assert.match(fs.readFileSync(path.join(evidence, '前の部品', '画面04-1280.json'), 'utf8'), /ログイン中: \(伏せた\)/);
   const now = snapshot(evidence);
   for (const [f, v] of Object.entries(frozen2)) assert.equal(now[f], v, `前からある ${f} が変わった`);
   for (const f of Object.keys(frozen)) assert.equal(now[f], frozen[f]);
@@ -136,9 +151,11 @@ test('作業の前と後の撮影からレポートまで', { skip: E2E_SKIP, ti
       const errors = [];
       page.on('pageerror', (e) => errors.push(e.message));
       await page.goto(pathToFileURL(path.join(changed.out.後のフォルダ, '作業の前後のレポート.html')).href);
+      // 配色を切り替えるボタンは画面に固定なので、先頭に戻してから重なりを測る。
       const layout = () => page.evaluate(() => {
+        scrollTo(0, 0);
         const wide = document.documentElement.scrollWidth - document.documentElement.clientWidth;
-        const boxes = [...document.querySelectorAll('header h1,header .times,header .counts,nav h2,nav button,main h2,main .path,main .tools button,main h3,main .shot,main li,main .fixes>button,.so-theme-toggle')].map((e) => [e, e.getBoundingClientRect()]);
+        const boxes = [...document.querySelectorAll('header h1,header .times,header .counts,nav h2,nav button,main h2,main .path,main .tools button,main h3,main .shot,main .marked,main .items button,main .changes>button,main li,main .fixes>button,.so-theme-toggle')].map((e) => [e, e.getBoundingClientRect()]);
         const overlap = [];
         for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
           const [a, x] = boxes[i];
@@ -157,6 +174,20 @@ test('作業の前と後の撮影からレポートまで', { skip: E2E_SKIP, ti
       assert.equal(await page.locator('main .shot img.over').count(), 1);
       assert.deepEqual(await layout(), { wide: 0, overlap: [] }, `幅 ${width}(開いたあと)`);
       if (process.env.RSC_TEST_KEEP) await page.screenshot({ path: path.join(tmp, `report-${width}.png`), fullPage: true });
+      // 一覧の行を押すと、絵の同じ番号だけが強調される。
+      await page.locator('nav button', { hasText: '/parts' }).click();
+      assert.equal(await page.locator('main .items button').count(), 5);
+      await page.locator('main .items button', { hasText: '一括で発送する' }).click();
+      assert.equal(await page.locator('main .mark.on').count(), 1);
+      assert.equal(await page.locator('main .size b').textContent(), '幅 +160');
+      await page.getByRole('button', { name: '幅 375px' }).click();
+      await page.locator('main .items button', { hasText: '佐藤商店' }).click();
+      assert.equal(await page.locator('main .mark.on').count(), 3);
+      await page.locator('main .follow').click();
+      assert.deepEqual(await layout(), { wide: 0, overlap: [] }, `幅 ${width}(変更点)`);
+      if (process.env.RSC_TEST_KEEP) await page.screenshot({ path: path.join(tmp, `parts-${width}.png`), fullPage: true });
+      await page.getByRole('button', { name: '幅 1280px' }).click();
+      if (process.env.RSC_TEST_KEEP) await page.screenshot({ path: path.join(tmp, `parts-wide-${width}.png`), fullPage: true });
       await page.locator('main .shot').first().click();
       assert.equal(await page.locator('dialog[open] img').count(), 1);
       await page.getByRole('button', { name: '閉じる' }).click();

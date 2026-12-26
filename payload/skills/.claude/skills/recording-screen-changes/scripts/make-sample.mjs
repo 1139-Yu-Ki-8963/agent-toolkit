@@ -14,21 +14,22 @@ const out = process.argv[2];
 if (!out) { console.error('理由: 引数の見本のフォルダがない\nユーザーが次にすること: node make-sample.mjs "<見本のフォルダ>" の形で実行する'); process.exit(2); }
 const { PNG } = await loadTools().catch((e) => { console.error(`理由: ${e.message}\nユーザーが次にすること: ${e.next}`); process.exit(2); });
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rsc-sample-'));
-const draw = (name, width, bar) => {
+const draw = (name, width, bar, long) => {
   const png = new PNG({ width, height: 420 });
   for (let y = 0; y < 420; y++) for (let x = 0; x < width; x++) {
     const head = y < 48;
-    const button = y >= 80 && y < 120 && x >= width - 120 && x < width - 24;
+    const button = y >= 80 && y < 120 && x >= width - 24 - long && x < width - 24;
     const row = y > 150 && y % 40 < 2;
     png.data.set([...(head ? [31, 35, 40] : button ? bar : row ? [227, 230, 234] : [255, 255, 255]), 255], (y * width + x) * 4);
   }
   fs.writeFileSync(path.join(tmp, name), PNG.sync.write(png));
   return name;
 };
-const widths = [1280, 375].map((width) => ({ 幅: width, 結果: '変わった', 理由: null, 前の写真: draw(`a${width}.png`, width, [91, 100, 112]), 後の写真: draw(`b${width}.png`, width, [31, 78, 140]), 違う所: null }));
+const widths = [1280, 375].map((width) => ({ 幅: width, 結果: '変わった', 理由: null, 前の写真: draw(`a${width}.png`, width, [91, 100, 112], 96), 後の写真: draw(`b${width}.png`, width, [31, 78, 140], 160), 違う所: null,
+  変更点: { 一覧: [{ 番号: 1, 種類: '変わった', 部品: 'ボタン「検索」', 変更: [{ 項目: '幅', 前: '96', 後: '160' }, { 項目: '背景の色', 前: '#5b6470', 後: '#1f4e8c' }], 場所: [{ 前: [width - 120, 80, 96, 40], 後: [width - 184, 80, 160, 40] }] }], つられて変わった部品: [] } }));
 const result = {
   前の日時: '2026/01/15 10:01', 後の日時: '2026/01/15 11:20', 反映されていない疑い: false,
-  画面: [{ 識別: 'screen-000000000001', 番号: '画面01', パス: '/orders', 名前: '注文の一覧', 利用者: 'staff', 結果: '変わった', 後の状態: '撮れた', 修正: ['検索ボタンの色を、決まりの青にそろえた'], 幅ごと: widths }],
+  画面: [{ 識別: 'screen-000000000001', 番号: '画面01', パス: '/orders', 名前: '注文の一覧', 利用者: 'staff', 結果: '変わった', 後の状態: '撮れた', 修正: ['検索ボタンを、決まりの青と幅にそろえた'], 幅ごと: widths }],
 };
 fs.mkdirSync(out, { recursive: true });
 fs.writeFileSync(path.join(out, '作業の前後のレポート.html'), renderReport(result, tmp));

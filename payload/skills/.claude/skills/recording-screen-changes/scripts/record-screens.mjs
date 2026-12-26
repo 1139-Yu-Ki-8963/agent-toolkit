@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 依頼の JSON に従って、作業の前の写真と記録を残すか、作業の後の写真を撮って前と比べ、結果.json とレポートを書き、呼び出す側が読む行を出す。
 // 引数: --request "<依頼の JSON のパス>" --tmp "<一時フォルダ>" [--repo "<依頼にアプリのリポジトリも証跡のフォルダもないときに使うリポジトリ>"]
-// 読むもの: 依頼の JSON、<アプリのリポジトリ>/e2e/ の準備、証跡のフォルダの前の記録.json と前の写真/、references/ の形のファイル
+// 読むもの: 依頼の JSON、<アプリのリポジトリ>/e2e/ の準備、証跡のフォルダの前の記録.json と前の写真/ と前の部品/、references/ の形のファイル
 // 書くもの: <アプリのリポジトリ>/e2e/reports/作業の前後/<日時>/、同じ 作業の前後/.gitignore(フォルダを初めて作るときだけ)、<一時フォルダ>/出力.json、e2e/info/作業の前後の設定.json(ないときだけ)
 // 終了コード: 0 は書いた。2 は呼び出しの誤り(引数か依頼の JSON の形)。5 はそのほかの中止。2 と 5 は、理由とユーザーが次にすることを標準エラーに出す
 import fs from 'node:fs';
@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { capture } from './capture-screens.mjs';
 import { EVIDENCE_DIR, Stop, checkShape, compareShots, loadSettings, loadTools, posix, readJson, sha256, writeNewJson } from './screen-lib.mjs';
+import { compareParts } from './compare-parts.mjs';
 import { renderReport } from './render-report.mjs';
 
 const isText = (v) => typeof v === 'string' && v.trim() !== '';
@@ -97,7 +98,7 @@ async function shoot(e2e, tmp, screens, widths, masks, seen) {
           }
           let stable = a.stable && b.stable;
           if (stable && a.sha256 !== b.sha256) stable = !(await compareShots(fs.readFileSync(a.file), fs.readFileSync(b.file))).changed;
-          perWidth.push({ width, stable, file: a.file, sha256: a.sha256, environment: a.environment });
+          perWidth.push({ width, stable, file: a.file, sha256: a.sha256, environment: a.environment, parts: a.parts ?? null });
         }
         if (closed) results[i].reason = closed;
         else results[i] = { user, reason: null, widths: perWidth };
@@ -138,6 +139,7 @@ async function before(req, tmp) {
   for (let n = 2; fs.existsSync(dir); n++) dir = path.join(base, `${stamp(now)}-${n}`);
   fs.mkdirSync(dir);
   fs.mkdirSync(path.join(dir, '前の写真'));
+  fs.mkdirSync(path.join(dir, '前の部品'));
   const environment = shots.find((r) => r.widths).widths[0].environment;
   const record = {
     撮った日時: local(now),
@@ -148,7 +150,9 @@ async function before(req, tmp) {
         if (!w) return { 幅: width, ファイル: null, sha256: null, 安定: false };
         const file = `前の写真/画面${pad(i + 1)}-${width}.png`;
         fs.copyFileSync(w.file, path.join(dir, file), fs.constants.COPYFILE_EXCL);
-        return { 幅: width, ファイル: file, sha256: w.sha256, 安定: w.stable };
+        const parts = `前の部品/画面${pad(i + 1)}-${width}.json`;
+        writeNewJson(path.join(dir, parts), w.parts ?? []);
+        return { 幅: width, ファイル: file, sha256: w.sha256, 安定: w.stable, 部品: parts };
       }),
       利用者の候補: s.利用者の候補 ?? null,
     })),
@@ -207,13 +211,14 @@ async function after(req, tmp, repoHint) {
   fs.mkdirSync(dir);
   fs.mkdirSync(path.join(dir, '後の写真'));
   fs.mkdirSync(path.join(dir, '違う所'));
+  fs.mkdirSync(path.join(dir, '後の部品'));
   const out = [];
   for (const [i, s] of screens.entries()) {
     const widths = [];
     for (const [j, width] of record.幅.entries()) {
       const prev = s.写真[j];
       const now = shots[i].widths?.find((x) => x.width === width);
-      const item = { 幅: width, 結果: '比べられない', 理由: null, 前の写真: null, 後の写真: null, 違う所: null };
+      const item = { 幅: width, 結果: '比べられない', 理由: null, 前の写真: null, 後の写真: null, 違う所: null, 変更点: null };
       const reasons = [];
       const prevFile = prev.ファイル ? path.join(given, prev.ファイル) : null;
       if (s.状態 === '開けない') reasons.push(`作業の前は開けなかった(${s.理由})`);
@@ -228,6 +233,7 @@ async function after(req, tmp, repoHint) {
         const file = `${name}/後の写真/画面${pad(i + 1)}-${width}.png`;
         fs.copyFileSync(now.file, path.join(given, file), fs.constants.COPYFILE_EXCL);
         item.後の写真 = file;
+        writeNewJson(path.join(dir, '後の部品', `画面${pad(i + 1)}-${width}.json`), now.parts ?? []);
         if (!now.stable) reasons.push('作業の後の写真が安定しない');
         const names = envNames(record.環境, now.environment);
         if (names.length) reasons.push(`作業の前と環境(${names.join('、')})が違う`);
@@ -241,6 +247,9 @@ async function after(req, tmp, repoHint) {
           item.違う所 = `${name}/違う所/画面${pad(i + 1)}-${width}.png`;
           fs.writeFileSync(path.join(given, item.違う所), r.overlay, { flag: 'wx' });
         }
+        // 部品の記録がない古い証跡では、変更点を出さない。
+        const parts = prev.部品 ? path.join(given, prev.部品) : null;
+        if (r.changed && parts && fs.existsSync(parts)) item.変更点 = compareParts(readJson(parts, '前の部品'), now.parts ?? []);
       }
       widths.push(item);
     }

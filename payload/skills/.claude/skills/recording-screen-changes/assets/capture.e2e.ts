@@ -1,11 +1,26 @@
 // 画面の写真を撮る一時のテスト。スキル recording-screen-changes が e2e/cases/ の下に書き、流したあとに消す。撮る写真の一覧と、写真を毎回同じにする手順は、環境変数 RSC_JOB が指す JSON が持つ。
 import { test } from '@e2e-dev/web';
+import { credentials } from 'e2e';
 import { createHash } from 'node:crypto';
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const job = JSON.parse(readFileSync(process.env.RSC_JOB as string, 'utf8'));
 const sha = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex');
+
+// 画面に出ている ID とパスワードを、部品の情報から伏せる。値は、この関数の中だけで使い、どこにも書かない。
+function hide(parts: any, user: string) {
+  let secrets: string[] = [];
+  if (user !== 'なし') {
+    const u: any = credentials.user(user);
+    secrets = [u.username, u.password].filter((v) => typeof v === 'string' && v !== '');
+  }
+  // 正規表現は、値の中の記号をそのままの字として扱い、大文字と小文字を区別せずに探すために使う。
+  const clean = (v: string) => secrets.reduce((t, s) => t.replace(new RegExp(s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '(伏せた)'), v);
+  // 途中で切れた ID が残らないように、伏せたあとに短くする。
+  const cut = (v: string, n: number) => (clean(v).length > n ? `${clean(v).slice(0, n)}…` : clean(v));
+  return parts.map((p: any) => ({ ...p, 名前: cut(p.名前, 30), 目印: p.目印 && clean(p.目印), 値: { ...p.値, 文字: cut(p.値.文字, 200) } }));
+}
 
 for (const c of job.captures) {
   test(`撮る ${c.id}`, c.user === 'なし' ? {} : { session: c.user }, async ({ app, browser }) => {
@@ -49,6 +64,7 @@ for (const c of job.captures) {
           await browser.evaluate('new Promise((r) => setTimeout(r, 100))');
         }
         copyFileSync(last, join(job.outDir, `${c.id}.png`));
+        rec.parts = hide(await browser.evaluate(job.partsScript, { masks: c.masks, maxHeight: job.maxHeight }), c.user);
         rec.environment = await browser.evaluate(job.environmentScript);
       }
       rec.ok = true;
