@@ -10,7 +10,7 @@
 // サイドバーの頭の 3 行目は、工程の印と回の印とし、単体・結合・総合の切り替えは持たない。
 // テストケースが欄 業務 を持つ JSON(結合と総合)は、さらに、一覧に列「業務」と、業務ごとの塊(頭に業務の名前と件数)と、業務で絞り込む選択(業務を選ぶと、シナリオの選択がその業務のシナリオだけになり、結果のボタンと組み合わせて効く)を出し、概要に、業務ごとの件数と結果の内訳の表を出す。業務が 1 つだけのときは、列「業務」を書かず、業務の選択と業務の塊の頭の行を隠す。単体の JSON は、これらを出さない。
 // トップの欄 シナリオのファイル を持つ JSON(結合と総合)だけ、テストケースの一覧に列「シナリオ」と、シナリオで絞り込む選択を出し、上の帯に「元にしたシナリオ: <シナリオのファイル>(シナリオ <件数> 件)」を字だけで出す(ほかのファイルへのリンクは置かない)。
-// 結合と総合の JSON は、上の帯の左の線と工程の印を工程の色(結合は濃い青、総合は濃い緑)にし、帯の 2 行目に「このテストで見ること: …」の観点の 1 行を出す。
+// 結合と総合の JSON は、上の帯の工程の印を工程の色(結合は濃い青、総合は濃い緑)にし、帯の 2 行目に「このテストで見ること: …」の観点の 1 行を出す。
 // 結合と総合の JSON で、テストケースが欄 テストの種類 を持つときだけ、一覧の上に種類の件数付きの切り替えと列「種類」、概要に表「テストの種類ごとの件数と結果」、モーダルに行「テストの種類」を出す。結合は、テストの種類.md の表にある種類を、テストケースが 0 件でも出す。欄 実施方法 を持つ結合の JSON は、モーダルに行「実施方法」を足す。総合の一覧は、列「条件の組み合わせ」(シナリオの JSON から読む)と、列名「確かめる業務の結果」にする。単体の JSON は、これらを出さない。
 // 表題、サイドバーの名前、上の帯の名前、範囲の枠の名前は、業務の名前(中黒でつなぎ、4 つ以上は「<最初の名前> ほか <残りの数> 業務」)とする。業務を持たない JSON は、テストベースの名前とする。
 // 種類の名前と印と 1 文は、references/テストの種類.md の表から読む(ファイルがないときは、このファイルの既定の表を読む)。シナリオの名前と件数は、同じフォルダの シナリオのファイル があれば、そこから読む。
@@ -814,7 +814,7 @@ const CSS_BODY = `
 .side{position:sticky;top:0;height:100vh;overflow-y:auto;overflow-x:hidden;background:var(--so-surface);border-right:1px solid var(--so-line);padding:var(--so-space-xl) var(--so-space-md) var(--so-space-2xl) max(var(--so-space-md),env(safe-area-inset-left,0px))}
 .side[hidden]{display:none}.tocbtn{display:none}.sidebody{display:flex;flex-direction:column;min-height:100%}
 .stitle{font-size:var(--so-text-caption);color:var(--so-sub);padding:0 var(--so-space-sm)}.sname{font-size:var(--so-text-h3);line-height:var(--so-leading-h3);font-weight:var(--so-weight-h1);padding:var(--so-space-2xs) var(--so-space-sm) 0;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}.ssub{font-size:var(--so-text-caption);color:var(--so-sub);padding:var(--so-space-2xs) var(--so-space-sm) var(--so-space-md);display:flex;flex-wrap:wrap;gap:var(--so-space-xs)}
-.swrow.mode{border-radius:var(--so-radius-full)}.mw{flex:1;font:inherit;font-size:var(--so-text-caption);text-align:center;padding:var(--so-space-xs) var(--so-space-sm);border:0;background:transparent;color:var(--so-sub);cursor:pointer}.mw.on{background:var(--so-accent);color:var(--so-on-accent);font-weight:var(--so-weight-h1)}
+.swrow.mode{border-radius:var(--so-radius-full)}.mw{flex:1;font:inherit;font-size:var(--so-text-caption);text-align:center;padding:var(--so-space-xs) var(--so-space-sm);border:0;background:transparent;color:var(--so-sub);cursor:pointer}.mw.on{background:var(--so-accent);color:var(--so-on-accent)}
 .item[hidden],.grp[hidden]{display:none}.item.quiet:not(.on){color:var(--so-sub)}
 .scope-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--so-space-xs) var(--so-space-md)}.scope-name{margin:0;font-size:var(--so-text-h1);line-height:var(--so-leading-h1);overflow-wrap:anywhere}
 .scope-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--so-space-lg);margin:var(--so-space-lg) 0 0}.scope-fields dd{overflow-wrap:anywhere}.path-line{display:block}
@@ -822,9 +822,9 @@ const CSS_BODY = `
 .scopebar{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--so-space-xs) var(--so-space-md);padding:var(--so-space-md) var(--so-space-lg)}.sb-files{min-width:0;overflow-wrap:anywhere;color:var(--so-sub);font-size:var(--so-text-caption)}.sb-link{margin-left:auto;font-size:var(--so-text-menu);color:var(--so-accent)}
 .swrow{display:flex;border:1px solid var(--so-line);border-radius:var(--so-radius-sm);overflow:hidden;margin:0 var(--so-space-xs) var(--so-space-md)}
 .grp{font-size:var(--so-text-caption);color:var(--so-sub);letter-spacing:.04em;margin-top:var(--so-space-lg);border-top:1px solid var(--so-line-row);padding:var(--so-space-md) var(--so-space-md) var(--so-space-xs);font-weight:var(--so-weight-h1)}
-.item{position:relative;display:flex;justify-content:space-between;gap:var(--so-space-sm);align-items:baseline;padding:var(--so-space-sm) var(--so-space-md) var(--so-space-sm) calc(var(--so-space-md) - 3px);border-left:3px solid transparent;border-radius:0 var(--so-radius-sm) var(--so-radius-sm) 0;color:var(--so-fg);text-decoration:none;font-size:var(--so-text-menu)}.item>span:first-child{min-width:0;text-wrap:pretty}.item:not(.on):hover{background:var(--so-th)}.item.on{background:var(--so-accent-soft);border-left-color:var(--so-accent);color:var(--so-accent);font-weight:var(--so-weight-h1)}
-.item .cnt{flex:none;font-size:var(--so-text-caption);color:var(--so-sub);white-space:nowrap}.item.on .cnt{font-weight:var(--so-weight-body)}.item .cnt.warn{color:var(--so-fix)}.item .ask{min-width:0;overflow-wrap:anywhere}
-.item.sub2{margin-left:var(--so-space-xl);font-size:var(--so-text-caption);color:var(--so-sub)}.item.sub2::before{content:'';position:absolute;left:-3px;top:0;bottom:0;width:1px;background:var(--so-line)}.item.sub2.on::before{display:none}.item.sub2.on{color:var(--so-accent)}
+.item{position:relative;display:flex;justify-content:space-between;gap:var(--so-space-sm);align-items:baseline;padding:var(--so-space-sm) var(--so-space-md) var(--so-space-sm) var(--so-space-md);border-radius:0 var(--so-radius-sm) var(--so-radius-sm) 0;color:var(--so-fg);text-decoration:none;font-size:var(--so-text-menu)}.item>span:first-child{min-width:0;text-wrap:pretty}.item:not(.on):hover{background:var(--so-th)}.item.on{background:var(--so-accent-soft);color:var(--so-accent)}
+.item .cnt{flex:none;font-size:var(--so-text-caption);color:var(--so-sub);white-space:nowrap}.item .cnt.warn{color:var(--so-fix)}.item .ask{min-width:0;overflow-wrap:anywhere}
+.item.sub2{margin-left:var(--so-space-xl);font-size:var(--so-text-caption);color:var(--so-sub)}.item.sub2::before{content:'';position:absolute;left:0;top:0;bottom:0;width:1px;background:var(--so-line)}.item.sub2.on::before{display:none}.item.sub2.on{color:var(--so-accent)}
 .sfoot{margin-top:auto;padding-top:var(--so-space-sm);border-top:1px solid var(--so-line-row);display:flex;flex-wrap:wrap;gap:var(--so-space-xs) var(--so-space-sm)}.sfoot .item{flex:none}
 .page{max-width:1120px;width:100%;margin:0;padding:var(--so-space-2xl) max(var(--so-space-lg),env(safe-area-inset-right,0px)) var(--so-space-3xl) var(--so-space-3xl);overflow-wrap:break-word}
 .view{display:flex;flex-direction:column;gap:var(--so-space-lg)}.view[hidden]{display:none}
@@ -860,7 +860,7 @@ dl dt{font-size:var(--so-text-caption);color:var(--so-sub)}dl dd{margin:var(--so
 .filters{display:flex;flex-wrap:wrap;gap:var(--so-space-sm);margin:var(--so-space-lg) 0 var(--so-space-sm)}.filters[hidden]{display:none}
 .toolrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--so-space-xs) var(--so-space-md)}
 .mx.sumt td:first-child{white-space:nowrap}.mx.sumt td.num{min-width:0}
-.fbtn{font:inherit;font-size:var(--so-text-menu);min-height:44px;padding:0 var(--so-space-lg);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-surface);color:var(--so-fg);cursor:pointer}.fbtn[aria-pressed="true"]{background:var(--so-accent);border-color:var(--so-accent);color:var(--so-on-accent);font-weight:var(--so-weight-h1)}.fbtn:disabled{opacity:.4;cursor:default}
+.fbtn{font:inherit;font-size:var(--so-text-menu);min-height:44px;padding:0 var(--so-space-lg);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-surface);color:var(--so-fg);cursor:pointer}.fbtn[aria-pressed="true"]{background:var(--so-accent);border-color:var(--so-accent);color:var(--so-on-accent)}.fbtn:disabled{opacity:.4;cursor:default}
 .tlist{max-height:70vh;overflow:auto}.tcl thead th{position:sticky;top:0}.tcl td.ck{min-width:14em}.tcl td.c-res{min-width:7em}.tc-row{cursor:pointer}.tc-row:hover td{background:var(--so-accent-soft)}
 .dash::after{content:'–';color:var(--so-line)}.evfile{margin-left:var(--so-space-2xs);font-size:var(--so-text-caption);color:var(--so-sub)}
 .notrun{display:inline-block;margin-left:var(--so-space-xs);font-size:var(--so-text-caption);color:var(--so-warn);background:var(--so-warn-bg);border-radius:var(--so-radius-sm);padding:0 var(--so-space-sm)}
@@ -899,7 +899,7 @@ details.fgroup{border-top:1px solid var(--so-line-row)}details.fgroup>summary{pa
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--stg-join:#8fb3ec;--stg-join-fill:#2f5fb8;--stg-all:#7fd49a;--stg-all-fill:#1f7a45}}
 :root[data-theme="dark"]{--stg-join:#8fb3ec;--stg-join-fill:#2f5fb8;--stg-all:#7fd49a;--stg-all-fill:#1f7a45}
 .scopebar[data-stg="join"]{--stg:var(--stg-join);--stg-fill:var(--stg-join-fill)}.scopebar[data-stg="all"]{--stg:var(--stg-all);--stg-fill:var(--stg-all-fill)}
-.scopebar[data-stg]{border-left:4px solid var(--stg)}.so-theme-toggle{position:absolute;top:var(--so-space-md);right:var(--so-space-md)}
+.so-theme-toggle{position:absolute;top:var(--so-space-md);right:var(--so-space-md)}
 @media (min-width:761px){.page{padding-top:calc(var(--so-space-md) * 2 + 44px)}}
 .stg-pill{background:var(--stg-fill,var(--so-th));border-color:var(--stg-fill,var(--so-line));color:#fff}
 .sb-view{flex:1 1 100%;font-size:var(--so-text-menu);overflow-wrap:anywhere}
@@ -913,7 +913,7 @@ const CSS_EXTRA = '';
 // テストの種類の切り替えと印だけが使う見た目。種類を持たない JSON の HTML には入れない
 const TYPE_CSS = ':root{--ti-0:#2f5fb8;--ti-1:#8059c0;--ti-2:#a8701f;--ti-3:#2f8a55}'
   + '.ticon{display:inline-flex;align-items:center;justify-content:center;width:1.7em;height:1.7em;border-radius:var(--so-radius-sm);color:#fff;font-size:var(--so-text-caption);font-weight:var(--so-weight-h1);flex:none}.ti-0{background:var(--ti-0)}.ti-1{background:var(--ti-1)}.ti-2{background:var(--ti-2)}.ti-3{background:var(--ti-3)}'
-  + '.tpills{display:flex;flex-wrap:wrap;align-items:center;gap:var(--so-space-sm);margin:0 0 var(--so-space-md)}.tbtn{font:inherit;font-size:var(--so-text-menu);min-height:36px;padding:0 var(--so-space-lg);border:1px solid var(--so-line);border-radius:var(--so-radius-full);background:var(--so-surface);color:var(--so-fg);cursor:pointer}.tbtn[aria-pressed="true"]{background:var(--so-accent);border-color:var(--so-accent);color:var(--so-on-accent);font-weight:var(--so-weight-h1)}'
+  + '.tpills{display:flex;flex-wrap:wrap;align-items:center;gap:var(--so-space-sm);margin:0 0 var(--so-space-md)}.tbtn{font:inherit;font-size:var(--so-text-menu);min-height:36px;padding:0 var(--so-space-lg);border:1px solid var(--so-line);border-radius:var(--so-radius-full);background:var(--so-surface);color:var(--so-fg);cursor:pointer}.tbtn[aria-pressed="true"]{background:var(--so-accent);border-color:var(--so-accent);color:var(--so-on-accent)}'
   + '.tpill{white-space:nowrap}.prevsc{color:var(--so-sub);font-size:var(--so-text-caption)}.tcl td.c-type{min-width:9em}.tcl td.c-cond{min-width:9em}'
 ;
 // 種類の絞り込みの動き。種類を選ぶと、結果のボタンと、業務とシナリオの選択に重ねて、すべてに当たる行だけを出す
