@@ -37,7 +37,7 @@ export function formOf(text) {
     const has = (re) => front.some((l) => re.test(l));
     // 配列の spacing は、「spacing: [」か、「spacing:」の次の行が「- 」で始まる形。
     const listSpacing = has(/^spacing:\s*\[/) || front.some((l, i) => /^spacing:\s*$/.test(l) && /^\s*-\s/.test(front[i + 1] ?? ''));
-    const oldFront = has(/^(?:sources|radii):/) || listSpacing || (has(/^typography:/) && has(/^\s+(?:font-family|sizes):/));
+    const oldFront = has(/^(?:sources|radii):/) || listSpacing || (has(/^typography:/) && has(/^\s+(?:font-family:\s*\S|sizes:)/));
     if (oldFront || OLD_SECTION.test(text) || OLD_RULE.test(text)) return '前の版の形';
     // 字下げのない「名前:」の行があるときは、front matter にトークンを持つ形とする
     return front.some((l) => /^[^\s#-][^:]*:/.test(l)) ? 'front matter のトークンの形' : '文章の形';
