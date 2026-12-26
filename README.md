@@ -32,7 +32,7 @@ payload/
 ├── スキルと規約の一覧.html    目的か工程から探す、スキルの流れと出力と守る規約(scripts/build-skill-catalog.mjs が作る)
 ├── feature-devで進めるウォーターフォール開発.html  feature-dev を要件定義から製造まで使う形の 1 枚の資料(手で書いた HTML)
 ├── skills/                    単体で動くスキル 33 本
-│   ├── LICENSE、NOTICE.md     testing-ui-with-worst-case-data がもとにした break-ui の表示を含む
+│   ├── LICENSE、NOTICE.md     checking-ui-breakage がもとにした break-ui の表示を含む
 │   ├── docs/                  もとのスキル集(public-skills、skill-static-checker)の規約、文書、README、テストの記録
 │   └── .claude/
 │       ├── skills/
