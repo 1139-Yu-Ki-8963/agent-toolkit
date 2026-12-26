@@ -11,6 +11,14 @@ import { SKILL_DIR } from './screen-lib.mjs';
 // HTML の特別な文字 4 つを、文字として出る書き方に置き換える。
 const escape = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+// 撮った画面に出せない修正の欄。画面を選び直しても消えないように、画面ごとの欄の外に置く。
+function unplacedSection(groups) {
+  if (!groups?.length) return '';
+  const line = (f) => (typeof f === 'string' ? escape(f) : `<b>番号 ${f.番号}</b> ${escape(f.文)}${f.ファイル.length ? `<small>${escape(f.ファイル.join('、'))}</small>` : ''}`);
+  const count = groups.reduce((n, g) => n + g.修正.length, 0);
+  return `<details class="unplaced" open><summary>撮った画面にない修正 ${count} 件</summary>${groups.map((g) => `<h3>${g.パス === null ? '画面が決まらない修正' : `${escape(g.パス)}(撮っていない画面)`}</h3><ul>${g.修正.map((f) => `<li>${line(f)}</li>`).join('')}</ul>`).join('')}</details>\n`;
+}
+
 export function renderReport(result, evidenceDir) {
   const images = {};
   for (const s of result.画面) for (const w of s.幅ごと) for (const f of [w.前の写真, w.後の写真, w.違う所]) {
@@ -39,7 +47,7 @@ ${asset('skill-output-theme.js')}</script>
 <div class="times"><span>作業の前 ${escape(result.前の日時)}</span><span>作業の後 ${escape(result.後の日時)}</span></div>
 <div class="counts"><span>変わった画面 ${count('変わった')}</span><span>比べられない画面 ${count('比べられない')}</span><span>変わらない画面 ${count('変わらない')}</span></div>
 </header>
-${result.反映されていない疑い ? '<p class="warn">直しが画面に反映されていない疑いがあります。変わった画面が 1 つもありません。</p>\n' : ''}<div class="layout"><nav></nav><main></main></div>
+${result.反映されていない疑い ? '<p class="warn">直しが画面に反映されていない疑いがあります。変わった画面が 1 つもありません。</p>\n' : ''}${unplacedSection(result.撮った画面にない修正)}<div class="layout"><nav></nav><main></main></div>
 <dialog id="zoom"></dialog>
 <script type="application/json" id="data">${json}</script>
 <script>

@@ -42,13 +42,15 @@ function shot(title, file, over, missing, width) {
   button.style.maxWidth = `${width}px`;
   return el('section', {}, el('h3', { textContent: title }), button);
 }
+// 修正は、文か、番号とファイルを持つ形。番号とファイルがあるときは、文の前と後ろに出す。
+const fixLine = (f) => (typeof f === 'string' ? el('li', { textContent: f }) : el('li', {}, el('b', { textContent: `番号 ${f.番号}` }), ` ${f.文}`, f.ファイル.length ? el('small', { textContent: f.ファイル.join('、') }) : null));
 function fixes(s) {
   if (s.修正 === null) return el('section', { className: 'fixes' }, el('h3', { textContent: '修正の記録なし' }));
   if (!s.修正.length) return el('section', { className: 'fixes' }, el('h3', { textContent: '修正 0 件' }));
   const shown = state.fixes ? s.修正 : s.修正.slice(0, 5);
   const rest = s.修正.length - shown.length;
   return el('section', { className: 'fixes' }, el('h3', { textContent: `このページで行った修正 ${s.修正.length} 件` }),
-    el('ol', {}, ...shown.map((t) => el('li', { textContent: t }))),
+    el('ol', { className: shown.every((f) => typeof f === 'string') ? '' : 'numbered' }, ...shown.map(fixLine)),
     rest > 0 ? el('button', { type: 'button', textContent: `残り ${rest} 件を開く`, onclick: () => { state.fixes = true; draw(); } }) : null);
 }
 const LIST = 20;

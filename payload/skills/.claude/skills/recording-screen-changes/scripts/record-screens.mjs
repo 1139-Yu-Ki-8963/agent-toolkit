@@ -13,6 +13,8 @@ import { compareParts } from './compare-parts.mjs';
 import { renderReport } from './render-report.mjs';
 
 const isText = (v) => typeof v === 'string' && v.trim() !== '';
+// 修正は、文か、番号とファイルを持つ形({"番号","文","ファイル"})のどちらかで受け取る。
+const isFix = (v) => isText(v) || (v && Number.isInteger(v.番号) && v.番号 > 0 && isText(v.文) && Array.isArray(v.ファイル) && v.ファイル.every(isText));
 const bad = (what) => new Stop(`依頼の JSON の形が違う(${what})`, '依頼の JSON を直してから、もう一度実行する', 2);
 
 export function checkRequest(r) {
@@ -29,7 +31,8 @@ export function checkRequest(r) {
     }
   } else {
     if (r.証跡のフォルダ !== undefined && !(isText(r.証跡のフォルダ) && path.isAbsolute(r.証跡のフォルダ))) throw bad('証跡のフォルダは絶対パス');
-    if (r.修正の一覧 !== undefined && !(Array.isArray(r.修正の一覧) && r.修正の一覧.every((m) => m && isText(m.パス) && Array.isArray(m.修正) && m.修正.every(isText)))) throw bad('修正の一覧は {"パス","修正":[文]} の配列');
+    if (r.修正の一覧 !== undefined && !(Array.isArray(r.修正の一覧) && r.修正の一覧.every((m) => m && isText(m.パス) && Array.isArray(m.修正) && m.修正.every(isFix)))) throw bad('修正の一覧は {"パス","修正":[文か {"番号","文","ファイル"}]} の配列');
+    if (r.画面が決まらない修正 !== undefined && !(Array.isArray(r.画面が決まらない修正) && r.画面が決まらない修正.every(isFix))) throw bad('画面が決まらない修正は、文か {"番号","文","ファイル"} の配列');
   }
   return r;
 }
@@ -183,8 +186,14 @@ export function screenResult(widths) {
   if (widths.some((w) => w.結果 === '変わった')) return '変わった';
   return widths.some((w) => w.結果 === '比べられない') ? '比べられない' : '変わらない';
 }
-export function suspicion(screens, fixes) {
-  if (fixes && fixes.every((f) => f.修正.length === 0)) return false;
+// 撮った画面のどれにも当たらない修正を、画面のパスごとにまとめる。パスの決まらない修正は、パスを null にする。
+export function unplaced(screens, fixes, loose) {
+  const out = (fixes ?? []).filter((f) => f.修正.length > 0 && !screens.some((s) => s.パス === f.パス)).map((f) => ({ パス: f.パス, 修正: f.修正 }));
+  return loose?.length ? [...out, { パス: null, 修正: loose }] : out;
+}
+// 撮った画面の修正も、画面が決まらない修正も 1 件もないときは、変わらなくても疑わない。
+export function suspicion(screens, fixes, loose) {
+  if ((fixes || loose) && !loose?.length && !(fixes ?? []).some((f) => f.修正.length > 0 && screens.some((s) => s.パス === f.パス))) return false;
   return !screens.some((s) => s.結果 === '変わった') && screens.some((s) => s.結果 === '変わらない');
 }
 
@@ -253,10 +262,12 @@ async function after(req, tmp, repoHint) {
       }
       widths.push(item);
     }
-    const fixes = req.修正の一覧 ? req.修正の一覧.filter((m) => m.パス === s.パス).flatMap((m) => m.修正) : null;
+    const fixes = req.修正の一覧 || req.画面が決まらない修正 ? (req.修正の一覧 ?? []).filter((m) => m.パス === s.パス).flatMap((m) => m.修正) : null;
     out.push({ 識別: s.識別, 番号: s.番号, パス: s.パス, 名前: s.名前, 利用者: s.利用者 ?? shots[i].user, 結果: screenResult(widths), 後の状態: stateOf(shots[i]), 修正: fixes, 幅ごと: widths });
   }
-  const result = { 前の日時: record.撮った日時, 後の日時: local(new Date()), 反映されていない疑い: suspicion(out, req.修正の一覧), 画面: out };
+  const result = { 前の日時: record.撮った日時, 後の日時: local(new Date()), 反映されていない疑い: suspicion(out, req.修正の一覧, req.画面が決まらない修正), 画面: out };
+  const rest = unplaced(out, req.修正の一覧, req.画面が決まらない修正);
+  if (rest.length) result.撮った画面にない修正 = rest;
   writeNewJson(path.join(dir, '結果.json'), result);
   checkShape('結果', path.join(dir, '結果.json'));
   const report = path.join(dir, '作業の前後のレポート.html');

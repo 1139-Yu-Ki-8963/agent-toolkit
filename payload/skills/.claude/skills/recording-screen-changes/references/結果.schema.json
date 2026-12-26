@@ -82,8 +82,38 @@
               {
                 "type": "array",
                 "items": {
-                  "type": "string",
-                  "minLength": 1
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "番号",
+                        "文",
+                        "ファイル"
+                      ],
+                      "properties": {
+                        "番号": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "文": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "ファイル": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  ]
                 }
               },
               {
@@ -292,6 +322,69 @@
         }
       },
       "minItems": 1
+    },
+    "撮った画面にない修正": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "パス",
+          "修正"
+        ],
+        "properties": {
+          "パス": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "修正": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "番号",
+                    "文",
+                    "ファイル"
+                  ],
+                  "properties": {
+                    "番号": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "文": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "ファイル": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
     }
   }
 }

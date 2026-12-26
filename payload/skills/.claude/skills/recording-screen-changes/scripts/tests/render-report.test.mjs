@@ -25,3 +25,14 @@ test('1 つのファイルに写真を入れ、文をタグとして解かない
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('撮った画面にない修正の欄に、番号とファイルと画面のパスを出す', () => {
+  const base = { 前の日時: 'A', 後の日時: 'B', 反映されていない疑い: false, 画面: [] };
+  const html = renderReport({ ...base, 撮った画面にない修正: [{ パス: '/other', 修正: ['文だけの<b>修正'] }, { パス: null, 修正: [{ 番号: 7, 文: '共通のボタンの色を直した', ファイル: ['src/button.css'] }] }] }, '.');
+  const part = /<details class="unplaced"[\s\S]*?<\/details>/.exec(html)[0];
+  assert.match(part, /撮った画面にない修正 2 件/);
+  assert.match(part, /\/other\(撮っていない画面\)/);
+  assert.match(part, /文だけの&lt;b&gt;修正/);
+  assert.match(part, /番号 7<\/b> 共通のボタンの色を直した<small>src\/button\.css/);
+  assert.doesNotMatch(renderReport(base, '.'), /class="unplaced"/);
+});

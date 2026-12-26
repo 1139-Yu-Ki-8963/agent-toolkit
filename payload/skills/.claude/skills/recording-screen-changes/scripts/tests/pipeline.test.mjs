@@ -110,6 +110,13 @@ test('作業の前と後の撮影からレポートまで', { skip: E2E_SKIP, ti
   for (const f of Object.keys(frozen)) assert.equal(now[f], frozen[f]);
   assert.ok(!fs.existsSync(path.join(e2e, 'cases')));
 
+  // 番号とファイルが付いた修正と、撮っていない画面の修正と、画面が決まらない修正を渡す。
+  const listed = ok(run({ 動作: '後', 証跡のフォルダ: evidence, 呼び出し元: 'fixing-ui-breakage', 修正の一覧: [{ パス: '/', 修正: [{ 番号: 4, 文: '見出しを折り返した', ファイル: ['src/home.tsx'] }] }, { パス: '/not-shot', 修正: ['撮っていない画面の直し'] }], 画面が決まらない修正: [{ 番号: 7, 文: '共通のボタンの色を直した', ファイル: ['src/button.css'] }] }, 'b'));
+  const r3 = read(path.join(listed.out.後のフォルダ, '結果.json'));
+  assert.deepEqual(byPath(r3)['/'].修正, [{ 番号: 4, 文: '見出しを折り返した', ファイル: ['src/home.tsx'] }]);
+  assert.deepEqual(r3.撮った画面にない修正.map((g) => [g.パス, g.修正.length]), [['/not-shot', 1], [null, 1]]);
+  assert.equal('撮った画面にない修正' in r2, false, '今の形の依頼の結果は、欄が増えない');
+
   // 後で開けなくなった画面は、比べられない。
   const closed = ok(run({ 動作: '後', 証跡のフォルダ: evidence }, 'c'));
   const admin = byPath(read(path.join(closed.out.後のフォルダ, '結果.json')))['/admin'];
@@ -198,6 +205,15 @@ test('作業の前と後の撮影からレポートまで', { skip: E2E_SKIP, ti
       assert.match(await page.locator('main').textContent(), /開けなかった/);
       assert.deepEqual({ requests, errors }, { requests: [], errors: [] });
       await page.close();
+    }
+    for (const width of [1360, 390]) {
+      const view = await browser.newPage({ viewport: { width, height: 900 } });
+      await view.goto(pathToFileURL(path.join(listed.out.後のフォルダ, '作業の前後のレポート.html')).href);
+      assert.equal(await view.locator('main .fixes li').textContent(), '番号 4 見出しを折り返したsrc/home.tsx');
+      assert.match(await view.locator('.unplaced').innerText(), /撮った画面にない修正 2 件[\s\S]*\/not-shot[\s\S]*撮っていない画面の直し[\s\S]*番号 7 共通のボタンの色を直した[\s\S]*src\/button\.css/);
+      assert.equal(await view.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, `幅 ${width}(撮った画面にない修正)`);
+      if (process.env.RSC_TEST_KEEP) await view.screenshot({ path: path.join(tmp, `listed-${width}.png`) });
+      await view.close();
     }
     const page = await browser.newPage();
     await page.goto(pathToFileURL(path.join(same.out.後のフォルダ, '作業の前後のレポート.html')).href);

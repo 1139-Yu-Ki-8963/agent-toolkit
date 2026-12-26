@@ -63,6 +63,10 @@
           "type": "string",
           "minLength": 1
         },
+        "呼び出し元": {
+          "type": "string",
+          "minLength": 1
+        },
         "修正の一覧": {
           "type": "array",
           "items": {
@@ -80,11 +84,78 @@
               "修正": {
                 "type": "array",
                 "items": {
-                  "type": "string",
-                  "minLength": 1
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "番号",
+                        "文",
+                        "ファイル"
+                      ],
+                      "properties": {
+                        "番号": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "文": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "ファイル": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
+          }
+        },
+        "画面が決まらない修正": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "番号",
+                  "文",
+                  "ファイル"
+                ],
+                "properties": {
+                  "番号": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "文": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "ファイル": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            ]
           }
         }
       }
