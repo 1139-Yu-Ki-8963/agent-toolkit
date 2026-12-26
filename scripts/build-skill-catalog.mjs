@@ -1606,7 +1606,7 @@ function open(di, gi, item) {
       c.appendChild(el("span", "tag", r.src)); c.appendChild(el("span", "ja", r.ja)); c.appendChild(el("span", "en mono", r.name));
       c.appendChild(el("span", "ln", r.line)); c.appendChild(el("span", "wh", "読み込まれる場面: " + r.when));
       r.docs.forEach(function (p) { var a = el("a", null, "規約の md を開く(" + p.split("/").pop() + ")"); a.href = p; c.appendChild(a); });
-      (r.guides || []).forEach(function (p) { var a = el("a", null, "案内を開く(guide.html)"); a.href = p; a.target = "_blank"; a.rel = "noopener"; c.appendChild(a); });
+      (r.guides || []).forEach(function (p) { var a = el("a", null, "案内を開く(" + (r.guides.length > 1 ? p.split("/").slice(-2).join("/") : "guide.html") + ")"); a.href = p; a.target = "_blank"; a.rel = "noopener"; c.appendChild(a); });
       rg.appendChild(c);
     });
     rs.appendChild(rg);

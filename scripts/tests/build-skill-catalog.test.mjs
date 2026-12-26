@@ -306,5 +306,5 @@ test("同じスキルの名前が、物の表と目的の流れで違うとき�
 test("規約の札は、規約の md と同じフォルダに guide.html があるときに、案内のリンクを持つ", () => {
   assert.ok(fs.existsSync(path.join(root, "payload/skill-factory/.claude/rules/agent/guide.html")), "規約集 agent-rule の guide.html がない");
   assert.ok(listHtml.includes('"guides":["skill-factory/.claude/rules/agent/guide.html"]'), "規約集 agent-rule の札のデータが guide.html のパスを持たない");
-  assert.ok(listHtml.includes('"案内を開く(guide.html)"'), "案内のリンクを作る JS がない");
+  assert.ok(listHtml.includes('"案内を開く("'), "案内のリンクを作る JS がない");
 });
