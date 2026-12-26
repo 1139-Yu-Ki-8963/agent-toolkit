@@ -26,7 +26,7 @@
         "チャット",
         "仕様管理票を作りました",
         "要確認の件数と仕様の件数",
-        null
+        "仕様管理票を作りました.txt"
       ]
     ],
     "reconciling-specification-layers": [
@@ -40,13 +40,13 @@
         "ファイル",
         "検査の指摘.sarif.json",
         "抜けとずれの指摘(CI で使う SARIF の形)",
-        null
+        "検査の指摘.sarif.json.txt"
       ],
       [
         "チャット",
         "仕様管理票を検査しました",
         "要確認の件数と仕様の件数",
-        null
+        "検査の結果の表示.txt"
       ]
     ],
     "designing-business-flow-test-scenarios": [
