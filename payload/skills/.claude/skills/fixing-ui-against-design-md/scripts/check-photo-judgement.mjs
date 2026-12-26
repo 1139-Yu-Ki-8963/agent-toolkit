@@ -10,9 +10,9 @@ import { fileURLToPath } from 'node:url';
 import { misfits, onUnexpected, parseJson, readChecked, stop, writeChecked } from './checked-json.js';
 
 // 直した指摘の番号(直しの案の files のうち、status が「書く」のファイルの fixes の番号)を、小さい順に返す
-export function fixedNumbers(plan) {
+export function fixedNumbers(draft) {
   const out = new Set();
-  for (const f of plan.files ?? []) if (f.status === '書く') for (const x of f.fixes ?? []) out.add(x.number);
+  for (const f of draft.files ?? []) if (f.status === '書く') for (const x of f.fixes ?? []) out.add(x.number);
   // 番号の一覧を、外れの行で読みやすいように小さい順に並べる
   return [...out].sort((a, b) => a - b);
 }
@@ -42,10 +42,10 @@ export function settleByRecord(judgement, list) {
 }
 
 // 外れの一覧を返す。空のとき合格
-export function problems(judgement, list, plan) {
+export function problems(judgement, list, draft) {
   const out = [];
   const withAfter = list.画面.filter((s) => s.後の写真).map(placeOf);
-  const fixed = new Set(fixedNumbers(plan));
+  const fixed = new Set(fixedNumbers(draft));
   const seen = new Map();
   judgement.判定.forEach((j, i) => {
     const place = placeOf(j);
@@ -74,13 +74,13 @@ function main(argv) {
   const shape = misfits(judgementPath, '写真の判定');
   if (shape.length) stop(1, '写真の判定.json が形のファイルに合わない(上の行)。', FIX, shape);
   const list = readChecked(path.join(tmp, '写真の一覧.json'), '写真の一覧', { next: 'もう一度返事をする。' });
-  const plan = readChecked(path.join(tmp, '直しの案.json'), '直しの案', { next: 'step 3-2 から、もう一度返事をする。' });
+  const draft = readChecked(path.join(tmp, '直しの案.json'), '直しの案', { next: '直しの案を作り直す所から、もう一度依頼する。' });
   const settled = settleByRecord(judgement, list);
   if (settled) {
     judgement = settled;
-    writeChecked(judgementPath, judgement, '写真の判定', { next: 'step 3-12 の写真の判定から、もう一度実行する。' });
+    writeChecked(judgementPath, judgement, '写真の判定', { next: '写真の判定から、もう一度実行する。' });
   }
-  const wrong = problems(judgement, list, plan);
+  const wrong = problems(judgement, list, draft);
   if (wrong.length) stop(1, '写真の判定.json が確かめに外れた(上の行)。', FIX, wrong);
 }
 

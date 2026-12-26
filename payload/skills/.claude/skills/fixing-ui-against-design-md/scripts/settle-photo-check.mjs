@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 写真の確かめの結果を確定する。判定「崩れている」の指摘の番号を含むファイル(直す前に開けた画面を、直したあとに開けなかったときは、書いたすべてのファイル)を、書く前に取っておいた元のファイルに戻し、直した行.json から戻したファイルと、戻した番号の件(番号と指紋と規則の件と、番号だけの前の形の件)を除き、写真の一覧.json に戻した番号とファイルを書く。写真の確かめをしていないときは、何もしない。戻すファイルが持つほかの番号も戻すので、その番号を持つほかのファイルも戻す。写しと記録をすべて読んで形を確かめてから戻し、戻した直後に読み直して、元の中身とバイト単位で同じかを確かめる(step 3-13)
+// 目的: 写真の確かめの結果を確定する。判定「崩れている」の指摘の番号を含むファイル(直す前に開けた画面を、直したあとに開けなかったときは、書いたすべてのファイル)を、書く前に取っておいた元のファイルに戻し、直した行.json から戻したファイルと、戻した番号の件(番号と指紋と規則の件と、番号だけの前の形の件)を除き、写真の一覧.json に戻した番号とファイルを書く。写真の確かめをしていないときは、何もしない。戻すファイルが持つほかの番号も戻すので、その番号を持つほかのファイルも戻す。写しと記録をすべて読んで形を確かめてから戻し、戻した直後に読み直して、元の中身とバイト単位で同じかを確かめる
 // 引数: "<一時フォルダのパス>"
 // 読むもの: <一時フォルダのパス>/写真の一覧.json、写真の判定.json、直しの案.json、元のファイルの一覧.json、元のファイル/、直しの案の folder の直した行.json と、その target の一覧(指紋と規則を持つ件があるときだけ)。つながりの確かめのための references/直した行.つながり.json。形の確かめのための references/ の 写真の一覧.schema.json、写真の判定.schema.json、直しの案.schema.json、元のファイルの一覧.schema.json、直した行.schema.json(check-shape.mjs が、.tools/node_modules の Ajv 一式と一緒に読む)。部品の check-photo-judgement.mjs(fixedNumbers)、checked-json.js、verify-data.js
 // 書くもの: 戻したファイル(判定「崩れている」のファイルだけ)、直しの案の folder の 直した行.json(戻した分を除く)、その形を確かめるための <一時フォルダのパス>/直した行の候補.json、<一時フォルダのパス>/写真の一覧.json。標準出力に {"元に戻した番号", "元に戻したファイル"} の 1 行の JSON(戻す前から中身が元と同じで、書かなかったファイルがあるときは、欄「変更がないファイル」も持つ)。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -18,15 +18,15 @@ function mustLink(rec, file) {
 }
 
 // 元に戻す番号と、戻すファイルを決める。直す前に開けて、直したあとに開けなかった画面があるときは、直したすべての番号を戻す
-export function decideRevert(list, judgement, plan) {
-  const fixed = fixedNumbers(plan);
+export function decideRevert(list, judgement, draft) {
+  const fixed = fixedNumbers(draft);
   const brokenAfter = list.直したあとに開けなかった画面.length > 0;
   const bad = new Set(brokenAfter ? fixed : (judgement?.判定 ?? []).filter((j) => j.判定 === '崩れている').flatMap((j) => j.指摘の番号));
   // 戻すファイルが持つほかの番号も戻すので、その番号を持つほかのファイルも戻すために、増えなくなるまで繰り返す
   let files = [];
   for (let n = -1; n !== files.length;) {
     n = files.length;
-    files = (plan.files ?? []).filter((f) => f.status === '書く' && (f.fixes ?? []).some((x) => bad.has(x.number)));
+    files = (draft.files ?? []).filter((f) => f.status === '書く' && (f.fixes ?? []).some((x) => bad.has(x.number)));
     files.forEach((f) => (f.fixes ?? []).forEach((x) => bad.add(x.number)));
   }
   // 戻した番号を、直しの報告で読みやすいように小さい順に並べる
@@ -38,17 +38,17 @@ export function settle(tmp) {
   const listPath = path.join(tmp, '写真の一覧.json');
   const list = readChecked(listPath, '写真の一覧', { next: 'もう一度返事をする。' });
   const planPath = path.join(tmp, '直しの案.json');
-  const plan = readChecked(planPath, '直しの案', { next: 'step 3-2 から、もう一度返事をする。' });
-  if (!list.確かめる || fixedNumbers(plan).length === 0) return { 元に戻した番号: [], 元に戻したファイル: [] };
+  const draft = readChecked(planPath, '直しの案', { next: '直しの案を作り直す所から、もう一度依頼する。' });
+  if (!list.確かめる || fixedNumbers(draft).length === 0) return { 元に戻した番号: [], 元に戻したファイル: [] };
   let judgement = null;
-  if (fs.existsSync(path.join(tmp, '写真の判定.json'))) judgement = readChecked(path.join(tmp, '写真の判定.json'), '写真の判定', { next: 'step 3-12 の写真の判定から、もう一度実行する。' });
-  const { files, numbers } = decideRevert(list, judgement, plan);
+  if (fs.existsSync(path.join(tmp, '写真の判定.json'))) judgement = readChecked(path.join(tmp, '写真の判定.json'), '写真の判定', { next: '写真の判定から、もう一度実行する。' });
+  const { files, numbers } = decideRevert(list, judgement, draft);
   // 戻す前から中身が元と同じで、書かなかったファイル
   const unchanged = [];
   if (files.length > 0) {
     const backupList = path.join(tmp, '元のファイルの一覧.json');
     const backups = readChecked(backupList, '元のファイルの一覧', { next: `書いた画面のファイル(${files.map((f) => f.path).join('、')})を、手で元に戻す。` });
-    const record = path.join(plan.folder, '直した行.json');
+    const record = path.join(draft.folder, '直した行.json');
     // 途中のファイルで止まらないように、写しと記録をすべて読んでから戻す
     const rec = fs.existsSync(record) ? readChecked(record, '直した行', { next: `${record} の外れの行の欄を直してから、もう一度実行する。` }) : null;
     if (rec) mustLink(rec, record);

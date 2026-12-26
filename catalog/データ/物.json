@@ -345,6 +345,20 @@
       ]
     },
     {
+      "id": "fixing-ui-breakage",
+      "kind": "スキル",
+      "src": "自作",
+      "ja": "最悪のデータで見つけた崩れを直す",
+      "allPhases": false,
+      "phases": [
+        "製造"
+      ],
+      "cat": "UI",
+      "views": [
+        "直す"
+      ]
+    },
+    {
       "id": "setting-up-e2e-test-harness",
       "kind": "スキル",
       "src": "自作",

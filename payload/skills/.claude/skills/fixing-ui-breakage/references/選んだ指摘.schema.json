@@ -1,0 +1,192 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "選んだ指摘.json の形",
+  "description": "select-breaks.mjs が書き、build-fix-plan.mjs、append-skipped-breaks.mjs、show-break-report.mjs が読む。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "list",
+    "project",
+    "part",
+    "design",
+    "fix",
+    "skip",
+    "human",
+    "left",
+    "embedded"
+  ],
+  "properties": {
+    "list": {
+      "type": "string",
+      "pattern": "\\S",
+      "description": "崩れの指摘の一覧の絶対パス"
+    },
+    "project": {
+      "type": "string",
+      "pattern": "\\S",
+      "description": "プロジェクトのフォルダの絶対パス"
+    },
+    "part": {
+      "type": "string",
+      "pattern": "\\S",
+      "description": "点検した部品の名前"
+    },
+    "design": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      ],
+      "description": "DESIGN.md の絶対パス。ないときは null"
+    },
+    "fix": {
+      "type": "array",
+      "description": "直す番号",
+      "items": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "番号"
+      }
+    },
+    "skip": {
+      "type": "array",
+      "description": "直さない指摘",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "number",
+          "reason",
+          "fingerprint",
+          "kind",
+          "problem"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "指摘の番号"
+          },
+          "reason": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "直さない理由"
+          },
+          "fingerprint": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$",
+            "description": "一覧の指紋 uiBreakage/v1"
+          },
+          "kind": {
+            "enum": [
+              "処理が止まる",
+              "画面の外に出る",
+              "切れる",
+              "誤った文字",
+              "値がないときの文字",
+              "重なる",
+              "枠の外に出る",
+              "つぶれる",
+              "行の先頭の記号",
+              "何も出ない"
+            ],
+            "description": "崩れの種類(崩れの基準.md の表の「種類」)"
+          },
+          "problem": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "崩れの題"
+          }
+        }
+      }
+    },
+    "human": {
+      "type": "array",
+      "description": "人が決める件",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "number",
+          "name",
+          "problem",
+          "reason",
+          "candidates"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "指摘の番号"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "レポートの呼び名(「直すところ 1」の形)"
+          },
+          "problem": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "崩れの題"
+          },
+          "reason": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "人が決める理由"
+          },
+          "candidates": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "人が選ぶ候補"
+          }
+        }
+      }
+    },
+    "left": {
+      "type": "array",
+      "description": "前に直さないと決めたため、「全部」に入れなかった番号",
+      "items": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "番号"
+      }
+    },
+    "embedded": {
+      "type": "array",
+      "description": "点検のスキルの組み込みの記録",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "own",
+          "pieces"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "点検のスキルが書いたか書き換えたファイルのパス"
+          },
+          "own": {
+            "type": "boolean",
+            "description": "点検のスキルが作ったファイルか"
+          },
+          "pieces": {
+            "type": "array",
+            "description": "画面のファイルに組み込んだ文字",
+            "items": {
+              "type": "string",
+              "pattern": "^[\\s\\S]*$",
+              "description": "組み込んだ文字"
+            }
+          }
+        }
+      }
+    }
+  }
+}

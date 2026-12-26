@@ -1,0 +1,44 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "人が決める件.json の形",
+  "description": "build-fix-plan.mjs が書き、show-break-report.mjs が読む。",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "number",
+      "name",
+      "problem",
+      "reason",
+      "candidates"
+    ],
+    "properties": {
+      "number": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "指摘の番号"
+      },
+      "name": {
+        "type": "string",
+        "pattern": "\\S",
+        "description": "レポートの呼び名(「直すところ 1」の形)"
+      },
+      "problem": {
+        "type": "string",
+        "pattern": "\\S",
+        "description": "崩れの題"
+      },
+      "reason": {
+        "type": "string",
+        "pattern": "\\S",
+        "description": "人が決める理由"
+      },
+      "candidates": {
+        "type": "string",
+        "pattern": "\\S",
+        "description": "人が選ぶ候補"
+      }
+    }
+  }
+}

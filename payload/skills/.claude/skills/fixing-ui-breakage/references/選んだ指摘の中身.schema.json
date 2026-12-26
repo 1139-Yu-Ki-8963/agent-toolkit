@@ -1,0 +1,136 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "選んだ指摘の中身.json の形",
+  "description": "select-breaks.mjs が、直す指摘ごとに書き、実行者と build-fix-plan.mjs と link-screen-record.mjs が読む。",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "number",
+      "name",
+      "kind",
+      "weight",
+      "problem",
+      "actual",
+      "expected",
+      "how",
+      "candidates",
+      "recommend",
+      "chosen",
+      "element",
+      "places"
+    ],
+    "properties": {
+      "number": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "指摘の番号"
+      },
+      "name": {
+        "type": "string",
+        "pattern": "\\S",
+        "description": "レポートの呼び名"
+      },
+      "kind": {
+        "enum": [
+          "処理が止まる",
+          "画面の外に出る",
+          "切れる",
+          "誤った文字",
+          "値がないときの文字",
+          "重なる",
+          "枠の外に出る",
+          "つぶれる",
+          "行の先頭の記号",
+          "何も出ない"
+        ],
+        "description": "崩れの種類(崩れの基準.md の表の「種類」)"
+      },
+      "weight": {
+        "enum": [
+          "使う人が困る",
+          "読みにくい",
+          "気になる",
+          "決める"
+        ],
+        "description": "重さ"
+      },
+      "problem": {
+        "type": "string",
+        "pattern": "\\S",
+        "description": "崩れの題"
+      },
+      "actual": {
+        "type": "string",
+        "pattern": "^[\\s\\S]*$",
+        "description": "実際の表示"
+      },
+      "expected": {
+        "type": "string",
+        "pattern": "\\S",
+        "description": "直したあとの見た目"
+      },
+      "how": {
+        "type": "string",
+        "pattern": "^[\\s\\S]*$",
+        "description": "直し方。人が決める件では空"
+      },
+      "candidates": {
+        "type": "string",
+        "pattern": "^[\\s\\S]*$",
+        "description": "見せ方の候補"
+      },
+      "recommend": {
+        "type": "string",
+        "pattern": "^[\\s\\S]*$",
+        "description": "勧める候補"
+      },
+      "chosen": {
+        "type": "string",
+        "pattern": "^[\\s\\S]*$",
+        "description": "ユーザーが選んだ候補。選んでいないときは空"
+      },
+      "element": {
+        "type": "string",
+        "pattern": "^[\\s\\S]*$",
+        "description": "要素の場所"
+      },
+      "places": {
+        "type": "array",
+        "description": "直す場所",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "file",
+            "line",
+            "quote"
+          ],
+          "properties": {
+            "file": {
+              "type": "string",
+              "pattern": "\\S",
+              "description": "プロジェクトのフォルダからの相対パス"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "今のファイルでの行の番号"
+            },
+            "quote": {
+              "type": "string",
+              "pattern": "^[\\s\\S]*$",
+              "description": "その行の文字"
+            }
+          }
+        }
+      },
+      "url": {
+        "type": "string",
+        "pattern": "^/",
+        "description": "画面のパス"
+      }
+    }
+  }
+}

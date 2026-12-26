@@ -131,6 +131,11 @@
           "cat": "UI"
         },
         {
+          "name": "fixing-ui-breakage",
+          "ja": "最悪のデータで見つけた崩れを直す",
+          "cat": "UI"
+        },
+        {
           "name": "designing-business-flow-test-scenarios",
           "ja": "業務の流れから結合と総合のテストシナリオを作る",
           "cat": "テスト"

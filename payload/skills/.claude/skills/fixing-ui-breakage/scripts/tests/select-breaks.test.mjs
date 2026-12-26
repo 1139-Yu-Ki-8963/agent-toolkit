@@ -1,0 +1,32 @@
+#!/usr/bin/env node
+// 目的: select-breaks.mjs が、返事の番号、候補、直さない理由を読み、直す指摘、直さない指摘、人が決める件に分けるかを確かめる
+// 引数: なし(node --test で実行する)
+// 読むもの: ../select-breaks.mjs、sample-project.mjs、.tools/node_modules の Ajv 一式
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
+import { project } from './sample-project.mjs';
+import { parseReply } from '../select-breaks.mjs';
+
+test('返事の文を、直す番号、選んだ候補、直さない番号と理由に分ける', () => {
+  const read = (s) => { const r = parseReply(s, 9); return { fix: [...r.fix], skip: [...r.skip], chosen: r.chosen, all: r.all }; };
+  assert.deepEqual(read('1、3 を直して。決めてほしいこと 1 は候補 2。4 は直さない(DESIGN.md の 8px に合わせるため)'), { fix: [10, 1, 3], skip: [[4, 'DESIGN.md の 8px に合わせるため']], chosen: { 10: '候補 2' }, all: false });
+  assert.deepEqual(read('/work/2026/e2e/reports/一覧.崩れの指摘の一覧.json の崩れを直して。\n画面のパス: /members/12\n全部直して。2 は直さない'), { fix: [], skip: [[2, '']], chosen: {}, all: true });
+  assert.deepEqual(read('決めてほしいこと 2 は勧める候補で'), { fix: [11], skip: [], chosen: { 11: '勧める候補' }, all: false });
+});
+
+test('「全部直して」は、候補を選んでいない指摘を人が決める件に分け、点検のあとに動いた行を今の行で渡す', { skip: AJV_SKIP }, () => {
+  const p = project({ reply: '全部直して' });
+  try {
+    const r = p.select('--screen', '/members');
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout);
+    assert.deepEqual(out.fix, [1, 2]);
+    assert.deepEqual(out.human.map((x) => [x.number, x.reason]), [[3, '見せ方の候補が選ばれていない']]);
+    assert.equal(out.project, p.app);
+    assert.equal(out.design, null);
+    assert.deepEqual(p.json('選んだ指摘の中身').map((x) => [x.number, x.places[0].line, x.url]), [[1, 2, '/members'], [2, 3, '/members']]);
+  } finally { p.close(); }
+});

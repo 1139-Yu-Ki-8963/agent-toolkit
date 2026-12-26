@@ -1,0 +1,32 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "承認する直し.json の形",
+  "description": "build-fix-plan.mjs が書き、write-break-fixes.mjs が、承認のあとに中身が変わっていないかを確かめるために読む。",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "path",
+      "before",
+      "edits"
+    ],
+    "properties": {
+      "path": {
+        "type": "string",
+        "pattern": "\\S",
+        "description": "直すファイルの絶対パス"
+      },
+      "before": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$",
+        "description": "直す前のファイルの sha256"
+      },
+      "edits": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$",
+        "description": "直しの組のファイルの sha256"
+      }
+    }
+  }
+}

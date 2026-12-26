@@ -1416,6 +1416,42 @@
       "kind": "部品として使う",
       "required": false,
       "oneOf": null
+    },
+    {
+      "id": "R-122",
+      "output": "崩れの指摘の一覧",
+      "input": "崩れの指摘の一覧",
+      "path": "<プロジェクトのフォルダ>/e2e/reports/<部品>.崩れの指摘の一覧.json",
+      "evidence": "fixing-ui-breakage/SKILL.md:33 「`<崩れの指摘の一覧のパス>`(SARIF 2.1.0。checking-ui-breakage が書く)」",
+      "from": "checking-ui-breakage",
+      "to": "fixing-ui-breakage",
+      "kind": "受け渡し",
+      "required": true,
+      "oneOf": null
+    },
+    {
+      "id": "R-123",
+      "output": "証跡のフォルダ",
+      "input": "写真の一覧.json",
+      "path": "<プロジェクトのフォルダ>/e2e/reports/作業の前後/<日時>/",
+      "evidence": "fixing-ui-breakage/SKILL.md:209 「スキル recording-screen-changes を実行し」",
+      "from": "recording-screen-changes",
+      "to": "fixing-ui-breakage",
+      "kind": "部品として使う",
+      "required": false,
+      "oneOf": null
+    },
+    {
+      "id": "R-124",
+      "output": "直しの報告",
+      "input": "前の指摘の一覧のパス",
+      "path": null,
+      "evidence": "checking-ui-breakage/SKILL.md:113 「前の指摘の一覧のパス」",
+      "from": "fixing-ui-breakage",
+      "to": "checking-ui-breakage",
+      "kind": "戻る",
+      "required": false,
+      "oneOf": null
     }
   ]
 }

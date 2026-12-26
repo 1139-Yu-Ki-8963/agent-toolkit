@@ -1,0 +1,104 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "直しの組-<直すファイルの何件目>.json の形",
+  "description": "make-fix-draft.mjs が、直すファイルの 1 つごとに <一時フォルダのパス>/直しの組-<何件目>.json へ下書きを書き、実行者が直す(check-fix-plan.mjs も、囲みの確かめのために 囲みの確かめ-<何件目>.json へ同じ形で書き、確かめたあとに消す)。kind が insert の組は追加する組、ほかは置き換えの組。apply-fixes.js、check-fix-plan.mjs、make-fix-review.mjs、write-fixes.mjs が読む。",
+  "type": "array",
+  "minItems": 1,
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "numbers",
+      "after"
+    ],
+    "properties": {
+      "numbers": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "kind": {
+        "enum": [
+          "replace",
+          "insert"
+        ]
+      },
+      "quote": {
+        "type": "string",
+        "minLength": 1
+      },
+      "occurrence": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "before": {
+        "type": "string",
+        "minLength": 1
+      },
+      "insert_after": {
+        "type": "string",
+        "pattern": "^[\\s\\S]*$",
+        "description": "追加する位置の行。ファイルの末尾に追加するときは位置の行がないので、空の文字列を許す"
+      },
+      "after": {
+        "type": "string",
+        "pattern": "^[\\s\\S]*$",
+        "description": "後の文。置き換えの組は、前の文を消すだけの直しがあるので、空の文字列を許す。追加する組は、下の then が空でない文を求める"
+      }
+    },
+    "if": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "numbers": {},
+        "kind": {
+          "const": "insert"
+        },
+        "quote": {},
+        "occurrence": {},
+        "before": {},
+        "insert_after": {},
+        "after": {}
+      }
+    },
+    "then": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "insert_after"
+      ],
+      "properties": {
+        "numbers": {},
+        "kind": {},
+        "insert_after": {},
+        "after": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
+    },
+    "else": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "quote",
+        "occurrence",
+        "before"
+      ],
+      "properties": {
+        "numbers": {},
+        "kind": {},
+        "quote": {},
+        "occurrence": {},
+        "before": {},
+        "after": {}
+      }
+    }
+  }
+}

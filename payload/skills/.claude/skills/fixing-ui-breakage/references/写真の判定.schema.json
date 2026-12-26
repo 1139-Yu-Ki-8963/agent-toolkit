@@ -1,0 +1,26 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "写真の判定の形",
+  "description": "写真の判定.json の形。直す前と直したあとの写真を比べた判定を、画面と幅の組ごとに 1 件持つ。判定は、直したあとの見た目のとおり、崩れている、決まらないのどれか。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["判定"],
+  "properties": {
+    "判定": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["画面のパス", "幅", "比べた所", "判定", "理由", "指摘の番号"],
+        "properties": {
+          "画面のパス": { "type": "string", "minLength": 1, "pattern": "^/" },
+          "幅": { "type": "integer", "minimum": 1 },
+          "比べた所": { "type": "string", "minLength": 1 },
+          "判定": { "enum": ["直したあとの見た目のとおり", "崩れている", "決まらない"] },
+          "理由": { "type": "string", "minLength": 1 },
+          "指摘の番号": { "type": "array", "items": { "type": "integer", "minimum": 1 } }
+        }
+      }
+    }
+  }
+}

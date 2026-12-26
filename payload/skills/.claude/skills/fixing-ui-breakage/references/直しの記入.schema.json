@@ -1,0 +1,135 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "直しの記入.json の形",
+  "description": "実行者が書き、build-fix-plan.mjs が読む。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "fixes",
+    "human"
+  ],
+  "properties": {
+    "fixes": {
+      "type": "array",
+      "description": "直す指摘",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "number",
+          "change",
+          "changes",
+          "design"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "指摘の番号"
+          },
+          "change": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "変えたことの 1 文"
+          },
+          "changes": {
+            "type": "array",
+            "minItems": 1,
+            "description": "変更",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "file",
+                "before",
+                "occurrence",
+                "after"
+              ],
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "pattern": "\\S",
+                  "description": "直すファイル。プロジェクトのフォルダからの相対パス"
+                },
+                "before": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "直す前の文。今のファイルの文字のとおり"
+                },
+                "occurrence": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "直す前の文の、ファイルの中の何番目の出現か"
+                },
+                "after": {
+                  "type": "string",
+                  "pattern": "^[\\s\\S]*$",
+                  "description": "直したあとの文"
+                }
+              }
+            }
+          },
+          "design": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "result",
+              "quote",
+              "reason"
+            ],
+            "properties": {
+              "result": {
+                "enum": [
+                  "合う",
+                  "合わない",
+                  "DESIGN.md がない"
+                ],
+                "description": "直し方の案が DESIGN.md の決まりと両立するか"
+              },
+              "quote": {
+                "type": "string",
+                "pattern": "^[\\s\\S]*$",
+                "description": "反する決まりの文。DESIGN.md からそのまま写す。反しないときは空"
+              },
+              "reason": {
+                "type": "string",
+                "pattern": "\\S",
+                "description": "そう決めた理由"
+              }
+            }
+          }
+        }
+      }
+    },
+    "human": {
+      "type": "array",
+      "description": "直さずに、人が決める件",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "number",
+          "reason",
+          "candidates"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "指摘の番号"
+          },
+          "reason": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "人が決める理由"
+          },
+          "candidates": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "人が選ぶ候補"
+          }
+        }
+      }
+    }
+  }
+}

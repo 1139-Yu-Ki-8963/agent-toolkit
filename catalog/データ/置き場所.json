@@ -526,6 +526,28 @@
         "path": null,
         "evidence": "2026-12-24 に試しに流した出力「置き場所: 新しい multiply.js でよいですか？」"
       }
+    ],
+    "fixing-ui-breakage": [
+      {
+        "names": [
+          "直した画面のファイル"
+        ],
+        "type": "既存を直す",
+        "item": "崩れの指摘の一覧のパス",
+        "default": null,
+        "path": null,
+        "evidence": "SKILL.md:40 「<直した画面のファイルのパス>」"
+      },
+      {
+        "names": [
+          "直さないと決めた崩れの一覧.json"
+        ],
+        "type": "決まった場所",
+        "item": null,
+        "default": null,
+        "path": "<プロジェクトのフォルダ>/ui-check-results/直さないと決めた崩れの一覧.json",
+        "evidence": "SKILL.md:42 「<プロジェクトのフォルダ>/ui-check-results/直さないと決めた崩れの一覧.json」"
+      }
     ]
   }
 }

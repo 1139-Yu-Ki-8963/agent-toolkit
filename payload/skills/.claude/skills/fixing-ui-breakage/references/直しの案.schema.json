@@ -1,0 +1,198 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "直しの案.json の形",
+  "description": "直しのスキルが、直しの案を作る step で <一時フォルダのパス>/直しの案.json に書く。欄の決め方は、直し方の決まりのリファレンスが書く。skip、no_recommended、skip_rows を必須にしないのは、見本を作るスクリプトのように、報告だけを作る直しの案があるため。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "folder",
+    "project",
+    "files",
+    "unresolved"
+  ],
+  "properties": {
+    "folder": {
+      "type": "string",
+      "pattern": "\\S",
+      "description": "指摘の一覧のフォルダの絶対パス"
+    },
+    "project": {
+      "type": "string",
+      "pattern": "\\S",
+      "description": "プロジェクトのフォルダの絶対パス"
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "file",
+          "guessed",
+          "status",
+          "edits",
+          "fixes"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "画面のファイルの絶対パス"
+          },
+          "file": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$",
+            "description": "指摘の file の値の写し。ファイルを決められない画面の指摘は file が空なので、空の文字列を許す"
+          },
+          "guessed": {
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "書く",
+              "変更なし"
+            ]
+          },
+          "edits": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "直しの組の json のパス"
+          },
+          "fixes": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "number",
+                "line",
+                "change"
+              ],
+              "properties": {
+                "number": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "line": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "change": {
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "unresolved": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "number",
+          "url",
+          "width",
+          "where",
+          "guessed_file",
+          "reason"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "url": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$",
+            "description": "画面の指摘の URL。コードの指摘は URL を持たないので、空の文字列を許す"
+          },
+          "width": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "コードの指摘は 0 件"
+          },
+          "where": {
+            "type": "string",
+            "minLength": 1
+          },
+          "guessed_file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "enum": [
+              "file が空",
+              "quote か fix_before が空",
+              "推し量ったファイルを読めない",
+              "推し量ったファイルに前の文も後の文もない",
+              "直す前の文も直した後の文もファイルにない",
+              "直した後の文がつり合いを崩す",
+              "入力の上限の値は人が決める",
+              "査読で見つかった問題を直せない"
+            ]
+          }
+        }
+      }
+    },
+    "looks": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[1-9][0-9]*$": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "description": "番号ごとの、直したあとの見た目の 1 文。見た目の文を持たない指摘だけのときは、欄を持たない"
+    },
+    "skip": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "no_recommended": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "skip_rows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "number",
+          "rule",
+          "reason"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "rule": {
+            "type": "string",
+            "pattern": "^[A-Za-z]+-[0-9]{2,}$"
+          },
+          "reason": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        }
+      }
+    }
+  }
+}
