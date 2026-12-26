@@ -105,7 +105,7 @@ typography:
   nav-selected:
     fontFamily: '"Noto Sans JP", "Hiragino Sans", system-ui, sans-serif'
     fontSize: 14px
-    fontWeight: 600
+    fontWeight: 400
 rounded:
   sm: 6px
   md: 10px
@@ -575,8 +575,8 @@ components:
 - 合格の例: `components.table` が、文の値のとおりの部品
 - 違反の例: `components.table` が、文の値と違う値の部品
 
-### Components-07: メニュー `components.nav` は、項目を 14px、内側の余白 8px 12px、角 `rounded.sm` の文字だけの並びとし、選んだ項目とマウスを載せた項目は、面を `colors.primary-soft`、文字を `colors.primary` とし、選んだ項目の太さを 600 とする
-- 出典: S1 「メニュー `components.nav` は、面を `colors.surface-card`、項目を 14px、内側の余白 8px 12px、角を `rounded.sm` とし、選んだ項目は、面を `colors.primary-soft`、文字を `colors.primary`、太さ 600 とする。」。AI の案(2026-12-17、ユーザーの指示「サイドバーの項目は、1 つずつ線付きの箱にせず、文字の並びにする。選んでいる項目と、マウスを載せた項目だけ、薄い色の地で示す」)
+### Components-07: メニュー `components.nav` は、項目を 14px、内側の余白 8px 12px、角 `rounded.sm` の文字だけの並びとし、選んだ項目とマウスを載せた項目は、面を `colors.primary-soft`、文字を `colors.primary` とし、選んだ項目の太さをふだんと同じ 400 とする
+- 出典: S1 「メニュー `components.nav` は、面を `colors.surface-card`、項目を 14px、内側の余白 8px 12px、角を `rounded.sm` とし、選んだ項目は、面を `colors.primary-soft`、文字を `colors.primary`、太さ 600 とする。」。AI の案(2026-12-17、ユーザーの指示「サイドバーの項目は、1 つずつ線付きの箱にせず、文字の並びにする。選んでいる項目と、マウスを載せた項目だけ、薄い色の地で示す」)。S2 「D26: 選んだメニューの項目の太さ」
 - 重さ: 直す
 - 確かめる場所: コード
 - 合格の例: `components.nav` が、文の値のとおりの部品
@@ -729,6 +729,20 @@ components:
 - 合格の例: 出力の HTML の `<head>` が `skill-output-theme.js` の写しを持ち、利用者が `.so-theme-toggle` を押すと、`html` の属性 `data-theme` が `light` と `dark` で入れ替わる。利用者が選んだ表示は、次に開いたときも使われる
 - 違反の例: 出力の HTML が暗い表示を OS の設定だけで選び、利用者は、ダークモードの PC で明るい表示に戻せない
 
+### Components-29: 選んだ項目、押してあるボタン、マウスを載せた項目は、文字の太さをふだんと同じにし、面か文字の色で示す
+- 出典: S2 「D27: 選んだ項目、押してあるボタン、マウスを載せた項目の文字の太さ」
+- 重さ: 直す
+- 確かめる場所: コード
+- 合格の例: `[aria-pressed="true"]{background:var(--so-accent-soft);color:var(--so-accent)}`
+- 違反の例: `[aria-pressed="true"]{font-weight:600}`
+
+### Components-30: 項目と欄の左に置く線は、1px の `colors.border` か `colors.border-row` とし、目立たせる欄は、面の色で示す
+- 出典: S2 「D28: 項目と欄の左に置く線」
+- 重さ: 直す
+- 確かめる場所: コード
+- 合格の例: `.reason{background:var(--so-warn-soft)}`
+- 違反の例: `.reason{border-left:4px solid var(--so-warn)}`
+
 ## Accessibility
 
 ### Accessibility-01: 押せる部品の高さは、44px 以上とする
@@ -741,4 +755,4 @@ components:
 ## Sources
 
 - S1: スキルの出力の見た目のルール(場所: skill-factory/output/design-unification/ルール.md、version: 2062667b49adc101543f983b7bfcdb1e91737f8a04e237b7d2e4e25befb0b1ae)
-- S2: DESIGN.mdの決定の記録(場所: DESIGN.mdの決定の記録.md、version: b509fc1609fb98340680dc6b7a3e57255a9430fdd7a431dac7595756e08983da)
+- S2: DESIGN.mdの決定の記録(場所: DESIGN.mdの決定の記録.md、version: b4a96e3413060b1ce4d8d44f51ce5fb0f1d994e185c8590d273585c62898f9fb)
