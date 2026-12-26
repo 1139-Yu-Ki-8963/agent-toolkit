@@ -337,3 +337,8 @@ test("goal-videos.json の、ない目的の名前と、payload にないファ�
   assert.match(r.stdout + r.stderr, /「ない目的」という目的が、目的\.json にありません/);
   assert.match(r.stdout + r.stderr, /ない動画\.mp4 が、payload にありません/);
 });
+
+test("関連するスキルの欄は、全行にスキル名を出し、折りたたまない", () => {
+  assert.ok(listHtml.includes('el("code", "rid", n.s)'), "関連するスキルの行にスキル名を出す JS がない");
+  assert.ok(!listHtml.includes("gp-more"), "関連するスキルの折りたたみが残っている");
+});

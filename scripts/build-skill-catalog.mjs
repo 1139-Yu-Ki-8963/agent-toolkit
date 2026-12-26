@@ -413,7 +413,7 @@ function setOf(flowSkills) {
 }
 // 自作でない物(本体、公式、外部製)は、payload にスキルのフォルダがないので、物.json の項目を、目的の流れの 1 歩として置ける
 const pageDomains = (goalsConf.targets || []).map((t) => ({ name: t.name, line: t.line, group: t.group, goals: allGoals.filter((g) => g.target === t.name).sort((a, b) => stageRank(a) - stageRank(b)).map((g) => {
-  const items = g.flow.map((x) => typeof x === "string" ? { s: x, only: "", prep: false } : x.human ? { human: x.human, changes: x.changes || [], only: x.only || "", prep: x.prep === true } : { s: x.s, only: x.only || "", prep: x.prep === true });
+  const items = g.flow.map((x) => typeof x === "string" ? { s: x, only: "", prep: false } : x.human ? { human: x.human, changes: x.changes || [], only: x.only || "", prep: x.prep === true } : { s: x.s, only: x.only || "", prep: x.prep === true, part: x.part === true });
   let n = 0;
   items.forEach((it) => { if (it.s) { it.num = String(++n); if (!skillInfo[it.s] && !officialItem(it.s)) errors.push(`目的.json の目的「${g.name}」のスキル ${it.s} が、skill-catalog.json の folders にも、物.json の自作でない物にもありません。`); } });
   const numOf = (s) => { const it = items.find((x) => x.s === s); return it ? it.num : null; };
@@ -429,9 +429,9 @@ const pageDomains = (goalsConf.targets || []).map((t) => ({ name: t.name, line: 
         between = from ? rels.filter((r) => r.from === from.s && r.to === it.s) : [];
         const outs = between.filter((r) => r.kind === "受け渡し").map((r) => r.output);
         get = compact(outs).join("、"); getFull = uniq(outs).join("、");
-        if (prev.s && !between.length && !g.separate && !officialItem(prev.s) && !officialItem(it.s)) warnings.push(`関連のない隣り合い: 目的「${g.name}」の ${prev.s} → ${it.s}`);
+        if (prev.s && !between.length && !it.part && !g.separate && !officialItem(prev.s) && !officialItem(it.s)) warnings.push(`関連のない隣り合い: 目的「${g.name}」の ${prev.s} → ${it.s}`);
       }
-      if (!get) dn = between.some((r) => r.kind === "次に使う") ? "受け渡しなし(次に使う)" : g.separate ? "受け渡しなし(別々に使う)" : "受け渡しなし";
+      if (!get) dn = it.part ? "前の手順が中で呼ぶ部品" : between.some((r) => r.kind === "次に使う") ? "受け渡しなし(次に使う)" : g.separate ? "受け渡しなし(別々に使う)" : "受け渡しなし";
     }
     if (it.human) return { human: it.human, only: it.only, prep: it.prep, get, getFull, dn, outs: it.changes };
     shownSkills.add(it.s);
@@ -692,7 +692,8 @@ h2{margin:0;font-size:20px;line-height:1.4}
 .gp-rel li{display:flex;align-items:center;gap:10px;min-width:0;min-height:40px}
 .gp-rel ul.sk li+li{border-top:1px solid #E5E7EB}
 .gp-rel .rno{flex:none;width:24px;height:24px;display:flex;align-items:center;justify-content:center;border-radius:12px;background:#1F2937;color:#FFFFFF;font-size:12px;font-weight:700}
-.gp-rel .rnm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gp-rel .rnm{flex:1;min-width:0;display:flex;flex-direction:column;padding:6px 0;line-height:1.5}
+.gp-rel .rid{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;color:var(--sub);overflow-wrap:anywhere}
 .gp-ov{position:fixed;inset:0;z-index:70;display:flex;overflow:auto;padding:16px}
 .gp-ov[hidden]{display:none}
 .gp-ov .scrim{position:fixed;background:rgba(17,24,39,.85)}
@@ -701,9 +702,6 @@ h2{margin:0;font-size:20px;line-height:1.4}
 .gp-box svg{display:block;width:100%;min-width:980px;height:auto;aspect-ratio:1120/640;background:#FFFFFF}
 .gp-hint{align-self:flex-start;margin:0;font-size:13px;color:#FFFFFF}
 .gp-hint[hidden]{display:none}
-.gp-more{display:inline-flex;align-items:center;gap:6px;margin-top:4px;padding:4px 14px;font:inherit;font-size:13px;font-weight:700;color:var(--mid);background:#E9EDF4;border:0;border-radius:8px;cursor:pointer}
-.gp-more::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
-.gp-more[aria-expanded=true]::after{transform:translateY(1px) rotate(225deg)}
 @media (max-width:860px){.gp-rel{grid-template-columns:minmax(0,1fr);gap:16px}}
 @media (max-width:640px){.gp-top{grid-template-columns:minmax(0,1fr)}.gp-big{max-width:100%}.pf{height:auto;aspect-ratio:7/4}}
 @media (max-width:1100px){.wrap.gm{grid-template-columns:220px minmax(0,1fr)}.wrap.gm .main{padding:32px 28px 56px}}
@@ -1653,24 +1651,17 @@ function topSection(g, fromId) {
     top.appendChild(big);
   }
   var skills = g.steps.filter(function (s) { return !s.human; }), at = skills.map(function (s) { return s.s; }).indexOf(fromId);
-  [["関連するスキル", skills.map(function (s) { return s.ja; })], ["関連する規約", g.rules.map(function (r) { return r.ja; })]].forEach(function (p) {
+  [["関連するスキル", skills], ["関連する規約", g.rules.map(function (r) { return r.ja; })]].forEach(function (p) {
     var sk = p[0] === "関連するスキル", sec = el("div"), ul = el("ul", sk ? "sk" : ""), h = sec.appendChild(el("h3", null, p[0]));
     if (sk && p[1].length) h.appendChild(el("small", null, "番号は、流れの順"));
     (p[1].length ? p[1] : ["なし"]).forEach(function (n, i) {
       var li = el("li");
       if (!p[1].length) li.textContent = n;
-      else if (sk) { li.appendChild(el("span", "rno", String(i + 1))); var nm = li.appendChild(el("span", "rnm", n)); nm.title = n; if (i === at) li.className = "from"; }
+      else if (sk) { li.appendChild(el("span", "rno", String(i + 1))); var nm = li.appendChild(el("span", "rnm")); nm.appendChild(el("span", "rja", n.ja)); nm.appendChild(el("code", "rid", n.s)); if (i === at) li.className = "from"; }
       else { li.appendChild(el("span", "kt kind-rule", "規約")); li.appendChild(el("span", null, n)); }
       ul.appendChild(li);
     });
     sec.appendChild(ul); rel.appendChild(sec);
-    // 関連するスキルが 4 本以上のときは、先頭の 3 本だけを出し、残りはボタンで開く
-    if (p[0] === "関連するスキル" && p[1].length > 3) {
-      var rest = Array.prototype.slice.call(ul.children, 3), label = "ほか " + rest.length + " 本を開く", more = el("button", "gp-more", label);
-      var show = function (on) { rest.forEach(function (li) { li.hidden = !on; }); more.setAttribute("aria-expanded", String(on)); more.textContent = on ? "たたむ" : label; };
-      more.type = "button"; more.addEventListener("click", function () { show(more.getAttribute("aria-expanded") !== "true"); });
-      show(at > 2); sec.appendChild(more);
-    }
   });
   top.appendChild(rel); box.appendChild(top);
   return box;
