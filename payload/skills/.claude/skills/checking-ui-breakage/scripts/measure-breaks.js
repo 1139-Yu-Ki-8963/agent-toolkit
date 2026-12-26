@@ -615,7 +615,7 @@ function decide(facts, doc, c) {
     name: screenOf(facts, c), target: place.value, targetLabel: place.label, scope, width: { actual: c.actualWidth, max: c.maxWidth },
     conditions: CONDITIONS.map(x => ({ id: x.id, label: x.label, fixes: fixes.filter(b => b.occs.some(o => o.cond === x.id)).length })),
     counts: { fixes: fixes.length, byValue, byLayout, decisions: decisions.length, okValues },
-    conclusion: '直すところが ' + fixes.length + ' 件見つかりました。入れた値で起きる崩れが ' + byValue + ' 件、値によらず画面の作りで起きる崩れが ' + byLayout + ' 件です。決めてほしいことは ' + decisions.length + ' 件です。' + (baseline.length ? 'このほかに、ふだんのデータでも同じ所に同じ形で出る、ふだんの状態からある見た目が ' + baseline.length + ' 件あり、直すところとは別に載せています。' : ''),
+    conclusion: '直すところが ' + fixes.length + ' 件見つかりました。入れた値で起きる崩れが ' + byValue + ' 件、値によらず画面の作りで起きる崩れが ' + byLayout + ' 件です。決めてほしいことは ' + decisions.length + ' 件、問題がなかった値は ' + okValues + ' 件です。' + (baseline.length ? 'このほかに、ふだんのデータでも同じ所に同じ形で出る、ふだんの状態からある見た目が ' + baseline.length + ' 件あり、直すところとは別に載せています。' : ''),
     data: Object.assign({ worstRows: doc.sets.worst.length, stopRows: doc.sets.stop.length }, unmade.length ? { made: madeStates, unmade } : {}, limit ? { limit: Object.assign({ state: '1,000 件', reason: LIMIT_REASON }, limit) } : {}),
     viewpoints: views,
     baseline,

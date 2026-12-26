@@ -440,7 +440,7 @@ const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
       const d = M.decide(facts([['normal', 'worst', { hits: [H('行の先頭の記号', 'body > p.c', [LONG]), H('重なる', 'body > p.b', [], { boxes: [[0, 40, 10, 10]] }), H('切れる', 'body > p.a')] }], ['normal', 'sample', { hits: [H('重なる', 'body > p.b', [], { boxes: [[0, 0, 10, 10]] })] }]]), doc, cfg);
       // 重い崩れに小さい番号を付けるため。
       assert.deepStrictEqual(d.fixes.map(f => [f.no, f.weight]), [[1, '使う人が困る'], [2, '読みにくい'], [3, '気になる']]);
-      assert.strictEqual(d.conclusion, '直すところが 3 件見つかりました。入れた値で起きる崩れが 2 件、値によらず画面の作りで起きる崩れが 1 件です。決めてほしいことは 0 件です。');
+      assert.strictEqual(d.conclusion, '直すところが 3 件見つかりました。入れた値で起きる崩れが 2 件、値によらず画面の作りで起きる崩れが 1 件です。決めてほしいことは 0 件、問題がなかった値は ' + d.counts.okValues + ' 件です。');
       assert.deepStrictEqual(d.conditions.map(c => c.fixes), [3, 0, 0, 0, 0]);
       assert.ok(d.fixes.every(f => ['title', 'expected', 'actual', 'frameLabel', 'fix', 'where'].every(k => f[k] === '')));
     });

@@ -122,7 +122,7 @@ function page(J, S, N, scs, name) {
     + '<div class="scope-range"><div class="lbl">確かめる範囲</div><p>' + esc(stripDirs(J.確かめる範囲)) + '</p></div></div>';
   const statePage = '<section class="view" id="state" hidden>' + scopeCard + '<div class="sec so-card"><div class="crumb">' + esc(S) + 'のシナリオ</div><h1>概要</h1><p class="lead">シナリオの件数、網羅、確認が要る点の件数。</p>'
     + '<div class="kpis">' + kpi('シナリオ', scs.length, '主要 ' + nMain + '・例外 ' + nExc)
-    + kpi('網羅', cover.length, '確かめている ' + ok + '・確かめていない ' + ng, ng > 0)
+    + kpi('網羅で確かめていないもの', ng, cover.length + ' 件のうち ' + ok + ' 件を確かめている', ng > 0)
     + kpi('仮に決めた点', tmpRows.length, '確かめる相手に聞く', tmpRows.length > 0)
     + kpi('業務の資料への指摘', fRows.length, '欠落 ' + kindN('欠落') + '・矛盾 ' + kindN('矛盾') + '・曖昧 ' + kindN('曖昧'), fRows.length > 0) + '</div></div></section>';
 

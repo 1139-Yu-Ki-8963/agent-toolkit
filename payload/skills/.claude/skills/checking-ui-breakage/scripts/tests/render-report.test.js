@@ -27,7 +27,7 @@ const fix = (no, weight, viewpoint, title) => ({ no, weight, kind: '切れる', 
 // 5 つの結果の語と、数を付けない対象外をすべて試すため。
 const results = { 日付と金額: { kind: '対象外', n: 0 }, 長い文字: { kind: '直す', n: 2 }, 短い文字: { kind: '問題なし', n: 0 }, 値がない: { kind: '決める', n: 1 }, 大きな数: { kind: '対象外', n: 1 }, '1 件': { kind: '別の観点に記載', n: 1 }, 画面の条件: { kind: '直す', n: 1 } };
 const report = () => ({
-  name: '会員の一覧', target: '見本/一覧.html', targetLabel: 'ページのパス', scope: 'main', conclusion: '直すところが 3 件見つかりました。入れた値で起きる崩れが 2 件、値によらず画面の作りで起きる崩れが 1 件です。決めてほしいことは 1 件です。',
+  name: '会員の一覧', target: '見本/一覧.html', targetLabel: 'ページのパス', scope: 'main', conclusion: '直すところが 3 件見つかりました。入れた値で起きる崩れが 2 件、値によらず画面の作りで起きる崩れが 1 件です。決めてほしいことは 1 件、問題がなかった値は 4 件です。',
   // 標準出力とまとめの画面の数を試すため。
   counts: { fixes: 3, byValue: 2, byLayout: 1, decisions: 1, okValues: 4 }, data: { worstRows: 7, stopRows: 3 },
   conditions: M.CONDITIONS.map((c, i) => ({ id: c.id, label: c.label, fixes: i })),
@@ -63,10 +63,10 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
       for (const s of ['r-out">対象外</span>', 'r-fix">直す 2', 'r-ok">問題なし', 'r-decide">決める 1', 'r-out">対象外 1', 'r-out">別の観点に記載 1']) assert.ok(nav.includes(s), s);
       assert.strictEqual((nav.match(/class="r r-/g) || []).length, 12);
     });
-    await t('まとめの画面は、結論の文、3 つの数、点検した画面、直すところの一覧、点検の観点と結果、この点検でしたことを、この順に持つ', () => {
+    await t('まとめの画面は、3 つの数を持つ結論の文、点検した画面、直すところの一覧、点検の観点と結果、この点検でしたことを、この順に持つ', () => {
       const s = section(html, 'summary');
-      order(s, ['<p class="lead">直すところが 3 件', '直すところ<b>3 件', '決めてほしいこと<b>1 件', '問題がなかった値<b>4 件', '<h3>点検した画面', '<h3>直すところの一覧', '<h3>点検の観点と結果', '<h3>この点検でしたこと']);
-      assert.ok(s.includes('<div class="stat on">直すところ'));
+      order(s, ['<p class="lead">直すところが 3 件', '<h3>点検した画面', '<h3>直すところの一覧', '<h3>点検の観点と結果', '<h3>この点検でしたこと']);
+      assert.ok(!s.includes('class="stat'), '同じ件数を箱でくり返さない');
     });
     await t('目次の見出しは「<画面の名前> の崩れのレポート」とし、点検した画面は、画面の名前と、URL かページのパスの 2 行を持つ', () => {
       assert.ok(html.includes('<nav aria-label="目次"><h1>会員の一覧 の崩れのレポート</h1>'));

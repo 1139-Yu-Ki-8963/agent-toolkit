@@ -282,10 +282,6 @@ main { padding: var(--so-space-3xl) clamp(16px, 4vw, 40px) var(--so-space-3xl); 
 h2, h3, h4, p { margin: 0; }
 h4 { font-size: var(--so-text-caption); color: var(--so-sub); }
 .lead { font-size: inherit; font-weight: 700; line-height: 1.6; }
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: var(--so-space-md); }
-.stat { background: var(--so-th); border: 0; border-radius: var(--so-radius-md); padding: var(--so-space-lg) var(--so-space-xl); }
-.stat b { display: block; font-size: var(--so-text-h1); line-height: 1.2; font-variant-numeric: tabular-nums; }
-.stat.on { background: var(--so-accent); color: var(--so-on-accent); }
 .tbl { overflow-x: auto; }
 .so-table { width: 100%; min-width: 560px; }
 .so-table th, .so-table td { border-bottom: 1px solid var(--so-line-row); vertical-align: top; overflow-wrap: anywhere; }

@@ -93,7 +93,7 @@ test('範囲の枠に、すべてのテストベースのファイル名(フォ�
   assert.ok(t.includes('確かめる範囲 ' + RANGE), '確かめる範囲の全文が出る');
   const withEnv = text(view(render(docWith(['docs/a.md'], 'staging(検証用)')).html, 'state-' + S));
   assert.ok(withEnv.includes('テスト環境 staging(検証用)') && !withEnv.includes('テスト環境 未実施'));
-  assert.ok(view(html, 'state-' + S).includes('class="kpis"'), '件数の箱が、枠の下にある');
+  assert.ok(view(html, 'state-' + S).includes('class="kpis sum"'), '件数の箱が、枠の下にある');
 });
 
 test('「テストケース」のページの上に、名前、工程、テストベースのファイル名、「確かめる範囲を見る」のリンクを持つ帯が出る', () => {

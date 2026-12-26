@@ -363,7 +363,7 @@ function summaryHtml(cases) {
   const count = (label, k) => box(label, k + ' <small>件</small>', '全件の ' + rate(k, all));
   return '<div class="kpis sum">' + count('全件', all) + count('合格', pass) + count('不合格', fail) + count('保留', hold) + count('実行前', none)
     + box('消化率', rate(pass + fail, all), (pass + fail) + ' / ' + all + ' 件') + box('合格率', rate(pass, pass + fail), pass + ' / ' + (pass + fail) + ' 件') + '</div>'
-    + '<p class="note">消化率は、(合格 + 不合格)÷ 全件。合格率は、合格 ÷(合格 + 不合格)。</p>' + envLine(cases);
+    + '<p class="note">消化率は、(合格 + 不合格)÷ 全件。合格率は、合格 ÷(合格 + 不合格)。</p>';
 }
 // 集計の箱の下の「実施した環境」の 1 行。結果の入った行(実施した環境が空でない行)が無いときは出さない。ブラウザが行によって違うときは、モーダルを見るよう出す
 function envLine(cases) {
@@ -503,11 +503,7 @@ function renderStage(doc, bases, store) {
   const stageFindings = store.findings.filter(x => x.impacts[S]);
   const kindN = k => stageFindings.filter(x => x.kind === k).length;
   const aff = stageFindings.length;
-  const moveRowsAll = doc.coverage.filter(r => r[1] === MOVE_KIND);
-  const flowCount = new Set(moveRowsAll.map(r => splitMove(r[0]).flow)).size;
-  const targetCount = new Set(doc.cases.map(c => c.target)).size;
   const kpi = (label, n, sub, warn) => '<div class="kpi' + (warn ? ' warn' : '') + '"><div class="lbl">' + label + '</div><div class="num">' + n + ' <small>件</small></div><div class="sub">' + sub + '</div></div>';
-  const resultText = ['合格', '不合格', '保留', '実行前'].map(k => k + ' ' + (resultCounts[k] || 0)).join('・');
   // 範囲の枠(概要の一番上)と、範囲の帯(テストケースの上)
   const scopeName = docName(doc), stageTest = esc(S) + 'テスト';
   const scopeCard = '<div class="sec so-card scope" data-scope="card"><div class="scope-head"><span class="lbl">このテスト仕様書の範囲</span><h2 class="scope-name">' + esc(scopeName) + '</h2><span class="pill">' + stageTest + '</span></div>'
@@ -523,10 +519,9 @@ function renderStage(doc, bases, store) {
     + doc.scn.bizOrder.concat(doc.cases.some(c => !c.biz) ? [''] : []).map(k => { const cs = doc.cases.filter(c => c.biz === k); return cs.length ? '<tr><td>' + esc(k || '業務なし') + '</td><td class="num">' + cs.length + '</td>' + RES.map(r => '<td class="num">' + cs.filter(c => resultKind(c)[0] === r).length + '</td>').join('') + '</tr>' : ''; }).join('')
     + '<tr class="total"><td>合計</td><td class="num">' + doc.cases.length + '</td>' + RES.map(r => '<td class="num">' + (resultCounts[r] || 0) + '</td>').join('') + '</tr></tbody></table></div>' : '';
   const statePage = page('state', '概要', 'テストケースの件数と結果、確認が要る点の件数。',
-    '<div class="kpis">' + kpi('テストケース', doc.cases.length, doc.scn ? 'シナリオ ' + doc.scn.total + ' 件から' : S === '結合' && flowCount ? '業務の流れ ' + flowCount + ' 本から' : '対象 ' + targetCount + ' 個から')
+    '<h2 class="gh">結果</h2>' + summaryHtml(doc.cases) + '<h2 class="gh">確認が要る点</h2><div class="kpis two">'
     + kpi('この工程に影響のある指摘', aff, '欠落 ' + kindN('欠落') + '・矛盾 ' + kindN('矛盾') + '・曖昧 ' + kindN('曖昧'), aff > 0)
-    + kpi('仮に決めた点', tmpRows.length, '決めた仮 ' + tmpRows.filter(r => /^決めた: /.test(r[2])).length + ' 件・まだ決まっていない仮 ' + tmpRows.filter(r => !/^決めた: /.test(r[2])).length + ' 件<br>確かめる相手: ' + Object.entries(byAsk).map(([k, v]) => esc(k) + ' ' + v).concat(TESTER + ' ' + tester).join('・'), others.length > 0)
-    + kpi('結果', doc.cases.length, resultText) + '</div>' + summaryHtml(doc.cases) + typeTable + bizTable, scopeCard);
+    + kpi('仮に決めた点', tmpRows.length, '決めた仮 ' + tmpRows.filter(r => /^決めた: /.test(r[2])).length + ' 件・まだ決まっていない仮 ' + tmpRows.filter(r => !/^決めた: /.test(r[2])).length + ' 件<br>確かめる相手: ' + Object.entries(byAsk).map(([k, v]) => esc(k) + ' ' + v).concat(TESTER + ' ' + tester).join('・'), others.length > 0) + '</div>' + envLine(doc.cases) + typeTable + bizTable, scopeCard);
 
   // ---------- テストケースの一覧と、モーダルの中身 ----------
   const details = doc.cases.map(c => {
@@ -854,7 +849,7 @@ dl dt{font-size:var(--so-text-caption);color:var(--so-sub)}dl dd{margin:var(--so
 .miss{color:var(--so-fix);font-weight:var(--so-weight-h3)}.num-r{text-align:right;white-space:nowrap}
 .num{font-size:var(--so-text-h1);font-weight:var(--so-weight-h1);line-height:var(--so-leading-h1)}.num small{font-size:var(--so-text-menu);font-weight:var(--so-weight-body);color:var(--so-sub)}.gone{color:var(--so-fg)}.new{color:var(--so-fix)}
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;overflow:hidden;margin-top:var(--so-space-md)}.kpi{box-shadow:-1px -1px 0 0 var(--so-line-row);padding:var(--so-space-md) var(--so-space-lg);min-width:0;display:grid;grid-template-rows:auto auto auto;align-content:start}.kpi.warn .num{color:var(--so-fix)}
-.kpis.sum{grid-template-columns:repeat(7,minmax(0,1fr))}.kpis.sum .kpi{padding:var(--so-space-md)}
+.kpis.sum{grid-template-columns:repeat(7,minmax(0,1fr))}.kpis.sum .kpi,.kpis.two .kpi{padding:var(--so-space-md)}.kpis.two{grid-template-columns:repeat(2,minmax(0,1fr))}.gh{margin:var(--so-space-xl) 0 0;font-size:var(--so-text-h3)}
 .diff{display:flex;flex-wrap:wrap;gap:var(--so-space-sm);align-items:center;margin-top:var(--so-space-lg)}.dchip{background:var(--so-th);border-radius:var(--so-radius-sm);padding:var(--so-space-xs) var(--so-space-md);font-size:var(--so-text-caption)}.dchip.gone b{color:var(--so-fg)}.dchip.new b{color:var(--so-fix)}
 .rec{display:grid;gap:var(--so-space-md);margin:var(--so-space-md) 0 0}.rec>div{display:grid;grid-template-columns:12em minmax(0,1fr);gap:var(--so-space-md)}.baselist{margin:0;padding-left:var(--so-space-lg);max-height:24em;overflow:auto;font-family:var(--so-mono);font-size:var(--so-text-caption)}
 .filters{display:flex;flex-wrap:wrap;gap:var(--so-space-sm);margin:var(--so-space-lg) 0 var(--so-space-sm)}.filters[hidden]{display:none}

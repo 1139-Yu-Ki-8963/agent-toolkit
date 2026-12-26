@@ -120,7 +120,6 @@ function view(d, p, read, tpl) {
   });
   return {
     style: tpl.css, script: tpl.js, screenName: screenName(d), conclusion: d.conclusion,
-    fixCount: d.counts.fixes, decisionCount: d.counts.decisions, okValues: d.counts.okValues,
     showTarget: d.target !== screenName(d), targetLabel: d.targetLabel || '場所', target: d.target, scope: d.scope, conditionLabels: d.conditions.map(c => c.label).join('、'),
     hasFixes: sorted.length > 0,
     sortedFixes: sorted.map(f => ({ no: f.no, weight: f.weight, weightClass: WEIGHT[f.weight], title: f.title, conditionsText: f.conditions.join('、'), viewpointLabel: f.viewpointLabel })),

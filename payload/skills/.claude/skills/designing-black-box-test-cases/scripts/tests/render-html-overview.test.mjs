@@ -108,9 +108,9 @@ test('資料の場所の title は、フォルダを除いたファイルの名�
   assert.deepEqual(titles.filter((t) => t.includes('/')), []);
 });
 
-test('概要は、範囲の枠、件数の箱、集計の箱と注、種類ごとの表、業務ごとの表の順に並ぶ', { skip: AJV_SKIP }, () => {
+test('概要は、範囲の枠、見出し「結果」の集計の箱と注、見出し「確認が要る点」の 2 つの箱、種類ごとの表、業務ごとの表の順に並ぶ', { skip: AJV_SKIP }, () => {
   const state = view(render(withCases('結合'), scenarioJson('結合')).html, 'state-結合');
-  const at = ['data-scope="card"', 'class="kpis"', 'class="kpis sum"', '消化率は', 'data-sec="種類ごとの件数"', 'data-sec="業務ごとの件数"'].map((k) => state.indexOf(k));
+  const at = ['data-scope="card"', '>結果</h2>', 'class="kpis sum"', '消化率は', '>確認が要る点</h2>', 'class="kpis two"', 'data-sec="種類ごとの件数"', 'data-sec="業務ごとの件数"'].map((k) => state.indexOf(k));
   assert.ok(at.every((x) => x >= 0), at.join());
   assert.deepEqual(at, [...at].sort((a, b) => a - b));
 });
