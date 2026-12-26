@@ -181,7 +181,7 @@
         "fixing-ui-against-design-md",
         {
           "s": "recording-screen-changes",
-          "only": "fixing-ui-against-design-md が、直す前と後の画面を撮るときに呼ぶ部品",
+          "only": "fixing-ui-against-design-md が、直す前と後の画面を撮るときに呼ぶ部品。E2E テストの準備がないときは撮らない",
           "part": true
         },
         {
@@ -284,19 +284,19 @@
     },
     {
       "name": "画面を悪いデータで壊して、崩れを見る",
-      "line": "長い文字や空のデータを画面に入れ、5 つの条件で崩れを測ってレポートにし、頼んだ崩れだけを直す。DB に行を追加して試すときと、崩れを直すときは、先に E2E テストの準備の一式を作る。",
+      "line": "長い文字や空のデータを画面に入れ、5 つの条件で崩れを測ってレポートにし、頼んだ崩れだけを直す。DB に行を追加して試すときと、直しを写真で確かめるときは、先に E2E テストの準備の一式を作る。",
       "target": "UI",
       "stage": "単発で使う",
       "folder": "skills",
       "flow": [
         {
           "s": "generating-e2e-users-template",
-          "only": "点検の道が DB のときと、崩れを直すとき",
+          "only": "点検の道が DB のときと、直しを写真で確かめるとき",
           "prep": true
         },
         {
           "human": "users.env にパスワードを入れる",
-          "only": "点検の道が DB のときと、崩れを直すとき",
+          "only": "点検の道が DB のときと、直しを写真で確かめるとき",
           "changes": [
             [
               "ファイル",
@@ -308,14 +308,14 @@
         },
         {
           "s": "setting-up-e2e-test-harness",
-          "only": "点検の道が DB のときと、崩れを直すとき",
+          "only": "点検の道が DB のときと、直しを写真で確かめるとき",
           "prep": true
         },
         "checking-ui-breakage",
         "fixing-ui-breakage",
         {
           "s": "recording-screen-changes",
-          "only": "fixing-ui-breakage が、直す前と後の画面を撮るときに呼ぶ部品",
+          "only": "fixing-ui-breakage が、直す前と後の画面を撮るときに呼ぶ部品。E2E テストの準備がないときは撮らない",
           "part": true
         }
       ],
@@ -363,7 +363,8 @@
       "after": [
         "スキルの案内を作る",
         "AI の書く文を読みやすく揃える",
-        "スキルをテストする"
+        "スキルをテストする",
+        "スキルの重なりと危険を調べる"
       ]
     },
     {

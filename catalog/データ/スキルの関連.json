@@ -1500,6 +1500,30 @@
       "kind": "受け渡し",
       "required": true,
       "oneOf": null
+    },
+    {
+      "id": "R-129",
+      "output": "references/直書きの名前の一覧.json",
+      "input": null,
+      "path": "../scoring-skill-structure-and-danger/references/直書きの名前の一覧.json",
+      "evidence": "checking-skill-with-template/scripts/check-danger-patterns.mjs:53 「../../scoring-skill-structure-and-danger/references/直書きの名前の一覧.json」",
+      "from": "scoring-skill-structure-and-danger",
+      "to": "checking-skill-with-template",
+      "kind": "部品として使う",
+      "required": true,
+      "oneOf": null
+    },
+    {
+      "id": "R-130",
+      "output": "references/テストの実行の仕方.md",
+      "input": null,
+      "path": "../testing-skill-with-template/references/テストの実行の仕方.md",
+      "evidence": "fixing-test-plan/scripts/read-judgment-record.mjs:28 「path.join(skillDir, '..', 'testing-skill-with-template', 'references', 'テストの実行の仕方.md')」",
+      "from": "testing-skill-with-template",
+      "to": "fixing-test-plan",
+      "kind": "部品として使う",
+      "required": true,
+      "oneOf": null
     }
   ]
 }
