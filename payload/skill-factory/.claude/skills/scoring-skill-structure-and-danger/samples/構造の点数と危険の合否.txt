@@ -4,4 +4,4 @@
 - 構造の指摘: 重大 0 件、注意 2 件
 - 道具ごとの読み込みの助言: 0 件
 - 調べられなかった検査: なし
-- 報告の HTML: ~/Downloads/making-meeting-notes-構造と危険の静的チェック-202612161042.html
+- 報告の HTML: /work/Downloads/making-meeting-notes-構造と危険の静的チェック-202612161042.html

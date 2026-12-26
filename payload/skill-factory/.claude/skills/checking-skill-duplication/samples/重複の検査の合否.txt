@@ -3,4 +3,4 @@
 - 1 本の中の重複: 候補 2 件、指摘 2 件、済み
 - スキルどうしの重なり: 比べたスキル 2 本、指摘 1 件、済み
 - 判定がない候補: なし
-- 報告の HTML: ~/Downloads/making-meeting-notes-重複の検査-202612161042.html
+- 報告の HTML: /work/Downloads/making-meeting-notes-重複の検査-202612161042.html
