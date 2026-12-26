@@ -1,0 +1,8 @@
+**書き戻しの結果**
+- 書いた案: P001 剪定 Colors-01(単位 Colors-01)
+- 承認が古いので聞き直す案: なし
+- 未回答の案: なし
+- 却下の案: なし
+- 決定の記録: DESIGN.mdの決定の記録.json(書き換えた)
+- 次に流すスキル: generating-design-md-and-system-html、setting-up-design-md-lint-hook(この順)
+

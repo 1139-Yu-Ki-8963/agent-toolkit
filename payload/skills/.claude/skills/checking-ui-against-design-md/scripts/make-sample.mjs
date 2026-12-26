@@ -21,6 +21,7 @@ const DESIGN = [
   '---', 'version: alpha', 'name: my-app', 'colors:', '  text: "#1A1A1C"', '  background: "#FFFFFF"', '---', '',
   '# my-app のデザインの決まり', '', '## Overview', '', 'my-app の画面は、読みやすさを先にする。', '', '## Colors', '',
   '### Colors-01: 本文の文字と背景の色の比は 4.5:1 以上とする', '- 出典: S1 「本文の色の比」', '- 重さ: 直す', '- 確かめる場所: コード', '- 合格の例: `color: #1A1A1C;`', '- 違反の例: `color: #999999;`', '',
+  '### Colors-02: 枠の線の色は、決めた色の名前で書く', '- 出典: S1 「枠の線の色」', '- 重さ: できれば直す', '- 確かめる場所: コード', '- 合格の例: `border-color: var(--line);`', '- 違反の例: `border-color: #dddddd;`', '',
   '## Typography', '', '## Layout', '', '## Elevation & Depth', '', '## Shapes', '', '## Motion', '', '## Components', '', '## Accessibility', '',
   '## Sources', '', '- S1: my-app の決まり(場所: rules.md、version: 0000)', '',
 ].join('\n');
@@ -28,6 +29,12 @@ const FINDING = {
   rule_file: 'DESIGN.md', rule_id: 'Colors-01', rule_line: DESIGN.split('\n').findIndex((l) => l.startsWith('### Colors-01: ')) + 1, rule_viewpoint: 'Colors-01: 本文の文字と背景の色の比は 4.5:1 以上とする', rule_quote: '本文の文字と背景の色の比は 4.5:1 以上とする',
   file: 'src/pages/login.tsx', line: 42, quote: 'color: #999999;', occurrence: 1, problem: '白の背景に #999999 の本文で、比が 2.85:1 である。',
   fix_before: 'color: #999999;', fix_after: 'color: #1A1A1C;', fix_reason: 'DESIGN.md の colors.text の値にそろえるため。', decision_needed: false, checked_by: ['code'], kind: 'replace',
+};
+// 直し方の案が 2 つある指摘。重さの違いと、案を選ぶ欄を、見本だけで見分けられるようにする
+const CHOICE = {
+  ...FINDING, rule_id: 'Colors-02', rule_line: DESIGN.split('\n').findIndex((l) => l.startsWith('### Colors-02: ')) + 1, rule_viewpoint: 'Colors-02: 枠の線の色は、決めた色の名前で書く', rule_quote: '枠の線の色は、決めた色の名前で書く',
+  line: 43, quote: 'border-color: #dddddd;', problem: '枠の線の色が、色の名前でなく値で書かれている。',
+  fix_before: 'border-color: #dddddd;', fix_after: ['border-color: #1A1A1C;', 'border-color: #FFFFFF;'], fix_reason: 'DESIGN.md の colors の値にそろえるため。', decision_needed: true,
 };
 
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sample-'));
@@ -41,10 +48,10 @@ try {
   const results = path.join(tmp, 'ui-check-results', 'my-app', '2026-12-04-1030');
   fs.mkdirSync(path.join(proj, 'src', 'pages'), { recursive: true });
   fs.mkdirSync(results, { recursive: true });
-  fs.writeFileSync(path.join(proj, 'src', 'pages', 'login.tsx'), Array.from({ length: 41 }, () => '').concat(['  color: #999999;']).join('\n'));
+  fs.writeFileSync(path.join(proj, 'src', 'pages', 'login.tsx'), Array.from({ length: 41 }, () => '').concat(['  color: #999999;', '  border-color: #dddddd;']).join('\n'));
   fs.writeFileSync(path.join(proj, 'DESIGN.md'), DESIGN);
   fs.mkdirSync(path.join(tmp, '照合'));
-  for (const who of ['1-1', '1-2']) fs.writeFileSync(path.join(tmp, '照合', `${who}.json`), JSON.stringify([{ ...FINDING, file: path.join(proj, FINDING.file) }]));
+  for (const who of ['1-1', '1-2']) fs.writeFileSync(path.join(tmp, '照合', `${who}.json`), JSON.stringify([FINDING, CHOICE].map((f) => ({ ...f, file: path.join(proj, f.file) }))));
   fs.mkdirSync(out, { recursive: true });
   const input = {
     // Windows の区切り(\)のパスも、/ の区切りにそろえて出すため。

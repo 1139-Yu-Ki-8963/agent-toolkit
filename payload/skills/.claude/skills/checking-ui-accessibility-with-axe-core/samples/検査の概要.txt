@@ -1,0 +1,7 @@
+**アクセシビリティの検査結果(axe-core)**
+- 件数: 違反 8 件、要確認 1 件、開けなかった画面 1 件
+- S1 http://localhost:3000/orders: 違反 8 件、要確認 1 件(実行した規則 64 件)
+- S2 http://localhost:3000/missing: 開けなかった(HTTP 404)
+- 前の回との比較: 新しく出た 1 件、変わらない 8 件、変わった 0 件、なくなった 2 件
+- 結果の JSON: /work/orders-app/out/アクセシビリティの検査結果.json
+- 結果の HTML: /work/orders-app/out/アクセシビリティの検査結果.html(変更なし)

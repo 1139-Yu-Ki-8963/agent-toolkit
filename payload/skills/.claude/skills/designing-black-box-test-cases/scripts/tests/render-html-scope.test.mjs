@@ -31,7 +31,7 @@ const skip = browser ? false : '飛ばした: ' + why;
 if (skip) console.log(skip);
 test.after(async () => { if (browser) await browser.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
-const dir = [path.join(here, '見本の JSON')].find((d) => fs.existsSync(d));
+const dir = [path.join(here, '見本の JSON')].find((d) => fs.existsSync(d) && fs.readdirSync(d).some((n) => n.endsWith('.json')));
 const base = fs.readdirSync(dir).filter((n) => n.endsWith('.json')).map((n) => { try { return JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')); } catch (e) { return null; } })
   .find((d) => d && validate(d).length === 0 && d.テストケース.some((c) => c.結果.実施した環境));
 const S = base.工程;

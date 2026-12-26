@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 見本を作るコマンド。架空の画面 3 つ(同じ、差あり、大きさが違う)の写真を作り、このスキルのスクリプト(compare-shots、render-report、show-results)を流して、報告の HTML とチャットの表示の見本を書く
+// 目的: 見本を作るコマンド。架空の画面 4 つ(同じ、差あり、大きさが違う、基準なし)の写真を作り、このスキルのスクリプト(compare-shots、render-report、show-results)を流して、報告の HTML とチャットの表示の見本を書く
 // 引数: "<見本を書くフォルダ>"
 // 読むもの: このスキルのスクリプト
 // 書くもの: <見本のフォルダ>/見た目の差のレポート.html、<見本のフォルダ>/差のある画面と差の画像の一覧.txt。作業用の一時フォルダ(環境変数 TMPDIR の下。終わる前に消す)
@@ -31,20 +31,22 @@ async function main(argv) {
     const base = await makePng(320, 200, [238, 240, 243], [{ x: 20, y: 20, width: 140, height: 24, color: [31, 78, 140] }]);
     const changed = await makePng(320, 200, [238, 240, 243], [{ x: 20, y: 20, width: 140, height: 24, color: [180, 35, 24] }, { x: 20, y: 70, width: 200, height: 60, color: [230, 244, 234] }]);
     const taller = await makePng(320, 260, [238, 240, 243], [{ x: 20, y: 20, width: 140, height: 24, color: [31, 78, 140] }]);
-    const cases = [['/orders', base, base], ['/orders/1', base, changed], ['/orders/2', base, taller]];
+    const cases = [['/orders', base, base], ['/orders/1', base, changed], ['/orders/2', base, taller], ['/members', null, base]];
     const captures = [];
     const shots = [];
     for (const [url, before, now] of cases) {
       const screen = screenId(url);
       const id = captureId(url, 320, 'light');
       const baselineFile = `screens/${screen}/vrt/320px-light.png`;
-      fs.mkdirSync(path.join(e2e, 'screens', screen, 'vrt'), { recursive: true });
-      fs.writeFileSync(path.join(e2e, baselineFile), before);
       const identity = identityOf(url, 320, 'light');
-      const item = { identity, number: 'V001', width: 320, scheme: 'light', file: baselineFile, sha256: sha256(before), imageWidth: before.readUInt32BE(16), imageHeight: before.readUInt32BE(20), truncated: false };
-      writeJson(path.join(e2e, 'screens', screen, 'vrt', '基準.json'), { version: 1, url, screen, environment: ENV, items: [item], masks: [], approvals: [] });
+      if (before) {
+        fs.mkdirSync(path.join(e2e, 'screens', screen, 'vrt'), { recursive: true });
+        fs.writeFileSync(path.join(e2e, baselineFile), before);
+        const item = { identity, number: 'V001', width: 320, scheme: 'light', file: baselineFile, sha256: sha256(before), imageWidth: before.readUInt32BE(16), imageHeight: before.readUInt32BE(20), truncated: false };
+        writeJson(path.join(e2e, 'screens', screen, 'vrt', '基準.json'), { version: 1, url, screen, environment: ENV, items: [item], masks: [], approvals: [] });
+      }
       fs.writeFileSync(path.join(work, 'shots', `${id}.1.png`), now);
-      captures.push({ id, identity, screen, url, width: 320, scheme: 'light', user: '店員', baselineFile, hasBaseline: true, masks: [] });
+      captures.push({ id, identity, screen, url, width: 320, scheme: 'light', user: '店員', baselineFile, hasBaseline: before !== null, masks: [] });
       shots.push({ id, repeat: 1, file: `${id}.1.png`, width: 320, height: now.readUInt32BE(20), sha256: sha256(now), stable: true, truncated: false });
     }
     writeJson(path.join(work, 'plan.json'), { mode: '比べる', e2eDir: e2e, repeats: 1, captures });

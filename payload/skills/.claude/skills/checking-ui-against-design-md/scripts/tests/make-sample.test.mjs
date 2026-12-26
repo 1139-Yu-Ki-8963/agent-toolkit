@@ -25,7 +25,7 @@ test('3 つの見本を書き、2 回流して同じ中身になる', { skip: AJ
   assert.equal(run(a).status, 0);
   // 書いた順によらず、同じ集まりかを比べるため、並べ替える。
   assert.deepEqual(fs.readdirSync(a).sort(), ['指摘の一覧.html', '指摘の一覧.json', '調べ終わりの文.txt']);
-  assert.match(fs.readFileSync(path.join(a, '調べ終わりの文.txt'), 'utf8'), /^調べ終わりました。指摘は 1 件です。一覧のファイル: \/work\/ui-check-results\/my-app\/2026-12-04-1030\/指摘の一覧\.html\n/);
+  assert.match(fs.readFileSync(path.join(a, '調べ終わりの文.txt'), 'utf8'), /^調べ終わりました。指摘は 2 件です。一覧のファイル: \/work\/ui-check-results\/my-app\/2026-12-04-1030\/指摘の一覧\.html\n/);
   // 見本の一覧は SARIF 2.1.0 で、一時フォルダのパスを含まない
   const json = fs.readFileSync(path.join(a, '指摘の一覧.json'), 'utf8');
   assert.equal(JSON.parse(json).version, '2.1.0');

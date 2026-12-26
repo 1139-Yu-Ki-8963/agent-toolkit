@@ -1,0 +1,2 @@
+users.env を書いた: /work/library-app/e2e/secrets/users.env(3 人、PASSWORD は空、権限は 600。secrets/ のフォルダを作ったときは権限 700)
+git の除外のファイルに e2e/secrets/ の 1 行を追加した: /work/library-app/.git/info/exclude

@@ -1,0 +1,7 @@
+準備の検査の結果
+- 書いたファイルとフォルダ: e2e.config.ts、lib/users.mjs、info/準備情報.json
+- 準備の検査: pins 0、doctor 0、setup 1
+- プロジェクトが持つ部品: lib/users.mjs(雛形 lib/users.mjs の雛形 1.0.0。店員と店長の利用者を、管理の API で追加して消す形に書いた。最後に確かめた結果: 合格)
+- プロジェクトが持つ部品: lib/services/db.ts(雛形 lib/services/db.ts の雛形 1.0.0。テスト用の DB を写して立てる形に書いた。最後に確かめた結果: 不合格: 件数が戻らない(orders の表))
+- 除いた利用者: OLD(3 行がそろわないので、このスキルは使わない。ユーザーが、/work/orders-app/e2e/secrets/users.env に、E2E_USER_OLD_ROLEを追加し、_ROLE をテストケースの「だれ:」の呼び名にしてから、このスキルをもう一度呼ぶ。パスワードは 6 字以上にする。値は、このスキルに見せない)
+- 次に使うスキル: テストケースの JSON ができたら、テストケースの JSON のパスとアプリのリポジトリのパス /work/orders-app を添えて、setting-up-e2e-test-data を呼ぶ(場所のファイル、テストデータの計画、突き合わせ、行ごとの準備の確かめを作り、準備情報に requiredData と caseScreens の行を追加して、E2E テスト準備情報を作り直す)

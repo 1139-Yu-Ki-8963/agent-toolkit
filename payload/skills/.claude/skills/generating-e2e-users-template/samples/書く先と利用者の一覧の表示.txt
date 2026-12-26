@@ -1,0 +1,16 @@
+書く先: /work/library-app/e2e/secrets/users.env
+- e2e のフォルダ: ない(作る)
+- users.env: ない(書く)
+- git: リポジトリの中
+- git の除外の e2e/secrets/: ない(/work/library-app/.git/info/exclude に e2e/secrets/ の 1 行を追加する)
+宣言したファイル: docs/test-users.md:2「ログインに使う利用者は、この表に載っているものだけです。」
+
+書く利用者: 3 人
+根拠のファイル: docs/test-users.md
+パスワードのファイル: docs/test-users.md
+
+| 名前 | ID | 呼び名 | 根拠の行 | パスワードを見る行 |
+|---|---|---|---|---|
+| ADMIN | admin | 管理者 | 5 | 5 |
+| STAFF | staff | 職員 | 6 | 6 |
+| MEMBER | member | 会員 | 7 | リポジトリにない |

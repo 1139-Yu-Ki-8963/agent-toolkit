@@ -25,6 +25,7 @@ test('make-sample.mjs は、見本を書き、2 回流しても同じ中身で�
     const txt = fs.readFileSync(path.join(tmp, 'a', '差のある画面と差の画像の一覧.txt'), 'utf8');
     assert.match(txt, /R002 \/orders\/1/);
     assert.match(txt, /R003 \/orders\/2/);
+    assert.match(txt, /そのほか 1 件/);
     assert.ok(!txt.includes(tmp), '一時フォルダのパスを持たない');
     assert.equal(spawnSync(process.execPath, [script], { encoding: 'utf8' }).status, 2);
   } finally {

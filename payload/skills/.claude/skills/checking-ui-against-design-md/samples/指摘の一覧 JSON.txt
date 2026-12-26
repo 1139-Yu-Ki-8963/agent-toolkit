@@ -16,6 +16,16 @@
                 "rule_line": 17,
                 "重さ": "直す"
               }
+            },
+            {
+              "id": "Colors-02",
+              "fullDescription": {
+                "text": "枠の線の色は、決めた色の名前で書く"
+              },
+              "properties": {
+                "rule_line": 24,
+                "重さ": "できれば直す"
+              }
             }
           ]
         }
@@ -68,13 +78,61 @@
             "前の回との比較": "新しく出た",
             "直さない記録との照合": "なし"
           }
+        },
+        {
+          "ruleId": "Colors-02",
+          "level": "warning",
+          "message": {
+            "text": "枠の線の色が、色の名前でなく値で書かれている。"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pages/login.tsx",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "snippet": {
+                    "text": "border-color: #dddddd;"
+                  },
+                  "startLine": 43,
+                  "endLine": 43
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "fileQuote/v1": "fileQuote/v1:1edf5e3e23c79dd91f68bb5aa70bc733"
+          },
+          "properties": {
+            "number": 2,
+            "重さ": "できれば直す",
+            "single": false,
+            "occurrence": 1,
+            "kind": "replace",
+            "fix_before": "border-color: #dddddd;",
+            "fix_after": [
+              "border-color: #1A1A1C;",
+              "border-color: #FFFFFF;"
+            ],
+            "fix_reason": "DESIGN.md の colors の値にそろえるため。",
+            "decision_needed": true,
+            "checked_by": [
+              "code"
+            ],
+            "前の回との比較": "新しく出た",
+            "直さない記録との照合": "なし",
+            "勧める案": 1,
+            "勧める理由": "(a)、(b)、(c) で案の差がないので、案の番号の小さい案が先になった"
+          }
         }
       ],
       "properties": {
         "回": 1,
         "プロジェクトのフォルダ": "/work/my-app",
         "DESIGN.md のパス": "DESIGN.md",
-        "DESIGN.md の版": "9683abdbe2bbfc8f745d3a1af8d1bcf663efffa80eb0d952737732e1b23a3a55",
+        "DESIGN.md の版": "5b915d62b14cce3ea4a4eff4ba66f5fc20c8b815d65870f2107ae9298c590c48",
         "範囲": "src/pages/login.tsx",
         "入口のファイルか": false,
         "画面": [],

@@ -312,7 +312,7 @@ main{max-width:960px;margin:0 auto;padding:var(--so-space-lg)}
 <h1>アクセシビリティの検査結果</h1>
 <p class="so-sub">axe-core 4.14.1 / 検査したタグ wcag2a、wcag2aa、wcag21a、wcag21aa、wcag22aa</p>
 <div class="so-card">
-<p>違反 <strong>6</strong> 件 / 要確認 <strong>1</strong> 件 / 開けなかった画面 <strong>1</strong> 件(画面 2 件)</p>
+<p>違反 <strong>8</strong> 件 / 要確認 <strong>1</strong> 件 / 開けなかった画面 <strong>1</strong> 件(画面 2 件)</p>
 </div>
 <nav class="so-nav" aria-label="画面の一覧">
 <a href="#S1">S1 http://localhost:3000/orders</a>
@@ -320,9 +320,9 @@ main{max-width:960px;margin:0 auto;padding:var(--so-space-lg)}
 </nav>
 <h2 id="S1">S1 注文の一覧</h2>
 <p class="so-sub">http://localhost:3000/orders</p>
-<p class="so-sub">実行した規則 64 件 / 違反 6 件 / 要確認 1 件</p>
+<p class="so-sub">実行した規則 64 件 / 違反 8 件 / 要確認 1 件</p>
 
-<h3>違反(6 件)</h3>
+<h3>違反(8 件)</h3>
 <div class="so-card" id="V001">
 <p><span class="so-tag so-tag-fix">致命的</span> <strong>V001</strong> ボタンには認識可能なテキストが存在しなければなりません</p>
 <p class="so-sub">規則 <a href="https://dequeuniversity.com/rules/axe/4.14/button-name?application=playwright&amp;lang=ja">button-name</a> / WCAG 4.1.2</p>
@@ -404,6 +404,28 @@ main{max-width:960px;margin:0 auto;padding:var(--so-space-lg)}
 <p class="so-sub">axe-core の指摘</p>
 <pre class="so-code pre-wrap">次のいずれかを修正します:
   &lt;html&gt;要素にlang属性が指定されていません</pre>
+</div>
+<div class="so-card" id="V007">
+<p><span class="so-tag so-tag-warn">中程度</span> <strong>V007</strong> ズーム機能やテキストのサイズ変更は無効にしてはなりません</p>
+<p class="so-sub">規則 <a href="https://dequeuniversity.com/rules/axe/4.14/meta-viewport?application=playwright&amp;lang=ja">meta-viewport</a> / WCAG 1.4.4</p>
+<p class="so-sub">要素の対象</p>
+<p><code class="so-code">meta[name=&quot;viewport&quot;]</code></p>
+<p class="so-sub">要素の html</p>
+<pre class="so-code">&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, user-scalable=no&quot;&gt;</pre>
+<p class="so-sub">axe-core の指摘</p>
+<pre class="so-code pre-wrap">次のいずれかを修正します:
+  &lt;meta&gt;タグのuser-scalable=noがモバイルデバイスでの拡大を無効にします</pre>
+</div>
+<div class="so-card" id="V008">
+<p><span class="so-tag so-tag-warn">軽微</span> <strong>V008</strong> サーバーサイドのイメージマップを使用してはなりません</p>
+<p class="so-sub">規則 <a href="https://dequeuniversity.com/rules/axe/4.14/server-side-image-map?application=playwright&amp;lang=ja">server-side-image-map</a> / WCAG 2.1.1</p>
+<p class="so-sub">要素の対象</p>
+<p><code class="so-code">#map</code></p>
+<p class="so-sub">要素の html</p>
+<pre class="so-code">&lt;img id=&quot;map&quot; src=&quot;map.png&quot; alt=&quot;店の地図&quot; ismap&gt;</pre>
+<p class="so-sub">axe-core の指摘</p>
+<pre class="so-code pre-wrap">次のいずれかを修正します:
+  要素が存在します</pre>
 </div>
 <h3>要確認(1 件)</h3>
 <p class="so-sub">axe-core が自動では決められなかった項目です。人が画面を見て、違反かどうかを決めます。</p>
