@@ -282,6 +282,8 @@ main { max-width: 720px; margin: 0 auto; padding: var(--so-space-3xl) var(--so-s
 .item ul, .item ol { padding-left: 1.5em; }
 .item li { margin-bottom: var(--so-space-sm); overflow-wrap: anywhere; }
 .item li p { margin: var(--so-space-sm) 0 var(--so-space-xs); }
+.item details { margin-top: var(--so-space-lg); }
+.item summary { cursor: pointer; }
 .dl { display: inline-flex; align-items: center; text-decoration: none; }
 pre { margin: 0; padding: var(--so-space-md); overflow-x: auto; font: var(--so-text-code)/var(--so-leading-code) var(--so-mono); background: var(--so-code); border-radius: var(--so-radius-sm); }
 code { font-family: var(--so-mono); font-size: var(--so-text-code); }
@@ -291,26 +293,333 @@ code { font-family: var(--so-mono); font-size: var(--so-text-code); }
 <main>
 <h1>スキルのダウンロード</h1>
 <p>Claude Code のスキルを、目的ごとにまとめて入れられます。</p>
+<p>どの目的も、スキルの置き場所の <code>agent-toolkit</code> のフォルダに入ります。2 つ以上入れても、共通のファイルは 1 つにまとまります。フォルダは、分けずにそのまま置いてください。</p>
 <section class="so-card item">
-<h2>設計書の仕様の引き継ぎを確かめる</h2>
-<p>要件、設計、コード、テストのつながりを仕様管理票にまとめ、抜けとずれを出す。</p>
+<h2>設計書を AI に渡せるか確かめる</h2>
+<p>設計書が AI に推測させずに実装まで進めさせられるかと、基本設計が詳細設計に引き継がれたかを点検する。</p>
 <ul>
-<li><b>設計の文書とコードから、仕様管理票を作る</b><br><span class="so-sub">/spec-ledger:generating-specification-ledger</span></li>
-<li><b>仕様管理票をもとに、抜けとずれを出す</b><br><span class="so-sub">/spec-ledger:reconciling-specification-layers</span></li>
+<li><b>設計書を AI に渡せるか点検する</b><br><span class="so-sub">/agent-toolkit:checking-design-document-for-ai-input</span></li>
+<li><b>基本設計と詳細設計を突き合わせる</b><br><span class="so-sub">/agent-toolkit:checking-detailed-design-against-basic-design</span></li>
 </ul>
-<a class="so-btn-primary dl" href="downloads/spec-ledger.zip" download>ダウンロード</a>
-<p class="so-sub">spec-ledger.zip(0.5 MB)</p>
-<h3>入れ方</h3>
+<p class="so-sub">先に要るもの: Claude Code と Node.js</p>
+<a class="so-btn-primary dl" href="downloads/design-doc-check.zip" download>ダウンロード</a>
+<p class="so-sub">design-doc-check.zip(0.3 MB)</p>
+<details>
+<summary>入れ方</summary>
 <ol>
 <li>上のボタンで zip を保存します。</li>
 <li>保存した zip を、スキルのフォルダに展開します。
 <p class="so-sub">Mac(ターミナル)</p>
-<pre>mkdir -p ~/.claude/skills &amp;&amp; cd ~/Downloads &amp;&amp; if [ -f spec-ledger.zip ]; then unzip -o spec-ledger.zip -d ~/.claude/skills; else cp -R spec-ledger ~/.claude/skills/; fi</pre>
+<pre>cd ~/Downloads &amp;&amp; if [ -f design-doc-check.zip ]; then unzip -oq design-doc-check.zip; fi &amp;&amp; mkdir -p ~/.claude/skills &amp;&amp; cp -R design-doc-check/agent-toolkit ~/.claude/skills/</pre>
 <p class="so-sub">Windows(PowerShell)</p>
-<pre>Expand-Archive -Force "$HOME\Downloads\spec-ledger.zip" "$HOME\.claude\skills"</pre></li>
-<li>Claude Code を開き直します。<code>/spec-ledger:</code> と入力すると、2 つのスキルが出ます。</li>
+<pre>cd "$HOME\Downloads"; Expand-Archive -Force design-doc-check.zip .; mkdir -Force "$HOME\.claude\skills" | Out-Null; Copy-Item -Recurse -Force design-doc-check\agent-toolkit "$HOME\.claude\skills\"</pre></li>
+<li>Claude Code を開き直して、最初の依頼を送ります。
+<pre>docs/基本設計/貸出機能.md を基本設計として AI への入力の点検をして</pre></li>
 </ol>
-<p class="so-sub">スキルは共通のファイルを一緒に使います。<code>spec-ledger</code> のフォルダは、分けずにそのまま置いてください。</p>
+</details>
+</section>
+<section class="so-card item">
+<h2>設計書の仕様の引き継ぎを仕様のトレーサビリティで確かめる</h2>
+<p>要件、基本設計、詳細設計の記載をつないだ仕様のトレーサビリティを作り、文書が変わるたびに抜けとずれを機械だけで出す。</p>
+<ul>
+<li><b>設計書、コード、テストから、番号と仕様の疎通の表(仕様管理票)を作る</b><br><span class="so-sub">/agent-toolkit:generating-specification-ledger</span></li>
+<li><b>仕様管理票を今の設計書、コード、テストと突き合わせ、抜けとずれを出す</b><br><span class="so-sub">/agent-toolkit:reconciling-specification-layers</span></li>
+</ul>
+<p class="so-sub">先に要るもの: Claude Code と Node.js</p>
+<a class="so-btn-primary dl" href="downloads/spec-ledger.zip" download>ダウンロード</a>
+<p class="so-sub">spec-ledger.zip(0.7 MB)</p>
+<details>
+<summary>入れ方</summary>
+<ol>
+<li>上のボタンで zip を保存します。</li>
+<li>保存した zip を、スキルのフォルダに展開します。
+<p class="so-sub">Mac(ターミナル)</p>
+<pre>cd ~/Downloads &amp;&amp; if [ -f spec-ledger.zip ]; then unzip -oq spec-ledger.zip; fi &amp;&amp; mkdir -p ~/.claude/skills &amp;&amp; cp -R spec-ledger/agent-toolkit ~/.claude/skills/</pre>
+<p class="so-sub">Windows(PowerShell)</p>
+<pre>cd "$HOME\Downloads"; Expand-Archive -Force spec-ledger.zip .; mkdir -Force "$HOME\.claude\skills" | Out-Null; Copy-Item -Recurse -Force spec-ledger\agent-toolkit "$HOME\.claude\skills\"</pre></li>
+<li>Claude Code を開き直して、最初の依頼を送ります。
+<pre>設計の文書は docs/、コードは src/、テストは tests/ にあります。仕様管理票を作って。</pre></li>
+</ol>
+</details>
+</section>
+<section class="so-card item">
+<h2>プロジェクトにデザインの仕組み(DESIGN.md と lint の hook)を入れる</h2>
+<p>画面の見た目の現状を調べ、動いている画面で測って補い、ルールの文書から決定の記録を作り、DESIGN.md とデザインシステムの HTML を作り、DESIGN.md の値を lint の規則に写して Claude Code の hook に登録する。</p>
+<ul>
+<li><b>画面の見た目の現状調査をする</b><br><span class="so-sub">/agent-toolkit:reporting-repository-design-inventory</span></li>
+<li><b>E2E の利用者のファイルを書く</b><br><span class="so-sub">/agent-toolkit:generating-e2e-users-template</span></li>
+<li><b>E2E テストを実行する仕組みを作る</b><br><span class="so-sub">/agent-toolkit:setting-up-e2e-test-harness</span></li>
+<li><b>画面を開いて測った見た目を、現状調査結果に補う</b><br><span class="so-sub">/agent-toolkit:reporting-measured-screen-appearance</span></li>
+<li><b>値の正本と部品の作りを人が決めて、決定の記録を作る</b><br><span class="so-sub">/agent-toolkit:generating-design-decision-record</span></li>
+<li><b>決定の記録から DESIGN.md とデザインシステムの HTML を作る</b><br><span class="so-sub">/agent-toolkit:generating-design-md-and-system-html</span></li>
+<li><b>DESIGN.md の規則を lint の規則に写し、Claude Code の hook に登録する</b><br><span class="so-sub">/agent-toolkit:setting-up-design-md-lint-hook</span></li>
+</ul>
+<p class="so-sub">先に要るもの: Claude Code と Node.js と npm(画面を開くスキルが、使うときに Playwright とブラウザを入れるか聞きます)</p>
+<a class="so-btn-primary dl" href="downloads/design-md-setup.zip" download>ダウンロード</a>
+<p class="so-sub">design-md-setup.zip(2.4 MB)</p>
+<details>
+<summary>入れ方</summary>
+<ol>
+<li>上のボタンで zip を保存します。</li>
+<li>保存した zip を、スキルのフォルダに展開します。
+<p class="so-sub">Mac(ターミナル)</p>
+<pre>cd ~/Downloads &amp;&amp; if [ -f design-md-setup.zip ]; then unzip -oq design-md-setup.zip; fi &amp;&amp; mkdir -p ~/.claude/skills &amp;&amp; cp -R design-md-setup/agent-toolkit ~/.claude/skills/</pre>
+<p class="so-sub">Windows(PowerShell)</p>
+<pre>cd "$HOME\Downloads"; Expand-Archive -Force design-md-setup.zip .; mkdir -Force "$HOME\.claude\skills" | Out-Null; Copy-Item -Recurse -Force design-md-setup\agent-toolkit "$HOME\.claude\skills\"</pre></li>
+<li>Claude Code を開き直して、最初の依頼を送ります。
+<pre>このプロジェクトの画面の見た目の現状を調べて。</pre></li>
+</ol>
+</details>
+</section>
+<section class="so-card item">
+<h2>画面を DESIGN.md と規格で検査して直す</h2>
+<p>画面を DESIGN.md で照合して頼んだ指摘だけを直し、ブラウザで表示した画面を axe-core で WCAG(世界基準のアクセシビリティの規格)の観点で検査し、前回の画面の写真と比べて見た目の差を見つける。</p>
+<ul>
+<li><b>E2E の利用者のファイルを書く</b><br><span class="so-sub">/agent-toolkit:generating-e2e-users-template</span></li>
+<li><b>E2E テストを実行する仕組みを作る</b><br><span class="so-sub">/agent-toolkit:setting-up-e2e-test-harness</span></li>
+<li><b>画面を DESIGN.md と照合する</b><br><span class="so-sub">/agent-toolkit:checking-ui-against-design-md</span></li>
+<li><b>照合の指摘を直す</b><br><span class="so-sub">/agent-toolkit:fixing-ui-against-design-md</span></li>
+<li><b>画面を直す作業の前と後の画面を撮り、どう変わったかをレポートにする</b><br><span class="so-sub">/agent-toolkit:recording-screen-changes</span></li>
+<li><b>表示した画面を axe-core で検査する</b><br><span class="so-sub">/agent-toolkit:checking-ui-accessibility-with-axe-core</span></li>
+<li><b>VRT(前回の画面の写真と今の画面の写真を比べる検査)で、見た目の差を検査する</b><br><span class="so-sub">/agent-toolkit:reconciling-ui-screenshots</span></li>
+</ul>
+<p class="so-sub">先に要るもの: Claude Code と Node.js と npm(画面を開くスキルが、使うときに Playwright とブラウザを入れるか聞きます)。プロジェクトの DESIGN.md</p>
+<a class="so-btn-primary dl" href="downloads/design-md-check.zip" download>ダウンロード</a>
+<p class="so-sub">design-md-check.zip(2.8 MB)</p>
+<details>
+<summary>入れ方</summary>
+<ol>
+<li>上のボタンで zip を保存します。</li>
+<li>保存した zip を、スキルのフォルダに展開します。
+<p class="so-sub">Mac(ターミナル)</p>
+<pre>cd ~/Downloads &amp;&amp; if [ -f design-md-check.zip ]; then unzip -oq design-md-check.zip; fi &amp;&amp; mkdir -p ~/.claude/skills &amp;&amp; cp -R design-md-check/agent-toolkit ~/.claude/skills/</pre>
+<p class="so-sub">Windows(PowerShell)</p>
+<pre>cd "$HOME\Downloads"; Expand-Archive -Force design-md-check.zip .; mkdir -Force "$HOME\.claude\skills" | Out-Null; Copy-Item -Recurse -Force design-md-check\agent-toolkit "$HOME\.claude\skills\"</pre></li>
+<li>Claude Code を開き直して、最初の依頼を送ります。
+<pre>DESIGN.md で src/pages/login.tsx の画面を突き合わせて、修正まで進めて。画面のパス: /login</pre></li>
+</ol>
+</details>
+</section>
+<section class="so-card item">
+<h2>繰り返し出た画面の指摘を DESIGN.md の規則に反映する仕組みを取り入れる</h2>
+<p>画面の検査で繰り返し出た指摘を数え、DESIGN.md の決定の記録に規則を加える案、lint の規則へ移す案、使われなくなった規則を消す案を作り、承認された案だけを決定の記録に書く。</p>
+<ul>
+<li><b>繰り返し出た指摘を、DESIGN.md の決定の記録に反映する</b><br><span class="so-sub">/agent-toolkit:managing-design-md-rules-from-review-findings</span></li>
+</ul>
+<p class="so-sub">先に要るもの: Claude Code と Node.js と git。プロジェクトの DESIGN.md</p>
+<a class="so-btn-primary dl" href="downloads/design-md-feedback.zip" download>ダウンロード</a>
+<p class="so-sub">design-md-feedback.zip(0.4 MB)</p>
+<details>
+<summary>入れ方</summary>
+<ol>
+<li>上のボタンで zip を保存します。</li>
+<li>保存した zip を、スキルのフォルダに展開します。
+<p class="so-sub">Mac(ターミナル)</p>
+<pre>cd ~/Downloads &amp;&amp; if [ -f design-md-feedback.zip ]; then unzip -oq design-md-feedback.zip; fi &amp;&amp; mkdir -p ~/.claude/skills &amp;&amp; cp -R design-md-feedback/agent-toolkit ~/.claude/skills/</pre>
+<p class="so-sub">Windows(PowerShell)</p>
+<pre>cd "$HOME\Downloads"; Expand-Archive -Force design-md-feedback.zip .; mkdir -Force "$HOME\.claude\skills" | Out-Null; Copy-Item -Recurse -Force design-md-feedback\agent-toolkit "$HOME\.claude\skills\"</pre></li>
+<li>Claude Code を開き直して、最初の依頼を送ります。
+<pre>繰り返し出ている指摘を DESIGN.md の規則に戻して。lint も見て。</pre></li>
+</ol>
+</details>
+</section>
+<section class="so-card item">
+<h2>テストケースを作る</h2>
+<p>単体はテストベースから、結合と総合はシナリオから、テストケースの JSON とテスト仕様書の HTML を作り、仮に決めた点を決める。</p>
+<ul>
+<li><b>テストの入力の定義を管理する</b><br><span class="so-sub">/agent-toolkit:managing-test-input-definition</span></li>
+<li><b>業務の流れから結合と総合のテストシナリオを作る</b><br><span class="so-sub">/agent-toolkit:designing-business-flow-test-scenarios</span></li>
+<li><b>ブラックボックスのテストケースを作る</b><br><span class="so-sub">/agent-toolkit:designing-black-box-test-cases</span></li>
+<li><b>テストケースの仮に決めた点を使う人と決める</b><br><span class="so-sub">/agent-toolkit:setting-up-test-case-provisional-values</span></li>
+</ul>
+<p class="so-sub">先に要るもの: Claude Code と Node.js と npm(画面を開くスキルが、使うときに Playwright とブラウザを入れるか聞きます)</p>
+<a class="so-btn-primary dl" href="downloads/test-cases.zip" download>ダウンロード</a>
+<p class="so-sub">test-cases.zip(1.7 MB)</p>
+<details>
+<summary>入れ方</summary>
+<ol>
+<li>上のボタンで zip を保存します。</li>
+<li>保存した zip を、スキルのフォルダに展開します。
+<p class="so-sub">Mac(ターミナル)</p>
+<pre>cd ~/Downloads &amp;&amp; if [ -f test-cases.zip ]; then unzip -oq test-cases.zip; fi &amp;&amp; mkdir -p ~/.claude/skills &amp;&amp; cp -R test-cases/agent-toolkit ~/.claude/skills/</pre>
+<p class="so-sub">Windows(PowerShell)</p>
+<pre>cd "$HOME\Downloads"; Expand-Archive -Force test-cases.zip .; mkdir -Force "$HOME\.claude\skills" | Out-Null; Copy-Item -Recurse -Force test-cases\agent-toolkit "$HOME\.claude\skills\"</pre></li>
+<li>Claude Code を開き直して、最初の依頼を送ります。
+<pre>docs/入力の定義.json を確かめて。</pre></li>
+</ol>
+</details>
+</section>
+<section class="so-card item">
+<h2>E2E テストを流す</h2>
+<p>利用者のファイルと実行の仕組みとテストデータを用意し、テストケースの全行を E2E テストで流す。</p>
+<ul>
+<li><b>E2E の利用者のファイルを書く</b><br><span class="so-sub">/agent-toolkit:generating-e2e-users-template</span></li>
+<li><b>E2E テストを実行する仕組みを作る</b><br><span class="so-sub">/agent-toolkit:setting-up-e2e-test-harness</span></li>
+<li><b>E2E テストのテストデータを計画する</b><br><span class="so-sub">/agent-toolkit:setting-up-e2e-test-data</span></li>
+<li><b>E2E テストを全行流す</b><br><span class="so-sub">/agent-toolkit:automating-e2e-test-execution</span></li>
+</ul>
+<p class="so-sub">先に要るもの: Claude Code と Node.js と npm(画面を開くスキルが、使うときに Playwright とブラウザを入れるか聞きます)</p>
+<a class="so-btn-primary dl" href="downloads/e2e-test.zip" download>ダウンロード</a>
+<p class="so-sub">e2e-test.zip(2.4 MB)</p>
+<details>
+<summary>入れ方</summary>
+<ol>
+<li>上のボタンで zip を保存します。</li>
+<li>保存した zip を、スキルのフォルダに展開します。
+<p class="so-sub">Mac(ターミナル)</p>
+<pre>cd ~/Downloads &amp;&amp; if [ -f e2e-test.zip ]; then unzip -oq e2e-test.zip; fi &amp;&amp; mkdir -p ~/.claude/skills &amp;&amp; cp -R e2e-test/agent-toolkit ~/.claude/skills/</pre>
+<p class="so-sub">Windows(PowerShell)</p>
+<pre>cd "$HOME\Downloads"; Expand-Archive -Force e2e-test.zip .; mkdir -Force "$HOME\.claude\skills" | Out-Null; Copy-Item -Recurse -Force e2e-test\agent-toolkit "$HOME\.claude\skills\"</pre></li>
+<li>Claude Code を開き直して、最初の依頼を送ります。
+<pre>このプロジェクトの既存の利用者で、E2E の利用者のファイルを作って。</pre></li>
+</ol>
+</details>
+</section>
+<section class="so-card item">
+<h2>画面を悪いデータで壊して、崩れを見る</h2>
+<p>長い文字や空のデータを画面に入れ、5 つの条件で崩れを測ってレポートにし、頼んだ崩れだけを直す。DB に行を追加して試すときと、直しを写真で確かめるときは、先に E2E テストの準備の一式を作る。</p>
+<ul>
+<li><b>E2E の利用者のファイルを書く</b><br><span class="so-sub">/agent-toolkit:generating-e2e-users-template</span></li>
+<li><b>E2E テストを実行する仕組みを作る</b><br><span class="so-sub">/agent-toolkit:setting-up-e2e-test-harness</span></li>
+<li><b>最悪のデータで画面の崩れを見る</b><br><span class="so-sub">/agent-toolkit:checking-ui-breakage</span></li>
+<li><b>最悪のデータで見つけた崩れを直す</b><br><span class="so-sub">/agent-toolkit:fixing-ui-breakage</span></li>
+<li><b>画面を直す作業の前と後の画面を撮り、どう変わったかをレポートにする</b><br><span class="so-sub">/agent-toolkit:recording-screen-changes</span></li>
+</ul>
+<p class="so-sub">先に要るもの: Claude Code と Node.js と npm(画面を開くスキルが、使うときに Playwright とブラウザを入れるか聞きます)</p>
+<a class="so-btn-primary dl" href="downloads/ui-breakage.zip" download>ダウンロード</a>
+<p class="so-sub">ui-breakage.zip(2.6 MB)</p>
+<details>
+<summary>入れ方</summary>
+<ol>
+<li>上のボタンで zip を保存します。</li>
+<li>保存した zip を、スキルのフォルダに展開します。
+<p class="so-sub">Mac(ターミナル)</p>
+<pre>cd ~/Downloads &amp;&amp; if [ -f ui-breakage.zip ]; then unzip -oq ui-breakage.zip; fi &amp;&amp; mkdir -p ~/.claude/skills &amp;&amp; cp -R ui-breakage/agent-toolkit ~/.claude/skills/</pre>
+<p class="so-sub">Windows(PowerShell)</p>
+<pre>cd "$HOME\Downloads"; Expand-Archive -Force ui-breakage.zip .; mkdir -Force "$HOME\.claude\skills" | Out-Null; Copy-Item -Recurse -Force ui-breakage\agent-toolkit "$HOME\.claude\skills\"</pre></li>
+<li>Claude Code を開き直して、最初の依頼を送ります。
+<pre>src/会員の一覧.html の画面の崩れを、最悪のデータで確かめて。</pre></li>
+</ol>
+</details>
+</section>
+<section class="so-card item">
+<h2>AI の書く文を読みやすく揃える</h2>
+<p>textlint の禁止語の検査(機械)と、規約集の規則と直し方での照合と直し(AI の推論)の 2 段で、md と HTML の文を揃える。</p>
+<ul>
+<li><b>Claude Code に textlint の仕組み(本体、禁止語の検査、2 つのフィルタ)を導入し、禁止語を管理する</b><br><span class="so-sub">/agent-toolkit:managing-textlint-banned-words</span></li>
+<li><b>Markdown を textlint で検査し、指摘の箇所に波線を引いた HTML を出す</b><br><span class="so-sub">/agent-toolkit:reporting-textlint-findings</span></li>
+<li><b>レビュアー 2 人が md と HTML を規約集に突き合わせる</b><br><span class="so-sub">/agent-toolkit:checking-text-with-rules</span></li>
+<li><b>Claude Code がレビュアーの指摘で md と HTML を直す</b><br><span class="so-sub">/agent-toolkit:fixing-text-with-rules</span></li>
+</ul>
+<p class="so-sub">先に要るもの: Claude Code と Node.js と npm(textlint を使うスキルが、使うときに入れるか聞きます)</p>
+<a class="so-btn-primary dl" href="downloads/text-check.zip" download>ダウンロード</a>
+<p class="so-sub">text-check.zip(0.5 MB)</p>
+<details>
+<summary>入れ方</summary>
+<ol>
+<li>上のボタンで zip を保存します。</li>
+<li>保存した zip を、スキルのフォルダに展開します。
+<p class="so-sub">Mac(ターミナル)</p>
+<pre>cd ~/Downloads &amp;&amp; if [ -f text-check.zip ]; then unzip -oq text-check.zip; fi &amp;&amp; mkdir -p ~/.claude/skills &amp;&amp; cp -R text-check/agent-toolkit ~/.claude/skills/</pre>
+<p class="so-sub">Windows(PowerShell)</p>
+<pre>cd "$HOME\Downloads"; Expand-Archive -Force text-check.zip .; mkdir -Force "$HOME\.claude\skills" | Out-Null; Copy-Item -Recurse -Force text-check\agent-toolkit "$HOME\.claude\skills\"</pre></li>
+<li>Claude Code を開き直して、最初の依頼を送ります。
+<pre>textlint の禁止語に「爆速」を追加して。設定のフォルダは config/textlint。</pre></li>
+</ol>
+</details>
+</section>
+<section class="so-card item">
+<h2>並行するセッションを見回る</h2>
+<p>セッションの状態を名前に付け、タスクごとの状態と進捗の表を作る。</p>
+<ul>
+<li><b>セッションの状態を見回る</b><br><span class="so-sub">/agent-toolkit:triaging-sessions</span></li>
+<li><b>並行セッションのタスクをまとめる</b><br><span class="so-sub">/agent-toolkit:managing-session-tasks</span></li>
+</ul>
+<p class="so-sub">先に要るもの: Claude Code と Node.js</p>
+<a class="so-btn-primary dl" href="downloads/session-watch.zip" download>ダウンロード</a>
+<p class="so-sub">session-watch.zip(0.1 MB)</p>
+<details>
+<summary>入れ方</summary>
+<ol>
+<li>上のボタンで zip を保存します。</li>
+<li>保存した zip を、スキルのフォルダに展開します。
+<p class="so-sub">Mac(ターミナル)</p>
+<pre>cd ~/Downloads &amp;&amp; if [ -f session-watch.zip ]; then unzip -oq session-watch.zip; fi &amp;&amp; mkdir -p ~/.claude/skills &amp;&amp; cp -R session-watch/agent-toolkit ~/.claude/skills/</pre>
+<p class="so-sub">Windows(PowerShell)</p>
+<pre>cd "$HOME\Downloads"; Expand-Archive -Force session-watch.zip .; mkdir -Force "$HOME\.claude\skills" | Out-Null; Copy-Item -Recurse -Force session-watch\agent-toolkit "$HOME\.claude\skills\"</pre></li>
+<li>Claude Code を開き直して、最初の依頼を送ります。
+<pre>セッションを整理して。</pre></li>
+</ol>
+</details>
+</section>
+<section class="so-card item">
+<h2>本日の成果を報告する</h2>
+<p>当日の作業から、調べて分かったことと決まったことを短く報告する。</p>
+<ul>
+<li><b>本日の成果を報告する</b><br><span class="so-sub">/agent-toolkit:reporting-daily-results</span></li>
+</ul>
+<p class="so-sub">先に要るもの: Claude Code と Node.js と git</p>
+<a class="so-btn-primary dl" href="downloads/daily-report.zip" download>ダウンロード</a>
+<p class="so-sub">daily-report.zip(0.3 MB)</p>
+<details>
+<summary>入れ方</summary>
+<ol>
+<li>上のボタンで zip を保存します。</li>
+<li>保存した zip を、スキルのフォルダに展開します。
+<p class="so-sub">Mac(ターミナル)</p>
+<pre>cd ~/Downloads &amp;&amp; if [ -f daily-report.zip ]; then unzip -oq daily-report.zip; fi &amp;&amp; mkdir -p ~/.claude/skills &amp;&amp; cp -R daily-report/agent-toolkit ~/.claude/skills/</pre>
+<p class="so-sub">Windows(PowerShell)</p>
+<pre>cd "$HOME\Downloads"; Expand-Archive -Force daily-report.zip .; mkdir -Force "$HOME\.claude\skills" | Out-Null; Copy-Item -Recurse -Force daily-report\agent-toolkit "$HOME\.claude\skills\"</pre></li>
+<li>Claude Code を開き直して、最初の依頼を送ります。
+<pre>今日の成果を報告して。</pre></li>
+</ol>
+</details>
+</section>
+<section class="so-card item">
+<h2>Mermaid の図を読める HTML にする</h2>
+<p>Mermaid の図を含む md を、拡大と移動ができる 1 ページの HTML にする。</p>
+<ul>
+<li><b>Mermaid の md を HTML にする</b><br><span class="so-sub">/agent-toolkit:converting-mermaid-md-to-html</span></li>
+</ul>
+<p class="so-sub">先に要るもの: Claude Code と Node.js と npm(使うときに Hugo を入れるか聞きます)</p>
+<a class="so-btn-primary dl" href="downloads/mermaid-html.zip" download>ダウンロード</a>
+<p class="so-sub">mermaid-html.zip(0.1 MB)</p>
+<details>
+<summary>入れ方</summary>
+<ol>
+<li>上のボタンで zip を保存します。</li>
+<li>保存した zip を、スキルのフォルダに展開します。
+<p class="so-sub">Mac(ターミナル)</p>
+<pre>cd ~/Downloads &amp;&amp; if [ -f mermaid-html.zip ]; then unzip -oq mermaid-html.zip; fi &amp;&amp; mkdir -p ~/.claude/skills &amp;&amp; cp -R mermaid-html/agent-toolkit ~/.claude/skills/</pre>
+<p class="so-sub">Windows(PowerShell)</p>
+<pre>cd "$HOME\Downloads"; Expand-Archive -Force mermaid-html.zip .; mkdir -Force "$HOME\.claude\skills" | Out-Null; Copy-Item -Recurse -Force mermaid-html\agent-toolkit "$HOME\.claude\skills\"</pre></li>
+<li>Claude Code を開き直して、最初の依頼を送ります。
+<pre>docs/flow.md を HTML に変換して。出力先は docs/flow-html。</pre></li>
+</ol>
+</details>
+</section>
+<section class="so-card item">
+<h2>プロジェクトへ渡すフォルダの説明を作る</h2>
+<p>プロジェクトへ渡すフォルダを受け取った人が、何が入っていて、どこに置き、どう使い始め、何に気を付けるかを、1 枚だけで分かる説明の HTML を作る。</p>
+<ul>
+<li><b>プロジェクトへ渡す納品物の説明のHTMLを作る</b><br><span class="so-sub">/agent-toolkit:generating-handover-page</span></li>
+</ul>
+<p class="so-sub">先に要るもの: Claude Code と Node.js と npm(画面を開くスキルが、使うときに Playwright とブラウザを入れるか聞きます)</p>
+<a class="so-btn-primary dl" href="downloads/handover-page.zip" download>ダウンロード</a>
+<p class="so-sub">handover-page.zip(0.3 MB)</p>
+<details>
+<summary>入れ方</summary>
+<ol>
+<li>上のボタンで zip を保存します。</li>
+<li>保存した zip を、スキルのフォルダに展開します。
+<p class="so-sub">Mac(ターミナル)</p>
+<pre>cd ~/Downloads &amp;&amp; if [ -f handover-page.zip ]; then unzip -oq handover-page.zip; fi &amp;&amp; mkdir -p ~/.claude/skills &amp;&amp; cp -R handover-page/agent-toolkit ~/.claude/skills/</pre>
+<p class="so-sub">Windows(PowerShell)</p>
+<pre>cd "$HOME\Downloads"; Expand-Archive -Force handover-page.zip .; mkdir -Force "$HOME\.claude\skills" | Out-Null; Copy-Item -Recurse -Force handover-page\agent-toolkit "$HOME\.claude\skills\"</pre></li>
+<li>Claude Code を開き直して、最初の依頼を送ります。
+<pre>渡す一式/一式の設定.json から、渡す一式/ の説明の HTML を作って。</pre></li>
+</ol>
+</details>
 </section>
 <p class="so-sub"><a href="スキルと規約の一覧.html">スキルと規約の一覧を見る</a></p>
 </main>

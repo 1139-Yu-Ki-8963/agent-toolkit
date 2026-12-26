@@ -1,101 +1,272 @@
 #!/usr/bin/env node
-// 目的: payload のスキルから、目的ごとのプラグインの zip と、ダウンロードのページを作る。
-//   複数のスキルが同じ中身で持つファイルは、zip の中の shared/ に 1 つだけ置き、スキルの側の参照を shared/ に書き換える。
+// 目的: payload のスキルから、目的ごとの zip と、ダウンロードのページを作る。
+//   どの zip も、同じ 1 つのプラグイン(download-sets.mjs の KIT)のフォルダを持つ。複数のスキルが同じ中身で持つファイルとツールは、
+//   shared/<版>/ に 1 つだけ置く。版は共通の中身から決まるので、中身の違う zip を後から入れても、前に入れたスキルは前の版を読み続ける。
 // 使い方: node scripts/build-downloads.mjs [--check] [--out <フォルダ>]
 //   --check: 書かずに、今の zip かページが、payload から作ったものと違えば終了コード 1 で終わる
 //   --out <フォルダ>: 確かめ用に、zip にする前のフォルダも書き出す
-// 読むもの: payload/skills/ のスキルと LICENSE、共通の CSS(payload/skills/.claude/skills/generating-specification-ledger/assets/skill-output.css)
-// 書くもの: payload/downloads/<プラグインの名前>.zip、payload/スキルのダウンロード.html
-// 終了コード: 0 は成功。1 は、--check で違いがあるか、組み立てたあとに切れた参照がある
+// 読むもの: payload/*/.claude/skills/ のスキル、payload/skills/LICENSE、catalog/データ/目的.json、scripts/skill-catalog.json、scripts/download-tools/(一緒に配るツール)
+// 書くもの: payload/downloads/<zip の名前>.zip、payload/スキルのダウンロード.html
+// 終了コード: 0 は成功。1 は、--check で違いがあるか、組み立てたあとに切れた参照か、外したツールの準備の文の残りがある
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { execFileSync } from 'node:child_process';
-import { PLUGINS, macCommand, winCommand } from './download-sets.mjs';
+import { KIT, PLUGINS, macCommand, winCommand } from './download-sets.mjs';
+import { parse } from './download-tools/acorn/dist/acorn.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const SKILLS = 'payload/skills/.claude/skills';
+const TOOLS = 'scripts/download-tools';
 const PAGE = 'payload/スキルのダウンロード.html';
 const HERE_MARK = '<SKILL.md があるフォルダ>';
+const problems = [];
 
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel));
+const readJson = (rel) => JSON.parse(read(rel).toString());
 // 公開のコマンドは、写したファイルを git add する前にこのスクリプトを呼ぶので、まだ追加していないファイルも読む
-const skillFiles = (skill) => new Map([...new Set(execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard', `${SKILLS}/${skill}`], { cwd: ROOT, encoding: 'utf8' })
-  .split('\0'))].filter((f) => f && fs.existsSync(path.join(ROOT, f))).sort().map((f) => [f.slice(`${SKILLS}/${skill}/`.length), read(f)]));
+const listFiles = (dir) => new Map([...new Set(execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard', dir], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 })
+  .split('\0'))].filter((f) => f && fs.existsSync(path.join(ROOT, f))).sort().map((f) => [f.slice(dir.length + 1), read(f)]));
+const hash = (body) => crypto.createHash('sha256').update(body).digest('hex');
 
-// スクリプトの参照のうち、shared/ に移したファイルを指すものを書き換える
-function rewriteScript(text, rel, shared) {
-  const dir = path.posix.dirname(rel);
-  const depth = dir.split('/').length;
-  const toShared = `${'../'.repeat(depth + 2)}shared/`;
-  const fallback = (found, sub, name) => `[${found}, path.join(import.meta.dirname, '${toShared}${sub}', ${name})].find((p) => fs.existsSync(p))`;
-  return text
-    .replace(/(['"])(\.\.?\/[^'"\n]+)\1/g, (m, q, p) => {
-      const target = path.posix.normalize(`${dir}/${p}`);
-      return shared.has(target) ? `${q}${toShared}${target}${q}` : m;
-    })
-    .replace(/path\.join\((HERE|here), *((?:'\.\.', *)*)'(assets|references|scripts)', *'([^']+)'/g, (m, base, up, sub, file) =>
-      (shared.has(`${sub}/${file}`) ? `path.join(${base}, ${up}'..', '..', 'shared', '${sub}', '${file}'` : m))
-    .replace(/path\.join\((path\.dirname\(fileURLToPath\(import\.meta\.url\)\)), '\.\.', '([^']+\.mjs)'\)/g, (m, base, file) =>
-      (shared.has(`scripts/${file}`) ? `path.join(${base}, '${toShared}scripts', '${file}')` : m))
-    // 名前を変数で受ける所は、スキルの中になければ shared/ を見る
-    .replace(/path\.join\((?:SCRIPTS|here), name\)|path\.join\(here, '\.\.', name\)|path\.join\(SKILL, 'scripts', name\)/g, (m) => fallback(m, 'scripts', 'name'))
-    .replace("path.join(HERE, '..', 'references', `${name}.schema.json`)", (m) => `${fallback(m, 'references', '`${name}.schema.json`')} ?? ${m}`)
-    // スキルを写して流すテストは、shared/ も同じ並びで写す
-    .replace("const copy = path.join(tmp, 'スキルの写し');", "const copy = path.join(tmp, 'skills', 'スキルの写し');\n  fs.cpSync(path.join(SCRIPTS, '../../../shared'), path.join(tmp, 'shared'), { recursive: true });")
-    .replace("path.join(SCRIPTS, '..', '.tools')", "path.join(SCRIPTS, '../../../shared/.tools')");
+// ---- 目的とスキル ----
+const skillAt = new Map(readJson('scripts/skill-catalog.json').folders.flatMap((f) => f.skills.map((s) => [s.name, { dir: `payload/${f.dir}/.claude/skills/${s.name}`, ja: s.ja }])));
+const goals = new Map(readJson('catalog/データ/目的.json').goals.map((g) => [g.name, g]));
+const sets = PLUGINS.map((p) => {
+  const goal = goals.get(p.goal);
+  if (!goal) { console.error(`download-sets.mjs の「${p.goal}」という目的が、目的.json にない`); process.exit(1); }
+  return { ...p, line: goal.line, skills: [...new Set(goal.flow.map((x) => (typeof x === 'string' ? x : x.s)).filter((s) => skillAt.has(s)))] };
+});
+const files = new Map([...new Set(sets.flatMap((s) => s.skills))].sort().map((n) => [n, listFiles(skillAt.get(n).dir)]));
+
+// ---- スクリプトの構文 ----
+// テストの題材のアプリのファイルは、スキルのスクリプトではないので、そのまま配る
+const isScript = (rel) => /^scripts\/.*\.(mjs|js)$/.test(rel) && !/\/(\.fixtures|sample-app|fixtures)\//.test(rel);
+const parseAs = (text, sourceType) => parse(text, { ecmaVersion: 'latest', sourceType, allowHashBang: true, allowReturnOutsideFunction: true });
+const cache = new Map();
+// スクリプトの中の、相対パスの import と require と URL、node:path の読み込み、パスらしい文字列、組み立てたパスの有無を集める
+function scan(body, rel) {
+  const key = hash(body) + path.extname(rel);
+  if (cache.has(key)) return cache.get(key);
+  const text = body.toString(); let esm = rel.endsWith('.mjs'); let tree;
+  // import を書いた .js は、Node.js と同じく ESM として読む
+  try { tree = parseAs(text, esm ? 'module' : 'commonjs'); } catch (e) { if (esm) throw new Error(`${rel}: ${e.message}`); esm = true; tree = parseAs(text, 'module'); }
+  const found = { refs: [], paths: [], strings: [], dirs: [], dynamic: false, esm };
+  const requires = new Set(['require']);
+  const isRequire = (c) => (c.type === 'Identifier' && requires.has(c.name)) || (c.type === 'CallExpression' && c.callee.name === 'createRequire')
+    || (c.type === 'MemberExpression' && c.property.name === 'resolve' && isRequire(c.object));
+  const BASE = /^(HERE|here|__dirname|SKILL\w*|skill|skillDir|ASSETS|REF\w*|SCRIPTS?)$/;
+  const isBase = (n) => (n.type === 'Identifier' ? BASE.test(n.name) : n.type === 'CallExpression' && /import\.meta|__dirname|__filename/.test(text.slice(n.start, n.end)));
+  const source = (n) => {
+    if (n?.type !== 'Literal' || typeof n.value !== 'string') return;
+    if (n.value === 'node:path' || n.value === 'path') found.paths.push(n);
+    else if (/^\.\.?\//.test(n.value)) found.refs.push(n);
+  };
+  const walk = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    if (/^(Import|ExportNamed|ExportAll)Declaration$|^ImportExpression$/.test(n.type)) source(n.source);
+    if (n.type === 'VariableDeclarator' && n.init?.type === 'CallExpression' && n.init.callee.name === 'createRequire' && text.slice(n.init.start, n.init.end).includes('import.meta.url')) requires.add(n.id.name);
+    if (n.type === 'CallExpression' && isRequire(n.callee)) source(n.arguments[0]);
+    if (n.type === 'NewExpression' && n.callee.name === 'URL' && /import\.meta\.url/.test(text.slice(n.start, n.end))) { if (n.arguments[0].type === 'Literal') source(n.arguments[0]); else { found.dynamic = true; if (n.arguments[0].type === 'TemplateLiteral') found.dirs.push(n.arguments[0].quasis[0].value.cooked); else found.byName = true; } }
+    if (n.type === 'CallExpression' && /^(join|resolve)$/.test(n.callee.property?.name ?? n.callee.name ?? '') && n.arguments[0] && isBase(n.arguments[0])
+      && n.arguments.slice(1).some((a) => a.type !== 'Literal')) found.dynamic = true;
+    if (n.type === 'TemplateLiteral' && n.expressions[0] && n.quasis[0].value.raw === '' && isBase(n.expressions[0]) && n.expressions.length > 1) { found.dynamic = true; found.dirs.push(n.quasis[1].value.cooked.replace(/^\//, '')); }
+    if (n.type === 'Literal' && typeof n.value === 'string') found.strings.push(n.value);
+    for (const k in n) if (k !== 'start' && k !== 'end') walk(n[k]);
+  };
+  walk(tree);
+  // 名前を変数で受けて URL にするときは、ファイルの中の、import の行のほかの相対パスの文字列を、読むファイルとする
+  if (found.byName) found.dirs.push(...found.strings.filter((x) => /^\.\.?\/./.test(x) && !found.refs.some((r) => r.value === x)));
+  cache.set(key, found); return found;
 }
 
-// 文書の参照を書き換える。AI がファイルを読むツールで読む文書でも通じるように、SKILL.md があるフォルダからの場所で書く
-function rewriteDoc(text, rel, shared) {
-  const base = `${HERE_MARK}/../../shared`;
-  for (const file of shared) {
-    text = text.split(`${HERE_MARK}/${file}`).join(`${base}/${file}`);
-    text = text.split(`\`${file}\``).join(`\`${base}/${file}\``);
+// ---- 共通のファイル ----
+// スキルのテストが、スキルのフォルダにあることを確かめるファイル。中身が同じでも、そのスキルに残す。スキルの名前がないものは、すべてのスキルに残す
+const KEEP = [
+  [null, ['scripts/e2e-layout.mjs', 'scripts/tests/e2e-layout.test.mjs', 'assets/e2e-layout.json']],
+  ['checking-ui-against-design-md', ['scripts/check-final-outputs.mjs', 'scripts/check-links.mjs', 'scripts/check-shape.mjs', 'scripts/fingerprint.mjs', 'scripts/open-screen.mjs', 'scripts/show-final-report.mjs']],
+  ['checking-ui-breakage', ['scripts/check-final-outputs.mjs']],
+  ['generating-design-md-and-system-html', ['assets/標準のタグの名前.json', 'references/標準のタグの名前.schema.json']],
+  ['reconciling-specification-layers', ['assets/ledger-template.html', 'assets/skill-output-theme.js']],
+  ['reporting-repository-design-inventory', ['assets/標準のタグの名前.json', 'references/標準のタグの名前.schema.json']],
+];
+const isKeep = (skill, rel) => KEEP.some(([s, list]) => (!s || s === skill) && list.includes(rel));
+// 中身が同じスキルが一番多い版を共通にする。共通のファイルが読む先も、同じスキルの組で共通のときだけ移す。スキルごとに中身の違うファイルを読むものは、各スキルに残す
+function decideShared() {
+  // 名前を実行時に決めて URL で読むフォルダのファイルは、共通のフォルダを見る path を通らないので、そのスキルに残す
+  const kept = new Map([...files].map(([skill, m]) => [skill, [...m].filter(([rel]) => isScript(rel)).flatMap(([rel, body]) => scan(body, rel).dirs.map((d) => path.posix.join(path.posix.dirname(rel), d)))]));
+  const versions = new Map();
+  for (const [skill, m] of files) for (const [rel, body] of m) {
+    if (isKeep(skill, rel) || kept.get(skill).some((d) => rel.startsWith(d))) continue;
+    if (rel === 'SKILL.md' || rel === 'guide.html' || /^assets\/guide\/|^samples\//.test(rel)) continue;
+    const v = versions.get(rel) ?? versions.set(rel, new Map()).get(rel); const h = hash(body);
+    v.set(h, [...(v.get(h) ?? []), skill]);
   }
-  // 前提ツールは、プラグインで 1 回だけ入れる
-  return rel === 'SKILL.md' ? text.replace(`+'/.tools'" "${HERE_MARK}"`, `+'/.tools'" "${base}"`) : text;
+  const shared = new Map();
+  for (const [rel, v] of versions) { const best = [...v.values()].sort((a, b) => b.length - a.length || (a[0] < b[0] ? -1 : 1))[0]; if (best.length > 1) shared.set(rel, new Set(best)); }
+  const reads = (rel) => {
+    const [skill] = shared.get(rel); const own = files.get(skill); const body = own.get(rel);
+    if (isScript(rel)) {
+      const s = scan(body, rel);
+      if (s.dynamic) return ['SKILL.md'];
+      const names = new Set(s.strings.map((x) => path.posix.basename(x)));
+      return [...s.refs.map((n) => path.posix.join(path.posix.dirname(rel), n.value)).filter((f) => own.has(f)), ...[...own.keys()].filter((f) => names.has(path.posix.basename(f)) && f !== rel)];
+    }
+    if (rel.endsWith('.md')) { const t = body.toString(); return [...own.keys()].filter((f) => f !== rel && f !== 'SKILL.md' && t.includes(f)); }
+    return [];
+  };
+  const needs = new Map([...shared.keys()].map((rel) => [rel, reads(rel)]));
+  for (let again = true; again;) {
+    again = false;
+    for (const [rel, skills] of shared) if (needs.get(rel).some((f) => !shared.has(f) || [...skills].some((s) => !shared.get(f).has(s)))) { shared.delete(rel); again = true; }
+  }
+  return shared;
+}
+const shared = decideShared();
+
+// ---- 一緒に配るツール ----
+const toolFiles = listFiles(TOOLS);
+const toolNeeds = (name, seen = new Set()) => {
+  if (seen.has(name)) return seen;
+  if (!toolFiles.has(`${name}/package.json`)) { problems.push(`ツール ${name} が ${TOOLS}/ にない`); return seen; }
+  seen.add(name);
+  Object.keys(JSON.parse(toolFiles.get(`${name}/package.json`)).dependencies ?? {}).forEach((d) => toolNeeds(d, seen)); return seen;
+};
+const toolsOf = (skill) => [...new Set([...files.get(skill).get('SKILL.md').toString().matchAll(/^\| ([^|]+) \| スキルごとのツール \|/gm)].map((m) => m[1].trim()))];
+const isKept = (tool) => !toolFiles.has(`${tool}/package.json`);
+
+// 共通のファイルは、スキルのフォルダになければ shared/ を見る path を通して読む
+const SHIM = `'use strict';
+// 目的: node:path の代わりに読む部品。スキルのフォルダの中を指すパスのうち、そこになく、共通のフォルダにあるものだけを、共通のフォルダのパスにする
+const fs = require('node:fs');
+const path = require('node:path');
+const SHARED = __dirname;
+const SKILLS = path.resolve(SHARED, '../../skills') + path.sep;
+function at(p) {
+  if (!p.startsWith(SKILLS) || fs.existsSync(p)) return p;
+  const rest = p.slice(SKILLS.length).split(path.sep).slice(1);
+  const other = rest.length ? path.join(SHARED, ...rest) : p;
+  return rest.length && fs.existsSync(other) ? other : p;
+}
+module.exports = { ...path, join: (...a) => at(path.join(...a)), resolve: (...a) => at(path.resolve(...a)) };
+`;
+const SHIM_ESM = `// 目的: skill-path.cjs を、import で読めるようにする
+import p from './skill-path.cjs';
+export default p;
+export const { basename, delimiter, dirname, extname, format, isAbsolute, join, normalize, parse, posix, relative, resolve, sep, toNamespacedPath, win32 } = p;
+`;
+const VERSION = hash([SHIM, SHIM_ESM, ...[...shared.keys()].sort().flatMap((rel) => [rel, hash(files.get([...shared.get(rel)][0]).get(rel))]), ...[...toolFiles].flatMap(([rel, b]) => [rel, hash(b)])].join('\n')).slice(0, 8);
+const SHARED_MARK = `${HERE_MARK}/../../shared/${VERSION}`;
+const sharedOf = (skill) => new Set([...shared].filter(([, s]) => s.has(skill)).map(([rel]) => rel));
+
+// ---- スキルの側の書き換え ----
+function rewriteScript(body, rel, mine) {
+  const s = scan(body, rel); let text = body.toString();
+  const dir = path.posix.dirname(rel); const up = `${'../'.repeat(dir.split('/').length + 2)}shared/${VERSION}/`;
+  const edits = [];
+  for (const n of s.refs) { const f = path.posix.join(dir, n.value); if (mine.has(f)) edits.push([n, up + f]); }
+  // 共通のファイルかツールのパスを組み立てるスクリプトだけ、共通のフォルダも見る path を使う
+  const names = new Set([...mine].flatMap((f) => [path.posix.basename(f), path.posix.dirname(f).split('/').pop()]));
+  const looks = !isKeep(null, rel) && (s.dynamic || s.strings.some((x) => /\.tools|node_modules/.test(x) || names.has(path.posix.basename(x))));
+  if (looks) for (const n of s.paths) edits.push([n, up + (s.esm ? 'skill-path.mjs' : 'skill-path.cjs')]);
+  for (const [n, to] of edits.sort((a, b) => b[0].start - a[0].start)) text = `${text.slice(0, n.start)}'${to}'${text.slice(n.end)}`;
+  return text;
+}
+// 文書の参照は、AI がファイルを読むツールで読む文書でも通じるように、SKILL.md があるフォルダからの場所で書く
+function rewriteDoc(text, mine) {
+  for (const f of mine) {
+    text = text.split(`${HERE_MARK}/${f}`).join(`${SHARED_MARK}/${f}`);
+    text = text.replace(new RegExp(`(?<![\\w/>.-])${f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w.-]*\\w)`, 'g'), () => `${SHARED_MARK}/${f}`);
+  }
+  return text;
 }
 
-function buildPlugin(plugin) {
-  const names = plugin.skills.map(([n]) => n);
-  const files = new Map(names.map((n) => [n, skillFiles(n)]));
-  const [first, ...rest] = names;
-  const shared = new Set([...files.get(first)]
-    .filter(([rel, body]) => !rel.startsWith('assets/guide/') && rest.every((n) => files.get(n).get(rel)?.equals(body)))
-    .map(([rel]) => rel));
-  const out = new Map();
-  const put = (rel, body) => out.set(`${plugin.name}/${rel}`, Buffer.from(body));
-  put('.claude-plugin/plugin.json', `${JSON.stringify({ name: plugin.name, description: plugin.description, license: 'MIT' }, null, 2)}\n`);
+// ---- 一緒に配るツールの準備の文を外す ----
+// スキルごとの言い回しの直し。[スキル, 前の文, 後の文]。前の文がなければ、スキルが直されて合わなくなったので、失敗で終わる
+const WORDING = [
+  ['setting-up-e2e-test-harness', '- step 1-3、5-21 は「やめる」', '- step 5-21 は「やめる」'],
+  ['setting-up-e2e-test-harness', '- step 1-3、2-2、3-2、', '- step 2-2、3-2、'],
+  ['setting-up-design-md-lint-hook', '  - PC に入れるのは、前提ツールの表のツールだけとする。\n', ''],
+  ['reporting-repository-design-inventory', 'と、一時フォルダの中間成果物と、ツールのフォルダの中身だけとする', 'と、一時フォルダの中間成果物だけとする'],
+  ['generating-e2e-users-template', '(まだないときだけ)と、ツールのフォルダだけとする', '(まだないときだけ)だけとする'],
+  ['generating-design-decision-record', 'ツールのフォルダは、スキルのフォルダの直下の `.tools/` とする。', ''],
+  ['designing-business-flow-test-scenarios', 'step 1-3 のインストールの確認と、', ''],
+  ['checking-ui-against-design-md', 'の下のファイルと、ツールのフォルダの下のファイルだけとする', 'の下のファイルだけとする'],
+  ['checking-ui-against-design-md', 'とプロジェクトのフォルダと、step 1-2 の「ツールのフォルダのパス」とし、', 'とプロジェクトのフォルダとし、'],
+  ['automating-e2e-test-execution', 'と工程と、step 1-2 で決めた「ツールのフォルダのパス」の 3 つとする(最終出力の表の行「ツールのフォルダ」の見分け方が、`<ツールのフォルダのパス>` を持つため)。', 'と工程の 2 つとする。'],
+];
+// 最終出力の表の「ツールのフォルダ」の行を、スキルのテストが確かめるので、準備の手順を元のまま残すスキル
+const KEEP_PREP = ['fixing-ui-against-design-md'];
+const PREP_LEFT = /ツールのフォルダ|前提ツールの(表|準備|すべて)|(?<![\d-])1-[234](?![\d-])/;
+const toolsLeft = (text) => text.replace(/<script[\s\S]*?<\/script>/g, '').split('\n').filter((l) => PREP_LEFT.test(l));
+
+function dropPrep(skill, rel, text) {
+  const tools = toolsOf(skill); const bundled = tools.filter((t) => !isKept(t));
+  if (!bundled.length) return text;
+  // ほかのツールも入れるスキルは、自分のフォルダに入れたツールを先に読む。一緒に配るツールの行だけを外すと、そこに見つからないので、準備の手順は元のまま残す
+  if (bundled.length < tools.length || KEEP_PREP.includes(skill)) return text;
+  if (rel === 'SKILL.md') {
+    const always = [...text.matchAll(/^\| ([^|]+) \| 前提 \|/gm)].map((m) => m[1].trim()).filter((t) => t !== 'npm' || /^\| npm \| 前提 \|.*\| (?!1-4 \|)[^|]*\|$/m.test(text));
+    text = text.replace(/^## 前提ツール[\s\S]*?(?=^## )/m, `## 前提ツール\n\nなし\n\nその場面に必ずあるツール: ${always.join('、')}\n\n`)
+      .replace(/^### step 1-\d+ [^\n]*前提ツール[^\n]*\n[\s\S]*?(?=^##)/gm, '').replace(/^\| ツールのフォルダ \|.*\n/gm, '').replaceAll(' "ツールのフォルダのパス=<ツールのフォルダのパス>"', '');
+    for (const [, from, to] of WORDING.filter(([s]) => s === skill)) { if (!text.includes(from)) problems.push(`${skill}: 直す前の文がない: ${from}`); text = text.replace(from, to); }
+    text = text.replace(/^ *- `<ツールのフォルダ>` は、.*\n/gm, '').replace(/^\| 1 \|.*前提ツールの準備.*1-1 から 1-4 \|$/gm, (l) => l.replace('1-1 から 1-4', '1-1'));
+  } else if (rel === 'guide.html') {
+    text = text.replace(/<li><span class="num">1-[234]<\/span>.*?<\/li>/gs, '')
+      .replace('前の版のこのスキルがツールのフォルダに作った npm のキャッシュ .npm-cache があれば、消す', '前の版のこのスキルが作った npm のキャッシュ .npm-cache があれば、消す').replace(/<tr>(?:<td>[^<]*<\/td>)?<td>(?:不足している前提ツール|ツールのフォルダ<)(?:(?!<\/tr>).)*<\/tr>/gs, '');
+  } else {
+    text = text.replace(/^- (後の phase へ進んだときは、)?(前提ツールの|ツールのフォルダが、ある).*\n/gm, '').replace(/の番号が、1-1、1-2、1-3、1-4 のどれかである/g, 'の番号が、1-1 である')
+      .replace('の番号が、1-1、1-2、1-3、1-4、1-5 のどれかである', 'の番号が、1-1、1-5 のどちらかである').replace('結果のフォルダ、一時フォルダ、ツールのフォルダのどれか', '結果のフォルダ、一時フォルダのどちらか');
+  }
+  text = text.replaceAll('の読み込みと前提ツールの準備', 'の読み込み');
+  // ツールのフォルダのパスを後の step でも使う文は、共通のフォルダの場所に置き換える
+  for (const l of toolsLeft(text)) problems.push(`${skill}/${rel}: 外したツールの準備の文が残る: ${l.match(new RegExp(`.{0,80}(?:${PREP_LEFT.source}).{0,80}`))[0]}`);
+  return text;
+}
+
+// ---- スキルごとの、配る中身 ----
+const built = new Map([...files].map(([skill, m]) => {
+  const mine = sharedOf(skill); const out = new Map();
+  for (const [rel, body] of m) {
+    if (mine.has(rel)) continue;
+    const prep = rel === 'SKILL.md' || rel === 'guide.html' || rel === 'assets/合格の条件.md';
+    out.set(rel, isScript(rel) ? Buffer.from(rewriteScript(body, rel, mine)) : /\.md$/.test(rel) || prep ? Buffer.from(rewriteDoc(prep ? dropPrep(skill, rel, body.toString()) : body.toString(), mine)) : body);
+  }
+  return [skill, out];
+}));
+const sharedBody = (rel) => { const [skill] = shared.get(rel); const body = files.get(skill).get(rel); return rel.endsWith('.md') ? Buffer.from(rewriteDoc(body.toString(), sharedOf(skill))) : body; };
+
+function buildSet(set) {
+  const out = new Map(); const put = (rel, body) => out.set(`${set.name}/${KIT}/${rel}`, Buffer.from(body));
+  put('.claude-plugin/plugin.json', `${JSON.stringify({ name: KIT, description: '目的ごとに入れられる、Claude Code のスキル', license: 'MIT' }, null, 2)}\n`);
   put('LICENSE', read('payload/skills/LICENSE'));
-  for (const rel of shared) put(`shared/${rel}`, rel.endsWith('.md') ? rewriteDoc(files.get(first).get(rel).toString(), rel, shared) : files.get(first).get(rel));
-  for (const [rel, from] of Object.entries(plugin.alsoShared)) put(`shared/${rel}`, files.get(from).get(rel));
-  for (const name of names) {
-    for (const [rel, body] of files.get(name)) {
-      if (shared.has(rel)) continue;
-      const text = /\.(mjs|js)$/.test(rel) ? rewriteScript(body.toString(), rel, shared) : rel.endsWith('.md') ? rewriteDoc(body.toString(), rel, shared) : body;
-      put(`skills/${name}/${rel}`, text);
-    }
-  }
-  checkRefs(plugin, out);
-  return { files: out, sharedCount: shared.size, before: names.reduce((n, s) => n + files.get(s).size, 0) };
+  const base = `shared/${VERSION}`; const mine = new Set(set.skills.flatMap((s) => [...sharedOf(s)]));
+  put(`${base}/skill-path.cjs`, SHIM); put(`${base}/skill-path.mjs`, SHIM_ESM);
+  for (const rel of mine) put(`${base}/${rel}`, sharedBody(rel));
+  const tools = new Set(); for (const s of set.skills) for (const t of toolsOf(s)) if (!isKept(t)) toolNeeds(t, tools);
+  for (const [rel, body] of toolFiles) if (tools.has(rel.split('/')[0])) put(`${base}/.tools/node_modules/${rel}`, body);
+  for (const s of set.skills) for (const [rel, body] of built.get(s)) put(`skills/${s}/${rel}`, body);
+  checkRefs(set, out);
+  return { set, files: out, bytes: zip(out), sharedCount: mine.size, tools: tools.size, before: set.skills.reduce((n, s) => n + files.get(s).size, 0) };
 }
 
-// 組み立てたあとの import と、文書の中のパスが、zip の中のファイルを指すかを確かめる
-function checkRefs(plugin, out) {
-  const broken = [];
-  for (const [rel, body] of out) {
-    if (rel.endsWith('.mjs')) {
-      for (const [, p] of body.toString().matchAll(/^import .*from '(\.[^']+)'/gm)) if (!out.has(path.posix.join(path.posix.dirname(rel), p))) broken.push(`${rel}: ${p}`);
+// 組み立てたあとの import と、文書の中のパスが、zip の中のファイルを指すかを確かめる。元のスキルでも切れているものは数えない
+function checkRefs(set, out) {
+  const root = `${set.name}/${KIT}`;
+  for (const [full, body] of out) {
+    const rel = full.slice(root.length + 1); const [top, name, ...rest] = rel.split('/'); const inner = rest.join('/');
+    const own = files.get(top === 'skills' ? name : [...(shared.get(inner) ?? [])][0]);
+    if (isScript(inner)) for (const n of scan(body, inner).refs) {
+      const was = path.posix.join(path.posix.dirname(inner), n.value);
+      if (!out.has(path.posix.join(path.posix.dirname(full), n.value)) && (n.value.includes('/shared/') || own?.has(was))) problems.push(`${full}: ${n.value} がない`);
     }
-    if (rel.endsWith('.md')) {
-      const skills = rel.includes('/shared/') ? plugin.skills.map(([n]) => n) : [rel.split('/')[2]];
+    if (rel.endsWith('.md') && !rel.includes('/.tools/')) for (const s of top === 'skills' ? [name] : set.skills.filter((x) => shared.get(inner)?.has(x))) {
       for (const [, p] of body.toString().matchAll(/<SKILL\.md があるフォルダ>\/([^\s`"<>。、)]+\.[a-z]+)/g)) {
-        for (const s of skills) if (!out.has(path.posix.join(plugin.name, 'skills', s, p))) broken.push(`${rel}: ${p}`);
+        if (!out.has(path.posix.join(root, 'skills', s, p)) && (p.includes('/shared/') || files.get(s).has(p))) problems.push(`${full}: ${p} がない`);
       }
     }
   }
-  if (broken.length) { console.error(`切れた参照がある:\n${broken.join('\n')}`); process.exit(1); }
 }
 
 // 同じ中身から同じ zip を作るため、日付を固定する。名前は UTF-8 の印を付け、作った OS を Unix として、Mac の unzip でも Windows でも日本語の名前で展開されるようにする
@@ -117,28 +288,32 @@ function zip(files) {
   return Buffer.concat([...locals, dir, end]);
 }
 
-const card = ({ plugin, bytes }) => `<section class="so-card item">
-<h2>${plugin.title}</h2>
-<p>${plugin.description}。</p>
+const esc = (t) => t.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
+const card = ({ set, bytes }) => `<section class="so-card item">
+<h2>${esc(set.goal)}</h2>
+<p>${esc(set.line)}</p>
 <ul>
-${plugin.skills.map(([n, d]) => `<li><b>${d}</b><br><span class="so-sub">/${plugin.name}:${n}</span></li>`).join('\n')}
+${set.skills.map((n) => `<li><b>${esc(skillAt.get(n).ja)}</b><br><span class="so-sub">/${KIT}:${n}</span></li>`).join('\n')}
 </ul>
-<a class="so-btn-primary dl" href="downloads/${plugin.name}.zip" download>ダウンロード</a>
-<p class="so-sub">${plugin.name}.zip(${(bytes.length / 1e6).toFixed(1)} MB)</p>
-<h3>入れ方</h3>
+<p class="so-sub">先に要るもの: ${esc(set.needs)}</p>
+<a class="so-btn-primary dl" href="downloads/${set.name}.zip" download>ダウンロード</a>
+<p class="so-sub">${set.name}.zip(${(bytes.length / 1e6).toFixed(1)} MB)</p>
+<details>
+<summary>入れ方</summary>
 <ol>
 <li>上のボタンで zip を保存します。</li>
 <li>保存した zip を、スキルのフォルダに展開します。
 <p class="so-sub">Mac(ターミナル)</p>
-<pre>${macCommand(plugin.name).replaceAll('&', '&amp;')}</pre>
+<pre>${esc(macCommand(set.name))}</pre>
 <p class="so-sub">Windows(PowerShell)</p>
-<pre>${winCommand(plugin.name)}</pre></li>
-<li>Claude Code を開き直します。<code>/${plugin.name}:</code> と入力すると、${plugin.skills.length} つのスキルが出ます。</li>
+<pre>${esc(winCommand(set.name))}</pre></li>
+<li>Claude Code を開き直して、最初の依頼を送ります。
+<pre>${esc(set.ask)}</pre></li>
 </ol>
-<p class="so-sub">スキルは共通のファイルを一緒に使います。<code>${plugin.name}</code> のフォルダは、分けずにそのまま置いてください。</p>
+</details>
 </section>`;
 
-const page = (built) => `<!doctype html>
+const page = (list) => `<!doctype html>
 <html lang="ja">
 <head>
 <meta charset="utf-8">
@@ -153,6 +328,8 @@ main { max-width: 720px; margin: 0 auto; padding: var(--so-space-3xl) var(--so-s
 .item ul, .item ol { padding-left: 1.5em; }
 .item li { margin-bottom: var(--so-space-sm); overflow-wrap: anywhere; }
 .item li p { margin: var(--so-space-sm) 0 var(--so-space-xs); }
+.item details { margin-top: var(--so-space-lg); }
+.item summary { cursor: pointer; }
 .dl { display: inline-flex; align-items: center; text-decoration: none; }
 pre { margin: 0; padding: var(--so-space-md); overflow-x: auto; font: var(--so-text-code)/var(--so-leading-code) var(--so-mono); background: var(--so-code); border-radius: var(--so-radius-sm); }
 code { font-family: var(--so-mono); font-size: var(--so-text-code); }
@@ -162,7 +339,8 @@ code { font-family: var(--so-mono); font-size: var(--so-text-code); }
 <main>
 <h1>スキルのダウンロード</h1>
 <p>Claude Code のスキルを、目的ごとにまとめて入れられます。</p>
-${built.map(card).join('\n')}
+<p>どの目的も、スキルの置き場所の <code>${KIT}</code> のフォルダに入ります。2 つ以上入れても、共通のファイルは 1 つにまとまります。フォルダは、分けずにそのまま置いてください。</p>
+${list.map(card).join('\n')}
 <p class="so-sub"><a href="スキルと規約の一覧.html">スキルと規約の一覧を見る</a></p>
 </main>
 </body>
@@ -171,11 +349,17 @@ ${built.map(card).join('\n')}
 
 const args = process.argv.slice(2);
 const outDir = args.includes('--out') ? args[args.indexOf('--out') + 1] : null;
-const built = PLUGINS.map((plugin) => { const b = buildPlugin(plugin); return { plugin, ...b, bytes: zip(b.files) }; });
-const results = new Map([...built.map((b) => [`payload/downloads/${b.plugin.name}.zip`, b.bytes]), [PAGE, Buffer.from(page(built))]]);
-if (outDir) for (const b of built) for (const [rel, body] of b.files) { const f = path.join(outDir, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, body); }
+const list = sets.map(buildSet);
+if (problems.length) { console.error([...new Set(problems)].join('\n')); process.exit(1); }
+const results = new Map([...list.map((b) => [`payload/downloads/${b.set.name}.zip`, b.bytes]), [PAGE, Buffer.from(page(list))]]);
+const old = fs.existsSync(path.join(ROOT, 'payload/downloads')) ? fs.readdirSync(path.join(ROOT, 'payload/downloads')).map((n) => `payload/downloads/${n}`).filter((rel) => !results.has(rel)) : [];
+if (outDir) for (const b of list) for (const [rel, body] of b.files) { const f = path.join(outDir, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, body); }
 if (args.includes('--check')) {
-  const stale = [...results].filter(([rel, body]) => !fs.existsSync(path.join(ROOT, rel)) || !read(rel).equals(body)).map(([rel]) => rel);
+  const stale = [...old, ...[...results].filter(([rel, body]) => !fs.existsSync(path.join(ROOT, rel)) || !read(rel).equals(body)).map(([rel]) => rel)];
   if (stale.length) { console.error(`payload と合わない。node scripts/build-downloads.mjs で作り直してください:\n${stale.join('\n')}`); process.exit(1); }
-} else for (const [rel, body] of results) { fs.mkdirSync(path.dirname(path.join(ROOT, rel)), { recursive: true }); fs.writeFileSync(path.join(ROOT, rel), body); }
-for (const b of built) console.log(`${b.plugin.name}: スキル ${b.plugin.skills.length} 本、ファイル ${b.before} → ${b.files.size}、共通 ${b.sharedCount}、zip ${b.bytes.length} バイト`);
+} else {
+  for (const rel of old) fs.rmSync(path.join(ROOT, rel));
+  for (const [rel, body] of results) { fs.mkdirSync(path.dirname(path.join(ROOT, rel)), { recursive: true }); fs.writeFileSync(path.join(ROOT, rel), body); }
+}
+console.log(`共通の版 ${VERSION}、共通のファイル ${shared.size}、スキル ${files.size} 本`);
+for (const b of list) console.log(`${b.set.name}: スキル ${b.set.skills.length} 本、ファイル ${b.before} → ${b.files.size}、共通 ${b.sharedCount}、ツール ${b.tools}、zip ${b.bytes.length} バイト`);

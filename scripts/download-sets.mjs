@@ -1,21 +1,25 @@
-// 目的: 目的ごとにまとめて配るスキルのセットを決める。zip を作る build-downloads.mjs と、一覧を作る build-skill-catalog.mjs が読む。
-// 一覧は、skills の名前の組が目的の流れのスキルと同じ目的に、スキルを入れる欄を出す。
+// 目的: 自分の PC に入れられる目的と、zip の名前を決める。zip を作る build-downloads.mjs と、一覧を作る build-skill-catalog.mjs が読む。
+// どの zip も、同じ 1 つのプラグイン KIT のフォルダを持つ。2 つ以上の目的を入れても、共通のファイルとスキルは 1 つずつになる。
+// スキルの組は、catalog/データ/目的.json の、goal と同じ名前の目的の流れから決まる。
+export const KIT = 'agent-toolkit';
+
+const BROWSER = 'npm(画面を開くスキルが、使うときに Playwright とブラウザを入れるか聞きます)';
 export const PLUGINS = [
-  {
-    name: 'spec-ledger',
-    title: '設計書の仕様の引き継ぎを確かめる',
-    description: '要件、設計、コード、テストのつながりを仕様管理票にまとめ、抜けとずれを出す',
-    skills: [
-      ['generating-specification-ledger', '設計の文書とコードから、仕様管理票を作る'],
-      ['reconciling-specification-layers', '仕様管理票をもとに、抜けとずれを出す'],
-    ],
-    // 共通のスクリプトが読むが、スキルごとに中身が違うファイル。値のスキルのものを shared/ にも置く
-    alsoShared: { 'scripts/shape-guard.mjs': 'generating-specification-ledger' },
-    needs: 'Claude Code と Node.js',
-    ask: '設計の文書は docs/、コードは src/、テストは tests/ にあります。仕様管理票を作って。',
-  },
+  { name: 'design-doc-check', goal: '設計書を AI に渡せるか確かめる', needs: 'Claude Code と Node.js', ask: 'docs/基本設計/貸出機能.md を基本設計として AI への入力の点検をして' },
+  { name: 'spec-ledger', goal: '設計書の仕様の引き継ぎを仕様のトレーサビリティで確かめる', needs: 'Claude Code と Node.js', ask: '設計の文書は docs/、コードは src/、テストは tests/ にあります。仕様管理票を作って。' },
+  { name: 'design-md-setup', goal: 'プロジェクトにデザインの仕組み(DESIGN.md と lint の hook)を入れる', needs: `Claude Code と Node.js と ${BROWSER}`, ask: 'このプロジェクトの画面の見た目の現状を調べて。' },
+  { name: 'design-md-check', goal: '画面を DESIGN.md と規格で検査して直す', needs: `Claude Code と Node.js と ${BROWSER}。プロジェクトの DESIGN.md`, ask: 'DESIGN.md で src/pages/login.tsx の画面を突き合わせて、修正まで進めて。画面のパス: /login' },
+  { name: 'design-md-feedback', goal: '繰り返し出た画面の指摘を DESIGN.md の規則に反映する仕組みを取り入れる', needs: 'Claude Code と Node.js と git。プロジェクトの DESIGN.md', ask: '繰り返し出ている指摘を DESIGN.md の規則に戻して。lint も見て。' },
+  { name: 'test-cases', goal: 'テストケースを作る', needs: `Claude Code と Node.js と ${BROWSER}`, ask: 'docs/入力の定義.json を確かめて。' },
+  { name: 'e2e-test', goal: 'E2E テストを流す', needs: `Claude Code と Node.js と ${BROWSER}`, ask: 'このプロジェクトの既存の利用者で、E2E の利用者のファイルを作って。' },
+  { name: 'ui-breakage', goal: '画面を悪いデータで壊して、崩れを見る', needs: `Claude Code と Node.js と ${BROWSER}`, ask: 'src/会員の一覧.html の画面の崩れを、最悪のデータで確かめて。' },
+  { name: 'text-check', goal: 'AI の書く文を読みやすく揃える', needs: 'Claude Code と Node.js と npm(textlint を使うスキルが、使うときに入れるか聞きます)', ask: 'textlint の禁止語に「爆速」を追加して。設定のフォルダは config/textlint。' },
+  { name: 'session-watch', goal: '並行するセッションを見回る', needs: 'Claude Code と Node.js', ask: 'セッションを整理して。' },
+  { name: 'daily-report', goal: '本日の成果を報告する', needs: 'Claude Code と Node.js と git', ask: '今日の成果を報告して。' },
+  { name: 'mermaid-html', goal: 'Mermaid の図を読める HTML にする', needs: 'Claude Code と Node.js と npm(使うときに Hugo を入れるか聞きます)', ask: 'docs/flow.md を HTML に変換して。出力先は docs/flow-html。' },
+  { name: 'handover-page', goal: 'プロジェクトへ渡すフォルダの説明を作る', needs: `Claude Code と Node.js と ${BROWSER}`, ask: '渡す一式/一式の設定.json から、渡す一式/ の説明の HTML を作って。' },
 ];
 
-// Safari は、保存した zip を自動で展開して zip を消す。Mac の 1 行は、zip があれば展開し、なければ展開済みのフォルダを写す
-export const macCommand = (name) => `mkdir -p ~/.claude/skills && cd ~/Downloads && if [ -f ${name}.zip ]; then unzip -o ${name}.zip -d ~/.claude/skills; else cp -R ${name} ~/.claude/skills/; fi`;
-export const winCommand = (name) => `Expand-Archive -Force "$HOME\\Downloads\\${name}.zip" "$HOME\\.claude\\skills"`;
+// zip の中は <zip の名前>/<KIT>/ の形。Safari は、保存した zip を自動で展開して zip を消すので、zip があれば展開してから、展開したフォルダの中の KIT を写す
+export const macCommand = (name) => `cd ~/Downloads && if [ -f ${name}.zip ]; then unzip -oq ${name}.zip; fi && mkdir -p ~/.claude/skills && cp -R ${name}/${KIT} ~/.claude/skills/`;
+export const winCommand = (name) => `cd "$HOME\\Downloads"; Expand-Archive -Force ${name}.zip .; mkdir -Force "$HOME\\.claude\\skills" | Out-Null; Copy-Item -Recurse -Force ${name}\\${KIT} "$HOME\\.claude\\skills\\"`;

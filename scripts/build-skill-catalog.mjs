@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { checkScene, checkOutputs, sceneBody, FONT, WIDTH, HEIGHT } from "./goal-scene.mjs";
 import { checkSkillNames } from "./check-skill-names.mjs";
-import { PLUGINS, macCommand, winCommand } from "./download-sets.mjs";
+import { KIT, PLUGINS, macCommand, winCommand } from "./download-sets.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const payload = path.join(root, "payload");
@@ -401,15 +401,14 @@ if (!process.argv.includes("--check")) {
   if (r.status !== 0) errors.push(`スキルのセットの zip を作り直せません。\n${r.stderr || r.error}`);
 }
 const usedSets = new Set();
-// 目的の流れのスキルの組と同じ組を持つセットを、その目的に付ける
-function setOf(flowSkills) {
-  const key = (names) => [...names].sort().join(" ");
-  const p = PLUGINS.find((x) => key(x.skills.map(([n]) => n)) === key(flowSkills));
+// download-sets.mjs が zip を決めた目的に、そのセットを付ける
+function setOf(goal, flowSkills) {
+  const p = PLUGINS.find((x) => x.goal === goal);
   if (!p) return null;
   usedSets.add(p.name);
   const file = path.join(payload, "downloads", p.name + ".zip");
   if (!fs.existsSync(file)) { errors.push(`payload/downloads/${p.name}.zip がありません。`); return null; }
-  return { name: p.name, n: p.skills.length, size: (fs.statSync(file).size / 1e6).toFixed(1) + " MB", needs: p.needs, mac: macCommand(p.name), win: winCommand(p.name), ask: p.ask };
+  return { name: p.name, n: new Set(flowSkills.filter((s) => skillInfo[s])).size, kit: KIT, size: (fs.statSync(file).size / 1e6).toFixed(1) + " MB", needs: p.needs, mac: macCommand(p.name), win: winCommand(p.name), ask: p.ask };
 }
 // 自作でない物(本体、公式、外部製)は、payload にスキルのフォルダがないので、物.json の項目を、目的の流れの 1 歩として置ける
 const pageDomains = (goalsConf.targets || []).map((t) => ({ name: t.name, line: t.line, group: t.group, goals: allGoals.filter((g) => g.target === t.name).sort((a, b) => stageRank(a) - stageRank(b)).map((g) => {
@@ -468,7 +467,7 @@ const pageDomains = (goalsConf.targets || []).map((t) => ({ name: t.name, line: 
   (g.finals || []).filter((n) => !skillOuts.some((o) => o[1] === n)).forEach((n) => errors.push(`目的.json の ${g.name} の finals の「${n}」は、流れのスキルの出力にありません。`));
   const lastStep = [...steps].reverse().find((s) => s.s);
   const finals = g.finals ? g.finals.map((n) => skillOuts.find((o) => o[1] === n)).filter(Boolean) : lastStep ? lastStep.outs : [];
-  return { name: g.name, line: g.line, stage: g.stage || "", stageLine: stageLine(g), after, steps, finals, rules, set: setOf(flowSkills), rulesNote: "この目的の作業で守る規約です。" };
+  return { name: g.name, line: g.line, stage: g.stage || "", stageLine: stageLine(g), after, steps, finals, rules, set: setOf(g.name, flowSkills), rulesNote: "この目的の作業で守る規約です。" };
 }) })).filter((d) => d.goals.length);
 folders.filter((f) => !goalsConf.excludeFolders.includes(f.dir)).forEach((f) => {
   f.skills.filter((s) => !shownSkills.has(s.name)).forEach((s) => errors.push(`スキル ${s.name}(${f.dir})が、目的.json のどの目的にもありません。`));
@@ -496,7 +495,7 @@ pageDomains.flatMap((d) => d.goals).forEach((g) => {
   g.pic = "sc-" + (symbols.length + 1);
   symbols.push(`<symbol id="${g.pic}" viewBox="0 0 ${WIDTH} ${HEIGHT}"><g font-family="${FONT}">${sceneBody(g.name, def, g.steps.filter((s) => !s.human).length)}</g></symbol>`);
 });
-PLUGINS.filter((p) => !usedSets.has(p.name)).forEach((p) => warnings.push(`目的のないセット: ${p.name} のスキルの組と同じ流れを持つ目的がない。一覧に、入れる欄が出ない`));
+PLUGINS.filter((p) => !usedSets.has(p.name)).forEach((p) => warnings.push(`目的のないセット: ${p.name} の「${p.goal}」という目的がない。一覧に、入れる欄が出ない`));
 const nGoals = pageDomains.reduce((a, d) => a + d.goals.length, 0);
 const embed = (v) => JSON.stringify(v).replace(/</g, "\\u003c");
 
@@ -1711,8 +1710,8 @@ function getSection(g) {
     head.appendChild(el("p", null, "スキルは、Claude Code のある PC に入れて使います。スマホからは、このページを PC に送ってください。"));
     sec.appendChild(copyBtn("gbtn go", "link", "このページのリンクをコピー", location.href.split("#")[0] + "#" + encodeURIComponent("目的=" + g.name)));
   } else {
-    head.appendChild(el("p", null, s.n + " 本は続けて使うので、1 つのセットで保存します。"));
-    facts.push(["入る場所", "~/.claude/skills/" + s.name, "使うのをやめるときは、このフォルダを消します。"]);
+    head.appendChild(el("p", null, s.n > 1 ? s.n + " 本は続けて使うので、1 つのセットで保存します。" : "一緒に使うファイルと、1 つのセットで保存します。"));
+    facts.push(["入る場所", "~/.claude/skills/" + s.kit, "ほかの目的のセットも、同じフォルダに入ります。このフォルダを消すと、入れたセットがすべて消えます。"]);
   }
   facts.forEach(function (f) { var d = el("div"), dd = el("dd"); d.appendChild(el("dt", null, f[0])); if (f[2]) { dd.appendChild(el("code", "mono", f[1])); dd.appendChild(el("div", null, f[2])); } else dd.textContent = f[1]; d.appendChild(dd); dl.appendChild(d); });
   sec.appendChild(dl);
