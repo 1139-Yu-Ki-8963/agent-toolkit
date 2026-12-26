@@ -153,10 +153,14 @@ Anthropic の Agent Skills の文書が定める、どのスキルも満たす�
 - 雛形で作った文書の突き合わせのスキルは、雛形の種類ごとに 1 本とし、雛形との機械的な突き合わせと、その文書に当たる規約集との比較を 1 本で持つ。
 - 採用した理由: 規約集との突き合わせの手順は文書の種類によらず同じで、雛形との突き合わせの手順は雛形ごとに違う。
 - 採用しなかった理由: 「対象の文書の種類ごとに 1 つ」は、規約集と突き合わせる同じ手順を文書の種類の数だけ持つ。
-- 修正のスキルは、直す対象のファイルの種類(スキル、テスト計画書、Markdown の文書)ごとに 1 つとする。
+- 修正のスキルは、直す対象のファイルの種類(スキル、テスト計画書、Markdown の文書)ごとに 1 つとする。画面のファイルの修正のスキルの本数は、この規則の「画面のファイルの修正のスキルは、」で始まる行が決める。
 - 1 つの修正のスキルは、指摘の出どころ(例: 規約集との突き合わせ、雛形との突き合わせ、テストの判定の記録、ユーザーの依頼)ごとの仕分けの基準を持つ。
 - 採用した理由: 直す対象が 1 種類なら、直し方の手順も 1 種類で済む。
 - 採用しなかった理由: 「比べる規約集ごとに 1 つ」では、規約集が増えるたびに修正のスキルが増え、維持の手間がかかる。「指摘の出どころごとに 1 つ」では、1 つの修正のスキルに、2 種類の対象の直し方の手順が混ざる。
+- 画面のファイルの修正のスキルは、基準(DESIGN.md、画面の崩れの基準)ごとに 1 つとする。書き込み、元に戻す、承認の記録の部品は、共通の正本の写しを使う(規則「共通の確かめのスクリプトと道具」)。
+- 採用した理由(画面のファイルの修正のスキル): 2026-12-26 に、ユーザーは、画面のスキルを基準ごとに突き合わせと修正に分ける形を示し、修正のスキルを基準ごとに 1 つ、合わせて 2 本にする案を選んだ。DESIGN.md の指摘の修正は、値を決まりに合わせる作業で、画面の崩れの指摘の修正は、点検用のデータで再現する作業なので、直し方の手順が違う。
+- 採用しなかった理由(画面のファイルの修正のスキル): 「2 つの基準の指摘を 1 本の修正のスキルが直す」案では、1 本が 2 種類の直し方の手順を持ち、突き合わせのスキルと修正のスキルが 1 対 1 で対応しない。
+- 画面のファイルの修正のスキルの行を追加した変更が追従させる既にある成果物(規約集 rule-writing-rule の規則「規則を追加するか変えたときに追従させる成果物」の一覧)は、fixing-ui-against-design-md の 1 本とし、追従の作業は、スキル fixing-skill が行う。
 - 改訂のスキルは、直す規約の一式ごとに 1 つとする。規約の一式への指摘の直しも、改訂のスキルが受け持つ。
 - 採用した理由: 規約の一式ごとに、規約集と雛形と完成例の整合の取り方は決まる。
 - 採用しなかった理由: 「追加する、直す、消すの依頼の種類ごとに 1 つ」では、同じ一式の整合の取り方を 3 本のスキルが持つ。
@@ -425,7 +429,7 @@ Anthropic の Agent Skills の文書が定める、どのスキルも満たす�
 - 採用した理由(`assets/手順の進め方/` と `assets/guide/構成.md`): 2026-12-11 に、ユーザーは、規則「SKILL.md の目的の文、手順、使い方の例の中身」の採用した理由(例の置き場)の指摘と発言のあとに、スクリプトを実行して終了コードで次へ進むだけの step を手順の進め方のスクリプトに移す案と、人向けにだけ使う表を guide.html の元のデータに移す案を採った。実行者は、`SKILL.md` を読むたびに、実行者が使わない表と step を読まずに済む。
 - 採用しなかった理由(`assets/手順の進め方/` と `assets/guide/構成.md`): 「人向けの表と、スクリプトを実行するだけの step を `SKILL.md` に残す」形では、setting-up-e2e-testing の `SKILL.md` のように、実行者が使わない行を毎回読み込む。「`references/` に置く」形では、規則「リファレンスに外に出してよい理由」の、実行者が step で読むリファレンスの決まりと食い違う。
 - 採用した理由(手順の進め方の語): 2026-12-17 に、ユーザーは、旧名の語が人に意味が伝わらないとして、規約の語ごと「手順の進め方」に言い換えるよう指示した。
-- 追従させた成果物(手順の進め方の語の言い換え): skill-factory の checking-skill-with-template、designing-skill-phases、designing-skill-test-cases、designing-skill-test-scenarios、drafting-skill-with-template、fixing-skill、fixing-test-plan、generating-skill-guide、revising-skill-writing-rule、testing-skill-with-template と、正本のリポジトリの payload/skills の automating-e2e-test-execution、checking-ui-against-design-md、fixing-ui-against-design-md、generating-design-decision-record、generating-design-md-and-system-html、running-skill-verification、setting-up-e2e-test-data、setting-up-e2e-test-harness、testing-ui-with-worst-case-data。追従の作業は、スキルのファイルの語とフォルダの名前の置き換えと、guide.html のスキル generating-skill-guide による作り直しである。
+- 追従させた成果物(手順の進め方の語の言い換え): skill-factory の checking-skill-with-template、designing-skill-phases、designing-skill-test-cases、designing-skill-test-scenarios、drafting-skill-with-template、fixing-skill、fixing-test-plan、generating-skill-guide、revising-skill-writing-rule、testing-skill-with-template と、正本のリポジトリの payload/skills の automating-e2e-test-execution、checking-ui-against-design-md、fixing-ui-against-design-md、generating-design-decision-record、generating-design-md-and-system-html、running-skill-verification、setting-up-e2e-test-data、setting-up-e2e-test-harness、checking-ui-breakage。追従の作業は、スキルのファイルの語とフォルダの名前の置き換えと、guide.html のスキル generating-skill-guide による作り直しである。
 - 直下の `tests/` は、スキル designing-skill-test-cases、designing-skill-test-scenarios、testing-skill-with-template が書くテスト計画書と判定の記録の置き場とする。直下の `tests/`、`構成の案.md`、`依頼の一覧.md` は、正本のフォルダに移すファイルに入らない。
 - 採用した理由(テストの見本のフォルダ): 2026-12-10 に、ユーザーは、テストの見本のファイルの扱いを規約集で決めるよう指摘した。テストが入力に使うアプリのコードのような見本は、スクリプトの頭の説明を持たない形のまま置くほうが、見本として使える。
 - 採用しなかった理由(テストの見本のフォルダ): 「テストの見本のフォルダを許さない」案では、テストが入力の見本をテストの中の文字列で持ち、見本の形のファイルを読む処理を確かめられない。
@@ -464,11 +468,20 @@ Anthropic の Agent Skills の文書が定める、どのスキルも満たす�
   6. 処理の流れ(phase と step)
   7. スクリプトの一覧(使う step を持つスクリプト。頭の「目的:」の行がないときは、`generate-guide.mjs` が失敗する)
 - 最終出力の表に、出力の種類が「ファイル」か「フォルダ」の行(ツールのフォルダの行を除く)を持つスキルは、`assets/guide/構成.md` の章「## 見本を作るコマンド」か、`SKILL.md` の章「## 使い方の例」に、「見本を作るコマンド: `node scripts/<見本を作るスクリプトの名前> "<見本のフォルダ>"`」の形の行を 1 つ持つ。そのコマンドは、テストの架空の入力でそのスキルのスクリプトを流し、`<見本のフォルダ>` に見本を書く。
+- 見本は、読む人が見本だけで出力の読み方を分かるものとする。最終出力の表の、出力の種類が「チャットへの表示(成果物の表示)」で「0 件でもよいか」が「いいえ」の行は、行の「名前」と同じ名前の見本を `samples/` に 1 つ以上持つ。
+- `samples/` のすべての見本は、`assets/guide/構成.md` の章「## 見本を作るコマンド」の、見出しを持たない表に、1 行以上を持つ。表の列は「見本」「読む人に分からせること」「見る所」「見せる字」とし、出力が区別する状態(合格と不合格、件数ありと件数なし、重さの種類)ごとに 1 行を書く。
+  - 「見本」は、`samples/` のファイル名とする。
+  - 「見る所」は、`.html` の見本では、状態を出す要素の CSS セレクタとし、`.txt` の見本では「全文」とする。
+  - 「見せる字」は、`.html` の見本では、何も押さない最初の画面で、その要素が出す文字の全体とし、`.txt` の見本では、1 行の中の文字とする。
+  - 状態を持たない見本(フォルダの図、設定のファイル)は、「見る所」と「見せる字」を「なし」とし、「読む人に分からせること」に、見本で分かることと、状態を持たない理由を書く。
+- スキル checking-skill-with-template のスクリプト `scripts/check-sample-states.mjs` は、表の行と見せる字を確かめ、`scripts/check-folder-and-references.mjs` は、チャットの見本の有無を確かめる。`.html` の見せる字は、ブラウザで開いて確かめる。
 - 見本の値は、架空の値だけとし、実在する名前とパスワードを持たない。見本は、同じスキルの見本を作るコマンドを流すたびに同じ中身とし、日時と乱数を持たない。
 - 採用した理由(つないで読むファイルと、見本を作るコマンドの置き場): 規則「スキルのフォルダの中のファイルとフォルダ」の採用した理由の 2026-12-11 の決定。generate-guide.mjs が `assets/guide/構成.md` と `assets/手順の進め方/流れ.md` を `SKILL.md` の後ろにつないで読むと、guide.html は、`SKILL.md` から移した表と step を、移す前と同じ章に出す。
 - 採用しなかった理由(つないで読むファイルと、見本を作るコマンドの置き場): 「見本を作るコマンドの行を、章「## 使い方の例」だけに置く」案では、人向けにだけ使う行が `SKILL.md` に残る。
 - 採用した理由: 2026-12-10 に、ユーザーは、guide.html を手で書かず、スキル generating-skill-guide だけが作ると決めた。同じ入力から 1 字も違わない guide.html を作るスクリプトがあると、突き合わせのスキルは、作り直して比べるだけで、guide.html が古いかを見分けられる。
 - 採用しなかった理由: 前の、AI が `SKILL.md` を読んで図の枠を決める形では、同じスキルから作った図が、実行ごとに違う。
+- 採用した理由(見本が見せる状態の表): 2026-12-26 に、ユーザーは、見本を見ても出力の読み方が分からないことを問題とし、すべてのスキルで確かめる設計を承認した。見本を作るスクリプトのテストは、件数と、同じ中身になることだけを確かめていたので、最初の画面が 1 つの状態だけの見本が合格していた。
+- 採用しなかった理由(見本が見せる状態の表): 「見本のファイルの文字を検索する」案では、画面を作るスクリプトの中の字や、閉じた行の中の字に当たり、最初の画面で見えない状態を見つけられない。
 - 採用した理由(1 枚の紙と 7 つの章): 2026-12-22 に、ユーザーは、デザイン「スキルの案内(共通のデザインの決まりの版)」の形で、すべてのスキルの案内を作り直すよう指示した。章の番号が全スキルで同じになる。
 - 採用しなかった理由(1 枚の紙と 7 つの章): 「左の目次で章を切り替える」形は、ユーザーが同じ指示でやめると決めた。
 - 採用した理由(章 2 のカードにする見本): 2026-12-23 に、ユーザーは、チャットでない見本は決め方 1 か決め方 2 に当たるものだけをカードにするよう指示した。見本のフォルダに入力として置いたファイルは、スキルの出力の例ではない。
@@ -506,7 +519,7 @@ Anthropic の Agent Skills の文書が定める、どのスキルも満たす�
 - この規則を追加した変更が追従させる既にある成果物(規約集 rule-writing-rule の規則「規則を追加するか変えたときに追従させる成果物」の一覧)は、次の 17 本のスキルとし、追従の作業は、スキル fixing-skill が行う。
   - designing-black-box-test-cases、automating-e2e-test-execution、designing-experience-based-test-cases
   - checking-skill-duplication、scoring-skill-structure-and-danger
-  - setting-up-e2e-test-data、setting-up-e2e-test-harness、testing-ui-with-worst-case-data
+  - setting-up-e2e-test-data、setting-up-e2e-test-harness、checking-ui-breakage
   - reporting-repository-design-inventory、generating-design-decision-record、generating-design-md-and-system-html、checking-ui-against-design-md
   - checking-design-document-for-ai-input、checking-detailed-design-against-basic-design
   - reporting-textlint-findings、converting-mermaid-md-to-html
@@ -916,6 +929,10 @@ Anthropic の Agent Skills の文書が定める、どのスキルも満たす�
 - 画面を開く共通の部品(`open-screen.mjs`、`screen-collect.mjs`、それぞれのテスト、テストが読む `scripts/tests/sample-app/` の下のテスト用のデータ)も、同じ正本と写しの形で持つ。正本は `shared-scripts/screen-measure/` に 1 か所だけ置き、写しは、`shared-scripts/screen-measure/scripts/check-copies.mjs` と 正本のリポジトリの catalog の表 `shared_use` で、正本と 1 字も違わないことを確かめる。
 - 仕様の台帳を作るスキルと検査するスキルが共有する部品(`ledger-db.mjs`、`parse-sources.mjs`、`match-entries.mjs`、`decide-marks.mjs`、`render-ledger-html.mjs`、`dump-ledger-sql.mjs`、それぞれのテスト、テスト用のデータを作る `ledger-fixture.mjs`、HTML の雛形 `ledger-template.html`、形のファイル `文書の読み方の設定.schema.json`)も、同じ正本と写しの形で持つ。正本は `shared-scripts/specification-ledger/` に 1 か所だけ置き、写しは、`shared-scripts/specification-ledger/scripts/check-copies.mjs` と 正本のリポジトリの catalog の表 `shared_use` で、正本と 1 字も違わないことを確かめる。
 - 採用した理由(仕様の台帳の部品): 2026-12-18 に、ユーザーは、仕様の台帳を作るスキルと検査するスキルが同じ中身で持つ部分を、共通の確かめのスクリプトの正本と同じ置き方で、共通の置き場に 1 つ置くよう指示した。
+- 画面の崩れの基準の文書(`references/崩れの基準.md`)も、同じ正本と写しの形で持つ。正本は `shared-scripts/ui-breakage-criteria/` に 1 か所だけ置き、画面の崩れの突き合わせのスキルと修正のスキルが、写しを `references/` に持つ。写しは、`shared-scripts/ui-breakage-criteria/scripts/check-copies.mjs` と 正本のリポジトリの catalog の表 `shared_use` で、正本と 1 字も違わないことを確かめる。
+- 画面のファイルの修正のスキルが共有する部品(直しの書き込み、元に戻す、承認の記録、直さないと決めた箇所の一覧、画面の記録の結果を写真の一覧の形に変えるスクリプトと、それぞれのテストと形のファイル)も、同じ正本と写しの形で持つ。正本は `shared-scripts/ui-fix/` に 1 か所だけ置き、写しは、`shared-scripts/ui-fix/scripts/check-copies.mjs` と 正本のリポジトリの catalog の表 `shared_use` で、正本と 1 字も違わないことを確かめる。
+- 採用した理由(画面の崩れの基準と修正の部品): 2026-12-26 に、ユーザーは、画面のファイルの修正のスキルを基準ごとに 1 つとする案と、共通の正本の写しを使う案を承認した。2 本のスキルが同じ正本の写しを持つと、書き込みと元に戻す処理の直しと、基準の変更が、2 本に同じ中身で入る。
+- 採用しなかった理由(画面の崩れの基準と修正の部品): 「修正のスキルごとに部品を書く」案では、同じ処理の誤りを、スキルごとに別々に直すことになる。
 - Ajv を使う処理を通るテストは、`.tools/` に Ajv 一式(ajv、ajv-formats、ajv-keywords)がそろわないときに、理由「道具(.tools/)がない」を付けて飛ばす。そろうかどうかは、正本の `shared-scripts/skill-data-check/scripts/tests/ajv-skip.mjs` が、`load-ajv.mjs` が読めるかで決め、各テストは、その `AJV_SKIP`(そろうときは `false`、そろわないときは、その理由の文字列)を `{ skip: AJV_SKIP }` に渡す。`load-ajv.mjs` が Ajv 一式を読めることを確かめるテストだけを、そろわないときに飛ばし、`.tools/` がないときと `node_modules` が空のときに Error を投げることを確かめるテストは、いつも流す。`ajv-skip.mjs` は、`scripts/tests/` に置くテストの部品とし、正本と写しに含める。
 - 採用した理由(Ajv のテストの飛ばし): 2026-12-17 に、ユーザーは、Ajv を入れていない環境で Ajv を使うテストが落ちることを指摘し、`.tools/` に Ajv 一式がそろわないときに、理由「道具(.tools/)がない」を付けて飛ばす直しを求めた。画面を開く共通の部品(`open-screen.mjs`)の Playwright を使うテストは、道具がないときに理由を付けて飛ばす作りだった。
 - 採用しなかった理由(Ajv のテストの飛ばし): 「`.tools/` がないときにテストを失敗させる」案では、PC を移した直後や公開先から取得した直後に、Ajv を使うテストが全件落ち、スクリプトの誤りと道具がないことを見分けられない。
@@ -923,7 +940,7 @@ Anthropic の Agent Skills の文書が定める、どのスキルも満たす�
 - 採用しなかった理由: 「規約に決まりだけを書き、確かめのスクリプトはスキルごとに書く」案では、確かめの作りがスキルごとに違い、片方だけ直ったまま残る。
 - この規約を追加した変更が追従させる既にある成果物(規約集 rule-writing-rule の規則「規則を追加するか変えたときに追従させる成果物」の一覧)は、JSON を書くか、別のスキルとデータを受け渡す次の 36 本のスキルとし、追従の作業は、スキル fixing-skill が行う。
   - skill-factory の 15 本: defining-skill-requirements、designing-skill-structure、designing-skill-phases、drafting-skill-with-template、checking-skill-with-template、fixing-skill、designing-skill-test-cases、designing-skill-test-scenarios、testing-skill-with-template、fixing-test-plan、checking-text-with-rules、fixing-text-with-rules、revising-skill-writing-rule、updating-skill-factory-ui-state、drawing-skill-factory-figure
-  - 公開用の正本のフォルダの 21 本: automating-e2e-test-execution、checking-design-document-for-ai-input、checking-detailed-design-against-basic-design、checking-skill-duplication、checking-ui-against-design-md、designing-black-box-test-cases、designing-experience-based-test-cases、fixing-ui-against-design-md、generating-design-decision-record、generating-design-md-and-system-html、generating-e2e-users-template、managing-session-tasks、managing-textlint-banned-words、reporting-daily-results、reporting-repository-design-inventory、reporting-textlint-findings、running-skill-verification、scoring-skill-structure-and-danger、setting-up-e2e-test-data、setting-up-e2e-test-harness、testing-ui-with-worst-case-data
+  - 公開用の正本のフォルダの 21 本: automating-e2e-test-execution、checking-design-document-for-ai-input、checking-detailed-design-against-basic-design、checking-skill-duplication、checking-ui-against-design-md、designing-black-box-test-cases、designing-experience-based-test-cases、fixing-ui-against-design-md、generating-design-decision-record、generating-design-md-and-system-html、generating-e2e-users-template、managing-session-tasks、managing-textlint-banned-words、reporting-daily-results、reporting-repository-design-inventory、reporting-textlint-findings、running-skill-verification、scoring-skill-structure-and-danger、setting-up-e2e-test-data、setting-up-e2e-test-harness、checking-ui-breakage
   - 追従させない 4 本と理由
     - triaging-sessions: 外部のリポジトリから取り込んだスキルで、スキル自身の前の回の状態だけを JSON に持つ。
     - converting-mermaid-md-to-html、generating-skill-guide: JSON を書かず、別のスキルとデータを受け渡さない。
