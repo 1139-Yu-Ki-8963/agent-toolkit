@@ -478,9 +478,16 @@ folders.filter((f) => !goalsConf.excludeFolders.includes(f.dir)).forEach((f) => 
 // 絵は <symbol> に 1 回だけ置き、行、詳細、大きく開いた絵の 3 か所が <use> で指す
 const sceneConf = fs.existsSync(path.join(DATA, "目的の絵.json")) ? readData("目的の絵.json").scenes || {} : {};
 Object.keys(sceneConf).filter((n) => !allGoals.some((g) => g.name === n)).forEach((n) => errors.push(`目的の絵.json の「${n}」という目的が、目的.json にありません。`));
+// 目的の動画: scripts/goal-videos.json にある目的は、モーダルの絵の枠に、絵の代わりに動画の静止画を出す
+const videoConf = JSON.parse(fs.readFileSync(process.env.GOAL_VIDEOS_FILE || new URL("./goal-videos.json", import.meta.url), "utf8")).videos;
+Object.entries(videoConf).forEach(([n, v]) => {
+  if (!allGoals.some((g) => g.name === n)) errors.push(`goal-videos.json の「${n}」という目的が、目的.json にありません。`);
+  [v.video, v.poster].filter((f) => !fs.existsSync(path.join(payload, f))).forEach((f) => errors.push(`goal-videos.json の「${n}」のファイル ${f} が、payload にありません。`));
+});
 const symbols = [];
 pageDomains.flatMap((d) => d.goals).forEach((g) => {
   g.pic = "";
+  if (videoConf[g.name]) g.video = videoConf[g.name];
   const def = sceneConf[g.name];
   if (!def) return;
   const bad = checkScene(g.name, def);
@@ -671,6 +678,8 @@ h2{margin:0;font-size:20px;line-height:1.4}
 .lg-th,.gp-big{display:flex;flex:none;flex-direction:column;align-items:center;gap:6px;width:280px;padding:0;font:inherit;background:none;border:0;cursor:zoom-in}
 .pf{display:block;width:100%;height:160px;overflow:hidden;background:#FFFFFF;border:1px solid var(--line);border-radius:10px}
 .pf svg{display:block;width:100%;height:100%}
+.gp-big .pf.vd{position:relative}.pf.vd img{display:block;width:100%;height:100%;object-fit:cover}.pf.vd .play{position:absolute;left:50%;bottom:6px;width:40px;height:40px;margin-left:-20px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#1B2A41}.pf.vd .play svg{width:18px;height:18px}
+#big-body{width:100%}.gp-box video{display:block;width:100%;aspect-ratio:16/9;background:#111827}
 .zl{display:flex;align-items:center;gap:4px;font-size:12px;font-weight:700;line-height:1.6;color:#1D4ED8}
 .lg-row mark{background:#FDE68A;color:inherit;border-radius:2px}
 .gp-head{display:flex;flex-direction:column;gap:16px;padding:16px 32px 0}
@@ -1224,12 +1233,24 @@ function zoomBody(btn, g) {
   zl.appendChild(document.createTextNode("押すと大きくなる"));
   btn.appendChild(pf); btn.appendChild(zl);
 }
+// 動画の静止画と再生の記号と、その下の「動画で見る」を 1 つのボタンの中身にする
+function videoBody(btn, g) {
+  var pf = el("span", "pf vd"), im = el("img"), play = el("span", "play"), label = "動画で見る(" + g.video.seconds + " 秒)";
+  im.src = g.video.poster; im.alt = "";
+  play.innerHTML = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M5 2.5v13l11-6.5z" fill="#FFFFFF"/></svg>';
+  pf.appendChild(im); pf.appendChild(play); btn.appendChild(pf); btn.appendChild(el("span", "zl", label));
+}
+function videoEl(g) {
+  var v = el("video"); v.controls = true; v.playsInline = true; v.poster = g.video.poster; v.src = g.video.video;
+  v.setAttribute("aria-label", g.name + "の動画"); return v;
+}
 var bigBack = null, bigUnder = null;
 // 大きい絵が枠に収まらないときだけ「横に送って読む」を出す
 function bigHint() { var b = document.getElementById("big-body"); document.getElementById("big-hint").hidden = b.scrollWidth <= b.clientWidth; }
-function openBig(g, from) {
+function openBig(g, from, movie) {
   bigBack = from;
-  var body = document.getElementById("big-body"); body.textContent = ""; body.appendChild(picEl(g));
+  var body = document.getElementById("big-body"); body.textContent = ""; body.appendChild(movie || picEl(g));
+  document.querySelector(".gp-box").setAttribute("aria-label", movie ? "目的の動画" : "目的の絵");
   // 後ろに隠れる側(一覧か詳細)を操作できなくする
   bigUnder = document.querySelector(document.getElementById("ov").hidden ? ".wrap" : ".dlg");
   bigUnder.inert = true;
@@ -1240,6 +1261,7 @@ function openBig(g, from) {
 function closeBig() {
   var big = document.getElementById("big");
   if (big.hidden) return false;
+  var movie = big.querySelector("video"); if (movie) movie.pause();
   big.hidden = true; document.getElementById("big-body").textContent = ""; bigUnder.inert = false;
   if (bigBack) bigBack.focus();
   return true;
@@ -1619,11 +1641,15 @@ function accRow(key, pic, name, count, desc, content) {
 }
 // 詳細の画面の上の部分: 小さい絵と、関連するスキルと規約
 function topSection(g, fromId) {
-  var box = el("div", "gp-head"), top = el("div", "gp-top" + (g.pic ? "" : " nopic")), rel = el("div", "gp-rel");
-  if (g.pic) {
-    var big = el("button", "gp-big"); big.type = "button"; big.setAttribute("aria-label", g.name + "の絵を大きく開く");
-    zoomBody(big, g);
-    big.addEventListener("click", function () { openBig(g, big); });
+  var box = el("div", "gp-head"), top = el("div", "gp-top" + (g.pic || g.video ? "" : " nopic")), rel = el("div", "gp-rel");
+  if (g.pic || g.video) {
+    var big = el("button", "gp-big"); big.type = "button"; big.setAttribute("aria-label", g.name + (g.video ? "の動画を開く(" + g.video.seconds + " 秒)" : "の絵を大きく開く"));
+    if (g.video) videoBody(big, g); else zoomBody(big, g);
+    big.addEventListener("click", function () {
+      var movie = g.video ? videoEl(g) : null;
+      openBig(g, big, movie);
+      if (movie) movie.play().catch(function () {});
+    });
     top.appendChild(big);
   }
   var skills = g.steps.filter(function (s) { return !s.human; }), at = skills.map(function (s) { return s.s; }).indexOf(fromId);
@@ -1794,7 +1820,8 @@ function open(di, gi, item) {
 var EXPORTED = document.documentElement.hasAttribute("data-export");
 function saveGoal() {
   var g = JSON.parse(JSON.stringify(curGoal)), used = {};
-  g.after = []; g.set = null;
+  // 保存した HTML は 1 つのファイルなので、動画の代わりに目的の絵を出す
+  g.after = []; g.set = null; delete g.video;
   g.rules.forEach(function (r) { r.docs = []; r.guides = []; });
   g.steps.forEach(function (st) { st.fig = ""; st.outs.forEach(function (y) { if (SAMPLES[y[3]]) used[y[3]] = SAMPLES[y[3]]; }); });
   var page = document.documentElement.cloneNode(true), find = function (q) { return page.querySelector(q); };

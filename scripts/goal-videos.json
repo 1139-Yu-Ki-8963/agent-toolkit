@@ -1,0 +1,10 @@
+{
+  "note": "目的の流れのモーダルで再生する動画。video と poster は payload からの相対パス、seconds は動画の長さ(秒)",
+  "videos": {
+    "画面を悪いデータで壊して、崩れを見る": {
+      "video": "videos/checking-ui-breakage.mp4",
+      "poster": "videos/checking-ui-breakage.png",
+      "seconds": 56
+    }
+  }
+}

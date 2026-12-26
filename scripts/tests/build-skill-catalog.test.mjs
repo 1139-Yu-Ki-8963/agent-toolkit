@@ -326,3 +326,14 @@ test("規約の札は、規約の md と同じフォルダに guide.html があ�
   assert.ok(listHtml.includes('"guides":["skill-factory/.claude/rules/agent/guide.html"]'), "規約集 agent-rule の札のデータが guide.html のパスを持たない");
   assert.ok(listHtml.includes('"案内を開く("'), "案内のリンクを作る JS がない");
 });
+
+test("goal-videos.json の、ない目的の名前と、payload にないファイルを止める", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "goal-videos-"));
+  const file = path.join(dir, "goal-videos.json");
+  fs.writeFileSync(file, JSON.stringify({ videos: { "ない目的": { video: "videos/ない動画.mp4", poster: "videos/ない静止画.png", seconds: 1 } } }));
+  const r = spawnSync(process.execPath, [script, "--check"], { env: { ...process.env, GOAL_VIDEOS_FILE: file }, encoding: "utf8" });
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.equal(r.status, 1);
+  assert.match(r.stdout + r.stderr, /「ない目的」という目的が、目的\.json にありません/);
+  assert.match(r.stdout + r.stderr, /ない動画\.mp4 が、payload にありません/);
+});
