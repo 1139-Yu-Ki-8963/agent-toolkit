@@ -252,10 +252,6 @@ td {
   background: var(--so-accent-soft);
 }
 
-.so-nav a.on {
-  font-weight: 600;
-}
-
 .so-card .so-card:not([data-so-keep]) {
   background: transparent;
   border: 0;

@@ -181,11 +181,11 @@ test('幅 1280px: サイドバーのどの項目の名前も、テスト実施�
   } finally { await page.close(); }
 });
 
-test('幅 1280px: 選んだ項目は、濃い青の字、太字、左の幅 3px の線、薄い青の地で、aria-current="page" を持つ。マウスを乗せた項目は、薄い灰色の地だけで、字と線は変わらない', { skip }, async () => {
+test('幅 1280px: 選んだ項目は、濃い青の字と薄い青の地で示し、太さはふだんと同じで、左の線を持たず、aria-current="page" を持つ。マウスを乗せた項目は、薄い灰色の地だけで、字は変わらない', { skip }, async () => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   try {
     await page.goto(render(base).url + '#cases-' + base.工程);
-    const style = (sel) => page.evaluate((s) => { const e = document.querySelector(s), c = getComputedStyle(e); return { cur: e.getAttribute('aria-current'), color: c.color, weight: c.fontWeight, line: c.borderLeftColor, lineW: c.borderLeftWidth, bg: c.backgroundColor }; }, sel);
+    const style = (sel) => page.evaluate((s) => { const e = document.querySelector(s), c = getComputedStyle(e); return { cur: e.getAttribute('aria-current'), color: c.color, weight: c.fontWeight, lineW: c.borderLeftWidth, bg: c.backgroundColor }; }, sel);
     const on = '.side:not([hidden]) .item[data-v="cases"]', other = '.side:not([hidden]) .item[data-v="out"]', third = '.side:not([hidden]) .item[data-v="state"]';
     const marked = await page.evaluate(() => [...document.querySelectorAll('[aria-current]')].filter((e) => e.closest('.side:not([hidden])')).map((e) => e.dataset.v + ':' + e.getAttribute('aria-current')));
     assert.deepEqual(marked, ['cases:page'], 'aria-current が付くのは、選んだ項目だけ');
@@ -194,14 +194,12 @@ test('幅 1280px: 選んだ項目は、濃い青の字、太字、左の幅 3px 
     const hovered = await style(third);
     assert.equal(onStyle.cur, 'page');
     assert.equal(rest.cur, null);
-    assert.equal(onStyle.lineW, '3px');
-    assert.ok(Number(onStyle.weight) >= 700 && Number(rest.weight) < 700, '選んだ項目だけが太字');
-    assert.notEqual(onStyle.line, rest.line, '選んだ項目だけが、左の線を色で持つ');
-    assert.notEqual(onStyle.line, hovered.line, '左の線が、マウスを乗せた項目と違う');
+    assert.deepEqual([onStyle.lineW, rest.lineW, hovered.lineW], ['0px', '0px', '0px'], '左の線を持たない');
+    assert.equal(onStyle.weight, rest.weight, '選んでも太さは変わらない');
+    assert.notEqual(onStyle.bg, rest.bg, '選んだ項目だけが、薄い青の地');
     assert.notEqual(onStyle.color, rest.color, '選んだ項目だけが、濃い青の字');
     assert.equal(hovered.color, rest.color, 'マウスを乗せても字の色は変わらない');
     assert.equal(hovered.weight, rest.weight, 'マウスを乗せても太さは変わらない');
-    assert.equal(hovered.line, rest.line, 'マウスを乗せても左の線は変わらない');
     assert.notEqual(hovered.bg, rest.bg, 'マウスを乗せた項目は、地が変わる');
     assert.notEqual(hovered.bg, onStyle.bg, 'マウスを乗せた項目の地は、選んだ項目の薄い青の地と違う');
     // 別の項目を選ぶと、aria-current が移る

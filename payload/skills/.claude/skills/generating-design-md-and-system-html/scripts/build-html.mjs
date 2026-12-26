@@ -230,7 +230,7 @@ ${SKILL_OUTPUT_CSS}
 body{display:flex;min-height:100vh}
 nav{width:240px;flex:none;position:sticky;top:0;align-self:flex-start;max-height:100vh;overflow-y:auto;box-sizing:border-box;border-right:1px solid var(--so-line);padding:var(--so-space-md);background:var(--so-surface)}
 nav button{display:block;width:100%;text-align:left;min-height:44px;margin:var(--so-space-2xs) 0;padding:0 var(--so-space-md);border:0;border-radius:var(--so-radius-sm);background:none;color:var(--so-fg);font:inherit;cursor:pointer}
-nav button[aria-current="true"]{background:var(--so-accent-soft);color:var(--so-accent);font-weight:600}
+nav button[aria-current="true"]{background:var(--so-accent-soft);color:var(--so-accent)}
 nav .group{margin:var(--so-space-md) 0 var(--so-space-2xs);color:var(--so-sub)}
 main{flex:1;padding:var(--so-space-lg) var(--so-space-2xl);min-width:0;overflow-wrap:anywhere}main>section[hidden]{display:none}.more>summary{cursor:pointer;font-size:var(--so-text-caption)}
 dt{font-weight:600}

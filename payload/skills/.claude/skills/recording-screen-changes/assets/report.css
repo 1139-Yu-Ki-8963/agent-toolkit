@@ -20,7 +20,7 @@ main{background:var(--so-surface);border-radius:var(--so-radius-md);padding:var(
 .tools button[aria-pressed="true"]{background:var(--so-fg);border-color:var(--so-fg);color:var(--so-surface)}
 .tools .paint{margin-left:var(--so-space-lg);border-color:var(--so-warn);color:var(--so-warn)}
 .tools .paint[aria-pressed="true"]{background:var(--so-warn);border-color:var(--so-warn);color:var(--so-surface)}
-.reason{margin:var(--so-space-lg) 0 0;padding:var(--so-space-sm) var(--so-space-md);background:var(--so-th);border-left:4px solid var(--so-line)}
+.reason{margin:var(--so-space-lg) 0 0;padding:var(--so-space-sm) var(--so-space-md);background:var(--so-th)}
 .pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--so-space-2xl);margin-top:var(--so-space-xl)}
 .pair h3,.fixes h3{margin:0 0 var(--so-space-sm);font-size:var(--so-text-h3);line-height:1.5}
 .shot{display:block;position:relative;width:100%;padding:0;text-align:left;margin:0 auto}
@@ -55,6 +55,7 @@ dialog img.over{position:absolute;left:0;top:0}
 .mark.beside b{left:auto;right:100%;top:50%;transform:translateY(-50%)}
 .mark.on{border-width:3px;opacity:1;z-index:2}
 .mark.on b{background:var(--rsc-ink);color:var(--rsc-paper)}
+/* ui-lint-allow: gradient 斜線の模様で、変わった所の範囲を、色を見分けにくい人にも示すため */
 .hatch{z-index:1;background:repeating-linear-gradient(135deg,var(--rsc-ink) 0 1px,transparent 1px 7px)}
 .old{z-index:1;border:1px dashed var(--rsc-ink)}
 .size{z-index:3}
