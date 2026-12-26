@@ -1,0 +1,70 @@
+{
+  "$comment": "pattern の「改行を含まない 1 文字以上」は、語と例文を 1 行ずつ textlint に渡し、指摘の行の番号で例文を見分けるため。改行があると、行の番号がずれる。pos と pos_detail_1 の選択肢は、kuromojin が使う IPA 辞書の品詞の全件とする。surface_form と basic_form の値が例文の形か使い方にあることは、scripts/check-entries.mjs が確かめる",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["版", "項目の組", "置き換え", "決まらない"],
+  "properties": {
+    "版": { "const": "1" },
+    "項目の組": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["変更の番号", "項目"],
+        "properties": {
+          "変更の番号": { "type": "integer", "minimum": 1 },
+          "項目": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["usage", "flagged", "allowed", "message", "tokens"],
+              "properties": {
+                "usage": { "type": "string", "pattern": "^[^\\r\\n]+$" },
+                "flagged": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^[^\\r\\n]+$" } },
+                "allowed": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^[^\\r\\n]+$" } },
+                "message": { "type": "string", "pattern": "^[^\\r\\n]+$" },
+                "tokens": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "minProperties": 1,
+                    "required": [],
+                    "properties": {
+                      "surface_form": { "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }] },
+                      "basic_form": { "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }] },
+                      "pos": { "anyOf": [{ "enum": ["名詞", "動詞", "形容詞", "副詞", "連体詞", "接続詞", "感動詞", "助詞", "助動詞", "接頭詞", "記号", "フィラー", "その他"] }, { "type": "array", "minItems": 1, "items": { "enum": ["名詞", "動詞", "形容詞", "副詞", "連体詞", "接続詞", "感動詞", "助詞", "助動詞", "接頭詞", "記号", "フィラー", "その他"] } }] },
+                      "pos_detail_1": { "anyOf": [{ "enum": ["*", "一般", "自立", "非自立", "接尾", "サ変接続", "形容動詞語幹", "ナイ形容詞語幹", "副詞可能", "代名詞", "固有名詞", "数", "特殊", "接続詞的", "動詞非自立的", "引用文字列", "助詞類接続", "格助詞", "係助詞", "副助詞", "終助詞", "接続助詞", "並立助詞", "副助詞／並立助詞／終助詞", "連体化", "副詞化", "名詞接続", "動詞接続", "形容詞接続", "数接続", "間投", "句点", "読点", "空白", "括弧開", "括弧閉", "アルファベット"] }, { "type": "array", "minItems": 1, "items": { "enum": ["*", "一般", "自立", "非自立", "接尾", "サ変接続", "形容動詞語幹", "ナイ形容詞語幹", "副詞可能", "代名詞", "固有名詞", "数", "特殊", "接続詞的", "動詞非自立的", "引用文字列", "助詞類接続", "格助詞", "係助詞", "副助詞", "終助詞", "接続助詞", "並立助詞", "副助詞／並立助詞／終助詞", "連体化", "副詞化", "名詞接続", "動詞接続", "形容詞接続", "数接続", "間投", "句点", "読点", "空白", "括弧開", "括弧閉", "アルファベット"] } }] },
+                      "_skippable": { "const": true }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "置き換え": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["変更の番号", "今の項目の番号"],
+        "properties": { "変更の番号": { "type": "integer", "minimum": 1 }, "今の項目の番号": { "type": "integer", "minimum": 1 } }
+      }
+    },
+    "決まらない": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["語", "理由"],
+        "properties": { "語": { "type": "string", "pattern": "^[^\\r\\n]+$" }, "理由": { "type": "string", "pattern": "^[^\\r\\n]+$" } }
+      }
+    }
+  }
+}

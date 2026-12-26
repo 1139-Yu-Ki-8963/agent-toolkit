@@ -4,7 +4,7 @@
 // 読むもの: scripts/textlint-hook.js
 // 書くもの: 一時フォルダの中の、偽の textlint と見本のファイル
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
-import test from "node:test";
+import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 
 const hook = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "textlint-hook.js");
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "textlint-hook-test-"));
+after(() => fs.rmSync(dir, { recursive: true, force: true }));
 // 偽の textlint: 検査するファイルに「禁止」の語があれば、その行の番号つきで指摘して終了コード 1 を返す
 const bin = path.join(dir, "fake-textlint.js");
 fs.writeFileSync(bin, `const fs=require("fs");const f=process.argv[process.argv.length-1];const l=fs.readFileSync(f,"utf8").split("\\n");const i=l.findIndex(x=>x.includes("禁止"));if(i>=0){console.log(f+":"+(i+1)+" 禁止");process.exit(1)}`);
@@ -68,4 +69,12 @@ test("textlint がないと、入れ方の案内を出して終了コード 2", 
 test("標準入力が JSON でないと終了コード 0", () => {
   const r = spawnSync(process.execPath, [hook, config, bin], { input: "x", encoding: "utf8" });
   assert.equal(r.status, 0);
+});
+
+test("textlint が検査に失敗したときは、直し方の文を添えて 2 で終わる", () => {
+  const broken = path.join(dir, "broken-textlint.js");
+  fs.writeFileSync(broken, "console.error('boom');process.exit(2)");
+  const r = runHook(write("h.md", "ok\n"), broken);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /textlint が検査できない/);
 });

@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["版", "変更の番号", "今の項目の番号", "例文の形"],
+  "properties": {
+    "版": { "const": "1" },
+    "変更の番号": { "type": "array", "items": { "type": "integer", "minimum": 1 } },
+    "今の項目の番号": { "type": "array", "items": { "type": "integer", "minimum": 1 } },
+    "例文の形": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+  }
+}

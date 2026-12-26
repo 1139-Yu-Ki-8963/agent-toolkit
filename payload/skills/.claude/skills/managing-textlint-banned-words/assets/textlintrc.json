@@ -1,0 +1,14 @@
+{
+  "filters": {
+    "comments": true,
+    "allowlist": {
+      "allow": ["/^(参考|題名|出典|引用|例|図[0-9]*|表[0-9]*|キャプション|注|注釈|備考|補足)[:：].*$/m"]
+    }
+  },
+  "rules": {
+    "preset-ai-words-ja": {
+      "no-ai-words": { "dictionaryPath": "./ai-words-dict.json", "dictionaryMode": "override" },
+      "no-short-topic-comma": false
+    }
+  }
+}

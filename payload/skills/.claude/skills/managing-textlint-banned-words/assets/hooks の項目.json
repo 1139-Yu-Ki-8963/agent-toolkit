@@ -1,0 +1,9 @@
+{
+  "matcher": "Write|Edit",
+  "hooks": [
+    {
+      "type": "command",
+      "command": "node \"<スクリプト>\" \"<設定>\" \"<本体>\""
+    }
+  ]
+}

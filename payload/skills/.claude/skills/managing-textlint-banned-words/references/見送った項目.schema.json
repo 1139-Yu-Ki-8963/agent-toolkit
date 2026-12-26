@@ -1,0 +1,24 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["版", "見送った項目"],
+  "properties": {
+    "版": { "const": "1" },
+    "見送った項目": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["語", "使い方", "理由", "代わり", "項目の文字列", "依頼の文字列"],
+        "properties": {
+          "語": { "type": "string", "minLength": 1 },
+          "使い方": { "type": "string", "minLength": 1 },
+          "理由": { "type": "string", "minLength": 1 },
+          "代わり": { "type": "string", "minLength": 1 },
+          "項目の文字列": { "type": "string", "minLength": 2 },
+          "依頼の文字列": { "type": "string", "minLength": 2 }
+        }
+      }
+    }
+  }
+}

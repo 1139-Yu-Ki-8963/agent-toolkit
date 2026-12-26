@@ -19,6 +19,7 @@ function run(raw, config, bin) {
     return { code: 0 };
   }
   const isMd = filePath.endsWith(".md");
+  // .htm と大文字の拡張子も、ブラウザーでは同じ HTML として開くため、対象に入れる
   const isHtml = /\.html?$/i.test(filePath);
   if (!isMd && !isHtml) return { code: 0 };
   if (!fs.existsSync(filePath)) return { code: 0 };
@@ -36,7 +37,10 @@ function run(raw, config, bin) {
   if (dir) fs.rmSync(dir, { recursive: true, force: true });
   if (r.status === 0) return { code: 0 };
   let output = r.stdout + r.stderr;
+  // 指摘に一時ファイルのパスが残ると、直すファイルが分からないため、元のパスに戻す
   if (isHtml) output = output.split(target).join(filePath);
+  // textlint は、指摘があるときに 1、設定を読めないなどの失敗のときにほかの値で終わる
+  if (r.status !== 1) output = "textlint が検査できない。" + config + " と、同じフォルダの ai-words-dict.json の形を確かめる。\n" + output;
   return { code: 2, message: output };
 }
 
