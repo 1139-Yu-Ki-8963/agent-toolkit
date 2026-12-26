@@ -8,7 +8,7 @@
   "properties": {
     "直した画面のファイルのパスの一覧": {
       "type": "array",
-      "description": "step 3-8 が書いた画面のファイルのパス。書くファイルがないときは 0 件",
+      "description": "step 3-10 が書いた画面のファイルのパス。書くファイルがないときは 0 件",
       "items": {
         "type": "string",
         "minLength": 1

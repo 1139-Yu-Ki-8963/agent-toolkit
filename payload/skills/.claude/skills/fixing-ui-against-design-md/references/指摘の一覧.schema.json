@@ -606,6 +606,28 @@
                   "minLength": 1
                 }
               },
+              "画面の利用者": {
+                "type": "array",
+                "description": "画面ごとの、写真を撮るときに開けた利用者の名前。画面を測っていない回の一覧と、この欄ができる前の一覧は持たない",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "画面",
+                    "利用者"
+                  ],
+                  "properties": {
+                    "画面": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "利用者": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              },
               "照合した画面のファイル": {
                 "type": "array",
                 "items": {

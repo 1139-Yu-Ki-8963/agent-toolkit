@@ -36,6 +36,8 @@ export function buildSarif(env) {
     範囲: input.調べる範囲,
     入口のファイルか: input.入口のファイルか === '入口のファイル',
     画面: input['画面のパスの一覧'] ?? [],
+    // 直しのスキルが、同じ利用者で画面を開けるように、開けた利用者の名前だけを残す(画面を測っていない回は欄を持たない)
+    ...(measured.length > 0 ? { 画面の利用者: [...new Map(measured.map((m) => [m.url, m.利用者]))].map(([url, user]) => ({ 画面: url, 利用者: user })) } : {}),
     照合した画面のファイル: checked,
     ...(recheck ? { 直した画面のファイル: (input.直した画面のファイルの一覧 ?? []).map(rel), 前の回の一覧: input['前の回の一覧の json'] } : {}),
     ...(recheck && input['前の回の DESIGN.md の版'] ? { '前の回の DESIGN.md の版': input['前の回の DESIGN.md の版'] } : {}),

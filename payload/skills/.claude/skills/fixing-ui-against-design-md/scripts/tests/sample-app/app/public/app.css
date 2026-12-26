@@ -1,8 +1,0 @@
-/* 架空のアプリの css(案件の css)。表と本文の見た目を決める */
-body { margin: 0; padding: 16px; font-family: "Noto Sans JP", sans-serif; font-size: 14px; line-height: 1.6; color: #333333; background: #ffffff; }
-h1 { font-size: 22px; font-weight: 700; margin: 0 0 12px; }
-table.list { border-collapse: collapse; width: 100%; }
-table.list th, table.list td { padding: 8px; border: 1px solid #d1d5db; text-align: left; }
-table.list th { background: #f3f4f6; font-weight: 700; }
-input, select { padding: 6px 8px; border: 1px solid #9ca3af; border-radius: 2px; }
-label { display: inline-block; margin-right: 12px; }

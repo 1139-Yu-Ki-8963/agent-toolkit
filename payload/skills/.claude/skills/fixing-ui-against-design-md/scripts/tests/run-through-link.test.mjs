@@ -25,7 +25,7 @@ const SCRIPTS = {
   'check-fix-plan.mjs': false,
   'check-fix-review.mjs': true,
   'check-photo-judgement.mjs': true,
-  'collect-access-sources.mjs': true,
+  'link-screen-record.mjs': true,
   'find-project-folder.mjs': false,
   'make-fix-draft.mjs': true,
   'make-fix-review.mjs': true,

@@ -53,12 +53,12 @@ const s = (name) => path.join(skillDir(), 'scripts', name);
 // script: 実行するスクリプト。args: 引数。read: 標準出力から値を決める。next: 終了コードごとの次の step か、(ctx, 結果) から次の step を返す関数(undefined は中止)
 
 export const STEPS = {
-  '3-8': {
+  '3-10': {
     script: 'write-fixes.mjs',
     args: (c) => [c.tmp],
     // 書いた画面のファイルのパスは、行「書いた: <パス>」の並び。中止したときの書いたファイルは、write-fixes.mjs の標準エラーの「理由: 」の行が持つ
     read: (c, r) => c.set('直した画面のファイルのパスの一覧', lines(r.stdout).filter((l) => l.startsWith('書いた: ')).map((l) => l.slice('書いた: '.length))),
-    next: { 0: '3-9' },
+    next: { 0: '3-11' },
   },
 };
 

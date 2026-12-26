@@ -101,13 +101,15 @@ test('引数の誤り、JSON がない、形が違うときは、終了コード
 });
 
 // 写真の確かめの状態を、一時フォルダに書く
+const shot = (screen, 幅 = 1280, more = {}) => ({ 画面のパス: screen, 幅, 利用者: 'staff', 前の写真: `/ev/前の写真/${幅}.png`, 後の写真: `/ev/後-1/後の写真/${幅}.png`, 画面の結果: '変わった', 幅の結果: '変わった', 比べられない理由: null, ...more });
+const photoList = (画面, more = {}) => ({ 確かめる: true, 理由: null, 画面のパス: [...new Set(画面.map((s) => s.画面のパス))], 反映の方法: null, 証跡のフォルダ: '/ev', 画面, 開けなかった画面: [], 直したあとに開けなかった画面: [], 反映されていない疑い: false, 後を頼んだ回数: 1, 頼む前の後の番号: 0, 写真で確かめない番号: [], 元に戻した番号: [], 元に戻したファイル: [], レポート: '/ev/後-1/作業の前後のレポート.html', 戻したあとの記録: null, ...more });
 const withPhotos = (plan, list, judged) => {
   const tmp = make(plan);
-  fs.writeFileSync(path.join(tmp, '写真の一覧.json'), JSON.stringify({ 確かめる: true, 理由: null, e2e: '/p/e2e', 画面のパス: ['/a'], 画面: [{ 画面のパス: '/a', 利用者: 'staff', 権限のグループ: '店員', 前の写真: '写真/前-001.png', 後の写真: '写真/後-001.png' }], 開けなかった画面: [], 元に戻した番号: [], 元に戻したファイル: [], 写真の保存先: '/r/直しの写真/20261218-102030', ...list }));
+  fs.writeFileSync(path.join(tmp, '写真の一覧.json'), JSON.stringify(photoList([shot('/a')], list)));
   if (judged) fs.writeFileSync(path.join(tmp, '写真の判定.json'), JSON.stringify({ 判定: judged }));
   return tmp;
 };
-const J = (kind, reason = '見出しが中央にある') => ({ 画面のパス: '/a', 比べた所: '見出しの寄せ', 判定: kind, 理由: reason, 指摘の番号: [1, 3] });
+const J = (kind, reason = '見出しが中央にある') => ({ 画面のパス: '/a', 幅: 1280, 比べた所: '見出しの寄せ', 判定: kind, 理由: reason, 指摘の番号: [1, 3] });
 const PHOTO_PLAN = { folder: '/r', project: '/p', files: [{ path: '/p/a.css', file: 'a.css', guessed: false, status: '書く', edits: 'x', fixes: [{ number: 1, line: 2, change: '色を変えた' }, { number: 3, line: 4, change: '角を変えた' }] }], unresolved: [], skip: [], no_recommended: [] };
 
 test('写真で確かめたときは、1 行目に「写真で確かめていない」を付けず、確かめた画面と写真の置き場を出す', { skip: AJV_SKIP }, () => {
@@ -115,8 +117,9 @@ test('写真で確かめたときは、1 行目に「写真で確かめていな
   assert.equal(r.status, 0, r.stderr);
   const lines = r.stdout.trim().split('\n');
   assert.equal(lines[0], '1、3 を直しました。');
-  assert.ok(lines.includes('写真で確かめた画面(直したあとの見た目のとおり): /a'));
-  assert.ok(lines.includes('写真の置き場: /r/直しの写真/20261218-102030'));
+  assert.ok(lines.includes('写真で確かめた画面(直したあとの見た目のとおり): /a(幅 1280)'));
+  assert.ok(lines.includes('直す前と直したあとのレポート: /ev/後-1/作業の前後のレポート.html'));
+  assert.ok(lines.includes('写真の置き場: /ev'));
   assert.ok(!r.stdout.includes('写真で確かめていない'));
 });
 
@@ -125,7 +128,7 @@ test('写真で崩れていて元に戻したときは、戻した指摘と理�
   const lines = r.stdout.trim().split('\n');
   assert.equal(lines[0], '直した指摘は 0 件です。');
   assert.ok(lines.includes('写真で崩れていたため、元に戻した指摘: 1、3。戻したファイル: /p/a.css'));
-  assert.ok(lines.includes('崩れている: /a(見出しの寄せ)。理由: 見出しが左端に寄った。写真: /r/直しの写真/20261218-102030/前-001.png と /r/直しの写真/20261218-102030/後-001.png'));
+  assert.ok(lines.includes('崩れている: /a(幅 1280。見出しの寄せ)。理由: 見出しが左端に寄った。写真: /ev/前の写真/1280.png、/ev/後-1/後の写真/1280.png'));
   assert.ok(lines.includes('直したファイル: なし'));
 });
 
@@ -133,13 +136,12 @@ test('写真で決まらなかったときは、写真を出して人に確か�
   const r = run(withPhotos(PHOTO_PLAN, {}, [J('決まらない', '白紙の写真')]), '--checks', '[]');
   const lines = r.stdout.trim().split('\n');
   assert.equal(lines[0], '1、3 を直しました(写真で決まらなかった画面がある)。');
-  assert.ok(lines.some((l) => l.startsWith('写真で決まらなかった画面(人に確かめてもらう): /a(見出しの寄せ)。理由: 白紙の写真。写真: ')));
+  assert.ok(lines.some((l) => l.startsWith('写真で決まらなかった画面(人に確かめてもらう): /a(幅 1280。見出しの寄せ)。理由: 白紙の写真。写真: ')));
 });
 
 test('見た目のとおりの画面と決まらない画面があるときは、1 行目に決まらなかった画面があることを出す', { skip: AJV_SKIP }, () => {
-  const shot = (screen, n) => ({ 画面のパス: screen, 利用者: 'staff', 権限のグループ: '店員', 前の写真: `写真/前-00${n}.png`, 後の写真: `写真/後-00${n}.png` });
   const judged = [J('直したあとの見た目のとおり'), { ...J('決まらない', '白紙の写真'), 画面のパス: '/b' }];
-  const r = run(withPhotos(PHOTO_PLAN, { 画面のパス: ['/a', '/b'], 画面: [shot('/a', 1), shot('/b', 2)] }, judged), '--checks', '[]');
+  const r = run(withPhotos(PHOTO_PLAN, { 画面のパス: ['/a', '/b'], 画面: [shot('/a'), shot('/b')] }, judged), '--checks', '[]');
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout.split('\n')[0], '1、3 を直しました(写真で決まらなかった画面がある)。');
 });
@@ -152,15 +154,33 @@ test('写真の確かめをしなかったときは、1 行目に「写真で確
 });
 
 test('写真の確かめをしたときは、写真を撮った画面を、重ねずに 1 行で、写真の確かめの行の先頭に出す', { skip: AJV_SKIP }, () => {
-  const shot = (screen, n) => ({ 画面のパス: screen, 利用者: 'staff', 権限のグループ: '店員', 前の写真: `写真/前-00${n}.png`, 後の写真: `写真/後-00${n}.png` });
-  const r = run(withPhotos(PHOTO_PLAN, { 画面のパス: ['/a', '/b'], 画面: [shot('/a', 1), shot('/a', 2), shot('/b', 3)] }, [J('直したあとの見た目のとおり')]), '--checks', '[]');
+  const r = run(withPhotos(PHOTO_PLAN, { 画面のパス: ['/a', '/b'], 画面: [shot('/a', 1280), shot('/a', 375), shot('/b', 1280)] }, [J('直したあとの見た目のとおり')]), '--checks', '[]');
   assert.equal(r.status, 0, r.stderr);
   const lines = r.stdout.trim().split('\n');
-  const at = lines.indexOf('写真を撮った画面: /a、/b。ほかの画面の写真は撮っていない。');
+  const at = lines.indexOf('写真を撮った画面: /a(幅 1280、375)、/b(幅 1280)。ほかの画面の写真は撮っていない。');
   assert.ok(at > 0, r.stdout);
-  assert.equal(lines[at + 1], '写真で確かめた画面(直したあとの見た目のとおり): /a');
+  assert.equal(lines[at + 1], '写真で確かめた画面(直したあとの見た目のとおり): /a(幅 1280)');
   const none = run(withPhotos(PHOTO_PLAN, { 確かめる: false, 理由: 'e2e/ の仕組みがない', 画面: [] }), '--checks', '[]');
   assert.ok(!none.stdout.includes('写真を撮った画面'));
+});
+
+test('直す前に開けなかった画面があるときは、1 行目に「写真で確かめていない画面がある」を付け、画面と理由と、その画面だけに当たる指摘を出す', { skip: AJV_SKIP }, () => {
+  const list = { 開けなかった画面: [{ 画面のパス: '/z', 理由: '直す前に開けなかった(404)' }], 写真で確かめない番号: [3] };
+  const lines = run(withPhotos(PHOTO_PLAN, list, [{ ...J('直したあとの見た目のとおり'), 指摘の番号: [1] }]), '--checks', '[]').stdout.trim().split('\n');
+  assert.equal(lines[0], '1、3 を直しました(写真で確かめていない画面がある)。');
+  assert.ok(lines.includes('写真で確かめていない画面: /z。理由: 直す前に開けなかった(404)'));
+  assert.ok(lines.includes('写真で確かめていない指摘: 3'));
+});
+
+test('直したあとに開けなかった画面は「崩れている」と前の写真で出し、元に戻したあとの記録の結果と、反映されていない疑いを出す', { skip: AJV_SKIP }, () => {
+  const closed = { 画面: [shot('/a', 1280, { 後の写真: null, 画面の結果: '比べられない', 幅の結果: '比べられない', 比べられない理由: '開けない' })], 直したあとに開けなかった画面: [{ 画面のパス: '/a', 理由: '直したあとに開けなかった(500)' }], 元に戻した番号: [1, 3], 元に戻したファイル: ['/p/a.css'] };
+  const lines = (list) => run(withPhotos(PHOTO_PLAN, { ...closed, ...list }), '--checks', '[]').stdout.trim().split('\n');
+  const back = lines({ 戻したあとの記録: { レポート: '/ev/後-2/作業の前後のレポート.html', 理由: null, 開けない画面: [{ 画面のパス: '/a', 理由: '元に戻したあとに開けなかった(500)' }] } });
+  assert.ok(back.includes('崩れている: /a。理由: 直したあとに開けなかった(500)。写真: /ev/前の写真/1280.png'));
+  assert.ok(back.includes('元に戻したあとも開けない画面(人に確かめてもらう): /a。理由: 元に戻したあとに開けなかった(500)'));
+  assert.ok(back.includes('元に戻したあとのレポート: /ev/後-2/作業の前後のレポート.html'));
+  assert.ok(lines({ 戻したあとの記録: { レポート: null, 理由: 'ポートを開けない', 開けない画面: [] } }).includes('元に戻したあとの画面を記録できなかった。理由: ポートを開けない'));
+  assert.ok(run(withPhotos(PHOTO_PLAN, { 反映されていない疑い: true }, [J('決まらない', '疑い')]), '--checks', '[]').stdout.includes('直しが画面に反映されていない疑いがある。反映の方法: 未記入\n'));
 });
 
 const LEFT = [{ number: 1, file: 'a.css', line: 2, line_end: 6, rest: [5] }, { number: 5, file: 'b.css', line: 1, line_end: 9, rest: [7, 8] }];

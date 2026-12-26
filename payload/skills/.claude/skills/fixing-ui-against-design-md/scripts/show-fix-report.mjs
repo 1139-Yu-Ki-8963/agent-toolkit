@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 直しの案の JSON と確かめのコマンドの結果から、step 3-14 の直しの報告(成果物の表示)を作って標準出力に出す。表示の行の決まりは assets/手順の進め方/直しの報告.md。表示を出したあとに、結果のフォルダの直下が、突き合わせのスキルとこのスキルの書く名前だけを持つことを確かめる
+// 目的: 直しの案の JSON と確かめのコマンドの結果から、step 3-17 の直しの報告(成果物の表示)を作って標準出力に出す。表示の行の決まりは assets/手順の進め方/直しの報告.md。表示を出したあとに、結果のフォルダの直下が、突き合わせのスキルとこのスキルの書く名前だけを持つことを確かめる
 // 引数: "<一時フォルダのパス>" --checks '<確かめのコマンドの結果の JSON の配列>'(配列の要素は {"command": "<コマンド>", "code": <終了コード>}。実行しなかったときは [])
 // 読むもの: <一時フォルダのパス>/直しの案.json、写真の一覧.json と 写真の判定.json と 選んだ指摘.json と 残った箇所.json(あるときだけ)。形の確かめのための references/ の 直しの案.schema.json、写真の一覧.schema.json、写真の判定.schema.json、選んだ指摘.schema.json、残った箇所.schema.json(check-shape.mjs が、.tools/node_modules の Ajv 一式と一緒に読む)。直しの案.json の folder が指す結果のフォルダの直下の名前。部品の checked-json.js
 // 書くもの: なし(標準出力に直しの報告の行。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
@@ -23,8 +23,8 @@ const arr = (x) => (Array.isArray(x) ? x : []);
 const join = (xs) => (xs.length ? xs.join('、') : 'なし');
 // 写真の確かめの状態。写真の一覧.json がないときは、写真の確かめの準備をしていない
 const readOpt = (name, next) => { const file = path.join(tmp, `${name}.json`); return fs.existsSync(file) ? readChecked(file, name, { next }) : null; };
-const photos = readOpt('写真の一覧', 'step 3-9 の写真の撮り直しから、もう一度実行する。');
-const judged = readOpt('写真の判定', 'step 3-10 の写真の判定から、もう一度実行する。');
+const photos = readOpt('写真の一覧', 'もう一度返事をする。');
+const judged = readOpt('写真の判定', 'step 3-12 の写真の判定から、もう一度実行する。');
 const reverted = new Set(arr(photos?.元に戻した番号));
 const revertedFiles = arr(photos?.元に戻したファイル);
 const allFixes = p.files.flatMap((f) => arr(f.fixes).map((x) => ({ ...x, file: f.file, guessed: f.guessed === true })));
@@ -39,28 +39,36 @@ const fixedNumbers = new Set(fixes.map((x) => x.number));
 const fixedList = [...fixedNumbers].join('、');
 // 1 行目だけを読んだ人が、見た目まで確かめ終わったと読まないように、写真で決まらなかった画面があることを 1 行目に出す
 const undecided = checked && arr(judged?.判定).some((j) => j.判定 === '決まらない');
-out.push(fixes.length ? `${fixedList} を直しました${unchecked ? '(写真で確かめていない)' : undecided ? '(写真で決まらなかった画面がある)' : ''}。` : '直した指摘は 0 件です。');
+const unopened = checked && photos.開けなかった画面.length > 0;
+out.push(fixes.length ? `${fixedList} を直しました${unchecked ? '(写真で確かめていない)' : undecided ? '(写真で決まらなかった画面がある)' : unopened ? '(写真で確かめていない画面がある)' : ''}。` : '直した指摘は 0 件です。');
 for (const x of fixes) out.push(`${x.number}. ${x.file}:${x.line} ${x.change}${x.guessed ? '(推し量ったファイル)' : ''}`);
 // 画面の写真の確かめの結果を出す。
 if (unchecked) out.push(`直しは書いたが、画面の写真で確かめていない(完了ではない)。理由: ${photos === null ? '写真の確かめの準備をしていない' : photos.理由 ?? '理由不明'}`);
 if (checked) {
-  const dir = photos.写真の保存先 ?? '写真の保存先なし';
-  const shots = (s) => `${path.posix.join(dir, path.basename(s.前の写真 ?? ''))}${s.後の写真 ? ` と ${path.posix.join(dir, path.basename(s.後の写真))}` : ''}`;
-  const byScreen = (path0) => arr(photos.画面).find((s) => s.画面のパス === path0);
+  // 写真を撮った組を、画面ごとに 1 つにまとめて「<画面のパス>(幅 <幅>、<幅>)」の形にする
+  const grouped = (rows) => join([...new Set(rows.map((r) => r.画面のパス))].map((s) => `${s}(幅 ${join([...new Set(rows.filter((r) => r.画面のパス === s).map((r) => r.幅))])})`));
+  const shotsOf = (match) => join(photos.画面.filter(match).flatMap((s) => [s.前の写真, s.後の写真]).filter(Boolean));
+  const at = (j) => shotsOf((s) => s.画面のパス === j.画面のパス && s.幅 === j.幅);
   const rows = arr(judged?.判定);
   const ok = rows.filter((j) => j.判定 === '直したあとの見た目のとおり');
-  const bad = rows.filter((j) => j.判定 === '崩れている');
-  const unsure = rows.filter((j) => j.判定 === '決まらない');
   // 写真を撮っていない画面も確かめたように読めないように、撮った画面を先に出す
-  out.push(`写真を撮った画面: ${join([...new Set(arr(photos.画面).map((s) => s.画面のパス))])}。ほかの画面の写真は撮っていない。`);
-  if (ok.length) out.push(`写真で確かめた画面(直したあとの見た目のとおり): ${join(ok.map((j) => j.画面のパス))}`);
+  out.push(`写真を撮った画面: ${grouped(photos.画面)}。ほかの画面の写真は撮っていない。`);
+  if (ok.length) out.push(`写真で確かめた画面(直したあとの見た目のとおり): ${grouped(ok)}`);
   if (reverted.size) out.push(`写真で崩れていたため、元に戻した指摘: ${join([...reverted])}。戻したファイル: ${join(revertedFiles)}`);
-  for (const j of bad) out.push(`崩れている: ${j.画面のパス}(${j.比べた所})。理由: ${j.理由}。写真: ${byScreen(j.画面のパス) ? shots(byScreen(j.画面のパス)) : 'なし'}`);
-  // 直しで壊れた画面だけを「崩れている」と書き、直す前から開けなかった画面を直しのせいにしないために、理由の書き出しで分ける
-  for (const s of arr(photos.開けなかった画面).filter((m) => /^直したあとに/.test(m.理由))) out.push(`崩れている: ${s.画面のパス}。理由: ${s.理由}。写真: ${shots(byScreen(s.画面のパス) ?? {})}`);
-  for (const j of unsure) out.push(`写真で決まらなかった画面(人に確かめてもらう): ${j.画面のパス}(${j.比べた所})。理由: ${j.理由}。写真: ${byScreen(j.画面のパス) ? shots(byScreen(j.画面のパス)) : 'なし'}`);
-  out.push(`写真の置き場: ${dir}`);
+  for (const j of rows.filter((x) => x.判定 === '崩れている')) out.push(`崩れている: ${j.画面のパス}(幅 ${j.幅}。${j.比べた所})。理由: ${j.理由}。写真: ${at(j)}`);
+  for (const s of photos.直したあとに開けなかった画面) out.push(`崩れている: ${s.画面のパス}。理由: ${s.理由}。写真: ${shotsOf((x) => x.画面のパス === s.画面のパス)}`);
+  for (const j of rows.filter((x) => x.判定 === '決まらない')) out.push(`写真で決まらなかった画面(人に確かめてもらう): ${j.画面のパス}(幅 ${j.幅}。${j.比べた所})。理由: ${j.理由}。写真: ${at(j)}`);
+  for (const s of photos.開けなかった画面) out.push(`写真で確かめていない画面: ${s.画面のパス}。理由: ${s.理由}`);
+  const outside = photos.写真で確かめない番号.filter((n) => fixedNumbers.has(n));
+  if (outside.length) out.push(`写真で確かめていない指摘: ${join(outside)}`);
+  if (photos.反映されていない疑い) out.push(`直しが画面に反映されていない疑いがある。反映の方法: ${photos.反映の方法 ?? '未記入'}`);
+  const again = photos.戻したあとの記録;
+  if (again?.理由) out.push(`元に戻したあとの画面を記録できなかった。理由: ${again.理由}`);
+  for (const s of arr(again?.開けない画面)) out.push(`元に戻したあとも開けない画面(人に確かめてもらう): ${s.画面のパス}。理由: ${s.理由}`);
+  if (photos.レポート) out.push(`直す前と直したあとのレポート: ${photos.レポート}`);
+  if (again?.レポート) out.push(`元に戻したあとのレポート: ${again.レポート}`);
 }
+if (photos?.証跡のフォルダ) out.push(`写真の置き場: ${photos.証跡のフォルダ}`);
 // 指摘の行の範囲の中に直していない同じ文があるときは、ユーザーに決めてもらう。直した番号だけを出す(元に戻した番号は出さない)。
 const left = readOpt('残った箇所', 'step 3-2 から、もう一度返事をする。') ?? [];
 for (const x of left.filter((y) => fixedNumbers.has(y.number))) out.push(`指摘 ${x.number} は 1 か所だけを直しました。範囲(直す前の ${x.line}〜${x.line_end} 行目)の ${x.file} の ${join(x.rest)} 行目(直す前の行の番号)に同じ文が残っています。直すかどうかを決めてください。`);
@@ -113,6 +121,7 @@ if (unknown.length) {
 }
 console.log(out.join('\n'));
 // 最終出力の表は、ほかのスキルのファイルと並ぶ結果のフォルダの直下を、共通の確かめの対象の外とする。このスキルが置いた余分なファイルを見つけるため、ここで直下の名前を確かめる
+// 直しの写真 は、前の版のスキルが写真を置いたフォルダで、前の版が直した結果のフォルダに残る
 const KNOWN = new Set(['.gitignore', '指摘の一覧.json', '指摘の一覧.html', '直した行.json', '直す指摘の選択.json', '直しの写真']);
 // 調べ直しのフォルダは、回の数で名前が増えるため、名前の形で見分ける。.DS_Store は、macOS の Finder がフォルダを開くだけで作るため、数えない
 const known = (name) => KNOWN.has(name) || name === '.DS_Store' || /^調べ直し-\d+$/.test(name);

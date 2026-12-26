@@ -42,6 +42,22 @@ test('最初の突き合わせは、SARIF 2.1.0 の一覧を書き、結果が�
   assert.equal(view[0].display, '新しく出た(書き換えていない行)');
 });
 
+test('画面を測った回は、画面ごとに開けた利用者の名前を 1 件ずつ持ち、測っていない回は欄を持たない。調べ直しの結果も同じ欄を持つ', { skip: AJV_SKIP }, () => {
+  const w = mk();
+  const row = (url, width, 利用者) => ({ url, number: 1, width, photo: 'p.png', 利用者, 権限のグループ: null, contrast: [], page_background: null, 要素の数: 0, 要素: [] });
+  const measured = [row('/a', 1440, 'staff'), row('/a', 375, 'staff'), row('/b', 1440, 'admin')];
+  const want = [{ 画面: '/a', 利用者: 'staff' }, { 画面: '/b', 利用者: 'admin' }];
+  const usersIn = (f) => readJson(f).runs[0].properties.画面の利用者;
+  const first = round(w);
+  assert.equal(checkAndWrite(w, first, [finding(w, 'Colors-01', 3)]).status, 0);
+  assert.equal(usersIn(first.listFile), undefined);
+  const again = round(w, { recheck: true });
+  fs.writeFileSync(path.join(again.tmp, '測った値.json'), JSON.stringify(measured));
+  const out = checkAndWrite(w, again, [finding(w, 'Colors-01', 3)]);
+  assert.equal(out.status, 0, out.stderr);
+  assert.deepEqual(usersIn(path.join(w.results, '調べ直し-2', '調べ直しの結果.json')), want);
+});
+
 test('調べ直しは、調べ直しの結果.json を書き、回と前の回の一覧を持つ', { skip: AJV_SKIP }, () => {
   const w = mk();
   checkAndWrite(w, round(w), [finding(w, 'Colors-01', 3)]);

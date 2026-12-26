@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: SKILL.md の最終出力の表が、スクリプトの書くファイルと、突き合わせのスキルが書いたファイルと、写真の確かめの写真(直しの写真/)を持つ結果のフォルダを、共通のスクリプト check-final-outputs.mjs で確かめて合うことと、表にないファイルをツールのフォルダに置くと終了コード 1 になることと、結果のフォルダの行が突き合わせのスキルの書くファイルの行を持たないことを確かめる
+// 目的: SKILL.md の最終出力の表が、スクリプトの書くファイルと、突き合わせのスキルが書いたファイルを持つ結果のフォルダと、画面の記録のスキルが書いた証跡のフォルダと設定を持つプロジェクトを、共通のスクリプト check-final-outputs.mjs で確かめて合うことと、表にないファイルをツールのフォルダに置くと終了コード 1 になることと、結果のフォルダの行が突き合わせのスキルの書くファイルの行を持たないことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の check-final-outputs.mjs、2 つ上の SKILL.md
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -24,7 +24,8 @@ const setup = ({ photos = true } = {}) => {
   const results = path.join(root, 'results');
   for (const n of ['.gitignore', '指摘の一覧.html', '指摘の一覧.json', '直した行.json', '直す指摘の選択.json']) touch(results, n);
   for (const n of ['調べ直しの結果.html', '調べ直しの結果.json']) touch(results, '調べ直し-2', n);
-  if (photos) for (const n of ['前-001.png', '後-001.png']) touch(results, '直しの写真', '20261218-102030', n);
+  if (photos) for (const n of ['前の記録.json', '後-1/結果.json']) touch(root, 'proj', 'e2e', 'reports', '作業の前後', '20261218-102030', n);
+  if (photos) touch(root, 'proj', 'e2e', 'info', '作業の前後の設定.json');
   touch(root, 'proj', 'src', 'a.css');
   touch(root, 'proj', 'ui-check-results', '直さないと決めた箇所の一覧.json');
   const skill = path.join(root, 'skill');
@@ -34,12 +35,12 @@ const setup = ({ photos = true } = {}) => {
 };
 const run = (s) => spawnSync(process.execPath, [script, skillMd, s.root, `直した画面のファイルのパス=${path.join(s.root, 'proj', 'src', 'a.css')}`, `直さないと決めた箇所の一覧のパス=${path.join(s.root, 'proj', 'ui-check-results', '直さないと決めた箇所の一覧.json')}`, `プロジェクトのフォルダ=${path.join(s.root, 'proj')}`, `指摘の一覧のフォルダ=${s.results}`, '回=*', `ツールのフォルダのパス=${s.skill}/.tools`], { encoding: 'utf8' });
 
-test('写真の確かめの写真(直しの写真/)を持つ結果のフォルダは、表にないファイルが 0 件で、終了コード 0', () => {
+test('画面の記録のスキルが書いた証跡と設定があるプロジェクトは、表にないファイルが 0 件で、終了コード 0', () => {
   const r = run(setup());
   assert.equal(r.status, 0, r.stderr);
 });
 
-test('写真の確かめをしなかった結果のフォルダ(直しの写真/ がない)も、終了コード 0', () => {
+test('画面の記録がないプロジェクトも、終了コード 0', () => {
   const r = run(setup({ photos: false }));
   assert.equal(r.status, 0, r.stderr);
 });

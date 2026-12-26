@@ -61,18 +61,18 @@ test('step の定義の行き先は、すべて流れ.md の step か SKILL.md �
   }
 });
 
-test('3-8 は一時フォルダのパスを渡して write-fixes.mjs を実行し、書いたファイルのパスを値に持って 3-9 で止まる', { skip: AJV_SKIP }, () => {
+test('3-10 は一時フォルダのパスを渡して write-fixes.mjs を実行し、書いたファイルのパスを値に持って 3-11 で止まる', { skip: AJV_SKIP }, () => {
   const c = setup({ 'write-fixes.mjs': { code: 0, stdout: '書いた: /p/a.css\n書いた: /p/b.tsx\n' } });
-  const r = run(c, '3-8');
+  const r = run(c, '3-10');
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(outOf(r)['次の step'], '3-9');
+  assert.equal(outOf(r)['次の step'], '3-11');
   assert.deepEqual(calls(c)[0].args, [c.work]);
   assert.deepEqual(values(c)['直した画面のファイルのパスの一覧'], ['/p/a.css', '/p/b.tsx']);
 });
 
 test('スクリプトが中止の 2 行を出して止まると、その 2 行を写して終了コード 1 で中止する', { skip: AJV_SKIP }, () => {
   const c = setup({ 'write-fixes.mjs': { code: 1, stderr: '理由: /p/a.css を書けない。\nユーザーが次にすること: 権限を確かめる。\n' } });
-  const r = run(c, '3-8');
+  const r = run(c, '3-10');
   assert.equal(r.status, 1);
   assert.equal(outOf(r)['次の step'], '中止');
   assert.equal(r.stderr, '理由: /p/a.css を書けない。\nユーザーが次にすること: 権限を確かめる。\n');
@@ -80,16 +80,16 @@ test('スクリプトが中止の 2 行を出して止まると、その 2 行�
 
 test('2 行を出さずに止まったスクリプトは、終了コードと標準エラーの 1 行目で 2 行を作る', { skip: AJV_SKIP }, () => {
   const c = setup({ 'write-fixes.mjs': { code: 2, stderr: '呼び出しの誤り: x\n' } });
-  const r = run(c, '3-8');
+  const r = run(c, '3-10');
   assert.equal(r.status, 1);
   // 理由が、step の番号、スクリプトの名前、終了コード、標準エラーの 1 行目を持つことを見る
-  assert.match(r.stderr, /^理由: step 3-8 の write-fixes\.mjs が終了コード 2 で終わった\(呼び出しの誤り: x\)。\nユーザーが次にすること: /);
+  assert.match(r.stderr, /^理由: step 3-10 の write-fixes\.mjs が終了コード 2 で終わった\(呼び出しの誤り: x\)。\nユーザーが次にすること: /);
 });
 
 test('値のファイルと --set の値が形に合わないときは、スクリプトを実行せずに終了コード 2 で、外れの行と 2 行を出し、値のファイルを変えない', { skip: AJV_SKIP }, () => {
   const file = (c) => path.join(c.work, '手順の進め方の値.json');
   const c = setup({});
-  const r = run(c, '3-8', '--set', 'ほか=1');
+  const r = run(c, '3-10', '--set', 'ほか=1');
   assert.equal(r.status, 2);
   // 外れの行が、渡した値の名前から始まることを見る
   assert.match(r.stderr, /^\/ほか: /m);
@@ -97,7 +97,7 @@ test('値のファイルと --set の値が形に合わないときは、スク�
   assert.match(r.stderr, /^理由: 呼び出しの誤り: --set で渡した値が、形に合わない.*\nユーザーが次にすること: .+/m);
   assert.equal(fs.existsSync(file(c)), false);
   fs.writeFileSync(file(c), '{"直した画面のファイルのパスの一覧":"/p/a.css"}');
-  const r2 = run(c, '3-8');
+  const r2 = run(c, '3-10');
   assert.equal(r2.status, 2);
   // 次にすることが、値のファイルの直し方を示すことを見る
   assert.match(r2.stderr, /^理由: 読めないファイル: .+\nユーザーが次にすること: .+を形のファイル 手順の進め方の値\.schema\.json に合う JSON に直すか消してから/m);
@@ -106,8 +106,8 @@ test('値のファイルと --set の値が形に合わないときは、スク�
 
 test('SKILL.md の step の番号、一時フォルダがない、--set の形が違うときは、終了コード 2', () => {
   const c = setup({});
-  assert.equal(run(c, '3-9').status, 2);
-  assert.equal(spawnSync(process.execPath, [script, path.join(tmp, 'ない'), '3-8'], { encoding: 'utf8' }).status, 2);
-  assert.equal(run(c, '3-8', '--set', 'x').status, 2);
+  assert.equal(run(c, '3-11').status, 2);
+  assert.equal(spawnSync(process.execPath, [script, path.join(tmp, 'ない'), '3-10'], { encoding: 'utf8' }).status, 2);
+  assert.equal(run(c, '3-10', '--set', 'x').status, 2);
   assert.equal(fs.existsSync(path.join(c.dir, 'calls.jsonl')), false);
 });
