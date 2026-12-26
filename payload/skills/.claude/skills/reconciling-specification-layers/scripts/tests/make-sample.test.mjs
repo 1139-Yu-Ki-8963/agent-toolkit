@@ -28,7 +28,10 @@ try {
   assert.ok(sql.includes('2026-01-01T00:00:00.000Z'), '日時は決まった値');
   assert.ok(!sql.includes(tmp), '一時フォルダのパスを持たない');
   const html = fs.readFileSync(path.join(tmp, 'a', '仕様管理', '仕様管理票.html'), 'utf8');
-  assert.ok(html.includes('要確認 7 件(仕様 7 件)'), html);
+  assert.ok(html.includes('要確認 6 件(仕様 9 件)'), html);
+  assert.ok(fs.readFileSync(path.join(tmp, 'a', '総合テストが対象外', '仕様管理票.html'), 'utf8').includes('この工程のファイルがないため、対象外'));
+  const chat = fs.readFileSync(path.join(tmp, 'a', '検査の結果の表示.txt'), 'utf8');
+  assert.ok(chat.startsWith('**仕様管理票を検査しました**') && chat.includes('要確認の件数: 6 件') && !chat.includes(tmp), chat);
   assert.ok(html.includes('承認のあとに変わった'), '見本は、承認のあとの変更を持つ');
   const sarif = JSON.parse(fs.readFileSync(path.join(tmp, 'a', '仕様管理', '検査の指摘.sarif.json'), 'utf8')).runs[0].results;
   assert.ok(sarif.some((r) => r.ruleId === 'spec-drift') && sarif.some((r) => r.ruleId === 'spec-orphan') && sarif.some((r) => r.ruleId === 'spec-gap'), '見本は、抜け、孤立、ずれを持つ');

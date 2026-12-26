@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>仕様管理票</title>
+<style>
+/* DESIGN.md から scripts/build-css.mjs が作ったファイル。手で直さない */
+
+:root {
+  color-scheme: light;
+  --so-font: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif;
+  --so-mono: ui-monospace, Menlo, monospace;
+  --so-accent: #1f4e8c;
+  --so-accent-soft: #e8eef7;
+  --so-on-accent: #ffffff;
+  --so-fg: #1f2328;
+  --so-sub: #5b6470;
+  --so-bg: #eef0f3;
+  --so-surface: #ffffff;
+  --so-line: #9aa1ab;
+  --so-line-row: #e3e6ea;
+  --so-th: #f0f2f5;
+  --so-code: #eef1f5;
+  --so-fix: #b42318;
+  --so-fix-bg: #fdecea;
+  --so-warn: #8a5300;
+  --so-warn-bg: #fff4e0;
+  --so-ok: #166c2f;
+  --so-ok-bg: #e6f4ea;
+  --so-space-2xs: 2px;
+  --so-space-xs: 4px;
+  --so-space-sm: 8px;
+  --so-space-md: 12px;
+  --so-space-lg: 16px;
+  --so-space-xl: 20px;
+  --so-space-2xl: 24px;
+  --so-space-3xl: 32px;
+  --so-radius-sm: 6px;
+  --so-radius-md: 10px;
+  --so-radius-full: 999px;
+  --so-text-h1: 24px;
+  --so-weight-h1: 700;
+  --so-leading-h1: 1.4;
+  --so-text-h2: 19px;
+  --so-weight-h2: 700;
+  --so-leading-h2: 1.4;
+  --so-text-h3: 16px;
+  --so-weight-h3: 600;
+  --so-leading-h3: 1.5;
+  --so-text-body: 15px;
+  --so-weight-body: 400;
+  --so-leading-body: 1.7;
+  --so-text-menu: 14px;
+  --so-weight-menu: 400;
+  --so-leading-menu: 1.7;
+  --so-text-caption: 13px;
+  --so-weight-caption: 400;
+  --so-leading-caption: 1.6;
+  --so-text-code: 13px;
+  --so-weight-code: 400;
+  --so-leading-code: 1.5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --so-accent: #8fb3ec;
+    --so-accent-soft: #26344a;
+    --so-on-accent: #16181c;
+    --so-fg: #e6e8eb;
+    --so-sub: #a2a9b3;
+    --so-bg: #0f1114;
+    --so-surface: #181b20;
+    --so-line: #5a626d;
+    --so-line-row: #2a2f36;
+    --so-th: #20242a;
+    --so-code: #20242a;
+    --so-fix: #ff9a8f;
+    --so-fix-bg: #3d2220;
+    --so-warn: #f2b866;
+    --so-warn-bg: #3b2c12;
+    --so-ok: #7fd49a;
+    --so-ok-bg: #173525;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --so-accent: #8fb3ec;
+  --so-accent-soft: #26344a;
+  --so-on-accent: #16181c;
+  --so-fg: #e6e8eb;
+  --so-sub: #a2a9b3;
+  --so-bg: #0f1114;
+  --so-surface: #181b20;
+  --so-line: #5a626d;
+  --so-line-row: #2a2f36;
+  --so-th: #20242a;
+  --so-code: #20242a;
+  --so-fix: #ff9a8f;
+  --so-fix-bg: #3d2220;
+  --so-warn: #f2b866;
+  --so-warn-bg: #3b2c12;
+  --so-ok: #7fd49a;
+  --so-ok-bg: #173525;
+}
+
+body {
+  margin: 0;
+  font-family: var(--so-font);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.7;
+  color: var(--so-fg);
+  background: var(--so-bg);
+}
+
+h1 {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h2 {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h3 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+a {
+  color: var(--so-accent);
+}
+
+.so-sub {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--so-sub);
+}
+
+.so-card {
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+  border-radius: var(--so-radius-md);
+  padding: 16px 20px;
+}
+
+.so-tag {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 2px 12px;
+  border-radius: var(--so-radius-full);
+}
+
+.so-tag-fix {
+  color: var(--so-fix);
+  background: var(--so-fix-bg);
+}
+
+.so-tag-warn {
+  color: var(--so-warn);
+  background: var(--so-warn-bg);
+}
+
+.so-tag-ok {
+  color: var(--so-ok);
+  background: var(--so-ok-bg);
+}
+
+.so-btn, .so-btn-primary {
+  font: inherit;
+  font-size: 15px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: var(--so-radius-sm);
+  cursor: pointer;
+}
+
+.so-btn {
+  color: var(--so-fg);
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+}
+
+.so-btn-primary {
+  color: var(--so-on-accent);
+  background: var(--so-accent);
+  border: 1px solid var(--so-accent);
+  font-weight: 600;
+}
+
+.so-theme-toggle {
+  position: fixed;
+  top: var(--so-space-md);
+  right: var(--so-space-md);
+  z-index: 10;
+  min-width: 44px;
+  padding: 0;
+}
+
+.so-code {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: nowrap;
+  vertical-align: bottom;
+  font-family: var(--so-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 2px 8px;
+  border-radius: var(--so-radius-sm);
+  background: var(--so-code);
+}
+
+.so-table {
+  border-collapse: collapse;
+  font-size: 14px;
+  border: 0;
+}
+
+.so-table th {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--so-sub);
+  background: var(--so-th);
+  padding: 8px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--so-line-row);
+}
+
+td {
+  background: var(--so-surface);
+}
+
+.so-table td {
+  padding: 8px 12px;
+  border-top: 1px solid var(--so-line-row);
+  background: var(--so-surface);
+}
+
+.so-nav a {
+  display: block;
+  font-size: 14px;
+  padding: 8px 12px;
+  border-radius: var(--so-radius-sm);
+  color: var(--so-fg);
+  text-decoration: none;
+}
+
+.so-nav a:hover, .so-nav a.on {
+  color: var(--so-accent);
+  background: var(--so-accent-soft);
+}
+
+.so-nav a.on {
+  font-weight: 600;
+}
+
+.so-card .so-card:not([data-so-keep]) {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--so-line-row);
+  border-radius: 0;
+  padding: var(--so-space-md) 0 0;
+}
+
+.so-card .so-table {
+  border: 0;
+}
+
+/* ここから下は、並びだけを決める。色、文字の大きさ、余白、角は skill-output.css の変数で書く */
+body{padding:var(--so-space-2xl) var(--so-space-lg);max-width:1200px}
+h1{margin:0 0 var(--so-space-xs)}
+.so-sub{margin:0}
+.bar{margin:var(--so-space-lg) 0 var(--so-space-sm)}
+.bar input[type=search]{font:inherit;font-size:var(--so-text-menu);padding:var(--so-space-xs) var(--so-space-sm);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-surface);color:var(--so-fg);width:14em}
+.wrap{overflow-x:auto}
+#main{width:100%;min-width:900px}
+.so-table th,.so-table td{vertical-align:top}
+th{white-space:nowrap}
+td.no{white-space:nowrap;font-family:var(--so-mono);font-size:var(--so-text-code)}
+.m{text-align:center;width:5.2em;white-space:nowrap}
+tr.g td{background:var(--so-th);font-weight:var(--so-weight-h3)}
+[data-open],tr.g{cursor:pointer}
+th[data-open] span,td.no span{text-decoration:underline dotted;text-underline-offset:3px}
+[data-open]:hover,tr.g:hover td{background:var(--so-accent-soft)}
+.ok{color:var(--so-ok)}.na{color:var(--so-sub)}.ng{color:var(--so-fix);font-weight:var(--so-weight-h3)}
+dialog{border:1px solid var(--so-line);border-radius:var(--so-radius-md);background:var(--so-surface);color:var(--so-fg);padding:var(--so-space-lg) var(--so-space-xl);max-width:min(900px,calc(100vw - var(--so-space-3xl)));width:100%}
+dialog::backdrop{background:color-mix(in srgb,var(--so-fg) 35%,transparent)}
+dialog h2{margin:0 0 var(--so-space-sm)}
+dialog h3{margin:var(--so-space-md) 0 var(--so-space-xs)}
+dialog .wrap{max-height:60vh;overflow:auto}
+dialog td.path{white-space:nowrap;font-family:var(--so-mono);font-size:var(--so-text-code)}
+dialog form{text-align:right;margin-top:var(--so-space-md)}
+</style>
+<script>
+/* 明るい表示と暗い表示の切り替えのボタン。skill-output.css の写しと一緒に、出力の HTML の <head> の中に写す。手で直さない */
+(() => {
+  const root = document.documentElement;
+  try { const saved = localStorage.getItem('so-theme'); if (saved === 'light' || saved === 'dark') root.dataset.theme = saved; } catch {}
+  const mq = matchMedia('(prefers-color-scheme: dark)');
+  const now = () => root.dataset.theme || (mq.matches ? 'dark' : 'light');
+  const add = () => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'so-btn so-theme-toggle';
+    btn.setAttribute('aria-label', '明るい表示と暗い表示を切り替える');
+    const show = () => { btn.textContent = now() === 'dark' ? '☀' : '☾'; };
+    btn.addEventListener('click', () => {
+      root.dataset.theme = now() === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('so-theme', root.dataset.theme); } catch {}
+      show();
+    });
+    mq.addEventListener('change', show);
+    show();
+    document.body.appendChild(btn);
+  };
+  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+})();
+
+</script>
+</head>
+<body>
+<h1>仕様管理票</h1>
+<p class="so-sub" id="meta">要確認 6 件(仕様 9 件)</p>
+<div class="bar"><input type="search" id="q" placeholder="探す" aria-label="探す"></div>
+<div class="wrap"><table id="main" class="so-table"><tr><th>番号</th><th data-open="files:要件"><span>機能 / 仕様</span></th><th class="m" data-open="files:基本設計"><span>基本設計</span></th><th class="m" data-open="files:詳細設計"><span>詳細設計</span></th><th class="m" data-open="files:コード"><span>コード</span></th><th class="m" data-open="files:単体テスト"><span>単体テスト</span></th><th class="m" data-open="files:結合テスト"><span>結合テスト</span></th><th class="m" data-open="files:総合テスト"><span>総合テスト</span></th></tr><tr class="g" data-g="蔵書の検索"><td></td><td>蔵書の検索 要確認 2 件</td><td class="m ng">✕</td><td class="m ng">✕</td><td class="m ng">✕</td><td class="m ng">✕</td><td class="m ng">✕</td><td class="m na">対象外</td></tr><tr class="g" data-g="予約"><td></td><td>予約 要確認 1 件</td><td class="m ng">✕</td><td class="m ok"></td><td class="m ok"></td><td class="m ok"></td><td class="m ok"></td><td class="m na">対象外</td></tr><tr class="g" data-g="会員登録"><td></td><td>会員登録 要確認 1 件</td><td class="m ok">●</td><td class="m ok">●</td><td class="m ng">✕</td><td class="m ok">●</td><td class="m ok">●</td><td class="m na">対象外</td></tr><tr class="g" data-g="延滞の通知"><td></td><td>延滞の通知 要確認 1 件</td><td class="m ok">●</td><td class="m ok">●</td><td class="m ok">●</td><td class="m ng">✕</td><td class="m ok">●</td><td class="m na">対象外</td></tr><tr class="g" data-g="貸出"><td></td><td>貸出 要確認 1 件</td><td class="m ng">✕</td><td class="m ok">●</td><td class="m ok">●</td><td class="m ok">●</td><td class="m ok">●</td><td class="m na">対象外</td></tr><tr class="g" data-g="返却"><td></td><td>返却 要確認 0 件</td><td class="m ok">●</td><td class="m ok">●</td><td class="m ok">●</td><td class="m ok">●</td><td class="m ok">●</td><td class="m na">対象外</td></tr><tr class="g" data-g="返却箱の回収"><td></td><td>返却箱の回収 要確認 0 件</td><td class="m ok">−</td><td class="m ok">−</td><td class="m ok">−</td><td class="m ok">−</td><td class="m ok">−</td><td class="m na">対象外</td></tr></table></div>
+<dialog id="dlg"><h2 id="dlg-title"></h2><div class="wrap" id="dlg-body"></div><form method="dialog"><button class="so-btn" aria-label="閉じる">×</button></form></dialog>
+<script id="ledger-data" type="application/json">{"cols":["基本設計","詳細設計","コード","単体テスト","結合テスト","総合テスト"],"rows":[["REQ-0001","貸出","R-101 | 会員は、本を 1 回に 5 冊まで借りられる | なし","docs/要件/1_貸出.md 7 行",[3,1,1,1,1,6]],["REQ-0002","貸出","R-102 | 貸出期間は 14 日とする | なし","docs/要件/1_貸出.md 8 行",[1,1,1,1,1,6]],["REQ-0003","返却","R-201 | 返却は、閉館時間外でも受け付ける | なし","docs/要件/2_返却.md 7 行",[1,1,1,1,1,6]],["REQ-0004","返却箱の回収","R-202 | 返却箱の回収は、職員が毎朝行う | なし","docs/要件/3_返却箱の回収.md 7 行",[0,0,0,0,0,6]],["REQ-0005","予約","R-301 | 会員は、貸出中の本を予約できる | なし","docs/要件/4_予約.md 7 行",[4,5,5,5,5,6]],["REQ-0006","会員登録","R-401 | 利用者は、窓口で会員登録できる | なし","docs/要件/5_会員登録.md 7 行",[1,1,4,1,1,6]],["REQ-0007","延滞の通知","R-501 | 返却の期限を過ぎた会員に、通知を送る | なし","docs/要件/6_延滞の通知.md 7 行",[1,1,1,4,1,6]],["REQ-0008","蔵書の検索","R-601 | 会員は、書名と著者名で本を探せる | なし","docs/要件/7_蔵書の検索.md 7 行",[4,5,5,5,5,6]],["REQ-0009","蔵書の検索","R-602 | 会員は、本の表紙の画像を見られる | なし","docs/要件/7_蔵書の検索.md 8 行",[4,4,4,4,4,6]]],"files":{"要件":[["docs/要件/1_貸出.md","解析した",""],["docs/要件/2_返却.md","解析した",""],["docs/要件/3_返却箱の回収.md","解析した",""],["docs/要件/4_予約.md","解析した",""],["docs/要件/5_会員登録.md","解析した",""],["docs/要件/6_延滞の通知.md","解析した",""],["docs/要件/7_蔵書の検索.md","解析した",""]],"基本設計":[["docs/基本設計/1_貸出.md","解析した",""],["docs/基本設計/2_返却.md","解析した",""],["docs/基本設計/5_会員登録.md","解析した",""],["docs/基本設計/6_延滞の通知.md","解析した",""],["docs/基本設計/画面一覧.docx","読めなかった",".docx は読めない"]],"詳細設計":[["docs/詳細設計/1_貸出.md","解析した",""],["docs/詳細設計/2_返却.md","解析した",""],["docs/詳細設計/5_会員登録.md","解析した",""],["docs/詳細設計/6_延滞の通知.md","解析した",""]],"コード":[["src/1.ts","解析した",""],["src/2.ts","解析した",""],["src/6.ts","解析した",""],["src/9_util.ts","解析した",""]],"単体テスト":[["tests/unit/1.test.ts","解析した",""],["tests/unit/2.test.ts","解析した",""],["tests/unit/5.test.ts","解析した",""],["tests/unit/9_util.test.ts","解析した",""]],"結合テスト":[["tests/integration/1.test.ts","解析した",""],["tests/integration/2.test.ts","解析した",""],["tests/integration/5.test.ts","解析した",""],["tests/integration/6.test.ts","解析した",""]],"総合テスト":[]},"unlinked":{"コード":[["src/9_util.ts",4]],"基本設計":[],"詳細設計":[],"単体テスト":[["なし","tests/unit/9_util.test.ts 1 行","日付の表示の形"]],"結合テスト":[],"総合テスト":[]},"detail":{"REQ-0001":{"基本設計":[["BD-0001","docs/基本設計/1_貸出.md 7 行","B-101 | 受付画面で、会員証と本のバーコードを読み取って冊数と延滞を確かめる | 根拠: R-101(承認のあとに変わった。承認したときの中身: B-101 | 受付画面で、会員証と本のバーコードを読み取って冊数を確かめる | 根拠: R-101。承認 2026-12-01 鈴木)"]],"詳細設計":[["DD-00001","docs/詳細設計/1_貸出.md 7 行","P-101 | 借りている冊数が 5 冊未満かを確かめる | 根拠: B-101"]],"コード":[["DD-00001","src/1.ts 2 行","関数 canBorrow"]],"単体テスト":[["DD-00001","tests/unit/1.test.ts 1 行","[DD-00001] 4 冊借りている会員は借りられる"]],"結合テスト":[["BD-0001","tests/integration/1.test.ts 1 行","[BD-0001] 受付画面で貸出できる"]],"総合テスト":[["REQ-0001","なし","この工程のファイルがないため、対象外"]]},"REQ-0002":{"基本設計":[["BD-0002","docs/基本設計/1_貸出.md 8 行","B-102 | 貸出期限は、貸出日の 14 日後の日付にする | 根拠: R-102"]],"詳細設計":[["DD-00002","docs/詳細設計/1_貸出.md 8 行","P-102 | 貸出日に 14 日を足した日付を保存する | 根拠: B-102"]],"コード":[["DD-00002","src/1.ts 7 行","関数 dueDate"]],"単体テスト":[["DD-00002","tests/unit/1.test.ts 5 行","[DD-00002] 貸出期限は 14 日後になる"]],"結合テスト":[["BD-0002","tests/integration/1.test.ts 5 行","[BD-0002] 貸出の明細に期限が出る"]],"総合テスト":[["REQ-0002","なし","この工程のファイルがないため、対象外"]]},"REQ-0003":{"基本設計":[["BD-0003","docs/基本設計/2_返却.md 7 行","B-201 | 返却の受付画面で、本のバーコードを読み取る | 根拠: R-201"]],"詳細設計":[["DD-00003","docs/詳細設計/2_返却.md 7 行","P-201 | 本を返却済みにして、返却日を保存する | 根拠: B-201"]],"コード":[["DD-00003","src/2.ts 2 行","関数 returnBook"]],"単体テスト":[["DD-00003","tests/unit/2.test.ts 1 行","[DD-00003] 返却日が保存される"]],"結合テスト":[["BD-0003","tests/integration/2.test.ts 1 行","[BD-0003] 返却を受け付ける"]],"総合テスト":[["REQ-0003","なし","この工程のファイルがないため、対象外"]]},"REQ-0004":{"基本設計":[["REQ-0004","承認 2026-12-01 鈴木","書かないと承認済み"]],"詳細設計":[["REQ-0004","承認 2026-12-01 鈴木","書かないと承認済み"]],"コード":[["REQ-0004","承認 2026-12-01 鈴木","書かないと承認済み"]],"単体テスト":[["REQ-0004","承認 2026-12-01 鈴木","書かないと承認済み"]],"結合テスト":[["REQ-0004","承認 2026-12-01 鈴木","書かないと承認済み"]],"総合テスト":[["REQ-0004","なし","この工程のファイルがないため、対象外"]]},"REQ-0005":{"基本設計":[["REQ-0005","なし","REQ-0005 の下流の基本設計がない"]],"詳細設計":[["REQ-0005","なし","上流の基本設計がないため、たどれない"]],"コード":[["REQ-0005","なし","上流の基本設計がないため、たどれない"]],"単体テスト":[["REQ-0005","なし","上流の基本設計がないため、たどれない"]],"結合テスト":[["REQ-0005","なし","上流の基本設計がないため、たどれない"]],"総合テスト":[["REQ-0005","なし","この工程のファイルがないため、対象外"]]},"REQ-0006":{"基本設計":[["BD-0004","docs/基本設計/5_会員登録.md 7 行","B-401 | 登録画面で、氏名と住所を入力する | 根拠: R-401"]],"詳細設計":[["DD-00004","docs/詳細設計/5_会員登録.md 7 行","P-401 | 同じ氏名と住所の会員がいないかを確かめる | 根拠: B-401"]],"コード":[["DD-00004","なし","DD-00004 の番号を持つ関数がない"]],"単体テスト":[["DD-00004","tests/unit/5.test.ts 1 行","[DD-00004] 同じ氏名と住所は登録できない"]],"結合テスト":[["BD-0004","tests/integration/5.test.ts 1 行","[BD-0004] 登録画面で登録する"]],"総合テスト":[["REQ-0006","なし","この工程のファイルがないため、対象外"]]},"REQ-0007":{"基本設計":[["BD-0005","docs/基本設計/6_延滞の通知.md 7 行","B-501 | 毎朝、期限を過ぎた貸出を一覧にして通知する | 根拠: R-501"]],"詳細設計":[["DD-00005","docs/詳細設計/6_延滞の通知.md 7 行","P-501 | 期限が今日より前の貸出を取り出す | 根拠: B-501"]],"コード":[["DD-00005","src/6.ts 2 行","関数 findOverdue"]],"単体テスト":[["DD-00005","なし","DD-00005 の番号を持つ単体テストがない"]],"結合テスト":[["BD-0005","tests/integration/6.test.ts 1 行","[BD-0005] 通知が送られる"]],"総合テスト":[["REQ-0007","なし","この工程のファイルがないため、対象外"]]},"REQ-0008":{"基本設計":[["REQ-0008","なし","REQ-0008 の下流の基本設計がない"]],"詳細設計":[["REQ-0008","なし","上流の基本設計がないため、たどれない"]],"コード":[["REQ-0008","なし","上流の基本設計がないため、たどれない"]],"単体テスト":[["REQ-0008","なし","上流の基本設計がないため、たどれない"]],"結合テスト":[["REQ-0008","なし","上流の基本設計がないため、たどれない"]],"総合テスト":[["REQ-0008","なし","この工程のファイルがないため、対象外"]]},"REQ-0009":{"基本設計":[["REQ-0009","docs/要件/7_蔵書の検索.md 8 行","この要件は、今の文書にない(文書から消えた仕様)"]],"詳細設計":[["REQ-0009","docs/要件/7_蔵書の検索.md 8 行","この要件は、今の文書にない(文書から消えた仕様)"]],"コード":[["REQ-0009","docs/要件/7_蔵書の検索.md 8 行","この要件は、今の文書にない(文書から消えた仕様)"]],"単体テスト":[["REQ-0009","docs/要件/7_蔵書の検索.md 8 行","この要件は、今の文書にない(文書から消えた仕様)"]],"結合テスト":[["REQ-0009","docs/要件/7_蔵書の検索.md 8 行","この要件は、今の文書にない(文書から消えた仕様)"]],"総合テスト":[["REQ-0009","なし","この工程のファイルがないため、対象外"]]}}}</script>
+<script>
+const DATA = JSON.parse(document.getElementById('ledger-data').textContent);
+const COLS = DATA.cols;
+// 重さ 5 はたどれない欄で空にする。重さ 6 は読んだファイルが 1 本もない工程の欄で「対象外」、重さ 0 は書かないと承認済みで「−」を出す
+const LABEL = { 6: 'この工程のファイルがないため、対象外', 5: '上流に疎通がないため、たどれない', 4: '疎通なし', 3: '承認のあとに変わった', 2: '同じ仕様かを聞いている', 1: '疎通あり', 0: '書かないと承認済み' };
+// 文書の文を HTML に入れるとき、タグや属性の区切りと読まれる 4 つの記号を、文字として見える形に置き換える
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const needCheck = (s) => s >= 2 && s <= 4;
+const disp = (s) => (needCheck(s) ? ['✕', 'ng'] : s === 5 ? ['', 'ok'] : s === 6 ? ['対象外', 'na'] : s === 0 ? ['−', 'ok'] : ['●', 'ok']);
+const rows = DATA.rows;
+const groups = {};
+for (const r of rows) (groups[r[1]] = groups[r[1]] || []).push(r);
+const opened = new Set();
+const main = document.getElementById('main');
+const q = document.getElementById('q');
+const groupCell = (rs, i) => {
+  const sevs = rs.map((r) => r[4][i]);
+  // 機能の行を閉じたままでも確かめる所に気づけるように、要確認の欄が 1 つでもあれば ✕ にする。なければ、疎通あり、書かないと承認済み、対象外の順に、最初に当たる印を出し、どれもなければ空にする
+  const [m, cls] = disp(sevs.find(needCheck) ?? [1, 0, 6].find((s) => sevs.includes(s)) ?? 5);
+  return `<td class="m ${cls}">${m}</td>`;
+};
+function render() {
+  const word = q.value.trim();
+  const hit = (r) => !word || r[0].includes(word) || r[2].includes(word);
+  // 確かめる所が多い機能から見られるように、要確認の件数の多い順に並べ、同じ件数は機能の名前の順にする
+  const gs = Object.entries(groups).map(([g, rs]) => [g, rs, rs.filter((r) => r[4].some(needCheck)).length]).sort((a, b) => b[2] - a[2] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  let html = `<tr><th>番号</th><th data-open="files:要件"><span>機能 / 仕様</span></th>${COLS.map((c) => `<th class="m" data-open="files:${c}"><span>${c}</span></th>`).join('')}</tr>`;
+  for (const [g, rs, n] of gs) {
+    const shown = rs.filter(hit);
+    html += `<tr class="g" data-g="${esc(g)}"><td></td><td>${esc(g)} 要確認 ${n} 件</td>${COLS.map((c, i) => groupCell(rs, i)).join('')}</tr>`;
+    if (opened.has(g) || word) for (const r of shown) html += `<tr><td class="no" data-open="row:${r[0]}"><span>${r[0]}</span></td><td>${esc(r[2])}</td>${r[4].map((s, i) => { const [m, cls] = disp(s); return `<td class="m ${cls}" data-open="cell:${r[0]}:${i}" title="${LABEL[s]}">${m}</td>`; }).join('')}</tr>`;
+  }
+  main.innerHTML = html;
+}
+q.addEventListener('input', render);
+render();
+
+const dlg = document.getElementById('dlg');
+const title = document.getElementById('dlg-title');
+const body = document.getElementById('dlg-body');
+const table = (head, rs) => `<table class="so-table"><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr>${rs.map((r) => `<tr>${r.map((v, j) => `<td${head[j] === '場所' || head[j] === 'ファイル' ? ' class="path"' : ''}>${esc(v)}</td>`).join('')}</tr>`).join('')}</table>`;
+const byNo = Object.fromEntries(rows.map((r) => [r[0], r]));
+document.addEventListener('click', (e) => {
+  const g = e.target.closest('tr.g');
+  if (g) { const k = g.dataset.g; if (opened.has(k)) opened.delete(k); else opened.add(k); render(); return; }
+  const el = e.target.closest('[data-open]');
+  if (!el) return;
+  const [kind, a, b] = el.dataset.open.split(':');
+  if (kind === 'files') {
+    const f = DATA.files[a] || [];
+    const ok = f.filter((x) => x[1] === '解析した').length;
+    const bad = f.length - ok;
+    title.textContent = `${a}のファイル(解析 ${ok} 件、読めなかった ${bad} 件)`;
+    // 仕様管理票に入っていないファイルにすぐ気づけるように、解析できなかったファイルを先に並べる
+    let html = table(['ファイル', '状態', '理由'], [...f.filter((x) => x[1] !== '解析した'), ...f.filter((x) => x[1] === '解析した')]);
+    const u = DATA.unlinked[a];
+    if (u && a === 'コード') {
+      html += `<h3>仕様につながらない関数 ${u.reduce((s, x) => s + x[1], 0)} 件</h3>${table(['ファイル', '関数の件数'], u)}`;
+    } else if (u) {
+      html += `<h3>上流につながらない記載 ${u.length} 件</h3>${table(['番号', '場所', '中身'], u)}`;
+    }
+    body.innerHTML = html;
+  } else {
+    const r = byNo[a];
+    const D = DATA.detail[a] || {};
+    if (kind === 'row') {
+      title.textContent = `${r[0]} ${r[2]}`;
+      body.innerHTML = table(['工程', '番号', '場所', '中身'], [['要件', r[0], r[3], r[2]], ...COLS.flatMap((c) => (D[c] || []).map((x) => [c, ...x]))]);
+    } else {
+      const c = COLS[+b];
+      title.textContent = `${a} の${c}(${LABEL[r[4][+b]]})`;
+      body.innerHTML = table(['番号', '場所', '中身'], D[c] || []);
+    }
+  }
+  dlg.showModal();
+});
+</script>
+</body>
+</html>

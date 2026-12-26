@@ -1,0 +1,264 @@
+{
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "reconciling-specification-layers",
+          "rules": [
+            {
+              "id": "spec-gap",
+              "name": "spec-gap",
+              "shortDescription": {
+                "text": "仕様につながる記載が、今の設計の文書、コード、テストにない"
+              },
+              "properties": {
+                "種類": "抜け"
+              }
+            },
+            {
+              "id": "spec-orphan",
+              "name": "spec-orphan",
+              "shortDescription": {
+                "text": "仕様の記載が、今の設計の文書から消えた(孤立)"
+              },
+              "properties": {
+                "種類": "抜け"
+              }
+            },
+            {
+              "id": "spec-drift",
+              "name": "spec-drift",
+              "shortDescription": {
+                "text": "承認したあとに、つながりの端の中身が変わった"
+              },
+              "properties": {
+                "種類": "ずれ"
+              }
+            },
+            {
+              "id": "spec-pending",
+              "name": "spec-pending",
+              "shortDescription": {
+                "text": "同じ仕様かが決まっていない(問い合わせ中)"
+              },
+              "properties": {
+                "種類": "ずれ"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "spec-drift",
+          "level": "warning",
+          "message": {
+            "text": "REQ-0001 と BD-0001 のつながりが、承認したときと違う(基本設計の中身が変わった)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "docs/基本設計/1_貸出.md"
+                },
+                "region": {
+                  "startLine": 7,
+                  "snippet": {
+                    "text": "B-101 | 受付画面で、会員証と本のバーコードを読み取って冊数と延滞を確かめる | 根拠: R-101"
+                  }
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "fileQuote/v1": "fileQuote/v1:f1358f4e2c5da4230d121a5149206131",
+            "fileQuoteTarget/v1": "4df3accce587e1dc"
+          },
+          "baselineState": "new",
+          "properties": {
+            "番号": "F001"
+          }
+        },
+        {
+          "ruleId": "spec-gap",
+          "level": "error",
+          "message": {
+            "text": "REQ-0005 につながる基本設計がない(基本設計の記載がないか、今の文書にない)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "docs/要件/4_予約.md"
+                },
+                "region": {
+                  "startLine": 7,
+                  "snippet": {
+                    "text": "R-301 | 会員は、貸出中の本を予約できる | なし"
+                  }
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "fileQuote/v1": "fileQuote/v1:8289a6f19f0e3d7c4e71c0bbc99a48e9",
+            "fileQuoteTarget/v1": "5b22334cfc10ee32"
+          },
+          "baselineState": "new",
+          "properties": {
+            "番号": "F002"
+          }
+        },
+        {
+          "ruleId": "spec-gap",
+          "level": "error",
+          "message": {
+            "text": "REQ-0006 の詳細設計につながる関数がない"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "docs/要件/5_会員登録.md"
+                },
+                "region": {
+                  "startLine": 7,
+                  "snippet": {
+                    "text": "R-401 | 利用者は、窓口で会員登録できる | なし"
+                  }
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "fileQuote/v1": "fileQuote/v1:7cb0bff3c54e0b7137102a07917895db",
+            "fileQuoteTarget/v1": "741441c2709871f4"
+          },
+          "baselineState": "new",
+          "properties": {
+            "番号": "F003"
+          }
+        },
+        {
+          "ruleId": "spec-gap",
+          "level": "error",
+          "message": {
+            "text": "REQ-0007 の詳細設計の番号を持つ単体テストがない"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "docs/要件/6_延滞の通知.md"
+                },
+                "region": {
+                  "startLine": 7,
+                  "snippet": {
+                    "text": "R-501 | 返却の期限を過ぎた会員に、通知を送る | なし"
+                  }
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "fileQuote/v1": "fileQuote/v1:ccfe31659ce67ec0bbac82b93b3507bc",
+            "fileQuoteTarget/v1": "c8e939761748b0dc"
+          },
+          "baselineState": "new",
+          "properties": {
+            "番号": "F004"
+          }
+        },
+        {
+          "ruleId": "spec-gap",
+          "level": "error",
+          "message": {
+            "text": "REQ-0007 の番号を持つ総合テストがない"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "docs/要件/6_延滞の通知.md"
+                },
+                "region": {
+                  "startLine": 7
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "fileQuote/v1": "fileQuote/v1:ccfe31659ce67ec0bbac82b93b3507bc",
+            "fileQuoteTarget/v1": "abacabac74b0e144"
+          },
+          "baselineState": "new",
+          "properties": {
+            "番号": "F005",
+            "引用の番号": "F004"
+          }
+        },
+        {
+          "ruleId": "spec-gap",
+          "level": "error",
+          "message": {
+            "text": "REQ-0008 につながる基本設計がない(基本設計の記載がないか、今の文書にない)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "docs/要件/7_蔵書の検索.md"
+                },
+                "region": {
+                  "startLine": 7,
+                  "snippet": {
+                    "text": "R-601 | 会員は、書名と著者名で本を探せる | なし"
+                  }
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "fileQuote/v1": "fileQuote/v1:84261a6a5205193ef90772e2c0adb4d2",
+            "fileQuoteTarget/v1": "5d09185e179d0f4a"
+          },
+          "baselineState": "new",
+          "properties": {
+            "番号": "F006"
+          }
+        },
+        {
+          "ruleId": "spec-orphan",
+          "level": "error",
+          "message": {
+            "text": "REQ-0009 は、今の設計の文書にない(文書から消えた仕様)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "docs/要件/7_蔵書の検索.md"
+                },
+                "region": {
+                  "startLine": 8,
+                  "snippet": {
+                    "text": "R-602 | 会員は、本の表紙の画像を見られる | なし"
+                  }
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "fileQuote/v1": "fileQuote/v1:e4b01c3012af3b3b9565d0c7abfc0358",
+            "fileQuoteTarget/v1": "fa3bb9ba73f9d62e"
+          },
+          "baselineState": "new",
+          "properties": {
+            "番号": "F007"
+          }
+        }
+      ]
+    }
+  ]
+}
