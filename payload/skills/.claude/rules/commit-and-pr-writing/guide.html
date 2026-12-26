@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>コミットと PR の書き方の案内</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:#f7f8fa;color:#1d2330;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic UI",system-ui,sans-serif;overflow:hidden}
+button{font-family:inherit;cursor:pointer}
+a{color:#0b5f8a}
+header{flex:none;display:flex;flex-wrap:wrap;column-gap:20px;row-gap:2px;align-items:baseline;padding:10px 16px;background:#fff;border-bottom:1px solid #d5d9e2}
+header h1{margin:0;font-size:18px}
+header .sub{font-size:13px;color:#434b5c}
+header .about{flex-basis:100%;font-size:13px;line-height:1.7;color:#434b5c}
+#stage{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;cursor:grab;user-select:none}
+#stage.drag{cursor:grabbing}
+#world{position:absolute;left:0;top:0;transform-origin:0 0;display:flex;flex-direction:column;align-items:center}
+.root{padding:9px 32px;background:#1d2330;color:#fff;border-radius:8px;font-size:14px;font-weight:700;white-space:nowrap}
+.stem{width:2px;height:22px;background:#9aa2b1}
+.cols{display:flex;align-items:flex-start}
+.col{position:relative;width:262px;margin:0 14px;padding-top:22px;display:flex;flex-direction:column;align-items:stretch}
+.col::before{content:"";position:absolute;top:0;left:-14px;right:-14px;height:2px;background:#9aa2b1}
+.col:first-child::before{left:50%}
+.col:last-child::before{right:50%}
+.col:only-child::before{display:none}
+.col::after{content:"";position:absolute;top:0;left:calc(50% - 1px);width:2px;height:22px;background:#9aa2b1}
+.node{display:block;width:100%;margin:0;text-align:left;color:#1d2330;border:2px solid #56607a;border-radius:8px;background:#fff;padding:5px 9px}
+.node:focus-visible,.close:focus-visible{outline:3px solid #0b5f8a;outline-offset:2px}
+.chap{background:#e6e9f2;padding:8px 10px;min-height:96px}
+.chap .k{display:block;font-size:11px;line-height:1.5}
+.chap .n{display:block;font-size:14px;font-weight:700;line-height:1.45}
+.chap .w{display:block;font-size:12px;line-height:1.55;margin-top:2px}
+.leaves{display:flex;flex-direction:column;gap:6px;padding-top:14px;position:relative}
+.leaves::before{content:"";position:absolute;top:0;left:calc(50% - 1px);width:2px;height:14px;background:#9aa2b1}
+.leaves[hidden]{display:none}
+.leaf .k{display:block;font-size:11px;line-height:1.5}
+.leaf .n{display:block;font-size:12.5px;font-weight:700;line-height:1.45}
+.leaf.on{background:#fff3d6;border-color:#1d2330;box-shadow:0 0 0 2px #1d2330}
+#panel{position:absolute;right:14px;bottom:14px;width:500px;max-width:calc(100% - 28px);max-height:calc(100% - 28px);overflow:auto;background:#fff;border:2px solid #2f3b52;border-radius:10px;padding:16px 18px;box-shadow:0 6px 24px rgba(20,30,50,.18);cursor:auto;user-select:text}
+#panel[hidden]{display:none}
+#panel .where{font-size:12px;color:#434b5c}
+#panel h2{margin:4px 0 10px;font-size:16px;line-height:1.5}
+#panel .hooks{margin:0 0 10px;padding:8px 10px;background:#eef1f6;border-radius:8px;font-size:13px;line-height:1.7}
+#panel .hooks b{display:block}
+#panel .li{font-size:13px;line-height:1.75;margin:0 0 6px}
+#panel .li .lb{font-weight:700;color:#0b6e69}
+#panel p{font-size:13px;line-height:1.75;margin:0 0 6px}
+#panel pre{font-size:12px;line-height:1.6;background:#eef1f6;border-radius:8px;padding:8px 10px;overflow:auto}
+#panel .tw{overflow-x:auto;margin:0 0 8px}
+#panel table{border-collapse:collapse;font-size:12.5px;line-height:1.6}
+#panel th,#panel td{border-bottom:1px solid #d5d9e2;padding:4px 8px;text-align:left;vertical-align:top}
+#panel th{background:#eef1f6}
+.close{display:block;margin:6px 0 0 auto;border:0;background:transparent;padding:6px 0;font-size:13px;color:#1d2330;text-decoration:underline;text-underline-offset:5px}
+</style>
+</head>
+<body>
+<header>
+<h1>コミットと PR の書き方</h1>
+<span class="sub">規約 5 件 / 規則 12 件</span>
+<span class="sub">元の規約集: <a href="commit-and-pr-writing-rule.md">commit-and-pr-writing-rule.md</a></span>
+<div class="about">この規約集は、git のコミットと GitHub の PR を作るときに、コミットメッセージ、PR のタイトルと本文、ブランチ名の書き方と、コミットに入れるファイルの選び方を決める規約集です。規約は、コミットメッセージと PR の本文の両方に当たる言語の規約を先頭に置き、そのあとは、コミットから PR までの作業の順に並びます。</div>
+<div class="about">規則を押すと、規則の行が出ます。規約を押すと、その規約の規則をたたみます。図は、引いて動かし、ホイールで大きさを変えます。</div>
+</header>
+<main id="stage">
+<div id="world"></div>
+<section id="panel" aria-live="polite" hidden></section>
+</main>
+<script type="application/json" id="data">{"title":"コミットと PR の書き方","chapters":[{"no":1,"name":"コミットメッセージと PR の本文の言語","when":"コミットメッセージと PR の本文を書くとき。","rules":[{"no":"1-1","title":"文の言語を日本語にする","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"対象","text":"コミットメッセージの 1 行目の要約と本文、PR のタイトルの要約、PR の本文。1 行目の種別の語と、規則「チケット番号の書き方」の「Refs:」の語は、対象の外とする。"},{"t":"li","depth":0,"label":"","text":"対象の文の言語は、日本語とする。"}],"hooks":[]}]},{"no":2,"name":"コミットメッセージ","when":"コミットメッセージを書くとき。","rules":[{"no":"2-1","title":"1 行目の形","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"対象","text":"コミットメッセージの 1 行目"},{"t":"li","depth":0,"label":"","text":"1 行目は、「\u003c種別>: \u003c変更の要約>」の形で、50 字以内とする。"},{"t":"li","depth":0,"label":"","text":"1 行目の末尾は、句点のない要約の最後の文字とする。"}],"hooks":[]},{"no":"2-2","title":"種別の選び方","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"対象","text":"コミットメッセージの 1 行目の種別"},{"t":"li","depth":0,"label":"","text":"種別は、次の表の 6 つの語のどれか 1 つとする。"},{"t":"table","rows":[["種別","使う変更"],["feat","機能の追加"],["fix","不具合の修正"],["docs","文書の変更"],["refactor","動作を変えない整理"],["test","テストの変更"],["chore","ほかの 5 つに当たらない変更"]]}],"hooks":[]},{"no":"2-3","title":"1 行目と本文の間の行","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"対象","text":"本文を持つコミットメッセージの 2 行目と 3 行目"},{"t":"li","depth":0,"label":"","text":"2 行目は空行とし、本文の最初の行は 3 行目に置く。"}],"hooks":[]},{"no":"2-4","title":"本文が持つもの","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"対象","text":"コミットメッセージの本文"},{"t":"li","depth":0,"label":"","text":"本文は、変更の理由と、変更した中身を持つ。本文が書く変更の中身は、差分を読むだけでは分からない中身とする。"},{"t":"li","depth":0,"label":"","text":"1 行目だけで言い切れる小さな変更のコミットメッセージは、1 行目だけを持つ形としてよい。"}],"hooks":[]},{"no":"2-5","title":"チケット番号の書き方","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"対象","text":"チケット番号がある変更のコミットメッセージの本文"},{"t":"li","depth":0,"label":"","text":"本文は、最後の行に「Refs: \u003cチケット番号>」を持つ。"}],"hooks":[]}]},{"no":3,"name":"コミットに入れるもの","when":"コミットに入れるファイルを決めて、コミットするとき。","rules":[{"no":"3-1","title":"コミットに入れるファイルの指定の仕方","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"対象","text":"コミットの前とコミットのときに実行する `git add` と `git commit` のコマンド"},{"t":"li","depth":0,"label":"","text":"`git add` の引数は、コミットに入れるファイルのパスを 1 つずつ並べたものとする。フォルダのパス(`.` を含む)とオプション(`-A` を含む)は、この引数に当たらない。"},{"t":"li","depth":0,"label":"","text":"`git commit` のコマンドは、`git add` で指定したファイルだけをコミットする形とし、オプション `-a`、`--all`、`-i`、`--include`、`--only` と、ファイルのパスの引数を持たない。`-am` のように組み合わせた形も、`-a` を持つ形とする。"}],"hooks":[]},{"no":"3-2","title":"秘密の情報を持つファイルをコミットから除く","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"対象","text":"コミットに入れるファイル"},{"t":"li","depth":0,"label":"","text":"秘密の情報を持つファイル(`.env` のファイル、鍵のファイル、認証情報のファイル)は、コミットに入れるファイルから除く。"}],"hooks":[]}]},{"no":4,"name":"PR","when":"PR のタイトルと本文と、PR のためのブランチ名を書くとき。","rules":[{"no":"4-1","title":"PR のタイトルの形","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"対象","text":"PR のタイトル"},{"t":"li","depth":0,"label":"","text":"PR のタイトルは、規則「1 行目の形」と規則「種別の選び方」に合う形とする。"}],"hooks":[]},{"no":"4-2","title":"PR の本文の見出し","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"対象","text":"PR の本文"},{"t":"li","depth":0,"label":"","text":"PR の本文は、「概要」「変更内容」「確認したこと」「確認していないこと」の 4 つの見出しを、この順に持つ。"},{"t":"li","depth":0,"label":"","text":"「確認していないこと」の見出しの下は、確認していないことの箇条書きか、確認していないことが 0 件のときの「なし」の 1 行とする。"},{"t":"li","depth":0,"label":"","text":"本文の末尾には、見出しの外の行として、署名の行(Claude Code が追加する「Generated with Claude Code」の行)を置いてよい。"}],"hooks":[]},{"no":"4-3","title":"ブランチ名の形","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"対象","text":"PR のためのブランチの名前"},{"t":"li","depth":0,"label":"","text":"ブランチ名は、「\u003c種別>/\u003c英小文字とハイフンの短い名前>」の形(例: `fix/login-error`)とする。種別は、規則「種別の選び方」の表の語とする。"}],"hooks":[]}]},{"no":5,"name":"この規約集を直すとき","when":"この規約集に規則を追加するとき、規則を直すとき、規則を消すとき。","rules":[{"no":"5-1","title":"規約の順と、新しい規約を置く位置","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"対象","text":"この規約集"},{"t":"li","depth":0,"label":"","text":"規約は、節「この規約集について」に書いた順に並ぶ。"},{"t":"li","depth":0,"label":"","text":"新しい規約は、規約「この規約集を直すとき」の前に置く。"}],"hooks":[]}]}]}</script>
+<script>
+(function () {
+  var D = JSON.parse(document.getElementById("data").textContent);
+  var stage = document.getElementById("stage"), world = document.getElementById("world"), panel = document.getElementById("panel");
+  var view = { x: 0, y: 0, s: 1 }, picked = null, last = null;
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+  function apply() { world.style.transform = "translate(" + view.x + "px," + view.y + "px) scale(" + view.s + ")"; }
+  function fit() {
+    var w = world.offsetWidth, h = world.offsetHeight, sw = stage.clientWidth, sh = stage.clientHeight;
+    var s = Math.max(0.3, Math.min(1.15, (sw - 24) / w, (sh - 20) / h));
+    view = { s: s, x: w * s > sw - 24 ? 12 : (sw - w * s) / 2, y: 10 };
+    apply();
+  }
+  function show(target) {
+    var a = target.getBoundingClientRect(), b = stage.getBoundingClientRect();
+    if (a.left < b.left + 8) view.x += b.left + 8 - a.left; else if (a.right > b.right - 8) view.x -= a.right - b.right + 8;
+    if (a.top < b.top + 8) view.y += b.top + 8 - a.top; else if (a.bottom > b.bottom - 8) view.y -= a.bottom - b.bottom + 8;
+    apply();
+  }
+  function blocks(parent, list) {
+    list.forEach(function (b) {
+      if (b.t === "li") {
+        var d = el("div", "li"); d.style.paddingLeft = (b.depth * 18) + "px";
+        if (b.label) { d.appendChild(el("span", "lb", b.label + ": ")); }
+        d.appendChild(document.createTextNode(b.text)); parent.appendChild(d);
+      } else if (b.t === "table") {
+        var w = el("div", "tw"), t = el("table");
+        b.rows.forEach(function (r, i) { var tr = el("tr"); r.forEach(function (c) { tr.appendChild(el(i === 0 ? "th" : "td", null, c)); }); t.appendChild(tr); });
+        w.appendChild(t); parent.appendChild(w);
+      } else if (b.t === "code") { parent.appendChild(el("pre", null, b.text)); }
+      else { parent.appendChild(el("p", null, b.text)); }
+    });
+  }
+  function close() { if (picked) picked.classList.remove("on"); picked = null; panel.hidden = true; if (last) last.focus(); }
+  function open(btn, c, r) {
+    if (picked) picked.classList.remove("on");
+    picked = btn; last = btn; btn.classList.add("on");
+    panel.textContent = "";
+    panel.appendChild(el("div", "where", "規約" + c.no + " " + c.name));
+    panel.appendChild(el("h2", null, "規則" + r.no + "　" + r.title));
+    if (r.hooks && r.hooks.length) {
+      var h = el("div", "hooks"); h.appendChild(el("b", null, "止める hook"));
+      r.hooks.forEach(function (k) { h.appendChild(el("div", null, k.script + " の検査 " + k.check + ": " + k.what)); });
+      panel.appendChild(h);
+    }
+    blocks(panel, r.blocks);
+    var x = el("button", "close", "閉じる"); x.type = "button"; x.addEventListener("click", close); panel.appendChild(x);
+    panel.hidden = false; panel.scrollTop = 0;
+  }
+  world.appendChild(el("div", "root", D.title));
+  world.appendChild(el("div", "stem"));
+  var cols = el("div", "cols"); world.appendChild(cols);
+  D.chapters.forEach(function (c) {
+    var col = el("div", "col"), chap = el("button", "node chap"), leaves = el("div", "leaves");
+    chap.type = "button"; chap.setAttribute("aria-expanded", "true");
+    chap.appendChild(el("span", "k", "規約" + c.no + "　規則 " + c.rules.length + " 件"));
+    chap.appendChild(el("span", "n", c.name));
+    if (c.when) chap.appendChild(el("span", "w", c.when));
+    chap.addEventListener("click", function () { leaves.hidden = !leaves.hidden; chap.setAttribute("aria-expanded", String(!leaves.hidden)); });
+    chap.addEventListener("focus", function () { show(chap); });
+    col.appendChild(chap);
+    c.rules.forEach(function (r) {
+      var b = el("button", "node leaf"); b.type = "button";
+      b.appendChild(el("span", "k", "規則" + r.no + (r.hooks && r.hooks.length ? "　hook あり" : "")));
+      b.appendChild(el("span", "n", r.title));
+      b.addEventListener("click", function () { open(b, c, r); });
+      b.addEventListener("focus", function () { show(b); });
+      leaves.appendChild(b);
+    });
+    col.appendChild(leaves); cols.appendChild(col);
+  });
+  var drag = null;
+  stage.addEventListener("pointerdown", function (e) { if (panel.contains(e.target)) return; drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false }; });
+  stage.addEventListener("pointermove", function (e) {
+    if (!drag) return;
+    var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 5) return;
+    drag.moved = true; stage.classList.add("drag"); view.x = drag.vx + dx; view.y = drag.vy + dy; apply();
+  });
+  function up() { if (drag && drag.moved) { stage.addEventListener("click", function stop(e) { e.stopPropagation(); e.preventDefault(); stage.removeEventListener("click", stop, true); }, true); setTimeout(function () { stage.classList.remove("drag"); }, 0); } drag = null; }
+  stage.addEventListener("pointerup", up); stage.addEventListener("pointerleave", up); stage.addEventListener("pointercancel", up);
+  stage.addEventListener("wheel", function (e) {
+    if (panel.contains(e.target)) return;
+    e.preventDefault();
+    var b = stage.getBoundingClientRect(), px = e.clientX - b.left, py = e.clientY - b.top;
+    var s = Math.max(0.25, Math.min(2.5, view.s * (e.deltaY < 0 ? 1.08 : 1 / 1.08))), k = s / view.s;
+    view = { s: s, x: px - (px - view.x) * k, y: py - (py - view.y) * k }; apply();
+  }, { passive: false });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !panel.hidden) close(); });
+  window.addEventListener("resize", fit);
+  fit();
+})();
+</script>
+</body>
+</html>
