@@ -586,13 +586,14 @@ code { font-family: var(--so-mono); font-size: var(--so-text-code); }
 <section class="so-card item">
 <h2>「スキル作成」のセットの規約</h2>
 <p><b>スキルを作る</b></p>
-<p>要件定義から分割、phase と step の構成、雛形での執筆、点検と直しまでを段階ごとに進める。</p>
-<p class="so-sub">スキル 6 本は、まだ配っていません。</p>
-<h3>規約 3 本</h3>
+<p>作りたいスキルを言うと、要件定義、分割、構成、執筆、点検、テスト計画、テストの実行までを、8 段階で続けて進める。</p>
+<p class="so-sub">スキル 14 本は、まだ配っていません。</p>
+<h3>規約 4 本</h3>
 <ul>
 <li><b>スキルを作る段階と進み方</b></li>
 <li><b>スキルの書き方</b></li>
 <li><b>スキルにするか規約にするか</b></li>
+<li><b>規約集の書き方</b></li>
 </ul>
 <a class="so-btn-primary dl" href="downloads/skill-making-rules.zip" download="skill-making-rules.zip">規約をダウンロード</a>
 <p class="so-sub">skill-making-rules.zip(0.1 MB)</p>
@@ -605,56 +606,6 @@ code { font-family: var(--so-mono); font-size: var(--so-text-code); }
 <pre>cd ~/Downloads &amp;&amp; if [ -f skill-making-rules.zip ]; then unzip -oq skill-making-rules.zip; fi &amp;&amp; mkdir -p ~/.claude/rules &amp;&amp; cp -R skill-making-rules/. ~/.claude/rules/</pre>
 <p class="so-sub">Windows(PowerShell)</p>
 <pre>cd "$HOME\Downloads"; Expand-Archive -Force skill-making-rules.zip .; mkdir -Force "$HOME\.claude\rules" | Out-Null; Copy-Item -Recurse -Force skill-making-rules\* "$HOME\.claude\rules\"</pre></li>
-<li>Claude Code を開き直します。</li>
-</ol>
-</details>
-</section>
-<section class="so-card item">
-<h2>「スキルのテスト」のセットの規約</h2>
-<p><b>スキルをテストする</b></p>
-<p>テスト計画書とシナリオを作ってスキルを流し、不合格からスキルとテスト計画書を直す。</p>
-<p class="so-sub">スキル 5 本は、まだ配っていません。</p>
-<h3>規約 3 本</h3>
-<ul>
-<li><b>スキルを作る段階と進み方</b></li>
-<li><b>作ったスキルのプロジェクトでの検証</b></li>
-<li><b>スキルの書き方</b></li>
-</ul>
-<a class="so-btn-primary dl" href="downloads/skill-test-rules.zip" download="skill-test-rules.zip">規約をダウンロード</a>
-<p class="so-sub">skill-test-rules.zip(0.1 MB)</p>
-<details>
-<summary>入れ方</summary>
-<ol>
-<li>上のボタンで規約を保存します。</li>
-<li>保存した規約を、規約のフォルダに置きます。
-<p class="so-sub">Mac(ターミナル)</p>
-<pre>cd ~/Downloads &amp;&amp; if [ -f skill-test-rules.zip ]; then unzip -oq skill-test-rules.zip; fi &amp;&amp; mkdir -p ~/.claude/rules &amp;&amp; cp -R skill-test-rules/. ~/.claude/rules/</pre>
-<p class="so-sub">Windows(PowerShell)</p>
-<pre>cd "$HOME\Downloads"; Expand-Archive -Force skill-test-rules.zip .; mkdir -Force "$HOME\.claude\rules" | Out-Null; Copy-Item -Recurse -Force skill-test-rules\* "$HOME\.claude\rules\"</pre></li>
-<li>Claude Code を開き直します。</li>
-</ol>
-</details>
-</section>
-<section class="so-card item">
-<h2>「スキル作成の画面」のセットの規約</h2>
-<p><b>スキルを作る作業を画面で確かめる</b></p>
-<p>段階の成果物を図にし、確認と承認の画面が読む状態のファイルを書く。</p>
-<p class="so-sub">スキル 2 本は、まだ配っていません。</p>
-<h3>規約 1 本</h3>
-<ul>
-<li><b>スキルを作る段階と進み方</b></li>
-</ul>
-<a class="so-btn-primary dl" href="skill-factory/.claude/rules/skill-making-flow/skill-making-flow-rule.md" download="skill-making-flow-rule.md">規約をダウンロード</a>
-<p class="so-sub">skill-making-flow-rule.md(38 KB)</p>
-<details>
-<summary>入れ方</summary>
-<ol>
-<li>上のボタンで規約を保存します。</li>
-<li>保存した規約を、規約のフォルダに置きます。
-<p class="so-sub">Mac(ターミナル)</p>
-<pre>mkdir -p ~/.claude/rules &amp;&amp; cp ~/Downloads/skill-making-flow-rule.md ~/.claude/rules/</pre>
-<p class="so-sub">Windows(PowerShell)</p>
-<pre>mkdir -Force "$HOME\.claude\rules" | Out-Null; Copy-Item -Force "$HOME\Downloads\skill-making-flow-rule.md" "$HOME\.claude\rules\"</pre></li>
 <li>Claude Code を開き直します。</li>
 </ol>
 </details>
@@ -725,31 +676,6 @@ code { font-family: var(--so-mono); font-size: var(--so-text-code); }
 <pre>mkdir -p ~/.claude/rules &amp;&amp; cp ~/Downloads/text-writing-rule.md ~/.claude/rules/</pre>
 <p class="so-sub">Windows(PowerShell)</p>
 <pre>mkdir -Force "$HOME\.claude\rules" | Out-Null; Copy-Item -Force "$HOME\Downloads\text-writing-rule.md" "$HOME\.claude\rules\"</pre></li>
-<li>Claude Code を開き直します。</li>
-</ol>
-</details>
-</section>
-<section class="so-card item">
-<h2>「スキル作成の規約の改善」のセットの規約</h2>
-<p><b>スキル作成の規約を直す</b></p>
-<p>スキルの書き方の規約の一式に、決まりを追加する、直す、消す。</p>
-<p class="so-sub">スキル 1 本は、まだ配っていません。</p>
-<h3>規約 2 本</h3>
-<ul>
-<li><b>スキルの書き方</b></li>
-<li><b>規約集の書き方</b></li>
-</ul>
-<a class="so-btn-primary dl" href="downloads/skill-rule-writing-rules.zip" download="skill-rule-writing-rules.zip">規約をダウンロード</a>
-<p class="so-sub">skill-rule-writing-rules.zip(96 KB)</p>
-<details>
-<summary>入れ方</summary>
-<ol>
-<li>上のボタンで規約を保存します。</li>
-<li>保存した規約を、規約のフォルダに置きます。
-<p class="so-sub">Mac(ターミナル)</p>
-<pre>cd ~/Downloads &amp;&amp; if [ -f skill-rule-writing-rules.zip ]; then unzip -oq skill-rule-writing-rules.zip; fi &amp;&amp; mkdir -p ~/.claude/rules &amp;&amp; cp -R skill-rule-writing-rules/. ~/.claude/rules/</pre>
-<p class="so-sub">Windows(PowerShell)</p>
-<pre>cd "$HOME\Downloads"; Expand-Archive -Force skill-rule-writing-rules.zip .; mkdir -Force "$HOME\.claude\rules" | Out-Null; Copy-Item -Recurse -Force skill-rule-writing-rules\* "$HOME\.claude\rules\"</pre></li>
 <li>Claude Code を開き直します。</li>
 </ol>
 </details>

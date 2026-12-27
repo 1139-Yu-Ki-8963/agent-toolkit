@@ -386,7 +386,7 @@
     },
     {
       "name": "スキルを作る",
-      "line": "要件定義から分割、phase と step の構成、雛形での執筆、点検と直しまでを段階ごとに進める。",
+      "line": "作りたいスキルを言うと、要件定義、分割、構成、執筆、点検、テスト計画、テストの実行までを、8 段階で続けて進める。",
       "target": "スキルファクトリー",
       "stage": "作業のたびに使う",
       "folder": "skill-factory",
@@ -396,60 +396,50 @@
         "designing-skill-phases",
         "drafting-skill-with-template",
         "checking-skill-with-template",
-        "fixing-skill"
+        {
+          "s": "generating-skill-guide",
+          "only": "checking-skill-with-template が、案内の guide.html を確かめるときに使う部品",
+          "part": true
+        },
+        "fixing-skill",
+        "designing-skill-test-cases",
+        "designing-skill-test-scenarios",
+        "testing-skill-with-template",
+        {
+          "s": "fixing-test-plan",
+          "only": "テストの不合格の原因が、テスト計画書にあるとき"
+        },
+        {
+          "s": "drawing-skill-factory-figure",
+          "only": "確認と承認の画面で進めるときに、成果物を図にする部品",
+          "part": true
+        },
+        {
+          "s": "updating-skill-factory-ui-state",
+          "only": "確認と承認の画面で進めるときに、画面の状態を書く部品",
+          "part": true
+        },
+        {
+          "s": "revising-skill-writing-rule",
+          "only": "スキルの書き方の規約そのものを直すとき"
+        }
       ],
       "rules": [
         "skill-making-flow-rule",
         "skill-writing-rule",
-        "skill-or-rule"
+        "skill-or-rule",
+        "rule-writing-rule"
       ],
       "after": [
-        "スキルの案内を作る",
         "AI の書く文を読みやすく揃える",
-        "スキルをテストする",
         "スキルの重なりと危険を調べる"
-      ]
-    },
-    {
-      "name": "スキルをテストする",
-      "line": "テスト計画書とシナリオを作ってスキルを流し、不合格からスキルとテスト計画書を直す。",
-      "target": "スキルファクトリー",
-      "stage": "作業のたびに使う",
-      "folder": "skill-factory",
-      "flow": [
-        "designing-skill-test-cases",
-        "designing-skill-test-scenarios",
-        "testing-skill-with-template",
-        "fixing-skill",
-        "fixing-test-plan"
       ],
-      "rules": [
-        "skill-making-flow-rule",
-        "skill-verification-rule",
-        "skill-writing-rule"
-      ],
-      "after": [
-        "スキルを作る",
-        "AI の書く文を読みやすく揃える"
-      ]
-    },
-    {
-      "name": "スキルを作る作業を画面で確かめる",
-      "line": "段階の成果物を図にし、確認と承認の画面が読む状態のファイルを書く。",
-      "target": "スキルファクトリー",
-      "stage": "作業のたびに使う",
-      "folder": "skill-factory",
-      "flow": [
-        "drawing-skill-factory-figure",
-        "updating-skill-factory-ui-state"
-      ],
-      "rules": [
-        "skill-making-flow-rule"
-      ],
-      "after": [
-        "スキルを作る",
-        "スキルをテストする",
-        "AI の書く文を読みやすく揃える"
+      "finals": [
+        "SKILL.md",
+        "references/ と scripts/",
+        "要件定義書.md",
+        "テスト計画書.md",
+        "シナリオテストの結果の表示"
       ]
     },
     {
@@ -479,23 +469,6 @@
       ],
       "rules": [
         "text-writing-rule"
-      ]
-    },
-    {
-      "name": "スキル作成の規約を直す",
-      "line": "スキルの書き方の規約の一式に、決まりを追加する、直す、消す。",
-      "target": "スキルファクトリー",
-      "stage": "仕組みを育てる",
-      "folder": "skill-factory",
-      "flow": [
-        "revising-skill-writing-rule"
-      ],
-      "rules": [
-        "skill-writing-rule",
-        "rule-writing-rule"
-      ],
-      "after": [
-        "スキルを作る"
       ]
     },
     {
@@ -542,7 +515,9 @@
       "flow": [
         "running-skill-verification"
       ],
-      "rules": [],
+      "rules": [
+        "skill-verification-rule"
+      ],
       "separate": true
     },
     {
