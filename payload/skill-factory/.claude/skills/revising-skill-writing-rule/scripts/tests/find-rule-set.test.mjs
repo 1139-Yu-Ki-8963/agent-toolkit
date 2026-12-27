@@ -47,6 +47,16 @@ test('4 ファイルのどれかがないときと 2 件以上あるときは、
   assert.match(r.stderr, /^ユーザーが次にすること: 規約の一式のフォルダの下を名前ごとに 1 件にしてから/m);
 });
 
+test('rule-writing-rule.md が .claude/rules/ の下にあるときも、見つけて 0 で終わる', () => {
+  const c = setup();
+  fs.mkdirSync(path.join(c.work, '.claude'));
+  fs.renameSync(path.join(c.work, 'rules'), path.join(c.work, '.claude', 'rules'));
+  const r = run(c, c.tmp, '規約の一式', 'スキル');
+  assert.equal(r.status, 0, r.stderr);
+  const j = JSON.parse(fs.readFileSync(path.join(c.tmp, '入力の一覧.json'), 'utf8'));
+  assert.equal(j['規約集 rule-writing-rule のパス'], `${c.work}/.claude/rules/rule-writing/rule-writing-rule.md`);
+});
+
 test('rule-writing-rule.md がないときと、スキルが 0 件のときは、1 で終わる', () => {
   const c = setup();
   fs.rmSync(path.join(c.work, 'rules'), { recursive: true });

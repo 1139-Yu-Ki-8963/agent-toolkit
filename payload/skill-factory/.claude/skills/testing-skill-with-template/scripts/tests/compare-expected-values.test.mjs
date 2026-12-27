@@ -40,6 +40,13 @@ try {
   assert.equal(out.find((x) => x.ケース === '1').合否, '合格', '見出しとファイルの両方が成り立てば合格');
   assert.equal(out.find((x) => x.ケース === '2').合否, '不合格', 'ないファイルに「ある」なら不合格');
 
+  // スキルがチャットに出した文書の見出し「## 」で区切ると、その後ろの完了の報告を読めない
+  fs.writeFileSync(planFile, plan('比べる{見出し:チャットへの表示; 含む; 要約 が完了しました} 比べる{見出し:チャットへの表示; 含まない; a.md を書いた}'));
+  fs.writeFileSync(path.join(dir, 'S1-1-実行の記録.md'), '## 通った step\n1-1\n\n## チャットへの表示\n# 要約\n\n## 決定事項\n- 白にする\n\n**要約 が完了しました**\n\n## 書いたファイル\na.md を書いた\n\n## 中止した step\nなし\n');
+  r = run(planFile, dir);
+  assert.equal(JSON.parse(r.stdout).find((x) => x.ケース === '2').合否, '合格', '表示の中の見出しで区切らず、次の書式の見出しで区切る');
+  fs.writeFileSync(path.join(dir, 'S1-1-実行の記録.md'), record('なし'));
+
   fs.writeFileSync(planFile, plan('件数が 2 件'));
   r = run(planFile, dir);
   assert.equal(r.status, 1, '比べる形がないケースがあれば 1');

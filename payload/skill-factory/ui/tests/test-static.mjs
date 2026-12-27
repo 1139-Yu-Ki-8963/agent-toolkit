@@ -100,7 +100,7 @@ const flowRows = [...flow.matchAll(/^\| (\d) \| ([^|]+) \|.*\| ([^|]+) \|$/gm)].
 check('規約集 skill-making-flow-rule の表の 8 段階を読める', flowRows.length === 8, flowRows.length);
 const skillGaps = flowRows.flatMap(r => [...r.skills.matchAll(/[a-z]+(?:-[a-z]+)+/g)].map(m => m[0]).filter(n => !stages[r.stage - 1].skills.some(s => s.name === n)).map(n => `段階 ${r.stage}: ${n}`));
 check('規約の表のスキルは段階の表にある', skillGaps.length === 0, skillGaps.join('、'));
-const common = ['text-writing-rule', 'skill-or-rule', 'behavior-rule', 'thinking-rule'];
+const common = ['text-writing-rule', 'skill-or-rule', 'agent-rule'];
 const ruleGaps = flowRows.flatMap(r => [...common, ...[...r.rules.matchAll(/[a-z]+(?:-[a-z]+)+/g)].map(m => m[0])].filter(n => !stages[r.stage - 1].rules.some(x => x.name.includes(n))).map(n => `段階 ${r.stage}: ${n}`));
 check('規約の表の規約と共通の規約は段階の表にある(要件定義書の章 2.1)', ruleGaps.length === 0, ruleGaps.join('、'));
 

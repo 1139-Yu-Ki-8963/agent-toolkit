@@ -48,6 +48,7 @@ function run(dir, over = {}) {
 
 test("checkTestsRun: 結果を返す", () => {
   const dir = factory();
+  fs.writeFileSync(path.join(dir, "ui", "server.mjs"), "記録がないまま変えた中身");
   let r = run(dir);
   assert.equal(r.code, 2);
   assert.match(r.stderr, /checkTestsRun/);
@@ -67,6 +68,16 @@ test("checkTestsRun: 結果を返さない", () => {
   const dir = factory();
   record(dir, "2026-01-01-000000", "不合格か判定できないものあり");
   record(dir, "2026-01-01-000001");
+  const r = run(dir);
+  assert.equal(r.code, 0);
+  assert.equal(r.stderr, "");
+});
+
+test("checkTestsRun: 配られたままの skill-factory では結果を返さない", () => {
+  const dir = factory();
+  assert.equal(run(dir).code, 0);
+  // zip から展開したフォルダは、git のリポジトリでない
+  fs.rmSync(path.join(dir, ".git"), { recursive: true });
   const r = run(dir);
   assert.equal(r.code, 0);
   assert.equal(r.stderr, "");

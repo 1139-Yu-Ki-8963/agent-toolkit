@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 実行のフォルダ(このスクリプトを実行した今のフォルダ)を求め、規約の一式のフォルダの下の全階層から規約の一式の 4 ファイルを名前で探し、実行のフォルダの rules/rule-writing/rule-writing-rule.md があるかを確かめ、スキルのフォルダの直下のスキルごとに SKILL.md と references/ の下のファイルの一覧を作って、入力の一覧に書く
+// 目的: 実行のフォルダ(このスクリプトを実行した今のフォルダ)を求め、規約の一式のフォルダの下の全階層から規約の一式の 4 ファイルを名前で探し、実行のフォルダの rules/rule-writing/rule-writing-rule.md か .claude/rules/rule-writing/rule-writing-rule.md があるかを確かめ、スキルのフォルダの直下のスキルごとに SKILL.md と references/ の下のファイルの一覧を作って、入力の一覧に書く
 // 引数: "<一時フォルダのパス>" "<規約の一式のフォルダ>" "<スキルのフォルダ>"(相対パスは、実行のフォルダから始める)
-// 読むもの: <規約の一式のフォルダ> の下の全階層のファイルの名前、<実行のフォルダ>/rules/rule-writing/rule-writing-rule.md の有無、<スキルのフォルダ> の直下のフォルダの SKILL.md と references/ の下のファイルの名前
+// 読むもの: <規約の一式のフォルダ> の下の全階層のファイルの名前、<実行のフォルダ>/rules/rule-writing/rule-writing-rule.md か .claude/rules/rule-writing/rule-writing-rule.md の有無、<スキルのフォルダ> の直下のフォルダの SKILL.md と references/ の下のファイルの名前
 // 書くもの: <一時フォルダのパス>/入力の一覧.json({"実行のフォルダ", "規約の一式のパス": {"規約集", "雛形の規約集", "雛形", "完成例"}, "規約集 rule-writing-rule のパス", "スキルの一式のファイルの一覧": [{"スキルのフォルダ", "ファイル": [パス]}]})。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いた。1 は中止(4 ファイルのどれかがないか 2 件以上ある、rule-writing-rule.md がない、スキルが 0 件)。2 は引数の誤り
 import fs from 'node:fs';
@@ -74,8 +74,10 @@ if (missing.length > 0 || dup.length > 0) {
   stop(parts.join(''), '規約の一式のフォルダの下を名前ごとに 1 件にしてから、もう一度実行する。');
 }
 
-const writingRule = `${cwd}/rules/rule-writing/rule-writing-rule.md`;
-if (!isFile(writingRule)) stop(`${writingRule} が見つからない。`, '`rules/rule-writing/rule-writing-rule.md` を持つフォルダに移動してから、もう一度実行する。');
+// rules/ の直下に置くフォルダと、.claude/rules/ の下に置くプロジェクトの、両方の置き方で探す
+const RULE = 'rules/rule-writing/rule-writing-rule.md';
+const writingRule = [`${cwd}/${RULE}`, `${cwd}/.claude/${RULE}`].find(isFile);
+if (!writingRule) stop(`${cwd} に、.claude/${RULE} か ${RULE} が見つからない。`, `\`${RULE}\` か \`.claude/${RULE}\` を持つフォルダに移動してから、もう一度実行する。`);
 
 const skills = [];
 if (isDir(skillDir)) {

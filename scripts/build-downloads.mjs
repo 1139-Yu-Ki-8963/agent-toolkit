@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { execFileSync } from 'node:child_process';
-import { KIT, PLUGINS, macCommand, winCommand } from './download-sets.mjs';
+import { FOLDERS, KIT, PLUGINS, folderMac, folderOpen, folderWin, macCommand, winCommand } from './download-sets.mjs';
 import { labelOf, pluginsOf, rulesOf } from './set-parts.mjs';
 import { parse } from './download-tools/acorn/dist/acorn.mjs';
 
@@ -196,6 +196,7 @@ function rewriteDoc(text, mine) {
 // ---- 一緒に配るツールの準備の文を外す ----
 // スキルごとの言い回しの直し。[スキル, 前の文, 後の文]。前の文がなければ、スキルが直されて合わなくなったので、失敗で終わる
 const WORDING = [
+  ['running-skill-verification', '前提ツールの質問(step 1-3)、', ''],
   ['setting-up-e2e-test-harness', '- step 1-3、5-21 は「やめる」', '- step 5-21 は「やめる」'],
   ['setting-up-e2e-test-harness', '- step 1-3、2-2、3-2、', '- step 2-2、3-2、'],
   ['setting-up-design-md-lint-hook', '  - PC に入れるのは、前提ツールの表のツールだけとする。\n', ''],
@@ -300,8 +301,17 @@ function zip(files) {
 const esc = (t) => t.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
 // ---- 規約と公式のプラグイン ----
 const { folders } = readJson('scripts/skill-catalog.json'); const things = readJson('catalog/データ/物.json').items;
+// フォルダを丸ごと入れる zip。中身は書き換えず、LICENSE だけを添える。
+// 一式は自分のスキルを点検して直すので、check-guide.mjs が使う make-sample.mjs とテストの題材も配る
+const folderSets = FOLDERS.map((f) => {
+  if (!goals.has(f.goal)) { console.error(`download-sets.mjs の「${f.goal}」という目的が、目的.json にない`); process.exit(1); }
+  const own = folders.find((x) => x.dir === f.dir);
+  const files = new Map([...listFiles(`payload/${f.dir}`)].map(([rel, body]) => [`${f.name}/${rel}`, body]));
+  files.set(`${f.name}/LICENSE`, read('payload/skills/LICENSE'));
+  return { ...f, skills: own.skills, rules: own.rules, files, bytes: zip(files) };
+});
 // ページに出すセット。スキルの zip、公式のプラグイン、規約のどれかを持つ目的を、目的.json の順に並べる
-const parts = [...goals.values()].map((g) => ({ goal: g, set: sets.find((s) => s.goal === g.name), plugins: pluginsOf(g, things), rules: rulesOf(g, folders, path.join(ROOT, 'payload')) })).filter((p) => p.set || p.plugins.length || p.rules);
+const parts = [...goals.values()].map((g) => ({ goal: g, set: sets.find((s) => s.goal === g.name), plugins: pluginsOf(g, things), rules: rulesOf(g, folders, path.join(ROOT, 'payload')), folder: folderSets.find((f) => f.goal === g.name) })).filter((p) => p.set || p.folder || p.plugins.length || p.rules);
 const ruleZips = parts.filter((p) => p.rules?.files).map(({ rules }) => ({ id: rules.id, bytes: zip(new Map([...rules.files].map(([rel, abs]) => [`${rules.id}/${rel}`, fs.readFileSync(abs)]))) }));
 
 const mb = (n) => (n < 100000 ? `${Math.ceil(n / 1000)} KB` : `${(n / 1e6).toFixed(1)} MB`);
@@ -330,6 +340,15 @@ ${set.skills.map((n) => `<li><b>${esc(skillAt.get(n).ja)}</b><br><span class="so
 ${howTo(['上のボタンで zip を保存します。', `保存した zip を、スキルのフォルダに展開します。
 ${place(macCommand(set.name), winCommand(set.name))}`, `Claude Code を開き直して、最初の依頼を送ります。
 <pre>${esc(set.ask)}</pre>`])}`;
+const folderPart = (f) => `<h3>フォルダの一式</h3>
+<p>要件定義からテストの実行までを続けて進めるための、スキル ${f.skills.length} 本、規約 ${f.rules.length} 本、hook、確認と承認の画面が入った作業フォルダです。分けずに、このフォルダで Claude Code を起動して使います。</p>
+<p class="so-sub">先に要るもの: ${esc(f.needs)}</p>
+<a class="so-btn-primary dl" href="downloads/${f.name}.zip" download>一式をダウンロード</a>
+<p class="so-sub">${f.name}.zip(${mb(f.bytes.length)})</p>
+${howTo(['上のボタンで zip を保存します。', `保存した zip を展開して、ホームのフォルダに置きます。
+${place(folderMac(f.name), folderWin(f.name))}`, `置いたフォルダで Claude Code を起動します。
+<pre>${esc(folderOpen(f.name))}</pre>`, `作りたいスキルを送ります。
+<pre>${esc(f.ask)}</pre>`])}`;
 const rulePart = (r) => `<h3>規約 ${r.ja.length} 本</h3>
 <ul>
 ${r.ja.map((n) => `<li><b>${esc(n)}</b></li>`).join('\n')}
@@ -339,12 +358,12 @@ ${r.ja.map((n) => `<li><b>${esc(n)}</b></li>`).join('\n')}
 ${howTo(['上のボタンで規約を保存します。', `保存した規約を、規約のフォルダに置きます。
 ${place(r.mac, r.win)}`, reopen])}`;
 // 流れにあるが、まだ配っていない自作のスキルの本数
-const left = (p) => (p.set ? 0 : p.goal.flow.filter((x) => skillAt.has(typeof x === "string" ? x : x.s)).length);
+const left = (p) => (p.set || p.folder ? 0 : p.goal.flow.filter((x) => skillAt.has(typeof x === "string" ? x : x.s)).length);
 const card = (p, list) => `<section class="so-card item">
 <h2>「${esc(labelOf(p.goal.name))}」のセット${left(p) ? "の規約" : ""}</h2>
 <p><b>${esc(p.goal.name)}</b></p>
 <p>${esc(p.goal.line)}</p>
-${left(p) ? `<p class="so-sub">スキル ${left(p)} 本は、まだ配っていません。</p>\n` : ""}${[...p.plugins.map(pluginPart), p.set && skillPart(p.set, list.find((b) => b.set === p.set).bytes), p.rules && rulePart(p.rules)].filter(Boolean).join('\n')}
+${left(p) ? `<p class="so-sub">スキル ${left(p)} 本は、まだ配っていません。</p>\n` : ""}${[...p.plugins.map(pluginPart), p.set && skillPart(p.set, list.find((b) => b.set === p.set).bytes), p.folder && folderPart(p.folder), p.rules && rulePart(p.rules)].filter(Boolean).join('\n')}
 </section>`;
 
 const page = (list) => `<!doctype html>
@@ -373,7 +392,7 @@ code { font-family: var(--so-mono); font-size: var(--so-text-code); }
 <main>
 <h1>スキルと規約のダウンロード</h1>
 <p>Claude Code のスキルと規約を、セットごとに入れられます。</p>
-<p>どのセットのスキルも、スキルの置き場所の <code>${KIT}</code> のフォルダに入ります。2 つ以上入れても、共通のファイルは 1 つにまとまります。フォルダは、分けずにそのまま置いてください。</p>
+<p>フォルダの一式のセットを除いて、どのセットのスキルも、スキルの置き場所の <code>${KIT}</code> のフォルダに入ります。2 つ以上入れても、共通のファイルは 1 つにまとまります。フォルダは、分けずにそのまま置いてください。</p>
 ${parts.map((p) => card(p, list)).join('\n')}
 <p class="so-sub"><a href="スキルと規約の一覧.html">スキルと規約の一覧を見る</a></p>
 </main>
@@ -385,7 +404,7 @@ const args = process.argv.slice(2);
 const outDir = args.includes('--out') ? args[args.indexOf('--out') + 1] : null;
 const list = sets.map(buildSet);
 if (problems.length) { console.error([...new Set(problems)].join('\n')); process.exit(1); }
-const results = new Map([...list.map((b) => [`payload/downloads/${b.set.name}.zip`, b.bytes]), ...ruleZips.map((z) => [`payload/downloads/${z.id}.zip`, z.bytes]), [PAGE, Buffer.from(page(list))]]);
+const results = new Map([...list.map((b) => [`payload/downloads/${b.set.name}.zip`, b.bytes]), ...ruleZips.map((z) => [`payload/downloads/${z.id}.zip`, z.bytes]), ...folderSets.map((f) => [`payload/downloads/${f.name}.zip`, f.bytes]), [PAGE, Buffer.from(page(list))]]);
 const old = fs.existsSync(path.join(ROOT, 'payload/downloads')) ? fs.readdirSync(path.join(ROOT, 'payload/downloads')).map((n) => `payload/downloads/${n}`).filter((rel) => !results.has(rel)) : [];
 if (outDir) for (const b of list) for (const [rel, body] of b.files) { const f = path.join(outDir, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, body); }
 if (args.includes('--check')) {
@@ -396,5 +415,6 @@ if (args.includes('--check')) {
   for (const [rel, body] of results) { fs.mkdirSync(path.dirname(path.join(ROOT, rel)), { recursive: true }); fs.writeFileSync(path.join(ROOT, rel), body); }
 }
 console.log(`規約の zip ${ruleZips.length} 個`);
+for (const f of folderSets) console.log(`${f.name}: フォルダの一式、ファイル ${f.files.size}、zip ${f.bytes.length} バイト`);
 console.log(`共通の版 ${VERSION}、共通のファイル ${shared.size}、スキル ${files.size} 本`);
 for (const b of list) console.log(`${b.set.name}: スキル ${b.set.skills.length} 本、ファイル ${b.before} → ${b.files.size}、共通 ${b.sharedCount}、ツール ${b.tools}、zip ${b.bytes.length} バイト`);

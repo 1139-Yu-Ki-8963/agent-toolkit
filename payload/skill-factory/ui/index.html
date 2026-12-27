@@ -2614,7 +2614,7 @@ function overLine(sc) {
     const cs = state.currentSkill;
     if (cs && cs.total) parts.push(`全 ${cs.total} 本のスキルの段階 8 が合格`);
   } else if (sc === '文書の照合の結果') {
-    parts.push(h('b', null, '段階 8 のあと'), '文書の照合(「文章を整えて」の依頼のとき)', laterSkillName());
+    parts.push(h('b', null, '段階 8 のあと'), '文書の照合', laterSkillName());
   } else if (sc === '依頼の形を聞く') {
     parts.push(h('b', null, '開始前'), '始める段階を決める');
   } else {
@@ -3059,7 +3059,7 @@ function laterResult(sc) {
     body.push(h('h2', 'lh', `AI は、書いた文書を規約に照らし合わせ、${dc.changed ?? 0} か所を直しました。${meaningCount ? `中身が変わる直しが ${meaningCount} 件あります。` : ''}`),
       sec('照合した文書と結果'), tiles([{v: dc.files ?? 0, l: '照合した .md'}, {v: dc.findings ?? 0, l: `指摘(言い回し ${dc.wording ?? 0})`, cls: (dc.findings || 0) > 0 ? 'lng' : 'lok'}, {v: meaningCount, l: '中身が変わる直し', cls: meaningCount ? 'lat' : ''}]),
       ...meaning.map(c => h('div', 'lbox', h('div', 'lt', h('span', 'lfile', `${c.file}:${c.line}`), h('span', 'ltag lchg', '中身が変わる')), h('div', 'lm', `規則「${c.rule}」。前: ${c.before} 後: ${c.after}`))),
-      h('div', 'lcnt', '規約 skill-making-flow の規則 1 のとおり、この直しにはユーザーの承認を求めず、中身が変わる直しだけを本文に出します。'),
+      h('div', 'lcnt', 'この直しにはユーザーの承認を求めず、中身が変わる直しだけを本文に出します。'),
       tabsBlock(sc), note('知らせ', dc.next));
     foot.push(say('AI は、続けてスキルができたことを知らせます。'));
   } else if (sc === 'スキルができた') {
@@ -3076,8 +3076,6 @@ function laterResult(sc) {
       }
     }
     body.push(tabsBlock(sc), note('完了', ins.next, 'ok'));
-    // 最後のスキルのときだけ、文章を整える誘いの行を出す(画面遷移設計書の 8-8。規約 skill-making-flow の規則 5。2026-11-12)
-    if (laterAllDone(sc)) body.push(note('知らせ', '希望なら、文章の日本語を整えます。下の 1 行から「文章を整えて」と送ってください。'));
     if (state.downloads.length) foot.push(button('スキルのフォルダをダウンロード', {on: () => { lt.menu = true; lt.sig = null; renderHear(); const t = $('hearbody').querySelector('[data-tabs]'); if (t) t.scrollIntoView({block: 'nearest'}); }}));
     chatPh = '次の依頼を書く…';
   }

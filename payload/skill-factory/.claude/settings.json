@@ -22,6 +22,15 @@
             "timeout": 60
           }
         ]
+      },
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "test ! -f \"$CLAUDE_PROJECT_DIR/.design-md-lint/check-file.mjs\" || node \"$CLAUDE_PROJECT_DIR/.design-md-lint/check-file.mjs\""
+          }
+        ]
       }
     ],
     "Stop": [

@@ -1,6 +1,7 @@
 // 目的: 目的.json の 1 件ごとに、画面に出すセットの名前と、公式のプラグインの案内と、規約のダウンロードを決める。zip を作る build-downloads.mjs と、一覧を作る build-skill-catalog.mjs が読む。
 import fs from 'node:fs';
 import path from 'node:path';
+import { FOLDERS } from './download-sets.mjs';
 
 // 画面では「<label>」のセットと呼ぶ。rules は、規約のファイルが 2 つ以上あるセットの、規約の zip の名前。
 // ここにない目的は、目的の名前をそのままセットの名前にし、規約が 2 ファイル以上なら規約のダウンロードを出さない(公開は止めない)
@@ -17,16 +18,13 @@ export const SETS = {
   '画面を悪いデータで壊して、崩れを見る': { label: '画面の崩れチェック' },
   '画面の部品の並びのずれを測って直す': { label: '並びのずれチェック' },
   'コミットと PR を作る': { label: 'コミットと PR' },
-  'スキルを作る': { label: 'スキル作成', rules: 'skill-making-rules' },
-  'スキルをテストする': { label: 'スキルのテスト', rules: 'skill-test-rules' },
-  'スキルを作る作業を画面で確かめる': { label: 'スキル作成の画面' },
+  'スキルを作る': { label: 'スキルファクトリー' },
   'スキルの案内を作る': { label: 'スキルの案内', rules: 'skill-guide-rules' },
   'AI の書く文を読みやすく揃える': { label: '文章チェック' },
-  'スキル作成の規約を直す': { label: 'スキル作成の規約の改善', rules: 'skill-rule-writing-rules' },
   'AI の回答と作業の進め方をそろえる': { label: 'AI の進め方' },
   'hook を書く': { label: 'hook 作成', rules: 'hook-writing-rules' },
   'スキルの重なりと危険を調べる': { label: 'スキルの点検' },
-  '作り終えたスキルを題材で流して確かめる': { label: 'スキルの試し流し' },
+  '作り終えたスキルを題材で流して確かめる': { label: 'スキルの試し流し', rules: 'skill-run-rules' },
   '並行するセッションを見回る': { label: 'セッションの見回り' },
   '本日の成果を報告する': { label: '日報' },
   'Mermaid の図を読める HTML にする': { label: 'Mermaid の図' },
@@ -46,6 +44,8 @@ const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =
 // 目的が挙げる規約のダウンロード。folders は skill-catalog.json の folders。
 // 1 ファイルなら md をそのまま、2 ファイル以上なら、規約のフォルダ(雛形を含む)を 1 つの zip にする。案内の guide.html は AI が読まないので除く
 export function rulesOf(goal, folders, payload) {
+  // フォルダを丸ごと配るセットの規約は、そのフォルダの .claude/rules/ にある
+  if (FOLDERS.some((f) => f.goal === goal.name)) return null;
   const names = goal.rules ?? [];
   const found = names.map((n) => folders.flatMap((f) => (f.rules ?? []).map((r) => ({ ...r, dir: f.dir }))).find((r) => r.name === n)).filter(Boolean);
   if (!found.length) return null;

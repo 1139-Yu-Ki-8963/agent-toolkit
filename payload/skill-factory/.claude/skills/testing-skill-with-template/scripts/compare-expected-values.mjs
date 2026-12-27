@@ -30,9 +30,12 @@ function readTable(lines, firstColumn) {
   return rows;
 }
 
-// 実行の記録の見出し「## <名前>」の下の、次の「## 」までの文
+// 実行の記録の書式が決める見出し。チャットへの表示の下には、スキルが出した文書の見出し「## 」があるので、この 5 つだけで区切る
+const HEADINGS = ['通った step', 'チャットへの表示', '書いたファイル', '中止した step', 'step ごとの記述'];
+
+// 実行の記録の見出し「## <名前>」の下の、次の書式の見出しまでの文
 function section(text, name) {
-  const m = text.match(new RegExp(`^## ${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\n([\\s\\S]*?)(?=^## |(?![\\s\\S]))`, 'm'));
+  const m = text.match(new RegExp(`^## ${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\n([\\s\\S]*?)(?=^## (?:${HEADINGS.join('|')})[ \\t]*$|(?![\\s\\S]))`, 'm'));
   return m ? m[1].trim() : null;
 }
 

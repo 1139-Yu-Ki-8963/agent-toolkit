@@ -507,6 +507,10 @@ Anthropic の Agent Skills の文書が定める、どのスキルも満たす�
   - 角: `var(--so-radius-<段>)`(`sm`、`md`、`full` の 3 段)
   - 文字の太さ: `var(--so-weight-<役>)`
   - 行の高さ: `var(--so-leading-<役>)`
+- 対象のスキルが自分で持つ CSS は、`design-systems/skill-output/DESIGN.md` の規則 Components-29(選んだ項目、押してあるボタン、マウスを載せた項目の示し方)と規則 Components-30(項目と欄の左に置く線と、目立たせる欄の示し方)を満たす。正本のリポジトリの `tools/linter/ui-patterns/ui-lint.mjs` が、この 2 つを確かめる。出力に要る例外は、CSS の注釈 `/* ui-lint-allow: <ui-lint.mjs の規則の名前> <理由> */` で残す。
+- 採用した理由(選んだ項目と左の線): 2026-12-26 に、ユーザーは、12 本のスキルの出力の前と後の画像を比べて「この見た目で直す」を選び、「skill自体よりもskillファクトリーのoutputするDESIGN.mdなどの規約やテンプレートも整合性が取れるようにしてください」と指示した。
+- 採用しなかった理由(選んだ項目と左の線): 「太さと線の値を、この規則に書く」案では、同じ決まりが DESIGN.md とこの規約集の 2 か所に残り、片方だけを直す誤りが起きる。
+- 追従させた成果物(選んだ項目と左の線): automating-e2e-test-execution、designing-black-box-test-cases、setting-up-test-case-provisional-values、designing-business-flow-test-scenarios、checking-design-document-for-ai-input、checking-ui-breakage、recording-screen-changes、generating-design-decision-record、generating-design-md-and-system-html、setting-up-e2e-test-data、setting-up-e2e-test-harness、designing-experience-based-test-cases の 12 本。
 - 対象のスキルのうち HTML を書き出すスキルの出力の HTML は、`<head>` の中に、`design-systems/skill-output/skill-output-theme.js`(明るい表示と暗い表示の切り替えのボタンの JS)の写しを、`<script>` で囲んで持つ。生成スクリプトが HTML を組み立てるスキルでは、生成スクリプトが `assets/skill-output-theme.js` を読んで入れる。雛形に書くスキルでは、雛形が、コメントの行 `/* skill-output-theme.js ここから */` と `/* skill-output-theme.js ここまで */` の間に写しを持つ。
 - 採用した理由(切り替えのボタン): 2026-12-19 に、ユーザーは、ダークモードの PC で出力が黒い背景のまま戻せないことに対して、「切り替えのボタンがないのが悪いのでは？？それも必ずつける決まりにするべきでは？」と指摘し、案を「決まりにする」と承認した。
 - 採用しなかった理由(切り替えのボタン): 「DESIGN.md から暗い表示の色を外す」案では、暗い表示を使いたい人が、それを選べなくなる。
@@ -660,6 +664,18 @@ Anthropic の Agent Skills の文書が定める、どのスキルも満たす�
 - 前提のインストールのコマンドは、パッケージマネージャのものだけで書く。
 - 区分が「スキルごとのツール」の件が playwright のときは、インストールのコマンドは、`npm install --prefix "<ツールのフォルダ>" playwright@<版>` のあとに、規則「スキルが外部のネットワークから取得するときに使えるコマンド」のブラウザの取得 `node "<ツールのフォルダ>/node_modules/playwright/cli.js" install chromium` を、`&&` でつないで持つ。
 - スキルは、実行している OS を、セッションの環境の情報の Platform の値で見分ける。
+
+### 規則10-7:公開するスキルが使う、ダウンロードの zip に同梱されるツール
+- 判定の仕方: 機械的
+- 対象: 公開用のリポジトリ agent-toolkit が、目的ごとのダウンロードの zip に入れるスキル
+- agent-toolkit の `scripts/build-downloads.mjs` は、公開のたびに zip を作り、2 本以上のスキルが同じ中身で持つファイルと、スキルごとのツールを、zip の中の共通のフォルダに 1 つだけ置く。スキルは、正本では、共通の部品の写しと前提ツールの step を、雛形のとおりに自分のフォルダに持つ。
+- 同梱されるツールは、agent-toolkit の `scripts/download-tools/` の下のフォルダの名前のツールとする。同梱される版は、`scripts/download-tools/<パッケージの名前>/package.json` の `version` とする。
+- 同じ用途のツールが同梱されているとき、スキルは、同梱されるツールを使う。
+- 同梱されるツールを使うスキルの前提ツールの一覧は、同梱される版と同じ版を持つ。版を変えるときは、同梱されるツールと、そのツールを使うすべてのスキルの版を、同じ版に直す。
+- スキルごとのツールのすべてが同梱されるスキルでは、ツールのフォルダと前提ツールの step に触れる文は、雛形が持つ箇所だけに置く。ほかの箇所に置くスキルは、公開の前に、zip での文の直しを、`scripts/build-downloads.mjs` の一覧 `WORDING` に持つ。
+- ダウンロードで配る目的は、`scripts/download-sets.mjs` の一覧 `PLUGINS` に 1 行を持つ。
+- 採用した理由: 2026-12-27 に、ユーザーは、新しく作るスキルが、共通のフォルダに何があるかを理解した状態で作られるかを問い、この規則を追加する案を承認した。`build-downloads.mjs` は、雛形にない言い回しの文が残るか、版が違うと、組み立てを失敗で終え、すべてのスキルの公開が止まる。
+- 採用しなかった理由: 「雛形から前提ツールの step を外す」案では、zip を使わずにスキルのフォルダだけを置いた PC で、スキルがツールを入れられない。
 
 ## 規約11:危険の静的チェック
 
@@ -900,6 +916,7 @@ Anthropic の Agent Skills の文書が定める、どのスキルも満たす�
 ### 規則14-7:人の承認の聞き方と残し方
 - 判定の仕方: 機械的
 - 人に選ばせるものが 4 件までのときは、[ユーザー確認] の step で聞く。5 件から 10 件のときは、step「依頼から読み取れなかった開始時の入力をユーザーに聞く」の形で、番号付きの一覧をチャットに出して聞く。11 件以上のときは、番号の順に 10 件ずつの組に分け、組ごとに、5 件から 10 件のときと同じ形でチャットに出して聞く。HTML を作るときは、見るだけの HTML(入力欄と保存のボタンを持たない)にし、答えはチャットで受ける。ユーザーが依頼で求めたときと、ユーザーが依頼で選ぶ画面を残すとしたときは、HTML は、チャットに貼る文を作る入力欄と、その文をコピーするボタンを持ってよい。この HTML の文で受けた答えは、件数によらず、組に分けずに 1 回で受ける。この HTML は、ファイルを保存も書き換えもしない。
+- 規則「突き合わせのスキルと修正のスキルの間の入出力」の対象の組では、突き合わせのスキルは、選ぶ画面を持つ HTML を必ず出し、答えを件数で分けずに 1 回で受ける。修正のスキルがない突き合わせのスキルの HTML は、見るだけの HTML とする。
 - チャットの答えは、実行者がユーザーの答えの文を 1 字も変えずに一時フォルダのファイルに書き、スクリプトが読んで JSON に書く。組に分けたときは、スクリプトが、組ごとの答えの文のファイルを受け取り、1 つの JSON にまとめる。読めないときは、実行者がもう一度聞く。
 - 承認の記録は、承認した中身のハッシュを持ち、追記だけで残す。読むスクリプトは、ハッシュが今の中身と違う承認を使わず、その分だけを聞き直す対象にする。
 - 合格の例: 仮が 23 件あるときに、1 から 10、11 から 20、21 から 23 の 3 組を 3 回の質問でチャットに聞き、3 組の答えの文のファイルから、決めた値の 1 つの一覧を作る。中身が変わった 2 件の承認は使わず、その 2 件だけを聞き直す。違反の例: 23 件を HTML の入力欄で選ばせて保存させる。ハッシュが違う承認が 1 件あるときに、使わずに止まる。
@@ -931,6 +948,7 @@ Anthropic の Agent Skills の文書が定める、どのスキルも満たす�
 - 採用した理由(仕様の台帳の部品): 2026-12-18 に、ユーザーは、仕様の台帳を作るスキルと検査するスキルが同じ中身で持つ部分を、共通の確かめのスクリプトの正本と同じ置き方で、共通の置き場に 1 つ置くよう指示した。
 - 画面の崩れの基準の文書(`references/崩れの基準.md`)も、同じ正本と写しの形で持つ。正本は `shared-scripts/ui-breakage-criteria/` に 1 か所だけ置き、画面の崩れの突き合わせのスキルと修正のスキルが、写しを `references/` に持つ。写しは、`shared-scripts/ui-breakage-criteria/scripts/check-copies.mjs` と 正本のリポジトリの catalog の表 `shared_use` で、正本と 1 字も違わないことを確かめる。
 - 画面のファイルの修正のスキルが共有する部品(直しの書き込み、元に戻す、承認の記録、直さないと決めた箇所の一覧、画面の記録の結果を写真の一覧の形に変えるスクリプトと、それぞれのテストと形のファイル)も、同じ正本と写しの形で持つ。正本は `shared-scripts/ui-fix/` に 1 か所だけ置き、写しは、`shared-scripts/ui-fix/scripts/check-copies.mjs` と 正本のリポジトリの catalog の表 `shared_use` で、正本と 1 字も違わないことを確かめる。
+- 指摘を選ぶ画面と、チャットに貼る文を読む処理の共通の部品(`selection-screen.js`、`parse-reply.js`)も、同じ正本と写しの形で持つ。正本は `shared-scripts/finding-selection/` に 1 か所だけ置き、写しは、`shared-scripts/finding-selection/scripts/check-copies.mjs` と 正本のリポジトリの catalog の表 `shared_use` で、正本と 1 字も違わないことを確かめる。
 - 採用した理由(画面の崩れの基準と修正の部品): 2026-12-26 に、ユーザーは、画面のファイルの修正のスキルを基準ごとに 1 つとする案と、共通の正本の写しを使う案を承認した。2 本のスキルが同じ正本の写しを持つと、書き込みと元に戻す処理の直しと、基準の変更が、2 本に同じ中身で入る。
 - 採用しなかった理由(画面の崩れの基準と修正の部品): 「修正のスキルごとに部品を書く」案では、同じ処理の誤りを、スキルごとに別々に直すことになる。
 - Ajv を使う処理を通るテストは、`.tools/` に Ajv 一式(ajv、ajv-formats、ajv-keywords)がそろわないときに、理由「道具(.tools/)がない」を付けて飛ばす。そろうかどうかは、正本の `shared-scripts/skill-data-check/scripts/tests/ajv-skip.mjs` が、`load-ajv.mjs` が読めるかで決め、各テストは、その `AJV_SKIP`(そろうときは `false`、そろわないときは、その理由の文字列)を `{ skip: AJV_SKIP }` に渡す。`load-ajv.mjs` が Ajv 一式を読めることを確かめるテストだけを、そろわないときに飛ばし、`.tools/` がないときと `node_modules` が空のときに Error を投げることを確かめるテストは、いつも流す。`ajv-skip.mjs` は、`scripts/tests/` に置くテストの部品とし、正本と写しに含める。
@@ -938,17 +956,37 @@ Anthropic の Agent Skills の文書が定める、どのスキルも満たす�
 - 採用しなかった理由(Ajv のテストの飛ばし): 「`.tools/` がないときにテストを失敗させる」案では、PC を移した直後や公開先から取得した直後に、Ajv を使うテストが全件落ち、スクリプトの誤りと道具がないことを見分けられない。
 - 採用した理由: スキルは、skill-factory のない PC でも動くので、実行のときに正本を読めない。写しを持つと、どの PC でも同じ確かめになる。スキルごとに確かめを書くと、同じ穴を、スキルごとに別々に直すことになる。
 - 採用しなかった理由: 「規約に決まりだけを書き、確かめのスクリプトはスキルごとに書く」案では、確かめの作りがスキルごとに違い、片方だけ直ったまま残る。
-- この規約を追加した変更が追従させる既にある成果物(規約集 rule-writing-rule の規則「規則を追加するか変えたときに追従させる成果物」の一覧)は、JSON を書くか、別のスキルとデータを受け渡す次の 36 本のスキルとし、追従の作業は、スキル fixing-skill が行う。
+- この規約を追加した変更が追従させる既にある成果物(規約集 rule-writing-rule の規則「規則を追加するか変えたときに追従させる成果物」の一覧)は、JSON を書くか、別のスキルとデータを受け渡す次の 37 本のスキルとし、追従の作業は、スキル fixing-skill が行う。
   - skill-factory の 15 本: defining-skill-requirements、designing-skill-structure、designing-skill-phases、drafting-skill-with-template、checking-skill-with-template、fixing-skill、designing-skill-test-cases、designing-skill-test-scenarios、testing-skill-with-template、fixing-test-plan、checking-text-with-rules、fixing-text-with-rules、revising-skill-writing-rule、updating-skill-factory-ui-state、drawing-skill-factory-figure
-  - 公開用の正本のフォルダの 21 本: automating-e2e-test-execution、checking-design-document-for-ai-input、checking-detailed-design-against-basic-design、checking-skill-duplication、checking-ui-against-design-md、designing-black-box-test-cases、designing-experience-based-test-cases、fixing-ui-against-design-md、generating-design-decision-record、generating-design-md-and-system-html、generating-e2e-users-template、managing-session-tasks、managing-textlint-banned-words、reporting-daily-results、reporting-repository-design-inventory、reporting-textlint-findings、running-skill-verification、scoring-skill-structure-and-danger、setting-up-e2e-test-data、setting-up-e2e-test-harness、checking-ui-breakage
+  - 公開用の正本のフォルダの 22 本: automating-e2e-test-execution、checking-design-document-for-ai-input、checking-detailed-design-against-basic-design、checking-skill-duplication、checking-ui-against-design-md、designing-black-box-test-cases、designing-experience-based-test-cases、fixing-ui-against-design-md、fixing-ui-breakage、generating-design-decision-record、generating-design-md-and-system-html、generating-e2e-users-template、managing-session-tasks、managing-textlint-banned-words、reporting-daily-results、reporting-repository-design-inventory、reporting-textlint-findings、running-skill-verification、scoring-skill-structure-and-danger、setting-up-e2e-test-data、setting-up-e2e-test-harness、checking-ui-breakage
   - 追従させない 4 本と理由
     - triaging-sessions: 外部のリポジトリから取り込んだスキルで、スキル自身の前の回の状態だけを JSON に持つ。
     - converting-mermaid-md-to-html、generating-skill-guide: JSON を書かず、別のスキルとデータを受け渡さない。
     - setting-up-e2e-testing: `SKILL.md` がなく、スキルとして成り立たない。
 
-## 規約15:この規約集を直すとき
+### 規則14-10:突き合わせのスキルと修正のスキルの間の入出力
+- 判定の仕方: AI の推論
+- 対象: 指摘の一覧を出す突き合わせのスキルと、その指摘を直す修正のスキルの組。次の 2 つの組は、それぞれの決まりに従う。
+  - ほかの規約集の規則が、ユーザーに質問せずに終えると決めている組
+  - 直す指摘を、修正のスキルが規約集か判定の記録で仕分け、人が直しの全体を承認する組
+- 突き合わせのスキルは、指摘の一覧の JSON と、選ぶ画面を持つ HTML を出す。
+- 選ぶ画面は、開いた直後はどの指摘も選ばれていない状態とし、チェックした指摘だけを直す文を作って、コピーするボタンを持つ。
+- チャットに貼る文は、指摘の一覧の場所、一覧の版、選んだ番号と、案か値を持つ。
+- 修正のスキルは、この文を受け取り、文に書かれた指摘だけを直す。一覧の版が今の一覧と違う文を受けたときは、選び直しを頼む。
+- 直しが原因で新しく出た指摘は、突き合わせのスキルが、1 回だけ、人に聞かずに修正のスキルに直させてよい。
+- 選ばれなかった指摘は、一覧に残す。指紋と理由の記録に残すのは、「今後も直さない」とした指摘とする。
+- 選ぶ画面と、文を読む処理は、共通の正本の写しを使う(規則「共通の確かめのスクリプトと道具」)。
+- この規則を追加した変更が追従させる既にある成果物は、checking-ui-against-design-md、fixing-ui-against-design-md、checking-ui-breakage、fixing-ui-breakage の 4 本とし、追従の作業は、スキル fixing-skill が行う。
+- 追従させない既にある成果物と理由は、次のとおりとする。
+  - checking-text-with-rules と fixing-text-with-rules: 規約集 agent-rule が、ユーザーに質問せずに終えると決めている。
+  - checking-skill-with-template と fixing-skill、testing-skill-with-template と fixing-test-plan: 直す指摘はスキルが規約集と記録で仕分け、人は直しの全体を承認する。
+  - checking-ui-accessibility-with-axe-core、checking-detailed-design-against-basic-design、checking-design-document-for-ai-input、checking-skill-duplication: 組になる修正のスキルがない。
+- 採用した理由: 2026-12-26 に、ユーザーは「ユーザーがHTML上でチェックして、これとこれは修正しよう！ってチェックを入れたら、その情報が入ったプロンプト、またはjsonファイルがボタン一つでできて、fixスキルはそれを受け取る」と述べ、「チェックとfixはこのような入出力で作ることをskillファクトリーの規約でも以下するようにも含めて」と指示した。
+- 採用しなかった理由: 「JSON を保存するボタンで、直す指摘を渡す」案は、使う人がファイルを保存して場所を伝える形が残り、規則「人が直接触るファイルは秘密のファイルだけとする」と食い違う。
 
 この規約集の規則を追加する、直す、消すとき、雛形と完成例の固定の文言(節の見出し、固定の step の名前、表の列の名前、表示の種類の名前、情報の項目の名前)を変えるとき。
+
+## 規約15:この規約集を直すとき
 
 ### 規則15-1:規約の一式を直すときに守ること
 - 判定の仕方: 機械的

@@ -293,7 +293,7 @@ code { font-family: var(--so-mono); font-size: var(--so-text-code); }
 <main>
 <h1>スキルと規約のダウンロード</h1>
 <p>Claude Code のスキルと規約を、セットごとに入れられます。</p>
-<p>どのセットのスキルも、スキルの置き場所の <code>agent-toolkit</code> のフォルダに入ります。2 つ以上入れても、共通のファイルは 1 つにまとまります。フォルダは、分けずにそのまま置いてください。</p>
+<p>フォルダの一式のセットを除いて、どのセットのスキルも、スキルの置き場所の <code>agent-toolkit</code> のフォルダに入ります。2 つ以上入れても、共通のファイルは 1 つにまとまります。フォルダは、分けずにそのまま置いてください。</p>
 <section class="so-card item">
 <h2>「設計書チェック」のセット</h2>
 <p><b>設計書を AI に渡せるか確かめる</b></p>
@@ -584,43 +584,60 @@ code { font-family: var(--so-mono); font-size: var(--so-text-code); }
 </details>
 </section>
 <section class="so-card item">
-<h2>「スキル作成」のセットの規約</h2>
+<h2>「スキルファクトリー」のセット</h2>
 <p><b>スキルを作る</b></p>
 <p>作りたいスキルを言うと、要件定義、分割、構成、執筆、点検、テスト計画、テストの実行までを、8 段階で続けて進める。</p>
-<p class="so-sub">スキル 14 本は、まだ配っていません。</p>
-<h3>規約 4 本</h3>
-<ul>
-<li><b>スキルを作る段階と進み方</b></li>
-<li><b>スキルの書き方</b></li>
-<li><b>スキルにするか規約にするか</b></li>
-<li><b>規約集の書き方</b></li>
-</ul>
-<a class="so-btn-primary dl" href="downloads/skill-making-rules.zip" download="skill-making-rules.zip">規約をダウンロード</a>
-<p class="so-sub">skill-making-rules.zip(0.1 MB)</p>
+<h3>フォルダの一式</h3>
+<p>要件定義からテストの実行までを続けて進めるための、スキル 19 本、規約 8 本、hook、確認と承認の画面が入った作業フォルダです。分けずに、このフォルダで Claude Code を起動して使います。</p>
+<p class="so-sub">先に要るもの: Claude Code と Node.js と npm(フォルダを置くときに、検査用の部品を npm から入れます)</p>
+<a class="so-btn-primary dl" href="downloads/skill-factory.zip" download>一式をダウンロード</a>
+<p class="so-sub">skill-factory.zip(2.8 MB)</p>
 <details>
 <summary>入れ方</summary>
 <ol>
-<li>上のボタンで規約を保存します。</li>
-<li>保存した規約を、規約のフォルダに置きます。
+<li>上のボタンで zip を保存します。</li>
+<li>保存した zip を展開して、ホームのフォルダに置きます。
 <p class="so-sub">Mac(ターミナル)</p>
-<pre>cd ~/Downloads &amp;&amp; if [ -f skill-making-rules.zip ]; then unzip -oq skill-making-rules.zip; fi &amp;&amp; mkdir -p ~/.claude/rules &amp;&amp; cp -R skill-making-rules/. ~/.claude/rules/</pre>
+<pre>cd ~/Downloads &amp;&amp; if [ -f skill-factory.zip ]; then unzip -oq skill-factory.zip; fi &amp;&amp; mkdir -p ~/skill-factory &amp;&amp; cp -R skill-factory/. ~/skill-factory/ &amp;&amp; node ~/skill-factory/shared-scripts/install-tools/install-tools.mjs</pre>
 <p class="so-sub">Windows(PowerShell)</p>
-<pre>cd "$HOME\Downloads"; Expand-Archive -Force skill-making-rules.zip .; mkdir -Force "$HOME\.claude\rules" | Out-Null; Copy-Item -Recurse -Force skill-making-rules\* "$HOME\.claude\rules\"</pre></li>
-<li>Claude Code を開き直します。</li>
+<pre>cd "$HOME\Downloads"; Expand-Archive -Force skill-factory.zip .; mkdir -Force "$HOME\skill-factory" | Out-Null; Copy-Item -Recurse -Force skill-factory\* "$HOME\skill-factory\"; node "$HOME\skill-factory\shared-scripts\install-tools\install-tools.mjs"</pre></li>
+<li>置いたフォルダで Claude Code を起動します。
+<pre>cd ~/skill-factory &amp;&amp; claude</pre></li>
+<li>作りたいスキルを送ります。
+<pre>会議のメモを要約するスキルを作って</pre></li>
 </ol>
 </details>
 </section>
 <section class="so-card item">
-<h2>「スキルの案内」のセットの規約</h2>
+<h2>「スキルの案内」のセット</h2>
 <p><b>スキルの案内を作る</b></p>
 <p>スキルのフォルダから、人が読む案内の guide.html を作る。</p>
-<p class="so-sub">スキル 1 本は、まだ配っていません。</p>
+<h3>スキル 1 本</h3>
+<ul>
+<li><b>スキルの案内を作る</b><br><span class="so-sub">/agent-toolkit:generating-skill-guide</span></li>
+</ul>
+<p class="so-sub">先に要るもの: Claude Code と Node.js</p>
+<a class="so-btn-primary dl" href="downloads/skill-guide.zip" download>スキルをダウンロード</a>
+<p class="so-sub">skill-guide.zip(55 KB)</p>
+<details>
+<summary>入れ方</summary>
+<ol>
+<li>上のボタンで zip を保存します。</li>
+<li>保存した zip を、スキルのフォルダに展開します。
+<p class="so-sub">Mac(ターミナル)</p>
+<pre>cd ~/Downloads &amp;&amp; if [ -f skill-guide.zip ]; then unzip -oq skill-guide.zip; fi &amp;&amp; mkdir -p ~/.claude/skills &amp;&amp; cp -R skill-guide/agent-toolkit ~/.claude/skills/</pre>
+<p class="so-sub">Windows(PowerShell)</p>
+<pre>cd "$HOME\Downloads"; Expand-Archive -Force skill-guide.zip .; mkdir -Force "$HOME\.claude\skills" | Out-Null; Copy-Item -Recurse -Force skill-guide\agent-toolkit "$HOME\.claude\skills\"</pre></li>
+<li>Claude Code を開き直して、最初の依頼を送ります。
+<pre>.claude/skills/summarizing-logs の guide.html を作って。</pre></li>
+</ol>
+</details>
 <h3>規約 1 本</h3>
 <ul>
 <li><b>スキルの書き方</b></li>
 </ul>
 <a class="so-btn-primary dl" href="downloads/skill-guide-rules.zip" download="skill-guide-rules.zip">規約をダウンロード</a>
-<p class="so-sub">skill-guide-rules.zip(90 KB)</p>
+<p class="so-sub">skill-guide-rules.zip(92 KB)</p>
 <details>
 <summary>入れ方</summary>
 <ol>
@@ -722,6 +739,75 @@ code { font-family: var(--so-mono); font-size: var(--so-text-code); }
 <pre>cd ~/Downloads &amp;&amp; if [ -f hook-writing-rules.zip ]; then unzip -oq hook-writing-rules.zip; fi &amp;&amp; mkdir -p ~/.claude/rules &amp;&amp; cp -R hook-writing-rules/. ~/.claude/rules/</pre>
 <p class="so-sub">Windows(PowerShell)</p>
 <pre>cd "$HOME\Downloads"; Expand-Archive -Force hook-writing-rules.zip .; mkdir -Force "$HOME\.claude\rules" | Out-Null; Copy-Item -Recurse -Force hook-writing-rules\* "$HOME\.claude\rules\"</pre></li>
+<li>Claude Code を開き直します。</li>
+</ol>
+</details>
+</section>
+<section class="so-card item">
+<h2>「スキルの点検」のセット</h2>
+<p><b>スキルの重なりと危険を調べる</b></p>
+<p>配る前か使う前に、スキルの構造と危険を採点し、重複を調べる。</p>
+<h3>スキル 2 本</h3>
+<ul>
+<li><b>スキルの構造と危険を採点する</b><br><span class="so-sub">/agent-toolkit:scoring-skill-structure-and-danger</span></li>
+<li><b>スキルの重複を調べる</b><br><span class="so-sub">/agent-toolkit:checking-skill-duplication</span></li>
+</ul>
+<p class="so-sub">先に要るもの: Claude Code と Node.js</p>
+<a class="so-btn-primary dl" href="downloads/skill-inspection.zip" download>スキルをダウンロード</a>
+<p class="so-sub">skill-inspection.zip(0.2 MB)</p>
+<details>
+<summary>入れ方</summary>
+<ol>
+<li>上のボタンで zip を保存します。</li>
+<li>保存した zip を、スキルのフォルダに展開します。
+<p class="so-sub">Mac(ターミナル)</p>
+<pre>cd ~/Downloads &amp;&amp; if [ -f skill-inspection.zip ]; then unzip -oq skill-inspection.zip; fi &amp;&amp; mkdir -p ~/.claude/skills &amp;&amp; cp -R skill-inspection/agent-toolkit ~/.claude/skills/</pre>
+<p class="so-sub">Windows(PowerShell)</p>
+<pre>cd "$HOME\Downloads"; Expand-Archive -Force skill-inspection.zip .; mkdir -Force "$HOME\.claude\skills" | Out-Null; Copy-Item -Recurse -Force skill-inspection\agent-toolkit "$HOME\.claude\skills\"</pre></li>
+<li>Claude Code を開き直して、最初の依頼を送ります。
+<pre>.claude/skills/summarizing-logs の構造と危険を調べて。</pre></li>
+</ol>
+</details>
+</section>
+<section class="so-card item">
+<h2>「スキルの試し流し」のセット</h2>
+<p><b>作り終えたスキルを題材で流して確かめる</b></p>
+<p>検証計画書のとおりに、作り終えたスキルを実際の題材で流して採点し、外れを直して、検証の報告と元のスキルを直すプロンプトを出す。</p>
+<h3>スキル 1 本</h3>
+<ul>
+<li><b>作り終えたスキルを検証計画書のとおりに流して採点する</b><br><span class="so-sub">/agent-toolkit:running-skill-verification</span></li>
+</ul>
+<p class="so-sub">先に要るもの: Claude Code と Node.js</p>
+<a class="so-btn-primary dl" href="downloads/skill-run.zip" download>スキルをダウンロード</a>
+<p class="so-sub">skill-run.zip(0.4 MB)</p>
+<details>
+<summary>入れ方</summary>
+<ol>
+<li>上のボタンで zip を保存します。</li>
+<li>保存した zip を、スキルのフォルダに展開します。
+<p class="so-sub">Mac(ターミナル)</p>
+<pre>cd ~/Downloads &amp;&amp; if [ -f skill-run.zip ]; then unzip -oq skill-run.zip; fi &amp;&amp; mkdir -p ~/.claude/skills &amp;&amp; cp -R skill-run/agent-toolkit ~/.claude/skills/</pre>
+<p class="so-sub">Windows(PowerShell)</p>
+<pre>cd "$HOME\Downloads"; Expand-Archive -Force skill-run.zip .; mkdir -Force "$HOME\.claude\skills" | Out-Null; Copy-Item -Recurse -Force skill-run\agent-toolkit "$HOME\.claude\skills\"</pre></li>
+<li>Claude Code を開き直して、最初の依頼を送ります。
+<pre>この検証計画書で検証を進めて docs/検証/検証計画.md</pre></li>
+</ol>
+</details>
+<h3>規約 1 本</h3>
+<ul>
+<li><b>作ったスキルのプロジェクトでの検証</b></li>
+</ul>
+<a class="so-btn-primary dl" href="downloads/skill-run-rules.zip" download="skill-run-rules.zip">規約をダウンロード</a>
+<p class="so-sub">skill-run-rules.zip(16 KB)</p>
+<details>
+<summary>入れ方</summary>
+<ol>
+<li>上のボタンで規約を保存します。</li>
+<li>保存した規約を、規約のフォルダに置きます。
+<p class="so-sub">Mac(ターミナル)</p>
+<pre>cd ~/Downloads &amp;&amp; if [ -f skill-run-rules.zip ]; then unzip -oq skill-run-rules.zip; fi &amp;&amp; mkdir -p ~/.claude/rules &amp;&amp; cp -R skill-run-rules/. ~/.claude/rules/</pre>
+<p class="so-sub">Windows(PowerShell)</p>
+<pre>cd "$HOME\Downloads"; Expand-Archive -Force skill-run-rules.zip .; mkdir -Force "$HOME\.claude\rules" | Out-Null; Copy-Item -Recurse -Force skill-run-rules\* "$HOME\.claude\rules\"</pre></li>
 <li>Claude Code を開き直します。</li>
 </ol>
 </details>

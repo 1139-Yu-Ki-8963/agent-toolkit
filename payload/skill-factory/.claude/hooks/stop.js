@@ -37,6 +37,8 @@ function checkTestsRun(input) {
   const dir = findFactory(input);
   if (!dir) return [];
   const record = latestRecord(dir);
+  // 配られたままの skill-factory は判定の記録を持たない。画面のファイルを直前のコミットから変えたときだけ、テストを求める
+  if (!record && !(changedFiles(dir, TARGETS) || []).length) return [];
   const stale = TARGETS.filter((t) => !record || !record.includes(`- SHA-256 ${t}: ${currentHash(dir, t)}`));
   const failed = record && !record.includes("合否(既知の不合格を除く): 新しい不合格なし");
   if (stale.length === 0 && !failed) return [];

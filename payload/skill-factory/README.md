@@ -10,9 +10,10 @@
 
 この節の手順の主語は、ユーザーです。
 
-1. 端末で、このフォルダに移動して `node ui/server.mjs` を起動する。
-2. ブラウザで http://127.0.0.1:4173/ を開く。
-3. 画面の入力欄に、次のプロンプトを送る。
+1. 端末で、このフォルダに移動して `node shared-scripts/install-tools/install-tools.mjs` を実行し、検査用の部品を入れる(最初の 1 回だけ)。
+2. `node ui/server.mjs` を起動する。
+3. ブラウザで http://127.0.0.1:4173/ を開く。
+4. 画面の入力欄に、次のプロンプトを送る。
 
     <作業>をするスキルを作って
 
@@ -51,12 +52,12 @@
 
 この節の手順の主語は、ユーザーです。画面は、AI のスキル作成をブラウザで見て、承認か直す指示を返すための画面です。
 
-1. 節「最初にすること」の 1 から 3 を行う。スキルの名前は、AI が提案する。
+1. 節「最初にすること」の 1 から 4 を行う。スキルの名前は、AI が提案する。
 2. 画面の右上の図と右下の文書を見て、承認のボタンを押すか、直す指示を入力欄から送る。
 
 3. 止めるときは、中継サーバーの端末で `Ctrl+C` を押す。画面か中継サーバーを直したあとは、中継サーバーを止めて起動し直し、ブラウザの画面を読み直して、開いた直後の画面の「続きから」で続ける。
 
-画面が読むファイルは、`output/<開始日時>/ui/` の state.json、figures/、conversation.md です。中継サーバーは、起動したあとに AI が state.json を書いたフォルダを、いまの作業のフォルダにします。中継サーバー `ui/server.mjs` は、起動ごとに 1 つの会話を作り、画面から送った文を conversation.md に書き足して、このフォルダの Claude Code に渡します(1 回目は `claude -p --session-id`、2 回目からは `claude -p --resume`)。Claude Code の途中の返事も、1 つずつ conversation.md に書き足します。どの依頼の形でも、起動のコマンドは同じです。設計は `docs/スキル作成の確認と承認の画面/設計書.html` にあります。
+画面が読むファイルは、`output/<開始日時>/ui/` の state.json、figures/、conversation.md です。中継サーバーは、起動したあとに AI が state.json を書いたフォルダを、いまの作業のフォルダにします。中継サーバー `ui/server.mjs` は、起動ごとに 1 つの会話を作り、画面から送った文を conversation.md に追記して、このフォルダの Claude Code に渡します(1 回目は `claude -p --session-id`、2 回目からは `claude -p --resume`)。Claude Code の途中の返事も、1 つずつ conversation.md に追記します。どの依頼の形でも、起動のコマンドは同じです。
 
 ## 画面と中継サーバーのテスト
 
@@ -74,24 +75,18 @@
 
 ## 前提
 
-- Claude Code と Node.js が、claude を起動する PC に入っていること。
-- `.claude/` の下に、規約 9 フォルダ、スキル 15 本、hook 3 本と settings.json があること。
+- Claude Code と Node.js が、claude を起動する PC に備わっていること。
+- `.claude/` の下に、規約 8 フォルダ、スキル 19 本、hook 3 本と settings.json があること。
 
 ## フォルダの中身
 
 | パス | 中身 |
 |---|---|
-| `.claude/rules/` | 規約 9 フォルダ。text-writing、thinking、skill-or-rule、behavior、rule-writing、hook-writing、skill-writing(規約、雛形の規約、雛形、完成例)、skill-making-flow(8 段階の流れ)、skill-verification(作ったスキルをプロジェクトで検証する規約、検証計画の雛形、完成例)。規約ごとの責務は `docs/各規約の要件.md` にある |
-| `.claude/skills/` | 配布物では、スキル 17 本。段階が使う 10 本(defining-skill-requirements、designing-skill-structure、designing-skill-phases、drafting-skill-with-template、checking-skill-with-template、fixing-skill、designing-skill-test-cases、designing-skill-test-scenarios、testing-skill-with-template、fixing-test-plan)と、checking-skill-with-template が使う generating-skill-guide と、スキル作成の規約を改訂する revising-skill-writing-rule と、hook が呼ぶ補助の 3 本(checking-text-with-rules、fixing-text-with-rules、rewrite-pink-elephants)と、確認と承認の画面のための 2 本(updating-skill-factory-ui-state、drawing-skill-factory-figure。実体は `output/` の下) |
+| `.claude/rules/` | 規約 8 フォルダ。text-writing、agent、skill-or-rule、rule-writing、hook-writing、skill-writing(規約、雛形の規約、雛形、完成例)、skill-making-flow(8 段階の流れ)、skill-verification(作ったスキルをプロジェクトで検証する規約、検証計画の雛形、完成例) |
+| `.claude/skills/` | スキル 19 本。段階が使う 10 本(defining-skill-requirements、designing-skill-structure、designing-skill-phases、drafting-skill-with-template、checking-skill-with-template、fixing-skill、designing-skill-test-cases、designing-skill-test-scenarios、testing-skill-with-template、fixing-test-plan)と、checking-skill-with-template が使う generating-skill-guide と、スキル作成の規約を改訂する revising-skill-writing-rule と、hook の依頼を受けて AI が呼ぶ補助の 2 本(checking-text-with-rules、fixing-text-with-rules)と、確認と承認の画面のための 2 本(updating-skill-factory-ui-state、drawing-skill-factory-figure)と、作ったスキルを配る前か使う前に調べる 2 本(checking-skill-duplication、scoring-skill-structure-and-danger)と、作り終えたスキルを題材で流して確かめる running-skill-verification |
 | `.claude/hooks/` | hook 3 本 |
 | `.claude/settings.json` | hook 3 本の登録 |
 | `output/` | 作業のフォルダ `output/<開始日時>/`。要件定義書.md、聞き取りの記録.md、テストの見本/、分割設計書.md、ui/ と、スキルごとのフォルダ `skills/<スキルの名前>/`(SKILL.md、references/、scripts/、構成の案.md、tests/)を持つ |
-| `docs/規約とスキルとhookの一覧.md` | 規約 8 フォルダのうちの 5 フォルダ(text-writing、thinking、skill-or-rule、skill-making-flow、skill-writing)、スキル 15 本、hook 3 本のそれぞれについて、パス、読み込まれる条件(規約と hook)または動く段階(スキル)、受けた検査 |
-| `docs/操作の流れ.md` | 起動からリンクまでの操作の流れの図 |
-| `docs/各スキルの要件.md` | スキル 15 本ごとの責務、業務要件、入力、最終出力、範囲外と、共通の要件 |
-| `docs/画面のデザインシステム/` | すべての画面に共通の作り方(`画面の作り方.md`)と、部品の一覧と画面の言葉。値は `ui/デザイントークン.css` が持つ |
-| `docs/スキル作成の確認と承認の画面/` | AI のスキル作成をユーザーがブラウザで確認して承認する画面の、要件定義書(業務要件、責務境界、機能要件、足すスキル 2 本)と、段階 1 から 8 の画面のイメージの HTML |
-| `design-systems/confirm-ui/` | 確認と承認の画面(`ui/` の下のファイルが出す画面)の見た目の決まり。AI が読む `DESIGN.md` と、人が見る `デザインシステム.html` を置く |
-| `design-systems/skill-output/` | skill-factory で作るスキルが書き出す HTML(報告など)の見た目の決まり。AI が読む `DESIGN.md` と、人が見る `デザインシステム.html` を置く |
+| `design-systems/skill-output/` | skill-factory で作るスキルが書き出す HTML(報告など)の見た目の決まり。AI が読む `DESIGN.md` を置く |
 
 テスト計画書と判定の記録は `output/<開始日時>/skills/<スキルの名前>/tests/` に置かれます。

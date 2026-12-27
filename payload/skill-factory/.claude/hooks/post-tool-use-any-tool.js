@@ -1,6 +1,7 @@
 // README: hooks/post-tool-use-any-tool/README.md
 "use strict";
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const guard = require("./pre-tool-use-write-file/skill-guard.js");
 
@@ -95,7 +96,15 @@ function checkStateContract(input, text) {
   ];
 }
 
-const CHECKS = [detectUnguidedSkillChange, checkStateContract];
+// 前の検査のあとに変わった HTML と CSS を、DESIGN.md から作った lint で検査し、違反の回数を記録する。
+// 検査と記録の本体と、対象のプロジェクトの一覧は、agent-home の tools/design-loop/ が持つ
+function checkDesignValues(input) {
+  const lib = process.env.DESIGN_LOOP_LIB || path.join(os.homedir(), "agent-home", "tools", "design-loop", "hook-results.cjs");
+  if (!fs.existsSync(lib)) return [];
+  return require(lib).checkDesignValues(input, process.env.CLAUDE_PROJECT_DIR || path.join(__dirname, "..", ".."));
+}
+
+const CHECKS = [detectUnguidedSkillChange, checkStateContract, checkDesignValues];
 
 function summarize(results) {
   const lines = [];

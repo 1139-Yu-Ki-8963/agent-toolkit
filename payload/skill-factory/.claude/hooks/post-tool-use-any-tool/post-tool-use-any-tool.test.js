@@ -214,3 +214,27 @@ test("detectUnguidedSkillChange: 守るファイルを . 始まりの名前に�
   assert.equal(r.code, 2);
   assert.match(r.stderr, /skills\/foo\/SKILL\.md/);
 });
+
+function runDesign(toolName, body) {
+  const home = guardedHome();
+  const lib = path.join(home, "hook-results.cjs");
+  fs.writeFileSync(lib, body);
+  const input = { hook_event_name: "PostToolUse", session_id: sessionId(), transcript_path: "/dev/null", tool_name: toolName, tool_input: { command: "ls" } };
+  const env = { ...process.env, SKILL_GUARD_HOME: home, SKILL_GUARD_PROJECT: home, DESIGN_LOOP_LIB: lib, CLAUDE_PROJECT_DIR: home };
+  return spawnSync(process.execPath, [SCRIPT], { input: JSON.stringify(input), encoding: "utf8", env });
+}
+
+test("checkDesignValues: 結果を返す", () => {
+  const bad = runDesign("Bash", 'exports.checkDesignValues = (i, dir) => [{ kind: "violation", source: "checkDesignValues", text: i.tool_name + " " + dir }];');
+  assert.equal(bad.status, 2);
+  assert.match(bad.stderr, /checkDesignValues\nBash .*hook-test-/);
+  const told = runDesign("Bash", 'exports.checkDesignValues = () => [{ kind: "prompt", source: "checkDesignValues", text: "知らせ" }];');
+  assert.equal(told.status, 0);
+  assert.match(JSON.parse(told.stdout).hookSpecificOutput.additionalContext, /知らせ/);
+});
+
+test("checkDesignValues: 結果を返さない", () => {
+  const r = runDesign("Bash", "exports.checkDesignValues = () => [];");
+  assert.equal(r.status, 0);
+  assert.equal(r.stdout + r.stderr, "");
+});

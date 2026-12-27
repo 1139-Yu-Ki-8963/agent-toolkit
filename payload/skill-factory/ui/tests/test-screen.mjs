@@ -502,8 +502,8 @@ testCase('段階 1 から 8 の帯と文書', async page => {
   allDone.artifacts = allDone.artifacts.map(a => ({...a, status: '済み'}));
   writeState(allDone);
   check('全段階が済むと 8 段階すべてにチェックの記号を付ける', await until(async () => (await page.locator('#stages .pill .num', {hasText: '✓'}).count()) === 8, 5000));
-  // 8-8 の最後のスキルのとき、文章を整える誘いの行を出す(画面遷移設計書の 8-8。2026-11-12)
-  check('最後のスキルのときは、文章を整える誘いの行を出す', await until(async () => (await hearBody(page)).includes('「文章を整えて」と送ってください'), 5000));
+  // 8-8 の最後のスキルのとき、文章を整える誘いの行を出さない(画面遷移設計書の 8-8。2026-12-24)
+  check('最後のスキルのときも、文章を整える誘いの行を出さない', await until(async () => (await hearBody(page)).includes('a-skill ができました'), 5000) && !(await hearBody(page)).includes('「文章を整えて」'));
   // 段階 5 の間に段階 6 のテスト計画書を作っているとき、帯の段階 6 の下に「作っている」を出す(画面遷移設計書の章 4.1 の段階の帯。2026-11-12)
   const making = makeState({stage: 5, screen: null, currentSkill: {name: 'a-skill', order: 1, total: 1, done: 0}});
   making.artifacts = making.artifacts.map(a => ({...a, status: a.stage < 5 ? '済み' : a.stage === 5 || a.stage === 6 ? '下書き' : '未着手'}));

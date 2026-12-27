@@ -43,11 +43,7 @@
         "when": "常に読み込む"
       },
       {
-        "name": "thinking-rule",
-        "when": "常に読み込む"
-      },
-      {
-        "name": "behavior-rule",
+        "name": "agent-rule",
         "when": "常に読み込む"
       }
     ]
@@ -96,11 +92,7 @@
         "when": "常に読み込む"
       },
       {
-        "name": "thinking-rule",
-        "when": "常に読み込む"
-      },
-      {
-        "name": "behavior-rule",
+        "name": "agent-rule",
         "when": "常に読み込む"
       }
     ]
@@ -149,16 +141,12 @@
         "when": "常に読み込む"
       },
       {
-        "name": "thinking-rule",
+        "name": "agent-rule",
         "when": "常に読み込む"
       },
       {
         "name": "skill-writing-rule、skill-template-rule、skill-template、skill-completed-example",
         "when": "SKILL.md かリファレンスを読むか書くとき"
-      },
-      {
-        "name": "behavior-rule",
-        "when": "常に読み込む"
       }
     ]
   },
@@ -201,16 +189,12 @@
         "when": "常に読み込む"
       },
       {
-        "name": "thinking-rule",
+        "name": "agent-rule",
         "when": "常に読み込む"
       },
       {
         "name": "skill-writing-rule、skill-template-rule、skill-template、skill-completed-example",
         "when": "SKILL.md かリファレンスを読むか書くとき"
-      },
-      {
-        "name": "behavior-rule",
-        "when": "常に読み込む"
       }
     ]
   },
@@ -258,16 +242,12 @@
         "when": "常に読み込む"
       },
       {
-        "name": "thinking-rule",
+        "name": "agent-rule",
         "when": "常に読み込む"
       },
       {
         "name": "skill-writing-rule、skill-template-rule、skill-template、skill-completed-example",
         "when": "SKILL.md かリファレンスを読むか書くとき"
-      },
-      {
-        "name": "behavior-rule",
-        "when": "常に読み込む"
       }
     ]
   },
@@ -310,16 +290,12 @@
         "when": "常に読み込む"
       },
       {
-        "name": "thinking-rule",
+        "name": "agent-rule",
         "when": "常に読み込む"
       },
       {
         "name": "skill-writing-rule、skill-template-rule、skill-template、skill-completed-example",
         "when": "SKILL.md かリファレンスを読むか書くとき。skill-template-rule と skill-template は、scripts/ と tests/ の下のファイルを読むか書くときも"
-      },
-      {
-        "name": "behavior-rule",
-        "when": "常に読み込む"
       }
     ]
   },
@@ -367,16 +343,12 @@
         "when": "常に読み込む"
       },
       {
-        "name": "thinking-rule",
+        "name": "agent-rule",
         "when": "常に読み込む"
       },
       {
         "name": "skill-writing-rule、skill-template-rule、skill-template、skill-completed-example",
         "when": "SKILL.md かリファレンスを読むか書くとき。skill-template-rule と skill-template は、scripts/ と tests/ の下のファイルを読むか書くときも"
-      },
-      {
-        "name": "behavior-rule",
-        "when": "常に読み込む"
       }
     ]
   },
@@ -429,16 +401,12 @@
         "when": "常に読み込む"
       },
       {
-        "name": "thinking-rule",
+        "name": "agent-rule",
         "when": "常に読み込む"
       },
       {
         "name": "skill-writing-rule、skill-template-rule、skill-template、skill-completed-example",
         "when": "SKILL.md かリファレンスを読むか書くとき。skill-template-rule と skill-template は、scripts/ と tests/ の下のファイルを読むか書くときも"
-      },
-      {
-        "name": "behavior-rule",
-        "when": "常に読み込む"
       }
     ]
   }

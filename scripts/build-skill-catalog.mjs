@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { checkScene, checkOutputs, sceneBody, FONT, WIDTH, HEIGHT } from "./goal-scene.mjs";
 import { checkSkillNames } from "./check-skill-names.mjs";
-import { KIT, PLUGINS, macCommand, winCommand } from "./download-sets.mjs";
+import { FOLDERS, KIT, PLUGINS, folderMac, folderOpen, folderWin, macCommand, winCommand } from "./download-sets.mjs";
 import { SETS, labelOf, pluginsOf, rulesOf } from "./set-parts.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -404,17 +404,21 @@ if (!process.argv.includes("--check")) {
 const usedSets = new Set();
 // download-sets.mjs が zip を決めた目的に、そのセットを付ける
 function setOf(goal, flowSkills) {
-  const p = PLUGINS.find((x) => x.goal === goal);
+  const p = [...PLUGINS, ...FOLDERS].find((x) => x.goal === goal);
   if (!p) return null;
   usedSets.add(p.name);
   const file = path.join(payload, "downloads", p.name + ".zip");
   if (!fs.existsSync(file)) { errors.push(`payload/downloads/${p.name}.zip がありません。`); return null; }
+  if (p.dir) {
+    const own = folders.find((f) => f.dir === p.dir);
+    return { name: p.name, folder: true, n: own.skills.length, rules: own.rules.length, size: (fs.statSync(file).size / 1e6).toFixed(1) + " MB", needs: p.needs, mac: folderMac(p.name), win: folderWin(p.name), open: folderOpen(p.name), ask: p.ask };
+  }
   return { name: p.name, n: new Set(flowSkills.filter((s) => skillInfo[s])).size, kit: KIT, size: (fs.statSync(file).size / 1e6).toFixed(1) + " MB", needs: p.needs, mac: macCommand(p.name), win: winCommand(p.name), ask: p.ask };
 }
 // 規約のダウンロード。zip は build-downloads.mjs が作る
 function ruleGetOf(g, rules) {
   const x = rulesOf(g, folders, payload);
-  if (!x) { if (rules.length) warnings.push(`規約のダウンロードのないセット: 「${g.name}」の規約の zip の名前が、set-parts.mjs の SETS にありません。`); return null; }
+  if (!x) { if (rules.length && !FOLDERS.some((f) => f.goal === g.name)) warnings.push(`規約のダウンロードのないセット: 「${g.name}」の規約の zip の名前が、set-parts.mjs の SETS にありません。`); return null; }
   if (!fs.existsSync(path.join(payload, x.href))) { errors.push(`payload/${x.href} がありません。`); return null; }
   return { ja: x.ja, file: x.file, href: x.href, mac: x.mac, win: x.win, always: rules.every((r) => r.when === "常に") };
 }
@@ -476,7 +480,7 @@ const pageDomains = (goalsConf.targets || []).map((t) => ({ name: t.name, line: 
   (g.finals || []).filter((n) => !skillOuts.some((o) => o[1] === n)).forEach((n) => errors.push(`目的.json の ${g.name} の finals の「${n}」は、流れのスキルの出力にありません。`));
   const lastStep = [...steps].reverse().find((s) => s.s);
   const finals = g.finals ? g.finals.map((n) => skillOuts.find((o) => o[1] === n)).filter(Boolean) : lastStep ? lastStep.outs : [];
-  return { name: g.name, line: g.line, stage: g.stage || "", stageLine: stageLine(g), after, steps, finals, rules, label: labelOf(g.name), set: setOf(g.name, flowSkills), plugins: pluginsOf(g, T.items), ruleGet: ruleGetOf(g, rules), left: PLUGINS.some((p) => p.goal === g.name) ? 0 : flowSkills.filter((s) => skillInfo[s]).length, rulesNote: "このセットを使うときに守る規約です。" };
+  return { name: g.name, line: g.line, stage: g.stage || "", stageLine: stageLine(g), after, steps, finals, rules, label: labelOf(g.name), set: setOf(g.name, flowSkills), plugins: pluginsOf(g, T.items), ruleGet: ruleGetOf(g, rules), left: [...PLUGINS, ...FOLDERS].some((p) => p.goal === g.name) ? 0 : flowSkills.filter((s) => skillInfo[s]).length, rulesNote: "このセットを使うときに守る規約です。" };
 }) })).filter((d) => d.goals.length);
 folders.filter((f) => !goalsConf.excludeFolders.includes(f.dir)).forEach((f) => {
   f.skills.filter((s) => !shownSkills.has(s.name)).forEach((s) => errors.push(`スキル ${s.name}(${f.dir})が、目的.json のどの目的にもありません。`));
@@ -1729,10 +1733,10 @@ function getSection(g) {
   var s = g.set, r = g.ruleGet, sec = el("section", "get"), head = el("div", "get-h"), h = el("h3", null, getName(g) + "を自分の PC に入れる"), grid = el("div", "g-cards");
   var term = (osWin ? "「PowerShell」" : "「ターミナル」") + "を開き、次の 1 行を貼り付けて実行します。", inside = [];
   h.tabIndex = -1; h.id = "get-h"; sec.setAttribute("aria-labelledby", "get-h"); head.appendChild(h); sec.appendChild(head);
-  if (s) inside.push("スキル " + s.n + " 本");
+  if (s) inside.push(s.folder ? "スキル " + s.n + " 本、規約 " + s.rules + " 本、hook、画面の入ったフォルダの一式" : "スキル " + s.n + " 本");
   if (g.plugins.length) inside.push("公式のプラグイン " + g.plugins.length + " つ");
   if (r) inside.push("規約 " + r.ja.length + " 本");
-  head.appendChild(el("p", null, (g.left ? "ここから入れられるのは、" + inside.join("と") + "です。スキル " + g.left + " 本は、まだ配っていません。" : "セットの中身は、" + inside.join("と") + "です。") + (inside.length > 1 ? "片方だけでも入れられます。" : "") + (MOBILE ? "Claude Code のある PC に入れて使います。スマホからは、リンクを PC に送ってください。" : "入れたあとに、Claude Code を開き直してください。")));
+  head.appendChild(el("p", null, (g.left ? "ここから入れられるのは、" + inside.join("と") + "です。スキル " + g.left + " 本は、まだ配っていません。" : "セットの中身は、" + inside.join("と") + "です。") + (inside.length > 1 ? "片方だけでも入れられます。" : "") + (MOBILE ? "Claude Code のある PC に入れて使います。スマホからは、リンクを PC に送ってください。" : s && s.folder ? "置いたフォルダで Claude Code を起動して使います。" : "入れたあとに、Claude Code を開き直してください。")));
   if (MOBILE) head.appendChild(copyBtn("gbtn go", "link", "リンクをコピー", location.href.split("#")[0] + "#" + encodeURIComponent("セット=" + g.name)));
   else if (s || r) {
     var os = el("div", "g-os"); os.setAttribute("role", "group"); os.setAttribute("aria-label", "PC の種類");
@@ -1749,7 +1753,12 @@ function getSection(g) {
     if (MOBILE) c.appendChild(getLink("gbtn", "out", "公式のページを開く", p.url));
     grid.appendChild(c);
   });
-  if (s) grid.appendChild(getCard(el("span", "kt kind-skill", "スキル"), "スキル " + s.n + " 本", [(s.n > 1 ? "続けて使うので、1 つの zip にまとめています" : "一緒に使うファイルと、1 つの zip にまとめています") + "(" + s.size + ")。", "先に要るもの: " + s.needs], [
+  if (s && s.folder) grid.appendChild(getCard(el("span", "kt kind-skill", "一式"), "フォルダの一式", ["スキルが、同じフォルダの規約、hook、画面を使うので、分けずに 1 つの zip にまとめています(" + s.size + ")。", "先に要るもの: " + s.needs], [
+    ["一式を保存する", getLink("gbtn go", "get", "一式をダウンロード", "downloads/" + s.name + ".zip", s.name + ".zip")],
+    ["フォルダを置く", term, codeLine(osWin ? s.win : s.mac), "ホームのフォルダの " + s.name + " に入ります。検査用の部品も、このフォルダの中に入ります。"],
+    ["置いたフォルダで Claude Code を起動する", codeLine(s.open)],
+    ["作りたいスキルを送る", "文は、作りたいスキルに合わせて直してください。", codeLine(s.ask)]]));
+  else if (s) grid.appendChild(getCard(el("span", "kt kind-skill", "スキル"), "スキル " + s.n + " 本", [(s.n > 1 ? "続けて使うので、1 つの zip にまとめています" : "一緒に使うファイルと、1 つの zip にまとめています") + "(" + s.size + ")。", "先に要るもの: " + s.needs], [
     ["スキルを保存する", getLink("gbtn go", "get", "スキル " + s.n + " 本をダウンロード", "downloads/" + s.name + ".zip", s.name + ".zip")],
     ["スキルを置く", term, codeLine(osWin ? s.win : s.mac), "~/.claude/skills/" + s.kit + " に入ります。ほかのセットのスキルも同じフォルダに入るので、このフォルダを消すと、すべて消えます。"],
     ["Claude Code を開き直して、最初の依頼を送る", "フォルダの名前は、自分のプロジェクトに合わせて直してください。", codeLine(s.ask)]]));
