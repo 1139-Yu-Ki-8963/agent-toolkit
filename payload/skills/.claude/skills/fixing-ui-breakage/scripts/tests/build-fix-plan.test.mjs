@@ -28,3 +28,14 @@ test('DESIGN.md と両立しない直しは書かず、反する決まりと一�
     assert.ok(text.includes('人が決める件があります。直していません。') && text.includes(rule));
   } finally { p.close(); }
 });
+
+test('2 件の崩れに同じ変更を書くと、1 つの変更にまとめて書き込む', { skip: AJV_SKIP }, () => {
+  const p = project({ reply: '1、2 を直して' });
+  try {
+    ok(p.select());
+    p.form({ fixes: [row(1, '名前を折り返す', [NAME_FIX]), row(2, '名前を折り返す', [NAME_FIX])], human: [] });
+    assert.match(ok(p.run('build-fix-plan.mjs', p.tmp)), /src\/list\.html\(1、2\)/);
+    ok(p.run('write-break-fixes.mjs', p.tmp));
+    assert.ok(fs.readFileSync(p.page, 'utf8').includes(NAME_FIX.after));
+  } finally { p.close(); }
+});

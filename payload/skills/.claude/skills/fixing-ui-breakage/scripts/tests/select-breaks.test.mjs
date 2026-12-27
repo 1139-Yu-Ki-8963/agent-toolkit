@@ -5,7 +5,9 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import assert from 'node:assert/strict';
+import replies from '../parse-reply.js';
 import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 import { AJV_SKIP } from './ajv-skip.mjs';
 import { project } from './sample-project.mjs';
@@ -29,6 +31,38 @@ test('「全部直して」は、候補を選んでいない指摘を人が決�
     assert.equal(out.project, p.app);
     assert.equal(out.design, null);
     assert.deepEqual(p.json('選んだ指摘の中身').map((x) => [x.number, x.places[0].line, x.url]), [[1, 2, '/members'], [2, 3, '/members']]);
+  } finally { p.close(); }
+});
+
+test('選ぶ画面が作った文は、一覧の版が今の一覧と合えば読み、合わなければ終了コード 1 で止まる', { skip: AJV_SKIP }, () => {
+  const p = project({ reply: '' });
+  try {
+    const version = replies.breakListVersion(fs.readFileSync(p.listPath)).slice(0, 12);
+    const text = (v) => `${p.listPath} の崩れを直して。\n一覧の版: ${v}\n1 を直して。`;
+    p.put(path.join(p.tmp, '返事.txt'), text(version));
+    const ok = p.select();
+    assert.equal(ok.status, 0, ok.stderr);
+    assert.deepEqual(JSON.parse(ok.stdout).fix, [1]);
+    p.put(path.join(p.tmp, '返事.txt'), text('0'.repeat(12)));
+    const old = p.select();
+    assert.equal(old.status, 1);
+    assert.match(old.stderr, /今の一覧の版/);
+  } finally { p.close(); }
+});
+
+test('候補の番号は、選ぶ画面と同じ分け方の文を添えて渡し、調べ直しが欄「組み込み」を書き換えても一覧の版は変わらない', { skip: AJV_SKIP }, () => {
+  const p = project({ reply: '3 は候補 2' });
+  try {
+    const version = replies.breakListVersion(fs.readFileSync(p.listPath));
+    const list = JSON.parse(fs.readFileSync(p.listPath, 'utf8'));
+    const three = list.runs[0].results.find((r) => r.properties.number === 3);
+    list.runs[0].properties.組み込み = [];
+    p.put(p.listPath, list);
+    assert.equal(replies.breakListVersion(fs.readFileSync(p.listPath)), version);
+    p.put(path.join(p.tmp, '返事.txt'), `${p.listPath} の崩れを直して。\n一覧の版: ${version.slice(0, 12)}\n3 を直して。\n3 は候補 2。`);
+    const r = p.select();
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(p.json('選んだ指摘の中身')[0].chosen, `候補 2: ${replies.splitCandidates(three.properties.候補)[1]}`);
   } finally { p.close(); }
 });
 

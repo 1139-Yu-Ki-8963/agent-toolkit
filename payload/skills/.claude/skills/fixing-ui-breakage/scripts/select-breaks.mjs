@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // 目的: 返事の文から直す番号、選んだ候補、直さない番号と理由を読み、崩れの指摘の一覧から、直す指摘の中身と、直さない指摘と、人が決める件を分けて書く
 // 引数: "<崩れの指摘の一覧のパス>" "<一時フォルダのパス>" [--design "<DESIGN.md のパス>"] [--screen "<画面のパス>"]
-// 読むもの: 崩れの指摘の一覧、<一時フォルダのパス>/返事.txt、一覧の「直す場所」の画面のファイル、<プロジェクトのフォルダ>/DESIGN.md(あるかだけ)、<プロジェクトのフォルダ>/ui-check-results/直さないと決めた崩れの一覧.json(あるとき)
+// 読むもの: 同じフォルダの parse-reply.js、崩れの指摘の一覧、<一時フォルダのパス>/返事.txt、一覧の「直す場所」の画面のファイル、<プロジェクトのフォルダ>/DESIGN.md(あるかだけ)、<プロジェクトのフォルダ>/ui-check-results/直さないと決めた崩れの一覧.json(あるとき)
 // 書くもの: <一時フォルダのパス>/選んだ指摘.json と 選んだ指摘の中身.json。標準出力に 1 行の JSON。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行
 // 終了コード: 0 は書いた。1 は返事を読み取れないか、一覧にない番号がある。2 は引数か一覧の誤りか、想定していない誤り
 import fs from 'node:fs';
 import path from 'node:path';
+import replies from './parse-reply.js';
 import { fileURLToPath } from 'node:url';
 import { Trouble, failure, onUnexpected, parseJson, readChecked, stop, writeChecked } from './checked-json.js';
 
@@ -23,6 +24,7 @@ export function readList(file) {
 // 一覧の場所のパスは、点検を実行したフォルダからの相対パスなので、一覧の置き場からそのフォルダを求める
 export function projectOf(file, place) {
   if (path.isAbsolute(place)) return process.cwd();
+  // 末尾の区切り文字の違いで同じ場所が別の場所にならないように、区切りを除く
   const tail = path.normalize(place).replace(/[\\/]+$/, '');
   for (let d = path.dirname(path.resolve(file)); d !== path.dirname(d); d = path.dirname(d)) {
     if (d.endsWith(path.sep + tail)) return d.slice(0, -tail.length - 1) || path.sep;
@@ -30,26 +32,10 @@ export function projectOf(file, place) {
   throw new Trouble(2, `${file} が、レポートの置き場 ${place} の下にない。`, `一覧を、点検のスキルが書いた場所に戻すか、${RECHECK}`);
 }
 
-const nums = (s) => [...s.matchAll(/(\d+)(?:\s*[~〜-]\s*(\d+))?/g)].flatMap((m) => (m[2] ? Array.from({ length: Math.max(0, m[2] - m[1] + 1) }, (_, i) => Number(m[1]) + i) : [Number(m[1])]));
-
-// 返事を読む。「決めてほしいこと 1」は、一覧の番号(直すところの件数 + 1)に替えて読む
-export function parseReply(text, fixCount) {
-  let s = text.replace(/^\uFEFF/, '').normalize('NFKC').replace(/\r/g, '');
-  // パスの中の数字を番号として読まないため、頭の行を先に除く
-  s = s.replace(/^[^\n]*\.json\s*の(?:崩れ|指摘)?を?\s*(?:直して)?[。,、]?/gm, '').replace(/^\s*(?:画面のパス|DESIGN\.md)\s*:.*$/gm, '');
-  s = s.replace(/決めてほしいこと\s*(\d+)/g, (_, n) => String(fixCount + Number(n))).replace(/直すところ\s*(\d+)/g, '$1');
-  const out = { fix: new Set(), skip: new Map(), chosen: {}, all: false, recommended: false, bad: [] };
-  s = s.replace(/([\d\s,、~〜-]*\d)\s*は?\s*直さない\s*(?:\(([^()]*)\))?/g, (_, list, reason) => { nums(list).forEach((n) => out.skip.set(n, (reason ?? '').trim())); return ''; });
-  s = s.replace(/(\d+)\s*は?\s*候補\s*(\d+|「[^」]*」)\s*で?/g, (_, n, k) => { out.fix.add(Number(n)); out.chosen[n] = k.startsWith('「') ? k.slice(1, -1) : `候補 ${k}`; return ''; });
-  s = s.replace(/(\d+)\s*は?\s*勧める候補\s*で?/g, (_, n) => { out.fix.add(Number(n)); out.chosen[n] = '勧める候補'; return ''; });
-  s = s.replace(/(?:決めてほしいこと|決める件)?\s*は?[、,]?\s*勧める候補\s*で/g, () => { out.recommended = true; return ''; });
-  for (const part of s.split(/[。\n]/)) {
-    if (/全部|すべて|全て/.test(part) && /直/.test(part)) out.all = true;
-    else if (/直/.test(part) || /^[\d\s,、~〜-]+$/.test(part)) nums(part).forEach((n) => out.fix.add(n));
-    else if (/\d/.test(part)) out.bad.push(part.trim());
-  }
-  out.skip.forEach((_, n) => out.fix.delete(n));
-  return out;
+// 返事を読む。崩れのレポートの「直す崩れを選ぶ」が作る文も、番号を直接書いた文も、checking-ui-breakage と同じ部品で読む。
+// version は今の一覧の版で、「一覧の版: 」の行を持つ文だけが使う。「決めてほしいこと 1」は、一覧の番号(直すところの件数 + 1)に替えて読む
+export function parseReply(text, fixCount, version = '') {
+  return replies.parseBreakReply(text, fixCount, version);
 }
 
 // 点検のあとに行が動いていても直せるように、引用と同じ行のうち、元の行番号に最も近い行を返す。ないときは 0
@@ -66,7 +52,9 @@ export function select(listPath, tmp, { design = null, screen = null } = {}) {
   const project = projectOf(listPath, props.レポートの置き場);
   const byNumber = new Map(run.results.map((r) => [r.properties.number, r]));
   const fixCount = run.results.filter((r) => !r.properties.decision_needed).length;
-  const reply = parseReply(fs.readFileSync(path.join(tmp, '返事.txt'), 'utf8'), fixCount);
+  const reply = parseReply(fs.readFileSync(path.join(tmp, '返事.txt'), 'utf8'), fixCount, replies.breakListVersion(fs.readFileSync(listPath)));
+  // 前の一覧で選んだ文の番号を、今の一覧の番号に当てないため
+  if (reply.stale) throw new Trouble(1, `${reply.stale}。`, '今の崩れのレポート(調べ直したあとは、最新の 調べ直しの結果.html)の「直す崩れを選ぶ」で選び直し、「チャットに貼る文をコピー」でできた文をチャットに貼る。');
   const kept = path.join(project, SKIP_LIST);
   const skipped = new Set((fs.existsSync(kept) ? readChecked(kept, '直さないと決めた崩れの一覧', { next: `${kept} の外れの行の欄を直してから、もう一度依頼する。` }).記録 : []).filter((x) => x.部品の名前 === props.部品の名前).map((x) => x.指紋));
   const print = (r) => r.partialFingerprints['uiBreakage/v1'];
@@ -75,16 +63,24 @@ export function select(listPath, tmp, { design = null, screen = null } = {}) {
   const unknown = [...reply.fix, ...reply.skip.keys()].filter((n) => !byNumber.has(n));
   if (unknown.length || reply.bad.length || (reply.fix.size === 0 && reply.skip.size === 0)) {
     const why = [unknown.length ? `一覧にない番号: ${unknown.join('、')}` : '', reply.bad.length ? `読み取れない返事: ${reply.bad.join('、')}` : ''].filter(Boolean).join('。');
-    throw new Trouble(1, `返事から、直す番号も直さない番号も決められない(${why || '番号がない'})。`, '「全部直して」「1、3 を直して」「決めてほしいこと 1 は候補 2」「4 は直さない(理由)」のどれかの形で、もう一度返事をする。');
+    throw new Trouble(1, `返事から、直す番号も直さない番号も決められない(${why || '番号がない'})。`, '崩れのレポートの「直す崩れを選ぶ」で作った文を貼るか、「全部直して」「1、3 を直して」「決めてほしいこと 1 は候補 2」「4 は直さない(理由)」のどれかの形で、もう一度返事をする。');
   }
   const designPath = design ? path.resolve(design) : path.join(project, 'DESIGN.md');
   if (design && !fs.existsSync(designPath)) throw new Trouble(2, `DESIGN.md ${designPath} がない。`, 'DESIGN.md のパスを確かめてから、もう一度依頼する。');
   const human = [];
   const fix = [];
   const contents = [];
+  // 直す番号は、返事の順によらず、番号の小さい順に直す
   for (const n of [...reply.fix].sort((a, b) => a - b)) {
     const r = byNumber.get(n), p = r.properties;
-    const chosen = reply.chosen[n] ?? (p.decision_needed && reply.recommended ? '勧める候補' : '');
+    let chosen = reply.chosen[n] ?? (p.decision_needed && reply.recommended ? '勧める候補' : '');
+    // 番号だけを渡すと、直す側が候補の文を数え直すので、選ぶ画面と同じ分け方の文を添える
+    const picked = chosen.match(/^候補 (\d+)$/);
+    if (p.decision_needed && picked) {
+      const label = replies.splitCandidates(p.候補)[Number(picked[1]) - 1];
+      if (!label) throw new Trouble(1, `${n} の${chosen} がない(候補: ${p.候補})。`, 'ある候補の番号で、もう一度返事をする。');
+      chosen = `${chosen}: ${label}`;
+    }
     const places = r.locations.map((l) => {
       const { artifactLocation: { uri }, region } = l.physicalLocation;
       return { file: uri, line: lineOf(path.resolve(project, uri), region.startLine, region.snippet.text), quote: region.snippet.text };
@@ -95,6 +91,7 @@ export function select(listPath, tmp, { design = null, screen = null } = {}) {
     else if (places.some((x) => x.line === 0)) human.push({ number: n, name: item.name, problem: item.problem, reason: '直す場所の行が、今のファイルにない(点検のあとに変わった)', candidates: '点検し直してから直す' });
     else { fix.push(n); contents.push(item); }
   }
+  // 直さない番号は、番号の小さい順に並べる
   const skip = [...reply.skip].sort((a, b) => a[0] - b[0]).map(([number, reason]) => { const r = byNumber.get(number); return { number, reason: reason || 'ユーザーの返事に理由がない', fingerprint: print(r), kind: r.ruleId, problem: r.message.text }; });
   const out = {
     list: path.resolve(listPath), project, part: props.部品の名前, design: fs.existsSync(designPath) ? designPath : null, fix, skip, human,

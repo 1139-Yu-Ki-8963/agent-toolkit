@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { AJV_SKIP } from './ajv-skip.mjs';
 import { createRequire } from 'node:module';
@@ -163,4 +164,15 @@ test('コマンドは、戻したファイルがあるときに 5、ないとき
   const keep = go([j('決まらない', [1, 2, 3])]);
   assert.equal(keep.status, 0, keep.stderr);
   assert.deepEqual(JSON.parse(keep.stdout).元に戻した番号, []);
+});
+
+test('直しを書いたあとに中身が変わったファイルがあるときは、1 つも戻さずに 2 で止まる', { skip: AJV_SKIP }, () => {
+  const { t, a, b } = make({ judged: [j('崩れている', [3])] });
+  const listPath = path.join(t, '元のファイルの一覧.json');
+  const written = (f) => createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+  w(listPath, JSON.stringify(JSON.parse(read(listPath)).map((x) => ({ ...x, written: written(x.path) }))));
+  w(b, '人が直した b\n');
+  assert.throws(() => settle(t), (e) => e.code === 2 && e.message.includes('変わっている'));
+  assert.equal(read(a), '直したあとの a\n');
+  assert.equal(read(b), '人が直した b\n');
 });

@@ -310,7 +310,7 @@ function summaryList(ctx, a) {
   } else fail('使い方: --render-line か --counts がない');
   // 不正な件数を出さないため。
   if (n.length !== 3 || n.some(x => !/^\d+$/.test(x))) fail('件数が 3 つの数でない');
-  return ['**崩れの一覧**', '- 直すところ: ' + n[0] + ' 件', '- 決めてほしいこと: ' + n[1] + ' 件', '- 問題がなかった値: ' + n[2] + ' 件', '- 崩れのレポート: ' + reportPath(ctx.input)].join('\n') + '\n';
+  return ['**崩れの一覧**', '- 直すところ: ' + n[0] + ' 件', '- 決めてほしいこと: ' + n[1] + ' 件', '- 問題がなかった値: ' + n[2] + ' 件', '- 崩れのレポート: ' + reportPath(ctx.input), '- 直し方: 崩れのレポートの最初の画面「直す崩れを選ぶ」でチェックを入れ、できた文をチャットに貼る'].join('\n') + '\n';
 }
 function done(ctx) {
   const lines = ['**' + skillTitle() + ' が完了しました**'];

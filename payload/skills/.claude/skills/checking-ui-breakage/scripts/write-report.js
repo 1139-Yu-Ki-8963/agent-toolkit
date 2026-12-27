@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 文の欄を確かめたあとの report.json と photos.json から、崩れのレポート(render-report.js)と、崩れの指摘の一覧(findings-list.js。SARIF 2.1.0)を一時フォルダに作り、書く先のファイルと比べて compare.json に記録し(texts-for-user.js record-compare)、どちらも違わないときは、ないファイルだけを書き、違うファイルがあるときは、どちらも書かずに上書きするファイルを出す。--answer overwrite は、一時フォルダに作った 2 つで書く先を上書きする。
+// 目的: 文の欄を確かめたあとの report.json と photos.json から、崩れの指摘の一覧(findings-list.js。SARIF 2.1.0)と、一覧の版を持つ崩れのレポート(render-report.js)を一時フォルダに作り、書く先のファイルと比べて compare.json に記録し(texts-for-user.js record-compare)、どちらも違わないときは、ないファイルだけを書き、違うファイルがあるときは、どちらも書かずに上書きするファイルを出す。--answer overwrite は、一時フォルダに作った 2 つで書く先を上書きする。
 // 引数: --tmp <一時フォルダのパス> [--answer overwrite]
 // 読むもの: <一時フォルダ>/report.json、photos.json、confirmed-input.json、compare.json と、findings-list.js が読む点検の材料、書く先の 2 つのファイル
 // 書くもの: <一時フォルダ>/report.html、<一時フォルダ>/崩れの指摘の一覧.json、<一時フォルダ>/report-line.txt(render-report.js の「書いた:」の行)、<一時フォルダ>/compare.json、<レポートの置き場>/<部品の名前>.崩れのレポート.html と <レポートの置き場>/<部品の名前>.崩れの指摘の一覧.json(書く先にないときと、--answer overwrite のとき)
@@ -58,11 +58,12 @@ function run(argv) {
     for (const [, from, to] of outputs) copy(from, to, report.dir);
     return { code: 0, out: outputs.map(([, , to]) => '上書きした: ' + to + '\n').join('') };
   }
-  const r = spawnSync(process.execPath, [path.join(HERE, 'render-report.js'), path.join(tmp, 'report.json'), path.join(tmp, 'photos.json'), html], { encoding: 'utf8' });
-  if (r.status !== 0) throw new Stop('崩れのレポートを作れない(' + firstLine(r.stderr) + ')。', '標準エラーの理由を確かめてから、もう一度実行する。');
-  fs.writeFileSync(path.join(tmp, 'report-line.txt'), r.stdout.split('\n').find((l) => l.startsWith('書いた:')) + '\n');
+  // レポートの選ぶ画面が一覧の版(一覧のバイトの sha256)を持つので、一覧を先に作る
   try { fs.writeFileSync(listFile, JSON.stringify(F.build(tmp, process.cwd()), null, 2) + '\n'); }
   catch (e) { throw new Stop('崩れの指摘の一覧を作れない(' + firstLine(e.message) + ')。', '標準エラーの理由を確かめてから、もう一度実行する。'); }
+  const r = spawnSync(process.execPath, [path.join(HERE, 'render-report.js'), path.join(tmp, 'report.json'), path.join(tmp, 'photos.json'), html, listFile, report.list], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Stop('崩れのレポートを作れない(' + firstLine(r.stderr) + ')。', '標準エラーの理由を確かめてから、もう一度実行する。');
+  fs.writeFileSync(path.join(tmp, 'report-line.txt'), r.stdout.split('\n').find((l) => l.startsWith('書いた:')) + '\n');
   // 片方だけが新しくならないように、2 つとも比べ終わってから書くため。
   const results = outputs.map(([name, from, to]) => {
     const c = spawnSync(process.execPath, [path.join(HERE, 'texts-for-user.js'), 'record-compare', '--tmp', tmp, '--output', name, '--path', to, '--write', from], { encoding: 'utf8' });

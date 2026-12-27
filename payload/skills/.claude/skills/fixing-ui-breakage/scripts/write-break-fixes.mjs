@@ -33,5 +33,8 @@ for (const f of targets) {
   const r = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), 'apply-fixes.js'), f.path, f.edits, '--write'], { encoding: 'utf8' });
   if (r.status !== 0) stop(1, `${f.path} を書けない(それまでに書いたファイル: ${written.join('、') || 'なし'})。`, 'ファイルの権限を確かめてから、もう一度依頼する。', r.stderr.split('\n').filter(Boolean));
   written.push(f.path);
+  // 元に戻す処理が、あとで人が直した中身を消さないように、書いた直後の中身のハッシュを残す
+  backups.find((b) => b.path === f.path).written = shaOf(f.path);
+  writeChecked(path.join(tmp, '元のファイルの一覧.json'), backups, '元のファイルの一覧');
   console.log(`書いた: ${f.path}`);
 }

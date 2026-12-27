@@ -74,7 +74,7 @@ test('崩れのレポートを作れないときと、引数の誤りは、標�
     fs.rmSync(path.join(s.tmp, 'report.json'));
     const r = run(s);
     assert.equal(r.status, 2);
-    assert.match(r.stderr, /^理由: 崩れのレポートを作れない\(.*\)。\nユーザーが次にすること: 標準エラーの理由を確かめてから、もう一度実行する。\n$/);
+    assert.match(r.stderr, /^理由: 崩れの指摘の一覧を作れない\(.*\)。\nユーザーが次にすること: 標準エラーの理由を確かめてから、もう一度実行する。\n$/);
     assert.ok(!fs.existsSync(s.dest), '作れないときは書かない');
     const bad = run(s, '--answer', 'keep');
     assert.equal(bad.status, 2);

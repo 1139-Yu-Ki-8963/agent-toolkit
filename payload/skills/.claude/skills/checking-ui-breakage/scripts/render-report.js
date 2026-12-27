@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: レポートの中身の JSON と写真の一覧の JSON を、雛形(assets/ の mustache の雛形)に入れ、左に目次、右に目次で選んだ 1 つの画面を出し、画面写真を埋め込んだ 1 ファイルで完結する HTML の崩れのレポートを書く。スクリプトは、HTML の文字列を組み立てず、値(文字列、数、真偽、配列)の組を作って雛形に渡す。
-// 引数: <レポートの中身の JSON のパス> <写真の一覧の JSON のパス> <書き出す HTML のパス>
-// 読むもの: report.json、photos.json、写真のファイル、assets/ の雛形
+// 引数: <レポートの中身の JSON のパス> <写真の一覧の JSON のパス> <書き出す HTML のパス> [<崩れの指摘の一覧のパス> <貼る文に書く一覧の場所>]。一覧を渡すと、最初の画面が「直す崩れを選ぶ」になる
+// 読むもの: report.json、photos.json、写真のファイル、assets/ の雛形、崩れの指摘の一覧と、実行したフォルダの ui-check-results/直さないと決めた崩れの一覧.json(一覧を渡したとき)
 // 書くもの: <書き出す HTML のパス>(崩れのレポート)
 // 終了コード: 0 は正常、2 は呼び出しの誤り
 // 使い方: node render-report.js <レポートの中身の JSON のパス> <写真の一覧の JSON のパス> <書き出す HTML のパス>
@@ -11,11 +11,12 @@
 const fs = require('fs');
 const path = require('path');
 const { tool } = require('./tool.js');
+const { screenOf } = require('./select-screen.js');
 
 const TEMPLATE = path.join(__dirname, '..', 'assets');
 const WEIGHT = { '使う人が困る': 'w1', '読みにくい': 'w2', '気になる': 'w3' };
 const RESULT = { '直す': 'r-fix', '決める': 'r-decide', '問題なし': 'r-ok', '対象外': 'r-out', '別の観点に記載': 'r-out', '一部だけ点検': 'r-out' };
-const USAGE = '使い方: node render-report.js <レポートの中身の JSON のパス> <写真の一覧の JSON のパス> <書き出す HTML のパス>\n';
+const USAGE = '使い方: node render-report.js <レポートの中身の JSON のパス> <写真の一覧の JSON のパス> <書き出す HTML のパス> [<崩れの指摘の一覧のパス> <貼る文に書く一覧の場所>]\n';
 
 // 値の中の文字を、HTML のタグとして読ませないため。
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -90,7 +91,7 @@ const refParts = s => {
 };
 
 // 雛形に渡す値の組を作る。値は文字列、数、真偽、配列だけで、HTML は持たない。
-function view(d, p, read, tpl) {
+function view(d, p, read, tpl, screen) {
   const img = f => 'data:image/png;base64,' + read(f).toString('base64');
   const vpId = new Map(d.viewpoints.map((v, i) => [v.id, 'vp' + (i + 1)]));
   const fixCard = f => {
@@ -119,7 +120,8 @@ function view(d, p, read, tpl) {
     };
   });
   return {
-    style: tpl.css, script: tpl.js, screenName: screenName(d), conclusion: d.conclusion,
+    style: screen ? tpl.css + screen.css : tpl.css, script: screen ? tpl.js + '\n' + screen.js : tpl.js, screenName: screenName(d), conclusion: d.conclusion,
+    selectable: Boolean(screen), selectHtml: screen ? screen.html : '', noneOpen: Boolean(screen) && screen.open === 0,
     showTarget: d.target !== screenName(d), targetLabel: d.targetLabel || '場所', target: d.target, scope: d.scope, conditionLabels: d.conditions.map(c => c.label).join('、'),
     hasFixes: sorted.length > 0,
     sortedFixes: sorted.map(f => ({ no: f.no, weight: f.weight, weightClass: WEIGHT[f.weight], title: f.title, conditionsText: f.conditions.join('、'), viewpointLabel: f.viewpointLabel })),
@@ -133,18 +135,20 @@ function view(d, p, read, tpl) {
   };
 }
 
-function render(d, p, read, template) {
+function render(d, p, read, template, list) {
   check(d, p);
   const tpl = template || loadTemplate();
-  return tool('mustache').render(tpl.html, view(d, p, read, tpl), { refs: tpl.refs }, { escape: esc });
+  // 選ぶ画面の小さな絵は、直すところの点検用のデータの切り出しの写真にする。番号は、一覧の直すところの番号と同じ
+  const screen = list ? screenOf(list.file, { listPlace: list.place, project: list.project || process.cwd(), fixCount: d.fixes.length, pictures: Object.fromEntries(d.fixes.map((f) => [f.no, 'data:image/png;base64,' + read(p.fixes[f.no].worst.crop).toString('base64')])) }) : null;
+  return tool('mustache').render(tpl.html, view(d, p, read, tpl, screen), { refs: tpl.refs }, { escape: esc });
 }
 
 function main(argv) {
-  if (argv.length !== 3) { process.stderr.write(USAGE); return 2; }
+  if (argv.length !== 3 && argv.length !== 5) { process.stderr.write(USAGE); return 2; }
   try {
     const d = JSON.parse(fs.readFileSync(argv[0], 'utf8'));
     const p = JSON.parse(fs.readFileSync(argv[1], 'utf8'));
-    fs.writeFileSync(argv[2], render(d, p, f => fs.readFileSync(f)));
+    fs.writeFileSync(argv[2], render(d, p, f => fs.readFileSync(f), null, argv.length === 5 ? { file: argv[3], place: argv[4] } : null));
     process.stdout.write('書いた: ' + argv[2] + '(直すところ ' + d.counts.fixes + ' 件、決めてほしいこと ' + d.counts.decisions + ' 件、問題がなかった値 ' + d.counts.okValues + ' 件)\n');
     return 0;
   } catch (e) { process.stderr.write('失敗: ' + e.message + '\n'); return 2; }

@@ -174,9 +174,9 @@ t('既にある崩れのレポートの上書きの質問は SKILL.md の step 8
   throwsFail(() => call('report-overwrite', mk({ 'confirmed-input.json': INPUT })), /使い方/);
   throwsFail(() => call('stop', mk({})), /使い方/);
 });
-t('step 8-11 の崩れの一覧: 見出しと 4 行で、3 つの数は render-report.js の「書いた:」の行か --counts から取る。崩れのレポートのパスは、レポートの置き場(reports/)と部品の名前から作る', () => {
+t('step 8-11 の崩れの一覧: 見出しと 5 行で、3 つの数は render-report.js の「書いた:」の行か --counts から取る。崩れのレポートのパスは、レポートの置き場(reports/)と部品の名前から作る', () => {
   const tmp = mk({ 'confirmed-input.json': INPUT });
-  const want = '**崩れの一覧**\n- 直すところ: 3 件\n- 決めてほしいこと: 1 件\n- 問題がなかった値: 12 件\n- 崩れのレポート: e2e/reports/list.崩れのレポート.html\n';
+  const want = '**崩れの一覧**\n- 直すところ: 3 件\n- 決めてほしいこと: 1 件\n- 問題がなかった値: 12 件\n- 崩れのレポート: e2e/reports/list.崩れのレポート.html\n- 直し方: 崩れのレポートの最初の画面「直す崩れを選ぶ」でチェックを入れ、できた文をチャットに貼る\n';
   assert.strictEqual(call('summary-list', tmp, '--render-line', '書いた: r.html(直すところ 3 件、決めてほしいこと 1 件、問題がなかった値 12 件)'), want);
   assert.strictEqual(call('summary-list', tmp, '--counts', '3,1,12'), want);
   throwsFail(() => call('summary-list', tmp, '--render-line', '書いた: r.html'), /形でない/);

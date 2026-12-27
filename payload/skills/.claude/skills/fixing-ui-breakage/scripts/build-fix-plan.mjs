@@ -14,6 +14,7 @@ import { Trouble, failure, misfits, onUnexpected, parseJson, readChecked, stop, 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const shaOf = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const AGAIN = { next: '直す番号を書いて、もう一度依頼する。' };
+// DESIGN.md の引用を、改行と空白の違いを除いて比べるために、空白の並びを 1 つにそろえる
 const oneLine = (s) => s.replace(/\s+/g, ' ').trim();
 const inside = (dir, file) => { const r = path.relative(dir, file); return r !== '' && r !== '..' && !r.startsWith(`..${path.sep}`) && !path.isAbsolute(r); };
 
@@ -43,6 +44,7 @@ export function build(tmp) {
 
   // 両立しない直しは、実行者の判断によらず書かない
   const human = [...chosen.human, ...form.human.map((x) => ({ number: x.number, name: items.get(x.number).name, problem: items.get(x.number).problem, reason: x.reason, candidates: x.candidates })),
+    // 直しの報告で読みやすいように、人が決める件を番号の小さい順に並べる
     ...form.fixes.filter((x) => x.design.result === '合わない').map((x) => ({ number: x.number, name: items.get(x.number).name, problem: items.get(x.number).problem, reason: `直し方の案が DESIGN.md の決まりと両立しない(決まり: 「${oneLine(x.design.quote)}」。${x.design.reason})`, candidates: `直し方の案: ${x.change}` }))].sort((a, b) => a.number - b.number);
   const fixes = form.fixes.filter((x) => x.design.result !== '合わない');
   const files = new Map();
@@ -50,7 +52,10 @@ export function build(tmp) {
     const full = path.resolve(chosen.project, c.file);
     if (!files.has(full)) files.set(full, { path: full, file: path.relative(chosen.project, full).split(path.sep).join('/'), edits: [], fixes: [] });
     const f = files.get(full);
-    f.edits.push({ numbers: [x.number], kind: 'replace', quote: c.before, occurrence: c.occurrence, before: c.before, after: c.after });
+    // 2 件の崩れを 1 つの変更で直すときは、同じ変更が番号ごとに書かれる。別々の組にすると位置が重なるので、1 つの組に番号を並べる
+    const same = f.edits.find((e) => e.before === c.before && e.occurrence === c.occurrence && e.after === c.after);
+    if (same) { if (!same.numbers.includes(x.number)) same.numbers.push(x.number); }
+    else f.edits.push({ numbers: [x.number], kind: 'replace', quote: c.before, occurrence: c.occurrence, before: c.before, after: c.after });
     if (!f.fixes.some((y) => y.number === x.number)) f.fixes.push({ number: x.number, change: x.change });
   }
   const made = [];

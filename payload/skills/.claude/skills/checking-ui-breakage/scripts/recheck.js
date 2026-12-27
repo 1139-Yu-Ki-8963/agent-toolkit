@@ -2,7 +2,7 @@
 // 目的: 前の崩れの指摘の一覧が持つ点検の材料で、同じ画面を同じ基準でもう一度測り、前の指摘を「なくなった」「変わらない」「変わった」に、今回だけの指摘を「新しく出た」に分ける。調べ直しの回の一覧を渡されたときも、最初の点検の一覧と、それまでの回で出た指摘の全部と比べる
 // 引数: --list <前の崩れの指摘の一覧のパス> [--look]。作業フォルダ(前の点検を行ったフォルダ)で実行する
 // 読むもの: <前の崩れの指摘の一覧>、画面のファイル、組み込んだ点検用のデータと切り替え、準備の一式(点検の道が DB のとき)
-// 書くもの: <レポートの置き場>/<部品の名前>.調べ直し/<回>/ の 調べ直しの結果.json と 崩れの指摘の一覧.json。写しの HTML で測る画面では、<書く先のパス>/<部品の名前>.worst-case.html を今の元のファイルから作り直す。DB の道では、テスト用の DB に行を入れて消す。--look のときは何も書かず、標準出力に JSON
+// 書くもの: <レポートの置き場>/<部品の名前>.調べ直し/<回>/ の 調べ直しの結果.json と 崩れの指摘の一覧.json と 調べ直しの結果.html(残った崩れを選ぶ画面)。写しの HTML で測る画面では、<書く先のパス>/<部品の名前>.worst-case.html を今の元のファイルから作り直す。DB の道では、テスト用の DB に行を入れて消す。--look のときは何も書かず、標準出力に JSON
 // 終了コード: 0 は調べ直した(標準出力に JSON({"表示", "調べ直しの結果", "今回の指摘の一覧", "最終出力の見分け方の値"}))か、--look の JSON({"部品の名前", "点検の道", "入れて消す表", "宣言"})を出した。2 は中止か呼び出しの誤り(標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行)
 'use strict';
 const fs = require('fs');
@@ -10,6 +10,7 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const F = require('./findings-list.js');
+const { fixRequestOf, pageOf, screenOf } = require('./select-screen.js');
 const { decide } = require('./final-output-values.js');
 const { readFirstRow } = require('./make-items.js');
 
@@ -190,9 +191,12 @@ function recheck(file, cwd) {
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(nextFile, JSON.stringify(F.sarif(after, Object.assign({}, props, { 最初の一覧: first })), null, 2) + '\n');
     fs.writeFileSync(resultFile, JSON.stringify({ 部品の名前: props.部品の名前, 点検の道: props.点検の道, 最初の一覧: first, 今回の指摘の一覧: show(nextFile), 件数: counts, 指摘: rows }, null, 2) + '\n');
-    const text = ['**調べ直しの結果**', ...Object.entries(counts).map(([k, n]) => '- ' + k + ': ' + n + ' 件'), ...rows.map((r) => '- ' + r.結果 + ': ' + r.呼び名 + '「' + r.題 + '」(' + r.条件.join('、') + ')'), '調べ直しの結果: ' + show(resultFile), '今回の指摘の一覧: ' + show(nextFile)];
+    // 残った崩れを続けて選べるように、今回の指摘の一覧から選ぶ画面を書く
+    const htmlFile = path.join(dir, '調べ直しの結果.html');
+    fs.writeFileSync(htmlFile, pageOf(screenOf(nextFile, { listPlace: show(nextFile), project: cwd, fixCount: null }), props.部品の名前 + ' の残った崩れを選ぶ'));
+    const text = ['**調べ直しの結果**', ...Object.entries(counts).map(([k, n]) => '- ' + k + ': ' + n + ' 件'), ...rows.map((r) => '- ' + r.結果 + ': ' + r.呼び名 + '「' + r.題 + '」(' + r.条件.join('、') + ')'), '調べ直しの結果: ' + show(resultFile), '今回の指摘の一覧: ' + show(nextFile), '残った崩れを選ぶ HTML: ' + show(htmlFile)];
     const values = decide({ toolsDir: F.posix(path.resolve(__dirname, '..', '.tools')), route: props.点検の道, writeTo: input['書く先のパス'], dataFile: input['ふだんのデータのファイルのパス'], project: input['プロジェクトの有無'], reportDir: props.レポートの置き場, component: props.部品の名前, kitDir: input['準備の一式のフォルダ'], round });
-    return JSON.stringify({ 表示: text.join('\n'), 調べ直しの結果: show(resultFile), 今回の指摘の一覧: show(nextFile), 最終出力の見分け方の値: values }, null, 2) + '\n';
+    return JSON.stringify({ 表示: text.join('\n'), 調べ直しの結果: show(resultFile), 今回の指摘の一覧: show(nextFile), 新しい崩れを直す依頼の文: fixRequestOf(nextFile, show(nextFile), rows.filter((r) => r.結果 === '新しく出た' && !r.decision_needed).map((r) => r.number)), 最終出力の見分け方の値: values }, null, 2) + '\n';
   } finally {
     for (const f of undo) f();
     if (kit) spawnSync(process.execPath, [path.join(__dirname, 'make-db-tests.js'), '--clean', '--kit', kit], { cwd });

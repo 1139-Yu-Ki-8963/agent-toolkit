@@ -157,7 +157,13 @@ function sarif(results, properties) {
   };
 }
 
-const commonOf = (tmp, cwd, input, draft) => ({ 画面: draft.name, 部品の名前: input['部品の名前'], 対象のパス: input['対象のパス'], 点検の道: input['点検の道'], レポートの置き場: input['レポートの置き場'], 基準: 'references/崩れの基準.md', 組み込み: embedded(tmp), 点検の材料: materials(tmp, cwd, input) });
+// 直しのスキルが直す前と後の写真を撮るための、点検した画面のパス。準備の記入を持たない道では、欄を持たない
+function screenPathOf(tmp) {
+  const f = path.join(tmp, 'kit.json');
+  const value = fs.existsSync(f) ? readJson(f).screenPath?.value : undefined;
+  return value ? { 画面のパス: value } : {};
+}
+const commonOf = (tmp, cwd, input, draft) => ({ 画面: draft.name, 部品の名前: input['部品の名前'], 対象のパス: input['対象のパス'], 点検の道: input['点検の道'], レポートの置き場: input['レポートの置き場'], 基準: 'references/崩れの基準.md', 組み込み: embedded(tmp), 点検の材料: materials(tmp, cwd, input), ...screenPathOf(tmp) });
 
 function build(tmp, cwd) {
   const report = readJson(path.join(tmp, 'report.json'));

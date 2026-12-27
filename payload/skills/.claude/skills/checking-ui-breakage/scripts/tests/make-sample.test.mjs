@@ -14,13 +14,13 @@ import { fileURLToPath } from 'node:url';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'make-sample.mjs');
 
-test('見本を 1 つ書き、2 回流しても同じ中身で、引数の誤りは 2', () => {
+test('見本を書き、2 回流しても同じ中身で、引数の誤りは 2', () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sample-'));
   try {
     const a = path.join(tmp, 'a'), b = path.join(tmp, 'b');
     assert.equal(spawnSync(process.execPath, [script, a]).status, 0);
     assert.equal(spawnSync(process.execPath, [script, b]).status, 0);
-    assert.deepEqual(fs.readdirSync(a), ['会員の一覧.崩れのレポート.html']);
+    assert.deepEqual(fs.readdirSync(a).sort(), ['会員の一覧.崩れのレポート-2件を選んだ状態.html', '会員の一覧.崩れのレポート-今後も直さないの状態.html', '会員の一覧.崩れのレポート.html'].sort());
     const html = fs.readFileSync(path.join(a, '会員の一覧.崩れのレポート.html'), 'utf8');
     assert.equal(html, fs.readFileSync(path.join(b, '会員の一覧.崩れのレポート.html'), 'utf8'));
     // 書いた見本が、ファイルの先頭から HTML の文書の宣言で始まることを見るため。

@@ -32,7 +32,7 @@ test('すべての流れのときは崩れの一覧だけを出し、準備の�
   try {
     const r = run(tmp);
     assert.equal(r.status, 0, r.stderr);
-    assert.equal(r.stdout, '**崩れの一覧**\n- 直すところ: 11 件\n- 決めてほしいこと: 2 件\n- 問題がなかった値: 6 件\n- 崩れのレポート: e2e/reports/会員の一覧.崩れのレポート.html\n');
+    assert.equal(r.stdout, '**崩れの一覧**\n- 直すところ: 11 件\n- 決めてほしいこと: 2 件\n- 問題がなかった値: 6 件\n- 崩れのレポート: e2e/reports/会員の一覧.崩れのレポート.html\n- 直し方: 崩れのレポートの最初の画面「直す崩れを選ぶ」でチェックを入れ、できた文をチャットに貼る\n');
     fs.writeFileSync(path.join(tmp, 'confirmed-input.json'), JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(tmp, 'confirmed-input.json'), 'utf8')), '準備の一式の形': '前の形', '移す手順': [{ from: 'e2e/準備情報.json', to: 'e2e/info/準備情報.json' }] }));
     const old = run(tmp);
     assert.equal(old.status, 0, old.stderr);
@@ -49,7 +49,7 @@ test('一時フォルダに adapter-unasked.txt があるときは、崩れの�
     fs.writeFileSync(path.join(tmp, 'adapter-unasked.txt'), block);
     const r = run(tmp);
     assert.equal(r.status, 0, r.stderr);
-    assert.equal(r.stdout, '**崩れの一覧**\n- 直すところ: 11 件\n- 決めてほしいこと: 2 件\n- 問題がなかった値: 6 件\n- 崩れのレポート: e2e/reports/会員の一覧.崩れのレポート.html\n\n' + block);
+    assert.equal(r.stdout, '**崩れの一覧**\n- 直すところ: 11 件\n- 決めてほしいこと: 2 件\n- 問題がなかった値: 6 件\n- 崩れのレポート: e2e/reports/会員の一覧.崩れのレポート.html\n- 直し方: 崩れのレポートの最初の画面「直す崩れを選ぶ」でチェックを入れ、できた文をチャットに貼る\n\n' + block);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
