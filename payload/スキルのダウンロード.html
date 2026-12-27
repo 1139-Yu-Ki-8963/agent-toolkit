@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>スキルのダウンロード</title>
+<title>スキルと規約のダウンロード</title>
 <style>
 /* DESIGN.md から scripts/build-css.mjs が作ったファイル。手で直さない */
 
@@ -291,18 +291,20 @@ code { font-family: var(--so-mono); font-size: var(--so-text-code); }
 </head>
 <body>
 <main>
-<h1>スキルのダウンロード</h1>
-<p>Claude Code のスキルを、目的ごとにまとめて入れられます。</p>
-<p>どの目的も、スキルの置き場所の <code>agent-toolkit</code> のフォルダに入ります。2 つ以上入れても、共通のファイルは 1 つにまとまります。フォルダは、分けずにそのまま置いてください。</p>
+<h1>スキルと規約のダウンロード</h1>
+<p>Claude Code のスキルと規約を、セットごとに入れられます。</p>
+<p>どのセットのスキルも、スキルの置き場所の <code>agent-toolkit</code> のフォルダに入ります。2 つ以上入れても、共通のファイルは 1 つにまとまります。フォルダは、分けずにそのまま置いてください。</p>
 <section class="so-card item">
-<h2>設計書を AI に渡せるか確かめる</h2>
+<h2>「設計書チェック」のセット</h2>
+<p><b>設計書を AI に渡せるか確かめる</b></p>
 <p>設計書が AI に推測させずに実装まで進めさせられるかと、基本設計が詳細設計に引き継がれたかを点検する。</p>
+<h3>スキル 2 本</h3>
 <ul>
 <li><b>設計書を AI に渡せるか点検する</b><br><span class="so-sub">/agent-toolkit:checking-design-document-for-ai-input</span></li>
 <li><b>基本設計と詳細設計を突き合わせる</b><br><span class="so-sub">/agent-toolkit:checking-detailed-design-against-basic-design</span></li>
 </ul>
 <p class="so-sub">先に要るもの: Claude Code と Node.js</p>
-<a class="so-btn-primary dl" href="downloads/design-doc-check.zip" download>ダウンロード</a>
+<a class="so-btn-primary dl" href="downloads/design-doc-check.zip" download>スキルをダウンロード</a>
 <p class="so-sub">design-doc-check.zip(0.3 MB)</p>
 <details>
 <summary>入れ方</summary>
@@ -319,14 +321,16 @@ code { font-family: var(--so-mono); font-size: var(--so-text-code); }
 </details>
 </section>
 <section class="so-card item">
-<h2>設計書の仕様の引き継ぎを仕様のトレーサビリティで確かめる</h2>
+<h2>「仕様の引き継ぎ」のセット</h2>
+<p><b>設計書の仕様の引き継ぎを仕様のトレーサビリティで確かめる</b></p>
 <p>要件、基本設計、詳細設計の記載をつないだ仕様のトレーサビリティを作り、文書が変わるたびに抜けとずれを機械だけで出す。</p>
+<h3>スキル 2 本</h3>
 <ul>
 <li><b>設計書、コード、テストから、番号と仕様の疎通の表(仕様管理票)を作る</b><br><span class="so-sub">/agent-toolkit:generating-specification-ledger</span></li>
 <li><b>仕様管理票を今の設計書、コード、テストと突き合わせ、抜けとずれを出す</b><br><span class="so-sub">/agent-toolkit:reconciling-specification-layers</span></li>
 </ul>
 <p class="so-sub">先に要るもの: Claude Code と Node.js</p>
-<a class="so-btn-primary dl" href="downloads/spec-ledger.zip" download>ダウンロード</a>
+<a class="so-btn-primary dl" href="downloads/spec-ledger.zip" download>スキルをダウンロード</a>
 <p class="so-sub">spec-ledger.zip(0.7 MB)</p>
 <details>
 <summary>入れ方</summary>
@@ -343,8 +347,19 @@ code { font-family: var(--so-mono); font-size: var(--so-text-code); }
 </details>
 </section>
 <section class="so-card item">
-<h2>プロジェクトにデザインの仕組み(DESIGN.md と lint の hook)を入れる</h2>
+<h2>「機能の開発」のセット</h2>
+<p><b>機能を調べて設計してから作る</b></p>
+<p>要件の確認、コードの調査、質問、設計、実装、レビュー、まとめの 7 段階で、公式のプラグイン feature-dev に新しい機能を作らせる。</p>
+<h3>公式のプラグイン feature-dev</h3>
+<p>機能を調べて設計してから作るための、Anthropic の公式のプラグインです。Claude Code で次の 1 行を実行して入れます。</p>
+<pre>/plugin install feature-dev@claude-plugins-official</pre>
+<p><a href="https://github.com/anthropics/claude-plugins-official/tree/main/plugins/feature-dev" target="_blank" rel="noopener noreferrer">公式のページを開く</a></p>
+</section>
+<section class="so-card item">
+<h2>「デザインの準備」のセット</h2>
+<p><b>プロジェクトにデザインの仕組み(DESIGN.md と lint の hook)を入れる</b></p>
 <p>画面の見た目の現状を調べ、動いている画面で測って補い、ルールの文書から決定の記録を作り、DESIGN.md とデザインシステムの HTML を作り、DESIGN.md の値を lint の規則に写して Claude Code の hook に登録する。</p>
+<h3>スキル 7 本</h3>
 <ul>
 <li><b>画面の見た目の現状調査をする</b><br><span class="so-sub">/agent-toolkit:reporting-repository-design-inventory</span></li>
 <li><b>E2E の利用者のファイルを書く</b><br><span class="so-sub">/agent-toolkit:generating-e2e-users-template</span></li>
@@ -355,7 +370,7 @@ code { font-family: var(--so-mono); font-size: var(--so-text-code); }
 <li><b>DESIGN.md の規則を lint の規則に写し、Claude Code の hook に登録する</b><br><span class="so-sub">/agent-toolkit:setting-up-design-md-lint-hook</span></li>
 </ul>
 <p class="so-sub">先に要るもの: Claude Code と Node.js と npm(画面を開くスキルが、使うときに Playwright とブラウザを入れるか聞きます)</p>
-<a class="so-btn-primary dl" href="downloads/design-md-setup.zip" download>ダウンロード</a>
+<a class="so-btn-primary dl" href="downloads/design-md-setup.zip" download>スキルをダウンロード</a>
 <p class="so-sub">design-md-setup.zip(2.4 MB)</p>
 <details>
 <summary>入れ方</summary>
@@ -372,8 +387,10 @@ code { font-family: var(--so-mono); font-size: var(--so-text-code); }
 </details>
 </section>
 <section class="so-card item">
-<h2>画面を DESIGN.md と規格で検査して直す</h2>
+<h2>「デザインチェック」のセット</h2>
+<p><b>画面を DESIGN.md と規格で検査して直す</b></p>
 <p>画面を DESIGN.md で照合して頼んだ指摘だけを直し、ブラウザで表示した画面を axe-core で WCAG(世界基準のアクセシビリティの規格)の観点で検査し、前回の画面の写真と比べて見た目の差を見つける。</p>
+<h3>スキル 7 本</h3>
 <ul>
 <li><b>E2E の利用者のファイルを書く</b><br><span class="so-sub">/agent-toolkit:generating-e2e-users-template</span></li>
 <li><b>E2E テストを実行する仕組みを作る</b><br><span class="so-sub">/agent-toolkit:setting-up-e2e-test-harness</span></li>
@@ -384,7 +401,7 @@ code { font-family: var(--so-mono); font-size: var(--so-text-code); }
 <li><b>VRT(前回の画面の写真と今の画面の写真を比べる検査)で、見た目の差を検査する</b><br><span class="so-sub">/agent-toolkit:reconciling-ui-screenshots</span></li>
 </ul>
 <p class="so-sub">先に要るもの: Claude Code と Node.js と npm(画面を開くスキルが、使うときに Playwright とブラウザを入れるか聞きます)。プロジェクトの DESIGN.md</p>
-<a class="so-btn-primary dl" href="downloads/design-md-check.zip" download>ダウンロード</a>
+<a class="so-btn-primary dl" href="downloads/design-md-check.zip" download>スキルをダウンロード</a>
 <p class="so-sub">design-md-check.zip(2.8 MB)</p>
 <details>
 <summary>入れ方</summary>
@@ -401,13 +418,15 @@ code { font-family: var(--so-mono); font-size: var(--so-text-code); }
 </details>
 </section>
 <section class="so-card item">
-<h2>繰り返し出た画面の指摘を DESIGN.md の規則に反映する仕組みを取り入れる</h2>
+<h2>「デザインの規則の改善」のセット</h2>
+<p><b>繰り返し出た画面の指摘を DESIGN.md の規則に反映する仕組みを取り入れる</b></p>
 <p>画面の検査で繰り返し出た指摘を数え、DESIGN.md の決定の記録に規則を加える案、lint の規則へ移す案、使われなくなった規則を消す案を作り、承認された案だけを決定の記録に書く。</p>
+<h3>スキル 1 本</h3>
 <ul>
 <li><b>繰り返し出た指摘を、DESIGN.md の決定の記録に反映する</b><br><span class="so-sub">/agent-toolkit:managing-design-md-rules-from-review-findings</span></li>
 </ul>
 <p class="so-sub">先に要るもの: Claude Code と Node.js と git。プロジェクトの DESIGN.md</p>
-<a class="so-btn-primary dl" href="downloads/design-md-feedback.zip" download>ダウンロード</a>
+<a class="so-btn-primary dl" href="downloads/design-md-feedback.zip" download>スキルをダウンロード</a>
 <p class="so-sub">design-md-feedback.zip(0.4 MB)</p>
 <details>
 <summary>入れ方</summary>
@@ -424,8 +443,10 @@ code { font-family: var(--so-mono); font-size: var(--so-text-code); }
 </details>
 </section>
 <section class="so-card item">
-<h2>テストケースを作る</h2>
+<h2>「テストケース」のセット</h2>
+<p><b>テストケースを作る</b></p>
 <p>単体はテストベースから、結合と総合はシナリオから、テストケースの JSON とテスト仕様書の HTML を作り、仮に決めた点を決める。</p>
+<h3>スキル 4 本</h3>
 <ul>
 <li><b>テストの入力の定義を管理する</b><br><span class="so-sub">/agent-toolkit:managing-test-input-definition</span></li>
 <li><b>業務の流れから結合と総合のテストシナリオを作る</b><br><span class="so-sub">/agent-toolkit:designing-business-flow-test-scenarios</span></li>
@@ -433,7 +454,7 @@ code { font-family: var(--so-mono); font-size: var(--so-text-code); }
 <li><b>テストケースの仮に決めた点を使う人と決める</b><br><span class="so-sub">/agent-toolkit:setting-up-test-case-provisional-values</span></li>
 </ul>
 <p class="so-sub">先に要るもの: Claude Code と Node.js と npm(画面を開くスキルが、使うときに Playwright とブラウザを入れるか聞きます)</p>
-<a class="so-btn-primary dl" href="downloads/test-cases.zip" download>ダウンロード</a>
+<a class="so-btn-primary dl" href="downloads/test-cases.zip" download>スキルをダウンロード</a>
 <p class="so-sub">test-cases.zip(1.7 MB)</p>
 <details>
 <summary>入れ方</summary>
@@ -450,8 +471,10 @@ code { font-family: var(--so-mono); font-size: var(--so-text-code); }
 </details>
 </section>
 <section class="so-card item">
-<h2>E2E テストを流す</h2>
+<h2>「E2E テスト」のセット</h2>
+<p><b>E2E テストを流す</b></p>
 <p>利用者のファイルと実行の仕組みとテストデータを用意し、テストケースの全行を E2E テストで流す。</p>
+<h3>スキル 4 本</h3>
 <ul>
 <li><b>E2E の利用者のファイルを書く</b><br><span class="so-sub">/agent-toolkit:generating-e2e-users-template</span></li>
 <li><b>E2E テストを実行する仕組みを作る</b><br><span class="so-sub">/agent-toolkit:setting-up-e2e-test-harness</span></li>
@@ -459,7 +482,7 @@ code { font-family: var(--so-mono); font-size: var(--so-text-code); }
 <li><b>E2E テストを全行流す</b><br><span class="so-sub">/agent-toolkit:automating-e2e-test-execution</span></li>
 </ul>
 <p class="so-sub">先に要るもの: Claude Code と Node.js と npm(画面を開くスキルが、使うときに Playwright とブラウザを入れるか聞きます)</p>
-<a class="so-btn-primary dl" href="downloads/e2e-test.zip" download>ダウンロード</a>
+<a class="so-btn-primary dl" href="downloads/e2e-test.zip" download>スキルをダウンロード</a>
 <p class="so-sub">e2e-test.zip(2.4 MB)</p>
 <details>
 <summary>入れ方</summary>
@@ -476,8 +499,10 @@ code { font-family: var(--so-mono); font-size: var(--so-text-code); }
 </details>
 </section>
 <section class="so-card item">
-<h2>画面を悪いデータで壊して、崩れを見る</h2>
+<h2>「画面の崩れチェック」のセット</h2>
+<p><b>画面を悪いデータで壊して、崩れを見る</b></p>
 <p>長い文字や空のデータを画面に入れ、5 つの条件で崩れを測ってレポートにし、頼んだ崩れだけを直す。DB に行を追加して試すときと、直しを写真で確かめるときは、先に E2E テストの準備の一式を作る。</p>
+<h3>スキル 5 本</h3>
 <ul>
 <li><b>E2E の利用者のファイルを書く</b><br><span class="so-sub">/agent-toolkit:generating-e2e-users-template</span></li>
 <li><b>E2E テストを実行する仕組みを作る</b><br><span class="so-sub">/agent-toolkit:setting-up-e2e-test-harness</span></li>
@@ -486,7 +511,7 @@ code { font-family: var(--so-mono); font-size: var(--so-text-code); }
 <li><b>画面を直す作業の前と後の画面を撮り、どう変わったかをレポートにする</b><br><span class="so-sub">/agent-toolkit:recording-screen-changes</span></li>
 </ul>
 <p class="so-sub">先に要るもの: Claude Code と Node.js と npm(画面を開くスキルが、使うときに Playwright とブラウザを入れるか聞きます)</p>
-<a class="so-btn-primary dl" href="downloads/ui-breakage.zip" download>ダウンロード</a>
+<a class="so-btn-primary dl" href="downloads/ui-breakage.zip" download>スキルをダウンロード</a>
 <p class="so-sub">ui-breakage.zip(2.6 MB)</p>
 <details>
 <summary>入れ方</summary>
@@ -503,8 +528,137 @@ code { font-family: var(--so-mono); font-size: var(--so-text-code); }
 </details>
 </section>
 <section class="so-card item">
-<h2>AI の書く文を読みやすく揃える</h2>
+<h2>「コミットと PR」のセット</h2>
+<p><b>コミットと PR を作る</b></p>
+<p>コミットの文面と PR の本文を決まった形で書き、コミットと push と PR の作成までを公式のプラグインで進める。</p>
+<h3>公式のプラグイン commit-commands</h3>
+<p>コミット、push、PR を作るための、Anthropic の公式のプラグインです。Claude Code で次の 1 行を実行して入れます。</p>
+<pre>/plugin install commit-commands@claude-plugins-official</pre>
+<p><a href="https://github.com/anthropics/claude-plugins-official/tree/main/plugins/commit-commands" target="_blank" rel="noopener noreferrer">公式のページを開く</a></p>
+<h3>規約 1 本</h3>
+<ul>
+<li><b>コミットと PR の書き方</b></li>
+</ul>
+<a class="so-btn-primary dl" href="skills/.claude/rules/commit-and-pr-writing/commit-and-pr-writing-rule.md" download="commit-and-pr-writing-rule.md">規約をダウンロード</a>
+<p class="so-sub">commit-and-pr-writing-rule.md(6 KB)</p>
+<details>
+<summary>入れ方</summary>
+<ol>
+<li>上のボタンで規約を保存します。</li>
+<li>保存した規約を、規約のフォルダに置きます。
+<p class="so-sub">Mac(ターミナル)</p>
+<pre>mkdir -p ~/.claude/rules &amp;&amp; cp ~/Downloads/commit-and-pr-writing-rule.md ~/.claude/rules/</pre>
+<p class="so-sub">Windows(PowerShell)</p>
+<pre>mkdir -Force "$HOME\.claude\rules" | Out-Null; Copy-Item -Force "$HOME\Downloads\commit-and-pr-writing-rule.md" "$HOME\.claude\rules\"</pre></li>
+<li>Claude Code を開き直します。</li>
+</ol>
+</details>
+</section>
+<section class="so-card item">
+<h2>「スキル作成」のセットの規約</h2>
+<p><b>スキルを作る</b></p>
+<p>要件定義から分割、phase と step の構成、雛形での執筆、点検と直しまでを段階ごとに進める。</p>
+<p class="so-sub">スキル 6 本は、まだ配っていません。</p>
+<h3>規約 3 本</h3>
+<ul>
+<li><b>スキルを作る段階と進み方</b></li>
+<li><b>スキルの書き方</b></li>
+<li><b>スキルにするか規約にするか</b></li>
+</ul>
+<a class="so-btn-primary dl" href="downloads/skill-making-rules.zip" download="skill-making-rules.zip">規約をダウンロード</a>
+<p class="so-sub">skill-making-rules.zip(0.1 MB)</p>
+<details>
+<summary>入れ方</summary>
+<ol>
+<li>上のボタンで規約を保存します。</li>
+<li>保存した規約を、規約のフォルダに置きます。
+<p class="so-sub">Mac(ターミナル)</p>
+<pre>cd ~/Downloads &amp;&amp; if [ -f skill-making-rules.zip ]; then unzip -oq skill-making-rules.zip; fi &amp;&amp; mkdir -p ~/.claude/rules &amp;&amp; cp -R skill-making-rules/. ~/.claude/rules/</pre>
+<p class="so-sub">Windows(PowerShell)</p>
+<pre>cd "$HOME\Downloads"; Expand-Archive -Force skill-making-rules.zip .; mkdir -Force "$HOME\.claude\rules" | Out-Null; Copy-Item -Recurse -Force skill-making-rules\* "$HOME\.claude\rules\"</pre></li>
+<li>Claude Code を開き直します。</li>
+</ol>
+</details>
+</section>
+<section class="so-card item">
+<h2>「スキルのテスト」のセットの規約</h2>
+<p><b>スキルをテストする</b></p>
+<p>テスト計画書とシナリオを作ってスキルを流し、不合格からスキルとテスト計画書を直す。</p>
+<p class="so-sub">スキル 5 本は、まだ配っていません。</p>
+<h3>規約 3 本</h3>
+<ul>
+<li><b>スキルを作る段階と進み方</b></li>
+<li><b>作ったスキルのプロジェクトでの検証</b></li>
+<li><b>スキルの書き方</b></li>
+</ul>
+<a class="so-btn-primary dl" href="downloads/skill-test-rules.zip" download="skill-test-rules.zip">規約をダウンロード</a>
+<p class="so-sub">skill-test-rules.zip(0.1 MB)</p>
+<details>
+<summary>入れ方</summary>
+<ol>
+<li>上のボタンで規約を保存します。</li>
+<li>保存した規約を、規約のフォルダに置きます。
+<p class="so-sub">Mac(ターミナル)</p>
+<pre>cd ~/Downloads &amp;&amp; if [ -f skill-test-rules.zip ]; then unzip -oq skill-test-rules.zip; fi &amp;&amp; mkdir -p ~/.claude/rules &amp;&amp; cp -R skill-test-rules/. ~/.claude/rules/</pre>
+<p class="so-sub">Windows(PowerShell)</p>
+<pre>cd "$HOME\Downloads"; Expand-Archive -Force skill-test-rules.zip .; mkdir -Force "$HOME\.claude\rules" | Out-Null; Copy-Item -Recurse -Force skill-test-rules\* "$HOME\.claude\rules\"</pre></li>
+<li>Claude Code を開き直します。</li>
+</ol>
+</details>
+</section>
+<section class="so-card item">
+<h2>「スキル作成の画面」のセットの規約</h2>
+<p><b>スキルを作る作業を画面で確かめる</b></p>
+<p>段階の成果物を図にし、確認と承認の画面が読む状態のファイルを書く。</p>
+<p class="so-sub">スキル 2 本は、まだ配っていません。</p>
+<h3>規約 1 本</h3>
+<ul>
+<li><b>スキルを作る段階と進み方</b></li>
+</ul>
+<a class="so-btn-primary dl" href="skill-factory/.claude/rules/skill-making-flow/skill-making-flow-rule.md" download="skill-making-flow-rule.md">規約をダウンロード</a>
+<p class="so-sub">skill-making-flow-rule.md(38 KB)</p>
+<details>
+<summary>入れ方</summary>
+<ol>
+<li>上のボタンで規約を保存します。</li>
+<li>保存した規約を、規約のフォルダに置きます。
+<p class="so-sub">Mac(ターミナル)</p>
+<pre>mkdir -p ~/.claude/rules &amp;&amp; cp ~/Downloads/skill-making-flow-rule.md ~/.claude/rules/</pre>
+<p class="so-sub">Windows(PowerShell)</p>
+<pre>mkdir -Force "$HOME\.claude\rules" | Out-Null; Copy-Item -Force "$HOME\Downloads\skill-making-flow-rule.md" "$HOME\.claude\rules\"</pre></li>
+<li>Claude Code を開き直します。</li>
+</ol>
+</details>
+</section>
+<section class="so-card item">
+<h2>「スキルの案内」のセットの規約</h2>
+<p><b>スキルの案内を作る</b></p>
+<p>スキルのフォルダから、人が読む案内の guide.html を作る。</p>
+<p class="so-sub">スキル 1 本は、まだ配っていません。</p>
+<h3>規約 1 本</h3>
+<ul>
+<li><b>スキルの書き方</b></li>
+</ul>
+<a class="so-btn-primary dl" href="downloads/skill-guide-rules.zip" download="skill-guide-rules.zip">規約をダウンロード</a>
+<p class="so-sub">skill-guide-rules.zip(90 KB)</p>
+<details>
+<summary>入れ方</summary>
+<ol>
+<li>上のボタンで規約を保存します。</li>
+<li>保存した規約を、規約のフォルダに置きます。
+<p class="so-sub">Mac(ターミナル)</p>
+<pre>cd ~/Downloads &amp;&amp; if [ -f skill-guide-rules.zip ]; then unzip -oq skill-guide-rules.zip; fi &amp;&amp; mkdir -p ~/.claude/rules &amp;&amp; cp -R skill-guide-rules/. ~/.claude/rules/</pre>
+<p class="so-sub">Windows(PowerShell)</p>
+<pre>cd "$HOME\Downloads"; Expand-Archive -Force skill-guide-rules.zip .; mkdir -Force "$HOME\.claude\rules" | Out-Null; Copy-Item -Recurse -Force skill-guide-rules\* "$HOME\.claude\rules\"</pre></li>
+<li>Claude Code を開き直します。</li>
+</ol>
+</details>
+</section>
+<section class="so-card item">
+<h2>「文章チェック」のセット</h2>
+<p><b>AI の書く文を読みやすく揃える</b></p>
 <p>textlint の禁止語の検査(機械)と、規約集の規則と直し方での照合と直し(AI の推論)の 2 段で、md と HTML の文を揃える。</p>
+<h3>スキル 4 本</h3>
 <ul>
 <li><b>Claude Code に textlint の仕組み(本体、禁止語の検査、2 つのフィルタ)を導入し、禁止語を管理する</b><br><span class="so-sub">/agent-toolkit:managing-textlint-banned-words</span></li>
 <li><b>Markdown を textlint で検査し、指摘の箇所に波線を引いた HTML を出す</b><br><span class="so-sub">/agent-toolkit:reporting-textlint-findings</span></li>
@@ -512,7 +666,7 @@ code { font-family: var(--so-mono); font-size: var(--so-text-code); }
 <li><b>Claude Code がレビュアーの指摘で md と HTML を直す</b><br><span class="so-sub">/agent-toolkit:fixing-text-with-rules</span></li>
 </ul>
 <p class="so-sub">先に要るもの: Claude Code と Node.js と npm(textlint を使うスキルが、使うときに入れるか聞きます)</p>
-<a class="so-btn-primary dl" href="downloads/text-check.zip" download>ダウンロード</a>
+<a class="so-btn-primary dl" href="downloads/text-check.zip" download>スキルをダウンロード</a>
 <p class="so-sub">text-check.zip(0.5 MB)</p>
 <details>
 <summary>入れ方</summary>
@@ -527,16 +681,107 @@ code { font-family: var(--so-mono); font-size: var(--so-text-code); }
 <pre>textlint の禁止語に「爆速」を追加して。設定のフォルダは config/textlint。</pre></li>
 </ol>
 </details>
+<h3>規約 1 本</h3>
+<ul>
+<li><b>文章の書き方</b></li>
+</ul>
+<a class="so-btn-primary dl" href="skill-factory/.claude/rules/text-writing/text-writing-rule.md" download="text-writing-rule.md">規約をダウンロード</a>
+<p class="so-sub">text-writing-rule.md(44 KB)</p>
+<details>
+<summary>入れ方</summary>
+<ol>
+<li>上のボタンで規約を保存します。</li>
+<li>保存した規約を、規約のフォルダに置きます。
+<p class="so-sub">Mac(ターミナル)</p>
+<pre>mkdir -p ~/.claude/rules &amp;&amp; cp ~/Downloads/text-writing-rule.md ~/.claude/rules/</pre>
+<p class="so-sub">Windows(PowerShell)</p>
+<pre>mkdir -Force "$HOME\.claude\rules" | Out-Null; Copy-Item -Force "$HOME\Downloads\text-writing-rule.md" "$HOME\.claude\rules\"</pre></li>
+<li>Claude Code を開き直します。</li>
+</ol>
+</details>
 </section>
 <section class="so-card item">
-<h2>並行するセッションを見回る</h2>
+<h2>「スキル作成の規約の改善」のセットの規約</h2>
+<p><b>スキル作成の規約を直す</b></p>
+<p>スキルの書き方の規約の一式に、決まりを追加する、直す、消す。</p>
+<p class="so-sub">スキル 1 本は、まだ配っていません。</p>
+<h3>規約 2 本</h3>
+<ul>
+<li><b>スキルの書き方</b></li>
+<li><b>規約集の書き方</b></li>
+</ul>
+<a class="so-btn-primary dl" href="downloads/skill-rule-writing-rules.zip" download="skill-rule-writing-rules.zip">規約をダウンロード</a>
+<p class="so-sub">skill-rule-writing-rules.zip(96 KB)</p>
+<details>
+<summary>入れ方</summary>
+<ol>
+<li>上のボタンで規約を保存します。</li>
+<li>保存した規約を、規約のフォルダに置きます。
+<p class="so-sub">Mac(ターミナル)</p>
+<pre>cd ~/Downloads &amp;&amp; if [ -f skill-rule-writing-rules.zip ]; then unzip -oq skill-rule-writing-rules.zip; fi &amp;&amp; mkdir -p ~/.claude/rules &amp;&amp; cp -R skill-rule-writing-rules/. ~/.claude/rules/</pre>
+<p class="so-sub">Windows(PowerShell)</p>
+<pre>cd "$HOME\Downloads"; Expand-Archive -Force skill-rule-writing-rules.zip .; mkdir -Force "$HOME\.claude\rules" | Out-Null; Copy-Item -Recurse -Force skill-rule-writing-rules\* "$HOME\.claude\rules\"</pre></li>
+<li>Claude Code を開き直します。</li>
+</ol>
+</details>
+</section>
+<section class="so-card item">
+<h2>「AI の進め方」のセット</h2>
+<p><b>AI の回答と作業の進め方をそろえる</b></p>
+<p>回答が持つものと、作業の進め方を、常に読み込む規約で決める。</p>
+<h3>規約 1 本</h3>
+<ul>
+<li><b>AI エージェントルール</b></li>
+</ul>
+<a class="so-btn-primary dl" href="skill-factory/.claude/rules/agent/agent-rule.md" download="agent-rule.md">規約をダウンロード</a>
+<p class="so-sub">agent-rule.md(42 KB)</p>
+<details>
+<summary>入れ方</summary>
+<ol>
+<li>上のボタンで規約を保存します。</li>
+<li>保存した規約を、規約のフォルダに置きます。
+<p class="so-sub">Mac(ターミナル)</p>
+<pre>mkdir -p ~/.claude/rules &amp;&amp; cp ~/Downloads/agent-rule.md ~/.claude/rules/</pre>
+<p class="so-sub">Windows(PowerShell)</p>
+<pre>mkdir -Force "$HOME\.claude\rules" | Out-Null; Copy-Item -Force "$HOME\Downloads\agent-rule.md" "$HOME\.claude\rules\"</pre></li>
+<li>Claude Code を開き直します。</li>
+</ol>
+</details>
+</section>
+<section class="so-card item">
+<h2>「hook 作成」のセット</h2>
+<p><b>hook を書く</b></p>
+<p>settings.json に登録する hook と、hook が呼ぶスクリプトを、決まった形で書く。</p>
+<h3>規約 1 本</h3>
+<ul>
+<li><b>hook とスクリプトの書き方</b></li>
+</ul>
+<a class="so-btn-primary dl" href="downloads/hook-writing-rules.zip" download="hook-writing-rules.zip">規約をダウンロード</a>
+<p class="so-sub">hook-writing-rules.zip(14 KB)</p>
+<details>
+<summary>入れ方</summary>
+<ol>
+<li>上のボタンで規約を保存します。</li>
+<li>保存した規約を、規約のフォルダに置きます。
+<p class="so-sub">Mac(ターミナル)</p>
+<pre>cd ~/Downloads &amp;&amp; if [ -f hook-writing-rules.zip ]; then unzip -oq hook-writing-rules.zip; fi &amp;&amp; mkdir -p ~/.claude/rules &amp;&amp; cp -R hook-writing-rules/. ~/.claude/rules/</pre>
+<p class="so-sub">Windows(PowerShell)</p>
+<pre>cd "$HOME\Downloads"; Expand-Archive -Force hook-writing-rules.zip .; mkdir -Force "$HOME\.claude\rules" | Out-Null; Copy-Item -Recurse -Force hook-writing-rules\* "$HOME\.claude\rules\"</pre></li>
+<li>Claude Code を開き直します。</li>
+</ol>
+</details>
+</section>
+<section class="so-card item">
+<h2>「セッションの見回り」のセット</h2>
+<p><b>並行するセッションを見回る</b></p>
 <p>セッションの状態を名前に付け、タスクごとの状態と進捗の表を作る。</p>
+<h3>スキル 2 本</h3>
 <ul>
 <li><b>セッションの状態を見回る</b><br><span class="so-sub">/agent-toolkit:triaging-sessions</span></li>
 <li><b>並行セッションのタスクをまとめる</b><br><span class="so-sub">/agent-toolkit:managing-session-tasks</span></li>
 </ul>
 <p class="so-sub">先に要るもの: Claude Code と Node.js</p>
-<a class="so-btn-primary dl" href="downloads/session-watch.zip" download>ダウンロード</a>
+<a class="so-btn-primary dl" href="downloads/session-watch.zip" download>スキルをダウンロード</a>
 <p class="so-sub">session-watch.zip(0.1 MB)</p>
 <details>
 <summary>入れ方</summary>
@@ -553,13 +798,15 @@ code { font-family: var(--so-mono); font-size: var(--so-text-code); }
 </details>
 </section>
 <section class="so-card item">
-<h2>本日の成果を報告する</h2>
+<h2>「日報」のセット</h2>
+<p><b>本日の成果を報告する</b></p>
 <p>当日の作業から、調べて分かったことと決まったことを短く報告する。</p>
+<h3>スキル 1 本</h3>
 <ul>
 <li><b>本日の成果を報告する</b><br><span class="so-sub">/agent-toolkit:reporting-daily-results</span></li>
 </ul>
 <p class="so-sub">先に要るもの: Claude Code と Node.js と git</p>
-<a class="so-btn-primary dl" href="downloads/daily-report.zip" download>ダウンロード</a>
+<a class="so-btn-primary dl" href="downloads/daily-report.zip" download>スキルをダウンロード</a>
 <p class="so-sub">daily-report.zip(0.3 MB)</p>
 <details>
 <summary>入れ方</summary>
@@ -576,14 +823,16 @@ code { font-family: var(--so-mono); font-size: var(--so-text-code); }
 </details>
 </section>
 <section class="so-card item">
-<h2>Mermaid の図を読める HTML にする</h2>
+<h2>「Mermaid の図」のセット</h2>
+<p><b>Mermaid の図を読める HTML にする</b></p>
 <p>Mermaid の図を含む md を、拡大と移動ができる 1 ページの HTML にする。</p>
+<h3>スキル 1 本</h3>
 <ul>
 <li><b>Mermaid の md を HTML にする</b><br><span class="so-sub">/agent-toolkit:converting-mermaid-md-to-html</span></li>
 </ul>
 <p class="so-sub">先に要るもの: Claude Code と Node.js と npm(使うときに Hugo を入れるか聞きます)</p>
-<a class="so-btn-primary dl" href="downloads/mermaid-html.zip" download>ダウンロード</a>
-<p class="so-sub">mermaid-html.zip(0.1 MB)</p>
+<a class="so-btn-primary dl" href="downloads/mermaid-html.zip" download>スキルをダウンロード</a>
+<p class="so-sub">mermaid-html.zip(72 KB)</p>
 <details>
 <summary>入れ方</summary>
 <ol>
@@ -599,13 +848,39 @@ code { font-family: var(--so-mono); font-size: var(--so-text-code); }
 </details>
 </section>
 <section class="so-card item">
-<h2>プロジェクトへ渡すフォルダの説明を作る</h2>
+<h2>「スライド作成」のセットの規約</h2>
+<p><b>スライドを作る</b></p>
+<p>Claude デザインでスライドを作り、全ページを 1 つの HTML にまとめる。</p>
+<p class="so-sub">スキル 2 本は、まだ配っていません。</p>
+<h3>規約 1 本</h3>
+<ul>
+<li><b>スライドの見た目と中身の原則</b></li>
+</ul>
+<a class="so-btn-primary dl" href="downloads/slide-writing-rules.zip" download="slide-writing-rules.zip">規約をダウンロード</a>
+<p class="so-sub">slide-writing-rules.zip(24 KB)</p>
+<details>
+<summary>入れ方</summary>
+<ol>
+<li>上のボタンで規約を保存します。</li>
+<li>保存した規約を、規約のフォルダに置きます。
+<p class="so-sub">Mac(ターミナル)</p>
+<pre>cd ~/Downloads &amp;&amp; if [ -f slide-writing-rules.zip ]; then unzip -oq slide-writing-rules.zip; fi &amp;&amp; mkdir -p ~/.claude/rules &amp;&amp; cp -R slide-writing-rules/. ~/.claude/rules/</pre>
+<p class="so-sub">Windows(PowerShell)</p>
+<pre>cd "$HOME\Downloads"; Expand-Archive -Force slide-writing-rules.zip .; mkdir -Force "$HOME\.claude\rules" | Out-Null; Copy-Item -Recurse -Force slide-writing-rules\* "$HOME\.claude\rules\"</pre></li>
+<li>Claude Code を開き直します。</li>
+</ol>
+</details>
+</section>
+<section class="so-card item">
+<h2>「引き渡しの説明」のセット</h2>
+<p><b>プロジェクトへ渡すフォルダの説明を作る</b></p>
 <p>プロジェクトへ渡すフォルダを受け取った人が、何が入っていて、どこに置き、どう使い始め、何に気を付けるかを、1 枚だけで分かる説明の HTML を作る。</p>
+<h3>スキル 1 本</h3>
 <ul>
 <li><b>プロジェクトへ渡す納品物の説明のHTMLを作る</b><br><span class="so-sub">/agent-toolkit:generating-handover-page</span></li>
 </ul>
 <p class="so-sub">先に要るもの: Claude Code と Node.js と npm(画面を開くスキルが、使うときに Playwright とブラウザを入れるか聞きます)</p>
-<a class="so-btn-primary dl" href="downloads/handover-page.zip" download>ダウンロード</a>
+<a class="so-btn-primary dl" href="downloads/handover-page.zip" download>スキルをダウンロード</a>
 <p class="so-sub">handover-page.zip(0.3 MB)</p>
 <details>
 <summary>入れ方</summary>
