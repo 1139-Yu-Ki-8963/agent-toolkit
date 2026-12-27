@@ -15,14 +15,15 @@ import { fileURLToPath } from "node:url";
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const DST = "payload/skill-factory/.claude/rules/agent";
 const steps = ["AI は、agent-home の公開するスキルを直したときは、公開まで進める。", "直した公開するスキルの公開は、承認を求めずに行う。"];
+const lines2 = ["規約集のファイルは、`tools/catalog/rules.mjs` が、DB から作る。", "採用した理由と採用しなかった理由は、DB の表 `rule_reason` が持つ。"];
 const keep = ["公開(直した公開するスキルの公開を除く)の前に、承認を得る。", "次の行。"];
 
-function setup(t, lines) {
+function setup(t, lines, own = lines2) {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), "sync-omit-")), repo = path.join(tmp, "repo"), src = path.join(tmp, "src");
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
   for (const d of [path.join(repo, "scripts"), path.join(repo, ".private"), src]) fs.mkdirSync(d, { recursive: true });
   for (const f of ["sync-payload.mjs", "payload-artifacts.json"]) fs.copyFileSync(path.join(root, "scripts", f), path.join(repo, "scripts", f));
-  fs.writeFileSync(path.join(src, "agent-rule.md"), lines.map((l) => `- ${l}\n`).join(""));
+  fs.writeFileSync(path.join(src, "agent-rule.md"), [...own, ...lines].map((l) => `- ${l}\n`).join(""));
   const data = { chapters: [{ rules: [{ blocks: lines.map((text) => ({ text })), hooks: [{ what: "公開するスキルの公開が済んでいなければ止める。" }, { what: "<残す>" }] }] }] };
   fs.writeFileSync(path.join(src, "guide.html"), `<script type="application/json" id="data">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`);
   fs.writeFileSync(path.join(repo, ".private/sync-manifest.json"), JSON.stringify({ mappings: [{ mode: "mirror", src, dst: DST }] }));
@@ -47,6 +48,13 @@ test("目印の行がないときは、写さずに止まる", (t) => {
   assert.match(r.stderr, /除く行の目印がない/);
 });
 
-test("配っている規約集 agent-rule は、作者の PC だけの公開の手順を持たない", () => {
-  for (const f of ["agent-rule.md", "guide.html"]) assert.doesNotMatch(fs.readFileSync(path.join(root, DST, f), "utf8"), /publish\.mjs|github-public|sync-payload|~\/agent-home/, f);
+test("データベースの説明の行の目印がないときも、写さずに止まる", (t) => {
+  const { run } = setup(t, [keep[0], ...steps, keep[1]], lines2.slice(1));
+  const r = run("--apply");
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /除く行の目印がない/);
+});
+
+test("配っている規約集 agent-rule は、作者の PC だけの公開の手順と、データベースの説明を持たない", () => {
+  for (const f of ["agent-rule.md", "guide.html"]) assert.doesNotMatch(fs.readFileSync(path.join(root, DST, f), "utf8"), /publish\.mjs|github-public|sync-payload|~\/agent-home|rules\.mjs|rule_reason|catalog\.sql/, f);
 });

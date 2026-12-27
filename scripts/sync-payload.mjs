@@ -193,7 +193,8 @@ function buildOverlayIndex(mappings) {
 
 // ── 作者の PC だけで使う手順を、写すときに除く ──
 // 規約集 agent-rule は、作者のフォルダで公開する手順を持つ。受け取った人には使えないので、
-// 配る写しからは、from で始まる行から to で始まる行までと、phrase と、hookWord を持つ hook の説明を除く。
+// 配る写しからは、from で始まる行から to で始まる行までと、phrase と、hookWord を持つ hook の説明と、
+// 規約集を作者のデータベースから作る説明(lines で始まる行。agent-rule.md だけにある)を除く。
 // 目印が見つからないときは、除けないまま公開しないように、エラーで止める。
 
 const AGENT_RULE_DIR = "payload/skill-factory/.claude/rules/agent/";
@@ -202,6 +203,7 @@ const OMIT = {
   to: "直した公開するスキルの公開は、",
   phrase: "(直した公開するスキルの公開を除く)",
   hookWord: "公開するスキルの公開",
+  lines: ["規約集のファイルは、`tools/catalog/rules.mjs` が、", "採用した理由と採用しなかった理由は、DB の表"],
 };
 
 function omitRange(list, textOf, where) {
@@ -216,7 +218,13 @@ const embed = (data) => JSON.stringify(data).replace(/</g, "\\u003c");
 
 function omitAuthorSteps(rel, text) {
   if (rel === "agent-rule.md") {
-    return omitRange(text.split("\n"), (l) => l.replace(/^- /, ""), rel).join("\n").replace(OMIT.phrase, "");
+    let list = omitRange(text.split("\n"), (l) => l.replace(/^- /, ""), rel);
+    for (const start of OMIT.lines) {
+      const rest = list.filter((l) => !l.startsWith("- " + start));
+      if (rest.length !== list.length - 1) throw new Error(`${rel} に、除く行の目印がない(${start})。scripts/sync-payload.mjs の OMIT を、今の規約集の行に合わせてください。`);
+      list = rest;
+    }
+    return list.join("\n").replace(OMIT.phrase, "");
   }
   const data = JSON.parse(DATA.exec(text)[2]);
   if (embed(data) !== DATA.exec(text)[2]) throw new Error(`${rel} のデータの書き方が変わった。scripts/sync-payload.mjs の embed を合わせてください。`);
