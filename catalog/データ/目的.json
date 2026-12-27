@@ -78,7 +78,7 @@
       "name": "設計書を AI に渡せるか確かめる",
       "line": "設計書が AI に推測させずに実装まで進めさせられるかと、基本設計が詳細設計に引き継がれたかを点検する。",
       "target": "仕様",
-      "stage": "単発で使う",
+      "stage": "作業のたびに使う",
       "folder": "skills",
       "flow": [
         "checking-design-document-for-ai-input",
@@ -91,7 +91,7 @@
       "name": "設計書の仕様の引き継ぎを仕様のトレーサビリティで確かめる",
       "line": "要件、基本設計、詳細設計の記載をつないだ仕様のトレーサビリティを作り、文書が変わるたびに抜けとずれを機械だけで出す。",
       "target": "仕様",
-      "stage": "単発で使う",
+      "stage": "AI 開発の土台を整える",
       "folder": "skills",
       "flow": [
         "generating-specification-ledger",
@@ -104,7 +104,7 @@
       "name": "機能を調べて設計してから作る",
       "line": "要件の確認、コードの調査、質問、設計、実装、レビュー、まとめの 7 段階で、公式のプラグイン feature-dev に新しい機能を作らせる。",
       "target": "コード",
-      "stage": "単発で使う",
+      "stage": "作業のたびに使う",
       "folder": "skills",
       "flow": [
         "feature-dev"
@@ -121,7 +121,7 @@
       "name": "プロジェクトにデザインの仕組み(DESIGN.md と lint の hook)を入れる",
       "line": "画面の見た目の現状を調べ、動いている画面で測って補い、ルールの文書から決定の記録を作り、DESIGN.md とデザインシステムの HTML を作り、DESIGN.md の値を lint の規則に写して Claude Code の hook に登録する。",
       "target": "UI",
-      "stage": "基礎を整える",
+      "stage": "AI 開発の土台を整える",
       "folder": "skills",
       "flow": [
         "reporting-repository-design-inventory",
@@ -155,7 +155,7 @@
       "name": "画面を DESIGN.md と規格で検査して直す",
       "line": "画面を DESIGN.md で照合して頼んだ指摘だけを直し、ブラウザで表示した画面を axe-core で WCAG(世界基準のアクセシビリティの規格)の観点で検査し、前回の画面の写真と比べて見た目の差を見つける。",
       "target": "UI",
-      "stage": "単発で使う",
+      "stage": "作業のたびに使う",
       "folder": "skills",
       "flow": [
         {
@@ -202,7 +202,7 @@
       "name": "繰り返し出た画面の指摘を DESIGN.md の規則に反映する仕組みを取り入れる",
       "line": "画面の検査で繰り返し出た指摘を数え、DESIGN.md の決定の記録に規則を加える案、lint の規則へ移す案、使われなくなった規則を消す案を作り、承認された案だけを決定の記録に書く。",
       "target": "UI",
-      "stage": "ハーネスの設計と設定",
+      "stage": "仕組みを育てる",
       "folder": "skills",
       "flow": [
         "collecting-ui-review-findings",
@@ -218,7 +218,7 @@
       "name": "変えたコードをレビューして、レビューの改善が効くかを計測する",
       "line": "変えたコードのバグと規約違反を /code-review で見て、過去の PR で /eval-builder に、REVIEW.md の改善が効くかを計測させる。",
       "target": "レビュー",
-      "stage": "ハーネスの設計と設定",
+      "stage": "仕組みを育てる",
       "folder": "skills",
       "flow": [
         "/code-review",
@@ -234,7 +234,7 @@
       "name": "テストケースを作る",
       "line": "単体はテストベースから、結合と総合はシナリオから、テストケースの JSON とテスト仕様書の HTML を作り、仮に決めた点を決める。",
       "target": "テスト",
-      "stage": "基礎を整える",
+      "stage": "作業のたびに使う",
       "folder": "skills",
       "flow": [
         "managing-test-input-definition",
@@ -254,7 +254,7 @@
       "name": "E2E テストを流す",
       "line": "利用者のファイルと実行の仕組みとテストデータを用意し、テストケースの全行を E2E テストで流す。",
       "target": "テスト",
-      "stage": "単発で使う",
+      "stage": "作業のたびに使う",
       "folder": "skills",
       "flow": [
         "generating-e2e-users-template",
@@ -286,7 +286,7 @@
       "name": "画面を悪いデータで壊して、崩れを見る",
       "line": "長い文字や空のデータを画面に入れ、5 つの条件で崩れを測ってレポートにし、頼んだ崩れだけを直す。DB に行を追加して試すときと、直しを写真で確かめるときは、先に E2E テストの準備の一式を作る。",
       "target": "UI",
-      "stage": "単発で使う",
+      "stage": "作業のたびに使う",
       "folder": "skills",
       "flow": [
         {
@@ -332,7 +332,7 @@
       "name": "画面の部品の並びのずれを測って直す",
       "line": "画面を幅 1440px と 390px で開き、部品の端や中心の線のずれを測ってレポートにし、選んだずれだけを直す。先に E2E テストの準備の一式を作る。",
       "target": "UI",
-      "stage": "単発で使う",
+      "stage": "作業のたびに使う",
       "folder": "skills",
       "flow": [
         {
@@ -375,7 +375,7 @@
       "name": "コミットと PR を作る",
       "line": "コミットの文面と PR の本文を決まった形で書き、コミットと push と PR の作成までを公式のプラグインで進める。",
       "target": "コード",
-      "stage": "単発で使う",
+      "stage": "作業のたびに使う",
       "folder": "skills",
       "flow": [
         "commit-commands"
@@ -388,7 +388,7 @@
       "name": "スキルを作る",
       "line": "要件定義から分割、phase と step の構成、雛形での執筆、点検と直しまでを段階ごとに進める。",
       "target": "スキルファクトリー",
-      "stage": "基礎を整える",
+      "stage": "作業のたびに使う",
       "folder": "skill-factory",
       "flow": [
         "defining-skill-requirements",
@@ -414,7 +414,7 @@
       "name": "スキルをテストする",
       "line": "テスト計画書とシナリオを作ってスキルを流し、不合格からスキルとテスト計画書を直す。",
       "target": "スキルファクトリー",
-      "stage": "単発で使う",
+      "stage": "作業のたびに使う",
       "folder": "skill-factory",
       "flow": [
         "designing-skill-test-cases",
@@ -437,7 +437,7 @@
       "name": "スキルを作る作業を画面で確かめる",
       "line": "段階の成果物を図にし、確認と承認の画面が読む状態のファイルを書く。",
       "target": "スキルファクトリー",
-      "stage": "単発で使う",
+      "stage": "作業のたびに使う",
       "folder": "skill-factory",
       "flow": [
         "drawing-skill-factory-figure",
@@ -456,7 +456,7 @@
       "name": "スキルの案内を作る",
       "line": "スキルのフォルダから、人が読む案内の guide.html を作る。",
       "target": "スキルファクトリー",
-      "stage": "単発で使う",
+      "stage": "作業のたびに使う",
       "folder": "skill-factory",
       "flow": [
         "generating-skill-guide"
@@ -469,7 +469,7 @@
       "name": "AI の書く文を読みやすく揃える",
       "line": "textlint の禁止語の検査(機械)と、規約集の規則と直し方での照合と直し(AI の推論)の 2 段で、md と HTML の文を揃える。",
       "target": "文書",
-      "stage": "ハーネスの設計と設定",
+      "stage": "作業のたびに使う",
       "folder": "skill-factory",
       "flow": [
         "managing-textlint-banned-words",
@@ -485,7 +485,7 @@
       "name": "スキル作成の規約を直す",
       "line": "スキルの書き方の規約の一式に、決まりを追加する、直す、消す。",
       "target": "スキルファクトリー",
-      "stage": "ハーネスの設計と設定",
+      "stage": "仕組みを育てる",
       "folder": "skill-factory",
       "flow": [
         "revising-skill-writing-rule"
@@ -502,7 +502,7 @@
       "name": "AI の回答と作業の進め方をそろえる",
       "line": "回答が持つものと、作業の進め方を、常に読み込む規約で決める。",
       "target": "AI の決まり",
-      "stage": "基礎を整える",
+      "stage": "AI 開発の土台を整える",
       "folder": "skill-factory",
       "flow": [],
       "rules": [
@@ -513,7 +513,7 @@
       "name": "hook を書く",
       "line": "settings.json に登録する hook と、hook が呼ぶスクリプトを、決まった形で書く。",
       "target": "AI の決まり",
-      "stage": "ハーネスの設計と設定",
+      "stage": "AI 開発の土台を整える",
       "folder": "skill-factory",
       "flow": [],
       "rules": [
@@ -524,7 +524,7 @@
       "name": "スキルの重なりと危険を調べる",
       "line": "配る前か使う前に、スキルの構造と危険を採点し、重複を調べる。",
       "target": "スキルファクトリー",
-      "stage": "単発で使う",
+      "stage": "作業のたびに使う",
       "folder": "skill-factory",
       "flow": [
         "scoring-skill-structure-and-danger",
@@ -537,7 +537,7 @@
       "name": "作り終えたスキルを題材で流して確かめる",
       "line": "検証計画書のとおりに、作り終えたスキルを実際の題材で流して採点し、外れを直して、検証の報告と元のスキルを直すプロンプトを出す。",
       "target": "スキルファクトリー",
-      "stage": "単発で使う",
+      "stage": "作業のたびに使う",
       "folder": "skill-factory",
       "flow": [
         "running-skill-verification"
@@ -549,7 +549,7 @@
       "name": "並行するセッションを見回る",
       "line": "セッションの状態を名前に付け、タスクごとの状態と進捗の表を作る。",
       "target": "作業の管理",
-      "stage": "単発で使う",
+      "stage": "作業のたびに使う",
       "folder": "skills",
       "flow": [
         "triaging-sessions",
@@ -562,7 +562,7 @@
       "name": "本日の成果を報告する",
       "line": "当日の作業から、調べて分かったことと決まったことを短く報告する。",
       "target": "作業の管理",
-      "stage": "単発で使う",
+      "stage": "作業のたびに使う",
       "folder": "skills",
       "flow": [
         "reporting-daily-results"
@@ -574,7 +574,7 @@
       "name": "Mermaid の図を読める HTML にする",
       "line": "Mermaid の図を含む md を、拡大と移動ができる 1 ページの HTML にする。",
       "target": "文書",
-      "stage": "単発で使う",
+      "stage": "作業のたびに使う",
       "folder": "skills",
       "flow": [
         "converting-mermaid-md-to-html"
@@ -585,7 +585,7 @@
       "name": "スライドを作る",
       "line": "Claude デザインでスライドを作り、全ページを 1 つの HTML にまとめる。",
       "target": "文書",
-      "stage": "単発で使う",
+      "stage": "作業のたびに使う",
       "folder": "slide-creator-studio",
       "flow": [
         "creating-claude-design-slides",
@@ -599,7 +599,7 @@
       "name": "プロジェクトへ渡すフォルダの説明を作る",
       "line": "プロジェクトへ渡すフォルダを受け取った人が、何が入っていて、どこに置き、どう使い始め、何に気を付けるかを、1 枚だけで分かる説明の HTML を作る。",
       "target": "作業の管理",
-      "stage": "単発で使う",
+      "stage": "作業のたびに使う",
       "folder": "skills",
       "flow": [
         "generating-handover-page"
@@ -611,7 +611,7 @@
       "name": "変えたコードの脆弱性をレビューする",
       "line": "ブランチの未反映の変更を /security-review で点検させる。",
       "target": "レビュー",
-      "stage": "単発で使う",
+      "stage": "作業のたびに使う",
       "folder": "skills",
       "flow": [
         "/security-review"
@@ -622,16 +622,16 @@
   ],
   "stages": [
     {
-      "name": "基礎を整える",
-      "line": "先に 1 回、プロジェクトに入れるもの"
+      "name": "AI 開発の土台を整える",
+      "line": "プロジェクトに用意して、後の作業が使い続けるもの"
     },
     {
-      "name": "単発で使う",
+      "name": "作業のたびに使う",
       "line": "作るたび、直すたびに、その場で使うスキル"
     },
     {
-      "name": "ハーネスの設計と設定",
-      "line": "規約集、hook、レビューの計測のように、AI の作業の仕組みを設計して設定するもの"
+      "name": "仕組みを育てる",
+      "line": "繰り返し出た指摘の反映、効果の計測、規約の直しで、AI の作業の仕組みを良くするもの"
     }
   ]
 }
