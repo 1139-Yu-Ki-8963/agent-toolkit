@@ -1,0 +1,37 @@
+{
+  "画面": [
+    {
+      "id": "S1",
+      "開く部品": [
+        {
+          "名前": "絞り込みのメニュー",
+          "操作": "クリック",
+          "キー": null,
+          "セレクタ": ".filter",
+          "ファイル": "app/public/orders.html",
+          "行": 11,
+          "引用": "<button class=\"filter\" aria-haspopup=\"menu\" aria-expanded=\"false\" onclick=\"const m = document.querySelector('.menu'); m.hidden = !m.hidden; this.setAttribute('aria-expanded', String(!m.hidden))\">絞り込み</button>"
+        }
+      ],
+      "見出し": [
+        {
+          "セレクタ": ".side h2",
+          "ファイル": "app/public/orders.html",
+          "行": 21,
+          "引用": "<h2>メニュー</h2>"
+        }
+      ],
+      "入れ子": [],
+      "上部の帯": [
+        {
+          "セレクタ": ".topbar",
+          "ファイル": "app/public/orders.html",
+          "行": 10,
+          "引用": "<header class=\"topbar\">"
+        }
+      ],
+      "DESIGNの線": [],
+      "決まらない": []
+    }
+  ]
+}

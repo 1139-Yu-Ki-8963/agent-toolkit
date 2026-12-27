@@ -1,0 +1,158 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "選んだ指摘の中身.json の形",
+  "description": "select-misalignments.mjs が、直す指摘ごとに書き、実行者と build-fix-plan.mjs と link-screen-record.mjs と show-fix-report.mjs が読む。",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "number",
+      "name",
+      "problem",
+      "kind",
+      "weight",
+      "how",
+      "element",
+      "container",
+      "group",
+      "opened",
+      "expected",
+      "line",
+      "places",
+      "url"
+    ],
+    "properties": {
+      "number": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "指摘の番号"
+      },
+      "name": {
+        "type": "string",
+        "pattern": "\\S",
+        "description": "レポートの呼び名"
+      },
+      "problem": {
+        "type": "string",
+        "pattern": "\\S",
+        "description": "測った値の文"
+      },
+      "kind": {
+        "enum": [
+          "ずれ",
+          "決めてほしい線"
+        ],
+        "description": "指摘の種類"
+      },
+      "weight": {
+        "enum": [
+          "見て分かる",
+          "気になる",
+          "決める"
+        ],
+        "description": "重さ"
+      },
+      "how": {
+        "type": "string",
+        "pattern": "\\S",
+        "description": "直し方の案"
+      },
+      "element": {
+        "type": "string",
+        "pattern": "\\S",
+        "description": "要素の CSS セレクタ"
+      },
+      "container": {
+        "type": "string",
+        "pattern": "\\S",
+        "description": "容器の CSS セレクタ"
+      },
+      "group": {
+        "type": "string",
+        "pattern": "\\S",
+        "description": "そろえる項目の組"
+      },
+      "opened": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "測るときに開いた部品"
+          }
+        ]
+      },
+      "expected": {
+        "type": "string",
+        "pattern": "\\S",
+        "description": "直したあとの見た目"
+      },
+      "line": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "plan",
+              "label"
+            ],
+            "properties": {
+              "plan": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "選んだ案の番号"
+              },
+              "label": {
+                "type": "string",
+                "pattern": "\\S",
+                "description": "選んだ案の線"
+              }
+            }
+          }
+        ]
+      },
+      "places": {
+        "type": "array",
+        "minItems": 0,
+        "description": "直す場所。調べ直しで新しく出たずれでは 0 件",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "file",
+            "line",
+            "quote"
+          ],
+          "properties": {
+            "file": {
+              "type": "string",
+              "pattern": "\\S",
+              "description": "プロジェクトのフォルダからの相対パス"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "今のファイルでの行の番号"
+            },
+            "quote": {
+              "type": "string",
+              "pattern": "\\S",
+              "description": "その行の文字"
+            }
+          }
+        }
+      },
+      "url": {
+        "type": "string",
+        "pattern": "^/",
+        "description": "画面のパス"
+      }
+    }
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "直す場所の記入.json の形。実行者が一時フォルダに書き、check-places.mjs が確かめ、write-outputs.mjs が読む",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "件"
+  ],
+  "properties": {
+    "件": {
+      "type": "array",
+      "minItems": 0,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "番号",
+          "答え",
+          "場所",
+          "直し方",
+          "直したあとの見た目",
+          "決まらない理由"
+        ],
+        "properties": {
+          "番号": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "答え": {
+            "enum": [
+              "はい",
+              "いいえ",
+              "決まらない"
+            ]
+          },
+          "場所": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "ファイル",
+                  "行",
+                  "引用"
+                ],
+                "properties": {
+                  "ファイル": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "行": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "引用": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "直し方": {
+            "type": "string",
+            "minLength": 1
+          },
+          "直したあとの見た目": {
+            "type": "string",
+            "minLength": 1
+          },
+          "決まらない理由": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

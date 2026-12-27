@@ -1,0 +1,1055 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "計測の結果.json の形。measure-screens.mjs が一時フォルダに書き、build-candidates.mjs と write-outputs.mjs が読む",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "属性がない操作",
+    "画面"
+  ],
+  "properties": {
+    "属性がない操作": {
+      "enum": [
+        "する",
+        "しない"
+      ]
+    },
+    "画面": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "パス",
+          "名前",
+          "利用者",
+          "開けた",
+          "理由",
+          "記入",
+          "測った状態",
+          "開けなかった部品"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^S[0-9]+$"
+          },
+          "パス": {
+            "type": "string",
+            "pattern": "^/"
+          },
+          "名前": {
+            "type": "string",
+            "minLength": 1
+          },
+          "利用者": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "開けた": {
+            "type": "boolean"
+          },
+          "理由": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "記入": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "開く部品",
+              "見出し",
+              "入れ子",
+              "上部の帯",
+              "DESIGNの線"
+            ],
+            "properties": {
+              "開く部品": {
+                "type": "array",
+                "minItems": 0,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "名前",
+                    "操作",
+                    "キー",
+                    "セレクタ",
+                    "ファイル",
+                    "行",
+                    "引用"
+                  ],
+                  "properties": {
+                    "名前": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "操作": {
+                      "enum": [
+                        "クリック",
+                        "ポインタを重ねる",
+                        "キー"
+                      ]
+                    },
+                    "キー": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1
+                    },
+                    "セレクタ": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "ファイル": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "行": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "引用": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              },
+              "見出し": {
+                "type": "array",
+                "minItems": 0,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "セレクタ",
+                    "ファイル",
+                    "行",
+                    "引用"
+                  ],
+                  "properties": {
+                    "セレクタ": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "ファイル": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "行": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "引用": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              },
+              "入れ子": {
+                "type": "array",
+                "minItems": 0,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "セレクタ",
+                    "ファイル",
+                    "行",
+                    "引用"
+                  ],
+                  "properties": {
+                    "セレクタ": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "ファイル": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "行": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "引用": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              },
+              "上部の帯": {
+                "type": "array",
+                "minItems": 0,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "セレクタ",
+                    "ファイル",
+                    "行",
+                    "引用"
+                  ],
+                  "properties": {
+                    "セレクタ": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "ファイル": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "行": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "引用": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              },
+              "DESIGNの線": {
+                "type": "array",
+                "minItems": 0,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "容器",
+                    "組",
+                    "位置",
+                    "px",
+                    "ファイル",
+                    "行",
+                    "引用"
+                  ],
+                  "properties": {
+                    "容器": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "組": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "位置": {
+                      "enum": [
+                        "左端",
+                        "右端",
+                        "左右の中心",
+                        "上端",
+                        "下端",
+                        "上下の中心"
+                      ]
+                    },
+                    "px": {
+                      "type": "number"
+                    },
+                    "ファイル": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "行": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "引用": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "測った状態": {
+            "type": "array",
+            "minItems": 0,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "幅",
+                "開いた部品",
+                "容器の数",
+                "容器の一覧",
+                "項目の一覧",
+                "線",
+                "線が決まらない組",
+                "候補",
+                "見つからないセレクタ"
+              ],
+              "properties": {
+                "幅": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "開いた部品": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1
+                },
+                "容器の数": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "容器の一覧": {
+                  "type": "array",
+                  "minItems": 0,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "項目の一覧": {
+                  "type": "array",
+                  "minItems": 0,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "線": {
+                  "type": "array",
+                  "minItems": 0,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "容器",
+                      "組",
+                      "位置",
+                      "値",
+                      "根拠",
+                      "合う数",
+                      "項目の数"
+                    ],
+                    "properties": {
+                      "容器": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "組": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "位置": {
+                        "enum": [
+                          "左端",
+                          "右端",
+                          "左右の中心",
+                          "上端",
+                          "下端",
+                          "上下の中心"
+                        ]
+                      },
+                      "値": {
+                        "type": "number"
+                      },
+                      "根拠": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "合う数": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "項目の数": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  }
+                },
+                "線が決まらない組": {
+                  "type": "array",
+                  "minItems": 0,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "容器",
+                      "組"
+                    ],
+                    "properties": {
+                      "容器": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "組": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                },
+                "候補": {
+                  "type": "array",
+                  "minItems": 0,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "容器",
+                      "組",
+                      "位置",
+                      "項目の数",
+                      "種類"
+                    ],
+                    "properties": {
+                      "容器": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "セレクタ",
+                          "タグ",
+                          "クラス",
+                          "文字"
+                        ],
+                        "properties": {
+                          "セレクタ": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "タグ": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "クラス": {
+                            "type": "array",
+                            "minItems": 0,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          },
+                          "文字": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "minLength": 1
+                          }
+                        }
+                      },
+                      "組": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "位置": {
+                        "enum": [
+                          "左端",
+                          "右端",
+                          "左右の中心",
+                          "上端",
+                          "下端",
+                          "上下の中心"
+                        ]
+                      },
+                      "項目の数": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "種類": {
+                        "enum": [
+                          "ずれ",
+                          "参考",
+                          "決めてほしい線"
+                        ]
+                      },
+                      "候補の線": {
+                        "type": "array",
+                        "minItems": 0,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "px",
+                            "項目の数"
+                          ],
+                          "properties": {
+                            "px": {
+                              "type": "number"
+                            },
+                            "項目の数": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          }
+                        }
+                      },
+                      "項目の一覧": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "項目",
+                            "今の位置"
+                          ],
+                          "properties": {
+                            "項目": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "セレクタ",
+                                "タグ",
+                                "クラス",
+                                "文字",
+                                "中身",
+                                "四角"
+                              ],
+                              "properties": {
+                                "セレクタ": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "タグ": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "クラス": {
+                                  "type": "array",
+                                  "minItems": 0,
+                                  "items": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  }
+                                },
+                                "文字": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "minLength": 1
+                                },
+                                "中身": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "l",
+                                    "r",
+                                    "t",
+                                    "b"
+                                  ],
+                                  "properties": {
+                                    "l": {
+                                      "type": "number"
+                                    },
+                                    "r": {
+                                      "type": "number"
+                                    },
+                                    "t": {
+                                      "type": "number"
+                                    },
+                                    "b": {
+                                      "type": "number"
+                                    }
+                                  }
+                                },
+                                "箱": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "additionalProperties": false,
+                                      "required": [
+                                        "l",
+                                        "r",
+                                        "t",
+                                        "b"
+                                      ],
+                                      "properties": {
+                                        "l": {
+                                          "type": "number"
+                                        },
+                                        "r": {
+                                          "type": "number"
+                                        },
+                                        "t": {
+                                          "type": "number"
+                                        },
+                                        "b": {
+                                          "type": "number"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "四角": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "l",
+                                    "r",
+                                    "t",
+                                    "b"
+                                  ],
+                                  "properties": {
+                                    "l": {
+                                      "type": "number"
+                                    },
+                                    "r": {
+                                      "type": "number"
+                                    },
+                                    "t": {
+                                      "type": "number"
+                                    },
+                                    "b": {
+                                      "type": "number"
+                                    }
+                                  }
+                                },
+                                "列": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                      "セレクタ",
+                                      "タグ",
+                                      "クラス",
+                                      "文字",
+                                      "中身",
+                                      "四角"
+                                    ],
+                                    "properties": {
+                                      "セレクタ": {
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      "タグ": {
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      "クラス": {
+                                        "type": "array",
+                                        "minItems": 0,
+                                        "items": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        }
+                                      },
+                                      "文字": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ],
+                                        "minLength": 1
+                                      },
+                                      "中身": {
+                                        "type": "object",
+                                        "additionalProperties": false,
+                                        "required": [
+                                          "l",
+                                          "r",
+                                          "t",
+                                          "b"
+                                        ],
+                                        "properties": {
+                                          "l": {
+                                            "type": "number"
+                                          },
+                                          "r": {
+                                            "type": "number"
+                                          },
+                                          "t": {
+                                            "type": "number"
+                                          },
+                                          "b": {
+                                            "type": "number"
+                                          }
+                                        }
+                                      },
+                                      "箱": {
+                                        "anyOf": [
+                                          {
+                                            "type": "object",
+                                            "additionalProperties": false,
+                                            "required": [
+                                              "l",
+                                              "r",
+                                              "t",
+                                              "b"
+                                            ],
+                                            "properties": {
+                                              "l": {
+                                                "type": "number"
+                                              },
+                                              "r": {
+                                                "type": "number"
+                                              },
+                                              "t": {
+                                                "type": "number"
+                                              },
+                                              "b": {
+                                                "type": "number"
+                                              }
+                                            }
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "四角": {
+                                        "type": "object",
+                                        "additionalProperties": false,
+                                        "required": [
+                                          "l",
+                                          "r",
+                                          "t",
+                                          "b"
+                                        ],
+                                        "properties": {
+                                          "l": {
+                                            "type": "number"
+                                          },
+                                          "r": {
+                                            "type": "number"
+                                          },
+                                          "t": {
+                                            "type": "number"
+                                          },
+                                          "b": {
+                                            "type": "number"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "今の位置": {
+                              "type": "number"
+                            }
+                          }
+                        }
+                      },
+                      "線": {
+                        "type": "number"
+                      },
+                      "線の根拠": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "合う数": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "項目": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "セレクタ",
+                          "タグ",
+                          "クラス",
+                          "文字",
+                          "中身",
+                          "四角"
+                        ],
+                        "properties": {
+                          "セレクタ": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "タグ": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "クラス": {
+                            "type": "array",
+                            "minItems": 0,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          },
+                          "文字": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "minLength": 1
+                          },
+                          "中身": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "l",
+                              "r",
+                              "t",
+                              "b"
+                            ],
+                            "properties": {
+                              "l": {
+                                "type": "number"
+                              },
+                              "r": {
+                                "type": "number"
+                              },
+                              "t": {
+                                "type": "number"
+                              },
+                              "b": {
+                                "type": "number"
+                              }
+                            }
+                          },
+                          "箱": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "l",
+                                  "r",
+                                  "t",
+                                  "b"
+                                ],
+                                "properties": {
+                                  "l": {
+                                    "type": "number"
+                                  },
+                                  "r": {
+                                    "type": "number"
+                                  },
+                                  "t": {
+                                    "type": "number"
+                                  },
+                                  "b": {
+                                    "type": "number"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "四角": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "l",
+                              "r",
+                              "t",
+                              "b"
+                            ],
+                            "properties": {
+                              "l": {
+                                "type": "number"
+                              },
+                              "r": {
+                                "type": "number"
+                              },
+                              "t": {
+                                "type": "number"
+                              },
+                              "b": {
+                                "type": "number"
+                              }
+                            }
+                          },
+                          "列": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "セレクタ",
+                                "タグ",
+                                "クラス",
+                                "文字",
+                                "中身",
+                                "四角"
+                              ],
+                              "properties": {
+                                "セレクタ": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "タグ": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "クラス": {
+                                  "type": "array",
+                                  "minItems": 0,
+                                  "items": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  }
+                                },
+                                "文字": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "minLength": 1
+                                },
+                                "中身": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "l",
+                                    "r",
+                                    "t",
+                                    "b"
+                                  ],
+                                  "properties": {
+                                    "l": {
+                                      "type": "number"
+                                    },
+                                    "r": {
+                                      "type": "number"
+                                    },
+                                    "t": {
+                                      "type": "number"
+                                    },
+                                    "b": {
+                                      "type": "number"
+                                    }
+                                  }
+                                },
+                                "箱": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "additionalProperties": false,
+                                      "required": [
+                                        "l",
+                                        "r",
+                                        "t",
+                                        "b"
+                                      ],
+                                      "properties": {
+                                        "l": {
+                                          "type": "number"
+                                        },
+                                        "r": {
+                                          "type": "number"
+                                        },
+                                        "t": {
+                                          "type": "number"
+                                        },
+                                        "b": {
+                                          "type": "number"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "四角": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "l",
+                                    "r",
+                                    "t",
+                                    "b"
+                                  ],
+                                  "properties": {
+                                    "l": {
+                                      "type": "number"
+                                    },
+                                    "r": {
+                                      "type": "number"
+                                    },
+                                    "t": {
+                                      "type": "number"
+                                    },
+                                    "b": {
+                                      "type": "number"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "今の位置": {
+                        "type": "number"
+                      },
+                      "px": {
+                        "type": "number"
+                      },
+                      "写真": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "minLength": 1
+                      }
+                    }
+                  }
+                },
+                "見つからないセレクタ": {
+                  "type": "array",
+                  "minItems": 0,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          },
+          "開けなかった部品": {
+            "type": "array",
+            "minItems": 0,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "名前",
+                "幅",
+                "理由"
+              ],
+              "properties": {
+                "名前": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "幅": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "理由": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

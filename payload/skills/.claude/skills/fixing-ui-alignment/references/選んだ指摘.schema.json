@@ -1,0 +1,146 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "選んだ指摘.json の形",
+  "description": "select-misalignments.mjs が書き、build-fix-plan.mjs、append-skipped.mjs、show-fix-report.mjs が読む。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "list",
+    "project",
+    "screen",
+    "design",
+    "fix",
+    "skip",
+    "human",
+    "left"
+  ],
+  "properties": {
+    "list": {
+      "type": "string",
+      "pattern": "\\S",
+      "description": "整列の指摘の一覧の絶対パス"
+    },
+    "project": {
+      "type": "string",
+      "pattern": "\\S",
+      "description": "プロジェクトのフォルダの絶対パス"
+    },
+    "screen": {
+      "type": "string",
+      "pattern": "^/",
+      "description": "画面のパス"
+    },
+    "design": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "DESIGN.md の絶対パス。ないときは null"
+        }
+      ]
+    },
+    "fix": {
+      "type": "array",
+      "minItems": 0,
+      "description": "直す番号",
+      "items": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "指摘の番号"
+      }
+    },
+    "skip": {
+      "type": "array",
+      "minItems": 0,
+      "description": "直さない指摘",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "number",
+          "reason",
+          "fingerprint",
+          "name"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "指摘の番号"
+          },
+          "reason": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "直さない理由"
+          },
+          "fingerprint": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "一覧の指紋 uiAlignment/v1"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "レポートの呼び名"
+          }
+        }
+      }
+    },
+    "human": {
+      "type": "array",
+      "minItems": 0,
+      "description": "人が決める件",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "number",
+          "name",
+          "problem",
+          "reason",
+          "candidates"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "指摘の番号"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "レポートの呼び名"
+          },
+          "problem": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "ずれの文"
+          },
+          "reason": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "人が決める理由"
+          },
+          "candidates": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "人が選ぶ候補"
+          }
+        }
+      }
+    },
+    "left": {
+      "type": "array",
+      "minItems": 0,
+      "description": "前に直さないと決めたため、「全部」に入れなかった番号",
+      "items": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "指摘の番号"
+      }
+    }
+  }
+}

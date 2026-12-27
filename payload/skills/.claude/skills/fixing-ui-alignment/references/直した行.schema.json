@@ -1,0 +1,91 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "直した行.json の形",
+  "description": "write-fixes.mjs が、1 件以上書いたときに、指摘の一覧のフォルダへ書く。target は、直す対象の一覧の JSON(回の数が最も大きい 調べ直し-<回>/調べ直しの結果.json、なければ 指摘の一覧.json)の絶対パス。fixed_numbers は、書いた直しの指摘を、重なりを除いて番号の小さい順に並べたもの。1 件は、target の一覧の指摘を、指紋(fingerprint。partialFingerprints の値)と規則(ruleId)で指し、number(properties.number)は人が読む番号とする。同じ指紋と規則の指摘が 2 件以上あるときは、その中で number が同じ指摘を指す。前の形の件は、番号だけの整数で、読む側は番号で当てる。前の形でない件が target の一覧にあることは、つながりの一覧(直した行.つながり.json)で check-links.mjs に確かめさせる。lines は、直した後の中身での行の番号の範囲 [始め, 終わり]。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "target",
+    "fixed_numbers",
+    "files"
+  ],
+  "properties": {
+    "target": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^/"
+    },
+    "fixed_numbers": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "number",
+              "fingerprint",
+              "ruleId"
+            ],
+            "properties": {
+              "number": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "fingerprint": {
+                "type": "string",
+                "pattern": "^(fileQuote|screenPlace|fileLine)/v1:[0-9a-f]{32}$"
+              },
+              "ruleId": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          {
+            "description": "前の形(番号だけ)。新しく書く件は、上の形とする。",
+            "type": "integer",
+            "minimum": 1
+          }
+        ]
+      },
+      "uniqueItems": true
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "file",
+          "lines"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^/"
+          },
+          "file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "minItems": 1
+          }
+        }
+      }
+    }
+  }
+}

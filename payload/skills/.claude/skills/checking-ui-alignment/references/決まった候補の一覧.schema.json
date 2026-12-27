@@ -1,0 +1,56 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "決まった候補の一覧.json の形。settle-judgement.mjs が一時フォルダに書き、check-places.mjs と write-outputs.mjs が読む",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "指摘",
+    "人が決める件",
+    "対象外"
+  ],
+  "properties": {
+    "指摘": {
+      "type": "array",
+      "minItems": 0,
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "人が決める件": {
+      "type": "array",
+      "minItems": 0,
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "対象外": {
+      "type": "array",
+      "minItems": 0,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "番号",
+          "指紋",
+          "理由"
+        ],
+        "properties": {
+          "番号": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "指紋": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "理由": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,120 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "調べる範囲.json の形。decide-inputs.mjs が一時フォルダに書き、後の step のスクリプトが読む",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "作業フォルダ",
+    "e2eのフォルダ",
+    "画面の一覧",
+    "調べない画面",
+    "利用者の一覧",
+    "DESIGNのパス",
+    "開く部品の指定",
+    "終わり方",
+    "前の一覧のパス",
+    "選んだ線"
+  ],
+  "properties": {
+    "作業フォルダ": {
+      "type": "string",
+      "minLength": 1
+    },
+    "e2eのフォルダ": {
+      "type": "string",
+      "minLength": 1
+    },
+    "画面の一覧": {
+      "type": "array",
+      "minItems": 0,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "パス",
+          "名前"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^S[0-9]+$"
+          },
+          "パス": {
+            "type": "string",
+            "pattern": "^/"
+          },
+          "名前": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "調べない画面": {
+      "type": "array",
+      "minItems": 0,
+      "items": {
+        "type": "string",
+        "pattern": "^/"
+      }
+    },
+    "利用者の一覧": {
+      "type": "array",
+      "minItems": 0,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "DESIGNのパス": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "開く部品の指定": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "終わり方": {
+      "enum": [
+        "報告まで",
+        "修正まで"
+      ]
+    },
+    "前の一覧のパス": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "選んだ線": {
+      "type": "array",
+      "minItems": 0,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "番号",
+          "案"
+        ],
+        "properties": {
+          "番号": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "案": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "直しの依頼.json の形。make-fix-requests.mjs が一時フォルダに書き、recheck.mjs が読む",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "依頼"
+  ],
+  "properties": {
+    "依頼": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "番号",
+          "一覧",
+          "文"
+        ],
+        "properties": {
+          "番号": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "一覧": {
+            "type": "string",
+            "minLength": 1
+          },
+          "文": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

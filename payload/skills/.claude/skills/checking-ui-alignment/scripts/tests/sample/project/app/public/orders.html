@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>受注一覧</title>
+<link rel="stylesheet" href="/static/orders.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="filter" aria-haspopup="menu" aria-expanded="false" onclick="const m = document.querySelector('.menu'); m.hidden = !m.hidden; this.setAttribute('aria-expanded', String(!m.hidden))">絞り込み</button>
+  <button class="sort">並べ替え</button>
+  <button class="new">新しい受注</button>
+</header>
+<div class="menu" role="menu" hidden>
+  <a role="menuitem" href="#new">新規の受注</a>
+  <a role="menuitem" href="#sent">発送した受注</a>
+  <a role="menuitem" href="#done">完了した受注</a>
+</div>
+<nav class="side" aria-label="メイン">
+  <h2>メニュー</h2>
+  <a class="orders" href="#orders"><svg viewBox="0 0 16 16"><rect width="16" height="16"/></svg><span class="label">受注</span><span class="count">12</span></a>
+  <a class="customers" href="#customers"><svg viewBox="0 0 16 16"><rect width="16" height="16"/></svg><span class="label">顧客</span><span class="count">34</span></a>
+  <a class="invoices" href="#invoices"><svg viewBox="0 0 16 16"><rect width="16" height="16"/></svg><span class="label">請求書</span><span class="count">56</span></a>
+  <a class="items" href="#items"><svg viewBox="0 0 16 16"><rect width="16" height="16"/></svg><span class="label">商品</span><span class="count">78</span></a>
+  <a class="settings" href="#settings"><svg viewBox="0 0 16 16"><rect width="16" height="16"/></svg><span class="label">設定</span><span class="count">90</span></a>
+</nav>
+</body>
+</html>

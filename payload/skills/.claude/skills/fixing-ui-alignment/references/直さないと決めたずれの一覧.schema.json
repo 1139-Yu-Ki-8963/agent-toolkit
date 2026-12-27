@@ -1,0 +1,58 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ui-check-results/直さないと決めたずれの一覧.json の形。fixing-ui-alignment が書き、checking-ui-alignment と fixing-ui-alignment が読む",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "記録"
+  ],
+  "properties": {
+    "記録": {
+      "type": "array",
+      "minItems": 0,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "番号",
+          "識別",
+          "画面のパス",
+          "指紋",
+          "呼び名",
+          "理由",
+          "決めた日"
+        ],
+        "properties": {
+          "番号": {
+            "type": "string",
+            "pattern": "^A[0-9]{3,}$"
+          },
+          "識別": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "画面のパス": {
+            "type": "string",
+            "pattern": "^/"
+          },
+          "指紋": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "呼び名": {
+            "type": "string",
+            "minLength": 1
+          },
+          "理由": {
+            "type": "string",
+            "minLength": 1
+          },
+          "決めた日": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          }
+        }
+      }
+    }
+  }
+}

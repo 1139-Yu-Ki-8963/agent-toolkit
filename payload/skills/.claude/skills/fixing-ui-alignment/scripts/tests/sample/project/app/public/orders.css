@@ -1,0 +1,26 @@
+:root { --pad: 16px; --icon: 16px; --gap: 12px; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/20px sans-serif; color: #222; }
+.topbar { display: flex; align-items: center; height: 48px; padding: 0 var(--pad); gap: var(--gap); border-bottom: 1px solid #ddd; }
+.topbar button { height: 28px; }
+.topbar .new {
+  position: relative;
+  top: 5px;
+}
+.menu { position: absolute; top: 44px; left: 16px; width: 200px; padding: 8px 0; background: #fff; border: 1px solid #ccc; }
+.menu a { display: block; padding: 4px 12px; color: inherit; text-decoration: none; }
+.side { width: 240px; padding: 12px 0; }
+.side h2 {
+  margin: 0;
+  padding: 4px 44px;
+  font-size: 12px;
+}
+.side a { display: flex; align-items: center; height: 32px; padding: 0 var(--pad); gap: var(--gap); color: inherit; text-decoration: none; }
+.side svg { width: var(--icon); height: var(--icon); flex: none; }
+.side .count { margin-left: auto; }
+.side a.customers .label {
+  margin-left: 3px;
+}
+.side a.invoices .count {
+  margin-right: 6px;
+}

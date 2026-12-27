@@ -329,6 +329,49 @@
       "after": []
     },
     {
+      "name": "画面の部品の並びのずれを測って直す",
+      "line": "画面を幅 1440px と 390px で開き、部品の端や中心の線のずれを測ってレポートにし、選んだずれだけを直す。先に E2E テストの準備の一式を作る。",
+      "target": "UI",
+      "stage": "単発で使う",
+      "folder": "skills",
+      "flow": [
+        {
+          "s": "generating-e2e-users-template",
+          "prep": true
+        },
+        {
+          "human": "users.env にパスワードを入れる",
+          "changes": [
+            [
+              "ファイル",
+              "e2e/secrets/users.env",
+              "利用者ごとのパスワードを追記する"
+            ]
+          ],
+          "prep": true
+        },
+        {
+          "s": "setting-up-e2e-test-harness",
+          "prep": true
+        },
+        "checking-ui-alignment",
+        "fixing-ui-alignment",
+        {
+          "s": "recording-screen-changes",
+          "only": "fixing-ui-alignment が、直す前と後の画面を撮るときに呼ぶ部品",
+          "part": true
+        }
+      ],
+      "finals": [
+        "直した画面のファイル",
+        "直さないと決めたずれの一覧.json",
+        "直しの報告",
+        "e2e/reports/作業の前後/<日時>/後-<番号>/作業の前後のレポート.html"
+      ],
+      "rules": [],
+      "after": []
+    },
+    {
       "name": "コミットと PR を作る",
       "line": "コミットの文面と PR の本文を決まった形で書き、コミットと push と PR の作成までを公式のプラグインで進める。",
       "target": "コード",

@@ -548,6 +548,28 @@
         "path": "<プロジェクトのフォルダ>/ui-check-results/直さないと決めた崩れの一覧.json",
         "evidence": "SKILL.md:42 「<プロジェクトのフォルダ>/ui-check-results/直さないと決めた崩れの一覧.json」"
       }
+    ],
+    "fixing-ui-alignment": [
+      {
+        "names": [
+          "直した画面のファイル"
+        ],
+        "type": "既存を直す",
+        "item": "整列の指摘の一覧のパス",
+        "default": null,
+        "path": null,
+        "evidence": "SKILL.md:38 「<直した画面のファイルのパス>」"
+      },
+      {
+        "names": [
+          "直さないと決めたずれの一覧.json"
+        ],
+        "type": "決まった場所",
+        "item": null,
+        "default": null,
+        "path": "<プロジェクトのフォルダ>/ui-check-results/直さないと決めたずれの一覧.json",
+        "evidence": "SKILL.md:40 「<プロジェクトのフォルダ>/ui-check-results/直さないと決めたずれの一覧.json」"
+      }
     ]
   }
 }

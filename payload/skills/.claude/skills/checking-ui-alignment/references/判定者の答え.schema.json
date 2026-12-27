@@ -1,0 +1,41 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "判定者の答え-<番号>.json の形。判定者の返り値を実行者が一時フォルダに書き、settle-judgement.mjs が読む",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "判定"
+  ],
+  "properties": {
+    "判定": {
+      "type": "array",
+      "minItems": 0,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "番号",
+          "答え",
+          "理由"
+        ],
+        "properties": {
+          "番号": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "答え": {
+            "enum": [
+              "はい",
+              "いいえ",
+              "決まらない"
+            ]
+          },
+          "理由": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,89 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ui-check-results/整列の直しの承認の記録.json の形。fixing-ui-alignment だけが書き、件を追記するだけで、前の件を書き換えない",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "記録"
+  ],
+  "properties": {
+    "記録": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "番号",
+          "識別",
+          "承認した日",
+          "画面のパス",
+          "直す番号",
+          "直さない番号",
+          "ファイル"
+        ],
+        "properties": {
+          "番号": {
+            "type": "string",
+            "pattern": "^B[0-9]{3,}$"
+          },
+          "識別": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "承認した日": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "画面のパス": {
+            "type": "string",
+            "pattern": "^/"
+          },
+          "直す番号": {
+            "type": "array",
+            "minItems": 0,
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "直さない番号": {
+            "type": "array",
+            "minItems": 0,
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "ファイル": {
+            "type": "array",
+            "minItems": 0,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "ファイル",
+                "直す前のハッシュ",
+                "直しの組のハッシュ"
+              ],
+              "properties": {
+                "ファイル": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "直す前のハッシュ": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "直しの組のハッシュ": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

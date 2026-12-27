@@ -1,0 +1,112 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "書いたファイルの記録.json の形。write-outputs.mjs が一時フォルダに書き、check-written.mjs と show-summary.mjs が読む",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "画面",
+    "調べなかった画面"
+  ],
+  "properties": {
+    "画面": {
+      "type": "array",
+      "minItems": 0,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "パス",
+          "名前",
+          "一覧",
+          "レポート",
+          "一覧のハッシュ",
+          "レポートのハッシュ",
+          "一覧の状態",
+          "レポートの状態",
+          "ずれ",
+          "決めてほしい線",
+          "参考",
+          "選べる指摘"
+        ],
+        "properties": {
+          "パス": {
+            "type": "string",
+            "pattern": "^/"
+          },
+          "名前": {
+            "type": "string",
+            "minLength": 1
+          },
+          "一覧": {
+            "type": "string",
+            "minLength": 1
+          },
+          "レポート": {
+            "type": "string",
+            "minLength": 1
+          },
+          "一覧のハッシュ": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "レポートのハッシュ": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "一覧の状態": {
+            "enum": [
+              "新しく書いた",
+              "上書きした",
+              "変更なし"
+            ]
+          },
+          "レポートの状態": {
+            "enum": [
+              "新しく書いた",
+              "上書きした",
+              "変更なし"
+            ]
+          },
+          "ずれ": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "決めてほしい線": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "参考": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "選べる指摘": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "調べなかった画面": {
+      "type": "array",
+      "minItems": 0,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "パス",
+          "理由"
+        ],
+        "properties": {
+          "パス": {
+            "type": "string",
+            "pattern": "^/"
+          },
+          "理由": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,813 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "指摘の一覧.json(調べ直しの結果.json)の形。SARIF 2.1.0 の使う部分を閉じた形で書いたもの",
+  "description": "突き合わせの指摘の一覧。checking-ui-against-design-md が書き、fixing-ui-against-design-md が読む。人が見る .html は、この JSON から作る。調べ直しの結果.json も同じ形で、run の properties.回 が 2 以上になる。\n指摘 1 件は runs[0].results の 1 要素。ruleId が規則の番号、message.text が問題、level が重さ(直す は error、できれば直す は warning)、locations[0].physicalLocation の artifactLocation.uri が file(プロジェクトのフォルダからの相対パス。外のファイルだけ絶対パスで uriBaseId を持たない)、region の startLine と endLine が行、region.snippet.text が引用(quote)。画面の指摘でファイルが決まらないときは locations を持たず、引用の代わりに「<url> の <photo_area か selector>」を指紋に使う。行が決まらない推し量ったファイルは region に startLine を持たない。\npartialFingerprints は、指紋を 1 つだけ持つ。名前は作り方で分ける(ファイルと引用から作るものは fileQuote/v1、URL と写真の中の場所かセレクタから作るものは screenPlace/v1、ファイルと行の番号から作るものは fileLine/v1)。fileQuote/v1 は、shared-scripts/skill-data-check/scripts/fingerprint.mjs make <ファイル> <引用> の値(fileQuote/v1: の後ろに sha256 の 16 進の先頭 32 桁)。規則の番号は入れない。同じ箇所を 2 つの規則が指摘すると、指紋が同じ結果が 2 件並ぶ。\n規則の文と行は、同じ文を 2 か所に持たないため、runs[0].tool.driver.rules の 1 件(id が規則の番号、fullDescription.text が規則の文、properties.rule_line が DESIGN.md の行、properties.重さ が規則の重さ)にだけ持ち、結果は ruleId と related_rules(同じ直しで合う別の規則の番号)で指す。規則の観点の文「<ruleId>: <規則の文>」は、この 2 つから作る。\n前の回と比べた状態は properties.前の回との比較(新しく出た、変わらない、変わった、なくなった)。変わったは、同じ指紋で ruleId か重さが前の回と違うこと。なくなった結果は、前の回の結果の写しを、前の回との比較だけなくなったにして持つ。最初の突き合わせは、すべて新しく出た。\n表示の決め方(上から順に当てる): (1) 直さない記録との照合が 別の決まりの指摘 なら「直さないと決めた箇所への、別の決まりの指摘」。(2) 直さないと決めた なら「直さないと決めた」。(3) 前の回との比較が 新しく出た なら、直しで書き換えた行が true の指摘は「新しく出た(直しで書き換えた行)」、ほかは「新しく出た(書き換えていない行)」。(4) 変わらない と 変わった は「残っている」(変わったは、後ろに「規則か重さが変わった」を添える)。(5) なくなった は、範囲の外が true なら「範囲の外」、規則が消えたが true なら「規則が消えた」、直した記録にあるが true なら「直った」、ほかは「残っている」(後ろに「直していないが、今回の突き合わせでは見つからなかった」を添える)。直さない記録との照合は、指紋が直さないと決めた箇所の一覧の指紋と同じで ruleId が一覧の規則と同じなら 直さないと決めた、ruleId が違えば 別の決まりの指摘、指紋がなければ なし。直した記録にあるは、number が 直した行.json の fixed_numbers にあることを写した値。\n直さないと決めた記録のうち、今の回の指紋に当たらなくなったものは、runs[0].properties.当たらなくなった直さない記録 に出し、直さないと決めた箇所の一覧から消す。\n勧める案(案の番号)と勧める理由は、decision_needed が true で、選べる表示(残っている、新しく出た)の結果だけが持つ。直し方の案が 2 つ以上あるとき、どの案を勧めるかと、その理由を決めてもらうことの欄に出すため、checking-ui-against-design-md の step 8-3 が書く。\n次の欄は、あるときだけ持つ。fix_before(kind が insert の指摘は持たない)、insert_after(kind が insert で、置く先が 1 行のときだけ。持たなければファイルの末尾)、same_place_numbers、related_rules、画面、前の回の番号、直しで書き換えた行、範囲の外、規則が消えた、直した記録にある。\n内容を決まった形にそろえた番号は partialFingerprints、人が読む通し番号は properties.number。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "runs"
+  ],
+  "properties": {
+    "$schema": {
+      "const": "https://json.schemastore.org/sarif-2.1.0.json"
+    },
+    "version": {
+      "const": "2.1.0"
+    },
+    "runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tool",
+          "originalUriBaseIds",
+          "results",
+          "properties"
+        ],
+        "properties": {
+          "tool": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "driver"
+            ],
+            "properties": {
+              "driver": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "rules"
+                ],
+                "properties": {
+                  "name": {
+                    "const": "checking-ui-against-design-md"
+                  },
+                  "rules": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "fullDescription",
+                        "properties"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^(Colors|Typography|Layout|Elevation|Shapes|Components|Motion|Accessibility)-[0-9]{2,}$"
+                        },
+                        "fullDescription": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "text"
+                          ],
+                          "properties": {
+                            "text": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          }
+                        },
+                        "properties": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "rule_line",
+                            "重さ"
+                          ],
+                          "properties": {
+                            "rule_line": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "重さ": {
+                              "enum": [
+                                "直す",
+                                "できれば直す"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "originalUriBaseIds": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "%SRCROOT%"
+            ],
+            "properties": {
+              "%SRCROOT%": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "uri"
+                ],
+                "properties": {
+                  "uri": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^file:///"
+                  }
+                }
+              }
+            }
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "ruleId",
+                "level",
+                "message",
+                "partialFingerprints",
+                "properties"
+              ],
+              "properties": {
+                "ruleId": {
+                  "type": "string",
+                  "pattern": "^(Colors|Typography|Layout|Elevation|Shapes|Components|Motion|Accessibility)-[0-9]{2,}$"
+                },
+                "level": {
+                  "enum": [
+                    "error",
+                    "warning"
+                  ]
+                },
+                "message": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "text"
+                  ],
+                  "properties": {
+                    "text": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                },
+                "locations": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "physicalLocation"
+                    ],
+                    "properties": {
+                      "physicalLocation": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "artifactLocation",
+                          "region"
+                        ],
+                        "properties": {
+                          "artifactLocation": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "uri"
+                            ],
+                            "properties": {
+                              "uri": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "uriBaseId": {
+                                "const": "%SRCROOT%"
+                              }
+                            }
+                          },
+                          "region": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "snippet"
+                            ],
+                            "properties": {
+                              "startLine": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "endLine": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "snippet": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "text"
+                                ],
+                                "properties": {
+                                  "text": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "maxItems": 1
+                },
+                "partialFingerprints": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [],
+                  "properties": {
+                    "fileQuote/v1": {
+                      "type": "string",
+                      "pattern": "^fileQuote/v1:[0-9a-f]{32}$"
+                    },
+                    "screenPlace/v1": {
+                      "type": "string",
+                      "pattern": "^screenPlace/v1:[0-9a-f]{32}$"
+                    },
+                    "fileLine/v1": {
+                      "type": "string",
+                      "pattern": "^fileLine/v1:[0-9a-f]{32}$"
+                    }
+                  },
+                  "minProperties": 1,
+                  "maxProperties": 1,
+                  "description": "指紋。名前は作り方で分ける。fileQuote/v1 は、ファイルと引用から作る。screenPlace/v1 は、URL と写真の中の場所(なければセレクタ)から作る。fileLine/v1 は、ファイルと行の番号から作る。1 件が持つ名前は 1 つだけ。前の版の一覧は、どの作り方でも名前が fileQuote/v1 なので、前の回と比べるときは、名前のあとの 32 桁だけを比べる。"
+                },
+                "properties": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "number",
+                    "重さ",
+                    "single",
+                    "occurrence",
+                    "kind",
+                    "fix_after",
+                    "fix_reason",
+                    "decision_needed",
+                    "checked_by",
+                    "前の回との比較",
+                    "直さない記録との照合"
+                  ],
+                  "properties": {
+                    "number": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "重さ": {
+                      "enum": [
+                        "直す",
+                        "できれば直す"
+                      ]
+                    },
+                    "single": {
+                      "type": "boolean"
+                    },
+                    "occurrence": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "kind": {
+                      "enum": [
+                        "replace",
+                        "insert"
+                      ]
+                    },
+                    "fix_before": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "insert_after": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "fix_after": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "const": ""
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "oneOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              {
+                                "const": ""
+                              }
+                            ]
+                          },
+                          "minItems": 2
+                        }
+                      ]
+                    },
+                    "after_look": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "minItems": 2
+                        }
+                      ]
+                    },
+                    "other_changes": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "file",
+                            "before",
+                            "occurrence",
+                            "after"
+                          ],
+                          "properties": {
+                            "file": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "before": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "occurrence": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "after": {
+                              "oneOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                {
+                                  "const": ""
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "照合する人で分かれた": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "当たる",
+                        "当たらない"
+                      ],
+                      "properties": {
+                        "当たる": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "当たらない": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    },
+                    "fix_reason": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "decision_needed": {
+                      "type": "boolean"
+                    },
+                    "値が要る": {
+                      "enum": [
+                        "値",
+                        "手"
+                      ]
+                    },
+                    "上限の根拠": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "file",
+                          "line",
+                          "quote"
+                        ],
+                        "properties": {
+                          "file": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "line": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "quote": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    },
+                    "勧める案": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "勧める理由": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "checked_by": {
+                      "type": "array",
+                      "items": {
+                        "enum": [
+                          "code",
+                          "measure",
+                          "photo"
+                        ]
+                      },
+                      "minItems": 1,
+                      "uniqueItems": true
+                    },
+                    "same_place_numbers": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "minItems": 1,
+                      "uniqueItems": true
+                    },
+                    "related_rules": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^(Colors|Typography|Layout|Elevation|Shapes|Components|Motion|Accessibility)-[0-9]{2,}$"
+                      },
+                      "minItems": 1,
+                      "uniqueItems": true
+                    },
+                    "画面": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "url",
+                        "width",
+                        "photo",
+                        "file_guessed"
+                      ],
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "width": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "minItems": 1
+                        },
+                        "photo": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "minItems": 1
+                        },
+                        "selector": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "photo_area": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "file_guessed": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "前の回との比較": {
+                      "enum": [
+                        "新しく出た",
+                        "変わらない",
+                        "変わった",
+                        "なくなった"
+                      ]
+                    },
+                    "前の回の番号": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "直さない記録との照合": {
+                      "enum": [
+                        "なし",
+                        "直さないと決めた",
+                        "別の決まりの指摘"
+                      ]
+                    },
+                    "直しで書き換えた行": {
+                      "type": "boolean"
+                    },
+                    "範囲の外": {
+                      "type": "boolean"
+                    },
+                    "規則が消えた": {
+                      "type": "boolean"
+                    },
+                    "直した記録にある": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "properties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "回",
+              "プロジェクトのフォルダ",
+              "DESIGN.md のパス",
+              "DESIGN.md の版",
+              "範囲",
+              "入口のファイルか",
+              "画面",
+              "照合した画面のファイル",
+              "合格",
+              "画面で確かめていない規則",
+              "直し方の案を出せなかった箇所",
+              "DESIGN.md の形に合わない点",
+              "当たらなくなった直さない記録"
+            ],
+            "properties": {
+              "回": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "プロジェクトのフォルダ": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^/"
+              },
+              "DESIGN.md のパス": {
+                "type": "string",
+                "minLength": 1
+              },
+              "DESIGN.md の版": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "範囲": {
+                "type": "string",
+                "minLength": 1
+              },
+              "入口のファイルか": {
+                "type": "boolean"
+              },
+              "画面": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "画面の利用者": {
+                "type": "array",
+                "description": "画面ごとの、写真を撮るときに開けた利用者の名前。画面を測っていない回の一覧と、この欄ができる前の一覧は持たない",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "画面",
+                    "利用者"
+                  ],
+                  "properties": {
+                    "画面": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "利用者": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              },
+              "照合した画面のファイル": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "直した画面のファイル": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "前の回の一覧": {
+                "type": "string",
+                "minLength": 1
+              },
+              "前の回の DESIGN.md の版": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "合格": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "画面で確かめていない規則": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "規則の番号",
+                    "理由"
+                  ],
+                  "properties": {
+                    "規則の番号": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "理由": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              },
+              "直し方の案を出せなかった箇所": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "ruleId",
+                    "problem",
+                    "undefined_vars"
+                  ],
+                  "properties": {
+                    "ruleId": {
+                      "type": "string",
+                      "pattern": "^(Colors|Typography|Layout|Elevation|Shapes|Components|Motion|Accessibility)-[0-9]{2,}$"
+                    },
+                    "file": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "line": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "problem": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "undefined_vars": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                }
+              },
+              "決まらなかった箇所": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "ruleId",
+                    "file",
+                    "line",
+                    "reason"
+                  ],
+                  "properties": {
+                    "ruleId": {
+                      "type": "string",
+                      "pattern": "^(Colors|Typography|Layout|Elevation|Shapes|Components|Motion|Accessibility)-[0-9]{2,}$"
+                    },
+                    "file": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "line": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "reason": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              },
+              "DESIGN.md の形に合わない点": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "当たらなくなった直さない記録": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "指摘の番号",
+                    "引用",
+                    "規則",
+                    "理由",
+                    "指紋",
+                    "決めた日"
+                  ],
+                  "properties": {
+                    "指摘の番号": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "引用": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "規則": {
+                      "type": "string",
+                      "pattern": "^(Colors|Typography|Layout|Elevation|Shapes|Components|Motion|Accessibility)-[0-9]{2,}$"
+                    },
+                    "理由": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "指紋": {
+                      "type": "string",
+                      "pattern": "^(fileQuote|screenPlace|fileLine)/v1:[0-9a-f]{32}$"
+                    },
+                    "決めた日": {
+                      "type": "string",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                    },
+                    "ファイル": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "行": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "minItems": 1,
+      "maxItems": 1
+    }
+  }
+}

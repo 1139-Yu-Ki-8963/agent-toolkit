@@ -1,0 +1,513 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ずれの候補の一覧.json の形。build-candidates.mjs が一時フォルダに書き、make-judge-prompt.mjs、settle-judgement.mjs、check-places.mjs、write-outputs.mjs が読む",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "候補",
+    "参考",
+    "確かめていない"
+  ],
+  "properties": {
+    "候補": {
+      "type": "array",
+      "minItems": 0,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "番号",
+          "指紋",
+          "id",
+          "画面のパス",
+          "開いた部品",
+          "容器",
+          "組",
+          "項目",
+          "種類",
+          "px",
+          "幅ごと"
+        ],
+        "properties": {
+          "番号": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "指紋": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^S[0-9]+$"
+          },
+          "画面のパス": {
+            "type": "string",
+            "pattern": "^/"
+          },
+          "開いた部品": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "容器": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "セレクタ",
+              "タグ",
+              "クラス",
+              "文字"
+            ],
+            "properties": {
+              "セレクタ": {
+                "type": "string",
+                "minLength": 1
+              },
+              "タグ": {
+                "type": "string",
+                "minLength": 1
+              },
+              "クラス": {
+                "type": "array",
+                "minItems": 0,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "文字": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1
+              }
+            }
+          },
+          "組": {
+            "type": "string",
+            "minLength": 1
+          },
+          "項目": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "セレクタ",
+                  "タグ",
+                  "クラス",
+                  "文字"
+                ],
+                "properties": {
+                  "セレクタ": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "タグ": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "クラス": {
+                    "type": "array",
+                    "minItems": 0,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "文字": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "種類": {
+            "enum": [
+              "ずれ",
+              "参考",
+              "決めてほしい線"
+            ]
+          },
+          "px": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "幅ごと": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "幅",
+                "位置",
+                "線",
+                "今の位置",
+                "px",
+                "根拠",
+                "合う数",
+                "項目の数",
+                "候補の線",
+                "写真"
+              ],
+              "properties": {
+                "幅": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "位置": {
+                  "enum": [
+                    "左端",
+                    "右端",
+                    "左右の中心",
+                    "上端",
+                    "下端",
+                    "上下の中心"
+                  ]
+                },
+                "線": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "今の位置": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "px": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "根拠": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1
+                },
+                "合う数": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "項目の数": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "候補の線": {
+                  "type": "array",
+                  "minItems": 0,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "px",
+                      "項目の数"
+                    ],
+                    "properties": {
+                      "px": {
+                        "type": "number"
+                      },
+                      "項目の数": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  }
+                },
+                "写真": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "参考": {
+      "type": "array",
+      "minItems": 0,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "番号",
+          "指紋",
+          "id",
+          "画面のパス",
+          "開いた部品",
+          "容器",
+          "組",
+          "項目",
+          "種類",
+          "px",
+          "幅ごと"
+        ],
+        "properties": {
+          "番号": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "指紋": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^S[0-9]+$"
+          },
+          "画面のパス": {
+            "type": "string",
+            "pattern": "^/"
+          },
+          "開いた部品": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "容器": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "セレクタ",
+              "タグ",
+              "クラス",
+              "文字"
+            ],
+            "properties": {
+              "セレクタ": {
+                "type": "string",
+                "minLength": 1
+              },
+              "タグ": {
+                "type": "string",
+                "minLength": 1
+              },
+              "クラス": {
+                "type": "array",
+                "minItems": 0,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "文字": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1
+              }
+            }
+          },
+          "組": {
+            "type": "string",
+            "minLength": 1
+          },
+          "項目": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "セレクタ",
+                  "タグ",
+                  "クラス",
+                  "文字"
+                ],
+                "properties": {
+                  "セレクタ": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "タグ": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "クラス": {
+                    "type": "array",
+                    "minItems": 0,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "文字": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "種類": {
+            "enum": [
+              "ずれ",
+              "参考",
+              "決めてほしい線"
+            ]
+          },
+          "px": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "幅ごと": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "幅",
+                "位置",
+                "線",
+                "今の位置",
+                "px",
+                "根拠",
+                "合う数",
+                "項目の数",
+                "候補の線",
+                "写真"
+              ],
+              "properties": {
+                "幅": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "位置": {
+                  "enum": [
+                    "左端",
+                    "右端",
+                    "左右の中心",
+                    "上端",
+                    "下端",
+                    "上下の中心"
+                  ]
+                },
+                "線": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "今の位置": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "px": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "根拠": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1
+                },
+                "合う数": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "項目の数": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "候補の線": {
+                  "type": "array",
+                  "minItems": 0,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "px",
+                      "項目の数"
+                    ],
+                    "properties": {
+                      "px": {
+                        "type": "number"
+                      },
+                      "項目の数": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  }
+                },
+                "写真": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "確かめていない": {
+      "type": "array",
+      "minItems": 0,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "画面のパス",
+          "内容"
+        ],
+        "properties": {
+          "画面のパス": {
+            "type": "string",
+            "pattern": "^/"
+          },
+          "内容": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

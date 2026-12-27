@@ -359,6 +359,35 @@
       ]
     },
     {
+      "id": "checking-ui-alignment",
+      "kind": "スキル",
+      "src": "自作",
+      "ja": "画面の部品の並びと線のずれを測る",
+      "allPhases": false,
+      "phases": [
+        "単体テスト"
+      ],
+      "cat": "UI",
+      "views": [
+        "流す",
+        "記録"
+      ]
+    },
+    {
+      "id": "fixing-ui-alignment",
+      "kind": "スキル",
+      "src": "自作",
+      "ja": "測って見つけた並びと線のずれを直す",
+      "allPhases": false,
+      "phases": [
+        "製造"
+      ],
+      "cat": "UI",
+      "views": [
+        "直す"
+      ]
+    },
+    {
       "id": "setting-up-e2e-test-harness",
       "kind": "スキル",
       "src": "自作",

@@ -1,0 +1,266 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "画面の部品の記入.json の形。実行者が一時フォルダに書き、check-parts.mjs が確かめ、measure-screens.mjs が読む",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "画面"
+  ],
+  "properties": {
+    "画面": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "開く部品",
+          "見出し",
+          "入れ子",
+          "上部の帯",
+          "DESIGNの線",
+          "決まらない"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^S[0-9]+$"
+          },
+          "開く部品": {
+            "type": "array",
+            "minItems": 0,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "名前",
+                "操作",
+                "キー",
+                "セレクタ",
+                "ファイル",
+                "行",
+                "引用"
+              ],
+              "properties": {
+                "名前": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "操作": {
+                  "enum": [
+                    "クリック",
+                    "ポインタを重ねる",
+                    "キー"
+                  ]
+                },
+                "キー": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1
+                },
+                "セレクタ": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "ファイル": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "行": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "引用": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "見出し": {
+            "type": "array",
+            "minItems": 0,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "セレクタ",
+                "ファイル",
+                "行",
+                "引用"
+              ],
+              "properties": {
+                "セレクタ": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "ファイル": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "行": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "引用": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "入れ子": {
+            "type": "array",
+            "minItems": 0,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "セレクタ",
+                "ファイル",
+                "行",
+                "引用"
+              ],
+              "properties": {
+                "セレクタ": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "ファイル": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "行": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "引用": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "上部の帯": {
+            "type": "array",
+            "minItems": 0,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "セレクタ",
+                "ファイル",
+                "行",
+                "引用"
+              ],
+              "properties": {
+                "セレクタ": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "ファイル": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "行": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "引用": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "DESIGNの線": {
+            "type": "array",
+            "minItems": 0,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "容器",
+                "組",
+                "位置",
+                "px",
+                "ファイル",
+                "行",
+                "引用"
+              ],
+              "properties": {
+                "容器": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "組": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "位置": {
+                  "enum": [
+                    "左端",
+                    "右端",
+                    "左右の中心",
+                    "上端",
+                    "下端",
+                    "上下の中心"
+                  ]
+                },
+                "px": {
+                  "type": "number"
+                },
+                "ファイル": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "行": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "引用": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "決まらない": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "要素",
+                "問い",
+                "理由"
+              ],
+              "properties": {
+                "要素": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "問い": {
+                  "enum": [
+                    "開く部品",
+                    "見出し",
+                    "入れ子",
+                    "上部の帯",
+                    "DESIGNの線"
+                  ]
+                },
+                "理由": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

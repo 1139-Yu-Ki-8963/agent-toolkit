@@ -1524,6 +1524,54 @@
       "kind": "部品として使う",
       "required": true,
       "oneOf": null
+    },
+    {
+      "id": "R-131",
+      "output": "整列の指摘の一覧",
+      "input": "整列の指摘の一覧",
+      "path": "<プロジェクトのフォルダ>/e2e/reports/<画面>.整列の指摘の一覧.json",
+      "evidence": "fixing-ui-alignment/SKILL.md:31 「`<整列の指摘の一覧のパス>`(checking-ui-alignment が書く)」",
+      "from": "checking-ui-alignment",
+      "to": "fixing-ui-alignment",
+      "kind": "受け渡し",
+      "required": true,
+      "oneOf": null
+    },
+    {
+      "id": "R-132",
+      "output": "証跡のフォルダ",
+      "input": "写真の一覧.json",
+      "path": "<プロジェクトのフォルダ>/e2e/reports/作業の前後/<日時>/",
+      "evidence": "fixing-ui-alignment/SKILL.md:16 「写真は、スキル recording-screen-changes に依頼の JSON を渡して頼む。」",
+      "from": "recording-screen-changes",
+      "to": "fixing-ui-alignment",
+      "kind": "部品として使う",
+      "required": false,
+      "oneOf": null
+    },
+    {
+      "id": "R-133",
+      "output": "直しの報告",
+      "input": "前の一覧のパス",
+      "path": null,
+      "evidence": "checking-ui-alignment/SKILL.md:33 「前の一覧のパス」",
+      "from": "fixing-ui-alignment",
+      "to": "checking-ui-alignment",
+      "kind": "戻る",
+      "required": false,
+      "oneOf": null
+    },
+    {
+      "id": "R-134",
+      "output": "準備のファイル(e2e.config.ts)",
+      "input": "e2e/ のフォルダ",
+      "path": "e2e/e2e.config.ts",
+      "evidence": "checking-ui-alignment/SKILL.md:27 「直下に e2e.config.ts と lib/run-e2e.mjs と lib/users.mjs を持つ」",
+      "from": "setting-up-e2e-test-harness",
+      "to": "checking-ui-alignment",
+      "kind": "受け渡し",
+      "required": true,
+      "oneOf": null
     }
   ]
 }

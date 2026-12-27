@@ -136,6 +136,16 @@
           "cat": "UI"
         },
         {
+          "name": "checking-ui-alignment",
+          "ja": "画面の部品の並びと線のずれを測る",
+          "cat": "UI"
+        },
+        {
+          "name": "fixing-ui-alignment",
+          "ja": "測って見つけた並びと線のずれを直す",
+          "cat": "UI"
+        },
+        {
           "name": "designing-business-flow-test-scenarios",
           "ja": "業務の流れから結合と総合のテストシナリオを作る",
           "cat": "テスト"
