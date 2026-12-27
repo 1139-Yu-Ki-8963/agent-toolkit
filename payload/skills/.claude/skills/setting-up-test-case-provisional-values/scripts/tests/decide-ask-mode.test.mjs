@@ -77,6 +77,7 @@ test("10 件までは質問の文 1 つ、11 件以上は番号の順に 10 件�
   assert.deepEqual(ask(23)["質問の文の一覧"].map((x) => x["組の番号"]), [1, 2, 3]);
   const q = ask(23)["質問の文の一覧"].map((x) => x["質問の文"]);
   assert.equal(q.length, 3);
+  // 質問の文のうち、塊の見出しの行だけから仮の番号を集め、本文の中の番号を拾わないため。
   const heads = (t) => [...t.matchAll(/^\*\*仮-(\d+)\*\*$/gm)].map((m) => Number(m[1]));
   assert.deepEqual(heads(q[0]), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   assert.deepEqual(heads(q[1]), [11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
@@ -105,6 +106,7 @@ test("--仮 で聞く仮の番号を渡すと、その仮だけを聞き、聞�
   const o = ask(15, "--仮", "13,2");
   assert.equal(o["件数"], 2);
   assert.equal(o["聞き方"], "4件まで");
+  // 質問の文のうち、塊の見出しの行だけから仮の番号を集め、本文の中の番号を拾わないため。
   const heads = [...o["質問の文の一覧"][0]["質問の文"].matchAll(/^\*\*仮-(\d+)\*\*$/gm)].map((m) => Number(m[1]));
   assert.deepEqual(heads, [2, 13]);
   const d = setupMaterials(3);

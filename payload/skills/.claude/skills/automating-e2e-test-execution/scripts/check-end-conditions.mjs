@@ -15,13 +15,13 @@
 // 条件ごとに、違反の行と「終わりの条件 <名前>: 終了コード <値>」の行を出す。秘密の値は出さない。
 import fs from 'node:fs';
 import path from 'node:path';
-import { parseEnv } from 'node:util';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { maskText } from './read-masked.mjs';
 import { e2ePath, tryFileOwner, TRY_UNKNOWN } from './e2e-layout.mjs';
 import { validateSort } from './check-sort-record-json.mjs';
 import { caseJsonPath, loadCaseFile, caseTable, sortTable, matchTables, placeFile, sortFile, matchFile, planFile, readJson as readJsonFile, notRunRow, validate, heldRows } from './test-cases.mjs';
+import { PROPOSAL, RESULTS, Unreadable, list, SKIP, readSecrets, hasSecret, secretEntries, secretProblems } from './e2e-code-scan.mjs';
 
 const [stage] = process.argv.slice(2);
 // 中止するときに、理由とユーザーが次にすることの 2 行を標準エラーに出す。
@@ -35,28 +35,21 @@ if (!stage) { console.error('呼び出しの誤り: check-end-conditions.mjs <�
 // 置き場のパスは、3 つのスキルが同じ中身で持つ定義 assets/e2e-layout.json から取る。
 // 定義のフォルダのパスは末尾に / を持つので、ファイルの名前を / でつなぐために末尾の / を外す。
 const CASES = e2ePath('.', 'cases/<工程>/', { 工程: stage }).replace(/\/$/, '');
-const RESULTS = e2ePath('.', 'work/results/**');
 const PLACE = placeFile('.', stage);
 let MD = PLACE;
 try { MD = caseJsonPath('.', stage); } catch { MD = PLACE; }
 const SORT = sortFile('.', stage);
 const MATCH = matchFile('.', stage);
-const PROPOSAL = 'テストケースの修正の提案';
 // 実行しない行の提案の根拠の頭の語(手順をこの e2e の道具でそのまま行えない行と、前提条件の「画面:」の URL をテストケースが決めていない行)。
 const NOT_RUN = ['テストケースの手順を、この e2e の道具ではそのまま行えない', 'テストケースが画面の URL を決めていない'];
 // 判定者を追加しても、はいといいえが同数のまま残った行の提案の根拠の頭の語。
 const SPLIT = '判定が割れたまま';
 const STATIC = path.join(path.dirname(fileURLToPath(import.meta.url)), 'check-test-files.mjs');
-class Unreadable extends Error {}
 let errors = [];
 const notes = [];
 const fail = (m) => errors.push(m);
 const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch (e) { throw new Unreadable(`読めない: ${p}(${e.code})`); } };
 const readJson = (p) => { const s = read(p); try { return JSON.parse(s); } catch { throw new Unreadable(`JSON の形でない: ${p}`); } };
-const list = (d) => { try { return fs.readdirSync(d); } catch (e) { throw new Unreadable(`読めない: ${d}(${e.code})`); } };
-// 依存のパッケージ、npm のキャッシュ、git の記録、ログインの状態のフォルダを、パスの最後の名前で見分けて読まないため。
-const SKIP = /(^|[\\/])(node_modules|\.npm-cache|\.git|sessions)$/;
-
 // フォルダの下のファイルを集める。依存のフォルダとログインの状態のフォルダは読まない。
 function walk(roots) {
   const out = [];
@@ -97,60 +90,7 @@ const values = (t, name) => { const c = col(t, name); return c < 0 ? [] : t.rows
 // 表の行を、列の名前を鍵にした組にする。
 const objs = (t) => t.rows.map((r) => Object.fromEntries(t.cols.map((c, k) => [c, r[k] ?? ''])));
 const results = (files) => files.flatMap((f) => (readJson(f).run?.results ?? []).filter((x) => x.selected));
-// ── secrets の利用者の読み取り。check-preparation-gates.mjs、check-test-files.mjs、check-end-conditions.mjs に、ここから readSecrets までを同じ形で写す。──
-// 秘密は secrets/ の 2 つのファイル(users.env は使う人が置く既にある利用者、generated.env はスクリプトが書く追加した利用者)だけに置き、スクリプトだけが読む。
-// どちらも、利用者ごとに E2E_USER_<名前>_ID、_ROLE、_PASSWORD の 3 行を持つ。<名前> は英大文字と数字と _、_ROLE はテストケースの「だれ:」の呼び名。
-const SECRET_FILES = [e2ePath('.', 'secrets/users.env'), e2ePath('.', 'secrets/generated.env')];
-// 変数の名前から利用者の <名前> と欄を取り出し、形の違う変数を見つけるため
-const USER_VAR = /^E2E_USER_([A-Z0-9_]+)_(ID|ROLE|PASSWORD)$/;
-// 2 つのファイルを node:util の parseEnv で読む。ないファイルは、利用者のいないファイルとする。読めないとき(EPERM ほか)は、ファイルと理由の符号を持つ誤りを投げる
-// (呼ぶ側が終了コード 2 にし、ユーザーに実行を頼むため)。値は返すだけで、出さない。
-// 戻り値: { files: [{ file, exists, pairs }](pairs は [変数の名前, 値] の配列)、users: [{ key, name, role, id, password, file }] }。
-// users は users.env が先、ファイルの中は <名前> の順。name は <名前> を英小文字にし、_ を - にした利用者の名前(ログインの状態の名前)。
-function readSecrets() {
-  const files = [];
-  const users = [];
-  for (const file of SECRET_FILES) {
-    let text;
-    try { text = fs.readFileSync(file, 'utf8'); } catch (e) {
-      if (e.code === 'ENOENT') { files.push({ file, exists: false, pairs: [] }); continue; }
-      throw new Error(`${file} を読めない(${e.code})`);
-    }
-    const pairs = Object.entries(parseEnv(text));
-    files.push({ file, exists: true, pairs });
-    const get = (key, k) => pairs.find(([n]) => n === `E2E_USER_${key}_${k}`)?.[1] ?? '';
-    // 利用者を、ファイルの中の <名前> の順に 1 人ずつ数えるため
-    const keys = [...new Set(pairs.map(([n]) => n.match(USER_VAR)?.[1]).filter(Boolean))].sort();
-    // ログインの状態の名前と、呼び名で利用者を引く lib/users.mjs と同じ名前にするため
-    for (const key of keys) users.push({ key, name: key.toLowerCase().replaceAll('_', '-'), role: get(key, 'ROLE'), id: get(key, 'ID'), password: get(key, 'PASSWORD'), file });
-  }
-  return { files, users };
-}
-// 利用者 u の ID と _ROLE の字。
-const ownOf = (u) => [u.id, u.role].filter((v) => typeof v === 'string' && v !== '');
-// 字 text が秘密の値 v を含むかを返す。v を含む同じ利用者の ID と _ROLE の字(own)を text から除いてから探す(setting-up-e2e-test-data の確かめ secrets の hasSecret と同じ)。
-// パスワード keeper と同じ利用者の役割 shop_keeper のような、利用者自身の ID と役割の字の中の一致を違反にせず、ほかの所に出た値は見つけるため
-const hasSecret = (text, v, own) => own.filter((o) => o !== v && o.includes(v)).reduce((t, o) => t.split(o).join(''), text).includes(v);
-// 探す秘密の値(利用者の _ID と _PASSWORD の 6 字以上の値)を、[値, 同じ利用者の ID と _ROLE の字] の配列で返す(setting-up-e2e-test-data の確かめ secrets と同じ)。
-// ID が利用者の名前と同じ字のとき(追加した利用者の ID は名前と同じ字になる)は、名前は出してよい字なので、その ID は探さない。
-const secretEntries = (s) => s.users.flatMap((u) => [u.id === u.name ? '' : u.id, u.password].filter((v) => typeof v === 'string' && v.length >= 6).map((v) => [v, ownOf(u)]));
-// 2 つのファイルの形の違反を、ファイルと <名前> と変数の名前だけで返す(値は出さない)。
-// 変数は E2E_USER_<名前>_ID、_ROLE、_PASSWORD のどれかの形で、利用者ごとに 3 行が空でない値を持ち、同じ <名前> は 1 つのファイルだけにあり、パスワードは 6 字以上。
-// generated.env の利用者は、<名前> が E2E_ で始まり、ID が e2e- で始まる。
-function secretProblems(s) {
-  const out = [];
-  // secrets/ のファイルが、利用者ごとの 3 行の形だけを持つようにするため
-  for (const { file, pairs } of s.files) for (const [n] of pairs) if (!USER_VAR.test(n)) out.push(`${file}: 変数 ${n} が、E2E_USER_<名前>_ID、_ROLE、_PASSWORD のどれの形でもない`);
-  const where = new Map();
-  for (const u of s.users) {
-    if (where.has(u.key) && where.get(u.key) !== u.file) out.push(`利用者 ${u.key}: ${where.get(u.key)} と ${u.file} の両方にある(1 つのファイルだけに置く)`);
-    where.set(u.key, u.file);
-    for (const k of ['ID', 'ROLE', 'PASSWORD']) if (!u[k.toLowerCase()]) out.push(`${u.file}: 利用者 ${u.key} の E2E_USER_${u.key}_${k} がないか、値が空(利用者ごとに _ID、_ROLE、_PASSWORD の 3 行を置く)`);
-    if (u.password && u.password.length < 6) out.push(`${u.file}: 利用者 ${u.key} のパスワードが 6 字より短い(e2e は 6 字より短いパスワードを止める)`);
-    if (u.file === SECRET_FILES[1] && (!u.key.startsWith('E2E_') || (u.id && !u.id.startsWith('e2e-')))) out.push(`${u.file}: 追加した利用者 ${u.key} の <名前> が E2E_ で始まらないか、ID が e2e- で始まらない`);
-  }
-  return out;
-}
+// ── secrets の利用者の読み取り。check-preparation-gates.mjs、check-test-files.mjs、check-end-conditions.mjs が同じ形で使う。共通の関数は e2e-code-scan.mjs が持つ。──
 // ── secrets の利用者の読み取り、ここまで ──
 // 前提条件の「だれ:」の呼び名か「データ:」が仮-番号を持つか(テストケースが利用者かデータを決めていない行)。check-preparation-gates.mjs の untriedRows と同じ条件。
 const undecidedPerson = (pre) => /仮-\d+/.test(String(pre ?? '').match(/だれ: ([^。]+)。/)?.[1] ?? '') || /仮-\d+/.test(String(pre ?? '').match(/データ: (.+)。\s*$/)?.[1] ?? '');

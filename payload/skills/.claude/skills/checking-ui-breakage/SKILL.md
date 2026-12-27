@@ -194,53 +194,21 @@ e2e/reports/会員の一覧.崩れの指摘の一覧.json の崩れが、直っ�
 
 ## 前提ツール
 
-| ツール | 区分 | 版 | 有無を見るファイル | ツールの有無を確かめるコマンド | そのツールのコマンドを実行する step |
-|---|---|---|---|---|---|
-| node | 前提 | なし | なし | `node --version` | 1-2、1-4、2-2 から 2-4、3-1、3-2、3-4、3-6、4-1、4-2、4-4、4-5、4-6、4-8、4-9、5-1、5-2、5-4、5-6、6-1、6-2、6-4、6-6、6-7、7-1 から 7-3、8-1、8-3、8-5 から 8-7、8-9 から 8-12、9-1、9-3、9-7、10-1 |
-| npm | 前提 | なし | なし | `npm --version` | 1-4、4-4、6-1、6-2、6-7、7-3 |
-| playwright | スキルごとのツール | 1.65.1 | cli.js | `node -e "const f=require('fs'),p=require('path'),d=p.join(process.argv[1],'node_modules',process.argv[2]);process.exit(f.existsSync(p.join(d,process.argv[3]))&&JSON.parse(f.readFileSync(p.join(d,'package.json'),'utf8')).version===process.argv[4]?0:1)" "<ツールのフォルダ>" playwright cli.js 1.65.1` | 4-1、6-1、6-2、6-7、7-2 |
-| @playwright/browser-chromium | スキルごとのツール | 1.65.1 | install.js | `node -e "const f=require('fs'),p=require('path'),m=p.join(process.argv[1],'node_modules'),d=p.join(m,process.argv[2]),has=x=>!!x&&f.existsSync(x);process.exit(has(p.join(d,process.argv[3]))&&JSON.parse(f.readFileSync(p.join(d,'package.json'),'utf8')).version===process.argv[4]&&has(require(p.join(m,'playwright')).chromium.executablePath())&&has(require(p.join(m,'playwright-core','lib','coreBundle')).registry.registry.findExecutable('chromium-headless-shell').executablePath())?0:1)" "<ツールのフォルダ>" @playwright/browser-chromium install.js 1.65.1` | 4-1、6-1、6-2、6-7、7-2 |
-| ajv | スキルごとのツール | 8.20.0 | dist/ajv.js | `node -e "const f=require('fs'),p=require('path'),d=p.join(process.argv[1],'node_modules',process.argv[2]);process.exit(f.existsSync(p.join(d,process.argv[3]))&&JSON.parse(f.readFileSync(p.join(d,'package.json'),'utf8')).version===process.argv[4]?0:1)" "<ツールのフォルダ>" ajv dist/ajv.js 8.20.0` | 2-4、3-2、4-2、4-6、4-9、5-2、6-2、8-1、8-6、8-7、8-9、9-7 |
-| ajv-formats | スキルごとのツール | 3.0.1 | dist/index.js | `node -e "const f=require('fs'),p=require('path'),d=p.join(process.argv[1],'node_modules',process.argv[2]);process.exit(f.existsSync(p.join(d,process.argv[3]))&&JSON.parse(f.readFileSync(p.join(d,'package.json'),'utf8')).version===process.argv[4]?0:1)" "<ツールのフォルダ>" ajv-formats dist/index.js 3.0.1` | 8-6、8-9、9-7 |
-| ajv-keywords | スキルごとのツール | 5.1.0 | dist/index.js | `node -e "const f=require('fs'),p=require('path'),d=p.join(process.argv[1],'node_modules',process.argv[2]);process.exit(f.existsSync(p.join(d,process.argv[3]))&&JSON.parse(f.readFileSync(p.join(d,'package.json'),'utf8')).version===process.argv[4]?0:1)" "<ツールのフォルダ>" ajv-keywords dist/index.js 5.1.0` | 8-6、8-9、9-7 |
-| mustache | スキルごとのツール | 4.2.0 | mustache.js | `node -e "const f=require('fs'),p=require('path'),d=p.join(process.argv[1],'node_modules',process.argv[2]);process.exit(f.existsSync(p.join(d,process.argv[3]))&&JSON.parse(f.readFileSync(p.join(d,'package.json'),'utf8')).version===process.argv[4]?0:1)" "<ツールのフォルダ>" mustache mustache.js 4.2.0` | 4-2、8-3、8-5 |
-| parse5 | スキルごとのツール | 8.1.1 | dist/index.js | `node -e "const f=require('fs'),p=require('path'),d=p.join(process.argv[1],'node_modules',process.argv[2]);process.exit(f.existsSync(p.join(d,process.argv[3]))&&JSON.parse(f.readFileSync(p.join(d,'package.json'),'utf8')).version===process.argv[4]?0:1)" "<ツールのフォルダ>" parse5 dist/index.js 8.1.1` | 3-1、5-2 |
-| es-module-lexer | スキルごとのツール | 3.0.5 | dist/lexer.cjs | `node -e "const f=require('fs'),p=require('path'),d=p.join(process.argv[1],'node_modules',process.argv[2]);process.exit(f.existsSync(p.join(d,process.argv[3]))&&JSON.parse(f.readFileSync(p.join(d,'package.json'),'utf8')).version===process.argv[4]?0:1)" "<ツールのフォルダ>" es-module-lexer dist/lexer.cjs 3.0.5` | 3-1、3-2、5-2 |
+| ツール | 区分 | 版 | 有無を見るファイル | そのツールのコマンドを実行する step |
+|---|---|---|---|---|
+| node | 前提 | なし | なし | 1-2、1-4、2-2 から 2-4、3-1、3-2、3-4、3-6、4-1、4-2、4-4、4-5、4-6、4-8、4-9、5-1、5-2、5-4、5-6、6-1、6-2、6-4、6-6、6-7、7-1 から 7-3、8-1、8-3、8-5 から 8-7、8-9 から 8-12、9-1、9-3、9-7、10-1 |
+| npm | 前提 | なし | なし | 1-4、4-4、6-1、6-2、6-7、7-3 |
+| playwright | スキルごとのツール | 1.65.1 | cli.js | 4-1、6-1、6-2、6-7、7-2 |
+| @playwright/browser-chromium | スキルごとのツール | 1.65.1 | install.js | 4-1、6-1、6-2、6-7、7-2 |
+| ajv | スキルごとのツール | 8.20.0 | dist/ajv.js | 2-4、3-2、4-2、4-6、4-9、5-2、6-2、8-1、8-6、8-7、8-9、9-7 |
+| ajv-formats | スキルごとのツール | 3.0.1 | dist/index.js | 8-6、8-9、9-7 |
+| ajv-keywords | スキルごとのツール | 5.1.0 | dist/index.js | 8-6、8-9、9-7 |
+| mustache | スキルごとのツール | 4.2.0 | mustache.js | 4-2、8-3、8-5 |
+| parse5 | スキルごとのツール | 8.1.1 | dist/index.js | 3-1、5-2 |
+| es-module-lexer | スキルごとのツール | 3.0.5 | dist/lexer.cjs | 3-1、3-2、5-2 |
 
-インストールの方法:
-
-OS の見分け方:
-
-| Platform の値 | OS |
-|---|---|
-| `darwin` | macOS |
-| `linux` | Linux |
-| `win32` | Windows |
-
-OS ごとのインストールのコマンド:
-
-npm は、node と一緒に入るので、node の行のコマンドで入れる。
-スキルごとのツールの行の「先に書くファイル」の `package.json` は、版を `^` も `~` も付けない固定で書いた 8 つのツールの一覧で、`assets/tools.package.json` と同じ中身とする。最初の行の `npm install` が、この `package.json` の 8 つをまとめて入れる。
 `@playwright/browser-chromium` は、npm の install script(`install.js`)が、Chromium の本体とヘッドレス版(画面を出さずに測るときに起動する版)と ffmpeg を公式の配布元から取る。Chromium の本体は、利用者のホームのフォルダの下の playwright のキャッシュのフォルダに入る。
-`--cache` は、npm のキャッシュをツールのフォルダの `.npm-cache/` に置き、利用者のホームのフォルダの npm のキャッシュに書かないようにする。
 サンドボックスを使っているときは、スキルごとのツールのインストールのコマンドと、step 1-4 の承認と組み直しのコマンドを、初めから step 1-5 でユーザーに実行を頼む。インストールできないときは、npm がネットワークにつながることと、`.npmrc` の install script を止める設定(`ignore-scripts`)が `false` であることを確かめる。
-
-| OS | ツール | インストールのコマンド | 先に書くファイル |
-|---|---|---|---|
-| macOS | node | `brew --version && brew install node` | なし |
-| Linux | node | `brew --version && brew install node` | なし |
-| Windows | node | `winget install OpenJS.NodeJS.LTS` | なし |
-| macOS | npm | `brew --version && brew install node` | なし |
-| Linux | npm | `brew --version && brew install node` | なし |
-| Windows | npm | `winget install OpenJS.NodeJS.LTS` | なし |
-| すべての OS | playwright | `npm install --prefix "<ツールのフォルダ>" playwright@1.65.1 --cache "<ツールのフォルダ>/.npm-cache" --save-exact` | `package.json`(中身: `{"dependencies":{"@playwright/browser-chromium":"1.65.1","ajv":"8.20.0","ajv-formats":"3.0.1","ajv-keywords":"5.1.0","es-module-lexer":"3.0.5","mustache":"4.2.0","parse5":"8.1.1","playwright":"1.65.1"}}`) |
-| すべての OS | @playwright/browser-chromium | `npm install --prefix "<ツールのフォルダ>" @playwright/browser-chromium@1.65.1 --cache "<ツールのフォルダ>/.npm-cache" --save-exact` | `package.json`(中身: `{"dependencies":{"@playwright/browser-chromium":"1.65.1","ajv":"8.20.0","ajv-formats":"3.0.1","ajv-keywords":"5.1.0","es-module-lexer":"3.0.5","mustache":"4.2.0","parse5":"8.1.1","playwright":"1.65.1"}}`) |
-| すべての OS | mustache | `npm install --prefix "<ツールのフォルダ>" mustache@4.2.0 --cache "<ツールのフォルダ>/.npm-cache" --save-exact` | `package.json`(中身: `{"dependencies":{"@playwright/browser-chromium":"1.65.1","ajv":"8.20.0","ajv-formats":"3.0.1","ajv-keywords":"5.1.0","es-module-lexer":"3.0.5","mustache":"4.2.0","parse5":"8.1.1","playwright":"1.65.1"}}`) |
-| すべての OS | ajv | `npm install --prefix "<ツールのフォルダ>" ajv@8.20.0 --cache "<ツールのフォルダ>/.npm-cache" --save-exact` | `package.json`(中身: `{"dependencies":{"@playwright/browser-chromium":"1.65.1","ajv":"8.20.0","ajv-formats":"3.0.1","ajv-keywords":"5.1.0","es-module-lexer":"3.0.5","mustache":"4.2.0","parse5":"8.1.1","playwright":"1.65.1"}}`) |
-| すべての OS | ajv-formats | `npm install --prefix "<ツールのフォルダ>" ajv-formats@3.0.1 --cache "<ツールのフォルダ>/.npm-cache" --save-exact` | `package.json`(中身: `{"dependencies":{"@playwright/browser-chromium":"1.65.1","ajv":"8.20.0","ajv-formats":"3.0.1","ajv-keywords":"5.1.0","es-module-lexer":"3.0.5","mustache":"4.2.0","parse5":"8.1.1","playwright":"1.65.1"}}`) |
-| すべての OS | ajv-keywords | `npm install --prefix "<ツールのフォルダ>" ajv-keywords@5.1.0 --cache "<ツールのフォルダ>/.npm-cache" --save-exact` | `package.json`(中身: `{"dependencies":{"@playwright/browser-chromium":"1.65.1","ajv":"8.20.0","ajv-formats":"3.0.1","ajv-keywords":"5.1.0","es-module-lexer":"3.0.5","mustache":"4.2.0","parse5":"8.1.1","playwright":"1.65.1"}}`) |
-| すべての OS | parse5 | `npm install --prefix "<ツールのフォルダ>" parse5@8.1.1 --cache "<ツールのフォルダ>/.npm-cache" --save-exact` | `package.json`(中身: `{"dependencies":{"@playwright/browser-chromium":"1.65.1","ajv":"8.20.0","ajv-formats":"3.0.1","ajv-keywords":"5.1.0","es-module-lexer":"3.0.5","mustache":"4.2.0","parse5":"8.1.1","playwright":"1.65.1"}}`) |
-| すべての OS | es-module-lexer | `npm install --prefix "<ツールのフォルダ>" es-module-lexer@3.0.5 --cache "<ツールのフォルダ>/.npm-cache" --save-exact` | `package.json`(中身: `{"dependencies":{"@playwright/browser-chromium":"1.65.1","ajv":"8.20.0","ajv-formats":"3.0.1","ajv-keywords":"5.1.0","es-module-lexer":"3.0.5","mustache":"4.2.0","parse5":"8.1.1","playwright":"1.65.1"}}`) |
 
 日本語と絵文字の書体は、前提ツールの表に挙げず、点検に使うブラウザが描けない文字があるときだけ、step 6-1、6-2、6-7 で中止して入れ方を示す。
 
@@ -267,36 +235,23 @@ Linux の行のコマンドは、管理者の権限を求める。
 
 ### step 1-2 前提ツールがあるかを探す [固定]
 
-コマンドを実行するツールで `node -p "require('fs').realpathSync(process.argv[1]).split(require('path').sep).join('/')+'/.tools'" "<SKILL.md があるフォルダ>"` を実行し、その出力を「ツールのフォルダのパス」にする。
-終了コードが 0 でないときは、中止する。理由: ツールのフォルダのパスを決められない。ユーザーが次にすること: node を入れてから、もう一度実行する。
-「前提ツール」の章の表の 1 行ごとに、コマンドを実行するツールで「ツールの有無を確かめるコマンド」を実行し、終了コードが 0 でないツールの名前と区分を「不足しているツールの一覧」に入れる。
-区分が「スキルごとのツール」の行のコマンドの `<ツールのフォルダ>` は、「ツールのフォルダのパス」で置き換えて実行する。
-「不足しているツールの一覧」が 0 件 → step 2-1、1 件以上 → step 1-3。
+node のコマンドがないときは、中止する。理由: node がない。ユーザーが次にすること: node を、macOS と Linux は Homebrew の `node` で、Windows は `winget install OpenJS.NodeJS.LTS` で入れてから、もう一度実行する。
+`node "<SKILL.md があるフォルダ>/scripts/check-tools.mjs" "<SKILL.md があるフォルダ>"` を実行し、標準出力の「ツールのフォルダ:」「不足しているツール:」「質問に追加する文:」の行の値を、「ツールのフォルダのパス」「不足しているツールの名前の一覧」「質問に追加する文」にする。
+終了コード 0 → step 2-1、1(標準出力に「不足しているツール:」の行がある)→ step 1-3、ほか → 中止(理由と次にすることは、スクリプトが標準エラーに出す)。
 
 ### step 1-3 不足している前提ツールをインストールするかをユーザーに聞く [ユーザー確認]
 
-質問: <不足しているツールの名前の一覧> がないか、版が表と違います。インストールしますか。スキルごとのツールは、"<ツールのフォルダ>" に入ります。そのフォルダに、.gitignore、package.json、package-lock.json、node_modules/ ができます。npm が @playwright/browser-chromium の install script(ブラウザの本体を取得する処理)を止めたときは、このパッケージの install script だけを承認して実行します。(1 つだけ選ぶ。選択肢にない回答: 同じ質問をもう一度表示する)
+質問: <不足しているツールの名前の一覧> がないか、版が表と違います。インストールしますか。スキルごとのツールは、"<ツールのフォルダのパス>" に入ります。そのフォルダに、.gitignore、package.json、package-lock.json、node_modules/ ができます。<質問に追加する文。「なし」のときは、何も追加しない>(1 つだけ選ぶ。選択肢にない回答: 同じ質問をもう一度表示する)
 - インストールする(推奨)→ step 1-4。理由: 1-2、1-4、2-2 から 2-4、3-1、3-2、3-4、3-6、4-1、4-2、4-4、4-5、4-6、4-8、4-9、5-1、5-2、5-4、5-6、6-1、6-2、6-4、6-6、6-7、7-1 から 7-3、8-1、8-3、8-5 から 8-7、8-9 から 8-12、9-1、9-3、9-7、10-1 の実行に、このツールが要るため。
 - やめる → 中止。理由: <不足しているツールの名前の一覧> がないか、版が表と違う。ユーザーが次にすること: インストールしてから、もう一度実行する。
 
 ### step 1-4 不足している前提ツールをインストールする [固定]
 
-`SKILL.md` の「## 前提ツール」の章の「インストールの方法:」の 2 つの表を使う。
-セッションの環境の情報の Platform の値を、「OS の見分け方:」の表で OS に対応させ、実行している OS とする。Platform の値が表にないときと、Platform がないときは、「表にない OS」とする。
-区分が「前提」の件が 1 件以上あり、実行している OS が「表にない OS」のときは、中止する。理由: OS を見分けられない。ユーザーが次にすること: <不足しているツールの名前の一覧> を自分でインストールしてから、もう一度実行する。
-区分が「前提」の 1 件ごとに、「OS ごとのインストールのコマンド:」の表の、OS の列が実行している OS か「すべての OS」で、ツールの列がその件の行の「インストールのコマンド」を、コマンドを実行するツールで実行する。
-その行がないときは、中止する。理由: <ツールの名前> の、<実行している OS> のインストールのコマンドが、インストールの方法の表にない。ユーザーが次にすること: <ツールの名前> を自分でインストールしてから、もう一度実行する。
-区分が「スキルごとのツール」の件が 1 件以上あるときは、コマンドを実行するツールで `node -e "const fs=require('fs');fs.mkdirSync(process.argv[1],{recursive:true});fs.writeFileSync(process.argv[1]+'/.gitignore','*\n')" "<ツールのフォルダ>"` を実行し、ツールのフォルダと `.gitignore` を作る。
-終了コードが 0 でないときは、中止する。理由: ツールのフォルダを作れない。ユーザーが次にすること: <ツールのフォルダ> に書けるかを確かめてから、もう一度実行する。
-区分が「スキルごとのツール」の 1 件ごとに、その行の「先に書くファイル」が「なし」でなければ、その名前と中身で、ファイルを書くツールで、ツールのフォルダの直下に書く。
-区分が「スキルごとのツール」の 1 件ごとに、その行の「インストールのコマンド」の `<ツールのフォルダ>` を「ツールのフォルダのパス」で置き換えて、コマンドを実行するツールで実行する。
-区分が「スキルごとのツール」の件が 1 件以上あるときは、すべての件の「インストールのコマンド」を実行したあとに、`@playwright/browser-chromium` の行の「ツールの有無を確かめるコマンド」を実行する。
-終了コードが 0 でないときは、次の 2 つのコマンドを、コマンドを実行するツールで、この順に実行する(npm の版によっては、依存の install script が承認するまで動かず、ブラウザの本体が入らないため)。1 つ目の終了コードが 0 でないときは、括弧の中の別名のコマンドを実行する。どの終了コードでも、2 つ目のコマンドを実行して次の行へ進む。
-- `npm install-scripts approve @playwright/browser-chromium --prefix "<ツールのフォルダ>" --cache "<ツールのフォルダ>/.npm-cache"`(`install-scripts` がない版の npm では、別名の `npm approve-scripts @playwright/browser-chromium --prefix "<ツールのフォルダ>" --cache "<ツールのフォルダ>/.npm-cache"`)
-- `npm rebuild @playwright/browser-chromium --prefix "<ツールのフォルダ>" --cache "<ツールのフォルダ>/.npm-cache"`
-すべての件を入れたあとに、「前提ツール」の章の表の 1 行ごとに「ツールの有無を確かめるコマンド」を実行する。
-終了コードが 0 でないツールがあるときは、中止する。理由: <インストールできなかったツールの名前の一覧> をインストールできなかった。ユーザーが次にすること: 自分でインストールしてから、もう一度実行する。
-すべての件の終了コードが 0 → step 2-1。
+`node "<SKILL.md があるフォルダ>/scripts/check-tools.mjs" "<SKILL.md があるフォルダ>" --prepare` を実行し、ツールのフォルダを作る。
+終了コード 0 → 次の行、ほか → 中止(理由と次にすることは、スクリプトが標準エラーに出す)。
+標準出力に並んだインストールのコマンドを、どの終了コードでも上から順に、コマンドを実行するツールですべて実行したあとに、`node "<SKILL.md があるフォルダ>/scripts/check-tools.mjs" "<SKILL.md があるフォルダ>" --installed` を実行し、すべての前提ツールを確かめ直す。
+終了コード 3 のときは、標準出力に並んだコマンドを、どの終了コードでも上から順に実行し、`--installed` を `--installed-again` に替えて、もう一度確かめ直す。
+終了コード 0 → step 2-1、ほか → 中止(理由と次にすることは、スクリプトが標準エラーに出す)。
 
 ### step 1-5 サンドボックスが止めたコマンドの実行をユーザーに頼む [ユーザー確認]
 

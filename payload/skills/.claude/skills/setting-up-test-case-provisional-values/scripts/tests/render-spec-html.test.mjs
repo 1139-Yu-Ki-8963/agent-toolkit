@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: render-spec-html.mjs が、HTML を書いたときは欄「変更なし」を false、同じ中身で書かなかったときは true で出し、違う中身の HTML があるときは --yes がなければ終了コード 3 で止まり、--yes があれば上書きし、引数が違うときは終了コード 2 で止まることを確かめる
+// 目的: render-spec-html.mjs が、HTML を書いたときは欄「変更なし」を false、同じ中身で書かなかったときは終了コード 3 と true で出し、違う中身の HTML があるときは --yes がなければ終了コード 4 で止まり、--yes があれば上書きし、引数が違うときは終了コード 2 で止まることを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: このテストの 1 つ上の render-spec-html.mjs と render-html.js、このテストの black-box-samples/ の見本
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -27,16 +27,16 @@ test('新しく書いたとき、変更なしは false で、終了コードは 
   assert.ok(fs.existsSync(html));
 });
 
-test('同じ中身のとき、書き直さず、変更なしは true', () => {
+test('同じ中身のとき、書き直さず、終了コード 3 で、変更なしは true', () => {
   const r = run(sample, html);
-  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.status, 3, r.stderr);
   assert.deepEqual(JSON.parse(r.stdout), { '変更なし': true });
 });
 
-test('違う中身の HTML があって --yes がないとき、終了コード 3 で止まり、HTML を書き換えない', () => {
+test('違う中身の HTML があって --yes がないとき、終了コード 4 で止まり、HTML を書き換えない', () => {
   fs.writeFileSync(html, '違う中身');
   const r = run(sample, html);
-  assert.equal(r.status, 3);
+  assert.equal(r.status, 4);
   assert.equal(fs.readFileSync(html, 'utf8'), '違う中身');
 });
 

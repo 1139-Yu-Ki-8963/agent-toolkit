@@ -146,10 +146,14 @@ test('幅 1280px: 上の欄の表、手順と期待結果の表、結果の記�
 test('期待結果は、文ごとに 1 行にし、「」で囲んだ名前が 4 つ以上続く文だけを「次の <個数> 個」の行と名前の箇条書きに分け、字を変えない', () => {
   const d = manyStepsDoc();
   const { html } = render(d);
+  // ほかのテストケースのモーダルの字で合格しないように、1 件のモーダルだけを切り出すため。
   const tpl = html.match(new RegExp('<template id="[^"]*' + d.テストケース[0].ID.toLowerCase() + '"[^>]*>[\\s\\S]*?</template>'))[0];
+  // 期待結果の列だけを、手順の順に取り出すため。
   const cells = [...tpl.match(/<table class="tbl steps">[\s\S]*?<\/table>/)[0].matchAll(/<tr><td class="mono dim">\d+<\/td><td>[\s\S]*?<\/td><td>([\s\S]*?)<\/td><\/tr>/g)].map((x) => x[1]);
   assert.equal(cells.length, 15, '手順の表は、手順と同じ 15 行');
+  // 画面で読める字と元の字を比べるため、タグを除き、置き換えた記号を元に戻す。
   const text = (s) => s.replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  // 箇条書きにした名前と、その前の文を、分けて比べるため。
   const lines = (cell) => [...cell.matchAll(/<div class="exp-line[^"]*">([\s\S]*?)<\/div>/g)].map((x) => ({ head: text(x[1].replace(/<ul class="exp-names">[\s\S]*?<\/ul>/, '')), names: [...(x[1].match(/<ul class="exp-names">([\s\S]*?)<\/ul>/) || ['', ''])[1].matchAll(/<li>([\s\S]*?)<\/li>/g)].map((y) => text(y[1])), after: /^<div class="exp-line after-list">/.test(x[0]) }));
   // 手順 1: 「次の 5 個」の行と 5 つの箇条書き、そのあとの文は点線で区切った 2 行目
   const one = lines(cells[0]);
@@ -169,6 +173,7 @@ test('期待結果は、文ごとに 1 行にし、「」で囲んだ名前が 4
 test('帯の工程は札で出し、見出し「結果の記録」は、手順と期待結果の表のあと、結果の記録の表の上に置く', () => {
   const d = manyStepsDoc();
   const { html } = render(d);
+  // ほかのテストケースのモーダルの字で合格しないように、1 件のモーダルだけを切り出すため。
   const tpl = html.match(new RegExp('<template id="[^"]*' + d.テストケース[0].ID.toLowerCase() + '"[^>]*>[\\s\\S]*?</template>'))[0];
   assert.ok(/<header class="mtop">[\s\S]*<span class="m-stage">/.test(tpl.match(/<header class="mtop">[\s\S]*?<\/header>/)[0]), '帯の中に工程の札がある');
   const head = tpl.indexOf('<h3>結果の記録</h3>');
@@ -178,13 +183,16 @@ test('帯の工程は札で出し、見出し「結果の記録」は、手順�
 
 test('実施した環境の 1 行は、集計の箱の下に出て、E2E の道具はモーダルの詳しい記録の中だけに出る', () => {
   const { html } = render(longTargetDoc());
+  // 環境の行の字だけを、前後の説明の文と分けて比べるため。
   const line = html.match(/<p class="note" data-env-line>([^<]*)<\/p>/);
   assert.ok(line, '環境の行がある');
   assert.equal(line[1], '実施した環境: chromium 120.0 / e2e 1.2.3');
   assert.ok(html.indexOf('data-env-line') > html.indexOf('消化率は、'), '数え方の説明の 1 行の下');
   assert.ok(html.indexOf('data-env-line') < html.indexOf('data-filter') || html.indexOf('data-env-line') < html.indexOf('class="filters"'), '絞り込みのボタンの上');
+  // 道具の版を持つモーダルだけを選び、中と外の字を分けて確かめるため。
   const tpl = html.match(/<template id="[^"]+-tc-\d+"[^>]*>[\s\S]*?<\/template>/g).find((t) => t.includes('e2e 1.2.3'));
   assert.ok(tpl, 'e2e の版は、モーダルの中にある');
+  // 詳しい記録の中の字を除き、開かなくても見える字だけを確かめるため。
   const outside = tpl.replace(/<details class="more">[\s\S]*?<\/details>/, '').replace(/<[^>]+>/g, '');
   assert.ok(!outside.includes('e2e 1.2.3'), '詳しい記録の外に、E2E の道具を出さない');
   assert.ok(tpl.includes('<dt>ブラウザ</dt>') && !tpl.includes('<dt>実施した環境</dt>'));

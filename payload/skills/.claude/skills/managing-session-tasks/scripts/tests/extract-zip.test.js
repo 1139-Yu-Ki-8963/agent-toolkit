@@ -1,6 +1,9 @@
 #!/usr/bin/env node
-// extract-zip.js のテスト。テストの中で zlib を使って zip を組み立て、展開の結果と終了コードを確かめる。
-// 使い方: extract-zip.test.js(引数なし)。終了コード: 0 はすべて合格、1 は失敗あり。
+// 目的: extract-zip.js が、テストの中で組み立てた zip を展開し、決めた終了コードで終わるかを確かめる。
+// 引数: なし
+// 読むもの: なし
+// 書くもの: 一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。1 は失敗あり
 'use strict';
 const fs = require('fs');
 const path = require('path');

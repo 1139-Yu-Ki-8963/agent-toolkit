@@ -26,17 +26,20 @@ function fieldsUnder(heading) {
 }
 
 test('トップの欄の一覧が、スキーマの properties と一致する', () => {
+  // 文書と形のファイルで、欄の並びの違いを外れにしないため
   assert.deepEqual(fieldsUnder('トップの欄').sort(), Object.keys(schema.properties).sort());
 });
 
 test('テストケース 1 件の欄の一覧が、スキーマの properties と一致する', () => {
   const props = Object.keys(schema.properties['テストケース'].items.properties);
+  // 文書と形のファイルで、欄の並びの違いを外れにしないため
   assert.deepEqual(fieldsUnder('テストケース 1 件の欄').sort(), props.sort());
 });
 
 test('必須の欄は、スキーマの properties の部分集合で、任意の欄は md が「(任意)」と書く', () => {
   const optional = (heading, props, required) => {
     for (const k of props) {
+      // 文書の欄の行の「(任意)」を、形のファイルの必須の欄と比べるため
       const marked = new RegExp(`^- \`${k}\`\\(任意\\)`, 'm').test(md.slice(md.indexOf(`## ${heading}`)));
       assert.equal(marked, !required.includes(k), `${heading} の ${k} の任意の書き方が、required と食い違う`);
     }

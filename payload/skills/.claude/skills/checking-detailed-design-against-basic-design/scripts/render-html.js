@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// 一時フォルダの 5 つの JSON から、詳細設計と決定の記録の原文を切り出し、突き合わせのレポートの HTML を書く。
-// 章は、突き合わせの条件とインプット、ひと目で分かる結果、仕様の件数と差分の件数、差分の一覧、確かめられなかった仕様、AI に渡す材料の 6 つ。
-// 使い方: node render-html.js --dir <一時フォルダ> --feature <機能の名前> --request <依頼の文> --repo <リポジトリのフォルダ> --started <開始日時> --out <書く HTML> [--specified-basic <指定した基本設計の資料>] [--specified-detailed <指定した詳細設計の資料>] [--specified-decision <指定した決定の記録>]
-// 終了コード: 0 正常、2 呼び出しの誤り
+// 目的: 一時フォルダの 5 つの JSON から、詳細設計と決定の記録の原文を切り出し、6 つの章を持つ突き合わせのレポートの HTML を書く。
+// 引数: --dir "<一時フォルダ>" --feature "<機能の名前>" --request "<依頼の文>" --repo "<リポジトリのフォルダ>" --started "<開始日時>" --out "<書く HTML>" と、指定した資料の --specified-basic、--specified-detailed、--specified-decision(任意)
+// 読むもの: <一時フォルダ> の JSON と形のファイル、<リポジトリのフォルダ> の下の、JSON が指すファイル、assets/ の CSS と JS
+// 書くもの: <書く HTML>
+// 終了コード: 0 は正常。2 は呼び出しの誤り
 'use strict';
 const fs = require('fs');
 const path = require('path');

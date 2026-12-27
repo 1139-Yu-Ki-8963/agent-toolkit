@@ -1,6 +1,9 @@
 #!/usr/bin/env node
-// build-task-table.js のテスト。架空のタスクの JSON を渡し、表と終了コードを確かめる。
-// 使い方: build-task-table.test.js(引数なし)。終了コード: 0 はすべて合格、1 は失敗あり。
+// 目的: build-task-table.js が、架空のタスクの JSON から、決めた表と終了コードを出すかを確かめる。
+// 引数: なし
+// 読むもの: なし
+// 書くもの: 一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。1 は失敗あり
 'use strict';
 const fs = require('fs');
 const path = require('path');

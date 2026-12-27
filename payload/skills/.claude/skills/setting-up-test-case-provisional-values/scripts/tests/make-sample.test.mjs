@@ -19,6 +19,7 @@ const source = path.join(here, 'make-sample-input', 'テストケース-単体.j
 const sha = (p) => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sample-test-'));
 const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
+// OS によってフォルダを読む順が違っても、2 回の中身を同じ順で比べるため。
 const snapshot = (dir) => Object.fromEntries(fs.readdirSync(dir).sort().map((n) => [n, fs.readFileSync(path.join(dir, n), 'utf8')]));
 if (AJV_SKIP) {
   console.log(`make-sample.test.mjs: 飛ばした(${AJV_SKIP})`);

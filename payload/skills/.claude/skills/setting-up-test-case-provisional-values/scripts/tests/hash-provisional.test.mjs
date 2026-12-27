@@ -33,6 +33,7 @@ function fixture() {
     節: { 仮に決めた点: [row(1, "名前で指す"), row(2, "操作を書かない"), row(3, "決めた: 画面の上(決めた人: 鈴木、決めた日: 2026-12-17。テストのために決めた値)"), row(10, "既定の値")] },
   };
 }
+// 欄の順が違うだけの JSON で、ハッシュが変わらないようにするため。
 const sorted = (v) => Array.isArray(v) ? v.map(sorted) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v;
 const hashOf = (obj) => createHash("sha256").update(JSON.stringify(sorted(obj))).digest("hex");
 

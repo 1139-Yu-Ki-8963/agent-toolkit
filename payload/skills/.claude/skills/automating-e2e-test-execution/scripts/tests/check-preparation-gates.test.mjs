@@ -535,18 +535,10 @@ try {
   const r22 = run(one, {}, '結合');
   // DB のファイルにある表が記録から抜けていると、表の名前を出すことを確かめるため
   check('表 1 つだけを手で書いた counts.json(ファイルの DB)は、計画と prep が 1 で、DB のファイルにある表の抜けを出す', code(r22.stdout, '計画と prep') === '1' && /loans: DB のファイルにあり、/.test(r22.stdout) && /tokens: DB のファイルにあり、/.test(r22.stdout), r22.stdout.trim());
-  // checkCounts の写しが、隣のフォルダの setting-up-e2e-test-data の check-e2e-setup.mjs と同じかを比べる。
+  // checkCounts は、3 本のスキルが同じ中身で持つ e2e-code-scan.mjs の 1 つを使う(中身の一致は e2e-code-scan-copy.test.mjs が確かめる)。
   {
-    // このテストのフォルダから 3 つ上のスキルの並びにある、setting-up-e2e-test-data の写し元を指す。
-    const second = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'setting-up-e2e-test-data', 'scripts', 'check-e2e-setup.mjs');
-    const part = (file) => {
-      const t = fs.readFileSync(file, 'utf8').split('\n');
-      const a = t.findIndex((l) => l.startsWith('// ── 件数の確かめ。'));
-      const b = t.findIndex((l) => l.startsWith('// ── 件数の確かめ、ここまで'));
-      return a < 0 || b < 0 ? null : t.slice(a, b + 1).join('\n');
-    };
-    if (fs.existsSync(second)) { const x = part(second); check('check-preparation-gates.mjs の checkCounts が、2 本目の check-e2e-setup.mjs と同じ', x !== null && part(script) === x, `2 本目 ${x?.length} 文字、写し ${part(script)?.length} 文字`); }
-    else console.log('比べない: 2 本目の check-e2e-setup.mjs が隣のフォルダにない');
+    const src = fs.readFileSync(script, 'utf8');
+    check('check-preparation-gates.mjs は checkCounts を e2e-code-scan.mjs から読み、自分では定義しない', /^import \{[^}]*\bcheckCounts\b[^}]*\} from '\.\/e2e-code-scan\.mjs';$/m.test(src) && !/function checkCounts\b/.test(src), 'import の行か定義を確かめる');
   }
 
   // 注: undecidedRows を、setting-up-e2e-test-data の check-e2e-setup.mjs と 1 字ずつ比べるテストは外した。テストケースの JSON の欄を読む形に変わったため。

@@ -6,57 +6,25 @@
 // 終了コード: 0 は SKILL.md の step で止まった。1 は中止した。2 は呼び出しの誤り(SKILL.md の step の番号か、流れ.md にない番号を渡した、値かファイルが足りない。標準エラーに、足りない値の名前と渡し方)
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
 import { TRY_UNKNOWN } from './e2e-layout.mjs';
 import { fileURLToPath } from 'node:url';
+import { RESULTS, isState, needValue, readJson, tryJson, lines, firstLine, compareLines, mergeObject, baseCtx, runFlow } from './e2e-setup-common.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const skillDir = () => process.env.SETTING_UP_E2E_SKILL_DIR || path.resolve(HERE, '..');
-const VALUES_FILE = '手順の進め方の値.json';
-const RESULTS = '書く先の比べた結果';
-// 1 回の呼び出しで実行する step の上限。流れ.md の step は 29 個なので、その約 3 倍を超えたら、終了コードの行き先が輪になっていると見て止める
-const MAX_STEPS = 100;
-// 比べた結果の状態。write-prep-templates.mjs は、プロジェクトが持つファイルに「(プロジェクトが持つ。書かない)」を添えて出し、step 7-20 がその添え書きで行き先を分けるので、添え書きつきの値もそのまま残す
-const STATES = ['同じ', '違う', 'ない'];
-const isState = (s) => typeof s === 'string' && STATES.some((x) => s === x || s.startsWith(`${x}(`));
 
-// 値かファイルが足りないときに、終了コード 2 で止めるための誤り
-class Missing extends Error {
-  constructor(lines) { super(lines.join('\n')); this.lines = lines; }
-}
-const needValue = (name) => new Missing([`足りない値: ${name}。渡し方: --set ${name}=<値> を付けて、もう一度実行する。`]);
-const needFile = (file, step) => new Missing([`足りないファイル: ${file}。渡し方: step ${step} でこのファイルを書いてから、もう一度実行する。`]);
-
-// ---- 値を読む部品 ----
-
-const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
-const tryJson = (text) => {
-  const t = String(text ?? '').trim();
-  if (!t) return null;
-  try { return JSON.parse(t); } catch { /* 1 行目だけの JSON を試す */ }
-  try { return JSON.parse(t.split('\n')[0]); } catch { return null; }
-};
-const lines = (s) => String(s ?? '').split('\n').filter((l) => l !== '');
-const firstLine = (s) => lines(s)[0] ?? '出力なし';
-
+// 値を読む部品。どのスキルも使うものは e2e-setup-common.mjs の baseCtx が持ち、このスキルだけが使うものを追加する
 function makeCtx(tmp, values) {
-  const tmpFile = (name) => path.join(tmp, name);
+  const ctx = baseCtx(tmp, values, '5-1', '準備情報.json');
+  const { tmpFile } = ctx;
   let survey;
   const readSurvey = () => {
     if (survey === undefined) survey = fs.existsSync(tmpFile('調べた結果.json')) ? readJson(tmpFile('調べた結果.json')) : null;
     return survey;
   };
   const fromValuesOrSurvey = (name) => values[name] ?? readSurvey()?.[name];
-  const ctx = {
-    tmp,
-    values,
-    tmpFile,
-    get app() {
-      const v = values['アプリのリポジトリのパス'];
-      if (!v) throw needValue('アプリのリポジトリのパス');
-      return v;
-    },
-    get e2e() { return values.e2e ?? path.join(ctx.app, 'e2e'); },
+  // スプレッド構文は getter をその場で実行するので、定義のまま移す
+  Object.defineProperties(ctx, Object.getOwnPropertyDescriptors({
     get stage() {
       const v = fromValuesOrSurvey('工程');
       if (!v) throw needValue('工程');
@@ -66,44 +34,6 @@ function makeCtx(tmp, values) {
       const v = fromValuesOrSurvey('元の JSON の絶対パス');
       if (!v || v === 'なし') throw needValue('元の JSON の絶対パス');
       return v;
-    },
-    need(name) {
-      const v = values[name];
-      if (v === undefined || v === null || v === '') throw needValue(name);
-      return v;
-    },
-    file(name, step) {
-      const p = tmpFile(name);
-      if (!fs.existsSync(p)) throw needFile(p, step);
-      return p;
-    },
-    get prepInfo() {
-      const p = ctx.file('準備情報.json', '5-1');
-      try { return readJson(p).categories ?? {}; } catch { throw new Missing([`読めないファイル: ${p}。渡し方: step 5-1 で JSON の形で書き直してから、もう一度実行する。`]); }
-    },
-    get shape() {
-      const v = ctx.prepInfo.環境?.shape?.shape?.value;
-      if (!v) throw new Missing([`足りない値: 「準備情報の中身」の 環境.shape.shape。渡し方: step 5-1 で ${tmpFile('準備情報.json')} に書いてから、もう一度実行する。`]);
-      return v;
-    },
-    // 環境.facts の行「使う node のパスと版」の値から node のフォルダを取る。パスを持たない(既定の node)ときは、このスクリプトを実行している node のフォルダとする
-    get nodeDir() {
-      const facts = ctx.prepInfo.環境?.facts;
-      const fact = Array.isArray(facts) ? facts.find((f) => f?.name === '使う node のパスと版') : undefined;
-      if (!fact) throw new Missing([`足りない値: 「準備情報の中身」の 環境.facts の行「使う node のパスと版」。渡し方: step 5-1 で ${tmpFile('準備情報.json')} に書いてから、もう一度実行する。`]);
-      // 値の文の中から、区切りの字のあとにある / かドライブ名で始まる絶対パスを取り出すため
-      const m = /(?:^|[\s:(（「])((?:\/|[A-Za-z]:[\\/])[^\s、。,()（）「」]+)/u.exec(String(fact.value ?? ''));
-      if (!m) return path.dirname(process.execPath);
-      const p = m[1];
-      // 取り出したパスが node の実行ファイルそのものかを見分け、そのフォルダを返すため
-      if (/^node(\.exe)?$/i.test(path.basename(p))) return path.dirname(p);
-      try { if (fs.statSync(p).isDirectory()) return p; } catch { /* ないパスは、実行ファイルのパスとみなす */ }
-      return path.dirname(p);
-    },
-    get browsersPath() {
-      const v = String(values['ブラウザの入れ方'] ?? '');
-      const head = '環境の置き場を使う: ';
-      return v.startsWith(head) ? ['--browsers-path', v.slice(head.length)] : [];
     },
     get addUserNames() {
       let v = values['追加する利用者の一覧'];
@@ -118,41 +48,7 @@ function makeCtx(tmp, values) {
       if (!Array.isArray(v)) throw needValue('追加する利用者の一覧');
       return v.map((x) => (typeof x === 'string' ? x : x?.名前)).filter(Boolean);
     },
-    // 書く先のパスを、<e2e> の中なら <e2e> からの / 区切りの相対パスに、外なら絶対パスにそろえる
-    key(p) {
-      const s = String(p);
-      if (!path.isAbsolute(s)) return s.split(path.sep).join('/');
-      const bases = [path.resolve(ctx.e2e)];
-      try { bases.push(fs.realpathSync(ctx.e2e)); } catch { /* まだないフォルダ */ }
-      for (const b of bases) {
-        const rel = path.relative(b, path.resolve(s));
-        if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) return rel.split(path.sep).join('/');
-      }
-      return path.resolve(s);
-    },
-    // 同じパスの「同じ」「違う」「ない」は置き換え、「この実行で書いた」の印は残す
-    merge(p, state, wrote = false) {
-      const all = values[RESULTS] && typeof values[RESULTS] === 'object' && !Array.isArray(values[RESULTS]) ? { ...values[RESULTS] } : {};
-      const k = ctx.key(p);
-      const now = { 結果: null, この実行で書いた: false, ...(all[k] ?? {}) };
-      if (isState(state)) now.結果 = state;
-      if (state === 'この実行で書いた' || wrote === true) now.この実行で書いた = true;
-      all[k] = now;
-      ctx.set(RESULTS, all);
-    },
-    writtenKeys() {
-      const all = values[RESULTS] ?? {};
-      return Object.entries(all).filter(([, x]) => x?.この実行で書いた === true).map(([k]) => k);
-    },
-    absOf(k) { return path.isAbsolute(k) ? k : path.join(ctx.e2e, k); },
-    changed: {},
-    display: [],
-    set(name, v) { values[name] = v; ctx.changed[name] = v; },
-    append(name, items) {
-      const now = Array.isArray(values[name]) ? values[name] : [];
-      ctx.set(name, [...now, ...items]);
-    },
-  };
+  }));
   return ctx;
 }
 
@@ -173,18 +69,6 @@ const findTrace = (o) => {
   return null;
 };
 const placeFile = (ctx) => path.join(ctx.e2e, 'cases', ctx.stage, 'テストケースの場所.json');
-const compareLines = (ctx, stdout) => {
-  for (const l of lines(stdout)) {
-    // 出力の「<比べた結果か書き方>: <パス>」の行を見分け、2 つに分けて取り出すため
-    const m = /^(同じ|違う|ない|書いた|上書き|上書きするパス|上書きするファイル): (.+)$/.exec(l);
-    if (m) ctx.merge(m[2], m[1] === '書いた' ? 'この実行で書いた' : m[1].startsWith('上書き') ? '違う' : m[1]);
-  }
-};
-const mergeObject = (ctx, json, stdout) => {
-  if (!json) { compareLines(ctx, stdout); return; }
-  for (const [p, st] of Object.entries(json?.compared ?? {})) ctx.merge(p, st);
-  for (const p of json?.written ?? []) ctx.merge(p, 'この実行で書いた');
-};
 
 // ---- step の定義(assets/手順の進め方/流れ.md の 29 個) ----
 // script: 実行するスクリプト。args: 引数。read: 標準出力から値を決める。next: 終了コードごとの次の step(ない終了コードは中止)
@@ -432,116 +316,6 @@ function writtenFlags(c, keys, absolute) {
 
 // ---- 中止の文 ----
 
-function stopText(step, def, ctx, r, name) {
-  const reason = lines(r.stderr).find((l) => l.startsWith('理由: '));
-  const todo = lines(r.stderr).find((l) => l.startsWith('ユーザーが次にすること: '));
-  if (reason && todo) return [reason, todo];
-  if (def.stopText) return def.stopText(ctx, r);
-  return [
-    `理由: step ${step} の ${name} が終了コード ${r.status} で終わった(${firstLine(r.stderr)})。`,
-    `ユーザーが次にすること: ${name} の標準エラーを確かめてから、もう一度実行する。`,
-  ];
-}
-
-// ---- 呼び出し ----
-
-// 空白や記号を持つ引数だけを引用符で囲み、表示したコマンドをそのまま実行できるようにするため
-const quote = (a) => (/^[\w./=-]+$/u.test(a) ? a : `"${a}"`);
-
-function main(argv) {
-  const out = { '次の step': null, 値: {}, 実行したコマンド: [], 表示: [] };
-  const usage = 'node "<SKILL.md があるフォルダ>/scripts/next.mjs" "<一時フォルダのパス>" <step の番号> [--set <値の名前>=<値>]... の形で実行し直す。';
-  const fail2 = (msgs) => { process.stderr.write(msgs.join('\n') + '\n'); return 2; };
-  const pos = [];
-  const sets = [];
-  for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--set') {
-      const kv = argv[++i];
-      const at = kv === undefined ? -1 : kv.indexOf('=');
-      if (at <= 0) return fail2([`呼び出しの誤り: --set のあとが「<値の名前>=<値>」の形でない(${kv ?? 'なし'})。`, `渡し方: ${usage}`]);
-      const name = kv.slice(0, at);
-      let v = kv.slice(at + 1);
-      // --set の値が [ か { で始まるかを見分け、JSON として読む値を選ぶため
-      if (/^[[{]/.test(v)) {
-        try { v = JSON.parse(v); } catch { return fail2([`呼び出しの誤り: --set ${name} の値が [ か { で始まるのに、JSON として読めない。`, `渡し方: --set ${name}=<JSON> の形で渡す。`]); }
-      }
-      sets.push([name, v]);
-    } else pos.push(argv[i]);
-  }
-  const [tmp, start] = pos;
-  if (!tmp || !start || pos.length > 2) return fail2([`呼び出しの誤り: 一時フォルダのパスと step の番号を 1 つずつ渡していない。`, `渡し方: ${usage}`]);
-  if (!STEPS[start]) return fail2([`呼び出しの誤り: step ${start} は、手順の進め方のスクリプトが行う step(assets/手順の進め方/流れ.md)にない。SKILL.md の step は、実行者が SKILL.md の文のとおりに行う。`, `渡し方: 次に行う step が SKILL.md にないときだけ、その番号を渡す。`]);
-  if (!fs.existsSync(tmp)) return fail2([`足りないフォルダ: ${tmp}。`, `渡し方: step 2-3 で作った一時フォルダのパスを渡す。`]);
-
-  const valuesFile = path.join(tmp, VALUES_FILE);
-  let values = {};
-  if (fs.existsSync(valuesFile)) {
-    try { values = readJson(valuesFile); if (values === null || typeof values !== 'object' || Array.isArray(values)) throw new Error('オブジェクトでない'); } catch { return fail2([`読めないファイル: ${valuesFile}。`, `渡し方: ${valuesFile} を JSON の形に直すか消してから、--set で値を渡し直す。`]); }
-  }
-  const ctx = makeCtx(tmp, values);
-  // 「書く先の比べた結果に加える」は、SKILL.md の step が実行したスクリプトの比べた結果({パス: 「同じ」「違う」「ない」「この実行で書いた」})で、置き換えずに追加する
-  for (const [k, v] of sets) {
-    if (k === '書く先の比べた結果に加える' && v && typeof v === 'object') for (const [pth, st] of Object.entries(v)) ctx.merge(pth, st);
-    else ctx.set(k, v);
-  }
-  let tmpRemoved = false;
-  const save = () => { if (!tmpRemoved) fs.writeFileSync(valuesFile, JSON.stringify(values, null, 2) + '\n'); };
-  const finish = (code, err) => {
-    save();
-    out.値 = ctx.changed;
-    out.表示 = ctx.display;
-    process.stdout.write(JSON.stringify(out, null, 2) + '\n');
-    if (err) process.stderr.write(err.join('\n') + '\n');
-    return code;
-  };
-
-  let step = start;
-  // 一時フォルダの JSON を読めないときのような、決めていない誤りも、中止の 2 行で止める
-  const unexpected = (e) => {
-    out['次の step'] = '中止';
-    return finish(1, [`理由: step ${step} の値かファイルを読めない(${String(e?.message ?? e).split('\n')[0]})。`, `ユーザーが次にすること: ${tmp} の、step ${step} が読む JSON のファイルを確かめてから、もう一度実行する。`]);
-  };
-  for (let n = 0; n < MAX_STEPS; n++) {
-    const def = STEPS[step];
-    let args;
-    try {
-      args = def.script ? [s(def.script), ...def.args(ctx)] : def.command(ctx);
-    } catch (e) {
-      if (!(e instanceof Missing)) return unexpected(e);
-      out['次の step'] = step;
-      return finish(2, e.lines);
-    }
-    const name = def.script ?? 'node -e';
-    const r = spawnSync(process.execPath, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 } /* step のスクリプトは、伏せた report.json や trace.md の全文を標準出力に出し、Node の既定の 1 MB を超えうる。上限は、step のスクリプトがそれぞれの子のプロセスに使う 64 MB にそろえる */);
-    const status = r.status ?? (r.error ? -1 : 1);
-    const res = { status, stdout: r.stdout ?? '', stderr: r.stderr ?? (r.error ? String(r.error.message) : '') };
-    out.実行したコマンド.push({ step, コマンド: ['node', ...args].map(quote).join(' '), 終了コード: status });
-    if (def.removesTmp && status === 0) tmpRemoved = true;
-    const json = tryJson(res.stdout);
-    const next = def.next[status];
-    if (!next) {
-      out['次の step'] = '中止';
-      return finish(1, stopText(step, def, ctx, res, name));
-    }
-    // 値は、終了コードが次の step を指すときだけ読む(中止のときは、標準エラーの 2 行だけを使う)
-    try {
-      if (def.read) def.read(ctx, res, json);
-    } catch (e) {
-      if (!(e instanceof Missing)) return unexpected(e);
-      out['次の step'] = step;
-      return finish(2, e.lines);
-    }
-    ctx.display = overwriteLines(res.stdout, json);
-    if (!STEPS[next]) {
-      out['次の step'] = next;
-      return finish(0);
-    }
-    step = next;
-  }
-  out['次の step'] = step;
-  return finish(1, [`理由: 手順の進め方のスクリプトが 1 回の呼び出しで ${MAX_STEPS} 個の step を実行しても、SKILL.md の step に止まらなかった(最後の step ${step})。`, 'ユーザーが次にすること: 標準出力の「実行したコマンド」の繰り返しを確かめてから、もう一度実行する。']);
-}
-
 if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = runFlow(process.argv.slice(2), { STEPS, makeCtx, s, overwriteLines, badValues: (v) => v === null || typeof v !== 'object' || Array.isArray(v) });
 }

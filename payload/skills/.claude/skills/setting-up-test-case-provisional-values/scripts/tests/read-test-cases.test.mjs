@@ -72,11 +72,11 @@ test("仮-1 は仮-10 に当たらない", { skip: AJV_SKIP }, () => {
   const o = JSON.parse(run("read-test-cases.mjs", [p, d]).out);
   assert.ok(!o["仮ごとのテストケース"]["1"].includes("TC-002"));
 });
-test("未決が 0 件のとき終了コード 4 と標準エラーを出す", { skip: AJV_SKIP }, () => {
+test("未決が 0 件のとき終了コード 5 と標準エラーを出す", { skip: AJV_SKIP }, () => {
   const d = mk(); const f = fixture();
   f["節"]["仮に決めた点"] = f["節"]["仮に決めた点"].map((r) => ({ ...r, 仮に決めた中身: "決めた: 値(決めた人: a、決めた日: 2026-12-17。テストのために決めた値)" }));
   const r = run("read-test-cases.mjs", [writeJson(d, "a.json", f), d]);
-  assert.equal(r.code, 4);
+  assert.equal(r.code, 5);
   assert.match(r.err, /理由: /);
   assert.equal(JSON.parse(r.out)["未決の件数"], 0);
 });

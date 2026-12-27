@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: render-html.js が、書く前に今ある HTML と書く中身を比べ、ファイルがないときは書き、同じ中身のときは書かず「変更なし: <パス>」を出し、違う中身のときは --yes がなければ終了コード 3 と「上書き: <パス>」を出して書かず、--yes があれば上書きすることを確かめる
+// 目的: render-html.js が、書く前に今ある HTML と書く中身を比べ、ファイルがないときは書き、同じ中身のときは書かず終了コード 3 と「変更なし: <パス>」を出し、違う中身のときは --yes がなければ終了コード 4 と「上書き: <パス>」を出して書かず、--yes があれば上書きすることを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: ../render-html.js、../check-test-cases-json.js、スキルの samples か scripts/tests の見本の JSON
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
@@ -42,22 +42,22 @@ test('ファイルがないときは、書いて終了コード 0 で「書い�
   assert.ok(fs.readFileSync(out, 'utf8').includes('</style>\n<script>\n' + js + '\n</script></head>'), '切り替えの JS が head の中にある');
 });
 
-test('同じ中身のファイルがあるときは、書き直さず、終了コード 0 で「変更なし:」を出す', () => {
+test('同じ中身のファイルがあるときは、書き直さず、終了コード 3 で「変更なし:」を出す', () => {
   const out = path.join(tmp, 'b.html');
   assert.equal(run(out).status, 0);
   const old = new Date(2020, 0, 1);
   fs.utimesSync(out, old, old);
   const r = run(out);
-  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.status, 3, r.stderr);
   assert.equal(r.stdout, `変更なし: ${out}\n`);
   assert.equal(fs.statSync(out).mtimeMs, old.getTime(), '更新日時が変わっている');
 });
 
-test('違う中身のファイルがあるときは、--yes がなければ書かず、終了コード 3 で「上書き:」を出す', () => {
+test('違う中身のファイルがあるときは、--yes がなければ書かず、終了コード 4 で「上書き:」を出す', () => {
   const out = path.join(tmp, 'c.html');
   fs.writeFileSync(out, '<p>手で書いた中身</p>');
   const r = run(out);
-  assert.equal(r.status, 3, r.stderr);
+  assert.equal(r.status, 4, r.stderr);
   assert.equal(r.stdout, `上書き: ${out}\n`);
   assert.equal(fs.readFileSync(out, 'utf8'), '<p>手で書いた中身</p>');
 });

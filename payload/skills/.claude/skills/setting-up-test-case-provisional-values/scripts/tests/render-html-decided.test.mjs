@@ -32,9 +32,12 @@ const withDecided = (n) => {
   return J;
 };
 const render = (json, out) => { const r = spawnSync(process.execPath, [path.join(here, '..', 'render-html.js'), json, out], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return fs.readFileSync(out, 'utf8'); };
+// ほかの画面の表を混ぜないため、仮に決めた点の画面だけを切り出す。
 const view = (html) => (html.match(/<section class="view" id="tmp-[^"]*"[\s\S]*?<\/section>/) || [''])[0];
+// 決めた仮の表と、まだ決まっていない仮の表を、別々に数えるため。
 const tbodies = (v) => (v.match(/<tbody>[\s\S]*?<\/tbody>/g) || []);
 const rowsOf = (b) => b.split('<tr').length - 1;
+// タグと空白の違いを除き、画面で読める字だけを比べるため。
 const text = (s) => s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
 test('決めた仮が 0 件のとき、画面「仮に決めた点」は 1 つの表で、「決めた仮」の見出しを持たない', () => {
@@ -81,7 +84,7 @@ for (const n of [0, 2]) {
     const h = path.join(tmp, 'chk' + n + '.html');
     render(j, h);
     const r = spawnSync(process.execPath, [path.join(here, '..', 'check-html.js'), j, h], { encoding: 'utf8' });
-    if (r.status === 3 || r.status === 5) return t.skip('Playwright かブラウザがなく、check-html.js を流せない(終了コード ' + r.status + ')');
+    if (r.status === 7 || r.status === 5) return t.skip('Playwright かブラウザがなく、check-html.js を流せない(終了コード ' + r.status + ')');
     assert.equal(r.status, 0, r.stdout + r.stderr);
   });
 }
@@ -90,6 +93,7 @@ test('決めた仮の表は、確かめる相手と指摘の列を持ち、各�
   const J = withDecided(2);
   const v = view(render(put('dcols.json', J), path.join(tmp, 'dcols.html')));
   const t = tbodies(v);
+  // 列の名前を、本文の行の字と取り違えないため、表の頭だけを切り出す。
   const head = (v.match(/<thead>[\s\S]*?<\/thead>/g) || [])[0] || '';
   assert.ok(head.includes('<th>確かめる相手</th>') && head.includes('<th>指摘</th>'), head);
   const r0 = J.節.仮に決めた点[0];
@@ -101,8 +105,10 @@ test('今回の状態の集計の箱「仮に決めた点」は、決めた仮�
   const J = withDecided(2);
   const total = J.節.仮に決めた点.length;
   const html = render(put('dkpi.json', J), path.join(tmp, 'dkpi.html'));
+  // ほかの集計の箱の件数で合格しないように、「仮に決めた点」の箱だけを切り出すため。
   const box = (html.match(/<div class="kpi[^"]*"><div class="lbl">仮に決めた点<\/div>[\s\S]*?<\/div><\/div>/) || [''])[0];
   assert.ok(box.includes('決めた仮 2 件') && box.includes('まだ決まっていない仮 ' + (total - 2) + ' 件'), box);
+  // 上と同じく、「仮に決めた点」の箱だけを切り出すため。
   const none = (render(put('dkpi0.json', withDecided(0)), path.join(tmp, 'dkpi0.html')).match(/<div class="kpi[^"]*"><div class="lbl">仮に決めた点<\/div>[\s\S]*?<\/div><\/div>/) || [''])[0];
   assert.ok(none.includes('決めた仮 0 件') && none.includes('まだ決まっていない仮 ' + total + ' 件'), none);
 });

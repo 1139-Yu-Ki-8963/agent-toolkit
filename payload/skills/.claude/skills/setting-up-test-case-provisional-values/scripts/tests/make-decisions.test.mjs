@@ -28,6 +28,7 @@ function setup({ materials = [1, 2, 3], carried = [], groups = null } = {}) {
     '材料': materials.map((n) => ({ '仮の番号': n, 'テストベースのどこが読めなかったか': `読めない ${n}`, '仮に決めた中身': `仮 ${n}`, '確かめる相手': '作成者', '指摘': '', '使うテストケースの ID': ['TC-001'], '値が入る文': `TC-001 の 準備「仮-${n} を使う」` })),
   }));
   writeFileSync(join(tmp, '使える決定の一覧.json'), JSON.stringify({ '版': '1', '使える決定': carried, '使えなかった': [] }));
+  // 聞く組は仮の番号の小さい順に 10 件ずつ作られるので、テストの組も同じ順で作るため。
   const sorted = materials.slice().sort((a, b) => a - b);
   const chunks = groups ?? Array.from({ length: Math.ceil(sorted.length / 10) }, (_, i) => sorted.slice(i * 10, i * 10 + 10));
   if (chunks.length > 0) writeFileSync(join(tmp, '聞いた組の一覧.json'), JSON.stringify({ '版': '1', '聞いた組': chunks.map((g, i) => ({ '組の番号': i + 1, '仮の番号': g })) }));

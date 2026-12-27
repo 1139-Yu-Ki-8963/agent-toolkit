@@ -24,7 +24,9 @@ const put = (name, obj) => { const p = path.join(tmp, name); fs.writeFileSync(p,
 const sha = (p) => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 const run = (...a) => spawnSync(process.execPath, [RENDER, ...a], { encoding: 'utf8' });
 const render = (obj) => { const j = put('in' + ++n + '.json', obj); const h = path.join(tmp, 'out' + n + '.html'); const r = run(j, h); assert.equal(r.status, 0, r.stderr); return { j, h, html: fs.readFileSync(h, 'utf8') }; };
+// 集計の箱 1 つの中で読める字だけを比べるため、箱を切り出してタグと空白を除く。
 const stat = (html, label) => { const m = html.match(new RegExp('<div class="kpi" data-stat="' + label + '">([\\s\\S]*?)</div></div>')); return m[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); };
+// スクリプトと CSS の中の字を、画面に出る字として数えないため。
 const body = (html) => html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<style[\s\S]*?<\/style>/g, '');
 
 test('結果入りの JSON から、集計と一覧とモーダルを持つ HTML ができ、元の JSON を書き換えない', () => {
@@ -63,6 +65,7 @@ test('合格と不合格だけの JSON では、消化率が 100%、合格率が
 
 test('保留のテストケースは、モーダルの頭の下に、保留の理由と修正の提案を持つ箱を出す', () => {
   const { html } = render(fx.withResults());
+  // ほかのテストケースのモーダルの字で合格しないように、1 件のモーダルだけを切り出すため。
   const t = html.match(/<template id="単体-tc-003"[^>]*>[\s\S]*?<\/template>/)[0];
   assert.ok(t.indexOf('data-box="hold"') > t.indexOf('class="m-env"'), '箱は頭のあと');
   assert.ok(t.indexOf('data-box="hold"') < t.indexOf('<th>前提条件</th>'), '箱は前提条件の前');
@@ -75,6 +78,7 @@ test('前提条件は軸ごとに 1 行で、行の頭に軸の名前を置き�
   const d = fx.withResults();
   d.テストケース[1].先に行うテストケース = ['TC-001'];
   const { html } = render(d);
+  // ほかのテストケースのモーダルの字で合格しないように、1 件のモーダルだけを切り出すため。
   const t = html.match(/<template id="単体-tc-002"[^>]*>[\s\S]*?<\/template>/)[0];
   for (const k of ['前提条件', '先に行うテスト', '準備']) assert.ok(t.includes('<th>' + k + '</th>'), k);
   for (const k of ['実施する利用者', '開始する画面', '事前のデータ']) assert.ok(t.includes('<span class="ax">' + k + '</span>'), k);
@@ -92,6 +96,7 @@ test('HTML の特殊文字をエスケープし、データの JSON の </script
   assert.equal((html.match(/<script/g) || []).length, (html.match(/<\/script>/g) || []).length, '<script> と </script> が対になる');
   assert.ok(!b.includes('`'), 'バッククォートの字を出さない');
   assert.ok(b.includes('<code class="so-code">npm test</code>'));
+  // 埋め込んだ JSON が、ブラウザが読むときと同じ範囲で読めるかを確かめるため。
   const data = JSON.parse(html.match(/<script id="data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
   assert.equal(data.テストケース.length, 24);
   assert.ok(JSON.stringify(data).includes('</script>'), 'データの中の </script> が、JSON として戻る');
@@ -121,7 +126,7 @@ test('引数が足りないときは終了コード 2', () => {
 // ---------- check-html.js(ブラウザが要るテスト) ----------
 const good = render(fx.withResults());
 const probe = spawnSync(process.execPath, [CHECK, good.j, good.h], { encoding: 'utf8' });
-const noBrowser = probe.status === 3 || probe.status === 5;
+const noBrowser = probe.status === 7 || probe.status === 5;
 const skip = noBrowser ? 'Playwright のブラウザを起動できないので飛ばす(終了コード ' + probe.status + ')' : false;
 const check = (j, h, ...rest) => spawnSync(process.execPath, [CHECK, j, h, ...rest], { encoding: 'utf8' });
 
@@ -142,7 +147,7 @@ test('check-html.js は、集計の箱、一覧の行、リンクの先、バッ
   assert.match(g(good.html.replace('年齢 17(下限より 1 小さい)は、エラーになる</td>', '年齢 `17` は、エラーになる</td>')), /バッククォート/);
 });
 
-test('check-html.js は、引数の誤りで終了コード 2、JSON がないとき終了コード 4', () => {
+test('check-html.js は、引数の誤りで終了コード 2、JSON がないとき終了コード 8', () => {
   assert.equal(spawnSync(process.execPath, [CHECK], { encoding: 'utf8' }).status, 2);
-  assert.equal(check(path.join(tmp, 'ない.json'), good.h).status, 4);
+  assert.equal(check(path.join(tmp, 'ない.json'), good.h).status, 8);
 });

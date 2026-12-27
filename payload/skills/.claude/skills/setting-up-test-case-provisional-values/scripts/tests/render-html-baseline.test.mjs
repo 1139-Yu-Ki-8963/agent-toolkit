@@ -33,6 +33,7 @@ const VIEW_TABLE = ['## 縦軸', '', '| 品質特性 |', '|---|', ...['機能性
   '| 結合 | 機能性、相互運用性 | 結合テストでは、業務の流れの中で見る。 |',
   '| 総合 | 機能性、相互運用性、セキュリティ、信頼性、使用性、効率性、移植性 | 総合テストでは、システム全体を見る。 |', ''].join('\n');
 
+// 値の中の縦線と改行で、比べる表の列と行がずれないようにするため。
 const cell = (s) => String(s == null ? '' : s).replace(/\|/g, '\\|').replace(/\n/g, ' ');
 const table = (head, rows) => ['| ' + head.join(' | ') + ' |', '|' + head.map(() => '---').join('|') + '|', ...rows.map((r) => '| ' + r.map(cell).join(' | ') + ' |')].join('\n');
 const list = (a) => (a.length ? a.join('、') : 'なし');
@@ -70,14 +71,20 @@ function toMd(J) {
 
 // HTML から、サイドバーの項目(まとまりの名前、項目の名前と件数と行き先)と、画面ごとの見出しの並びを取り出す
 function shape(html) {
+  // タグと空白の違いを除き、画面で読める字だけを比べるため。
   const text = (s) => s.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  // 本文にある同じ形のリンクを、サイドバーの項目に数えないため。
   const side = (html.match(/<nav class="side"[\s\S]*?<\/nav>/) || [''])[0];
   const sidebar = [];
+  // 項目の名前と件数の間に空白を入れ、つながった字で比べないため。
   for (const m of side.matchAll(/<a class="item[^"]*" href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g)) sidebar.push('項目 ' + m[1] + ' ' + text(m[2].replace(/<\/span><span/g, '</span> <span')).replace(/ (件|決まり|見出し|マス|技法|か所)$/, '')); // 今の版は件数を数字だけで出すので、基準の版の単位を外して比べる
   sidebar.sort();
+  // 隠れているモーダルとスクリプトの中の見出しを、画面の見出しに数えないため。
   const stripped = html.replace(/<template[\s\S]*?<\/template>/g, '').replace(/<dialog[\s\S]*?<\/dialog>/g, '').replace(/<script[\s\S]*?<\/script>/g, '');
   const views = [];
+  // 次の画面の始まりの手前で切り、隣の画面の見出しを混ぜないため。
   for (const m of stripped.matchAll(/<section class="view[^"]*" id="([^"]+)"[^>]*>([\s\S]*?)(?=<section class="view|<\/main>)/g)) {
+    // 画面の題と節の見出しの並びだけを比べ、小さい見出しの違いを除くため。
     views.push(m[1] + ' | ' + [...m[2].matchAll(/<h([13])[^>]*>([\s\S]*?)<\/h\1>/g)].map((h) => 'h' + h[1] + ' ' + text(h[2])).join(' / '));
   }
   return { sidebar, views };

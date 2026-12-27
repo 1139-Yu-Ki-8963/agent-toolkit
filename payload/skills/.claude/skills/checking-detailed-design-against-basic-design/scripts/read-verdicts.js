@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// 判定者の返り値のファイルを、実行者の手を通さずに読む。--check は値の決まりとパスと語句を照らし合わせて外れた箇所を出し、--write は判定の結果.json と判定の引用.json を書き、--verify は書いた JSON が返り値と同じかを確かめる。
-// 使い方: node read-verdicts.js --check --dir <一時フォルダ> --repo <リポジトリのフォルダ> --template <判定の委任.md> --batch <組の番号> [--rewritten]
-//         node read-verdicts.js --write --dir <一時フォルダ> --repo <リポジトリのフォルダ>
-//         node read-verdicts.js --verify --dir <一時フォルダ> --repo <リポジトリのフォルダ>
-// 終了コード: 0 正常(外れた箇所なし)、1 外れた箇所あり、2 呼び出しの誤り
+// 目的: 判定者の返り値のファイルを読み、値の決まりとの照らし合わせ、判定の結果の書き出し、書いた結果の確かめのどれかを行う。
+// 引数: --check(--template "<判定の委任.md>" --batch <組の番号> と、書き直した返り値のときだけ --rewritten を添える)か --write か --verify と、--dir "<一時フォルダ>" --repo "<リポジトリのフォルダ>"
+// 読むもの: <一時フォルダ> の返り値のファイルと JSON、<判定の委任.md>、<リポジトリのフォルダ> の下の、返り値が指すファイル
+// 書くもの: --check は書き直しの依頼-<番号>.txt(外れたときだけ)。--write は判定の結果.json と判定の引用.json。--verify はなし
+// 終了コード: 0 は正常(外れた箇所なし)。1 は外れた箇所あり。2 は呼び出しの誤り
 'use strict';
 const fs = require('fs');
 const path = require('path');

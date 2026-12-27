@@ -21,6 +21,7 @@ process.on('exit', () => rmSync(root, { recursive: true, force: true }));
 
 // 契約の仕様どおりの計算(テスト側で独立に持つ)
 const sha = (s) => createHash('sha256').update(s).digest('hex');
+// 欄の順が違うだけの JSON で、ハッシュが変わらないようにするため。
 const sortKeys = (v) => Array.isArray(v) ? v.map(sortKeys) : (v && typeof v === 'object') ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys(v[k])])) : v;
 const canon = (v) => JSON.stringify(sortKeys(v));
 
@@ -54,9 +55,11 @@ const expectedHash = (j, n) => {
   const uses = (t) => {
     const p = t['前提条件'];
     if (['実施する利用者', '開始する画面', '事前のデータ'].some((k) => p[k]['仮の番号'].includes(n))) return true;
+    // 仮-1 を探すときに、仮-10 や 仮-12 を拾わないため、後ろに数字が続く字を除く。
     const re = new RegExp(`仮-${n}(?![0-9])`);
     return [JSON.stringify(p), t['準備'], ...t['手順'].flatMap((s) => [s['手順'], s['期待結果']])].some((x) => re.test(x));
   };
+  // テストケースの並びを入れ替えても、ハッシュが変わらないようにするため。
   const tcs = j['テストケース'].filter(uses).sort((a, b) => (a['ID'] < b['ID'] ? -1 : 1))
     .map((t) => ({ 'ID': t['ID'], '前提条件': t['前提条件'], '準備': t['準備'], '手順': t['手順'] }));
   return sha(canon({
@@ -83,7 +86,7 @@ const dv = (n, v, who = '佐藤', origin = '今回の答え') => ({ '仮の番�
 const runOnly = (s) => spawnSync('node', [script, s.jp, s.tmp, s.out], { encoding: 'utf8' });
 const run = (s) => {
   const r = runOnly(s);
-  if (r.status === 0 || r.status === 3) {
+  if (r.status === 0 || r.status === 4) {
     for (const w of JSON.parse(r.stdout)['書く一覧']) {
       mkdirSync(dirname(w['書く先']), { recursive: true });
       writeFileSync(w['書く先'], readFileSync(w['一時フォルダの中のパス']));
@@ -136,7 +139,7 @@ test('前の行を書き換えず消さず、番号を次から振る。同じ (
   // 2 回目: 同じ仮 1(同じ中身、同じ値)と、新しい仮 3
   writeFileSync(join(s.tmp, '決めた値の一覧.json'), JSON.stringify({ '版': '1', '決めた値': [dv(1, 'v1', '鈴木'), dv(3, 'v3'), dv(2, 'x', '佐藤', '前の回の決定')], '今は決めない': [] }));
   const r = run(s);
-  assert.equal(r.status, 3, r.stderr);
+  assert.equal(r.status, 4, r.stderr);
   const o = JSON.parse(r.stdout);
   assert.equal(o['追記した件数'], 1);
   assert.equal(o['記録の件数'], 2);
@@ -150,7 +153,7 @@ test('前の行を書き換えず消さず、番号を次から振る。同じ (
   j2['節']['仮に決めた点'][0]['仮に決めた中身'] = '別の中身';
   writeFileSync(s.jp, JSON.stringify(j2));
   writeFileSync(join(s.tmp, '決めた値の一覧.json'), JSON.stringify({ '版': '1', '決めた値': [dv(1, 'v1b')], '今は決めない': [] }));
-  assert.equal(run(s).status, 3);
+  assert.equal(run(s).status, 4);
   const rec3 = readRec(s)['決めた記録'];
   assert.equal(rec3.length, 3);
   assert.equal(rec3[2]['番号'], 'D003');
@@ -223,7 +226,7 @@ test('追記が 0 件で出力先に記録があるときは、書き直さず�
   assert.ok(existsSync(join(s.tmp, '書く中身')), '書く中身のフォルダは、いつも作る');
 });
 
-test('書く先に今ある決めた記録を書き換えるときだけ、終了コード 3 と上書きするパスの一覧を出す', { skip: AJV_SKIP }, () => {
+test('書く先に今ある決めた記録を書き換えるときだけ、終了コード 4 と上書きするパスの一覧を出す', { skip: AJV_SKIP }, () => {
   const fresh = setup([dv(1, 'v1')]);
   const first = runOnly(fresh);
   assert.equal(first.status, 0, '記録がまだない出力先への書き込みは、上書きでない');
@@ -231,7 +234,7 @@ test('書く先に今ある決めた記録を書き換えるときだけ、終�
   const s = setup([dv(1, 'v1'), dv(2, 'v2')]);
   writeFileSync(join(s.out, '決めた記録-単体.json'), JSON.stringify({ '版': '1', '工程': '単体', '決めた記録': [] }));
   const r = runOnly(s);
-  assert.equal(r.status, 3, r.stderr);
+  assert.equal(r.status, 4, r.stderr);
   assert.deepEqual(JSON.parse(r.stdout)['上書きするパスの一覧'], [join(s.out, '決めた記録-単体.json')]);
 });
 

@@ -22,6 +22,7 @@ const walk = (dir, base = dir) => fs.readdirSync(dir, { withFileTypes: true }).f
   return e.isDirectory() ? walk(p, base) : [path.relative(base, p).split(path.sep).join('/')];
 });
 let drafts;
+// OS によってフォルダを読む順が違っても、確かめの結果と表示を毎回同じ順にするため、並べる。
 try { drafts = walk(draftDir).sort(); } catch (e) {
   stop(2, `書く中身のフォルダ ${draftDir} を読めない(${e.code ?? e.message})。`, 'step 6-4 と step 7-1 が書く中身をこのフォルダに作ったかを確かめてから、もう一度実行する。');
 }

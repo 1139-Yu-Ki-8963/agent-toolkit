@@ -100,6 +100,7 @@ test('共通の CSS が style の先頭に入り、色と文字の大きさの�
   assert.equal(spawnSync('node', [script, tmp]).status, 0);
   const h = readFileSync(`${tmp}/答えを見る.html`, 'utf8');
   const common = readFileSync(join(dirname(script), '..', 'assets', 'skill-output.css'), 'utf8').trimEnd();
+  // 共通の CSS が先頭にあるかを、style の中身だけで確かめるため。
   const style = h.match(/<style>\n([\s\S]*?)<\/style>/)[1];
   assert.ok(style.startsWith(common), '共通の CSS が style の先頭にある');
   const own = style.slice(common.length);

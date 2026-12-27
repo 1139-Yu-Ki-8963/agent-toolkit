@@ -35,6 +35,7 @@ export function loadPlaywright() {
 function audit(opts) {
   const out = [];
   const add = (check, el, extra) => { out.push({ check, where: describe(el), text: extra || '' }); };
+  // 違反の場所を短く示すため、クラスは最初の 1 つだけを使う。
   const describe = (e) => (e.id ? '#' + e.id : e.tagName.toLowerCase() + (e.className && typeof e.className === 'string' ? '.' + e.className.split(/\s+/)[0] : ''));
   const probe = document.createElement('div');
   probe.style.cssText = 'position:absolute;visibility:hidden;background:var(--so-surface,#fff)';
@@ -42,6 +43,7 @@ function audit(opts) {
   const surface = getComputedStyle(probe).backgroundColor;
   probe.remove();
   const parse = (c) => {
+    // ブラウザが返す色の書き方が rgb と color(srgb) の 2 通りあるので、どちらも同じ数の組にそろえるため。
     const m = String(c).match(/rgba?\(([^)]+)\)/);
     if (m) { const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; }
     const s = String(c).match(/color\(srgb ([^)]+)\)/);
@@ -76,6 +78,7 @@ function audit(opts) {
     const tag = e.tagName;
     if (['TD', 'TH', 'BUTTON', 'INPUT', 'SELECT', 'TEXTAREA', 'SUMMARY', 'DIALOG', 'IMG', 'SVG', 'A'].includes(tag)) return;
     const s = getComputedStyle(e);
+    // 文の中の部品と、箱を持たない要素を、枠に数えないため。
     if (/^inline/.test(s.display) || s.display === 'contents') return;
     if (!fourSides(s)) return;
     // 状態の札、小さな印、押す道具は、枠ではなく部品とする
@@ -105,6 +108,7 @@ function audit(opts) {
 
   // 4. 見える文の「-」とファイルの場所
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  // 使う人に見せないファイルの場所の字を、フォルダの区切りと拡張子の両方を持つ字だけから見つけるため。
   const PATH = /(?:[^\s/:()「」、。]+\/)+[^\s/:()「」、。]*\.(?:md|json|js|mjs|cjs|html|css|txt|csv|png|jpg|log|ya?ml|tsx?|sql|sh)\b/;
   const seen = new Set();
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -112,13 +116,17 @@ function audit(opts) {
     if (!e || !visible(e) || e.closest('script,style,template,noscript') || inRecord(e)) continue;
     const t = n.textContent.trim();
     if (!t) continue;
+    // 値がないことを「-」だけで示した所を見つけるため、形の似た横線もすべて同じに扱う。
     if (/^[-−–—]$/.test(t)) add('「-」だけの値', e, t);
+    // URL は、ファイルの場所に数えないため。
     else if (PATH.test(t) && !/:\/\//.test(t)) add('ファイルの場所', e, t.slice(0, 50));
   }
   document.querySelectorAll('h1,h2,h3,h4,p,dt,dd,td,th,li,div,span,small,b').forEach((e) => {
     if (!visible(e) || e.closest('script,style,template') || inRecord(e) || seen.has(e)) return;
     if (e.children.length > 3) return;
+    // タグの間の改行と空白の違いで、末尾の「-」を見落とさないため。
     const t = e.textContent.replace(/\s+/g, ' ').trim();
+    // 足し算の記号を末尾の近くに持つ字を、見出しにつながった「-」に数えないため。
     if (t.length > 1 && /\s[-−–—]$/.test(t) && !/[+＋]/.test(t.slice(-4))) add('見出しにつながった「-」', e, t.slice(-30));
   });
 

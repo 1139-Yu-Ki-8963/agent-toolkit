@@ -58,7 +58,7 @@ function decide(tmp, group, lines) {
 }
 function write(s, tmp) {
   const appended = run("append-records.mjs", s.src, tmp, s.out);
-  assert.ok([0, 3, 4].includes(appended.code), appended.err);
+  assert.ok([0, 4].includes(appended.code), appended.err);
   for (const w of JSON.parse(appended.out)["書く一覧"]) cpSync(w["一時フォルダの中のパス"], w["書く先"]);
   return JSON.parse(ok("make-new-version.mjs", s.src, tmp, s.out).out);
 }

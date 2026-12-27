@@ -9,10 +9,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inspectSecrets } from './check-users-env.mjs';
+import { RUNNING_SHAPE, UNDECIDED, REPORTS, exists, ng, checkEvidence, checkRunning, checkPrep, reportTests, lastTitle, allPassed, text, findUndecided, decisionUsage as usage } from './e2e-setup-common.mjs';
+export { UNDECIDED, REPORTS };
 import { formErrors } from './form-errors.mjs';
 
-// 決める step が、値を決められないときに書く語。結果がこの語を 1 つでも持つと、確かめる step が中止する
-export const UNDECIDED = '決まらない';
 // 結果の形を 1 か所で決め、SKILL.md の step と、このスクリプトのテストが同じ形を使うため。閉じた選択肢は、決められないときの語を持つ
 // 種類ごとの、形のファイルの名前(references/ の <名前>.schema.json)
 export const FORMS = { running: '起動済みの環境の使い方の答え', find: '利用者の確かめ方', add: '追加する利用者とデータの決定', rows: 'ログインが書く表の決定', prep: '準備のファイルの決定', move: '前の版の data.ts の移し方', browsers: 'ブラウザの置き場', trial: '実行の方法の確認の決定', status: '準備の確かめの結果の決定' };
@@ -21,7 +21,7 @@ export const SHAPES = {
     種類: ['既にある利用者', '追加した利用者'],
     手段: ['アプリの管理の画面', '初期データの仕組み', 'データベース', '追加できない', UNDECIDED],
   },
-  running: { 答え: ['使う', '使わない', '聞く', '聞けない', UNDECIDED], 引用の要る答え: ['使う', '使わない'] },
+  running: RUNNING_SHAPE,
   prep: {},
   find: {},
   rows: { 決めたか: ['決めた', '決めない', UNDECIDED] },
@@ -36,11 +36,8 @@ export const SHAPES = {
     DBの群: '[準備] テスト用の DB の操作',
   },
 };
-// ログインの setup と準備の確かめの report.json の、e2e/ からのパス。status が、決めた合否をこの 2 つの report.json と比べる
-export const REPORTS = { setup: 'work/results/setup/report.json', prep: 'work/results/prep/report.json' };
 // 前の版の lib/data.ts の、汎用の DB の操作の範囲を囲む 2 行。write-db-crud.mjs は import すると実行されるので、同じ字をここにも持つ(テストが一致を確かめる)
 export const OLD_MARKS = ['// ── 汎用の DB の操作(write-db-crud.mjs が書く。手で直さない) ──', '// ── 汎用の DB の操作、ここまで ──'];
-const PASSWORD_MARK = '<パスワードの字>';
 
 // 外れたときに標準エラーに出す中止の 2 行の中身(種類ごとの、確かめた結果の名前と、ユーザーが確かめるもの)。running は、答えの扱いが違うので別に出す
 const ABORTS = {
@@ -53,27 +50,6 @@ const ABORTS = {
   trial: ['実行の方法の確認の決定', '準備情報の ログイン.urls.homeUrl と lib/users.mjs の利用者'],
   status: ['準備の確かめの結果の決定', 'work/results/setup/ と work/results/prep/ の report.json と trace.md'],
 };
-// 呼び出しの誤りも、中止の表示に写せるように「理由: 」「ユーザーが次にすること: 」の 2 行で出す
-const usage = (m, fix) => { console.error(`理由: 呼び出しの誤り: ${m}。`); console.error(`ユーザーが次にすること: ${fix}。`); process.exit(2); };
-const exists = (p) => fs.existsSync(p);
-
-// 外れた箇所の 1 行を追加する。where は直す箇所(結果の JSON の欄か行)、what は外れた中身、fix は直し方
-const ng = (errors, where, what, fix) => errors.push(`${where}: ${what}(直し方: ${fix})`);
-
-// 根拠 { file, line, quote } の行が、quote の文字を持つかを確かめる。伏せた字を含む引用は、伏せた字で分けた部分がすべて行にあればよい
-function checkEvidence(ev, baseDir, where, errors) {
-  if (!ev || typeof ev !== 'object' || !ev.file || !Number.isInteger(ev.line) || !ev.quote) {
-    ng(errors, where, '根拠が { file, line, quote } の形でない', '根拠を、ファイルのパス file と、行の番号 line(整数)と、その行にある字 quote の 3 つにする');
-    return;
-  }
-  const full = path.resolve(baseDir, ev.file);
-  if (!exists(full)) { ng(errors, where, `根拠のファイル ${ev.file} がない`, `file を、${baseDir} からのパスで、あるファイルにする`); return; }
-  // 改行が CRLF でも LF でも行に分け、根拠の行番号の行を取り出すため
-  const text = fs.readFileSync(full, 'utf8').split(/\r?\n/)[ev.line - 1];
-  if (text === undefined) { ng(errors, where, `${ev.file} に ${ev.line} 行目がない`, `line を、${ev.file} の行の数以下にする`); return; }
-  const parts = ev.quote.split(PASSWORD_MARK).filter((s) => s !== '');
-  if (!parts.every((s) => text.includes(s))) ng(errors, where, `${ev.file} の ${ev.line} 行目が、引用「${ev.quote}」を持たない`, `quote を、${ev.file} の ${ev.line} 行目にある字にするか、line を、引用がある行にする`);
-}
 
 // 引用を持つ欄は references/<形の名前>.つながり.json が決める。その一覧の配列の 1 件ごとに、根拠の引用が、指すファイルの行にあるかを確かめる。
 // 共通の check-links.mjs は、伏せた字を含む引用を行と比べられないので、同じ一覧をここで読む。needless は、根拠を持たなくてよい件を選ぶ
@@ -88,17 +64,6 @@ function checkLinkedEvidence(kind, r, repo, errors, needless) {
       checkEvidence(ev && typeof ev === 'object' ? { file: ev[fields[0]], line: ev[fields[1]], quote: ev[fields[2]] } : null, repo, `${name}[${i}] の${holder}`, errors);
     });
   }
-}
-
-// 起動済みの環境の使い方の答えを、閉じた選択肢と、「使う」「使わない」の引用で確かめる
-function checkRunning(r, errors) {
-  const S = SHAPES.running;
-  const choices = S.答え.filter((k) => k !== UNDECIDED);
-  for (const k of Object.keys(r)) if (!['答え', '引用'].includes(k)) ng(errors, k, `決まっていない欄 ${k} がある`, `欄 ${k} を消し、欄「答え」と欄「引用」だけにする`);
-  if (!S.答え.includes(r.答え)) { ng(errors, '答え', `答えが ${choices.join('、')} のどれでもない`, `答えを、${choices.join('、')} のどれか 1 つにする`); return; }
-  const needQuote = S.引用の要る答え.includes(r.答え);
-  if (needQuote && !(typeof r.引用 === 'string' && r.引用.trim().length >= 2)) ng(errors, '引用', `答えが「${r.答え}」なのに、引用がない`, '引用に、依頼の文か会話の、その答えを書いた文の字そのまま(2 字以上)を書く');
-  if (!needQuote && r.引用 !== undefined) ng(errors, '引用', `答えが「${r.答え}」なのに、引用がある`, '引用を消す(引用は、答えが「使う」か「使わない」のときだけ書く)');
 }
 
 // コマンドはシェルを通さずに起動するので、シェルの記号を引数に持つと、書いたとおりに動かない
@@ -199,43 +164,6 @@ function checkAdd(r, repo, errors) {
   checkLinkedEvidence('add', r, repo, errors, (x) => x.手段 === '追加できない' || !kinds.includes(x.種類) || !S.手段.includes(x.手段));
 }
 
-// 準備のファイルは、決めたあとに書くので、決めた中身(欄「中身」)があるファイルはその中身を、ないファイルは e2e/ の今の中身を読む
-function checkPrep(r, repo, errors) {
-  const e2e = path.join(repo, 'e2e');
-  const decided = r.中身 && typeof r.中身 === 'object' && !Array.isArray(r.中身) ? r.中身 : null;
-  if (!decided) ng(errors, '中身', '中身が、パスごとの全文のオブジェクトでない', '中身を、決めたファイルの e2e/ からのパスごとに、書く全文を値にしたオブジェクトにする');
-  const textOf = (rel) => (decided && typeof decided[rel] === 'string' ? decided[rel] : exists(path.join(e2e, rel)) ? fs.readFileSync(path.join(e2e, rel), 'utf8') : undefined);
-  if (!Array.isArray(r.決めたファイル) || r.決めたファイル.length === 0) ng(errors, '決めたファイル', '決めたファイルが空', '決めたファイルを、e2e/ からのパスの配列にする');
-  else for (const f of r.決めたファイル) if (textOf(f) === undefined) ng(errors, '決めたファイル', `決めたファイル ${f} の中身が、欄「中身」にも e2e/ にもない`, `${f} の決めた全文を欄「中身」に入れる`);
-  if (typeof r.addedInTest !== 'boolean') ng(errors, 'addedInTest', 'addedInTest が真偽でない', 'addedInTest を、lib/users.mjs の ADDED_IN_TEST と同じ true か false にする');
-  const loc = r.locale;
-  if (!loc || !loc.value) ng(errors, 'locale', 'locale の値がない', 'locale の value に、e2e.config.ts の web の locale の値を書く');
-  else {
-    const text = textOf(String(loc.file));
-    // 改行が CRLF でも LF でも行に分け、locale の根拠の行を取り出すため
-    const line = text === undefined || !Number.isInteger(loc.line) ? undefined : text.split(/\r?\n/)[loc.line - 1];
-    if (!loc.file || !loc.quote || !Number.isInteger(loc.line)) ng(errors, 'locale の根拠', '根拠が { file, line, quote } の形でない', 'locale の file、line(整数)、quote を書く');
-    else if (text === undefined) ng(errors, 'locale の根拠', `${loc.file} の中身が、欄「中身」にも e2e/ にもない`, 'file を、決めたファイルのパスにする');
-    else if (line === undefined || !loc.quote.split(PASSWORD_MARK).filter((x) => x !== '').every((x) => line.includes(x))) ng(errors, 'locale の根拠', `${loc.file} の ${loc.line} 行目が、引用「${loc.quote}」を持たない`, 'quote を、その行にある字にするか、line を、引用がある行にする');
-    if (loc.quote && !loc.quote.includes(loc.value)) ng(errors, 'locale', 'locale の引用が、値を持たない', 'quote を、value を含む行の字にする');
-  }
-  const users = textOf('lib/users.mjs');
-  if (users !== undefined && typeof r.addedInTest === 'boolean') {
-    // lib/users.mjs の ADDED_IN_TEST の宣言から true か false を読むため
-    const m = users.match(/const ADDED_IN_TEST = (true|false);/);
-    if (!m) ng(errors, 'lib/users.mjs', 'lib/users.mjs に「const ADDED_IN_TEST = true か false;」の行がない', 'lib/users.mjs に、その行を書く');
-    else if ((m[1] === 'true') !== r.addedInTest) ng(errors, 'addedInTest', `addedInTest が lib/users.mjs の ADDED_IN_TEST(${m[1]})と違う`, `addedInTest を ${m[1]} にするか、lib/users.mjs の ADDED_IN_TEST を直す`);
-  }
-}
-
-// report.json の選んだテストを読む(check-e2e-setup.mjs の results と同じ形: run.results の selected のもの)。ないか読めないときは空の配列
-function reportTests(file) {
-  try { return (JSON.parse(fs.readFileSync(file, 'utf8')).run?.results ?? []).filter((x) => x.selected && Array.isArray(x.titlePath)); } catch { return []; }
-}
-const lastTitle = (x) => x.titlePath[x.titlePath.length - 1];
-const allPassed = (xs) => xs.length > 0 && xs.every((x) => x.status === 'passed');
-const text = (v) => typeof v === 'string' && v !== '' && v !== 'なし';
-
 // 準備の確かめの結果の決定を、2 つの report.json と、結果の欄の間の食い違いで確かめる
 function checkStatus(r, repo, errors) {
   const S = SHAPES.status;
@@ -287,13 +215,6 @@ function checkStatus(r, repo, errors) {
   checkLinkedEvidence('status', r, repo, errors, (x) => x.根拠 === 'なし');
   const failed = r.利用者.some((u) => u.合格 === 'いいえ') || r['DB の操作'] === 'いいえ';
   if (failed && r.環境の不足.length === 0 && r.準備の確かめの違反.length === 0 && r.利用者の追加の仕方の委任が要るか !== '要る') ng(errors, '準備の確かめの違反', '合格が「いいえ」のテストがあるのに、環境の不足も準備の確かめの違反もなく、委任も「要らない」', '落ちたテストを、環境の不足か準備の確かめの違反に入れるか、委任を「要る」にする');
-}
-
-// 結果の中で、値が「決まらない」の箇所を集める(欄の名前の道筋を where に持つ)
-function findUndecided(v, where, out) {
-  if (v === UNDECIDED) out.push(where);
-  else if (Array.isArray(v)) v.forEach((x, i) => findUndecided(x, `${where}[${i}]`, out));
-  else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) findUndecided(x, where ? `${where}.${k}` : k, out);
 }
 
 export function check(kind, repo, result, valuesFile) {

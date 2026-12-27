@@ -1,0 +1,220 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "最終報告の記入.json の形",
+  "description": "チェックのスキルの実行者が、直しの報告と調べ直しの結果から書き、show-final-report.mjs が読む。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "調べた基準",
+    "直した指摘",
+    "残った指摘",
+    "新しく出た指摘",
+    "人が決める件",
+    "写真で確かめていない画面",
+    "調べていない基準",
+    "レポート"
+  ],
+  "properties": {
+    "調べた基準": {
+      "type": "string",
+      "pattern": "\\S",
+      "description": "調べた基準の名前(「崩れの基準」か、DESIGN.md のパス)"
+    },
+    "直した指摘": {
+      "type": "array",
+      "description": "画面のファイルに書いて、元に戻していない指摘",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "番号",
+          "題",
+          "調べ直しの結果"
+        ],
+        "properties": {
+          "番号": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "一覧の番号"
+          },
+          "題": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "指摘の題"
+          },
+          "調べ直しの結果": {
+            "enum": [
+              "なくなった",
+              "変わった",
+              "変わらない",
+              "調べ直していない"
+            ],
+            "description": "調べ直しが出した結果"
+          }
+        }
+      }
+    },
+    "残った指摘": {
+      "type": "array",
+      "description": "直していない指摘と、元に戻した指摘",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "番号",
+          "題",
+          "理由"
+        ],
+        "properties": {
+          "番号": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "一覧の番号"
+          },
+          "題": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "指摘の題"
+          },
+          "理由": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "残った理由"
+          }
+        }
+      }
+    },
+    "新しく出た指摘": {
+      "type": "array",
+      "description": "調べ直しで新しく出て、残っている指摘。番号は、調べ直しの一覧の番号",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "番号",
+          "題",
+          "理由"
+        ],
+        "properties": {
+          "番号": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "一覧の番号"
+          },
+          "題": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "指摘の題"
+          },
+          "理由": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "残った理由"
+          }
+        }
+      }
+    },
+    "人が決める件": {
+      "type": "array",
+      "description": "人が決めるまで直せない指摘",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "番号",
+          "題",
+          "理由"
+        ],
+        "properties": {
+          "番号": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "一覧の番号"
+          },
+          "題": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "指摘の題"
+          },
+          "理由": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "人が決める理由と候補"
+          }
+        }
+      }
+    },
+    "写真で確かめていない画面": {
+      "type": "array",
+      "description": "直す前と直したあとの写真で確かめていない画面",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "画面",
+          "理由"
+        ],
+        "properties": {
+          "画面": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "画面のパスか、画面のファイル"
+          },
+          "理由": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "確かめていない理由"
+          }
+        }
+      }
+    },
+    "調べていない基準": {
+      "type": "array",
+      "description": "この依頼で調べていない基準",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "基準",
+          "頼み方"
+        ],
+        "properties": {
+          "基準": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "基準の名前"
+          },
+          "頼み方": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "続けて頼むときの文"
+          }
+        }
+      }
+    },
+    "レポート": {
+      "type": "array",
+      "description": "見るレポートの場所",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "名前",
+          "パス"
+        ],
+        "properties": {
+          "名前": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "レポートの名前"
+          },
+          "パス": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "レポートのパス"
+          }
+        }
+      }
+    }
+  }
+}

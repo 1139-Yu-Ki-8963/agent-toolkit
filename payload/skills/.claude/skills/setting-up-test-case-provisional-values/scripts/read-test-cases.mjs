@@ -3,7 +3,7 @@
 // 引数: <テストケースの JSON のパス> <一時フォルダのパス>
 // 読むもの: テストケースの JSON
 // 書くもの: <一時フォルダ>/元のハッシュ.json(形は ../references/元のハッシュ.schema.json。書いた直後に確かめる)
-// 終了コード: 0 正常、1 JSON が読めない、2 引数の誤り、4 未決の仮が 0 件
+// 終了コード: 0 正常、1 JSON が読めない、2 引数の誤り、5 未決の仮が 0 件
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fail, readJson, sha256Hex, provisionalRows, isDecided, usingTestCases, checkFileShape } from './hash-provisional.mjs';
@@ -30,5 +30,5 @@ process.stdout.write(JSON.stringify({
 }) + '\n');
 
 if (undecided.length === 0) {
-  fail('未決の仮が 0 件', '決める仮がないので、このスキルの作業は要らない', 4);
+  fail('未決の仮が 0 件', '決める仮がないので、このスキルの作業は要らない', 5);
 }

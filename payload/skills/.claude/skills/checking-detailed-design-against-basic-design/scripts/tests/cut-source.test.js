@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// cut-source.js のテスト。記載の場所の JSON と、ほかのキー(owner と kind)を持つ場所の JSON を切り出す場合を確かめる。一時ファイルは TMPDIR の下(なければ /tmp)に作り、終了時に消す。
+// 目的: cut-source.js が、架空の資料から決めた出力と終了コードを出し、合わない入力を見つけるかを確かめる。
+// 引数: なし
+// 読むもの: なし
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: 0 はすべて合格。0 でないときは不合格がある
 'use strict';
 const fs = require('fs');
 const path = require('path');

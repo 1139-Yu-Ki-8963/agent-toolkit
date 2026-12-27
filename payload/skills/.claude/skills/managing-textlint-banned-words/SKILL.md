@@ -51,47 +51,19 @@ textlint の禁止語に「爆速」を追加して。設定のフォルダは c
 
 ## 前提ツール
 
-| ツール | 区分 | 版 | 有無を見るファイル | ツールの有無を確かめるコマンド | そのツールのコマンドを実行する step |
-|---|---|---|---|---|---|
-| node | 前提 | なし | なし | `node --version` | 1-2、1-4、2-2、2-3、2-4、2-5、3-1、3-2、3-3、4-1、4-3、4-4、5-2、5-3、5-4、6-1 |
-| npm | 前提 | なし | なし | `npm --version` | 1-4 |
-| textlint | スキルごとのツール | 15.8.0 | `bin/textlint.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','textlint');process.exit(f.existsSync(p.join(d,'bin','textlint.js'))&&require(p.join(d,'package.json')).version==='15.8.0'?0:1)" "<ツールのフォルダ>"` | 4-1、5-2 |
-| textlint-rule-preset-ai-words-ja | スキルごとのツール | 1.2.1 | `package.json` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','textlint-rule-preset-ai-words-ja');process.exit(f.existsSync(p.join(d,'package.json'))&&require(p.join(d,'package.json')).version==='1.2.1'?0:1)" "<ツールのフォルダ>"` | 4-1、5-2 |
-| textlint-filter-rule-allowlist | スキルごとのツール | 4.0.0 | `package.json` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','textlint-filter-rule-allowlist');process.exit(f.existsSync(p.join(d,'package.json'))&&require(p.join(d,'package.json')).version==='4.0.0'?0:1)" "<ツールのフォルダ>"` | 4-1、5-2 |
-| textlint-filter-rule-comments | スキルごとのツール | 1.3.0 | `package.json` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','textlint-filter-rule-comments');process.exit(f.existsSync(p.join(d,'package.json'))&&require(p.join(d,'package.json')).version==='1.3.0'?0:1)" "<ツールのフォルダ>"` | 4-1、5-2 |
-| kuromojin | スキルごとのツール | 3.0.1 | `package.json` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','kuromojin');process.exit(f.existsSync(p.join(d,'package.json'))&&require(p.join(d,'package.json')).version==='3.0.1'?0:1)" "<ツールのフォルダ>"` | 3-1 |
-| ajv | スキルごとのツール | 8.20.0 | `dist/ajv.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv');process.exit(f.existsSync(p.join(d,'dist','ajv.js'))&&require(p.join(d,'package.json')).version==='8.20.0'?0:1)" "<ツールのフォルダ>"` | 2-4、2-5、3-1、3-2、3-3、4-1、4-3、4-4、5-2、5-3 |
-| ajv-formats | スキルごとのツール | 3.0.1 | `dist/index.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv-formats');process.exit(f.existsSync(p.join(d,'dist','index.js'))&&require(p.join(d,'package.json')).version==='3.0.1'?0:1)" "<ツールのフォルダ>"` | 2-4、2-5、3-1、3-2、3-3、4-1、4-3、4-4、5-2、5-3 |
-| ajv-keywords | スキルごとのツール | 5.1.0 | `dist/index.js` | `node -e "const p=require('path'),f=require('fs'),d=p.join(process.argv[1],'node_modules','ajv-keywords');process.exit(f.existsSync(p.join(d,'dist','index.js'))&&require(p.join(d,'package.json')).version==='5.1.0'?0:1)" "<ツールのフォルダ>"` | 2-4、2-5、3-1、3-2、3-3、4-1、4-3、4-4、5-2、5-3 |
+| ツール | 区分 | 版 | 有無を見るファイル | そのツールのコマンドを実行する step |
+|---|---|---|---|---|
+| node | 前提 | なし | なし | 1-2、1-4、2-2、2-3、2-4、2-5、3-1、3-2、3-3、4-1、4-3、4-4、5-2、5-3、5-4、6-1 |
+| npm | 前提 | なし | なし | 1-4 |
+| textlint | スキルごとのツール | 15.8.0 | `bin/textlint.js` | 4-1、5-2 |
+| textlint-rule-preset-ai-words-ja | スキルごとのツール | 1.2.1 | `package.json` | 4-1、5-2 |
+| textlint-filter-rule-allowlist | スキルごとのツール | 4.0.0 | `package.json` | 4-1、5-2 |
+| textlint-filter-rule-comments | スキルごとのツール | 1.3.0 | `package.json` | 4-1、5-2 |
+| kuromojin | スキルごとのツール | 3.0.1 | `package.json` | 3-1 |
+| ajv | スキルごとのツール | 8.20.0 | `dist/ajv.js` | 2-4、2-5、3-1、3-2、3-3、4-1、4-3、4-4、5-2、5-3 |
+| ajv-formats | スキルごとのツール | 3.0.1 | `dist/index.js` | 2-4、2-5、3-1、3-2、3-3、4-1、4-3、4-4、5-2、5-3 |
+| ajv-keywords | スキルごとのツール | 5.1.0 | `dist/index.js` | 2-4、2-5、3-1、3-2、3-3、4-1、4-3、4-4、5-2、5-3 |
 
-インストールの方法:
-
-OS の見分け方:
-
-| Platform の値 | OS |
-|---|---|
-| `darwin` | macOS |
-| `linux` | Linux |
-| `win32` | Windows |
-
-OS ごとのインストールのコマンド:
-
-| OS | ツール | インストールのコマンド | 先に書くファイル |
-|---|---|---|---|
-| macOS | node | `brew --version && brew install node` | なし |
-| Linux | node | `brew --version && brew install node` | なし |
-| Windows | node | `winget install OpenJS.NodeJS.LTS` | なし |
-| macOS | npm | `brew --version && brew install node` | なし |
-| Linux | npm | `brew --version && brew install node` | なし |
-| Windows | npm | `winget install OpenJS.NodeJS.LTS` | なし |
-| すべての OS | textlint | `npm install --prefix "<ツールのフォルダ>" textlint@15.8.0` | `package.json`(中身: `{"dependencies":{"textlint":"15.8.0","textlint-rule-preset-ai-words-ja":"1.2.1","textlint-filter-rule-allowlist":"4.0.0","textlint-filter-rule-comments":"1.3.0","kuromojin":"3.0.1","ajv":"8.20.0","ajv-formats":"3.0.1","ajv-keywords":"5.1.0"},"overrides":{"glob":"15.0.10"}}`) |
-| すべての OS | textlint-rule-preset-ai-words-ja | `npm install --prefix "<ツールのフォルダ>" textlint-rule-preset-ai-words-ja@1.2.1` | `package.json`(中身: `{"dependencies":{"textlint":"15.8.0","textlint-rule-preset-ai-words-ja":"1.2.1","textlint-filter-rule-allowlist":"4.0.0","textlint-filter-rule-comments":"1.3.0","kuromojin":"3.0.1","ajv":"8.20.0","ajv-formats":"3.0.1","ajv-keywords":"5.1.0"},"overrides":{"glob":"15.0.10"}}`) |
-| すべての OS | textlint-filter-rule-allowlist | `npm install --prefix "<ツールのフォルダ>" textlint-filter-rule-allowlist@4.0.0` | `package.json`(中身: `{"dependencies":{"textlint":"15.8.0","textlint-rule-preset-ai-words-ja":"1.2.1","textlint-filter-rule-allowlist":"4.0.0","textlint-filter-rule-comments":"1.3.0","kuromojin":"3.0.1","ajv":"8.20.0","ajv-formats":"3.0.1","ajv-keywords":"5.1.0"},"overrides":{"glob":"15.0.10"}}`) |
-| すべての OS | textlint-filter-rule-comments | `npm install --prefix "<ツールのフォルダ>" textlint-filter-rule-comments@1.3.0` | `package.json`(中身: `{"dependencies":{"textlint":"15.8.0","textlint-rule-preset-ai-words-ja":"1.2.1","textlint-filter-rule-allowlist":"4.0.0","textlint-filter-rule-comments":"1.3.0","kuromojin":"3.0.1","ajv":"8.20.0","ajv-formats":"3.0.1","ajv-keywords":"5.1.0"},"overrides":{"glob":"15.0.10"}}`) |
-| すべての OS | kuromojin | `npm install --prefix "<ツールのフォルダ>" kuromojin@3.0.1` | `package.json`(中身: `{"dependencies":{"textlint":"15.8.0","textlint-rule-preset-ai-words-ja":"1.2.1","textlint-filter-rule-allowlist":"4.0.0","textlint-filter-rule-comments":"1.3.0","kuromojin":"3.0.1","ajv":"8.20.0","ajv-formats":"3.0.1","ajv-keywords":"5.1.0"},"overrides":{"glob":"15.0.10"}}`) |
-| すべての OS | ajv | `npm install --prefix "<ツールのフォルダ>" ajv@8.20.0` | なし |
-| すべての OS | ajv-formats | `npm install --prefix "<ツールのフォルダ>" ajv-formats@3.0.1` | なし |
-| すべての OS | ajv-keywords | `npm install --prefix "<ツールのフォルダ>" ajv-keywords@5.1.0` | なし |
 
 ## phase 1 全スキル共通の決まりの読み込みと前提ツールの準備
 
@@ -104,33 +76,22 @@ OS ごとのインストールのコマンド:
 
 ### step 1-2 前提ツールがあるかを探す [固定]
 
-コマンドを実行するツールで `node -p "require('fs').realpathSync(process.argv[1]).split(require('path').sep).join('/')+'/.tools'" "<SKILL.md があるフォルダ>"` を実行し、その出力を「ツールのフォルダのパス」にする。
-終了コードが 0 でないときは、中止する。理由: ツールのフォルダのパスを決められない。ユーザーが次にすること: node を入れてから、もう一度実行する。
-「前提ツール」の章の表の 1 行ごとに、コマンドを実行するツールで「ツールの有無を確かめるコマンド」を実行し、終了コードが 0 でないツールの名前と区分を「不足しているツールの一覧」に入れる。
-区分が「スキルごとのツール」の行のコマンドの `<ツールのフォルダ>` は、「ツールのフォルダのパス」で置き換えて実行する。
-「不足しているツールの一覧」が 0 件 → step 2-1、1 件以上 → step 1-3。
+node のコマンドがないときは、中止する。理由: node がない。ユーザーが次にすること: node を、macOS と Linux は Homebrew の `node` で、Windows は `winget install OpenJS.NodeJS.LTS` で入れてから、もう一度実行する。
+`node "<SKILL.md があるフォルダ>/scripts/check-tools.mjs" "<SKILL.md があるフォルダ>"` を実行し、標準出力の「ツールのフォルダ:」「不足しているツール:」「質問に追加する文:」の行の値を、「ツールのフォルダのパス」「不足しているツールの名前の一覧」「質問に追加する文」にする。
+終了コード 0 → step 2-1、1(標準出力に「不足しているツール:」の行がある)→ step 1-3、ほか → 中止(理由と次にすることは、スクリプトが標準エラーに出す)。
 
 ### step 1-3 不足している前提ツールをインストールするかをユーザーに聞く [ユーザー確認]
 
-質問: <不足しているツールの名前の一覧> がないか、版が表と違います。インストールしますか。スキルごとのツールは、"<ツールのフォルダ>" に入ります。そのフォルダに、.gitignore、package.json、package-lock.json、node_modules/ ができます。(1 つだけ選ぶ。選択肢にない回答: 同じ質問をもう一度表示する)
-質問の後ろに追加する文: `winget install OpenJS.NodeJS.LTS` は、管理者の権限を求めます。
+質問: <不足しているツールの名前の一覧> がないか、版が表と違います。インストールしますか。スキルごとのツールは、"<ツールのフォルダのパス>" に入ります。そのフォルダに、.gitignore、package.json、package-lock.json、node_modules/ ができます。<質問に追加する文。「なし」のときは、何も追加しない>(1 つだけ選ぶ。選択肢にない回答: 同じ質問をもう一度表示する)
 - インストールする(推奨)→ step 1-4。理由: step 1-2、1-4、2-2、2-3、2-4、2-5、3-1、3-2、3-3、4-1、4-3、4-4、5-2、5-3、5-4、6-1 の実行に、このツールが要るため。
 - やめる → 中止。理由: <不足しているツールの名前の一覧> がないか、版が表と違う。ユーザーが次にすること: インストールしてから、もう一度実行する。
 
 ### step 1-4 不足している前提ツールをインストールする [固定]
 
-`SKILL.md` の「## 前提ツール」の章の「インストールの方法:」の 2 つの表を使う。
-セッションの環境の情報の Platform の値を、「OS の見分け方:」の表で OS に対応させ、実行している OS とする。Platform の値が表にないときと、Platform がないときは、「表にない OS」とする。
-区分が「前提」の件が 1 件以上あり、実行している OS が「表にない OS」のときは、中止する。理由: OS を見分けられない。ユーザーが次にすること: <不足しているツールの名前の一覧> を自分でインストールしてから、もう一度実行する。
-区分が「前提」の 1 件ごとに、「OS ごとのインストールのコマンド:」の表の、OS の列が実行している OS か「すべての OS」で、ツールの列がその件の行の「インストールのコマンド」を、コマンドを実行するツールで実行する。
-その行がないときは、中止する。理由: <ツールの名前> の、<実行している OS> のインストールのコマンドが、インストールの方法の表にない。ユーザーが次にすること: <ツールの名前> を自分でインストールしてから、もう一度実行する。
-区分が「スキルごとのツール」の件が 1 件以上あるときは、コマンドを実行するツールで `node -e "const fs=require('fs');fs.mkdirSync(process.argv[1],{recursive:true});fs.writeFileSync(process.argv[1]+'/.gitignore','*\n')" "<ツールのフォルダ>"` を実行し、ツールのフォルダと `.gitignore` を作る。
-終了コードが 0 でないときは、中止する。理由: ツールのフォルダを作れない。ユーザーが次にすること: <ツールのフォルダ> に書けるかを確かめてから、もう一度実行する。
-区分が「スキルごとのツール」の 1 件ごとに、その行の「先に書くファイル」が「なし」でなければ、その名前と中身で、ファイルを書くツールで、ツールのフォルダの直下に書く。
-区分が「スキルごとのツール」の 1 件ごとに、その行の「インストールのコマンド」の `<ツールのフォルダ>` を「ツールのフォルダのパス」で置き換えて、コマンドを実行するツールで実行する。
-すべての件を入れたあとに、「前提ツール」の章の表の 1 行ごとに「ツールの有無を確かめるコマンド」を実行する。
-終了コードが 0 でないツールがあるときは、中止する。理由: <インストールできなかったツールの名前の一覧> をインストールできなかった。ユーザーが次にすること: 自分でインストールしてから、もう一度実行する。
-すべての件の終了コードが 0 → step 2-1。
+`node "<SKILL.md があるフォルダ>/scripts/check-tools.mjs" "<SKILL.md があるフォルダ>" --prepare` を実行し、ツールのフォルダを作る。
+終了コード 0 → 次の行、ほか → 中止(理由と次にすることは、スクリプトが標準エラーに出す)。
+標準出力に並んだインストールのコマンドを、どの終了コードでも上から順に、コマンドを実行するツールですべて実行したあとに、`node "<SKILL.md があるフォルダ>/scripts/check-tools.mjs" "<SKILL.md があるフォルダ>" --installed` を実行し、すべての前提ツールを確かめ直す。
+終了コード 0 → step 2-1、ほか → 中止(理由と次にすることは、スクリプトが標準エラーに出す)。
 
 ## phase 2 入力の確定
 

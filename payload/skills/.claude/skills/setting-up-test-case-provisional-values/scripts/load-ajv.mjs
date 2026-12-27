@@ -33,7 +33,8 @@ export function loadAjv() {
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// リンクを通ったパスで直接実行しても動くように、実体のパスで比べる
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     loadAjv();
     console.log('Ajv 一式を読めた');
