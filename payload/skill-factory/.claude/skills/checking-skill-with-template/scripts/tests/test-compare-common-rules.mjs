@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: compare-common-rules.mjs が、3 つの写しが雛形の章と同じスキルで 0 を、違う写しとない写しで 1 と最初に違う行の番号を、引数の誤りと章のない雛形で 2 を返すかと、出力の見た目の共通の CSS の写しが正本と同じで 0、違うか終わりの印がなくて 1、正本がない PC で飛ばして 0 を返すかを確かめる。
+// 目的: compare-common-rules.mjs が、3 つの写しが雛形の章と同じスキルで 0 を、違う写しとない写しで 1 と最初に違う行の番号を、引数の誤りと章のない雛形で 2 を返すかと、出力の見た目の共通の CSS の写しが正本と同じで 0、違うか終わりの印がなくて 1、正本がない PC で飛ばして 0 を返すかと、check-tools.mjs の写しも同じように比べるかを確かめる。
 // 引数: なし
 // 読むもの: なし(架空の雛形とスキルを一時フォルダに書いて使う)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -49,4 +49,12 @@ tc(1, withFiles("css-block-diff", { "assets/report.css": `/* skill-output.css �
 tc(1, withFiles("css-block-open", { "references/t.html": "/* skill-output.css ここから */\nbody{}\n" }), "終わりの印がない", "終わりの印がない塊は指摘", 1);
 tc(0, skill("css-none"), "", "共通の CSS の写しを持たないスキルは指摘なし");
 tc(0, withFiles("css-skip", { "assets/skill-output.css": "違う\n" }), "飛ばした", "skill-output.css がない PC では確かめを飛ばして 0", undefined, { SKILL_OUTPUT_CSS: join(D, "ない.css") });
+// check-tools.mjs の写し(環境変数 CHECK_TOOLS_DIR が指すフォルダと比べる)
+const tools = join(D, "tools-master"), toolsEnv = { CHECK_TOOLS_DIR: tools };
+w(join(tools, "check-tools.mjs"), "// 正本\n"); w(join(tools, "tests", "check-tools.test.mjs"), "// テスト\n");
+const copy = { "scripts/check-tools.mjs": "// 正本\n", "scripts/tests/check-tools.test.mjs": "// テスト\n" };
+tc(0, withFiles("tools-same", copy), "", "check-tools.mjs の写しが正本と同じスキルは指摘なし", 0, toolsEnv);
+tc(1, withFiles("tools-diff", { ...copy, "scripts/check-tools.mjs": "// 違う\n" }), "正本と一字一句同じでない", "正本と違う check-tools.mjs は指摘", 1, toolsEnv);
+tc(1, withFiles("tools-notest", { "scripts/check-tools.mjs": "// 正本\n" }), "ファイルがない", "check-tools.mjs のテストがないスキルは指摘", 1, toolsEnv);
+tc(0, withFiles("tools-skip", { "scripts/check-tools.mjs": "// 違う\n" }), "飛ばした", "check-tools.mjs の正本がない PC では確かめを飛ばして 0", undefined, { CHECK_TOOLS_DIR: join(D, "ない") });
 process.exit(f);

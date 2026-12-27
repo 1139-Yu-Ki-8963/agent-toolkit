@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: SKILL.md が、目的の行、章「## できないこと」の 2 行、章「## 使い方の例」の依頼の文の例の行、開始時の入力と最終出力の表か「なし」、ユーザーからの質問に回答する文、中止の語と、phase の章と assets/手順の進め方/流れ.md の中止の文と行き先の形、前提ツールの表か「なし」と、その表の列と値とインストールの方法の 3 つの行を持つかを確かめる。
+// 目的: SKILL.md が、目的の行、章「## できないこと」の 2 行、章「## 使い方の例」の依頼の文の例の行、開始時の入力と最終出力の表か「なし」、ユーザーからの質問に回答する文、中止の語と、phase の章と assets/手順の進め方/流れ.md の中止の文と行き先の形、前提ツールの表か「なし」と、その表の列と値と、スキルごとのツールがあるときの scripts/check-tools.mjs の呼び出しを持つかを確かめる。
 // 引数: "<対象のスキルのフォルダ>/SKILL.md"
 // 読むもの: <SKILL.md のパス>、同じフォルダの assets/guide/構成.md と assets/手順の進め方/流れ.md(あるときだけ)、使用するリファレンスの表で章が「なし(ファイル全体)」のリファレンス
 // 書くもの: なし(外れた箇所を、雛形の照合の表の行の形で標準出力に 1 件 1 行で出す)
@@ -109,7 +109,7 @@ if (flow !== null) {
 }
 if (!/中止|失敗|エラー/.test(text)) other('skill-writing-rule の規則「中止の表示が持つ行と中止の語」', 1, 'SKILL.md が、語「中止」「失敗」「エラー」のどれも持たない');
 
-// 章「## 前提ツール」は、表か「なし」の 1 行を持ち、表は列「区分」「版」「有無を見るファイル」と、インストールの方法の 3 つの行を持つ。
+// 章「## 前提ツール」は、表か「なし」の 1 行を持ち、表は列「ツール」「区分」「版」「有無を見るファイル」を持つ。スキルごとのツールがある SKILL.md は、前提ツールの確かめのスクリプトを、引数なし、--prepare、--installed の 3 つの形で呼ぶ。
 const PRE = 'skill-writing-rule の規則「前提ツールが持つ区分と版」';
 const pre = section('## 前提ツール');
 if (pre) {
@@ -121,21 +121,22 @@ if (pre) {
     for (let k = pre.indexOf(f); k < pre.length && pre[k].s.startsWith('|'); k++) tbl.push(pre[k]);
     const head = tbl[0].s.split('|').slice(1, -1).map((c) => c.trim());
     const col = (r, h) => (r.s.split('|').slice(1, -1).map((c) => c.trim()))[head.indexOf(h)] ?? '';
-    const miss = ['区分', '版', '有無を見るファイル'].filter((h) => !head.includes(h));
-    if (miss.length) other('skill-template-rule の規則「前提ツールの表とインストールの方法の表」', f.i + 1, `前提ツールの表が列「${miss.join('」「')}」を持たない`);
+    const miss = ['ツール', '区分', '版', '有無を見るファイル'].filter((h) => !head.includes(h));
+    if (miss.length) other('skill-template-rule の規則「前提ツールの表と、インストールの方法の置き場」', f.i + 1, `前提ツールの表が列「${miss.join('」「')}」を持たない`);
     else {
       const body = tbl.slice(2);
       for (const r of body) {
         const kind = col(r, '区分');
-        if (kind === '前提') { if (col(r, '版') !== 'なし' || col(r, '有無を見るファイル') !== 'なし') other('skill-template-rule の規則「前提ツールの表とインストールの方法の表」', r.i + 1, '区分が「前提」の行の版か有無を見るファイルが「なし」でない'); }
+        if (kind === '前提') { if (col(r, '版') !== 'なし' || col(r, '有無を見るファイル') !== 'なし') other('skill-template-rule の規則「前提ツールの表と、インストールの方法の置き場」', r.i + 1, '区分が「前提」の行の版か有無を見るファイルが「なし」でない'); }
         else if (kind === 'スキルごとのツール') { if (!/^[0-9]+\.[0-9]+\.[0-9]+$/.test(col(r, '版')) || ['', 'なし'].includes(col(r, '有無を見るファイル'))) other(PRE, r.i + 1, '区分が「スキルごとのツール」の行が、「<整数>.<整数>.<整数>」の版と有無を見るファイルを持たない'); }
         else other(PRE, r.i + 1, `区分「${kind}」が、「前提」か「スキルごとのツール」でない`);
       }
       const prereq = body.filter((r) => col(r, '区分') === '前提').map((r) => col(r, head[0]).replace(/`/g, ''));
       if (body.some((r) => col(r, '区分') === 'スキルごとのツール') && !(prereq.includes('node') && prereq.includes('npm'))) other(PRE, f.i + 1, 'スキルごとのツールがあるのに、区分が「前提」の node と npm の行がない');
-    }
-    for (const label of ['インストールの方法:', 'OS の見分け方:', 'OS ごとのインストールのコマンド:']) {
-      if (!pre.some((l) => l.s.trim() === label)) other('skill-template-rule の規則「前提ツールの表とインストールの方法の表」', at, `章「## 前提ツール」に「${label}」の行がない`);
+      const call = '`node "<SKILL.md があるフォルダ>/scripts/check-tools.mjs" "<SKILL.md があるフォルダ>"';
+      if (body.some((r) => col(r, '区分') === 'スキルごとのツール')) for (const mode of ['', ' --prepare', ' --installed']) {
+        if (!text.includes(`${call}${mode}\``)) other('skill-template-rule の規則「前提ツールの表と、インストールの方法の置き場」', at, `スキルごとのツールがあるのに、「${call}${mode}\`」の行がない`);
+      }
     }
   }
 }

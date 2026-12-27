@@ -191,6 +191,65 @@ function buildOverlayIndex(mappings) {
   return overlays;
 }
 
+// ── 作者の PC だけで使う手順を、写すときに除く ──
+// 規約集 agent-rule は、作者のフォルダで公開する手順を持つ。受け取った人には使えないので、
+// 配る写しからは、from で始まる行から to で始まる行までと、phrase と、hookWord を持つ hook の説明と、
+// 規約集を作者のデータベースから作る説明(lines で始まる行。agent-rule.md だけにある)を除く。
+// 目印が見つからないときは、除けないまま公開しないように、エラーで止める。
+
+const AGENT_RULE_DIR = "payload/skill-factory/.claude/rules/agent/";
+const OMIT = {
+  from: "AI は、agent-home の公開するスキル",
+  to: "直した公開するスキルの公開は、",
+  phrase: "(直した公開するスキルの公開を除く)",
+  hookWord: "公開するスキルの公開",
+  lines: ["規約集のファイルは、`tools/catalog/rules.mjs` が、", "採用した理由と採用しなかった理由は、DB の表"],
+};
+
+function omitRange(list, textOf, where) {
+  const from = list.findIndex((x) => textOf(x).startsWith(OMIT.from));
+  const to = list.findIndex((x) => textOf(x).startsWith(OMIT.to));
+  if (from < 0 || to < from) throw new Error(`${where} に、除く行の目印がない。scripts/sync-payload.mjs の OMIT を、今の規約集の行に合わせてください。`);
+  return [...list.slice(0, from), ...list.slice(to + 1)];
+}
+
+const DATA = /(<script type="application\/json" id="data">)([\s\S]*?)(<\/script>)/;
+const embed = (data) => JSON.stringify(data).replace(/</g, "\\u003c");
+
+function omitAuthorSteps(rel, text) {
+  if (rel === "agent-rule.md") {
+    let list = omitRange(text.split("\n"), (l) => l.replace(/^- /, ""), rel);
+    for (const start of OMIT.lines) {
+      const rest = list.filter((l) => !l.startsWith("- " + start));
+      if (rest.length !== list.length - 1) throw new Error(`${rel} に、除く行の目印がない(${start})。scripts/sync-payload.mjs の OMIT を、今の規約集の行に合わせてください。`);
+      list = rest;
+    }
+    return list.join("\n").replace(OMIT.phrase, "");
+  }
+  const data = JSON.parse(DATA.exec(text)[2]);
+  if (embed(data) !== DATA.exec(text)[2]) throw new Error(`${rel} のデータの書き方が変わった。scripts/sync-payload.mjs の embed を合わせてください。`);
+  const rule = data.chapters.flatMap((c) => c.rules).find((r) => r.blocks.some((b) => b.text?.startsWith(OMIT.from)));
+  rule.blocks = omitRange(rule.blocks, (b) => b.text ?? "", rel);
+  for (const b of rule.blocks) if (b.text) b.text = b.text.replace(OMIT.phrase, "");
+  if (rule.hooks) rule.hooks = rule.hooks.filter((h) => !h.what.includes(OMIT.hookWord));
+  return text.replace(DATA, (_, open, __, close) => open + embed(data) + close);
+}
+
+// 写す中身。作者だけの手順を除くファイルのほかは、正本のまま
+function readSource(srcAbs, dstAbs) {
+  const buf = fs.readFileSync(srcAbs);
+  const dst = path.relative(REPO_ROOT, dstAbs).split(path.sep).join("/");
+  const rel = dst.startsWith(AGENT_RULE_DIR) ? dst.slice(AGENT_RULE_DIR.length) : null;
+  return rel === "agent-rule.md" || rel === "guide.html" ? Buffer.from(omitAuthorSteps(rel, buf.toString("utf8"))) : buf;
+}
+
+function copySource(srcAbs, dstAbs) {
+  fs.mkdirSync(path.dirname(dstAbs), { recursive: true });
+  fs.copyFileSync(srcAbs, dstAbs);
+  const content = readSource(srcAbs, dstAbs);
+  if (!content.equals(fs.readFileSync(dstAbs))) fs.writeFileSync(dstAbs, content);
+}
+
 // ── --check / --apply 共通のドリフト計算 ──
 
 function compareFiles(srcAbs, dstAbs) {
@@ -198,7 +257,7 @@ function compareFiles(srcAbs, dstAbs) {
   const dstExists = fs.existsSync(dstAbs);
   if (!srcExists && !dstExists) return "same";
   if (!srcExists || !dstExists) return "drift";
-  const srcBuf = fs.readFileSync(srcAbs);
+  const srcBuf = readSource(srcAbs, dstAbs);
   const dstBuf = fs.readFileSync(dstAbs);
   return srcBuf.equals(dstBuf) ? "same" : "drift";
 }
@@ -442,8 +501,7 @@ function cmdApply() {
       }
       const result = compareFiles(m.srcAbs, m.dstAbs);
       if (result === "drift") {
-        fs.mkdirSync(path.dirname(m.dstAbs), { recursive: true });
-        fs.copyFileSync(m.srcAbs, m.dstAbs);
+        copySource(m.srcAbs, m.dstAbs);
         console.log(`  APPLIED file ${m.dst}`);
         applied++;
       } else {
@@ -465,8 +523,7 @@ function cmdApply() {
           fs.rmSync(d.dstAbs, { force: true });
           console.log(`  REMOVED mirror ${path.join(m.dst, d.rel)}`);
         } else {
-          fs.mkdirSync(path.dirname(d.dstAbs), { recursive: true });
-          fs.copyFileSync(d.srcAbs, d.dstAbs);
+          copySource(d.srcAbs, d.dstAbs);
           console.log(`  APPLIED mirror ${path.join(m.dst, d.rel)}`);
         }
         applied++;

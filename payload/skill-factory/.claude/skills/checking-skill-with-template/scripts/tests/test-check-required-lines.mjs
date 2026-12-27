@@ -38,6 +38,8 @@ const put = (name, text, extra = {}) => {
   for (const [rel, body] of Object.entries(extra)) { const q = path.join(tmp, name, rel); fs.mkdirSync(path.dirname(q), { recursive: true }); fs.writeFileSync(q, body); }
   return p;
 };
+const CALLS = ['', ' --prepare', ' --installed'].map((m) => `\`node "<SKILL.md があるフォルダ>/scripts/check-tools.mjs" "<SKILL.md があるフォルダ>"${m}\` を実行する。`).join('\n');
+const TOOLS = '## 前提ツール\n\n| ツール | 区分 | 版 | 有無を見るファイル |\n|---|---|---|---|\n| node | 前提 | なし | なし |\n| npm | 前提 | なし | なし |\n| example-pkg | スキルごとのツール | 1.2.3 | index.js |';
 const FLOW_OK = '# 手順の進め方のスクリプト next.mjs が行う step\n\n## 目次\n\n- step 1-4 書く [固定]\n\n### step 1-4 書く [固定]\n\n`node "<SKILL.md があるフォルダ>/scripts/write.mjs"` を実行する。\n終了コード 0 → step 2-1、ほか → 中止。\n';
 try {
   const r0 = run(put('ok', OK, { 'assets/手順の進め方/流れ.md': FLOW_OK }));
@@ -48,6 +50,8 @@ try {
   const layout = '# guide.html の元のデータ\n\n## 使用するリファレンス\n\n| パス | 章 | 章の種類 | 外に出す理由 | 内容 | 使う step |\n|---|---|---|---|---|---|\n| `references/全スキル共通の決まり.md` | なし(ファイル全体) | 全スキル共通の決まり | 全スキル共通の決まり | 決まり | すべて |\n';
   const r1 = run(put('ask-in-layout', askMoved, { 'assets/guide/構成.md': layout, 'references/全スキル共通の決まり.md': '# 全スキル共通の決まり\n\n## 3. ユーザーからの質問\n\n実行の途中のどの時点でも、ユーザーからの質問に回答する。\n' }));
   assert.equal(r1.status, 0, `構成.md の表が指す全スキル共通の決まりの文を読む: ${r1.stdout}`);
+  const r2 = run(put('tools-ok', OK.replace('## 前提ツール\n\nなし', TOOLS).replace(STOP_LINE, `${STOP_LINE}\n${CALLS}`)));
+  assert.equal(r2.status, 0, `スキルごとのツールがあり、check-tools.mjs を 3 つの形で呼べば 0: ${r2.stdout}`);
   const cases = [
     ['no-purpose', OK.replace('- 目的: ログを要約する。', '- 狙い: ログを要約する。'), {}, '「目的:」か「- 目的:」で始まる行がない'],
     ['no-cant', OK.replace('- 扱えない入力: なし\n', ''), {}, '「- 扱えない入力:」の行がない'],
@@ -61,9 +65,9 @@ try {
     ['dest', OK.replace('ほか → 中止(理由と次にすることは、スクリプトが標準エラーに出す)。', 'ほか → 中止。'), {}, '行き先「→ 中止」が'],
     ['flow-paren', OK, { 'assets/手順の進め方/流れ.md': FLOW_OK.replace('ほか → 中止。', 'ほか → 中止(理由と次にすることは、スクリプトが標準エラーに出す)。') }, '流れ.md の行き先「→ 中止」が括弧を持つ'],
     ['final-table', OK.replace('### 最終出力\n\n|', '### 最終出力\n\n表は次のとおり。\n\n|'), {}, '見出し「### 最終出力」の下に、表か「なし」の 1 行がない'],
-    ['pre-kind', OK.replace('## 前提ツール\n\nなし', '## 前提ツール\n\n| ツール | 区分 | 版 | 有無を見るファイル |\n|---|---|---|---|\n| node | 必須 | なし | なし |\n\nインストールの方法:\n\nOS の見分け方:\n\nOS ごとのインストールのコマンド:'), {}, '区分「必須」が'],
-    ['pre-tools', OK.replace('## 前提ツール\n\nなし', '## 前提ツール\n\n| ツール | 区分 | 版 | 有無を見るファイル |\n|---|---|---|---|\n| node | 前提 | なし | なし |\n| example-pkg | スキルごとのツール | 1.2.3 | index.js |\n\nインストールの方法:\n\nOS の見分け方:\n\nOS ごとのインストールのコマンド:'), {}, '前提」の node と npm の行がない'],
-    ['pre-install', OK.replace('## 前提ツール\n\nなし', '## 前提ツール\n\n| ツール | 区分 | 版 | 有無を見るファイル |\n|---|---|---|---|\n| node | 前提 | なし | なし |\n\nインストールの方法:\n\nOS の見分け方:'), {}, '「OS ごとのインストールのコマンド:」の行がない'],
+    ['pre-kind', OK.replace('## 前提ツール\n\nなし', '## 前提ツール\n\n| ツール | 区分 | 版 | 有無を見るファイル |\n|---|---|---|---|\n| node | 必須 | なし | なし |'), {}, '区分「必須」が'],
+    ['pre-tools', OK.replace('## 前提ツール\n\nなし', '## 前提ツール\n\n| ツール | 区分 | 版 | 有無を見るファイル |\n|---|---|---|---|\n| node | 前提 | なし | なし |\n| example-pkg | スキルごとのツール | 1.2.3 | index.js |').replace(STOP_LINE, `${STOP_LINE}\n${CALLS}`), {}, '前提」の node と npm の行がない'],
+    ['pre-calls', OK.replace('## 前提ツール\n\nなし', TOOLS).replace(STOP_LINE, `${STOP_LINE}\n${CALLS.replace(' --installed', '')}`), {}, '--installed`」の行がない'],
   ];
   for (const [name, text, extra, want] of cases) {
     const r = run(put(name, text, extra));

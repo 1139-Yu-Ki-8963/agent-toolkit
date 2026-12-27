@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 雛形の「全スキル共通の決まり」「全スキル共通のスクリプト」「全スキル共通のスクリプトのテスト」の章のコードブロックの中身と、対象のスキルの 3 つの写しを 1 行ずつ比べ、違う写しごとに、最初に違う行の番号を出す。対象のスキルが出力の見た目の共通の CSS の写し(assets/skill-output.css か、印の間の塊)を持つときは、その写しも design-systems/skill-output/skill-output.css と比べる。
+// 目的: 雛形の「全スキル共通の決まり」「全スキル共通のスクリプト」「全スキル共通のスクリプトのテスト」の章のコードブロックの中身と、対象のスキルの 3 つの写しを 1 行ずつ比べ、違う写しごとに、最初に違う行の番号を出す。対象のスキルが出力の見た目の共通の CSS の写し(assets/skill-output.css か、印の間の塊)を持つときは、その写しも design-systems/skill-output/skill-output.css と比べる。scripts/check-tools.mjs を持つときは、その写しとテストも shared-scripts/check-tools/scripts/ の正本と比べる。
 // 引数: "<雛形のパス>" "<対象のスキルのフォルダ>"
-// 読むもの: <雛形のパス>、<対象のスキルのフォルダ> の references/全スキル共通の決まり.md、scripts/check-final-outputs.mjs、scripts/tests/check-final-outputs.test.mjs、assets/skill-output.css、assets/ と references/ のファイルの印の間の塊と、環境変数 SKILL_OUTPUT_CSS(なければ skill-factory の design-systems/skill-output/skill-output.css)
+// 読むもの: <雛形のパス>、<対象のスキルのフォルダ> の references/全スキル共通の決まり.md、scripts/check-final-outputs.mjs、scripts/tests/check-final-outputs.test.mjs、assets/skill-output.css、assets/ と references/ のファイルの印の間の塊と、環境変数 SKILL_OUTPUT_CSS(なければ skill-factory の design-systems/skill-output/skill-output.css)、環境変数 CHECK_TOOLS_DIR(なければ skill-factory の shared-scripts/check-tools/scripts)の check-tools.mjs とテスト
 // 書くもの: なし(違う写しとない写しを、雛形の照合の表の行の形で標準出力に出す。skill-output.css がないときは、共通の CSS の写しを飛ばしたことを標準エラーに出す)
 // 終了コード: 0 は写しがすべて同じ。1 は違うかない写しがある。2 は引数の誤りか、雛形を読めないか、雛形の章かコードブロックがない
 import { readFileSync, existsSync, readdirSync } from "node:fs";
@@ -67,6 +67,16 @@ else {
       const g = got.split("\n"), w = want.split("\n"); let d = 0; while (d < w.length && d < g.length && w[d] === g[d]) d++;
       console.log(`| 出力の見た目の共通の CSS | ${whole ? "ファイルの全文" : "印の間の塊"} | ${file}(塊の ${d + 1} 行目) | skill-output.css と一字一句同じでない |`); n++;
     }
+  }
+}
+// 前提ツールの確かめのスクリプトの写し。正本がない PC では、確かめを飛ばして知らせる。
+const TOOLS = process.env.CHECK_TOOLS_DIR || join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "shared-scripts", "check-tools", "scripts");
+if (existsSync(join(D, "scripts", "check-tools.mjs"))) {
+  if (!existsSync(TOOLS)) console.error(`check-tools.mjs の写しの確かめを飛ばした(${TOOLS} がない)`);
+  else for (const rel of ["check-tools.mjs", "tests/check-tools.test.mjs"]) {
+    const C = join(D, "scripts", rel);
+    const why = !existsSync(C) ? "ファイルがない" : split(readFileSync(C, "utf8")).join("\n") !== split(readFileSync(join(TOOLS, rel), "utf8")).join("\n") ? "正本と一字一句同じでない" : "";
+    if (why) { console.log(`| 前提ツールの確かめのスクリプト | ファイルの全文 | ${C} | ${why} |`); n++; }
   }
 }
 process.exit(n ? 1 : 0);

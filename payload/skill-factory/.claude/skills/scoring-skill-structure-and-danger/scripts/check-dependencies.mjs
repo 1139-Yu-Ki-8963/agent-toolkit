@@ -32,9 +32,9 @@ else {
       return { vulns: Object.entries(j.vulnerabilities || {}).map(([name, v]) => { const titles = [...new Set((v.via || []).filter(x => typeof x === "object").map(x => x.title).filter(Boolean))]; return { "重さ": NPM_SEV[v.severity] || "MEDIUM", "部品": name, "版の範囲": v.range || "不明", "題名": titles.length ? titles.slice(0, 3).join("、") : `${(v.via || []).join("、")} から`, "直し方": v.fixAvailable && typeof v.fixAvailable === "object" ? `「${v.fixAvailable.name}」を版 ${v.fixAvailable.version} にする。` : v.fixAvailable ? "直した版に上げる。" : "直した版が出るまで、ほかの部品にする。" }; }) };
     } finally { rmSync(T, { recursive: true, force: true }); }
   };
-  // 前提ツールの章の package.json が 1 通りで overrides を持つときは、版の一致する部品を、その組み合わせでまとめて調べる。
+  // 前提ツールの章か assets/tools.package.json の package.json が 1 通りで overrides を持つときは、版の一致する部品を、その組み合わせでまとめて調べる。
   // 部品を 1 件ずつ調べると、overrides で直した版が反映されないためである。
-  const blocks = [...new Set([...(end < 0 ? sec : sec.slice(0, end)).join("\n").matchAll(/`(\{"dependencies".*?\})`/g)].map(m => m[1]))];
+  const own = join(DIR, "assets/tools.package.json"), blocks = [...new Set([...[...(end < 0 ? sec : sec.slice(0, end)).join("\n").matchAll(/`(\{"dependencies".*?\})`/g)].map(m => m[1]), ...(existsSync(own) ? [readFileSync(own, "utf8")] : [])])];
   let combo = null; try { const j = blocks.length === 1 ? JSON.parse(blocks[0]) : null; if (j && Object.keys(j.overrides || {}).length) combo = { dependencies: j.dependencies, overrides: j.overrides }; } catch { combo = null; }
   const targets = [];
   for (const d of deps) {
