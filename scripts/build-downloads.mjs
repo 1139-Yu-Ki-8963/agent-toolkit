@@ -7,7 +7,7 @@
 //   --out <フォルダ>: 確かめ用に、zip にする前のフォルダも書き出す
 // 読むもの: payload/*/.claude/skills/ のスキル、payload/skills/LICENSE、catalog/データ/目的.json、scripts/skill-catalog.json、scripts/download-tools/(一緒に配るツール)
 // 書くもの: payload/downloads/<zip の名前>.zip、payload/スキルのダウンロード.html
-// 終了コード: 0 は成功。1 は、--check で違いがあるか、組み立てたあとに切れた参照か、外したツールの準備の文の残りがある
+// 終了コード: 0 は成功。1 は、--check で違いがあるか、組み立てたあとに切れた参照か、外したツールの準備の文の残りか、同梱のツールとスキルの版の違いがある
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -135,6 +135,12 @@ const toolNeeds = (name, seen = new Set()) => {
 };
 const toolsOf = (skill) => [...new Set([...files.get(skill).get('SKILL.md').toString().matchAll(/^\| ([^|]+) \| スキルごとのツール \|/gm)].map((m) => m[1].trim()))];
 const isKept = (tool) => !toolFiles.has(`${tool}/package.json`);
+// zip では準備の手順を外して同梱のツールを使うので、スキルが書いた版と違う版では、確かめていない版で動くことになる
+for (const [skill, m] of files) for (const [, tool, version] of m.get('SKILL.md').toString().matchAll(/^\| ([^|]+) \| スキルごとのツール \| ([^|]+) \|/gm)) {
+  if (isKept(tool.trim())) continue;
+  const bundled = JSON.parse(toolFiles.get(`${tool.trim()}/package.json`)).version;
+  if (bundled !== version.trim()) problems.push(`${skill}: ツール ${tool.trim()} の版が、SKILL.md では ${version.trim()}、${TOOLS}/ では ${bundled}。どちらかに合わせて、同じ版にする`);
+}
 
 // 共通のファイルは、スキルのフォルダになければ shared/ を見る path を通して読む
 const SHIM = `'use strict';
