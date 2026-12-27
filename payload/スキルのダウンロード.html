@@ -528,6 +528,35 @@ code { font-family: var(--so-mono); font-size: var(--so-text-code); }
 </details>
 </section>
 <section class="so-card item">
+<h2>「並びのずれチェック」のセット</h2>
+<p><b>画面の部品の並びのずれを測って直す</b></p>
+<p>画面を幅 1440px と 390px で開き、部品の端や中心の線のずれを測ってレポートにし、選んだずれだけを直す。先に E2E テストの準備の一式を作る。</p>
+<h3>スキル 5 本</h3>
+<ul>
+<li><b>E2E の利用者のファイルを書く</b><br><span class="so-sub">/agent-toolkit:generating-e2e-users-template</span></li>
+<li><b>E2E テストを実行する仕組みを作る</b><br><span class="so-sub">/agent-toolkit:setting-up-e2e-test-harness</span></li>
+<li><b>画面の部品の並びと線のずれを測る</b><br><span class="so-sub">/agent-toolkit:checking-ui-alignment</span></li>
+<li><b>測って見つけた並びと線のずれを直す</b><br><span class="so-sub">/agent-toolkit:fixing-ui-alignment</span></li>
+<li><b>画面を直す作業の前と後の画面を撮り、どう変わったかをレポートにする</b><br><span class="so-sub">/agent-toolkit:recording-screen-changes</span></li>
+</ul>
+<p class="so-sub">先に要るもの: Claude Code と Node.js と npm(画面を開くスキルが、使うときに Playwright とブラウザを入れるか聞きます)。画面を開けるアプリと、ログインする利用者の ID とパスワード(調べる前の e2e/ の準備は、この zip のスキルで作ります)</p>
+<a class="so-btn-primary dl" href="downloads/ui-alignment.zip" download>スキルをダウンロード</a>
+<p class="so-sub">ui-alignment.zip(2.0 MB)</p>
+<details>
+<summary>入れ方</summary>
+<ol>
+<li>上のボタンで zip を保存します。</li>
+<li>保存した zip を、スキルのフォルダに展開します。
+<p class="so-sub">Mac(ターミナル)</p>
+<pre>cd ~/Downloads &amp;&amp; if [ -f ui-alignment.zip ]; then unzip -oq ui-alignment.zip; fi &amp;&amp; mkdir -p ~/.claude/skills &amp;&amp; cp -R ui-alignment/agent-toolkit ~/.claude/skills/</pre>
+<p class="so-sub">Windows(PowerShell)</p>
+<pre>cd "$HOME\Downloads"; Expand-Archive -Force ui-alignment.zip .; mkdir -Force "$HOME\.claude\skills" | Out-Null; Copy-Item -Recurse -Force ui-alignment\agent-toolkit "$HOME\.claude\skills\"</pre></li>
+<li>Claude Code を開き直して、最初の依頼を送ります。
+<pre>このプロジェクトの既存の利用者で、E2E の利用者のファイルを作って。</pre></li>
+</ol>
+</details>
+</section>
+<section class="so-card item">
 <h2>「コミットと PR」のセット</h2>
 <p><b>コミットと PR を作る</b></p>
 <p>コミットの文面と PR の本文を決まった形で書き、コミットと push と PR の作成までを公式のプラグインで進める。</p>

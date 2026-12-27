@@ -13,6 +13,7 @@ export const PLUGINS = [
   { name: 'test-cases', goal: 'テストケースを作る', needs: `Claude Code と Node.js と ${BROWSER}`, ask: 'docs/入力の定義.json を確かめて。' },
   { name: 'e2e-test', goal: 'E2E テストを流す', needs: `Claude Code と Node.js と ${BROWSER}`, ask: 'このプロジェクトの既存の利用者で、E2E の利用者のファイルを作って。' },
   { name: 'ui-breakage', goal: '画面を悪いデータで壊して、崩れを見る', needs: `Claude Code と Node.js と ${BROWSER}`, ask: 'src/会員の一覧.html の画面の崩れを、最悪のデータで確かめて。' },
+  { name: 'ui-alignment', goal: '画面の部品の並びのずれを測って直す', needs: `Claude Code と Node.js と ${BROWSER}。画面を開けるアプリと、ログインする利用者の ID とパスワード(調べる前の e2e/ の準備は、この zip のスキルで作ります)`, ask: 'このプロジェクトの既存の利用者で、E2E の利用者のファイルを作って。' },
   { name: 'text-check', goal: 'AI の書く文を読みやすく揃える', needs: 'Claude Code と Node.js と npm(textlint を使うスキルが、使うときに入れるか聞きます)', ask: 'textlint の禁止語に「爆速」を追加して。設定のフォルダは config/textlint。' },
   { name: 'session-watch', goal: '並行するセッションを見回る', needs: 'Claude Code と Node.js', ask: 'セッションを整理して。' },
   { name: 'daily-report', goal: '本日の成果を報告する', needs: 'Claude Code と Node.js と git', ask: '今日の成果を報告して。' },
