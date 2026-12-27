@@ -2,7 +2,7 @@
 // 目的: payload のスキルと規約から、セットごとの zip と、ダウンロードのページを作る。
 //   規約のファイルが 2 つ以上あるセットは、規約の zip を別に作る。1 つのセットは、payload の md をそのまま保存させる。公式のプラグインは配らず、公式のページと入れ方の 1 行を出す。
 //   どの zip も、同じ 1 つのプラグイン(download-sets.mjs の KIT)のフォルダを持つ。複数のスキルが同じ中身で持つファイルとツールは、
-//   shared/<版>/ に 1 つだけ置く。版は共通の中身から決まるので、中身の違う zip を後から入れても、前に入れたスキルは前の版を読み続ける。
+//   shared/<版>/ に 1 つだけ置く。スクリプトのテストと、見本を作り直すスクリプトは配らない。版は共通の中身から決まるので、中身の違う zip を後から入れても、前に入れたスキルは前の版を読み続ける。
 // 使い方: node scripts/build-downloads.mjs [--check] [--out <フォルダ>]
 //   --check: 書かずに、今の zip かページが、payload から作ったものと違えば終了コード 1 で終わる
 //   --out <フォルダ>: 確かめ用に、zip にする前のフォルダも書き出す
@@ -39,7 +39,10 @@ const sets = PLUGINS.map((p) => {
   if (!goal) { console.error(`download-sets.mjs の「${p.goal}」という目的が、目的.json にない`); process.exit(1); }
   return { ...p, line: goal.line, skills: [...new Set(goal.flow.map((x) => (typeof x === 'string' ? x : x.s)).filter((s) => skillAt.has(s)))] };
 });
-const files = new Map([...new Set(sets.flatMap((s) => s.skills))].sort().map((n) => [n, listFiles(skillAt.get(n).dir)]));
+const originals = new Map([...new Set(sets.flatMap((s) => s.skills))].sort().map((n) => [n, listFiles(skillAt.get(n).dir)]));
+// スキルを作る人だけが使うファイルは配らない。スクリプトのテストと、テストの題材から見本を作り直す make-sample.mjs。スキルが動くときに読むファイルを外していれば、checkRefs が止める
+const isDev = (rel) => /^scripts\/(tests\/|make-sample\.mjs$)/.test(rel);
+const files = new Map([...originals].map(([n, m]) => [n, new Map([...m].filter(([rel]) => !isDev(rel)))]));
 
 // ---- スクリプトの構文 ----
 // テストの題材のアプリのファイルは、スキルのスクリプトではないので、そのまま配る
@@ -86,7 +89,7 @@ function scan(body, rel) {
 // ---- 共通のファイル ----
 // スキルのテストが、スキルのフォルダにあることを確かめるファイル。中身が同じでも、そのスキルに残す。スキルの名前がないものは、すべてのスキルに残す
 const KEEP = [
-  [null, ['scripts/e2e-layout.mjs', 'scripts/tests/e2e-layout.test.mjs', 'assets/e2e-layout.json']],
+  [null, ['scripts/e2e-layout.mjs', 'assets/e2e-layout.json']],
   ['checking-ui-against-design-md', ['scripts/check-final-outputs.mjs', 'scripts/check-links.mjs', 'scripts/check-shape.mjs', 'scripts/fingerprint.mjs', 'scripts/open-screen.mjs', 'scripts/show-final-report.mjs']],
   ['checking-ui-breakage', ['scripts/check-final-outputs.mjs']],
   ['generating-design-md-and-system-html', ['assets/標準のタグの名前.json', 'references/標準のタグの名前.schema.json']],
@@ -254,7 +257,7 @@ function buildSet(set) {
   for (const [rel, body] of toolFiles) if (tools.has(rel.split('/')[0])) put(`${base}/.tools/node_modules/${rel}`, body);
   for (const s of set.skills) for (const [rel, body] of built.get(s)) put(`skills/${s}/${rel}`, body);
   checkRefs(set, out);
-  return { set, files: out, bytes: zip(out), sharedCount: mine.size, tools: tools.size, before: set.skills.reduce((n, s) => n + files.get(s).size, 0) };
+  return { set, files: out, bytes: zip(out), sharedCount: mine.size, tools: tools.size, before: set.skills.reduce((n, s) => n + originals.get(s).size, 0) };
 }
 
 // 組み立てたあとの import と、文書の中のパスが、zip の中のファイルを指すかを確かめる。元のスキルでも切れているものは数えない
@@ -262,14 +265,14 @@ function checkRefs(set, out) {
   const root = `${set.name}/${KIT}`;
   for (const [full, body] of out) {
     const rel = full.slice(root.length + 1); const [top, name, ...rest] = rel.split('/'); const inner = rest.join('/');
-    const own = files.get(top === 'skills' ? name : [...(shared.get(inner) ?? [])][0]);
+    const own = originals.get(top === 'skills' ? name : [...(shared.get(inner) ?? [])][0]);
     if (isScript(inner)) for (const n of scan(body, inner).refs) {
       const was = path.posix.join(path.posix.dirname(inner), n.value);
       if (!out.has(path.posix.join(path.posix.dirname(full), n.value)) && (n.value.includes('/shared/') || own?.has(was))) problems.push(`${full}: ${n.value} がない`);
     }
     if (rel.endsWith('.md') && !rel.includes('/.tools/')) for (const s of top === 'skills' ? [name] : set.skills.filter((x) => shared.get(inner)?.has(x))) {
       for (const [, p] of body.toString().matchAll(/<SKILL\.md があるフォルダ>\/([^\s`"<>。、)]+\.[a-z]+)/g)) {
-        if (!out.has(path.posix.join(root, 'skills', s, p)) && (p.includes('/shared/') || files.get(s).has(p))) problems.push(`${full}: ${p} がない`);
+        if (!out.has(path.posix.join(root, 'skills', s, p)) && (p.includes('/shared/') || originals.get(s).has(p))) problems.push(`${full}: ${p} がない`);
       }
     }
   }

@@ -51,3 +51,12 @@ test("スキルを配っていないセットは、配っていないことを 2
   assert.match(list, /"label":"スキル作成"[\s\S]{0,3000}?"left":6/);
   assert.match(down, /「文章チェック」のセット<\/h2>/);
 });
+
+test("スキルの zip は、スクリプトのテストと、見本を作り直すスクリプトを持たない", () => {
+  const dir = path.join(payload, "downloads");
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".zip"))) {
+    // zip の名前の欄は圧縮されないので、中身を展開せずに読める
+    const text = fs.readFileSync(path.join(dir, f)).toString("latin1");
+    assert.doesNotMatch(text, /agent-toolkit\/(skills\/[^/]+|shared\/[0-9a-f]+)\/scripts\/(tests\/|make-sample\.mjs)/, f);
+  }
+});
