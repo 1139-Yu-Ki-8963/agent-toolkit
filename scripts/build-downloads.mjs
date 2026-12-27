@@ -42,7 +42,10 @@ const sets = PLUGINS.map((p) => {
 const originals = new Map([...new Set(sets.flatMap((s) => s.skills))].sort().map((n) => [n, listFiles(skillAt.get(n).dir)]));
 // スキルを作る人だけが使うファイルは配らない。スクリプトのテスト、テストの題材から見本を作り直す make-sample.mjs、出力の見本(samples/)、guide.html を作るときの材料(assets/guide/)。スキルが動くときに読むファイルを外していれば、checkRefs が止める
 const isDev = (rel) => /^(scripts\/(tests\/|make-sample\.mjs$)|samples\/|assets\/guide\/)/.test(rel);
-const files = new Map([...originals].map(([n, m]) => [n, new Map([...m].filter(([rel]) => !isDev(rel)))]));
+// スキルごとのツールを全部同梱するスキルは、準備の手順(dropPrep が外す)だけが使うファイルも配らない
+const ownTools = (m) => [...m.get('SKILL.md').toString().matchAll(/^\| ([^|]+) \| スキルごとのツール \|/gm)].map((x) => x[1].trim());
+const isPrep = (rel, m) => /^(scripts\/check-tools\.mjs|assets\/tools\.package\.json)$/.test(rel) && ownTools(m).every((t) => fs.existsSync(path.join(ROOT, TOOLS, t, 'package.json')));
+const files = new Map([...originals].map(([n, m]) => [n, new Map([...m].filter(([rel]) => !isDev(rel) && !isPrep(rel, m)))]));
 
 // ---- スクリプトの構文 ----
 // テストの題材のアプリのファイルは、スキルのスクリプトではないので、そのまま配る
@@ -142,7 +145,7 @@ const toolNeeds = (name, seen = new Set()) => {
   seen.add(name);
   Object.keys(JSON.parse(toolFiles.get(`${name}/package.json`)).dependencies ?? {}).forEach((d) => toolNeeds(d, seen)); return seen;
 };
-const toolsOf = (skill) => [...new Set([...files.get(skill).get('SKILL.md').toString().matchAll(/^\| ([^|]+) \| スキルごとのツール \|/gm)].map((m) => m[1].trim()))];
+const toolsOf = (skill) => [...new Set(ownTools(files.get(skill)))];
 const isKept = (tool) => !toolFiles.has(`${tool}/package.json`);
 // zip では準備の手順を外して同梱のツールを使うので、スキルが書いた版と違う版では、確かめていない版で動くことになる
 for (const [skill, m] of files) for (const [, tool, version] of m.get('SKILL.md').toString().matchAll(/^\| ([^|]+) \| スキルごとのツール \| ([^|]+) \|/gm)) {
@@ -233,7 +236,7 @@ function dropPrep(skill, rel, text) {
     for (const [, from, to] of WORDING.filter(([s]) => s === skill)) { if (!text.includes(from)) problems.push(`${skill}: 直す前の文がない: ${from}`); text = text.replace(from, to); }
     text = text.replace(/^ *- `<ツールのフォルダ>` は、.*\n/gm, '').replace(/^\| 1 \|.*前提ツールの準備.*1-1 から 1-4 \|$/gm, (l) => l.replace('1-1 から 1-4', '1-1'));
   } else if (rel === 'guide.html') {
-    text = text.replace(/<li><span class="num">1-[234]<\/span>.*?<\/li>/gs, '')
+    text = text.replace(/<li><span class="num">1-[234]<\/span>.*?<\/li>/gs, '').replace(/<tr><td><code>check-tools\.mjs<\/code><\/td>(?:(?!<\/tr>).)*<\/tr>/gs, '')
       .replace('前の版のこのスキルがツールのフォルダに作った npm のキャッシュ .npm-cache があれば、消す', '前の版のこのスキルが作った npm のキャッシュ .npm-cache があれば、消す').replace(/<tr>(?:<td>[^<]*<\/td>)?<td>(?:不足している前提ツール|ツールのフォルダ<)(?:(?!<\/tr>).)*<\/tr>/gs, '');
   } else {
     text = text.replace(/^- (後の phase へ進んだときは、)?(前提ツールの|ツールのフォルダが、ある).*\n/gm, '').replace(/の番号が、1-1、1-2、1-3、1-4 のどれかである/g, 'の番号が、1-1 である')
