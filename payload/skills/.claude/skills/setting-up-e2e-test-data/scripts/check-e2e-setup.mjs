@@ -18,7 +18,7 @@ import { tryFileOwner } from './e2e-layout.mjs';
 import { jsonTables, readJsonFile, rowHaystack, urlDecided } from './test-cases-json.mjs';
 import { validatePlace, validatePlan, validateMatching } from './check-setup-json.mjs';
 import { startOf, screenUrlMap, heldMap } from './test-cases.mjs';
-import { sameFile, needKey, CODE_EXT, URL_ROOTS, blankCode, whoNames, unmade, DONE, ADD_METHODS, ownOf, hasSecret, usage, walk, bare, USERS_FILE, USER_PARTS, IN_TEST, exports, PATHS_GROUP, dataSentences, undecidedRows } from './e2e-code-scan.mjs';
+import { sameFile, needKey, CODE_EXT, URL_ROOTS, blankCode, whoNames, unmade, DONE, ADD_METHODS, ownOf, hasSecret, usage, walk, bare, USERS_FILE, USER_PARTS, IN_TEST, exports, PATHS_GROUP, needsFrom, undecidedRows } from './e2e-code-scan.mjs';
 import { loginUrlsFrom, checkOpenUrls, commonCommands, COMMON_FIX } from './e2e-setup-checks.mjs';
 
 const [dir, cmd, ...args] = process.argv.slice(2);
@@ -48,29 +48,8 @@ const results = (files) => files.flatMap((f) => JSON.parse(read(f)).run.results.
 const splitIds = (v) => (v ?? '').split('、').map((s) => s.trim()).filter(Boolean);
 const notes = [];
 
-// テストケースの JSON の前提条件から、呼び名ごとの ID と、「データ:」の文(dataSentences で分けた文。末尾の「。」を除く)ごとの ID を集める。
-// 前提条件が「だれ: 〜。画面: 〜。データ: 〜。」の形の行だけを使い、形に合わない行の ID は loose に入れる。
-function needsOf(casesFile) { return needsFrom(table(casesFile, '-')); }
-function needsFrom(t) {
-  const ic = col(t, 'ID');
-  const pc = col(t, '前提条件');
-  const who = new Map();
-  const data = new Map();
-  const loose = [];
-  const add = (m, k, id) => m.set(k, [...new Set([...(m.get(k) ?? []), id])]);
-  if (ic < 0 || pc < 0) return { who, data, loose, formed: 0 };
-  let formed = 0;
-  for (const r of t.rows) {
-    const pre = r[pc] ?? '';
-    // 前提条件が「だれ: 〜。画面: 〜。データ: 〜。」の形の行だけから、呼び名とデータの文を集めるため
-    // 前提条件が別の行の ID か「前の行」を指す行は、行ごとに読めないので、提案に回る行(loose)とするため
-    if (!/^だれ: [^。]+。画面: [^。]+。データ: .+。$/u.test(pre) || /([A-Za-z]+-[0-9]+|前の行)/u.test(pre.replace(/(?:画面|だれ): [^。]+。/gu, ''))) { loose.push(r[ic]); continue; }
-    formed++;
-    for (const n of whoNames(pre)) add(who, n, r[ic]);
-    for (const d of dataSentences(pre)) add(data, d, r[ic]);
-  }
-  return { who, data, loose, formed };
-}
+// 前提条件から、呼び名ごとと「データ:」の文ごとの ID と、提案に回す行の ID を集める(e2e-code-scan.mjs の needsFrom)。
+function needsOf(casesFile) { return needsFrom(table(casesFile, '-'), col); }
 function stageRows(rows, own, casesFile) {
   const keys = (data) => [...data].map(([name, ids]) => needKey(name, ids));
   const mine = new Set(keys(own));
@@ -78,7 +57,7 @@ function stageRows(rows, own, casesFile) {
   for (const d of fs.existsSync('cases') ? fs.readdirSync('cases') : []) {
     try {
       const file = JSON.parse(fs.readFileSync(path.join('cases', d, 'テストケースの場所.json'), 'utf8'))['テストケースの JSON'].trim();
-      if (!sameFile(file, casesFile)) keys(needsFrom(jsonTables(file)[0]).data).forEach((k) => others.add(k));
+      if (!sameFile(file, casesFile)) keys(needsFrom(jsonTables(file)[0], col).data).forEach((k) => others.add(k));
     } catch { /* 場所のファイルか JSON を読めない工程は、行を見分けられないので飛ばす */ }
   }
   return rows.filter((r) => { const k = needKey(r?.name, Array.isArray(r?.caseIds) ? r.caseIds : []); return mine.has(k) || !others.has(k); });

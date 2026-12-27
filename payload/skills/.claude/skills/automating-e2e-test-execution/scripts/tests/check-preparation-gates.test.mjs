@@ -162,6 +162,19 @@ try {
   const s4 = twoStages('two-missing', (rows) => rows.splice(0, 1));
   check('いまの工程の行が抜けていれば、アカウントは 1', code(s4, 'アカウント') === '1' && s4.includes('「注文が 1 件ある」の行がない'), s4.trim());
 
+  // 「データ:」が別の行の ID か「前の行」を指す行は、提案に回す行として、要るデータの行を求めない(setting-up-e2e-test-data の確かめ needs と同じ扱い)。
+  for (const [name, text] of [['ref-id', 'TC-001 の注文を取り消してある'], ['ref-prev', '前の行の注文を取り消してある']]) {
+    const dir = path.join(tmp, name);
+    makeOk(dir);
+    replace(dir, '元/テストケース-結合.md', '取り消した注文が 1 件ある', text);
+    info(dir, (c) => { c.データ.requiredData = c.データ.requiredData.filter((r) => r.id !== 'cancelled-order'); });
+    const held = run(dir, {}, '結合').stdout;
+    check(`「データ:」が「${text}」の行は、提案があれば、要るデータの行がなくてもアカウントは 0`, code(held, 'アカウント') === '0', held.trim());
+    replace(dir, 'cases/結合/突き合わせ.md', UNDECIDED, UNDECIDED.replace('TC-002', 'TC-001'));
+    const lost = run(dir, {}, '結合').stdout;
+    check(`「データ:」が「${text}」の行は、提案がなければアカウントは 1`, code(lost, 'アカウント') === '1' && lost.includes('TC-002: 前提条件が'), lost.trim());
+  }
+
   // ほかの工程(単体)の、同じ ID で違う URL を持つ試しのファイル(旧い名前と新しい名前)は、結合の「URL で開く」で読まない。
   const other = path.join(tmp, 'other-try');
   makeOk(other);
@@ -539,6 +552,12 @@ try {
   {
     const src = fs.readFileSync(script, 'utf8');
     check('check-preparation-gates.mjs は checkCounts を e2e-code-scan.mjs から読み、自分では定義しない', /^import \{[^}]*\bcheckCounts\b[^}]*\} from '\.\/e2e-code-scan\.mjs';$/m.test(src) && !/function checkCounts\b/.test(src), 'import の行か定義を確かめる');
+  }
+
+  // needsFrom も同じ 1 つを使う。提案に回す行の決め方が、setting-up-e2e-test-data と食い違わないようにするため。
+  {
+    const src = fs.readFileSync(script, 'utf8');
+    check('check-preparation-gates.mjs は needsFrom を e2e-code-scan.mjs から読み、自分では定義しない', /^import \{[^}]*\bneedsFrom\b[^}]*\} from '\.\/e2e-code-scan\.mjs';$/m.test(src) && !/function needsFrom\b/.test(src), 'import の行か定義を確かめる');
   }
 
   // 注: undecidedRows を、setting-up-e2e-test-data の check-e2e-setup.mjs と 1 字ずつ比べるテストは外した。テストケースの JSON の欄を読む形に変わったため。

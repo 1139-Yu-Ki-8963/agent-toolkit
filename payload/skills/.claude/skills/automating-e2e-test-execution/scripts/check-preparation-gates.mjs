@@ -20,7 +20,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { e2ePath, withPublicPrefix, tryFileOwner, TRY_UNKNOWN } from './e2e-layout.mjs';
 import { caseJsonPath, loadCaseFile, caseTable, planTable, matchTables, planFile, matchFile, placeFile, startOf as startOfShared, readJson as readJsonShared, heldMap, rolesForName, loadRoleMap, roleMapLine, NO_ROLE_MAP_REASON, rowsOf, screenUrlMap, middleUrlsOf } from './test-cases.mjs';
-import { INFO, PROPOSAL, RESULTS, Unreadable, list, SKIP, sameFile, needKey, CODE_EXT, URL_ROOTS, PACKAGES, blankCode, argsSpan, findOpenCalls, findImports, urlMatches, whoNames, unmade, DONE, ADD_METHODS, SECRET_FILES, readSecrets, ownOf, hasSecret, secretEntries, secretProblems, ROLE_MAP, rolesOf, checkCounts, dataSentences, undecidedRows } from './e2e-code-scan.mjs';
+import { INFO, PROPOSAL, RESULTS, Unreadable, list, SKIP, sameFile, needKey, CODE_EXT, URL_ROOTS, PACKAGES, blankCode, argsSpan, findOpenCalls, findImports, urlMatches, whoNames, unmade, DONE, ADD_METHODS, SECRET_FILES, readSecrets, ownOf, hasSecret, secretEntries, secretProblems, ROLE_MAP, rolesOf, checkCounts, needsFrom, undecidedRows } from './e2e-code-scan.mjs';
 
 const [stage] = process.argv.slice(2);
 // 中止するときに、中止の表示に写す理由と、ユーザーが次にすることの 2 行を標準エラーに出して終える。
@@ -92,28 +92,8 @@ function col(t, name) {
 const values = (t, name) => { const c = col(t, name); return c < 0 ? [] : t.rows.map((r) => r[c]); };
 const results = (files) => files.flatMap((f) => (readJson(f).run?.results ?? []).filter((x) => x.selected));
 
-// テストケースの JSON の前提条件から、呼び名ごとの ID と、「データ:」の文(dataSentences で分けた文。末尾の「。」を除く)ごとの ID を集める。
-// 前提条件が「だれ: 〜。画面: 〜。データ: 〜。」の形の行だけを使い、形に合わない行の ID は loose に入れる。
-function needsOf() { return needsFrom(table(MD, '-')); }
-function needsFrom(t) {
-  const ic = col(t, 'ID');
-  const pc = col(t, '前提条件');
-  const who = new Map();
-  const data = new Map();
-  const loose = [];
-  const add = (m, k, id) => m.set(k, [...new Set([...(m.get(k) ?? []), id])]);
-  if (ic < 0 || pc < 0) return { who, data, loose, formed: 0 };
-  let formed = 0;
-  for (const r of t.rows) {
-    const pre = r[pc] ?? '';
-    // 前提条件が「だれ: …。画面: …。データ: …。」の形の行だけを調べ、形の違う行を控えるため
-    if (!/^だれ: [^。]+。画面: [^。]+。データ: .+。$/u.test(pre)) { loose.push(r[ic]); continue; }
-    formed++;
-    for (const n of whoNames(pre)) add(who, n, r[ic]);
-    for (const d of dataSentences(pre)) add(data, d, r[ic]);
-  }
-  return { who, data, loose, formed };
-}
+// 前提条件から、呼び名ごとと「データ:」の文ごとの ID と、提案に回す行の ID を集める(e2e-code-scan.mjs の needsFrom)。
+function needsOf() { return needsFrom(table(MD, '-'), col); }
 function stageRows(rows, own, casesFile) {
   const keys = (data) => [...data].map(([name, ids]) => needKey(name, ids));
   const mine = new Set(keys(own));
@@ -121,7 +101,7 @@ function stageRows(rows, own, casesFile) {
   for (const d of fs.existsSync('cases') ? fs.readdirSync('cases') : []) {
     try {
       const file = JSON.parse(fs.readFileSync(path.join('cases', d, 'テストケースの場所.json'), 'utf8'))['テストケースの JSON'].trim();
-      if (!sameFile(file, casesFile)) keys(needsFrom(caseTable(JSON.parse(fs.readFileSync(file, 'utf8')))).data).forEach((k) => others.add(k));
+      if (!sameFile(file, casesFile)) keys(needsFrom(caseTable(JSON.parse(fs.readFileSync(file, 'utf8'))), col).data).forEach((k) => others.add(k));
     } catch { /* 場所のファイルか JSON を読めない工程は、行を見分けられないので飛ばす */ }
   }
   return rows.filter((r) => { const k = needKey(r?.name, Array.isArray(r?.caseIds) ? r.caseIds : []); return mine.has(k) || !others.has(k); });

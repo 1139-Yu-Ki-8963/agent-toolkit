@@ -346,6 +346,14 @@ try {
   const nd1 = run('needs', '元/テストケース-単体.json', 'info/準備情報-空.json', M('図書'));
   // 出力の行を、一部の字「テストケースの JSON に、前提条件が」で見分けるため
   check('needs は形に合う前提条件の行が 0 行のテストケースの JSON を出す', nd1.status === 1 && /テストケースの JSON に、前提条件が「だれ: 〜。画面: 〜。データ: 〜。」の形の行がない/.test(nd1.stdout));
+  // 「データ:」が別の行の ID か「前の行」を指す行は、提案に回す行として、要るデータの行を求めない(automating-e2e-test-execution の準備の検査 8 と同じ扱い)。
+  for (const text of ['TC-001 の注文を取り消してある', '前の行の注文を取り消してある']) {
+    w('元/テストケース-指す行.json', `| ID | 前提条件 |\n|---|---|\n| TC-001 | だれ: 店員。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 |\n| TC-002 | だれ: 店員。画面: 注文の一覧(/orders)。データ: ${text}。 |\n`);
+    wi('info/準備情報-指す行.json', datas([need('注文が 1 件ある', ['TC-001'])]));
+    w(M('指す行'), `| ID | 種類 |\n|---|---|\n\n${PROPOSAL}| TC-002 | ${text}。 | 取り消した注文が 1 件ある。 | docs/x.md:1 | |\n`);
+    const ref = run('needs', '元/テストケース-指す行.json', 'info/準備情報-指す行.json', M('指す行'));
+    check(`needs は「データ:」が「${text}」の行を、提案があれば、要るデータの行がなくても合格にする`, ref.status === 0, ref.stdout);
+  }
   wi('info/準備情報-抜け.json', datas([need('注文が 1 件ある', ['TC-001'])]));
   const nd = run('needs', '元/テストケース-結合.json', 'info/準備情報-抜け.json', M('結合'));
   // 出力の行を、一部の字「要るデータの条件(データ.requiredData)」で見分けるため

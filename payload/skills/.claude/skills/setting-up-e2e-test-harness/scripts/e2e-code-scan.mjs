@@ -568,6 +568,29 @@ export function dataSentences(pre) {
   return out.map((s) => s.trim()).filter((s) => s && s !== 'なし');
 }
 
+// テストケースの表 t(前提条件の列を持つ { cols, rows })から、呼び名ごとの ID(who)と、「データ:」の文(dataSentences で分けた文)ごとの ID(data)を集める。
+// 前提条件が「だれ: 〜。画面: 〜。データ: 〜。」の形に合わない行と、「データ:」が別の行の ID か「前の行」を指す行は、行ごとに読めないので、提案に回す行として ID を loose に入れる。
+// setting-up-e2e-test-data の確かめ needs と、automating-e2e-test-execution の準備の検査 8(アカウント)が、同じ行を提案に回すように、この 1 つを使う。col は呼び出し元が渡す(列がないときに違反を出す)。
+export function needsFrom(t, col) {
+  const ic = col(t, 'ID');
+  const pc = col(t, '前提条件');
+  const who = new Map();
+  const data = new Map();
+  const loose = [];
+  const add = (m, k, id) => m.set(k, [...new Set([...(m.get(k) ?? []), id])]);
+  if (ic < 0 || pc < 0) return { who, data, loose, formed: 0 };
+  let formed = 0;
+  for (const r of t.rows) {
+    const pre = r[pc] ?? '';
+    // 前提条件が決まった形の行だけから呼び名とデータの文を集め、別の行の ID か「前の行」を指す行を提案に回すため
+    if (!/^だれ: [^。]+。画面: [^。]+。データ: .+。$/u.test(pre) || /([A-Za-z]+-[0-9]+|前の行)/u.test(pre.replace(/(?:画面|だれ): [^。]+。/gu, ''))) { loose.push(r[ic]); continue; }
+    formed++;
+    for (const n of whoNames(pre)) add(who, n, r[ic]);
+    for (const d of dataSentences(pre)) add(data, d, r[ic]);
+  }
+  return { who, data, loose, formed };
+}
+
 // ── 値と画面の URL を決めていない行の確かめ。setting-up-e2e-test-harness と setting-up-e2e-test-data の check-e2e-setup.mjs と automating-e2e-test-execution の check-preparation-gates.mjs に、ここから undecidedRows までを同じ形で写す。──
 // 引数: a はテストケースの JSON の最初の表、b は突き合わせの最初の表、p は表「テストケースの修正の提案」か undefined(どれも { cols, rows })。列があることは、呼ぶ側が確かめる。
 // 値を決めていない行: 列「準備」「手順」「期待結果」と、前提条件の「画面:」のほかに仮-番号を持つ行。画面の URL を決めていない行: startOf の kind が
