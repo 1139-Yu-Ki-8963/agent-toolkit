@@ -276,7 +276,7 @@ nav p { margin: var(--so-space-lg) var(--so-space-xl) var(--so-space-xs); font-s
 nav button { display: flex; justify-content: space-between; gap: var(--so-space-sm); width: 100%; min-height: 44px; padding: var(--so-space-sm) var(--so-space-md); border: 0; background: none; color: inherit; font: inherit; font-size: var(--so-text-menu); text-align: left; cursor: pointer; }
 nav button:hover { background: var(--so-th); }
 nav button[aria-current="true"] { background: var(--so-accent-soft); color: var(--so-accent); }
-main { padding: var(--so-space-3xl) clamp(16px, 4vw, 40px) var(--so-space-3xl); min-width: 0; }
+main { padding: var(--so-space-3xl); min-width: 0; }
 .view { display: flex; flex-direction: column; gap: var(--so-space-xl); max-width: 1080px; background: var(--so-surface); border: 1px solid var(--so-line); border-radius: var(--so-radius-md); padding: var(--so-space-lg) var(--so-space-xl); }
 .view[hidden] { display: none; }
 .box { background: none; border: 0; border-top: 1px solid var(--so-line-row); padding: var(--so-space-lg) 0 0; display: flex; flex-direction: column; gap: var(--so-space-md); min-width: 0; }
@@ -330,6 +330,7 @@ ul.vals li { max-width: 100%; padding: var(--so-space-2xs) var(--so-space-sm); b
   .app { grid-template-columns: minmax(0, 1fr); }
   nav { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--so-line); }
   dl { grid-template-columns: minmax(0, 1fr); }
+  main { padding: var(--so-space-3xl) var(--so-space-lg); }
 }
 .fs-bar{display:flex;flex-wrap:wrap;gap:var(--so-space-sm);margin:0 0 var(--so-space-md)}
 .fs-root button{min-height:44px;padding:0 var(--so-space-md);font:inherit;border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-th);color:var(--so-fg);cursor:pointer}
