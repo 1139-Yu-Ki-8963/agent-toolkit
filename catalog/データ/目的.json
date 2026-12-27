@@ -606,18 +606,6 @@
       ],
       "rules": [],
       "separate": true
-    },
-    {
-      "name": "変えたコードの脆弱性をレビューする",
-      "line": "ブランチの未反映の変更を /security-review で点検させる。",
-      "target": "レビュー",
-      "stage": "作業のたびに使う",
-      "folder": "skills",
-      "flow": [
-        "/security-review"
-      ],
-      "rules": [],
-      "separate": true
     }
   ],
   "stages": [
