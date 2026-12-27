@@ -487,7 +487,7 @@ label{display:inline-flex;align-items:center;min-height:44px;line-height:var(--s
 input[type=text]{width:100%;max-width:560px;min-height:44px;padding:0 var(--so-space-sm);font:inherit;border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-th);color:var(--so-fg)}
 select{max-width:100%;min-height:44px;padding:0 var(--so-space-sm);font:inherit;background:var(--so-th);color:var(--so-fg);border:1px solid var(--so-line);border-radius:var(--so-radius-sm)}
 .swatches{display:flex;flex-wrap:wrap;gap:var(--so-space-md);align-items:center}.swatch{display:inline-block;width:44px;height:44px;vertical-align:middle;border:1px solid var(--so-line)}
-@media (max-width:720px){.wrap{display:block}nav{width:auto;border-right:0;border-bottom:1px solid var(--so-line)}main{padding:var(--so-space-lg)}}
+@media (max-width:720px){.top::before{content:"";float:right;width:56px;height:40px}.wrap{display:block}nav{width:auto;border-right:0;border-bottom:1px solid var(--so-line)}main{padding:var(--so-space-lg)}}
 `;
 
 // 左のメニューで画面を切り替えるスクリプト。選ぶ画面の動きは、selection-screen.js が持つ
