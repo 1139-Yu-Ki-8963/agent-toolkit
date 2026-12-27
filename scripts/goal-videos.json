@@ -10,6 +10,11 @@
       "video": "videos/feature-dev.mp4",
       "poster": "videos/feature-dev.png",
       "seconds": 66
+    },
+    "変えたコードをレビューして、レビューの改善が効くかを計測する": {
+      "video": "videos/code-review.mp4",
+      "poster": "videos/code-review.png",
+      "seconds": 63
     }
   }
 }
