@@ -56,7 +56,7 @@ function scan(body, rel) {
   const text = body.toString(); let esm = rel.endsWith('.mjs'); let tree;
   // import を書いた .js は、Node.js と同じく ESM として読む
   try { tree = parseAs(text, esm ? 'module' : 'commonjs'); } catch (e) { if (esm) throw new Error(`${rel}: ${e.message}`); esm = true; tree = parseAs(text, 'module'); }
-  const found = { refs: [], paths: [], strings: [], dirs: [], dynamic: false, esm };
+  const found = { refs: [], paths: [], strings: [], dirs: [], urls: [], dynamic: false, esm };
   const requires = new Set(['require']);
   const isRequire = (c) => (c.type === 'Identifier' && requires.has(c.name)) || (c.type === 'CallExpression' && c.callee.name === 'createRequire')
     || (c.type === 'MemberExpression' && c.property.name === 'resolve' && isRequire(c.object));
@@ -73,7 +73,7 @@ function scan(body, rel) {
     if (/^(Import|ExportNamed|ExportAll)Declaration$|^ImportExpression$/.test(n.type)) source(n.source);
     if (n.type === 'VariableDeclarator' && n.init?.type === 'CallExpression' && n.init.callee.name === 'createRequire' && text.slice(n.init.start, n.init.end).includes('import.meta.url')) requires.add(n.id.name);
     if (n.type === 'CallExpression' && isRequire(n.callee)) source(n.arguments[0]);
-    if (n.type === 'NewExpression' && n.callee.name === 'URL' && /import\.meta\.url/.test(text.slice(n.start, n.end))) { if (n.arguments[0].type === 'Literal') source(n.arguments[0]); else { found.dynamic = true; if (n.arguments[0].type === 'TemplateLiteral') found.dirs.push(n.arguments[0].quasis[0].value.cooked); else found.byName = true; } }
+    if (n.type === 'NewExpression' && n.callee.name === 'URL' && /import\.meta\.url/.test(text.slice(n.start, n.end))) { if (n.arguments[0].type === 'Literal') source(n.arguments[0]); else { found.dynamic = true; found.urls.push(n); } }
     if (n.type === 'CallExpression' && /^(join|resolve)$/.test(n.callee.property?.name ?? n.callee.name ?? '') && n.arguments[0] && isBase(n.arguments[0])
       && n.arguments.slice(1).some((a) => a.type !== 'Literal')) found.dynamic = true;
     if (n.type === 'TemplateLiteral' && n.expressions[0] && n.quasis[0].value.raw === '' && isBase(n.expressions[0]) && n.expressions.length > 1) { found.dynamic = true; found.dirs.push(n.quasis[1].value.cooked.replace(/^\//, '')); }
@@ -81,29 +81,17 @@ function scan(body, rel) {
     for (const k in n) if (k !== 'start' && k !== 'end') walk(n[k]);
   };
   walk(tree);
-  // 名前を変数で受けて URL にするときは、ファイルの中の、import の行のほかの相対パスの文字列を、読むファイルとする
-  if (found.byName) found.dirs.push(...found.strings.filter((x) => /^\.\.?\/./.test(x) && !found.refs.some((r) => r.value === x)));
   cache.set(key, found); return found;
 }
 
 // ---- 共通のファイル ----
-// スキルのテストが、スキルのフォルダにあることを確かめるファイル。中身が同じでも、そのスキルに残す。スキルの名前がないものは、すべてのスキルに残す
-const KEEP = [
-  [null, ['scripts/e2e-layout.mjs', 'assets/e2e-layout.json']],
-  ['checking-ui-against-design-md', ['scripts/check-final-outputs.mjs', 'scripts/check-links.mjs', 'scripts/check-shape.mjs', 'scripts/fingerprint.mjs', 'scripts/open-screen.mjs', 'scripts/show-final-report.mjs']],
-  ['checking-ui-breakage', ['scripts/check-final-outputs.mjs']],
-  ['generating-design-md-and-system-html', ['assets/標準のタグの名前.json', 'references/標準のタグの名前.schema.json']],
-  ['reconciling-specification-layers', ['assets/ledger-template.html', 'assets/skill-output-theme.js']],
-  ['reporting-repository-design-inventory', ['assets/標準のタグの名前.json', 'references/標準のタグの名前.schema.json']],
-];
-const isKeep = (skill, rel) => KEEP.some(([s, list]) => (!s || s === skill) && list.includes(rel));
 // 中身が同じスキルが一番多い版を共通にする。共通のファイルが読む先も、同じスキルの組で共通のときだけ移す。スキルごとに中身の違うファイルを読むものは、各スキルに残す
 function decideShared() {
-  // 名前を実行時に決めて URL で読むフォルダのファイルは、共通のフォルダを見る path を通らないので、そのスキルに残す
+  // テンプレートの文字列で組み立てて読むフォルダのファイルは、共通のフォルダを見る path を通らないので、そのスキルに残す
   const kept = new Map([...files].map(([skill, m]) => [skill, [...m].filter(([rel]) => isScript(rel)).flatMap(([rel, body]) => scan(body, rel).dirs.map((d) => path.posix.join(path.posix.dirname(rel), d)))]));
   const versions = new Map();
   for (const [skill, m] of files) for (const [rel, body] of m) {
-    if (isKeep(skill, rel) || kept.get(skill).some((d) => rel.startsWith(d))) continue;
+    if (kept.get(skill).some((d) => rel.startsWith(d))) continue;
     if (rel === 'SKILL.md' || rel === 'guide.html' || /^assets\/guide\/|^samples\//.test(rel)) continue;
     const v = versions.get(rel) ?? versions.set(rel, new Map()).get(rel); const h = hash(body);
     v.set(h, [...(v.get(h) ?? []), skill]);
@@ -118,13 +106,29 @@ function decideShared() {
       const names = new Set(s.strings.map((x) => path.posix.basename(x)));
       return [...s.refs.map((n) => path.posix.join(path.posix.dirname(rel), n.value)).filter((f) => own.has(f)), ...[...own.keys()].filter((f) => names.has(path.posix.basename(f)) && f !== rel)];
     }
-    if (rel.endsWith('.md')) { const t = body.toString(); return [...own.keys()].filter((f) => f !== rel && f !== 'SKILL.md' && t.includes(f)); }
     return [];
   };
-  const needs = new Map([...shared.keys()].map((rel) => [rel, reads(rel)]));
+  // 文書が指すファイル。<SKILL.md があるフォルダ>/ を付けずに指すものは hard(共通でなければ、文書も共通にしない)、付けて指すだけのものは soft
+  const mentions = (rel) => {
+    const skills = [...shared.get(rel)]; const t = files.get(skills[0]).get(rel).toString();
+    const all = [...new Set(skills.flatMap((s) => [...files.get(s).keys()]))].filter((f) => f !== rel && f !== 'SKILL.md' && t.includes(f));
+    const hard = all.filter((f) => t.split(`${HERE_MARK}/${f}`).join('').includes(f));
+    return { hard, soft: all.filter((f) => !hard.includes(f)) };
+  };
+  const needs = new Map([...shared.keys()].map((rel) => [rel, rel.endsWith('.md') ? mentions(rel) : { hard: reads(rel), soft: [] }]));
   for (let again = true; again;) {
     again = false;
-    for (const [rel, skills] of shared) if (needs.get(rel).some((f) => !shared.has(f) || [...skills].some((s) => !shared.get(f).has(s)))) { shared.delete(rel); again = true; }
+    for (const [rel, skills] of shared) {
+      const { hard, soft } = needs.get(rel);
+      if (hard.some((f) => !shared.has(f) || [...skills].some((s) => !shared.get(f).has(s)))) { shared.delete(rel); again = true; continue; }
+      // 共通の文書の参照の書き換え先は 1 つなので、指すファイルを共通にするスキルと、自分で持つスキルが混ざるときは、共通にするスキルの側だけで文書を共通にする
+      for (const f of soft) {
+        const now = [...shared.get(rel)]; const use = now.filter((s) => shared.get(f)?.has(s));
+        if (use.length === 0 || use.length === now.length) continue;
+        if (use.length > 1) shared.set(rel, new Set(use)); else shared.delete(rel);
+        again = true; if (!shared.has(rel)) break;
+      }
+    }
   }
   return shared;
 }
@@ -152,6 +156,7 @@ const SHIM = `'use strict';
 // 目的: node:path の代わりに読む部品。スキルのフォルダの中を指すパスのうち、そこになく、共通のフォルダにあるものだけを、共通のフォルダのパスにする
 const fs = require('node:fs');
 const path = require('node:path');
+const url = require('node:url');
 const SHARED = __dirname;
 const SKILLS = path.resolve(SHARED, '../../skills') + path.sep;
 function at(p) {
@@ -160,12 +165,14 @@ function at(p) {
   const other = rest.length ? path.join(SHARED, ...rest) : p;
   return rest.length && fs.existsSync(other) ? other : p;
 }
-module.exports = { ...path, join: (...a) => at(path.join(...a)), resolve: (...a) => at(path.resolve(...a)) };
+// new URL(名前, import.meta.url) は path を通らないので、組み立て時にこの関数で包む
+const skillUrl = (u) => url.pathToFileURL(at(url.fileURLToPath(u)));
+module.exports = { ...path, join: (...a) => at(path.join(...a)), resolve: (...a) => at(path.resolve(...a)), skillUrl };
 `;
 const SHIM_ESM = `// 目的: skill-path.cjs を、import で読めるようにする
 import p from './skill-path.cjs';
 export default p;
-export const { basename, delimiter, dirname, extname, format, isAbsolute, join, normalize, parse, posix, relative, resolve, sep, toNamespacedPath, win32 } = p;
+export const { basename, delimiter, dirname, extname, format, isAbsolute, join, normalize, parse, posix, relative, resolve, sep, skillUrl, toNamespacedPath, win32 } = p;
 `;
 const VERSION = hash([SHIM, SHIM_ESM, ...[...shared.keys()].sort().flatMap((rel) => [rel, hash(files.get([...shared.get(rel)][0]).get(rel))]), ...[...toolFiles].flatMap(([rel, b]) => [rel, hash(b)])].join('\n')).slice(0, 8);
 const SHARED_MARK = `${HERE_MARK}/../../shared/${VERSION}`;
@@ -176,12 +183,15 @@ function rewriteScript(body, rel, mine) {
   const s = scan(body, rel); let text = body.toString();
   const dir = path.posix.dirname(rel); const up = `${'../'.repeat(dir.split('/').length + 2)}shared/${VERSION}/`;
   const edits = [];
-  for (const n of s.refs) { const f = path.posix.join(dir, n.value); if (mine.has(f)) edits.push([n, up + f]); }
+  for (const n of s.refs) { const f = path.posix.join(dir, n.value); if (mine.has(f)) edits.push([n, `'${up + f}'`]); }
   // 共通のファイルかツールのパスを組み立てるスクリプトだけ、共通のフォルダも見る path を使う
   const names = new Set([...mine].flatMap((f) => [path.posix.basename(f), path.posix.dirname(f).split('/').pop()]));
-  const looks = !isKeep(null, rel) && (s.dynamic || s.strings.some((x) => /\.tools|node_modules/.test(x) || names.has(path.posix.basename(x))));
-  if (looks) for (const n of s.paths) edits.push([n, up + (s.esm ? 'skill-path.mjs' : 'skill-path.cjs')]);
-  for (const [n, to] of edits.sort((a, b) => b[0].start - a[0].start)) text = `${text.slice(0, n.start)}'${to}'${text.slice(n.end)}`;
+  const looks = s.dynamic || s.strings.some((x) => /\.tools|node_modules/.test(x) || names.has(path.posix.basename(x)));
+  if (looks) for (const n of s.paths) edits.push([n, `'${up}${s.esm ? 'skill-path.mjs' : 'skill-path.cjs'}'`]);
+  for (const n of s.urls) edits.push([n, `__skillUrl(${text.slice(n.start, n.end)})`]);
+  for (const [n, to] of edits.sort((a, b) => b[0].start - a[0].start)) text = `${text.slice(0, n.start)}${to}${text.slice(n.end)}`;
+  // import は先に読まれるので、置く行はファイルの先頭(#! の行の後)でよい
+  if (s.urls.length) text = text.replace(/^(#!.*\n)?/, (m) => `${m}import { skillUrl as __skillUrl } from '${up}skill-path.mjs';\n`);
   return text;
 }
 // 文書の参照は、AI がファイルを読むツールで読む文書でも通じるように、SKILL.md があるフォルダからの場所で書く
@@ -274,6 +284,8 @@ function checkRefs(set, out) {
     if (rel.endsWith('.md') && !rel.includes('/.tools/')) for (const s of top === 'skills' ? [name] : set.skills.filter((x) => shared.get(inner)?.has(x))) {
       for (const [, p] of body.toString().matchAll(/<SKILL\.md があるフォルダ>\/([^\s`"<>。、)]+\.[a-z]+)/g)) {
         if (!out.has(path.posix.join(root, 'skills', s, p)) && (p.includes('/shared/') || originals.get(s).has(p))) problems.push(`${full}: ${p} がない`);
+        const moved = p.match(/^\.\.\/\.\.\/shared\/[0-9a-f]+\/(.+)$/)?.[1];
+        if (moved && out.has(path.posix.join(root, 'skills', s, moved))) problems.push(`${full}: ${s} が自分で持つ ${moved} の代わりに、共通のファイルを指す`);
       }
     }
   }
