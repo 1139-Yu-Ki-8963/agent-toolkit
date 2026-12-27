@@ -16,7 +16,7 @@ import zlib from 'node:zlib';
 import { execFileSync } from 'node:child_process';
 import { FOLDERS, KIT, PLUGINS, folderMac, folderOpen, folderWin, macCommand, winCommand } from './download-sets.mjs';
 import { labelOf, pluginsOf, rulesOf } from './set-parts.mjs';
-import { parse } from './download-tools/acorn/dist/acorn.mjs';
+import { parse } from './download-tools/acorn/dist/acorn.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const TOOLS = 'scripts/download-tools';
@@ -40,8 +40,8 @@ const sets = PLUGINS.map((p) => {
   return { ...p, line: goal.line, skills: [...new Set(goal.flow.map((x) => (typeof x === 'string' ? x : x.s)).filter((s) => skillAt.has(s)))] };
 });
 const originals = new Map([...new Set(sets.flatMap((s) => s.skills))].sort().map((n) => [n, listFiles(skillAt.get(n).dir)]));
-// スキルを作る人だけが使うファイルは配らない。スクリプトのテストと、テストの題材から見本を作り直す make-sample.mjs。スキルが動くときに読むファイルを外していれば、checkRefs が止める
-const isDev = (rel) => /^scripts\/(tests\/|make-sample\.mjs$)/.test(rel);
+// スキルを作る人だけが使うファイルは配らない。スクリプトのテスト、テストの題材から見本を作り直す make-sample.mjs、出力の見本(samples/)、guide.html を作るときの材料(assets/guide/)。スキルが動くときに読むファイルを外していれば、checkRefs が止める
+const isDev = (rel) => /^(scripts\/(tests\/|make-sample\.mjs$)|samples\/|assets\/guide\/)/.test(rel);
 const files = new Map([...originals].map(([n, m]) => [n, new Map([...m].filter(([rel]) => !isDev(rel)))]));
 
 // ---- スクリプトの構文 ----
