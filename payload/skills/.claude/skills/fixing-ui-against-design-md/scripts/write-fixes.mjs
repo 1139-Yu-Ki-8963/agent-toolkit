@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { reviewKey } from './check-fix-review.mjs';
@@ -104,6 +105,8 @@ for (const f of targets) {
     const line = (head) => (r.stderr || '').split('\n').find((l) => l.startsWith(head))?.slice(head.length);
     stop(1, `${f.path} を書けない(apply-fixes.js の終了コード ${r.status}: ${line('理由: ') ?? '理由の行がない'}${sofar()})。`, line('ユーザーが次にすること: ') ?? 'ファイルの権限と中身を確かめてから、もう一度返事をする。');
   }
+  backups[backups.length - 1].written = crypto.createHash('sha256').update(fs.readFileSync(f.path)).digest('hex');
+  writeChecked(path.join(tmp, '元のファイルの一覧.json'), backups, '元のファイルの一覧');
   // 「書く」の組を当てた中身が今と同じファイルは、apply-fixes.js が書かない
   if (!out.written) { console.log(`変更がない: ${f.path}(直した中身が今と同じなので、書かなかった)`); continue; }
   written.push(f.path);

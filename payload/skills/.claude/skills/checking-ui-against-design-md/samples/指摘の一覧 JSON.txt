@@ -18,6 +18,16 @@
               }
             },
             {
+              "id": "Layout-01",
+              "fullDescription": {
+                "text": "名前の入力欄は、文字数の上限を持つ"
+              },
+              "properties": {
+                "rule_line": 35,
+                "重さ": "直す"
+              }
+            },
+            {
               "id": "Colors-02",
               "fullDescription": {
                 "text": "枠の線の色は、決めた色の名前で書く"
@@ -80,6 +90,50 @@
           }
         },
         {
+          "ruleId": "Layout-01",
+          "level": "error",
+          "message": {
+            "text": "名前の入力欄に、文字数の上限がない。"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pages/login.tsx",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "snippet": {
+                    "text": "<input name=\"name\" />"
+                  },
+                  "startLine": 44,
+                  "endLine": 44
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "fileQuote/v1": "fileQuote/v1:a0ab96d1dcc1e828157909c8c5ecd964"
+          },
+          "properties": {
+            "number": 2,
+            "重さ": "直す",
+            "single": false,
+            "occurrence": 1,
+            "kind": "replace",
+            "fix_before": "<input name=\"name\" />",
+            "fix_after": "<input name=\"name\" maxlength={値} />",
+            "fix_reason": "入力の上限の値の、確かめられる定義がないので、値は人が決める。",
+            "decision_needed": false,
+            "checked_by": [
+              "code"
+            ],
+            "値が要る": "値",
+            "前の回との比較": "新しく出た",
+            "直さない記録との照合": "なし"
+          }
+        },
+        {
           "ruleId": "Colors-02",
           "level": "warning",
           "message": {
@@ -106,7 +160,7 @@
             "fileQuote/v1": "fileQuote/v1:1edf5e3e23c79dd91f68bb5aa70bc733"
           },
           "properties": {
-            "number": 2,
+            "number": 3,
             "重さ": "できれば直す",
             "single": false,
             "occurrence": 1,
@@ -132,7 +186,7 @@
         "回": 1,
         "プロジェクトのフォルダ": "/work/my-app",
         "DESIGN.md のパス": "DESIGN.md",
-        "DESIGN.md の版": "5b915d62b14cce3ea4a4eff4ba66f5fc20c8b815d65870f2107ae9298c590c48",
+        "DESIGN.md の版": "10f953596dbfb3b5e91cc74c24e29528577791b5a012b51e146e107e36d293f2",
         "範囲": "src/pages/login.tsx",
         "入口のファイルか": false,
         "画面": [],

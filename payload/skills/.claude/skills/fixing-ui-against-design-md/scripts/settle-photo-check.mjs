@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// 目的: 写真の確かめの結果を確定する。判定「崩れている」の指摘の番号を含むファイル(直す前に開けた画面を、直したあとに開けなかったときは、書いたすべてのファイル)を、書く前に取っておいた元のファイルに戻し、直した行.json から戻したファイルと、戻した番号の件(番号と指紋と規則の件と、番号だけの前の形の件)を除き、写真の一覧.json に戻した番号とファイルを書く。写真の確かめをしていないときは、何もしない。戻すファイルが持つほかの番号も戻すので、その番号を持つほかのファイルも戻す。写しと記録をすべて読んで形を確かめてから戻し、戻した直後に読み直して、元の中身とバイト単位で同じかを確かめる
+// 目的: 写真の確かめの結果を確定する。判定「崩れている」の指摘の番号を含むファイル(直す前に開けた画面を、直したあとに開けなかったときは、書いたすべてのファイル)を、書く前に取っておいた元のファイルに戻し、直した行.json から戻したファイルと、戻した番号の件(番号と指紋と規則の件と、番号だけの前の形の件)を除き、写真の一覧.json に戻した番号とファイルを書く。写真の確かめをしていないときは、何もしない。戻すファイルが持つほかの番号も戻すので、その番号を持つほかのファイルも戻す。写しと記録をすべて読んで形を確かめ、直しを書いたあとに中身が変わったファイルがないときだけ戻し、戻した直後に読み直して、元の中身とバイト単位で同じかを確かめる
 // 引数: "<一時フォルダのパス>"
 // 読むもの: <一時フォルダのパス>/写真の一覧.json、写真の判定.json、直しの案.json、元のファイルの一覧.json、元のファイル/、直しの案の folder の直した行.json と、その target の一覧(指紋と規則を持つ件があるときだけ)。つながりの確かめのための references/直した行.つながり.json。形の確かめのための references/ の 写真の一覧.schema.json、写真の判定.schema.json、直しの案.schema.json、元のファイルの一覧.schema.json、直した行.schema.json(check-shape.mjs が、.tools/node_modules の Ajv 一式と一緒に読む)。部品の check-photo-judgement.mjs(fixedNumbers)、checked-json.js、verify-data.js
 // 書くもの: 戻したファイル(判定「崩れている」のファイルだけ)、直しの案の folder の 直した行.json(戻した分を除く)、その形を確かめるための <一時フォルダのパス>/直した行の候補.json、<一時フォルダのパス>/写真の一覧.json。標準出力に {"元に戻した番号", "元に戻したファイル"} の 1 行の JSON(戻す前から中身が元と同じで、書かなかったファイルがあるときは、欄「変更がないファイル」も持つ)。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は確定し、戻したファイルがない(写真の確かめをしていないときを含む)。5 は確定し、1 つ以上のファイルを元に戻した(画面に反映し直す)。2 は呼び出しの誤りか、読む JSON が形に合わないか、直した行.json の件が一覧の指摘とつながらないか、読めないか、戻せないか、想定していない誤り
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { fixedNumbers } from './check-photo-judgement.mjs';
 import V from './verify-data.js';
@@ -55,7 +56,12 @@ export function settle(tmp) {
     const originals = files.map((f) => {
       const b = backups.find((x) => x.path === f.path);
       if (!b) throw new Trouble(2, `${backupList} に、${f.path} の元のファイルがない。`, `${f.path} を、手で元に戻してから、もう一度実行する。`);
-      try { return [f.path, fs.readFileSync(b.backup)]; } catch (e) { throw new Trouble(2, `${f.path} の元のファイルの写し ${b.backup} を読めない(${e.code})。`, `写しの権限を確かめるか、${f.path} を手で元に戻してから、もう一度実行する。`); }
+      let original;
+      try { original = fs.readFileSync(b.backup); } catch (e) { throw new Trouble(2, `${f.path} の元のファイルの写し ${b.backup} を読めない(${e.code})。`, `写しの権限を確かめるか、${f.path} を手で元に戻してから、もう一度実行する。`); }
+      // 直しを書いたあとに人が直した中身は、元に戻す処理で消さないように、書いた中身のままのファイルだけを戻す
+      const now = fs.readFileSync(f.path);
+      if (b.written && !now.equals(original) && crypto.createHash('sha256').update(now).digest('hex') !== b.written) throw new Trouble(2, `${f.path} の中身が、直しを書いたあとに変わっているので、元に戻さない。`, `${f.path} と ${b.backup} を比べて、残す中身を決めて手で直してから、もう一度依頼する。`);
+      return [f.path, original];
     });
     for (const [file, body] of originals) if (!writeBytes(file, body)) unchanged.push(file);
     if (rec) {

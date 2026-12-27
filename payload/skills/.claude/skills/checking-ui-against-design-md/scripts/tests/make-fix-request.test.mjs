@@ -39,16 +39,15 @@ const point = (listFile, number, rest = {}) => { const e = readJson(listFile).ru
 const approvalOf = (c, over = {}) => ({ 一覧: '指摘の一覧.json', 一覧の版: listVersion(fs.readFileSync(c.r.listFile)), 承認した日: '2026-12-03', fix: [point(c.r.listFile, 1)], skip: [], 選んだもの: 'checking-ui-against-design-md のチャットの答え', ...over });
 const put = (c, ...approvals) => fs.writeFileSync(c.sel, JSON.stringify({ 承認: approvals }));
 
-test('使える承認がないときは、選べる指摘が 4 件以下なら終了コード 7、5 件以上なら 8 で、10 件以下は番号付きの一覧、11 件以上は一覧を出さずに HTML で選ぶ答え方と番号を書く答え方を出す', { skip: AJV_SKIP }, () => {
-  for (const [count, code] of [[2, 7], [4, 7], [5, 8], [10, 8], [11, 8]]) {
+test('使える承認がないときは、件数によらず終了コード 7 で、一覧を出さずに HTML で選ぶ答え方と番号を書く答え方を出す', { skip: AJV_SKIP }, () => {
+  for (const count of [2, 5, 11]) {
     const c = made(Array.from({ length: count }, (_, i) => i + 1));
     const x = req(c);
-    assert.equal(x.status, code, `${count} 件`);
+    assert.equal(x.status, 7, `${count} 件`);
     assert.equal(x.stderr, '');
     assert.ok(x.stdout.includes(`一覧の HTML: ${slash(path.join(c.w.results, '指摘の一覧.html'))}`));
     assert.ok(x.stdout.includes('「チャットに貼る文をコピー」') && x.stdout.includes('1、3 を直して。9 は案 2'));
-    // 番号付きの一覧の行(「1. 直す a.css:1」の形)の数を数えるため
-    assert.equal((x.stdout.match(/^\d+\. 直す a\.css:\d+ /gm) ?? []).length, count <= 10 ? count : 0);
+    assert.ok(x.stdout.startsWith(`選べる指摘は ${count} 件です。`));
     assert.equal(fs.existsSync(c.sel), false);
   }
 });
@@ -129,7 +128,7 @@ test('前の HTML が保存した形の承認(欄「選んだもの」がない)
     assert.equal(x.status, 7, x.stderr);
     const first = x.stdout.split('\n')[0];
     assert.ok(first.startsWith('前の承認は使わない: ') && first.includes(why), first);
-    assert.ok(x.stdout.split('\n')[1].startsWith('直す指摘の番号を、'));
+    assert.ok(x.stdout.split('\n')[1].startsWith('選べる指摘は '));
     assert.deepEqual(readJson(c.sel), { 承認: [a] });
   }
   // 使わない承認があとにあっても、使える承認を使い、標準出力は依頼の文だけにする
@@ -192,7 +191,7 @@ test('番号ありは、直しで書き換えた行の新しい指摘の番号�
   const x = run('make-fix-request.mjs', c.w.results, '2');
   assert.equal(x.status, 0, x.stderr);
   const sel = readJson(path.join(c.w.results, '調べ直し-2', '直す指摘の選択.json'));
-  assert.deepEqual([sel.承認[0].一覧, sel.承認[0].fix, sel.承認[0].勧める案で, sel.承認[0].選んだもの], ['調べ直しの結果.json', [point(path.join(c.w.results, '調べ直し-2', '調べ直しの結果.json'), 2)], true, 'checking-ui-against-design-md の step 9-7']);
+  assert.deepEqual([sel.承認[0].一覧, sel.承認[0].fix, sel.承認[0].勧める案で, sel.承認[0].選んだもの], ['調べ直しの結果.json', [point(path.join(c.w.results, '調べ直し-2', '調べ直しの結果.json'), 2)], true, 'checking-ui-against-design-md の step 9-6']);
   assert.equal(run('make-fix-request.mjs', c.w.results, '2').status, 0);
   assert.equal(readJson(path.join(c.w.results, '調べ直し-2', '直す指摘の選択.json')).承認.length, 1);
 });

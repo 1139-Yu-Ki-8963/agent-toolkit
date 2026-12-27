@@ -339,6 +339,7 @@ const braced = (code) => {
     const last = s.slice(from, i).trim();
     if (last) args.push(last);
     const [x, y] = args.map((a) => {
+      // アロー関数の引数を 1 つ以下に限って取り出し、引数の名前と本体を分ける
       const f = /^(?:async\s*)?(?:\(\s*([\w$]*)\s*(?::[^()]*)?\)|([\w$]+))\s*=>\s*([\s\S]+)$/.exec(a);
       return f && { param: f[1] ?? f[2], body: f[3] };
     });
@@ -346,6 +347,7 @@ const braced = (code) => {
     let body = null;
     if (m[1] === 'finally' && args.length === 1) {
       if (x && !x.body.startsWith('{')) body = `${x.body};`;
+      // null と undefined を除く名前かプロパティの参照だけの引数は、関数として呼ぶ本体に直す
       else if (/^(?!(?:null|undefined)$)[A-Za-z_$][\w$]*(?:\??\.[\w$]+)*$/.test(args[0])) body = `${args[0]}();`;
     } else if (m[1] === 'then' && args.length === 2 && x?.param && y?.param) {
       // 最後の「return r」「throw e」を除いた残りを返す。その形で終わらない処理は、値か誤りを変えるので null
@@ -356,6 +358,7 @@ const braced = (code) => {
         // 条件つきの return と throw は、値か誤りを渡さないことがあるので、後始末の形にしない
         return head === null || /(?:\b(?:if|for|while)\s*\([^;{}]*\)|\belse)$/.test(head) ? null : head;
       };
+      // 空白とセミコロンの違いだけの 2 つの本体を、同じ処理とみなして比べる
       const ok = rest(x, 'return'), ng2 = rest(y, 'throw'), same = (t) => t.replace(/[\s;]/g, '');
       if (ok && ng2 && same(ok) === same(ng2)) body = ok;
     }

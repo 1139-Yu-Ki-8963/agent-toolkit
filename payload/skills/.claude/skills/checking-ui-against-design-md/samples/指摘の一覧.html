@@ -259,10 +259,6 @@ td {
   background: var(--so-accent-soft);
 }
 
-.so-nav a.on {
-  font-weight: 600;
-}
-
 .so-card .so-card:not([data-so-keep]) {
   background: transparent;
   border: 0;
@@ -293,9 +289,23 @@ ul{padding-left:var(--so-space-xl)}li{margin:var(--so-space-xs) 0}
 label{display:inline-flex;align-items:center;min-height:44px;line-height:var(--so-leading-body);margin-right:var(--so-space-lg)}
 input[type=text]{width:100%;max-width:560px;min-height:44px;padding:0 var(--so-space-sm);font:inherit;border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-th);color:var(--so-fg)}
 select{max-width:100%;min-height:44px;padding:0 var(--so-space-sm);font:inherit;background:var(--so-th);color:var(--so-fg);border:1px solid var(--so-line);border-radius:var(--so-radius-sm)}
-textarea{display:block;width:100%;max-width:100%;margin:var(--so-space-xs) 0 var(--so-space-md);padding:var(--so-space-sm);font:inherit;border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-th);color:var(--so-fg)}
-#msg{margin-top:var(--so-space-md);font-weight:var(--so-weight-h3)}#msg.err{color:var(--so-fix)}
+.swatches{display:flex;flex-wrap:wrap;gap:var(--so-space-md);align-items:center}.swatch{display:inline-block;width:44px;height:44px;vertical-align:middle;border:1px solid var(--so-line)}
 @media (max-width:720px){.wrap{display:block}nav{width:auto;border-right:0;border-bottom:1px solid var(--so-line)}main{padding:var(--so-space-lg)}}
+
+.fs-bar{display:flex;flex-wrap:wrap;gap:var(--so-space-sm);margin:0 0 var(--so-space-md)}
+.fs-root button{min-height:44px;padding:0 var(--so-space-md);font:inherit;border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-th);color:var(--so-fg);cursor:pointer}
+.fs-root button:disabled{cursor:not-allowed;color:var(--so-sub)}
+.fs-card{border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-surface);padding:var(--so-space-md);margin:0 0 var(--so-space-md);overflow-wrap:anywhere}
+.fs-pick{display:flex;align-items:center;gap:var(--so-space-sm);min-height:44px;font-weight:var(--so-weight-h3)}
+.fs-pick input,.fs-no input{flex:none;width:20px;height:20px}
+.fs-meta{color:var(--so-sub)}
+.fs-picture{margin:var(--so-space-xs) 0;max-width:100%;overflow:auto}
+.fs-picture img{max-width:100%;height:auto}
+.fs-picture pre,.fs-card pre{white-space:pre-wrap}
+.fs-no{display:flex;align-items:center;gap:var(--so-space-sm);min-height:44px;color:var(--so-sub)}
+.fs-extra label,.fs-card summary{display:flex;align-items:center;gap:var(--so-space-sm);min-height:44px}
+.fs-root input[type=text],.fs-root textarea{box-sizing:border-box;width:100%;max-width:100%;min-height:44px;padding:var(--so-space-xs) var(--so-space-sm);font:inherit;border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-th);color:var(--so-fg)}
+.fs-why{color:var(--so-fix)}
 </style>
 <script>/* 明るい表示と暗い表示の切り替えのボタン。skill-output.css の写しと一緒に、出力の HTML の <head> の中に写す。手で直さない */
 (() => {
@@ -324,11 +334,41 @@ textarea{display:block;width:100%;max-width:100%;margin:var(--so-space-xs) 0 var
 </head>
 <body>
 <div class="top"><b>指摘の一覧</b> 直す指摘は、左のメニューの「直す指摘を選ぶ」で選び、「チャットに貼る文をコピー」でできた文を、チャットに貼ってください。</div>
-<div class="wrap"><nav class="so-nav"><a href="#select">直す指摘を選ぶ</a><a href="#ch1">突き合わせの入力</a><a href="#ch2">件数のまとめ</a><a href="#ch3">指摘</a><a href="#ch3-1" data-sub="1">1. 直す</a><a href="#ch3-2" data-sub="1">2. できれば直す</a><a href="#ch4">合格</a><a href="#ch5">直さないと決めた</a><a href="#ch6">直さないと決めた箇所への、別の決まりの指摘</a><a href="#ch7">決めてもらうこと</a><a href="#ch7-2" data-sub="1">2. Colors-02 src/pages/login.tsx:43 の直し方を決める</a><a href="#ch8">画面で確かめていない規則</a><a href="#ch9">直し方の案を出せなかった箇所</a><a href="#ch10">DESIGN.md の形に合わない点</a><a href="#ch11">当たらなくなった直さない記録</a></nav><main><section id="select"><h2>直す指摘を選ぶ</h2><p>指摘ごとに「直す」か「直さない」を選び、「チャットに貼る文をコピー」を押してください。できた文を、変えずにチャットに貼ると、直しが始まります。</p><div id="form"></div><button class="so-btn-primary" id="copy" type="button">チャットに貼る文をコピー</button><div id="msg" role="status"></div><div class="so-sub">チャットに貼る文(ボタンを押すと出ます)</div><textarea id="paste" rows="8" readonly aria-label="チャットに貼る文"></textarea></section><section id="ch1"><h2>突き合わせの入力</h2><ul><li>プロジェクトのフォルダ: /work/my-app</li><li>DESIGN.md: DESIGN.md</li><li>DESIGN.md の版: 5b915d62b14cce3ea4a4eff4ba66f5fc20c8b815d65870f2107ae9298c590c48</li><li>範囲: src/pages/login.tsx</li><li>入口のファイルか: 入口のファイルでない</li><li>画面: なし</li><li>突き合わせた画面のファイル: src/pages/login.tsx</li></ul></section><section id="ch2"><h2>件数のまとめ</h2><ul><li>直す: 1 件</li><li>できれば直す: 1 件</li><li>DESIGN.md の節 Colors: 2 件</li></ul></section><section id="ch3"><h2>指摘</h2><ul><li><a href="#ch3-1">1. 直す</a></li><li><a href="#ch3-2">2. できれば直す</a></li></ul></section><section id="ch3-1"><h2>指摘</h2><h3>1. 直す</h3><ul><li>DESIGN.md の規則: Colors-01(DESIGN.md の 17 行目)「本文の文字と背景の色の比は 4.5:1 以上とする」</li><li>場所: <code class="so-code">src/pages/login.tsx:42</code></li><li>違反しているコードの引用: <code class="so-code">color: #999999;</code></li><li>何が合わないか: 白の背景に #999999 の本文で、比が 2.85:1 である。</li><li>直し方の案: 直す前 <code class="so-code">color: #999999;</code>、直した後 <code class="so-code">color: #1A1A1C;</code>、理由: DESIGN.md の colors.text の値にそろえるため。</li><li>確かめ方: コードで確かめた</li></ul></section><section id="ch3-2"><h2>指摘</h2><h3>2. できれば直す</h3><ul><li>DESIGN.md の規則: Colors-02(DESIGN.md の 24 行目)「枠の線の色は、決めた色の名前で書く」</li><li>場所: <code class="so-code">src/pages/login.tsx:43</code></li><li>違反しているコードの引用: <code class="so-code">border-color: #dddddd;</code></li><li>何が合わないか: 枠の線の色が、色の名前でなく値で書かれている。</li><li>直し方の案: 決めてもらうことの 2 を見る。</li><li>確かめ方: コードで確かめた</li></ul></section><section id="ch4"><h2>合格</h2><p>なし</p></section><section id="ch5"><h2>直さないと決めた</h2><p>なし</p></section><section id="ch6"><h2>直さないと決めた箇所への、別の決まりの指摘</h2><p>なし</p></section><section id="ch7"><h2>決めてもらうこと</h2><ul><li><a href="#ch7-2">2. Colors-02 src/pages/login.tsx:43 の直し方を決める</a></li></ul></section><section id="ch7-2"><h2>決めてもらうこと</h2><h3>2. Colors-02 <code class="so-code">src/pages/login.tsx:43</code> の直し方を決める</h3><ul><li>直す前: <code class="so-code">border-color: #dddddd;</code></li><li>案 1: <code class="so-code">border-color: #1A1A1C;</code></li><li>案 2: <code class="so-code">border-color: #FFFFFF;</code></li><li>勧める案と理由: 案 1。(a)、(b)、(c) で案の差がないので、案の番号の小さい案が先になった</li></ul></section><section id="ch8"><h2>画面で確かめていない規則</h2><p>なし</p></section><section id="ch9"><h2>直し方の案を出せなかった箇所</h2><p>なし</p></section><section id="ch10"><h2>DESIGN.md の形に合わない点</h2><p>なし</p></section><section id="ch11"><h2>当たらなくなった直さない記録</h2><p>なし</p></section></main></div>
-<script type="application/json" id="data">{"listName":"指摘の一覧.json","listVersion":"7422bebee1c461953fccc2cc22ae29760d0e8ff03542464fcc7638e524436499","resultsDir":"/work/ui-check-results/my-app/2026-12-04-1030","findings":[{"number":1,"weight":"直す","place":"src/pages/login.tsx:42","viewpoint":"Colors-01: 本文の文字と背景の色の比は 4.5:1 以上とする","problem":"白の背景に #999999 の本文で、比が 2.85:1 である。","decision_needed":false,"options":[],"recommended":1,"needs_value":null},{"number":2,"weight":"できれば直す","place":"src/pages/login.tsx:43","viewpoint":"Colors-02: 枠の線の色は、決めた色の名前で書く","problem":"枠の線の色が、色の名前でなく値で書かれている。","decision_needed":true,"options":["border-color: #1A1A1C;","border-color: #FFFFFF;"],"recommended":1,"needs_value":null}]}</script>
+<div class="wrap"><nav class="so-nav"><a href="#select">直す指摘を選ぶ</a><a href="#ch1">突き合わせの入力</a><a href="#ch2">件数のまとめ</a><a href="#ch3">指摘</a><a href="#ch3-1" data-sub="1">1. 直す</a><a href="#ch3-2" data-sub="1">2. 直す</a><a href="#ch3-3" data-sub="1">3. できれば直す</a><a href="#ch4">合格</a><a href="#ch5">直さないと決めた</a><a href="#ch6">直さないと決めた箇所への、別の決まりの指摘</a><a href="#ch7">決めてもらうこと</a><a href="#ch7-3" data-sub="1">3. Colors-02 src/pages/login.tsx:43 の直し方を決める</a><a href="#ch8">画面で確かめていない規則</a><a href="#ch9">直し方の案を出せなかった箇所</a><a href="#ch10">DESIGN.md の形に合わない点</a><a href="#ch11">当たらなくなった直さない記録</a></nav><main><section id="select"><h2>直す指摘を選ぶ</h2><p>直したい指摘にチェックを入れ、「チャットに貼る文をコピー」を押して、できた文を変えずにチャットに貼ってください。チェックしない指摘は、今回は直さず、一覧に残ります。</p><div class="fs-root" id="fs-root">
+<div class="fs-bar"><button type="button" id="fs-all">すべて選ぶ</button><button type="button" id="fs-none">すべて外す</button></div>
+<div class="fs-card" data-fs-item="1">
+<label class="fs-pick"><input type="checkbox" data-fs-check autocomplete="off"> 1. Colors-01: 本文の文字と背景の色の比は 4.5:1 以上とする</label>
+<div class="fs-meta">直す / src/pages/login.tsx:42</div><div class="fs-picture"><div class="swatches">直す前 <span class="swatch" role="img" aria-label="色 #999999" style="background:#999999"></span> 直した後 <span class="swatch" role="img" aria-label="色 #1A1A1C" style="background:#1A1A1C"></span></div><pre class="so-code">直す前: color: #999999;
+直した後: color: #1A1A1C;</pre></div><details><summary>詳しい説明を見る</summary><p>白の背景に #999999 の本文で、比が 2.85:1 である。</p></details>
+
+<label class="fs-no"><input type="checkbox" data-fs-skip autocomplete="off"> 今後も直さない</label>
+<div data-fs-reason-box hidden><label>直さない理由(必須)<input type="text" data-fs-reason></label></div>
+</div>
+<div class="fs-card" data-fs-item="2">
+<label class="fs-pick"><input type="checkbox" data-fs-check autocomplete="off"> 2. Layout-01: 名前の入力欄は、文字数の上限を持つ</label>
+<div class="fs-meta">直す / src/pages/login.tsx:44</div><div class="fs-picture"><pre class="so-code">直す前: &lt;input name=&quot;name&quot; /&gt;
+直した後: &lt;input name=&quot;name&quot; maxlength={値} /&gt;</pre></div><details><summary>詳しい説明を見る</summary><p>名前の入力欄に、文字数の上限がない。</p></details>
+<div class="fs-extra" data-fs-extra hidden><label>値(1 以上の整数) <input type="text" inputmode="numeric" data-fs-value></label></div>
+<label class="fs-no"><input type="checkbox" data-fs-skip autocomplete="off"> 今後も直さない</label>
+<div data-fs-reason-box hidden><label>直さない理由(必須)<input type="text" data-fs-reason></label></div>
+</div>
+<div class="fs-card" data-fs-item="3">
+<label class="fs-pick"><input type="checkbox" data-fs-check autocomplete="off"> 3. Colors-02: 枠の線の色は、決めた色の名前で書く</label>
+<div class="fs-meta">できれば直す / src/pages/login.tsx:43</div><div class="fs-picture"><div class="swatches">直す前 <span class="swatch" role="img" aria-label="色 #dddddd" style="background:#dddddd"></span> 直した後 <span class="swatch" role="img" aria-label="色 #1A1A1C" style="background:#1A1A1C"></span></div><pre class="so-code">直す前: border-color: #dddddd;
+直した後: border-color: #1A1A1C;</pre></div><details><summary>詳しい説明を見る</summary><p>枠の線の色が、色の名前でなく値で書かれている。</p></details>
+<div class="fs-extra" data-fs-extra hidden><label><input type="radio" name="fs-plan-3" value="1" data-fs-plan data-fs-default> 案 1: border-color: #1A1A1C;(勧める)</label><label><input type="radio" name="fs-plan-3" value="2" data-fs-plan> 案 2: border-color: #FFFFFF;</label></div>
+<label class="fs-no"><input type="checkbox" data-fs-skip autocomplete="off"> 今後も直さない</label>
+<div data-fs-reason-box hidden><label>直さない理由(必須)<input type="text" data-fs-reason></label></div>
+</div>
+<p id="fs-count" aria-live="polite"></p>
+<label for="fs-text">コピーされる文</label>
+<textarea id="fs-text" readonly rows="6"></textarea>
+<p class="fs-why" id="fs-why" aria-live="polite"></p>
+<button type="button" id="fs-copy" disabled>チャットに貼る文をコピー</button>
+<p id="fs-msg" role="status"></p>
+</div></section><section id="ch1"><h2>突き合わせの入力</h2><ul><li>プロジェクトのフォルダ: /work/my-app</li><li>DESIGN.md: DESIGN.md</li><li>DESIGN.md の版: 10f953596dbfb3b5e91cc74c24e29528577791b5a012b51e146e107e36d293f2</li><li>範囲: src/pages/login.tsx</li><li>入口のファイルか: 入口のファイルでない</li><li>画面: なし</li><li>突き合わせた画面のファイル: src/pages/login.tsx</li></ul></section><section id="ch2"><h2>件数のまとめ</h2><ul><li>直す: 2 件</li><li>できれば直す: 1 件</li><li>DESIGN.md の節 Colors: 2 件</li><li>DESIGN.md の節 Layout: 1 件</li></ul></section><section id="ch3"><h2>指摘</h2><ul><li><a href="#ch3-1">1. 直す</a></li><li><a href="#ch3-2">2. 直す</a></li><li><a href="#ch3-3">3. できれば直す</a></li></ul></section><section id="ch3-1"><h2>指摘</h2><h3>1. 直す</h3><ul><li>DESIGN.md の規則: Colors-01(DESIGN.md の 17 行目)「本文の文字と背景の色の比は 4.5:1 以上とする」</li><li>場所: <code class="so-code">src/pages/login.tsx:42</code></li><li>違反しているコードの引用: <code class="so-code">color: #999999;</code></li><li>何が合わないか: 白の背景に #999999 の本文で、比が 2.85:1 である。</li><li>直し方の案: 直す前 <code class="so-code">color: #999999;</code>、直した後 <code class="so-code">color: #1A1A1C;</code>、理由: DESIGN.md の colors.text の値にそろえるため。</li><li>確かめ方: コードで確かめた</li></ul></section><section id="ch3-2"><h2>指摘</h2><h3>2. 直す</h3><ul><li>DESIGN.md の規則: Layout-01(DESIGN.md の 35 行目)「名前の入力欄は、文字数の上限を持つ」</li><li>場所: <code class="so-code">src/pages/login.tsx:44</code></li><li>違反しているコードの引用: <code class="so-code">&lt;input name=&quot;name&quot; /&gt;</code></li><li>何が合わないか: 名前の入力欄に、文字数の上限がない。</li><li>直し方の案: 直す前 <code class="so-code">&lt;input name=&quot;name&quot; /&gt;</code>、直した後 <code class="so-code">&lt;input name=&quot;name&quot; maxlength={値} /&gt;</code>、理由: 入力の上限の値の、確かめられる定義がないので、値は人が決める。</li><li>値: 入力の上限の値は人が決める。値を決めて「2 は (値) で直して」の形で返事をする。</li><li>確かめ方: コードで確かめた</li></ul></section><section id="ch3-3"><h2>指摘</h2><h3>3. できれば直す</h3><ul><li>DESIGN.md の規則: Colors-02(DESIGN.md の 24 行目)「枠の線の色は、決めた色の名前で書く」</li><li>場所: <code class="so-code">src/pages/login.tsx:43</code></li><li>違反しているコードの引用: <code class="so-code">border-color: #dddddd;</code></li><li>何が合わないか: 枠の線の色が、色の名前でなく値で書かれている。</li><li>直し方の案: 決めてもらうことの 3 を見る。</li><li>確かめ方: コードで確かめた</li></ul></section><section id="ch4"><h2>合格</h2><p>なし</p></section><section id="ch5"><h2>直さないと決めた</h2><p>なし</p></section><section id="ch6"><h2>直さないと決めた箇所への、別の決まりの指摘</h2><p>なし</p></section><section id="ch7"><h2>決めてもらうこと</h2><ul><li><a href="#ch7-3">3. Colors-02 src/pages/login.tsx:43 の直し方を決める</a></li></ul></section><section id="ch7-3"><h2>決めてもらうこと</h2><h3>3. Colors-02 <code class="so-code">src/pages/login.tsx:43</code> の直し方を決める</h3><ul><li>直す前: <code class="so-code">border-color: #dddddd;</code></li><li>案 1: <code class="so-code">border-color: #1A1A1C;</code></li><li>案 2: <code class="so-code">border-color: #FFFFFF;</code></li><li>勧める案と理由: 案 1。(a)、(b)、(c) で案の差がないので、案の番号の小さい案が先になった</li></ul></section><section id="ch8"><h2>画面で確かめていない規則</h2><p>なし</p></section><section id="ch9"><h2>直し方の案を出せなかった箇所</h2><p>なし</p></section><section id="ch10"><h2>DESIGN.md の形に合わない点</h2><p>なし</p></section><section id="ch11"><h2>当たらなくなった直さない記録</h2><p>なし</p></section></main></div>
 <script>
 (function () {
-var data = JSON.parse(document.getElementById('data').textContent);
 var panes = document.querySelectorAll('main section');
 var links = document.querySelectorAll('nav a');
 function route() {
@@ -340,121 +380,116 @@ function route() {
 }
 window.addEventListener('hashchange', route);
 route();
-function el(tag, attrs, text) {
-  var e = document.createElement(tag), k;
-  for (k in (attrs || {})) e.setAttribute(k, attrs[k]);
-  if (text !== undefined) e.textContent = text;
-  return e;
-}
-var form = document.getElementById('form');
-data.findings.forEach(function (f) {
-  var card = el('div', { 'class': 'so-card card' });
-  card.appendChild(el('h3', {}, f.number + '. ' + f.weight));
-  card.appendChild(el('div', { 'class': 'so-sub' }, '場所: ' + f.place + ' / 規則の観点: ' + f.viewpoint));
-  card.appendChild(el('p', {}, '問題: ' + f.problem));
-  var row = el('div');
-  ['fix', 'skip'].forEach(function (v) {
-    var lab = el('label');
-    var r = el('input', { type: 'radio', name: 'd' + f.number, value: v });
-    if (v === 'fix') r.checked = true;
-    lab.appendChild(r);
-    lab.appendChild(document.createTextNode(v === 'fix' ? '直す' : '直さない'));
-    row.appendChild(lab);
-  });
-  card.appendChild(row);
-  card.appendChild(el('div', { 'class': 'so-sub' }, '直さない理由(直さないときだけ書く)'));
-  card.appendChild(el('input', { type: 'text', id: 'r' + f.number }));
-  if (f.decision_needed) {
-    card.appendChild(el('div', { 'class': 'so-sub' }, '直し方の案(初めは勧める案 ' + f.recommended + ')'));
-    var sel = el('select', { id: 'p' + f.number });
-    f.options.forEach(function (o, i) {
-      var op = el('option', { value: String(i + 1) }, '案 ' + (i + 1) + ': ' + o);
-      if (i + 1 === f.recommended) op.selected = true;
-      sel.appendChild(op);
-    });
-    card.appendChild(sel);
-  }
-  if (f.needs_value === '\u5024') {
-    card.appendChild(el('div', { 'class': 'so-sub' }, '入力の上限の値(値を入れないと、直す対象に入りません)'));
-    card.appendChild(el('input', { type: 'number', min: '1', id: 'v' + f.number }));
-  } else if (f.needs_value) card.appendChild(el('div', { 'class': 'so-sub' }, '値の決まらない箇所を手で直す指摘です。直す対象に入りません。'));
-  form.appendChild(card);
-});
-function msg(text, bad) { var m = document.getElementById('msg'); m.textContent = text; m.className = bad ? 'err' : ''; }
-// 理由の丸括弧の対が崩れると、文の終わりが分からなくなるので、丸括弧をかぎ括弧に替える。読む側が全角の字を半角にそろえたときに丸括弧になる字も替える
-function plainReason(text) {
-  // 半角にそろえると丸括弧になる字だけを替え、ほかの字は変えないため
-  var out = Array.from(text).map(function (ch) { var n = ch.normalize('NFKC'); return n.indexOf('(') < 0 && n.indexOf(')') < 0 ? ch : n.split('(').join('「').split(')').join('」'); }).join('');
-  // 理由の中の改行で文が切れないように、空白の並びを 1 つの空白にする
-  return out.replace(/\s+/g, ' ').trim();
-}
-function collect() {
-  var fix = [], skip = [], errs = [], wrong = [];
-  data.findings.forEach(function (f) {
-    var picked = document.querySelector('input[name="d' + f.number + '"]:checked');
-    if (picked && picked.value === 'skip') {
-      var reason = plainReason(document.getElementById('r' + f.number).value);
-      if (reason === '') errs.push(f.number); else skip.push({ number: f.number, reason: reason });
-    } else {
-      var item = { number: f.number };
-      if (f.decision_needed) item.plan = Number(document.getElementById('p' + f.number).value);
-      if (f.needs_value === '\u5024') {
-        var input = document.getElementById('v' + f.number), v = input.value.trim();
-        if (v === '' && !(input.validity && input.validity.badInput)) return;
-        // 0 と小数と符号の付いた値を除くため
-        if (!/^[1-9][0-9]*$/.test(v)) { wrong.push(f.number); return; }
-        item.value = Number(v);
-      } else if (f.needs_value) return;
-      fix.push(item);
-    }
-  });
-  return { fix: fix, skip: skip, errs: errs, wrong: wrong };
-}
-// 選んだ結果から、チャットに貼る文を作る。当たるものがない行は出さない。直しのスキルと突き合わせのスキルの読むスクリプトが、この形のまま読む
-function pasteText(c) {
-  var plain = c.fix.filter(function (x) { return x.plan === undefined && x.value === undefined; }).map(function (x) { return x.number; });
-  var lines = [data.resultsDir + ' の指摘を直して。', '一覧の版: ' + data.listVersion.slice(0, 12)];
-  if (plain.length > 0) lines.push(plain.join('、') + ' を直して。');
-  c.fix.forEach(function (x) { if (x.plan !== undefined) lines.push(x.number + ' は案 ' + x.plan + '。'); });
-  c.fix.forEach(function (x) { if (x.value !== undefined) lines.push(x.number + ' は ' + x.value + ' で直して。'); });
-  c.skip.forEach(function (x) { lines.push(x.number + ' は直さない(' + x.reason + ')。'); });
-  return lines.join('\n');
-}
-var box = document.getElementById('paste');
-// クリップボードを使えないときは、欄の文を選んだ状態にして、手で写してもらう
-function byHand() {
-  box.focus();
-  box.select();
-  msg('自動ではコピーできませんでした。下の欄の文を選んであるので、手でコピー(Mac は command + C、Windows は Ctrl + C)して、チャットに貼ってください。', true);
-}
-// 選び直したあとに前の文を貼らないように、欄を空にする
-function clearText() {
-  if (box.value === '') return;
-  box.value = '';
-  msg('選び直したので、もう一度「チャットに貼る文をコピー」を押してください。');
-}
-form.addEventListener('input', clearText);
-form.addEventListener('change', clearText);
-document.getElementById('copy').addEventListener('click', function () {
-  var c = collect();
-  box.value = '';
-  if (c.errs.length > 0) { msg('直さない指摘 ' + c.errs.join('、') + ' の理由が空です。理由を書いてください。', true); return; }
-  if (c.wrong.length > 0) { msg('指摘 ' + c.wrong.join('、') + ' の値が 1 以上の整数でありません。', true); return; }
-  if (c.fix.length === 0 && c.skip.length === 0) { msg('直す指摘も直さない指摘もありません。値が要る指摘は、値を入れてください。', true); return; }
-  // 文の番号を、小さい順に並べるため
-  c.fix.sort(function (a, b) { return a.number - b.number; });
-  // 直さない番号も、小さい順に並べるため
-  c.skip.sort(function (a, b) { return a.number - b.number; });
-  var text = pasteText(c);
-  box.value = text;
-  if (!navigator.clipboard || !navigator.clipboard.writeText) { byHand(); return; }
-  try {
-    navigator.clipboard.writeText(text).then(function () {
-      if (box.value === text) msg('コピーしました。この文を、変えずにチャットに貼ってください。');
-    }, function () { if (box.value === text) byHand(); });
-  } catch (e) { byHand(); }
-});
 })();
 </script>
+<script>(function () {
+function cleanReason(reason) {
+  return String(reason == null ? '' : reason).replace(/\s*[\r\n]+\s*/g, ' ').replace(/[(（]/g, '「').replace(/[)）]/g, '」').trim();
+}
+function buildRequestText(config, state) {
+  const noun = config.kind === 'breaks' ? '崩れ' : '指摘';
+  const choice = config.kind === 'breaks' ? '候補' : '案';
+  const open = config.items.filter((e) => !e.locked);
+  const checked = open.filter((e) => !e.manual && state.checked[e.number]).map((e) => e.number);
+  const skipped = open.filter((e) => Object.prototype.hasOwnProperty.call(state.skip, e.number)).map((e) => e.number);
+  const count = { checked: checked.length, skipped: skipped.length, left: open.length - checked.length - skipped.length };
+  if (checked.length === 0 && skipped.length === 0) return { text: '', blocked: '直す' + noun + 'にチェックを入れてください', count };
+  const head = [config.listPlace + ' の' + noun + 'を直して。', '一覧の版: ' + String(config.version).slice(0, 12)];
+  const plain = [];
+  const lines = [];
+  let blocked = '';
+  for (const e of open) {
+    const n = e.number;
+    if (e.manual || !state.checked[n]) continue;
+    let own = false;
+    if (e.options > 0) {
+      const k = state.plan[n];
+      if (!k) { blocked = n + ' の' + choice + 'を選んでください'; continue; }
+      // 調べ直しの一覧は番号が「直すところの件数 + 決めてほしいことの番号」にならないので、fixCount が null のときは一覧の番号で書く
+      if (config.kind === 'breaks' && config.fixCount !== null) lines.push('決めてほしいこと ' + (n - config.fixCount) + ' は候補 ' + k + '。');
+      else lines.push(n + ' は' + choice + ' ' + k + '。');
+      own = true;
+    }
+    if (e.needsValue) {
+      const v = String(state.value[n] == null ? '' : state.value[n]).trim();
+      if (!/^[1-9]\d*$/.test(v)) { blocked = n + ' の値を 1 以上の整数で入れてください'; continue; }
+      lines.push(n + ' は ' + v + ' で直して。');
+      own = true;
+    }
+    if (!own) plain.push(n);
+  }
+  for (const n of skipped) {
+    const reason = cleanReason(state.skip[n]);
+    if (!reason) blocked = n + ' の「今後も直さない」の理由を書いてください';
+    else lines.push(n + ' は直さない(' + reason + ')。');
+  }
+  const body = plain.length ? [plain.join('、') + ' を直して。'] : [];
+  return { text: blocked ? '' : head.concat(body, lines).join('\n'), blocked, count };
+}
+(function pageScript(config) {
+  const state = { checked: {}, plan: {}, value: {}, skip: {} };
+  const root = document.getElementById('fs-root');
+  const out = document.getElementById('fs-text');
+  const copy = document.getElementById('fs-copy');
+  const msg = document.getElementById('fs-msg');
+  const each = (selector, fn) => Array.prototype.forEach.call(root.querySelectorAll(selector), fn);
+  function update() {
+    each('[data-fs-item]', (card) => {
+      const n = card.getAttribute('data-fs-item');
+      const extra = card.querySelector('[data-fs-extra]');
+      if (extra) extra.hidden = !state.checked[n];
+      const reason = card.querySelector('[data-fs-reason-box]');
+      if (reason) reason.hidden = !Object.prototype.hasOwnProperty.call(state.skip, n);
+    });
+    const r = buildRequestText(config, state);
+    out.value = r.text;
+    copy.disabled = !r.text;
+    document.getElementById('fs-count').textContent = '選んだ' + (config.kind === 'breaks' ? '崩れ' : '指摘') + ': ' + r.count.checked + ' 件 / 今後も直さない: ' + r.count.skipped + ' 件 / 残る' + (config.kind === 'breaks' ? '崩れ' : '指摘') + ': ' + r.count.left + ' 件';
+    document.getElementById('fs-why').textContent = r.blocked;
+    msg.textContent = '';
+  }
+  function set(card, checked, skip) {
+    const n = card.getAttribute('data-fs-item');
+    const box = card.querySelector('[data-fs-check]');
+    const no = card.querySelector('[data-fs-skip]');
+    if (!no) return;
+    if (box) box.checked = checked; else checked = false;
+    no.checked = skip;
+    if (checked) state.checked[n] = true; else delete state.checked[n];
+    if (skip) state.skip[n] = card.querySelector('[data-fs-reason]').value; else delete state.skip[n];
+  }
+  root.addEventListener('change', (e) => {
+    const card = e.target.closest('[data-fs-item]');
+    if (card && e.target.hasAttribute('data-fs-check')) set(card, e.target.checked, false);
+    else if (card && e.target.hasAttribute('data-fs-skip')) set(card, false, e.target.checked);
+    else if (card && e.target.hasAttribute('data-fs-plan')) state.plan[card.getAttribute('data-fs-item')] = Number(e.target.value);
+    else return;
+    update();
+  });
+  root.addEventListener('input', (e) => {
+    const card = e.target.closest('[data-fs-item]');
+    if (!card) return;
+    const n = card.getAttribute('data-fs-item');
+    if (e.target.hasAttribute('data-fs-value')) state.value[n] = e.target.value;
+    else if (e.target.hasAttribute('data-fs-reason')) state.skip[n] = e.target.value;
+    else return;
+    update();
+  });
+  document.getElementById('fs-all').addEventListener('click', () => { each('[data-fs-item]', (c) => set(c, true, false)); update(); });
+  document.getElementById('fs-none').addEventListener('click', () => { each('[data-fs-item]', (c) => set(c, false, false)); update(); });
+  copy.addEventListener('click', () => {
+    const failed = () => { out.focus(); out.select(); msg.textContent = '自動でコピーできません。上の欄の文を選んだ状態にしました。コピーして(Mac は ⌘C、Windows は Ctrl+C)、チャットに貼ってください。'; };
+    if (!navigator.clipboard) { failed(); return; }
+    navigator.clipboard.writeText(out.value).then(() => { msg.textContent = 'コピーしました。チャットに貼ってください。'; }, failed);
+  });
+  // 再読み込みで前の入力が残るブラウザでも、0 件を選んだ状態から始める
+  each('[data-fs-item]', (card) => {
+    set(card, false, false);
+    const picked = card.querySelector('[data-fs-plan][data-fs-default]');
+    if (picked) { picked.checked = true; state.plan[card.getAttribute('data-fs-item')] = Number(picked.value); }
+  });
+  update();
+})({"listPlace":"/work/ui-check-results/my-app/2026-12-04-1030","version":"b353a7470e9cb1a58b24209bc73e442fd393a13802e64528b927ca8d6c4c7c00","kind":"design","fixCount":0,"items":[{"number":1,"options":0,"needsValue":false,"locked":false,"manual":false},{"number":2,"options":0,"needsValue":true,"locked":false,"manual":false},{"number":3,"options":2,"needsValue":false,"locked":false,"manual":false}]});
+})();</script>
 </body>
 </html>

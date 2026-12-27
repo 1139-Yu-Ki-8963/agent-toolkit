@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 指摘の一覧.json(SARIF)から、一覧の中身を組み立て(buildModel)、人が読んで直す指摘を選べる 1 ファイルの HTML(renderHtml)に書き出す部品。HTML の画面「直す指摘を選ぶ」は、選んだ結果から、チャットに貼る文(1 行目「<結果のフォルダ> の指摘を直して。」、2 行目「一覧の版: <先頭 12 桁>」、3 行目から「1、3 を直して。」「9 は案 2。」「7 は 80 で直して。」「4 は直さない(理由)。」のうち当たる行)を作り、読むだけの欄に出してクリップボードに写す。HTML は、ファイルを保存も書き換えもしない。HTML の章の本文は、一覧の JSON から作る内部の文字列(renderBody)を HTML にして作り、この文字列はファイルに書かない。表示の名前は、前の回と比べた状態と直さない記録との照合から list-sarif.mjs の displayOf が決める。write-recommendations.mjs と write-list-files.mjs と show-result.mjs が読み込んで使う
+// 目的: 指摘の一覧.json(SARIF)から、一覧の中身を組み立て(buildModel)、人が読んで直す指摘を選べる 1 ファイルの HTML(renderHtml)に書き出す部品。HTML の画面「直す指摘を選ぶ」は、selection-screen.js の部品で、最初は何も選ばれていない状態から、チェックした指摘だけを直す文(1 行目「<結果のフォルダ> の指摘を直して。」、2 行目「一覧の版: <先頭 12 桁>」、3 行目から「1、3 を直して。」「9 は案 2。」「7 は 80 で直して。」「4 は直さない(理由)。」のうち当たる行)を作り、クリップボードに写す。HTML は、ファイルを保存も書き換えもしない。HTML の章の本文は、一覧の JSON から作る内部の文字列(renderBody)を HTML にして作り、この文字列はファイルに書かない。表示の名前は、前の回と比べた状態と直さない記録との照合から list-sarif.mjs の displayOf が決める。write-recommendations.mjs と write-list-files.mjs と show-result.mjs が読み込んで使う
 // 引数: なし(部品。実行しない)
 // 読むもの: スキルのフォルダの assets/skill-output.css(HTML の <style> の先頭に入れる)と assets/skill-output-theme.js(<style> のあとの <script> に入れる)と、buildModel が <一時フォルダのパス> の 確定した入力.json、DESIGN.mdの規則の一覧.json と、一覧の JSON(指摘の一覧.json か調べ直しの結果.json)と、直さないと決めた箇所の一覧.json(あるとき)と references/直さないと決めた箇所の一覧.schema.json を読む
 // 書くもの: なし
@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { OTHER, NEW_FIXED, NEW_OTHER, SELECTABLE_LABELS, listVersion, listView } from './list-sarif.mjs';
 import { allRecords, readRecords } from './not-fix-records.mjs';
+import selectionScreen from './selection-screen.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SKILL_OUTPUT_CSS = fs.readFileSync(path.join(HERE, '..', 'assets', 'skill-output.css'), 'utf8');
@@ -485,15 +486,13 @@ ul{padding-left:var(--so-space-xl)}li{margin:var(--so-space-xs) 0}
 label{display:inline-flex;align-items:center;min-height:44px;line-height:var(--so-leading-body);margin-right:var(--so-space-lg)}
 input[type=text]{width:100%;max-width:560px;min-height:44px;padding:0 var(--so-space-sm);font:inherit;border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-th);color:var(--so-fg)}
 select{max-width:100%;min-height:44px;padding:0 var(--so-space-sm);font:inherit;background:var(--so-th);color:var(--so-fg);border:1px solid var(--so-line);border-radius:var(--so-radius-sm)}
-textarea{display:block;width:100%;max-width:100%;margin:var(--so-space-xs) 0 var(--so-space-md);padding:var(--so-space-sm);font:inherit;border:1px solid var(--so-line);border-radius:var(--so-radius-sm);background:var(--so-th);color:var(--so-fg)}
-#msg{margin-top:var(--so-space-md);font-weight:var(--so-weight-h3)}#msg.err{color:var(--so-fix)}
+.swatches{display:flex;flex-wrap:wrap;gap:var(--so-space-md);align-items:center}.swatch{display:inline-block;width:44px;height:44px;vertical-align:middle;border:1px solid var(--so-line)}
 @media (max-width:720px){.wrap{display:block}nav{width:auto;border-right:0;border-bottom:1px solid var(--so-line)}main{padding:var(--so-space-lg)}}
 `;
 
-// 画面「直す指摘を選ぶ」を動かすスクリプト。テンプレートの文字列の中で改行を書くときは '\\n' と書く(出力に \n の 2 文字が残るように)。
+// 左のメニューで画面を切り替えるスクリプト。選ぶ画面の動きは、selection-screen.js が持つ
 const APP = `
 (function () {
-var data = JSON.parse(document.getElementById('data').textContent);
 var panes = document.querySelectorAll('main section');
 var links = document.querySelectorAll('nav a');
 function route() {
@@ -505,122 +504,44 @@ function route() {
 }
 window.addEventListener('hashchange', route);
 route();
-function el(tag, attrs, text) {
-  var e = document.createElement(tag), k;
-  for (k in (attrs || {})) e.setAttribute(k, attrs[k]);
-  if (text !== undefined) e.textContent = text;
-  return e;
-}
-var form = document.getElementById('form');
-data.findings.forEach(function (f) {
-  var card = el('div', { 'class': 'so-card card' });
-  card.appendChild(el('h3', {}, f.number + '. ' + f.weight));
-  card.appendChild(el('div', { 'class': 'so-sub' }, '場所: ' + f.place + ' / 規則の観点: ' + f.viewpoint));
-  card.appendChild(el('p', {}, '問題: ' + f.problem));
-  var row = el('div');
-  ['fix', 'skip'].forEach(function (v) {
-    var lab = el('label');
-    var r = el('input', { type: 'radio', name: 'd' + f.number, value: v });
-    if (v === 'fix') r.checked = true;
-    lab.appendChild(r);
-    lab.appendChild(document.createTextNode(v === 'fix' ? '直す' : '直さない'));
-    row.appendChild(lab);
-  });
-  card.appendChild(row);
-  card.appendChild(el('div', { 'class': 'so-sub' }, '直さない理由(直さないときだけ書く)'));
-  card.appendChild(el('input', { type: 'text', id: 'r' + f.number }));
-  if (f.decision_needed) {
-    card.appendChild(el('div', { 'class': 'so-sub' }, '直し方の案(初めは勧める案 ' + f.recommended + ')'));
-    var sel = el('select', { id: 'p' + f.number });
-    f.options.forEach(function (o, i) {
-      var op = el('option', { value: String(i + 1) }, '案 ' + (i + 1) + ': ' + o);
-      if (i + 1 === f.recommended) op.selected = true;
-      sel.appendChild(op);
-    });
-    card.appendChild(sel);
-  }
-  if (f.needs_value === '\\u5024') {
-    card.appendChild(el('div', { 'class': 'so-sub' }, '入力の上限の値(値を入れないと、直す対象に入りません)'));
-    card.appendChild(el('input', { type: 'number', min: '1', id: 'v' + f.number }));
-  } else if (f.needs_value) card.appendChild(el('div', { 'class': 'so-sub' }, '値の決まらない箇所を手で直す指摘です。直す対象に入りません。'));
-  form.appendChild(card);
-});
-function msg(text, bad) { var m = document.getElementById('msg'); m.textContent = text; m.className = bad ? 'err' : ''; }
-// 理由の丸括弧の対が崩れると、文の終わりが分からなくなるので、丸括弧をかぎ括弧に替える。読む側が全角の字を半角にそろえたときに丸括弧になる字も替える
-function plainReason(text) {
-  // 半角にそろえると丸括弧になる字だけを替え、ほかの字は変えないため
-  var out = Array.from(text).map(function (ch) { var n = ch.normalize('NFKC'); return n.indexOf('(') < 0 && n.indexOf(')') < 0 ? ch : n.split('(').join('\u300C').split(')').join('\u300D'); }).join('');
-  // 理由の中の改行で文が切れないように、空白の並びを 1 つの空白にする
-  return out.replace(/\\s+/g, ' ').trim();
-}
-function collect() {
-  var fix = [], skip = [], errs = [], wrong = [];
-  data.findings.forEach(function (f) {
-    var picked = document.querySelector('input[name="d' + f.number + '"]:checked');
-    if (picked && picked.value === 'skip') {
-      var reason = plainReason(document.getElementById('r' + f.number).value);
-      if (reason === '') errs.push(f.number); else skip.push({ number: f.number, reason: reason });
-    } else {
-      var item = { number: f.number };
-      if (f.decision_needed) item.plan = Number(document.getElementById('p' + f.number).value);
-      if (f.needs_value === '\\u5024') {
-        var input = document.getElementById('v' + f.number), v = input.value.trim();
-        if (v === '' && !(input.validity && input.validity.badInput)) return;
-        // 0 と小数と符号の付いた値を除くため
-        if (!/^[1-9][0-9]*$/.test(v)) { wrong.push(f.number); return; }
-        item.value = Number(v);
-      } else if (f.needs_value) return;
-      fix.push(item);
-    }
-  });
-  return { fix: fix, skip: skip, errs: errs, wrong: wrong };
-}
-// 選んだ結果から、チャットに貼る文を作る。当たるものがない行は出さない。直しのスキルと突き合わせのスキルの読むスクリプトが、この形のまま読む
-function pasteText(c) {
-  var plain = c.fix.filter(function (x) { return x.plan === undefined && x.value === undefined; }).map(function (x) { return x.number; });
-  var lines = [data.resultsDir + ' の指摘を直して。', '一覧の版: ' + data.listVersion.slice(0, 12)];
-  if (plain.length > 0) lines.push(plain.join('、') + ' を直して。');
-  c.fix.forEach(function (x) { if (x.plan !== undefined) lines.push(x.number + ' は案 ' + x.plan + '。'); });
-  c.fix.forEach(function (x) { if (x.value !== undefined) lines.push(x.number + ' は ' + x.value + ' で直して。'); });
-  c.skip.forEach(function (x) { lines.push(x.number + ' は直さない(' + x.reason + ')。'); });
-  return lines.join('\\n');
-}
-var box = document.getElementById('paste');
-// クリップボードを使えないときは、欄の文を選んだ状態にして、手で写してもらう
-function byHand() {
-  box.focus();
-  box.select();
-  msg('自動ではコピーできませんでした。下の欄の文を選んであるので、手でコピー(Mac は command + C、Windows は Ctrl + C)して、チャットに貼ってください。', true);
-}
-// 選び直したあとに前の文を貼らないように、欄を空にする
-function clearText() {
-  if (box.value === '') return;
-  box.value = '';
-  msg('選び直したので、もう一度「チャットに貼る文をコピー」を押してください。');
-}
-form.addEventListener('input', clearText);
-form.addEventListener('change', clearText);
-document.getElementById('copy').addEventListener('click', function () {
-  var c = collect();
-  box.value = '';
-  if (c.errs.length > 0) { msg('直さない指摘 ' + c.errs.join('、') + ' の理由が空です。理由を書いてください。', true); return; }
-  if (c.wrong.length > 0) { msg('指摘 ' + c.wrong.join('、') + ' の値が 1 以上の整数でありません。', true); return; }
-  if (c.fix.length === 0 && c.skip.length === 0) { msg('直す指摘も直さない指摘もありません。値が要る指摘は、値を入れてください。', true); return; }
-  // 文の番号を、小さい順に並べるため
-  c.fix.sort(function (a, b) { return a.number - b.number; });
-  // 直さない番号も、小さい順に並べるため
-  c.skip.sort(function (a, b) { return a.number - b.number; });
-  var text = pasteText(c);
-  box.value = text;
-  if (!navigator.clipboard || !navigator.clipboard.writeText) { byHand(); return; }
-  try {
-    navigator.clipboard.writeText(text).then(function () {
-      if (box.value === text) msg('コピーしました。この文を、変えずにチャットに貼ってください。');
-    }, function () { if (box.value === text) byHand(); });
-  } catch (e) { byHand(); }
-});
 })();
 `;
+
+// 色の値だけを style に入れるため、この形に合う値だけを取り出す
+const COLOR = /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![0-9a-zA-Z])|rgba?\([\d\s.,%]+\)/;
+
+// 選ぶ画面の小さな絵。直す前と直した後の色は見本の四角で描き、コードは前後をそのまま出す
+function pictureOf(before, after) {
+  const b = String(before ?? '').trim();
+  const a = String(after ?? '').trim();
+  if (!b && !a) return '';
+  const box = (color) => (color ? `<span class="swatch" role="img" aria-label="色 ${esc(color)}" style="background:${color}"></span>` : '');
+  const cb = b.match(COLOR)?.[0], ca = a.match(COLOR)?.[0];
+  const colors = cb && ca ? `<div class="swatches">直す前 ${box(cb)} 直した後 ${box(ca)}</div>` : '';
+  return `${colors}<pre class="so-code">${esc(`直す前: ${b || 'なし'}\n直した後: ${a || 'なし'}`)}</pre>`;
+}
+
+// 一覧の指摘を、選ぶ画面の部品の指摘の形にする。直せない指摘は、チェック欄を持たず理由を添える
+function selectionItems(list) {
+  return list.map((f) => {
+    const options = f.decision_needed === true ? optionsOf(f).map((o, i) => ({ n: i + 1, label: oneLine(o) })) : [];
+    const selectable = SELECTABLE_LABELS.has(f.display) && !f.not_found_again;
+    const split = f.split === true ? `<p>【照合する人で分かれた】1 人は「当たる」(${esc(oneLine(f.split_yes))})、もう 1 人は「当たらない」(${esc(oneLine(f.split_no))})</p>` : '';
+    return {
+      number: f.number,
+      title: oneLine(f.rule_viewpoint).replace(/`/g, ''),
+      weight: f.weight,
+      where: placeKey(f),
+      picture: selectable ? pictureOf(f.fix_before, optionsOf(f)[0]) : '',
+      detail: `${split}<p>${esc(oneLine(f.problem))}</p>`,
+      options: options.length > 1 ? options : [],
+      recommended: f.recommended ?? 1,
+      needsValue: f.needs_value === '値',
+      locked: selectable ? '' : (f.not_found_again ? '今回の突き合わせで見つからなかった' : f.display),
+      manual: selectable && f.needs_value === '手' ? '値の決まらない箇所を手で直す指摘' : '',
+    };
+  });
+}
 
 // 1 ファイルの HTML を作る。外のファイルを読まない(link 要素も、src を持つ script 要素もない)。
 export function renderHtml(model, md = renderBody(model)) {
@@ -653,13 +574,11 @@ export function renderHtml(model, md = renderBody(model)) {
       panes.push(`<section id="${id}-${b.number}"><h2>${esc(c.name)}</h2><h3>${inlineHtml(`${b.number}. ${b.title}`)}</h3>${linesHtml(b.lines)}</section>`);
     });
   });
-  // 画面「直す指摘を選ぶ」には、残っている指摘と新しく出た指摘だけを出す(直った、範囲の外、直さないと決めた、別の決まりの指摘、規則が消えたは、選べない)。今回の突き合わせで見つからなかった前の回の写しは、直しのスキルが直せないので出さない。
-  const findings = list.filter((f) => SELECTABLE_LABELS.has(f.display) && !f.not_found_again).map((f) => {
-    return { number: f.number, weight: f.weight, place: placeKey(f), viewpoint: oneLine(f.rule_viewpoint), problem: `${f.split === true ? `【照合する人で分かれた】1 人は「当たる」(${oneLine(f.split_yes)})、もう 1 人は「当たらない」(${oneLine(f.split_no)})。` : ''}${oneLine(f.problem)}`, decision_needed: f.decision_needed === true, options: f.decision_needed === true ? optionsOf(f).map((o) => oneLine(o)) : [], recommended: f.recommended ?? 1, needs_value: f.needs_value ?? null };
-  });
-  // 値の中の「</script>」で script 要素が閉じないように、「<」を JSON の書き方に替える
-  const data = JSON.stringify({ listName: model.listName, listVersion: model.listVersion, resultsDir: slash(model.input.結果のフォルダ), findings }).replace(/</g, '\\u003c');
-  const selectPane = `<section id="select"><h2>直す指摘を選ぶ</h2><p>指摘ごとに「直す」か「直さない」を選び、「チャットに貼る文をコピー」を押してください。できた文を、変えずにチャットに貼ると、直しが始まります。</p>${findings.length === 0 ? '<p>選べる指摘は 0 件です。</p>' : ''}<div id="form"></div><button class="so-btn-primary" id="copy" type="button">チャットに貼る文をコピー</button><div id="msg" role="status"></div><div class="so-sub">チャットに貼る文(ボタンを押すと出ます)</div><textarea id="paste" rows="8" readonly aria-label="チャットに貼る文"></textarea></section>`;
+  // 画面「直す指摘を選ぶ」。直った、範囲の外、直さないと決めた指摘は、チェック欄なしで理由を添えて出す
+  const items = selectionItems(list);
+  const screen = selectionScreen.render({ items, listPlace: slash(model.input.結果のフォルダ), version: model.listVersion, kind: 'design' });
+  const open = items.filter((e) => !e.locked && !e.manual).length;
+  const selectPane = `<section id="select"><h2>直す指摘を選ぶ</h2><p>直したい指摘にチェックを入れ、「チャットに貼る文をコピー」を押して、できた文を変えずにチャットに貼ってください。チェックしない指摘は、今回は直さず、一覧に残ります。</p>${open === 0 ? '<p>直す対象に選べる指摘は 0 件です。</p>' : ''}${screen.html}</section>`;
   const nav = menu.map((m) => `<a href="#${m.id}"${m.sub ? ' data-sub="1"' : ''}>${esc(m.title)}</a>`).join('');
   return `<!doctype html>
 <html lang="ja">
@@ -667,14 +586,14 @@ export function renderHtml(model, md = renderBody(model)) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(name)}</title>
-<style>${CSS}</style>
+<style>${CSS}${screen.css}</style>
 <script>${SKILL_OUTPUT_THEME_JS}</script>
 </head>
 <body>
 <div class="top"><b>${esc(name)}</b> 直す指摘は、左のメニューの「直す指摘を選ぶ」で選び、「チャットに貼る文をコピー」でできた文を、チャットに貼ってください。</div>
 <div class="wrap"><nav class="so-nav">${nav}</nav><main>${selectPane}${panes.join('')}</main></div>
-<script type="application/json" id="data">${data}</script>
 <script>${APP}</script>
+<script>${screen.js}</script>
 </body>
 </html>
 `;

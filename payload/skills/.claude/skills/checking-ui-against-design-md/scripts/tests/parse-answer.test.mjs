@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: parse-answer.mjs が、ユーザーのチャットの答えの文から、直す番号、案の番号、直さない番号と理由を読み取り、読めない文と一覧にない番号と、案の番号がない決めてもらう指摘と、理由のない直さない番号を、読めない答えとして返すことと、一覧の HTML が作る文の頭の行と理由の丸括弧を読むことと、読む部分が fixing-ui-against-design-md の select-findings.js と同じ中身であることを確かめる
+// 目的: parse-answer.mjs が、ユーザーのチャットの答えの文から、直す番号、案の番号、直さない番号と理由を読み取り、読めない文と一覧にない番号と、案の番号がない決めてもらう指摘と、理由のない直さない番号を、読めない答えとして返すことと、一覧の HTML が作る文の頭の行と理由の丸括弧を読むことと、読む部品が fixing-ui-against-design-md の写しと同じ中身であることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の parse-answer.mjs と、同じ親のフォルダの下の fixing-ui-against-design-md の select-findings.js(あるときだけ)
+// 読むもの: 1 つ上の parse-answer.mjs と、同じ親のフォルダの下の fixing-ui-against-design-md の parse-reply.js(あるときだけ)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test } from 'node:test';
@@ -91,12 +91,9 @@ test('理由の終わりが 1 つに決まらない文は、番号を読み落�
 });
 
 const SKILL = fs.realpathSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..'));
-const theirs = path.join(path.dirname(SKILL), 'fixing-ui-against-design-md', 'scripts', 'select-findings.js');
-test('頭の行、版、丸括弧を読む部分は、fixing-ui-against-design-md の select-findings.js と 1 字も違わない', { skip: !fs.existsSync(theirs) && 'fixing-ui-against-design-md のフォルダがない' }, () => {
-  const part = (f) => { const s = fs.readFileSync(f, 'utf8'); return s.slice(s.indexOf('// 貼られた文の頭の行('), s.indexOf('// 直さない理由(丸括弧の中)の')).trim(); };
-  const mine = part(path.join(SKILL, 'scripts', 'parse-answer.mjs'));
-  assert.ok(mine.length > 1000);
-  assert.equal(mine, part(theirs));
+const theirs = path.join(path.dirname(SKILL), 'fixing-ui-against-design-md', 'scripts', 'parse-reply.js');
+test('読む部品は、fixing-ui-against-design-md の写しと 1 字も違わない', { skip: !fs.existsSync(theirs) && 'fixing-ui-against-design-md のフォルダがない' }, () => {
+  assert.equal(fs.readFileSync(path.join(SKILL, 'scripts', 'parse-reply.js'), 'utf8'), fs.readFileSync(theirs, 'utf8'));
 });
 
 test('シンボリックリンク越しに読み込んでも、同じ答えを返す', async (t) => {

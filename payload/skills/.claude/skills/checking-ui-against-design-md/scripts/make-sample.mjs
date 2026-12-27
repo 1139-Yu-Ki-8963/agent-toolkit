@@ -22,7 +22,7 @@ const DESIGN = [
   '# my-app のデザインの決まり', '', '## Overview', '', 'my-app の画面は、読みやすさを先にする。', '', '## Colors', '',
   '### Colors-01: 本文の文字と背景の色の比は 4.5:1 以上とする', '- 出典: S1 「本文の色の比」', '- 重さ: 直す', '- 確かめる場所: コード', '- 合格の例: `color: #1A1A1C;`', '- 違反の例: `color: #999999;`', '',
   '### Colors-02: 枠の線の色は、決めた色の名前で書く', '- 出典: S1 「枠の線の色」', '- 重さ: できれば直す', '- 確かめる場所: コード', '- 合格の例: `border-color: var(--line);`', '- 違反の例: `border-color: #dddddd;`', '',
-  '## Typography', '', '## Layout', '', '## Elevation & Depth', '', '## Shapes', '', '## Motion', '', '## Components', '', '## Accessibility', '',
+  '## Typography', '', '## Layout', '', '### Layout-01: 名前の入力欄は、文字数の上限を持つ', '- 出典: S1 「名前の欄の上限」', '- 重さ: 直す', '- 確かめる場所: コード', '- 合格の例: `<input maxlength="40" />`', '- 違反の例: `<input />`', '', '## Elevation & Depth', '', '## Shapes', '', '## Motion', '', '## Components', '', '## Accessibility', '',
   '## Sources', '', '- S1: my-app の決まり(場所: rules.md、version: 0000)', '',
 ].join('\n');
 const FINDING = {
@@ -37,6 +37,19 @@ const CHOICE = {
   fix_before: 'border-color: #dddddd;', fix_after: ['border-color: #1A1A1C;', 'border-color: #FFFFFF;'], fix_reason: 'DESIGN.md の colors の値にそろえるため。', decision_needed: true,
 };
 
+// 値が要る指摘。値の欄が空の状態を、見本で見せる
+const LIMIT = {
+  ...FINDING, rule_id: 'Layout-01', rule_line: DESIGN.split('\n').findIndex((l) => l.startsWith('### Layout-01: ')) + 1, rule_viewpoint: 'Layout-01: 名前の入力欄は、文字数の上限を持つ', rule_quote: '名前の入力欄は、文字数の上限を持つ',
+  line: 44, quote: '<input name="name" />', problem: '名前の入力欄に、文字数の上限がない。',
+  fix_before: '<input name="name" />', fix_after: '<input name="name" maxlength={値} />', fix_reason: '入力欄に上限を付けるため。',
+};
+// 開いた直後に画面を操作して、選んだあとの状態を見せる見本。名前の後ろの言葉と、画面で行う操作の組
+const STATES = [
+  ['2件を選んだ状態', "Array.from(document.querySelectorAll('[data-fs-item]')).filter(function (c) { return !c.querySelector('[data-fs-value]'); }).slice(0, 2).forEach(function (c) { c.querySelector('[data-fs-check]').click(); });"],
+  ['値が空の状態', "document.querySelector('[data-fs-value]').closest('[data-fs-item]').querySelector('[data-fs-check]').click();"],
+  ['今後も直さないの状態', "document.querySelector('[data-fs-skip]').click();"],
+];
+
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sample-'));
 const node = (script, ...args) => spawnSync(process.execPath, [path.join(HERE, script), ...args], { encoding: 'utf8', env: { ...process.env, CHECKING_UI_AGAINST_DESIGN_MD_TODAY: '2026-12-04' } });
 const must = (r, name) => {
@@ -48,10 +61,10 @@ try {
   const results = path.join(tmp, 'ui-check-results', 'my-app', '2026-12-04-1030');
   fs.mkdirSync(path.join(proj, 'src', 'pages'), { recursive: true });
   fs.mkdirSync(results, { recursive: true });
-  fs.writeFileSync(path.join(proj, 'src', 'pages', 'login.tsx'), Array.from({ length: 41 }, () => '').concat(['  color: #999999;', '  border-color: #dddddd;']).join('\n'));
+  fs.writeFileSync(path.join(proj, 'src', 'pages', 'login.tsx'), Array.from({ length: 41 }, () => '').concat(['  color: #999999;', '  border-color: #dddddd;', '  <input name="name" />']).join('\n'));
   fs.writeFileSync(path.join(proj, 'DESIGN.md'), DESIGN);
   fs.mkdirSync(path.join(tmp, '照合'));
-  for (const who of ['1-1', '1-2']) fs.writeFileSync(path.join(tmp, '照合', `${who}.json`), JSON.stringify([FINDING, CHOICE].map((f) => ({ ...f, file: path.join(proj, f.file) }))));
+  for (const who of ['1-1', '1-2']) fs.writeFileSync(path.join(tmp, '照合', `${who}.json`), JSON.stringify([FINDING, CHOICE, LIMIT].map((f) => ({ ...f, file: path.join(proj, f.file) }))));
   fs.mkdirSync(out, { recursive: true });
   const input = {
     // Windows の区切り(\)のパスも、/ の区切りにそろえて出すため。
@@ -61,7 +74,7 @@ try {
     開始日時: '2026-12-04-1030', 結果の置き場: path.dirname(results).split(path.sep).join('/'), 直さないと決めた箇所の一覧: [], '前の回の一覧の json': null, '前の回の DESIGN.md の版': null, 前の回の照合した画面のファイルの一覧: [],
   };
   fs.writeFileSync(path.join(tmp, '確定した入力.json'), JSON.stringify(input));
-  fs.writeFileSync(path.join(tmp, '画面のファイルと当てる節の組.json'), JSON.stringify([{ file: path.join(proj, 'src', 'pages', 'login.tsx'), sections: ['Colors'] }]));
+  fs.writeFileSync(path.join(tmp, '画面のファイルと当てる節の組.json'), JSON.stringify([{ file: path.join(proj, 'src', 'pages', 'login.tsx'), sections: ['Colors', 'Layout'] }]));
   // Windows の区切り(\)のパスも、/ の区切りにそろえて出すため。
   fs.writeFileSync(path.join(tmp, 'CSSの変数.json'), JSON.stringify({ root: proj.split(path.sep).join('/'), vars: {}, insert_target: '' }));
   must(node('read-design-md.mjs', path.join(proj, 'DESIGN.md'), path.join(tmp, 'DESIGN.mdの規則の一覧.json')), 'read-design-md.mjs');
@@ -80,7 +93,10 @@ try {
   const oldVersion = crypto.createHash('sha256').update(fs.readFileSync(path.join(results, '指摘の一覧.json'))).digest('hex');
   const newVersion = crypto.createHash('sha256').update(json).digest('hex');
   // JSON の中身の一時フォルダのパスを置き換えたので、HTML が持つ一覧の版も、置き換えたあとの版に替える。
-  fs.writeFileSync(path.join(out, '指摘の一覧.html'), fix(fs.readFileSync(path.join(results, '指摘の一覧.html'), 'utf8')).split(oldVersion).join(newVersion));
+  const page = fix(fs.readFileSync(path.join(results, '指摘の一覧.html'), 'utf8')).split(oldVersion).join(newVersion);
+  fs.writeFileSync(path.join(out, '指摘の一覧.html'), page);
+  const end = page.lastIndexOf('</body>');
+  for (const [state, action] of STATES) fs.writeFileSync(path.join(out, `指摘の一覧-${state}.html`), `${page.slice(0, end)}<script>${action}</script>\n${page.slice(end)}`);
   fs.writeFileSync(path.join(out, '調べ終わりの文.txt'), fix(shown.stdout));
   console.log(`書いた: ${out}`);
 } catch (e) {

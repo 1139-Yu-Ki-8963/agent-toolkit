@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: list-report.mjs と write-recommendations.mjs と write-list-files.mjs が、一覧の JSON(SARIF)と一時フォルダのファイルから、雛形の章が並ぶ画面と、画面「直す指摘を選ぶ」を持つ 1 ファイルの HTML を書き(Markdown のファイルは書かない)、勧める案の理由と画面で確かめていない規則の理由を決めた文で書くことと、HTML の script を動かして作った「チャットに貼る文」を、このスキルの parse-answer.mjs と fixing-ui-against-design-md の select-findings.js がそのまま読むことを確かめる
+// 目的: list-report.mjs と write-recommendations.mjs と write-list-files.mjs が、一覧の JSON(SARIF)と一時フォルダのファイルから、雛形の章が並ぶ画面と、画面「直す指摘を選ぶ」を持つ 1 ファイルの HTML を書き(Markdown のファイルは書かない)、勧める案の理由と画面で確かめていない規則の理由を決めた文で書くことと、選ぶ画面に渡した指摘の一覧から selection-screen.js が作る「チャットに貼る文」を、このスキルの parse-reply.js と fixing-ui-against-design-md の select-findings.js がそのまま読むことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の list-report.mjs ほか、helper.mjs が流すスクリプト、同じ親のフォルダの下の fixing-ui-against-design-md の scripts/select-findings.js(あるときだけ)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -16,6 +16,7 @@ import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { renderHtml, buildModel, recommendReason, unverifiedRules } from '../list-report.mjs';
 import { listVersion } from '../list-sarif.mjs';
+import selectionScreen from '../selection-screen.js';
 import { SCRIPTS, world, round, run, finding, checkAndWrite, renderAll, readJson } from './helper.mjs';
 
 const worlds = [];
@@ -31,30 +32,12 @@ const RECHECK_CHAPTERS = ['突き合わせの入力', '件数のまとめ', '直
 const FIXING = path.join(path.dirname(fs.realpathSync(path.join(SCRIPTS, '..'))), 'fixing-ui-against-design-md', 'scripts', 'select-findings.js');
 const slash = (p) => p.split(path.sep).join('/');
 
-// 一覧の HTML の script を、DOM の小さな偽物で動かす。clipboard は、navigator.clipboard の代わりにするもの(ないときは、使えないブラウザ)
-function openPage(w, html, clipboard) {
-  // 共通の切り替えの script を除いた、画面「直す指摘を選ぶ」の script の中身を取り出すため
-  const code = [...withoutTheme(html).matchAll(/<script(?![^>]*type="application\/json")[^>]*>([\s\S]*?)<\/script>/g)][0][1];
-  // 画面に渡したデータの JSON を取り出すため
-  const data = html.match(/<script type="application\/json" id="data">([\s\S]*?)<\/script>/)[1];
-  const els = {};
-  const radios = {};
-  const mkEl = () => ({ attrs: {}, children: [], on: {}, value: '', checked: false, className: '', textContent: '', setAttribute(k, v) { this.attrs[k] = v; if (k === 'id') els[v] = this; if (k === 'value') this.value = v; if (this.attrs.type === 'radio' && this.attrs.name && this.attrs.value) (radios[this.attrs.name] ??= []).push(this); }, getAttribute(k) { return this.attrs[k]; }, appendChild(x) { this.children.push(x); return x; }, addEventListener(e, f) { this.on[e] = f; }, focus() { this.focused = true; }, select() { this.selected = true; }, removeChild() {} });
-  for (const id of ['form', 'msg', 'copy', 'paste']) els[id] = mkEl();
-  els.data = { textContent: data };
-  const doc = {
-    getElementById: (id) => els[id],
-    createElement: () => mkEl(),
-    createTextNode: (t) => ({ t }),
-    querySelectorAll: (sel) => (sel === 'main section' ? [{ id: 'select', className: '' }] : []),
-    // 選ばれたラジオを、名前(d<番号>)で探すため
-    querySelector: (sel) => (radios[sel.match(/name="(d\d+)"/)[1]] ?? []).find((x) => x.checked) ?? null,
-    body: mkEl(),
-  };
-  const modFile = path.join(w.base, `app-module-${fs.readdirSync(w.base).length}.cjs`);
-  fs.writeFileSync(modFile, `module.exports = function (document, window, location, navigator) {\n${code}\n};\n`);
-  createRequire(import.meta.url)(modFile)(doc, { addEventListener() {} }, { hash: '' }, { clipboard });
-  return { els, radios, data: JSON.parse(data), choose: (n, value) => radios[`d${n}`].forEach((x) => { x.checked = x.attrs.value === value; }), copy: async () => { els.copy.on.click(); await new Promise((done) => { setImmediate(done); }); return els.paste.value; } };
+// 一覧の HTML の選ぶ画面に渡した指摘の一覧(config)を取り出し、画面の操作の結果(state)から貼る文を作る。画面の操作そのものは selection-screen.test.js とブラウザで確かめる
+function openPage(html) {
+  const config = JSON.parse(html.match(/\}\)\((\{"listPlace".*\})\);\n\}\)\(\);/)[1]);
+  const state = { checked: {}, plan: {}, value: {}, skip: {} };
+  const open = config.items.filter((e) => !e.locked);
+  return { config, state, open, numbers: open.map((e) => e.number), build: () => selectionScreen.buildRequestText(config, state) };
 }
 
 // 貼る文を、このスキルの make-fix-request.mjs と、fixing-ui-against-design-md の select-findings.js の両方に渡し、読んだ番号を返す
@@ -118,135 +101,95 @@ test('調べ直しの HTML は、章が雛形の並びで、直さないと決�
   assert.match(html, /、直していないが、今回の突き合わせでは見つからなかった/);
 });
 
-test('HTML は、画面「直す指摘を選ぶ」と「チャットに貼る文をコピー」のボタンと読むだけの欄を持ち、ファイルを保存する処理を持たず、外を読む要素を持たず、script が node --check を通り、一覧の版は一覧のバイトの sha256(64 桁)である', { skip: AJV_SKIP }, () => {
+test('HTML は、画面「直す指摘を選ぶ」と押せない状態のコピーのボタンと読むだけの欄を持ち、ファイルを保存する処理と外を読む要素を持たず、script が node --check を通り、一覧の版は一覧のバイトの sha256(64 桁)である', { skip: AJV_SKIP }, () => {
   const w = mk();
   const r = firstRound(w);
   const html = fs.readFileSync(path.join(w.results, '指摘の一覧.html'), 'utf8');
-  // 選ぶ画面の見出しがあることを確かめるため
   assert.match(html, /id="select"[^>]*><h2>直す指摘を選ぶ<\/h2>/);
-  assert.ok(html.includes('<button class="so-btn-primary" id="copy" type="button">チャットに貼る文をコピー</button>'));
-  // 欄を手で書き換えられないことを確かめるため
-  assert.match(html, /<textarea id="paste"[^>]* readonly[^>]*><\/textarea>/);
-  for (const word of ['showSaveFilePicker', 'createObjectURL', 'new Blob', 'download', 'approvals', '保存', '直す指摘の選択.json']) assert.ok(!withoutTheme(html).includes(word), word);
-  // 外のスタイルシートを読む要素がないことを確かめるため
+  assert.match(html, /<button type="button" id="fs-copy" disabled>チャットに貼る文をコピー<\/button>/);
+  assert.match(html, /<textarea id="fs-text" readonly[^>]*><\/textarea>/);
+  assert.doesNotMatch(html, /<input[^>]*data-fs-check[^>]*\schecked/);
+  for (const word of ['showSaveFilePicker', 'createObjectURL', 'new Blob', 'download=', 'approvals', '直す指摘の選択.json']) assert.ok(!withoutTheme(html).includes(word), word);
   assert.equal((html.match(/<link\b/gi) ?? []).length, 0);
-  // 外の script を読む要素がないことを確かめるため
   assert.equal((html.match(/<script\b[^>]*\bsrc\s*=/gi) ?? []).length, 0);
   assert.ok(html.includes(THEME_SCRIPT), '明るい表示と暗い表示の切り替えの JS を <head> の中に持つ');
-  // データの JSON でない script だけを取り出すため
-  const scripts = [...withoutTheme(html).matchAll(/<script(?![^>]*type="application\/json")[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
-  assert.equal(scripts.length, 1);
-  const file = path.join(w.base, 'app.js');
-  fs.writeFileSync(file, scripts[0]);
-  assert.equal(spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' }).status, 0);
-  // 画面に渡したデータの JSON を取り出すため
-  const data = JSON.parse(html.match(/<script type="application\/json" id="data">([\s\S]*?)<\/script>/)[1]);
-  assert.equal(data.listName, '指摘の一覧.json');
-  assert.equal(data.listVersion, listVersion(fs.readFileSync(r.listFile)));
-  assert.equal(data.resultsDir, slash(w.results));
-  // 一覧の版が 16 進 64 桁であることを確かめるため
-  assert.match(data.listVersion, /^[0-9a-f]{64}$/);
-  assert.equal(data.findings.length, 2);
-  assert.equal(data.findings[1].recommended, 1);
-});
-
-test('HTML の script は、選んだ結果から貼る文を作り、クリップボードに写し、直さない理由の丸括弧をかぎ括弧に替える', { skip: AJV_SKIP }, async () => {
-  const w = mk();
-  const r = firstRound(w, [finding(w, 'Colors-01', 7)]);
-  const html = fs.readFileSync(path.join(w.results, '指摘の一覧.html'), 'utf8');
-  const copied = [];
-  const p = openPage(w, html, { writeText: (s) => { copied.push(s); return Promise.resolve(); } });
-  const byLine = Object.fromEntries(readJson(r.listFile).runs[0].results.map((x) => [x.locations[0].physicalLocation.region.startLine, x.properties.number]));
-  const [plain, plan, other] = [byLine[3], byLine[5], byLine[7]];
-  p.choose(plan, 'skip');
-  assert.equal(await p.copy(), '');
-  assert.ok(p.els.msg.textContent.includes(`直さない指摘 ${plan} の理由が空です`));
-  assert.equal(copied.length, 0);
-  p.els[`r${plan}`].value = '(あとで) 3 件。\n⁽全部⁾ 直す';
-  const head = `${slash(w.results)} の指摘を直して。\n一覧の版: ${listVersion(fs.readFileSync(r.listFile)).slice(0, 12)}\n`;
-  // 貼る文の番号が、小さい順に並ぶことを確かめるため
-  const both = [plain, other].sort((a, b) => a - b).join('、');
-  assert.equal(await p.copy(), `${head}${both} を直して。\n${plan} は直さない(「あとで」 3 件。 「全部」 直す)。`);
-  assert.deepEqual(copied, [p.els.paste.value]);
-  assert.ok(p.els.msg.textContent.startsWith('コピーしました'));
-  // 選び直すと、前の文を貼らないように、欄を空にする
-  p.els.form.on.change();
-  assert.equal(p.els.paste.value, '');
-  p.choose(plan, 'fix');
-  p.els[`p${plan}`].value = '1';
-  assert.equal(await p.copy(), `${head}${both} を直して。\n${plan} は案 1。`);
-  // すべてを直さないときは、直す番号の行を出さない
-  for (const n of [plain, plan, other]) { p.choose(n, 'skip'); p.els[`r${n}`].value = 'あとで'; }
-  // 直さない番号の行が、小さい順に並ぶことを確かめるため
-  assert.equal(await p.copy(), `${head}${[plain, plan, other].sort((a, b) => a - b).map((n) => `${n} は直さない(あとで)。`).join('\n')}`);
-  assert.equal(p.els[`p${plan}`].children.filter((o) => o.selected).length, 1);
-});
-
-test('クリップボードを使えないときと、写すのを断られたときは、欄の文を選んだ状態にして、手でコピーするよう出す', { skip: AJV_SKIP }, async () => {
-  const w = mk();
-  firstRound(w);
-  const html = fs.readFileSync(path.join(w.results, '指摘の一覧.html'), 'utf8');
-  for (const clipboard of [undefined, { writeText: () => Promise.reject(new Error('断られた')) }, { writeText: () => { throw new Error('使えない'); } }]) {
-    const p = openPage(w, html, clipboard);
-    const text = await p.copy();
-    assert.ok(text.startsWith(slash(w.results)));
-    assert.deepEqual([p.els.paste.focused, p.els.paste.selected], [true, true]);
-    assert.ok(p.els.msg.textContent.includes('手でコピー'));
+  const scripts = [...withoutTheme(html).matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  assert.equal(scripts.length, 2);
+  for (const [i, code] of scripts.entries()) {
+    const file = path.join(w.base, `app${i}.js`);
+    fs.writeFileSync(file, code);
+    assert.equal(spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' }).status, 0);
   }
+  const p = openPage(html);
+  assert.equal(p.config.version, listVersion(fs.readFileSync(r.listFile)));
+  assert.match(p.config.version, /^[0-9a-f]{64}$/);
+  assert.equal(p.config.listPlace, slash(w.results));
+  assert.equal(p.numbers.length, 2);
+  assert.deepEqual(p.build().count, { checked: 0, skipped: 0, left: 2 });
 });
 
-test('HTML の script が作った文を、このスキルの読む側と fixing-ui-against-design-md の読む側の両方が、同じに読む(案、値、直さない理由)', { skip: AJV_SKIP || (!fs.existsSync(FIXING) && 'fixing-ui-against-design-md のフォルダがない') }, async () => {
+test('選ぶ画面の指摘の一覧から作る文を、このスキルの読む側と fixing-ui-against-design-md の読む側の両方が、同じに読む(案、値、直さない理由)', { skip: AJV_SKIP || (!fs.existsSync(FIXING) && 'fixing-ui-against-design-md のフォルダがない') }, () => {
   const w = mk();
   // パスの中に、数字、丸括弧、句点を持つ結果のフォルダにする
   w.results = path.join(w.base, '結果 (12)。3、4 件');
   fs.mkdirSync(w.results);
   const r = firstRound(w, [finding(w, 'Colors-01', 7), finding(w, 'Colors-01', 9, { fix_after: 'x9: v9; maxlength="20"' })]);
-  const p = openPage(w, fs.readFileSync(path.join(w.results, '指摘の一覧.html'), 'utf8'));
-  const numbers = p.data.findings.map((f) => f.number);
-  const plan = p.data.findings.find((f) => f.decision_needed).number;
-  const valued = p.data.findings.find((f) => f.needs_value === '値').number;
-  const skip = numbers.find((n) => n !== plan && n !== valued);
-  p.els[`v${valued}`].value = '80';
-  p.choose(skip, 'skip');
-  p.els[`r${skip}`].value = '1 件だけ（2 を直して。勧める案で) :) 80 で直す';
-  p.els[`p${plan}`].value = '2';
-  const got = readBoth(w, r.listFile, await p.copy());
-  // 読む側は重さの順に並べるので、番号の順にそろえて比べるため
-  assert.deepEqual(got.fix.map((x) => x.number).sort((a, b) => a - b), numbers.filter((n) => n !== skip));
+  const p = openPage(fs.readFileSync(path.join(w.results, '指摘の一覧.html'), 'utf8'));
+  const plan = p.open.find((e) => e.options > 0).number;
+  const valued = p.open.find((e) => e.needsValue).number;
+  const skip = p.numbers.find((n) => n !== plan && n !== valued);
+  for (const n of p.numbers) if (n !== skip) p.state.checked[n] = true;
+  p.state.plan[plan] = 2;
+  p.state.value[valued] = '80';
+  p.state.skip[skip] = '1 件だけ（2 を直して。勧める案で) :) 80 で直す';
+  const got = readBoth(w, r.listFile, p.build().text);
+  assert.deepEqual(got.fix.map((x) => x.number).sort((a, b) => a - b), p.numbers.filter((n) => n !== skip));
   assert.equal(got.fix.find((x) => x.number === plan).plan, 2);
   assert.equal(got.fix.find((x) => x.number === valued).value, 80);
-  // 直しのスキルの読む側が、値 80 を案に入れたことを確かめる
   assert.ok(readJson(path.join(w.base, '選んだ指摘の中身.json')).find((x) => x.number === valued).fix_after.includes('80'));
   assert.deepEqual(got.skip, [{ ...identitiesOf(readJson(r.listFile)).find((x) => x.number === skip), reason: '1 件だけ「2 を直して。勧める案で」 :」 80 で直す' }]);
   assert.equal(got.勧める案で, undefined);
 });
 
-test('調べ直しの HTML が作る文の 1 行目は、指摘の一覧.json を持つ結果のフォルダで、今回の突き合わせで見つからなかった前の回の写しを選ばせず、両方の読む側が読む', { skip: AJV_SKIP || (!fs.existsSync(FIXING) && 'fixing-ui-against-design-md のフォルダがない') }, async () => {
+test('チェックを入れなかった指摘は、直す番号にも直さない番号にも入らない', { skip: AJV_SKIP || (!fs.existsSync(FIXING) && 'fixing-ui-against-design-md のフォルダがない') }, () => {
+  const w = mk();
+  const r = firstRound(w, [finding(w, 'Colors-01', 7), finding(w, 'Colors-01', 9)]);
+  const p = openPage(fs.readFileSync(path.join(w.results, '指摘の一覧.html'), 'utf8'));
+  const picked = p.open.filter((e) => !e.options && !e.needsValue).slice(0, 2).map((e) => e.number);
+  for (const n of picked) p.state.checked[n] = true;
+  const got = readBoth(w, r.listFile, p.build().text);
+  assert.deepEqual(got.fix.map((x) => x.number).sort((a, b) => a - b), picked);
+  assert.deepEqual(got.skip, []);
+});
+
+test('調べ直しの HTML が作る文の 1 行目は、指摘の一覧.json を持つ結果のフォルダで、今回の突き合わせで見つからなかった前の回の写しを選ばせず、両方の読む側が読む', { skip: AJV_SKIP || (!fs.existsSync(FIXING) && 'fixing-ui-against-design-md のフォルダがない') }, () => {
   const w = mk();
   firstRound(w);
   const r2 = round(w, { recheck: true });
   assert.equal(checkAndWrite(w, r2, [finding(w, 'Colors-01', 3), finding(w, 'Colors-01', 12)]).status, 0);
   assert.equal(renderAll(w, r2).status, 0);
-  const p = openPage(w, fs.readFileSync(path.join(r2.target, '調べ直しの結果.html'), 'utf8'));
-  assert.equal(p.data.findings.length, 2);
-  const text = await p.copy();
+  const p = openPage(fs.readFileSync(path.join(r2.target, '調べ直しの結果.html'), 'utf8'));
+  assert.equal(p.numbers.length, 2);
+  for (const n of p.numbers) p.state.checked[n] = true;
+  for (const e of p.open) if (e.options > 0) p.state.plan[e.number] = 1;
+  const text = p.build().text;
   assert.equal(text.split('\n')[0], `${slash(w.results)} の指摘を直して。`);
-  assert.deepEqual(readBoth(w, r2.listFile, text).fix.length, 2);
+  assert.equal(readBoth(w, r2.listFile, text).fix.length, 2);
 });
 
-test('値が要る指摘だけの画面は、値を入れないと文を作らず、値を入れると「7 は 80 で直して」の形の文を作る', { skip: AJV_SKIP }, async () => {
+test('値が要る指摘は、値を入れないと文を作らず、値を入れると「7 は 80 で直して」の形の文を作る', { skip: AJV_SKIP }, () => {
   const w = mk();
   const r = firstRound(w);
   const model = buildModel(r.tmp);
   model.list = model.list.slice(0, 1).map((f) => ({ ...f, needs_value: '値' }));
-  const p = openPage(w, renderHtml(model));
-  const n = p.data.findings[0].number;
-  assert.equal(await p.copy(), '');
-  assert.ok(p.els.msg.textContent.includes('値'));
-  p.els[`v${n}`].value = '0';
-  assert.equal(await p.copy(), '');
-  p.els[`v${n}`].value = '80';
-  assert.equal((await p.copy()).split('\n').at(-1), `${n} は 80 で直して。`);
+  const p = openPage(renderHtml(model));
+  const n = p.numbers[0];
+  p.state.checked[n] = true;
+  assert.equal(p.build().text, '');
+  p.state.value[n] = '0';
+  assert.equal(p.build().text, '');
+  p.state.value[n] = '80';
+  assert.equal(p.build().text.split('\n').at(-1), `${n} は 80 で直して。`);
 });
 
 test('ラベルの行の高さは、共通の変数で決める', () => {

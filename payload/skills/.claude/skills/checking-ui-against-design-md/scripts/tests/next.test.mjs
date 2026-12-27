@@ -76,7 +76,7 @@ test('step の定義の行き先は、すべて流れ.md の step か SKILL.md �
     for (const to of Object.values(d.next)) assert.ok(STEPS[to] || inSkill.has(to), `step ${n} の行き先 ${to} が、どちらにもない`);
   }
   // 関数で行き先を決める step 6-6 と 8-7 の行き先も、どちらかにある
-  for (const to of ['6-5', '6-7', '9-1', '9-7', '9-10']) assert.ok(STEPS[to] || inSkill.has(to), `行き先 ${to} が、どちらにもない`);
+  for (const to of ['6-5', '6-7', '9-1', '9-6', '9-9']) assert.ok(STEPS[to] || inSkill.has(to), `行き先 ${to} が、どちらにもない`);
 });
 
 test('3-1 は確定した入力の書く先のフォルダと結果のフォルダを渡し、4-1 で止まる', { skip: AJV_SKIP }, () => {
@@ -165,8 +165,8 @@ test('定義のない CSS の変数の案だけのとき(終了コード 5)は�
   assert.deepEqual(ran(r).slice(0, 2), [['6-6', 5], ['6-7', 0]]);
 });
 
-test('8-7 は、decide-next.mjs の「次に行うこと」で、9-1、9-7、9-10 のどれかで止まり、直した行の番号を値にする', { skip: AJV_SKIP }, () => {
-  for (const [todo, to] of [['指摘を直す', '9-1'], ['直した行を直す', '9-7'], ['終える', '9-10']]) {
+test('8-7 は、decide-next.mjs の「次に行うこと」で、9-1、9-6、9-9 のどれかで止まり、直した行の番号を値にする', { skip: AJV_SKIP }, () => {
+  for (const [todo, to] of [['指摘を直す', '9-1'], ['直した行を直す', '9-6'], ['終える', '9-9']]) {
     const c = setup({ 'decide-next.mjs': [{ code: 0, stdout: `${JSON.stringify({ 次に行うこと: todo, 直した行の番号: [4] })}\n` }] });
     const r = run(c, '8-7');
     assert.equal(r.status, 0, r.stderr);
