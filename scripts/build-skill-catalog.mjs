@@ -385,7 +385,7 @@ goalsConf.goals.forEach((g) => {
   if (!g.target) errors.push(`目的.json の目的「${g.name}」が、対象 target を持っていません。`);
   else if (!targetNames.has(g.target)) errors.push(`目的.json の目的「${g.name}」の対象「${g.target}」が、targets にありません。`);
 });
-// サブカテゴリー(stages): 対象の中の目的を、サブカテゴリーの順(基礎を整える、単発で使う、ハーネスの設計と設定)に並べて、小見出しを出す
+// サブカテゴリー(stages): 対象の中の目的を、サブカテゴリーの順(AI 開発の土台を整える、作業のたびに使う、仕組みを育てる)に並べて、小見出しを出す
 const stageList = goalsConf.stages || [];
 if (!stageList.length) errors.push("目的.json が、サブカテゴリーの一覧 stages を持っていません。");
 goalsConf.goals.forEach((g) => {
