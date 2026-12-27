@@ -15,6 +15,11 @@
       "video": "videos/code-review.mp4",
       "poster": "videos/code-review.png",
       "seconds": 63
+    },
+    "コミットと PR を作る": {
+      "video": "videos/commit-commands.mp4",
+      "poster": "videos/commit-commands.png",
+      "seconds": 63
     }
   }
 }
