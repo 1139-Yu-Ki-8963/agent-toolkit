@@ -196,8 +196,6 @@ const WORDING = [
   ['checking-ui-against-design-md', 'とプロジェクトのフォルダと、step 1-2 の「ツールのフォルダのパス」とし、', 'とプロジェクトのフォルダとし、'],
   ['automating-e2e-test-execution', 'と工程と、step 1-2 で決めた「ツールのフォルダのパス」の 3 つとする(最終出力の表の行「ツールのフォルダ」の見分け方が、`<ツールのフォルダのパス>` を持つため)。', 'と工程の 2 つとする。'],
 ];
-// 最終出力の表の「ツールのフォルダ」の行を、スキルのテストが確かめるので、準備の手順を元のまま残すスキル
-const KEEP_PREP = ['fixing-ui-against-design-md'];
 const PREP_LEFT = /ツールのフォルダ|前提ツールの(表|準備|すべて)|(?<![\d-])1-[234](?![\d-])/;
 const toolsLeft = (text) => text.replace(/<script[\s\S]*?<\/script>/g, '').split('\n').filter((l) => PREP_LEFT.test(l));
 
@@ -205,7 +203,7 @@ function dropPrep(skill, rel, text) {
   const tools = toolsOf(skill); const bundled = tools.filter((t) => !isKept(t));
   if (!bundled.length) return text;
   // ほかのツールも入れるスキルは、自分のフォルダに入れたツールを先に読む。一緒に配るツールの行だけを外すと、そこに見つからないので、準備の手順は元のまま残す
-  if (bundled.length < tools.length || KEEP_PREP.includes(skill)) return text;
+  if (bundled.length < tools.length) return text;
   if (rel === 'SKILL.md') {
     const always = [...text.matchAll(/^\| ([^|]+) \| 前提 \|/gm)].map((m) => m[1].trim()).filter((t) => t !== 'npm' || /^\| npm \| 前提 \|.*\| (?!1-4 \|)[^|]*\|$/m.test(text));
     text = text.replace(/^## 前提ツール[\s\S]*?(?=^## )/m, `## 前提ツール\n\nなし\n\nその場面に必ずあるツール: ${always.join('、')}\n\n`)
