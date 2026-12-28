@@ -162,7 +162,7 @@ test('作業の前と後の撮影からレポートまで', { skip: E2E_SKIP, ti
       const layout = () => page.evaluate(() => {
         scrollTo(0, 0);
         const wide = document.documentElement.scrollWidth - document.documentElement.clientWidth;
-        const boxes = [...document.querySelectorAll('header h1,header .times,header .counts,nav h2,nav button,main h2,main .path,main .tools button,main h3,main .shot,main .marked,main .items button,main .changes>button,main li,main .fixes>button,.so-theme-toggle')].map((e) => [e, e.getBoundingClientRect()]);
+        const boxes = [...document.querySelectorAll('header h1,header .times,header .counts,nav h2,nav button,main h2,main .path,main .tools button,main .seg button,main .legend,main h3,main .shot,main .marked,main .items button,main .changes>button,main li,main .fixes>button,.so-theme-toggle')].map((e) => [e, e.getBoundingClientRect()]);
         const overlap = [];
         for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
           const [a, x] = boxes[i];
@@ -181,20 +181,39 @@ test('作業の前と後の撮影からレポートまで', { skip: E2E_SKIP, ti
       assert.equal(await page.locator('main .shot img.over').count(), 1);
       assert.deepEqual(await layout(), { wide: 0, overlap: [] }, `幅 ${width}(開いたあと)`);
       if (process.env.RSC_TEST_KEEP) await page.screenshot({ path: path.join(tmp, `report-${width}.png`), fullPage: true });
-      // 一覧の行を押すと、絵の同じ番号だけが強調される。
+      // 一覧の行を押すと、変更点の詳細が開き、閉じると、絵の同じ番号だけが強調されている。
       await page.locator('nav button', { hasText: '/parts' }).click();
       assert.equal(await page.locator('main .items button').count(), 5);
       await page.locator('main .items button', { hasText: '一括で発送する' }).click();
+      assert.equal(await page.locator('#detail[open] h2').textContent(), 'ボタン「一括で発送する」の幅が変わった');
+      assert.equal(await page.locator('#detail .cropbox').count(), 2);
+      assert.equal(await page.locator('#detail tbody tr').count(), 1);
+      assert.equal(await page.evaluate(() => { const d = document.getElementById('detail'); return d.scrollWidth - d.clientWidth; }), 0, `幅 ${width}(詳細)`);
+      if (process.env.RSC_TEST_KEEP) await page.screenshot({ path: path.join(tmp, `detail-${width}.png`) });
+      await page.getByRole('button', { name: '次の変更点を見る' }).click();
+      assert.match(await page.locator('#detail .dfoot').textContent(), /5 件のうち \d 件目/);
+      await page.getByRole('button', { name: '前の変更点を見る' }).click();
+      await page.getByRole('button', { name: '閉じる' }).click();
+      assert.equal(await page.locator('#detail[open]').count(), 0);
       assert.equal(await page.locator('main .mark.on').count(), 1);
       assert.equal(await page.locator('main .size b').textContent(), '幅 +160');
       await page.getByRole('button', { name: '幅 375px' }).click();
       await page.locator('main .items button', { hasText: '佐藤商店' }).click();
+      assert.match(await page.locator('#detail[open]').textContent(), /同じ変更の数3 か所/);
+      await page.getByRole('button', { name: '閉じる' }).click();
       assert.equal(await page.locator('main .mark.on').count(), 3);
+      // 種類で絞り込むと、その種類の行だけが残る。
+      await page.getByRole('button', { name: '消えた 1' }).click();
+      assert.equal(await page.locator('main .items button').count(), 1);
+      await page.getByRole('button', { name: 'すべて 5' }).click();
       await page.locator('main .follow').click();
       assert.deepEqual(await layout(), { wide: 0, overlap: [] }, `幅 ${width}(変更点)`);
       if (process.env.RSC_TEST_KEEP) await page.screenshot({ path: path.join(tmp, `parts-${width}.png`), fullPage: true });
       await page.getByRole('button', { name: '幅 1280px' }).click();
       if (process.env.RSC_TEST_KEEP) await page.screenshot({ path: path.join(tmp, `parts-wide-${width}.png`), fullPage: true });
+      // 作業の前の写真に入れ替えて、元の大きさで開く。
+      await page.getByRole('button', { name: '作業の前', exact: true }).click();
+      assert.equal(await page.locator('main .shot img').count(), 1);
       await page.locator('main .shot').first().click();
       assert.equal(await page.locator('dialog[open] img').count(), 1);
       await page.getByRole('button', { name: '閉じる' }).click();

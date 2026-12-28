@@ -274,58 +274,65 @@ td {
 
 *{box-sizing:border-box}
 body{overflow-wrap:anywhere}
-button{font:inherit;color:inherit;cursor:pointer;background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);padding:var(--so-space-sm) var(--so-space-lg)}
-header{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--so-space-sm) var(--so-space-3xl);padding:var(--so-space-xl) var(--so-space-3xl);background:var(--so-surface)}
+button{font:inherit;color:inherit;cursor:pointer;min-height:44px;background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-sm);padding:var(--so-space-sm) var(--so-space-lg)}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:var(--so-space-sm) var(--so-space-3xl);padding:var(--so-space-xl) var(--so-space-3xl);background:var(--so-surface);border-bottom:1px solid var(--so-line-row)}
 h1{margin:0;font-size:var(--so-text-h1);line-height:1.4}
-.times{display:flex;flex-wrap:wrap;gap:var(--so-space-xs) var(--so-space-xl);color:var(--so-sub);font-size:var(--so-text-menu)}
-.counts{display:flex;flex-wrap:wrap;gap:var(--so-space-xs) var(--so-space-xl);margin-left:auto;font-weight:700}
-.warn{margin:0;padding:var(--so-space-md) var(--so-space-3xl);background:var(--so-warn-bg);color:var(--so-warn);font-weight:700;border-bottom:1px solid var(--so-warn)}
-.layout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:var(--so-space-2xl);padding:var(--so-space-2xl) var(--so-space-3xl);align-items:start}
-nav h2{margin:var(--so-space-md) 0 var(--so-space-sm);font-size:var(--so-text-menu);color:var(--so-sub)}
-nav button{display:flex;width:100%;justify-content:space-between;gap:var(--so-space-md);margin-bottom:var(--so-space-sm);text-align:left}
-nav button[aria-current="true"]{background:var(--so-accent);border-color:var(--so-accent);color:var(--so-on-accent)}
+.times{display:flex;flex-wrap:wrap;gap:var(--so-space-xs) var(--so-space-xl);color:var(--so-sub);font-size:var(--so-text-caption)}
+.counts{display:flex;flex-wrap:wrap;gap:var(--so-space-xs) var(--so-space-2xl);margin-left:auto;font-size:var(--so-text-menu);font-weight:600}
+.warn{margin:0;padding:var(--so-space-md) var(--so-space-3xl);background:var(--so-warn-bg);color:var(--so-warn);font-weight:700}
+.layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:var(--so-space-2xl);padding:var(--so-space-2xl) var(--so-space-3xl);align-items:start}
+nav h2{margin:var(--so-space-lg) 0 var(--so-space-xs);padding:0 var(--so-space-md);font-size:var(--so-text-caption);font-weight:400;color:var(--so-sub)}
+nav h2:first-child{margin-top:0}
+nav button{display:flex;width:100%;justify-content:space-between;align-items:center;gap:var(--so-space-md);padding:var(--so-space-sm) var(--so-space-md);border:0;background:transparent;font-size:var(--so-text-menu);text-align:left}
+nav button:hover,nav button[aria-current="true"]{background:var(--so-accent-soft);color:var(--so-accent)}
 nav .fix{font-size:var(--so-text-caption);white-space:nowrap}
-nav .open{margin-top:var(--so-space-md);justify-content:flex-start;background:var(--so-bg)}
-main{background:var(--so-surface);border-radius:var(--so-radius-md);padding:var(--so-space-2xl) var(--so-space-3xl);min-width:0}
+nav .open{margin-top:var(--so-space-md);justify-content:flex-start;color:var(--so-sub)}
+main{background:var(--so-surface);border:1px solid var(--so-line);border-radius:var(--so-radius-md);padding:var(--so-space-2xl);min-width:0}
 .head{display:flex;flex-wrap:wrap;gap:var(--so-space-md);justify-content:space-between;align-items:flex-start}
 .head h2{margin:0;font-size:var(--so-text-h2);line-height:1.4}
-.path{margin:0;color:var(--so-sub)}
+.path{margin:0;font-size:var(--so-text-caption);color:var(--so-sub)}
 .tools{display:flex;flex-wrap:wrap;gap:var(--so-space-sm)}
-.tools button[aria-pressed="true"]{background:var(--so-fg);border-color:var(--so-fg);color:var(--so-surface)}
+.seg{display:flex;flex-wrap:wrap}
+.seg button{position:relative;margin-right:-1px;border-radius:0;font-size:var(--so-text-menu)}
+.seg button:first-child{border-radius:var(--so-radius-sm) 0 0 var(--so-radius-sm)}
+.seg button:last-child{border-radius:0 var(--so-radius-sm) var(--so-radius-sm) 0}
+.tools button[aria-pressed="true"],.seg button[aria-pressed="true"]{z-index:1;background:var(--so-accent-soft);border-color:var(--so-accent);color:var(--so-accent)}
 .tools .paint{margin-left:var(--so-space-lg);border-color:var(--so-warn);color:var(--so-warn)}
-.tools .paint[aria-pressed="true"]{background:var(--so-warn);border-color:var(--so-warn);color:var(--so-surface)}
+.tools .paint[aria-pressed="true"]{background:var(--so-warn-bg);border-color:var(--so-warn);color:var(--so-warn)}
 .reason{margin:var(--so-space-lg) 0 0;padding:var(--so-space-sm) var(--so-space-md);background:var(--so-th)}
-.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--so-space-2xl);margin-top:var(--so-space-xl)}
-.pair h3,.fixes h3{margin:0 0 var(--so-space-sm);font-size:var(--so-text-h3);line-height:1.5}
-.shot{display:block;position:relative;width:100%;padding:0;text-align:left;margin:0 auto}
+.view{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);grid-template-rows:auto 1fr;grid-template-areas:"a b" "c b";gap:var(--so-space-2xl);margin-top:var(--so-space-xl)}
+.view.solo{grid-template-columns:minmax(0,1fr);grid-template-areas:"a" "c"}
+.photo{grid-area:a;min-width:0}
+.changes{grid-area:b;min-width:0}
+.view>.reason{grid-area:b;margin:0;align-self:start}
+.fixes{grid-area:c;min-width:0}
+.photo .seg{margin-bottom:var(--so-space-md)}
+.shot{display:block;position:relative;width:100%;min-height:0;padding:0;border:0;border-radius:0;text-align:left}
 .shot img{display:block;width:100%;height:auto}
 .shot img.over{position:absolute;left:0;top:0}
-.none{border:1px dashed var(--so-line);padding:var(--so-space-3xl) var(--so-space-lg);text-align:center;color:var(--so-sub)}
-.unplaced{margin:0;padding:var(--so-space-md) var(--so-space-3xl);border-bottom:1px solid var(--so-line)}
-.unplaced summary{cursor:pointer;font-size:var(--so-text-h3);font-weight:700}
+.none{margin:0;border:1px dashed var(--so-line);padding:var(--so-space-3xl) var(--so-space-lg);text-align:center;color:var(--so-sub)}
+.unplaced{margin:0;padding:var(--so-space-md) var(--so-space-3xl);background:var(--so-warn-bg)}
+.unplaced summary{cursor:pointer;font-size:var(--so-text-h3);font-weight:600;color:var(--so-warn)}
 .unplaced h3{margin:var(--so-space-sm) 0 var(--so-space-xs);font-size:inherit}
 .unplaced ul{margin:0;padding-left:var(--so-space-2xl)}
 .fixes li,.unplaced li{overflow-wrap:anywhere}
-.fixes li small,.unplaced li small{display:block;color:var(--so-sub)}
+.fixes li small,.unplaced li small{display:block;color:var(--so-sub);font-family:var(--so-mono);font-size:var(--so-text-code)}
+.fixes h3,.changes h3{margin:0 0 var(--so-space-sm);font-size:var(--so-text-h3);line-height:1.5}
+.fixes ol{margin:0 0 var(--so-space-sm);padding-left:var(--so-space-2xl);font-size:var(--so-text-menu)}
 .fixes ol.numbered{list-style:none;padding-left:0}
-.fixes{margin-top:var(--so-space-2xl)}
-.fixes ol{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--so-space-xs) var(--so-space-3xl);margin:0 0 var(--so-space-sm);padding-left:var(--so-space-2xl)}
-dialog{padding:0;border:0;width:96vw;max-width:96vw;height:94vh}
-dialog .bar{position:sticky;top:0;left:0;z-index:1;display:flex;justify-content:flex-end;padding:var(--so-space-sm);background:var(--so-fg)}
-dialog .full{position:relative;width:max-content}
-dialog img{display:block}
-dialog img.over{position:absolute;left:0;top:0}
+.fixes li{padding:var(--so-space-sm) 0;border-top:1px solid var(--so-line-row)}
+#zoom{padding:0;border:0;width:96vw;max-width:96vw;height:94vh}
+#zoom .bar{position:sticky;top:0;left:0;z-index:1;display:flex;justify-content:flex-end;padding:var(--so-space-sm);background:var(--so-fg)}
+#zoom .full{position:relative;width:max-content}
+#zoom img{display:block}
+#zoom img.over{position:absolute;left:0;top:0}
 [hidden]{display:none!important}
-.pair.three{grid-template-columns:repeat(3,minmax(0,1fr))}
-.pair.three.wide{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-.pair.three.wide .diff{grid-column:1/-1}
-.marked{position:relative;container-type:inline-size;overflow:hidden;border:1px solid var(--so-line);margin:0 auto;background:var(--rsc-paper)}
-.marked img{display:block;width:100%;height:auto;opacity:.3}
-.layer{position:absolute;inset:0}
+.marked{position:relative;container-type:inline-size;overflow:hidden;border:1px solid var(--so-line);background:var(--rsc-paper)}
+.layer{position:absolute;inset:0;pointer-events:none}
 .layer span{position:absolute}
 .mark{border:1px solid var(--rsc-ink);opacity:.8}
-.mark.gone{border-style:dashed}
-.mark b{position:absolute;left:calc(-1 * var(--so-space-md));top:calc(-1 * var(--so-space-md));min-width:var(--so-space-xl);padding:0 var(--so-space-xs);border:1px solid var(--rsc-ink);border-radius:var(--so-radius-full);background:var(--rsc-paper);color:var(--rsc-ink);font-size:var(--so-text-caption);line-height:1.4;text-align:center}
+.mark.gone,.mark.was{border-style:dashed}
+.mark b{position:absolute;left:calc(-1 * var(--so-space-md));top:calc(-1 * var(--so-space-md));min-width:var(--so-space-xl);padding:0 var(--so-space-xs);border:1px solid var(--rsc-ink);border-radius:var(--so-radius-full);background:var(--rsc-paper);color:var(--rsc-ink);font-size:var(--so-text-caption);font-weight:400;line-height:1.4;text-align:center}
 .mark.beside b{left:auto;right:100%;top:50%;transform:translateY(-50%)}
 .mark.on{border-width:3px;opacity:1;z-index:2}
 .mark.on b{background:var(--rsc-ink);color:var(--rsc-paper)}
@@ -333,27 +340,68 @@ dialog img.over{position:absolute;left:0;top:0}
 .hatch{z-index:1;background:repeating-linear-gradient(135deg,var(--rsc-ink) 0 1px,transparent 1px 7px)}
 .old{z-index:1;border:1px dashed var(--rsc-ink)}
 .size{z-index:3}
-.size b{position:absolute;right:0;bottom:calc(100% + var(--so-space-xs));padding:0 var(--so-space-sm);border-radius:var(--so-radius-sm);background:var(--rsc-ink);color:var(--rsc-paper);font-size:var(--so-text-caption);white-space:nowrap}
+.size b{position:absolute;right:0;bottom:calc(100% + var(--so-space-xs));padding:0 var(--so-space-sm);border-radius:var(--so-radius-sm);background:var(--rsc-ink);color:var(--rsc-paper);font-size:var(--so-text-caption);font-weight:400;white-space:nowrap}
 .size.below b{bottom:auto;top:calc(100% + var(--so-space-xs))}
 /* 変更点の絵は、暗い配色でも写真の上に置くので、明るい地の色を使う。 */
-.marked{--rsc-paper:#ffffff}
-.marked .edit{--rsc-ink:#1f4e8c}
-.marked .gone{--rsc-ink:#b42318}
-.marked .born{--rsc-ink:#166c2f}
-.changes{margin-top:var(--so-space-2xl)}
-.changes h3{margin:0 0 var(--so-space-sm);font-size:var(--so-text-h3);line-height:1.5}
-.items{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--so-space-sm);margin-bottom:var(--so-space-md)}
-.items button{display:flex;gap:var(--so-space-md);align-items:flex-start;padding:var(--so-space-md);text-align:left;border-color:var(--so-line-row)}
-.items button[aria-pressed="true"]{background:var(--so-accent-soft);border-color:var(--so-accent)}
-.items button>span{min-width:0}
-.items strong,.items strong+span,.items small{display:block}
-.items small{font-size:var(--so-text-caption);color:var(--so-sub)}
-.items .no{flex:0 0 auto;min-width:var(--so-space-2xl);border:1px solid currentColor;border-radius:var(--so-radius-full);font-size:var(--so-text-caption);text-align:center}
-.items .edit{color:var(--so-accent)}
-.items .gone{color:var(--so-fix)}
-.items .born{color:var(--so-ok)}
+.marked,.crop{--rsc-paper:#ffffff}
+.marked .edit,.crop .edit{--rsc-ink:#1f4e8c}
+.marked .gone,.crop .gone{--rsc-ink:#b42318}
+.marked .born,.crop .born{--rsc-ink:#166c2f}
+.legend{display:flex;flex-wrap:wrap;gap:var(--so-space-xs) var(--so-space-lg);margin:var(--so-space-sm) 0 0;font-size:var(--so-text-caption);color:var(--so-sub)}
+.legend span::before{content:"";display:inline-block;width:var(--so-space-md);height:var(--so-space-md);margin-right:var(--so-space-xs);border:1px solid var(--rsc-ink);vertical-align:-1px}
+.legend .edit{--rsc-ink:var(--so-accent)}
+.legend .gone{--rsc-ink:var(--so-fix)}
+.legend .born{--rsc-ink:var(--so-ok)}
+.legend .gone::before{border-style:dashed}
+.changes .seg{margin-bottom:var(--so-space-md)}
+.items{margin-bottom:var(--so-space-md);border-bottom:1px solid var(--so-line-row)}
+.items button{display:flex;width:100%;gap:var(--so-space-md);align-items:flex-start;padding:var(--so-space-sm) var(--so-space-md);border:0;border-top:1px solid var(--so-line-row);border-radius:0;background:transparent;text-align:left}
+.items button:hover,.items button[aria-pressed="true"]{background:var(--so-accent-soft)}
+.items button>span{flex:1;min-width:0}
+.items .go{flex:0 0 auto;color:var(--so-sub)}
+.items strong{display:block;font-size:var(--so-text-menu);font-weight:600}
+.items strong+span,.items small{display:block;font-size:var(--so-text-caption);line-height:1.6;color:var(--so-sub)}
+.items .so-tag{margin-right:var(--so-space-sm)}
+.no{flex:0 0 auto;min-width:var(--so-space-2xl);padding:0 var(--so-space-xs);border:1px solid currentColor;border-radius:var(--so-radius-full);font-size:var(--so-text-caption);font-weight:400;line-height:1.6;text-align:center}
+.no.edit{color:var(--so-accent)}
+.no.gone{color:var(--so-fix)}
+.no.born{color:var(--so-ok)}
+.items button[aria-pressed="true"] .no.edit,.no.on.edit{background:var(--so-accent);border-color:var(--so-accent);color:var(--so-on-accent)}
+.items button[aria-pressed="true"] .no.gone,.no.on.gone{background:var(--so-fix);border-color:var(--so-fix);color:var(--so-surface)}
+.items button[aria-pressed="true"] .no.born,.no.on.born{background:var(--so-ok);border-color:var(--so-ok);color:var(--so-surface)}
+.sw{display:inline-block;width:var(--so-space-md);height:var(--so-space-md);margin:0 var(--so-space-xs);border:1px solid var(--so-line);border-radius:var(--so-space-2xs);vertical-align:-1px}
+.changes>button{display:block;margin-top:var(--so-space-sm);text-align:left}
 .changes .follow{background:var(--so-bg)}
-@media (max-width:900px){header,.warn,.unplaced{padding-left:var(--so-space-lg);padding-right:var(--so-space-lg)}.counts{margin-left:0}.layout{grid-template-columns:minmax(0,1fr);padding:var(--so-space-lg);gap:var(--so-space-lg)}main{padding:var(--so-space-lg) var(--so-space-md)}.pair,.pair.three,.pair.three.wide,.items,.fixes ol{grid-template-columns:minmax(0,1fr)}.tools .paint{margin-left:0}}
+#detail{padding:0;border:1px solid var(--so-line);border-radius:var(--so-radius-md);width:min(960px,96vw);max-width:96vw;max-height:94vh;background:var(--so-surface);color:var(--so-fg)}
+#detail::backdrop{background:#1f23288c}
+.sheet{padding:var(--so-space-2xl)}
+.dhead{display:flex;gap:var(--so-space-md);align-items:flex-start}
+.dhead>div{flex:1;min-width:0}
+.dhead h2{margin:0}
+.dhead .no{margin-top:var(--so-space-2xs)}
+.where{display:flex;flex-wrap:wrap;gap:var(--so-space-xs) var(--so-space-lg);margin:0;font-size:var(--so-text-caption);color:var(--so-sub)}
+.dbody{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:var(--so-space-3xl);margin-top:var(--so-space-xl)}
+.dbody>div{min-width:0}
+.dbody h3{margin:var(--so-space-xl) 0 var(--so-space-xs);font-size:var(--so-text-caption);font-weight:400;line-height:1.6;color:var(--so-sub)}
+.dbody p{margin:0}
+.crops{display:flex;flex-wrap:wrap;gap:var(--so-space-lg) var(--so-space-2xl);align-items:flex-end}
+.cropbox{margin:0;min-width:0}
+.cropbox figcaption{font-size:var(--so-text-caption);color:var(--so-sub)}
+.crop{position:relative;overflow:hidden;max-width:100%;border:1px solid var(--so-line-row);background:var(--rsc-paper)}
+.cropin{position:absolute;container-type:inline-size}
+.cropin img{display:block;width:100%;height:auto}
+.dim{position:relative;height:var(--so-space-md);margin-top:var(--so-space-xs)}
+.dim::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px solid var(--so-accent)}
+.dim::after{content:"";position:absolute;inset:0;border-inline:1px solid var(--so-accent)}
+.chips{display:flex;flex-wrap:wrap;align-items:center;gap:var(--so-space-sm) var(--so-space-md);margin-top:var(--so-space-lg);font-size:var(--so-text-menu)}
+.chip{display:inline-flex;flex-direction:column;font-family:var(--so-mono);font-size:var(--so-text-code)}
+.chip .sw{width:calc(var(--so-space-3xl) * 2);height:calc(var(--so-space-3xl) * 2);margin:0;border-radius:var(--so-radius-sm)}
+.dbody .so-table{width:100%}
+.so-table tbody th{padding:var(--so-space-sm) var(--so-space-md);border-top:1px solid var(--so-line-row);border-bottom:0;background:var(--so-surface);font-size:var(--so-text-menu);font-weight:400;color:var(--so-fg)}
+.same{display:flex;flex-wrap:wrap;gap:var(--so-space-xs) var(--so-space-lg);font-size:var(--so-text-menu)}
+.dfoot{display:flex;flex-wrap:wrap;align-items:center;gap:var(--so-space-md);margin-top:var(--so-space-xl);padding-top:var(--so-space-lg);border-top:1px solid var(--so-line-row)}
+.dfoot .so-sub{margin-right:auto}
+@media (max-width:900px){header,.warn,.unplaced{padding-left:var(--so-space-lg);padding-right:var(--so-space-lg)}header>div:first-child{min-width:0;padding-right:calc(var(--so-space-3xl) * 2)}.counts{margin-left:0}.layout{grid-template-columns:minmax(0,1fr);padding:var(--so-space-lg);gap:var(--so-space-lg)}main{padding:var(--so-space-lg) var(--so-space-md)}.view,.view.solo{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;grid-template-areas:"a" "b" "c"}.dbody{grid-template-columns:minmax(0,1fr);gap:var(--so-space-lg)}.sheet{padding:var(--so-space-lg)}.tools .paint{margin-left:0}}
 
 header::after{content:"";flex:0 0 var(--so-space-3xl)}
 </style>
@@ -385,19 +433,22 @@ header::after{content:"";flex:0 0 var(--so-space-3xl)}
 </head>
 <body>
 <header>
+<div>
 <h1>作業の前後のレポート</h1>
 <div class="times"><span>作業の前 2026/01/15 10:01</span><span>作業の後 2026/01/15 11:20</span></div>
+</div>
 <div class="counts"><span>変わった画面 1</span><span>比べられない画面 1</span><span>変わらない画面 1</span></div>
 </header>
 <details class="unplaced" open><summary>撮った画面にない修正 1 件</summary><h3>画面が決まらない修正</h3><ul><li><b>番号 2</b> 共通の見出しの色を直した<small>src/components/heading.css</small></li></ul></details>
 <div class="layout"><nav></nav><main></main></div>
 <dialog id="zoom"></dialog>
+<dialog id="detail"></dialog>
 <script type="application/json" id="data">{"result":{"前の日時":"2026/01/15 10:01","後の日時":"2026/01/15 11:20","反映されていない疑い":false,"画面":[{"識別":"screen-000000000001","番号":"画面01","パス":"/orders","名前":"注文の一覧","利用者":"staff","結果":"変わった","後の状態":"撮れた","修正":[{"番号":1,"文":"検索ボタンを、決まりの青と幅にそろえた","ファイル":["src/orders/search.css"]}],"幅ごと":[{"幅":1280,"結果":"変わった","理由":null,"前の写真":"a1280.png","後の写真":"b1280.png","違う所":null,"変更点":{"一覧":[{"番号":1,"種類":"変わった","部品":"ボタン「検索」","変更":[{"項目":"幅","前":"96","後":"160"},{"項目":"背景の色","前":"#5b6470","後":"#1f4e8c"}],"場所":[{"前":[1160,80,96,40],"後":[1096,80,160,40]}]}],"つられて変わった部品":[]}},{"幅":375,"結果":"変わった","理由":null,"前の写真":"a375.png","後の写真":"b375.png","違う所":null,"変更点":{"一覧":[{"番号":1,"種類":"変わった","部品":"ボタン「検索」","変更":[{"項目":"幅","前":"96","後":"160"},{"項目":"背景の色","前":"#5b6470","後":"#1f4e8c"}],"場所":[{"前":[255,80,96,40],"後":[191,80,160,40]}]}],"つられて変わった部品":[]}}]},{"識別":"screen-000000000002","番号":"画面02","パス":"/sales","名前":"売上の集計","利用者":"staff","結果":"比べられない","後の状態":"撮れた","修正":[],"幅ごと":[{"幅":1280,"結果":"比べられない","理由":"作業の前は開けなかった(HTTP 403)","前の写真":null,"後の写真":"e1280.png","違う所":null,"変更点":null},{"幅":375,"結果":"比べられない","理由":"作業の前は開けなかった(HTTP 403)","前の写真":null,"後の写真":"e375.png","違う所":null,"変更点":null}]},{"識別":"screen-000000000003","番号":"画面03","パス":"/members","名前":"会員の一覧","利用者":"staff","結果":"変わらない","後の状態":"撮れた","修正":[],"幅ごと":[{"幅":1280,"結果":"変わらない","理由":null,"前の写真":"c1280.png","後の写真":"d1280.png","違う所":null,"変更点":null},{"幅":375,"結果":"変わらない","理由":null,"前の写真":"c375.png","後の写真":"d375.png","違う所":null,"変更点":null}]}],"撮った画面にない修正":[{"パス":null,"修正":[{"番号":2,"文":"共通の見出しの色を直した","ファイル":["src/components/heading.css"]}]}]},"images":{"a1280.png":"data:image/png;base64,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","b1280.png":"data:image/png;base64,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","a375.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAXcAAAGkCAYAAADKamV/AAAFkklEQVR4Ae3BsamUYQAEwHX5Wrjg4MDAxKJMLcBKXgEvtScTA4ODP7gitAoR1pn58PHT598BYEoDwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMOf8+vkjAGxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmnAD/pS9fv4V/5/v7W/6mBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYM4J8F/6/v4WdjUAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzzvN6BYAtDQBzzuN+CwBbGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYM55Xq8AsKUBYM553G8BYEsDwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMOc/rFQC2NADMOY/7LQBsaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDnneb0CwJYGgDnncb8FgC0NAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAw5zyvVwDY0gAw5zzutwCwpQFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOac5/UKAFsaAOacx/0WALY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnPO8XgFgSwPAnPO43wLAlgaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5fwDmCyE0xV3cHgAAAABJRU5ErkJggg==","b375.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAXcAAAGkCAYAAADKamV/AAAFkElEQVR4Ae3BsYmUYQAFwOfja2GDhQUFE7uxmKvDYqzGxOCCHzbYIrQKEd7NzKfPX7/9CQBTGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA55/33rwCwpQFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmHMCH9SX7z8C/8v7z7f8Sw0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcE/ig3n++BVY1AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0Ac871fAWALQ0Ac87jfgsAWxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWDOuZ6vALClAWDOedxvAWBLA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzDnX8xUAtjQAzDmP+y0AbGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA553q+AsCWBoA553G/BYAtDQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMOdcz1cA2NIAMOc87rcAsKUBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmnOv5CgBbGgDmnMf9FgC2NADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJxzPV8BYEsDwJzzuN8CwJYGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOX8B3NIhaoggiEYAAAAASUVORK5CYII=","e1280.png":"data:image/png;base64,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","e375.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAXcAAAGkCAYAAADKamV/AAAFkElEQVR4Ae3BsYmUYQAFwOfja2GDhQUFE7uxmKvDYqzGxOCCHzbYIrQKEd7NzKfPX7/9CQBTGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA55/33rwCwpQFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmHMCH9SX7z8C/8v7z7f8Sw0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcE/ig3n++BVY1AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0Ac871fAWALQ0Ac87jfgsAWxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWDOuZ6vALClAWDOedxvAWBLA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzDnX8xUAtjQAzDmP+y0AbGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA553q+AsCWBoA553G/BYAtDQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMOdcz1cA2NIAMOc87rcAsKUBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmnOv5CgBbGgDmnMf9FgC2NADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJxzPV8BYEsDwJzzuN8CwJYGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOX8B3NIhaoggiEYAAAAASUVORK5CYII=","c1280.png":"data:image/png;base64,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","d1280.png":"data:image/png;base64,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","c375.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAXcAAAGkCAYAAADKamV/AAAFkElEQVR4Ae3BsYmUYQAFwOfja2GDhQUFE7uxmKvDYqzGxOCCHzbYIrQKEd7NzKfPX7/9CQBTGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA55/33rwCwpQFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmHMCH9SX7z8C/8v7z7f8Sw0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcE/ig3n++BVY1AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0Ac871fAWALQ0Ac87jfgsAWxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWDOuZ6vALClAWDOedxvAWBLA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzDnX8xUAtjQAzDmP+y0AbGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA553q+AsCWBoA553G/BYAtDQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMOdcz1cA2NIAMOc87rcAsKUBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmnOv5CgBbGgDmnMf9FgC2NADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJxzPV8BYEsDwJzzuN8CwJYGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOX8B3NIhaoggiEYAAAAASUVORK5CYII=","d375.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAXcAAAGkCAYAAADKamV/AAAFkElEQVR4Ae3BsYmUYQAFwOfja2GDhQUFE7uxmKvDYqzGxOCCHzbYIrQKEd7NzKfPX7/9CQBTGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA55/33rwCwpQFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmHMCH9SX7z8C/8v7z7f8Sw0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcE/ig3n++BVY1AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0Ac871fAWALQ0Ac87jfgsAWxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWDOuZ6vALClAWDOedxvAWBLA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzDnX8xUAtjQAzDmP+y0AbGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA553q+AsCWBoA553G/BYAtDQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMOdcz1cA2NIAMOc87rcAsKUBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmnOv5CgBbGgDmnMf9FgC2NADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJwGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOQ0AcxoA5jQAzGkAmNMAMKcBYE4DwJxzPV8BYEsDwJzzuN8CwJYGgDkNAHMaAOY0AMxpAJjTADCnAWBOA8CcBoA5DQBzGgDmNADMaQCY0wAwpwFgTgPAnAaAOX8B3NIhaoggiEYAAAAASUVORK5CYII="}}</script>
 <script>
 // レポートの操作。結果.json と写真は、id が data の要素が持つ。文字は textContent だけで入れる。
 const data = JSON.parse(document.getElementById('data').textContent);
 const result = data.result;
-const state = { screen: 0, width: 0, paint: false, fixes: false, same: false, pick: 1, all: false, follow: false };
+const state = { screen: 0, width: 0, side: '後', paint: false, fixes: false, same: false, pick: 1, all: false, follow: false, kind: 'すべて' };
 const el = (tag, props = {}, ...children) => {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k in e) e[k] = v; else e.setAttribute(k, v);
@@ -409,11 +460,14 @@ const indexes = (g) => result.画面.map((s, i) => (s.結果 === g ? i : -1)).fi
 const first = groups.flatMap(indexes)[0] ?? 0;
 state.screen = first;
 state.same = result.画面[first]?.結果 === '変わらない';
+// 画面か幅を選び直したときに、選んだ変更点と開いた一覧を初めに戻す。
+const fresh = { side: '後', pick: 1, all: false, follow: false, kind: 'すべて' };
 
 function item(i) {
   const s = result.画面[i];
-  return el('button', { type: 'button', 'aria-current': String(i === state.screen), onclick: () => { Object.assign(state, { screen: i, width: 0, fixes: false, pick: 1, all: false, follow: false }); draw(); } },
-    el('span', { textContent: s.名前 }), s.修正 ? el('span', { className: 'fix', textContent: `修正 ${s.修正.length} 件` }) : null);
+  const many = Math.max(0, ...s.幅ごと.map((w) => w.変更点?.一覧.length ?? 0));
+  return el('button', { type: 'button', 'aria-current': String(i === state.screen), onclick: () => { Object.assign(state, fresh, { screen: i, width: 0, fixes: false }); draw(); } },
+    el('span', { textContent: s.名前 }), many ? el('span', { className: 'fix', textContent: `変更点 ${many}` }) : null);
 }
 function nav() {
   const out = [];
@@ -431,13 +485,6 @@ function zoom(srcs, label) {
   dialog.replaceChildren(el('div', { className: 'bar' }, el('button', { type: 'button', textContent: '閉じる', onclick: () => dialog.close() })), el('div', { className: 'full' }, ...imgs));
   dialog.showModal();
 }
-function shot(title, file, over, missing, width) {
-  if (!file) return el('section', {}, el('h3', { textContent: title }), el('p', { className: 'none', textContent: missing }));
-  const srcs = [data.images[file], ...(over ? [data.images[over]] : [])];
-  const button = el('button', { type: 'button', className: 'shot', title: '元の大きさで見る', onclick: () => zoom(srcs, title) }, ...srcs.map((src, n) => el('img', { src, alt: n ? '' : title, className: n ? 'over' : '' })));
-  button.style.maxWidth = `${width}px`;
-  return el('section', {}, el('h3', { textContent: title }), button);
-}
 // 修正は、文か、番号とファイルを持つ形。番号とファイルがあるときは、文の前と後ろに出す。
 const fixLine = (f) => (typeof f === 'string' ? el('li', { textContent: f }) : el('li', {}, el('b', { textContent: `番号 ${f.番号}` }), ` ${f.文}`, f.ファイル.length ? el('small', { textContent: f.ファイル.join('、') }) : null));
 function fixes(s) {
@@ -449,7 +496,8 @@ function fixes(s) {
     el('ol', { className: shown.every((f) => typeof f === 'string') ? '' : 'numbered' }, ...shown.map(fixLine)),
     rest > 0 ? el('button', { type: 'button', textContent: `残り ${rest} 件を開く`, onclick: () => { state.fixes = true; draw(); } }) : null);
 }
-const LIST = 20;
+const LIST = 12;
+const kinds = ['変わった', '増えた', '消えた'];
 const colorOf = { 変わった: 'edit', 消えた: 'gone', 増えた: 'born' };
 // 変更点の枠は、写真の幅を 100cqw とした長さで置く。写真が縮んでも、番号の字の大きさは変わらない。
 const place = (e, width, [x, y, w, h]) => {
@@ -474,52 +522,143 @@ function measure(kind, { 前: a, 後: b }, width, first) {
   }
   return out;
 }
-function marked(w) {
-  const layer = el('div', { className: 'layer', 'aria-hidden': 'true' });
+// 写真の上に置く、変更点の番号の枠。only に番号を渡すと、その変更点だけを置く。
+function layer(w, after, only) {
+  const out = el('div', { className: 'layer', 'aria-hidden': 'true' });
   for (const c of w.変更点.一覧) {
-    const on = c.番号 === state.pick;
+    if (only !== null && c.番号 !== only) continue;
+    const on = c.番号 === (only ?? state.pick);
     const kind = colorOf[c.種類];
     c.場所.forEach((p, n) => {
-      const spot = p.後 ?? p.前;
+      const spot = after ? p.後 ?? p.前 : p.前;
+      if (!spot) return;
       // 左に番号の字が入る空きがある低い部品は、番号を外の左に置いて、部品の中身に重ねない。
       const beside = spot[3] < 40 && spot[0] >= w.幅 * (w.幅 > 700 ? 0.018 : 0.055);
-      layer.append(place(el('span', { className: `mark ${kind}${on ? ' on' : ''}${beside ? ' beside' : ''}` }, el('b', { textContent: String(c.番号) })), w.幅, spot));
-      if (on) layer.append(...measure(kind, p, w.幅, n === 0));
+      out.append(place(el('span', { className: `mark ${kind}${on ? ' on' : ''}${beside ? ' beside' : ''}${after && p.後 ? '' : ' was'}` }, el('b', { textContent: String(c.番号) })), w.幅, spot));
+      if (on && after && only === null) out.append(...measure(kind, p, w.幅, n === 0));
     });
   }
-  const box = el('div', { className: 'marked' }, el('img', { src: data.images[w.後の写真], alt: '変わった部品に番号を付けた、作業の後の写真' }), layer);
+  return out;
+}
+// 作業の前か後の写真を 1 枚で見せ、ボタンで入れ替える。変更点があるときは、番号の枠を重ねる。
+function photo(w) {
+  const after = state.side === '後';
+  const file = after ? w.後の写真 : w.前の写真;
+  const title = `作業の${state.side}`;
+  const sides = el('div', { className: 'seg' }, ...['前', '後'].map((k) => el('button', { type: 'button', 'aria-pressed': String(state.side === k), textContent: `作業の${k}`, onclick: () => { state.side = k; draw(); } })));
+  if (!file) return el('section', { className: 'photo' }, sides, el('p', { className: 'none', textContent: w.理由 || '写真がない' }));
+  const over = after && state.paint ? w.違う所 : null;
+  const srcs = [data.images[file], ...(over ? [data.images[over]] : [])];
+  const button = el('button', { type: 'button', className: 'shot', title: '元の大きさで見る', onclick: () => zoom(srcs, title) }, ...srcs.map((src, n) => el('img', { src, alt: n ? '' : title, className: n ? 'over' : '' })));
+  const list = w.変更点?.一覧 ?? [];
+  const box = el('div', { className: 'marked' }, button, list.length ? layer(w, after, null) : null);
   box.style.maxWidth = `${w.幅}px`;
-  return el('section', { className: 'diff' }, el('h3', { textContent: '変更点' }), box);
+  const legend = kinds.filter((k) => list.some((c) => c.種類 === k)).map((k) => el('span', { className: colorOf[k], textContent: k }));
+  return el('section', { className: 'photo' }, sides, box, legend.length ? el('p', { className: 'legend' }, ...legend) : null);
 }
 const short = (t) => (t.length > 40 ? `${t.slice(0, 40)}…` : t || 'なし');
-const wording = (c) => (c.種類 === '消えた' ? '作業の後の画面にない' : c.種類 === '増えた' ? '作業の前の画面にない' : c.変更.map((x) => `${x.項目} ${short(x.前)} → ${short(x.後)}`).join('、'));
-function changes(w) {
+const isColor = (t) => /^(#[0-9a-f]{3,8}|rgba?\([0-9., %/]+\))$/i.test(t);
+// 色の値は、色の四角を値の前に置く。
+function value(t, full) {
+  const text = full ? t || 'なし' : short(t);
+  if (!isColor(t)) return [text];
+  const sw = el('i', { className: 'sw', 'aria-hidden': 'true' });
+  sw.style.background = t;
+  return [sw, text];
+}
+const wording = (c) => (c.種類 === '消えた' ? ['作業の後の画面にない'] : c.種類 === '増えた' ? ['作業の前の画面にない'] : c.変更.flatMap((x, n) => [`${n ? '、' : ''}${x.項目} `, ...value(x.前), ' → ', ...value(x.後)]));
+function changes(s, w) {
   if (!w.変更点) return w.違う所 || w.結果 === '変わった' ? el('p', { className: 'reason', textContent: '作業の前の証跡に部品の記録がないため、変更点を出せない。' }) : null;
   const list = w.変更点.一覧;
   const follow = w.変更点.つられて変わった部品;
-  const shown = state.all ? list : list.slice(0, LIST);
+  const has = kinds.filter((k) => list.some((c) => c.種類 === k));
+  if (!has.includes(state.kind)) state.kind = 'すべて';
+  const picked = state.kind === 'すべて' ? list : list.filter((c) => c.種類 === state.kind);
+  const shown = state.all ? picked : picked.slice(0, LIST);
   const names = [...new Set(follow)].map((n) => { const many = follow.filter((x) => x === n).length; return many > 1 ? `${n} ${many} か所` : n; });
+  const filter = has.length > 1 ? el('div', { className: 'seg' }, ...['すべて', ...has].map((k) => el('button', { type: 'button', 'aria-pressed': String(k === state.kind), textContent: `${k} ${k === 'すべて' ? list.length : list.filter((c) => c.種類 === k).length}`, onclick: () => { Object.assign(state, { kind: k, all: false }); draw(); } }))) : null;
   return el('section', { className: 'changes' }, el('h3', { textContent: `変更点 ${list.length} 件` }),
     list.length ? null : el('p', { textContent: follow.length ? '大きさ、色、文字が変わった部品はなく、位置か大きさがつられて変わった部品だけがある。' : '写真は違うが、部品の大きさ、色、文字、状態の違いは見つからなかった。違う所は、色を付けて確かめられる。' }),
-    el('div', { className: 'items' }, ...shown.map((c) => el('button', { type: 'button', 'aria-pressed': String(c.番号 === state.pick), onclick: () => { state.pick = c.番号; draw(); } },
+    filter,
+    el('div', { className: 'items' }, ...shown.map((c) => el('button', { type: 'button', 'aria-pressed': String(c.番号 === state.pick), onclick: () => { state.pick = c.番号; draw(); detail(s, w, picked, c); } },
       el('b', { className: `no ${colorOf[c.種類]}`, textContent: String(c.番号) }),
-      el('span', {}, el('strong', {}, c.種類 === '変わった' ? '' : el('span', { className: colorOf[c.種類], textContent: `${c.種類} ` }), c.部品), el('span', { textContent: wording(c) }), c.場所.length > 1 ? el('small', { textContent: `同じ変更 ${c.場所.length} か所` }) : null)))),
-    list.length > shown.length ? el('button', { type: 'button', textContent: `残り ${list.length - shown.length} 件の変更点を開く`, onclick: () => { state.all = true; draw(); } }) : null,
+      el('span', {}, el('strong', {}, c.種類 === '変わった' ? null : el('span', { className: `so-tag so-tag-${c.種類 === '増えた' ? 'ok' : 'fix'}`, textContent: c.種類 }), c.部品), el('span', {}, ...wording(c)), c.場所.length > 1 ? el('small', { textContent: `同じ変更 ${c.場所.length} か所` }) : null),
+      el('span', { className: 'go', 'aria-hidden': 'true', textContent: '›' })))),
+    picked.length > shown.length ? el('button', { type: 'button', textContent: `残り ${picked.length - shown.length} 件の変更点を開く`, onclick: () => { state.all = true; draw(); } }) : null,
     follow.length ? el('button', { type: 'button', className: 'follow', 'aria-expanded': String(state.follow), textContent: `位置か大きさがつられて変わった部品 ${follow.length} 件を${state.follow ? '閉じる' : '開く'}`, onclick: () => { state.follow = !state.follow; draw(); } }) : null,
     follow.length && state.follow ? el('p', { textContent: names.join('、') }) : null);
 }
+// 部品の周りの、切り出す範囲。左、上、幅、高さの順。
+function around(rect, w) {
+  const pad = 12;
+  const x0 = Math.max(0, rect[0] - pad);
+  const y0 = Math.max(0, rect[1] - pad);
+  return [x0, y0, Math.min(w.幅, rect[0] + rect[2] + pad) - x0, rect[1] + rect[3] + pad - y0];
+}
+// 切り出した範囲が、決まった大きさに入る倍率。作業の前と後は、小さいほうの倍率にそろえる。
+const fit = (rects, w) => Math.min(3, ...rects.map((r) => around(r, w)).flatMap(([, , cw, ch]) => [Math.min(400, innerWidth - 96) / cw, 220 / ch]));
+// 部品の周りだけを、写真から切り出して拡大する。部品の幅に、寸法の線を付ける。
+function crop(title, file, rect, w, kind, scale, extra) {
+  const [x0, y0, cw, ch] = around(rect, w);
+  const px = (v) => `${v * scale}px`;
+  const inner = el('div', { className: 'cropin' }, el('img', { src: data.images[file], alt: title }),
+    el('div', { className: 'layer', 'aria-hidden': 'true' }, place(el('span', { className: `mark ${kind} on` }), w.幅, rect), ...extra));
+  Object.assign(inner.style, { width: px(w.幅), left: px(-x0), top: px(-y0) });
+  const box = el('div', { className: 'crop' }, inner);
+  Object.assign(box.style, { width: px(cw), height: px(ch) });
+  const dim = el('div', { className: 'dim', 'aria-hidden': 'true' });
+  Object.assign(dim.style, { marginLeft: px(rect[0] - x0), width: px(rect[2]) });
+  return el('figure', { className: 'cropbox' }, el('figcaption', { textContent: `${title}(${Number(scale.toFixed(1))} 倍)` }), box, dim,
+    el('p', { className: 'so-sub', textContent: `幅 ${Math.round(rect[2])}、高さ ${Math.round(rect[3])}` }));
+}
+// 変更点 1 件の詳細を、モーダルに出す。list は、一覧に出ている変更点の並び。
+function detail(s, w, list, c) {
+  const dialog = document.getElementById('detail');
+  const kind = colorOf[c.種類];
+  const at = list.indexOf(c);
+  const go = (step) => { const next = list[at + step]; state.pick = next.番号; if (at + step >= LIST) state.all = true; draw(); detail(s, w, list, next); (dialog.querySelector(step > 0 ? '.next' : '.prev') ?? dialog.querySelector('.close')).focus(); };
+  const items = c.変更.map((x) => x.項目);
+  const title = c.種類 === '増えた' ? `${c.部品}が増えた` : c.種類 === '消えた' ? `${c.部品}が消えた` : `${c.部品}の${items.slice(0, 3).join('、')}${items.length > 3 ? 'など' : ''}が変わった`;
+  const p = c.場所[0];
+  const sides = [p.前 && w.前の写真 ? ['作業の前', w.前の写真, p.前, []] : null, p.後 && w.後の写真 ? ['作業の後', w.後の写真, p.後, measure(kind, p, w.幅, false)] : null].filter(Boolean);
+  const scale = fit(sides.map((x) => x[2]), w);
+  const crops = sides.map(([name, photoFile, rect, extra]) => crop(name, photoFile, rect, w, kind, scale, extra));
+  const chips = c.変更.filter((x) => isColor(x.前) || isColor(x.後)).map((x) => el('div', { className: 'chips' }, el('span', { textContent: x.項目 }),
+    ...[x.前, x.後].flatMap((v, n) => [n ? el('span', { 'aria-hidden': 'true', textContent: '→' }) : null, el('span', { className: 'chip' }, ...value(v, true))])));
+  const after = Boolean(w.後の写真);
+  const file = after ? w.後の写真 : w.前の写真;
+  const where = file ? el('div', { className: 'marked' }, el('img', { src: data.images[file], alt: `変更点の位置を示した、${after ? '作業の後' : '作業の前'}の写真`, className: 'shot' }), layer(w, after, c.番号)) : null;
+  const table = c.変更.length ? el('table', { className: 'so-table' },
+    el('thead', {}, el('tr', {}, ...['項目', '作業の前', '作業の後'].map((t) => el('th', { scope: 'col', textContent: t })))),
+    el('tbody', {}, ...c.変更.map((x) => el('tr', {}, el('th', { scope: 'row', textContent: x.項目 }), el('td', {}, ...value(x.前, true)), el('td', {}, ...value(x.後, true)))))) : el('p', {}, ...wording(c));
+  const widths = s.幅ごと.filter((x) => x.変更点?.一覧.some((o) => o.部品 === c.部品 && o.種類 === c.種類)).map((x) => x.幅);
+  dialog.replaceChildren(el('div', { className: 'sheet' },
+    el('div', { className: 'dhead' }, el('b', { className: `no ${kind} on`, textContent: String(c.番号) }),
+      el('div', {}, el('h2', { id: 'detail-title', textContent: title }), el('p', { className: 'where' }, el('span', { textContent: s.名前 }), s.名前 !== s.パス ? el('span', { textContent: s.パス }) : null, el('span', { textContent: `幅 ${w.幅}px` }))),
+      el('button', { type: 'button', className: 'close', textContent: '閉じる', onclick: () => dialog.close() })),
+    el('div', { className: 'dbody' },
+      el('div', {}, crops.length ? el('div', { className: 'crops' }, ...crops) : null, ...chips, where ? el('h3', { textContent: '画面の中の位置' }) : null, where),
+      el('div', {}, table,
+        c.場所.length > 1 ? el('h3', { textContent: '同じ変更の数' }) : null, c.場所.length > 1 ? el('p', { textContent: `${c.場所.length} か所` }) : null,
+        widths.length > 1 ? el('h3', { textContent: '同じ部品が変わった幅' }) : null, widths.length > 1 ? el('p', { className: 'same' }, ...widths.map((x) => el('span', { textContent: `幅 ${x}px` }))) : null)),
+    el('div', { className: 'dfoot' }, el('span', { className: 'so-sub', textContent: `${list.length} 件のうち ${at + 1} 件目` }),
+      at > 0 ? el('button', { type: 'button', className: 'prev', textContent: '前の変更点を見る', onclick: () => go(-1) }) : null,
+      at < list.length - 1 ? el('button', { type: 'button', className: 'next so-btn-primary', textContent: '次の変更点を見る', onclick: () => go(1) }) : null)));
+  dialog.setAttribute('aria-labelledby', 'detail-title');
+  if (!dialog.open) dialog.showModal();
+}
+// モーダルの外の暗い所を押すと、モーダルを閉じる。
+document.getElementById('detail').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 function panel() {
   const s = result.画面[state.screen];
   const w = s.幅ごと[state.width];
-  const tools = s.幅ごと.map((x, n) => el('button', { type: 'button', 'aria-pressed': String(n === state.width), textContent: `幅 ${x.幅}px`, onclick: () => { Object.assign(state, { width: n, pick: 1, all: false, follow: false }); draw(); } }));
-  if (w.違う所) tools.push(el('button', { type: 'button', className: 'paint', 'aria-pressed': String(state.paint), textContent: '違う所に色を付ける', onclick: () => { state.paint = !state.paint; draw(); } }));
-  const missing = w.理由 || '写真がない';
+  const tools = s.幅ごと.map((x, n) => el('button', { type: 'button', 'aria-pressed': String(n === state.width), textContent: `幅 ${x.幅}px`, onclick: () => { Object.assign(state, fresh, { width: n }); draw(); } }));
+  if (w.違う所) tools.push(el('button', { type: 'button', className: 'paint', 'aria-pressed': String(state.paint), textContent: '違う所に色を付ける', onclick: () => { state.paint = !state.paint; if (state.paint) state.side = '後'; draw(); } }));
+  const list = changes(s, w);
   return [
     el('div', { className: 'head' }, el('div', {}, el('h2', { textContent: s.名前 }), s.名前 !== s.パス ? el('p', { className: 'path', textContent: s.パス }) : null), el('div', { className: 'tools' }, ...tools)),
     w.理由 ? el('p', { className: 'reason', textContent: w.結果 === '比べられない' ? `比べられない理由: ${w.理由}` : w.理由 }) : null,
-    el('div', { className: `pair${w.変更点?.一覧.length ? ` three${w.幅 > 700 ? ' wide' : ''}` : ''}` }, shot('作業の前', w.前の写真, null, missing, w.幅), shot('作業の後', w.後の写真, state.paint ? w.違う所 : null, missing, w.幅), w.変更点?.一覧.length ? marked(w) : null),
-    changes(w),
-    fixes(s),
+    el('div', { className: `view${list ? '' : ' solo'}` }, photo(w), list, fixes(s)),
   ].filter(Boolean);
 }
 function draw() {

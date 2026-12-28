@@ -43,12 +43,15 @@ ${asset('skill-output-theme.js')}</script>
 </head>
 <body>
 <header>
+<div>
 <h1>作業の前後のレポート</h1>
 <div class="times"><span>作業の前 ${escape(result.前の日時)}</span><span>作業の後 ${escape(result.後の日時)}</span></div>
+</div>
 <div class="counts"><span>変わった画面 ${count('変わった')}</span><span>比べられない画面 ${count('比べられない')}</span><span>変わらない画面 ${count('変わらない')}</span></div>
 </header>
 ${result.反映されていない疑い ? '<p class="warn">直しが画面に反映されていない疑いがあります。変わった画面が 1 つもありません。</p>\n' : ''}${unplacedSection(result.撮った画面にない修正)}<div class="layout"><nav></nav><main></main></div>
 <dialog id="zoom"></dialog>
+<dialog id="detail"></dialog>
 <script type="application/json" id="data">${json}</script>
 <script>
 ${asset('report.js')}</script>
