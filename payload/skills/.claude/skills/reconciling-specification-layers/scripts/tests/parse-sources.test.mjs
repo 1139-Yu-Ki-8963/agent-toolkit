@@ -106,6 +106,21 @@ try {
   assert.equal(db2.prepare('SELECT COUNT(*) AS n FROM run').get().n, 2);
   db2.close();
 
+  // 前の回の spec.db がないのに、コードかテストに仕様の番号があるときは、終了コード 1 で場所と番号を出す。前の回があれば止めない
+  for (const [name, rel, text] of [['code', 'src/n.ts', '// @impl DD-00001\nexport function n() {\n}\n'], ['test', 'tests/unit/n.test.ts', "test('[REQ-0001] n', () => {\n});\n"]]) {
+    const nroot = path.join(tmp, `no-${name}`);
+    put(nroot, 'docs/要件/a.md', '# a\n\n要件の文です。\n');
+    fs.mkdirSync(path.join(nroot, 'src'), { recursive: true });
+    fs.mkdirSync(path.join(nroot, 'tests'), { recursive: true });
+    put(nroot, rel, text);
+    const args = ['--docs', path.join(nroot, 'docs'), '--code', path.join(nroot, 'src'), '--tests', path.join(nroot, 'tests')];
+    const stopped = run(path.join(tmp, `wn-${name}`), ...args);
+    assert.equal(stopped.status, 1);
+    assert.match(stopped.stderr, /理由: 前の回の spec\.db がないのに.*(DD-00001|REQ-0001)/);
+    assert.match(stopped.stderr, /ユーザーが次にすること: /);
+    const kept = run(path.join(tmp, `wp-${name}`), ...args, '--prev', path.join(w, 'spec.db'));
+    assert.equal(kept.status, 0, kept.stderr);
+  }
   // 要件が 0 件のときは終了コード 1 で、理由とユーザーが次にすることを出す
   const empty = path.join(tmp, 'empty');
   fs.mkdirSync(path.join(empty, 'docs', '基本設計'), { recursive: true });
