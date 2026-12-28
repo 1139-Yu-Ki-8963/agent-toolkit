@@ -152,8 +152,88 @@
       "rules": []
     },
     {
-      "name": "画面を DESIGN.md と規格で検査して直す",
-      "line": "画面を DESIGN.md で照合して頼んだ指摘だけを直し、ブラウザで表示した画面を axe-core で WCAG(世界基準のアクセシビリティの規格)の観点で検査し、前回の画面の写真と比べて見た目の差を見つける。",
+      "name": "画面を DESIGN.md で検査して直す",
+      "line": "画面のファイルを DESIGN.md で照合し、頼んだ指摘だけを直す。画面の写真でも確かめるときは、先に E2E テストの準備の一式を作る。",
+      "target": "UI",
+      "stage": "作業のたびに使う",
+      "folder": "skills",
+      "flow": [
+        {
+          "s": "generating-e2e-users-template",
+          "prep": true,
+          "only": "画面のパスを添えて、写真でも確かめるときだけ"
+        },
+        {
+          "human": "users.env にパスワードを入れる",
+          "prep": true,
+          "changes": [
+            [
+              "ファイル",
+              "e2e/secrets/users.env",
+              "利用者ごとのパスワードを追記する"
+            ]
+          ],
+          "only": "画面のパスを添えて、写真でも確かめるときだけ"
+        },
+        {
+          "s": "setting-up-e2e-test-harness",
+          "prep": true,
+          "only": "画面のパスを添えて、写真でも確かめるときだけ"
+        },
+        "checking-ui-against-design-md",
+        "fixing-ui-against-design-md",
+        {
+          "s": "recording-screen-changes",
+          "only": "fixing-ui-against-design-md が、直す前と後の画面を撮るときに呼ぶ部品。E2E テストの準備がないときは撮らない",
+          "part": true
+        }
+      ],
+      "finals": [
+        "直した画面のファイル",
+        "直さないと決めた箇所の一覧",
+        "直した行.json"
+      ],
+      "rules": [],
+      "after": [
+        "プロジェクトにデザインの仕組み(DESIGN.md と lint の hook)を入れる"
+      ]
+    },
+    {
+      "name": "画面のアクセシビリティを axe-core で検査する",
+      "line": "ブラウザで表示した画面を axe-core で WCAG(世界基準のアクセシビリティの規格)の観点で検査し、違反と要確認の一覧を出す。画面をパスで頼むときは、先に E2E テストの準備の一式を作る。",
+      "target": "UI",
+      "stage": "作業のたびに使う",
+      "folder": "skills",
+      "flow": [
+        {
+          "s": "generating-e2e-users-template",
+          "prep": true,
+          "only": "画面を URL でなく、パスで頼むときだけ"
+        },
+        {
+          "human": "users.env にパスワードを入れる",
+          "prep": true,
+          "changes": [
+            [
+              "ファイル",
+              "e2e/secrets/users.env",
+              "利用者ごとのパスワードを追記する"
+            ]
+          ],
+          "only": "画面を URL でなく、パスで頼むときだけ"
+        },
+        {
+          "s": "setting-up-e2e-test-harness",
+          "prep": true,
+          "only": "画面を URL でなく、パスで頼むときだけ"
+        },
+        "checking-ui-accessibility-with-axe-core"
+      ],
+      "rules": []
+    },
+    {
+      "name": "画面の見た目の差を前回の写真と比べて見つける",
+      "line": "画面の写真を撮って前回の写真と比べ、見た目の差をレポートにする。先に E2E テストの準備の一式を作る。",
       "target": "UI",
       "stage": "作業のたびに使う",
       "folder": "skills",
@@ -177,26 +257,9 @@
           "s": "setting-up-e2e-test-harness",
           "prep": true
         },
-        "checking-ui-against-design-md",
-        "fixing-ui-against-design-md",
-        {
-          "s": "recording-screen-changes",
-          "only": "fixing-ui-against-design-md が、直す前と後の画面を撮るときに呼ぶ部品。E2E テストの準備がないときは撮らない",
-          "part": true
-        },
-        {
-          "s": "checking-ui-accessibility-with-axe-core",
-          "only": "照合を流さなくても単独で使える"
-        },
-        {
-          "s": "reconciling-ui-screenshots",
-          "only": "照合を流さなくても単独で使える"
-        }
+        "reconciling-ui-screenshots"
       ],
-      "rules": [],
-      "after": [
-        "プロジェクトにデザインの仕組み(DESIGN.md と lint の hook)を入れる"
-      ]
+      "rules": []
     },
     {
       "name": "繰り返し出た画面の指摘を DESIGN.md の規則に反映する仕組みを取り入れる",
@@ -211,7 +274,7 @@
       "rules": [],
       "after": [
         "プロジェクトにデザインの仕組み(DESIGN.md と lint の hook)を入れる",
-        "画面を DESIGN.md と規格で検査して直す"
+        "画面を DESIGN.md で検査して直す"
       ]
     },
     {
