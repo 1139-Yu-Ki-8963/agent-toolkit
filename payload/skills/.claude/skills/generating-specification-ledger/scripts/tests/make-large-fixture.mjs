@@ -42,14 +42,14 @@ export function makeLargeFixture(root) {
     const ddRows = [];
     for (let i = 0; i < counts[fi]; i++) {
       const req = ++r;
-      const reqNo = `REQ-${pad(req, 4)}`;
+      const reqNo = `R-${req}`;
       add(`docs/要件/${nn}_${f}.md`, `| R-${req} | ${sentence(f, req)} |\n`);
       // 下の割合(0.035、0.97、0.02、0.95)で、下流につながらない記載を少しだけ混ぜるため、乱数で分ける
       const reqRoll = rnd();
       if (reqRoll >= 0.035) {
         for (let j = int(1, 2); j > 0; j--) {
           const bd = ++b;
-          const bdNo = `BD-${pad(bd, 4)}`;
+          const bdNo = `B-${bd}`;
           add(`docs/基本設計/${nn}_${f}.md`, `| B-${bd} | ${sentence(f, bd + 3)}。根拠: R-${req} |\n`);
           if (rnd() < 0.97) test(`tests/integration/${nn}-${f}.test.ts`, bdNo, f, bd);
           if (rnd() >= 0.02) for (let k = int(1, 4); k > 0; k--) ddRows.push({ bd, text: sentence(f, bd * 5 + k) });
@@ -64,7 +64,7 @@ export function makeLargeFixture(root) {
       const doc = `docs/詳細設計/${nn}_${f}/処理${pad(Math.floor(i / per) + 1, 2)}.md`;
       if (!files.has(doc)) add(doc, `# ${f}の処理 ${Math.floor(i / per) + 1}\n\n## 処理\n\n| 番号 | 処理 |\n|---|---|\n`);
       add(doc, `| P-${x.dd} | ${x.text}。根拠: B-${x.bd} |\n`);
-      const ddNo = `DD-${pad(x.dd, 5)}`;
+      const ddNo = `P-${x.dd}`;
       // 下の割合(0.025、0.96)で、関数かテストを持たない詳細設計を少しだけ混ぜるため、乱数で分ける
       if (rnd() >= 0.025) for (let m = int(1, 3); m > 0; m--) add(`src/${nn}-${f}/mod${pad(int(1, 25), 2)}.ts`, fn(`fn${++fnNo}`, ddNo, int(25, 60)));
       if (rnd() < 0.96) test(`tests/unit/${nn}-${f}/mod${pad(int(1, 25), 2)}.test.ts`, ddNo, f, x.dd);

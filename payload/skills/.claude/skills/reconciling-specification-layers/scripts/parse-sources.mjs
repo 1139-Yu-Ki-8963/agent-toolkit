@@ -3,10 +3,10 @@
 // 引数: "<一時フォルダのパス>" --docs "<設計の文書のフォルダ>" --code "<コードのフォルダ>" --tests "<テストのフォルダ>" [--config "<文書の読み方の設定.json>"] [--prev "<前の回の spec.db>"]
 // 読むもの: 設計の文書、コード、テストのフォルダの下のファイル、設定のファイル、設定のファイルを受けたときの形のファイル ../references/文書の読み方の設定.schema.json と ../.tools/node_modules(Ajv 一式。環境変数 SKILL_DATA_CHECK_TOOLS があるときはそのフォルダの node_modules)、前の回の spec.db
 // 書くもの: <一時フォルダのパス>/spec.db(前の回の spec.db の写しに今の回を追加したもの。前の回がなければ新しい spec.db)。標準出力に JSON({"文書の記載の件数", "関数の件数", "テストケースの件数", "読めなかった資料の件数", "要件の記載の件数"})。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行。設定のファイルを受けたときは、環境変数 TMPDIR の下に、形を確かめる一時のファイルを作り、終わる前に消す
-// 終了コード: 0 は書いた。1 は要件の記載が 0 件か、フォルダと前の回の spec.db を読めないか、文書の読み方の設定が読めないか形に合わないか、設定の形を確かめる Ajv を読めない。2 は引数の誤り。5 は node:sqlite を使えない
+// 終了コード: 0 は書いた。1 は要件の記載が 0 件か、前の回の spec.db がないのにコードかテストに仕様の番号があるか、フォルダと前の回の spec.db を読めないか、文書の読み方の設定が読めないか形に合わないか、設定の形を確かめる Ajv を読めない。2 は引数の誤り。5 は node:sqlite を使えない
 import fs from 'node:fs';
 import path from 'node:path';
-import { LAYERS, TEST_LEVELS, LedgerError, addRun, createLedger, ensureWorkTables, fingerprint, guard, isMain, openLedger, readReadingConfig } from './ledger-db.mjs';
+import { LAYERS, SPEC_NO_PATTERN, TEST_LEVELS, LedgerError, addRun, createLedger, ensureWorkTables, fingerprint, guard, isMain, openLedger, readReadingConfig } from './ledger-db.mjs';
 
 const DOC_EXT = new Set(['.md', '.markdown', '.txt']);
 const CODE_EXT = new Set(['.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx']);
@@ -215,6 +215,12 @@ export function scanTests(text) {
   return out;
 }
 
+// コードの関数の直前のコメントとテストの名前に、仕様の番号(REQ-、BD-、DD-)を書いた場所を返す。文書の番号(P-01 など)は数えない
+export function specNoRefs(db) {
+  const rows = [...db.prepare('SELECT file, line, ref_raw FROM code_symbol WHERE ref_raw IS NOT NULL ORDER BY file, line').all(), ...db.prepare('SELECT file, line, ref_raw FROM test_case WHERE ref_raw IS NOT NULL ORDER BY file, line').all()];
+  return rows.flatMap((r) => r.ref_raw.split(',').filter((t) => SPEC_NO_PATTERN.test(t)).map((t) => `${r.file}:${r.line} の ${t}`));
+}
+
 // ---- 全体 ----
 // OS によらず、spec.db に同じパスの文字を書くため、区切りを「/」にそろえる
 const POSIX = (p) => p.split(path.sep).join('/');
@@ -350,8 +356,14 @@ function main() {
   ensureWorkTables(db);
   addRun(db, JSON.stringify(reading));
   const c = parseSources(db, { docsDir: path.resolve(a.named['--docs']), codeDir: path.resolve(a.named['--code']), testsDir: path.resolve(a.named['--tests']), reading });
+  // 前の回がないと番号を振り直すので、コードとテストに書いた番号が別の仕様を指すのを防ぐ
+  const stale = prev ? [] : specNoRefs(db);
   db.close();
   console.log(JSON.stringify({ 文書の記載の件数: c.entries, 関数の件数: c.functions, テストケースの件数: c.tests, 読めなかった資料の件数: c.unreadable, 要件の記載の件数: c.requirements }));
   if (c.requirements === 0) throw new LedgerError(1, '要件の記載が 0 件', '設計の文書のフォルダの下の要件のフォルダに、要件の文書を置くか、文書の読み方の設定の「文書のフォルダ」を確かめてから、もう一度実行する');
+  if (stale.length > 0) {
+    const shown = stale.slice(0, 5).join('、') + (stale.length > 5 ? `、ほか ${stale.length - 5} 件` : '');
+    throw new LedgerError(1, `前の回の spec.db がないのに、コードかテストに仕様の番号がある(${shown})`, '前の回の spec.db を仕様管理のフォルダの直下に置くか、コードとテストの番号を設計の文書に書いた番号に直してから、もう一度実行する');
+  }
 }
 if (isMain(import.meta.url)) guard(main);

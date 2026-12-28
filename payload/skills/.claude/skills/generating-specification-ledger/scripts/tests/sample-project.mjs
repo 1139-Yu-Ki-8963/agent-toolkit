@@ -75,25 +75,21 @@ export const NOT_WRITTEN = 'R-202';
 export const UNDECIDED = 'R-601';
 
 const table = (head, rows) => [`| 番号 | ${head} | 根拠 |`, '|---|---|---|', ...rows.map(([no, text, up]) => `| ${no} | ${text} | ${up ? `根拠: ${up}` : 'なし'} |`), ''];
-const testFile = (rows, upper) => rows.map(([ref, name]) => `test('[${upper(ref)}] ${name}', () => {\n  run();\n});\n`).join('\n');
+const testFile = (rows) => rows.map(([ref, name]) => `test('[${ref}] ${name}', () => {\n  run();\n});\n`).join('\n');
 
 // withE2e を false にすると、総合テストをまだ書いていないプロジェクトになる(総合テストの列が対象外)
 export function writeSampleProject(root, { withE2e = true } = {}) {
+  // 前の回の spec.db がない見本なので、コードとテストには、設計の文書に書いた番号を書く
   // 仕様の番号は、読む順(ファイルの名前の順)に振られるので、ファイルの名前の頭に順番を付ける
-  const no = (list, ref, prefix, width) => `${prefix}-${String(list.findIndex((x) => x[0] === ref) + 1).padStart(width, '0')}`;
-  const all = (key) => FEATURES.flatMap((f) => f[key]);
-  const reqNo = (r) => no(all('req'), r, 'REQ', 4);
-  const bdNo = (b) => no(all('bd'), b, 'BD', 4);
-  const ddNo = (p) => no(all('dd'), p, 'DD', 5);
   FEATURES.forEach((f, i) => {
     const head = `${i + 1}_${f.name}.md`;
     put(root, `docs/要件/${head}`, [`# ${f.name}`, '', '## 要件', '', ...table('要件', f.req)].join('\n'));
     if (f.bd.length) put(root, `docs/基本設計/${head}`, [`# ${f.name}`, '', '## 設計', '', ...table('設計', f.bd)].join('\n'));
     if (f.dd.length) put(root, `docs/詳細設計/${head}`, [`# ${f.name}`, '', '## 処理', '', ...table('処理', f.dd)].join('\n'));
-    if (f.code.length) put(root, `src/${i + 1}.ts`, f.code.map(([p, name]) => `// @impl ${ddNo(p)}\nexport function ${name}() {\n  return true;\n}\n`).join('\n'));
-    if (f.unit.length) put(root, `tests/unit/${i + 1}.test.ts`, testFile(f.unit, ddNo));
-    if (f.it.length) put(root, `tests/integration/${i + 1}.test.ts`, testFile(f.it, bdNo));
-    if (withE2e && f.e2e.length) put(root, `tests/e2e/${i + 1}.spec.ts`, testFile(f.e2e, reqNo));
+    if (f.code.length) put(root, `src/${i + 1}.ts`, f.code.map(([p, name]) => `// @impl ${p}\nexport function ${name}() {\n  return true;\n}\n`).join('\n'));
+    if (f.unit.length) put(root, `tests/unit/${i + 1}.test.ts`, testFile(f.unit));
+    if (f.it.length) put(root, `tests/integration/${i + 1}.test.ts`, testFile(f.it));
+    if (withE2e && f.e2e.length) put(root, `tests/e2e/${i + 1}.spec.ts`, testFile(f.e2e));
   });
   // 仕様につながらない関数とテスト(列の見出しを押すと、一覧に出る)
   // 承認の候補を 11 件以上にして、組に分ける表示の見本も出す

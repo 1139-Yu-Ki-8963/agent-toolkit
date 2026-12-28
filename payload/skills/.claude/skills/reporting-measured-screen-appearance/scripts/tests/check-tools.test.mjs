@@ -11,11 +11,13 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { baseCommand, hasCommand, installCommands, questionNotes, readTools } from '../check-tools.mjs';
+import { baseCommand, hasCommand, installCommands, questionNotes, readTools, sharedTools } from '../check-tools.mjs';
 
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'check-tools.mjs');
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-tools-')));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+// 共有の置き場がない PC の動きを確かめるテストが、この PC の共有の置き場を読まないようにする
+process.env.SKILL_TOOLS_SHARED = path.join(tmp, '共有の置き場なし');
 
 const HEAD = '## 前提ツール\n\n| ツール | 区分 | 版 | 有無を見るファイル | そのツールのコマンドを実行する step |\n|---|---|---|---|---|\n';
 const BASE = '| node | 前提 | なし | なし | 1-2 |\n| npm | 前提 | なし | なし | 1-4 |\n';
@@ -174,4 +176,46 @@ test('引数の誤りと、読めない SKILL.md と、表のない SKILL.md は
     assert.equal(r.status, 2, args.join(' '));
     assert.match(r.stderr, /^理由: .+ユーザーが次にすること: .+/);
   }
+});
+
+test('共有の置き場があるときは、.tools/node_modules をリンクにし、npm のコマンドを出さない', () => {
+  const shared = path.join(tmp, 'shared');
+  const at = path.join(shared, 'node_modules', 'ajv');
+  fs.mkdirSync(path.join(at, 'dist'), { recursive: true });
+  fs.writeFileSync(path.join(at, 'dist', 'ajv.js'), '');
+  fs.writeFileSync(path.join(at, 'package.json'), JSON.stringify({ name: 'ajv', version: '8.20.0' }));
+  const env = { ...process.env, SKILL_TOOLS_SHARED: shared };
+  assert.equal(sharedTools(env), shared.split(path.sep).join('/'));
+  assert.equal(sharedTools({ SKILL_TOOLS_SHARED: path.join(tmp, 'ない') }), null);
+  const runShared = (...args) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8', env });
+
+  const ok = skill(BASE + own('ajv', '8.20.0', '`dist/ajv.js`'));
+  const r = runShared(ok);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /不足しているツール: なし/);
+  assert.equal(fs.realpathSync(path.join(ok, '.tools', 'node_modules')), fs.realpathSync(path.join(shared, 'node_modules')));
+  assert.equal(fs.readFileSync(path.join(ok, '.tools', '.gitignore'), 'utf8'), '*\n');
+  const p = runShared(ok, '--prepare');
+  assert.equal(p.status, 0);
+  assert.equal(p.stdout, '');
+
+  // 共有の置き場にないツールと、版が違うツールは、npm のコマンドを出さずに 2 で止まる
+  const lack = skill(BASE + own('ajv', '8.20.0', '`dist/ajv.js`') + own('mustache', '4.2.0', 'mustache.js'));
+  for (const mode of [[], ['--prepare']]) {
+    const m = runShared(lack, ...mode);
+    assert.equal(m.status, 2);
+    assert.match(m.stderr, /理由: mustache が、この PC のツールの共有の置き場 .* にないか、版が違う。ユーザーが次にすること: .*flake\.nix に宣言して適用する/);
+    assert.doesNotMatch(m.stdout, /npm install/);
+  }
+
+  // 前に npm で入れた .tools/node_modules は、リンクに替えずに、そのまま使う
+  const old = skill(BASE + own('mustache', '4.2.0', 'mustache.js'));
+  put(old, 'mustache', '4.2.0', 'mustache.js');
+  assert.equal(runShared(old).status, 0);
+  assert.equal(fs.lstatSync(path.join(old, '.tools', 'node_modules')).isSymbolicLink(), false);
+
+  // スキルごとのツールを持たないスキルには、.tools を作らない
+  const none = skill(BASE);
+  assert.equal(runShared(none).status, 0);
+  assert.equal(fs.existsSync(path.join(none, '.tools')), false);
 });

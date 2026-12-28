@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // 目的: SKILL.md の章「## 前提ツール」の表のツールが、表の版でそろっているかを確かめ、足りないツールと、入れるコマンドを出す。インストールのコマンドは、出すだけで実行しない
 // 引数: "<SKILL.md があるフォルダ>" [--prepare(ツールのフォルダを作り、入れるコマンドを出す) | --installed(入れたあとに確かめ直す) | --installed-again(追加のコマンドのあとに確かめ直す)]
-// 読むもの: <SKILL.md があるフォルダ> の SKILL.md、assets/tools.package.json(あるときだけ)、.tools/ の下の、ツールの package.json と有無を見るファイル
-// 書くもの: --prepare のときだけ、<SKILL.md があるフォルダの実体>/.tools/ の .gitignore と、assets/tools.package.json があるときの package.json
-// 終了コード: 0 はそろっている(--prepare では、コマンドを出せた)。1 は、足りないか版が違うツールがある。3 は、--installed で、追加のコマンドの実行が要る。2 は、引数の誤りか、確かめられないか、入れるコマンドを出せない
+// 読むもの: <SKILL.md があるフォルダ> の SKILL.md、assets/tools.package.json(あるときだけ)、.tools/ の下の、ツールの package.json と有無を見るファイル。共有の置き場(Nix がソフトを管理する PC の /run/current-system/sw/share/skill-tools。環境変数 SKILL_TOOLS_SHARED で替えられる)の node_modules
+// 書くもの: --prepare のときだけ、<SKILL.md があるフォルダの実体>/.tools/ の .gitignore と、assets/tools.package.json があるときの package.json。共有の置き場があるときは、どの引数でも、.tools/ の .gitignore と、共有の置き場の node_modules へのリンク .tools/node_modules(ないときだけ)
+// 終了コード: 0 はそろっている(--prepare では、コマンドを出せた)。1 は、足りないか版が違うツールがある。3 は、--installed で、追加のコマンドの実行が要る。2 は、引数の誤りか、確かめられないか、入れるコマンドを出せないか、共有の置き場があるのに、足りないか版が違うツールがある
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -15,6 +15,12 @@ const BROWSER = '@playwright/browser-chromium';
 const slash = (p) => p.split(path.sep).join('/');
 class Stop extends Error {}
 const stop = (reason, next) => { throw new Stop(`理由: ${reason}。ユーザーが次にすること: ${next}`); };
+// Nix がソフトを管理する PC の、スキルごとのツールの共有の置き場。この置き場がある PC では、npm のコマンドを出さずに、この置き場だけを使う
+const SHARED = '/run/current-system/sw/share/skill-tools';
+export function sharedTools(env = process.env) {
+  const dir = env.SKILL_TOOLS_SHARED || SHARED;
+  return fs.existsSync(path.join(dir, 'node_modules')) ? slash(dir) : null;
+}
 const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
 
 // 前提ツールの表の行を、ツール、区分、版、有無を見るファイル(どれか 1 つがあればよい)にする
@@ -110,6 +116,14 @@ function makeFolder(tools, seed) {
   } catch (e) { stop(`ツールのフォルダを作れない(${e.message})`, `${tools} に書けるかを確かめてから、もう一度実行する`); }
 }
 
+// スキルの .tools/node_modules を、共有の置き場の node_modules へのリンクにする。前からある .tools/node_modules は、そのまま使う
+function linkShared(tools, shared) {
+  const modules = path.join(tools, 'node_modules');
+  if (fs.lstatSync(modules, { throwIfNoEntry: false })) return;
+  makeFolder(tools);
+  try { fs.symlinkSync(`${shared}/node_modules`, modules, 'dir'); } catch (e) { stop(`${slash(modules)} を、共有の置き場 ${shared} へのリンクにできない(${e.message})`, `${tools} に書けるかを確かめてから、もう一度実行する`); }
+}
+
 function main([folder, mode, ...rest]) {
   if (!folder || rest.length || (mode && !['--prepare', '--installed', '--installed-again'].includes(mode))) stop('引数が、「"<SKILL.md があるフォルダ>" [--prepare | --installed | --installed-again]」の形でない', '引数を直してから、もう一度実行する');
   let skill, skillText;
@@ -118,8 +132,11 @@ function main([folder, mode, ...rest]) {
   if (!all.length) stop(`${slash(skill)}/SKILL.md の章「## 前提ツール」に、ツールの表がない`, 'スキルを入れ直してから、もう一度実行する');
   const tools = `${slash(skill)}/.tools`;
   const platform = process.platform;
+  const shared = sharedTools();
+  if (shared && all.some((t) => !t.base)) linkShared(tools, shared);
   const missing = all.filter((t) => !(t.base ? hasCommand(t.name, platform) : hasPackage(t, all, tools)));
   const names = missing.map((t) => t.name).join('、');
+  if (shared && missing.length) stop(`${names} が、この PC のツールの共有の置き場 ${shared} にないか、版が違う`, `${tools}/node_modules が npm で入れたフォルダのときは、そのフォルダを消す。共有の置き場にないツールは、Nix の flake.nix に宣言して適用する。そのあとに、もう一度実行する`);
   if (mode === '--prepare') {
     const commands = installCommands({ missing, all, tools, platform, skillText });
     if (missing.some((t) => !t.base)) makeFolder(tools, readJson(path.join(skill, 'assets', 'tools.package.json')));

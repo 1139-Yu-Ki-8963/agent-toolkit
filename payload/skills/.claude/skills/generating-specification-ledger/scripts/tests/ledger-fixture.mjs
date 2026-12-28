@@ -53,12 +53,12 @@ export function writeLoanSample(root) {
   ].join('\n'));
   put(root, 'src/loan.ts', [
     '// 貸出の処理', '',
-    '// @impl DD-00001',
+    '// @impl P-01',
     'export function checkMember(card: string): boolean {',
     '  const count = lookup(card);',
     '  return count < 5;',
     '}', '',
-    '// @impl DD-00002',
+    '// @impl P-02',
     'export const dueDate = (day: Date): Date => {',
     '  const d = new Date(day);',
     '  d.setDate(d.getDate() + 14);',
@@ -71,11 +71,11 @@ export function writeLoanSample(root) {
   put(root, 'src/legacy.py', 'def legacy():\n    pass\n');
   put(root, 'tests/unit/loan.test.ts', [
     "import { test } from 'node:test';", '',
-    "test('[DD-00001] 5 冊未満なら貸出できる', () => {", '  checkMember("A");', '});', '',
+    "test('[P-01] 5 冊未満なら貸出できる', () => {", '  checkMember("A");', '});', '',
     "test('番号のない単体テスト', () => {", '  findBook("B");', '});', '',
   ].join('\n'));
-  put(root, 'tests/integration/loan.test.ts', ["test('[BD-0001] 受付画面で貸出できる', () => {", '  run();', '});', ''].join('\n'));
-  put(root, 'tests/e2e/loan.spec.ts', ["test('[REQ-0001] 会員が本を借りられる', () => {", '  run();', '});', ''].join('\n'));
+  put(root, 'tests/integration/loan.test.ts', ["test('[B-01] 受付画面で貸出できる', () => {", '  run();', '});', ''].join('\n'));
+  put(root, 'tests/e2e/loan.spec.ts', ["test('[R-01] 会員が本を借りられる', () => {", '  run();', '});', ''].join('\n'));
 }
 
 // どの工程にも読んだファイルがある状態にする(読んだファイルがない工程は、対象外になる)
