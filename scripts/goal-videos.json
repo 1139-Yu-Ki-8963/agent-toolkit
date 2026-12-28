@@ -4,22 +4,22 @@
     "画面を悪いデータで壊して、崩れを見る": {
       "video": "videos/checking-ui-breakage.mp4",
       "poster": "videos/checking-ui-breakage.png",
-      "seconds": 85
+      "seconds": 57
     },
     "機能を調べて設計してから作る": {
       "video": "videos/feature-dev.mp4",
       "poster": "videos/feature-dev.png",
-      "seconds": 66
+      "seconds": 46
     },
     "変えたコードをレビューして、レビューの改善が効くかを計測する": {
       "video": "videos/code-review.mp4",
       "poster": "videos/code-review.png",
-      "seconds": 63
+      "seconds": 43
     },
     "コミットと PR を作る": {
       "video": "videos/commit-commands.mp4",
       "poster": "videos/commit-commands.png",
-      "seconds": 63
+      "seconds": 44
     }
   }
 }
