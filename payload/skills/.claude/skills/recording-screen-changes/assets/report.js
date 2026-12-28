@@ -58,21 +58,21 @@ const place = (e, width, [x, y, w, h]) => {
   Object.assign(e.style, { left: at(x), top: at(y), width: at(w), height: at(h) });
   return e;
 };
-// 選んだ部品の、増えた所の斜線と、減る前の大きさの点線と、増えた長さの札を作る。
-function measure(kind, { 前: a, 後: b }, width, first) {
+const grownBy = (a, b) => [b[2] - a[2], b[3] - a[3]].map(Math.round);
+// 増えた長さと減った長さの文。大きさが同じときは空。
+const sizeText = ({ 前: a, 後: b }) => (a && b ? [['幅', grownBy(a, b)[0]], ['高さ', grownBy(a, b)[1]]].filter(([, v]) => v).map(([k, v]) => `${k} ${v > 0 ? '+' : '−'}${Math.abs(v)}`).join('、') : '');
+// 大きさが同じで位置だけが違うときの、動いた向きと長さの文。
+const moveText = ({ 前: a, 後: b }) => (a && b && [2, 3].every((n) => Math.abs(a[n] - b[n]) < 1) ? [['左へ', '右へ'], ['上へ', '下へ']].flatMap(([less, more], n) => (Math.abs(b[n] - a[n]) >= 1 ? [`${b[n] < a[n] ? less : more} ${Math.round(Math.abs(b[n] - a[n]))}`] : [])).join('、') : '');
+// 選んだ部品の、増えた所の斜線と、減る前の大きさの点線を作る。
+function measure(kind, { 前: a, 後: b }, width) {
   if (!a || !b) return [];
   const out = [];
-  const grown = [b[2] - a[2], b[3] - a[3]].map(Math.round);
+  const grown = grownBy(a, b);
   // 右の端が同じ位置のままなら、左へ伸びたとする。
   const left = Math.abs(a[0] + a[2] - b[0] - b[2]) < 1 && Math.abs(a[0] - b[0]) >= 1;
   if (grown[0] > 0) out.push(place(el('span', { className: `hatch ${kind}` }), width, [left ? b[0] : b[0] + a[2], b[1], grown[0], b[3]]));
   if (grown[1] > 0) out.push(place(el('span', { className: `hatch ${kind}` }), width, [b[0], b[1] + a[3], b[2], grown[1]]));
   if (grown[0] < 0 || grown[1] < 0) out.push(place(el('span', { className: `old ${kind}` }), width, [left ? b[0] + b[2] - a[2] : b[0], b[1], a[2], a[3]]));
-  const text = [['幅', grown[0]], ['高さ', grown[1]]].filter(([, v]) => v).map(([k, v]) => `${k} ${v > 0 ? '+' : '−'}${Math.abs(v)}`).join('、');
-  if (first && text) {
-    const tag = place(el('span', { className: `size ${kind}${b[1] < 60 ? ' below' : ''}` }, el('b', { textContent: text })), width, b);
-    out.push(tag);
-  }
   return out;
 }
 // 写真の上に置く、変更点の番号の枠。only に番号を渡すと、その変更点だけを置く。
@@ -85,13 +85,22 @@ function layer(w, after, only) {
     c.場所.forEach((p, n) => {
       const spot = after ? p.後 ?? p.前 : p.前;
       if (!spot) return;
-      // 左に番号の字が入る空きがある低い部品は、番号を外の左に置いて、部品の中身に重ねない。
-      const beside = spot[3] < 40 && spot[0] >= w.幅 * (w.幅 > 700 ? 0.018 : 0.055);
-      out.append(place(el('span', { className: `mark ${kind}${on ? ' on' : ''}${beside ? ' beside' : ''}${after && p.後 ? '' : ' was'}` }, el('b', { textContent: String(c.番号) })), w.幅, spot));
-      if (on && after && only === null) out.append(...measure(kind, p, w.幅, n === 0));
+      // 右に番号の字が入る空きがある低い部品は、番号を外の右に置く。部品の中身にも、左に並ぶ図にも重ねない。
+      const beside = spot[3] < 40 && spot[0] + spot[2] <= w.幅 * (w.幅 > 700 ? 0.96 : 0.9);
+      // 高い部品の番号は、左の端の部品なら枠の左の外に置く。左の端でない 2 か所目からは、隣の文字に重なるので枠だけにする。
+      const outer = !beside && spot[0] < w.幅 * 0.05;
+      const badge = beside || outer || n === 0 ? el('b', { textContent: String(c.番号) }) : null;
+      out.append(place(el('span', { className: `mark ${kind}${on ? ' on' : ''}${beside ? ' beside' : ''}${outer ? ' outer' : ''}${after && p.後 ? '' : ' was'}` }, badge), w.幅, spot));
+      if (on && after && only === null) out.append(...measure(kind, p, w.幅));
     });
   }
   return out;
+}
+// 写真の枠。内側の余白に、部品の外の枠と番号を収める。写真と重ねる層は、内側の要素に置く。
+function framed(w, ...children) {
+  const box = el('div', { className: 'marked' }, el('div', { className: 'canvas' }, ...children.slice(0, 2)), ...children.slice(2));
+  box.style.maxWidth = `calc(${w.幅}px + var(--so-space-2xl) * 2)`;
+  return box;
 }
 // 作業の前か後の写真を 1 枚で見せ、ボタンで入れ替える。変更点があるときは、番号の枠を重ねる。
 function photo(w) {
@@ -104,8 +113,12 @@ function photo(w) {
   const srcs = [data.images[file], ...(over ? [data.images[over]] : [])];
   const button = el('button', { type: 'button', className: 'shot', title: '元の大きさで見る', onclick: () => zoom(srcs, title) }, ...srcs.map((src, n) => el('img', { src, alt: n ? '' : title, className: n ? 'over' : '' })));
   const list = w.変更点?.一覧 ?? [];
-  const box = el('div', { className: 'marked' }, button, list.length ? layer(w, after, null) : null);
-  box.style.maxWidth = `${w.幅}px`;
+  // 増えた長さの札は、写真の文字を隠さないように、写真の下に置く。作業の前に入れ替えても写真が動かないように、場所は残す。
+  const picked = list.find((c) => c.番号 === state.pick);
+  const text = picked ? sizeText(picked.場所[0]) : '';
+  const tag = text ? el('p', { className: `size ${colorOf[picked.種類]}` }, el('span', { textContent: `変更点 ${picked.番号}` }), el('b', { textContent: text })) : null;
+  if (tag && !after) tag.style.visibility = 'hidden';
+  const box = framed(w, button, list.length ? layer(w, after, null) : null, tag);
   const legend = kinds.filter((k) => list.some((c) => c.種類 === k)).map((k) => el('span', { className: colorOf[k], textContent: k }));
   return el('section', { className: 'photo' }, sides, box, legend.length ? el('p', { className: 'legend' }, ...legend) : null);
 }
@@ -141,18 +154,26 @@ function changes(s, w) {
     follow.length ? el('button', { type: 'button', className: 'follow', 'aria-expanded': String(state.follow), textContent: `位置か大きさがつられて変わった部品 ${follow.length} 件を${state.follow ? '閉じる' : '開く'}`, onclick: () => { state.follow = !state.follow; draw(); } }) : null,
     follow.length && state.follow ? el('p', { textContent: names.join('、') }) : null);
 }
-// 部品の周りの、切り出す範囲。左、上、幅、高さの順。
-function around(rect, w) {
+// 部品の周りの、切り出す範囲。左、上、幅、高さの順。端の部品でも外の枠が切れないように、写真の外まで余白を取る。
+function around([x, y, w, h]) {
   const pad = 12;
-  const x0 = Math.max(0, rect[0] - pad);
-  const y0 = Math.max(0, rect[1] - pad);
-  return [x0, y0, Math.min(w.幅, rect[0] + rect[2] + pad) - x0, rect[1] + rect[3] + pad - y0];
+  return [x - pad, y - pad, w + pad * 2, h + pad * 2];
+}
+// 位置だけが動いた部品は、前と後の両方が入る 1 つの範囲にする。遠くへ動いて範囲が重ならないときは、分ける。
+function ranges(p, rects) {
+  const each = rects.map(around);
+  if (each.length < 2 || !moveText(p)) return each;
+  const [[ax, ay, aw, ah], [bx, by, bw, bh]] = each;
+  if (bx >= ax + aw || ax >= bx + bw || by >= ay + ah || ay >= by + bh) return each;
+  const x = Math.min(ax, bx);
+  const y = Math.min(ay, by);
+  const both = [x, y, Math.max(ax + aw, bx + bw) - x, Math.max(ay + ah, by + bh) - y];
+  return [both, both];
 }
 // 切り出した範囲が、決まった大きさに入る倍率。作業の前と後は、小さいほうの倍率にそろえる。
-const fit = (rects, w) => Math.min(3, ...rects.map((r) => around(r, w)).flatMap(([, , cw, ch]) => [Math.min(400, innerWidth - 96) / cw, 220 / ch]));
+const fit = (list) => Math.min(3, ...list.flatMap(([, , cw, ch]) => [Math.min(400, innerWidth - 96) / cw, 220 / ch]));
 // 部品の周りだけを、写真から切り出して拡大する。部品の幅に、寸法の線を付ける。
-function crop(title, file, rect, w, kind, scale, extra) {
-  const [x0, y0, cw, ch] = around(rect, w);
+function crop(title, file, rect, w, kind, scale, extra, [x0, y0, cw, ch], moved) {
   const px = (v) => `${v * scale}px`;
   const inner = el('div', { className: 'cropin' }, el('img', { src: data.images[file], alt: title }),
     el('div', { className: 'layer', 'aria-hidden': 'true' }, place(el('span', { className: `mark ${kind} on` }), w.幅, rect), ...extra));
@@ -162,7 +183,8 @@ function crop(title, file, rect, w, kind, scale, extra) {
   const dim = el('div', { className: 'dim', 'aria-hidden': 'true' });
   Object.assign(dim.style, { marginLeft: px(rect[0] - x0), width: px(rect[2]) });
   return el('figure', { className: 'cropbox' }, el('figcaption', { textContent: `${title}(${Number(scale.toFixed(1))} 倍)` }), box, dim,
-    el('p', { className: 'so-sub', textContent: `幅 ${Math.round(rect[2])}、高さ ${Math.round(rect[3])}` }));
+    el('p', { className: 'so-sub', textContent: `幅 ${Math.round(rect[2])}、高さ ${Math.round(rect[3])}` }),
+    moved ? el('p', { className: `moved ${kind}` }, el('b', { textContent: moved })) : null);
 }
 // 変更点 1 件の詳細を、モーダルに出す。list は、一覧に出ている変更点の並び。
 function detail(s, w, list, c) {
@@ -173,14 +195,18 @@ function detail(s, w, list, c) {
   const items = c.変更.map((x) => x.項目);
   const title = c.種類 === '増えた' ? `${c.部品}が増えた` : c.種類 === '消えた' ? `${c.部品}が消えた` : `${c.部品}の${items.slice(0, 3).join('、')}${items.length > 3 ? 'など' : ''}が変わった`;
   const p = c.場所[0];
-  const sides = [p.前 && w.前の写真 ? ['作業の前', w.前の写真, p.前, []] : null, p.後 && w.後の写真 ? ['作業の後', w.後の写真, p.後, measure(kind, p, w.幅, false)] : null].filter(Boolean);
-  const scale = fit(sides.map((x) => x[2]), w);
-  const crops = sides.map(([name, photoFile, rect, extra]) => crop(name, photoFile, rect, w, kind, scale, extra));
+  // 位置だけが動いたときは、作業の後の絵に、前の位置の点線と、動いた向きと長さを出す。
+  const moved = moveText(p);
+  const from = moved ? [place(el('span', { className: `from ${kind}` }), w.幅, p.前)] : [];
+  const sides = [p.前 && w.前の写真 ? ['作業の前', w.前の写真, p.前, [], ''] : null, p.後 && w.後の写真 ? ['作業の後', w.後の写真, p.後, [...measure(kind, p, w.幅), ...from], moved] : null].filter(Boolean);
+  const views = ranges(p, sides.map((x) => x[2]));
+  const scale = fit(views);
+  const crops = sides.map(([name, photoFile, rect, extra, text], n) => crop(name, photoFile, rect, w, kind, scale, extra, views[n], text));
   const chips = c.変更.filter((x) => isColor(x.前) || isColor(x.後)).map((x) => el('div', { className: 'chips' }, el('span', { textContent: x.項目 }),
     ...[x.前, x.後].flatMap((v, n) => [n ? el('span', { 'aria-hidden': 'true', textContent: '→' }) : null, el('span', { className: 'chip' }, ...value(v, true))])));
   const after = Boolean(w.後の写真);
   const file = after ? w.後の写真 : w.前の写真;
-  const where = file ? el('div', { className: 'marked' }, el('img', { src: data.images[file], alt: `変更点の位置を示した、${after ? '作業の後' : '作業の前'}の写真`, className: 'shot' }), layer(w, after, c.番号)) : null;
+  const where = file ? framed(w, el('img', { src: data.images[file], alt: `変更点の位置を示した、${after ? '作業の後' : '作業の前'}の写真`, className: 'shot' }), layer(w, after, c.番号)) : null;
   const table = c.変更.length ? el('table', { className: 'so-table' },
     el('thead', {}, el('tr', {}, ...['項目', '作業の前', '作業の後'].map((t) => el('th', { scope: 'col', textContent: t })))),
     el('tbody', {}, ...c.変更.map((x) => el('tr', {}, el('th', { scope: 'row', textContent: x.項目 }), el('td', {}, ...value(x.前, true)), el('td', {}, ...value(x.後, true)))))) : el('p', {}, ...wording(c));

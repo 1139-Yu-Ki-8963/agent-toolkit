@@ -53,26 +53,32 @@ main{background:var(--so-surface);border:1px solid var(--so-line);border-radius:
 #zoom img{display:block}
 #zoom img.over{position:absolute;left:0;top:0}
 [hidden]{display:none!important}
-.marked{position:relative;container-type:inline-size;overflow:hidden;border:1px solid var(--so-line);background:var(--rsc-paper)}
+.marked{overflow:hidden;padding:var(--so-space-2xl);border:1px solid var(--so-line);background:var(--rsc-paper)}
+.canvas{position:relative;container-type:inline-size}
 .layer{position:absolute;inset:0;pointer-events:none}
 .layer span{position:absolute}
-.mark{border:1px solid var(--rsc-ink);opacity:.8}
-.mark.gone,.mark.was{border-style:dashed}
-.mark b{position:absolute;left:calc(-1 * var(--so-space-md));top:calc(-1 * var(--so-space-md));min-width:var(--so-space-xl);padding:0 var(--so-space-xs);border:1px solid var(--rsc-ink);border-radius:var(--so-radius-full);background:var(--rsc-paper);color:var(--rsc-ink);font-size:var(--so-text-caption);font-weight:400;line-height:1.4;text-align:center}
-.mark.beside b{left:auto;right:100%;top:50%;transform:translateY(-50%)}
-.mark.on{border-width:3px;opacity:1;z-index:2}
+/* 枠は、部品の文字を塗らないように、部品の外に余白を空けて引く。 */
+.mark{outline:1px solid var(--rsc-ink);outline-offset:var(--so-space-2xs);opacity:.8}
+.mark.gone,.mark.was{outline-style:dashed}
+.mark b{position:absolute;left:calc(-1 * var(--so-space-md));top:calc(-1 * var(--so-space-sm));min-width:var(--so-space-xl);padding:0 var(--so-space-xs);border:1px solid var(--rsc-ink);border-radius:var(--so-radius-full);background:var(--rsc-paper);color:var(--rsc-ink);font-size:var(--so-text-caption);font-weight:400;line-height:1.4;text-align:center}
+.mark.beside b{left:100%;top:50%;margin-left:var(--so-space-xs);transform:translateY(-50%)}
+.mark:not(.beside){outline-offset:0}
+.mark.outer b{left:auto;right:100%;top:0;margin-right:var(--so-space-xs)}
+.mark.on{outline-width:2px;opacity:1;z-index:2}
 .mark.on b{background:var(--rsc-ink);color:var(--rsc-paper)}
 /* ui-lint-allow: gradient 斜線の模様で、変わった所の範囲を、色を見分けにくい人にも示すため */
-.hatch{z-index:1;background:repeating-linear-gradient(135deg,var(--rsc-ink) 0 1px,transparent 1px 7px)}
+.hatch{z-index:1;opacity:.3;mix-blend-mode:multiply;background:repeating-linear-gradient(135deg,var(--rsc-ink) 0 1px,transparent 1px 7px)}
 .old{z-index:1;border:1px dashed var(--rsc-ink)}
-.size{z-index:3}
-.size b{position:absolute;right:0;bottom:calc(100% + var(--so-space-xs));padding:0 var(--so-space-sm);border-radius:var(--so-radius-sm);background:var(--rsc-ink);color:var(--rsc-paper);font-size:var(--so-text-caption);font-weight:400;white-space:nowrap}
-.size.below b{bottom:auto;top:calc(100% + var(--so-space-xs))}
+.from{border:1px dashed var(--rsc-ink);opacity:.7}
+.size,.moved{display:flex;flex-wrap:wrap;gap:var(--so-space-xs) var(--so-space-sm);margin:var(--so-space-sm) 0 0;font-size:var(--so-text-caption);color:var(--rsc-ink)}
+.size b,.moved b{padding:0 var(--so-space-sm);border-radius:var(--so-radius-sm);background:var(--rsc-ink);color:var(--rsc-paper);font-weight:400}
+.dbody .moved{margin-top:var(--so-space-xs)}
 /* 変更点の絵は、暗い配色でも写真の上に置くので、明るい地の色を使う。 */
-.marked,.crop{--rsc-paper:#ffffff}
+.marked,.crop,.moved{--rsc-paper:#ffffff}
 .marked .edit,.crop .edit{--rsc-ink:#1f4e8c}
 .marked .gone,.crop .gone{--rsc-ink:#b42318}
 .marked .born,.crop .born{--rsc-ink:#166c2f}
+.moved.edit{--rsc-ink:#1f4e8c}
 .legend{display:flex;flex-wrap:wrap;gap:var(--so-space-xs) var(--so-space-lg);margin:var(--so-space-sm) 0 0;font-size:var(--so-text-caption);color:var(--so-sub)}
 .legend span::before{content:"";display:inline-block;width:var(--so-space-md);height:var(--so-space-md);margin-right:var(--so-space-xs);border:1px solid var(--rsc-ink);vertical-align:-1px}
 .legend .edit{--rsc-ink:var(--so-accent)}

@@ -40,3 +40,47 @@ test('囲みごと消えたときは、いちばん外の部品だけを出す�
   assert.deepEqual(compareParts(a, []).一覧.map((c) => [c.種類, c.部品, c.場所]), [['消えた', '囲み「外」', [{ 前: [0, 0, 300, 100], 後: null }]]]);
   assert.deepEqual(compareParts(a, a), { 一覧: [], つられて変わった部品: [] });
 });
+
+// 地の色を持つ「帯」の中に、地の色も枠もないリンクと、その中の図と文字がある画面。x は文字の左の位置。
+const nav = (x, more = {}) => [
+  part('囲み', '帯', 'body>nav1', [0, 0, more.帯の幅 ?? 260, 200], { 文字: '' }),
+  part('リンク', '本', 'body>nav1>a1', [more.リンクの左 ?? 24, 100, x + 112 - 24, 20], { 文字: '' }, { 親: 0, 箱: false }),
+  part('画像', '図', 'body>nav1>a1>svg1', [more.リンクの左 ?? 24, 100, 20, 20], { 文字: '' }, { 親: 1 }),
+  part('文字', '本', 'body>nav1>a1>span1', [x, 102, 112, 16], {}, { 親: 1, 箱: false }),
+  part('文字', '隣', 'body>nav1>p1', [24, 140, more.隣の幅 ?? 100, 16], {}, { 親: 0, 箱: false }),
+];
+const moves = (r) => r.一覧.filter((c) => c.変更.some((x) => x.項目.endsWith('の位置'))).map((c) => [c.部品, c.変更.map((x) => `${x.項目} ${x.前} → ${x.後}`).join('、')]);
+
+test('その部品だけが動いたときは、位置の変更として一覧に入れる。地の色も枠もない親の幅が中身につられて変わってもよい', () => {
+  const r = compareParts(nav(62), nav(56));
+  assert.deepEqual(moves(r), [['文字「本」', '左の位置 62 → 56']]);
+  assert.deepEqual(r.つられて変わった部品, []);
+});
+
+test('囲みの幅、隣の部品の大きさ、部品の増減につられて動いた部品は、つられて変わった部品にする', () => {
+  for (const after of [nav(56, { 帯の幅: 240 }), nav(56, { 隣の幅: 80 })]) {
+    const r = compareParts(nav(62), after);
+    assert.deepEqual(moves(r), []);
+    assert.deepEqual(r.つられて変わった部品, ['文字「本」']);
+  }
+  const added = [...nav(56), part('文字', '新', 'body>nav1>p2', [24, 160, 50, 16], {}, { 親: 0, 箱: false })];
+  assert.deepEqual(compareParts(nav(62), added).つられて変わった部品, ['文字「本」']);
+  assert.deepEqual(compareParts([...added.slice(0, 3), nav(62)[3], ...added.slice(4)], nav(56)).つられて変わった部品, ['文字「本」']);
+});
+
+test('親と中の部品が一緒に動いたときは、親だけを位置の変更にする', () => {
+  const r = compareParts(nav(62), nav(56, { リンクの左: 18 }));
+  assert.deepEqual(moves(r).map(([name]) => name), ['リンク「本」']);
+  assert.deepEqual(r.つられて変わった部品, ['画像「図」', '文字「本」']);
+});
+
+test('4 つの値を持つ項目は、変わった辺と角だけを出す。4 つが同じ値から同じ値へ変わったときは、1 行にする', () => {
+  const rows = (key, a, b) => compareParts([part('文字', 'い', 'body>p1', [0, 0, 50, 20], { [key]: a })], [part('文字', 'い', 'body>p1', [0, 0, 50, 20], { [key]: b })]).一覧.flatMap((c) => c.変更.map((x) => `${x.項目} ${x.前} → ${x.後}`));
+  assert.deepEqual(rows('内側の余白', '0 0 0 3', '0'), ['左の内側の余白 3 → 0']);
+  assert.deepEqual(rows('内側の余白', '12', '16'), ['内側の余白 12 → 16']);
+  assert.deepEqual(rows('内側の余白', '0', '0 24 0 24'), ['右の内側の余白 0 → 24', '左の内側の余白 0 → 24']);
+  assert.deepEqual(rows('角丸', '4', '4 4 0 0'), ['右下の角丸 4 → 0', '左下の角丸 4 → 0']);
+  assert.deepEqual(rows('枠の線', 'なし', '0 1 0 0 #dfe4dc'), ['右の枠の線 なし → 1 #dfe4dc']);
+  assert.deepEqual(rows('枠の線', '1 #000000(不透明度 50%)', '1 1 2 1 #000000(不透明度 50%)'), ['下の枠の線 1 #000000(不透明度 50%) → 2 #000000(不透明度 50%)']);
+  assert.deepEqual(rows('枠の線', '1 #aaaaaa', '1 #bbbbbb'), ['枠の線 1 #aaaaaa → 1 #bbbbbb']);
+});
