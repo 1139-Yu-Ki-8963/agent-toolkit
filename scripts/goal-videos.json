@@ -20,6 +20,21 @@
       "video": "videos/commit-commands.mp4",
       "poster": "videos/commit-commands.png",
       "seconds": 44
+    },
+    "画面を DESIGN.md で検査して直す": {
+      "video": "videos/checking-ui-against-design-md.mp4",
+      "poster": "videos/checking-ui-against-design-md.png",
+      "seconds": 48
+    },
+    "画面のアクセシビリティを axe-core で検査する": {
+      "video": "videos/checking-ui-accessibility-with-axe-core.mp4",
+      "poster": "videos/checking-ui-accessibility-with-axe-core.png",
+      "seconds": 40
+    },
+    "画面の見た目の差を前回の写真と比べて見つける": {
+      "video": "videos/reconciling-ui-screenshots.mp4",
+      "poster": "videos/reconciling-ui-screenshots.png",
+      "seconds": 42
     }
   }
 }
