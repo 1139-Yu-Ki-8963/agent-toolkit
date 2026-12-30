@@ -224,6 +224,11 @@
           "name": "generating-handover-page",
           "ja": "プロジェクトへ渡す納品物の説明のHTMLを作る",
           "cat": "管理"
+        },
+        {
+          "name": "reporting-weekday-mismatches",
+          "ja": "日付と曜日の食い違いを見つける",
+          "cat": "管理"
         }
       ]
     },

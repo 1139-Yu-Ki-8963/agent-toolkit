@@ -651,6 +651,18 @@
       ],
       "rules": [],
       "separate": true
+    },
+    {
+      "name": "日付と曜日の食い違いを見つける",
+      "line": "文書の中の、曜日の付いた日付を暦と比べ、曜日が合わない日付と、暦にない日付を、場所と暦の曜日を付けて報告する。",
+      "target": "作業の管理",
+      "stage": "作業のたびに使う",
+      "folder": "skills",
+      "flow": [
+        "reporting-weekday-mismatches"
+      ],
+      "rules": [],
+      "separate": true
     }
   ],
   "stages": [

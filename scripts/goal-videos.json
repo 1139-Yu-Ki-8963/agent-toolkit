@@ -35,6 +35,12 @@
       "video": "videos/reconciling-ui-screenshots.mp4",
       "poster": "videos/reconciling-ui-screenshots.png",
       "seconds": 42
+    },
+    "日付と曜日の食い違いを見つける": {
+      "video": "videos/reporting-weekday-mismatches.mp4",
+      "poster": "videos/reporting-weekday-mismatches.png",
+      "seconds": 34.5,
+      "auto": true
     }
   }
 }
