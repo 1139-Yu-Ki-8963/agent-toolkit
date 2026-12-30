@@ -224,11 +224,6 @@
           "name": "generating-handover-page",
           "ja": "プロジェクトへ渡す納品物の説明のHTMLを作る",
           "cat": "管理"
-        },
-        {
-          "name": "reporting-broken-links",
-          "ja": "文書の壊れたリンクを見つける",
-          "cat": "管理"
         }
       ]
     },
