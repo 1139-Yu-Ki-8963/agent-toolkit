@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test, { after } from 'node:test';
-import { findBrowser, openBrowser } from '../cdp.mjs';
+import { findBrowser, openBrowser, sandboxArgs } from '../cdp.mjs';
 import { runByLink } from './kit.mjs';
 
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'handover-cdp-'));
@@ -31,6 +31,13 @@ test('PLAYWRIGHT_BROWSERS_PATH の、番号の大きい版を使う', () => {
   assert.equal(findBrowser(), null, 'ない置き場なら見つからないとする');
   if (saved === undefined) delete process.env.PLAYWRIGHT_BROWSERS_PATH;
   else process.env.PLAYWRIGHT_BROWSERS_PATH = saved;
+});
+
+test('サンドボックスを切るのは、Linux の管理者のときだけ', () => {
+  assert.deepEqual(sandboxArgs('linux', 0), ['--no-sandbox']);
+  assert.deepEqual(sandboxArgs('linux', 1000), []);
+  assert.deepEqual(sandboxArgs('darwin', 0), []);
+  assert.deepEqual(sandboxArgs('win32', undefined), []);
 });
 
 test('起動してすぐ終わる実行ファイルは Error', async () => {

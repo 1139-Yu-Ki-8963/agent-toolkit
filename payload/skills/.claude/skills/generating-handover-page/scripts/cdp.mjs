@@ -47,10 +47,13 @@ function inPlaywright(root) {
 
 export const findBrowser = () => inPlaywright(playwrightRoot());
 
+// Linux の管理者(root)では、Chromium はサンドボックスを切らないと起動しない。開くのはこのスキルが作った HTML だけなので、そのときだけ切る
+export const sandboxArgs = (platform = process.platform, uid = process.getuid?.()) => (platform === 'linux' && uid === 0 ? ['--no-sandbox'] : []);
+
 // 戻り値: { send(method, params), evaluate(式), waitFor(イベント名), close() }。起動できないときは Error を投げる
 export async function openBrowser(executable) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'handover-browser-'));
-  const child = spawn(executable, ['--headless', '--remote-debugging-pipe', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--user-data-dir=${profile}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+  const child = spawn(executable, ['--headless', ...sandboxArgs(), '--remote-debugging-pipe', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--user-data-dir=${profile}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
   const pending = new Map();
   const waiters = [];
   let buffer = '';
