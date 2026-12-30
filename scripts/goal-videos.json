@@ -35,12 +35,6 @@
       "video": "videos/reconciling-ui-screenshots.mp4",
       "poster": "videos/reconciling-ui-screenshots.png",
       "seconds": 42
-    },
-    "ファイル名の表記ゆれを見つける": {
-      "video": "videos/reporting-filename-variants.mp4",
-      "poster": "videos/reporting-filename-variants.png",
-      "seconds": 34.5,
-      "auto": true
     }
   }
 }

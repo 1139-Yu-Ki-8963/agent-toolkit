@@ -651,18 +651,6 @@
       ],
       "rules": [],
       "separate": true
-    },
-    {
-      "name": "ファイル名の表記ゆれを見つける",
-      "line": "フォルダの中のファイル名を調べ、書き方だけが違う名前を組にして、違いの種類と場所と、すすめる書き方を報告する。",
-      "target": "作業の管理",
-      "stage": "作業のたびに使う",
-      "folder": "skills",
-      "flow": [
-        "reporting-filename-variants"
-      ],
-      "rules": [],
-      "separate": true
     }
   ],
   "stages": [
