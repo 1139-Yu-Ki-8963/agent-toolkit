@@ -651,6 +651,18 @@
       ],
       "rules": [],
       "separate": true
+    },
+    {
+      "name": "文書の中の壊れたリンクを見つける",
+      "line": "文書のファイルを動かすか見出しを変えたあとに、リンク先のファイルか見出しがないリンクの場所と理由を一覧にする。",
+      "target": "文書",
+      "stage": "作業のたびに使う",
+      "folder": "skills",
+      "flow": [
+        "reporting-broken-links"
+      ],
+      "rules": [],
+      "separate": true
     }
   ],
   "stages": [

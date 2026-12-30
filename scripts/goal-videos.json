@@ -35,6 +35,12 @@
       "video": "videos/reconciling-ui-screenshots.mp4",
       "poster": "videos/reconciling-ui-screenshots.png",
       "seconds": 42
+    },
+    "文書の中の壊れたリンクを見つける": {
+      "video": "videos/reporting-broken-links.mp4",
+      "poster": "videos/reporting-broken-links.png",
+      "seconds": 37.5,
+      "auto": true
     }
   }
 }
