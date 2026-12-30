@@ -271,7 +271,7 @@ function buildSet(set) {
   for (const [rel, body] of toolFiles) if (tools.has(rel.split('/')[0])) put(`${base}/.tools/node_modules/${rel}`, body);
   for (const s of set.skills) for (const [rel, body] of built.get(s)) put(`skills/${s}/${rel}`, body);
   checkRefs(set, out);
-  return { set, files: out, bytes: zip(out), sharedCount: mine.size, tools: tools.size, before: set.skills.reduce((n, s) => n + originals.get(s).size, 0) };
+  return { set, files: out, bytes: keepSame(set.name, zip(out)), sharedCount: mine.size, tools: tools.size, before: set.skills.reduce((n, s) => n + originals.get(s).size, 0) };
 }
 
 // 組み立てたあとの import と、文書の中のパスが、zip の中のファイルを指すかを確かめる。元のスキルでも切れているものは数えない
@@ -313,6 +313,27 @@ function zip(files) {
   return Buffer.concat([...locals, dir, end]);
 }
 
+// zip の中身の一覧(名前、CRC、展開後の大きさ、属性)。圧縮後の大きさと位置は、圧縮のライブラリの版と CPU で変わるので入れない
+function entries(bytes) {
+  const end = bytes.length - 22; const list = [];
+  if (end < 0 || bytes.readUInt32LE(end) !== 0x06054b50) return null;
+  for (let at = bytes.readUInt32LE(end + 16), n = bytes.readUInt16LE(end + 10); n > 0; n--) {
+    const size = bytes.readUInt16LE(at + 28);
+    list.push([bytes.toString('utf8', at + 46, at + 46 + size), bytes.readUInt32LE(at + 16), bytes.readUInt32LE(at + 24), bytes.readUInt32LE(at + 38)].join(' '));
+    at += 46 + size + bytes.readUInt16LE(at + 30) + bytes.readUInt16LE(at + 32);
+  }
+  return list.join('\n');
+}
+
+// 今ある zip と中身が同じなら、今ある zip をそのまま使う。Mac とクラウドで圧縮の結果が違うので、使わないと、中身が同じでも作るたびに全部の zip が変わる
+function keepSame(name, bytes) {
+  const file = path.join(ROOT, `payload/downloads/${name}.zip`);
+  if (!fs.existsSync(file)) return bytes;
+  const now = fs.readFileSync(file);
+  const same = entries(now);
+  return same !== null && same === entries(bytes) ? now : bytes;
+}
+
 const esc = (t) => t.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
 // ---- 規約と公式のプラグイン ----
 const { folders } = readJson('scripts/skill-catalog.json'); const things = readJson('catalog/データ/物.json').items;
@@ -323,11 +344,11 @@ const folderSets = FOLDERS.map((f) => {
   const own = folders.find((x) => x.dir === f.dir);
   const files = new Map([...listFiles(`payload/${f.dir}`)].map(([rel, body]) => [`${f.name}/${rel}`, body]));
   files.set(`${f.name}/LICENSE`, read('payload/skills/LICENSE'));
-  return { ...f, skills: own.skills, rules: own.rules, files, bytes: zip(files) };
+  return { ...f, skills: own.skills, rules: own.rules, files, bytes: keepSame(f.name, zip(files)) };
 });
 // ページに出すセット。スキルの zip、公式のプラグイン、規約のどれかを持つ目的を、目的.json の順に並べる
 const parts = [...goals.values()].map((g) => ({ goal: g, set: sets.find((s) => s.goal === g.name), plugins: pluginsOf(g, things), rules: rulesOf(g, folders, path.join(ROOT, 'payload')), folder: folderSets.find((f) => f.goal === g.name) })).filter((p) => p.set || p.folder || p.plugins.length || p.rules);
-const ruleZips = parts.filter((p) => p.rules?.files).map(({ rules }) => ({ id: rules.id, bytes: zip(new Map([...rules.files].map(([rel, abs]) => [`${rules.id}/${rel}`, fs.readFileSync(abs)]))) }));
+const ruleZips = parts.filter((p) => p.rules?.files).map(({ rules }) => ({ id: rules.id, bytes: keepSame(rules.id, zip(new Map([...rules.files].map(([rel, abs]) => [`${rules.id}/${rel}`, fs.readFileSync(abs)])))) }));
 
 const mb = (n) => (n < 100000 ? `${Math.ceil(n / 1000)} KB` : `${(n / 1e6).toFixed(1)} MB`);
 const place = (mac, win) => `<p class="so-sub">Mac(ターミナル)</p>
