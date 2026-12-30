@@ -224,6 +224,11 @@
           "name": "generating-handover-page",
           "ja": "プロジェクトへ渡す納品物の説明のHTMLを作る",
           "cat": "管理"
+        },
+        {
+          "name": "reporting-skipped-tests",
+          "ja": "飛ばされたテストを報告する",
+          "cat": "テスト"
         }
       ]
     },
