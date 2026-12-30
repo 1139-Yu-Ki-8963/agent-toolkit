@@ -651,18 +651,6 @@
       ],
       "rules": [],
       "separate": true
-    },
-    {
-      "name": "飛ばされたテストを調べる",
-      "line": "フォルダの下の Node のテストを流し、飛ばされたテストを理由ごとに報告する。",
-      "target": "作業の管理",
-      "stage": "作業のたびに使う",
-      "folder": "skills",
-      "flow": [
-        "reporting-skipped-tests"
-      ],
-      "rules": [],
-      "separate": true
     }
   ],
   "stages": [
