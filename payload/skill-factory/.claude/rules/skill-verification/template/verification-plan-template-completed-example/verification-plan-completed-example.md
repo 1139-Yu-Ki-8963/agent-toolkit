@@ -30,7 +30,7 @@ paths:
 1. 次の規約集を全文読む: ~/sample/library-app/.claude/rules/skill-verification/skill-verification-rule.md
 2. 検証を頼む前に、元のskillを、tests/ を除いて、章「5. 対象」のコピーしたskillの置き場に写す。
 3. 検証を頼む前に、題材を章「5. 対象」の初めの状態にし、控えの一覧を ~/sample/verification/library-app/baseline/hashes.txt に作る。コマンドを commands/ に、用意した入力のファイルを inputs/ に作る。
-4. 題材のフォルダ ~/sample/library-app/ で開いたセッションに、「この検証計画書で検証を進めて」と、この計画書のパスを添えて頼む。流す、写す、採点する、直す、報告する順は、スキル running-skill-verification が進める。
+4. 題材のフォルダ ~/sample/library-app/ で開いたセッションに、「この検証計画書で検証を進めて」と、この計画書のパスを添えて頼む。流す、写す、採点する、直す、報告する順は、検証を進めるスキルが進める。
 
 ## 4. 守ること
 

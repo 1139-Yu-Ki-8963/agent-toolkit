@@ -92,7 +92,7 @@ paths:
 | リファレンスを外に出す理由 | 全スキル共通の決まり、委任の指示文、読まない実行がある資料、真似る完成例、判断の基準と結果の形(規約集 skill-writing-rule の規則「リファレンスに外に出してよい理由」の 5 つ) |
 | スクリプトの終了コード | 0 正常、1 指摘あり、2 呼び出しの誤り、3 書く先のファイルがすべて同じ中身で書かなかった、4 中身の違う既存のファイルがあり上書きの確認が要る(3 と 4 は、規則「書く前に比べる処理と、同じファイルを書かない処理」のスクリプトが使う)。5 以上の値は、0 から 4 に当たらない終わり方(例: ブラウザを起動できない)に使い、意味を、スクリプトの頭の「// 終了コード: 」の行に書く |
 | スクリプトの頭の見出し | 目的、引数、読むもの、書くもの、終了コード(シェバンの次の行から、この順に、1 行に 1 つ、「// <見出し>: <値>」の形で書く。値がないときは「なし」) |
-| 置き場 | 手順と作り方の決まり `SKILL.md`、人向けの案内 `guide.html`(スキル generating-skill-guide だけが作る)、全スキル共通の決まり `references/全スキル共通の決まり.md`、リファレンス `references/<主題の名前>.md`(外に出す理由のある md だけ)、スクリプトとテスト `scripts/` と `scripts/tests/`、スクリプトが出力に使う型 `assets/`(もとの形式のまま置く)、案内の認定 `assets/guide/認定.json`、guide.html にだけ使う表と行 `assets/guide/構成.md`(実行者は読まない)、手順の進め方のスクリプトが行う step `assets/手順の進め方/流れ.md` と、スクリプトが出す表示の型 `assets/手順の進め方/<表示の型の名前>.md`(実行者は読まない)、結果の JSON の形のファイル `references/<形の名前>.schema.json` とつながりの一覧 `references/<形の名前>.つながり.json`(確かめのスクリプトが読む。`SKILL.md` の使用するリファレンスの表には入れない)、共通の確かめのスクリプトの写し `scripts/check-shape.mjs`、`scripts/check-links.mjs`、`scripts/fingerprint.mjs`、`scripts/load-ajv.mjs` と、そのテストと `scripts/tests/ajv-skip.mjs`(正本は `shared-scripts/skill-data-check/scripts/`)、スキルごとのツール `.tools/`、前提ツールの確かめとインストールの方法 `scripts/check-tools.mjs` と、そのテスト(正本は `shared-scripts/check-tools/scripts/`)、npm のインストールの前に書く設定 `assets/tools.package.json`(要るときだけ)、合格の条件 `assets/合格の条件.md`(実行者は読まない) |
+| 置き場 | 手順と作り方の決まり `SKILL.md`、人向けの案内 `guide.html`(スキルの案内を作るスキルだけが作る)、全スキル共通の決まり `references/全スキル共通の決まり.md`、リファレンス `references/<主題の名前>.md`(外に出す理由のある md だけ)、スクリプトとテスト `scripts/` と `scripts/tests/`、スクリプトが出力に使う型 `assets/`(もとの形式のまま置く)、案内の認定 `assets/guide/認定.json`、guide.html にだけ使う表と行 `assets/guide/構成.md`(実行者は読まない)、手順の進め方のスクリプトが行う step `assets/手順の進め方/流れ.md` と、スクリプトが出す表示の型 `assets/手順の進め方/<表示の型の名前>.md`(実行者は読まない)、結果の JSON の形のファイル `references/<形の名前>.schema.json` とつながりの一覧 `references/<形の名前>.つながり.json`(確かめのスクリプトが読む。`SKILL.md` の使用するリファレンスの表には入れない)、共通の確かめのスクリプトの写し `scripts/check-shape.mjs`、`scripts/check-links.mjs`、`scripts/fingerprint.mjs`、`scripts/load-ajv.mjs` と、そのテストと `scripts/tests/ajv-skip.mjs`(正本は `shared-scripts/skill-data-check/scripts/`)、スキルごとのツール `.tools/`、前提ツールの確かめとインストールの方法 `scripts/check-tools.mjs` と、そのテスト(正本は `shared-scripts/check-tools/scripts/`)、npm のインストールの前に書く設定 `assets/tools.package.json`(要るときだけ)、合格の条件 `assets/合格の条件.md`(実行者は読まない) |
 | 対象を添えたときだけ使える語 | データ、ファイル、管理する、処理する、もの |
 
 チャットへの表示の種類:
@@ -690,7 +690,7 @@ step <戻る選択肢を持つ step の番号> から戻ったときは、「<�
 
 ## guide の構成の雛形
 
-スキルを書く人は、各スキルの `assets/guide/構成.md` に、次の形で、guide.html にだけ使う表と行を書く。スキル generating-skill-guide のスクリプト `scripts/generate-guide.mjs` が、`SKILL.md` の後ろにつないで読む。
+スキルを書く人は、各スキルの `assets/guide/構成.md` に、次の形で、guide.html にだけ使う表と行を書く。スキルの案内を作るスキルのスクリプト `scripts/generate-guide.mjs` が、`SKILL.md` の後ろにつないで読む。
 
 ````markdown
 # guide.html の元のデータ(guide.html にだけ使う表と行)
