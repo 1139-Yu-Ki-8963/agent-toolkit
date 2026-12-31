@@ -6,7 +6,6 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -31,7 +30,7 @@ const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'u
 // 画面と同じ関数で、選択から答えの文を作る。
 const textOf = (tmp, sel) => answerText(sel, baseOf(JSON.parse(fs.readFileSync(path.join(tmp, '決定の候補.json'), 'utf8'))), ANSWER_HEAD, ANSWER_TAIL);
 
-test('選択の確かめと、振り分けを変えた文', { skip: AJV_SKIP }, () => {
+test('選択の確かめと、振り分けを変えた文', () => {
   const project = writeFixture(path.join(D, 'p'));
   const result = path.join(D, 'result');
   const tmp = path.join(D, 'tmp');

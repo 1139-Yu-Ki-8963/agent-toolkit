@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 決まり/e2eを動かす.json の行 select-breaks が、返事の番号、候補、直さない理由を読み、直す指摘、直さない指摘、人が決める件に分けるかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 決まり/e2eを動かす.json の行 select-breaks、sample-project.mjs、.tools/node_modules の Ajv 一式
+// 読むもの: 決まり/e2eを動かす.json の行 select-breaks、sample-project.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -10,7 +10,6 @@ import replies from '../../../共通/scripts/parse-reply.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { project } from './sample-project.mjs';
 const parseReply = (s, fixCount) => replies.parseBreakReply(s, fixCount, '');
 
@@ -21,7 +20,7 @@ test('返事の文を、直す番号、選んだ候補、直さない番号と�
   assert.deepEqual(read('決めてほしいこと 2 は勧める候補で'), { fix: [11], skip: [], chosen: { 11: '勧める候補' }, all: false });
 });
 
-test('「全部直して」は、候補を選んでいない指摘を人が決める件に分け、点検のあとに動いた行を今の行で渡す', { skip: AJV_SKIP }, () => {
+test('「全部直して」は、候補を選んでいない指摘を人が決める件に分け、点検のあとに動いた行を今の行で渡す', () => {
   const p = project({ reply: '全部直して' });
   try {
     const r = p.select('--screen', '/members');
@@ -35,7 +34,7 @@ test('「全部直して」は、候補を選んでいない指摘を人が決�
   } finally { p.close(); }
 });
 
-test('選ぶ画面が作った文は、一覧の版が今の一覧と合えば読み、合わなければ終了コード 1 で止まる', { skip: AJV_SKIP }, () => {
+test('選ぶ画面が作った文は、一覧の版が今の一覧と合えば読み、合わなければ終了コード 1 で止まる', () => {
   const p = project({ reply: '' });
   try {
     const version = replies.breakListVersion(fs.readFileSync(p.listPath)).slice(0, 12);
@@ -51,7 +50,7 @@ test('選ぶ画面が作った文は、一覧の版が今の一覧と合えば�
   } finally { p.close(); }
 });
 
-test('候補の番号は、選ぶ画面と同じ分け方の文を添えて渡し、調べ直しが欄「組み込み」を書き換えても一覧の版は変わらない', { skip: AJV_SKIP }, () => {
+test('候補の番号は、選ぶ画面と同じ分け方の文を添えて渡し、調べ直しが欄「組み込み」を書き換えても一覧の版は変わらない', () => {
   const p = project({ reply: '3 は候補 2' });
   try {
     const version = replies.breakListVersion(fs.readFileSync(p.listPath));
@@ -67,7 +66,7 @@ test('候補の番号は、選ぶ画面と同じ分け方の文を添えて渡�
   } finally { p.close(); }
 });
 
-test('調べ直しで新しく出た、直したあとの見た目の文も場所も持たない崩れを、直す崩れとして渡す', { skip: AJV_SKIP }, () => {
+test('調べ直しで新しく出た、直したあとの見た目の文も場所も持たない崩れを、直す崩れとして渡す', () => {
   const p = project({ reply: '1 を直して' });
   try {
     const list = JSON.parse(fs.readFileSync(p.listPath, 'utf8'));

@@ -48,7 +48,7 @@ function swapped(material) {
   return { sent, restore };
 }
 
-// 部品の件を書くスキルが、書く件の外れだけで止まるための確かめ。合否は 共通/scripts/決まり/部品の件の形.sql が決める。合わない行の配列を返す。形のファイルか Ajv 一式を読めないときは、その文で投げる
+// 部品の件を書くスキルが、書く件の外れだけで止まるための確かめ。合否は 共通/scripts/決まり/部品の件の形.sql が決める。合わない行の配列を返す。形のファイルを読めないときは、その文で投げる
 export function partProblems(data) {
   const { sent, restore } = swapped(data);
   const bad = judgeSync({ rules: fileURLToPath(new URL('../../共通/scripts/決まり/部品の件の形.sql', import.meta.url)), inputs: { 準備情報: { 中身: sent } } }).問題;

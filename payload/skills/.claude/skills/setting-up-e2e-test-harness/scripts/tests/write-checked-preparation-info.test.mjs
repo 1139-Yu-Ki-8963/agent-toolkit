@@ -12,7 +12,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/build-preparation-info.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-checked-preparation-info-'));
@@ -65,7 +64,7 @@ test('形に合わないときは 1 で、違反を出し、何も書かない',
   assert.equal(fs.readFileSync(path.join(e2e, 'info', '準備情報.json'), 'utf8'), withTime('前の時刻'));
 });
 
-test('違う書く先を書き、verified が通れば 0 で、verified に工程の代わりの「-」を渡す', { skip: AJV_SKIP }, () => {
+test('違う書く先を書き、verified が通れば 0 で、verified に工程の代わりの「-」を渡す', () => {
   fresh(withTime('前の時刻'));
   const r = run([draft, e2e]);
   assert.equal(r.status, 0, r.stderr);
@@ -90,7 +89,7 @@ test('中身が同じ書く先は書かずに 0、--after-try-fix は 5', () => 
   assert.equal(run([draft, e2e, '--after-try-fix']).status, 5);
 });
 
-test('verified が通らないときは 6 と違反、作れないときと verified を実行できないときは 2 と理由', { skip: AJV_SKIP }, () => {
+test('verified が通らないときは 6 と違反、作れないときと verified を実行できないときは 2 と理由', () => {
   fresh(withTime('前の時刻'));
   const r = run([draft, e2e], { FAKE_VERIFIED_FAIL: '1' });
   assert.equal(r.status, 6, r.stderr);

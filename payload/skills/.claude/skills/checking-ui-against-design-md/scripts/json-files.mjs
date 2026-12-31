@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // 目的: 一時フォルダの中間の JSON を読み書きする部品。読む直前と書いた直後に、references/ の形のファイル(<形の名前>.schema.json)に合うかを 確かめる.mjs の形 の確かめ方で確かめ、外れたら、理由とユーザーが次にすることを持つ誤り(StopError)を投げる。CommonJS の .js からは、require("./json-files.mjs") で使う
 // 引数: なし(import か require で使う。直接実行すると何もしない)
-// 読むもの: references/<形の名前>.schema.json、呼び出し元が渡した JSON のファイル、確かめる.mjs の形 と 確かめる.mjs が読む .tools/ の Ajv 一式
+// 読むもの: references/<形の名前>.schema.json、呼び出し元が渡した JSON のファイル、確かめる.mjs の形
 // 書くもの: 呼び出し元が渡したパスの JSON
-// 終了コード: 該当なし(部品)。投げる StopError の code は、1 が形の外れ、2 がファイルを読めないか書けないか、Ajv 一式を読めない
+// 終了コード: 該当なし(部品)。投げる StopError の code は、1 が形の外れ、2 がファイルを読めないか書けない
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,12 +34,12 @@ function sentences(errors, lines) {
   return 戻す(文);
 }
 
-// データが形に合わない点の一覧を返す(合うときは空の配列)。1 件は「<場所>: <理由>。直し方: <直し方>」。形のファイルか Ajv 一式を使えないときは、code 2 の StopError を投げる
+// データが形に合わない点の一覧を返す(合うときは空の配列)。1 件は「<場所>: <理由>。直し方: <直し方>」。形のファイルを使えないときは、code 2 の StopError を投げる
 export function shapeProblems(name, data) {
   const { code, lines, errors } = runShape(path.join(REFERENCES, `${name}.schema.json`), null, data);
   if (code === 0) return [];
   if (errors) return sentences(errors, lines);
-  // Ajv 一式を読めない誤りの文は、理由と次にすることを 1 行に持つので、2 つに分ける
+  // 形を確かめられない誤りの文は、理由と次にすることを 1 行に持つので、2 つに分ける
   const m = lines[0].match(/^理由: (.*?)。ユーザーが次にすること: (.*)$/);
   throw m ? new StopError(2, m[1], `${m[2]}。`) : new StopError(2, `${name}.schema.json を使えない(${lines.slice(0, SHOWN).join(' / ')})`, 'スキルを入れ直してから、もう一度実行する。');
 }

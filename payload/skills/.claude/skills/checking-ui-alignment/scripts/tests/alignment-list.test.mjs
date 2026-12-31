@@ -10,7 +10,6 @@ import path from 'node:path';
 import test from 'node:test';
 import { describe, plansOf, readList, resultOf, weightOf } from '../alignment-list.mjs';
 import { writeOutputs } from '../write-outputs.mjs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { sampleRoot, write } from './fixture.mjs';
 
 const w = (位置, px, more = {}) => ({ 幅: 1440, 位置, 線: 16, 今の位置: 16 + px, px, 根拠: '半分を超える項目が乗る線', 合う数: 4, 項目の数: 5, 候補の線: [], 写真: null, ...more });
@@ -37,7 +36,7 @@ test('直す場所のない指摘は、画面の中の場所だけを持つ', ()
   assert.equal(r.locations[0].physicalLocation, undefined);
   assert.equal(r.properties.直せない理由, null);
 });
-test('書いた一覧を読むと、プロジェクトと e2e/ の場所に戻る。ほかの JSON では止まる', { skip: AJV_SKIP }, async (t) => {
+test('書いた一覧を読むと、プロジェクトと e2e/ の場所に戻る。ほかの JSON では止まる', async (t) => {
   const { tmp, project } = await sampleRoot(t);
   writeOutputs(tmp, false);
   const got = readList(path.join(project, 'e2e/reports/orders.整列の指摘の一覧.json'));

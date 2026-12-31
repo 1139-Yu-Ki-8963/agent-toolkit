@@ -3,7 +3,7 @@
 CREATE TABLE 要る入力(名前 TEXT);
 INSERT INTO 要る入力 VALUES ('準備情報');
 CREATE TABLE r AS SELECT 形の外れ(道(スキルのフォルダ(), 'references/準備情報.schema.json'), NULL, 中身) AS 形 FROM ファイル WHERE 名前 = '準備情報';
--- 形のファイルか Ajv 一式を読めないとき(code が 2)は、判定できないので、終了を 2 にする。形のファイルの不備(外れの場所を持たない)は、全部を出す
+-- 形のファイルを読めないとき(code が 2)は、判定できないので、終了を 2 にする。形のファイルの不備(外れの場所を持たない)は、全部を出す
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT * FROM (
   SELECT '形', l.value, NULL, iif(形 ->> 'code' = 2, 2, 1) FROM r, json_each(形, '$.lines') l
   WHERE 形 ->> 'code' = 2 OR json_type(形, '$.errors') IS NULL

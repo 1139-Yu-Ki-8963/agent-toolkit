@@ -6,7 +6,6 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -51,7 +50,7 @@ const read = (answers, list) => {
 };
 const parseAnswer = (text, allowed) => JSON.parse(read({ 1: text }, allowed.map(cand)).表示[0]).入れる候補の番号 ?? null;
 
-test('答えの文から番号を読む。入れない、すべて、番号の順に見る', { skip: AJV_SKIP }, () => {
+test('答えの文から番号を読む。入れない、すべて、番号の順に見る', () => {
   assert.deepEqual(parseAnswer('1 件も入れない', upTo(5)), []);
   assert.deepEqual(parseAnswer('すべての候補を入れる', upTo(3)), [1, 2, 3]);
   assert.deepEqual(parseAnswer('1,3', upTo(5)), [1, 3]);
@@ -63,18 +62,18 @@ test('答えの文から番号を読む。入れない、すべて、番号の�
   assert.deepEqual(parseAnswer('0 件', upTo(5)), []);
 });
 
-test('別の候補に読み違える答え(除く番号、範囲、番号付きの「入れない」)は、読めない答えにする', { skip: AJV_SKIP }, () => {
+test('別の候補に読み違える答え(除く番号、範囲、番号付きの「入れない」)は、読めない答えにする', () => {
   for (const bad of ['3 以外すべて', '2 を除いて全部', '1-3', '1〜3', '１～３', '3 は入れない']) assert.equal(parseAnswer(bad, upTo(5)), null, bad);
 });
 
-test('組にない番号は読めない答えにし、「すべて」は、その組の候補だけにする。番号が続かない組でも同じ', { skip: AJV_SKIP }, () => {
+test('組にない番号は読めない答えにし、「すべて」は、その組の候補だけにする。番号が続かない組でも同じ', () => {
   assert.deepEqual(parseAnswer('11,12', [11, 12]), [11, 12]);
   assert.equal(parseAnswer('3', [11, 12]), null);
   assert.deepEqual(parseAnswer('すべて', [2, 5]), [2, 5]);
   assert.equal(parseAnswer('3', [2, 5]), null);
 });
 
-test('中身のハッシュは、番号が変わっても同じで、ユーザーが見た名前、場所、引用、理由のどれかが変わると変わる', { skip: AJV_SKIP }, () => {
+test('中身のハッシュは、番号が変わっても同じで、ユーザーが見た名前、場所、引用、理由のどれかが変わると変わる', () => {
   const hash = (c) => read({ 1: 'すべて' }, [c]).書く[0].json.承認[0].候補への答え[0].中身のハッシュ;
   const c = { ...cand(1), 引用: '別の引用' };
   // 計算した値でなく、SHA-256 の 16 進数の長さと文字だけを見る
@@ -84,7 +83,7 @@ test('中身のハッシュは、番号が変わっても同じで、ユーザ�
   for (const [k, v] of Object.entries({ 名前: 'p', ファイル: 'b.js', 行: 2, 引用: '別の引', 部品と見た理由: '別' })) assert.notEqual(hash({ ...c, [k]: v }), hash(c), k);
 });
 
-test('承認は追記だけで残し、候補ごとに最後の答えを使う', { skip: AJV_SKIP }, () => {
+test('承認は追記だけで残し、候補ごとに最後の答えを使う', () => {
   const s = setup('b');
   s.write(4);
   approve(s.results, s.list, ['1']);
@@ -99,7 +98,7 @@ test('承認は追記だけで残し、候補ごとに最後の答えを使う',
   assert.equal(JSON.parse(choose('入れる', s.list, s.results).stdout).入れた候補の件数, 2);
 });
 
-test('2 件だけ中身が変わると、その 2 件だけを聞き直し、ほかの候補の答えはそのまま使う', { skip: AJV_SKIP }, () => {
+test('2 件だけ中身が変わると、その 2 件だけを聞き直し、ほかの候補の答えはそのまま使う', () => {
   const s = setup('c');
   s.write(12);
   approve(s.results, s.list, ['1,3,7', '1 件も入れない']);
@@ -121,7 +120,7 @@ test('2 件だけ中身が変わると、その 2 件だけを聞き直し、ほ
   assert.equal(JSON.parse(choose('入れる', s.list, s.results).stdout).入れた候補の件数, 3, '1 と 7 は前の答え、9 は新しい答え');
 });
 
-test('選択のファイルがないときは、すべての候補を聞く分にする。形に合わないときは、終了コード 2 の理由で止まり、今のファイルを書き換えない', { skip: AJV_SKIP }, () => {
+test('選択のファイルがないときは、すべての候補を聞く分にする。形に合わないときは、終了コード 2 の理由で止まり、今のファイルを書き換えない', () => {
   const s = setup('d');
   s.write(2);
   assert.deepEqual(JSON.parse(choose('入れる', s.list, s.results).stdout).聞く候補の番号, [1, 2]);
@@ -137,7 +136,7 @@ test('選択のファイルがないときは、すべての候補を聞く分�
   assert.equal(fs.readFileSync(file, 'utf8'), before, '形に合わない今のファイルは、書き換えない');
 });
 
-test('23 件の候補を、1 から 10、11 から 20、21 から 23 の 3 組の質問の文に分け、答えのファイルがない組だけを読めない組にする', { skip: AJV_SKIP }, () => {
+test('23 件の候補を、1 から 10、11 から 20、21 から 23 の 3 組の質問の文に分け、答えのファイルがない組だけを読めない組にする', () => {
   const ask = (n, answers) => JSON.parse(read(answers, upTo(n).map(cand)).表示[0]);
   const q = ask(23, {}).質問の文の一覧;
   // 質問の文には答え方の行もあるので、候補の行だけを数える
@@ -151,7 +150,7 @@ test('23 件の候補を、1 から 10、11 から 20、21 から 23 の 3 組�
   assert.deepEqual(ask(23, { 1: '1,10', 2: '1 件も入れない', 3: 'すべて' }), { 入れる候補の番号: [1, 10, 21, 22, 23] });
 });
 
-test('確かめた部品の候補.json がないか、形に合わないか、引用がプロジェクトのファイルのその行にないときは、終了コード 2 の理由で止まる', { skip: AJV_SKIP }, () => {
+test('確かめた部品の候補.json がないか、形に合わないか、引用がプロジェクトのファイルのその行にないときは、終了コード 2 の理由で止まる', () => {
   const s = setup('e');
   assert.equal(choose('入れる', s.list, s.results).status, 2);
   fs.writeFileSync(s.list, JSON.stringify({ 候補: [{ 番号: 0 }] }));
@@ -162,7 +161,7 @@ test('確かめた部品の候補.json がないか、形に合わないか、�
   assert.match(r.stderr, /\/候補\/1\/引用/);
 });
 
-test('結果のフォルダに画面の見た目の現状調査結果.json がないときは、終了コード 2 と次にすることで止まる', { skip: AJV_SKIP }, () => {
+test('結果のフォルダに画面の見た目の現状調査結果.json がないときは、終了コード 2 と次にすることで止まる', () => {
   const s = setup('f');
   s.write(1);
   const r = choose('選択', s.list, path.join(tmp, 'ない'));
@@ -170,6 +169,6 @@ test('結果のフォルダに画面の見た目の現状調査結果.json が�
   assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/);
 });
 
-test('聞く候補が 4 件までは終了コード 1、5 件からは終了コード 5 とする', { skip: AJV_SKIP }, () => {
+test('聞く候補が 4 件までは終了コード 1、5 件からは終了コード 5 とする', () => {
   assert.deepEqual([1, 4, 5, 12].map((n) => read({ 1: '?' }, upTo(n).map(cand)).後で中止.終了), [1, 1, 5, 5]);
 });

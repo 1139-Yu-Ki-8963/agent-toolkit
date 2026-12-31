@@ -12,7 +12,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { DESIGN_MD } from '../make-sample.mjs';
 
 const unit = (name, state, extra = {}) => ({ 単位: name, 出どころ: ['lint'], 規則の文: name, 回数: 2, 箇所数: 2, 回の識別: ['a', 'b'], 最初の回: 'a', 最後の回: 'b', 状態: state, 状態の理由: '理由', 既にある規則の番号: null, 重さ: '直す', 確かめる場所: 'コード', 違反の例: { ファイル: null, 行: null, 引用: null }, 書き戻しの記録の最新の件: null, ...extra });
@@ -53,36 +52,36 @@ const run = (judged) => {
 };
 const withEdit = (f) => { const j = structuredClone(good); f(j); return run(j); };
 
-test('合格する判断の結果は、外れも決まらないも 0 件になる', { skip: AJV_SKIP }, () => {
+test('合格する判断の結果は、外れも決まらないも 0 件になる', () => {
   const r = run(good);
   assert.deepEqual(r, { problems: [], undecided: [] });
 });
 
-test('判断の抜けと、状態に当たらない単位と、同じ単位の重なりを見つける', { skip: AJV_SKIP }, () => {
+test('判断の抜けと、状態に当たらない単位と、同じ単位の重なりを見つける', () => {
   assert.match(withEdit((j) => { j.書き戻し.pop(); }).problems.join('\n'), /単位 lint:x の判断がない/);
   assert.match(withEdit((j) => { j.写し先[0].単位 = 'lint:x'; }).problems.join('\n'), /単位 Colors-02 の判断がない/);
   assert.match(withEdit((j) => { j.書き戻し.push(structuredClone(j.書き戻し[0])); }).problems.join('\n'), /2 件以上ある/);
 });
 
-test('スクリプトが決めた規則の番号と食い違う判断と、閉じた選択肢の外を見つける', { skip: AJV_SKIP }, () => {
+test('スクリプトが決めた規則の番号と食い違う判断と、閉じた選択肢の外を見つける', () => {
   assert.match(withEdit((j) => { j.書き戻し[0].原因の規則の番号 = 'なし'; }).problems.join('\n'), /なしとしている|でない/);
   assert.match(withEdit((j) => { j.書き戻し[1].原因の規則の番号 = 'Colors-77'; }).problems.join('\n'), /規則の候補にない/);
   assert.match(withEdit((j) => { j.書き戻し[1].トークン = ['colors.nothing']; }).problems.join('\n'), /トークンの候補にない/);
 });
 
-test('根拠の引用が DESIGN.md の行にないとき、と、写し先の形に合わない規則の文を見つける', { skip: AJV_SKIP }, () => {
+test('根拠の引用が DESIGN.md の行にないとき、と、写し先の形に合わない規則の文を見つける', () => {
   assert.match(withEdit((j) => { j.写し先[0].根拠.引用 = 'ない引用'; }).problems.join('\n'), /引用「ない引用」がない/);
   assert.match(withEdit((j) => { j.写し先[0].規則の文 = '文字の色をそろえる'; }).problems.join('\n'), /写し先 color の形でない/);
   assert.match(withEdit((j) => { j.写し先[0].写し先 = 'なし'; }).problems.join('\n'), /写し先がなしなのに規則の文がある/);
   assert.match(withEdit((j) => { j.書き戻し[0].規則の文 = '1 行目\n2 行目'; }).problems.join('\n'), /1 行で 200 字以内/);
 });
 
-test('決まらないが選ばれたときは、外れでなく undecided に入る', { skip: AJV_SKIP }, () => {
+test('決まらないが選ばれたときは、外れでなく undecided に入る', () => {
   assert.equal(withEdit((j) => { j.写し先[0].写し先 = '決まらない'; }).undecided.length, 1);
   assert.equal(withEdit((j) => { j.書き戻し[1].原因の規則の番号 = '決まらない'; }).undecided.length, 1);
 });
 
-test('ファイルがないと 1 か 2、引数が足りないと 2 で終わる', { skip: AJV_SKIP }, () => {
+test('ファイルがないと 1 か 2、引数が足りないと 2 で終わる', () => {
   const r = call(good, { files: false });
   assert.equal(r.status, 2, r.stdout + r.stderr);
   // 読めないときも、ユーザーが次にすることを出す

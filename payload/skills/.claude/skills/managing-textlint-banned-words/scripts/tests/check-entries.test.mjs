@@ -10,11 +10,10 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { change, DECIDED, decided, ENTRY, makeStage, REQUEST } from './stage.mjs';
 
 const SKILL = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const opt = { skip: AJV_SKIP };
+const opt = {};
 function check(data, entries = []) {
   const s = makeStage();
   s.put('tmp/変更の内容.json', change({ 追加と変更: [REQUEST] }));

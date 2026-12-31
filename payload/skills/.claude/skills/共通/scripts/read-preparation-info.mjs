@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 前の版のスキルが書いた準備情報.json も止めずに読めるように、空の字の値を埋め、欄「プロジェクトが持つ部品」の件が形に合うかを確かめる
 // 引数: なし(関数 fillEmpty と partProblems を import して使う)
-// 読むもの: このスキルの references/準備情報.schema.json と、決まり 決まり/空の字を埋める.sql と 決まり/部品の件の形.sql(確かめる.mjs が Ajv 一式を読む)
+// 読むもの: このスキルの references/準備情報.schema.json と、決まり 決まり/空の字を埋める.sql と 決まり/部品の件の形.sql
 // 書くもの: なし(値を返す)
 // 終了コード: なし(直接は実行しない)
 import スキル from './スキル.js';
@@ -19,7 +19,7 @@ export function fillEmpty(data) {
 }
 
 // 部品の件を書くスキルが、書く件の外れだけで止まるための確かめ。ほかの欄の外れ(前の版の形で、足りない欄がある)では止まらない。合わない行の配列を返す
-// 合否は 決まり/部品の件の形.sql が決める。形のファイルか Ajv 一式を読めないときは、その文で投げる
+// 合否は 決まり/部品の件の形.sql が決める。形のファイルを読めないときは、その文で投げる
 export function partProblems(data) {
   const bad = judgeSync({ rules: fileURLToPath(new URL('../../共通/scripts/決まり/部品の件の形.sql', import.meta.url)), inputs: { 準備情報: { 中身: data } } }).問題;
   if (bad[0]?.終了 === 2) throw new Error(bad[0].理由);

@@ -6,7 +6,6 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -75,7 +74,7 @@ test('引用の番号の外れ(一覧にない、行の順でない、保留の�
   assert.match(change((d) => { d.保留[1].引用の番号 = []; }), /Q003 を、どの項目も指さない/);
 });
 
-test('書いたファイルを読むと、同じ中身になる', { skip: AJV_SKIP }, () => {
+test('書いたファイルを読むと、同じ中身になる', () => {
   const f = path.join(tmp, INVENTORY_NAME);
   writeInventory(f, sample());
   assert.deepEqual(readInventory(f), restored(sample()));
@@ -110,7 +109,7 @@ test('補った版の見た目の種類に番号がないときも、古い形�
   assert.equal(oldFormStop(path.join(tmp, 'ない.json')), null);
 });
 
-test('形に合わないファイルと、引用の番号が外れるファイルは、理由と作り直し方で止める', { skip: AJV_SKIP }, () => {
+test('形に合わないファイルと、引用の番号が外れるファイルは、理由と作り直し方で止める', () => {
   const f = path.join(tmp, 'bad.json');
   const change = (fn) => { const d = packInventory(sample()); fn(d); fs.writeFileSync(f, JSON.stringify(d)); };
   change((d) => { delete d.保留; });
@@ -119,7 +118,7 @@ test('形に合わないファイルと、引用の番号が外れるファイ�
   assert.throws(() => readInventory(f), (e) => e.kind === 'shape' && /引用の一覧と合わない/.test(e.reason));
 });
 
-test('引用がその行にあることを確かめ、Shift_JIS のファイルも同じく確かめる', { skip: AJV_SKIP }, () => {
+test('引用がその行にあることを確かめ、Shift_JIS のファイルも同じく確かめる', () => {
   const project = path.join(tmp, 'p');
   fs.mkdirSync(project);
   const f = path.join(tmp, 'links.json');

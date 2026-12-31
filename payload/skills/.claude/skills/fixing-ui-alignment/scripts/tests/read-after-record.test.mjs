@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 決まり/順に動かす.json の行 read-after-record が、直したあとの記録では「後の結果」の終了コードを、元に戻したあとの記録では 8 を返すことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ../shared/順に動かす.mjs と ../決まり/順に動かす.json、.tools/node_modules の Ajv 一式
+// 読むもの: ../shared/順に動かす.mjs と ../決まり/順に動かす.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -12,7 +12,6 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', '順に動かす.mjs');
 const run = (over, ...args) => {
@@ -25,12 +24,12 @@ const run = (over, ...args) => {
     return { ...r, list: JSON.parse(fs.readFileSync(path.join(tmp, '写真の一覧.json'), 'utf8')) };
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 };
-test('直したあとの記録が中止で終わったときは 5', { skip: AJV_SKIP }, () => {
+test('直したあとの記録が中止で終わったときは 5', () => {
   const r = run({}, '--stopped', '架空の理由');
   assert.equal(r.status, 5, r.stderr);
   assert.match(r.list.理由, /架空の理由/);
 });
-test('元に戻したあとの記録では、記録が中止で終わっても 8', { skip: AJV_SKIP }, () => {
+test('元に戻したあとの記録では、記録が中止で終わっても 8', () => {
   const r = run({ 元に戻した番号: [1], 元に戻したファイル: ['/work/a.css'] }, '--stopped', '架空の理由');
   assert.equal(r.status, 8, r.stderr);
   assert.equal(r.list.戻したあとの記録.理由, '架空の理由');

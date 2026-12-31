@@ -6,7 +6,6 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -36,7 +35,7 @@ const usage = (token) => USAGES().find((u) => u['トークンの名前'] === tok
 const inventoryOf = (project) => expandInventory(JSON.parse(fs.readFileSync(path.join(project, 'design-inventory-results', '2026-01-10-0900', '画面の見た目の現状調査結果.json'), 'utf8')));
 const choice = (c, key) => c.values.find((v) => v.key === key);
 
-test('使われ方の場所の数に、画面で測った要素の数が入り、出どころの文字が候補の横に出る', { skip: AJV_SKIP }, () => {
+test('使われ方の場所の数に、画面で測った要素の数が入り、出どころの文字が候補の横に出る', () => {
   const inventory = inventoryOf(writeFixture(path.join(D, 'a'), { measured: true }));
   const error = rankValuesWithScreen(inventory, usage('colors.error'));
   assert.deepEqual([error[0].x.value, error[0].hits, error[0].fileHits, error[0].screenHits], ['#cc0000', 3, 0, 3], '外の css で決まる値は、画面で測った要素の数だけが場所の数になる');
@@ -52,7 +51,7 @@ test('使われ方の場所の数に、画面で測った要素の数が入り�
   assert.deepEqual(valuesWithScreen(inventory, '色').filter((x) => x.measured.length > 0).map((x) => x.value).sort(), ['#1A5FB4', '#cc0000']);
 });
 
-test('補った版でない結果は、今までのとおり: 場所の数は rankValues と同じ、候補は出どころと画面に出た見た目を持たない', { skip: AJV_SKIP }, () => {
+test('補った版でない結果は、今までのとおり: 場所の数は rankValues と同じ、候補は出どころと画面に出た見た目を持たない', () => {
   const project = writeFixture(path.join(D, 'b'));
   const inventory = inventoryOf(project);
   for (const u of USAGES()) assert.deepEqual(rankValuesWithScreen(inventory, u).map((r) => [r.x.value, r.hits]), rankValues(inventory, u).map((r) => [r.x.value, r.hits]), u['トークンの名前']);
@@ -62,7 +61,7 @@ test('補った版でない結果は、今までのとおり: 場所の数は ra
   assert.equal(choice(c, 'colors.error').recommended, null);
 });
 
-test('画面に出た見た目の初めの選択は回数がいちばん多い見た目で、選びの確かめは使いみちごとに 1 件を求め、使わないを選べる', { skip: AJV_SKIP }, () => {
+test('画面に出た見た目の初めの選択は回数がいちばん多い見た目で、選びの確かめは使いみちごとに 1 件を求め、使わないを選べる', () => {
   const inventory = inventoryOf(writeFixture(path.join(D, 'c'), { measured: true }));
   const c = buildCandidates({ inventory, recordText: null });
   assert.deepEqual(c.looks.map((l) => [l.use, l.std, l.options.map((o) => o.count)]), [['ボタン', 'button', [12, 3]], ['画面の題名', 'h1', [2]]]);
@@ -100,7 +99,7 @@ function setup(name) {
   return { project, result, tmp, save, file: path.join(project, 'DESIGN.mdの決定の記録.json') };
 }
 
-test('選んだ見た目が決定の記録に入り、対応する規則を持ち、書いたあとの確かめを通る。使わないを選んだ使いみちは決定にならない', { skip: AJV_SKIP }, () => {
+test('選んだ見た目が決定の記録に入り、対応する規則を持ち、書いたあとの確かめを通る。使わないを選んだ使いみちは決定にならない', () => {
   const s = setup('flow');
   const sel = s.save((x) => { x['画面に出た見た目'].find((e) => e['使いみち'] === '画面の題名')['見た目の番号'] = null; });
   assert.deepEqual(shapeLines('決定の選択', path.join(s.result, '決定の選択.json')), []);
@@ -136,7 +135,7 @@ test('選んだ見た目が決定の記録に入り、対応する規則を持�
   assert.equal(sel['画面に出た見た目'].length, 2);
 });
 
-test('画面に出た見た目の選びがない選択(前の選択)は、補った版の候補では選び直しになり、補った版でない結果の記録は 11 個の項目のままである', { skip: AJV_SKIP }, () => {
+test('画面に出た見た目の選びがない選択(前の選択)は、補った版の候補では選び直しになり、補った版でない結果の記録は 11 個の項目のままである', () => {
   const s = setup('old');
   const sel = proposedSelection(s.tmp);
   delete sel['画面に出た見た目'];
@@ -165,7 +164,7 @@ test('画面に出た見た目の選びがない選択(前の選択)は、補っ
   assert.equal(Object.keys(JSON.parse(fs.readFileSync(path.join(project, 'DESIGN.mdの決定の記録.json'), 'utf8'))).length, 11);
 });
 
-test('選ぶ画面は、見た目の選びと出どころを出し、画面の入力から画面に出た見た目の選択を集める', { skip: AJV_SKIP }, () => {
+test('選ぶ画面は、見た目の選びと出どころを出し、画面の入力から画面に出た見た目の選択を集める', () => {
   const s = setup('html');
   const html = fs.readFileSync(path.join(s.result, '決定の選択.html'), 'utf8');
   assert.match(html, /出どころ: 案件の css、画面で測った\(案件の css\)/);

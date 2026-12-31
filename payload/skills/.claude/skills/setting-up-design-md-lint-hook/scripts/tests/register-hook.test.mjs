@@ -12,7 +12,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const SKILL = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const MATCHER = 'Write|Edit';
@@ -23,11 +22,11 @@ const run = (f, d, skill = SKILL) => spawnSync(process.execPath, [path.join(skil
 const registered = (t, settings) => { const d = tmp(t); const f = path.join(d, 'settings.json'); fs.writeFileSync(f, JSON.stringify(settings)); const r = run(f, d); assert.equal(r.status, 0, r.stderr); return JSON.parse(draftOf(d)); };
 const draftOf = (d) => fs.readFileSync(path.join(d, '書く中身', '.claude', 'settings.json'), 'utf8');
 
-test('空の設定に PostToolUse の登録を追加する', { skip: AJV_SKIP }, (t) => {
+test('空の設定に PostToolUse の登録を追加する', (t) => {
   assert.deepEqual(registered(t, {}).hooks.PostToolUse, [{ matcher: MATCHER, hooks: [{ type: 'command', command: COMMAND }] }]);
 });
 
-test('ほかの設定と、ほかの hook を残す', { skip: AJV_SKIP }, (t) => {
+test('ほかの設定と、ほかの hook を残す', (t) => {
   const base = { permissions: { allow: ['Bash(ls)'] }, hooks: { PostToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'x' }] }], Stop: [] } };
   const r = registered(t, base);
   assert.deepEqual(r.permissions, base.permissions);
@@ -35,7 +34,7 @@ test('ほかの設定と、ほかの hook を残す', { skip: AJV_SKIP }, (t) =>
   assert.deepEqual(r.hooks.Stop, []);
 });
 
-test('settings.json がないときは、登録だけを持つ下書きを作る', { skip: AJV_SKIP }, (t) => {
+test('settings.json がないときは、登録だけを持つ下書きを作る', (t) => {
   const d = tmp(t);
   const f = path.join(d, '.claude', 'settings.json');
   const r = run(f, d);
@@ -45,7 +44,7 @@ test('settings.json がないときは、登録だけを持つ下書きを作る
   assert.equal(fs.existsSync(f), false);
 });
 
-test('同じ登録が既にあるときは、今の中身と 1 字も違わない下書きを作り、変更を false にする', { skip: AJV_SKIP }, (t) => {
+test('同じ登録が既にあるときは、今の中身と 1 字も違わない下書きを作り、変更を false にする', (t) => {
   const d = tmp(t);
   const f = path.join(d, 'settings.json');
   const text = JSON.stringify({ model: 'x', hooks: { PostToolUse: [{ matcher: MATCHER, hooks: [{ type: 'command', command: COMMAND }] }] } });
@@ -55,7 +54,7 @@ test('同じ登録が既にあるときは、今の中身と 1 字も違わな�
   assert.equal(JSON.parse(fs.readFileSync(path.join(d, 'r.json'), 'utf8')).変更, false);
 });
 
-test('登録のない settings.json があるときは、ほかの設定を残した下書きを作り、元のファイルを変えない', { skip: AJV_SKIP }, (t) => {
+test('登録のない settings.json があるときは、ほかの設定を残した下書きを作り、元のファイルを変えない', (t) => {
   const d = tmp(t);
   const f = path.join(d, 'settings.json');
   fs.writeFileSync(f, '{"model":"x"}');
@@ -64,7 +63,7 @@ test('登録のない settings.json があるときは、ほかの設定を残�
   assert.equal(fs.readFileSync(f, 'utf8'), '{"model":"x"}');
 });
 
-test('settings.json が JSON でないときと、hooks.PostToolUse が配列でないとき、終了コード 1 と中止の 2 行で、下書きを作らない', { skip: AJV_SKIP }, (t) => {
+test('settings.json が JSON でないときと、hooks.PostToolUse が配列でないとき、終了コード 1 と中止の 2 行で、下書きを作らない', (t) => {
   for (const text of ['{ 壊れた', '{"hooks":{"PostToolUse":{}}}']) {
     const d = tmp(t);
     const f = path.join(d, 'settings.json');

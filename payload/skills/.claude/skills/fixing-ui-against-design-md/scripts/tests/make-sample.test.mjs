@@ -6,7 +6,6 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -20,7 +19,7 @@ const base = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-s
 after(() => fs.rmSync(base, { recursive: true, force: true }));
 const read = (d) => ['src/pages/login.css', 'ui-check-results/直さないと決めた箇所の一覧.json', 'ui-check-results/直した行.json', '直しの報告.txt'].map((f) => fs.readFileSync(path.join(d, f), 'utf8'));
 
-test('直した画面のファイル、直さないと決めた箇所の一覧、直した行の記録、直しの報告を、2 回とも同じ中身で書く', { skip: AJV_SKIP }, () => {
+test('直した画面のファイル、直さないと決めた箇所の一覧、直した行の記録、直しの報告を、2 回とも同じ中身で書く', () => {
   const a = path.join(base, 'a');
   const b = path.join(base, 'b');
   assert.equal(spawnSync(process.execPath, [script, a], { encoding: 'utf8' }).status, 0);

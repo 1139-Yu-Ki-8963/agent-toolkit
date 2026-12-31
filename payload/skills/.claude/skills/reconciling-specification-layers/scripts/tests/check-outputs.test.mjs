@@ -12,10 +12,8 @@ import path from 'node:path';
 import { NOW, SCRIPTS, buildBaseline, inputArgs, reconcile, runScript } from './pipeline-helper.mjs';
 import { tmpDir, writeLoanSample } from './ledger-fixture.mjs';
 import test from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
-// Ajv を使う処理を通るので、.tools/ に Ajv 一式がそろわないときは飛ばす
-test('check-outputs', { skip: AJV_SKIP }, async () => {
+test('check-outputs', async () => {
 const tmp = tmpDir('check-outputs-');
 try {
   const root = path.join(tmp, 'p');

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 決まり/show-summary.sql が、画面ごとの件数と 2 ファイルのパスと、前の回があるときの増減を出し、一時フォルダを残し、読めないときは終了コード 2 で止まるかを確かめる
 // 引数: なし
-// 読むもの: ./raw-sample/raw-sample.json、../決まり/show-summary.sql、../build-result.mjs、../decide-inputs.mjs。これらが読む references/ と assets/ の形のファイルと部品、.tools/ の Ajv 一式を含む
+// 読むもの: ./raw-sample/raw-sample.json、../決まり/show-summary.sql、../build-result.mjs、../decide-inputs.mjs。これらが読む references/ と assets/ の形のファイルと部品を含む
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -15,7 +15,6 @@ import { fileURLToPath } from 'node:url';
 import { build } from '../build-result.mjs';
 import { decide } from '../decide-inputs.mjs';
 import { judgeSync } from '../../../共通/scripts/shared/確かめる.mjs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const cli = [path.join(here, '..', '../../共通/scripts/shared', '書き出す.mjs'), '決まり/show-summary.sql'];
@@ -48,7 +47,7 @@ test('文面は、全体の件数、画面ごとの件数、開けなかった�
   assert.ok(!text.includes('前の回との比較'));
 });
 
-test('前の回の結果があるときは、一時フォルダの写しと指紋で比べた増減を出し、一時フォルダを残す', { skip: AJV_SKIP }, () => {
+test('前の回の結果があるときは、一時フォルダの写しと指紋で比べた増減を出し、一時フォルダを残す', () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'show-summary-'));
   try {
     const prev = build(inputs0, raw);
@@ -80,7 +79,7 @@ test('同じ要素を 2 つの規則が指す件も 1 件ずつ数え、同じ�
   assert.deepEqual(compareResults(run(one('a')), run(one('a', 'い'))), n(0, 0, 1, 0));
 });
 
-test('write-status.json がないときは、終了コード 2 で止まる', { skip: AJV_SKIP }, () => {
+test('write-status.json がないときは、終了コード 2 で止まる', () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'show-summary-bad-'));
   try {
     fs.writeFileSync(path.join(tmp, 'inputs.json'), JSON.stringify(inputs0));

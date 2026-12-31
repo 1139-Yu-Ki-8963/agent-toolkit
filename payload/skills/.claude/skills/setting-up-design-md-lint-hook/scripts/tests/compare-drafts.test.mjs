@@ -9,7 +9,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import { spawnSync } from 'node:child_process';
@@ -27,7 +26,7 @@ function run(t, draft, now) {
   return spawnSync(process.execPath, [SCRIPT, '決まり/compare-drafts.sql', '下書き:=' + path.join(d, 'draft'), '先:=' + path.join(d, 'project')], { encoding: 'utf8' });
 }
 
-test('新しいファイルだけのとき、終了コード 0 で書く一覧に入れる', { skip: AJV_SKIP }, (t) => {
+test('新しいファイルだけのとき、終了コード 0 で書く一覧に入れる', (t) => {
   const r = run(t, { '.claude/settings.json': 'a' }, { 'other.txt': 'x' });
   assert.equal(r.status, 0, r.stderr);
   const j = JSON.parse(r.stdout);
@@ -35,7 +34,7 @@ test('新しいファイルだけのとき、終了コード 0 で書く一覧�
   assert.ok(j.書く一覧[0].書く先.endsWith('project/.claude/settings.json'));
 });
 
-test('中身が違う既存のファイルがあるとき、終了コード 4 で上書きするファイルに入れ、同じ中身のファイルを変更なしに入れる', { skip: AJV_SKIP }, (t) => {
+test('中身が違う既存のファイルがあるとき、終了コード 4 で上書きするファイルに入れ、同じ中身のファイルを変更なしに入れる', (t) => {
   const r = run(t, { 'a.json': '1', 'b.json': '2' }, { 'a.json': '1', 'b.json': '3' });
   assert.equal(r.status, 4);
   const j = JSON.parse(r.stdout);
@@ -44,7 +43,7 @@ test('中身が違う既存のファイルがあるとき、終了コード 4 �
   assert.equal(j.書く一覧.length, 1);
 });
 
-test('すべて同じ中身のとき 3、下書きが 0 件のとき 5 で終わる', { skip: AJV_SKIP }, (t) => {
+test('すべて同じ中身のとき 3、下書きが 0 件のとき 5 で終わる', (t) => {
   assert.equal(run(t, { 'a.json': '1' }, { 'a.json': '1' }).status, 3);
   assert.equal(run(t, {}, {}).status, 5);
 });

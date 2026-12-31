@@ -52,8 +52,6 @@ const STYLE_OBJECT_CALL = once(() => new RegExp(String.raw`(?<![\w$.])(?:${names
 
 const sha64 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 // Windows でもパスの区切りを「/」にそろえるため、OS の区切りを置き換える。
-// Ajv 一式を読めないときの文か(共通の 確かめる.mjs の loadAjv が決める文)
-const noAjv = (line) => /Ajv を入れていない|Ajv 一式を読めない/.test(line ?? '');
 const slash = (p) => p.split(path.sep).join('/');
 
 // UTF-8 でないファイルは、Shift_JIS として読む(日本語の古い画面のファイルのため)。
@@ -372,13 +370,13 @@ function main(argv) {
     fs.writeFileSync(placesFile, JSON.stringify(inv.候補になりうる場所, null, 2) + '\n');
     // 形の確かめの結果を受けて止まるかと、止まる文と、終了コードは、決まり/候補になりうる場所の一覧の形.sql が決める
     const shape = checkShape(PLACES_SCHEMA, placesFile);
-    const { 問題: [bad] } = judgeSync({ rules: path.join(HERE, '決まり/候補になりうる場所の一覧の形.sql'), inputs: { 確かめ: { 中身: { code: shape.code, 道具: noAjv(shape.lines[0]), 名前: PLACES_NAME } } } });
+    const { 問題: [bad] } = judgeSync({ rules: path.join(HERE, '決まり/候補になりうる場所の一覧の形.sql'), inputs: { 確かめ: { 中身: { code: shape.code, 名前: PLACES_NAME } } } });
     if (bad) return stop(bad.終了, bad.理由.replace('{0}', () => shape.lines.slice(0, 3).join('、')), bad.直し方);
     process.stdout.write(JSON.stringify({ 画面のファイルの数: inv.調べた範囲.画面のファイルの数, 部品の総数: inv.部品.length, 文書の候補の総数: inv.文書の候補.length, 保留の数: inv.保留.length, 画面のファイル: inv.画面のファイル }) + '\n');
     return 0;
   } catch (e) {
-    if (e instanceof InventoryError) return stop(noAjv(e.reason) ? 8 : e.終了, e.reason, e.next);
-    if (e instanceof AssetError) return noAjv(e.message) ? stop(8, e.reason, '前提ツールを入れてよいかを 1 回だけ聞き、入れて、同じコマンドを実行し直して続ける(SKILL.md の全体の決まりの「終了コード 8」)。') : stop(2, e.reason, e.next);
+    if (e instanceof InventoryError) return stop(e.終了, e.reason, e.next);
+    if (e instanceof AssetError) return stop(2, e.reason, e.next);
     return stop(2, `collect-inventory.mjs が止まった(${String(e?.message ?? e).split('\n')[0]})。`, 'プロジェクトと結果のフォルダの権限を確かめてから、もう一度依頼する。');
   }
 }

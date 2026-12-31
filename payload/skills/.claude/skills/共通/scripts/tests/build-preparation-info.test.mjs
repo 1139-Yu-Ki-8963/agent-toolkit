@@ -14,7 +14,6 @@ import { spawnSync } from 'node:child_process';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { CATEGORY_NAMES, SCHEMA, validate } from '../../../共通/scripts/build-preparation-info.mjs';
-import { AJV_SKIP } from './ajv-skip.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/build-preparation-info.mjs');
 const MODULES = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '.tools', 'node_modules');
@@ -64,7 +63,7 @@ const e2eDir = (data) => {
   return dir;
 };
 
-test('準備情報の形の確かめと、HTML の書き出しのすべての確かめが合格する', { skip: AJV_SKIP }, async () => {
+test('準備情報の形の確かめと、HTML の書き出しのすべての確かめが合格する', async () => {
 try {
   // validate
   const ok = validate(minimal());

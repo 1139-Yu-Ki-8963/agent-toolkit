@@ -1,12 +1,11 @@
 #!/usr/bin/env node
 // 目的: make-fix-review.mjs の reviewKey と editKey の決まりと、決まり/check-fix-review.sql の、査読の返り値の確かめ(形、つながり、見たファイル、引用、別の決まりに反する問題の決まり)、裏取りへ進むこと、「起きない」だけを外すこと、3 回目の直し方、合格の記録と、査読の間に中身が変わったときに合格にしないことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の 決まり/check-fix-review.sql、make-fix-review.mjs(材料を作る)、apply-fixes.js、sarif-findings.js と、references/ の形のファイルとつながりの一覧と 直しの査読.md、sarif-fixture.jsと、.tools/node_modules の Ajv 一式(ajv-skip.mjs が、あるかを見る)
+// 読むもの: 1 つ上の 決まり/check-fix-review.sql、make-fix-review.mjs(材料を作る)、apply-fixes.js、sarif-findings.js と、references/ の形のファイルとつながりの一覧と 直しの査読.md、sarif-fixture.js
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -75,7 +74,7 @@ const body = (problems) => ({ files: [{ file: 'page.html', checked: '見た' }, 
 const problem = (extra = {}) => ({ file: 'page.html', quote: '<div class="field">', numbers: [3], kind: '重なる', result: '囲みが 2 重になる', fix: '囲みを 1 つにする', ...extra });
 const RULE = { kind: '別の決まりに反する', rule: 'Components-02', quote: '<input name="qty" placeholder="入力してください">' };
 
-test('2 人とも問題 0 件なら合格にし、回と直しの値を記録する', { skip: AJV_SKIP }, () => {
+test('2 人とも問題 0 件なら合格にし、回と直しの値を記録する', () => {
   const c = setup();
   c.review();
   const r = c.run();
@@ -85,7 +84,7 @@ test('2 人とも問題 0 件なら合格にし、回と直しの値を記録す
   assert.deepEqual(json(c.tmp, '査読', '合格.json'), { 回: 1, 直し: reviewKey(json(c.tmp, '直しの案.json')) });
 });
 
-test('査読の間に画面のファイルか直しの組が変わるか、読めなくなると、合格にせず終了コード 2', { skip: AJV_SKIP }, () => {
+test('査読の間に画面のファイルか直しの組が変わるか、読めなくなると、合格にせず終了コード 2', () => {
   for (const fn of [(c) => fs.appendFileSync(c.css, '.b { }\n'), (c) => fs.appendFileSync(c.files[0].edits, '\n'), (c) => fs.rmSync(c.css)]) {
     const c = setup();
     c.review();
@@ -97,7 +96,7 @@ test('査読の間に画面のファイルか直しの組が変わるか、読�
   }
 });
 
-test('返り値がない、JSON でない、形に合わない、見ていないファイルがある、2 回あるときは、ファイル名と直し方の行を出して終了コード 1', { skip: AJV_SKIP }, () => {
+test('返り値がない、JSON でない、形に合わない、見ていないファイルがある、2 回あるときは、ファイル名と直し方の行を出して終了コード 1', () => {
   const cases = [
     // 外れの行が、直す返り値のファイルの名前から始まり、直し方を持つことを見る(次の 5 行も同じ)
     [(c) => fs.rmSync(c.at('査読-2.json')), /^査読-2\.json: .*がないか、読めない。直し方: /m],
@@ -119,7 +118,7 @@ test('返り値がない、JSON でない、形に合わない、見ていない
   }
 });
 
-test('2 人の返り値が両方外れるときは、両方の行を出し、書き直すと次へ進む', { skip: AJV_SKIP }, () => {
+test('2 人の返り値が両方外れるときは、両方の行を出し、書き直すと次へ進む', () => {
   const c = setup();
   const r = c.run();
   assert.equal(r.status, 1);
@@ -131,7 +130,7 @@ test('2 人の返り値が両方外れるときは、両方の行を出し、書
   assert.equal(c.run().status, 0);
 });
 
-test('引用が直したあとの中身にないと 1。字下げと空の行の違いは、LF でも CRLF でも無視する', { skip: AJV_SKIP }, () => {
+test('引用が直したあとの中身にないと 1。字下げと空の行の違いは、LF でも CRLF でも無視する', () => {
   for (const eol of ['\n', '\r\n']) {
     const c = setup({ eol });
     for (const quote of ['<input name="qty">', '  \n ']) {
@@ -146,7 +145,7 @@ test('引用が直したあとの中身にないと 1。字下げと空の行の
   }
 });
 
-test('材料にない番号とファイルは 1 で、外れの行が返り値の中の場所を指す', { skip: AJV_SKIP }, () => {
+test('材料にない番号とファイルは 1 で、外れの行が返り値の中の場所を指す', () => {
   const c = setup();
   c.review([problem(), problem({ numbers: [3, 99] })], [problem({ file: 'ない.html' })]);
   const r = c.run();
@@ -157,7 +156,7 @@ test('材料にない番号とファイルは 1 で、外れの行が返り値�
   assert.match(r.stderr, /^査読-2\.json: \/problems\/0\/file: 値 ない\.html が /m);
 });
 
-test('「別の決まりに反する」は、DESIGN.md にある規則と「+」の行の引用を持つときだけ受け付ける。ほかの kind は rule を持たない', { skip: AJV_SKIP }, () => {
+test('「別の決まりに反する」は、DESIGN.md にある規則と「+」の行の引用を持つときだけ受け付ける。ほかの kind は rule を持たない', () => {
   for (const eol of ['\n', '\r\n']) {
     const c = setup({ eol });
     const bad = [
@@ -179,7 +178,7 @@ test('「別の決まりに反する」は、DESIGN.md にある規則と「+」
   }
 });
 
-test('1 人でも問題を挙げたら、通しの id の 問題.json と裏取りの指示文を書いて 4', { skip: AJV_SKIP }, () => {
+test('1 人でも問題を挙げたら、通しの id の 問題.json と裏取りの指示文を書いて 4', () => {
   const c = setup({ name: "p$&{材料のパス}" });
   c.review([], [problem(), problem(RULE)]);
   const r = c.run();
@@ -196,7 +195,7 @@ test('1 人でも問題を挙げたら、通しの id の 問題.json と裏取�
 
 const answers = (...list) => ({ answers: list.map((answer, i) => ({ id: i + 1, answer, reason: '行を見た' })) });
 
-test('「起きない」の問題だけを外し、「起きる」と「決まらない」を「書き直す: 」の行に出して 3', { skip: AJV_SKIP }, () => {
+test('「起きない」の問題だけを外し、「起きる」と「決まらない」を「書き直す: 」の行に出して 3', () => {
   const c = setup();
   c.review([problem({ result: '囲みが\n2 重になる' }), problem({ kind: '表示が崩れる', result: '寄る' })], [problem({ ...RULE, numbers: [3, 8], result: 'ヒントの形が違う' })]);
   assert.equal(c.run().status, 7);
@@ -211,7 +210,7 @@ test('「起きない」の問題だけを外し、「起きる」と「決ま�
   assert.equal(c.passed(), false);
 });
 
-test('すべて「起きない」なら合格にする。裏取りの間に中身が変わると合格にしない', { skip: AJV_SKIP }, () => {
+test('すべて「起きない」なら合格にする。裏取りの間に中身が変わると合格にしない', () => {
   const c = setup();
   c.review([problem()]);
   assert.equal(c.run().status, 7);
@@ -225,7 +224,7 @@ test('すべて「起きない」なら合格にする。裏取りの間に中�
   assert.equal(c.passed(), true);
 });
 
-test('裏取りの返り値がない、形に合わない、答えが足りない、重なる、ない id を持つときは 5', { skip: AJV_SKIP }, () => {
+test('裏取りの返り値がない、形に合わない、答えが足りない、重なる、ない id を持つときは 5', () => {
   const c = setup();
   c.review([problem()], [problem()]);
   assert.equal(c.run().status, 7);
@@ -248,7 +247,7 @@ test('裏取りの返り値がない、形に合わない、答えが足りな�
   assert.equal(c.passed(), false);
 });
 
-test('3 回目は、直し方が、直しの組から除いて unresolved に入れる文になる', { skip: AJV_SKIP }, () => {
+test('3 回目は、直し方が、直しの組から除いて unresolved に入れる文になる', () => {
   const c = setup();
   for (let round = 1; round <= 3; round++) {
     if (round > 1) c.make();
@@ -262,7 +261,7 @@ test('3 回目は、直し方が、直しの組から除いて unresolved に入
   }
 });
 
-test('最後の回は、数として比べて決める(9 より 10)', { skip: AJV_SKIP }, () => {
+test('最後の回は、数として比べて決める(9 より 10)', () => {
   const c = setup();
   c.review();
   const to = path.join(c.tmp, '査読', '10');
@@ -276,17 +275,14 @@ test('最後の回は、数として比べて決める(9 より 10)', { skip: AJ
   assert.equal(json(c.tmp, '査読', '合格.json').回, 10);
 });
 
-test('引数の誤り、回のフォルダがない、DESIGN.md を読めないときは、返り値の外れと分けて 2、前提ツールがないときは 127', { skip: AJV_SKIP }, () => {
+test('引数の誤り、回のフォルダがない、DESIGN.md を読めないときは、返り値の外れと分けて 2', () => {
   const c = setup();
   c.review();
-  const noTool = c.run({ SKILL_DATA_CHECK_TOOLS: path.join(base, 'ない') });
   fs.rmSync(path.join(c.root, 'project', 'DESIGN.md'));
   for (const r of [node(...RULE_FILE), node(RULE_FILE[0], [...RULE_FILE[1], `一時:=${base}`]), c.run()]) { assert.equal(r.status, 2, r.stderr); twoLines(r); }
-  assert.equal(noTool.status, 127, noTool.stderr);
-  twoLines(noTool);
 });
 
-test('スキルのフォルダを symlink 経由で呼んでも、2 つのスクリプトの本体が動く', { skip: AJV_SKIP }, () => {
+test('スキルのフォルダを symlink 経由で呼んでも、2 つのスクリプトの本体が動く', () => {
   const c = setup();
   // スキルのフォルダへのリンクから ../../共通 をたどると、字の計算でリンクの隣になるので、スキルの置き場ごとリンクする
   fs.symlinkSync(path.dirname(skill), path.join(c.root, 'link'));

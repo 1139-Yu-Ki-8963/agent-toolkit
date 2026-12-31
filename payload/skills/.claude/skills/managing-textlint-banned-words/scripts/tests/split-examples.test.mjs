@@ -9,10 +9,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { change, ENTRY, makeStage, REQUEST } from './stage.mjs';
 
-const opt = { skip: AJV_SKIP };
+const opt = {};
 test('変更の番号、形態素、今の項目の番号、前の試験で通らなかった項目を出す', opt, () => {
   const s = makeStage();
   s.put('tmp/変更の内容.json', change({ 追加と変更: [REQUEST] }));

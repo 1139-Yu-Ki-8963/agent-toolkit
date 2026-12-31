@@ -8,7 +8,6 @@
 import '../../../共通/scripts/tests/テストの準備.js';
 import { argv } from './呼び方.mjs';
 import { test } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -98,7 +97,7 @@ const run = (s) => {
 };
 const readRec = (s) => JSON.parse(readFileSync(join(s.out, '決めた記録-単体.json'), 'utf8'));
 
-test('今回の答えを、契約どおりのハッシュと識別と番号 D001 から追記する。元の JSON は変わらない', { skip: AJV_SKIP }, () => {
+test('今回の答えを、契約どおりのハッシュと識別と番号 D001 から追記する。元の JSON は変わらない', () => {
   const j = fixture();
   const s = setup([dv(1, '/screens/a'), dv(2, 'クリック')], j);
   const before = readFileSync(s.jp, 'utf8');
@@ -121,7 +120,7 @@ test('今回の答えを、契約どおりのハッシュと識別と番号 D001
   assert.equal(readFileSync(s.jp, 'utf8'), before);
 });
 
-test('仮 1 を使うテストケースだけがハッシュに入る(仮-10 は仮-1 に数えない)', { skip: AJV_SKIP }, () => {
+test('仮 1 を使うテストケースだけがハッシュに入る(仮-10 は仮-1 に数えない)', () => {
   const j = fixture();
   const h1 = expectedHash(j, 1);
   // 仮-10 を使う TC-002 の準備を変えても、仮 1 のハッシュは、仮-1 の語を含むので変わる(TC-002 は「仮-1 」を含む)
@@ -133,7 +132,7 @@ test('仮 1 を使うテストケースだけがハッシュに入る(仮-10 は
   assert.equal(readRec(s)['決めた記録'][0]['中身のハッシュ'], h1);
 });
 
-test('前の行を書き換えず消さず、番号を次から振る。同じ (仮の番号, 中身のハッシュ) で同じ値の行は重ねない', { skip: AJV_SKIP }, () => {
+test('前の行を書き換えず消さず、番号を次から振る。同じ (仮の番号, 中身のハッシュ) で同じ値の行は重ねない', () => {
   const j = fixture();
   const s = setup([dv(1, 'v1')], j);
   assert.equal(run(s).status, 0);
@@ -162,7 +161,7 @@ test('前の行を書き換えず消さず、番号を次から振る。同じ (
   assert.notEqual(rec3[2]['中身のハッシュ'], rec3[0]['中身のハッシュ']);
 });
 
-test('出力先に記録がなければ、JSON があるフォルダの前の記録を引き継いでから追記する', { skip: AJV_SKIP }, () => {
+test('出力先に記録がなければ、JSON があるフォルダの前の記録を引き継いでから追記する', () => {
   const j = fixture();
   const s = setup([dv(2, 'new')], j);
   const h = expectedHash(j, 1);
@@ -176,7 +175,7 @@ test('出力先に記録がなければ、JSON があるフォルダの前の記
   assert.equal(rec[1]['番号'], 'D008');
 });
 
-test('由来が前の回の決定の行は追記しない。今回の答えが 0 件でも記録を書く', { skip: AJV_SKIP }, () => {
+test('由来が前の回の決定の行は追記しない。今回の答えが 0 件でも記録を書く', () => {
   const s = setup([dv(1, 'x', '甲', '前の回の決定')]);
   const r = run(s);
   assert.equal(r.status, 0, r.stderr);
@@ -184,7 +183,7 @@ test('由来が前の回の決定の行は追記しない。今回の答えが 0
   assert.equal(readRec(s)['決めた記録'].length, 0);
 });
 
-test('失敗: 既に決めた仮、節にない仮、壊れた記録、引数なし', { skip: AJV_SKIP }, () => {
+test('失敗: 既に決めた仮、節にない仮、壊れた記録、引数なし', () => {
   let s = setup([dv(4, 'x')]);
   let r = run(s);
   assert.equal(r.status, 1);
@@ -198,7 +197,7 @@ test('失敗: 既に決めた仮、節にない仮、壊れた記録、引数な
   assert.equal(spawnSync('node', argv(dirname(script), 'append-records.mjs', []), { encoding: 'utf8' }).status, 2);
 });
 
-test('スクリプトは出力先のフォルダに書かず、書く中身のフォルダに作り、書く一覧に書く先と一時フォルダの中のパスの組を出す', { skip: AJV_SKIP }, () => {
+test('スクリプトは出力先のフォルダに書かず、書く中身のフォルダに作り、書く一覧に書く先と一時フォルダの中のパスの組を出す', () => {
   const s = setup([dv(1, 'v1')]);
   const r = runOnly(s);
   assert.equal(r.status, 0, r.stderr);
@@ -208,7 +207,7 @@ test('スクリプトは出力先のフォルダに書かず、書く中身の�
   assert.equal(JSON.parse(readFileSync(o['書く一覧'][0]['一時フォルダの中のパス'], 'utf8'))['決めた記録'].length, 1);
 });
 
-test('追記が 0 件で出力先に記録があるときは、書き直さず、変更なしが true になる', { skip: AJV_SKIP }, () => {
+test('追記が 0 件で出力先に記録があるときは、書き直さず、変更なしが true になる', () => {
   const s = setup([dv(1, 'v1')]);
   assert.equal(run(s).status, 0);
   const path = join(s.out, '決めた記録-単体.json');
@@ -228,7 +227,7 @@ test('追記が 0 件で出力先に記録があるときは、書き直さず�
   assert.ok(existsSync(join(s.tmp, '書く中身')), '書く中身のフォルダは、いつも作る');
 });
 
-test('書く先に今ある決めた記録を書き換えるときだけ、終了コード 4 と上書きするパスの一覧を出す', { skip: AJV_SKIP }, () => {
+test('書く先に今ある決めた記録を書き換えるときだけ、終了コード 4 と上書きするパスの一覧を出す', () => {
   const fresh = setup([dv(1, 'v1')]);
   const first = runOnly(fresh);
   assert.equal(first.status, 0, '記録がまだない出力先への書き込みは、上書きでない');
@@ -240,7 +239,7 @@ test('書く先に今ある決めた記録を書き換えるときだけ、終�
   assert.deepEqual(JSON.parse(r.stdout)['上書きするパスの一覧'], [join(s.out, '決めた記録-単体.json')]);
 });
 
-test('追記があるときと、出力先に記録がないときは、変更なしが false になる', { skip: AJV_SKIP }, () => {
+test('追記があるときと、出力先に記録がないときは、変更なしが false になる', () => {
   const s = setup([dv(1, 'v1')]);
   assert.equal(JSON.parse(run(s).stdout)['変更なし'], false);
   const t = setup([]);
@@ -249,7 +248,7 @@ test('追記があるときと、出力先に記録がないときは、変更�
   assert.ok(existsSync(join(t.out, '決めた記録-単体.json')));
 });
 
-test('書く全文が形に外れるときは、書かずに終了コード 1 で、理由と次にすることを標準エラーに出す', { skip: AJV_SKIP }, () => {
+test('書く全文が形に外れるときは、書かずに終了コード 1 で、理由と次にすることを標準エラーに出す', () => {
   const s = setup([dv(1, '')]);
   const r = run(s);
   assert.equal(r.status, 1);
@@ -258,7 +257,7 @@ test('書く全文が形に外れるときは、書かずに終了コード 1 �
   assert.ok(!existsSync(join(s.out, '決めた記録-単体.json')), '書いていない');
 });
 
-test('前の記録が形に外れる(余分な欄)ときは、終了コード 1', { skip: AJV_SKIP }, () => {
+test('前の記録が形に外れる(余分な欄)ときは、終了コード 1', () => {
   const j = fixture();
   const s = setup([dv(2, 'x')], j);
   const h = expectedHash(j, 1);

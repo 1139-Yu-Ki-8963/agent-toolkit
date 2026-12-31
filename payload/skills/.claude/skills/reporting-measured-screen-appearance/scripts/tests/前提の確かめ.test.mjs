@@ -10,7 +10,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { prerequisites } from './augmented-base.mjs';
 import { packInventory } from '../../../共通/scripts/inventory-file.mjs';
 import { sampleInventory } from '../make-sample.mjs';
@@ -81,7 +80,7 @@ test('いちばん新しい結果が JSON として読めないときは、前�
   assert.match(r.next, /流し直す/);
 });
 
-test('コマンドは、合格のときに元の結果の指紋を書き、合格でないときは終了コード 1 で理由を出す', { skip: AJV_SKIP }, () => {
+test('コマンドは、合格のときに元の結果の指紋を書き、合格でないときは終了コード 1 で理由を出す', () => {
   const p = project('cli', { results: [['2026-01-01-0000', packInventory(sampleInventory())]] });
   put(p, 'app/css/main.css', '/* 1 */\nbody {\n  color: #333333;\n  font-size: 14px;\n}\n');
   const t = temp;

@@ -10,9 +10,9 @@ CREATE VIEW 読めない AS SELECT value ->> '道' AS 道, value ->> '先頭' AS
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT 道, 理由, 直し方, 2 FROM (
   SELECT i, 道, 道 || ' を書けない(' || 書けない || ')。' AS 理由, '一時フォルダがあって、書ける権限があるかと、ディスクに空きがあるかを確かめてから、もう一度依頼する。' AS 直し方 FROM 読 WHERE 書けない IS NOT NULL
   UNION ALL SELECT i, 道, 道 || ' がない。', '前の step がこのファイルを書いたかを確かめてから、もう一度依頼する。' FROM 読 WHERE 書けない IS NULL AND NOT 在るか(道)
-  UNION ALL SELECT i, 道, 道 || ' が形の確かめに合わないか、確かめられない(' || iif(ifnull(json_array_length(外れ, '$.lines'), 0) > 0, '{行}', 'JSON の書き方でない') || ')。', iif(instr(外れ, '(Ajv を入れていない)') + instr(外れ, ' から Ajv 一式を読めない(') > 0, '前提ツールを入れてよいかを 1 回だけ聞き、入れて、同じコマンドを実行し直して続ける(SKILL.md の全体の決まりの「Ajv を入れていない」の行)。', '前提ツール(ajv、ajv-formats、ajv-keywords)が入っているかと、一時フォルダのファイルを手で変えていないかを確かめてから、もう一度依頼する。')
+  UNION ALL SELECT i, 道, 道 || ' が形の確かめに合わないか、確かめられない(' || iif(ifnull(json_array_length(外れ, '$.lines'), 0) > 0, '{行}', 'JSON の書き方でない') || ')。', '一時フォルダのファイルを手で変えていないかを確かめてから、もう一度依頼する。'
     FROM 読 WHERE 書けない IS NULL AND 在るか(道) AND (外れ ->> 'code' <> 0 OR (j IS NULL AND ifnull(substr(全文(道), 1, 1), '') <> char(65279)))
-  UNION ALL SELECT 0, 道, 道 || ' が形の確かめに合わないか、確かめられない(確かめる JSON ' || 道 || ' を読めない(' || 文 || ')。直し方: パスと JSON の書き方を確かめる)。', '前提ツール(ajv、ajv-formats、ajv-keywords)が入っているかと、一時フォルダのファイルを手で変えていないかを確かめてから、もう一度依頼する。'
+  UNION ALL SELECT 0, 道, 道 || ' が形の確かめに合わないか、確かめられない(確かめる JSON ' || 道 || ' を読めない(' || 文 || ')。直し方: パスと JSON の書き方を確かめる)。', '一時フォルダのファイルを手で変えていないかを確かめてから、もう一度依頼する。'
     FROM 読めない WHERE 先頭 = char(65279)
   ORDER BY i);
 -- 「行:<道>」は、形の外れの行の配列。理由の {行} の所に、handOver が「、」でつないで入れる

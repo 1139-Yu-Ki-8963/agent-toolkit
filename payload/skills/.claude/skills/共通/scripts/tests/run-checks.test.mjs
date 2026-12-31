@@ -1,12 +1,11 @@
 #!/usr/bin/env node
 // 目的: 決まり/e2eを動かす.json の行 run-checks が、「書く」のファイルがあるときだけ、package.json の scripts の build、typecheck、test のうちあるものをこの順に実行して結果を出し、「書く」が 0 件か package.json がないときは [] を出し、読めない package.json と失敗したコマンドは 1、呼び出しの誤りは 2 で、1 と 2 で「理由: 」「ユーザーが次にすること: 」の 2 行を出すかを確かめる
 // 引数: なし(node --test で実行する。npm を使う)
-// 読むもの: このテストの 1 つ上の 決まり/e2eを動かす.json の行 run-checks と、.tools/node_modules の Ajv 一式(ajv-skip.mjs が、あるかを見る)
+// 読むもの: このテストの 1 つ上の 決まり/e2eを動かす.json の行 run-checks
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -32,14 +31,14 @@ const run = (...a) => spawnSync(process.execPath, [script, 'run-checks', ...a], 
 const twoLines = (r) => assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/m);
 const ok = 'node -e "process.exit(0)"';
 
-test('build と test を、この順に実行して結果を出す(lint は実行しない)', { skip: AJV_SKIP }, () => {
+test('build と test を、この順に実行して結果を出す(lint は実行しない)', () => {
   const c = make('書く', { scripts: { test: ok, lint: 'node -e "process.exit(3)"', build: ok } });
   const r = run(c.work);
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(JSON.parse(r.stdout), [{ command: `npm --prefix "${c.project}" run build`, code: 0 }, { command: `npm --prefix "${c.project}" run test`, code: 0 }]);
 });
 
-test('「書く」のファイルが 0 件か、package.json がないか、3 つの名前がないときは []', { skip: AJV_SKIP }, () => {
+test('「書く」のファイルが 0 件か、package.json がないか、3 つの名前がないときは []', () => {
   for (const c of [make('変更なし', { scripts: { build: ok } }), make('書く'), make('書く', { scripts: { lint: ok } })]) {
     const r = run(c.work);
     assert.equal(r.status, 0, r.stderr);
@@ -47,7 +46,7 @@ test('「書く」のファイルが 0 件か、package.json がないか、3 �
   }
 });
 
-test('失敗したコマンドは 1 で、終了コードと出力の最後の行を理由に持つ', { skip: AJV_SKIP }, () => {
+test('失敗したコマンドは 1 で、終了コードと出力の最後の行を理由に持つ', () => {
   const c = make('書く', { scripts: { typecheck: 'node -e "console.log(\'型の誤り\');process.exit(2)"' } });
   const r = run(c.work);
   assert.equal(r.status, 1);
@@ -56,7 +55,7 @@ test('失敗したコマンドは 1 で、終了コードと出力の最後の�
   twoLines(r);
 });
 
-test('JSON として読めない package.json は 1、引数の誤りは 2', { skip: AJV_SKIP }, () => {
+test('JSON として読めない package.json は 1、引数の誤りは 2', () => {
   const r = run(make('書く', '{').work);
   assert.equal(r.status, 1);
   twoLines(r);

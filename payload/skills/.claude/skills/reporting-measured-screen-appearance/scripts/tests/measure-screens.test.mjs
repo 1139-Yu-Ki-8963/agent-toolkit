@@ -13,13 +13,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { candidates, missedReason } from '../measure-screens.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SAMPLE = path.join(HERE, 'sample-app');
 const MODULES = process.env.SCREEN_MEASURE_E2E_NODE_MODULES;
-const SKIP = AJV_SKIP || (!fs.existsSync(SAMPLE) ? '同じフォルダに sample-app/ がない' : !MODULES || !fs.existsSync(MODULES) ? '環境変数 SCREEN_MEASURE_E2E_NODE_MODULES がない(e2e の node_modules を指す)' : false);
+const SKIP = !fs.existsSync(SAMPLE) ? '同じフォルダに sample-app/ がない' : !MODULES || !fs.existsSync(MODULES) ? '環境変数 SCREEN_MEASURE_E2E_NODE_MODULES がない(e2e の node_modules を指す)' : false;
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'measure-screens-'));
 process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
 

@@ -12,7 +12,8 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { THRESHOLDS, stopOf } from './measure-screens.mjs';
-import { SARIFの形, SARIFの版 } from '../../共通/scripts/shared/決まった値.mjs';
+import { SARIFの形 } from '../../共通/scripts/shared/SARIFの形.mjs';
+import { SARIFの版 } from '../../共通/scripts/shared/決まった値.mjs';
 import { 止まる文 } from '../../共通/scripts/shared/止まる文.mjs';
 
 const RETRY = 'もう一度依頼する。一時フォルダのファイルは、スキルが作り直す';

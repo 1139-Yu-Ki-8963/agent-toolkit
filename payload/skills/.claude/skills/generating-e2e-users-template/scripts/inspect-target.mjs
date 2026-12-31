@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 利用者のファイルの書く先(<アプリのリポジトリのパス>/e2e/secrets/users.env)を、secrets/ の中を開かずに調べる。e2e のフォルダと users.env があるか、アプリのリポジトリが git のリポジトリの中か、git の除外に e2e/secrets/ があるかを決める。
 // 引数: "<アプリのリポジトリのパス>" "<一時フォルダのパス>"
-// 読むもの: 決まり scripts/決まり/書く先を調べる前.sql(呼び出しの誤りで止まるか)、<アプリのリポジトリのパス> の下のフォルダとファイルがあるか(中身は開かない)、git の設定(git rev-parse と git check-ignore の結果だけ)。形のファイル references/書く先.schema.json と、確かめる.mjs が読む Ajv 一式
+// 読むもの: 決まり scripts/決まり/書く先を調べる前.sql(呼び出しの誤りで止まるか)、<アプリのリポジトリのパス> の下のフォルダとファイルがあるか(中身は開かない)、git の設定(git rev-parse と git check-ignore の結果だけ)。形のファイル references/書く先.schema.json
 // 書くもの: <一時フォルダのパス>/書く先.json(標準出力にも同じ JSON を出す)
 // 終了コード: 0 は調べた。2 は node:sqlite がない版の node(理由は共通の 確かめる.mjs が出す)か、呼び出しの誤りか、アプリのリポジトリのパスがフォルダでない。一時フォルダに JSON を書けないか、書いた JSON が形に合わないか、形を確かめられないときも 2
 import fs from 'node:fs';

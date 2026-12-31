@@ -8,14 +8,13 @@ import '../../../共通/scripts/tests/テストの準備.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { AJV_SKIP } from './ajv-skip.mjs';
 import { fileURLToPath } from 'node:url';
 import { checkSchemaShape, valueErrors } from '../../../共通/scripts/shared/確かめる.mjs';
 
 const refs = new URL('../../references/', import.meta.url);
 const formErrors = (name, data) => valueErrors(fileURLToPath(new URL(`${encodeURIComponent(name)}.schema.json`, refs)), data);
 
-test('合う値は 0 件、欄の抜け、外の欄、空の値は外れの行になる', { skip: AJV_SKIP }, () => {
+test('合う値は 0 件、欄の抜け、外の欄、空の値は外れの行になる', () => {
   const good = { 工程: '結合', 節: [] };
   assert.deepEqual(formErrors('記録', good), []);
   assert.match(formErrors('記録', { 工程: '結合' }).join('\n'), /節: 必須の欄がない/);

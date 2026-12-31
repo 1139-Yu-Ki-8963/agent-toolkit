@@ -14,11 +14,10 @@ import { spawnSync } from 'node:child_process';
 import { buildConfigs } from '../make-sample.mjs';
 import { extract } from '../make-sample.mjs';
 import { SAMPLE_DESIGN } from '../make-sample.mjs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { args, plan as planOf } from './hook-samples.mjs';
 
 // 値は 決まり/extract-design-tokens.sql(形の確かめに Ajv を使う)で読むので、Ajv がないときは読まず、テストを飛ばす
-const tokens = AJV_SKIP ? null : extract(SAMPLE_DESIGN);
+const tokens = extract(SAMPLE_DESIGN);
 const plan = { ツール: [{ 名前: 'stylelint', 種類: ['css'], 規則: [] }], tailwind: { 版: 'なし', entryのCSS: null } };
 
 function mkProject(t) {
@@ -31,7 +30,7 @@ function mkProject(t) {
 }
 
 const RUNNER = (名, ...拡張子) => ({ ツール: [{ 識別: 名, 番号: 'T001', 拡張子, 規則: ['x'] }] });
-test('違反の見本に使う値は、トークンにない値になる', { skip: AJV_SKIP }, () => {
+test('違反の見本に使う値は、トークンにない値になる', () => {
   const bad = (colors) => planOf(RUNNER('stylelint', 'css'), { トークン: { ...tokens.トークン, colors } }).出す物.見本[0].文;
   assert.equal(bad(tokens.トークン.colors), '.x { color: #0a0b13; }\n');
   assert.equal(bad({ a: '#0A0B13', b: '#0a0b14' }), '.x { color: #0a0b15; }\n');
@@ -40,13 +39,13 @@ test('違反の見本に使う値は、トークンにない値になる', { ski
   assert.equal(none.問題[0].終了, 1);
 });
 
-test('見本は runner.json のツールの分だけ作る', { skip: AJV_SKIP }, () => {
+test('見本は runner.json のツールの分だけ作る', () => {
   const names = (runner) => planOf(runner, tokens).出す物.見本.map((x) => x.名);
   assert.deepEqual(names(RUNNER('stylelint', 'css')), ['bad.css', 'clean.css']);
   assert.ok(names(RUNNER('eslint', 'tsx')).some((n) => n === 'bad.tsx'));
 });
 
-test('偽の stylelint で、違反が 2、合格が 0 になり、見本のフォルダが消える', { skip: AJV_SKIP }, (t) => {
+test('偽の stylelint で、違反が 2、合格が 0 になり、見本のフォルダが消える', (t) => {
   const d = mkProject(t);
   const bin = path.join(d, 'node_modules', 'stylelint', 'bin');
   fs.mkdirSync(bin, { recursive: true });
@@ -62,7 +61,7 @@ process.exit(bad ? 2 : 0);
   assert.equal(fs.existsSync(path.join(d, '.design-md-lint', 'samples')), false);
 });
 
-test('lint が出力を JSON で返せないとき、終了コード 1 で止まらない(hook は 1)', { skip: AJV_SKIP }, (t) => {
+test('lint が出力を JSON で返せないとき、終了コード 1 で止まらない(hook は 1)', (t) => {
   const d = mkProject(t);
   const bin = path.join(d, 'node_modules', 'stylelint', 'bin');
   fs.mkdirSync(bin, { recursive: true });
@@ -72,7 +71,7 @@ test('lint が出力を JSON で返せないとき、終了コード 1 で止ま
   assert.match(r.stderr, /期待の終了コード 2、結果 1/);
 });
 
-test('runner.json がないときは 2、形に合わないときは 1 で、2 行を出して止まり、確かめ結果を書かない', { skip: AJV_SKIP }, (t) => {
+test('runner.json がないときは 2、形に合わないときは 1 で、2 行を出して止まり、確かめ結果を書かない', (t) => {
   const d = mkProject(t);
   const runner = path.join(d, '.design-md-lint', 'runner.json');
   const run = () => spawnSync(process.execPath, args(d, path.join(d, 't.json'), path.join(d, 'v.json')), { encoding: 'utf8' });
@@ -86,14 +85,14 @@ test('runner.json がないときは 2、形に合わないときは 1 で、2 �
 });
 
 const REAL = process.env.DESIGN_MD_LINT_NODE_MODULES;
-test('実物の lint で、css と scss と html の違反を止める', { skip: REAL ? AJV_SKIP : '道具(lint の node_modules)がない' }, (t) => {
+test('実物の lint で、css と scss と html の違反を止める', { skip: REAL ? false : '道具(lint の node_modules)がない' }, (t) => {
   const d = mkProject(t);
   fs.symlinkSync(REAL, path.join(d, 'node_modules'));
   const r = spawnSync(process.execPath, args(d, path.join(d, 't.json'), path.join(d, 'v.json')), { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
 });
 
-test('実物の htmlhint と eslint で、style 属性と Tailwind の任意値の違反を止める', { skip: REAL ? AJV_SKIP : '道具(lint の node_modules)がない' }, (t) => {
+test('実物の htmlhint と eslint で、style 属性と Tailwind の任意値の違反を止める', { skip: REAL ? false : '道具(lint の node_modules)がない' }, (t) => {
   const d = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'vh-')));
   t.after(() => fs.rmSync(d, { recursive: true, force: true }));
   fs.mkdirSync(path.join(d, '.design-md-lint'));

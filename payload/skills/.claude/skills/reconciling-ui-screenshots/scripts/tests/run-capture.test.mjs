@@ -12,7 +12,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { E2E_SKIP, makeKit } from './make-kit.mjs';
 import { buildJob, collect, pngSize } from '../見た目の差.mjs';
 import { makePng, writeJson } from '../見た目の差.mjs';
@@ -29,7 +28,7 @@ test('buildJob は、計画の写真を回の数だけ並べ、固定の値を�
   assert.match(job.initScript, /Math\.random/);
 });
 
-test('collect は、記録のない写真と、隠す箇所が見つからない写真を failures に入れる', { skip: AJV_SKIP }, async () => {
+test('collect は、記録のない写真と、隠す箇所が見つからない写真を failures に入れる', async () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'collect-'));
   try {
     const png = await makePng(30, 20, [1, 2, 3]);
@@ -49,7 +48,7 @@ test('collect は、記録のない写真と、隠す箇所が見つからない
   }
 });
 
-test('run-capture.mjs は、計画がなければ 2 で終わる', { skip: AJV_SKIP }, () => {
+test('run-capture.mjs は、計画がなければ 2 で終わる', () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'run-capture-none-'));
   try {
     const r = node('run-capture.mjs', ['--tmp', tmp]);
@@ -61,7 +60,7 @@ test('run-capture.mjs は、計画がなければ 2 で終わる', { skip: AJV_S
 });
 
 // 実際のブラウザで撮る。版 a で 2 回ずつ開いて撮った写真が同じになり、版 b でトップの写真が変わることを確かめる。
-test('run-capture.mjs は、時刻と乱数とアニメーションを持つ画面を 2 回開いても同じ写真にし、見た目を変えた版では写真を変える', { skip: E2E_SKIP || AJV_SKIP, timeout: 900000 }, () => {
+test('run-capture.mjs は、時刻と乱数とアニメーションを持つ画面を 2 回開いても同じ写真にし、見た目を変えた版では写真を変える', { skip: E2E_SKIP, timeout: 900000 }, () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'run-capture-e2e-'));
   try {
     const repo = path.join(tmp, 'repo');

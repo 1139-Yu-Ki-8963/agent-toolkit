@@ -6,7 +6,6 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -23,14 +22,14 @@ const good = [{ rule_id: 'Colors-01', file: '/app/a.css', line: 3, reason: '理�
 const put = (name, text) => { const p = path.join(tmp, name); fs.writeFileSync(p, text); return p; };
 const caught = (fn) => { try { fn(); } catch (e) { return e; } return assert.fail('誤りを投げなかった'); };
 
-test('形に合うファイルは中身を返し、書いたファイルは読み直した中身を返す', { skip: AJV_SKIP }, () => {
+test('形に合うファイルは中身を返し、書いたファイルは読み直した中身を返す', () => {
   const p = path.join(tmp, 'ok.json');
   assert.deepEqual(writeShaped(p, NAME, good, 'x.mjs'), good);
   assert.deepEqual(readShaped(p, NAME, 'x.mjs'), good);
   assert.equal(readShapedIfAny(path.join(tmp, 'ない.json'), NAME, 'x.mjs'), null);
 });
 
-test('形の外れは code 1、JSON でない中身、ないファイル、書けないパス、ない形のファイルは code 2 の StopError', { skip: AJV_SKIP }, () => {
+test('形の外れは code 1、JSON でない中身、ないファイル、書けないパス、ない形のファイルは code 2 の StopError', () => {
   const bad = caught(() => readShaped(put('bad.json', JSON.stringify([{ ...good[0], line: 0 }])), NAME, 'step 1-1 の x.mjs'));
   assert.ok(bad instanceof StopError);
   assert.equal(bad.code, 1);
@@ -50,7 +49,7 @@ test('外れが多いときは 5 件と残りの件数を並べ、理由の末�
   assert.equal(stopLines('止まった。', '直す。'), '理由: 止まった。\nユーザーが次にすること: 直す。\n');
 });
 
-test('CommonJS の .js から require で使え、形の外れは呼び出し元の終了コードになり、想定外の誤りは終了コード 2 と 2 行になる', { skip: AJV_SKIP }, () => {
+test('CommonJS の .js から require で使え、形の外れは呼び出し元の終了コードになり、想定外の誤りは終了コード 2 と 2 行になる', () => {
   const js = put('use.js', `const j = require(${JSON.stringify(PART)});
 const [kind, file] = process.argv.slice(2);
 try {

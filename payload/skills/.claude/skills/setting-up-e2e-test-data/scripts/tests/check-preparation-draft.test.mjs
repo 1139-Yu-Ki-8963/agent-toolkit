@@ -12,7 +12,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', '../../共通/scripts/shared', '順に動かす.mjs');
@@ -31,7 +30,7 @@ function setup(name, withReadme) {
   return { e2e: path.join(repo, 'e2e'), draft, warned: path.join(repo, '警告.json') };
 }
 
-test('警告がないときは 0 で、比べた結果を JSON で出す', { skip: AJV_SKIP || !hasTools }, () => {
+test('警告がないときは 0 で、比べた結果を JSON で出す', { skip: !hasTools }, () => {
   const s = setup('ok', true);
   const r = run(s.draft, s.e2e, s.warned);
   assert.equal(r.status, 0, r.stderr);
@@ -41,7 +40,7 @@ test('警告がないときは 0 で、比べた結果を JSON で出す', { ski
   assert.equal(j.shape, '実行のたびに立てて止める');
 });
 
-test('警告を初めて出すと 5、同じ警告が残ると 6、一部が消えると 0', { skip: AJV_SKIP || !hasTools }, () => {
+test('警告を初めて出すと 5、同じ警告が残ると 6、一部が消えると 0', { skip: !hasTools }, () => {
   const s = setup('warn', false);
   assert.equal(run(s.draft, s.e2e, s.warned).status, 5);
   assert.ok(fs.readFileSync(s.warned, 'utf8').includes('警告:'));
@@ -52,7 +51,7 @@ test('警告を初めて出すと 5、同じ警告が残ると 6、一部が消�
   assert.ok(JSON.parse(r.stdout).warnings.length > 0);
 });
 
-test('形に合わない下書きは 1 で、理由とユーザーが次にすることを出す', { skip: AJV_SKIP }, () => {
+test('形に合わない下書きは 1 で、理由とユーザーが次にすることを出す', () => {
   const s = setup('bad', true);
   fs.writeFileSync(s.draft, JSON.stringify({ meta: {} }));
   const r = run(s.draft, s.e2e, s.warned);
@@ -92,7 +91,7 @@ const withUsers = (s, roles, rows) => {
   fs.writeFileSync(s.draft, JSON.stringify(d));
 };
 
-test('アカウント.roles は users.env の順に並べ直し、id を role-1 から振り直し、users.env にない行を消して、下書きを書き直す', { skip: AJV_SKIP || !hasTools }, () => {
+test('アカウント.roles は users.env の順に並べ直し、id を role-1 から振り直し、users.env にない行を消して、下書きを書き直す', { skip: !hasTools }, () => {
   const s = setup('roles', true);
   withUsers(s, ['店長', '店員'], [roleRow('店員', '注文を扱う'), roleRow('誰か', '何か'), roleRow('店長', '注文を取り消せる')]);
   const r = run(s.draft, s.e2e, s.warned);
@@ -114,7 +113,7 @@ test('users.env の役割の行が下書きにないときは、理由とユー�
   assert.equal(fs.readFileSync(s.draft, 'utf8'), before);
 });
 
-test('できる仕事が「リポジトリに書かれていない」の役割の名前がアプリのファイルにあるときは、ファイルと行の番号の警告にし、パスワードを持つファイルと .env は飛ばす', { skip: AJV_SKIP || !hasTools }, () => {
+test('できる仕事が「リポジトリに書かれていない」の役割の名前がアプリのファイルにあるときは、ファイルと行の番号の警告にし、パスワードを持つファイルと .env は飛ばす', { skip: !hasTools }, () => {
   const s = setup('roles-warn', true);
   const repo = path.dirname(s.e2e);
   fs.mkdirSync(path.join(repo, 'src'), { recursive: true });

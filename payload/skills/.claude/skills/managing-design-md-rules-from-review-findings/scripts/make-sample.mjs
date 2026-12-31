@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 架空のプロジェクトで、同じ指摘を繰り返し持つ見本の回の記録から、書き戻す、機械へ移す、剪定するの 3 段階を通して流し、案と結果の見本を書く(見本を作るコマンド)
 // 引数: "<見本のフォルダ>"
-// 読むもの: このスキルの scripts/ のスクリプトと references/ の形のファイル。道具(.tools/)の Ajv
+// 読むもの: このスキルの scripts/ のスクリプトと references/ の形のファイル
 // 書くもの: <見本のフォルダ>/project/ の下の DESIGN.md、DESIGN.mdの決定の記録.json、画面のファイル、指摘の一覧、ui-review-writeback/ の記録と案と結果の表示
 // 終了コード: 0 は書いた。1 は、流したスクリプトのどれかが失敗した(その標準エラーを出す)。2 は引数の誤り
 import スキル from '../../共通/scripts/スキル.js';
@@ -12,7 +12,8 @@ import { execFileSync } from 'node:child_process';
 import { HERE, StopError, main, writeJson } from './common.mjs';
 import { addRecordIds } from '../../共通/scripts/record-ids.mjs';
 import { fileQuote } from '../../共通/scripts/fingerprint.mjs';
-import { SARIFの形, SARIFの版 } from '../../共通/scripts/shared/決まった値.mjs';
+import { SARIFの形 } from '../../共通/scripts/shared/SARIFの形.mjs';
+import { SARIFの版 } from '../../共通/scripts/shared/決まった値.mjs';
 import { 直接か } from '../../共通/scripts/shared/動作を選ぶ.mjs';
 
 export const SAMPLE_DAY = '2026-12-20';

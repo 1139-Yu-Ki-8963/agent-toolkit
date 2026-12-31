@@ -6,7 +6,6 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -21,7 +20,7 @@ const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'u
 // 2 回の中身を同じ順で比べるため、名前の順に並べる。
 const files = (d) => fs.readdirSync(d).sort().map((n) => [n, fs.readFileSync(path.join(d, n), 'utf8')]);
 
-test('見本を書き、2 回流して同じ中身になる', { skip: AJV_SKIP }, () => {
+test('見本を書き、2 回流して同じ中身になる', () => {
   const a = path.join(tmp, 'a');
   assert.equal(run(a).status, 0);
   // 書いた順によらず、同じ集まりかを比べるため、並べ替える。
@@ -37,7 +36,7 @@ test('見本を書き、2 回流して同じ中身になる', { skip: AJV_SKIP }
   assert.deepEqual(files(a), first);
 });
 
-test('引数がないときは、終了コード 2 と標準エラーの 2 行', { skip: AJV_SKIP }, () => {
+test('引数がないときは、終了コード 2 と標準エラーの 2 行', () => {
   const r = run();
   assert.equal(r.status, 2);
   assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/);

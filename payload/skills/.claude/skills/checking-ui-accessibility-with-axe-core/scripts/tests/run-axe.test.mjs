@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: run-axe.mjs が、違反を持つ見本の HTML を chromium で開いて axe-core を実行し、違反と要確認を raw.json に書き、開けない画面があるときは終了コード 6、引数か入力の誤りは 2、サンドボックスが起動を止めたときは 5、道具がないときは 7 になるかを確かめる
 // 引数: なし
-// 読むもの: ./violations-sample/index.html、../run-axe.mjs、../decide-inputs.mjs、../../.tools/node_modules の playwright と chromium。これらが読む references/ と assets/ の形のファイルと部品、.tools/ の Ajv 一式を含む
+// 読むもの: ./violations-sample/index.html、../run-axe.mjs、../decide-inputs.mjs、../../.tools/node_modules の playwright と chromium。これらが読む references/ と assets/ の形のファイルと部品を含む
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -13,7 +13,6 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { browsersFolder, launchError } from '../run-axe.mjs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const skill = path.join(here, '..', '..');
@@ -31,7 +30,7 @@ function prepare(tmp, urls, more = []) {
   assert.equal(r.status, 0, r.stderr);
 }
 
-test('違反を持つ見本の画面で、違反と要確認を raw.json に書く', { skip: AJV_SKIP || SKIP }, () => {
+test('違反を持つ見本の画面で、違反と要確認を raw.json に書く', { skip: SKIP }, () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'run-axe-'));
   try {
     prepare(tmp, [pathToFileURL(path.join(here, 'violations-sample', 'index.html')).href]);
@@ -53,7 +52,7 @@ test('違反を持つ見本の画面で、違反と要確認を raw.json に書�
   }
 });
 
-test('開けない画面があるときは、終了コード 6 で、理由を raw.json に書き、開けた画面は検査する', { skip: AJV_SKIP || SKIP }, () => {
+test('開けない画面があるときは、終了コード 6 で、理由を raw.json に書き、開けた画面は検査する', { skip: SKIP }, () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'run-axe-bad-'));
   try {
     prepare(tmp, [pathToFileURL(path.join(here, 'violations-sample', 'index.html')).href, pathToFileURL(path.join(here, 'violations-sample', 'ない.html')).href]);
@@ -81,7 +80,7 @@ test('ブラウザの起動の失敗は、本体がないと 127、OS が操作�
   assert.equal(browsersFolder('/cache/ms-playwright/chromium-1200/chrome-mac/Chromium.app/Contents/MacOS/Chromium'), '/cache/ms-playwright');
 });
 
-test('ツールのフォルダに playwright がないときは、終了コード 127 と「理由: 」で止まる', { skip: AJV_SKIP }, () => {
+test('ツールのフォルダに playwright がないときは、終了コード 127 と「理由: 」で止まる', () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'run-axe-tools-'));
   try {
     prepare(tmp, ['http://localhost/'], ['--tools', path.join(tmp, 'tools')]);

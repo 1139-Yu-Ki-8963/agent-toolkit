@@ -6,7 +6,6 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -22,7 +21,7 @@ const THEME_SCRIPT = `<script>${fs.readFileSync(path.join(path.dirname(fileURLTo
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rdi-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
-test('集めた値を載せ、切り替えの JS のほかに script と link と src を持たない', { skip: AJV_SKIP }, () => {
+test('集めた値を載せ、切り替えの JS のほかに script と link と src を持たない', () => {
   const full = buildHtml(collect(writeFixture(path.join(tmp, 'p')), '2026-01-15T09:00'));
   assert.ok(full.includes(THEME_SCRIPT), '明るい表示と暗い表示の切り替えの JS を <head> の中に持つ');
   // 共通の切り替えの JS は持ってよいので、報告の中身だけを見るために除く
@@ -39,7 +38,7 @@ test('雛形に入れる値の中の {{…}} は、そのまま出し、値が�
   assert.throws(() => fillTemplate('{{ない}}', {}));
 });
 
-test('部品の仕組みのタグの章と、種類の属性と出どころを部品の表に載せる', { skip: AJV_SKIP }, () => {
+test('部品の仕組みのタグの章と、種類の属性と出どころを部品の表に載せる', () => {
   const d = writeMechanismFixture(writeFixture(path.join(tmp, 'mech')));
   const html = buildHtml(collect(d, '2026-01-15T09:00'));
   assert.ok(html.includes('<h2>部品の仕組みのタグ(2 種類)</h2>'));
@@ -51,7 +50,7 @@ test('部品の仕組みのタグの章と、種類の属性と出どころを�
 // 値の使いみちごとの見つかり方の章。
 const sectionOf = (html, title) => html.split('<section class="so-card">').find((s) => s.startsWith(`<h2>${title}</h2>`)) ?? '';
 
-test('値の使いみちごとの見つかり方の章は、調べた範囲の章のすぐ後ろに置き、決まっていないものを上に、黄色の印と一緒に出す', { skip: AJV_SKIP }, () => {
+test('値の使いみちごとの見つかり方の章は、調べた範囲の章のすぐ後ろに置き、決まっていないものを上に、黄色の印と一緒に出す', () => {
   const html = buildHtml(collect(writeFixture(path.join(tmp, 'usage')), '2026-01-15T09:00'));
   // 報告の章の題だけを、書かれた順に取り出す。
   const titles = [...html.matchAll(/<section class="so-card"><h2>([^<]+)<\/h2>/g)].map((m) => m[1]);
@@ -63,7 +62,7 @@ test('値の使いみちごとの見つかり方の章は、調べた範囲の�
   assert.ok(s.includes(`${'外の CSS のファイルか、画面の URL を渡す'}`));
 });
 
-test('決まっている使いみちは、緑の印と、いちばん多い値と場所の数だけを 1 行で出し、定義がリポジトリにない部品には印を付ける', { skip: AJV_SKIP }, () => {
+test('決まっている使いみちは、緑の印と、いちばん多い値と場所の数だけを 1 行で出し、定義がリポジトリにない部品には印を付ける', () => {
   const d = path.join(tmp, 'usage2');
   fs.mkdirSync(d);
   fs.writeFileSync(path.join(d, 'a.css'), 'body { color: #111111; }\np { color: #111111; }\n');

@@ -7,10 +7,9 @@
 import '../../../共通/scripts/tests/テストの準備.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { change, makeStage } from './stage.mjs';
 
-const opt = { skip: AJV_SKIP };
+const opt = {};
 const stopped = (r, code, reason) => {
   assert.equal(r.status, code, r.stderr);
   assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+\n$/);

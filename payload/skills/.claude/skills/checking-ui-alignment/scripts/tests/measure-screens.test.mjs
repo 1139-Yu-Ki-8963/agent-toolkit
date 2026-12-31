@@ -10,7 +10,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { measureAll } from '../measure-screens.mjs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { runScript, sampleRoot } from './fixture.mjs';
 
 const entry = { 開く部品: [], 見出し: [], 入れ子: [], 上部の帯: [], DESIGNの線: [] };
@@ -38,7 +37,7 @@ test('時間の上限を超えたら、残りを開かずに理由を書く', as
   const r = await run(async () => assert.fail('開かない'), { now: () => times.shift() ?? 600000 });
   assert.match(r.画面[0].理由, /時間の上限/);
 });
-test('OS の拒みは終了コード 5、1 つも測れないときは 8 で終わる', { skip: AJV_SKIP }, async (t) => {
+test('OS の拒みは終了コード 5、1 つも測れないときは 8 で終わる', async (t) => {
   const { tmp, project } = await sampleRoot(t);
   const e2e = path.join(project, 'e2e', 'lib', 'run-e2e.mjs');
   fs.writeFileSync(e2e, "console.error('listen EPERM: operation not permitted'); process.exit(1);");

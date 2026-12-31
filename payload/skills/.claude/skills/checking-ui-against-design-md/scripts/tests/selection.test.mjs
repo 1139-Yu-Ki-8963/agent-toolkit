@@ -6,7 +6,6 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -21,7 +20,7 @@ const V2 = 'b'.repeat(64);
 const PRINT = `fileQuote/v1:${'0'.repeat(32)}`;
 const ap = (version, n) => ({ 一覧: '指摘の一覧.json', 一覧の版: version, 承認した日: '2026-12-01', fix: [{ number: n, fingerprint: PRINT, ruleId: 'Colors-01' }], skip: [], 選んだもの: 'checking-ui-against-design-md のチャットの答え' });
 
-test('ないファイルは承認 0 件で、形に合わない中身(版が 12 桁、書いていない欄)は Error', { skip: AJV_SKIP }, () => {
+test('ないファイルは承認 0 件で、形に合わない中身(版が 12 桁、書いていない欄)は Error', () => {
   assert.deepEqual(readSelection(path.join(dir, 'ない.json')), { 承認: [] });
   const f = path.join(dir, 'bad.json');
   fs.writeFileSync(f, JSON.stringify({ 承認: [{ ...ap(V1, 1), 一覧の版: 'abc123abc123' }] }));
@@ -30,7 +29,7 @@ test('ないファイルは承認 0 件で、形に合わない中身(版が 12 
   assert.throws(() => readSelection(f), (e) => e.lines.some((l) => l.includes('形にない欄がある')));
 });
 
-test('追記だけで残し、同じ中身は追記せず、一覧の版と名前が合う最後の承認を選ぶ', { skip: AJV_SKIP }, () => {
+test('追記だけで残し、同じ中身は追記せず、一覧の版と名前が合う最後の承認を選ぶ', () => {
   const f = path.join(dir, SELECTION);
   assert.equal(appendApprovals(f, [ap(V1, 1), ap(V2, 2)]), 2);
   assert.equal(appendApprovals(f, [ap(V1, 1)]), 0);
@@ -43,13 +42,13 @@ test('追記だけで残し、同じ中身は追記せず、一覧の版と名�
   assert.equal(pickApproval(sel, V1, '調べ直しの結果.json'), null);
 });
 
-test('前と同じ中身に選び直した承認は追記して、最後の 1 件にする', { skip: AJV_SKIP }, () => {
+test('前と同じ中身に選び直した承認は追記して、最後の 1 件にする', () => {
   const f = path.join(dir, '選び直し.json');
   assert.equal(appendApprovals(f, [ap(V1, 1), ap(V1, 2), ap(V1, 1), ap(V1, 1)]), 3);
   assert.equal(pickApproval(readSelection(f), V1, '指摘の一覧.json').fix[0].number, 1);
 });
 
-test('欄「選んだもの」がない承認は、形に合うが選ばず、使わない理由を返す。追記しても消さない', { skip: AJV_SKIP }, () => {
+test('欄「選んだもの」がない承認は、形に合うが選ばず、使わない理由を返す。追記しても消さない', () => {
   const f = path.join(dir, '前の形.json');
   const { 選んだもの, ...old } = ap(V1, 1);
   fs.writeFileSync(f, JSON.stringify({ 承認: [old] }));
@@ -61,7 +60,7 @@ test('欄「選んだもの」がない承認は、形に合うが選ばず、�
   assert.deepEqual(readSelection(f).承認, [old, ap(V1, 1)]);
 });
 
-test('指紋と規則を持たない件がある承認は、形に合うが選ばず、使わない理由を返す', { skip: AJV_SKIP }, () => {
+test('指紋と規則を持たない件がある承認は、形に合うが選ばず、使わない理由を返す', () => {
   const f = path.join(dir, '指紋のない形.json');
   for (const old of [{ ...ap(V1, 1), fix: [{ number: 1 }] }, { ...ap(V1, 1), skip: [{ number: 2, reason: '理由' }] }]) {
     fs.writeFileSync(f, JSON.stringify({ 承認: [old] }));
@@ -71,7 +70,7 @@ test('指紋と規則を持たない件がある承認は、形に合うが選�
   }
 });
 
-test('linkProblems は、一覧にない番号、指紋、規則と、番号と指紋の食い違いを外れにし、一時フォルダを残さない', { skip: AJV_SKIP }, () => {
+test('linkProblems は、一覧にない番号、指紋、規則と、番号と指紋の食い違いを外れにし、一時フォルダを残さない', () => {
   const other = `screenPlace/v1:${'1'.repeat(32)}`;
   const ids = [{ number: 1, fingerprint: PRINT, ruleId: 'Colors-01' }, { number: 2, fingerprint: other, ruleId: 'Layout-01' }];
   const check = (x) => linkProblems({ fixed_numbers: [x] }, ids).map((b) => b.理由);
@@ -89,7 +88,7 @@ test('linkProblems は、一覧にない番号、指紋、規則と、番号と�
   }
 });
 
-test('シンボリックリンク越しに読み込んでも、形のファイルを見つけて読む', { skip: AJV_SKIP }, async () => {
+test('シンボリックリンク越しに読み込んでも、形のファイルを見つけて読む', async () => {
   const link = path.join(dir, 'リンク');
   fs.symlinkSync(path.dirname(path.dirname(fileURLToPath(import.meta.url))), link, 'dir');
   const linked = await import(pathToFileURL(path.join(link, 'list-sarif.mjs')).href);

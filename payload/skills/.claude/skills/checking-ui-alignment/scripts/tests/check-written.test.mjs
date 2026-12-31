@@ -10,10 +10,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { writeOutputs } from '../write-outputs.mjs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { runWritten, sampleRoot } from './fixture.mjs';
 
-test('同じなら 0、変わったか、ないなら 1 で終わる', { skip: AJV_SKIP }, async (t) => {
+test('同じなら 0、変わったか、ないなら 1 で終わる', async (t) => {
   const { tmp, project } = await sampleRoot(t);
   writeOutputs(tmp, false);
   assert.equal(runWritten(tmp).code, 0);

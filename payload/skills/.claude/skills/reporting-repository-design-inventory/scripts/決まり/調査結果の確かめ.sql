@@ -1,6 +1,6 @@
 -- step 3-9 で、画面の見た目の現状調査結果.json が、プロジェクトの中身(ファイルごとの sha256、引用の行)と合い、id と内容の番号が重ならず中身と合い、回数、総数、組とまとまりの部品の id、出どころと部品と見た理由の対応、値の使いみちごとの見つかり方が合うかを確かめる。確かめた部品の候補が 11 件以上のときは、部品の候補の選択.html が候補から作り直した HTML と同じかも確かめる(形は、決まり/部品の候補の表.sql が先に確かめる)
 -- 使い方: node ../共通/scripts/shared/書き出す.mjs 決まり/調査結果の確かめ.sql 動作:=調査結果 プロジェクト:=<プロジェクトのフォルダ> 結果:=<結果のフォルダ> [確かめた:=<確かめた部品の候補.json>]
--- 終了コード: 0 は合う。1 は合わない。2 は呼び出しの誤りか、読めないか、確かめた部品の候補.json か設定の JSON が形に合わない。8 は前提ツールの Ajv 一式がない
+-- 終了コード: 0 は合う。1 は合わない。2 は呼び出しの誤りか、読めないか、確かめた部品の候補.json か設定の JSON が形に合わない
 -- 先に: ../../../共通/scripts/決まり/調査結果を読む.sql
 -- 先に: 部品の候補の表.sql
 -- 先に: ../../../共通/scripts/決まり/値の使いみち.sql
@@ -29,7 +29,7 @@ CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
   SELECT '引数', '決まり/調査結果の確かめ.sql の引数が足りないか多い。', 'node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/調査結果の確かめ.sql" 動作:=調査結果 プロジェクト:="<プロジェクトのフォルダ>" 結果:="<結果のフォルダ>" 確かめた:="<確かめた部品の候補.json のパス>" の形で、もう一度実行する。', 2
     FROM 引 WHERE ifnull(プロジェクト, '') = '' OR ifnull(結果, '') = '' OR 確かめた = '' OR 動作 IS NOT '調査結果' OR 余り IS NOT NULL
   UNION ALL SELECT '調査結果', * FROM 調査の中止
-  UNION ALL SELECT '値の使いみちの表', '../共通/assets/値の使いみちの表.json ' || iif(形 ->> 'code' = 1, 'が形のファイルに合わない(', 'を形のファイルで確かめられない(') || (SELECT group_concat(value, '、' ORDER BY key) FROM json_each(形, '$.lines') WHERE key < 3) || ')。', CASE WHEN regexp('Ajv を入れていない|Ajv 一式を読めない', ifnull(形 ->> '$.lines[0]', '')) THEN '前提ツールを入れてよいかを 1 回だけ聞き、入れて、同じコマンドを実行し直して続ける(SKILL.md の全体の決まりの「終了コード 8」)。' WHEN 形 ->> 'code' = 2 THEN '挙がったファイルを読めるかを確かめてから、もう一度実行する。' ELSE 'スキルを入れ直してから、もう一度実行する。' END, iif(regexp('Ajv を入れていない|Ajv 一式を読めない', ifnull(形 ->> '$.lines[0]', '')), 8, 2) FROM 使いみちの表 WHERE 形 ->> 'code' > 0
+  UNION ALL SELECT '値の使いみちの表', '../共通/assets/値の使いみちの表.json ' || iif(形 ->> 'code' = 1, 'が形のファイルに合わない(', 'を形のファイルで確かめられない(') || (SELECT group_concat(value, '、' ORDER BY key) FROM json_each(形, '$.lines') WHERE key < 3) || ')。', CASE WHEN 形 ->> 'code' = 2 THEN '挙がったファイルを読めるかを確かめてから、もう一度実行する。' ELSE 'スキルを入れ直してから、もう一度実行する。' END, 2 FROM 使いみちの表 WHERE 形 ->> 'code' > 0
   UNION ALL SELECT '調査結果', '画面の見た目の現状調査結果.json が形かプロジェクトの中身と合わない(' || group_concat(t, '、' ORDER BY r) FILTER (WHERE r <= 5) || iif(count(*) > 5, 'ほか ' || (count(*) - 5) || ' 件', '') || ')。', '調べている間にファイルを変えていないかを確かめてから、もう一度依頼する。', 1 FROM (SELECT t, row_number() OVER (ORDER BY a, rowid) r FROM 外れ) HAVING count(*) > 0
   UNION ALL SELECT '部品の候補', * FROM 一覧の中止
   UNION ALL SELECT 'HTML', '部品の候補の選択.html がないか、部品の候補から作った HTML と違う。', '結果のフォルダに書けるかを確かめてから、もう一度依頼する。', 1 FROM 見る, 引 WHERE (SELECT count(*) FROM 候補) > 10 AND 全文(つなぐ(結果, '部品の候補の選択.html')) IS NOT html;

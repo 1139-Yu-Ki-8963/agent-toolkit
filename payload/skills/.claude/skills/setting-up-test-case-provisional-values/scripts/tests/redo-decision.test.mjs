@@ -13,7 +13,6 @@ import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { AJV_SKIP } from "../../../共通/scripts/tests/ajv-skip.mjs";
 
 const scripts = fileURLToPath(new URL("..", import.meta.url));
 const roots = [];
@@ -76,7 +75,7 @@ function firstRun() {
 }
 const valueOf = (list, n) => list["決めた値"].find((v) => v["仮の番号"] === n);
 
-test("番号を挙げると、確定済みの仮が前の値つきで材料に入る。挙げないと入らない", { skip: AJV_SKIP }, () => {
+test("番号を挙げると、確定済みの仮が前の値つきで材料に入る。挙げないと入らない", () => {
   const s = firstRun();
   const plain = start(s);
   assert.deepEqual(materialsOf(plain.tmp).map((m) => m["仮の番号"]), [2, 3]);
@@ -90,7 +89,7 @@ test("番号を挙げると、確定済みの仮が前の値つきで材料に�
   assert.deepEqual(materialsOf(many.tmp).map((m) => m["仮の番号"]), [1, 2, 3, 4]);
 });
 
-test("決め直した値が、新しい版の JSON と HTML と決めた記録に入り、前の値と新しい値が表示される", { skip: AJV_SKIP }, () => {
+test("決め直した値が、新しい版の JSON と HTML と決めた記録に入り、前の値と新しい値が表示される", () => {
   const s = firstRun();
   const before = read(s.record)["決めた記録"];
   const r = start(s, "仮-4 を決め直して");
@@ -121,7 +120,7 @@ test("決め直した値が、新しい版の JSON と HTML と決めた記録�
   assert.equal(carried.find((c) => c["仮の番号"] === 4)["決めた値"], "「年齢は数字で入れてください」");
 });
 
-test("決め直しで今は決めない、番号の行なし、すべて今は決めないは、前の値のままで、記録に行を足さない", { skip: AJV_SKIP }, () => {
+test("決め直しで今は決めない、番号の行なし、すべて今は決めないは、前の値のままで、記録に行を足さない", () => {
   for (const lines of [["仮-4: 今は決めない"], ["仮-2: 押す"], ["すべて今は決めない"], ["仮-4: 「年齢を入れてください」"]]) {
     const s = firstRun();
     const before = read(s.record)["決めた記録"].filter((x) => x["仮の番号"] === 4);
@@ -136,7 +135,7 @@ test("決め直しで今は決めない、番号の行なし、すべて今は�
   }
 });
 
-test("決めた記録に同じ番号の行が 2 つあるとき、後ろの行の値が有効になる", { skip: AJV_SKIP }, () => {
+test("決めた記録に同じ番号の行が 2 つあるとき、後ろの行の値が有効になる", () => {
   const s = firstRun();
   const doc = read(s.record);
   const row = doc["決めた記録"].find((x) => x["仮の番号"] === 4);
@@ -148,7 +147,7 @@ test("決めた記録に同じ番号の行が 2 つあるとき、後ろの行�
   assert.equal(carried.find((c) => c["仮の番号"] === 4)["決めた値"], "後ろの行の値");
 });
 
-test("番号の書き方の違いを読み、番号でない数は読まない", { skip: AJV_SKIP }, () => {
+test("番号の書き方の違いを読み、番号でない数は読まない", () => {
   const s = firstRun();
   const listed = (text) => materialsOf(start(s, text).tmp).map((m) => m["仮の番号"]);
   for (const text of ["次の仮を決め直して:\n- 仮-4", "仮-4 を決めなおして", "仮−4 を決め直して", "仮の4を決め直して", "仮-4、30分を目安に決め直して"]) {
@@ -171,7 +170,7 @@ test("番号の書き方の違いを読み、番号でない数は読まない",
   }
 });
 
-test("無い番号を挙げると止まる。決めた版の JSON で決めた仮を挙げても止まる", { skip: AJV_SKIP }, () => {
+test("無い番号を挙げると止まる。決めた版の JSON で決めた仮を挙げても止まる", () => {
   const s = firstRun();
   const r = start(s, "仮-9 を決め直して");
   assert.equal(r.materials.code, 3);
@@ -183,7 +182,7 @@ test("無い番号を挙げると止まる。決めた版の JSON で決めた�
   assert.match(decided.materials.err, /仮-4/);
 });
 
-test("決めた値の確認の回答で挙げた番号を、材料に足して聞き直す。前に挙げた番号は残る", { skip: AJV_SKIP }, () => {
+test("決めた値の確認の回答で挙げた番号を、材料に足して聞き直す。前に挙げた番号は残る", () => {
   const s = setup();
   const first = start(s);
   ask(first.tmp);

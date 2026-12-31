@@ -14,7 +14,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { argv } from "./呼び方.mjs";
-import { AJV_SKIP } from "../../../共通/scripts/tests/ajv-skip.mjs";
 
 const scripts = fileURLToPath(new URL("..", import.meta.url));
 const roots = [];
@@ -60,7 +59,7 @@ function append(json, n) {
 }
 const hashIn = (json, n) => append(json, n).rec.中身のハッシュ;
 
-test("中身のハッシュは、契約の形の JSON の sha256 になる", { skip: AJV_SKIP }, () => {
+test("中身のハッシュは、契約の形の JSON の sha256 になる", () => {
   const f = fixture();
   const row = f.節.仮に決めた点[1];
   const t = f.テストケース[0];
@@ -75,7 +74,7 @@ test("中身のハッシュは、契約の形の JSON の sha256 になる", { s
   assert.match(append(f, 99).r.stderr, /仮 99 が節「仮に決めた点」にない/);
 });
 
-test("自分の仮の中身を変えるとハッシュが変わり、別の仮を変えても変わらない", { skip: AJV_SKIP }, () => {
+test("自分の仮の中身を変えるとハッシュが変わり、別の仮を変えても変わらない", () => {
   const h = hashIn(fixture(), 2);
   const g = fixture();
   g.節.仮に決めた点[3].仮に決めた中身 = "別";
@@ -84,14 +83,14 @@ test("自分の仮の中身を変えるとハッシュが変わり、別の仮�
   assert.notEqual(hashIn(g, 2), h);
 });
 
-test("仮を使うテストケースは、番号の配列と語「仮-n」の両方で拾い、仮-1 は仮-10 に当たらない。決めた仮は材料にしない", { skip: AJV_SKIP }, () => {
+test("仮を使うテストケースは、番号の配列と語「仮-n」の両方で拾い、仮-1 は仮-10 に当たらない。決めた仮は材料にしない", () => {
   const m = materials(fixture());
   assert.deepEqual(m[1]["使うテストケースの ID"], ["TC-001", "TC-003"]);
   assert.deepEqual(m[10]["使うテストケースの ID"], ["TC-002"]);
   assert.deepEqual(Object.keys(m), ["1", "2", "10"]);
 });
 
-test("値が入る文: ID の最も小さい使うテストケースから、前提条件、準備、手順、期待結果の順で最初の文", { skip: AJV_SKIP }, () => {
+test("値が入る文: ID の最も小さい使うテストケースから、前提条件、準備、手順、期待結果の順で最初の文", () => {
   const f = fixture();
   f.テストケース[1].手順[0].期待結果 = "仮-10 の文が出る。";
   const m = materials(f);
@@ -106,7 +105,7 @@ test("値が入る文: ID の最も小さい使うテストケースから、前
   assert.equal(materials(h)[2].値が入る文, "TC-001 の 手順「仮-2 を入れる。」");
 });
 
-test("値が入る文: 文がなく開始する画面の URL が空なら URL に入る旨、前提条件の番号だけなら入らない旨", { skip: AJV_SKIP }, () => {
+test("値が入る文: 文がなく開始する画面の URL が空なら URL に入る旨、前提条件の番号だけなら入らない旨", () => {
   const f = fixture();
   f.テストケース[2].準備 = "なし";
   assert.equal(materials(f)[1].値が入る文, "TC-001 の 開始する画面の URL(値がそのまま URL になる)");

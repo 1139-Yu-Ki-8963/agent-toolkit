@@ -15,10 +15,8 @@ import { buildSarif } from '../仕様台帳の検査.mjs';
 import { approveLink, buildBaseline, inputArgs, runScript, writeCleanProject } from './pipeline-helper.mjs';
 import { tmpDir, writeLoanSample } from './ledger-fixture.mjs';
 import test from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
-// Ajv を使う処理を通るので、.tools/ に Ajv 一式がそろわないときは飛ばす
-test('write-results', { skip: AJV_SKIP }, async () => {
+test('write-results', async () => {
 const tmp = tmpDir('write-results-');
 const edit = (root, rel, from, to) => {
   const f = path.join(root, rel);

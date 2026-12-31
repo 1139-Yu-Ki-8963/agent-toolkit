@@ -11,13 +11,12 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { AJV_SKIP } from './ajv-skip.mjs';
 import { readWritten, addWritten } from '../../../共通/scripts/write-prep-templates.mjs';
 
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'written-files-list-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
-test('ないときは空で、追加したパスを 1 回だけ控える', { skip: AJV_SKIP }, () => {
+test('ないときは空で、追加したパスを 1 回だけ控える', () => {
   const list = path.join(tmp, 'list.json');
   assert.deepEqual(readWritten(list), []);
   addWritten(list, ['a.ts', 'b.ts']);
@@ -25,7 +24,7 @@ test('ないときは空で、追加したパスを 1 回だけ控える', { ski
   assert.deepEqual(readWritten(list), ['a.ts', 'b.ts', 'c.ts']);
 });
 
-test('一覧の JSON が、空でない文字列の配列でないときは、理由の 2 行を出して 2 で終わる', { skip: AJV_SKIP }, () => {
+test('一覧の JSON が、空でない文字列の配列でないときは、理由の 2 行を出して 2 で終わる', () => {
   const list = path.join(tmp, 'bad.json');
   const mod = new URL('../../../共通/scripts/write-prep-templates.mjs', import.meta.url).href;
   for (const bad of ['{}', '["a", 1]', '["a", ""]', '壊れた']) {

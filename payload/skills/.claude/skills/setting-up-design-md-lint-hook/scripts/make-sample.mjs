@@ -3,14 +3,14 @@
 // 引数: "<見本のフォルダ>"
 // 読むもの: assets/check-file.template.mjs、references/ の形のファイル(値、runner)(架空の値は、このスクリプトの中に持つ)
 // 書くもの: <見本のフォルダ>/ の下の DESIGN.md、値.json、.design-md-lint/ の設定、.claude/settings.json、報告.txt。日時と乱数は持たない
-// 終了コード: 0 は書いた。1 は見本のフォルダに書けないか、書いた JSON が形のファイルに合わないか、前提ツールの Ajv 一式がない(入れてよいかを 1 回だけ聞き、入れて続ける)。2 は引数の誤り
+// 終了コード: 0 は書いた。1 は見本のフォルダに書けないか、書いた JSON が形のファイルに合わない。2 は引数の誤り
 import スキル from '../../共通/scripts/スキル.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { judgeSync, loadAjv } from '../../共通/scripts/shared/確かめる.mjs';
+import { judgeSync } from '../../共通/scripts/shared/確かめる.mjs';
 import { 止まる文 } from '../../共通/scripts/shared/止まる文.mjs';
 import { 直接か } from '../../共通/scripts/shared/動作を選ぶ.mjs';
 
@@ -92,8 +92,6 @@ typography:
 function main() {
   const [dir] = process.argv.slice(2);
   if (!dir) stop(2, '引数がない', '見本のフォルダを渡す');
-  // 前提ツールの Ajv 一式がないと、値と規則を読めない。AI が、聞いて入れて続けられるように、先に確かめる
-  try { loadAjv(); } catch (e) { stop(1, `前提ツールの Ajv 一式を読めない(${e.message})`, '前提ツールを入れてよいかを 1 回だけ聞き、入れて、同じコマンドを実行し直して続ける(SKILL.md の全体の決まりの、前提ツールの行)'); }
   fs.mkdirSync(path.join(dir, '.design-md-lint'), { recursive: true });
   fs.mkdirSync(path.join(dir, '.claude'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'DESIGN.md'), SAMPLE_DESIGN);

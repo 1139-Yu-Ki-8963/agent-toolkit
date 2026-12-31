@@ -1,4 +1,4 @@
--- つながりの一覧の形の外れの文と終了コード。確かめる.mjs の runLinks が流す。材料は {外れ: [{道, 文}]}(Ajv の instancePath と message)
+-- つながりの一覧の形の外れの文と終了コード。確かめる.mjs の runLinks が流す。材料は {外れ: [{道, 文}]}(外れの instancePath と message)
 CREATE TABLE 要る入力(名前 TEXT);
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT '', '', '', 0 WHERE 0;
 CREATE VIEW 出す物(名前, 中身)

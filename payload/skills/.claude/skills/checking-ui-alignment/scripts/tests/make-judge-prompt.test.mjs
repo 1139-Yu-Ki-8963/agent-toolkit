@@ -9,10 +9,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { runSettle, sampleRoot } from './fixture.mjs';
 
-test('候補の番号と写真のパスを持ち、空欄が残らない', { skip: AJV_SKIP }, async (t) => {
+test('候補の番号と写真のパスを持ち、空欄が残らない', async (t) => {
   const { tmp, found } = await sampleRoot(t);
   assert.equal(runSettle(tmp, '指示文').code, 0);
   const text = fs.readFileSync(path.join(tmp, '判定者の指示文.md'), 'utf8');
@@ -22,7 +21,7 @@ test('候補の番号と写真のパスを持ち、空欄が残らない', { ski
   assert.match(text, /案 1 幅 1440px は左端 8px/);
 });
 
-test('先頭に BOM を持つ候補の一覧は、指示文と判定のどちらも 2 と「JSON として読めない」で止まり、指示文を書かない', { skip: AJV_SKIP }, async (t) => {
+test('先頭に BOM を持つ候補の一覧は、指示文と判定のどちらも 2 と「JSON として読めない」で止まり、指示文を書かない', async (t) => {
   const { tmp } = await sampleRoot(t);
   const list = path.join(tmp, 'ずれの候補の一覧.json');
   fs.writeFileSync(list, `\uFEFF${fs.readFileSync(list, 'utf8')}`);

@@ -12,7 +12,6 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const shared = path.join(here, '..', 'shared');
@@ -31,7 +30,7 @@ const run = (n) => {
 };
 
 const places = { 入力の定義: part['入力の定義'], パスの中の値: part['パスの中の値'], 確定した置き場: part['確定した置き場'], テストの決めごと: part['テストの決めごと'], 見つからない資料: [], 読んだファイル: part['読んだ範囲']['ファイル'], 情報の項目の対応: [], 情報の項目の指摘: [] };
-test('部分 1 は、置き場.json の欄と、確定した置き場の見出しを範囲にした見出しの分け方を持つ', { skip: AJV_SKIP }, () => {
+test('部分 1 は、置き場.json の欄と、確定した置き場の見出しを範囲にした見出しの分け方を持つ', () => {
   put('置き場.json', places);
   const r = run(1);
   assert.equal(r.status, 0, r.stderr);
@@ -50,7 +49,7 @@ const putSummary = (scenarios, cov, findings, flows = counted()) => {
   if (findings) put('指摘.json', { 指摘: findings });
 };
 const cov = () => ({ 覆うべきもの: part['覆うべきもの'], 足りない箇所: part['足りない箇所'] });
-test('束の部分は、行の下書きのファイルと、行の表の 4 つの欄を持つ', { skip: AJV_SKIP }, () => {
+test('束の部分は、行の下書きのファイルと、行の表の 4 つの欄を持つ', () => {
   put('束-2-行の下書き.json', { ファイル: part['読んだ範囲']['ファイル'], 行: [] });
   put('束-2-行の表.json', { 行: [{ ファイル: 'a.md', 行番号: 3, 原文: '- 返品できる', 分類: ['結果'], 結果: { 名前: '返品' } }] });
   const r = run(2);
@@ -58,7 +57,7 @@ test('束の部分は、行の下書きのファイルと、行の表の 4 つ�
   const out = JSON.parse(fs.readFileSync(r.stdout.trim(), 'utf8'));
   assert.deepEqual(out['読んだ範囲']['行の表'], [{ ファイル: 'a.md', 行番号: 3, 原文: '- 返品できる', 分類: ['結果'] }]);
 });
-test('まとめの部分は、種類、区分、出典の区分を数えた流れから入れ、覆うべきものの key がそろわないとき終了コード 1 で止まる', { skip: AJV_SKIP }, () => {
+test('まとめの部分は、種類、区分、出典の区分を数えた流れから入れ、覆うべきものの key がそろわないとき終了コード 1 で止まる', () => {
   putSummary(drafts(), cov(), [{ key: '指-1', 種類: '欠落', 場所: '返品', ファイル: 'a.md', 行: 1, 問題: '処理の名前がない。', 直し方の案: '名前を書く。', 確かめる相手: '担当者', 影響: '確かめられない。' }]);
   const r = run(3);
   assert.equal(r.status, 0, r.stderr);
@@ -71,7 +70,7 @@ test('まとめの部分は、種類、区分、出典の区分を数えた流�
   assert.equal(bad.status, 1);
   assert.ok(bad.stderr.includes('key'));
 });
-test('シナリオの案が数える流れと 1 対 1 で合わないとき、外れを全部出して終了コード 1 で止まる', { skip: AJV_SKIP }, () => {
+test('シナリオの案が数える流れと 1 対 1 で合わないとき、外れを全部出して終了コード 1 で止まる', () => {
   const flows = counted();
   flows['数えた流れ'][0] = { ...flows['数えた流れ'][0], 数える: false, 理由: '見本の理由' };
   const list = drafts();
@@ -81,12 +80,12 @@ test('シナリオの案が数える流れと 1 対 1 で合わないとき、�
   assert.equal(r.status, 1);
   for (const word of ['数えない流れ 1', '2 件以上ある', `数える流れ ${dropped['流れの番号']}`]) assert.ok(r.stderr.includes(word), `${word}: ${r.stderr}`);
 });
-test('結果のファイルがないとき終了コード 1、引数の誤りは終了コード 2', { skip: AJV_SKIP }, () => {
+test('結果のファイルがないとき終了コード 1、引数の誤りは終了コード 2', () => {
   assert.equal(run(9).status, 1);
   assert.equal(node(path.join(shared, '書き出す.mjs'), '決まり/assemble-part.sql').status, 2);
 });
 
-test('部分の JSON が形のファイルに合わないとき(担い手が空)、終了コード 1 と欄の場所を返す', { skip: AJV_SKIP }, () => {
+test('部分の JSON が形のファイルに合わないとき(担い手が空)、終了コード 1 と欄の場所を返す', () => {
   const bad = drafts();
   bad[0]['担い手'] = '';
   putSummary(bad, cov());

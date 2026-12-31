@@ -6,7 +6,6 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { buildFindings, DECIDED, hasState, hasType, isDecided, lastElement, splitSelectorList, isRelated, isScaleDecided, matchesUse, OUTSIDE_GUESS, pickScale, rankValues, reasonOfScale, reasonOfUsage, REQUEST, SCALES, SPLIT_GUESS, UNDECIDED, UNUSED_GUESS, USAGES } from '../../../共通/scripts/usage-table.mjs';
 
@@ -34,7 +33,7 @@ const BEFORE = {
   'typography.headline-lg.fontWeight': title,
 };
 
-test('値の使いみちの表は、11 件の使いみちと 2 件の段を持ち、条件の欄は決めた名前だけを持つ', { skip: AJV_SKIP }, () => {
+test('値の使いみちの表は、11 件の使いみちと 2 件の段を持ち、条件の欄は決めた名前だけを持つ', () => {
   assert.deepEqual(USAGES().map((u) => u['トークンの名前']), Object.keys(BEFORE));
   assert.deepEqual(SCALES().map((s) => [s['トークンの名前'], s['段の名前'].length]), [['rounded', 3], ['spacing', 4]]);
   for (const u of USAGES()) {
@@ -59,7 +58,7 @@ test('値の使いみちの表は、11 件の使いみちと 2 件の段を持�
   }
 });
 
-test('当たらないセレクタの形に当たらないセレクタでは、使われ方は、表にする前の判定関数と、プロパティとセレクタのすべての組で同じ判定になる', { skip: AJV_SKIP }, () => {
+test('当たらないセレクタの形に当たらないセレクタでは、使われ方は、表にする前の判定関数と、プロパティとセレクタのすべての組で同じ判定になる', () => {
   const properties = ['background', 'background-color', 'color', 'border', 'border-bottom', 'outline-color', 'Color', 'font-size', 'margin'];
   const selectors = ['body', 'html,body', 'p.lead', 'a', '.btn', '.btn-primary', 'button', '.Active', '.container', 'main', '.page-wrapper', '.error', '.is-invalid', '.alert-danger', 'h1', 'h1.title', '.page-heading', 'div.card', '.tbody', 'thead', '.headline', '.body-x', 'label', 'li', '.current', '.required'];
   // 画面の背景の色の「.container」などは、表にする前も今も最後の要素が入れ物なので同じ。ここで比べない組は、次の試験が決める。
@@ -88,7 +87,7 @@ const EXAMPLES = {
   'typography.headline-lg.fontWeight': { count: [['font-weight', 'h1'], ['font-weight', '.card-heading']], skip: [['font-weight', 'td.headline'], ['font-weight', 'h1.selected'], ['font-weight', '.title button']] },
 };
 
-test('値の使いみちごとに、数える例と、当たらないセレクタの形で数えない例を 1 件以上持ち、すべての使いみちを例が覆う', { skip: AJV_SKIP }, () => {
+test('値の使いみちごとに、数える例と、当たらないセレクタの形で数えない例を 1 件以上持ち、すべての使いみちを例が覆う', () => {
   assert.deepEqual(Object.keys(EXAMPLES), USAGES().map((u) => u['トークンの名前']));
   for (const [token, { count, skip }] of Object.entries(EXAMPLES)) {
     assert.ok(count.length > 0 && skip.length > 0, token);
@@ -97,7 +96,7 @@ test('値の使いみちごとに、数える例と、当たらないセレク�
   }
 });
 
-test('画面の背景の色: body は数え、読むだけの入力欄と選んだ行のセルは数えず、数えない形ごとに 1 つずつ数えないことを確かめる', { skip: AJV_SKIP }, () => {
+test('画面の背景の色: body は数え、読むだけの入力欄と選んだ行のセルは数えず、数えない形ごとに 1 つずつ数えないことを確かめる', () => {
   const surface = usage('colors.surface');
   assert.equal(matchesUse(surface, 'background', 'body'), true);
   assert.equal(matchesUse(surface, 'background-color', 'input.readonly'), false);
@@ -134,7 +133,7 @@ test('使いみち 1 件は、場所が 2 か所以上の値があり、その�
   assert.equal(isDecided(ranked([])), false);
 });
 
-test('段は、値が段の名前の数だけそろい、すべての値が 2 か所以上にあるときだけ、決まっている', { skip: AJV_SKIP }, () => {
+test('段は、値が段の名前の数だけそろい、すべての値が 2 か所以上にあるときだけ、決まっている', () => {
   const rounded = SCALES().find((s) => s['トークンの名前'] === 'rounded');
   const items = (counts) => counts.map((n, i) => ({ value: `${i + 1}px`, count: n, occurrences: [], number: `v-${i}` }));
   assert.equal(isScaleDecided(rounded, items([3, 2, 2])), true);
@@ -147,7 +146,7 @@ test('段は、値が段の名前の数だけそろい、すべての値が 2 �
   assert.match(reasonOfScale(rounded, pickScale({ 値: { 角の丸み: [value('4px', ['border-radius', '.a'])] } }, rounded)), /段の名前の数\(3 つ\)そろわない\(候補にできる値は 1 種類\)/);
 });
 
-test('関係する部品は、タグ、種類の属性、クラスの名前に含む語のどれかに当たる部品', { skip: AJV_SKIP }, () => {
+test('関係する部品は、タグ、種類の属性、クラスの名前に含む語のどれかに当たる部品', () => {
   const primary = usage('colors.primary');
   const part = (タグ, 種類の属性, クラス) => ({ タグ, 種類の属性, クラス, 回数: 1 });
   assert.equal(isRelated(primary, part('button', null, [])), true);
@@ -177,7 +176,7 @@ const inventory = () => ({
 });
 const finding = (list, token) => list.find((f) => f['値の使いみち']['トークンの名前'] === token);
 
-test('値の使いみちごとの見つかり方: 案件の中で決まっている使いみちは、見立てと人にしてほしいことを持たない', { skip: AJV_SKIP }, () => {
+test('値の使いみちごとの見つかり方: 案件の中で決まっている使いみちは、見立てと人にしてほしいことを持たない', () => {
   const f = finding(buildFindings(inventory()), 'colors.text');
   // 番号は、接頭辞と 16 桁の 16 進数の形だけを受ける形のファイルに合わせる
   assert.match(f.内容の番号, /^u-[0-9a-f]{16}$/);
@@ -185,7 +184,7 @@ test('値の使いみちごとの見つかり方: 案件の中で決まってい
   assert.deepEqual(rest, { 値の使いみち: { 説明: '本文の文字の色(本文のタグの文字の色)', トークンの名前: 'colors.text' }, 判定: DECIDED, 見つかった値: [{ 値: '#111111', 場所の数: 2, 場所: [{ ファイル: 'a.css', 行: 1, セレクタ: 'body' }, { ファイル: 'a.css', 行: 2, セレクタ: 'td' }] }], 関係する部品: [], 見立て: null, 人にしてほしいこと: null });
 });
 
-test('値の使いみちごとの見つかり方: 場所が 1 か所ずつの値だけで、関係する部品のクラスの定義がリポジトリにないときは、外の仕組みの CSS で決まると見られる', { skip: AJV_SKIP }, () => {
+test('値の使いみちごとの見つかり方: 場所が 1 か所ずつの値だけで、関係する部品のクラスの定義がリポジトリにないときは、外の仕組みの CSS で決まると見られる', () => {
   const f = finding(buildFindings(inventory()), 'colors.primary');
   assert.equal(f.判定, UNDECIDED);
   // 選んだ行のセル(tr.list-selected td)の背景は、主の色の使われ方に数えない。
@@ -195,7 +194,7 @@ test('値の使いみちごとの見つかり方: 場所が 1 か所ずつの値
   assert.equal(f.人にしてほしいこと, REQUEST);
 });
 
-test('値の使いみちごとの見つかり方: 値も関係する部品もないときは使っていないと見られ、関係する部品の定義が揃うときは 1 つに決まらないと見られる', { skip: AJV_SKIP }, () => {
+test('値の使いみちごとの見つかり方: 値も関係する部品もないときは使っていないと見られ、関係する部品の定義が揃うときは 1 つに決まらないと見られる', () => {
   const none = finding(buildFindings(inventory()), 'colors.error');
   assert.deepEqual([none.判定, none.見つかった値, none.関係する部品, none.見立て, none.人にしてほしいこと], [UNDECIDED, [], [], UNUSED_GUESS, REQUEST]);
   const defined = inventory();
@@ -205,7 +204,7 @@ test('値の使いみちごとの見つかり方: 値も関係する部品もな
   assert.deepEqual([finding(buildFindings(tie), 'colors.text').判定, finding(buildFindings(tie), 'colors.text').見立て], [UNDECIDED, SPLIT_GUESS]);
 });
 
-test('値の使いみちごとの見つかり方は、表の使いみちの数だけ、表の順に出し、値は 5 種類まで、場所は 5 か所までにする', { skip: AJV_SKIP }, () => {
+test('値の使いみちごとの見つかり方は、表の使いみちの数だけ、表の順に出し、値は 5 種類まで、場所は 5 か所までにする', () => {
   const many = { 値: { 色: [value('#000001', ...Array(7).fill(['color', 'body'])), ...[2, 3, 4, 5, 6, 7].map((n) => value(`#00000${n}`, ['color', 'p']))] } };
   const list = buildFindings(many);
   assert.deepEqual(list.map((f) => f['値の使いみち']['トークンの名前']), USAGES().map((u) => u['トークンの名前']));
@@ -214,7 +213,7 @@ test('値の使いみちごとの見つかり方は、表の使いみちの数�
   assert.deepEqual([text.見つかった値[0].場所の数, text.見つかった値[0].場所.length], [7, 5]);
 });
 
-test('推奨なしの理由は、使われ方の呼び名と、調査の結果の見立てを写す', { skip: AJV_SKIP }, () => {
+test('推奨なしの理由は、使われ方の呼び名と、調査の結果の見立てを写す', () => {
   const f = finding(buildFindings(inventory()), 'colors.primary');
   assert.equal(reasonOfUsage(usage('colors.primary'), f), `この使いみちらしい使われ方(ボタンの背景)が 2 か所以上ある値がない。${OUTSIDE_GUESS}(調査の結果の「値の使いみちごとの見つかり方」)`);
   const tie = { 値: { 色: [value('#111111', ['color', 'body'], ['color', 'td']), value('#222222', ['color', 'p'], ['color', 'li'])] } };
@@ -222,7 +221,7 @@ test('推奨なしの理由は、使われ方の呼び名と、調査の結果�
   assert.match(reasonOfUsage(usage('colors.text'), finding(buildFindings(tie), 'colors.text')), /^この使いみちらしい使われ方\(本文のタグの文字\)の場所の数が、1 番多い値と 2 番目の値で同じ。/);
 });
 
-test('値の並べ方は、使われ方の場所の数、全体の回数、値の順', { skip: AJV_SKIP }, () => {
+test('値の並べ方は、使われ方の場所の数、全体の回数、値の順', () => {
   const list = rankValues({ 値: { 色: [value('#bbbbbb', ['color', 'x']), value('#aaaaaa', ['color', 'x']), value('#cccccc', ['color', 'x'], ['color', 'y'], ['color', 'z']), value('#dddddd', ['color', 'body'])] } }, usage('colors.text'));
   assert.deepEqual(list.map((c) => [c.x.value, c.hits]), [['#dddddd', 1], ['#cccccc', 0], ['#aaaaaa', 0], ['#bbbbbb', 0]]);
 });

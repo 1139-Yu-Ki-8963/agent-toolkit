@@ -9,12 +9,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { answerHtmlArgs, runScript } from './pipeline-helper.mjs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import test from 'node:test';
 import { put, tmpDir } from './ledger-fixture.mjs';
 
-// Ajv を使う処理を通るので、.tools/ に Ajv 一式がそろわないときは飛ばす
-test('make-answer-html', { skip: AJV_SKIP }, async () => {
+test('make-answer-html', async () => {
 const tmp = tmpDir('make-answer-html-');
 try {
   const cand = (i, f = '貸出') => ({ 候補の番号: i, 種類: 'つながりの案', 機能: f, 上流の記載: `U-${i}`, 下流の記載: `D-${i}`, 質問の文: `質問 ${i} <b>太字</b>`, 元: { 表: 'pending', pending_id: i } });

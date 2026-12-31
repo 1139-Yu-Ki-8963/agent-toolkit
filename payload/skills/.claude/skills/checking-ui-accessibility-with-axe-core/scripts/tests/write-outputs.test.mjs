@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: write-outputs.mjs が、結果の JSON と HTML を出力先に書き、同じ中身では書かず(終了コード 3)、中身が違う既存のファイルがあるときは確認なしに上書きせず(終了コード 4)、HTML の中の値を逸脱せずに出し、違反と要確認を別の章に出すかを確かめる
 // 引数: なし
-// 読むもの: ./raw-sample/raw-sample.json、../write-outputs.mjs、../build-result.mjs、../decide-inputs.mjs、../../assets/。これらが読む references/ と assets/ の形のファイルと部品、.tools/ の Ajv 一式を含む
+// 読むもの: ./raw-sample/raw-sample.json、../write-outputs.mjs、../build-result.mjs、../decide-inputs.mjs、../../assets/。これらが読む references/ と assets/ の形のファイルと部品を含む
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -15,7 +15,6 @@ import { fileURLToPath } from 'node:url';
 import { build } from '../build-result.mjs';
 import { decide } from '../decide-inputs.mjs';
 import { readAssets, renderHtml } from '../write-outputs.mjs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', 'write-outputs.mjs');
@@ -45,7 +44,7 @@ test('HTML は、違反の章と要確認の章を別に持ち、要素の html 
   assert.match(html, /開けなかった/);
 });
 
-test('出力先がないときは書き、同じ中身の 2 回目は「変更なし」で書かず、終了コード 3 にする', { skip: AJV_SKIP }, () => {
+test('出力先がないときは書き、同じ中身の 2 回目は「変更なし」で書かず、終了コード 3 にする', () => {
   const { root, tmp, inputs } = setup('same');
   try {
     assert.equal(run(tmp).status, 0);
@@ -59,7 +58,7 @@ test('出力先がないときは書き、同じ中身の 2 回目は「変更�
   }
 });
 
-test('中身の違う既存のファイルは、--overwrite yes がないと終了コード 4 で何も書かず、付けると上書きする', { skip: AJV_SKIP }, () => {
+test('中身の違う既存のファイルは、--overwrite yes がないと終了コード 4 で何も書かず、付けると上書きする', () => {
   const { root, tmp, out, inputs } = setup('diff');
   try {
     fs.mkdirSync(out);
@@ -81,7 +80,7 @@ test('引数がないときは、終了コード 2 で止まる', () => {
   assert.equal(spawnSync(process.execPath, [script], { encoding: 'utf8' }).status, 2);
 });
 
-test('result.json がないときは、終了コード 2 で止まる', { skip: AJV_SKIP }, () => {
+test('result.json がないときは、終了コード 2 で止まる', () => {
   const { root, tmp } = setup('none');
   try {
     fs.rmSync(path.join(tmp, 'result.json'));

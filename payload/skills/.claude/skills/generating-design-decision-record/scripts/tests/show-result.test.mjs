@@ -6,7 +6,6 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -21,7 +20,7 @@ const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'show-re
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const run = (record, status) => spawnSync(process.execPath, [script, '決まり/show-result.sql', ...(record === undefined ? [] : ['--形', '記録=../references/DESIGN.mdの決定の記録.schema.json:2', `記録=${record}`]), ...(status === undefined ? [] : [`status:=${status}`])], { encoding: 'utf8' });
 
-test('見本の決定の記録から、状態ごとの 1 行目と件数と案内の 3 行を出す', { skip: AJV_SKIP }, () => {
+test('見本の決定の記録から、状態ごとの 1 行目と件数と案内の 3 行を出す', () => {
   assert.equal(spawnSync(process.execPath, [sampleScript, tmp]).status, 0);
   const record = path.join(tmp, 'sample-project', 'DESIGN.mdの決定の記録.json');
   const lines = (status) => run(record, status).stdout.trimEnd().split('\n');

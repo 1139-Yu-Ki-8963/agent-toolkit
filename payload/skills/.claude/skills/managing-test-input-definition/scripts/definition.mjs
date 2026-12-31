@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // 目的: 入力の定義を、確かめる、新しく組み立てる、直しを当てる関数と、欄の名前と、references の形との比べを持つ
 // 引数: なし(ほかのスクリプトが import する)
-// 読むもの: 資料のフォルダの下のファイルの有無(中身は読まない)、references の形のファイル、.tools/node_modules の Ajv
+// 読むもの: 資料のフォルダの下のファイルの有無(中身は読まない)、references の形のファイル
 // 書くもの: なし
 // 終了コード: なし
 import スキル from '../../共通/scripts/スキル.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkSchemaShape, describeError, judgeSync, loadAjv } from '../../共通/scripts/shared/確かめる.mjs';
+import { checkSchemaShape, describeError, judgeSync, 形を組む } from '../../共通/scripts/shared/確かめる.mjs';
 import { 止まる文 } from '../../共通/scripts/shared/止まる文.mjs';
 
 // 入力の定義の JSON の欄の名前、欄が取る値、画面の名前、することの選択肢
@@ -23,15 +23,13 @@ export const HOW = ['チャットで渡す', '業務の流れのページから'
 export const SCREEN_NAME = '入力の定義を確かめる.html';
 export const ACTIONS = ['確かめる', '新しく作る', '直す', '画面を作り直す'];
 
-// 読んだ JSON の中身を references の形のファイルと Ajv で比べる
+// 読んだ JSON の中身を references の形のファイルと 比べる
 // 定義は先頭に BOM を持つことがあり、直しを当てたあとの中身はファイルにないので、確かめる.mjs の形 のコマンドでなく、読んだ値を渡して確かめる
 export function shapeErrors(data, name) {
   const schema = JSON.parse(fs.readFileSync(スキル.part(fileURLToPath(new URL(`../references/${name}.schema.json`, import.meta.url))), 'utf8'));
   const broken = checkSchemaShape(schema);
   if (broken.length) return broken.map((text) => ({ kind: '形のファイルの不備', text }));
-  const { Ajv } = loadAjv();
-  const validate = new Ajv({ strict: true, allErrors: true }).compile(schema);
-  return validate(data) ? [] : validate.errors.map((e) => ({ kind: e.keyword, rule: e.schemaPath, choices: e.params.allowedValues, text: describeError(e) }));
+  return 形を組む(schema)(data).外れ.map((e) => ({ kind: e.keyword, rule: e.schemaPath, choices: e.params.allowedValues, text: describeError(e) }));
 }
 
 // 確かめる.mjs の Error は、理由と次にすることを 1 行に持つので、2 つに分けて標準エラーの 2 行にそろえる

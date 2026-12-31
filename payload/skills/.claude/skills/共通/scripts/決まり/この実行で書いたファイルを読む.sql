@@ -1,6 +1,6 @@
 -- 目的: この実行で書いたファイルの一覧の JSON が、空でない字の配列の形に合わないか JSON でないときに、write-prep-templates.mjs の readWritten を止めるかを決める
 -- 入力: 値「形」(この実行で書いたファイル.schema.json の道)、「中身」(一覧の JSON の字。読めないときと JSON でないときは null の 4 字。先頭の BOM は除かないので、BOM を持つ一覧も null)。readWritten が流し、問題の理由と直し方を 2 行で出して、その終了コードで止まる。理由と直し方の {一覧} は、readWritten が一覧の道に置き換える
--- 出す物: 「確かめられない」は、形のファイルか Ajv 一式を読めないときの文(ほかは null)。readWritten は、この文の Error を投げる
+-- 出す物: 「確かめられない」は、形のファイルを読めないときの文(ほかは null)。readWritten は、この文の Error を投げる
 -- 終了: 2 は一覧の JSON が形に合わない
 -- 2 つ以上の step が使う理由: 引数の違い
 CREATE TABLE 要る入力(名前 TEXT);

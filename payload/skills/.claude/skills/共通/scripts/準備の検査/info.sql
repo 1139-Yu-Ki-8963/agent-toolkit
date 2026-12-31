@@ -10,7 +10,7 @@ INSERT INTO 誤り SELECT 1, 道 || ': JSON でない。直し方: 記録と準�
 CREATE TABLE 埋 AS SELECT 決まりの結果(道(スキルのフォルダ(), '../共通/scripts/決まり/空の字を埋める.sql'),
     json_object('準備情報', json_object('中身', json(j)), '形', json_object('中身', json(全文(道(スキルのフォルダ(), 'references/準備情報.schema.json'))))), NULL) -> '$."出す物"."埋め方".data' AS 値 FROM 読む WHERE j IS NOT NULL;
 CREATE TABLE 形 AS SELECT 決まりの結果(道(スキルのフォルダ(), 'scripts/決まり/準備情報の決まり.sql'), json_object('準備情報', json_object('中身', json(値))), NULL) -> '$."出す物"' AS r FROM 埋;
--- 形の確かめを流せないとき(Ajv 一式を読めないなど)は、その文で投げ、書き出す.mjs が終了コード 2 で止まる
+-- 形の確かめを流せないとき(形のファイルを読めないなど)は、その文で投げ、書き出す.mjs が終了コード 2 で止まる
 CREATE TABLE 投げる(文 TEXT);
 CREATE TRIGGER 投げ BEFORE INSERT ON 投げる BEGIN SELECT RAISE(ABORT, NEW.文); END;
 INSERT INTO 投げる SELECT r ->> '$."流せない"' FROM 形 WHERE r ->> '$."流せない"' IS NOT NULL;

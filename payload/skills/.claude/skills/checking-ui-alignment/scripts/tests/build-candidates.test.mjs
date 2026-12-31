@@ -10,7 +10,6 @@ import path from 'node:path';
 import test from 'node:test';
 import { MAX_CANDIDATES, buildCandidates, fingerprint } from '../build-candidates.mjs';
 import { SAMPLE } from '../make-sample.mjs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { read, runScript, sampleRoot, write } from './fixture.mjs';
 
 const measured = () => read(path.join(SAMPLE, '計測の結果.json'));
@@ -37,7 +36,7 @@ test('指紋は、px と幅によらず、場所だけで決まる', () => {
   assert.equal(fingerprint({ ...place, px: 1 }), fingerprint({ ...place, px: 9 }));
   assert.notEqual(fingerprint(place), fingerprint({ ...place, 組: '2 列目' }));
 });
-test('候補が 0 件のときは、終了コード 6 で終わる', { skip: AJV_SKIP }, async (t) => {
+test('候補が 0 件のときは、終了コード 6 で終わる', async (t) => {
   const { tmp } = await sampleRoot(t);
   const m = measured();
   for (const s of m.画面[0].測った状態) s.候補 = [];

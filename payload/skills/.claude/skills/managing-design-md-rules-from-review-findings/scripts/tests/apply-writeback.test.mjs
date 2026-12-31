@@ -10,7 +10,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { apply, applyPlansToRecord } from '../common.mjs';
 import { build } from '../make-sample.mjs';
 import { readJson, writeJson } from '../common.mjs';
@@ -27,7 +26,7 @@ test('applyPlansToRecord は、同じ見出しの規則を置き換え、新し�
   assert.equal(record.規則[0].規則の文, '前');
 });
 
-test('承認した案だけが決定の記録と書き戻しの記録に書かれ、2 回流しても記録は 2 倍にならない', { skip: AJV_SKIP }, () => {
+test('承認した案だけが決定の記録と書き戻しの記録に書かれ、2 回流しても記録は 2 倍にならない', () => {
   const out = path.join(tmp, 's1');
   build(out, 1);
   const project = path.join(out, 'project');
@@ -42,7 +41,7 @@ test('承認した案だけが決定の記録と書き戻しの記録に書か�
   assert.equal(readJson(path.join(rec, '書き戻しの記録.json')).記録.length, 2);
 });
 
-test('案の内容が承認のあとに変わったときは、その案を書かずに聞き直しに入れる', { skip: AJV_SKIP }, () => {
+test('案の内容が承認のあとに変わったときは、その案を書かずに聞き直しに入れる', () => {
   const out = path.join(tmp, 's2');
   build(out, 1);
   const project = path.join(out, 'project');
@@ -57,7 +56,7 @@ test('案の内容が承認のあとに変わったときは、その案を書�
   assert.equal(fs.readFileSync(path.join(project, 'DESIGN.mdの決定の記録.json'), 'utf8'), before);
 });
 
-test('承認がない案は未回答になり、決定の記録を書き換えない', { skip: AJV_SKIP }, () => {
+test('承認がない案は未回答になり、決定の記録を書き換えない', () => {
   const out = path.join(tmp, 's3');
   build(out, 1);
   const project = path.join(out, 'project');

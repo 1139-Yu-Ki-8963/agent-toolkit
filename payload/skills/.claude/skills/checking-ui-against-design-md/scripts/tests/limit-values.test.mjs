@@ -9,7 +9,6 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { fileURLToPath } from 'node:url';
 import { judgeSync } from '../../../共通/scripts/shared/確かめる.mjs';
 import parseReply from '../../../共通/scripts/parse-reply.js';
@@ -68,7 +67,7 @@ test('{画面名} のような置き字が残る案は、手で直す', () => {
   assert.equal(r.needs, '手');
 });
 
-test('引用が 2 行以上の画面の指摘で一覧を書け、値の要る指摘は「全部直して」から除き、「7 は 80 で直して」で値を受ける', { skip: AJV_SKIP }, () => {
+test('引用が 2 行以上の画面の指摘で一覧を書け、値の要る指摘は「全部直して」から除き、「7 は 80 で直して」で値を受ける', () => {
   const w = project();
   const r = round(w, { urls: ['http://localhost:3000/'] });
   const screen = { width: [375], photo: ['p.png'], selector: '.b', url: 'http://localhost:3000/', file_guessed: false, checked_by: ['measure'] };

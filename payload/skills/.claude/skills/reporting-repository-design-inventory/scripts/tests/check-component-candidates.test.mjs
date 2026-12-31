@@ -6,7 +6,6 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -23,8 +22,7 @@ const project = writeMechanismFixture(writeFixture(path.join(tmp, 'p')));
 fs.writeFileSync(path.join(project, 'src', 'made.js'), "const b = document.createElement('ui_input');\nb.type = 'text';\n");
 const results = path.join(tmp, 'results');
 fs.mkdirSync(results);
-// 書いた直後の形の確かめに Ajv が要るので、Ajv がない PC では書かない(この JSON を読むテストは、AJV_SKIP で飛ぶ)。
-if (!AJV_SKIP) writeInventory(path.join(results, '画面の見た目の現状調査結果.json'), collect(project, '2026-01-15T09:00'));
+writeInventory(path.join(results, '画面の見た目の現状調査結果.json'), collect(project, '2026-01-15T09:00'));
 const [good] = CANDIDATES.候補;
 const goodEvidence = CANDIDATES.名前の根拠;
 // 候補と、候補ごとの名前の根拠([行, 引用])の組から、部品の候補.json の中身を作る。
@@ -41,7 +39,7 @@ const run = (data) => {
   return { r, out: r.status === 0 ? JSON.parse(fs.readFileSync(path.join(tmp, '確かめた部品の候補.json'), 'utf8')) : null };
 };
 
-test('合う候補は番号 1 から付けて残し、件数を標準出力に出す', { skip: AJV_SKIP }, () => {
+test('合う候補は番号 1 から付けて残し、件数を標準出力に出す', () => {
   const { r, out } = run(listOf([good]));
   assert.equal(r.status, 0, r.stderr);
   const o = JSON.parse(r.stdout);
@@ -63,14 +61,14 @@ const nameFrom = (quotes) => {
   const r = judge('決まり/部品の候補の確かめ.sql', { 動作: '候補', 候補: f, プロジェクト: project, 結果: results });
   return r.問題.length ? { 誤り: r.問題[0].理由 } : { 名前: r.出す物.書く[0].json.外した候補[0].名前 };
 };
-test('名前は、引用の決まった文字だけから作り、1 つに決まらない引用は誤りにする', { skip: AJV_SKIP }, () => {
+test('名前は、引用の決まった文字だけから作り、1 つに決まらない引用は誤りにする', () => {
   assert.equal(nameFrom(["document.createElement('button')", "b.type = 'submit'", "b.classList.add('btn', 'btn-main')"]).名前, 'button[type=submit].btn.btn-main');
   assert.equal(nameFrom(['<input type="text" class="field">']).名前, 'input[type=text].field');
   assert.equal(nameFrom(["document.createElement('hr')"]).名前, 'hr');
   for (const bad of [["el.className = 'a'"], ['document.createElement(tag)'], ["createElement('a')", "createElement('b')"], ["createElement('a')", "el.className = 'x ' + y"], ['<div class="a ${b}">']]) assert.ok(nameFrom(bad).誤り, bad.join());
 });
 
-test('名前の根拠が、行にないか、前後 10 行の外か、名前を決められないときは、終了コード 1', { skip: AJV_SKIP }, () => {
+test('名前の根拠が、行にないか、前後 10 行の外か、名前を決められないときは、終了コード 1', () => {
   for (const [line, quote] of [[2, "createElement('p')"], [30, "createElement('div')"], [3, "el.className = 'toast toast-info'"]]) {
     const { r } = run(listOf([good, [[line, quote]]]));
     assert.equal(r.status, 1, quote);
@@ -79,7 +77,7 @@ test('名前の根拠が、行にないか、前後 10 行の外か、名前を�
   }
 });
 
-test('候補がない行を指す根拠と、候補と違うファイルの根拠は、終了コード 1', { skip: AJV_SKIP }, () => {
+test('候補がない行を指す根拠と、候補と違うファイルの根拠は、終了コード 1', () => {
   const base = listOf([good]);
   const more = (e) => ({ ...base, 名前の根拠: [...base.名前の根拠, e] });
   for (const [data, at] of [
@@ -92,7 +90,7 @@ test('候補がない行を指す根拠と、候補と違うファイルの根�
   }
 });
 
-test('「決まらない」が 1 件以上あるときは、その箇所を出して終了コード 2 で止まる', { skip: AJV_SKIP }, () => {
+test('「決まらない」が 1 件以上あるときは、その箇所を出して終了コード 2 で止まる', () => {
   const { r, out } = run({ ...listOf([good]), 決まらない: [{ ファイル: 'src/toast.js', 行: 4, 引用: 'el.textContent = text;', 理由: '問い 1 が決まらない' }] });
   assert.equal(r.status, 2);
   assert.equal(out, null);
@@ -100,13 +98,13 @@ test('「決まらない」が 1 件以上あるときは、その箇所を出�
   assert.match(r.stderr, /^理由: 部品かが決まらない箇所がある\(src\/toast\.js:4 問い 1 が決まらない\)。\nユーザーが次にすること: .*「src\/toast\.js:4 は部品とする」.*依頼の文に書いて、もう一度依頼する。/);
 });
 
-test('候補が 0 件でも、終了コード 0 で、件数は 0', { skip: AJV_SKIP }, () => {
+test('候補が 0 件でも、終了コード 0 で、件数は 0', () => {
   const { r } = run({ 候補: [] });
   assert.equal(r.status, 0);
   assert.equal(JSON.parse(r.stdout).確かめに合った候補の件数, 0);
 });
 
-test('引用がその行にない候補は、終了コード 1 で止め、標準エラーに場所と直し方を出す(確かめた部品の候補.json は書かない)', { skip: AJV_SKIP }, () => {
+test('引用がその行にない候補は、終了コード 1 で止め、標準エラーに場所と直し方を出す(確かめた部品の候補.json は書かない)', () => {
   const { r, out } = run(listOf([{ ...good, 引用: 'ない文' }], [good]));
   assert.equal(r.status, 1);
   assert.equal(out, null);
@@ -115,7 +113,7 @@ test('引用がその行にない候補は、終了コード 1 で止め、標�
   assert.equal(fs.existsSync(path.join(tmp, '確かめた部品の候補.json')), false);
 });
 
-test('集めた部品と同じ場所の候補、同じ作りの名前の候補、調べた範囲にないファイルの候補を外す', { skip: AJV_SKIP }, () => {
+test('集めた部品と同じ場所の候補、同じ作りの名前の候補、調べた範囲にないファイルの候補を外す', () => {
   const { r, out } = run(listOf(
     [{ ...good, ファイル: 'src/order.html', 行: 8, 引用: '<button class="btn">' }, [[8, '<button class="btn">']]],
     [{ ...good, ファイル: 'src/made.js', 行: 1, 引用: "document.createElement('ui_input')" }, [[1, "document.createElement('ui_input')"], [2, "b.type = 'text'"]]],
@@ -127,7 +125,7 @@ test('集めた部品と同じ場所の候補、同じ作りの名前の候補�
   assert.deepEqual(out.外した候補.map((x) => x.理由), ['collect-inventory.mjs が集めた部品と同じ場所', 'collect-inventory.mjs が集めた部品と同じ作りの名前', 'ファイルが調べた範囲にない']);
 });
 
-test('形が違う JSON は、終了コード 1 と標準エラーの 2 行(欄の場所と直し方を持つ)', { skip: AJV_SKIP }, () => {
+test('形が違う JSON は、終了コード 1 と標準エラーの 2 行(欄の場所と直し方を持つ)', () => {
   for (const bad of [{ 候補: [{ 名前: 'div' }] }, { 候補: [{ ...good, 名前: 'div.toast' }] }, { 候補: [{ ...good, 行: 0 }] }, { 余り: 1, 候補: [] }, { 候補: [{ ...good, 引用: '' }] }]) {
     const { r } = run(bad);
     assert.equal(r.status, 1, JSON.stringify(bad));
@@ -138,7 +136,7 @@ test('形が違う JSON は、終了コード 1 と標準エラーの 2 行(欄�
   assert.equal(r.status, 1);
 });
 
-test('画面の見た目の現状調査結果.json が形のファイルに合わないときは、使わずに終了コード 2 で止まる', { skip: AJV_SKIP }, () => {
+test('画面の見た目の現状調査結果.json が形のファイルに合わないときは、使わずに終了コード 2 で止まる', () => {
   const file = path.join(results, '画面の見た目の現状調査結果.json');
   const text = fs.readFileSync(file, 'utf8');
   const inv = JSON.parse(text);
@@ -148,14 +146,6 @@ test('画面の見た目の現状調査結果.json が形のファイルに合�
   fs.writeFileSync(file, text);
   assert.equal(r.status, 2);
   assert.match(r.stderr, /画面の見た目の現状調査結果\.json が形のファイルに合わない/);
-});
-
-test('Ajv 一式を読めないときは、入れてよいかを聞く step へ進む終了コード 8 になる', { skip: AJV_SKIP }, () => {
-  const f = path.join(tmp, '部品の候補.json');
-  fs.writeFileSync(f, JSON.stringify({ 決まらない: [], ...listOf([good]) }));
-  const r = check(f, { env: { ...process.env, SKILL_DATA_CHECK_TOOLS: path.join(tmp, 'ない') } });
-  assert.equal(r.status, 8);
-  assert.match(r.stderr, /ユーザーが次にすること: 前提ツールを入れてよいかを 1 回だけ聞き、入れて、同じコマンドを実行し直して続ける/);
 });
 
 test('引数が足りないときは、終了コード 2', () => {

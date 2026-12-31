@@ -12,7 +12,6 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { decide } from './decision-run.mjs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ref = path.join(here, '..', '..', 'references');
@@ -32,7 +31,7 @@ const run = (kind, obj) => {
 };
 const ev = { file: 'src/a.ts', line: 1, quote: 'label' };
 
-test('prep: locale の引用と ADDED_IN_TEST が合えば合格し、食い違うと外れる', { skip: AJV_SKIP }, () => {
+test('prep: locale の引用と ADDED_IN_TEST が合えば合格し、食い違うと外れる', () => {
   const ok = { 決めたファイル: ['e2e.config.ts', 'lib/users.mjs'], 中身: {}, addedInTest: false, locale: { value: 'ja-JP', file: 'e2e.config.ts', line: 1, quote: "locale: 'ja-JP'" } };
   assert.equal(run('prep', ok).status, 0);
   assert.equal(run('prep', { ...ok, addedInTest: true }).status, 1);
@@ -40,7 +39,7 @@ test('prep: locale の引用と ADDED_IN_TEST が合えば合格し、食い違�
   assert.equal(run('prep', { ...ok, 中身: undefined }).status, 1);
 });
 
-test('prep: まだ書いていないファイルは、欄「中身」の決めた全文で確かめる', { skip: AJV_SKIP }, () => {
+test('prep: まだ書いていないファイルは、欄「中身」の決めた全文で確かめる', () => {
   const decided = { 'lib/新しい.ts': 'export const a = 1;\n', 'e2e.config.ts': "x\nweb({ locale: 'en-US' })\n", 'lib/users.mjs': 'const ADDED_IN_TEST = true;\n' };
   const ok = { 決めたファイル: Object.keys(decided), 中身: decided, addedInTest: true, locale: { value: 'en-US', file: 'e2e.config.ts', line: 2, quote: "locale: 'en-US'" } };
   assert.equal(run('prep', ok).status, 0, run('prep', ok).stderr);
@@ -65,7 +64,7 @@ const addOk = () => ({
   追加するもの: [{ 種類: '既にある利用者', 中身: 'TANAKA', ID: [], 手段: '初期データの仕組み', コマンド: ['psql', '-f', 'seeds/users.sql'], 根拠: addEv }],
 });
 
-test('add: 追加する利用者を持たず、追加するものの根拠の引用が行にあれば合格する', { skip: AJV_SKIP }, () => {
+test('add: 追加する利用者を持たず、追加するものの根拠の引用が行にあれば合格する', () => {
   assert.equal(runAdd(addOk()).status, 0, runAdd(addOk()).stderr);
   // 環境の不足の追加した利用者の件は合格し、generated.env にない名前は外れる
   const back = { ...addOk(), 追加するもの: [{ 種類: '追加した利用者', 中身: 'E2E_OLD', ID: [], 手段: 'アプリの管理の画面', コマンド: ['node', 'e2e/lib/users.mjs'], 根拠: addEv }] };
@@ -78,7 +77,7 @@ test('add: 追加する利用者を持たず、追加するものの根拠の引
   assert.equal(runAdd(no).status, 0, runAdd(no).stderr);
 });
 
-test('add: 追加する利用者、データの件、ID、パスワードを書く手段、根拠の外れで外れる', { skip: AJV_SKIP }, () => {
+test('add: 追加する利用者、データの件、ID、パスワードを書く手段、根拠の外れで外れる', () => {
   const bad = addOk();
   bad.追加するもの[0] = { ...bad.追加するもの[0], 手段: 'データベース', 根拠: { ...addEv, quote: '存在しない字' } };
   const r = runAdd(bad);
@@ -110,7 +109,7 @@ test('結果が「決まらない」を持つと、終了コード 1 と、決�
   assert.match(r.stderr, /決めたファイル\[0\]: 値が「決まらない」/);
 });
 
-test('失敗の文は、直す箇所と直し方を持ち、running のほかの種類は中止の 2 行を出す', { skip: AJV_SKIP }, () => {
+test('失敗の文は、直す箇所と直し方を持ち、running のほかの種類は中止の 2 行を出す', () => {
   const r = run('prep', { 決めたファイル: ['lib/ない.ts'], 中身: {}, addedInTest: false, locale: { value: 'ja-JP', file: 'e2e.config.ts', line: 1, quote: "locale: 'ja-JP'" } });
   assert.equal(r.status, 1);
   const lines = r.stderr.trim().split('\n');
@@ -119,7 +118,7 @@ test('失敗の文は、直す箇所と直し方を持ち、running のほかの
   assert.match(lines.at(-1), /^理由: 準備のファイルの決定が確かめに合わない。ユーザーが次にすること: 欄「問題」の行が指す、準備のファイルを確かめてから、もう一度実行する。$/);
 });
 
-test('add: コマンドがシェルの記号を持つか、標準入力のファイルがないと外れる', { skip: AJV_SKIP }, () => {
+test('add: コマンドがシェルの記号を持つか、標準入力のファイルがないと外れる', () => {
   const bad = addOk();
   Object.assign(bad.追加するもの[0], { コマンド: ['psql', '<', 'seeds/users.sql'], 標準入力のファイル: 'seeds/ない.sql' });
   const r = runAdd(bad);
@@ -128,7 +127,7 @@ test('add: コマンドがシェルの記号を持つか、標準入力のファ
   for (const x of [/シェルの記号「<」/, /標準入力のファイル seeds\/ない\.sql がない/]) assert.match(r.stderr, x);
 });
 
-test('find: secrets の利用者と読むコマンドがそろえば合格し、片方だけか、ない利用者で外れる', { skip: AJV_SKIP }, () => {
+test('find: secrets の利用者と読むコマンドがそろえば合格し、片方だけか、ない利用者で外れる', () => {
   const run2 = (obj) => decide('find', addRepo, w(path.join(tmp, `f-${Math.random()}.json`), JSON.stringify(obj)));
   assert.equal(run2({ 確かめる利用者: ['TANAKA', 'E2E_OLD'], 読むコマンド: ['psql', '-c', 'SELECT id FROM users'] }).status, 0);
   assert.equal(run2({ 確かめる利用者: [], 読むコマンド: [] }).status, 0);
@@ -137,7 +136,7 @@ test('find: secrets の利用者と読むコマンドがそろえば合格し、
   assert.equal(run2({ 確かめる利用者: ['TANAKA'], 読むコマンド: [UNDECIDED] }).status, 1);
 });
 
-test('rows: 件数の増えた表と cleanupRows の表が同じで、users があるときに条件がその行を含めば合格する', { skip: AJV_SKIP }, () => {
+test('rows: 件数の増えた表と cleanupRows の表が同じで、users があるときに条件がその行を含めば合格する', () => {
   const dir = path.join(tmp, 'rows');
   const run2 = (values, obj) => { w(path.join(dir, '手順の進め方の値.json'), JSON.stringify(values)); return decide('rows', repo, w(path.join(dir, 'ログインが書く表の決定.json'), JSON.stringify(obj))); };
   const could = { 'ログインの前とあとの件数': { ログイン: 'できた', 増えた表: { sessions: 1 } }, 利用者の確かめの結果: { users: ['TANAKA'] } };
@@ -152,7 +151,7 @@ test('rows: 件数の増えた表と cleanupRows の表が同じで、users が�
   assert.equal(run('rows', none).status, 2, '手順の進め方の値がない');
 });
 
-test('move: 範囲の外の関数をすべて app-data.ts に移し、前の版の利用者の関数の名前を残さなければ合格する', { skip: AJV_SKIP }, () => {
+test('move: 範囲の外の関数をすべて app-data.ts に移し、前の版の利用者の関数の名前を残さなければ合格する', () => {
   const app = path.join(tmp, 'app-move');
   w(path.join(app, 'e2e', 'lib', 'data.ts'), `export function createOrder() {}\nexport async function addTestUsers() {}\n${OLD_MARKS[0]}\nexport function insertRow() {}\n${OLD_MARKS[1]}\nexport const removeOrder = () => {};\n`);
   const run2 = (obj) => decide('move', app, w(path.join(tmp, `m-${Math.random()}.json`), JSON.stringify(obj)));
@@ -172,13 +171,13 @@ test('OLD_MARKS は、決まり/lib-data.sql が見分ける 2 行と同じ字',
   for (const m of marks) assert.ok(crud.includes(m), m);
 });
 
-test('browsers: あるフォルダの絶対パスと引用か、「示さない」と「なし」の組だけが合格する', { skip: AJV_SKIP }, () => {
+test('browsers: あるフォルダの絶対パスと引用か、「示さない」と「なし」の組だけが合格する', () => {
   assert.equal(run('browsers', { 置き場: tmp, 引用: `ブラウザは ${tmp} にある` }).status, 0);
   assert.equal(run('browsers', { 置き場: '示さない', 引用: 'なし' }).status, 0);
   for (const bad of [{ 置き場: '示さない', 引用: 'ある' }, { 置き場: tmp, 引用: 'なし' }, { 置き場: path.join(tmp, 'ない'), 引用: 'x' }, { 置き場: UNDECIDED, 引用: 'なし' }]) assert.equal(run('browsers', bad).status, 1, JSON.stringify(bad));
 });
 
-test('trial: 3 つのファイルが e2e/ の設定と setup を読み、決まった題名と URL の確かめを持てば合格する', { skip: AJV_SKIP }, () => {
+test('trial: 3 つのファイルが e2e/ の設定と setup を読み、決まった題名と URL の確かめを持てば合格する', () => {
   const ok = { 'e2e.config.ts': "import base from '../../e2e.config.ts';\n", 'tests/auth.setup.e2e.ts': "import '../../../lib/auth.setup.e2e.ts';\n", 'tests/試し-最初の画面.e2e.ts': "test('ログインのあとの最初の画面を開ける', async ({ app, browser }) => { await expect(browser).toHaveURL('/'); });\n" };
   assert.equal(run('trial', { 中身: ok }).status, 0, run('trial', { 中身: ok }).stderr);
   for (const f of Object.keys(ok)) assert.equal(run('trial', { 中身: { ...ok, [f]: 'x\n' } }).status, 1, f);
@@ -191,7 +190,7 @@ const runR = (obj, withDraft = true) => {
   return decide('running', repo, j, withDraft ? draftInfo : undefined);
 };
 
-test('running: 「聞く」は引用なしで、「使う」「使わない」は引用つきで合格し、引用の抜けと選択肢の外れと「決まらない」は外れる', { skip: AJV_SKIP }, () => {
+test('running: 「聞く」は引用なしで、「使う」「使わない」は引用つきで合格し、引用の抜けと選択肢の外れと「決まらない」は外れる', () => {
   for (const r of [{ 答え: '聞く' }, { 答え: '使う', 引用: '検証用の環境で E2E を流して' }, { 答え: '使わない', 引用: 'テスト用の環境は毎回立てて' }]) assert.equal(runR(r).status, 0, JSON.stringify(r));
   const noQuote = runR({ 答え: '使う' });
   assert.equal(noQuote.status, 1);
@@ -215,7 +214,7 @@ test('running: 「聞く」は引用なしで、「使う」「使わない」�
   assert.match(undecided.stderr, /答え: 値が「決まらない」/);
 });
 
-test('running: 「聞けない」は、引用なしで 0 で終わり、引用があると 1 で終わる', { skip: AJV_SKIP }, () => {
+test('running: 「聞けない」は、引用なしで 0 で終わり、引用があると 1 で終わる', () => {
   const r = runR({ 答え: '聞けない' });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stderr, '');

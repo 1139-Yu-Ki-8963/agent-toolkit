@@ -3,7 +3,7 @@
 // 引数: "<見本のフォルダ>"
 // 読むもの: 一時フォルダの 部品の候補.json と 確かめた部品の候補.json と、書いた 画面の見た目の現状調査結果.json と 画面の見た目の現状調査結果.html(プロジェクトのフォルダのパスを架空のパスに置き換えるため)と、../共通/references/画面の見た目の現状調査結果.schema.json、1 つ上のフォルダの SKILL.md の題名(make-result-folder.mjs、collect-inventory.mjs、決まり/部品の候補の確かめ.sql、決まり/部品の候補.sql、決まり/調査結果の確かめ.sql、build-report.mjs を子のプロセスで実行する)
 // 書くもの: <見本のフォルダ>/project の下の架空のプロジェクト(部品の仕組みのタグ ui_button と ui_input は、標準のタグにないので自動で集まる)と、<見本のフォルダ>/project/design-inventory-results/2026-01-15-0900/ の 画面の見た目の現状調査結果.json、画面の見た目の現状調査結果.html、部品の候補の選択.json、.gitignore、<見本のフォルダ>/完了の報告.txt、環境変数 TMPDIR の下の一時フォルダ rdi-sample-…(終わる前に消す)。0 でないときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は書いた。1 は見本を作れなかった。2 は引数の誤り。8 は前提ツールの Ajv 一式がない(入れてよいかを 1 回だけ聞き、入れて続ける)
+// 終了コード: 0 は書いた。1 は見本を作れなかった。2 は引数の誤り
 import スキル from '../../共通/scripts/スキル.js';
 import fs from 'node:fs';
 import os from 'node:os';

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: inspect-target.mjs が、git のリポジトリの中か外か、users.env と e2e のフォルダがあるか、git の除外に e2e/secrets/ があるかを、一時フォルダの 書く先.json と標準出力に出し、引数がないときに 2 で終わるか、node:sqlite がないときに理由を出して止まるかを確かめる。
 // 引数: なし
-// 読むもの: 1 つ上の scripts/inspect-target.mjs と、確かめる.mjs が読む Ajv 一式
+// 読むもの: 1 つ上の scripts/inspect-target.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -12,7 +12,6 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 test('node:sqlite がないときに、共通の処理が理由を出して 0 以外で止まる', () => {
   const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'inspect-target.mjs');
@@ -21,8 +20,7 @@ test('node:sqlite がないときに、共通の処理が理由を出して 0 �
   assert.match(r.stderr, /理由: Node\.js 22\.13\.0 以上/);
 });
 
-// Ajv を使うスクリプトを通るので、Ajv 一式がそろわないときは飛ばす
-test('inspect-target.mjs の動き', { skip: AJV_SKIP }, () => {
+test('inspect-target.mjs の動き', () => {
   const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'inspect-target.mjs');
   const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
   const root = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'inspect-target-test-'));

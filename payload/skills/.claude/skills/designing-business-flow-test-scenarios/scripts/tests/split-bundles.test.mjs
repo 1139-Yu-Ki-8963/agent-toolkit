@@ -12,7 +12,6 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', '書き出す.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'split-bundles-'));
@@ -25,19 +24,19 @@ const put = (places) => fs.writeFileSync(path.join(tmp, '置き場.json'), JSON.
 const run = () => spawnSync(process.execPath, [script, '決まり/split-bundles.sql', '--事実', 'places-to-headings.mjs', `一時:=${tmp}`, `作業:=${tmp}`], { encoding: 'utf8' });
 const bundles = () => JSON.parse(fs.readFileSync(path.join(tmp, '束の一覧.json'), 'utf8'));
 
-test('業務の資料の見出しを、行の数の和が 2000 行を超えない束に、部分の番号 2 から切る', { skip: AJV_SKIP }, () => {
+test('業務の資料の見出しを、行の数の和が 2000 行を超えない束に、部分の番号 2 から切る', () => {
   put([place('一'), place('二'), place('四')]);
   const r = run();
   assert.equal(r.status, 0, r.stderr);
   assert.equal(JSON.parse(r.stdout)['束の件数'], 2);
   assert.deepEqual(bundles().map((b) => [b['部分の番号'], b['見出し'].map((h) => h['見出し'])]), [[2, ['一', '二']], [3, ['四']]]);
 });
-test('詳細設計の置き場は、行の表の束に入れない。前の回の JSON を受け取らない', { skip: AJV_SKIP }, () => {
+test('詳細設計の置き場は、行の表の束に入れない。前の回の JSON を受け取らない', () => {
   put([place('一'), place('四', '詳細設計')]);
   assert.equal(run().status, 0);
   assert.deepEqual(bundles().flatMap((b) => b['見出し'].map((h) => h['見出し'])), ['一']);
 });
-test('業務の資料の見出しが 0 件のとき、終了コード 1 で理由を出す', { skip: AJV_SKIP }, () => {
+test('業務の資料の見出しが 0 件のとき、終了コード 1 で理由を出す', () => {
   put([place('一', '詳細設計')]);
   const r = run();
   assert.equal(r.status, 1);

@@ -8,7 +8,6 @@ import '../../../共通/scripts/tests/テストの準備.js';
 import { argv } from './呼び方.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
-import { AJV_SKIP } from "../../../共通/scripts/tests/ajv-skip.mjs";
 import { createHash } from "node:crypto";
 
 import { mkdtempSync, writeFileSync, rmSync, readFileSync, mkdirSync } from "node:fs";
@@ -67,7 +66,7 @@ function record(n, value, num, hash = HASH[n]) {
   return { 識別: ID[hash === HASH[2] ? 2 : hash[0]], 番号: num, 仮の番号: n, 決めた値: value, 決めた人: "鈴木", 決めた日: "2026-12-10", 中身のハッシュ: hash };
 }
 const read = (tmp) => JSON.parse(readFileSync(join(tmp, "使える決定の一覧.json"), "utf8"));
-test("同じ仮は使える決定になり、同じ仮に複数あれば番号が最大のものを使う", { skip: AJV_SKIP }, async () => {
+test("同じ仮は使える決定になり、同じ仮に複数あれば番号が最大のものを使う", async () => {
   const s = setup({ 版: "1", 工程: "単体", 決めた記録: [record(2, "古い", "D001"), record(2, "新しい", "D002")] });
   const r = run("select-carried-decisions.mjs", [s.p, s.out, s.tmp]);
   assert.equal(r.code, 0, r.err);
@@ -77,7 +76,7 @@ test("同じ仮は使える決定になり、同じ仮に複数あれば番号�
   assert.equal(o["前の回の記録"], join(s.out, "決めた記録-単体.json"));
   assert.deepEqual(read(s.tmp)["使える決定"], [{ 仮の番号: 2, 決めた値: "新しい", 決めた人: "鈴木", 決めた日: "2026-12-10" }]);
 });
-test("仮が節から消えた記録と、決めた仮の記録は使わない", { skip: AJV_SKIP }, async () => {
+test("仮が節から消えた記録と、決めた仮の記録は使わない", async () => {
   const bad = record(2, "x", "D001", "a".repeat(64));
   const s = setup({ 版: "1", 工程: "単体", 決めた記録: [{ ...bad, 仮の番号: 77 }, { ...bad, 仮の番号: 3, 番号: "D002" }] });
   assert.equal(run("select-carried-decisions.mjs", [s.p, s.out, s.tmp]).code, 0);
@@ -85,14 +84,14 @@ test("仮が節から消えた記録と、決めた仮の記録は使わない",
   assert.equal(o["使える決定"].length, 0);
   assert.deepEqual(o["使えなかった"], [{ 仮の番号: 3, 理由: "節に残っていない" }, { 仮の番号: 77, 理由: "節に残っていない" }]);
 });
-test("ハッシュが違う記録は使わない", { skip: AJV_SKIP }, async () => {
+test("ハッシュが違う記録は使わない", async () => {
   const s = setup({ 版: "1", 工程: "単体", 決めた記録: [record(1, "x", "D001", "b".repeat(64))] });
   const r = run("select-carried-decisions.mjs", [s.p, s.out, s.tmp]);
   assert.equal(r.code, 0);
   assert.deepEqual(read(s.tmp)["使えなかった"], [{ 仮の番号: 1, 理由: "ハッシュが違う" }]);
   assert.equal(JSON.parse(r.out)["使えなかった件数"], 1);
 });
-test("記録なしなら 0 件で、JSON があるフォルダの記録を探す", { skip: AJV_SKIP }, async () => {
+test("記録なしなら 0 件で、JSON があるフォルダの記録を探す", async () => {
   const s = setup(null);
   const r = run("select-carried-decisions.mjs", [s.p, s.out, s.tmp]);
   assert.equal(r.code, 0);
@@ -103,7 +102,7 @@ test("記録なしなら 0 件で、JSON があるフォルダの記録を探す
   assert.equal(JSON.parse(r2.out)["使える決定の件数"], 1);
   assert.equal(JSON.parse(r2.out)["前の回の記録"], join(s.d, "決めた記録-単体.json"));
 });
-test("記録が壊れている、または形に外れると終了コード 1", { skip: AJV_SKIP }, () => {
+test("記録が壊れている、または形に外れると終了コード 1", () => {
   const s = setup(null);
   writeFileSync(join(s.out, "決めた記録-単体.json"), "{壊れ");
   let r = run("select-carried-decisions.mjs", [s.p, s.out, s.tmp]);

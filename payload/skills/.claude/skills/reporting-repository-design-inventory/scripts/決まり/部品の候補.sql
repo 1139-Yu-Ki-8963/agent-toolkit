@@ -1,5 +1,5 @@
 -- 部品の候補の選択の HTML(動作:=HTML)、答えの文から作る 部品の候補の選択.json(動作:=選択)、人が認めた候補を部品に入れた 画面の見た目の現状調査結果.json(動作:=入れる)を書く。使い方: node ../共通/scripts/shared/書き出す.mjs 決まり/部品の候補.sql 動作:=<HTML か 選択 か 入れる> 確かめた:=<確かめた部品の候補.json> 結果:=<結果のフォルダ> [日:=<承認した日(見本のときだけ)>]
--- 終了コード: 0 は書いた(入れる候補が 0 件のときは、書かずに 0)。1 と 5 は、番号を読めない答えの組か、今の中身に合う答えがない候補がある(聞く候補が 4 件以下は 1、5 件以上は 5)。2 は呼び出しの誤りか、読めないか形に合わないか、書けない。8 は前提ツールの Ajv 一式がない
+-- 終了コード: 0 は書いた(入れる候補が 0 件のときは、書かずに 0)。1 と 5 は、番号を読めない答えの組か、今の中身に合う答えがない候補がある(聞く候補が 4 件以下は 1、5 件以上は 5)。2 は呼び出しの誤りか、読めないか形に合わないか、書けない
 -- 先に: ../../../共通/scripts/決まり/調査結果を読む.sql
 -- 先に: 部品の候補の表.sql
 -- 先に: ../../../共通/scripts/決まり/値の使いみち.sql
@@ -40,8 +40,8 @@ CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
   UNION ALL SELECT * FROM (SELECT f, '書き出しの決まりを実行できない(' || (生の読めない文(f) ->> '$."文"') || ')', 'スキルを入れ直してから、もう一度実行する。', 2
     FROM (SELECT つなぐ(親(解く(確かめた)), x.value) f FROM 引, json_each(一覧(親(解く(確かめた)), 0)) x WHERE 動作 = '選択' AND regexp('^候補への答え-\d+\.txt$', NFC(x.value)))
     WHERE 生の読めない文(f) IS NOT NULL LIMIT 1)
-  UNION ALL SELECT p, p || ' が形のファイルに合わないか、確かめられない(' || (SELECT group_concat(value, '、') FROM json_each(形, '$.lines') WHERE key < 3) || ')。', CASE WHEN regexp('Ajv を入れていない|Ajv 一式を読めない', ifnull(形 ->> '$.lines[0]', '')) THEN '前提ツールを入れてよいかを 1 回だけ聞き、入れて、同じコマンドを実行し直して続ける(SKILL.md の全体の決まりの「終了コード 8」)。' WHEN 形 ->> 'code' = 2 THEN '挙がったファイルを読めるかを確かめてから、もう一度実行する。' ELSE p || ' を別の場所に移してから、もう一度実行する。' END, iif(regexp('Ajv を入れていない|Ajv 一式を読めない', ifnull(形 ->> '$.lines[0]', '')), 8, 2) FROM 選択 WHERE 形 ->> 'code' > 0
-  UNION ALL SELECT '値の使いみちの表', '../共通/assets/値の使いみちの表.json ' || iif(形 ->> 'code' = 1, 'が形のファイルに合わない(', 'を形のファイルで確かめられない(') || (SELECT group_concat(value, '、' ORDER BY key) FROM json_each(形, '$.lines') WHERE key < 3) || ')。', CASE WHEN regexp('Ajv を入れていない|Ajv 一式を読めない', ifnull(形 ->> '$.lines[0]', '')) THEN '前提ツールを入れてよいかを 1 回だけ聞き、入れて、同じコマンドを実行し直して続ける(SKILL.md の全体の決まりの「終了コード 8」)。' WHEN 形 ->> 'code' = 2 THEN '挙がったファイルを読めるかを確かめてから、もう一度実行する。' ELSE 'スキルを入れ直してから、もう一度実行する。' END, iif(regexp('Ajv を入れていない|Ajv 一式を読めない', ifnull(形 ->> '$.lines[0]', '')), 8, 2) FROM 使いみちの表 WHERE 形 ->> 'code' > 0 AND EXISTS(SELECT 1 FROM 引, 残り, 入れる部品 WHERE 動作 = '入れる' AND 件数 = 0);
+  UNION ALL SELECT p, p || ' が形のファイルに合わないか、確かめられない(' || (SELECT group_concat(value, '、') FROM json_each(形, '$.lines') WHERE key < 3) || ')。', CASE WHEN 形 ->> 'code' = 2 THEN '挙がったファイルを読めるかを確かめてから、もう一度実行する。' ELSE p || ' を別の場所に移してから、もう一度実行する。' END, 2 FROM 選択 WHERE 形 ->> 'code' > 0
+  UNION ALL SELECT '値の使いみちの表', '../共通/assets/値の使いみちの表.json ' || iif(形 ->> 'code' = 1, 'が形のファイルに合わない(', 'を形のファイルで確かめられない(') || (SELECT group_concat(value, '、' ORDER BY key) FROM json_each(形, '$.lines') WHERE key < 3) || ')。', CASE WHEN 形 ->> 'code' = 2 THEN '挙がったファイルを読めるかを確かめてから、もう一度実行する。' ELSE 'スキルを入れ直してから、もう一度実行する。' END, 2 FROM 使いみちの表 WHERE 形 ->> 'code' > 0 AND EXISTS(SELECT 1 FROM 引, 残り, 入れる部品 WHERE 動作 = '入れる' AND 件数 = 0);
 CREATE VIEW 出す物(名前, 中身) AS
   SELECT '書く', json_array(json_object('先', つなぐ(結果, '部品の候補の選択.html'), '中身', html)) FROM 見る, 引 WHERE 動作 = 'HTML'
   UNION ALL SELECT '表示', json_array(json_object('HTML のパス', replace(つなぐ(結果, '部品の候補の選択.html'), 区切り, '/'), '候補の件数', (SELECT count(*) FROM 候補)) || '') FROM 引 WHERE 動作 = 'HTML'

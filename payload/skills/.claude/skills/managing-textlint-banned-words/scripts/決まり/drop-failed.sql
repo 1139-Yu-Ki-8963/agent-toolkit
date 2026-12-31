@@ -1,6 +1,6 @@
 -- 試験に通らなかった項目を、辞書に入れない理由と代わりの方法を添えて、見送った項目の JSON に加える。
 -- 使い方: node ../共通/scripts/shared/書き出す.mjs 決まり/drop-failed.sql --確かめ 結果=../references/試験の結果.schema.json:決まり/形だけ.sql --確かめ 変更=../references/変更の内容.schema.json:決まり/形だけ.sql --確かめ 前=../references/見送った項目.schema.json:決まり/形だけ.sql 一時:=<一時フォルダ> 結果=<一時>/試験の結果.json 辞書=<一時>/案/ai-words-dict.json 変更=<一時>/変更の内容.json 前=<一時>/見送った項目.json
--- 終了コード: 0 は加えた。1 は JSON が形に合わない。2 は引数の不足。8 は前提ツールの Ajv 一式がない。5 は、ファイルがないか、読めないか書けない
+-- 終了コード: 0 は加えた。1 は JSON が形に合わない。2 は引数の不足。5 は、ファイルがないか、読めないか書けない
 CREATE TABLE 要る入力(名前 TEXT);
 CREATE VIEW v AS SELECT ifnull((SELECT 値 FROM 値 WHERE 名前 = '一時'), '') AS tmp, EXISTS(SELECT 1 FROM 値 WHERE 名前 = '余り') AS 余り;
 CREATE VIEW 入(順, 名, 形の名, 道) AS

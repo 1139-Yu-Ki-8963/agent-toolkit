@@ -18,10 +18,8 @@ import { dropCurrentView } from '../仕様台帳の検査.mjs';
 import { approveLink, buildBaseline, inputArgs, runScript, writeCleanProject } from './pipeline-helper.mjs';
 import { put, tmpDir, writeLoanSample } from './ledger-fixture.mjs';
 import test from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
-// Ajv を使う処理を通るので、.tools/ に Ajv 一式がそろわないときは飛ばす
-test('check-layers', { skip: AJV_SKIP }, async () => {
+test('check-layers', async () => {
 const tmp = tmpDir('check-layers-');
 const edit = (root, rel, from, to) => {
   const f = path.join(root, rel);

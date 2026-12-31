@@ -11,10 +11,9 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test, { after } from 'node:test';
 import { openBrowser } from '../幅を測る.mjs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { checkPage, makeKit, run, runByLink, RENDER, renderArgs, staticFailures } from './kit.mjs';
 
-const kit = AJV_SKIP ? null : makeKit();
+const kit = makeKit();
 after(() => kit?.remove());
 let htmlPath;
 let html;
@@ -24,7 +23,7 @@ if (kit) {
   html = fs.readFileSync(htmlPath, 'utf8');
 }
 
-let browserSkip = AJV_SKIP;
+let browserSkip = false;
 if (!browserSkip) {
   try {
     const browser = await openBrowser();
@@ -45,7 +44,7 @@ async function inPage(expression) {
     await browser.close();
   }
 }
-// playwright の代わりに置く偽の部品で、起動の失敗と、起動のあとの終わりを作る。Ajv は、本物のツールのフォルダへのリンクから読む
+// playwright の代わりに置く偽の部品で、起動の失敗と、起動のあとの終わりを作る。ほかの部品は、本物のツールのフォルダへのリンクから読む
 function fakeTools(launch) {
   const dir = fs.mkdtempSync(path.join(kit.tmp, 'tools-'));
   const real = path.join(process.env.SKILL_DATA_CHECK_TOOLS || path.join(import.meta.dirname, '..', '..', '.tools'), 'node_modules');
@@ -55,11 +54,11 @@ function fakeTools(launch) {
   return { SKILL_DATA_CHECK_TOOLS: dir };
 }
 
-test('作った HTML は、ブラウザを使わない項目がすべて合格', { skip: AJV_SKIP }, () => {
+test('作った HTML は、ブラウザを使わない項目がすべて合格', () => {
   assert.deepEqual(failed(html), []);
 });
 
-test('欠けと外れは不合格にする', { skip: AJV_SKIP }, () => {
+test('欠けと外れは不合格にする', () => {
   assert.deepEqual(failed(html.replace(/<section class="chapter" id="c2-[\s\S]*?<\/main>/, '</main>')), ['2 つのページのどちらにも章がある']);
   assert.deepEqual(failed(html.replace('data-copy="prompt-0"', '')), ['プロンプトのコピーのボタン']);
   assert.ok(failed(html.replace(/target="_blank"/, '')).includes('見本と補足資料のリンクの先'));
@@ -150,14 +149,14 @@ test('メニューのボタンで、ページが切り替わる', { skip: browse
   }
 });
 
-test('ブラウザがないときは、合格にせず、127 で、ない物を出す', { skip: AJV_SKIP }, () => {
+test('ブラウザがないときは、合格にせず、127 で、ない物を出す', () => {
   const r = checkPage([htmlPath, kit.dir], { PLAYWRIGHT_BROWSERS_PATH: path.join(kit.tmp, 'ない') });
   assert.equal(r.status, 127, r.stdout + r.stderr);
   assert.match(r.stderr, /^理由: ない物: playwright の Chromium/m);
   assert.doesNotMatch(r.stdout, /合格/);
 });
 
-test('ブラウザを起動できないときは 5、--user を付けると 1、ほかの不合格もあると 1', { skip: AJV_SKIP }, () => {
+test('ブラウザを起動できないときは 5、--user を付けると 1、ほかの不合格もあると 1', () => {
   const env = fakeTools("Promise.reject(new Error('起動の失敗'))");
   const r = checkPage([htmlPath, kit.dir], env);
   assert.equal(r.status, 5, r.stdout + r.stderr);
@@ -180,7 +179,7 @@ test('ブラウザを起動できないときは 5、--user を付けると 1、
   assert.match(mixed.stderr, /^ユーザーが次にすること: 不合格の項目が指す値を.*もう一度頼む。幅は、そのときに確かめ直す。$/m);
 });
 
-test('起動したあとにブラウザが終わったときは 126 で、消える HTML へのコマンドを案内しない', { skip: AJV_SKIP }, () => {
+test('起動したあとにブラウザが終わったときは 126 で、消える HTML へのコマンドを案内しない', () => {
   const r = checkPage([htmlPath, kit.dir], fakeTools("({ newPage: async () => { throw new Error('ブラウザが終わった'); }, close: async () => {} })"));
   assert.equal(r.status, 126, r.stdout + r.stderr);
   // 起動の失敗と見分けられる理由が出る
@@ -220,14 +219,14 @@ test('リンクを通して実行しても、引数を確かめる', () => {
   assert.match(r.stderr, /^理由: /m);
 });
 
-test('リンクの先のパスの形が壊れているときは、ないとせず、読めないと出す', { skip: AJV_SKIP }, () => {
+test('リンクの先のパスの形が壊れているときは、ないとせず、読めないと出す', () => {
   // 最後の % の後ろが 1 桁で、URL の文字に戻せないリンクを入れる
   const broken = html.replace('</main>', '<a href="./%E0%A4%A" target="_blank" rel="noopener">x</a></main>');
   const [line, ...rest] = staticFailures(broken, kit.dir);
   assert.ok(rest.length === 0 && line.startsWith('見本と補足資料のリンクの先: ') && line.includes('先を読めない') && !line.includes('、'), line);
 });
 
-test("' を持つ名前、.. で始まる名前、home/ で始まる名前の見本へのリンクは合格", { skip: AJV_SKIP }, () => {
+test("' を持つ名前、.. で始まる名前、home/ で始まる名前の見本へのリンクは合格", () => {
   for (const rel of ["見本/it's.html", '..x/a.html', 'home/a.html', 'tmp/a.html']) {
     fs.mkdirSync(path.join(kit.dir, path.dirname(rel)), { recursive: true });
     fs.writeFileSync(path.join(kit.dir, rel), 'x');
@@ -241,7 +240,7 @@ test("' を持つ名前、.. で始まる名前、home/ で始まる名前の見
   }
 });
 
-test('@import と url( は、本文にあれば合格、CSS にあれば不合格', { skip: AJV_SKIP }, () => {
+test('@import と url( は、本文にあれば合格、CSS にあれば不合格', () => {
   assert.deepEqual(failed(html.replace('</main>', '<p>@import と url(https://example.com/a.css) を使わない</p></main>')), []);
   for (const css of ['<style>@import "a.css";</style>', '<style>p{background:url(//example.com/a.png)}</style>', '<p style="background:url(https://example.com/a.png)">x</p>']) {
     assert.deepEqual(failed(html.replace('</main>', `${css}</main>`)), ['外のファイルと通信を使わない'], css);

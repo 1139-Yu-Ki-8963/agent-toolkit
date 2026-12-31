@@ -13,10 +13,8 @@ import { TARGET, makeLargeFixture } from './make-large-fixture.mjs';
 import { buildBaseline, inputArgs, runScript } from './pipeline-helper.mjs';
 import { tmpDir } from './ledger-fixture.mjs';
 import test from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
-// Ajv を使う処理を通るので、.tools/ に Ajv 一式がそろわないときは飛ばす
-test('large-reconcile', { skip: AJV_SKIP }, async () => {
+test('large-reconcile', async () => {
 // 読み直しからクエリと HTML の作成までの上限の時間(要件定義書の章 4 の「かけてよい時間」)
 const LIMIT_MS = 5 * 60 * 1000;
 const tmp = tmpDir('large-reconcile-');

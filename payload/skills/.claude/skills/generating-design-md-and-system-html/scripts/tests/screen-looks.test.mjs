@@ -6,7 +6,6 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -71,7 +70,7 @@ test('決定の記録の確かめは、見た目の決定に対応する規則�
   assert.match(problems, /決定の番号 D3 が重なっている/);
 });
 
-test('入力の確かめは、画面に出た部品の見た目を最後に持つ決定の記録を通し、前の方に置いた記録を並びの誤りとして止める', { skip: AJV_SKIP }, () => {
+test('入力の確かめは、画面に出た部品の見た目を最後に持つ決定の記録を通し、前の方に置いた記録を並びの誤りとして止める', () => {
   const dir = path.join(D, 'order');
   fs.mkdirSync(dir, { recursive: true });
   writeProject(dir, { looks: true });
@@ -83,7 +82,7 @@ test('入力の確かめは、画面に出た部品の見た目を最後に持�
   assert.match(inputStop(dir)?.reason ?? '', /項目の並びが形のファイルの required の順/);
 });
 
-test('DESIGN.md の Components の規則に見た目の値が入り、デザインシステムの HTML の確かめを通り、見た目の CSS を直すと確かめが挙げる', { skip: AJV_SKIP }, () => {
+test('DESIGN.md の Components の規則に見た目の値が入り、デザインシステムの HTML の確かめを通り、見た目の CSS を直すと確かめが挙げる', () => {
   const dir = path.join(D, 'p');
   fs.mkdirSync(dir, { recursive: true });
   writeProject(dir, { looks: true });
@@ -100,7 +99,7 @@ test('DESIGN.md の Components の規則に見た目の値が入り、デザイ�
   assert.match(checkHtml(wrongMark, dir).join('\n'), /「決めた\(画面で測った\)」の印「決めた\(画面で測った\): ボタンX」が、画面に出た見た目の決定と合わない/);
 });
 
-test('見た目の番号が、見た目から作る番号と違うときと、画面の見た目の現状調査結果の同じ使いみちの見た目の種類にないときは、理由と次にすることを出して止める', { skip: AJV_SKIP }, () => {
+test('見た目の番号が、見た目から作る番号と違うときと、画面の見た目の現状調査結果の同じ使いみちの見た目の種類にないときは、理由と次にすることを出して止める', () => {
   const p = path.join(D, 'numbers');
   fs.mkdirSync(p);
   writeProject(p, { looks: true });

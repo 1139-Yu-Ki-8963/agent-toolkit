@@ -13,12 +13,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { run } from '../build-design-md.mjs';
 import { writeFixture } from '../make-sample.mjs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const S = [path.join(HERE, '..', '../../共通/scripts/shared', '書き出す.mjs'), '決まり/check-design-md-draft.sql', '--事実', 'tool-facts.mjs'];
 const TOOLS = path.join(HERE, '..', '..', '.tools');
-const SKIP = AJV_SKIP || (fs.existsSync(path.join(TOOLS, 'node_modules', '@google', 'design.md', 'dist', 'linter', 'index.js')) ? false : '道具(.tools/)がない');
+const SKIP = fs.existsSync(path.join(TOOLS, 'node_modules', '@google', 'design.md', 'dist', 'linter', 'index.js')) ? false : '道具(.tools/)がない';
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'test-run-checks-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
 const RECORD = fs.readFileSync(path.join(HERE, 'sample', '決定の記録.json'), 'utf8');
@@ -44,11 +43,11 @@ test('組み立てた下書きは、5 つの条件がすべて成り立つ', { s
   assert.deepEqual([j.errors, j.contrast.counts.new, j.missing.length, j.violations.length, j.unreflected.length], [0, 0, 0, 0, 0]);
 });
 
-test('検査の道具か Ajv 一式がないときは、検査し直しのときも、入れてよいかを聞く step へ進む終了コード 8', { skip: AJV_SKIP }, () => {
+test('検査の道具がないときは、検査し直しのときも、入れてよいかを聞く step へ進む終了コード 8', () => {
   const s = setup('no-tool');
   const none = path.join(D, 'ない');
   const at = (env, ...extra) => spawnSync(process.execPath, [...S, `tools:=${none}`, `tmp:=${s.tmp}`, `project:=${s.project}`, ...extra], { encoding: 'utf8', env: { ...process.env, ...env } });
-  for (const r of [at({}), at({}, 'last:=1'), at({ SKILL_DATA_CHECK_TOOLS: none })]) {
+  for (const r of [at({}), at({}, 'last:=1')]) {
     assert.equal(r.status, 8, r.stderr);
     assert.match(r.stderr, /1 回だけ聞き、入れて/);
   }

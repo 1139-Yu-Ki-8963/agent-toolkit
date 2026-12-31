@@ -6,7 +6,6 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -67,7 +66,7 @@ test('中止の件は、何件目のどの場所かと、子のスクリプト�
   assert.match(silent.r.stderr, /shared\/書き出す\.mjs が、理由を出さずに終わった\(終了コード 7\)/);
 });
 
-test('2 件のルールの文書を番号順に読み、件ごとの振り分けを書く。ない場所は終了コード 1、引数の不足は 2 で止まる', { skip: AJV_SKIP }, () => {
+test('2 件のルールの文書を番号順に読み、件ごとの振り分けを書く。ない場所は終了コード 1、引数の不足は 2 で止まる', () => {
   const project = path.join(D, 'project');
   const tmp = path.join(D, 'tmp');
   fs.mkdirSync(project);

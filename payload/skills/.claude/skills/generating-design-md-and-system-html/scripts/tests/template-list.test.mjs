@@ -12,7 +12,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readTemplates, templateExcludedPath, templateFor, templatePath } from '../build-design-md.mjs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import スキル from '../../../共通/scripts/スキル.js';
 
 const SKILL = fs.realpathSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..'));
@@ -25,7 +24,7 @@ const OTHER = { ...ROW, 題名: '別の見本', 'ZIP の場所': 'https://exampl
 let n = 0;
 const write = (rows) => { const f = path.join(D, `${++n}.json`); fs.writeFileSync(f, JSON.stringify({ 雛形: rows })); return f; };
 
-test('架空の行の一覧から、決定の記録の雛形の場所と version に当たる行を引き、当たらないときは null', { skip: AJV_SKIP }, () => {
+test('架空の行の一覧から、決定の記録の雛形の場所と version に当たる行を引き、当たらないときは null', () => {
   const rows = readTemplates(write([ROW, OTHER]));
   assert.equal(templateFor({ location: OTHER['ZIP の場所'], version: 'b'.repeat(64) }, rows).題名, '別の見本');
   assert.equal(templateFor({ location: ROW['ZIP の場所'], version: 'b'.repeat(64) }, rows), null);
@@ -34,11 +33,11 @@ test('架空の行の一覧から、決定の記録の雛形の場所と version
   assert.equal(path.basename(templateExcludedPath(ROW)), '見本に入れなかった決まり.md');
 });
 
-test('項目を欠く行は、読めない', { skip: AJV_SKIP }, () => {
+test('項目を欠く行は、読めない', () => {
   assert.throws(() => readTemplates(write([{ ...ROW, 雛形のファイル: '' }])), /雛形のファイル/);
 });
 
-test('実物の雛形の一覧の行が指す雛形のファイルと入れなかった決まりのファイルは、references/ にある', { skip: AJV_SKIP }, () => {
+test('実物の雛形の一覧の行が指す雛形のファイルと入れなかった決まりのファイルは、references/ にある', () => {
   for (const r of readTemplates()) {
     assert.ok(fs.existsSync(templatePath(r)), r.雛形のファイル);
     assert.ok(fs.existsSync(templateExcludedPath(r)), r.入れなかった決まりのファイル);

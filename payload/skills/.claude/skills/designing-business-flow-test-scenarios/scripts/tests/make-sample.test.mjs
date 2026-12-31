@@ -12,14 +12,13 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'make-sample.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sample-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
 
-test('見本のフォルダに、結合と総合の HTML を書き、2 回書いても中身が同じ', { skip: AJV_SKIP }, () => {
+test('見本のフォルダに、結合と総合の HTML を書き、2 回書いても中身が同じ', () => {
   const a = path.join(tmp, 'a');
   const b = path.join(tmp, 'b');
   assert.equal(run(a).status, 0);
@@ -31,7 +30,7 @@ test('見本のフォルダに、結合と総合の HTML を書き、2 回書い
   }
 });
 
-test('チャットの報告の見本を、架空の置き場のパスで書く', { skip: AJV_SKIP }, () => {
+test('チャットの報告の見本を、架空の置き場のパスで書く', () => {
   const c = path.join(tmp, 'c');
   assert.equal(run(c).status, 0);
   const report = fs.readFileSync(path.join(c, 'チャットの報告.txt'), 'utf8');

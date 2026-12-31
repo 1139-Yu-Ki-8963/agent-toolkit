@@ -6,7 +6,6 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -20,7 +19,7 @@ process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
 const run = (...a) => spawnSync(process.execPath, [path.join(HERE, '..', 'make-sample.mjs'), ...a], { encoding: 'utf8' });
 const NAME = '画面の見た目の現状調査結果.html';
 
-test('2 回流しても同じ中身で、写真を data URI で持ち、外のファイルを読まない', { skip: AJV_SKIP }, () => {
+test('2 回流しても同じ中身で、写真を data URI で持ち、外のファイルを読まない', () => {
   assert.equal(run(path.join(tmp, 'a')).status, 0);
   assert.equal(run(path.join(tmp, 'b')).status, 0);
   const a = fs.readFileSync(path.join(tmp, 'a', NAME), 'utf8');

@@ -1,18 +1,18 @@
 #!/usr/bin/env node
-// 目的: スキルの道具(.tools/node_modules に固定の版で入れた ajv、mustache、parse5、es-module-lexer、playwright)を読む関数を置く。
+// 目的: スキルの道具(.tools/node_modules に固定の版で入れた mustache、parse5、es-module-lexer、playwright)を読む関数を置く。
 // 引数: なし(ほかのスクリプトが require で読む)
 // 読むもの: <SKILL.md があるフォルダの実体>/.tools/node_modules の道具
 // 書くもの: なし
 // 終了コード: なし(ライブラリ。道具がないときは、欄 終了 が 127 の Error を投げる。呼ぶ側は 127 で終わり、本文の step 1-2 が、入れてよいかを 1 回だけ聞く)
 // 使い方: const { tool, parse5, lexer } = require('./tool.js');
-//   tool('ajv') は CommonJS の道具を同期で読む(ajv、mustache、playwright)。
+//   tool('mustache') は CommonJS の道具を同期で読む(mustache、playwright)。
 //   await launchChromium(<ツールのフォルダ>, <起動の設定>) は playwright の Chromium を起動する。
 //   await parse5() は ESM の parse5 を動的 import で読み、await lexer() は es-module-lexer を読んで init を済ませた上で { parse } を返す。
 // 入力: 道具の名前。出力: 道具のモジュール。道具がないときは、「道具がない: <名前>(<パス>)」の Error を投げる。
 // 終了コード: なし(ライブラリ)。
 // 入れた版の型の定義を読んだ結果: parse5 8.1.1 は "type": "module" で exports の default が ./dist/index.js だけなので、動的 import で読む(require の道は使わない)。
 //   es-module-lexer 3.0.5 は exports の require が ./dist/lexer.cjs で、`init(): Promise<void>` を待ってから `parse(source)` を呼ぶ(戻り値は [imports, exports, facade, hasModuleSyntax])。
-//   ajv 8.20.0 は module.exports が Ajv のクラス(.default も同じ)。mustache 4.2.0 は module.exports が { render, ... }。
+//   mustache 4.2.0 は module.exports が { render, ... }。
 'use strict';
 const path = require('path');
 const { pathToFileURL } = require('url');

@@ -13,7 +13,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { launch, loadPlaywright } from './visual-check.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -51,7 +50,7 @@ test('資料と JSON から来る文の「回目」は外れにせず、概要�
   assert.ok(r.stdout.includes('回目'), r.stdout);
 });
 
-test('記録の画面の見える文は、業務の資料のフォルダを出さず、ファイル名を出す', { skip: AJV_SKIP }, () => {
+test('記録の画面の見える文は、業務の資料のフォルダを出さず、ファイル名を出す', () => {
   const { html } = render('record', (d) => { d.業務の資料.push('/work/甲/流れ/受注.md'); });
   // 使う人が読む文だけを調べるため、記録の画面を取り出し、タグを除く
   const text = html.match(/<section class="view" id="record"[\s\S]*?<\/section>/)[0].replace(/<[^>]+>/g, ' ');

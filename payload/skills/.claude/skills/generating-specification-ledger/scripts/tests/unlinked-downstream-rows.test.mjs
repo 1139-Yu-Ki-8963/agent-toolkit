@@ -13,9 +13,8 @@ import { findUnansweredItems } from '../仕様台帳.mjs';
 import { answerAll, inputArgs, prepare, runScript } from './pipeline-helper.mjs';
 import { put, tmpDir } from './ledger-fixture.mjs';
 import { test } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
-test('unlinked-downstream-rows の確かめ', { skip: AJV_SKIP }, async () => {
+test('unlinked-downstream-rows の確かめ', async () => {
 const tmp = tmpDir('unlinked-downstream-');
 const must = (r, what) => { assert.equal(r.status, 0, `${what}: ${r.stdout}${r.stderr}`); return r; };
 try {

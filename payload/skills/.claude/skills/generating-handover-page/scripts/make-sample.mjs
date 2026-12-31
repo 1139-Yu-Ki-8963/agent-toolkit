@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // 目的: 架空の一式を見本のフォルダに書き、説明の HTML を作って見本として置く
 // 引数: "<見本のフォルダ>" [規約|混在](省くとスキルだけの一式。規約は規約だけの一式、混在はスキル、規約、hook の一式)
-// 読むもの: assets/ の page-template.html と skill-output.css と skill-output-theme.js、references/一式の設定.schema.json、.tools/node_modules の Ajv、<見本のフォルダ> に書いた一式の設定と一式のファイルの有無
+// 読むもの: assets/ の page-template.html と skill-output.css と skill-output-theme.js、references/一式の設定.schema.json、<見本のフォルダ> に書いた一式の設定と一式のファイルの有無
 // 書くもの: <見本のフォルダ>/ の下の、一式の設定.json、一式の架空のファイル、これだけお読みください.html
-// 終了コード: 0 は書いた。1 は書けないか、Ajv かスキルのファイルを読めないか、見本の設定に外れがある。2 は引数の誤り
+// 終了コード: 0 は書いた。1 は書けないか、スキルのファイルを読めないか、見本の設定に外れがある。2 は引数の誤り
 import スキル from '../../共通/scripts/スキル.js';
 import fs from 'node:fs';
 import path from 'node:path';

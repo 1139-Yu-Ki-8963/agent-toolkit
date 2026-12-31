@@ -8,7 +8,6 @@
 import '../../../共通/scripts/tests/テストの準備.js';
 import { argv } from './呼び方.mjs';
 import { test } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
@@ -44,7 +43,7 @@ function run(tmp, who, answer, ...extra) {
 }
 const out = (tmp) => JSON.parse(readFileSync(join(tmp, '決めた値の一覧.json'), 'utf8'));
 
-test('答えの文: 仮-n と n の形、値の中の文字は変えず、前後の空白と全角空白だけ削る', { skip: AJV_SKIP }, () => {
+test('答えの文: 仮-n と n の形、値の中の文字は変えず、前後の空白と全角空白だけ削る', () => {
   const tmp = setup();
   const r = run(tmp, '佐藤', '仮-1:　 200 件  \n2:  a  b：c \n仮-3: 今は決めない\n', '--日', '2026-01-02');
   assert.equal(r.status, 0, r.stderr);
@@ -58,7 +57,7 @@ test('答えの文: 仮-n と n の形、値の中の文字は変えず、前後
   assert.deepEqual(o['今は決めない'], [3]);
 });
 
-test('すべて今は決めない', { skip: AJV_SKIP }, () => {
+test('すべて今は決めない', () => {
   const tmp = setup();
   const r = run(tmp, '佐藤', 'すべて今は決めない\n');
   assert.equal(r.status, 0, r.stderr);
@@ -66,7 +65,7 @@ test('すべて今は決めない', { skip: AJV_SKIP }, () => {
   assert.deepEqual(out(tmp)['決めた値'], []);
 });
 
-test('決めた人: 行が引数より優先し、引数が名乗りなしならその語', { skip: AJV_SKIP }, () => {
+test('決めた人: 行が引数より優先し、引数が名乗りなしならその語', () => {
   let tmp = setup({ materials: [1] });
   assert.equal(run(tmp, '佐藤', '決めた人: 鈴木\n1: x\n').status, 0);
   assert.equal(out(tmp)['決めた値'][0]['決めた人'], '鈴木');
@@ -75,7 +74,7 @@ test('決めた人: 行が引数より優先し、引数が名乗りなしなら
   assert.equal(out(tmp)['決めた値'][0]['決めた人'], '名乗りなし');
 });
 
-test('答えの文に番号の行がない仮は、今は決めない仮になる(終了コード 0)', { skip: AJV_SKIP }, () => {
+test('答えの文に番号の行がない仮は、今は決めない仮になる(終了コード 0)', () => {
   const tmp = setup();
   const r = run(tmp, '佐藤', '仮-1: a\n仮-2: b\n');
   assert.equal(r.status, 0, r.stderr);
@@ -84,7 +83,7 @@ test('答えの文に番号の行がない仮は、今は決めない仮にな�
   assert.deepEqual(out(tmp)['決めた値'].map((v) => v['仮の番号']), [1, 2]);
 });
 
-test('仮の番号の行も「すべて今は決めない」の行もない答えの文は終了コード 5', { skip: AJV_SKIP }, () => {
+test('仮の番号の行も「すべて今は決めない」の行もない答えの文は終了コード 5', () => {
   const tmp = setup();
   for (const text of ['', '決めた人: 鈴木\n', 'よく分からない\n', '仮-1:\n']) {
     const r = run(tmp, '佐藤', text);
@@ -95,7 +94,7 @@ test('仮の番号の行も「すべて今は決めない」の行もない答�
   assert.throws(() => readFileSync(join(tmp, '決めた値の一覧.json'), 'utf8'), '書かない');
 });
 
-test('組ごとの 2 つ以上の答えの文を 1 つの決めた値の一覧にまとめ、同じ仮は後ろのファイルの行の値を使い、前のファイルの行の値は使わない', { skip: AJV_SKIP }, () => {
+test('組ごとの 2 つ以上の答えの文を 1 つの決めた値の一覧にまとめ、同じ仮は後ろのファイルの行の値を使い、前のファイルの行の値は使わない', () => {
   const nums = Array.from({ length: 12 }, (_, i) => i + 1);
   const tmp = setup({ materials: nums });
   const r = run(tmp, '佐藤', ['決めた人: 鈴木\n仮-1: 一\n仮-2: 今は決めない\n仮-10: 十\n', '仮-11: 十一\n仮-2: 二\n'], '--日', '2026-01-02');
@@ -113,7 +112,7 @@ test('組ごとの 2 つ以上の答えの文を 1 つの決めた値の一覧�
   assert.equal(run(tmp, '佐藤', ['仮-1: 一\n', '仮-99: x\n']).status, 5);
 });
 
-test('聞き直し: 後ろの組の答えの値を使い、前の答えの値は使わず、聞き直した仮が「すべて今は決めない」や番号の行なしなら、前の値は残らず今は決めない仮になる', { skip: AJV_SKIP }, () => {
+test('聞き直し: 後ろの組の答えの値を使い、前の答えの値は使わず、聞き直した仮が「すべて今は決めない」や番号の行なしなら、前の値は残らず今は決めない仮になる', () => {
   // 組 1 で仮 1 から 3 を聞き、組 2 で仮 2 だけを聞き直した
   const tmp = setup({ groups: [[1, 2, 3], [2]] });
   let r = run(tmp, '佐藤', ['仮-1: 一\n仮-2: 二\n仮-3: 三\n', 'すべて今は決めない\n']);
@@ -132,19 +131,19 @@ test('聞き直し: 後ろの組の答えの値を使い、前の答えの値は
   assert.deepEqual(out(tmp)['今は決めない'], []);
 });
 
-test('聞いた組の一覧がない(聞く仮があるのに)、組の答えの文のファイルがない、は終了コード 5', { skip: AJV_SKIP }, () => {
+test('聞いた組の一覧がない(聞く仮があるのに)、組の答えの文のファイルがない、は終了コード 5', () => {
   const tmp = setup({ groups: [] });
   assert.equal(run(tmp, '佐藤', null).status, 5);
   const t2 = setup();
   assert.equal(run(t2, '佐藤', null).status, 5, '答えの文のファイルがない');
 });
 
-test('材料にない番号は終了コード 5', { skip: AJV_SKIP }, () => {
+test('材料にない番号は終了コード 5', () => {
   const tmp = setup();
   assert.equal(run(tmp, '佐藤', '1: a\n2: b\n3: c\n9: d\n').status, 5);
 });
 
-test('前の回の決定が由来「前の回の決定」で入る(決めた人と日は記録のまま)', { skip: AJV_SKIP }, () => {
+test('前の回の決定が由来「前の回の決定」で入る(決めた人と日は記録のまま)', () => {
   const tmp = setup({ materials: [2], carried: [{ '仮の番号': 1, '決めた値': '前の値', '決めた人': '前の人', '決めた日': '2025-12-31' }] });
   const r = run(tmp, '佐藤', '2: 新しい値\n', '--日', '2026-01-02');
   assert.equal(r.status, 0, r.stderr);
@@ -154,7 +153,7 @@ test('前の回の決定が由来「前の回の決定」で入る(決めた人�
   assert.deepEqual(v[0], { '仮の番号': 1, '決めた値': '前の値', '決めた人': '前の人', '決めた日': '2025-12-31', '由来': '前の回の決定' });
 });
 
-test('聞く仮が 0 件のときは答えの文のファイルを渡さなくてよく、聞く仮があるのに渡さないと 5', { skip: AJV_SKIP }, () => {
+test('聞く仮が 0 件のときは答えの文のファイルを渡さなくてよく、聞く仮があるのに渡さないと 5', () => {
   const tmp = setup({ materials: [], carried: [{ '仮の番号': 4, '決めた値': 'v', '決めた人': 'p', '決めた日': '2025-01-01' }] });
   const r = run(tmp, '佐藤', null);
   assert.equal(r.status, 0, r.stderr);
@@ -163,12 +162,12 @@ test('聞く仮が 0 件のときは答えの文のファイルを渡さなく�
   assert.equal(run(t2, '佐藤', null).status, 5);
 });
 
-test('位置引数が多いと終了コード 2(答えの文のパスは渡さない)', { skip: AJV_SKIP }, () => {
+test('位置引数が多いと終了コード 2(答えの文のパスは渡さない)', () => {
   const tmp = setup();
   assert.equal(spawnSync('node', argv(dirname(script), 'make-decisions.mjs', [tmp, '佐藤', join(tmp, '使う人の答えの文-1.txt')]), { encoding: 'utf8' }).status, 2);
 });
 
-test('形に外れる使える決定の一覧(中間の JSON)を読む直前に、終了コード 1 で止まる', { skip: AJV_SKIP }, () => {
+test('形に外れる使える決定の一覧(中間の JSON)を読む直前に、終了コード 1 で止まる', () => {
   const tmp = setup();
   writeFileSync(join(tmp, '使える決定の一覧.json'), JSON.stringify({ '版': '1', '使える決定': [{ '仮の番号': 1 }], '使えなかった': [] }));
   const r = run(tmp, '佐藤', '仮-1: a\n');
@@ -176,13 +175,13 @@ test('形に外れる使える決定の一覧(中間の JSON)を読む直前に�
   assert.match(r.stderr, /理由: /);
 });
 
-test('引数の誤りは終了コード 2', { skip: AJV_SKIP }, () => {
+test('引数の誤りは終了コード 2', () => {
   assert.equal(spawnSync('node', argv(dirname(script), 'make-decisions.mjs', []), { encoding: 'utf8' }).status, 2);
   const tmp = setup();
   assert.equal(run(tmp, '佐藤', '1: a\n', '--日', '2026/1/2').status, 2);
 });
 
-test('書く一覧が形に外れるとき(前の回の決定の値が空)は、書かずに終了コード 1', { skip: AJV_SKIP }, () => {
+test('書く一覧が形に外れるとき(前の回の決定の値が空)は、書かずに終了コード 1', () => {
   const tmp = setup({ materials: [1], carried: [{ '仮の番号': 2, '決めた値': '', '決めた人': '甲', '決めた日': '2026-01-01' }] });
   const r = run(tmp, '佐藤', '仮-1: 値\n', '--日', '2026-01-02');
   assert.equal(r.status, 1);

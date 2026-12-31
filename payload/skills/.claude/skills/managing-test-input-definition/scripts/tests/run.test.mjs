@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 合格の条件と、直しの種類ごとの動きを、架空の受注と返品の例で確かめる
 // 引数: なし
-// 読むもの: テスト対象のスクリプト、assets のファイル、references の形のファイル、.tools/node_modules の Ajv
+// 読むもの: テスト対象のスクリプト、assets のファイル、references の形のファイル
 // 書くもの: 一時フォルダだけ
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -12,7 +12,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { run } from '../run.mjs';
 import { applyFixes, createDefinition } from '../definition.mjs';
 import vm from 'node:vm';
@@ -51,20 +50,20 @@ const unchanged = (dir, fn) => {
 };
 const text = (r) => r.lines.join('\n');
 
-test('条件 1: 正しい定義を確かめると 0 で、何も書かない', { skip: AJV_SKIP }, () => {
+test('条件 1: 正しい定義を確かめると 0 で、何も書かない', () => {
   const dir = project();
   const r = unchanged(dir, () => call(dir, '確かめる'));
   assert.equal(r.code, 0, text(r));
 });
 
-test('条件 2: 情報の名前を 1 字変えると 1 で、名前が出る', { skip: AJV_SKIP }, () => {
+test('条件 2: 情報の名前を 1 字変えると 1 で、名前が出る', () => {
   const dir = project((d) => { d[F.mapping]['結合'][0]['情報'] = '承認や画面遷移の経路x'; });
   const r = unchanged(dir, () => call(dir, '確かめる'));
   assert.equal(r.code, 1);
   assert.match(text(r), /承認や画面遷移の経路x/);
 });
 
-test('条件 3: 空の総合の行に資料を足すと、行ができて定義と画面が書かれる', { skip: AJV_SKIP }, () => {
+test('条件 3: 空の総合の行に資料を足すと、行ができて定義と画面が書かれる', () => {
   const dir = project((d) => { d[F.mapping]['総合'] = []; });
   const r = call(dir, '直す', [{ '直し': '資料を足す', '工程': '総合', '情報': '担い手', '種類': '業務の資料', 'パス': '返品/業務フロー.md', '見出し': '担い手' }]);
   assert.equal(r.code, 0, text(r));
@@ -72,7 +71,7 @@ test('条件 3: 空の総合の行に資料を足すと、行ができて定義�
   assert.ok(fs.existsSync(path.join(dir, SCREEN)));
 });
 
-test('条件 4: 受け付けない種類のフォルダは書けない', { skip: AJV_SKIP }, () => {
+test('条件 4: 受け付けない種類のフォルダは書けない', () => {
   const dir = project();
   const r = unchanged(dir, () => call(dir, '直す', [{ '直し': 'フォルダを書く', '種類': '画面設計', 'フォルダ': '資料' }]));
   assert.equal(r.code, 1);
@@ -80,13 +79,13 @@ test('条件 4: 受け付けない種類のフォルダは書けない', { skip:
 });
 
 
-test('条件 5: 一覧に無い決めごとは 1', { skip: AJV_SKIP }, () => {
+test('条件 5: 一覧に無い決めごとは 1', () => {
   const dir = project();
   const r = unchanged(dir, () => call(dir, '直す', [{ '直し': '決めを替える', '工程': '結合', '決めごと': '無い決め', '決め': 'x' }]));
   assert.equal(r.code, 1);
 });
 
-test('外れは 1 回で全部出し、何も書かない', { skip: AJV_SKIP }, () => {
+test('外れは 1 回で全部出し、何も書かない', () => {
   const dir = project((d) => {
     d[F.mapping]['結合'][0]['資料'] = [
       { '種類': '業務の資料', 'パス': '../外.md' },
@@ -100,14 +99,14 @@ test('外れは 1 回で全部出し、何も書かない', { skip: AJV_SKIP }, 
   for (const word of ['..', '「\\」', '{拠点}', '返品/無い.md', F.rules]) assert.ok(text(r).includes(word), word);
 });
 
-test('フォルダの無い種類は「確かめていない」', { skip: AJV_SKIP }, () => {
+test('フォルダの無い種類は「確かめていない」', () => {
   const dir = project((d) => { d[F.mapping]['結合'][1]['資料'].push({ '種類': '詳細設計', 'パス': 'x.md' }); });
   const r = call(dir, '確かめる');
   assert.equal(r.code, 0, text(r));
   assert.match(text(r), /確かめていない/);
 });
 
-test('資料と備考とフォルダとパスの中の値の直し', { skip: AJV_SKIP }, () => {
+test('資料と備考とフォルダとパスの中の値の直し', () => {
   const dir = project();
   const row = { '工程': '結合', '情報': '承認や画面遷移の経路' };
   const r = call(dir, '直す', [
@@ -125,7 +124,7 @@ test('資料と備考とフォルダとパスの中の値の直し', { skip: AJV
   assert.deepEqual(d[F.folders], {});
 });
 
-test('拒む直し', { skip: AJV_SKIP }, () => {
+test('拒む直し', () => {
   const row = { '工程': '結合', '情報': '承認や画面遷移の経路' };
   for (const fix of [
     { '直し': '資料を足す', ...row, '種類': '業務の資料', 'パス': '{業務}/業務フロー.md' },
@@ -142,7 +141,7 @@ test('拒む直し', { skip: AJV_SKIP }, () => {
   }
 });
 
-test('新しく作る: 作れて、2 回目は書き換えない', { skip: AJV_SKIP }, () => {
+test('新しく作る: 作れて、2 回目は書き換えない', () => {
   const dir = temp();
   const r = call(dir, '新しく作る');
   assert.equal(r.code, 0, text(r));
@@ -153,7 +152,7 @@ test('新しく作る: 作れて、2 回目は書き換えない', { skip: AJV_S
   assert.equal(read(path.join(dir, DEF)), before);
 });
 
-test('画面を作り直す: 定義は変えず HTML だけを書く。コマンドとしても動く', { skip: AJV_SKIP }, () => {
+test('画面を作り直す: 定義は変えず HTML だけを書く。コマンドとしても動く', () => {
   const dir = project();
   const before = read(path.join(dir, DEF));
   // 隣のシナリオのスキルの有無で変わる「確かめていない」の行を除いて、結果の報告を比べる
@@ -170,14 +169,14 @@ test('画面を作り直す: 定義は変えず HTML だけを書く。コマン
 
 
 
-test('新しく作るは、渡されたファイル名の場所に作る。無い定義は中止する', { skip: AJV_SKIP }, () => {
+test('新しく作るは、渡されたファイル名の場所に作る。無い定義は中止する', () => {
   const dir = temp();
   assert.throws(() => run('確かめる', '入力の定義.json', '', dir), /定義が無い/);
   assert.equal(run('新しく作る', '入力の定義.json', '', dir).code, 0);
   assert.ok(fs.existsSync(path.join(dir, '入力の定義.json')));
 });
 
-test('資料のフォルダの相対パスは、定義のファイルがあるフォルダから数え、条件の表と新しい 2 つの情報を持つ定義が外れ 0 件になる', { skip: AJV_SKIP }, () => {
+test('資料のフォルダの相対パスは、定義のファイルがあるフォルダから数え、条件の表と新しい 2 つの情報を持つ定義が外れ 0 件になる', () => {
   const dir = temp();
   fs.mkdirSync(path.join(dir, '入力', '資料'), { recursive: true });
   fs.writeFileSync(path.join(dir, '入力', '資料', '返品.md'), '# 返品\n');
@@ -192,7 +191,7 @@ test('資料のフォルダの相対パスは、定義のファイルがある�
 });
 
 const RUN = path.join(SKILL, 'scripts', 'run.mjs');
-test('直しはファイルから読み、同じ中身のときは 3、直しがないときは 2 で終わる', { skip: AJV_SKIP }, () => {
+test('直しはファイルから読み、同じ中身のときは 3、直しがないときは 2 で終わる', () => {
   const dir = project();
   const fixFile = path.join(temp(), '直し.json');
   const cli = (...args) => spawnSync('node', [RUN, ...args], { cwd: dir, encoding: 'utf8' });
@@ -213,7 +212,7 @@ test('直しはファイルから読み、同じ中身のときは 3、直しが
   assert.ok(again.stdout.includes(`書いたファイル: なし\n中身が同じで書かなかったファイル: ${DEF}、${SCREEN}\n実行の終了コード: 3\n`));
 });
 
-test('形にない欄と空の備考は外れになり、validate の外れと一緒に、同じ所を 2 回言わずに出る', { skip: AJV_SKIP }, () => {
+test('形にない欄と空の備考は外れになり、validate の外れと一緒に、同じ所を 2 回言わずに出る', () => {
   const extra = project((d) => { d[F.mapping]['結合'][0]['メモ'] = 'x'; d[F.mapping]['結合'][1]['情報'] = '無い名前'; });
   const r = unchanged(extra, () => call(extra, '確かめる'));
   assert.equal(r.code, 1);
@@ -223,7 +222,7 @@ test('形にない欄と空の備考は外れになり、validate の外れと�
   assert.match(text(unchanged(empty, () => call(empty, '確かめる'))), /備考: 文字列が 1 文字未満/);
 });
 
-test('新しく作るは、中身の違う確認の画面があると、何も書かない', { skip: AJV_SKIP }, () => {
+test('新しく作るは、中身の違う確認の画面があると、何も書かない', () => {
   const dir = temp();
   fs.writeFileSync(path.join(dir, '入力の定義を確かめる.html'), '別の定義の画面');
   const r = run('新しく作る', '入力の定義.json', '', dir);
@@ -233,7 +232,7 @@ test('新しく作るは、中身の違う確認の画面があると、何も�
   assert.equal(read(path.join(dir, '入力の定義を確かめる.html')), '別の定義の画面');
 });
 
-test('資料の型が違う定義は、「直す」でも外れの場所と直し方を言い、何も書かない', { skip: AJV_SKIP }, () => {
+test('資料の型が違う定義は、「直す」でも外れの場所と直し方を言い、何も書かない', () => {
   const dir = project((d) => { d[F.mapping]['結合'][0]['資料'] = '返品/業務フロー.md'; });
   const r = unchanged(dir, () => call(dir, '直す', [{ '直し': '資料を足す', '工程': '結合', '情報': '承認や画面遷移の経路', '種類': '業務の資料', 'パス': '返品/業務フロー.md' }]));
   assert.equal(r.code, 1);
@@ -241,7 +240,7 @@ test('資料の型が違う定義は、「直す」でも外れの場所と直�
   assert.match(text(r), /結合\/0\/資料: .*直し方: /);
 });
 
-test('外れのすべての行が、直し方を持つ', { skip: AJV_SKIP }, () => {
+test('外れのすべての行が、直し方を持つ', () => {
   const dir = project((d) => {
     d[F.chat] = [{ '情報': '無い情報', '必須': true }];
     d[F.values] = [{ '値': '拠点', '決まり方': 'x' }];
@@ -253,7 +252,7 @@ test('外れのすべての行が、直し方を持つ', { skip: AJV_SKIP }, () 
   for (const row of rows) assert.ok(row.includes('直し方: '), row);
 });
 
-test('同じパスの資料は「種類」で 1 件に決まり、種類まで同じ重複は 1 件だけ消える', { skip: AJV_SKIP }, () => {
+test('同じパスの資料は「種類」で 1 件に決まり、種類まで同じ重複は 1 件だけ消える', () => {
   const doc = (kind) => ({ '種類': kind, 'パス': '返品/業務フロー.md' });
   const fix = { '直し': '資料を消す', '工程': '結合', '情報': '承認や画面遷移の経路', 'パス': '返品/業務フロー.md' };
   const def = JSON.parse(read(path.join(project(), DEF)));
@@ -264,7 +263,7 @@ test('同じパスの資料は「種類」で 1 件に決まり、種類まで�
   assert.deepEqual(apply([doc('業務の資料'), doc('業務の資料')], fix), [0, [doc('業務の資料')]]);
 });
 
-test('壊れた欄と、無い欄と、形にない欄は、直し「欄を作り直す」で直る', { skip: AJV_SKIP }, () => {
+test('壊れた欄と、無い欄と、形にない欄は、直し「欄を作り直す」で直る', () => {
   const cases = [[F.chat, [{ '情報': '無い情報', '必須': true }]], [F.chat, [{ '情報': '工程', '必須': 'はい' }]], [F.folders, []], [F.mapping, 'x'], [F.rules, undefined], ['メモ', 'x']];
   for (const [field, broken] of cases) {
     const dir = project((d) => { d[field] = broken; });
@@ -277,7 +276,7 @@ test('壊れた欄と、無い欄と、形にない欄は、直し「欄を作�
   }
 });
 
-test('リンクを通ったパスで実行しても、確かめが動く', { skip: AJV_SKIP }, () => {
+test('リンクを通ったパスで実行しても、確かめが動く', () => {
   // スキルのフォルダへのリンクから ../../共通 をたどると、字の計算でリンクの隣になるので、スキルの置き場ごとリンクする
   const skills = path.join(temp(), 'リンク');
   fs.symlinkSync(path.join(SKILL, '..'), skills, 'dir');
@@ -287,7 +286,7 @@ test('リンクを通ったパスで実行しても、確かめが動く', { ski
   for (const args of [['決まり/find-definition.sql'], ['決まり/言葉の一覧.sql', '--無い引数']]) assert.equal(spawnSync('node', [path.join(link, 'scripts', '../../共通/scripts/shared', '書き出す.mjs'), ...args]).status, 2, args[0]);
 });
 
-test('オブジェクトでない定義は、「直す」でも例外にならず、直し方を言う', { skip: AJV_SKIP }, () => {
+test('オブジェクトでない定義は、「直す」でも例外にならず、直し方を言う', () => {
   for (const broken of ['null', '[]', '"x"']) {
     const dir = project();
     fs.writeFileSync(path.join(dir, DEF), broken);
@@ -298,7 +297,7 @@ test('オブジェクトでない定義は、「直す」でも例外になら�
   }
 });
 
-test('外れの行が案内する直しを渡すと、壊れた所だけが消えて、確かめに通る', { skip: AJV_SKIP }, () => {
+test('外れの行が案内する直しを渡すと、壊れた所だけが消えて、確かめに通る', () => {
   const good = { '種類': '業務の資料', 'パス': '返品/業務フロー.md' };
   const row = (d) => d[F.mapping]['結合'][0];
   const cases = {
@@ -335,7 +334,7 @@ test('外れの行が案内する直しを渡すと、壊れた所だけが消�
   }
 });
 
-test('使われている値の決まり方は、場所を消す直しと足す直しを一緒に渡すと直る', { skip: AJV_SKIP }, () => {
+test('使われている値の決まり方は、場所を消す直しと足す直しを一緒に渡すと直る', () => {
   const dir = project((d) => { d[F.values] = [{ '値': '{業務}', '決まり方': 'x' }]; d[F.mapping]['結合'][0]['資料'] = [{ '種類': '業務の資料', 'パス': '{業務}/業務フロー.md' }]; });
   const r = call(dir, '直す', [{ '直し': 'パスの中の値を足す', '値': '{業務}', '決まり方': 'チャットで渡す' }, { '直し': '場所を消す', '場所': '/' + F.values + '/0' }]);
   assert.equal(r.code, 0, text(r));
@@ -344,7 +343,7 @@ test('使われている値の決まり方は、場所を消す直しと足す�
   assert.equal(unchanged(other, () => call(other, '直す', [{ '直し': '場所を消す', '場所': '/' + F.values + '/9' }])).code, 1);
 });
 
-test('形に合わない直しは、何件目のどの欄かを言い、正しい直しが一緒でも何も書かない', { skip: AJV_SKIP }, () => {
+test('形に合わない直しは、何件目のどの欄かを言い、正しい直しが一緒でも何も書かない', () => {
   const good = { '直し': 'フォルダを書く', '種類': '詳細設計', 'フォルダ': 'b' };
   const add = { '直し': '資料を足す', '工程': '結合', '情報': '承認や画面遷移の経路', '種類': '業務の資料', 'パス': 'a.md' };
   const cases = [

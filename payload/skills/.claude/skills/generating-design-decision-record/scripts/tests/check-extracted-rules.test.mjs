@@ -7,11 +7,10 @@
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test as run0 } from 'node:test';
 import assert from 'node:assert/strict';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { ruleDocumentJson } from './step-json.mjs';
 import { resultProblems } from '../compose-rules.mjs';
 
-const test = (name, body) => run0(name, { skip: AJV_SKIP }, body);
+const test = (name, body) => run0(name, body);
 // 欄が足りない規則と文書を、形のファイルのとおりに補って流す。候補のない文書には、規則の引用を 1 件ずつの候補として置き、重さは、引用を含む強さの語の行から取る
 const problems = (result, d) => {
   const rules = result.規則.map((r, i) => ({ 決まりの対象: '', 例文の出どころ: '実行者が書いた', 番号: [i + 1], ...r }));

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 実行している環境(Windows、WSL、macOS、xdg-open がある画面のある Linux、画面か xdg-open のない環境)を見分けて、ユーザーがすることの表示(「━━ ここから、あなたがすること ━━」の枠)を作る。枠は、users.env とパスワードが書いてあるファイルを、ユーザーのパソコンで決まっているアプリで開くコマンドと、利用者ごとの「users.env の行 ↔ 見る行の番号」の表と、書いたパスワードを AI に読ませないための設定の案内を持つ。パスワードがリポジトリにない利用者は、管理者に確かめるように出す。
 // 引数: "<一時フォルダのパス>" "<アプリのリポジトリのパス>" [--platform <windows|wsl|mac|linux-gui|none>](--platform がないときは、実行している環境から決める)
-// 読むもの: <一時フォルダのパス>/利用者の一覧.json と 書いた結果.json、開くファイルがあるか(中身は開かない)。Linux では /proc/version(WSL かを見分けるため)と、環境変数 PATH のフォルダに xdg-open があるか。WSL では wslpath -w の出力。形のファイル references/利用者の一覧.schema.json、references/書いた結果.schema.json と、確かめる.mjs が読む Ajv 一式
+// 読むもの: <一時フォルダのパス>/利用者の一覧.json と 書いた結果.json、開くファイルがあるか(中身は開かない)。Linux では /proc/version(WSL かを見分けるため)と、環境変数 PATH のフォルダに xdg-open があるか。WSL では wslpath -w の出力。形のファイル references/利用者の一覧.schema.json、references/書いた結果.schema.json
 // 書くもの: なし(標準出力に表示を出す)
 // 終了コード: 0 は表示を出した。2 は呼び出しの誤りか、一覧を読めない。一時フォルダの JSON が形に合わないか、形を確かめられないときも 2
 import fs from 'node:fs';

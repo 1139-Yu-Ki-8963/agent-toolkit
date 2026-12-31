@@ -6,7 +6,6 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -24,7 +23,7 @@ const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-k
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const w = (rel, text) => { const p = path.join(tmp, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); return p; };
 
-test('check-original-unchanged: ハッシュが同じなら 0、変わったら 1、引数の誤りは 2', { skip: AJV_SKIP }, () => {
+test('check-original-unchanged: ハッシュが同じなら 0、変わったら 1、引数の誤りは 2', () => {
   const j = w('orig/t.json', '{"a":1}\n');
   w('t1/元のハッシュ.json', `${JSON.stringify({ '版': '1', '元のハッシュ': crypto.createHash('sha256').update(fs.readFileSync(j)).digest('hex') })}\n`);
   assert.equal(judge(`元:=${j}`, `一時:=${path.join(tmp, 't1')}`).status, 0);

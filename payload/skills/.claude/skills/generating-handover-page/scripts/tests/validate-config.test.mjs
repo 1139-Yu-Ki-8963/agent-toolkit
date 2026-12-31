@@ -13,7 +13,6 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import test, { after } from 'node:test';
 import { judgeSync } from '../../../共通/scripts/shared/確かめる.mjs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { makeKit, RENDER, runByLink, validate } from './kit.mjs';
 
 // ホームを表す記号で始まるパスを直接書かないように、つないで作る
@@ -26,8 +25,7 @@ function hasPcPath(text) {
   try { return judgeSync({ rules: RULES, inputs: { 設定: { 値: file }, 一式: { 値: path.dirname(file) }, スキルのフォルダ: { 値: path.join(path.dirname(RULES), '../..') } } }).問題[0].理由.includes('/x: PC のパスがある'); } finally { fs.rmSync(path.dirname(file), { recursive: true }); }
 }
 
-// Ajv がないときは、架空の一式を作れないので、一式を使うテストを飛ばす
-const kit = AJV_SKIP ? null : makeKit();
+const kit = makeKit();
 after(() => kit?.remove());
 const check = (change) => validate([kit.config(change), kit.dir]);
 const fails = (change, ...words) => {
@@ -39,7 +37,7 @@ const fails = (change, ...words) => {
   return r.stderr;
 };
 
-test('PC のパスの形を拾い、https の URL の中の文字は拾わない', { skip: AJV_SKIP }, () => {
+test('PC のパスの形を拾い、https の URL の中の文字は拾わない', () => {
   // テストの文の中に、実在の形のパスを直接書かないように、つないで作る
   for (const p of [['', 'Users', 'x'], ['', 'home', 'x'], ['', 'tmp', 'x'], ['', 'private', 'tmp', 'x'], ['', 'var', 'folders', 'x'], ['', 'private', 'var', 'x']]) {
     assert.equal(hasPcPath(`置き場は ${p.join('/')} です`), true, p.join('/'));
@@ -55,36 +53,36 @@ test('PC のパスの形を拾い、https の URL の中の文字は拾わない
   assert.equal(hasPcPath('docs/業務 の下'), false);
 });
 
-test('合格の条件 1 の前提: 合う設定は通る', { skip: AJV_SKIP }, () => {
+test('合格の条件 1 の前提: 合う設定は通る', () => {
   const r = check();
   assert.equal(r.status, 0, r.stderr);
 });
 
-test('合格の条件 2: ないパスを指すと、そのパスの外れを出す', { skip: AJV_SKIP }, () => {
+test('合格の条件 2: ないパスを指すと、そのパスの外れを出す', () => {
   fails((c) => { c.見本.項目[0].パス = '見本/ない見本.md'; }, '/見本/項目/0/パス', '見本/ない見本.md');
 });
 
-test('合格の条件 3: PC の絶対パスがあると外れを出す', { skip: AJV_SKIP }, () => {
+test('合格の条件 3: PC の絶対パスがあると外れを出す', () => {
   fails((c) => { c.注意事項[1].箇条書き.push(`置き場は ${['', 'Users', 'x', 'kit'].join('/')}`); }, '/注意事項/1/箇条書き/2', 'PC のパス');
 });
 
-test('ホームを表す記号で始まるパスは通り、利用者の名前を含むホームのフォルダは外れのまま', { skip: AJV_SKIP }, () => {
+test('ホームを表す記号で始まるパスは通り、利用者の名前を含むホームのフォルダは外れのまま', () => {
   const ok = check((c) => { c.注意事項[1].箇条書き.push(`${HOME_FILE} を使う`); });
   assert.equal(ok.status, 0, ok.stderr);
   for (const root of ['Users', 'home']) fails((c) => { c.注意事項[1].箇条書き.push(['', root, 'x', '.pgpass'].join('/')); }, '/注意事項/1/箇条書き/2', 'PC のパス');
 });
 
-test('添える見本と渡すもののパスは、1 つずつ確かめる', { skip: AJV_SKIP }, () => {
+test('添える見本と渡すもののパスは、1 つずつ確かめる', () => {
   fails((c) => { c.注意事項[2].お願い[0].見本のパス[1] = '見本/ない.html'; }, '/注意事項/2/お願い/0/見本のパス/1');
   fails((c) => { c.注意事項[2].お願い[0].見本のパス = []; }, '/注意事項/2/お願い/0/見本のパス');
   fails((c) => { c.渡すもの.項目[0].パス = ['ない/']; }, '/渡すもの/項目/0/パス/0', 'ない/');
 });
 
-test('印の見た目が決まった 2 つの値でないと外れを出す', { skip: AJV_SKIP }, () => {
+test('印の見た目が決まった 2 つの値でないと外れを出す', () => {
   fails((c) => { c.渡すもの.項目[0].印.見た目 = '自動'; }, '/渡すもの/項目/0/印/見た目', '自動');
 });
 
-test('外れは全件を出す', { skip: AJV_SKIP }, () => {
+test('外れは全件を出す', () => {
   fails((c) => {
     delete c.一式の説明;
     c.渡すもの.項目[0].印.見た目 = '自動';
@@ -93,7 +91,7 @@ test('外れは全件を出す', { skip: AJV_SKIP }, () => {
   }, '/一式の説明', '/渡すもの/項目/0/印/見た目', '/見本/項目/0/パス', '連絡先');
 });
 
-test('.. とシンボリックリンクで一式の外へ出るパスは外れ', { skip: AJV_SKIP }, () => {
+test('.. とシンボリックリンクで一式の外へ出るパスは外れ', () => {
   fs.writeFileSync(path.join(kit.tmp, '外.md'), 'x');
   fails((c) => { c.補足資料.項目[0].パス[0] = '../外.md'; }, '/補足資料/項目/0/パス/0', '外を指す');
   fs.symlinkSync(path.join(kit.tmp, '外.md'), path.join(kit.dir, 'リンク.md'));
@@ -101,14 +99,14 @@ test('.. とシンボリックリンクで一式の外へ出るパスは外れ',
   fs.rmSync(path.join(kit.dir, 'リンク.md'));
 });
 
-test('宣言のない差し込み、使わない宣言、<日本語>、閉じていない差し込みは外れ', { skip: AJV_SKIP }, () => {
+test('宣言のない差し込み、使わない宣言、<日本語>、閉じていない差し込みは外れ', () => {
   fails((c) => {
     c.使い始め方.手順[2].プロンプト = '{{置き先}} に <この一式のフォルダ> を置いて。{{工程';
     c.使い始め方.手順[4].プロンプト = '{{工程}}を流して。';
   }, '宣言のない差し込み {{置き先}}', '<この一式のフォルダ>', '閉じていない差し込み', 'どのプロンプトも使わない値「アプリのリポジトリのパス」');
 });
 
-test('見本の種類にない種類、重なる名前、列の欠けは外れ', { skip: AJV_SKIP }, () => {
+test('見本の種類にない種類、重なる名前、列の欠けは外れ', () => {
   fails((c) => { c.見本.項目[0].種類 = '画面の写し'; }, '/見本/項目/0/種類', '画面の写し');
   fails((c) => { c.見本.種類.push({ 名前: 'シナリオ' }); }, '/見本/種類/4', '重なる');
   fails((c) => { c.見本.列.push('結合テスト'); }, '/見本/列/2', '重なる');
@@ -118,23 +116,23 @@ test('見本の種類にない種類、重なる名前、列の欠けは外れ',
   fails((c) => { delete c.見本.列; }, '/見本/項目/0/列');
 });
 
-test('注意事項の章の中身は、ちょうど 1 つ', { skip: AJV_SKIP }, () => {
+test('注意事項の章の中身は、ちょうど 1 つ', () => {
   fails((c) => { delete c.注意事項[1].箇条書き; }, '/注意事項/1', '0 つ');
   fails((c) => { c.注意事項[0].箇条書き = ['x']; }, '/注意事項/0', '2 つ');
 });
 
-test('入力する値があるときは値を入れる手順が 1 つ、ないときは 0', { skip: AJV_SKIP }, () => {
+test('入力する値があるときは値を入れる手順が 1 つ、ないときは 0', () => {
   fails((c) => { delete c.使い始め方.手順[1].値を入れる; }, '/使い始め方/手順', '0 つ');
   fails((c) => { c.使い始め方.手順[0].値を入れる = true; }, '/使い始め方/手順', '2 つ');
   fails((c) => { delete c.入力する値; }, '値を入れる手順をなくす');
 });
 
-test('ツールの出典は 1 つ以上の https の URL', { skip: AJV_SKIP }, () => {
+test('ツールの出典は 1 つ以上の https の URL', () => {
   fails((c) => { c.注意事項[0].ツール[0]['出典の URL'] = []; }, '/注意事項/0/ツール/0/出典の URL');
   fails((c) => { c.注意事項[0].ツール[0]['出典の URL'] = ['http://example.com/']; }, '/注意事項/0/ツール/0/出典の URL/0');
 });
 
-test('一式にあるのに載っていないファイルは外れで、載せないものに書くと通る', { skip: AJV_SKIP }, () => {
+test('一式にあるのに載っていないファイルは外れで、載せないものに書くと通る', () => {
   const file = path.join(kit.dir, '手元のメモ.txt');
   fs.writeFileSync(file, 'x');
   try {
@@ -146,7 +144,7 @@ test('一式にあるのに載っていないファイルは外れで、載せ�
   }
 });
 
-test('載っているパスの上のフォルダは中を 1 つずつ見て、置いた説明の HTML と中の設定は除く', { skip: AJV_SKIP }, () => {
+test('載っているパスの上のフォルダは中を 1 つずつ見て、置いた説明の HTML と中の設定は除く', () => {
   const extra = path.join(kit.dir, '入力', '資料', '余り');
   fs.mkdirSync(extra);
   try {
@@ -184,7 +182,7 @@ test('載っているパスの上のフォルダは中を 1 つずつ見て、�
   }
 });
 
-test('secrets の中のファイルだけを載せると外れで、中は一覧しない', { skip: AJV_SKIP }, () => {
+test('secrets の中のファイルだけを載せると外れで、中は一覧しない', () => {
   const file = path.join(kit.dir, 'e2e', 'secrets', 'users.env');
   fs.writeFileSync(file, 'x');
   try {
@@ -201,22 +199,6 @@ test('引数が足りないときは 2', () => {
   assert.equal(validate([]).status, 2);
 });
 
-test('Ajv がないときは、理由と次にすることを 2 行で出し、設定の外れにしない', () => {
-  const dir = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'handover-noajv-'));
-  try {
-    fs.writeFileSync(path.join(dir, 'config.json'), '{}');
-    const script = fileURLToPath(new URL(`../${RENDER}`, import.meta.url));
-    const r = spawnSync(process.execPath, [script, '決まり/一式の設定.sql', `設定:=${path.join(dir, 'config.json')}`, `一式:=${dir}`], { encoding: 'utf8', env: { ...process.env, SKILL_DATA_CHECK_TOOLS: dir } });
-    assert.equal(r.status, 1);
-    // 2 つの文が、別の行の頭から始まることを見る
-    assert.match(r.stderr, /^理由: .*Ajv/m);
-    assert.match(r.stderr, /^ユーザーが次にすること: /m);
-    assert.doesNotMatch(r.stderr, /外れが/);
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
-});
-
 test('リンクを通して実行しても、引数を確かめる', () => {
   const r = runByLink(RENDER, ['決まり/一式の設定.sql']);
   assert.equal(r.status, 2, r.stdout + r.stderr);
@@ -224,7 +206,7 @@ test('リンクを通して実行しても、引数を確かめる', () => {
   assert.match(r.stderr, /^理由: /m);
 });
 
-test('一式のフォルダか設定を読めないときは、作り直しでなく、パスの直し方を案内する', { skip: AJV_SKIP }, () => {
+test('一式のフォルダか設定を読めないときは、作り直しでなく、パスの直し方を案内する', () => {
   const file = kit.config();
   const missing = path.join(kit.tmp, 'ない');
   for (const [args, word] of [[[file, missing], 'がない'], [[file, file], 'がフォルダでない'], [[missing, kit.dir], 'を JSON として読めない']]) {
@@ -234,7 +216,7 @@ test('一式のフォルダか設定を読めないときは、作り直しで�
   }
 });
 
-test('出典の URL が https:// で始まらないものと、一式のフォルダそのものを指すパスは不合格', { skip: AJV_SKIP }, () => {
+test('出典の URL が https:// で始まらないものと、一式のフォルダそのものを指すパスは不合格', () => {
   fails((c) => { c.注意事項[0].ツール[0]['出典の URL'] = ['https:foo']; }, '出典の URL');
   fails((c) => { c.見本.項目[0].パス = '.'; }, '/見本/項目/0/パス', '一式のフォルダそのものを指す');
 });

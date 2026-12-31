@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 決まり/make-fix-draft.sql の下書きが、選んだ案、変更の組、追加する指摘、直さない指摘の規則と理由を写し、画面のファイルを決められない指摘を分け、下書きのまま 決まり/e2eを動かす.json の行 check-fix-plan に合格し、直す指摘も直さない指摘もないときと読めないファイルで終了コード 1、呼び出しの誤りで 2 になるかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上のフォルダの 決まり/make-fix-draft.sql、受け渡しの止め.sql、shared/、決まり/e2eを動かす.json の行 check-fix-plan、sarif-findings.js と、同じフォルダの sarif-fixture.js、ajv-skip.mjs
+// 読むもの: 1 つ上のフォルダの 決まり/make-fix-draft.sql、受け渡しの止め.sql、shared/、決まり/e2eを動かす.json の行 check-fix-plan、sarif-findings.js と、同じフォルダの sarif-fixture.js
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -13,7 +13,6 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const require = createRequire(import.meta.url);
 const { toSarif, legacyItem } = require('../../../共通/scripts/tests/sarif-fixture.js');
@@ -59,7 +58,7 @@ const SEL = { fix: [3, 5], skip: [{ number: 8, reason: '' }], plans: { 3: 2 }, c
 // 標準エラーが、理由と次にすることの行を持つことを確かめるため
 const twoLines = (r) => assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/m);
 
-test('選んだ案、変更の組、追加する指摘、直さない指摘を写し、下書きのまま直しの案の確かめに合格する', { skip: AJV_SKIP }, () => {
+test('選んだ案、変更の組、追加する指摘、直さない指摘を写し、下書きのまま直しの案の確かめに合格する', () => {
   const c = setup(SEL);
   const r = c.run();
   assert.equal(r.status, 0, r.stderr);
@@ -77,7 +76,7 @@ test('選んだ案、変更の組、追加する指摘、直さない指摘を�
   assert.equal(check.status, 0, check.stderr);
 });
 
-test('関係する規則ごとに、返事の理由で、直さない指摘の行を作る', { skip: AJV_SKIP }, () => {
+test('関係する規則ごとに、返事の理由で、直さない指摘の行を作る', () => {
   const related = [{ rule_id: 'Colors-02', rule_line: 0, rule_viewpoint: '色', rule_quote: '', weight: '' }];
   const c = setup({ fix: [], skip: [{ number: 8, reason: '独自の表示' }], plans: {} }, (x) => (x.number === 8 ? { ...x, related_rules: related } : x));
   assert.equal(c.run().status, 0);
@@ -86,7 +85,7 @@ test('関係する規則ごとに、返事の理由で、直さない指摘の�
   assert.deepEqual(rows.map((r) => [r.rule, r.reason]), [[toFindings(toSarif(ITEMS, {}))[2].rule_id, '独自の表示'], ['Colors-02', '独自の表示']]);
 });
 
-test('画面のファイルを決められない指摘と、変更のファイルを読めない指摘を、すべての直しの組から外す', { skip: AJV_SKIP }, () => {
+test('画面のファイルを決められない指摘と、変更のファイルを読めない指摘を、すべての直しの組から外す', () => {
   const screen = { url: 'http://localhost/orders', width: [375], photo_area: '右上', file_guessed: true };
   for (const [more, sel, want] of [
     [{ ...screen, file: '' }, SEL, ['file が空', '右上', 'なし']],
@@ -105,7 +104,7 @@ test('画面のファイルを決められない指摘と、変更のファイ�
   }
 });
 
-test('直す指摘も直さない指摘もないときと、推し量っていないファイルを読めないときは 1、呼び出しの誤りと中身のない番号は 2 で、2 行を出す', { skip: AJV_SKIP }, () => {
+test('直す指摘も直さない指摘もないときと、推し量っていないファイルを読めないときは 1、呼び出しの誤りと中身のない番号は 2 で、2 行を出す', () => {
   const none = setup({ fix: [], skip: [], plans: {} }).run();
   assert.equal(none.status, 1);
   // 標準エラーの文に、外れた箇所か原因が出ることを確かめるため

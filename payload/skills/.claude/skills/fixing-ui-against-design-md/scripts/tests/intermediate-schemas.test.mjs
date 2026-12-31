@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: スクリプトの間で受け渡す JSON の形のファイル(references/ の、選んだ指摘、直す前の文、選んだ指摘の中身、直しの組、直しの案、残った箇所、元のファイルの一覧、手順の進め方の値、直さないと決めた箇所の一覧の記録)が、合う JSON を通し、欄の抜け、空の値、決まった値の外、形にない欄を、場所を指す行で止めることと、決まり/e2eを動かす.json の行 select-findings が書く 3 つの JSON が形に合うことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の 確かめる.mjs の形、決まり/表の受け渡し.sql、決まり/e2eを動かす.json の行 select-findings と、sarif-fixture.js と、references/ の上の 9 個の形のファイルと、.tools/node_modules の Ajv 一式(ajv-skip.mjs が、あるかを見る)
+// 読むもの: 1 つ上の 確かめる.mjs の形、決まり/表の受け渡し.sql、決まり/e2eを動かす.json の行 select-findings と、sarif-fixture.js と、references/ の上の 9 個の形のファイル
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -13,7 +13,6 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { openSqlite, register, runShape as checkShape } from '../../../共通/scripts/shared/確かめる.mjs';
 
 const { toSarif, legacyItem } = createRequire(import.meta.url)('../../../共通/scripts/tests/sarif-fixture.js');
@@ -83,7 +82,7 @@ const CASES = {
 };
 
 for (const [schema, { ok, ng }] of Object.entries(CASES)) {
-  test(`${schema}: 合う例を通し、外れる例を、場所を指す行で止める`, { skip: AJV_SKIP }, () => {
+  test(`${schema}: 合う例を通し、外れる例を、場所を指す行で止める`, () => {
     for (const v of ok) assert.deepEqual(check(schema, v), { code: 0, lines: [] });
     for (const [keys, v, where] of ng) {
       const r = check(schema, change(ok[0], keys, v));
@@ -93,7 +92,7 @@ for (const [schema, { ok, ng }] of Object.entries(CASES)) {
   });
 }
 
-test('直しの組の外れは、欄を指す行だけを 1 回ずつ持つ', { skip: AJV_SKIP }, () => {
+test('直しの組の外れは、欄を指す行だけを 1 回ずつ持つ', () => {
   fs.writeFileSync(file, JSON.stringify([{ ...INSERT, ほか: 1, insert_after: undefined }, { ...REPLACE, before: undefined }]));
   const lines = misfits(file, '直しの組');
   assert.ok(lines.includes('/1/before: 必須の欄がない。直し方: 欄を足す'), lines.join('\n'));
@@ -101,7 +100,7 @@ test('直しの組の外れは、欄を指す行だけを 1 回ずつ持つ', { 
   assert.ok(!lines.some((l) => l.includes('schema"')), lines.join('\n'));
 });
 
-test('決まり/e2eを動かす.json の行 select-findings が書く 3 つの JSON は、返事の形と指摘の種類によらず、形に合う', { skip: AJV_SKIP }, () => {
+test('決まり/e2eを動かす.json の行 select-findings が書く 3 つの JSON は、返事の形と指摘の種類によらず、形に合う', () => {
   const items = [
     legacyItem(1, '直す', { line: 3, line_end: 6, after_look: '文字が濃い', split: true }),
     legacyItem(2, 'できれば直す', { decision_needed: true, fix_after: ['x', ''], after_look: ['案 1 の見た目', '案 2 の見た目'], other_changes: [[], [{ file: 'b.css', before: 'y', occurrence: 1, after: '' }]] }),

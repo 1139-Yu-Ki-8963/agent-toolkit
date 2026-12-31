@@ -10,14 +10,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { writeJson } from '../見た目の差.mjs';
 import { fullItem, fullResult } from './fixtures.mjs';
 import { checkMasks } from './check-masks-run.mjs';
 
 const mask = (o = {}) => ({ url: '/clock', selector: '#t', file: 'src/clock.html', line: 2, quote: 'new Date()', ...o });
 
-test('決まり/隠す箇所の確かめ.sql は、終了コードで直せる外れと中止を分け、合うときだけ masks.json を書く', { skip: AJV_SKIP }, () => {
+test('決まり/隠す箇所の確かめ.sql は、終了コードで直せる外れと中止を分け、合うときだけ masks.json を書く', () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-masks-'));
   try {
     const repo = path.join(tmp, 'repo');
@@ -54,7 +53,7 @@ test('決まり/隠す箇所の確かめ.sql は、終了コードで直せる�
   }
 });
 
-test('安定しない画面すべてへの答えと、答えと隠す箇所の食い違いと、危ないセレクタを外れにする', { skip: AJV_SKIP }, () => {
+test('安定しない画面すべてへの答えと、答えと隠す箇所の食い違いと、危ないセレクタを外れにする', () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-masks-'));
   try {
     fs.mkdirSync(path.join(tmp, 'src'));

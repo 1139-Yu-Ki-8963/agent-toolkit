@@ -303,9 +303,9 @@ function approverName() {
 const today = () => nowIso().slice(0, 10);
 
 // ======== shape-guard
-// 目的: このスキルのスクリプトが作る JSON の値を、references/ の形のファイルで、確かめる.mjs の形 と同じ確かめ(Ajv)で確かめる部品。値を一時のファイルに書いて 確かめる.mjs の形 の run に渡し、外れた箇所を「<欄の場所>: <外れの内容>。直し方: <直し方>」の文の一覧にする。JSON をファイルに書く関数 writeShaped は、書いた直後のファイルを読み直して、同じ確かめをする。Ajv 一式が .tools/ にないときは、理由と次にすることを持つ止まる誤りを投げる
+// 目的: このスキルのスクリプトが作る JSON の値を、references/ の形のファイルで、確かめる.mjs の形 と同じ確かめで確かめる部品。値を一時のファイルに書いて 確かめる.mjs の形 の run に渡し、外れた箇所を「<欄の場所>: <外れの内容>。直し方: <直し方>」の文の一覧にする。JSON をファイルに書く関数 writeShaped は、書いた直後のファイルを読み直して、同じ確かめをする。形のファイルを読めないときは、理由と次にすることを持つ止まる誤りを投げる
 // 引数: なし(ほかのスクリプトが import して checkShape(<形の名前>, <値>) か writeShaped(<形の名前>, <書く先のパス>, <値>) を呼ぶ)。直接実行すると何もせず終了コード 0 で終わる
-// 読むもの: writeShaped が書いたファイル、../references/<形の名前>.schema.json、../.tools/node_modules(Ajv 一式。環境変数 SKILL_DATA_CHECK_TOOLS があるときはそのフォルダの node_modules)
+// 読むもの: writeShaped が書いたファイル、../references/<形の名前>.schema.json
 // 書くもの: writeShaped の引数の、書く先のパスのファイル。環境変数 TMPDIR の下の一時のファイル(確かめたあとに消す)
 // 終了コード: 0 は正常(部品として読み込まれたときは、呼び出し側のスクリプトが終了コードを決める)
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -318,7 +318,7 @@ function checkShape(name, data) {
     const file = path.join(dir, 'value.json');
     fs.writeFileSync(file, JSON.stringify(data));
     const r = run(schemaPath, file);
-    // 終了コード 2 は、形のファイルか確かめる JSON を読めない、または Ajv を読めない。理由は 確かめる.mjs の形 の文をそのまま使う
+    // 終了コード 2 は、形のファイルか確かめる JSON を読めない。理由は 確かめる.mjs の形 の文をそのまま使う
     if (r.code === 2) throw new LedgerError(1, `形の確かめを行えない(${r.lines.join(' ')})`, '中止せずに、AI が、step 1-2 の道具の確かめをもう一度行う。足りないツールがあるときは、step 1-3 で入れてよいかを 1 回だけ聞き、入れるなら step 1-4 で AI が入れて、止まったコマンドを実行し直して続ける。足りないツールがないときは、理由の行が指すファイルを直してから、もう一度実行する');
     return r.lines;
   } finally {
@@ -794,9 +794,9 @@ const verifyLedgerHtml = (html) => judgeSync({ rules: path.join(path.dirname(fil
 // ======== parse-sources
 // 目的: 設計の文書(.md、.markdown、.txt)を見出しの下の 1 文ごとの記載に、コード(JavaScript と TypeScript)を関数に、テストをテストケースに切り、文の指紋と番号の書き方を付けて、作業中の spec.db の entry_now、code_symbol、test_case、source_file に書く。探す範囲は、設計の文書とコードとテストの各フォルダの下の全階層で、node_modules/、.git/、.tools/ と、名前が「.」で始まるファイルとフォルダは除く。設計の文書のフォルダの読めない拡張子のファイルと、コードとテストのフォルダの読めない言語のソース(.py、.java など)は、状態「読めなかった」と理由を source_file に残し、コードとテストのフォルダのほかの拡張子のファイルは読み飛ばし、処理を止めない。要件の記載が 0 件のときだけ止まり(終了コード 1)、コードとテストが 0 件のときは、0 件のまま続ける
 // 引数: "<一時フォルダのパス>" --docs "<設計の文書のフォルダ>" --code "<コードのフォルダ>" --tests "<テストのフォルダ>" [--config "<文書の読み方の設定.json>"] [--prev "<前の回の spec.db>"]
-// 読むもの: 設計の文書、コード、テストのフォルダの下のファイル、設定のファイル、設定のファイルを受けたときの形のファイル ../references/文書の読み方の設定.schema.json と ../.tools/node_modules(Ajv 一式。環境変数 SKILL_DATA_CHECK_TOOLS があるときはそのフォルダの node_modules)、前の回の spec.db
+// 読むもの: 設計の文書、コード、テストのフォルダの下のファイル、設定のファイル、設定のファイルを受けたときの形のファイル ../references/文書の読み方の設定.schema.json、前の回の spec.db
 // 書くもの: <一時フォルダのパス>/spec.db(前の回の spec.db の写しに今の回を追加したもの。前の回がなければ新しい spec.db)。標準出力に JSON({"文書の記載の件数", "関数の件数", "テストケースの件数", "読めなかった資料の件数", "要件の記載の件数"})。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行。設定のファイルを受けたときは、環境変数 TMPDIR の下に、形を確かめる一時のファイルを作り、終わる前に消す
-// 終了コード: 0 は書いた。1 は要件の記載が 0 件か、前の回の spec.db がないのにコードかテストに仕様の番号があるか、フォルダと前の回の spec.db を読めないか、文書の読み方の設定が読めないか形に合わないか、設定の形を確かめる Ajv を読めない。2 は引数の誤り。5 は node:sqlite を使えない
+// 終了コード: 0 は書いた。1 は要件の記載が 0 件か、前の回の spec.db がないのにコードかテストに仕様の番号があるか、フォルダと前の回の spec.db を読めないか、文書の読み方の設定が読めないか形に合わない。2 は引数の誤り。5 は node:sqlite を使えない
 const DOC_EXT = new Set(['.md', '.markdown', '.txt']);
 const CODE_EXT = new Set(['.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx']);
 // 読めない言語のソースとして「読めなかった資料」に残す拡張子(ほかの言語は、関数の範囲を読む部品を言語ごとに追加する)

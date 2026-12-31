@@ -13,7 +13,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { STEPS } from '../next.mjs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', 'next.mjs');
@@ -66,7 +65,7 @@ test('step の定義の行き先は、すべて流れ.md の step か SKILL.md �
   }
 });
 
-test('続けて実行して SKILL.md の step で止まり、次の step と終了コード 0 を出し、ブラウザの置き場を後ろの step に渡す', { skip: AJV_SKIP }, () => {
+test('続けて実行して SKILL.md の step で止まり、次の step と終了コード 0 を出し、ブラウザの置き場を後ろの step に渡す', () => {
   const c = setup({
     'run-e2e-doctor.mjs': [{ code: 0, stdout: JSON.stringify({ 'ブラウザの入れ方': '環境の置き場を使う: /opt/browsers', 'doctor の終了コード': 0 }) }],
     'run-login-setup.mjs': [{ code: 0, stdout: JSON.stringify({ 'setup の終了コード': 0, '実行の方法の確認の結果': null }) }],
@@ -82,7 +81,7 @@ test('続けて実行して SKILL.md の step で止まり、次の step と終�
   assert.equal(values(c)['doctor の終了コード'], 0);
 });
 
-test('アプリのリポジトリと e2e のパスだけの引数で、3-3 と 4-7 と 5-27 と 5-34 と 6-1 を実行する', { skip: AJV_SKIP }, () => {
+test('アプリのリポジトリと e2e のパスだけの引数で、3-3 と 4-7 と 5-27 と 5-34 と 6-1 を実行する', () => {
   const c = setup({
     'prepare-e2e-workspace.mjs': [{ code: 0, stdout: JSON.stringify({ 書く先の比べた結果: [{ パス: path.join('x', 'e2e', 'info', '記録.json'), 結果: 'ない', この実行で書いた: true }] }) }],
     '決まり/check-users-env.sql.mjs': [{ code: 5, stdout: JSON.stringify({ users: { users: ['CLERK'] }, running: null }) }],
@@ -110,7 +109,7 @@ test('アプリのリポジトリと e2e のパスだけの引数で、3-3 と 4
   assert.equal(JSON.parse(r.stdout)['次の step'], '6-2');
 });
 
-test('スクリプトが中止の 2 行を出して 0 でない終了コードで終わると、その 2 行を写して終了コード 1 で終わる', { skip: AJV_SKIP }, () => {
+test('スクリプトが中止の 2 行を出して 0 でない終了コードで終わると、その 2 行を写して終了コード 1 で終わる', () => {
   const c = setup({ 'check-prep-passwords.mjs': [{ code: 6, stderr: 'ほかの行\n理由: users.env の利用者のパスワードが含まれる。\nユーザーが次にすること: 直してから、もう一度依頼する。\n' }] });
   const r = run(c, '5-16', '--set', `アプリのリポジトリのパス=${c.app}`);
   assert.equal(r.status, 1);
@@ -119,7 +118,7 @@ test('スクリプトが中止の 2 行を出して 0 でない終了コード�
   assert.equal(values(c)['書く先の比べた結果'], undefined, '中止したときは、出力から値を読まない');
 });
 
-test('スクリプトが中止の 2 行を出さないときは、step の番号とスクリプトの名前と終了コードの 2 行を出す', { skip: AJV_SKIP }, () => {
+test('スクリプトが中止の 2 行を出さないときは、step の番号とスクリプトの名前と終了コードの 2 行を出す', () => {
   const c = setup({ 'route-preparation-env.mjs': [{ code: 2, stderr: '読めない\n' }] });
   writeTmp(c, '準備情報.json', prepInfo);
   const r = run(c, '4-15', '--set', `アプリのリポジトリのパス=${c.app}`);
@@ -130,7 +129,7 @@ test('スクリプトが中止の 2 行を出さないときは、step の番号
   assert.match(r.stderr, /^ユーザーが次にすること: e2eを動かす\.mjs route-preparation-env の標準エラーを確かめてから、もう一度実行する。$/m);
 });
 
-test('ない物があって 127 で終わったときは、止まった step と 127 とない物の名前を出し、同じ step から呼び直せる', { skip: AJV_SKIP }, () => {
+test('ない物があって 127 で終わったときは、止まった step と 127 とない物の名前を出し、同じ step から呼び直せる', () => {
   const c = setup({
     'test-env node-version': [{ code: 127, stderr: '理由: ない物: node(版が合わない)。\nユーザーが次にすること: 聞いて入れる。\n' }, { code: 0, stdout: '22.22.3\n' }],
     '決まり/check-users-env.sql.mjs': [{ code: 5, stdout: JSON.stringify({ users: { users: [] }, running: null }) }],
@@ -156,7 +155,7 @@ test('SKILL.md の step の番号を渡すと終了コード 2 で、何も実�
   assert.equal(fs.existsSync(path.join(c.dir, 'calls.jsonl')), false);
 });
 
-test('足りない値は、終了コード 2 で、値の名前と --set の渡し方を出す', { skip: AJV_SKIP }, () => {
+test('足りない値は、終了コード 2 で、値の名前と --set の渡し方を出す', () => {
   const c = setup({});
   let r = run(c, '5-18');
   assert.equal(r.status, 2);
@@ -172,7 +171,7 @@ test('足りない値は、終了コード 2 で、値の名前と --set の渡�
   assert.match(r.stderr, /足りないファイル: .*準備情報\.json。渡し方: step 4-1 で/);
 });
 
-test('書く先の比べた結果は、最後に比べた結果を使い、この実行で書いた の印を残し、--written は印を持つパスにだけ付く', { skip: AJV_SKIP }, () => {
+test('書く先の比べた結果は、最後に比べた結果を使い、この実行で書いた の印を残し、--written は印を持つパスにだけ付く', () => {
   // 偽の出力は、e2e のフォルダのパスが決まってから書く
   const c = setup({});
   const info = path.join(c.e2e, 'info', '準備情報.json');
@@ -211,7 +210,7 @@ test('書く先の比べた結果は、最後に比べた結果を使い、こ�
   assert.deepEqual(v['info/準備情報.json'], { 結果: '同じ', この実行で書いた: true }, '「同じ」で比べ直しても印は残る');
 });
 
-test('上書きを聞く step で止まるときは、上書きするパスを表示に出し、5-1 には工程を渡さない', { skip: AJV_SKIP }, () => {
+test('上書きを聞く step で止まるときは、上書きするパスを表示に出し、5-1 には工程を渡さない', () => {
   const c = setup({ 'write-prep-templates.mjs': [{ code: 4, stdout: '上書き: lib/run-e2e.mjs\n' }] });
   writeTmp(c, '準備情報.json', prepInfo);
   const r = run(c, '5-1', '--set', `アプリのリポジトリのパス=${c.app}`);
@@ -223,7 +222,7 @@ test('上書きを聞く step で止まるときは、上書きするパスを�
   assert.equal(values(c)['書く先の比べた結果']['lib/run-e2e.mjs'].結果, '違う');
 });
 
-test('5-1 の比べた結果の「(プロジェクトが持つ。書かない)」の添え書きは、そのまま残す(step 5-28 が行き先を分けるため)', { skip: AJV_SKIP }, () => {
+test('5-1 の比べた結果の「(プロジェクトが持つ。書かない)」の添え書きは、そのまま残す(step 5-28 が行き先を分けるため)', () => {
   const c = setup({ 'write-prep-templates.mjs': [{ code: 0, stdout: JSON.stringify({ compared: { 'lib/users.mjs': '同じ(プロジェクトが持つ。書かない)', 'lib/run-e2e.mjs': '違う' }, written: ['lib/run-e2e.mjs'], parts: [], templateNewer: [] }) }] });
   writeTmp(c, '準備情報.json', prepInfo);
   const r = run(c, '5-1', '--set', `アプリのリポジトリのパス=${c.app}`);
@@ -232,7 +231,7 @@ test('5-1 の比べた結果の「(プロジェクトが持つ。書かない)�
   assert.equal(values(c)['書く先の比べた結果']['lib/run-e2e.mjs'].結果, '違う');
 });
 
-test('5-6 は、環境.facts の行「使う node のパスと版」の node のフォルダを渡す', { skip: AJV_SKIP }, () => {
+test('5-6 は、環境.facts の行「使う node のパスと版」の node のフォルダを渡す', () => {
   const c = setup({ 'install-e2e-and-deps.mjs': [{ code: 0 }] });
   writeTmp(c, '準備情報.json', prepInfo);
   writeTmp(c, '依存と e2e の入れ方.json', {});
@@ -242,7 +241,7 @@ test('5-6 は、環境.facts の行「使う node のパスと版」の node の
   assert.equal(calls(c)[0].args[2], '/opt/node22/bin');
 });
 
-test('5-10 が形に合わない(終了コード 1)ときは、欄ごとの行を「準備の確かめの違反」にして 5-11 で止まる', { skip: AJV_SKIP }, () => {
+test('5-10 が形に合わない(終了コード 1)ときは、欄ごとの行を「準備の確かめの違反」にして 5-11 で止まる', () => {
   const c = setup({ 'build-preparation-info.mjs': [{ code: 1, stdout: '$.categories.環境: 形が違う\n$.meta: 欄がない\n' }] });
   writeTmp(c, '準備情報.json', prepInfo);
   const r = run(c, '5-10', '--set', `アプリのリポジトリのパス=${c.app}`);
@@ -251,7 +250,7 @@ test('5-10 が形に合わない(終了コード 1)ときは、欄ごとの行�
   assert.deepEqual(values(c)['準備の確かめの違反'], ['$.categories.環境: 形が違う', '$.meta: 欄がない']);
 });
 
-test('一時フォルダの JSON を読めないときは、読めないファイルと渡し方を出して終了コード 2 で終わる', { skip: AJV_SKIP }, () => {
+test('一時フォルダの JSON を読めないときは、読めないファイルと渡し方を出して終了コード 2 で終わる', () => {
   const c = setup({});
   writeTmp(c, '準備情報.json', '{ 壊れた');
   const r = run(c, '5-1', '--set', `アプリのリポジトリのパス=${c.app}`);
@@ -265,7 +264,7 @@ test('一時フォルダの JSON を読めないときは、読めないファ�
   assert.match(b.stderr, /^読めないファイル: /m);
 });
 
-test('4-15 は使う利用者の種類を値にして 4-16 で止まり、4-17 は件数の JSON を値にして 4-18 で止まる', { skip: AJV_SKIP }, () => {
+test('4-15 は使う利用者の種類を値にして 4-16 で止まり、4-17 は件数の JSON を値にして 4-18 で止まる', () => {
   const c = setup({
     'route-preparation-env.mjs': [{ code: 5, stdout: '既にある利用者\n' }],
     'test-env measure-login': [{ code: 5, stdout: JSON.stringify({ ログイン: 'できなかった', 理由: '状態 401' }) }],
@@ -282,7 +281,7 @@ test('4-15 は使う利用者の種類を値にして 4-16 で止まり、4-17 �
   assert.equal(values(c)['ログインの前とあとの件数'], null, '前の回の件数を残さない');
 });
 
-test('4-19 は 1 万字の行の結果を値にして 4-20 へ進み、4-23 は step 4-24 の回答を渡す', { skip: AJV_SKIP }, () => {
+test('4-19 は 1 万字の行の結果を値にして 4-20 へ進み、4-23 は step 4-24 の回答を渡す', () => {
   const c = setup({
     'test-env long-rows': [{ code: 5, stdout: JSON.stringify({ 受け付けた: 'いいえ', 理由: '索引の大きさ' }) }],
     'route-preparation-env.mjs': [{ code: 5, stdout: '止めない\n' }],
@@ -298,7 +297,7 @@ test('4-19 は 1 万字の行の結果を値にして 4-20 へ進み、4-23 は 
   assert.equal(calls(c).filter((x) => x.args[0] === 'ask').at(-1).args.at(-1), '追加した');
 });
 
-test('--set 書く先の比べた結果に加える は、置き換えずにパスごとに追加し、印を残す', { skip: AJV_SKIP }, () => {
+test('--set 書く先の比べた結果に加える は、置き換えずにパスごとに追加し、印を残す', () => {
   const c = setup({ 'write-prep-templates.mjs': [{ code: 0, stdout: JSON.stringify({ compared: {}, written: [], parts: [], templateNewer: [] }) }] });
   writeTmp(c, '準備情報.json', prepInfo);
   writeTmp(c, '手順の進め方の値.json', { 書く先の比べた結果: { 'info/記録.json': { 結果: '違う', この実行で書いた: true } } });
@@ -311,7 +310,7 @@ test('--set 書く先の比べた結果に加える は、置き換えずにパ�
   assert.equal(values(c)['書く先の比べた結果に加える'], undefined);
 });
 
-test('--set が一覧にない名前を渡すと、終了コード 2 で、何も実行しない', { skip: AJV_SKIP }, () => {
+test('--set が一覧にない名前を渡すと、終了コード 2 で、何も実行しない', () => {
   const c = setup({});
   const r = run(c, '5-16', '--set', `アプリのリポジトリのパス=${c.app}`, '--set', '知らない値=1');
   assert.equal(r.status, 2);
@@ -320,7 +319,7 @@ test('--set が一覧にない名前を渡すと、終了コード 2 で、何�
   assert.equal(fs.existsSync(path.join(c.dir, 'calls.jsonl')), false);
 });
 
-test('4-6 は node のフォルダを渡し、4-13 と 4-14 は追加した結果と、追加できない件を除いたない利用者を値にする', { skip: AJV_SKIP }, () => {
+test('4-6 は node のフォルダを渡し、4-13 と 4-14 は追加した結果と、追加できない件を除いたない利用者を値にする', () => {
   const c = setup({
     'test-env node-version': [{ code: 0, stdout: '22.22.3\n' }],
     '決まり/check-users-env.sql.mjs': [{ code: 5, stdout: JSON.stringify({ users: { users: [] }, running: null }) }],
@@ -341,7 +340,7 @@ test('4-6 は node のフォルダを渡し、4-13 と 4-14 は追加した結�
   assert.equal(values(c)['追加した結果'][0].名前, 'TANAKA');
 });
 
-test('5-12 は、移し方のファイルがあるときだけ --migration を渡し、5-20 は示された置き場を渡す', { skip: AJV_SKIP }, () => {
+test('5-12 は、移し方のファイルがあるときだけ --migration を渡し、5-20 は示された置き場を渡す', () => {
   const c = setup({ '決まり/write-prep-decision-files.sql.mjs': [{ code: 6, stdout: '前の版の印: lib/data.ts\n' }, { code: 4, stdout: '上書き: lib/data.ts\n' }], 'run-e2e-doctor.mjs': [{ code: 5, stdout: JSON.stringify({ 'ブラウザの入れ方': '入れる', 'doctor の終了コード': 1 }) }] });
   writeTmp(c, '準備情報.json', prepInfo);
   writeTmp(c, '準備のファイルの決定.json', {});

@@ -1,7 +1,7 @@
 -- 目的: 一時フォルダの DESIGN.md の下書きを Google の検査の道具と決まりで検査した事実から、5 つの条件(lint の errors が 0、contrast-ratio の new が 0 件、既にある行の missing が 0 件、violations が 0 件、unreflected が 0 件)がすべて成り立つかを決める。決定の記録の値の決定は、既にある DESIGN.md の値より優先するので、決めたトークンの violations と、決めた値を指す既にある部品の分は数えない
 -- 使い方: node ../共通/scripts/shared/書き出す.mjs 決まり/check-design-md-draft.sql --事実 tool-facts.mjs tools:="<ツールのフォルダ>" tmp:="<一時フォルダ>" project:="<プロジェクトのフォルダ>" [last:=1](検査の指摘を直したあとの検査し直しのとき)
 -- 書くもの: <一時フォルダ>/検査の結果.json(標準出力と同じ中身)、lint-draft.json、lint-existing.json、lint-template.json、既にある行の期待.md。標準出力に JSON の 1 行(errors、warnings、errorFindings、contrast、decidedContrast、otherWarnings、missing、violations、unreflected、pass)
--- 終了コード: 0 は 5 つの条件がすべて成り立つ。5 は成り立たない条件がある(last なし)。1 は last で成り立たない条件があるか、決定の記録か画面の見た目の現状調査結果.json の形かつながりが外れた。2 は呼び出しの誤りか、検査できない(読むファイルがない、一時フォルダの JSON が形に合わない、既にある DESIGN.md か雛形を lint できない)。8 は前提ツールの Ajv 一式か @google/design.md がないか、壊れている
+-- 終了コード: 0 は 5 つの条件がすべて成り立つ。5 は成り立たない条件がある(last なし)。1 は last で成り立たない条件があるか、決定の記録か画面の見た目の現状調査結果.json の形かつながりが外れた。2 は呼び出しの誤りか、検査できない(読むファイルがない、一時フォルダの JSON が形に合わない、既にある DESIGN.md か雛形を lint できない)。8 は前提ツールの @google/design.md がないか、壊れている
 -- 先に: design-document.sql
 -- 2 つ以上の step が使う理由: 引数の違い
 CREATE TABLE 要る入力(名前 TEXT);
@@ -17,7 +17,7 @@ CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
     UNION ALL SELECT 1, 'tools、tmp、project がそろっていない。', NULL, 2 FROM 引数 WHERE '' IN (tools, tmp, project)
     UNION ALL SELECT 2, iif(在るか(p), 道(project, 'DESIGN.mdの決定の記録.json'), p) || ' がない。', 'もう一度依頼する。一時フォルダのファイルは、スキルが作り直す。', 2 FROM 引数, 下書きの道 WHERE NOT 在るか(p) OR NOT 在るか(道(project, 'DESIGN.mdの決定の記録.json'))
     UNION ALL SELECT 順, 名 || CASE WHEN 読み解く(全文(道)) IS NULL THEN '.json を読めない(' || t || ')。' WHEN json_extract(外れ, '$.code') = 1 THEN '.json が形のファイル ' || 名 || '.schema.json に合わない(' || t || ')。' ELSE '.json を形のファイル ' || 名 || '.schema.json で確かめられない(' || t || ')。' END,
-      iif(regexp('Ajv を入れていない|Ajv 一式を読めない', ifnull(json_extract(外れ, '$.lines[0]'), '')), '前提ツールを入れてよいかを 1 回だけ聞き、入れて、同じコマンドを実行し直して続ける(SKILL.md の全体の決まりの「終了コード 8」)。', 'もう一度依頼する。一時フォルダのファイルは、スキルが作り直す。'), iif(regexp('Ajv を入れていない|Ajv 一式を読めない', ifnull(json_extract(外れ, '$.lines[0]'), '')), 8, 2)
+      'もう一度依頼する。一時フォルダのファイルは、スキルが作り直す。', 2
       FROM (SELECT *, (SELECT group_concat(value, '、' ORDER BY key) FROM json_each(外れ, '$.lines') WHERE key < 3) AS t FROM 一時) WHERE json_extract(外れ, '$.code') <> 0
     UNION ALL SELECT 4, json_extract(j, '$.reason'), json_extract(j, '$.next'), 1 FROM 事実 WHERE 名 = '入力の中止'
     UNION ALL SELECT 5, iif(l, 'DESIGN.md の下書きが、Google の検査の道具とスクリプトの検査を通らない(', 'DESIGN.md の下書きを Google の検査の道具で検査できない(') || json_extract(j, '$.誤り') || ')。', iif(具, '前提ツールを入れてよいかを 1 回だけ聞き、入れて、同じコマンドを実行し直して続ける(SKILL.md の全体の決まりの「終了コード 8」)。', p || ' を確かめてから、もう一度依頼する。'), iif(具, 8, 2 - l) FROM (SELECT *, ifnull(json_extract(j, '$.道具'), 0) AS 具, last AND j -> '$.lint' IS NULL AND j -> '$.道具' IS NULL AS l FROM 事実, 引数), 下書きの道 WHERE 名 = '下書き' AND json_extract(j, '$.誤り') IS NOT NULL

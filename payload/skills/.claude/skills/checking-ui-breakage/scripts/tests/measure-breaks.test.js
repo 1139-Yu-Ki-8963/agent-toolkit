@@ -567,7 +567,7 @@ const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
     });
     await t('--check は、tools.package.json の 8 つの道具のどれでも、入っていて版が一致するかを見る。版が違う、ないものは終了コード 1、一覧にない名前は 2', () => {
       const fake = fs.mkdtempSync(path.join(tmp, 'ck-')), vers = require('../../assets/tools.package.json').dependencies;
-      for (const n of ['mustache', 'ajv', 'ajv-formats', 'ajv-keywords', 'parse5', 'es-module-lexer']) {
+      for (const n of ['mustache', 'parse5', 'es-module-lexer']) {
         assert.strictEqual(run(['--check', fake, n]).status, 1, n + ' ない');
         fs.mkdirSync(path.join(fake, 'node_modules', n), { recursive: true });
         fs.writeFileSync(path.join(fake, 'node_modules', n, 'package.json'), JSON.stringify({ version: '0.0.1' }));

@@ -1,12 +1,11 @@
 #!/usr/bin/env node
 // 目的: sarif-findings.js の、指摘の識別、つながり、引用の合否(決まり/指摘の識別.sql、共通の つながり.sql と 引用.sql)が、合う件で外れなし、外れる件で欄の場所つきの行を返すことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の sarif-findings.js と 決まり/指摘の識別.sql、sarif-fixture.js、.tools/node_modules の Ajv 一式(ajv-skip.mjs が、あるかを見る)
+// 読むもの: 1 つ上の sarif-findings.js と 決まり/指摘の識別.sql、sarif-fixture.js
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 require('../../../共通/scripts/tests/テストの準備.js');
 const test = require("node:test");
-const { AJV_SKIP } = require("./ajv-skip.mjs");
 const assert = require("node:assert/strict");
 const fs = require("fs");
 const os = require("os");
@@ -20,7 +19,7 @@ process.on("exit", () => fs.rmSync(tmp, { recursive: true, force: true }));
 const project = makeProject(tmp);
 const w = (name, v) => { const p = path.join(tmp, name); fs.writeFileSync(p, JSON.stringify(v)); return p; };
 
-test("linkLines は、つながりの一覧の番号が先のファイルにあれば外れなし、なければ欄の場所つきの行を返す(指摘の一覧の規則の番号が DESIGN.md にあること)", { skip: AJV_SKIP }, () => {
+test("linkLines は、つながりの一覧の番号が先のファイルにあれば外れなし、なければ欄の場所つきの行を返す(指摘の一覧の規則の番号が DESIGN.md にあること)", () => {
   const s = toSarif([legacyItem(1, "直す")], { project });
   const ok = V.linkLines("指摘の一覧", s, { "DESIGN.md": path.join(project, "DESIGN.md") }, tmp);
   assert.deepEqual(ok, []);

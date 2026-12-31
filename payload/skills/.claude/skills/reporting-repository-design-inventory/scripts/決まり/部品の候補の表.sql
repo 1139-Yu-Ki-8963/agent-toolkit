@@ -14,14 +14,14 @@ CREATE TABLE 一覧の外れ AS SELECT 組, i, '/' || 組名 || '/' || i || '/' 
 DELETE FROM 一覧の外れ WHERE t IS NULL;
 CREATE TABLE 一覧 AS SELECT 名, j FROM 一覧の元 WHERE 形 ->> 'code' = 0 AND フォルダか(案件) AND NOT EXISTS(SELECT 1 FROM 一覧の外れ);
 CREATE VIEW 一覧の中止(理由, 直し方, 終了) AS SELECT 道 || ' の' || 何 || iif(読めない, '合うかを確かめられない', '合わない') || '(' || 行 || ')。',
-    CASE WHEN 道具 THEN '前提ツールを入れてよいかを 1 回だけ聞き、入れて、同じコマンドを実行し直して続ける(SKILL.md の全体の決まりの「終了コード 8」)。' WHEN 読めない THEN '挙がったファイルを読めるかを確かめてから、もう一度実行する。' WHEN 名 = '部品の候補' THEN 'リファレンスの「結果の形」の章のとおりに、候補の JSON を直してから、同じコマンドをもう一度実行する。' ELSE 'プロジェクトのファイルを変えていないかを確かめ、step 3-2 を行い直してから、もう一度実行する。' END, CASE WHEN 道具 THEN 8 WHEN 名 = '部品の候補' AND NOT 読めない THEN 1 ELSE 2 END
-  FROM (SELECT 名, 道, '形が' 何, 形 ->> 'code' = 2 読めない, regexp('Ajv を入れていない|Ajv 一式を読めない', ifnull(形 ->> '$.lines[0]', '')) 道具, (SELECT group_concat(value, '、' ORDER BY key) FROM json_each(形, '$.lines') WHERE key < 20) 行 FROM 一覧の元 WHERE 形 ->> 'code' > 0
-    UNION ALL SELECT 名, 道, '引用が', 1, 0, '基準フォルダ ' || 案件 || ' がない。直し方: フォルダのパスを直す' FROM 一覧の元 WHERE 形 ->> 'code' = 0 AND NOT フォルダか(案件)
-    UNION ALL SELECT 名, 道, '引用が', 0, 0, (SELECT group_concat(t, '、' ORDER BY 組, i) FROM (SELECT * FROM 一覧の外れ ORDER BY 組, i LIMIT 20)) FROM 一覧の元 WHERE EXISTS(SELECT 1 FROM 一覧の外れ));
+    CASE WHEN 読めない THEN '挙がったファイルを読めるかを確かめてから、もう一度実行する。' WHEN 名 = '部品の候補' THEN 'リファレンスの「結果の形」の章のとおりに、候補の JSON を直してから、同じコマンドをもう一度実行する。' ELSE 'プロジェクトのファイルを変えていないかを確かめ、step 3-2 を行い直してから、もう一度実行する。' END, CASE WHEN 名 = '部品の候補' AND NOT 読めない THEN 1 ELSE 2 END
+  FROM (SELECT 名, 道, '形が' 何, 形 ->> 'code' = 2 読めない, (SELECT group_concat(value, '、' ORDER BY key) FROM json_each(形, '$.lines') WHERE key < 20) 行 FROM 一覧の元 WHERE 形 ->> 'code' > 0
+    UNION ALL SELECT 名, 道, '引用が', 1, '基準フォルダ ' || 案件 || ' がない。直し方: フォルダのパスを直す' FROM 一覧の元 WHERE 形 ->> 'code' = 0 AND NOT フォルダか(案件)
+    UNION ALL SELECT 名, 道, '引用が', 0, (SELECT group_concat(t, '、' ORDER BY 組, i) FROM (SELECT * FROM 一覧の外れ ORDER BY 組, i LIMIT 20)) FROM 一覧の元 WHERE EXISTS(SELECT 1 FROM 一覧の外れ));
 CREATE VIEW 調査の中止(理由, 直し方, 終了) AS SELECT 古い形 ->> 'reason', 古い形 ->> 'next', iif(動作 = '調査結果', 1, 2) FROM 調査, 引 WHERE 古い形 IS NOT NULL
   UNION ALL SELECT CASE WHEN 読めない THEN 道 || ' を確かめられない(' || 三 || ')。' WHEN 動作 = '調査結果' THEN '画面の見た目の現状調査結果.json が形に合わない(' || 五 || iif(数 > 5, 'ほか ' || (数 - 5) || ' 件', '') || ')。' WHEN 番 THEN 道 || ' の引用の番号が、引用の一覧と合わない(' || 三 || ')。' ELSE 道 || ' が形のファイルに合わない(' || 三 || ')。' END,
-    iif(道具, '前提ツールを入れてよいかを 1 回だけ聞き、入れて、同じコマンドを実行し直して続ける(SKILL.md の全体の決まりの「終了コード 8」)。', 'reporting-repository-design-inventory で画面の見た目の現状調査を流し直す。画面で測った値も使うときは、続けて reporting-measured-screen-appearance を流す。そのあとに、もう一度依頼する。'), CASE WHEN 道具 THEN 8 WHEN 動作 = '調査結果' AND NOT 読めない THEN 1 ELSE 2 END
-    FROM (SELECT 動作, 道, 読めない, 道具, 番, json_array_length(行) 数, (SELECT group_concat(value, '、' ORDER BY key) FROM json_each(行) WHERE key < 3) 三, (SELECT group_concat(value, '、' ORDER BY key) FROM json_each(行) WHERE key < 5) 五 FROM (SELECT 動作, 道, 形 ->> 'code' = 2 読めない, regexp('Ajv を入れていない|Ajv 一式を読めない', ifnull(形 ->> '$.lines[0]', '')) 道具, 形 ->> 'code' = 0 番, iif(形 ->> 'code' = 0, 番号の外れ, 形 -> 'lines') 行 FROM 調査, 引 WHERE 古い形 IS NULL AND 戻した形 IS NULL AND 形 IS NOT NULL))
+    'reporting-repository-design-inventory で画面の見た目の現状調査を流し直す。画面で測った値も使うときは、続けて reporting-measured-screen-appearance を流す。そのあとに、もう一度依頼する。', CASE WHEN 動作 = '調査結果' AND NOT 読めない THEN 1 ELSE 2 END
+    FROM (SELECT 動作, 道, 読めない, 番, json_array_length(行) 数, (SELECT group_concat(value, '、' ORDER BY key) FROM json_each(行) WHERE key < 3) 三, (SELECT group_concat(value, '、' ORDER BY key) FROM json_each(行) WHERE key < 5) 五 FROM (SELECT 動作, 道, 形 ->> 'code' = 2 読めない, 形 ->> 'code' = 0 番, iif(形 ->> 'code' = 0, 番号の外れ, 形 -> 'lines') 行 FROM 調査, 引 WHERE 古い形 IS NULL AND 戻した形 IS NULL AND 形 IS NOT NULL))
   UNION ALL SELECT '画面の見た目の現状調査結果.json の引用を確かめられない(基準フォルダ ' || プロジェクト || ' がない。直し方: フォルダのパスを直す)。', '基準フォルダのパスを確かめて直してから、もう一度実行する。', 2 FROM 引 WHERE 動作 = '調査結果' AND NOT フォルダか(プロジェクト);
 CREATE TABLE 候補(順 INTEGER PRIMARY KEY, 識別 TEXT, 番号 INTEGER, 名前 TEXT, f TEXT, n INTEGER, q TEXT, 理由 TEXT, ハッシュ TEXT);
 -- 中身のハッシュは、ユーザーが見て答えた、名前、場所、引用、理由から作る

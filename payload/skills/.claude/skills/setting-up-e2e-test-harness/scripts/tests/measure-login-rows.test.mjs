@@ -14,7 +14,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'test-env.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'measure-login-rows-'));
@@ -66,7 +65,7 @@ const listen = async (t) => {
   return `http://127.0.0.1:${server.address().port}/login`;
 };
 
-test('ログインの手段の決まり: 合えば 0、「決まらない」と、利用者とコマンドの食い違いと、環境変数で受けないコマンドは 1', { skip: AJV_SKIP }, async () => {
+test('ログインの手段の決まり: 合えば 0、「決まらない」と、利用者とコマンドの食い違いと、環境変数で受けないコマンドは 1', async () => {
   const url = 'http://127.0.0.1:1/login';
   assert.equal((await check(wj('ok.json', temp(url)))).status, 0);
   const undecided = await check(wj('u.json', temp('決まらない')));
@@ -78,7 +77,7 @@ test('ログインの手段の決まり: 合えば 0、「決まらない」と�
   assert.equal((await check(wj('x.json', { 利用者: '一時の利用者' }))).status, 1);
 });
 
-test('一時の利用者でログインし、増えた表と件数を出し、利用者を消し、パスワードを出さない', { skip: AJV_SKIP }, async (t) => {
+test('一時の利用者でログインし、増えた表と件数を出し、利用者を消し、パスワードを出さない', async (t) => {
   const url = await listen(t);
   if (!url) return;
   const r = await run(wj('info.json', info('sqlite', dbFile)), wj('w.json', temp(url)), e2e);
@@ -89,7 +88,7 @@ test('一時の利用者でログインし、増えた表と件数を出し、�
   assert.equal(sql('SELECT id FROM users').length, 0);
 });
 
-test('project の DB は、件数を数えるコマンドで数える', { skip: AJV_SKIP }, async (t) => {
+test('project の DB は、件数を数えるコマンドで数える', async (t) => {
   const url = await listen(t);
   if (!url) return;
   const counts = { logins: node("process.stdout.write(String(d.prepare('SELECT count(*) n FROM logins').get().n))") };
@@ -98,7 +97,7 @@ test('project の DB は、件数を数えるコマンドで数える', { skip: 
   assert.deepEqual(JSON.parse(r.stdout).増えた表, { logins: 1 });
 });
 
-test('応答がないときと、追加するコマンドが失敗したときは 5 で理由を持ち、追加した利用者を残さない', { skip: AJV_SKIP }, async () => {
+test('応答がないときと、追加するコマンドが失敗したときは 5 で理由を持ち、追加した利用者を残さない', async () => {
   const i = wj('info5.json', info('sqlite', dbFile));
   const r = await run(i, wj('w5.json', temp('http://127.0.0.1:1/login')), e2e);
   assert.equal(r.status, 5, r.stderr);
@@ -108,7 +107,7 @@ test('応答がないときと、追加するコマンドが失敗したとき�
   assert.equal(add.status, 5); assert.match(JSON.parse(add.stdout).理由, /終了コードが 3/);
 });
 
-test('既にある利用者のパスワードを出さず、users.env にない名前と、ない DB のファイルと、引数の誤りは 2', { skip: AJV_SKIP }, async () => {
+test('既にある利用者のパスワードを出さず、users.env にない名前と、ない DB のファイルと、引数の誤りは 2', async () => {
   const real = (name) => temp('http://127.0.0.1:1/login', { 利用者: '既にある利用者', 名前: name, 追加するコマンド: [], 消すコマンド: [] });
   const i = wj('info7.json', info('sqlite', dbFile));
   const r = await run(i, wj('w7.json', real('STAFF')), e2e);

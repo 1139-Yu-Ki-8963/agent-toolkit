@@ -12,7 +12,6 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { collect, lintUnit, uiFoldersIn } from '../common.mjs';
 import { DESIGN_MD, writeExternal, writeProject, writeSarif } from '../make-sample.mjs';
 import { StopError, readJson, writeJson } from '../common.mjs';
@@ -29,7 +28,7 @@ test('lintUnit は、引用符の中と色の値と数値を <値> にして、�
   assert.equal(lintUnit('color #333 は使えない'), lintUnit('color #444444 は使えない'));
 });
 
-test('突き合わせの指摘の一覧を回に取り込み、同じ結果をもう一度渡しても回は増えない', { skip: AJV_SKIP }, () => {
+test('突き合わせの指摘の一覧を回に取り込み、同じ結果をもう一度渡しても回は増えない', () => {
   const { project, rec } = fresh('a');
   const folder = writeSarif(project, '2026-12-18-1030', 1, [css], ruleLines);
   const first = collect(project, rec, { ui: [folder] });
@@ -44,7 +43,7 @@ test('突き合わせの指摘の一覧を回に取り込み、同じ結果を�
   assert.equal(readJson(path.join(rec, '指摘の回の記録.json')).回.length, 1);
 });
 
-test('前の回の写しと、直さないと決めた指摘は、数えない', { skip: AJV_SKIP }, () => {
+test('前の回の写しと、直さないと決めた指摘は、数えない', () => {
   const { project, rec } = fresh('b');
   const folder = writeSarif(project, '2026-12-18-1030', 1, [css, { ...css, file: 'src/b.css', quote: 'color: #444444;' }], ruleLines);
   const file = path.join(folder, '指摘の一覧.json');
@@ -56,7 +55,7 @@ test('前の回の写しと、直さないと決めた指摘は、数えない',
   assert.equal(readJson(path.join(rec, '指摘の回の記録.json')).回[0].指摘.length, 0);
 });
 
-test('今のファイルにない引用は止め、--除く で外せる。日付の形でない結果のフォルダは止める', { skip: AJV_SKIP }, () => {
+test('今のファイルにない引用は止め、--除く で外せる。日付の形でない結果のフォルダは止める', () => {
   const { project, rec } = fresh('c');
   const folder = writeSarif(project, '2026-12-18-1030', 1, [{ ...css, quote: 'color: #999999;' }], ruleLines);
   assert.throws(() => collect(project, rec, { ui: [folder] }), (e) => e instanceof StopError && e.code === 1 && /--除く ui-/.test(e.fix));
@@ -69,7 +68,7 @@ test('今のファイルにない引用は止め、--除く で外せる。日�
 
 function e0(f) { try { f(); } catch (e) { return e; } return null; }
 
-test('axe-core の外部の検査の指摘を、単位つきの回に取り込む', { skip: AJV_SKIP }, () => {
+test('axe-core の外部の検査の指摘を、単位つきの回に取り込む', () => {
   const { project, rec } = fresh('d');
   const file = path.join(project, 'axe.json');
   writeExternal(file, '2026-12-18T11:00', 'color-contrast');
@@ -80,7 +79,7 @@ test('axe-core の外部の検査の指摘を、単位つきの回に取り込�
   assert.equal(run.指摘[0].画面の指摘, true);
 });
 
-test('lint のパッケージがないときは 9、ほかの理由で動かないときは 2', { skip: AJV_SKIP }, () => {
+test('lint のパッケージがないときは 9、ほかの理由で動かないときは 2', () => {
   const { project, rec } = fresh('lint-9');
   fs.mkdirSync(path.join(project, '.design-md-lint'));
   const put = (text, code = 1) => fs.writeFileSync(path.join(project, '.design-md-lint', 'check-file.mjs'), `console.error(${JSON.stringify(text)}); process.exit(${code});`);
@@ -96,7 +95,7 @@ test('lint のパッケージがないときは 9、ほかの理由で動かな�
   assert.throws(() => collect(project, rec, { lint: true }), (e) => e instanceof StopError && e.code === 2);
 });
 
-test('lint の検査は、check-file.mjs の標準エラーの行を読み、lint の仕組みがないときは止まる', { skip: AJV_SKIP }, () => {
+test('lint の検査は、check-file.mjs の標準エラーの行を読み、lint の仕組みがないときは止まる', () => {
   const { project, rec } = fresh('e');
   assert.throws(() => collect(project, rec, { lint: true }), (e) => e instanceof StopError && e.code === 2 && /setting-up-design-md-lint-hook/.test(e.fix));
   fs.mkdirSync(path.join(project, '.design-md-lint'));
@@ -115,7 +114,7 @@ test('lint の検査は、check-file.mjs の標準エラーの行を読み、lin
   assert.equal(run.指摘[0].引用, 'color: #333333;');
 });
 
-test('--ui-root は、結果の置き場の直下の、日時の名前で指摘の一覧.json を持つフォルダだけを、名前の順に取り込む。0 件のときは止まる', { skip: AJV_SKIP }, () => {
+test('--ui-root は、結果の置き場の直下の、日時の名前で指摘の一覧.json を持つフォルダだけを、名前の順に取り込む。0 件のときは止まる', () => {
   const { project, rec } = fresh('f');
   writeSarif(project, '2026-12-19-0900', 2, [{ ...css, file: 'src/b.css', quote: 'color: #444444;' }], ruleLines);
   writeSarif(project, '2026-12-18-1030', 1, [css], ruleLines);
@@ -163,7 +162,7 @@ function assertAllCollected(project, rec, { folder, results }) {
   return run.指摘;
 }
 
-test('指紋の名前が 3 種類ある一覧の指摘を、1 件も落とさずに取り込む', { skip: AJV_SKIP }, () => {
+test('指紋の名前が 3 種類ある一覧の指摘を、1 件も落とさずに取り込む', () => {
   const { project, rec } = fresh('g');
   const placed = placeThreeNames(project);
   assert.deepEqual(namesOf(placed.results), ['fileLine/v1', 'fileQuote/v1', 'screenPlace/v1']);
@@ -176,7 +175,7 @@ test('指紋の名前が 3 種類ある一覧の指摘を、1 件も落とさず
   assert.deepEqual(found.map((f) => [f.行, f.引用]), [[null, null], [2, 'color: #333333;'], [null, null], [null, null], [1, '<input name="title">'], [2, '<input name="nick">']]);
 });
 
-test('行だけで識別する指摘が同じファイルに 2 件あるときは、2 箇所と数え、同じ行の指摘は 1 箇所と数える', { skip: AJV_SKIP }, () => {
+test('行だけで識別する指摘が同じファイルに 2 件あるときは、2 箇所と数え、同じ行の指摘は 1 箇所と数える', () => {
   const { project, rec } = fresh('k');
   const { folder } = placeThreeNames(project, (results) => {
     const base = results.find((r) => r.partialFingerprints['fileLine/v1']);
@@ -196,7 +195,7 @@ test('行だけで識別する指摘が同じファイルに 2 件あるとき�
   assert.equal(unit.箇所数, 7);
 });
 
-test('前の版の、指紋の名前が fileQuote/v1 だけの一覧も、1 件も落とさずに取り込む', { skip: AJV_SKIP }, () => {
+test('前の版の、指紋の名前が fileQuote/v1 だけの一覧も、1 件も落とさずに取り込む', () => {
   const { project, rec } = fresh('h');
   const placed = placeThreeNames(project, (results) => {
     // 前の版は、どの作り方の指紋も fileQuote/v1 の名前で書くので、名前のあとの 32 桁を残して名前をそろえる
@@ -206,13 +205,13 @@ test('前の版の、指紋の名前が fileQuote/v1 だけの一覧も、1 件�
   assertAllCollected(project, rec, placed);
 });
 
-test('引用が今のファイルと合わない画面の指摘は、推し量ったファイルのときだけ取り込み、決まったファイルのときは止める', { skip: AJV_SKIP }, () => {
+test('引用が今のファイルと合わない画面の指摘は、推し量ったファイルのときだけ取り込み、決まったファイルのときは止める', () => {
   const { project, rec } = fresh('i');
   const { folder } = placeThreeNames(project, (results) => { results.find((r) => r.properties['画面']?.file_guessed).properties['画面'].file_guessed = false; });
   assert.throws(() => collect(project, rec, { ui: [folder] }), (e) => e instanceof StopError && e.code === 1 && e.message.includes('src/b.css:9'));
 });
 
-test('名前が決まった 3 種類でない指紋と、指紋のない指摘と、指紋を 2 つ持つ指摘は、形の外れで止める', { skip: AJV_SKIP }, () => {
+test('名前が決まった 3 種類でない指紋と、指紋のない指摘と、指紋を 2 つ持つ指摘は、形の外れで止める', () => {
   const { project, rec } = fresh('j');
   const hash = 'a'.repeat(32);
   for (const prints of [{ 'other/v1': `other/v1:${hash}` }, {}, { 'fileQuote/v1': `fileQuote/v1:${hash}`, 'fileLine/v1': `fileLine/v1:${hash}` }, { 'fileLine/v1': `screenPlace/v1:${hash}` }]) {

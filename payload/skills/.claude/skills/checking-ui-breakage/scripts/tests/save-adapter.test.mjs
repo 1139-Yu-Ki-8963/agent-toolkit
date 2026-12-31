@@ -11,7 +11,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -53,7 +52,7 @@ test('点検の道が「DB」でないときは何もせず、作る範囲が短
   }
 });
 
-test('初回は、準備情報の記録の違いで 4 を返して何も書かず、--answer overwrite でアダプタと記録と合わせ方を写して記録を書き、work/worst-case/ を消す', { skip: AJV_SKIP }, () => {
+test('初回は、準備情報の記録の違いで 4 を返して何も書かず、--answer overwrite でアダプタと記録と合わせ方を写して記録を書き、work/worst-case/ を消す', () => {
   const s = setup({});
   try {
     fs.writeFileSync(path.join(s.tmp, 'adapter-notes.json'), JSON.stringify({ hooks: [{ name: 'afterOpen', what: '開いたあと 1.5 秒待つ' }] }));
@@ -80,7 +79,7 @@ test('初回は、準備情報の記録の違いで 4 を返して何も書か�
   }
 });
 
-test('中身の違うアダプタがあるときは 4 で一覧を出し、--answer keep は何も写さず記録も書かずに work/worst-case/ を消す。違うものがないときは、聞かずにないファイルだけを写す', { skip: AJV_SKIP }, () => {
+test('中身の違うアダプタがあるときは 4 で一覧を出し、--answer keep は何も写さず記録も書かずに work/worst-case/ を消す。違うものがないときは、聞かずにないファイルだけを写す', () => {
   const s = setup({});
   try {
     fs.mkdirSync(s.screens, { recursive: true });
@@ -116,7 +115,7 @@ test('中身の違うアダプタがあるときは 4 で一覧を出し、--ans
   }
 });
 
-test('--answer unasked(使う人に聞けなかったとき)は、keep と同じく何も写さず記録も書かずに work/worst-case/ を消し、追加しなかったものと追加する方法の塊を一時フォルダの adapter-unasked.txt に書く', { skip: AJV_SKIP }, () => {
+test('--answer unasked(使う人に聞けなかったとき)は、keep と同じく何も写さず記録も書かずに work/worst-case/ を消し、追加しなかったものと追加する方法の塊を一時フォルダの adapter-unasked.txt に書く', () => {
   const s = setup({});
   try {
     fs.writeFileSync(path.join(s.tmp, 'adapter-notes.json'), JSON.stringify({ hooks: [{ name: 'afterOpen', what: '開いたあと 1.5 秒待つ' }] }));
@@ -132,7 +131,7 @@ test('--answer unasked(使う人に聞けなかったとき)は、keep と同じ
   }
 });
 
-test('前の版の準備情報の識別と番号と空の字を補うだけの違いでは、聞かずに 0 で終わり、準備情報を書き換えない。記録を書くときは、「なし」を入れた欄の「警告: 」の行を出す', { skip: AJV_SKIP }, () => {
+test('前の版の準備情報の識別と番号と空の字を補うだけの違いでは、聞かずに 0 で終わり、準備情報を書き換えない。記録を書くときは、「なし」を入れた欄の「警告: 」の行を出す', () => {
   const s = setup({});
   try {
     const file = path.join(s.kit, 'info', '準備情報.json');
@@ -157,7 +156,7 @@ test('前の版の準備情報の識別と番号と空の字を補うだけの�
   }
 });
 
-test('準備情報の部品の記録の形が違うときは、何も写さずに 2 で止まり、原因ごとの直し方を出す', { skip: AJV_SKIP }, () => {
+test('準備情報の部品の記録の形が違うときは、何も写さずに 2 で止まり、原因ごとの直し方を出す', () => {
   const s = setup({});
   try {
     fs.writeFileSync(path.join(s.kit, 'info', '準備情報.json'), JSON.stringify({ プロジェクトが持つ部品: [{ file: 'lib/a.ts', template: 'なし', version: 'なし', wrote: 'x', lastCheck: 'たぶん' }] }));

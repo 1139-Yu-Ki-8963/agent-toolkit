@@ -12,7 +12,6 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', 'count-flows.mjs');
@@ -60,51 +59,51 @@ const failed = (flows, ...words) => {
 };
 const summary = (out) => out.filter((c) => c['数える']).map((c) => [c['流れ'], c['区分'], c['種類']]);
 
-test('承認する人が 3 人のとき、差戻しが 3 件要り、差し戻せない人は「できない操作」に書くと通る', { skip: AJV_SKIP }, () => {
+test('承認する人が 3 人のとき、差戻しが 3 件要り、差し戻せない人は「できない操作」に書くと通る', () => {
   assert.equal(passed(base()).filter((c) => c['数える']).length, 4);
   failed([order(), back('係長'), back('課長')], '承認する人「部長」');
   passed([order(), back('係長'), back('課長')], [{ 承認する人: '部長', 操作: '差戻し', 出典: source }]);
   failed([order(), flow('差戻し', { 承認する人: APPROVERS })], '差し戻す人 1 人につき 1 件');
 });
 
-test('最後の承認で動く処理が 2 つあると、承認の順 1 件と処理と連携 2 件になり、処理を段に入れると外れになる', { skip: AJV_SKIP }, () => {
+test('最後の承認で動く処理が 2 つあると、承認の順 1 件と処理と連携 2 件になり、処理を段に入れると外れになる', () => {
   const out = passed([...base(), linked('出荷の依頼', { 相手: ['倉庫システム', 'メール'] }), linked('在庫の記録を戻す')]);
   assert.deepEqual(summary(out).filter(([, , k]) => k === '主要'), [['承認の順', '内部結合', '主要'], ['出荷の依頼', '外部結合', '主要'], ['在庫の記録を戻す', '内部結合', '主要']]);
   const withProcess = order({ 段: [...order().段, { 名前: '在庫を戻す処理', 種類: '処理' }] });
   failed([withProcess, ...APPROVERS.map(back)], '在庫を戻す処理', '承認する段でない');
 });
 
-test('条件の値ごとに分けて書いた処理は、値ごとに数えて、どれも主要にする', { skip: AJV_SKIP }, () => {
+test('条件の値ごとに分けて書いた処理は、値ごとに数えて、どれも主要にする', () => {
   const byValue = ['現金', '振込'].map((v) => linked('返金の記録を作る', { 条件: { 名前: '返金の方法', 値: v } }));
   assert.equal(summary(passed([...base(), ...byValue])).filter(([name, , k]) => name === '返金の記録を作る' && k === '主要').length, 2);
 });
 
-test('渡す値が変わるだけの処理を 1 行で書いた表は、1 件のまま数える', { skip: AJV_SKIP }, () => {
+test('渡す値が変わるだけの処理を 1 行で書いた表は、1 件のまま数える', () => {
   const out = passed([...base(), linked('返金の記録を作る', { 渡すもの: ['返金の方法', '返金の金額'] })]);
   assert.equal(summary(out).filter(([name]) => name === '返金の記録を作る').length, 1);
 });
 
-test('代理の申請と代理の承認は、別の 1 件ずつになり、例外にする', { skip: AJV_SKIP }, () => {
+test('代理の申請と代理の承認は、別の 1 件ずつになり、例外にする', () => {
   const proxies = ['申請', '承認'].map((v) => flow('代理', { 流れ: `代理の${v}`, 操作: v }));
   assert.deepEqual(summary(passed([...base(), ...proxies])).slice(4), [['代理の申請', '内部結合', '例外'], ['代理の承認', '内部結合', '例外']]);
 });
 
-test('相手がほかのシステム、メール、お知らせ、ファイルの流れと、きっかけが時刻の流れは、外部結合になる', { skip: AJV_SKIP }, () => {
+test('相手がほかのシステム、メール、お知らせ、ファイルの流れと、きっかけが時刻の流れは、外部結合になる', () => {
   const flows = [...['倉庫システム', 'メール', 'お知らせ', 'ファイル'].map((to) => linked(to, { 相手: [to] })), linked('夜の集計', { きっかけ: '時刻' }), linked('在庫の記録')];
   assert.deepEqual(summary(passed([...base(), ...flows])).slice(4).map(([, k]) => k), ['外部結合', '外部結合', '外部結合', '外部結合', '外部結合', '内部結合']);
 });
 
-test('残りが次へ進む失敗は数え、何も渡らない失敗は、既定では数えない', { skip: AJV_SKIP }, () => {
+test('残りが次へ進む失敗は数え、何も渡らない失敗は、既定では数えない', () => {
   const out = passed([...base(), flow('失敗', { 流れ: '通知の依頼の失敗', 渡すもの: ['返品の記録'] }), flow('失敗', { 流れ: '入力の誤り', 渡すもの: [] })]);
   assert.deepEqual(out.slice(4).map((c) => [c['流れ'], c['数える'], c['種類']]), [['通知の依頼の失敗', true, '例外'], ['入力の誤り', false, '例外']]);
 });
 
-test('値を渡さない画面の操作は、画面が移っても数えない', { skip: AJV_SKIP }, () => {
+test('値を渡さない画面の操作は、画面が移っても数えない', () => {
   const screen = (name, gives) => flow('画面の流れ', { 流れ: name, 始まる画面: '一覧の画面', 操作: name, 行き先: '詳細の画面', 段: [{ 名前: '一覧の画面', 種類: '画面' }, { 名前: '詳細の画面', 種類: '画面' }], 渡すもの: gives });
   assert.deepEqual(passed([...base(), screen('戻る', []), screen('返品を開く', ['返品の番号'])]).slice(4).map((c) => [c['数える'], c['種類']]), [[false, '主要'], [true, '主要']]);
 });
 
-test('種類が表に無い流れ、欄が足りない流れ、承認の順の申請の段は、外れになる', { skip: AJV_SKIP }, () => {
+test('種類が表に無い流れ、欄が足りない流れ、承認の順の申請の段は、外れになる', () => {
   failed([...base(), flow('外部連携')], '経路の種類「外部連携」');
   failed([...base(), flow('業務の結果')], '経路の種類「業務の結果」');
   failed([...base(), flow('処理と連携')], 'きっかけ が無い', '相手 が無い');
@@ -112,7 +111,7 @@ test('種類が表に無い流れ、欄が足りない流れ、承認の順の�
   failed([order({ 段: [{ 名前: '返品の申請', 種類: '申請' }, ...order().段] }), ...APPROVERS.map(back)], '返品の申請');
 });
 
-test('詳細設計にだけある申請の種類は、代理する操作が違えば、ほかの代理と同じ流れにしない', { skip: AJV_SKIP }, () => {
+test('詳細設計にだけある申請の種類は、代理する操作が違えば、ほかの代理と同じ流れにしない', () => {
   const proxy = (v, over) => flow('代理', { 流れ: `代理の${v}`, 操作: v, ...over });
   const design = path.join(root, '返品の設計.md');
   fs.writeFileSync(design, '# 返品の設計\n\n- 代理の承認ができる。\n');
@@ -127,7 +126,7 @@ test('詳細設計にだけある申請の種類は、代理する操作が違�
   assert.equal(JSON.parse(r.stdout)['数えない'].length, 0);
 });
 
-test('行の表の「外部連携」の行が、どの流れの出典にも無いと外れになり、流れに足すか「流れにしない行」に理由を書くと通る', { skip: AJV_SKIP }, () => {
+test('行の表の「外部連携」の行が、どの流れの出典にも無いと外れになり、流れに足すか「流れにしない行」に理由を書くと通る', () => {
   const rows = [
     { ファイル: DOC, 行番号: 3, 原文: '- 担当者が申請し、係長、課長、部長の順に承認する。', 分類: ['承認の経路'] },
     { ファイル: DOC, 行番号: 5, 原文: '- 最後の承認で、倉庫システムへ出荷の依頼を送り、在庫の記録を戻す。', 分類: ['外部連携'] },
@@ -147,7 +146,7 @@ test('行の表の「外部連携」の行が、どの流れの出典にも無�
   }
 });
 
-test('承認のノードの表で「許可」の操作の流れが無いと外れになり、流れを足すと通る', { skip: AJV_SKIP }, () => {
+test('承認のノードの表で「許可」の操作の流れが無いと外れになり、流れを足すと通る', () => {
   const nodes = [{ ノード: '係長の承認', 引戻し: '許可', 取止め: '不許可', 否認: '—', 保留: '不許可', 代理: '不許可' }];
   const out = count(base(), undefined, { nodes });
   assert.equal(out.status, 1, out.stderr);
@@ -156,7 +155,7 @@ test('承認のノードの表で「許可」の操作の流れが無いと外�
   assert.equal(added.status, 0, added.stderr);
 });
 
-test('相手が自分のシステムの処理は内部結合、値を送る先がほかのシステムの処理は外部結合になり、渡すものが空の画面の操作と失敗は、既定では数えない', { skip: AJV_SKIP }, () => {
+test('相手が自分のシステムの処理は内部結合、値を送る先がほかのシステムの処理は外部結合になり、渡すものが空の画面の操作と失敗は、既定では数えない', () => {
   const operation = flow('画面の流れ', { 流れ: '一覧へ戻る', 始まる画面: '詳細の画面', 操作: '戻る', 行き先: '一覧の画面', 渡すもの: [] });
   const out = passed([...base(), linked('在庫の記録を戻す'), linked('出荷の依頼', { 相手: ['倉庫システム'] }), operation, flow('失敗', { 流れ: '登録のあとの画面の移りの失敗', 渡すもの: [] })]);
   assert.deepEqual(out.slice(4).map((c) => [c['区分'], c['数える']]), [['内部結合', true], ['外部結合', true], ['内部結合', false], ['内部結合', false]]);

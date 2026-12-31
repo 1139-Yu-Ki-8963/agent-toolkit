@@ -13,7 +13,6 @@ import { readRunRecord } from '../仕様台帳の検査.mjs';
 import { openLedger } from '../../../共通/scripts/台帳の部品.mjs';
 import { approveLink, buildBaseline, inputArgs, reconcile, runScript, writeCleanProject } from './pipeline-helper.mjs';
 import { tmpDir, writeLoanSample } from './ledger-fixture.mjs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const edit = (root, rel, from, to) => {
   const f = path.join(root, rel);
@@ -34,7 +33,7 @@ const setup = (tmp, name) => {
 const ok = (out) => assert.equal(out['write-results.mjs --verify']?.status, 0, Object.values(out).map((r) => r.stderr).join(''));
 const sarif = (spec) => JSON.parse(fs.readFileSync(path.join(spec, '検査の指摘.sarif.json'), 'utf8')).runs[0].results;
 
-test('指摘の引用の確かめ', { skip: AJV_SKIP }, () => {
+test('指摘の引用の確かめ', () => {
   const tmp = tmpDir('check-quotes-');
   try {
     const a = setup(tmp, 'a');

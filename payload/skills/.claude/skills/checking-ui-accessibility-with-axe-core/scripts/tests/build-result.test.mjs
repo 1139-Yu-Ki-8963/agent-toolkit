@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: build-result.mjs が、保存した生の結果の見本から、違反と要確認を別の kind と番号で持つ SARIF 形の結果を、同じ入力から同じ中身で作るかと、形に外れた生の結果を止めるかを確かめる
 // 引数: なし
-// 読むもの: ./raw-sample/raw-sample.json、../build-result.mjs、../decide-inputs.mjs、../確かめる.mjs の形、../../references/ の検査の入力、axe-core の生の結果、アクセシビリティの検査結果の .schema.json。これらが読む references/ と assets/ の形のファイルと部品、.tools/ の Ajv 一式を含む
+// 読むもの: ./raw-sample/raw-sample.json、../build-result.mjs、../decide-inputs.mjs、../確かめる.mjs の形、../../references/ の検査の入力、axe-core の生の結果、アクセシビリティの検査結果の .schema.json。これらが読む references/ と assets/ の形のファイルと部品を含む
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -14,7 +14,6 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { build, fingerprintFile, successCriteria, targetText } from '../build-result.mjs';
 import { decide } from '../decide-inputs.mjs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const raw = JSON.parse(fs.readFileSync(path.join(here, 'raw-sample', 'raw-sample.json'), 'utf8'));
@@ -56,7 +55,7 @@ test('同じ入力から、同じ中身の結果と、同じ指紋を作る。�
   for (const r of results) assert.notEqual(r.message.text, tool.driver.rules.find((x) => x.id === r.ruleId).shortDescription.text);
 });
 
-test('標準のスクリプトとして、一時フォルダの result.json を書き、形のファイルに合う', { skip: AJV_SKIP }, () => {
+test('標準のスクリプトとして、一時フォルダの result.json を書き、形のファイルに合う', () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'build-result-'));
   try {
     fs.writeFileSync(path.join(tmp, 'inputs.json'), JSON.stringify(inputs));
@@ -70,7 +69,7 @@ test('標準のスクリプトとして、一時フォルダの result.json を�
   }
 });
 
-test('形に外れた結果(違反の kind が fail でも review でもない)は、確かめる.mjs の形 が終了コード 1 にする', { skip: AJV_SKIP }, () => {
+test('形に外れた結果(違反の kind が fail でも review でもない)は、確かめる.mjs の形 が終了コード 1 にする', () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'build-result-bad-'));
   try {
     const bad = build(inputs, raw);
@@ -84,7 +83,7 @@ test('形に外れた結果(違反の kind が fail でも review でもない)�
   }
 });
 
-test('形に外れた raw.json は、終了コード 2 で止まり、result.json を書かない', { skip: AJV_SKIP }, () => {
+test('形に外れた raw.json は、終了コード 2 で止まり、result.json を書かない', () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'build-result-raw-'));
   try {
     fs.writeFileSync(path.join(tmp, 'inputs.json'), JSON.stringify(inputs));

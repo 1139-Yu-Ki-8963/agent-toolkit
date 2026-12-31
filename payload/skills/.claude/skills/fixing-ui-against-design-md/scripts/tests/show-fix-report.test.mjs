@@ -1,12 +1,11 @@
 #!/usr/bin/env node
 // 目的: 直しを書く.mjs(報告) が、直しの案の JSON と確かめのコマンドの結果から直しの報告の行を決まった順に出し、調べ直しを頼む 4 行を直したファイルが 0 件のときも出すことと、写真を撮った画面の行、元に戻した番号を出さない行、直しで崩れるか壊れる指摘の文面を出すことと、読めない残った箇所.json と、結果のフォルダの直下に決まった名前でないものがあると終了コード 5 になることと、引数と JSON の誤りで終了コード 2 になり、標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行を出すことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の 直しを書く.mjs(報告) と、.tools/node_modules の Ajv 一式(ajv-skip.mjs が、あるかを見る)
+// 読むもの: 1 つ上の 直しを書く.mjs(報告)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -34,7 +33,7 @@ const PLAN = {
   no_recommended: [9],
 };
 
-test('直した指摘、勧める案がない指摘、変更なしのファイル、確かめのコマンド、調べ直しの 4 行、決められない指摘を出す', { skip: AJV_SKIP }, () => {
+test('直した指摘、勧める案がない指摘、変更なしのファイル、確かめのコマンド、調べ直しの 4 行、決められない指摘を出す', () => {
   const r = run(make(PLAN), '--checks', JSON.stringify([{ command: 'npm --prefix "/p/my-app" run build', code: 0 }]));
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(r.stdout.trim().split('\n'), [
@@ -58,7 +57,7 @@ test('直した指摘、勧める案がない指摘、変更なしのファイ�
   ]);
 });
 
-test('結果のフォルダの直下は、2 つのスキルが書く名前だけなら終了コード 0、ほかの名前があると、報告を出したあとに終了コード 5 と 2 行', { skip: AJV_SKIP }, () => {
+test('結果のフォルダの直下は、2 つのスキルが書く名前だけなら終了コード 0、ほかの名前があると、報告を出したあとに終了コード 5 と 2 行', () => {
   const folder = fs.mkdtempSync(path.join(base, 'results-'));
   for (const n of ['.gitignore', '指摘の一覧.json', '指摘の一覧.html', '直した行.json', '直す指摘の選択.json', '.DS_Store']) fs.writeFileSync(path.join(folder, n), 'x');
   for (const n of ['直しの写真', '調べ直し-2', '調べ直し-10']) fs.mkdirSync(path.join(folder, n));
@@ -73,13 +72,13 @@ test('結果のフォルダの直下は、2 つのスキルが書く名前だけ
   assert.ok(r.stdout.startsWith('1、3、9、11 を直しました'), r.stdout);
 });
 
-test('直した指摘が 0 件のときも、1 行目を「直した指摘は 0 件です。」にし、調べ直しの 4 行を出す', { skip: AJV_SKIP }, () => {
+test('直した指摘が 0 件のときも、1 行目を「直した指摘は 0 件です。」にし、調べ直しの 4 行を出す', () => {
   const r = run(make({ folder: '/r', project: '/p', files: [], unresolved: [], skip: [], no_recommended: [] }), '--checks', '[]');
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(r.stdout.trim().split('\n'), ['直した指摘は 0 件です。', '変更なし(直し済み)のファイル: なし', '確かめのコマンド: なし', '直さないと決めた箇所の一覧に入れた指摘: なし', '調べ直すときは、次の文で頼んでください。', '/r を調べ直して。', 'プロジェクトのフォルダ: /p', '直したファイル: なし']);
 });
 
-test('直す前の文がない指摘は、画面のファイルを決められない指摘と分けて出す', { skip: AJV_SKIP }, () => {
+test('直す前の文がない指摘は、画面のファイルを決められない指摘と分けて出す', () => {
   const unresolved = [{ number: 5, url: '', width: [], where: 'src/a.html:7', guessed_file: 'なし', reason: '直す前の文も直した後の文もファイルにない' }, ...PLAN.unresolved];
   const r = run(make({ ...PLAN, unresolved }), '--checks', '[]');
   assert.equal(r.status, 0, r.stderr);
@@ -93,7 +92,7 @@ test('直す前の文がない指摘は、画面のファイルを決められ�
   ]);
 });
 
-test('引数の誤り、JSON がない、形が違うときは、終了コード 2 と 2 行', { skip: AJV_SKIP }, () => {
+test('引数の誤り、JSON がない、形が違うときは、終了コード 2 と 2 行', () => {
   for (const args of [[], [path.join(base, 'ない'), '--checks', '[]'], [make(PLAN), '--checks', '{'], [make({ files: [] }), '--checks', '[]']]) {
     const r = run(...args);
     assert.equal(r.status, 2);
@@ -113,7 +112,7 @@ const withPhotos = (plan, list, judged) => {
 const J = (kind, reason = '見出しが中央にある') => ({ 画面のパス: '/a', 幅: 1280, 比べた所: '見出しの寄せ', 判定: kind, 理由: reason, 指摘の番号: [1, 3] });
 const PHOTO_PLAN = { folder: '/r', project: '/p', files: [{ path: '/p/a.css', file: 'a.css', guessed: false, status: '書く', edits: 'x', fixes: [{ number: 1, line: 2, change: '色を変えた' }, { number: 3, line: 4, change: '角を変えた' }] }], unresolved: [], skip: [], no_recommended: [] };
 
-test('写真で確かめたときは、1 行目に「写真で確かめていない」を付けず、確かめた画面と写真の置き場を出す', { skip: AJV_SKIP }, () => {
+test('写真で確かめたときは、1 行目に「写真で確かめていない」を付けず、確かめた画面と写真の置き場を出す', () => {
   const r = run(withPhotos(PHOTO_PLAN, {}, [J('直したあとの見た目のとおり')]), '--checks', '[]');
   assert.equal(r.status, 0, r.stderr);
   const lines = r.stdout.trim().split('\n');
@@ -124,7 +123,7 @@ test('写真で確かめたときは、1 行目に「写真で確かめていな
   assert.ok(!r.stdout.includes('写真で確かめていない'));
 });
 
-test('写真で崩れていて元に戻したときは、戻した指摘と理由と写真を出し、直したファイルから外す', { skip: AJV_SKIP }, () => {
+test('写真で崩れていて元に戻したときは、戻した指摘と理由と写真を出し、直したファイルから外す', () => {
   const r = run(withPhotos(PHOTO_PLAN, { 元に戻した番号: [1, 3], 元に戻したファイル: ['/p/a.css'] }, [J('崩れている', '見出しが左端に寄った')]), '--checks', '[]');
   const lines = r.stdout.trim().split('\n');
   assert.equal(lines[0], '直した指摘は 0 件です。');
@@ -133,28 +132,28 @@ test('写真で崩れていて元に戻したときは、戻した指摘と理�
   assert.ok(lines.includes('直したファイル: なし'));
 });
 
-test('写真で決まらなかったときは、写真を出して人に確かめてもらう', { skip: AJV_SKIP }, () => {
+test('写真で決まらなかったときは、写真を出して人に確かめてもらう', () => {
   const r = run(withPhotos(PHOTO_PLAN, {}, [J('決まらない', '白紙の写真')]), '--checks', '[]');
   const lines = r.stdout.trim().split('\n');
   assert.equal(lines[0], '1、3 を直しました(写真で決まらなかった画面がある)。');
   assert.ok(lines.some((l) => l.startsWith('写真で決まらなかった画面(人に確かめてもらう): /a(幅 1280。見出しの寄せ)。理由: 白紙の写真。写真: ')));
 });
 
-test('見た目のとおりの画面と決まらない画面があるときは、1 行目に決まらなかった画面があることを出す', { skip: AJV_SKIP }, () => {
+test('見た目のとおりの画面と決まらない画面があるときは、1 行目に決まらなかった画面があることを出す', () => {
   const judged = [J('直したあとの見た目のとおり'), { ...J('決まらない', '白紙の写真'), 画面のパス: '/b' }];
   const r = run(withPhotos(PHOTO_PLAN, { 画面のパス: ['/a', '/b'], 画面: [shot('/a'), shot('/b')] }, judged), '--checks', '[]');
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout.split('\n')[0], '1、3 を直しました(写真で決まらなかった画面がある)。');
 });
 
-test('写真の確かめをしなかったときは、1 行目に「写真で確かめていない」を付け、理由を出す', { skip: AJV_SKIP }, () => {
+test('写真の確かめをしなかったときは、1 行目に「写真で確かめていない」を付け、理由を出す', () => {
   const r = run(withPhotos(PHOTO_PLAN, { 確かめる: false, 理由: 'e2e/ の仕組みがない', 画面: [] }), '--checks', '[]');
   const lines = r.stdout.trim().split('\n');
   assert.equal(lines[0], '1、3 を直しました(写真で確かめていない)。');
   assert.ok(lines.includes('直しは書いたが、画面の写真で確かめていない(完了ではない)。理由: e2e/ の仕組みがない'));
 });
 
-test('写真の確かめをしたときは、写真を撮った画面を、重ねずに 1 行で、写真の確かめの行の先頭に出す', { skip: AJV_SKIP }, () => {
+test('写真の確かめをしたときは、写真を撮った画面を、重ねずに 1 行で、写真の確かめの行の先頭に出す', () => {
   const r = run(withPhotos(PHOTO_PLAN, { 画面のパス: ['/a', '/b'], 画面: [shot('/a', 1280), shot('/a', 375), shot('/b', 1280)] }, [J('直したあとの見た目のとおり')]), '--checks', '[]');
   assert.equal(r.status, 0, r.stderr);
   const lines = r.stdout.trim().split('\n');
@@ -165,7 +164,7 @@ test('写真の確かめをしたときは、写真を撮った画面を、重�
   assert.ok(!none.stdout.includes('写真を撮った画面'));
 });
 
-test('直す前に開けなかった画面があるときは、1 行目に「写真で確かめていない画面がある」を付け、画面と理由と、その画面だけに当たる指摘を出す', { skip: AJV_SKIP }, () => {
+test('直す前に開けなかった画面があるときは、1 行目に「写真で確かめていない画面がある」を付け、画面と理由と、その画面だけに当たる指摘を出す', () => {
   const list = { 開けなかった画面: [{ 画面のパス: '/z', 理由: '直す前に開けなかった(404)' }], 写真で確かめない番号: [3] };
   const lines = run(withPhotos(PHOTO_PLAN, list, [{ ...J('直したあとの見た目のとおり'), 指摘の番号: [1] }]), '--checks', '[]').stdout.trim().split('\n');
   assert.equal(lines[0], '1、3 を直しました(写真で確かめていない画面がある)。');
@@ -173,7 +172,7 @@ test('直す前に開けなかった画面があるときは、1 行目に「写
   assert.ok(lines.includes('写真で確かめていない指摘: 3'));
 });
 
-test('直したあとに開けなかった画面は「崩れている」と前の写真で出し、元に戻したあとの記録の結果と、反映されていない疑いを出す', { skip: AJV_SKIP }, () => {
+test('直したあとに開けなかった画面は「崩れている」と前の写真で出し、元に戻したあとの記録の結果と、反映されていない疑いを出す', () => {
   const closed = { 画面: [shot('/a', 1280, { 後の写真: null, 画面の結果: '比べられない', 幅の結果: '比べられない', 比べられない理由: '開けない' })], 直したあとに開けなかった画面: [{ 画面のパス: '/a', 理由: '直したあとに開けなかった(500)' }], 元に戻した番号: [1, 3], 元に戻したファイル: ['/p/a.css'] };
   const lines = (list) => run(withPhotos(PHOTO_PLAN, { ...closed, ...list }), '--checks', '[]').stdout.trim().split('\n');
   const back = lines({ 戻したあとの記録: { レポート: '/ev/後-2/作業の前後のレポート.html', 理由: null, 開けない画面: [{ 画面のパス: '/a', 理由: '元に戻したあとに開けなかった(500)' }] } });
@@ -187,7 +186,7 @@ test('直したあとに開けなかった画面は「崩れている」と前�
 const LEFT = [{ number: 1, file: 'a.css', line: 2, line_end: 6, rest: [5] }, { number: 5, file: 'b.css', line: 1, line_end: 9, rest: [7, 8] }];
 const TWO_FILES = { ...PHOTO_PLAN, files: [...PHOTO_PLAN.files, { path: '/p/b.css', file: 'b.css', guessed: false, status: '書く', edits: 'y', fixes: [{ number: 5, line: 1, change: '余白を変えた' }] }], no_recommended: [1, 5] };
 
-test('「1 か所だけを直しました」と「案 1 で直した指摘」の行は、直した番号だけを出し、元に戻した番号と直していない番号を出さない', { skip: AJV_SKIP }, () => {
+test('「1 か所だけを直しました」と「案 1 で直した指摘」の行は、直した番号だけを出し、元に戻した番号と直していない番号を出さない', () => {
   const one = (n, range, file, rest) => `指摘 ${n} は 1 か所だけを直しました。範囲(直す前の ${range} 行目)の ${file} の ${rest} 行目(直す前の行の番号)に同じ文が残っています。直すかどうかを決めてください。`;
   const report = (tmp) => { fs.writeFileSync(path.join(tmp, '残った箇所.json'), JSON.stringify(LEFT)); const r = run(tmp, '--checks', '[]'); assert.equal(r.status, 0, r.stderr); return r.stdout.trim().split('\n'); };
   const all = report(withPhotos(TWO_FILES, {}, [J('直したあとの見た目のとおり')]));
@@ -204,7 +203,7 @@ test('「1 か所だけを直しました」と「案 1 で直した指摘」の
   assert.ok(unresolved.includes('勧める案が指摘の一覧にないため案 1 で直した指摘: 1'));
 });
 
-test('直すと崩れるか壊れる指摘は、「画面のファイルを決められない」の文面に入れず、専用の文面で出す', { skip: AJV_SKIP }, () => {
+test('直すと崩れるか壊れる指摘は、「画面のファイルを決められない」の文面に入れず、専用の文面で出す', () => {
   const u = (number, where, reason) => ({ number, url: '', width: [], where, guessed_file: 'なし', reason });
   const r = run(make({ ...PLAN, unresolved: [u(8, 'src/b.html:4', '査読で見つかった問題を直せない'), u(6, 'src/a.html:7', '直した後の文がつり合いを崩す'), ...PLAN.unresolved] }), '--checks', '[]');
   assert.equal(r.status, 0, r.stderr);
@@ -221,7 +220,7 @@ test('直すと崩れるか壊れる指摘は、「画面のファイルを決�
   assert.ok(!only.stdout.includes('画面のファイルを決められず'));
 });
 
-test('残った箇所.json があるのに、JSON の配列として読めないときは、終了コード 2 と 2 行で、報告を出さない', { skip: AJV_SKIP }, () => {
+test('残った箇所.json があるのに、JSON の配列として読めないときは、終了コード 2 と 2 行で、報告を出さない', () => {
   for (const body of ['{', '{}', 'null', '']) {
     const tmp = make(PLAN);
     fs.writeFileSync(path.join(tmp, '残った箇所.json'), body);

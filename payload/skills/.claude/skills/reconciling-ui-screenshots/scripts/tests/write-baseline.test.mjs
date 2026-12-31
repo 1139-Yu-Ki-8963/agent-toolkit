@@ -12,7 +12,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { captureId, identityOf, makePng, screenId, sha256, writeJson } from '../見た目の差.mjs';
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -45,7 +44,7 @@ async function setup(tmp, { mode = '基準を作る', masks = [], hasBaseline = 
   return { e2e, work };
 }
 
-test('写真の集まりの識別は、計画の並びによらず同じで、写真が 1 つ変わると違う', { skip: AJV_SKIP }, async () => {
+test('写真の集まりの識別は、計画の並びによらず同じで、写真が 1 つ変わると違う', async () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-baseline-id-'));
   try {
     const { work } = await setup(tmp);
@@ -62,7 +61,7 @@ test('写真の集まりの識別は、計画の並びによらず同じで、�
   }
 });
 
-test('基準の書き込みは、承認の答えと識別が合うときだけ基準を書き、番号と承認の記録を持たせる', { skip: AJV_SKIP }, async () => {
+test('基準の書き込みは、承認の答えと識別が合うときだけ基準を書き、番号と承認の記録を持たせる', async () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-baseline-'));
   try {
     const { e2e, work } = await setup(tmp);
@@ -97,7 +96,7 @@ test('基準の書き込みは、承認の答えと識別が合うときだけ�
   }
 });
 
-test('基準の書き込みは、既にある基準を作るときと、安定しない写真があるときに、書く一覧を決めずに 1 で終わる', { skip: AJV_SKIP }, async () => {
+test('基準の書き込みは、既にある基準を作るときと、安定しない写真があるときに、書く一覧を決めずに 1 で終わる', async () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-baseline-ng-'));
   try {
     const { work } = await setup(tmp, { hasBaseline: true });
@@ -120,7 +119,7 @@ test('基準の書き込みは、既にある基準を作るときと、安定�
   }
 });
 
-test('基準の書き込みは、隠す箇所の根拠がないとき 1、根拠があるとき記録に入れ、環境が違う基準が残るとき 1 で終わる', { skip: AJV_SKIP }, async () => {
+test('基準の書き込みは、隠す箇所の根拠がないとき 1、根拠があるとき記録に入れ、環境が違う基準が残るとき 1 で終わる', async () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-baseline-mask-'));
   try {
     const { e2e, work } = await setup(tmp, { masks: ['.clock'] });

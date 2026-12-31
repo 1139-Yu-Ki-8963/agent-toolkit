@@ -17,8 +17,8 @@ CREATE TABLE 形 AS SELECT 名, 形の外れ(つなぐ(つなぐ(親(assets), 'r
 -- 名ごとの、読めない理由と形の外れ。どの名で止まるかは、読む側が決める
 CREATE TABLE 止まる AS
   SELECT 順, 名, 道 || ' を読めないか、JSON として解析できない' AS 理由, 'ファイルのパスと、権限と、JSON の形を確かめてから、もう一度実行する' AS 次, 5 AS 終了 FROM (SELECT 順, 名, 道, 在る, j FROM 読 UNION ALL SELECT 20 + i, 名, 道, 在る, j FROM 今) WHERE 在る AND j IS NULL
-  UNION ALL SELECT 順, 名, CASE r ->> 'code' WHEN 1 THEN 道 || ' が形のファイル ' || 名 || '.schema.json に合わない(' || (SELECT group_concat(value, ' / ') FROM json_each(r, '$.lines')) || ')' ELSE iif(regexp('Ajv を入れていない|Ajv 一式を読めない', ifnull(r ->> '$.lines[0]', '')), 'Ajv 一式を読めない(', 道 || ' を形のファイルで確かめられない(') || (r ->> '$.lines[0]') || ')' END,
-    CASE r ->> 'code' WHEN 1 THEN '外れの行の直し方のとおりに JSON を直してから、もう一度実行する' ELSE iif(regexp('Ajv を入れていない|Ajv 一式を読めない', ifnull(r ->> '$.lines[0]', '')), '前提ツールを入れてよいかを 1 回だけ聞き、入れて、同じコマンドを実行し直して続ける(SKILL.md の全体の決まりの「終了コード 8」)。', 'スキルを入れ直してから、もう一度実行する') END, CASE WHEN r ->> 'code' = 1 THEN 1 WHEN regexp('Ajv を入れていない|Ajv 一式を読めない', ifnull(r ->> '$.lines[0]', '')) THEN 8 ELSE 5 END FROM 形 JOIN 読 USING (名) WHERE r ->> 'code' > 0
+  UNION ALL SELECT 順, 名, CASE r ->> 'code' WHEN 1 THEN 道 || ' が形のファイル ' || 名 || '.schema.json に合わない(' || (SELECT group_concat(value, ' / ') FROM json_each(r, '$.lines')) || ')' ELSE 道 || ' を形のファイルで確かめられない(' || (r ->> '$.lines[0]') || ')' END,
+    CASE r ->> 'code' WHEN 1 THEN '外れの行の直し方のとおりに JSON を直してから、もう一度実行する' ELSE 'スキルを入れ直してから、もう一度実行する' END, CASE WHEN r ->> 'code' = 1 THEN 1 ELSE 5 END FROM 形 JOIN 読 USING (名) WHERE r ->> 'code' > 0
   UNION ALL SELECT 11, '変更の内容', 道 || ' がない', 'スキルを最初から実行し直す', 5 FROM 読 WHERE 名 = '変更の内容' AND ifnull(j, 'null') = 'null' AND (j IS NOT NULL OR NOT 在る)
   UNION ALL SELECT 23, 名, 道 || ' が、項目の配列 entries を持つ JSON でない', '辞書のファイルを、entries の配列を持つ形に直してから、もう一度実行する', 5 FROM 今 WHERE i = 0 AND j <> 'null'
     AND (ifnull(json_type(j, '$.entries'), '') <> 'array' OR EXISTS(SELECT 1 FROM json_each(CASE json_type(j, '$.entries') WHEN 'array' THEN j -> '$.entries' ELSE '[]' END) WHERE type NOT IN ('object', 'array')));

@@ -1,6 +1,5 @@
 -- 仕様管理のフォルダに書いた 4 つのファイルと、指摘の引用の合否。仕様台帳の検査.mjs の write-results --verify が流す
 -- 入力: 引数({pos, named}。形が違うときは null)、指摘(spec.db から決め直した抜けとずれの一覧)、事実(票の外れ、要確認、仕様、記録(今の回の検査の結果)、sarif の誤り(JSON として読めないとき)、開けない、つながりの一覧と一覧の外れ)、値の dump、票、sarif(spec.db から作り直した字。ファイルがそろわないときは渡さない)、スキルのフォルダ
--- 終了コード 127 は、前提ツール(Ajv 一式)を読めない。本文の step 1-2 へ進み、入れてよいかを 1 回だけ聞く。形のファイルを読めないときは 1 のまま
 CREATE TABLE 要る入力(名前 TEXT);
 CREATE TABLE a AS SELECT q, j, 形, ifnull(json_array_length(q, '$.pos') = 1 AND q ->> '$.named."--docs"' <> '' AND q ->> '$.named."--code"' <> '' AND q ->> '$.named."--tests"' <> '', 0) AS 良, EXISTS (SELECT 1 FROM 値 WHERE 名前 = 'dump') AS 済
   FROM (SELECT (SELECT 中身 FROM ファイル WHERE 名前 = '引数') AS q, (SELECT 中身 FROM ファイル WHERE 名前 = '事実') AS j, (SELECT 値 FROM 値 WHERE 名前 = 'スキルのフォルダ') || '/references/検査の指摘.schema.json' AS 形);
@@ -44,8 +43,8 @@ CREATE TABLE 外れ AS SELECT n AS o, 0 AS i, 0 AS i2, p || ' がない' AS 文 
     FROM 件数, (VALUES (0), (1)) c WHERE iif(c.column1, 数 <> 全, 記 AND 数 IS NOT 抜 + ず);
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
   SELECT '引数', '書いたファイルを確かめるスクリプトの引数が、"<仕様管理のフォルダ>" と --docs、--code、--tests の 3 つのフォルダでない', 'node "<SKILL.md があるフォルダ>/scripts/仕様台帳の検査.mjs" write-results --verify "<仕様管理のフォルダ>" --docs "<設計の文書のフォルダのパス>" --code "<コードのフォルダのパス>" --tests "<テストのフォルダのパス>" の形で、もう一度実行する', 2 FROM a WHERE NOT 良
-  -- 形のファイルか Ajv を読めないときは、書いたファイルの外れにしない
-  UNION ALL SELECT '形', '形の確かめを行えない(' || (SELECT group_concat(value, ' ' ORDER BY key) FROM json_each(r, '$.lines')) || ')', iif(instr(r ->> '$.lines', '(Ajv を入れていない)') + instr(r ->> '$.lines', ' から Ajv 一式を読めない(') > 0, 'step 1-2 へ進む(前提ツール(ajv、ajv-formats、ajv-keywords)を入れてよいかを 1 回だけ聞き、入れてから、この step を続ける)', 'スキルを入れ直してから、もう一度実行する'), iif(instr(r ->> '$.lines', '(Ajv を入れていない)') + instr(r ->> '$.lines', ' から Ajv 一式を読めない(') > 0, 127, 1) FROM 形の答 WHERE r ->> '$.code' = 2
-  UNION ALL SELECT 'つながりの一覧', 'references/検査の指摘.つながり.json の形の確かめに外れた(' || 外れ || ')', iif(instr(外れ, '(Ajv を入れていない)') + instr(外れ, ' から Ajv 一式を読めない(') > 0, 'step 1-2 へ進む(前提ツール(ajv、ajv-formats、ajv-keywords)を入れてよいかを 1 回だけ聞き、入れてから、この step を続ける)', 'スキルを入れ直してから、もう一度実行する'), iif(instr(外れ, '(Ajv を入れていない)') + instr(外れ, ' から Ajv 一式を読めない(') > 0, 127, 1) FROM 一覧 WHERE 外れ IS NOT NULL
+  -- 形のファイルを読めないときは、書いたファイルの外れにしない
+  UNION ALL SELECT '形', '形の確かめを行えない(' || (SELECT group_concat(value, ' ' ORDER BY key) FROM json_each(r, '$.lines')) || ')', 'スキルを入れ直してから、もう一度実行する', 1 FROM 形の答 WHERE r ->> '$.code' = 2
+  UNION ALL SELECT 'つながりの一覧', 'references/検査の指摘.つながり.json の形の確かめに外れた(' || 外れ || ')', 'スキルを入れ直してから、もう一度実行する', 1 FROM 一覧 WHERE 外れ IS NOT NULL
   UNION ALL SELECT '書いたファイル', '書いたファイルが決めた形に合わない(' || (SELECT group_concat(文, '、' ORDER BY o, i, i2) FROM 外れ) || ')', '外れた箇所が指すファイルを確かめ、疎通、抜け、ずれを決める step から、もう一度実行する', 1 WHERE EXISTS (SELECT 1 FROM 外れ);
 CREATE VIEW 出す物(名前, 中身) AS SELECT '表示', json_array(json_object('要確認の件数', j -> '$."要確認"', '仕様の件数', j -> '$."仕様"')) FROM a;

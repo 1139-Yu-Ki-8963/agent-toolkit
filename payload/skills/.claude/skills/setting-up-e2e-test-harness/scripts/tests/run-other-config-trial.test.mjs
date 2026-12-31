@@ -12,7 +12,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', 'e2eを動かす.mjs');
 // 共有の 1 本を 共通/ に置いても同じ表を読むように、表のパスを渡す
@@ -41,7 +40,7 @@ const file = path.join(tmp, '決定.json');
 fs.writeFileSync(file, JSON.stringify(decision));
 const run = (args, env = {}) => spawnSync(process.execPath, [script, table, 'run-other-config-trial', ...args], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, ...env } });
 
-test('試しの結果の題名と、伏せて読んだ report.json を出し、試しが落ちても 0', { skip: AJV_SKIP }, () => {
+test('試しの結果の題名と、伏せて読んだ report.json を出し、試しが落ちても 0', () => {
   const r = run([e2e, file], { FAKE_NPM_EXIT: '1' });
   assert.equal(r.status, 0, r.stderr);
   for (const [f, s] of Object.entries(decision.中身)) assert.equal(fs.readFileSync(path.join(e2e, 'work', '実行の方法の確認', f), 'utf8'), s, f);
@@ -55,7 +54,7 @@ test('試しの結果の題名と、伏せて読んだ report.json を出し、�
   assert.match(rest.join('\n'), /伏せた行:/);
 });
 
-test('report.json がないときは「ない」で 0、引数がないときは 2', { skip: AJV_SKIP }, () => {
+test('report.json がないときは「ない」で 0、引数がないときは 2', () => {
   fs.rmSync(path.join(e2e, 'work'), { recursive: true, force: true });
   const r = run([e2e, file], { FAKE_NO_REPORT: '1', FAKE_NPM_EXIT: '1' });
   assert.equal(r.status, 0, r.stderr);
@@ -68,7 +67,7 @@ test('report.json がないときは「ない」で 0、引数がないときは
   assert.equal(fs.existsSync(path.join(e2e, 'work', '外.ts')), false, '形に合わないときは、何も書かない');
 });
 
-test('大きい report.json(3 MB)も、最後の行まで切れずに出し、終了コードだけを process.exitCode で決める', { skip: AJV_SKIP }, () => {
+test('大きい report.json(3 MB)も、最後の行まで切れずに出し、終了コードだけを process.exitCode で決める', () => {
   fs.rmSync(path.join(e2e, 'work'), { recursive: true, force: true });
   const d = path.join(e2e, 'work', '実行の方法の確認', 'results', '実行の方法');
   fs.mkdirSync(d, { recursive: true });

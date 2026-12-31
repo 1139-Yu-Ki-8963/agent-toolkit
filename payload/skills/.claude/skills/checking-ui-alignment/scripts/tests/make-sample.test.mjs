@@ -9,10 +9,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { runScript, tempDir } from './fixture.mjs';
 
-test('見本を 2 回作ると、同じ中身になり、作った PC のパスを持たない', { skip: AJV_SKIP }, (t) => {
+test('見本を 2 回作ると、同じ中身になり、作った PC のパスを持たない', (t) => {
   const [a, b] = [tempDir(t), tempDir(t)];
   for (const d of [a, b]) assert.equal(runScript('make-sample.mjs', d).code, 0);
   const names = fs.readdirSync(a).sort();

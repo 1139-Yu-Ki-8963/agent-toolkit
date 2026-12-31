@@ -9,10 +9,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { ENTRY, change, makeStage } from './stage.mjs';
 
-const opt = { skip: AJV_SKIP };
+const opt = {};
 const BAD = { ...ENTRY, tokens: [{ surface_form: '概ね' }] };
 function stage(dictionary) {
   const s = makeStage();
@@ -43,20 +42,12 @@ test('textlint が検査できないときは 5、案がないときは 5', opt,
   assert.match(r.stderr, /設定を読めない/);
   assert.equal(makeStage().run('試験する').status, 5);
 });
-test('textlint か Ajv 一式がないときは、入れてよいかを聞く step へ進む 8', opt, () => {
+test('textlint がないときは、入れてよいかを聞く step へ進む 8', opt, () => {
   const s = stage({ entries: [ENTRY] });
   fs.rmSync(path.join(s.root, 'skill/.tools/node_modules/textlint'), { recursive: true });
   const r = s.run('試験する');
   assert.equal(r.status, 8, r.stderr);
   assert.match(r.stderr, /1 回だけ聞き、入れて/);
-  const a = makeStage();
-  a.put('tmp/変更の内容.json', change());
-  const kept = process.env.SKILL_DATA_CHECK_TOOLS;
-  process.env.SKILL_DATA_CHECK_TOOLS = path.join(a.root, 'ない');
-  const noAjv = a.current();
-  if (kept === undefined) delete process.env.SKILL_DATA_CHECK_TOOLS; else process.env.SKILL_DATA_CHECK_TOOLS = kept;
-  assert.equal(noAjv.status, 8, noAjv.stderr);
-  assert.match(noAjv.stderr, /Ajv 一式を読めない[\s\S]*1 回だけ聞き、入れて/);
 });
 test('違う語だけが残り、数が減ったときは、項目を直す', opt, () => {
   const before = (...rows) => ({ 版: '1', 項目: rows.map(([語, ...文]) => ({ 語, 使い方: 'x', 合否: '通らない', 例文: 文.map((s) => ({ 文: s, 期待: '当たる', 実際: '当たらない' })) })) });

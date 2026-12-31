@@ -6,7 +6,6 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,7 +17,7 @@ const mk = () => { const w = world('write-list-json'); worlds.push(w); return w;
 // 標準エラーの終わりが、理由と次にすることの 2 行かを見る(前に、外れの行があることがある)。
 const TWO_LINES = /\n?理由: [^\n]+\nユーザーが次にすること: [^\n]+\n$/;
 
-test('最初の突き合わせは、SARIF 2.1.0 の一覧を書き、結果が規則の番号、場所、指紋、番号を持ち、run の properties が突き合わせの入力を持つ', { skip: AJV_SKIP }, () => {
+test('最初の突き合わせは、SARIF 2.1.0 の一覧を書き、結果が規則の番号、場所、指紋、番号を持ち、run の properties が突き合わせの入力を持つ', () => {
   const w = mk();
   const r = round(w, { pairs: ['a.css', 'b.css'] });
   const out = checkAndWrite(w, r, [finding(w, 'Colors-01', 3)]);
@@ -43,7 +42,7 @@ test('最初の突き合わせは、SARIF 2.1.0 の一覧を書き、結果が�
   assert.equal(view[0].display, '新しく出た(書き換えていない行)');
 });
 
-test('画面を測った回は、画面ごとに開けた利用者の名前を 1 件ずつ持ち、測っていない回は欄を持たない。調べ直しの結果も同じ欄を持つ', { skip: AJV_SKIP }, () => {
+test('画面を測った回は、画面ごとに開けた利用者の名前を 1 件ずつ持ち、測っていない回は欄を持たない。調べ直しの結果も同じ欄を持つ', () => {
   const w = mk();
   const row = (url, width, 利用者) => ({ url, number: 1, width, photo: 'p.png', 利用者, 権限のグループ: null, contrast: [], page_background: null, 要素の数: 0, 要素: [] });
   const measured = [row('/a', 1440, 'staff'), row('/a', 375, 'staff'), row('/b', 1440, 'admin')];
@@ -59,7 +58,7 @@ test('画面を測った回は、画面ごとに開けた利用者の名前を 1
   assert.deepEqual(usersIn(path.join(w.results, '調べ直し-2', '調べ直しの結果.json')), want);
 });
 
-test('調べ直しは、調べ直しの結果.json を書き、回と前の回の一覧を持つ', { skip: AJV_SKIP }, () => {
+test('調べ直しは、調べ直しの結果.json を書き、回と前の回の一覧を持つ', () => {
   const w = mk();
   checkAndWrite(w, round(w), [finding(w, 'Colors-01', 3)]);
   const r2 = round(w, { recheck: true });
@@ -70,14 +69,14 @@ test('調べ直しは、調べ直しの結果.json を書き、回と前の回�
   assert.equal(p.前の回の一覧, path.join(w.results, '指摘の一覧.json').split(path.sep).join('/'));
 });
 
-test('指摘が 0 件なら、results が空の配列の一覧を書く', { skip: AJV_SKIP }, () => {
+test('指摘が 0 件なら、results が空の配列の一覧を書く', () => {
   const w = mk();
   const r = round(w);
   assert.equal(checkAndWrite(w, r, []).status, 0);
   assert.deepEqual(readJson(r.listFile).runs[0].results, []);
 });
 
-test('推し量ったファイルの画面の指摘は、行が引用と合わなくても書け、引用のない画面の指摘も書ける', { skip: AJV_SKIP }, () => {
+test('推し量ったファイルの画面の指摘は、行が引用と合わなくても書け、引用のない画面の指摘も書ける', () => {
   const w = mk();
   const r = round(w, { urls: ['http://localhost:3000/'] });
   const screen = { width: [375], photo: ['p.png'], selector: '.b', url: 'http://localhost:3000/', file_guessed: true, checked_by: ['measure'] };
@@ -86,7 +85,7 @@ test('推し量ったファイルの画面の指摘は、行が引用と合わ�
   assert.equal(readJson(r.listFile).runs[0].results.length, 2);
 });
 
-test('引用がそのファイルのその行にない一覧は、書かずに、終了コード 1 と外れの行と標準エラーの 2 行で止まる', { skip: AJV_SKIP }, () => {
+test('引用がそのファイルのその行にない一覧は、書かずに、終了コード 1 と外れの行と標準エラーの 2 行で止まる', () => {
   const w = mk();
   const r = round(w);
   assert.equal(checkAndWrite(w, r, [finding(w, 'Colors-01', 3)]).status, 0);
@@ -102,7 +101,7 @@ test('引用がそのファイルのその行にない一覧は、書かずに�
   assert.equal(fs.existsSync(r.listFile), false);
 });
 
-test('形に合わない一覧(必須の欄がない)は、終了コード 1 で止まり、欄の場所を標準エラーに出す', { skip: AJV_SKIP }, () => {
+test('形に合わない一覧(必須の欄がない)は、終了コード 1 で止まり、欄の場所を標準エラーに出す', () => {
   const w = mk();
   const r = round(w);
   checkAndWrite(w, r, [finding(w, 'Colors-01', 3)]);
@@ -116,7 +115,7 @@ test('形に合わない一覧(必須の欄がない)は、終了コード 1 で
   assert.match(x.stderr, /\/results\/0\/properties\/number: 必須の欄がない/);
 });
 
-test('一時フォルダのファイルが読めないときと引数がないときは、終了コード 2 と標準エラーの 2 行', { skip: AJV_SKIP }, () => {
+test('一時フォルダのファイルが読めないときと引数がないときは、終了コード 2 と標準エラーの 2 行', () => {
   const w = mk();
   const r = round(w);
   assert.equal(writeList(r.tmp).status, 2);
@@ -125,7 +124,7 @@ test('一時フォルダのファイルが読めないときと引数がない�
   assert.match(x.stderr, TWO_LINES);
 });
 
-test('直さない記録が壊れているときは、一覧だけを書いて、終了コード 1 で止まる', { skip: AJV_SKIP }, () => {
+test('直さない記録が壊れているときは、一覧だけを書いて、終了コード 1 で止まる', () => {
   const w = mk();
   const r = round(w);
   checkAndWrite(w, r, [finding(w, 'Colors-01', 3)]);
@@ -141,7 +140,7 @@ test('直さない記録が壊れているときは、一覧だけを書いて�
   assert.equal(fs.existsSync(path.join(r.tmp, '一覧の指摘.json')), false);
 });
 
-test('指摘の一覧が書けないときは 1、一覧の指摘.json が書けないときは 2', { skip: AJV_SKIP }, () => {
+test('指摘の一覧が書けないときは 1、一覧の指摘.json が書けないときは 2', () => {
   const w = mk();
   const r = round(w);
   checkAndWrite(w, r, [finding(w, 'Colors-01', 3)]);

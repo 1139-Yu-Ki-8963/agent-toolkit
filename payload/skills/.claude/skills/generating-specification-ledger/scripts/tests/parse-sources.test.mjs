@@ -15,10 +15,8 @@ import { isSeparatorRow, parseDoc, parseSources, scanFunctions, scanTests } from
 import { put, tmpDir, writeLoanSample } from './ledger-fixture.mjs';
 import { test } from 'node:test';
 
-// Ajv 一式を読む部品があるスキルのフォルダでだけ読む(共通部品の置き場には、形のファイルも部品もない)
-const AJV_SKIP = fs.existsSync(new URL('../../../共通/scripts/tests/ajv-skip.mjs', import.meta.url)) ? (await import('../../../共通/scripts/tests/ajv-skip.mjs')).AJV_SKIP : false;
 
-test('parse-sources の確かめ', { skip: AJV_SKIP }, async () => {
+test('parse-sources の確かめ', async () => {
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '仕様台帳.mjs');
 const run = (...args) => spawnSync(process.execPath, [script, 'parse-sources', ...args], { encoding: 'utf8' });
 const tmp = tmpDir('parse-sources-');

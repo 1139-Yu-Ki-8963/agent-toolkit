@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: write-outputs.mjs の --check yes が、書いた 2 ファイルがこの回の結果と同じときだけ合格にし、ファイルがないときと中身が違うときに終了コード 1 で止まるかを確かめる
 // 引数: なし
-// 読むもの: ./raw-sample/raw-sample.json、../write-outputs.mjs、../build-result.mjs、../decide-inputs.mjs。これらが読む references/ と assets/ の形のファイルと部品、.tools/ の Ajv 一式を含む
+// 読むもの: ./raw-sample/raw-sample.json、../write-outputs.mjs、../build-result.mjs、../decide-inputs.mjs。これらが読む references/ と assets/ の形のファイルと部品を含む
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -14,13 +14,12 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { build } from '../build-result.mjs';
 import { decide } from '../decide-inputs.mjs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const raw = JSON.parse(fs.readFileSync(path.join(here, 'raw-sample', 'raw-sample.json'), 'utf8'));
 const run = (name, ...args) => spawnSync(process.execPath, [path.join(here, '..', name), ...args], { encoding: 'utf8' });
 
-test('書いた直後は合格。HTML を変えると、JSON を消すと、それぞれ終了コード 1 で、そのファイルを理由に出す', { skip: AJV_SKIP }, () => {
+test('書いた直後は合格。HTML を変えると、JSON を消すと、それぞれ終了コード 1 で、そのファイルを理由に出す', () => {
   const root = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-written-'));
   try {
     const tmp = path.join(root, 'tmp');

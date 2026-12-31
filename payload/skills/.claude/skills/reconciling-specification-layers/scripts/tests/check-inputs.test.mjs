@@ -15,10 +15,8 @@ import { fileQuote } from '../../../共通/scripts/fingerprint.mjs';
 import { SCRIPTS, buildBaseline, inputArgs, runScript } from './pipeline-helper.mjs';
 import { put, tmpDir, writeLoanSample } from './ledger-fixture.mjs';
 import test from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
-// Ajv を使う処理を通るので、.tools/ に Ajv 一式がそろわないときは飛ばす
-test('check-inputs', { skip: AJV_SKIP }, async () => {
+test('check-inputs', async () => {
 const tmp = tmpDir('check-inputs-');
 try {
   const root = path.join(tmp, 'p');

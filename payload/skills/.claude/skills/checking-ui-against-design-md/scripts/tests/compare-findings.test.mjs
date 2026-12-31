@@ -6,7 +6,6 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -26,7 +25,7 @@ const record = (n, line, rule, extra = {}) => {
   return { 指摘の番号: n, 引用: quote, 規則: rule, 理由: '決まりの外', 指紋: fileQuote('a.css', quote), 決めた日: '2026-12-01', ファイル: 'a.css', 行: line, ...extra };
 };
 
-test('最初の突き合わせは、すべて新しく出たで、番号は 1 から付き、直さない記録との照合はなしになる', { skip: AJV_SKIP }, () => {
+test('最初の突き合わせは、すべて新しく出たで、番号は 1 から付き、直さない記録との照合はなしになる', () => {
   const w = mk();
   const r = round(w);
   const out = checkAndWrite(w, r, [finding(w, 'Colors-01', 3), finding(w, 'Layout-01', 5)]);
@@ -38,7 +37,7 @@ test('最初の突き合わせは、すべて新しく出たで、番号は 1 �
   assert.equal(out.compare.remaining_count, 2);
 });
 
-test('前の回と指紋が同じ結果は、変わらないか変わった(規則か重さが違う)で、番号を前のまま持つ。同じ指紋で説明の文だけが違っても、変わらない', { skip: AJV_SKIP }, () => {
+test('前の回と指紋が同じ結果は、変わらないか変わった(規則か重さが違う)で、番号を前のまま持つ。同じ指紋で説明の文だけが違っても、変わらない', () => {
   const w = mk();
   const r1 = round(w);
   checkAndWrite(w, r1, [finding(w, 'Colors-01', 3), finding(w, 'Colors-01', 5), finding(w, 'Colors-02', 7)]);
@@ -55,7 +54,7 @@ test('前の回と指紋が同じ結果は、変わらないか変わった(規�
   assert.equal(displayOf(byLine(rs, 5).properties).note, '規則か重さが変わった');
 });
 
-test('前の回にあって今回ない結果は、なくなったで、前の回の写しを残し、範囲の外、規則が消えた、直した記録にある、残っているの印を付ける', { skip: AJV_SKIP }, () => {
+test('前の回にあって今回ない結果は、なくなったで、前の回の写しを残し、範囲の外、規則が消えた、直した記録にある、残っているの印を付ける', () => {
   const w = mk();
   const r1 = round(w, { pairs: ['a.css', 'b.css'] });
   const f = (id, line, file) => finding(w, id, line, file ? { file, quote: `y${line}: w${line};` } : {});
@@ -86,7 +85,7 @@ test('前の回にあって今回ない結果は、なくなったで、前の�
   assert.equal(checkList(r2.listFile, w.design, w.proj).status, 0, '消えた規則の結果があっても、一覧は確かめに合う');
 });
 
-test('直した行と重なる新しい結果は、直しで書き換えた行になり、件数の new_on_fixed_lines に入る', { skip: AJV_SKIP }, () => {
+test('直した行と重なる新しい結果は、直しで書き換えた行になり、件数の new_on_fixed_lines に入る', () => {
   const w = mk();
   const r1 = round(w);
   checkAndWrite(w, r1, [finding(w, 'Colors-01', 3)]);
@@ -99,7 +98,7 @@ test('直した行と重なる新しい結果は、直しで書き換えた行�
   assert.equal(displayOf(byLine(resultsOf(r2.listFile), 12).properties).label, '新しく出た(直しで書き換えた行)');
 });
 
-test('直さないと決めた記録は、コードが変わらない限り、調べ直しを 2 回重ねても残り、引用がファイルからなくなった回に、当たらなくなった記録として出て、一覧から消える', { skip: AJV_SKIP }, () => {
+test('直さないと決めた記録は、コードが変わらない限り、調べ直しを 2 回重ねても残り、引用がファイルからなくなった回に、当たらなくなった記録として出て、一覧から消える', () => {
   const w = mk();
   writeRecords(w, { 記録: [record(1, 8, 'Layout-01')], 場所の決まらない記録: [{ 指摘の番号: 2, 引用: 'file:///a.html の 右上のボタン', 規則: 'Colors-01', 理由: '画面の外', 指紋: fileQuote('', 'file:///a.html の 右上のボタン'), 決めた日: '2026-12-01' }] });
   const r1 = round(w);
@@ -127,7 +126,7 @@ test('直さないと決めた記録は、コードが変わらない限り、�
   assert.equal(rec.場所の決まらない記録.length, 1, '場所の決まらない記録は、消さない');
 });
 
-test('指紋が記録と同じ結果は、規則が同じなら直さないと決めた、違えば別の決まりの指摘になり、どちらも選べる表示にならない', { skip: AJV_SKIP }, () => {
+test('指紋が記録と同じ結果は、規則が同じなら直さないと決めた、違えば別の決まりの指摘になり、どちらも選べる表示にならない', () => {
   const w = mk();
   writeRecords(w, { 記録: [record(1, 8, 'Layout-01')], 場所の決まらない記録: [] });
   const r = round(w);
@@ -142,7 +141,7 @@ test('指紋が記録と同じ結果は、規則が同じなら直さないと�
   assert.equal(out.compare.remaining_count, 0);
 });
 
-test('同じ箇所を 2 つの規則が指摘すると、指紋が同じ結果が 2 件並び、調べ直しで、それぞれ規則を見て前の回の番号に当たる', { skip: AJV_SKIP }, () => {
+test('同じ箇所を 2 つの規則が指摘すると、指紋が同じ結果が 2 件並び、調べ直しで、それぞれ規則を見て前の回の番号に当たる', () => {
   const w = mk();
   const r1 = round(w);
   checkAndWrite(w, r1, [finding(w, 'Colors-01', 6, { fix_after: 'a' }), finding(w, 'Layout-01', 6, { fix_after: 'b' })]);
@@ -156,7 +155,7 @@ test('同じ箇所を 2 つの規則が指摘すると、指紋が同じ結果�
   assert.deepEqual(second.map((x) => [x.ruleId, x.properties.number, x.properties['前の回との比較']]).sort(), first.map((x) => [x.ruleId, x.properties.number, '変わらない']).sort());
 });
 
-test('前の回の一覧が形に合わないときは、終了コード 1 と理由の 2 行で止まる', { skip: AJV_SKIP }, () => {
+test('前の回の一覧が形に合わないときは、終了コード 1 と理由の 2 行で止まる', () => {
   const w = mk();
   const r1 = round(w);
   checkAndWrite(w, r1, [finding(w, 'Colors-01', 3)]);
@@ -168,7 +167,7 @@ test('前の回の一覧が形に合わないときは、終了コード 1 と�
   assert.match(out.stderr, /^理由: .+\nユーザーが次にすること: .+/);
 });
 
-test('直さないと決めた箇所の一覧が前の版の形(配列)のときは、終了コード 1 で止まる', { skip: AJV_SKIP }, () => {
+test('直さないと決めた箇所の一覧が前の版の形(配列)のときは、終了コード 1 で止まる', () => {
   const w = mk();
   writeRecords(w, [record(1, 8, 'Layout-01')]);
   const out = checkAndWrite(w, round(w), [finding(w, 'Colors-01', 3)]);
@@ -182,7 +181,7 @@ test('引数がないときは、終了コード 2 と標準エラーの 2 行',
   assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/);
 });
 
-test('直した行.json が直した行の形に合わないときは、終了コード 1 で止まる(読む直前の形の確かめ)', { skip: AJV_SKIP }, () => {
+test('直した行.json が直した行の形に合わないときは、終了コード 1 で止まる(読む直前の形の確かめ)', () => {
   const w = mk();
   const r1 = round(w);
   checkAndWrite(w, r1, [finding(w, 'Colors-01', 3)]);
@@ -212,7 +211,7 @@ const writeFixed = (w, r, file, fixed, lines) => fs.writeFileSync(path.join(w.re
 // 直した行.json の新しい形の 1 件(番号と指紋と規則)
 const point = (r, number) => { const e = resultsOf(r.listFile).find((x) => x.properties.number === number); return { number, fingerprint: fingerprintIn(e), ruleId: e.ruleId }; };
 
-test('直した指摘と同じ行に別の規則の指摘が出ても、直した指摘は直ったで、別の規則の指摘は新しい番号になる。直した行.json は、新しい形でも前の形(番号だけ)でも、同じ結果になる', { skip: AJV_SKIP }, () => {
+test('直した指摘と同じ行に別の規則の指摘が出ても、直した指摘は直ったで、別の規則の指摘は新しい番号になる。直した行.json は、新しい形でも前の形(番号だけ)でも、同じ結果になる', () => {
   for (const fixedOf of [() => 1, (r) => point(r, 1)]) {
     const w = mk();
     const r1 = round(w);
@@ -228,7 +227,7 @@ test('直した指摘と同じ行に別の規則の指摘が出ても、直し�
   }
 });
 
-test('直した行.json の番号と指紋と規則が、前の回の一覧の同じ指摘を指さないときは、終了コード 1 で止まる', { skip: AJV_SKIP }, () => {
+test('直した行.json の番号と指紋と規則が、前の回の一覧の同じ指摘を指さないときは、終了コード 1 で止まる', () => {
   const w = mk();
   const r1 = round(w);
   checkAndWrite(w, r1, [finding(w, 'Colors-01', 3), finding(w, 'Colors-01', 5)]);
@@ -256,7 +255,7 @@ test('前の回の一覧と直さない記録が、前の版の指紋の名前(�
   assert.deepEqual(second.results.map((x) => fingerprintIn(x)), first.results.map((x) => fingerprintIn(x)), '今の回の一覧は、新しい名前で書く');
 });
 
-test('直した記録にある指摘と、指紋も規則も同じ指摘が今の回にあれば、残っているで、番号を前のまま持つ', { skip: AJV_SKIP }, () => {
+test('直した記録にある指摘と、指紋も規則も同じ指摘が今の回にあれば、残っているで、番号を前のまま持つ', () => {
   const w = mk();
   const r1 = round(w);
   checkAndWrite(w, r1, [finding(w, 'Colors-01', 3)]);
@@ -268,7 +267,7 @@ test('直した記録にある指摘と、指紋も規則も同じ指摘が今�
   assert.deepEqual(out.compare.fixed, []);
 });
 
-test('直していない指摘は、同じ行の別の属性が変わって指紋が変わっても、前の番号のままで、変わらないになる', { skip: AJV_SKIP }, () => {
+test('直していない指摘は、同じ行の別の属性が変わって指紋が変わっても、前の番号のままで、変わらないになる', () => {
   const w = mk();
   const before = '<input id="mail" name="mail" type="email" class="h-8 text-sm">';
   const now = '<input id="mail" name="mail" type="email" class="h-12 text-sm">';

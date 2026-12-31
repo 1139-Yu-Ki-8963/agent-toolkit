@@ -12,7 +12,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { judgeSync } from '../../../共通/scripts/shared/確かめる.mjs';
 import { compareAll, nextStep } from '../見た目の差.mjs';
 import { identityOf, makePng, screenId, sha256, writeJson } from '../見た目の差.mjs';
@@ -114,7 +113,7 @@ test('環境の違いは、ブラウザの版の主版と描画の値だけを�
 });
 
 
-test('compare-shots.mjs は、すべて同じなら 0、違う写真があれば 1、計画がなければ 2 で終わる', { skip: AJV_SKIP }, async () => {
+test('compare-shots.mjs は、すべて同じなら 0、違う写真があれば 1、計画がなければ 2 で終わる', async () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'compare-shots-cli-'));
   try {
     const run = () => spawnSync(process.execPath, [script, 'compare-shots', '--tmp', tmp], { encoding: 'utf8' });

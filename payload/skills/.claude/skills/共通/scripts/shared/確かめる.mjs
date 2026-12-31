@@ -8,7 +8,7 @@
 //   道具 "<SKILL.md があるフォルダ>" [--prepare | --installed | --installed-again](決まりは、このファイルと同じフォルダの 道具の版.sql)
 // 決まりの行「-- 案内: {…}」は、入力がない、読めない、形に外れる、のときの次にすることを決める(readGuides。書き出す.mjs でも同じ)。--案内 があるときは、--案内 が先
 // 決まりの .sql: 表「要る入力」(名前。任意の欄 理由, 直し方 を持つと、その入力がないときに、その 2 つを出して 2 で終わる)と、ビュー「問題」(場所, 理由, 直し方, 終了)を作る。ビュー「知らせ」(文)は任意。
-// 読むもの: 引数のファイル。形とつながりは、環境変数 SKILL_DATA_CHECK_TOOLS のフォルダか、スキルのフォルダの .tools の Ajv 一式
+// 読むもの: 引数のファイル
 // 終了コード: 決まりと形とつながりは、0 は合格、1 は不合格(決まりの行の「終了」が 2 のときは 2)、2 は呼び出し、道具の誤りで判定できない。道具は、下の「道具の版」の節の説明のとおり
 // 2 つ以上の step が使う理由: 引数の違い
 import スキル from '../スキル.js';
@@ -21,6 +21,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { maskLines, maskText } from '../read-masked.mjs';
 import { 直接か } from './動作を選ぶ.mjs';
 import { 止まる文 } from './止まる文.mjs';
+import { 形の制約 } from './形の制約.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -38,34 +39,13 @@ export function openSqlite(file) {
   }
   return new DatabaseSync(file);
 }
+// 形(JSON Schema)を受け取り、値を DB の制約で確かめる関数を返す。関数は { 合う, 外れ } を返す
+export const 形を組む = 形の制約(openSqlite);
 // どの決まりでも使う、合格を断る SQL
 const GATE_SQL = `-- 断るのは DB の制約。ビュー(または表)「問題」に行があるあいだ、表「合格」には 1 行も入らない。全部の決まりの SQL のあとに 確かめる.mjs が流す
 CREATE TABLE 合格(時 TEXT NOT NULL DEFAULT (datetime('now')));
 CREATE TEMP TRIGGER 合格の条件 BEFORE INSERT ON main.合格 WHEN EXISTS(SELECT 1 FROM 問題)
 BEGIN SELECT RAISE(ABORT, '問題が残っている'); END;`;
-
-// ---- Ajv 一式
-// 戻り値: { Ajv, addFormats, ajvKeywords }。読めないときは、理由とユーザーが次にすることを持つ Error を投げる
-export function loadAjv() {
-  const tools = process.env.SKILL_DATA_CHECK_TOOLS || path.join(スキル.dir(), '.tools');
-  const nm = path.join(tools, 'node_modules');
-  if (!fs.existsSync(nm)) {
-    throw new Error(`理由: ${nm} がない(Ajv を入れていない)。ユーザーが次にすること: 中止せずに、AI が、step 1-2 の道具の確かめをもう一度行う。足りないツールがあるときは、step 1-3 で入れてよいかを 1 回だけ聞き、入れるなら step 1-4 で AI が入れて、止まったコマンドを実行し直して続ける。足りないツールがないときは、理由の行が指すフォルダがある所を環境変数 SKILL_DATA_CHECK_TOOLS が指しているかを確かめてから、もう一度実行する`);
-  }
-  try {
-    // .tools の中の仮のファイルを起点にすると、.tools/node_modules から読まれる
-    const req = createRequire(path.join(tools, 'loader.cjs'));
-    // CommonJS の module.exports か default のどちらかに本体がある
-    const pick = (m) => (m && m.default) || m;
-    return {
-      Ajv: pick(req('ajv')),
-      addFormats: pick(req('ajv-formats')),
-      ajvKeywords: pick(req('ajv-keywords')),
-    };
-  } catch (e) {
-    throw new Error(`理由: ${nm} から Ajv 一式を読めない(${e.message})。ユーザーが次にすること: 中止せずに、AI が、step 1-2 の道具の確かめをもう一度行う。足りないツールがあるときは、step 1-3 で入れてよいかを 1 回だけ聞き、入れるなら step 1-4 で AI が入れて、止まったコマンドを実行し直して続ける。足りないツールがないときは、理由の行が指すファイルを直してから、もう一度実行する`);
-  }
-}
 
 // ---- 形(JSON Schema)の確かめ
 // 欄の名前の中の ~ と / を、パスの区切りと取り違えないように、JSON ポインタの仕様(RFC 6901)の書き方に置き換える
@@ -110,7 +90,7 @@ export function checkSchemaShape(schema, ptr = '', out = []) {
   return out;
 }
 
-// Ajv の外れから、文を作るのに使う事実を集める(文と終了コードは、形の外れの問題.sql が決める)。値の字は、JSON.stringify の書き方のまま渡す
+// 形の制約が返す外れから、文を作るのに使う事実を集める(文と終了コードは、形の外れの問題.sql が決める)。値の字は、JSON.stringify の書き方のまま渡す
 function judgeErrors(errors) {
   const 原 = errors.map((e) => {
     const p = e.params || {};
@@ -118,7 +98,7 @@ function judgeErrors(errors) {
   });
   return judgeValue('形の外れの問題.sql', { 原 });
 }
-// Ajv の外れを、場所と文に直す
+// 形の制約が返す外れを、場所と文に直す
 export const describeErrors = (errors) => (errors.length ? judgeErrors(errors).原の行 : []);
 export const describeError = (e) => describeErrors([e])[0];
 
@@ -138,17 +118,11 @@ export function runShape(schemaPath, jsonPath, ...given) {
   catch (e) { return unread('確かめる JSON', jsonPath, e); }
   const shapeProblems = checkSchemaShape(schema);
   if (shapeProblems.length) return { code: 1, lines: shapeProblems };
-  let ajv;
-  try {
-    const { Ajv, addFormats, ajvKeywords } = loadAjv();
-    ajv = new Ajv({ strict: true, allErrors: true });
-    addFormats(ajv);
-    ajvKeywords(ajv);
-  } catch (e) { return { code: 2, lines: [e.message] }; }
-  let validate;
-  try { validate = ajv.compile(schema); }
+  let 調べる;
+  try { 調べる = 形を組む(schema); }
   catch (e) { const r = judgeValue('形のファイルの不備.sql', { 読めない: e.message }); return { code: r.終了, lines: [r.文] }; }
-  const errors = validate(data) ? [] : byTag(schema, data, validate.errors);
+  const { 合う, 外れ } = 調べる(data);
+  const errors = 合う ? [] : byTag(schema, data, 外れ);
   const r = judgeErrors(errors);
   return { code: r.原の終了, lines: r.原の行, ...(errors.length ? { errors } : {}) };
 }
@@ -168,7 +142,7 @@ function byTag(schema, data, errors) {
   return kept.length ? kept : errors;
 }
 
-// 持っている値の形を確かめて、外れの行を返す。形のファイルか Ajv 一式を読めないときは、Error を投げる
+// 持っている値の形を確かめて、外れの行を返す。形のファイルを読めないときは、Error を投げる
 export function valueErrors(schemaPath, value) {
   const { code, lines } = runShape(schemaPath, null, value);
   if (code === 2) throw new Error(lines[0]);
@@ -196,12 +170,10 @@ export function runLinks(listPath, jsonPath, baseDir) {
     return { code: 2, lines: [`基準フォルダ ${baseDir} がない。直し方: フォルダのパスを直す`] };
   }
   try {
-    const { Ajv } = loadAjv();
-    const ajv = new Ajv({ strict: true, allErrors: true, discriminator: true });
-    const validate = ajv.compile(linkListSchema());
-    if (!validate(list)) {
+    const { 合う, 外れ } = 形を組む(linkListSchema())(list);
+    if (!合う) {
       // 外れの文と終了コードは つながりの一覧の形の外れ.sql が決める
-      const r = judgeValue('つながりの一覧の形の外れ.sql', { 外れ: validate.errors.map((e) => ({ 道: e.instancePath, 文: e.message })) });
+      const r = judgeValue('つながりの一覧の形の外れ.sql', { 外れ: 外れ.map((e) => ({ 道: e.instancePath, 文: e.message })) });
       return { code: r.終了, lines: r.行 };
     }
   } catch (e) { return { code: 2, lines: [e.message] }; }
@@ -588,7 +560,7 @@ export function register(db, base) {
   });
   // 道(a, b): path.join と同じつなぎ方(相対の道は相対のまま)
   fn('道', (a, b) => path.join(String(a ?? ''), String(b ?? '')));
-  // 形の外れ(形のファイル, 確かめる JSON の道[, 値の JSON の字]): 3 つ目を渡すと、ファイルを読まずに、その値を確かめる。引数で道が決まらず、決まりの中で道が決まるファイルの形を確かめる。確かめる.mjs 形 と同じ {code, lines}(0 は合う、1 は外れ、2 は読めないか Ajv がない)を返す
+  // 形の外れ(形のファイル, 確かめる JSON の道[, 値の JSON の字]): 3 つ目を渡すと、ファイルを読まずに、その値を確かめる。引数で道が決まらず、決まりの中で道が決まるファイルの形を確かめる。確かめる.mjs 形 と同じ {code, lines}(0 は合う、1 は外れ、2 は読めない)を返す
   db.function('形の外れ', { varargs: true }, (schema, file, ...text) => JSON.stringify(runShape(full(schema), full(file), ...(text.length ? [JSON.parse(text[0])] : []))));
   // 決まりの結果(決まりの .sql, 入力の JSON, 基準のフォルダ): 基準の違う決まりを中で動かし、judgeSync の結果({問題, 知らせ, 出す物})を JSON の字で返す。入力は {名前: {値} か {中身}}
   db.function('決まりの結果', (rules, inputs, at) => JSON.stringify(judgeSync({ rules: logical(rules), base: full(at) ?? base, inputs: JSON.parse(inputs) })));
@@ -633,13 +605,8 @@ function shapeProblems(schemaPath, name, data, 案内) {
   // 問題の行の場所、理由、直し方、終了コードは 形の外れの問題.sql が決める
   const rows = (外れ) => judgeValue('形の外れの問題.sql', { 名: name, 形: String(schemaPath), 不備: bad, 外れ, 案内 }).行;
   if (bad.length) return rows([]);
-  const { Ajv, addFormats, ajvKeywords } = loadAjv();
-  const ajv = new Ajv({ strict: true, allErrors: true });
-  addFormats(ajv);
-  ajvKeywords(ajv);
-  const validate = ajv.compile(schema);
-  if (validate(data)) return [];
-  return rows(describeErrors(validate.errors));
+  const { 合う, 外れ } = 形を組む(schema)(data);
+  return 合う ? [] : rows(describeErrors(外れ));
 }
 
 // 表「合格」へ 1 行を入れてみる。入れば問題はない。断られたときは、理由の行を返す
@@ -967,25 +934,18 @@ async function toolsMain([folder, mode, ...rest]) {
   const tools = `${slash(skill)}/.tools`;
   const platform = process.platform;
   const shared = sharedTools();
-  // このファイルを 共通/ に 1 つだけ置くと、Ajv 一式は 共通/.tools から読む(loadAjv)ので、Ajv の道具はそこに入れる
-  const root = スキル.dir();
-  const common = path.basename(root).normalize('NFC') === '共通' ? `${slash(root)}/.tools` : null;
-  const forAjv = (t) => common !== null && !t.base && /^ajv/.test(t.name);
-  const groups = [[all.filter((t) => !forAjv(t)), tools], [all.filter(forAjv), common]].filter(([list]) => list.length);
-  if (shared) for (const [list, dir] of groups) if (list.some((t) => !t.base)) linkShared(dir, shared);
-  const lacks = [];
-  for (const [list, dir] of groups) lacks.push([await missingTools(list, dir, platform), list, dir]);
-  const missing = lacks.flatMap(([m]) => m);
+  if (shared && all.some((t) => !t.base)) linkShared(tools, shared);
+  const missing = await missingTools(all, tools, platform);
   const names = missing.map((t) => t.name).join('、');
   // 共有の置き場へのリンクでない node_modules があると、共有の置き場に入れても、この確かめが読まない
-  const own = shared ? lacks.filter(([m]) => m.some((t) => !t.base)).map(([, , d]) => `${d}/node_modules`).filter((d) => !fs.lstatSync(d).isSymbolicLink()) : [];
+  const own = shared && missing.some((t) => !t.base) && !fs.lstatSync(`${tools}/node_modules`).isSymbolicLink() ? [`${tools}/node_modules`] : [];
   if (mode === '--prepare' && shared) {
     if (missing.length) console.log(sharedSteps({ missing, shared, folders: own }).join('\n'));
     return 0;
   }
   if (mode === '--prepare') {
-    const commands = [...new Set(lacks.flatMap(([m, list, dir]) => installCommands({ missing: m, all: list, tools: dir, platform })))];
-    for (const [m, , dir] of lacks) if (m.some((t) => !t.base)) makeFolder(dir, dir === tools ? readJson(path.join(skill, 'assets', 'tools.package.json')) : null);
+    const commands = [...new Set(installCommands({ missing, all, tools, platform }))];
+    if (missing.some((t) => !t.base)) makeFolder(tools, readJson(path.join(skill, 'assets', 'tools.package.json')));
     commands.forEach((c, i) => console.log(`${i + 1}. ${c}`));
     return 0;
   }
@@ -999,7 +959,7 @@ async function toolsMain([folder, mode, ...rest]) {
     console.error(`理由: ${names} をインストールできなかった。ユーザーが次にすること: ${shared ? 'Nix の適用' : 'インストール'}のコマンドの出力が示す原因を除いてから、もう一度実行する`);
     return 1;
   }
-  console.log(`ツールのフォルダ: ${groups.map(([, d]) => d).join('、')}\n不足しているツール: ${names || 'なし'}\n質問に追加する文: ${(missing.length && (shared ? `この PC では、npm では入れません。共有の置き場 ${shared} を作る Nix の flake の宣言に加えて適用します。${own.length ? `npm で入れた ${own.join(' と ')} は消します。` : ''}` : questionNotes({ missing, all, platform }))) || 'なし'}`);
+  console.log(`ツールのフォルダ: ${tools}\n不足しているツール: ${names || 'なし'}\n質問に追加する文: ${(missing.length && (shared ? `この PC では、npm では入れません。共有の置き場 ${shared} を作る Nix の flake の宣言に加えて適用します。${own.length ? `npm で入れた ${own.join(' と ')} は消します。` : ''}` : questionNotes({ missing, all, platform }))) || 'なし'}`);
   return missing.length ? 1 : 0;
 }
 
@@ -1057,7 +1017,7 @@ const stopText = (lines) => {
   for (const l of lines) {
     // 改行を含む文が来ても 2 行のままにするため、改行を空白に置き換える
     const one = l.replace(/\s*\n\s*/g, ' ');
-    // load-ajv.mjs の文は理由と次にすることを、ほかの文は理由と直し方を 1 行に持つので、その境目で分ける
+    // 文は、理由と次にすることか、理由と直し方を 1 行に持つので、その境目で分ける
     const m = one.match(/^(?:理由: )?(.*?)。(?:ユーザーが次にすること|直し方): (.*)$/);
     reasons.push(m ? m[1] : one);
     nexts.push(m ? m[2] : 'エラーの文が挙げるファイルと、スキルの前提ツールを確かめる');

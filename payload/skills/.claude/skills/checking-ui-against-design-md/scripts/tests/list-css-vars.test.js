@@ -7,8 +7,6 @@
 require('../../../共通/scripts/tests/テストの準備.js');
 const fs = require("fs");
 const path = require("path");
-const { AJV_SKIP } = require("../../../共通/scripts/tests/ajv-skip.mjs");
-if (AJV_SKIP) { console.log(`飛ばした: ${AJV_SKIP}`); process.exit(0); }
 const { runSql } = require("./helper.mjs");
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "test-list-css-vars-"));
 process.on("exit", () => fs.rmSync(D, { recursive: true, force: true }));

@@ -274,7 +274,7 @@ try {
     'fs.appendFileSync(process.env.FAKE_MYSQL_LOG, JSON.stringify({ args: process.argv.slice(2), sql }) + "\\n");',
     "process.stderr.write('mysql: [Warning] Using a password on the command line interface can be insecure.\\n');",
     "if (sql.includes(\"CONVERT(X'4641494c5f524f57' USING utf8mb4)\")) { process.stderr.write('--------------\\nINSERT INTO\\n--------------\\n\\nERROR 1062 (23000) at line 1: Duplicate entry\\n'); process.exit(1); }",
-    `if (sql.includes('COLUMN_KEY = \\'PRI\\' ORDER BY')) process.stdout.write(${JSON.stringify(xml([{ name: 'id', auto: '1' }]))});`,
+    `if (sql.startsWith('SHOW COLUMNS FROM ')) process.stdout.write(${JSON.stringify(xml([{ Field: 'id', Type: 'int', Null: 'NO', Key: 'PRI', Default: null, Extra: 'auto_increment' }, { Field: 'body', Type: 'varchar(255)', Null: 'YES', Key: '', Default: null, Extra: '' }]))});`,
     `else if (sql.includes('max(\`n\`) AS m')) process.stdout.write(sql.includes('\`empty\`') ? ${JSON.stringify(xml([{ m: null }]))} : ${JSON.stringify(xml([{ m: '11' }]))});`,
     `else if (sql.includes('information_schema.COLUMNS c')) process.stdout.write(${JSON.stringify(xml([{ tbl: 'notes', name: 'id', type: 'int', nullable: '0', pk: '1', dflt: '1', len: null }, { tbl: 'notes', name: 'body', type: 'varchar(255)', nullable: '1', pk: '0', dflt: '0', len: '255' }]))});`,
     `else if (sql.includes('@e2e_n AS n')) process.stdout.write(${JSON.stringify(xml([{ n: '2' }]))});`,
@@ -290,7 +290,7 @@ try {
   const mi = my.insertRows(mdb, 'we`ird', [{ 'ti`tle': tricky, n: 5, ok: true, none: null }, { 'ti`tle': 'FAIL_ROW' }]);
   const mc = mcalls();
   check('mysql: クライアントに --batch --xml --default-character-set=utf8mb4 を追加して実行する', mc.length > 0 && mc.every((c) => same(c.args, ['--batch', '--xml', '--default-character-set=utf8mb4'])), JSON.stringify(mc.map((c) => c.args)));
-  check('mysql: 主キーの列を 1 回だけ調べ、表ごとに覚える', mc.filter((c) => c.sql.includes("COLUMN_KEY = 'PRI' ORDER BY")).length === 1, JSON.stringify(mc.map((c) => c.sql.slice(0, 60))));
+  check('mysql: 主キーの列を 1 回だけ調べ、表ごとに覚える', mc.filter((c) => c.sql.startsWith('SHOW COLUMNS FROM ')).length === 1, JSON.stringify(mc.map((c) => c.sql.slice(0, 60))));
   const mIns = mc.find((c) => c.sql.startsWith('INSERT INTO'))?.sql ?? '';
   check('mysql: 名前を逆引用符で囲み、中の逆引用符を 2 つにし、文字の値を UTF-8 の 16 進の字にする', mIns.includes('INSERT INTO `we``ird` (`ti``tle`, `n`, `ok`, `none`) VALUES (CONVERT(X\'' + hex(tricky) + '\' USING utf8mb4), 5, TRUE, NULL)'), mIns);
   check('mysql: 追加した行を、自動の番号の主キーで読み直す', mIns.includes('SELECT * FROM `we``ird` WHERE `id` = LAST_INSERT_ID()'), mIns);
@@ -318,7 +318,7 @@ try {
   my.deleteRows(mdb, 'shop.orders', [{ id: 1 }]);
   my.listColumns(mdb);
   const mq = mcalls().map((c) => c.sql);
-  check('mysql: 「<データベース>.<表>」を、別々に逆引用符で囲み、主キーの調べと追加した行の読み直しもそのデータベースで行う', mq[0].includes("TABLE_SCHEMA = CONVERT(X'" + hex('shop') + "' USING utf8mb4) AND TABLE_NAME = CONVERT(X'" + hex('we`ird') + "' USING utf8mb4)") && mq[1].startsWith('INSERT INTO `shop`.`we``ird` (`id`)') && mq[1].includes('SELECT * FROM `shop`.`we``ird` WHERE'), mq.slice(0, 2).join('\n'));
+  check('mysql: 「<データベース>.<表>」を、別々に逆引用符で囲み、主キーの調べと追加した行の読み直しもそのデータベースで行う', mq[0].startsWith('SHOW COLUMNS FROM `shop`.`we``ird`') && mq[1].startsWith('INSERT INTO `shop`.`we``ird` (`id`)') && mq[1].includes('SELECT * FROM `shop`.`we``ird` WHERE'), mq.slice(0, 2).join('\n'));
   check('mysql: 数える、更新、削除も、`shop`.`orders` の名前で送る', mq[2].includes('count(*) AS n FROM `shop`.`orders`') && mq[3].includes('INTO @e2e_n FROM `shop`.`orders` WHERE') && mq[3].includes('UPDATE `shop`.`orders` SET') && mq[4].includes('DELETE FROM `shop`.`orders` WHERE'), mq.slice(2).join('\n'));
   check('mysql: 表の名前が 3 つ以上の部分を持つときは受け付けない', my.insertRows(mdb, 'a.b.c', [{ id: 1 }]).failed.length === 1);
   check('mysql: 表と列の一覧の問い合わせは、システムのデータベースを除くすべてを読み、今のデータベース以外の表を「<データベース>.<表>」にする', mq[5].includes("NOT IN ('mysql', 'information_schema', 'performance_schema', 'sys')") && mq[5].includes("IF(c.TABLE_SCHEMA = DATABASE(), c.TABLE_NAME, CONCAT(c.TABLE_SCHEMA, '.', c.TABLE_NAME))"), mq[5]);

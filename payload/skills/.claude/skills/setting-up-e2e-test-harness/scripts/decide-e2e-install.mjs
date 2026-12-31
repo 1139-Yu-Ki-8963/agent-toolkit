@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 実行者が決めたアプリの依存の入れ方と候補の node_modules の JSON を形で確かめ、e2e のフォルダの node_modules、環境変数 NODE_PATH、PATH の上の e2e のコマンド、候補の node_modules の順に、package.json と同じ版の e2e と @e2e-dev/web を(一時フォルダの下と /nix/store で始まるパスは、消えるので除いて)探して、e2e の入れ方(入れ済み、リンク、npm install、npm ci)とリンク先と、リンクにするときに消す実体の node_modules を JSON に追記する
 // 引数: "<依存と e2e の入れ方の JSON>" "<e2e のフォルダ>"
-// 読むもの: 依存と e2e の入れ方の JSON、合否の決まり 決まり/依存の入れ方.sql(references/依存と e2e の入れ方.schema.json と Ajv 一式を読む)、<e2e のフォルダ>/package.json と package-lock.json の有無と node_modules、環境変数 NODE_PATH と PATH(E2E_VOLATILE_DIRS があれば、除く一時フォルダの一覧をその値にする。テスト用)の e2e のコマンドとその実体のファイル、候補の node_modules の e2e/package.json と @e2e-dev/web/package.json
+// 読むもの: 依存と e2e の入れ方の JSON、合否の決まり 決まり/依存の入れ方.sql(references/依存と e2e の入れ方.schema.json を読む)、<e2e のフォルダ>/package.json と package-lock.json の有無と node_modules、環境変数 NODE_PATH と PATH(E2E_VOLATILE_DIRS があれば、除く一時フォルダの一覧をその値にする。テスト用)の e2e のコマンドとその実体のファイル、候補の node_modules の e2e/package.json と @e2e-dev/web/package.json
 // 書くもの: 依存と e2e の入れ方の JSON(欄「e2e の入れ方」「リンク先の node_modules」「消す node_modules」を追記する)。標準出力に同じ JSON。形に合わないときは、直す箇所と、「理由: 」「ユーザーが次にすること: 」の 2 行を標準エラーに出す
 // 終了コード: 0 は入れる前に聞くもの(アプリの依存か、npm install か npm ci の e2e か、リンクにするために消す実体の node_modules)がある。1 は JSON が形に合わないか「決まらない」を持つ。2 は呼び出しの誤りか読めない(標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行)。5 は聞くものがない
 import スキル from '../../共通/scripts/スキル.js';
@@ -25,7 +25,7 @@ const [file, dir, ...extra] = process.argv.slice(2);
 if (!file || !dir || extra.length > 0) stop('decide-e2e-install.mjs の引数の形が違う', 'node decide-e2e-install.mjs "<依存と e2e の入れ方の JSON>" "<e2e のフォルダ>" の形で実行し直す。');
 let plan;
 try { plan = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { stop(...unreadable('decide', file, e.message)); }
-// 合否は 決まり/依存の入れ方.sql が決める。形のファイルか Ajv 一式を読めないとき(終了 2)は、その文で落とす
+// 合否は 決まり/依存の入れ方.sql が決める。形のファイルを読めないとき(終了 2)は、その文で落とす
 const bad = judgeSync({ rules: fileURLToPath(new URL('./決まり/依存の入れ方.sql', import.meta.url)), inputs: { 結果: { 中身: plan } } }).問題;
 if (bad[0]?.終了 === 2) throw new Error(bad[0].理由);
 const errors = bad.map((p) => p.理由);

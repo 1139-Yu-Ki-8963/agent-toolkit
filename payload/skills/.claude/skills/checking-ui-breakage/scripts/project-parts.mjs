@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // 目的: プロジェクトが持つ部品 screens/<画面>/adapter.ts の、雛形との版の比べと、info/準備情報.json の欄「プロジェクトが持つ部品」への記録と、記録の書く中身と今の準備情報との比べを行う。記録を書くときは、準備情報の項目の欄「識別」と欄「番号」と、前の版が空の字で書いた値も補う。スキルはプロジェクトの adapter.ts を上書きせず、雛形が新しいときは差分と直す提案だけを出す。
 // 引数: compare --kit "<準備の一式のフォルダ>" --screen "<画面>" か、record --kit "<準備の一式のフォルダ>" --screen "<画面>" --wrote "<何を調べて書いたかの 1 行>" --check "<合格 か 不合格: <理由> か 未確認>" か、record-preview に record と同じ引数と [--adapter "<版を取るアダプタのパス>"]
-// 読むもの: このスクリプトの 1 つ上のフォルダの assets/adapter.ts(雛形)と ../共通/assets/e2e-layout.json、<準備の一式のフォルダ>/screens/<画面>/adapter.ts(record-preview で --adapter があるときは、そのファイル)、<準備の一式のフォルダ>/info/準備情報.json、../共通/references/準備情報.schema.json と Ajv 一式(read-preparation-info.mjs が読む)
+// 読むもの: このスクリプトの 1 つ上のフォルダの assets/adapter.ts(雛形)と ../共通/assets/e2e-layout.json、<準備の一式のフォルダ>/screens/<画面>/adapter.ts(record-preview で --adapter があるときは、そのファイル)、<準備の一式のフォルダ>/info/準備情報.json、../共通/references/準備情報.schema.json(read-preparation-info.mjs が読む)
 // 書くもの: record のときだけ <準備の一式のフォルダ>/info/準備情報.json(欄「プロジェクトが持つ部品」の 1 件を追加するか直し、項目の「識別」と「番号」がないときと、空の字の値があるときは補う。ほかの値は変えない)。前の形の一式(info/準備情報.json がなく、直下に 準備情報.json がある)では直下の 準備情報.json に書く。どちらもないときは書かず、「記録しない: 前の形」を標準出力に出す。アダプタの 1 行目に「// 雛形: <名前> <版>」の行がないときは、版を「なし」として記録する。record が空の字の欄に「なし」を入れたときは、欄ごとに「警告: 」の 1 行を出す。record-preview は何も書かず、record が書く中身を、今の中身に識別と番号と空の字の値を補ったものと比べた「同じ: <準備情報のパス>」か「違う: <準備情報のパス>」か「記録しない: 前の形」の 1 行を出す
-// 終了コード: 0 は compare で版が同じかプロジェクトのファイルがないか、record で書けたか記録しない、record-preview で比べられた。1 は compare で雛形の版のほうが新しい(差分と直す提案を標準出力に出す)。2 は引数の誤りか、ファイルを読めないか、部品の記録の形が違うか、Ajv 一式を読めない(標準エラーに「失敗: 」の行と、直し方が決まるときは「ユーザーが次にすること: 」の行)
+// 終了コード: 0 は compare で版が同じかプロジェクトのファイルがないか、record で書けたか記録しない、record-preview で比べられた。1 は compare で雛形の版のほうが新しい(差分と直す提案を標準出力に出す)。2 は引数の誤りか、ファイルを読めないか、部品の記録の形が違う(標準エラーに「失敗: 」の行と、直し方が決まるときは「ユーザーが次にすること: 」の行)
 import スキル from '../../共通/scripts/スキル.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -56,7 +56,7 @@ class Fail extends Error {
   constructor(reason, next, code = 2) { super(reason); this.next = next; this.code = code; }
 }
 
-// 部品の記録の形の外れの行を返す。Ajv 一式を読めないときは、前提ツールの入れ方を直し方にする。
+// 部品の記録の形の外れの行を返す。形のファイルを読めないときは、その文の「次にすること」を直し方にする。
 function problemsOf(data) {
   try { return partProblems(data); } catch (e) {
     // 確かめる.mjs の 1 行の文を、理由と直し方に分けるため。

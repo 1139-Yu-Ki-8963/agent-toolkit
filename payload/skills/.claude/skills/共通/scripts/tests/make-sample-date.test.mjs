@@ -12,7 +12,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'sample-date-'));
@@ -36,7 +35,7 @@ function readAll(dir) {
   return out;
 }
 
-test('流す日と時刻を差し替えて 2 回作った見本は、すべてのファイルが同じ中身になる', { skip: AJV_SKIP }, () => {
+test('流す日と時刻を差し替えて 2 回作った見本は、すべてのファイルが同じ中身になる', () => {
   const a = path.join(tmp, 'a');
   const b = path.join(tmp, 'b');
   makeAt(a, '2026-01-15T10:20:00');

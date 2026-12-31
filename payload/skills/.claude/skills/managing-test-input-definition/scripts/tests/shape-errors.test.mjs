@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 形のファイルが閉じた形で、assets の JSON と合い、言葉の一覧の名前と同じ選択肢を持つかと、道具がないときの理由の行を確かめる
 // 引数: なし
-// 読むもの: テスト対象のスクリプト、assets の JSON、references の形のファイル、.tools/node_modules の Ajv
+// 読むもの: テスト対象のスクリプト、assets の JSON、references の形のファイル
 // 書くもの: なし
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -10,7 +10,6 @@ import スキル from '../../../共通/scripts/スキル.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { checkSchemaShape } from '../../../共通/scripts/shared/確かめる.mjs';
 import { FIXES, HOW, createDefinition } from '../definition.mjs';
 import { reasonLines, shapeErrors } from '../definition.mjs';
@@ -23,7 +22,7 @@ test('6 つの形のファイルは閉じていて、入力の定義の決まり
   assert.deepEqual(json('references/入力の定義.schema.json').properties['パスの中の値'].items.properties['決まり方'].enum, HOW);
 });
 
-test('assets の JSON と、新しく作る定義と、すべての種類の直しが形に合い、欠けた直しと足した欄は外れる', { skip: AJV_SKIP }, () => {
+test('assets の JSON と、新しく作る定義と、すべての種類の直しが形に合い、欠けた直しと足した欄は外れる', () => {
   assert.deepEqual(shapeErrors(voc, '言葉の一覧'), []);
   assert.deepEqual(shapeErrors(json('assets/表示の名前.json'), '表示の名前'), []);
   assert.deepEqual(shapeErrors(createDefinition(voc), '入力の定義'), []);

@@ -6,14 +6,13 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { augment } from '../測定の事実.mjs';
 import { sampleInventory, sampleMeasured } from '../make-sample.mjs';
 
 const made = (inv) => augment(inv, sampleMeasured(), { 元: 'x', 日時: 't' });
 
-test('値の行は、0 の値と透明の背景と css がない値を含まず、余白を辺ごとの値にする', { skip: AJV_SKIP }, () => {
+test('値の行は、0 の値と透明の背景と css がない値を含まず、余白を辺ごとの値にする', () => {
   const facts = Object.values(made(sampleInventory()).値).flat().flatMap((v) => (v.画面で測った ?? []).map((m) => ({ ...m, value: v.値, prop: m.プロパティ })));
   assert.ok(!facts.some((f) => f.value === '0px'));
   assert.ok(!facts.some((f) => /^rgba/.test(f.value)));
@@ -25,7 +24,7 @@ test('値の行は、0 の値と透明の背景と css がない値を含まず�
   assert.equal(blue.種類, '外の css');
 });
 
-test('ファイルにもある値は 1 件にまとめ、回数は出現の件数と画面で測った要素の数の和にする。元は書き換えない', { skip: AJV_SKIP }, () => {
+test('ファイルにもある値は 1 件にまとめ、回数は出現の件数と画面で測った要素の数の和にする。元は書き換えない', () => {
   const inv = sampleInventory();
   const before = JSON.stringify(inv.値);
   const values = made(inv).値;
@@ -44,7 +43,7 @@ test('ファイルにもある値は 1 件にまとめ、回数は出現の件�
   assert.equal(new Set(ids).size, ids.length);
 });
 
-test('元が決まっていない使いみちだけ、画面で測った判定にし、外の css が多いときは外の css の判定にする', { skip: AJV_SKIP }, () => {
+test('元が決まっていない使いみちだけ、画面で測った判定にし、外の css が多いときは外の css の判定にする', () => {
   const inv = sampleInventory();
   const found = made(inv)['値の使いみちごとの見つかり方'];
   const by = Object.fromEntries(found.map((f) => [f.値の使いみち.トークンの名前, f]));

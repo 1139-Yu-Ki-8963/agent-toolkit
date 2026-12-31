@@ -161,7 +161,7 @@ step 2-2へ進む。
 次を 1 回実行する。標準出力を受け取る。
 
 ```bash
-node "<ツールのフォルダのパス>/node_modules/textlint/bin/textlint.js" --rules-base-directory "<ツールのフォルダのパス>/node_modules" --config "<SKILL.md があるフォルダ>/assets/.textlintrc.json" --format json <対象の md...>
+node "<SKILL.md があるフォルダ>/.tools/node_modules/textlint/bin/textlint.js" --rules-base-directory "<SKILL.md があるフォルダ>/.tools/node_modules" --config "<SKILL.md があるフォルダ>/assets/.textlintrc.json" --format json <対象の md...>
 ```
 
 終了コードは、違反 0 件で 0、1 件以上で 1、起動失敗で 2 以上である。2 以上なら標準エラーを添えて「検査できない」と報告し、終了する。
@@ -275,8 +275,7 @@ textlint の返り値は、ファイルごとに 1 要素の配列である。�
 「報告の中身の JSON」を、同じリファレンスの「結果の形」の章の形で、ファイルを書くツールで `<一時フォルダのパス>/報告の中身.json` に書く。続けて `node "<SKILL.md があるフォルダ>/../共通/scripts/shared/確かめる.mjs" 形 "<SKILL.md があるフォルダ>/references/報告の中身.schema.json" "<一時フォルダのパス>/報告の中身.json"` を実行する。
 中間成果物「報告の中身の JSON」の形: 形のファイル `references/報告の中身.schema.json` に合わせて書き、スクリプト `<SKILL.md があるフォルダ>/../共通/scripts/shared/確かめる.mjs` で確かめる。
 終了コード 1 のときは、標準エラーの外れの行(欄の場所と直し方)を読んで結果を直し、同じコマンドをもう一度実行する。直すのは 2 回までとし、3 回目も 1 のときは、中止する。理由: 結果の JSON が確かめに外れた(<標準エラーの行の一覧>)。ユーザーが次にすること: 外れの行を確かめてから、もう一度実行する。
-確かめに使う Ajv がないときは終了コード 2 になる。そのときは、step 4-1 へ進む(step 4-1 の書き出しのスクリプトが、形を確かめる)。
-終了コード 0 → step 4-1、2(Ajv がない)→ step 4-1、ほか → 中止(理由と次にすることは、標準エラーに出る)。
+終了コード 0 → step 4-1、ほか → 中止(理由と次にすることは、標準エラーに出る)。
 
 ## phase 4 レポートの作成と報告
 

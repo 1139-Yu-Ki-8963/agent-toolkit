@@ -10,20 +10,19 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test, { after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { run, staticFailures } from './kit.mjs';
 
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'handover-sample-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
-test('架空の一式と、合格する HTML を書く', { skip: AJV_SKIP }, () => {
+test('架空の一式と、合格する HTML を書く', () => {
   assert.equal(run('make-sample.mjs', [tmp]).status, 0);
   const html = fs.readFileSync(path.join(tmp, 'これだけお読みください.html'), 'utf8');
   assert.deepEqual(staticFailures(html, tmp), []);
 });
 
 for (const type of ['規約', '混在']) {
-  test(`${type}の架空の一式も、合格する HTML を書く`, { skip: AJV_SKIP }, () => {
+  test(`${type}の架空の一式も、合格する HTML を書く`, () => {
     const dir = path.join(tmp, type);
     const r = run('make-sample.mjs', [dir, type]);
     assert.equal(r.status, 0, r.stderr);
@@ -42,5 +41,5 @@ test('書けないときは、書くフォルダの直し方だけを出す', ()
   fs.writeFileSync(file, 'x');
   const r = run('make-sample.mjs', [file]);
   assert.equal(r.status, 1);
-  assert.ok(r.stderr.startsWith('理由: 見本を書けない') && r.stderr.includes('書けるか') && !r.stderr.includes('Ajv'), r.stderr);
+  assert.ok(r.stderr.startsWith('理由: 見本を書けない') && r.stderr.includes('書けるか'), r.stderr);
 });

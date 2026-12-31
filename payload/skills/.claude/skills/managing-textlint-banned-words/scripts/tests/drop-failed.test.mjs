@@ -10,7 +10,6 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { change, ENTRY, makeStage } from './stage.mjs';
 
 const shared = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', '書き出す.mjs');
@@ -21,7 +20,7 @@ const drop = (s) => {
   return spawnSync(process.execPath, [shared, '決まり/drop-failed.sql', ...check('結果', '試験の結果'), ...check('変更', '変更の内容'), ...check('前', '見送った項目'), `一時:=${t}`, `結果=${t}/試験の結果.json`, `辞書=${t}/案/ai-words-dict.json`, `変更=${t}/変更の内容.json`, `前=${t}/見送った項目.json`], { encoding: 'utf8' });
 };
 
-const opt = { skip: AJV_SKIP };
+const opt = {};
 test('通らない項目を加え、前の回の見送りを残す', opt, () => {
   const s = makeStage();
   const other = { ...ENTRY, word: '別' };

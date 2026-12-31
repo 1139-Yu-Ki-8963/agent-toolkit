@@ -15,15 +15,14 @@ import { spawnSync } from 'node:child_process';
 import { buildConfigs } from '../make-sample.mjs';
 import { extract } from '../make-sample.mjs';
 import { SAMPLE_DESIGN } from '../make-sample.mjs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', '書き出す.mjs');
-// 値は 決まり/extract-design-tokens.sql(形の確かめに Ajv を使う)で読むので、Ajv がないときは読まず、テストを飛ばす
-const tokens = AJV_SKIP ? null : extract(SAMPLE_DESIGN);
+// 値は 決まり/extract-design-tokens.sql で読む
+const tokens = extract(SAMPLE_DESIGN);
 const plan = (names) => ({ ツール: names.map((n) => ({ 名前: n, 種類: n === 'eslint' ? ['jsx-tsx'] : n === 'htmlhint' ? ['html'] : ['css', 'html'], 規則: [] })), tailwind: { 版: '4', entryのCSS: 'src/app.css' } });
 const mapping = (to) => ({ 規則: [{ 規則の番号: 'Colors-01', 答え: 'はい', 写し先: to }] });
 
-test('stylelint の設定は、トークンの値と var(--) だけを許す', { skip: AJV_SKIP }, () => {
+test('stylelint の設定は、トークンの値と var(--) だけを許す', () => {
   const f = buildConfigs(tokens, plan(['stylelint']), null);
   // 設定は ES モジュールの文字列なので、JSON として読めるように、前の export default と後ろの「;」を除く
   const cfg = JSON.parse(f['stylelint.config.mjs'].replace(/^export default /, '').replace(/;\n$/, ''));
@@ -35,20 +34,20 @@ test('stylelint の設定は、トークンの値と var(--) だけを許す', {
   assert.equal(f['htmlhint.json'], undefined);
 });
 
-test('htmlhint は、style 属性の規則への写しがあるときだけ設定する', { skip: AJV_SKIP }, () => {
+test('htmlhint は、style 属性の規則への写しがあるときだけ設定する', () => {
   assert.equal(buildConfigs(tokens, plan(['stylelint', 'htmlhint']), null)['htmlhint.json'], undefined);
   const f = buildConfigs(tokens, plan(['stylelint', 'htmlhint']), mapping('inline-style'));
   assert.match(f['htmlhint.json'], /inline-style-disabled/);
   assert.deepEqual(JSON.parse(f['runner.json']).ツール.map((x) => [x.識別, x.番号]), [['stylelint', 'T001'], ['htmlhint', 'T002']]);
 });
 
-test('eslint の設定は、entry の CSS と任意値の禁止を持つ', { skip: AJV_SKIP }, () => {
+test('eslint の設定は、entry の CSS と任意値の禁止を持つ', () => {
   const f = buildConfigs(tokens, plan(['eslint']), null);
   assert.match(f['eslint.config.mjs'], /src\/app\.css/);
   assert.match(f['eslint.config.mjs'], /rounded/);
 });
 
-test('下書きを、渡したフォルダの .design-md-lint/ に書く', { skip: AJV_SKIP }, (t) => {
+test('下書きを、渡したフォルダの .design-md-lint/ に書く', (t) => {
   const d = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'gl-'));
   t.after(() => fs.rmSync(d, { recursive: true, force: true }));
   fs.writeFileSync(path.join(d, 't.json'), JSON.stringify(tokens));

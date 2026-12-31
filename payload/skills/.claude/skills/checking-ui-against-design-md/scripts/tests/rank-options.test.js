@@ -8,8 +8,6 @@ require('../../../共通/scripts/tests/テストの準備.js');
 const fs = require("fs");
 const path = require("path");
 const { rankOptions } = require("./helper.mjs");
-const { AJV_SKIP } = require("../../../共通/scripts/tests/ajv-skip.mjs");
-if (AJV_SKIP) { console.log(`飛ばした: ${AJV_SKIP}`); process.exit(0); }
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "test-rank-options-"));
 process.on("exit", () => fs.rmSync(D, { recursive: true, force: true }));
 let failed = 0;

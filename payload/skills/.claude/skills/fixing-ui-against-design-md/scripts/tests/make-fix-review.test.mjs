@@ -1,12 +1,11 @@
 #!/usr/bin/env node
 // 目的: make-fix-review.mjs が、画面のファイルを変えずに、直しを当てた写しと差分と材料と 2 人の指示文を書くことと、最初の直し.json を 1 回目だけ書くことと、終了コード 1、2、5 の条件と、終了コード 2 の回が回の数に残らないことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の make-fix-review.mjs、apply-fixes.js、sarif-findings.js と、references/ の形のファイルと 直しの査読.md、sarif-fixture.jsと、.tools/node_modules の Ajv 一式(ajv-skip.mjs が、あるかを見る)
+// 読むもの: 1 つ上の make-fix-review.mjs、apply-fixes.js、sarif-findings.js と、references/ の形のファイルと 直しの査読.md、sarif-fixture.js
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -74,7 +73,7 @@ function setup(name = 'case', page = PAGE) {
 // 名前が数字だけのフォルダが、回のフォルダ
 const rounds = (c) => { try { return fs.readdirSync(path.join(c.tmp, '査読')).filter((n) => /^\d+$/.test(n)); } catch { return []; } };
 
-test('画面のファイルを変えずに、直す前と直したあとの写し、差分、材料、2 人の指示文を書く', { skip: AJV_SKIP }, () => {
+test('画面のファイルを変えずに、直す前と直したあとの写し、差分、材料、2 人の指示文を書く', () => {
   const c = setup();
   const r = run(c.tmp);
   assert.equal(r.status, 0, r.stderr);
@@ -100,7 +99,7 @@ test('画面のファイルを変えずに、直す前と直したあとの写�
   ]);
 });
 
-test('指示文は、空欄がすべて埋まり、返す書式の章が続き、作業用のフォルダと返り値のファイルが 2 人で違う', { skip: AJV_SKIP }, () => {
+test('指示文は、空欄がすべて埋まり、返す書式の章が続き、作業用のフォルダと返り値のファイルが 2 人で違う', () => {
   // パスの「$&」と { } を、置き換えの記号や空欄として扱わない
   const c = setup("a$&b$'{材料のパス}");
   const r = run(c.tmp);
@@ -124,7 +123,7 @@ test('指示文は、空欄がすべて埋まり、返す書式の章が続き�
   assert.equal(texts[0].replaceAll('作業-1', '作業-2').replaceAll('査読-1.json', '査読-2.json'), texts[1]);
 });
 
-test('最初の直し.json は、「変更なし」のファイルの組も持ち、2 回目で書き換えない。前の合格の記録は初めに消す', { skip: AJV_SKIP }, () => {
+test('最初の直し.json は、「変更なし」のファイルの組も持ち、2 回目で書き換えない。前の合格の記録は初めに消す', () => {
   const c = setup();
   assert.equal(run(c.tmp).status, 0);
   const file = path.join(c.tmp, '査読', '最初の直し.json');
@@ -143,7 +142,7 @@ test('最初の直し.json は、「変更なし」のファイルの組も持�
   assert.equal(fs.existsSync(path.join(c.tmp, '査読', '合格.json')), false);
 });
 
-test('書くファイルが 0 件のときは、回のフォルダを作らずに、前の合格の記録を消して終了コード 5', { skip: AJV_SKIP }, () => {
+test('書くファイルが 0 件のときは、回のフォルダを作らずに、前の合格の記録を消して終了コード 5', () => {
   const c = setup();
   c.plan.files.forEach((f) => { f.status = '変更なし'; });
   c.savePlan();
@@ -152,7 +151,7 @@ test('書くファイルが 0 件のときは、回のフォルダを作らず�
   assert.deepEqual(fs.readdirSync(path.join(c.tmp, '査読')), []);
 });
 
-test('5 回を超えると終了コード 1 で、最後の回に問題が挙がった番号を理由の行に書く', { skip: AJV_SKIP }, () => {
+test('5 回を超えると終了コード 1 で、最後の回に問題が挙がった番号を理由の行に書く', () => {
   const c = setup();
   for (let i = 1; i <= 4; i++) fs.mkdirSync(path.join(c.tmp, '査読', String(i)), { recursive: true });
   assert.equal(run(c.tmp).status, 0);
@@ -165,7 +164,7 @@ test('5 回を超えると終了コード 1 で、最後の回に問題が挙が
   assert.equal(rounds(c).length, 5);
 });
 
-test('DESIGN.md を読めない、直しを当てられない、材料が形に合わない、案の文がないときは終了コード 2 で、回の数を増やさない', { skip: AJV_SKIP }, () => {
+test('DESIGN.md を読めない、直しを当てられない、材料が形に合わない、案の文がないときは終了コード 2 で、回の数を増やさない', () => {
   const breaks = {
     design: (c) => fs.rmSync(path.join(c.project, 'DESIGN.md')),
     list: (c) => fs.rmSync(path.join(c.folder, '指摘の一覧.json')),
@@ -187,17 +186,11 @@ test('DESIGN.md を読めない、直しを当てられない、材料が形に�
   }
 });
 
-test('引数の誤り、直しの案がないときは終了コード 2、前提ツールがないときは 127', { skip: AJV_SKIP }, () => {
+test('引数の誤り、直しの案がないときは終了コード 2', () => {
   for (const r of [run(), run(path.join(base, 'ない'))]) { assert.equal(r.status, 2); twoLines(r); }
-  const c = setup('tool');
-  const noTool = run(c.tmp, { SKILL_DATA_CHECK_TOOLS: path.join(base, 'ない') });
-  assert.equal(noTool.status, 127);
-  twoLines(noTool);
-  // 入れたあとに実行し直せるように、査読の回を増やさない
-  assert.deepEqual(rounds(c), []);
 });
 
-test('CRLF のファイルは、変えた行だけが差分に出る', { skip: AJV_SKIP }, () => {
+test('CRLF のファイルは、変えた行だけが差分に出る', () => {
   // 改行の種類だけが違うファイルを作る
   const c = setup('crlf', PAGE.replace(/\n/g, '\r\n'));
   assert.equal(run(c.tmp).status, 0);

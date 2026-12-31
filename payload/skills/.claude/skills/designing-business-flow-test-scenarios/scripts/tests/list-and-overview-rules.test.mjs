@@ -13,7 +13,6 @@ import path from 'node:path';
 import test from 'node:test';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..');
@@ -33,7 +32,7 @@ const render = (json) => {
 const titleOf = (html) => html.match(/<title>([^<]*)<\/title>/)[1];
 const viewOf = (html, id) => html.match(new RegExp('<section class="view" id="' + id + '"[\\s\\S]*?</section>'))[0];
 
-test('表題は、業務の指定の語、なければシナリオの業務の名前。4 つ以上は「ほか n 業務」', { skip: AJV_SKIP }, () => {
+test('表題は、業務の指定の語、なければシナリオの業務の名前。4 つ以上は「ほか n 業務」', () => {
   const json = fixture('販売と在庫の見本', '結合');
   const html = render(json);
   assert.equal(titleOf(html), '受注 ほか 3 業務のシナリオ(結合)');
@@ -41,7 +40,7 @@ test('表題は、業務の指定の語、なければシナリオの業務の�
   assert.equal(titleOf(render({ ...json, 業務の指定: ['受注', '返品'] })), '受注・返品のシナリオ(結合)');
 });
 
-test('業務が 1 つだけのときは、塊の見出しを隠し、業務の絞り込みを出さない。選べる値が 1 つの区分と出典の切り替えも出さない', { skip: AJV_SKIP }, () => {
+test('業務が 1 つだけのときは、塊の見出しを隠し、業務の絞り込みを出さない。選べる値が 1 つの区分と出典の切り替えも出さない', () => {
   const json = fixture('受注の見本', '結合');
   json['シナリオ'] = json['シナリオ'].filter((x) => x['区分'] === '内部結合');
   json['数えた流れ'] = json['数えた流れ'].filter((f) => json['シナリオ'].some((x) => x['ID'] === f['シナリオ']));
@@ -53,7 +52,7 @@ test('業務が 1 つだけのときは、塊の見出しを隠し、業務の�
   assert.ok(viewOf(html, 'scn').includes(`<span class="sub">${json['シナリオ'].length} 件</span>`));
 });
 
-test('同じ名前の業務が 2 つのドメインに出るときは、ドメインの段を出さず、業務の名前ごとに 1 つの塊にする', { skip: AJV_SKIP }, () => {
+test('同じ名前の業務が 2 つのドメインに出るときは、ドメインの段を出さず、業務の名前ごとに 1 つの塊にする', () => {
   const json = fixture('販売と在庫の見本', '結合');
   const moved = json['シナリオ'].find((x) => x['ドメイン'] === '在庫');
   moved['業務'] = '受注';
@@ -63,13 +62,13 @@ test('同じ名前の業務が 2 つのドメインに出るときは、ドメ�
   assert.equal((viewOf(html, 'scn').match(/<b>受注<\/b>/g) || []).length, 1);
 });
 
-test('出典を選んでも業務の選択を書き換えず、ページを開いたときに 1 行目を開かない', { skip: AJV_SKIP }, () => {
+test('出典を選んでも業務の選択を書き換えず、ページを開いたときに 1 行目を開かない', () => {
   const html = render(fixture('新しい欄の見本', '結合'));
   assert.ok(html.includes("t.classList.contains('f-biz')?'.f-biz':'.f-src'"));
   assert.ok(!html.includes('setOpen(f,true)'));
 });
 
-test('概要の画面は決めた頭の文だけを持ち、流す人向けの文と回を出さない', { skip: AJV_SKIP }, () => {
+test('概要の画面は決めた頭の文だけを持ち、流す人向けの文と回を出さない', () => {
   const html = render(fixture('受注の見本', '総合'));
   // 使う人が見る文だけを調べるため、スクリプトと CSS を先に除く
   const body = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, '');
@@ -78,17 +77,17 @@ test('概要の画面は決めた頭の文だけを持ち、流す人向けの�
   assert.ok(body.includes('<li>「概要」で、シナリオの件数と、確認が要る点の件数を見る。</li>'));
 });
 
-test('読んだ範囲の title 属性は、ファイル名だけ', { skip: AJV_SKIP }, () => {
+test('読んだ範囲の title 属性は、ファイル名だけ', () => {
   // 画面に短い名前で出すファイルの、元のパスを title の値から取る
   const titles = [...viewOf(render(fixture('受注の見本', '結合')), 'read').matchAll(/title="([^"]*)"/g)].map((m) => m[1]);
   assert.ok(titles.length > 0 && titles.every((t) => !t.includes('/')), titles.join());
 });
 
-test('幅 761px 以上で、表の見出しのセルは折り返さない(資料から取った名前の列を除く)', { skip: AJV_SKIP }, () => {
+test('幅 761px 以上で、表の見出しのセルは折り返さない(資料から取った名前の列を除く)', () => {
   assert.ok(render(fixture('受注の見本', '総合')).includes('@media (min-width:761px){.mx thead th{white-space:nowrap}.mx thead th.wrapok{white-space:normal}'));
 });
 
-test('結合のシナリオは、出典の区分が必須で、区分に合う資料の出典を持つ', { skip: AJV_SKIP }, () => {
+test('結合のシナリオは、出典の区分が必須で、区分に合う資料の出典を持つ', () => {
   const { validateObject } = createRequire(import.meta.url)('./シナリオの確かめ.js');
   const json = { ...fixture('受注の見本', '結合'), 詳細設計の資料: ['設計'] };
   const errorsWith = (change) => { const c = structuredClone(json); change(c['シナリオ'][0]); return validateObject(c).join('\n'); };
@@ -100,7 +99,7 @@ test('結合のシナリオは、出典の区分が必須で、区分に合う�
   assert.equal(errorsWith((s) => { s['出典の区分'] = '詳細設計'; s['出典'].push(design); }), '');
 });
 
-test('相対パスと絶対パスの書き方が違っても、同じファイルとして比べる', { skip: AJV_SKIP }, () => {
+test('相対パスと絶対パスの書き方が違っても、同じファイルとして比べる', () => {
   const { validateObject } = createRequire(import.meta.url)('./シナリオの確かめ.js');
   const json = fixture('受注の見本', '結合');
   const root = path.join(scripts, '..');
@@ -113,7 +112,7 @@ test('相対パスと絶対パスの書き方が違っても、同じファイ�
   assert.match(validateObject(asDetail, { root }).join('\n'), /詳細設計の資料 のファイルと行の範囲がない/);
 });
 
-test('確定した置き場の種類が詳細設計のファイルは、業務の資料に入れず、詳細設計の資料に入れる', { skip: AJV_SKIP }, () => {
+test('確定した置き場の種類が詳細設計のファイルは、業務の資料に入れず、詳細設計の資料に入れる', () => {
   const part = read(path.join(here, '受注の見本', '部分-結合.json'));
   const detail = 'scripts/tests/新しい欄の見本/詳細設計/受注の承認の定義.md';
   part['確定した置き場'].push({ 情報: '各段で登録・更新・表示されるデータ', 種類: '詳細設計', ファイル: detail, 見出し: '', 行の範囲: '1-5' });
@@ -129,7 +128,7 @@ test('確定した置き場の種類が詳細設計のファイルは、業務�
   assert.deepEqual(json['詳細設計の資料'], [detail]);
 });
 
-test('「詳細設計」の出典に行の範囲がないと、外れになる', { skip: AJV_SKIP }, () => {
+test('「詳細設計」の出典に行の範囲がないと、外れになる', () => {
   const { validateObject } = createRequire(import.meta.url)('./シナリオの確かめ.js');
   const json = { ...fixture('受注の見本', '結合'), 詳細設計の資料: ['設計'] };
   const sc = json['シナリオ'][0];

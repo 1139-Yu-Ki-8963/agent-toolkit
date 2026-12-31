@@ -6,7 +6,6 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -47,7 +46,7 @@ test('選択のファイルがないと、終わり方によらず 5 になり�
   }
 });
 
-test('一覧の版が合う承認があると、選択のファイルの絶対パスを出して 0 になる', { skip: AJV_SKIP }, () => {
+test('一覧の版が合う承認があると、選択のファイルの絶対パスを出して 0 になる', () => {
   const d = make('修正まで');
   select(d);
   const r = run(d);
@@ -55,7 +54,7 @@ test('一覧の版が合う承認があると、選択のファイルの絶対�
   assert.equal(r.stdout, `${path.join(d, '直す指摘の選択.json')}\n`);
 });
 
-test('一覧の版が今の一覧と違う承認と、前の HTML が保存した形の承認(欄「選んだもの」がない)と、指紋と規則を持たない前の形の承認だけのときは、使わずに 5 になり、標準出力に理由の 1 行を出し、記録を変えない', { skip: AJV_SKIP }, () => {
+test('一覧の版が今の一覧と違う承認と、前の HTML が保存した形の承認(欄「選んだもの」がない)と、指紋と規則を持たない前の形の承認だけのときは、使わずに 5 になり、標準出力に理由の 1 行を出し、記録を変えない', () => {
   for (const [over, why] of [[{ 一覧の版: 'a'.repeat(64) }, '一覧の名前か一覧の版が、今の一覧'], [{ 選んだもの: undefined }, '欄「選んだもの」がない'], [{ fix: [{ number: 1 }] }, '指紋と規則の番号を持たない'], [{ skip: [{ number: 2, reason: '理由' }] }, '指紋と規則の番号を持たない']]) {
     const d = make('報告まで');
     select(d, over);
@@ -72,7 +71,7 @@ test('一覧の版が今の一覧と違う承認と、前の HTML が保存し�
   assert.equal(run(d).status, 0, 選んだもの);
 });
 
-test('前の一覧の版の承認があとにあっても、一覧の版が合う承認があれば 0 になる。合う承認がないと 5 になる', { skip: AJV_SKIP }, () => {
+test('前の一覧の版の承認があとにあっても、一覧の版が合う承認があれば 0 になる。合う承認がないと 5 になる', () => {
   const d = make('報告まで');
   const old = approval(d, { 一覧の版: 'b'.repeat(64) });
   select(d, {}, [old]);
@@ -83,7 +82,7 @@ test('前の一覧の版の承認があとにあっても、一覧の版が合�
   assert.equal(run(d).status, 5);
 });
 
-test('選択のファイルが形に合わないと(旧い形、欄の抜け、書いていない欄)、外れの行を出して 1 になる', { skip: AJV_SKIP }, () => {
+test('選択のファイルが形に合わないと(旧い形、欄の抜け、書いていない欄)、外れの行を出して 1 になる', () => {
   const d = make('報告まで');
   const sel = path.join(d, '直す指摘の選択.json');
   for (const body of [{ 一覧: '指摘の一覧.json', 一覧の版: 'a1', fix: [1], skip: [], plans: {}, 確かめの印: 'x' }, { 承認: [] }, { 承認: [{ ...approval(d), 余分: 1 }] }, { 承認: [{ ...approval(d), 承認した日: '12/17' }] }]) {
@@ -98,7 +97,7 @@ test('選択のファイルが形に合わないと(旧い形、欄の抜け、�
   assert.equal(run(d).status, 1);
 });
 
-test('承認の番号が一覧にないか、番号が指紋か規則と食い違うと、承認を使わずに 5 になり、外れの行と理由を出す', { skip: AJV_SKIP }, () => {
+test('承認の番号が一覧にないか、番号が指紋か規則と食い違うと、承認を使わずに 5 になり、外れの行と理由を出す', () => {
   const d = make('報告まで');
   select(d, { fix: [point(d, 1), point(d, 1, { number: 9 })] });
   const r = run(d);
@@ -119,7 +118,7 @@ test('承認の番号が一覧にないか、番号が指紋か規則と食い�
   assert.ok(r3.stderr.includes('/fix/0: 番号 1 の指紋と規則が、一覧の指摘 1 と合わない(同じ指紋と規則の指摘: 2)'), r3.stderr);
 });
 
-test('承認の番号が一覧にあってもなくても、終わったあとに一時フォルダが残らない', { skip: AJV_SKIP }, () => {
+test('承認の番号が一覧にあってもなくても、終わったあとに一時フォルダが残らない', () => {
   for (const [fix, code] of [[1, 0], [9, 5]]) {
     const d = make('報告まで');
     select(d, { fix: [point(d, 1, { number: fix })] });
@@ -131,7 +130,7 @@ test('承認の番号が一覧にあってもなくても、終わったあと�
   }
 });
 
-test('最も大きい回の調べ直しの結果.json と同じフォルダの選択のファイルを探す(回は数で比べる)', { skip: AJV_SKIP }, () => {
+test('最も大きい回の調べ直しの結果.json と同じフォルダの選択のファイルを探す(回は数で比べる)', () => {
   const d = make('報告まで');
   for (const n of [9, 10]) { fs.mkdirSync(path.join(d, `調べ直し-${n}`)); fs.writeFileSync(path.join(d, `調べ直し-${n}`, '調べ直しの結果.json'), list([n])); }
   const r10 = path.join(d, '調べ直し-10');
@@ -150,7 +149,7 @@ test('引数がないか、一覧を読めないフォルダのときは 2 に�
   twoLines(r2);
 });
 
-test('想定外の誤りも、終了コード 2 と標準エラーの 2 行で終わり、一時フォルダを残さない', { skip: AJV_SKIP }, () => {
+test('想定外の誤りも、終了コード 2 と標準エラーの 2 行で終わり、一時フォルダを残さない', () => {
   const d = make('報告まで');
   select(d);
   // 一覧の版を計算する処理が誤りを投げるようにして、想定外の誤りを起こす
@@ -164,7 +163,7 @@ test('想定外の誤りも、終了コード 2 と標準エラーの 2 行で�
   assert.deepEqual(fs.readdirSync(TMPDIR), []);
 });
 
-test('シンボリックリンク越しに実行しても、選択のファイルのパスを出して 0 になる', { skip: AJV_SKIP }, () => {
+test('シンボリックリンク越しに実行しても、選択のファイルのパスを出して 0 になる', () => {
   const d = make('報告まで');
   select(d);
   const link = path.join(base, 'リンク');

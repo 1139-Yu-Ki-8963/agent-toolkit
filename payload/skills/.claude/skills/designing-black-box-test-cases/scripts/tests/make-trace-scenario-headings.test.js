@@ -52,7 +52,7 @@ test('scenario-headings.mjs は、同じ名前の見出しが 2 つあっても�
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(load(out).見出しの分け方.map((x) => [x.見出し, x.本文の行の範囲]), HEADS.map((h) => [h.見出し, h.行の範囲]));
   const shape = run('../../共通/scripts/shared/確かめる.mjs', ['形', path.join(__dirname, '..', '..', 'references', '途中の結果.schema.json'), out]);
-  if (!/Ajv/.test(shape.stderr)) assert.equal(shape.status, 0, shape.stderr + shape.stdout);
+  assert.equal(shape.status, 0, shape.stderr + shape.stdout);
   const old = returnScenario();
   delete old.節.読んだ範囲.見出しの分け方[0].行の範囲;
   const bad = run('scenario-headings.mjs', [put('a/old.json', old), out]);

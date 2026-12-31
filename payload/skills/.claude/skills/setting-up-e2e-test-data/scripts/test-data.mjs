@@ -30,7 +30,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { readJsonFile, validateCases, matchingTables, APPROVAL_NONE, PROPOSAL_HEAD } from '../../共通/scripts/test-cases-json.mjs';
 import { linkProblems } from '../../共通/scripts/test-cases.mjs';
-import { judgeSync, 字を替える } from '../../共通/scripts/shared/確かめる.mjs';
+import { judgeSync, 一時の置き場で消す, 字を替える } from '../../共通/scripts/shared/確かめる.mjs';
 // node:util の parseEnv がない版でも版の確かめまで進めるように、名前を指して import せず、使うときに引く
 import util from 'node:util';
 import { fileURLToPath } from 'node:url';
@@ -309,8 +309,8 @@ function finishTry(argv) {
   } catch (e) { stop(1, `試しのテストのファイルを work/.e2e/try-files/ に書けない(${e.message})`, `${e2e}/work/.e2e/ に書けるかを確かめてから、もう一度依頼する`); }
   const removed = [];
   try {
-    for (const x of compared.filter((c) => c.旧い名前)) { fs.rmSync(path.join(e2e, x.パス)); removed.push(x.パス); }
-    for (const f of names) { fs.rmSync(path.join(casesDir, f)); removed.push(`cases/${stage}/${f}`); }
+    for (const x of compared.filter((c) => c.旧い名前)) { 一時の置き場で消す(path.join(e2e, x.パス)); removed.push(x.パス); }
+    for (const f of names) { 一時の置き場で消す(path.join(casesDir, f)); removed.push(`cases/${stage}/${f}`); }
   } catch (e) { stop(1, `${casesDir}/ の試しのテストのファイルを消せない(${e.message})`, `${casesDir}/ の、名前が「試し-」で始まるファイルを消せるかを確かめてから、もう一度依頼する`); }
   console.log(JSON.stringify({ 比べた結果: compared, 書いた: wrote, 消した: removed, ...notice }, null, 2));
 }

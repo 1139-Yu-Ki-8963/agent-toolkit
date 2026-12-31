@@ -13,9 +13,8 @@ import { decideMarks } from '../../../共通/scripts/台帳の部品.mjs';
 import { answerAll, inputArgs, prepare, runScript } from './pipeline-helper.mjs';
 import { tmpDir } from './ledger-fixture.mjs';
 import { test } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
-test('deleted-spec-links の確かめ', { skip: AJV_SKIP }, async () => {
+test('deleted-spec-links の確かめ', async () => {
 const tmp = tmpDir('deleted-spec-links-');
 const must = (r, what) => { assert.equal(r.status, 0, `${what}: ${r.stdout}${r.stderr}`); return r; };
 try {

@@ -65,8 +65,7 @@ export default async function facts(v) {
   const [draft, record, existing] = [draftPath, path.join(v.project, RECORD_NAME), existingPath].map(readOpt);
   if (draft === null) return {};
   let stopped = null;
-  // Ajv 一式がないときは、事実を渡さずに、決まりの形の確かめに、終了コード 8 で止めさせる
-  try { if (record !== null) stopped = inputStop(v.project); } catch (e) { if (!v.直す && /Ajv を入れていない|Ajv 一式を読めない/.test(e.message)) return {}; throw e; }
+  if (record !== null) stopped = inputStop(v.project);
   if (v.直す || record === null || stopped) return { 入力の中止: stopped };
   const read = await linter(v.tools).catch(broken);
   const template = JSON.parse(record).雛形;

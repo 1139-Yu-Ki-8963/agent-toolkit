@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 言葉の一覧が、シナリオのスキルの値と同じかと、元の JSON を新しい置き場、前の置き場の順に読み、どちらにも無いときに止まるかを確かめる
 // 引数: なし
-// 読むもの: テスト対象のスクリプト、assets のファイル、references の形のファイルと言葉の一覧.つながり.json、.tools/node_modules の Ajv、シナリオのスキルの assets と references の JSON と、scripts のファイル(環境変数 SCENARIO_SKILL があるときは、そのフォルダ)
+// 読むもの: テスト対象のスクリプト、assets のファイル、references の形のファイルと言葉の一覧.つながり.json、シナリオのスキルの assets と references の JSON と、scripts のファイル(環境変数 SCENARIO_SKILL があるときは、そのフォルダ)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -13,7 +13,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { F } from '../definition.mjs';
 import { staleNote } from '../run.mjs';
 import { checkLinks } from '../../../共通/scripts/shared/確かめる.mjs';
@@ -38,12 +37,12 @@ function skillCopy(root) {
 }
 const temp = (t, name) => { const dir = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), name)); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); return dir; };
 
-test('言葉の一覧と 2 つの形のファイルが、シナリオのスキルの値と同じ', { skip: found ? AJV_SKIP : 'シナリオのスキルが隣に無い' }, () => {
+test('言葉の一覧と 2 つの形のファイルが、シナリオのスキルの値と同じ', { skip: found ? false : 'シナリオのスキルが隣に無い' }, () => {
   const r = command(SKILL, scenarioDir, 'すること:=比べる');
   assert.equal(r.status, 0, r.stderr);
 });
 
-test('表示の名前が無い項目は、名前を知らせる', { skip: found ? AJV_SKIP : 'シナリオのスキルが隣に無い' }, (t) => {
+test('表示の名前が無い項目は、名前を知らせる', { skip: found ? false : 'シナリオのスキルが隣に無い' }, (t) => {
   const skill = skillCopy(temp(t, 'names-'));
   const labels = JSON.parse(read(path.join(SKILL, 'assets', '表示の名前.json')));
   delete labels['求める情報']['担い手'];
@@ -54,7 +53,7 @@ test('表示の名前が無い項目は、名前を知らせる', { skip: found 
   assert.deepEqual(JSON.parse(read(path.join(skill, 'assets', '言葉の一覧.json'))), voc, '何も書かない');
 });
 
-test('形のファイルがないか壊れているときは、同じと言わず、何も書かずに 1 で終わる', { skip: found ? AJV_SKIP : 'シナリオのスキルが隣に無い' }, (t) => {
+test('形のファイルがないか壊れているときは、同じと言わず、何も書かずに 1 で終わる', { skip: found ? false : 'シナリオのスキルが隣に無い' }, (t) => {
   const skill = skillCopy(temp(t, 'shapes-'));
   const file = path.join(skill, 'references', '直し.schema.json');
   for (const broken of [null, '{', 'null']) {
@@ -77,7 +76,7 @@ test('シナリオのスキルの読む部品が、欄の名前を同じ名前�
   for (const name of Object.values(F)) assert.ok(source.includes(name), name);
 });
 
-test('使いみちの文は、元のファイルのその行にあり、行がずれると外れになる', { skip: found ? AJV_SKIP : 'シナリオのスキルが隣に無い' }, () => {
+test('使いみちの文は、元のファイルのその行にあり、行がずれると外れになる', { skip: found ? false : 'シナリオのスキルが隣に無い' }, () => {
   assert.deepEqual(linkErrors(voc, scenarioDir), []);
   const moved = structuredClone(voc);
   moved['使いみちの文'][0]['行'] += 1;
@@ -96,7 +95,7 @@ function scenarioCopy(root, place) {
   return dir;
 }
 
-test('元の JSON は、assets に無ければ前の置き場の references から読み、どちらにも無ければ理由と次にすることを出して止まる', { skip: found ? AJV_SKIP : 'シナリオのスキルが隣に無い' }, () => {
+test('元の JSON は、assets に無ければ前の置き場の references から読み、どちらにも無ければ理由と次にすることを出して止まる', { skip: found ? false : 'シナリオのスキルが隣に無い' }, () => {
   const root = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'scenario-'));
   const skill = skillCopy(root);
   try {

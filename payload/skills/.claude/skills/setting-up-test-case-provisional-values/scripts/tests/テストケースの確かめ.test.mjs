@@ -13,7 +13,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { validate, assignIdentities, check } = createRequire(import.meta.url)('./テストケースの確かめ.js');
@@ -45,7 +44,7 @@ test('欄を持たない JSON は、外れの文字列を返し、終了コー�
   assert.notEqual(r.stderr.trim(), '');
 });
 
-test('指摘が 1 件以上あり、設計書が絶対パスで基準のフォルダの外にある JSON は 0 で、引用の文が違うと 1', { skip: AJV_SKIP }, () => {
+test('指摘が 1 件以上あり、設計書が絶対パスで基準のフォルダの外にある JSON は 0 で、引用の文が違うと 1', () => {
   const far = path.join(tmp, '離れた設計書', '注文.md');
   const base = path.join(tmp, '基準');
   fs.mkdirSync(path.dirname(far), { recursive: true });

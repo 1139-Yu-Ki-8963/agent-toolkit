@@ -13,7 +13,6 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { TEMPLATE, headerOf, lineDiff } from '../project-parts.mjs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'project-parts.mjs');
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
@@ -54,7 +53,7 @@ test('compare: ファイルがないときと版が同じときは 0、古い版
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('compare と record: 頭の行と準備情報の欄 template に、改名の前のスキルの名前が残っていても、版が同じなら雛形と同じとみなし、1 件のまま記録する', { skip: AJV_SKIP }, () => {
+test('compare と record: 頭の行と準備情報の欄 template に、改名の前のスキルの名前が残っていても、版が同じなら雛形と同じとみなし、1 件のまま記録する', () => {
   const dir = kit();
   try {
     const f = path.join(dir, 'screens', '会員', 'adapter.ts');
@@ -72,7 +71,7 @@ test('compare と record: 頭の行と準備情報の欄 template に、改名�
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('record: 1 件を追加し、同じファイルの件は番号を保って直し、ほかの値を変えない。形の誤りは 2', { skip: AJV_SKIP }, () => {
+test('record: 1 件を追加し、同じファイルの件は番号を保って直し、ほかの値を変えない。形の誤りは 2', () => {
   const dir = kit();
   try {
     const f = path.join(dir, 'screens', '会員', 'adapter.ts');
@@ -90,7 +89,7 @@ test('record: 1 件を追加し、同じファイルの件は番号を保って�
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('record: 前の形の一式は直下の 準備情報.json に記録し、どちらもないときは「記録しない: 前の形」で 0', { skip: AJV_SKIP }, () => {
+test('record: 前の形の一式は直下の 準備情報.json に記録し、どちらもないときは「記録しない: 前の形」で 0', () => {
   const dir = kit();
   try {
     const f = path.join(dir, 'screens', '会員', 'adapter.ts');
@@ -112,7 +111,7 @@ test('record: 前の形の一式は直下の 準備情報.json に記録し、�
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('record: アダプタの 1 行目に雛形の行がないときは、版を「なし」として記録し、0', { skip: AJV_SKIP }, () => {
+test('record: アダプタの 1 行目に雛形の行がないときは、版を「なし」として記録し、0', () => {
   const dir = kit();
   try {
     const f = path.join(dir, 'screens', '会員', 'adapter.ts');
@@ -124,7 +123,7 @@ test('record: アダプタの 1 行目に雛形の行がないときは、版を
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('record-preview: 書く中身が今の準備情報と違うときは「違う:」、record のあとは「同じ:」を出し、ファイルを書かない。版は --adapter のファイルから取り、準備情報がないときは「記録しない: 前の形」', { skip: AJV_SKIP }, () => {
+test('record-preview: 書く中身が今の準備情報と違うときは「違う:」、record のあとは「同じ:」を出し、ファイルを書かない。版は --adapter のファイルから取り、準備情報がないときは「記録しない: 前の形」', () => {
   const dir = kit();
   try {
     const work = path.join(dir, 'work', 'worst-case', 'adapter.ts');
@@ -173,7 +172,7 @@ function oldKit() {
   return { dir, info, args: ['--kit', dir, '--screen', '会員', '--wrote', '前の版の雛形から作った', '--check', '合格'] };
 }
 
-test('前の版の準備情報(識別と番号がなく、空の字と版「なし」を持つ)でも止まらず、補うだけの違いは「同じ:」にし、書き戻すと補って、「なし」を入れた欄を「警告: 」の行に出す', { skip: AJV_SKIP }, () => {
+test('前の版の準備情報(識別と番号がなく、空の字と版「なし」を持つ)でも止まらず、補うだけの違いは「同じ:」にし、書き戻すと補って、「なし」を入れた欄を「警告: 」の行に出す', () => {
   const { dir, info, args } = oldKit();
   try {
     assert.equal(run('record-preview', ...args).stdout, `同じ: ${info}\n`);
@@ -196,7 +195,7 @@ test('前の版の準備情報(識別と番号がなく、空の字と版「な�
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('record: 準備情報が JSON でないときと、部品の記録の形が違うときは、書かずに 2 と、原因ごとの直し方を出す', { skip: AJV_SKIP }, () => {
+test('record: 準備情報が JSON でないときと、部品の記録の形が違うときは、書かずに 2 と、原因ごとの直し方を出す', () => {
   const { dir, info, args } = oldKit();
   try {
     const old = JSON.parse(fs.readFileSync(info, 'utf8'));
@@ -211,11 +210,6 @@ test('record: 準備情報が JSON でないときと、部品の記録の形が
     }
     fs.writeFileSync(info, '{');
     assert.match(run('record', ...args).stderr, /^失敗: .*JSON として読めない.*\nユーザーが次にすること: .*JSON の形に直してから/u);
-    // Ajv 一式がない環境では、入れ方を直し方に出す。
-    fs.writeFileSync(info, JSON.stringify({ meta: {} }));
-    const none = spawnSync(process.execPath, [script, 'record', ...args], { encoding: 'utf8', env: { ...process.env, SKILL_DATA_CHECK_TOOLS: path.join(dir, 'ない') } });
-    assert.equal(none.status, 2);
-    assert.match(none.stderr, /Ajv を入れていない.*\nユーザーが次にすること: 中止せずに、AI が、step 1-2 の道具の確かめをもう一度行う。足りないツールがあるときは、step 1-3 で入れてよいかを 1 回だけ聞き、入れるなら step 1-4 で AI が入れて、止まったコマンドを実行し直して続ける。/u);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 

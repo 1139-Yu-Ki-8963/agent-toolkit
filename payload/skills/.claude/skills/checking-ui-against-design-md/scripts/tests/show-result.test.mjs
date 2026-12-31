@@ -6,7 +6,6 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,7 +20,7 @@ const SQL = '../references/調べ終わりの文.sql';
 const show = (tmp) => run('../../共通/scripts/shared/書き出す.mjs', SQL, `一時:=${tmp}`);
 const TWO_LINES = /^理由: [^\n]+\nユーザーが次にすること: [^\n]+\n$/;
 
-test('最初の突き合わせで指摘が 1 件以上のときは、重さごとの行と決めてもらうことと件数を出す', { skip: AJV_SKIP }, () => {
+test('最初の突き合わせで指摘が 1 件以上のときは、重さごとの行と決めてもらうことと件数を出す', () => {
   const w = mk();
   const r = round(w);
   assert.equal(checkAndWrite(w, r, [finding(w, 'Colors-01', 3), finding(w, 'Colors-02', 5, { decision_needed: true, fix_after: ['案 1 の文', '案 2 の文'] })]).status, 0);
@@ -39,7 +38,7 @@ test('最初の突き合わせで指摘が 1 件以上のときは、重さご�
   assert.ok(lines.some((l) => l.startsWith('2. 案 1:')) && lines.some((l) => l.includes('おすすめ: 案 1(')));
 });
 
-test('最初の突き合わせで指摘が 0 件のときは、3 行だけを出す', { skip: AJV_SKIP }, () => {
+test('最初の突き合わせで指摘が 0 件のときは、3 行だけを出す', () => {
   const w = mk();
   const r = round(w);
   checkAndWrite(w, r, []);
@@ -50,7 +49,7 @@ test('最初の突き合わせで指摘が 0 件のときは、3 行だけを出
   assert.match(x.stdout, /^調べ終わりました。範囲の中に、DESIGN.md の規則に合わない箇所はありませんでした。/);
 });
 
-test('調べ直しのときは、表示の名前ごとの番号と、新しく出た指摘を 2 つの行に分け(書き換えた行を先に)、残りの件数を出す', { skip: AJV_SKIP }, () => {
+test('調べ直しのときは、表示の名前ごとの番号と、新しく出た指摘を 2 つの行に分け(書き換えた行を先に)、残りの件数を出す', () => {
   const w = mk();
   const r1 = round(w);
   checkAndWrite(w, r1, [finding(w, 'Colors-01', 3), finding(w, 'Colors-01', 5)]);
@@ -80,7 +79,7 @@ test('確定した入力がないときは 2、一覧を読めないときは 1 
   assert.match(x.stderr, TWO_LINES);
 });
 
-test('答え方の案内は、「チャットに貼る文をコピー」でできた文を貼ることを書き、保存を頼まない。シンボリックリンク越しに実行しても同じ文を出す', { skip: AJV_SKIP }, () => {
+test('答え方の案内は、「チャットに貼る文をコピー」でできた文を貼ることを書き、保存を頼まない。シンボリックリンク越しに実行しても同じ文を出す', () => {
   const w = mk();
   const r = round(w);
   assert.equal(checkAndWrite(w, r, [finding(w, 'Colors-01', 3)]).status, 0);

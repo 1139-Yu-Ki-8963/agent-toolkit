@@ -13,12 +13,11 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { buildConfigs } from '../make-sample.mjs';
 import { extract } from '../make-sample.mjs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { args } from './hook-samples.mjs';
 import { SAMPLE_DESIGN } from '../make-sample.mjs';
 
-// 値は 決まり/extract-design-tokens.sql(形の確かめに Ajv を使う)で読むので、Ajv がないときは読まず、テストを飛ばす
-const tokens = AJV_SKIP ? null : extract(SAMPLE_DESIGN);
+// 値は 決まり/extract-design-tokens.sql で読む
+const tokens = extract(SAMPLE_DESIGN);
 const plan = { ツール: [{ 名前: 'stylelint', 種類: ['css'], 規則: [] }], tailwind: { 版: 'なし', entryのCSS: null } };
 const REAL = process.env.DESIGN_MD_LINT_NODE_MODULES;
 const bad = { prop: 'color', bad: '#0a0b13' };
@@ -44,7 +43,7 @@ function fakeStylelint(d, body) {
   fs.writeFileSync(path.join(bin, 'stylelint.mjs'), body);
 }
 
-test('日本語と空白を含むフォルダでも、検査のスクリプトが runner.json を読んで違反を出す', { skip: AJV_SKIP }, (t) => {
+test('日本語と空白を含むフォルダでも、検査のスクリプトが runner.json を読んで違反を出す', (t) => {
   const d = mkProject(t);
   fakeStylelint(d, `console.error(JSON.stringify([{ source: 'a', warnings: [{ rule: 'declaration-property-value-allowed-list', line: 2, column: 3, text: '違反の文' }] }])); process.exit(2);\n`);
   const f = path.join(d, 'a.css');
@@ -54,7 +53,7 @@ test('日本語と空白を含むフォルダでも、検査のスクリプト�
   assert.match(r.stderr, /a\.css:2:3 違反の文/);
 });
 
-test('CSS の構文の誤りを、ファイルと行と内容を持つ 1 件として標準エラーに出し、終了コード 2 で終わる', { skip: AJV_SKIP }, (t) => {
+test('CSS の構文の誤りを、ファイルと行と内容を持つ 1 件として標準エラーに出し、終了コード 2 で終わる', (t) => {
   const d = mkProject(t);
   fakeStylelint(d, `console.error(JSON.stringify([{ source: 'a', warnings: [{ rule: 'CssSyntaxError', line: 3, column: 3, text: 'Unknown word float-R (CssSyntaxError)' }] }])); process.exit(2);\n`);
   const f = path.join(d, 'a.css');
@@ -65,7 +64,7 @@ test('CSS の構文の誤りを、ファイルと行と内容を持つ 1 件と�
   assert.match(r.stderr, /このファイルは構文の誤りのため、DESIGN\.md の値の検査ができていない/);
 });
 
-test('lint のパッケージがないときと、設定が読むパッケージがないときは、聞いて入れて続ける文を出し、終了コード 2 で終わる。パスで書いたファイルがないときは 1', { skip: AJV_SKIP }, (t) => {
+test('lint のパッケージがないときと、設定が読むパッケージがないときは、聞いて入れて続ける文を出し、終了コード 2 で終わる。パスで書いたファイルがないときは 1', (t) => {
   const d = mkProject(t);
   const f = path.join(d, 'a.css');
   fs.writeFileSync(f, '.x { color: red; }\n');
@@ -110,7 +109,7 @@ test('verify-hook は、構文の誤りのある CSS のファイルと行を数
   assert.deepEqual(broken(), [{ ファイル: 'src/broken.css', 行: 3 }]);
 });
 
-test('標準入力が JSON でないときと、runner.json の形が違うとき、理由を標準エラーに出し、終了コード 1 で終わる', { skip: AJV_SKIP }, (t) => {
+test('標準入力が JSON でないときと、runner.json の形が違うとき、理由を標準エラーに出し、終了コード 1 で終わる', (t) => {
   const d = mkProject(t);
   const script = path.join(d, '.design-md-lint', 'check-file.mjs');
   const r1 = spawnSync(process.execPath, [script], { input: '{ 壊れた', encoding: 'utf8' });
@@ -124,7 +123,7 @@ test('標準入力が JSON でないときと、runner.json の形が違うと�
   assert.match(r2.stderr, /runner\.schema\.json の形に合わない/);
 });
 
-test('runner.json の番号の抜け、決めていない欄、空の一覧を、終了コード 1 で指す', { skip: AJV_SKIP }, (t) => {
+test('runner.json の番号の抜け、決めていない欄、空の一覧を、終了コード 1 で指す', (t) => {
   const d = mkProject(t);
   const file = path.join(d, '.design-md-lint', 'runner.json');
   const f = path.join(d, 'a.css');

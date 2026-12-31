@@ -10,11 +10,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { sampleInventory } from '../make-sample.mjs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { build, checkAugmented, setup } from './augmented-base.mjs';
 
 
-test('補った版を新しいフォルダに書き、写真を写し、元の結果を書き換えない。確かめも合格する', { skip: AJV_SKIP }, () => {
+test('補った版を新しいフォルダに書き、写真を写し、元の結果を書き換えない。確かめも合格する', () => {
   const s = setup();
   const r = build(s);
   assert.equal(r.status, 0, r.stderr);
@@ -34,7 +33,7 @@ test('補った版を新しいフォルダに書き、写真を写し、元の�
   assert.match(c2.stderr, /元の結果の HTML が書き換わっている/);
 });
 
-test('確かめは、回数の式、出どころ、依頼の画面の抜けを外れにする', { skip: AJV_SKIP }, () => {
+test('確かめは、回数の式、出どころ、依頼の画面の抜けを外れにする', () => {
   const s = setup();
   assert.equal(build(s).status, 0);
   const f = path.join(s.out, '画面の見た目の現状調査結果.json');
@@ -49,23 +48,21 @@ test('確かめは、回数の式、出どころ、依頼の画面の抜けを�
   assert.match(c.stderr, /\/extra が.*0 回/);
 });
 
-test('古い形の元の結果は、流し直す案内を出して 1 で止まる', { skip: AJV_SKIP }, () => {
+test('古い形の元の結果は、流し直す案内を出して 1 で止まる', () => {
   const s = setup();
   fs.writeFileSync(path.join(s.orig, '画面の見た目の現状調査結果.json'), JSON.stringify(sampleInventory()));
   const r = build(s);
-  assert.equal(r.status, AJV_SKIP ? 2 : 1);
-  if (!AJV_SKIP) assert.match(r.stderr, /^理由: .+古い形.+\nユーザーが次にすること: .*流し直す/);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /^理由: .+古い形.+\nユーザーが次にすること: .*流し直す/);
   assert.equal(fs.existsSync(s.out), false);
 });
 
-test('結果のフォルダが既にあるときは 1、引数が足りないときは 2 で、理由を標準エラーに出す', { skip: AJV_SKIP }, () => {
+test('結果のフォルダが既にあるときは 1、引数が足りないときは 2 で、理由を標準エラーに出す', () => {
   const s = setup();
   assert.equal(build().status, 2);
-  assert.equal(build(s).status, AJV_SKIP ? 2 : 0);
-  if (!AJV_SKIP) {
-    const again = build(s);
-    assert.equal(again.status, 1);
-    assert.match(again.stderr, /理由: /);
-    assert.match(again.stderr, /ユーザーが次にすること: /);
-  }
+  assert.equal(build(s).status, 0);
+  const again = build(s);
+  assert.equal(again.status, 1);
+  assert.match(again.stderr, /理由: /);
+  assert.match(again.stderr, /ユーザーが次にすること: /);
 });

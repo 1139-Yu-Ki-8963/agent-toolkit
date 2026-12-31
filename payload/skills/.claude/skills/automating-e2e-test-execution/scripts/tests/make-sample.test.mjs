@@ -64,11 +64,11 @@ test('render-html.js が失敗したときは、標準エラーの全部の行�
   fs.mkdirSync(dir, { recursive: true });
   fs.copyFileSync(script, path.join(dir, 'make-sample.mjs'));
   fs.mkdirSync(path.join(dir, 'shared'));
-  fs.writeFileSync(path.join(dir, '../../共通/scripts/shared/HTMLを作る.mjs'), "console.error('理由: 形が違う'); console.error('理由: Ajv を入れていない'); process.exit(1);\n");
+  fs.writeFileSync(path.join(dir, '../../共通/scripts/shared/HTMLを作る.mjs'), "console.error('理由: 形が違う'); console.error('理由: eta を入れていない'); process.exit(1);\n");
   const r = spawnSync(process.execPath, [path.join(dir, 'make-sample.mjs'), path.join(dir, 'out')], { encoding: 'utf8' });
   assert.equal(r.status, 1);
   // 描くスクリプトの 1 行目の理由が、そのまま出ることを確かめる
   assert.match(r.stderr, /形が違う/);
   // 2 行目の理由も出ることを確かめる
-  assert.match(r.stderr, /Ajv を入れていない/);
+  assert.match(r.stderr, /eta を入れていない/);
 });

@@ -6,7 +6,6 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -31,14 +30,13 @@ const project = path.join(tmp, 'project');
 fs.mkdirSync(project);
 fs.writeFileSync(path.join(project, 'a.html'), '<p>a</p>\n');
 fs.writeFileSync(path.join(project, 'a.js'), Array.from({ length: 12 }, (_, i) => `${i === 0 ? '</script><b>' : `x${i}`}\n`).join(''));
-// Ajv を読めない環境では、このあとの確かめを飛ばすので、調べた結果も書かない
-if (!AJV_SKIP) writeInventory(path.join(results, '画面の見た目の現状調査結果.json'), collect(project, '2026-01-15T09:00'));
+writeInventory(path.join(results, '画面の見た目の現状調査結果.json'), collect(project, '2026-01-15T09:00'));
 // 共通の切り替えの JS(../共通/assets/skill-output-theme.js)の script。候補の画面の script だけを確かめるときに除く
 const THEME_SCRIPT = `<script>${fs.readFileSync(path.join(HERE, '..', '..', 'assets', 'skill-output-theme.js'), 'utf8')}</script>`;
 const withoutTheme = (html) => html.replace(THEME_SCRIPT, '');
 const run = () => choose('HTML', list, results);
 
-test('候補ごとの行を持ち、入力欄と保存のボタンを持たない HTML を書き、HTML のパスを出す', { skip: AJV_SKIP }, () => {
+test('候補ごとの行を持ち、入力欄と保存のボタンを持たない HTML を書き、HTML のパスを出す', () => {
   const r = run();
   assert.equal(r.status, 0, r.stderr);
   const out = path.join(results, '部品の候補の選択.html');
@@ -56,7 +54,7 @@ test('候補ごとの行を持ち、入力欄と保存のボタンを持たな�
   assert.deepEqual(fs.readdirSync(results).sort(), ['画面の見た目の現状調査結果.json', '部品の候補の選択.html'].sort(), '部品の候補の選択の JSON は書かない');
 });
 
-test('一覧が形に合わないときは、終了コード 2', { skip: AJV_SKIP }, () => {
+test('一覧が形に合わないときは、終了コード 2', () => {
   const bad = path.join(tmp, 'bad.json');
   fs.writeFileSync(bad, '{"候補":[{}]}');
   assert.equal(choose('HTML', bad, results).status, 2);

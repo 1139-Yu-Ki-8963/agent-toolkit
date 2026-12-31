@@ -8,8 +8,6 @@ require('../../../共通/scripts/tests/テストの準備.js');
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
-const { AJV_SKIP } = require("../../../共通/scripts/tests/ajv-skip.mjs");
-if (AJV_SKIP) { console.log(`飛ばした: ${AJV_SKIP}`); process.exit(0); }
 const S = path.join(__dirname, "..", "list-ui-files.js");
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "test-list-ui-files-"));
 process.on("exit", () => fs.rmSync(D, { recursive: true, force: true }));

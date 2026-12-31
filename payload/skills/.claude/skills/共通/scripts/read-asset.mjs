@@ -3,7 +3,7 @@
 // 引数: なし(部品。実行しない)
 // 読むもの: assets/<名前>.json、references/<名前>.schema.json
 // 書くもの: なし
-// 終了コード: なし(形に合わないとき、読めないとき、Ajv を読めないときは、AssetError を投げる)
+// 終了コード: なし(形に合わないとき、読めないときは、AssetError を投げる)
 import スキル from './スキル.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

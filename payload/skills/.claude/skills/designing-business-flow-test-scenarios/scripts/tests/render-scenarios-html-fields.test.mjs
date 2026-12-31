@@ -13,7 +13,6 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const render = path.join(here, '..', '../../共通/scripts/shared', 'HTMLを作る.mjs');
@@ -26,7 +25,7 @@ const newJson = (s) => path.join(here, '新しい欄の見本', `シナリオ-${
 const bandOf = (html) => html.match(/<div class="sec so-card scopebar"[\s\S]*?<\/div>/)[0];
 const head = (html) => (html.match(/<table class="mx scn2[^"]*">[\s\S]*?<\/thead>/) || [''])[0].replace(/<[^>]+>/g, ',').replace(/,+/g, ',');
 
-test('結合(新しい欄あり): 帯は濃い青の線と印と観点の 1 行を持ち、リンクを持たない', { skip: AJV_SKIP }, () => {
+test('結合(新しい欄あり): 帯は濃い青の線と印と観点の 1 行を持ち、リンクを持たない', () => {
   const html = make(newJson('結合'), 'join');
   const band = bandOf(html);
   assert.ok(band.includes('data-stg="join"') && band.includes('<span class="pill stg-pill">結合のシナリオ</span>'));
@@ -34,7 +33,7 @@ test('結合(新しい欄あり): 帯は濃い青の線と印と観点の 1 行�
   assert.ok(!/<a[ >]/.test(band), '帯はリンクを持たない');
 });
 
-test('結合(新しい欄あり): 区分のカードを出さず、区分の件数付きの切り替えだけを持ち、一覧と開いた詳細が決めた並びになる', { skip: AJV_SKIP }, () => {
+test('結合(新しい欄あり): 区分のカードを出さず、区分の件数付きの切り替えだけを持ち、一覧と開いた詳細が決めた並びになる', () => {
   const html = make(newJson('結合'), 'join');
   assert.ok(!html.includes('class="kcard"') && !html.includes('data-scope="kubun"') && !html.includes('class="chips"'));
   for (const s of ['すべて 5', '内部結合 4', '外部結合 1']) assert.ok(html.includes('>' + s + '</button>'), s);
@@ -48,7 +47,7 @@ test('結合(新しい欄あり): 区分のカードを出さず、区分の件�
   assert.ok(html.includes('<span class="gcount">内部結合 4・外部結合 1</span>'), '業務の塊の頭に、区分ごとの件数がある');
 });
 
-test('総合(新しい欄あり): 帯は濃い緑、一覧は 4 列、詳細は誰が・どんな状態で・確かめる業務の結果と条件の印、条件の欄は一覧の後ろ', { skip: AJV_SKIP }, () => {
+test('総合(新しい欄あり): 帯は濃い緑、一覧は 4 列、詳細は誰が・どんな状態で・確かめる業務の結果と条件の印、条件の欄は一覧の後ろ', () => {
   const html = make(newJson('総合'), 'all');
   assert.ok(bandOf(html).includes('data-stg="all"') && bandOf(html).includes('このシナリオで見ること:</b> 業務の結果が、要件どおりになるか(請求、返金、状態、相手に届くもの)'));
   assert.ok(html.includes('受注の業務の結果と、結果を左右する条件') && html.includes('条件の組み合わせ 1 つが、シナリオ 1 件'));
@@ -70,7 +69,7 @@ test('総合(新しい欄あり): 帯は濃い緑、一覧は 4 列、詳細は�
   assert.ok(html.includes('class="chain"'));
 });
 
-test('欄のない古い JSON: 区分の切り替え、条件の欄、連なりを書かず、一覧は ID とシナリオ文(名前)の列だけで、帯の色と観点の 1 行は書く', { skip: AJV_SKIP }, () => {
+test('欄のない古い JSON: 区分の切り替え、条件の欄、連なりを書かず、一覧は ID とシナリオ文(名前)の列だけで、帯の色と観点の 1 行は書く', () => {
   const json = path.join(here, '古い形の見本', 'シナリオ-結合.json');
   const html = make(json, 'old');
   for (const bad of ['class="kcard"', 'class="kpills"', 'class="sec so-card cond-card"', 'class="chain"', 'どこから → どこへ', '渡った先で確かめる', '<th>仮</th>', '<th>段の数</th>']) assert.ok(!html.includes(bad), bad);
@@ -79,7 +78,7 @@ test('欄のない古い JSON: 区分の切り替え、条件の欄、連なり�
   assert.ok(bandOf(html).includes('data-stg="join"'));
 });
 
-test('欄のない古い JSON: 検査(決まり/シナリオの確かめ.sql)は、工程ごとの欄が無いことを外れにし、画面の描画は開く', { skip: AJV_SKIP }, () => {
+test('欄のない古い JSON: 検査(決まり/シナリオの確かめ.sql)は、工程ごとの欄が無いことを外れにし、画面の描画は開く', () => {
   const old = path.join(here, '古い形の見本', 'シナリオ-結合.json');
   const r = spawnSync(process.execPath, createRequire(import.meta.url)('./シナリオの確かめ.js').command(old), { encoding: 'utf8' });
   assert.equal(r.status, 1);

@@ -6,7 +6,6 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -40,7 +39,7 @@ const point = (listFile, number, rest = {}) => { const e = readJson(listFile).ru
 const approvalOf = (c, over = {}) => ({ 一覧: '指摘の一覧.json', 一覧の版: listVersion(fs.readFileSync(c.r.listFile)), 承認した日: '2026-12-03', fix: [point(c.r.listFile, 1)], skip: [], 選んだもの: 'checking-ui-against-design-md のチャットの答え', ...over });
 const put = (c, ...approvals) => fs.writeFileSync(c.sel, JSON.stringify({ 承認: approvals }));
 
-test('使える承認がないときは、件数によらず終了コード 7 で、一覧を出さずに HTML で選ぶ答え方と番号を書く答え方を出す', { skip: AJV_SKIP }, () => {
+test('使える承認がないときは、件数によらず終了コード 7 で、一覧を出さずに HTML で選ぶ答え方と番号を書く答え方を出す', () => {
   for (const count of [2, 5, 11]) {
     const c = made(Array.from({ length: count }, (_, i) => i + 1));
     const x = req(c);
@@ -53,7 +52,7 @@ test('使える承認がないときは、件数によらず終了コード 7 �
   }
 });
 
-test('選べる指摘が 0 件のときは、番号なしでも答えの文を渡しても、終了コード 6 で、承認を書かない', { skip: AJV_SKIP }, () => {
+test('選べる指摘が 0 件のときは、番号なしでも答えの文を渡しても、終了コード 6 で、承認を書かない', () => {
   const c = made([]);
   for (const x of [req(c), answer(c, '全部直して')]) {
     assert.equal(x.status, 6);
@@ -63,7 +62,7 @@ test('選べる指摘が 0 件のときは、番号なしでも答えの文を�
   assert.equal(fs.existsSync(c.sel), false);
 });
 
-test('答えの文が「直さずに終える」だけのときは、前後の空白と句点によらず、終了コード 6 で 1 行を出し、承認を書かない。質問の文は、件数によらず、この答え方を持つ', { skip: AJV_SKIP }, () => {
+test('答えの文が「直さずに終える」だけのときは、前後の空白と句点によらず、終了コード 6 で 1 行を出し、承認を書かない。質問の文は、件数によらず、この答え方を持つ', () => {
   const c = made();
   for (const text of ['直さずに終える', ' 直さずに終える。\n']) {
     const x = answer(c, text);
@@ -74,7 +73,7 @@ test('答えの文が「直さずに終える」だけのときは、前後の�
   for (const count of [10, 11]) assert.ok(questionText(Array.from({ length: count }, (_, i) => ({ number: i + 1 })), 'x.html').includes('直さないときは「直さずに終える」と答えてください。'), `${count} 件`);
 });
 
-test('--answer-file は、答えの文のファイルを読んで承認を記録に追記し、依頼の文を出す。承認のあとの番号なしの呼び出しも、依頼の文を出す', { skip: AJV_SKIP }, () => {
+test('--answer-file は、答えの文のファイルを読んで承認を記録に追記し、依頼の文を出す。承認のあとの番号なしの呼び出しも、依頼の文を出す', () => {
   const c = made();
   const x = answer(c, '1 を直して。2 は直さない(あとで)');
   assert.equal(x.status, 0, x.stderr);
@@ -87,7 +86,7 @@ test('--answer-file は、答えの文のファイルを読んで承認を記録
   assert.equal(req(c).status, 0);
 });
 
-test('承認は追記だけで残り、同じ版の承認が 2 件あるときは、最後の 1 件を使う。同じ中身の承認は追記しない', { skip: AJV_SKIP }, () => {
+test('承認は追記だけで残り、同じ版の承認が 2 件あるときは、最後の 1 件を使う。同じ中身の承認は追記しない', () => {
   const c = made();
   assert.equal(answer(c, '全部直して').status, 0);
   assert.equal(answer(c, '全部直して').status, 0);
@@ -100,7 +99,7 @@ test('承認は追記だけで残り、同じ版の承認が 2 件あるとき�
   assert.deepEqual(readJson(c.sel).承認.map((a) => a.fix.length), [2, 1, 2]);
 });
 
-test('読めない答えは、終了コード 5 で読めない文を出し、承認を書かない。決めてもらう指摘は、案の番号か勧める案でが要る', { skip: AJV_SKIP }, () => {
+test('読めない答えは、終了コード 5 で読めない文を出し、承認を書かない。決めてもらう指摘は、案の番号か勧める案でが要る', () => {
   const c = made([3], [7]);
   const x = answer(c, 'よろしく');
   assert.equal(x.status, 5);
@@ -118,7 +117,7 @@ test('読めない答えは、終了コード 5 で読めない文を出し、�
   assert.deepEqual(readJson(c.sel).承認[0].fix.at(-1).plan, 1);
 });
 
-test('前の HTML が保存した形の承認(欄「選んだもの」がない)と、一覧の版が合わない承認と、指紋と規則を持たない承認と、番号と指紋が食い違う承認は、使わずに、標準出力の 1 行目に理由を出して聞く。記録は変えない', { skip: AJV_SKIP }, () => {
+test('前の HTML が保存した形の承認(欄「選んだもの」がない)と、一覧の版が合わない承認と、指紋と規則を持たない承認と、番号と指紋が食い違う承認は、使わずに、標準出力の 1 行目に理由を出して聞く。記録は変えない', () => {
   const c = made();
   const old = approvalOf(c);
   delete old.選んだもの;
@@ -144,7 +143,7 @@ test('前の HTML が保存した形の承認(欄「選んだもの」がない)
   assert.equal(readJson(c.sel).承認.length, 2);
 });
 
-test('「一覧の版: 」の行が今の一覧の版と合わない文は、使わずに終了コード 5 で理由を出し、合う文は承認にする', { skip: AJV_SKIP }, () => {
+test('「一覧の版: 」の行が今の一覧の版と合わない文は、使わずに終了コード 5 で理由を出し、合う文は承認にする', () => {
   const c = made();
   const version = listVersion(fs.readFileSync(c.r.listFile)).slice(0, 12);
   const text = (v) => `${slash(c.w.results)} の指摘を直して。\n一覧の版: ${v}\n1 を直して。\n2 は直さない(あとで 3 件(仮)。見る)。\n`;
@@ -159,7 +158,7 @@ test('「一覧の版: 」の行が今の一覧の版と合わない文は、使
   assert.deepEqual([readJson(c.sel).承認[0].fix, readJson(c.sel).承認[0].skip], [[point(c.r.listFile, 1)], [point(c.r.listFile, 2, { reason: 'あとで 3 件(仮)。見る' })]]);
 });
 
-test('形に合わない記録は、番号なしでも答えの文でも、書き換えずに終了コード 1 で、記録を移す手順を出す', { skip: AJV_SKIP }, () => {
+test('形に合わない記録は、番号なしでも答えの文でも、書き換えずに終了コード 1 で、記録を移す手順を出す', () => {
   const c = made();
   fs.writeFileSync(c.sel, '{"承認": 1}');
   for (const x of [req(c), answer(c, '1 を直して')]) {
@@ -170,7 +169,7 @@ test('形に合わない記録は、番号なしでも答えの文でも、書�
   assert.equal(fs.readFileSync(c.sel, 'utf8'), '{"承認": 1}');
 });
 
-test('これまで手で確かめていた外れ(版が 12 桁、確かめの印の欄、ない案)は、終了コード 1 の外れになる', { skip: AJV_SKIP }, () => {
+test('これまで手で確かめていた外れ(版が 12 桁、確かめの印の欄、ない案)は、終了コード 1 の外れになる', () => {
   const c = made();
   const approval = approvalOf(c);
   const version = approval.一覧の版;
@@ -181,7 +180,7 @@ test('これまで手で確かめていた外れ(版が 12 桁、確かめの印
   assert.equal(attempt(approval).status, 0);
 });
 
-test('番号ありは、直しで書き換えた行の新しい指摘の番号だけを承認できる', { skip: AJV_SKIP }, () => {
+test('番号ありは、直しで書き換えた行の新しい指摘の番号だけを承認できる', () => {
   const c = made([3]);
   fs.writeFileSync(path.join(c.w.results, '直した行.json'), JSON.stringify({ target: c.r.listFile, fixed_numbers: [1], files: [{ path: path.join(c.w.proj, 'a.css'), file: 'a.css', lines: [[12, 12]] }] }));
   const r2 = round(c.w, { recheck: true });
@@ -197,14 +196,14 @@ test('番号ありは、直しで書き換えた行の新しい指摘の番号�
   assert.equal(readJson(path.join(c.w.results, '調べ直し-2', '直す指摘の選択.json')).承認.length, 1);
 });
 
-test('直す対象の一覧は、調べ直しの回の数が最も大きいもので、10 回目を 2 回目より新しいとする', { skip: AJV_SKIP }, () => {
+test('直す対象の一覧は、調べ直しの回の数が最も大きいもので、10 回目を 2 回目より新しいとする', () => {
   const c = made();
   // 回の数を、文字の順でなく数の大きさで比べることを確かめるため、10 を途中に置く
   for (const n of [2, 10, 9]) { fs.mkdirSync(path.join(c.w.results, `調べ直し-${n}`)); fs.writeFileSync(path.join(c.w.results, `調べ直し-${n}`, '調べ直しの結果.json'), '{}'); }
   assert.equal(targetList(c.w.results).dir, path.join(c.w.results, '調べ直し-10'));
 });
 
-test('数字でない引数、--answer-file のあとのパスがない呼び出し、番号と一緒の呼び出し、ない答えの文のファイル、前の --answer、一覧がないフォルダは終了コード 2 で、標準エラーが 2 行', { skip: AJV_SKIP }, () => {
+test('数字でない引数、--answer-file のあとのパスがない呼び出し、番号と一緒の呼び出し、ない答えの文のファイル、前の --answer、一覧がないフォルダは終了コード 2 で、標準エラーが 2 行', () => {
   const c = made();
   for (const args of [[c.w.results, 'abc'], [c.w.results, '--answer-file'], [c.w.results, '--answer-file', c.w.design, '2'], [c.w.results, '--answer-file', path.join(c.w.base, 'ない.txt')], [c.w.results, '--answer', '全部直して'], [path.join(c.w.base, 'ない')], []]) {
     const x = run('make-fix-request.mjs', ...args);
@@ -213,7 +212,7 @@ test('数字でない引数、--answer-file のあとのパスがない呼び出
   }
 });
 
-test('一覧が画面のパスを持つときは、依頼の文の 2 行目に「画面のパス: 」を足し、持たないときは足さない', { skip: AJV_SKIP }, () => {
+test('一覧が画面のパスを持つときは、依頼の文の 2 行目に「画面のパス: 」を足し、持たないときは足さない', () => {
   const c = made([3], [], ['/app/orders/search', '/admin/users']);
   const x = answer(c, '1 を直して');
   assert.equal(x.status, 0, x.stderr);
@@ -222,7 +221,7 @@ test('一覧が画面のパスを持つときは、依頼の文の 2 行目に�
   assert.equal(answer(plain, '1 を直して').stdout, `${plain.w.results.split(path.sep).join('/')} の指摘を直して。\n`);
 });
 
-test('番号を渡して、残りが値の要る指摘だけのときは、終了コード 6 で値を添える頼み方を出し、承認を書かない', { skip: AJV_SKIP }, () => {
+test('番号を渡して、残りが値の要る指摘だけのときは、終了コード 6 で値を添える頼み方を出し、承認を書かない', () => {
   const c = made([3]);
   fs.writeFileSync(path.join(c.w.results, '直した行.json'), JSON.stringify({ target: c.r.listFile, fixed_numbers: [1], files: [{ path: path.join(c.w.proj, 'a.css'), file: 'a.css', lines: [[12, 12]] }] }));
   const r2 = round(c.w, { recheck: true });
@@ -234,7 +233,7 @@ test('番号を渡して、残りが値の要る指摘だけのときは、終�
   assert.equal(fs.existsSync(path.join(r2.target, '直す指摘の選択.json')), false);
 });
 
-test('想定外の誤りは、終了コード 2 と標準エラーの 2 行で終わる', { skip: AJV_SKIP }, () => {
+test('想定外の誤りは、終了コード 2 と標準エラーの 2 行で終わる', () => {
   const c = made();
   // 一覧の版を計算する処理が誤りを投げるようにして、想定外の誤りを起こす
   const breaker = path.join(c.w.base, '誤りを起こす.cjs');
@@ -245,7 +244,7 @@ test('想定外の誤りは、終了コード 2 と標準エラーの 2 行で�
   assert.ok(x.stderr.includes('想定外の誤り'));
 });
 
-test('シンボリックリンク越しに実行しても、同じ質問の文を出す', { skip: AJV_SKIP }, () => {
+test('シンボリックリンク越しに実行しても、同じ質問の文を出す', () => {
   const c = made();
   const link = path.join(c.w.base, 'リンク');
   fs.symlinkSync(SCRIPTS, link, 'dir');

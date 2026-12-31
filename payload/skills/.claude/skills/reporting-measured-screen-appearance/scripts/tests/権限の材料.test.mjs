@@ -12,7 +12,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { accessSources } from './augmented-base.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -36,7 +35,7 @@ function findLines(root, screens, { 画面, groups = [] } = {}) {
   return JSON.parse(fs.readFileSync(path.join(t, '権限の材料.json'), 'utf8')).画面ごとの候補の行;
 }
 
-test('画面のパスを持つ文書の行を、前後 2 行つきで集め、上限を超えない。node_modules の中は読まない', { skip: AJV_SKIP }, () => {
+test('画面のパスを持つ文書の行を、前後 2 行つきで集め、上限を超えない。node_modules の中は読まない', () => {
   const root = path.join(tmp, 'p');
   fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
   fs.mkdirSync(path.join(root, 'node_modules', 'k'), { recursive: true });
@@ -50,7 +49,7 @@ test('画面のパスを持つ文書の行を、前後 2 行つきで集め、�
   assert.deepEqual(r[2].候補, []);
 });
 
-test('コマンドは、準備情報の権限のグループと利用者と候補の行を 権限の材料.json に書く', { skip: AJV_SKIP || (!fs.existsSync(SAMPLE) && '同じフォルダに sample-app/ がない') }, () => {
+test('コマンドは、準備情報の権限のグループと利用者と候補の行を 権限の材料.json に書く', { skip: !fs.existsSync(SAMPLE) && '同じフォルダに sample-app/ がない' }, () => {
   const root = path.join(tmp, 'app');
   fs.cpSync(SAMPLE, root, { recursive: true });
   fs.mkdirSync(path.join(root, 'e2e', 'secrets'), { recursive: true });
@@ -69,7 +68,7 @@ test('コマンドは、準備情報の権限のグループと利用者と候�
   assert.equal(accessSources(root).status, 2);
 });
 
-test('機能 ID だけで書いた認可の設計書の行が、公開のパスの頭を除いたパスと、道筋の定義の名前と、そろえた最後の語で候補に入る。関係のない機能 ID は入らない', { skip: AJV_SKIP }, () => {
+test('機能 ID だけで書いた認可の設計書の行が、公開のパスの頭を除いたパスと、道筋の定義の名前と、そろえた最後の語で候補に入る。関係のない機能 ID は入らない', () => {
   const root = path.join(tmp, 'keys');
   fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
   fs.mkdirSync(path.join(root, 'src'), { recursive: true });
@@ -99,7 +98,7 @@ function links(name, docs, groups = ['店員', '店長']) {
   return cand.つながりの行.map((l) => `${l.ファイル}:${l.行}`).sort();
 }
 
-test('画面の行に権限のグループがないとき、見出しと識別子をたどった行が、つながりの行に集まる', { skip: AJV_SKIP }, () => {
+test('画面の行に権限のグループがないとき、見出しと識別子をたどった行が、つながりの行に集まる', () => {
   assert.deepEqual(links('follow', {
     'a.md': ['## SCR_LIST 一覧', '', '- パスは /a/list。', '- 別の話。'],
     'b.md': ['| 画面 | 権限 |', '|---|---|', '| SCR_LIST | perm:list |', '| SCR_OTHER | perm:other |'],
@@ -107,7 +106,7 @@ test('画面の行に権限のグループがないとき、見出しと識別�
   }), ['a.md:1', 'b.md:3', 'c.md:1']);
 });
 
-test('上限を超えても定義の行が残り、識別子のない小見出しは親の見出しをたどる', { skip: AJV_SKIP }, () => {
+test('上限を超えても定義の行が残り、識別子のない小見出しは親の見出しをたどる', () => {
   const r = links('cap', {
     'a.md': ['## SCR_LIST 一覧', '### 概要', '- パスは /a/list。'],
     'b.md': Array.from({ length: 50 }, () => 'SCR_LIST は perm:list を使う。'),
@@ -117,14 +116,14 @@ test('上限を超えても定義の行が残り、識別子のない小見出�
   assert.ok(r.includes('a.md:1') && r.includes('c.md:1'));
 });
 
-test('識別子が候補の行に直接あるときの定義の行、箇条書きの定義の行、権限のグループの名前を持つ直前の行が集まる', { skip: AJV_SKIP }, () => {
+test('識別子が候補の行に直接あるときの定義の行、箇条書きの定義の行、権限のグループの名前を持つ直前の行が集まる', () => {
   assert.deepEqual(links('direct', {
     'a.md': ['店長が使う画面。', '| /a/list | perm:list |'],
     'b.md': ['- `perm:list`: 一覧を見る', '- perm:other: 別の画面'],
   }), ['a.md:1', 'b.md:1']);
 });
 
-test('識別子が小文字と - の形でも、コード表記の 1 語でも、たどる', { skip: AJV_SKIP }, () => {
+test('識別子が小文字と - の形でも、コード表記の 1 語でも、たどる', () => {
   assert.deepEqual(links('hyphen', {
     'a.md': ['### scr-list(一覧)', '- パスは /a/list。'],
     'b.md': ['| scr-list | `listview` |'],

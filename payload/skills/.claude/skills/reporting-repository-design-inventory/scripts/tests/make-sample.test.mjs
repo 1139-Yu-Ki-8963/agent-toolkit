@@ -6,7 +6,6 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -26,14 +25,14 @@ const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rdi-'))
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const run = (...a) => spawnSync(process.execPath, [path.join(HERE, '..', 'make-sample.mjs'), ...a], { encoding: 'utf8' });
 
-test('画面の見た目の現状調査結果.json と HTML と完了の報告の見本を書く', { skip: AJV_SKIP }, () => {
+test('画面の見た目の現状調査結果.json と HTML と完了の報告の見本を書く', () => {
   assert.equal(run(tmp).status, 0);
   const out = path.join(tmp, 'project', 'design-inventory-results', '2026-01-15-0900');
   for (const f of ['画面の見た目の現状調査結果.json', '画面の見た目の現状調査結果.html', '.gitignore']) assert.ok(fs.existsSync(path.join(out, f)), f);
   assert.match(fs.readFileSync(path.join(tmp, '完了の報告.txt'), 'utf8'), /が完了しました/);
 });
 
-test('見本の入力欄の背景(input.sample-readonly-text)は、画面の背景の色の見つかり方に入らず、html と body の背景だけが入る', { skip: AJV_SKIP }, () => {
+test('見本の入力欄の背景(input.sample-readonly-text)は、画面の背景の色の見つかり方に入らず、html と body の背景だけが入る', () => {
   const sample = fs.mkdtempSync(path.join(tmp, 'surface-'));
   assert.equal(run(sample).status, 0);
   const json = JSON.parse(fs.readFileSync(path.join(sample, 'project', 'design-inventory-results', '2026-01-15-0900', '画面の見た目の現状調査結果.json'), 'utf8'));
@@ -42,7 +41,7 @@ test('見本の入力欄の背景(input.sample-readonly-text)は、画面の背�
   assert.deepEqual(f['見つかった値'].map((v) => [v['値'], v['場所の数'], v['場所'][0]['セレクタ']]), [['#fafafa', 1, 'html, body']]);
 });
 
-test('見本のフォルダに書けないときは、終了コード 1 と標準エラーの 2 行', { skip: AJV_SKIP }, () => {
+test('見本のフォルダに書けないときは、終了コード 1 と標準エラーの 2 行', () => {
   const file = path.join(tmp, 'ただのファイル');
   fs.writeFileSync(file, 'x');
   const r = run(file);
@@ -53,7 +52,7 @@ test('見本のフォルダに書けないときは、終了コード 1 と標�
 
 test('引数がないときは、終了コード 2',() => assert.equal(run().status, 2));
 
-test('SKILL.md の最終出力の表で、結果のフォルダにあるのが表のファイルと .gitignore だけであることを確かめ、表にないファイルを見つける', { skip: AJV_SKIP }, () => {
+test('SKILL.md の最終出力の表で、結果のフォルダにあるのが表のファイルと .gitignore だけであることを確かめ、表にないファイルを見つける', () => {
   const sample = fs.mkdtempSync(path.join(tmp, 'final-'));
   assert.equal(run(sample).status, 0);
   const out = path.join(sample, 'project', 'design-inventory-results', '2026-01-15-0900');

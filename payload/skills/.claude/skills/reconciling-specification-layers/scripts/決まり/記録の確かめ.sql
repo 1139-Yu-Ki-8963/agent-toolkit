@@ -1,7 +1,6 @@
 -- spec.db の回の検査の記録、前の回の読み方、「同じ仕様か」の問い合わせの中身の合否と止まる文。仕様台帳の検査.mjs が、確かめる入力だけを渡して流す
 -- 入力: 検査の記録({回: [{id, 文: reading_config}], 記録の回: [形を確かめる回の番号], 値: 形を確かめる値の JSON の字})、前の回({id, 文, 値} か {id, 文, 誤り(読み方の確かめの理由)})、
 --   問い合わせ({行: [{id, 文: detail}], 値, 仕様: {工程: [番号]}, 記載: [{entry_id, layer}]})。値が null か無いときは、形を確かめない
--- 終了コード 127 は、前提ツール(Ajv 一式)を読めない。本文の step 1-2 へ進み、入れてよいかを 1 回だけ聞く。形のファイルを読めないときは 1 のまま
 CREATE TABLE 要る入力(名前 TEXT);
 CREATE TABLE 記 AS SELECT 中身 AS f FROM ファイル WHERE 名前 = '検査の記録';
 CREATE TABLE 前 AS SELECT 中身 AS f FROM ファイル WHERE 名前 = '前の回';
@@ -57,8 +56,8 @@ CREATE VIEW 問い合わせの外れ(段, n, m, id, 内容) AS
 
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT 場所, 理由, 直し方, 終了 FROM (
   SELECT 1 AS 段, n, 0 AS m, '回 ' || id AS 場所, 'spec.db の回 ' || id || iif(源 = '前', ' の文書の読み方が形に合わない(', ' の検査の記録が形に合わない(') || 内容 || ')' AS 理由, 'spec.db を、版の記録(git など)で壊れる前に戻すか、generating-specification-ledger で作り直してから、もう一度実行する' AS 直し方, 1 AS 終了 FROM 回の文 WHERE 内容 IS NOT NULL
-  -- 形のファイルか Ajv を読めないときは、回の文の外れのあと、形の外れより先に止まる
-  UNION ALL SELECT 2, -1, 0, '形', '形の確かめを行えない(' || (SELECT group_concat(e.value, ' ' ORDER BY e.key) FROM json_each(x.j) e) || ')', iif(instr(x.j, '(Ajv を入れていない)') + instr(x.j, ' から Ajv 一式を読めない(') > 0, 'step 1-2 へ進む(前提ツール(ajv、ajv-formats、ajv-keywords)を入れてよいかを 1 回だけ聞き、入れてから、この step を続ける)', 'スキルを入れ直してから、もう一度実行する'), iif(instr(x.j, '(Ajv を入れていない)') + instr(x.j, ' から Ajv 一式を読めない(') > 0, 127, 1) FROM 形の答 a, 外れ x WHERE a.源 = x.源 AND a.r ->> '$.code' = 2
+  -- 形のファイルを読めないときは、回の文の外れのあと、形の外れより先に止まる
+  UNION ALL SELECT 2, -1, 0, '形', '形の確かめを行えない(' || (SELECT group_concat(e.value, ' ' ORDER BY e.key) FROM json_each(x.j) e) || ')', 'スキルを入れ直してから、もう一度実行する', 1 FROM 形の答 a, 外れ x WHERE a.源 = x.源 AND a.r ->> '$.code' = 2
   UNION ALL SELECT 2, 0, 0, '回 ' || id, 'spec.db の回 ' || id || ' の検査の記録が形に合わない(' || 内容 || ')', 'spec.db を、版の記録(git など)で壊れる前に戻すか、generating-specification-ledger で作り直してから、もう一度実行する', 1 FROM 記録の形
   UNION ALL SELECT 2, 0, 0, '回 ' || id, 'spec.db の回 ' || id || ' の文書の読み方が形に合わない(' || 内容 || ')', 'spec.db を、版の記録(git など)で壊れる前に戻すか、generating-specification-ledger で作り直してから、もう一度実行する', 1 FROM 前の形
   UNION ALL SELECT 段, n, m, '問い合わせ ' || id, 'spec.db の問い合わせ ' || id || ' の中身が形に合わない(' || 内容 || ')。前の版のスキルが書いた問い合わせのときも、この形に合わない', 'もう一度スキルを実行し、step 3-1(今の文書、コード、テストの読み直し)からやり直す', 1 FROM 問い合わせの外れ

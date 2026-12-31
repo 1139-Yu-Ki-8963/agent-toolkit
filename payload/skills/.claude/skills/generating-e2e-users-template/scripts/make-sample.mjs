@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 架空のアプリ「図書館の予約」のリポジトリ(利用者の表を持つ docs/test-users.md)で、inspect-target.mjs、list-account-files.mjs、read-masked.mjs、確かめる.mjs の形、確かめる.mjs のつながり、決まり/check-users.sql、write-users-env.mjs、決まり/check-written-files.sql、show-password-places.mjs を順に流し、最終出力の見本(e2e/secrets/users.env)と、ユーザーがすることの枠(ユーザーがすること.txt)を書く。日時と乱数を持たないので、同じ見本のフォルダに流すたびに同じ中身になる
 // 引数: "<見本のフォルダ>"
-// 読むもの: このスクリプトと同じフォルダのスクリプトと、そのスクリプトが読む references/ の形のファイルと Ajv 一式
+// 読むもの: このスクリプトと同じフォルダのスクリプトと、そのスクリプトが読む references/ の形のファイル
 // 書くもの: <見本のフォルダ>/library-app/docs/test-users.md、<見本のフォルダ>/library-app/e2e/secrets/users.env(前に流したときのものは、消してから書く)、<見本のフォルダ>/ユーザーがすること.txt。作業用に環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 は見本を書いた。2 は引数の誤りか、見本のフォルダか一時フォルダに書けないか、同じフォルダのスクリプトが 0 で終わらなかった
 import スキル from '../../共通/scripts/スキル.js';

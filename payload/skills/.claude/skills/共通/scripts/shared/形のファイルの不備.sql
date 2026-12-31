@@ -21,9 +21,9 @@ UNION ALL
 SELECT 順, 3, 場所 || ': 形のファイルの ' || 場所 || ' が空の文字列を許す。直し方: minLength: 1 か enum か pattern か const を足す' FROM 見る
   WHERE 型が字 AND NOT EXISTS(SELECT 1 FROM json_each(中) k WHERE (k.key = 'minLength' AND k.type IN ('integer', 'real') AND k.value >= 1)
     OR (k.key = 'enum' AND k.type = 'array') OR (k.key = 'pattern' AND k.type = 'text') OR k.key = 'const');
--- 材料が {読めない: Ajv の誤りの文} のときは、runShape の行(文)と終了コードも出す
+-- 材料が {読めない: 形を組むときの誤りの文} のときは、runShape の行(文)と終了コードも出す
 CREATE VIEW 組めない(文) AS SELECT 中身 ->> '$."読めない"' FROM ファイル WHERE 名前 = '材料' AND 中身 -> '$."読めない"' IS NOT NULL;
 CREATE VIEW 出す物(名前, 中身)
 AS SELECT '行', json_group_array(行 ORDER BY 順, 番) FROM 不備
-UNION ALL SELECT '文', json_quote('/: 形のファイルを Ajv の厳密な検査で読めない(' || 文 || ')。直し方: 形のファイルの書き方を直す') FROM 組めない
+UNION ALL SELECT '文', json_quote('/: 形のファイルを読めない(' || 文 || ')。直し方: 形のファイルの書き方を直す') FROM 組めない
 UNION ALL SELECT '終了', '1' FROM 組めない;

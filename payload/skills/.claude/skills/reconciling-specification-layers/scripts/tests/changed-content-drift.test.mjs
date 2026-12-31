@@ -12,9 +12,8 @@ import { openLedger } from '../../../共通/scripts/台帳の部品.mjs';
 import { approveLink, buildBaseline, reconcile, writeCleanProject } from './pipeline-helper.mjs';
 import { tmpDir } from './ledger-fixture.mjs';
 import { test } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
-test('changed-content-drift の確かめ', { skip: AJV_SKIP }, async () => {
+test('changed-content-drift の確かめ', async () => {
 const tmp = tmpDir('changed-content-drift-');
 const edit = (root, rel, from, to) => {
   const f = path.join(root, rel);

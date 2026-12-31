@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 受け渡す JSON の読み書き(決まり/表の受け渡し.sql、writeChanged、直しを書く.mjs が使う 受け渡しの止め.sql)が、ない、読めない、JSON でない、形に合わない、の 4 つを別の理由で止め、書いた中身を読み直して違いを見つけ、中身が同じファイルを書かず、想定していない誤りを 2 行の表示と終了コード 2 にすることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 共通の 決まり/表の受け渡し.sql、確かめる.mjs、e2eを動かす.mjs、直しを書く.mjs と、../共通/references/元のファイルの一覧.schema.json、直した行.schema.json、直しの案.schema.json と、.tools/node_modules の Ajv 一式(ajv-skip.mjs が、あるかを見る)
+// 読むもの: 共通の 決まり/表の受け渡し.sql、確かめる.mjs、e2eを動かす.mjs、直しを書く.mjs と、../共通/references/元のファイルの一覧.schema.json、直した行.schema.json、直しの案.schema.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -12,7 +12,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { openSqlite, register, writeChanged } from '../../../共通/scripts/shared/確かめる.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -44,7 +43,7 @@ function writeChecked(file, value, schema) {
 }
 const thrown = (fn) => { try { fn(); } catch (e) { assert.ok(e.reason !== undefined, String(e)); return e; } return assert.fail('止まらない'); };
 
-test('ない、読めない、JSON でない、形に合わない、を別の理由で止める', { skip: AJV_SKIP }, () => {
+test('ない、読めない、JSON でない、形に合わない、を別の理由で止める', () => {
   const next = 'step 3-2 から、もう一度返事をする。';
   const none = stopped(read(at('ない.json'), SCHEMA, { 次: next }));
   // 理由が、ファイルがないことだけを述べることを見る
@@ -64,7 +63,7 @@ test('ない、読めない、JSON でない、形に合わない、を別の理
   assert.match(bad.理由, /形のファイル 元のファイルの一覧\.schema\.json に合わない/);
 });
 
-test('書いた中身を返し、形に合わない値は、書いた直後に止める', { skip: AJV_SKIP }, () => {
+test('書いた中身を返し、形に合わない値は、書いた直後に止める', () => {
   const value = [{ path: '/a', backup: '/b' }];
   assert.deepEqual(writeChecked(at('書く.json'), value, SCHEMA), { wrote: true, 止める: null });
   assert.deepEqual(read(at('書く.json'), SCHEMA), { 中身: value, 止める: null });
@@ -103,7 +102,7 @@ test('表の手順の想定していない誤りは、2 行の表示と終了コ
   assert.equal(t.stderr, '外れの行\n理由: 例の理由。\nユーザーが次にすること: 例の次。\n');
 });
 
-test('直した行の形は、余りの欄、絶対パスでない target、空の行の範囲を、欄の場所つきで外れにする', { skip: AJV_SKIP }, () => {
+test('直した行の形は、余りの欄、絶対パスでない target、空の行の範囲を、欄の場所つきで外れにする', () => {
   const ok = { target: '/a/指摘の一覧.json', fixed_numbers: [1], files: [{ path: '/x', file: 'x', lines: [[1, 1]] }] };
   const check = (value) => { fs.writeFileSync(at('直した行-外れ.json'), JSON.stringify(value)); return read(at('直した行-外れ.json'), '直した行', { 次: 'step 3-2 から、もう一度返事をする。' }); };
   assert.equal(check(ok).止める, null);
@@ -115,7 +114,7 @@ test('直した行の形は、余りの欄、絶対パスでない target、空�
 
 const script = path.join(common, '直しを書く.mjs');
 
-test('直しを書く.mjs は、直しの案.json がない、読めない、JSON でない、形に合わない、を別の理由で止める', { skip: AJV_SKIP }, () => {
+test('直しを書く.mjs は、直しの案.json がない、読めない、JSON でない、形に合わない、を別の理由で止める', () => {
   const run = (name, make) => {
     const tmp = fs.mkdtempSync(at('案-'));
     make?.(path.join(tmp, '直しの案.json'));
@@ -148,7 +147,7 @@ test('append-skip-list.mjs の想定していない誤りは、2 行の表示と
   unexpected(path.join(HERE, '..', 'append-skip-list.mjs'), [base], 'append-skip-list\\.mjs');
 });
 
-test('決まり/make-fix-draft.sql は、選んだ指摘の 2 つの JSON の外れを、外れの行を先に出して止める', { skip: AJV_SKIP }, () => {
+test('決まり/make-fix-draft.sql は、選んだ指摘の 2 つの JSON の外れを、外れの行を先に出して止める', () => {
   const run = (make) => {
     const tmp = fs.mkdtempSync(at('下書き-'));
     make(path.join(tmp, '選んだ指摘.json'));

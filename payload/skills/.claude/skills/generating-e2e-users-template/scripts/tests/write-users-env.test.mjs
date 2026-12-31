@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: write-users-env.mjs が、雛形を埋めて利用者ごとの 3 行を書くか、既にある users.env を開かず、書き換えず、中の値を標準出力にも標準エラーにも出さないか、secrets/ か git の除外のファイルに書けないときに、別の方法で書かずに理由を出して 2 で終わるか、引数がないときに 2 で終わるかを確かめる。
 // 引数: なし
-// 読むもの: 1 つ上の scripts/write-users-env.mjs、スキルの assets/users.env.template と、確かめる.mjs が読む Ajv 一式
+// 読むもの: 1 つ上の scripts/write-users-env.mjs、スキルの assets/users.env.template
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -13,7 +13,6 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { fillTemplate } from '../write-users-env.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -43,7 +42,7 @@ test('雛形に、利用者ごとの 3 行を書く', () => {
   for (const s of ['E2E_USER_ADMIN_ID=admin', 'E2E_USER_ADMIN_ROLE="店$\'長"', 'E2E_USER_ADMIN_PASSWORD=\n']) assert.ok(text.includes(s), `雛形に「${s.trim()}」を書く(${text})`);
 });
 
-test('既にある users.env は、開かず、書き換えず、中の値を出さない', { skip: AJV_SKIP || NO_MODE }, () => withApp(({ repo, tmp, env }) => {
+test('既にある users.env は、開かず、書き換えず、中の値を出さない', { skip: NO_MODE }, () => withApp(({ repo, tmp, env }) => {
   const secret = createHash('sha256').update('write-users-env').digest('hex').slice(0, 16);
   const before = `E2E_USER_ADMIN_PASSWORD=${secret}\n`;
   fs.mkdirSync(path.dirname(env), { recursive: true });
@@ -58,7 +57,7 @@ test('既にある users.env は、開かず、書き換えず、中の値を出
   assert.equal(fs.readFileSync(env, 'utf8'), before, '中身を変えない');
 }));
 
-test('secrets/ に書けないときは、別の方法で書かずに、理由を出して 2 で終わる', { skip: AJV_SKIP || NO_MODE }, () => withApp(({ repo, tmp, env }) => {
+test('secrets/ に書けないときは、別の方法で書かずに、理由を出して 2 で終わる', { skip: NO_MODE }, () => withApp(({ repo, tmp, env }) => {
   fs.mkdirSync(path.dirname(env), { recursive: true });
   fs.chmodSync(path.dirname(env), 0o500);
   const r = run(tmp, repo);
@@ -69,7 +68,7 @@ test('secrets/ に書けないときは、別の方法で書かずに、理由�
   assert.ok(!fs.existsSync(path.join(tmp, '書いた結果.json')), '書いた結果.json を書かない');
 }));
 
-test('git の除外のファイルに書けないときは、理由を出して 2 で終わる', { skip: AJV_SKIP || NO_MODE }, () => withApp(({ repo, tmp }) => {
+test('git の除外のファイルに書けないときは、理由を出して 2 で終わる', { skip: NO_MODE }, () => withApp(({ repo, tmp }) => {
   const info = path.join(repo, '.git', 'info');
   fs.mkdirSync(info, { recursive: true });
   fs.writeFileSync(path.join(info, 'exclude'), '# x\n');

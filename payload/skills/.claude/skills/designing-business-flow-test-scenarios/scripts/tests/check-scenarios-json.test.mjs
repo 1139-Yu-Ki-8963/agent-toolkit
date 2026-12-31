@@ -13,7 +13,6 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { validate, validateObject, identityOf, command } = createRequire(import.meta.url)('./シナリオの確かめ.js');
@@ -23,9 +22,9 @@ test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const base = (stage = '結合') => JSON.parse(fs.readFileSync(path.join(skill, 'scripts', 'tests', '受注の見本', `シナリオ-${stage}.json`), 'utf8'));
 const has = (errors, text) => assert.ok(errors.some((e) => e.includes(text)), `「${text}」を含む外れがない: ${JSON.stringify(errors)}`);
 
-test('結合と総合の見本は外れなし', { skip: AJV_SKIP }, () => { assert.deepEqual(validateObject(base('結合')), []); assert.deepEqual(validateObject(base('総合')), []); });
+test('結合と総合の見本は外れなし', () => { assert.deepEqual(validateObject(base('結合')), []); assert.deepEqual(validateObject(base('総合')), []); });
 
-test('形の外れ(Ajv): トップの欄、節、シナリオの欄、流れの欄、決まった値の外を、欄の場所つきで外れにする', { skip: AJV_SKIP }, () => {
+test('形の外れ: トップの欄、節、シナリオの欄、流れの欄、決まった値の外を、欄の場所つきで外れにする', () => {
   const schema = JSON.parse(fs.readFileSync(path.join(skill, 'references', 'シナリオの JSON の形.schema.json'), 'utf8'));
   assert.deepEqual(schema.required, ['工程', '業務の資料', '確かめる範囲', 'シナリオ', '節', '入力の定義', 'パスの中の値', '確定した置き場', 'テストの決めごと', '数えた流れ']);
   assert.deepEqual([...schema.properties['節'].required].sort(), Object.keys(base()['節']).sort());
@@ -57,7 +56,7 @@ test('形の外れ(Ajv): トップの欄、節、シナリオの欄、流れの�
   o = base(); o['シナリオ'][0]['ドメイン'] = 3; has(validateObject(o), '/シナリオ/0/ドメイン: 値の型が string でない');
 });
 
-test('識別: 作り方と食い違う識別と、重複する識別を外れにする。流れを変えても識別は変わらない', { skip: AJV_SKIP }, () => {
+test('識別: 作り方と食い違う識別と、重複する識別を外れにする。流れを変えても識別は変わらない', () => {
   let o = base(); o['シナリオ'][0]['識別'] = '0123456789abcdef'; has(validate(o), 'シナリオ[0].識別: 識別が、名前と業務と種類から作った値');
   o = base(); o['シナリオ'][0]['流れ'][0]['名前'] = '別の名前の段'; o['シナリオ'][0]['期待する業務の結果'] = '別の結果'; assert.deepEqual(validate(o), []);
   o = base(); o['節']['仮に決めた点'][0]['識別'] = '0123456789abcdef'; has(validate(o), '節.仮に決めた点[0].識別');
@@ -68,7 +67,7 @@ test('識別: 作り方と食い違う識別と、重複する識別を外れに
   assert.notEqual(identityOf('シナリオ', sc), identityOf('シナリオ', sc, 1), '同じ中身の 2 件目は、番号を足して分ける');
 });
 
-test('シナリオの ID の重複と、仮の番号、網羅、指摘の番号、今回の状態の参照を外れにする', { skip: AJV_SKIP }, () => {
+test('シナリオの ID の重複と、仮の番号、網羅、指摘の番号、今回の状態の参照を外れにする', () => {
   let o = base(); o['シナリオ'][1]['ID'] = o['シナリオ'][0]['ID']; has(validate(o), 'ID が重複している');
   o = base(); o['シナリオ'][0]['仮の番号'] = [99]; has(validate(o), '節.仮に決めた点に無い番号: 仮-99');
   o = base(); o['節']['網羅'][0]['シナリオ'] = ['SC-099']; has(validate(o), 'トップの シナリオ に無い ID');
@@ -82,7 +81,7 @@ test('シナリオの ID の重複と、仮の番号、網羅、指摘の番号�
   o = base(); o['節']['今回の状態']['指摘の状態'] = [{ 指紋: 'fileQuote/v1:' + '0'.repeat(32), 状態: '新しく出た', 番号: '指摘-99' }]; has(validate(o), '節.今回の状態.指摘の状態[0].番号');
 });
 
-test('CLI: 見本は終了コード 0、外れは 1 で理由とユーザーが次にすることを出し、読めない JSON は 1、引数の誤りは 2', { skip: AJV_SKIP }, () => {
+test('CLI: 見本は終了コード 0、外れは 1 で理由とユーザーが次にすることを出し、読めない JSON は 1、引数の誤りは 2', () => {
   const run = (json) => spawnSync(process.execPath, command(json), { encoding: 'utf8' });
   const good = path.join(skill, 'scripts', 'tests', '受注の見本', 'シナリオ-結合.json');
   const r0 = run(good);
@@ -98,7 +97,7 @@ test('CLI: 見本は終了コード 0、外れは 1 で理由とユーザーが�
   assert.equal(run().status, 2);
 });
 
-test('決めごとの抜けと選べない値、数えた流れとシナリオの食い違いを外れにする', { skip: AJV_SKIP }, () => {
+test('決めごとの抜けと選べない値、数えた流れとシナリオの食い違いを外れにする', () => {
   let o = base(); o['テストの決めごと'].pop(); has(validateObject(o), 'テストの決めごと');
   o = base(); o['テストの決めごと'][0]['値'] = '勝手な値'; has(validateObject(o), 'テストの決めごと');
   o = base(); o['数えた流れ'][0]['シナリオ'] = o['数えた流れ'][1]['シナリオ']; has(validateObject(o), '数えた流れ');

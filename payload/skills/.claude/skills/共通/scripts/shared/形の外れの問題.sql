@@ -15,7 +15,7 @@ SELECT x.key, j ->> '$."形"', x.value, '形のファイルを直す' FROM 材�
 UNION ALL
 SELECT 順, (SELECT j ->> '$."名"' FROM 材料) || ' の ' || 場所, iif(案内 IS NULL, 理由, 理由 || '(直し方: ' || 直し方 || ')'), coalesce(案内, 直し方)
 FROM (SELECT 順, 場所, 理由, coalesce(iif(instr(後, '。直し方: '), substr(後, 1, instr(後, '。直し方: ') - 1), 後), '値を直す') AS 直し方, (SELECT j ->> '$."案内"' FROM 材料) AS 案内 FROM 分け2);
--- Ajv の外れ 1 件を、場所と文にする
+-- 形の制約が返す外れ 1 件を、場所と文にする
 CREATE VIEW 原(順, 語, 道, 場所, 欠け, 余分, 型, 値, 限, 正規, 文) AS
 SELECT x.key, x.value ->> '$."語"', x.value ->> '$."道"', iif(x.value ->> '$."道"' = '', '/', x.value ->> '$."道"'),
   x.value ->> '$."欠け"', x.value ->> '$."余分"', x.value -> '$."型"', x.value ->> '$."値"', x.value ->> '$."限"', x.value ->> '$."正規"', x.value ->> '$."文"'
@@ -40,7 +40,7 @@ AS SELECT '行', json_group_array(json_object('場所', 場所, '理由', 理由
 UNION ALL SELECT '文', json_quote(種 || ' ' || 道 || ' を読めない(' || 誤り || ')。直し方: パスと JSON の書き方を確かめる') FROM 読めない WHERE 種 IS NOT NULL
 UNION ALL SELECT '終了', '2' FROM 読めない WHERE 種 IS NOT NULL
 UNION ALL SELECT '入力', json_object('場所', 道, '理由', 'JSON として読めない(' || 誤り || ')', '直し方', coalesce(案内, 'パスと JSON の書き方を確かめて直す'), '終了', 終了) FROM 読めない WHERE 種 IS NULL
--- 材料が {原: [Ajv の外れ]} のときは、外れ 1 件ごとの文と終了コード
+-- 材料が {原: [形の制約が返す外れ]} のときは、外れ 1 件ごとの文と終了コード
 UNION ALL SELECT '原の行', (SELECT json_group_array(行 ORDER BY 順) FROM 原の行) FROM 材料 WHERE j -> '$."原"' IS NOT NULL
 UNION ALL SELECT '原の終了', iif(EXISTS(SELECT 1 FROM 原の行), '1', '0') FROM 材料 WHERE j -> '$."原"' IS NOT NULL
 -- 材料が {基準: {道, 根, 区切り, 絶対}} のときは、その道を読むか。基準フォルダの外へ出る相対パスは読まない

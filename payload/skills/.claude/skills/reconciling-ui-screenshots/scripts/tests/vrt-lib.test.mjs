@@ -10,7 +10,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { captureId, comparePng, conditionName, identityOf, makePng, numberOf, screenId, SKILL_DIR } from '../見た目の差.mjs';
 import { judgeSync } from '../../../共通/scripts/shared/確かめる.mjs';
 
@@ -40,7 +39,7 @@ test('comparePng は、同じ、差あり(違う画素の数と箱)、大きさ�
   assert.equal((await comparePng(flat, await makePng(50, 50, [250, 250, 250]))).status, '同じ', '5 の違いは threshold 0.2 の内');
 });
 
-test('決まり/形の確かめ.sql は、形に合う JSON で問題なし、外れの JSON で外れの行を返す', { skip: AJV_SKIP }, () => {
+test('決まり/形の確かめ.sql は、形に合う JSON で問題なし、外れの JSON で外れの行を返す', () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'vrt-lib-'));
   try {
     const f = path.join(tmp, 'x.json');

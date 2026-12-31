@@ -13,8 +13,6 @@ const crypto = require("crypto");
 const { spawnSync } = require("child_process");
 const W = path.join(__dirname, "..", "../../共通/scripts/shared", "書き出す.mjs");
 const FORM = path.join(__dirname, "..", "..", "references", "DESIGN.mdの形.md");
-// 記録のファイルの形は Ajv で確かめるので、Ajv がないときは、記録を読むか書くテストを飛ばす。
-const skip = require("child_process").spawnSync(process.execPath, ["--input-type=module", "-e", `import { AJV_SKIP } from ${JSON.stringify(require("url").pathToFileURL(path.join(__dirname, "ajv-skip.mjs")).href)}; process.exit(AJV_SKIP ? 1 : 0)`]).status === 0 ? false : "Ajv がない";
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "test-check-design-md-spec-"));
 process.on("exit", () => fs.rmSync(D, { recursive: true, force: true }));
 
@@ -133,7 +131,7 @@ test("入っている版と spec の sha256 を道具のフォルダから読む
   assert.strictEqual(r.sha256, SPEC_SHA);
 });
 
-test("記録のファイルがないか、形が違えば、記録がないものとする", { skip }, () => {
+test("記録のファイルがないか、形が違えば、記録がないものとする", () => {
   const noRecord = run(["--tools", makeTools("no-record", "0.4.0"), "--form", writeForm("no-record.md", "0.4.0", SPEC_SHA), "--latest", "0.5.0", "--record", path.join(D, "no-record.json")]);
   assert.strictEqual(noRecord.status, 5, noRecord.stderr);
   for (const bad of ["{", { version: "0.5.0", sha256: "x" }]) assert.strictEqual(compare("0.5.0", "0.4.0", FORM_OBJ, bad).recordedVersion, null);
@@ -167,7 +165,7 @@ test("最新版の仕様をまだ確かめていなければ終了コード 5", 
   assert.strictEqual(JSON.parse(r.stdout).latestCheckNeeded, true);
 });
 
-test("記録が最新版を持てば終了コード 0", { skip }, () => {
+test("記録が最新版を持てば終了コード 0", () => {
   const rec = path.join(D, "record-ok.json");
   fs.writeFileSync(rec, JSON.stringify({ version: "0.5.0", sha256: SPEC_SHA }));
   const r = run(["--tools", makeTools("tools-rec", "0.4.0"), "--form", writeForm("rec.md", "0.4.0", SPEC_SHA), "--latest", "0.5.0", "--record", rec]);
@@ -181,7 +179,7 @@ test("最新版を入れた一時のフォルダで仕様が同じなら終了�
   assert.strictEqual(JSON.parse(r.stdout).specVersion, "0.5.0");
 });
 
-test("--write-record は、道具が最新版で仕様が同じときだけ記録を書いて終了コード 0", { skip }, () => {
+test("--write-record は、道具が最新版で仕様が同じときだけ記録を書いて終了コード 0", () => {
   const rec = path.join(D, "written-record.json");
   const r = run(["--tools", makeTools("tools-write", "0.5.0"), "--form", writeForm("write.md", "0.4.0", SPEC_SHA), "--latest", "0.5.0", "--write-record", rec]);
   assert.strictEqual(r.status, 0, r.stderr);
@@ -196,7 +194,7 @@ test("--write-record は、道具の版が最新版でないときに、記録�
   assert.strictEqual(fs.existsSync(rec), false);
 });
 
-test("--write-record は、最新版の仕様が形と違うときに、中止せず、違いを記録に書いて終了コード 6 と、違いありの JSON を出す", { skip }, () => {
+test("--write-record は、最新版の仕様が形と違うときに、中止せず、違いを記録に書いて終了コード 6 と、違いありの JSON を出す", () => {
   const rec = path.join(D, "differs-record.json");
   const r = run(["--tools", makeTools("tools-changed", "0.5.0"), "--form", writeForm("changed.md", "0.4.0", "d".repeat(64)), "--latest", "0.5.0", "--write-record", rec]);
   assert.strictEqual(r.status, 6, r.stderr);

@@ -18,7 +18,7 @@ const { SKILL_DIR, TOOLS_DIR, toolPath, tool, parse5, lexer, launchChromium } = 
 test('道具の置き場は、スキルのフォルダの .tools/node_modules とする', () => {
   assert.equal(SKILL_DIR, path.resolve(__dirname, '..', '..'));
   assert.equal(TOOLS_DIR, path.join(SKILL_DIR, '.tools', 'node_modules'));
-  assert.equal(toolPath('ajv'), path.join(TOOLS_DIR, 'ajv'));
+  assert.equal(toolPath('mustache'), path.join(TOOLS_DIR, 'mustache'));
 });
 
 test('tool は、CommonJS の道具(mustache)を同期で読む', () => {

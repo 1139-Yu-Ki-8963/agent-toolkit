@@ -9,7 +9,8 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileQuote } from '../../共通/scripts/fingerprint.mjs';
 import { parseTmpArgs, receive, runMain, send } from './decide-inputs.mjs';
-import { SARIFの形, SARIFの版 } from '../../共通/scripts/shared/決まった値.mjs';
+import { SARIFの形 } from '../../共通/scripts/shared/SARIFの形.mjs';
+import { SARIFの版 } from '../../共通/scripts/shared/決まった値.mjs';
 import { 直接か } from '../../共通/scripts/shared/動作を選ぶ.mjs';
 
 const IMPACT_ORDER = ['critical', 'serious', 'moderate', 'minor'];

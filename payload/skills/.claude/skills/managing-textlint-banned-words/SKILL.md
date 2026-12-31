@@ -62,9 +62,6 @@ textlint の禁止語に「爆速」を追加して。設定のフォルダは c
 | textlint-filter-rule-allowlist | スキルごとのツール | 4.0.0 | `package.json` | 4-1、5-2 |
 | textlint-filter-rule-comments | スキルごとのツール | 1.3.0 | `package.json` | 4-1、5-2 |
 | kuromojin | スキルごとのツール | 3.0.1 | `package.json` | 3-1 |
-| ajv | スキルごとのツール | 8.20.0 | `dist/ajv.js` | 2-4、2-5、3-1、3-2、3-3、4-1、4-3、4-4、5-2、5-3 |
-| ajv-formats | スキルごとのツール | 3.0.1 | `dist/index.js` | 2-4、2-5、3-1、3-2、3-3、4-1、4-3、4-4、5-2、5-3 |
-| ajv-keywords | スキルごとのツール | 5.1.0 | `dist/index.js` | 2-4、2-5、3-1、3-2、3-3、4-1、4-3、4-4、5-2、5-3 |
 
 
 ## phase 1 全スキル共通の決まりの読み込みと前提ツールの準備

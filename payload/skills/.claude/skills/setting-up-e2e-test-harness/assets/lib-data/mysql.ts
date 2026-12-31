@@ -46,10 +46,9 @@ function crudRows(db: Db, build: (lit: (v: Value) => string) => string): Row[] {
 }
 const crudKeys = new Map<string, { name: string; auto: boolean }[]>();
 function crudInsert(db: Db, table: string, cols: string[], row: Row): Row {
-  const tp = crudParts(table);
   const id = JSON.stringify([db.mysql, table]);
   // 追加した行を読み直すのに使う主キーの列と、DB が番号を付ける列を知るため
-  if (!crudKeys.has(id)) crudKeys.set(id, crudRun(db, 'SELECT COLUMN_NAME AS name, (EXTRA LIKE \'%auto_increment%\') AS auto FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ' + (tp.length > 1 ? crudLiteral(tp[0]) : 'DATABASE()') + ' AND TABLE_NAME = ' + crudLiteral(tp[tp.length - 1]) + ' AND COLUMN_KEY = \'PRI\' ORDER BY ORDINAL_POSITION').map((k) => ({ name: String(k.name), auto: crudBool(k.auto) })));
+  if (!crudKeys.has(id)) crudKeys.set(id, crudRun(db, 'SHOW COLUMNS FROM ' + crudTable(table)).filter((k) => k.Key === 'PRI').map((k) => ({ name: String(k.Field), auto: /auto_increment/i.test(String(k.Extra)) })));
   const keys = crudKeys.get(id) ?? [];
   const ins = 'INSERT INTO ' + crudTable(table) + ' (' + cols.map(crudName).join(', ') + ') VALUES (' + cols.map((c) => crudLiteral(row[c])).join(', ') + ')';
   // 主キーの値が行にあるか、自動の番号の列のときだけ、DB の行を読み直す。主キーで決まらない表は、追加した行の値を返す。

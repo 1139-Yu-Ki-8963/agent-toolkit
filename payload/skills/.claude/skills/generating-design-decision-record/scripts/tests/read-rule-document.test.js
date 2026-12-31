@@ -10,7 +10,6 @@ const assert = require("node:assert");
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
-const { AJV_SKIP } = require("../../../共通/scripts/tests/ajv-skip.mjs");
 const S = path.join(__dirname, "..", "read-rule-document.js");
 const { strengthOf, titleOf, bodyLines, sourceOf } = require(S);
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "test-read-rule-"));
@@ -74,7 +73,7 @@ test("決定の記録の文を引用にして、引用にない強さの行を�
   assert.deepStrictEqual(judgeSync({ rules: path.join(__dirname, "..", "決まり/記録にない文.sql"), made }).出す物.直す文, ["文「- **Don't** use red text.」"]);
 });
 
-test("1 つのファイルなら題名と版を出し、引数の誤りは終了コード 2", { skip: AJV_SKIP }, () => {
+test("1 つのファイルなら題名と版を出し、引数の誤りは終了コード 2", () => {
   const r = path.join(D, "rule.md");
   fs.writeFileSync(r, "# ボタン\n- **Do** use one primary button.\n- **Don't** use three.\n");
   const a = runOn(r);
@@ -100,7 +99,7 @@ test("出典は、プロジェクトの下ならプロジェクトからの相�
   assert.strictEqual(sourceOf(project, path.join(D, "elsewhere", "color.md")), path.join(D, "elsewhere", "color.md").split(path.sep).join("/"));
 });
 
-test("表の見出しの行と区切りの行は拾わず、表の中身の行は拾う", { skip: AJV_SKIP }, () => {
+test("表の見出しの行と区切りの行は拾わず、表の中身の行は拾う", () => {
   const f = path.join(D, "table.md");
   fs.writeFileSync(f, "# 部品\n\n| 用途 | 推奨クラス |\n| --- | --- |\n| 登録 | btn-main を推奨 |\n\n用途 | 必ず使うクラス\n:---|---:\n取消 | btn-sub\n");
   const r = runOn(f);
@@ -148,7 +147,7 @@ test("強さの語を持つ文は候補と同じ単位で数え、強さの語�
   assert.deepStrictEqual(r.candidates.map((x) => x.text), ["禁止事項", "黒にする。", "必ず次の色を使う。"]);
 });
 
-test("出典の書き方の source を、プロジェクトのフォルダからの相対パスで出し、題名がない文書の題名はファイルの名前にする", { skip: AJV_SKIP }, () => {
+test("出典の書き方の source を、プロジェクトのフォルダからの相対パスで出し、題名がない文書の題名はファイルの名前にする", () => {
   const p = path.join(D, "proj");
   fs.mkdirSync(path.join(p, "docs"), { recursive: true });
   const r = path.join(p, "docs", "rule.md");
@@ -187,7 +186,7 @@ test("取れない URL のページは、ファイルに保存して依頼する
   assert.match(r.stderr, /^理由: ルールのページ .* を取れない.*\nユーザーが次にすること: ページを \.html のファイルに保存し/);
 });
 
-test("フォルダを渡すと、その下の全階層の読む形式のファイルを、パスの名前の順に読み、読む形式でないファイルは中止する", { skip: AJV_SKIP }, () => {
+test("フォルダを渡すと、その下の全階層の読む形式のファイルを、パスの名前の順に読み、読む形式でないファイルは中止する", () => {
   const dir = path.join(D, "folder");
   fs.mkdirSync(path.join(dir, "b"), { recursive: true });
   fs.writeFileSync(path.join(dir, "b", "z.md"), "# 色\n\n必ず黒にする。\n");

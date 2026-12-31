@@ -6,7 +6,6 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,7 +26,7 @@ function prepared(withChoice) {
   return r;
 }
 
-test('決めてもらう指摘の結果にだけ、勧める案と勧める理由を書き足し、最後の行に件数の JSON を出して終了コード 0', { skip: AJV_SKIP }, () => {
+test('決めてもらう指摘の結果にだけ、勧める案と勧める理由を書き足し、最後の行に件数の JSON を出して終了コード 0', () => {
   const r = prepared(true);
   const x = recommend(r.tmp, r.listFile);
   assert.equal(x.status, 0, x.stderr);
@@ -38,7 +37,7 @@ test('決めてもらう指摘の結果にだけ、勧める案と勧める理�
   assert.ok(choice.勧める理由.length > 0);
 });
 
-test('決めてもらう指摘がないときは、一覧の JSON に勧める案を書かず、件数の JSON の決めてもらうことの数が 0', { skip: AJV_SKIP }, () => {
+test('決めてもらう指摘がないときは、一覧の JSON に勧める案を書かず、件数の JSON の決めてもらうことの数が 0', () => {
   const r = prepared(false);
   const x = recommend(r.tmp, r.listFile);
   assert.equal(x.status, 0, x.stderr);
@@ -46,7 +45,7 @@ test('決めてもらう指摘がないときは、一覧の JSON に勧める�
   assert.equal(fs.readFileSync(r.listFile, 'utf8').includes('勧める案'), false);
 });
 
-test('勧める案.json がないときは、終了コード 2 と標準エラーの 2 行', { skip: AJV_SKIP }, () => {
+test('勧める案.json がないときは、終了コード 2 と標準エラーの 2 行', () => {
   const r = prepared(true);
   fs.rmSync(path.join(r.tmp, '勧める案.json'));
   const x = recommend(r.tmp, r.listFile);

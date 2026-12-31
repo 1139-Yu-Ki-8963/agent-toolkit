@@ -13,9 +13,8 @@ import { decideMarks } from '../../../共通/scripts/台帳の部品.mjs';
 import { answerAll, inputArgs, runScript } from './pipeline-helper.mjs';
 import { put, tmpDir } from './ledger-fixture.mjs';
 import { test } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
-test('reask-stale-links の確かめ', { skip: AJV_SKIP }, async () => {
+test('reask-stale-links の確かめ', async () => {
 const tmp = tmpDir('reask-stale-links-');
 const must = (r, what) => { assert.equal(r.status, 0, `${what}: ${r.stdout}${r.stderr}`); return r; };
 const q = (work, sql, ...a) => { const d = openLedger(path.join(work, 'spec.db')); const rows = d.prepare(sql).all(...a); d.close(); return rows; };

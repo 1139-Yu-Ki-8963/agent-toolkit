@@ -7,10 +7,9 @@
 import '../../../共通/scripts/tests/テストの準備.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { change, DECIDED, decided, ENTRY, makeStage, REQUEST } from './stage.mjs';
 
-const opt = { skip: AJV_SKIP };
+const opt = {};
 function add() {
   const s = makeStage();
   s.put('tmp/変更の内容.json', change({ 追加と変更: [REQUEST], 削除: ['無い語'] }));

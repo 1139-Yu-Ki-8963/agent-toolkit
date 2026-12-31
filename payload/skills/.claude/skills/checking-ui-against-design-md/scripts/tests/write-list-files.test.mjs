@@ -6,7 +6,6 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,7 +17,7 @@ after(() => worlds.forEach((w) => w.cleanup()));
 const TWO_LINES = /^理由: [^\n]+\nユーザーが次にすること: [^\n]+\n$/;
 const mk = () => { const w = world('write-list-files'); worlds.push(w); return w; };
 
-test('最初の突き合わせは、指摘の一覧.html だけを書き、書いた行を 1 行出し、指摘の一覧.md を書かない', { skip: AJV_SKIP }, () => {
+test('最初の突き合わせは、指摘の一覧.html だけを書き、書いた行を 1 行出し、指摘の一覧.md を書かない', () => {
   const w = mk();
   const r = round(w);
   assert.equal(checkAndWrite(w, r, [finding(w, 'Colors-01', 3)]).status, 0);
@@ -29,7 +28,7 @@ test('最初の突き合わせは、指摘の一覧.html だけを書き、書�
   assert.deepEqual(fs.readdirSync(w.results).filter((n) => n.endsWith('.md')), []);
 });
 
-test('調べ直しは、調べ直しの結果.html を書く', { skip: AJV_SKIP }, () => {
+test('調べ直しは、調べ直しの結果.html を書く', () => {
   const w = mk();
   const r1 = round(w);
   checkAndWrite(w, r1, [finding(w, 'Colors-01', 3)]);
@@ -40,7 +39,7 @@ test('調べ直しは、調べ直しの結果.html を書く', { skip: AJV_SKIP 
   assert.equal(fs.existsSync(path.join(w.results, '調べ直し-2', '調べ直しの結果.md')), false);
 });
 
-test('勧める案を足す前の一覧の JSON(決めてもらう指摘に勧める案がない)と引数がないときは、終了コード 2 と標準エラーの 2 行', { skip: AJV_SKIP }, () => {
+test('勧める案を足す前の一覧の JSON(決めてもらう指摘に勧める案がない)と引数がないときは、終了コード 2 と標準エラーの 2 行', () => {
   const w = mk();
   const r = round(w);
   checkAndWrite(w, r, [finding(w, 'Colors-01', 5, { decision_needed: true, fix_after: ['案 1 の文', '案 2 の文'] })]);

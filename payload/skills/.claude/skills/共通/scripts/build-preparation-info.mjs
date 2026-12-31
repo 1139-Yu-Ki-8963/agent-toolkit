@@ -3,10 +3,10 @@
 // 引数: [--compare --from "<準備情報の下書きの JSON>"] "<e2e のフォルダ>"。準備の確かめのあとの書き直しは --checked "<準備情報の下書きの JSON>" "<e2e のフォルダ>" [<工程> "<元の JSON の絶対パス>"] [--after-try-fix]
 //   --write [--overwrite] [--written "<この実行で書いたパス>"]... "<下書き>" "<e2e>": この実行の前からあり中身が違うファイルがあり、--overwrite も --written もないときは、「上書きするパス: <パス>」を出して、書かずに終了コード 4。ほかは書いて {"results": [{"path", "state"}]}(state は「同じ」か「この実行で書いた」)を出す
 //   --redraft "<下書き>" "<e2e>": この実行で書いた準備情報の書き直しなので、上書きを聞かずに書き、{compared, written, warnings} を出す。下書きが形に合わないときは、欄ごとの行を標準出力に出して終了コード 1
-// 読むもの: references/準備情報.schema.json(準備情報の形)、このスキルの assets/skill-output.css(共通の見た目)と assets/skill-output-theme.js(明るい表示と暗い表示の切り替え)、<e2e のフォルダ>/info/準備情報.json(--compare のときは、下書きの JSON と、今の準備情報.json と準備情報.html)、このスキルのツールのフォルダ .tools/node_modules の eta と minisearch と、確かめる.mjs が読む Ajv 一式、根拠のファイル(あるかだけ)
+// 読むもの: references/準備情報.schema.json(準備情報の形)、このスキルの assets/skill-output.css(共通の見た目)と assets/skill-output-theme.js(明るい表示と暗い表示の切り替え)、<e2e のフォルダ>/info/準備情報.json(--compare のときは、下書きの JSON と、今の準備情報.json と準備情報.html)、このスキルのツールのフォルダ .tools/node_modules の eta と minisearch、根拠のファイル(あるかだけ)
 // 書くもの: <e2e のフォルダ>/reports/準備情報.html(--compare のときは書かず、「同じ: <パス>」「違う: <パス>」「ない: <パス>」の 2 行を標準出力に出す)
-// 終了コード: 0 は HTML を書いたか、比べた。1 は準備情報.json(--compare のときは下書き)が形に合わないか読めない。2 は呼び出しの誤りか、eta か minisearch か Ajv 一式を読めない
-// 1. 準備情報.json を、references/準備情報.schema.json(SCHEMA)の形で、Ajv で確かめる。合わない欄があれば、欄ごとに 1 行を出し、終了コード 1 で止まる。文字の欄に「step <数>-<数>」(手順書の番号)があるときも、形の違反として止まる。形に合ったときは、欄の間の決まり(DB の種類が postgres、mysql、sqlserver のときの データ.db.command が JSON の配列か、画面.facts の行「公開パスの頭」が 1 行あり、画面.screens の url と ログイン.urls がその頭で始まるか、起動済みの環境を使う形のときの 環境.facts の行「起動済みの環境をテストに使う許し」)も確かめ、外れた欄を直し方とともに出す。
+// 終了コード: 0 は HTML を書いたか、比べた。1 は準備情報.json(--compare のときは下書き)が形に合わないか読めない。2 は呼び出しの誤りか、eta か minisearch を読めない
+// 1. 準備情報.json を、references/準備情報.schema.json(SCHEMA)の形で、DB の制約で確かめる。合わない欄があれば、欄ごとに 1 行を出し、終了コード 1 で止まる。文字の欄に「step <数>-<数>」(手順書の番号)があるときも、形の違反として止まる。形に合ったときは、欄の間の決まり(DB の種類が postgres、mysql、sqlserver のときの データ.db.command が JSON の配列か、画面.facts の行「公開パスの頭」が 1 行あり、画面.screens の url と ログイン.urls がその頭で始まるか、起動済みの環境を使う形のときの 環境.facts の行「起動済みの環境をテストに使う許し」)も確かめ、外れた欄を直し方とともに出す。
 // 2. このスキルの .tools/node_modules の eta で 1 枚の HTML を組む(HTML の作り方はスキル本体なので、道具も e2e/ でなくスキルの側に置く)。CSS、minisearch(UMD)、検索の索引、画面を切り替える JS は、すべてその HTML の中に入れ、外のファイルを読まない。
 // 3. 左のメニューで選んだカテゴリー(と「はじめに」)だけを出す。切り替えはアンカー(#<カテゴリーの id>)、行のアンカーは <カテゴリーの id>--<節>-<行の id>。
 // 根拠の source.file と、行の ref は、リポジトリのいちばん上からの相対パスか絶対パス。絶対パスはそのまま確かめ、HTML にも絶対パスで出す。ref は、HTML を別のフォルダに写してもリンクが切れないように、リンクにせず、パスを文字(code)で出す。ファイルがないときは警告を出す。
@@ -36,11 +36,11 @@ export const ADD_METHODS = ['e2e の seed で追加する', 'サービスが起�
 // 最上位の欄「プロジェクトが持つ部品」の名前。準備のスキルが作り、UI を壊すスキルが screens/ の件を追加する(改造の跡)。
 export const PARTS_KEY = 'プロジェクトが持つ部品';
 export const SCHEMA = JSON.parse(readFileSync(スキル.part(fileURLToPath(new URL('../references/準備情報.schema.json', スキル.anchor()))), 'utf8'));
-// 形のファイルの $comment のうち、値を等幅の字で出す欄と、欄ごとに 1 行の表で出す節を見分ける文。Ajv は決まっていない語を拒むので、見せ方は $comment で持つ
+// 形のファイルの $comment のうち、値を等幅の字で出す欄と、欄ごとに 1 行の表で出す節を見分ける文。形の確かめは決まっていない語を拒むので、見せ方は $comment で持つ
 const AS_CODE = 'HTML では、コマンドや URL と同じ、等幅の字で出す';
 const AS_ITEMS = 'HTML では、欄ごとに 1 行の表で出す';
 
-// ── 形の確かめ(Ajv で SCHEMA に照らす) ──
+// ── 形の確かめ(SCHEMA に照らす) ──
 export function resolveRef(node) {
   while (node && node.$ref) {
     // $ref の #/ のあとを / で分けて SCHEMA の中をたどり、内部の $ref だけを読むため

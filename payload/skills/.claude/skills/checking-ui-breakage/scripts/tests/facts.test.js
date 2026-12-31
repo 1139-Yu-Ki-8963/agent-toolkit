@@ -127,7 +127,7 @@ t('kit-db: parent は、child と同じ形の一意の列 unique を持ち、な
   const d = goodDb(); d.parent.unique = '決まらない';
   assert.deepStrictEqual(checkFacts('kit-db', d, { baseDir: BASE }).undecided, ['parent.unique']);
 });
-t('8 つの記入の種類の schema が、ajv で読める', () => { for (const k of KINDS) checkFacts(k, {}, { baseDir: BASE }); });
+t('8 つの記入の種類の schema が、形の確かめで読める', () => { for (const k of KINDS) checkFacts(k, {}, { baseDir: BASE }); });
 
 t('CLI: 合格は終了コード 0、外れは 1 で、1 行ずつ「外れ:」を出す', () => {
   assert.strictEqual(run('target-answers', good(), 'ok').code, 0);

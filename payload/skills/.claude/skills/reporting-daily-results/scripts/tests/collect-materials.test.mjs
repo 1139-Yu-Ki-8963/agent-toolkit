@@ -12,7 +12,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { collect, recordDirs } from '../collect-materials.mjs';
 
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'collect-materials.mjs');
@@ -94,7 +93,7 @@ test('ないフォルダと引数の誤りは 2、書けない先は 5 で、理
   }
 });
 
-test('リンクを通ったパスで実行しても、形に合う 2 つの JSON を書く', { skip: AJV_SKIP }, () => {
+test('リンクを通ったパスで実行しても、形に合う 2 つの JSON を書く', () => {
   const d = place();
   put(path.join(d, 'a.md'), 'a');
   const link = path.join(TMP, 'link.mjs');

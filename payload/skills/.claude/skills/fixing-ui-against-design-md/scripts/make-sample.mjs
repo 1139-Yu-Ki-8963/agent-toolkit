@@ -46,7 +46,7 @@ try {
     const [first, second] = JSON.parse(r.stdout.trim().split('\n').at(-1)).edits.map((e) => e.line_after);
     const file = 'src/pages/login.css';
     fs.mkdirSync(results, { recursive: true });
-    // 形は、直しを書く.mjs が書く 直した行.json と同じにする(直しを書く.mjs は前提ツールの Ajv を使うので、ここでは流さない)
+    // 形は、直しを書く.mjs が書く 直した行.json と同じにする(ここでは直しを書く.mjs を流さない)
     fs.writeFileSync(path.join(results, '直した行.json'), JSON.stringify({ target: `${FOLDER}/指摘の一覧.json`, fixed_numbers: [1, 2], files: [{ path: `${PROJECT}/${file}`, file, lines: second === first + 1 ? [[first, second]] : [[first, first], [second, second]] }] }, null, 2) + '\n');
     fs.writeFileSync(path.join(tmp, '直しの案.json'), JSON.stringify({
       folder: FOLDER, project: PROJECT, unresolved: [], skip: [4], no_recommended: [],

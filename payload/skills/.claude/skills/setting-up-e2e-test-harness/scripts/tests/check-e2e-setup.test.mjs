@@ -14,7 +14,6 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { parseEnv } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const scripts = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const script = [path.join(scripts, '../../共通/scripts/shared/e2eを動かす.mjs'), path.join(scripts, '決まり/e2eを動かす.json'), 'check'];
@@ -158,7 +157,7 @@ const urls = (change, files) => {
   for (const [p, s] of Object.entries(files)) w(p, s);
   return run('urls', '-', 'info/準備情報-URL.json', '仕組み');
 };
-test('確かめごとに、合格と不合格の形がすべて合格する', { skip: AJV_SKIP }, async () => {
+test('確かめごとに、合格と不合格の形がすべて合格する', async () => {
 try {
   sec(S1);
   conf();

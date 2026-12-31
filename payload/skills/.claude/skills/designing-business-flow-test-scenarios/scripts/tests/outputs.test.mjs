@@ -13,7 +13,6 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 // 最終出力の確かめは、共有の 1 本(../共通/scripts/shared/)を呼ぶ。指摘は標準出力の JSON に出る
 function finalCheck(cwd, skillMd, work, ...pairs) {
@@ -48,7 +47,7 @@ for (const stage of ['結合', '総合']) {
   const jsonPath = path.join(out, `シナリオ-${stage}.json`);
   const htmlPath = path.join(out, `シナリオ-${stage}.html`);
 
-  test(`${stage}: 1 回流すと、シナリオ-${stage}.json と シナリオ-${stage}.html だけができ、テストケースの JSON とテスト仕様書の HTML ができない`, { skip: AJV_SKIP }, () => {
+  test(`${stage}: 1 回流すと、シナリオ-${stage}.json と シナリオ-${stage}.html だけができ、テストケースの JSON とテスト仕様書の HTML ができない`, () => {
     let r = node('write-scenarios-json.js', [jsonPath, stage, part(stage)]);
     assert.equal(r.status, 0, r.stderr);
     r = spawnSync(process.execPath, command(jsonPath), { encoding: 'utf8', cwd: skill });
@@ -64,7 +63,7 @@ for (const stage of ['結合', '総合']) {
     assert.ok(!fs.existsSync(path.join(out, `テスト仕様書-${stage}.html`)));
   });
 
-  test(`${stage}: SKILL.md の最終出力の表の、ファイルとフォルダの行のとおりである`, { skip: AJV_SKIP }, () => {
+  test(`${stage}: SKILL.md の最終出力の表の、ファイルとフォルダの行のとおりである`, () => {
     // 最終出力の表の行「ツールのフォルダ」は、ツールのフォルダがあることを求める
     fs.mkdirSync(path.join(tmp, '.tools'), { recursive: true });
     const r = finalCheck(skill, path.join(skill, 'SKILL.md'), tmp, `出力先のフォルダ=${stage}`, '業務の名前=受注', `工程=${stage}`, 'ツールのフォルダのパス=.tools');
@@ -75,7 +74,7 @@ for (const stage of ['結合', '総合']) {
     assert.ok(!table.includes('テストケース-<工程>.json') && !table.includes('テスト仕様書-<工程>.html'));
   });
 
-  test(`${stage}: すべてのシナリオが出典を持ち、網羅の × が足りない箇所の行にあり、資料に無い差戻しの行き先が仮に決めた点になる`, { skip: AJV_SKIP }, () => {
+  test(`${stage}: すべてのシナリオが出典を持ち、網羅の × が足りない箇所の行にあり、資料に無い差戻しの行き先が仮に決めた点になる`, () => {
     const json = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
     assert.ok(json['シナリオ'].length >= 4);
     for (const sc of json['シナリオ']) {
@@ -93,7 +92,7 @@ for (const stage of ['結合', '総合']) {
     assert.ok(sc['仮の番号'].includes(row['番号']));
   });
 
-  test(`${stage}: --prev で流し直しても、シナリオの ID と仮に決めた点の番号と指摘の番号が変わらず、出力は シナリオ-${stage}.json だけを書き換える`, { skip: AJV_SKIP }, () => {
+  test(`${stage}: --prev で流し直しても、シナリオの ID と仮に決めた点の番号と指摘の番号が変わらず、出力は シナリオ-${stage}.json だけを書き換える`, () => {
     const again = path.join(out, `again.json`);
     const r = node('write-scenarios-json.js', [again, stage, part(stage), '--prev', jsonPath]);
     assert.equal(r.status, 0, r.stderr);

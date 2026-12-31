@@ -14,7 +14,6 @@ import path from 'node:path';
 import test from 'node:test';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { launch, loadPlaywright } from './visual-check.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -62,7 +61,7 @@ function named(names) {
   return { J, sc };
 }
 
-test('表題、サイドバー、帯、範囲の枠の名前は、業務の名前で、4 つ以上は「ほか」でまとめ、業務がなければテストベースの名前', { skip: AJV_SKIP }, () => {
+test('表題、サイドバー、帯、範囲の枠の名前は、業務の名前で、4 つ以上は「ほか」でまとめ、業務がなければテストベースの名前', () => {
   const two = named(['受注', '出荷']);
   const a = render(two.J, two.sc).html;
   assert.equal(title(a), '受注・出荷のテスト仕様書(結合)');
@@ -74,7 +73,7 @@ test('表題、サイドバー、帯、範囲の枠の名前は、業務の名�
   assert.equal(title(render(u).html), sname(render(u).html) + 'のテスト仕様書(単体)');
 });
 
-test('集計の箱と式の注は概要に移り、テストケースの画面の頭は 1 行で、種類のカードと「表示 n 件」の行はない', { skip: AJV_SKIP }, () => {
+test('集計の箱と式の注は概要に移り、テストケースの画面の頭は 1 行で、種類のカードと「表示 n 件」の行はない', () => {
   const html = render(withCases('結合'), scenarioJson('結合')).html;
   const state = view(html, 'state-結合'), cases = view(html, 'cases-結合');
   assert.ok(state.includes('data-stat="消化率"') && state.includes('消化率は'));
@@ -83,7 +82,7 @@ test('集計の箱と式の注は概要に移り、テストケースの画面�
   assert.ok(cases.indexOf('class="tpills"') < cases.indexOf('class="toolrow"') && cases.indexOf('class="toolrow"') < cases.indexOf('data-sec="一覧"'));
 });
 
-test('結果が 1 種類なら結果のボタンを隠し、業務が 1 つなら業務の選択と塊の頭の行と列「業務」を出さない。結合は 0 件の種類も出す', { skip: AJV_SKIP }, () => {
+test('結果が 1 種類なら結果のボタンを隠し、業務が 1 つなら業務の選択と塊の頭の行と列「業務」を出さない。結合は 0 件の種類も出す', () => {
   const one = named(['受注']);
   const html = render(one.J, one.sc).html;
   assert.match(html, /<div class="filters" role="group" aria-label="結果で絞り込む" hidden>/);
@@ -95,7 +94,7 @@ test('結果が 1 種類なら結果のボタンを隠し、業務が 1 つな�
   assert.deepEqual(pills, ['すべて 12', 'インターフェース 12', '画面の業務の流れ 0', 'バッチ・外部 I/F 0']);
 });
 
-test('画面の名前は「概要」で、次にすること、前の回、回、まだ流していない、の字を持たない', { skip: AJV_SKIP }, () => {
+test('画面の名前は「概要」で、次にすること、前の回、回、まだ流していない、の字を持たない', () => {
   const html = render(withCases('結合'), scenarioJson('結合')).html;
   assert.ok(html.includes('<span>概要</span>') && html.includes('テストケースの件数と結果、確認が要る点の件数。'));
   assert.ok(html.includes('の JSON の、確かめる範囲。</p>') && html.includes('「概要」で、テストケースの件数と、確認が要る点の件数を見る。'));
@@ -103,7 +102,7 @@ test('画面の名前は「概要」で、次にすること、前の回、回�
   for (const bad of ['今回の状態', 'もう一度流す', '回目', '前の回', 'スキルを流し直す', 'チャットで伝える', 'まだ流していない', '次の回に']) assert.ok(!seen.includes(bad), bad);
 });
 
-test('資料の場所の title は、フォルダを除いたファイルの名前だけ', { skip: AJV_SKIP }, () => {
+test('資料の場所の title は、フォルダを除いたファイルの名前だけ', () => {
   const u = unit();
   const html = render(u).html;
   const titles = [...html.matchAll(/<span class="path" title="([^"]*)"/g)].map((m) => m[1]);
@@ -111,14 +110,14 @@ test('資料の場所の title は、フォルダを除いたファイルの名�
   assert.deepEqual(titles.filter((t) => t.includes('/')), []);
 });
 
-test('概要は、範囲の枠、見出し「結果」の集計の箱と注、見出し「確認が要る点」の 2 つの箱、種類ごとの表、業務ごとの表の順に並ぶ', { skip: AJV_SKIP }, () => {
+test('概要は、範囲の枠、見出し「結果」の集計の箱と注、見出し「確認が要る点」の 2 つの箱、種類ごとの表、業務ごとの表の順に並ぶ', () => {
   const state = view(render(withCases('結合'), scenarioJson('結合')).html, 'state-結合');
   const at = ['data-scope="card"', '>結果</h2>', 'class="kpis sum"', '消化率は', '>確認が要る点</h2>', 'class="kpis two"', 'data-sec="種類ごとの件数"', 'data-sec="業務ごとの件数"'].map((k) => state.indexOf(k));
   assert.ok(at.every((x) => x >= 0), at.join());
   assert.deepEqual(at, [...at].sort((a, b) => a - b));
 });
 
-test('幅 761px 以上は表の見出しと種類の印が 1 行で、760px 以下は列「種類」「シナリオ」を出さず、概要の表は枠からはみ出さない', { skip: skip || AJV_SKIP }, async () => {
+test('幅 761px 以上は表の見出しと種類の印が 1 行で、760px 以下は列「種類」「シナリオ」を出さず、概要の表は枠からはみ出さない', { skip: skip }, async () => {
   const two = named(['受注', '出荷']);
   const { out } = render(two.J, two.sc);
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
@@ -133,7 +132,7 @@ test('幅 761px 以上は表の見出しと種類の印が 1 行で、760px 以�
   await page.close();
 });
 
-test('仕様書の確かめ は、2 行になった表の見出しと、流す人向けの語を外れにする', { skip: skip || AJV_SKIP }, () => {
+test('仕様書の確かめ は、2 行になった表の見出しと、流す人向けの語を外れにする', { skip: skip }, () => {
   const two = named(['受注', '出荷']);
   const { json, out, html } = render(two.J, two.sc);
   const ok = node(...確かめ(json, out));

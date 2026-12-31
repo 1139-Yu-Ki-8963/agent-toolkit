@@ -7,10 +7,9 @@
 import '../../../共通/scripts/tests/テストの準備.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { change, DECIDED, decided, ENTRY, makeStage, REQUEST } from './stage.mjs';
 
-const opt = { skip: AJV_SKIP };
+const opt = {};
 const command = (c) => ({ type: 'command', command: c });
 const hookState = (s) => JSON.parse(s.current().stdout).hooksの状態;
 const settingsOf = (s) => { const r = s.propose(); assert.equal(r.status, 0, r.stderr); return s.exists('tmp/案/settings.json') ? s.read('tmp/案/settings.json') : null; };

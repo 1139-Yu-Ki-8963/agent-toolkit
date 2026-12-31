@@ -1,7 +1,7 @@
 -- 目的: ツールのフォルダの @google/design.md の仕様(design.md spec の出力)の sha256 を、DESIGN.mdの形.md の章「元にした Google の仕様の版」の sha256 と比べ、npm の最新版の仕様をまだ確かめていないかを決める。npm もネットワークも使わない(最新版は、npm view の出力を引数で受ける)
 -- 使い方: node ../共通/scripts/shared/書き出す.mjs 決まり/check-design-md-spec.sql --事実 tool-facts.mjs tools:="<仕様を出す道具を入れたフォルダ>" form:="<DESIGN.mdの形.md のパス>" latest:="<npm view が出した最新版>" [record:="<最新版の仕様を確かめた記録のファイル>"] [write-record:="<記録を書くファイル>"]
 -- 書くもの: 標準出力に JSON の 1 行(latest、formVersion、formSha256、specVersion、sha256、match、recordedVersion、latestSpecDiffers、latestCheckNeeded)。write-record のときは、そのファイルに版と仕様の sha256(形と違うときも書き、次の実行が同じ最新版で確かめ直さないようにする)
--- 終了コード: 0 は仕様が形と同じで、最新版を確かめる要がない(write-record のときは記録を書いた)。1 は write-record のときに道具の版が最新版でないか記録を書けない。2 は呼び出しの誤りか、記録を読めない。8 は前提ツールの Ajv 一式か @google/design.md がないか、壊れているか、仕様が形と違う。5 は形と同じで、最新版の仕様をまだ確かめていない。6 は write-record のときに、最新版の仕様が形と違い、違いを記録に書いた
+-- 終了コード: 0 は仕様が形と同じで、最新版を確かめる要がない(write-record のときは記録を書いた)。1 は write-record のときに道具の版が最新版でないか記録を書けない。2 は呼び出しの誤りか、記録を読めない。8 は前提ツールの @google/design.md がないか、壊れているか、仕様が形と違う。5 は形と同じで、最新版の仕様をまだ確かめていない。6 は write-record のときに、最新版の仕様が形と違い、違いを記録に書いた
 -- 2 つ以上の step が使う理由: 引数の違い
 CREATE TABLE 要る入力(名前 TEXT);
 CREATE TABLE 引数 AS SELECT * FROM (SELECT (SELECT 値 FROM 値 WHERE 名前 = 'tools') AS tools, (SELECT 値 FROM 値 WHERE 名前 = 'form') AS form, 刈る((SELECT 値 FROM 値 WHERE 名前 = 'latest')) AS latest,
@@ -23,7 +23,7 @@ CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
     UNION ALL SELECT 'DESIGN.md の形のファイルがない: ' || form FROM 引数 WHERE NOT 在るか(form)
     UNION ALL SELECT 'DESIGN.md の形のファイルに、章「元にした Google の仕様の版」の版と sha256 がない' FROM 形の版 WHERE 版 IS NULL OR sha IS NULL)
   UNION ALL SELECT '道具', 'design.md spec を実行できない: ' || json_extract(中身, '$.誤り'), iif(書く IS NULL, '前提ツールを入れてよいかを 1 回だけ聞き、入れて、同じコマンドを実行し直して続ける(SKILL.md の全体の決まりの「終了コード 8」)。', '一時フォルダに入れた @google/design.md の最新版を確かめてから、もう一度実行する。'), iif(書く IS NULL, 8, 2) FROM ファイル, 引数 WHERE 名前 = '仕様' AND json_extract(中身, '$.誤り') IS NOT NULL
-  UNION ALL SELECT '記録', record || ' を形のファイル checked-spec.schema.json で確かめられない(' || json_extract(外れ, '$.lines[0]') || ')。', iif(regexp('Ajv を入れていない|Ajv 一式を読めない', ifnull(json_extract(外れ, '$.lines[0]'), '')), '前提ツールを入れてよいかを 1 回だけ聞き、入れて、同じコマンドを実行し直して続ける(SKILL.md の全体の決まりの「終了コード 8」)。', 'ツールのフォルダの checked-spec.json を読めるかを確かめてから、もう一度依頼する。'), iif(regexp('Ajv を入れていない|Ajv 一式を読めない', ifnull(json_extract(外れ, '$.lines[0]'), '')), 8, 2) FROM 記録, 引数 WHERE json_extract(外れ, '$.code') = 2
+  UNION ALL SELECT '記録', record || ' を形のファイル checked-spec.schema.json で確かめられない(' || json_extract(外れ, '$.lines[0]') || ')。', 'ツールのフォルダの checked-spec.json を読めるかを確かめてから、もう一度依頼する。', 2 FROM 記録, 引数 WHERE json_extract(外れ, '$.code') = 2
   UNION ALL SELECT '記録', 書く || ' を書けないか、書いた中身が形に合わない(書く先のフォルダがない)。', 'ツールのフォルダに書けるかを確かめてから、もう一度実行する。', 1 FROM 結果 WHERE 書く IS NOT NULL AND NOT 入らない AND NOT フォルダか(親(書く));
 CREATE VIEW 出す物(名前, 中身) AS
   SELECT '表示', json_array(json_object('latest', latest, 'formVersion', 版, 'formSha256', sha, 'specVersion', 道具の版, 'sha256', 仕様, 'match', json(iif(同じ, 'true', 'false')), 'recordedVersion', 確かめた版,

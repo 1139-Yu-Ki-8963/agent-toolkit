@@ -13,9 +13,8 @@ import { dumpLedgerSql } from '../../../共通/scripts/台帳の部品.mjs';
 import { answerAll, inputArgs, prepare, runScript } from './pipeline-helper.mjs';
 import { tmpDir } from './ledger-fixture.mjs';
 import { test } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
-test('write-ledger の確かめ', { skip: AJV_SKIP }, async () => {
+test('write-ledger の確かめ', async () => {
 const tmp = tmpDir('write-ledger-');
 try {
   const root = path.join(tmp, 'p');

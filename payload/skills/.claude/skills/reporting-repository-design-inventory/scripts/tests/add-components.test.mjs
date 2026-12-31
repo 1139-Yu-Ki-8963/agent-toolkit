@@ -6,7 +6,6 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -41,7 +40,7 @@ const add = (list, answer) => {
   return { before, inv: readInventory(file), results };
 };
 
-test('選んだ候補だけを、出どころと部品と見た理由つきの部品にし、総数、組、まとまり、内容の番号を作り直す', { skip: AJV_SKIP }, () => {
+test('選んだ候補だけを、出どころと部品と見た理由つきの部品にし、総数、組、まとまり、内容の番号を作り直す', () => {
   const { before: old, inv, results } = add(checked.候補, '2');
   const before = old.部品.length;
   const p = inv.部品.at(-1);
@@ -54,14 +53,14 @@ test('選んだ候補だけを、出どころと部品と見た理由つきの�
   assert.deepEqual(checkAll(project, results), { code: 0, lines: [] });
 });
 
-test('同じ作りの名前の候補は、1 つの部品にまとめて回数を数える', { skip: AJV_SKIP }, () => {
+test('同じ作りの名前の候補は、1 つの部品にまとめて回数を数える', () => {
   const { inv } = add([{ 番号: 1, ...one }, { 番号: 2, ...one, 行: 4, 引用: 'el.textContent = text;' }], 'すべて');
   const p = inv.部品.at(-1);
   assert.equal(p.回数, 2);
   assert.equal(p.出現.length, 2);
 });
 
-test('コマンドは、入れない承認で JSON を書き換えず、承認の番号の候補を部品にし、中身が変わった候補だけを聞き直して終了コード 1', { skip: AJV_SKIP }, () => {
+test('コマンドは、入れない承認で JSON を書き換えず、承認の番号の候補を部品にし、中身が変わった候補だけを聞き直して終了コード 1', () => {
   const results = path.join(tmp, 'r');
   fs.mkdirSync(results);
   const file = path.join(results, '画面の見た目の現状調査結果.json');
@@ -94,7 +93,7 @@ test('コマンドは、入れない承認で JSON を書き換えず、承認�
   assert.equal(choose('入れる', '', '').status, 2);
 });
 
-test('部品を足すと、関係する部品を含む値の使いみちごとの見つかり方を、足した部品で作り直す', { skip: AJV_SKIP }, () => {
+test('部品を足すと、関係する部品を含む値の使いみちごとの見つかり方を、足した部品で作り直す', () => {
   const { before, inv } = add([{ 番号: 1, ...one, 名前: 'div.btn-added', 行: 5, 引用: 'return el;' }], '1');
   const primary = (x) => x[FINDINGS_KEY].find((f) => f.値の使いみち.トークンの名前 === 'colors.primary');
   assert.ok(!primary(before).関係する部品.some((r) => r.部品 === 'div.btn-added'));

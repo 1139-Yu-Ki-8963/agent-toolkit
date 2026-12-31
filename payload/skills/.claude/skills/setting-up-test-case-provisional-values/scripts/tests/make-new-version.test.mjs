@@ -13,7 +13,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', 'make-new-version.mjs');
@@ -48,7 +47,7 @@ const load = (r) => {
   return { o, data: JSON.parse(fs.readFileSync(o['新しい版のパス'], 'utf8')) };
 };
 
-test('決めた仮を使うすべての欄に決めた値が入り、前提条件の仮の番号が外れる', { skip: AJV_SKIP }, () => {
+test('決めた仮を使うすべての欄に決めた値が入り、前提条件の仮の番号が外れる', () => {
   const c = setup([[1, '/members/new'], [2, '登録ボタンを押す'], [3, '年齢欄の下']], [4]);
   const { o, data } = load(run(c));
   assert.equal(o['新しい版のファイル名'], NAME(1));
@@ -60,7 +59,7 @@ test('決めた仮を使うすべての欄に決めた値が入り、前提条�
   assert.ok(o['置き換えた欄の件数'] >= 5);
 });
 
-test('語「仮-1」の置き換えが「仮-10」を壊さない', { skip: AJV_SKIP }, () => {
+test('語「仮-1」の置き換えが「仮-10」を壊さない', () => {
   const c = setup([[1, '値A']]);
   c.data['テストケース'][0]['手順'][0]['手順'] = '仮-1 と 仮-10 と 仮-12';
   fs.writeFileSync(c.json, JSON.stringify(c.data));
@@ -68,7 +67,7 @@ test('語「仮-1」の置き換えが「仮-10」を壊さない', { skip: AJV_
   assert.equal(data['テストケース'][0]['手順'][0]['手順'], '値A(テストのために決めた値) と 仮-10 と 仮-12');
 });
 
-test('今は決めない仮の行と、その仮を使うテストケースの行は、元と 1 字も違わない', { skip: AJV_SKIP }, () => {
+test('今は決めない仮の行と、その仮を使うテストケースの行は、元と 1 字も違わない', () => {
   const c = setup([[1, '/members/new'], [2, '押す'], [3, '下']], [4]);
   const { data } = load(run(c));
   assert.deepEqual(data['節']['仮に決めた点'][3], c.data['節']['仮に決めた点'][3]);
@@ -77,7 +76,7 @@ test('今は決めない仮の行と、その仮を使うテストケースの�
   assert.equal(data['テストケース'][2]['手順'][1]['期待結果'], c.data['テストケース'][2]['手順'][1]['期待結果']);
 });
 
-test('決めない仮だけを使うテストケースの行は、1 字も変わらない', { skip: AJV_SKIP }, () => {
+test('決めない仮だけを使うテストケースの行は、1 字も変わらない', () => {
   const c = setup([[2, '押す']]);
   const only = c.data['テストケース'][0];
   only['前提条件']['開始する画面']['仮の番号'] = [1];
@@ -87,34 +86,34 @@ test('決めない仮だけを使うテストケースの行は、1 字も変わ
   assert.deepEqual(data['テストケース'][0], only);
 });
 
-test('節の決めた仮の行が「決めた: <値>(決めた人: …、決めた日: …。テストのために決めた値)」になる', { skip: AJV_SKIP }, () => {
+test('節の決めた仮の行が「決めた: <値>(決めた人: …、決めた日: …。テストのために決めた値)」になる', () => {
   const c = setup([[2, '押す']]);
   const { data } = load(run(c));
   assert.equal(data['節']['仮に決めた点'][1]['仮に決めた中身'], '決めた: 押す(決めた人: 架空の人、決めた日: 2026-01-02。テストのために決めた値)');
   assert.equal(data['節']['仮に決めた点'][1]['番号'], 2);
 });
 
-test('テストベースへの指摘の節は変わらない', { skip: AJV_SKIP }, () => {
+test('テストベースへの指摘の節は変わらない', () => {
   const c = setup([[1, '/members/new'], [2, '押す']]);
   const { data } = load(run(c));
   assert.deepEqual(data['節']['テストベースへの指摘'], c.data['節']['テストベースへの指摘']);
 });
 
-test('開始する画面の URL が空で仮の番号が外れるときは、URL が決めた値になる', { skip: AJV_SKIP }, () => {
+test('開始する画面の URL が空で仮の番号が外れるときは、URL が決めた値になる', () => {
   const c = setup([[1, '/members/new']]);
   assert.equal(c.data['テストケース'][1]['前提条件']['開始する画面']['URL'], '');
   const { data } = load(run(c));
   assert.equal(data['テストケース'][1]['前提条件']['開始する画面']['URL'], '/members/new');
 });
 
-test('元の JSON を書き換えない', { skip: AJV_SKIP }, () => {
+test('元の JSON を書き換えない', () => {
   const c = setup([[1, '/members/new'], [2, '押す']]);
   const before = fs.readFileSync(c.json);
   load(run(c));
   assert.ok(fs.readFileSync(c.json).equals(before));
 });
 
-test('新しい版は「テストケース-<工程>-仮を決めた版-<番号>.json」。番号は同じ形の名前の最大の次で、なければ 1。ほかの形の名前は数えない', { skip: AJV_SKIP }, () => {
+test('新しい版は「テストケース-<工程>-仮を決めた版-<番号>.json」。番号は同じ形の名前の最大の次で、なければ 1。ほかの形の名前は数えない', () => {
   const c = setup([[1, '値A']]);
   const first = load(run(c)).o;
   assert.equal(first['新しい版のファイル名'], NAME(1));
@@ -136,7 +135,7 @@ test('新しい版は「テストケース-<工程>-仮を決めた版-<番号>.
   assert.equal(o['テスト仕様書の HTML のパス'], `${other}/テスト仕様書-単体-仮を決めた版-8.html`);
 });
 
-test('新しい版は、書く中身のフォルダと出力先のフォルダに、同じ中身で直接書かれる', { skip: AJV_SKIP }, () => {
+test('新しい版は、書く中身のフォルダと出力先のフォルダに、同じ中身で直接書かれる', () => {
   const c = setup([[1, '/members/new'], [2, '押す']]);
   const o = load(run(c)).o;
   assert.equal(o['変更なし'], false);
@@ -145,7 +144,7 @@ test('新しい版は、書く中身のフォルダと出力先のフォルダ�
   assert.ok(!('書く一覧' in o), '実行者が書き写す書く一覧を持たない');
 });
 
-test('今回決めた仮が 0 件で、前の版と中身が 1 字も同じなら、書かず、その版を新しい版とする(変更なし)', { skip: AJV_SKIP }, () => {
+test('今回決めた仮が 0 件で、前の版と中身が 1 字も同じなら、書かず、その版を新しい版とする(変更なし)', () => {
   const c = setup([[1, '/members/new'], [2, '押す']]);
   const first = load(run(c)).o;
   assert.equal(first['変更なし'], false);
@@ -170,7 +169,7 @@ test('今回決めた仮が 0 件で、前の版と中身が 1 字も同じな�
   assert.equal(third['新しい版のファイル名'], NAME(2));
 });
 
-test('前の版が出力先のフォルダでなく JSON があるフォルダにあるときは、中身が同じでも、出力先のフォルダに次の番号で書く', { skip: AJV_SKIP }, () => {
+test('前の版が出力先のフォルダでなく JSON があるフォルダにあるときは、中身が同じでも、出力先のフォルダに次の番号で書く', () => {
   const c = setup([[1, '/members/new']]);
   const first = load(run(c)).o;
   const other = path.join(c.root, '別の出力先');
@@ -182,7 +181,7 @@ test('前の版が出力先のフォルダでなく JSON があるフォルダ�
   assert.equal(o['新しい版のパス'], `${other}/${NAME(2)}`);
 });
 
-test('形に外れる決めた値の一覧(中間の JSON)を読む直前に、終了コード 1 で止まる', { skip: AJV_SKIP }, () => {
+test('形に外れる決めた値の一覧(中間の JSON)を読む直前に、終了コード 1 で止まる', () => {
   const c = setup([]);
   fs.writeFileSync(path.join(c.tmp, '決めた値の一覧.json'), JSON.stringify({ '版': '1', '決めた値': [{ '仮の番号': 1 }], '今は決めない': [] }));
   const r = run(c);
@@ -190,27 +189,27 @@ test('形に外れる決めた値の一覧(中間の JSON)を読む直前に、�
   assert.match(r.stderr, /理由: /);
 });
 
-test('新しい版が shared/テストケース.sql の終了コード 0 に通る', { skip: AJV_SKIP }, () => {
+test('新しい版が shared/テストケース.sql の終了コード 0 に通る', () => {
   const c = setup([[1, '/members/new'], [2, '押す'], [3, '下']], [4]);
   const { o } = load(run(c));
   const r = spawnSync(process.execPath, [checker, 'shared/テストケース.sql', `元=${o['新しい版のパス']}`], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
 });
 
-test('決めた値が 0 件でも新しい版が作れ(前の版がなければ番号 1)、中身は元と同じになる', { skip: AJV_SKIP }, () => {
+test('決めた値が 0 件でも新しい版が作れ(前の版がなければ番号 1)、中身は元と同じになる', () => {
   const c = setup([]);
   const { o, data } = load(run(c));
   assert.equal(o['置き換えた欄の件数'], 0);
   assert.deepEqual(data, c.data);
 });
 
-test('節にない仮の番号を決めた値が指すときは、終了コード 1 になる', { skip: AJV_SKIP }, () => {
+test('節にない仮の番号を決めた値が指すときは、終了コード 1 になる', () => {
   const c = setup([[99, '値']]);
   const r = run(c);
   assert.equal(r.status, 1);
   assert.match(r.stderr, /理由: /);
 });
 
-test('引数が足りないときは、終了コード 2 になる', { skip: AJV_SKIP }, () => {
+test('引数が足りないときは、終了コード 2 になる', () => {
   assert.equal(spawnSync(process.execPath, argv(path.dirname(script), 'make-new-version.mjs', []), { encoding: 'utf8' }).status, 2);
 });

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 決まり/写真の記録.sql が、写真で確かめられるかを分けて直す前の記録の依頼を作り、指摘の一覧が持つ画面の利用者を候補にし、直した指摘を画面ごとに分けて直したあとの記録の依頼を作り、記録を画面と幅の組ごとの 写真の一覧.json に変え、反映されていない疑いで 1 回だけ頼み直し、元に戻したあとの記録で判定の材料を変えず、記録のスキルの中止を理由として残すことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の 決まり/写真の記録.sql、sarif-findings.js、shared/ と、同じフォルダの sarif-fixture.js と、.tools/node_modules の Ajv 一式(ajv-skip.mjs が、あるかを見る)
+// 読むもの: 1 つ上の 決まり/写真の記録.sql、sarif-findings.js、shared/ と、同じフォルダの sarif-fixture.js
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -13,7 +13,6 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { settle } from '../../../共通/scripts/settle-photo-check.mjs';
 
 const { legacyItem, toSarif } = createRequire(import.meta.url)('../../../共通/scripts/tests/sarif-fixture.js');
@@ -77,7 +76,7 @@ function ready(options) {
 }
 const after1 = (s, n, result) => { assert.equal(go('後の依頼', s.t).status, 0); recordAfter(s.dir, n, result); return go('後の結果', s.t); };
 
-test('写真で確かめられないときは、理由を分けて終了コード 5 で返し、書き換えの確認で見せる行を出す', { skip: AJV_SKIP }, () => {
+test('写真で確かめられないときは、理由を分けて終了コード 5 で返し、書き換えの確認で見せる行を出す', () => {
   const reason = (options, ...screens) => { const { t } = setup(options); const r = go('前の依頼', t, ...screens); assert.equal(r.status, 5, r.stderr); assert.equal(list(t).確かめる, false); assert.equal(r.stdout, `写真の確かめ: しない。理由: ${list(t).理由}\n`); return list(t).理由; };
   assert.equal(reason({}), '画面のパスが、依頼の文にない');
   assert.ok(reason({}, 'http://localhost/a').includes('/ で始まらない'));
@@ -85,7 +84,7 @@ test('写真で確かめられないときは、理由を分けて終了コー�
   assert.equal(reason({ status: '変更なし' }, '/a'), '書き換えるファイルがない');
 });
 
-test('直す前の記録の依頼は、画面を重ねずに持ち、一覧が利用者を持つ画面だけに候補を付ける。見せる行は、反映の方法か未記入を出す', { skip: AJV_SKIP }, () => {
+test('直す前の記録の依頼は、画面を重ねずに持ち、一覧が利用者を持つ画面だけに候補を付ける。見せる行は、反映の方法か未記入を出す', () => {
   const { t, project } = setup({ method: 'npm run build を実行する', users: [{ 画面: '/a', 利用者: 'staff' }] });
   const r = go('前の依頼', t, '/a', '/z', '/a');
   assert.equal(r.status, 0, r.stderr);
@@ -95,7 +94,7 @@ test('直す前の記録の依頼は、画面を重ねずに持ち、一覧が�
   for (const method of [null, '未記入']) assert.ok(go('前の依頼', setup({ method }).t, '/a').stdout.includes('\n画面への反映の方法: 未記入('));
 });
 
-test('直す前の記録は、開けた画面を画面と幅の組に、開けない画面を理由つきの別の欄に入れる。開けた画面がないときは確かめない', { skip: AJV_SKIP }, () => {
+test('直す前の記録は、開けた画面を画面と幅の組に、開けない画面を理由つきの別の欄に入れる。開けた画面がないときは確かめない', () => {
   const { t, dir } = ready();
   const l = list(t);
   assert.deepEqual(l.画面.map((s) => [s.画面のパス, s.幅, s.前の写真]), [['/a', 1280, `${dir}/前の写真/a-1280.png`], ['/a', 375, `${dir}/前の写真/a-375.png`]]);
@@ -106,7 +105,7 @@ test('直す前の記録は、開けた画面を画面と幅の組に、開け�
   assert.ok(list(none.t).理由.startsWith('直す前に開けた画面がない'));
 });
 
-test('頼んだ画面の記録がない証跡のフォルダを渡すと、終了コード 2 で止まる', { skip: AJV_SKIP }, () => {
+test('頼んだ画面の記録がない証跡のフォルダを渡すと、終了コード 2 で止まる', () => {
   const { t } = setup();
   go('前の依頼', t, '/a', '/other');
   const r = go('前の結果', t, recordBefore(t));
@@ -114,7 +113,7 @@ test('頼んだ画面の記録がない証跡のフォルダを渡すと、終�
   assert.ok(r.stderr.includes('頼んだ画面 /other の記録がない'));
 });
 
-test('直したあとの記録の依頼は、指摘を画面ごとに分け、画面が決まらない指摘を別の欄に置く。開けなかった画面だけの番号は、写真で確かめない番号にする', { skip: AJV_SKIP }, () => {
+test('直したあとの記録の依頼は、指摘を画面ごとに分け、画面が決まらない指摘を別の欄に置く。開けなかった画面だけの番号は、写真で確かめない番号にする', () => {
   const { t, dir } = ready();
   assert.equal(go('後の依頼', t).status, 0);
   const fix = (n) => ({ 番号: n, 文: `直し ${n}`, ファイル: ['a.css'] });
@@ -126,7 +125,7 @@ test('直したあとの記録の依頼は、指摘を画面ごとに分け、�
   assert.deepEqual(list(t).写真で確かめない番号, [2]);
 });
 
-test('直したあとの記録を、画面と幅の組に入れる。直す前から開けなかった画面は、直したあとに開けなかった画面に数えない', { skip: AJV_SKIP }, () => {
+test('直したあとの記録を、画面と幅の組に入れる。直す前から開けなかった画面は、直したあとに開けなかった画面に数えない', () => {
   const s = ready();
   const r = after1(s, 1);
   assert.equal(r.status, 0, r.stderr);
@@ -136,13 +135,13 @@ test('直したあとの記録を、画面と幅の組に入れる。直す前�
   assert.equal(l.レポート, `${s.dir}/後-1/作業の前後のレポート.html`);
 });
 
-test('安定しない画面は、後の写真と理由を持ったまま、比べられないにする', { skip: AJV_SKIP }, () => {
+test('安定しない画面は、後の写真と理由を持ったまま、比べられないにする', () => {
   const s = ready();
   assert.equal(after1(s, 1, { kind: '比べられない', state: '安定しない' }).status, 0);
   assert.deepEqual(list(s.t).画面.map((x) => [x.幅の結果, x.比べられない理由, x.後の写真 !== null]), [['比べられない', '理由 a', true], ['比べられない', '理由 a', true]]);
 });
 
-test('反映の方法があるときの反映されていない疑いは、1 回目だけ終了コード 7 で頼み直す。反映の方法がないときは、頼み直さない', { skip: AJV_SKIP }, () => {
+test('反映の方法があるときの反映されていない疑いは、1 回目だけ終了コード 7 で頼み直す。反映の方法がないときは、頼み直さない', () => {
   const s = ready({ method: 'ビルドする' });
   const doubt = { kind: '変わらない', doubt: true };
   assert.equal(after1(s, 1, doubt).status, 7);
@@ -151,7 +150,7 @@ test('反映の方法があるときの反映されていない疑いは、1 回
   assert.equal(after1(ready(), 1, doubt).status, 0);
 });
 
-test('ふだんの見た目が変わらない直しでは、変わった画面がなくても、反映されていない疑いにしない', { skip: AJV_SKIP }, () => {
+test('ふだんの見た目が変わらない直しでは、変わった画面がなくても、反映されていない疑いにしない', () => {
   const s = ready({ method: 'ビルドする' });
   const file = path.join(s.t, '直しの案.json');
   fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), same_look: true }));
@@ -159,7 +158,7 @@ test('ふだんの見た目が変わらない直しでは、変わった画面�
   assert.equal(list(s.t).反映されていない疑い, false);
 });
 
-test('直したあとに開けないときは 6 を返し、すべてのファイルを戻したあとの記録は、判定の材料を変えずに別の欄に入れる', { skip: AJV_SKIP }, () => {
+test('直したあとに開けないときは 6 を返し、すべてのファイルを戻したあとの記録は、判定の材料を変えずに別の欄に入れる', () => {
   const s = ready();
   assert.equal(after1(s, 1, { kind: '比べられない', state: '開けない' }).status, 6);
   settle(s.t);
@@ -175,7 +174,7 @@ test('直したあとに開けないときは 6 を返し、すべてのファ�
   assert.deepEqual(l.戻したあとの記録, { レポート: `${s.dir}/後-2/作業の前後のレポート.html`, 理由: null, 開けない画面: [] });
 });
 
-test('記録のスキルが中止したときは、理由を残して確かめない。前の回の 後-<番号> を、新しい記録として読まない', { skip: AJV_SKIP }, () => {
+test('記録のスキルが中止したときは、理由を残して確かめない。前の回の 後-<番号> を、新しい記録として読まない', () => {
   const a = setup();
   go('前の依頼', a.t, '/a');
   assert.equal(go('前の結果', a.t, '--stopped', 'スキルがない').status, 5);

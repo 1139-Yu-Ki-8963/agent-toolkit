@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { judgeSync } from '../../共通/scripts/shared/確かめる.mjs';
+import { judgeSync, 一時の置き場で消す } from '../../共通/scripts/shared/確かめる.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SKIP_DIRS = new Set(['node_modules', '.git', '.design-md-lint', 'dist', 'build', '.next', 'coverage', 'vendor']);
@@ -34,5 +34,5 @@ export default ({ プロジェクト: project, 出力 }, base, paths) => {
     return { 見本の結果, CSSの結果: plan.出す物.CSSも ? cssFiles(project).sort().map((f) => check(path.relative(project, f).split(path.sep).join('/'), f)) : [] };
   } catch (e) {
     return stop(`処理の途中で止まった(${e.message})。`, 'プロジェクトの .design-md-lint/ に書けるかを確かめてから、もう一度実行する。', 1);
-  } finally { fs.rmSync(samples, { recursive: true, force: true }); }
+  } finally { 一時の置き場で消す(samples, { フォルダごと: true }); }
 };

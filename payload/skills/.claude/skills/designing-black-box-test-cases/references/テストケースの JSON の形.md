@@ -1,6 +1,6 @@
 # テストケースの JSON の形
 
-このファイルは、テストケースの JSON(`テストケース-<工程>.json`、前の回の JSON が結果を持つときに designing-black-box-test-cases が書く JSON は `テストケース-<工程>-<番号>.json`、automating-e2e-test-execution が書く結果入りの JSON は `テストケース-結果-<番号>.json`)の欄、決まった値、空を許す欄と許さない欄を決める。形は `../共通/references/テストケースの JSON の形.schema.json` が持ち、`../共通/scripts/shared/確かめる.mjs` が Ajv で確かめる。形で書けない決まり(下の「検査が外れにするもの」の節)は `../共通/scripts/shared/テストケース.sql` が確かめ、引用がファイルの行にあることは `../共通/references/テストケースの JSON の形.つながり.json` を読む `../共通/scripts/shared/確かめる.mjs` が確かめる。どの検査も、外れを標準エラーに出して終了コード 1 を返す。例の値は、すべて架空の値で書く。
+このファイルは、テストケースの JSON(`テストケース-<工程>.json`、前の回の JSON が結果を持つときに designing-black-box-test-cases が書く JSON は `テストケース-<工程>-<番号>.json`、automating-e2e-test-execution が書く結果入りの JSON は `テストケース-結果-<番号>.json`)の欄、決まった値、空を許す欄と許さない欄を決める。形は `../共通/references/テストケースの JSON の形.schema.json` が持ち、`../共通/scripts/shared/確かめる.mjs` が DB の制約で確かめる。形で書けない決まり(下の「検査が外れにするもの」の節)は `../共通/scripts/shared/テストケース.sql` が確かめ、引用がファイルの行にあることは `../共通/references/テストケースの JSON の形.つながり.json` を読む `../共通/scripts/shared/確かめる.mjs` が確かめる。どの検査も、外れを標準エラーに出して終了コード 1 を返す。例の値は、すべて架空の値で書く。
 
 ## 目次
 

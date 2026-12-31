@@ -14,10 +14,8 @@ import { readInquiries } from '../仕様台帳の検査.mjs';
 import { approveLink, buildBaseline, inputArgs, runScript } from './pipeline-helper.mjs';
 import { put, tmpDir, writeLoanSample } from './ledger-fixture.mjs';
 import test from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
-// Ajv を使う処理を通るので、.tools/ に Ajv 一式がそろわないときは飛ばす
-test('read-current-entries', { skip: AJV_SKIP }, async () => {
+test('read-current-entries', async () => {
 const tmp = tmpDir('read-current-entries-');
 const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 const edit = (root, rel, from, to) => {

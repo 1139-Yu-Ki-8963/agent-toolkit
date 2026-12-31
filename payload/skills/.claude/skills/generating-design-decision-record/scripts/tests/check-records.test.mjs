@@ -6,7 +6,6 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -37,7 +36,7 @@ test('記録がないときは、前の決定がないものとして終了コ�
   assert.deepEqual(JSON.parse(r.stdout), { 記録: false, 値: 0, 部品: 0 });
 });
 
-test('読める記録は件数を出し、読めない項目と JSON でないファイルは、中止の 2 行と終了コード 1', { skip: AJV_SKIP }, () => {
+test('読める記録は件数を出し、読めない項目と JSON でないファイルは、中止の 2 行と終了コード 1', () => {
   fs.writeFileSync(FILE, JSON.stringify(FULL(GOOD)));
   assert.deepEqual(JSON.parse(readRecord(D).stdout), { 記録: true, 値: 1, 部品: 1 });
   fs.writeFileSync(FILE, JSON.stringify(FULL({ ...GOOD, 値: [{ ...GOOD.値[0], 値の内容の番号: undefined, '値の id': 'V001' }] })));
@@ -51,7 +50,7 @@ test('読める記録は件数を出し、読めない項目と JSON でない�
   assert.deepEqual(parseDecisions(JSON.stringify(GOOD)).problems, []);
 });
 
-test('先頭に BOM を持つ記録は、決定を 0 件として進まずに「読めない」で終了コード 1 とし、記録を変えない', { skip: AJV_SKIP }, () => {
+test('先頭に BOM を持つ記録は、決定を 0 件として進まずに「読めない」で終了コード 1 とし、記録を変えない', () => {
   const bom = `\uFEFF${JSON.stringify(FULL(GOOD))}`;
   fs.writeFileSync(FILE, bom);
   const r = readRecord(D);
@@ -73,7 +72,7 @@ test('引数の誤りは終了コード 2', () => {
   assert.equal(spawnSync(process.execPath, RULES, { encoding: 'utf8' }).status, 2);
 });
 
-test('前の版の欄「役割」を持つ記録は、「値の使いみち」として読み、終了コード 0 と件数を出す。新しい版の記録は、古い欄を受けない', { skip: AJV_SKIP }, () => {
+test('前の版の欄「役割」を持つ記録は、「値の使いみち」として読み、終了コード 0 と件数を出す。新しい版の記録は、古い欄を受けない', () => {
   const oldItem = Object.fromEntries(Object.entries(GOOD.値[0]).map(([k, v]) => [k === '値の使いみち' ? '役割' : k, v]));
   fs.writeFileSync(FILE, JSON.stringify(FULL({ ...GOOD, 値: [oldItem] })));
   assert.deepEqual(JSON.parse(readRecord(D).stdout), { 記録: true, 値: 1, 部品: 1 });

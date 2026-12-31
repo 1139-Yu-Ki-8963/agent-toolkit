@@ -13,7 +13,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { candidates, groupElements, photographBeforeAfter, photographForCheck, prepare, readList, toContrast, WIDTHS } from '../photograph-screens.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -51,7 +50,7 @@ test('権限のグループがあるときは、そのグループの利用者�
   assert.deepEqual(candidates(USERS, null).map((u) => u.name), ['staff', 'manager']);
 });
 
-test('画面のパスがないときは、写真の確かめをしない理由を 写真の一覧.json に書く', { skip: AJV_SKIP }, async () => {
+test('画面のパスがないときは、写真の確かめをしない理由を 写真の一覧.json に書く', async () => {
   const t = dir('p0');
   const r = await prepare({ project: path.join(t, 'proj'), tmp: t, screens: [] });
   assert.equal(r.code, 5);
@@ -61,7 +60,7 @@ test('画面のパスがないときは、写真の確かめをしない理由�
   assert.match(l.理由, /画面のパスが、依頼の文にない/);
 });
 
-test('e2e/ がないときは、写真の確かめをしない理由に e2e/ がないことを書く', { skip: AJV_SKIP }, async () => {
+test('e2e/ がないときは、写真の確かめをしない理由に e2e/ がないことを書く', async () => {
   const t = dir('p1');
   const r = await prepare({ project: path.join(t, 'proj'), tmp: t, screens: ['/a'] });
   assert.equal(r.code, 5);
@@ -69,7 +68,7 @@ test('e2e/ がないときは、写真の確かめをしない理由に e2e/ が
   assert.match(readList(t).理由, /e2e\/ の仕組みがない/);
 });
 
-test('e2e/ があり、権限の材料を集められたときは、確かめる', { skip: AJV_SKIP }, async () => {
+test('e2e/ があり、権限の材料を集められたときは、確かめる', async () => {
   const t = dir('p2');
   const proj = path.join(t, 'proj');
   fs.mkdirSync(path.join(proj, 'e2e', 'lib'), { recursive: true });
@@ -86,7 +85,7 @@ test('e2e/ があり、権限の材料を集められたときは、確かめる
   assert.match(readList(t).理由, /権限の材料を集められない\(理由: 準備情報を読めない\)/);
 });
 
-test('前は、権限のグループの利用者を順に試して開け、後は、前に開けた利用者で開く', { skip: AJV_SKIP }, async () => {
+test('前は、権限のグループの利用者を順に試して開け、後は、前に開けた利用者で開く', async () => {
   const t = dir('ba');
   listOf(t);
   setup(t, access([['/admin', '店長'], ['/search', '店員']], ['/any']));
@@ -106,7 +105,7 @@ test('前は、権限のグループの利用者を順に試して開け、後�
   assert.deepEqual(readList(t).画面.map((s) => s.後の写真), ['写真/後-001.png', '写真/後-002.png', '写真/後-003.png']);
 });
 
-test('開けない画面が 1 つでもあるときは、写真の確かめをしない', { skip: AJV_SKIP }, async () => {
+test('開けない画面が 1 つでもあるときは、写真の確かめをしない', async () => {
   const t = dir('miss');
   listOf(t);
   setup(t, access([['/admin', '店長'], ['/nobody', '店員']]));
@@ -120,7 +119,7 @@ test('開けない画面が 1 つでもあるときは、写真の確かめを�
   assert.ok(!fs.existsSync(path.join(t, '写真', '前-002.png')));
 });
 
-test('直したあとに開けなくなった画面は、後の写真を持たず、開けなかった画面に理由を残す。書き換えたファイルがないときは、何もしない', { skip: AJV_SKIP }, async () => {
+test('直したあとに開けなくなった画面は、後の写真を持たず、開けなかった画面に理由を残す。書き換えたファイルがないときは、何もしない', async () => {
   const t = dir('broken');
   listOf(t, { 画面のパス: ['/a'], 画面: [{ 画面のパス: '/a', 利用者: 'staff', 権限のグループ: '店員', 前の写真: '写真/前-001.png', 後の写真: null }] });
   setup(t, access([['/a', '店員']]));
@@ -140,7 +139,7 @@ test('直したあとに開けなくなった画面は、後の写真を持た�
   assert.match(l.開けなかった画面[0].理由, /^直したあとに開けなかった/);
 });
 
-test('読む直前に、写真の一覧.json と 画面の権限.json を形のファイルで確かめ、欄の抜けた中身は、画面を開かずに終了コード 2 で止まる', { skip: AJV_SKIP }, () => {
+test('読む直前に、写真の一覧.json と 画面の権限.json を形のファイルで確かめ、欄の抜けた中身は、画面を開かずに終了コード 2 で止まる', () => {
   const run2 = (t) => spawnSync(process.execPath, [SCRIPT, '前', path.join(t, 'proj'), t], { encoding: 'utf8' });
   const a = dir('shape1');
   fs.writeFileSync(path.join(a, '写真の一覧.json'), JSON.stringify({ 確かめる: true }));
@@ -176,7 +175,7 @@ test('色の比は、背景が不透明な要素だけ数で出し、透明な�
   assert.equal(hex.page_background, '#ffffff');
 });
 
-test('突き合わせは、画面ごとに 3 つの幅で撮り、同じ利用者で開き、測った値.json に書く。開けない画面があるときは、終了コード 1 の理由を返す', { skip: AJV_SKIP }, async () => {
+test('突き合わせは、画面ごとに 3 つの幅で撮り、同じ利用者で開き、測った値.json に書く。開けない画面があるときは、終了コード 1 の理由を返す', async () => {
   const t = dir('check');
   listOf(t);
   setup(t, access([['/a', '店長']]));
@@ -205,7 +204,7 @@ test('呼び出しの誤りは、終了コード 2 で、標準エラーに「�
   }
 });
 
-test('コマンドで prepare を実行すると、画面のパスがないときは終了コード 5 で、理由を標準エラーに出す', { skip: AJV_SKIP }, () => {
+test('コマンドで prepare を実行すると、画面のパスがないときは終了コード 5 で、理由を標準エラーに出す', () => {
   const t = dir('cli');
   const r = spawnSync(process.execPath, [SCRIPT, 'prepare', path.join(t, 'proj'), t], { encoding: 'utf8' });
   assert.equal(r.status, 5);
@@ -224,7 +223,7 @@ function prepareApp() {
   return root;
 }
 
-test('実際のブラウザで、前と後の写真を撮り、直したあとの写真が直す前と違う', { skip: SKIP_BROWSER || AJV_SKIP, timeout: 900000 }, async () => {
+test('実際のブラウザで、前と後の写真を撮り、直したあとの写真が直す前と違う', { skip: SKIP_BROWSER, timeout: 900000 }, async () => {
   if (!process.env.PLAYWRIGHT_BROWSERS_PATH) process.env.PLAYWRIGHT_BROWSERS_PATH = path.join(os.homedir(), 'Library', 'Caches', 'ms-playwright');
   const root = prepareApp();
   const t = dir('real');
@@ -251,7 +250,7 @@ test('実際のブラウザで、前と後の写真を撮り、直したあと�
   assert.ok(!fs.existsSync(path.join(root, 'e2e', 'cases')));
 });
 
-test('画面のパスが / で始まらない(URL)ときは、写真の確かめをしない理由を書く', { skip: AJV_SKIP }, async () => {
+test('画面のパスが / で始まらない(URL)ときは、写真の確かめをしない理由を書く', async () => {
   const t = dir('url');
   const r = await prepare({ project: path.join(t, 'proj'), tmp: t, screens: ['http://localhost:3000/login', '/ok'] });
   assert.equal(r.code, 5);
@@ -261,7 +260,7 @@ test('画面のパスが / で始まらない(URL)ときは、写真の確かめ
   assert.deepEqual(l.画面のパス, ['/ok']);
 });
 
-test('コマンドで 後 を実行すると、直したあとに開けなくなった画面があるときは終了コード 6 で終わる', { skip: AJV_SKIP }, () => {
+test('コマンドで 後 を実行すると、直したあとに開けなくなった画面があるときは終了コード 6 で終わる', () => {
   const t = dir('cli6');
   listOf(t, { 画面のパス: ['/a'], 画面: [{ 画面のパス: '/a', 利用者: 'staff', 権限のグループ: '店員', 前の写真: '写真/前-001.png', 後の写真: null }] });
   fs.writeFileSync(path.join(t, '直しの案.json'), JSON.stringify(plan('書く')));
@@ -272,7 +271,7 @@ test('コマンドで 後 を実行すると、直したあとに開けなくな
   assert.match(r.stderr, /理由: 直したあとに開けなくなった画面がある/);
 });
 
-test('実際のブラウザで、突き合わせは、画面ごとに 3 つの幅で写真を撮り、測った値.json に要素ごとの見た目と色の比を書く', { skip: SKIP_BROWSER || AJV_SKIP, timeout: 900000 }, async () => {
+test('実際のブラウザで、突き合わせは、画面ごとに 3 つの幅で写真を撮り、測った値.json に要素ごとの見た目と色の比を書く', { skip: SKIP_BROWSER, timeout: 900000 }, async () => {
   if (!process.env.PLAYWRIGHT_BROWSERS_PATH) process.env.PLAYWRIGHT_BROWSERS_PATH = path.join(os.homedir(), 'Library', 'Caches', 'ms-playwright');
   const root = prepareApp();
   const t = dir('realcheck');
@@ -317,7 +316,7 @@ test('SKILL.md が書く photograph-screens.mjs の動作の名前を、スク�
   }
 });
 
-test('画面を開く部品に、一時のテストが書いた結果を読む直前に確かめる関数を渡し、形に合わない結果では止まる', { skip: AJV_SKIP }, async () => {
+test('画面を開く部品に、一時のテストが書いた結果を読む直前に確かめる関数を渡し、形に合わない結果では止まる', async () => {
   const t = dir('raw');
   listOf(t);
   setup(t, access([['/admin', '店長']]));

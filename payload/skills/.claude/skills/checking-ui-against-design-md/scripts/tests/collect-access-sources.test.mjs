@@ -13,7 +13,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { MAX_LINES_PER_SCREEN, findLines } from '../photograph-screens.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -35,7 +34,7 @@ test('画面のパスを持つ文書の行を、前後 2 行つきで集め、�
   assert.deepEqual(r[2].候補, []);
 });
 
-test('コマンドは、準備情報の権限のグループと利用者と候補の行を 権限の材料.json に書く', { skip: AJV_SKIP || (!fs.existsSync(SAMPLE) && '同じフォルダに sample-app/ がない') }, () => {
+test('コマンドは、準備情報の権限のグループと利用者と候補の行を 権限の材料.json に書く', { skip: !fs.existsSync(SAMPLE) && '同じフォルダに sample-app/ がない' }, () => {
   const root = path.join(tmp, 'app');
   fs.cpSync(SAMPLE, root, { recursive: true });
   fs.mkdirSync(path.join(root, 'e2e', 'secrets'), { recursive: true });

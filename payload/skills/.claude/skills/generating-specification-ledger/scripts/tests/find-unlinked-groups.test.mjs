@@ -15,12 +15,10 @@ import { groupView, loadGroup, namedFallback, namedUpstreams, verifyProposals } 
 import { findUnansweredItems } from '../仕様台帳.mjs';
 import { collectCandidates } from '../仕様台帳.mjs';
 import { inputArgs, prepare, runScript } from './pipeline-helper.mjs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import test from 'node:test';
 import { addParsedSources, buildMarksScenario, tmpDir } from './ledger-fixture.mjs';
 
-// Ajv を使う処理を通るので、.tools/ に Ajv 一式がそろわないときは飛ばす
-test('find-unlinked-groups', { skip: AJV_SKIP }, async () => {
+test('find-unlinked-groups', async () => {
 const tmp = tmpDir('find-unlinked-groups-');
 try {
   // 小さい見本: 組の一覧と、組の中身

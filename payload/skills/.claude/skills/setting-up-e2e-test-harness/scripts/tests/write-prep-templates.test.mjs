@@ -12,7 +12,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/write-prep-templates.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-prep-templates-'));
@@ -20,7 +19,7 @@ after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
 const SHAPE = '実行のたびに立てて止める';
 
-test('初めては全部を書き、部品の行を JSON に入れ、工程を渡さないときは cases/ を書かない', { skip: AJV_SKIP }, () => {
+test('初めては全部を書き、部品の行を JSON に入れ、工程を渡さないときは cases/ を書かない', () => {
   const e2e = path.join(tmp, 'app1', 'e2e'); fs.mkdirSync(e2e, { recursive: true });
   const r = run(e2e, SHAPE, path.join(tmp, 'list1.json'));
   assert.equal(r.status, 0, r.stderr);
@@ -32,7 +31,7 @@ test('初めては全部を書き、部品の行を JSON に入れ、工程を�
   assert.ok(fs.existsSync(path.join(e2e, 'lib/services/db.ts')));
 });
 
-test('前からあり中身が違うファイルは 4 で書かず、--yes で書き、この実行で書いたファイルは聞かない', { skip: AJV_SKIP }, () => {
+test('前からあり中身が違うファイルは 4 で書かず、--yes で書き、この実行で書いたファイルは聞かない', () => {
   const e2e = path.join(tmp, 'app2', 'e2e'); fs.mkdirSync(e2e, { recursive: true });
   const runList = path.join(tmp, 'list2.json');
   assert.equal(run(e2e, SHAPE, runList).status, 0);

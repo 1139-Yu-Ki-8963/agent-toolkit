@@ -15,7 +15,6 @@ import path from 'node:path';
 import { runScript, answerAll, prepare } from './pipeline-helper.mjs';
 import { openLedger } from '../../../共通/scripts/台帳の部品.mjs';
 import { findOpenItems } from '../仕様台帳.mjs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 test('check-group-numbers', () => {
   const tmp = tmpDir('check-group-numbers-');
@@ -48,7 +47,7 @@ test('check-written-setting', () => {
   }
 });
 
-test('書き出す前の確かめ', { skip: AJV_SKIP }, async () => {
+test('書き出す前の確かめ', async () => {
 const tmp = tmpDir('check-ledger-ready-');
 try {
   const work = path.join(tmp, 'work');
@@ -82,7 +81,7 @@ try {
 }
 });
 
-test('書いたファイルの確かめ(--verify)', { skip: AJV_SKIP }, async () => {
+test('書いたファイルの確かめ(--verify)', async () => {
 const tmp = tmpDir('check-written-ledger-');
 try {
   const root = path.join(tmp, 'p');

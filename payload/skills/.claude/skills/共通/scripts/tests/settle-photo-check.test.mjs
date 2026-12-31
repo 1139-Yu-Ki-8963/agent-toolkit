@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: settle-photo-check.mjs が、判定「崩れている」の指摘のファイルを元のファイルに戻し、直した行.json から戻した分を除き、戻したときに終了コード 5 を返すことと、写真の確かめをしていないときは何もしないことと、直す前に開けた画面を直したあとに開けなかったときは書いたすべてのファイルを戻すことを確かめる。元のファイルの写しか一覧を読めないときに、1 つも戻さずに止まることも確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の settle-photo-check.mjs、sarif-findings.js と、同じフォルダの sarif-fixture.js と、.tools/node_modules の Ajv 一式(ajv-skip.mjs が、あるかを見る)
+// 読むもの: 1 つ上の settle-photo-check.mjs、sarif-findings.js と、同じフォルダの sarif-fixture.js
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -13,7 +13,6 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
 import { createRequire } from 'node:module';
 import { decideRevert, settle } from '../../../共通/scripts/settle-photo-check.mjs';
 
@@ -65,7 +64,7 @@ test('崩れている指摘を持つファイルと、その番号を持つほ�
   assert.deepEqual(r.numbers, [1, 2, 3]);
 });
 
-test('番号と指紋と規則の形の 直した行.json からも、戻した番号の件を除く。件が一覧の指摘とつながらないときは、何も戻さずに 2 で止まる', { skip: AJV_SKIP }, () => {
+test('番号と指紋と規則の形の 直した行.json からも、戻した番号の件を除く。件が一覧の指摘とつながらないときは、何も戻さずに 2 で止まる', () => {
   // a.css だけが 1 を持つように、直しの案の番号を分ける
   const split = (t) => { const f = path.join(t, '直しの案.json'); const draft = JSON.parse(read(f)); draft.files[0].fixes = draft.files[0].fixes.filter((x) => x.number === 1); w(f, JSON.stringify(draft)); };
   const ok = make({ judged: [j('崩れている', [1])] });
@@ -79,7 +78,7 @@ test('番号と指紋と規則の形の 直した行.json からも、戻した�
   assert.equal(read(ng.a), before);
 });
 
-test('崩れているときは、ファイルを元に戻し、直した行.json から除く', { skip: AJV_SKIP }, () => {
+test('崩れているときは、ファイルを元に戻し、直した行.json から除く', () => {
   const { t, a, b, folder } = make({ judged: [j('崩れている', [1])] });
   // 1 は a.css だけにあり、a.css が持つ 2 から b.css も戻る
   const r = settle(t);
@@ -95,7 +94,7 @@ test('崩れているときは、ファイルを元に戻し、直した行.json
   assert.deepEqual(list.元に戻したファイル.sort(), [a, b].sort());
 });
 
-test('直したあとの見た目のとおりと決まらないは、戻さない', { skip: AJV_SKIP }, () => {
+test('直したあとの見た目のとおりと決まらないは、戻さない', () => {
   const { t, a, b, folder } = make({ judged: [j('決まらない', [1, 2, 3])] });
   const r = settle(t);
   assert.deepEqual(r.元に戻した番号, []);
@@ -104,7 +103,7 @@ test('直したあとの見た目のとおりと決まらないは、戻さな�
   assert.deepEqual(JSON.parse(read(path.join(folder, '直した行.json'))).fixed_numbers, [1, 2, 3]);
 });
 
-test('直す前に開けて、直したあとに開けなかった画面があるときは、書いたすべてのファイルを戻す', { skip: AJV_SKIP }, () => {
+test('直す前に開けて、直したあとに開けなかった画面があるときは、書いたすべてのファイルを戻す', () => {
   const { t, a, b } = make({ afterOpened: false });
   fs.rmSync(path.join(t, '写真の判定.json'));
   const r = settle(t);
@@ -113,13 +112,13 @@ test('直す前に開けて、直したあとに開けなかった画面があ�
   assert.equal(read(a), '元の a\n');
 });
 
-test('写真の確かめをしていないときは、何もしない', { skip: AJV_SKIP }, () => {
+test('写真の確かめをしていないときは、何もしない', () => {
   const { t, a } = make({ checked: false });
   assert.deepEqual(settle(t), { 元に戻した番号: [], 元に戻したファイル: [] });
   assert.equal(read(a), '直したあとの a\n');
 });
 
-test('元のファイルの写しか一覧を読めないときは、1 つも戻さずに、原因を分けて止まる。中身が元と同じファイルは、書かずに出力に出す', { skip: AJV_SKIP }, () => {
+test('元のファイルの写しか一覧を読めないときは、1 つも戻さずに、原因を分けて止まる。中身が元と同じファイルは、書かずに出力に出す', () => {
   const go = (t) => spawnSync(process.execPath, [script, t], { encoding: 'utf8' });
   const one = make({ judged: [j('崩れている', [1])] });
   fs.rmSync(path.join(one.t, '元のファイル', '2'));
@@ -149,7 +148,7 @@ test('コマンドは、引数の誤りで終了コード 2 を返し、標準�
   assert.equal(none.status, 2);
 });
 
-test('直す前から開けなかった画面だけでは、戻さない', { skip: AJV_SKIP }, () => {
+test('直す前から開けなかった画面だけでは、戻さない', () => {
   const { t, a } = make({ judged: [j('直したあとの見た目のとおり', [1, 2, 3])] });
   const f = path.join(t, '写真の一覧.json');
   w(f, JSON.stringify({ ...JSON.parse(read(f)), 開けなかった画面: [{ 画面のパス: '/z', 理由: '直す前に開けなかった(404)' }] }));
@@ -157,7 +156,7 @@ test('直す前から開けなかった画面だけでは、戻さない', { ski
   assert.equal(read(a), '直したあとの a\n');
 });
 
-test('コマンドは、戻したファイルがあるときに 5、ないときに 0 を返し、どちらも標準出力に結果の JSON を出す', { skip: AJV_SKIP }, () => {
+test('コマンドは、戻したファイルがあるときに 5、ないときに 0 を返し、どちらも標準出力に結果の JSON を出す', () => {
   const go = (judged) => spawnSync(process.execPath, [script, make({ judged }).t], { encoding: 'utf8' });
   const back = go([j('崩れている', [1])]);
   assert.equal(back.status, 5, back.stderr);
@@ -167,7 +166,7 @@ test('コマンドは、戻したファイルがあるときに 5、ないとき
   assert.deepEqual(JSON.parse(keep.stdout).元に戻した番号, []);
 });
 
-test('直しを書いたあとに中身が変わったファイルがあるときは、1 つも戻さずに 2 で止まる', { skip: AJV_SKIP }, () => {
+test('直しを書いたあとに中身が変わったファイルがあるときは、1 つも戻さずに 2 で止まる', () => {
   const { t, a, b } = make({ judged: [j('崩れている', [3])] });
   const listPath = path.join(t, '元のファイルの一覧.json');
   const written = (f) => createHash('sha256').update(fs.readFileSync(f)).digest('hex');

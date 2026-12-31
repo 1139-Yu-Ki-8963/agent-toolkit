@@ -12,7 +12,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { identityOf, screenId } from '../見た目の差.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', '書き出す.mjs');
@@ -28,7 +27,7 @@ function makeKit(repo, users, screens) {
   return e2e;
 }
 
-test('決まり/撮影の計画.sql は、計画を書いて 0、利用者の名前が一覧にないとき 1、準備がないときと画面が決まらないとき 2 で終わる', { skip: AJV_SKIP }, () => {
+test('決まり/撮影の計画.sql は、計画を書いて 0、利用者の名前が一覧にないとき 1、準備がないときと画面が決まらないとき 2 で終わる', () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'plan-captures-'));
   try {
     const repo = path.join(tmp, 'app');

@@ -11,13 +11,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { verifyProposals } from '../仕様台帳.mjs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { inputArgs, prepare, runScript } from './pipeline-helper.mjs';
 import test from 'node:test';
 import { put, tmpDir } from './ledger-fixture.mjs';
 
-// Ajv を使う処理を通るので、.tools/ に Ajv 一式がそろわないときは飛ばす
-test('check-link-proposals', { skip: AJV_SKIP }, async () => {
+test('check-link-proposals', async () => {
 const SKILL = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const runNode = (name, args) => spawnSync(process.execPath, [path.join(SKILL, 'scripts', name), ...args], { encoding: 'utf8' });
 const tmp = tmpDir('check-link-proposals-');

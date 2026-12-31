@@ -1,14 +1,13 @@
 #!/usr/bin/env node
 // 目的: 直しを書く.mjs の動作(案、書く)と、その中の関数を確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上のフォルダのスクリプトと、同じフォルダの sample-project.mjs、ajv-skip.mjs
+// 読むもの: 1 つ上のフォルダのスクリプトと、同じフォルダの sample-project.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わりに消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { NAME_FIX, ROLE_FIX, project, row, HTML } from './sample-project.mjs';
 import path from 'node:path';
 
@@ -17,7 +16,7 @@ import path from 'node:path';
 const ok = (r) => { assert.equal(r.status, 0, r.stderr); return r.stdout; };
 const report = (p) => ok(p.run('../../共通/scripts/直しを書く.mjs', '崩れ', '報告', p.tmp, '--checks', '[]'));
 
-test('DESIGN.md と両立しない直しは書かず、反する決まりと一緒に人が決める件に回す', { skip: AJV_SKIP }, () => {
+test('DESIGN.md と両立しない直しは書かず、反する決まりと一緒に人が決める件に回す', () => {
   const rule = '一覧の役職の行の高さは、26px に固定する。';
   const p = project({ design: `# DESIGN.md\n\n${rule}\n`, reply: '1、2 を直して' });
   try {
@@ -33,7 +32,7 @@ test('DESIGN.md と両立しない直しは書かず、反する決まりと一�
   } finally { p.close(); }
 });
 
-test('2 件の崩れに同じ変更を書くと、1 つの変更にまとめて書き込む', { skip: AJV_SKIP }, () => {
+test('2 件の崩れに同じ変更を書くと、1 つの変更にまとめて書き込む', () => {
   const p = project({ reply: '1、2 を直して' });
   try {
     ok(p.select());
@@ -50,7 +49,7 @@ test('2 件の崩れに同じ変更を書くと、1 つの変更にまとめて�
 const ok = (r) => { assert.equal(r.status, 0, r.stderr); return r.stdout; };
 const report = (p) => ok(p.run('../../共通/scripts/直しを書く.mjs', '崩れ', '報告', p.tmp, '--checks', '[]'));
 
-test('選んだ指摘だけを書き、写真で確かめていないことと、調べ直しの頼み方を報告に出す', { skip: AJV_SKIP }, () => {
+test('選んだ指摘だけを書き、写真で確かめていないことと、調べ直しの頼み方を報告に出す', () => {
   const p = project({ reply: '1 を直して' });
   try {
     ok(p.select());

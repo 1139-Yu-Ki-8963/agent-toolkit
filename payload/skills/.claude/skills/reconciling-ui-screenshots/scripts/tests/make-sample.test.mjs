@@ -12,11 +12,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '見た目の差.mjs');
 
-test('make-sample.mjs は、見本を書き、2 回流しても同じ中身で、引数の誤りで 2 を返す', { skip: AJV_SKIP }, () => {
+test('make-sample.mjs は、見本を書き、2 回流しても同じ中身で、引数の誤りで 2 を返す', () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sample-test-'));
   try {
     const run = (dir) => spawnSync(process.execPath, [script, 'make-sample', dir], { encoding: 'utf8' });

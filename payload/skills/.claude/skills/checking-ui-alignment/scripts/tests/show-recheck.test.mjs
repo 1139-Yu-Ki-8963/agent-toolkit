@@ -11,10 +11,9 @@ import test from 'node:test';
 import { fixedMeasure } from '../make-sample.mjs';
 import { recheckAll } from '../recheck.mjs';
 import { writeOutputs } from '../write-outputs.mjs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { runShowRecheck, sampleRoot } from './fixture.mjs';
 
-test('4 つの状態の件数と、残った番号と、2 つのパスを出す', { skip: AJV_SKIP }, async (t) => {
+test('4 つの状態の件数と、残った番号と、2 つのパスを出す', async (t) => {
   const { tmp, project, measured } = await sampleRoot(t);
   writeOutputs(tmp, false);
   const [{ 一覧: file }] = await recheckAll({ tmp, targets: [{ file: path.join(project, 'e2e/reports/orders.整列の指摘の一覧.json'), lines: [] }], open: fixedMeasure(measured) });

@@ -12,7 +12,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', 'make-sample.mjs');
@@ -22,10 +21,6 @@ const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sa
 const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
 // OS によってフォルダを読む順が違っても、2 回の中身を同じ順で比べるため。
 const snapshot = (dir) => Object.fromEntries(fs.readdirSync(dir).sort().map((n) => [n, fs.readFileSync(path.join(dir, n), 'utf8')]));
-if (AJV_SKIP) {
-  console.log(`make-sample.test.mjs: 飛ばした(${AJV_SKIP})`);
-  process.exit(0);
-}
 try {
   const before = sha(source);
   const dir = path.join(tmp, '見本');

@@ -12,7 +12,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { E2E_SKIP, makeKit } from './make-kit.mjs';
 import { screenId, writeJson } from '../見た目の差.mjs';
 import { checkMasks } from './check-masks-run.mjs';
@@ -22,7 +21,7 @@ const node = (script, args, env = {}) => spawnSync(process.execPath, [...(script
 const read = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
 const html = (def, work, input, out) => node('../../共通/scripts/shared/HTMLを作る.mjs', [path.join(dir, '..', 'assets', def), path.join(work, input), path.join(work, out), '--yes']);
 
-test('基準の作成から差の検出までが、スクリプトの順に通る', { skip: E2E_SKIP || AJV_SKIP, timeout: 1800000 }, () => {
+test('基準の作成から差の検出までが、スクリプトの順に通る', { skip: E2E_SKIP, timeout: 1800000 }, () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'pipeline-'));
   try {
     const repo = path.join(tmp, 'repo');

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 架空のアプリのリポジトリで、step 3-2 から 7-1 のスクリプト(inspect-target.mjs、list-account-files.mjs、read-masked.mjs、決まり/check-users.sql、write-users-env.mjs、決まり/check-written-files.sql、check-final-outputs.mjs、show-password-places.mjs)を順に流し、書く先の調べ、利用者の結果の確かめ(形と引用の行の確かめ、呼び名の重なり、宣言したファイルの外の行、passwords が指す利用者、「決まらない」)、users.env の書き方(ないときだけ書き、権限 600、PASSWORD は空、既にあるときは書かない)、git の除外の 1 行、ユーザーがすることの枠(環境ごとの開くコマンドと囲み方、Windows の \\ の区切り、ないファイル、画面のない環境、表、users.env が前からあったときの追加する行)と、*.env の規則だけでは e2e/secrets/ が除外されているとしないことを確かめる。同じ ID で呼び名が違う 2 行が users.env の 2 組になること、Markdown の表で ID がセルの字と完全に同じか・呼び名が呼び名の欄の見出しの位置のセルの字か・根拠のパスが読むファイルの一覧にあるかの確かめ、step 4-1 の 1 人 1 行の表、secrets/ の権限 700、値を ' で囲む注意、wslpath がないときのパスも確かめる。どの出力も、架空のパスワードの字を持たないことも確かめる
 // 引数: なし
-// 読むもの: 1 つ上の scripts/ のスクリプトと、スキルの SKILL.md、assets/users.env.template、references/利用者の結果.schema.json、references/利用者の結果.つながり.json と、確かめる.mjs が読む Ajv 一式
+// 読むもの: 1 つ上の scripts/ のスクリプトと、スキルの SKILL.md、assets/users.env.template、references/利用者の結果.schema.json、references/利用者の結果.つながり.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -13,7 +13,6 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { fillTemplate } from '../write-users-env.mjs';
 import { openCommand, placesText } from '../show-password-places.mjs';
 
@@ -24,8 +23,7 @@ function finalCheck(cwd, skillMd, work, ...pairs) {
   return { status: r.status, stdout: r.stdout, stderr: `${r.stdout}${r.stderr}` };
 }
 
-// Ajv を使うスクリプトを通るので、Ajv 一式がそろわないときは飛ばす
-test('step 3-2 から 7-1 のスクリプトを順に流した動き', { skip: AJV_SKIP }, () => {
+test('step 3-2 から 7-1 のスクリプトを順に流した動き', () => {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const scripts = path.join(here, '..');
   const skillMd = path.join(here, '..', '..', 'SKILL.md');

@@ -12,7 +12,6 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const render = [path.join(here, '..', '../../共通/scripts/shared/HTMLを作る.mjs'), path.join(here, '..', 'shared/テスト仕様書/画面.json')];
@@ -24,7 +23,7 @@ const bandOf = (html) => html.match(/<div class="sec so-card scopebar"[\s\S]*?<\
 const head = (html) => (html.match(/<table class="mx tcl[^"]*"[\s\S]*?<\/thead>/) || [''])[0].replace(/<[^>]+>/g, ',').replace(/,+/g, ',');
 const pressed = (html) => (html.match(/<button type="button" class="tbtn"[^>]*>[^<]*<\/button>/g) || []).map((b) => b.replace(/<[^>]+>/g, ''));
 
-test('結合: 帯と、件数付きの切り替えと、列「種類」と、種類ごとの表と、モーダルの行を書く', { skip: AJV_SKIP }, () => {
+test('結合: 帯と、件数付きの切り替えと、列「種類」と、種類ごとの表と、モーダルの行を書く', () => {
   const html = make(typed('結合'), 'join');
   const band = bandOf(html);
   assert.ok(band.includes('data-stg="join"') && band.includes('結合テスト</span>') && band.includes('元にしたシナリオ: シナリオ-結合.json(シナリオ 5 件)'));
@@ -40,7 +39,7 @@ test('結合: 帯と、件数付きの切り替えと、列「種類」と、種
   assert.ok(html.includes('<th>テストの種類</th><td>インターフェーステスト</td>') && html.includes('<th>実施方法</th><td>自動(E2E)</td>'));
 });
 
-test('総合: 列「条件の組み合わせ」「確かめる業務の結果」を書き、業務の連なりのシナリオに「(前のシナリオ: <ID>)」を添え、列「実施方法」は書かない', { skip: AJV_SKIP }, () => {
+test('総合: 列「条件の組み合わせ」「確かめる業務の結果」を書き、業務の連なりのシナリオに「(前のシナリオ: <ID>)」を添え、列「実施方法」は書かない', () => {
   const html = make(typed('総合'), 'all');
   assert.ok(bandOf(html).includes('data-stg="all"'));
   assert.deepEqual(pressed(html), ['すべて 5', '業務シナリオ 2', '業務の連なり 1', '状態の移り変わり 1', '操作をしてよい人 1']);
@@ -50,7 +49,7 @@ test('総合: 列「条件の組み合わせ」「確かめる業務の結果」
   assert.ok(html.includes('<td class="ck">出荷され、当月の請求に載る</td>'));
 });
 
-test('総合: シナリオの JSON が同じフォルダにないときは、列の名前を「確かめること」にして、テストケースの確かめることを出し、列「条件の組み合わせ」を書かない', { skip: AJV_SKIP }, () => {
+test('総合: シナリオの JSON が同じフォルダにないときは、列の名前を「確かめること」にして、テストケースの確かめることを出し、列「条件の組み合わせ」を書かない', () => {
   const dir = path.join(tmp, 'no-scn'); fs.mkdirSync(dir, { recursive: true });
   fs.copyFileSync(typed('総合'), path.join(dir, 'テストケース-総合.json'));
   const html = make(path.join(dir, 'テストケース-総合.json'), 'no-scn');
@@ -59,7 +58,7 @@ test('総合: シナリオの JSON が同じフォルダにないときは、列
   assert.ok(!html.includes('出荷され、当月の請求に載る</td>'));
 });
 
-test('単体の JSON: カード、切り替え、種類の列と表を書かず、今の列で書く。欄 テストの種類 のない結合の JSON は、書かない', { skip: AJV_SKIP }, () => {
+test('単体の JSON: カード、切り替え、種類の列と表を書かず、今の列で書く。欄 テストの種類 のない結合の JSON は、書かない', () => {
   const plain = make(path.join(here, '見本の JSON', 'テストケース-単体.json'), 'plain');
   for (const bad of ['class="tcard"', 'class="tbtn"', 'tcards', '種類ごとの件数', '<th>種類</th>', '<th>実施方法</th>']) assert.ok(!plain.includes(bad), bad);
   assert.ok(!bandOf(plain).includes('data-stg') && !bandOf(plain).includes('このテストで見ること'), '単体の帯は、今のまま');

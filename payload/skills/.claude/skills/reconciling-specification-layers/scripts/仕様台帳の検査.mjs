@@ -3,7 +3,7 @@
 // 引数: <動作の名前> のあとに、動作ごとの引数(各部の「引数」の行)
 // 読むもの: 動作ごと(各部の「読むもの」の行)
 // 書くもの: 動作ごと(各部の「書くもの」の行)
-// 終了コード: 各部の「終了コード」の行。第 1 引数が動作の名前でないときは 2。どの部も、前提ツール(Ajv 一式)を読めないときは 127(本文の step 1-2 へ進み、入れてよいかを 1 回だけ聞く)
+// 終了コード: 各部の「終了コード」の行。第 1 引数が動作の名前でないときは 2
 import スキル from '../../共通/scripts/スキル.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { LedgerError, SCHEMA_VERSION, guard, openLedger, readReadingConfig, requireSqlite, dumpLedgerSql, parseArgs, LAYERS, addRun, allSpecs, ensureWorkTables, parseSources, inquiryOf, matchEntries, COLS, absentCols, decideMarks, summarize, currentRunId, fingerprint, normText, renderLedgerHtml, verifyLedgerHtml, indexLayer } from '../../共通/scripts/台帳の部品.mjs';
 import { fileQuote } from '../../共通/scripts/fingerprint.mjs';
-import { linkListSchema, judgeSync, loadAjv } from '../../共通/scripts/shared/確かめる.mjs';
+import { linkListSchema, judgeSync, 形を組む } from '../../共通/scripts/shared/確かめる.mjs';
 import { fileURLToPath } from 'node:url';
 
 export * from '../../共通/scripts/台帳の部品.mjs';
@@ -32,7 +32,7 @@ function judge(name, inputs) {
 // ======== check-inputs
 // 目的: 入力のフォルダと spec.db を確かめ、文書の読み方を決める。node:sqlite を使えない版では、理由「node を 22.5 以上にする」を出して終了コード 5 で止まる。設計の文書、コード、テストのフォルダを読めないとき、spec.db を読めないか版がスキルの版(整数 2)と違うとき、spec.db に spec.sql への書き出しを決めていない表があるとき、前の回の読み方が JSON として読めないか形のファイル ../共通/references/文書の読み方の設定.schema.json に合わないとき、どれかの回の検査の記録が形のファイル references/検査の記録.schema.json に合わないとき、理由と次にすることを出して終了コード 1 で止まる。文書の読み方は、spec.db の前の回の run の reading_config、既定の値の順に決める(既定の値は、文書のフォルダの下の 要件/、基本設計/、詳細設計/ と、テストのフォルダの下の unit/、integration/、e2e/、見出しの深さ 1、文書の番号の形 [A-Z]{1,4}-[0-9]{1,5})。ほかのスクリプトが、回の検査の記録(run の reading_config の欄「読んだ件数」「検査の結果」と、表 finding_record の指摘の記録)を、形のファイル references/検査の記録.schema.json で確かめて読み書きする部品と、書いたときの spec.db の中身の指紋を回の欄「書いた中身の指紋」に残し、次に書く前に今の中身と比べる部品も持つ
 // 引数: "<仕様管理のフォルダ>" --docs "<設計の文書のフォルダ>" --code "<コードのフォルダ>" --tests "<テストのフォルダ>"
-// 読むもの: 3 つのフォルダ(読めるかだけ)、<仕様管理のフォルダ>/spec.db(文書の読み方と検査の記録は run と finding_record、書き出せるかの確かめは全部の表)、../../共通/references/文書の読み方の設定.schema.json、../references/検査の記録.schema.json、../.tools/node_modules(Ajv 一式。環境変数 SKILL_DATA_CHECK_TOOLS があるときはそのフォルダの node_modules)
+// 読むもの: 3 つのフォルダ(読めるかだけ)、<仕様管理のフォルダ>/spec.db(文書の読み方と検査の記録は run と finding_record、書き出せるかの確かめは全部の表)、../../共通/references/文書の読み方の設定.schema.json、../references/検査の記録.schema.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(前の回の読み方の欄を確かめるあいだだけ作り、終わる前に消す)。標準出力に JSON({"確定した入力": {"spec.db のパス", "仕様管理のフォルダ", "設計の文書のフォルダのパス", "コードのフォルダのパス", "テストのフォルダのパス", "設定の出どころ", "設定"}})。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行。標準出力の JSON は、欄「スキルの版」も持つ
 // 終了コード: 0 は確かめた。1 はフォルダか spec.db に誤りがある。2 は引数の誤り。5 は node:sqlite を使えない
 const READING_KEYS = ['版', '文書のフォルダ', 'テストのフォルダ', '見出しの深さ', '文書の番号の形'];
@@ -226,7 +226,7 @@ function checkInputsMain() {
 // ======== read-current-entries
 // 目的: 今の設計の文書(.md、.markdown、.txt)、コード(JavaScript と TypeScript の関数)、テスト(JavaScript と TypeScript のテストケース)を読み直し、spec.db に今の回を追加する。前の回の行を残して run に 1 行を足し、code_symbol、test_case、source_file を今の読み直しの結果にし、今の記載を entry_now に書く。新しい番号を振らず、requirement、basic_design、detailed_design の行を変えない。コードの関数の直前のコメント `// @impl DD-00001`、単体テストの名前の `[DD-00001]`、結合テストの名前の基本設計の番号、総合テストの名前の要件の番号と、文書の中の上流の番号を読み、番号でつないだつながり(origin が「番号」)を作り直す(人が承認したつながりは変えない)。今の回の読んだ件数は run の reading_config(JSON)の欄「読んだ件数」に書く。今の回は 1 つの取引として spec.db と同じフォルダの一時のファイルに作り、成功したときだけ spec.db と置き換える。結び付けは、仕様管理票を作るスキルの番号の振りと同じ決め方(文の指紋が同じなら同じ番号、文書の番号が同じで文の重なりが 0.5 以上なら引き継ぎ、決まらない形は「同じ仕様か」の問い合わせとして pending に書く)で行い、結び付かない記載は、番号のない新しい記載として entry_now に残す。承認を変えない。探す範囲は、設計の文書のフォルダの下の .md、.markdown、.txt のファイルと、コードとテストのフォルダの下の .js、.jsx、.mjs、.cjs、.ts、.tsx のファイルで、どれも全階層とし、node_modules/、.git/、.tools/ と、名前が「.」で始まるファイルとフォルダを除く。設計の文書の要件の記載が 0 件のときは spec.db を変えずに止まり、コードとテストが 0 件のときは 0 件のまま続ける
 // 引数: "<仕様管理のフォルダ>" --docs "<設計の文書のフォルダ>" --code "<コードのフォルダ>" --tests "<テストのフォルダ>" [--overwrite]
-// 読むもの: <仕様管理のフォルダ>/spec.db、設計の文書、コード、テストのフォルダの下のファイル、../../共通/references/文書の読み方の設定.schema.json、../references/検査の記録.schema.json、../references/問い合わせの中身.schema.json、../.tools/node_modules(Ajv 一式。環境変数 SKILL_DATA_CHECK_TOOLS があるときはそのフォルダの node_modules)
+// 読むもの: <仕様管理のフォルダ>/spec.db、設計の文書、コード、テストのフォルダの下のファイル、../../共通/references/文書の読み方の設定.schema.json、../references/検査の記録.schema.json、../references/問い合わせの中身.schema.json
 // 書くもの: <仕様管理のフォルダ>/spec.db(今の回を足したもの)。途中の一時のファイル <仕様管理のフォルダ>/.spec.db.<プロセスの番号>.work(終わる前に消す)。環境変数 TMPDIR の下に、前の回の読み方の欄を確かめる一時のファイルを作り、終わる前に消す。標準出力に JSON({"今の回": {"回の番号", "工程ごとの読んだ件数", "読めなかった資料の件数"}})。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は今の回を書いた。1 は spec.db を読めないか、版がスキルの版と違うか、要件の記載が 0 件か、フォルダを読めないか、spec.db に今の回を書けないか、spec.db に書き出しを決めていない表があるか、前の回の読み方か今の回の検査の記録か「同じ仕様か」の問い合わせの中身が形に合わない。2 は引数の誤り。5 は node:sqlite を使えない。4 は spec.db があり、--overwrite がない(書かずに、上書きするパスを標準出力に出す)
 // ---- 今の文書と結び付けた仕様の見え方(一時の表) ----
@@ -490,7 +490,7 @@ function readCurrentEntriesMain() {
 // ======== check-layers
 // 目的: spec.db の今の回について、疎通、抜け、ずれを固定の SQL だけで決め、結果を run の reading_config(JSON)の欄「検査の結果」に、指摘 1 件ごとの番号、指紋、指す欄かつながり、規則、ファイル、行、引用、文を表 finding_record に書く(次の回が、なくなった指摘を前の回の中身で報告に出すために使う)。番号は、人が読む通し番号 F001 から(3 桁以上)で、前の回に、指紋 fileQuoteTarget/v1(ファイル、引用、指す欄から作る)が同じ指摘か、指す欄かつながりが同じ指摘があれば前の回の番号を引き継ぎ、なければ、前の回までの最大の番号の次の番号にする(振り直さず、使い回さない)。疎通の記号は decide-marks.mjs の固定の SQL で要件 1 件の 6 列(基本設計、詳細設計、コード、単体テスト、結合テスト、総合テスト)ごとに決める。抜けは、抜けが始まった列でだけ数え(上流の列の抜けでたどれない欄は数えない)、要件が今の文書から消えた孤立は、要件 1 件を抜け 1 件に数える。ずれは、承認したときの両端の指紋が今の中身と違うつながり 1 つと、同じ仕様かの問い合わせ中 1 件をそれぞれ 1 件に数える。読んだファイルが 1 本もない工程(対象外)は、抜けにもずれにも数えない(「同じ仕様か」の問い合わせは数える)。AI の出力を読む箇所を持たない。書く前に、spec.db の今の中身が、最後に書いた中身と同じかを比べ、違うときは書かずに終了コード 1 で止まる。指摘の指紋は、fingerprint.mjs がファイルと空白をそろえた引用から作る fileQuote/v1 と、指す欄かつながりを足した fileQuoteTarget/v1 の 2 つで、規則の番号を入れない
 // 引数: "<仕様管理のフォルダ>"
-// 読むもの: <仕様管理のフォルダ>/spec.db(今の回を足したもの)、../references/検査の記録.schema.json、../references/問い合わせの中身.schema.json、../.tools/node_modules(Ajv 一式。環境変数 SKILL_DATA_CHECK_TOOLS があるときはそのフォルダの node_modules)
+// 読むもの: <仕様管理のフォルダ>/spec.db(今の回を足したもの)、../references/検査の記録.schema.json、../references/問い合わせの中身.schema.json
 // 書くもの: <仕様管理のフォルダ>/spec.db の run の reading_config(今の回の行の欄「検査の結果」)と、表 finding_record の今の回の行(表がないときは作る)。環境変数 TMPDIR の下に、回の検査の記録と、「同じ仕様か」の問い合わせの中身の形を確かめる一時のファイルを作り、終わる前に消す。標準出力に JSON({"検査の結果": {"要確認の件数", "仕様の件数", "抜けの件数", "ずれの件数"}})。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は決めて書いた(抜けとずれが 0 件のときも 0)。1 は spec.db を読めないか、版がスキルの版と違うか、spec.db に今の回がないか、spec.db の中身が今の回を書いたあとに変わったか、spec.db に書き出しを決めていない表があるか、回の検査の記録か「同じ仕様か」の問い合わせの中身が形に合わないか、結果を書けない。2 は引数の誤り。5 は node:sqlite を使えない
 // spec.db の記録と検査の指摘に書く、指紋の欄の名前。作り方の版を名前に持つ(作り方を変えたら、新しい名前にする)
@@ -709,7 +709,7 @@ function checkLayersMain() {
 // ======== write-results
 // 目的: (--verify のときは、指摘の引用と、書いた 4 つのファイルが決めた形に合うかを確かめ、件数の JSON を出す。引数は --verify "<仕様管理のフォルダ>" --docs --code --tests) spec.db の今の回から、spec.sql(spec.db の .dump と同じ文字)、仕様管理票.html、検査の指摘.sarif.json を、仕様管理のフォルダに直接書く。仕様管理票は、今の文書と比べた疎通の記号を decide-marks.mjs の固定の SQL で決めて組み立て、検査の指摘は SARIF 2.1.0 の形で、抜けとずれの 1 件につき results の 1 件(抜けとずれが 0 件のときは results が空の 1 ファイル)を書き、results の properties の欄「番号」に、人が読む通し番号 F001 から(check-layers.mjs が付ける)を持つ。指紋は partialFingerprints の fileQuote/v1(ファイルと空白をそろえた引用)と fileQuoteTarget/v1(指す欄かつながりを足したもの)に持ち、前の回との状態は baselineState に持つ(前の回にない指摘は new、前の回と同じ欄かつながりを指し、引用か規則か文が違う指摘は updated、どれも同じ指摘は unchanged、前の回にあり今の回にない指摘は absent で、前の回の記録の中身を results の最後に足す)。同じ引用の文は、results の最初の 1 件だけが snippet に持ち、ほかの結果は、その番号を properties の欄「引用の番号」に持つ。書く前に、3 つのファイルの今の中身と書く中身を比べ、中身が同じファイルは書かず、中身が違うファイルがあって --overwrite がないときは、何も書かずに終了コード 4 で終わる。日時と乱数を書かないので、同じ spec.db なら同じ中身になる
 // 引数: "<仕様管理のフォルダ>" [--overwrite]
-// 読むもの: <仕様管理のフォルダ>/spec.db、spec.sql、仕様管理票.html、検査の指摘.sarif.json(あるときだけ)、../../共通/assets/ledger-template.html、../../共通/assets/skill-output.css、../../共通/assets/skill-output-theme.js、../references/検査の記録.schema.json、../references/問い合わせの中身.schema.json、../.tools/node_modules(Ajv 一式。環境変数 SKILL_DATA_CHECK_TOOLS があるときはそのフォルダの node_modules)
+// 読むもの: <仕様管理のフォルダ>/spec.db、spec.sql、仕様管理票.html、検査の指摘.sarif.json(あるときだけ)、../../共通/assets/ledger-template.html、../../共通/assets/skill-output.css、../../共通/assets/skill-output-theme.js、../references/検査の記録.schema.json、../references/問い合わせの中身.schema.json
 // 書くもの: <仕様管理のフォルダ>/spec.sql、仕様管理票.html、検査の指摘.sarif.json(中身が違うか、ないものだけ)。環境変数 TMPDIR の下に、回の検査の記録と、「同じ仕様か」の問い合わせの中身の形を確かめる一時のファイルを作り、終わる前に消す。標準出力に JSON({"書いたファイルの一覧", "変更なしのパスの一覧"})。終了コード 4 のときは、上書きするパスを標準出力に 1 行ずつ出す。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いた。3 は 3 つとも中身が同じで書かなかった。4 は中身の違うファイルがあり、--overwrite がない。1 は spec.db を読めないか、版がスキルの版と違うか、spec.db に書き出しを決めていない表があるか、spec.db に検査の結果がないか、回の検査の記録か「同じ仕様か」の問い合わせの中身が形に合わないか、書けない。2 は引数の誤り。5 は node:sqlite を使えない
 const TOOL_NAME = 'reconciling-specification-layers';
@@ -767,9 +767,7 @@ const posix = (p) => p.split(path.sep).join('/');
 function linkListFacts() {
   try {
     const list = JSON.parse(fs.readFileSync(path.join(SKILL, 'references/検査の指摘.つながり.json'), 'utf8'));
-    const { Ajv } = loadAjv();
-    const validate = new Ajv({ strict: true, allErrors: true, discriminator: true }).compile(linkListSchema());
-    return { 一覧: list, 一覧の外れ: validate(list) ? [] : validate.errors.map((e) => `${e.instancePath || '/'}: ${e.message}`) };
+    return { 一覧: list, 一覧の外れ: 形を組む(linkListSchema())(list).外れ.map((e) => `${e.instancePath || '/'}: ${e.message}`) };
   } catch (e) { return { 一覧の外れ: [e.message] }; }
 }
 function writtenFacts(dir) {

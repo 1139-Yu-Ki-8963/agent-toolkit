@@ -11,7 +11,6 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { SCRIPTS, checkAndWrite, finding, readJson, round, run, world } from './helper.mjs';
 
 test('前の版がスキルの道具のフォルダに作った npm のキャッシュを消し、ほかは残す', () => {
@@ -29,7 +28,7 @@ test('前の版がスキルの道具のフォルダに作った npm のキャッ
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 });
 
-test('本物の compare-findings.mjs の件数を読んで、次に行うことを決める', { skip: AJV_SKIP }, () => {
+test('本物の compare-findings.mjs の件数を読んで、次に行うことを決める', () => {
   const w = world('next-action');
   try {
     const r = round(w);
@@ -48,7 +47,7 @@ test('本物の compare-findings.mjs の件数を読んで、次に行うこと�
   } finally { w.cleanup(); }
 });
 
-test('指示文を作る決まりは、レビュアーごとの空の作業用のフォルダを作り、束 2 の指示文の「なし」の欄が 5 つある', { skip: AJV_SKIP }, () => {
+test('指示文を作る決まりは、レビュアーごとの空の作業用のフォルダを作り、束 2 の指示文の「なし」の欄が 5 つある', () => {
   // 入力は、指示文の表の 1 行目と同じ
   const table = readJson(path.join(SCRIPTS, 'tests', '表/指示文.表.json'));
   const c = table.場合[0];

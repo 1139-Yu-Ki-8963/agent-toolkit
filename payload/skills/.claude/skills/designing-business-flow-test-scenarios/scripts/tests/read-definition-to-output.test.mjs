@@ -14,7 +14,6 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { countFlows } from '../count-flows.mjs';
 import { judgeSync } from '../../../共通/scripts/shared/確かめる.mjs';
 import { placesToHeadings } from '../places-to-headings.mjs';
@@ -112,7 +111,7 @@ function flowTable(business = '受注') {
   ], できない操作: [{ 承認する人: '部長', 操作: '差戻し', 出典: design.出典[0] }] };
 }
 
-test('定義の外れが複数あるとき、1 回の実行で全部出し、何も書かない', { skip: AJV_SKIP }, () => {
+test('定義の外れが複数あるとき、1 回の実行で全部出し、何も書かない', () => {
   const root = workFolder('外れ (案)#1');
   const broken = structuredClone(example);
   broken['資料のフォルダ']['図面'] = 'x';
@@ -126,7 +125,7 @@ test('定義の外れが複数あるとき、1 回の実行で全部出し、何
   assert.ok(!fs.existsSync(path.join(dir, '置き場.json')));
 });
 
-test('知らない情報の名前は知らせて使わず、業務のページが 0 件か 2 件のときは止める', { skip: AJV_SKIP }, () => {
+test('知らない情報の名前は知らせて使わず、業務のページが 0 件か 2 件のときは止める', () => {
   const root = workFolder('知らせ');
   const extra = structuredClone(example);
   extra['資料との対応']['結合'].push({ 情報: '知らない情報', 資料: [] });
@@ -150,7 +149,7 @@ const PASSING = [
   ['空の備考と見出しと根拠', (d) => { const row = d['資料との対応']['結合'][0]; row['備考'] = ''; row['資料'][0]['見出し'] = ''; d['テストの決めごと']['結合'][0]['根拠'] = ''; }, ['備考', '見出し', '根拠']],
 ];
 for (const [name, change, words] of PASSING) {
-  test(`公開中の版で通る定義(${name})は、今も通り、外れを 1 件 1 行で知らせる`, { skip: AJV_SKIP }, () => {
+  test(`公開中の版で通る定義(${name})は、今も通り、外れを 1 件 1 行で知らせる`, () => {
     const root = workFolder(`通る定義 ${name}`);
     const def = structuredClone(example);
     change(def);
@@ -164,13 +163,13 @@ for (const [name, change, words] of PASSING) {
   });
 }
 
-test('BOM を付けて保存した定義は、今も通る', { skip: AJV_SKIP }, () => {
+test('BOM を付けて保存した定義は、今も通る', () => {
   const root = workFolder('BOM の定義');
   put(root, '定義.json', `\uFEFF${JSON.stringify(example)}`);
   assert.equal(resolve(root, '受注', '結合', undefined, '定義.json').r.status, 0);
 });
 
-test('型の違う値と、必須の欄の欠けは、知らせに回さず、理由と直し方を出して止める', { skip: AJV_SKIP }, () => {
+test('型の違う値と、必須の欄の欠けは、知らせに回さず、理由と直し方を出して止める', () => {
   const root = workFolder('読めない定義');
   const def = structuredClone(example);
   delete def['チャットで渡す情報'][0]['必須'];
@@ -192,7 +191,7 @@ const linkOnly = (line) => {
   } finally { fs.rmSync(path.dirname(page), { recursive: true, force: true }); }
 };
 
-test('業務のページから決まらない値は候補を出し、根拠がリンクだけの行の選びは外れにする', { skip: AJV_SKIP }, () => {
+test('業務のページから決まらない値は候補を出し、根拠がリンクだけの行の選びは外れにする', () => {
   const root = workFolder('選び');
   const dir = fs.mkdtempSync(path.join(root, 'tmp-'));
   let r = run(root, 'read-definition.mjs', dir, root, '定義 (案).json', '受注', '結合');
@@ -206,7 +205,7 @@ test('業務のページから決まらない値は候補を出し、根拠が�
   assert.equal(linkOnly('- 上長が承認する。[定義](a.md)'), false);
 });
 
-test('候補に答えの無いもの、理由の無いもの、同じ候補の 2 つ目の答えは外れにし、「いいえ」は根拠の行が無くてもよい', { skip: AJV_SKIP }, () => {
+test('候補に答えの無いもの、理由の無いもの、同じ候補の 2 つ目の答えは外れにし、「いいえ」は根拠の行が無くてもよい', () => {
   const root = workFolder('答え');
   const dir = fs.mkdtempSync(path.join(root, 'tmp-'));
   const answer = (選び) => {
@@ -226,7 +225,7 @@ test('候補に答えの無いもの、理由の無いもの、同じ候補の 2
   assert.notEqual(r.status, 3, r.stderr);
 });
 
-test('候補から選ぶ値が 2 つあり、先の選びで後の値の候補が絞られても、出した候補の全件への答えは外れにしない', { skip: AJV_SKIP }, () => {
+test('候補から選ぶ値が 2 つあり、先の選びで後の値の候補が絞られても、出した候補の全件への答えは外れにしない', () => {
   const root = workFolder('2 つ');
   put(root, '資料/設計/経路/通常/上長.md', '# 上長\n');
   put(root, '資料/設計/経路/特別/社長.md', '# 社長\n');
@@ -248,7 +247,7 @@ test('候補から選ぶ値が 2 つあり、先の選びで後の値の候補�
   assert.equal(r.status, 0, r.stderr);
 });
 
-test('その業務にだけ無いファイルは知らせて進み、止める情報の資料が無いときは終了コード 5、足りない箇所の情報は指摘にする', { skip: AJV_SKIP }, () => {
+test('その業務にだけ無いファイルは知らせて進み、止める情報の資料が無いときは終了コード 5、足りない箇所の情報は指摘にする', () => {
   const root = workFolder('無いとき');
   const { dir, r } = resolve(root, '返品', '結合');
   assert.equal(r.status, 0, r.stderr);
@@ -263,7 +262,7 @@ test('その業務にだけ無いファイルは知らせて進み、止める�
   assert.equal(stop.status, 5, stop.stdout);
 });
 
-test('確定した置き場から見出しを引き直しても、同じ置き場になる', { skip: AJV_SKIP }, () => {
+test('確定した置き場から見出しを引き直しても、同じ置き場になる', () => {
   const root = workFolder('引き直し');
   const { dir, r } = resolve(root, '受注', '結合');
   assert.equal(r.status, 0, r.stderr);
@@ -291,7 +290,7 @@ test('決めごとの値ごとに、数える流れが変わる', () => {
   assert.equal(all.find((c) => c['番号'] === 3)['種類'], '例外');
 });
 
-test('流れの表に、数えるか、区分、種類の欄を書くと外れになる', { skip: AJV_SKIP }, () => {
+test('流れの表に、数えるか、区分、種類の欄を書くと外れになる', () => {
   const root = workFolder('欄');
   const { dir } = resolve(root, '受注', '結合');
   const table = flowTable();
@@ -303,7 +302,7 @@ test('流れの表に、数えるか、区分、種類の欄を書くと外れ�
   assert.ok(r.stderr.includes('区分') && r.stderr.includes('数えるか'), r.stderr);
 });
 
-test('空白、日本語、かっこ、#、% を含むフォルダで出力まで流せて、同じ流れの表から 2 回作ると件数と区分が同じ。受注のあとに返品を作っても受注の出力は変わらない', { skip: AJV_SKIP }, () => {
+test('空白、日本語、かっこ、#、% を含むフォルダで出力まで流せて、同じ流れの表から 2 回作ると件数と区分が同じ。受注のあとに返品を作っても受注の出力は変わらない', () => {
   const root = workFolder('資料 (案)#1 100%');
   const first = produce(root, '受注', '出力 先');
   const folder = path.join(root, '出力 先', '受注');
@@ -335,7 +334,7 @@ test('空白、日本語、かっこ、#、% を含むフォルダで出力ま�
   assert.ok(pathToFileURL(path.join(folder, 'シナリオ-結合.html')).href.includes('%23'));
 });
 
-test('同じファイル名の資料は、見分けが付くところまで上のフォルダを付ける', { skip: AJV_SKIP }, () => {
+test('同じファイル名の資料は、見分けが付くところまで上のフォルダを付ける', () => {
   const root = workFolder('同じ名前');
   put(root, '資料/設計/画面/通常.md', '# 通常の画面\n\n## 登録するデータ\n\n- 内容\n');
   const definition = structuredClone(example);
@@ -377,7 +376,7 @@ test('記入例とひな形は、入力の定義を管理するスキルの確�
   assert.deepEqual(validate(template, voc, root).errors, []);
 });
 
-test('値が 2 つ以上あり一部の値だけファイルが無いときは「見つからない資料」に出し、フォルダにあるものを全部の値はファイルから集める', { skip: AJV_SKIP }, () => {
+test('値が 2 つ以上あり一部の値だけファイルが無いときは「見つからない資料」に出し、フォルダにあるものを全部の値はファイルから集める', () => {
   const root = workFolder('一部の値');
   put(root, '資料/設計/権限/営業.md', '# 営業の権限\n');
   put(root, '資料/設計/組織/営業.md', '# 営業の組織\n');
@@ -393,7 +392,7 @@ test('値が 2 つ以上あり一部の値だけファイルが無いときは�
   assert.deepEqual(places['見つからない資料'], [{ 情報: '処理対象者の決まり', 種類: '詳細設計', パス: '組織/{部署}.md', 値: '{部署}=倉庫' }]);
 });
 
-test('チャットで渡す値は、無いと終了コード 4、依頼の文か --value で渡すと確定する', { skip: AJV_SKIP }, () => {
+test('チャットで渡す値は、無いと終了コード 4、依頼の文か --value で渡すと確定する', () => {
   const root = workFolder('チャットの値');
   put(root, '資料/設計/年度/2026.md', '# 2026 の決まり\n');
   const definition = structuredClone(example);
@@ -410,7 +409,7 @@ test('チャットで渡す値は、無いと終了コード 4、依頼の文か
   }
 });
 
-test('定義の決めごとの値の外れと見出しの外れは、同じ回に出る', { skip: AJV_SKIP }, () => {
+test('定義の決めごとの値の外れと見出しの外れは、同じ回に出る', () => {
   const root = workFolder('同時');
   const broken = structuredClone(example);
   broken['資料との対応']['結合'][1]['資料'][0]['見出し'] = '無い見出し';
@@ -421,7 +420,7 @@ test('定義の決めごとの値の外れと見出しの外れは、同じ回�
   assert.ok(r.stderr.includes('全部') && r.stderr.includes('無い見出し'), r.stderr);
 });
 
-test('値が 1 つだけでもファイルが無いパスと、業務のページが指すがファイルの無い値は、「見つからない資料」に出る', { skip: AJV_SKIP }, () => {
+test('値が 1 つだけでもファイルが無いパスと、業務のページが指すがファイルの無い値は、「見つからない資料」に出る', () => {
   const root = workFolder('無い値');
   put(root, '資料/設計/組織/特別.md', '# 特別の組織\n');
   const definition = structuredClone(example);
@@ -449,7 +448,7 @@ test('業務の資料の側が別の決めごとで数えられないときは�
   assert.deepEqual(got.filter((c) => c['数える']).map((c) => c['番号']), [7]);
 });
 
-test('指摘.json に書いた食い違いは、流れの表の欄で指すと指摘が 1 件になる。指さないと外れになる', { skip: AJV_SKIP }, () => {
+test('指摘.json に書いた食い違いは、流れの表の欄で指すと指摘が 1 件になる。指さないと外れになる', () => {
   const root = workFolder('食い違い');
   const { dir } = resolve(root, '受注', '結合');
   const finding = { key: '指-1', 種類: '矛盾', 場所: '経路', ファイル: '資料/設計/承認/通常.md', 行: 5, 問題: '承認する人が食い違う。', 直し方の案: '直す。', 確かめる相手: '書いた人', 影響: '決まらない。' };
@@ -495,7 +494,7 @@ test('流れの段の出典が確定した置き場の外を指すと外れに�
   assert.ok(validateScenarios(obj, root).some((m) => m.includes('流れ[0].出典') && m.includes('置き場の外')));
 });
 
-test('行を拾って確かめるスクリプトは、作業フォルダの引数で、今のフォルダに頼らずに読む', { skip: AJV_SKIP }, () => {
+test('行を拾って確かめるスクリプトは、作業フォルダの引数で、今のフォルダに頼らずに読む', () => {
   const root = workFolder('今のフォルダ');
   const { dir } = resolve(root, '受注', '結合');
   split(root, dir);
@@ -512,7 +511,7 @@ test('流れの表の確かめ役への指示文は、返す書式を持つ', ()
   assert.ok(prompt.includes('指摘なし') && prompt.includes('| 番号 | 種類 | 中身 | 出典 |'));
 });
 
-test('業務の資料の行を指す別の矛盾の指摘があっても、欄 指摘 が "" の食い違いの指摘は 1 件残る', { skip: AJV_SKIP }, () => {
+test('業務の資料の行を指す別の矛盾の指摘があっても、欄 指摘 が "" の食い違いの指摘は 1 件残る', () => {
   const root = workFolder('別の矛盾');
   const { dir } = resolve(root, '受注', '結合');
   put(dir, '指摘.json', { 指摘: [{ key: '指-1', 種類: '矛盾', 場所: '流れ', ファイル: '資料/業務/受注の業務フロー.md', 行: 5, 問題: '差戻し先が食い違う。', 直し方の案: '直す。', 確かめる相手: '書いた人', 影響: '決まらない。' }] });
@@ -547,7 +546,7 @@ function writeOverall(root) {
   return run(root, 'write-scenarios-json.js', path.join('出力', '受注', 'シナリオ-総合.json'), '総合', '--parts-dir', dir, '--root', root);
 }
 
-test('総合の step 5-1 は、決めごとで数えない見込みの流れが条件の表の行を持っても、その流れを数えて書ける', { skip: AJV_SKIP }, () => {
+test('総合の step 5-1 は、決めごとで数えない見込みの流れが条件の表の行を持っても、その流れを数えて書ける', () => {
   const r = writeOverall(workFolder('総合の書き込み'));
   assert.equal(r.status, 0, r.stderr + r.stdout);
 });
@@ -562,7 +561,7 @@ test('条件の表の行を出典に持つ流れは、1 つの画面の中だけ
   assert.deepEqual(counted((f) => f['番号'] === 2), [1, 2]);
 });
 
-test('総合の step 5-1 は、条件の表の形の外れで、直す資料を指す', { skip: AJV_SKIP }, () => {
+test('総合の step 5-1 は、条件の表の形の外れで、直す資料を指す', () => {
   const root = workFolder('総合の表の形');
   const file = path.join(root, '資料/業務/受注の条件.md');
   fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('| 条件 |', '| 場合 |'));
@@ -592,7 +591,7 @@ const checkByManaging = async (root, def) => {
   return validate(def, read(path.join(managingSkill, 'assets', '言葉の一覧.json')), path.join(root, '入力')).errors;
 };
 
-test('資料のフォルダの相対パスは、入力の定義のファイルがあるフォルダから数え、絶対パスはそのまま使う', { skip: AJV_SKIP }, async () => {
+test('資料のフォルダの相対パスは、入力の定義のファイルがあるフォルダから数え、絶対パスはそのまま使う', async () => {
   const { root, def } = packedFolder('定義の隣');
   const { dir, r } = resolvePacked(root, '結合');
   assert.equal(r.status, 0, r.stderr + r.stdout);
@@ -603,7 +602,7 @@ test('資料のフォルダの相対パスは、入力の定義のファイル�
   assert.equal(resolvePacked(root, '結合').r.status, 0);
 });
 
-test('業務の流れのページと同じ最初の見出しを持つ条件の表は、業務のページに数えず、総合の条件の置き場に入る', { skip: AJV_SKIP }, () => {
+test('業務の流れのページと同じ最初の見出しを持つ条件の表は、業務のページに数えず、総合の条件の置き場に入る', () => {
   const { root } = packedFolder('条件の表', (def) => { def['資料との対応']['総合'][1]['資料'] = [{ 種類: '業務の資料', パス: '条件/{業務}.md' }]; });
   put(root, '入力/資料/業務/条件/返品.md', '# 返品の業務フロー\n\n| 条件 | 取る値 | その値で変わる業務の結果 | 根拠 |\n|---|---|---|---|\n| 返金の方法 | 現金 | 店で返す | 返品の決まり |\n| 返金の方法 | 振込 | 後で振り込む | 返品の決まり |\n');
   const joined = resolvePacked(root, '結合');
@@ -620,7 +619,7 @@ test('業務の流れのページと同じ最初の見出しを持つ条件の�
 
 // 業務の流れのページのファイルの名前が、業務の名前と違うプロジェクト(return.md と 条件の表/return.md)
 for (const [label, table] of [['{業務}', '条件の表/{業務}.md'], ['業務の流れのページから決まる値', '条件の表/{流れ}.md']]) {
-  test(`ファイルの名前が業務の名前と違っても、条件の表(パスの形は ${label})は業務のページに数えず、総合の条件の置き場に入る`, { skip: AJV_SKIP }, () => {
+  test(`ファイルの名前が業務の名前と違っても、条件の表(パスの形は ${label})は業務のページに数えず、総合の条件の置き場に入る`, () => {
     const { root } = packedFolder(`別の名前-${label}`, (def) => {
       def['パスの中の値'].push({ 値: '{流れ}', 決まり方: '業務の流れのページから' });
       for (const rows of Object.values(def['資料との対応'])) for (const row of rows) for (const d of row['資料']) if (d['パス'] === '{業務}の業務フロー.md') d['パス'] = '{流れ}.md';
@@ -661,20 +660,20 @@ function readRenamed(name, { flowFile, flowPattern, tableFile, tablePattern, fol
   return { r, tables };
 }
 
-test('ほかの情報のパスに業務の名前で当たるファイルが無くても、条件の表は業務のページに数えない', { skip: AJV_SKIP }, () => {
+test('ほかの情報のパスに業務の名前で当たるファイルが無くても、条件の表は業務のページに数えない', () => {
   const { r, tables } = readRenamed('後続なし', { flowFile: '返品の業務フロー.md', flowPattern: '{業務}の業務フロー.md', tableFile: '返品の条件.md', tablePattern: '{業務}の条件.md', followPattern: '{業務}.md' });
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(tables(), ['入力/資料/業務/返品の条件.md']);
 });
 
-test('ページのパスの形から取り出した値を {業務} に当てて、条件の表を読む', { skip: AJV_SKIP }, () => {
+test('ページのパスの形から取り出した値を {業務} に当てて、条件の表を読む', () => {
   const { r, tables } = readRenamed('接尾あり', { flowFile: 'return_flow.md', flowPattern: '{流れ}_flow.md', tableFile: '条件の表/return.md', tablePattern: '条件の表/{業務}.md' });
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(tables(), ['入力/資料/業務/条件の表/return.md']);
 });
 
 for (const [flowFile, flowPattern] of [['returnの業務フロー.md', '{流れ}の業務フロー.md'], ['return/flow.md', '{流れ}/flow.md']]) {
-  test(`業務のページが ${flowFile} のときも、パスの形から取り出した値で条件の表を読む`, { skip: AJV_SKIP }, () => {
+  test(`業務のページが ${flowFile} のときも、パスの形から取り出した値で条件の表を読む`, () => {
     // パスの形をテストごとのフォルダの名前に使うので、名前に使えない記号を除く
     const { r, tables } = readRenamed(flowPattern.replace(/[{}\/]/g, ''), { flowFile, flowPattern, tableFile: '条件の表/return.md', tablePattern: '条件の表/{業務}.md' });
     assert.equal(r.status, 0, r.stderr);
@@ -682,13 +681,13 @@ for (const [flowFile, flowPattern] of [['returnの業務フロー.md', '{流れ}
   });
 }
 
-test('業務の名前と同じ見出しの条件の表があるのに、読む表が決まらないときは止める', { skip: AJV_SKIP }, () => {
+test('業務の名前と同じ見出しの条件の表があるのに、読む表が決まらないときは止める', () => {
   const { r } = readRenamed('決まらない', { flowFile: 'return_flow.md', flowPattern: '{流れ}_flow.md', tableFile: '条件の表/henpin.md', tablePattern: '条件の表/{業務}.md' });
   assert.equal(r.status, 1, r.stdout);
   assert.ok(r.stderr.includes('条件の表/henpin.md'), r.stderr);
 });
 
-test('ファイルの名前が業務の名前と違っても、ほかの情報から指された条件の表は業務のページに数える', { skip: AJV_SKIP }, () => {
+test('ファイルの名前が業務の名前と違っても、ほかの情報から指された条件の表は業務のページに数える', () => {
   const { r } = readRenamed('両方から指す', { flowFile: 'return.md', flowPattern: '{流れ}.md', tableFile: '条件の表/return.md', tablePattern: '条件の表/{業務}.md', followPattern: '条件の表/return.md' });
   assert.equal(r.status, 1, r.stdout);
   assert.ok(r.stderr.includes('2 件'), r.stderr);
@@ -696,7 +695,7 @@ test('ファイルの名前が業務の名前と違っても、ほかの情報�
 
 const FOUR = ['業務の名前', '工程', 'この定義のファイル', '出力先のフォルダ'].map((情報) => ({ 情報, 必須: true }));
 
-test('チャットで渡す情報が 4 つだけの定義は、知らせも外れも出ない', { skip: AJV_SKIP }, async () => {
+test('チャットで渡す情報が 4 つだけの定義は、知らせも外れも出ない', async () => {
   const { root, def } = packedFolder('四つ', (d) => { d['チャットで渡す情報'] = FOUR; });
   const { r } = resolvePacked(root, '結合');
   assert.equal(r.status, 0, r.stderr);
@@ -704,7 +703,7 @@ test('チャットで渡す情報が 4 つだけの定義は、知らせも外�
   assert.deepEqual(await checkByManaging(root, def), []);
 });
 
-test('画面の項目と操作の名前と状態の値は、確定した置き場とシナリオの JSON に入り、読むファイルと読む範囲には入らない', { skip: AJV_SKIP }, async () => {
+test('画面の項目と操作の名前と状態の値は、確定した置き場とシナリオの JSON に入り、読むファイルと読む範囲には入らない', async () => {
   const names = ['画面の項目と操作の名前', '状態の値'];
   const root = workFolder('テストケースで読む');
   put(root, '資料/設計/言葉/項目.md', '# 画面の項目\n\n- 登録ボタン\n');
@@ -722,7 +721,7 @@ test('画面の項目と操作の名前と状態の値は、確定した置き�
   for (const name of names) assert.ok(JSON.stringify(missing['節']['足りない箇所']).includes(name), name);
 });
 
-test('入力の定義を管理するスキルが新しく作った定義を、読む部品が知らせも外れもなしで読む', { skip: AJV_SKIP }, async () => {
+test('入力の定義を管理するスキルが新しく作った定義を、読む部品が知らせも外れもなしで読む', async () => {
   const { createDefinition } = await import(pathToFileURL(managing).href);
   const { root, def: written } = packedFolder('新しく作る');
   const def = createDefinition(read(path.join(managingSkill, 'assets', '言葉の一覧.json')));
@@ -736,7 +735,7 @@ test('入力の定義を管理するスキルが新しく作った定義を、�
   }
 });
 
-test('業務のページのファイルの名前が業務の名前と違っても、{領域} と {業務} をページのパスから決め、結合と総合で 2 つの資料を読む', { skip: AJV_SKIP }, () => {
+test('業務のページのファイルの名前が業務の名前と違っても、{領域} と {業務} をページのパスから決め、結合と総合で 2 つの資料を読む', () => {
   const { root } = packedFolder('領域と別の名前', (def) => {
     def['パスの中の値'].push({ 値: '{領域}', 決まり方: '業務の流れのページから' });
     for (const rows of Object.values(def['資料との対応'])) for (const row of rows) {
@@ -762,7 +761,7 @@ test('業務のページのファイルの名前が業務の名前と違って�
   }
 });
 
-test('条件の表と業務のページが同じパスの形でも、ファイルの名前が違う業務のページを除かない', { skip: AJV_SKIP }, () => {
+test('条件の表と業務のページが同じパスの形でも、ファイルの名前が違う業務のページを除かない', () => {
   const { root } = packedFolder('同じ形', (def) => {
     def['パスの中の値'].push({ 値: '{領域}', 決まり方: '業務の流れのページから' });
     for (const rows of Object.values(def['資料との対応'])) for (const row of rows) for (const d of row['資料']) if (d['パス'] === '{業務}の業務フロー.md') d['パス'] = '流れ/{領域}/{業務}.md';

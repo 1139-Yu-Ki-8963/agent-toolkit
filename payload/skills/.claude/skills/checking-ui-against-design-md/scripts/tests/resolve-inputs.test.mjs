@@ -6,7 +6,6 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -27,7 +26,7 @@ const NOT_FIX = { 指摘の番号: 12, ファイル: 'sample.html', 行: 42, 引
 const RECORDS = JSON.stringify({ 記録: [NOT_FIX], 場所の決まらない記録: [] });
 fs.writeFileSync(path.join(proj, 'ui-check-results', '直さないと決めた箇所の一覧.json'), RECORDS);
 
-test('部品の関数: 開始日時、結果の置き場、突き合わせの入力、直さないと決めた箇所の行', { skip: AJV_SKIP }, () => {
+test('部品の関数: 開始日時、結果の置き場、突き合わせの入力、直さないと決めた箇所の行', () => {
   assert.equal(startedAt(new Date(2026, 11, 4, 9, 5)), '2026-12-04-0905');
   assert.equal(resultPlace('/w/repo/app', '/w/repo'), path.join('/w', 'ui-check-results', 'repo', 'app'));
   assert.deepEqual(readCheckInputs(JSON.stringify({ runs: [{ properties: { プロジェクトのフォルダ: '/p', 'DESIGN.md のパス': 'DESIGN.md', 'DESIGN.md の版': 'aaa', 範囲: 'src', 入口のファイルか: true, 画面: [], 照合した画面のファイル: ['src/a.tsx'] } }] })), { プロジェクトのフォルダ: '/p', 'DESIGN.md': 'DESIGN.md', 'DESIGN.md の版': 'aaa', 範囲: 'src', 入口のファイルか: '入口のファイル', 画面: [], 照合した画面のファイル: ['src/a.tsx'] });
@@ -40,7 +39,7 @@ test('部品の関数: 開始日時、結果の置き場、突き合わせの入
   for (const [name, text] of [['n4.json', '[]'], ['n5.json', '{"a":1}'], ['n6.json', '[1,']]) assert.throws(() => readNotFixEntries(at(name, text)), /合わない/);
 });
 
-test('直さないと決めた箇所の一覧.json は、読んだ配列を出し、ファイルが無いときと空のときは 0 件とし、壊れているときは終了コード 1 で止まる', { skip: AJV_SKIP }, () => {
+test('直さないと決めた箇所の一覧.json は、読んだ配列を出し、ファイルが無いときと空のときは 0 件とし、壊れているときは終了コード 1 で止まる', () => {
   const p2 = path.join(tmp, 'p2');
   fs.mkdirSync(path.join(p2, 'ui-check-results'), { recursive: true });
   fs.writeFileSync(path.join(p2, 'DESIGN.md'), '---\nname: t\n---\n');
@@ -60,7 +59,7 @@ test('直さないと決めた箇所の一覧.json は、読んだ配列を出�
   assert.equal(out().status, 1, '前の版の形(配列)は、形に合わない');
 });
 
-test('最初の突き合わせは、既定の値を入れ、結果のフォルダを置き場の下の開始日時にし、DESIGN.md の版を出す', { skip: AJV_SKIP }, () => {
+test('最初の突き合わせは、既定の値を入れ、結果のフォルダを置き場の下の開始日時にし、DESIGN.md の版を出す', () => {
   const r = run(proj, '--project', proj, '--screen', 'http://localhost:3000/login');
   assert.equal(r.status, 0, r.stderr);
   const x = JSON.parse(r.stdout);
@@ -77,7 +76,7 @@ test('最初の突き合わせは、既定の値を入れ、結果のフォル�
   assert.equal(x.直さないと決めた箇所の一覧.length, 1);
 });
 
-test('調べ直しは、前の回の突き合わせの入力を読み、回と前の回の一覧の json を決める', { skip: AJV_SKIP }, () => {
+test('調べ直しは、前の回の突き合わせの入力を読み、回と前の回の一覧の json を決める', () => {
   const results = path.join(tmp, 'results', '2026-12-04-1030');
   fs.mkdirSync(path.join(results, '調べ直し-2'), { recursive: true });
   const list = (props) => JSON.stringify({ runs: [{ results: [], properties: props }] });
@@ -110,7 +109,7 @@ test('DESIGN.md がない、結果のフォルダが既にある、前の回の�
   assert.equal(r.status, 2);
 });
 
-test('--after-fix は、終わり方を「直した行の直しまで」にし、--fixed なしと --end との組み合わせは終了コード 2', { skip: AJV_SKIP }, () => {
+test('--after-fix は、終わり方を「直した行の直しまで」にし、--fixed なしと --end との組み合わせは終了コード 2', () => {
   const results = path.join(tmp, 'results', '2026-12-04-1030');
   const ok = run(tmp, '--recheck', '--after-fix', '--results', results, '--fixed', 'src/a.tsx');
   assert.equal(ok.status, 0, ok.stderr);
@@ -124,7 +123,7 @@ test('--after-fix は、終わり方を「直した行の直しまで」にし�
   }
 });
 
-test('--temp は、名前の合う一時フォルダを空にして 確定した入力.json を書き、標準出力も同じ中身を出す', { skip: AJV_SKIP }, () => {
+test('--temp は、名前の合う一時フォルダを空にして 確定した入力.json を書き、標準出力も同じ中身を出す', () => {
   const results = path.join(tmp, 'results', '2026-12-04-1030');
   const temp = path.join(tmp, 'checking-ui-against-design-md-ab12');
   fs.mkdirSync(path.join(temp, '照合'), { recursive: true });
@@ -136,7 +135,7 @@ test('--temp は、名前の合う一時フォルダを空にして 確定した
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(temp, '確定した入力.json'), 'utf8')), JSON.parse(r.stdout));
 });
 
-test('--temp の誤りと、ほかの理由で止まるときは、フォルダの中身を残す', { skip: AJV_SKIP }, () => {
+test('--temp の誤りと、ほかの理由で止まるときは、フォルダの中身を残す', () => {
   const results = path.join(tmp, 'results', '2026-12-04-1030');
   const make = (name) => { const d = path.join(tmp, name); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, '残す.json'), '[]'); return d; };
   const good = make('checking-ui-against-design-md-keep');
@@ -195,7 +194,7 @@ test('readRequest は、依頼の文の語の有無で、終わり方、直し�
 // 依頼の文のファイルを書く
 const request = (name, text) => { const f = path.join(tmp, name); fs.writeFileSync(f, text); return f; };
 
-test('--request-file と --cwd と --temp は、最初の実行で、一時フォルダの中の依頼の文を読んでから空にし、作業のフォルダを --cwd から決める', { skip: AJV_SKIP }, () => {
+test('--request-file と --cwd と --temp は、最初の実行で、一時フォルダの中の依頼の文を読んでから空にし、作業のフォルダを --cwd から決める', () => {
   const temp = path.join(tmp, 'checking-ui-against-design-md-first');
   fs.mkdirSync(temp);
   const file = path.join(temp, '依頼の文.txt');
@@ -213,7 +212,7 @@ test('--request-file と --cwd と --temp は、最初の実行で、一時フ�
   assert.equal(JSON.parse(run(tmp, '--request-file', request('既定.txt', '突き合わせて'), '--cwd', proj).stdout).終わり方, '報告まで');
 });
 
-test('--request-file の語「入口」は、調べる範囲がファイルのパスのときだけ使い、調べ直しで範囲がないときは前の回の値を使う', { skip: AJV_SKIP }, () => {
+test('--request-file の語「入口」は、調べる範囲がファイルのパスのときだけ使い、調べ直しで範囲がないときは前の回の値を使う', () => {
   fs.mkdirSync(path.join(proj, 'src'), { recursive: true });
   fs.writeFileSync(path.join(proj, 'src', 'App.tsx'), 'x');
   const entry = (text, ...a) => { const r = run(tmp, '--request-file', request('入口.txt', text), '--cwd', proj, ...a); assert.equal(r.status, 0, r.stderr); return JSON.parse(r.stdout).入口のファイルか; };
@@ -228,7 +227,7 @@ test('--request-file の語「入口」は、調べる範囲がファイルの�
   assert.equal(entry('src を調べ直して', '--results', results, '--range', 'src'), '入口のファイルでない');
 });
 
-test('--request-file の「直したファイル: 」は、調べ直しの直した画面のファイルになる', { skip: AJV_SKIP }, () => {
+test('--request-file の「直したファイル: 」は、調べ直しの直した画面のファイルになる', () => {
   const results = path.join(tmp, 'results', '2026-12-04-1030');
   for (const [text, fixed] of [['直したファイル: /p/a.tsx、/p/b.css', ['/p/a.tsx', '/p/b.css']], ['直したファイル: なし', []]]) {
     const r = run(tmp, '--request-file', request('調べ直し.txt', text), '--cwd', proj, '--results', results);

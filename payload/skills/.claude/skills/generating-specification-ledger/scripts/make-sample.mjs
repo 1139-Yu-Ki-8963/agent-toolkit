@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 見本を作るコマンドが実行する。架空の貸出業務の文書、コード、テスト(7 機能)を一時のフォルダに書き、このスキルのスクリプト(解析、番号の振り、番号でつなぐ、承認の反映、書き出し)を流して、見本の仕様管理票(spec.db、spec.sql、仕様管理票.html)を <見本のフォルダ>/仕様管理/ に、総合テストをまだ書いていないプロジェクトの仕様管理票.html を <見本のフォルダ>/総合テストが対象外/ に、チャットへの表示の見本(.txt)を <見本のフォルダ> の直下に書く。日時の欄と承認した人の名前には決まった文字列を入れ、何度流しても同じ中身にする
 // 引数: "<見本のフォルダ>"
-// 読むもの: このスキルの scripts/ のスクリプトと、scripts/tests/sample-project.mjs が書く架空の見本、../references/承認の候補の一覧.schema.json、../references/組の一覧.schema.json、../.tools/node_modules(Ajv 一式。環境変数 SKILL_DATA_CHECK_TOOLS があるときはそのフォルダの node_modules)
+// 読むもの: このスキルの scripts/ のスクリプトと、scripts/tests/sample-project.mjs が書く架空の見本、../references/承認の候補の一覧.schema.json、../references/組の一覧.schema.json
 // 書くもの: <見本のフォルダ>/仕様管理/spec.db、spec.sql、仕様管理票.html、<見本のフォルダ>/総合テストが対象外/仕様管理票.html、<見本のフォルダ>/仕様管理票を作りました.txt、承認の候補を組に分けました.txt。環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 は見本を書き、確かめに合った。1 は見本を書けないか、見本が確かめに合わない。2 は引数の誤り。5 は node:sqlite を使えない
 import スキル from '../../共通/scripts/スキル.js';

@@ -1,13 +1,13 @@
 -- 目的: 一式の設定のファイルの形と値を確かめ、外れを全件出す
 -- 使い方: node ../共通/scripts/shared/書き出す.mjs 決まり/一式の設定.sql 設定:=<一式の設定のファイル> 一式:=<一式のフォルダ>。render-page.sql は、この決まりを先に読む
 -- 読むもの: 一式の設定、references/一式の設定.schema.json、一式のフォルダの中の名前(ファイルの中身は開かない。secrets の中は一覧しない)
--- 終了コード: 0 は外れなし。1 は外れがあるか、読めないか、Ajv がない。2 は引数の誤り
+-- 終了コード: 0 は外れなし。1 は外れがあるか、読めないか。2 は引数の誤り
 -- 先に: PCのパス.sql
 -- 2 つ以上の step が使う理由: 書く前と書いたあとの確かめ
 CREATE TABLE 要る入力(名前 TEXT);
 CREATE TABLE 場 AS SELECT *, replace(実体(kit), '\', '/') AS 根, ltrim(全文(conf), char(65279)) AS 字 FROM (SELECT max(値) FILTER (WHERE 名前 = '設定') AS conf, max(値) FILTER (WHERE 名前 = '一式') AS kit, max(値) FILTER (WHERE 名前 = 'スキルのフォルダ') AS skill FROM 値);
 CREATE TABLE 形 AS SELECT 形の外れ(skill || '/references/一式の設定.schema.json', conf) AS r, 読み解く(字) AS j FROM 場 WHERE ifnull(conf, '') <> '' AND フォルダか(根);
--- Ajv を読めないときの文は「理由:」と「ユーザーが次にすること:」を持つ
+-- 形を確かめられないときの文は「理由:」と「ユーザーが次にすること:」を持つ
 CREATE TABLE 止まった AS SELECT iif(案内, substr(m, 5, 案内 - 4), '一式の設定を確かめられない(' || m || ')。') AS 理由, iif(案内, substr(m, 案内 + 14), '一式の設定のファイルとスキルのフォルダを読めるかを確かめてから、もう一度頼む。') AS 次 FROM (SELECT m, iif(m GLOB '理由: *', instr(m, '。ユーザーが次にすること: '), 0) AS 案内 FROM (SELECT r ->> '$.lines[0]' AS m FROM 形 WHERE r ->> 'code' = 2 AND j IS NOT NULL));
 -- 設定の値を、欄の場所(ptr)と、その 1 つ上の場所(親)を持つ行にする。形が違う設定でも、後の確かめが止まらない
 CREATE TABLE 節 AS WITH 木 AS (SELECT t.* FROM 形, json_tree(j) t), 下(id, 親, k, ptr, type, v) AS (

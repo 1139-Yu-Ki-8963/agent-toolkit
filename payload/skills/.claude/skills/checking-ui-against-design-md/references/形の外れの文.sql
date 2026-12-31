@@ -1,4 +1,4 @@
--- 形の外れを、直し方が分かる件に絞り、日本語の文にする。入力「外れ」は Ajv の外れの配列 [{種, 場, 形, 限, i, j, 文}](種は keyword、場は instancePath、形は schemaPath、限と i と j は params の値、文は 確かめる.mjs の describeError の文)。anyOf の外れは、選べる形の数だけ外れを並べるので、選べる形の型の外れを除き、同じ場所かその下にほかの外れが残るときは、anyOf の外れも除く。json-files.mjs の shapeProblems が渡して流す
+-- 形の外れを、直し方が分かる件に絞り、日本語の文にする。入力「外れ」は 形の制約が返す外れの配列 [{種, 場, 形, 限, i, j, 文}](種は keyword、場は instancePath、形は schemaPath、限と i と j は params の値、文は 確かめる.mjs の describeError の文)。anyOf の外れは、選べる形の数だけ外れを並べるので、選べる形の型の外れを除き、同じ場所かその下にほかの外れが残るときは、anyOf の外れも除く。json-files.mjs の shapeProblems が渡して流す
 -- 任意の入力「読んだ」は、json-files.mjs の readShaped が読んだあとに渡す事実 {道, ファイル名, 形, 書く元, 誤り(JSON として読めないときの 1 行目), 外れの数, 外れの並び(理由に並べる 1 行)}。問題は、JSON として読めない(終了 2)か、形に合わない(終了 1)。直し方は、ユーザーが次にすること
 CREATE TABLE 要る入力(名前 TEXT);
 INSERT INTO 要る入力 VALUES('外れ');

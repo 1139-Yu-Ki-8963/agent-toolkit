@@ -9,7 +9,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createLedger } from '../../../共通/scripts/台帳の部品.mjs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { inputArgs, runScript } from './pipeline-helper.mjs';
 import test from 'node:test';
 import { put, tmpDir, writeLoanSample } from './ledger-fixture.mjs';
@@ -18,8 +17,7 @@ import { fileURLToPath } from 'node:url';
 const RULES = fileURLToPath(new URL('../決まり/書いた設定.sql', import.meta.url));
 const judgeSetting = (...a) => runScript('../../共通/scripts/shared/確かめる.mjs', [RULES, ...a]);
 
-// Ajv を使う処理を通るので、.tools/ に Ajv 一式がそろわないときは飛ばす
-test('check-inputs', { skip: AJV_SKIP }, async () => {
+test('check-inputs', async () => {
 const tmp = tmpDir('check-inputs-');
 try {
   const root = path.join(tmp, 'p');

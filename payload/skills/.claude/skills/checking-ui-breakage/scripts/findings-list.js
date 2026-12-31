@@ -10,7 +10,8 @@ const fs = require('fs');
 const path = require('path');
 const { KINDS } = require('./measure-breaks.js');
 const { judgeStage } = require('./judge-stage.js');
-const { SARIFの形, SARIFの版 } = require('../../共通/scripts/shared/決まった値.mjs');
+const { SARIFの形 } = require('../../共通/scripts/shared/SARIFの形.mjs');
+const { SARIFの版 } = require('../../共通/scripts/shared/決まった値.mjs');
 
 const TOOLS = path.resolve(__dirname, '..', '.tools');
 const LEVELS = { '使う人が困る': 'error', '読みにくい': 'warning', '気になる': 'note', '決める': 'note' };

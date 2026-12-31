@@ -12,7 +12,6 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { launch, loadPlaywright } from './visual-check.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -24,7 +23,7 @@ const pw = loadPlaywright();
 let browser = null;
 let why = pw ? '' : 'Playwright がない';
 if (pw) { try { browser = await launch(pw); } catch (e) { why = 'ブラウザを起動できない(' + e.message + ')'; } }
-const skip = AJV_SKIP || (browser ? false : '飛ばした: ' + why);
+const skip = browser ? false : '飛ばした: ' + why;
 test.after(async () => { if (browser) await browser.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 const sample = (n) => path.join(here, '種類の見本', n);
 const run = (script, json, out) => { const r = spawnSync(process.execPath, [...script, json, out].concat(script === render ? ['--yes'] : []), { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return out; };

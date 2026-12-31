@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 // 目的: 入力の定義の JSON を確かめ、定義のパスの形に、業務のページと業務の名前から決めた値を当てて、読むファイルと見出し(確定した置き場)と、工程のテストの決めごとを確定する。読む範囲を、実行者の選び方で変えないようにする。
 // 引数: "<一時フォルダのパス>" "<作業フォルダ>" "<この定義のファイル>" "<業務の名前>" "<工程(結合か総合)>" [--request "<依頼の文面>"] [--value "{名前}=中身"]...
-// 読むもの: 入力の定義、資料のフォルダの下のファイル、assets/シナリオに要る情報の項目.json、../共通/assets/テストの決めごと.json、この 3 つの形のファイル(references/ の下の、同じ名前の .schema.json)、確かめる.mjs が読む Ajv 一式、<一時フォルダのパス>/値の選び.json(実行者が候補から選んだ値。[{"値": "{名前}", "選び": [{"中身": "…", "使う": "はい|いいえ", "理由": "…", "根拠": [{"ファイル": "…", "行": 1}]}]}])
+// 読むもの: 入力の定義、資料のフォルダの下のファイル、assets/シナリオに要る情報の項目.json、../共通/assets/テストの決めごと.json、この 3 つの形のファイル(references/ の下の、同じ名前の .schema.json)、<一時フォルダのパス>/値の選び.json(実行者が候補から選んだ値。[{"値": "{名前}", "選び": [{"中身": "…", "使う": "はい|いいえ", "理由": "…", "根拠": [{"ファイル": "…", "行": 1}]}]}])
 // 書くもの: 確定できたときだけ <一時フォルダのパス>/置き場.json。標準出力に、確定した結果か、選ぶ候補の JSON を 1 つ出す
-// 終了コード: 0 は確定した。1 は定義に外れがある(全件を標準エラーに出す)。6 は値の選びに外れがある(実行者が値の選び.json を直す。全件を標準エラーに出す)。2 は引数の誤りか、定義かスキルのファイルか Ajv 一式を読めない。3 は実行者が値を候補から選ぶ必要がある(標準出力に候補)。4 はチャットで渡す値が足りない(標準出力に名前)。5 は無いと止める情報の資料が無い
+// 終了コード: 0 は確定した。1 は定義に外れがある(全件を標準エラーに出す)。6 は値の選びに外れがある(実行者が値の選び.json を直す。全件を標準エラーに出す)。2 は引数の誤りか、定義かスキルのファイルを読めない。3 は実行者が値を候補から選ぶ必要がある(標準出力に候補)。4 はチャットで渡す値が足りない(標準出力に名前)。5 は無いと止める情報の資料が無い
 import スキル from '../../共通/scripts/スキル.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describeError, judgeSync, runShape as checkShape } from '../../共通/scripts/shared/確かめる.mjs';
-import { loadAjv } from '../../共通/scripts/shared/確かめる.mjs';
+import { 形を組む } from '../../共通/scripts/shared/確かめる.mjs';
 import { placesToHeadings, readHeadings, resolvePlace } from './places-to-headings.mjs';
 import { cleanValue } from './read-request.mjs';
 import { 止まる文 } from '../../共通/scripts/shared/止まる文.mjs';
@@ -124,17 +124,13 @@ function pageTitle(file) {
 // 読むファイルの合否を、読むファイルの確かめ.sql に決めさせる。facts は、その段で調べた事実(中身で渡す)
 const judgeFiles = (business, facts, values = {}) => judgeSync({ 守る: ['探し'], rules: fileURLToPath(new URL('決まり/読むファイルの確かめ.sql', import.meta.url)), inputs: { 業務: { 値: business }, ...Object.fromEntries(Object.entries(facts).map(([k, v]) => [k, { 中身: v }])), ...Object.fromEntries(Object.entries(values).map(([k, v]) => [k, { 値: String(v) }])) } });
 
-// 入力の定義が形のファイルに合わない所を、Ajv の外れの全件で返す(止めるかは 読むファイルの確かめ.sql が決める)
+// 入力の定義が形のファイルに合わない所を、形の制約の外れの全件で返す(止めるかは 読むファイルの確かめ.sql が決める)
 function shapeOf(def) {
-  let check;
+  let 調べる;
   try {
-    const { Ajv, addFormats, ajvKeywords } = loadAjv();
-    const ajv = new Ajv({ strict: true, allErrors: true });
-    addFormats(ajv);
-    ajvKeywords(ajv);
-    check = ajv.compile(JSON.parse(fs.readFileSync(スキル.part(path.join(REF, '入力の定義.schema.json')), 'utf8')));
-  } catch (e) { die(2, `入力の定義の形を確かめられない(${e.message})`, '前提ツールの ajv、ajv-formats、ajv-keywords があるかを確かめてから、もう一度実行する'); }
-  return check(def) ? [] : check.errors.map((e) => ({ 種: e.keyword, 道: e.instancePath, 余分: e.params.additionalProperty ?? null, 文: describeError(e) }));
+    調べる = 形を組む(JSON.parse(fs.readFileSync(スキル.part(path.join(REF, '入力の定義.schema.json')), 'utf8')));
+  } catch (e) { die(2, `入力の定義の形を確かめられない(${e.message})`, 'スキルを入れ直してから、もう一度実行する'); }
+  return 調べる(def).外れ.map((e) => ({ 種: e.keyword, 道: e.instancePath, 余分: e.params.additionalProperty ?? null, 文: describeError(e) }));
 }
 
 // 定義を確かめる(合否は 決まり/入力の定義の確かめ.sql が決める)。ここでは、資料ごとに、当たったファイルの件数と、見出しの外れだけを調べる

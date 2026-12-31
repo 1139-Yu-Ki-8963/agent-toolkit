@@ -12,7 +12,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', '../../共通/scripts/build-preparation-info.mjs');
@@ -22,7 +21,7 @@ after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const run = (...a) => spawnSync(process.execPath, [script, '--write', ...a], { encoding: 'utf8' });
 const hasTools = fs.existsSync(path.join(here, '..', '..', '.tools', 'node_modules', 'minisearch'));
 
-test('書く、同じなら書かない、違えば 4、--overwrite と --written で書く', { skip: AJV_SKIP || !hasTools }, () => {
+test('書く、同じなら書かない、違えば 4、--overwrite と --written で書く', { skip: !hasTools }, () => {
   const e2e = path.join(tmp, 'repo', 'e2e');
   fs.mkdirSync(e2e, { recursive: true });
   const draft = path.join(tmp, 'd.json');
@@ -86,7 +85,7 @@ test('下書きが形に合わないときと引数の誤りは 2 で、理由�
   assert.equal(run(draft, path.join(tmp, 'r2', 'e2e'), '結合').status, 2);
 });
 
-test('前の版が空の字で書いた値を持つ下書きでも止まらず、埋めて書き、空の字の欄を警告に出す', { skip: AJV_SKIP || !hasTools }, () => {
+test('前の版が空の字で書いた値を持つ下書きでも止まらず、埋めて書き、空の字の欄を警告に出す', { skip: !hasTools }, () => {
   const e2e = path.join(tmp, 'old', 'e2e');
   fs.mkdirSync(e2e, { recursive: true });
   const old = structuredClone(sample);

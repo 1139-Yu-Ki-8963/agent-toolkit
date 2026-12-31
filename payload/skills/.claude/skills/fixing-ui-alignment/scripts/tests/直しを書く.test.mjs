@@ -1,14 +1,13 @@
 #!/usr/bin/env node
 // 目的: 直しを書く.mjs の動作(案、書く、確かめる)と、その中の関数を確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上のフォルダのスクリプトと、同じフォルダの sample-project.mjs、ajv-skip.mjs
+// 読むもの: 1 つ上のフォルダのスクリプトと、同じフォルダの sample-project.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わりに消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { project, row, CHANGES } from './sample-project.mjs';
 import { appendApproval, approvalFile, forbiddenIn, usersOf, variablesIn } from '../../../共通/scripts/直しを書く.mjs';
 import os from 'node:os';
@@ -16,7 +15,7 @@ import path from 'node:path';
 
 // ---- 元の build-fix-plan.test.mjs
 {
-const skip = AJV_SKIP;
+const skip = false;
 const plan = (options, form, body, before = () => {}) => { const p = project(options); try { before(p); assert.equal(p.select().status, 0); p.form(form(p)); body(p.run('../../共通/scripts/直しを書く.mjs', '整列', '案', p.tmp), p); } finally { p.close(); } };
 
 test('直しの案を書き、画面のファイルは書き換えない', { skip }, () => plan({ reply: '1、2、3、4 を直して' }, () => ({ fixes: [1, 2, 3, 4].map((n) => row(n)), human: [] }), (r, p) => {
@@ -56,7 +55,7 @@ test('書き換えるファイルも、直さないずれもないときは、�
 
 // ---- 元の write-fixes.test.mjs
 {
-const skip = AJV_SKIP;
+const skip = false;
 const ready = (reply, numbers, body) => { const p = project({ reply }); try { assert.equal(p.select().status, 0); p.form({ fixes: numbers.map((n) => row(n)), human: [] }); const r = p.run('../../共通/scripts/直しを書く.mjs', '整列', '案', p.tmp); assert.equal(r.status, 0, r.stderr); body(p); } finally { p.close(); } };
 
 test('選ばれたずれの行だけが変わり、ほかの行は直す前と同じ', { skip }, () => ready('1、3 を直して。4 は直さない(理由)', [1, 3], (p) => {
@@ -110,14 +109,14 @@ test('承認の記録は、前の件を残して追記し、承認した中身�
 {
 const wrote = (body) => { const p = project({ reply: '1 を直して。4 は直さない(理由)' }); try { assert.equal(p.select().status, 0); p.form({ fixes: [row(1)], human: [] }); assert.equal(p.run('../../共通/scripts/直しを書く.mjs', '整列', '案', p.tmp).status, 0); assert.equal(p.run('../../共通/scripts/直しを書く.mjs', '整列', '書く', p.tmp).status, 0); body(p, () => p.run('../../共通/scripts/直しを書く.mjs', '整列', '確かめる', p.tmp)); } finally { p.close(); } };
 
-test('書いたとおりなら 0', { skip: AJV_SKIP }, () => wrote((p, check) => { const r = check(); assert.equal(r.status, 0, r.stderr); }));
-test('画面のファイルが変わったか消えたら 1', { skip: AJV_SKIP }, () => wrote((p, check) => {
+test('書いたとおりなら 0', () => wrote((p, check) => { const r = check(); assert.equal(r.status, 0, r.stderr); }));
+test('画面のファイルが変わったか消えたら 1', () => wrote((p, check) => {
   fs.appendFileSync(p.css, ' ');
   assert.match(check().stderr, /この回に書いた中身と違う/);
   fs.rmSync(p.css);
   assert.equal(check().status, 1);
 }));
-test('直さないと決めたずれか、承認の件がなければ 1', { skip: AJV_SKIP }, () => wrote((p, check) => {
+test('直さないと決めたずれか、承認の件がなければ 1', () => wrote((p, check) => {
   const file = `${p.app}/ui-check-results/整列の直しの承認の記録.json`, record = JSON.parse(fs.readFileSync(file, 'utf8'));
   record.記録[0].ファイル = [];
   p.put(file, record);
@@ -129,7 +128,7 @@ test('直さないと決めたずれか、承認の件がなければ 1', { skip
 
 // ---- 元の approval-record.test.mjs
 {
-test('同じ承認は同じ識別を持ち、形に外れた記録には追記しない', { skip: AJV_SKIP }, () => {
+test('同じ承認は同じ識別を持ち、形に外れた記録には追記しない', () => {
   const p = project({ reply: '4 は直さない(理由)' });
   try {
     assert.equal(p.select().status, 0);

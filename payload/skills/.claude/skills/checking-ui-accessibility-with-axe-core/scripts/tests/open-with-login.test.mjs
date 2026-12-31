@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: パスで頼まれた画面の URL の作り方、別の画面と権限の誤りの画面の扱い、e2e/ の利用者を順に試すログイン、一時のテストの後始末が、指定どおりかを確かめる
 // 引数: なし
-// 読むもの: ../decide-inputs.mjs、../run-axe.mjs、../決まり/show-summary.sql、./make-e2e-folder.mjs、../../.tools/node_modules の playwright と chromium。これらが読む references/ と assets/ の形のファイルと部品、.tools/ の Ajv 一式を含む
+// 読むもの: ../decide-inputs.mjs、../run-axe.mjs、../決まり/show-summary.sql、./make-e2e-folder.mjs、../../.tools/node_modules の playwright と chromium。これらが読む references/ と assets/ の形のファイルと部品を含む
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -18,7 +18,6 @@ import { canLogin, listUsers, loginState, wrongScreen } from '../run-axe.mjs';
 import { TempError } from '../decide-inputs.mjs';
 import { inspectScreens } from '../run-axe.mjs';
 import { judgeSync } from '../../../共通/scripts/shared/確かめる.mjs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { makeE2e } from './make-e2e-folder.mjs';
 
 const skill = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -38,7 +37,7 @@ function write(dir, file, text) {
   fs.writeFileSync(path.join(dir, file), text);
 }
 
-test('パスの画面は、稼働中の URL の後ろにつなぐ URL と、サーバーの先頭から解く URL の両方を持つ', { skip: AJV_SKIP }, () => {
+test('パスの画面は、稼働中の URL の後ろにつなぐ URL と、サーバーの先頭から解く URL の両方を持つ', () => {
   const e2e = makeE2e(path.join(tmp, 'e2e-base'), 'http://127.0.0.1:4000/app/');
   const inputs = decide({ url: ['/orders', 'http://example.com/x'], e2e });
   assert.deepEqual(inputs.画面, [
@@ -125,7 +124,7 @@ async function withApp(run) {
 
 const inputsFor = (screens, e2e) => ({ ツールのフォルダ: tools, 画面の大きさ: { 幅: 1280, 高さ: 800 }, 検査したタグ: ['wcag2a'], ログインの状態: null, e2eのフォルダ: e2e, 一時フォルダ: tmp, 画面: screens });
 
-test('パスで頼まれた画面は、別の画面と権限の誤りの画面を開けなかったにする', { skip: AJV_SKIP || SKIP }, async () => {
+test('パスで頼まれた画面は、別の画面と権限の誤りの画面を開けなかったにする', { skip: SKIP }, async () => {
   await withApp(async (base) => {
     const { screens } = await inspectScreens(inputsFor([
       { id: 'S1', url: `${base}/orders`, パス: '/orders' },
@@ -139,7 +138,7 @@ test('パスで頼まれた画面は、別の画面と権限の誤りの画面�
   });
 });
 
-test('ログインの画面が出たら利用者を順に試し、開けた利用者で検査する', { skip: AJV_SKIP || SKIP }, async () => {
+test('ログインの画面が出たら利用者を順に試し、開けた利用者で検査する', { skip: SKIP }, async () => {
   await withApp(async (base) => {
     const calls = [];
     const deps = {

@@ -14,7 +14,7 @@ CREATE VIEW 止まり(場所, 理由, 直し方) AS
   UNION ALL SELECT 'shape', 道 || ' が形のファイルに合わない(' || 頭 || ')。', 作り直し FROM 材 WHERE 段 = '形' AND コード NOT IN (0, 2)
   UNION ALL SELECT 'shape', 道 || ' の引用の番号が、引用の一覧と合わない(' || 頭 || ')。', 作り直し FROM 材 WHERE 段 = '引用' AND 数 > 0
   UNION ALL SELECT CASE コード WHEN 2 THEN 'read' ELSE 'shape' END, '書いた ' || 道 || ' が形のファイルに合わない(' || 頭 || ')。',
-    CASE WHEN regexp('Ajv を入れていない|Ajv 一式を読めない', 頭) THEN '前提ツールを入れてよいかを 1 回だけ聞き、入れて、同じコマンドを実行し直して続ける(SKILL.md の step 1-2 から step 1-4)。' WHEN コード = 2 THEN '挙がったファイルを読めるかを確かめてから、もう一度実行する。' ELSE '外れの行が挙げる欄の値を、その値の元の JSON で直してから、もう一度実行する。' END
+    CASE WHEN コード = 2 THEN '挙がったファイルを読めるかを確かめてから、もう一度実行する。' ELSE '外れの行が挙げる欄の値を、その値の元の JSON で直してから、もう一度実行する。' END
     FROM 材 WHERE 段 = '書いた' AND コード <> 0;
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
   SELECT 場所, 理由, 直し方, iif((SELECT 中身 ->> '$."呼び元"' FROM ファイル WHERE 名前 = '材料') IS '測定の事実', 1, 2) FROM 止まり;

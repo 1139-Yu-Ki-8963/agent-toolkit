@@ -29,7 +29,7 @@ let runner;
 try { runner = JSON.parse(fs.readFileSync(path.join(HERE, 'runner.json'), 'utf8')); } catch (e) { fail(`${slash(path.join(HERE, 'runner.json'))} を読めない(${e.message})`, RERUN); }
 let schema;
 try { schema = JSON.parse(fs.readFileSync(path.join(HERE, 'runner.schema.json'), 'utf8')); } catch (e) { fail(`${slash(path.join(HERE, 'runner.schema.json'))} を読めない(${e.message})`, RERUN); }
-// このファイルは Ajv のないプロジェクトの中で動くので、形のファイルが使う語だけを、Node の node:sqlite で確かめる。知らない語は、確かめたことにしないために、外れとして返す
+// このファイルは、このスキルのないプロジェクトの中で動くので、形のファイルが使う語だけを、Node の node:sqlite で確かめる。知らない語は、確かめたことにしないために、外れとして返す
 // 引数は順に、形、値、どのオブジェクトにもある欄の名前(Node 22.13 の node:sqlite は番号つきの引数を順に渡せないので、番号なしの ? を 1 回ずつ使う)。外れを、値をたどる順に初めの 3 件だけ返す
 const SHAPE_SQL = `
 WITH RECURSIVE

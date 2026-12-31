@@ -12,7 +12,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', '../../共通/scripts/build-preparation-info.mjs');
@@ -21,7 +20,7 @@ const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-p
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const run = (...a) => spawnSync(process.execPath, [script, '--redraft', ...a], { encoding: 'utf8' });
 
-test('形に合う下書きは書き、2 回目は同じなので書かない', { skip: AJV_SKIP }, () => {
+test('形に合う下書きは書き、2 回目は同じなので書かない', () => {
   const e2e = path.join(tmp, 'a', 'e2e'); fs.mkdirSync(e2e, { recursive: true });
   const draft = path.join(tmp, 'a', '準備情報.json'); fs.copyFileSync(sample, draft);
   let r = run(draft, e2e);
@@ -33,7 +32,7 @@ test('形に合う下書きは書き、2 回目は同じなので書かない', 
   assert.deepEqual(JSON.parse(r.stdout).written, []);
 });
 
-test('形に合わない下書きは 1 で何も書かず、引数の誤りは 2', { skip: AJV_SKIP }, () => {
+test('形に合わない下書きは 1 で何も書かず、引数の誤りは 2', () => {
   const e2e = path.join(tmp, 'b', 'e2e'); fs.mkdirSync(e2e, { recursive: true });
   const draft = path.join(tmp, 'b', '準備情報.json'); fs.writeFileSync(draft, JSON.stringify({ meta: 1 }));
   const r = run(draft, e2e);

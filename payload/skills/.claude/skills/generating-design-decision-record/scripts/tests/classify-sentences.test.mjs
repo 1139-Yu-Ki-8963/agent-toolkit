@@ -7,7 +7,6 @@
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { ruleDocumentJson } from './step-json.mjs';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -36,14 +35,14 @@ const of = (text, o = {}, before = []) => {
 };
 const 案 = (text, o) => of(text, o).案;
 
-test('行 1: 前の文と同じ 6 文字以上の文は重複にし、5 文字の文と違う文は重複にしない', { skip: AJV_SKIP }, () => {
+test('行 1: 前の文と同じ 6 文字以上の文は重複にし、5 文字の文と違う文は重複にしない', () => {
   const seen = ['ボタンは青にする。', '青にする。'];
   assert.deepEqual(of('- ボタンは、青にする', {}, seen).重複元, { doc: 1, 番号: 1 });
   assert.equal(of('青にする', {}, seen).重複元, null);
   assert.equal(of('ボタンは赤にする。', {}, seen).重複元, null);
 });
 
-test('数の意味を変える小数点と不等号が違う文は重複にせず、タグだけの行は候補にも強さの語の行にもせず、コメントと画像を持つ文の引用は本文にある', { skip: AJV_SKIP }, () => {
+test('数の意味を変える小数点と不等号が違う文は重複にせず、タグだけの行は候補にも強さの語の行にもせず、コメントと画像を持つ文の引用は本文にある', () => {
   for (const [a, b] of [['比は 4.5:1 以上にする。', '比は 45:1 以上にする。'], ['行間は 1.5em にする。', '行間は 15em にする。'], ['字間は -1px にする。', '字間は 1px にする。'], ['幅は > 320px にする。', '幅は < 320px にする。']]) assert.equal(of(b, {}, [a]).重複元, null, a);
   const html = path.join(D, 'b.html');
   fs.writeFileSync(html, '<span title="禁止"></span>\n<p>本文の色は<!-- x -->青にすること。</p>\n<p>見本は<img src="a.png" alt="青の見本">にすること。</p>\n');
@@ -53,25 +52,25 @@ test('数の意味を変える小数点と不等号が違う文は重複にせ�
   for (const c of doc.candidates) assert.ok(norm(doc.texts[0].text).includes(norm(c.text)), c.text);
 });
 
-test('行 2:強さの語がなく「か」で終わる文と表の行は点検の問いにする', { skip: AJV_SKIP }, () => {
+test('行 2:強さの語がなく「か」で終わる文と表の行は点検の問いにする', () => {
   assert.equal(案('ボタンは押せるか。'), '決まりでない: 点検の問い');
   assert.equal(案('| 1 | ボタンは押せるか |', { 表: true }), '決まりでない: 点検の問い');
   assert.notEqual(案('必ず確かめるべきか。'), '決まりでない: 点検の問い');
   assert.notEqual(案('| ボタンは押せるか | はい |', { 表: true }), '決まりでない: 点検の問い');
 });
 
-test('行 3: 画面の外の語を持つ文は、入れなかった決まりにする', { skip: AJV_SKIP }, () => {
+test('行 3: 画面の外の語を持つ文は、入れなかった決まりにする', () => {
   assert.equal(案('権限は画面仕様に書くこと。'), '入れなかった決まり: DESIGN.md の規則を置く 8 個の節のどれにも当たらない');
   assert.notEqual(案('権限のない操作のボタンは隠すこと。'), '入れなかった決まり: DESIGN.md の規則を置く 8 個の節のどれにも当たらない');
 });
 
-test('行 4: 強さの語がなく言い切りでない文と「である」「ます」で終わる文は背景にし、強さの語か表の行は背景にしない', { skip: AJV_SKIP }, () => {
+test('行 4: 強さの語がなく言い切りでない文と「である」「ます」で終わる文は背景にし、強さの語か表の行は背景にしない', () => {
   for (const t of ['ボタンは操作の入口です。', 'ボタンの色の一覧', 'ボタンを青にします。', 'ボタンは入口である。', 'ボタンは青にしている。']) assert.equal(案(t), '決まりでない: 背景・由来', t);
   for (const t of ['ボタンは青にする。', 'ボタンは増やさない。', 'ボタンは 1 つにすること(例: 送信)。', '必ずボタンを青にします。']) assert.equal(案(t), '規則: Components', t);
   assert.equal(案('| ボタン | 青 |', { 表: true }), '規則: Components');
 });
 
-test('行 5: 文の語、近い見出しの語の順に、節の語の表を上の行から見る', { skip: AJV_SKIP }, () => {
+test('行 5: 文の語、近い見出しの語の順に、節の語の表を上の行から見る', () => {
   assert.equal(案('フォーカスの色を変える。'), '規則: Accessibility');
   assert.equal(案('エラーのメッセージの色を変える。'), '規則: Components');
   assert.equal(案('16進の色を直に書かない。'), '規則: Colors');
@@ -80,11 +79,11 @@ test('行 5: 文の語、近い見出しの語の順に、節の語の表を上�
   assert.equal(案('角丸にすること。', { 見出し: ['余白'] }), '規則: Shapes');
 });
 
-test('行 6: どれにも当たらない文は保留にする', { skip: AJV_SKIP }, () => {
+test('行 6: どれにも当たらない文は保留にする', () => {
   assert.equal(案('1 つにすること。'), '保留');
 });
 
-test('候補は、題名を除く見出しと表の行を持ち、同じ文書を 2 回流すと振り分けがバイトで同じになる', { skip: AJV_SKIP }, () => {
+test('候補は、題名を除く見出しと表の行を持ち、同じ文書を 2 回流すと振り分けがバイトで同じになる', () => {
   const md = path.join(D, 'a.md');
   fs.writeFileSync(md, '# 色の題名\n\n## 余白\n\n1 つにすること。\n\n| 項目 | 問い |\n| --- | --- |\n| 1 | 押せるか。次もよいか |\n');
   const doc = ruleDocument.read([md], 'a');
@@ -105,7 +104,7 @@ test('HTML のページも、上の見出しと表の行を持つ', () => {
   assert.deepEqual(c.map((x) => [x.text.replace(/\s+/g, ' '), x.見出し, x.表]), [['1 つにすること。', ['余白'], false], ['あ 押せるか', ['余白'], true]]);
 });
 
-test('行 0: 見出しの行は、強さの語を持っていても決まりでない(目次・案内)にし、下の同じ文の重複元にしない', { skip: AJV_SKIP }, () => {
+test('行 0: 見出しの行は、強さの語を持っていても決まりでない(目次・案内)にし、下の同じ文の重複元にしない', () => {
   assert.equal(案('必須の項目の色', { 見出し行: true }), '決まりでない: 目次・案内');
   const md = path.join(D, 'h.md');
   fs.writeFileSync(md, '## ボタンの禁止事項\n\n- ボタンの禁止事項\n');

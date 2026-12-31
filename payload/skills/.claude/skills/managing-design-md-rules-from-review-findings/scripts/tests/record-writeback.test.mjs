@@ -11,7 +11,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { apply } from '../common.mjs';
 import { HERE, StopError, guardRecordLinks, guardRecordShape, readJson, readRecord, writeJson } from '../common.mjs';
 import { decisionRecord, writeProject } from '../make-sample.mjs';
@@ -75,7 +74,7 @@ function withRun(s) {
 
 const run = (s) => apply(s.project, s.rec, s.planPath, '2026-12-20');
 
-test('前の版の記録を読んで書き戻すと、新しい形になり、形と番号とつながりに合う', { skip: AJV_SKIP }, () => {
+test('前の版の記録を読んで書き戻すと、新しい形になり、形と番号とつながりに合う', () => {
   const s = withRun(setup(oldForm(fullRecord())));
   assert.match(run(s), /書き換えた/);
   const out = readJson(s.recordPath);
@@ -88,7 +87,7 @@ test('前の版の記録を読んで書き戻すと、新しい形になり、�
   assert.match(run(s), /変更なし/);
 });
 
-test('中身と合わない番号を持つ記録は、何も書かずに止まる', { skip: AJV_SKIP }, () => {
+test('中身と合わない番号を持つ記録は、何も書かずに止まる', () => {
   for (const edit of [(j) => { j.規則[1].出典.文 = '枠の色は緑'; }, (j) => { j.ルールの文書のトークン[0].番号 = 'T009'; }]) {
     const record = fullRecord();
     edit(record);
@@ -105,7 +104,7 @@ test('中身と合わない番号を持つ記録は、何も書かずに止ま�
   }
 });
 
-test('指す先のない番号を持つ記録は、何も書かずに止まる', { skip: AJV_SKIP }, () => {
+test('指す先のない番号を持つ記録は、何も書かずに止まる', () => {
   const record = fullRecord();
   record.部品[0].作り[0].部品の内容の番号 = `p-${'9'.repeat(16)}`;
   const s = withRun(setup(record));
@@ -114,7 +113,7 @@ test('指す先のない番号を持つ記録は、何も書かずに止まる',
   assert.equal(fs.readFileSync(s.recordPath, 'utf8'), before);
 });
 
-test('指摘を直して前の決定の根拠の行が変わったあとも書き戻し、書き戻しで加わった引用の外れでは止まる', { skip: AJV_SKIP }, () => {
+test('指摘を直して前の決定の根拠の行が変わったあとも書き戻し、書き戻しで加わった引用の外れでは止まる', () => {
   const good = fullRecord();
   const stale = fullRecord();
   stale.値[0].根拠.行 = 1;

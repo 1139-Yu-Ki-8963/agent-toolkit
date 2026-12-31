@@ -11,7 +11,6 @@ import path from 'node:path';
 import test from 'node:test';
 import { decide } from '../decide-inputs.mjs';
 import { SAMPLE } from '../make-sample.mjs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { runScript, tempDir } from './fixture.mjs';
 
 const project = path.join(SAMPLE, 'project');
@@ -34,7 +33,7 @@ test('e2e/ のファイルがないときは、何も書かずに終了コード
   assert.match(r.err, /ユーザーが次にすること: setting-up-e2e-test-harness/);
   assert.deepEqual(fs.readdirSync(tmp), []);
 });
-test('調べる範囲を書いて、終了コード 0 で終わる', { skip: AJV_SKIP }, (t) => {
+test('調べる範囲を書いて、終了コード 0 で終わる', (t) => {
   const tmp = tempDir(t);
   assert.equal(runScript('decide-inputs.mjs', '--tmp', tmp, '--project', project, '--screen', '/').code, 0);
   assert.equal(JSON.parse(fs.readFileSync(path.join(tmp, '調べる範囲.json'))).画面の一覧[0].名前, 'top');

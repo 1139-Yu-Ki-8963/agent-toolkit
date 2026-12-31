@@ -202,9 +202,6 @@ e2e/reports/会員の一覧.崩れの指摘の一覧.json の崩れが、直っ�
 | npm | 前提 | なし | なし | 1-4、4-4、6-1、6-2、6-7、7-3 |
 | playwright | スキルごとのツール | 1.65.1 | cli.js | 4-1、6-1、6-2、6-7、7-2 |
 | @playwright/browser-chromium | スキルごとのツール | 1.65.1 | install.js | 4-1、6-1、6-2、6-7、7-2 |
-| ajv | スキルごとのツール | 8.20.0 | dist/ajv.js | 2-4、3-2、4-2、4-6、4-9、5-2、6-2、8-1、8-6、8-7、8-9、9-7 |
-| ajv-formats | スキルごとのツール | 3.0.1 | dist/index.js | 8-6、8-9、9-7 |
-| ajv-keywords | スキルごとのツール | 5.1.0 | dist/index.js | 8-6、8-9、9-7 |
 | mustache | スキルごとのツール | 4.2.0 | mustache.js | 4-2 |
 | parse5 | スキルごとのツール | 8.1.1 | dist/index.js | 3-1、5-2 |
 | es-module-lexer | スキルごとのツール | 3.0.5 | dist/lexer.cjs | 3-1、3-2、5-2 |

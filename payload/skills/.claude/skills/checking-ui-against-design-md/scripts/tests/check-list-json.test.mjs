@@ -6,7 +6,6 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,9 +23,9 @@ function written() {
 const edit = (file, fn) => { const j = readJson(file); fn(j); fs.writeFileSync(file, JSON.stringify(j)); };
 const check = (c) => checkList(c.file, c.w.design, c.w.proj);
 
-test('書いた一覧は合格(終了コード 0)', { skip: AJV_SKIP }, () => assert.equal(check(written()).status, 0));
+test('書いた一覧は合格(終了コード 0)', () => assert.equal(check(written()).status, 0));
 
-test('必須の欄がない、書いていない欄がある、値の型が違う、番号の書式が違うときは、終了コード 1 で欄の場所を出す', { skip: AJV_SKIP }, () => {
+test('必須の欄がない、書いていない欄がある、値の型が違う、番号の書式が違うときは、終了コード 1 で欄の場所を出す', () => {
   const c = written();
   edit(c.file, (j) => { delete j.runs[0].results[0].message; });
   // 標準エラーの文に、外れた箇所か原因が出ることを確かめるため
@@ -46,7 +45,7 @@ test('必須の欄がない、書いていない欄がある、値の型が違�
   assert.equal(check(f).status, 1);
 });
 
-test('規則の番号が DESIGN.md にないと、終了コード 1 で、ruleId の場所を出す', { skip: AJV_SKIP }, () => {
+test('規則の番号が DESIGN.md にないと、終了コード 1 で、ruleId の場所を出す', () => {
   const c = written();
   edit(c.file, (j) => { j.runs[0].results[0].ruleId = 'Colors-99'; j.runs[0].tool.driver.rules[0].id = 'Colors-99'; });
   const x = check(c);
@@ -55,7 +54,7 @@ test('規則の番号が DESIGN.md にないと、終了コード 1 で、ruleId
   assert.match(x.stderr, /\/runs\/0\/results\/0\/ruleId: 値 Colors-99 が DESIGN.md に語としてない/);
 });
 
-test('引用が指摘の行にないと、終了コード 1 で場所を出す。複数行の引用と範囲の行の引用は合格', { skip: AJV_SKIP }, () => {
+test('引用が指摘の行にないと、終了コード 1 で場所を出す。複数行の引用と範囲の行の引用は合格', () => {
   const c = written();
   edit(c.file, (j) => { j.runs[0].results[0].locations[0].physicalLocation.region.snippet.text = 'ない引用'; });
   const x = check(c);
@@ -67,7 +66,7 @@ test('引用が指摘の行にないと、終了コード 1 で場所を出す�
   assert.equal(check(d).status, 0);
 });
 
-test('規則が消えた結果は番号の確かめから、前の回の写し(なくなった)は引用の確かめから外す', { skip: AJV_SKIP }, () => {
+test('規則が消えた結果は番号の確かめから、前の回の写し(なくなった)は引用の確かめから外す', () => {
   const c = written();
   edit(c.file, (j) => {
     const res = j.runs[0].results[0];
@@ -80,7 +79,7 @@ test('規則が消えた結果は番号の確かめから、前の回の写し(�
   assert.equal(check(c).status, 0);
 });
 
-test('一覧が読めないときは外れになり、理由を出す', { skip: AJV_SKIP }, () => {
+test('一覧が読めないときは外れになり、理由を出す', () => {
   const c = written();
   const x = checkList(path.join(c.w.base, 'ない.json'), c.w.design, c.w.proj);
   assert.equal(x.status, 1);

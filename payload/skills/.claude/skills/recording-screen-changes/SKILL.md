@@ -74,9 +74,6 @@ description: 画面のコードを直す作業の前と後に画面の写真を�
 | npm | 前提 | なし | なし | 1-4、3-1 |
 | pixelmatch | スキルごとのツール | 8.0.0 | `index.js` | 3-1 |
 | pngjs | スキルごとのツール | 7.0.0 | `lib/png.js` | 3-1 |
-| ajv | スキルごとのツール | 8.20.0 | `dist/ajv.js` | 2-3、3-1、3-2 |
-| ajv-formats | スキルごとのツール | 3.0.1 | `dist/index.js` | 2-3、3-1、3-2 |
-| ajv-keywords | スキルごとのツール | 5.1.0 | `dist/index.js` | 2-3、3-1、3-2 |
 
 `<アプリのリポジトリのパス>/e2e/node_modules` は、前提ツールの表に挙げず、step 3-1 のコマンドを初めて実行する前に見る。
 `node -p "const f=require('fs'),p=require('path');f.existsSync(p.join(process.argv[1],'package.json'))&&!f.existsSync(p.join(process.argv[1],'node_modules/e2e/package.json'))" "<アプリのリポジトリのパス>/e2e"` を実行し、出力が `true` のときは、中止せずに、次の質問を 1 回だけ出す。質問: <アプリのリポジトリのパス>/e2e に e2e のパッケージが入っていません。インストールしますか。`npm ci --cache ./.npm-cache`(package-lock.json がないときは `npm install --cache ./.npm-cache`)を <アプリのリポジトリのパス>/e2e で実行し、その下の node_modules/ に入ります。(1 つだけ選ぶ。選択肢にない回答: 同じ質問をもう一度表示する)

@@ -7,7 +7,6 @@
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { fullInput } from './helper.mjs';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -64,14 +63,14 @@ const values = (c) => JSON.parse(fs.readFileSync(path.join(c.tmp, '手順の進�
 const outOf = (r) => JSON.parse(r.stdout);
 const ran = (r) => outOf(r)['実行したコマンド'].map((x) => [x.step, x.終了コード]);
 
-test('流れ.md の step の番号の集合が、next.mjs の step の定義の番号の集合と同じ', { skip: AJV_SKIP }, () => {
+test('流れ.md の step の番号の集合が、next.mjs の step の定義の番号の集合と同じ', () => {
   const flow = headings(path.join(skill, 'assets', '手順の進め方', '流れ.md'));
   assert.equal(flow.length, 14);
   // 書いた順によらず、同じ集まりかを比べるため、並べ替える。
   assert.deepEqual([...flow].sort(), Object.keys(STEPS).sort());
 });
 
-test('step の定義の行き先は、すべて流れ.md の step か SKILL.md の step で、SKILL.md の step と流れ.md の step は重ならない', { skip: AJV_SKIP }, () => {
+test('step の定義の行き先は、すべて流れ.md の step か SKILL.md の step で、SKILL.md の step と流れ.md の step は重ならない', () => {
   const inSkill = new Set(headings(path.join(skill, 'SKILL.md')));
   for (const [n, d] of Object.entries(STEPS)) {
     assert.equal(inSkill.has(n), false, `step ${n} が SKILL.md にもある`);
@@ -81,7 +80,7 @@ test('step の定義の行き先は、すべて流れ.md の step か SKILL.md �
   for (const to of ['6-5', '6-7', '9-1', '9-6', '9-9']) assert.ok(STEPS[to] || inSkill.has(to), `行き先 ${to} が、どちらにもない`);
 });
 
-test('3-1 は確定した入力の書く先のフォルダと結果のフォルダを渡し、4-1 で止まる', { skip: AJV_SKIP }, () => {
+test('3-1 は確定した入力の書く先のフォルダと結果のフォルダを渡し、4-1 で止まる', () => {
   const c = setup({});
   const r = run(c, '3-1');
   assert.equal(r.status, 0, r.stderr);
@@ -89,7 +88,7 @@ test('3-1 は確定した入力の書く先のフォルダと結果のフォル�
   assert.deepEqual(calls(c)[0].args, ['../references/結果のフォルダを作る.sql', `書く先:=${c.root}/res`, `結果:=${c.root}/res`, `スキル:=${c.dir}`]);
 });
 
-test('5-1 は、終了コード 0 なら一覧を値にして 5-2 で止まり、0 件の終了コード 1 ならスクリプトの中止の 2 行を写す', { skip: AJV_SKIP }, () => {
+test('5-1 は、終了コード 0 なら一覧を値にして 5-2 で止まり、0 件の終了コード 1 ならスクリプトの中止の 2 行を写す', () => {
   let c = setup({ 'list-ui-files.js': [{ code: 0, stdout: '/a/x.tsx\n/a/y.css\n' }] });
   let r = run(c, '5-1');
   assert.equal(outOf(r)['次の step'], '5-2', r.stderr);
@@ -104,7 +103,7 @@ test('5-1 は、終了コード 0 なら一覧を値にして 5-2 で止まり�
   assert.equal(r.stderr, zero);
 });
 
-test('5-3 は組の JSON のファイルを渡し、5-4 と続けて、置く先の CSS のファイルを値にして 5-5 で止まる', { skip: AJV_SKIP }, () => {
+test('5-3 は組の JSON のファイルを渡し、5-4 と続けて、置く先の CSS のファイルを値にして 5-5 で止まる', () => {
   const c = setup({});
   const r = run(c, '5-3');
   assert.deepEqual(ran(r), [['5-3', 0], ['5-4', 0]]);
@@ -113,7 +112,7 @@ test('5-3 は組の JSON のファイルを渡し、5-4 と続けて、置く先
   assert.equal(values(c)['置く先の CSS のファイル'], 'src/global.css');
 });
 
-test('6-4 は、終了コード 1 で形の崩れたレビュアーを標準エラーから値にして 6-5 で止まり、0 なら 6-7、7-1、8-1、8-2、8-3、8-4、8-5 と続けて 8-6 で止まり、8-4 の書いた行のパスを一覧のファイルにする', { skip: AJV_SKIP }, () => {
+test('6-4 は、終了コード 1 で形の崩れたレビュアーを標準エラーから値にして 6-5 で止まり、0 なら 6-7、7-1、8-1、8-2、8-3、8-4、8-5 と続けて 8-6 で止まり、8-4 の書いた行のパスを一覧のファイルにする', () => {
   let c = setup({ '返り値の確かめ.sql': [{ code: 1, stderr: `${'X'}/1-2.json: 項目 file がない。直し方: 直す\n` }] });
   let r = run(c, '6-4');
   assert.equal(outOf(r)['次の step'], '6-5', r.stderr);
@@ -132,7 +131,7 @@ test('6-4 は、終了コード 1 で形の崩れたレビュアーを標準エ�
   assert.equal(calls(c)[4].args.some((a) => a.startsWith('測った=/')), false);
 });
 
-test('6-6 は、--retried を付けて形の崩れたレビュアーのファイルだけを確かめ、1 回目の外れは 6-5 へ戻し、2 回目の外れで、スクリプトの中止の 2 行を写して中止する(起動し直すのは 2 回まで)', { skip: AJV_SKIP }, () => {
+test('6-6 は、--retried を付けて形の崩れたレビュアーのファイルだけを確かめ、1 回目の外れは 6-5 へ戻し、2 回目の外れで、スクリプトの中止の 2 行を写して中止する(起動し直すのは 2 回まで)', () => {
   const twice = '理由: レビュアーの返り値が、起動し直しても決めた形と違う(X/1-2.json: まだ違う)。\nユーザーが次にすること: 突き合わせの委任の指示文を確かめてから、もう一度依頼する。\n';
   const c = setup({ '返り値の確かめ.sql': [{ code: 1, stderr: `X/1-2.json: まだ違う\n${twice}` }] });
   let r = run(c, '6-6', '--set', '形の崩れたレビュアー=[{"ファイル":"X/1-2.json","理由":"r"}]');
@@ -146,7 +145,7 @@ test('6-6 は、--retried を付けて形の崩れたレビュアーのファイ
   assert.equal(r.stderr, twice);
 });
 
-test('調べ直しのときも、6-7 のあとは 7-1 で一時フォルダだけを渡し、前の回との突き合わせと一覧の JSON の書き込みを、同じ並びで行う', { skip: AJV_SKIP }, () => {
+test('調べ直しのときも、6-7 のあとは 7-1 で一時フォルダだけを渡し、前の回との突き合わせと一覧の JSON の書き込みを、同じ並びで行う', () => {
   const c = setup({ 'compare-findings.mjs': [{ code: 0, stdout: `${JSON.stringify({ ...COUNTS, fixed: [1] })}\n` }], 'HTMLを作る.mjs': [{ code: 0, stdout: '書いた: R/a.html\n' }] }, { 調べ直しか: '調べ直し', 書く先のフォルダ: 'R/調べ直し-2', '前の回の一覧の json': 'R/指摘の一覧.json', '画面のパスの一覧': ['http://localhost:3000/'] });
   fs.writeFileSync(path.join(c.tmp, '測った値.json'), '[]');
   const r = run(c, '6-7');
@@ -157,7 +156,7 @@ test('調べ直しのときも、6-7 のあとは 7-1 で一時フォルダだ�
   assert.ok(calls(c)[3].args.includes(`測った=${path.join(c.tmp, '測った値.json')}`));
 });
 
-test('定義のない CSS の変数の案だけのとき(終了コード 5)は、6-4 は 6-5 へ、6-6 は 6-7 へ進む', { skip: AJV_SKIP }, () => {
+test('定義のない CSS の変数の案だけのとき(終了コード 5)は、6-4 は 6-5 へ、6-6 は 6-7 へ進む', () => {
   const c = setup({ '返り値の確かめ.sql': [{ code: 5, stderr: 'X/1-2.json: 1 件目の fix_after が、定義のない CSS の変数 --x を書く。直し方: 直す\n' }] });
   let r = run(c, '6-4');
   assert.equal(r.status, 0, r.stderr);
@@ -167,7 +166,7 @@ test('定義のない CSS の変数の案だけのとき(終了コード 5)は�
   assert.deepEqual(ran(r).slice(0, 2), [['6-6', 5], ['6-7', 0]]);
 });
 
-test('8-7 は、次に行うこと.sql の「次に行うこと」で、9-1、9-6、9-9 のどれかで止まり、直した行の番号を値にする', { skip: AJV_SKIP }, () => {
+test('8-7 は、次に行うこと.sql の「次に行うこと」で、9-1、9-6、9-9 のどれかで止まり、直した行の番号を値にする', () => {
   for (const [todo, to] of [['指摘を直す', '9-1'], ['直した行を直す', '9-6'], ['終える', '9-9']]) {
     const c = setup({ '次に行うこと.sql': [{ code: 0, stdout: `${JSON.stringify({ 次に行うこと: todo, 直した行の番号: [4] })}\n` }] });
     const r = run(c, '8-7');
@@ -179,7 +178,7 @@ test('8-7 は、次に行うこと.sql の「次に行うこと」で、9-1、9-
   }
 });
 
-test('--set の値の名前の書き違いと、決めた形と違う値は、step を実行せずに終了コード 2', { skip: AJV_SKIP }, () => {
+test('--set の値の名前の書き違いと、決めた形と違う値は、step を実行せずに終了コード 2', () => {
   for (const bad of ['起動し直した回=1', '画面のファイルの一覧=x', '調べ直しか=たぶん']) {
     const c = setup({});
     const r = run(c, '3-1', '--set', bad);
@@ -190,7 +189,7 @@ test('--set の値の名前の書き違いと、決めた形と違う値は、st
   }
 });
 
-test('スクリプトが中止の 2 行を出して止まると、その 2 行を写して終了コード 1 で中止する', { skip: AJV_SKIP }, () => {
+test('スクリプトが中止の 2 行を出して止まると、その 2 行を写して終了コード 1 で中止する', () => {
   const c = setup({ 'merge-findings.js': [{ code: 2, stdout: '呼び出しの誤り: x\n', stderr: '理由: 呼び出しの誤り: x。\nユーザーが次にすること: 直す。\n' }] });
   const r = run(c, '6-7');
   assert.equal(r.status, 1);
@@ -198,7 +197,7 @@ test('スクリプトが中止の 2 行を出して止まると、その 2 行�
   assert.equal(r.stderr, '理由: 呼び出しの誤り: x。\nユーザーが次にすること: 直す。\n');
 });
 
-test('SKILL.md の step の番号、足りない値、一時フォルダがないときは、終了コード 2', { skip: AJV_SKIP }, () => {
+test('SKILL.md の step の番号、足りない値、一時フォルダがないときは、終了コード 2', () => {
   const c = setup({});
   let r = run(c, '5-2');
   assert.equal(r.status, 2);

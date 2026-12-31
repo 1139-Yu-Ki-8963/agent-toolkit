@@ -13,7 +13,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makePng, writeJson } from '../見た目の差.mjs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { fullItem, fullPlan, fullResult } from './fixtures.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -45,7 +44,7 @@ function made(kind, items, set) {
   }
 }
 
-test('結果の HTML は、差のある画面に 3 枚の画像と箱を持たせ、文字を HTML の記号にし、共通の CSS と切り替えの JS を持つ', { skip: AJV_SKIP }, () => {
+test('結果の HTML は、差のある画面に 3 枚の画像と箱を持たせ、文字を HTML の記号にし、共通の CSS と切り替えの JS を持つ', () => {
   const html = made('result', [item(1, '同じ'), item(2, '差あり', { diffPixels: 9, diffRatio: 0.5, box: { x: 1, y: 2, width: 3, height: 4 }, baselineFile: 'b.png', currentFile: 'c.png', diffFile: 'd.png' })]);
   assert.match(html, /<!doctype html>/);
   assert.ok(html.includes('/p1&lt;b&gt;'), 'URL の記号を置き換える');
@@ -58,14 +57,14 @@ test('結果の HTML は、差のある画面に 3 枚の画像と箱を持た�
   assert.match(made('result', [item(1, '同じ')]), /差のある画面はない/);
 });
 
-test('基準の確認の HTML は、入力欄と保存のボタンを持たない', { skip: AJV_SKIP }, () => {
+test('基準の確認の HTML は、入力欄と保存のボタンを持たない', () => {
   const set = { action: '作る', setId: 'a'.repeat(64), environment: ENV, files: [{ identity: 'a'.repeat(64), id: 'p1-1280px-light', screen: 'p1-abc123', url: '/a', width: 800, scheme: 'light', from: 'c.png', to: 'screens/a/vrt/800px-light.png', sha256: 'c'.repeat(64), imageWidth: 800, imageHeight: 600, truncated: false, change: '新規' }] };
   const html = made('preview', [], set);
   assert.ok(!/<input|<textarea|<select|<form/.test(html));
   assert.ok(html.includes('a'.repeat(64)));
 });
 
-test('HTML を 2 つ書き、材料がないとき 2 で終わる', { skip: AJV_SKIP }, async () => {
+test('HTML を 2 つ書き、材料がないとき 2 で終わる', async () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'render-report-'));
   try {
     const run = (kind) => render(tmp, kind);

@@ -7,7 +7,6 @@
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { fullDesign, fullInput } from './helper.mjs';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -40,7 +39,7 @@ const run = ({ pairs, rules = RULES, hits = [], urls = [], skip = [], rawDesign 
 };
 const summary = (r) => JSON.parse(r.stdout.trim().split('\n').at(-1));
 
-test('パスの名前の順に 20 本ずつ区切り、束 1 にだけ画面で確かめる規則を添える', { skip: AJV_SKIP }, () => {
+test('パスの名前の順に 20 本ずつ区切り、束 1 にだけ画面で確かめる規則を添える', () => {
   // 名前の順と逆に並べた 21 本を渡し、並べ直されることを確かめる。
   const names = Array.from({ length: 21 }, (_, i) => `p${String(i).padStart(2, '0')}`).reverse();
   const pairs = names.map((x) => ({ file: f(x), sections: ['Components'] }));
@@ -60,12 +59,12 @@ test('パスの名前の順に 20 本ずつ区切り、束 1 にだけ画面で�
   assert.equal(r.bundles[1].screen_rules, 'なし');
 });
 
-test('画面のパスがないときは、節の規則を、確かめる場所が「画面」だけの規則も含めて、コードで確かめる規則に入れる', { skip: AJV_SKIP }, () => {
+test('画面のパスがないときは、節の規則を、確かめる場所が「画面」だけの規則も含めて、コードで確かめる規則に入れる', () => {
   const r = run({ pairs: [{ file: f('a'), sections: ['Components'] }] });
   assert.deepEqual(r.bundles[0].code_rules, ['Components-01']);
 });
 
-test('画面のパスがないときは、どの束の画面で確かめる規則も「なし」', { skip: AJV_SKIP }, () => {
+test('画面のパスがないときは、どの束の画面で確かめる規則も「なし」', () => {
   const r = run({ pairs: [{ file: f('a'), sections: ['Colors'] }] });
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(summary(r), { 束の数: 1, '画面のパスの数': 0 });
@@ -73,7 +72,7 @@ test('画面のパスがないときは、どの束の画面で確かめる規�
   assert.deepEqual(r.bundles[0].hits, []);
 });
 
-test('下調べで当たった箇所は、その規則の節をそのファイルに当てた件だけを添える', { skip: AJV_SKIP }, () => {
+test('下調べで当たった箇所は、その規則の節をそのファイルに当てた件だけを添える', () => {
   const hits = [
     { rule_id: 'Colors-02', file: f('a'), line: 3, text: 'color: #333;' },
     { rule_id: 'Motion-01', file: f('a'), line: 4, text: 'transition: all 2s;' },
@@ -85,7 +84,7 @@ test('下調べで当たった箇所は、その規則の節をそのファイ�
   assert.deepEqual(r.bundles[0].hits, [hits[0]]);
 });
 
-test('ボタンの位置の規則を持つ節は、見た目のファイルと、下調べで当たったファイルに追加する', { skip: AJV_SKIP }, () => {
+test('ボタンの位置の規則を持つ節は、見た目のファイルと、下調べで当たったファイルに追加する', () => {
   const rules = [...RULES, { id: 'Components-05', section: 'Components', where: 'コード', text: '主要操作のボタンは画面下部中央に置く' }];
   const css = '/app/src/common.css';
   const hits = [{ rule_id: 'Components-05', file: css, line: 4, text: 'x' }, { rule_id: 'Components-05', file: f('b'), line: 2, text: 'y' }];
@@ -106,14 +105,14 @@ const stop = (r, code, reason) => {
   assert.equal(r.bundles, null);
 };
 
-test('形が違うときと 0 件のときは、終了コード 1 で中止する', { skip: AJV_SKIP }, () => {
+test('形が違うときと 0 件のときは、終了コード 1 で中止する', () => {
   stop(run({ pairs: [{ file: f('a') }] }), 1, '画面のファイルと当てる節の組.json が形のファイル 画面のファイルと当てる節の組.schema.json に合わない(');
   stop(run({ pairs: [{ file: f('a'), sections: ['Colors'] }], rawDesign: { ...fullDesign([]), rules: [{ id: 'Colors-01' }] } }), 1, '/rules/0/section: 必須の欄がない');
   stop(run({ pairs: [{ file: f('a'), undecided: '部品を描くかが読めない' }] }), 1, `当てる節が決まらない画面のファイルがある(${f('a')})`);
   stop(run({ pairs: [] }), 1, '範囲の中に、画面のファイルがありません。範囲: src');
 });
 
-test('読めないときと呼び出しの誤りは、終了コード 2', { skip: AJV_SKIP }, () => {
+test('読めないときと呼び出しの誤りは、終了コード 2', () => {
   stop(run({ pairs: [{ file: f('a'), sections: ['Colors'] }], skip: ['下調べで当たった箇所.json'] }), 2, '下調べで当たった箇所.json を読めない(ENOENT)');
   stop(run({ pairs: [{ file: f('a'), sections: ['Colors'] }], skip: ['DESIGN.mdの規則の一覧.json'] }), 2, 'DESIGN.mdの規則の一覧.json を読めない(ENOENT)');
   const r = spawnSync(process.execPath, [script, 'a', 'b'], { encoding: 'utf8' });
@@ -122,7 +121,7 @@ test('読めないときと呼び出しの誤りは、終了コード 2', { skip
   assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+\n$/);
 });
 
-test('部品の規則の対象の要素を、束に規則ごとに添え、部品の規則の対象.json に書く(クラスのない th は対象に入らない)', { skip: AJV_SKIP }, () => {
+test('部品の規則の対象の要素を、束に規則ごとに添え、部品の規則の対象.json に書く(クラスのない th は対象に入らない)', () => {
   const file = path.join(root, 'scope.html');
   fs.writeFileSync(file, ['<table>', '<th>題名</th>', '<th class="cell head" <%= attr %>>額</th>', '</table>'].join('\n'));
   const rules = [{ id: 'Components-01', section: 'Components', where: 'コード', text: 'th の部品 G1 のうち、クラス `cell`、`head` をすべて持つ要素は、`th.cell.head`(基本) のどれかの作りにする' }, { id: 'Colors-01', section: 'Colors', where: 'コード', text: '色はトークンで書く' }];

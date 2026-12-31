@@ -6,7 +6,6 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -27,8 +26,7 @@ const setup = (name, count) => {
   fs.mkdirSync(project);
   fs.writeFileSync(path.join(project, 'a.html'), '<p>a</p>\n');
   fs.writeFileSync(path.join(project, 'a.js'), Array.from({ length: count }, (_, i) => `x${i + 1}\n`).join(''));
-  // Ajv を読めない環境では、このあとの確かめを飛ばすので、調べた結果も書かない
-  if (!AJV_SKIP) writeInventory(path.join(results, '画面の見た目の現状調査結果.json'), collect(project, '2026-01-15T09:00'));
+  writeInventory(path.join(results, '画面の見た目の現状調査結果.json'), collect(project, '2026-01-15T09:00'));
   const list = path.join(dir, '確かめた部品の候補.json');
   fs.writeFileSync(list, JSON.stringify({ 候補: Array.from({ length: count }, (_, i) => {
     const c = { 番号: i + 1, 名前: `div.c${i + 1}`, ファイル: 'a.js', 行: i + 1, 引用: `x${i + 1}`, 部品と見た理由: '理由' };
@@ -43,7 +41,7 @@ const setup = (name, count) => {
 };
 const chosen = (a) => a.候補への答え.filter((x) => x.答え === '入れる').map((x) => x.名前);
 
-test('答えの文のファイルの「1,3」から、候補 1 と 3 の承認を書く', { skip: AJV_SKIP }, () => {
+test('答えの文のファイルの「1,3」から、候補 1 と 3 の承認を書く', () => {
   const s = setup('a', 3);
   s.answer(1, '1,3');
   const r = s.run();
@@ -53,7 +51,7 @@ test('答えの文のファイルの「1,3」から、候補 1 と 3 の承認�
   assert.deepEqual(s.saved().at(-1).候補への答え.map((x) => x.答え), ['入れる', '入れない', '入れる'], '入れない候補の答えも残す');
 });
 
-test('選択肢の名前(「すべての候補を入れる」「1 件も入れない」)を読み、承認を追記する(前の承認を消さない)', { skip: AJV_SKIP }, () => {
+test('選択肢の名前(「すべての候補を入れる」「1 件も入れない」)を読み、承認を追記する(前の承認を消さない)', () => {
   const s = setup('b', 3);
   for (const text of ['候補 2', 'すべての候補を入れる', '1 件も入れない']) {
     s.answer(1, text);
@@ -62,7 +60,7 @@ test('選択肢の名前(「すべての候補を入れる」「1 件も入れ�
   assert.deepEqual(s.saved().map((x) => chosen(x).length), [1, 3, 0]);
 });
 
-test('12 件の候補では、2 組の答えの文を 1 つの承認にまとめ、読めない組だけの質問の文を終了コード 5 で返す', { skip: AJV_SKIP }, () => {
+test('12 件の候補では、2 組の答えの文を 1 つの承認にまとめ、読めない組だけの質問の文を終了コード 5 で返す', () => {
   const s = setup('c', 12);
   s.answer(1, '2,10');
   s.answer(2, '3');
@@ -78,7 +76,7 @@ test('12 件の候補では、2 組の答えの文を 1 つの承認にまとめ
   assert.deepEqual(chosen(s.saved()[0]), ['div.c2', 'div.c10', 'div.c11', 'div.c12']);
 });
 
-test('読めない答え、候補にない番号、答えの文のファイルがないときは、終了コード 1 と標準エラーの 2 行で、承認を書かない', { skip: AJV_SKIP }, () => {
+test('読めない答え、候補にない番号、答えの文のファイルがないときは、終了コード 1 と標準エラーの 2 行で、承認を書かない', () => {
   const s = setup('d', 3);
   for (const bad of [null, '一部だけ入れる', '9']) {
     if (bad !== null) s.answer(1, bad);

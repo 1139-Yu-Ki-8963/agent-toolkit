@@ -12,7 +12,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const OLD_MARKS = ['// ── 汎用の DB の操作(write-db-crud.mjs が書く。手で直さない) ──', '// ── 汎用の DB の操作、ここまで ──'];
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', '書き出す.mjs');
@@ -32,7 +31,7 @@ const setup = (contents) => {
   return { e2e, file, list: path.join(base, 'list.json') };
 };
 
-test('ないファイルを書き、lib/data.ts を作り直し、2 回目は同じなので書かない', { skip: AJV_SKIP }, () => {
+test('ないファイルを書き、lib/data.ts を作り直し、2 回目は同じなので書かない', () => {
   const s = setup({ 'e2e.config.ts': 'export default 1;\n' });
   let r = run(s.file, s.e2e, 'sqlite', s.list);
   assert.equal(r.status, 0, r.stderr);
@@ -52,7 +51,7 @@ test('前からあり中身が違うファイルは 4 で書かず、--yes で�
   assert.equal(fs.readFileSync(path.join(s.e2e, 'lib/data.ts'), 'utf8'), '// プロジェクトの data\n');
 });
 
-test('前の版の印の lib/data.ts は、どのファイルも書かずに 6。移し方を渡すと、聞いてから移して作り直す。プロジェクトが持つ lib/data.ts は残す', { skip: AJV_SKIP }, () => {
+test('前の版の印の lib/data.ts は、どのファイルも書かずに 6。移し方を渡すと、聞いてから移して作り直す。プロジェクトが持つ lib/data.ts は残す', () => {
   let s = setup({ 'e2e.config.ts': 'x\n' });
   const old = `export function createOrder() {}\r\n${OLD_MARKS[0]}\r\nb\r\n${OLD_MARKS[1]}\r\n`;
   const data = path.join(s.e2e, 'lib/data.ts');
@@ -89,7 +88,7 @@ test('決定の JSON を読めないときと引数の誤りは 2', () => {
   assert.equal(run().status, 2);
 });
 
-test('前の版の移し方のファイルを書けないときは、lib/data.ts を作り直さない', { skip: AJV_SKIP }, () => {
+test('前の版の移し方のファイルを書けないときは、lib/data.ts を作り直さない', () => {
   const s = setup({ 'e2e.config.ts': 'x\n' });
   const old = `export function createOrder() {}\n${OLD_MARKS[0]}\n${OLD_MARKS[1]}\n`;
   const data = path.join(s.e2e, 'lib/data.ts');

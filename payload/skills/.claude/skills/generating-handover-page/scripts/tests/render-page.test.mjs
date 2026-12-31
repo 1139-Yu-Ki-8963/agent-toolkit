@@ -12,10 +12,9 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import test, { after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { makeKit, RENDER, renderArgs, run, runByLink } from './kit.mjs';
 
-const kit = AJV_SKIP ? null : makeKit();
+const kit = makeKit();
 after(() => kit?.remove());
 const make = (name, change) => {
   const out = path.join(kit.tmp, name);
@@ -23,7 +22,7 @@ const make = (name, change) => {
   return { r, out, html: r.status === 0 ? fs.readFileSync(out, 'utf8') : null };
 };
 
-test('合格の条件 5: 同じ設定を 2 回渡すと、同じ HTML ができる', { skip: AJV_SKIP }, () => {
+test('合格の条件 5: 同じ設定を 2 回渡すと、同じ HTML ができる', () => {
   assert.equal(make('a.html').html, make('b.html').html);
 });
 
@@ -34,7 +33,7 @@ const rows = (html, cls) => {
   return [...box.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map((r) => [...r[1].matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/g)].map((m) => m[1].replace(/<small>[\s\S]*?<\/small>|<[^>]*>/g, '')));
 };
 
-test('見本と同じ章立て、表の行と列、手順の数を持つ', { skip: AJV_SKIP }, () => {
+test('見本と同じ章立て、表の行と列、手順の数を持つ', () => {
   const { html } = make('a.html');
   // 見た目の指定が変わっても章立ての欠けを見つけられるように、章の見出しの文と、カードの組の名前と、カードと矢印の数だけを取り出して比べる
   const titles = [...html.matchAll(/data-chapter><h2>([^<]+)<\/h2>/g)].map((m) => m[1]);
@@ -55,13 +54,13 @@ test('見本と同じ章立て、表の行と列、手順の数を持つ', { ski
   assert.ok(!html.includes('class="job"'), '業務が 1 つのときは、業務の名前を出さない');
 });
 
-test('案内の 1 行と、ツールの表の上の 1 文を出す', { skip: AJV_SKIP }, () => {
+test('案内の 1 行と、ツールの表の上の 1 文を出す', () => {
   const { html } = make('h.html');
   assert.ok(html.includes('<p class="hint">アプリのリポジトリのパスを入れると、コピーできます。</p></div></div>'));
   assert.ok(html.includes('<p class="lead">skill は、次のツールを使います。どれも公開されているツールです。プロジェクトで使ってよいかを、実行の前に確認してください。</p><div class="box stack-table tools">'));
 });
 
-test('添える見本が 2 つあるお願いは、「開く」の札とパスのリンクを 2 組出す', { skip: AJV_SKIP }, () => {
+test('添える見本が 2 つあるお願いは、「開く」の札とパスのリンクを 2 組出す', () => {
   const { html } = make('o.html');
   const list = html.slice(html.indexOf('<ul class="attach">')).split('</ul>')[0];
   // 札とパスが 1 つのリンクにまとまっていることを確かめるため、両方を持つリンクだけを取り出す
@@ -69,12 +68,12 @@ test('添える見本が 2 つあるお願いは、「開く」の札とパス�
   assert.deepEqual(items.map((m) => m[1]), ['見本/テスト仕様書-返品-結合.html', '見本/テスト仕様書-返品-総合.html']);
 });
 
-test('ホームを表す記号で始まるパスは、そのまま出す', { skip: AJV_SKIP }, () => {
+test('ホームを表す記号で始まるパスは、そのまま出す', () => {
   const file = ['~', '.pgpass'].join('/');
   assert.ok(make('p.html', (c) => { c.注意事項[1].箇条書き.push(`\`${file}\` を使う`); }).html.includes(`<code>${file}</code>`));
 });
 
-test('印のないもの、済みのもの、あとで使うものは、それぞれの見た目で出る', { skip: AJV_SKIP }, () => {
+test('印のないもの、済みのもの、あとで使うものは、それぞれの見た目で出る', () => {
   const { html } = make('k.html');
   // 扱いごとの見た目の違いを 1 枚ずつ比べるため、クラスの値と中身を組で取り出す
   const cards = [...html.matchAll(/<li class="(skill[^"]*)" data-skill>([\s\S]*?)<\/li>/g)];
@@ -88,19 +87,19 @@ test('印のないもの、済みのもの、あとで使うものは、それ�
   assert.ok(later[2].includes('>頼み方をコピー(結合)</button>'));
 });
 
-test('組が 2 つあるときは、見本の表のマスで組を見分けられる', { skip: AJV_SKIP }, () => {
+test('組が 2 つあるときは、見本の表のマスで組を見分けられる', () => {
   const { html } = make('c.html', (c) => { c.見本.項目.push({ ...c.見本.項目[0], 組: '交換' }); });
   assert.ok(html.includes('<span class="job">業務: 返品</span>') && html.includes('<span class="job">業務: 交換</span>'));
 });
 
-test('</script> と <>& は文字として出し、値の中の {{ }} は置き換えない', { skip: AJV_SKIP }, () => {
+test('</script> と <>& は文字として出し、値の中の {{ }} は置き換えない', () => {
   const { html } = make('d.html', (c) => { c.注意事項[1].箇条書き[0] = '</script><script>alert(1)</script> & {{MAIN}}'; });
   assert.ok(html.includes('&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt; &amp; {{MAIN}}'));
   // 値の中の </script> がタグとして残ると、数が増える
   assert.equal(html.match(/<\/script>/g).length, 2, '切り替えのボタンの JS と、ページの JS だけ');
 });
 
-test('日本語と空白を含むパスは、URL の形にしたリンクから開ける', { skip: AJV_SKIP }, () => {
+test('日本語と空白を含むパスは、URL の形にしたリンクから開ける', () => {
   const added = path.join(kit.dir, '見本', '返品の 流れ.md');
   fs.writeFileSync(added, 'x');
   const { html } = make('s.html', (c) => { c.見本.項目.push({ ...c.見本.項目[0], パス: '見本/返品の 流れ.md' }); });
@@ -111,7 +110,7 @@ test('日本語と空白を含むパスは、URL の形にしたリンクから�
   assert.ok(targets.every((t) => !t.includes(' ')), targets.join(' '));
 });
 
-test('入力欄は、選べる値があるときは切り替え、ないときは例を持つ入力欄にする', { skip: AJV_SKIP }, () => {
+test('入力欄は、選べる値があるときは切り替え、ないときは例を持つ入力欄にする', () => {
   const { html } = make('a.html');
   assert.match(html, /<input type="radio" name="工程" data-field="工程" value="結合" autocomplete="off" checked>/);
   // 間の属性の並びが変わっても合うように、タグの終わりの手前までを問わない
@@ -121,7 +120,7 @@ test('入力欄は、選べる値があるときは切り替え、ないとき�
   for (const [pre] of html.matchAll(/<pre[\s\S]*?<\/pre>/g)) assert.doesNotMatch(pre, /\{\{/);
 });
 
-test('共通の CSS と切り替えのボタンの JS を <head> に持ち、ひな形の CSS は色と文字の値を変数で書く', { skip: AJV_SKIP }, () => {
+test('共通の CSS と切り替えのボタンの JS を <head> に持ち、ひな形の CSS は色と文字の値を変数で書く', () => {
   const asset = (name) => fs.readFileSync(fileURLToPath(new URL(name === 'page-template.html' ? `../../assets/${name}` : `../../../共通/assets/${name}`, import.meta.url)), 'utf8');
   const head = make('t.html').html.split('</head>')[0];
   assert.ok(head.includes(`<style>\n${asset('skill-output.css').trimEnd()}`));
@@ -133,7 +132,7 @@ test('共通の CSS と切り替えのボタンの JS を <head> に持ち、ひ
   for (const [, name, value] of own.matchAll(/(font-size|font-weight|font-family|line-height|border-radius|padding[a-z-]*|margin[a-z-]*|gap|row-gap):\s*([^;}]+)/g)) assert.doesNotMatch(value.replace(/var\([^)]*\)/g, '').replace(/44px/g, ''), /[1-9]/, `${name}: ${value}`);
 });
 
-test('外れがあると HTML を書かない', { skip: AJV_SKIP }, () => {
+test('外れがあると HTML を書かない', () => {
   const { r, out } = make('e.html', (c) => { c.見本.項目[0].パス = 'ない.md'; });
   assert.equal(r.status, 1);
   assert.ok(!fs.existsSync(out));
@@ -154,7 +153,7 @@ const page = (type) => {
 };
 const titlesOf = (html) => [...html.matchAll(/data-chapter><h2>([^<]+)<\/h2>/g)].map((m) => m[1]);
 
-test('規約だけの一式は、矢印、プロンプトの欄、入力欄、案内の文、見本の表を出さない', { skip: AJV_SKIP }, () => {
+test('規約だけの一式は、矢印、プロンプトの欄、入力欄、案内の文、見本の表を出さない', () => {
   const main = page('規約');
   assert.deepEqual(titlesOf(main), ['1. お渡しする規約', '2. 使い始め方', '1. 取り扱いの注意']);
   for (const part of ['class="arrow', 'class="prompt', 'data-field', 'class="hint"', 'matrix', 'class="result"']) assert.ok(!main.includes(part), part);
@@ -164,7 +163,7 @@ test('規約だけの一式は、矢印、プロンプトの欄、入力欄、�
   assert.equal([...main.matchAll(/<div class="tree">/g)].length, 1);
 });
 
-test('種類の混ざった一式は、列のない見本、4 章の注意事項、2 つの出典を出す', { skip: AJV_SKIP }, () => {
+test('種類の混ざった一式は、列のない見本、4 章の注意事項、2 つの出典を出す', () => {
   const main = page('混在');
   assert.deepEqual(titlesOf(main), ['1. お渡しするもの', '2. できあがりの見本', '3. 一緒に渡す資料', '4. 使い始め方', '1. 使うツール', '2. 取り扱いの注意', '3. 資料へのお願い', '4. 見本を見てほしいお願い']);
   const matrix = main.slice(main.indexOf('<div class="box stack-table matrix">')).split('</table>')[0];
@@ -181,22 +180,6 @@ test('引数が足りないときは 2', () => {
   assert.equal(run(RENDER, renderArgs([])).status, 2);
 });
 
-test('Ajv がないときは、理由と次にすることを 2 行で出し、設定の外れにしない', () => {
-  const dir = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'handover-noajv-'));
-  try {
-    fs.writeFileSync(path.join(dir, 'config.json'), '{}');
-    const script = fileURLToPath(new URL(`../${RENDER}`, import.meta.url));
-    const r = spawnSync(process.execPath, [script, ...renderArgs([path.join(dir, 'config.json'), dir, path.join(dir, 'out.html')])], { encoding: 'utf8', env: { ...process.env, SKILL_DATA_CHECK_TOOLS: dir } });
-    assert.equal(r.status, 1);
-    // 2 つの文が、別の行の頭から始まることを見る
-    assert.match(r.stderr, /^理由: .*Ajv/m);
-    assert.match(r.stderr, /^ユーザーが次にすること: /m);
-    assert.doesNotMatch(r.stderr, /外れが/);
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
-});
-
 test('リンクを通して実行しても、引数を確かめる', () => {
   const r = runByLink(RENDER, renderArgs([]));
   assert.equal(r.status, 2, r.stdout + r.stderr);
@@ -204,7 +187,7 @@ test('リンクを通して実行しても、引数を確かめる', () => {
   assert.match(r.stderr, /^理由: /m);
 });
 
-test('書けないときと、assets/ を読めないときは、原因ごとの直し方を出す', { skip: AJV_SKIP }, () => {
+test('書けないときと、assets/ を読めないときは、原因ごとの直し方を出す', () => {
   const out = path.join(kit.tmp, 'ないフォルダ', 'x.html');
   const unwritten = run(RENDER, renderArgs([kit.config(), kit.dir, out]));
   assert.equal(unwritten.status, 1);

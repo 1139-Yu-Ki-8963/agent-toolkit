@@ -6,7 +6,6 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -19,8 +18,8 @@ import { parseRecord, recordProblems, renderRecord, renderRule, PREFIXES } from 
 import { readTemplates, templatePath } from '../build-design-md.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-// 実物の雛形の一覧の 1 行目の雛形。Ajv がないときは、一覧を読めないので null にし、使うテストを飛ばす。
-const REAL = AJV_SKIP ? null : readTemplates()[0];
+// 実物の雛形の一覧の 1 行目の雛形。
+const REAL = readTemplates()[0];
 const SAMPLE = fs.readFileSync(path.join(HERE, 'sample', '決定の記録.json'), 'utf8');
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'test-build-design-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
@@ -176,7 +175,7 @@ test('記録の形が違うときは、止まる', () => {
   assert.throws(() => build({ recordText: SAMPLE.replace('"見出し": "Colors-01"', '"見出し": "Colors-1"'), existingText: null, templateText: null }), (e) => e instanceof Stop && /決めた形と合わない/.test(e.reason));
 });
 
-test('実物の雛形の一覧の雛形を使うときは、雛形の規則の番号を記録の最大の次から振り、出典の番号を振り直す', { skip: AJV_SKIP }, () => {
+test('実物の雛形の一覧の雛形を使うときは、雛形の規則の番号を記録の最大の次から振り、出典の番号を振り直す', () => {
   const tpl = fs.readFileSync(templatePath(REAL), 'utf8');
   const text = existingRecord({ template: { state: '使う', source: 'S3', location: REAL['ZIP の場所'], version: REAL.sha256 } });
   const r = build({ recordText: text, existingText: EXISTING, templateText: tpl, templateExcludedText: '**1. S1 a**\n**2. S1 b**\n' });
@@ -255,7 +254,7 @@ test('架空の雛形の行で、既にある Overview には、足す行の形�
   assert.doesNotMatch(n.text, /出典：見本/);
 });
 
-test('雛形の一覧に、決定の記録の雛形の場所と version の行がないときは、終了コード 2 で止まる', { skip: AJV_SKIP }, () => {
+test('雛形の一覧に、決定の記録の雛形の場所と version の行がないときは、終了コード 2 で止まる', () => {
   assert.throws(() => build({ recordText: fakeRecord(EXISTING), existingText: EXISTING, templateText: FAKE_TPL, templateExcludedText: '' }), (e) => e instanceof Stop && e.code === 2 && /雛形の一覧/.test(e.reason));
 });
 
@@ -299,7 +298,7 @@ colors:
   assert.ok(r.report.前の版の形から移した組.includes('radii → rounded'));
 });
 
-test('コマンドは、下書きと組み立ての記録を一時フォルダに書き、終了コード 0 と 3 を返す', { skip: AJV_SKIP }, () => {
+test('コマンドは、下書きと組み立ての記録を一時フォルダに書き、終了コード 0 と 3 を返す', () => {
   const project = path.join(D, 'p');
   const tmp = path.join(D, 'tmp');
   fs.mkdirSync(project, { recursive: true });

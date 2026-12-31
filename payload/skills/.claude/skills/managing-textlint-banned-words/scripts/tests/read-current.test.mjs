@@ -7,10 +7,9 @@
 import '../../../共通/scripts/tests/テストの準備.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { change, ENTRY, makeStage, REQUEST } from './stage.mjs';
 
-const opt = { skip: AJV_SKIP };
+const opt = {};
 test('何もないフォルダで、変更がないときは、案を作る', opt, () => {
   const s = makeStage();
   s.put('tmp/変更の内容.json', change());

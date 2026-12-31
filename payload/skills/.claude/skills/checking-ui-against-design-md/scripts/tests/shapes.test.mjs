@@ -6,7 +6,6 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -55,7 +54,7 @@ const CASES = {
 };
 
 const PRINTS = ['fileQuote/v1', 'screenPlace/v1', 'fileLine/v1'].map((n) => `${n}:${'0'.repeat(32)}`);
-test('直した行と直す指摘の選択は、番号と指紋と規則を持つ件と、番号だけの前の形の件を通し、知らない名前の指紋と、規則のない直した行の件を外れにする', { skip: AJV_SKIP }, () => {
+test('直した行と直す指摘の選択は、番号と指紋と規則を持つ件と、番号だけの前の形の件を通し、知らない名前の指紋と、規則のない直した行の件を外れにする', () => {
   const fixedOf = (x) => shapeProblems('直した行', { target: '/app/指摘の一覧.json', fixed_numbers: [x], files: [] });
   const chosen = (x) => shapeProblems('直す指摘の選択', { 承認: [{ 一覧: '指摘の一覧.json', 一覧の版: 'a'.repeat(64), 承認した日: '2026-12-04', fix: [x], skip: [], 選んだもの: 'checking-ui-against-design-md のチャットの答え' }] });
   for (const fingerprint of PRINTS) for (const check of [fixedOf, chosen]) assert.deepEqual(check({ number: 1, fingerprint, ruleId: 'Colors-01' }), []);
@@ -65,7 +64,7 @@ test('直した行と直す指摘の選択は、番号と指紋と規則を持�
 });
 
 for (const [name, c] of Object.entries(CASES)) {
-  test(`形のファイル「${name}」は、通る例を通し、4 つの外れを見つける`, { skip: AJV_SKIP }, () => {
+  test(`形のファイル「${name}」は、通る例を通し、4 つの外れを見つける`, () => {
     const schema = JSON.parse(fs.readFileSync(path.join(REFERENCES, `${name}.schema.json`), 'utf8'));
     assert.deepEqual(checkSchemaShape(schema), []);
     assert.deepEqual(shapeProblems(name, c.good), []);

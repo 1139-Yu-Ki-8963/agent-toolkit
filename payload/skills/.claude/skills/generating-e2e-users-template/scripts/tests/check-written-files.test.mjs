@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 決まり/check-written-files.sql が、users.env があり、権限が 600 で、e2e/secrets/ が git の除外に当たるときに 0、users.env がない、権限が違う、git の除外に当たらないときに 1、引数か 書いた結果.json がないときに 2 で終わるかを確かめる。
 // 引数: なし
-// 読むもの: 1 つ上の scripts/決まり/check-written-files.sql と scripts/inspect-target.mjs、、確かめる.mjs が読む Ajv 一式
+// 読むもの: 1 つ上の scripts/決まり/check-written-files.sql と scripts/inspect-target.mjs、
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -12,10 +12,8 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
-// Ajv を使うスクリプトを通るので、Ajv 一式がそろわないときは飛ばす
-test('決まり/check-written-files.sql の動き', { skip: AJV_SKIP }, () => {
+test('決まり/check-written-files.sql の動き', () => {
   const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', '書き出す.mjs');
   const run = (tmpDir, repoDir) => spawnSync(process.execPath, [script, '決まり/check-written-files.sql', '--形', '書いた=../references/書いた結果.schema.json:2', '--事実', 'inspect-target.mjs', ...(tmpDir ? [`repo:=${repoDir}`, `書いた=${path.join(tmpDir, '書いた結果.json')}`] : [])], { encoding: 'utf8' });
   const root = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-written-files-test-'));

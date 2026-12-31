@@ -10,18 +10,21 @@
  "場合": [
   {
    "名": ".git がないときは作業のフォルダがプロジェクトで、URL はそのまま、~ はホーム",
+   "各": [
+    "~"
+   ],
    "引数": [
     "<スクリプト>/../決まり/decide-input.sql",
     "cwd:=<一時>",
-    "ホーム:=/home/u",
+    "ホーム:=<一時>/家",
     "ルール1:=docs/color.md",
     "ルール2:=https://example.com/design/",
-    "ルール3:=~/rules/a.md"
+    "ルール3:=$各/rules/a.md"
    ],
    "出る": [
     "/docs/color.md",
     "\"https://example.com/design/\"",
-    "\"/home/u/rules/a.md\"",
+    "\"<一時>/家/rules/a.md\"",
     "/design-decision-results/"
    ]
   },

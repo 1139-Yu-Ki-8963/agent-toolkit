@@ -1,12 +1,11 @@
 #!/usr/bin/env node
 // 目的: next.mjs の step の定義が流れ.md の step とそろい、行き先が流れ.md か SKILL.md の step を指すことと、偽のスクリプトを持つ一時のスキルのフォルダで実行して SKILL.md の step で止まり、書いたファイルのパスを値に持つこと、中止の 2 行を写すこと、値のファイルと --set の値が形に合わないときと、呼び出しの誤りで終了コード 2 になることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の next.mjs、2 つ上の SKILL.md と assets/手順の進め方/流れ.md と、.tools/node_modules の Ajv 一式(ajv-skip.mjs が、あるかを見る)
+// 読むもの: 1 つ上の next.mjs、2 つ上の SKILL.md と assets/手順の進め方/流れ.md
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -64,7 +63,7 @@ test('step の定義の行き先は、すべて流れ.md の step か SKILL.md �
   }
 });
 
-test('3-10 は一時フォルダのパスを渡して 直しを書く.mjs を実行し、書いたファイルのパスを値に持って 3-11 で止まる', { skip: AJV_SKIP }, () => {
+test('3-10 は一時フォルダのパスを渡して 直しを書く.mjs を実行し、書いたファイルのパスを値に持って 3-11 で止まる', () => {
   const c = setup({ '直しを書く.mjs': { code: 0, stdout: '書いた: /p/a.css\n書いた: /p/b.tsx\n' } });
   const r = run(c, '3-10');
   assert.equal(r.status, 0, r.stderr);
@@ -73,7 +72,7 @@ test('3-10 は一時フォルダのパスを渡して 直しを書く.mjs を実
   assert.deepEqual(values(c)['直した画面のファイルのパスの一覧'], ['/p/a.css', '/p/b.tsx']);
 });
 
-test('スクリプトが中止の 2 行を出して止まると、その 2 行を写して終了コード 1 で中止する', { skip: AJV_SKIP }, () => {
+test('スクリプトが中止の 2 行を出して止まると、その 2 行を写して終了コード 1 で中止する', () => {
   const c = setup({ '直しを書く.mjs': { code: 1, stderr: '理由: /p/a.css を書けない。\nユーザーが次にすること: 権限を確かめる。\n' } });
   const r = run(c, '3-10');
   assert.equal(r.status, 1);
@@ -81,7 +80,7 @@ test('スクリプトが中止の 2 行を出して止まると、その 2 行�
   assert.equal(r.stderr, '理由: /p/a.css を書けない。\nユーザーが次にすること: 権限を確かめる。\n');
 });
 
-test('2 行を出さずに止まったスクリプトは、終了コードと標準エラーの 1 行目で 2 行を作る', { skip: AJV_SKIP }, () => {
+test('2 行を出さずに止まったスクリプトは、終了コードと標準エラーの 1 行目で 2 行を作る', () => {
   const c = setup({ '直しを書く.mjs': { code: 2, stderr: '呼び出しの誤り: x\n' } });
   const r = run(c, '3-10');
   assert.equal(r.status, 1);
@@ -89,7 +88,7 @@ test('2 行を出さずに止まったスクリプトは、終了コードと標
   assert.match(r.stderr, /^理由: step 3-10 の 直しを書く\.mjs が終了コード 2 で終わった\(呼び出しの誤り: x\)。\nユーザーが次にすること: /);
 });
 
-test('値のファイルと --set の値が形に合わないときは、スクリプトを実行せずに終了コード 2 で、外れの行と 2 行を出し、値のファイルを変えない', { skip: AJV_SKIP }, () => {
+test('値のファイルと --set の値が形に合わないときは、スクリプトを実行せずに終了コード 2 で、外れの行と 2 行を出し、値のファイルを変えない', () => {
   const file = (c) => path.join(c.work, '手順の進め方の値.json');
   const c = setup({});
   const r = run(c, '3-10', '--set', 'ほか=1');

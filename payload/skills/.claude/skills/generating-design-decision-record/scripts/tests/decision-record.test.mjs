@@ -6,7 +6,6 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -163,7 +162,7 @@ test('並びの違う項目を見つける', () => {
 });
 
 // 形のファイルは、選択肢にない値、足りない項目、型の違い、書いていない項目(人が書いたメモ)を、外れにする。
-test('形のファイルが、選択肢の外の値と、足りない項目と、型の違いと、決まった 11 個の項目のほかの項目を外れにする', { skip: AJV_SKIP }, () => {
+test('形のファイルが、選択肢の外の値と、足りない項目と、型の違いと、決まった 11 個の項目のほかの項目を外れにする', () => {
   const shape = (edit) => { const file = path.join(D, 'r.json'); fs.writeFileSync(file, text(edit)); return shapeLines('DESIGN.mdの決定の記録', file); };
   assert.deepEqual(shape((j) => j), []);
   const p = shape((j) => { j.規則[0].重さ = '大切'; j.規則[0].確かめる場所 = '紙'; return j; }).join('\n');

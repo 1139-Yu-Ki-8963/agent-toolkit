@@ -2,7 +2,7 @@
 CREATE TABLE 要る入力(名前 TEXT);
 INSERT INTO 要る入力 VALUES ('結果');
 CREATE TABLE r AS SELECT 中身 AS j, 形の外れ(道(スキルのフォルダ(), 'references/依存と e2e の入れ方.schema.json'), NULL, 中身) AS 形 FROM ファイル WHERE 名前 = '結果';
--- 形のファイルか Ajv 一式を読めないとき(形の code が 2)は、判定できないので、終了を 2 にして、その行だけを出す
+-- 形のファイルを読めないとき(形の code が 2)は、判定できないので、終了を 2 にして、その行だけを出す
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
   SELECT '形', (SELECT value FROM json_each(形, '$.lines') LIMIT 1), NULL, 2 FROM r WHERE 形 ->> 'code' = 2
   UNION ALL SELECT * FROM (SELECT '形', e.value, NULL, 1 FROM r, json_each(形, '$.lines') e WHERE 形 ->> 'code' <> 2 ORDER BY e.key)

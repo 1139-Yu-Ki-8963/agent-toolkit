@@ -9,10 +9,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { read, runScript, sampleRoot, write } from './fixture.mjs';
 
-test('仕込んだ 4 件のずれを一覧に書き、同じ中身なら 3、中身が違えば 4、上書きの答えのあとは 0 で終わる', { skip: AJV_SKIP }, async (t) => {
+test('仕込んだ 4 件のずれを一覧に書き、同じ中身なら 3、中身が違えば 4、上書きの答えのあとは 0 で終わる', async (t) => {
   const { tmp, project } = await sampleRoot(t);
   assert.equal(runScript('write-outputs.mjs', '--tmp', tmp).code, 0);
   const file = path.join(project, 'e2e/reports/orders.整列の指摘の一覧.json');
@@ -25,14 +24,14 @@ test('仕込んだ 4 件のずれを一覧に書き、同じ中身なら 3、中
   assert.deepEqual([r.code, r.out.trim(), fs.readFileSync(file, 'utf8')], [4, file, '使う人の中身']);
   assert.equal(runScript('write-outputs.mjs', '--tmp', tmp, '--overwrite', 'yes').code, 0);
 });
-test('直さないと決めたずれは、選べる指摘に数えない', { skip: AJV_SKIP }, async (t) => {
+test('直さないと決めたずれは、選べる指摘に数えない', async (t) => {
   const { tmp, project, found } = await sampleRoot(t);
   fs.mkdirSync(path.join(project, 'ui-check-results'));
   write(path.join(project, 'ui-check-results', '直さないと決めたずれの一覧.json'), { 記録: [{ 番号: 'A001', 識別: found.候補[0].指紋, 画面のパス: '/orders', 指紋: found.候補[0].指紋, 呼び名: 'x', 理由: '意図した字下げ', 決めた日: '2026-01-05' }] });
   assert.equal(runScript('write-outputs.mjs', '--tmp', tmp).code, 0);
   assert.equal(read(path.join(tmp, '書いたファイルの記録.json')).画面[0].選べる指摘, 4);
 });
-test('今回の計測で見つからなくなった「直さない」の記録だけを、レポートに出して、一覧から消す', { skip: AJV_SKIP }, async (t) => {
+test('今回の計測で見つからなくなった「直さない」の記録だけを、レポートに出して、一覧から消す', async (t) => {
   const { tmp, project, found, measured } = await sampleRoot(t);
   const file = path.join(project, 'ui-check-results', '直さないと決めたずれの一覧.json');
   fs.mkdirSync(path.dirname(file));

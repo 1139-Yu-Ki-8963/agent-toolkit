@@ -10,12 +10,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { contentHash, openLedger } from '../../../共通/scripts/台帳の部品.mjs';
 import { prepare, runScript } from './pipeline-helper.mjs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import test from 'node:test';
 import { put, tmpDir } from './ledger-fixture.mjs';
 
-// Ajv を使う処理を通るので、.tools/ に Ajv 一式がそろわないときは飛ばす
-test('collect-proposals', { skip: AJV_SKIP }, async () => {
+test('collect-proposals', async () => {
 const tmp = tmpDir('collect-proposals-');
 try {
   const root = path.join(tmp, 'p');

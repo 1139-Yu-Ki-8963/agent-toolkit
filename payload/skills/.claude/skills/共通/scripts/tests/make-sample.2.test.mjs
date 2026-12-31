@@ -12,13 +12,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', 'make-sample.mjs');
 const hasTools = fs.existsSync(path.join(here, '..', '..', '.tools', 'node_modules', 'eta'));
 
-test('見本を書き、2 回流しても同じ中身になる', { skip: AJV_SKIP || (hasTools ? false : 'スキルのツールのフォルダに eta がない') }, () => {
+test('見本を書き、2 回流しても同じ中身になる', { skip: hasTools ? false : 'スキルのツールのフォルダに eta がない' }, () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sample-'));
   try {
     const a = path.join(tmp, 'a');

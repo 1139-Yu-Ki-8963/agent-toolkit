@@ -12,7 +12,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fix } from '../fix-draft.mjs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'test-fix-draft-'));
@@ -63,7 +62,7 @@ test('直し方が決まらない指摘(色の値が CSS の色でない、missi
   assert.equal(r.remaining.length, 3);
 });
 
-test('コマンドは、直したときに下書きと直した箇所を書き、残りがあるときは終了コード 5 を返す', { skip: AJV_SKIP }, () => {
+test('コマンドは、直したときに下書きと直した箇所を書き、残りがあるときは終了コード 5 を返す', () => {
   const S = path.join(HERE, '..', 'fix-draft.mjs');
   const tmp = path.join(D, 'tmp');
   const project = path.join(D, 'project');

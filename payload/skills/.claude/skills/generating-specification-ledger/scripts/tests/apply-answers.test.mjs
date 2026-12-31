@@ -13,12 +13,10 @@ import { contentHash, createLedger, addRun, openLedger, DEFAULT_READING } from '
 import { decideMarks } from '../../../共通/scripts/台帳の部品.mjs';
 import { insertUnansweredPending } from '../仕様台帳.mjs';
 import { inputArgs, prepare, runScript, answerHtmlArgs } from './pipeline-helper.mjs';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import test from 'node:test';
 import { addParsedSources, put, tmpDir } from './ledger-fixture.mjs';
 
-// Ajv を使う処理を通るので、.tools/ に Ajv 一式がそろわないときは飛ばす
-test('apply-answers', { skip: AJV_SKIP }, async () => {
+test('apply-answers', async () => {
 // 案に入らなかった記載の候補(decide-ask-mode.mjs が足す)を、「今は決めない」の答えを出した扱いにして、確かめたい候補だけを聞く
 const deferUnanswered = (w, keep = []) => { const d = openLedger(path.join(w, 'spec.db')); insertUnansweredPending(d); d.prepare(`UPDATE pending SET detail = '{"deferred":true}' WHERE detail LIKE '%"組":null%' AND kind || ' ' || col || ' ' || COALESCE(up_no, down_no) NOT IN (SELECT value FROM json_each(?))`).run(JSON.stringify(keep)); d.close(); };
 const tmp = tmpDir('apply-answers-');

@@ -8,7 +8,6 @@
 import '../../../共通/scripts/tests/テストの準備.js';
 import スキル from '../../../共通/scripts/スキル.js';
 import { test } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, rmSync, existsSync } from 'node:fs';
@@ -31,7 +30,7 @@ function setup(nums) {
   return tmp;
 }
 
-test('5 件の仮: 材料と値が入る文が 5 件ずつ。入力欄、今は決めないの選択、決めた人の欄、保存ボタン、切り替えの JS のほかの script を持たない', { skip: AJV_SKIP }, () => {
+test('5 件の仮: 材料と値が入る文が 5 件ずつ。入力欄、今は決めないの選択、決めた人の欄、保存ボタン、切り替えの JS のほかの script を持たない', () => {
   const tmp = setup([1, 2, 3, 4, 5]);
   const r = spawnSync('node', args(tmp), { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
@@ -55,7 +54,7 @@ test('5 件の仮: 材料と値が入る文が 5 件ずつ。入力欄、今は�
   assert.ok(!h.includes('<b>名前</b>'));
 });
 
-test('テストケースの ID は、1 つずつ折り返さない span に入り、ID の間でだけ折り返せる', { skip: AJV_SKIP }, () => {
+test('テストケースの ID は、1 つずつ折り返さない span に入り、ID の間でだけ折り返せる', () => {
   const tmp = setup([1]);
   assert.equal(spawnSync('node', args(tmp)).status, 0);
   const h = readFileSync(`${tmp}/答えを見る.html`, 'utf8');
@@ -63,7 +62,7 @@ test('テストケースの ID は、1 つずつ折り返さない span に入�
   assert.match(h, /\.tcid\s*\{[^}]*white-space:\s*nowrap/);
 });
 
-test('外のファイルを読まない: 外の URL、link、src、import、fetch を持たない', { skip: AJV_SKIP }, () => {
+test('外のファイルを読まない: 外の URL、link、src、import、fetch を持たない', () => {
   const tmp = setup([1, 2]);
   assert.equal(spawnSync('node', args(tmp)).status, 0);
   const h = readFileSync(`${tmp}/答えを見る.html`, 'utf8');
@@ -73,7 +72,7 @@ test('外のファイルを読まない: 外の URL、link、src、import、fetc
   assert.ok(!/@import|fetch\(|XMLHttpRequest/.test(h));
 });
 
-test('幅 1280px と 375px: viewport と、はみ出さない CSS を持つ', { skip: AJV_SKIP }, () => {
+test('幅 1280px と 375px: viewport と、はみ出さない CSS を持つ', () => {
   const tmp = setup([1]);
   assert.equal(spawnSync('node', args(tmp)).status, 0);
   const h = readFileSync(`${tmp}/答えを見る.html`, 'utf8');
@@ -85,7 +84,7 @@ test('幅 1280px と 375px: viewport と、はみ出さない CSS を持つ', { 
   assert.ok(!/(?<!max-)width:\s*\d{4,}px/.test(h));
 });
 
-test('材料が 0 件、材料のファイルがない、形に外れる材料、引数なしは失敗する', { skip: AJV_SKIP }, () => {
+test('材料が 0 件、材料のファイルがない、形に外れる材料、引数なしは失敗する', () => {
   const tmp = setup([]);
   const r = spawnSync('node', args(tmp), { encoding: 'utf8' });
   assert.equal(r.status, 1);
@@ -98,7 +97,7 @@ test('材料が 0 件、材料のファイルがない、形に外れる材料�
   assert.equal(spawnSync('node', [script], { encoding: 'utf8' }).status, 2);
 });
 
-test('共通の CSS が style の先頭に入り、色と文字の大きさの直書きが残らない', { skip: AJV_SKIP }, () => {
+test('共通の CSS が style の先頭に入り、色と文字の大きさの直書きが残らない', () => {
   const tmp = setup([1, 2]);
   assert.equal(spawnSync('node', args(tmp)).status, 0);
   const h = readFileSync(`${tmp}/答えを見る.html`, 'utf8');
@@ -113,7 +112,7 @@ test('共通の CSS が style の先頭に入り、色と文字の大きさの�
   assert.match(own, /var\(--so-text-/);
 });
 
-test('形の確かめ: 外れた一覧と決めた値の一覧は、ファイルと形の名前を出して終了コード 1 になり、HTML を書かない', { skip: AJV_SKIP }, () => {
+test('形の確かめ: 外れた一覧と決めた値の一覧は、ファイルと形の名前を出して終了コード 1 になり、HTML を書かない', () => {
   const tmp = setup([1]);
   writeFileSync(join(tmp, '決めた値の一覧.json'), JSON.stringify({ 版: '1' }));
   const r = spawnSync('node', args(tmp), { encoding: 'utf8' });
@@ -122,7 +121,7 @@ test('形の確かめ: 外れた一覧と決めた値の一覧は、ファイル
   assert.ok(!existsSync(join(tmp, '答えを見る.html')));
 });
 
-test('中間の JSON の形: 合う中身は通り、外れる中身は終了コード 1 になる', { skip: AJV_SKIP }, () => {
+test('中間の JSON の形: 合う中身は通り、外れる中身は終了コード 1 になる', () => {
   const check = (name, doc) => {
     const p = join(root, 'x.json');
     writeFileSync(p, JSON.stringify(doc));

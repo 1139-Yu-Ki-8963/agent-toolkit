@@ -3,7 +3,7 @@
 -- 終了コード: 読めない、JSON でない、形に合わないときは、材料の終了コード。形を確かめられないときは 2
 CREATE TABLE 要る入力(名前 TEXT);
 CREATE TABLE 元 AS SELECT 中身 ->> '$."道"' AS 道, 中身 ->> '$."形"' AS 形, 中身 ->> '$."終了"' AS 終了, 中身 ->> '$."次"' AS 次, 中身 ->> '$."読めない"' AS 読めない, 中身 ->> '$."JSONの誤り"' AS JSONの誤り, 中身 ->> '$."形の終了"' AS 形の終了, 中身 ->> '$."止めない"' AS 止めない, 中身 -> '$."行"' AS 行 FROM ファイル WHERE 名前 = '材料';
--- if と then を持つ形で Ajv が出す「must match "then" schema」の行は、直す場所を指さないので除き、同じ欄の外れは 1 行だけを残す
+-- if と then を持つ形で 出る「must match "then" schema」の行は、直す場所を指さないので除き、同じ欄の外れは 1 行だけを残す
 CREATE VIEW 除いた行 AS SELECT min(key) AS 順, value AS 行 FROM 元, json_each(元.行) WHERE 元.形の終了 = 1 AND instr(value, 'must match "then" schema') = 0 AND instr(value, 'must match "else" schema') = 0 GROUP BY value;
 CREATE VIEW 外れ AS SELECT 順, 行 FROM 除いた行 UNION ALL SELECT key, value FROM 元, json_each(元.行) WHERE NOT EXISTS (SELECT 1 FROM 除いた行);
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS

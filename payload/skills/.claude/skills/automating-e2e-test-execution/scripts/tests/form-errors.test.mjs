@@ -11,7 +11,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { checkSchemaShape, runShape } from '../../../共通/scripts/shared/確かめる.mjs';
 
 const refs = new URL('../../references/', import.meta.url);
@@ -25,7 +24,7 @@ const formErrors = (name, data) => {
   return code === 0 ? [] : lines;
 };
 
-test('合う値は 0 件、欄の抜け、外の欄、空の値は外れの行になる', { skip: AJV_SKIP }, () => {
+test('合う値は 0 件、欄の抜け、外の欄、空の値は外れの行になる', () => {
   const good = { 工程: '結合', 節: [] };
   assert.deepEqual(formErrors('記録', good), []);
   assert.match(formErrors('記録', { 工程: '結合' }).join('\n'), /節: 必須の欄がない/);

@@ -13,9 +13,8 @@ import { SCRIPTS } from './pipeline-helper.mjs';
 import { openLedger } from '../../../共通/scripts/台帳の部品.mjs';
 import { tmpDir } from './ledger-fixture.mjs';
 import { test } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
-test('make-sample の確かめ', { skip: AJV_SKIP }, async () => {
+test('make-sample の確かめ', async () => {
 const tmp = tmpDir('make-sample-');
 try {
   const run = (...args) => spawnSync(process.execPath, [path.join(SCRIPTS, 'make-sample.mjs'), ...args], { encoding: 'utf8' });

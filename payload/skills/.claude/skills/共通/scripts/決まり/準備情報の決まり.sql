@@ -1,6 +1,6 @@
 -- 目的: 準備情報.json の、形のファイル(references/準備情報.schema.json)では書けない決まりを確かめる。人が読む欄の手順書の番号、題名、DB に入るコマンドの形、公開パスの頭と画面のパス、起動済みの環境をテストに使う許し
 -- 入力: ファイル「準備情報」(中身)。build-preparation-info.mjs の validate が流し、出す物「外れ」を返す。形のファイルに合わない欄の行も、ここで作る
--- 形の確かめを流せないとき(Ajv 一式を読めないなど)は、外れなしと読まず、出す物「流せない」に文を入れ、build-preparation-info.mjs の validate が投げる
+-- 形の確かめを流せないとき(形のファイルを読めないなど)は、外れなしと読まず、出す物「流せない」に文を入れ、build-preparation-info.mjs の validate が投げる
 -- 題名と欄の間の決まりは、欠けた欄の行と重ねて出さないように、それまでの外れがないときだけ確かめる
 CREATE TABLE 要る入力(名前 TEXT);
 INSERT INTO 要る入力 VALUES ('準備情報');
@@ -11,7 +11,7 @@ CREATE INDEX 木の親 ON 木(parent);
 CREATE TABLE 形結果 AS SELECT 形の外れ(スキルのフォルダ() || '/references/準備情報.schema.json', NULL, j) AS r FROM 情;
 CREATE TABLE 流せない AS SELECT (SELECT group_concat(value, char(10) ORDER BY key) FROM json_each(r, '$.lines')) AS 文 FROM 形結果 WHERE r ->> '$.code' <> 0 AND json_type(r, '$.errors') IS NULL;
 INSERT INTO 外れ SELECT 文 FROM 流せない;
--- 形のファイルに合わない欄(Ajv の外れ)を、場所と理由の 1 行にする。場所は、数だけの要素を [数]、ほかの要素を .名前 と書く。どちらか 1 つの形(oneOf)の外れは、その下の外れを重ねて出さず、1 行にする
+-- 形のファイルに合わない欄(形の制約が返す外れ)を、場所と理由の 1 行にする。場所は、数だけの要素を [数]、ほかの要素を .名前 と書く。どちらか 1 つの形(oneOf)の外れは、その下の外れを重ねて出さず、1 行にする
 CREATE TABLE 形誤 AS SELECT e.key AS i, e.value ->> '$.keyword' AS 語, e.value ->> '$.instancePath' AS 所, e.value -> '$.params' AS p, e.value ->> '$.message' AS 文,
     '$' || ifnull((SELECT group_concat(iif(regexp('^\d+$', s.value), '[' || s.value || ']', '.' || replace(replace(s.value, '~1', '/'), '~0', '~')), '' ORDER BY s.key) FROM json_each(分ける(substr(e.value ->> '$.instancePath', 2), '/')) s WHERE e.value ->> '$.instancePath' <> ''), '') AS 道
   FROM 形結果, json_each(r, '$.errors') e;

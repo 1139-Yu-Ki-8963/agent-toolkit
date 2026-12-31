@@ -6,7 +6,6 @@
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { identitiesOf } from '../list-sarif.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -73,7 +72,7 @@ function firstRound(w, extra = []) {
   return r;
 }
 
-test('最初の突き合わせの HTML は、雛形の章が並び、決めてもらうことの勧める案と理由を持ち、Markdown のファイルを書かない', { skip: AJV_SKIP }, () => {
+test('最初の突き合わせの HTML は、雛形の章が並び、決めてもらうことの勧める案と理由を持ち、Markdown のファイルを書かない', () => {
   const w = mk();
   firstRound(w);
   const html = fs.readFileSync(path.join(w.results, '指摘の一覧.html'), 'utf8');
@@ -87,7 +86,7 @@ test('最初の突き合わせの HTML は、雛形の章が並び、決めて�
   assert.deepEqual(fs.readdirSync(w.results).filter((n) => n.endsWith('.md')), []);
 });
 
-test('調べ直しの HTML は、章が雛形の並びで、直さないと決めた箇所への別の決まりの指摘と、なくなった結果の表示を、章と件数の行に出す', { skip: AJV_SKIP }, () => {
+test('調べ直しの HTML は、章が雛形の並びで、直さないと決めた箇所への別の決まりの指摘と、なくなった結果の表示を、章と件数の行に出す', () => {
   const w = mk();
   firstRound(w);
   fs.mkdirSync(path.join(w.proj, 'ui-check-results'), { recursive: true });
@@ -105,7 +104,7 @@ test('調べ直しの HTML は、章が雛形の並びで、直さないと決�
   assert.match(html, /、直していないが、今回の突き合わせでは見つからなかった/);
 });
 
-test('HTML は、画面「直す指摘を選ぶ」と押せない状態のコピーのボタンと読むだけの欄を持ち、ファイルを保存する処理と外を読む要素を持たず、script が node --check を通り、一覧の版は一覧のバイトの sha256(64 桁)である', { skip: AJV_SKIP }, () => {
+test('HTML は、画面「直す指摘を選ぶ」と押せない状態のコピーのボタンと読むだけの欄を持ち、ファイルを保存する処理と外を読む要素を持たず、script が node --check を通り、一覧の版は一覧のバイトの sha256(64 桁)である', () => {
   const w = mk();
   const r = firstRound(w);
   const html = fs.readFileSync(path.join(w.results, '指摘の一覧.html'), 'utf8');
@@ -132,7 +131,7 @@ test('HTML は、画面「直す指摘を選ぶ」と押せない状態のコピ
   assert.deepEqual(p.build().count, { checked: 0, skipped: 0, left: 2 });
 });
 
-test('選ぶ画面の指摘の一覧から作る文を、このスキルの読む側と fixing-ui-against-design-md の読む側の両方が、同じに読む(案、値、直さない理由)', { skip: AJV_SKIP || (!fs.existsSync(FIXING) && 'fixing-ui-against-design-md のフォルダがない') }, () => {
+test('選ぶ画面の指摘の一覧から作る文を、このスキルの読む側と fixing-ui-against-design-md の読む側の両方が、同じに読む(案、値、直さない理由)', { skip: !fs.existsSync(FIXING) && 'fixing-ui-against-design-md のフォルダがない' }, () => {
   const w = mk();
   // パスの中に、数字、丸括弧、句点を持つ結果のフォルダにする
   w.results = path.join(w.base, '結果 (12)。3、4 件');
@@ -155,7 +154,7 @@ test('選ぶ画面の指摘の一覧から作る文を、このスキルの読�
   assert.equal(got.勧める案で, undefined);
 });
 
-test('チェックを入れなかった指摘は、直す番号にも直さない番号にも入らない', { skip: AJV_SKIP || (!fs.existsSync(FIXING) && 'fixing-ui-against-design-md のフォルダがない') }, () => {
+test('チェックを入れなかった指摘は、直す番号にも直さない番号にも入らない', { skip: !fs.existsSync(FIXING) && 'fixing-ui-against-design-md のフォルダがない' }, () => {
   const w = mk();
   const r = firstRound(w, [finding(w, 'Colors-01', 7), finding(w, 'Colors-01', 9)]);
   const p = openPage(fs.readFileSync(path.join(w.results, '指摘の一覧.html'), 'utf8'));
@@ -166,7 +165,7 @@ test('チェックを入れなかった指摘は、直す番号にも直さな�
   assert.deepEqual(got.skip, []);
 });
 
-test('調べ直しの HTML が作る文の 1 行目は、指摘の一覧.json を持つ結果のフォルダで、今回の突き合わせで見つからなかった前の回の写しを選ばせず、両方の読む側が読む', { skip: AJV_SKIP || (!fs.existsSync(FIXING) && 'fixing-ui-against-design-md のフォルダがない') }, () => {
+test('調べ直しの HTML が作る文の 1 行目は、指摘の一覧.json を持つ結果のフォルダで、今回の突き合わせで見つからなかった前の回の写しを選ばせず、両方の読む側が読む', { skip: !fs.existsSync(FIXING) && 'fixing-ui-against-design-md のフォルダがない' }, () => {
   const w = mk();
   firstRound(w);
   const r2 = round(w, { recheck: true });
@@ -181,7 +180,7 @@ test('調べ直しの HTML が作る文の 1 行目は、指摘の一覧.json �
   assert.equal(readBoth(w, r2.listFile, text).fix.length, 2);
 });
 
-test('値が要る指摘は、値を入れないと文を作らず、値を入れると「7 は 80 で直して」の形の文を作る', { skip: AJV_SKIP }, () => {
+test('値が要る指摘は、値を入れないと文を作らず、値を入れると「7 は 80 で直して」の形の文を作る', () => {
   const w = mk();
   const r = firstRound(w);
   const model = buildModel(r.tmp);
@@ -201,7 +200,7 @@ test('ラベルの行の高さは、共通の変数で決める', () => {
   assert.ok(!css.includes('line-height:44px') && css.includes('label{display:inline-flex;align-items:center;min-height:44px;line-height:var(--so-leading-body)'));
 });
 
-test('シンボリックリンク越しに読み込んでも、同じ HTML を作る', { skip: AJV_SKIP }, async () => {
+test('シンボリックリンク越しに読み込んでも、同じ HTML を作る', async () => {
   const w = mk();
   const r = firstRound(w);
   const link = path.join(w.base, 'リンク');
@@ -223,7 +222,7 @@ test('勧める案の理由は、勧める案とほかの案の値が違う最�
   assert.match(recommendReason(rank(base, base, 1)), /^\(a\)、\(b\)、\(c\) で案の差がない/);
 });
 
-test('画面で確かめていない規則は、画面のパスがないとき、開いたあとに出る部品、動き、色の比が決まらないときの理由を書く', { skip: AJV_SKIP }, () => {
+test('画面で確かめていない規則は、画面のパスがないとき、開いたあとに出る部品、動き、色の比が決まらないときの理由を書く', () => {
   const w = mk();
   const written = (urls) => {
     const r = round(w, { urls });
@@ -248,7 +247,7 @@ test('画面で確かめていない規則は、画面のパスがないとき�
   assert.ok(some.rows.some((t) => t.理由.includes('開いたあとに出る部品(語「ホバー」)')));
 });
 
-test('読めないファイルがあるときは、references/勧める案を足す.sql が終了コード 2 と標準エラーの 2 行で止まる', { skip: AJV_SKIP }, () => {
+test('読めないファイルがあるときは、references/勧める案を足す.sql が終了コード 2 と標準エラーの 2 行で止まる', () => {
   const w = mk();
   const r = firstRound(w);
   fs.rmSync(path.join(r.tmp, '勧める案.json'));
@@ -258,7 +257,7 @@ test('読めないファイルがあるときは、references/勧める案を足
   assert.match(x.stderr, /^理由: .+\nユーザーが次にすること: .+/);
 });
 
-test('指摘が 0 件の HTML は、章「指摘」と章「決めてもらうこと」が「なし」で、HTML は選べる指摘 0 件と書き、buildModel が読める', { skip: AJV_SKIP }, () => {
+test('指摘が 0 件の HTML は、章「指摘」と章「決めてもらうこと」が「なし」で、HTML は選べる指摘 0 件と書き、buildModel が読める', () => {
   const w = mk();
   const r = round(w);
   assert.equal(checkAndWrite(w, r, []).status, 0);
@@ -274,7 +273,7 @@ test('指摘が 0 件の HTML は、章「指摘」と章「決めてもらう�
   assert.equal(renderHtml(buildModel(r.tmp)).includes('<!doctype html>'), true);
 });
 
-test('照合する人で分かれた指摘と、直したあとの見た目と、変更の組の 2 件目からの変更と、決まらなかった箇所を、一覧の HTML と選ぶ画面に出す', { skip: AJV_SKIP }, () => {
+test('照合する人で分かれた指摘と、直したあとの見た目と、変更の組の 2 件目からの変更と、決まらなかった箇所を、一覧の HTML と選ぶ画面に出す', () => {
   const w = mk();
   const r = round(w);
   const abs = path.join(w.proj, 'a.css');

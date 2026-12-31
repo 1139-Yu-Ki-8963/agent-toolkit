@@ -30,7 +30,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { judgeValue, openSqlite, register } from './確かめる.mjs';
+import { judgeValue, openSqlite, register, 一時の置き場で消す } from './確かめる.mjs';
 import { 止まる文 } from './止まる文.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -224,8 +224,8 @@ async function step(s) {
   if ('追記' in s) return void attempt(() => fs.appendFileSync(String(val(s.追記)), String(val(s.中身))), s.失敗);
   if ('フォルダを作る' in s) return void attempt(() => fs.mkdirSync(String(val(s.フォルダを作る)), { recursive: true }), s.失敗);
   if ('写す' in s) return void attempt(() => fs.copyFileSync(...val(s.写す)), s.失敗);
-  if ('消す' in s) return void attempt(() => fs.rmSync(under(s.消す), { recursive: true, force: true }), s.失敗);
-  if ('リンクを外す' in s) { const p = under(s.リンクを外す); if (fs.lstatSync(p).isSymbolicLink()) fs.unlinkSync(p); return; }
+  if ('消す' in s) return void attempt(() => 一時の置き場で消す(under(s.消す), { フォルダごと: true }), s.失敗);
+  if ('リンクを外す' in s) { const p = under(s.リンクを外す); if (fs.lstatSync(p).isSymbolicLink()) 一時の置き場で消す(p); return; }
   if ('リンクを張る' in s) return void attempt(() => fs.symlinkSync(String(val(s.リンクを張る.指す)), under(s.リンクを張る), 'junction'), s.失敗);
   if ('コマンド' in s || 'npm' in s) { v[s.結果 ?? 'r'] = result(spawnCommand(s)); return; }
   if ('伏せる' in s) { v[s.結果 ?? 'm'] = mask(s.伏せる); return; }
