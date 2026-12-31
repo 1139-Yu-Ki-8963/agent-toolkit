@@ -45,7 +45,12 @@ const isDev = (rel) => /^(scripts\/(tests\/|make-sample\.mjs$)|samples\/|assets\
 // スキルごとのツールを全部同梱するスキルは、準備の手順(dropPrep が外す)だけが使うファイルも配らない
 const ownTools = (m) => [...m.get('SKILL.md').toString().matchAll(/^\| ([^|]+) \| スキルごとのツール \|/gm)].map((x) => x[1].trim());
 const isPrep = (rel, m) => /^(scripts\/check-tools\.mjs|assets\/tools\.package\.json)$/.test(rel) && ownTools(m).every((t) => fs.existsSync(path.join(ROOT, TOOLS, t, 'package.json')));
-const files = new Map([...originals].map(([n, m]) => [n, new Map([...m].filter(([rel]) => !isDev(rel) && !isPrep(rel, m)))]));
+// 共通のフォルダ(スキルの隣の 共通/)を読むスキルは、書き換えずに、共通のフォルダと一緒に配る。テストだけを外す
+const COMMON = '共通'; const COMMON_DIR = `payload/skills/.claude/skills/${COMMON}`;
+const commonFiles = fs.existsSync(path.join(ROOT, COMMON_DIR)) ? new Map([...listFiles(COMMON_DIR)].filter(([rel]) => !/^scripts\/(shared\/)?tests\//.test(rel))) : new Map();
+const plain = new Set([...originals].filter(([, m]) => commonFiles.size && [...m].some(([rel, body]) => /\.(md|mjs|js)$/.test(rel) && body.includes(`../${COMMON}/`))).map(([n]) => n));
+const plainFiles = new Map([...plain].map((n) => [n, new Map([...originals.get(n)].filter(([rel]) => !isDev(rel)))]));
+const files = new Map([...originals].filter(([n]) => !plain.has(n)).map(([n, m]) => [n, new Map([...m].filter(([rel]) => !isDev(rel) && !isPrep(rel, m)))]));
 
 // ---- スクリプトの構文 ----
 // テストの題材のアプリのファイルは、スキルのスクリプトではないので、そのまま配る
@@ -145,7 +150,7 @@ const toolNeeds = (name, seen = new Set()) => {
   seen.add(name);
   Object.keys(JSON.parse(toolFiles.get(`${name}/package.json`)).dependencies ?? {}).forEach((d) => toolNeeds(d, seen)); return seen;
 };
-const toolsOf = (skill) => [...new Set(ownTools(files.get(skill)))];
+const toolsOf = (skill) => (plain.has(skill) ? [] : [...new Set(ownTools(files.get(skill)))]);
 const isKept = (tool) => !toolFiles.has(`${tool}/package.json`);
 // zip では準備の手順を外して同梱のツールを使うので、スキルが書いた版と違う版では、確かめていない版で動くことになる
 for (const [skill, m] of files) for (const [, tool, version] of m.get('SKILL.md').toString().matchAll(/^\| ([^|]+) \| スキルごとのツール \| ([^|]+) \|/gm)) {
@@ -258,6 +263,8 @@ const built = new Map([...files].map(([skill, m]) => {
   }
   return [skill, out];
 }));
+for (const [skill, m] of plainFiles) built.set(skill, m);
+if (commonFiles.size) originals.set(COMMON, commonFiles);
 const sharedBody = (rel) => { const [skill] = shared.get(rel); const body = files.get(skill).get(rel); return rel.endsWith('.md') ? Buffer.from(rewriteDoc(body.toString(), sharedOf(skill))) : body; };
 
 function buildSet(set) {
@@ -270,6 +277,14 @@ function buildSet(set) {
   const tools = new Set(); for (const s of set.skills) for (const t of toolsOf(s)) if (!isKept(t)) toolNeeds(t, tools);
   for (const [rel, body] of toolFiles) if (tools.has(rel.split('/')[0])) put(`${base}/.tools/node_modules/${rel}`, body);
   for (const s of set.skills) for (const [rel, body] of built.get(s)) put(`skills/${s}/${rel}`, body);
+  // 共通のフォルダを読むスキルは、自分の .tools/ からツールを読む。全部のツールを同じ版で同梱できるときだけ、そこに置いて、入れる手間をなくす
+  for (const s of set.skills.filter((x) => plain.has(x))) {
+    const rows = [...built.get(s).get('SKILL.md').toString().matchAll(/^\| ([^|]+) \| スキルごとのツール \| ([^|]+) \|/gm)].map((m) => [m[1].trim(), m[2].trim()]);
+    if (!rows.length || !rows.every(([n, v]) => toolFiles.has(`${n}/package.json`) && JSON.parse(toolFiles.get(`${n}/package.json`)).version === v)) continue;
+    const names = new Set(); rows.forEach(([n]) => toolNeeds(n, names));
+    for (const [rel, body] of toolFiles) if (names.has(rel.split('/')[0])) put(`skills/${s}/.tools/node_modules/${rel}`, body);
+  }
+  if (set.skills.some((s) => plain.has(s))) for (const [rel, body] of commonFiles) put(`skills/${COMMON}/${rel}`, body);
   checkRefs(set, out);
   return { set, files: out, bytes: keepSame(set.name, zip(out)), sharedCount: mine.size, tools: tools.size, before: set.skills.reduce((n, s) => n + originals.get(s).size, 0) };
 }
@@ -286,7 +301,9 @@ function checkRefs(set, out) {
     }
     if (rel.endsWith('.md') && !rel.includes('/.tools/')) for (const s of top === 'skills' ? [name] : set.skills.filter((x) => shared.get(inner)?.has(x))) {
       for (const [, p] of body.toString().matchAll(/<SKILL\.md があるフォルダ>\/([^\s`"<>。、)]+\.[a-z]+)/g)) {
-        if (!out.has(path.posix.join(root, 'skills', s, p)) && (p.includes('/shared/') || originals.get(s).has(p))) problems.push(`${full}: ${p} がない`);
+        // 共通のフォルダを読むスキルの部品は、スキルのフォルダにないファイルを、共通のフォルダの同じ場所から読む
+        const inCommon = plain.has(s) && commonFiles.has(p);
+        if (!inCommon && !out.has(path.posix.join(root, 'skills', s, p)) && (p.includes('/shared/') || originals.get(s).has(p))) problems.push(`${full}: ${p} がない`);
         const moved = p.match(/^\.\.\/\.\.\/shared\/[0-9a-f]+\/(.+)$/)?.[1];
         if (moved && out.has(path.posix.join(root, 'skills', s, moved))) problems.push(`${full}: ${s} が自分で持つ ${moved} の代わりに、共通のファイルを指す`);
       }
@@ -409,7 +426,7 @@ const page = (list) => `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>スキルと規約のダウンロード</title>
 <style>
-${read('payload/skills/.claude/skills/generating-specification-ledger/assets/skill-output.css')}
+${read(commonFiles.has('assets/skill-output.css') ? `${COMMON_DIR}/assets/skill-output.css` : 'payload/skills/.claude/skills/generating-specification-ledger/assets/skill-output.css')}
 main { max-width: 720px; margin: 0 auto; padding: var(--so-space-3xl) var(--so-space-lg); }
 .item { margin-top: var(--so-space-2xl); }
 .item h2 { margin: 0; }
