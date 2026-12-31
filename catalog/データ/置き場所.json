@@ -298,18 +298,6 @@
         "evidence": "SKILL.md:18 「検証計画書が挙げるパスを受け取る」、SKILL.md:25 検証計画書のパスのみ"
       }
     ],
-    "managing-session-tasks": [
-      {
-        "names": [
-          "一覧のファイル"
-        ],
-        "type": "聞く",
-        "item": "一覧のファイルのパス",
-        "default": "同じ会話でこのスキルが前に使った一覧のファイルのパス",
-        "path": null,
-        "evidence": "SKILL.md:17 「聞き取る(step 2-2)」"
-      }
-    ],
     "triaging-sessions": [
       {
         "names": [

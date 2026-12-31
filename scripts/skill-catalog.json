@@ -201,11 +201,6 @@
           "cat": "文章"
         },
         {
-          "name": "managing-session-tasks",
-          "ja": "並行セッションのタスクをまとめる",
-          "cat": "管理"
-        },
-        {
           "name": "triaging-sessions",
           "ja": "セッションの状態を見回る",
           "cat": "管理"
