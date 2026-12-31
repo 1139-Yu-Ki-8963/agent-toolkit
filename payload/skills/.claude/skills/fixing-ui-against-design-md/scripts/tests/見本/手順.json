@@ -1,0 +1,168 @@
+{
+  "手順": [
+    {
+      "書く": "<見本>/src/pages/login.css",
+      "行": [
+        ".login {",
+        "  color: #999999;",
+        "  border-radius: 2px;",
+        "}",
+        ".login input:focus {",
+        "  outline: none;",
+        "  box-shadow: 0 0 0 2px #1A1A1C;",
+        "}"
+      ]
+    },
+    {
+      "書く": "<一時>/直しの組-1.json",
+      "値": [
+        {
+          "numbers": [
+            1
+          ],
+          "kind": "replace",
+          "quote": "color: #999999;",
+          "occurrence": 1,
+          "before": "color: #999999;",
+          "after": "color: #1A1A1C;"
+        },
+        {
+          "numbers": [
+            2
+          ],
+          "kind": "replace",
+          "quote": "border-radius: 2px;",
+          "occurrence": 1,
+          "before": "border-radius: 2px;",
+          "after": "border-radius: 8px;"
+        }
+      ]
+    },
+    {
+      "動かす": [
+        "<共通>/scripts/apply-fixes.js",
+        "<見本>/src/pages/login.css",
+        "<一時>/直しの組-1.json",
+        "--write"
+      ]
+    },
+    {
+      "書く": "<見本>/ui-check-results/直した行.json",
+      "値": {
+        "target": "/work/ui-check-results/my-app/2026-12-17-1030/指摘の一覧.json",
+        "fixed_numbers": [
+          1,
+          2
+        ],
+        "files": [
+          {
+            "path": "/work/my-app/src/pages/login.css",
+            "file": "src/pages/login.css",
+            "lines": [
+              [
+                2,
+                3
+              ]
+            ]
+          }
+        ]
+      },
+      "字下げ": true
+    },
+    {
+      "書く": "<一時>/直しの案.json",
+      "値": {
+        "folder": "/work/ui-check-results/my-app/2026-12-17-1030",
+        "project": "/work/my-app",
+        "unresolved": [],
+        "skip": [
+          4
+        ],
+        "no_recommended": [],
+        "files": [
+          {
+            "path": "/work/my-app/src/pages/login.css",
+            "file": "src/pages/login.css",
+            "guessed": false,
+            "status": "書く",
+            "edits": "<一時>/直しの組-1.json",
+            "fixes": [
+              {
+                "number": 1,
+                "line": 2,
+                "change": "文字の色を #1A1A1C にした"
+              },
+              {
+                "number": 2,
+                "line": 3,
+                "change": "角の丸みを 8px にした"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "動かす": [
+        "<共通>/scripts/直しを書く.mjs",
+        "指摘",
+        "報告",
+        "<一時>",
+        "--checks",
+        "[{\"command\":\"npm run build\",\"code\":0}]"
+      ],
+      "出力": "<見本>/直しの報告.txt"
+    },
+    {
+      "書く": "<見本>/ui-check-results/直さないと決めた箇所の一覧.json",
+      "値": {
+        "記録": [
+          {
+            "指摘の番号": 4,
+            "ファイル": "src/pages/login.css",
+            "行": 6,
+            "引用": "outline: none;",
+            "規則": "Accessibility-03",
+            "理由": "独自のフォーカスの表示を box-shadow で持つため",
+            "指紋": "fileQuote/v1:903f67fd39846794e416206b143a80fc",
+            "決めた日": "2026-12-17"
+          }
+        ],
+        "場所の決まらない記録": []
+      },
+      "字下げ": true
+    },
+    {
+      "動かす": [
+        "<共通>/scripts/shared/確かめる.mjs",
+        "形",
+        "<スキル>/references/直さないと決めた箇所の一覧.schema.json",
+        "<見本>/ui-check-results/直さないと決めた箇所の一覧.json"
+      ]
+    },
+    {
+      "動かす": [
+        "<共通>/scripts/shared/確かめる.mjs",
+        "形",
+        "<スキル>/references/直した行.schema.json",
+        "<見本>/ui-check-results/直した行.json"
+      ]
+    }
+  ],
+  "確かめ": [
+    {
+      "ファイル": "src/pages/login.css",
+      "含む": [
+        "color: #1A1A1C;",
+        "border-radius: 8px;"
+      ]
+    },
+    {
+      "ファイル": "直しの報告.txt",
+      "含む": [
+        "1、2 を直しました(写真で確かめていない)。\n1. src/pages/login.css:2 ",
+        "\n2. src/pages/login.css:3 "
+      ]
+    }
+  ]
+}

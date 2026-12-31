@@ -1,8 +1,8 @@
 {
  "parts": {
   "skill-factory": [
-   2753299,
-   "ba0d004e"
+   2753375,
+   "c267b461"
   ],
   "kit": [
    1205,
@@ -117,12 +117,12 @@
    "3ddb6739"
   ],
   "skill-setting-up-test-case-provisional-values": [
-   72828,
-   "3ef8f0c8"
+   72610,
+   "89b75d2f"
   ],
   "skill-setting-up-e2e-test-data": [
-   232049,
-   "1e144a50"
+   231744,
+   "c5e2c271"
   ],
   "skill-automating-e2e-test-execution": [
    230151,
@@ -141,8 +141,8 @@
    "60a3178c"
   ],
   "skill-fixing-ui-alignment": [
-   43095,
-   "87112f2e"
+   42899,
+   "05b87109"
   ],
   "shared": [
    11092,
@@ -165,8 +165,8 @@
    "72ed5815"
   ],
   "skill-generating-skill-guide": [
-   40263,
-   "a2f76d21"
+   49291,
+   "f07e86b6"
   ],
   "skill-scoring-skill-structure-and-danger": [
    81136,
@@ -767,13 +767,13 @@
      "スキル"
     ],
     [
-     "shared",
-     "agent-toolkit/shared/4f50396f/",
+     "skill-generating-skill-guide",
+     "agent-toolkit/skills/generating-skill-guide/",
      "スキル"
     ],
     [
-     "skill-generating-skill-guide",
-     "agent-toolkit/skills/generating-skill-guide/",
+     "common",
+     "agent-toolkit/skills/共通/",
      "スキル"
     ],
     [

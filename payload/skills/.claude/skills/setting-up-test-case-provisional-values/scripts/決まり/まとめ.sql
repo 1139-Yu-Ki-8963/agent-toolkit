@@ -444,15 +444,6 @@ CREATE VIEW 出す物(名前, 中身) AS
   UNION ALL SELECT '書けない', json_object('理由', '{先} を書けない。', '次', '一時フォルダの権限を確かめてから、もう一度実行する。', '終了', 1)
   UNION ALL SELECT '終了', CASE WHEN EXISTS (SELECT 1 FROM 材料) THEN 0 ELSE 5 END
   UNION ALL SELECT '表示', json_array('' || json_object('件数', (SELECT count(*) FROM 材料), '聞き直す番号', json((SELECT json_group_array(n ORDER BY 順) FROM 直しの番号))));
--- ■ 見本の失敗.sql
--- 目的: make-sample.mjs が流したスクリプトが失敗したときの、止まる文と終了コードを決める
--- 入力: 失敗=<{ 文: 失敗の文(前後の空白を除く) }>
--- 終了コード: 1
-CREATE TABLE 要る入力(名前 TEXT);
-INSERT INTO 要る入力 VALUES ('失敗');
-CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
-  SELECT '失敗', '流したスクリプトが失敗した(' || (中身 ->> '$."文"') || ')。', '上の標準エラーの理由を直してから、もう一度実行してください。', 1
-    FROM ファイル WHERE 名前 = '失敗';
 -- ■ 記録の追記.sql
 -- 今回の答えで決めた仮を、中身のハッシュと識別と番号を付けて、決めた記録に追記した全文を、一時フォルダの書く中身のフォルダに作る(step 6-4)。前の行は書き換えず消さない。追記が 0 件で出力先に記録があるときは書かない。
 -- 入力は テスト=<テストケースの JSON> 一時:=<一時フォルダ> 出力:=<出力先のフォルダ> 記録=<出力先のフォルダ>/決めた記録-<工程>.json 元の記録=<テストケースの JSON があるフォルダ>/決めた記録-<工程>.json 決めた値の一覧=<一時フォルダ>/決めた値の一覧.json

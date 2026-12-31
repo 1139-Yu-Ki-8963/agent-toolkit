@@ -70,7 +70,6 @@
   "sha256": "abe34649df13f7066d032fa3db6fcf104b56d63f56827ba2472275ae5f5c3fc6",
   "skills": [
    "checking-ui-against-design-md",
-   "fixing-ui-against-design-md",
    "generating-design-decision-record",
    "generating-design-md-and-system-html",
    "reporting-repository-design-inventory"
@@ -319,19 +318,7 @@
   "file": "make-sample.test.mjs",
   "to": "make-sample.test.mjs",
   "sha256": "18a870fcb600a0cc6951269f70241e5cb72c230484aa8a85846b8731802aaf8c",
-  "skills": [
-   "fixing-ui-alignment",
-   "fixing-ui-breakage"
-  ]
- },
- {
-  "file": "make-sample.2.test.mjs",
-  "to": "make-sample.test.mjs",
-  "sha256": "773f0a348841a9519ca59b6219c6b104ed0909f4c941a9e0656dbf71dbcbb76b",
-  "skills": [
-   "setting-up-e2e-test-data",
-   "setting-up-e2e-test-harness"
-  ]
+  "skills": []
  },
  {
   "file": "match-entries.test.mjs",
