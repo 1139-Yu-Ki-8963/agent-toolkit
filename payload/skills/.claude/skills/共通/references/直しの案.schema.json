@@ -41,7 +41,7 @@
             "description": "画面のファイルの絶対パス"
           },
           "file": {
-            "type": "string",
+            "type": "string", "minLength": 0,
             "pattern": "^[\\s\\S]*$",
             "description": "指摘の file の値の写し。ファイルを決められない画面の指摘は file が空なので、空の文字列を許す"
           },
@@ -108,7 +108,7 @@
             "minimum": 1
           },
           "url": {
-            "type": "string",
+            "type": "string", "minLength": 0,
             "pattern": "^[\\s\\S]*$",
             "description": "画面の指摘の URL。コードの指摘は URL を持たないので、空の文字列を許す"
           },

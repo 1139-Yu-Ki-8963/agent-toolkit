@@ -215,7 +215,7 @@
             "minLength": 1
           },
           "見出し": {
-            "type": "string",
+            "type": "string", "minLength": 0,
             "pattern": "^[\\s\\S]*$"
           },
           "行の範囲": {
@@ -295,7 +295,7 @@
             ]
           },
           "理由": {
-            "type": "string",
+            "type": "string", "minLength": 0,
             "pattern": "^[\\s\\S]*$"
           },
           "出典": {
@@ -315,7 +315,7 @@
                   "minLength": 1
                 },
                 "見出し": {
-                  "type": "string",
+                  "type": "string", "minLength": 0,
                   "pattern": "^[\\s\\S]*$"
                 },
                 "行の範囲": {
@@ -327,7 +327,7 @@
             }
           },
           "シナリオ": {
-            "type": "string",
+            "type": "string", "minLength": 0,
             "pattern": "^(SC-[0-9]+)?$"
           },
           "識別": {
@@ -446,7 +446,7 @@
           "$ref": "#/$defs/空でない文字列"
         },
         "ドメイン": {
-          "type": "string",
+          "type": "string", "minLength": 0,
           "pattern": "^[\\s\\S]*$"
         },
         "担い手": {
@@ -807,7 +807,7 @@
           ]
         },
         "確かめていない理由": {
-          "type": "string",
+          "type": "string", "minLength": 0,
           "pattern": "^[\\s\\S]*$"
         },
         "識別": {

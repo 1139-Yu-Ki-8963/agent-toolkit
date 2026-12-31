@@ -14,8 +14,7 @@
   ],
   "properties": {
     "工程": {
-      "type": "string",
-      "minLength": 1
+      "type": "string", "enum": ["単体", "結合", "総合"]
     },
     "戻ったとき": {
       "type": "boolean"

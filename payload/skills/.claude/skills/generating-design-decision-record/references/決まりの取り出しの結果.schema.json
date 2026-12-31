@@ -49,7 +49,7 @@
             "minLength": 1
           },
           "決まりの対象": {
-            "type": "string",
+            "type": "string", "minLength": 0,
             "description": "その決まりが、どの画面のどの部分についての決まりか。元の文から決まらず、人も書き入れなかったときは、空の文字列",
             "pattern": "^[^\\n]*$"
           },

@@ -152,7 +152,7 @@
                   "type": "null"
                 },
                 {
-                  "type": "string",
+                  "type": "string", "minLength": 0,
                   "pattern": "^[\\s\\S]*$",
                   "description": "空の文字列を許す。値が空の type の属性があるため"
                 }
@@ -160,7 +160,7 @@
               "description": "type の属性がない要素は null"
             },
             "文字": {
-              "type": "string",
+              "type": "string", "minLength": 0,
               "pattern": "^[\\s\\S]*$",
               "description": "空の文字列を許す。文字を直接持たない要素があるため"
             },
@@ -199,7 +199,7 @@
                   ],
                   "properties": {
                     "値": {
-                      "type": "string",
+                      "type": "string", "minLength": 0,
                       "pattern": "^[\\s\\S]*$",
                       "description": "空の文字列を許す。ブラウザが値を持たない指定があるため"
                     },
@@ -248,7 +248,7 @@
                   ],
                   "properties": {
                     "値": {
-                      "type": "string",
+                      "type": "string", "minLength": 0,
                       "pattern": "^[\\s\\S]*$",
                       "description": "空の文字列を許す。ブラウザが値を持たない指定があるため"
                     },
@@ -297,7 +297,7 @@
                   ],
                   "properties": {
                     "値": {
-                      "type": "string",
+                      "type": "string", "minLength": 0,
                       "pattern": "^[\\s\\S]*$",
                       "description": "空の文字列を許す。ブラウザが値を持たない指定があるため"
                     },
@@ -346,7 +346,7 @@
                   ],
                   "properties": {
                     "値": {
-                      "type": "string",
+                      "type": "string", "minLength": 0,
                       "pattern": "^[\\s\\S]*$",
                       "description": "空の文字列を許す。ブラウザが値を持たない指定があるため"
                     },
@@ -395,7 +395,7 @@
                   ],
                   "properties": {
                     "値": {
-                      "type": "string",
+                      "type": "string", "minLength": 0,
                       "pattern": "^[\\s\\S]*$",
                       "description": "空の文字列を許す。ブラウザが値を持たない指定があるため"
                     },
@@ -444,7 +444,7 @@
                   ],
                   "properties": {
                     "値": {
-                      "type": "string",
+                      "type": "string", "minLength": 0,
                       "pattern": "^[\\s\\S]*$",
                       "description": "空の文字列を許す。ブラウザが値を持たない指定があるため"
                     },
@@ -493,7 +493,7 @@
                   ],
                   "properties": {
                     "値": {
-                      "type": "string",
+                      "type": "string", "minLength": 0,
                       "pattern": "^[\\s\\S]*$",
                       "description": "空の文字列を許す。ブラウザが値を持たない指定があるため"
                     },
@@ -542,7 +542,7 @@
                   ],
                   "properties": {
                     "値": {
-                      "type": "string",
+                      "type": "string", "minLength": 0,
                       "pattern": "^[\\s\\S]*$",
                       "description": "空の文字列を許す。ブラウザが値を持たない指定があるため"
                     },
@@ -591,7 +591,7 @@
                   ],
                   "properties": {
                     "値": {
-                      "type": "string",
+                      "type": "string", "minLength": 0,
                       "pattern": "^[\\s\\S]*$",
                       "description": "空の文字列を許す。ブラウザが値を持たない指定があるため"
                     },
@@ -640,7 +640,7 @@
                   ],
                   "properties": {
                     "値": {
-                      "type": "string",
+                      "type": "string", "minLength": 0,
                       "pattern": "^[\\s\\S]*$",
                       "description": "空の文字列を許す。ブラウザが値を持たない指定があるため"
                     },

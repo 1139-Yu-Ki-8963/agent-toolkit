@@ -49,7 +49,7 @@
             ]
           },
           "決まりの対象": {
-            "type": "string",
+            "type": "string", "minLength": 0,
             "pattern": "^[\\s\\S]*$"
           },
           "案": {

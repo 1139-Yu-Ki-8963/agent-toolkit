@@ -24,12 +24,12 @@
       },
       "前": {
         "description": "直す前の値",
-        "type": "string",
+        "type": "string", "minLength": 0,
         "pattern": "^.*$"
       },
       "後": {
         "description": "直した後の値か、行を消したことを言う文",
-        "type": "string",
+        "type": "string", "minLength": 0,
         "pattern": "^.*$"
       },
       "古い行": {

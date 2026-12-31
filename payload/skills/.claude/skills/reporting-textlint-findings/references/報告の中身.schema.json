@@ -73,7 +73,7 @@
                   "minimum": 1
                 },
                 "before": {
-                  "type": "string",
+                  "type": "string", "minLength": 0,
                   "pattern": "^[^\\r\\n]*$"
                 },
                 "mark": {
@@ -81,7 +81,7 @@
                   "minLength": 1
                 },
                 "after": {
-                  "type": "string",
+                  "type": "string", "minLength": 0,
                   "pattern": "^[^\\r\\n]*$"
                 },
                 "reasons": {

@@ -12,7 +12,7 @@
   ],
   "properties": {
     "工程": {
-      "type": "string",
+      "type": "string", "minLength": 0,
       "pattern": "^.*$"
     },
     "元の JSON の絶対パス": {
@@ -28,8 +28,7 @@
         {
           "type": "array",
           "items": {
-            "type": "string",
-            "minLength": 1
+            "type": "string", "enum": ["CLAUDE.md", "AGENTS.md", "README.md"]
           }
         },
         {

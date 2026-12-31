@@ -66,7 +66,7 @@
         "minLength": 1
       },
       "file": {
-        "type": "string",
+        "type": "string", "minLength": 0,
         "pattern": "^[\\s\\S]*$",
         "description": "空の文字列を許す。画面の指摘で、ファイルを推し量れないことがあるため"
       },
@@ -76,7 +76,7 @@
         "description": "行が決まらない画面の指摘は 0"
       },
       "quote": {
-        "type": "string",
+        "type": "string", "minLength": 0,
         "pattern": "^[\\s\\S]*$",
         "description": "空の文字列を許す。引用するコードのない画面の指摘と、追加する直しがあるため"
       },
@@ -89,21 +89,21 @@
         "minLength": 1
       },
       "fix_before": {
-        "type": "string",
+        "type": "string", "minLength": 0,
         "pattern": "^[\\s\\S]*$",
         "description": "空の文字列を許す。追加する直しと、引用するコードのない画面の指摘があるため"
       },
       "fix_after": {
         "anyOf": [
           {
-            "type": "string",
+            "type": "string", "minLength": 0,
             "pattern": "^[\\s\\S]*$",
             "description": "空の文字列を許す。前の文を消すだけの直しは、後の文が空になるため"
           },
           {
             "type": "array",
             "items": {
-              "type": "string",
+              "type": "string", "minLength": 0,
               "pattern": "^[\\s\\S]*$",
               "description": "空の文字列を許す。前の文を消すだけの直しは、後の文が空になるため"
             },
@@ -140,7 +140,7 @@
         "minimum": 0
       },
       "insert_after": {
-        "type": "string",
+        "type": "string", "minLength": 0,
         "pattern": "^[\\s\\S]*$",
         "description": "空の文字列を許す。ファイルの末尾に追加する直しがあるため"
       },
@@ -169,7 +169,7 @@
         ]
       },
       "note": {
-        "type": "string",
+        "type": "string", "minLength": 0,
         "pattern": "^[\\s\\S]*$",
         "description": "空の文字列を許す。添える文のない表示の名前があるため"
       },
@@ -195,7 +195,7 @@
         "minimum": 1
       },
       "recommend_reason": {
-        "type": "string",
+        "type": "string", "minLength": 0,
         "pattern": "^[\\s\\S]*$",
         "description": "空の文字列を許す。前の回の一覧の写しが、理由を持たないことがあるため"
       },
@@ -238,7 +238,7 @@
                 "minLength": 1
               },
               "after": {
-                "type": "string",
+                "type": "string", "minLength": 0,
                 "pattern": "^[\\s\\S]*$",
                 "description": "空の文字列を許す。変更の前の文を消すだけの変更があるため"
               },
@@ -272,7 +272,7 @@
         ]
       },
       "selector": {
-        "type": "string",
+        "type": "string", "minLength": 0,
         "pattern": "^[\\s\\S]*$",
         "description": "空の文字列を許す。写真から出した指摘は、セレクタが分からないことがあるため"
       },

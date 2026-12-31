@@ -18,7 +18,7 @@
         "pattern": "^(Colors|Typography|Layout|Elevation|Shapes|Components|Motion|Accessibility)-[0-9]{2,}$"
       },
       "file": {
-        "type": "string",
+        "type": "string", "minLength": 0,
         "pattern": "^[\\s\\S]*$",
         "description": "空の文字列を許す。画面の指摘で、ファイルを推し量れないことがあるため"
       },

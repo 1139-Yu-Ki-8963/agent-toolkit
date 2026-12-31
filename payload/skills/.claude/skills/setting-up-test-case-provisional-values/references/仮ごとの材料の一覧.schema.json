@@ -43,7 +43,7 @@
             "minLength": 1
           },
           "指摘": {
-            "type": "string",
+            "type": "string", "minLength": 0,
             "pattern": "^(指摘-[0-9]+)?$"
           },
           "使うテストケースの ID": {

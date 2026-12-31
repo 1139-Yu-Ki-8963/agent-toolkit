@@ -62,7 +62,7 @@
                   "description": "直す前の文の、ファイルの中の何番目の出現か"
                 },
                 "after": {
-                  "type": "string",
+                  "type": "string", "minLength": 0,
                   "pattern": "^[\\s\\S]*$",
                   "description": "直したあとの文"
                 }
@@ -87,7 +87,7 @@
                 "description": "直し方の案が DESIGN.md の決まりと両立するか"
               },
               "quote": {
-                "type": "string",
+                "type": "string", "minLength": 0,
                 "pattern": "^[\\s\\S]*$",
                 "description": "反する決まりの文。DESIGN.md からそのまま写す。反しないときは空"
               },

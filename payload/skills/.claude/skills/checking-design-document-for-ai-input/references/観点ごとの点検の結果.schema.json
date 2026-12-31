@@ -111,7 +111,7 @@
             "description": "点検した記載の件数"
           },
           "lines": {
-            "type": "string",
+            "type": "string", "minLength": 0,
             "pattern": "^([0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*)?$",
             "description": "点検した行の番号(「3-5,8」の形)"
           }

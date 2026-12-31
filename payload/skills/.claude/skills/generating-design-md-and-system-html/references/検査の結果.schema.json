@@ -42,7 +42,7 @@
           },
           "path": {
             "description": "指摘の場所の名前。場所を持たない指摘は空の文字列か、欄がない",
-            "type": "string",
+            "type": "string", "minLength": 0,
             "pattern": "^.*$"
           },
           "message": {
@@ -162,7 +162,7 @@
             "minLength": 1
           },
           "path": {
-            "type": "string",
+            "type": "string", "minLength": 0,
             "pattern": "^.*$"
           }
         }
@@ -184,7 +184,7 @@
           },
           "text": {
             "description": "下書きにない、既にある行。空の行は空の文字列",
-            "type": "string",
+            "type": "string", "minLength": 0,
             "pattern": "^.*$"
           }
         }

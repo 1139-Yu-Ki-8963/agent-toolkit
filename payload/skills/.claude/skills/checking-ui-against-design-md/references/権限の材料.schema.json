@@ -25,7 +25,7 @@
             "minLength": 1
           },
           "説明": {
-            "type": "string",
+            "type": "string", "minLength": 0,
             "pattern": "^[\\s\\S]*$"
           },
           "出典": {
@@ -67,7 +67,7 @@
             "minLength": 1
           },
           "権限のグループ": {
-            "type": "string",
+            "type": "string", "minLength": 0,
             "pattern": "^[\\s\\S]*$"
           }
         }
@@ -114,7 +114,7 @@
                 "前後の行": {
                   "type": "array",
                   "items": {
-                    "type": "string",
+                    "type": "string", "minLength": 0,
                     "pattern": "^[\\s\\S]*$"
                   }
                 }

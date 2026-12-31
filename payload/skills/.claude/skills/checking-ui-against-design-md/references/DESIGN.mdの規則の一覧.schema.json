@@ -53,32 +53,32 @@
             "minimum": 1
           },
           "text": {
-            "type": "string",
+            "type": "string", "minLength": 0,
             "pattern": "^[\\s\\S]*$",
             "description": "空の文字列を許す。規則の見出しの番号のあとに文がないとき、そのまま写すため"
           },
           "weight": {
-            "type": "string",
+            "type": "string", "minLength": 0,
             "pattern": "^[\\s\\S]*$",
             "description": "空の文字列を許す。DESIGN.md の行「重さ」の値が空のとき、そのまま写すため"
           },
           "where": {
-            "type": "string",
+            "type": "string", "minLength": 0,
             "pattern": "^[\\s\\S]*$",
             "description": "空の文字列を許す。DESIGN.md の行「確かめる場所」の値が空のとき、そのまま写すため"
           },
           "pass_example": {
-            "type": "string",
+            "type": "string", "minLength": 0,
             "pattern": "^[\\s\\S]*$",
             "description": "空の文字列を許す。DESIGN.md の行「合格の例」の値が空のとき、そのまま写すため"
           },
           "fail_example": {
-            "type": "string",
+            "type": "string", "minLength": 0,
             "pattern": "^[\\s\\S]*$",
             "description": "空の文字列を許す。DESIGN.md の行「違反の例」の値が空のとき、そのまま写すため"
           },
           "scope": {
-            "type": "string",
+            "type": "string", "minLength": 0,
             "pattern": "^[\\s\\S]*$",
             "description": "空の文字列を許す。DESIGN.md の行「決まりの対象」の値が空のとき、そのまま写すため"
           }

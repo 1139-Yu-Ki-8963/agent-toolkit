@@ -26,7 +26,7 @@
         "minimum": 1
       },
       "text": {
-        "type": "string",
+        "type": "string", "minLength": 0,
         "pattern": "^[\\s\\S]*$",
         "description": "空の文字列を許す。違反の例の形が、空白だけの行に当たることがあるため"
       }

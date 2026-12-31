@@ -15,7 +15,7 @@
       "minLength": 1
     },
     "insert_target": {
-      "type": "string",
+      "type": "string", "minLength": 0,
       "pattern": "^[\\s\\S]*$",
       "description": "空の文字列を許す。変数を定義する CSS のファイルが 1 本もない案件があるため"
     },

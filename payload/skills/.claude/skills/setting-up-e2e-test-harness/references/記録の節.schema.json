@@ -71,8 +71,7 @@
             "description": "実行したコマンド"
           },
           "サンドボックスの中か外か": {
-            "type": "string",
-            "minLength": 1,
+            "type": "string", "enum": ["中", "外"],
             "description": "実行した場所"
           },
           "終了コード": {

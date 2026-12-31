@@ -64,7 +64,7 @@
             ]
           },
           "申請の種類": {
-            "type": "string",
+            "type": "string", "minLength": 0,
             "pattern": "^[\\s\\S]*$"
           },
           "段": {
@@ -187,11 +187,11 @@
                 }
               },
               "項目": {
-                "type": "string",
+                "type": "string", "minLength": 0,
                 "pattern": "^[\\s\\S]*$"
               },
               "指摘": {
-                "type": "string",
+                "type": "string", "minLength": 0,
                 "pattern": "^[\\s\\S]*$"
               }
             }
@@ -213,7 +213,7 @@
                   "minLength": 1
                 },
                 "見出し": {
-                  "type": "string",
+                  "type": "string", "minLength": 0,
                   "pattern": "^[\\s\\S]*$"
                 },
                 "行の範囲": {
@@ -286,7 +286,7 @@
                 "minLength": 1
               },
               "見出し": {
-                "type": "string",
+                "type": "string", "minLength": 0,
                 "pattern": "^[\\s\\S]*$"
               },
               "行の範囲": {

@@ -118,7 +118,7 @@
             ]
           },
           "指摘": {
-            "type": "string",
+            "type": "string", "minLength": 0,
             "pattern": "^.*$"
           }
         }

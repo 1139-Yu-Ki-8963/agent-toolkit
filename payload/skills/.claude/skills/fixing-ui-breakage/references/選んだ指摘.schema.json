@@ -180,7 +180,7 @@
             "type": "array",
             "description": "画面のファイルに組み込んだ文字",
             "items": {
-              "type": "string",
+              "type": "string", "minLength": 0,
               "pattern": "^[\\s\\S]*$",
               "description": "組み込んだ文字"
             }

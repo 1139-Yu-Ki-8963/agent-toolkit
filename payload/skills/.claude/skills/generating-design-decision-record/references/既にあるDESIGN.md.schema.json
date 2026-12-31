@@ -57,7 +57,7 @@
             "pattern": "^S[0-9]+$"
           },
           "title": {
-            "type": "string",
+            "type": "string", "minLength": 0,
             "pattern": "^[\\s\\S]*$"
           },
           "location": {
@@ -65,7 +65,7 @@
             "pattern": "^[\\s\\S]*$"
           },
           "version": {
-            "type": "string",
+            "type": "string", "minLength": 0,
             "pattern": "^[\\s\\S]*$"
           }
         }
@@ -103,15 +103,15 @@
             "minimum": 0
           },
           "text": {
-            "type": "string",
+            "type": "string", "minLength": 0,
             "pattern": "^[\\s\\S]*$"
           },
           "source": {
-            "type": "string",
+            "type": "string", "minLength": 0,
             "pattern": "^[\\s\\S]*$"
           },
           "quote": {
-            "type": "string",
+            "type": "string", "minLength": 0,
             "pattern": "^[\\s\\S]*$"
           },
           "removed": {
