@@ -1,5 +1,9 @@
 #!/usr/bin/env node
 // 目的: テストが、テストケースの JSON の決まり(shared/まとめ.sql/テストケース.sql)を、値を直接渡して流し、外れの行の配列を受け取る(形のファイルの確かめはしない)
+// 引数: なし(ほかのテストが読む)
+// 読むもの: shared/まとめ.sql/テストケース.sql と、check に渡された JSON のファイル
+// 書くもの: なし
+// 終了コード: なし(ほかのテストが読む)
 'use strict';
 const path = require('path');
 const { spawnSync } = require('child_process');

@@ -1,5 +1,9 @@
 #!/usr/bin/env node
 // 目的: テストが、シナリオの JSON の決まり(決まり/まとめ.sql/シナリオの確かめ.sql)を、値を直接渡して流し、外れの行の配列を受け取る
+// 引数: なし(ほかのテストが読む)
+// 読むもの: 決まり/まとめ.sql の シナリオの確かめ.sql と 形だけ.sql、形のファイル(シナリオの JSON の形.schema.json)
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
+// 終了コード: なし(ほかのテストが読む)
 'use strict';
 const fs = require('fs');
 const os = require('os');

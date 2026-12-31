@@ -15,7 +15,7 @@ allowed-tools: ["Read", "Write", "Bash", "Glob", "AskUserQuestion"]
 
 - 目的: md ファイルを textlint で検査し、指摘箇所に波線を引いた HTML にして、直すかどうかを読む人が決められるようにする。
 
-このスキルの構成の図(マインドマップ)は、`references/スキルの構成.html` にある。
+このスキルの構成の図(マインドマップ)は、`assets/スキルの構成.html` にある。
 
 ### 開始時の入力
 

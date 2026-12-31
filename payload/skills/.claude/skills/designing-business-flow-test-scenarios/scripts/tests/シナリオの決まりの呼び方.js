@@ -1,6 +1,10 @@
 #!/usr/bin/env node
-'use strict';
 // 目的: 決まり/まとめ.sql/シナリオの決まり.sql を、持っている値のまま呼ぶ(validateScenarios、takeBusiness)か、コマンドで呼ぶ(run)
+// 引数: なし(ほかのテストが読む)
+// 読むもの: 決まり/まとめ.sql/シナリオの決まり.sql と、run に渡された JSON のファイル
+// 書くもの: なし
+// 終了コード: なし(ほかのテストが読む)
+'use strict';
 const path = require('path');
 const { spawnSync } = require('child_process');
 const { judgeSync } = require('../../../共通/scripts/shared/確かめる.mjs');

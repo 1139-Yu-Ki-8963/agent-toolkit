@@ -1,6 +1,10 @@
 #!/usr/bin/env node
-'use strict';
 // 目的: 決まり/まとめ.sql/工程の範囲.sql を、JSON の中身と名前(か工程の語)で呼び、違反の配列を返す
+// 引数: なし(ほかのテストが読む)
+// 読むもの: 決まり/まとめ.sql/工程の範囲.sql
+// 書くもの: 一時フォルダ(終わる前に消す)
+// 終了コード: なし(ほかのテストが読む)
+'use strict';
 const fs = require('fs');
 const os = require('os');
 const path = require('path');

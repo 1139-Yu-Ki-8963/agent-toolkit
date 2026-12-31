@@ -1,5 +1,9 @@
 #!/usr/bin/env node
 // 目的: テスト仕様書の HTML の確かめ(決まり/まとめ.sql/仕様書の確かめ.sql と、ブラウザで測る事実のプログラム)の呼び方を、テストで 1 つにそろえる。戻り値は node に渡す引数の並び
+// 引数: なし(ほかのテストが読む)
+// 読むもの: なし
+// 書くもの: なし
+// 終了コード: なし(ほかのテストが読む)
 'use strict';
 const path = require('path');
 const scripts = path.join(__dirname, '..');
