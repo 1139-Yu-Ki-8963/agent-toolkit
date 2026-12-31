@@ -62,3 +62,10 @@ test('手順のスクリプトが失敗したときは、標準エラーの全�
   assert.match(r.stderr, /終了コード 3[^]*形が違う[^]*eta を入れていない/);
   assert.deepEqual(read(path.join(dir, 'out')), {});
 });
+
+test('写す手順の「置き換え」は、写した中身の中の字だけを替え、元のファイルを変えない', () => {
+  const dir = fake('置き換え', [{ 書く: '<一時>/元.txt', 行: ['道/a と 道/b'] }, { 写す: '<一時>/元.txt', 先: '<見本>/後.txt', 置き換え: { '道/': 'docs/' } }, { 写す: '<一時>/元.txt', 先: '<見本>/元.txt' }]);
+  const r = run(dir, path.join(dir, 'out'));
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(read(path.join(dir, 'out')), { '元.txt': '道/a と 道/b\n', '後.txt': 'docs/a と docs/b\n' });
+});

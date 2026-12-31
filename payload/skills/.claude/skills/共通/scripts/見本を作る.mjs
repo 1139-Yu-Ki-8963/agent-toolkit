@@ -6,7 +6,7 @@
 // 終了コード: 0 は書いた。1 は手順のスクリプトが失敗した。2 は引数の誤り
 // 手順の 1 件は、次のどれか。道と引数の中の <見本>、<一時>、<スキル>、<共通> は、そのフォルダの道に替わる
 //   { "書く": 道, "行": [文の並び] }  { "書く": 道, "値": JSON の値, "字下げ": true }  { "消す": [道の並び] }  { "作る": [フォルダの道の並び] }
-//   { "写す": 道, "先": 道, "番号": true }(番号は、準備情報の項目に識別と番号を補う)
+//   { "写す": 道, "先": 道, "番号": true, "置き換え": { 前の字: 後の字 } }(番号は、準備情報の項目に識別と番号を補う。置き換えは、写す中身の中の字を替える)
 //   { "動かす": [スクリプトの道と引数], "場所": 作業フォルダ, "出力": 標準出力を書く道 }
 // 欄「確かめ」は、書いた見本が含む文の並びで、tests/見本を作る.test.mjs が使う
 import fs from 'node:fs';
@@ -33,7 +33,7 @@ try {
   fs.mkdirSync(FOLDERS['<見本>'], { recursive: true });
   for (const step of 手順) {
     if (step.書く) write(step.書く, step.行 ? `${at(step.行.join('\n'))}\n` : `${JSON.stringify(step.値, null, step.字下げ ? 2 : 0)}\n`);
-    else if (step.写す) write(step.先, step.番号 ? `${JSON.stringify(numberItems(JSON.parse(fs.readFileSync(at(step.写す), 'utf8'))), null, 2)}\n` : fs.readFileSync(at(step.写す)));
+    else if (step.写す) write(step.先, step.番号 ? `${JSON.stringify(numberItems(JSON.parse(fs.readFileSync(at(step.写す), 'utf8'))), null, 2)}\n` : Object.entries(step.置き換え ?? {}).reduce((t, [from, to]) => t.replaceAll(from, to), fs.readFileSync(at(step.写す), step.置き換え ? 'utf8' : undefined)));
     else if (step.消す) step.消す.forEach((p) => fs.rmSync(at(p)));
     else if (step.作る) step.作る.forEach((p) => fs.mkdirSync(at(p), { recursive: true }));
     else {

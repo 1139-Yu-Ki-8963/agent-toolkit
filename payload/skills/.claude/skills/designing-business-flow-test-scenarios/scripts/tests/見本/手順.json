@@ -1,10 +1,31 @@
 {
   "手順": [
     {
+      "写す": "<スキル>/scripts/tests/受注の見本/シナリオ-結合.json",
+      "先": "<一時>/docs/シナリオ-結合.json",
+      "置き換え": {
+        "scripts/tests/受注の見本/": "docs/",
+        "fab8f2900dfdb637": "1cbbc0d5c9e871a3",
+        "72e4ffb408ba5d6d": "1cc6988e9afa4889",
+        "ed2fe575933a381c": "7ea7c9d1162424e2",
+        "c4a49f4142c6a013": "d55c8218b8f612fe"
+      }
+    },
+    {
+      "写す": "<スキル>/scripts/tests/受注の見本/シナリオ-総合.json",
+      "先": "<一時>/docs/シナリオ-総合.json",
+      "置き換え": {
+        "scripts/tests/受注の見本/": "docs/",
+        "fab8f2900dfdb637": "1cbbc0d5c9e871a3",
+        "480c152c45c655ba": "088e56fd8de0902f",
+        "43d5ce97a80c2e2c": "a834234550602b98"
+      }
+    },
+    {
       "動かす": [
         "<共通>/scripts/shared/HTMLを作る.mjs",
         "<スキル>/assets/シナリオの画面.json",
-        "<スキル>/scripts/tests/受注の見本/シナリオ-結合.json",
+        "<一時>/docs/シナリオ-結合.json",
         "<見本>/シナリオ-結合.html",
         "--yes"
       ]
@@ -13,14 +34,10 @@
       "動かす": [
         "<共通>/scripts/shared/HTMLを作る.mjs",
         "<スキル>/assets/シナリオの画面.json",
-        "<スキル>/scripts/tests/受注の見本/シナリオ-総合.json",
+        "<一時>/docs/シナリオ-総合.json",
         "<見本>/シナリオ-総合.html",
         "--yes"
       ]
-    },
-    {
-      "写す": "<スキル>/scripts/tests/受注の見本/シナリオ-結合.json",
-      "先": "<一時>/docs/シナリオ-結合.json"
     },
     {
       "動かす": [
