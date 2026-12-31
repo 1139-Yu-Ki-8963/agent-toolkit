@@ -48,9 +48,9 @@ const isDev = (rel) => /^(scripts\/(tests\/|make-sample\.mjs$)|samples\/|assets\
 // スキルごとのツールを全部同梱するスキルは、準備の手順(dropPrep が外す)だけが使うファイルも配らない
 const ownTools = (m) => [...m.get('SKILL.md').toString().matchAll(/^\| ([^|]+) \| スキルごとのツール \|/gm)].map((x) => x[1].trim());
 const isPrep = (rel, m) => /^(scripts\/check-tools\.mjs|assets\/tools\.package\.json)$/.test(rel) && ownTools(m).every((t) => fs.existsSync(path.join(ROOT, TOOLS, t, 'package.json')));
-// 共通のフォルダ(スキルの隣の 共通/)を読むスキルは、書き換えずに、共通のフォルダと一緒に配る。テストだけを外す
+// 共通のフォルダ(スキルの隣の 共通/)を読むスキルは、書き換えずに、共通のフォルダと一緒に配る。テストと、見本を書く 見本を作る.mjs を外す
 const COMMON = '共通'; const COMMON_DIR = `payload/skills/.claude/skills/${COMMON}`;
-const commonFiles = fs.existsSync(path.join(ROOT, COMMON_DIR)) ? new Map([...listFiles(COMMON_DIR)].filter(([rel]) => !/^scripts\/(shared\/)?tests\//.test(rel))) : new Map();
+const commonFiles = fs.existsSync(path.join(ROOT, COMMON_DIR)) ? new Map([...listFiles(COMMON_DIR)].filter(([rel]) => !/^scripts\/((shared\/)?tests\/|見本を作る\.mjs$)/.test(rel.normalize("NFC")))) : new Map();
 const plain = new Set([...originals].filter(([, m]) => commonFiles.size && [...m].some(([rel, body]) => /\.(md|mjs|js)$/.test(rel) && body.includes(`../${COMMON}/`))).map(([n]) => n));
 const plainFiles = new Map([...plain].map((n) => [n, new Map([...originals.get(n)].filter(([rel]) => !isDev(rel)))]));
 const files = new Map([...originals].filter(([n]) => !plain.has(n)).map(([n, m]) => [n, new Map([...m].filter(([rel]) => !isDev(rel) && !isPrep(rel, m)))]));

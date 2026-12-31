@@ -335,7 +335,7 @@ for (const [skill, info] of Object.entries(skillInfo)) {
   if (rest.length) warnings.push(`${skill} の samples/ の ${rest.join("、")} は、スキルの出力.json のどの出力も指していない`);
 }
 
-// 出力の見本。スキルの出力.json の 4 つ目の値があれば、そのスキルの scripts/make-sample.mjs を一時フォルダに流し、
+// 出力の見本。スキルの出力.json の 4 つ目の値があれば、そのスキルの scripts/make-sample.mjs か、scripts/tests/見本/手順.json を読む 共通/scripts/見本を作る.mjs を一時フォルダに流し、
 // 同じ名前のファイルを読んで HTML に埋め込む。4 つ目の値は、画面で引くためのキー「<スキル>/<ファイル名>」に替える。
 const samples = {};
 const findFile = (dir, name) => {
@@ -354,11 +354,11 @@ Object.entries(outConf.outputs).forEach(([skill, outs]) => {
   const own = (x) => path.join(dir, skillInfo[skill] ? "samples" : "", x[3]);
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "catalog-sample-")));
   // samples/ にない見本があるときだけ、見本を作るコマンドを流す
-  const r = !skillInfo[skill] || wanted.every((x) => fs.existsSync(own(x))) ? null : spawnSync(process.execPath, [path.join(dir, "scripts/make-sample.mjs"), tmp], { encoding: "utf8" });
+  const r = !skillInfo[skill] || wanted.every((x) => fs.existsSync(own(x))) ? null : spawnSync(process.execPath, [fs.existsSync(path.join(dir, "scripts/tests/見本/手順.json")) ? path.join(dir, "../共通/scripts/見本を作る.mjs") : path.join(dir, "scripts/make-sample.mjs"), tmp], { cwd: dir, encoding: "utf8" });
   if (r && r.status !== 0) errors.push(`${skill} の見本を作るコマンドが失敗しました。\n${r.stderr}`);
   else wanted.forEach((x) => {
     const file = fs.existsSync(own(x)) ? own(x) : findFile(tmp, x[3]);
-    if (!file) { errors.push(`スキルの出力.json の ${skill} の見本「${x[3]}」が、samples/ にも scripts/make-sample.mjs の出力にも catalog/見本/ にもありません。`); return; }
+    if (!file) { errors.push(`スキルの出力.json の ${skill} の見本「${x[3]}」が、samples/ にも見本を作るコマンドの出力にも catalog/見本/ にもありません。`); return; }
     const key = `${skill}/${x[3]}`;
     samples[key] = { html: x[3].endsWith(".html"), text: read(file).split(tmp).join("<見本のフォルダ>") };
     x[3] = key;

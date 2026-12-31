@@ -13,6 +13,8 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SAMPLE_LABEL = '見本を作るコマンド:';
 const SAMPLE_HOLE = '<見本のフォルダ>';
+// スキルの scripts/tests/見本/手順.json の順に見本を作る、共通のスクリプト
+const SAMPLE_COMMON = '../共通/scripts/見本を作る.mjs';
 const MARKS = [
   { name: '安全性', top: 'SAFETY', icon: '<path d="M38 49l8 8 16-17" stroke-width="4"/>', mean: '危ないものが入っていません。書く前、上書きの前、消す前に聞き、想定の外では止まります。' },
   { name: '品質', top: 'QUALITY', icon: '<path d="M50 36l4 9 10 1-8 7 2 10-8-5-8 5 2-10-8-7 10-1z" stroke-width="2.5"/>', mean: '頼んだ人が承認した条件を満たす結果が出ます。' },
@@ -133,8 +135,8 @@ export function findSampleCommand(skillMdText) {
   const holes = cmd.split(SAMPLE_HOLE).length - 1;
   if (holes !== 1) return { ok: false, reason: `${line} 行目のコマンドが、${SAMPLE_HOLE} を ${holes} つ持つ。${form}にしてください。` };
   const args = splitArgs(cmd);
-  // スキルのフォルダの外のスクリプトを動かさないため、node と scripts/ の下のパスと、二重引用符で囲んだ見本のフォルダを持つ形だけを流す。
-  if (args[0] !== 'node' || !/^scripts\/[A-Za-z0-9._/-]+$/.test(args[1] || '') || !cmd.includes(`"${SAMPLE_HOLE}"`)) {
+  // スキルのフォルダの外のスクリプトを動かさないため、node と scripts/ の下のパスか、共通の見本を作るスクリプトと、二重引用符で囲んだ見本のフォルダを持つ形だけを流す。
+  if (args[0] !== 'node' || (args[1] !== SAMPLE_COMMON && !/^scripts\/[A-Za-z0-9._/-]+$/.test(args[1] || '')) || !cmd.includes(`"${SAMPLE_HOLE}"`)) {
     return { ok: false, reason: `${line} 行目のコマンドが、${form}でない。` };
   }
   return { ok: true, line, args: args.slice(1) };
