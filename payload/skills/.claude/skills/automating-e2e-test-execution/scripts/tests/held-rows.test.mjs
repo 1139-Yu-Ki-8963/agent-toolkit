@@ -70,7 +70,7 @@ function makeRoles({ withMap, who1 = '司書', who2 = '来館者' }) {
   w(path.join(e2e, 'cases', '結合', '結合-TC-02.e2e.ts'), body('TC-02', who2));
   return e2e;
 }
-const sessionLines = (e2e) => runScript('../../共通/scripts/shared/書き出す.mjs', e2e, '決まり/静的な確かめ.sql', '--伏せる', 'e2e-facts.mjs:shownMasked', '--事実', 'e2e-facts.mjs', '静的:=結合').stdout.split('\n').filter((l) => /session|userFor/.test(l));
+const sessionLines = (e2e) => runScript('../../共通/scripts/shared/書き出す.mjs', e2e, '決まり/まとめ.sql/静的な確かめ.sql', '--伏せる', 'e2e-facts.mjs:shownMasked', '--事実', 'e2e-facts.mjs', '静的:=結合').stdout.split('\n').filter((l) => /session|userFor/.test(l));
 
 test('check-test-files: 対応のファイルで引いた役割の名前の session は通り、呼び名のままの session は外れる', () => {
   assert.deepEqual(sessionLines(makeRoles({ withMap: true })), []);

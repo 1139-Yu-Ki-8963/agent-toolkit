@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり/show-result.sql(書き出す.mjs で動かす)が、書いた状態(新しく書いた、上書きした、変更なし)ごとの 1 行目と、値、部品、規則、入れなかった決まり、出典の件数と、次の依頼の案内の 3 行を出し、引数の誤りと読めない決定の記録で終了コード 2 になることを確かめる
+// 目的: 決まり/まとめ.sql/show-result.sql(書き出す.mjs で動かす)が、書いた状態(新しく書いた、上書きした、変更なし)ごとの 1 行目と、値、部品、規則、入れなかった決まり、出典の件数と、次の依頼の案内の 3 行を出し、引数の誤りと読めない決定の記録で終了コード 2 になることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の 決まり/show-result.sql と shared/書き出す.mjs と make-sample.mjs
+// 読むもの: 1 つ上の 決まり/まとめ.sql/show-result.sql と shared/書き出す.mjs と make-sample.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -18,7 +18,7 @@ const script = path.join(here, '..', '../../共通/scripts/shared', '書き出�
 const sampleScript = path.join(here, '..', 'make-sample.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'show-result-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-const run = (record, status) => spawnSync(process.execPath, [script, '決まり/show-result.sql', ...(record === undefined ? [] : ['--形', '記録=../references/DESIGN.mdの決定の記録.schema.json:2', `記録=${record}`]), ...(status === undefined ? [] : [`status:=${status}`])], { encoding: 'utf8' });
+const run = (record, status) => spawnSync(process.execPath, [script, '決まり/まとめ.sql/show-result.sql', ...(record === undefined ? [] : ['--形', '記録=../references/DESIGN.mdの決定の記録.schema.json:2', `記録=${record}`]), ...(status === undefined ? [] : [`status:=${status}`])], { encoding: 'utf8' });
 
 test('見本の決定の記録から、状態ごとの 1 行目と件数と案内の 3 行を出す', () => {
   assert.equal(spawnSync(process.execPath, [sampleScript, tmp]).status, 0);

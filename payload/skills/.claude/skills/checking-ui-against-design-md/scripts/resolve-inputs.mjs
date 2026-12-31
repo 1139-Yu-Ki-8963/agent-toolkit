@@ -19,9 +19,9 @@ import { 直接か } from '../../共通/scripts/shared/動作を選ぶ.mjs';
 // Windows の区切り(\)のパスも、/ の区切りにそろえて出すため。
 const slash = (p) => p.split(path.sep).join('/');
 
-// 引数の組み合わせ、--temp のフォルダ、パスの有無を references/引数の組み合わせ.sql で確かめ、外れたら、先頭の 1 件の理由で止める。back は、SQL に渡すときに替えた字を戻す
+// 引数の組み合わせ、--temp のフォルダ、パスの有無を references/まとめ.sql/引数の組み合わせ.sql で確かめ、外れたら、先頭の 1 件の理由で止める。back は、SQL に渡すときに替えた字を戻す
 function mustPass(name, value, back = (s) => s) {
-  const [bad] = judgeSync({ rules: path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references', '引数の組み合わせ.sql'), inputs: { [name]: { 中身: value } } }).問題;
+  const [bad] = judgeSync({ rules: path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references', 'まとめ.sql/引数の組み合わせ.sql'), inputs: { [name]: { 中身: value } } }).問題;
   if (bad) throw new StopError(bad.終了, back(bad.理由), back(bad.直し方));
 }
 
@@ -123,11 +123,11 @@ const read = (file) => {
     throw new StopError(1, `${slash(file)} を読めない`, 'そのファイルの権限を確かめてから、もう一度依頼する。');
   }
 };
-// 止まる条件と文は references/確定した入力の合否.sql が決める。NUL と片方だけのサロゲートは SQL を通すと変わるので、事実にない私用領域の字に替えて渡し、戻った文で元に戻す
+// 止まる条件と文は references/まとめ.sql/確定した入力の合否.sql が決める。NUL と片方だけのサロゲートは SQL を通すと変わるので、事実にない私用領域の字に替えて渡し、戻った文で元に戻す
 function stopByRules(facts) {
   const { 替える, 戻す: restore } = 字を替える(facts);
   const sent = 替える(facts);
-  const { 問題: [stop], 出す物 } = judgeSync({ rules: path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references', '確定した入力の合否.sql'), inputs: { 事: { 中身: sent } } });
+  const { 問題: [stop], 出す物 } = judgeSync({ rules: path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references', 'まとめ.sql/確定した入力の合否.sql'), inputs: { 事: { 中身: sent } } });
   if (!stop) return 出す物;
   throw new StopError(stop.終了, restore(stop.理由), restore(stop.直し方));
 }

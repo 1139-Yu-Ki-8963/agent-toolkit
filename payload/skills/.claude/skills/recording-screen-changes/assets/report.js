@@ -36,7 +36,7 @@ function zoom(srcs, label) {
   const dialog = document.getElementById('zoom');
   const imgs = srcs.map((src, n) => el('img', { src, alt: n ? '' : label, className: n ? 'over' : '' }));
   dialog.replaceChildren(el('div', { className: 'bar' }, el('button', { type: 'button', textContent: '閉じる', onclick: () => dialog.close() })), el('div', { className: 'full' }, ...imgs));
-  dialog.showModal();
+  SO.dialog.open(dialog);
 }
 // 修正は、文か、番号とファイルを持つ形。番号とファイルがあるときは、文の前と後ろに出す。
 const fixLine = (f) => (typeof f === 'string' ? el('li', { textContent: f }) : el('li', {}, el('b', { textContent: `番号 ${f.番号}` }), ` ${f.文}`, f.ファイル.length ? el('small', { textContent: f.ファイル.join('、') }) : null));
@@ -224,7 +224,7 @@ function detail(s, w, list, c) {
       at > 0 ? el('button', { type: 'button', className: 'prev', textContent: '前の変更点を見る', onclick: () => go(-1) }) : null,
       at < list.length - 1 ? el('button', { type: 'button', className: 'next so-btn-primary', textContent: '次の変更点を見る', onclick: () => go(1) }) : null)));
   dialog.setAttribute('aria-labelledby', 'detail-title');
-  if (!dialog.open) dialog.showModal();
+  SO.dialog.open(dialog);
 }
 // モーダルの外の暗い所を押すと、モーダルを閉じる。
 document.getElementById('detail').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });

@@ -17,7 +17,7 @@ const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..
 
 test('使う定義のパスの決まり方と終了コード', () => {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'find-definition-')));
-  const find = (action, file) => spawnSync(process.execPath, [script, '決まり/find-definition.sql', `すること:=${action}`, `定義:=${file}`], { cwd: dir, encoding: 'utf8' });
+  const find = (action, file) => spawnSync(process.execPath, [script, '決まり/まとめ.sql/find-definition.sql', `すること:=${action}`, `定義:=${file}`], { cwd: dir, encoding: 'utf8' });
   const name = '入力の定義.json';
   const put = (p) => { fs.mkdirSync(path.join(dir, path.dirname(p)), { recursive: true }); fs.writeFileSync(path.join(dir, p), '{}'); };
   try {

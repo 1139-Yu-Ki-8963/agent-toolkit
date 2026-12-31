@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 決まり 決まり/declare.sql、決まり/confirm-write-to.sql、決まり/db-confirm.sql、決まり/show-results.sql のテスト。ユーザーに見せる文面(step 2-2 の宣言、3-4 の置き場の質問、4-9 の DB の確認、8-11 の崩れの一覧と移す手順の塊、完了の報告の文面)が、今の手順書と全スキル共通の決まりの文面と一字一句同じになること、宣言を一時フォルダを作る前に依頼の記入の引用から作ること、置き場の質問が出る場面と出ない場面(レポートの置き場は聞かずに e2e/ の reports/ にする)、答えの語のパスへの直し方、前の形の一式を移す手順の塊(完了の報告だけ)、DB の確認の採番の行、compare.json への記録を、架空の値で確かめる。
+// 目的: 決まり 決まり/まとめ.sql/declare.sql、決まり/まとめ.sql/confirm-write-to.sql、決まり/まとめ.sql/db-confirm.sql、決まり/まとめ.sql/show-results.sql のテスト。ユーザーに見せる文面(step 2-2 の宣言、3-4 の置き場の質問、4-9 の DB の確認、8-11 の崩れの一覧と移す手順の塊、完了の報告の文面)が、今の手順書と全スキル共通の決まりの文面と一字一句同じになること、宣言を一時フォルダを作る前に依頼の記入の引用から作ること、置き場の質問が出る場面と出ない場面(レポートの置き場は聞かずに e2e/ の reports/ にする)、答えの語のパスへの直し方、前の形の一式を移す手順の塊(完了の報告だけ)、DB の確認の採番の行、compare.json への記録を、架空の値で確かめる。
 // 引数: なし(node で直接実行する)
 // 読むもの: scripts/ の対象のスクリプトと、scripts/tests/.fixtures/ の架空の見本
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -29,10 +29,10 @@ function mk(files) {
   return tmp;
 }
 const run = (args, cwd = root) => spawnSync(process.execPath, [RUN, ...args], { cwd, encoding: 'utf8' });
-const KIND = { 'place-question': '決まり/confirm-write-to.sql', 'place-answer': '決まり/confirm-write-to.sql', done: '決まり/show-results.sql' };
+const KIND = { 'place-question': '決まり/まとめ.sql/confirm-write-to.sql', 'place-answer': '決まり/まとめ.sql/confirm-write-to.sql', done: '決まり/まとめ.sql/show-results.sql' };
 // 聞くときは質問の文を返し、聞かないときは空の字を返す
 const call = (kind, tmp, ...rest) => {
-  const r = run(kind === 'db-confirm' ? ['決まり/db-confirm.sql', '計画=' + path.join(tmp, 'db-plan.json')] : [KIND[kind], 'tmp:=' + tmp, ...rest]);
+  const r = run(kind === 'db-confirm' ? ['決まり/まとめ.sql/db-confirm.sql', '計画=' + path.join(tmp, 'db-plan.json')] : [KIND[kind], 'tmp:=' + tmp, ...rest]);
   assert.ok([0, 5].includes(r.status), r.stderr);
   return kind === 'place-question' && r.status === 0 ? '' : r.stdout;
 };
@@ -100,15 +100,15 @@ t('答えの語: 決まる項目(API の書く先「なし」、DB の書く先�
 });
 t('答えの語: 答えがないときは、質問の文を出して終了コード 5 で、確定した入力を書かない。空の答えは、中止で止まる', () => {
   const tmp = mk({ 'confirmed-request.json': REQ, 'target.json': TARGET });
-  assert.strictEqual(run(['決まり/confirm-write-to.sql', 'tmp:=' + tmp]).status, 5);
-  const r = run(['決まり/confirm-write-to.sql', 'tmp:=' + tmp, 'answer:= ']);
+  assert.strictEqual(run(['決まり/まとめ.sql/confirm-write-to.sql', 'tmp:=' + tmp]).status, 5);
+  const r = run(['決まり/まとめ.sql/confirm-write-to.sql', 'tmp:=' + tmp, 'answer:= ']);
   assert.strictEqual(r.status, 2); assert.match(r.stderr, /答えが空/);
   assert.ok(!fs.existsSync(path.join(tmp, 'confirmed-input.json')));
 });
 
 // ---- 宣言 ----
 // 依頼の記入の引用を、step 2-2 の宣言のコマンドの引数の形で渡す。
-const declOf = (o = {}, cwd = root) => run(['決まり/declare.sql', 'target:=' + (o.target || 'sample/members/list.html の画面'), 'writeTo:=' + (o.writeTo || 'ない'), 'devUrl:=' + (o.devUrl || 'ない'), 'scope:=' + (o.scope || 'ない'), 'normalWidth:=' + (o.normalWidth || 'ない'), 'wideWidth:=' + (o.wideWidth || 'ない'), 'noReport:=' + (o.noReport || 'いいえ')], cwd);
+const declOf = (o = {}, cwd = root) => run(['決まり/まとめ.sql/declare.sql', 'target:=' + (o.target || 'sample/members/list.html の画面'), 'writeTo:=' + (o.writeTo || 'ない'), 'devUrl:=' + (o.devUrl || 'ない'), 'scope:=' + (o.scope || 'ない'), 'normalWidth:=' + (o.normalWidth || 'ない'), 'wideWidth:=' + (o.wideWidth || 'ない'), 'noReport:=' + (o.noReport || 'いいえ')], cwd);
 const decl = (o, cwd) => declOf(o, cwd).stdout;
 const TOOLS_ROW = () => '- 成果物: ツールのフォルダ(' + path.join(SK, '.tools').split(path.sep).join('/') + '/)';
 t('作業の開始の宣言: 一時フォルダを読まずに、依頼の記入の引用から、見出し、目的、開始時の入力の 9 項目と、最終出力の表の見分け方の書き方と点検の道の条件を持つ成果物の行を出す', () => {
@@ -149,7 +149,7 @@ t('作業の開始の宣言: 依頼の文の書く先のパス、URL、点検す
   assert.ok(!out.includes('崩れのレポート(') && !out.includes('崩れの一覧(') && !out.includes('アダプタ(') && !out.includes('準備情報.json'));
 });
 t('作業の開始の宣言: 引用の引数がそろわないときは、使い方の失敗で止まる', () => {
-  const r = run(['決まり/declare.sql', 'target:=a.html']); assert.strictEqual(r.status, 2); assert.match(r.stderr, /^理由: .*\nユーザーが次にすること: /);
+  const r = run(['決まり/まとめ.sql/declare.sql', 'target:=a.html']); assert.strictEqual(r.status, 2); assert.match(r.stderr, /^理由: .*\nユーザーが次にすること: /);
 });
 const LINE = '書いた: r.html(直すところ 3 件、決めてほしいこと 1 件、問題がなかった値 12 件)\n';
 const LEGACY_INPUT = Object.assign({}, INPUT, { '点検の道': 'DB', '書く先のパス': 'k/e2e/work/worst-case', 'レポートの置き場': 'k/e2e/reports', '準備の一式のフォルダ': 'k/e2e', '準備の一式の形': '前の形', '移す手順': [{ from: '準備情報.json', to: 'info/準備情報.json' }, { from: 'prep/data.ts', to: 'lib/data.ts' }], 'アダプタの置き場': 'k/e2e/screens/list' });

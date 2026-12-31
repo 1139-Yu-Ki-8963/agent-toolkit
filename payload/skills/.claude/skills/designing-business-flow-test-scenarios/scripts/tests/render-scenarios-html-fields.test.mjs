@@ -78,7 +78,7 @@ test('欄のない古い JSON: 区分の切り替え、条件の欄、連なり�
   assert.ok(bandOf(html).includes('data-stg="join"'));
 });
 
-test('欄のない古い JSON: 検査(決まり/シナリオの確かめ.sql)は、工程ごとの欄が無いことを外れにし、画面の描画は開く', () => {
+test('欄のない古い JSON: 検査(決まり/まとめ.sql/シナリオの確かめ.sql)は、工程ごとの欄が無いことを外れにし、画面の描画は開く', () => {
   const old = path.join(here, '古い形の見本', 'シナリオ-結合.json');
   const r = spawnSync(process.execPath, createRequire(import.meta.url)('./シナリオの確かめ.js').command(old), { encoding: 'utf8' });
   assert.equal(r.status, 1);

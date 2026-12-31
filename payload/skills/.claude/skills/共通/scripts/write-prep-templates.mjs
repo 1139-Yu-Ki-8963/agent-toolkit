@@ -2,7 +2,7 @@
 // 目的: assets/ の雛形から、e2e のフォルダの準備のファイルを書く。前からあり中身が違うスキルが作り直すファイルがあるときは、--yes がなければ書かずに上書きするパスを出し、ほかのときは、中身が同じスキルが作り直すファイルを除くファイルを 1 本ずつ雛形から書き、比べた結果、書いたパス、プロジェクトが持つ部品、雛形が新しいファイルの差分を JSON で出す。この実行で書いたファイルの一覧を控える部品(readWritten、addWritten)も持つ
 // 引数: "<e2e のフォルダ>" <実行のたびに立てて止める か 起動済みのテスト専用の環境を使う> ["<工程>"] "<この実行で書いたファイルの一覧の JSON>" [--yes](--yes を除いた引数が 4 つのときだけ工程を持つ形とする。工程を渡したときは、テスト用の環境の形を渡さずに --case <工程> を渡す)
 //       雛形からの書き込みだけ: --files [--compare] "<e2e のフォルダ>" <assets/準備のファイルの雛形.json の「引数の形」> [--only <e2e のフォルダからのパス>]。スキルが作り直してよいファイルは毎回書き直し、プロジェクトが持つファイルは、ないときだけ頭の 2 行(雛形の名前と版、持ち主)を付けて書き、あるときは上書きせずに、雛形の版が新しければ差分と直す提案を出す。--only は書くファイルを 1 本に絞る。--compare は何も書かずに、ファイルごとに「同じ: <パス>」「違う: <パス>」「ない: <パス>」の 1 行を出す
-// 読むもの: 決まり/上書きの止まり.sql、このスクリプトの 1 つ上の assets/ の雛形と準備のファイルの雛形.json、assets/e2e-layout.json、<e2e のフォルダ> の書く先の今の中身、この実行で書いたファイルの一覧の JSON
+// 読むもの: 決まり/まとめ.sql/上書きの止まり.sql、このスクリプトの 1 つ上の assets/ の雛形と準備のファイルの雛形.json、assets/e2e-layout.json、<e2e のフォルダ> の書く先の今の中身、この実行で書いたファイルの一覧の JSON
 // 書くもの: <e2e のフォルダ> の準備のファイル、この実行で書いたファイルの一覧の JSON。標準出力に、上書きするときは「上書き: <パス>」の行、ほかのときは JSON(compared、written、parts、templateNewer)
 // 終了コード: 0 は書き終えた。2 は呼び出しの誤りか、比べられないか書けないか、一覧の JSON が形に合わない。4 はこの実行の前からあり中身が違うファイルがあるので、--yes がなく書かなかった
 // 2 つ以上の step が使う理由: 引数の違い
@@ -28,7 +28,7 @@ export function readWritten(listFile) {
   let text = 'null';
   try { const read = fs.readFileSync(listFile, 'utf8'); v = JSON.parse(read); text = read; } catch { v = null; }
   const schema = fileURLToPath(new URL(`../references/${encodeURIComponent('この実行で書いたファイル')}.schema.json`, スキル.anchor()));
-  const { 問題, 出す物 } = judgeSync({ rules: path.join(here, '決まり/この実行で書いたファイルを読む.sql'), base: here, inputs: { 形: { 値: schema }, 中身: { 値: text } } });
+  const { 問題, 出す物 } = judgeSync({ rules: path.join(here, '決まり/まとめ.sql/この実行で書いたファイルを読む.sql'), base: here, inputs: { 形: { 値: schema }, 中身: { 値: text } } });
   if (出す物.確かめられない !== null) throw new Error(出す物.確かめられない);
   if (問題.length > 0) {
     // 道は SQL を通すと字が変わることがあるので、ここで入れる
@@ -53,8 +53,8 @@ const PREP = path.join(スキル.dir(), 'assets');
 // 雛形の名前と版を頭の 1 行目に入れ、2 行目に持ち主の行を置くため
 const headOf = (name, version) => [layout.projectHeader[0].replace('<雛形の名前> <版>', `${name} ${version}`), PROJECT_LINE];
 const ownerOf = (t) => layout.places.find((p) => p.path === (t.place ?? t.to)).owner;
-// 比べた行の状態、雛形の版が新しいか、上書きの止まり、子の終了コードの止まりは、決まり/上書きの止まり.sql が決める
-const decide = (facts) => judgeSync({ rules: path.join(here, '決まり/上書きの止まり.sql'), inputs: { 比べ: { 中身: facts } } });
+// 比べた行の状態、雛形の版が新しいか、上書きの止まり、子の終了コードの止まりは、決まり/まとめ.sql/上書きの止まり.sql が決める
+const decide = (facts) => judgeSync({ rules: path.join(here, '決まり/まとめ.sql/上書きの止まり.sql'), inputs: { 比べ: { 中身: facts } } });
 
 function writeFiles(args) {
   // --compare は、書く前に比べる step が、書かずに比べた結果だけを得るため
@@ -156,7 +156,7 @@ function writeAll(args) {
   // 比べた行は「<状態>: <パス>」か、プロジェクトが持つファイルで「(プロジェクトが持つ。書かない)」を添えた行
   const rows = cmp.stdout.split('\n').map((l) => l.match(/^(同じ|違う|ない): (.+?)(\(プロジェクトが持つ。書かない\))?$/)).filter(Boolean).map((m) => ({ state: m[1], rel: m[2], project: Boolean(m[3]) }));
   const written = readWritten(listFile);
-  // 上書きを止めるかは、決まり/上書きの止まり.sql が決める。パスは SQL を通すと字が変わることがあるので、ここで入れる
+  // 上書きを止めるかは、決まり/まとめ.sql/上書きの止まり.sql が決める。パスは SQL を通すと字が変わることがあるので、ここで入れる
   const held = decide({ 上書き可: yes, 行: rows.map((r) => ({ 状態: r.state, 書いた: written.includes(r.rel) })) }).問題;
   if (held.length > 0) { for (const p of held) console.log(p.理由.replace('{パス}', () => rows[Number(p.場所)].rel)); process.exit(held[0].終了); }
   const result = { compared: Object.fromEntries(rows.map((r) => [r.rel, r.project ? `${r.state}(プロジェクトが持つ。書かない)` : r.state])), written: [], parts: [], templateNewer: [] };

@@ -28,7 +28,7 @@ const start = (...a) => new Promise((resolve) => {
 const run = (...a) => start(script, 'measure-login', ...a);
 // step 4-16 のコマンドと同じ形で、決まりを流す
 const skill = path.join(path.dirname(script), '..');
-const check = (file) => start(path.join(skill, '../共通/scripts/shared/確かめる.mjs'), path.join(skill, 'references/決めた結果/login.sql'), '--形', `結果=${path.join(skill, 'references/ログインの手段.schema.json')}`, `結果=${file}`, '--BOMを残す');
+const check = (file) => start(path.join(skill, '../共通/scripts/shared/確かめる.mjs'), path.join(skill, 'references/決めた結果/まとめ.sql/login.sql'), '--形', `結果=${path.join(skill, 'references/ログインの手段.schema.json')}`, `結果=${file}`, '--BOMを残す');
 const dbFile = path.join(tmp, 'test.db');
 const db = new DatabaseSync(dbFile);
 db.exec('CREATE TABLE users (id TEXT PRIMARY KEY, pw TEXT NOT NULL); CREATE TABLE logins (id INTEGER PRIMARY KEY, who TEXT NOT NULL);');

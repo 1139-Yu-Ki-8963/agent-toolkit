@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 決まり/順に動かす.json の行 check-preparation-draft(shared/下書き.sql)が、警告がないときに 0、警告を初めて出したときに 5、直したあとも同じ警告が残るときに 6、一部が消えたときに 0、形に合わないときに 1、引数の誤りで 2 になるかと、環境.shape.shape が「許す文がない」ときに、形と警告を確かめずに 0 で shape を出すかを確かめる。
+// 目的: 決まり/順に動かす.json の行 check-preparation-draft(shared/まとめ.sql/下書き.sql)が、警告がないときに 0、警告を初めて出したときに 5、直したあとも同じ警告が残るときに 6、一部が消えたときに 0、形に合わないときに 1、引数の誤りで 2 になるかと、環境.shape.shape が「許す文がない」ときに、形と警告を確かめずに 0 で shape を出すかを確かめる。
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の shared/順に動かす.mjs と build-preparation-info.mjs、2 つ上の assets/準備情報.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 写真の確かめの結果を確定する。判定「崩れている」の指摘の番号を含むファイル(直す前に開けた画面を、直したあとに開けなかったときは、書いたすべてのファイル)を、書く前に取っておいた元のファイルに戻し、直した行.json から戻したファイルと、戻した番号の件(番号と指紋と規則の件と、番号だけの前の形の件)を除き、写真の一覧.json に戻した番号とファイルを書く。写真の確かめをしていないときは、何もしない。戻すファイルが持つほかの番号も戻すので、その番号を持つほかのファイルも戻す。写しと記録をすべて読んで形を確かめ、直しを書いたあとに中身が変わったファイルがないときだけ戻し、戻した直後に読み直して、元の中身とバイト単位で同じかを確かめる
 // 引数: "<一時フォルダのパス>"
-// 読むもの: <一時フォルダのパス>/写真の一覧.json、写真の判定.json、直しの案.json、元のファイルの一覧.json、元のファイル/、直しの案の folder の直した行.json と、その target の一覧(指紋と規則を持つ件があるときだけ)。指摘を指すかの確かめのための 決まり/指摘の識別.sql。止まる理由と次にすることを決める 決まり/写真の確定の止まり.sql、決まり/写真の記録の読み.sql、shared/書いた中身.sql。形の確かめのための references/ の 写真の一覧.schema.json、写真の判定.schema.json、直しの案.schema.json、元のファイルの一覧.schema.json、直した行.schema.json(確かめる.mjs の形 がと一緒に読む)。部品の sarif-findings.js
+// 読むもの: <一時フォルダのパス>/写真の一覧.json、写真の判定.json、直しの案.json、元のファイルの一覧.json、元のファイル/、直しの案の folder の直した行.json と、その target の一覧(指紋と規則を持つ件があるときだけ)。指摘を指すかの確かめのための 決まり/まとめ.sql/指摘の識別.sql。止まる理由と次にすることを決める 決まり/まとめ.sql/写真の確定の止まり.sql、決まり/まとめ.sql/写真の記録の読み.sql、shared/まとめ.sql/書いた中身.sql。形の確かめのための references/ の 写真の一覧.schema.json、写真の判定.schema.json、直しの案.schema.json、元のファイルの一覧.schema.json、直した行.schema.json(確かめる.mjs の形 がと一緒に読む)。部品の sarif-findings.js
 // 書くもの: 戻したファイル(判定「崩れている」のファイルだけ)、直しの案の folder の 直した行.json(戻した分を除く)、その形を確かめるための <一時フォルダのパス>/直した行の候補.json、<一時フォルダのパス>/写真の一覧.json。標準出力に {"元に戻した番号", "元に戻したファイル"} の 1 行の JSON(戻す前から中身が元と同じで、書かなかったファイルがあるときは、欄「変更がないファイル」も持つ)。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は確定し、戻したファイルがない(写真の確かめをしていないときを含む)。5 は確定し、1 つ以上のファイルを元に戻した(画面に反映し直す)。2 は呼び出しの誤りか、読む JSON が形に合わないか、直した行.json の件が一覧の指摘とつながらないか、読めないか、戻せないか、想定していない誤り
 import スキル from './スキル.js';
@@ -26,14 +26,14 @@ function decide(rules, 材料) {
 }
 const toError = (t) => Object.assign(new Error(t.reason), t, { 止める: true });
 const halt = (t) => { if (t) throw toError(t); };
-const stopIf = (材料) => halt(decide('決まり/写真の確定の止まり.sql', 材料));
-const readStop = (材料) => halt(decide('決まり/写真の記録の読み.sql', 材料));
+const stopIf = (材料) => halt(decide('決まり/まとめ.sql/写真の確定の止まり.sql', 材料));
+const readStop = (材料) => halt(decide('決まり/まとめ.sql/写真の記録の読み.sql', 材料));
 
 // 形のファイルに合うかで止める
 const mustFit = (file, form, 次の材料) => readStop({ 道: file, 形: form, 外れ: runShape(path.join(スキル.dir(), 'references', `${form}.schema.json`), file), ...次の材料 });
 
 // JSON を読む。読めない、JSON でない、形に合わない、で止める
-// 次の材料: 次にすることの文を 決まり/写真の記録の読み.sql が選ぶための {記録, ファイル}
+// 次の材料: 次にすることの文を 決まり/まとめ.sql/写真の記録の読み.sql が選ぶための {記録, ファイル}
 function readChecked(file, form, 次の材料) {
   let text, value;
   try { text = fs.readFileSync(file, 'utf8'); } catch (e) { readStop({ 道: file, コード: String(e.code), ...次の材料 }); }
@@ -51,7 +51,7 @@ function stop(t) {
 // 直した行の件が、target の一覧の同じ 1 件の指摘を、番号と指紋と規則で指すことを確かめる
 function mustLink(rec, file) {
   const r = fixedLinks(rec);
-  const t = decide('決まり/写真の確定の止まり.sql', { 段: 'つながり', 道: file, 先: rec.target, 結果: r.code });
+  const t = decide('決まり/まとめ.sql/写真の確定の止まり.sql', { 段: 'つながり', 道: file, 先: rec.target, 結果: r.code });
   halt(t && { ...t, lines: r.lines });
 }
 
@@ -128,20 +128,20 @@ export function settle(tmp) {
 }
 
 function main(argv) {
-  if (argv.length !== 1 || !argv[0]) stop(decide('決まり/写真の確定の止まり.sql', { 段: '引数' }));
+  if (argv.length !== 1 || !argv[0]) stop(decide('決まり/まとめ.sql/写真の確定の止まり.sql', { 段: '引数' }));
   try {
     const r = settle(argv[0]);
     process.stdout.write(`${JSON.stringify(r)}\n`);
-    const t = decide('決まり/写真の確定の止まり.sql', { 段: '戻した', ファイル: r.元に戻したファイル });
+    const t = decide('決まり/まとめ.sql/写真の確定の止まり.sql', { 段: '戻した', ファイル: r.元に戻したファイル });
     if (t) stop(t);
   } catch (e) {
     // 決まりで止めた誤りと、書けないか書いた中身が違う誤り(writeChanged)は、理由と次にすることを持つ。ほかは、想定していない誤りとして、起きた場所を 1 つだけ出す
     let t = e?.止める || e?.reason && e?.next ? e : null;
     if (!t) {
       const at = /\n\s+at /.test(String(e && e.stack)) ? e.stack.split('\n').find((l) => /^\s+at /.test(l)).trim() : null;
-      t = { ...decide('決まり/写真の記録の読み.sql', { 想定外: String((e && e.message) || e), 名: 'settle-photo-check.mjs' }), lines: at ? [`誤りの場所: ${at}`] : [] };
+      t = { ...decide('決まり/まとめ.sql/写真の記録の読み.sql', { 想定外: String((e && e.message) || e), 名: 'settle-photo-check.mjs' }), lines: at ? [`誤りの場所: ${at}`] : [] };
     }
-    stop({ ...t, reason: decide('決まり/写真の確定の止まり.sql', { 段: '確定できない', 道: t.reason }).reason });
+    stop({ ...t, reason: decide('決まり/まとめ.sql/写真の確定の止まり.sql', { 段: '確定できない', 道: t.reason }).reason });
   }
 }
 

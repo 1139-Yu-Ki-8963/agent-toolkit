@@ -1,6 +1,6 @@
 {
   "title": "組の一覧.json の形",
-  "description": "step 6-5 で 決まり/make-answer-html.sql が一時フォルダに書く、承認の候補を 10 件までに分けた組の一覧。",
+  "description": "step 6-5 で 決まり/まとめ.sql/make-answer-html.sql が一時フォルダに書く、承認の候補を 10 件までに分けた組の一覧。",
   "type": "object",
   "additionalProperties": false,
   "required": ["組の一覧"],

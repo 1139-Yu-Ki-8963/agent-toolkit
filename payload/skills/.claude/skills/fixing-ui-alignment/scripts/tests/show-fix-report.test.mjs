@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { project, row } from './sample-project.mjs';
-const RULES = fileURLToPath(new URL('../shared/写真の判定.sql', import.meta.url));
+const RULES = fileURLToPath(new URL('../shared/まとめ.sql/写真の判定.sql', import.meta.url));
 
 const ok = (r) => { assert.equal(r.status, 0, r.stderr); return r.stdout; };
 const report = (p) => ok(p.run('../../共通/scripts/直しを書く.mjs', '整列', '報告', p.tmp, '--checks', '[]'));
@@ -21,7 +21,7 @@ test('写真で確かめていない直しは、完了ではないことと、�
   const p = project({ reply: '1、3 を直して' });
   try {
     write(p, 1, 3);
-    assert.equal(p.run('../../共通/scripts/shared/書き出す.mjs', '決まり/写真の記録.sql', '--事実', '../../共通/scripts/sarif-findings.js', '動作:=前の依頼', `一時:=${p.tmp}`, '画面1:=/orders').status, 5);
+    assert.equal(p.run('../../共通/scripts/shared/書き出す.mjs', '決まり/まとめ.sql/写真の記録.sql', '--事実', '../../共通/scripts/sarif-findings.js', '動作:=前の依頼', `一時:=${p.tmp}`, '画面1:=/orders').status, 5);
     ok(p.run('../../共通/scripts/直しを書く.mjs', '整列', '書く', p.tmp));
     const text = report(p);
     assert.match(text, /^1、3 を直しました\(写真で確かめていない\)。/);
@@ -36,7 +36,7 @@ test('意図しない変化があった直しは、書く前の中身に戻し�
     const before = fs.readFileSync(p.css, 'utf8');
     write(p, 1);
     for (const f of ['lib/run-e2e.mjs', 'e2e.config.ts']) p.put(path.join(p.app, 'e2e', f), 'x');
-    ok(p.run('../../共通/scripts/shared/書き出す.mjs', '決まり/写真の記録.sql', '--事実', '../../共通/scripts/sarif-findings.js', '動作:=前の依頼', `一時:=${p.tmp}`, '画面1:=/orders'));
+    ok(p.run('../../共通/scripts/shared/書き出す.mjs', '決まり/まとめ.sql/写真の記録.sql', '--事実', '../../共通/scripts/sarif-findings.js', '動作:=前の依頼', `一時:=${p.tmp}`, '画面1:=/orders'));
     ok(p.run('../../共通/scripts/直しを書く.mjs', '整列', '書く', p.tmp));
     assert.notEqual(fs.readFileSync(p.css, 'utf8'), before);
     p.put(path.join(p.tmp, '写真の一覧.json'), { ...p.json('写真の一覧'), 証跡のフォルダ: '/ev', 画面: [{ 画面のパス: '/orders', 幅: 1440, 利用者: 'staff', 前の写真: '/ev/a.png', 後の写真: '/ev/b.png', 画面の結果: '変わった', 幅の結果: '変わった', 比べられない理由: null }] });

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 画面の見た目の現状調査結果.json から、人が読む報告の HTML を、外のファイルを読まない 1 ファイルとして結果のフォルダに書く。調べた範囲の章のすぐ後ろに、補った版の画面で測った章と、値の使いみちごとの見つかり方の章を置く
 // 引数: "<結果のフォルダ>"
-// 読むもの: 決まり/雛形の値の確かめ.sql、<結果のフォルダ>/画面の見た目の現状調査結果.json(読む直前に、references/画面の見た目の現状調査結果.schema.json で確かめる。inventory-file.mjs 経由)と、補った版のときは <結果のフォルダ>/画面の写真/ の写真、スキルのフォルダの assets/画面の見た目の現状調査結果の雛形.html(出力の決まった形)と assets/skill-output.css(出力の <style> の先頭に入れる)と assets/skill-output-theme.js(出力の <head> の中に入れる)
+// 読むもの: 決まり/まとめ.sql/雛形の値の確かめ.sql、<結果のフォルダ>/画面の見た目の現状調査結果.json(読む直前に、references/画面の見た目の現状調査結果.schema.json で確かめる。inventory-file.mjs 経由)と、補った版のときは <結果のフォルダ>/画面の写真/ の写真、スキルのフォルダの assets/画面の見た目の現状調査結果の雛形.html(出力の決まった形)と assets/skill-output.css(出力の <style> の先頭に入れる)と assets/skill-output-theme.js(出力の <head> の中に入れる)
 // 書くもの: <結果のフォルダ>/画面の見た目の現状調査結果.html。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いた。2 は呼び出しの誤りか、読むファイルを読めないか形に合わないか、書けない
 import スキル from './スキル.js';
@@ -64,12 +64,12 @@ function measuredBody(m, base) {
 }
 
 // 雛形の {{名前}} を values の値に置き換える。値の中に {{…}} の文字があっても置き換えないように、雛形を 1 回だけ読んで、すべての名前を同時に置き換える。
-// 値がない名前で止めるかと止める文は、決まり/雛形の値の確かめ.sql が決める
+// 値がない名前で止めるかと止める文は、決まり/まとめ.sql/雛形の値の確かめ.sql が決める
 export const fillTemplate = (template, values) => {
   const slot = /\{\{([^{}]+)\}\}/g;
   const names = [];
   template.replace(slot, (_all, name) => { names.push(name); return ''; });
-  const [p] = judgeSync({ rules: path.join(HERE, '決まり/雛形の値の確かめ.sql'), inputs: { 雛形: { 中身: names.map((name) => name in values) } } }).問題;
+  const [p] = judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/雛形の値の確かめ.sql'), inputs: { 雛形: { 中身: names.map((name) => name in values) } } }).問題;
   if (p) throw new Error(p.理由.replace('{名前}', () => names[Number(p.場所)]));
   return template.replace(slot, (_all, name) => values[name]);
 };

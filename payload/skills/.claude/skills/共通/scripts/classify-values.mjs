@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 部品として、宣言 1 件(プロパティと値)を、色、書体、文字の大きさ、文字の太さ、行の高さ、字間、余白、角の丸み、影、動きの値に分け、値と書き方をそろえる
 // 引数: "<プロパティ>" "<値>"
-// 読むもの: 共通/scripts/決まり/単位の外れ.sql (hasForeignUnit の合否)
+// 読むもの: 共通/scripts/決まり/まとめ.sql/単位の外れ.sql (hasForeignUnit の合否)
 // 書くもの: なし(標準出力に [{"分類", "値", "書き方"}] の 1 行の JSON)
 // 終了コード: 0 は分けた(当たる値がないときは空の配列)。2 は呼び出しの誤り
 import { fileURLToPath } from 'node:url';
@@ -83,12 +83,12 @@ function withoutColorCalls(text) {
   }
   return out;
 }
-// 値が、px、em、rem のほかの長さの単位を持つ数(0 を除く)を含むか。色の関数と # の色の中の % は、長さでないので外す。合否は 決まり/単位の外れ.sql が決める
+// 値が、px、em、rem のほかの長さの単位を持つ数(0 を除く)を含むか。色の関数と # の色の中の % は、長さでないので外す。合否は 決まり/まとめ.sql/単位の外れ.sql が決める
 export function hasForeignUnit(value) {
   // 「#」の色の中の英数字を、単位を持つ数と読み違えないように消す。
   const bare = withoutColorCalls(String(value)).replace(/#[0-9a-fA-F]{3,8}/g, ' ');
   const 数 = [...bare.matchAll(WITH_UNIT)].map((m) => [m[1], m[2]]);
-  return judgeSync({ rules: fileURLToPath(new URL('./決まり/単位の外れ.sql', import.meta.url)), inputs: { 値: { 中身: { 数 } } } }).出す物.外れ;
+  return judgeSync({ rules: fileURLToPath(new URL('./決まり/まとめ.sql/単位の外れ.sql', import.meta.url)), inputs: { 値: { 中身: { 数 } } } }).出す物.外れ;
 }
 
 // 変数の参照は、値が 1 つに決まらないので、値に数えない。

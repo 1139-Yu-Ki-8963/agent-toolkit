@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "ブラウザの置き場",
-  "description": "step 5-19 が、一時フォルダの ブラウザの置き場.json に書く JSON の形。中身の決まりは、決めた結果の JSON の形.md と references/決めた結果/browsers.sql が決める",
+  "description": "step 5-19 が、一時フォルダの ブラウザの置き場.json に書く JSON の形。中身の決まりは、決めた結果の JSON の形.md と references/決めた結果/まとめ.sql/browsers.sql が決める",
   "type": "object",
   "additionalProperties": false,
   "required": [

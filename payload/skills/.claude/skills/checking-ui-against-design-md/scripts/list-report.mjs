@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 指摘の一覧.json(SARIF)から、一覧の中身を組み立て(buildModel)、人が読んで直す指摘を選べる 1 ファイルの HTML(renderHtml)に書き出す部品。HTML の画面「直す指摘を選ぶ」は、selection-screen.js の部品で、最初は何も選ばれていない状態から、チェックした指摘だけを直す文(1 行目「<結果のフォルダ> の指摘を直して。」、2 行目「一覧の版: <先頭 12 桁>」、3 行目から「1、3 を直して。」「9 は案 2。」「7 は 80 で直して。」「4 は直さない(理由)。」のうち当たる行)を作り、クリップボードに写す。HTML は、ファイルを保存も書き換えもしない。HTML の章の本文は、一覧の JSON から作る内部の文字列(renderBody)を HTML にして作り、この文字列はファイルに書かない。表示の名前は、前の回と比べた状態と直さない記録との照合から list-sarif.mjs の displayOf が決める。step 8-4 では、HTMLを作る.mjs(定義 決まり/一覧の画面.json)が htmlOf を呼び、書く
 // 引数: なし(部品。実行しない)
-// 読むもの: スキルのフォルダの ../共通/assets/skill-output.css(HTML の <style> の先頭に入れる)と ../共通/assets/skill-output-theme.js(<style> のあとの <script> に入れる)と、buildModel が <一時フォルダのパス> の 確定した入力.json、DESIGN.mdの規則の一覧.json と、一覧の JSON(指摘の一覧.json か調べ直しの結果.json)と、直さないと決めた箇所の一覧.json(あるとき)と ../共通/references/直さないと決めた箇所の一覧.schema.json を読む。止まる条件と文は references/一覧の画面の止め.sql が決める
+// 読むもの: スキルのフォルダの ../共通/assets/skill-output.css(HTML の <style> の先頭に入れる)と ../共通/assets/skill-output-theme.js(<style> のあとの <script> に入れる)と、buildModel が <一時フォルダのパス> の 確定した入力.json、DESIGN.mdの規則の一覧.json と、一覧の JSON(指摘の一覧.json か調べ直しの結果.json)と、直さないと決めた箇所の一覧.json(あるとき)と ../共通/references/直さないと決めた箇所の一覧.schema.json を読む。止まる条件と文は references/まとめ.sql/一覧の画面の止め.sql が決める
 // 書くもの: なし
 // 終了コード: htmlOf は、読めないか一覧に足りない物があるときは 2、一時フォルダの JSON が形に合わないときは 1 で、理由の 2 行を出して終わる。ほかの関数は ListError を投げる
 import スキル from '../../共通/scripts/スキル.js';
@@ -39,10 +39,10 @@ const head = (id) => String(id).replace(/-\d+$/, '');
 // 値の型の材料(配列かどうか)
 const kindOf = (v) => (Array.isArray(v) ? '配列' : 'ほか');
 
-// 止まるかと文は、references/一覧の画面の止め.sql が決める
+// 止まるかと文は、references/まとめ.sql/一覧の画面の止め.sql が決める
 function judgeList(material) {
   const { sent, restore } = keepChars(material, [JSON.stringify(material)]);
-  const [p] = judgeSync({ rules: path.join(HERE, '..', 'references', '一覧の画面の止め.sql'), inputs: { 材料: { 中身: sent } } }).問題;
+  const [p] = judgeSync({ rules: path.join(HERE, '..', 'references', 'まとめ.sql/一覧の画面の止め.sql'), inputs: { 材料: { 中身: sent } } }).問題;
   return p && { 終了: p.終了, 理由: restore(p.理由), 直し方: restore(p.直し方) };
 }
 function stopList(material) {
@@ -89,7 +89,7 @@ export function buildModel(tmp) {
     // 読めないときに空で続けるかは、決まりが決める
     const material = { 種: '記録', 読めた: false, 誤り: String(e?.message) };
     const { sent } = keepChars(material, [JSON.stringify(material)]);
-    if (!judgeSync({ rules: path.join(HERE, '..', 'references', '一覧の画面の止め.sql'), inputs: { 材料: { 中身: sent } } }).出す物.空で続ける) throw e;
+    if (!judgeSync({ rules: path.join(HERE, '..', 'references', 'まとめ.sql/一覧の画面の止め.sql'), inputs: { 材料: { 中身: sent } } }).出す物.空で続ける) throw e;
   }
   const p = run.properties;
   return {

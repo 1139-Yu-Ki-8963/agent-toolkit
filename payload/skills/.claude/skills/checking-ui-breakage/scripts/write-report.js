@@ -17,11 +17,11 @@ const F = require('./findings-list.js');
 const { judgeSync, 字を替える } = require('../../共通/scripts/shared/確かめる.mjs');
 const { 止まる文 } = require('../../共通/scripts/shared/止まる文.mjs');
 
-// 合否は 決まり/write-report.sql が決める。NUL は SQL の字の終わりになり、片方だけのサロゲートは別の字になるので、どの字にもない私用領域の字に替えて渡し、戻った字で元に戻す
+// 合否は 決まり/まとめ.sql/write-report.sql が決める。NUL は SQL の字の終わりになり、片方だけのサロゲートは別の字になるので、どの字にもない私用領域の字に替えて渡し、戻った字で元に戻す
 function judge(material) {
   const { 替える, 戻す } = 字を替える(material);
   const sent = 替える(material);
-  const { 問題: [problem], 出す物 } = judgeSync({ rules: path.join(HERE, '決まり/write-report.sql'), inputs: { 件: { 中身: sent } } });
+  const { 問題: [problem], 出す物 } = judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/write-report.sql'), inputs: { 件: { 中身: sent } } });
   // 止めるときは問題の行(理由、直し方、終了)を、ほかは出す物の答えを返す
   return 戻す(problem ?? 出す物.答え);
 }
@@ -29,7 +29,7 @@ function judge(material) {
 class Stop extends Error {
   constructor(reason, next, code) { super(reason); this.next = next; this.code = code; }
 }
-// 決まり/write-report.sql が止めると決めた行
+// 決まり/まとめ.sql/write-report.sql が止めると決めた行
 const stopOf = (p) => new Stop(p.理由, p.直し方, p.終了);
 
 function parseArgs(argv) {

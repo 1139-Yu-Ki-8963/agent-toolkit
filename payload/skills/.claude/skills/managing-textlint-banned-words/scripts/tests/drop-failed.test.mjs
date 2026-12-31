@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: scripts/決まり/drop-failed.sql が、通らなかった項目だけを見送った項目に加えるかを確かめる
+// 目的: scripts/決まり/まとめ.sql/drop-failed.sql が、通らなかった項目だけを見送った項目に加えるかを確かめる
 // 引数: なし
-// 読むもの: scripts/決まり/drop-failed.sql、../共通/scripts/shared/書き出す.mjs、stage.mjs
+// 読むもの: scripts/決まり/まとめ.sql/drop-failed.sql、../共通/scripts/shared/書き出す.mjs、stage.mjs
 // 書くもの: 一時フォルダの中のテストのファイル。テストの終わりに stage.mjs の後始末(rmSync)が消す
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -13,11 +13,11 @@ import { fileURLToPath } from 'node:url';
 import { change, ENTRY, makeStage } from './stage.mjs';
 
 const shared = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', '書き出す.mjs');
-const check = (name, file) => ['--確かめ', `${name}=../references/${file}.schema.json:決まり/形だけ.sql`];
+const check = (name, file) => ['--確かめ', `${name}=../references/${file}.schema.json:決まり/まとめ.sql/形だけ.sql`];
 // SKILL.md の step 4-3 と同じ引数で流す
 const drop = (s) => {
   const t = path.join(s.root, 'tmp');
-  return spawnSync(process.execPath, [shared, '決まり/drop-failed.sql', ...check('結果', '試験の結果'), ...check('変更', '変更の内容'), ...check('前', '見送った項目'), `一時:=${t}`, `結果=${t}/試験の結果.json`, `辞書=${t}/案/ai-words-dict.json`, `変更=${t}/変更の内容.json`, `前=${t}/見送った項目.json`], { encoding: 'utf8' });
+  return spawnSync(process.execPath, [shared, '決まり/まとめ.sql/drop-failed.sql', ...check('結果', '試験の結果'), ...check('変更', '変更の内容'), ...check('前', '見送った項目'), `一時:=${t}`, `結果=${t}/試験の結果.json`, `辞書=${t}/案/ai-words-dict.json`, `変更=${t}/変更の内容.json`, `前=${t}/見送った項目.json`], { encoding: 'utf8' });
 };
 
 const opt = {};

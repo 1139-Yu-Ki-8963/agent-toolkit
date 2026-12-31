@@ -24,7 +24,7 @@ import { addSelectionIds } from '../read-decisions.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', 'write-decisions.mjs');
-const checkArgs = (s) => [path.join(here, '..', '../../共通/scripts/shared', '書き出す.mjs'), '決まり/check-decision-record.sql', `記録:=${s.file}`, `結果:=${s.result}`, `一時:=${s.tmp}`];
+const checkArgs = (s) => [path.join(here, '..', '../../共通/scripts/shared', '書き出す.mjs'), '決まり/まとめ.sql/check-decision-record.sql', `記録:=${s.file}`, `結果:=${s.result}`, `一時:=${s.tmp}`];
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-decisions-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
 const RECORD = 'DESIGN.mdの決定の記録.json';

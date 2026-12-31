@@ -74,10 +74,10 @@ export function parseDecisions(text, inventory = null) {
   let json, said = '';
   let 読めた = true;
   try { json = JSON.parse(text); } catch (e) { 読めた = false; said = String(e.message).split('\n')[0]; }
-  // 読めた値を使うかと、使わないときの文は、決まり/入力の確かめ.sql が決める。誤りの文は SQL を通すと字が変わることがあるので、{文} の所にここで入れる
+  // 読めた値を使うかと、使わないときの文は、決まり/まとめ.sql/入力の確かめ.sql が決める。誤りの文は SQL を通すと字が変わることがあるので、{文} の所にここで入れる
   const none = { 値: '' };
   const 本文 = { 中身: { 読めた, 型: Array.isArray(json) ? 'array' : json === null ? 'null' : typeof json } };
-  const { 出す物 } = judgeSync({ rules: fileURLToPath(new URL('./決まり/入力の確かめ.sql', import.meta.url)), inputs: { 段: { 値: '本文' }, プロジェクト: none, 形の道: none, 決め直す: none, 調べ直す: none, 測り直す: none, 本文 } });
+  const { 出す物 } = judgeSync({ rules: fileURLToPath(new URL('./決まり/まとめ.sql/入力の確かめ.sql', import.meta.url)), inputs: { 段: { 値: '本文' }, プロジェクト: none, 形の道: none, 決め直す: none, 調べ直す: none, 測り直す: none, 本文 } });
   const problems = 出す物.本文.map((p) => p.replace('{文}', () => said));
   if (problems.length) return { values: [], parts: [], looks: [], problems };
   return { ...withGroupNumbers(readDecisionItems(json), inventory), problems };

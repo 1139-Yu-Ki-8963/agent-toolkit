@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// 目的: DESIGN.mdの決定の記録.json(形は ../共通/references/DESIGN.mdの決定の記録.schema.json)の全文を読み直して構造にする部品と、構造の食い違いの一覧(形の外れは find-inputs.mjs が先に確かめるので、項目どうしの食い違いだけ)を出す部品と、規則 1 件を DESIGN.md の規則の塊の行にする部品と、組み立てたデータを JSON の全文にする部品(テストの入力を作るときに使う)。build-design-md.mjs、build-design-md.mjs、find-inputs.mjs、決まり/check-design-md-draft.sql、fix-draft.mjs が読み込んで使う
+// 目的: DESIGN.mdの決定の記録.json(形は ../共通/references/DESIGN.mdの決定の記録.schema.json)の全文を読み直して構造にする部品と、構造の食い違いの一覧(形の外れは find-inputs.mjs が先に確かめるので、項目どうしの食い違いだけ)を出す部品と、規則 1 件を DESIGN.md の規則の塊の行にする部品と、組み立てたデータを JSON の全文にする部品(テストの入力を作るときに使う)。build-design-md.mjs、build-design-md.mjs、find-inputs.mjs、決まり/まとめ.sql/check-design-md-draft.sql、fix-draft.mjs が読み込んで使う
 // 引数: なし(部品。実行しない)
-// 読むもの: 引数で渡した文字列と、食い違いを決める ../../共通/scripts/決まり/決定の記録の食い違い.sql と 決まり/組み立ての食い違い.sql(build が使う buildProblems)
+// 読むもの: 引数で渡した文字列と、食い違いを決める ../../共通/scripts/決まり/まとめ.sql/決定の記録の食い違い.sql と 決まり/まとめ.sql/組み立ての食い違い.sql(build が使う buildProblems)
 // 書くもの: なし
-// 終了コード: なし(JSON として読めないか組でないときは、parseRecord が problems に食い違いを入れる。合否と文は 決まり/組み立ての食い違い.sql が決める)
+// 終了コード: なし(JSON として読めないか組でないときは、parseRecord が problems に食い違いを入れる。合否と文は 決まり/まとめ.sql/組み立ての食い違い.sql が決める)
 import スキル from '../../共通/scripts/スキル.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -135,10 +135,10 @@ function readRecord(text) {
   return { json, 読み: { 誤り: null, 組: isObject(json) } };
 }
 
-// 記録の全文を構造にする。形(欄の抜け、型、選択肢、番号の書式)は、形のファイルが find-inputs.mjs で先に確かめるので、ここでは確かめない。読めないか組でないかと、その文は 決まり/組み立ての食い違い.sql が決め、problems に入れる。
+// 記録の全文を構造にする。形(欄の抜け、型、選択肢、番号の書式)は、形のファイルが find-inputs.mjs で先に確かめるので、ここでは確かめない。読めないか組でないかと、その文は 決まり/まとめ.sql/組み立ての食い違い.sql が決め、problems に入れる。
 export function parseRecord(text) {
   const { json, 読み } = readRecord(text);
-  const unread = judgeSync({ rules: path.join(HERE, '決まり/組み立ての食い違い.sql'), inputs: { 材料: { 中身: { 読み } } }, 守る: ['材料'] }).出す物.読めない;
+  const unread = judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/組み立ての食い違い.sql'), inputs: { 材料: { 中身: { 読み } } }, 守る: ['材料'] }).出す物.読めない;
   if (unread.length > 0) return { ...empty(), problems: unread };
   const decisions = readDecisionItems({ 値: json['値'] ?? [], 部品: json['部品'] ?? [], [LOOK_KEY]: json[LOOK_KEY] ?? [] });
   const srcOf = (x) => ({ source: x['文書の id'], file: x['ファイル'] ?? '', line: x['行'] ?? null, quote: x['文'] });
@@ -174,8 +174,8 @@ function empty() {
 // 文 1 件の場所の名前。鍵は「文書の id、ファイル、行、文そのもの」で、文は、引数の quote か text から取り、先頭の箇条書きの印(「- 」「* 」「+ 」「1. 」など)とすべての空白を除いてから入れる。同じ行にある別の文は、別の場所になる。
 export const placeKey = (x) => `${x.source} ${x.file || ''} ${x.line} ${String(x.quote ?? x.text ?? '').replace(/^\s*(?:[-*+]|\d+\.)\s+/, '').replace(/\s+/g, '')}`;
 
-// 決定の記録の全文の、項目どうしの食い違いの一覧。0 件なら、DESIGN.md を AI の判断なしに作れる。合否は 共通の 決まり/決定の記録の食い違い.sql が決める。守る は、記録の NUL と片方だけのサロゲートを元の字のまま判定して文に出すため
-export const recordProblems = (recordText) => judgeSync({ rules: path.join(HERE, '../../共通/scripts/決まり/決定の記録の食い違い.sql'), inputs: { 記録の字: { 値: recordText }, 見出しも示す: { 値: '1' }, 並びは見ない: { 値: '1' } }, 守る: ['記録の字'] }).出す物.食い違い;
+// 決定の記録の全文の、項目どうしの食い違いの一覧。0 件なら、DESIGN.md を AI の判断なしに作れる。合否は 共通の 決まり/まとめ.sql/決定の記録の食い違い.sql が決める。守る は、記録の NUL と片方だけのサロゲートを元の字のまま判定して文に出すため
+export const recordProblems = (recordText) => judgeSync({ rules: path.join(HERE, '../../共通/scripts/決まり/まとめ.sql/決定の記録の食い違い.sql'), inputs: { 記録の字: { 値: recordText }, 見出しも示す: { 値: '1' }, 並びは見ない: { 値: '1' } }, 守る: ['記録の字'] }).出す物.食い違い;
 
 // 記録の項目ごとに、中身から作る正しい識別と通し番号を並べる(順は、値、部品、画面に出た部品の見た目、Overview の文、出典、既にある DESIGN.md の出典、ルールの文書のトークン、規則と採らなかった決まり、入れなかった決まり)。
 function numberFacts(json) {
@@ -220,7 +220,7 @@ function numberFacts(json) {
   return out;
 }
 
-// build が使う食い違いの一覧。rec は parseRecord(recordText) の結果。型を崩した記録でも、値を字にするときと比べるときの型の変え方を JavaScript のままにして、材料を作る。合否と文は 決まり/組み立ての食い違い.sql が決める
+// build が使う食い違いの一覧。rec は parseRecord(recordText) の結果。型を崩した記録でも、値を字にするときと比べるときの型の変え方を JavaScript のままにして、材料を作る。合否と文は 決まり/まとめ.sql/組み立ての食い違い.sql が決める
 export function buildProblems(recordText, rec) {
   const json = rec.problems.length ? {} : JSON.parse(recordText);
   // 同じ値かを比べる鍵。組と配列は、同じ物だけが同じ鍵になる。
@@ -279,7 +279,7 @@ export function buildProblems(recordText, rec) {
   // NUL の字と片方だけのサロゲートは SQL の字にできないので、材料にない私用領域の字に 1 種ずつ替えて渡し、出た文で戻す。
   const { 替える, 戻す } = 字を替える(facts);
   const sent = 替える(facts);
-  const { 食い違い, 字にできない } = judgeSync({ rules: path.join(HERE, '決まり/組み立ての食い違い.sql'), inputs: { 材料: { 中身: sent } } }).出す物;
+  const { 食い違い, 字にできない } = judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/組み立ての食い違い.sql'), inputs: { 材料: { 中身: sent } } }).出す物;
   if (字にできない !== null) throw new TypeError(字にできない);
   return 戻す(食い違い);
 }

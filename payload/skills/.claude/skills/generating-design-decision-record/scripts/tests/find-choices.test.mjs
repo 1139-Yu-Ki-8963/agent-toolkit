@@ -23,7 +23,9 @@ import { addSelectionIds } from '../read-decisions.mjs';
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'find-choices.mjs');
 // 共通の切り替えの JS(../共通/assets/skill-output-theme.js)の script。画面の script だけを確かめるときに除く
 const THEME_SCRIPT = `<script>${fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '共通', 'assets', 'skill-output-theme.js'), 'utf8')}</script>`;
-const withoutTheme = (html) => html.replace(THEME_SCRIPT, '');
+// 共通の、文のコピーの振る舞い。画面の script とは別の script に入る
+const COPY_SCRIPT = `<script>${fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '共通', 'assets', 'ui', 'copy.js'), 'utf8')}</script>`;
+const withoutTheme = (html) => html.replace(THEME_SCRIPT, '').replace(COPY_SCRIPT, '');
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'find-choices-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });

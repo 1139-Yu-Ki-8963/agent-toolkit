@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり/show-summary.sql が、画面ごとの件数と 2 ファイルのパスと、前の回があるときの増減を出し、一時フォルダを残し、読めないときは終了コード 2 で止まるかを確かめる
+// 目的: 決まり/まとめ.sql/show-summary.sql が、画面ごとの件数と 2 ファイルのパスと、前の回があるときの増減を出し、一時フォルダを残し、読めないときは終了コード 2 で止まるかを確かめる
 // 引数: なし
-// 読むもの: ./raw-sample/raw-sample.json、../決まり/show-summary.sql、../build-result.mjs、../decide-inputs.mjs。これらが読む references/ と assets/ の形のファイルと部品を含む
+// 読むもの: ./raw-sample/raw-sample.json、../決まり/まとめ.sql/show-summary.sql、../build-result.mjs、../decide-inputs.mjs。これらが読む references/ と assets/ の形のファイルと部品を含む
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -17,8 +17,8 @@ import { decide } from '../decide-inputs.mjs';
 import { judgeSync } from '../../../共通/scripts/shared/確かめる.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const cli = [path.join(here, '..', '../../共通/scripts/shared', '書き出す.mjs'), '決まり/show-summary.sql'];
-const rules = path.join(here, '..', '決まり/show-summary.sql');
+const cli = [path.join(here, '..', '../../共通/scripts/shared', '書き出す.mjs'), '決まり/まとめ.sql/show-summary.sql'];
+const rules = path.join(here, '..', '決まり/まとめ.sql/show-summary.sql');
 // 一時フォルダの JSON と同じ名前で書いて、決まりに読ませる
 const summarize = (結果, 書いた, 前, 生) => {
   const 一時 = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'summary-'));

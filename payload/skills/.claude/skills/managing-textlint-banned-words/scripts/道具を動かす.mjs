@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 決まり(決まり/分ける.sql、決まり/試験する.sql、決まり/書いたあと.sql)の「動かす」が挙げた例文とファイルを、kuromojin、textlint、hook のスクリプトに渡し、その結果を事実として返す
+// 目的: 決まり(決まり/まとめ.sql/分ける.sql、決まり/まとめ.sql/試験する.sql、決まり/まとめ.sql/書いたあと.sql)の「動かす」が挙げた例文とファイルを、kuromojin、textlint、hook のスクリプトに渡し、その結果を事実として返す
 // 引数: なし(書き出す.mjs の「--事実 道具を動かす.mjs」が、default の関数を呼ぶ)。値 動作 は決まりの名前、一時 は一時フォルダ、ツール はツールのフォルダ
 // 読むもの: 値 動作 の決まりが読むファイル、<ツール>/node_modules の kuromojin と textlint
 // 書くもの: <一時>/試験の例文.md(試験する)、<一時>/hook の確かめ.md(書いたあと)
@@ -35,7 +35,7 @@ const TOOLS = {
     fs.writeFileSync(ファイル, `${文.join('\n\n')}\n`);
     const bin = path.join(tools, 'node_modules', 'textlint', 'bin', 'textlint.js');
     const r = run([bin, '--config', 設定, '--format', 'json', ファイル]);
-    // 検査できたかと、止まる文は 決まり/試験する.sql が決める
+    // 検査できたかと、止まる文は 決まり/まとめ.sql/試験する.sql が決める
     let 行;
     try { 行 = JSON.parse(r.stdout).flatMap((f) => f.messages).map((m) => m.line); } catch { /* 行を渡さない */ }
     return { 道具がない: lacks(bin, r), 'textlint の終了': r.status, ...(行 && { 行 }), 'textlint の一行': [firstLine(r.stderr || r.error?.message)] };
@@ -50,7 +50,7 @@ const TOOLS = {
 // 決まりを、道具の結果なしで 1 回流す。止まる理由があるときは道具を動かさない(同じ決まりが、同じ理由で止める)
 export default async (値, base) => {
   const inputs = Object.fromEntries(Object.entries(値).map(([k, v]) => [k, { 値: v }]));
-  const r = judgeSync({ rules: path.join(HERE, '決まり', `${値.動作}.sql`), base, inputs });
+  const r = judgeSync({ rules: path.join(HERE, '決まり', `まとめ.sql/${値.動作}.sql`), base, inputs });
   if (r.問題.length) return {};
   try { return await TOOLS[値.動作](r.出す物.動かす, path.resolve(base, 値.ツール)); }
   catch (e) { return { 動かない: [`${e.path ?? 値.一時} に書けない(${e.message})`, 'フォルダに書けるかを確かめてから、もう一度実行する'] }; }

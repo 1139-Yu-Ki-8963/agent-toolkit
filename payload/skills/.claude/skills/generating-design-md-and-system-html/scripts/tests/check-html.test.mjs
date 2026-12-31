@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり/check-html.sql が、見本の画面の決めた値と基本の作りと点線の囲みと、外を読む参照と、トークンと部品の作りと規則の画面を確かめ、外れたときに点を出すことを確かめる
+// 目的: 決まり/まとめ.sql/check-html.sql が、見本の画面の決めた値と基本の作りと点線の囲みと、外を読む参照と、トークンと部品の作りと規則の画面を確かめ、外れたときに点を出すことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の 決まり/check-html.sql と make-sample.mjs と build-html.mjs
+// 読むもの: 1 つ上の 決まり/まとめ.sql/check-html.sql と make-sample.mjs と build-html.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -83,7 +83,7 @@ test('外を読む参照は、srcdoc の中も含めて数える', () => {
 });
 
 test('コマンドは、合格のとき 0、外れたとき 1、引数の誤りのとき 2 を返す', () => {
-  const S = [path.join(HERE, '..', '../../共通/scripts/shared', '書き出す.mjs'), '決まり/check-html.sql', '--事実', 'build-html.mjs'];
+  const S = [path.join(HERE, '..', '../../共通/scripts/shared', '書き出す.mjs'), '決まり/まとめ.sql/check-html.sql', '--事実', 'build-html.mjs'];
   const f = path.join(D, 'ok.html');
   fs.writeFileSync(f, good);
   assert.equal(spawnSync(process.execPath, [...S, `HTML:=${f}`, `プロジェクト:=${project}`], { encoding: 'utf8' }).status, 0);

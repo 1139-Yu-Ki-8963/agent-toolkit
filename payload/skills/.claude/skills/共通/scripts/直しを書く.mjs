@@ -7,7 +7,7 @@
 //   確かめる(整列だけ): 書いた画面のファイルが書いた直後のハッシュと同じで、直さないと決めたずれの一覧と、直しの承認の記録が、形のファイルに合い、この回の件を持つかを確かめる
 // 引数: <整列|崩れ|指摘> <案|書く|直さない|確かめる|報告> "<一時フォルダのパス>"(報告は、続けて --checks '<確かめのコマンドの結果の JSON の配列>')。報告の行の決まりは、指摘は assets/手順の進め方/直しの報告.md。指摘の報告の終了コード 5 は、表示を出したが、結果のフォルダの直下に、スキルの出力でないものがある
 // 2 つ以上の step が使う理由: 引数の違い
-// 読むもの: <一時フォルダのパス>/選んだ指摘.json、選んだ指摘の中身.json、直しの記入.json、直しの案.json、承認する直し.json、直しの組-<連番>.json、元のファイルの一覧.json、直すファイル、DESIGN.md。整列は、プロジェクトの画面のファイル(変数を使う所を探すとき)と ui-check-results/ の一覧と承認の記録も読む。部品の apply-fixes.js(子のプロセスで実行する)。受け渡しの止め.sql(読み書きする JSON の合否と止まるときの文。確かめる.mjs が動かす)
+// 読むもの: <一時フォルダのパス>/選んだ指摘.json、選んだ指摘の中身.json、直しの記入.json、直しの案.json、承認する直し.json、直しの組-<連番>.json、元のファイルの一覧.json、直すファイル、DESIGN.md。整列は、プロジェクトの画面のファイル(変数を使う所を探すとき)と ui-check-results/ の一覧と承認の記録も読む。部品の apply-fixes.js(子のプロセスで実行する)。まとめ.sql/受け渡しの止め.sql(読み書きする JSON の合否と止まるときの文。確かめる.mjs が動かす)
 // 書くもの: 案は <一時フォルダのパス>/直しの案.json、直しの組-<連番>.json、人が決める件.json、承認する直し.json、写し/。書くは、直しの案の「書く」のファイル、<一時フォルダのパス>/元のファイル/ と 元のファイルの一覧.json、整列は <プロジェクトのフォルダ>/ui-check-results/ の承認の記録と一覧。確かめるは、なし
 // 終了コード: 0 は終わった(確かめるは、同じ)。案の 1 は 直しの記入.json の外れ、6(整列だけ)は書いたが、書き換える画面のファイルも、直さないと決めたずれもない。書くと確かめるの 1 は、承認のあとか書いたあとに中身が変わったか、書けないか、この回の件がない。2 は呼び出しの誤りか読む JSON の誤りか、整列の答えが「決まらない」の指摘があるか、想定していない誤り
 import スキル from './スキル.js';
@@ -41,7 +41,7 @@ const oneLine = (s) => s.replace(/\s+/g, ' ').trim();
 const inside = (dir, file) => { const r = path.relative(dir, file); return r !== '' && r !== '..' && !r.startsWith(`..${path.sep}`) && !path.isAbsolute(r); };
 const run = (name, ...args) => spawnSync(process.execPath, [path.join(HERE, name), ...args], { encoding: 'utf8' });
 
-// ---- 整列の直しで変えてはいけない指定と、共有の変数。名前の取り出しと決まりは、決まり/直しを書くの確かめ.sql の表「変えた名」が持つ
+// ---- 整列の直しで変えてはいけない指定と、共有の変数。名前の取り出しと決まりは、決まり/まとめ.sql/直しを書くの確かめ.sql の表「変えた名」が持つ
 const changedIn = (before, after) => judgeFix('変えた名', { pairs: [{ before, after }] }).出す物;
 export const forbiddenIn = (before, after) => changedIn(before, after).禁止;
 export const variablesIn = (before, after) => changedIn(before, after).変数;
@@ -93,7 +93,7 @@ export function appendApproval(tmp, draft, approved) {
 const judgeFix = (段, facts) => {
   const { 替える, 戻す } = 字を替える(facts);
   const sent = 替える(facts);
-  const got = judgeSync({ rules: path.join(HERE, '決まり/直しを書くの確かめ.sql'), inputs: { 段: { 値: 段 }, 事実: { 中身: sent } } });
+  const got = judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/直しを書くの確かめ.sql'), inputs: { 段: { 値: 段 }, 事実: { 中身: sent } } });
   return 戻す(got);
 };
 function wrongIn(align, form, chosen, items, designText) {
@@ -427,7 +427,7 @@ async function skipList(align, tmp) {
 }
 
 // ---- 報告(直しの報告の表示)
-// --checks の値の形の合否と、止まるときの文は、決まり/直しを書くの確かめ.sql が決める
+// --checks の値の形の合否と、止まるときの文は、決まり/まとめ.sql/直しを書くの確かめ.sql が決める
 const stopBadChecks = (段, facts) => {
   const [p] = judgeFix(段, facts).問題;
   if (p) stop(p.終了, p.理由, p.直し方);

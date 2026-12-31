@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: step 5-6 で、人の選択と、実行者が書いた values-<番号>.json(規則にする文の値、トークンの定義、Overview の文)から、ルールの文書ごとの決まりの取り出しの結果 rules-<番号>.json を組み立て、決まり 決まり/check-extracted-rules.sql の確かめに通す。振り分け、置く節、重さ、引用は、このスクリプトが決める
+// 目的: step 5-6 で、人の選択と、実行者が書いた values-<番号>.json(規則にする文の値、トークンの定義、Overview の文)から、ルールの文書ごとの決まりの取り出しの結果 rules-<番号>.json を組み立て、決まり 決まり/まとめ.sql/check-extracted-rules.sql の確かめに通す。振り分け、置く節、重さ、引用は、このスクリプトが決める
 // 引数: "<一時フォルダのパス>" "<結果のフォルダ>"
-// 読むもの: scripts/決まり/規則にする文の値.sql、<一時フォルダのパス>/決定の候補.json、振り分け-<番号>.json、rule-<番号>.json、values-<番号>.json、<結果のフォルダ>/決定の選択.json、references/ の 規則にする文の値.schema.json と 決定の候補.schema.json と 決定の選択.schema.json と 文の振り分け.schema.json と ルールの文書の読み取り.schema.json と 決まりの取り出しの結果.schema.json と 前の例文.schema.json と ルールの文書の出典.schema.json(read-decisions.mjs 経由)、assets/例文の作り方の表.json と <一時フォルダのパス>/前の例文.json と source-<番号>.json(rule-examples.mjs 経由)
+// 読むもの: scripts/決まり/まとめ.sql/規則にする文の値.sql、<一時フォルダのパス>/決定の候補.json、振り分け-<番号>.json、rule-<番号>.json、values-<番号>.json、<結果のフォルダ>/決定の選択.json、references/ の 規則にする文の値.schema.json と 決定の候補.schema.json と 決定の選択.schema.json と 文の振り分け.schema.json と ルールの文書の読み取り.schema.json と 決まりの取り出しの結果.schema.json と 前の例文.schema.json と ルールの文書の出典.schema.json(read-decisions.mjs 経由)、assets/例文の作り方の表.json と <一時フォルダのパス>/前の例文.json と source-<番号>.json(rule-examples.mjs 経由)
 // 書くもの: <一時フォルダのパス>/rules-<番号>.json(標準出力に JSON の 1 行(規則、入れなかった決まりの件数))。外れたときと中止のときは、rules-<番号>.json を書かず、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いた。1 は値か組み立てた結果に外れた箇所がある。2 は呼び出しの誤りか、JSON を読めないか、決定の選択が合わない。5 は確かめる場所が「決まらない」の文がある
 import スキル from '../../共通/scripts/スキル.js';
@@ -16,8 +16,8 @@ import { CANDIDATES_NAME, CHOICE, REMAKE, SELECTION_NAME, readClasses, rejectedO
 import { 止まる文 } from '../../共通/scripts/shared/止まる文.mjs';
 import { 直接か } from '../../共通/scripts/shared/動作を選ぶ.mjs';
 
-// values-<番号>.json の規則の値の外れ。合否と文は、決まり 決まり/規則にする文の値.sql が決める。more は、組み立てる前は文の振り分け、組み立てたあとは規則にした文
-const valueProblems = (values, more) => judgeSync({ rules: fileURLToPath(new URL('./決まり/規則にする文の値.sql', import.meta.url)), inputs: { もう一度: { 値: rerunText() } }, made: { 値: [...values].map(([文書, v]) => ({ 文書, 規則: v.規則 })), ...more } }).問題;
+// values-<番号>.json の規則の値の外れ。合否と文は、決まり 決まり/まとめ.sql/規則にする文の値.sql が決める。more は、組み立てる前は文の振り分け、組み立てたあとは規則にした文
+const valueProblems = (values, more) => judgeSync({ rules: fileURLToPath(new URL('./決まり/まとめ.sql/規則にする文の値.sql', import.meta.url)), inputs: { もう一度: { 値: rerunText() } }, made: { 値: [...values].map(([文書, v]) => ({ 文書, 規則: v.規則 })), ...more } }).問題;
 
 // 組み立てた結果と、値の外れた箇所を返す。重複の文は、前の文の振り分けと値を写す。食い違う組で採らなかった文は、入れなかった決まりにする。
 export function compose(candidates, sel, classes, values, context = { carried: [], locations: new Map() }) {
@@ -54,13 +54,13 @@ export function compose(candidates, sel, classes, values, context = { carried: [
   return { results, problems: valueProblems(values, { 材料: made }).map((p) => p.理由) };
 }
 
-// 外れの文の形は、決まり 決まり/組み立ての外れの文.sql が決める
-const problemLines = (問題) => judgeSync({ rules: fileURLToPath(new URL('./決まり/組み立ての外れの文.sql', import.meta.url)), inputs: { 問題: { 中身: { 問題 } } } }).出す物.行;
-// 組み立てた結果 1 件を、形のファイルと決まり 決まり/check-extracted-rules.sql で確かめ、外れの文の配列を返す
-export const resultProblems = (result, doc) => problemLines(judgeSync({ rules: fileURLToPath(new URL('./決まり/check-extracted-rules.sql', import.meta.url)), schemas: { 結果: fileURLToPath(new URL('../references/決まりの取り出しの結果.schema.json', import.meta.url)) }, inputs: { トークンの名前: { 値: TOKEN_NAME.source } }, made: { 結果: result, 文書: doc, 照合: quoteFacts(result, doc) } }).問題);
+// 外れの文の形は、決まり 決まり/まとめ.sql/組み立ての外れの文.sql が決める
+const problemLines = (問題) => judgeSync({ rules: fileURLToPath(new URL('./決まり/まとめ.sql/組み立ての外れの文.sql', import.meta.url)), inputs: { 問題: { 中身: { 問題 } } } }).出す物.行;
+// 組み立てた結果 1 件を、形のファイルと決まり 決まり/まとめ.sql/check-extracted-rules.sql で確かめ、外れの文の配列を返す
+export const resultProblems = (result, doc) => problemLines(judgeSync({ rules: fileURLToPath(new URL('./決まり/まとめ.sql/check-extracted-rules.sql', import.meta.url)), schemas: { 結果: fileURLToPath(new URL('../references/決まりの取り出しの結果.schema.json', import.meta.url)) }, inputs: { トークンの名前: { 値: TOKEN_NAME.source } }, made: { 結果: result, 文書: doc, 照合: quoteFacts(result, doc) } }).問題);
 
-// 組み立てを止めるかと、止まるときの終了コードと文は、決まり 決まり/組み立ての止め.sql が決める。lines は [{名, 行}]
-const haltOf = (kind, lines) => judgeSync({ rules: fileURLToPath(new URL('./決まり/組み立ての止め.sql', import.meta.url)), inputs: { 止め: { 中身: { 種: kind, 行: lines, 作り直し: REMAKE } } } }).出す物.止め;
+// 組み立てを止めるかと、止まるときの終了コードと文は、決まり 決まり/まとめ.sql/組み立ての止め.sql が決める。lines は [{名, 行}]
+const haltOf = (kind, lines) => judgeSync({ rules: fileURLToPath(new URL('./決まり/まとめ.sql/組み立ての止め.sql', import.meta.url)), inputs: { 止め: { 中身: { 種: kind, 行: lines, 作り直し: REMAKE } } } }).出す物.止め;
 
 function main(argv) {
   const stop = (code, reason, next) => { process.stderr.write(`${止まる文(reason, next)}\n`); return code; };

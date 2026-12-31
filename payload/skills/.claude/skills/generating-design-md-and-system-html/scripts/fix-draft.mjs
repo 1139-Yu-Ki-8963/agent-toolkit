@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 決まり/check-design-md-draft.sql が出した検査の結果のうち、決まった直し方がある指摘を、DESIGN.md の下書きに当てて直す。直し方は、解決しない参照の行を消す(追加した部品だけ)、追加した部品の、色の比が 4.5:1 より小さい文字の色を、比が 4.5:1 以上になる色のトークンに替えるか、そうした色がないときは背景と文字の色の行を消す、既にあるトークンの値が変わったものを元の値に戻す、既にあるトークンと同じ値で追加した新しい名前を消して参照を既にある名前に直す。直し方が決まらない指摘(色の値が CSS の色でない、既にある行が消えた、決定の記録の決定が下書きにない)は、直さずに残りとして出す
+// 目的: 決まり/まとめ.sql/check-design-md-draft.sql が出した検査の結果のうち、決まった直し方がある指摘を、DESIGN.md の下書きに当てて直す。直し方は、解決しない参照の行を消す(追加した部品だけ)、追加した部品の、色の比が 4.5:1 より小さい文字の色を、比が 4.5:1 以上になる色のトークンに替えるか、そうした色がないときは背景と文字の色の行を消す、既にあるトークンの値が変わったものを元の値に戻す、既にあるトークンと同じ値で追加した新しい名前を消して参照を既にある名前に直す。直し方が決まらない指摘(色の値が CSS の色でない、既にある行が消えた、決定の記録の決定が下書きにない)は、直さずに残りとして出す
 // 引数: --tools "<ツールのフォルダのパス>" --tmp "<一時フォルダのパス>" --project "<プロジェクトのフォルダ>"
 // 読むもの: <一時フォルダのパス>/DESIGN.mdの下書き.md、検査の結果.json、直した箇所.json(あるときだけ)、<プロジェクトのフォルダ>/DESIGN.md(あるときだけ)と DESIGN.mdの決定の記録.json と、スキルの references/ の形のファイル(DESIGN.mdの決定の記録.schema.json、画面の見た目の現状調査結果.schema.json)とつながりの一覧(<形の名前>.つながり.json)、一時フォルダの JSON の形のファイル(検査の結果 と 直した箇所 の .schema.json)
 // 書くもの: <一時フォルダのパス>/DESIGN.mdの下書き.md(直したとき)、直した箇所.json(直した箇所の一覧を追加して書く)。標準出力に JSON の 1 行({"直した": [{rule, path, 前, 後}], "残り": [指摘の 1 文]})。呼び出しの誤りのときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -45,9 +45,9 @@ function ratio(x, y) {
 // front matter の値は、引用符があってもなくても同じ値なので、外して比べる。
 const unq = (v) => String(v ?? '').trim().replace(/^["']|["']$/g, '');
 
-// 指摘を直すか、残りにするか、残りの文、終了コードは 決まり/残りにする色の比の見分け.sql が決める
+// 指摘を直すか、残りにするか、残りの文、終了コードは 決まり/まとめ.sql/残りにする色の比の見分け.sql が決める
 const SHARED = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../共通/scripts/shared');
-const judge = (facts) => judgeValue(path.relative(SHARED, path.join(path.dirname(fileURLToPath(import.meta.url)), '決まり/残りにする色の比の見分け.sql')), facts).判定;
+const judge = (facts) => judgeValue(path.relative(SHARED, path.join(path.dirname(fileURLToPath(import.meta.url)), '決まり/まとめ.sql/残りにする色の比の見分け.sql')), facts).判定;
 
 // 検査の結果と下書きと既にある DESIGN.md の全文から、直せる指摘を直した下書きの全文と、直した箇所と、残りと、終了コードを返す。
 export function fix(draftText, existingText, result, decidedNames = new Set()) {

@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "直しの組-<直すファイルの何件目>.json の形",
-  "description": "直すファイルの 1 つごとに <一時フォルダのパス>/直しの組-<何件目>.json に書く形。fixing-ui-against-design-md では 決まり/make-fix-draft.sql が下書きを書いて実行者が直し(決まり/e2eを動かす.json の行 check-fix-plan も、囲みの確かめのために 写し/組.json へ同じ形で書き、確かめたあとに消す)、fixing-ui-alignment と fixing-ui-breakage では 直しを書く.mjs(案) が書く。kind が insert の組は追加する組、ほかは置き換えの組。apply-fixes.js と 直しを書く.mjs、fixing-ui-against-design-md の 決まり/e2eを動かす.json の行 check-fix-plan と make-fix-review.mjs が読む。",
+  "description": "直すファイルの 1 つごとに <一時フォルダのパス>/直しの組-<何件目>.json に書く形。fixing-ui-against-design-md では 決まり/まとめ.sql/make-fix-draft.sql が下書きを書いて実行者が直し(決まり/e2eを動かす.json の行 check-fix-plan も、囲みの確かめのために 写し/組.json へ同じ形で書き、確かめたあとに消す)、fixing-ui-alignment と fixing-ui-breakage では 直しを書く.mjs(案) が書く。kind が insert の組は追加する組、ほかは置き換えの組。apply-fixes.js と 直しを書く.mjs、fixing-ui-against-design-md の 決まり/e2eを動かす.json の行 check-fix-plan と make-fix-review.mjs が読む。",
   "type": "array",
   "minItems": 1,
   "items": {

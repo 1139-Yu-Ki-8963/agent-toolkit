@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 画面ごとに開く利用者を、画面の権限.json の権限のグループの利用者(e2e/lib/users.mjs の利用者)から選んで順に試し(決まらない画面は、ログインできる利用者を順に試す)、open-screen.mjs で画面を開いて測り、開けた結果と写真を一時フォルダの 測定/ に、開けなかった画面を理由つきで 測定の一覧.json に書く。決まらない画面は、開けたときも権限のグループを null(決まらない)とし、開けなかったときは決まらない理由も書く
 // 引数: "<アプリのリポジトリ>" "<e2e/ のフォルダ>" "<一時フォルダのパス>"
-// 読むもの: <一時フォルダのパス>/画面の権限.json、<e2e/ のフォルダ>/lib/users.mjs(関数 listLoginUsers だけ)、open-screen.mjs が e2e で開く画面、references/ の 画面の権限.schema.json、測定の生の結果.schema.json、測定の結果.schema.json、測定の一覧.schema.json、測定の一覧.つながり.json と、利用者の根拠の引用が指すアプリのリポジトリの文書(共通の 決まり/受け渡し.sql と、決まり/測定の一覧の引用の確かめ.sql が読む)
+// 読むもの: <一時フォルダのパス>/画面の権限.json、<e2e/ のフォルダ>/lib/users.mjs(関数 listLoginUsers だけ)、open-screen.mjs が e2e で開く画面、references/ の 画面の権限.schema.json、測定の生の結果.schema.json、測定の結果.schema.json、測定の一覧.schema.json、測定の一覧.つながり.json と、利用者の根拠の引用が指すアプリのリポジトリの文書(共通の 決まり/まとめ.sql/受け渡し.sql と、決まり/まとめ.sql/測定の一覧の引用の確かめ.sql が読む)
 // 書くもの: <一時フォルダのパス>/測定/<番号>-<利用者の名前>.json と .png、<一時フォルダのパス>/測定の一覧.json、open-screen.mjs が画面を開く間だけ書いて消す <e2e/ のフォルダ>/cases/screen-measure-<乱数>/measure.e2e.ts と <一時フォルダのパス>/測定/.screen-measure-<乱数>.json と .raw。標準出力に {"測った画面の数", "測れなかった画面の数"} の 1 行の JSON。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は 1 つ以上の画面を測った。1 は 1 つの画面も測れなかった。2 は呼び出しの誤りか、読めないか書けないか、一時フォルダの JSON が形かつながりの確かめに外れたか確かめられない
 import スキル from '../../共通/scripts/スキル.js';
@@ -23,13 +23,13 @@ export function judged(rules, inputs) {
   if (p) throw new TempError(p);
   return 出す物;
 }
-// 一時フォルダの JSON を受け取る。読めるか、形に合うかと、止まるときの文は、共通の 決まり/受け渡し.sql が決める
-export const readTemp = (name, file) => judged('../../共通/scripts/決まり/受け渡し.sql', { 形: { 値: path.join(SKILL, 'references', `${name}.schema.json`) }, 道: { 値: file } }).中身;
+// 一時フォルダの JSON を受け取る。読めるか、形に合うかと、止まるときの文は、共通の 決まり/まとめ.sql/受け渡し.sql が決める
+export const readTemp = (name, file) => judged('../../共通/scripts/決まり/まとめ.sql/受け渡し.sql', { 形: { 値: path.join(SKILL, 'references', `${name}.schema.json`) }, 道: { 値: file } }).中身;
 // 測定の一覧を書き、書いた直後に、形と、利用者の根拠の引用を確かめる
 export function writeList(file, data, project) {
   fs.writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
   readTemp('測定の一覧', file);
-  judged('決まり/測定の一覧の引用の確かめ.sql', { スキルのフォルダ: { 値: SKILL }, プロジェクト: { 値: project }, 一覧: { パス: file } });
+  judged('決まり/まとめ.sql/測定の一覧の引用の確かめ.sql', { スキルのフォルダ: { 値: SKILL }, プロジェクト: { 値: project }, 一覧: { パス: file } });
 }
 
 // 画面 1 つの、試す利用者の順。権限のグループがあるときは、そのグループの利用者だけ。決まらないときは、すべての利用者
@@ -51,7 +51,7 @@ export function missedReason(reasons, states, last, undecided = null) {
 function noneMeasured(shot, missed) {
   const { 替える, 戻す } = 字を替える(missed.map((m) => `${m.画面のパス}${m.理由}`));
   const send = (s) => 替える(String(s));
-  const { 問題: [bad] } = judgeSync({ rules: path.join(SKILL, 'scripts', '決まり/測れた画面の数.sql'), inputs: { 測定: { 中身: { 測った画面の数: shot, 測れなかった画面: missed.map((m) => ({ 画面のパス: send(m.画面のパス), 理由: send(m.理由) })) } } } });
+  const { 問題: [bad] } = judgeSync({ rules: path.join(SKILL, 'scripts', '決まり/まとめ.sql/測れた画面の数.sql'), inputs: { 測定: { 中身: { 測った画面の数: shot, 測れなかった画面: missed.map((m) => ({ 画面のパス: send(m.画面のパス), 理由: send(m.理由) })) } } } });
   if (!bad) return null;
   return { ...bad, 理由: 戻す(bad.理由) };
 }
@@ -104,7 +104,7 @@ async function main(argv) {
   }
   try { writeList(path.join(temp, '測定の一覧.json'), { 測った画面: shot, 測れなかった画面: missed }, project); } catch (e) { if (e instanceof TempError) return stop(2, e.reason, e.next); throw e; }
   process.stdout.write(`${JSON.stringify({ 測った画面の数: shot.length, 測れなかった画面の数: missed.length })}\n`);
-  // 1 つも測れなかったときの止まる文と終了コードは、決まり/測れた画面の数.sql が決める
+  // 1 つも測れなかったときの止まる文と終了コードは、決まり/まとめ.sql/測れた画面の数.sql が決める
   const bad = noneMeasured(shot.length, missed);
   if (bad) return stop(bad.終了, bad.理由, bad.直し方);
   return 0;

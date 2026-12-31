@@ -151,7 +151,7 @@ components:
 
 - `DESIGN.md` は、`design.md lint --format json <DESIGN.md のパス>` の結果の `summary.errors` が 0 の状態とする。この道具は、`summary.errors` が 0 のときは終了コード 0 を、1 以上のときは終了コード 1 を返す。合否は `summary.errors` で決め、終了コードが 0 と 1 のどちらでもないときと、出力が JSON でないときは、検査ができなかったものとする。
 - `error` の指摘(例: 指したトークンがない `broken-ref`)は、すべて直す。
-- `contrast-ratio` の `warning`(部品の背景の色と文字の色の比が 4.5:1 より小さい)は、出どころで次の 4 つに分け、`new` だけを直す。generating-design-md-and-system-html は、スクリプト `scripts/決まり/classify-contrast-findings.sql` でこの 4 つに分ける。
+- `contrast-ratio` の `warning`(部品の背景の色と文字の色の比が 4.5:1 より小さい)は、出どころで次の 4 つに分け、`new` だけを直す。generating-design-md-and-system-html は、スクリプト `scripts/決まり/まとめ.sql/classify-contrast-findings.sql` でこの 4 つに分ける。
   - `translucent`: 背景か文字の色が半透明で、`colors.surface`(`#RRGGBB` でないときは `#FFFFFF`)に重ねた比が 4.5:1 以上の warning。道具は半透明の色を下の色に重ねずに比を出すので、この warning は道具の誤りである。
   - `existing`: 既にある `DESIGN.md` を同じ道具で検査した結果に、`path` と `message` が一字一句同じ warning がある warning。
   - `rule-document`: ルールの文書を同じ道具で検査した結果に、`path` と `message` が一字一句同じ warning がある warning。

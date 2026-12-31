@@ -18,11 +18,11 @@ test('前の版がスキルの道具のフォルダに作った npm のキャッ
   try {
     // 本物の道具のフォルダに触らないため、決まりと部品の写しを一時のスキルのフォルダで動かす
     const skill = path.join(tmp, 'skill');
-    for (const f of ['../共通/scripts/shared/書き出す.mjs', '../共通/scripts/shared/確かめる.mjs', 'references/結果のフォルダを作る.sql']) fs.cpSync(path.join(SCRIPTS, '..', f), path.join(skill, f));
+    for (const f of ['../共通/scripts/shared/書き出す.mjs', '../共通/scripts/shared/確かめる.mjs', 'references/まとめ.sql']) fs.cpSync(path.join(SCRIPTS, '..', f), path.join(skill, f));
     fs.mkdirSync(path.join(skill, '.tools', '.npm-cache', '_cacache'), { recursive: true });
     fs.writeFileSync(path.join(skill, '.tools', 'package.json'), '{}');
     const out = path.join(tmp, 'r');
-    const r = spawnSync(process.execPath, [path.join(skill, 'scripts', '../../共通/scripts/shared', '書き出す.mjs'), '--スキル', skill, '../references/結果のフォルダを作る.sql', `書く先:=${out}`, `結果:=${out}`, `スキル:=${skill}`], { encoding: 'utf8' });
+    const r = spawnSync(process.execPath, [path.join(skill, 'scripts', '../../共通/scripts/shared', '書き出す.mjs'), '--スキル', skill, '../references/まとめ.sql/結果のフォルダを作る.sql', `書く先:=${out}`, `結果:=${out}`, `スキル:=${skill}`], { encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
     assert.deepEqual(fs.readdirSync(path.join(skill, '.tools')), ['package.json']);
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
@@ -35,10 +35,10 @@ test('本物の compare-findings.mjs の件数を読んで、次に行うこと�
     const x = checkAndWrite(w, r, [finding(w, 'Colors-01', 3)]);
     assert.equal(x.status, 0, x.stderr);
     const input = path.join(r.tmp, '確定した入力.json');
-    const shape = (n) => `../references/${n}.schema.json:../references/確かめるだけ.sql`;
+    const shape = (n) => `../references/${n}.schema.json:../references/まとめ.sql/確かめるだけ.sql`;
     const ask = (end) => {
       fs.writeFileSync(input, JSON.stringify({ ...readJson(input), 終わり方: end }));
-      const a = run('../../共通/scripts/shared/書き出す.mjs', '../references/次に行うこと.sql', '--確かめ', `入力=${shape('確定した入力')}`, '--確かめ', `結果=${shape('突き合わせた結果')}`, `入力=${input}`, `結果=${path.join(r.tmp, '突き合わせた結果.json')}`);
+      const a = run('../../共通/scripts/shared/書き出す.mjs', '../references/まとめ.sql/次に行うこと.sql', '--確かめ', `入力=${shape('確定した入力')}`, '--確かめ', `結果=${shape('突き合わせた結果')}`, `入力=${input}`, `結果=${path.join(r.tmp, '突き合わせた結果.json')}`);
       assert.equal(a.status, 0, a.stderr);
       return JSON.parse(a.stdout);
     };

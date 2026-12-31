@@ -38,8 +38,8 @@ try { place = readPlace(tmp); } catch (e) { stop(2, `つながりを確かめる
 function checkForm(file, name) {
   const bad = [...shapeLines('決定の選択', file)];
   if (bad.length === 0) bad.push(...linkedLines('決定の選択', file, place));
-  // 外れの行があるかと、止まる文は、決まり 決まり/つながりの行.sql が決める
-  const { 問題: [p], 出す物 } = judgeSync({ rules: path.join(import.meta.dirname, '決まり/つながりの行.sql'), inputs: { 読み: { 中身: { 行: bad, 誤り: null, 頭: `${name} が、形のファイルかつながりの一覧と合わない`, 件: 10, 場面: '決定の選択' } } } });
+  // 外れの行があるかと、止まる文は、決まり 決まり/まとめ.sql/つながりの行.sql が決める
+  const { 問題: [p], 出す物 } = judgeSync({ rules: path.join(import.meta.dirname, '決まり/まとめ.sql/つながりの行.sql'), inputs: { 読み: { 中身: { 行: bad, 誤り: null, 頭: `${name} が、形のファイルかつながりの一覧と合わない`, 件: 10, 場面: '決定の選択' } } } });
   if (p) stop(p.終了, 出す物.文, HOW);
 }
 // 答えの文から作った選択は、確かめがすべて合ってから、結果のフォルダに書く。外れた答えの文で、前の選択を消さないため。
@@ -60,9 +60,9 @@ if (flag === '--answer') {
   text = fs.readFileSync(selPath, 'utf8');
 }
 const sel = JSON.parse(text);
-// 版と印と中身の合否は、決まり/決定の選択の中身.sql が決める
+// 版と印と中身の合否は、決まり/まとめ.sql/決定の選択の中身.sql が決める
 const faults = selectionFaults(candidates, sel, undefined, { 版: version, 印: fnv(canonical(sel)) });
-// 外れで止まるかと、終了コードと理由は、決まり/選択の止まり方.sql が決める。ここは、案内の種類に合う文を作る
+// 外れで止まるかと、終了コードと理由は、決まり/まとめ.sql/選択の止まり方.sql が決める。ここは、案内の種類に合う文を作る
 function halt(場面, list, extra) {
   const h = selectionStop(場面, list, extra);
   if (h) stop(h.終了, h.理由, { 直し: () => how(h.場所 ?? undefined), 頼み直し: () => redoText(result), 作り直し: () => REMAKE }[h.案内]());
@@ -81,7 +81,7 @@ try {
 } catch (e) { stop(2, `承認の記録を読めないか書けない(${String(e.message).split('\n')[0]})。`, '結果のフォルダの 承認の記録.json を確かめるか、決定の記録を作るスキルをもう一度依頼して、結果のフォルダを作り直す。'); }
 const changed = candidates.sentences.filter((s) => sel['文'][s.key] !== s.kind).map((s) => ({ key: s.key, file: s.file, line: s.line, text: s.text, from: s.kind, to: sel['文'][s.key] }));
 if (flag === '--sentences') {
-  // 振り分けの比べと、rules-<番号>.json を読めるかは、決まり/決定の選択の中身.sql が決める
+  // 振り分けの比べと、rules-<番号>.json を読めるかは、決まり/まとめ.sql/決定の選択の中身.sql が決める
   halt('振り分け', selectionFaults(candidates, sel, tmp));
 }
 const adopted = sel['部品'].filter((e) => e['区分'] !== '使わない').length;

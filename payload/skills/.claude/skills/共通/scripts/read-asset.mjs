@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: assets/ の設定の JSON を、読む直前に references/ の同じ名前の形のファイルで確かめてから読む部品(合否と止まる文は 共通/scripts/決まり/受け渡し.sql が決める)
+// 目的: assets/ の設定の JSON を、読む直前に references/ の同じ名前の形のファイルで確かめてから読む部品(合否と止まる文は 共通/scripts/決まり/まとめ.sql/受け渡し.sql が決める)
 // 引数: なし(部品。実行しない)
 // 読むもの: assets/<名前>.json、references/<名前>.schema.json
 // 書くもの: なし
@@ -24,7 +24,7 @@ export const once = (make) => {
 
 export function readAsset(name) {
   const inputs = { 形: スキル.part(path.join(SKILL, 'references', `${name}.schema.json`)), 道: スキル.part(path.join(SKILL, 'assets', `${name}.json`)), 呼び名: `assets/${name}.json`, 次: 'スキルを入れ直してから、もう一度実行する。' };
-  const { 問題: [p], 出す物 } = judgeSync({ rules: path.join(path.dirname(fileURLToPath(import.meta.url)), '決まり/受け渡し.sql'), inputs: Object.fromEntries(Object.entries(inputs).map(([k, 値]) => [k, { 値 }])) });
+  const { 問題: [p], 出す物 } = judgeSync({ rules: path.join(path.dirname(fileURLToPath(import.meta.url)), '決まり/まとめ.sql/受け渡し.sql'), inputs: Object.fromEntries(Object.entries(inputs).map(([k, 値]) => [k, { 値 }])) });
   if (p) throw new AssetError(p.理由, p.直し方);
   return 出す物.中身;
 }

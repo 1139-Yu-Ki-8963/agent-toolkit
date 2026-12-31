@@ -23,7 +23,7 @@ import { SARIFの版 } from '../../共通/scripts/shared/決まった値.mjs';
 // 合否は scripts/決まり/ の SQL が決める。外れは、SQL が書いた理由、次にすること、終了コードのまま止まる
 const SKILL = fileURLToPath(new URL('..', import.meta.url));
 function judge(name, inputs) {
-  const { 問題: [p], 出す物 } = judgeSync({ rules: path.join(SKILL, 'scripts', '決まり', `${name}.sql`), inputs });
+  const { 問題: [p], 出す物 } = judgeSync({ rules: path.join(SKILL, 'scripts', '決まり', `まとめ.sql/${name}.sql`), inputs });
   // 記録の確かめの理由は、NUL と片方だけのサロゲートを「U+E000 と 16 進 4 字」で持つので、元の字に戻す
   if (p) throw new LedgerError(p.終了, name === '記録の確かめ' ? p.理由.replace(/\uE000([0-9a-f]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))) : p.理由, p.直し方);
   return 出す物;
@@ -443,7 +443,7 @@ function readCurrent(db, { docsDir, codeDir, testsDir, reading }) {
   return { 回の番号: runId, 工程ごとの読んだ件数: read, 読めなかった資料の件数: parsed.unreadable, 要件の記載の件数: parsed.requirements, 結び付け: matched, つないだ件数: links };
 }
 
-// 使う人の確認(--overwrite)がないときに、書かずに出すパス(決まり/止まる条件.sql が決める)
+// 使う人の確認(--overwrite)がないときに、書かずに出すパス(決まり/まとめ.sql/止まる条件.sql が決める)
 const overwriteStop = (overwrite, files) => judge('止まる条件', { 事実: { 中身: { 段: '上書き', 上書き: overwrite, 違うファイル: files } } }).止める;
 
 function readCurrentEntriesMain() {
@@ -512,7 +512,7 @@ const GAP_TEXT = {
 };
 const cut = (s) => (String(s ?? '').length > 80 ? `${String(s).slice(0, 80)}…` : String(s ?? ''));
 
-// 固定の SQL。つながりの 1 つごとに、両端の状態と指紋を読む。どれをずれにするかは、決まり/指摘の条件.sql が決める。同じ spec.db から毎回同じ順で出るように、両端の番号の順に並べる
+// 固定の SQL。つながりの 1 つごとに、両端の状態と指紋を読む。どれをずれにするかは、決まり/まとめ.sql/指摘の条件.sql が決める。同じ spec.db から毎回同じ順で出るように、両端の番号の順に並べる
 // node:sqlite は字を NUL の字の手前で切って返すので、決まりに渡して比べる値は、型と全部のバイトを 16 進にした字で読む(NULL は NULL のまま)
 const exact = (v) => `CASE WHEN ${v} IS NOT NULL THEN typeof(${v}) || ':' || hex(${v}) END`;
 const testSql = (level, table) => `SELECT k.spec_no AS a, k.test_key AS b, d.doc AS adoc, d.line AS aline, d.text AS atext, t.file AS bdoc, t.line AS bline, t.name AS bname, (t.test_key IS NOT NULL) AS has, ${exact('k.state')} AS st, ${exact('d.status')} AS ast, ${exact("'有効'")} AS bst, ${exact('k.spec_fp')} AS afp, ${exact('d.fp')} AS anow, ${exact('k.test_fp')} AS bfp, ${exact('t.fp')} AS bnow,
@@ -535,7 +535,7 @@ const WHERE_SPEC = {
   BD: 'SELECT doc, line, text FROM basic_design WHERE spec_no = ?',
   DD: 'SELECT doc, line, text FROM detailed_design WHERE spec_no = ?',
 };
-// 全部の問い合わせを要件の状態と一緒に、同じ spec.db から毎回同じ順で出るように並べる。どれを指摘にするかは、決まり/指摘の条件.sql が決める
+// 全部の問い合わせを要件の状態と一緒に、同じ spec.db から毎回同じ順で出るように並べる。どれを指摘にするかは、決まり/まとめ.sql/指摘の条件.sql が決める
 const PENDING_SQL = `SELECT p.pending_id AS id, p.kind AS kind, ${exact('p.kind')} AS kind_all, p.col AS col, p.req AS req, p.up_no AS up_no, p.down_no AS down_no, p.question AS question, ${exact('r.status')} AS req_status FROM pending p LEFT JOIN requirement r ON r.spec_no = p.req ORDER BY p.pending_id`;
 
 // createCurrentView の後の db と、readInquiries が返した問い合わせの中身から、抜けとずれの指摘の一覧を返す(並びは、ファイル、行、指す欄の順)
@@ -552,7 +552,7 @@ function collectFindings(db, marks, inquiries) {
   const curs = pending.map((p) => (inquiries.has(p.id) ? entryAt.get(inquiries.get(p.id).cur[0].entry_id) : null));
   const links = [[DRIFT_SQL.reqBasic, '要件', '基本設計', false], [DRIFT_SQL.basicDetail, '基本設計', '詳細設計', false], [DRIFT_SQL.code, '詳細設計', '関数', true], [DRIFT_SQL.unit, '詳細設計', '単体テスト', true], [DRIFT_SQL.integ, '基本設計', '結合テスト', true], [DRIFT_SQL.e2e, '要件', '総合テスト', true]];
   const rows = links.map(([sql]) => db.prepare(sql).all());
-  // どれを指摘にするかと、引用の確かめの対象から外すか(不在)は、決まり/指摘の条件.sql が決める
+  // どれを指摘にするかと、引用の確かめの対象から外すか(不在)は、決まり/まとめ.sql/指摘の条件.sql が決める
   const keep = judge('指摘の条件', { 事実: { 中身: {
     仕様: reqs.map((q) => ({ 番: q.spec_no, 状態: q.status, 記号: marks.get(q.spec_no) ?? [] })),
     問い中: asked,
@@ -763,7 +763,7 @@ const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return 
 // Windows の区切り(\)を / にそろえて、標準出力のパスの区切りを OS によらず / にする
 const posix = (p) => p.split(path.sep).join('/');
 
-// ---- --verify: 書いたファイルの確かめ。合否は 決まり/書いたファイル.sql が決める。ここは、spec.db から作り直した字と、つながりの一覧の形の外れを集める
+// ---- --verify: 書いたファイルの確かめ。合否は 決まり/まとめ.sql/書いたファイル.sql が決める。ここは、spec.db から作り直した字と、つながりの一覧の形の外れを集める
 function linkListFacts() {
   try {
     const list = JSON.parse(fs.readFileSync(path.join(SKILL, 'references/検査の指摘.つながり.json'), 'utf8'));

@@ -77,7 +77,7 @@ test('check-scenarios-html.js は、業務の絞り込みが効かない HTML �
 });
 
 test('check-scenarios-html.js は、行を押しても流れが開かない HTML を、終了コード 1 にする', { skip }, () => {
-  const html = fs.readFileSync(make('結合', 'noclick'), 'utf8').replace("if(r&&!e.target.closest('a')){toggle(r);}", '');
+  const html = fs.readFileSync(make('結合', 'noclick'), 'utf8').replace("if (el && !(e.target.closest('a') && el !== e.target.closest('a'))) toggle(el);", '');
   const f = path.join(tmp, 'noclick-bad.html');
   fs.writeFileSync(f, html);
   const r = check('結合', f);

@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 // 最終出力の確かめは、共有の 1 本(../共通/scripts/shared/)を呼ぶ。指摘は標準出力の JSON に出る
 function finalCheck(cwd, skillMd, work, ...pairs) {
   const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'shared');
-  const r = spawnSync(process.execPath, [path.join(dir, '確かめる.mjs'), path.join(dir, '最終出力.sql'), `skill:=${skillMd}`, `作業:=${work}`, ...pairs.map((p) => `埋:${p.replace('=', ':=')}`)], { encoding: 'utf8', cwd });
+  const r = spawnSync(process.execPath, [path.join(dir, '確かめる.mjs'), path.join(dir, 'まとめ.sql/最終出力.sql'), `skill:=${skillMd}`, `作業:=${work}`, ...pairs.map((p) => `埋:${p.replace('=', ':=')}`)], { encoding: 'utf8', cwd });
   return { status: r.status, stdout: r.stdout, stderr: `${r.stdout}${r.stderr}` };
 }
 

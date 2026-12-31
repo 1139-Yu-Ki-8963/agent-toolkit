@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 規則の「決まりの対象」から要素を取り出し、規則の合格の例と違反の例を、assets/例文の作り方の表.json の 3 つの表で、元の文から機械的に作る部品と、前の決定の記録に残した実行者の例文を引き継ぐ部品。build-choices.mjs、find-choices.mjs、compose-rules.mjs、make-sample.mjs が読み込んで使う
 // 引数: なし(部品。実行しない)
-// 読むもの: 1 つ上の 決まり/引用の照合.sql、スキルのフォルダの assets/例文の作り方の表.json、references/ の 例文の作り方の表.schema.json と 前の例文.schema.json と ルールの文書の出典.schema.json(read-asset.mjs と read-decisions.mjs 経由)、readContext が <一時フォルダのパス>/前の例文.json と source-<番号>.json
+// 読むもの: 1 つ上の 決まり/まとめ.sql/引用の照合.sql、スキルのフォルダの assets/例文の作り方の表.json、references/ の 例文の作り方の表.schema.json と 前の例文.schema.json と ルールの文書の出典.schema.json(read-asset.mjs と read-decisions.mjs 経由)、readContext が <一時フォルダのパス>/前の例文.json と source-<番号>.json
 // 書くもの: writeCarried が <一時フォルダのパス>/前の例文.json
 // 終了コード: なし(読めないときは例外を投げる)
 import スキル from '../../共通/scripts/スキル.js';
@@ -46,14 +46,14 @@ export function norm(s, keepTags = false) {
 // 照合の SQL には、JavaScript と同じく UTF-16 の 1 単位を 1 字として数えさせ、NUL と片方だけのサロゲートも失わずに渡すために、1 単位ずつ U+10000 を足した字に替える。
 const units = (s) => s.replace(/[^]/g, (c) => String.fromCodePoint(0x10000 + c.charCodeAt(0)));
 
-// 決まり 決まり/check-extracted-rules.sql に渡す照合の事実。平は、文と、記号とタグを外した字の組。あるは、本文にある引用(合否は、決まり 決まり/引用の照合.sql が決める)
+// 決まり 決まり/まとめ.sql/check-extracted-rules.sql に渡す照合の事実。平は、文と、記号とタグを外した字の組。あるは、本文にある引用(合否は、決まり 決まり/まとめ.sql/引用の照合.sql が決める)
 export function quoteFacts(result, doc) {
   const raw = doc.texts.map((t) => t.text).join('\n');
   const bodies = [norm(raw), norm(raw, true)];
   const quotes = Object.values(result).flat().flatMap((r) => [r.引用, r.勧める側の引用, r.採らなかった側の引用]).filter((q) => typeof q === 'string');
   // 図の形の判定は NUL とサロゲートの区別を要らないので、SQL で字が切れたり変わったりしないように a に替える
   const 引用 = quotes.map((q) => ({ 形: q.trim().replace(/[\0\uD800-\uDFFF]/g, 'a'), 刈: units(q.trim()), 字: units(norm(q)) }));
-  const found = new Set(judgeSync({ rules: fileURLToPath(new URL('./決まり/引用の照合.sql', import.meta.url)), inputs: { 照合: { 中身: { 原文: units(raw), 本文: bodies.map(units), 引用 } } } }).出す物.ある);
+  const found = new Set(judgeSync({ rules: fileURLToPath(new URL('./決まり/まとめ.sql/引用の照合.sql', import.meta.url)), inputs: { 照合: { 中身: { 原文: units(raw), 本文: bodies.map(units), 引用 } } } }).出す物.ある);
   return { 平: [...new Set([...quotes, ...doc.candidates.map((c) => c.text)])].map((s) => [s, norm(s)]), ある: quotes.filter((_, i) => found.has(i)) };
 }
 

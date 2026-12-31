@@ -1,10 +1,10 @@
 {
   "確かめ": {
-    "決まり": "../テストケース.sql",
-    "形の決まり": "形だけ.sql",
+    "決まり": "../まとめ.sql/テストケース.sql",
+    "形の決まり": "まとめ.sql/形だけ.sql",
     "形": "../../../references/テストケースの JSON の形.schema.json",
     "名前": "テストケースの JSON ",
-    "次": "node \"<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs\" \"<SKILL.md があるフォルダ>/scripts/shared/テストケース.sql\" で外れた箇所を確かめて直してから、もう一度実行する"
+    "次": "node \"<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs\" \"<SKILL.md があるフォルダ>/scripts/shared/まとめ.sql/テストケース.sql\" で外れた箇所を確かめて直してから、もう一度実行する"
   },
   "読めないとき": "テストケースの JSON のパスと中身の書き方を確かめてから、もう一度実行する",
   "読む": [
@@ -42,7 +42,7 @@
     "変更なし": "変更なし: {path}",
     "上書き": "上書き: {path}"
   },
-  "SQL": "画面.sql",
+  "SQL": "まとめ.sql/画面.sql",
   "ひな形": "画面.html",
   "材料": {
     "style": [
@@ -51,6 +51,12 @@
     ],
     "themeJs": [
       "../../../assets/skill-output-theme.js"
+    ],
+    "uiJs": [
+      "../../../assets/ui/toc.js",
+      "../../../assets/ui/views.js",
+      "../../../assets/ui/press.js",
+      "../../../assets/ui/dialog.js"
     ]
   }
 }

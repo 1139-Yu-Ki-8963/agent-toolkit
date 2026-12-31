@@ -36,9 +36,9 @@ test('作業の前と後の撮影からレポートまで', { skip: E2E_SKIP, ti
     clean(r.stdout + r.stderr, '標準出力か標準エラー');
     if (r.status !== 0) return { ...r, out: null };
     clean(fs.readFileSync(path.join(work, '出力.json'), 'utf8'), '出力.json');
-    const written = spawnSync(process.execPath, [path.join(dir, '../../共通/scripts/shared', '書き出す.mjs'), '決まり/check-written.sql', `一時:=${work}`], { encoding: 'utf8' });
+    const written = spawnSync(process.execPath, [path.join(dir, '../../共通/scripts/shared', '書き出す.mjs'), '決まり/まとめ.sql/check-written.sql', `一時:=${work}`], { encoding: 'utf8' });
     assert.equal(written.status, 0, written.stderr);
-    const shown = spawnSync(process.execPath, [path.join(dir, '../../共通/scripts/shared', '書き出す.mjs'), '決まり/show-lines.sql', `フォルダ:=${work}`], { encoding: 'utf8' });
+    const shown = spawnSync(process.execPath, [path.join(dir, '../../共通/scripts/shared', '書き出す.mjs'), '決まり/まとめ.sql/show-lines.sql', `フォルダ:=${work}`], { encoding: 'utf8' });
     assert.equal(shown.stdout, r.stdout, '表示の行が同じ');
     return { ...r, out: read(path.join(work, '出力.json')) };
   };

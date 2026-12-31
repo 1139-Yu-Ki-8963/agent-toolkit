@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: scripts/tests/見本の JSON の結果入りのテストケースの JSON(テストケース-結果-単体.json。証跡を空にした写し)と、scripts/tests/受注の見本のテストケースの JSON(テストケース-結合.json)から、HTMLを作る.mjs でテスト仕様書の HTML(単体と結合)を書き、単体の JSON から 決まり/チャットの報告.sql でチャットの報告を書く。
+// 目的: scripts/tests/見本の JSON の結果入りのテストケースの JSON(テストケース-結果-単体.json。証跡を空にした写し)と、scripts/tests/受注の見本のテストケースの JSON(テストケース-結合.json)から、HTMLを作る.mjs でテスト仕様書の HTML(単体と結合)を書き、単体の JSON から 決まり/まとめ.sql/チャットの報告.sql でチャットの報告を書く。
 // 引数: "<見本のフォルダ>"
-// 読むもの: scripts/tests/見本の JSON/テストケース-結果-単体.json と scripts/tests/受注の見本/テストケース-結合.json と シナリオ-結合.json(読むだけで書き換えない)、HTMLを作る.mjs と 決まり/チャットの報告.sql が読むもの、決まり/見本の子の終了.sql
+// 読むもの: scripts/tests/見本の JSON/テストケース-結果-単体.json と scripts/tests/受注の見本/テストケース-結合.json と シナリオ-結合.json(読むだけで書き換えない)、HTMLを作る.mjs と 決まり/まとめ.sql/チャットの報告.sql が読むもの、決まり/まとめ.sql/見本の子の終了.sql
 // 書くもの: <見本のフォルダ>/テスト仕様書.html と テスト仕様書-結合.html と チャットの報告.txt(フォルダがなければ作る)。環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 は書けたか、同じ中身の HTML があって書かなかった。1 は見本の JSON を読めないか、HTMLを作る.mjs が失敗した。2 は引数の誤り
 import スキル from '../../共通/scripts/スキル.js';
@@ -44,8 +44,8 @@ for (const [source, name] of [[unitCopy, samples[0][1]], samples[1]]) {
   try {
     execFileSync(process.execPath, [path.join(skill, 'scripts', '../../共通/scripts/shared/HTMLを作る.mjs'), 'テスト仕様書/画面.json', source, target], { stdio: ['ignore', 'ignore', 'inherit'] });
   } catch (e) {
-    // 続けるか、文、終了コードは、決まり/見本の子の終了.sql が決める
-    const a = judgeSync({ rules: path.join(skill, 'scripts', '決まり', '見本の子の終了.sql'), inputs: { 終了コード: { 値: String(e.status) } } }).出す物.答え;
+    // 続けるか、文、終了コードは、決まり/まとめ.sql/見本の子の終了.sql が決める
+    const a = judgeSync({ rules: path.join(skill, 'scripts', '決まり', 'まとめ.sql/見本の子の終了.sql'), inputs: { 終了コード: { 値: String(e.status) } } }).出す物.答え;
     if (a.続ける) { console.log(a.文 + target); continue; }
     console.error(a.文);
     process.exit(a.終了);
@@ -53,10 +53,10 @@ for (const [source, name] of [[unitCopy, samples[0][1]], samples[1]]) {
   console.log(`書いた: ${target}`);
 }
 
-// HTML の確かめの結果の 1 行は、決まり/仕様書の確かめ.sql が問題のないときに出す文と同じ形にする。
+// HTML の確かめの結果の 1 行は、決まり/まとめ.sql/仕様書の確かめ.sql が問題のないときに出す文と同じ形にする。
 const count = JSON.parse(fs.readFileSync(samples[0][0], 'utf8'))['テストケース'].length;
 const htmlCheck = `問題なし: docs/テスト仕様書-単体.html(テストケース ${count} 件、幅 375px と 1280px)`;
-// チャットの報告の見本。表示するパスが見本の架空の置き場になるように、一時フォルダの docs/ に写してから、決まり/チャットの報告.sql を流す。
+// チャットの報告の見本。表示するパスが見本の架空の置き場になるように、一時フォルダの docs/ に写してから、決まり/まとめ.sql/チャットの報告.sql を流す。
 const work = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sample-chat-'));
 try {
   fs.mkdirSync(path.join(work, 'docs'));

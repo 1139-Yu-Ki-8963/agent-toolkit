@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: render-page.sql が、同じ設定から同じ HTML を作り、章と見本の順、エスケープ、リンクの形、入力欄を持つかを確かめる
+// 目的: まとめ.sql/render-page.sql が、同じ設定から同じ HTML を作り、章と見本の順、エスケープ、リンクの形、入力欄を持つかを確かめる
 // 引数: なし
-// 読むもの: ../決まり/render-page.sql、assets/ の page-template.html と skill-output.css と skill-output-theme.js
+// 読むもの: ../決まり/まとめ.sql/render-page.sql、assets/ の page-template.html と skill-output.css と skill-output-theme.js
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -96,7 +96,7 @@ test('</script> と <>& は文字として出し、値の中の {{ }} は置き�
   const { html } = make('d.html', (c) => { c.注意事項[1].箇条書き[0] = '</script><script>alert(1)</script> & {{MAIN}}'; });
   assert.ok(html.includes('&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt; &amp; {{MAIN}}'));
   // 値の中の </script> がタグとして残ると、数が増える
-  assert.equal(html.match(/<\/script>/g).length, 2, '切り替えのボタンの JS と、ページの JS だけ');
+  assert.equal(html.match(/<\/script>/g).length, 3, '切り替えのボタンの JS と、文のコピーの JS と、ページの JS だけ');
 });
 
 test('日本語と空白を含むパスは、URL の形にしたリンクから開ける', () => {

@@ -29,7 +29,7 @@ putList(base);
 const run = (...a) => spawnSync(process.execPath, [script, '指摘', '書く', ...a], { encoding: 'utf8' });
 // 止まるときの 2 行が、理由、次にすることの順に続くことを見る
 const twoLines = (r) => assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/m);
-// 直しの査読に合格したときの記録を、今の直しの案と中身から作る(決まり/check-fix-review.sql が書く形)
+// 直しの査読に合格したときの記録を、今の直しの案と中身から作る(決まり/まとめ.sql/check-fix-review.sql が書く形)
 const approve = (tmp) => {
   fs.mkdirSync(path.join(tmp, '査読'), { recursive: true });
   fs.writeFileSync(path.join(tmp, '査読', '合格.json'), JSON.stringify({ 回: 1, 直し: reviewKey(JSON.parse(fs.readFileSync(path.join(tmp, '直しの案.json'), 'utf8'))) }));

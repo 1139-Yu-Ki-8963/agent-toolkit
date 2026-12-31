@@ -325,7 +325,7 @@
           "部品と見た理由": {
             "type": "string",
             "minLength": 1,
-            "description": "出どころが「実行者が見つけ人が認めた」の部品だけが持つ。出どころとの対応は reporting-repository-design-inventory の 決まり/調査結果の確かめ.sql が確かめる"
+            "description": "出どころが「実行者が見つけ人が認めた」の部品だけが持つ。出どころとの対応は reporting-repository-design-inventory の 決まり/まとめ.sql/調査結果の確かめ.sql が確かめる"
           }
         }
       }
@@ -635,7 +635,7 @@
     },
     "値の使いみちごとの見つかり方": {
       "type": "array",
-      "description": "値の使いみちの表(assets/値の使いみちの表.json)の使いみち 1 件ごとに 1 件。案件の中で、その使いみちの値が決まっているかを示す。計算は ../共通/scripts/usage-table.mjs の buildFindings が決め、reporting-repository-design-inventory の 決まり/調査結果の確かめ.sql が、値と部品から計算し直した結果と合うことを確かめる",
+      "description": "値の使いみちの表(assets/値の使いみちの表.json)の使いみち 1 件ごとに 1 件。案件の中で、その使いみちの値が決まっているかを示す。計算は ../共通/scripts/usage-table.mjs の buildFindings が決め、reporting-repository-design-inventory の 決まり/まとめ.sql/調査結果の確かめ.sql が、値と部品から計算し直した結果と合うことを確かめる",
       "items": {
         "type": "object",
         "additionalProperties": false,

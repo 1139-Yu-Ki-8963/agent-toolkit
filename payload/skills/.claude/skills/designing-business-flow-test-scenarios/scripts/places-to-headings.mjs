@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 資料の置き場(ファイルと見出し)を、見出しの単位の行の範囲にする部品。決まり/split-bundles.sql の事実と、行の表の決まり(決まり/check-rows.sql)の記録の先の道も渡す
+// 目的: 資料の置き場(ファイルと見出し)を、見出しの単位の行の範囲にする部品。決まり/まとめ.sql/split-bundles.sql の事実と、行の表の決まり(決まり/まとめ.sql/check-rows.sql)の記録の先の道も渡す
 // 引数: "<シナリオの JSON のパス>" "<作業フォルダ>" [--kind <業務の資料|詳細設計>](import して使うときは引数なし)
 // 読むもの: シナリオの JSON の欄「確定した置き場」と、置き場が指すファイル
 // 書くもの: なし(標準出力に {情報, 種類, ファイル, 見出し, 行の範囲} の配列の JSON を出す。情報は配列)
@@ -46,8 +46,8 @@ export function readHeadings(text) {
 const rangeText = (a, b) => (a === b ? `${a}` : `${a}-${b}`);
 const bounds = (r) => { const [a, b] = r.split('-').map(Number); return [a, b ?? a]; };
 
-const RULES = path.join(path.dirname(fileURLToPath(import.meta.url)), '決まり/置き場の外れ.sql');
-// 置き場の外れは、決まり/置き場の外れ.sql が決める。{外れ: 文の並び, 止まり: {終了, 文} か null} を返す。
+const RULES = path.join(path.dirname(fileURLToPath(import.meta.url)), '決まり/まとめ.sql/置き場の外れ.sql');
+// 置き場の外れは、決まり/まとめ.sql/置き場の外れ.sql が決める。{外れ: 文の並び, 止まり: {終了, 文} か null} を返す。
 // NUL と片方だけのサロゲートは SQL を通すと字が変わるため、どの事実にもない私用領域の字に替えて渡し、戻った字を元に戻す
 function judgePlaces(facts) {
   const all = facts.map((f) => f.ファイル + f.見出し).join('');
@@ -124,7 +124,7 @@ export function placesToHeadings(places, root) {
   return { headings, errors };
 }
 
-// 決まり/split-bundles.sql の事実。置き場.json を読めないときは、理由だけを返す
+// 決まり/まとめ.sql/split-bundles.sql の事実。置き場.json を読めないときは、理由だけを返す
 export default (値) => {
   // 行の表の決まりには、記録の先の道だけを渡す(束の一覧、行の表、資料は、決まりが読む)
   if (値.部分 !== undefined) return 値.一時 ? { 記録の先: process.env.SKILL_ROW_CHECK_LOG || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '.tools', '行の表の確かめの記録.jsonl') } : {};
@@ -143,7 +143,7 @@ function main(args) {
   if (!json || !root || rest.length || (flag && (flag !== '--kind' || !['業務の資料', '詳細設計'].includes(kind)))) return usage();
   let places;
   try { places = JSON.parse(fs.readFileSync(json, 'utf8'))['確定した置き場']; } catch { places = null; }
-  // 欄の値が並びでないときに止めるかは、置き場の読み.sql が決める
+  // 欄の値が並びでないときに止めるかは、まとめ.sql/置き場の読み.sql が決める
   const type = places === null ? 'null' : Array.isArray(places) ? 'array' : typeof places;
   const [bad] = judgeSync({ rules: path.join(path.dirname(RULES), '置き場の読み.sql'), inputs: { 読み: { 中身: { 道: json, 型: type } } } }).問題;
   if (bad) {

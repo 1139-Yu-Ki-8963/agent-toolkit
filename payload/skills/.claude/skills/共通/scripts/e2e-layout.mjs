@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: assets/e2e-layout.json(e2e/ の決まりの定義)を読み、ほかのスクリプトに、定義の置き場のパスと、公開パスの頭と試しのファイルの持ち主の決まりを渡す部品
 // 引数: なし(import して使う)
-// 読むもの: このスクリプトの 1 つ上のフォルダの assets/e2e-layout.json、共通/scripts/決まり/試しの持ち主.sql
+// 読むもの: このスクリプトの 1 つ上のフォルダの assets/e2e-layout.json、共通/scripts/決まり/まとめ.sql/試しの持ち主.sql
 // 書くもの: なし
 // 終了コード: なし
 import スキル from './スキル.js';
@@ -41,8 +41,8 @@ export function withPublicPrefix(url, prefix) {
 }
 
 // 試しのテストのファイルの持ち主の工程と ID を返す。名前が 試し-<工程>-<ID>.e2e.* のファイルは名前から、旧い名前 試し-<ID>.e2e.* のファイルは中のテスト名「試し <工程>-<ID>」から決める。
-// どちらでも決まらないとき(テスト名がないか、工程が 2 つ以上あるとき)と、名前が試しのファイルの形でないときは null。どの工程に決めるかは 決まり/試しの持ち主.sql が決め、ここは工程の候補を集める。
-const judgeOwner = (名前の工程, テスト名の工程) => judgeSync({ rules: path.join(here, '決まり/試しの持ち主.sql'), inputs: { 事実: { 中身: { 名前の工程, テスト名の工程 } } } }).出す物;
+// どちらでも決まらないとき(テスト名がないか、工程が 2 つ以上あるとき)と、名前が試しのファイルの形でないときは null。どの工程に決めるかは 決まり/まとめ.sql/試しの持ち主.sql が決め、ここは工程の候補を集める。
+const judgeOwner = (名前の工程, テスト名の工程) => judgeSync({ rules: path.join(here, '決まり/まとめ.sql/試しの持ち主.sql'), inputs: { 事実: { 中身: { 名前の工程, テスト名の工程 } } } }).出す物;
 export function tryFileOwner(name, text = '') {
   // 試しのテストのファイルの名前から、「試し-」と拡張子の間の字を取り出すため
   const rest = String(name).match(/^試し-(.+)\.e2e\.[a-z]+$/u)?.[1];

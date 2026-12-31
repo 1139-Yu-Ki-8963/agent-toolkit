@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: DESIGN.mdの決定の記録.json の項目(値、部品、画面に出た部品の見た目、Overview の文、出典、既にある DESIGN.md の出典、ルールの文書のトークン、規則、採らなかった決まり、入れなかった決まり)に、中身から作る番号(欄 識別)と、ほかの番号を持たない項目の通し番号(欄 番号)を付ける部品と、付いている番号が中身と合うかを確かめる部品。generating-design-decision-record と generating-design-md-and-system-html が、1 字も違わない写しで持つ
 // 引数: なし(部品。実行しない)
-// 読むもの: 共通/scripts/決まり/記録に番号を付ける.sql(番号の付け方と外れは、この決まりが決める)
+// 読むもの: 共通/scripts/決まり/まとめ.sql/記録に番号を付ける.sql(番号の付け方と外れは、この決まりが決める)
 // 書くもの: なし
 // 終了コード: なし
 import crypto from 'node:crypto';
@@ -13,8 +13,8 @@ const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x)
 const norm = (s) => String(s ?? '').normalize('NFC').replace(/\s+/g, ' ').trim();
 // 識別は、材料を改行でつないだ UTF-8 の文字列の SHA-256(16 進数)の先頭 16 桁に、接頭辞を付けた文字列。
 export const makeId = (prefix, materials) => prefix + crypto.createHash('sha256').update(materials.map(norm).join('\n'), 'utf8').digest('hex').slice(0, 16);
-// 記録の JSON を 共通/scripts/決まり/記録に番号を付ける.sql に渡した結果。組でない値は、そのまま返す
-const RULES = fileURLToPath(new URL('./決まり/記録に番号を付ける.sql', import.meta.url));
+// 記録の JSON を 共通/scripts/決まり/まとめ.sql/記録に番号を付ける.sql に渡した結果。組でない値は、そのまま返す
+const RULES = fileURLToPath(new URL('./決まり/まとめ.sql/記録に番号を付ける.sql', import.meta.url));
 // 守る は、欄の名前と値の NUL と片方だけのサロゲートを、番号の材料と文で元の字のままにするため
 const numbered = (json, more) => judgeSync({ rules: RULES, inputs: { 記録の字: { 値: JSON.stringify(json) ?? 'null' }, ...more }, 守る: ['記録の字'] }).出す物;
 
@@ -33,5 +33,5 @@ const withValues = (out, json) => {
 export const addRecordIds = (json) => (isObject(json) ? withValues(stop(numbered(json, { 行を補わない: { 値: '1' } })).番号を付けた記録, json) : json);
 // 識別をどの項目も持たない前の版の記録に、番号と行の欄を付けて返す。前の版の記録から、人の決定を引き継ぐために使う。1 件でも識別を持つ記録は、そのまま返す。
 export const fillRecordIds = (json) => { const r = isObject(json) ? numbered(json) : {}; return r.古い ? stop(r).番号を付けた記録 : json; };
-// 付いている番号が、中身から作った番号と違う項目の一覧。識別を持たない前の版の項目は、確かめない。組でない記録を外れ 0 件とするのも、決まり/記録に番号を付ける.sql が決める。
+// 付いている番号が、中身から作った番号と違う項目の一覧。識別を持たない前の版の項目は、確かめない。組でない記録を外れ 0 件とするのも、決まり/まとめ.sql/記録に番号を付ける.sql が決める。
 export const recordIdProblems = (json) => stop(numbered(json)).番号の外れ;

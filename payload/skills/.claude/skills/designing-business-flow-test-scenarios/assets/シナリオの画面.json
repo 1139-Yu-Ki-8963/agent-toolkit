@@ -1,9 +1,9 @@
 {
-  "確かめ": { "決まり": "../scripts/決まり/シナリオの確かめ.sql", "形の決まり": "../scripts/決まり/形だけ.sql", "形": "../references/シナリオの JSON の形.schema.json", "値": { "工程の欄": "0", "元のパス": "入力" }, "名前": "シナリオの JSON ", "次": "SKILL.md の step 5-3 の確かめのコマンドで外れた箇所を確かめて直してから、もう一度実行する" },
+  "確かめ": { "決まり": "../scripts/決まり/まとめ.sql/シナリオの確かめ.sql", "形の決まり": "../scripts/決まり/まとめ.sql/形だけ.sql", "形": "../references/シナリオの JSON の形.schema.json", "値": { "工程の欄": "0", "元のパス": "入力" }, "名前": "シナリオの JSON ", "次": "SKILL.md の step 5-3 の確かめのコマンドで外れた箇所を確かめて直してから、もう一度実行する" },
   "JSONの欄": ["summary"],
   "コード記法": true,
   "パスの欄": ["業務の資料", "詳細設計の資料", "確定した置き場.ファイル", "節.読んだ範囲.ファイル.テストベースのファイル"],
-  "SQL": "../scripts/決まり/render-scenarios.sql",
+  "SQL": "../scripts/決まり/まとめ.sql/render-scenarios.sql",
   "ひな形": "シナリオの画面.html",
-  "材料": { "style": ["skill-output.css", "シナリオの画面.css"], "themeJs": ["skill-output-theme.js"], "script": ["シナリオの画面.js"] }
+  "材料": { "style": ["skill-output.css", "シナリオの画面.css"], "themeJs": ["skill-output-theme.js"], "script": ["ui/toc.js", "ui/views.js", "ui/press.js", "ui/disclosure.js", "シナリオの画面.js"] }
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: test-data.mjs の inspect が、テストケースの JSON の工程、行の ID、テストベース、元の JSON の絶対パスと場所の JSON のパスを JSON で出し、shared/テストケース.sql の形から外れた JSON と 0 件の JSON を止めることを確かめる
+// 目的: test-data.mjs の inspect が、テストケースの JSON の工程、行の ID、テストベース、元の JSON の絶対パスと場所の JSON のパスを JSON で出し、shared/まとめ.sql/テストケース.sql の形から外れた JSON と 0 件の JSON を止めることを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: このテストの 1 つ上の test-data.mjs の inspect
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -54,7 +54,7 @@ try {
   gaps.テストケース[1].結果.結果 = '未実施';
   r = run(put('gaps.json', gaps), app);
   // 欄の抜けの違反と、形が違うという理由と、次に使うスキルの行が出ることを確かめるため
-  check('欄の抜け、空の値、決まった値の外の値は終了コード 1 で、外れの件数と理由の 2 行を出す', r.status === 1 && JSON.parse(r.stdout).外れの件数 >= 3 && /準備: 必須の欄がない/.test(r.stderr) && /^理由: テストケースの JSON .*shared\/テストケース\.sql の決めた形と違う/m.test(r.stderr) && /^ユーザーが次にすること: designing-black-box-test-cases/m.test(r.stderr));
+  check('欄の抜け、空の値、決まった値の外の値は終了コード 1 で、外れの件数と理由の 2 行を出す', r.status === 1 && JSON.parse(r.stdout).外れの件数 >= 3 && /準備: 必須の欄がない/.test(r.stderr) && /^理由: テストケースの JSON .*shared\/まとめ\.sql\/テストケース\.sql の決めた形と違う/m.test(r.stderr) && /^ユーザーが次にすること: designing-black-box-test-cases/m.test(r.stderr));
   const empty = JSON.parse(JSON.stringify(ok));
   empty.テストケース = [];
   r = run(put('empty.json', empty), app);

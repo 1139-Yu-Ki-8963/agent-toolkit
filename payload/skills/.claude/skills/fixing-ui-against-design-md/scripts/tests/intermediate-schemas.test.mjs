@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // 目的: スクリプトの間で受け渡す JSON の形のファイル(references/ の、選んだ指摘、直す前の文、選んだ指摘の中身、直しの組、直しの案、残った箇所、元のファイルの一覧、手順の進め方の値、直さないと決めた箇所の一覧の記録)が、合う JSON を通し、欄の抜け、空の値、決まった値の外、形にない欄を、場所を指す行で止めることと、決まり/e2eを動かす.json の行 select-findings が書く 3 つの JSON が形に合うことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の 確かめる.mjs の形、決まり/表の受け渡し.sql、決まり/e2eを動かす.json の行 select-findings と、sarif-fixture.js と、references/ の上の 9 個の形のファイル
+// 読むもの: 1 つ上の 確かめる.mjs の形、決まり/まとめ.sql/表の受け渡し.sql、決まり/e2eを動かす.json の行 select-findings と、sarif-fixture.js と、references/ の上の 9 個の形のファイル
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import スキル from '../../../共通/scripts/スキル.js';
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,14 +22,14 @@ const base = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.t
 after(() => fs.rmSync(base, { recursive: true, force: true }));
 const file = path.join(base, '確かめる.json');
 const check = (schema, value) => { fs.writeFileSync(file, JSON.stringify(value)); return checkShape(path.join(HERE, '..', '..', 'references', `${schema}.schema.json`), file); };
-// 決まり/表の受け渡し.sql の動作「形」を、表の手順と同じ入れ方で動かし、外れの行を返す
+// 決まり/まとめ.sql/表の受け渡し.sql の動作「形」を、表の手順と同じ入れ方で動かし、外れの行を返す
 const misfits = (target, schema) => {
   const db = openSqlite(':memory:');
   register(db, process.cwd());
   try {
     db.exec('CREATE TABLE 値(名前 TEXT PRIMARY KEY, 中身 TEXT)');
     for (const [k, x] of Object.entries({ 動作: '形', パス: target, 形: schema, スキル: path.join(HERE, '..', '..') })) db.prepare('INSERT INTO 値 VALUES(?, ?)').run(k, JSON.stringify(x));
-    db.exec(fs.readFileSync(path.join(HERE, '..', '..', '..', '共通', 'scripts', '決まり/表の受け渡し.sql'), 'utf8'));
+    db.exec(スキル.readSql(path.join(HERE, '..', '..', '..', '共通', 'scripts', '決まり/まとめ.sql/表の受け渡し.sql')));
     return JSON.parse(db.prepare("SELECT 値 FROM 出力 WHERE 名前 = '受け'").get().値).止める?.行 ?? [];
   } finally { db.close(); }
 };

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 調べる画面を 1 つずつ、利用者の順に開いて測り、最初に開けた利用者の計測の結果をまとめて書く。e2e/ の一時のテストを書いて流し、画面の中で項目の位置を集め、基準の線とずれの候補を決める関数も持つ
 // 引数: (e2e の中の部品の関数も持つ。import して使う)または --tmp "<一時フォルダ>" [--bare する|しない](開閉の属性がない部品を操作してよいか。既定は「しない」) [--outside yes](サンドボックスの外で流し直すときに付ける)
-// 読むもの: <一時フォルダ>/調べる範囲.json、<一時フォルダ>/画面の部品の記入.json、measure-screens.mjs が読む e2e/ の一式、../references/基準の線.sql、../references/ずれの分類.sql、../references/組の条件.sql、../references/頼まれた画面か.sql、../references/画面の計測の合否.sql、../references/止まる条件.sql、../references/起動の拒み.sql、../references/画面を開けたか.sql
+// 読むもの: <一時フォルダ>/調べる範囲.json、<一時フォルダ>/画面の部品の記入.json、measure-screens.mjs が読む e2e/ の一式、../references/まとめ.sql/基準の線.sql、../references/まとめ.sql/ずれの分類.sql、../references/まとめ.sql/組の条件.sql、../references/まとめ.sql/頼まれた画面か.sql、../references/まとめ.sql/画面の計測の合否.sql、../references/まとめ.sql/止まる条件.sql、../references/まとめ.sql/起動の拒み.sql、../references/まとめ.sql/画面を開けたか.sql
 // 書くもの: <一時フォルダ>/計測の結果.json、<一時フォルダ>/写真/、measure-screens.mjs が書く e2e/ の一時のテスト(終わりに消す)と実行の出力
 // 終了コード: 0 はすべての画面を測った。6 は測れなかった画面がある。8 は、測れた画面が 1 つもない。5 は、OS がポートの待ち受けかブラウザの起動を拒んだ。7 は、--outside yes を付けても、OS が拒んだ。2 は呼び出しの誤り(0 と 6 のほかは、標準エラーに「理由: 」と「ユーザーが次にすること: 」)
 // 2 つ以上の step が使う理由: 引数の違い
@@ -40,10 +40,10 @@ function spots(item, kind, area) {
 }
 const nearest = (list, line) => list.reduce((a, b) => (Math.abs(b - line) < Math.abs(a - line) ? b : a));
 
-// 1 つの容器の、そろえる組(行の始まり、列、帯)の候補を作る。どれを作るかは 組の条件.sql が決める
+// 1 つの容器の、そろえる組(行の始まり、列、帯)の候補を作る。どれを作るかは まとめ.sql/組の条件.sql が決める
 function groups(box, entry) {
   const same = (list, sel) => (list ?? []).some((x) => x.セレクタ一覧.includes(sel));
-  // 帯がそろえてよい位置は、組の条件.sql が決める
+  // 帯がそろえてよい位置は、まとめ.sql/組の条件.sql が決める
   if (box.並び === '横') return [{ 種: '帯', 組: '帯', 項目: box.項目, 上部: same(entry.上部の帯, box.セレクタ) }];
   const nested = box.項目.filter((i) => same(entry.入れ子, i.セレクタ));
   const rows = box.項目.filter((i) => !nested.includes(i));
@@ -67,11 +67,11 @@ function groups(box, entry) {
 // 作る組を返す。行の組は、線を決める行を 数える に持つ
 function chooseGroups(boxes, entry) {
   const list = boxes.flatMap((box, b) => groups(box, entry).map((g) => ({ box, b, g })));
-  const { 組: chosen, 帯の位置 } = judgeSync({ rules: path.join(HERE, '..', 'references', '組の条件.sql'), inputs: { 組: { 中身: { 一覧: list.map(({ g }) => ({ 種: g.種, 上部: g.上部, 項目の数: g.項目.length, 数える数: g.見出し以外?.length ?? 0 })) } } } }).出す物;
+  const { 組: chosen, 帯の位置 } = judgeSync({ rules: path.join(HERE, '..', 'references', 'まとめ.sql/組の条件.sql'), inputs: { 組: { 中身: { 一覧: list.map(({ g }) => ({ 種: g.種, 上部: g.上部, 項目の数: g.項目.length, 数える数: g.見出し以外?.length ?? 0 })) } } } }).出す物;
   return list.flatMap(({ box, b, g }, n) => (chosen[n] === null ? [] : [{ box, b, g: { ...g, 位置: 帯の位置[n] ?? g.位置, 数える: g.見出し以外 && chosen[n] ? g.見出し以外 : g.項目 } }]));
 }
 
-// 組ごとの基準の線を返す。線を並べて選ぶ決まりは 基準の線.sql が持ち、ここでは位置と離れを計算して渡し、返った番号から線を組み立てる
+// 組ごとの基準の線を返す。線を並べて選ぶ決まりは まとめ.sql/基準の線.sql が持ち、ここでは位置と離れを計算して渡し、返った番号から線を組み立てる
 function decideLines(list, entry, saved) {
   const ids = new Map();
   const id = (k) => ids.get(k) ?? ids.set(k, ids.size).size - 1;
@@ -97,7 +97,7 @@ function decideLines(list, entry, saved) {
       },
     };
   });
-  const got = judgeSync({ rules: path.join(HERE, '..', 'references', '基準の線.sql'), inputs: { 組: { 中身: { 合格: THRESHOLDS.合格, 一覧: made.map((m) => m.渡す) } } } }).出す物.線;
+  const got = judgeSync({ rules: path.join(HERE, '..', 'references', 'まとめ.sql/基準の線.sql'), inputs: { 組: { 中身: { 合格: THRESHOLDS.合格, 一覧: made.map((m) => m.渡す) } } } }).出す物.線;
   const out = [];
   for (const [n, o] of got.entries()) {
     const { g } = list[n];
@@ -118,14 +118,14 @@ export function findCandidates(boxes, entry = {}, saved = null) {
   const undecided = [];
   const list = chooseGroups(boxes, entry);
   const decided = decideLines(list, entry, saved);
-  // 線が決まった組は、項目ごとの今の位置と線からの px を計算し、分け方は ずれの分類.sql が決める
+  // 線が決まった組は、項目ごとの今の位置と線からの px を計算し、分け方は まとめ.sql/ずれの分類.sql が決める
   const measured = list.map(({ box, g }, n) => {
     const line = decided[n];
     if (line.値 === null) return { 有: false, 候補の線の数: line.候補の線.length };
     const at = g.項目.map((i) => nearest(spots(i, line.位置, box.四角), line.値));
     return { 有: true, at, 差: at.map((now) => round(now - line.値)) };
   });
-  const kinds = judgeSync({ rules: path.join(HERE, '..', 'references', 'ずれの分類.sql'), inputs: { 差: { 中身: { 合格: THRESHOLDS.合格, ずれ: THRESHOLDS.ずれ, 一覧: measured.map(({ at, ...rest }) => rest) } } } }).出す物.分類;
+  const kinds = judgeSync({ rules: path.join(HERE, '..', 'references', 'まとめ.sql/ずれの分類.sql'), inputs: { 差: { 中身: { 合格: THRESHOLDS.合格, ずれ: THRESHOLDS.ずれ, 一覧: measured.map(({ at, ...rest }) => rest) } } } }).出す物.分類;
   for (const [n, { box, g }] of list.entries()) {
     const line = decided[n];
     const where = { 容器: box, 組: g.組, 位置: line.位置, 項目の数: g.項目.length };
@@ -269,31 +269,31 @@ function swapper(all) {
   return { send, restore };
 }
 
-// 頼まれた画面でないときは理由を返し、頼まれた画面のときは null を返す。合否と理由の文は、決まり 頼まれた画面か.sql が決める。
+// 頼まれた画面でないときは理由を返し、頼まれた画面のときは null を返す。合否と理由の文は、決まり まとめ.sql/頼まれた画面か.sql が決める。
 export function wrongScreen(screen, state) {
   const given = { 依頼: screen, パス: state.パス, 見出し: String(state.見出し), 本文: typeof state.本文 === 'string' ? state.本文 : '' };
   const { send, restore } = swapper(Object.values(given).join(''));
   // 本文の長さは、絵文字の数え方が SQL と違うので、ここで数える
   const 中身 = { ...Object.fromEntries(Object.entries(given).map(([k, v]) => [k, send(v)])), パスワード欄: Boolean(state.パスワード欄), 本文の長さ: state.本文?.length ?? null };
   中身.本文の欠け = state.本文 === null || state.本文 === undefined ? String(state.本文) : null;
-  const { 問題: [p], 出す物: { 理由 } } = judgeSync({ rules: path.join(HERE, '..', 'references', '頼まれた画面か.sql'), inputs: { 画面: { 中身 } } });
+  const { 問題: [p], 出す物: { 理由 } } = judgeSync({ rules: path.join(HERE, '..', 'references', 'まとめ.sql/頼まれた画面か.sql'), inputs: { 画面: { 中身 } } });
   if (p) throw new TypeError(p.理由);
   return 理由 && restore(理由);
 }
 
-// 計測のあとの合否を返す。合否と文は、決まり 画面の計測の合否.sql が決める。止まる は { 理由, 次, 終了 } か null、行 は開けない画面を知らせる行
+// 計測のあとの合否を返す。合否と文は、決まり まとめ.sql/画面の計測の合否.sql が決める。止まる は { 理由, 次, 終了 } か null、行 は開けない画面を知らせる行
 export function judgeMeasured(screens) {
   const { send, restore } = swapper(screens.map((s) => `${s.パス}${s.理由}`).join(''));
   const 中身 = screens.map((s) => ({ パス: send(`${s.パス}`), 開けた: Boolean(s.開けた), 理由: send(`${s.理由}`) }));
-  const { 問題: [p], 出す物 } = judgeSync({ rules: path.join(HERE, '..', 'references', '画面の計測の合否.sql'), inputs: { 画面: { 中身 } } });
+  const { 問題: [p], 出す物 } = judgeSync({ rules: path.join(HERE, '..', 'references', 'まとめ.sql/画面の計測の合否.sql'), inputs: { 画面: { 中身 } } });
   return { 止まる: p ? { 理由: restore(p.理由), 次: p.直し方, 終了: p.終了 } : null, 行: 出す物.行.map(restore), 終了: 出す物.終了 };
 }
 
-// 止まるかと終了コードを返す。合否と文は、決まり 止まる条件.sql が決める。止まる は { 理由, 次, 終了 } か null
+// 止まるかと終了コードを返す。合否と文は、決まり まとめ.sql/止まる条件.sql が決める。止まる は { 理由, 次, 終了 } か null
 export function stopOf(事実) {
   const { send, restore } = swapper(Object.values(事実).filter((x) => typeof x === 'string').join(''));
   const 中身 = Object.fromEntries(Object.entries(事実).map(([k, x]) => [k, typeof x === 'string' ? send(x) : x]));
-  const { 問題: [p], 出す物 } = judgeSync({ rules: path.join(HERE, '..', 'references', '止まる条件.sql'), inputs: { 条件: { 中身 } } });
+  const { 問題: [p], 出す物 } = judgeSync({ rules: path.join(HERE, '..', 'references', 'まとめ.sql/止まる条件.sql'), inputs: { 条件: { 中身 } } });
   return { 止まる: p ? { 理由: restore(p.理由), 次: p.直し方, 終了: p.終了 } : null, 終了: 出す物.終了 };
 }
 
@@ -331,9 +331,9 @@ export async function measureScreen({ e2e, tmp, job, timeoutMs = 150000 }) {
     fs.writeFileSync(jobPath, JSON.stringify({ ...job, 書く先: rawPath, 写真のフォルダ: photos, 線を決める部品: pathToFileURL(path.join(HERE, 'measure-screens.mjs')).href, 画面を見分ける部品: pathToFileURL(path.join(HERE, 'measure-screens.mjs')).href, 集める関数: collect.toString(), 状態の関数: readState.toString(), 線を引く関数: drawLines.toString() }));
     const run = await runTest(e2e, `cases/ui-alignment-${id}/measure.e2e.ts`, jobPath, timeoutMs);
     if (fs.existsSync(rawPath)) return JSON.parse(fs.readFileSync(rawPath, 'utf8'));
-    // OS の拒みかは、決まり 起動の拒み.sql が決める
+    // OS の拒みかは、決まり まとめ.sql/起動の拒み.sql が決める
     const lines = run.text.split('\n');
-    const { 番号 } = judgeSync({ rules: path.join(HERE, '..', 'references', '起動の拒み.sql'), inputs: { 出力: { 中身: { 行: lines.map((l) => l.replaceAll('\0', ' ')) } } } }).出す物;
+    const { 番号 } = judgeSync({ rules: path.join(HERE, '..', 'references', 'まとめ.sql/起動の拒み.sql'), inputs: { 出力: { 中身: { 行: lines.map((l) => l.replaceAll('\0', ' ')) } } } }).出す物;
     if (番号 !== null) return { 止められた: lines[番号].trim().slice(0, 200) };
     // e2e の出力は利用者の ID を含むことがあるので、終わり方だけを理由にする
     const { send, restore } = swapper(run.end);
@@ -351,14 +351,14 @@ export const WIDTHS = [1440, 390];
 // コマンドを実行するツールの上限の 10 分より先に、測れた分を書いて終わるため
 const BUDGET_MS = 540000;
 
-// 画面を開くかと、開けた画面に数えるかは、決まり 画面を開けたか.sql が決める
-const openRule = (中身) => judgeSync({ rules: path.join(HERE, '..', 'references', '画面を開けたか.sql'), inputs: { 画面: { 中身 } } }).出す物;
+// 画面を開くかと、開けた画面に数えるかは、決まり まとめ.sql/画面を開けたか.sql が決める
+const openRule = (中身) => judgeSync({ rules: path.join(HERE, '..', 'references', 'まとめ.sql/画面を開けたか.sql'), inputs: { 画面: { 中身 } } }).出す物;
 
 export async function measureAll({ scope, form, bare, tmp, lines = null, head = '', open = measureScreen, now = Date.now }) {
   const start = now();
   const screens = [];
   for (const s of scope.画面の一覧) {
-    // 「決まらない」は、測る材料でないので渡さない(1 件以上あるときは、references/部品の確かめ.sql が先に止める)
+    // 「決まらない」は、測る材料でないので渡さない(1 件以上あるときは、references/まとめ.sql/部品の確かめ.sql が先に止める)
     const { id: _, 決まらない: __, ...entry } = form.画面.find((x) => x.id === s.id);
     const base = { id: s.id, パス: s.パス, 名前: s.名前, 記入: entry };
     const reasons = [];

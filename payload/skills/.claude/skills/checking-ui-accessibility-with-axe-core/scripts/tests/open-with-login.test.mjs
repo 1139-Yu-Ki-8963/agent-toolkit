@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: パスで頼まれた画面の URL の作り方、別の画面と権限の誤りの画面の扱い、e2e/ の利用者を順に試すログイン、一時のテストの後始末が、指定どおりかを確かめる
 // 引数: なし
-// 読むもの: ../decide-inputs.mjs、../run-axe.mjs、../決まり/show-summary.sql、./make-e2e-folder.mjs、../../.tools/node_modules の playwright と chromium。これらが読む references/ と assets/ の形のファイルと部品を含む
+// 読むもの: ../decide-inputs.mjs、../run-axe.mjs、../決まり/まとめ.sql/show-summary.sql、./make-e2e-folder.mjs、../../.tools/node_modules の playwright と chromium。これらが読む references/ と assets/ の形のファイルと部品を含む
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -26,7 +26,7 @@ const summarize = (結果, 書いた, 前, 生) => {
   const 一時 = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'summary-'));
   try {
     for (const [name, v] of Object.entries({ inputs: { 前の回の結果: 前 ? 'あり' : null }, result: 結果, 'write-status': 書いた, previous: 前, raw: 生 })) if (v) fs.writeFileSync(path.join(一時, `${name}.json`), JSON.stringify(v));
-    return judgeSync({ rules: path.join(skill, 'scripts', '決まり/show-summary.sql'), inputs: { 一時: { 値: 一時 } } }).出す物.表示[0];
+    return judgeSync({ rules: path.join(skill, 'scripts', '決まり/まとめ.sql/show-summary.sql'), inputs: { 一時: { 値: 一時 } } }).出す物.表示[0];
   } finally { fs.rmSync(一時, { recursive: true, force: true }); }
 };
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'open-with-login-'));

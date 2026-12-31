@@ -1,7 +1,7 @@
 {
  "スクリプト": "../../../共通/scripts/shared/書き出す.mjs",
  "引数": [
-  "決まり/show-results.sql",
+  "決まり/まとめ.sql/show-results.sql",
   "--形",
   "結果=../references/比べた結果.schema.json:2",
   "結果=<入力>"
@@ -132,7 +132,7 @@
   {
    "名": "結果がないと 2",
    "引数": [
-    "決まり/show-results.sql",
+    "決まり/まとめ.sql/show-results.sql",
     "--形",
     "結果=../references/比べた結果.schema.json:2",
     "結果=<一時>/ない.json"

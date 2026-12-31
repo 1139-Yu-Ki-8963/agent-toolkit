@@ -19,11 +19,11 @@ const readRecords = (project) => (fs.existsSync(skipFile(project)) ? receive('�
 // 直さないと決めたずれの、指紋 → 理由
 export const readSkipped = (project, screen) => new Map(readRecords(project).filter((x) => x.画面のパス === screen).map((x) => [x.指紋, x.理由]));
 
-// 今回の計測で見つからなくなった「直さない」の記録。どれがそうかは、決まり/当たらなくなった記録.sql が決める
+// 今回の計測で見つからなくなった「直さない」の記録。どれがそうかは、決まり/まとめ.sql/当たらなくなった記録.sql が決める
 export function staleRecords(project, screen) {
   const records = readRecords(project);
   const material = { 開けない: screen.開けなかった部品.length, 画面: screen.パス, 記録: records, 今回: mergeCandidates(screen).map((c) => c.指紋) };
-  const { 位置 } = judgeSync({ rules: fileURLToPath(new URL('./決まり/当たらなくなった記録.sql', import.meta.url)), inputs: { 材料: { 中身: material } }, 守る: ['材料'] }).出す物;
+  const { 位置 } = judgeSync({ rules: fileURLToPath(new URL('./決まり/まとめ.sql/当たらなくなった記録.sql', import.meta.url)), inputs: { 材料: { 中身: material } }, 守る: ['材料'] }).出す物;
   return 位置.map((i) => records[i]);
 }
 
@@ -79,7 +79,7 @@ export function writeOutputs(tmp, overwrite) {
     files.push(...pair);
     screens.push({ パス: screen.パス, 名前: screen.名前, 一覧: listFile, レポート: reportFile, 一覧のハッシュ: sha256(text), レポートのハッシュ: sha256(html), 一覧の状態: pair[0].status, レポートの状態: pair[1].status, ...countsOf(results, properties.参考), 選べる指摘: results.filter((r) => !r.properties.直せない理由 && !skipped.has(r.partialFingerprints['uiAlignment/v1'])).length });
   }
-  const { 止める } = judgeSync({ rules: fileURLToPath(new URL('./決まり/上書きの確認.sql', import.meta.url)), made: { 入力: { 上書き: Boolean(overwrite), 状態: files.map((f) => f.status) } } }).出す物;
+  const { 止める } = judgeSync({ rules: fileURLToPath(new URL('./決まり/まとめ.sql/上書きの確認.sql', import.meta.url)), made: { 入力: { 上書き: Boolean(overwrite), 状態: files.map((f) => f.status) } } }).出す物;
   if (止める.番号.length > 0) return { code: 止める.終了, differ: 止める.番号.map((i) => files[i].file) };
   fs.mkdirSync(dir, { recursive: true });
   for (const f of files) if (f.status !== '変更なし') fs.writeFileSync(f.file, f.body);

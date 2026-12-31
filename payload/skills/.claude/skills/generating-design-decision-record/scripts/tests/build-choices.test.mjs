@@ -26,7 +26,9 @@ import { expandInventory, packInventory } from '../../../共通/scripts/inventor
 
 // 共通の切り替えの JS(../共通/assets/skill-output-theme.js)の script。画面の script だけを確かめるときに除く
 const THEME_SCRIPT = `<script>${fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '共通', 'assets', 'skill-output-theme.js'), 'utf8')}</script>`;
-const withoutTheme = (html) => html.replace(THEME_SCRIPT, '');
+// 共通の、文のコピーの振る舞い。画面の script とは別の script に入る
+const COPY_SCRIPT = `<script>${fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '共通', 'assets', 'ui', 'copy.js'), 'utf8')}</script>`;
+const withoutTheme = (html) => html.replace(THEME_SCRIPT, '').replace(COPY_SCRIPT, '');
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'build-choices-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
 
@@ -80,6 +82,7 @@ test('決定の候補と選ぶ画面を書く', () => {
   const html = fs.readFileSync(path.join(result, '決定の選択.html'), 'utf8');
   const script = path.join(D, 'client.js');
   assert.ok(html.includes(THEME_SCRIPT), '明るい表示と暗い表示の切り替えの JS を <head> の中に持つ');
+  assert.ok(html.slice(0, html.indexOf('</head>')).includes(COPY_SCRIPT), '共通の、文のコピーの振る舞いを <head> の中に持つ');
   // 画面の script の中身だけを取り出し、構文を確かめる
   fs.writeFileSync(script, withoutTheme(html).match(/<script>([\s\S]*)<\/script>/)[1]);
   assert.equal(spawnSync(process.execPath, ['--check', script]).status, 0);

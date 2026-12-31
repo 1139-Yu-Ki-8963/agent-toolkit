@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 5-1、step 6-1 が使う部品として、DESIGN.mdの決定の記録.json の項目「値」と項目「部品」と、画面で測った見た目を使うと選んだ記録だけが持つ項目「画面に出た部品の見た目」を読み、値の決定(決定の番号、値の使いみち、トークンの名前、値、値の内容の番号、根拠、使われた回数、決めた日)と、部品の決定(決定の番号、タグ、まとまりの内容の番号、作り(部品の内容の番号を持つ)、根拠、決めた日)にする。JSON として読めないときは、problems に挙げる。JSON を形のファイルとつながりの一覧で確かめる関数(shapeLines(決まり 決まり/形の行.sql)、shapeLinesMigrated、linkedLines)と、つながりの基準のフォルダを書いて読む関数も持つ
+// 目的: step 5-1、step 6-1 が使う部品として、DESIGN.mdの決定の記録.json の項目「値」と項目「部品」と、画面で測った見た目を使うと選んだ記録だけが持つ項目「画面に出た部品の見た目」を読み、値の決定(決定の番号、値の使いみち、トークンの名前、値、値の内容の番号、根拠、使われた回数、決めた日)と、部品の決定(決定の番号、タグ、まとまりの内容の番号、作り(部品の内容の番号を持つ)、根拠、決めた日)にする。JSON として読めないときは、problems に挙げる。JSON を形のファイルとつながりの一覧で確かめる関数(shapeLines(決まり 決まり/まとめ.sql/形の行.sql)、shapeLinesMigrated、linkedLines)と、つながりの基準のフォルダを書いて読む関数も持つ
 // 引数: "<決定の記録.json のパス>"(標準出力に JSON)
 // 読むもの: <決定の記録.json のパス>
 // 書くもの: writePlace が <一時フォルダのパス>/画面の見た目の現状調査結果の場所.json(ほかは標準出力だけ)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -18,9 +18,9 @@ import { 直接か } from '../../共通/scripts/shared/動作を選ぶ.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const reference = (name) => スキル.part(path.join(HERE, '..', 'references', name));
 
-// JSON を受け取る。読めるか、形に合うかと、止まるときの文は、共通の 決まり/受け渡し.sql が決める
+// JSON を受け取る。読めるか、形に合うかと、止まるときの文は、共通の 決まり/まとめ.sql/受け渡し.sql が決める
 export function readTemp(name, file) {
-  const { 問題: [p], 出す物 } = judgeSync({ rules: path.join(HERE, '../../共通/scripts/決まり/受け渡し.sql'), inputs: { 形: { 値: reference(`${name}.schema.json`) }, 道: { 値: file } } });
+  const { 問題: [p], 出す物 } = judgeSync({ rules: path.join(HERE, '../../共通/scripts/決まり/まとめ.sql/受け渡し.sql'), inputs: { 形: { 値: reference(`${name}.schema.json`) }, 道: { 値: file } } });
   if (p) throw Object.assign(new Error(p.理由), { reason: p.理由, next: p.直し方 });
   return 出す物.中身;
 }
@@ -29,26 +29,26 @@ export function writeTemp(name, file, data) {
   readTemp(name, file);
 }
 
-// JSON のファイルを、形のファイル references/<名前>.schema.json で確かめた外れの行(場所と直し方)。BOM を持つ JSON の扱いと行は、決まり 決まり/形の行.sql が決める
-export const shapeLines = (name, file) => judgeSync({ rules: path.join(HERE, '決まり/形の行.sql'), inputs: { 形: { 値: reference(`${name}.schema.json`) }, 道: { 値: file } } }).出す物.行;
-// 決定の選択の中身の外れの行で止まるか、終了コードと理由と直す所は、決まり 決まり/選択の止まり方.sql が決める。外れがないときは null
-export const selectionStop = (場面, 問題, extra = {}) => judgeSync({ rules: path.join(HERE, '決まり/選択の止まり方.sql'), inputs: { 止まり: { 中身: { 場面, 問題, ...extra } } } }).出す物.止まり;
-// 決まりが返した問題を「場所: 理由。直し方」の行にする。行は、決まり 決まり/問題の行.sql が組む
-const problemLines = (問題) => judgeSync({ rules: path.join(HERE, '決まり/問題の行.sql'), inputs: { 問題: { 中身: { 問題 } } } }).出す物.行;
-// 決定の記録を外れにするかと、外れの文と、どの欄を読むかは、決まり 決まり/問題の行.sql が決める
-const judgeRecord = (記録) => judgeSync({ rules: path.join(HERE, '決まり/問題の行.sql'), inputs: { 問題: { 中身: { 問題: [], 記録 } } } }).出す物.読み;
+// JSON のファイルを、形のファイル references/<名前>.schema.json で確かめた外れの行(場所と直し方)。BOM を持つ JSON の扱いと行は、決まり 決まり/まとめ.sql/形の行.sql が決める
+export const shapeLines = (name, file) => judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/形の行.sql'), inputs: { 形: { 値: reference(`${name}.schema.json`) }, 道: { 値: file } } }).出す物.行;
+// 決定の選択の中身の外れの行で止まるか、終了コードと理由と直す所は、決まり 決まり/まとめ.sql/選択の止まり方.sql が決める。外れがないときは null
+export const selectionStop = (場面, 問題, extra = {}) => judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/選択の止まり方.sql'), inputs: { 止まり: { 中身: { 場面, 問題, ...extra } } } }).出す物.止まり;
+// 決まりが返した問題を「場所: 理由。直し方」の行にする。行は、決まり 決まり/まとめ.sql/問題の行.sql が組む
+const problemLines = (問題) => judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/問題の行.sql'), inputs: { 問題: { 中身: { 問題 } } } }).出す物.行;
+// 決定の記録を外れにするかと、外れの文と、どの欄を読むかは、決まり 決まり/まとめ.sql/問題の行.sql が決める
+const judgeRecord = (記録) => judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/問題の行.sql'), inputs: { 問題: { 中身: { 問題: [], 記録 } } } }).出す物.読み;
 const noDecisions = (problems) => ({ values: [], parts: [], looks: [], problems });
 // 前の版の JSON(前の決定の記録、前の決定の選択)を、欄の名前を migrate で読み替えてから確かめた外れの行。読み替えられない JSON は、そのまま確かめる
 export function shapeLinesMigrated(name, file, migrate) {
   try {
     const data = migrate(JSON.parse(fs.readFileSync(file, 'utf8')));
     if (!isObject(data)) return shapeLines(name, file);
-    const bad = judgeSync({ rules: path.join(HERE, '決まり/形だけ.sql'), schemas: { 前: reference(`${name}.schema.json`) }, made: { 前: data } }).問題;
+    const bad = judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/形だけ.sql'), schemas: { 前: reference(`${name}.schema.json`) }, made: { 前: data } }).問題;
     return problemLines(bad);
   } catch { return shapeLines(name, file); }
 }
-// つながりの一覧(list)の行のすべてを、決まり/番号と引用の先.sql で決定の選択か決定の記録(data)と突き合わせた外れの行。place は 画面の見た目の現状調査結果.json があるフォルダ、project は根拠のファイルの基準のフォルダ
-export const recordLinkLines = (list, data, place, project) => problemLines(judgeSync({ rules: path.join(HERE, '決まり/番号と引用の先.sql'), base: place, inputs: { 一覧: { 中身: { つながり: list } }, 中身: { 中身: data }, プロジェクト: { 値: project === undefined ? null : path.resolve(project) } } }).問題);
+// つながりの一覧(list)の行のすべてを、決まり/まとめ.sql/番号と引用の先.sql で決定の選択か決定の記録(data)と突き合わせた外れの行。place は 画面の見た目の現状調査結果.json があるフォルダ、project は根拠のファイルの基準のフォルダ
+export const recordLinkLines = (list, data, place, project) => problemLines(judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/番号と引用の先.sql'), base: place, inputs: { 一覧: { 中身: { つながり: list } }, 中身: { 中身: data }, プロジェクト: { 値: project === undefined ? null : path.resolve(project) } } }).問題);
 // 根拠({ファイル、行、引用})の引用が、プロジェクトのそのファイルのその行にあるか
 export const evidenceHolds = (project, evidence) => recordLinkLines([{ 種類: '引用', 配列: '/根拠', ファイルの欄: 'ファイル', 行の欄: '行', 引用の欄: '引用' }], { 根拠: [evidence] }, project, project).length === 0;
 // 決定の選択か決定の記録の、別のファイルを指す欄を、references/<名前>.つながり.json のすべての行で突き合わせた外れの行。place は 画面の見た目の現状調査結果.json があるフォルダ、project は根拠の引用のファイルのフォルダ
@@ -59,7 +59,7 @@ export function linkedLines(name, file, place, project) {
     read(path.join(place, INVENTORY_NAME));
     行 = recordLinkLines(read(reference(`${name}.つながり.json`))['つながり'], read(file), place, project);
   } catch (e) { 誤り = String(e.message).split('\n')[0]; }
-  return judgeSync({ rules: path.join(HERE, '決まり/つながりの行.sql'), inputs: { 読み: { 中身: { 行, 誤り } } } }).出す物.行;
+  return judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/つながりの行.sql'), inputs: { 読み: { 中身: { 行, 誤り } } } }).出す物.行;
 }
 // つながりの基準のフォルダを、一時フォルダに書き、読む。決定の候補の中には書かない(絶対パスが版に入り、同じ入力で版が変わるため)
 const PLACE = '画面の見た目の現状調査結果の場所';

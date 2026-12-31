@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり/generate-lint-config.sql が、値から lint の設定と検査のスクリプトの下書きを作ることを確かめる
+// 目的: 決まり/まとめ.sql/generate-lint-config.sql が、値から lint の設定と検査のスクリプトの下書きを作ることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: scripts/決まり/generate-lint-config.sql、scripts/make-sample.mjs の buildConfigs()
+// 読むもの: scripts/決まり/まとめ.sql/generate-lint-config.sql、scripts/make-sample.mjs の buildConfigs()
 // 書くもの: $TMPDIR の下の一時フォルダ(終わりに消す)
 // 終了コード: 0 は全件合格、1 は不合格あり
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -17,7 +17,7 @@ import { extract } from '../make-sample.mjs';
 import { SAMPLE_DESIGN } from '../make-sample.mjs';
 
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', '書き出す.mjs');
-// 値は 決まり/extract-design-tokens.sql で読む
+// 値は 決まり/まとめ.sql/extract-design-tokens.sql で読む
 const tokens = extract(SAMPLE_DESIGN);
 const plan = (names) => ({ ツール: names.map((n) => ({ 名前: n, 種類: n === 'eslint' ? ['jsx-tsx'] : n === 'htmlhint' ? ['html'] : ['css', 'html'], 規則: [] })), tailwind: { 版: '4', entryのCSS: 'src/app.css' } });
 const mapping = (to) => ({ 規則: [{ 規則の番号: 'Colors-01', 答え: 'はい', 写し先: to }] });
@@ -52,7 +52,7 @@ test('下書きを、渡したフォルダの .design-md-lint/ に書く', (t) =
   t.after(() => fs.rmSync(d, { recursive: true, force: true }));
   fs.writeFileSync(path.join(d, 't.json'), JSON.stringify(tokens));
   fs.writeFileSync(path.join(d, 'p.json'), JSON.stringify({ ...plan(['stylelint']), 入れるパッケージ: [], 入れるパッケージの引数: 'なし', すでにあるパッケージ: [], 対応外: [] }));
-  const r = spawnSync(process.execPath, [SCRIPT, '決まり/generate-lint-config.sql', '--形', '値=../references/値.schema.json', '--形', '計画=../references/lintの計画.schema.json', `値=${path.join(d, 't.json')}`, `計画=${path.join(d, 'p.json')}`, '仕分け=-', `出力:=${path.join(d, 'out')}`], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [SCRIPT, '決まり/まとめ.sql/generate-lint-config.sql', '--形', '値=../references/値.schema.json', '--形', '計画=../references/lintの計画.schema.json', `値=${path.join(d, 't.json')}`, `計画=${path.join(d, 'p.json')}`, '仕分け=-', `出力:=${path.join(d, 'out')}`], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(fs.readdirSync(path.join(d, 'out', '.design-md-lint')).sort(), ['check-file.mjs', 'runner.json', 'runner.schema.json', 'stylelint.config.mjs']);
 });

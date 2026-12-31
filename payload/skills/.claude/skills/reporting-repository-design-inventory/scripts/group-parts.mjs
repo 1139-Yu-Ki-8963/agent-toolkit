@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: step 3-1、step 3-2、step 3-8 が使う部品として、部品の一覧から、クラスが重なる部品の組、同じ部品かが決まらない組の保留、部品のまとまりを決める。部品の作りの名前(タグ[type=値].クラス.クラス)を、タグ、種類の属性、クラスに分ける
 // 引数: なし(部品。実行しない)
-// 読むもの: 決まり/部品の組.sql
+// 読むもの: 決まり/まとめ.sql/部品の組.sql
 // 書くもの: なし
 // 終了コード: なし
 import path from 'node:path';
@@ -20,7 +20,7 @@ export function parsePartName(name) {
   return { タグ: m[1], 種類の属性: m[2] ?? null, クラス: m[3] ? m[3].slice(1).split('.').sort() : [] };
 }
 
-// 組とまとまりの決め方は、決まり/部品の組.sql にある。id は回数の多い順に振る。
+// 組とまとまりの決め方は、決まり/まとめ.sql/部品の組.sql にある。id は回数の多い順に振る。
 export function groupParts(partList) {
   const parts = [...partList];
   const numbers = new Map();
@@ -31,10 +31,10 @@ export function groupParts(partList) {
     return numbers.get(v);
   };
   const tags = parts.map((p) => num(p.タグ));
-  // クラスを使えないときの誤りの文は、事実として SQL に渡す。止めるかは 決まり/部品の組.sql が決める
+  // クラスを使えないときの誤りの文は、事実として SQL に渡す。止めるかは 決まり/まとめ.sql/部品の組.sql が決める
   const errorOf = (fn) => { try { fn(); return null; } catch (e) { return e.message; } };
   const 部品 = parts.map((p, i) => ({ タグ: tags[i], id: num(p.id), 仕組み: Boolean(p.仕組みのタグ), クラス: null, 含誤: errorOf(() => p.クラス.includes(undefined)), 濾誤: errorOf(() => p.クラス.filter(Boolean)), 有: p.クラス?.length > 0 }));
-  const judge = () => judgeSync({ rules: path.join(HERE, '決まり/部品の組.sql'), inputs: { 一覧: { 中身: { 部品 } } } });
+  const judge = () => judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/部品の組.sql'), inputs: { 一覧: { 中身: { 部品 } } } });
   // 使えないクラスは配列にできないことがあるので、合否を先に決めてから、クラスを番号にする
   const [bad] = judge().問題;
   if (bad) throw new TypeError(bad.理由);

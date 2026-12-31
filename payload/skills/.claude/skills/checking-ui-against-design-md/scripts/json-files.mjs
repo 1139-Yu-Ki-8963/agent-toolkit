@@ -25,12 +25,12 @@ export class StopError extends Error {
 // 標準エラーに出す 2 行
 export const stopLines = (reason, next) => `${止まる文(`${String(reason).replace(/。$/, '')}。`, next)}\n`; // 句点が 2 つ並ばないように、末尾の句点を 1 つ外してから付ける
 
-// 外れを絞って日本語の文にするのは、references/形の外れの文.sql。NUL と片方だけのサロゲートは SQL を通すと変わるので、文にない私用領域の字に替えて渡し、戻す
+// 外れを絞って日本語の文にするのは、references/まとめ.sql/形の外れの文.sql。NUL と片方だけのサロゲートは SQL を通すと変わるので、文にない私用領域の字に替えて渡し、戻す
 function sentences(errors, lines) {
   const facts = errors.map((e, k) => ({ 種: e.keyword, 場: e.instancePath, 形: e.schemaPath, 限: String(e.params?.limit), i: e.params?.i, j: e.params?.j, 文: lines[k] }));
   const { 替える, 戻す } = 字を替える(lines);
   const material = 替える(facts);
-  const { 文 } = judgeSync({ rules: path.join(REFERENCES, '形の外れの文.sql'), inputs: { 外れ: { 中身: material } } }).出す物;
+  const { 文 } = judgeSync({ rules: path.join(REFERENCES, 'まとめ.sql/形の外れの文.sql'), inputs: { 外れ: { 中身: material } } }).出す物;
   return 戻す(文);
 }
 
@@ -47,9 +47,9 @@ export function shapeProblems(name, data) {
 // 外れの一覧を、理由の 1 行に並べる
 export const joinProblems = (list) => `${list.slice(0, SHOWN).join(' / ')}${list.length > SHOWN ? ` / ほか ${list.length - SHOWN} 件` : ''}`;
 
-// 読んだあとの止めは、references/形の外れの文.sql が決める(理由、次にすること、終了コード)。事実の字は、NUL と片方だけのサロゲートを守って渡す
+// 読んだあとの止めは、references/まとめ.sql/形の外れの文.sql が決める(理由、次にすること、終了コード)。事実の字は、NUL と片方だけのサロゲートを守って渡す
 function judgeRead(facts) {
-  const { 問題: [p] } = judgeSync({ rules: path.join(REFERENCES, '形の外れの文.sql'), inputs: { 外れ: { 中身: [] }, 読んだ: { 中身: facts } }, 守る: ['読んだ'] });
+  const { 問題: [p] } = judgeSync({ rules: path.join(REFERENCES, 'まとめ.sql/形の外れの文.sql'), inputs: { 外れ: { 中身: [] }, 読んだ: { 中身: facts } }, 守る: ['読んだ'] });
   if (p) throw new StopError(p.終了, p.理由, p.直し方);
 }
 

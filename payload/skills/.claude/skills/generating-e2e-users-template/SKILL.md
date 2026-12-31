@@ -167,11 +167,11 @@ step 4-2 から戻ったときは、「直したい点」が指す利用者か�
 次の 3 つのコマンドは、前のコマンドの終了コードが 0 のときだけ、次のコマンドへ進む。
 「利用者の結果」を、同じリファレンスの「利用者の結果の形」の章の形で、ファイルを書くツールで `<結果の JSON>` に書く。続けて `node "<SKILL.md があるフォルダ>/../共通/scripts/shared/確かめる.mjs" 形 "<SKILL.md があるフォルダ>/references/利用者の結果.schema.json" "<結果の JSON>"` を実行する。
 続けて `node "<SKILL.md があるフォルダ>/../共通/scripts/shared/確かめる.mjs" つながり "<SKILL.md があるフォルダ>/references/利用者の結果.つながり.json" "<結果の JSON>" "<アプリのリポジトリのパス>"` を実行する。
-続けて `node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/check-users.sql" --形 一覧=../references/読むファイルの一覧.schema.json:2 --事実 list-account-files.mjs "結果=<結果の JSON>" "repo:=<アプリのリポジトリのパス>" "一覧=<一時フォルダのパス>/読むファイルの一覧.json" "先:=<一時フォルダのパス>/利用者の一覧.json"` を実行する。
+続けて `node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/check-users.sql" --形 一覧=../references/読むファイルの一覧.schema.json:2 --事実 list-account-files.mjs "結果=<結果の JSON>" "repo:=<アプリのリポジトリのパス>" "一覧=<一時フォルダのパス>/読むファイルの一覧.json" "先:=<一時フォルダのパス>/利用者の一覧.json"` を実行する。
 結果の undecided が 1 件以上で、終了コードが 1 のときは、次の行を行わずに、中止する。理由: 「決まらない」の行がある(<undecided の行ごとの、問いと path と line>)。ユーザーが次にすること: アプリのリポジトリのファイルでその行を確かめてから、もう一度実行する。
 終了コード 1 のときは、標準エラーの外れの行(欄の場所と直し方)を読んで結果を直し、同じコマンドをもう一度実行する。直すのは 2 回までとし、3 回目も 1 のときは、中止する。理由: 結果の JSON が確かめに外れた(<標準エラーの行の一覧>)。ユーザーが次にすること: 外れの行を確かめてから、もう一度実行する。
 結果を直すときは、同じリファレンスの「利用者を決める 5 つの問い」の章の基準で、「伏せて読んだ中身」を見て、外れの行が指す欄だけの新しい値を決める。
-もう一度実行するときは、確かめる.mjs 形、確かめる.mjs つながり、書き出す.mjs check-users.sql の順に、3 つのコマンドを実行する。
+もう一度実行するときは、確かめる.mjs 形、確かめる.mjs つながり、書き出す.mjs まとめ.sql/check-users.sql の順に、3 つのコマンドを実行する。
 確かめる.mjs 形 か 確かめる.mjs つながり の終了コードが 0 でも 1 でもないときは、中止する。理由: 利用者の結果の JSON を確かめられない(<標準エラーの行>)。ユーザーが次にすること: 標準エラーの行のとおりに直してから、もう一度実行する。
 中間成果物「利用者の結果」の形: 形のファイル `references/利用者の結果.schema.json` に合わせて書き、スクリプト `<SKILL.md があるフォルダ>/../共通/scripts/shared/確かめる.mjs` で確かめる。
 標準出力の人数を「利用者の人数」(2 回直しても 0 人のときは step 3-6 で中止する)にする。
@@ -183,7 +183,7 @@ step 4-2 から戻ったときは、「直したい点」が指す利用者か�
 
 ### step 4-1 書く先と利用者の一覧をチャットに表示する [固定]
 
-`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/show-users.sql" --形 書く先=../references/書く先.schema.json:2 --形 利用者=../references/利用者の一覧.schema.json:2 --形 一覧=../references/読むファイルの一覧.schema.json:2 "書く先=<一時フォルダのパス>/書く先.json" "利用者=<一時フォルダのパス>/利用者の一覧.json" "一覧=<一時フォルダのパス>/読むファイルの一覧.json"` を実行し、標準出力を、そのままチャットに表示する(表示の行の決まりは `assets/手順の進め方/書く先と利用者の一覧の表示.md`)。
+`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/show-users.sql" --形 書く先=../references/書く先.schema.json:2 --形 利用者=../references/利用者の一覧.schema.json:2 --形 一覧=../references/読むファイルの一覧.schema.json:2 "書く先=<一時フォルダのパス>/書く先.json" "利用者=<一時フォルダのパス>/利用者の一覧.json" "一覧=<一時フォルダのパス>/読むファイルの一覧.json"` を実行し、標準出力を、そのままチャットに表示する(表示の行の決まりは `assets/手順の進め方/書く先と利用者の一覧の表示.md`)。
 終了コード 0 → step 4-2、ほか → 中止(理由と次にすることは、標準エラーに出る)。
 
 ### step 4-2 表示した利用者で users.env を書くかをユーザーに聞く [ユーザー確認]
@@ -207,7 +207,7 @@ step 4-2 から戻ったときは、「直したい点」が指す利用者か�
 
 ### step 5-2 書いた users.env と git の除外を確かめる [固定]
 
-`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/check-written-files.sql" --形 書いた=../references/書いた結果.schema.json:2 --事実 inspect-target.mjs repo:="<アプリのリポジトリのパス>" 書いた="<一時フォルダのパス>/書いた結果.json"` を実行する。
+`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/check-written-files.sql" --形 書いた=../references/書いた結果.schema.json:2 --事実 inspect-target.mjs repo:="<アプリのリポジトリのパス>" 書いた="<一時フォルダのパス>/書いた結果.json"` を実行する。
 終了コード 0 → step 6-1、ほか → 中止(理由と次にすることは、標準エラーに出る)。
 
 ## phase 6 ユーザーがすることの表示と片付け

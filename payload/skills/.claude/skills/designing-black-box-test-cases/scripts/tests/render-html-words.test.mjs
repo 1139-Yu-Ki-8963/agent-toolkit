@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 仕様書の確かめ が流す人向けの語を決まった文の所だけで探すことと、render-html.js の記録の画面のテストベースの一覧がファイル名だけであることを確かめる。
 // 引数: なし(node --test で実行する)
-// 読むもの: 見本の JSON/テストケース-結果-単体.json、../render-html.js、../決まり/仕様書の確かめ.sql、../仕様書をブラウザで測る.js、../shared/テストケース.sql、./visual-check.mjs
+// 読むもの: 見本の JSON/テストケース-結果-単体.json、../render-html.js、../決まり/まとめ.sql/仕様書の確かめ.sql、../仕様書をブラウザで測る.js、../shared/まとめ.sql/テストケース.sql、./visual-check.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて合格か、ブラウザを起動できないので、ブラウザで開く確かめだけを飛ばした(飛ばしたことは標準出力に「飛ばした」と出す)。0 でないときは不合格がある
 // 流し方: node --test scripts/tests/render-html-words.test.mjs

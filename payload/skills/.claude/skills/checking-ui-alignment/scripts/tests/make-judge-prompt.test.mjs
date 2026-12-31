@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり/settle-judgement.sql の --step 指示文 のテスト。指示文に、すべての候補と写真のパスが入ることを確かめる
+// 目的: 決まり/まとめ.sql/settle-judgement.sql の --step 指示文 のテスト。指示文に、すべての候補と写真のパスが入ることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ../決まり/settle-judgement.sql、sample/ のテストの見本
+// 読むもの: ../決まり/まとめ.sql/settle-judgement.sql、sample/ のテストの見本
 // 書くもの: 環境変数 TMPDIR(なければ /tmp)の下の一時フォルダ(終わりに消す)
 // 終了コード: 0 はすべて合格。1 は不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';

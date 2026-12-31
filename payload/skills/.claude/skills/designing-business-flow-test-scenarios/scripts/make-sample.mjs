@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: scripts/tests/受注の見本 のシナリオの JSON(シナリオ-結合.json、シナリオ-総合.json)から、shared/HTMLを作る.mjs でシナリオの HTML を書き、結合の JSON から 決まり/show-report.sql でチャットの報告を書く。
+// 目的: scripts/tests/受注の見本 のシナリオの JSON(シナリオ-結合.json、シナリオ-総合.json)から、shared/HTMLを作る.mjs でシナリオの HTML を書き、結合の JSON から 決まり/まとめ.sql/show-report.sql でチャットの報告を書く。
 // 引数: "<見本のフォルダ>"
-// 読むもの: scripts/tests/受注の見本/シナリオ-結合.json、scripts/tests/受注の見本/シナリオ-総合.json(読むだけで書き換えない)、shared/HTMLを作る.mjs と 決まり/show-report.sql が読むもの
+// 読むもの: scripts/tests/受注の見本/シナリオ-結合.json、scripts/tests/受注の見本/シナリオ-総合.json(読むだけで書き換えない)、shared/HTMLを作る.mjs と 決まり/まとめ.sql/show-report.sql が読むもの
 // 書くもの: <見本のフォルダ>/シナリオ-結合.html と シナリオ-総合.html と チャットの報告.txt(フォルダがなければ作る)。環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 は書けた。1 は見本の JSON を読めないか、shared/HTMLを作る.mjs が失敗した。2 は引数の誤り
 import スキル from '../../共通/scripts/スキル.js';
@@ -35,12 +35,12 @@ for (const stage of ['結合', '総合']) {
   console.log(`書いた: ${target}`);
 }
 
-// チャットの報告の見本。表示するパスが見本の架空の置き場になるように、一時フォルダの docs/ に写してから、決まり/show-report.sql を流す。
+// チャットの報告の見本。表示するパスが見本の架空の置き場になるように、一時フォルダの docs/ に写してから、決まり/まとめ.sql/show-report.sql を流す。
 const work = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sample-chat-'));
 try {
   fs.mkdirSync(path.join(work, 'docs'));
   fs.copyFileSync(path.join(skill, 'scripts', 'tests', '受注の見本', 'シナリオ-結合.json'), path.join(work, 'docs', 'シナリオ-結合.json'));
-  const report = execFileSync(process.execPath, [path.join(skill, 'scripts', '../../共通/scripts/shared', '書き出す.mjs'), '決まり/show-report.sql', 'シナリオ=docs/シナリオ-結合.json', 'html:=docs/シナリオ-結合.html'], { cwd: work, stdio: ['ignore', 'pipe', 'inherit'] });
+  const report = execFileSync(process.execPath, [path.join(skill, 'scripts', '../../共通/scripts/shared', '書き出す.mjs'), '決まり/まとめ.sql/show-report.sql', 'シナリオ=docs/シナリオ-結合.json', 'html:=docs/シナリオ-結合.html'], { cwd: work, stdio: ['ignore', 'pipe', 'inherit'] });
   fs.writeFileSync(path.join(out, 'チャットの報告.txt'), report);
   console.log(`書いた: ${path.join(out, 'チャットの報告.txt')}`);
 } catch (e) {

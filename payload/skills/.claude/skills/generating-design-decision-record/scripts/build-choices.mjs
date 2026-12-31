@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // 目的: step 5-1 で、画面の見た目の現状調査結果、ルールの文書の決まりの取り出しの結果、既にある決定の記録から、決定の候補.json と 画面の見た目の現状調査結果の場所.json(どちらも一時フォルダに書く)と、人が値の正本、部品の作り(画面の測定を持つ結果では、部品の使いみちごとの画面に出た見た目も)、文の振り分けを選び、決まりの対象が分からない文に決まりの対象を書き入れて、チャットに貼る文を作る 1 ファイルの HTML(決定の選択.html。結果のフォルダに書く。ファイルを保存も書き換えもしない)を作る
 // 引数: "<プロジェクトのフォルダ>" "<一時フォルダのパス>" "<結果のフォルダ>"
-// 読むもの: 決まり/find-inventory.sql が決める画面の見た目の現状調査結果.json、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json(あるときだけ。読む直前に形のファイルで確かめる)、<一時フォルダのパス>/振り分け-<番号>.json と 食い違い.json、前の 決定の選択.json(結果のフォルダか、その隣と <プロジェクトのフォルダ>/design-decision-results/ の下の最も新しいもの)、スキルのフォルダの ../共通/assets/skill-output.css(出力の <style> の先頭に入れる)、../共通/assets/skill-output-theme.js、../共通/assets/値の使いみちの表.json(usage-table.mjs 経由)、references/ の 画面の見た目の現状調査結果.schema.json と 画面の見た目の現状調査結果.つながり.json と DESIGN.mdの決定の記録.schema.json と 決定の選択.schema.json と 決定の候補.schema.json と 文の振り分け.schema.json と 食い違い.schema.json と 前の例文.schema.json と 画面の見た目の現状調査結果の場所.schema.json と ルールの文書の出典.schema.json(read-decisions.mjs 経由)、assets/例文の作り方の表.json と <一時フォルダのパス>/source-<番号>.json(rule-examples.mjs 経由)
+// 読むもの: 決まり/まとめ.sql/find-inventory.sql が決める画面の見た目の現状調査結果.json、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json(あるときだけ。読む直前に形のファイルで確かめる)、<一時フォルダのパス>/振り分け-<番号>.json と 食い違い.json、前の 決定の選択.json(結果のフォルダか、その隣と <プロジェクトのフォルダ>/design-decision-results/ の下の最も新しいもの)、スキルのフォルダの ../共通/assets/skill-output.css(出力の <style> の先頭に入れる)、../共通/assets/skill-output-theme.js、../共通/assets/値の使いみちの表.json(usage-table.mjs 経由)、references/ の 画面の見た目の現状調査結果.schema.json と 画面の見た目の現状調査結果.つながり.json と DESIGN.mdの決定の記録.schema.json と 決定の選択.schema.json と 決定の候補.schema.json と 文の振り分け.schema.json と 食い違い.schema.json と 前の例文.schema.json と 画面の見た目の現状調査結果の場所.schema.json と ルールの文書の出典.schema.json(read-decisions.mjs 経由)、assets/例文の作り方の表.json と <一時フォルダのパス>/source-<番号>.json(rule-examples.mjs 経由)
 // 書くもの: <一時フォルダのパス>/決定の候補.json と 画面の見た目の現状調査結果の場所.json と 前の例文.json(前の決定の記録で実行者が書いた例文。なければ空)、<結果のフォルダ>/決定の選択.html。標準出力に JSON の 1 行(値、部品のまとまり、文、保留の件数)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は書いた。1 は画面の見た目の現状調査結果を読めない(決まり/find-inventory.sql と同じ理由)。2 は呼び出しの誤りか、読めないか書けない
+// 終了コード: 0 は書いた。1 は画面の見た目の現状調査結果を読めない(決まり/まとめ.sql/find-inventory.sql と同じ理由)。2 は呼び出しの誤りか、読めないか書けない
 import スキル from '../../共通/scripts/スキル.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,6 +25,7 @@ class InputStop extends Error {
 }
 const SKILL_OUTPUT_CSS = fs.readFileSync(スキル.part(path.join(HERE, '..', 'assets', 'skill-output.css')), 'utf8');
 const SKILL_OUTPUT_THEME_JS = fs.readFileSync(スキル.part(path.join(HERE, '..', 'assets', 'skill-output-theme.js')), 'utf8');
+const UI_COPY_JS = fs.readFileSync(スキル.part(path.join(HERE, '..', 'assets', 'ui', 'copy.js')), 'utf8');
 // 共通の見た目の部品のクラスを、選択肢のカード(li)、コード、メニュー、文を作るボタンに当てる
 const skin = (html) => html
   // class が 2 つになると後ろが捨てられるので、既にある class には加え合わせる。
@@ -104,10 +105,11 @@ document.getElementById('make').addEventListener('click', function () {
   var why = conflictProblem(out);
   if (why) { msg(why); return; }
   area.value = answerText(out, BASE, HEAD, TAIL);
-  var done = function () { msg('コピーしました。会話に戻って、そのまま貼ってください。'); };
-  // クリップボードに書けないブラウザでは、文を選んだ状態にして、古いコピーの命令を使う。
-  var manual = function () { area.focus(); area.select(); if (document.execCommand('copy')) done(); else msg('下の欄の文を選んでコピーし、会話に貼ってください。'); };
-  if (navigator.clipboard) navigator.clipboard.writeText(area.value).then(done, manual); else manual();
+  SO.copy(area.value).then(function (ok) {
+    if (ok) { msg('コピーしました。会話に戻って、そのまま貼ってください。'); return; }
+    area.focus(); area.select();
+    msg('下の欄の文を選んでコピーし、会話に貼ってください。');
+  });
 });
 `;
 
@@ -193,7 +195,7 @@ textarea{width:100%;font:inherit;background:var(--so-th);color:var(--so-fg)}
 #bar{position:sticky;bottom:0;background:var(--so-surface);border-top:1px solid var(--so-line);padding:var(--so-space-sm) var(--so-space-lg)}
 label{display:inline-flex;align-items:center;min-height:44px;margin-right:var(--so-space-lg)}
 </style>
-<script>${SKILL_OUTPUT_THEME_JS}</script></head><body>
+<script>${SKILL_OUTPUT_THEME_JS}</script><script>${UI_COPY_JS}</script></head><body>
 <section class="so-card"><h1>値の正本と部品の作りと文の振り分けを選ぶ</h1>
 <p>選んでから、いちばん下の「チャットに貼る文を作ってコピーする」を押し、できた文を会話に貼ってください。この画面は、ファイルを保存も書き換えもしません。文には、初めの案から変えたところだけが入ります。</p>
 <p>表の案は 8 割ほどが合う見込みで、残りを人が選び直す。</p>
@@ -222,11 +224,11 @@ export function previousSelection(project, result) {
   return null;
 }
 
-// 止まる文と、書いた画面の確かめは、決まり 決まり/選ぶ画面の確かめ.sql が決める
-const screenCheck = (inputs) => judgeSync({ rules: path.join(HERE, '決まり/選ぶ画面の確かめ.sql'), inputs }).出す物;
+// 止まる文と、書いた画面の確かめは、決まり 決まり/まとめ.sql/選ぶ画面の確かめ.sql が決める
+const screenCheck = (inputs) => judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/選ぶ画面の確かめ.sql'), inputs }).出す物;
 
 export function build(project, tmp, result) {
-  const { 問題: [p], 出す物: { 調査: inventory, 所: paths } } = judgeSync({ rules: path.join(HERE, '決まり/find-inventory.sql'), inputs: { スキルのフォルダ: { 値: path.join(HERE, '..') }, プロジェクト: { 値: project } } });
+  const { 問題: [p], 出す物: { 調査: inventory, 所: paths } } = judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/find-inventory.sql'), inputs: { スキルのフォルダ: { 値: path.join(HERE, '..') }, プロジェクト: { 値: project } } });
   if (p) throw new InputStop(p.理由, p.直し方);
   const recordFile = path.join(project, RECORD_NAME);
   // 前の決定の記録は、読む直前に、形のファイルで確かめる。

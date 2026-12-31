@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 決まり/順に動かす.json の行 check-prep-passwords が、パスワードの値がどこにもないときに 0、generated.env の利用者のパスワードがテストの題名にあるときに 1 と違反の行、users.env の利用者のパスワードのときに 6 と理由の行、準備情報がないときに 2 を返すことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の決まり/順に動かす.json、決まり/check-prep-passwords.sql、shared/順に動かす.mjs、準備の検査/passwords.sql、決まり/check-users-env.sql、assets/準備情報.json(架空の準備情報)
+// 読むもの: 1 つ上の決まり/順に動かす.json、決まり/まとめ.sql/check-prep-passwords.sql、shared/順に動かす.mjs、準備の検査/まとめ.sql/passwords.sql、決まり/まとめ.sql/check-users-env.sql、assets/準備情報.json(架空の準備情報)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';

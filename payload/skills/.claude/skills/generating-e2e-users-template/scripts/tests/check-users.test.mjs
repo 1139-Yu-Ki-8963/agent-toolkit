@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり/check-users.sql が、ID から users.env の名前を作り、同じ名前の 2 つ目から _2 を付けるかと、表の定義と列の並びを持たない INSERT が別のファイルにあるときに、read-masked.mjs の出力と同じ字で引用を比べるかと、利用者の結果の JSON を読めないとき、決まり/show-users.sql で一時フォルダの 書く先.json を読めないとき、引数がないときに 2 で終わるかを確かめる。
+// 目的: 決まり/まとめ.sql/check-users.sql が、ID から users.env の名前を作り、同じ名前の 2 つ目から _2 を付けるかと、表の定義と列の並びを持たない INSERT が別のファイルにあるときに、read-masked.mjs の出力と同じ字で引用を比べるかと、利用者の結果の JSON を読めないとき、決まり/まとめ.sql/show-users.sql で一時フォルダの 書く先.json を読めないとき、引数がないときに 2 で終わるかを確かめる。
 // 引数: なし
-// 読むもの: 1 つ上の scripts/決まり/check-users.sql と ../共通/scripts/read-masked.mjs
+// 読むもの: 1 つ上の scripts/決まり/まとめ.sql/check-users.sql と ../共通/scripts/read-masked.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -15,9 +15,9 @@ import { fileURLToPath } from 'node:url';
 
 const scripts = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sql = (...args) => spawnSync(process.execPath, [path.join(scripts, '../../共通/scripts/shared', '書き出す.mjs'), ...args], { encoding: 'utf8' });
-const run = (file, repo, tmp) => sql('決まり/check-users.sql', '--形', '一覧=../references/読むファイルの一覧.schema.json:2', '--事実', 'list-account-files.mjs', `結果=${file}`, `repo:=${repo}`, `一覧=${path.join(tmp, '読むファイルの一覧.json')}`, `先:=${path.join(tmp, '利用者の一覧.json')}`);
+const run = (file, repo, tmp) => sql('決まり/まとめ.sql/check-users.sql', '--形', '一覧=../references/読むファイルの一覧.schema.json:2', '--事実', 'list-account-files.mjs', `結果=${file}`, `repo:=${repo}`, `一覧=${path.join(tmp, '読むファイルの一覧.json')}`, `先:=${path.join(tmp, '利用者の一覧.json')}`);
 const put = (file, value) => fs.writeFileSync(file, JSON.stringify(value));
-assert.equal(sql('決まり/check-users.sql').status, 2, '引数がないときは 2');
+assert.equal(sql('決まり/まとめ.sql/check-users.sql').status, 2, '引数がないときは 2');
 const root = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-users-test-'));
 try {
   assert.equal(run(path.join(root, 'ない.json'), root, root).status, 2, '利用者の結果の JSON を読めないときは 2');
@@ -55,5 +55,5 @@ try {
 } finally {
   fs.rmSync(root, { recursive: true, force: true });
 }
-assert.equal(sql('決まり/show-users.sql', '--形', '書く先=../references/書く先.schema.json:2', `書く先=${path.join(scripts, 'ない', '書く先.json')}`).status, 2, '決まり/show-users.sql で一時フォルダの書く先.json を読めないときは 2');
+assert.equal(sql('決まり/まとめ.sql/show-users.sql', '--形', '書く先=../references/書く先.schema.json:2', `書く先=${path.join(scripts, 'ない', '書く先.json')}`).status, 2, '決まり/まとめ.sql/show-users.sql で一時フォルダの書く先.json を読めないときは 2');
 console.log('check-users.test.mjs: すべて合格');

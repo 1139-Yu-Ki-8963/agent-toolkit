@@ -1,19 +1,19 @@
 {
  "スクリプト": "../../../共通/scripts/shared/書き出す.mjs",
  "引数": [
-  "決まり/compare-existing-source.sql"
+  "決まり/まとめ.sql/compare-existing-source.sql"
  ],
  "場合": [
   {
    "名": "出典の行がなければ新規",
    "引数": [
-    "決まり/compare-existing-source.sql",
+    "決まり/まとめ.sql/compare-existing-source.sql",
     "--確かめ",
-    "source=../references/ルールの文書の出典.schema.json:決まり/形だけ.sql",
+    "source=../references/ルールの文書の出典.schema.json:決まり/まとめ.sql/形だけ.sql",
     "--確かめ",
-    "rule=../references/ルールの文書の読み取り.schema.json:決まり/形だけ.sql",
+    "rule=../references/ルールの文書の読み取り.schema.json:決まり/まとめ.sql/形だけ.sql",
     "--確かめ",
-    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
     "番号:=1",
     "source=<一時>/source-1.json",
     "rule=<一時>/rule-1.json",
@@ -74,13 +74,13 @@
   {
    "名": "場所が同じで version が違えば版更新",
    "引数": [
-    "決まり/compare-existing-source.sql",
+    "決まり/まとめ.sql/compare-existing-source.sql",
     "--確かめ",
-    "source=../references/ルールの文書の出典.schema.json:決まり/形だけ.sql",
+    "source=../references/ルールの文書の出典.schema.json:決まり/まとめ.sql/形だけ.sql",
     "--確かめ",
-    "rule=../references/ルールの文書の読み取り.schema.json:決まり/形だけ.sql",
+    "rule=../references/ルールの文書の読み取り.schema.json:決まり/まとめ.sql/形だけ.sql",
     "--確かめ",
-    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
     "番号:=1",
     "source=<一時>/source-1.json",
     "rule=<一時>/rule-1.json",
@@ -145,13 +145,13 @@
   {
    "名": "version も同じなら作り直さない(5)",
    "引数": [
-    "決まり/compare-existing-source.sql",
+    "決まり/まとめ.sql/compare-existing-source.sql",
     "--確かめ",
-    "source=../references/ルールの文書の出典.schema.json:決まり/形だけ.sql",
+    "source=../references/ルールの文書の出典.schema.json:決まり/まとめ.sql/形だけ.sql",
     "--確かめ",
-    "rule=../references/ルールの文書の読み取り.schema.json:決まり/形だけ.sql",
+    "rule=../references/ルールの文書の読み取り.schema.json:決まり/まとめ.sql/形だけ.sql",
     "--確かめ",
-    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
     "番号:=1",
     "source=<一時>/source-1.json",
     "rule=<一時>/rule-1.json",
@@ -218,13 +218,13 @@
   {
    "名": "URL のときは、出典の場所を source の場所にする",
    "引数": [
-    "決まり/compare-existing-source.sql",
+    "決まり/まとめ.sql/compare-existing-source.sql",
     "--確かめ",
-    "source=../references/ルールの文書の出典.schema.json:決まり/形だけ.sql",
+    "source=../references/ルールの文書の出典.schema.json:決まり/まとめ.sql/形だけ.sql",
     "--確かめ",
-    "rule=../references/ルールの文書の読み取り.schema.json:決まり/形だけ.sql",
+    "rule=../references/ルールの文書の読み取り.schema.json:決まり/まとめ.sql/形だけ.sql",
     "--確かめ",
-    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
     "番号:=1",
     "source=<一時>/source-1.json",
     "rule=<一時>/rule-1.json",
@@ -288,13 +288,13 @@
   {
    "名": "rule が形に合わないと 2",
    "引数": [
-    "決まり/compare-existing-source.sql",
+    "決まり/まとめ.sql/compare-existing-source.sql",
     "--確かめ",
-    "source=../references/ルールの文書の出典.schema.json:決まり/形だけ.sql",
+    "source=../references/ルールの文書の出典.schema.json:決まり/まとめ.sql/形だけ.sql",
     "--確かめ",
-    "rule=../references/ルールの文書の読み取り.schema.json:決まり/形だけ.sql",
+    "rule=../references/ルールの文書の読み取り.schema.json:決まり/まとめ.sql/形だけ.sql",
     "--確かめ",
-    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
     "番号:=1",
     "source=<一時>/source-1.json",
     "rule=<一時>/rule-1.json",
@@ -346,13 +346,13 @@
   {
    "名": "source がないと 2",
    "引数": [
-    "決まり/compare-existing-source.sql",
+    "決まり/まとめ.sql/compare-existing-source.sql",
     "--確かめ",
-    "source=../references/ルールの文書の出典.schema.json:決まり/形だけ.sql",
+    "source=../references/ルールの文書の出典.schema.json:決まり/まとめ.sql/形だけ.sql",
     "--確かめ",
-    "rule=../references/ルールの文書の読み取り.schema.json:決まり/形だけ.sql",
+    "rule=../references/ルールの文書の読み取り.schema.json:決まり/まとめ.sql/形だけ.sql",
     "--確かめ",
-    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
     "番号:=1",
     "source=<一時>/source-1.json",
     "rule=<一時>/rule-1.json",
@@ -407,13 +407,13 @@
   {
    "名": "番号の違う呼び出しは 2",
    "引数": [
-    "決まり/compare-existing-source.sql",
+    "決まり/まとめ.sql/compare-existing-source.sql",
     "--確かめ",
-    "source=../references/ルールの文書の出典.schema.json:決まり/形だけ.sql",
+    "source=../references/ルールの文書の出典.schema.json:決まり/まとめ.sql/形だけ.sql",
     "--確かめ",
-    "rule=../references/ルールの文書の読み取り.schema.json:決まり/形だけ.sql",
+    "rule=../references/ルールの文書の読み取り.schema.json:決まり/まとめ.sql/形だけ.sql",
     "--確かめ",
-    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
     "番号:=9",
     "source=<一時>/source-9.json",
     "rule=<一時>/rule-9.json",
@@ -475,7 +475,7 @@
   {
    "名": "引数がないときは 2",
    "引数": [
-    "決まり/compare-existing-source.sql"
+    "決まり/まとめ.sql/compare-existing-source.sql"
    ],
    "終了": 2,
    "出る": [

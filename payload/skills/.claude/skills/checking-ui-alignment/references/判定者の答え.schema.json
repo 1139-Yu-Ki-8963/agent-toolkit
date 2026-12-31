@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "判定者の答え-<番号>.json の形。判定者の返り値を実行者が一時フォルダに書き、決まり/settle-judgement.sql が読む",
+  "title": "判定者の答え-<番号>.json の形。判定者の返り値を実行者が一時フォルダに書き、決まり/まとめ.sql/settle-judgement.sql が読む",
   "type": "object",
   "additionalProperties": false,
   "required": [

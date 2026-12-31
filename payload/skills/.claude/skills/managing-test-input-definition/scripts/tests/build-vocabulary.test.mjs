@@ -27,7 +27,7 @@ const scenarioDir = process.env.SCENARIO_SKILL ?? DEFAULT_SCENARIO;
 const found = hasScenario || Boolean(process.env.SCENARIO_SKILL);
 const linkErrors = (vocabulary, dir) => checkLinks(JSON.parse(read(path.join(SKILL, 'references', '言葉の一覧.つながり.json'))), vocabulary, path.dirname(path.resolve(dir)));
 // 決まりは、スキルのフォルダに書くので、作るテストは、スキルの写しで動かす
-const command = (skill, dir, ...args) => spawnSync('node', [path.join(SKILL, '..', '共通', 'scripts', 'shared', '書き出す.mjs'), '決まり/言葉の一覧.sql', `シナリオ:=${dir}`, ...args, '--スキル', skill], { encoding: 'utf8' });
+const command = (skill, dir, ...args) => spawnSync('node', [path.join(SKILL, '..', '共通', 'scripts', 'shared', '書き出す.mjs'), '決まり/まとめ.sql/言葉の一覧.sql', `シナリオ:=${dir}`, ...args, '--スキル', skill], { encoding: 'utf8' });
 function skillCopy(root) {
   const dir = path.join(root, '写し');
   for (const name of ['assets', 'references', 'scripts', '.tools']) if (fs.existsSync(path.join(SKILL, name))) fs.cpSync(path.join(SKILL, name), path.join(dir, name), { recursive: true });

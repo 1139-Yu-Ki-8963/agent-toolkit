@@ -39,7 +39,7 @@ let doc, html;
 try { doc = JSON.parse(fs.readFileSync(jsonPath, 'utf8')); } catch (e) { fail(jsonPath + ' を読めない(' + (e.code || e.message) + ')', 'シナリオの JSON のパスと読む権限を確かめてから、もう一度実行する'); }
 try { html = fs.readFileSync(htmlPath, 'utf8'); } catch (e) { fail(htmlPath + ' を読めない(' + e.code + ')', 'HTML のパスと読む権限を確かめてから、もう一度実行する'); }
 const bad = validate(doc);
-if (bad.length) fail(jsonPath + ' が、シナリオの JSON の形から外れている(' + bad[0] + ')', '決まり/シナリオの確かめ.sql を流して外れた箇所を確かめて直してから、もう一度実行する');
+if (bad.length) fail(jsonPath + ' が、シナリオの JSON の形から外れている(' + bad[0] + ')', '決まり/まとめ.sql/シナリオの確かめ.sql を流して外れた箇所を確かめて直してから、もう一度実行する');
 
 const problems = [];
 const S = doc.節, scs = doc.シナリオ;

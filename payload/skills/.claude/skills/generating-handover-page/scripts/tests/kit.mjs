@@ -17,16 +17,16 @@ export const run = (name, args, env = {}) => spawnSync(process.execPath, [path.j
 // SKILL.md の step 3-3 と同じ、説明の HTML を作るコマンドの引数(args は、一式の設定、一式のフォルダ、書く HTML の順。足りない分は渡さない)
 export const RENDER = '../../共通/scripts/shared/書き出す.mjs';
 // SKILL.md の step 3-2 と 3-4 のコマンド(引数は、設定か HTML、一式のフォルダ、--user の順)
-export const validate = (args, env) => run(RENDER, ['決まり/一式の設定.sql', ...args.map((v, i) => `${['設定', '一式'][i]}:=${v}`)], env);
-export const checkPage = (args, env) => run(RENDER, ['決まり/説明の確かめ.sql', '--事実', '幅を測る.mjs', ...args.map((v, i) => `${['ページ', '一式', '自分で'][i]}:=${v}`)], env);
+export const validate = (args, env) => run(RENDER, ['決まり/まとめ.sql/一式の設定.sql', ...args.map((v, i) => `${['設定', '一式'][i]}:=${v}`)], env);
+export const checkPage = (args, env) => run(RENDER, ['決まり/まとめ.sql/説明の確かめ.sql', '--事実', '幅を測る.mjs', ...args.map((v, i) => `${['ページ', '一式', '自分で'][i]}:=${v}`)], env);
 // ブラウザを使わない確かめの、不合格の項目と文(ブラウザは起動しない)
 export function staticFailures(html, dir) {
   const file = path.join(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'handover-static-')), 'page.html');
   fs.writeFileSync(file, html);
   const input = { ページ: { 値: file }, 一式: { 値: dir } };
-  try { return judgeSync({ rules: path.join(SCRIPTS, '決まり/説明の確かめ.sql'), inputs: input }).出す物.表示[0].split('\n').filter((l) => !l.endsWith(': 合格')).map((l) => l.slice(2)); } finally { fs.rmSync(path.dirname(file), { recursive: true, force: true }); }
+  try { return judgeSync({ rules: path.join(SCRIPTS, '決まり/まとめ.sql/説明の確かめ.sql'), inputs: input }).出す物.表示[0].split('\n').filter((l) => !l.endsWith(': 合格')).map((l) => l.slice(2)); } finally { fs.rmSync(path.dirname(file), { recursive: true, force: true }); }
 }
-export const renderArgs = (args) => ['決まり/render-page.sql', ...args.map((v, i) => `${['設定', '一式', '出力'][i]}:=${v}`)];
+export const renderArgs = (args) => ['決まり/まとめ.sql/render-page.sql', ...args.map((v, i) => `${['設定', '一式', '出力'][i]}:=${v}`)];
 
 // スキルのフォルダをリンクで置いたときと同じように、リンクを通して実行する。Windows では、権限の要らない junction を使う
 export function runByLink(name, args, env = {}) {

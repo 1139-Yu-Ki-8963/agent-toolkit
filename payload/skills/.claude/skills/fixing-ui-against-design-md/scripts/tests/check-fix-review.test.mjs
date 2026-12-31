@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: make-fix-review.mjs の reviewKey と editKey の決まりと、決まり/check-fix-review.sql の、査読の返り値の確かめ(形、つながり、見たファイル、引用、別の決まりに反する問題の決まり)、裏取りへ進むこと、「起きない」だけを外すこと、3 回目の直し方、合格の記録と、査読の間に中身が変わったときに合格にしないことを確かめる
+// 目的: make-fix-review.mjs の reviewKey と editKey の決まりと、決まり/まとめ.sql/check-fix-review.sql の、査読の返り値の確かめ(形、つながり、見たファイル、引用、別の決まりに反する問題の決まり)、裏取りへ進むこと、「起きない」だけを外すこと、3 回目の直し方、合格の記録と、査読の間に中身が変わったときに合格にしないことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の 決まり/check-fix-review.sql、make-fix-review.mjs(材料を作る)、apply-fixes.js、sarif-findings.js と、references/ の形のファイルとつながりの一覧と 直しの査読.md、sarif-fixture.js
+// 読むもの: 1 つ上の 決まり/まとめ.sql/check-fix-review.sql、make-fix-review.mjs(材料を作る)、apply-fixes.js、sarif-findings.js と、references/ の形のファイルとつながりの一覧と 直しの査読.md、sarif-fixture.js
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import スキル from '../../../共通/scripts/スキル.js';
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,7 +18,7 @@ import { reviewKey, editKey } from '../make-fix-review.mjs';
 
 const require = createRequire(import.meta.url);
 const { toSarif, legacyItem } = require('../../../共通/scripts/tests/sarif-fixture.js');
-// 決まり/指摘の旧欄.sql を、表の手順 {"SQL": …, "渡す": …} と同じ入れ方で動かし、出力 found の list を返す
+// 決まり/まとめ.sql/指摘の旧欄.sql を、表の手順 {"SQL": …, "渡す": …} と同じ入れ方で動かし、出力 found の list を返す
 function toFindings(sarif) {
   const { openSqlite, register } = require('../../../共通/scripts/shared/確かめる.mjs');
   const db = openSqlite(':memory:');
@@ -25,7 +26,7 @@ function toFindings(sarif) {
   try {
     db.exec('CREATE TABLE 値(名前 TEXT PRIMARY KEY, 中身 TEXT)');
     db.prepare('INSERT INTO 値 VALUES(?, ?)').run('text', JSON.stringify(JSON.stringify(sarif)));
-    db.exec(fs.readFileSync(path.join(import.meta.dirname, '..', '..', '..', '共通', 'scripts', '決まり/指摘の旧欄.sql'), 'utf8'));
+    db.exec(スキル.readSql(path.join(import.meta.dirname, '..', '..', '..', '共通', 'scripts', '決まり/まとめ.sql/指摘の旧欄.sql')));
     const found = JSON.parse(db.prepare("SELECT 値 FROM 出力 WHERE 名前 = 'found'").get().値);
     if (found.why) throw new Error(found.why);
     return found.list;
@@ -38,7 +39,7 @@ const node = (name, args, env = {}, dir = skill) => spawnSync(process.execPath, 
 // 止まるときの 2 行が、理由、次にすることの順に続くことを見る
 const twoLines = (r) => assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/m);
 // 決まりの SQL を、書き出すプログラムで動かす引数の頭
-const RULE_FILE = ['../../共通/scripts/shared/書き出す.mjs', ['決まり/check-fix-review.sql']];
+const RULE_FILE = ['../../共通/scripts/shared/書き出す.mjs', ['決まり/まとめ.sql/check-fix-review.sql']];
 const save = (file, v) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, typeof v === 'string' ? v : JSON.stringify(v)); };
 const json = (...p) => JSON.parse(fs.readFileSync(path.join(...p), 'utf8'));
 

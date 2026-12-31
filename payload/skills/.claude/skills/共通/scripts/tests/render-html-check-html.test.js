@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: render-html.js が、テストケースの JSON から HTML を書き、外れた JSON を書かず、仕様書の確かめ がその HTML と食い違いを確かめることを確かめる。
 // 引数: なし
-// 読むもの: ../render-html.js、../決まり/仕様書の確かめ.sql、../仕様書をブラウザで測る.js、./worst-case-fixtures.js(見本の JSON を読む)、見本の JSON
+// 読むもの: ../render-html.js、../決まり/まとめ.sql/仕様書の確かめ.sql、../仕様書をブラウザで測る.js、./worst-case-fixtures.js(見本の JSON を読む)、見本の JSON
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて成功。0 でないときは失敗(Playwright のブラウザを起動できないときは、ブラウザが要るテストを飛ばす)
 // 流し方: node --test scripts/tests/render-html-check-html.test.js

@@ -84,7 +84,7 @@ test('続けて実行して SKILL.md の step で止まり、次の step と終�
 test('アプリのリポジトリと e2e のパスだけの引数で、3-3 と 4-7 と 5-27 と 5-34 と 6-1 を実行する', () => {
   const c = setup({
     'prepare-e2e-workspace.mjs': [{ code: 0, stdout: JSON.stringify({ 書く先の比べた結果: [{ パス: path.join('x', 'e2e', 'info', '記録.json'), 結果: 'ない', この実行で書いた: true }] }) }],
-    '決まり/check-users-env.sql.mjs': [{ code: 5, stdout: JSON.stringify({ users: { users: ['CLERK'] }, running: null }) }],
+    '決まり/まとめ.sql/check-users-env.sql.mjs': [{ code: 5, stdout: JSON.stringify({ users: { users: ['CLERK'] }, running: null }) }],
     'run-prep-check-and-mask-reports.mjs': [{ code: 0, stdout: JSON.stringify({ 'prep:check の終了コード': 0 }) + '\n伏せて読んだ setup と prep:check の報告:\nx\n' }],
     'build-preparation-info.mjs': [{ code: 0, stdout: JSON.stringify({ 警告: [], 書く先の比べた結果: [], 準備情報の形の違反: [], 準備の確かめの違反: [] }) }],
     'run-prep-checks.mjs': [{ code: 5, stdout: JSON.stringify({ allPassed: false }) }],
@@ -132,7 +132,7 @@ test('スクリプトが中止の 2 行を出さないときは、step の番号
 test('ない物があって 127 で終わったときは、止まった step と 127 とない物の名前を出し、同じ step から呼び直せる', () => {
   const c = setup({
     'test-env node-version': [{ code: 127, stderr: '理由: ない物: node(版が合わない)。\nユーザーが次にすること: 聞いて入れる。\n' }, { code: 0, stdout: '22.22.3\n' }],
-    '決まり/check-users-env.sql.mjs': [{ code: 5, stdout: JSON.stringify({ users: { users: [] }, running: null }) }],
+    '決まり/まとめ.sql/check-users-env.sql.mjs': [{ code: 5, stdout: JSON.stringify({ users: { users: [] }, running: null }) }],
   });
   writeTmp(c, '準備情報.json', prepInfo);
   const r = run(c, '4-6', '--set', `アプリのリポジトリのパス=${c.app}`);
@@ -184,7 +184,7 @@ test('書く先の比べた結果は、最後に比べた結果を使い、こ�
       { code: 0, stdout: JSON.stringify({ results: [{ path: info, state: '同じ' }, { path: html, state: '同じ' }] }) },
     ],
     'write-prep-templates.mjs': [{ code: 4, stdout: '上書き: lib/run-e2e.mjs\n' }],
-    '決まり/write-prep-decision-files.sql.mjs': [{ code: 4, stdout: '上書き: lib/users.mjs\n' }],
+    '決まり/まとめ.sql/write-prep-decision-files.sql.mjs': [{ code: 4, stdout: '上書き: lib/users.mjs\n' }],
   }));
   writeTmp(c, '準備情報.json', prepInfo);
   writeTmp(c, '準備のファイルの決定.json', {});
@@ -322,7 +322,7 @@ test('--set が一覧にない名前を渡すと、終了コード 2 で、何�
 test('4-6 は node のフォルダを渡し、4-13 と 4-14 は追加した結果と、追加できない件を除いたない利用者を値にする', () => {
   const c = setup({
     'test-env node-version': [{ code: 0, stdout: '22.22.3\n' }],
-    '決まり/check-users-env.sql.mjs': [{ code: 5, stdout: JSON.stringify({ users: { users: [] }, running: null }) }],
+    '決まり/まとめ.sql/check-users-env.sql.mjs': [{ code: 5, stdout: JSON.stringify({ users: { users: [] }, running: null }) }],
     'test-env add-users': [{ code: 0, stdout: JSON.stringify({ 追加した結果: [{ 名前: 'TANAKA', 終了コード: 0 }], 追加できない利用者: [{ 名前: 'SATO', 理由: '手段がない' }] }) }],
     'test-env find-users': [{ code: 0, stdout: JSON.stringify({ ない利用者: ['SATO', 'ITO'] }) }],
     'route-preparation-env.mjs': [{ code: 6, stdout: '数えない\n' }],
@@ -341,7 +341,7 @@ test('4-6 は node のフォルダを渡し、4-13 と 4-14 は追加した結�
 });
 
 test('5-12 は、移し方のファイルがあるときだけ --migration を渡し、5-20 は示された置き場を渡す', () => {
-  const c = setup({ '決まり/write-prep-decision-files.sql.mjs': [{ code: 6, stdout: '前の版の印: lib/data.ts\n' }, { code: 4, stdout: '上書き: lib/data.ts\n' }], 'run-e2e-doctor.mjs': [{ code: 5, stdout: JSON.stringify({ 'ブラウザの入れ方': '入れる', 'doctor の終了コード': 1 }) }] });
+  const c = setup({ '決まり/まとめ.sql/write-prep-decision-files.sql.mjs': [{ code: 6, stdout: '前の版の印: lib/data.ts\n' }, { code: 4, stdout: '上書き: lib/data.ts\n' }], 'run-e2e-doctor.mjs': [{ code: 5, stdout: JSON.stringify({ 'ブラウザの入れ方': '入れる', 'doctor の終了コード': 1 }) }] });
   writeTmp(c, '準備情報.json', prepInfo);
   writeTmp(c, '準備のファイルの決定.json', {});
   let r = run(c, '5-12', '--set', `アプリのリポジトリのパス=${c.app}`);

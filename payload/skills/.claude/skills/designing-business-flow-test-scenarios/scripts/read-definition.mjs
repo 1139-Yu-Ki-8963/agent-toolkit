@@ -28,9 +28,9 @@ const BUSINESS = '{業務}';
 const REF = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references');
 const ASSETS = path.join(REF, '..', 'assets');
 const die = (code, reason, next) => { process.stderr.write(`${止まる文(reason, next)}\n`); process.exit(code); };
-// 業務の名前、スキルのファイル、入力の定義、値の選び、足りない値で止めるかと、その文と終了コードは、決まり/定義の止まり.sql が決める
+// 業務の名前、スキルのファイル、入力の定義、値の選び、足りない値で止めるかと、その文と終了コードは、決まり/まとめ.sql/定義の止まり.sql が決める
 function stop(material) {
-  const { 問題: [bad], 出す物 } = judgeSync({ rules: fileURLToPath(new URL('決まり/定義の止まり.sql', import.meta.url)), inputs: { 材料: { 中身: material } }, 守る: ['材料'] });
+  const { 問題: [bad], 出す物 } = judgeSync({ rules: fileURLToPath(new URL('決まり/まとめ.sql/定義の止まり.sql', import.meta.url)), inputs: { 材料: { 中身: material } }, 守る: ['材料'] });
   if (bad) die(bad.終了, bad.理由, bad.直し方);
   // 止まるときに標準出力へ出す値(足りない値の名前、値の候補)
   const { 出す, 終了 } = Object.values(出す物)[0] ?? {};
@@ -121,10 +121,10 @@ function pageTitle(file) {
 }
 
 // 定義の形、名前、値、実在を確かめる。外れは errors に全件、知らない情報の名前は notices に積む
-// 読むファイルの合否を、読むファイルの確かめ.sql に決めさせる。facts は、その段で調べた事実(中身で渡す)
-const judgeFiles = (business, facts, values = {}) => judgeSync({ 守る: ['探し'], rules: fileURLToPath(new URL('決まり/読むファイルの確かめ.sql', import.meta.url)), inputs: { 業務: { 値: business }, ...Object.fromEntries(Object.entries(facts).map(([k, v]) => [k, { 中身: v }])), ...Object.fromEntries(Object.entries(values).map(([k, v]) => [k, { 値: String(v) }])) } });
+// 読むファイルの合否を、まとめ.sql/読むファイルの確かめ.sql に決めさせる。facts は、その段で調べた事実(中身で渡す)
+const judgeFiles = (business, facts, values = {}) => judgeSync({ 守る: ['探し'], rules: fileURLToPath(new URL('決まり/まとめ.sql/読むファイルの確かめ.sql', import.meta.url)), inputs: { 業務: { 値: business }, ...Object.fromEntries(Object.entries(facts).map(([k, v]) => [k, { 中身: v }])), ...Object.fromEntries(Object.entries(values).map(([k, v]) => [k, { 値: String(v) }])) } });
 
-// 入力の定義が形のファイルに合わない所を、形の制約の外れの全件で返す(止めるかは 読むファイルの確かめ.sql が決める)
+// 入力の定義が形のファイルに合わない所を、形の制約の外れの全件で返す(止めるかは まとめ.sql/読むファイルの確かめ.sql が決める)
 function shapeOf(def) {
   let 調べる;
   try {
@@ -133,7 +133,7 @@ function shapeOf(def) {
   return 調べる(def).外れ.map((e) => ({ 種: e.keyword, 道: e.instancePath, 余分: e.params.additionalProperty ?? null, 文: describeError(e) }));
 }
 
-// 定義を確かめる(合否は 決まり/入力の定義の確かめ.sql が決める)。ここでは、資料ごとに、当たったファイルの件数と、見出しの外れだけを調べる
+// 定義を確かめる(合否は 決まり/まとめ.sql/入力の定義の確かめ.sql が決める)。ここでは、資料ごとに、当たったファイルの件数と、見出しの外れだけを調べる
 export function validate(def, items, rules, work, base, business) {
   const folders = {};
   if (isObj(def) && isObj(def[F.folders])) for (const [kind, dir] of Object.entries(def[F.folders])) {
@@ -149,11 +149,11 @@ export function validate(def, items, rules, work, base, business) {
     // {業務} のほかに {名前} が無いパスは、この業務のファイルの全部に見出しが要る。ほかの {名前} があるパスは、どれか 1 件にあればよい
     const exact = holes(doc.パス).every((h) => h === BUSINESS);
     const files = exact ? matchFiles(folders[doc.種類], doc.パス, { [BUSINESS]: business }) : all;
-    // どの外れを出すかは、決まり/入力の定義の確かめ.sql が決める。見出しがあるファイルは null
+    // どの外れを出すかは、決まり/まとめ.sql/入力の定義の確かめ.sql が決める。見出しがあるファイルは null
     at.全部に要る = exact;
     at.ファイルごと = files.map((f) => resolvePlace({ ファイル: showFrom(work, f.full), 見出し: doc.見出し }, work).errors ?? null);
   }
-  const r = judgeSync({ rules: fileURLToPath(new URL('決まり/入力の定義の確かめ.sql', import.meta.url)), inputs: { 定義: { 中身: def }, 項目: { 中身: items }, 決めごと: { 中身: rules }, 当たり: { 中身: found }, 場所: { 値: path.resolve(base) } } });
+  const r = judgeSync({ rules: fileURLToPath(new URL('決まり/まとめ.sql/入力の定義の確かめ.sql', import.meta.url)), inputs: { 定義: { 中身: def }, 項目: { 中身: items }, 決めごと: { 中身: rules }, 当たり: { 中身: found }, 場所: { 値: path.resolve(base) } } });
   return { errors: r.問題.map((p) => p.理由), notices: r.知らせ, folders };
 }
 
@@ -299,7 +299,7 @@ function main(argv) {
     const all = asked.get(name);
     const choice = choices.find((c) => c?.値 === name);
     if (!choice) { if (!all.length) values.set(name, []); continue; }
-    const r = judgeSync({ rules: fileURLToPath(new URL('決まり/値の選びの確かめ.sql', import.meta.url)), inputs: { 選び: { 中身: choice }, 答える候補: { 中身: all }, 合う候補: { 中身: candidates }, 名: { 値: name }, 作業: { 値: path.resolve(work) }, ページ: { 値: path.resolve(page.file) }, ページの表示: { 値: show(page.file) } } });
+    const r = judgeSync({ rules: fileURLToPath(new URL('決まり/まとめ.sql/値の選びの確かめ.sql', import.meta.url)), inputs: { 選び: { 中身: choice }, 答える候補: { 中身: all }, 合う候補: { 中身: candidates }, 名: { 値: name }, 作業: { 値: path.resolve(work) }, ページ: { 値: path.resolve(page.file) }, ページの表示: { 値: show(page.file) } } });
     errors.push(...r.問題.map((p) => p.理由));
     const picked = r.出す物.採る.map((i) => ({ 中身: nfc(choice.選び[i].中身), 根拠: choice.選び[i].根拠 }));
     // 業務のページが指すが、どのパスにもファイルが無い値
@@ -333,7 +333,7 @@ function main(argv) {
       for (const r of hit) if (r.c[BUSINESS] !== undefined && r.c[BUSINESS] !== business) byName.set(r.c[BUSINESS], [...(byName.get(r.c[BUSINESS]) ?? []), ...r.files.map((x) => x.full)]);
       facts.組 = [...byName.values()].map((v) => v.map(show));
     }
-    // 「見つからない資料」に出す組と、読まずに進む知らせは、読むファイルの確かめ.sql が決める
+    // 「見つからない資料」に出す組と、読まずに進む知らせは、まとめ.sql/読むファイルの確かめ.sql が決める
     sought.push({ 情報: d.情報, 種類: d.種類, パス: d.パス, 名: holes(d.パス), 無い: holes(d.パス).flatMap((n) => (noFile.get(n) ?? []).map((v) => [n, v])), 組: results.map((r) => ({ c: r.c, n: r.files.length })) });
     for (const f of new Map(hit.flatMap((r) => r.files).map((x) => [x.full, x])).values()) {
       const place = { 情報: d.情報, 種類: d.種類, ファイル: show(f.full), 見出し: d.見出し ?? '' };

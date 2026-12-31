@@ -98,7 +98,7 @@ test('中身と合わない番号を持つ記録は、何も書かずに止ま�
     assert.throws(() => readRecord(s.recordPath), stops);
     assert.equal(fs.readFileSync(s.recordPath, 'utf8'), before);
     writeJson(path.join(s.project, 'sorted.json'), {});
-    const r = spawnSync(process.execPath, [path.join(HERE, '../../共通/scripts/shared', '書き出す.mjs'), '決まり/書き戻しの案.sql', '--事実', 'common.mjs', `プロジェクト:=${s.project}`, `記録の置き場:=${s.rec}`, `仕分け:=${path.join(s.project, 'sorted.json')}`, `判断:=${path.join(s.project, 'sorted.json')}`, `結果:=${path.join(s.project, 'out')}`], { encoding: 'utf8' });
+    const r = spawnSync(process.execPath, [path.join(HERE, '../../共通/scripts/shared', '書き出す.mjs'), '決まり/まとめ.sql/書き戻しの案.sql', '--事実', 'common.mjs', `プロジェクト:=${s.project}`, `記録の置き場:=${s.rec}`, `仕分け:=${path.join(s.project, 'sorted.json')}`, `判断:=${path.join(s.project, 'sorted.json')}`, `結果:=${path.join(s.project, 'out')}`], { encoding: 'utf8' });
     assert.equal(r.status, 1);
     assert.match(r.stderr, /番号が中身と合わない/);
   }

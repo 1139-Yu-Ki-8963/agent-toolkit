@@ -42,10 +42,10 @@ export function lineDiff(before, after) {
   return out;
 }
 
-// 版の比べと出す行は、決まり 決まり/check-adapter-version.sql が決める。雛形のほうが新しいときだけ、差分を続ける。
+// 版の比べと出す行は、決まり 決まり/まとめ.sql/check-adapter-version.sql が決める。雛形のほうが新しいときだけ、差分を続ける。
 export function compare(kit, screen) {
   const file = e2ePath(kit, 'screens/<画面>/adapter.ts', { 画面: screen });
-  const r = judgeSync({ rules: path.join(here, '決まり/check-adapter-version.sql'), inputs: { 部品: { 値: file }, 雛形: { 値: TEMPLATE } } });
+  const r = judgeSync({ rules: path.join(here, '決まり/まとめ.sql/check-adapter-version.sql'), inputs: { 部品: { 値: file }, 雛形: { 値: TEMPLATE } } });
   if (r.問題.length) throw new Error(r.問題[0].理由);
   const { 行, 差分 } = r.出す物;
   return 差分 ? { code: 1, lines: [...行, ...lineDiff(fs.readFileSync(file, 'utf8'), fs.readFileSync(TEMPLATE, 'utf8'))] } : { code: 0, lines: 行 };
@@ -79,8 +79,8 @@ function throughSql(value, run) {
   return 戻す(got);
 }
 
-// 引数の形と記録の形の合否は、決まり 決まり/check-part-record.sql が決める。外れの 1 件(ないときは undefined)を返す。
-const recordProblem = (values) => throughSql(values, (sent) => judgeSync({ rules: path.join(here, '決まり/check-part-record.sql'), inputs: { 記録: { 中身: sent } } }).問題)[0];
+// 引数の形と記録の形の合否は、決まり 決まり/まとめ.sql/check-part-record.sql が決める。外れの 1 件(ないときは undefined)を返す。
+const recordProblem = (values) => throughSql(values, (sent) => judgeSync({ rules: path.join(here, '決まり/まとめ.sql/check-part-record.sql'), inputs: { 記録: { 中身: sent } } }).問題)[0];
 
 // record が書く準備情報のパスと全文を作る。same は、識別と番号と空の字の値を補っただけの今の中身と、書く中身が同じか。none は「なし」を入れた欄と理由。adapter は版を取るアダプタのパスで、ないときは screens/<画面>/adapter.ts とする。
 function planRecord(kit, screen, wrote, check, adapter) {
@@ -98,16 +98,16 @@ function planRecord(kit, screen, wrote, check, adapter) {
   const before = fs.readFileSync(target, 'utf8');
   let previous;
   try { previous = JSON.parse(before); } catch (e) {
-    const bad = throughSql({ 道: target, 行: e.message.split('\n')[0] }, (sent) => judgeSync({ rules: path.join(here, '決まり/止まりの文.sql'), inputs: { 段: { 値: '準備情報を読めない' }, 事実: { 中身: sent } } }).問題)[0];
+    const bad = throughSql({ 道: target, 行: e.message.split('\n')[0] }, (sent) => judgeSync({ rules: path.join(here, '決まり/まとめ.sql/止まりの文.sql'), inputs: { 段: { 値: '準備情報を読めない' }, 事実: { 中身: sent } } }).問題)[0];
     throw new Fail(bad.理由, bad.直し方, bad.終了);
   }
   const filled = fillEmpty(previous);
   const data = filled.data;
   // 前の版の形を補っただけの違いで、使う人に上書きを聞かないように、今の中身にも同じ補いをしてから比べるため。
   const now = numberItems(filled.data, previous);
-  // 今の欄を引き継ぐかは、決まり 決まり/check-part-record.sql が決める
+  // 今の欄を引き継ぐかは、決まり 決まり/まとめ.sql/check-part-record.sql が決める
   const field = data[KEY];
-  const { 引き継ぐ } = judgeSync({ rules: path.join(here, '決まり/check-part-record.sql'), inputs: { 記録: { 中身: { 欄の型: field === undefined ? 'なし' : Array.isArray(field) ? 'array' : field === null ? 'null' : typeof field } } } }).出す物;
+  const { 引き継ぐ } = judgeSync({ rules: path.join(here, '決まり/まとめ.sql/check-part-record.sql'), inputs: { 記録: { 中身: { 欄の型: field === undefined ? 'なし' : Array.isArray(field) ? 'array' : field === null ? 'null' : typeof field } } } }).出す物;
   const list = 引き継ぐ ? [...field] : [];
   // 記録の 1 件の例(架空の画面。step 8-6 か 8-9 の save-adapter.mjs が書く): e2e/info/準備情報.json の欄「プロジェクトが持つ部品」の
   // "プロジェクトが持つ部品": [{ "file": "screens/会員の一覧/adapter.ts", "template": "checking-ui-breakage/adapter.ts", "version": "1.0.0", "wrote": "afterOpen: 開いたあと 1.5 秒待つ", "lastCheck": "合格" }]

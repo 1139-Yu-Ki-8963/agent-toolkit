@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: 受け渡す JSON の読み書き(決まり/表の受け渡し.sql、writeChanged、直しを書く.mjs が使う 受け渡しの止め.sql)が、ない、読めない、JSON でない、形に合わない、の 4 つを別の理由で止め、書いた中身を読み直して違いを見つけ、中身が同じファイルを書かず、想定していない誤りを 2 行の表示と終了コード 2 にすることを確かめる
+// 目的: 受け渡す JSON の読み書き(決まり/まとめ.sql/表の受け渡し.sql、writeChanged、直しを書く.mjs が使う まとめ.sql/受け渡しの止め.sql)が、ない、読めない、JSON でない、形に合わない、の 4 つを別の理由で止め、書いた中身を読み直して違いを見つけ、中身が同じファイルを書かず、想定していない誤りを 2 行の表示と終了コード 2 にすることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 共通の 決まり/表の受け渡し.sql、確かめる.mjs、e2eを動かす.mjs、直しを書く.mjs と、../共通/references/元のファイルの一覧.schema.json、直した行.schema.json、直しの案.schema.json
+// 読むもの: 共通の 決まり/まとめ.sql/表の受け渡し.sql、確かめる.mjs、e2eを動かす.mjs、直しを書く.mjs と、../共通/references/元のファイルの一覧.schema.json、直した行.schema.json、直しの案.schema.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import スキル from '../../../共通/scripts/スキル.js';
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,7 +22,7 @@ after(() => fs.rmSync(base, { recursive: true, force: true }));
 const at = (name) => path.join(base, name);
 const SCHEMA = '元のファイルの一覧';
 
-// 表の手順 {"SQL": "../../共通/scripts/決まり/表の受け渡し.sql", "渡す": …} と同じ入れ方で動かし、出力を返す
+// 表の手順 {"SQL": "../../共通/scripts/決まり/まとめ.sql/表の受け渡し.sql", "渡す": …} と同じ入れ方で動かし、出力を返す
 function handOver(pass) {
   const db = openSqlite(':memory:');
   register(db, process.cwd());
@@ -29,7 +30,7 @@ function handOver(pass) {
     db.exec('CREATE TABLE 値(名前 TEXT PRIMARY KEY, 中身 TEXT)');
     const put = db.prepare('INSERT INTO 値 VALUES(?, ?)');
     for (const [k, x] of Object.entries({ スキル: path.join(HERE, '..', '..'), ...pass })) put.run(k, x === undefined ? null : JSON.stringify(x));
-    db.exec(fs.readFileSync(path.join(common, '決まり/表の受け渡し.sql'), 'utf8'));
+    db.exec(スキル.readSql(path.join(common, '決まり/まとめ.sql/表の受け渡し.sql')));
     return Object.fromEntries(db.prepare('SELECT 名前, 値 FROM 出力').all().map((r) => [r.名前, r.値 === null ? null : JSON.parse(r.値)]));
   } finally { db.close(); }
 }

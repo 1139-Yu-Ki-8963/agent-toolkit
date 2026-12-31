@@ -14,7 +14,7 @@ export const SKILL = path.join(path.dirname(fileURLToPath(import.meta.url)), '..
 export const SCHEMAS = { running: '起動済みの環境の使い方の答え', find: '利用者の確かめ方', add: '追加する利用者とデータの決定', rows: 'ログインが書く表の決定', prep: '準備のファイルの決定', move: '前の版の data.ts の移し方', browsers: 'ブラウザの置き場', trial: '実行の方法の確認の決定', status: '準備の確かめの結果の決定' };
 
 export function decide(kind, repo, jsonPath, draft) {
-  const args = [path.join(SKILL, '../共通/scripts/shared/確かめる.mjs'), path.join(SKILL, `references/決めた結果/${kind}.sql`), '--形', `結果=${path.join(SKILL, 'references', `${SCHEMAS[kind]}.schema.json`)}`, `リポジトリ:=${repo}`, `結果=${jsonPath}`];
+  const args = [path.join(SKILL, '../共通/scripts/shared/確かめる.mjs'), path.join(SKILL, `references/決めた結果/まとめ.sql/${kind}.sql`), '--形', `結果=${path.join(SKILL, 'references', `${SCHEMAS[kind]}.schema.json`)}`, `リポジトリ:=${repo}`, `結果=${jsonPath}`];
   if (draft) args.push(`下書き=${draft}`);
   if (kind === 'rows') {
     const values = path.join(path.dirname(jsonPath), '手順の進め方の値.json');

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: references/語の項目.sql が、語の項目の抜けと食い違いを見つけるかを確かめる
+// 目的: references/まとめ.sql/語の項目.sql が、語の項目の抜けと食い違いを見つけるかを確かめる
 // 引数: なし
-// 読むもの: references/語の項目.sql、stage.mjs
+// 読むもの: references/まとめ.sql/語の項目.sql、stage.mjs
 // 書くもの: 一時フォルダの中のテストのファイル。テストの終わりに stage.mjs の後始末(rmSync)が消す
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -23,7 +23,7 @@ function check(data, entries = []) {
   const ref = (name) => path.join(SKILL, 'references', `${name}.schema.json`);
   const tmp = (name) => path.join(s.root, 'tmp', `${name}.json`);
   // SKILL.md の step 3-2 と同じコマンドの形で、作業フォルダから実行する
-  const r = spawnSync(process.execPath, [path.join(SKILL, '../共通/scripts/shared/確かめる.mjs'), path.join(SKILL, 'references/語の項目.sql'), '--形', `語=${ref('語の項目')}`, '--形', `変更=${ref('変更の内容')}`, '--形', `形一覧=${ref('番号と形の一覧')}`, '--終了', '語=5,1', '--終了', '変更=5,1', '--終了', '形一覧=5,1', `語=${tmp('語の項目')}`, `変更=${tmp('変更の内容')}`, `形一覧=${tmp('番号と形の一覧')}`], { cwd: path.join(s.root, 'work'), encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [path.join(SKILL, '../共通/scripts/shared/確かめる.mjs'), path.join(SKILL, 'references/まとめ.sql/語の項目.sql'), '--形', `語=${ref('語の項目')}`, '--形', `変更=${ref('変更の内容')}`, '--形', `形一覧=${ref('番号と形の一覧')}`, '--終了', '語=5,1', '--終了', '変更=5,1', '--終了', '形一覧=5,1', `語=${tmp('語の項目')}`, `変更=${tmp('変更の内容')}`, `形一覧=${tmp('番号と形の一覧')}`], { cwd: path.join(s.root, 'work'), encoding: 'utf8' });
   const lines = (JSON.parse(r.stdout).問題 ?? []).map((p) => `${p.場所}: ${p.理由}。直し方: ${p.直し方}`);
   return { status: r.status, stderr: lines.join('\n') };
 }

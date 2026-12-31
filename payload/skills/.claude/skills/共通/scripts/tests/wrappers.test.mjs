@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: 共通の決まり 決まり/囲みの差.sql が、同じ class の囲みが入れ子になる直しと、囲みが増える直しと、囲みと class のほかを変えない直しを見分けることと、2 つのスキルが読む 決まり/囲みの差.sql が同じ中身であることを確かめる
+// 目的: 共通の決まり 決まり/まとめ.sql/囲みの差.sql が、同じ class の囲みが入れ子になる直しと、囲みが増える直しと、囲みと class のほかを変えない直しを見分けることと、2 つのスキルが読む 決まり/まとめ.sql/囲みの差.sql が同じ中身であることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 共通/scripts/決まり/囲みの差.sql と、もう片方のスキル(checking-ui-against-design-md か fixing-ui-against-design-md)が読む 決まり/囲みの差.sql(あるときだけ)
+// 読むもの: 共通/scripts/決まり/まとめ.sql/囲みの差.sql と、もう片方のスキル(checking-ui-against-design-md か fixing-ui-against-design-md)が読む 決まり/まとめ.sql/囲みの差.sql(あるときだけ)
 // 書くもの: なし
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import スキル from '../スキル.js';
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,7 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { judgeSync } from '../../../共通/scripts/shared/確かめる.mjs';
 const SKILLS = path.join(path.dirname(fs.realpathSync(fileURLToPath(import.meta.url))), '..', '..', '..');
-const compare = (b, a) => judgeSync({ rules: path.join(SKILLS, '共通', 'scripts', '決まり/囲みの差.sql'), inputs: { 対: { 中身: [{ b, a }] } } }).出す物.結果[0];
+const compare = (b, a) => judgeSync({ rules: path.join(SKILLS, '共通', 'scripts', '決まり/まとめ.sql/囲みの差.sql'), inputs: { 対: { 中身: [{ b, a }] } } }).出す物.結果[0];
 const nestedWrappers = (b, a) => compare(b, a).入れ子;
 const addedClasses = (b, a) => compare(b, a).足;
 const onlyWrappers = (b, a) => compare(b, a).だけ;
@@ -72,8 +73,8 @@ test('空白のない比較と、{ } の中のコメントのアポストロフ�
 });
 
 // 部品は 2 つのスキルに同じ中身で置く。片方のスキルだけを配った環境では、比べる相手がないので飛ばす
-const pair = ['checking', 'fixing'].map((n) => path.join(SKILLS, `${n}-ui-against-design-md`, 'scripts', '../../共通/scripts/決まり/囲みの差.sql'));
-test('突き合わせのスキルと直すスキルが読む 決まり/囲みの差.sql は、同じ中身である', { skip: pair.every((p) => fs.existsSync(p)) ? false : 'もう片方のスキルがない' }, () => assert.equal(fs.readFileSync(pair[0], 'utf8'), fs.readFileSync(pair[1], 'utf8')));
+const pair = ['checking', 'fixing'].map((n) => path.join(SKILLS, `${n}-ui-against-design-md`, 'scripts', '../../共通/scripts/決まり/まとめ.sql/囲みの差.sql'));
+test('突き合わせのスキルと直すスキルが読む 決まり/まとめ.sql/囲みの差.sql は、同じ中身である', { skip: pair.every((p) => スキル.exists(p)) ? false : 'もう片方のスキルがない' }, () => assert.equal(スキル.read(pair[0], 'utf8'), スキル.read(pair[1], 'utf8')));
 
 test('{ } の中の、逆斜線の付いた引用符と、正規表現の中の引用符で、後ろのタグを見落とさない', () => {
   for (const attr of ["title={'don\\'t'}", 'pattern={/[\'"/]/}']) {

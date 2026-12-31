@@ -45,7 +45,7 @@ const all = steps(md);
 const order = (s) => s.no.split('-').map(Number);
 // SKILL.md と流れ.md に分かれた step を、実行の順に並べるため
 const both = [...all, ...steps(flowMd)].sort((a, b) => order(a)[0] - order(b)[0] || order(a)[1] - order(b)[1]);
-const decide = both.find((s) => s.body.some((l) => l.includes('決まり/final-output-values.sql')));
+const decide = both.find((s) => s.body.some((l) => l.includes('決まり/まとめ.sql/final-output-values.sql')));
 const last = all.at(-1);
 
 // 全スキル共通の決まりの 5 章のコマンドから、二重引用符で囲んだ引数を取り出し、最後の「<山かっこの名前>=<値>」の形の引数を除いた 3 つを返す。
@@ -61,7 +61,7 @@ function commandHead() {
 // final-output-values.js を実行する step のコマンドの引数を、一時フォルダとツールのフォルダで埋めて実行し、標準出力の「名前=値」の行を返す。
 function valuesOf(toolsDir, input) {
   // SKILL.md が書いたコマンドの引数を、書かれたとおりに渡すため
-  const cmd = decide.body.join('\n').match(/`node "<SKILL\.md があるフォルダ>(?:\/\.\.\/共通)?\/scripts\/shared\/書き出す\.mjs"( "<SKILL\.md があるフォルダ>\/scripts\/決まり\/final-output-values\.sql"[^`]*)`/);
+  const cmd = decide.body.join('\n').match(/`node "<SKILL\.md があるフォルダ>(?:\/\.\.\/共通)?\/scripts\/shared\/書き出す\.mjs"( "<SKILL\.md があるフォルダ>\/scripts\/決まり\/まとめ\.sql\/final-output-values\.sql"[^`]*)`/);
   assert.ok(cmd, 'final-output-values.js を実行するコマンドがある');
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'fov-in-skill-'));
   try {

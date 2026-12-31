@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 import { judgeSync } from '../../../共通/scripts/shared/確かめる.mjs';
 
-const inspectSecrets = (dir, cases) => judgeSync({ rules: path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '決まり/check-users-env.sql'), inputs: { 見る: { 値: 'すべて' }, e2e: { 値: dir }, ...(cases ? { 元: { 値: cases } } : {}) } }).出す物.利用者の結果;
+const inspectSecrets = (dir, cases) => judgeSync({ rules: path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '決まり/まとめ.sql/check-users-env.sql'), inputs: { 見る: { 値: 'すべて' }, e2e: { 値: dir }, ...(cases ? { 元: { 値: cases } } : {}) } }).出す物.利用者の結果;
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'test-data.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'generated-env-test-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));

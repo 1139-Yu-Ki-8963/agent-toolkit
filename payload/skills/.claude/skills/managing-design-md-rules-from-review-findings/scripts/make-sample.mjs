@@ -139,12 +139,12 @@ export function build(out, stopAfter = 3) {
     const work = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sample-work-'));
     try {
     script('common.mjs', '取り込む', project, rec, ...collectArgs);
-    script('../../共通/scripts/shared/書き出す.mjs', '決まり/classify-repeats.sql', '--事実', 'common.mjs', `プロジェクト:=${project}`, `記録の置き場:=${rec}`, `出力:=${path.join(work, '仕分け結果.json')}`);
+    script('../../共通/scripts/shared/書き出す.mjs', '決まり/まとめ.sql/classify-repeats.sql', '--事実', 'common.mjs', `プロジェクト:=${project}`, `記録の置き場:=${rec}`, `出力:=${path.join(work, '仕分け結果.json')}`);
     writeJson(path.join(work, '判断の結果.json'), judged);
-    script('../../共通/scripts/shared/確かめる.mjs', path.join(HERE, '決まり/判断の確かめ.sql'), '仕分け=' + path.join(work, '仕分け結果.json'), '判断=' + path.join(work, '判断の結果.json'), 'DESIGN:=' + path.join(project, 'DESIGN.md'));
-    script('../../共通/scripts/shared/書き出す.mjs', '決まり/書き戻しの案.sql', '--事実', 'common.mjs', `プロジェクト:=${project}`, `記録の置き場:=${rec}`, `仕分け:=${path.join(work, '仕分け結果.json')}`, `判断:=${path.join(work, '判断の結果.json')}`, `結果:=${dir}`);
+    script('../../共通/scripts/shared/確かめる.mjs', path.join(HERE, '決まり/まとめ.sql/判断の確かめ.sql'), '仕分け=' + path.join(work, '仕分け結果.json'), '判断=' + path.join(work, '判断の結果.json'), 'DESIGN:=' + path.join(project, 'DESIGN.md'));
+    script('../../共通/scripts/shared/書き出す.mjs', '決まり/まとめ.sql/書き戻しの案.sql', '--事実', 'common.mjs', `プロジェクト:=${project}`, `記録の置き場:=${rec}`, `仕分け:=${path.join(work, '仕分け結果.json')}`, `判断:=${path.join(work, '判断の結果.json')}`, `結果:=${dir}`);
     fs.writeFileSync(path.join(work, '答えの文-1.txt'), `${answer}\n`);
-    script('../../共通/scripts/shared/書き出す.mjs', '決まり/承認を記録.sql', '--形', '案=../references/書き戻しの案.schema.json:1:2', `置き場:=${rec}`, `案=${path.join(dir, '書き戻しの案.json')}`, `答え1:=${path.join(work, '答えの文-1.txt')}`, `決めた日:=${SAMPLE_DAY}`);
+    script('../../共通/scripts/shared/書き出す.mjs', '決まり/まとめ.sql/承認を記録.sql', '--形', '案=../references/書き戻しの案.schema.json:1:2', `置き場:=${rec}`, `案=${path.join(dir, '書き戻しの案.json')}`, `答え1:=${path.join(work, '答えの文-1.txt')}`, `決めた日:=${SAMPLE_DAY}`);
     fs.writeFileSync(path.join(dir, '結果の表示.txt'), `${script('common.mjs', '書き戻す', project, rec, path.join(dir, '書き戻しの案.json'), '--決めた日', SAMPLE_DAY)}\n`);
     } finally { fs.rmSync(work, { recursive: true, force: true }); }
   };

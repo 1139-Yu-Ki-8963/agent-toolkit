@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 見本を作るコマンド。架空の語を 2 つ持つ変更の内容を、決まり/案.sql と 決まり/show-list.sql に渡して、禁止語の辞書、textlint の設定、hooks の登録、禁止語の一覧の見本を書く
+// 目的: 見本を作るコマンド。架空の語を 2 つ持つ変更の内容を、決まり/まとめ.sql/案.sql と 決まり/まとめ.sql/show-list.sql に渡して、禁止語の辞書、textlint の設定、hooks の登録、禁止語の一覧の見本を書く
 // 引数: "<見本のフォルダ>"
-// 読むもの: 決まり/案.sql、決まり/show-list.sql と、それが読む assets/ と references/(架空の語は、このスクリプトの中に持つ)
+// 読むもの: 決まり/まとめ.sql/案.sql、決まり/まとめ.sql/show-list.sql と、それが読む assets/ と references/(架空の語は、このスクリプトの中に持つ)
 // 書くもの: <見本のフォルダ>/ の linter/ai-words-dict.json、linter/.textlintrc.json、.claude/settings.json、禁止語の一覧.txt。途中の JSON は一時フォルダに書き、終わる前に消す
 // 終了コード: 0 は書いた。2 は引数の誤りか、決まりが止めた。5 は見本のフォルダに書けない
 import スキル from '../../共通/scripts/スキル.js';
@@ -34,6 +34,6 @@ function rule(name, folder) {
 }
 process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
 try {
-  for (const w of rule('決まり/案.sql', '/example/project/linter').書く) write(path.join(out, PLACES[path.basename(w.先)], path.basename(w.先)), json(w.json));
-  write(path.join(out, '禁止語の一覧.txt'), `${rule('決まり/show-list.sql', path.resolve(out, 'linter')).表示[0]}\n`);
+  for (const w of rule('決まり/まとめ.sql/案.sql', '/example/project/linter').書く) write(path.join(out, PLACES[path.basename(w.先)], path.basename(w.先)), json(w.json));
+  write(path.join(out, '禁止語の一覧.txt'), `${rule('決まり/まとめ.sql/show-list.sql', path.resolve(out, 'linter')).表示[0]}\n`);
 } catch (e) { stop(5, `見本を書けない(${e.message})`, 'フォルダに書けるかを確かめてから、もう一度実行する'); }

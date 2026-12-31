@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 直しの案/構文.sql が、直しで宣言が届かなくなった名前(lostNames)と構文の壊れ、直しで try か catch の中と finally の両方に置かれた同じ呼び出し(doubledCalls)、コードに出る名前(codeNames)だけを出すかと、確かめる.mjs の loadParsers が、前提ツールがないときに例外を投げるかを確かめる
+// 目的: 直しの案/まとめ.sql/構文.sql が、直しで宣言が届かなくなった名前(lostNames)と構文の壊れ、直しで try か catch の中と finally の両方に置かれた同じ呼び出し(doubledCalls)、コードに出る名前(codeNames)だけを出すかと、確かめる.mjs の loadParsers が、前提ツールがないときに例外を投げるかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の 直しの案/構文.sql、shared/確かめる.mjs、.tools/node_modules の acorn と eslint-scope
+// 読むもの: このテストの 1 つ上の 直しの案/まとめ.sql/構文.sql、shared/確かめる.mjs、.tools/node_modules の acorn と eslint-scope
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -14,11 +14,11 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { judgeSync, loadParsers, readCode } from '../../../共通/scripts/shared/確かめる.mjs';
 
-// 構文.sql の表を、テストが比べる形で出す
+// まとめ.sql/構文.sql の表を、テストが比べる形で出す
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-scope-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const rules = path.join(tmp, '構文を出す.sql');
-fs.writeFileSync(rules, `-- 先に: ${path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '直しの案', '構文.sql')}
+fs.writeFileSync(rules, `-- 先に: ${path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '直しの案', 'まとめ.sql/構文.sql')}
 CREATE TABLE 要る入力(名前 TEXT); INSERT INTO 要る入力 VALUES ('構文');
 CREATE VIEW 問題 AS SELECT NULL AS 場所, NULL AS 理由, NULL AS 直し方, 0 AS 終了 WHERE 0;
 CREATE VIEW 出す物(名前, 中身) AS SELECT '壊れた', json_group_array(fi) FROM 壊れた UNION ALL SELECT '届かない', json_group_array(名) FROM 届かない UNION ALL SELECT '呼', json_group_array(文) FROM 重なる呼び出し UNION ALL SELECT '名', json_group_array(名) FROM コードの名前;

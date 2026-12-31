@@ -15,6 +15,7 @@ import { applyPrevious, canonical, fnv } from '../choices.mjs';
 import { addSelectionIds } from '../read-decisions.mjs';
 
 const THEME = fs.readFileSync(new URL('../../../共通/assets/skill-output-theme.js', import.meta.url), 'utf8');
+const COPY = fs.readFileSync(new URL('../../../共通/assets/ui/copy.js', import.meta.url), 'utf8');
 const VERSION = 'a'.repeat(64);
 const id = (head, n) => `${head}-${String(n).repeat(16)}`;
 const token = (n) => ({ token: 'x', value: '#000', valueNumber: id('v', n), count: 1, place: null });
@@ -33,9 +34,10 @@ const candidates = () => ({
 });
 
 // 画面の script を架空の画面の部品で動かし、集めた選択と、ボタンを押して作った文を返す。picks は、部品の種類と名前ごとに選んだ値。
-function press(html, shown, picks = {}, clipboard = null) {
+// copied は、共通のコピーの振る舞い SO.copy が返す結果(コピーできたか)。
+function press(html, shown, picks = {}, copied = false) {
   // 切り替えの script を除いた、画面の script の中身だけを取り出す
-  const page = html.replace(`<script>${THEME}</script>`, '').match(/<script>([\s\S]*)<\/script>/)[1];
+  const page = html.replace(`<script>${THEME}</script>`, '').replace(`<script>${COPY}</script>`, '').match(/<script>([\s\S]*)<\/script>/)[1];
   const nodes = {};
   const element = (name) => (nodes[name] ??= { value: '', textContent: '', addEventListener(_, f) { nodes.click = f; }, focus() {}, select() {} });
   const radio = (attrs, value) => ({ getAttribute: (n) => attrs[n], querySelector: () => ({ value }), querySelectorAll: () => [] });
@@ -46,8 +48,8 @@ function press(html, shown, picks = {}, clipboard = null) {
     '[data-sentence]': shown.sentences.map((s) => ({ getAttribute: () => s.key, querySelector: (q) => (q === 'select' ? { value: picks[s.key] ?? s.initial ?? s.kind } : s.target ? null : { value: picks.target ?? '' }) })),
     '[data-conflict]': shown.conflicts.map((c) => ({ getAttribute: () => c.id, querySelector: () => (picks.conflict ? { value: picks.conflict } : null), querySelectorAll: () => c.keys.map((value) => ({ value })) })),
   };
-  const document = { querySelectorAll: (q) => items[q], getElementById: element, execCommand: () => false };
-  const collected = vm.runInNewContext(`${page}\ncollect()`, { document, window: {}, navigator: clipboard ? { clipboard } : {} });
+  const document = { querySelectorAll: (q) => items[q], getElementById: element };
+  const collected = vm.runInNewContext(`${page}\ncollect()`, { document, window: {}, SO: { copy: () => ({ then: (done) => done(copied) }) } });
   nodes.click();
   return { collected: JSON.parse(JSON.stringify(collected)), text: nodes.answer.value, message: nodes.msg.textContent };
 }

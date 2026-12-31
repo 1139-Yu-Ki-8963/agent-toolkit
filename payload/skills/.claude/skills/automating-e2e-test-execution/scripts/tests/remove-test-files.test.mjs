@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり/テストのファイルを消す.sql が、試しのファイルの置き場とテストのファイルだけを消して 0 で終わり、ほかの形のパスと引数の誤りを 2 で断って「理由: 」「ユーザーが次にすること: 」の 2 行を出すかを確かめる
+// 目的: 決まり/まとめ.sql/テストのファイルを消す.sql が、試しのファイルの置き場とテストのファイルだけを消して 0 で終わり、ほかの形のパスと引数の誤りを 2 で断って「理由: 」「ユーザーが次にすること: 」の 2 行を出すかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の 決まり/テストのファイルを消す.sql
+// 読むもの: このテストの 1 つ上の 決まり/まとめ.sql/テストのファイルを消す.sql
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -18,7 +18,7 @@ const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'remove-
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const put = (rel, s = 'x\n') => { fs.mkdirSync(path.dirname(path.join(tmp, rel)), { recursive: true }); fs.writeFileSync(path.join(tmp, rel), s); };
 // 呼び方: 消す工程:=<工程> 消す1:=<パス> …
-const run = (stage, ...paths) => spawnSync(process.execPath, [path.join(scripts, '../../共通/scripts/shared', '書き出す.mjs'), path.join(scripts, '決まり/テストのファイルを消す.sql'), '--事実', 'e2e-facts.mjs', `消す工程:=${stage}`, ...paths.map((p, i) => `消す${i + 1}:=${p}`)], { encoding: 'utf8', cwd: tmp });
+const run = (stage, ...paths) => spawnSync(process.execPath, [path.join(scripts, '../../共通/scripts/shared', '書き出す.mjs'), path.join(scripts, '決まり/まとめ.sql/テストのファイルを消す.sql'), '--事実', 'e2e-facts.mjs', `消す工程:=${stage}`, ...paths.map((p, i) => `消す${i + 1}:=${p}`)], { encoding: 'utf8', cwd: tmp });
 // 中止のときの「理由: 」と「ユーザーが次にすること: 」の連続する 2 行を見分ける
 const twoLines = (r) => assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/m);
 

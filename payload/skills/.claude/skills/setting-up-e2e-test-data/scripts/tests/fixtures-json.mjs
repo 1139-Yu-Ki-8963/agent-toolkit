@@ -5,7 +5,7 @@
 // 書くもの: なし
 // 終了コード: なし
 // 見本は、前の版の md の表と同じ列(ID、前提条件、準備、手順、期待結果、つながる前の行)の字で書き、JSON の欄に分ける。見本の値は、すべて架空の値とする。
-// 欄の一部だけを持つ見本も受けるので、直した JSON は、検査 shared/テストケース.sql の形に合うとは限らない(形の検査のテストは、別の見本を使う)。
+// 欄の一部だけを持つ見本も受けるので、直した JSON は、検査 shared/まとめ.sql/テストケース.sql の形に合うとは限らない(形の検査のテストは、別の見本を使う)。
 
 import { createRequire } from 'node:module';
 
@@ -149,7 +149,7 @@ export function jsonFor(rel, text) {
   return text;
 }
 
-// shared/テストケース.sql の形に合うテストケースの JSON を、表の字から作る。ID は TC-<番号> の形、欄は空でない字とし、節は 0 件の形で持つ。
+// shared/まとめ.sql/テストケース.sql の形に合うテストケースの JSON を、表の字から作る。ID は TC-<番号> の形、欄は空でない字とし、節は 0 件の形で持つ。
 export function validCases(text, stage = '結合') {
   const obj = casesFromTable(text, stage);
   obj.工程 = stage;

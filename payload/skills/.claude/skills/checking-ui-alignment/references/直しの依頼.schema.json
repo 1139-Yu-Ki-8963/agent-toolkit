@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "直しの依頼.json の形。決まり/make-fix-requests.sql が一時フォルダに書き、recheck.mjs が読む",
+  "title": "直しの依頼.json の形。決まり/まとめ.sql/make-fix-requests.sql が一時フォルダに書き、recheck.mjs が読む",
   "type": "object",
   "additionalProperties": false,
   "required": [

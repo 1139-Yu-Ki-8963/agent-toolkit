@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 指摘の指紋(ファイルと引用から作る fileQuote/v1)を作り、前の回と今の回の SARIF を指紋で比べて、指摘の増減を報告する
 // 引数: make <ファイル> <引用> / compare <前の回の SARIF> <今の回の SARIF> [<直さない記録の JSON>]
-// 読むもの: compare のとき、引数の JSON のファイル。入力で止める文と終了コードを決める 決まり/指紋の入力の確かめ.sql
+// 読むもの: compare のとき、引数の JSON のファイル。入力で止める文と終了コードを決める 決まり/まとめ.sql/指紋の入力の確かめ.sql
 // 書くもの: なし(標準出力に指紋 1 行か、比べた結果の JSON を出す)
 // 終了コード: 0 は正常(指摘に差があっても 0)。1 は入力の形の違い。2 は引数の誤りか、読めないファイル、SARIF の version の違い
 import crypto from 'node:crypto';
@@ -26,7 +26,7 @@ class InputError extends Error {
   constructor(code, message) { super(message); this.code = code; }
 }
 
-// 止めるかと、止める文、終了コードは、決まり/指紋の入力の確かめ.sql が決める。NUL と片方だけのサロゲートは、SQL を通すと欠けるので、私用領域の字に替えて渡し、戻す。SQLite の入れ子の上限に当たらないように、判定が見ない深さの中身は渡さない
+// 止めるかと、止める文、終了コードは、決まり/まとめ.sql/指紋の入力の確かめ.sql が決める。NUL と片方だけのサロゲートは、SQL を通すと欠けるので、私用領域の字に替えて渡し、戻す。SQLite の入れ子の上限に当たらないように、判定が見ない深さの中身は渡さない
 function check(材料) {
   // make は SQLite を使わないので、compare で止まりを調べるときに読み込む
   const { judgeSync, 字を替える } = createRequire(import.meta.url)('./shared/確かめる.mjs');
@@ -39,7 +39,7 @@ function check(材料) {
   const cut = map(材料, (x) => x);
   const { 替える, 戻す } = 字を替える(cut);
   const sent = map(cut, 替える);
-  const [p] = judgeSync({ rules: path.join(path.dirname(fileURLToPath(import.meta.url)), '決まり/指紋の入力の確かめ.sql'), inputs: { 材料: { 中身: sent } } }).問題;
+  const [p] = judgeSync({ rules: path.join(path.dirname(fileURLToPath(import.meta.url)), '決まり/まとめ.sql/指紋の入力の確かめ.sql'), inputs: { 材料: { 中身: sent } } }).問題;
   if (p) throw new InputError(p.終了, 戻す(p.理由));
 }
 

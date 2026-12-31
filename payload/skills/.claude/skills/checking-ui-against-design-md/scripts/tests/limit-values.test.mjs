@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 共通の決まり 決まり/上限の差.sql と 決まり/上限の案.sql が、根拠のある上限の値を残し、根拠のない値を {値} にすることと、値の要る指摘を、統合、一覧の保存、返事の読み取り、依頼の文で扱えることを確かめる
+// 目的: 共通の決まり 決まり/まとめ.sql/上限の差.sql と 決まり/まとめ.sql/上限の案.sql が、根拠のある上限の値を残し、根拠のない値を {値} にすることと、値の要る指摘を、統合、一覧の保存、返事の読み取り、依頼の文で扱えることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 共通/scripts の 決まり/上限の差.sql、決まり/上限の案.sql、parse-reply.js と、共通/scripts/tests/表/上限の読み取り.sql、helper.mjs が流すスクリプト
+// 読むもの: 共通/scripts の 決まり/まとめ.sql/上限の差.sql、決まり/まとめ.sql/上限の案.sql、parse-reply.js と、共通/scripts/tests/表/上限の読み取り.sql、helper.mjs が流すスクリプト
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -20,7 +20,7 @@ const ask = (rules, inputs) => judgeSync({ rules: path.join(RULES, rules), input
 const addedLimits = (b, a) => ask('tests/表/上限の読み取り.sql', { 対: { 中身: [{ b, a }] } }).上限[0];
 const limitsIn = (s) => addedLimits('', s);
 const evidenceProblem = (e, v, p) => ask('tests/表/上限の読み取り.sql', { 証: { 中身: [{ e, v, p }] } }).理由[0];
-const gate = (before, options, root, limit) => ask('決まり/上限の案.sql', { 件: { 中身: [{ before, options, limit }] }, project: { 値: root } }).結果[0];
+const gate = (before, options, root, limit) => ask('決まり/まとめ.sql/上限の案.sql', { 件: { 中身: [{ before, options, limit }] }, project: { 値: root } }).結果[0];
 const worlds = [];
 after(() => worlds.forEach((w) => w.cleanup()));
 function project() {

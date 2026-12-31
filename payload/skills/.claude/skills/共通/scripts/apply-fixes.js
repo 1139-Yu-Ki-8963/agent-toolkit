@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 画面のファイル 1 つの直しの組(置き換えの組と、CSS を追加する組)のすべての位置を、直す前の中身で決め(字下げだけが違う前の文は、行頭の空白を除いて比べ、後の文の字下げをそろえる)、同じ前の文、重なる前の文、同じオブジェクトの同じキーを見つけ、見つからず --write があるときは、位置の後ろの組から順に当てた全文をファイルに 1 回だけ書く。改行の違い(CRLF と LF)は無視して位置を決め、置き換えた範囲の外の改行は元のまま保ち、後の文の改行は範囲の先頭の行にそろえる。直しの組の json の形は、references/直しの組.schema.json
 // 引数: "<画面のファイルのパス>" "<直しの組の json のパス>" [--write]
-// 読むもの: <画面のファイルのパス>、<直しの組の json のパス>。共通/scripts/決まり/直しの組を読む.sql (読めるか、JSON か、直しの組の配列の形かの合否と、止まるときの文)。共通/scripts/決まり/直しの重なり.sql (組ごとの status、重なり、書くか、終了コード)。書いた中身の読み直しは、共通/scripts/shared/確かめる.mjs の writeChanged(文は 共通/scripts/shared/書いた中身.sql)
+// 読むもの: <画面のファイルのパス>、<直しの組の json のパス>。共通/scripts/決まり/まとめ.sql/直しの組を読む.sql (読めるか、JSON か、直しの組の配列の形かの合否と、止まるときの文)。共通/scripts/決まり/まとめ.sql/直しの重なり.sql (組ごとの status、重なり、書くか、終了コード)。書いた中身の読み直しは、共通/scripts/shared/確かめる.mjs の writeChanged(文は 共通/scripts/shared/まとめ.sql/書いた中身.sql)
 // 書くもの: --write があり、重なりも位置の決まらない組もなく、「書く」の組が 1 つ以上あり、当てたあとの中身が今と違うときだけ <画面のファイルのパス>(書いた直後に読み直し、書くはずだった中身とバイト単位で比べる)。標準出力に {"edits","conflicts","written"} の 1 行の JSON(written は、書いたときだけ true)。終了コード 2 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は重なりも位置の決まらない組もない。1 は conflicts か status が「ない」の組がある。2 は引数か直しの組の json の誤りか、ファイルを読めないか書けないか、書いた中身が、書くはずだった中身と違うか、想定していない誤り
 // 画面のファイルと直しの組の json を読み、画面のファイルを書く
@@ -22,8 +22,8 @@ process.on("uncaughtException", (e) => {
 const args = process.argv.slice(2), write = args.includes("--write"), [filePath, editsPath] = args.filter((a) => a !== "--write");
 // 呼び出しの誤りを、直しの組の重なりの 1 と分けて、終了コード 2 で返す
 if (!filePath || !editsPath || args.length !== (write ? 3 : 2)) { console.error(`使い方: node apply-fixes.js <画面のファイルのパス> <直しの組の json のパス> [--write]\n${止まる文('apply-fixes.js の引数が、画面のファイルのパスと直しの組の json のパスと --write の形でない。', 'もう一度返事をする。')}`); process.exit(2); }
-// 読めないファイルと、JSON でない直しの組と、形の違う組を、直しの組の重なりの 1 と分けて、終了コード 2 で返す。合否と止まるときの文は、決まり/直しの組を読む.sql が決める
-const { 問題: [bad], 出す物: got } = judgeSync({ rules: path.join(__dirname, "決まり/直しの組を読む.sql"), inputs: { 画面: { 値: filePath }, 組: { 値: editsPath } } });
+// 読めないファイルと、JSON でない直しの組と、形の違う組を、直しの組の重なりの 1 と分けて、終了コード 2 で返す。合否と止まるときの文は、決まり/まとめ.sql/直しの組を読む.sql が決める
+const { 問題: [bad], 出す物: got } = judgeSync({ rules: path.join(__dirname, "決まり/まとめ.sql/直しの組を読む.sql"), inputs: { 画面: { 値: filePath }, 組: { 値: editsPath } } });
 if (bad) { console.error(`${bad.場所}\n${止まる文(bad.理由, bad.直し方)}`); process.exit(2); }
 const raw = got.画面, edits = got.組;
 // 指摘の文の改行は LF で、画面のファイルは CRLF のことがあるので、位置は、ファイルの中身も組の文も LF にそろえて決める。組の文の末尾に残った "\r" も除く
@@ -59,10 +59,10 @@ const locate = (e) => { const q = nth(text, e.quote, e.occurrence); const b = q 
 const locInsert = (e) => { const body = e.after.endsWith("\n") ? e.after : e.after + "\n"; let at = text.length, 当たり = 1; if (e.insert_after.trim() !== "") { const ends = []; let p = 0; for (const l of text.split("\n")) { if (l.trim() === e.insert_after.trim()) ends.push(p + l.length); p += l.length + 1; } 当たり = ends.length; if (当たり === 0) return { 当たり }; at = Math.min(ends[0] + 1, text.length); } const lead = at === 0 || text[at - 1] === "\n" ? "" : "\n"; return { 当たり, at: { start: at, end: at, put: lead + body, lead: lead.length } }; };
 // 既に直した組を「変更なし」にするために、文字の並びが、そのままか行頭の空白を除いて、直す前の中身にあるかを返す
 const has = (s) => text.includes(s) || (strip(s).n.trim() !== "" && norm.n.includes(strip(s).n));
-// すべての位置を、どの組も当てる前の中身で決める。位置が決まらない組は、after が中身にあるかも調べる(status は決まり/直しの重なり.sql が決める)。同じ CSS を 2 回追加しないために、追加する組は、after が既に中身にあれば位置を決めない
+// すべての位置を、どの組も当てる前の中身で決める。位置が決まらない組は、after が中身にあるかも調べる(status は決まり/まとめ.sql/直しの重なり.sql が決める)。同じ CSS を 2 回追加しないために、追加する組は、after が既に中身にあれば位置を決めない
 const tried = edits.map((e) => (isInsert(e) ? (has(e.after) ? { 当たり: 0 } : locInsert(e)) : locate(e)));
-// どの組の位置を使うかは、当たった数から直しの重なり.sql が決める
-const rules = path.join(__dirname, "決まり/直しの重なり.sql");
+// どの組の位置を使うかは、当たった数からまとめ.sql/直しの重なり.sql が決める
+const rules = path.join(__dirname, "決まり/まとめ.sql/直しの重なり.sql");
 const 採る = new Set(judgeSync({ rules, inputs: { 組: { 中身: { 当たり: tried.map((t) => t.当たり) } } } }).出す物.採る);
 const found = edits.map((e, idx) => (採る.has(idx) ? { e, idx, ...tried[idx].at } : { e, idx, 後あり: has(e.after) }));
 // 重なりを見つけ、同じ位置の追加する組の順を直しの組の配列の順にするために、位置の決まった組を、位置の始まり、終わり、配列の順の順に並べる
@@ -102,7 +102,7 @@ for (let i = 0; i < out.length; i++) {
   // 値の中の語をキーとしないために、ほかの空白でない文字で、キーが来る場所の印を倒す
   if (top && !/\s/.test(c)) top.expectKey = false;
 }
-// 組ごとの status、重なり(同じ前の文、重なる前の文、同じキー)、書くか、終了コードは、決まり/直しの重なり.sql が決める。キーの名前は、NUL と片方だけのサロゲートが変わらないように hex で渡す
+// 組ごとの status、重なり(同じ前の文、重なる前の文、同じキー)、書くか、終了コードは、決まり/まとめ.sql/直しの重なり.sql が決める。キーの名前は、NUL と片方だけのサロゲートが変わらないように hex で渡す
 const { 出す物: { 判定 } } = judgeSync({ rules, inputs: { 組: { 中身: {
   パス: filePath, 書く指定: write,
   組: live.map((f, i) => ({ 始: f.start, 終: f.end, 後始: regions[i].s, 後終: regions[i].t })),

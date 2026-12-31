@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: scripts/決まり/登録の状態.sql を読む決まりが、形の外れと、JSON でないファイルと、書けない場所で、理由と次にすることを持って止まるかを確かめる
+// 目的: scripts/決まり/まとめ.sql/登録の状態.sql を読む決まりが、形の外れと、JSON でないファイルと、書けない場所で、理由と次にすることを持って止まるかを確かめる
 // 引数: なし
-// 読むもの: scripts/決まり/登録の状態.sql、references/変更の内容.schema.json、stage.mjs
+// 読むもの: scripts/決まり/まとめ.sql/登録の状態.sql、references/変更の内容.schema.json、stage.mjs
 // 書くもの: 一時フォルダの中のテストのファイル。テストの終わりに stage.mjs の後始末(rmSync)が消す
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';

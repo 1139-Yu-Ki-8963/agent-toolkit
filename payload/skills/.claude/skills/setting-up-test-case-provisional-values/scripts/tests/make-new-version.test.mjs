@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: make-new-version.mjs が、決めた値で語「仮-<n>」を置き換え、節の決めた仮の行を書き換え、元の JSON を変えずに、新しい版を「テストケース-<工程>-仮を決めた版-<番号>.json」の名前で、書く中身のフォルダと出力先のフォルダに同じ中身で直接書き、前の版と中身が同じときは書かないことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の make-new-version.mjs と shared/テストケース.sql、このテストの black-box-samples/ の見本(designing-black-box-test-cases の samples/ の JSON の写し)
+// 読むもの: このテストの 1 つ上の make-new-version.mjs と shared/まとめ.sql/テストケース.sql、このテストの black-box-samples/ の見本(designing-black-box-test-cases の samples/ の JSON の写し)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -189,10 +189,10 @@ test('形に外れる決めた値の一覧(中間の JSON)を読む直前に、�
   assert.match(r.stderr, /理由: /);
 });
 
-test('新しい版が shared/テストケース.sql の終了コード 0 に通る', () => {
+test('新しい版が shared/まとめ.sql/テストケース.sql の終了コード 0 に通る', () => {
   const c = setup([[1, '/members/new'], [2, '押す'], [3, '下']], [4]);
   const { o } = load(run(c));
-  const r = spawnSync(process.execPath, [checker, 'shared/テストケース.sql', `元=${o['新しい版のパス']}`], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [checker, 'shared/まとめ.sql/テストケース.sql', `元=${o['新しい版のパス']}`], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
 });
 

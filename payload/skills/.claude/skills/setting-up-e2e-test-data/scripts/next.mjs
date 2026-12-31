@@ -18,10 +18,10 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TABLE = path.join(HERE, '決まり/e2eを動かす.json');
 const skillDir = () => process.env.SETTING_UP_E2E_SKILL_DIR || path.resolve(HERE, '..');
 
-// 合否は 決まり/next.sql が決める。大きすぎて無限大になった数は、null と取り違えないように字にして渡す
+// 合否は 決まり/まとめ.sql/next.sql が決める。大きすぎて無限大になった数は、null と取り違えないように字にして渡す
 function decide(材料) {
   const 中身 = JSON.parse(JSON.stringify(材料, (_, x) => (x === Infinity || x === -Infinity ? String(x) : x)));
-  const { 問題: [p], 出す物 } = judgeSync({ rules: path.join(HERE, '決まり/next.sql'), inputs: { 材料: { 中身 } } });
+  const { 問題: [p], 出す物 } = judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/next.sql'), inputs: { 材料: { 中身 } } });
   if (p) throw new Missing([p.理由]);
   return 出す物;
 }
@@ -89,7 +89,7 @@ const placeFile = (ctx) => path.join(ctx.e2e, 'cases', ctx.stage, 'テストケ�
 export const STEPS = {
   '2-4': {
     script: '../../共通/scripts/shared/確かめる.mjs',
-    args: (c) => [path.join(skillDir(), 'references', '仕組みがある.sql'), `リポジトリ:=${c.app}`],
+    args: (c) => [path.join(skillDir(), 'references', 'まとめ.sql/仕組みがある.sql'), `リポジトリ:=${c.app}`],
     next: { 0: '2-5', 127: '2-8' },
     // 中止の 2 行は、出力の JSON の欄「知らせ」にある(呼び出しの誤りは標準エラー)
     stopText: (c, r) => tryJson(r.stdout)?.['知らせ'] ?? lines(r.stderr),
@@ -117,8 +117,8 @@ export const STEPS = {
     next: { 0: '5-1' },
   },
   '5-5': {
-    script: '../../共通/scripts/shared/書き出す.mjs', name: '書き出す.mjs 決まり/check-users-env.sql',
-    args: (c) => ['決まり/check-users-env.sql', '--事実', '../../共通/scripts/環境の応答.mjs', '見る:=すべて', `e2e:=${c.e2e}`, `下書き=${c.file('準備情報.json', '5-1')}`, `元:=${c.casesAbs}`],
+    script: '../../共通/scripts/shared/書き出す.mjs', name: '書き出す.mjs 決まり/まとめ.sql/check-users-env.sql',
+    args: (c) => ['決まり/まとめ.sql/check-users-env.sql', '--事実', '../../共通/scripts/環境の応答.mjs', '見る:=すべて', `e2e:=${c.e2e}`, `下書き=${c.file('準備情報.json', '5-1')}`, `元:=${c.casesAbs}`],
     read: (c, r, j) => {
       if (!j) return;
       c.set('利用者の確かめの結果', j.users);
@@ -141,13 +141,13 @@ export const STEPS = {
   },
   '6-5': {
     script: '../../共通/scripts/shared/書き出す.mjs',
-    args: (c) => ['決まり/write-test-data-plan.sql', '--確かめ', '下書き=../references/テストデータの計画.schema.json:../../共通/references/準備の3つのJSON.sql', `下書き=${c.file('テストデータの計画の下書き.json', '6-4')}`, `フォルダ:=${c.e2e}`, `工程:=${c.stage}`, `控え:=${c.tmpFile('この実行で書いたファイル.json')}`],
+    args: (c) => ['決まり/まとめ.sql/write-test-data-plan.sql', '--確かめ', '下書き=../references/テストデータの計画.schema.json:../../共通/references/まとめ.sql/準備の3つのJSON.sql', `下書き=${c.file('テストデータの計画の下書き.json', '6-4')}`, `フォルダ:=${c.e2e}`, `工程:=${c.stage}`, `控え:=${c.tmpFile('この実行で書いたファイル.json')}`],
     read: (c, r) => compareLines(c, r.stdout),
     next: { 0: '7-1', 4: '6-6' },
   },
   '6-7': {
     script: '../../共通/scripts/shared/書き出す.mjs',
-    args: (c) => ['決まり/write-test-data-plan.sql', '--確かめ', '下書き=../references/テストデータの計画.schema.json:../../共通/references/準備の3つのJSON.sql', `下書き=${c.file('テストデータの計画の下書き.json', '6-4')}`, `フォルダ:=${c.e2e}`, `工程:=${c.stage}`, `控え:=${c.tmpFile('この実行で書いたファイル.json')}`, 'yes:=1'],
+    args: (c) => ['決まり/まとめ.sql/write-test-data-plan.sql', '--確かめ', '下書き=../references/テストデータの計画.schema.json:../../共通/references/まとめ.sql/準備の3つのJSON.sql', `下書き=${c.file('テストデータの計画の下書き.json', '6-4')}`, `フォルダ:=${c.e2e}`, `工程:=${c.stage}`, `控え:=${c.tmpFile('この実行で書いたファイル.json')}`, 'yes:=1'],
     read: (c, r) => compareLines(c, r.stdout),
     next: { 0: '7-1' },
   },
@@ -177,13 +177,13 @@ export const STEPS = {
   },
   '7-9': {
     script: '../../共通/scripts/shared/書き出す.mjs',
-    args: (c) => ['決まり/write-prep-decision-files.sql', `決定=${c.file('準備のファイルの決定.json', '7-5')}`, `フォルダ:=${c.e2e}`, `控え:=${c.tmpFile('この実行で書いたファイル.json')}`],
+    args: (c) => ['決まり/まとめ.sql/write-prep-decision-files.sql', `決定=${c.file('準備のファイルの決定.json', '7-5')}`, `フォルダ:=${c.e2e}`, `控え:=${c.tmpFile('この実行で書いたファイル.json')}`],
     read: (c, r, j) => mergeObject(c, j, r.stdout),
     next: { 0: '7-12', 4: '7-10' },
   },
   '7-11': {
     script: '../../共通/scripts/shared/書き出す.mjs',
-    args: (c) => ['決まり/write-prep-decision-files.sql', `決定=${c.file('準備のファイルの決定.json', '7-5')}`, `フォルダ:=${c.e2e}`, `控え:=${c.tmpFile('この実行で書いたファイル.json')}`, 'yes:=1'],
+    args: (c) => ['決まり/まとめ.sql/write-prep-decision-files.sql', `決定=${c.file('準備のファイルの決定.json', '7-5')}`, `フォルダ:=${c.e2e}`, `控え:=${c.tmpFile('この実行で書いたファイル.json')}`, 'yes:=1'],
     read: (c, r, j) => mergeObject(c, j, r.stdout),
     next: { 0: '7-12' },
   },

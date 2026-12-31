@@ -13,7 +13,7 @@ const { 止まる文 } = require('../../共通/scripts/shared/止まる文.mjs')
 const os = require('os');
 const nodePath = require('path');
 // シナリオの決まり。欄(業務とドメイン)と、外れと、次にすることを返す
-const scenarioRules = (obj, root) => judgeSync({ rules: nodePath.join(__dirname, '決まり', 'シナリオの決まり.sql'), inputs: { 対象: { 中身: obj }, 根: { 値: root } } }).出す物;
+const scenarioRules = (obj, root) => judgeSync({ rules: nodePath.join(__dirname, '決まり', 'まとめ.sql/シナリオの決まり.sql'), inputs: { 対象: { 中身: obj }, 根: { 値: root } } }).出す物;
 
 const SCENARIO_ORDER = ['ID', '名前', '種類', '業務', 'ドメイン', '担い手', '流れ', '始まりの状態', '期待する業務の結果', '出典', '仮の番号', 'シナリオ文', '要素', '区分', '受け渡すデータ', '条件', '条件の文', '業務の結果', '前のシナリオ', '次のシナリオ', '出典の区分', '覆うもの'];
 // AI が書く、工程ごとの欄(結合は 区分 と 受け渡すデータ、総合は 条件 と 業務の結果 と 前のシナリオ と 次のシナリオ)と、全工程の欄 シナリオ文 と 出典の区分(結合は必須。総合は、書かないときは「業務の資料」)
@@ -27,16 +27,16 @@ const fail = (code, reason, next) => {
 const stops = (name, value) => {
   const { 替える, 戻す: restore } = 字を替える(value);
   const sent = 替える(value);
-  return judgeSync({ rules: nodePath.join(__dirname, '決まり', 'シナリオを書く止まる文.sql'), inputs: { [name]: { 中身: sent } } }).問題.map((p) => ({ ...p, 理由: restore(p.理由), 直し方: restore(p.直し方) }));
+  return judgeSync({ rules: nodePath.join(__dirname, '決まり', 'まとめ.sql/シナリオを書く止まる文.sql'), inputs: { [name]: { 中身: sent } } }).問題.map((p) => ({ ...p, 理由: restore(p.理由), 直し方: restore(p.直し方) }));
 };
-// 形のファイルの確かめと、形で書けない決まり(決まり/シナリオの確かめ.sql)を通し、外れを 1 件 1 行の配列で返す。root は、出典の相対パスを解くフォルダ
+// 形のファイルの確かめと、形で書けない決まり(決まり/まとめ.sql/シナリオの確かめ.sql)を通し、外れを 1 件 1 行の配列で返す。root は、出典の相対パスを解くフォルダ
 const validateFile = (jsonPath, { root } = {}) => {
   const rules = (f) => nodePath.join(__dirname, '決まり', f);
   let shape;
-  try { shape = judgeSync({ rules: rules('形だけ.sql'), schemas: { 中身: nodePath.join(__dirname, '..', 'references', 'シナリオの JSON の形.schema.json') }, inputs: { 中身: { パス: jsonPath } } }).問題; }
+  try { shape = judgeSync({ rules: rules('まとめ.sql/形だけ.sql'), schemas: { 中身: nodePath.join(__dirname, '..', 'references', 'シナリオの JSON の形.schema.json') }, inputs: { 中身: { パス: jsonPath } } }).問題; }
   catch (e) { return [e.message]; }
   const inputs = { 元: { 中身: JSON.parse(fs.readFileSync(jsonPath, 'utf8')) }, 元の外れ: { 中身: shape.map((p) => `${p.場所}: ${p.理由}`) }, スキルのフォルダ: { 値: nodePath.dirname(__dirname) }, ...(root === undefined ? {} : { 作業: { 値: root } }) };
-  return judgeSync({ rules: rules('シナリオの確かめ.sql'), inputs }).出す物.行;
+  return judgeSync({ rules: rules('まとめ.sql/シナリオの確かめ.sql'), inputs }).出す物.行;
 };
 // ID と仮の番号は、「SC-003」のように、数字でない接頭辞とハイフンに数字が続く形なので、数字だけを取り出す
 const num = (id) => Number(String(id).replace(/^\D+-/, ''));
@@ -63,7 +63,7 @@ async function main() {
     const names = fs.readdirSync(partsDir).filter((f) => /^シナリオの部分-\d+\.json$/.test(f)).sort((a, b) => parseInt(a.replace(/\D+/, ''), 10) - parseInt(b.replace(/\D+/, ''), 10));
     args.push(...names.map((f) => require('path').join(partsDir, f)));
   }
-  const [usage] = judgeSync({ rules: nodePath.join(__dirname, '決まり', 'シナリオを書く引数.sql'), inputs: { 引数: { 中身: { 数: args.length, 工程: args[1], 前: prevPath, 部分: partsDir } } } }).問題;
+  const [usage] = judgeSync({ rules: nodePath.join(__dirname, '決まり', 'まとめ.sql/シナリオを書く引数.sql'), inputs: { 引数: { 中身: { 数: args.length, 工程: args[1], 前: prevPath, 部分: partsDir } } } }).問題;
   if (usage) fail(2, usage.理由, usage.直し方);
   const [outPath, stage, ...partPaths] = args;
   const prev = prevPath ? readJson(prevPath, '前の回の JSON') : null;
@@ -77,8 +77,8 @@ async function main() {
   const scope = parts.map((p) => p['確かめる範囲']).find((s) => typeof s === 'string' && s.trim() !== '') || '';
   const 定義 = one('入力の定義');
   const places = one('確定した置き場') || [];
-  // 部分の外れ(欠け、key と名前の重なり、無い key、足りない箇所の行のない網羅)は、決まり/部分の束ね方.sql が全部決める
-  const [bundle] = judgeSync({ rules: nodePath.join(__dirname, '決まり', '部分の束ね方.sql'), inputs: { 部分: { 中身: parts }, 前: { 中身: prev } } }).問題;
+  // 部分の外れ(欠け、key と名前の重なり、無い key、足りない箇所の行のない網羅)は、決まり/まとめ.sql/部分の束ね方.sql が全部決める
+  const [bundle] = judgeSync({ rules: nodePath.join(__dirname, '決まり', 'まとめ.sql/部分の束ね方.sql'), inputs: { 部分: { 中身: parts }, 前: { 中身: prev } } }).問題;
   if (bundle) fail(bundle.終了, bundle.理由, bundle.直し方);
   const designated = [定義['業務の名前']];
   // 読んだファイルは、部分の番号 1(確定した置き場の全部)の並びを使う
@@ -109,7 +109,7 @@ async function main() {
   };
 
   // ---- シナリオ: ID を振る ----
-  // 業務は定義に渡された業務の名前、ドメインは 決まり/シナリオの決まり.sql の欄が出典のファイルから取る
+  // 業務は定義に渡された業務の名前、ドメインは 決まり/まとめ.sql/シナリオの決まり.sql の欄が出典のファイルから取る
   const filesOf = (kind) => [...new Set(places.filter((p) => p['種類'] === kind).map((p) => p['ファイル']))];
   const allFilesForBusiness = filesOf('業務の資料');
   const detailPaths = filesOf('詳細設計');
@@ -130,7 +130,7 @@ async function main() {
     const text = JSON.stringify([raw['名前'], raw['流れ'], raw['始まりの状態'], raw['期待する業務の結果'], raw['担い手'], raw['シナリオ文'], raw['受け渡すデータ'], raw['条件'], raw['業務の結果'], raw['要素'], raw['条件の文']]);
     for (const [k, n] of labelNum) if (text.includes(JSON.stringify(k).slice(1, -1))) used.add(n);
     const body = relabel({ ID: id, 名前: raw['名前'], 種類: raw['種類'], 担い手: raw['担い手'], 流れ: raw['流れ'], 始まりの状態: raw['始まりの状態'], 期待する業務の結果: raw['期待する業務の結果'], 出典: raw['出典'], ...Object.fromEntries(EXTRA_FIELDS.filter((k) => raw[k] !== undefined).map((k) => [k, raw[k]])) });
-    // 結合は、出典の区分を埋めない(書かれていないときは、決まり/シナリオの確かめ.sql が外れにする)
+    // 結合は、出典の区分を埋めない(書かれていないときは、決まり/まとめ.sql/シナリオの確かめ.sql が外れにする)
     if (stage === '総合' && body['出典の区分'] === undefined) body['出典の区分'] = '業務の資料';
     // シナリオの中で見つけた順によらず、同じ入力から同じ JSON を書く
     body['仮の番号'] = [...used].sort((a, b) => a - b);
@@ -187,8 +187,8 @@ async function main() {
   const coverage = [];
   const missing = [];
   const findings = new Map();
-  // 覆うシナリオがあるか(網羅の ○ と ×)は、決まり/網羅の判定.sql が決める
-  const marks = judgeSync({ rules: nodePath.join(__dirname, '決まり', '網羅の判定.sql'), inputs: { 数: { 中身: [...cover.values()].map((r) => r['シナリオ'].length) } } }).出す物.結果;
+  // 覆うシナリオがあるか(網羅の ○ と ×)は、決まり/まとめ.sql/網羅の判定.sql が決める
+  const marks = judgeSync({ rules: nodePath.join(__dirname, '決まり', 'まとめ.sql/網羅の判定.sql'), inputs: { 数: { 中身: [...cover.values()].map((r) => r['シナリオ'].length) } } }).出す物.結果;
   let rowNo = 0;
   for (const row of cover.values()) {
     // 覆うシナリオを、書いた順によらず ID の順に並べて、同じ入力から同じ JSON を書く
@@ -288,7 +288,7 @@ async function main() {
   const cIds = assignIdentities(out['節']['読んだ範囲']['候補'], '候補');
   out['節']['読んだ範囲']['候補'] = out['節']['読んだ範囲']['候補'].map((r, i) => withFirst({ ...r, 識別: cIds[i] }, ['番号', '識別']));
   // 引用は、共通の決まりが、業務の資料の行から作る。読めない行は、決まりが外れにする
-  const quotes = judgeSync({ rules: nodePath.join(__dirname, '../../共通/scripts/決まり/指摘の引用.sql'), inputs: { 指摘: { 中身: out['節']['業務の資料への指摘'] }, 探す: { 中身: [root] }, 文: { 中身: { 前: '指摘 ', 後: '(引用を作れない。--root で業務の資料の基準のフォルダを渡す)' } } } });
+  const quotes = judgeSync({ rules: nodePath.join(__dirname, '../../共通/scripts/決まり/まとめ.sql/指摘の引用.sql'), inputs: { 指摘: { 中身: out['節']['業務の資料への指摘'] }, 探す: { 中身: [root] }, 文: { 中身: { 前: '指摘 ', 後: '(引用を作れない。--root で業務の資料の基準のフォルダを渡す)' } } } });
   const quoted = out['節']['業務の資料への指摘'].map((r, i) => ({ ...r, 引用: quotes.出す物.引用[i] || '' }));
   const [noQuote] = stops('外れ', { 形: '引用', 行: quotes.問題.map((x) => x.理由) });
   if (noQuote) fail(noQuote.終了, noQuote.理由, noQuote.直し方);

@@ -101,11 +101,11 @@ export async function listTablesFromDb(info) {
   // コマンドは、JSON として読めた配列だけを使う
   let argv = null;
   if (field) try { argv = JSON.parse(command); } catch { /* 配列でないときは、決まりが理由を返す */ }
-  // 取り直せるかは、決まり 決まり/DBの接続.sql が、DB のコマンドを動かす前に決める。NUL と片方だけのサロゲートは、字にない私用領域の字に替えて渡し、戻す
+  // 取り直せるかは、決まり 決まり/まとめ.sql/DBの接続.sql が、DB のコマンドを動かす前に決める。NUL と片方だけのサロゲートは、字にない私用領域の字に替えて渡し、戻す
   const name = `${kind}`;
   const { 替える: send, 戻す } = 字を替える(name);
   const 接 = { 種類: typeof kind === 'string' ? send(kind) : null, 名: send(name), 欄: field ? String(field) : null, 型: Array.isArray(argv) ? argv.map((x) => typeof x) : null };
-  const { 結果 } = judgeSync({ rules: fileURLToPath(new URL('./決まり/DBの接続.sql', import.meta.url)), inputs: { 接: { 中身: 接 } } }).出す物;
+  const { 結果 } = judgeSync({ rules: fileURLToPath(new URL('./決まり/まとめ.sql/DBの接続.sql', import.meta.url)), inputs: { 接: { 中身: 接 } } }).出す物;
   if (結果.skip) return 結果;
   if (結果.error) {
     return { error: 戻す(結果.error) };
@@ -115,8 +115,8 @@ export async function listTablesFromDb(info) {
   if (!fs.existsSync(dataTs)) return { error: `${dataTs} がない` };
   try {
     const mod = await import(pathToFileURL(path.resolve(dataTs)).href);
-    // listColumns を持つかの合否と理由は、決まり 決まり/表の一覧の部品の形.sql が決める
-    const { 結果: 部品 } = judgeSync({ rules: fileURLToPath(new URL('./決まり/表の一覧の部品の形.sql', import.meta.url)), inputs: { 部品: { 中身: { 道: dataTs, 型: typeof mod.listColumns } } } }).出す物;
+    // listColumns を持つかの合否と理由は、決まり 決まり/まとめ.sql/表の一覧の部品の形.sql が決める
+    const { 結果: 部品 } = judgeSync({ rules: fileURLToPath(new URL('./決まり/まとめ.sql/表の一覧の部品の形.sql', import.meta.url)), inputs: { 部品: { 中身: { 道: dataTs, 型: typeof mod.listColumns } } } }).出す物;
     if (部品.error) return 部品;
     return { names: Object.keys(mod.listColumns(conn)) };
   } catch (e) { return { error: `DB の表の一覧を取り直せない(${String(e.message ?? e).split('\n')[0].slice(0, 200)})` }; }
@@ -147,7 +147,7 @@ export const bare = (v) => String(v ?? '').trim().replace(/^`(.*)`$/u, '$1').tri
 // ファイルのコード(注記を除いた字)が、名前を書き出す(export の const、let、function、async function か、export { … } の中の名前)かを見る。
 export const exports = (code, name) => new RegExp(`\\bexport\\s+(?:const|let|var|(?:async\\s+)?function\\*?)\\s+${name}\\b|\\bexport\\s*\\{[^}]*\\b${name}\\b[^}]*\\}`).test(code);
 
-// 決まり 準備の検査/counts.sql に渡す事実。automating-e2e-test-execution と、2 つの準備のスキルが使う。引数は counts.json、試しを全件実行したときの report.json、準備情報.json のパス。
+// 決まり 準備の検査/まとめ.sql/counts.sql に渡す事実。automating-e2e-test-execution と、2 つの準備のスキルが使う。引数は counts.json、試しを全件実行したときの report.json、準備情報.json のパス。
 // DB がファイルでない(データ.counting.dbFile が「なし」)ときだけ、コマンドで取り直した表の一覧({ names }、{ error }、{ skip } のどれか)を返す。3 つのどれかを読めないときは、コマンドを動かさない。時刻と DB のファイルの表の一覧は、決まりが読む
 export async function countFacts(...files) {
   const [counts, run, info] = files.map((p) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; } });

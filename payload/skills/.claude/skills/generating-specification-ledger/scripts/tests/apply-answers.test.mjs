@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: apply-answers.mjs が、人の答え(ユーザー確認の選択肢、番号付きの一覧の答え、組ごとの答え)を、承認は approval の表に追記だけで残し(承認した中身のハッシュを持つ)、承認したつながりは両端の指紋と approval_id を添えてつながりの表に書き、却下は残して聞き直さず、「今は決めない」は pending に残して今の回で聞き直さず、「同じ仕様」と承認した記載は前の番号を引き継ぎ、読めない答えの候補だけを残して、その番号を標準出力に出すことを確かめる
 // 引数: なし
-// 読むもの: ../apply-answers.mjs と、見本の準備と結果の確かめに使う ../decide-marks.mjs、../find-unanswered-items.mjs、../find-unlinked-groups.mjs、../check-link-proposals.mjs、../collect-proposals.mjs、../decide-ask-mode.mjs、../決まり/make-answer-html.sql、../write-ledger.mjs、../parse-sources.mjs、../assign-spec-numbers.mjs、../link-by-number.mjs
+// 読むもの: ../apply-answers.mjs と、見本の準備と結果の確かめに使う ../decide-marks.mjs、../find-unanswered-items.mjs、../find-unlinked-groups.mjs、../check-link-proposals.mjs、../collect-proposals.mjs、../decide-ask-mode.mjs、../決まり/まとめ.sql/make-answer-html.sql、../write-ledger.mjs、../parse-sources.mjs、../assign-spec-numbers.mjs、../link-by-number.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';

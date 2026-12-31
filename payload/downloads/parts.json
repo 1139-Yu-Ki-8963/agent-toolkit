@@ -9,52 +9,52 @@
    "0831479b"
   ],
   "skill-checking-design-document-for-ai-input": [
-   54240,
-   "aeafa8d0"
+   51940,
+   "9484083f"
   ],
   "skill-checking-detailed-design-against-basic-design": [
-   101282,
-   "2f3d7687"
+   94936,
+   "c855ccb3"
   ],
   "common": [
-   711044,
-   "653a7186"
+   618138,
+   "3f72e775"
   ],
   "skill-generating-specification-ledger": [
-   97260,
-   "ac856a97"
+   87830,
+   "f23f42d8"
   ],
   "skill-reconciling-specification-layers": [
-   81982,
-   "cbafa121"
+   78560,
+   "8644cfc8"
   ],
   "skill-reporting-repository-design-inventory": [
-   98828,
-   "c76af893"
+   88999,
+   "55a8df3f"
   ],
   "skill-generating-e2e-users-template": [
-   67393,
-   "5bd5bf97"
+   63245,
+   "1520030c"
   ],
   "skill-setting-up-e2e-test-harness": [
-   269957,
-   "5f456b72"
+   255707,
+   "3232367e"
   ],
   "skill-reporting-measured-screen-appearance": [
-   78036,
-   "333eb4e4"
+   67263,
+   "e94cc712"
   ],
   "skill-generating-design-decision-record": [
-   201365,
-   "05d31bae"
+   181051,
+   "e20abb27"
   ],
   "skill-generating-design-md-and-system-html": [
-   190633,
-   "8f9804b5"
+   174947,
+   "6f476e3f"
   ],
   "skill-setting-up-design-md-lint-hook": [
-   66201,
-   "732a72ba"
+   57820,
+   "edf87e09"
   ],
   "tool-eta": [
    6743,
@@ -65,16 +65,16 @@
    "1a67032e"
   ],
   "skill-checking-ui-against-design-md": [
-   275972,
-   "4b3ee8b7"
+   247082,
+   "0122ecb1"
   ],
   "skill-fixing-ui-against-design-md": [
-   142495,
-   "16e5394a"
+   129717,
+   "23d9add3"
   ],
   "skill-recording-screen-changes": [
-   87959,
-   "07036106"
+   84230,
+   "ea24f62b"
   ],
   "tool-acorn": [
    59537,
@@ -93,68 +93,68 @@
    "e932922d"
   ],
   "skill-checking-ui-accessibility-with-axe-core": [
-   68497,
-   "a987cb8e"
+   64949,
+   "6e5f1339"
   ],
   "skill-reconciling-ui-screenshots": [
-   80294,
-   "8495a8ed"
+   70659,
+   "55f98833"
   ],
   "skill-managing-design-md-rules-from-review-findings": [
-   76346,
-   "26ec029a"
+   68789,
+   "eadaf23a"
   ],
   "skill-managing-test-input-definition": [
-   63562,
-   "86611d05"
+   59976,
+   "c189dd77"
   ],
   "skill-designing-business-flow-test-scenarios": [
-   214074,
-   "f176a7e2"
+   195798,
+   "7187be26"
   ],
   "skill-designing-black-box-test-cases": [
-   224265,
-   "6b1f1c89"
+   210340,
+   "3ddb6739"
   ],
   "skill-setting-up-test-case-provisional-values": [
-   84232,
-   "023d9a76"
+   72828,
+   "3ef8f0c8"
   ],
   "skill-setting-up-e2e-test-data": [
-   255462,
-   "b5d8bc84"
+   232049,
+   "1e144a50"
   ],
   "skill-automating-e2e-test-execution": [
-   270668,
-   "e21f1bd6"
+   230151,
+   "830dbb5d"
   ],
   "skill-checking-ui-breakage": [
-   389491,
-   "a8374ae9"
+   353570,
+   "5742db6a"
   ],
   "skill-fixing-ui-breakage": [
-   43255,
-   "3e01a4e6"
+   42195,
+   "6d133c41"
   ],
   "skill-checking-ui-alignment": [
-   201002,
-   "349a83ce"
+   187670,
+   "60a3178c"
   ],
   "skill-fixing-ui-alignment": [
-   44323,
-   "742eed89"
+   43095,
+   "87112f2e"
   ],
   "shared": [
    11092,
    "d4694ebd"
   ],
   "skill-managing-textlint-banned-words": [
-   65504,
-   "55766769"
+   56039,
+   "39b1bfb7"
   ],
   "skill-reporting-textlint-findings": [
-   35914,
-   "cb06bd5e"
+   35473,
+   "b6ffc0a8"
   ],
   "skill-checking-text-with-rules": [
    22990,
@@ -193,20 +193,20 @@
    "960ba782"
   ],
   "skill-triaging-sessions": [
-   27293,
-   "967d77b0"
+   31951,
+   "5cdb9d51"
   ],
   "skill-reporting-daily-results": [
-   33332,
-   "50e8ef81"
+   32371,
+   "e4b5ce0a"
   ],
   "skill-converting-mermaid-md-to-html": [
-   44720,
-   "5681e71c"
+   43841,
+   "42109678"
   ],
   "skill-generating-handover-page": [
-   58223,
-   "673a7977"
+   54488,
+   "40c6d9df"
   ],
   "rules-commit-and-pr-writing": [
    2108,
@@ -922,13 +922,13 @@
      "スキル"
     ],
     [
-     "shared",
-     "agent-toolkit/shared/4f50396f/",
+     "skill-triaging-sessions",
+     "agent-toolkit/skills/triaging-sessions/",
      "スキル"
     ],
     [
-     "skill-triaging-sessions",
-     "agent-toolkit/skills/triaging-sessions/",
+     "common",
+     "agent-toolkit/skills/共通/",
      "スキル"
     ]
    ]

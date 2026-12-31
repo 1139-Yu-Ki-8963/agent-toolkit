@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり/前提の確かめ.sql の、e2e/ がないとき、必要なファイルがないとき、準備の検査に合格していないとき、調べるスキルの結果がないときの終了コード 1 と案内(setting-up-e2e-test-harness、reporting-repository-design-inventory)、補った版でないいちばん新しい結果を選ぶこと、元の結果の指紋の書き出しを確かめる
+// 目的: 決まり/まとめ.sql/前提の確かめ.sql の、e2e/ がないとき、必要なファイルがないとき、準備の検査に合格していないとき、調べるスキルの結果がないときの終了コード 1 と案内(setting-up-e2e-test-harness、reporting-repository-design-inventory)、補った版でないいちばん新しい結果を選ぶこと、元の結果の指紋の書き出しを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ../決まり/前提の確かめ.sql
+// 読むもの: ../決まり/まとめ.sql/前提の確かめ.sql
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -14,7 +14,7 @@ import { prerequisites } from './augmented-base.mjs';
 import { packInventory } from '../../../共通/scripts/inventory-file.mjs';
 import { sampleInventory } from '../make-sample.mjs';
 
-// 決まり/前提の確かめ.sql が e2e/ の下にあることを確かめるファイル
+// 決まり/まとめ.sql/前提の確かめ.sql が e2e/ の下にあることを確かめるファイル
 const NEED = ['e2e.config.ts', 'lib/run-e2e.mjs', 'lib/users.mjs', 'lib/auth.setup.e2e.ts', 'info/準備情報.json', 'info/記録.json', 'node_modules/e2e/package.json'];
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), '前提の確かめ-'));
 process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));

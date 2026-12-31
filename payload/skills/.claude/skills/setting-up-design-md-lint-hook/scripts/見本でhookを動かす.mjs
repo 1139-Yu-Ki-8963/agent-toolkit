@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: step 6-1 の決まり 決まり/verify-hook.sql が決めた見本のファイルを書き、hook の検査のスクリプトを見本と CSS ごとに動かして、終了コードと標準エラーの文を返す。見本は、終わりにフォルダごと消す。合否は決まりが決める
+// 目的: step 6-1 の決まり 決まり/まとめ.sql/verify-hook.sql が決めた見本のファイルを書き、hook の検査のスクリプトを見本と CSS ごとに動かして、終了コードと標準エラーの文を返す。見本は、終わりにフォルダごと消す。合否は決まりが決める
 // 引数: なし(部品。書き出す.mjs の「--事実 見本でhookを動かす.mjs」が、default の関数を呼ぶ)
 // 読むもの: <プロジェクト>/.design-md-lint/ の runner.json と check-file.mjs、値と規則の JSON、プロジェクトの css と scss のファイル(node_modules などのフォルダを除く)
 // 書くもの: <プロジェクト>/.design-md-lint/samples/ の下の見本(終わりに消す)
@@ -21,7 +21,7 @@ export default ({ プロジェクト: project, 出力 }, base, paths) => {
   const dir = path.join(project, '.design-md-lint');
   if (!fs.existsSync(path.join(dir, 'runner.json'))) stop(`${dir}/runner.json がない。`, 'スキルをもう一度最初から実行する。', 2);
   const form = (name) => path.join(HERE, '..', 'references', `${name}.schema.json`);
-  const plan = judgeSync({ rules: path.join(HERE, '決まり/verify-hook.sql'), schemas: { runner: form('runner'), 値: form('値') }, inputs: { プロジェクト: { 値: project }, 出力: { 値: 出力 }, runner: { パス: paths.runner }, 値: { パス: paths.値 } } });
+  const plan = judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/verify-hook.sql'), schemas: { runner: form('runner'), 値: form('値') }, inputs: { プロジェクト: { 値: project }, 出力: { 値: 出力 }, runner: { パス: paths.runner }, 値: { パス: paths.値 } } });
   if (plan.問題.length) return {};
   const check = (name, file) => {
     const r = spawnSync(process.execPath, [path.join(dir, 'check-file.mjs')], { input: JSON.stringify({ tool_name: 'Write', tool_input: { file_path: file }, cwd: project }), encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: project } });

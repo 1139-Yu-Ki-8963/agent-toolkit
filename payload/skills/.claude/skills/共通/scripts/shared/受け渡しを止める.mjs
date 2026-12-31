@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: スキルどうしで受け渡す JSON の読み書きと、止まるときの表示。合否と、止まるときの文と、外れの行は、決まりの .sql(受け渡しの止め.sql ほか)が決め、ここは材料を渡して、表示をする。直しを書く.mjs と、fixing-ui-against-design-md の append-skip-list.mjs が使う
+// 目的: スキルどうしで受け渡す JSON の読み書きと、止まるときの表示。合否と、止まるときの文と、外れの行は、決まりの .sql(まとめ.sql/受け渡しの止め.sql ほか)が決め、ここは材料を渡して、表示をする。直しを書く.mjs と、fixing-ui-against-design-md の append-skip-list.mjs が使う
 // 引数: なし(部品)
 // 読むもの: 呼ぶ側が渡した JSON と、スキルの references/<形の名前>.schema.json
 // 書くもの: 呼ぶ側が渡したパス(writeBytes)
@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { judgeSync, runShape, writeChanged, 字を替える } from './確かめる.mjs';
 import { 止まる文 } from './止まる文.mjs';
 
-const RULES = fileURLToPath(new URL('../決まり/受け渡しの止め.sql', import.meta.url));
+const RULES = fileURLToPath(new URL('../決まり/まとめ.sql/受け渡しの止め.sql', import.meta.url));
 const AGAIN_REPLY = 'もう一度返事をする。';
 
 // 止まる理由と次にすることを持つ誤り
@@ -66,7 +66,7 @@ export function readChecked(file, schema, options) {
   mustFit(file, schema, options);
   return value;
 }
-// 中身が今と同じときは書かずに false。書けないときと、読み直した中身が違うときの文は 書いた中身.sql が決める
+// 中身が今と同じときは書かずに false。書けないときと、読み直した中身が違うときの文は まとめ.sql/書いた中身.sql が決める
 export function writeBytes(file, body) {
   try { return writeChanged(file, body); } catch (e) { if (!e.reason) throw e; throw new Trouble(e.code, e.reason, e.next); }
 }

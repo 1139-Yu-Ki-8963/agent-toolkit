@@ -6,9 +6,9 @@
 // 終了コード: 動作ごと(下の各動作の「終了コード」の行)。知らない動作は 2
 // 2 つ以上の step が使う理由: 引数の違い
 // 動作ごとの引数と終了コード:
-//   inspect: テストケースの JSON を読み、shared/テストケース.sql で形を確かめ、工程、行の ID、元の JSON の絶対パス、場所の JSON のパス、テストベースを JSON で出す。テストケースの JSON は書き換えない
+//   inspect: テストケースの JSON を読み、shared/まとめ.sql/テストケース.sql で形を確かめ、工程、行の ID、元の JSON の絶対パス、場所の JSON のパス、テストベースを JSON で出す。テストケースの JSON は書き換えない
 //     引数: "<テストケースの JSON のパス>" "<アプリのリポジトリのパス>"
-//     終了コード: 0 は進めてよい。1 は形が shared/テストケース.sql の決めた形と違うか、行が 0 行。2 は呼び出しの誤り(JSON のパスが「なし」のときを含む)か、読めないか、アプリのリポジトリが git のリポジトリでない
+//     終了コード: 0 は進めてよい。1 は形が shared/まとめ.sql/テストケース.sql の決めた形と違うか、行が 0 行。2 は呼び出しの誤り(JSON のパスが「なし」のときを含む)か、読めないか、アプリのリポジトリが git のリポジトリでない
 //   place: 元のテストケースの JSON の形を確かめ、違反がないときだけ、元の JSON の絶対パスを持つ場所の JSON を e2e のフォルダに書く。--compare のときは、書かずに今の中身と比べた結果を出す。--ask のときは、中身が同じなら書かず、ないなら書き、この実行の前からあり中身が違うときは、書かずに「上書きするファイル: <パス>」を出して終了コード 4 で終わる
 //     引数: [--compare か --ask] "<元のテストケースの JSON のパス>" "<e2e のフォルダ>"(引数なしの形は、上書きしてよいと決まったあとに書く)
 //     終了コード: 0 は違反なし(--ask では、同じで書かなかったか、なかったので書いた)。1 は違反あり。2 は呼び出しの誤りか、読めないか書けない。4 は --ask で、場所の JSON がこの実行の前からあり中身が違う(書いていない)
@@ -39,7 +39,7 @@ import { tryFileOwner, tryUnknown } from '../../共通/scripts/e2e-layout.mjs';
 import { 止まる文 } from '../../共通/scripts/shared/止まる文.mjs';
 
 // 準備の JSON の、形の外れと行をまたぐ外れ。同じ決まりを、人が打つときは 確かめる.mjs に渡す
-const setupErrors = (name, obj) => judgeSync({ rules: fileURLToPath(new URL('../references/準備の外れ.sql', import.meta.url)), inputs: { 中身: { 中身: obj }, 形: { 値: fileURLToPath(new URL(`../references/${encodeURIComponent(name)}.schema.json`, import.meta.url)) } } }).問題.map((p) => {
+const setupErrors = (name, obj) => judgeSync({ rules: fileURLToPath(new URL('../references/まとめ.sql/準備の外れ.sql', import.meta.url)), inputs: { 中身: { 中身: obj }, 形: { 値: fileURLToPath(new URL(`../references/${encodeURIComponent(name)}.schema.json`, import.meta.url)) } } }).問題.map((p) => {
   if (p.終了 === 2) throw new Error(p.理由);
   return p.場所 === null ? p.理由 : `${p.場所}: ${p.理由}`;
 });
@@ -50,17 +50,17 @@ function 替える(text, other) {
   return { sent: send(text), 戻す };
 }
 
-// 突き合わせの決定の JSON を使えるかを references/突き合わせの決定.sql に決めさせる。使えないときは {終了, 理由, 直し方} を返す
+// 突き合わせの決定の JSON を使えるかを references/まとめ.sql/突き合わせの決定.sql に決めさせる。使えないときは {終了, 理由, 直し方} を返す
 function decisionStop(file, value, error) {
   const { sent, 戻す } = 替える(error, file);
   // 深い入れ子で SQL の JSON の読み取りが止まらないように、最上位の欄の型が分かる値だけを渡す
   const shallow = () => Object.fromEntries(Object.entries(value ?? {}).map(([k, v]) => [k, v === null || typeof v !== 'object' ? v : Array.isArray(v) ? [] : {}]));
-  const [p] = judgeSync({ rules: fileURLToPath(new URL('../references/突き合わせの決定.sql', import.meta.url)), inputs: { 道: { 値: file }, ...(error === undefined ? { 決定: { 中身: shallow() } } : { 誤り: { 値: sent } }) } }).問題;
+  const [p] = judgeSync({ rules: fileURLToPath(new URL('../references/まとめ.sql/突き合わせの決定.sql', import.meta.url)), inputs: { 道: { 値: file }, ...(error === undefined ? { 決定: { 中身: shallow() } } : { 誤り: { 値: sent } }) } }).問題;
   return p ? { ...p, 理由: 戻す(p.理由) } : null;
 }
 
-// 上書きの前に聞くものを references/上書きの確認.sql に決めさせ、比べた のうち当たる件を返す
-const toAsk = (compared, written, noAsk) => judgeSync({ rules: fileURLToPath(new URL('../references/上書きの確認.sql', import.meta.url)), inputs: { 比べ: { 中身: { 比べた: compared.map((x) => ({ パス: JSON.stringify(x.パス), 結果: x.結果 })), 聞かない: written.map((w) => JSON.stringify(w)), 聞かず: noAsk } } } }).出す物.聞く.map((i) => compared[i]);
+// 上書きの前に聞くものを references/まとめ.sql/上書きの確認.sql に決めさせ、比べた のうち当たる件を返す
+const toAsk = (compared, written, noAsk) => judgeSync({ rules: fileURLToPath(new URL('../references/まとめ.sql/上書きの確認.sql', import.meta.url)), inputs: { 比べ: { 中身: { 比べた: compared.map((x) => ({ パス: JSON.stringify(x.パス), 結果: x.結果 })), 聞かない: written.map((w) => JSON.stringify(w)), 聞かず: noAsk } } } }).出す物.聞く.map((i) => compared[i]);
 
 // ── inspect ──
 // 読むもの: <テストケースの JSON のパス>
@@ -69,9 +69,9 @@ function inspect(argv) {
   const [jsonPath, appPath] = argv;
   // 中止の表示の「理由」と「ユーザーが次にすること」を、実行者が写せる 2 行で出すため
   const abort = (code, reason, next) => { console.error(止まる文(reason, next)); process.exit(code); };
-  // 引数と、読めたかと git の結果の合否は references/元を調べる前.sql が決める
+  // 引数と、読めたかと git の結果の合否は references/まとめ.sql/元を調べる前.sql が決める
   const check = (more, 戻す = (s) => s) => {
-    const [p] = judgeSync({ rules: fileURLToPath(new URL('../references/元を調べる前.sql', import.meta.url)), inputs: { 道: { 値: jsonPath ?? '' }, アプリ: { 値: appPath ?? '' }, ...more } }).問題;
+    const [p] = judgeSync({ rules: fileURLToPath(new URL('../references/まとめ.sql/元を調べる前.sql', import.meta.url)), inputs: { 道: { 値: jsonPath ?? '' }, アプリ: { 値: appPath ?? '' }, ...more } }).問題;
     if (!p) return;
     if (p.場所 !== '呼び出し') abort(p.終了, 戻す(p.理由), p.直し方);
     console.error(`呼び出しの誤り: ${p.理由}。直し方: ${p.直し方}`);
@@ -90,8 +90,8 @@ function inspect(argv) {
   // 形が合ったときだけ、節「テストベースへの指摘」の引用が、テストベースのファイルの行にあるかを確かめる
   if (problems.length === 0) problems.push(...linkProblems(jsonPath, obj));
   const absPath = fs.realpathSync(jsonPath);
-  // 結果の欄と、中止するかとその理由は references/元を調べた後.sql が決める
-  const { 結果 } = judgeSync({ rules: fileURLToPath(new URL('../references/元を調べた後.sql', import.meta.url)), inputs: { 元: { 中身: obj }, 外れ: { 中身: problems }, 道: { 中身: jsonPath } } }).出す物;
+  // 結果の欄と、中止するかとその理由は references/まとめ.sql/元を調べた後.sql が決める
+  const { 結果 } = judgeSync({ rules: fileURLToPath(new URL('../references/まとめ.sql/元を調べた後.sql', import.meta.url)), inputs: { 元: { 中身: obj }, 外れ: { 中身: problems }, 道: { 中身: jsonPath } } }).出す物;
   const { 工程, ID: ids, テストベース, 中止 } = 結果;
   const placePath = path.join(path.resolve(appPath), 'e2e', 'cases', 工程, 'テストケースの場所.json');
 
@@ -105,7 +105,7 @@ function inspect(argv) {
 // 読むもの: <元のテストケースの JSON のパス>(読むだけで、書き換えず、写しも作らない)、<e2e のフォルダ>/cases/<工程>/テストケースの場所.json
 // 書くもの: <e2e のフォルダ>/cases/<工程>/テストケースの場所.json(--compare のときと、--ask で「同じ」か「違う」のときは書かない)。標準出力に「提案: 」の行と、「同じ: <パス>」「違う: <パス>」「ない: <パス>」「書いた: <パス>」「上書きするファイル: <パス>」の行を出す
 // 元の JSON は読むだけで、書き換えず、写しも作らない。場所の JSON は {"テストケースの JSON": "<絶対パス>"} の 1 欄だけを持つ。
-// テストケースの JSON の形は、designing-black-box-test-cases と同じ字の shared/テストケース.sql で確かめる。前提条件が前の行を指す行は、人が承認した元の文なので違反にせず、「提案: 」で始まる行で出す。
+// テストケースの JSON の形は、designing-black-box-test-cases と同じ字の shared/まとめ.sql/テストケース.sql で確かめる。前提条件が前の行を指す行は、人が承認した元の文なので違反にせず、「提案: 」で始まる行で出す。
 function place(argv) {
   // --compare は、書く前に比べる step が、形を確かめ、書かずに比べた結果だけを得るため
   const compare = argv[0] === '--compare';
@@ -113,10 +113,10 @@ function place(argv) {
   const ask = argv[0] === '--ask';
   const [srcPath, e2eDir, ...extra] = argv.slice(compare || ask ? 1 : 0);
   // 中止の表示の「理由」と「ユーザーが次にすること」を、実行者が写せる 2 行で出すため(--compare は、ほかのスクリプトの部品として使うので出さない)
-  // 出す文は references/場所の止まる文.sql が選び、印の所に道と詳しい文を入れる
+  // 出す文は references/まとめ.sql/場所の止まる文.sql が選び、印の所に道と詳しい文を入れる
   const reason = (code, detail) => {
     const 材料 = { 場所: path.join(e2eDir ?? '', 'cases', '<工程>', 'テストケースの場所.json'), 詳しい: detail, e2e: e2eDir, 元: srcPath };
-    const { 文 } = judgeSync({ rules: fileURLToPath(new URL('../references/場所の止まる文.sql', import.meta.url)), inputs: { 事実: { 中身: { 比べるだけ: compare, 聞く: ask, 終了: code } } } }).出す物;
+    const { 文 } = judgeSync({ rules: fileURLToPath(new URL('../references/まとめ.sql/場所の止まる文.sql', import.meta.url)), inputs: { 事実: { 中身: { 比べるだけ: compare, 聞く: ask, 終了: code } } } }).出す物;
     for (const line of 文) console.error(line.replace(/\{(場所|詳しい|e2e|元)\}/g, (_, k) => String(材料[k])));
   };
   const stop = (m, fix) => { console.error(`呼び出しの誤り: ${m}。直し方: ${fix}`); reason(2, m); process.exit(2); };
@@ -125,15 +125,15 @@ function place(argv) {
   const text = readText(srcPath);
   let obj;
   try { obj = readJsonFile(srcPath); } catch (e) {
-    // 止まる理由と直し方は references/元が読めない.sql が決める
+    // 止まる理由と直し方は references/まとめ.sql/元が読めない.sql が決める
     const { sent, 戻す } = 替える(e.message, srcPath);
-    const [p] = judgeSync({ rules: fileURLToPath(new URL('../references/元が読めない.sql', import.meta.url)), inputs: { 誤り: { 値: sent } } }).問題;
+    const [p] = judgeSync({ rules: fileURLToPath(new URL('../references/まとめ.sql/元が読めない.sql', import.meta.url)), inputs: { 誤り: { 値: sent } } }).問題;
     stop(戻す(p.理由), p.直し方);
   }
 
   const errors = validateCases(obj);
-  // 欄「工程」の合否と、前の行を指す行は references/場所を書く前.sql が決める
-  const 前 = judgeSync({ rules: fileURLToPath(new URL('../references/場所を書く前.sql', import.meta.url)), inputs: { 元: { 中身: obj } } });
+  // 欄「工程」の合否と、前の行を指す行は references/まとめ.sql/場所を書く前.sql が決める
+  const 前 = judgeSync({ rules: fileURLToPath(new URL('../references/まとめ.sql/場所を書く前.sql', import.meta.url)), inputs: { 元: { 中身: obj } } });
   if (前.問題.length > 0) stop(前.問題[0].理由, 前.問題[0].直し方);
   const stage = obj.工程;
   const { 文, 行 } = 前.出す物.前の行;
@@ -143,8 +143,8 @@ function place(argv) {
   const place = path.join(e2eDir, 'cases', stage, 'テストケースの場所.json');
   const body = () => `${JSON.stringify({ 'テストケースの JSON': fs.realpathSync(srcPath) }, null, 2)}\n`;
   let askResult = null;
-  // 比べるか、上書きを聞くか、書くかは references/場所を書くか.sql が決める
-  const gate = () => judgeSync({ rules: fileURLToPath(new URL('../references/場所を書くか.sql', import.meta.url)), inputs: { 事実: { 中身: { 外れ: errors.length, 比べるだけ: compare, 聞く: ask, 比べた結果: askResult } } } }).出す物.結果;
+  // 比べるか、上書きを聞くか、書くかは references/まとめ.sql/場所を書くか.sql が決める
+  const gate = () => judgeSync({ rules: fileURLToPath(new URL('../references/まとめ.sql/場所を書くか.sql', import.meta.url)), inputs: { 事実: { 中身: { 外れ: errors.length, 比べるだけ: compare, 聞く: ask, 比べた結果: askResult } } } }).出す物.結果;
   if (gate().比べる) {
     askResult = !fs.existsSync(place) ? 'ない' : readText(place) === body() ? '同じ' : '違う';
     console.log(`${askResult}: ${place}`);
@@ -159,7 +159,7 @@ function place(argv) {
     const written = readText(place);
     // 比べる 4 つは JSON の字にして渡す(片方だけのサロゲートが SQL で別の字と同じにならないように)
     const values = { 場所: place, 書いた: JSON.stringify(written), 期待: JSON.stringify(body()), 元: srcPath, 前: JSON.stringify(text), 後: JSON.stringify(readText(srcPath)) };
-    const { 外れ } = judgeSync({ rules: fileURLToPath(new URL('../references/場所を書いた後.sql', import.meta.url)), inputs: Object.fromEntries(Object.entries(values).map(([k, v]) => [k, { 値: v }])) }).出す物;
+    const { 外れ } = judgeSync({ rules: fileURLToPath(new URL('../references/まとめ.sql/場所を書いた後.sql', import.meta.url)), inputs: Object.fromEntries(Object.entries(values).map(([k, v]) => [k, { 値: v }])) }).出す物;
     if (外れ.中身 !== null) errors.push(外れ.中身);
     else setupErrors('テストケースの場所', JSON.parse(written)).forEach((e) => errors.push(`${place}: ${e}`));
     if (外れ.元 !== null) errors.push(外れ.元);
@@ -168,7 +168,7 @@ function place(argv) {
   // 失敗の文は標準エラーに、提案の行と結果の行は標準出力に出すため
   for (const e of errors) console.error(e);
   for (const n of notes) console.log(n);
-  const { 結果 } = judgeSync({ rules: fileURLToPath(new URL('../references/場所の結果.sql', import.meta.url)), inputs: { 外れ: { 値: String(errors.length) }, 提案: { 値: String(notes.length) }, 比べ: { 値: askResult ?? '' }, 聞く: { 値: ask ? '1' : '0' } } }).出す物;
+  const { 結果 } = judgeSync({ rules: fileURLToPath(new URL('../references/まとめ.sql/場所の結果.sql', import.meta.url)), inputs: { 外れ: { 値: String(errors.length) }, 提案: { 値: String(notes.length) }, 比べ: { 値: askResult ?? '' }, 聞く: { 値: ask ? '1' : '0' } } }).出す物;
   if (結果.誤り !== null) console.error(結果.誤り);
   else console.log(結果.文);
   if (結果.終了 === 1) reason(1, errors.slice(0, 3).join('、'));
@@ -184,9 +184,9 @@ function place(argv) {
 function generatedEnv(argv) {
   const [dir, ...pairs] = argv;
   const stop = (m, fix) => { console.error(`呼び出しの誤り: ${m}。直し方: ${fix}`); process.exit(2); };
-  // 引数と、users.env にある <名前> との重なりの合否は references/追加する利用者の引数.sql が決める
+  // 引数と、users.env にある <名前> との重なりの合否は references/まとめ.sql/追加する利用者の引数.sql が決める
   const check = (more) => {
-    const [p] = judgeSync({ rules: fileURLToPath(new URL('../references/追加する利用者の引数.sql', import.meta.url)), inputs: { フォルダ: { 値: dir ?? '' }, 引数: { 中身: pairs }, ...more } }).問題;
+    const [p] = judgeSync({ rules: fileURLToPath(new URL('../references/まとめ.sql/追加する利用者の引数.sql', import.meta.url)), inputs: { フォルダ: { 値: dir ?? '' }, 引数: { 中身: pairs }, ...more } }).問題;
     if (p) stop(p.理由, p.直し方);
   };
   check({});
@@ -332,9 +332,9 @@ function matching(argv) {
   if (bad) stop(bad.終了, bad.理由, bad.直し方);
   const readJson = (file) => {
     try { return readJsonFile(file); } catch (e) {
-      // 理由、次にすること、終了コードは references/元が読めない.sql が決める
+      // 理由、次にすること、終了コードは references/まとめ.sql/元が読めない.sql が決める
       const { sent, 戻す } = 替える(e.message, e2e);
-      const [p] = judgeSync({ rules: fileURLToPath(new URL('../references/元が読めない.sql', import.meta.url)), inputs: { 誤り: { 値: sent }, 突き合わせのe2e: { 値: e2e } } }).問題;
+      const [p] = judgeSync({ rules: fileURLToPath(new URL('../references/まとめ.sql/元が読めない.sql', import.meta.url)), inputs: { 誤り: { 値: sent }, 突き合わせのe2e: { 値: e2e } } }).問題;
       return stop(p.終了, 戻す(p.理由), 戻す(p.直し方));
     }
   };
@@ -345,14 +345,14 @@ function matching(argv) {
   const now = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null;
 
   const prevProposals = Array.isArray(prev?.[PROPOSAL_HEAD]) ? prev[PROPOSAL_HEAD] : [];
-  // 元の JSON で片づいた提案(元の文が元の JSON の同じ ID の行にない前の行と、画面の URL が決まった前の行)は、承認を写す元にしない。決めるのは references/承認を写す元.sql
-  const sources = judgeSync({ rules: fileURLToPath(new URL('../references/承認を写す元.sql', import.meta.url)), inputs: { 元: { 中身: cases }, 前: { 中身: prev } } }).出す物.写す元;
+  // 元の JSON で片づいた提案(元の文が元の JSON の同じ ID の行にない前の行と、画面の URL が決まった前の行)は、承認を写す元にしない。決めるのは references/まとめ.sql/承認を写す元.sql
+  const sources = judgeSync({ rules: fileURLToPath(new URL('../references/まとめ.sql/承認を写す元.sql', import.meta.url)), inputs: { 元: { 中身: cases }, 前: { 中身: prev } } }).出す物.写す元;
   const prevRows = prevProposals.filter((x, i) => sources.includes(i));
 
   const rows = r.提案.map((x) => ({ ID: String(x.ID ?? ''), 元の文: String(x.元の文 ?? ''), 直す案: String(x.直す案 ?? ''), 根拠: String(x.根拠 ?? ''), 承認: APPROVAL_NONE }));
-  // ID、元の文、直す案の 3 つが同じ前の行の承認は、ユーザーが答えたものなので残す。どの行が同じかは references/承認を引き継ぐ行.sql が決める
+  // ID、元の文、直す案の 3 つが同じ前の行の承認は、ユーザーが答えたものなので残す。どの行が同じかは references/まとめ.sql/承認を引き継ぐ行.sql が決める
   const three = (y) => [y.ID, y.元の文, y.直す案].map((v) => JSON.stringify(v) ?? null);
-  const { 同じ行 } = judgeSync({ rules: fileURLToPath(new URL('../references/承認を引き継ぐ行.sql', import.meta.url)), inputs: { 事実: { 中身: { 提案: rows.map(three), 前: prevRows.map(three) } } } }).出す物;
+  const { 同じ行 } = judgeSync({ rules: fileURLToPath(new URL('../references/まとめ.sql/承認を引き継ぐ行.sql', import.meta.url)), inputs: { 事実: { 中身: { 提案: rows.map(three), 前: prevRows.map(three) } } } }).出す物;
   const kept = [];
   const proposals = rows.map((row, i) => {
     if (同じ行[i] !== null) row.承認 = prevRows[同じ行[i]].承認;

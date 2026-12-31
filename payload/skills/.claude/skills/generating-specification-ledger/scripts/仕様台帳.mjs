@@ -153,12 +153,12 @@ const groupView = (no, group) => ({ 組の番号: no, 機能: group.機能, 上�
 
 // 決まり 決まり/<名前>.sql を流す。問題があれば最初の 1 件で止まり、なければ 出す物 を返す
 const SKILL = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const runRules = (name, inputs) => judgeSync({ rules: path.join(SKILL, 'scripts', '決まり', `${name}.sql`), inputs });
+const runRules = (name, inputs) => judgeSync({ rules: path.join(SKILL, 'scripts', '決まり', `まとめ.sql/${name}.sql`), inputs });
 function settle({ 問題: [p], 出す物 }) {
   if (p) throw new LedgerError(p.終了, p.理由, p.直し方);
   return 出す物;
 }
-// 記録かファイルがないときに、止めるか、飛ばすか、残すかは、決まり 記録の有無.sql が決める
+// 記録かファイルがないときに、止めるか、飛ばすか、残すかは、決まり まとめ.sql/記録の有無.sql が決める
 const judgeRecord = (事実) => settle(runRules('記録の有無', { 事実: { 中身: 事実 } })).判定;
 // 文字列の値と欄の名前のすべてに f を当てる
 const mapStrings = (v, f) => (typeof v === 'string' ? f(v) : Array.isArray(v) ? v.map((x) => mapStrings(x, f)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [f(k), mapStrings(x, f)])) : v);
@@ -167,7 +167,7 @@ function privateSwap(values) {
   const { 替える, 戻す } = 字を替える(values);
   return { send: (v) => mapStrings(v, 替える), back: 戻す };
 }
-// JSON をファイルに書き、決まり 書いた JSON の形.sql で、書いたファイルが形のファイル references/<名>.schema.json に合うかを確かめる。合わないときは止まる
+// JSON をファイルに書き、決まり まとめ.sql/書いた JSON の形.sql で、書いたファイルが形のファイル references/<名>.schema.json に合うかを確かめる。合わないときは止まる
 function writeChecked(名, file, data, 次) {
   fs.writeFileSync(file, `${JSON.stringify(data, null, 1)}\n`);
   const written = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -175,7 +175,7 @@ function writeChecked(名, file, data, 次) {
   const [p] = runRules('書いた JSON の形', { 名: { 値: 名 }, 道: { 値: file }, 次: { 値: 次 }, 中身: { 中身: send(written) } }).問題;
   if (p) throw new LedgerError(p.終了, back(p.理由), p.直し方);
 }
-// 決まり つながりの案.sql に渡す、組の記載の形
+// 決まり まとめ.sql/つながりの案.sql に渡す、組の記載の形
 const groupInput = (group) => ({ 中身: group && { 組の番号: group.組の番号, 上: group.up, 下: group.down, 名指し: [...(group.名指し ?? [])].map(([key, n]) => ({ key, ups: n.ups, ids: n.ids })) } });
 // 案の JSON の、スキル独自の外れた箇所の一覧を返す。0 件なら合う
 const verifyProposals = (data, group) => runRules('つながりの案', { 案: { 中身: { v: data } }, 組: groupInput(group) }).出す物.行;
@@ -509,7 +509,7 @@ const cut = (s) => (String(s).length > 50 ? `${String(s).slice(0, 50)}…` : Str
 // 却下の答えの種類。同じ指紋の却下は、答えを持つ記載として数える(却下した記載は、抜けとして仕様管理票に残る)
 const REJECT_KINDS = ["下流なし却下", "上流なし却下", "聞き直し却下"];
 
-// 答えを持たない記載の一覧。pair は対の名前、side は 'up'(下流のつながりがない上流の記載)か 'down'(上流のつながりがない下流の記載)。どれが答えを持たないかは、決まり 答えのない記載.sql が決める
+// 答えを持たない記載の一覧。pair は対の名前、side は 'up'(下流のつながりがない上流の記載)か 'down'(上流のつながりがない下流の記載)。どれが答えを持たないかは、決まり まとめ.sql/答えのない記載.sql が決める
 function findUnansweredItems(db) {
   const rows = (sql, ...a) => db.prepare(sql).all(...a).map((r) => Object.values(r));
   const items = [];
@@ -583,7 +583,7 @@ function collectCandidates(db) {
   // 候補の番号を、同じ spec.db ならいつも同じにするため、書いた順(pending_id)に並べる
   const waiting = db.prepare('SELECT pending_id, kind, col, req, up_no, down_no, question, detail FROM pending ORDER BY pending_id').all().map((p) => ({ p, detail: JSON.parse(p.detail ?? '{}') }));
   const stale = STALE.flatMap((s) => db.prepare(s.sql).all().map((r) => ({ s, r, 元: { 表: s.表, 上流: r.up, 下流: r.down, ...(r.layer2 ? { 工程: r.layer2 } : {}) } })));
-  // どの行を候補にするかは、決まり 聞く候補.sql が決める
+  // どの行を候補にするかは、決まり まとめ.sql/聞く候補.sql が決める
   const 材料 = {
     対象外: [...absent],
     待ち: waiting.map(({ p, detail }) => ({ 後回し: !!detail.deferred, 元: detail.deferred && detail.元 ? JSON.stringify(detail.元) : null, 種類: p.kind, 列: [p.col, detail.上流の工程] })),
@@ -646,7 +646,7 @@ function decideAskModeMain() {
 // 読むもの: 3 つのフォルダ(読めるかだけ)、仕様管理のフォルダの直下の 文書の読み方の設定.json と spec.db の有無、--setting のファイル(依頼の文の設定の値の JSON。--setting を受けたときだけ)、設定のファイル、前の回の spec.db の db_meta、../../共通/references/文書の読み方の設定.schema.json
 // 書くもの: --setting の値が今の設定と違うときは <一時フォルダのパス>/文書の読み方の設定.json。標準出力に JSON({"読み方"})。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行。確かめの一時のファイルを環境変数 TMPDIR の下に作り、終わる前に消す
 // 終了コード: 0 は確かめた。4 は確かめて、中身が違う 文書の読み方の設定.json が既にある(上書きするパスは、標準出力の欄「書く一覧」の「書く先」)。1 はフォルダか設定か前の回の spec.db に誤りがある。2 は引数の誤り。5 は node:sqlite を使えない
-// 合否と設定の扱いは 決まり/入力の確かめ.sql が決める
+// 合否と設定の扱いは 決まり/まとめ.sql/入力の確かめ.sql が決める
 // 設定の 1 つのファイルの事実。誤り は JSON として読めないとき、値の外れ は readReadingConfig が断ったとき(理由の文から、ファイルのパスの部分を除く)
 function settingFacts(file, 名) {
   let raw;
@@ -704,7 +704,7 @@ function checkInputsMain() {
 // 終了コード: 0 は書いた(案が 0 件でも 0)。1 は案の JSON か spec.db を読めないか、案が形に合わないか、組にない番号がある。2 は引数の誤り。5 は node:sqlite を使えない
 const COL = { 基本設計: '基本設計', 詳細設計: '詳細設計', コード: 'コード', 単体テスト: '単体テスト', 結合テスト: '結合テスト', 総合テスト: '総合テスト' };
 
-// 案のファイル 1 つを読む。組があるか、読めるか、形と番号と引用が合うかは、決まり つながりの案.sql が決め、合わないときは止まる。合うときは読んだ JSON を返す
+// 案のファイル 1 つを読む。組があるか、読めるか、形と番号と引用が合うかは、決まり まとめ.sql/つながりの案.sql が決め、合わないときは止まる。合うときは読んだ JSON を返す
 function readProposal(file, no, group) {
   let data, 誤り;
   if (group) try { data = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { 誤り = String(e.message).split('\n')[0]; }
@@ -777,7 +777,7 @@ function collectProposalsMain() {
 // 読むもの: <一時フォルダのパス>/承認の候補の一覧.json、<一時フォルダのパス>/組の一覧.json(組のとき)、<一時フォルダのパス>/答え/ の下の答えの文のファイル、<一時フォルダのパス>/spec.db、../references/組の一覧.つながり.json、../references/承認の候補の一覧.schema.json、../references/組の一覧.schema.json(組のとき)
 // 書くもの: <一時フォルダのパス>/spec.db の approval、つながりの表、no_downstream、no_upstream、pending、仕様の表、entry_version、entry_now.spec_no。標準出力に JSON({"承認した件数", "却下した件数", "決めなかった件数", "引き継いだ番号の件数", "新しく振った番号の件数"}。読めない候補があるときは、欄「読めない候補の番号」も持つ)。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行。環境変数 TMPDIR の下に、形を確かめる一時のファイルを作り、終わる前に消す
 // 終了コード: 0 は反映した。1 は承認の候補の一覧、組の一覧、spec.db のどれかを読めないか形に合わない。2 は引数の誤り。5 は node:sqlite を使えない
-// 承認の候補の一覧か組の一覧のファイルを読む。読めるか、形に合うか、組の番号が承認の候補の一覧にあるかは、決まり 答えの入力.sql が決め、合わないときは止まる。合うときは読んだ JSON を返す
+// 承認の候補の一覧か組の一覧のファイルを読む。読めるか、形に合うか、組の番号が承認の候補の一覧にあるかは、決まり まとめ.sql/答えの入力.sql が決め、合わないときは止まる。合うときは読んだ JSON を返す
 function readChecked(種, 道, 一時) {
   let 中身, 誤り;
   try { 中身 = JSON.parse(fs.readFileSync(道, 'utf8')); } catch (e) { 誤り = String(e.message).split('\n')[0]; }
@@ -794,7 +794,7 @@ const checkGroupNumbers = (groupsJson, dir) => runRules('答えの入力', { 種
 
 const LEVEL_OF = { 単体テスト: '単体', 結合テスト: '結合', 総合テスト: '総合' };
 
-// 答えの文「承認 1,2 却下 3 今は決めない 4」を、番号ごとの答えにする。形が読めるかと、番号ごとの答えは、決まり 答えの文.sql が決め、読めないときは null
+// 答えの文「承認 1,2 却下 3 今は決めない 4」を、番号ごとの答えにする。形が読めるかと、番号ごとの答えは、決まり まとめ.sql/答えの文.sql が決め、読めないときは null
 function parseAnswerText(text, valid) {
   // NUL と片方だけのサロゲートは SQL を通ると変わるので、答えの文に使えない字 U+FFFD にして渡す
   const 字 = String(text).replace(/\0/g, '\uFFFD').toWellFormed();
@@ -802,7 +802,7 @@ function parseAnswerText(text, valid) {
   return 答え && new Map(答え);
 }
 
-// 答えの文のファイルを読み、番号ごとの答えにする。番号ごとの答えと、読めないかは、決まり 答えの割り当て.sql が決める
+// 答えの文のファイルを読み、番号ごとの答えにする。番号ごとの答えと、読めないかは、決まり まとめ.sql/答えの割り当て.sql が決める
 function readAnswers(tmp, list) {
   const dir = path.join(tmp, '答え');
   const read = (name) => { try { return fs.readFileSync(path.join(dir, `${name}.txt`), 'utf8').trim(); } catch { return null; } };
@@ -859,7 +859,7 @@ function resolveSame(db, runId, d, yes) {
 
 // 承認したあとに中身が変わった承認(聞き直し)の答えを反映する。承認は、今の中身の指紋で承認し直し、却下は、承認を消して却下を残す
 function restale(db, 元, yes, text, addApproval) {
-  // 承認か却下のどちらで反映するか、反映しないかは、決まり 聞き直しの反映.sql が決める
+  // 承認か却下のどちらで反映するか、反映しないかは、決まり まとめ.sql/聞き直しの反映.sql が決める
   const decide = (事実) => runRules('聞き直しの反映', { 事実: { 中身: { 承認: yes, ...事実 } } }).出す物.反映;
   const specFp = (no) => db.prepare('SELECT fp FROM (SELECT spec_no, fp FROM requirement UNION ALL SELECT spec_no, fp FROM basic_design UNION ALL SELECT spec_no, fp FROM detailed_design) WHERE spec_no = ?').get(no)?.fp ?? null;
   const itemFp = (key) => specFp(key) ?? db.prepare('SELECT fp FROM code_symbol WHERE sym_key = ?').get(key)?.fp ?? db.prepare('SELECT fp FROM test_case WHERE test_key = ?').get(key)?.fp ?? null;
@@ -1000,7 +1000,7 @@ const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return 
 // 標準出力に出すパスの区切りを、OS によらず / にそろえて、実行者が同じ文字列を受け取れるようにするため
 const posix = (p) => p.split(path.sep).join('/');
 
-// 書き出す前の確かめ。人の答えがまだない項目が 1 件でもあれば外れとする決まりは、書き出す前の確かめ.sql が持つ
+// 書き出す前の確かめ。人の答えがまだない項目が 1 件でもあれば外れとする決まりは、まとめ.sql/書き出す前の確かめ.sql が持つ
 const checkOpen = (db) => runRules('書き出す前の確かめ', { 候補: { 中身: collectCandidates(db) }, 未回答: { 中身: findUnansweredItems(db) } });
 const findOpenItems = (db) => checkOpen(db).出す物.外れ;
 
@@ -1020,7 +1020,7 @@ function writeLedger(tmp, outDir, overwrite) {
   if (fs.existsSync(dbFile)) { try { const o = openLedger(dbFile); oldDump = dumpLedgerSql(o); o.close(); } catch { oldDump = null; } }
   const same = { db: oldDump === sql, sql: read(sqlFile) === sql, html: read(htmlFile) === html };
   const exists = { db: fs.existsSync(dbFile), sql: fs.existsSync(sqlFile), html: fs.existsSync(htmlFile) };
-  // 上書きの指定がなくて止まるか、どのファイルを書くか、変更なしかは、決まり 書き出しの決め.sql が決める
+  // 上書きの指定がなくて止まるか、どのファイルを書くか、変更なしかは、決まり まとめ.sql/書き出しの決め.sql が決める
   const files = [['db', dbFile], ['sql', sqlFile], ['html', htmlFile]];
   const plan = runRules('書き出しの決め', { 事実: { 中身: { 上書き: overwrite, ファイル: files.map(([k]) => ({ ある: exists[k], 同じ: same[k] })) } } }).出す物.決め;
   if (plan.終了 === 4) { work.close(); return { code: 4, over: plan.上書き.map((i) => files[i][1]) }; }
@@ -1042,7 +1042,7 @@ function writeLedger(tmp, outDir, overwrite) {
 }
 
 // ---- --verify: 書いたファイルの確かめ
-// 合否は 決まり/書いた台帳.sql が決める。ここは、書いた spec.db から作り直した中身を渡す
+// 合否は 決まり/まとめ.sql/書いた台帳.sql が決める。ここは、書いた spec.db から作り直した中身を渡す
 function writtenFacts(dir) {
   const [dbFile, , htmlFile] = ['spec.db', 'spec.sql', '仕様管理票.html'].map((n) => path.join(dir, n)).filter((f) => fs.existsSync(f));
   if (!htmlFile) return {};

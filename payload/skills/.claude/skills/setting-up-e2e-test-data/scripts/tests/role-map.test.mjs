@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり/check-users-env.sql が、テストケースの呼び名を、対応のファイル info/利用者の呼び名.json で利用者の役割に引くことを、5 つの形と、ファイルが無いときで確かめる
+// 目的: 決まり/まとめ.sql/check-users-env.sql が、テストケースの呼び名を、対応のファイル info/利用者の呼び名.json で利用者の役割に引くことを、5 つの形と、ファイルが無いときで確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の 決まり/check-users-env.sql、fixtures-json.mjs
+// 読むもの: このテストの 1 つ上の 決まり/まとめ.sql/check-users-env.sql、fixtures-json.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -25,7 +25,7 @@ const names = ['司書', '図書係', '管理者', '司書か会員', '来館者
 const md = `| ID | 前提条件 |\n|---|---|\n${names.map((n, i) => `| TC-0${i + 1} | だれ: ${n}。画面: 一覧(/books)。データ: なし。 |`).join('\n')}\n`;
 w('元.json', jsonFor('元/元.json', `# 結合のテストケース\n\n${md}`));
 const inspect = () => {
-  const r = spawnSync(process.execPath, [script, '決まり/check-users-env.sql', '見る:=すべて', `e2e:=${tmp}`, `元:=${path.join(tmp, '元.json')}`], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [script, '決まり/まとめ.sql/check-users-env.sql', '見る:=すべて', `e2e:=${tmp}`, `元:=${path.join(tmp, '元.json')}`], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   return JSON.parse(r.stdout);
 };

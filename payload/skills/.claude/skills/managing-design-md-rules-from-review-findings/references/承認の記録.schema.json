@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "承認の記録.json の形",
-  "description": "決まり/承認を記録.sql が、ユーザーの答えの文から追記だけで書く承認の記録。承認の識別は、案の識別と内容のハッシュから作る。common.mjs の「書き戻す」は、内容のハッシュが今の案の中身と同じ承認だけを使う。",
+  "description": "決まり/まとめ.sql/承認を記録.sql が、ユーザーの答えの文から追記だけで書く承認の記録。承認の識別は、案の識別と内容のハッシュから作る。common.mjs の「書き戻す」は、内容のハッシュが今の案の中身と同じ承認だけを使う。",
   "type": "object",
   "additionalProperties": false,
   "required": [

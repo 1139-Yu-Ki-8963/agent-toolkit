@@ -5,7 +5,7 @@
 // --案内 を渡すと、入力が読めないとき(ないときも)の問題の直し方がその文になり、標準エラーにも「理由: 」と「ユーザーが次にすること: 」の 2 行を出す。<名前>= を付けるとその入力だけ、付けないとすべての入力に当てる。渡さないときは出さない。終了コードは変わらない
 //   形 <形のファイル(JSON Schema)> <確かめる JSON のファイル>
 //   つながり <つながりの一覧のファイル> <確かめる JSON のファイル> <基準フォルダ>
-//   道具 "<SKILL.md があるフォルダ>" [--prepare | --installed | --installed-again](決まりは、このファイルと同じフォルダの 道具の版.sql)
+//   道具 "<SKILL.md があるフォルダ>" [--prepare | --installed | --installed-again](決まりは、このファイルと同じフォルダの まとめ.sql/道具の版.sql)
 // 決まりの行「-- 案内: {…}」は、入力がない、読めない、形に外れる、のときの次にすることを決める(readGuides。書き出す.mjs でも同じ)。--案内 があるときは、--案内 が先
 // 決まりの .sql: 表「要る入力」(名前。任意の欄 理由, 直し方 を持つと、その入力がないときに、その 2 つを出して 2 で終わる)と、ビュー「問題」(場所, 理由, 直し方, 終了)を作る。ビュー「知らせ」(文)は任意。
 // 読むもの: 引数のファイル
@@ -67,7 +67,7 @@ export function judgeValue(rules, value) {
   return JSON.parse(JSON.stringify(出す物), (_, v) => (typeof v === 'string' ? v.replace(/[\uE000-\uF8FF]/g, (p) => back.get(p) ?? p) : v));
 }
 
-// 形のファイルの不備を集める(合否と文は、形のファイルの不備.sql)。ptr は形のファイルの中の場所。ここは節をたどって並べるだけで、SQL の JSON の深さの上限に当たらないように、節の中の入れ子は空にして渡す
+// 形のファイルの不備を集める(合否と文は、まとめ.sql/形のファイルの不備.sql)。ptr は形のファイルの中の場所。ここは節をたどって並べるだけで、SQL の JSON の深さの上限に当たらないように、節の中の入れ子は空にして渡す
 export function checkSchemaShape(schema, ptr = '', out = []) {
   const 節 = [];
   const flat = (v) => (Array.isArray(v) ? [] : v !== null && typeof v === 'object' ? {} : v);
@@ -86,25 +86,25 @@ export function checkSchemaShape(schema, ptr = '', out = []) {
     }
   };
   walk(schema, ptr);
-  if (節.length) for (const line of judgeValue('形のファイルの不備.sql', { 節 }).行) out.push(line);
+  if (節.length) for (const line of judgeValue('まとめ.sql/形のファイルの不備.sql', { 節 }).行) out.push(line);
   return out;
 }
 
-// 形の制約が返す外れから、文を作るのに使う事実を集める(文と終了コードは、形の外れの問題.sql が決める)。値の字は、JSON.stringify の書き方のまま渡す
+// 形の制約が返す外れから、文を作るのに使う事実を集める(文と終了コードは、まとめ.sql/形の外れの問題.sql が決める)。値の字は、JSON.stringify の書き方のまま渡す
 function judgeErrors(errors) {
   const 原 = errors.map((e) => {
     const p = e.params || {};
     return { 語: e.keyword, 道: e.instancePath, 欠け: esc(p.missingProperty), 余分: esc(p.additionalProperty), 型: [].concat(p.type), 値: `${JSON.stringify(e.keyword === 'enum' ? p.allowedValues : p.allowedValue)}`, 限: `${p.limit}`, 正規: `${p.pattern}`, 文: `${e.message}` };
   });
-  return judgeValue('形の外れの問題.sql', { 原 });
+  return judgeValue('まとめ.sql/形の外れの問題.sql', { 原 });
 }
 // 形の制約が返す外れを、場所と文に直す
 export const describeErrors = (errors) => (errors.length ? judgeErrors(errors).原の行 : []);
 export const describeError = (e) => describeErrors([e])[0];
 
-// ファイルを読めないときの行と終了コードは 形の外れの問題.sql が決める
+// ファイルを読めないときの行と終了コードは まとめ.sql/形の外れの問題.sql が決める
 function unread(種, 道, e) {
-  const r = judgeValue('形の外れの問題.sql', { 読めない: { 種, 道: `${道}`, 誤り: e.message } });
+  const r = judgeValue('まとめ.sql/形の外れの問題.sql', { 読めない: { 種, 道: `${道}`, 誤り: e.message } });
   return { code: r.終了, lines: [r.文] };
 }
 
@@ -120,7 +120,7 @@ export function runShape(schemaPath, jsonPath, ...given) {
   if (shapeProblems.length) return { code: 1, lines: shapeProblems };
   let 調べる;
   try { 調べる = 形を組む(schema); }
-  catch (e) { const r = judgeValue('形のファイルの不備.sql', { 読めない: e.message }); return { code: r.終了, lines: [r.文] }; }
+  catch (e) { const r = judgeValue('まとめ.sql/形のファイルの不備.sql', { 読めない: e.message }); return { code: r.終了, lines: [r.文] }; }
   const { 合う, 外れ } = 調べる(data);
   const errors = 合う ? [] : byTag(schema, data, 外れ);
   const r = judgeErrors(errors);
@@ -150,12 +150,12 @@ export function valueErrors(schemaPath, value) {
 }
 
 // ---- つながりの確かめ
-// つながりの一覧の形(内蔵)は、つながりの一覧の形の外れ.sql が持つ
-export const linkListSchema = () => judgeValue('つながりの一覧の形の外れ.sql', { 外れ: [] }).形;
+// つながりの一覧の形(内蔵)は、まとめ.sql/つながりの一覧の形の外れ.sql が持つ
+export const linkListSchema = () => judgeValue('まとめ.sql/つながりの一覧の形の外れ.sql', { 外れ: [] }).形;
 
-// つながりの合否は つながり.sql が決める。ここは入力を渡して、外れの行の形にする
+// つながりの合否は まとめ.sql/つながり.sql が決める。ここは入力を渡して、外れの行の形にする
 export function checkLinks(list, data, baseDir) {
-  const r = judgeSync({ rules: スキル.part(path.join(スキル.dir(), 'scripts', 'shared', 'つながり.sql')), base: path.resolve(baseDir), inputs: { 一覧: { 中身: list }, 中身: { 中身: data } } });
+  const r = judgeSync({ rules: スキル.part(path.join(スキル.dir(), 'scripts', 'shared', 'まとめ.sql/つながり.sql')), base: path.resolve(baseDir), inputs: { 一覧: { 中身: list }, 中身: { 中身: data } } });
   return r.問題.map((p) => `${p.場所}: ${p.理由}。直し方: ${p.直し方}`);
 }
 
@@ -172,8 +172,8 @@ export function runLinks(listPath, jsonPath, baseDir) {
   try {
     const { 合う, 外れ } = 形を組む(linkListSchema())(list);
     if (!合う) {
-      // 外れの文と終了コードは つながりの一覧の形の外れ.sql が決める
-      const r = judgeValue('つながりの一覧の形の外れ.sql', { 外れ: 外れ.map((e) => ({ 道: e.instancePath, 文: e.message })) });
+      // 外れの文と終了コードは まとめ.sql/つながりの一覧の形の外れ.sql が決める
+      const r = judgeValue('まとめ.sql/つながりの一覧の形の外れ.sql', { 外れ: 外れ.map((e) => ({ 道: e.instancePath, 文: e.message })) });
       return { code: r.終了, lines: r.行 };
     }
   } catch (e) { return { code: 2, lines: [e.message] }; }
@@ -225,7 +225,7 @@ export function 一時の置き場で消す(道, { フォルダごと = false, �
     try { fs.rmdirSync(置き場); } catch { /* 残った物を消さない */ }
   }
 }
-// 中身が今と同じなら書かずに false を返す。違えば、その場に書いて(書き先の権限とリンクは元のまま)、読み直して true を返す。書けないか、読み直した中身が違うときは、同じフォルダの 書いた中身.sql が決めた理由(reason)と次にすること(next)と終了コード(code)を持つ Error を投げる。io は、テストが差し替える
+// 中身が今と同じなら書かずに false を返す。違えば、その場に書いて(書き先の権限とリンクは元のまま)、読み直して true を返す。書けないか、読み直した中身が違うときは、同じフォルダの まとめ.sql/書いた中身.sql が決めた理由(reason)と次にすること(next)と終了コード(code)を持つ Error を投げる。io は、テストが差し替える
 export function writeChanged(file, body, io = fs) {
   const want = Buffer.from(body);
   const read = () => { try { return io.readFileSync(file); } catch { return null; } };
@@ -234,7 +234,7 @@ export function writeChanged(file, body, io = fs) {
   let 誤り = '';
   try { io.writeFileSync(file, want); } catch (e) { 誤り = String(e.code || e.message); }
   const got = 誤り === '' ? read() : null;
-  const [p] = judgeSync({ rules: path.join(HERE, '書いた中身.sql'), inputs: { 道: { 値: file }, 親: { 値: path.dirname(file) }, 誤り: { 値: 誤り }, 同じ: { 値: got !== null && want.equals(got) ? '1' : '0' } } }).問題;
+  const [p] = judgeSync({ rules: path.join(HERE, 'まとめ.sql/書いた中身.sql'), inputs: { 道: { 値: file }, 親: { 値: path.dirname(file) }, 誤り: { 値: 誤り }, 同じ: { 値: got !== null && want.equals(got) ? '1' : '0' } } }).問題;
   if (p) throw Object.assign(new Error(p.理由), { code: p.終了, reason: p.理由, next: p.直し方, lines: [] });
   return true;
 }
@@ -496,7 +496,7 @@ export function register(db, base) {
   const linesOf = (s) => { if (!split.has(s)) { const t = read(s); split.set(s, t === null ? null : t.split(/\r?\n/)); } return split.get(s); };
   fn('行の数', (s) => linesOf(s)?.length ?? null);
   fn('行の文', (s, n) => linesOf(s)?.[n - 1] ?? null);
-  // つながり.sql が使う事実。基準内の道を読むかは 形の外れの問題.sql が決める。1 行につき何度も呼ばれるので、道ごとに覚える
+  // まとめ.sql/つながり.sql が使う事実。基準内の道を読むかは まとめ.sql/形の外れの問題.sql が決める。1 行につき何度も呼ばれるので、道ごとに覚える
   const inside = new Map();
   fn('基準内', (rel) => {
     if (typeof rel !== 'string' || rel === '') return null;
@@ -504,7 +504,7 @@ export function register(db, base) {
       const 絶対 = path.isAbsolute(rel);
       const 根 = path.resolve(base);
       const 道 = 絶対 ? path.normalize(rel) : path.resolve(根, rel);
-      inside.set(rel, judgeValue('形の外れの問題.sql', { 基準: { 道, 根, 区切り: path.sep, 絶対: Number(絶対) } }).読む ? 道 : null);
+      inside.set(rel, judgeValue('まとめ.sql/形の外れの問題.sql', { 基準: { 道, 根, 区切り: path.sep, 絶対: Number(絶対) } }).読む ? 道 : null);
     }
     return inside.get(rel);
   });
@@ -593,7 +593,7 @@ export function register(db, base) {
 function readGuides(rules) {
   let lines;
   return (name, 時) => {
-    lines ??= [...fs.readFileSync(スキル.part(rules), 'utf8').matchAll(/^-- 案内: (.+)$/gm)].map((m) => JSON.parse(m[1]));
+    lines ??= [...スキル.readSql(rules).matchAll(/^-- 案内: (.+)$/gm)].map((m) => JSON.parse(m[1]));
     const own = lines.find((l) => !l.名 || l.名.includes(name));
     return own?.[時] ?? (時 === 'ない' ? own?.読めない : undefined);
   };
@@ -602,8 +602,8 @@ function readGuides(rules) {
 function shapeProblems(schemaPath, name, data, 案内) {
   const schema = JSON.parse(fs.readFileSync(スキル.part(schemaPath), 'utf8'));
   const bad = checkSchemaShape(schema);
-  // 問題の行の場所、理由、直し方、終了コードは 形の外れの問題.sql が決める
-  const rows = (外れ) => judgeValue('形の外れの問題.sql', { 名: name, 形: String(schemaPath), 不備: bad, 外れ, 案内 }).行;
+  // 問題の行の場所、理由、直し方、終了コードは まとめ.sql/形の外れの問題.sql が決める
+  const rows = (外れ) => judgeValue('まとめ.sql/形の外れの問題.sql', { 名: name, 形: String(schemaPath), 不備: bad, 外れ, 案内 }).行;
   if (bad.length) return rows([]);
   const { 合う, 外れ } = 形を組む(schema)(data);
   return 合う ? [] : rows(describeErrors(外れ));
@@ -716,7 +716,7 @@ export function judgeSync({ rules, schema, schemas = {}, codes = {}, base = proc
       let data;
       // JSON は一度読み直して入れる(同じキーが 2 つあるときの扱いを JSON.parse とそろえる)
       try { data = JSON.parse(fs.readFileSync(スキル.part(path.resolve(base, v.パス)), 'utf8').replace(keepBom ? '' : /^\uFEFF/, '')); }
-      catch (e) { problems.push(judgeValue('形の外れの問題.sql', { 読めない: { 道: v.パス, 誤り: e.code ?? e.message.split('\n')[0], 案内: guides?.[name] ?? guides?.[''] ?? guide(name, e.code === 'ENOENT' ? 'ない' : '読めない'), 終了: codes[name]?.読めない ?? unreadable } }).入力); continue; }
+      catch (e) { problems.push(judgeValue('まとめ.sql/形の外れの問題.sql', { 読めない: { 道: v.パス, 誤り: e.code ?? e.message.split('\n')[0], 案内: guides?.[name] ?? guides?.[''] ?? guide(name, e.code === 'ENOENT' ? 'ない' : '読めない'), 終了: codes[name]?.読めない ?? unreadable } }).入力); continue; }
       db.prepare('INSERT INTO ファイル VALUES(?, ?, ?)').run(name, v.パス, JSON.stringify(data));
       const sc = schemas[name] ?? (first ? schema : undefined);
       if (sc) problems.push(...(shapeProblems(sc, name, data, guide(name, '形'))).map((p) => ({ ...p, 終了: codes[name]?.形 ?? p.終了 })));
@@ -739,8 +739,8 @@ export function judgeSync({ rules, schema, schemas = {}, codes = {}, base = proc
     }
     // 決まりの行「-- 先に: <ファイル>」「-- 後に: <ファイル>」は、同じ DB で、この決まりの前と後に流す(いくつもの決まりが使う条件を 1 つにするため)
     // rules は論理の道(スキルの側)のまま持ち、読むときだけ共通へ切り替える。続けて読む道も、論理の道から組み立てる
-    const main = fs.readFileSync(スキル.part(rules), 'utf8');
-    const include = (word) => { for (const [, file] of main.matchAll(new RegExp(`^-- ${word}: (\\S+)`, 'gm'))) db.exec(fs.readFileSync(スキル.part(path.resolve(path.dirname(rules), file)), 'utf8')); };
+    const main = スキル.readSql(rules);
+    const include = (word) => { for (const [, file] of main.matchAll(new RegExp(`^-- ${word}: (\\S+)`, 'gm'))) db.exec(スキル.readSql(path.resolve(スキル.sqlFolder(rules), file))); };
     include('先に');
     db.exec(main);
     include('後に');
@@ -764,7 +764,7 @@ export function judgeSync({ rules, schema, schemas = {}, codes = {}, base = proc
         register(keeper?.wrap(d2) ?? d2, base);
         d2.exec('CREATE TABLE ファイル(名前 TEXT PRIMARY KEY, パス TEXT, 中身 TEXT); CREATE TABLE 値(名前 TEXT PRIMARY KEY, 値 TEXT)');
         for (const t of ['ファイル', '値']) for (const r of db.prepare(`SELECT * FROM ${t}`).all()) { const v = Object.values(r); d2.prepare(`INSERT INTO ${t} VALUES(${v.map(() => '?').join(',')})`).run(...v); }
-        d2.exec(fs.readFileSync(スキル.part(path.resolve(path.dirname(rules), file)), 'utf8'));
+        d2.exec(スキル.readSql(path.resolve(スキル.sqlFolder(rules), file)));
         more.push(...gate(d2));
       } finally { d2.close(); }
     }
@@ -830,7 +830,7 @@ function browserFacts(name, modules) {
   return out;
 }
 
-// 見つかった道具の名前、版、場所を事実の表に書き、足りない道具は 道具の版.sql のビューに決めさせる
+// 見つかった道具の名前、版、場所を事実の表に書き、足りない道具は まとめ.sql/道具の版.sql のビューに決めさせる
 export async function missingTools(all, tools, platform) {
   const db = openSqlite(':memory:');
   try {
@@ -849,7 +849,7 @@ export async function missingTools(all, tools, platform) {
         db.prepare('INSERT INTO ブラウザ VALUES(?,?,?,?)').run(i, b.本体, b.画面なし, b.場所);
       }
     });
-    db.exec(fs.readFileSync(スキル.part(path.join(スキル.dir(), 'scripts', 'shared', '道具の版.sql')), 'utf8'));
+    db.exec(スキル.readSql(path.join(スキル.dir(), 'scripts', 'shared', 'まとめ.sql/道具の版.sql')));
     db.exec(GATE_SQL);
     try { db.exec('INSERT INTO 合格 DEFAULT VALUES'); return []; }
     catch (e) { if (!e.message.includes('問題が残っている')) throw e; }
@@ -928,8 +928,8 @@ async function toolsMain([folder, mode, ...rest]) {
   let skill, skillText;
   try { skill = fs.realpathSync(folder); skillText = fs.readFileSync(path.join(skill, 'SKILL.md'), 'utf8'); } catch (e) { stop2(`${folder} の SKILL.md を読めない(${e.message})`, 'スキルのフォルダに SKILL.md があるかを確かめてから、もう一度実行する'); }
   const all = readTools(skillText);
-  // 表がないときに止めるかと、文と、終了コードは 形の外れの問題.sql が決める
-  const { 停止 } = judgeValue('形の外れの問題.sql', { 表: { 行: all.length, 道: slash(skill) } });
+  // 表がないときに止めるかと、文と、終了コードは まとめ.sql/形の外れの問題.sql が決める
+  const { 停止 } = judgeValue('まとめ.sql/形の外れの問題.sql', { 表: { 行: all.length, 道: slash(skill) } });
   if (停止) stop2(停止.理由, 停止.次, 停止.終了);
   const tools = `${slash(skill)}/.tools`;
   const platform = process.platform;

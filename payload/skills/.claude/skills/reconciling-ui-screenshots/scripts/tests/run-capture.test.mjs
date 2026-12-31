@@ -69,7 +69,7 @@ test('run-capture.mjs は、時刻と乱数とアニメーションを持つ画�
       const work = path.join(tmp, name);
       fs.mkdirSync(work);
       writeJson(path.join(work, 'confirmed-request.json'), { repo, screens: ['/', '/clock', '/tall'], mode: '基準を作る', widths: [800], schemes: ['light', 'dark'], user: 'なし' });
-      let r = node('../../共通/scripts/shared/書き出す.mjs', ['決まり/撮影の計画.sql', `一時:=${work}`]);
+      let r = node('../../共通/scripts/shared/書き出す.mjs', ['決まり/まとめ.sql/撮影の計画.sql', `一時:=${work}`]);
       assert.equal(r.status, 0, r.stderr);
       r = node('run-capture.mjs', ['--tmp', work], { VRT_VARIANT: variant });
       assert.equal(r.status, 0, `${r.stderr}\n${r.stdout}`);

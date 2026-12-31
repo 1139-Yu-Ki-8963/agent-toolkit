@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 決まり/基準の一覧.sql と 決まり/基準を書く.sql が、書く一覧を決め、承認の答えと識別が合うときだけ基準の画像と基準の記録(番号、隠す箇所、承認の記録)を書き、既にある基準を作るときと環境が違うときと根拠のない隠す箇所のときに書かないかを確かめる
+// 目的: 決まり/まとめ.sql/基準の一覧.sql と 決まり/まとめ.sql/基準を書く.sql が、書く一覧を決め、承認の答えと識別が合うときだけ基準の画像と基準の記録(番号、隠す箇所、承認の記録)を書き、既にある基準を作るときと環境が違うときと根拠のない隠す箇所のときに書かないかを確かめる
 // 引数: なし
 // 読むもの: なし
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -48,7 +48,7 @@ test('写真の集まりの識別は、計画の並びによらず同じで、�
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-baseline-id-'));
   try {
     const { work } = await setup(tmp);
-    const id = () => { const r = baseline('決まり/基準の一覧.sql', `一時:=${work}`); assert.equal(r.status, 0, r.stderr); return JSON.parse(fs.readFileSync(path.join(work, 'baseline-set.json'), 'utf8')).setId; };
+    const id = () => { const r = baseline('決まり/まとめ.sql/基準の一覧.sql', `一時:=${work}`); assert.equal(r.status, 0, r.stderr); return JSON.parse(fs.readFileSync(path.join(work, 'baseline-set.json'), 'utf8')).setId; };
     const first = id();
     const plan = JSON.parse(fs.readFileSync(path.join(work, 'plan.json'), 'utf8'));
     plan.captures.reverse();
@@ -66,15 +66,15 @@ test('基準の書き込みは、承認の答えと識別が合うときだけ�
   try {
     const { e2e, work } = await setup(tmp);
     const answer = (text) => { const f = path.join(tmp, 'answer.txt'); fs.writeFileSync(f, text); return f; };
-    let r = baseline('決まり/基準の一覧.sql', `一時:=${work}`);
+    let r = baseline('決まり/まとめ.sql/基準の一覧.sql', `一時:=${work}`);
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /書く基準の画像: 4 枚\(新規 4、変更 0、同じ 0\)/);
     const set = JSON.parse(fs.readFileSync(path.join(work, 'baseline-set.json'), 'utf8'));
     assert.match(r.stdout, new RegExp(set.setId));
-    r = baseline('決まり/基準を書く.sql', `一時:=${work}`, `答え:=${answer('やめる')}`);
+    r = baseline('決まり/まとめ.sql/基準を書く.sql', `一時:=${work}`, `答え:=${answer('やめる')}`);
     assert.equal(r.status, 3, '答えが違うとき');
     assert.ok(!fs.existsSync(path.join(e2e, 'screens')), '答えが違うときは何も書かない');
-    r = baseline('決まり/基準を書く.sql', `一時:=${work}`, `答え:=${answer('書く\n')}`);
+    r = baseline('決まり/まとめ.sql/基準を書く.sql', `一時:=${work}`, `答え:=${answer('書く\n')}`);
     assert.equal(r.status, 0, r.stderr);
     const a = screenId('/a');
     const m = JSON.parse(fs.readFileSync(path.join(e2e, 'screens', a, 'vrt', '基準.json'), 'utf8'));
@@ -82,13 +82,13 @@ test('基準の書き込みは、承認の答えと識別が合うときだけ�
     assert.deepEqual(m.approvals, [{ identity: set.setId, number: 'A001', action: '作る', answer: '書く' }]);
     assert.ok(fs.existsSync(path.join(e2e, `screens/${a}/vrt/300px-light.png`)));
     // 同じ写真でもう一度書くと、変更がない。
-    r = baseline('決まり/基準を書く.sql', `一時:=${work}`, `答え:=${answer('書く')}`);
+    r = baseline('決まり/まとめ.sql/基準を書く.sql', `一時:=${work}`, `答え:=${answer('書く')}`);
     assert.equal(r.status, 0, r.stderr);
     assert.ok(!/書いた:/.test(r.stdout), r.stdout);
     assert.equal(JSON.parse(fs.readFileSync(path.join(e2e, 'screens', a, 'vrt', '基準.json'), 'utf8')).approvals.length, 1, '承認の記録は、同じ識別を 2 回追記しない');
     // 承認のあとに写真が変わったときは、書かない。
     fs.writeFileSync(path.join(work, 'result', '今の写真', fs.readdirSync(path.join(work, 'result', '今の写真'))[0]), await makePng(300, 40, [0, 0, 0]));
-    r = baseline('決まり/基準を書く.sql', `一時:=${work}`, `答え:=${answer('書く')}`);
+    r = baseline('決まり/まとめ.sql/基準を書く.sql', `一時:=${work}`, `答え:=${answer('書く')}`);
     assert.equal(r.status, 4);
     assert.match(r.stderr, /識別が、今の写真の集まりの識別と違う/);
   } finally {
@@ -100,7 +100,7 @@ test('基準の書き込みは、既にある基準を作るときと、安定�
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-baseline-ng-'));
   try {
     const { work } = await setup(tmp, { hasBaseline: true });
-    const r = baseline('決まり/基準の一覧.sql', `一時:=${work}`);
+    const r = baseline('決まり/まとめ.sql/基準の一覧.sql', `一時:=${work}`);
     assert.equal(r.status, 1);
     assert.match(r.stderr, /基準の画像が既にある/);
     const shotsFile = path.join(work, 'shots.json');
@@ -111,7 +111,7 @@ test('基準の書き込みは、既にある基準を作るときと、安定�
     plan.captures.forEach((c) => { c.hasBaseline = false; });
     writeJson(path.join(work, 'plan.json'), plan);
     assert.ok([0, 1].includes(node('compare-shots.mjs', ['--tmp', work]).status));
-    const r2 = baseline('決まり/基準の一覧.sql', `一時:=${work}`);
+    const r2 = baseline('決まり/まとめ.sql/基準の一覧.sql', `一時:=${work}`);
     assert.equal(r2.status, 1);
     assert.match(r2.stderr, /状態が「安定しない」/);
   } finally {
@@ -125,12 +125,12 @@ test('基準の書き込みは、隠す箇所の根拠がないとき 1、根拠
     const { e2e, work } = await setup(tmp, { masks: ['.clock'] });
     const answer = path.join(tmp, 'answer.txt');
     fs.writeFileSync(answer, '書く');
-    assert.equal(baseline('決まり/基準の一覧.sql', `一時:=${work}`).status, 0);
-    let r = baseline('決まり/基準を書く.sql', `一時:=${work}`, `答え:=${answer}`);
+    assert.equal(baseline('決まり/まとめ.sql/基準の一覧.sql', `一時:=${work}`).status, 0);
+    let r = baseline('決まり/まとめ.sql/基準を書く.sql', `一時:=${work}`, `答え:=${answer}`);
     assert.equal(r.status, 1);
     assert.match(r.stderr, /隠す箇所 \.clock に、根拠/);
     writeJson(path.join(work, 'masks.json'), { answers: [{ url: '/a', answer: 'はい' }], masks: [{ url: '/a', selector: '.clock', file: 'src/a.html', line: 3, quote: 'new Date()' }] });
-    r = baseline('決まり/基準を書く.sql', `一時:=${work}`, `答え:=${answer}`);
+    r = baseline('決まり/まとめ.sql/基準を書く.sql', `一時:=${work}`, `答え:=${answer}`);
     assert.equal(r.status, 0, r.stderr);
     const m = JSON.parse(fs.readFileSync(path.join(e2e, 'screens', screenId('/a'), 'vrt', '基準.json'), 'utf8'));
     assert.deepEqual(m.masks, [{ identity: sha256('/a\n.clock'), number: 'M001', selector: '.clock', file: 'src/a.html', line: 3, quote: 'new Date()' }]);
@@ -143,8 +143,8 @@ test('基準の書き込みは、隠す箇所の根拠がないとき 1、根拠
     plan2.e2eDir = e2e;
     writeJson(path.join(work2, 'plan.json'), plan2);
     assert.ok([0, 1].includes(node('compare-shots.mjs', ['--tmp', work2]).status));
-    assert.equal(baseline('決まり/基準の一覧.sql', `一時:=${work2}`).status, 0);
-    r = baseline('決まり/基準を書く.sql', `一時:=${work2}`, `答え:=${answer}`);
+    assert.equal(baseline('決まり/まとめ.sql/基準の一覧.sql', `一時:=${work2}`).status, 0);
+    r = baseline('決まり/まとめ.sql/基準を書く.sql', `一時:=${work2}`, `答え:=${answer}`);
     assert.equal(r.status, 1);
     assert.match(r.stderr, /環境が違う/);
   } finally {

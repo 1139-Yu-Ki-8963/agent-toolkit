@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: build-design-md.mjs の readTemp と writeTemp(共通の 決まり/受け渡し.sql)が、形に合う JSON を読み書きし、読めない、形に合わないの 2 つで、違う「ユーザーが次にすること」を持つ Stop を投げることを確かめる
+// 目的: build-design-md.mjs の readTemp と writeTemp(共通の 決まり/まとめ.sql/受け渡し.sql)が、形に合う JSON を読み書きし、読めない、形に合わないの 2 つで、違う「ユーザーが次にすること」を持つ Stop を投げることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の build-design-md.mjs、共通の 決まり/受け渡し.sql、references/checked-spec.schema.json
+// 読むもの: 1 つ上の build-design-md.mjs、共通の 決まり/まとめ.sql/受け渡し.sql、references/checked-spec.schema.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';

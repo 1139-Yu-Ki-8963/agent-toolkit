@@ -1,5 +1,5 @@
 {
-  "SQL": "../scripts/決まり/make-answer-html.sql",
+  "SQL": "../scripts/決まり/まとめ.sql/make-answer-html.sql",
   "ひな形": "仮の材料.html",
   "改行を保つ": true,
   "文字の関数": true,

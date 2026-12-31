@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり/静的な確かめ.sql の違反の見分け方を、見本のテストのファイルで確かめる
+// 目的: 決まり/まとめ.sql/静的な確かめ.sql の違反の見分け方を、見本のテストのファイルで確かめる
 // 引数: なし
-// 読むもの: このテストの 1 つ上の 決まり/静的な確かめ.sql、決まり/画面を開く.sql、e2e-facts.mjs
+// 読むもの: このテストの 1 つ上の 決まり/まとめ.sql/静的な確かめ.sql、決まり/まとめ.sql/画面を開く.sql、e2e-facts.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -17,7 +17,7 @@ const script = path.join(here, '..', '../../共通/scripts/shared', '書き出�
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'check-test-files-'));
 let failed = 0;
 const check = (name, ok, diff) => { if (ok) console.log(`合格: ${name}`); else { failed++; console.log(`失敗: ${name}: ${diff}`); } };
-const run = (cwd, stage = '') => spawnSync(process.execPath, [script, '決まり/静的な確かめ.sql', '--伏せる', 'e2e-facts.mjs:shownMasked', '--事実', 'e2e-facts.mjs', `静的:=${stage}`], { cwd, encoding: 'utf8' });
+const run = (cwd, stage = '') => spawnSync(process.execPath, [script, '決まり/まとめ.sql/静的な確かめ.sql', '--伏せる', 'e2e-facts.mjs:shownMasked', '--事実', 'e2e-facts.mjs', `静的:=${stage}`], { cwd, encoding: 'utf8' });
 // 元のテストケースの md は、e2e のフォルダの外(<e2e のフォルダ>-docs/)に置き、場所のファイル cases/<工程>/テストケースの場所.json に、その絶対パスを書く。キーは「元/テストケース-<工程>.md」。
 const at = (dir, p) => { const m = p.match(/^元\/(テストケース-.+)\.md$/); return m ? path.join(`${dir}-docs`, `${m[1]}.json`) : path.join(dir, p); };
 const w = (dir, p0, s0) => {

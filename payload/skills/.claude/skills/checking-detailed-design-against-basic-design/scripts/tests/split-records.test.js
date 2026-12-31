@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 決まり/split-records.sql が、架空の資料から決めた出力と終了コードを出し、合わない入力を見つけるかを確かめる。
+// 目的: 決まり/まとめ.sql/split-records.sql が、架空の資料から決めた出力と終了コードを出し、合わない入力を見つけるかを確かめる。
 // 引数: なし
 // 読むもの: なし
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -18,7 +18,7 @@ const failures = [];
 const check = (ok, message) => { if (!ok) failures.push('失敗: ' + message); };
 const write = (name, value) => fs.writeFileSync(path.join(dir, name), typeof value === 'string' ? value : JSON.stringify(value));
 const put = (file, text) => { fs.mkdirSync(path.dirname(path.join(repo, file)), { recursive: true }); fs.writeFileSync(path.join(repo, file), text); };
-const run = (extra) => spawnSync(process.execPath, [cutter, '決まり/split-records.sql', '一覧=' + path.join(dir, '資料の一覧.json'), '観点=' + path.join(dir, '観点と資料の場所.json'), '除外=' + path.join(dir, '除いた資料.json'), '形:=' + path.join(dir, '形のファイル.md'), '根:=' + repo, '作業:=' + dir].concat(extra || []), { encoding: 'utf8' });
+const run = (extra) => spawnSync(process.execPath, [cutter, '決まり/まとめ.sql/split-records.sql', '一覧=' + path.join(dir, '資料の一覧.json'), '観点=' + path.join(dir, '観点と資料の場所.json'), '除外=' + path.join(dir, '除いた資料.json'), '形:=' + path.join(dir, '形のファイル.md'), '根:=' + repo, '作業:=' + dir].concat(extra || []), { encoding: 'utf8' });
 const read = () => JSON.parse(fs.readFileSync(path.join(dir, '記載の場所.json'), 'utf8'));
 const form = (mode) => '# 形のファイル\n\n## 置き場の決め方\n\n' + mode + '\n\n## 資料の置き場\n\n| フォルダかファイル | 別 | 根拠のファイル |\n|---|---|---|\n| docs | 基本設計 | 依頼の文 |\n';
 const entry = (file, side) => ({ file: file, side: side, readable: true, named: false, lines: 1, heading: '', summary: '', feature: true });
@@ -80,8 +80,8 @@ try {
   const again = fs.readFileSync(path.join(dir, '記載の場所.json'), 'utf8');
   run();
   check(fs.readFileSync(path.join(dir, '記載の場所.json'), 'utf8') === again, '同じ入力で流した 2 回目の記載の場所.json が、1 回目と同じでない');
-  const cut = spawnSync(process.execPath, [cutter, '決まり/cut-source.sql', '場所=' + path.join(dir, '記載の場所.json'), 'フォルダ:=' + repo, '先:=' + path.join(dir, '記載の一覧.json')], { encoding: 'utf8' });
-  check(cut.status === 0 && JSON.parse(fs.readFileSync(path.join(dir, '記載の一覧.json'), 'utf8')).every((item) => item.state === '切り出せた'), '決まり/cut-source.sql が、すべての記載を切り出せない');
+  const cut = spawnSync(process.execPath, [cutter, '決まり/まとめ.sql/cut-source.sql', '場所=' + path.join(dir, '記載の場所.json'), 'フォルダ:=' + repo, '先:=' + path.join(dir, '記載の一覧.json')], { encoding: 'utf8' });
+  check(cut.status === 0 && JSON.parse(fs.readFileSync(path.join(dir, '記載の一覧.json'), 'utf8')).every((item) => item.state === '切り出せた'), '決まり/まとめ.sql/cut-source.sql が、すべての記載を切り出せない');
 
   write('形のファイル.md', form('リポジトリから探した'));
   const searched = run();
@@ -97,7 +97,7 @@ try {
   check(run().status === 2, '見出しを持つファイルの見出しが空のときの終了コードが 2 でない');
   write('形のファイル.md', '# 形のファイル\n\n## 資料の置き場\n');
   check(run().status === 2, '置き場の決め方がない形のファイルのときの終了コードが 2 でない');
-  check(spawnSync(process.execPath, [cutter, '決まり/split-records.sql'], { encoding: 'utf8' }).status === 2, '引数がないときの終了コードが 2 でない');
+  check(spawnSync(process.execPath, [cutter, '決まり/まとめ.sql/split-records.sql'], { encoding: 'utf8' }).status === 2, '引数がないときの終了コードが 2 でない');
 
   put('docs/項目定義.md', [
     '# 項目定義',
@@ -135,4 +135,4 @@ if (failures.length) {
   process.stdout.write(failures.join('\n') + '\n');
   process.exit(1);
 }
-process.stdout.write('決まり/split-records.sql のテスト: すべて合格\n');
+process.stdout.write('決まり/まとめ.sql/split-records.sql のテスト: すべて合格\n');

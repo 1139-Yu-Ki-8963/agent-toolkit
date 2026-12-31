@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "問題.json の形",
-  "description": "決まり/check-fix-review.sql が、査読者 2 人の問題を 1 つにまとめ、通しの番号 id を付けて 査読/<回>/問題.json へ書く。id のほかの欄は、査読の返り値の problems と同じ。",
+  "description": "決まり/まとめ.sql/check-fix-review.sql が、査読者 2 人の問題を 1 つにまとめ、通しの番号 id を付けて 査読/<回>/問題.json へ書く。id のほかの欄は、査読の返り値の problems と同じ。",
   "type": "object",
   "additionalProperties": false,
   "required": [

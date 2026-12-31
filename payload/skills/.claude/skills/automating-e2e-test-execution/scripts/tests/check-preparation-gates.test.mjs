@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// 目的: 決まり/準備の検査.sql の準備の検査ごとの合否と終了コードを、PATH の先頭に置いた偽の npm と見本の e2e のフォルダで確かめる
+// 目的: 決まり/まとめ.sql/準備の検査.sql の準備の検査ごとの合否と終了コードを、PATH の先頭に置いた偽の npm と見本の e2e のフォルダで確かめる
 // 引数: なし
-// 読むもの: このテストの 1 つ上の 決まり/準備の検査.sql、準備の検査/ の決まり、決まり/画面を開く.sql、e2e-facts.mjs
+// 読むもの: このテストの 1 つ上の 決まり/まとめ.sql/準備の検査.sql、準備の検査/ の決まり、決まり/まとめ.sql/画面を開く.sql、e2e-facts.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 // 一時ファイルは TMPDIR の下に作り、終わりに消す。
+import スキル from '../../../共通/scripts/スキル.js';
 import '../../../共通/scripts/tests/テストの準備.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -40,7 +41,7 @@ process.exit(1);
 fs.chmodSync(path.join(bin, 'npm'), 0o755);
 const run = (cwd, extra, stage = '') => {
   fs.rmSync(callLog, { force: true });
-  return spawnSync(process.execPath, [script, '決まり/準備の検査.sql', '--伏せる', 'e2e-facts.mjs:shown', '--事実', 'e2e-facts.mjs', `準備の工程:=${stage}`], {
+  return spawnSync(process.execPath, [script, '決まり/まとめ.sql/準備の検査.sql', '--伏せる', 'e2e-facts.mjs:shown', '--事実', 'e2e-facts.mjs', `準備の工程:=${stage}`], {
     cwd,
     encoding: 'utf8',
     env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, FAKE_NPM_LOG: callLog, ...extra },
@@ -534,17 +535,17 @@ try {
   const r22 = run(one, {}, '結合');
   // DB のファイルにある表が記録から抜けていると、表の名前を出すことを確かめるため
   check('表 1 つだけを手で書いた counts.json(ファイルの DB)は、計画と prep が 1 で、DB のファイルにある表の抜けを出す', code(r22.stdout, '計画と prep') === '1' && /loans: DB のファイルにあり、/.test(r22.stdout) && /tokens: DB のファイルにあり、/.test(r22.stdout), r22.stdout.trim());
-  // 件数の合否は、3 本のスキルが同じ中身で持つ 準備の検査/counts.sql が決め、事実の countFacts は e2e-code-scan.mjs の 1 つを使う(中身の一致は e2e-code-scan-copy.test.mjs が確かめる)。
+  // 件数の合否は、3 本のスキルが同じ中身で持つ 準備の検査/まとめ.sql/counts.sql が決め、事実の countFacts は e2e-code-scan.mjs の 1 つを使う(中身の一致は e2e-code-scan-copy.test.mjs が確かめる)。
   {
     const src = fs.readFileSync(path.join(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'shared'), '..', 'e2e-facts.mjs'), 'utf8');
-    check('e2e-facts.mjs は 準備の検査/counts.sql を流し、countFacts を e2e-code-scan.mjs から読み、自分では定義しない', /準備の検査\/counts\.sql/.test(src) && /^import \{[^}]*\bcountFacts\b[^}]*\} from '(?:\.\/|(?:\.\.\/)+共通\/scripts\/)e2e-code-scan\.mjs';$/m.test(src) && !/function countFacts\b/.test(src), 'import の行か定義を確かめる');
+    check('e2e-facts.mjs は 準備の検査/まとめ.sql/counts.sql を流し、countFacts を e2e-code-scan.mjs から読み、自分では定義しない', /準備の検査\/まとめ\.sql\/counts\.sql/.test(src) && /^import \{[^}]*\bcountFacts\b[^}]*\} from '(?:\.\/|(?:\.\.\/)+共通\/scripts\/)e2e-code-scan\.mjs';$/m.test(src) && !/function countFacts\b/.test(src), 'import の行か定義を確かめる');
   }
 
   // 前提条件の形の見分けも同じ 1 つを使う。提案に回す行の決め方が、setting-up-e2e-test-data と食い違わないようにするため。
   {
     const src = fs.readFileSync(path.join(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'shared'), '..', 'e2e-facts.mjs'), 'utf8');
-    const sql = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '決まり/準備の材料.sql'), 'utf8');
-    check('決まり/準備の材料.sql は 前提の形 を 前提条件の語.sql から読み、自分では定義せず、e2e-facts.mjs は needsFrom を定義しない', /^-- 先に: \.\.\/\.\.\/\.\.\/共通\/scripts\/準備の検査\/前提条件の語\.sql$/m.test(sql) && /FROM 前提の形 WHERE 合/.test(sql) && !/CREATE VIEW 前提の形\b/.test(sql) && !/function needsFrom\b/.test(src), '先に の行か定義を確かめる');
+    const sql = スキル.readSql(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '決まり/まとめ.sql/準備の材料.sql'));
+    check('決まり/まとめ.sql/準備の材料.sql は 前提の形 を まとめ.sql/前提条件の語.sql から読み、自分では定義せず、e2e-facts.mjs は needsFrom を定義しない', /^-- 先に: \.\.\/\.\.\/\.\.\/共通\/scripts\/準備の検査\/まとめ\.sql\/前提条件の語\.sql$/m.test(sql) && /FROM 前提の形 WHERE 合/.test(sql) && !/CREATE VIEW 前提の形\b/.test(sql) && !/function needsFrom\b/.test(src), '先に の行か定義を確かめる');
   }
 
 

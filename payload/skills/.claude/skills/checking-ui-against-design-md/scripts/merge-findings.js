@@ -11,7 +11,7 @@ require('../../共通/scripts/スキル.js').needSql(); // require() で ESM を
 const { StopError, readShaped, writeShaped, shapeProblems, joinProblems, reportStopOnBoth } = require("./json-files.mjs");
 const { judgeSync, 字を替える } = require("../../共通/scripts/shared/確かめる.mjs");
 // 決まり 共通/scripts/決まり/<name>.sql を流し、出す物「結果」を返す。守る は、NUL と片方だけのサロゲートを元の字のまま判定して返す入力の名前
-const askShared = (name, inputs, 守る) => judgeSync({ rules: path.join(__dirname, "..", "..", "共通", "scripts", "決まり", `${name}.sql`), inputs, 守る }).出す物.結果;
+const askShared = (name, inputs, 守る) => judgeSync({ rules: path.join(__dirname, "..", "..", "共通", "scripts", "決まり", `まとめ.sql/${name}.sql`), inputs, 守る }).出す物.結果;
 // 前の文と後の文の対ごとに、囲みの差 {足, 入れ子, だけ} を返す
 const wrapperDiffs = (...pairs) => askShared("囲みの差", { 対: { 中身: pairs.map(([b, a]) => ({ b, a })) } });
 // 指摘を重さの重い順に並べるため、重さの並びを決める。
@@ -50,11 +50,11 @@ function strictKey(option) {
   return /[<=]/.test(String(option ?? "")) ? squash(option) : optionKey(option);
 }
 
-// 案ごとの定義のない変数を references/定義のない変数.sql で見つける。NUL は SQL の字の終わりになり、片方だけのサロゲートは別の字になる。変数の名前は ASCII だけなので、どちらも名前と空白に当たらない字に替えて渡す。
+// 案ごとの定義のない変数を references/まとめ.sql/定義のない変数.sql で見つける。NUL は SQL の字の終わりになり、片方だけのサロゲートは別の字になる。変数の名前は ASCII だけなので、どちらも名前と空白に当たらない字に替えて渡す。
 function undefinedVars(options, defined) {
   const sent = (text) => text.replace(/[\0\uD800-\uDFFF]/g, "\uFFFD");
   const inputs = { 案: { 中身: Array.from(options, (o) => sent(String(o ?? ""))) }, 定義: { 中身: [...defined].map((n) => sent(String(n))) } };
-  return judgeSync({ rules: path.join(__dirname, "..", "references", "定義のない変数.sql"), inputs }).出す物.結果;
+  return judgeSync({ rules: path.join(__dirname, "..", "references", "まとめ.sql/定義のない変数.sql"), inputs }).出す物.結果;
 }
 
 function placeKey(f) {
@@ -84,10 +84,10 @@ function otherPlace(a, b) {
   return x !== null && y !== null && x !== y && squash(a.fix_before) === squash(b.fix_before);
 }
 
-// 同じ箇所の同じ直しの 2 件を references/同じ直し.sql で見つけ、組ごとの「<番号> と <番号>」の配列を返す。案の順と書き方の違いを違う直しとしないため、案の鍵(strictKey)を並べ替えた集まりを渡す。
+// 同じ箇所の同じ直しの 2 件を references/まとめ.sql/同じ直し.sql で見つけ、組ごとの「<番号> と <番号>」の配列を返す。案の順と書き方の違いを違う直しとしないため、案の鍵(strictKey)を並べ替えた集まりを渡す。
 function duplicates(findings) {
   const 指摘 = findings.map((f) => ({ number: f.number, 画面: "url" in f, 案: JSON.stringify(optionsOf(f).map(strictKey).sort()), 場所: "url" in f ? placeKey(f) : null, file: f.file, line: f.line, end: Number.isInteger(f.line_end) ? f.line_end : f.line, occurrence: f.occurrence, 引用: squash(f.quote), 前: squash(f.fix_before), 行: targetLine(f) }));
-  return judgeSync({ rules: path.join(__dirname, "..", "references", "同じ直し.sql"), inputs: { 指摘: { 中身: 指摘 } } }).問題.map((p) => p.理由);
+  return judgeSync({ rules: path.join(__dirname, "..", "references", "まとめ.sql/同じ直し.sql"), inputs: { 指摘: { 中身: 指摘 } } }).問題.map((p) => p.理由);
 }
 
 // 挙げた行の 1 件を指す鍵。同じ行に 2 つの規則が当たったときも、規則ごとに答えを持つため、規則の番号を入れる。ファイルの区切りは「/」にそろえる。
@@ -385,7 +385,7 @@ function combine(members, dropped) {
   return { dropped: false, members, rep: { ...rep, f }, options, who, keys, span };
 }
 
-// レビュアーの指摘ごとに、まとめから外すか(今の DESIGN.md にない規則の番号、部品の規則の対象の外)を references/指摘を外す判定.sql で決め、指摘の順に「残す」「ない規則」「対象の外」を返す。字は一致だけを比べるので、SQL を通して変わらないように JSON の字にして渡す
+// レビュアーの指摘ごとに、まとめから外すか(今の DESIGN.md にない規則の番号、部品の規則の対象の外)を references/まとめ.sql/指摘を外す判定.sql で決め、指摘の順に「残す」「ない規則」「対象の外」を返す。字は一致だけを比べるので、SQL を通して変わらないように JSON の字にして渡す
 function setAsides(raws, byId, opts) {
   const enc = (v) => JSON.stringify(v);
   const { scope } = opts;
@@ -395,12 +395,12 @@ function setAsides(raws, byId, opts) {
     対象: scope ? scope.targets.map((x) => ({ 規則: enc(x.rule_id), file: enc(toRel(x.file, opts.root)), line: x.line, end: x.line_end })) : [],
     指摘: raws.map((raw) => ({ 規則: enc(raw.rule_id), file: enc(toRel(raw.file, opts.root)), line: raw.line, end: raw.line + lineCount(raw.quote) - 1, 画面: isScreen(raw) })),
   };
-  return judgeSync({ rules: path.join(__dirname, "..", "references", "指摘を外す判定.sql"), inputs: { 材料: { 中身: 材料 } } }).出す物.結果;
+  return judgeSync({ rules: path.join(__dirname, "..", "references", "まとめ.sql/指摘を外す判定.sql"), inputs: { 材料: { 中身: 材料 } } }).出す物.結果;
 }
 
-// 同じ指摘の組ごとに、案が 1 つも残らないので外すかを references/案のない指摘の判定.sql で決める
+// 同じ指摘の組ごとに、案が 1 つも残らないので外すかを references/まとめ.sql/案のない指摘の判定.sql で決める
 function droppedClusters(counts) {
-  return judgeSync({ rules: path.join(__dirname, "..", "references", "案のない指摘の判定.sql"), inputs: { 組: { 中身: counts } } }).出す物.結果.map(Boolean);
+  return judgeSync({ rules: path.join(__dirname, "..", "references", "まとめ.sql/案のない指摘の判定.sql"), inputs: { 組: { 中身: counts } } }).出す物.結果.map(Boolean);
 }
 
 // 案の並びの組ごとに、上限の値の根拠で確かめる(asks は [{before, options, metaOf, limit}])。見た目の「80文字」「80桁」は、値を {値} にした案では言い換える
@@ -435,10 +435,10 @@ function addMeta(map, k, v) {
   else if (v.evidence.length > 0) map.set(k, { ...had, evidence: [...had.evidence, ...v.evidence] });
 }
 
-// 指摘と規則の対ごとに、入力の上限の決まりかを references/上限の決まりの判定.sql で決める。NUL とサロゲートは語に当たらず、SQL を通すと変わるので、1 単位を 1 字の U+FFFD に替えて渡す
+// 指摘と規則の対ごとに、入力の上限の決まりかを references/まとめ.sql/上限の決まりの判定.sql で決める。NUL とサロゲートは語に当たらず、SQL を通すと変わるので、1 単位を 1 字の U+FFFD に替えて渡す
 function limitRules(pairs) {
   const 文 = pairs.map(([f, rule]) => `${f.rule_quote ?? ""}\n${rule.id}: ${rule.text}`.replace(/[\0\uD800-\uDFFF]/g, "\uFFFD"));
-  return judgeSync({ rules: path.join(__dirname, "..", "references", "上限の決まりの判定.sql"), inputs: { 文: { 中身: 文 } } }).出す物.結果;
+  return judgeSync({ rules: path.join(__dirname, "..", "references", "まとめ.sql/上限の決まりの判定.sql"), inputs: { 文: { 中身: 文 } } }).出す物.結果;
 }
 
 function applyChanges(text, changes) {
@@ -899,7 +899,7 @@ function merge(lists, rules, opts = {}) {
     if (others.length > 0) f.same_place_numbers = others;
   }
   // まとめ方の誤りを、指摘の一覧に書く前に見つけるため、まとめた指摘の欄どうしの関係を確かめる。
-  const [broken] = judgeSync({ rules: path.join(__dirname, "..", "references", "指摘の関係.sql"), inputs: { 指摘: { 中身: findings } } }).問題;
+  const [broken] = judgeSync({ rules: path.join(__dirname, "..", "references", "まとめ.sql/指摘の関係.sql"), inputs: { 指摘: { 中身: findings } } }).問題;
   stopByRules({ 問い: "崩れ", 理由: broken?.理由 });
   stopByRules({ 問い: "同じ直し", 組: duplicates(findings) });
   // 「決まらない」と答えた行のうち、「当たる」と答えたレビュアーがいない行は、黙って捨てずに、決まらなかった箇所として残す(人が確かめる)。
@@ -922,11 +922,11 @@ function merge(lists, rules, opts = {}) {
   return { findings, counts, dropped, outOfScope, undecided };
 }
 
-// 止まる条件と文は references/指摘をまとめる止まる文.sql が決める。NUL と片方だけのサロゲートは SQL を通すと変わるので、事実にない私用領域の字に替えて渡し、戻った文で元に戻す
+// 止まる条件と文は references/まとめ.sql/指摘をまとめる止まる文.sql が決める。NUL と片方だけのサロゲートは SQL を通すと変わるので、事実にない私用領域の字に替えて渡し、戻った文で元に戻す
 function stopByRules(facts) {
   const { 替える, 戻す: restore } = 字を替える(facts);
   const sent = 替える(facts);
-  const [stop] = judgeSync({ rules: path.join(__dirname, "..", "references", "指摘をまとめる止まる文.sql"), inputs: { 事: { 中身: sent } } }).問題;
+  const [stop] = judgeSync({ rules: path.join(__dirname, "..", "references", "まとめ.sql/指摘をまとめる止まる文.sql"), inputs: { 事: { 中身: sent } } }).問題;
   if (!stop) return;
   throw new StopError(stop.終了, restore(stop.理由), restore(stop.直し方));
 }

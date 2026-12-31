@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり/write-db-crud.sql が書いた lib/data.ts を import し、4 つの DB の汎用の操作が動くことと、プロジェクトが持つ lib/data.ts を上書きしないことを確かめる
+// 目的: 決まり/まとめ.sql/write-db-crud.sql が書いた lib/data.ts を import し、4 つの DB の汎用の操作が動くことと、プロジェクトが持つ lib/data.ts を上書きしないことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の 決まり/write-db-crud.sql、決まり/lib-data.sql、shared/書き出す.mjs
+// 読むもの: このテストの 1 つ上の 決まり/まとめ.sql/write-db-crud.sql、決まり/まとめ.sql/lib-data.sql、shared/書き出す.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 // 書き出した lib/data.ts を実際に import し、sqlite は node:sqlite の一時のファイルで、postgres、mysql、sqlserver は、受けた SQL を記録して決まった出力を返す偽の psql、mysql、sqlcmd で確かめる。
@@ -18,7 +18,7 @@ const checker = [path.join(here, '..', '../../共通/scripts/shared/e2eを動か
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'crud-test-'));
 const failures = [];
 const check = (name, ok, out = '') => { if (!ok) failures.push(`${name}${out ? `\n${out}` : ''}`); };
-const run = (dir, kind) => spawnSync(process.execPath, [script, '決まり/write-db-crud.sql', `フォルダ:=${dir}`, `種類:=${kind}`], { encoding: 'utf8' });
+const run = (dir, kind) => spawnSync(process.execPath, [script, '決まり/まとめ.sql/write-db-crud.sql', `フォルダ:=${dir}`, `種類:=${kind}`], { encoding: 'utf8' });
 // 書いたファイルの頭の 2 行。
 const HEAD = '// 雛形: lib/data.ts(write-db-crud.mjs) 2.0.0\n// スキルが作り直す。';
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -69,11 +69,11 @@ try {
   const r5 = run(s1.dir, 'sqlite');
   check('前の版の印があるファイルは、書かずに 6 で終わり、ファイルが変わらない', r5.status === 6 && fs.readFileSync(f1, 'utf8') === OLD, r5.stderr);
   check('前の版の印の行と、移す先を出す', r5.stderr.includes('前の版の印: // ── 汎用の DB の操作(write-db-crud.mjs が書く。手で直さない) ──。印の外の行を lib/services/app-data.ts に移してから流し直す'), r5.stderr);
-  // 決定の中身を書く前の比べ(決まり/write-prep-decision-files.sql)が、lib/data.ts を書かずに、今の中身と比べることを確かめるため
+  // 決定の中身を書く前の比べ(決まり/まとめ.sql/write-prep-decision-files.sql)が、lib/data.ts を書かずに、今の中身と比べることを確かめるため
   const emptyDecision = path.join(tmp, '中身なし.json');
   fs.writeFileSync(emptyDecision, '{"中身":{}}');
   let listNo = 0;
-  const cmp = (kind) => spawnSync(process.execPath, [script, '決まり/write-prep-decision-files.sql', `決定=${emptyDecision}`, `フォルダ:=${s1.dir}`, `種類:=${kind}`, `控え:=${path.join(tmp, `控え-${listNo++}.json`)}`], { encoding: 'utf8' });
+  const cmp = (kind) => spawnSync(process.execPath, [script, '決まり/まとめ.sql/write-prep-decision-files.sql', `決定=${emptyDecision}`, `フォルダ:=${s1.dir}`, `種類:=${kind}`, `控え:=${path.join(tmp, `控え-${listNo++}.json`)}`], { encoding: 'utf8' });
   const c5 = cmp('sqlite');
   check('前の版の印を持つファイルは、移し方がなければ、書かずに 6 で終わる', c5.status === 6 && /^前の版の印: lib\/data\.ts$/m.test(c5.stdout) && fs.readFileSync(f1, 'utf8') === OLD, c5.stdout + c5.stderr);
   fs.writeFileSync(f1, PROJECT);

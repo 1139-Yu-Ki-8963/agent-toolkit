@@ -15,7 +15,7 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const M = require('../make-db-tests.js');
-// 記入をファイルに書いて、決まり 決まり/check-facts.sql で確かめ、外れと決まらないの一覧にする
+// 記入をファイルに書いて、決まり 決まり/まとめ.sql/check-facts.sql で確かめ、外れと決まらないの一覧にする
 const factsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'check-facts-'));
 process.on('exit', () => fs.rmSync(factsDir, { recursive: true, force: true }));
 const checkFacts = (kind, data, { baseDir, kit, more } = {}) => {
@@ -23,7 +23,7 @@ const checkFacts = (kind, data, { baseDir, kit, more } = {}) => {
   fs.writeFileSync(file, JSON.stringify(data));
   if (kit) fs.writeFileSync(path.join(factsDir, 'kit.json'), JSON.stringify(kit)); else if (kind !== 'kit') fs.rmSync(path.join(factsDir, 'kit.json'), { force: true });
   fs.rmSync(path.join(factsDir, 'attempts'), { recursive: true, force: true });
-  const r = spawnSync(process.execPath, [path.join(__dirname, '../../../共通/scripts/shared/書き出す.mjs'), path.join(__dirname, '..', '決まり/check-facts.sql'), '種類:=' + kind, '記入:=' + file, 'tmp:=' + factsDir, 'base:=' + (baseDir || '')].concat(more ? ['追加:=' + JSON.stringify(more)] : []), { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [path.join(__dirname, '../../../共通/scripts/shared/書き出す.mjs'), path.join(__dirname, '..', '決まり/まとめ.sql/check-facts.sql'), '種類:=' + kind, '記入:=' + file, 'tmp:=' + factsDir, 'base:=' + (baseDir || '')].concat(more ? ['追加:=' + JSON.stringify(more)] : []), { encoding: 'utf8' });
   const lines = r.stdout.split('\n');
   const rows = (head) => lines.filter((l) => l.startsWith(head)).map((l) => l.slice(head.length));
   return { ok: r.status === 0, violations: rows('外れ: ').map((l) => ({ path: l.slice(0, l.indexOf(': ')), reason: l.slice(l.indexOf(': ') + 2) })), undecided: rows('決まらない: ') };

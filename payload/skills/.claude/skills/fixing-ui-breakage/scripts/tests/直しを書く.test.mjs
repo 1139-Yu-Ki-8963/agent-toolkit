@@ -58,7 +58,7 @@ test('選んだ指摘だけを書き、写真で確かめていないことと�
     assert.match(shown, /- src\/list\.html: 1\(名前を折り返す\)/);
     assert.match(shown, /\+ \.name \{ width: 120px; overflow-wrap: anywhere; \}/);
     assert.equal(fs.readFileSync(p.page, 'utf8'), HTML, '承認の前は書かない');
-    assert.equal(p.run('../../共通/scripts/shared/書き出す.mjs', '決まり/写真の記録.sql', '--事実', '../../共通/scripts/sarif-findings.js', '動作:=前の依頼', `一時:=${p.tmp}`).status, 5);
+    assert.equal(p.run('../../共通/scripts/shared/書き出す.mjs', '決まり/まとめ.sql/写真の記録.sql', '--事実', '../../共通/scripts/sarif-findings.js', '動作:=前の依頼', `一時:=${p.tmp}`).status, 5);
     ok(p.run('../../共通/scripts/直しを書く.mjs', '崩れ', '書く', p.tmp));
     assert.equal(fs.readFileSync(p.page, 'utf8'), HTML.replace(NAME_FIX.before, NAME_FIX.after));
     const text = report(p);

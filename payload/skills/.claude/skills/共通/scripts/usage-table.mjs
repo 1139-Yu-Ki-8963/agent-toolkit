@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 値の使いみちの表(assets/値の使いみちの表.json)を読み、画面の見た目の現状調査結果の値と部品を、その表で判定する部品(当たらないセレクタの形の判定、使われ方に当たるかの判定、値のそろえ方、使いみち 1 件の判定、関係する部品の判定、値の使いみちごとの見つかり方の組み立てと、見つかり方から作る推奨なしの理由)。判定は 決まり/値の使いみちを判定する.sql が行い、ここは材料を渡して、結果を組み立てて並べる。調べるスキルと決めるスキルが、共通の 1 本を使う。reporting-repository-design-inventory の collect-inventory.mjs と、generating-design-decision-record の choices.mjs、screen-values.mjs と、共通の build-report.mjs が読み込む
+// 目的: 値の使いみちの表(assets/値の使いみちの表.json)を読み、画面の見た目の現状調査結果の値と部品を、その表で判定する部品(当たらないセレクタの形の判定、使われ方に当たるかの判定、値のそろえ方、使いみち 1 件の判定、関係する部品の判定、値の使いみちごとの見つかり方の組み立てと、見つかり方から作る推奨なしの理由)。判定は 決まり/まとめ.sql/値の使いみちを判定する.sql が行い、ここは材料を渡して、結果を組み立てて並べる。調べるスキルと決めるスキルが、共通の 1 本を使う。reporting-repository-design-inventory の collect-inventory.mjs と、generating-design-decision-record の choices.mjs、screen-values.mjs と、共通の build-report.mjs が読み込む
 // 引数: なし(部品。実行しない)
-// 読むもの: 1 つ上のフォルダの assets/値の使いみちの表.json と references/値の使いみちの表.schema.json(read-asset.mjs 経由)、決まり/値の使いみちを判定する.sql
+// 読むもの: 1 つ上のフォルダの assets/値の使いみちの表.json と references/値の使いみちの表.schema.json(read-asset.mjs 経由)、決まり/まとめ.sql/値の使いみちを判定する.sql
 // 書くもの: なし
 // 終了コード: なし(読めないときは例外を投げる)
 import スキル from './スキル.js';
@@ -29,11 +29,11 @@ export const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 // 値は、空白と大文字小文字を除いて同じなら同じ値とする。
 export const same = (v) => String(v).toLowerCase().replace(/\s+/g, '');
 
-// NUL の字は SQL の字の終わりになり、片方だけのサロゲートは別の字になり、U+0001 と U+0002 は 決まり/値の使いみち.sql が区切りに使うので、字にない私用領域の字に替えて渡し、戻った字で戻す。
+// NUL の字は SQL の字の終わりになり、片方だけのサロゲートは別の字になり、U+0001 と U+0002 は 決まり/まとめ.sql/値の使いみち.sql が区切りに使うので、字にない私用領域の字に替えて渡し、戻った字で戻す。
 function judge(material) {
   const { 替える, 戻す } = 字を替える(material, new RegExp(`[\\0\\u0001\\u0002]|${SQLで変わる字.source}`, 'g'));
   const sent = 替える(material);
-  const rules = path.join(path.dirname(fileURLToPath(import.meta.url)), '決まり/値の使いみちを判定する.sql');
+  const rules = path.join(path.dirname(fileURLToPath(import.meta.url)), '決まり/まとめ.sql/値の使いみちを判定する.sql');
   const out = judgeSync({ rules, inputs: { 材料: { 中身: sent } } }).出す物;
   return 戻す(out);
 }
@@ -94,7 +94,7 @@ export function lastElement(selector) {
   return got ? { ...got, text: got.text.replaceAll(comma, ',') } : { text: '', tag: '', classes: [] };
 }
 
-// 決まり/値の使いみち.sql は、当たらないセレクタの形と使われ方を 1 件ずつ読むので、この 2 つの欄だけを渡す。
+// 決まり/まとめ.sql/値の使いみち.sql は、当たらないセレクタの形と使われ方を 1 件ずつ読むので、この 2 つの欄だけを渡す。
 const conditions = (usage, uses) => ({ 当たらないセレクタの形: usage['当たらないセレクタの形'], 使われ方: uses });
 
 // セレクタのどこかに、状態の語が、疑似クラス(:hover)、属性([readonly])、クラスの名前に含む語(.is-selected)のどれかであるか。

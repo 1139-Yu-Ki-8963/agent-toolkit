@@ -7,6 +7,7 @@
 // 使い方: node render-report.test.js [<ツールのフォルダ>](終了コード 0 はすべて合格、1 は不合格あり)
 'use strict';
 require('../../../共通/scripts/tests/テストの準備.js');
+const スキル = require('../../../共通/scripts/スキル.js');
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
@@ -202,7 +203,7 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
       const a = report(); a.viewpoints[0].answer = 'a直すところ 2とb決めてほしいこと 3';
       assert.ok(render(a, photos()).includes('a<button class="ref" data-fix="2">直すところ 2</button>とb決めてほしいこと 3'));
       // HTML を雛形に置き、決まりの文字列にタグを書かせないため。
-      assert.ok(!/['"`]<\/?[a-z!]/i.test(fs.readFileSync(path.join(__dirname, '..', '決まり/render-report.sql'), 'utf8').split('\n').filter(l => !l.startsWith('--')).join('\n')));
+      assert.ok(!/['"`]<\/?[a-z!]/i.test(スキル.readSql(path.join(__dirname, '..', '決まり/まとめ.sql/render-report.sql')).split('\n').filter(l => !l.startsWith('--')).join('\n')));
     });
     await t('決めた色(skill-output.css の値)を使う', () => {
       for (const c of ['#eef0f3', '#1f2328', '#9aa1ab', '#1f4e8c', '#e8eef7', '#b42318', '#fdecea', '#8a5300', '#fff4e0', '#166c2f', '#e6f4ea', '#5b6470', '#f0f2f5', '#ffffff']) assert.ok(html.includes(c), c);

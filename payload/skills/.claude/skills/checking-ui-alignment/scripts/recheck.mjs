@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 前の一覧が持つ画面、利用者、開く操作、線で測り直し、前の指摘の 1 件ごとに、なくなった、変わらない、変わったのどれかと、今回測れたかを決め、新しく出たずれを追加して、次の回のフォルダに書く
 // 引数: --tmp "<一時フォルダ>" [--fixed yes](直したあとの調べ直しのときに付ける。ないときは、調べる範囲の前の一覧と選んだ線を使う) [--outside yes](サンドボックスの外で流し直すときに付ける)
-// 読むもの: <一時フォルダ>/ の 調べる範囲.json、直しの依頼.json と 直しの結果-<番号>.json(--fixed yes のとき)、調べ直しの記録.json(流し直しのとき)、前の一覧、measure-screens.mjs が読む e2e/ の一式、直さないと決めたずれの一覧(あるとき)、../references/調べ直しの状態.sql、../references/止まる条件.sql
+// 読むもの: <一時フォルダ>/ の 調べる範囲.json、直しの依頼.json と 直しの結果-<番号>.json(--fixed yes のとき)、調べ直しの記録.json(流し直しのとき)、前の一覧、measure-screens.mjs が読む e2e/ の一式、直さないと決めたずれの一覧(あるとき)、../references/まとめ.sql/調べ直しの状態.sql、../references/まとめ.sql/止まる条件.sql
 // 書くもの: <レポートの置き場>/<画面の名前>.整列の調べ直し/<回>/調べ直しの結果.json と 調べ直しの結果.html、<一時フォルダ>/調べ直しの記録.json、<一時フォルダ>/写真/、measure-screens.mjs が書く e2e/ の一時のテスト(終わりに消す)と実行の出力
 // 終了コード: 0 は書いた。5 は、OS がポートの待ち受けかブラウザの起動を拒んだ。7 は、--outside yes を付けても、OS が拒んだ。6 は、直したファイルが 0 件なので、調べ直さなかった。8 は、画面を測れなかった。2 は、引数の誤りか、前の一覧か直しの結果を読めない(0 と 6 のほかは、標準エラーに「理由: 」と「ユーザーが次にすること: 」)
 // 2 つ以上の step が使う理由: 引数の違い
@@ -44,8 +44,8 @@ export function compare(results, props, screen) {
   });
   const matched = new Set(facts.flatMap(({ c }) => (c ? [c.指紋] : [])));
   const known = new Set(props.対象外.map((x) => x.指紋));
-  // 状態と、新しく出たかは、決まり 調べ直しの状態.sql が決める
-  const { 指摘, 新規 } = judgeSync({ rules: path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references', '調べ直しの状態.sql'), inputs: { 比べ: { 中身: { 指摘: facts.map((f) => f.渡す), 今: now.map((c) => ({ 指紋: c.指紋, 種類: JSON.stringify(c.種類), 一致: matched.has(c.指紋), 対象外: known.has(c.指紋) })) } } } }).出す物;
+  // 状態と、新しく出たかは、決まり まとめ.sql/調べ直しの状態.sql が決める
+  const { 指摘, 新規 } = judgeSync({ rules: path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references', 'まとめ.sql/調べ直しの状態.sql'), inputs: { 比べ: { 中身: { 指摘: facts.map((f) => f.渡す), 今: now.map((c) => ({ 指紋: c.指紋, 種類: JSON.stringify(c.種類), 一致: matched.has(c.指紋), 対象外: known.has(c.指紋) })) } } } }).出す物;
   const out = facts.map(({ r, c, rest }, i) => {
     const p = r.properties;
     const { 状態, 測れなかった } = 指摘[i];
@@ -81,7 +81,7 @@ export function nextRound(list) {
   return { round, dir: path.join(dir, String(round)) };
 }
 
-// 止まるかと文は、決まり 止まる条件.sql が決める
+// 止まるかと文は、決まり まとめ.sql/止まる条件.sql が決める
 function stopWhen(事実) {
   const { 止まる, 終了 } = stopOf(事実);
   if (止まる) throw new TempError(止まる.理由, 止まる.次, 止まる.終了);

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: scripts/決まり/登録の状態.sql と 決まり/案.sql が、登録の状態を見分け、辞書と settings.json を組み立てるかを確かめる
+// 目的: scripts/決まり/まとめ.sql/登録の状態.sql と 決まり/まとめ.sql/案.sql が、登録の状態を見分け、辞書と settings.json を組み立てるかを確かめる
 // 引数: なし
-// 読むもの: scripts/決まり/登録の状態.sql、scripts/決まり/案.sql、stage.mjs
+// 読むもの: scripts/決まり/まとめ.sql/登録の状態.sql、scripts/決まり/まとめ.sql/案.sql、stage.mjs
 // 書くもの: 一時フォルダの中のテストのファイル。テストの終わりに stage.mjs の後始末(rmSync)が消す
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';

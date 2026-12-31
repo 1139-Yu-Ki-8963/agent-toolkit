@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: プロジェクトに書く検査のスクリプト(assets/check-file.template.mjs の写し)が、日本語と空白を含むフォルダで動くことと、CSS の構文の誤りを違反として出して終了コード 2 で終わることと、構文の誤りがないファイルの DESIGN.md にない色を違反として出すことと、決まり/verify-hook.sql が構文の誤りのファイルを数えることを確かめる(報告の行は tests/表/make-report.表.json)
+// 目的: プロジェクトに書く検査のスクリプト(assets/check-file.template.mjs の写し)が、日本語と空白を含むフォルダで動くことと、CSS の構文の誤りを違反として出して終了コード 2 で終わることと、構文の誤りがないファイルの DESIGN.md にない色を違反として出すことと、決まり/まとめ.sql/verify-hook.sql が構文の誤りのファイルを数えることを確かめる(報告の行は tests/表/make-report.表.json)
 // 引数: なし(node --test で実行する)
-// 読むもの: assets/check-file.template.mjs、scripts/決まり/verify-hook.sql、環境変数 DESIGN_MD_LINT_NODE_MODULES(実物の lint を入れた node_modules のパス。なければ実物のテストを飛ばす)
+// 読むもの: assets/check-file.template.mjs、scripts/決まり/まとめ.sql/verify-hook.sql、環境変数 DESIGN_MD_LINT_NODE_MODULES(実物の lint を入れた node_modules のパス。なければ実物のテストを飛ばす)
 // 書くもの: $TMPDIR の下の一時フォルダ(終わりに消す)
 // 終了コード: 0 は全件合格、1 は不合格あり
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -16,7 +16,7 @@ import { extract } from '../make-sample.mjs';
 import { args } from './hook-samples.mjs';
 import { SAMPLE_DESIGN } from '../make-sample.mjs';
 
-// 値は 決まり/extract-design-tokens.sql で読む
+// 値は 決まり/まとめ.sql/extract-design-tokens.sql で読む
 const tokens = extract(SAMPLE_DESIGN);
 const plan = { ツール: [{ 名前: 'stylelint', 種類: ['css'], 規則: [] }], tailwind: { 版: 'なし', entryのCSS: null } };
 const REAL = process.env.DESIGN_MD_LINT_NODE_MODULES;

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 同じ名前の見出しを 2 つ持つ架空の返品の資料で、scenario-headings.mjs、take-scenario-parts.js、make-trace.mjs の出力が、write-test-cases-json.js と 決まり/工程の範囲.sql を通ることと、make-trace.mjs が、シナリオの出典に入らない参照の見出しの行の「候補の外」を通すことを確かめる
+// 目的: 同じ名前の見出しを 2 つ持つ架空の返品の資料で、scenario-headings.mjs、take-scenario-parts.js、make-trace.mjs の出力が、write-test-cases-json.js と 決まり/まとめ.sql/工程の範囲.sql を通ることと、make-trace.mjs が、シナリオの出典に入らない参照の見出しの行の「候補の外」を通すことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: ../ の各スクリプト、./scenario-fixtures.js、./pipeline-helpers.js
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
@@ -21,7 +21,7 @@ const script = (name) => path.join(__dirname, '..', name);
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'ret-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 // scenario-headings は、書き出しの決まりの引数にする
-const command = (name, args) => (name === 'take-scenario-parts.js' ? require('./呼び方.mjs').argv(path.join(__dirname, '..'), name, args) : name === 'scenario-headings.mjs' ? [script('../../共通/scripts/shared/書き出す.mjs'), '決まり/見出しの分け方.sql', `元=${args[0]}`, `出力:=${args[1]}`] : [script(name), ...args]);
+const command = (name, args) => (name === 'take-scenario-parts.js' ? require('./呼び方.mjs').argv(path.join(__dirname, '..'), name, args) : name === 'scenario-headings.mjs' ? [script('../../共通/scripts/shared/書き出す.mjs'), '決まり/まとめ.sql/見出しの分け方.sql', `元=${args[0]}`, `出力:=${args[1]}`] : [script(name), ...args]);
 const run = (name, args, cwd = tmp) => spawnSync(process.execPath, command(name, args), { encoding: 'utf8', cwd });
 const put = (rel, text) => { const p = path.join(tmp, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, typeof text === 'string' ? text : JSON.stringify(text)); return p; };
 const load = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));

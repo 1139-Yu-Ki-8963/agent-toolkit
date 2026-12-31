@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 決まり 決まり/check-facts.sql のテスト。形の外れ、引用がその行にない、決まらない、選択肢の外、外れた回数(3 回目で止まる)、呼び元の外れ、合格、外れを 1 行ずつ出すこと、ファイルと行の確かめ、id の過不足を確かめる。
+// 目的: 決まり 決まり/まとめ.sql/check-facts.sql のテスト。形の外れ、引用がその行にない、決まらない、選択肢の外、外れた回数(3 回目で止まる)、呼び元の外れ、合格、外れを 1 行ずつ出すこと、ファイルと行の確かめ、id の過不足を確かめる。
 // 引数: なし(node で直接実行する)
 // 読むもの: scripts/ の対象のスクリプトと、scripts/tests/.fixtures/ の架空の見本
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -13,7 +13,7 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const KINDS = ['request', 'target-answers', 'items', 'switch', 'kit', 'kit-db', 'texts', 'overwrite'];
-// 記入をファイルに書いて、決まり 決まり/check-facts.sql で確かめ、外れと決まらないの一覧にする
+// 記入をファイルに書いて、決まり 決まり/まとめ.sql/check-facts.sql で確かめ、外れと決まらないの一覧にする
 const factsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'check-facts-'));
 process.on('exit', () => fs.rmSync(factsDir, { recursive: true, force: true }));
 const checkFacts = (kind, data, { baseDir, more, expectedIds } = {}) => {
@@ -28,7 +28,7 @@ const checkFacts = (kind, data, { baseDir, more, expectedIds } = {}) => {
   return { ok: r.status === 0, violations: rows('外れ: ').map((l) => ({ path: l.slice(0, l.indexOf(': ')), reason: l.slice(l.indexOf(': ') + 2) })), undecided: rows('決まらない: ') };
 };
 
-const WRITER = path.join(__dirname, '..', '..', '..', '共通', 'scripts', 'shared', '書き出す.mjs'), RULES = path.join(__dirname, '..', '決まり/check-facts.sql');
+const WRITER = path.join(__dirname, '..', '..', '..', '共通', 'scripts', 'shared', '書き出す.mjs'), RULES = path.join(__dirname, '..', '決まり/まとめ.sql/check-facts.sql');
 const BASE = path.join(__dirname, '.fixtures', 'facts-sample');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir() || '/tmp', 'facts-test-'));
 let failed = 0;

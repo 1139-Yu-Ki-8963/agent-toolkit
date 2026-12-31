@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり/部品の候補.sql が、ユーザーの答えの文から候補の番号を読み(「1 件も入れない」の 1 を番号にしない)、承認を追記だけで書き、候補ごとに、中身のハッシュが今の候補と合う最後の答えを使い、中身が変わった候補だけを聞き直し、候補を 10 件ずつの組に分けた質問の文を作ることを確かめる
+// 目的: 決まり/まとめ.sql/部品の候補.sql が、ユーザーの答えの文から候補の番号を読み(「1 件も入れない」の 1 を番号にしない)、承認を追記だけで書き、候補ごとに、中身のハッシュが今の候補と合う最後の答えを使い、中身が変わった候補だけを聞き直し、候補を 10 件ずつの組に分けた質問の文を作ることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の 決まり/部品の候補.sql、部品の候補の補助.mjs
+// 読むもの: 1 つ上の 決まり/まとめ.sql/部品の候補.sql、部品の候補の補助.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -44,7 +44,7 @@ const read = (answers, list) => {
   const dir = path.dirname(answered.list);
   for (const x of fs.readdirSync(dir)) if (x.startsWith('候補への答え-')) fs.rmSync(path.join(dir, x));
   for (const [g, text] of Object.entries(answers)) fs.writeFileSync(path.join(dir, `候補への答え-${g}.txt`), text);
-  const r = judge('決まり/部品の候補.sql', { 動作: '選択', 確かめた: answered.list, 結果: answered.results });
+  const r = judge('決まり/まとめ.sql/部品の候補.sql', { 動作: '選択', 確かめた: answered.list, 結果: answered.results });
   assert.deepEqual(r.問題, []);
   return r.出す物;
 };

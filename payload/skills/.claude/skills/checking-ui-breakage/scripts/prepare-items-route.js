@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 項目の型の一覧を作る前に、点検の道ごとの準備をまとめて行う。API の道では測る設定 measure.json を書いて API の本当の応答を取り、DB の道では前の実行のアダプタと記録を一時フォルダに写して、プロジェクトのアダプタと雛形の版を比べる。ブラウザ側の道では何もしない。
 // 引数: --tmp <一時フォルダ>
-// 読むもの: <一時フォルダ>/target.json(route、kitDir、componentName、measure)、DB の道では <準備の一式のフォルダ>/screens/<部品の名前>/ の adapter.ts、adapter-notes.json、adjust.json、共通/scripts/決まり/点検の道の準備の確かめ.sql(点検の道と、DB の道の欄の合否と、中止の文)
+// 読むもの: <一時フォルダ>/target.json(route、kitDir、componentName、measure)、DB の道では <準備の一式のフォルダ>/screens/<部品の名前>/ の adapter.ts、adapter-notes.json、adjust.json、共通/scripts/決まり/まとめ.sql/点検の道の準備の確かめ.sql(点検の道と、DB の道の欄の合否と、中止の文)
 // 書くもの: API の道では <一時フォルダ> の measure.json と api-sample.json(measure-breaks.js が書く)。DB の道では、<一時フォルダ> に、前の実行の adapter.ts、adapter-notes.json(欄 fills を除く)、adjust.json のうち、あって一時フォルダにまだないもの。標準出力は、DB の道で雛形の版が新しいときだけ、project-parts.mjs compare の差分と直す提案(チャットに出す文面)
 // 終了コード: 0 は正常、127 は前提ツールがない(本文の step 1-2 が、入れてよいかを 1 回だけ聞く)、2 は中止(標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)か呼び出しの誤り
 'use strict';
@@ -17,8 +17,8 @@ const { 止まる文 } = require('../../共通/scripts/shared/止まる文.mjs')
 const USAGE = '使い方: node prepare-items-route.js --tmp <一時フォルダ>\n';
 const COPY = ['adapter.ts', 'adapter-notes.json', 'adjust.json'];
 
-// 止まる理由と次にすることの文は、共通/scripts/決まり/準備の止まりの文.sql が決める。
-const words = (段, 事実) => judgeSync({ rules: path.join(__dirname, '../../共通/scripts/決まり/準備の止まりの文.sql'), inputs: { 段: { 値: 段 }, 事実: { 中身: 事実 } } }).出す物.答え;
+// 止まる理由と次にすることの文は、共通/scripts/決まり/まとめ.sql/準備の止まりの文.sql が決める。
+const words = (段, 事実) => judgeSync({ rules: path.join(__dirname, '../../共通/scripts/決まり/まとめ.sql/準備の止まりの文.sql'), inputs: { 段: { 値: 段 }, 事実: { 中身: 事実 } } }).出す物.答え;
 
 class Stop extends Error {
   constructor(reason, next, code = 2) { super(reason); this.next = next; this.code = code; }
@@ -80,7 +80,7 @@ function main(argv) {
     try { target = JSON.parse(fs.readFileSync(path.join(tmp, 'target.json'), 'utf8')); }
     catch (e) { const r = words('対象を読めない', {}); throw new Stop(r.前 + path.join(tmp, 'target.json') + r.後, r.次, r.終了); }
     const 材 = { route: typeof target.route === 'string' ? target.route : null, kitDir: typeof target.kitDir, componentName: typeof target.componentName };
-    const stop = judgeSync({ rules: path.join(__dirname, '../../共通/scripts/決まり/点検の道の準備の確かめ.sql'), inputs: { 材: { 中身: 材 } } }).問題[0];
+    const stop = judgeSync({ rules: path.join(__dirname, '../../共通/scripts/決まり/まとめ.sql/点検の道の準備の確かめ.sql'), inputs: { 材: { 中身: 材 } } }).問題[0];
     if (stop) throw new Stop(stop.理由, stop.直し方);
     const out = target.route === 'API' ? api(tmp) : target.route === 'DB' ? db(tmp, target) : '';
     if (out) process.stdout.write(out);

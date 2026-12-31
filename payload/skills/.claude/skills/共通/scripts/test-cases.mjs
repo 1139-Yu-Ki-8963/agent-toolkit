@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: テストケースの JSON(designing-black-box-test-cases が書く)と、突き合わせ.json、テストデータの計画.json、仕分け.json、記録.json の読み書きを 1 か所に集める。ほかのスクリプトは、この部品を通して JSON の欄を読む。
 // 引数: なし(ほかのスクリプトが import する部品で、単体では実行しない)
-// 読むもの: cases/<工程>/テストケースの場所.json、それが指すテストケースの JSON、突き合わせ.json、テストデータの計画.json、仕分け.json、記録.json、info/利用者の呼び名.json、このスキルの references/テストケースの JSON の形.schema.json と references/テストケースの JSON の形.つながり.json。合否の決まりの shared/記録.sql
+// 読むもの: cases/<工程>/テストケースの場所.json、それが指すテストケースの JSON、突き合わせ.json、テストデータの計画.json、仕分け.json、記録.json、info/利用者の呼び名.json、このスキルの references/テストケースの JSON の形.schema.json と references/テストケースの JSON の形.つながり.json。合否の決まりの shared/まとめ.sql/記録.sql
 // 書くもの: writeJson が渡されたパスに JSON を書く。形の確かめは、OS の一時フォルダの下の test-cases-shape-<乱数>/ に確かめる JSON を書き、終わる前に消す(スクリプト単体は何も書かない)
 // 終了コード: 0(単体で実行しても何もせず終わる。読めないときの失敗は、import した側が受ける Error で返る)
 // 欄の名前は、突き合わせ.json と テストデータの計画.json を書く setting-up-e2e-test-data と決める契約の値。決まりが変わるときは、このファイルの定数 MATCH_KEYS、PLAN_KEYS を直す。
@@ -16,22 +16,22 @@ import { e2ePath, withPublicPrefix } from './e2e-layout.mjs';
 
 const SKILL = スキル.dir();
 const errorLines = (rules, inputs) => judgeSync({ rules: path.join(SKILL, 'scripts', 'shared', rules), inputs: { ...inputs, スキルのフォルダ: { 値: SKILL } } }).出す物.行;
-// 形と、形で書けない決まり(shared/テストケース.sql)を確かめ、外れの文字列の配列を返す
+// 形と、形で書けない決まり(shared/まとめ.sql/テストケース.sql)を確かめ、外れの文字列の配列を返す
 export function validate(obj) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'test-cases-shape-'));
   try {
     const p = path.join(dir, 'テストケース.json');
     fs.writeFileSync(p, JSON.stringify(obj));
-    return errorLines('テストケース.sql', { 元: { 中身: obj }, 元のパス: { 値: p } });
+    return errorLines('まとめ.sql/テストケース.sql', { 元: { 中身: obj }, 元のパス: { 値: p } });
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }
 
 const LINKS_FILE = スキル.part(fileURLToPath(new URL('../references/テストケースの JSON の形.つながり.json', スキル.anchor())));
 // テストケースの JSON の引用(節「テストベースへの指摘」の欄「引用」)が、テストベースのファイルの行にあるかを、つながりの一覧(確かめる.mjs のつながり)で確かめ、外れの文字列の配列を返す。
-// 基準のフォルダは 決まり/引用の基準.sql が決める。片方だけのサロゲートは、fs がファイル名にするときと同じ U+FFFD にしてから渡す
+// 基準のフォルダは 決まり/まとめ.sql/引用の基準.sql が決める。片方だけのサロゲートは、fs がファイル名にするときと同じ U+FFFD にしてから渡す
 export function linkProblems(jsonPath, obj) {
   const input = JSON.parse(JSON.stringify({ テストベース: obj?.テストベース }, (_, v) => (typeof v === 'string' ? v.toWellFormed() : v)));
-  const { 基準 } = judgeSync({ rules: fileURLToPath(new URL('./決まり/引用の基準.sql', import.meta.url)), inputs: { 道: { 値: jsonPath.toWellFormed() }, 中身: { 中身: input } } }).出す物;
+  const { 基準 } = judgeSync({ rules: fileURLToPath(new URL('./決まり/まとめ.sql/引用の基準.sql', import.meta.url)), inputs: { 道: { 値: jsonPath.toWellFormed() }, 中身: { 中身: input } } }).出す物;
   return checkLinks(LINKS_FILE, path.resolve(jsonPath), 基準).lines;
 }
 
@@ -59,7 +59,7 @@ export const planFile = (e2e, stage) => e2ePath(e2e, 'cases/<工程>/テスト�
 export const sortFile = (e2e, stage) => e2ePath(e2e, 'cases/<工程>/仕分け.json', { 工程: stage });
 export const recordFile = (e2e, stage) => e2ePath(e2e, 'cases/<工程>/記録.json', { 工程: stage });
 
-// JSON の欄の確かめと止まる文は 決まり/JSONの欄.sql が決める。NUL と片方だけのサロゲートは SQL を通すと変わるので、道と誤りは私用領域の字に替えて渡し、文は元の字に戻す。
+// JSON の欄の確かめと止まる文は 決まり/まとめ.sql/JSONの欄.sql が決める。NUL と片方だけのサロゲートは SQL を通すと変わるので、道と誤りは私用領域の字に替えて渡し、文は元の字に戻す。
 // 中身は空か文字列かだけを見るので、その字を x に替え、決まりが見る深さ(欄の中の行の欄の配列)より深い入れ子は空にする(DB の入れ子の上限に当てないため)
 export function judgeFields(種, file, 誤り, j) {
   const all = file + String(誤り ?? '');
@@ -72,7 +72,7 @@ export function judgeFields(種, file, 誤り, j) {
     return depth > 3 ? {} : Object.fromEntries(Object.entries(v).map(([k, x]) => [safe(k), cut(x, depth + 1)]));
   };
   const inputs = { 種: { 値: 種 }, 道: { 値: enc(file) }, ...(誤り === undefined ? { 中身: { 中身: cut(j, 0) } } : { 誤り: { 値: enc(String(誤り)) } }) };
-  const { 判定 } = judgeSync({ rules: fileURLToPath(new URL('./決まり/JSONの欄.sql', import.meta.url)), inputs }).出す物;
+  const { 判定 } = judgeSync({ rules: fileURLToPath(new URL('./決まり/まとめ.sql/JSONの欄.sql', import.meta.url)), inputs }).出す物;
   return { 理由: 戻す(判定.理由), 行: 判定.行 };
 }
 // JSON を読んで欄を確かめる。戻り値: { j, 理由, 行 }。読めないときは j が undefined で、理由に 1 件入る
@@ -171,7 +171,7 @@ export function proposalsOf(e2e, stage) {
   const file = matchFile(e2e, stage);
   if (!fs.existsSync(file)) return [];
   const j = readJson(file);
-  // 欄が配列かは 決まり/JSONの欄.sql が決める。配列でないときは、止めずに空の配列にする
+  // 欄が配列かは 決まり/まとめ.sql/JSONの欄.sql が決める。配列でないときは、止めずに空の配列にする
   return judgeFields('提案', file, undefined, j).理由.length ? [] : j[MATCH_KEYS.proposals];
 }
 export const planTable = (e2e, stage) => tableOf('', PLAN_COLS, readOrThrow('計画', planFile(e2e, stage))[PLAN_KEYS.rows]);
@@ -180,9 +180,9 @@ export const emptySort = (stage) => ({ 工程: stage, [SORT_KEYS.rows]: [] });
 
 // ── 記録.json ──
 // 記録.json は { 工程, 節: [ 節, … ] }。節は、欄「スキル」(その節を書いたスキルの名前)と、手順ごとの時刻、実行したコマンド、判定、手順書で進められなかった点の 4 つの配列を持つ。
-// 配列の 1 行は、shared/記録.sql が決める列の名前を欄の名前に持つ、空でない文字列の組。判定と手順書で進められなかった点は、ないときは空の配列。
-// 合否は shared/記録.sql が決める
-const recordProblems = (value, 単位) => errorLines('記録.sql', { 元: { 中身: value }, 単位: { 値: 単位 } });
+// 配列の 1 行は、shared/まとめ.sql/記録.sql が決める列の名前を欄の名前に持つ、空でない文字列の組。判定と手順書で進められなかった点は、ないときは空の配列。
+// 合否は shared/まとめ.sql/記録.sql が決める
+const recordProblems = (value, 単位) => errorLines('まとめ.sql/記録.sql', { 元: { 中身: value }, 単位: { 値: 単位 } });
 export const validateRecordSection = (sec) => recordProblems(sec, '節');
 // 記録.json 全体の形(欄「節」の各節が validateRecordSection に合う)を確かめる。外れの文字列の配列を返す。
 // 単位が「ファイル」のときは、欄の外の欄と、欄「工程」の値も確かめる
@@ -193,19 +193,19 @@ export const validateRecord = (obj, 単位 = '全体') => recordProblems(obj, �
 //   - 工程が「総合」である。
 //   - 手順の文が、「」で画面の名前を名指ししている。
 //   - その画面の URL が、準備情報の 画面.caseScreens(画面ごとの URL の一覧)にある。
-// 1 つでも欠けるときは空の配列を返し、始まりの画面の URL だけを許す(決まり/始まりのURL.sql が決める)。
+// 1 つでも欠けるときは空の配列を返し、始まりの画面の URL だけを許す(決まり/まとめ.sql/始まりのURL.sql が決める)。
 // 名前の字を、NUL と片方だけのサロゲートも変えずに SQL で比べるための hex
 const hex = (s) => Buffer.from(s, 'utf16le').toString('hex');
-// 準備情報.json を読んだ値から、{ 画面の名前 → URL } の Map を返す。入れる行は 決まり/画面のURLの採否.sql が決める。
+// 準備情報.json を読んだ値から、{ 画面の名前 → URL } の Map を返す。入れる行は 決まり/まとめ.sql/画面のURLの採否.sql が決める。
 export function screenUrlMap(info) {
   const rows = info?.categories?.画面?.caseScreens;
   const got = (Array.isArray(rows) ? rows : []).map((r) => ({ name: typeof r?.name === 'string' ? r.name.trim() : '', url: typeof r?.url === 'string' ? r.url.trim() : '' }));
   // URL は頭の形だけを決めるので、頭の 8 字を渡す
   const facts = got.map((r) => ({ 名: hex(r.name), 頭: r.url.slice(0, 8).replace(SQLで変わる字, 'x') }));
-  const { 行 } = judgeSync({ rules: fileURLToPath(new URL('./決まり/画面のURLの採否.sql', import.meta.url)), inputs: { 行: { 中身: { 行: facts } } } }).出す物;
+  const { 行 } = judgeSync({ rules: fileURLToPath(new URL('./決まり/まとめ.sql/画面のURLの採否.sql', import.meta.url)), inputs: { 行: { 中身: { 行: facts } } } }).出す物;
   return new Map(行.map((i) => [got[i].name, got[i].url]));
 }
-// 手順の文の配列(1 番目が手順 1)から、[{ no, url, name }] を返す。url には公開パスの頭(head)を付ける。出す行は 決まり/途中で開けるURL.sql が決める。
+// 手順の文の配列(1 番目が手順 1)から、[{ no, url, name }] を返す。url には公開パスの頭(head)を付ける。出す行は 決まり/まとめ.sql/途中で開けるURL.sql が決める。
 export function middleUrlsOf(stage, steps, screens, head = '') {
   const found = [];
   // 手順を読めないときの誤りは、工程が対象のときだけ投げる
@@ -223,7 +223,7 @@ export function middleUrlsOf(stage, steps, screens, head = '') {
     画面: screens instanceof Map ? [...screens.keys()].filter((k) => typeof k === 'string').map(hex) : [],
     名: found.map((f) => ({ 手順: f.i, 名: hex(f.name) })),
   };
-  const { 対象, 行 } = judgeSync({ rules: fileURLToPath(new URL('./決まり/途中で開けるURL.sql', import.meta.url)), inputs: { 手順: { 中身: facts } } }).出す物;
+  const { 対象, 行 } = judgeSync({ rules: fileURLToPath(new URL('./決まり/まとめ.sql/途中で開けるURL.sql', import.meta.url)), inputs: { 手順: { 中身: facts } } }).出す物;
   if (対象 && broken) throw broken.e;
   return 行.map((k) => ({ no: found[k].i + 1, url: withPublicPrefix(screens.get(found[k].name), head), name: found[k].name }));
 }
@@ -232,12 +232,12 @@ export const middleUrlLine = (id, m) => `${id} の手順 ${m.no} の中で開い
 
 // ── 保留にした行(実行しない行)。テストデータの計画.json の欄「保留にした行」は、ID と理由の組の配列で、あってもなくてもよい。──
 export const HELD_KEY = '保留にした行';
-// 欄「保留にした行」を { ID → 理由 } の Map にする。欄がないときと配列でないときは空。入れる行は 決まり/保留の行の採否.sql が決める。
+// 欄「保留にした行」を { ID → 理由 } の Map にする。欄がないときと配列でないときは空。入れる行は 決まり/まとめ.sql/保留の行の採否.sql が決める。
 export function heldMap(plan) {
   const list = plan?.[HELD_KEY];
   const got = (Array.isArray(list) ? list : []).map((r) => ({ id: typeof r?.ID === 'string' ? r.ID.trim() : '', why: typeof r?.理由 === 'string' ? r.理由.trim() : '' }));
   const facts = got.map((r) => ({ ID: hex(r.id), 理由: Number(r.why !== '') }));
-  const { 行 } = judgeSync({ rules: fileURLToPath(new URL('./決まり/保留の行の採否.sql', import.meta.url)), inputs: { 行: { 中身: { 行: facts } } } }).出す物;
+  const { 行 } = judgeSync({ rules: fileURLToPath(new URL('./決まり/まとめ.sql/保留の行の採否.sql', import.meta.url)), inputs: { 行: { 中身: { 行: facts } } } }).出す物;
   return new Map(行.map((i) => [got[i].id, got[i].why]));
 }
 // 保留にした行を、欄「保留にした行」に足した新しい計画を返す(同じ ID があれば理由を置き換える)。元の plan は変えない。

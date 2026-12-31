@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり/部品の候補.sql(動作 選択) が、組ごとの答えの文のファイルから入れる候補の番号を読み、すべての組を 1 つの承認にまとめて 部品の候補の選択.json に追記し、読めない組だけの質問の文を、聞く候補が 4 件以下なら終了コード 1、5 件以上なら 5 で返すことを確かめる
+// 目的: 決まり/まとめ.sql/部品の候補.sql(動作 選択) が、組ごとの答えの文のファイルから入れる候補の番号を読み、すべての組を 1 つの承認にまとめて 部品の候補の選択.json に追記し、読めない組だけの質問の文を、聞く候補が 4 件以下なら終了コード 1、5 件以上なら 5 で返すことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の 決まり/部品の候補.sql(動作 選択)
+// 読むもの: 1 つ上の 決まり/まとめ.sql/部品の候補.sql(動作 選択)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -16,7 +16,7 @@ import { writeInventory } from '../../../共通/scripts/inventory-file.mjs';
 
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rdi-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-// 候補が count 件の一覧と、結果のフォルダと、組ごとの答えの文のファイルを作り、決まり/部品の候補.sql(動作 選択) を流す。
+// 候補が count 件の一覧と、結果のフォルダと、組ごとの答えの文のファイルを作り、決まり/まとめ.sql/部品の候補.sql(動作 選択) を流す。
 const setup = (name, count) => {
   const dir = path.join(tmp, name);
   const results = path.join(dir, 'r');

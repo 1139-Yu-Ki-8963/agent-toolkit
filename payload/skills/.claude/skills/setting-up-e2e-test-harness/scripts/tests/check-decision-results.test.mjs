@@ -4,6 +4,7 @@
 // 読むもの: 2 つ上の references/決めた結果/*.sql と形のファイルと references/決めた結果の JSON の形.md
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import スキル from '../../../共通/scripts/スキル.js';
 import '../../../共通/scripts/tests/テストの準備.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -164,9 +165,9 @@ test('move: 範囲の外の関数をすべて app-data.ts に移し、前の版�
   assert.equal(run('move', ok).status, 2, '前の版の lib/data.ts がない');
 });
 
-test('OLD_MARKS は、決まり/lib-data.sql が見分ける 2 行と同じ字', () => {
-  const crud = fs.readFileSync(path.join(here, '..', '決まり/lib-data.sql'), 'utf8');
-  const marks = fs.readFileSync(path.join(ref, '決めた結果', 'move.sql'), 'utf8').match(/'\/\/ ── 汎用の DB の操作[^']*'/g);
+test('OLD_MARKS は、決まり/まとめ.sql/lib-data.sql が見分ける 2 行と同じ字', () => {
+  const crud = スキル.readSql(path.join(here, '..', '決まり/まとめ.sql/lib-data.sql'));
+  const marks = スキル.readSql(path.join(ref, '決めた結果', 'まとめ.sql/move.sql')).match(/'\/\/ ── 汎用の DB の操作[^']*'/g);
   assert.equal(marks.length, 2);
   for (const m of marks) assert.ok(crud.includes(m), m);
 });

@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 'use strict';
-// 目的: 決まり/工程の範囲.sql を、JSON の中身と名前(か工程の語)で呼び、違反の配列を返す
+// 目的: 決まり/まとめ.sql/工程の範囲.sql を、JSON の中身と名前(か工程の語)で呼び、違反の配列を返す
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const run = (args, opts = {}) => spawnSync(process.execPath, [path.join(__dirname, '..', '../../共通/scripts/shared', '書き出す.mjs'), '決まり/工程の範囲.sql', ...args], { encoding: 'utf8', ...opts });
+const run = (args, opts = {}) => spawnSync(process.execPath, [path.join(__dirname, '..', '../../共通/scripts/shared', '書き出す.mjs'), '決まり/まとめ.sql/工程の範囲.sql', ...args], { encoding: 'utf8', ...opts });
 
 async function checkBoundary(obj, nameOrStage, opts = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'boundary-'));

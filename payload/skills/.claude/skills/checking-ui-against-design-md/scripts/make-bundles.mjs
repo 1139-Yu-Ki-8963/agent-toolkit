@@ -232,8 +232,8 @@ export function main(argv) {
     const design = readShaped(path.join(tmp, 'DESIGN.mdの規則の一覧.json'), 'DESIGN.mdの規則の一覧', 'step 4-2 の read-design-md.mjs');
     const hits = readShaped(path.join(tmp, '下調べで当たった箇所.json'), '下調べで当たった箇所', 'step 5-3 の search-violation-examples.js');
     const input = readShaped(path.join(tmp, '確定した入力.json'), '確定した入力', 'step 2-4 の resolve-inputs.mjs');
-    // 組を束に入れられるかは、references/束に入れる組の確かめ.sql が決める
-    const [bad] = judgeSync({ rules: path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references', '束に入れる組の確かめ.sql'), inputs: { 組: { 中身: pairs }, 範囲: { 中身: input.調べる範囲 } } }).問題;
+    // 組を束に入れられるかは、references/まとめ.sql/束に入れる組の確かめ.sql が決める
+    const [bad] = judgeSync({ rules: path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references', 'まとめ.sql/束に入れる組の確かめ.sql'), inputs: { 組: { 中身: pairs }, 範囲: { 中身: input.調べる範囲 } } }).問題;
     if (bad) throw new StopError(1, bad.理由, bad.直し方);
     const urls = input['画面のパスの一覧'];
     // 部品の規則の対象の要素の集まりは、AI でなくスクリプトが決める。

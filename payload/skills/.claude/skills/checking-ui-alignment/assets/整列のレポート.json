@@ -1,5 +1,5 @@
 {
-  "SQL": "../scripts/決まり/render-report.sql",
+  "SQL": "../scripts/決まり/まとめ.sql/render-report.sql",
   "ひな形": "整列のレポート.html",
   "改行を保つ": true,
   "後で呼ぶ": {

@@ -34,7 +34,7 @@
         ]
       },
       {
-        "SQL": "../../共通/scripts/決まり/表の受け渡し.sql",
+        "SQL": "../../共通/scripts/決まり/まとめ.sql/表の受け渡し.sql",
         "渡す": {
           "動作": "読む",
           "パス": "{{planPath}}",
@@ -51,7 +51,7 @@
         "値": "{{受け.中身}}"
       },
       {
-        "SQL": "決まり/run-checks.sql",
+        "SQL": "決まり/まとめ.sql/run-checks.sql",
         "渡す": {
           "案": "{{案}}"
         }
@@ -92,7 +92,7 @@
         ]
       },
       {
-        "SQL": "../../共通/scripts/決まり/表の受け渡し.sql",
+        "SQL": "../../共通/scripts/決まり/まとめ.sql/表の受け渡し.sql",
         "渡す": {
           "動作": "読む",
           "パス": "{{pkgPath}}",
@@ -108,7 +108,7 @@
         "値": "{{受け.中身}}"
       },
       {
-        "SQL": "決まり/run-checks.sql",
+        "SQL": "決まり/まとめ.sql/run-checks.sql",
         "渡す": {
           "pkg": "{{pkg}}"
         }
@@ -131,7 +131,7 @@
             "結果": "r"
           },
           {
-            "SQL": "決まり/run-checks.sql",
+            "SQL": "決まり/まとめ.sql/run-checks.sql",
             "渡す": {
               "out": "{{r.出力}}",
               "err": "{{r.誤り出力}}",
@@ -224,7 +224,7 @@
     },
     "手順": [
       {
-        "SQL": "決まり/select-misalignments-道.sql",
+        "SQL": "決まり/まとめ.sql/select-misalignments-道.sql",
         "渡す": {
           "rest": "{{rest}}",
           "list": "{{list}}"
@@ -257,7 +257,7 @@
         ]
       },
       {
-        "SQL": "../../共通/scripts/決まり/表の受け渡し.sql",
+        "SQL": "../../共通/scripts/決まり/まとめ.sql/表の受け渡し.sql",
         "渡す": {
           "動作": "読む",
           "パス": "{{file}}",
@@ -286,7 +286,7 @@
         "値": "{{props.画面のパス}}"
       },
       {
-        "SQL": "決まり/select-misalignments-道.sql",
+        "SQL": "決まり/まとめ.sql/select-misalignments-道.sql",
         "渡す": {
           "file": "{{file}}",
           "opt": "{{opt}}",
@@ -380,7 +380,7 @@
         },
         "なら": [
           {
-            "SQL": "../../共通/scripts/決まり/表の受け渡し.sql",
+            "SQL": "../../共通/scripts/決まり/まとめ.sql/表の受け渡し.sql",
             "渡す": {
               "動作": "読む",
               "パス": "{{keptFile}}",
@@ -410,7 +410,7 @@
         "パス": "{{replyFile}}"
       },
       {
-        "SQL": "決まり/select-misalignments-items.sql",
+        "SQL": "決まり/まとめ.sql/select-misalignments-items.sql",
         "渡す": {
           "results": "{{results}}",
           "kept": "{{kept}}",
@@ -454,7 +454,7 @@
         ]
       },
       {
-        "SQL": "../../共通/scripts/決まり/今の行.sql",
+        "SQL": "../../共通/scripts/決まり/まとめ.sql/今の行.sql",
         "渡す": {
           "results": "{{results}}",
           "project": "{{project}}",
@@ -477,7 +477,7 @@
         ]
       },
       {
-        "SQL": "決まり/select-misalignments.sql",
+        "SQL": "決まり/まとめ.sql/select-misalignments.sql",
         "渡す": {
           "results": "{{results}}",
           "kept": "{{kept}}",
@@ -606,7 +606,7 @@
           ]
         },
         {
-          "SQL": "../../共通/scripts/決まり/表の受け渡し.sql",
+          "SQL": "../../共通/scripts/決まり/まとめ.sql/表の受け渡し.sql",
           "渡す": {
             "動作": "字",
             "パス": "{{書く先}}",
@@ -632,7 +632,7 @@
           ]
         },
         {
-          "SQL": "../../共通/scripts/決まり/表の受け渡し.sql",
+          "SQL": "../../共通/scripts/決まり/まとめ.sql/表の受け渡し.sql",
           "渡す": {
             "動作": "書いた",
             "パス": "{{書く先}}",

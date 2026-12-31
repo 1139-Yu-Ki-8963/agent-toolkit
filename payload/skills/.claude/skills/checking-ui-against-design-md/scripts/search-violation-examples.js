@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: DESIGN.md の、確かめる場所が「コード」か「コードと画面」の規則の、違反の例と合格の例の逆引用符の中のコードから、CSS の書き方と、JS の style のオブジェクトの書き方(キャメルケースの名前、引用符で囲んだ値、単位 px を省いた数)の両方に当たる検索の形(文字の並び、CSS のプロパティと値、タグの属性の名前)を作り、画面のファイルの 1 行ごとに当て、当たった行を件数の上限なしですべて書く。あわせて、ボタンの位置の決まり(節によらず、規則の文にボタンと位置の語を持つ規則)には、CSS の位置を決める指定のうち、ボタンを持つ要素に当たる行を、使う場所と一緒に出す。テンプレートの区切り、クラスを組み立てる属性の名前の形、見た目のファイルの拡張子は、共通の設定の JSON(../共通/assets/画面のファイルの書き方.json)の値で見分ける
 // 引数: --design "<DESIGN.md のパス>" --out "<書く JSON のパス>" "<画面のファイルのパス>"...
-// 読むもの: スキルのフォルダの ../共通/assets/画面のファイルの書き方.json(list-ui-files.js を通して読む)、<DESIGN.md のパス>、画面のファイル、references/ の形のファイル(下調べで当たった箇所.schema.json)と決まり(下調べの呼び出しの確かめ.sql、下調べの対象.sql)
+// 読むもの: スキルのフォルダの ../共通/assets/画面のファイルの書き方.json(list-ui-files.js を通して読む)、<DESIGN.md のパス>、画面のファイル、references/ の形のファイル(下調べで当たった箇所.schema.json)と決まり(まとめ.sql/下調べの呼び出しの確かめ.sql、まとめ.sql/下調べの対象.sql)
 // 書くもの: <書く JSON のパス>(規則の番号、ファイル、行、行の文の組の配列)。止まったときは、標準出力に誤りの 1 行と、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は正常(当たった箇所が 0 件のときも 0)。2 は呼び出しの誤りか、ファイルを読めないか書けない
 const fs = require("fs");
@@ -82,11 +82,11 @@ const ATTR_PAIR = new RegExp(`([^\\s=<>"'/{}]+)\\s*=\\s*("(?:${TPL}|[^"<]|<)*"|'
 // ボタンの文字から HTML のタグを除くときに、テンプレートのタグ(名前に「:」を持つタグと、「<」で始まるテンプレートの区切り)を残す。
 const NOT_TEXT = new RegExp(`<(?![\\w:.-]*:${TEMPLATE_LT_OPENERS.map((o) => `|${o}`).join("")})[^>]*>`, "g");
 
-// ボタンの位置の規則、コードを探す規則、位置を決める指定は、references/下調べの対象.sql が選ぶ。戻り値は、渡した配列の中の位置の集まり。
+// ボタンの位置の規則、コードを探す規則、位置を決める指定は、references/まとめ.sql/下調べの対象.sql が選ぶ。戻り値は、渡した配列の中の位置の集まり。
 function select(name, material) {
   // NUL と片方だけのサロゲートは SQL を通すと変わる。どちらも決まりの語に当たらない字なので、U+FFFD に替えて渡す。
   const sent = JSON.parse(JSON.stringify(material), (_, v) => (typeof v === "string" ? v.toWellFormed().replaceAll("\0", "\ufffd") : v));
-  return new Set(judgeSync({ rules: path.join(__dirname, "..", "references", "下調べの対象.sql"), inputs: { 対象: { 中身: sent } } }).出す物[name]);
+  return new Set(judgeSync({ rules: path.join(__dirname, "..", "references", "まとめ.sql/下調べの対象.sql"), inputs: { 対象: { 中身: sent } } }).出す物[name]);
 }
 
 // CSS の指定ごとに、セレクタを出す。コメントは、行の番号を保つため、改行を残して空白にする。
@@ -267,14 +267,14 @@ function swapForSql(material) {
   return { sent, restore: 戻す };
 }
 
-// 呼び出しの誤りと読めない画面のファイルで止めるかは、references/下調べの呼び出しの確かめ.sql が決める。
+// 呼び出しの誤りと読めない画面のファイルで止めるかは、references/まとめ.sql/下調べの呼び出しの確かめ.sql が決める。
 function stopIfBadCall(a, files) {
   let unreadable = null;
   for (const f of files) {
     try { fs.accessSync(f, fs.constants.R_OK); } catch (e) { unreadable = { 道: f, 理由: String(e.code ?? e.message) }; break; }
   }
   const { sent, restore } = swapForSql({ design: a.design, out: a.out, 数: files.length, 読めない: unreadable });
-  const [bad] = judgeSync({ rules: path.join(__dirname, "..", "references", "下調べの呼び出しの確かめ.sql"), inputs: { 呼び出し: { 中身: sent } } }).問題;
+  const [bad] = judgeSync({ rules: path.join(__dirname, "..", "references", "まとめ.sql/下調べの呼び出しの確かめ.sql"), inputs: { 呼び出し: { 中身: sent } } }).問題;
   if (bad) throw new StopError(2, restore(bad.理由), bad.直し方);
 }
 

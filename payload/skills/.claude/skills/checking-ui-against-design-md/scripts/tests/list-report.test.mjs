@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: list-report.mjs と references/勧める案を足す.sql と step 8-4 が、一覧の JSON(SARIF)と一時フォルダのファイルから、雛形の章が並ぶ画面と、画面「直す指摘を選ぶ」を持つ 1 ファイルの HTML を書き(Markdown のファイルは書かない)、勧める案の理由と画面で確かめていない規則の理由を決めた文で書くことと、選ぶ画面に渡した指摘の一覧から selection-screen.js が作る「チャットに貼る文」を、このスキルの parse-reply.js と fixing-ui-against-design-md の select-findings.js がそのまま読むことを確かめる
+// 目的: list-report.mjs と references/まとめ.sql/勧める案を足す.sql と step 8-4 が、一覧の JSON(SARIF)と一時フォルダのファイルから、雛形の章が並ぶ画面と、画面「直す指摘を選ぶ」を持つ 1 ファイルの HTML を書き(Markdown のファイルは書かない)、勧める案の理由と画面で確かめていない規則の理由を決めた文で書くことと、選ぶ画面に渡した指摘の一覧から selection-screen.js が作る「チャットに貼る文」を、このスキルの parse-reply.js と fixing-ui-against-design-md の select-findings.js がそのまま読むことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の list-report.mjs ほか、helper.mjs が流すスクリプト、同じ親のフォルダの下の fixing-ui-against-design-md の scripts/決まり/e2eを動かす.json の行 select-findings(あるときだけ)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -247,7 +247,7 @@ test('画面で確かめていない規則は、画面のパスがないとき�
   assert.ok(some.rows.some((t) => t.理由.includes('開いたあとに出る部品(語「ホバー」)')));
 });
 
-test('読めないファイルがあるときは、references/勧める案を足す.sql が終了コード 2 と標準エラーの 2 行で止まる', () => {
+test('読めないファイルがあるときは、references/まとめ.sql/勧める案を足す.sql が終了コード 2 と標準エラーの 2 行で止まる', () => {
   const w = mk();
   const r = firstRound(w);
   fs.rmSync(path.join(r.tmp, '勧める案.json'));

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 架空の値を 直しを書く.mjs に渡して、直しの報告の見本と、直さないと決めたずれの一覧の見本を書く(見本を作るコマンド)
 // 引数: "<見本のフォルダ>"
-// 読むもの: 決まり/見本の子の終了.sql(直しを書く.mjs は子のプロセスで実行する)
+// 読むもの: 決まり/まとめ.sql/見本の子の終了.sql(直しを書く.mjs は子のプロセスで実行する)
 // 書くもの: <見本のフォルダ>/直しの報告.txt、直しの報告-写真なし.txt、直しの報告-0件.txt、直しの報告-元に戻した.txt、直しの報告-写真で決まらない.txt、直しの報告-一部だけ確かめた.txt、直さないと決めたずれの一覧.txt。環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 は書いた。1 は 直しを書く.mjs が失敗した。2 は引数の誤り
 import スキル from '../../共通/scripts/スキル.js';
@@ -44,8 +44,8 @@ for (const [name, values] of Object.entries(reports)) {
   try {
     for (const [k, v] of Object.entries(values)) fs.writeFileSync(path.join(tmp, `${k}.json`), JSON.stringify(v));
     const r = spawnSync(process.execPath, [path.join(HERE, '../../共通/scripts/直しを書く.mjs'), '整列', '報告', tmp, '--checks', JSON.stringify([{ command: 'npm run build', code: 0 }])], { encoding: 'utf8' });
-    // 見本を書くかと終了コードは、決まり/見本の子の終了.sql が決める
-    const a = judgeSync({ rules: path.join(HERE, '決まり/見本の子の終了.sql'), inputs: { 終了コード: { 値: String(r.status) } } }).出す物.答え;
+    // 見本を書くかと終了コードは、決まり/まとめ.sql/見本の子の終了.sql が決める
+    const a = judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/見本の子の終了.sql'), inputs: { 終了コード: { 値: String(r.status) } } }).出す物.答え;
     if (a.書く) fs.writeFileSync(path.join(out, name), r.stdout); else { process.stderr.write(r.stderr); process.exitCode = a.終了; }
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }

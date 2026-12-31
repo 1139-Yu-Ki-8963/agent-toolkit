@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 決まり/判断の確かめ.sql が、実行者の判断の結果の抜け、閉じた選択肢の外、根拠の引用の外れ、決まらないの選択を見つけるかを確かめる
+// 目的: 決まり/まとめ.sql/判断の確かめ.sql が、実行者の判断の結果の抜け、閉じた選択肢の外、根拠の引用の外れ、決まらないの選択を見つけるかを確かめる
 // 引数: なし
 // 読むもの: なし(見本の DESIGN.md を make-sample.mjs から読む)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -40,7 +40,7 @@ function call(judged, { files = true } = {}) {
       fs.writeFileSync(path.join(d, '判断の結果.json'), JSON.stringify(judged));
       fs.writeFileSync(design, DESIGN_MD);
     }
-    return spawnSync(process.execPath, [path.join(S, '../../共通/scripts/shared', '確かめる.mjs'), path.join(S, '決まり/判断の確かめ.sql'), '--形', `判断=${schema('判断の結果')}`, '--形', `仕分け=${schema('仕分け結果')}`, '--終了', '判断=2,1', '--終了', '仕分け=1,1',
+    return spawnSync(process.execPath, [path.join(S, '../../共通/scripts/shared', '確かめる.mjs'), path.join(S, '決まり/まとめ.sql/判断の確かめ.sql'), '--形', `判断=${schema('判断の結果')}`, '--形', `仕分け=${schema('仕分け結果')}`, '--終了', '判断=2,1', '--終了', '仕分け=1,1',
       `判断=${path.join(d, '判断の結果.json')}`, `仕分け=${path.join(d, '仕分け結果.json')}`, `DESIGN:=${design}`], { encoding: 'utf8' });
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 }
@@ -86,5 +86,5 @@ test('ファイルがないと 1 か 2、引数が足りないと 2 で終わる
   assert.equal(r.status, 2, r.stdout + r.stderr);
   // 読めないときも、ユーザーが次にすることを出す
   assert.match(r.stdout + r.stderr, /ユーザーが次にすること:|"直し方": ?"[^"]+"/);
-  assert.equal(spawnSync(process.execPath, [path.join(S, '../../共通/scripts/shared', '確かめる.mjs'), path.join(S, '決まり/判断の確かめ.sql')], { encoding: 'utf8' }).status, 2);
+  assert.equal(spawnSync(process.execPath, [path.join(S, '../../共通/scripts/shared', '確かめる.mjs'), path.join(S, '決まり/まとめ.sql/判断の確かめ.sql')], { encoding: 'utf8' }).status, 2);
 });

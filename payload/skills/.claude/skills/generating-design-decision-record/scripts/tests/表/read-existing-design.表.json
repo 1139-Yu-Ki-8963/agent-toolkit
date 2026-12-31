@@ -4,7 +4,7 @@
   {
    "名": "形を見分ける 1: front matter のトークンの形",
    "引数": [
-    "決まり/read-existing-design.sql",
+    "決まり/まとめ.sql/read-existing-design.sql",
     "プロジェクト:=<一時>/p",
     "一時:=<一時>/t"
    ],
@@ -20,7 +20,7 @@
   {
    "名": "形を見分ける 2: 前の版の形",
    "引数": [
-    "決まり/read-existing-design.sql",
+    "決まり/まとめ.sql/read-existing-design.sql",
     "プロジェクト:=<一時>/p",
     "一時:=<一時>/t"
    ],
@@ -36,7 +36,7 @@
   {
    "名": "形を見分ける 3: 前の版の形",
    "引数": [
-    "決まり/read-existing-design.sql",
+    "決まり/まとめ.sql/read-existing-design.sql",
     "プロジェクト:=<一時>/p",
     "一時:=<一時>/t"
    ],
@@ -52,7 +52,7 @@
   {
    "名": "形を見分ける 4: 前の版の形",
    "引数": [
-    "決まり/read-existing-design.sql",
+    "決まり/まとめ.sql/read-existing-design.sql",
     "プロジェクト:=<一時>/p",
     "一時:=<一時>/t"
    ],
@@ -68,7 +68,7 @@
   {
    "名": "形を見分ける 5: 前の版の形",
    "引数": [
-    "決まり/read-existing-design.sql",
+    "決まり/まとめ.sql/read-existing-design.sql",
     "プロジェクト:=<一時>/p",
     "一時:=<一時>/t"
    ],
@@ -84,7 +84,7 @@
   {
    "名": "形を見分ける 6: 文章の形",
    "引数": [
-    "決まり/read-existing-design.sql",
+    "決まり/まとめ.sql/read-existing-design.sql",
     "プロジェクト:=<一時>/p",
     "一時:=<一時>/t"
    ],
@@ -100,7 +100,7 @@
   {
    "名": "形を見分ける 7: 文章の形",
    "引数": [
-    "決まり/read-existing-design.sql",
+    "決まり/まとめ.sql/read-existing-design.sql",
     "プロジェクト:=<一時>/p",
     "一時:=<一時>/t"
    ],
@@ -116,7 +116,7 @@
   {
    "名": "形を見分ける 8: front matter のトークンの形",
    "引数": [
-    "決まり/read-existing-design.sql",
+    "決まり/まとめ.sql/read-existing-design.sql",
     "プロジェクト:=<一時>/p",
     "一時:=<一時>/t"
    ],
@@ -132,7 +132,7 @@
   {
    "名": "形を見分ける 9: 前の版の形",
    "引数": [
-    "決まり/read-existing-design.sql",
+    "決まり/まとめ.sql/read-existing-design.sql",
     "プロジェクト:=<一時>/p",
     "一時:=<一時>/t"
    ],
@@ -148,7 +148,7 @@
   {
    "名": "DESIGN.md がないときは、形をなしにして、最大の番号をすべて 0 にする",
    "引数": [
-    "決まり/read-existing-design.sql",
+    "決まり/まとめ.sql/read-existing-design.sql",
     "プロジェクト:=<一時>/p",
     "一時:=<一時>/t"
    ],
@@ -169,7 +169,7 @@
   {
    "名": "front matter のトークンの形から、name、description、出典、規則、消した規則、部品の決定の番号、最大の番号を読む",
    "引数": [
-    "決まり/read-existing-design.sql",
+    "決まり/まとめ.sql/read-existing-design.sql",
     "プロジェクト:=<一時>/p",
     "一時:=<一時>/t"
    ],
@@ -190,7 +190,7 @@
   {
    "名": "前の版の形は、front matter の sources と、頭の語を今の形に直した規則の番号を読む",
    "引数": [
-    "決まり/read-existing-design.sql",
+    "決まり/まとめ.sql/read-existing-design.sql",
     "プロジェクト:=<一時>/p",
     "一時:=<一時>/t"
    ],
@@ -211,7 +211,7 @@
   {
    "名": "引数の誤りは 2",
    "引数": [
-    "決まり/read-existing-design.sql",
+    "決まり/まとめ.sql/read-existing-design.sql",
     "プロジェクト:=<一時>"
    ],
    "終了": 2,
@@ -223,7 +223,7 @@
   {
    "名": "一時フォルダがないときは、書かずに 2",
    "引数": [
-    "決まり/read-existing-design.sql",
+    "決まり/まとめ.sql/read-existing-design.sql",
     "プロジェクト:=<一時>",
     "一時:=<一時>/ない"
    ],

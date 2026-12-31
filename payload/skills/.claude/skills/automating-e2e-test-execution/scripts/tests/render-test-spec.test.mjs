@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 決まり/順に動かす.json の行 render-test-spec が、結果入りのテストケースの JSON から reports/テスト仕様書-<工程>-<番号>.html を HTMLを作る.mjs で書き(番号は JSON の名前の番号)、同じ名前の HTML を上書きせず、失敗と呼び出しの誤りを断るかを確かめる。本物の HTMLを作る.mjs と、差し替えた偽の HTMLを作る.mjs の両方で確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の決まり/順に動かす.json と shared/HTMLを作る.mjs と shared/テストケース.sql
+// 読むもの: このテストの 1 つ上の決まり/順に動かす.json と shared/HTMLを作る.mjs と shared/まとめ.sql/テストケース.sql
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';

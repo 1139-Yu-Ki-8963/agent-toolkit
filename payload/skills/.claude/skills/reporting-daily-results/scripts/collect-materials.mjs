@@ -90,9 +90,9 @@ function textOf(content) {
   return content.filter((c) => c && c.type === 'text' && typeof c.text === 'string').map((c) => c.text).join('\n');
 }
 
-// 読めない会話の行を飛ばすかと、警告の文は、決まり/集めた材料の形.sql が決める
+// 読めない会話の行を飛ばすかと、警告の文は、決まり/まとめ.sql/集めた材料の形.sql が決める
 function skipRow(fact, warn) {
-  const { 飛ばす, 警告 } = judgeSync({ rules: fileURLToPath(new URL('決まり/集めた材料の形.sql', import.meta.url)), inputs: { 会話の行: { 中身: fact } } }).出す物.行;
+  const { 飛ばす, 警告 } = judgeSync({ rules: fileURLToPath(new URL('決まり/まとめ.sql/集めた材料の形.sql', import.meta.url)), inputs: { 会話の行: { 中身: fact } } }).出す物.行;
   if (警告) warn(警告);
   return 飛ばす;
 }
@@ -171,8 +171,8 @@ function main(args) {
   } catch (e) {
     return fail(`集めた材料を ${e.path} に書けない(${e.code})。`, '一時ファイルを置くフォルダに書けるかを確かめてから、もう一度実行する。', 5);
   }
-  // 書いた 2 つの JSON の形の合否、止まる文、終了コードは、決まり/集めた材料の形.sql が決める
-  const { 問題: [bad] } = judgeSync({ rules: fileURLToPath(new URL('決まり/集めた材料の形.sql', import.meta.url)), inputs: { 当日の材料: { 値: out }, ほかのセッションの発言: { 値: textsFile }, スキル: { 値: path.join(REFERENCES, '..') } } });
+  // 書いた 2 つの JSON の形の合否、止まる文、終了コードは、決まり/まとめ.sql/集めた材料の形.sql が決める
+  const { 問題: [bad] } = judgeSync({ rules: fileURLToPath(new URL('決まり/まとめ.sql/集めた材料の形.sql', import.meta.url)), inputs: { 当日の材料: { 値: out }, ほかのセッションの発言: { 値: textsFile }, スキル: { 値: path.join(REFERENCES, '..') } } });
   if (bad) return fail(bad.理由, bad.直し方, bad.終了);
   return 0;
 }

@@ -1,0 +1,83 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "セッション"
+  ],
+  "properties": {
+    "セッション": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sessionId",
+          "今の名前",
+          "状態",
+          "asks",
+          "見る場所",
+          "付ける名前",
+          "lastActivityAt",
+          "isRunning",
+          "pinned",
+          "link",
+          "OPEN の PR"
+        ],
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "今の名前": {
+            "type": "string",
+            "minLength": 0
+          },
+          "状態": {
+            "enum": [
+              "working",
+              "needs_reply",
+              "needs_review",
+              "done",
+              "決めない"
+            ]
+          },
+          "asks": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "見る場所": {
+            "type": "string",
+            "minLength": 0
+          },
+          "付ける名前": {
+            "type": "string",
+            "minLength": 0
+          },
+          "lastActivityAt": {
+            "type": "string",
+            "minLength": 1
+          },
+          "isRunning": {
+            "type": "boolean"
+          },
+          "pinned": {
+            "type": "boolean"
+          },
+          "link": {
+            "type": "string",
+            "minLength": 1
+          },
+          "OPEN の PR": {
+            "enum": [
+              "あり",
+              "なし"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

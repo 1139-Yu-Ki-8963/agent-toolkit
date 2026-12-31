@@ -33,9 +33,9 @@ const DELETED = '(消した規則)';
 export class DesignFormError extends Error {
   constructor(reason, next) { super(reason); this.reason = reason; this.next = next; }
 }
-// ひな形の部品の使いみち、値を入れていない項目、作りの保留の合否は、決まり/デザインシステムを作るときの判定.sql が決める
+// ひな形の部品の使いみち、値を入れていない項目、作りの保留の合否は、決まり/まとめ.sql/デザインシステムを作るときの判定.sql が決める
 function judgeHtml(事実) {
-  const r = judgeSync({ rules: path.join(HERE, '決まり/デザインシステムを作るときの判定.sql'), inputs: { 事実: { 中身: 事実 } } });
+  const r = judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/デザインシステムを作るときの判定.sql'), inputs: { 事実: { 中身: 事実 } } });
   const [p] = r.問題;
   if (p) throw Object.assign(new Error(p.理由), { next: p.直し方, 終了: p.終了 });
   return r.出す物;
@@ -44,16 +44,16 @@ function judgeHtml(事実) {
 export function readDesign(text) {
   // 行の番号を、改行が CRLF のファイルでも同じにする。
   const fileLines = text.split(/\r?\n/);
-  // 合否は 共通の 決まり/DESIGN.mdの形の確かめ.sql が決める。中止する点があるときは DesignFormError を投げる
+  // 合否は 共通の 決まり/まとめ.sql/DESIGN.mdの形の確かめ.sql が決める。中止する点があるときは DesignFormError を投げる
   const judged = (設計) => {
-    const r = judgeSync({ rules: path.join(HERE, '../../共通/scripts/決まり/DESIGN.mdの形の確かめ.sql'), inputs: { 設計: { 中身: 設計 } } });
+    const r = judgeSync({ rules: path.join(HERE, '../../共通/scripts/決まり/まとめ.sql/DESIGN.mdの形の確かめ.sql'), inputs: { 設計: { 中身: 設計 } } });
     const [p] = r.問題;
     if (p) throw Object.assign(new DesignFormError(`${p.理由}。`, p.直し方), { 終了: p.終了 });
     return r.出す物.合わない点;
   };
-  // front matter が読めないかは 決まり/front matterの形の確かめ.sql が決める
+  // front matter が読めないかは 決まり/まとめ.sql/front matterの形の確かめ.sql が決める
   const frontStop = (事実) => {
-    const why = judgeSync({ rules: path.join(HERE, '決まり/front matterの形の確かめ.sql'), inputs: { 事実: { 中身: 事実 } } }).出す物.読めない;
+    const why = judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/front matterの形の確かめ.sql'), inputs: { 事実: { 中身: 事実 } } }).出す物.読めない;
     if (why !== null) judged({ 読めない: why });
   };
   const fm = splitFrontMatter(fileLines);
@@ -647,7 +647,7 @@ document.querySelectorAll('[data-goto]').forEach(function(b){b.addEventListener(
   return { html: skin(html).replace('__REMOVED__', String(removed)), samples, holds: holds.length, removed };
 }
 
-// 決まり/check-html.sql(step 6-3)に渡す事実。書いた HTML を信じず、入力から決め直した期待の材料(書くときと同じ関数で作る)と、埋めた script の構文の誤りを返す
+// 決まり/まとめ.sql/check-html.sql(step 6-3)に渡す事実。書いた HTML を信じず、入力から決め直した期待の材料(書くときと同じ関数で作る)と、埋めた script の構文の誤りを返す
 export default ({ HTML, プロジェクト }) => {
   if (!HTML || !プロジェクト || !fs.existsSync(HTML)) return {};
   try {
@@ -657,7 +657,7 @@ export default ({ HTML, プロジェクト }) => {
     const { values, parts, looks } = parseDecisions(fs.readFileSync(paths.決定の記録, 'utf8'), inventory);
     const slots = [...fs.readFileSync(SCREEN_FILE, 'utf8').matchAll(/\{\{(?:open:)?([a-z-]+)[|}]/g)].map((x) => x[1]);
     const tags = new Map(Object.values(ROLES).map((r) => [r.tag, partState(r.tag, parts, inventory, looks)]));
-    // 期待は 決まり/check-html.sql がこの材料から組み立てる。ここは、HTML を描く行と共用の関数の結果を渡す
+    // 期待は 決まり/まとめ.sql/check-html.sql がこの材料から組み立てる。ここは、HTML を描く行と共用の関数の結果を渡す
     return { 材料: {
       トークン: Object.fromEntries(['colors', 'typography', 'spacing', 'rounded', 'elevation', 'motion'].map((key) => [key, key === 'typography' ? Object.keys(front[key] ?? {}) : flatten(front[key]).map(([n]) => n)])),
       部品: parts.map((p) => ({ id: p.id, builds: p.builds.map((b) => ({ build: b.build, kind: b.kind })) })),

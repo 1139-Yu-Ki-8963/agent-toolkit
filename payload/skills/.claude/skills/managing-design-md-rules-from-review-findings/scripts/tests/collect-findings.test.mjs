@@ -126,14 +126,14 @@ test('--ui-root は、結果の置き場の直下の、日時の名前で指摘�
   assert.throws(() => collect(project, rec, { uiRoot: [path.join(project, 'ない')] }), (e) => e instanceof StopError && e.code === 2);
 });
 
-// 取り込んだ回 1 件を、仕分けの決まり(決まり/classify-repeats.sql)に渡して、仕分けた単位を返す
+// 取り込んだ回 1 件を、仕分けの決まり(決まり/まとめ.sql/classify-repeats.sql)に渡して、仕分けた単位を返す
 function sortRun(project, run) {
   const rec = path.join(project, 'sort-run');
   writeJson(path.join(rec, '指摘の回の記録.json'), { 回: [run] });
   fs.writeFileSync(path.join(project, 'DESIGN.md'), DESIGN_MD);
   const scripts = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
   const out = path.join(rec, '仕分け結果.json');
-  const r = spawnSync(process.execPath, [path.join(scripts, '../../共通/scripts/shared', '書き出す.mjs'), '決まり/classify-repeats.sql', '--事実', 'common.mjs', 'プロジェクト:=' + project, '記録の置き場:=' + rec, '出力:=' + out], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [path.join(scripts, '../../共通/scripts/shared', '書き出す.mjs'), '決まり/まとめ.sql/classify-repeats.sql', '--事実', 'common.mjs', 'プロジェクト:=' + project, '記録の置き場:=' + rec, '出力:=' + out], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   return readJson(out).単位[0];
 }

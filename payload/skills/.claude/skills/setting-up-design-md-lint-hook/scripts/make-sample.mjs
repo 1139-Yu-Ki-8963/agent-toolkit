@@ -28,7 +28,7 @@ export function buildConfigs(tokens, plan, mapping) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'design-md-'));
   try {
     const put = (name, data) => { const file = path.join(dir, name); fs.writeFileSync(file, JSON.stringify(data)); return file; };
-    const run = spawnSync(process.execPath, [fileURLToPath(new URL('../../共通/scripts/shared/書き出す.mjs', import.meta.url)), '決まり/generate-lint-config.sql', `値=${put('値.json', tokens)}`, `計画=${put('計画.json', plan)}`, `仕分け=${mapping ? put('仕分け.json', mapping) : '-'}`, `出力:=${dir}`], { encoding: 'utf8' });
+    const run = spawnSync(process.execPath, [fileURLToPath(new URL('../../共通/scripts/shared/書き出す.mjs', import.meta.url)), '決まり/まとめ.sql/generate-lint-config.sql', `値=${put('値.json', tokens)}`, `計画=${put('計画.json', plan)}`, `仕分け=${mapping ? put('仕分け.json', mapping) : '-'}`, `出力:=${dir}`], { encoding: 'utf8' });
     if (run.status !== 0) throw new Error(run.stderr);
     const out = path.join(dir, '.design-md-lint');
     return Object.fromEntries(fs.readdirSync(out).map((name) => [name, fs.readFileSync(path.join(out, name), 'utf8')]));
@@ -37,13 +37,13 @@ export function buildConfigs(tokens, plan, mapping) {
   }
 }
 
-// DESIGN.md の文の値と規則を、決まり/extract-design-tokens.sql で読む。読めないときは null(テストも、この関数で読む)
+// DESIGN.md の文の値と規則を、決まり/まとめ.sql/extract-design-tokens.sql で読む。読めないときは null(テストも、この関数で読む)
 export function extract(text) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'design-md-'));
   try {
     const [from, to] = [path.join(dir, 'DESIGN.md'), path.join(dir, '値と規則.json')];
     fs.writeFileSync(from, text);
-    const run = spawnSync(process.execPath, [fileURLToPath(new URL('../../共通/scripts/shared/書き出す.mjs', import.meta.url)), '決まり/extract-design-tokens.sql', `設計:=${from}`, `出力:=${to}`], { encoding: 'utf8' });
+    const run = spawnSync(process.execPath, [fileURLToPath(new URL('../../共通/scripts/shared/書き出す.mjs', import.meta.url)), '決まり/まとめ.sql/extract-design-tokens.sql', `設計:=${from}`, `出力:=${to}`], { encoding: 'utf8' });
     return run.status === 0 ? JSON.parse(fs.readFileSync(to, 'utf8')) : null;
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -101,29 +101,29 @@ function main() {
   const c1 = tokens.規則[0];
   const mapping = { 規則: [{ 規則の番号: c1.番号, ファイル: 'DESIGN.md', 行: c1.行, 引用: c1.見出し, 答え: 'はい', 写し先: 'color', 根拠: '文字の色の値を、colors の値だけに限る stylelint の規則で違反を出せる' }] };
   for (const [name, body] of Object.entries(buildConfigs(tokens, plan, mapping))) fs.writeFileSync(path.join(dir, '.design-md-lint', name), body);
-  // 書いた 値.json と runner.json の形の合否と止まる文は、決まり/書いた見本の形.sql が決める
-  const { 問題: [bad] } = judgeSync({ rules: fileURLToPath(new URL('決まり/書いた見本の形.sql', import.meta.url)), inputs: { フォルダ: { 値: dir }, スキル: { 値: fileURLToPath(new URL('..', import.meta.url)) } } });
+  // 書いた 値.json と runner.json の形の合否と止まる文は、決まり/まとめ.sql/書いた見本の形.sql が決める
+  const { 問題: [bad] } = judgeSync({ rules: fileURLToPath(new URL('決まり/まとめ.sql/書いた見本の形.sql', import.meta.url)), inputs: { フォルダ: { 値: dir }, スキル: { 値: fileURLToPath(new URL('..', import.meta.url)) } } });
   if (bad) stop(1, bad.理由, bad.直し方);
   register(dir);
   const verify = { 確かめた: [{ ファイル: '.design-md-lint/samples/bad.css', 期待: 2, 結果: 2, 合否: '合格' }, { ファイル: '.design-md-lint/samples/clean.css', 期待: 0, 結果: 0, 合否: '合格' }], 飛ばした: [] };
   fs.writeFileSync(path.join(dir, '報告.txt'), report({ 値: tokens, 計画: plan, 仕分け: mapping, 登録: { 変更: true, パス: '.claude/settings.json' }, 確かめ: verify }));
 }
 
-// hook の登録は、SKILL.md と同じ呼び方(決まり 決まり/register-hook.sql)で作る。今の settings.json がないものとして作る
+// hook の登録は、SKILL.md と同じ呼び方(決まり 決まり/まとめ.sql/register-hook.sql)で作る。今の settings.json がないものとして作る
 function register(dir) {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'sample-'));
   try {
-    const r = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), '../../共通/scripts/shared', '書き出す.mjs'), '決まり/register-hook.sql', `current=${path.join(work, 'settings.json')}`, `out:=${dir}`, `result:=${path.join(work, '登録結果.json')}`], { encoding: 'utf8' });
+    const r = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), '../../共通/scripts/shared', '書き出す.mjs'), '決まり/まとめ.sql/register-hook.sql', `current=${path.join(work, 'settings.json')}`, `out:=${dir}`, `result:=${path.join(work, '登録結果.json')}`], { encoding: 'utf8' });
     if (r.status !== 0) throw new Error(r.stderr.trim());
   } finally { fs.rmSync(work, { recursive: true, force: true }); }
 }
 
-// 報告の文は、SKILL.md と同じ呼び方(決まり 決まり/make-report.sql)で作る
+// 報告の文は、SKILL.md と同じ呼び方(決まり 決まり/まとめ.sql/make-report.sql)で作る
 function report(values) {
   const forms = { 値: '値', 計画: 'lintの計画', 仕分け: '規則の仕分け結果', 登録: '登録結果', 確かめ: '確かめ結果' };
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'sample-'));
   try {
-    const args = [path.join(path.dirname(fileURLToPath(import.meta.url)), '../../共通/scripts/shared', '書き出す.mjs'), '決まり/make-report.sql'];
+    const args = [path.join(path.dirname(fileURLToPath(import.meta.url)), '../../共通/scripts/shared', '書き出す.mjs'), '決まり/まとめ.sql/make-report.sql'];
     for (const [name, form] of Object.entries(forms)) args.push('--形', `${name}=../references/${form}.schema.json`);
     for (const [name, value] of Object.entries(values)) { const file = path.join(work, `${name}.json`); fs.writeFileSync(file, JSON.stringify(value)); args.push(`${name}=${file}`); }
     const r = spawnSync(process.execPath, args, { encoding: 'utf8' });

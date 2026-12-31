@@ -61,8 +61,8 @@ function judgeBy(sql, name, facts) {
   return 答え;
 }
 
-// 画面の状態、理由の文、中止、結果は 決まり/画面の判定.sql が決める。
-const judgeScreen = (問, facts) => judgeBy('決まり/画面の判定.sql', '画面', { 問, ...facts });
+// 画面の状態、理由の文、中止、結果は 決まり/まとめ.sql/画面の判定.sql が決める。
+const judgeScreen = (問, facts) => judgeBy('決まり/まとめ.sql/画面の判定.sql', '画面', { 問, ...facts });
 // パスは、型まで同じときに同じとする。
 const pathKey = (v) => JSON.stringify(v) ?? 'undefined';
 const fixFacts = (fixes) => (fixes ?? []).map((f) => ({ パス: pathKey(f.パス), 件: f.修正.length }));
@@ -241,7 +241,7 @@ const INIT = `(() => { let s = ${RANDOM_SEED}; Math.random = () => { s |= 0; s =
 const ANIMATION = `() => { for (const an of document.getAnimations()) { try { const t = an.effect && an.effect.getComputedTiming(); if (t && t.iterations === Infinity) an.cancel(); else an.finish(); } catch (e) {} } }`;
 // 隠す箇所のセレクタごとに、ブラウザが正しいと読むかを返す。
 const SELECTORS = `(a) => a.masks.map((m) => { try { document.documentElement.matches(m); return { セレクタ: m, 正: true }; } catch (e) { return { セレクタ: m, 正: false }; } })`;
-// 開けたかを決める事実を返す。開けたかは 決まり/画面の判定.sql の「開けた」が決める。
+// 開けたかを決める事実を返す。開けたかは 決まり/まとめ.sql/画面の判定.sql の「開けた」が決める。
 // 正規表現は、末尾の / の除去に使う。
 const OPEN = `async (a) => {
   await new Promise((r) => setTimeout(r, 300));
@@ -324,13 +324,13 @@ async function capture(e2e, tmp, captures) {
 // 終了コード: なし(import して使うので、単独では実行しない)
 const label = (p) => (p.名前 ? `${p.種類}「${p.名前}」` : p.種類);
 
-// 組の作り方と、部品の分け方と、まとめ方は 決まり/部品の比べ.sql が決める。
+// 組の作り方と、部品の分け方と、まとめ方は 決まり/まとめ.sql/部品の比べ.sql が決める。
 function judgeParts(before, after) {
   const material = (p) => ({
     種類: String(p.種類), 名前あり: Boolean(p.名前), 名前: String(p.名前), 道筋: String(p.道筋), 目印: p.目印 ? String(p.目印) : null, 親: p.親, 箱: Boolean(p.箱),
     場所: p.場所, 丸め: [2, 3].map((n) => String(Math.round(p.場所[n]))), 丸位置: [0, 1].map((n) => String(Math.round(p.場所[n]))), 値: Object.entries(p.値).map(([k, v]) => [k, typeof v, String(v)]),
   });
-  return judgeBy('決まり/部品の比べ.sql', '部品', { 前: before.map(material), 後: after.map(material) });
+  return judgeBy('決まり/まとめ.sql/部品の比べ.sql', '部品', { 前: before.map(material), 後: after.map(material) });
 }
 
 // 前の部品の番号から、後の部品の番号を引く表を作る。
@@ -355,16 +355,16 @@ function compareParts(before, after) {
 // 書くもの: <アプリのリポジトリ>/e2e/reports/作業の前後/<日時>/、同じ 作業の前後/.gitignore(フォルダを初めて作るときだけ)、<一時フォルダ>/出力.json、e2e/info/作業の前後の設定.json(ないときだけ)
 // 終了コード: 0 は書いた。2 は呼び出しの誤り(引数か依頼の JSON の形)。127 は前提ツール(pixelmatch と pngjs)がない(本文の step 1-2 へ進み、入れてよいかを 1 回だけ聞く)。5 はそのほかの中止。0 のほかは、理由とユーザーが次にすることを標準エラーに出す
 const isText = (v) => typeof v === 'string' && v.trim() !== '';
-// 依頼の値の合否は 決まり/依頼の確かめ.sql が決める。
+// 依頼の値の合否は 決まり/まとめ.sql/依頼の確かめ.sql が決める。
 function checkRequest(r) {
-  const [p] = judgeSync({ rules: path.join(SKILL_DIR, 'scripts', '決まり/依頼の確かめ.sql'), inputs: { 依頼: { 中身: r }, 区切り: { 値: path.sep } } }).問題;
+  const [p] = judgeSync({ rules: path.join(SKILL_DIR, 'scripts', '決まり/まとめ.sql/依頼の確かめ.sql'), inputs: { 依頼: { 中身: r }, 区切り: { 値: path.sep } } }).問題;
   if (p) throw new Stop(p.理由, p.直し方, p.終了);
   return r;
 }
 
-// e2e/ の仕組みがあるかは 決まり/仕組みの確かめ.sql が決める。
+// e2e/ の仕組みがあるかは 決まり/まとめ.sql/仕組みの確かめ.sql が決める。
 function needKit(repo) {
-  const [p] = judgeSync({ rules: path.join(SKILL_DIR, 'scripts', '決まり/仕組みの確かめ.sql'), inputs: { e2e: { 値: path.join(repo, 'e2e') } } }).問題;
+  const [p] = judgeSync({ rules: path.join(SKILL_DIR, 'scripts', '決まり/まとめ.sql/仕組みの確かめ.sql'), inputs: { e2e: { 値: path.join(repo, 'e2e') } } }).問題;
   if (p) throw new Stop(p.理由, p.直し方, p.終了);
   return path.join(repo, 'e2e');
 }
@@ -444,7 +444,7 @@ const judgeShot = (r) => judgeScreen('状態', { 幅ごと: r.widths?.map((w) =>
 const pad = (n) => String(n).padStart(2, '0');
 const local = (d) => `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const stamp = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
-// 中止にするかを 決まり/画面の判定.sql が決める。画面 を渡すと、1 つも開けないときも中止にする。
+// 中止にするかを 決まり/まとめ.sql/画面の判定.sql が決める。画面 を渡すと、1 つも開けないときも中止にする。
 const launched = (seen, screens) => judgeScreen('起動', { 動いた: Boolean(seen.ran), ...(screens && { 画面: screens }) });
 
 async function before(req, tmp) {
@@ -504,11 +504,11 @@ function newestEvidence(repo) {
   return found.sort((a, b) => fs.statSync(path.join(a, '前の記録.json')).mtimeMs - fs.statSync(path.join(b, '前の記録.json')).mtimeMs).at(-1);
 }
 
-// 幅 1 つ分の理由と結果は 決まり/幅の比べ.sql が決める。字は JSON の字の中身の書き方で渡し、戻った理由を同じ書き方から読む(NUL と片方だけのサロゲートを変えないため)。
+// 幅 1 つ分の理由と結果は 決まり/まとめ.sql/幅の比べ.sql が決める。字は JSON の字の中身の書き方で渡し、戻った理由を同じ書き方から読む(NUL と片方だけのサロゲートを変えないため)。
 const esc = (v) => JSON.stringify(String(v)).slice(1, -1);
 const envText = (env) => Object.fromEntries(['platform', 'browserVersion', 'devicePixelRatio', 'locale', 'timezone'].map((k) => [k, JSON.stringify(env[k])]));
 function judgeWidth(facts) {
-  const { 答え } = judgeSync({ rules: path.join(SKILL_DIR, 'scripts', '決まり/幅の比べ.sql'), inputs: { 幅: { 中身: facts } } }).出す物;
+  const { 答え } = judgeSync({ rules: path.join(SKILL_DIR, 'scripts', '決まり/まとめ.sql/幅の比べ.sql'), inputs: { 幅: { 中身: facts } } }).出す物;
   return { 結果: 答え.結果, 理由: 答え.理由 === null ? null : JSON.parse(`"${答え.理由}"`) };
 }
 

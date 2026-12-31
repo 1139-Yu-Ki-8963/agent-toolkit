@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: test-env.mjs の long-rows が、1 万字の 2 行を受け付ける列で 0、長さの制限で受け付けない列、ない列、project の DB で 5、引数の誤りとない DB で 2 になり、試した行を残さず、決まった値だけを受ける必須の列を今ある行の値で満たすかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の test-env.mjs の long-rows と 決まり/write-db-crud.sql
+// 読むもの: 1 つ上の test-env.mjs の long-rows と 決まり/まとめ.sql/write-db-crud.sql
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';

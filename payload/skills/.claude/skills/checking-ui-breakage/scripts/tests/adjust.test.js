@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 決まり/adjust-decide.sql、決まり/adjust-check-notes.sql、決まり/adjust-check-result.sql、決まり/adjust-summary.sql のテスト。見本の画面 1(1 回目の絞り込みのあとに一覧が初めの表示に戻る)、見本の画面 2(採番なしの文字の主キー)、見本の画面 3(アイコンだけの列)の合わせ方、前の adjust.json の項目が残ること、記録の確かめ(測る前の段で書き直した記入 fills を含む)、--check-result、--summary(kit-db.json の一意の項目の列と、主キーの控えで点検用の行を見分けたことを含む)、同じ入力から同じ adjust.json を書くことを確かめる。
+// 目的: 決まり/まとめ.sql/adjust-decide.sql、決まり/まとめ.sql/adjust-check-notes.sql、決まり/まとめ.sql/adjust-check-result.sql、決まり/まとめ.sql/adjust-summary.sql のテスト。見本の画面 1(1 回目の絞り込みのあとに一覧が初めの表示に戻る)、見本の画面 2(採番なしの文字の主キー)、見本の画面 3(アイコンだけの列)の合わせ方、前の adjust.json の項目が残ること、記録の確かめ(測る前の段で書き直した記入 fills を含む)、--check-result、--summary(kit-db.json の一意の項目の列と、主キーの控えで点検用の行を見分けたことを含む)、同じ入力から同じ adjust.json を書くことを確かめる。
 // 引数: なし(node で直接実行する)
 // 読むもの: scripts/ の対象のスクリプトと、scripts/tests/.fixtures/ の架空の見本
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -14,7 +14,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const SCRIPT = path.join(__dirname, '..', '../../共通/scripts/shared', '書き出す.mjs');
-const RULES = { '': '決まり/adjust-decide.sql', '--check-notes': '決まり/adjust-check-notes.sql', '--check-result': '決まり/adjust-check-result.sql', '--summary': '決まり/adjust-summary.sql' };
+const RULES = { '': '決まり/まとめ.sql/adjust-decide.sql', '--check-notes': '決まり/まとめ.sql/adjust-check-notes.sql', '--check-result': '決まり/まとめ.sql/adjust-check-result.sql', '--summary': '決まり/まとめ.sql/adjust-summary.sql' };
 const root = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir() || '/tmp', 'adjust-test-'));
 let failed = 0, n = 0;
 function t(name, fn) { try { fn(); process.stdout.write('合格: ' + name + '\n'); } catch (e) { failed++; process.stdout.write('不合格: ' + name + '(' + e.message + ')\n'); } }
@@ -127,8 +127,8 @@ t('tag の食い違い、読めないファイル、引数の誤りは終了コ�
   const r = run(d); assert.strictEqual(r.code, 2); assert.match(r.err, /^理由: 合わせ方を決められない\(.*\)\nユーザーが次にすること: /);
   const e = notShown([]); put(e, 'probe.json', '{ 壊れた');
   assert.strictEqual(run(e).code, 2);
-  const u = call(['決まり/adjust-decide.sql']); assert.strictEqual(u.code, 2); assert.match(u.err, /使い方に合わない/);
-  assert.strictEqual(call(['決まり/adjust-decide.sql', 'tmp:=' + d, '--bad']).code, 2);
+  const u = call(['決まり/まとめ.sql/adjust-decide.sql']); assert.strictEqual(u.code, 2); assert.match(u.err, /使い方に合わない/);
+  assert.strictEqual(call(['決まり/まとめ.sql/adjust-decide.sql', 'tmp:=' + d, '--bad']).code, 2);
   const x = setup('x', {}, {}); const rx = run(x); assert.strictEqual(rx.code, 2); assert.match(rx.err, /tag/);
 });
 

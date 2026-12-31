@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 決まり/観点と観点表.sql が、架空の資料から決めた出力と終了コードを出し、合わない入力を見つけるかを確かめる。
+// 目的: 決まり/まとめ.sql/観点と観点表.sql が、架空の資料から決めた出力と終了コードを出し、合わない入力を見つけるかを確かめる。
 // 引数: なし
 // 読むもの: なし
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -11,7 +11,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const script = path.join(__dirname, '..', '../../共通/scripts/shared', '確かめる.mjs');
-const rules = path.join(__dirname, '..', '決まり/観点と観点表.sql');
+const rules = path.join(__dirname, '..', '決まり/まとめ.sql/観点と観点表.sql');
 const table = path.join(__dirname, '..', '..', 'references', '観点表.md');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'check-viewpoints-test-'));
 const json = path.join(tmp, '観点と資料の場所.json');

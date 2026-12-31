@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり/extract-design-tokens.sql が、front matter の値と規則の塊と候補の仕分けを読むことを確かめる
+// 目的: 決まり/まとめ.sql/extract-design-tokens.sql が、front matter の値と規則の塊と候補の仕分けを読むことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: scripts/決まり/extract-design-tokens.sql、scripts/make-sample.mjs の extract()
+// 読むもの: scripts/決まり/まとめ.sql/extract-design-tokens.sql、scripts/make-sample.mjs の extract()
 // 書くもの: なし
 // 終了コード: 0 は全件合格、1 は不合格あり
 import '../../../共通/scripts/tests/テストの準備.js';

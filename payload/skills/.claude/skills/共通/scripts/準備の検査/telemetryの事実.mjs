@@ -1,4 +1,4 @@
-// 目的: 準備の検査/telemetry.sql に、e2e の telemetry を動かした終了コードと、標準出力の字を渡す
+// 目的: 準備の検査/まとめ.sql/telemetry.sql に、e2e の telemetry を動かした終了コードと、標準出力の字を渡す
 // 引数: なし
 // 読むもの: カレントの e2e のフォルダの .config/e2e/telemetry.json、lib/run-e2e.mjs
 // 書くもの: なし

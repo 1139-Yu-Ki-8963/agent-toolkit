@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 決まり/list-headings.sql が、架空の資料から決めた出力と終了コードを出し、合わない入力を見つけるかを確かめる。
+// 目的: 決まり/まとめ.sql/list-headings.sql が、架空の資料から決めた出力と終了コードを出し、合わない入力を見つけるかを確かめる。
 // 引数: なし
 // 読むもの: なし
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -19,7 +19,7 @@ const check = (ok, message) => { if (!ok) failures.push('失敗: ' + message); }
 // 「--名前 値」の引数の並びを、決まりの「名前:=値」に直して流す
 const names = { '--repo': 'repo', '--form': 'form', '--feature': 'feature', '--out-dir': '出力先' };
 const values = (args) => args.flatMap((arg, i) => (arg === '--folders' || arg === '--files' ? ['方式:=' + arg.slice(2)] : names[arg] ? [names[arg] + ':=' + args[i + 1]] : []));
-const node = (args) => spawnSync(process.execPath, [script, '決まり/list-headings.sql'].concat(values(args)), { encoding: 'utf8' });
+const node = (args) => spawnSync(process.execPath, [script, '決まり/まとめ.sql/list-headings.sql'].concat(values(args)), { encoding: 'utf8' });
 const put = (file, text) => { fs.mkdirSync(path.dirname(path.join(repo, file)), { recursive: true }); fs.writeFileSync(path.join(repo, file), text); };
 
 try {
@@ -104,4 +104,4 @@ if (failures.length) {
   process.stdout.write(failures.join('\n') + '\n');
   process.exit(1);
 }
-process.stdout.write('決まり/list-headings.sql のテスト: すべて合格\n');
+process.stdout.write('決まり/まとめ.sql/list-headings.sql のテスト: すべて合格\n');

@@ -1,7 +1,7 @@
 {
  "スクリプト": "../../../共通/scripts/shared/書き出す.mjs",
  "引数": [
-  "決まり/classify-repeats.sql",
+  "決まり/まとめ.sql/classify-repeats.sql",
   "--事実",
   "common.mjs",
   "プロジェクト:=<一時>/p",
@@ -181,7 +181,7 @@
     "p/DESIGN.md": "---\nversion: alpha\nname: 見本の画面\ndescription: 架空の画面の見本\ncolors:\n  primary: \"#0017C1\"\n  text: \"#1A1A1C\"\nrounded:\n  sm: 4px\nspacing:\n  md: 16px\ntypography:\n  body-md:\n    fontFamily: Example Sans\n    fontSize: 16px\n---\n\n# 見本の画面 のデザインの決まり\n\n## Overview\n\n見本の画面のための、架空のデザインの決まり。\n\n## Colors\n\n### Colors-01: 本文の文字の色は `colors.text` とする\n- 出典: S1 「文字の色は本文の色を使う」\n- 重さ: 直す\n- 確かめる場所: コード\n- 合格の例: `color: #1A1A1C`\n- 違反の例: `color: #333333`\n- トークン: colors.text\n- 番号の由来: 新規\n\n## Typography\n\n## Layout\n\n## Elevation & Depth\n\n## Shapes\n\n## Motion\n\n## Components\n\n## Accessibility\n\n## Sources\n\n- S1: 見本のルール\n"
    },
    "引数": [
-    "決まり/classify-repeats.sql",
+    "決まり/まとめ.sql/classify-repeats.sql",
     "--事実",
     "common.mjs",
     "プロジェクト:=<一時>/p",
@@ -751,7 +751,7 @@
   {
    "名": "引数が足りないときは、終了コード 2 で直し方を出す",
    "引数": [
-    "決まり/classify-repeats.sql",
+    "決まり/まとめ.sql/classify-repeats.sql",
     "--事実",
     "common.mjs",
     "プロジェクト:=x"
@@ -815,7 +815,7 @@
     "p/DESIGN.md": "---\nversion: alpha\nname: 見本の画面\ndescription: 架空の画面の見本\ncolors:\n  primary: \"#0017C1\"\n  text: \"#1A1A1C\"\nrounded:\n  sm: 4px\nspacing:\n  md: 16px\ntypography:\n  body-md:\n    fontFamily: Example Sans\n    fontSize: 16px\n---\n\n# 見本の画面 のデザインの決まり\n\n## Overview\n\n見本の画面のための、架空のデザインの決まり。\n\n## Colors\n\n### Colors-01: 本文の文字の色は `colors.text` とする\n- 出典: S1 「文字の色は本文の色を使う」\n- 重さ: 直す\n- 確かめる場所: コード\n- 合格の例: `color: #1A1A1C`\n- 違反の例: `color: #333333`\n- トークン: colors.text\n- 番号の由来: 新規\n\n## Typography\n\n## Layout\n\n## Elevation & Depth\n\n## Shapes\n\n## Motion\n\n## Components\n\n## Accessibility\n\n## Sources\n\n- S1: 見本のルール\n"
    },
    "引数": [
-    "決まり/classify-repeats.sql",
+    "決まり/まとめ.sql/classify-repeats.sql",
     "--事実",
     "common.mjs",
     "プロジェクト:=<一時>/p",

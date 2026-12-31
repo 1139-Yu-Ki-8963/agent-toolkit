@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 調べる範囲の画面のファイルを、共通の設定の JSON(../共通/assets/画面のファイルの書き方.json)の拡張子と、値を決める設定のファイルの名前の形と、飛ばすフォルダで列挙し、--changed のときは git status --porcelain のファイルを列挙する。--inputs を付けたときは、調べ直しで前の回と同じ画面のファイルを見るため、確定した入力の「前の回の照合した画面のファイルの一覧」のうち今あるファイルを列挙に足す(調べ直しでないときは 0 件)
 // 引数: --root "<プロジェクトのフォルダ>" と、--range "<調べる範囲>"(「プロジェクト全体」か、ファイルかフォルダのパス)か --changed のどちらかと、[--inputs "<確定した入力.json のパス>"]
-// 読むもの: スキルのフォルダの ../共通/assets/画面のファイルの書き方.json、references/ の決まり(画面のファイルを選ぶ.sql、画面のファイルを探す.sql、画面のファイルの範囲.sql)、<プロジェクトのフォルダ> の下のファイルの一覧。--changed のときは git status --porcelain の出力。--inputs のときは、確定した入力.json と references/確定した入力.schema.json
+// 読むもの: スキルのフォルダの ../共通/assets/画面のファイルの書き方.json、references/ の決まり(まとめ.sql/画面のファイルを選ぶ.sql、まとめ.sql/画面のファイルを探す.sql、まとめ.sql/画面のファイルの範囲.sql)、<プロジェクトのフォルダ> の下のファイルの一覧。--changed のときは git status --porcelain の出力。--inputs のときは、確定した入力.json と references/確定した入力.schema.json
 // 書くもの: なし(標準出力に、画面のファイルの絶対パスを 1 行に 1 つ。終了コード 2 で止まったときは、標準出力に誤りの 1 行と、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行。前の回のファイルを足しても画面のファイルが 0 件のときは、標準エラーに「理由: 範囲の中に、画面のファイルがありません。範囲: <調べる範囲>」(--changed のときの範囲は「変えたファイルだけ」)と「ユーザーが次にすること: 画面のファイルがある範囲を書いて、もう一度依頼する。」の 2 行)
 // 終了コード: 0 は画面のファイルを 1 件以上出した。1 は前の回のファイルを足しても画面のファイルが 0 件。2 は呼び出しの誤りか、プロジェクトのフォルダか調べる範囲がないか、--inputs のファイルを読めないか形に合わない
 const fs = require("fs");
@@ -25,10 +25,10 @@ const TEMPLATE_LT_OPENERS = FORMS["テンプレートの区切り"].map(([a]) =>
 const CLASS_ATTRS = [/^class$/, /^className$/, ...FORMS["クラスを組み立てる属性の名前の形"].map((v) => new RegExp(v, "i"))];
 const isClassAttr = (name) => CLASS_ATTRS.some((re) => re.test(name));
 
-// 画面のファイルの選び方、秘密の情報のファイルの名前の形、飛ばすフォルダの名前は、references/画面のファイルを探す.sql に持つ。ここからは名前だけを渡し、画面のファイルの番号、秘密の情報のファイルの番号、飛ばすフォルダの名前の一覧を受け取る。NUL と片方だけのサロゲートは SQL を通すと変わるが、どの名前の形にも当たらない字なので、私用領域の 1 字に替えて渡す
+// 画面のファイルの選び方、秘密の情報のファイルの名前の形、飛ばすフォルダの名前は、references/まとめ.sql/画面のファイルを探す.sql に持つ。ここからは名前だけを渡し、画面のファイルの番号、秘密の情報のファイルの番号、飛ばすフォルダの名前の一覧を受け取る。NUL と片方だけのサロゲートは SQL を通すと変わるが、どの名前の形にも当たらない字なので、私用領域の 1 字に替えて渡す
 function ask(files) {
   const names = files.map((f) => path.basename(f).replace(/[\0\uD800-\uDFFF]/gu, "\uE000"));
-  return judgeSync({ rules: path.join(__dirname, "..", "references", "画面のファイルを選ぶ.sql"), inputs: { スキルのフォルダ: { 値: path.join(__dirname, "..") }, 名: { 中身: names } } }).出す物;
+  return judgeSync({ rules: path.join(__dirname, "..", "references", "まとめ.sql/画面のファイルを選ぶ.sql"), inputs: { スキルのフォルダ: { 値: path.join(__dirname, "..") }, 名: { 中身: names } } }).出す物;
 }
 function uiFiles(files) {
   const picked = new Set(ask(files).番);
@@ -102,9 +102,9 @@ function previousFiles(inputs, listed) {
   return found.filter((p) => !secret.has(p));
 }
 
-// 画面のファイルの範囲.sql の問題の 1 件目。終了コード 2 の問題は、StopError にして止まる
+// まとめ.sql/画面のファイルの範囲.sql の問題の 1 件目。終了コード 2 の問題は、StopError にして止まる
 function problem(values) {
-  const [p] = judgeSync({ rules: path.join(__dirname, "..", "references", "画面のファイルの範囲.sql"), inputs: Object.fromEntries(Object.entries(values).map(([k, v]) => [k, { 値: v }])) }).問題;
+  const [p] = judgeSync({ rules: path.join(__dirname, "..", "references", "まとめ.sql/画面のファイルの範囲.sql"), inputs: Object.fromEntries(Object.entries(values).map(([k, v]) => [k, { 値: v }])) }).問題;
   if (p && p.終了 === 2) throw new StopError(2, p.理由, p.直し方);
   return p;
 }

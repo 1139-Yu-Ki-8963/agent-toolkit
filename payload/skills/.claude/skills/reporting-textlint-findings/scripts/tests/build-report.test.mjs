@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 決まり/報告.sql が、見本の JSON から雛形の差し込み位置をすべて埋めた HTML を書き、特殊文字を逃がし、足りない入力で 1 か 2 で終わるかを確かめる。
+// 目的: 決まり/まとめ.sql/報告.sql が、見本の JSON から雛形の差し込み位置をすべて埋めた HTML を書き、特殊文字を逃がし、足りない入力で 1 か 2 で終わるかを確かめる。
 // 引数: なし
 // 読むもの: scripts/tests/build-report-fixture/report.json、assets/report-template.html、samples/textlint.html
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -17,7 +17,7 @@ const script = path.join(here, '..', '../../共通/scripts/shared', '書き出�
 const fixture = path.join(here, 'build-report-fixture', 'report.json');
 const sample = path.join(here, '..', '..', 'samples', 'textlint.html');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'build-report-'));
-const run = (input, out) => spawnSync(process.execPath, [script, '決まり/報告.sql', ...(input ? [`報告=${input}`] : []), ...(out ? [`出力:=${out}`] : [])], { encoding: 'utf8' });
+const run = (input, out) => spawnSync(process.execPath, [script, '決まり/まとめ.sql/報告.sql', ...(input ? [`報告=${input}`] : []), ...(out ? [`出力:=${out}`] : [])], { encoding: 'utf8' });
 try {
   const out = path.join(tmp, 'sub', 'report.html');
   const ok = run(fixture, out);

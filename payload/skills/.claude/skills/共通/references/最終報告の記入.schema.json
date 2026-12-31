@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "最終報告の記入.json の形",
-  "description": "チェックのスキルの実行者が、直しの報告と調べ直しの結果から書き、最終報告.sql が読む。",
+  "description": "チェックのスキルの実行者が、直しの報告と調べ直しの結果から書き、まとめ.sql/最終報告.sql が読む。",
   "type": "object",
   "additionalProperties": false,
   "required": [

@@ -28,7 +28,7 @@ const kari = (nums) => list(nums).filter(Number.isInteger).map((n) => `仮-${n}`
 export function readJsonFile(file) {
   let text;
   try { text = fs.readFileSync(file, 'utf8'); } catch (e) { throw new Error(`読めない: ${file}`); }
-  // JSON として読めないときの止まる文は 決まり/JSONの欄.sql が決める
+  // JSON として読めないときの止まる文は 決まり/まとめ.sql/JSONの欄.sql が決める
   try { return JSON.parse(text); } catch (e) { throw new Error(judgeFields('読むだけ', String(file), e.message).理由[0]); }
 }
 

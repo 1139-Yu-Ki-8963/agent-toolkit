@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 画面の見た目の現状調査結果が画面の測定を持つ(補った版)とき、値の候補に画面で測った値と出どころを出し、使われ方の場所の数に画面で測った要素を入れ、部品の使いみちごとの「画面に出た見た目」を選べ(初めの選択は回数がいちばん多い見た目、使わないも選べる)、決定の記録に見た目と対応する規則を書くことと、補った版でない結果は今までのとおり動くこと(後方互換)を確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の screen-values.mjs、choices.mjs、build-choices.mjs、write-decisions.mjs、decision-record.mjs、決まり/check-decision-record.sql、make-sample.mjs、../共通/assets/skill-output-theme.js(build-choices.mjs 経由)
+// 読むもの: 1 つ上の screen-values.mjs、choices.mjs、build-choices.mjs、write-decisions.mjs、decision-record.mjs、決まり/まとめ.sql/check-decision-record.sql、make-sample.mjs、../共通/assets/skill-output-theme.js(build-choices.mjs 経由)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -28,7 +28,9 @@ import { expandInventory } from '../../../共通/scripts/inventory-file.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 // 共通の切り替えの JS(../共通/assets/skill-output-theme.js)の script。画面の script だけを確かめるときに除く
 const THEME_SCRIPT = `<script>${fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '共通', 'assets', 'skill-output-theme.js'), 'utf8')}</script>`;
-const withoutTheme = (html) => html.replace(THEME_SCRIPT, '');
+// 共通の、文のコピーの振る舞い。画面の script とは別の script に入る
+const COPY_SCRIPT = `<script>${fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '共通', 'assets', 'ui', 'copy.js'), 'utf8')}</script>`;
+const withoutTheme = (html) => html.replace(THEME_SCRIPT, '').replace(COPY_SCRIPT, '');
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'screen-looks-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
 const usage = (token) => USAGES().find((u) => u['トークンの名前'] === token);
@@ -114,7 +116,7 @@ test('選んだ見た目が決定の記録に入り、対応する規則を持�
   assert.match(rule.text, /^ボタンの部品 `button\.btn` は、画面で測った見た目\(背景の色 `#1a5fb4`、文字の色 `#ffffff`、/);
   assert.equal(rule.quote, `${rec.looks[0].id}: ボタンの画面に出た見た目`);
   assert.equal(Object.keys(JSON.parse(text)).at(-1), '画面に出た部品の見た目');
-  const checked = spawnSync(process.execPath, [path.join(here, '..', '../../共通/scripts/shared', '書き出す.mjs'), '決まり/check-decision-record.sql', `記録:=${s.file}`, `結果:=${s.result}`, `一時:=${s.tmp}`], { encoding: 'utf8' });
+  const checked = spawnSync(process.execPath, [path.join(here, '..', '../../共通/scripts/shared', '書き出す.mjs'), '決まり/まとめ.sql/check-decision-record.sql', `記録:=${s.file}`, `結果:=${s.result}`, `一時:=${s.tmp}`], { encoding: 'utf8' });
   assert.equal(checked.status, 0, checked.stderr);
   // 次の回(決定の選択の画面を作り直してから選ぶ): 同じ選びなら変更なし、別の見た目を選ぶと決定の番号を保って見た目だけが変わり、使わないにすると決定と規則が消える。
   build(s.project, s.tmp, s.result);

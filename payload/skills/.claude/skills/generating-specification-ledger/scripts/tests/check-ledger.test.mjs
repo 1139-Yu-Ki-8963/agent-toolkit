@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: apply-answers.mjs の checkGroupNumbers が、組の一覧の候補の番号が承認の候補の一覧にあるときは合格にし、ないときは外れを返すことを確かめる。決まり/書いた設定.sql が、書いた設定が一時フォルダの中のファイルと同じときは合格にし、違うときと引数が足りないときは止まることを確かめる。check-ledger-ready.mjs が、人の答えがない項目(承認したときの両端の指紋が今と違い聞き直しの答えもないつながり、答えのない記載、答えを待つ候補)が 1 件でもあれば外れの一覧を返し、すべてに答えたあとは 0 件を返すことを確かめる。check-written-ledger.mjs が、書いた spec.db、spec.sql、仕様管理票.html が決まりに合うときに件数を出して終了コード 0 で終わり、ファイルがないとき、spec.sql が .dump と違うとき、HTML が作り直した中身と違うとき、決まりから外れた HTML のときに、終了コード 1 で外れた箇所を出し、node:sqlite を使えない版で終了コード 5 で止まることを確かめる
+// 目的: apply-answers.mjs の checkGroupNumbers が、組の一覧の候補の番号が承認の候補の一覧にあるときは合格にし、ないときは外れを返すことを確かめる。決まり/まとめ.sql/書いた設定.sql が、書いた設定が一時フォルダの中のファイルと同じときは合格にし、違うときと引数が足りないときは止まることを確かめる。check-ledger-ready.mjs が、人の答えがない項目(承認したときの両端の指紋が今と違い聞き直しの答えもないつながり、答えのない記載、答えを待つ候補)が 1 件でもあれば外れの一覧を返し、すべてに答えたあとは 0 件を返すことを確かめる。check-written-ledger.mjs が、書いた spec.db、spec.sql、仕様管理票.html が決まりに合うときに件数を出して終了コード 0 で終わり、ファイルがないとき、spec.sql が .dump と違うとき、HTML が作り直した中身と違うとき、決まりから外れた HTML のときに、終了コード 1 で外れた箇所を出し、node:sqlite を使えない版で終了コード 5 で止まることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ../apply-answers.mjs、../決まり/書いた設定.sql と、見本の準備と結果の確かめに使う ../write-ledger.mjs
+// 読むもの: ../apply-answers.mjs、../決まり/まとめ.sql/書いた設定.sql と、見本の準備と結果の確かめに使う ../write-ledger.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -32,7 +32,7 @@ test('check-written-setting', () => {
   try {
     const work = path.join(tmp, 'work');
     const ledger = path.join(tmp, 'ledger');
-    const judge = (...a) => runScript('../../共通/scripts/shared/確かめる.mjs', [fileURLToPath(new URL('../決まり/書いた設定.sql', import.meta.url)), ...a]).status;
+    const judge = (...a) => runScript('../../共通/scripts/shared/確かめる.mjs', [fileURLToPath(new URL('../決まり/まとめ.sql/書いた設定.sql', import.meta.url)), ...a]).status;
     const run = () => judge(`一時:=${work}`, `仕様管理:=${ledger}`);
     assert.equal(run(), 0, '書く設定がないときは合格');
     put(work, '文書の読み方の設定.json', '{}\n');

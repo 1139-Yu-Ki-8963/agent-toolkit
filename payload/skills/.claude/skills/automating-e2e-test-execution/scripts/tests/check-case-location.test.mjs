@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり/テストケースの場所.sql が、別のフォルダの設計書を引く指摘を持つ JSON を通し、引用の文が違うと外すかを確かめる。指摘の識別は設計書の絶対パスから作るので、テストの表に書けない
+// 目的: 決まり/まとめ.sql/テストケースの場所.sql が、別のフォルダの設計書を引く指摘を持つ JSON を通し、引用の文が違うと外すかを確かめる。指摘の識別は設計書の絶対パスから作るので、テストの表に書けない
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の shared/確かめる.mjs、決まり/テストケースの場所.sql、e2e-facts.mjs
+// 読むもの: このテストの 1 つ上の shared/確かめる.mjs、決まり/まとめ.sql/テストケースの場所.sql、e2e-facts.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -29,7 +29,7 @@ fs.mkdirSync(path.dirname(json), { recursive: true });
 const ROW = '| TC-001 | 対象 | 観点 | こと | 技法 | だれ: 店員。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | なし | 値 | 1. 押す。 | 1. 出る。 |  |  |  |  |  |';
 const write = (obj = caseJsonFromRows([ROW], '結合')) => fs.writeFileSync(json, JSON.stringify(obj, null, 2));
 const scripts = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const run = (e2e, stage, json) => spawnSync(process.execPath, [path.join(scripts, '../../共通/scripts/shared', '確かめる.mjs'), path.join(scripts, '決まり/テストケースの場所.sql'), `e2e:=${e2e}`, `工程:=${stage}`, `テストケース:=${json}`, '--事実', path.join(scripts, 'e2e-facts.mjs'), '--読めない終了', '2'], { encoding: 'utf8', cwd: tmp });
+const run = (e2e, stage, json) => spawnSync(process.execPath, [path.join(scripts, '../../共通/scripts/shared', '確かめる.mjs'), path.join(scripts, '決まり/まとめ.sql/テストケースの場所.sql'), `e2e:=${e2e}`, `工程:=${stage}`, `テストケース:=${json}`, '--事実', path.join(scripts, 'e2e-facts.mjs'), '--読めない終了', '2'], { encoding: 'utf8', cwd: tmp });
 // 中止の出力が、理由とユーザーが次にすることの 2 行を持つことを確かめるため
 
 test('指摘が 1 件あり、設計書が絶対パスで別のフォルダにある JSON は 0 で、引用の文が違うと 1', () => {

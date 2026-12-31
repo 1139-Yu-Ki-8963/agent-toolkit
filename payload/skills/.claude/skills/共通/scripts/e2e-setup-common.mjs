@@ -17,9 +17,9 @@ export const VALUES_FILE = '手順の進め方の値.json';
 export const RESULTS = '書く先の比べた結果';
 // 1 回の呼び出しで実行する step の上限。流れ.md の step は 29 個なので、その約 3 倍を超えたら、終了コードの行き先が輪になっていると見て止める
 export const MAX_STEPS = 100;
-// 決まり/手順の進め方の値の形.sql に材料を渡して、決めた値を受け取る
-const ask = (動作, 材料) => judgeSync({ rules: path.join(import.meta.dirname, '決まり/手順の進め方の値の形.sql'), inputs: { 動作: { 値: 動作 }, 材料: { 中身: 材料 } }, 守る: ['材料'] }).出す物.答え;
-// 比べた結果の状態かは、決まり 決まり/手順の進め方の値の形.sql が決める
+// 決まり/まとめ.sql/手順の進め方の値の形.sql に材料を渡して、決めた値を受け取る
+const ask = (動作, 材料) => judgeSync({ rules: path.join(import.meta.dirname, '決まり/まとめ.sql/手順の進め方の値の形.sql'), inputs: { 動作: { 値: 動作 }, 材料: { 中身: 材料 } }, 守る: ['材料'] }).出す物.答え;
+// 比べた結果の状態かは、決まり 決まり/まとめ.sql/手順の進め方の値の形.sql が決める
 export const isState = (s) => ask('状態', { 字: typeof s === 'string' ? s : null });
 // 値かファイルが足りないときに止めるための誤り。終了は終了コード
 export class Missing extends Error {
@@ -29,7 +29,7 @@ export const needValue = (name) => new Missing([`足りない値: ${name}。渡�
 export const needFile = (file, step) => new Missing([`足りないファイル: ${file}。渡し方: step ${step} でこのファイルを書いてから、もう一度実行する。`]);
 export const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 const parsed = (t) => { try { return { 値: JSON.parse(t) }; } catch { return null; } };
-// 出力の全文と 1 行目のどちらを JSON として使うか(どちらも使わないか)は、決まり 決まり/手順の進め方の値の形.sql が決める
+// 出力の全文と 1 行目のどちらを JSON として使うか(どちらも使わないか)は、決まり 決まり/まとめ.sql/手順の進め方の値の形.sql が決める
 export const tryJson = (text) => {
   const t = String(text ?? '').trim();
   const 全文 = t ? parsed(t) : null;
@@ -52,8 +52,8 @@ export const mergeObject = (ctx, json, stdout) => {
   for (const p of json?.written ?? []) ctx.merge(p, 'この実行で書いた');
 };
 
-// 準備情報を読むときと、値かファイルを読めないときの合否と止まる文は、決まり 決まり/準備情報の読みの止まり.sql が決める
-const judgeStop = (材料) => judgeSync({ rules: path.join(import.meta.dirname, '決まり/準備情報の読みの止まり.sql'), inputs: { 材料: { 中身: 材料 } }, 守る: ['材料'] }).問題[0];
+// 準備情報を読むときと、値かファイルを読めないときの合否と止まる文は、決まり 決まり/まとめ.sql/準備情報の読みの止まり.sql が決める
+const judgeStop = (材料) => judgeSync({ rules: path.join(import.meta.dirname, '決まり/まとめ.sql/準備情報の読みの止まり.sql'), inputs: { 材料: { 中身: 材料 } }, 守る: ['材料'] }).問題[0];
 export function checkPrep(段, step, 道, 有) {
   const p = judgeStop({ 段, step: String(step), 道, 有 });
   if (p) throw new Missing([p.理由], p.終了);
@@ -163,9 +163,9 @@ function stopText(step, def, ctx, r, name) {
 const quote = (a) => (/^[\w./=-]+$/u.test(a) ? a : `"${a}"`);
 
 // step を順に実行する本体。STEPS、makeCtx、s(スクリプトのパス)、overwriteLines はスキルが渡す。
-// 値のファイルの中身が使えない形かと、--set のあとの値のうち形に合わない箇所は、決まり 共通/scripts/決まり/手順の進め方の値の形.sql が決める。形 は、スキルの references/手順の進め方の値.schema.json の道(形のファイルを持たないスキルは渡さない)
+// 値のファイルの中身が使えない形かと、--set のあとの値のうち形に合わない箇所は、決まり 共通/scripts/決まり/まとめ.sql/手順の進め方の値の形.sql が決める。形 は、スキルの references/手順の進め方の値.schema.json の道(形のファイルを持たないスキルは渡さない)
 export function runFlow(argv, { STEPS, makeCtx, s, overwriteLines, 形 }) {
-  const judge = (inputs) => judgeSync({ rules: path.join(import.meta.dirname, '決まり/手順の進め方の値の形.sql'), inputs: { ...inputs, ...(形 ? { 形: { 値: 形 } } : {}) } }).問題[0];
+  const judge = (inputs) => judgeSync({ rules: path.join(import.meta.dirname, '決まり/まとめ.sql/手順の進め方の値の形.sql'), inputs: { ...inputs, ...(形 ? { 形: { 値: 形 } } : {}) } }).問題[0];
   const out = { '次の step': null, 値: {}, 実行したコマンド: [], 表示: [] };
   const usage = 'node "<SKILL.md があるフォルダ>/scripts/next.mjs" "<一時フォルダのパス>" <step の番号> [--set <値の名前>=<値>]... の形で実行し直す。';
   const fail2 = (msgs) => { process.stderr.write(msgs.join('\n') + '\n'); return 2; };
@@ -275,12 +275,12 @@ export function findLegacyKit(argv, { skill: SKILL, infoName, 記録を移す = 
   const [dir, ...rest] = argv;
   const placesGiven = rest[0] === '--places';
   const stage = placesGiven ? rest[1] : undefined;
-  // 呼び出しの誤りと、その文と終了コードは、決まり 共通/scripts/決まり/前の形の一式の呼び出し.sql が決める
+  // 呼び出しの誤りと、その文と終了コードは、決まり 共通/scripts/決まり/まとめ.sql/前の形の一式の呼び出し.sql が決める
   const notDir = !!dir && fs.existsSync(dir) && !fs.statSync(dir).isDirectory();
   // 前の形の一式があるかも同じ決まりが決めるので、見分けに使うファイルの有無を渡す
   const has = (p) => fs.existsSync(path.join(dir, p));
   const 有 = dir ? { 設定: has('e2e.config.ts'), 今の準備情報: has(`info/${infoName}`), 前の準備情報: has(infoName), 前の道具: has('tools/run-e2e.mjs') } : {};
-  const { 問題: [bad], 出す物 } = judgeSync({ rules: path.join(import.meta.dirname, '決まり/前の形の一式の呼び出し.sql'), base: import.meta.dirname, inputs: { 引数: { 中身: argv }, フォルダでない: { 値: notDir ? '1' : '0' }, 有: { 中身: 有 } } });
+  const { 問題: [bad], 出す物 } = judgeSync({ rules: path.join(import.meta.dirname, '決まり/まとめ.sql/前の形の一式の呼び出し.sql'), base: import.meta.dirname, inputs: { 引数: { 中身: argv }, フォルダでない: { 値: notDir ? '1' : '0' }, 有: { 中身: 有 } } });
   if (bad) { console.error(`${bad.理由}${bad.直し方}`); process.exit(bad.終了); }
 
   // このスキルが作る置き場の 1 つずつを、上書きか新しく作るかを添えて出す。

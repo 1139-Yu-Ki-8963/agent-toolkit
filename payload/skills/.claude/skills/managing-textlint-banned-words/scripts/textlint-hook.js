@@ -65,9 +65,9 @@ function run(raw, config, bin) {
   // .htm と大文字の拡張子も、ブラウザーでは同じ HTML として開くため、対象に入れる
   const isHtml = /\.html?$/i.test(filePath);
   if (readable && !isMd && !isHtml) return { code: 0 };
-  // 検査せずに通すか、合否、失敗のときに添える文は 決まり/textlintの結果.sql が決める。対象の外のファイルと htmlText では読まない(htmlText を読み込む側に SQLite を持ち込まないため)
+  // 検査せずに通すか、合否、失敗のときに添える文は 決まり/まとめ.sql/textlintの結果.sql が決める。対象の外のファイルと htmlText では読まない(htmlText を読み込む側に SQLite を持ち込まないため)
   const { judgeSync } = require("../../共通/scripts/shared/確かめる.mjs");
-  const judge = (facts) => judgeSync({ rules: path.join(__dirname, "決まり/textlintの結果.sql"), inputs: { 結果: { 中身: facts } } }).出す物.答え;
+  const judge = (facts) => judgeSync({ rules: path.join(__dirname, "決まり/まとめ.sql/textlintの結果.sql"), inputs: { 結果: { 中身: facts } } }).出す物.答え;
   const before = judge({ 段: "前", 読めた: readable, 有: readable && fs.existsSync(filePath) });
   if (before.終了 !== null) return { code: before.終了 };
   if (!fs.existsSync(bin)) {

@@ -44,9 +44,9 @@ const USAGE = '使い方: node make-values.js <項目の型の一覧の JSON の
 
 function need(ok, msg) { if (!ok) throw new Error(msg); }
 
-// 項目の型の一覧を、決まり 決まり/check-values-input.sql で確かめる。外れがあれば、先頭の 1 件の Error を投げる。
+// 項目の型の一覧を、決まり 決まり/まとめ.sql/check-values-input.sql で確かめる。外れがあれば、先頭の 1 件の Error を投げる。
 function check(d) {
-  const bad = judgeSync({ rules: path.join(__dirname, '決まり/check-values-input.sql'), made: { 入力: [d], 型: TYPES } }).問題[0];
+  const bad = judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/check-values-input.sql'), made: { 入力: [d], 型: TYPES } }).問題[0];
   need(!bad, bad?.理由);
 }
 
@@ -141,7 +141,7 @@ function dataFile(values, form, name) {
   // 型だけを見るので、sets の中身は空にして渡す(深い入れ子を SQLite が読めないため)
   const sets = values?.sets;
   const shape = Array.isArray(sets) ? [] : sets && typeof sets === 'object' ? {} : sets;
-  const bad = judgeSync({ rules: path.join(__dirname, '決まり/check-data-file.sql'), made: { 入力: { sets: shape, 形: form, 名前: typeof name === 'string' ? name : null } } }).問題;
+  const bad = judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/check-data-file.sql'), made: { 入力: { sets: shape, 形: form, 名前: typeof name === 'string' ? name : null } } }).問題;
   const stop = where => { const b = bad.find(p => p.場所 === where); need(!b, b?.理由); };
   stop('sets');
   const body = JSON.stringify(values.sets);
@@ -157,7 +157,7 @@ function mainData(args) {
   const rest = args.filter((a, i) => !FORMS.includes(a) && a !== '--name' && !(ni >= 0 && i === ni + 1));
   if (rest.length !== 2 || forms.length !== 1 || (ni >= 0 && name === undefined)) { process.stderr.write(USAGE); return 2; }
   try {
-    fs.writeFileSync(rest[1], dataFile(parse(fs.readFileSync(rest[0], 'utf8'), '決まり/check-data-file.sql'), forms[0], name));
+    fs.writeFileSync(rest[1], dataFile(parse(fs.readFileSync(rest[0], 'utf8'), '決まり/まとめ.sql/check-data-file.sql'), forms[0], name));
     process.stdout.write('書いた: ' + rest[1] + '(' + forms[0].slice(2) + ' の形)\n');
     return 0;
   } catch (e) { process.stderr.write('失敗: ' + e.message + '\n'); return e.終了 ?? 2; }
@@ -167,7 +167,7 @@ function main(argv) {
   if (argv[0] === '--data') return mainData(argv.slice(1));
   if (argv.length !== 2) { process.stderr.write(USAGE); return 2; }
   try {
-    const out = make(parse(fs.readFileSync(argv[0], 'utf8'), '決まり/check-values-input.sql'));
+    const out = make(parse(fs.readFileSync(argv[0], 'utf8'), '決まり/まとめ.sql/check-values-input.sql'));
     fs.writeFileSync(argv[1], JSON.stringify(out, null, 2) + '\n');
     process.stdout.write('書いた: ' + argv[1] + '(点検用の行 ' + out.sets.worst.length + ' 行、処理が止まる値の行 ' + out.sets.stop.length + ' 行、入れた値 ' + out.values.length + ' 件)\n');
     return 0;

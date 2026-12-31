@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: check-inputs.mjs が、確定した入力から読み方を決め、依頼の文の設定の値(--setting)を形のファイルで確かめて一時フォルダに写しを書き(今の中身と同じときは書かず、形が違うときは次にすることを「依頼の文の設定の値を直して、もう一度実行する」にして止まり)、node:sqlite を使えない版で終了コード 5 で止まり、フォルダを読めないとき、設定の形が違うとき、前の回の spec.db の版が違うときに終了コード 1 で理由と次にすることを出すことと、check-written-setting.mjs が、書いた設定を写しと比べることを確かめる
 // 引数: なし
-// 読むもの: ../check-inputs.mjs、../決まり/書いた設定.sql
+// 読むもの: ../check-inputs.mjs、../決まり/まとめ.sql/書いた設定.sql
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -14,7 +14,7 @@ import test from 'node:test';
 import { put, tmpDir, writeLoanSample } from './ledger-fixture.mjs';
 import { fileURLToPath } from 'node:url';
 
-const RULES = fileURLToPath(new URL('../決まり/書いた設定.sql', import.meta.url));
+const RULES = fileURLToPath(new URL('../決まり/まとめ.sql/書いた設定.sql', import.meta.url));
 const judgeSetting = (...a) => runScript('../../共通/scripts/shared/確かめる.mjs', [RULES, ...a]);
 
 test('check-inputs', async () => {

@@ -25,18 +25,18 @@ export class InventoryError extends Error {
   constructor({ kind, reason, next, 終了 }, lines = [reason]) { super(reason); this.kind = kind; this.reason = reason; this.next = next; this.終了 = 終了; this.lines = lines; }
 }
 
-// 外れの計算と合否は 共通/scripts/決まり/調査結果の引用の確かめ.sql が持つ
-const ask = (inputs) => judgeSync({ rules: fileURLToPath(new URL('決まり/調査結果の引用の確かめ.sql', import.meta.url)), inputs }).出す物;
+// 外れの計算と合否は 共通/scripts/決まり/まとめ.sql/調査結果の引用の確かめ.sql が持つ
+const ask = (inputs) => judgeSync({ rules: fileURLToPath(new URL('決まり/まとめ.sql/調査結果の引用の確かめ.sql', import.meta.url)), inputs }).出す物;
 // 前の版の形が持たない欄の名前の一覧。今の形は、空の配列になる。
 const missingFields = (data) => ask({ データ: { 中身: data } }).欄;
 // 引用の一覧か、項目の番号を持たない、前の版の形かどうか。
 export const isOldForm = (data) => missingFields(data).length > 0;
 
-// 読み書きで止めるかと、止める理由、種類、次にすることは、決まり 共通/scripts/決まり/調査結果の読み書きの止まり.sql が決める。止めないときは undefined を返す。NUL と片方だけのサロゲートは、SQL を通すと欠けるので、私用領域の字に替えて渡し、戻す
+// 読み書きで止めるかと、止める理由、種類、次にすることは、決まり 共通/scripts/決まり/まとめ.sql/調査結果の読み書きの止まり.sql が決める。止めないときは undefined を返す。NUL と片方だけのサロゲートは、SQL を通すと欠けるので、私用領域の字に替えて渡し、戻す
 function stopOf(材料) {
   const { 替える, 戻す: restore } = 字を替える(材料);
   const sent = 替える(材料);
-  const [p] = judgeSync({ rules: fileURLToPath(new URL('決まり/調査結果の読み書きの止まり.sql', import.meta.url)), inputs: { 材料: { 中身: sent } } }).問題;
+  const [p] = judgeSync({ rules: fileURLToPath(new URL('決まり/まとめ.sql/調査結果の読み書きの止まり.sql', import.meta.url)), inputs: { 材料: { 中身: sent } } }).問題;
   if (!p) return undefined;
   return { kind: p.場所, reason: restore(p.理由), next: restore(p.直し方), 終了: p.終了 };
 }

@@ -81,7 +81,7 @@ test('3-12 は e2e のフォルダで --prep を付けて実行し、終了コ�
 });
 
 test('3-14 は、終了コード 1 で違反の行を、0 で空の一覧を持って 3-15 で止まる', () => {
-  const c = setup({ '決まり/静的な確かめ.sql': [{ code: 1, stdout: 'cases/結合/結合-TC-001.e2e.ts:3: screen.locator( を呼ぶ\n' }, { code: 0 }] });
+  const c = setup({ '決まり/まとめ.sql/静的な確かめ.sql': [{ code: 1, stdout: 'cases/結合/結合-TC-001.e2e.ts:3: screen.locator( を呼ぶ\n' }, { code: 0 }] });
   let r = run(c, '3-14');
   assert.equal(outOf(r)['次の step'], '3-15', r.stderr);
   assert.deepEqual(values(c)['静的な確かめの違反の一覧'], ['cases/結合/結合-TC-001.e2e.ts:3: screen.locator( を呼ぶ']);
@@ -99,9 +99,9 @@ test('4-1 は、欄 remaining が 1 件以上なら 5-1 で止まる', () => {
 test('4-1 は、終了コード 1 でも remaining が空なら、6-1、6-2、7-1 と続けて 7-2 で止まり、結果の JSON のパスとテスト仕様書のパスと終わりの条件の行を持つ', () => {
   const c = setup({
     'run-e2e-tests.mjs': [{ code: 1, stdout: '{"runs":[],"notRun":[],"remaining":[]}\n' }],
-    '決まり/結果の書き出し.sql': [{ code: 0, stdout: 'cases/結合/テストケース-結果-1.json\n問題なし\n' }],
+    '決まり/まとめ.sql/結果の書き出し.sql': [{ code: 0, stdout: 'cases/結合/テストケース-結果-1.json\n問題なし\n' }],
     '順に動かす.mjs': [{ code: 0, stdout: 'reports/テスト仕様書-結合-1.html\n' }],
-    '決まり/終わりの条件.sql': [{ code: 0, stdout: '終わりの条件 all-1 の report: 終了コード 0\n' }],
+    '決まり/まとめ.sql/終わりの条件.sql': [{ code: 0, stdout: '終わりの条件 all-1 の report: 終了コード 0\n' }],
   });
   const r = run(c, '4-1');
   assert.deepEqual(ran(r), [['4-1', 1], ['6-1', 0], ['6-2', 0], ['7-1', 0]]);
@@ -111,12 +111,12 @@ test('4-1 は、終了コード 1 でも remaining が空なら、6-1、6-2、7-
   assert.deepEqual(calls(c).find((x) => x.name === '順に動かす.mjs').args, ['render-test-spec', '結合', 'cases/結合/テストケース-結果-1.json']);
   assert.deepEqual(values(c)['終わりの条件のコマンドの結果'], ['終わりの条件 all-1 の report: 終了コード 0']);
   // step 6-1 と 7-1 のスクリプトに渡す引数が、流れ.md のコマンドと同じことを確かめる
-  assert.deepEqual(calls(c).find((x) => x.name === '決まり/結果の書き出し.sql').args, ['決まり/結果の書き出し.sql', '結果:=結合']);
-  assert.deepEqual(calls(c).find((x) => x.name === '決まり/終わりの条件.sql').args, ['決まり/終わりの条件.sql', '--伏せる', 'read-masked.mjs:maskText', '--事実', 'e2e-facts.mjs', '終わり:=結合']);
+  assert.deepEqual(calls(c).find((x) => x.name === '決まり/まとめ.sql/結果の書き出し.sql').args, ['決まり/まとめ.sql/結果の書き出し.sql', '結果:=結合']);
+  assert.deepEqual(calls(c).find((x) => x.name === '決まり/まとめ.sql/終わりの条件.sql').args, ['決まり/まとめ.sql/終わりの条件.sql', '--伏せる', 'read-masked.mjs:maskText', '--事実', 'e2e-facts.mjs', '終わり:=結合']);
 });
 
 test('6-2 は結果の JSON のパスを渡し、1 行目をテスト仕様書のパスにして 7-1 を続けて 7-2 で止まる', () => {
-  const c = setup({ '順に動かす.mjs': [{ code: 0, stdout: 'reports/テスト仕様書-結合-2.html\n' }], '決まり/終わりの条件.sql': [{ code: 0, stdout: '' }] });
+  const c = setup({ '順に動かす.mjs': [{ code: 0, stdout: 'reports/テスト仕様書-結合-2.html\n' }], '決まり/まとめ.sql/終わりの条件.sql': [{ code: 0, stdout: '' }] });
   const r = run(c, '6-2', '--set', '結果の JSON のパス=cases/結合/テストケース-結果-2.json');
   assert.equal(outOf(r)['次の step'], '7-2', r.stderr);
   assert.deepEqual(calls(c)[0].args, ['render-test-spec', '結合', 'cases/結合/テストケース-結果-2.json']);
@@ -124,7 +124,7 @@ test('6-2 は結果の JSON のパスを渡し、1 行目をテスト仕様書�
 });
 
 test('スクリプトが中止の 2 行を出して止まると、その 2 行を写して終了コード 1 で中止する', () => {
-  const c = setup({ '決まり/結果の書き出し.sql': [{ code: 1, stderr: '理由: 結果入りのテストケースの JSON を書けない。\nユーザーが次にすること: 仕分けを確かめる。\n' }] });
+  const c = setup({ '決まり/まとめ.sql/結果の書き出し.sql': [{ code: 1, stderr: '理由: 結果入りのテストケースの JSON を書けない。\nユーザーが次にすること: 仕分けを確かめる。\n' }] });
   const r = run(c, '6-1');
   assert.equal(r.status, 1);
   assert.equal(outOf(r)['次の step'], '中止');

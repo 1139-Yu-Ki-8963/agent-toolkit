@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: render-html.js が、決めた仮が 0 件のときは画面「仮に決めた点」を 1 つの表で書き、1 件以上あるときは「決めた仮」と「まだ決まっていない仮」の 2 つの表に分けて書き、仕様書の確かめ がどちらの HTML でも通ることを確かめる。
 // 引数: なし(node --test で実行する)
-// 読むもの: ../render-html.js、../決まり/仕様書の確かめ.sql、../仕様書をブラウザで測る.js、見本のテストケースの JSON(スキルの samples/ か、このフォルダの 見本の JSON/ か make-sample-input/。ファイル名は テストケース-単体.json)
+// 読むもの: ../render-html.js、../決まり/まとめ.sql/仕様書の確かめ.sql、../仕様書をブラウザで測る.js、見本のテストケースの JSON(スキルの samples/ か、このフォルダの 見本の JSON/ か make-sample-input/。ファイル名は テストケース-単体.json)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて合格(Playwright がないときは、仕様書の確かめ を流すテストだけを飛ばす)。0 でないときは失敗
 // 流し方: node --test scripts/tests/render-html-decided.test.mjs

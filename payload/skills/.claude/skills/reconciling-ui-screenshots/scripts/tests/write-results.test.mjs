@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 決まり/結果を書く.sql が、報告のフォルダを新しく書いて 0、中身が同じなら書かずに 3、中身が違うときは許しなしで 4、許しありで置き換えて 0、材料がないとき 2 で終わるかを確かめる
+// 目的: 決まり/まとめ.sql/結果を書く.sql が、報告のフォルダを新しく書いて 0、中身が同じなら書かずに 3、中身が違うときは許しなしで 4、許しありで置き換えて 0、材料がないとき 2 で終わるかを確かめる
 // 引数: なし
 // 読むもの: なし
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -17,10 +17,10 @@ import { fullPlan } from './fixtures.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', '書き出す.mjs');
 
-test('決まり/結果を書く.sql は、書く、同じなら書かない、違うときは許しがあるときだけ置き換える', () => {
+test('決まり/まとめ.sql/結果を書く.sql は、書く、同じなら書かない、違うときは許しがあるときだけ置き換える', () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-results-'));
   try {
-    const run = (...a) => spawnSync(process.execPath, [script, '決まり/結果を書く.sql', '--形', '計画=../references/撮影の計画.schema.json:2:2', `一時:=${tmp}`, `e2e:=${path.join(tmp, 'app', 'e2e')}`, `計画=${path.join(tmp, 'plan.json')}`, ...a], { encoding: 'utf8' });
+    const run = (...a) => spawnSync(process.execPath, [script, '決まり/まとめ.sql/結果を書く.sql', '--形', '計画=../references/撮影の計画.schema.json:2:2', `一時:=${tmp}`, `e2e:=${path.join(tmp, 'app', 'e2e')}`, `計画=${path.join(tmp, 'plan.json')}`, ...a], { encoding: 'utf8' });
     assert.equal(run().status, 2);
     const e2e = path.join(tmp, 'app', 'e2e');
     writeJson(path.join(tmp, 'plan.json'), fullPlan(e2e));

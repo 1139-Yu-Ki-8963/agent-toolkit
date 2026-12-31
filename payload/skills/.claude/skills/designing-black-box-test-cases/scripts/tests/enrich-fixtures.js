@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: テストが JS で組み立てたテストケースの JSON に、スクリプトが作る欄(識別、シナリオの識別、引用、指紋、指摘の状態)を足し、形のファイルの形にそろえる。
 // 引数: なし(require して使う)
-// 読むもの: ../shared/テストケース.sql
+// 読むもの: ../shared/まとめ.sql/テストケース.sql
 // 書くもの: なし
 // 終了コード: 0 は読み込めた(直接は実行しない)
 // export: refreshIdentities(J) は、識別を今の中身から作り直した J を返す。refreshScenarioIdentities(S) は、シナリオの JSON の識別を作り直す。enrichCases(J, シナリオの JSON) は、引用、指紋、指摘の状態も足した J を返す。fingerprintOf(ファイル, 引用) は、指紋の値を返す

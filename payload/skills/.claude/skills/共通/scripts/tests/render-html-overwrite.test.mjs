@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: render-html.js が、書く前に今ある HTML と書く中身を比べ、ファイルがないときは書き、同じ中身のときは書かず終了コード 3 と「変更なし: <パス>」を出し、違う中身のときは --yes がなければ終了コード 4 と「上書き: <パス>」を出して書かず、--yes があれば上書きすることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ../render-html.js、../shared/テストケース.sql、スキルの samples か scripts/tests の見本の JSON
+// 読むもの: ../render-html.js、../shared/まとめ.sql/テストケース.sql、スキルの samples か scripts/tests の見本の JSON
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 // 流し方: node --test scripts/tests/render-html-overwrite.test.mjs

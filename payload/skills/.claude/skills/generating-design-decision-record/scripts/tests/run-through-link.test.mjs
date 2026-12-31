@@ -37,8 +37,8 @@ test('リンクのパスで引数なしで実行した結果が、実体のパ�
   }
 });
 
-test('リンクのパスの 書き出す.mjs で引数なしの 決まり/decide-rule-source.sql を流すと、実体のパスと同じ終了コード 2 と中止の 2 行', () => {
-  const at = (root) => spawnSync(process.execPath, [path.join(root, 'scripts', '../../共通/scripts/shared', '書き出す.mjs'), '決まり/decide-rule-source.sql'], { cwd: D, encoding: 'utf8' });
+test('リンクのパスの 書き出す.mjs で引数なしの 決まり/まとめ.sql/decide-rule-source.sql を流すと、実体のパスと同じ終了コード 2 と中止の 2 行', () => {
+  const at = (root) => spawnSync(process.execPath, [path.join(root, 'scripts', '../../共通/scripts/shared', '書き出す.mjs'), '決まり/まとめ.sql/decide-rule-source.sql'], { cwd: D, encoding: 'utf8' });
   const real = at(SKILL);
   const link = at(LINK);
   assert.deepEqual([link.status, link.stdout, link.stderr], [real.status, real.stdout, real.stderr]);

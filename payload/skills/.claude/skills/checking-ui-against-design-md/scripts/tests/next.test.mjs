@@ -29,7 +29,7 @@ const headings = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/^### step
 // 偽のスクリプト(.js は CommonJS、.mjs は ES モジュールの頭の行を持つ)は、受けた引数を <スキル>/calls.jsonl に 1 行ずつ追加し、<スキル>/behavior.json の、スクリプトの名前の配列の n 回目の {stdout, stderr, code} を返す
 const FAKE_HEAD = { cjs: "const fs = require('fs'); const path = require('path');", esm: "import fs from 'node:fs'; import path from 'node:path';" };
 const FAKE = `
-const dir = process.argv[1].slice(0, process.argv[1].lastIndexOf('/scripts/')).replace(/共通$/, 'skill'); const base = path.basename(process.argv[1]); const name = /^(書き出す|確かめる)/.test(base) ? path.basename(process.argv[2]) : base; // 共有のプログラムは、流す決まりの .sql の名前で分ける
+const dir = process.argv[1].slice(0, process.argv[1].lastIndexOf('/scripts/')).replace(/共通$/, 'skill'); const base = path.basename(process.argv[1]); const name = /^(書き出す|確かめる)/.test(base) ? process.argv[2].match(/(?:まとめ[.]sql[/])?[^/]+$/)[0] : base; // 共有のプログラムは、流す決まりの .sql の名前で分ける
 fs.appendFileSync(path.join(dir, 'calls.jsonl'), JSON.stringify({ name, args: process.argv.slice(2) }) + '\\n');
 const b = JSON.parse(fs.readFileSync(path.join(dir, 'behavior.json'), 'utf8'));
 const cf = path.join(dir, 'count-' + name.replaceAll('/', '-') + '.txt'); const n = fs.existsSync(cf) ? Number(fs.readFileSync(cf, 'utf8')) : 0; fs.writeFileSync(cf, String(n + 1));
@@ -85,7 +85,7 @@ test('3-1 は確定した入力の書く先のフォルダと結果のフォル�
   const r = run(c, '3-1');
   assert.equal(r.status, 0, r.stderr);
   assert.equal(outOf(r)['次の step'], '4-1');
-  assert.deepEqual(calls(c)[0].args, ['../references/結果のフォルダを作る.sql', `書く先:=${c.root}/res`, `結果:=${c.root}/res`, `スキル:=${c.dir}`]);
+  assert.deepEqual(calls(c)[0].args, ['../references/まとめ.sql/結果のフォルダを作る.sql', `書く先:=${c.root}/res`, `結果:=${c.root}/res`, `スキル:=${c.dir}`]);
 });
 
 test('5-1 は、終了コード 0 なら一覧を値にして 5-2 で止まり、0 件の終了コード 1 ならスクリプトの中止の 2 行を写す', () => {
@@ -113,7 +113,7 @@ test('5-3 は組の JSON のファイルを渡し、5-4 と続けて、置く先
 });
 
 test('6-4 は、終了コード 1 で形の崩れたレビュアーを標準エラーから値にして 6-5 で止まり、0 なら 6-7、7-1、8-1、8-2、8-3、8-4、8-5 と続けて 8-6 で止まり、8-4 の書いた行のパスを一覧のファイルにする', () => {
-  let c = setup({ '返り値の確かめ.sql': [{ code: 1, stderr: `${'X'}/1-2.json: 項目 file がない。直し方: 直す\n` }] });
+  let c = setup({ 'まとめ.sql/返り値の確かめ.sql': [{ code: 1, stderr: `${'X'}/1-2.json: 項目 file がない。直し方: 直す\n` }] });
   let r = run(c, '6-4');
   assert.equal(outOf(r)['次の step'], '6-5', r.stderr);
   assert.deepEqual(values(c)['形の崩れたレビュアー'], [{ ファイル: 'X/1-2.json', 理由: '項目 file がない。直し方: 直す' }]);
@@ -133,7 +133,7 @@ test('6-4 は、終了コード 1 で形の崩れたレビュアーを標準エ�
 
 test('6-6 は、--retried を付けて形の崩れたレビュアーのファイルだけを確かめ、1 回目の外れは 6-5 へ戻し、2 回目の外れで、スクリプトの中止の 2 行を写して中止する(起動し直すのは 2 回まで)', () => {
   const twice = '理由: レビュアーの返り値が、起動し直しても決めた形と違う(X/1-2.json: まだ違う)。\nユーザーが次にすること: 突き合わせの委任の指示文を確かめてから、もう一度依頼する。\n';
-  const c = setup({ '返り値の確かめ.sql': [{ code: 1, stderr: `X/1-2.json: まだ違う\n${twice}` }] });
+  const c = setup({ 'まとめ.sql/返り値の確かめ.sql': [{ code: 1, stderr: `X/1-2.json: まだ違う\n${twice}` }] });
   let r = run(c, '6-6', '--set', '形の崩れたレビュアー=[{"ファイル":"X/1-2.json","理由":"r"}]');
   assert.equal(r.status, 0, r.stderr);
   assert.equal(outOf(r)['次の step'], '6-5');
@@ -157,7 +157,7 @@ test('調べ直しのときも、6-7 のあとは 7-1 で一時フォルダだ�
 });
 
 test('定義のない CSS の変数の案だけのとき(終了コード 5)は、6-4 は 6-5 へ、6-6 は 6-7 へ進む', () => {
-  const c = setup({ '返り値の確かめ.sql': [{ code: 5, stderr: 'X/1-2.json: 1 件目の fix_after が、定義のない CSS の変数 --x を書く。直し方: 直す\n' }] });
+  const c = setup({ 'まとめ.sql/返り値の確かめ.sql': [{ code: 5, stderr: 'X/1-2.json: 1 件目の fix_after が、定義のない CSS の変数 --x を書く。直し方: 直す\n' }] });
   let r = run(c, '6-4');
   assert.equal(r.status, 0, r.stderr);
   assert.equal(outOf(r)['次の step'], '6-5');
@@ -166,9 +166,9 @@ test('定義のない CSS の変数の案だけのとき(終了コード 5)は�
   assert.deepEqual(ran(r).slice(0, 2), [['6-6', 5], ['6-7', 0]]);
 });
 
-test('8-7 は、次に行うこと.sql の「次に行うこと」で、9-1、9-6、9-9 のどれかで止まり、直した行の番号を値にする', () => {
+test('8-7 は、まとめ.sql/次に行うこと.sql の「次に行うこと」で、9-1、9-6、9-9 のどれかで止まり、直した行の番号を値にする', () => {
   for (const [todo, to] of [['指摘を直す', '9-1'], ['直した行を直す', '9-6'], ['終える', '9-9']]) {
-    const c = setup({ '次に行うこと.sql': [{ code: 0, stdout: `${JSON.stringify({ 次に行うこと: todo, 直した行の番号: [4] })}\n` }] });
+    const c = setup({ 'まとめ.sql/次に行うこと.sql': [{ code: 0, stdout: `${JSON.stringify({ 次に行うこと: todo, 直した行の番号: [4] })}\n` }] });
     const r = run(c, '8-7');
     assert.equal(r.status, 0, r.stderr);
     assert.equal(outOf(r)['次の step'], to);

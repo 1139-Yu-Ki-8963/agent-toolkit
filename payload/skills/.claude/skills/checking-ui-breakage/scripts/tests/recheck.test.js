@@ -106,7 +106,7 @@ function place() { const base = path.join(root, 'c' + (seq++)); const work = pat
     await ok('make-values.js', [path.join(c.tmp, 'items.json'), path.join(c.tmp, 'values.json')], c.work);
     write(c.tmp, 'switch.json', { edits: [{ file: 'app/index.html', line: html.split('\n').findIndex((l) => l.includes('data/members.js')) + 1, quote: '<script src="data/members.js"></script>' }] });
     await ok('make-switch.js', ['--tmp', c.tmp], c.work);
-    await ok('../../共通/scripts/shared/書き出す.mjs', ['決まり/write-switch-files.sql', 'tmp:=' + c.tmp, 'compare=' + path.join(c.tmp, 'compare.json'), 'overwrite:=yes'], c.work);
+    await ok('../../共通/scripts/shared/書き出す.mjs', ['決まり/まとめ.sql/write-switch-files.sql', 'tmp:=' + c.tmp, 'compare=' + path.join(c.tmp, 'compare.json'), 'overwrite:=yes'], c.work);
     assert.match(await ok('measure-screen.js', ['--tmp', c.tmp, '--from', 'start'], c.work), /測った/);
     const { file, list } = writeList(c, whereOf('app/index.html', html));
     const first = list.runs[0].results;
@@ -133,7 +133,7 @@ function place() { const base = path.join(root, 'c' + (seq++)); const work = pat
     const line = html.split('\n').indexOf('window.MEMBERS = [') + 1;
     write(c.tmp, 'switch.json', { edits: [{ file: 'index.html', line, quote: 'window.MEMBERS = [' }] });
     await ok('make-switch.js', ['--tmp', c.tmp], c.work);
-    await ok('../../共通/scripts/shared/書き出す.mjs', ['決まり/write-switch-files.sql', 'tmp:=' + c.tmp, 'compare=' + path.join(c.tmp, 'compare.json'), 'overwrite:=yes'], c.work);
+    await ok('../../共通/scripts/shared/書き出す.mjs', ['決まり/まとめ.sql/write-switch-files.sql', 'tmp:=' + c.tmp, 'compare=' + path.join(c.tmp, 'compare.json'), 'overwrite:=yes'], c.work);
     await ok('measure-screen.js', ['--tmp', c.tmp, '--from', 'start'], c.work);
     const { file } = writeList(c, whereOf('index.html', html));
     edit(page, [FIX, ['<style>\n', '<style>\n/* 見本の注 */\n']]);

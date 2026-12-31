@@ -38,18 +38,18 @@ export function latestInventory(project) {
   return { root: dir, dir: names.length ? path.join(dir, names[0]) : null, file: file && fs.existsSync(file) ? file : null };
 }
 
-// 決定の記録と画面の見た目の現状調査結果の外れ(問題。{場所, 理由, 直し方(次にすること)} の配列)と、止めるときの { reason, next }(止める。通るときは null)。あるか、つながり、番号の合否と、止める理由の文は、決まり/入力の確かめ.sql が決める。形は形のファイルで確かめる。phase は shape(形)、links(つながり)、all(両方)のどれか。
+// 決定の記録と画面の見た目の現状調査結果の外れ(問題。{場所, 理由, 直し方(次にすること)} の配列)と、止めるときの { reason, next }(止める。通るときは null)。あるか、つながり、番号の合否と、止める理由の文は、決まり/まとめ.sql/入力の確かめ.sql が決める。形は形のファイルで確かめる。phase は shape(形)、links(つながり)、all(両方)のどれか。
 function judgeInputs(project, phase) {
   const latest = latestInventory(project);
   const values = { 段: phase, プロジェクト: project, 形の道: form('DESIGN.mdの決定の記録'), 区切り: path.sep, 決め直す: DECIDE_FIRST, 調べ直す: REINVENTORY, 測り直す: REMEASURE };
-  const run = (made, schemas) => judgeSync({ rules: path.join(HERE, '決まり/入力の確かめ.sql'), schemas, inputs: Object.fromEntries(Object.entries(values).map(([k, v]) => [k, { 値: v }])), made });
+  const run = (made, schemas) => judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/入力の確かめ.sql'), schemas, inputs: Object.fromEntries(Object.entries(values).map(([k, v]) => [k, { 値: v }])), made });
   const tidy = (rows) => { const { そろえた: 問題, 止める } = run({ 挙がった: rows }).出す物; return { 問題, 止める }; };
   const before = run({ 調査: { フォルダ: slash(latest.root), 最新: latest.dir && slash(latest.dir), ファイル: latest.file }, 古い形: latest.file ? oldFormStop(latest.file) : null }).問題;
   if (before.length) return tidy(before);
   // 組でも配列でもない中身は null にそろえ、形の外れとして出す
   const read = (f) => { try { const x = JSON.parse(fs.readFileSync(f, 'utf8')); return typeof x === 'object' ? x : null; } catch { return null; } };
   // 形に合わない中身では、部品が途中で止まることがある。形の外れは、決まりより先に出る
-  // 例外は、その文を {誤り} で渡し、外れに数えるかは 決まり/入力の確かめ.sql が決める
+  // 例外は、その文を {誤り} で渡し、外れに数えるかは 決まり/まとめ.sql/入力の確かめ.sql が決める
   const facts = (f) => { try { return f(); } catch (e) { return { 誤り: String(e?.message ?? e) }; } };
   const inv = read(latest.file);
   const made = { 決定の記録: migrateRecord(read(path.join(project, RECORD_NAME))), 画面の見た目の現状調査結果: inv, 引用の番号の外れ: facts(() => referenceProblems(inv)), 引用の外れ: phase === 'shape' ? [] : facts(() => inventoryLinks(latest.file, project).lines) };
@@ -73,7 +73,7 @@ function listFiles(root, rel = '') {
 
 // 画面のファイルを選ぶ決まり(拡張子、外すフォルダ、外すファイル、値を決める設定のファイル)は、設定の JSON(../共通/assets/画面のファイルの書き方.json。reporting-repository-design-inventory と 1 字も違わない写し)から読む。調べる側と同じファイルの一覧を作るため、調べる側と同じ JSON を読む。
 const RULES = once(() => readAsset('画面のファイルの書き方'));
-// 画面のファイルの候補。決まりが決めた「外すフォルダ」の下へは入らない(プロジェクトからの相対パス)。どれが画面のファイルかは、決まり/画面のファイルの確かめ.sql が決める。
+// 画面のファイルの候補。決まりが決めた「外すフォルダ」の下へは入らない(プロジェクトからの相対パス)。どれが画面のファイルかは、決まり/まとめ.sql/画面のファイルの確かめ.sql が決める。
 function walk(root, skip, rel = '') {
   return fs.readdirSync(path.join(root, rel), { withFileTypes: true }).flatMap((d) => {
     const r = rel ? `${rel}/${d.name}` : d.name;
@@ -103,13 +103,13 @@ export function findInputs(project) {
   // 読む直前に、形(形のファイル)を共通の確かめのスクリプトで確かめる。つながりは、画面のファイルの変更を挙げたあとに確かめる。
   const shape = inputStop(project, 'shape');
   if (shape) throw new InputStop(shape.reason, shape.next);
-  // 画面のファイルと決定の記録の食い違いの合否と止まる文は、決まり/画面のファイルの確かめ.sql が決める。
+  // 画面のファイルと決定の記録の食い違いの合否と止まる文は、決まり/まとめ.sql/画面のファイルの確かめ.sql が決める。
   // NUL の字と片方だけのサロゲートは SQL の字にできないので、渡す事実にない私用領域の字に 1 種ずつ替えて渡し、止まる文で戻す。
   const decide = (facts) => {
     const { 替える, 戻す: back } = 字を替える(facts);
     const sent = 替える(facts);
     const values = { 決め直す: { 値: DECIDE_FIRST }, 調べ直す: { 値: REINVENTORY } };
-    const { 問題: [p], 出す物 } = judgeSync({ rules: path.join(HERE, '決まり/画面のファイルの確かめ.sql'), inputs: { ...values, 事実: { 中身: sent } } });
+    const { 問題: [p], 出す物 } = judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/画面のファイルの確かめ.sql'), inputs: { ...values, 事実: { 中身: sent } } });
     if (p) {
       throw new InputStop(back(p.理由), back(p.直し方));
     }
@@ -129,7 +129,7 @@ export function findInputs(project) {
   const recorded = [...entries.map(([rel]) => String(rel)), ...(inv['保留'] ?? []).filter((h) => h['種類'] === '読めないファイル').map((h) => String(h['ファイル']))];
   const rules = RULES();
   const skip = new Set(decide({ 書き方: rules }).外すフォルダ);
-  // 画面のファイルの絞り込み、調べたときの一覧との差と、sha256 の違いは、決まり/画面のファイルの確かめ.sql が決める。
+  // 画面のファイルの絞り込み、調べたときの一覧との差と、sha256 の違いは、決まり/まとめ.sql/画面のファイルの確かめ.sql が決める。
   decide({ 書き方: rules, 記録: sums, 調べた候補: candidates(recorded), 今の候補: candidates(walk(project, skip)) });
   // 形を通した 2 つのファイルについて、つながり(番号が指す先、引用の行)を確かめる。
   const linked = inputStop(project, 'links');

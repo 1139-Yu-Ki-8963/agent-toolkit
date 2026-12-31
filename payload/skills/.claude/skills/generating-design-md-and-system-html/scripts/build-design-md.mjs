@@ -24,9 +24,9 @@ const TEMPLATE_SCHEMA = path.join(HERE, '..', 'references', '雛形の一覧.sch
 // 雛形の一覧を、読む直前に形のファイルで確かめてから、行の配列を返す。形に合わないときは、Error を投げる。
 export function readTemplates(file = TEMPLATE_LIST) {
   const shape = runShape(TEMPLATE_SCHEMA, file);
-  // 形に合わないときの合否、文、終了コードは 決まり/下書きの組み立ての確かめ.sql が決める。場所は、投げる Error の文
+  // 形に合わないときの合否、文、終了コードは 決まり/まとめ.sql/下書きの組み立ての確かめ.sql が決める。場所は、投げる Error の文
   const { sent, back } = swapped({ 一覧: file, 一覧の終了: shape.code, 一覧の外れ: shape.lines });
-  const [p] = judgeSync({ rules: path.join(HERE, '決まり/下書きの組み立ての確かめ.sql'), inputs: { 事実: { 中身: sent } } }).問題;
+  const [p] = judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/下書きの組み立ての確かめ.sql'), inputs: { 事実: { 中身: sent } } }).問題;
   if (p) throw Object.assign(new Error(back(p.場所)), { stop: [p.終了, back(p.理由), p.直し方] });
   return JSON.parse(fs.readFileSync(file, 'utf8')).雛形;
 }
@@ -65,8 +65,8 @@ export function formOf(text) {
     typography: has(/^typography:/), 書体か大きさ: has(/^\s+(?:font-family:\s*\S|sizes:)/),
     前の版の節か規則: OLD_SECTION.test(text) || OLD_RULE.test(text), キーの行: has(/^[^\s#-][^:]*:/),
   };
-  // どの形かは 決まり/下書きの形の見分け.sql が決める
-  return judgeSync({ rules: path.join(HERE, '決まり/下書きの形の見分け.sql'), inputs: { 事実: { 中身: 事実 } } }).出す物.形;
+  // どの形かは 決まり/まとめ.sql/下書きの形の見分け.sql が決める
+  return judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/下書きの形の見分け.sql'), inputs: { 事実: { 中身: 事実 } } }).出す物.形;
 }
 
 // 出典の一覧。前の版の形の front matter の sources は、id、title、location、version を持つ項目の一覧とし、ほかは、本文の章 Sources の行とする。
@@ -231,8 +231,8 @@ export function unreflected(draft, recordText, report, recordSha) {
     rows: sections.filter((x) => x.title === 'Sources').flatMap((x) => x.lines.filter((l) => /^- S\d+: /.test(l))),
     said: [...(report.同じ値で名前が違うトークン ?? []), ...(report.食い違ったトークン ?? []), ...(report.仮の値 ?? [])].join('\n'),
   };
-  // 合否は 決まり/下書きの反映の確かめ.sql が決める
-  return judgeSync({ rules: path.join(HERE, '決まり/下書きの反映の確かめ.sql'), inputs: { 記録: { 中身: 記録 }, 下書き: { 中身: 下書き } } }).出す物.反映されない;
+  // 合否は 決まり/まとめ.sql/下書きの反映の確かめ.sql が決める
+  return judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/下書きの反映の確かめ.sql'), inputs: { 記録: { 中身: 記録 }, 下書き: { 中身: 下書き } } }).出す物.反映されない;
 }
 
 export const RECORD_NAME = 'DESIGN.mdの決定の記録.json';
@@ -252,9 +252,9 @@ export class Stop extends Error {
   constructor(code, reason, next) { super(reason); this.code = code; this.reason = reason; this.next = next; }
 }
 
-// JSON を受け取る。読めるか、形に合うかと、止まるときの文は、共通の 決まり/受け渡し.sql が決める
+// JSON を受け取る。読めるか、形に合うかと、止まるときの文は、共通の 決まり/まとめ.sql/受け渡し.sql が決める
 export function readTemp(name, file) {
-  const { 問題: [p], 出す物 } = judgeSync({ rules: path.join(HERE, '../../共通/scripts/決まり/受け渡し.sql'), inputs: { 形: { 値: path.join(HERE, '..', 'references', `${name}.schema.json`) }, 道: { 値: file } } });
+  const { 問題: [p], 出す物 } = judgeSync({ rules: path.join(HERE, '../../共通/scripts/決まり/まとめ.sql/受け渡し.sql'), inputs: { 形: { 値: path.join(HERE, '..', 'references', `${name}.schema.json`) }, 道: { 値: file } } });
   if (p) throw new Stop(p.終了, p.理由, p.直し方);
   return 出す物.中身;
 }
@@ -402,10 +402,10 @@ function swapped(facts) {
   return { sent: 替える(facts), back: 戻す };
 }
 
-// 事実を 決まり/下書きの組み立ての確かめ.sql に渡し、問題があれば、1 件目で Stop を投げる
+// 事実を 決まり/まとめ.sql/下書きの組み立ての確かめ.sql に渡し、問題があれば、1 件目で Stop を投げる
 function stopIfProblem(facts) {
   const { sent, back } = swapped({ ...facts, 作り直し: AGAIN });
-  const [p] = judgeSync({ rules: path.join(HERE, '決まり/下書きの組み立ての確かめ.sql'), inputs: { 事実: { 中身: sent } } }).問題;
+  const [p] = judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/下書きの組み立ての確かめ.sql'), inputs: { 事実: { 中身: sent } } }).問題;
   if (p) throw new Stop(p.終了, back(p.理由), p.直し方);
 }
 
@@ -424,10 +424,10 @@ export function build({ recordText, existingText, templateText, templateExcluded
   if (existingText !== null) {
     const rows = sourcesOf(existingText, actualForm);
     const 事実 = { 出典: rows.map((r) => ({ location: r.location, version: r.version })), 場所: rows.length ? recRow.location : null, sha: recSha };
-    // この決定の記録から作った下書きかは 決まり/同じ記録の下書きの見分け.sql が決める
-    if (judgeSync({ rules: path.join(HERE, '決まり/同じ記録の下書きの見分け.sql'), inputs: { 事実: { 中身: swapped(事実).sent } } }).出す物.作成済み) { report.書き換えの有無 = '変更なし'; return { text: existingText, report, excluded: rec.excluded, same: true }; }
+    // この決定の記録から作った下書きかは 決まり/まとめ.sql/同じ記録の下書きの見分け.sql が決める
+    if (judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/同じ記録の下書きの見分け.sql'), inputs: { 事実: { 中身: swapped(事実).sent } } }).出す物.作成済み) { report.書き換えの有無 = '変更なし'; return { text: existingText, report, excluded: rec.excluded, same: true }; }
   }
-  // 止まるかは 決まり/下書きの組み立ての確かめ.sql が決める
+  // 止まるかは 決まり/まとめ.sql/下書きの組み立ての確かめ.sql が決める
   stopIfProblem({
     形の字: `${rec.existing.form}`, 形は字: typeof rec.existing.form === 'string', 今の形: actualForm,
     記録のsha: typeof rec.existing.sha256 === 'string' ? rec.existing.sha256 : null, 今のsha: existingText === null ? null : sha256(existingText),

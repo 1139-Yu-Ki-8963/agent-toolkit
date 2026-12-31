@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 決まり/check-html.sql が、架空の資料から決めた出力と終了コードを出し、合わない入力を見つけるかを確かめる。
+// 目的: 決まり/まとめ.sql/check-html.sql が、架空の資料から決めた出力と終了コードを出し、合わない入力を見つけるかを確かめる。
 // 引数: なし
 // 読むもの: なし
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -30,7 +30,7 @@ const check = (ok, message) => { if (!ok) failures.push('失敗: ' + message); }
 const write = (name, value) => fs.writeFileSync(path.join(dir, name), JSON.stringify(value));
 const node = (args) => spawnSync(process.execPath, args, { encoding: 'utf8' });
 const html = path.join(dir, '結果.html');
-const runCheck = () => node([script, '決まり/check-html.sql', 'dir:=' + dir, 'repo:=' + repo, 'html:=' + html, 'feature:=会員登録']);
+const runCheck = () => node([script, '決まり/まとめ.sql/check-html.sql', 'dir:=' + dir, 'repo:=' + repo, 'html:=' + html, 'feature:=会員登録']);
 
 try {
   fs.mkdirSync(path.join(repo, 'docs'), { recursive: true });
@@ -50,7 +50,7 @@ try {
     { id: 'i5', viewpoint: 'v1', viewpoints: ['v1'], file: 'docs/基本設計.md', start: 9, end: 9, phrase: '年齢' },
     { id: 'i6', viewpoint: 'v1', viewpoints: ['v1'], file: 'docs/基本設計.md', start: 5, end: 5, phrase: '電話' }
   ]);
-  const cutItems = node([cutter, '決まり/cut-source.sql', '場所=' + path.join(dir, '記載の場所.json'), 'フォルダ:=' + repo, '先:=' + path.join(dir, '記載の一覧.json')]);
+  const cutItems = node([cutter, '決まり/まとめ.sql/cut-source.sql', '場所=' + path.join(dir, '記載の場所.json'), 'フォルダ:=' + repo, '先:=' + path.join(dir, '記載の一覧.json')]);
   check(cutItems.status === 0, '記載の原文を切り出せない(' + cutItems.stderr + ')');
   write('判定の結果.json', [
     { id: 'i1', verdict: '不一致', severity: '中', reason: '詳細設計では氏名の桁数の決まりが違う' },
@@ -120,7 +120,7 @@ try {
     fs.writeFileSync(path.join(work, '引用の場所.json'), JSON.stringify(quotesValue));
     const page = path.join(work, '結果.html');
     const made = node(renderArgs(['--dir', work, '--feature', '会員登録', '--request', '会員登録の基本設計と詳細設計を突き合わせて', '--repo', repo, '--started', '2026-01-02-0304', '--out', page].concat(extraArgs || [])));
-    const run = () => node([script, '決まり/check-html.sql', 'dir:=' + work, 'repo:=' + repo, 'html:=' + page, 'feature:=会員登録']);
+    const run = () => node([script, '決まり/まとめ.sql/check-html.sql', 'dir:=' + work, 'repo:=' + repo, 'html:=' + page, 'feature:=会員登録']);
     return { work: work, page: page, made: made, text: made.status === 0 ? fs.readFileSync(page, 'utf8') : '', run: run };
   };
 
@@ -160,7 +160,7 @@ try {
   fs.writeFileSync(path.join(bySpecified.work, '引用の場所.json'), JSON.stringify(quotesBase.concat([{ id: 'docs/指定/図.png' + '/読めない資料', owner: 'docs/指定/図.png', kind: '読めない資料', file: 'docs/指定/図.png', side: '詳細設計' }])));
   const notSpecified = bySpecified.run();
   check(notSpecified.status === 1 && notSpecified.stdout.includes('読めなかった資料 docs/指定/図.png が、観点に振り分けた資料でも'), '指定していない読めない資料を並べた HTML で指摘にならない(' + notSpecified.stdout + ')');
-  check(node([script, '決まり/check-html.sql', 'dir:=' + dir, 'repo:=' + repo, 'html:=' + html]).status === 2, '--feature がないときの終了コードが 2 でない');
+  check(node([script, '決まり/まとめ.sql/check-html.sql', 'dir:=' + dir, 'repo:=' + repo, 'html:=' + html]).status === 2, '--feature がないときの終了コードが 2 でない');
 
   const mergedQuotes = quotesBase.filter((entry) => entry.kind !== '決定の記録').concat([{ id: 'i1/詳細設計/2', owner: 'i1', kind: '詳細設計', file: 'docs/詳細設計.md', start: 3, end: 3, phrase: '確認の画面' }, { id: 'i1/詳細設計/3', owner: 'i1', kind: '詳細設計', file: 'docs/詳細設計.md', start: 2, end: 2, phrase: '氏名' }]);
   const merged = fixture('merged', viewpointsBase, mergedQuotes, ['--specified-basic', 'docs/基本設計.md', '--specified-detailed', 'docs/詳細設計.md']);
@@ -210,8 +210,8 @@ try {
   fs.writeFileSync(path.join(repo, 'docs', '詳細設計.md'), '# 入力チェック\n| 氏名 | 任意 | 30 桁まで |\n| 確認の画面へ進む |\n| 電話 | 任意 |\n');
   const sourceChanged = runCheck();
   check(sourceChanged.status === 1 && sourceChanged.stdout.includes('docs/詳細設計.md の 2〜2 行目'), '元のファイルが変わったときに詳細設計の原文の指摘にならない');
-  check(node([script, '決まり/check-html.sql']).status === 2, '引数がないときの終了コードが 2 でない');
-  check(node([script, '決まり/check-html.sql', 'dir:=' + dir, 'repo:=' + repo]).status === 2, '--html がないときの終了コードが 2 でない');
+  check(node([script, '決まり/まとめ.sql/check-html.sql']).status === 2, '引数がないときの終了コードが 2 でない');
+  check(node([script, '決まり/まとめ.sql/check-html.sql', 'dir:=' + dir, 'repo:=' + repo]).status === 2, '--html がないときの終了コードが 2 でない');
   fs.writeFileSync(path.join(dir, '基本設計に無い仕様.json'), '{');
   check(runCheck().status === 2, 'JSON として読めないときの終了コードが 2 でない');
   fs.writeFileSync(path.join(dir, '基本設計に無い仕様.json'), '{}');
@@ -226,4 +226,4 @@ if (failures.length) {
   process.stdout.write(failures.join('\n') + '\n');
   process.exit(1);
 }
-process.stdout.write('決まり/check-html.sql のテスト: すべて合格\n');
+process.stdout.write('決まり/まとめ.sql/check-html.sql のテスト: すべて合格\n');

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 架空の小さなプロジェクト(html のテンプレート、jsx、vue、css、文書)を書き、画面の見た目の現状調査結果.json と報告の HTML を、部品の候補 1 件を人が認めた流れまで通して作って見本にする(見本を作るコマンド)。見本の JSON と HTML の中のプロジェクトのフォルダのパスは、架空の /work/my-app にする。テストも、writeFixture が書く同じ架空のプロジェクトを使う
 // 引数: "<見本のフォルダ>"
-// 読むもの: 一時フォルダの 部品の候補.json と 確かめた部品の候補.json と、書いた 画面の見た目の現状調査結果.json と 画面の見た目の現状調査結果.html(プロジェクトのフォルダのパスを架空のパスに置き換えるため)と、../共通/references/画面の見た目の現状調査結果.schema.json、1 つ上のフォルダの SKILL.md の題名(make-result-folder.mjs、collect-inventory.mjs、決まり/部品の候補の確かめ.sql、決まり/部品の候補.sql、決まり/調査結果の確かめ.sql、build-report.mjs を子のプロセスで実行する)
+// 読むもの: 一時フォルダの 部品の候補.json と 確かめた部品の候補.json と、書いた 画面の見た目の現状調査結果.json と 画面の見た目の現状調査結果.html(プロジェクトのフォルダのパスを架空のパスに置き換えるため)と、../共通/references/画面の見た目の現状調査結果.schema.json、1 つ上のフォルダの SKILL.md の題名(make-result-folder.mjs、collect-inventory.mjs、決まり/まとめ.sql/部品の候補の確かめ.sql、決まり/まとめ.sql/部品の候補.sql、決まり/まとめ.sql/調査結果の確かめ.sql、build-report.mjs を子のプロセスで実行する)
 // 書くもの: <見本のフォルダ>/project の下の架空のプロジェクト(部品の仕組みのタグ ui_button と ui_input は、標準のタグにないので自動で集まる)と、<見本のフォルダ>/project/design-inventory-results/2026-01-15-0900/ の 画面の見た目の現状調査結果.json、画面の見た目の現状調査結果.html、部品の候補の選択.json、.gitignore、<見本のフォルダ>/完了の報告.txt、環境変数 TMPDIR の下の一時フォルダ rdi-sample-…(終わる前に消す)。0 でないときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いた。1 は見本を作れなかった。2 は引数の誤り
 import スキル from '../../共通/scripts/スキル.js';
@@ -159,13 +159,13 @@ function build(argv) {
     fs.writeFileSync(path.join(work, '部品の候補.json'), JSON.stringify(CANDIDATES));
     const checked = `確かめた:=${path.join(work, '確かめた部品の候補.json')}`;
     const rule = (sql, action, ...a) => ['../../共通/scripts/shared/書き出す.mjs', sql, `動作:=${action}`, `結果:=${out}`, ...a];
-    // 答えの文の名前は、決まり/部品の候補の表.sql のビュー「質問」が決める
+    // 答えの文の名前は、決まり/まとめ.sql/部品の候補の表.sql のビュー「質問」が決める
     fs.writeFileSync(path.join(work, '候補への答え-1.txt'), 'すべて');
-    for (const [name, ...a] of [['../../共通/scripts/shared/書き出す.mjs', '決まり/make-inventory-result-folder.sql', `フォルダ:=${out}`], ['collect-inventory.mjs', project, out, '2026-01-15T09:00', work], rule('決まり/部品の候補の確かめ.sql', '候補', `候補:=${path.join(work, '部品の候補.json')}`, `プロジェクト:=${project}`), rule('決まり/部品の候補.sql', '選択', checked, `日:=${SAMPLE_APPROVAL_DAY}`), rule('決まり/部品の候補.sql', '入れる', checked), rule('決まり/調査結果の確かめ.sql', '調査結果', `プロジェクト:=${project}`, checked), ['../../共通/scripts/build-report.mjs', out]]) {
+    for (const [name, ...a] of [['../../共通/scripts/shared/書き出す.mjs', '決まり/まとめ.sql/make-inventory-result-folder.sql', `フォルダ:=${out}`], ['collect-inventory.mjs', project, out, '2026-01-15T09:00', work], rule('決まり/まとめ.sql/部品の候補の確かめ.sql', '候補', `候補:=${path.join(work, '部品の候補.json')}`, `プロジェクト:=${project}`), rule('決まり/まとめ.sql/部品の候補.sql', '選択', checked, `日:=${SAMPLE_APPROVAL_DAY}`), rule('決まり/まとめ.sql/部品の候補.sql', '入れる', checked), rule('決まり/まとめ.sql/調査結果の確かめ.sql', '調査結果', `プロジェクト:=${project}`, checked), ['../../共通/scripts/build-report.mjs', out]]) {
       const r = run(name, ...a);
-      // 子の終了コードで止めるかと、終了コードは 決まり/見本の調査結果の形.sql が決める
+      // 子の終了コードで止めるかと、終了コードは 決まり/まとめ.sql/見本の調査結果の形.sql が決める
       const 値 = { 子: name, 終了: String(r.status), 誤り出力: String(r.stderr) };
-      const { 問題: [p] } = judgeSync({ rules: path.join(HERE, '決まり/見本の調査結果の形.sql'), inputs: Object.fromEntries(Object.entries(値).map(([k, v]) => [k, { 値: v }])), 守る: Object.keys(値) });
+      const { 問題: [p] } = judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/見本の調査結果の形.sql'), inputs: Object.fromEntries(Object.entries(値).map(([k, v]) => [k, { 値: v }])), 守る: Object.keys(値) });
       if (p) { console.error(p.理由); return p.終了; }
     }
   } finally {
@@ -178,8 +178,8 @@ function build(argv) {
     for (const p of new Set([fs.realpathSync(project), project])) text = text.split(p).join(SAMPLE_PROJECT);
     fs.writeFileSync(file, text);
   }
-  // パスを置き換えたあとの形の合否と止まる文は、決まり/見本の調査結果の形.sql が決める
-  const { 問題: [bad] } = judgeSync({ rules: path.join(HERE, '決まり/見本の調査結果の形.sql'), inputs: { 形: { 値: INVENTORY_SCHEMA }, 道: { 値: path.join(out, INVENTORY_NAME) }, 名: { 値: INVENTORY_NAME } } });
+  // パスを置き換えたあとの形の合否と止まる文は、決まり/まとめ.sql/見本の調査結果の形.sql が決める
+  const { 問題: [bad] } = judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/見本の調査結果の形.sql'), inputs: { 形: { 値: INVENTORY_SCHEMA }, 道: { 値: path.join(out, INVENTORY_NAME) }, 名: { 値: INVENTORY_NAME } } });
   if (bad) return stop(bad.終了, bad.理由, bad.直し方);
   fs.writeFileSync(path.join(path.resolve(argv[0]), '完了の報告.txt'), reportSample());
   console.log(`書いた: ${out}`);

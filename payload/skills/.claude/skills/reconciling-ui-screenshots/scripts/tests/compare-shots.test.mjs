@@ -102,7 +102,7 @@ test('nextStep は、動作と安定しない写真の有無で次の手順を�
 
 test('環境の違いは、ブラウザの版の主版と描画の値だけを比べる', () => {
   // 決まりが、基準を作った環境と今の環境の違う値の名前を、説明に並べる。違いがないときは、次に画素を比べる
-  const rules = fileURLToPath(new URL('../決まり/写真の状態.sql', import.meta.url));
+  const rules = fileURLToPath(new URL('../決まり/まとめ.sql/写真の状態.sql', import.meta.url));
   const envDiff = (a, b) => {
     const 事実 = { 失敗: [], 枚数: 1, 安定: true, 切れた: false, 基準: { ある: true, 比べる動作: true, sha256: 'x' }, 記録: { 環境: a, 今の環境: b, 承認: null } };
     const decided = judgeSync({ rules, inputs: { 事実: { 中身: 事実 } } }).出す物.決定;

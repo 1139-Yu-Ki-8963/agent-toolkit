@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり/調査結果の確かめ.sql が、正しい画面の見た目の現状調査結果.json を通し、形(欄の抜けと余り、型、id の形、種類の属性、出どころ)、つながり(CSS 変数と外の読み込みの引用)、回数、引用、sha256、id と内容の番号の重なり、部品と見た理由と出どころの食い違いの違いを、同じく外れとして見つけることを確かめる
+// 目的: 決まり/まとめ.sql/調査結果の確かめ.sql が、正しい画面の見た目の現状調査結果.json を通し、形(欄の抜けと余り、型、id の形、種類の属性、出どころ)、つながり(CSS 変数と外の読み込みの引用)、回数、引用、sha256、id と内容の番号の重なり、部品と見た理由と出どころの食い違いの違いを、同じく外れとして見つけることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の 決まり/調査結果の確かめ.sql、部品の候補の補助.mjs
+// 読むもの: 1 つ上の 決まり/まとめ.sql/調査結果の確かめ.sql、部品の候補の補助.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -157,7 +157,7 @@ test('コマンドは、合うとき 0、合わないとき 1(標準エラーの
   fs.mkdirSync(dir);
   const a = inv();
   fs.writeFileSync(path.join(dir, '画面の見た目の現状調査結果.json'), text(a));
-  const run = (project, results) => rule('決まり/調査結果の確かめ.sql', '調査結果', [`プロジェクト:=${project ?? ''}`, `結果:=${results ?? ''}`]);
+  const run = (project, results) => rule('決まり/まとめ.sql/調査結果の確かめ.sql', '調査結果', [`プロジェクト:=${project ?? ''}`, `結果:=${results ?? ''}`]);
   assert.equal(run(p, dir).status, 0);
   a.部品[0].回数 += 1;
   fs.writeFileSync(path.join(dir, '画面の見た目の現状調査結果.json'), text(a));
@@ -193,7 +193,7 @@ test('候補が 11 件以上のときは、部品の候補の選択.html がな�
     const c = { 番号: i + 1, 名前: `div.c${i + 1}`, ファイル: 'a.js', 行: i + 1, 引用: `x${i + 1}`, 部品と見た理由: '理由' };
     return { 識別: candidateId(c), ...c };
   });
-  const run = () => rule('決まり/調査結果の確かめ.sql', '調査結果', [`プロジェクト:=${p}`, `結果:=${dir}`, `確かめた:=${list}`]);
+  const run = () => rule('決まり/まとめ.sql/調査結果の確かめ.sql', '調査結果', [`プロジェクト:=${p}`, `結果:=${dir}`, `確かめた:=${list}`]);
   const html = (count) => { fs.writeFileSync(list, JSON.stringify({ 候補: make(count), 外した候補: [] })); assert.equal(choose('HTML', list, dir).status, 0); };
   fs.writeFileSync(list, JSON.stringify({ 候補: make(10), 外した候補: [] }));
   assert.equal(run().status, 0);

@@ -1,5 +1,5 @@
 {
-  "説明": "scripts/決まり/extract-rows.sql と scripts/決まり/check-rows.sql が読む値。分類の意味は references/シナリオの割り出しの決まり.md の章「行の表」が持つ。",
+  "説明": "scripts/決まり/まとめ.sql/extract-rows.sql と scripts/決まり/まとめ.sql/check-rows.sql が読む値。分類の意味は references/シナリオの割り出しの決まり.md の章「行の表」が持つ。",
   "後に続く業務へ渡すものを書いた文の語": ["次に渡す", "次の段に渡す", "引き継ぐ", "受け渡す"],
   "分類": ["条件", "結果", "渡すもの", "承認の経路", "外部連携", "どれでもない"]
 }

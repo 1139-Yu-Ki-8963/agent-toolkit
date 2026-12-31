@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり/assemble-part.sql が、置き場から部分 1 を、行の表から束の部分を、シナリオの案と覆うべきものと指摘からまとめの部分を作り、覆うべきものの key にない key を終了コード 1 で止めることを確かめる。
+// 目的: 決まり/まとめ.sql/assemble-part.sql が、置き場から部分 1 を、行の表から束の部分を、シナリオの案と覆うべきものと指摘からまとめの部分を作り、覆うべきものの key にない key を終了コード 1 で止めることを確かめる。
 // 引数: なし(node --test で実行する)
-// 読むもの: ../決まり/assemble-part.sql、../shared/書き出す.mjs、受注の見本/部分-結合.json
+// 読むもの: ../決まり/まとめ.sql/assemble-part.sql、../shared/書き出す.mjs、受注の見本/部分-結合.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -23,7 +23,7 @@ const put = (name, obj) => fs.writeFileSync(path.join(tmp, name), JSON.stringify
 const node = (...a) => spawnSync(process.execPath, a, { encoding: 'utf8' });
 // SKILL.md の step と同じく、書いたあとに形を確かめる
 const run = (n) => {
-  const r = node(path.join(shared, '書き出す.mjs'), '決まり/assemble-part.sql', `一時:=${tmp}`, `番号:=${n}`);
+  const r = node(path.join(shared, '書き出す.mjs'), '決まり/まとめ.sql/assemble-part.sql', `一時:=${tmp}`, `番号:=${n}`);
   if (r.status !== 0) return r;
   const c = node(path.join(shared, '確かめる.mjs'), '形', schema, r.stdout.trim());
   return c.status === 0 ? r : { status: c.status, stdout: r.stdout, stderr: c.stdout + c.stderr };
@@ -82,7 +82,7 @@ test('シナリオの案が数える流れと 1 対 1 で合わないとき、�
 });
 test('結果のファイルがないとき終了コード 1、引数の誤りは終了コード 2', () => {
   assert.equal(run(9).status, 1);
-  assert.equal(node(path.join(shared, '書き出す.mjs'), '決まり/assemble-part.sql').status, 2);
+  assert.equal(node(path.join(shared, '書き出す.mjs'), '決まり/まとめ.sql/assemble-part.sql').status, 2);
 });
 
 test('部分の JSON が形のファイルに合わないとき(担い手が空)、終了コード 1 と欄の場所を返す', () => {

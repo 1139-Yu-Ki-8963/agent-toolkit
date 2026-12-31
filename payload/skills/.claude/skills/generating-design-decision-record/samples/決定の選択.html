@@ -307,6 +307,35 @@ label{display:inline-flex;align-items:center;min-height:44px;margin-right:var(--
   };
   if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
 })();
+</script><script>/* 文をコピーする。印: ボタンに data-so-copy(コピーする文)か data-so-copy-from(文を持つ要素の id)。結果はボタンの文字で 2 秒伝える */
+(function (SO) {
+  function fallback(text) {
+    var t = document.createElement('textarea');
+    t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    t.remove();
+    return ok;
+  }
+  function write(text) {
+    if (!navigator.clipboard) return Promise.resolve(fallback(text));
+    return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return fallback(text); });
+  }
+  SO.copy = write;
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-so-copy],[data-so-copy-from]');
+    if (!b || b.hasAttribute('data-so-copying')) return;
+    var from = b.getAttribute('data-so-copy-from'), src = from && document.getElementById(from);
+    var text = from ? (src ? ('value' in src ? src.value : src.textContent) : '') : b.getAttribute('data-so-copy');
+    var label = b.textContent;
+    b.setAttribute('data-so-copying', '');
+    write(text).then(function (ok) {
+      b.textContent = ok ? 'コピーした' : 'コピーできない';
+      setTimeout(function () { b.textContent = label; b.removeAttribute('data-so-copying'); }, 2000);
+    });
+  });
+})(window.SO = window.SO || {});
 </script></head><body>
 <section class="so-card"><h1>値の正本と部品の作りと文の振り分けを選ぶ</h1>
 <p>選んでから、いちばん下の「チャットに貼る文を作ってコピーする」を押し、できた文を会話に貼ってください。この画面は、ファイルを保存も書き換えもしません。文には、初めの案から変えたところだけが入ります。</p>
@@ -425,10 +454,11 @@ document.getElementById('make').addEventListener('click', function () {
   var why = conflictProblem(out);
   if (why) { msg(why); return; }
   area.value = answerText(out, BASE, HEAD, TAIL);
-  var done = function () { msg('コピーしました。会話に戻って、そのまま貼ってください。'); };
-  // クリップボードに書けないブラウザでは、文を選んだ状態にして、古いコピーの命令を使う。
-  var manual = function () { area.focus(); area.select(); if (document.execCommand('copy')) done(); else msg('下の欄の文を選んでコピーし、会話に貼ってください。'); };
-  if (navigator.clipboard) navigator.clipboard.writeText(area.value).then(done, manual); else manual();
+  SO.copy(area.value).then(function (ok) {
+    if (ok) { msg('コピーしました。会話に戻って、そのまま貼ってください。'); return; }
+    area.focus(); area.select();
+    msg('下の欄の文を選んでコピーし、会話に貼ってください。');
+  });
 });
 </script>
 </body></html>

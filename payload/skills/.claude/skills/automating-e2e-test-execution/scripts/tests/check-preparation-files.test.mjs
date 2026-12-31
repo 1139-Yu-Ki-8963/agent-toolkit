@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり/準備のファイル.sql が、node_modules がリンクのときに package-lock.json を見ないかを確かめる(リンクは表で作れないので、この 1 件だけをここに持つ)
+// 目的: 決まり/まとめ.sql/準備のファイル.sql が、node_modules がリンクのときに package-lock.json を見ないかを確かめる(リンクは表で作れないので、この 1 件だけをここに持つ)
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の 決まり/準備のファイル.sql と shared/確かめる.mjs
+// 読むもの: このテストの 1 つ上の 決まり/まとめ.sql/準備のファイル.sql と shared/確かめる.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -14,7 +14,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', '確かめる.mjs');
-const rules = path.join(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'shared'), '..', '決まり/準備のファイル.sql');
+const rules = path.join(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'shared'), '..', '決まり/まとめ.sql/準備のファイル.sql');
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-preparation-files-')));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const FILES = ['info/準備情報.json', 'cases/結合/テストケースの場所.json', 'cases/結合/テストデータの計画.json', 'cases/結合/突き合わせ.json', 'package.json', '.npmrc', 'package-lock.json', 'e2e.config.ts', 'lib/services/app/app.ts', 'lib/data.ts', 'lib/fixtures.ts', 'lib/auth.setup.e2e.ts', 'lib/users.mjs'];

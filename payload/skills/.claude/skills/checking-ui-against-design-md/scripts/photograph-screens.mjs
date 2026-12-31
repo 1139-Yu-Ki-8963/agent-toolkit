@@ -24,15 +24,15 @@ export const WIDTHS = [1440, 768, 375];
 const slash = (p) => p.split(path.sep).join('/');
 const num = (n) => String(n).padStart(3, '0');
 
-// 事実を 写真の合否.sql に渡して、合否か理由の文を得る。NUL と片方だけのサロゲートは SQL を通すと変わるので、事実にない私用領域の字に替えて渡し、戻った字で元に戻す
+// 事実を まとめ.sql/写真の合否.sql に渡して、合否か理由の文を得る。NUL と片方だけのサロゲートは SQL を通すと変わるので、事実にない私用領域の字に替えて渡し、戻った字で元に戻す
 function decide(facts) {
   const { 替える, 戻す } = 字を替える(facts);
   const sent = 替える(facts);
-  const { 値 } = judgeSync({ rules: path.join(HERE, '..', 'references', '写真の合否.sql'), inputs: { 事: { 中身: sent } } }).出す物;
+  const { 値 } = judgeSync({ rules: path.join(HERE, '..', 'references', 'まとめ.sql/写真の合否.sql'), inputs: { 事: { 中身: sent } } }).出す物;
   return 戻す(値);
 }
 
-// 形のファイル(references/)で確かめる。合否と文は 写真の合否.sql が決め、止めるときはその文の Error を投げる。任意 は、形のファイルがないときに確かめないこと
+// 形のファイル(references/)で確かめる。合否と文は まとめ.sql/写真の合否.sql が決め、止めるときはその文の Error を投げる。任意 は、形のファイルがないときに確かめないこと
 function mustFit(schemaName, file, 任意 = false) {
   const schema = path.join(HERE, '..', 'references', `${schemaName}.schema.json`);
   const r = checkShape(schema, file);
@@ -105,7 +105,7 @@ export async function collectSources({ e2e, project, tmp, screens }) {
   try {
     const text = fs.readFileSync(path.join(e2e, 'info', '準備情報.json'), 'utf8');
     let info;
-    // JSON として読めないときの文と終了コードは 写真の合否.sql が決める
+    // JSON として読めないときの文と終了コードは まとめ.sql/写真の合否.sql が決める
     try { info = JSON.parse(text); } catch (e) { return decide({ 問い: '準備情報の読み', 誤り: e.message }); }
     const roles = (info.categories?.アカウント?.roles ?? []).map((r) => ({ 名前: r.name, 説明: r.description ?? '', 出典: (r.evidence ?? []).map((x) => ({ ファイル: x.source?.file, 行: x.source?.line })).filter((x) => x.ファイル) }));
     const users = await listLoginUsers(e2e);

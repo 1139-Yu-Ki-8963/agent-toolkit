@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: render-html.js が書いたテスト仕様書の、サイドバー(頭の名前、まとまりの見出し、件数、選んだ項目とマウスを乗せた項目、子の項目、記録と読み方)と、モーダルの証跡の同じ名前のリンクと、実施前の行の「–」を確かめる。
 // 引数: なし(node --test で実行する)
-// 読むもの: 見本のテストケースの JSON(このフォルダの 見本の JSON/)、../render-html.js、../shared/テストケース.sql、./visual-check.mjs
+// 読むもの: 見本のテストケースの JSON(このフォルダの 見本の JSON/)、../render-html.js、../shared/まとめ.sql/テストケース.sql、./visual-check.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて合格か、ブラウザを起動できないので、ブラウザで開く確かめだけを飛ばした(飛ばしたことは標準出力に「飛ばした」と出す)。0 でないときは不合格がある
 // 流し方: node --test scripts/tests/render-html-sidebar.test.mjs(ブラウザの起動はサンドボックスの外で行う。NODE_PATH に playwright-core の置き場、PLAYWRIGHT_BROWSERS_PATH にブラウザの置き場を入れる)

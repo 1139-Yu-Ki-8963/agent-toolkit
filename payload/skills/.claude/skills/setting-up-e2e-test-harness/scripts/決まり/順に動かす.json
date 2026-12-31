@@ -17,7 +17,7 @@
         "動かす": "../../共通/scripts/shared/書き出す.mjs",
         "結果": "a",
         "引数": [
-          "shared/下書き.sql",
+          "shared/まとめ.sql/下書き.sql",
           "段:=1",
           "e2e:={{e2e}}",
           "下書き={{下書き}}"
@@ -57,9 +57,9 @@
         "動かす": "../../共通/scripts/shared/書き出す.mjs",
         "結果": "c",
         "引数": [
-          "shared/下書き.sql",
+          "shared/まとめ.sql/下書き.sql",
           "--確かめ",
-          "控え=../../共通/references/根拠のパスの警告.schema.json:../references/確かめるだけ.sql",
+          "控え=../../共通/references/根拠のパスの警告.schema.json:../references/まとめ.sql/確かめるだけ.sql",
           "段:=2",
           "e2e:={{e2e}}",
           "終了:={{b.終了}}",
@@ -114,7 +114,7 @@
       {
         "動かす": "../../共通/scripts/shared/書き出す.mjs",
         "引数": [
-          "準備の検査/passwords.sql",
+          "準備の検査/まとめ.sql/passwords.sql",
           "確かめ:=passwords",
           "引数:=[\"info/準備情報.json\"]"
         ],
@@ -145,7 +145,7 @@
             "止める": {
               "終了": 2,
               "理由": "パスワードの確かめを実行できない({{r.最初の行}})。",
-              "次": "`{{info}}` があり、スキルのフォルダに ../共通/scripts/準備の検査/passwords.sql があるかを確かめてから、もう一度依頼する。"
+              "次": "`{{info}}` があり、スキルのフォルダに ../共通/scripts/準備の検査/まとめ.sql/passwords.sql があるかを確かめてから、もう一度依頼する。"
             }
           }
         ]
@@ -153,7 +153,7 @@
       {
         "動かす": "../../共通/scripts/shared/書き出す.mjs",
         "引数": [
-          "決まり/check-users-env.sql",
+          "決まり/まとめ.sql/check-users-env.sql",
           "見る:=すべて",
           "e2e:={{abs}}"
         ],
@@ -162,13 +162,13 @@
       {
         "動かす": "../../共通/scripts/shared/書き出す.mjs",
         "引数": [
-          "決まり/check-prep-passwords.sql",
+          "決まり/まとめ.sql/check-prep-passwords.sql",
           "users:={{u.標準出力}}",
           "first:={{u.最初の行}}",
           "errors:={{r.標準エラー}}",
           "dir:={{dir}}",
           "usersEnv:={{usersEnv}}",
-          "next:=`{{info}}` があり、スキルのフォルダに ../共通/scripts/準備の検査/passwords.sql があるかを確かめてから、もう一度依頼する。"
+          "next:=`{{info}}` があり、スキルのフォルダに ../共通/scripts/準備の検査/まとめ.sql/passwords.sql があるかを確かめてから、もう一度依頼する。"
         ],
         "結果": "w"
       },

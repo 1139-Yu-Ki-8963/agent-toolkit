@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり/書いた定義と画面.sql の終了コードが、そろっている場合に 0、欠けるか形に合わない場合に 1、引数の誤りで 2 になり、理由がパスと検査の名前を持つかを確かめる
+// 目的: 決まり/まとめ.sql/書いた定義と画面.sql の終了コードが、そろっている場合に 0、欠けるか形に合わない場合に 1、引数の誤りで 2 になり、理由がパスと検査の名前を持つかを確かめる
 // 引数: なし
-// 読むもの: 決まり/書いた定義と画面.sql、shared/確かめる.mjs、assets/言葉の一覧.json、../共通/references/入力の定義.schema.json
+// 読むもの: 決まり/まとめ.sql/書いた定義と画面.sql、shared/確かめる.mjs、assets/言葉の一覧.json、../共通/references/入力の定義.schema.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -16,7 +16,7 @@ import { createDefinition } from '../definition.mjs';
 import { SCREEN_NAME } from '../definition.mjs';
 
 const S = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const call = (...a) => spawnSync(process.execPath, [path.join(S, '../../共通/scripts/shared', '確かめる.mjs'), path.join(S, '決まり/書いた定義と画面.sql'), ...a], { encoding: 'utf8' });
+const call = (...a) => spawnSync(process.execPath, [path.join(S, '../../共通/scripts/shared', '確かめる.mjs'), path.join(S, '決まり/まとめ.sql/書いた定義と画面.sql'), ...a], { encoding: 'utf8' });
 const files = (def) => call(`定義の道:=${def}`);
 const shape = (def) => call('--形', `定義=${path.join(S, '..', 'references', '入力の定義.schema.json')}`, `定義の道:=${def}`, `定義=${def}`);
 const voc = JSON.parse(fs.readFileSync(new URL('../../assets/言葉の一覧.json', import.meta.url), 'utf8'));

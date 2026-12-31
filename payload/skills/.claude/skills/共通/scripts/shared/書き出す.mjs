@@ -2,7 +2,7 @@
 // 目的: スキルの書き出し(JSON、md、テキスト)の、ただ 1 本のプログラム。引数を表にして、決まりの SQL が出した「書く先、表示、終了コード、中止の 2 行」のとおりに動く
 // 引数: <決まり.sql(scripts/ からの道)> <名前>:=<値>… <名前>=<JSON のパス>…。JSON は、表「ファイル」に中身を入れ、表「値」に <名前>のパス を入れる。読めないときは <名前>の誤り を入れる。この形でない引数は、値「余り」に入れる。値「スキルのフォルダ」に、scripts/ の 1 つ上の道を入れる。「--形 <名前>=<JSON Schema(scripts/ からの道)>」は、その JSON の形を確かめ、外れの全件を理由に出して 1 で終わる。「<道>:<終了>」と書くと、その終了コードで終わる。「<道>:<形の終了>:<読めない終了>」で、読めないときの終了コードを分ける。「--確かめ <名前>=<JSON Schema>:<決まり.sql>」は、その JSON を確かめ、外れの行の配列を表「ファイル」の <名前>の外れ に入れる(中止は決まりの「問題」で出す)。「--確かめの失敗 <終了>」(--確かめ の直後に置く)は、確かめが実行できないとき(形のファイルを読めないなど)の理由と次にすることを出して、この終了コードで終わる。「--事実 <事実のプログラム(scripts/ からの道)>」は、確かめる.mjs の --事実 と同じ形で、default の関数 (値の入力, 実行した場所, パスの入力) が返す {名前: 事実} を、字は表「値」に、ほかは表「ファイル」に入れる。JSON として読めた入力は、値 <名前>の整形(字下げ 2 と末尾の改行)も持つ
 // 決まりの .sql: 表「要る入力」と、ビュー「問題」(場所, 理由, 直し方, 終了)のほかに、ビュー「出す物」の「書く」([{先, 中身 か json か 元, 控え, 形}]。中身は字、json は字下げ 2 で書く値、元は写す元のファイル。形は、書く中身を確かめる JSON Schema(scripts/ からの道)で、外れがあれば何も書かない)、「形の外れ」({理由, 次, 終了}。{先}{形}{件数}{最初} を置き換える。終了がないときは 2)、「控え」(一覧の JSON のパス)、「書けない」({理由, 次, 終了, 止める}。{先} は書けなかった先に置き換える。理由と次の {済} は、この回に書けた行の控え(ないときは先)を「、」でつないだ字(0 件は「なし」)に置き換える。行の "済に出さない": true は、{済} の並びに入れない。止める が true のときは、最初に書けなかった行で、後の行を書かない。終了がないときは 2)、「後で中止」({理由, 次, 終了}。書いて表示したあとに、理由の 2 行を標準エラーに出して、この終了コードで終わる)、「表示」(行か値の配列)、「終了」、「フォルダ」(作る空のフォルダの道の配列)、「道具を消す」(消すフォルダの道の配列)を持つ
-// 受け渡し: 決まりの行「-- 受け渡し: {名前, フォルダ, ファイル, 形, 次}」(何行でもよい)は、引数「フォルダ」の下の JSON「ファイル」を、読めるか、JSON か、references/ の「形」に合うかで確かめ、表「ファイル」の「名前」に中身を入れる。読む前に決まりを 1 回動かし、問題があれば(引数の誤りなど)読まない。合否と止まる文は 受け渡しの止め.sql が決め、「次」は、そのときの、ユーザーが次にすること
+// 受け渡し: 決まりの行「-- 受け渡し: {名前, フォルダ, ファイル, 形, 次}」(何行でもよい)は、引数「フォルダ」の下の JSON「ファイル」を、読めるか、JSON か、references/ の「形」に合うかで確かめ、表「ファイル」の「名前」に中身を入れる。読む前に決まりを 1 回動かし、問題があれば(引数の誤りなど)読まない。合否と止まる文は まとめ.sql/受け渡しの止め.sql が決め、「次」は、そのときの、ユーザーが次にすること
 // 伏せる: 「--伏せる <モジュール(scripts/ からの道)>[:<関数の名前>]」(決まりの直後に置く。名前がないときは default)。表示、中止の 2 行、形の外れの行を、出す直前に、その関数で行の全体ごと伏せる(理由と次にすることの 2 行は、つないだ 1 つの字で渡す)。読み込めないか、関数が字を返さないときは、何も出さず、何も書かずに 2 で終わる。書くファイルの中身は伏せない
 // 2 つ以上の step が使う理由: 引数の違い
 // 読み直し: 「書く」の行の "読み直す": true は、書いたあとに読み直し、中身が違えば書けないとする。「問題」の直し方が NULL の行は、理由の字をそのまま標準エラーに出して、その終了コードで終わる
@@ -29,7 +29,7 @@ const [rules, ...args] = process.argv.slice(2);
 // 決まりの 1 行「-- 読めないフォルダ: {"終了":…,"理由":"…{道}…{コード}…","次":"…"}」があるときは、SQL の 一覧 が読めないフォルダで止まったときの文と終了コードを、その行で決める
 function unreadableFolder(e) {
   const m = String(e.message).split('\n')[0].match(/フォルダを読めない: (.*)\(([^()]*)\)$/);
-  const own = m && fs.readFileSync(スキル.part(path.resolve(scripts, rules)), 'utf8').match(/^-- 読めないフォルダ: (.+)$/m);
+  const own = m && スキル.readSql(path.resolve(scripts, rules)).match(/^-- 読めないフォルダ: (.+)$/m);
   if (!own) return;
   const d = JSON.parse(own[1]);
   const fill = (s) => s.replaceAll('{道}', () => m[1]).replaceAll('{コード}', () => m[2]);
@@ -81,7 +81,7 @@ for (const a of args) {
 function judgeHandOver(material) {
   const { 替える, 戻す } = 字を替える(material);
   const sent = 替える(material);
-  const h = judgeSync({ rules: fileURLToPath(new URL('../決まり/受け渡しの止め.sql', import.meta.url)), inputs: { 材料: { 中身: sent } } });
+  const h = judgeSync({ rules: fileURLToPath(new URL('../決まり/まとめ.sql/受け渡しの止め.sql', import.meta.url)), inputs: { 材料: { 中身: sent } } });
   const restore = (t) => 戻す(String(t));
   const [p] = h.問題;
   if (!p) return;
@@ -111,10 +111,10 @@ try { try { for (const [name, c] of Object.entries(checks)) if (inputs[name]) in
   // CommonJS の部品は、module.exports.事実 に関数を置く
   const made = facts ? await (typeof mod === 'function' ? mod : mod.事実)(Object.fromEntries(Object.entries(inputs).filter(([, v]) => '値' in v).map(([k, v]) => [k, v.値])), process.cwd(), paths) : undefined;
   // 決まりの行「-- 字を守る」があるときは、SQL の関数が返す NUL と片方だけのサロゲートを、元の字のまま出す
-  const 守る = /^-- 字を守る$/m.test(fs.readFileSync(スキル.part(path.resolve(scripts, rules)), 'utf8')) ? [] : undefined;
+  const 守る = /^-- 字を守る$/m.test(スキル.readSql(path.resolve(scripts, rules))) ? [] : undefined;
   const run = () => judgeSync({ rules: path.resolve(scripts, rules), schemas, codes, inputs, made, 守る });
   r = run();
-  const wanted = [...fs.readFileSync(スキル.part(path.resolve(scripts, rules)), 'utf8').matchAll(/^-- 受け渡し: (.+)$/gm)].map((m) => JSON.parse(m[1]));
+  const wanted = [...スキル.readSql(path.resolve(scripts, rules)).matchAll(/^-- 受け渡し: (.+)$/gm)].map((m) => JSON.parse(m[1]));
   if (wanted.length && !r.問題.length) {
     for (const w of wanted) inputs[w.名前] = { 中身: handOver(w) };
     r = run();
@@ -131,21 +131,21 @@ const { 書く, 控え, 書けない, 形の外れ, 後で中止, 表示 = [], �
 // 親のフォルダは実体の道で比べる(リンクをたどって外に出る道を断るため)。消す物そのものがリンクのときは、リンクだけが消える
 const real = (p) => { try { return fs.realpathSync(p); } catch { return null; } };
 const skill = real(path.dirname(scripts));
-// 合否と文は、書き出しの道具の消す物.sql が決める。ここは実体の道などの事実を集める
+// 合否と文は、まとめ.sql/書き出しの道具の消す物.sql が決める。ここは実体の道などの事実を集める
 const 道具 = [];
 道具を消す.filter((p) => { const parent = real(path.dirname(path.resolve(p))); 道具.push({ 道: p, 名: path.basename(path.resolve(p)), 親: parent }); return false; });
 if (道具.length) {
-  const { 理由 } = judgeValue('書き出しの道具の消す物.sql', { 道具, スキル: skill, 区切り: path.sep });
+  const { 理由 } = judgeValue('まとめ.sql/書き出しの道具の消す物.sql', { 道具, スキル: skill, 区切り: path.sep });
   if (理由 !== null) stop(理由, 'スキルを入れ直してから、もう一度実行する。');
 }
 // 宣言は決まりの .sql の行だけから読む(入力の中身が、消してよい場所を広げられないようにする)
 const allowed = [];
-// 合否と文は、書き出しの消すファイル.sql が決める。ここは宣言の置き換えと、道とファイルの事実を集める
+// 合否と文は、まとめ.sql/書き出しの消すファイル.sql が決める。ここは宣言の置き換えと、道とファイルの事実を集める
 if (消す.length) {
   const stat = (p) => { try { return { info: fs.lstatSync(p), 誤り: null }; } catch (e) { return { info: null, 誤り: e.code === 'ENOENT' ? null : e.code }; } };
   const value = (name) => inputs[name]?.値;
   const 宣言 = [];
-  for (const [, line] of fs.readFileSync(スキル.part(path.resolve(scripts, rules)), 'utf8').matchAll(/^-- 消してよい: (.+)$/gm)) {
+  for (const [, line] of スキル.readSql(path.resolve(scripts, rules)).matchAll(/^-- 消してよい: (.+)$/gm)) {
     const d = JSON.parse(line);
     // 先頭の {名前} は、引数の道。そのあとに続くのは、置き換えのない、.. を持たない道だけ
     const whole = d.フォルダ.match(/^\{([^{}]+)\}((?:\/(?!\.\.(?:\/|$))[^{}/]+)*)$/);
@@ -176,7 +176,7 @@ if (消す.length) {
     const file = info !== null && info.isFile();
     Object.assign(事実, { 実の道: abs, 末尾が区切り: /[/\\]$/.test(p), 誤り, 有る: info !== null, ファイル: file, リンク: info !== null && info.isSymbolicLink(), 親: file ? real(path.dirname(abs)) : null, 合う: own.map(([a, i]) => ({ 宣言: i, 親: file ? expected(a) : null })) });
   }
-  const r = judgeValue('書き出しの消すファイル.sql', { 宣言, 消す: 物 });
+  const r = judgeValue('まとめ.sql/書き出しの消すファイル.sql', { 宣言, 消す: 物 });
   if (r.理由 !== null) stop(r.理由, 'スキルを入れ直してから、もう一度実行する。');
   for (const i of r.使う宣言) allowed.push(宣言[i]);
 }
@@ -203,18 +203,18 @@ for (const w of 書く ?? []) {
       if (unread === undefined) lines.push(...describeErrors(調べる(data).外れ));
     }
   } catch (e) { stop(`${w.先} の形の確かめを実行できない(${e.message.split('\n')[0]})`, '中止せずに、AI が、step 1-2 の道具の確かめをもう一度行う。足りないツールがあるときは、step 1-3 で入れてよいかを 1 回だけ聞き、入れるなら step 1-4 で AI が入れて、止まったコマンドを実行し直して続ける。足りないツールがないときは、理由の行が指すファイルを直してから、もう一度実行する。'); }
-  // 書く中身を JSON として読めないときの文と終了コードも、書く中身の形の外れ.sql が決める
-  if (unread !== undefined) { const r = judgeValue('書く中身の形の外れ.sql', { 誤り: unread, 先: String(w.先) }); stop(r.理由, r.次, r.終了); }
+  // 書く中身を JSON として読めないときの文と終了コードも、まとめ.sql/書く中身の形の外れ.sql が決める
+  if (unread !== undefined) { const r = judgeValue('まとめ.sql/書く中身の形の外れ.sql', { 誤り: unread, 先: String(w.先) }); stop(r.理由, r.次, r.終了); }
   if (!lines.length) continue;
-  // 出す行、中止の理由と次にすること、終了コードは 書く中身の形の外れ.sql が決める
-  const r = judgeValue('書く中身の形の外れ.sql', { 外れ: lines, 先: String(w.先), 形: path.basename(w.形), 指定: 形の外れ ?? null });
+  // 出す行、中止の理由と次にすること、終了コードは まとめ.sql/書く中身の形の外れ.sql が決める
+  const r = judgeValue('まとめ.sql/書く中身の形の外れ.sql', { 外れ: lines, 先: String(w.先), 形: path.basename(w.形), 指定: 形の外れ ?? null });
   for (const l of r.行) console.error(mask(l));
   stop(r.理由, r.次, r.終了);
 }
-// 書いたあとに読み直した中身が違うかと、{コード} に出す字は、書いた中身.sql が決める
+// 書いたあとに読み直した中身が違うかと、{コード} に出す字は、まとめ.sql/書いた中身.sql が決める
 const readBack = (w, text) => {
   const same = fs.readFileSync(w.先).equals(Buffer.from(text ?? fs.readFileSync(w.元)));
-  const { 符号 } = judgeSync({ rules: fileURLToPath(new URL('./書いた中身.sql', import.meta.url)), inputs: { 道: { 値: String(w.先) }, 親: { 値: path.dirname(w.先) }, 誤り: { 値: '' }, 同じ: { 値: same ? '1' : '0' } } }).出す物;
+  const { 符号 } = judgeSync({ rules: fileURLToPath(new URL('./まとめ.sql/書いた中身.sql', import.meta.url)), inputs: { 道: { 値: String(w.先) }, 親: { 値: path.dirname(w.先) }, 誤り: { 値: '' }, 同じ: { 値: same ? '1' : '0' } } }).出す物;
   if (符号 !== null) throw new Error(符号);
 };
 const done = [];

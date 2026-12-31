@@ -29,9 +29,9 @@
         [
           "../../共通/scripts/shared/書き出す.mjs",
           [
-            "決まり/decide-rule-source.sql",
+            "決まり/まとめ.sql/decide-rule-source.sql",
             "--確かめ",
-            "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+            "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
             "場所:={{項}}",
             "一時:={{tmp}}",
             "番号:={{番号}}",
@@ -52,13 +52,13 @@
         [
           "../../共通/scripts/shared/書き出す.mjs",
           [
-            "決まり/compare-existing-source.sql",
+            "決まり/まとめ.sql/compare-existing-source.sql",
             "--確かめ",
-            "source=../references/ルールの文書の出典.schema.json:決まり/形だけ.sql",
+            "source=../references/ルールの文書の出典.schema.json:決まり/まとめ.sql/形だけ.sql",
             "--確かめ",
-            "rule=../references/ルールの文書の読み取り.schema.json:決まり/形だけ.sql",
+            "rule=../references/ルールの文書の読み取り.schema.json:決まり/まとめ.sql/形だけ.sql",
             "--確かめ",
-            "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+            "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
             "番号:={{番号}}",
             "source={{tmp}}/source-{{番号}}.json",
             "rule={{tmp}}/rule-{{番号}}.json",
@@ -69,9 +69,9 @@
         [
           "../../共通/scripts/shared/書き出す.mjs",
           [
-            "決まり/classify-sentences.sql",
+            "決まり/まとめ.sql/classify-sentences.sql",
             "--確かめ",
-            "rule=../references/ルールの文書の読み取り.schema.json:決まり/形だけ.sql",
+            "rule=../references/ルールの文書の読み取り.schema.json:決まり/まとめ.sql/形だけ.sql",
             "一時:={{tmp}}",
             "番号:={{番号}}",
             "rule={{tmp}}/rule-{{番号}}.json"

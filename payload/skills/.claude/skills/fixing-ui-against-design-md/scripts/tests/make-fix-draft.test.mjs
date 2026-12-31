@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: 決まり/make-fix-draft.sql の下書きが、選んだ案、変更の組、追加する指摘、直さない指摘の規則と理由を写し、画面のファイルを決められない指摘を分け、下書きのまま 決まり/e2eを動かす.json の行 check-fix-plan に合格し、直す指摘も直さない指摘もないときと読めないファイルで終了コード 1、呼び出しの誤りで 2 になるかを確かめる
+// 目的: 決まり/まとめ.sql/make-fix-draft.sql の下書きが、選んだ案、変更の組、追加する指摘、直さない指摘の規則と理由を写し、画面のファイルを決められない指摘を分け、下書きのまま 決まり/e2eを動かす.json の行 check-fix-plan に合格し、直す指摘も直さない指摘もないときと読めないファイルで終了コード 1、呼び出しの誤りで 2 になるかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上のフォルダの 決まり/make-fix-draft.sql、受け渡しの止め.sql、shared/、決まり/e2eを動かす.json の行 check-fix-plan、sarif-findings.js と、同じフォルダの sarif-fixture.js
+// 読むもの: 1 つ上のフォルダの 決まり/まとめ.sql/make-fix-draft.sql、まとめ.sql/受け渡しの止め.sql、shared/、決まり/e2eを動かす.json の行 check-fix-plan、sarif-findings.js と、同じフォルダの sarif-fixture.js
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import スキル from '../../../共通/scripts/スキル.js';
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const { toSarif, legacyItem } = require('../../../共通/scripts/tests/sarif-fixture.js');
-// 決まり/指摘の旧欄.sql を、表の手順 {"SQL": …, "渡す": …} と同じ入れ方で動かし、出力 found の list を返す
+// 決まり/まとめ.sql/指摘の旧欄.sql を、表の手順 {"SQL": …, "渡す": …} と同じ入れ方で動かし、出力 found の list を返す
 function toFindings(sarif) {
   const { openSqlite, register } = require('../../../共通/scripts/shared/確かめる.mjs');
   const db = openSqlite(':memory:');
@@ -24,7 +25,7 @@ function toFindings(sarif) {
   try {
     db.exec('CREATE TABLE 値(名前 TEXT PRIMARY KEY, 中身 TEXT)');
     db.prepare('INSERT INTO 値 VALUES(?, ?)').run('text', JSON.stringify(JSON.stringify(sarif)));
-    db.exec(fs.readFileSync(path.join(import.meta.dirname, '..', '..', '..', '共通', 'scripts', '決まり/指摘の旧欄.sql'), 'utf8'));
+    db.exec(スキル.readSql(path.join(import.meta.dirname, '..', '..', '..', '共通', 'scripts', '決まり/まとめ.sql/指摘の旧欄.sql')));
     const found = JSON.parse(db.prepare("SELECT 値 FROM 出力 WHERE 名前 = 'found'").get().値);
     if (found.why) throw new Error(found.why);
     return found.list;
@@ -34,7 +35,7 @@ const scripts = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const base = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-fix-draft-')));
 after(() => fs.rmSync(base, { recursive: true, force: true }));
 const node = (name, ...args) => spawnSync(process.execPath, [path.join(scripts, name), ...args], { encoding: 'utf8' });
-const cli = (...a) => node('../../共通/scripts/shared/書き出す.mjs', '決まり/make-fix-draft.sql', ...a.map((v, i) => `${['一時', '指摘', 'プロジェクト'][i]}:=${v}`));
+const cli = (...a) => node('../../共通/scripts/shared/書き出す.mjs', '決まり/まとめ.sql/make-fix-draft.sql', ...a.map((v, i) => `${['一時', '指摘', 'プロジェクト'][i]}:=${v}`));
 const json = (...p) => JSON.parse(fs.readFileSync(path.join(...p), 'utf8'));
 
 // 指摘 3 は案 2 が app.css の変更を持つ。5 は app.css への追加。8 は直さない指摘

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: scripts/決まり/read-current.sql が、今の登録の状態と次に行うことを決めるかを確かめる
+// 目的: scripts/決まり/まとめ.sql/read-current.sql が、今の登録の状態と次に行うことを決めるかを確かめる
 // 引数: なし
-// 読むもの: scripts/決まり/read-current.sql、stage.mjs
+// 読むもの: scripts/決まり/まとめ.sql/read-current.sql、stage.mjs
 // 書くもの: 一時フォルダの中のテストのファイル。テストの終わりに stage.mjs の後始末(rmSync)が消す
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -47,7 +47,7 @@ test('JSON でない settings.json は 5、entries のない辞書は 5、引数
   s.put('work/.claude/settings.json', {});
   s.put('work/linter/ai-words-dict.json', {});
   assert.equal(s.current().status, 5);
-  assert.equal(s.call('shared/書き出す', ['決まり/read-current.sql']).status, 2);
+  assert.equal(s.call('shared/書き出す', ['決まり/まとめ.sql/read-current.sql']).status, 2);
 });
 test('前の回の語の項目と試験の結果を消し、依頼が変わった語だけを見送りから除く', opt, () => {
   const s = makeStage();

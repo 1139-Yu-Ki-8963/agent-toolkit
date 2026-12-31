@@ -119,8 +119,8 @@ if (harness) {
   [appPath, stage] = rest;
 }
 const abort = (reason, next, code = 1) => { console.error(止まる文(reason, next)); process.exit(code); };
-// 記録を JSON として読めないかと、記録の形に合わないかの合否は、決まり/記録の形の外れ.sql が決める。返すのは、止めるときの問題(理由、直し方、終了)。欄の名前と工程の NUL と片方だけのサロゲートを元の字で出し、比べるため、事実は字を守る
-const badRecordOf = (事実) => judgeSync({ rules: fileURLToPath(new URL('決まり/記録の形の外れ.sql', import.meta.url)), inputs: { 事実: { 中身: 事実 } }, 守る: ['事実'] }).問題[0];
+// 記録を JSON として読めないかと、記録の形に合わないかの合否は、決まり/まとめ.sql/記録の形の外れ.sql が決める。返すのは、止めるときの問題(理由、直し方、終了)。欄の名前と工程の NUL と片方だけのサロゲートを元の字で出し、比べるため、事実は字を守る
+const badRecordOf = (事実) => judgeSync({ rules: fileURLToPath(new URL('決まり/まとめ.sql/記録の形の外れ.sql', import.meta.url)), inputs: { 事実: { 中身: 事実 } }, 守る: ['事実'] }).問題[0];
 const firstLine = (r) => `${r.stderr || ''}${r.stdout || ''}`.split('\n').find((l) => l.trim()) ?? '';
 const table = path.join(skillDir, 'scripts', '決まり/e2eを動かす.json');
   // 共通の部品は、スキルにあればそれを、共通/ に移っていればこのファイルの隣の物を使う
@@ -161,7 +161,7 @@ const results = cout.filter((l) => /^(同じ|違う|ない): /.test(l)).map((l, 
 let record;
 let recordPath;
 if (harness) {
-  // 記録の初めの中身は、このスキルの assets/記録の初め.json の時刻の行を phase の時刻で埋めたもの(時刻がないときは「なし」)。記録は工程を持たないので、いつも e2e/info/記録.json に書き、書く前に shared/記録.sql と同じ検査を通す
+  // 記録の初めの中身は、このスキルの assets/記録の初め.json の時刻の行を phase の時刻で埋めたもの(時刻がないときは「なし」)。記録は工程を持たないので、いつも e2e/info/記録.json に書き、書く前に shared/まとめ.sql/記録.sql と同じ検査を通す
   recordPath = path.join(e2e, 'info', '記録.json');
   const template = JSON.parse(fs.readFileSync(path.join(skillDir, 'assets', '記録の初め.json'), 'utf8'));
   const timeRows = times.length > 0 ? times.map((t) => { const [n, s, e] = t.split('='); return { 段: n, 始めた時刻: s, 終えた時刻: e }; }) : [{ 段: 'なし', 始めた時刻: 'なし', 終えた時刻: 'なし' }];

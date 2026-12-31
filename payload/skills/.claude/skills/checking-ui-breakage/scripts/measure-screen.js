@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 崩れの測定の phase の続いた決まった処理(作る範囲と点検の道の見分け、ブラウザ側の測る設定、ブラウザ側と API の道の測定、DB の道の測るテストと調べるテストと合わせ方、項目にしない見出しの確かめ、雛形と同じかの確かめ、測り直し、合わせたあとの確かめ、崩れの決定、合わせた所の下書き)を、1 本で順に行い、次に進む道を JSON で返す。 例外の理由(規約集 skill-template-rule の規則「スクリプト 1 本が受け持つ step」の、引数の違いで 2 つ以上の step から実行する例外): --from start、--from headings、--from adapted で、測る処理の入る所だけが違い、そのあとの確かめと崩れの決定は同じ処理を通るので、1 本で受け持つ。
 // 引数: --tmp <一時フォルダ> --from <start か headings か adapted>
-// 読むもの: <一時フォルダ> の confirmed-input.json、target.json、db-run.json、failure.json、probe.json、adjust-rounds.json。実行する measure-breaks.js、make-items.js、make-db-tests.js、決まり adjust-*.sql と、db-run.json の測るテストと調べるテストのコマンドの出力
+// 読むもの: <一時フォルダ> の confirmed-input.json、target.json、db-run.json、failure.json、probe.json、adjust-rounds.json。実行する measure-breaks.js、make-items.js、make-db-tests.js、決まり まとめ.sql/adjust-*.sql と、db-run.json の測るテストと調べるテストのコマンドの出力
 // 書くもの: 標準出力に 1 行の JSON({ "result": "測った" か "見出し" か "合わせる" か "作る範囲の外", "failure": <測るテストの失敗の 1 行目>, "headings": [<項目にない見出し>] })。<一時フォルダ> の adjust-rounds.json の pendingTell(合わせたあとの確かめで外れたとき)。実行したスクリプトとテストが書くファイル(measure.json、facts.json、draft.json、failure.json、probe.json、adjust.json、items.json)
 // 終了コード: 0 は次に進む道を JSON で出した、1 は項目にしない見出しの記入が確かめに外れた(標準出力に「外れ:」の行。2 回直しても外れたときは「進展なし:」の行も)、127 は前提ツールがない(本文の step 1-2 が、入れてよいかを 1 回だけ聞く)、2 は中止か呼び出しの誤り(標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行)
 // 2 つ以上の step が使う理由: 引数の違い
@@ -31,8 +31,8 @@ function readJson(file) {
   }
 }
 
-// 止まる理由の文と、失敗の文の行からの合否は、決まり/止まりの文.sql が決める。
-const words = (段, 事実) => judgeSync({ rules: path.join(HERE, '決まり/止まりの文.sql'), inputs: { 段: { 値: 段 }, 事実: { 中身: 事実 } } }).出す物.答え;
+// 止まる理由の文と、失敗の文の行からの合否は、決まり/まとめ.sql/止まりの文.sql が決める。
+const words = (段, 事実) => judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/止まりの文.sql'), inputs: { 段: { 値: 段 }, 事実: { 中身: 事実 } } }).出す物.答え;
 const flat = s => s.replace(/[\0\uD800-\uDFFF]/g, '\uE000');
 
 // 同梱のスクリプトを、今のフォルダ(作業フォルダ)で実行する。
@@ -61,8 +61,8 @@ function runTest(run, key) {
   const r = runCommand(parseCommand(run[key]), run.cwd);
   return { code: r.status === null ? 1 : r.status, out: r.stdout || '', err: (r.stderr || '') + (r.error ? '\n' + r.error.message : '') };
 }
-// テストの失敗の 1 行目と、合わせずに中止する失敗か(アプリごとの作りの違いでは起きない失敗)は、決まり 決まり/check-test-failure.sql が決める。
-const failure = r => judgeSync({ rules: path.join(HERE, '決まり/check-test-failure.sql'), made: { 結果: [{ out: r.out, err: r.err, code: r.code }] } }).出す物;
+// テストの失敗の 1 行目と、合わせずに中止する失敗か(アプリごとの作りの違いでは起きない失敗)は、決まり 決まり/まとめ.sql/check-test-failure.sql が決める。
+const failure = r => judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/check-test-failure.sql'), made: { 結果: [{ out: r.out, err: r.err, code: r.code }] } }).出す物;
 const failureLine = r => failure(r).行;
 const blocked = r => Boolean(failure(r).止める);
 
@@ -86,7 +86,7 @@ function decideBreaks(tmp, db) {
   }
   if (r.code !== 0) passStop(r, '崩れを決められない');
   if (db) {
-    const s = node('../../共通/scripts/shared/書き出す.mjs', ['決まり/adjust-summary.sql', 'tmp:=' + tmp]);
+    const s = node('../../共通/scripts/shared/書き出す.mjs', ['決まり/まとめ.sql/adjust-summary.sql', 'tmp:=' + tmp]);
     if (s.code !== 0) passStop(s, '合わせた所を下書きに書けない');
   }
   return done({ result: '測った' });
@@ -109,7 +109,7 @@ function verifyAndMeasure(tmp, target, run) {
     if (blocked(m)) stop('測るテストが失敗した(' + failureLine(m) + ')', NEXT_WC);
     return tell(failureLine(m));
   }
-  const c = node('../../共通/scripts/shared/書き出す.mjs', ['決まり/adjust-check-result.sql', 'tmp:=' + tmp]);
+  const c = node('../../共通/scripts/shared/書き出す.mjs', ['決まり/まとめ.sql/adjust-check-result.sql', 'tmp:=' + tmp]);
   if (c.code === 1) return tell(linesOf(c.out, '外れ:')[0] || firstErr(c));
   if (c.code !== 0) passStop(c, '合わせたあとの測った結果を確かめられない');
   return decideBreaks(tmp, true);
@@ -141,7 +141,7 @@ function fromStart(tmp) {
   const p = runTest(run, 'probe');
   if (p.code !== 0 && blocked(p)) stop('失敗の原因を調べるテストが失敗した(' + failureLine(p) + ')', NEXT_WC);
   if (p.code !== 0 || !fs.existsSync(path.join(tmp, 'probe.json'))) return adjustTo(line);
-  const a = node('../../共通/scripts/shared/書き出す.mjs', ['決まり/adjust-decide.sql', 'tmp:=' + tmp]);
+  const a = node('../../共通/scripts/shared/書き出す.mjs', ['決まり/まとめ.sql/adjust-decide.sql', 'tmp:=' + tmp]);
   if (a.code === 7) return adjustTo(line);
   if (a.code !== 0) passStop(a, '合わせ方を決められない');
   const failure = readJson(failureFile);

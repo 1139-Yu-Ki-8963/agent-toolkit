@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 決まり 決まり/read-request.sql のテスト。引用が依頼の文にあるか、引用からの値の取り出し(パス、URL、幅、範囲)、作る範囲の問い(はい、いいえ、決まらない)、書かれていない項目の「ない」、わざと外した記入(形、引用がない、取り出せない、決まらない)での止まり、同じ入力で同じ出力を確かめる。
+// 目的: 決まり 決まり/まとめ.sql/read-request.sql のテスト。引用が依頼の文にあるか、引用からの値の取り出し(パス、URL、幅、範囲)、作る範囲の問い(はい、いいえ、決まらない)、書かれていない項目の「ない」、わざと外した記入(形、引用がない、取り出せない、決まらない)での止まり、同じ入力で同じ出力を確かめる。
 // 引数: なし(node で直接実行する)
 // 読むもの: scripts/ の対象のスクリプトと、scripts/tests/.fixtures/ の架空の見本
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -13,7 +13,7 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const RUN = [path.join(__dirname, '..', '../../共通/scripts/shared', '書き出す.mjs'), '決まり/read-request.sql'];
+const RUN = [path.join(__dirname, '..', '../../共通/scripts/shared', '書き出す.mjs'), '決まり/まとめ.sql/read-request.sql'];
 const tmpRoot = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir() || '/tmp', 'read-request-test-'));
 let failed = 0, n = 0;
 function t(name, fn) { try { fn(); process.stdout.write('合格: ' + name + '\n'); } catch (e) { failed++; process.stdout.write('不合格: ' + name + '(' + e.message + ')\n'); } }

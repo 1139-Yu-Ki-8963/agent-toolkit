@@ -291,6 +291,36 @@ td {
   if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
 })();
 </script>
+<script>/* 文をコピーする。印: ボタンに data-so-copy(コピーする文)か data-so-copy-from(文を持つ要素の id)。結果はボタンの文字で 2 秒伝える */
+(function (SO) {
+  function fallback(text) {
+    var t = document.createElement('textarea');
+    t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    t.remove();
+    return ok;
+  }
+  function write(text) {
+    if (!navigator.clipboard) return Promise.resolve(fallback(text));
+    return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return fallback(text); });
+  }
+  SO.copy = write;
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-so-copy],[data-so-copy-from]');
+    if (!b || b.hasAttribute('data-so-copying')) return;
+    var from = b.getAttribute('data-so-copy-from'), src = from && document.getElementById(from);
+    var text = from ? (src ? ('value' in src ? src.value : src.textContent) : '') : b.getAttribute('data-so-copy');
+    var label = b.textContent;
+    b.setAttribute('data-so-copying', '');
+    write(text).then(function (ok) {
+      b.textContent = ok ? 'コピーした' : 'コピーできない';
+      setTimeout(function () { b.textContent = label; b.removeAttribute('data-so-copying'); }, 2000);
+    });
+  });
+})(window.SO = window.SO || {});
+</script>
 </head><body><main>
 <section><h1>貸出の基本設計と詳細設計の突き合わせレポート</h1><h2>突き合わせの条件とインプット</h2><div class="grid"><div class="meta"><span>ユーザーが指定した機能</span><span>貸出</span></div><div class="meta"><span>調べたリポジトリ</span><span>.</span></div><div class="meta"><span>突き合わせた日時</span><span>2026-01-15 10:00</span></div><div class="meta"><span>依頼で指定した資料</span><span>なし(リポジトリから資料を探した)</span></div></div>
 <div class="meta" style="margin-top:var(--so-space-md)"><span>依頼の文</span><p class="request">貸出の基本設計と詳細設計を突き合わせて。</p><details class="full"><summary>依頼の文の全文を見る</summary><pre>貸出の基本設計と詳細設計を突き合わせて。</pre></details></div>
@@ -300,7 +330,7 @@ td {
 <section><h2>仕様の件数と差分の件数</h2><div class="scroll"><table><thead><tr><th>工程成果物</th><th>基本設計の仕様</th><th>一致</th><th>不一致</th><th>確かめられない</th></tr></thead><tbody><tr class="count" data-name="画面 / 画面レイアウト" data-values="3,1,2,0"><td>画面 / 画面レイアウト</td><td>3</td><td>1</td><td>2</td><td>0</td></tr><tr class="count" data-name="画面 / 処理の定義" data-values="2,0,3,0"><td>画面 / 処理の定義</td><td>2</td><td>0</td><td>3</td><td>0</td></tr><tr class="count" data-name="画面 / 画面遷移" data-values="1,0,0,1"><td>画面 / 画面遷移</td><td>1</td><td>0</td><td>0</td><td>1</td></tr><tr class="total" data-values="6,1,5,1"><td>合計</td><td>6</td><td>1</td><td>5</td><td>1</td></tr></tbody></table></div></section>
 <section><h2>差分の一覧</h2><details class="group" data-group="重大" open><summary>重大(1 件)</summary><article class="diff" data-id="r2" data-items="r2" data-kind="内容が違う" data-severity="重大"><div class="tags"><span class="tag sev">重大</span><span class="tag kind">内容が違う</span><span class="viewpoint">画面 / 画面レイアウト / 入力制約</span></div><div class="pair"><div class="side"><span class="where">基本設計 貸出の基本設計.md の 6〜6 行目</span><pre class="source" data-kind="基本設計" data-file="docs/貸出の基本設計.md" data-start="6" data-end="6">- 貸出冊数は 1 冊から 5 冊までとする。</pre></div><div class="side"><span class="where">詳細設計 貸出の詳細設計.md の 6〜6 行目</span><pre class="source" data-kind="詳細設計" data-file="docs/貸出の詳細設計.md" data-start="6" data-end="6">- 貸出冊数は 1 冊から 10 冊まで受け付ける。</pre></div></div><p class="reason">理由: 貸出冊数の上限が、基本設計は 5 冊で、詳細設計は 10 冊。</p></article></details><details class="group" data-group="中"><summary>中(2 件)</summary><article class="diff" data-id="r4" data-items="r4" data-kind="内容が違う" data-severity="中"><div class="tags"><span class="tag sev">中</span><span class="tag kind">内容が違う</span><span class="viewpoint">画面 / 処理の定義 / 処理の条件</span></div><div class="pair"><div class="side"><span class="where">基本設計 貸出の基本設計.md の 11〜11 行目</span><pre class="source" data-kind="基本設計" data-file="docs/貸出の基本設計.md" data-start="11" data-end="11">- 返却が 7 日以上遅れた利用者は、新しい貸出を止める。</pre></div><div class="side"><span class="where">詳細設計 貸出の詳細設計.md の 12〜12 行目</span><pre class="source" data-kind="詳細設計" data-file="docs/貸出の詳細設計.md" data-start="12" data-end="12">- 大きく遅れた利用者は、貸出を止める。</pre></div></div><p class="reason">理由: 貸出を止める日数が、詳細設計では「大きく遅れた」になっている。</p></article><article class="diff" data-id="r5" data-items="r5" data-kind="詳細設計に無い" data-severity="中"><div class="tags"><span class="tag sev">中</span><span class="tag kind">詳細設計に無い</span><span class="viewpoint">画面 / 処理の定義 / 処理の条件</span></div><div class="pair"><div class="side"><span class="where">基本設計 貸出の基本設計.md の 12〜12 行目</span><pre class="source" data-kind="基本設計" data-file="docs/貸出の基本設計.md" data-start="12" data-end="12">- 貸出の登録後に、返却の期限を画面に出す。</pre></div><div class="side"><span class="where">詳細設計 なし</span><pre class="source" data-kind="詳細設計"></pre></div></div><p class="reason">理由: 詳細設計に、返却の期限の表示がない。</p></article></details><details class="group" data-group="軽"><summary>軽(1 件)</summary><article class="diff" data-id="r3" data-items="r3" data-kind="内容が違う" data-severity="軽"><div class="tags"><span class="tag sev">軽</span><span class="tag kind">内容が違う</span><span class="tag note">決定の記録あり</span><span class="viewpoint">画面 / 画面レイアウト / 入力制約</span></div><div class="pair"><div class="side"><span class="where">基本設計 貸出の基本設計.md の 7〜7 行目</span><pre class="source" data-kind="基本設計" data-file="docs/貸出の基本設計.md" data-start="7" data-end="7">- 備考は 200 字までとする。</pre></div><div class="side"><span class="where">詳細設計 貸出の詳細設計.md の 7〜7 行目</span><pre class="source" data-kind="詳細設計" data-file="docs/貸出の詳細設計.md" data-start="7" data-end="7">- 備考は 100 字まで受け付ける。</pre></div><div class="side"><span class="where">決定の記録 貸出の決定の記録.md の 3〜3 行目</span><pre class="source" data-kind="決定の記録" data-file="docs/貸出の決定の記録.md" data-start="3" data-end="3">- 備考は 100 字までに変えると決めた。</pre></div></div><p class="reason">理由: 備考の上限が、基本設計は 200 字で、詳細設計は 100 字。</p></article></details><details class="group" data-group="基本設計に無い"><summary>基本設計に無い(1 件)</summary><article class="diff" data-id="x1" data-items="x1" data-kind="基本設計に無い" data-severity="なし"><div class="tags"><span class="tag kind">基本設計に無い</span><span class="viewpoint">画面 / 処理の定義 / 処理の条件</span></div><div class="pair"><div class="side"><span class="where">基本設計 なし</span><pre class="source" data-kind="基本設計"></pre></div><div class="side"><span class="where">詳細設計 貸出の詳細設計.md の 11〜11 行目</span><pre class="source" data-kind="詳細設計" data-file="docs/貸出の詳細設計.md" data-start="11" data-end="11">- 貸出の登録後に、受付の控えを印刷する。</pre></div></div><p class="reason">理由: 基本設計の「処理」の見出しを探したが、受付の控えの記載はない。</p></article></details></section>
 <section><h2>確かめられなかった仕様</h2><details class="group" data-group="確かめられない"><summary>1 件</summary><article class="unknown" data-id="r6" data-items="r6" data-kind="基本設計"><div class="tags"><span class="viewpoint">画面 / 画面遷移 / 遷移</span></div><span class="where">基本設計 貸出の基本設計.md の 16〜16 行目</span><pre class="source" data-kind="基本設計" data-file="docs/貸出の基本設計.md" data-start="16" data-end="16">- 貸出の登録が終わると、完了の画面へ進む。</pre><p class="reason">理由: 詳細設計の画面遷移の資料が画像で、読めない。</p></article></details></section>
-<section class="dark"><h2>AI に渡す材料</h2><p class="hint">この枠をそのまま AI に渡すと、詳細設計書の直しの材料になります。直すかどうかは、人が決めます。</p><button type="button" onclick="navigator.clipboard.writeText(document.getElementById('material').textContent)">材料をコピーする</button><details class="full"><summary>詳しい記録</summary><pre id="material">機能: 貸出
+<section class="dark"><h2>AI に渡す材料</h2><p class="hint">この枠をそのまま AI に渡すと、詳細設計書の直しの材料になります。直すかどうかは、人が決めます。</p><button type="button" data-so-copy-from="material">材料をコピーする</button><details class="full"><summary>詳しい記録</summary><pre id="material">機能: 貸出
 基本設計の資料: docs/貸出の基本設計.md
 詳細設計の資料: docs/貸出の詳細設計.md
 

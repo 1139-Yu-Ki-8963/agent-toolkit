@@ -4,6 +4,7 @@
 // 読むもの: 1 つ上の make-fix-review.mjs、apply-fixes.js、sarif-findings.js と、references/ の形のファイルと 直しの査読.md、sarif-fixture.js
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import スキル from '../../../共通/scripts/スキル.js';
 import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,7 +19,7 @@ import { reviewKey, editKey } from '../make-fix-review.mjs';
 
 const require = createRequire(import.meta.url);
 const { toSarif, legacyItem } = require('../../../共通/scripts/tests/sarif-fixture.js');
-// 決まり/指摘の旧欄.sql を、表の手順 {"SQL": …, "渡す": …} と同じ入れ方で動かし、出力 found の list を返す
+// 決まり/まとめ.sql/指摘の旧欄.sql を、表の手順 {"SQL": …, "渡す": …} と同じ入れ方で動かし、出力 found の list を返す
 function toFindings(sarif) {
   const { openSqlite, register } = require('../../../共通/scripts/shared/確かめる.mjs');
   const db = openSqlite(':memory:');
@@ -26,7 +27,7 @@ function toFindings(sarif) {
   try {
     db.exec('CREATE TABLE 値(名前 TEXT PRIMARY KEY, 中身 TEXT)');
     db.prepare('INSERT INTO 値 VALUES(?, ?)').run('text', JSON.stringify(JSON.stringify(sarif)));
-    db.exec(fs.readFileSync(path.join(import.meta.dirname, '..', '..', '..', '共通', 'scripts', '決まり/指摘の旧欄.sql'), 'utf8'));
+    db.exec(スキル.readSql(path.join(import.meta.dirname, '..', '..', '..', '共通', 'scripts', '決まり/まとめ.sql/指摘の旧欄.sql')));
     const found = JSON.parse(db.prepare("SELECT 値 FROM 出力 WHERE 名前 = 'found'").get().値);
     if (found.why) throw new Error(found.why);
     return found.list;

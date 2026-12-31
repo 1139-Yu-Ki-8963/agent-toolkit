@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: references/調べ終わりの文.sql(書き出す.mjs で実行)が、一覧の JSON(SARIF)から、調べ終わりの文(最初の突き合わせの指摘が 1 件以上と 0 件、調べ直し)を作り、確定した入力がないときと一覧を読めないときに標準エラーの 2 行で止まることを確かめる
+// 目的: references/まとめ.sql/調べ終わりの文.sql(書き出す.mjs で実行)が、一覧の JSON(SARIF)から、調べ終わりの文(最初の突き合わせの指摘が 1 件以上と 0 件、調べ直し)を作り、確定した入力がないときと一覧を読めないときに標準エラーの 2 行で止まることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: references/調べ終わりの文.sql、helper.mjs が流すスクリプト
+// 読むもの: references/まとめ.sql/調べ終わりの文.sql、helper.mjs が流すスクリプト
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -16,7 +16,7 @@ const worlds = [];
 after(() => worlds.forEach((w) => w.cleanup()));
 const mk = () => { const w = world('show-result'); worlds.push(w); return w; };
 // 標準エラーが、理由と次にすることの 2 行だけであることを確かめるため
-const SQL = '../references/調べ終わりの文.sql';
+const SQL = '../references/まとめ.sql/調べ終わりの文.sql';
 const show = (tmp) => run('../../共通/scripts/shared/書き出す.mjs', SQL, `一時:=${tmp}`);
 const TWO_LINES = /^理由: [^\n]+\nユーザーが次にすること: [^\n]+\n$/;
 

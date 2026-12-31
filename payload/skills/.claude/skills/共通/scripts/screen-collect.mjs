@@ -255,11 +255,11 @@ export function stateScript() {
   return `(${fn.toString()})()`;
 }
 
-// 画面が開けたかを決める(合否は 共通/scripts/決まり/開けたかの判定.sql)。state は stateScript の結果、requested は依頼の画面のパス。開けたときは null、開けなかったときは理由の文を返す
+// 画面が開けたかを決める(合否は 共通/scripts/決まり/まとめ.sql/開けたかの判定.sql)。state は stateScript の結果、requested は依頼の画面のパス。開けたときは null、開けなかったときは理由の文を返す
 export function judgeOpened(state, requested, stopped = null) {
   // 途中で止まった例外の字は、NUL と片方だけのサロゲートが SQL で欠けないように、JSON の字の中身にして渡す
   const inputs = stopped === null ? { 状態: { 中身: state }, 依頼: { 値: String(requested) } } : { 途中: { 値: JSON.stringify(stopped).slice(1, -1) } };
-  return judgeSync({ rules: fileURLToPath(new URL('決まり/開けたかの判定.sql', import.meta.url)), inputs }).出す物.理由;
+  return judgeSync({ rules: fileURLToPath(new URL('決まり/まとめ.sql/開けたかの判定.sql', import.meta.url)), inputs }).出す物.理由;
 }
 
 // collectInPage の結果の要素を、色の書き方をそろえ、css の元を「ファイル」と「種類」にして、結果の JSON の形にする

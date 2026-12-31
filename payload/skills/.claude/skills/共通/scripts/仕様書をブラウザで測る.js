@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: テスト仕様書の HTML をブラウザで開き、幅 375px と 1280px で、はみ出し、高さ、絞り込み、モーダル、折り返しを測り、外れの行を返す。件数と並びの比べは 決まり/仕様書の確かめ.sql が持つ
+// 目的: テスト仕様書の HTML をブラウザで開き、幅 375px と 1280px で、はみ出し、高さ、絞り込み、モーダル、折り返しを測り、外れの行を返す。件数と並びの比べは 決まり/まとめ.sql/仕様書の確かめ.sql が持つ
 // 引数: 書き出す.mjs の --事実 で呼ぶ。値「画面」(HTML のパス)、「画像」(画面の画像を書くフォルダ。任意)、パス「元」(テストケースの JSON)
 // 読むもの: テストケースの JSON と HTML
 // 書くもの: 画像 を渡したときの画面の画像
@@ -18,9 +18,9 @@ const STEP_MS = +process.env.CHECK_HTML_STEP_MS || 60000; // 開く、切り替�
 const PW_MS = STEP_MS + 5000; // Playwright の上限は、within より後に切れるようにする(止まった画面を、within の文で返すため)
 const RESULTS = ['合格', '不合格', '保留', '実行前'];
 function fail(msg, next, code) { throw Object.assign(new Error(msg), { 案内: [msg, next, code || 8] }); }
-// 読み取りの止まる文と終了コードは 決まり/仕様書の読み取りの停止.sql が決め、印の所に道と誤りの字を入れる
+// 読み取りの止まる文と終了コードは 決まり/まとめ.sql/仕様書の読み取りの停止.sql が決め、印の所に道と誤りの字を入れる
 const stopRead = (種, 材料) => {
-  const [文, 次, 終了] = judgeSync({ rules: path.join(__dirname, '決まり/仕様書の読み取りの停止.sql'), inputs: { 種: { 値: 種 } } }).出す物.停止;
+  const [文, 次, 終了] = judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/仕様書の読み取りの停止.sql'), inputs: { 種: { 値: 種 } } }).出す物.停止;
   const fill = (t) => t.replace(/\{(道|HTML|誤り|欄)\}/g, (_, k) => String(材料[k]));
   fail(fill(文), fill(次), 終了);
 };
@@ -30,17 +30,17 @@ const within = (what, pr) => { let t; return Promise.race([pr, new Promise((_, r
 
 // SQL に渡す字。NUL と片方だけのサロゲートは SQL を通すと変わるので置き換える(探す語に含まれないので、結果は変わらない)
 const safe = (t) => String(t).toWellFormed().replace(/\0/g, 'x');
-// ブラウザで得た事実の並びを、外れかどうかを 決まり/仕様書の画面の指摘.sql に聞いて、決まり/仕様書の確かめ.sql に渡す行の並びにする
+// ブラウザで得た事実の並びを、外れかどうかを 決まり/まとめ.sql/仕様書の画面の指摘.sql に聞いて、決まり/まとめ.sql/仕様書の確かめ.sql に渡す行の並びにする
 function judgeScreen(found) {
-  const { 判定 } = judgeSync({ rules: path.join(__dirname, '決まり/仕様書の画面の指摘.sql'), inputs: { 事実: { 中身: { 行: found.map((f) => f.事実 ?? {}) } } } }).出す物;
+  const { 判定 } = judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/仕様書の画面の指摘.sql'), inputs: { 事実: { 中身: { 行: found.map((f) => f.事実 ?? {}) } } } }).出す物;
   return found.flatMap((f, i) => (f.事実 ? f.組む(判定[i]) : [f.行]));
 }
 
-// 絞り込みで残るはずの件数と行は 決まり/仕様書の期待値.sql が決める。字は一致だけを比べるので、JSON の字にして渡す
+// 絞り込みで残るはずの件数と行は 決まり/まとめ.sql/仕様書の期待値.sql が決める。字は一致だけを比べるので、JSON の字にして渡す
 const enc = (v) => (v ? JSON.stringify(v) : '');
 function expected(doc, scnIds, bizList) {
   const 材料 = { 結果の種類: RESULTS.map(enc), 行: doc.テストケース.map((c) => ({ 結果: enc(c.結果.結果), シナリオ: enc(c.シナリオ), 業務: enc(c.業務) })), シナリオのファイル: typeof doc.シナリオのファイル === 'string', シナリオ: scnIds.map(enc).concat(['']), 業務: bizList.map(enc).concat(['']) };
-  const { 結果 } = judgeSync({ rules: path.join(__dirname, '決まり/仕様書の期待値.sql'), inputs: { 材料: { 中身: 材料 } } }).出す物;
+  const { 結果 } = judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/仕様書の期待値.sql'), inputs: { 材料: { 中身: 材料 } } }).出す物;
   const byName = (列) => Object.fromEntries(RESULTS.map((r, i) => [r, 列[i]]));
   return { total: 結果.total, counts: byName(結果.counts), hasScn: !!結果.hasScn, hasBiz: !!結果.hasBiz, シナリオ: 結果.シナリオ, 業務: 結果.業務.map((b) => ({ 行: b.行, 結果: byName(b.結果) })) };
 }
@@ -51,19 +51,19 @@ function expectedHead(c) {
   // NUL と片方だけのサロゲートは SQL を通すと変わるので、文にない私用領域の字に替えて渡し、戻す
   const { 替える, 戻す } = 字を替える(raw);
   const sent = 替える(raw);
-  const { 結果 } = judgeSync({ rules: path.join(__dirname, '決まり/仕様書の期待の頭.sql'), inputs: { 材料: { 中身: { 題: title, 環境: sent, 結果: c.結果.結果 } } } }).出す物;
+  const { 結果 } = judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/仕様書の期待の頭.sql'), inputs: { 材料: { 中身: { 題: title, 環境: sent, 結果: c.結果.結果 } } } }).出す物;
   return { 題: JSON.parse(結果.題), env: 戻す(結果.env) };
 }
 
 // 戻り値: { 画面の中身, 測り: 外れの行の配列 }
 module.exports = async (values, cwd, paths) => {
 const jsonPath = paths.元, htmlPath = values.画面, shots = values.画像 || null;
-if (!jsonPath || !htmlPath || values.余り) fail('引数が、node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/仕様書の確かめ.sql" --事実 仕様書をブラウザで測る.js 元=<テストケースの JSON のパス> 画面:=<HTML のパス> [画像:=<画像を書くフォルダ>] の形でない', '引数をこの形にそろえて、もう一度実行する', 2);
+if (!jsonPath || !htmlPath || values.余り) fail('引数が、node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/仕様書の確かめ.sql" --事実 仕様書をブラウザで測る.js 元=<テストケースの JSON のパス> 画面:=<HTML のパス> [画像:=<画像を書くフォルダ>] の形でない', '引数をこの形にそろえて、もう一度実行する', 2);
 let doc, html;
 try { doc = JSON.parse(fs.readFileSync(jsonPath, 'utf8')); } catch (e) { stopRead('JSON', { 道: jsonPath, 誤り: e.code || e.message }); }
 try { html = fs.readFileSync(htmlPath, 'utf8'); } catch (e) { stopRead('HTML', { HTML: htmlPath, 誤り: e.code }); }
-const bad = judgeSync({ rules: path.join(スキル.dir(), 'scripts', 'shared', 'テストケース.sql'), inputs: { 元: { パス: jsonPath }, 元のパス: { 値: path.resolve(jsonPath) }, スキルのフォルダ: { 値: スキル.dir() } } }).出す物.行;
-if (bad.length) fail(jsonPath + ' が、テストケースの JSON の形から外れている(' + bad[0] + ')', 'node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/shared/テストケース.sql" で外れた箇所を確かめて直してから、もう一度実行する');
+const bad = judgeSync({ rules: path.join(スキル.dir(), 'scripts', 'shared', 'まとめ.sql/テストケース.sql'), inputs: { 元: { パス: jsonPath }, 元のパス: { 値: path.resolve(jsonPath) }, スキルのフォルダ: { 値: スキル.dir() } } }).出す物.行;
+if (bad.length) fail(jsonPath + ' が、テストケースの JSON の形から外れている(' + bad[0] + ')', 'node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/shared/まとめ.sql/テストケース.sql" で外れた箇所を確かめて直してから、もう一度実行する');
 const found = [];
 // 事実を積む。組む は SQL の答えから、外れの行の配列を作る
 const fact = (事実, 組む) => found.push({ 事実, 組む });
@@ -144,7 +144,7 @@ try {
     const page = await within(w + 'px の画面を作る', browser.newPage({ viewport: { width: w, height: 900 } }));
     page.setDefaultTimeout(PW_MS);
     await within(w + 'px で開く', page.goto(url));
-    // 測った事実を渡し、外れかどうかと外れの文は 決まり/仕様書の確かめ.sql が決める
+    // 測った事実を渡し、外れかどうかと外れの文は 決まり/まとめ.sql/仕様書の確かめ.sql が決める
     const report = (label, { els, dialogOpen, dialogOver, ...r }) => fact({ 種: 'はみ出し', w, 要素: els.map(([sw, cw, , ...rest]) => [sw, cw, ...rest]) }, ({ bad, more }) => [{ 種: '画面', w, 名: label, 上限: MAX_HEIGHT, ...r, bad: bad.map((k) => els[k][2]), more, dialogOpen, dialogOver }]);
     const narrowed = (操作, n, want, 前 = '') => pass({ 種: '絞り込み', w, 操作, n, want, 前 });
     // サイドバーの項目ごとの画面を開いて測る

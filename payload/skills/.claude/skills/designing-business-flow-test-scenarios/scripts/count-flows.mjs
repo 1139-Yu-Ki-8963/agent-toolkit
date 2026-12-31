@@ -14,7 +14,7 @@ import { 止まる文 } from '../../共通/scripts/shared/止まる文.mjs';
 import { 直接か } from '../../共通/scripts/shared/動作を選ぶ.mjs';
 
 
-// 工程ごとの流れの種類のうち、例外にする種類(種類の全部は 決まり/流れの表の確かめ.sql が持つ)
+// 工程ごとの流れの種類のうち、例外にする種類(種類の全部は 決まり/まとめ.sql/流れの表の確かめ.sql が持つ)
 const COMBINED_EXCEPTION = ['差戻し', '引戻し', '取止め', '否認', '保留', '代理', '一時保存', '失敗'];
 const OVERALL_EXCEPTION = ['差戻し', '引戻し', '取止め', '否認', '保留', '失敗'];
 const bounds = (r) => { const [a, b] = String(r).split('-').map(Number); return [a, b ?? a]; };
@@ -38,10 +38,10 @@ export function countFlows(flows, phase, rules, heldByTable = () => false) {
   const kubun = (f) => (phase === '結合' ? (external(f) ? '外部結合' : '内部結合') : '');
   const signature = (f) => JSON.stringify([f.経路の種類, f.段.map((s) => s.名前), f.承認する人,
     f.操作する人, f.操作, f.きっかけ, f.相手, f.条件, f.始まる画面, f.行き先, f.止まる理由]);
-  // 理由は、決まり/数える流れ.sql が決める
+  // 理由は、決まり/まとめ.sql/数える流れ.sql が決める
   const wanted = rule.シナリオの区分;
   const materials = flows.map((f) => ({ 番号: f.番号, 側: f.出どころ, 経路の種類: f.経路の種類, 申請: f.申請の種類, 段: f.段.map((s) => ({ 名前: s.名前, 種類: s.種類 })), 渡: f.渡すもの.length, 有: Boolean(f.例か決まりがある), 外部: external(f), 区分: kubun(f), 並び: signature(f), 相手: f.食い違い?.相手 ?? [], 持つ: Boolean(heldByTable(f)) }));
-  const { 理由: reasons, 型の誤り } = judge('数える流れ.sql', '材料', { 工程: phase, 決め: rule, 区分の有: Boolean(wanted), 区分の型: typeof wanted, 流れ: materials }).出す物;
+  const { 理由: reasons, 型の誤り } = judge('まとめ.sql/数える流れ.sql', '材料', { 工程: phase, 決め: rule, 区分の有: Boolean(wanted), 区分の型: typeof wanted, 流れ: materials }).出す物;
   // シナリオの区分が字でないときは、startsWith が無いので誤りにする(誤りにするかは SQL が決める)
   if (型の誤り) throw new TypeError('want.startsWith is not a function');
   return flows.map((f, i) => {
@@ -53,12 +53,12 @@ export function countFlows(flows, phase, rules, heldByTable = () => false) {
   });
 }
 
-// 食い違いの 1 組ごとに、業務の資料への指摘を 1 件作る。どの組に作るかは、決まり/数える流れ.sql の出す物「指摘の組」が決める
+// 食い違いの 1 組ごとに、業務の資料への指摘を 1 件作る。どの組に作るかは、決まり/まとめ.sql/数える流れ.sql の出す物「指摘の組」が決める
 function conflictFindings(flows) {
   const byNumber = new Map(flows.map((f) => [f.番号, f]));
   const out = [];
   const materials = flows.map((f) => ({ 番号: f.番号, 側: f.出どころ, 相手: f.食い違い?.相手 ?? [], 指: f.食い違い?.指摘 }));
-  for (const [i, n] of judge('数える流れ.sql', '材料', { 流れ: materials }).出す物.指摘の組) {
+  for (const [i, n] of judge('まとめ.sql/数える流れ.sql', '材料', { 流れ: materials }).出す物.指摘の組) {
     const f = flows[i];
     // 食い違いの組は、どちらの流れから見ても同じ key になるように、番号の小さい順に並べる
     const key = [f.番号, n].sort((a, b) => a - b).join('-');
@@ -76,8 +76,8 @@ function conflictFindings(flows) {
 function main(args) {
   const die = (code, reason, next) => { process.stderr.write(`${止まる文(reason, next)}\n`); process.exit(code); };
   const [tmp, work] = args;
-  // 読んだ結果で止めるかと、その文と終了コードは、決まり/数える止まり.sql が決める
-  const stop = (material) => { const [bad] = judge('数える止まり.sql', '材料', material).問題; if (bad) die(bad.終了, bad.理由, bad.直し方); };
+  // 読んだ結果で止めるかと、その文と終了コードは、決まり/まとめ.sql/数える止まり.sql が決める
+  const stop = (material) => { const [bad] = judge('まとめ.sql/数える止まり.sql', '材料', material).問題; if (bad) die(bad.終了, bad.理由, bad.直し方); };
   if (args.length !== 2) die(2, '引数が、node count-flows.mjs <一時フォルダのパス> <作業フォルダ> の形でない', '引数をこの形にそろえて、もう一度実行する');
   const tablePath = path.join(tmp, '流れの表.json');
   const shape = checkShape(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references', '流れの表の形.schema.json'), tablePath);
@@ -106,9 +106,9 @@ function main(args) {
   }
   const rules = (name) => path.join(path.dirname(fileURLToPath(import.meta.url)), '決まり', name);
   // 総合だけ: 条件の表の行と、それを出典に持つ流れの番号
-  const tableRows = places.工程 === '総合' ? judgeSync({ rules: rules('シナリオの決まり.sql'), inputs: { 対象: { 中身: { ...places, シナリオ: flows.map((f) => ({ 出典: f.出典 })) } }, 根: { 値: work } } }).出す物.条件の行 : [];
+  const tableRows = places.工程 === '総合' ? judgeSync({ rules: rules('まとめ.sql/シナリオの決まり.sql'), inputs: { 対象: { 中身: { ...places, シナリオ: flows.map((f) => ({ 出典: f.出典 })) } }, 根: { 値: work } } }).出す物.条件の行 : [];
   const counted = countFlows(flows, places.工程, places.テストの決めごと, (f) => tableRows.some((row) => row.持つ.includes(flows.indexOf(f))));
-  const [bad] = judgeSync({ rules: rules('流れの表の確かめ.sql'), inputs: { 表: { 中身: table }, 置き場: { 中身: places.確定した置き場 }, 行: { 中身: rows }, ノード: { 中身: nodes }, 矛盾: { 中身: written }, 条件の行: { 中身: tableRows },
+  const [bad] = judgeSync({ rules: rules('まとめ.sql/流れの表の確かめ.sql'), inputs: { 表: { 中身: table }, 置き場: { 中身: places.確定した置き場 }, 行: { 中身: rows }, ノード: { 中身: nodes }, 矛盾: { 中身: written }, 条件の行: { 中身: tableRows },
     工程: { 値: places.工程 }, 作業: { 値: work }, 数える: { 値: String(counted.filter((c) => c.数える).length) } } }).問題;
   if (bad) die(bad.終了, bad.理由, bad.直し方);
   fs.writeFileSync(path.join(tmp, '数えた流れ.json'), JSON.stringify({ 確かめる範囲: table.確かめる範囲, 数えた流れ: counted, 指摘: conflictFindings(flows) }, null, 2) + '\n');

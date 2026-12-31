@@ -22,9 +22,9 @@ import { writeOutputs } from './write-outputs.mjs';
 export const SAMPLE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'tests', 'sample');
 const read = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 
-// 子の終了コードで止めるかと、その文と終了コードは、決まり/見本の止まり.sql が決める
+// 子の終了コードで止めるかと、その文と終了コードは、決まり/まとめ.sql/見本の止まり.sql が決める
 function stopChild(段, status, 文) {
-  const [bad] = judgeSync({ rules: fileURLToPath(new URL('./決まり/見本の止まり.sql', import.meta.url)), inputs: { 材料: { 中身: { 段, 終了: status, 文 } } }, 守る: ['材料'] }).問題;
+  const [bad] = judgeSync({ rules: fileURLToPath(new URL('./決まり/まとめ.sql/見本の止まり.sql', import.meta.url)), inputs: { 材料: { 中身: { 段, 終了: status, 文 } } }, 守る: ['材料'] }).問題;
   if (bad) throw new TempError(bad.理由, bad.直し方, bad.終了);
 }
 
@@ -65,7 +65,7 @@ export async function prepare(root) {
 // チャットの件数の行を、SKILL.md の step と同じ呼び方で作る
 export function countLines(tmp) {
   const scripts = path.dirname(fileURLToPath(import.meta.url));
-  const r = spawnSync(process.execPath, [path.join(scripts, '../../共通/scripts/shared', '書き出す.mjs'), '決まり/show-summary.sql', '--形', '範囲=../references/調べる範囲.schema.json:2', '--形', '記録=../references/書いたファイルの記録.schema.json:2', `範囲=${path.join(tmp, '調べる範囲.json')}`, `記録=${path.join(tmp, '書いたファイルの記録.json')}`], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [path.join(scripts, '../../共通/scripts/shared', '書き出す.mjs'), '決まり/まとめ.sql/show-summary.sql', '--形', '範囲=../references/調べる範囲.schema.json:2', '--形', '記録=../references/書いたファイルの記録.schema.json:2', `範囲=${path.join(tmp, '調べる範囲.json')}`, `記録=${path.join(tmp, '書いたファイルの記録.json')}`], { encoding: 'utf8' });
   stopChild('件数', r.status, r.stderr.split('\n')[0]);
   return r.stdout.replace(/\n$/, '');
 }
@@ -75,7 +75,7 @@ function settleAllYes(tmp, found) {
   const scripts = path.dirname(fileURLToPath(import.meta.url));
   const answers = [1, 2, 3].map((n) => path.join(tmp, `判定者の答え-${n}.json`));
   for (const file of answers.slice(0, 2)) fs.writeFileSync(file, JSON.stringify({ 判定: found.候補.map((c) => ({ 番号: c.番号, 答え: 'はい', 理由: '写真で、1 つだけ線から離れて見える' })) }));
-  const r = spawnSync(process.execPath, [path.join(scripts, '../../共通/scripts/shared', '書き出す.mjs'), '決まり/settle-judgement.sql', '--形', '候補=../references/ずれの候補の一覧.schema.json:2', ...[1, 2, 3].flatMap((n) => ['--確かめ', `答${n}=../references/判定者の答え.schema.json:決まり/形だけ.sql`]), '--事実', 'alignment-list.mjs', `tmp:=${tmp}`, `候補=${path.join(tmp, 'ずれの候補の一覧.json')}`, ...answers.map((file, i) => `答${i + 1}=${file}`)], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [path.join(scripts, '../../共通/scripts/shared', '書き出す.mjs'), '決まり/まとめ.sql/settle-judgement.sql', '--形', '候補=../references/ずれの候補の一覧.schema.json:2', ...[1, 2, 3].flatMap((n) => ['--確かめ', `答${n}=../references/判定者の答え.schema.json:決まり/まとめ.sql/形だけ.sql`]), '--事実', 'alignment-list.mjs', `tmp:=${tmp}`, `候補=${path.join(tmp, 'ずれの候補の一覧.json')}`, ...answers.map((file, i) => `答${i + 1}=${file}`)], { encoding: 'utf8' });
   stopChild('判定', r.status, r.stderr.split('\n')[0]);
   for (const file of answers.slice(0, 2)) fs.rmSync(file);
 }
@@ -151,7 +151,7 @@ async function main() {
     const plain = (text) => `${text.replaceAll(project, '<作業フォルダ>')}\n`;
     fs.writeFileSync(path.join(out, 'チャットの件数.txt'), plain(countLines(tmp)));
     send('調べ直しの記録', path.join(tmp, '調べ直しの記録.json'), { 画面: [again] });
-    const shown = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), '../../共通/scripts/shared', '書き出す.mjs'), '決まり/show-recheck.sql', `記録=${path.join(tmp, '調べ直しの記録.json')}`], { encoding: 'utf8' });
+    const shown = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), '../../共通/scripts/shared', '書き出す.mjs'), '決まり/まとめ.sql/show-recheck.sql', `記録=${path.join(tmp, '調べ直しの記録.json')}`], { encoding: 'utf8' });
     stopChild('調べ直し', shown.status, shown.stderr.trim());
     fs.writeFileSync(path.join(out, '調べ直しの件数.txt'), plain(shown.stdout.replace(/\n$/, '')));
   } finally {

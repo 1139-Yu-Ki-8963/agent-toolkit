@@ -17,11 +17,11 @@ import { judgeSync, 字を替える } from '../../共通/scripts/shared/確か�
 import { 開く待ち } from '../../共通/scripts/shared/決まった値.mjs';
 import { 直接か } from '../../共通/scripts/shared/動作を選ぶ.mjs';
 
-// 画面を開けたかとログインの成否は 決まり/開けたかの合否.sql が決める。NUL は SQL の字の終わりになり、片方だけのサロゲートは別の字になるので、どの字にもない私用領域の字に替えて渡し、戻った字で元に戻す
+// 画面を開けたかとログインの成否は 決まり/まとめ.sql/開けたかの合否.sql が決める。NUL は SQL の字の終わりになり、片方だけのサロゲートは別の字になるので、どの字にもない私用領域の字に替えて渡し、戻った字で元に戻す
 function judgeOpen(material) {
   const { 替える, 戻す } = 字を替える(material);
   const sent = 替える(material);
-  const got = judgeSync({ rules: fileURLToPath(new URL('決まり/開けたかの合否.sql', import.meta.url)), inputs: { 件: { 中身: sent } } }).出す物.答え;
+  const got = judgeSync({ rules: fileURLToPath(new URL('決まり/まとめ.sql/開けたかの合否.sql', import.meta.url)), inputs: { 件: { 中身: sent } } }).出す物.答え;
   return 戻す(got);
 }
 
@@ -84,10 +84,10 @@ export async function loginState({ e2eDir, user, screen, tmp, timeoutMs = 120000
   }
 }
 
-// 頼まれた画面でないときは理由を返し、頼まれた画面のときは null を返す。合否と理由の文は、決まり 決まり/頼まれた画面か.sql が決める。ここは、アドレスのパスと本文の長さを渡す
+// 頼まれた画面でないときは理由を返し、頼まれた画面のときは null を返す。合否と理由の文は、決まり 決まり/まとめ.sql/頼まれた画面か.sql が決める。ここは、アドレスのパスと本文の長さを渡す
 export function wrongScreen(screen, url, { finalUrl, password, heading, body }) {
   const 中身 = screen.パス ? { 頼んだ道: new URL(url).pathname, 着いた道: new URL(finalUrl).pathname, パスワード欄: Boolean(password), 見出し: heading, 本文: body, 本文の長さ: body.length } : {};
-  return judgeSync({ rules: fileURLToPath(new URL('決まり/頼まれた画面か.sql', import.meta.url)), inputs: { 画面: { 中身 } } }).出す物.理由;
+  return judgeSync({ rules: fileURLToPath(new URL('決まり/まとめ.sql/頼まれた画面か.sql', import.meta.url)), inputs: { 画面: { 中身 } } }).出す物.理由;
 }
 
 // ページの中で実行するので、外の変数を使わない

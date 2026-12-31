@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり/check-written.sql のテスト。書いたあとに変わったファイルと、ないファイルを見つけることを確かめる
+// 目的: 決まり/まとめ.sql/check-written.sql のテスト。書いたあとに変わったファイルと、ないファイルを見つけることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ../決まり/check-written.sql、sample/ のテストの見本
+// 読むもの: ../決まり/まとめ.sql/check-written.sql、sample/ のテストの見本
 // 書くもの: 環境変数 TMPDIR(なければ /tmp)の下の一時フォルダ(終わりに消す)
 // 終了コード: 0 はすべて合格。1 は不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';

@@ -1,5 +1,5 @@
 {
-  "SQL": "../scripts/決まり/render-html.sql",
+  "SQL": "../scripts/決まり/まとめ.sql/render-html.sql",
   "ひな形": "突き合わせの結果.html",
   "改行を保つ": true,
   "文字の関数": true,
@@ -10,7 +10,7 @@
     {"形": "../references/基本設計に無い仕様.schema.json", "道": "{隣:基本設計に無い仕様.json}", "あるとき": "{隣:基本設計に無い仕様.json}"},
     {"形": "../references/引用の場所.schema.json", "道": "{隣:引用の場所.json}", "あるとき": "{隣:引用の場所.json}"}
   ],
-  "材料": { "so": ["skill-output.css"], "css": ["突き合わせの結果.css"], "theme": ["skill-output-theme.js"] },
+  "材料": { "so": ["skill-output.css"], "css": ["突き合わせの結果.css"], "theme": ["skill-output-theme.js"], "copyJs": ["ui/copy.js"] },
   "終了": { "中止": 2 },
   "読めないとき": "一時フォルダの JSON を確かめてから、もう一度実行する",
   "表示": { "書いた": "", "変更なし": "" }

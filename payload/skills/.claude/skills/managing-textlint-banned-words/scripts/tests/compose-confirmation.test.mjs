@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: scripts/決まり/compose-confirmation.sql が、書く一覧と確認の文面を作り、上書きの有無を終了コードで分けるかを確かめる
+// 目的: scripts/決まり/まとめ.sql/compose-confirmation.sql が、書く一覧と確認の文面を作り、上書きの有無を終了コードで分けるかを確かめる
 // 引数: なし
-// 読むもの: scripts/決まり/compose-confirmation.sql、stage.mjs
+// 読むもの: scripts/決まり/まとめ.sql/compose-confirmation.sql、stage.mjs
 // 書くもの: 一時フォルダの中のテストのファイル。テストの終わりに stage.mjs の後始末(rmSync)が消す
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';

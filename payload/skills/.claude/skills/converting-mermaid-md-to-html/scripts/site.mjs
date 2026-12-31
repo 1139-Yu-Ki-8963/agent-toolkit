@@ -36,13 +36,13 @@ export function reportStop(e) {
   return e.code;
 }
 
-// build、compare、place の合否は 決まり/作ると写すの合否.sql が決める。止まるときは StopError を投げ、ほかは 出す物の 答え を返す
+// build、compare、place の合否は 決まり/まとめ.sql/作ると写すの合否.sql が決める。止まるときは StopError を投げ、ほかは 出す物の 答え を返す
 function judgeSite(material) {
   const all = [];
   JSON.stringify(material, (_, v) => { if (typeof v === 'string') all.push(v); return v; });
   const { send, back } = swapOddChars(all.join(''));
   const sent = JSON.parse(JSON.stringify(material, (_, v) => (typeof v === 'string' ? send(v) : v)));
-  const got = judgeSync({ rules: fileURLToPath(new URL('決まり/作ると写すの合否.sql', import.meta.url)), inputs: { 件: { 中身: sent } } });
+  const got = judgeSync({ rules: fileURLToPath(new URL('決まり/まとめ.sql/作ると写すの合否.sql', import.meta.url)), inputs: { 件: { 中身: sent } } });
   const [p] = got.問題;
   if (p) throw new StopError(p.終了, back(p.理由), back(p.直し方));
   return got.出す物.答え;
@@ -267,8 +267,8 @@ function swapOddChars(all) {
   return { send: 替える, back: 戻す };
 }
 
-// 決まり/変換のフォルダの確かめ.sql を動かし、最初の外れ(終了、理由、直し方)を返す。外れがないときは undefined
-const judgeFolder = (values, lists) => judgeSync({ rules: fileURLToPath(new URL('決まり/変換のフォルダの確かめ.sql', import.meta.url)), inputs: { ...Object.fromEntries(Object.entries(values).map(([k, 値]) => [k, { 値 }])), ...Object.fromEntries(Object.entries(lists).map(([k, 中身]) => [k, { 中身 }])) } }).問題[0];
+// 決まり/まとめ.sql/変換のフォルダの確かめ.sql を動かし、最初の外れ(終了、理由、直し方)を返す。外れがないときは undefined
+const judgeFolder = (values, lists) => judgeSync({ rules: fileURLToPath(new URL('決まり/まとめ.sql/変換のフォルダの確かめ.sql', import.meta.url)), inputs: { ...Object.fromEntries(Object.entries(values).map(([k, 値]) => [k, { 値 }])), ...Object.fromEntries(Object.entries(lists).map(([k, 中身]) => [k, { 中身 }])) } }).問題[0];
 
 export function compareSite(draft, out) {
   try {
@@ -278,7 +278,7 @@ export function compareSite(draft, out) {
     const entries = exists && !notFolder ? listEntries(out) : [];
     const { send, back } = swapOddChars([out, ...[...made, ...entries].map((e) => e.rel)].join('/'));
     const sent = (list) => list.map((e) => ({ rel: send(e.rel), folder: e.folder }));
-    // 止まるかは 決まり/変換のフォルダの確かめ.sql が決める。
+    // 止まるかは 決まり/まとめ.sql/変換のフォルダの確かめ.sql が決める。
     const wrong = judgeFolder({ 出力先: send(out), フォルダでない: notFolder ? '1' : '0' }, { 下書きの中: sent(made), 出力先の中: sent(entries) });
     if (wrong) throw new StopError(wrong.終了, back(wrong.理由), back(wrong.直し方));
     const now = new Map(entries.map((e) => [e.rel, e.folder]));
@@ -353,10 +353,10 @@ const placeMain = {
 // 書くもの: なし(欄「確かめたファイル」「ファイルがないリンク先」「禁止語」を持つ JSON を標準出力に、外れと、飛ばした検査を標準エラーに出す)
 // 終了コード: 0 は外れなし(md のコピーのリンク先と禁止語の外れは、終了コードを変えない)。1 は外れあり。2 は引数の誤り。5 は変換の下書きか出力先のフォルダを読めない
 
-// 変換のフォルダの外れを 1 行にまとめた、理由と直し方を返す(合否は 決まり/変換のフォルダの確かめ.sql が決める)。外れがないときは undefined
+// 変換のフォルダの外れを 1 行にまとめた、理由と直し方を返す(合否は 決まり/まとめ.sql/変換のフォルダの確かめ.sql が決める)。外れがないときは undefined
 function checkSite(md, draft, out) {
   const made = listEntries(draft).filter((e) => !e.folder).map((e) => e.rel);
-  // 下書きを開けないときの誤りの文を集める。止まるかは 決まり/変換のフォルダの確かめ.sql が決める
+  // 下書きを開けないときの誤りの文を集める。止まるかは 決まり/まとめ.sql/変換のフォルダの確かめ.sql が決める
   const shut = made.flatMap((rel) => { try { fs.closeSync(fs.openSync(path.join(draft, rel))); return []; } catch (e) { return [e.message]; } });
   const { send, back } = swapOddChars(shut[0] ?? '');
   const values = { md, 下書き: draft, 出力先: out, 先: path.dirname(path.join(out, 'x')), テーマ: THEME_DIR };
@@ -364,7 +364,7 @@ function checkSite(md, draft, out) {
   return wrong && { ...wrong, 理由: back(wrong.理由) };
 }
 
-// リンク先の「#」以降を除き、空と、「<英字>:」か「/」で始まるものを除いた、相対パスのリンク先のうち、ファイルがないものを返す(決まりは 決まり/切れたリンク.sql)。
+// リンク先の「#」以降を除き、空と、「<英字>:」か「/」で始まるものを除いた、相対パスのリンク先のうち、ファイルがないものを返す(決まりは 決まり/まとめ.sql/切れたリンク.sql)。
 export function brokenLinks(file) {
   // 角括弧の文字列に、空白を含まない丸括弧のリンク先を続けた形を全件拾う。
   const links = [...fs.readFileSync(file, 'utf8').matchAll(/\[[^\]]*\]\(([^)\s]+)\)/g)].map((m) => {
@@ -377,7 +377,7 @@ export function brokenLinks(file) {
     }
     return { 先, 道: path.resolve(path.dirname(file), name) };
   });
-  return judgeSync({ rules: fileURLToPath(new URL('決まり/切れたリンク.sql', import.meta.url)), inputs: { リンク: { 中身: links } } }).出す物.切れた;
+  return judgeSync({ rules: fileURLToPath(new URL('決まり/まとめ.sql/切れたリンク.sql', import.meta.url)), inputs: { リンク: { 中身: links } } }).出す物.切れた;
 }
 
 // 禁止語の辞書の語の件数を返す。確かめられないときは、件数の代わりに、理由(why)と、次に確かめられるようにする方法(next)を返す。

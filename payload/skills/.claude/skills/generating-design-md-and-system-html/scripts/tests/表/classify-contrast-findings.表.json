@@ -4,7 +4,7 @@
   {
    "名": "半透明の背景は、決まった背景に重ねて比を出し直し、4.5:1 以上なら translucent で合格",
    "引数": [
-    "決まり/classify-contrast-findings.sql",
+    "決まり/まとめ.sql/classify-contrast-findings.sql",
     "draft=<一時>/d.json",
     "backdrop:=#102030"
    ],
@@ -20,7 +20,7 @@
   {
    "名": "重ねても 4.5:1 より小さい半透明の背景は new(白と白の重ねは比 1)",
    "引数": [
-    "決まり/classify-contrast-findings.sql",
+    "決まり/まとめ.sql/classify-contrast-findings.sql",
     "draft=<一時>/d.json",
     "backdrop:=#ffffff"
    ],
@@ -35,7 +35,7 @@
   {
    "名": "重ねても 4.5:1 より小さく、ルールの文書と同じなら rule-document",
    "引数": [
-    "決まり/classify-contrast-findings.sql",
+    "決まり/まとめ.sql/classify-contrast-findings.sql",
     "draft=<一時>/d.json",
     "backdrop:=#ffffff",
     "rule=<一時>/r.json"
@@ -52,7 +52,7 @@
   {
    "名": "既にある DESIGN.md と path と message が同じ警告は existing",
    "引数": [
-    "決まり/classify-contrast-findings.sql",
+    "決まり/まとめ.sql/classify-contrast-findings.sql",
     "draft=<一時>/d.json",
     "backdrop:=#102030",
     "existing=<一時>/e.json"
@@ -70,7 +70,7 @@
   {
    "名": "ルールの文書と path と message が同じ警告は rule-document",
    "引数": [
-    "決まり/classify-contrast-findings.sql",
+    "決まり/まとめ.sql/classify-contrast-findings.sql",
     "draft=<一時>/d.json",
     "backdrop:=#102030",
     "existing=<一時>/e.json",
@@ -90,7 +90,7 @@
   {
    "名": "どこにもない組は new で不合格",
    "引数": [
-    "決まり/classify-contrast-findings.sql",
+    "決まり/まとめ.sql/classify-contrast-findings.sql",
     "draft=<一時>/d.json",
     "backdrop:=#102030",
     "existing=<一時>/e.json",
@@ -111,7 +111,7 @@
   {
    "名": "errors が 1 以上なら不合格",
    "引数": [
-    "決まり/classify-contrast-findings.sql",
+    "決まり/まとめ.sql/classify-contrast-findings.sql",
     "draft=<一時>/d.json",
     "backdrop:=#102030"
    ],
@@ -127,7 +127,7 @@
   {
    "名": "contrast-ratio でない警告は数えない",
    "引数": [
-    "決まり/classify-contrast-findings.sql",
+    "決まり/まとめ.sql/classify-contrast-findings.sql",
     "draft=<一時>/d.json",
     "backdrop:=#102030"
    ],
@@ -142,7 +142,7 @@
   {
    "名": "重ねる背景が不透明の #RRGGBB でないときは 2",
    "引数": [
-    "決まり/classify-contrast-findings.sql",
+    "決まり/まとめ.sql/classify-contrast-findings.sql",
     "draft=<一時>/d.json",
     "backdrop:=#ffffff80"
    ],
@@ -157,7 +157,7 @@
   {
    "名": "backdrop がないときは 2",
    "引数": [
-    "決まり/classify-contrast-findings.sql",
+    "決まり/まとめ.sql/classify-contrast-findings.sql",
     "draft=<一時>/d.json"
    ],
    "ファイル": {
@@ -172,7 +172,7 @@
   {
    "名": "lint の形でない JSON は 2",
    "引数": [
-    "決まり/classify-contrast-findings.sql",
+    "決まり/まとめ.sql/classify-contrast-findings.sql",
     "draft=<一時>/d.json",
     "backdrop:=#102030"
    ],
@@ -187,7 +187,7 @@
   {
    "名": "透明な背景を黒に重ねた白の字は、比が 21",
    "引数": [
-    "決まり/classify-contrast-findings.sql",
+    "決まり/まとめ.sql/classify-contrast-findings.sql",
     "draft=<一時>/d.json",
     "backdrop:=#000000"
    ],
@@ -202,7 +202,7 @@
   {
    "名": "色が #RRGGBB でない字(transparent)の警告は、比を出さず new",
    "引数": [
-    "決まり/classify-contrast-findings.sql",
+    "決まり/まとめ.sql/classify-contrast-findings.sql",
     "draft=<一時>/d.json",
     "backdrop:=#102030"
    ],

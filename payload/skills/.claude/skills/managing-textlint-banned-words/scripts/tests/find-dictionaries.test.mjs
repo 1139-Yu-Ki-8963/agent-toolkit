@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: scripts/決まり/find-dictionaries.sql が、辞書の件数で設定のフォルダの値と候補を決めるかを確かめる
+// 目的: scripts/決まり/まとめ.sql/find-dictionaries.sql が、辞書の件数で設定のフォルダの値と候補を決めるかを確かめる
 // 引数: なし
-// 読むもの: scripts/決まり/find-dictionaries.sql、../共通/scripts/shared/書き出す.mjs、stage.mjs
+// 読むもの: scripts/決まり/まとめ.sql/find-dictionaries.sql、../共通/scripts/shared/書き出す.mjs、stage.mjs
 // 書くもの: 一時フォルダの中のテストのファイル。テストの終わりに stage.mjs の後始末(rmSync)が消す
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -12,7 +12,7 @@ import { spawnSync } from 'node:child_process';
 import { makeStage } from './stage.mjs';
 
 // リンクを通ったパスで実行しても動くかを見るため、stage の link の下の共有を呼ぶ
-const call = (s, args) => spawnSync(process.execPath, [path.join(s.root, 'link', 'managing-textlint-banned-words', 'scripts', '../../共通/scripts/shared', '書き出す.mjs'), '決まり/find-dictionaries.sql', ...args], { cwd: path.join(s.root, 'work'), encoding: 'utf8' });
+const call = (s, args) => spawnSync(process.execPath, [path.join(s.root, 'link', 'managing-textlint-banned-words', 'scripts', '../../共通/scripts/shared', '書き出す.mjs'), '決まり/まとめ.sql/find-dictionaries.sql', ...args], { cwd: path.join(s.root, 'work'), encoding: 'utf8' });
 const find = (s) => JSON.parse(call(s, [`作業フォルダ:=${path.join(s.root, 'work')}`]).stdout);
 test('0 件のときは聞き取りに回し、新しいフォルダを候補にする', () => {
   const out = find(makeStage());

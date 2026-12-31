@@ -130,8 +130,8 @@ export function rulesOfFinding(f) {
 }
 
 // 前の回との比較、直さない記録との照合、各印から、表示の名前と添える文を決める(一覧の形のファイルの description の「表示の決め方」)
-// 表示の名前、添える文、選べる表示の名前は、決まり 表示の決め方.sql が決める。同じ事実の指摘は、1 回だけ流す
-const judgeDisplay = (中身) => judgeSync({ rules: path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references', '表示の決め方.sql'), inputs: { 指摘: { 中身 } } }).出す物;
+// 表示の名前、添える文、選べる表示の名前は、決まり まとめ.sql/表示の決め方.sql が決める。同じ事実の指摘は、1 回だけ流す
+const judgeDisplay = (中身) => judgeSync({ rules: path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references', 'まとめ.sql/表示の決め方.sql'), inputs: { 指摘: { 中身 } } }).出す物;
 const shown = new Map();
 export function displayOf(p) {
   // NUL は SQL の字の終わりになるので、決まりのどの字にも当たらない字に替える
@@ -231,7 +231,7 @@ export function listView(sarif, records = []) {
 // SARIF の基準の URI は末尾が / でなければならないので、/ をちょうど 1 つにする。
 export const fileUriOf = (dir) => pathToFileURL(`${slash(dir).replace(/\/+$/, '')}/`).href;
 
-// references/一覧を書く.sql が使う事実(書き出す.mjs の --事実)。相対のパス(相対)、プロジェクトのフォルダの URI(根URI)、表示用の指摘の配列(表示用)、直さないと決めた箇所の記録(記録の路、記録の誤り文、当たらなくなった記録を除いた 残す記録)を返す。読めない入力は、決まりが見つけるので、ここでは空として扱う
+// references/まとめ.sql/一覧を書く.sql が使う事実(書き出す.mjs の --事実)。相対のパス(相対)、プロジェクトのフォルダの URI(根URI)、表示用の指摘の配列(表示用)、直さないと決めた箇所の記録(記録の路、記録の誤り文、当たらなくなった記録を除いた 残す記録)を返す。読めない入力は、決まりが見つけるので、ここでは空として扱う
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 // ---- 直さないと決めた箇所の一覧.json の読み書き ----
@@ -246,10 +246,10 @@ export function keepChars(value, texts) {
   return { sent, restore: 戻す };
 }
 
-// 形の確かめの結果から、断るかと文を references/形に合わないときの文.sql に決めさせる。断るときは Error を投げる(行を持つ が真のときは、外れの行を持つ)。空を許すときは、ないか空のファイルかを返す
+// 形の確かめの結果から、断るかと文を references/まとめ.sql/形に合わないときの文.sql に決めさせる。断るときは Error を投げる(行を持つ が真のときは、外れの行を持つ)。空を許すときは、ないか空のファイルかを返す
 function judgeShape(種, file, r, { 本 = null, 空を許す = false, 行を持つ = true } = {}) {
   const { sent: material, restore } = keepChars({ 種, 道: String(file), 本, 空を許す, 結果: r?.code ?? null, 行: r?.lines ?? [] }, [String(file), 本 ?? '', ...(r?.lines ?? [])]);
-  const { 問題: [p], 出す物 } = judgeSync({ rules: path.join(HERE, '..', 'references', '形に合わないときの文.sql'), inputs: { 物: { 中身: material } } });
+  const { 問題: [p], 出す物 } = judgeSync({ rules: path.join(HERE, '..', 'references', 'まとめ.sql/形に合わないときの文.sql'), inputs: { 物: { 中身: material } } });
   if (p) {
     const e = new Error(restore(p.理由));
     if (行を持つ) e.lines = r.lines;
@@ -276,7 +276,7 @@ export function compareInput(rec, file) {
   return file;
 }
 
-// 今の回の指摘に指紋が当たらなかった記録(candidates)のうち、場所がなくなっているものを返す。場所の決まらない記録(画面の場所)は、レビュアーが確かめるので、消さない。どれを返すかは、references/当たらなくなった記録.sql が決める
+// 今の回の指摘に指紋が当たらなかった記録(candidates)のうち、場所がなくなっているものを返す。場所の決まらない記録(画面の場所)は、レビュアーが確かめるので、消さない。どれを返すかは、references/まとめ.sql/当たらなくなった記録.sql が決める
 const units = (s) => Buffer.from(s, 'utf16le').toString('hex').replace(/..../g, ',$&');
 export function goneRecords(rec, candidates, { root, checked, readText = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } } }) {
   const rows = rec.記録.map((r) => {
@@ -285,7 +285,7 @@ export function goneRecords(rec, candidates, { root, checked, readText = (f) => 
     return { 指: units(fingerprintHash(r.指紋)), 本: text === null ? null : units(squash(text)), 引: units(squash(r.引用)), 見: checked.has(rel) };
   });
   const hashes = candidates.map((c) => units(fingerprintHash(c.指紋)));
-  const { 位置 } = judgeSync({ rules: path.join(HERE, '..', 'references', '当たらなくなった記録.sql'), inputs: { 記録: { 中身: rows }, 候補: { 中身: hashes } } }).出す物;
+  const { 位置 } = judgeSync({ rules: path.join(HERE, '..', 'references', 'まとめ.sql/当たらなくなった記録.sql'), inputs: { 記録: { 中身: rows }, 候補: { 中身: hashes } } }).出す物;
   return 位置.map((i) => rec.記録[i]);
 }
 
@@ -317,13 +317,13 @@ export function readSelection(file) {
   return fs.existsSync(file) ? readChecked(file) : { 承認: [] };
 }
 
-// items({配列の名前: 件の配列})の件が、一覧の指摘 list(番号と指紋と規則。承認を確かめるときは approvalTargets の形)の同じ 1 件を指すかを references/指摘の識別の確かめ.sql で確かめ、外れ({理由: 外れの 1 行, 終了})の配列を返す。終了 1 は同じ 1 件を指さない件、2 は案の番号か値の指定が合わない件
-export const linkProblems = (items, list) => judgeSync({ rules: path.join(HERE, '..', 'references', '指摘の識別の確かめ.sql'), inputs: { 件: { 中身: items }, 一覧: { 中身: list } } }).問題;
+// items({配列の名前: 件の配列})の件が、一覧の指摘 list(番号と指紋と規則。承認を確かめるときは approvalTargets の形)の同じ 1 件を指すかを references/まとめ.sql/指摘の識別の確かめ.sql で確かめ、外れ({理由: 外れの 1 行, 終了})の配列を返す。終了 1 は同じ 1 件を指さない件、2 は案の番号か値の指定が合わない件
+export const linkProblems = (items, list) => judgeSync({ rules: path.join(HERE, '..', 'references', 'まとめ.sql/指摘の識別の確かめ.sql'), inputs: { 件: { 中身: items }, 一覧: { 中身: list } } }).問題;
 // 承認を確かめるときの一覧の指摘。番号と指紋と規則に、欄「値が要る」と案の数を足す
 export const approvalTargets = (sarif) => identitiesOf(sarif).map((x, i) => { const p = sarif.runs[0].results[i].properties; return { ...x, need: p['値が要る'], options: Array.isArray(p.fix_after) ? p.fix_after.length : 0 }; });
 
-// 今の一覧に使える承認と、使わない理由は、references/承認を選ぶ.sql が決める
-const chosen = (sel, version, name, file = '', 外れ = []) => judgeSync({ rules: path.join(HERE, '..', 'references', '承認を選ぶ.sql'), inputs: { 記録: { 中身: sel }, 今: { 中身: { 版: version, 名前: name, 道: file } }, 外れ: { 中身: 外れ } } }).出す物;
+// 今の一覧に使える承認と、使わない理由は、references/まとめ.sql/承認を選ぶ.sql が決める
+const chosen = (sel, version, name, file = '', 外れ = []) => judgeSync({ rules: path.join(HERE, '..', 'references', 'まとめ.sql/承認を選ぶ.sql'), inputs: { 記録: { 中身: sel }, 今: { 中身: { 版: version, 名前: name, 道: file } }, 外れ: { 中身: 外れ } } }).出す物;
 // スクリプトが書き(欄「選んだもの」を持ち)、すべての件が指紋と規則を持ち、一覧の版と一覧の名前が今の一覧と合う承認のうち、最後の 1 件を返す。ないときは null
 export const pickApproval = (sel, version, name) => chosen(sel, version, name).承認;
 // 承認があるのに使える承認がないときの、使わない理由の 1 行を返す。承認が 0 件のときは null
@@ -370,7 +370,7 @@ export default async function 事実(values, cwd, paths) {
     if (Array.isArray(gone) && gone.length > 0) out.残す記録 = withoutFingerprints(records, gone.map((r) => r.指紋));
   } catch (e) { out.記録の誤り文 = e.message; }
   try { out.表示用 = listView({ runs: [{ tool: { driver: { rules: compared.rules } }, results: compared.results }] }, allRecords(records)); } catch { /* 形の外れは、書く前の形の確かめが見つける */ out.表示用 = []; }
-  // 書けないときの終了コードと文は、書く物ごとに違うので、何も変えずに開いてみて、書けない物の誤りの文を渡す。どれで止めるかは、一覧を書く.sql が決める(指摘の一覧が書けないときは、決まりの文のまま)
+  // 書けないときの終了コードと文は、書く物ごとに違うので、何も変えずに開いてみて、書けない物の誤りの文を渡す。どれで止めるかは、まとめ.sql/一覧を書く.sql が決める(指摘の一覧が書けないときは、決まりの文のまま)
   const probe = (name, p) => {
     try {
       if (fs.existsSync(p)) fs.closeSync(fs.openSync(p, 'r+'));

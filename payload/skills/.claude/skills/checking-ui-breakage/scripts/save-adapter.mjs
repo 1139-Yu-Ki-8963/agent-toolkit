@@ -41,8 +41,8 @@ const firstLine = (s) => String(s || '').split('\n').find((l) => l.trim()) || '�
 // チャットに出すパスを、作業フォルダからの / 区切りの相対パスにそろえるため。
 const rel = (p) => (path.relative(process.cwd(), path.resolve(p)) || '.').split(path.sep).join('/');
 
-// 合否は、決まり 決まり/check-save-adapter.sql が決める
-const judge = (given) => judgeSync({ rules: path.join(HERE, '決まり/check-save-adapter.sql'), ...given });
+// 合否は、決まり 決まり/まとめ.sql/check-save-adapter.sql が決める
+const judge = (given) => judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/check-save-adapter.sql'), ...given });
 // SQL を通すと変わる字(NUL、片方だけのサロゲート)があるので、理由の {0}、{1} は、ここで字に替える
 const fill = (text, words) => text.replace(/\{(\d)\}/g, (_, n) => words[n]);
 function stopUnreadable(file, e) {

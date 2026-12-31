@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: DESIGN.md の front matter を読み、トークンの値を作る部品。checking-ui-against-design-md の read-design-md.mjs と generating-design-md-and-system-html の build-html.mjs が使う
 // 引数: なし(部品)
-// 読むもの: 共通/scripts/決まり/front matterの読めない行.sql (読めない行があるかと、そのときの文)
+// 読むもの: 共通/scripts/決まり/まとめ.sql/front matterの読めない行.sql (読めない行があるかと、そのときの文)
 // 書くもの: なし
 // 終了コード: なし
 
@@ -49,7 +49,7 @@ export function parseFrontMatter(lines, firstLine) {
     items.push({ indent: raw.match(/^ */)[0].length, text: stripComment(raw.trim()), raw: raw.trim(), no: firstLine + i, index: i });
   }
   let pos = 0;
-  // 読んだ行ごとの事実を、読んだ順に積む。どの行が読めないかと、止まる文は、決まり/front matterの読めない行.sql が決める
+  // 読んだ行ごとの事実を、読んだ順に積む。どの行が読めないかと、止まる文は、決まり/まとめ.sql/front matterの読めない行.sql が決める
   const seen = [];
   const note = (it, facts) => seen.push({ 番号: String(it.no), 文: it.text, ...facts });
   function block(indent) {
@@ -106,7 +106,7 @@ export function parseFrontMatter(lines, firstLine) {
   }
   const result = items.length === 0 ? {} : map(items[0].indent);
   if (pos < items.length) note(items[pos], { 読み残し: true });
-  const { 文 } = judgeSync({ rules: fileURLToPath(new URL('./決まり/front matterの読めない行.sql', import.meta.url)), inputs: { 行: { 中身: seen } } }).出す物;
+  const { 文 } = judgeSync({ rules: fileURLToPath(new URL('./決まり/まとめ.sql/front matterの読めない行.sql', import.meta.url)), inputs: { 行: { 中身: seen } } }).出す物;
   if (文 !== null) throw new Error(文);
   return result;
 }

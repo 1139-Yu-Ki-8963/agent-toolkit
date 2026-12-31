@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり 決まり/check-design-md-spec.sql が、版と sha256 を読み、一致、不一致、最新版の仕様をまだ確かめていないとき、記録があるとき、--write-record のときの JSON と終了コードを出すことと、中止の 2 行を標準エラーに出すことを確かめる。npm とネットワークを使わない
+// 目的: 決まり 決まり/まとめ.sql/check-design-md-spec.sql が、版と sha256 を読み、一致、不一致、最新版の仕様をまだ確かめていないとき、記録があるとき、--write-record のときの JSON と終了コードを出すことと、中止の 2 行を標準エラーに出すことを確かめる。npm とネットワークを使わない
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の 決まり/check-design-md-spec.sql、tool-facts.mjs、shared/書き出す.mjs、2 つ上の references/DESIGN.mdの形.md
+// 読むもの: 1 つ上の 決まり/まとめ.sql/check-design-md-spec.sql、tool-facts.mjs、shared/書き出す.mjs、2 つ上の references/DESIGN.mdの形.md
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 require('../../../共通/scripts/tests/テストの準備.js');
@@ -34,7 +34,7 @@ function writeForm(name, version, sha) {
   return p;
 }
 // --名前 値 の並びを、決まりの値の入力(名前:=値)にして呼ぶ。
-const run = (args) => spawnSync(process.execPath, [W, "決まり/check-design-md-spec.sql", "--事実", "tool-facts.mjs", ...args.flatMap((a, i) => (i % 2 ? [] : [`${a.slice(2)}:=${args[i + 1]}`]))], { encoding: "utf8" });
+const run = (args) => spawnSync(process.execPath, [W, "決まり/まとめ.sql/check-design-md-spec.sql", "--事実", "tool-facts.mjs", ...args.flatMap((a, i) => (i % 2 ? [] : [`${a.slice(2)}:=${args[i + 1]}`]))], { encoding: "utf8" });
 let count = 0;
 // 版、形、記録をファイルにして決まりを呼び、出した JSON を返す(道具の版が null のときは、道具のない空のフォルダを渡す)。
 function compare(latest, installed, form, record) {

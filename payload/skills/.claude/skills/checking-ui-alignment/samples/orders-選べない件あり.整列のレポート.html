@@ -377,6 +377,35 @@ li,p,dd{overflow-wrap:anywhere}
 </section>
 </main>
 <script>
+/* 文をコピーする。印: ボタンに data-so-copy(コピーする文)か data-so-copy-from(文を持つ要素の id)。結果はボタンの文字で 2 秒伝える */
+(function (SO) {
+  function fallback(text) {
+    var t = document.createElement('textarea');
+    t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    t.remove();
+    return ok;
+  }
+  function write(text) {
+    if (!navigator.clipboard) return Promise.resolve(fallback(text));
+    return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return fallback(text); });
+  }
+  SO.copy = write;
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-so-copy],[data-so-copy-from]');
+    if (!b || b.hasAttribute('data-so-copying')) return;
+    var from = b.getAttribute('data-so-copy-from'), src = from && document.getElementById(from);
+    var text = from ? (src ? ('value' in src ? src.value : src.textContent) : '') : b.getAttribute('data-so-copy');
+    var label = b.textContent;
+    b.setAttribute('data-so-copying', '');
+    write(text).then(function (ok) {
+      b.textContent = ok ? 'コピーした' : 'コピーできない';
+      setTimeout(function () { b.textContent = label; b.removeAttribute('data-so-copying'); }, 2000);
+    });
+  });
+})(window.SO = window.SO || {});
 (function () {
 function cleanReason(reason) {
   return String(reason == null ? '' : reason).replace(/\s*[\r\n]+\s*/g, ' ').replace(/[(（]/g, '「').replace(/[)）]/g, '」').trim();
@@ -474,9 +503,11 @@ function buildRequestText(config, state) {
   document.getElementById('fs-all').addEventListener('click', () => { each('[data-fs-item]', (c) => set(c, true, false)); update(); });
   document.getElementById('fs-none').addEventListener('click', () => { each('[data-fs-item]', (c) => set(c, false, false)); update(); });
   copy.addEventListener('click', () => {
-    const failed = () => { out.focus(); out.select(); msg.textContent = '自動でコピーできません。上の欄の文を選んだ状態にしました。コピーして(Mac は ⌘C、Windows は Ctrl+C)、チャットに貼ってください。'; };
-    if (!navigator.clipboard) { failed(); return; }
-    navigator.clipboard.writeText(out.value).then(() => { msg.textContent = 'コピーしました。チャットに貼ってください。'; }, failed);
+    window.SO.copy(out.value).then((ok) => {
+      if (ok) { msg.textContent = 'コピーしました。チャットに貼ってください。'; return; }
+      out.focus(); out.select();
+      msg.textContent = '自動でコピーできません。上の欄の文を選んだ状態にしました。コピーして(Mac は ⌘C、Windows は Ctrl+C)、チャットに貼ってください。';
+    });
   });
   // 再読み込みで前の入力が残るブラウザでも、0 件を選んだ状態から始める
   each('[data-fs-item]', (card) => {

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 決まり/順に動かす.json の行 check-generated-users が、追加する利用者がすべて generated.env にあるときと 0 件のときに 0、足りないときに 3 と missing を返し、引数の誤りで 2 を返すことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の決まり/順に動かす.json、決まり/check-generated-users.sql、shared/ の 順に動かす.mjs と 書き出す.mjs と 決まり/check-users-env.sql
+// 読むもの: 1 つ上の決まり/順に動かす.json、決まり/まとめ.sql/check-generated-users.sql、shared/ の 順に動かす.mjs と 書き出す.mjs と 決まり/まとめ.sql/check-users-env.sql
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';

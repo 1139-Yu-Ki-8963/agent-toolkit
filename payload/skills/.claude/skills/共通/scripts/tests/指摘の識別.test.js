@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: sarif-findings.js の、指摘の識別、つながり、引用の合否(決まり/指摘の識別.sql、共通の つながり.sql と 引用.sql)が、合う件で外れなし、外れる件で欄の場所つきの行を返すことを確かめる
+// 目的: sarif-findings.js の、指摘の識別、つながり、引用の合否(決まり/まとめ.sql/指摘の識別.sql、共通の まとめ.sql/つながり.sql と まとめ.sql/引用.sql)が、合う件で外れなし、外れる件で欄の場所つきの行を返すことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の sarif-findings.js と 決まり/指摘の識別.sql、sarif-fixture.js
+// 読むもの: 1 つ上の sarif-findings.js と 決まり/まとめ.sql/指摘の識別.sql、sarif-fixture.js
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 require('../../../共通/scripts/tests/テストの準備.js');

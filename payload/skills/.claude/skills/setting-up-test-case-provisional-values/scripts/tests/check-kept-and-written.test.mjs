@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり/元の書き換え.sql が、元の JSON のハッシュが記録と同じなら 0、変わったら 1、引数の誤りなら 2 を返すことを確かめる。check-written.mjs が、2 つのフォルダの中身が同じなら 0、違うかないファイルがあれば 1、引数の誤りなら 2 を返すことを確かめる
+// 目的: 決まり/まとめ.sql/元の書き換え.sql が、元の JSON のハッシュが記録と同じなら 0、変わったら 1、引数の誤りなら 2 を返すことを確かめる。check-written.mjs が、2 つのフォルダの中身が同じなら 0、違うかないファイルがあれば 1、引数の誤りなら 2 を返すことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の 決まり/元の書き換え.sql と shared/確かめる.mjs、このテストの 1 つ上の 決まり/書いた中身.sql
+// 読むもの: このテストの 1 つ上の 決まり/まとめ.sql/元の書き換え.sql と shared/確かめる.mjs、このテストの 1 つ上の 決まり/まとめ.sql/書いた中身.sql
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -17,8 +17,8 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const bin = (n) => path.join(here, '..', n);
 const run = (n, ...a) => spawnSync(process.execPath, [bin(n), ...a], { encoding: 'utf8' });
-const judge = (...a) => run('../../共通/scripts/shared/確かめる.mjs', bin('決まり/元の書き換え.sql'), ...a);
-const written = (d, o) => run('../../共通/scripts/shared/確かめる.mjs', bin('決まり/書いた中身.sql'), ...(d === undefined ? [] : [`中身:=${d}`, `先:=${o}`]));
+const judge = (...a) => run('../../共通/scripts/shared/確かめる.mjs', bin('決まり/まとめ.sql/元の書き換え.sql'), ...a);
+const written = (d, o) => run('../../共通/scripts/shared/確かめる.mjs', bin('決まり/まとめ.sql/書いた中身.sql'), ...(d === undefined ? [] : [`中身:=${d}`, `先:=${o}`]));
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-kept-and-written-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const w = (rel, text) => { const p = path.join(tmp, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); return p; };

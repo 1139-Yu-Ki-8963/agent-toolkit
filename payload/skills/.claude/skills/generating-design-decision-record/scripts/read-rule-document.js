@@ -2,7 +2,7 @@
 // 目的: ルールの文書のファイルか、ウェブのページの URL(http:// か https:// で始まる場所。ページの HTML を、ファイルに保存せずにデータとして読む)を読み、題名と版(読んだファイルのバイトを渡した順につないだ sha256。URL のときはページの本文の sha256)と本文を出し、front matter とコードの塊を除いた本文の行のうち、強さの語を持つ行を重さとともに並べて、一時フォルダの rule-<番号>.json に書く。URL でないときは、出典の書き方の source も書く。題名は、読んだファイルが 1 つのときは、front matter の name の値、HTML の <title> か最初の <h1> の文、最初の # の見出しの文の順に先にあるものとし、どれもないときとフォルダのときは、ファイルかフォルダの名前か、URL の最後の部分とする
 // 引数: "<ルールの文書のファイルかフォルダのパスか URL>" "<プロジェクトのフォルダ>" "<一時フォルダのパス>" <ルールの文書の番号>(フォルダは、その下の全階層の .md、.markdown、.txt、.html、.htm をパスの名前の順に読む)
 //   --雛形のページ "<ルールの場所>" "<一時フォルダのパス>" <ルールの文書の番号>(場所が雛形の配布元のトップの URL のとき、リソースのページを <一時フォルダのパス>/雛形のページ-<番号>.txt に書く。ほかの場所では、何も書かない)
-// 読むもの: 決まり/ルールの文書の場所.sql(場所の合否と止まる文)、引数のファイルかフォルダか URL のページ、プロジェクトのフォルダから上のフォルダの .git の有無、references/ルールの文書の読み取り.schema.json(read-decisions.mjs 経由)
+// 読むもの: 決まり/まとめ.sql/ルールの文書の場所.sql(場所の合否と止まる文)、引数のファイルかフォルダか URL のページ、プロジェクトのフォルダから上のフォルダの .git の有無、references/ルールの文書の読み取り.schema.json(read-decisions.mjs 経由)
 // 書くもの: <一時フォルダのパス>/rule-<番号>.json(title、version、texts(読んだファイルか URL ごとの file と、本文の全文 text)、sentences(強さの語を持つ行の file、line、text、weight、words)、candidates(表の見出しの行を除く本文の 1 文ごとの 番号、file、line、text、weight と、強さの語を持つ見出しの行。見出しの行は、weight が空で、見出し行が true)、URL でないときの source(プロジェクトのフォルダの下はそこからの相対パス、外で git の最上位のフォルダの下は「<その名前>/<そこからの相対パス>」、どちらでもないときは絶対パス。区切りは /))。標準出力に JSON の 1 行({"題名", "文": 候補の文の件数})。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は正常。2 は呼び出しの誤りか、ファイルか URL のページを読めないか、書けない
 const fs = require("fs");
@@ -324,12 +324,12 @@ class InputError extends Error {
   constructor(message, next) { super(message); this.next = next; }
 }
 
-// フォルダは、その下の全階層の読む形式のファイルを、パスの名前の順に並べる。場所を調べられないときと、読む形式のファイルがないときは止める。合否と止まる文は、決まり/ルールの文書の場所.sql が決める
+// フォルダは、その下の全階層の読む形式のファイルを、パスの名前の順に並べる。場所を調べられないときと、読む形式のファイルがないときは止める。合否と止まる文は、決まり/まとめ.sql/ルールの文書の場所.sql が決める
 function expand(paths) {
   require('../../共通/scripts/スキル.js').needSql(); // require() で ESM を読めない版の Node.js では、理由を出して止まる
   const { judgeSync } = require("../../共通/scripts/shared/確かめる.mjs");
   const judge = (p, kind, count) => {
-    const { 問題: [bad] } = judgeSync({ rules: path.join(__dirname, "決まり/ルールの文書の場所.sql"), inputs: { 道: { 値: p }, 種類: { 値: kind }, 件数: { 値: String(count) } } });
+    const { 問題: [bad] } = judgeSync({ rules: path.join(__dirname, "決まり/まとめ.sql/ルールの文書の場所.sql"), inputs: { 道: { 値: p }, 種類: { 値: kind }, 件数: { 値: String(count) } } });
     if (bad) throw new InputError(bad.理由, bad.直し方);
   };
   const out = [];
@@ -366,7 +366,7 @@ function fallbackOf(location) {
   return u.pathname.split("/").filter(Boolean).pop() ?? u.host;
 }
 
-// 場所が雛形の一覧のトップの URL の形に合うときだけ、その行のリソースのページの字を <一時フォルダのパス>/雛形のページ-<番号>.txt に書く。読めないときは、前に書いたページを消す。見分けと合否は 決まり/decide-rule-source.sql が決める。ZIP を取らず、認証の情報を使わない
+// 場所が雛形の一覧のトップの URL の形に合うときだけ、その行のリソースのページの字を <一時フォルダのパス>/雛形のページ-<番号>.txt に書く。読めないときは、前に書いたページを消す。見分けと合否は 決まり/まとめ.sql/decide-rule-source.sql が決める。ZIP を取らず、認証の情報を使わない
 async function saveTemplatePage(location, tmp, number) {
   const file = path.join(tmp, `雛形のページ-${number}.txt`);
   fs.rmSync(file, { force: true });
@@ -375,7 +375,7 @@ async function saveTemplatePage(location, tmp, number) {
     const row = isUrl(location) && rows.find((r) => new RegExp(r["トップの URL の形"]).test(location));
     const r = row && await fetch(row["リソースの URL"]);
     if (r && r.ok) fs.writeFileSync(file, await r.text());
-  } catch { /* ページがないことは、決まり/decide-rule-source.sql が理由にする */ }
+  } catch { /* ページがないことは、決まり/まとめ.sql/decide-rule-source.sql が理由にする */ }
   return 0;
 }
 

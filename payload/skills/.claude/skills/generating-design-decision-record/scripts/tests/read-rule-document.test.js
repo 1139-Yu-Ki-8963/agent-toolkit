@@ -70,7 +70,7 @@ test("決定の記録の文を引用にして、引用にない強さの行を�
   const q = ["**Do** use the spacing scale.", "別の決まり", "図「並び」(a.png)"];
   const s = [{ text: "- **Do** use the spacing scale." }, { text: "- **Don't** use red text." }];
   const made = { 記録の字: JSON.stringify({ 入れなかった決まり: q.map((文) => ({ 文 })) }), 文書: [{ 文: s }] };
-  assert.deepStrictEqual(judgeSync({ rules: path.join(__dirname, "..", "決まり/記録にない文.sql"), made }).出す物.直す文, ["文「- **Don't** use red text.」"]);
+  assert.deepStrictEqual(judgeSync({ rules: path.join(__dirname, "..", "決まり/まとめ.sql/記録にない文.sql"), made }).出す物.直す文, ["文「- **Don't** use red text.」"]);
 });
 
 test("1 つのファイルなら題名と版を出し、引数の誤りは終了コード 2", () => {

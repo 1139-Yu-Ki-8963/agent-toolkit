@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 直しの案の「書く」のファイルの直しを一時フォルダの写しに当て、直す前と直したあとの中身、差分、直した指摘の問題と案の変更、DESIGN.md のパスを査読の材料に書き、査読者 2 人の指示文を書く(step 3-3)。画面のファイルは書き換えない。reviewKey(直しの案)と editKey(直しの組 1 つ)と instruction(指示文の章の名前, 返す書式の章の名前, 空欄の値)を export する
 // 引数: "<一時フォルダのパス>"
-// 読むもの: <一時フォルダのパス>/直しの案.json、選んだ指摘.json(plans、changes、looks)、選んだ指摘の中身.json、直しの案の files の path の画面のファイルと edits の直しの組の json、直しの案の folder の 指摘の一覧.json(DESIGN.md のパス)と DESIGN.md、references/直しの査読.md の「査読の委任の指示文」と「査読の返す書式」の章。apply-fixes.js の出力(子のプロセスで実行する)。5 回を超えたときの <一時フォルダのパス>/査読/5/問題.json。形の確かめのための references/ の 直しの案.schema.json、直しの組.schema.json、選んだ指摘.schema.json、選んだ指摘の中身.schema.json、直しの材料.schema.json、最初の直し.schema.json、直しの問題.schema.json(確かめる.mjs の形 がと一緒に読む)。部品の 決まり/check-fix-review.sql、sarif-findings.js、共通/scripts/shared/確かめる.mjs(writeChanged の文は 共通/scripts/shared/書いた中身.sql)。止まる条件と、理由と次にすることの文と、終了コードは、決まり/make-fix-review.sql が決める
+// 読むもの: <一時フォルダのパス>/直しの案.json、選んだ指摘.json(plans、changes、looks)、選んだ指摘の中身.json、直しの案の files の path の画面のファイルと edits の直しの組の json、直しの案の folder の 指摘の一覧.json(DESIGN.md のパス)と DESIGN.md、references/直しの査読.md の「査読の委任の指示文」と「査読の返す書式」の章。apply-fixes.js の出力(子のプロセスで実行する)。5 回を超えたときの <一時フォルダのパス>/査読/5/問題.json。形の確かめのための references/ の 直しの案.schema.json、直しの組.schema.json、選んだ指摘.schema.json、選んだ指摘の中身.schema.json、直しの材料.schema.json、最初の直し.schema.json、直しの問題.schema.json(確かめる.mjs の形 がと一緒に読む)。部品の 決まり/まとめ.sql/check-fix-review.sql、sarif-findings.js、共通/scripts/shared/確かめる.mjs(writeChanged の文は 共通/scripts/shared/まとめ.sql/書いた中身.sql)。止まる条件と、理由と次にすることの文と、終了コードは、決まり/まとめ.sql/make-fix-review.sql が決める
 // 書くもの: 初めに、前の合格の記録 <一時フォルダのパス>/査読/合格.json を消す。<一時フォルダのパス>/査読/<回>/ に、前/<連番>-<名前>、後/<連番>-<名前>、差分/<連番>-<名前>.diff、材料.json(書いた直後に形を確かめる)、指示文-1.md、指示文-2.md、作業-1/、作業-2/(終了コード 2 と 127 のときは、この回のフォルダを消す。回の数を増やさないため)。1 回目だけ <一時フォルダのパス>/査読/最初の直し.json(書いた直後に形を確かめる)。標準出力に「指示文のファイル: <パス>」の 2 行(書くファイルが 0 件のときは、そのことの 1 行)。終了コード 1、2、127 のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は材料と指示文を書いた。1 は査読の回が 5 回を超えた。2 は引数の誤り、読めないファイル(DESIGN.md を含む)、当てられない直し、読む JSON か材料の形の外れ、想定していない誤り。127 は形の確かめを動かせない。5 は「書く」のファイルが 0 件
 import スキル from '../../共通/scripts/スキル.js';
@@ -26,11 +26,11 @@ const sha = (v) => crypto.createHash('sha256').update(v).digest('hex');
 // 改行の種類だけが違う中身を、査読のあとに変わった中身としないために、apply-fixes.js と同じ形(LF、末尾の "\r" なし)にそろえる
 const lf = (s) => String(s ?? '').replace(/\r\n/g, '\n').replace(/\r$/, '');
 
-// 止まるかを 決まり/make-fix-review.sql に聞き、止まるときは {場所, 理由, 直し方, 終了} を返す。NUL と片方だけのサロゲートは、SQL を通すと欠けるので、私用領域の字に替えて渡し、戻す
+// 止まるかを 決まり/まとめ.sql/make-fix-review.sql に聞き、止まるときは {場所, 理由, 直し方, 終了} を返す。NUL と片方だけのサロゲートは、SQL を通すと欠けるので、私用領域の字に替えて渡し、戻す
 function judge(材料) {
   const { 替える, 戻す } = 字を替える(材料);
   const sent = 替える(材料);
-  const [p] = judgeSync({ rules: path.join(HERE, '決まり/make-fix-review.sql'), inputs: { 材料: { 中身: sent } } }).問題;
+  const [p] = judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/make-fix-review.sql'), inputs: { 材料: { 中身: sent } } }).問題;
   return p && 戻す(p);
 }
 

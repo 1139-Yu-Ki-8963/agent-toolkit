@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 決定の記録が項目「画面に出た部品の見た目」を持つとき、見本の画面の部品の使いみちが、決めた見た目の 10 の欄で描かれ、印が「決めた(画面で測った): <部品の使いみち>」になり、独自のタグの部品も使いみちの見本の部品に当てはめて描かれ、DESIGN.md の Components の規則に見た目の値が入り、確かめが取り違えを見つけることと、項目を持たない決定の記録は今までのとおり動くことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の build-html.mjs、決まり/check-html.sql、find-inputs.mjs、build-html.mjs、decision-record.mjs、make-sample.mjs、sample/決定の記録.json
+// 読むもの: 1 つ上の build-html.mjs、決まり/まとめ.sql/check-html.sql、find-inputs.mjs、build-html.mjs、decision-record.mjs、make-sample.mjs、sample/決定の記録.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';

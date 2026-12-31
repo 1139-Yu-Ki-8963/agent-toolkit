@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: references/一覧を書く.sql(step 8-1)が、突き合わせた結果から、指摘の一覧.json(調べ直しは調べ直しの結果.json)を SARIF 2.1.0 の形で最終の置き場に直接書き、書く前に共通の確かめと引用の確かめで確かめることと、確かめに合わないときは何も書かずに終了コード 1 で止まること、表示用の指摘の配列を一時フォルダに書くこと、呼び出しの誤りが終了コード 2 になることを確かめる
+// 目的: references/まとめ.sql/一覧を書く.sql(step 8-1)が、突き合わせた結果から、指摘の一覧.json(調べ直しは調べ直しの結果.json)を SARIF 2.1.0 の形で最終の置き場に直接書き、書く前に共通の確かめと引用の確かめで確かめることと、確かめに合わないときは何も書かずに終了コード 1 で止まること、表示用の指摘の配列を一時フォルダに書くこと、呼び出しの誤りが終了コード 2 になることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の references/一覧を書く.sql、helper.mjs が流すスクリプト
+// 読むもの: 1 つ上の references/まとめ.sql/一覧を書く.sql、helper.mjs が流すスクリプト
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -119,7 +119,7 @@ test('一時フォルダのファイルが読めないときと引数がない�
   const w = mk();
   const r = round(w);
   assert.equal(writeList(r.tmp).status, 2);
-  const x = run('../../共通/scripts/shared/書き出す.mjs', '../references/一覧を書く.sql');
+  const x = run('../../共通/scripts/shared/書き出す.mjs', '../references/まとめ.sql/一覧を書く.sql');
   assert.equal(x.status, 2);
   assert.match(x.stderr, TWO_LINES);
 });

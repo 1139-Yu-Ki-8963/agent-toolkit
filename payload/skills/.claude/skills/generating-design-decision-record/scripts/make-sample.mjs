@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 架空の画面の見た目の現状調査結果.json と画面のファイルとルールの文書 2 つを持つプロジェクトを書き、このスキルのスクリプトを順に流して(既にある DESIGN.md の読み取り、ルールの文書の読み取り、決まりの取り出しの確かめ、決定の選択の画面、初めの選択のままの架空の選択、決定の記録の組み立て)、結果のフォルダと決定の記録の見本を書く(見本を作るコマンド)。日時と乱数を持たない。テストも writeFixture を使う
 // 引数: "<見本のフォルダ>"
-// 読むもの: scripts/tests/sample/ の button.md、color.md、values-1.json、values-2.json、references/ の 決まりの取り出しの結果.schema.json(read-decisions.mjs 経由)、呼び出す build-choices.mjs、決まり/find-inventory.sql、compose-rules.mjs、write-decisions.mjs などが頭の「読むもの」に書いたもの
+// 読むもの: scripts/tests/sample/ の button.md、color.md、values-1.json、values-2.json、references/ の 決まりの取り出しの結果.schema.json(read-decisions.mjs 経由)、呼び出す build-choices.mjs、決まり/まとめ.sql/find-inventory.sql、compose-rules.mjs、write-decisions.mjs などが頭の「読むもの」に書いたもの
 // 書くもの: <見本のフォルダ>/sample-project/ の下の src/、css/、docs/、design-inventory-results/2026-01-10-0900/画面の見た目の現状調査結果.json、design-decision-results/2026-12-04-1030/(.gitignore、決定の選択.html、決定の選択.json、承認の記録.json)、DESIGN.mdの決定の記録.json。途中のファイルは、環境変数 TMPDIR の下の一時フォルダに書き、終わる前に消す。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は見本を書いた。1 は見本の途中のスクリプトが失敗した。2 は呼び出しの誤り
 import スキル from '../../共通/scripts/スキル.js';
@@ -137,8 +137,8 @@ export function saveProposed(tmp, result, date = '2026-12-04') {
   return selection;
 }
 
-// 見本を作る途中で止めるかと、終了コード、文は 決まり/見本の止まり.sql が決める。止めないときは undefined
-const judgeStop = (事実) => judgeSync({ rules: path.join(HERE, '決まり/見本の止まり.sql'), inputs: { 事実: { 中身: 事実 } }, 守る: ['事実'] }).問題[0];
+// 見本を作る途中で止めるかと、終了コード、文は 決まり/まとめ.sql/見本の止まり.sql が決める。止めないときは undefined
+const judgeStop = (事実) => judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/見本の止まり.sql'), inputs: { 事実: { 中身: 事実 } }, 守る: ['事実'] }).問題[0];
 
 // ルールの文書(docs/ の下)を、step 3-2 と step 4-1 と同じ順のスクリプトで読み、一時フォルダに rule-<番号>.json、source-<番号>.json、振り分け-<番号>.json、values-<番号>.json を書く。失敗したスクリプトの標準エラーの 1 行を返す(成功なら null)。
 // overrides は、文書の名前ごとの、values-<番号>.json の中身(テストが、見本と違う値を使うときだけ渡す)。
@@ -151,7 +151,7 @@ export function readRuleDocuments(out, tmp, docs = ['button', 'color'], override
   // ルールの文書の 1 件ごとの出典の手順は、決まり/順に動かす.json の行 read-rule-documents と同じ引数で実行する
   const steps = JSON.parse(fs.readFileSync(path.join(HERE, '決まり/順に動かす.json'), 'utf8'))['read-rule-documents'].件ごと.動かす.filter(([, a]) => a[0] !== '--雛形のページ');
   const fill = (args, v) => args.map((a) => a.replace(/\{\{(.+?)\}\}/g, (m, k) => v[k]));
-  let r = run('../../共通/scripts/shared/書き出す.mjs', ['決まり/read-existing-design.sql', `プロジェクト:=${out}`, `一時:=${tmp}`]);
+  let r = run('../../共通/scripts/shared/書き出す.mjs', ['決まり/まとめ.sql/read-existing-design.sql', `プロジェクト:=${out}`, `一時:=${tmp}`]);
   if (!r.ok) return r.why;
   for (const [i, name] of docs.entries()) {
     const n = i + 1;

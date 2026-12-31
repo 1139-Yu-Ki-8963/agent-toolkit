@@ -7,7 +7,7 @@ import { judgeSync } from '../確かめる.mjs';
 import { SHARED, SKILLS, node, put, skillOf, tmp } from './部品.mjs';
 
 const name = skillOf('テスト仕様書/画面.json');
-for (const f of ['画面.sql', '画面.html', '画面.css', '形だけ.sql', '種類の既定.md', '観点表の既定.md']) skillOf(`テスト仕様書/${f}`);
+for (const f of ['まとめ.sql/画面.sql', '画面.html', '画面.css', 'まとめ.sql/形だけ.sql', '種類の既定.md', '観点表の既定.md']) skillOf(`テスト仕様書/${f}`);
 const tests = path.join(SKILLS, 'designing-black-box-test-cases', 'scripts', 'tests');
 const sample = path.join(tests, '見本の JSON', 'テストケース-単体.json');
 const read = () => JSON.parse(fs.readFileSync(sample, 'utf8'));
@@ -25,7 +25,7 @@ test('テスト仕様書/画面.json: 件数を表示し、同じ中身は 3、�
   assert.equal(fs.readFileSync(out, 'utf8'), 'old');
 });
 
-test('テスト仕様書/画面.sql: すべてのテストケースの ID と確かめることが HTML に入る', (t) => {
+test('テスト仕様書/まとめ.sql/画面.sql: すべてのテストケースの ID と確かめることが HTML に入る', (t) => {
   const d = tmp(t), j = read(), out = path.join(d, 'a.html');
   j.確かめる範囲 = '目印<b>の文';
   const r = make(skill, put(d, 'a.json', j), out);
@@ -56,8 +56,8 @@ test('テスト仕様書/画面.css: 隠した行と画面を見せない決ま�
   for (const rule of ['.side[hidden]{display:none}', '.item[hidden],.grp[hidden]{display:none}', '.view[hidden]{display:none}']) assert.ok(html.indexOf(rule) > common, rule);
 });
 
-test('テスト仕様書/形だけ.sql: 形に合う JSON には問題を追加しない', () => {
-  const rules = path.join(skill, 'scripts', 'shared', 'テスト仕様書', '形だけ.sql');
+test('テスト仕様書/まとめ.sql/形だけ.sql: 形に合う JSON には問題を追加しない', () => {
+  const rules = path.join(skill, 'scripts', 'shared', 'テスト仕様書', 'まとめ.sql/形だけ.sql');
   const schema = path.join(skill, 'references', 'テストケースの JSON の形.schema.json');
   const r = judgeSync({ rules, schemas: { 中身: schema }, inputs: { 中身: { パス: sample } } });
   assert.deepEqual(r.問題, []);

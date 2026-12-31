@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: references/勧める案を足す.sql(書き出す.mjs で実行)が、決めてもらう指摘の結果に 勧める案 と 勧める理由 を一覧の JSON へ書き足し(形の確かめに合う)、最後の行に件数の JSON を出して終了コード 0 になることと、勧める案.json がないときと引数がないときに終了コード 2 と標準エラーの 2 行で止まることを確かめる
+// 目的: references/まとめ.sql/勧める案を足す.sql(書き出す.mjs で実行)が、決めてもらう指摘の結果に 勧める案 と 勧める理由 を一覧の JSON へ書き足し(形の確かめに合う)、最後の行に件数の JSON を出して終了コード 0 になることと、勧める案.json がないときと引数がないときに終了コード 2 と標準エラーの 2 行で止まることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: references/勧める案を足す.sql、helper.mjs が流すスクリプト
+// 読むもの: references/まとめ.sql/勧める案を足す.sql、helper.mjs が流すスクリプト
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -54,7 +54,7 @@ test('勧める案.json がないときは、終了コード 2 と標準エラ�
 });
 
 test('引数がないときは、終了コード 2 と標準エラーの 2 行', () => {
-  const x = run('../../共通/scripts/shared/書き出す.mjs', '../references/勧める案を足す.sql');
+  const x = run('../../共通/scripts/shared/書き出す.mjs', '../references/まとめ.sql/勧める案を足す.sql');
   assert.equal(x.status, 2);
   assert.match(x.stderr, TWO_LINES);
 });

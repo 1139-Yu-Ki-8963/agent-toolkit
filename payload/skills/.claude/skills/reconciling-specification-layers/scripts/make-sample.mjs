@@ -48,9 +48,9 @@ function check(root, dest, options) {
   edit(root, 'docs/基本設計/1_貸出.md', '冊数を確かめる', '冊数と延滞を確かめる');
   edit(root, last, REMOVED_ROW, '');
   for (const [name, x] of Object.entries(reconcile(root, dest))) {
-    // 止まるか、終了コード、文は 決まり/見本の先の確かめ.sql が決める
+    // 止まるか、終了コード、文は 決まり/まとめ.sql/見本の先の確かめ.sql が決める
     const 値 = { 子: name, 終了: String(x.status), 文: String(x.stderr || x.stdout).trim() };
-    const { 問題: [p] } = judgeSync({ rules: fileURLToPath(new URL('./決まり/見本の先の確かめ.sql', import.meta.url)), inputs: Object.fromEntries(Object.entries(値).map(([k, v]) => [k, { 値: v }])), 守る: Object.keys(値) });
+    const { 問題: [p] } = judgeSync({ rules: fileURLToPath(new URL('./決まり/まとめ.sql/見本の先の確かめ.sql', import.meta.url)), inputs: Object.fromEntries(Object.entries(値).map(([k, v]) => [k, { 値: v }])), 守る: Object.keys(値) });
     if (p) return stop(p.終了, p.理由, p.直し方);
   }
   return 0;
@@ -58,8 +58,8 @@ function check(root, dest, options) {
 function make(tmp) {
   const base = path.resolve(out);
   const dest = path.join(base, '仕様管理');
-  // 止まるかと文は 決まり/見本の先の確かめ.sql が決める
-  const { 問題: [p] } = judgeSync({ rules: fileURLToPath(new URL('./決まり/見本の先の確かめ.sql', import.meta.url)), inputs: { 先: { 値: dest }, あるか: { 値: fs.existsSync(dest) ? '1' : '0' } } });
+  // 止まるかと文は 決まり/まとめ.sql/見本の先の確かめ.sql が決める
+  const { 問題: [p] } = judgeSync({ rules: fileURLToPath(new URL('./決まり/まとめ.sql/見本の先の確かめ.sql', import.meta.url)), inputs: { 先: { 値: dest }, あるか: { 値: fs.existsSync(dest) ? '1' : '0' } } });
   if (p) return stop(p.終了, p.理由, p.直し方);
   const code = check(path.join(tmp, 'project'), dest, {});
   if (code) return code;
@@ -69,7 +69,7 @@ function make(tmp) {
   if (otherCode) return otherCode;
   put(base, '総合テストが対象外/仕様管理票.html', fs.readFileSync(path.join(other, '仕様管理票.html'), 'utf8'));
   const [, needs, total] = /要確認 ([0-9]+) 件\(仕様 ([0-9]+) 件\)/.exec(fs.readFileSync(path.join(dest, '仕様管理票.html'), 'utf8'));
-  put(base, '検査の結果の表示.txt', execFileSync(process.execPath, [fileURLToPath(new URL('../../共通/scripts/shared/書き出す.mjs', import.meta.url)), '決まり/表示の結果.sql', '先:=<作業フォルダ>/仕様管理', `要確認:=${needs}`, `仕様:=${total}`], { encoding: 'utf8' }));
+  put(base, '検査の結果の表示.txt', execFileSync(process.execPath, [fileURLToPath(new URL('../../共通/scripts/shared/書き出す.mjs', import.meta.url)), '決まり/まとめ.sql/表示の結果.sql', '先:=<作業フォルダ>/仕様管理', `要確認:=${needs}`, `仕様:=${total}`], { encoding: 'utf8' }));
   console.log(`見本を ${dest} に書いた`);
   return 0;
 }

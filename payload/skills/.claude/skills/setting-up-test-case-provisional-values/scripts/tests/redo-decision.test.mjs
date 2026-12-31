@@ -98,7 +98,7 @@ test("決め直した値が、新しい版の JSON と HTML と決めた記録�
   assert.equal(valueOf(list, 4)["前の値"], "「年齢を入れてください」");
   assert.equal(valueOf(list, 4)["由来"], "今回の答え");
   assert.equal(list["決めた値"].filter((v) => v["仮の番号"] === 4).length, 1);
-  assert.match(ok("../../共通/scripts/shared/書き出す.mjs", "決まり/決めた値の表示.sql", `一覧=${join(r.tmp, "決めた値の一覧.json")}`).out, /- 前の値: 「年齢を入れてください」\n- 新しい値: 「年齢は数字で入れてください」/);
+  assert.match(ok("../../共通/scripts/shared/書き出す.mjs", "決まり/まとめ.sql/決めた値の表示.sql", `一覧=${join(r.tmp, "決めた値の一覧.json")}`).out, /- 前の値: 「年齢を入れてください」\n- 新しい値: 「年齢は数字で入れてください」/);
   assert.match(ask(r.tmp, [4])["質問の文の一覧"][0]["質問の文"], /今回の新しい値: 「年齢は数字で入れてください」/);
   ok("../../共通/scripts/shared/HTMLを作る.mjs", join(scripts, "..", "assets", "仮の材料.json"), join(r.tmp, "仮ごとの材料の一覧.json"), join(r.tmp, "答えを見る.html"), "--yes");
   const page = readFileSync(join(r.tmp, "答えを見る.html"), "utf8");

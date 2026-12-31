@@ -163,7 +163,7 @@ function verifyEdits(orig, next, edits) {
   // 直しの位置は UTF-16 の数なので、NUL とサロゲートを 1 単位ずつ別の字に替えて、SQL の字の数とそろえる
   const { 替える: one } = 字を替える([orig, next, ...edits.map(e => e.text)], /[\0\uD800-\uDFFF]/g);
   const made = { 元: one(orig).split('\n'), 後: one(next).split('\n'), 直し: edits.map(e => ({ 始: e.start, 終: e.end, 字: one(e.text) })) };
-  const bad = judgeSync({ rules: path.join(__dirname, '決まり/check-switch-edits.sql'), made }).問題;
+  const bad = judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/check-switch-edits.sql'), made }).問題;
   if (bad.length) throw new Error(bad[0].理由);
 }
 
@@ -175,7 +175,7 @@ function readJson(p, what) {
     throw new Stop(bad.理由, bad.直し方, undefined, bad.終了);
   }
 }
-// 読めなくても止めない JSON。読んだ中身を使うかは、決まり/check-switch-build.sql が決める
+// 読めなくても止めない JSON。読んだ中身を使うかは、決まり/まとめ.sql/check-switch-build.sql が決める
 function readOptional(p, stage, none) {
   let data, error = null;
   try { data = JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { error = e.message.split('\n')[0]; }
@@ -415,12 +415,12 @@ async function buildNoProject(ev, text, ctx) {
 }
 
 // ---- 全体 ----
-// 合否と止まる文は、決まり 決まり/check-switch-build.sql が決める。問題があれば { 場所, 理由 }、なければ null を返す。
+// 合否と止まる文は、決まり 決まり/まとめ.sql/check-switch-build.sql が決める。問題があれば { 場所, 理由 }、なければ null を返す。
 function judgeBuild(stage, facts) {
   // NUL と片方だけのサロゲートは SQL を通すと別の字になるので、文にない私用領域の字に替えて渡す
   const { 替える, 戻す } = 字を替える(facts);
   const sent = 替える(facts);
-  const { 問題: [bad], 出す物 } = judgeSync({ rules: path.join(__dirname, '決まり/check-switch-build.sql'), made: { 段: stage, 事実: sent } });
+  const { 問題: [bad], 出す物 } = judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/check-switch-build.sql'), made: { 段: stage, 事実: sent } });
   if (!bad) return 出す物.結果 ? { 結果: 出す物.結果 } : null;
   return { 場所: bad.場所, 理由: 戻す(bad.理由), 直し方: bad.直し方, 終了: bad.終了 };
 }
@@ -452,7 +452,7 @@ async function run(opts) {
   const swPath = path.join(path.resolve(cwd, destDisp), 'worst-case-switch.js');
   const sw = readJson(path.join(tmp, 'switch.json'), 'switch.json');
 
-  // 記入の確かめ(形、根拠、そのほかの確かめ。外れの回数は 決まり/check-facts.sql が数える)
+  // 記入の確かめ(形、根拠、そのほかの確かめ。外れの回数は 決まり/まとめ.sql/check-facts.sql が数える)
   const hasProject = target.project === 'プロジェクトがある';
   const dataFileAbs = hasProject && target.dataFile ? path.resolve(cwd, target.dataFile) : null;
   const dataText = dataFileAbs ? fs.readFileSync(dataFileAbs, 'utf8') : '';
@@ -463,7 +463,7 @@ async function run(opts) {
   const form = dataForm(hasProject, dataFileAbs || '', dataHasModule);
   // 外れ、進展がない、決まらないのときは、終了コードと頭の語の行で返す。合格のときは null。
   const checkSwitch = more => {
-    const c = spawnSync(process.execPath, [path.join(__dirname, '../../共通/scripts/shared/書き出す.mjs'), path.join(__dirname, '決まり/check-facts.sql'), '種類:=switch', '記入:=' + path.join(tmp, 'switch.json'), 'tmp:=' + tmp, 'base:=' + cwd, more], { encoding: 'utf8' });
+    const c = spawnSync(process.execPath, [path.join(__dirname, '../../共通/scripts/shared/書き出す.mjs'), path.join(__dirname, '決まり/まとめ.sql/check-facts.sql'), '種類:=switch', '記入:=' + path.join(tmp, 'switch.json'), 'tmp:=' + tmp, 'base:=' + cwd, more], { encoding: 'utf8' });
     if (![0, 1, 6].includes(c.status)) throw new Error((c.stderr || '').split('\n')[0]);
     return c.status === 0 ? null : { code: judgeBuild('記入の結果', { 出力: c.stdout })?.終了 ?? 0, out: c.stdout.split('\n').filter(Boolean) };
   };

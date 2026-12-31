@@ -132,6 +132,9 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 <script>
 {{THEME_JS}}
 </script>
+<script>
+{{COPY_JS}}
+</script>
 </head>
 <body>
 <div class="layout">
@@ -172,15 +175,6 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   fields.forEach((f) => { f.addEventListener('input', changed); f.addEventListener('change', changed); });
   fill();
 
-  const legacyCopy = (text) => {
-    const area = document.createElement('textarea');
-    area.value = text;
-    document.body.appendChild(area);
-    area.select();
-    const ok = document.execCommand('copy');
-    area.remove();
-    return ok;
-  };
   document.querySelectorAll('[data-copy]').forEach((button) => {
     button.addEventListener('click', async () => {
       const target = document.getElementById(button.dataset.copy);
@@ -190,10 +184,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
         status.textContent = missing.map((name) => '「' + name + '」').join('') + 'を入れてから、コピーしてください';
         return;
       }
-      const text = target.textContent;
-      let ok = false;
-      try { await navigator.clipboard.writeText(text); ok = true; } catch { ok = legacyCopy(text); }
-      status.textContent = ok ? 'コピーしました' : 'コピーできません';
+      status.textContent = await SO.copy(target.textContent) ? 'コピーしました' : 'コピーできません';
     });
   });
 })();

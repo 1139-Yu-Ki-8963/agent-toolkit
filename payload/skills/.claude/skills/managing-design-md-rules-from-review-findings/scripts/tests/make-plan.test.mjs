@@ -15,7 +15,7 @@ import { HERE, SKILL_DIR, applyPlansToRecord, parseDesignMd } from '../common.mj
 // 決まりが書く案と、表示の「機械へ移せない単位」を返す。問題の行があるときは、その理由を投げる
 function buildPlans({ sorted, judged, record, design }) {
   const 値 = Object.fromEntries(['プロジェクト', '記録の置き場', '仕分け', '判断', '結果'].map((n) => [n, { 値: '/x' }]));
-  const r = judgeSync({ rules: `${HERE}/決まり/書き戻しの案.sql`, inputs: { スキルのフォルダ: { 値: SKILL_DIR }, ...値, 入力: { 中身: { 決定: record, 設計: design, 回: [{ 日時: '2026-12-20T09:00' }], 仕分け: sorted, 判断: judged } } } });
+  const r = judgeSync({ rules: `${HERE}/決まり/まとめ.sql/書き戻しの案.sql`, inputs: { スキルのフォルダ: { 値: SKILL_DIR }, ...値, 入力: { 中身: { 決定: record, 設計: design, 回: [{ 日時: '2026-12-20T09:00' }], 仕分け: sorted, 判断: judged } } } });
   if (r.問題.length) throw new Error(r.問題[0].理由);
   return { plans: r.出す物.書く[0].json.案, unmovable: JSON.parse(r.出す物.表示[0]).機械へ移せない単位 };
 }

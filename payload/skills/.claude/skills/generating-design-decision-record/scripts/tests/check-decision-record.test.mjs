@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり/check-decision-record.sql が、見本の決定の記録で終了コード 0 を返し、項目の食い違いと、状態が新規か版更新のルールの文書の強さの語を持つ行が記録の文にないことを見つけて終了コード 1 と中止の 2 行を返し、引数の誤りで 2 になることを確かめる
+// 目的: 決まり/まとめ.sql/check-decision-record.sql が、見本の決定の記録で終了コード 0 を返し、項目の食い違いと、状態が新規か版更新のルールの文書の強さの語を持つ行が記録の文にないことを見つけて終了コード 1 と中止の 2 行を返し、引数の誤りで 2 になることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の 決まり/check-decision-record.sql、shared/書き出す.mjs と make-sample.mjs
+// 読むもの: 1 つ上の 決まり/まとめ.sql/check-decision-record.sql、shared/書き出す.mjs と make-sample.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -17,7 +17,7 @@ import { writePlace } from '../read-decisions.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', '../../共通/scripts/shared', '書き出す.mjs');
-const RULES = [script, '決まり/check-decision-record.sql'];
+const RULES = [script, '決まり/まとめ.sql/check-decision-record.sql'];
 const sampleScript = path.join(here, '..', 'make-sample.mjs');
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-decision-record-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));

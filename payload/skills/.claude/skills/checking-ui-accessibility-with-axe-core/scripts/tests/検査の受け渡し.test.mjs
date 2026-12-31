@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり/検査の受け渡し.sql と、それを呼ぶ decide-inputs.mjs の部品が、読めない JSON と、形に合わない JSON と、確かめる道具がないときを別の理由で止め、合う JSON を返し、想定していない失敗でも 2 行の標準エラーを出すかを確かめる
+// 目的: 決まり/まとめ.sql/検査の受け渡し.sql と、それを呼ぶ decide-inputs.mjs の部品が、読めない JSON と、形に合わない JSON と、確かめる道具がないときを別の理由で止め、合う JSON を返し、想定していない失敗でも 2 行の標準エラーを出すかを確かめる
 // 引数: なし
-// 読むもの: ../決まり/検査の受け渡し.sql、../decide-inputs.mjs、../../references/書いた結果の記録.schema.json。これらが読む references/ と assets/ の形のファイルと部品を含む
+// 読むもの: ../決まり/まとめ.sql/検査の受け渡し.sql、../decide-inputs.mjs、../../references/書いた結果の記録.schema.json。これらが読む references/ と assets/ の形のファイルと部品を含む
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';

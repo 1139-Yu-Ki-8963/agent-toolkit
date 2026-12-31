@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり/部品の候補の確かめ.sql が、部品の候補の JSON の形の違いと、引用がそのファイルのその行にない候補を、終了コード 1 と直し方つきの標準エラーで止め、名前の根拠から名前を作り、集めた部品と重なる候補を外し、残った候補に番号を付けることと、「決まらない」があるとき、画面の見た目の現状調査結果.json が形に合わないとき、引数が足りないときに、終了コード 2 で止まることを確かめる
+// 目的: 決まり/まとめ.sql/部品の候補の確かめ.sql が、部品の候補の JSON の形の違いと、引用がそのファイルのその行にない候補を、終了コード 1 と直し方つきの標準エラーで止め、名前の根拠から名前を作り、集めた部品と重なる候補を外し、残った候補に番号を付けることと、「決まらない」があるとき、画面の見た目の現状調査結果.json が形に合わないとき、引数が足りないときに、終了コード 2 で止まることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の 決まり/部品の候補の確かめ.sql、部品の候補の補助.mjs
+// 読むもの: 1 つ上の 決まり/まとめ.sql/部品の候補の確かめ.sql、部品の候補の補助.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -30,7 +30,7 @@ const listOf = (...pairs) => ({
   候補: pairs.map(([c]) => c),
   名前の根拠: pairs.flatMap(([c, evidence]) => (evidence ?? goodEvidence.map((e) => [e.行, e.引用])).map(([行, 引用]) => ({ ファイル: c.ファイル, 候補の行: c.行, 行, 引用 }))),
 });
-const check = (f, options) => rule('決まり/部品の候補の確かめ.sql', '候補', [`候補:=${f}`, `プロジェクト:=${project}`, `結果:=${results}`], options);
+const check = (f, options) => rule('決まり/まとめ.sql/部品の候補の確かめ.sql', '候補', [`候補:=${f}`, `プロジェクト:=${project}`, `結果:=${results}`], options);
 const run = (data) => {
   const f = path.join(tmp, '部品の候補.json');
   fs.writeFileSync(f, JSON.stringify(Array.isArray(data) ? data : { 名前の根拠: [], 決まらない: [], ...data }));
@@ -58,7 +58,7 @@ const nameFrom = (quotes) => {
   fs.writeFileSync(path.join(project, 'a.js'), `x ${quotes.join(' ')}\n`);
   const f = path.join(tmp, '名前の候補.json');
   fs.writeFileSync(f, JSON.stringify({ 決まらない: [], ...listOf([{ ファイル: 'a.js', 行: 1, 引用: 'x', 部品と見た理由: 'x' }, quotes.map((q) => [1, q])]) }));
-  const r = judge('決まり/部品の候補の確かめ.sql', { 動作: '候補', 候補: f, プロジェクト: project, 結果: results });
+  const r = judge('決まり/まとめ.sql/部品の候補の確かめ.sql', { 動作: '候補', 候補: f, プロジェクト: project, 結果: results });
   return r.問題.length ? { 誤り: r.問題[0].理由 } : { 名前: r.出す物.書く[0].json.外した候補[0].名前 };
 };
 test('名前は、引用の決まった文字だけから作り、1 つに決まらない引用は誤りにする', () => {
@@ -149,5 +149,5 @@ test('画面の見た目の現状調査結果.json が形のファイルに合�
 });
 
 test('引数が足りないときは、終了コード 2', () => {
-  assert.equal(rule('決まり/部品の候補の確かめ.sql', '候補', []).status, 2);
+  assert.equal(rule('決まり/まとめ.sql/部品の候補の確かめ.sql', '候補', []).status, 2);
 });

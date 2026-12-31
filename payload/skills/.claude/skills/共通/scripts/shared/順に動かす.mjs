@@ -8,7 +8,7 @@
 // 引数の「値を取る旗」: {旗: 値の名前}。これがある行は、旗と値を取る旗だけを受け、ほかは誤り。「重ねない」は同じ旗の 2 回目と値のない旗を誤りにする。「要る」の値は空なら誤り
 // 行の「件ごと」: 引数の「残り」に入った件ごとに「動かす」の [スクリプト, 引数, 出力の JSON を持つか] を順に動かし、「飛ばす終了」でその件を終える。ほかの 0 でない終了コードは中止。最後に {欄: [行…]} を出す
 // 引数の「末尾の組」: 並びのあとに {旗} {値} の組を 1 つだけ受ける(値の名前は旗から -- を除いた字)
-// 手順の {形を確かめて読む: 値の名前, パス, 形, 次}: references/<形>.schema.json を確かめて読む(合否と止まる文は、このファイルと同じフォルダの 順に動かすの受け渡し.sql)。{もし: {欄が空でない: [値の名前, 欄]}} で配列の欄を見る
+// 手順の {形を確かめて読む: 値の名前, パス, 形, 次}: references/<形>.schema.json を確かめて読む(合否と止まる文は、このファイルと同じフォルダの まとめ.sql/順に動かすの受け渡し.sql)。{もし: {欄が空でない: [値の名前, 欄]}} で配列の欄を見る
 // 引数の項の {JSONで: 値の名前, 前}: 値(残りの配列など)を JSON の文にして、前の字を付けて 1 つの引数にする
 // 手順の {置く, 絶対: 道} は絶対パスにする。{動かす} の欄「実行するフォルダ」は、子のプロセスのカレントのフォルダ
 // 手順: {もし: 条件, する: [手順…]} / {あれば: パス, する} / {止める: 止め方}(止め方の「後の文」は、写した標準エラーのあとに出す) / {JSONを読む, パス, 読めないとき} / {置く, 欄: [JSON の値, 欄], nullなら: 止め方(JSON が null のとき)} / {置く, 結ぶ: [道…]} / {足す, 末尾の改行を除く, から} / {足したものを出す} /
@@ -23,7 +23,7 @@
 //   表の step を順に動かし、表にない番号(SKILL.md の step)か中止で止まって、標準出力に {"次の step", "値", "実行したコマンド", "表示"} を出す。値は <一時フォルダ>/手順の進め方の値.json に持つ。
 //   値が [ か { で始まるときは JSON として読む。値が空のときは、その値を捨てる。終了コードは 0(SKILL.md の step で止まった)、1(中止)、2(呼び出しの誤り、値が足りない)
 //   流れの欄: 差し替え(テストで動かすスクリプトのスキルのフォルダを差し替える環境変数) / 上限(step の数) / 一時フォルダの step / JSON(全体 か 最後の行) / 読む物(想定外の誤りの文) /
-//     実行するフォルダの値(値の名前。そのフォルダで動かし、出力に「フォルダ」を足す) / 値の形(受け渡し は 順に動かすの受け渡し.sql、json-files は同じスキルの部品で、値のファイルの形を確かめる) /
+//     実行するフォルダの値(値の名前。そのフォルダで動かし、出力に「フォルダ」を足す) / 値の形(受け渡し は まとめ.sql/順に動かすの受け渡し.sql、json-files は同じスキルの部品で、値のファイルの形を確かめる) /
 //     呼び出しの誤りに 2 行を足す / 問題を読む(標準出力の JSON の「問題」を中止の文にする) / step
 //   step の欄: 動かす / 名前(中止の文で出す名前) / 必要(値がないと終了コード 2) / 引数 / 次 / 決める
 //   引数の 1 つ: 文({{tmp}} {{t:一時フォルダの下}} {{skill}} {{skill:スキルの下}} {{step}} {{必要:値}} {{入力:値。なければ確定した入力.json}}) / {値, どれか} / {値の配列, 欄} /
@@ -91,14 +91,14 @@ function stop(how) {
   process.exit(Number.isInteger(code) ? code : 1);
 }
 
-// 合否と止まる文は 順に動かすの受け渡し.sql が決め、ここは事実を渡す。止めるときは {理由, 直し方, 終了, 行}、通すときは null
+// 合否と止まる文は まとめ.sql/順に動かすの受け渡し.sql が決め、ここは事実を渡す。止めるときは {理由, 直し方, 終了, 行}、通すときは null
 // NUL と片方だけのサロゲートは、SQL を通すと変わるので、材料にない私用領域の字に替えて渡し、戻った字で元に戻す
 async function loadJudge() {
   const { judgeSync, 字を替える } = await import('./確かめる.mjs');
   return (material) => {
     const { 替える, 戻す } = 字を替える(material);
     const sent = 替える(material);
-    const { 問題: found, 出す物 } = judgeSync({ rules: path.join(HERE, '順に動かすの受け渡し.sql'), inputs: { 材料: { 中身: sent } } });
+    const { 問題: found, 出す物 } = judgeSync({ rules: path.join(HERE, 'まとめ.sql/順に動かすの受け渡し.sql'), inputs: { 材料: { 中身: sent } } });
     // ビュー「問題」は、形の確かめの行と、手順と流れの行(ビュー「手順の問題」)の両方を持つ
     const p = found[0];
     if (!p) return null;
@@ -245,7 +245,7 @@ for (const s of list) {
   if (s.もし) { if (holds(s.もし)) run(s.する); continue; }
   if (s.止める) stop(s.止める);
   if (s.形を確かめて読む) { v[s.形を確かめて読む] = checkedJson.read(fill(s.パス), s.形, s.次); continue; }
-  if (s.あれば !== undefined) { if (fs.existsSync(fill(s.あれば))) run(s.する); continue; }
+  if (s.あれば !== undefined) { if (スキル.exists(fill(s.あれば))) run(s.する); continue; }
   if (s.JSONを読む) { let ok = 1; try { v[s.JSONを読む] = JSON.parse(fs.readFileSync(fill(s.パス), 'utf8')); } catch (e) { readFailed(e); ok = 0; } if (ask({ 種: 'JSONを読む', 読めた: ok })) stop(s.読めないとき); continue; }
   if (s.置く && s.欄) { if (s.nullなら && ask({ 種: 'nullなら', 型: v[s.欄[0]] === null ? 'null' : typeof v[s.欄[0]] })) stop(s.nullなら); const x = v[s.欄[0]]?.[s.欄[1]]; v[s.置く] = typeof x === 'string' ? x : ''; continue; }
   if (s.置く && s.結ぶ) { v[s.置く] = path.join(...s.結ぶ.map(fill)); continue; }
@@ -267,9 +267,9 @@ for (const s of list) {
     v[s.取る] = s.削る ? got.trim() : got;
     continue;
   }
-  if (s.読む) { try { v[s.読む] = fs.readFileSync(fill(s.パス), 'utf8'); } catch (e) { readFailed(e); stop(s.読めないとき); } continue; }
-  if (s.ある !== undefined) { if (!fs.existsSync(fill(s.ある))) stop(s.でないとき); continue; }
-  if (s.ない !== undefined) { if (ask({ 種: 'ない', ある: fs.existsSync(fill(s.ない)) ? 1 : 0 })) stop(s.でないとき); continue; }
+  if (s.読む) { try { v[s.読む] = スキル.read(fill(s.パス), 'utf8'); } catch (e) { readFailed(e); stop(s.読めないとき); } continue; }
+  if (s.ある !== undefined) { if (!スキル.exists(fill(s.ある))) stop(s.でないとき); continue; }
+  if (s.ない !== undefined) { if (ask({ 種: 'ない', ある: スキル.exists(fill(s.ない)) ? 1 : 0 })) stop(s.でないとき); continue; }
   if (s.空でない !== undefined) { const p = fill(s.空でない); const has = fs.existsSync(p); if (ask({ 種: '空でない', ある: has ? 1 : 0, 大きさ: has ? fs.statSync(p).size : null })) stop(s.でないとき); continue; }
   if (s.フォルダを作る !== undefined) { fs.mkdirSync(path.dirname(fill(s.フォルダを作る)), { recursive: true }); continue; }
   if (s.動かす) {

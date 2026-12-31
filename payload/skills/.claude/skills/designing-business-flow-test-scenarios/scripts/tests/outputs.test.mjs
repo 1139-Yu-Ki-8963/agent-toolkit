@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 // 最終出力の確かめは、共有の 1 本(../共通/scripts/shared/)を呼ぶ。指摘は標準出力の JSON に出る
 function finalCheck(cwd, skillMd, work, ...pairs) {
   const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'shared');
-  const r = spawnSync(process.execPath, [path.join(dir, '確かめる.mjs'), path.join(dir, '最終出力.sql'), `skill:=${skillMd}`, `作業:=${work}`, ...pairs.map((p) => `埋:${p.replace('=', ':=')}`)], { encoding: 'utf8', cwd });
+  const r = spawnSync(process.execPath, [path.join(dir, '確かめる.mjs'), path.join(dir, 'まとめ.sql/最終出力.sql'), `skill:=${skillMd}`, `作業:=${work}`, ...pairs.map((p) => `埋:${p.replace('=', ':=')}`)], { encoding: 'utf8', cwd });
   return { status: r.status, stdout: r.stdout, stderr: `${r.stdout}${r.stderr}` };
 }
 
@@ -52,11 +52,11 @@ for (const stage of ['結合', '総合']) {
     assert.equal(r.status, 0, r.stderr);
     r = spawnSync(process.execPath, command(jsonPath), { encoding: 'utf8', cwd: skill });
     assert.equal(r.status, 0, r.stderr);
-    r = node('../../共通/scripts/shared/書き出す.mjs', ['決まり/シナリオの決まり.sql', `対象=${jsonPath}`]);
+    r = node('../../共通/scripts/shared/書き出す.mjs', ['決まり/まとめ.sql/シナリオの決まり.sql', `対象=${jsonPath}`]);
     assert.equal(r.status, 0, r.stderr);
     r = node('../../共通/scripts/shared/HTMLを作る.mjs', [path.join(skill, 'assets', 'シナリオの画面.json'), jsonPath, htmlPath]);
     assert.equal(r.status, 0, r.stderr);
-    r = node('../../共通/scripts/shared/確かめる.mjs', [path.join(skill, 'scripts', '決まり/check-html-written.sql'), 'ファイル:=' + htmlPath]);
+    r = node('../../共通/scripts/shared/確かめる.mjs', [path.join(skill, 'scripts', '決まり/まとめ.sql/check-html-written.sql'), 'ファイル:=' + htmlPath]);
     assert.equal(r.status, 0, r.stderr);
     assert.deepEqual(fs.readdirSync(out).sort(), [`シナリオ-${stage}.html`, `シナリオ-${stage}.json`]);
     assert.ok(!fs.existsSync(path.join(out, `テストケース-${stage}.json`)));

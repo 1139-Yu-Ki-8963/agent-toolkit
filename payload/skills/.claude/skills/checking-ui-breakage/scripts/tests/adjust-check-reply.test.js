@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり 決まり/adjust-check-reply.sql が、返り値の形の外れと、記録の 2 回続いた外れで中止し、記録の 1 回目の外れで「記録の外れ」と次に伝えることを残し、合格の返り値を止まった段ごとの道にし、不合格の返り値を同じ失敗が続いた回数で「続け方を聞く」か「やり直す」にし、判断の材料を作るかを確かめる。
+// 目的: 決まり 決まり/まとめ.sql/adjust-check-reply.sql が、返り値の形の外れと、記録の 2 回続いた外れで中止し、記録の 1 回目の外れで「記録の外れ」と次に伝えることを残し、合格の返り値を止まった段ごとの道にし、不合格の返り値を同じ失敗が続いた回数で「続け方を聞く」か「やり直す」にし、判断の材料を作るかを確かめる。
 // 引数: なし(node --test で実行する)
-// 読むもの: ../決まり/adjust-check-reply.sql、../決まり/adjust-check-notes.sql
+// 読むもの: ../決まり/まとめ.sql/adjust-check-reply.sql、../決まり/まとめ.sql/adjust-check-notes.sql
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格、1 は不合格あり
 'use strict';
@@ -13,7 +13,7 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const RUN = [path.join(__dirname, '..', '../../共通/scripts/shared', '書き出す.mjs'), '決まり/adjust-check-reply.sql'];
+const RUN = [path.join(__dirname, '..', '../../共通/scripts/shared', '書き出す.mjs'), '決まり/まとめ.sql/adjust-check-reply.sql'];
 const root = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-adjust-reply-test-'));
 test.after(() => fs.rmSync(root, { recursive: true, force: true }));
 let n = 0;

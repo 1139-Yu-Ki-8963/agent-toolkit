@@ -25,8 +25,8 @@ const FINGERPRINT = 'uiBreakage/v1';
 const sha = (x) => crypto.createHash('sha256').update(x).digest('hex');
 const posix = (p) => p.split(path.sep).join('/');
 const readJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
-// 根拠の行の合否と理由は、決まり 決まり/check-findings-login.sql が決める。
-const judgeLogin = (stage, facts) => judgeStage('決まり/check-findings-login.sql', stage, facts);
+// 根拠の行の合否と理由は、決まり 決まり/まとめ.sql/check-findings-login.sql が決める。
+const judgeLogin = (stage, facts) => judgeStage('決まり/まとめ.sql/check-findings-login.sql', stage, facts);
 
 // 種類と要素だけから指紋を作る。同じ組が 2 つ以上あるときは、出た順の番号で分ける。
 function fingerprints(items) {

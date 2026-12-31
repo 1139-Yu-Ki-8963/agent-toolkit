@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: test-data.mjs の place が、元のテストケースの JSON の形を shared/テストケース.sql で確かめ、外れがないときだけ場所の JSON を書くことを確かめる
+// 目的: test-data.mjs の place が、元のテストケースの JSON の形を shared/まとめ.sql/テストケース.sql で確かめ、外れがないときだけ場所の JSON を書くことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: このテストの 1 つ上の test-data.mjs の place
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -13,7 +13,7 @@ import { validCases } from './fixtures-json.mjs';
 import { judgeSync, valueErrors } from '../../../共通/scripts/shared/確かめる.mjs';
 const validatePlace = (o) => [
   ...valueErrors(fileURLToPath(new URL(`../../references/${encodeURIComponent('テストケースの場所')}.schema.json`, import.meta.url)), o),
-  ...judgeSync({ rules: fileURLToPath(new URL('../../references/準備の3つのJSON.sql', import.meta.url)), inputs: { 中身: { 中身: o } } }).問題.map((p) => `${p.場所}: ${p.理由}`),
+  ...judgeSync({ rules: fileURLToPath(new URL('../../references/まとめ.sql/準備の3つのJSON.sql', import.meta.url)), inputs: { 中身: { 中身: o } } }).問題.map((p) => `${p.場所}: ${p.理由}`),
 ];
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'test-data.mjs');

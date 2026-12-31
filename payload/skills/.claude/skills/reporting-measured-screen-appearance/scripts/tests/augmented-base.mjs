@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 決まり(決まり/前提の確かめ.sql、決まり/権限の材料.sql、決まり/補った版.sql、決まり/補った版の確かめ.sql)を流すテストが使う、呼び方と、同じ入力の作り方
+// 目的: 決まり(決まり/まとめ.sql/前提の確かめ.sql、決まり/まとめ.sql/権限の材料.sql、決まり/まとめ.sql/補った版.sql、決まり/まとめ.sql/補った版の確かめ.sql)を流すテストが使う、呼び方と、同じ入力の作り方
 // 引数: なし(import して使う)
 // 読むもの: 見本を作る make-sample.mjs と、共通の inventory-file.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(プロセスの終わりに消す)
@@ -17,10 +17,10 @@ import { packInventory } from '../../../共通/scripts/inventory-file.mjs';
 export const HERE = path.dirname(fileURLToPath(import.meta.url));
 const run = (script, ...args) => spawnSync(process.execPath, [path.join(HERE, '..', script), ...args], { encoding: 'utf8' });
 const write = (sql, ...args) => run('../../共通/scripts/shared/書き出す.mjs', sql, '--事実', '測定の事実.mjs', ...args);
-export const prerequisites = (...a) => run('../../共通/scripts/shared/書き出す.mjs', '決まり/前提の確かめ.sql', '動作:=前提', ...['プロジェクト', '一時'].slice(0, a.length).map((k, i) => `${k}:=${a[i]}`));
-export const accessSources = (...a) => run('../../共通/scripts/shared/書き出す.mjs', '決まり/権限の材料.sql', '動作:=材料', ...a.map((v, i) => `${['プロジェクト', 'e2e', '一時'][i] ?? `画面${i - 2}`}:=${v}`));
-export const build = (s) => write('決まり/補った版.sql', '動作:=補う', ...(s ? [`元:=${s.orig}`, `一時:=${s.temp}`, `結果:=${s.out}`, '日時:=2026-01-01T00:01:00'] : []));
-export const checkAugmented = (s, ...screens) => write('決まり/補った版の確かめ.sql', '動作:=確かめる', `結果:=${s.out}`, `元:=${s.orig}`, `一時:=${s.temp}`, `プロジェクト:=${s.project}`, ...screens.map((p, i) => `画面${i + 1}:=${p}`));
+export const prerequisites = (...a) => run('../../共通/scripts/shared/書き出す.mjs', '決まり/まとめ.sql/前提の確かめ.sql', '動作:=前提', ...['プロジェクト', '一時'].slice(0, a.length).map((k, i) => `${k}:=${a[i]}`));
+export const accessSources = (...a) => run('../../共通/scripts/shared/書き出す.mjs', '決まり/まとめ.sql/権限の材料.sql', '動作:=材料', ...a.map((v, i) => `${['プロジェクト', 'e2e', '一時'][i] ?? `画面${i - 2}`}:=${v}`));
+export const build = (s) => write('決まり/まとめ.sql/補った版.sql', '動作:=補う', ...(s ? [`元:=${s.orig}`, `一時:=${s.temp}`, `結果:=${s.out}`, '日時:=2026-01-01T00:01:00'] : []));
+export const checkAugmented = (s, ...screens) => write('決まり/まとめ.sql/補った版の確かめ.sql', '動作:=確かめる', `結果:=${s.out}`, `元:=${s.orig}`, `一時:=${s.temp}`, `プロジェクト:=${s.project}`, ...screens.map((p, i) => `画面${i + 1}:=${p}`));
 export const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 export const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), '補った版-'));
 process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));

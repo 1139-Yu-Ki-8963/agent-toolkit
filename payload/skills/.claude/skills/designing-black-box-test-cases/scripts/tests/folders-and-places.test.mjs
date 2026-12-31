@@ -27,7 +27,7 @@ const root = path.join(tmp, '作業 フォルダ (新) #1 50%');
 fs.mkdirSync(root, { recursive: true });
 const { argv, pickBaseRoute } = await import('./呼び方.mjs');
 const run = (name, ...args) => spawnSync(process.execPath, argv(path.join(here, '..'), name, args), { encoding: 'utf8', cwd: root });
-const decide = (out, stage, scn) => run('../../共通/scripts/shared/書き出す.mjs', '決まり/出力先のフォルダ.sql', ...(out === undefined ? [] : ['出力先:=' + out]), ...(stage === undefined ? [] : ['工程:=' + stage]), ...(scn === undefined ? [] : ['シナリオ=' + scn]));
+const decide = (out, stage, scn) => run('../../共通/scripts/shared/書き出す.mjs', '決まり/まとめ.sql/出力先のフォルダ.sql', ...(out === undefined ? [] : ['出力先:=' + out]), ...(stage === undefined ? [] : ['工程:=' + stage]), ...(scn === undefined ? [] : ['シナリオ=' + scn]));
 const ok = (r) => { assert.equal(r.status, 0, r.stderr + r.stdout); return r.stdout; };
 const put = (rel, value) => { const p = path.resolve(root, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, typeof value === 'string' ? value : JSON.stringify(value)); return p; };
 
@@ -147,7 +147,7 @@ test('テストの種類が「シナリオテストだけ」の、1 シナリオ
   const json = path.join(root, 'only', 'テストケース-結合.json');
   ok(run('write-test-cases-json.js', json, part1, put('only/cases.json', casesPart(J))));
   ok(run('check-scenario-links.js', json));
-  ok(run('../../共通/scripts/shared/書き出す.mjs', '決まり/工程の範囲.sql', `対象=${json}`));
+  ok(run('../../共通/scripts/shared/書き出す.mjs', '決まり/まとめ.sql/工程の範囲.sql', `対象=${json}`));
 });
 
 test('テストケースの JSON は、シナリオの JSON の形にある足りない箇所の種類の全部を受けて、HTML に出す', () => {

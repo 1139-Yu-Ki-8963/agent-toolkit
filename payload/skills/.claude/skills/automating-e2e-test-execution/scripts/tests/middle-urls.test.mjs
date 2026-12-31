@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 総合の手順の途中で開いてよい URL(手順の注記の下の app.open)が、工程が総合で、手順の文が「」で画面を名指しし、その URL が準備情報の 画面.caseScreens にある 3 つがそろうときだけ、check-test-files.mjs と 決まり/始まりのURL.sql で許されることを、架空の資料で確かめる
+// 目的: 総合の手順の途中で開いてよい URL(手順の注記の下の app.open)が、工程が総合で、手順の文が「」で画面を名指しし、その URL が準備情報の 画面.caseScreens にある 3 つがそろうときだけ、check-test-files.mjs と 決まり/まとめ.sql/始まりのURL.sql で許されることを、架空の資料で確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の check-test-files.mjs と 決まり/始まりのURL.sql
+// 読むもの: このテストの 1 つ上の check-test-files.mjs と 決まり/まとめ.sql/始まりのURL.sql
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -18,7 +18,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'middle-urls-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const runScript = (name, cwd, ...a) => spawnSync(process.execPath, [path.join(here, '..', name), ...a], { cwd, encoding: 'utf8' });
-const startUrlsOf = (cwd, stage) => runScript('../../共通/scripts/shared/書き出す.mjs', cwd, '決まり/始まりのURL.sql', '--事実', 'e2e-facts.mjs', `始まりの工程:=${stage}`);
+const startUrlsOf = (cwd, stage) => runScript('../../共通/scripts/shared/書き出す.mjs', cwd, '決まり/まとめ.sql/始まりのURL.sql', '--事実', 'e2e-facts.mjs', `始まりの工程:=${stage}`);
 
 const EV = [{ source: { file: 'src/app.ts', line: 1 } }];
 // 架空の図書館の貸し出しの資料。画面ごとの URL の一覧(caseScreens)は、「貸し出しの一覧」と「返却の確認」だけを持つ。
@@ -63,7 +63,7 @@ function make({ stage = '総合', steps = STEPS_NAMED, screens = SCREENS, body }
   return e2e;
 }
 // 開いてよい URL の違反の行だけを集める。
-const urlViolations = (e2e, stage) => runScript('../../共通/scripts/shared/書き出す.mjs', e2e, '決まり/静的な確かめ.sql', '--伏せる', 'e2e-facts.mjs:shownMasked', '--事実', 'e2e-facts.mjs', `静的:=${stage}`).stdout.split('\n').filter((l) => l.includes('開いてよい URL'));
+const urlViolations = (e2e, stage) => runScript('../../共通/scripts/shared/書き出す.mjs', e2e, '決まり/まとめ.sql/静的な確かめ.sql', '--伏せる', 'e2e-facts.mjs:shownMasked', '--事実', 'e2e-facts.mjs', `静的:=${stage}`).stdout.split('\n').filter((l) => l.includes('開いてよい URL'));
 
 test('総合で 3 つがそろう手順の注記の下では、その画面の URL を開いてよい', () => {
   const e2e = make({ body: code('総合', '/loans', '/returns/confirm') });
@@ -94,7 +94,7 @@ test('結合では、手順の文が画面を名指ししていて一覧にあ�
   assert.equal(urlViolations(e2e, '結合').length, 2);
 });
 
-test('決まり/始まりのURL.sql は、総合で 3 つがそろう手順だけ、行ごとの「開いてよい URL」の行を出し、結合と、1 つ欠ける総合では出さない', () => {
+test('決まり/まとめ.sql/始まりのURL.sql は、総合で 3 つがそろう手順だけ、行ごとの「開いてよい URL」の行を出し、結合と、1 つ欠ける総合では出さない', () => {
   const ok = startUrlsOf(make({}), '総合');
   assert.equal(ok.status, 0, ok.stderr);
   assert.deepEqual(ok.stdout.trim().split('\n'), [

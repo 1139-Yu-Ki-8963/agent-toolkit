@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "選んだ指摘の中身.json の形",
-  "description": "決まり/e2eを動かす.json の行 select-findings が、直す番号と直さない番号の指摘の旧欄の配列を <一時フォルダのパス>/選んだ指摘の中身.json へ書く。欄と SARIF の場所の対応は、references/直し方の決まりと書く形.md の「指摘の一覧の項目」の章が書く。実行者と 決まり/make-fix-draft.sql と 決まり/e2eを動かす.json の行 check-fix-plan と make-fix-review.mjs が読む。",
+  "description": "決まり/e2eを動かす.json の行 select-findings が、直す番号と直さない番号の指摘の旧欄の配列を <一時フォルダのパス>/選んだ指摘の中身.json へ書く。欄と SARIF の場所の対応は、references/直し方の決まりと書く形.md の「指摘の一覧の項目」の章が書く。実行者と 決まり/まとめ.sql/make-fix-draft.sql と 決まり/e2eを動かす.json の行 check-fix-plan と make-fix-review.mjs が読む。",
   "type": "array",
   "items": {
     "type": "object",

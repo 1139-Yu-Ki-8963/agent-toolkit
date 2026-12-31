@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり/権限の材料.sql の、文書の中の画面のパスを持つ行の取り出し(前後 2 行、上限)と、つながりの行(見出しと識別子をたどった行、上限)と、権限の材料.json の書き出し(権限のグループ、利用者、画面ごとの候補の行)を確かめる
+// 目的: 決まり/まとめ.sql/権限の材料.sql の、文書の中の画面のパスを持つ行の取り出し(前後 2 行、上限)と、つながりの行(見出しと識別子をたどった行、上限)と、権限の材料.json の書き出し(権限のグループ、利用者、画面ごとの候補の行)を確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ../決まり/権限の材料.sql と、同じフォルダの sample-app/(あるときだけ)
+// 読むもの: ../決まり/まとめ.sql/権限の材料.sql と、同じフォルダの sample-app/(あるときだけ)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -19,7 +19,7 @@ const SAMPLE = path.join(HERE, 'sample-app');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'collect-access-'));
 process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
 
-// 決まり/権限の材料.sql の、画面ごとの候補の行の上限と、候補の行 1 件のつながりの行の上限
+// 決まり/まとめ.sql/権限の材料.sql の、画面ごとの候補の行の上限と、候補の行 1 件のつながりの行の上限
 const MAX_LINES_PER_SCREEN = 20;
 const MAX_LINKS_PER_LINE = 30;
 // 準備情報と利用者を置いて権限の材料を作り、画面ごとの候補の行を返す

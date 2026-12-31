@@ -87,7 +87,7 @@ test('3-4 の終了コード 0 で、確定した入力を持ち、4-1 の表示
   assert.equal(o['次の step'], '4-2');
   assert.deepEqual(o['表示'], ['雛形が新しい: screens/会員/adapter.ts']);
   assert.deepEqual(o['値']['確定した入力'], { 点検の道: 'DB' });
-  assert.deepEqual(calls(c)[0].args, ['決まり/confirm-write-to.sql', 'tmp:=' + c.work]);
+  assert.deepEqual(calls(c)[0].args, ['決まり/まとめ.sql/confirm-write-to.sql', 'tmp:=' + c.work]);
 });
 
 test('3-4 の終了コード 5 で、書く先のパスの質問の文を持って 3-5 で止まる', () => {
@@ -173,7 +173,7 @@ test('6-1 の欄 result が「作る範囲の外」なら 8-6、8-10 と続け�
   assert.deepEqual(ran(r), [['6-1', 0], ['8-6', 0], ['8-10', 0]]);
   assert.equal(outOf(r)['次の step'], '8-11');
   assert.deepEqual(values(c)['最終出力の見分け方の値'], ['書く先のパス=src', '部品の名前=会員']);
-  assert.deepEqual(calls(c)[2].args, ['決まり/final-output-values.sql', `入力=${path.join(c.work, 'confirmed-input.json')}`, 'tools:=/s/.tools']);
+  assert.deepEqual(calls(c)[2].args, ['決まり/まとめ.sql/final-output-values.sql', `入力=${path.join(c.work, 'confirmed-input.json')}`, 'tools:=/s/.tools']);
 });
 
 test('6-7 の欄 result が「合わせる」なら、失敗の 1 行目を持って 6-4 で止まり、欄 result がほかの値なら中止する', () => {

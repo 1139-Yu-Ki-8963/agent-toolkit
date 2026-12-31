@@ -22,7 +22,7 @@ const { 参照化 } = require('../../共通/scripts/shared/決まった値.mjs')
 
 const SKIP_LIST = path.join('ui-check-results', '直さないと決めた崩れの一覧.json');
 
-// 直さないと決めた崩れの記録。記録がないときは 0 件とする。読めないときの扱いは 決まり/check-recheck-list.sql が決める(読めない記録は、直しのスキルが止めて知らせる)
+// 直さないと決めた崩れの記録。記録がないときは 0 件とする。読めないときの扱いは 決まり/まとめ.sql/check-recheck-list.sql が決める(読めない記録は、直しのスキルが止めて知らせる)
 function skippedOf(project, part) {
   try { return JSON.parse(fs.readFileSync(path.join(project, SKIP_LIST), 'utf8')).記録.filter((x) => x.部品の名前 === part); } catch (e) {
     return e.code === 'ENOENT' ? [] : judge({ 直さない記録の誤り: { 文: e.message } }).出す物.直さない記録;
@@ -135,9 +135,9 @@ function moveEvidence(file, base) {
   fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n');
 }
 
-// 合否と、変わったかの判定は、決まり 決まり/check-recheck-list.sql が行う
+// 合否と、変わったかの判定は、決まり 決まり/まとめ.sql/check-recheck-list.sql が行う
 function judge(made, cwd) {
-  return judgeSync({ rules: path.join(__dirname, '決まり/check-recheck-list.sql'), base: cwd, made });
+  return judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/check-recheck-list.sql'), base: cwd, made });
 }
 
 // word は、理由の {0} に入れる字か、それを作る関数。SQL を通すと変わる字(NUL、片方だけのサロゲート)があるので、決まりに渡さずに、ここで入れる
@@ -223,7 +223,7 @@ const PREPARE = {
     moveEvidence(path.join(tmp, 'switch.json'), cwd);
     const out = run('make-switch.js', ['--tmp', tmp], cwd);
     checkList({}, { 作り直しの行: out.split(/[\n\r\u2028\u2029]/) }, cwd, firstLine(out));
-    run('../../共通/scripts/shared/書き出す.mjs', ['決まり/write-switch-files.sql', 'tmp:=' + tmp, 'compare=' + path.join(tmp, 'compare.json'), 'overwrite:=yes'], cwd);
+    run('../../共通/scripts/shared/書き出す.mjs', ['決まり/まとめ.sql/write-switch-files.sql', 'tmp:=' + tmp, 'compare=' + path.join(tmp, 'compare.json'), 'overwrite:=yes'], cwd);
     return F.embedded(tmp);
   },
   API({ items, tmp, cwd }) {
@@ -286,7 +286,7 @@ function recheck(file, cwd) {
     fs.writeFileSync(htmlFile, pageOf(screenOf(nextFile, { listPlace: show(nextFile), project: cwd, fixCount: null }), props.部品の名前 + ' の残った崩れを選ぶ'));
     const text = ['**調べ直しの結果**', ...Object.entries(counts).map(([k, n]) => '- ' + k + ': ' + n + ' 件'), ...rows.map((r) => '- ' + r.結果 + ': ' + r.呼び名 + '「' + r.題 + '」(' + r.条件.join('、') + ')'), '調べ直しの結果: ' + show(resultFile), '今回の指摘の一覧: ' + show(nextFile), '残った崩れを選ぶ HTML: ' + show(htmlFile)];
     const given = { tools: F.posix(path.resolve(__dirname, '..', '.tools')), route: props.点検の道, writeTo: input['書く先のパス'], dataFile: input['ふだんのデータのファイルのパス'], project: input['プロジェクトの有無'], reportDir: props.レポートの置き場, component: props.部品の名前, kitDir: input['準備の一式のフォルダ'], round };
-    const values = run('../../共通/scripts/shared/書き出す.mjs', ['決まり/final-output-values.sql', ...Object.entries(given).filter(([, v]) => v !== undefined && v !== null).map(([k, v]) => k + ':=' + v)], cwd).replace(/\n$/, '').split('\n');
+    const values = run('../../共通/scripts/shared/書き出す.mjs', ['決まり/まとめ.sql/final-output-values.sql', ...Object.entries(given).filter(([, v]) => v !== undefined && v !== null).map(([k, v]) => k + ':=' + v)], cwd).replace(/\n$/, '').split('\n');
     return JSON.stringify({ 表示: text.join('\n'), 調べ直しの結果: show(resultFile), 今回の指摘の一覧: show(nextFile), 新しい崩れを直す依頼の文: fixRequestOf(nextFile, show(nextFile), rows.filter((r) => r.結果 === '新しく出た' && !r.decision_needed).map((r) => r.number)), 最終出力の見分け方の値: values }, null, 2) + '\n';
   } finally {
     for (const f of undo) f();

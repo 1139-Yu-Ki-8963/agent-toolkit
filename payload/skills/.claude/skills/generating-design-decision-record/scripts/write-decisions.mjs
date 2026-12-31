@@ -22,9 +22,9 @@ const { quoteText } = ruleDocument;
 class Stop extends Error {
   constructor(code, reason, next) { super(reason); this.code = code; this.reason = reason; this.next = next; }
 }
-// 外れの行があるときは止まる。合否と、行の先頭 count 件を持つ文は、決まり 決まり/つながりの行.sql が決める
+// 外れの行があるときは止まる。合否と、行の先頭 count 件を持つ文は、決まり 決まり/まとめ.sql/つながりの行.sql が決める
 function stopOnLines(lines, 場面, head, count, next) {
-  const { 問題: [p], 出す物 } = judgeSync({ rules: path.join(import.meta.dirname, '決まり/つながりの行.sql'), inputs: { 読み: { 中身: { 行: lines, 誤り: null, 頭: head, 件: count, 場面 } } } });
+  const { 問題: [p], 出す物 } = judgeSync({ rules: path.join(import.meta.dirname, '決まり/まとめ.sql/つながりの行.sql'), inputs: { 読み: { 中身: { 行: lines, 誤り: null, 頭: head, 件: count, 場面 } } } });
   if (p) throw new Stop(p.終了, 出す物.文, p.直し方 || next());
 }
 // 1 行に書く値にするため、改行とその前後の空白を 1 つの空白にする
@@ -200,7 +200,7 @@ export function assemble({ projectName, candidates, existing, docs, parts, looks
   };
 }
 
-// 決まり/read-existing-design.sql が一時フォルダに書くファイルの名前
+// 決まり/まとめ.sql/read-existing-design.sql が一時フォルダに書くファイルの名前
 const EXISTING_NAME = '既にある DESIGN.md.json';
 export const BUILT_NAME = '決定の記録の組み立て.json';
 
@@ -240,9 +240,9 @@ export function write(project, result, tmp, date, { apply = false } = {}) {
   stopOnLines(bad, '決定の選択', '決定の選択が、形のファイルかつながりの一覧と合わない', 5, () => rerunText());
   sel = JSON.parse(fs.readFileSync(selPath, 'utf8'));
   const version = sha64(buf);
-  // 版と印と中身の合否は、決まり/決定の選択の中身.sql が決める
+  // 版と印と中身の合否は、決まり/まとめ.sql/決定の選択の中身.sql が決める
   const wrong = selectionFaults(candidates, sel, undefined, { 版: version, 印: fnv(canonical(sel)) });
-  // 外れで止まるかと、終了コードと理由は、決まり/選択の止まり方.sql が決める
+  // 外れで止まるかと、終了コードと理由は、決まり/まとめ.sql/選択の止まり方.sql が決める
   const halt = (場面, list, extra) => {
     const h = selectionStop(場面, list, extra);
     if (h) throw new Stop(h.終了, h.理由, { 選び直し: () => rerunText(h.場所), 頼み直し: () => redoText(result) }[h.案内]());

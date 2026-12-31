@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり/register-hook.sql が、登録を追加した下書きを作り、同じ登録が既にあるときは今の中身のままの下書きを作り、ほかの設定を残し、プロジェクトの settings.json を書き換えないことを確かめる
+// 目的: 決まり/まとめ.sql/register-hook.sql が、登録を追加した下書きを作り、同じ登録が既にあるときは今の中身のままの下書きを作り、ほかの設定を残し、プロジェクトの settings.json を書き換えないことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: scripts/決まり/register-hook.sql、../共通/scripts/shared/書き出す.mjs
+// 読むもの: scripts/決まり/まとめ.sql/register-hook.sql、../共通/scripts/shared/書き出す.mjs
 // 書くもの: $TMPDIR の下の一時フォルダ(終わりに消す)
 // 終了コード: 0 は全件合格、1 は不合格あり
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -18,7 +18,7 @@ const MATCHER = 'Write|Edit';
 const COMMAND = 'node "$CLAUDE_PROJECT_DIR/.design-md-lint/check-file.mjs"';
 const tmp = (t) => { const d = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rh-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
 
-const run = (f, d, skill = SKILL) => spawnSync(process.execPath, [path.join(skill, 'scripts', '../../共通/scripts/shared', '書き出す.mjs'), '決まり/register-hook.sql', `current=${f}`, `out:=${path.join(d, '書く中身')}`, `result:=${path.join(d, 'r.json')}`], { encoding: 'utf8' });
+const run = (f, d, skill = SKILL) => spawnSync(process.execPath, [path.join(skill, 'scripts', '../../共通/scripts/shared', '書き出す.mjs'), '決まり/まとめ.sql/register-hook.sql', `current=${f}`, `out:=${path.join(d, '書く中身')}`, `result:=${path.join(d, 'r.json')}`], { encoding: 'utf8' });
 const registered = (t, settings) => { const d = tmp(t); const f = path.join(d, 'settings.json'); fs.writeFileSync(f, JSON.stringify(settings)); const r = run(f, d); assert.equal(r.status, 0, r.stderr); return JSON.parse(draftOf(d)); };
 const draftOf = (d) => fs.readFileSync(path.join(d, '書く中身', '.claude', 'settings.json'), 'utf8');
 
@@ -79,7 +79,7 @@ test('リンクを通ったパスで実行しても、引数がないときに�
   const d = tmp(t);
   // スキルのフォルダへのリンクから ../../共通 をたどると、字の計算でリンクの隣になるので、スキルの置き場ごとリンクする
   fs.symlinkSync(path.join(SKILL, '..'), path.join(d, 'link'));
-  const r = spawnSync(process.execPath, [path.join(d, 'link', path.basename(path.resolve(SKILL)), 'scripts', '../../共通/scripts/shared', '書き出す.mjs'), '決まり/register-hook.sql'], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [path.join(d, 'link', path.basename(path.resolve(SKILL)), 'scripts', '../../共通/scripts/shared', '書き出す.mjs'), '決まり/まとめ.sql/register-hook.sql'], { encoding: 'utf8' });
   assert.equal(r.status, 2);
   assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+\n$/);
 });

@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // 目的: チェックのスキルの HTML のレポートに置く「直す指摘を選ぶ」画面の部品。指摘の配列と、一覧の場所、一覧の版、言い方の設定を受け取り、HTML、CSS、画面のプログラムの文字列を返す。画面は、開いた直後は何も選ばれていない状態とし、チェックした指摘だけを直す文を作ってコピーする。ファイルは保存も書き換えもしない。正本は shared-scripts/finding-selection/ に置き、スキルは写しを持つ
 // 引数: なし(部品。実行しない)
-// 読むもの: なし
+// 読むもの: ../assets/ui/copy.js(文のコピーの振る舞い。画面のプログラムの先頭に入れる)
 // 書くもの: なし
 // 終了コード: なし
 'use strict';
 require('./スキル.js').needSql(); // require() で ESM を読めない版の Node.js では、理由を出して止まる
 const { 参照化 } = require('./shared/決まった値.mjs');
+const COPY_JS = require('node:fs').readFileSync(require('node:path').join(__dirname, '../assets/ui/copy.js'), 'utf8');
 
 // 文の中で理由が指示と読み違えられないように、改行を空白に、丸括弧を「」に替える。画面のプログラムにもこの関数の本文を埋め込む
 function cleanReason(reason) {
@@ -111,9 +112,11 @@ function pageScript(config) {
   document.getElementById('fs-all').addEventListener('click', () => { each('[data-fs-item]', (c) => set(c, true, false)); update(); });
   document.getElementById('fs-none').addEventListener('click', () => { each('[data-fs-item]', (c) => set(c, false, false)); update(); });
   copy.addEventListener('click', () => {
-    const failed = () => { out.focus(); out.select(); msg.textContent = '自動でコピーできません。上の欄の文を選んだ状態にしました。コピーして(Mac は ⌘C、Windows は Ctrl+C)、チャットに貼ってください。'; };
-    if (!navigator.clipboard) { failed(); return; }
-    navigator.clipboard.writeText(out.value).then(() => { msg.textContent = 'コピーしました。チャットに貼ってください。'; }, failed);
+    window.SO.copy(out.value).then((ok) => {
+      if (ok) { msg.textContent = 'コピーしました。チャットに貼ってください。'; return; }
+      out.focus(); out.select();
+      msg.textContent = '自動でコピーできません。上の欄の文を選んだ状態にしました。コピーして(Mac は ⌘C、Windows は Ctrl+C)、チャットに貼ってください。';
+    });
   });
   // 再読み込みで前の入力が残るブラウザでも、0 件を選んだ状態から始める
   each('[data-fs-item]', (card) => {
@@ -175,7 +178,7 @@ ${items.map((e) => card(e, kind === 'breaks' ? '候補' : '案')).join('\n')}
   };
   // JSON の中の「</script>」で画面のプログラムが途中で終わらないようにするため
   const data = JSON.stringify(config).replace(/</g, '\\u003c');
-  const js = `(function () {\n${cleanReason.toString()}\n${buildRequestText.toString()}\n(${pageScript.toString()})(${data});\n})();`;
+  const js = `${COPY_JS}(function () {\n${cleanReason.toString()}\n${buildRequestText.toString()}\n(${pageScript.toString()})(${data});\n})();`;
   return { html, css: CSS, js };
 }
 

@@ -111,7 +111,7 @@ description: 決定の記録(DESIGN.mdの決定の記録.json)から、Google �
 
 ### step 2-1 依頼を読み取る [固定]
 
-`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/decide-input.sql" 作業:="<スキルを呼んだ作業のフォルダ>" 依頼:="<依頼の文面>"` を実行し、標準出力の JSON を「確定した入力」(プロジェクトのフォルダ、結果のフォルダ、作った日時)にする。依頼の文面を 1 字も変えずにスクリプトに渡す。ない項目の扱い、既定の値、読み取った値から作る値は、decide-input.sql が決める。
+`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/decide-input.sql" 作業:="<スキルを呼んだ作業のフォルダ>" 依頼:="<依頼の文面>"` を実行し、標準出力の JSON を「確定した入力」(プロジェクトのフォルダ、結果のフォルダ、作った日時)にする。依頼の文面を 1 字も変えずにスクリプトに渡す。ない項目の扱い、既定の値、読み取った値から作る値は、まとめ.sql/decide-input.sql が決める。
 終了コード 0 → 次の行、ほか → 中止(理由と次にすることは、標準エラーに出る)。
 作業の開始をユーザーに伝える宣言を出す → step 2-2。
 
@@ -137,7 +137,7 @@ step 3-2へ進む。
 
 ### step 3-2 ツールのフォルダの道具の仕様が形の元にした版と同じかを確かめる [固定]
 
-`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/check-design-md-spec.sql" --事実 tool-facts.mjs tools:="<ツールのフォルダのパス>" form:="<SKILL.md があるフォルダ>/references/DESIGN.mdの形.md" latest:="<最新版>" record:="<ツールのフォルダのパス>/checked-spec.json"` を実行する。
+`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/check-design-md-spec.sql" --事実 tool-facts.mjs tools:="<ツールのフォルダのパス>" form:="<SKILL.md があるフォルダ>/references/DESIGN.mdの形.md" latest:="<最新版>" record:="<ツールのフォルダのパス>/checked-spec.json"` を実行する。
 標準出力の JSON の 1 行を「仕様の版の確かめの結果」(latest、formVersion、formSha256、specVersion、sha256、match、recordedVersion、latestSpecDiffers、latestCheckNeeded)にする。
 終了コード 0 → step 3-5、5(仕様は形と同じで、最新版の仕様をまだ確かめていない)→ step 3-3、8(前提ツールがない)→ step 1-3(入れてよいかを 1 回だけ聞く → step 1-4 で AI が入れる → 同じコマンドを実行し直して続ける)、ほか → 中止(理由と次にすることは、標準エラーに出る)。
 
@@ -149,13 +149,13 @@ step 3-4へ進む。
 
 ### step 3-4 最新版の仕様が形の元にした版と同じかを確かめて記録する [固定]
 
-`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/check-design-md-spec.sql" --事実 tool-facts.mjs tools:="<一時フォルダのパス>/spec" form:="<SKILL.md があるフォルダ>/references/DESIGN.mdの形.md" latest:="<最新版>" write-record:="<ツールのフォルダのパス>/checked-spec.json"` を実行する。
+`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/check-design-md-spec.sql" --事実 tool-facts.mjs tools:="<一時フォルダのパス>/spec" form:="<SKILL.md があるフォルダ>/references/DESIGN.mdの形.md" latest:="<最新版>" write-record:="<ツールのフォルダのパス>/checked-spec.json"` を実行する。
 標準出力の JSON の 1 行を「最新版の仕様の確かめの結果」にする。
 終了コード 0 → step 3-5、6(最新版の仕様が形と違うことを記録した)→ step 3-5、ほか → 中止(理由と次にすることは、標準エラーに出る)。
 
 ### step 3-5 npm の新しい版の仕様の確かめの結果を表示する [固定]
 
-`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/show-result.sql" mode:=spec latest:="<最新版>" form-version:="<仕様の版の確かめの結果の formVersion>" differs:=<true か false>` を実行し、標準出力を、そのままチャットに表示する(表示の行の決まりは `assets/手順の進め方/結果の表示.md`)。標準出力が空のときは、チャットへの表示は、行わない。
+`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/show-result.sql" mode:=spec latest:="<最新版>" form-version:="<仕様の版の確かめの結果の formVersion>" differs:=<true か false>` を実行し、標準出力を、そのままチャットに表示する(表示の行の決まりは `assets/手順の進め方/結果の表示.md`)。標準出力が空のときは、チャットへの表示は、行わない。
 `differs` の値は、「仕様の版の確かめの結果」の latestSpecDiffers が真か、「最新版の仕様の確かめの結果」の match が偽のとき true、それ以外は false とする。
 終了コード 0 → step 4-1、ほか → 中止(理由と次にすることは、標準エラーに出る)。
 
@@ -172,7 +172,7 @@ step 3-4へ進む。
 
 ### step 4-2 DESIGN.md の下書きを Google の検査の道具とスクリプトで検査する [固定]
 
-`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/check-design-md-draft.sql" --事実 tool-facts.mjs tools:="<ツールのフォルダのパス>" tmp:="<一時フォルダのパス>" project:="<プロジェクトのフォルダ>"` を実行し、標準出力の JSON の 1 行を「検査の結果」にする。
+`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/check-design-md-draft.sql" --事実 tool-facts.mjs tools:="<ツールのフォルダのパス>" tmp:="<一時フォルダのパス>" project:="<プロジェクトのフォルダ>"` を実行し、標準出力の JSON の 1 行を「検査の結果」にする。
 終了コード 0 → step 5-1(「検査の指摘で直した箇所」を「なし」にする)、5(成り立たない条件がある)→ step 4-3、8(前提ツールがない)→ step 1-3(入れてよいかを 1 回だけ聞く → step 1-4 で AI が入れる → 同じコマンドを実行し直して続ける)、ほか → 中止(理由と次にすることは、標準エラーに出る)。
 
 ### step 4-3 決まった直し方がある検査の指摘を直す [固定]
@@ -182,7 +182,7 @@ step 3-4へ進む。
 
 ### step 4-4 直した DESIGN.md の下書きを検査し直す [固定]
 
-`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/check-design-md-draft.sql" --事実 tool-facts.mjs tools:="<ツールのフォルダのパス>" tmp:="<一時フォルダのパス>" project:="<プロジェクトのフォルダ>" last:=1` を実行し、標準出力の JSON の 1 行を「検査の結果」にする。
+`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/check-design-md-draft.sql" --事実 tool-facts.mjs tools:="<ツールのフォルダのパス>" tmp:="<一時フォルダのパス>" project:="<プロジェクトのフォルダ>" last:=1` を実行し、標準出力の JSON の 1 行を「検査の結果」にする。
 終了コード 0 → step 5-1、8(前提ツールがない)→ step 1-3(入れてよいかを 1 回だけ聞く → step 1-4 で AI が入れる → 同じコマンドを実行し直して続ける)、ほか → 中止(理由と次にすることは、標準エラーに出る)。
 
 ### step 4-5 決まった直し方がない検査の指摘を直す [AI]
@@ -204,7 +204,7 @@ step 3-4へ進む。
 
 ### step 5-1 DESIGN.md の下書きを既にある DESIGN.md と比べる [固定]
 
-`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/write-outputs.sql" from:="<一時フォルダのパス>" design:="<プロジェクトのフォルダ>/DESIGN.md" compare:=1` を実行し、標準出力の JSON の「上書きする DESIGN.md」を同じ名前の値にする。
+`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/write-outputs.sql" from:="<一時フォルダのパス>" design:="<プロジェクトのフォルダ>/DESIGN.md" compare:=1` を実行し、標準出力の JSON の「上書きする DESIGN.md」を同じ名前の値にする。
 終了コード 0 → step 5-2(「書き換えの有無」を「書く」にする)、3 → step 6-1(「書き換えの有無」を「変更なし」にする)、ほか → 中止(理由と次にすることは、標準エラーに出る)。
 
 ### step 5-2 DESIGN.md の下書きの承認を得る [ユーザー確認]
@@ -234,12 +234,12 @@ step 3-4へ進む。
 
 ### step 5-3 DESIGN.md をプロジェクトの直下に書く [固定]
 
-`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/write-outputs.sql" from:="<一時フォルダのパス>" design:="<プロジェクトのフォルダ>/DESIGN.md" yes:=1` を実行する。
+`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/write-outputs.sql" from:="<一時フォルダのパス>" design:="<プロジェクトのフォルダ>/DESIGN.md" yes:=1` を実行する。
 終了コード 0 → step 5-4、3(同じ中身なので書かなかった)→ step 5-4、ほか → 中止(理由と次にすることは、標準エラーに出る)。
 
 ### step 5-4 書いた DESIGN.md を確かめる [固定]
 
-`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/check-written-files.sql" --事実 tool-facts.mjs 書いた:="<プロジェクトのフォルダ>/DESIGN.md"` を実行し、標準出力の「禁止語の確かめ:」で始まる行を「禁止語の確かめの行」にする。
+`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/check-written-files.sql" --事実 tool-facts.mjs 書いた:="<プロジェクトのフォルダ>/DESIGN.md"` を実行し、標準出力の「禁止語の確かめ:」で始まる行を「禁止語の確かめの行」にする。
 終了コード 0 → step 6-1、ほか → 中止(理由と次にすることは、標準エラーに出る)。
 
 ## phase 6 デザインシステムの HTML の作成
@@ -248,7 +248,7 @@ step 3-4へ進む。
 
 ### step 6-1 結果のフォルダを作る [固定]
 
-`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/make-result-folder.sql" フォルダ:="<結果のフォルダ>"` を実行する。
+`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/make-result-folder.sql" フォルダ:="<結果のフォルダ>"` を実行する。
 終了コード 0 → step 6-2、ほか → 中止(理由と次にすることは、標準エラーに出る)。
 
 ### step 6-2 デザインシステムの HTML を書く [固定]
@@ -258,12 +258,12 @@ step 3-4へ進む。
 
 ### step 6-3 デザインシステムの HTML を確かめる [固定]
 
-`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/check-html.sql" --事実 build-html.mjs "HTML:=<結果のフォルダ>/デザインシステム.html" "プロジェクト:=<プロジェクトのフォルダ>"` を実行する。
+`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/check-html.sql" --事実 build-html.mjs "HTML:=<結果のフォルダ>/デザインシステム.html" "プロジェクト:=<プロジェクトのフォルダ>"` を実行する。
 終了コード 0 → step 6-4、ほか → 中止(理由と次にすることは、標準エラーに出る)。
 
 ### step 6-4 DESIGN.md とデザインシステムの HTML の作成の結果を表示する [固定]
 
-`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/show-result.sql" mode:=result status:="<書き換えの有無>" design:="<プロジェクトのフォルダ>/DESIGN.md" html:="<結果のフォルダ>/デザインシステム.html" excluded:=<入れなかった決まりの件数> [banned-line:="<禁止語の確かめの行>"]` を実行し、標準出力を、そのままチャットに表示する(表示の行の決まりは `assets/手順の進め方/結果の表示.md`)。「入れなかった決まりの件数」は、「組み立ての記録」の欄「入れなかった決まりの件数」の値とする。「書き換えの有無」が「書く」のときだけ、`banned-line` を付ける。
+`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/show-result.sql" mode:=result status:="<書き換えの有無>" design:="<プロジェクトのフォルダ>/DESIGN.md" html:="<結果のフォルダ>/デザインシステム.html" excluded:=<入れなかった決まりの件数> [banned-line:="<禁止語の確かめの行>"]` を実行し、標準出力を、そのままチャットに表示する(表示の行の決まりは `assets/手順の進め方/結果の表示.md`)。「入れなかった決まりの件数」は、「組み立ての記録」の欄「入れなかった決まりの件数」の値とする。「書き換えの有無」が「書く」のときだけ、`banned-line` を付ける。
 終了コード 0 → step 6-5、ほか → 中止(理由と次にすることは、標準エラーに出る)。
 
 ### step 6-5 中間成果物を消す [固定]

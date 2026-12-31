@@ -12,10 +12,10 @@ import { judgeSync } from '../../共通/scripts/shared/確かめる.mjs';
 import { 止まる文 } from '../../共通/scripts/shared/止まる文.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-// 説明の HTML の中身を、SKILL.md の step 3-3 と同じ決まり(render-page.sql)で作る(書くのは呼んだ側)
+// 説明の HTML の中身を、SKILL.md の step 3-3 と同じ決まり(まとめ.sql/render-page.sql)で作る(書くのは呼んだ側)
 const render = (kit) => {
   const values = { 設定: path.join(kit, '一式の設定.json'), 一式: kit, 出力: path.join(kit, 'これだけお読みください.html'), スキルのフォルダ: path.dirname(HERE) };
-  const r = judgeSync({ rules: path.join(HERE, '決まり/render-page.sql'), inputs: Object.fromEntries(Object.entries(values).map(([k, v]) => [k, { 値: v }])) });
+  const r = judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/render-page.sql'), inputs: Object.fromEntries(Object.entries(values).map(([k, v]) => [k, { 値: v }])) });
   if (r.問題.length) throw Object.assign(new Error(r.問題[0].理由), { 次: r.問題[0].直し方 });
   return r.出す物.書く[0].中身;
 };

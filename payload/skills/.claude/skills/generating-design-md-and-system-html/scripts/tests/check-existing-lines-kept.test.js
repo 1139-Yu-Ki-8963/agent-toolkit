@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり/check-existing-lines-kept.sql が、既にある行が同じ順で残っているかを比べ、終了コード 0、1、2 を返すことを確かめる
+// 目的: 決まり/まとめ.sql/check-existing-lines-kept.sql が、既にある行が同じ順で残っているかを比べ、終了コード 0、1、2 を返すことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の 決まり/check-existing-lines-kept.sql
+// 読むもの: 1 つ上の 決まり/まとめ.sql/check-existing-lines-kept.sql
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 require('../../../共通/scripts/tests/テストの準備.js');
@@ -14,7 +14,7 @@ const W = path.join(__dirname, "..", "../../共通/scripts/shared", "書き出�
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "test-existing-lines-"));
 process.on("exit", () => fs.rmSync(D, { recursive: true, force: true }));
 
-const run = (existing, draft) => spawnSync(process.execPath, [W, "決まり/check-existing-lines-kept.sql", ...(existing ? [`既存:=${existing}`] : []), ...(draft ? [`下書き:=${draft}`] : [])], { encoding: "utf8" });
+const run = (existing, draft) => spawnSync(process.execPath, [W, "決まり/まとめ.sql/check-existing-lines-kept.sql", ...(existing ? [`既存:=${existing}`] : []), ...(draft ? [`下書き:=${draft}`] : [])], { encoding: "utf8" });
 // 行の配列を 2 つのファイルにして、残っていない行を受け取る。
 function missingLines(existing, draft) {
   const e = path.join(D, "m-e.md");

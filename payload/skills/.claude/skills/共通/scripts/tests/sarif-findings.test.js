@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 require('../../../共通/scripts/tests/テストの準備.js');
+const スキル = require('../スキル.js');
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs");
@@ -13,7 +14,7 @@ const path = require("path");
 const { findTarget, listVersion, readSarif, fingerprintIn, fingerprintHash, identitiesOf, identityLinks, today } = require("../../../共通/scripts/sarif-findings.js");
 const { toSarif, legacyItem } = require("./sarif-fixture.js");
 
-// 決まり/指摘の旧欄.sql を、表の手順 {"SQL": …, "渡す": …} と同じ入れ方で動かし、出力 found の list を返す
+// 決まり/まとめ.sql/指摘の旧欄.sql を、表の手順 {"SQL": …, "渡す": …} と同じ入れ方で動かし、出力 found の list を返す
 function toFindings(sarif) {
   const { openSqlite, register } = require("../../../共通/scripts/shared/確かめる.mjs");
   const db = openSqlite(":memory:");
@@ -21,13 +22,13 @@ function toFindings(sarif) {
   try {
     db.exec("CREATE TABLE 値(名前 TEXT PRIMARY KEY, 中身 TEXT)");
     db.prepare("INSERT INTO 値 VALUES(?, ?)").run("text", JSON.stringify(JSON.stringify(sarif)));
-    db.exec(fs.readFileSync(path.join(__dirname, "..", "..", "..", "共通", "scripts", "決まり/指摘の旧欄.sql"), "utf8"));
+    db.exec(スキル.readSql(path.join(__dirname, "..", "..", "..", "共通", "scripts", "決まり/まとめ.sql/指摘の旧欄.sql")));
     const found = JSON.parse(db.prepare("SELECT 値 FROM 出力 WHERE 名前 = 'found'").get().値);
     if (found.why) throw new Error(found.why);
     return found.list;
   } finally { db.close(); }
 }
-// 決まり/承認を選ぶ.sql を、表の手順 {"SQL": …, "渡す": …} と同じ入れ方で動かし、出力 chosen を返す
+// 決まり/まとめ.sql/承認を選ぶ.sql を、表の手順 {"SQL": …, "渡す": …} と同じ入れ方で動かし、出力 chosen を返す
 function chooseApproval(sel, version, name) {
   const { openSqlite, register } = require("../../../共通/scripts/shared/確かめる.mjs");
   const db = openSqlite(":memory:");
@@ -35,7 +36,7 @@ function chooseApproval(sel, version, name) {
   try {
     db.exec("CREATE TABLE 値(名前 TEXT PRIMARY KEY, 中身 TEXT)");
     for (const [k, x] of Object.entries({ sel, version, name })) db.prepare("INSERT INTO 値 VALUES(?, ?)").run(k, JSON.stringify(x));
-    db.exec(fs.readFileSync(path.join(__dirname, "..", "..", "..", "共通", "scripts", "決まり/承認を選ぶ.sql"), "utf8"));
+    db.exec(スキル.readSql(path.join(__dirname, "..", "..", "..", "共通", "scripts", "決まり/まとめ.sql/承認を選ぶ.sql")));
     return JSON.parse(db.prepare("SELECT 値 FROM 出力 WHERE 名前 = 'chosen'").get().値);
   } finally { db.close(); }
 }

@@ -1,5 +1,5 @@
 {
-  "SQL": "../scripts/決まり/render-report.sql",
+  "SQL": "../scripts/決まり/まとめ.sql/render-report.sql",
   "ひな形": "見た目の差.html",
   "改行を保つ": true,
   "材料": { "css": ["skill-output.css"], "theme": ["skill-output-theme.js"] },

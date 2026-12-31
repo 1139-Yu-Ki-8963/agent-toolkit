@@ -11,7 +11,7 @@
 <script>{{~}}{{{script}}}{{~}}</script></body></html>{{~}}
 
 {{+side}}
-  <nav class="side" aria-label="目次"><button type="button" class="tocbtn" aria-expanded="false">目次</button><div class="sidebody">
+  <nav class="side" data-so-toc aria-label="目次"><button type="button" class="tocbtn" data-so-toc-button aria-expanded="false">目次</button><div class="sidebody">
   <div class="stitle">シナリオ</div><div class="sname" title="{{name}}">{{{wbrName}}}</div><div class="ssub"><span class="spill">{{S}}</span></div>
   <a class="item top" href="#state" data-v="state"><span>概要</span></a>
   {{#menu}}
@@ -54,7 +54,7 @@
 {{+field}}<dl><dt>{{label}}</dt><dd>{{{v}}}</dd></dl>{{/field}}
 
 {{+row}}
-  <tr class="scn-row" data-sc="{{id}}"{{#kubun}} data-k="{{.}}"{{/kubun}}{{#srcName}} data-src="{{.}}"{{/srcName}} id="{{low}}" tabindex="0" role="button" aria-expanded="false" aria-controls="flow-{{id}}">
+  <tr class="scn-row" data-so-disclosure data-sc="{{id}}"{{#kubun}} data-k="{{.}}"{{/kubun}}{{#srcName}} data-src="{{.}}"{{/srcName}} id="{{low}}" tabindex="0" role="button" aria-expanded="false" aria-controls="flow-{{id}}">
   <td class="nw mono">{{id}}</td><td>{{{sentence}}}</td>
   {{#join}}
     {{#hasK}}<td class="nw c-opt">{{#kp}}<span class="kpill"><span class="ticon ti-{{cls}}">{{mark}}</span> {{label}}</span>{{/kp}}{{^kp}}{{>dash}}{{/kp}}</td>{{/hasK}}
@@ -87,7 +87,7 @@
   <section class="view" id="scn" hidden><div class="sec so-card">
   <div class="cards-head"><h2>シナリオ</h2><span class="sub">{{{scnLead}}}</span></div>
   {{#hasScnFilter}}<div class="filters" data-so-keep>
-    {{#kPills}}<span class="kpills" role="group" aria-label="区分で絞り込む"><span class="lbl">区分</span><button type="button" class="kbtn" data-k="" aria-pressed="true">すべて {{total}}</button>{{#kinds}}<button type="button" class="kbtn" data-k="{{k}}" aria-pressed="false">{{k}} {{n}}</button>{{/kinds}}</span>{{/kPills}}
+    {{#kPills}}<span class="kpills" data-so-press="data-k" role="group" aria-label="区分で絞り込む"><span class="lbl">区分</span><button type="button" class="kbtn" data-k="" aria-pressed="true">すべて {{total}}</button>{{#kinds}}<button type="button" class="kbtn" data-k="{{k}}" aria-pressed="false">{{k}} {{n}}</button>{{/kinds}}</span>{{/kPills}}
     {{>filters}}
     {{#srcSelect}}<label class="fl">出典 <select class="fsel f-src" aria-label="出典で絞り込む"><option value="">すべて</option>{{#srcKinds}}<option value="{{s}}">{{s}}({{n}})</option>{{/srcKinds}}</select></label>{{/srcSelect}}
   </div>{{/hasScnFilter}}

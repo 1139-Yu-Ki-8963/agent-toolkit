@@ -68,9 +68,9 @@ function val(x) {
   return x;
 }
 const empty = (x) => x === undefined || x === null || x === '';
-// 条件の葉が成り立つかと、知らない条件の文は、表の消す先.sql が決める。組み合わせ(でない、全部、どれか)は、要らない葉を調べないように、ここで進める
+// 条件の葉が成り立つかと、知らない条件の文は、まとめ.sql/表の消す先.sql が決める。組み合わせ(でない、全部、どれか)は、要らない葉を調べないように、ここで進める
 function judged(材料) {
-  const { 条件の文, 成り立つ } = judgeValue('表の消す先.sql', 材料);
+  const { 条件の文, 成り立つ } = judgeValue('まとめ.sql/表の消す先.sql', 材料);
   if (条件の文 !== null) throw new Error(条件の文);
   return 成り立つ;
 }
@@ -82,8 +82,8 @@ function cond(c) {
   if ('値' in c) return judged({ 条件: '値', ...kind(val(c.値)) });
   // 値が空のときは、正規表現を作らない
   if ('合う' in c) { const s = val(c.合う[0]); return judged({ 条件: '合う', ...kind(s), 当たり: !empty(s) && new RegExp(c.合う[1], 'u').test(String(s)) }); }
-  if ('ある' in c) return judged({ 条件: 'ある', 在: fs.existsSync(String(val(c.ある))) });
-  if ('ない' in c) return judged({ 条件: 'ない', 在: fs.existsSync(String(val(c.ない))) });
+  if ('ある' in c) return judged({ 条件: 'ある', 在: スキル.exists(String(val(c.ある))) });
+  if ('ない' in c) return judged({ 条件: 'ない', 在: スキル.exists(String(val(c.ない))) });
   if ('等しい' in c) { const [a, b] = c.等しい.map(val); return judged({ 条件: '等しい', 同じ: a === b }); }
   if ('でない' in c) return !cond(c.でない);
   if ('全部' in c) return c.全部.every(cond);
@@ -107,7 +107,7 @@ function attempt(fn, how) {
 // 消す先と張る先は、表に字で書いた相対パスに限る
 function under({ 下, 先 }) {
   const base = val(下);
-  const { 文 } = judgeValue('表の消す先.sql', { 型: typeof 先, 先: `${先}`, 絶対: typeof 先 === 'string' && path.isAbsolute(先), 親が空: empty(base) });
+  const { 文 } = judgeValue('まとめ.sql/表の消す先.sql', { 型: typeof 先, 先: `${先}`, 絶対: typeof 先 === 'string' && path.isAbsolute(先), 親が空: empty(base) });
   if (文 !== null) throw new Error(文);
   return path.join(String(base), 先);
 }
@@ -156,7 +156,7 @@ function runSql(file, pass) {
     db.exec('CREATE TABLE 値(名前 TEXT PRIMARY KEY, 中身 TEXT)');
     const put = db.prepare('INSERT INTO 値 VALUES(?, ?)');
     for (const [k, x] of Object.entries(val(pass ?? {}))) put.run(k, x === undefined ? null : JSON.stringify(x));
-    try { db.exec(fs.readFileSync(スキル.part(path.join(SCRIPTS, file)), 'utf8')); } catch (e) { e.message = `${file}: ${e.message}`; throw e; }
+    try { db.exec(スキル.readSql(path.join(SCRIPTS, file))); } catch (e) { e.message = `${file}: ${e.message}`; throw e; }
     for (const r of db.prepare('SELECT 名前, 値 FROM 出力').all()) v[r.名前] = r.値 === null ? null : JSON.parse(r.値);
   } finally { db.close(); }
 }
@@ -182,15 +182,15 @@ async function step(s) {
   if ('終わる' in s) throw new End(Number(val(s.終わる)));
   if ('読む' in s) {
     const p = String(val(s.パス));
-    if ('ないとき' in s && !fs.existsSync(p)) { v[s.読む] = val(s.ないとき); return; }
-    if (s.失敗なら) { try { v[s.読む] = fs.readFileSync(p, 'utf8'); } catch (e) { v.誤り = { code: e.code, message: e.message }; return steps(s.失敗なら); } return; }
-    const t = attempt(() => fs.readFileSync(p, 'utf8'), s.読めないとき);
+    if ('ないとき' in s && !スキル.exists(p)) { v[s.読む] = val(s.ないとき); return; }
+    if (s.失敗なら) { try { v[s.読む] = スキル.read(p, 'utf8'); } catch (e) { v.誤り = { code: e.code, message: e.message }; return steps(s.失敗なら); } return; }
+    const t = attempt(() => スキル.read(p, 'utf8'), s.読めないとき);
     if (s.形 !== 'json') { v[s.読む] = t; return; }
     try { v[s.読む] = JSON.parse(t); } catch (e) {
       if (s.読めないとき === undefined) throw e;
       v.誤り = { code: e.code, message: e.message, '1行目': String(e.message).split(/\r?\n/)[0] };
-      // JSON として読めないときに止めるかと、止め方(終了コードと文)は 表の消す先.sql が決める
-      const { 止め } = judgeValue('表の消す先.sql', { 解析に失敗: true, 止め方: s.読めないとき });
+      // JSON として読めないときに止めるかと、止め方(終了コードと文)は まとめ.sql/表の消す先.sql が決める
+      const { 止め } = judgeValue('まとめ.sql/表の消す先.sql', { 解析に失敗: true, 止め方: s.読めないとき });
       if (止め !== null) return void stop(止め);
     }
     return;
@@ -248,8 +248,8 @@ async function step(s) {
     fs.mkdirSync(path.dirname(log), { recursive: true });
     fs.writeFileSync(log, [r.stdout ?? '', r.stderr ?? ''].join(r.stdout?.endsWith('\n') === false ? '\n' : '').split(/\r?\n/).filter((l) => !SECRET.test(l)).join('\n'));
     const after = mtime(report);
-    // この実行で report.json が新しく書かれたかは 表の消す先.sql が決める。時刻はナノ秒の整数なので、字で渡す
-    const { 新しい } = judgeValue('表の消す先.sql', { 新しさ: true, 前: before === null ? null : String(before), 後: after === null ? null : String(after) });
+    // この実行で report.json が新しく書かれたかは まとめ.sql/表の消す先.sql が決める。時刻はナノ秒の整数なので、字で渡す
+    const { 新しい } = judgeValue('まとめ.sql/表の消す先.sql', { 新しさ: true, 前: before === null ? null : String(before), 後: after === null ? null : String(after) });
     const out = { 起動できない文: null, 新しい, run: null, 読めた: false };
     if (out.新しい) { try { out.run = JSON.parse(fs.readFileSync(report, 'utf8')).run ?? {}; out.読めた = true; } catch { out.読めた = false; } }
     v[s.結果] = out;

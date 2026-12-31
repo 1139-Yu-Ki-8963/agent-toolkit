@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "一覧の指摘の形",
-  "description": "step 8-1(references/一覧を書く.sql)が一時フォルダの 一覧の指摘.json に書く、一覧の JSON(SARIF)の結果を、表示に使う欄の並びにした指摘。",
+  "description": "step 8-1(references/まとめ.sql/一覧を書く.sql)が一時フォルダの 一覧の指摘.json に書く、一覧の JSON(SARIF)の結果を、表示に使う欄の並びにした指摘。",
   "type": "array",
   "items": {
     "type": "object",

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり/check-existing-record.sql が、決定の記録がないときと、形のファイルに合う記録のときに終了コード 0 と件数を出し、JSON として読めないときと、形のファイルに合わない項目(人が読む通し番号しかない古い形を含む)があるときに 1 と中止の 2 行を出し、引数の誤りで 2 になることを確かめる
+// 目的: 決まり/まとめ.sql/check-existing-record.sql が、決定の記録がないときと、形のファイルに合う記録のときに終了コード 0 と件数を出し、JSON として読めないときと、形のファイルに合わない項目(人が読む通し番号しかない古い形を含む)があるときに 1 と中止の 2 行を出し、引数の誤りで 2 になることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の 決まり/check-existing-record.sql、shared/書き出す.mjs と read-decisions.mjs
+// 読むもの: 1 つ上の 決まり/まとめ.sql/check-existing-record.sql、shared/書き出す.mjs と read-decisions.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -19,7 +19,7 @@ after(() => fs.rmSync(D, { recursive: true, force: true }));
 
 const SCRIPTS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const record = path.join(SCRIPTS, '../../共通/scripts/shared', '書き出す.mjs');
-const RULES = [record, '決まり/check-existing-record.sql'];
+const RULES = [record, '決まり/まとめ.sql/check-existing-record.sql'];
 const GOOD = {
   値: [{ 決定の番号: 'D1', 値の使いみち: '主の色', トークンの名前: 'colors.primary', 値: '#1A5FB4', 値の内容の番号: 'v-0123456789abcdef', 根拠: { ファイル: 'a.css', 行: 2, 引用: '.a{}' }, 使われた回数: 3, 決めた日: '2026-01-01' }],
   部品: [{ 決定の番号: 'D2', タグ: 'button', まとまりの内容の番号: 'g-0123456789abcdef', 作り: [{ 作りの名前: 'button.a', タグ: 'button', 種類の属性: null, クラス: ['a'], 区分: '基本', 別のまとまりに移った: false, 部品の内容の番号: 'p-0123456789abcdef' }], 根拠: null, 決めた日: '2026-01-01' }],

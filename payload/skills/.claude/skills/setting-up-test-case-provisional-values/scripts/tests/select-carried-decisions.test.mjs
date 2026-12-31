@@ -59,7 +59,7 @@ function setup(records) {
   if (records) writeJson(out, "決めた記録-単体.json", records);
   return { d, out, tmp, p };
 }
-// fixture() の仮 2 の中身のハッシュと、識別(決まり/仮の共通.sql の 中身 と 識別 と同じ値)
+// fixture() の仮 2 の中身のハッシュと、識別(決まり/まとめ.sql/仮の共通.sql の 中身 と 識別 と同じ値)
 const HASH = { 2: "e0b6d16e01d244efce8a8b318c44ed09af4a5d1930c929c4b96b960eade4123d" };
 const ID = {"2":"bd538e293471c796","a":"708951fb7f5de615","b":"5011942e747ba701"};
 function record(n, value, num, hash = HASH[n]) {

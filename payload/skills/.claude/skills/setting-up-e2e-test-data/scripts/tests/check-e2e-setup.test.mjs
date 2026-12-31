@@ -939,18 +939,18 @@ try {
   // 出力の行を、一部の字「listQuery「」が、準備情報の」で見分けるため
   check('counts は表 1 つだけを手で書いた counts.json(サーバーの DB)を、問い合わせの文と消した行がないとして出す', ch1.status === 1 && /listQuery「」が、準備情報の データ\.counting\.listQuery と違う/.test(ch1.stdout) && /removed\(removeLoginRows が表ごとに消した行の数\)がない/.test(ch1.stdout) && /sessions: 準備情報の データ\.cleanupRows の表が/.test(ch1.stdout), ch1.stdout);
   // dbFile が「なし」のとき、DB から表の一覧を取り直して tables と比べる(例 1 の続き。コンテナの DB は、起動済みの環境)。
-  // lib/data.ts を書く write-db-crud.sql は setting-up-e2e-test-harness だけが持つので、隣にあるスキルでだけ確かめる
-  if (fs.existsSync(path.join(path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), 'write-db-crud.sql'))) {
+  // lib/data.ts を書く まとめ.sql/write-db-crud.sql は setting-up-e2e-test-harness だけが持つので、隣にあるスキルでだけ確かめる
+  if (fs.existsSync(path.join(path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), 'まとめ.sql/write-db-crud.sql'))) {
     // 受けた SQL にかかわらず、表 orders と order_items の列を JSON で返す偽の psql(DB を取り直す部品が、実際に DB のコマンドを実行することを見るため)
     const fake = path.join(tmp, 'fake-psql.mjs');
     fs.writeFileSync(fake, "#!/usr/bin/env node\nprocess.stdin.resume(); process.stdin.on('end', () => { const col = (tbl) => ({ tbl, name: 'id', type: 'text', nullable: false, pk: true, dflt: false, len: null }); console.log(JSON.stringify([col('orders'), col('order_items'), col('jobs'), col('sessions'), col('login_logs')])); });\n");
     fs.chmodSync(fake, 0o755);
     const live = (d) => { d.categories.環境.shape.shape = v('起動済みのテスト専用の環境を使う'); d.categories.データ.db = { kind: v('postgres'), command: v(JSON.stringify([fake])), checkColumn: v('orders: note'), marker: v('E2E-') }; };
-    const crudSrc = spawnSync(process.execPath, [path.join(path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), '../../共通/scripts/shared', '書き出す.mjs'), 'write-db-crud.sql', `フォルダ:=${tmp}`, '種類:=postgres'], { encoding: 'utf8' });
+    const crudSrc = spawnSync(process.execPath, [path.join(path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), '../../共通/scripts/shared', '書き出す.mjs'), 'まとめ.sql/write-db-crud.sql', `フォルダ:=${tmp}`, '種類:=postgres'], { encoding: 'utf8' });
     const counts = (info) => run('counts', 'work/results/try/counts.json', 'work/results/try/report.json', info);
     w('work/results/try/counts.json', JSON.stringify(C1));
     wi('info/準備情報-数-取り直し.json', counting(Q1, 'なし', [['sessions', 'ユーザー名の頭が e2e- の行'], ['login_logs', 'ユーザー名の頭が e2e- の行']]), live);
-    // listQuery の文は、lib/ のコードに要るので、write-db-crud.sql が書いた lib/data.ts の後ろに追加する
+    // listQuery の文は、lib/ のコードに要るので、まとめ.sql/write-db-crud.sql が書いた lib/data.ts の後ろに追加する
     fs.appendFileSync(path.join(tmp, 'lib', 'data.ts'), `\nexport const LIST_TABLES_QUERY = \`${Q1}\`;\n`);
     check('counts は、DB から取り直した表の一覧が tables と同じなら、dbFile が「なし」でも合格にする', crudSrc.status === 0 && counts('info/準備情報-数-取り直し.json').status === 0, counts('info/準備情報-数-取り直し.json').stdout);
     w('work/results/try/counts.json', JSON.stringify({ ...C1, tables: ['orders', 'order_items', 'jobs', 'sessions'], before: { orders: 3, order_items: 5, jobs: 0, sessions: 0 }, after: { orders: 3, order_items: 5, jobs: 0, sessions: 0 } }));

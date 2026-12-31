@@ -161,8 +161,8 @@ async function main(argv) {
   } catch (e) {
     if (e.終了 === 127) { process.stderr.write(`${止まる文(e.message, NEXT_TOOL)}\n`); return 127; }
     // 中止の表示の理由とユーザーが次にすることを、実行者が標準エラーから写せるように出す。
-    // 理由の前後の文と終了コードは、決まり/止まりの文.sql が決める。
-    const w = judgeSync({ rules: path.join(__dirname, '決まり/止まりの文.sql'), inputs: { 段: { 値: '写真を撮れない' }, 事実: { 中身: {} } } }).出す物.答え;
+    // 理由の前後の文と終了コードは、決まり/まとめ.sql/止まりの文.sql が決める。
+    const w = judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/止まりの文.sql'), inputs: { 段: { 値: '写真を撮れない' }, 事実: { 中身: {} } } }).出す物.答え;
     process.stderr.write(w.前 + String(e.message).split('\n')[0] + w.後);
     return w.終了;
   }

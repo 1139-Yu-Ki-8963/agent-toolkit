@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり/make-answer-html.sql が、承認の候補を 10 件ずつの組に分け、組ごとの質問の文に答えの書き方を持たせ、入力欄と保存のボタンを持たない見るだけの HTML を書き、初回で多いときだけ案内を出し、候補が 0 件のときに止まることを確かめる
+// 目的: 決まり/まとめ.sql/make-answer-html.sql が、承認の候補を 10 件ずつの組に分け、組ごとの質問の文に答えの書き方を持たせ、入力欄と保存のボタンを持たない見るだけの HTML を書き、初回で多いときだけ案内を出し、候補が 0 件のときに止まることを確かめる
 // 引数: なし
-// 読むもの: ../決まり/make-answer-html.sql と ../shared/書き出す.mjs
+// 読むもの: ../決まり/まとめ.sql/make-answer-html.sql と ../shared/書き出す.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -44,7 +44,7 @@ try {
   put(work, '承認の候補の一覧.json', JSON.stringify({ 候補: [], 聞き方: 'なし', 初回で多いか: 'いいえ' }));
   assert.equal(runScript('../../共通/scripts/shared/書き出す.mjs', answerHtmlArgs(work)).status, 1);
   assert.equal(runScript('../../共通/scripts/shared/書き出す.mjs', answerHtmlArgs(path.join(tmp, 'ない'))).status, 1);
-  assert.equal(runScript('../../共通/scripts/shared/書き出す.mjs', ['決まり/make-answer-html.sql']).status, 2);
+  assert.equal(runScript('../../共通/scripts/shared/書き出す.mjs', ['決まり/まとめ.sql/make-answer-html.sql']).status, 2);
   console.log('make-answer-html.test.mjs: すべて合格');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

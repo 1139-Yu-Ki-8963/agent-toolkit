@@ -138,7 +138,7 @@ step 2-2へ進む。
 
 ### step 3-1 プロジェクトの画面のファイルの種類を調べる [固定]
 
-`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/detect-project-kinds.sql" プロジェクト:="<プロジェクトのフォルダ>" 出力:="<検出結果>"` を実行する。
+`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/detect-project-kinds.sql" プロジェクト:="<プロジェクトのフォルダ>" 出力:="<検出結果>"` を実行する。
 標準エラーが「の形の確かめを実行できない」を持つときは、スキルごとのツールがないので、中止せずに、step 1-2 から step 1-4 を行い(入れてよいかは、step 1-3 で 1 回だけ聞く)、ツールがそろったら、step 2-1 へ進まずに、この step の同じコマンドを 1 回だけ実行し直す。
 終了コード 0 → step 4-1、ほか → 中止(理由と次にすることは、標準エラーに出る)。
 
@@ -148,7 +148,7 @@ step 2-2へ進む。
 
 ### step 4-1 DESIGN.md の値と規則を読む [固定]
 
-`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/extract-design-tokens.sql" 設計:="<プロジェクトのフォルダ>/DESIGN.md" 出力:="<値と規則>"` を実行する。
+`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/extract-design-tokens.sql" 設計:="<プロジェクトのフォルダ>/DESIGN.md" 出力:="<値と規則>"` を実行する。
 標準エラーが「の形の確かめを実行できない」を持つときは、スキルごとのツールがないので、中止せずに、step 1-2 から step 1-4 を行い(入れてよいかは、step 1-3 で 1 回だけ聞く)、ツールがそろったら、step 2-1 へ進まずに、この step の同じコマンドを 1 回だけ実行し直す。
 終了コード 0 → step 4-2、ほか → 中止(理由と次にすることは、標準エラーに出る)。
 
@@ -159,14 +159,14 @@ step 2-2へ進む。
 リファレンス `references/規則の仕分けの判断.md` を、ファイルを読むツールで全文読む。「判断の問い」の章の基準で、`<値と規則>` の規則のうち欄「候補」が true の規則 1 件ごとの文を見て、答えと写し先を並べた「規則の仕分け結果」を決める。規則の配列に入れる候補がないときは、規則の配列を、空の配列にする。
 「規則の仕分け結果」を、リファレンス `references/規則の仕分けの判断.md` の「結果の形」の章の形で、ファイルを書くツールで `<規則の仕分け結果>` に書く。続けて `node "<SKILL.md があるフォルダ>/../共通/scripts/shared/確かめる.mjs" 形 "<SKILL.md があるフォルダ>/references/規則の仕分け結果.schema.json" "<規則の仕分け結果>"` を実行する。
 続けて `node "<SKILL.md があるフォルダ>/../共通/scripts/shared/確かめる.mjs" つながり "<SKILL.md があるフォルダ>/references/規則の仕分け結果.つながり.json" "<規則の仕分け結果>" "<プロジェクトのフォルダ>"` を実行する。
-続けて `node "<SKILL.md があるフォルダ>/../共通/scripts/shared/確かめる.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/仕分け結果と値.sql" --形 結果="<SKILL.md があるフォルダ>/references/規則の仕分け結果.schema.json" --形 値="<SKILL.md があるフォルダ>/references/値.schema.json" --終了 結果=1,1 --終了 値=2,2 結果="<規則の仕分け結果>" 値="<値と規則>"` を実行する。このコマンドの外れは、標準出力の JSON の「問題」(場所、理由、直し方)に出る。
+続けて `node "<SKILL.md があるフォルダ>/../共通/scripts/shared/確かめる.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/仕分け結果と値.sql" --形 結果="<SKILL.md があるフォルダ>/references/規則の仕分け結果.schema.json" --形 値="<SKILL.md があるフォルダ>/references/値.schema.json" --終了 結果=1,1 --終了 値=2,2 結果="<規則の仕分け結果>" 値="<値と規則>"` を実行する。このコマンドの外れは、標準出力の JSON の「問題」(場所、理由、直し方)に出る。
 中間成果物「規則の仕分け結果」の形: 形のファイル `references/規則の仕分け結果.schema.json` に合わせて書き、スクリプト `<SKILL.md があるフォルダ>/../共通/scripts/shared/確かめる.mjs` で確かめる。
 終了コード 1 のときは、外れの行(標準エラーの行か、標準出力の JSON の欄「問題」の欄の場所と理由と直し方)を読んで結果を直し、同じコマンドをもう一度実行する。直すのは 2 回までとし、3 回目も 1 のときは、中止する。理由: 結果の JSON が確かめに外れた(<外れの行の一覧>)。ユーザーが次にすること: 外れの行を確かめてから、もう一度実行する。
 終了コード 0 → step 4-3、ほか(「決まらない」を持つときを含む)→ 中止(理由と次にすることは、標準出力の JSON の「問題」の「場所」と「理由」と「直し方」に出る。JSON がないときは標準エラーに出る)。
 
 ### step 4-3 入れる lint の計画を作る [固定]
 
-`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/plan-lint.sql" --形 検出=../references/検出結果.schema.json --形 仕分け=../references/規則の仕分け結果.schema.json 検出="<検出結果>" 仕分け="<規則の仕分け結果>" out:="<lint の計画>"` を実行する。
+`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/plan-lint.sql" --形 検出=../references/検出結果.schema.json --形 仕分け=../references/規則の仕分け結果.schema.json 検出="<検出結果>" 仕分け="<規則の仕分け結果>" out:="<lint の計画>"` を実行する。
 終了コード 0 → step 5-1、ほか → 中止(理由と次にすることは、標準エラーに出る)。
 
 ## phase 5 lint の導入と、設定と hook の登録の書き込み
@@ -175,12 +175,12 @@ step 2-2へ進む。
 
 ### step 5-1 lint の設定と検査のスクリプトの下書きを作る [固定]
 
-`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/generate-lint-config.sql" --形 値=../references/値.schema.json --形 計画=../references/lintの計画.schema.json --形 仕分け=../references/規則の仕分け結果.schema.json 値="<値と規則>" 計画="<lint の計画>" 仕分け="<規則の仕分け結果>" 出力:="<書く中身>"` を実行する。
+`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/generate-lint-config.sql" --形 値=../references/値.schema.json --形 計画=../references/lintの計画.schema.json --形 仕分け=../references/規則の仕分け結果.schema.json 値="<値と規則>" 計画="<lint の計画>" 仕分け="<規則の仕分け結果>" 出力:="<書く中身>"` を実行する。
 終了コード 0 → step 5-2、ほか → 中止(理由と次にすることは、標準エラーに出る)。
 
 ### step 5-2 hook の登録を追加した settings.json の下書きを作る [固定]
 
-`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/register-hook.sql" current="<hook の登録のファイル>" out:="<書く中身>" result:="<登録結果>"` を実行する。
+`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/register-hook.sql" current="<hook の登録のファイル>" out:="<書く中身>" result:="<登録結果>"` を実行する。
 終了コード 0 → step 5-3、ほか → 中止(理由と次にすることは、標準エラーに出る)。
 
 ### step 5-3 lint の導入と書き込みを続けるかをユーザーに聞く [ユーザー確認]
@@ -211,7 +211,7 @@ step 5-5へ進む。
 
 ### step 5-5 下書きをプロジェクトの今のファイルと比べる [固定]
 
-`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/compare-drafts.sql" 下書き:="<書く中身>" 先:="<プロジェクトのフォルダ>"` を実行し、標準出力の JSON の欄「書く一覧」を「書く一覧」(書くファイルごとの、書く先、一時フォルダの中のパス、既にあるか)に、欄「上書きするファイル」を「上書きするパスの一覧」(プロジェクトのフォルダからの相対パスの一覧)に、欄「変更なし」を「中身が同じファイルの一覧」(プロジェクトのフォルダからの相対パスの一覧で、step 7-1 の完了の報告で、パスの後ろに「(変更なし)」を添えるかに使う)にする。
+`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/compare-drafts.sql" 下書き:="<書く中身>" 先:="<プロジェクトのフォルダ>"` を実行し、標準出力の JSON の欄「書く一覧」を「書く一覧」(書くファイルごとの、書く先、一時フォルダの中のパス、既にあるか)に、欄「上書きするファイル」を「上書きするパスの一覧」(プロジェクトのフォルダからの相対パスの一覧)に、欄「変更なし」を「中身が同じファイルの一覧」(プロジェクトのフォルダからの相対パスの一覧で、step 7-1 の完了の報告で、パスの後ろに「(変更なし)」を添えるかに使う)にする。
 終了コード 0 → step 5-7、3(書くファイルがすべて同じ中身である)→ step 5-8、4(中身の違うファイルがある)→ step 5-6、ほか → 中止(理由と次にすることは、標準エラーに出る)。
 
 ### step 5-6 既にあるファイルを上書きするかをユーザーに聞く [ユーザー確認]
@@ -228,7 +228,7 @@ step 5-8へ進む。
 
 ### step 5-8 書いたファイルが下書きと同じかを確かめる [固定]
 
-`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/確かめる.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/下書きと同じ.sql" "下書き:=<書く中身>" "先:=<プロジェクトのフォルダ>"` を実行する。
+`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/確かめる.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/下書きと同じ.sql" "下書き:=<書く中身>" "先:=<プロジェクトのフォルダ>"` を実行する。
 終了コード 0 → step 6-1、ほか → 中止(理由と次にすることは、標準出力の JSON の「問題」の「場所」と「理由」と「直し方」に出る。JSON がないときは標準エラーに出る)。
 
 ## phase 6 hook の確かめと、導入の結果の報告
@@ -237,13 +237,13 @@ step 5-8へ進む。
 
 ### step 6-1 書いた hook の動きを確かめる [固定]
 
-`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/verify-hook.sql" --形 "runner=../references/runner.schema.json" --形 "値=../references/値.schema.json" --事実 見本でhookを動かす.mjs "プロジェクト:=<プロジェクトのフォルダ>" "runner=<プロジェクトのフォルダ>/.design-md-lint/runner.json" "値=<値と規則>" "出力:=<確かめ結果>"` を実行する。スクリプトは、見本のファイルを `<プロジェクトのフォルダ>/.design-md-lint/samples/` に書く。スクリプトは、終わりに、このフォルダを消す。
+`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/verify-hook.sql" --形 "runner=../references/runner.schema.json" --形 "値=../references/値.schema.json" --事実 見本でhookを動かす.mjs "プロジェクト:=<プロジェクトのフォルダ>" "runner=<プロジェクトのフォルダ>/.design-md-lint/runner.json" "値=<値と規則>" "出力:=<確かめ結果>"` を実行する。スクリプトは、見本のファイルを `<プロジェクトのフォルダ>/.design-md-lint/samples/` に書く。スクリプトは、終わりに、このフォルダを消す。
 標準エラーが「lint のパッケージが足りず」を持つときは、package.json にあるパッケージが node_modules にない。中止せずに、`../共通/references/前提ツールの入れ方.md` を、ファイルを読むツールで全文読む。読んだあとに、章「聞いて入れる」の 2 と 3 を、「入れるツール」を「lint のパッケージ」、「入れるコマンド」を「`<プロジェクトのフォルダ>` で実行する `npm install`」、「入る先のフォルダ」を `<プロジェクトのフォルダ>/node_modules` として行う(2 の質問の文の末尾に「package-lock.json が変わることがあります。」を加える)。章「聞いて入れる」の 2 と 3 を行ったあとに、この step の同じコマンドを 1 回だけ実行し直す。もう一度同じ文が出るときは、中止する(理由と次にすることは、標準エラーに出る)。
 終了コード 0 → step 6-2、ほか → 中止(理由と次にすることは、標準エラーに出る)。
 
 ### step 6-2 導入の結果の報告をチャットに表示する [固定]
 
-`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/make-report.sql" --形 "値=../references/値.schema.json" --形 "計画=../references/lintの計画.schema.json" --形 "仕分け=../references/規則の仕分け結果.schema.json" --形 "登録=../references/登録結果.schema.json" --形 "確かめ=../references/確かめ結果.schema.json" "値=<値と規則>" "計画=<lint の計画>" "仕分け=<規則の仕分け結果>" "登録=<登録結果>" "確かめ=<確かめ結果>"` を実行し、標準出力を、そのままチャットに表示する(表示の行の決まりは `assets/手順の進め方/導入の結果の報告.md`)。
+`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/make-report.sql" --形 "値=../references/値.schema.json" --形 "計画=../references/lintの計画.schema.json" --形 "仕分け=../references/規則の仕分け結果.schema.json" --形 "登録=../references/登録結果.schema.json" --形 "確かめ=../references/確かめ結果.schema.json" "値=<値と規則>" "計画=<lint の計画>" "仕分け=<規則の仕分け結果>" "登録=<登録結果>" "確かめ=<確かめ結果>"` を実行し、標準出力を、そのままチャットに表示する(表示の行の決まりは `assets/手順の進め方/導入の結果の報告.md`)。
 終了コード 0 → step 6-3、ほか → 中止(理由と次にすることは、標準エラーに出る)。
 
 ### step 6-3 中間成果物を消す [固定]

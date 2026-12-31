@@ -40,7 +40,7 @@ function fill(template, values) {
 const fieldStops = new Map();
 function fieldStop(has) {
   const key = has.join();
-  if (!fieldStops.has(key)) fieldStops.set(key, judgeSync({ rules: path.join(HERE, '決まり/雛形の欄の確かめ.sql'), made: { 入力: { 有る: has } } }).出す物.止める);
+  if (!fieldStops.has(key)) fieldStops.set(key, judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/雛形の欄の確かめ.sql'), made: { 入力: { 有る: has } } }).出す物.止める);
   return fieldStops.get(key);
 }
 
@@ -111,14 +111,14 @@ function main() {
     { key: 'json', path: inputs.結果のJSON, text: fs.readFileSync(source, 'utf8') },
     { key: 'html', path: inputs.結果のHTML, text: renderHtml(result, readAssets()) },
   ];
-  // --check yes のときは、出力先の 2 ファイルを検査の受け渡し.sql で確かめるだけで、何も書かない
+  // --check yes のときは、出力先の 2 ファイルをまとめ.sql/検査の受け渡し.sql で確かめるだけで、何も書かない
   if (args.check === 'yes') return void receive([{ 名: 'json', 形: 'アクセシビリティの検査結果', 道: inputs.結果のJSON }], targets.map((t) => ({ 名: `書いた ${t.key.toUpperCase()} の中身`, 道: t.path, 文: t.text })));
   // 使う人が置いた中身を黙って消さないように、書く前に、出力先にある今の中身を読んで比べる
   for (const t of targets) {
     t.existing = fs.existsSync(t.path) ? fs.readFileSync(t.path, 'utf8') : null;
     t.status = t.existing === null ? '新しく書いた' : t.existing === t.text ? '変更なし' : '上書きした';
   }
-  const { 止める } = judgeSync({ rules: path.join(HERE, '決まり/上書きの確認.sql'), made: { 入力: { 上書き: args.overwrite === 'yes', 状態: targets.map((t) => t.status) } } }).出す物;
+  const { 止める } = judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/上書きの確認.sql'), made: { 入力: { 上書き: args.overwrite === 'yes', 状態: targets.map((t) => t.status) } } }).出す物;
   if (止める) {
     console.log(止める.番号.map((i) => targets[i].path).join('\n'));
     throw new TempError(止める.理由.replace(/[\uE000-\uF8FF]/g, (c) => targets[c.charCodeAt(0) - 0xE000].path), 止める.直し方, 止める.終了);

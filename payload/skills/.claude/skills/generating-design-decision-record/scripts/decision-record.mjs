@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: DESIGN.mdの決定の記録.json(形は ../共通/references/DESIGN.mdの決定の記録.schema.json)の、組み立てたデータを JSON の全文にする部品と、全文の項目どうしの食い違いの一覧を 決まり/決定の記録の食い違い.sql から読む部品と、部品の規則の文と画面に出た見た目の規則の文を作る部品。形(欄の抜け、型、選択肢、番号の書式)は、形のファイルが確かめるので、ここでは確かめない。write-decisions.mjs、make-sample.mjs が読み込んで使う
+// 目的: DESIGN.mdの決定の記録.json(形は ../共通/references/DESIGN.mdの決定の記録.schema.json)の、組み立てたデータを JSON の全文にする部品と、全文の項目どうしの食い違いの一覧を 決まり/まとめ.sql/決定の記録の食い違い.sql から読む部品と、部品の規則の文と画面に出た見た目の規則の文を作る部品。形(欄の抜け、型、選択肢、番号の書式)は、形のファイルが確かめるので、ここでは確かめない。write-decisions.mjs、make-sample.mjs が読み込んで使う
 // 引数: なし(部品。実行しない)
-// 読むもの: ../共通/scripts/決まり/決定の記録の食い違い.sql(記録は、引数で渡した文字列だけを読む)
+// 読むもの: ../共通/scripts/決まり/まとめ.sql/決定の記録の食い違い.sql(記録は、引数で渡した文字列だけを読む)
 // 書くもの: なし
 // 終了コード: なし
 import スキル from '../../共通/scripts/スキル.js';
@@ -154,4 +154,4 @@ export function renderRecord(data) {
 }
 
 // 記録の全文の、項目どうしの食い違いの一覧。0 件なら、DESIGN.md を AI の判断なしに作れる。
-export const recordProblems = (text) => judgeSync({ rules: fileURLToPath(new URL('../../共通/scripts/決まり/決定の記録の食い違い.sql', import.meta.url)), inputs: { 記録の字: { 値: text } } }).出す物.食い違い;
+export const recordProblems = (text) => judgeSync({ rules: fileURLToPath(new URL('../../共通/scripts/決まり/まとめ.sql/決定の記録の食い違い.sql', import.meta.url)), inputs: { 記録の字: { 値: text } } }).出す物.食い違い;

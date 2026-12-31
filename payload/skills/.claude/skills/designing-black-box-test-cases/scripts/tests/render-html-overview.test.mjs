@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: テスト仕様書の画面の、表題の名前、概要とテストケースの画面の中身と並び、一覧の列、表の折り返し、資料の title、テストの種類の必須の決まりを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ../render-html.js と ../決まり/仕様書の確かめ.sql と ../仕様書をブラウザで測る.js と ../shared/テストケース.sql と ../決まり/チャットの報告.sql、./scenario-fixtures.js、./種類の見本/、./見本の JSON/テストケース-単体.json、../../../共通/references/テストの種類.md
+// 読むもの: ../render-html.js と ../決まり/まとめ.sql/仕様書の確かめ.sql と ../仕様書をブラウザで測る.js と ../shared/まとめ.sql/テストケース.sql と ../決まり/まとめ.sql/チャットの報告.sql、./scenario-fixtures.js、./種類の見本/、./見本の JSON/テストケース-単体.json、../../../共通/references/テストの種類.md
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -85,7 +85,7 @@ test('集計の箱と式の注は概要に移り、テストケースの画面�
 test('結果が 1 種類なら結果のボタンを隠し、業務が 1 つなら業務の選択と塊の頭の行と列「業務」を出さない。結合は 0 件の種類も出す', () => {
   const one = named(['受注']);
   const html = render(one.J, one.sc).html;
-  assert.match(html, /<div class="filters" role="group" aria-label="結果で絞り込む" hidden>/);
+  assert.match(html, /<div class="filters" data-so-press="data-f" role="group" aria-label="結果で絞り込む" hidden>/);
   assert.match(html, /<label class="scn-pick" hidden>業務 /);
   assert.match(html, /<tr class="biz-head" hidden>/);
   assert.equal(head(html), ',ID,種類,シナリオ,確かめること,結果,');

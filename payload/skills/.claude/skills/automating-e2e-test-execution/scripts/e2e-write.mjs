@@ -32,7 +32,7 @@ export { numberItems, identify, PARTS };
 // ---- 前の版の準備情報の読み方と、部品の件の形
 export { EMPTY_BEFORE };
 
-// 空の字の欄をどう扱うかと、「なし」を入れる理由は、決まり 決まり/空の字を埋める.sql が決める(共通の read-preparation-info.mjs が流す)。NUL と片方だけのサロゲートは、替えて渡して戻す
+// 空の字の欄をどう扱うかと、「なし」を入れる理由は、決まり 決まり/まとめ.sql/空の字を埋める.sql が決める(共通の read-preparation-info.mjs が流す)。NUL と片方だけのサロゲートは、替えて渡して戻す
 export function fillEmpty(data) {
   const { sent, restore } = swapped(data);
   return JSON.parse(JSON.stringify(fillByRules(sent)), (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [restore(k), x])) : restore(v)));
@@ -48,18 +48,18 @@ function swapped(material) {
   return { sent, restore };
 }
 
-// 部品の件を書くスキルが、書く件の外れだけで止まるための確かめ。合否は 共通/scripts/決まり/部品の件の形.sql が決める。合わない行の配列を返す。形のファイルを読めないときは、その文で投げる
+// 部品の件を書くスキルが、書く件の外れだけで止まるための確かめ。合否は 共通/scripts/決まり/まとめ.sql/部品の件の形.sql が決める。合わない行の配列を返す。形のファイルを読めないときは、その文で投げる
 export function partProblems(data) {
   const { sent, restore } = swapped(data);
-  const bad = judgeSync({ rules: fileURLToPath(new URL('../../共通/scripts/決まり/部品の件の形.sql', import.meta.url)), inputs: { 準備情報: { 中身: sent } } }).問題;
+  const bad = judgeSync({ rules: fileURLToPath(new URL('../../共通/scripts/決まり/まとめ.sql/部品の件の形.sql', import.meta.url)), inputs: { 準備情報: { 中身: sent } } }).問題;
   if (bad[0]?.終了 === 2) throw new Error(restore(bad[0].理由));
   return bad.map((p) => restore(p.理由));
 }
 
-// JSON の読み込みと、欄や値の有無の合否は 決まり/読み込みの合否.sql が決める。最初の問題(理由、直し方、終了)を返し、ないときは undefined
+// JSON の読み込みと、欄や値の有無の合否は 決まり/まとめ.sql/読み込みの合否.sql が決める。最初の問題(理由、直し方、終了)を返し、ないときは undefined
 function judgeRead(material) {
   const { sent, restore } = swapped(material);
-  const [p] = judgeSync({ rules: fileURLToPath(new URL('./決まり/読み込みの合否.sql', import.meta.url)), inputs: { 件: { 中身: sent } } }).問題;
+  const [p] = judgeSync({ rules: fileURLToPath(new URL('./決まり/まとめ.sql/読み込みの合否.sql', import.meta.url)), inputs: { 件: { 中身: sent } } }).問題;
   return p && { 理由: restore(p.理由), 直し方: p.直し方 === null ? undefined : restore(p.直し方), 終了: p.終了 };
 }
 
@@ -104,10 +104,10 @@ const planNext = `\`${planPath}\` が、テストのファイルの案(欄「部
 const stopRead = (material) => { const p = judgeRead(material); if (p) stop(p.終了, p.理由, { next: p.直し方 }); };
 let plan;
 try { plan = JSON.parse(fs.readFileSync(planPath, 'utf8')); } catch (e) { stopRead({ 種: '案', 道: planPath, 誤り: String(e.code ?? e.message), 次: planNext }); }
-// 合否は 決まり/部品の案.sql が決める。NUL は SQL の字の終わりになり、片方だけのサロゲートは別の字になるので、どの字にもない私用領域の字に替えて渡し、戻った字で元に戻す
+// 合否は 決まり/まとめ.sql/部品の案.sql が決める。NUL は SQL の字の終わりになり、片方だけのサロゲートは別の字になるので、どの字にもない私用領域の字に替えて渡し、戻った字で元に戻す
 const judge = (name, material) => {
   const { sent, restore } = swapped(material);
-  const got = judgeSync({ rules: fileURLToPath(new URL('./決まり/部品の案.sql', import.meta.url)), inputs: { [name]: { 中身: sent } } });
+  const got = judgeSync({ rules: fileURLToPath(new URL('./決まり/まとめ.sql/部品の案.sql', import.meta.url)), inputs: { [name]: { 中身: sent } } });
   const [p] = got.問題;
   if (p) stop(p.終了, restore(p.理由), { file: restore(p.場所), next: p.直し方 === null ? undefined : restore(p.直し方) });
   return got.出す物;
@@ -122,8 +122,8 @@ if (rerun) {
   const rerunNext = 'e2eを動かす.mjs rerun-fixed-tests を --prep を付けて実行し直し、標準出力の最後の行の JSON を渡して、もう一度実行する。';
   let r;
   try { r = JSON.parse(args[4]); } catch { stopRead({ 種: '実行し直し', 次: rerunNext }); }
-  // 合否と lastCheck は 決まり/実行し直しの合否.sql が決める。e2eを動かす.mjs rerun-fixed-tests は、--prep のときだけ prep に { passed, failedIds, violations } を出す
-  const got = judgeSync({ rules: fileURLToPath(new URL('./決まり/実行し直しの合否.sql', import.meta.url)), inputs: { 結果: { 中身: r }, 違反: { 中身: Array.isArray(r?.prep?.violations) ? r.prep.violations.map(String) : [] }, 検査4の頭: { 値: `${path.join(e2ePath('.', 'work/results/**'), 'setup', 'report.json')}:` }, 次: { 値: rerunNext } } });
+  // 合否と lastCheck は 決まり/まとめ.sql/実行し直しの合否.sql が決める。e2eを動かす.mjs rerun-fixed-tests は、--prep のときだけ prep に { passed, failedIds, violations } を出す
+  const got = judgeSync({ rules: fileURLToPath(new URL('./決まり/まとめ.sql/実行し直しの合否.sql', import.meta.url)), inputs: { 結果: { 中身: r }, 違反: { 中身: Array.isArray(r?.prep?.violations) ? r.prep.violations.map(String) : [] }, 検査4の頭: { 値: `${path.join(e2ePath('.', 'work/results/**'), 'setup', 'report.json')}:` }, 次: { 値: rerunNext } } });
   if (got.問題[0]) stop(2, got.問題[0].理由, { next: got.問題[0].直し方 });
   lastCheck = got.出す物.lastCheck;
 }
@@ -144,9 +144,9 @@ try { json = JSON.parse(fs.readFileSync(info, 'utf8')); } catch { stopRead({ 種
 // 前の版が空の字で書いた値を埋める(書くときに、今の形に直る)。
 const before = json;
 json = fillEmpty(json).data;
-// 欄がないか配列でないときは、空の配列にして、件を追加できるようにする。引き継ぐかは 決まり/読み込みの合否.sql が決める
+// 欄がないか配列でないときは、空の配列にして、件を追加できるようにする。引き継ぐかは 決まり/まとめ.sql/読み込みの合否.sql が決める
 const current = json[KEY];
-const { 引き継ぐ } = judgeSync({ rules: fileURLToPath(new URL('./決まり/読み込みの合否.sql', import.meta.url)), inputs: { 件: { 中身: { 種: '部品の欄', 型: current === undefined ? 'なし' : current === null ? 'null' : typeName(current) } } } }).出す物;
+const { 引き継ぐ } = judgeSync({ rules: fileURLToPath(new URL('./決まり/まとめ.sql/読み込みの合否.sql', import.meta.url)), inputs: { 件: { 中身: { 種: '部品の欄', 型: current === undefined ? 'なし' : current === null ? 'null' : typeName(current) } } } }).出す物;
 const list = 引き継ぐ ? current : (json[KEY] = []);
 const out = [];
 let changed = false;
@@ -185,7 +185,7 @@ for (const l of out) console.log(l);
 // ---- 動作 cases
 // 目的: テストのファイルの案か直し方の案の JSON から、書くファイルとその中身(テストのファイル、lib/ の部品、テストデータの計画、行を追加した突き合わせと仕分け)を作り、テスト準備のファイルの今の中身と書く中身を伏せた形で比べるか、突き合わせに提案を書くか、違うファイルだけを書く(step 3-2、3-4、3-10、5-9、5-11)
 // 引数: <compare か proposals か write> <工程> "<案の JSON のパス>"(<e2e のフォルダ> をカレントのフォルダにして実行する。案の JSON は、欄「テストのファイル」を持つときはテストのファイルの案(リファレンス references/書くファイルの形.md の「テストのファイルの案の JSON の形」の章)、欄「直すファイル」を持つときは直し方の案(リファレンス references/仕分けの JSON の形.md の「直し方の案の JSON の形」の章))
-// 読むもの: 案の JSON、合否の決まり 決まり/書く案の形.sql、書く候補のパスの今のファイル、cases/<工程>/突き合わせ.json と cases/<工程>/仕分け.json(行を追加するとき)、secrets/users.env と secrets/generated.env(伏せる値を集めるだけで、値は出さない)、このスクリプトの 1 つ上の ../共通/assets/e2e-layout.json
+// 読むもの: 案の JSON、合否の決まり 決まり/まとめ.sql/書く案の形.sql、書く候補のパスの今のファイル、cases/<工程>/突き合わせ.json と cases/<工程>/仕分け.json(行を追加するとき)、secrets/users.env と secrets/generated.env(伏せる値を集めるだけで、値は出さない)、このスクリプトの 1 つ上の ../共通/assets/e2e-layout.json
 // 書くもの: compare はなし(今の中身と書く中身が違う既にあるテスト準備のファイルごとに「上書き: <パス>」の行を標準出力に出す)。proposals は cases/<工程>/突き合わせ.json(今の中身と違うときだけ)。write は書く候補のうち、ないファイルと今の中身と違うファイル(案のときは突き合わせを除く)。proposals と write は、ファイルごとに「書いた: <パス>」か「同じなので書かない: <パス>」の行を標準出力に出す。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行を出す
 // 終了コード: 0 は終わった(compare は上書きするテスト準備のファイルが 0 件、write は部品の件数が 0 件)。1 は読めないか書けないファイルがある。2 は呼び出しの誤りか、案の JSON を読めないか、書く候補のパスがこのスキルの書く置き場にないか、突き合わせ.json に欄「テストケースの修正の提案」がない。4 は compare で上書きするテスト準備のファイルが 1 件以上ある。5 は write で部品(案は欄「部品」、直し方は欄「改造した部品」)が 1 件以上ある
 const caseWriter = (() => {
@@ -291,8 +291,8 @@ function checkedTriage(file, obj) {
 
 function writeCases(argv) {
   const [mode, stage, json] = argv;
-  // 引数と案の形と書く候補のパスの合否は 決まり/書く案の形.sql が決め、先頭の問題で止まる(どのファイルも読まず書かないうちに確かめる)
-  const judge = (inputs) => { const [p] = judgeSync({ rules: fileURLToPath(new URL('./決まり/書く案の形.sql', import.meta.url)), inputs: { 引数: { 中身: argv }, ...inputs } }).問題; if (p) stop(p.終了, p.理由, p.直し方); };
+  // 引数と案の形と書く候補のパスの合否は 決まり/まとめ.sql/書く案の形.sql が決め、先頭の問題で止まる(どのファイルも読まず書かないうちに確かめる)
+  const judge = (inputs) => { const [p] = judgeSync({ rules: fileURLToPath(new URL('./決まり/まとめ.sql/書く案の形.sql', import.meta.url)), inputs: { 引数: { 中身: argv }, ...inputs } }).問題; if (p) stop(p.終了, p.理由, p.直し方); };
   judge({});
   let plan;
   try { plan = JSON.parse(fs.readFileSync(json, 'utf8')); } catch (e) { stopRead({ 種: '書く案', 道: json, 誤り: String(e.code ?? e.message) }); }
@@ -330,9 +330,9 @@ function writeCases(argv) {
     const now = readNow(c.path);
     return { ...c, exists: now !== null, same: now !== null && sameMasked(c.path, now, c.body, known) };
   });
-  // どれが上書きに当たるかと終了コードは 決まり/上書きの判定.sql が決める
+  // どれが上書きに当たるかと終了コードは 決まり/まとめ.sql/上書きの判定.sql が決める
   if (mode === 'compare') {
-    const got = judgeSync({ rules: fileURLToPath(new URL('./決まり/上書きの判定.sql', import.meta.url)), inputs: { 候補: { 中身: judged.map(({ path: p, exists, same }) => ({ path: p, exists, same })) }, 置き場: { 中身: { lib: LIB, match: MATCH, plan: DATA_PLAN } } } }).出す物;
+    const got = judgeSync({ rules: fileURLToPath(new URL('./決まり/まとめ.sql/上書きの判定.sql', import.meta.url)), inputs: { 候補: { 中身: judged.map(({ path: p, exists, same }) => ({ path: p, exists, same })) }, 置き場: { 中身: { lib: LIB, match: MATCH, plan: DATA_PLAN } } } }).出す物;
     for (const p of got.上書き) console.log(`上書き: ${p}`);
     return got.終了;
   }
@@ -361,7 +361,7 @@ return cases;
 // ---- 動作 end と count
 // 目的: 成果物の表示を作って標準出力に出す。end は step 7-5 の終わりの条件の結果を出す。表示の行の決まりは assets/手順の進め方/結果の表示.md
 // 引数: end "<一時フォルダのパス>" [--set <値の名前>=<値>]...(--set は、手順の進め方の値に追加する値。値が [ か { で始まるときは JSON として読む。値のファイルは書き換えない)
-// 読むもの: end のときは、<一時フォルダのパス>/手順の進め方の値.json(e2e のフォルダ、工程、準備の検査の結果、終わりの条件のコマンドの結果、結果入りのテストケースの JSON のパス、結果入りのテスト仕様書のパス、書いたファイルとフォルダ)、<e2e のフォルダ>/cases/<工程>/突き合わせ.json の欄「テストケースの修正の提案」の欄「根拠」と「承認」と「ID」、<e2e のフォルダ>/cases/<工程>/テストデータの計画.json の欄「保留にした行」(あるときだけ)、決まり/結果の件数.sql の出力(子のプロセスで実行する)
+// 読むもの: end のときは、<一時フォルダのパス>/手順の進め方の値.json(e2e のフォルダ、工程、準備の検査の結果、終わりの条件のコマンドの結果、結果入りのテストケースの JSON のパス、結果入りのテスト仕様書のパス、書いたファイルとフォルダ)、<e2e のフォルダ>/cases/<工程>/突き合わせ.json の欄「テストケースの修正の提案」の欄「根拠」と「承認」と「ID」、<e2e のフォルダ>/cases/<工程>/テストデータの計画.json の欄「保留にした行」(あるときだけ)、決まり/まとめ.sql/結果の件数.sql の出力(子のプロセスで実行する)
 // 書くもの: なし(標準出力に表示の行。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
 // 終了コード: 0 は表示を出した。1 は結果のファイルの値を数えられないか、突き合わせを読めない。2 は呼び出しの誤りか、値のファイルを読めないか、要る値がない
 function show(mode, argv) {
@@ -398,8 +398,8 @@ out.push(`- 書いたファイルとフォルダ: ${written.length ? written.joi
 for (const l of list(v['準備の検査の結果']).map(String).filter((x) => /^準備の検査 .+: 終了コード \d+$/.test(x))) out.push(`- ${l}`);
 for (const l of list(v['終わりの条件のコマンドの結果']).map(String).filter((x) => /^終わりの条件 .+: 終了コード \d+$/.test(x))) out.push(`- ${l}`);
 
-// 結果の値ごとの件数は、決まり/結果の件数.sql が数えた行「- 結果の件数: …」をそのまま写す。
-const count = spawnSync(process.execPath, [fileURLToPath(new URL('../../共通/scripts/shared/書き出す.mjs', import.meta.url)), fileURLToPath(new URL('./決まり/結果の件数.sql', import.meta.url)), `元:=${v['結果の JSON のパス']}`], { encoding: 'utf8', cwd: e2e });
+// 結果の値ごとの件数は、決まり/まとめ.sql/結果の件数.sql が数えた行「- 結果の件数: …」をそのまま写す。
+const count = spawnSync(process.execPath, [fileURLToPath(new URL('../../共通/scripts/shared/書き出す.mjs', import.meta.url)), fileURLToPath(new URL('./決まり/まとめ.sql/結果の件数.sql', import.meta.url)), `元:=${v['結果の JSON のパス']}`], { encoding: 'utf8', cwd: e2e });
 const countLine = (count.stdout ?? '').split('\n').find((l) => l.startsWith('- 結果の件数: '));
 const why = (count.stderr ?? '').split('\n').filter(Boolean);
 const uncounted = judgeRead({ 種: '件数', 状態: count.status, 行: countLine ?? null, 誤り行: why });
@@ -428,7 +428,7 @@ let plan;
 let planError = null;
 let planExists = true;
 try { plan = JSON.parse(fs.readFileSync(path.join(e2e, 'cases', stage, 'テストデータの計画.json'), 'utf8')); } catch (e) { planError = e.message; planExists = e.code !== 'ENOENT'; }
-if (judgeSync({ rules: fileURLToPath(new URL('./決まり/読み込みの合否.sql', import.meta.url)), inputs: { 件: { 中身: swapped({ 種: '保留の計画', 有: planExists, 誤り: planError }).sent } } }).出す物.保留を出す) {
+if (judgeSync({ rules: fileURLToPath(new URL('./決まり/まとめ.sql/読み込みの合否.sql', import.meta.url)), inputs: { 件: { 中身: swapped({ 種: '保留の計画', 有: planExists, 誤り: planError }).sent } } }).出す物.保留を出す) {
   try {
     for (const [id, why] of heldMap(plan)) out.push(`- 保留にした行: ${id}(理由: ${why})。実行せず、結果を保留にした`);
   } catch { /* 保留の行を作れないときは出さない */ }

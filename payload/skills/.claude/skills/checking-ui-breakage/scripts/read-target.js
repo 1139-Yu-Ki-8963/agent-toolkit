@@ -10,7 +10,7 @@
 //     入口、パッケージの名前、API の候補、API の呼び出しの部品(api.members.list(...) の先)の道筋の文字、準備の一式、ログインの状態のファイルを調べて、<一時フォルダ>/target-scan.json と <一時フォルダ>/target-questions.json を書く。
 //   node read-target.js --decide --tmp <一時フォルダ> [--root <作業フォルダ>]
 //     <一時フォルダ>/target-answers.json(実行者が target-questions.json の問いに書いた答え)を確かめ、点検の道、ふだんのデータのファイル、部品の名前などを決めて、<一時フォルダ>/target.json を書く。
-// 入力: confirmed-request.json(決まり/read-request.sql が書く形。項目 target、writeTo、devUrl、range。「ない」と「なし」は、依頼の文にないこと。range が「点検用のデータと切り替えだけ」のとき、作る範囲はそれ)。
+// 入力: confirmed-request.json(決まり/まとめ.sql/read-request.sql が書く形。項目 target、writeTo、devUrl、range。「ない」と「なし」は、依頼の文にないこと。range が「点検用のデータと切り替えだけ」のとき、作る範囲はそれ)。
 //   target-answers.json の形: { "answers": [ { "id": "q1-1", "answer": "はい"|"いいえ"|"決まらない", "evidence": { "file", "line", "quote" } } ] }
 //   「はい」の答えは evidence(ファイル、行、その行の文字そのまま 4 文字以上)を持つ。問いの id は target-questions.json の questions の id。
 // 出力: 標準出力に書いたファイルの名前か、外れた所(`外れ: <JSON の道>: <理由>`)か、中止の 3 行(理由、ユーザーが次にすること、中止までの成果物)。
@@ -88,7 +88,7 @@ function usageError(msg) {
 function readJson(p, what) {
   try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) {
     // SQL を通すと変わる字があるので、理由の {0}、{1}、{2} は、ここで字に替える
-    const bad = judgeSync({ rules: path.join(__dirname, '決まり/check-target-files.sql'), inputs: { 材: { 中身: { JSONを読めない: true } } } }).問題[0];
+    const bad = judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/check-target-files.sql'), inputs: { 材: { 中身: { JSONを読めない: true } } } }).問題[0];
     process.stderr.write(bad.理由.replace(/\{(\d)\}/g, (_, n) => [what, p, e.message][n]) + '\n');
     process.exit(bad.終了);
   }
@@ -108,7 +108,7 @@ function pick(obj, names) {
 }
 function readRequest(p) {
   const r = readJson(p, 'confirmed-request.json');
-  // 対象があるかは、決まり 決まり/check-target-files.sql が決めるので、値の型と字をそのまま渡す
+  // 対象があるかは、決まり 決まり/まとめ.sql/check-target-files.sql が決めるので、値の型と字をそのまま渡す
   const v = valueOf(r, ['target']);
   const 対象 = { 対象の型: v === null ? 'null' : typeof v, 対象の字: typeof v === 'object' ? '' : String(v) };
   const request = {
@@ -191,9 +191,9 @@ function splitFile(rel, text, parse5) {
       if (!t) return;
       if (type === 'importmap') {
         try { const m = JSON.parse(t.value); for (const k of Object.keys(m.imports || {})) out.importmap.push(k); } catch (e) {
-          // 無視して通すかは、決まり 決まり/check-target-files.sql が決める
+          // 無視して通すかは、決まり 決まり/まとめ.sql/check-target-files.sql が決める
           const { sent } = forSql({ ファイル: rel, 行: line, importmapの誤り: e.message });
-          if (!judgeSync({ rules: path.join(__dirname, '決まり/check-target-files.sql'), inputs: { 材: { 中身: sent } } }).出す物.無視) throw e;
+          if (!judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/check-target-files.sql'), inputs: { 材: { 中身: sent } } }).出す物.無視) throw e;
         }
         return;
       }
@@ -652,14 +652,14 @@ function sqlUsesTable(text, tables) {
 }
 
 // 調べて合わせるサブエージェントが書いた <一時フォルダ>/target-fix.json の serverScripts を確かめ、サーバー側のスクリプトのパス(作業フォルダからの相対)の一覧を返す。ファイルがないときは、調べて合わせるに回す。
-// 根拠は、探す範囲の下の、サーバーの言語のファイルの、その行の文字そのまま(4 文字以上)とし、決まり 決まり/check-server-scripts.sql が確かめる。外れたときは、外れの行を持って、調べて合わせるに回す。
+// 根拠は、探す範囲の下の、サーバーの言語のファイルの、その行の文字そのまま(4 文字以上)とし、決まり 決まり/まとめ.sql/check-server-scripts.sql が確かめる。外れたときは、外れの行を持って、調べて合わせるに回す。
 function fixedServerScripts(args, searchAbs, kitAbs, screenSet, target) {
   const file = path.join(args.tmp, 'target-fix.json');
   // ファイルがないときは記入を空の配列にし、調べて合わせるに回すかを決まりが決める。
   const 記入 = isFile(file) ? [readJson(file, 'target-fix.json')] : [];
   const { sent, back } = forSql(target);
   const inputs = { 作業フォルダ: { 値: path.resolve(args.root) }, 探す範囲: { 値: searchAbs }, 一式: { 値: kitAbs }, 対象: { 値: sent } };
-  const r = judgeSync({ rules: path.join(__dirname, '決まり/check-server-scripts.sql'), base: args.root, inputs, made: { 記入, 画面: [...screenSet] } });
+  const r = judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/check-server-scripts.sql'), base: args.root, inputs, made: { 記入, 画面: [...screenSet] } });
   // 終了 0 の行は、記入がないときの回し
   if (r.問題[0]?.終了 === 0) route(back(r.問題[0].理由));
   if (r.問題.length > 0) route('調べて合わせるサブエージェントが書いた target-fix.json が、確かめに外れた。', r.問題.map((p) => p.理由));
@@ -737,7 +737,7 @@ function inspectKit(configAbs, root) {
   const P = KIT_PATHS[layout];
   let cfg = null;
   try { cfg = fs.readFileSync(configAbs, 'utf8'); } catch (e) { /* 決まりが、足りない部品に挙げる */ }
-  const missing = judgeSync({ rules: path.join(__dirname, '決まり/check-kit-parts.sql'), inputs: { 一式: { 値: dir }, 設定: { 値: configAbs } }, made: { 置き場: P } }).出す物.足りない;
+  const missing = judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/check-kit-parts.sql'), inputs: { 一式: { 値: dir }, 設定: { 値: configAbs } }, made: { 置き場: P } }).出す物.足りない;
   return {
     dir: rel(dir) || '.',
     config: rel(configAbs),
@@ -877,10 +877,10 @@ function forSql(材) {
   const { 替える, 戻す } = 字を替える(材);
   return { sent: 替える(材), back: 戻す };
 }
-// 集める前と後の中止は、決まり 決まり/check-target-files.sql が決める。
+// 集める前と後の中止は、決まり 決まり/まとめ.sql/check-target-files.sql が決める。
 function stopTargetFiles(材) {
   const { sent, back } = forSql(材);
-  const stop = judgeSync({ rules: path.join(__dirname, '決まり/check-target-files.sql'), inputs: { 材: { 中身: sent } } }).問題[0];
+  const stop = judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/check-target-files.sql'), inputs: { 材: { 中身: sent } } }).問題[0];
   if (stop) abort(back(stop.理由), stop.直し方);
 }
 async function collect(args) {
@@ -1104,13 +1104,13 @@ function decide(args) {
   const scan = readJson(path.join(args.tmp, 'target-scan.json'), 'target-scan.json');
   const qdoc = readJson(path.join(args.tmp, 'target-questions.json'), 'target-questions.json');
   const answersPath = path.join(args.tmp, 'target-answers.json');
-  // 答えのファイルがないときの行と終了コードは、決まり 決まり/check-answers-file.sql が決める。
-  const missing = judgeSync({ rules: path.join(__dirname, '決まり/check-answers-file.sql'), inputs: { ある: { 値: isFile(answersPath) ? '1' : '' } } }).問題[0];
+  // 答えのファイルがないときの行と終了コードは、決まり 決まり/まとめ.sql/check-answers-file.sql が決める。
+  const missing = judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/check-answers-file.sql'), inputs: { ある: { 値: isFile(answersPath) ? '1' : '' } } }).問題[0];
   if (missing) { process.stdout.write(`${missing.理由}\n`); process.exit(missing.終了); }
   const data = readJson(answersPath, 'target-answers.json');
-  // 形、問いの id、根拠の行、決まらないは、決まり/check-facts.sql だけが確かめる
-  const f = cp.spawnSync(process.execPath, [path.join(__dirname, '../../共通/scripts/shared/書き出す.mjs'), path.join(__dirname, '決まり/check-facts.sql'), '種類:=target-answers', '段:=decide', `記入:=${answersPath}`, `tmp:=${args.tmp}`], { encoding: 'utf8', cwd: args.root });
-  // 合格は何も出さない。行があるか、終了コードが 0 でないときは、決まり/check-facts.sql が決めた行と終了コードを返して終わる
+  // 形、問いの id、根拠の行、決まらないは、決まり/まとめ.sql/check-facts.sql だけが確かめる
+  const f = cp.spawnSync(process.execPath, [path.join(__dirname, '../../共通/scripts/shared/書き出す.mjs'), path.join(__dirname, '決まり/まとめ.sql/check-facts.sql'), '種類:=target-answers', '段:=decide', `記入:=${answersPath}`, `tmp:=${args.tmp}`], { encoding: 'utf8', cwd: args.root });
+  // 合格は何も出さない。行があるか、終了コードが 0 でないときは、決まり/まとめ.sql/check-facts.sql が決めた行と終了コードを返して終わる
   if (f.status !== 0 || f.stdout) {
     process.stdout.write(f.stdout || ''); process.stderr.write(f.stderr || '');
     process.exit(f.status === null ? 2 : f.status);
@@ -1129,10 +1129,10 @@ function decide(args) {
   const dataFiles = dataFilesAll.filter((fl) => !targetSet.has(fl));
   const targetHasData = dataFilesAll.some((fl) => targetSet.has(fl));
 
-  // 中止にする入力の外れは、決まり 決まり/check-target-stops.sql が判定の順に挙げ、先頭の 1 件で中止する。
+  // 中止にする入力の外れは、決まり 決まり/まとめ.sql/check-target-stops.sql が判定の順に挙げ、先頭の 1 件で中止する。
   const kitOne = scan.kit.configs.length === 1 && scan.kit.items ? scan.kit.items : null;
   const kitFiles = kitOne ? walk(path.resolve(root, kitOne.dir), new Set(['node_modules', '.git'])).map((fl) => posix(path.relative(path.resolve(root, kitOne.dir), fl))) : [];
-  const stop = judgeSync({ rules: path.join(__dirname, '決まり/check-target-stops.sql'), base: root, inputs: { tmp: { 値: path.resolve(args.tmp) } }, made: { 一式のファイル: kitFiles } }).問題[0];
+  const stop = judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/check-target-stops.sql'), base: root, inputs: { tmp: { 値: path.resolve(args.tmp) } }, made: { 一式のファイル: kitFiles } }).問題[0];
   if (stop) abort(stop.理由, stop.直し方);
 
   // 切り替えを置く場所の候補を、名前の順の一覧にするため。

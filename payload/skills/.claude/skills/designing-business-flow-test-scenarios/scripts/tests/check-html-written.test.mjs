@@ -14,7 +14,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', '確かめる.mjs');
-const rules = path.join(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'shared'), '..', '決まり/check-html-written.sql');
+const rules = path.join(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'shared'), '..', '決まり/まとめ.sql/check-html-written.sql');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-html-written-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const run = (...a) => spawnSync(process.execPath, [script, rules, ...a.map((p) => 'ファイル:=' + p)], { encoding: 'utf8' });

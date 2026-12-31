@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 直しの案の JSON の skip_rows の件を、指摘の一覧の指紋と場所と引用つきで、直さないと決めた箇所の一覧の JSON に追加する。前の回の件は残し、指紋と規則が、流す前の一覧にある件と同じ件は追加しない。今回の指摘どうしは、指紋と規則が同じでも、番号ごとに 1 件ずつ追加する。直しが件の行を動かしただけのときは、行の番号を今の中身に合わせ、引用の行を書き換えたときは、直す前の件を残し、書き換えたあとの引用と行と指紋を持つ件を足す(どちらも、前の回の件を含む)。書く前に、共通の確かめ(形、番号が一覧と DESIGN.md にあること、引用が画面のファイルのその行にあること)を行う。今回の件の番号と指紋と引用は、書く前の写しで確かめ、動いた件と、書き換えたあとの件の引用は、今の中身で確かめる(step 3-15)
 // 引数: "<一時フォルダのパス>"
-// 読むもの: <一時フォルダのパス>/直しの案.json の folder と project と skip_rows、<一時フォルダのパス>/元のファイルの一覧.json とその写し(画面のファイルを書いたときだけある)、<一時フォルダのパス>/直さないと決めた箇所の一覧の記録.json(前に流したときだけある)、直しの案の folder の直す対象の SARIF の指摘の一覧、<project>/ui-check-results/直さないと決めた箇所の一覧.json(あるとき)、SARIF の DESIGN.md のパスのファイルと、件の場所が指す画面のファイル。形の確かめのための references/ の 直しの案.schema.json、指摘の一覧.schema.json、元のファイルの一覧.schema.json、直さないと決めた箇所の一覧の記録.schema.json、直さないと決めた箇所の一覧.schema.jsonと、つながりの一覧 直さないと決めた箇所の一覧.つながり.json(確かめる.mjs の形 と 確かめる.mjs のつながり が読む)。共通の 受け渡しの止め.sql(読み書きする JSON の合否と止まるときの文)。決まり/追加の確かめ.sql(追加する件を書いてよいかの合否と止まるときの文)。部品の fingerprint.mjs、sarif-findings.js、確かめる.mjs
+// 読むもの: <一時フォルダのパス>/直しの案.json の folder と project と skip_rows、<一時フォルダのパス>/元のファイルの一覧.json とその写し(画面のファイルを書いたときだけある)、<一時フォルダのパス>/直さないと決めた箇所の一覧の記録.json(前に流したときだけある)、直しの案の folder の直す対象の SARIF の指摘の一覧、<project>/ui-check-results/直さないと決めた箇所の一覧.json(あるとき)、SARIF の DESIGN.md のパスのファイルと、件の場所が指す画面のファイル。形の確かめのための references/ の 直しの案.schema.json、指摘の一覧.schema.json、元のファイルの一覧.schema.json、直さないと決めた箇所の一覧の記録.schema.json、直さないと決めた箇所の一覧.schema.jsonと、つながりの一覧 直さないと決めた箇所の一覧.つながり.json(確かめる.mjs の形 と 確かめる.mjs のつながり が読む)。共通の まとめ.sql/受け渡しの止め.sql(読み書きする JSON の合否と止まるときの文)。決まり/まとめ.sql/追加の確かめ.sql(追加する件を書いてよいかの合否と止まるときの文)。部品の fingerprint.mjs、sarif-findings.js、確かめる.mjs
 // 書くもの: 追加する件か、直しで動いたか書き換わった件が 1 件以上で、確かめに合ったときだけ、<project>/ui-check-results/直さないと決めた箇所の一覧.json(フォルダがなければ作る。前の件を残し、追加する件を末尾に置く。書いた直後に読み直し、確かめた中身とバイト単位で同じかを確かめる)。確かめのための候補を <一時フォルダのパス>/直さないと決めた箇所の一覧.json と <一時フォルダのパス>/追加する件.json に、流し直したときに行を 2 回動かさないための記録を <一時フォルダのパス>/直さないと決めた箇所の一覧の記録.json に書く。環境変数 TMPDIR の下に、書く前の中身を置く確かめ用のフォルダ fixing-ui-before-<乱数> を作り、どの終了コードで終わるときも消す。標準出力に「書いた: <パス>」か「書かなかった: 追加する件が 0 件」か、中身が今と同じで書かなかったときの「書かなかった: 変更がない」で始まる 1 行。終了コード 1 と 2 のときは、標準エラーに外れの行と、「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いたか、追加する件も、動いたか書き換わった件も 0 件か、書く中身が今の一覧と同じ。1 は既にある一覧か追加する件が形かつながりの確かめに外れたか、一覧を書けない。2 は呼び出しの誤りか、直しの案の JSON か指摘の一覧か、書く前の写しか、一時フォルダの記録を読めないか形に合わないか、想定していない誤り
 import スキル from '../../共通/scripts/スキル.js';
@@ -17,12 +17,12 @@ import { failure, judgeHandOver, misfits, mustFit, onUnexpected, readChecked, st
 const require = createRequire(import.meta.url);
 const F = require('../../共通/scripts/sarif-findings.js');
 const { findTarget, fingerprintHash, fingerprintIn, readSarif, today } = F;
-// 共通の つながり の確かめは、1 行の引用と、プロジェクトの中のファイルだけを確かめられるので、複数行の引用と絶対パスのファイルの件を、引用.sql で別に確かめる
+// 共通の つながり の確かめは、1 行の引用と、プロジェクトの中のファイルだけを確かめられるので、複数行の引用と絶対パスのファイルの件を、まとめ.sql/引用.sql で別に確かめる
 const isSpecial = (r) => /\r?\n/.test(r.引用) || path.isAbsolute(r.ファイル);
 const skipQuotes = (rows, base) => F.quoteLines({ 記録: rows }, base, { 種類: 'skip', 番号: rows.flatMap((r, i) => (isSpecial(r) ? [i] : [])) });
 
-// 追加する件の合否と、止まるときの文と、外れの行は、決まり/追加の確かめ.sql が決める
-const judgeRows = (material) => judgeHandOver(material, fileURLToPath(new URL('決まり/追加の確かめ.sql', import.meta.url)));
+// 追加する件の合否と、止まるときの文と、外れの行は、決まり/まとめ.sql/追加の確かめ.sql が決める
+const judgeRows = (material) => judgeHandOver(material, fileURLToPath(new URL('決まり/まとめ.sql/追加の確かめ.sql', import.meta.url)));
 
 onUnexpected('append-skip-list.mjs');
 const argv = process.argv.slice(2);
@@ -245,7 +245,7 @@ const seenRows = new Set();
 const day = today();
 const placed = [];
 const addedNoPlace = [];
-// 番号が指摘の一覧にない件があるかの合否は、決まり/追加の確かめ.sql が決める
+// 番号が指摘の一覧にない件があるかの合否は、決まり/まとめ.sql/追加の確かめ.sql が決める
 judgeRows({ 一覧: listPath, 番号: plan.skip_rows.map((r) => ({ 番号: String(r.number), ある: results.has(r.number) })) });
 for (const row of plan.skip_rows) {
   const res = results.get(row.number);

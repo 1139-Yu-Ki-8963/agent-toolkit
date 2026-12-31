@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり 決まり/check-design-md-draft.sql が、組み立てた下書きを Google の検査の道具(スキルの .tools/)と決まりで検査して 5 つの条件を出し、通るときは終了コード 0、通らないときは 5(--last のときは 1)を返し、決めた値で置き換わった既にある行と、直した箇所を数えないことを確かめる
+// 目的: 決まり 決まり/まとめ.sql/check-design-md-draft.sql が、組み立てた下書きを Google の検査の道具(スキルの .tools/)と決まりで検査して 5 つの条件を出し、通るときは終了コード 0、通らないときは 5(--last のときは 1)を返し、決めた値で置き換わった既にある行と、直した箇所を数えないことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の 決まり/check-design-md-draft.sql と tool-facts.mjs と build-design-md.mjs と fix-draft.mjs と make-sample.mjs、スキルの .tools/
+// 読むもの: 1 つ上の 決まり/まとめ.sql/check-design-md-draft.sql と tool-facts.mjs と build-design-md.mjs と fix-draft.mjs と make-sample.mjs、スキルの .tools/
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -15,7 +15,7 @@ import { run } from '../build-design-md.mjs';
 import { writeFixture } from '../make-sample.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const S = [path.join(HERE, '..', '../../共通/scripts/shared', '書き出す.mjs'), '決まり/check-design-md-draft.sql', '--事実', 'tool-facts.mjs'];
+const S = [path.join(HERE, '..', '../../共通/scripts/shared', '書き出す.mjs'), '決まり/まとめ.sql/check-design-md-draft.sql', '--事実', 'tool-facts.mjs'];
 const TOOLS = path.join(HERE, '..', '..', '.tools');
 const SKIP = fs.existsSync(path.join(TOOLS, 'node_modules', '@google', 'design.md', 'dist', 'linter', 'index.js')) ? false : '道具(.tools/)がない';
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'test-run-checks-'));

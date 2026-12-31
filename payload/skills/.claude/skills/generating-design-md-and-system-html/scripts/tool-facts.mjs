@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 決まり 決まり/check-design-md-draft.sql、決まり/check-token-merge.sql、決まり/check-design-md-spec.sql、決まり/check-written-files.sql、fix-draft.sql に渡す事実を読む。Google の検査の道具と textlint を動かし、決定の記録と画面の見た目の現状調査結果を形とつながりで確かめた外れを読むだけで、合否は決まりが決める
+// 目的: 決まり 決まり/まとめ.sql/check-design-md-draft.sql、決まり/まとめ.sql/check-token-merge.sql、決まり/まとめ.sql/check-design-md-spec.sql、決まり/まとめ.sql/check-written-files.sql、fix-draft.sql に渡す事実を読む。Google の検査の道具と textlint を動かし、決定の記録と画面の見た目の現状調査結果を形とつながりで確かめた外れを読むだけで、合否は決まりが決める
 // 引数: なし(書き出す.mjs の --事実 で渡す。値の入力の名前で、読む事実を選ぶ)
 // 読むもの: 値の入力の道のファイル、<tools>/node_modules の @google/design.md と yaml、環境変数 TEXTLINT_JS と TEXTLINT_DIR
 // 書くもの: なし
@@ -78,9 +78,9 @@ export default async function facts(v) {
   // 3 つの決まりを、一時フォルダのファイルを経ずに呼ぶ。止まった決まりの問題は、投げて書き出しを止める
   const ask = (name, inputs) => { const r = judgeSync({ rules: path.join(HERE, name), inputs }); if (r.問題.length) throw new Error(`${name}: ${r.問題[0].理由}`); return { 出す物: r.出す物, ...JSON.parse(r.出す物.表示[0]) }; };
   const lints = Object.entries({ draft: facts.下書き, existing: facts.既存, rule: facts.雛形?.検査 }).filter(([, x]) => x?.lint).flatMap(([k, x]) => [[k, { 中身: x.lint }], [`${k}のパス`, { 値: k }]]);
-  const { 出す物, ...contrast } = ask('決まり/classify-contrast-findings.sql', { ...Object.fromEntries(lints), 下書き: { 値: draftPath } });
+  const { 出す物, ...contrast } = ask('決まり/まとめ.sql/classify-contrast-findings.sql', { ...Object.fromEntries(lints), 下書き: { 値: draftPath } });
   // 行を比べるかは、既にある DESIGN.md の形を渡して、決まりが決める
-  const kept = existing === null ? null : ask('決まり/check-existing-lines-kept.sql', { 既存: { 値: existingPath }, 下書き: { 値: draftPath }, 記録: { 中身: JSON.parse(record) }, 組み立て: { 中身: build }, 既存の形: { 値: String(facts.既存の形) } });
-  const tokens = ask('決まり/check-token-merge.sql', { draft: { 値: draftPath }, 下書き: { 中身: facts.下書き }, 既存: { 中身: facts.既存?.lint ? facts.既存 : null } });
+  const kept = existing === null ? null : ask('決まり/まとめ.sql/check-existing-lines-kept.sql', { 既存: { 値: existingPath }, 下書き: { 値: draftPath }, 記録: { 中身: JSON.parse(record) }, 組み立て: { 中身: build }, 既存の形: { 値: String(facts.既存の形) } });
+  const tokens = ask('決まり/まとめ.sql/check-token-merge.sql', { draft: { 値: draftPath }, 下書き: { 中身: facts.下書き }, 既存: { 中身: facts.既存?.lint ? facts.既存 : null } });
   return { ...facts, 色の比: contrast, 残る行: kept?.missing ?? [], ...(kept?.出す物.期待 === undefined ? {} : { 期待: kept.出す物.期待 }), 違反: tokens.violations, 反映されない: attempt(() => unreflected(draft, record, build, sha256(record))) };
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: e2eを動かす.mjs の行 route-preparation-env の login が 0、5、6 を、stop が 0、5 を、ask が 0、5 を、準備情報の下書きと secrets の利用者のとおりに返し、引数の誤りで 2 になるかを確かめる。
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の e2eを動かす.mjs の行 route-preparation-env と 決まり/check-users-env.sql、2 つ上の assets/準備情報.json
+// 読むもの: 1 つ上の e2eを動かす.mjs の行 route-preparation-env と 決まり/まとめ.sql/check-users-env.sql、2 つ上の assets/準備情報.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';

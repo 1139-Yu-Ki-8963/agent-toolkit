@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 決定の選択の画面が作る「チャットに貼る文」(答えの文)を作る関数(画面にも関数の文のまま埋める)と、答えの文を読み、決定の候補の初めの案と合わせて、決定の選択.json の中身の全体に戻す部品。答えの文は、初めの案から変えた項目と、食い違う組と、書き入れた決まりの対象だけを持つ。build-choices.mjs(画面に初めの案を埋める)と find-choices.mjs(答えの文を読む)が読み込んで使う
 // 引数: なし(部品。実行しない)
-// 読むもの: 同じフォルダの 決まり/答えの文の外れ.sql(答えの文と決定の候補は、引数で受け取る)
+// 読むもの: 同じフォルダの 決まり/まとめ.sql/答えの文の外れ.sql(答えの文と決定の候補は、引数で受け取る)
 // 書くもの: なし
 // 終了コード: なし(答えの文を読めないときは、AnswerError を投げる)
 import { fileURLToPath } from 'node:url';
@@ -14,11 +14,11 @@ export const ANSWER_TAIL = '決定の選択の答えの終わり';
 export const HOLD = '保留';
 export const NOT_USED = '使わない';
 export class AnswerError extends Error {}
-const RULES = fileURLToPath(new URL('./決まり/答えの文の外れ.sql', import.meta.url));
+const RULES = fileURLToPath(new URL('./決まり/まとめ.sql/答えの文の外れ.sql', import.meta.url));
 
 // 字を、JSON の字の中身の形にする。NUL と片方だけのサロゲートを、SQL を通しても変えないため
 const escaped = (s) => JSON.stringify(s).slice(1, -1);
-// 止まるかと止まる文は、決まり/答えの文の外れ.sql が決める
+// 止まるかと止まる文は、決まり/まとめ.sql/答えの文の外れ.sql が決める
 function check(name, value) {
   const [p] = judgeSync({ rules: RULES, inputs: { [name]: { 中身: value } } }).問題;
   if (p) throw new AnswerError(JSON.parse(`"${p.理由}"`));

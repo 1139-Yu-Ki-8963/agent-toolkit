@@ -283,7 +283,7 @@ test('リンクを通ったパスで実行しても、確かめが動く', () =>
   const link = path.join(skills, path.basename(path.resolve(SKILL)));
   for (const [name, args, code] of [['run', [], 2], ['make-sample', [], 2]])
     assert.equal(spawnSync('node', [path.join(link, 'scripts', name + '.mjs'), ...args]).status, code, name);
-  for (const args of [['決まり/find-definition.sql'], ['決まり/言葉の一覧.sql', '--無い引数']]) assert.equal(spawnSync('node', [path.join(link, 'scripts', '../../共通/scripts/shared', '書き出す.mjs'), ...args]).status, 2, args[0]);
+  for (const args of [['決まり/まとめ.sql/find-definition.sql'], ['決まり/まとめ.sql/言葉の一覧.sql', '--無い引数']]) assert.equal(spawnSync('node', [path.join(link, 'scripts', '../../共通/scripts/shared', '書き出す.mjs'), ...args]).status, 2, args[0]);
 });
 
 test('オブジェクトでない定義は、「直す」でも例外にならず、直し方を言う', () => {

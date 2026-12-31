@@ -96,7 +96,7 @@ test('2-4 は、調べた結果.json がなくても、アプリのリポジト�
   let r = run(c, '2-4', '--set', `アプリのリポジトリのパス=${c.app}`);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(JSON.parse(r.stdout)['次の step'], '2-5');
-  assert.deepEqual(calls(c)[0].args, [path.join(c.dir, 'references', '仕組みがある.sql'), `リポジトリ:=${c.app}`]);
+  assert.deepEqual(calls(c)[0].args, [path.join(c.dir, 'references', 'まとめ.sql/仕組みがある.sql'), `リポジトリ:=${c.app}`]);
   assert.equal(values(c)['アプリのリポジトリのパス'], c.app);
   r = run(c, '2-4');
   assert.equal(r.status, 1);

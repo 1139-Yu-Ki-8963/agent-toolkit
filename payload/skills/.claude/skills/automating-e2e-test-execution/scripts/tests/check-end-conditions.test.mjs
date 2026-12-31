@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: 決まり/終わりの条件.sql の終わりの条件ごとの合否と終了コードを、見本の e2e のフォルダで確かめる
+// 目的: 決まり/まとめ.sql/終わりの条件.sql の終わりの条件ごとの合否と終了コードを、見本の e2e のフォルダで確かめる
 // 引数: なし
-// 読むもの: このテストの 1 つ上の 決まり/終わりの条件.sql と e2e-facts.mjs
+// 読むもの: このテストの 1 つ上の 決まり/まとめ.sql/終わりの条件.sql と e2e-facts.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import スキル from '../../../共通/scripts/スキル.js';
 import '../../../共通/scripts/tests/テストの準備.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,7 +12,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { at, w, user, caseJsonTextFromMd } from './case-fixture.mjs';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '決まり/終わりの条件.sql');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '決まり/まとめ.sql/終わりの条件.sql');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'check-end-'));
 let failed = 0;
 const check = (name, ok, diff) => { if (ok) console.log(`合格: ${name}`); else { failed++; console.log(`失敗: ${name}: ${diff}`); } };
@@ -24,8 +25,8 @@ const writeResults = (dir, env = 'chromium 120.0 / e2e 1.2.0') => {
   fs.writeFileSync(path.join(dir, 'cases/結合/テストケース-結果-2.json'), `${JSON.stringify(obj, null, 2)}\n`);
 };
 // 工程を渡さない呼び出しは、引数を付けずに書き出す.mjs を動かす
-const scripts = path.resolve(path.dirname(script), '..');
-const run = (cwd, ...a) => spawnSync(process.execPath, [path.join(scripts, '../../共通/scripts/shared', '書き出す.mjs'), path.join(scripts, '決まり/終わりの条件.sql'), '--伏せる', 'read-masked.mjs:maskText', '--事実', 'e2e-facts.mjs', ...a.map((x) => `終わり:=${x}`)], { cwd, encoding: 'utf8' });
+const scripts = path.resolve(スキル.sqlFolder(script), '..');
+const run = (cwd, ...a) => spawnSync(process.execPath, [path.join(scripts, '../../共通/scripts/shared', '書き出す.mjs'), path.join(scripts, '決まり/まとめ.sql/終わりの条件.sql'), '--伏せる', 'read-masked.mjs:maskText', '--事実', 'e2e-facts.mjs', ...a.map((x) => `終わり:=${x}`)], { cwd, encoding: 'utf8' });
 // 出力から「終わりの条件 <名前>: 終了コード <数>」の数を取り、条件ごとの終了コードを比べるため。
 const code = (out, name) => out.match(new RegExp(`^終わりの条件 ${name}: 終了コード (\\d)$`, 'm'))?.[1];
 // 中止の 2 行を確かめるため、標準エラーが「理由: 」で始まる行と「ユーザーが次にすること: 」で始まる行を持つかを返す。

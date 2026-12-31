@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: find-inputs.mjs が、決定の記録と画面の見た目の現状調査結果.json の形とつながりを確かめ、外れ(以前に手で確かめていた外れを含む)を止めること、内容の番号の作り方が決まりの例と同じ番号になること、build-design-md.mjs、決まり/check-design-md-draft.sql、fix-draft.mjs が、読む直前に同じ確かめで止まることを確かめる
+// 目的: find-inputs.mjs が、決定の記録と画面の見た目の現状調査結果.json の形とつながりを確かめ、外れ(以前に手で確かめていた外れを含む)を止めること、内容の番号の作り方が決まりの例と同じ番号になること、build-design-md.mjs、決まり/まとめ.sql/check-design-md-draft.sql、fix-draft.mjs が、読む直前に同じ確かめで止まることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の find-inputs.mjs と make-sample.mjs、build-design-md.mjs、決まり/check-design-md-draft.sql、fix-draft.mjs
+// 読むもの: 1 つ上の find-inputs.mjs と make-sample.mjs、build-design-md.mjs、決まり/まとめ.sql/check-design-md-draft.sql、fix-draft.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -123,7 +123,7 @@ test('決定の記録がないときと、画面の見た目の現状調査結�
   assert.match(inputStop(q).next, /generating-design-decision-record を先に流して/);
 });
 
-test('build-design-md.mjs、決まり/check-design-md-draft.sql、fix-draft.mjs は、読む直前の確かめに外れた決定の記録で、中身を書かずに終了コード 1 で止まる', () => {
+test('build-design-md.mjs、決まり/まとめ.sql/check-design-md-draft.sql、fix-draft.mjs は、読む直前の確かめに外れた決定の記録で、中身を書かずに終了コード 1 で止まる', () => {
   const p = project();
   edit(recFile(p), (j) => { j.規則[0].重さ = '大切'; });
   const tmp = path.join(D, `t${n++}`);
@@ -137,7 +137,7 @@ test('build-design-md.mjs、決まり/check-design-md-draft.sql、fix-draft.mjs 
   // 一時フォルダの JSON は形に合うものを置き、決定の記録の外れだけで止まることを確かめる。
   fs.writeFileSync(path.join(tmp, '組み立ての記録.json'), JSON.stringify({ 規則の件数: 1, 追加した規則: [], 置き換えた規則: [], 消した規則: [], 入れなかった決まりの件数: 0, 食い違ったトークン: [], 同じ値で名前が違うトークン: [], 追加した部品: [], 前の版の形から移した組: [], 仮の値: [], 雛形: 'なし', 書き換えの有無: '書く', 決定の記録のsha256: '0'.repeat(64), 決めた値の件数: 0, 採らなかったトークン: [] }));
   fs.writeFileSync(path.join(tmp, '検査の結果.json'), JSON.stringify({ errors: 0, warnings: 0, errorFindings: [], contrast: { errors: 0, counts: { translucent: 0, existing: 0, 'rule-document': 0, new: 0 }, items: [], pass: true }, decidedContrast: [], otherWarnings: [], missing: [], violations: [], unreflected: [], pass: true }));
-  const b = run('../../共通/scripts/shared/書き出す.mjs', ['決まり/check-design-md-draft.sql', '--事実', 'tool-facts.mjs', 'tools:=x', `tmp:=${tmp}`, `project:=${p}`]);
+  const b = run('../../共通/scripts/shared/書き出す.mjs', ['決まり/まとめ.sql/check-design-md-draft.sql', '--事実', 'tool-facts.mjs', 'tools:=x', `tmp:=${tmp}`, `project:=${p}`]);
   assert.equal(b.status, 1);
   assert.match(b.stderr, /^理由: 決定の記録 .*\/規則\/0\/重さ/);
   const c = run('fix-draft.mjs', ['--tools', 'x', '--tmp', tmp, '--project', p]);

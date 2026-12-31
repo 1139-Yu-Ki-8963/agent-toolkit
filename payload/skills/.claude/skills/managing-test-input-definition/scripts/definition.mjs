@@ -66,9 +66,9 @@ export function repairOf(place) {
   return drop(...(keys.length > 2 && ROW_KEYS.includes(keys.at(-1)) ? keys.slice(0, -1) : keys));
 }
 
-// 定義を確かめる(合否は 決まり/定義の確かめ.sql が決める)。errors は外れ、notes は「確かめていない」
+// 定義を確かめる(合否は 決まり/まとめ.sql/定義の確かめ.sql が決める)。errors は外れ、notes は「確かめていない」
 export function validate(def, voc, baseDir) {
-  const r = judgeSync({ rules: fileURLToPath(new URL('決まり/定義の確かめ.sql', import.meta.url)), inputs: { 定義: { 中身: def }, 言葉: { 中身: voc }, 場所: { 値: path.resolve(baseDir) } } });
+  const r = judgeSync({ rules: fileURLToPath(new URL('決まり/まとめ.sql/定義の確かめ.sql', import.meta.url)), inputs: { 定義: { 中身: def }, 言葉: { 中身: voc }, 場所: { 値: path.resolve(baseDir) } } });
   return { errors: r.問題.map((p) => `${p.理由}。直し方: ${p.直し方}`), notes: r.知らせ };
 }
 
@@ -78,8 +78,8 @@ export const FIXES = JSON.parse(fs.readFileSync(new URL('../references/直し.sc
 // 壊れた定義を、ほかの直しを当てられる形に戻す直し
 const REPAIRS = ['欄を作り直す', '場所を消す'];
 
-// 直しを 1 件、今の定義に当てられるかは 決まり/直しの確かめ.sql が決める。当てられないときは {場所: 断る前に作る並びの数, 理由}
-const refusal = (def, fix, voc) => judgeSync({ rules: fileURLToPath(new URL('決まり/直しの確かめ.sql', import.meta.url)), inputs: { 定義: { 中身: def }, 直し: { 中身: fix }, 言葉: { 中身: voc } } }).問題[0];
+// 直しを 1 件、今の定義に当てられるかは 決まり/まとめ.sql/直しの確かめ.sql が決める。当てられないときは {場所: 断る前に作る並びの数, 理由}
+const refusal = (def, fix, voc) => judgeSync({ rules: fileURLToPath(new URL('決まり/まとめ.sql/直しの確かめ.sql', import.meta.url)), inputs: { 定義: { 中身: def }, 直し: { 中身: fix }, 言葉: { 中身: voc } } }).問題[0];
 
 // 壊れた所を戻す直しだけを当てる。直しは、直し.schema.json の形に合うものを受け取る。並べた順によらず、ほかの直しより先に当てる。場所は、どの直しも当てる前の定義の場所として読む(前の直しで番号がずれないようにするため)
 export function repair(source, fixes, voc) {

@@ -114,13 +114,10 @@ function client(data) {
   byId('copy').onclick = () => {
     const area = byId('sentence');
     if (!area.value) { byId('copied').textContent = '直しを 1 件以上選んでください'; return; }
-    const manual = () => {
-      area.focus();
-      area.select();
-      byId('copied').textContent = document.execCommand('copy') ? 'コピーしました' : '選んだ文を、手でコピーしてください';
-    };
-    if (navigator.clipboard) navigator.clipboard.writeText(area.value).then(() => { byId('copied').textContent = 'コピーしました'; }, manual);
-    else manual();
+    SO.copy(area.value).then((ok) => {
+      if (!ok) { area.focus(); area.select(); }
+      byId('copied').textContent = ok ? 'コピーしました' : '選んだ文を、手でコピーしてください';
+    });
   };
   render();
 }
@@ -139,6 +136,8 @@ export function renderScreen(def, voc, samples, fileName) {
 <style>${asset('skill-output.css')}${CSS}</style>
 <script>
 ${asset('skill-output-theme.js')}</script>
+<script>
+${asset('ui/copy.js')}</script>
 </head>
 <body>
 <h1>入力の定義を確かめる: ${esc(fileName)}</h1>
@@ -168,8 +167,8 @@ ${phases}
 `;
 }
 
-// 合否と止まる文は、決まり/実行の確かめ.sql が決める
-const judge = (段, 事実) => judgeSync({ rules: path.join(SKILL, 'scripts', '決まり/実行の確かめ.sql'), inputs: { 段: { 値: 段 }, 事実: { 中身: 事実 } } }).問題;
+// 合否と止まる文は、決まり/まとめ.sql/実行の確かめ.sql が決める
+const judge = (段, 事実) => judgeSync({ rules: path.join(SKILL, 'scripts', '決まり/まとめ.sql/実行の確かめ.sql'), inputs: { 段: { 値: 段 }, 事実: { 中身: 事実 } } }).問題;
 const texts = (段, 事実) => judge(段, 事実).map((p) => p.理由);
 
 // assets の JSON を読み、形に合わないときは、壊れたスキルのまま書かないように中止する
@@ -185,7 +184,7 @@ function readAsset(name) {
 // 隣にシナリオのスキルがあるときだけ、言葉の一覧が古くなっていないかを知らせる
 export function staleNote(scenarioDir = path.join(SKILL, '..', 'designing-business-flow-test-scenarios')) {
   if (!fs.existsSync(scenarioDir)) return [];
-  const r = judgeSync({ rules: path.join(SKILL, 'scripts', '決まり/言葉の一覧.sql'), inputs: { スキルのフォルダ: { 値: SKILL }, シナリオ: { 値: scenarioDir } } });
+  const r = judgeSync({ rules: path.join(SKILL, 'scripts', '決まり/まとめ.sql/言葉の一覧.sql'), inputs: { スキルのフォルダ: { 値: SKILL }, シナリオ: { 値: scenarioDir } } });
   return texts('古さ', { 問題: r.問題, 知らせ: r.知らせ });
 }
 

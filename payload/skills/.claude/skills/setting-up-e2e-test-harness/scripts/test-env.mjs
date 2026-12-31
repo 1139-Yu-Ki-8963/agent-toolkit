@@ -27,9 +27,9 @@ import { 直接か } from '../../共通/scripts/shared/動作を選ぶ.mjs';
 import { 正規表現に逃がす } from '../../共通/scripts/shared/決まった値.mjs';
 
 // references/ の決まりに入力 1 つを渡し、出す物を返す
-const judged = (name, key, value) => judgeSync({ rules: fileURLToPath(new URL(`../references/${encodeURIComponent(name)}.sql`, import.meta.url)), inputs: { [key]: { 中身: value } } }).出す物;
+const judged = (name, key, value) => judgeSync({ rules: fileURLToPath(new URL(`../references/まとめ.sql/${encodeURIComponent(name)}.sql`, import.meta.url)), inputs: { [key]: { 中身: value } } }).出す物;
 
-// secrets/ の利用者 1 人の ID とパスワード。いないときは undefined。いるかは references/利用者がいるか.sql が決める(users.env は 3 行に値がそろうとき。決まり/秘密.sql の表 秘_人 と同じ)。値は、コマンドと HTTP に渡すためだけに使う
+// secrets/ の利用者 1 人の ID とパスワード。いないときは undefined。いるかは references/まとめ.sql/利用者がいるか.sql が決める(users.env は 3 行に値がそろうとき。決まり/まとめ.sql/秘密.sql の表 秘_人 と同じ)。値は、コマンドと HTTP に渡すためだけに使う
 const secretEnv = (e2e, file) => { const p = path.join(e2e, 'secrets', file); return fs.existsSync(p) ? util.parseEnv(fs.readFileSync(p, 'utf8')) : {}; };
 function userIn(e2e, file, name) {
   const env = secretEnv(e2e, file);
@@ -39,15 +39,15 @@ function userIn(e2e, file, name) {
 }
 const shapeOf = (name) => fileURLToPath(new URL(`../references/${encodeURIComponent(name)}.schema.json`, import.meta.url));
 
-// 決めた結果や下書きの JSON を読めないときの、理由と次にすることは references/読めない入力.sql が決める
+// 決めた結果や下書きの JSON を読めないときの、理由と次にすることは references/まとめ.sql/読めない入力.sql が決める
 function unreadable(段, file, message) {
   // NUL と片方だけのサロゲートは SQL を通すと変わるので、ファイルの道と文にない私用領域の字に替えて渡し、戻す
   const { 替える: send, 戻す: restore } = 字を替える(file + message);
-  const [p] = judgeSync({ rules: fileURLToPath(new URL('../references/読めない入力.sql', import.meta.url)), inputs: { 誤り: { 中身: { 段, ファイル: send(file), 文: send(message) } } } }).問題;
+  const [p] = judgeSync({ rules: fileURLToPath(new URL('../references/まとめ.sql/読めない入力.sql', import.meta.url)), inputs: { 誤り: { 中身: { 段, ファイル: send(file), 文: send(message) } } } }).問題;
   return [restore(p.理由), restore(p.直し方), p.終了];
 }
 
-// コマンドの終了と利用者の ID の合否は references/コマンドと利用者の合否.sql が決める
+// コマンドの終了と利用者の ID の合否は references/まとめ.sql/コマンドと利用者の合否.sql が決める
 const succeededRun = (status) => judged('コマンドと利用者の合否', '事実', { 段: '終了', 終了コード: status }).合う;
 
 // ない物があるときの、次にすること。入れる前に、AI がユーザーに聞く
@@ -56,10 +56,10 @@ const ASK_AND_INSTALL = 'AI が、SKILL.md の「ない物の入れ方」で、�
 // ── node の版 ──
 const nodeVersion = (() => {
   const parts = (v) => v.split('.').map(Number);
-  // 範囲は、「||」で区切った「^<版>」と「>=<版>」の並びだけを受ける(assets/package.json が使う形)。合否は references/node の版の範囲.sql が決める
+  // 範囲は、「||」で区切った「^<版>」と「>=<版>」の並びだけを受ける(assets/package.json が使う形)。合否は references/まとめ.sql/node の版の範囲.sql が決める
   function satisfies(version, range) {
     const ones = range.split('||').map((s) => s.trim());
-    const { 結果 } = judgeSync({ rules: fileURLToPath(new URL('../references/node の版の範囲.sql', import.meta.url)), inputs: { 版: { 中身: { 版: parts(version), 範囲: ones.map((x) => JSON.stringify(x)) } } } }).出す物;
+    const { 結果 } = judgeSync({ rules: fileURLToPath(new URL('../references/まとめ.sql/node の版の範囲.sql', import.meta.url)), inputs: { 版: { 中身: { 版: parts(version), 範囲: ones.map((x) => JSON.stringify(x)) } } } }).出す物;
     if (結果 === null) return false;
     if (!結果.形) throw new Error(`engines の範囲「${ones[結果.番]}」が、^<版> か >=<版> の形でない`);
     return true;
@@ -82,10 +82,10 @@ const nodeVersion = (() => {
   return { main, satisfies };
 })();
 
-// ── 決まり/write-db-crud.sql が書く lib/data.ts の汎用の操作で、テスト用の DB に入る ──
+// ── 決まり/まとめ.sql/write-db-crud.sql が書く lib/data.ts の汎用の操作で、テスト用の DB に入る ──
 const trialDb = (() => {
   const here = path.dirname(fs.realpathSync(fileURLToPath(import.meta.url)));
-  // DB の種類ごとの、操作に渡す接続の欄の名前(決まり/write-db-crud.sql が書く Db の型に合わせる)
+  // DB の種類ごとの、操作に渡す接続の欄の名前(決まり/まとめ.sql/write-db-crud.sql が書く Db の型に合わせる)
   const FIELD = { postgres: 'psql', mysql: 'mysql', sqlserver: 'sqlcmd' };
 
   // 戻り値: { ops, conn, close }。ops は lib/data.ts の操作。kind が project のときは、接続の形を汎用の操作が知らないので null を返す
@@ -97,7 +97,7 @@ const trialDb = (() => {
     const file = kind === 'sqlite' ? path.resolve(e2e, command) : null;
     let argv = null;
     try { argv = JSON.parse(command); } catch { /* 配列でないときは、型を null で渡す */ }
-    // 接続できる形かは references/DB の接続の形.sql が決める。DB のファイルがないまま開くと、空の DB ができて、表がない DB を数えることになる
+    // 接続できる形かは references/まとめ.sql/DB の接続の形.sql が決める。DB のファイルがないまま開くと、空の DB ができて、表がない DB を数えることになる
     const { 結果 } = judged('DB の接続の形', '接続', { 種類: JSON.stringify(kind) ?? '', クライアント: Boolean(FIELD[kind]), 型: Array.isArray(argv) ? argv.map((x) => typeof x) : null, ファイル: file !== null && fs.existsSync(file) });
     if (結果 === 'project') return null;
     if (結果 === '配列') throw new Error(`準備情報の データ.db.command が、コマンドと引数の JSON の配列(${kind} のクライアント)でない`);
@@ -108,7 +108,7 @@ const trialDb = (() => {
     const close = () => fs.rmSync(dir, { recursive: true, force: true });
     try {
       fs.mkdirSync(path.join(dir, 'lib'));
-      const r = spawnSync(process.execPath, [path.join(here, '../../共通/scripts/shared', '書き出す.mjs'), '決まり/write-db-crud.sql', `フォルダ:=${dir}`, `種類:=${kind}`], { encoding: 'utf8' });
+      const r = spawnSync(process.execPath, [path.join(here, '../../共通/scripts/shared', '書き出す.mjs'), '決まり/まとめ.sql/write-db-crud.sql', `フォルダ:=${dir}`, `種類:=${kind}`], { encoding: 'utf8' });
       const written = judged('コマンドと利用者の合否', '事実', { 段: '書き出し', 終了コード: r.status, 一行目: (r.stderr || '').split('\n')[0] });
       if (!written.合う) throw new Error(written.文);
       const ops = await import(pathToFileURL(path.join(dir, 'lib', 'data.ts')).href);
@@ -183,7 +183,7 @@ const login = (() => {
     return { res, at, statuses, 転送が残る: Boolean(res.status >= 300 && res.status < 400 && res.headers.get('location')) };
   };
 
-  // ログインできたかと、終了コード、応答がないときの状態と形は references/ログインの成否.sql が決める
+  // ログインできたかと、終了コード、応答がないときの状態と形は references/まとめ.sql/ログインの成否.sql が決める
   const outcome = (facts) => judged('ログインの成否', '応答', facts);
   const succeeded = (facts) => outcome(facts).できた;
   const unanswered = (形) => { const r = outcome({ 形 }); return { status: r.状態, shape: r.送った形, ok: r.できた, code: r.終了 }; };
@@ -266,7 +266,7 @@ const rows = (() => {
     return () => Object.fromEntries(cmds.map(([t, argv]) => {
       const r = spawnSync(argv[0], argv.slice(1), { encoding: 'utf8' });
       // 見出しや単位の付いた出力を、件数と読み違えないように、数だけの出力に限る
-      // 件数として受け取るかは references/件数の出力.sql が決める
+      // 件数として受け取るかは references/まとめ.sql/件数の出力.sql が決める
       if (!judged('件数の出力', '結果', { 終了コード: r.status, 出力: r.status === 0 ? JSON.stringify(r.stdout.trim()) : null }).受け取る) throw new Error(`表 ${t} の件数を数えるコマンドが、数だけを出して終了コード 0 で終わらない(終了コード ${r.status ?? r.error?.code})`);
       return [t, Number(r.stdout.trim())];
     }));
@@ -275,7 +275,7 @@ const rows = (() => {
   async function measure([infoFile, wayFile, e2e]) {
     let info; let way;
     try { info = JSON.parse(fs.readFileSync(infoFile, 'utf8')); way = JSON.parse(fs.readFileSync(wayFile, 'utf8')); } catch (e) { stop(...unreadable('measure-login', `${infoFile} ${wayFile}`, e.message)); }
-    const bad = judgeSync({ rules: fileURLToPath(new URL('../references/決めた結果/login.sql', import.meta.url)), schemas: { 結果: shapeOf('ログインの手段') }, inputs: { 結果: { パス: wayFile } } }).問題;
+    const bad = judgeSync({ rules: fileURLToPath(new URL('../references/決めた結果/まとめ.sql/login.sql', import.meta.url)), schemas: { 結果: shapeOf('ログインの手段') }, inputs: { 結果: { パス: wayFile } } }).問題;
     if (bad.length > 0) stop(`ログインの手段が、決めた形に合わない(${bad.map((p) => `${p.場所}: ${p.理由}。直し方: ${p.直し方}`).join('、')})。`, 'アプリのログインの作り(API の URL、欄の名前)を文書に書いてから、もう一度依頼する。');
     const temp = way.利用者 === TEMP;
     const user = temp ? { id: `e2e-${randomBytes(4).toString('hex')}`, password: `Aa1-${randomBytes(18).toString('hex')}` } : null;
@@ -342,7 +342,7 @@ async function longRows(argv) {
 
   // 準備情報の「<表>: <列>」を、表と列に分けるため
   const checkColumn = String(info?.categories?.データ?.db?.checkColumn?.value ?? '');
-  // 形と受け付けの合否は references/長い行の受け付け.sql が決める
+  // 形と受け付けの合否は references/まとめ.sql/長い行の受け付け.sql が決める
   const passes = (段, facts) => judged('長い行の受け付け', '事実', { 段, ...facts }).合う;
   const formed = passes('形', { 値: checkColumn.replace(/[\0\uD800-\uDFFF]/gu, '.') });
   const [table, column] = formed ? checkColumn.match(/^(.+?)\s*[:：]\s*(.+)$/u).slice(1) : ['なし', 'なし'];
@@ -405,7 +405,7 @@ function users(argv) {
   const stop = (reason, next, code = 2) => { console.error(止まる文(reason, next)); process.exit(code); };
   // maxBuffer(64 * 1024 * 1024): 利用者の表の出力は、Node の既定の 1 MB を超えうるので、上限を上げて受ける
   const MAX = 64 * 1024 * 1024;
-  // 出力にない利用者を挙げるかは references/コマンドと利用者の合否.sql が決める。渡すのは当たったかの真偽だけで、ID の字は渡さない
+  // 出力にない利用者を挙げるかは references/まとめ.sql/コマンドと利用者の合否.sql が決める。渡すのは当たったかの真偽だけで、ID の字は渡さない
   // 記号を正規表現の字として扱わせず、ID をそのままの字で探すため
   // ID「1」が「10」に、「tanaka」が「tanaka-2」に当たらないように、前後が名前の字でない所だけを数える
   const has = (text, id) => new RegExp(`(?<![\\w@.+-])${正規表現に逃がす(id)}(?![\\w@+-]|\\.\\w)`, 'u').test(text);

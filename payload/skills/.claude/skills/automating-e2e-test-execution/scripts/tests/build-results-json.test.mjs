@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり/結果の書き出し.sql が、元のテストケースの JSON の写しに、行ごとの結果の欄を全件入れた結果入りの JSON を cases/<工程>/テストケース-結果-<番号>.json に書き、元の JSON を書き換えず、実施した環境を決め(決まらないときは理由を書く)、違反のときは書かずに止まるかを確かめる(step 6-1)
+// 目的: 決まり/まとめ.sql/結果の書き出し.sql が、元のテストケースの JSON の写しに、行ごとの結果の欄を全件入れた結果入りの JSON を cases/<工程>/テストケース-結果-<番号>.json に書き、元の JSON を書き換えず、実施した環境を決め(決まらないときは理由を書く)、違反のときは書かずに止まるかを確かめる(step 6-1)
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の 決まり/結果の書き出し.sql と、shared/テストケース.sql
+// 読むもの: このテストの 1 つ上の 決まり/まとめ.sql/結果の書き出し.sql と、shared/まとめ.sql/テストケース.sql
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -22,7 +22,7 @@ const scripts = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'build-results-json-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 // 呼び方: 結果:=<工程>(引数がないときは、結果 を渡さない)
-const run = (cwd, ...a) => spawnSync(process.execPath, [path.join(scripts, '../../共通/scripts/shared', '書き出す.mjs'), path.join(scripts, '決まり/結果の書き出し.sql'), ...a.map((x) => `結果:=${x}`)], { cwd, encoding: 'utf8' });
+const run = (cwd, ...a) => spawnSync(process.execPath, [path.join(scripts, '../../共通/scripts/shared', '書き出す.mjs'), path.join(scripts, '決まり/まとめ.sql/結果の書き出し.sql'), ...a.map((x) => `結果:=${x}`)], { cwd, encoding: 'utf8' });
 // 中止の出力が、理由とユーザーが次にすることの両方の行を持つかを見分けるため
 const aborts = (r) => /^理由: .+/m.test(r.stderr) && /^ユーザーが次にすること: .+/m.test(r.stderr);
 const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');

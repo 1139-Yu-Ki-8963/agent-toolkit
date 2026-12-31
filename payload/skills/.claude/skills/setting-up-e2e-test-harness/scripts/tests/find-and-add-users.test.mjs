@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: test-env.mjs の find-users と add-users が、利用者の表を読むコマンドの出力にない利用者だけを挙げ、追加するコマンドに ID とパスワードを環境変数で渡して結果を伏せて返し、コマンドを起動できないときと引数の誤りで 2 を返すことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の test-env.mjs の find-users と add-users、決まり/check-users-env.sql、read-masked.mjs
+// 読むもの: 1 つ上の test-env.mjs の find-users と add-users、決まり/まとめ.sql/check-users-env.sql、read-masked.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';

@@ -138,7 +138,7 @@ function createLedger(file) {
 }
 
 // 既にある spec.db を開き、版がスキルの版と同じかを確かめる。違うときと、sqlite のファイルでないときは、止まる理由を投げる
-// ここでは開いて事実を集めるだけで、合否と文は 決まり/台帳を開く確かめ.sql が決める
+// ここでは開いて事実を集めるだけで、合否と文は 決まり/まとめ.sql/台帳を開く確かめ.sql が決める
 function openLedger(file) {
   requireSqlite();
   // NUL と片方だけのサロゲートが SQL で変わらないように、JSON の字の中身の書き方で渡し、理由の文を読み戻す
@@ -159,7 +159,7 @@ function openLedger(file) {
   }
   const here = path.dirname(fileURLToPath(import.meta.url));
   // base を決めて渡すのは、作業フォルダが消えていても開けるようにするため
-  const { 問題: [p] } = judgeSync({ rules: path.join(here, '決まり/台帳を開く確かめ.sql'), base: here, inputs: Object.fromEntries(Object.entries(facts).map(([k, v]) => [k, { 値: v }])) });
+  const { 問題: [p] } = judgeSync({ rules: path.join(here, '決まり/まとめ.sql/台帳を開く確かめ.sql'), base: here, inputs: Object.fromEntries(Object.entries(facts).map(([k, v]) => [k, { 値: v }])) });
   if (p) {
     try { db?.close(); } catch { /* 開けなかった DB は閉じなくてよい */ }
     throw new LedgerError(p.終了, JSON.parse(`"${p.理由}"`), p.直し方);
@@ -283,7 +283,7 @@ function readReadingConfig(file) {
   let raw;
   try { raw = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { values.読めない = String(e.message).split('\n')[0]; }
   const inputs = { ...Object.fromEntries(Object.entries(values).map(([k, v]) => [k, { 値: v }])), 既定: { 中身: DEFAULT_READING }, ...(values.読めない === undefined ? { 設定: { 中身: raw } } : {}) };
-  const { 問題: [p], 出す物 } = judgeSync({ rules: path.join(path.dirname(fileURLToPath(import.meta.url)), '決まり/文書の読み方の確かめ.sql'), inputs });
+  const { 問題: [p], 出す物 } = judgeSync({ rules: path.join(path.dirname(fileURLToPath(import.meta.url)), '決まり/まとめ.sql/文書の読み方の確かめ.sql'), inputs });
   if (p) throw new LedgerError(p.終了, p.理由, p.直し方);
   return 出す物.読み方;
 }
@@ -333,10 +333,10 @@ function writeShaped(name, file, data) {
 }
 
 // ======== 欄の SQL
-// 欄の中身、要確認、対象外の列は 共通/scripts/決まり/仕様管理票の欄.sql が決める。仕様の表を持つ db に、事実の行 [種, a, b] を入れてから流す
+// 欄の中身、要確認、対象外の列は 共通/scripts/決まり/まとめ.sql/仕様管理票の欄.sql が決める。仕様の表を持つ db に、事実の行 [種, a, b] を入れてから流す
 let cellSql = null;
 function runCells(db, facts) {
-  cellSql ??= fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '決まり/仕様管理票の欄.sql'), 'utf8');
+  cellSql ??= スキル.readSql(path.join(path.dirname(fileURLToPath(import.meta.url)), '決まり/まとめ.sql/仕様管理票の欄.sql'));
   db.exec('CREATE TEMP TABLE IF NOT EXISTS 欄_入(種 TEXT, a TEXT, b TEXT); DELETE FROM temp.欄_入');
   const put = db.prepare('INSERT INTO temp.欄_入 VALUES(?, ?, ?)');
   for (const [kind, a, b] of facts) put.run(kind, a, b ?? null);
@@ -674,14 +674,14 @@ function dumpLedgerSql(db) {
   const out = ['PRAGMA foreign_keys=OFF;', 'BEGIN TRANSACTION;'];
   // 表と索引の定義も、.dump と同じ並びにするため、作った順(rowid)に並べる
   const masters = db.prepare('SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY rowid').all();
-  // 知らない表があるかと、止まる文は 決まり/書き出す表の確かめ.sql が決める。止まるのは、その表の番になったとき
+  // 知らない表があるかと、止まる文は 決まり/まとめ.sql/書き出す表の確かめ.sql が決める。止まるのは、その表の番になったとき
   const tables = masters.filter((m) => m.type === 'table');
   const here = path.dirname(fileURLToPath(import.meta.url));
-  const { 問題: [unknown] } = judgeSync({ rules: path.join(here, '決まり/書き出す表の確かめ.sql'), base: here, inputs: { 表: { 中身: { 知る: Object.keys(DUMP_SQL), 表: tables.map((m) => JSON.stringify(m.name).slice(1, -1)) } } } });
+  const { 問題: [unknown] } = judgeSync({ rules: path.join(here, '決まり/まとめ.sql/書き出す表の確かめ.sql'), base: here, inputs: { 表: { 中身: { 知る: Object.keys(DUMP_SQL), 表: tables.map((m) => JSON.stringify(m.name).slice(1, -1)) } } } });
   for (const [n, m] of tables.entries()) {
     if (unknown && n === Number(unknown.場所)) throw new LedgerError(unknown.終了, JSON.parse(`"${unknown.理由}"`), unknown.直し方);
     out.push(`${m.sql};`);
-    // 出力するのは、.dump と同じ文字の spec.sql の行である。この行は DB へ流さない文字列で、表の名前 m.name は、上の行(決まり/書き出す表の確かめ.sql)で DUMP_SQL にある固定の名前だけを通しているので、外から入る値を含まない。値は quoteValue が SQL の値の文字にする
+    // 出力するのは、.dump と同じ文字の spec.sql の行である。この行は DB へ流さない文字列で、表の名前 m.name は、上の行(決まり/まとめ.sql/書き出す表の確かめ.sql)で DUMP_SQL にある固定の名前だけを通しているので、外から入る値を含まない。値は quoteValue が SQL の値の文字にする
     for (const row of db.prepare(DUMP_SQL[m.name]).all()) out.push(['INSERT INTO ', m.name, ' VALUES(', Object.values(row).map(quoteValue).join(','), ');'].join(''));
   }
   for (const m of masters) if (m.type !== 'table') out.push(`${m.sql};`);
@@ -707,7 +707,7 @@ function prepare(db) {
   };
 }
 
-// 全部の要件の欄の中身を、1 回の SQL で決める。どの行を出すかと欄の文は 決まり/仕様管理票の欄.sql が決め、要件の順(i は 1 から)に行で返る
+// 全部の要件の欄の中身を、1 回の SQL で決める。どの行を出すかと欄の文は 決まり/まとめ.sql/仕様管理票の欄.sql が決め、要件の順(i は 1 から)に行で返る
 function cellsOf(db, absent, count) {
   const D = Array.from({ length: count }, () => Object.fromEntries(COLS.map((c) => [c, []])));
   runCells(db, [...absent].map((c) => ['外', c]));
@@ -733,7 +733,7 @@ function filesAndUnlinked(db, absent) {
   // 工程ごとに分けて見せるため、テストの種類、ファイル、行の順に並べる
   const unlinkedTests = db.prepare("SELECT t.level, t.file, t.line, t.name FROM test_case t WHERE t.ref_no IS NULL AND NOT EXISTS(SELECT 1 FROM test_link k WHERE k.test_key = t.test_key AND k.state = '有効') ORDER BY t.level, t.file, t.line").all();
   for (const lv of ['単体', '結合', '総合']) unlinked[`${lv}テスト`] = unlinkedTests.filter((x) => x.level === lv).map((x) => ['なし', `${x.file} ${x.line} 行`, x.name]);
-  // 上流の工程が対象外の記載を一覧に出すかは、決まり/仕様管理票の欄.sql が決める
+  // 上流の工程が対象外の記載を一覧に出すかは、決まり/まとめ.sql/仕様管理票の欄.sql が決める
   for (const k of column(cellRules([...absent].map((c) => ['外', c])), 'SELECT k FROM temp.欄_空にする')) unlinked[k] = [];
   return { files, unlinked };
 }
@@ -762,6 +762,7 @@ function renderLedgerHtml(db, opts = {}) {
   const template = opts.template ?? fs.readFileSync(スキル.part(path.join(スキル.dir(), 'assets', 'ledger-template.html')), 'utf8');
   const css = opts.css ?? fs.readFileSync(スキル.part(path.join(スキル.dir(), 'assets', 'skill-output.css')), 'utf8');
   const themeJs = opts.themeJs ?? fs.readFileSync(スキル.part(path.join(スキル.dir(), 'assets', 'skill-output-theme.js')), 'utf8');
+  const dialogJs = fs.readFileSync(スキル.part(path.join(スキル.dir(), 'assets', 'ui', 'dialog.js')), 'utf8');
   const marks = decideMarks(db);
   const S = prepare(db);
   const absent = absentCols(db);
@@ -782,14 +783,15 @@ function renderLedgerHtml(db, opts = {}) {
   const html = template
     .replace('/*SO*/', () => css)
     .replace('/*SO-THEME*/', () => themeJs)
+    .replace('/*SO-DIALOG*/', () => dialogJs)
     .replace('<!--META-->', () => `要確認 ${s.要確認} 件(仕様 ${s.仕様} 件)`)
     .replace('<!--TABLE-->', () => renderTableHtml(rows))
     .replace('<!--DATA-->', () => json);
   return { html, 要確認: s.要確認, 仕様: s.仕様 };
 }
 // 書いた仕様管理票.html が決まりに合うかを確かめる。外れた箇所の一覧を返す(0 件なら合う)。件数も返す
-// 合否は 決まり/仕様管理票の確かめ.sql が決める
-const verifyLedgerHtml = (html) => judgeSync({ rules: path.join(path.dirname(fileURLToPath(import.meta.url)), '決まり/仕様管理票の確かめ.sql'), inputs: { html: { 値: html } } }).出す物;
+// 合否は 決まり/まとめ.sql/仕様管理票の確かめ.sql が決める
+const verifyLedgerHtml = (html) => judgeSync({ rules: path.join(path.dirname(fileURLToPath(import.meta.url)), '決まり/まとめ.sql/仕様管理票の確かめ.sql'), inputs: { html: { 値: html } } }).出す物;
 
 // ======== parse-sources
 // 目的: 設計の文書(.md、.markdown、.txt)を見出しの下の 1 文ごとの記載に、コード(JavaScript と TypeScript)を関数に、テストをテストケースに切り、文の指紋と番号の書き方を付けて、作業中の spec.db の entry_now、code_symbol、test_case、source_file に書く。探す範囲は、設計の文書とコードとテストの各フォルダの下の全階層で、node_modules/、.git/、.tools/ と、名前が「.」で始まるファイルとフォルダは除く。設計の文書のフォルダの読めない拡張子のファイルと、コードとテストのフォルダの読めない言語のソース(.py、.java など)は、状態「読めなかった」と理由を source_file に残し、コードとテストのフォルダのほかの拡張子のファイルは読み飛ばし、処理を止めない。要件の記載が 0 件のときだけ止まり(終了コード 1)、コードとテストが 0 件のときは、0 件のまま続ける
@@ -1009,10 +1011,10 @@ function refTokens(db) {
   const rows = [...db.prepare('SELECT file, line, ref_raw FROM code_symbol WHERE ref_raw IS NOT NULL ORDER BY file, line').all(), ...db.prepare('SELECT file, line, ref_raw FROM test_case WHERE ref_raw IS NOT NULL ORDER BY file, line').all()];
   return rows.flatMap((r) => r.ref_raw.split(',').map((t) => [r.file, r.line, t]));
 }
-// どれが仕様の番号かと、解析のあとに止まるかは、決まり/解析の結果の確かめ.sql が決める
+// どれが仕様の番号かと、解析のあとに止まるかは、決まり/まとめ.sql/解析の結果の確かめ.sql が決める
 function judgeSources(facts) {
   const here = path.dirname(fileURLToPath(import.meta.url));
-  return judgeSync({ rules: path.join(here, '決まり/解析の結果の確かめ.sql'), base: here, inputs: { 解析: { 中身: { ...facts, 形: SPEC_NO_PATTERN.source } } }, 守る: ['解析'] });
+  return judgeSync({ rules: path.join(here, '決まり/まとめ.sql/解析の結果の確かめ.sql'), base: here, inputs: { 解析: { 中身: { ...facts, 形: SPEC_NO_PATTERN.source } } }, 守る: ['解析'] });
 }
 
 // ---- 全体 ----
@@ -1038,12 +1040,12 @@ function parseSources(db, { docsDir, codeDir, testsDir, reading }) {
   const unreadable = (p, layer, why) => { putFile.run(p, layer, '読めなかった', 0, why); count.unreadable++; };
   const readText = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch { return null; } };
   const extOf = (file) => path.extname(file).toLowerCase();
-  // 拡張子ごとの扱い(解析する、読めなかった、読み飛ばす)は 共通/scripts/決まり/拡張子の扱い.sql が決める。同じ拡張子は 1 回だけ聞く
+  // 拡張子ごとの扱い(解析する、読めなかった、読み飛ばす)は 共通/scripts/決まり/まとめ.sql/拡張子の扱い.sql が決める。同じ拡張子は 1 回だけ聞く
   const asked = new Map();
   const extRule = (文書, ext) => {
     const key = `${文書}${ext}`;
     if (!asked.has(key)) {
-      const rules = path.join(path.dirname(fileURLToPath(import.meta.url)), '決まり/拡張子の扱い.sql');
+      const rules = path.join(path.dirname(fileURLToPath(import.meta.url)), '決まり/まとめ.sql/拡張子の扱い.sql');
       asked.set(key, judgeSync({ rules, inputs: { 材料: { 中身: { 文書, 拡張子: ext, 読める: [...(文書 ? DOC_EXT : CODE_EXT)], 別: [...OTHER_SOURCE_EXT] } } }, 守る: ['材料'] }).出す物.扱い);
     }
     return asked.get(key);
@@ -1143,8 +1145,8 @@ function main() {
     let raw = null;
     try { raw = JSON.parse(fs.readFileSync(cfg, 'utf8')); } catch { /* JSON として読めないときの理由は、readReadingConfig が出す */ }
     const errors = raw === null ? [] : sourcesShape('文書の読み方の設定', raw);
-    // 形の外れで止めるかと文は 決まり/文書の読み方の確かめ.sql が決める
-    const rules = path.join(path.dirname(fileURLToPath(import.meta.url)), '決まり/文書の読み方の確かめ.sql');
+    // 形の外れで止めるかと文は 決まり/まとめ.sql/文書の読み方の確かめ.sql が決める
+    const rules = path.join(path.dirname(fileURLToPath(import.meta.url)), '決まり/まとめ.sql/文書の読み方の確かめ.sql');
     const { 問題: [bad] } = judgeSync({ rules, inputs: { 設定の道: { 値: cfg }, 形の外れ: { 中身: errors } }, 守る: ['形の外れ'] });
     if (bad) throw new LedgerError(bad.終了, bad.理由, bad.直し方);
   }
@@ -1169,7 +1171,7 @@ function main() {
   const refs = refTokens(db);
   db.close();
   console.log(JSON.stringify({ 文書の記載の件数: c.entries, 関数の件数: c.functions, テストケースの件数: c.tests, 読めなかった資料の件数: c.unreadable, 要件の記載の件数: c.requirements }));
-  // 止まるかと文は 決まり/解析の結果の確かめ.sql が決める
+  // 止まるかと文は 決まり/まとめ.sql/解析の結果の確かめ.sql が決める
   const { 問題: [p] } = judgeSources({ 要件: c.requirements, 前の回: Boolean(prev), 参照: refs });
   if (p) throw new LedgerError(p.終了, p.理由, p.直し方);
 }

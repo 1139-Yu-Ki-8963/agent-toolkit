@@ -292,6 +292,6 @@ export function fnv(s) {
   return ('00000000' + h.toString(16)).slice(-8);
 }
 
-// 選択の中身の外れの一覧(理由は外れの文、場所は直す文か値の名前)。0 件なら、決定の記録を書ける。合否と文は 決まり/決定の選択の中身.sql が決める。形(欄の抜け、型、番号の書式、選択肢)は、形のファイルが確かめる。tmp を渡すと、一時フォルダの決まりの取り出しの結果の振り分けが、選択と同じかも見る
-export const selectionFaults = (candidates, sel, tmp, { 版, 印, 承認 } = {}) => judgeSync({ rules: path.join(import.meta.dirname, '決まり/決定の選択の中身.sql'), inputs: { 候補: { 中身: candidates }, 選択: { 中身: sel }, 表: { 中身: { 振り分け: [...CHOICE], 区分: KINDS } }, ...(tmp === undefined ? {} : { 一時: { 値: tmp }, スキル: { 値: path.join(import.meta.dirname, '..') } }), ...(版 === undefined ? {} : { 版: { 値: 版 }, 印: { 値: 印 } }), ...(承認 === undefined ? {} : { 承認: { 中身: 承認 } }) } }).問題;
+// 選択の中身の外れの一覧(理由は外れの文、場所は直す文か値の名前)。0 件なら、決定の記録を書ける。合否と文は 決まり/まとめ.sql/決定の選択の中身.sql が決める。形(欄の抜け、型、番号の書式、選択肢)は、形のファイルが確かめる。tmp を渡すと、一時フォルダの決まりの取り出しの結果の振り分けが、選択と同じかも見る
+export const selectionFaults = (candidates, sel, tmp, { 版, 印, 承認 } = {}) => judgeSync({ rules: path.join(import.meta.dirname, '決まり/まとめ.sql/決定の選択の中身.sql'), inputs: { 候補: { 中身: candidates }, 選択: { 中身: sel }, 表: { 中身: { 振り分け: [...CHOICE], 区分: KINDS } }, ...(tmp === undefined ? {} : { 一時: { 値: tmp }, スキル: { 値: path.join(import.meta.dirname, '..') } }), ...(版 === undefined ? {} : { 版: { 値: 版 }, 印: { 値: 印 } }), ...(承認 === undefined ? {} : { 承認: { 中身: 承認 } }) } }).問題;
 export const selectionProblems = (candidates, sel) => selectionFaults(candidates, sel).map((p) => p.理由);

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり 決まり/check-token-merge.sql を道具を使わずに確かめ、道具で読む分は、ツールのフォルダに道具があるときだけ流して終了コードを確かめる
+// 目的: 決まり 決まり/まとめ.sql/check-token-merge.sql を道具を使わずに確かめ、道具で読む分は、ツールのフォルダに道具があるときだけ流して終了コードを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の 決まり/check-token-merge.sql、tool-facts.mjs、shared/、2 つ上の .tools/(あるときだけ)
+// 読むもの: 1 つ上の 決まり/まとめ.sql/check-token-merge.sql、tool-facts.mjs、shared/、2 つ上の .tools/(あるときだけ)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 require('../../../共通/scripts/tests/テストの準備.js');
@@ -24,11 +24,11 @@ const pairs = (s) => ({ 状態: Object.fromEntries(Object.entries(s).map(([g, m]
 function check(draft, existing, rules, draftText = "") {
   const file = path.join(D, "draft-text.md");
   fs.writeFileSync(file, draftText);
-  const r = judgeSync({ rules: path.join(SCRIPTS, "決まり/check-token-merge.sql"), inputs: { draft: { 値: file }, 下書き: { 中身: pairs(draft) }, 既存: { 中身: existing && pairs(existing) }, ルール: { 中身: rules.map(pairs) } } });
+  const r = judgeSync({ rules: path.join(SCRIPTS, "決まり/まとめ.sql/check-token-merge.sql"), inputs: { draft: { 値: file }, 下書き: { 中身: pairs(draft) }, 既存: { 中身: existing && pairs(existing) }, ルール: { 中身: rules.map(pairs) } } });
   assert.deepStrictEqual(r.問題, []);
   return JSON.parse(r.出す物.表示[0]).violations;
 }
-const run = (args) => spawnSync(process.execPath, [path.join(SCRIPTS, "../../共通/scripts/shared", "書き出す.mjs"), "決まり/check-token-merge.sql", "--事実", "tool-facts.mjs", ...args.flatMap((a, i) => (i % 2 ? [] : [`${a.slice(2)}:=${args[i + 1]}`]))], { encoding: "utf8" });
+const run = (args) => spawnSync(process.execPath, [path.join(SCRIPTS, "../../共通/scripts/shared", "書き出す.mjs"), "決まり/まとめ.sql/check-token-merge.sql", "--事実", "tool-facts.mjs", ...args.flatMap((a, i) => (i % 2 ? [] : [`${a.slice(2)}:=${args[i + 1]}`]))], { encoding: "utf8" });
 
 const color = (hex) => ({ type: "color", hex });
 const dim = (value) => ({ type: "dimension", value, unit: "px" });

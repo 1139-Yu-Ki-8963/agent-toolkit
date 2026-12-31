@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "レビュアーの返り値の形",
-  "description": "レビュアーが一時フォルダの 照合/<束の番号>-<レビュアーの番号>.json に書く、挙げた行ごとの判定と、ほかに見つけた違反の指摘。欄どうしの関係と、引用がファイルにあるかは、references/返り値の確かめ.sql が確かめる。",
+  "description": "レビュアーが一時フォルダの 照合/<束の番号>-<レビュアーの番号>.json に書く、挙げた行ごとの判定と、ほかに見つけた違反の指摘。欄どうしの関係と、引用がファイルにあるかは、references/まとめ.sql/返り値の確かめ.sql が確かめる。",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -172,7 +172,7 @@
                     "minItems": 2
                   }
                 ],
-                "description": "直したあとの見た目。判定を持たない前の形の返り値は持たないので、必須にしない(持つべき返り値にあるかは references/返り値の確かめ.sql が確かめる)"
+                "description": "直したあとの見た目。判定を持たない前の形の返り値は持たないので、必須にしない(持つべき返り値にあるかは references/まとめ.sql/返り値の確かめ.sql が確かめる)"
               },
               "other_changes": {
                 "type": "array",
@@ -293,7 +293,7 @@
                 "type": "boolean"
               }
             },
-            "description": "当たるの判定だけが持つ(references/返り値の確かめ.sql が確かめる)"
+            "description": "当たるの判定だけが持つ(references/まとめ.sql/返り値の確かめ.sql が確かめる)"
           }
         }
       }
@@ -427,7 +427,7 @@
                 "minItems": 2
               }
             ],
-            "description": "直したあとの見た目。判定を持たない前の形の返り値は持たないので、必須にしない(持つべき返り値にあるかは references/返り値の確かめ.sql が確かめる)"
+            "description": "直したあとの見た目。判定を持たない前の形の返り値は持たないので、必須にしない(持つべき返り値にあるかは references/まとめ.sql/返り値の確かめ.sql が確かめる)"
           },
           "other_changes": {
             "type": "array",

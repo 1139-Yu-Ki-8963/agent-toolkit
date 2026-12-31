@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり/find-inventory.sql が、最も新しい画面の見た目の現状調査結果を選び、DESIGN.md がなくても合格し、sha256 の違いと画面の見た目の現状調査結果がないときに中止することと、テストの架空の画面の見た目の現状調査結果.json が決めた形のキーを持つことを確かめる
+// 目的: 決まり/まとめ.sql/find-inventory.sql が、最も新しい画面の見た目の現状調査結果を選び、DESIGN.md がなくても合格し、sha256 の違いと画面の見た目の現状調査結果がないときに中止することと、テストの架空の画面の見た目の現状調査結果.json が決めた形のキーを持つことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の 決まり/find-inventory.sql と make-sample.mjs
+// 読むもの: 1 つ上の 決まり/まとめ.sql/find-inventory.sql と make-sample.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -19,7 +19,7 @@ import { inventoryLinks } from '../../../共通/scripts/inventory-file.mjs';
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../共通/scripts/shared/書き出す.mjs');
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'find-inventory-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
-const run = (...a) => spawnSync(process.execPath, [script, '決まり/find-inventory.sql', ...a.map((x) => `プロジェクト:=${x}`)], { encoding: 'utf8' });
+const run = (...a) => spawnSync(process.execPath, [script, '決まり/まとめ.sql/find-inventory.sql', ...a.map((x) => `プロジェクト:=${x}`)], { encoding: 'utf8' });
 
 const INV = ['design-inventory-results', '2026-01-10-0900', '画面の見た目の現状調査結果.json'];
 

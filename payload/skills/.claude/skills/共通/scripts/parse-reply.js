@@ -21,7 +21,7 @@ const judgeReply = (rules, reply, extra) => swapped(String(reply), (sent) => jud
 // 返事の文から、直す番号、直さない番号と理由、案、値、「全部」と「勧める案で」の印、読めない文を集める。version は今の一覧の版(sha256 の 16 進 64 桁)で、「一覧の版: 」の行を持つ文だけが使う。
 // 版が合わない文は stale に理由を入れ、番号を集めない。直すのスキルは、この戻り値を自分の一覧の形に合わせて仕上げる
 function collectAnswer(reply, version) {
-  const got = judgeReply('決まり/返事を読む.sql', reply, { 版: String(version ?? '') });
+  const got = judgeReply('決まり/まとめ.sql/返事を読む.sql', reply, { 版: String(version ?? '') });
   return { ...got, fix: new Set(got.fix), skip: new Map(got.skip), plans: Object.fromEntries(got.plans), values: Object.fromEntries(got.values) };
 }
 
@@ -44,8 +44,8 @@ function parseAnswer(reply, items, version) {
     if (allPlan !== null) plans[n] = allPlan;
     else if (useRec) plans[n] = e.recommended >= 1 && e.recommended <= e.options ? e.recommended : 1;
   }
-  // 外れの文と、一覧にない番号は、決まり 決まり/返事の外れ.sql が決める
-  const found = judgeSync({ rules: path.join(__dirname, '決まり/返事の外れ.sql'), inputs: { 返事: { 中身: {
+  // 外れの文と、一覧にない番号は、決まり 決まり/まとめ.sql/返事の外れ.sql が決める
+  const found = judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/返事の外れ.sql'), inputs: { 返事: { 中身: {
     items,
     fix: [...fix].map((n) => ({ n, 字: String(n), 頼んだ: asked.has(n) })),
     skip: [...skip].map(([n, reason]) => ({ n, 字: String(n), 理由: reason })),
@@ -69,10 +69,10 @@ function parseAnswer(reply, items, version) {
   };
 }
 
-// 崩れの組の返事を読む。「決めてほしいこと N」は一覧の番号(直すところの件数 + N)に替えて読む。読み方は、決まり 決まり/崩れの返事.sql が決める
+// 崩れの組の返事を読む。「決めてほしいこと N」は一覧の番号(直すところの件数 + N)に替えて読む。読み方は、決まり 決まり/まとめ.sql/崩れの返事.sql が決める
 // 戻り値は { fix: Set, skip: Map(番号, 理由), chosen: { 番号: 候補の名前 }, all, recommended, bad: [読めない文], stale: 使わない理由 か '' }
 function parseBreakReply(text, fixCount, version) {
-  const got = judgeReply('決まり/崩れの返事.sql', text, { 版: String(version ?? ''), 件数: fixCount });
+  const got = judgeReply('決まり/まとめ.sql/崩れの返事.sql', text, { 版: String(version ?? ''), 件数: fixCount });
   return { ...got, fix: new Set(got.fix), skip: new Map(got.skip), chosen: Object.fromEntries(got.chosen) };
 }
 
@@ -80,13 +80,13 @@ function parseBreakReply(text, fixCount, version) {
 function breakListVersion(bytes) {
   const list = JSON.parse(Buffer.from(bytes).toString('utf8'));
   delete list.runs[0].properties.組み込み;
-  // 版の字は、決まり 決まり/一覧の版.sql が作る
-  return judgeSync({ rules: path.join(__dirname, '決まり/一覧の版.sql'), inputs: { 一覧: { 値: JSON.stringify(list) } } }).出す物.版;
+  // 版の字は、決まり 決まり/まとめ.sql/一覧の版.sql が作る
+  return judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/一覧の版.sql'), inputs: { 一覧: { 値: JSON.stringify(list) } } }).出す物.版;
 }
 
-// 崩れの候補の文を、読点で分ける。かぎ括弧と丸括弧の中の読点では分けない。選ぶ画面と直すスキルが、同じ番号で同じ候補を指すために、ここに置く。分け方は、決まり 決まり/候補の名前.sql が決める
+// 崩れの候補の文を、読点で分ける。かぎ括弧と丸括弧の中の読点では分けない。選ぶ画面と直すスキルが、同じ番号で同じ候補を指すために、ここに置く。分け方は、決まり 決まり/まとめ.sql/候補の名前.sql が決める
 function splitCandidates(text) {
-  return swapped(String(text || ''), (sent) => judgeSync({ rules: path.join(__dirname, '決まり/候補の名前.sql'), inputs: { 文: { 値: sent } } }).出す物.labels);
+  return swapped(String(text || ''), (sent) => judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/候補の名前.sql'), inputs: { 文: { 値: sent } } }).出す物.labels);
 }
 
 module.exports = { breakListVersion, collectAnswer, judgeReply, parseAnswer, parseBreakReply, splitCandidates };

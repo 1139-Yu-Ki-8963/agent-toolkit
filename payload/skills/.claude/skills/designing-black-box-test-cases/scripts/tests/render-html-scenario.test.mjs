@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: render-html.js が、トップの欄 シナリオのファイル を持つ JSON(結合と総合)にだけ、一覧の列「シナリオ」と、シナリオで絞り込む選択と、上の帯の「テストベース: <シナリオのファイル>(シナリオ <件数> 件)」と、シナリオの HTML を開くリンクを書くことと、シナリオのページを書かないことと、単体の JSON の HTML にこれらを書かないことと、どの HTML にも単体・結合・総合の切り替えがないことと、幅 1280px と 375px の確かめ(仕様書の確かめ)と見た目の確かめを通ることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ../render-html.js、../決まり/仕様書の確かめ.sql、../仕様書をブラウザで測る.js、./scenario-fixtures.js、./visual-check.mjs、見本の JSON/*.json
+// 読むもの: ../render-html.js、../決まり/まとめ.sql/仕様書の確かめ.sql、../仕様書をブラウザで測る.js、./scenario-fixtures.js、./visual-check.mjs、見本の JSON/*.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて合格か、ブラウザを起動できないので飛ばした(飛ばしたことは標準出力に「飛ばした」と出す)。0 でないときは不合格がある
 // 流し方: node --test scripts/tests/render-html-scenario.test.mjs(ブラウザの起動はサンドボックスの外で行う。NODE_PATH に playwright の置き場を入れる)

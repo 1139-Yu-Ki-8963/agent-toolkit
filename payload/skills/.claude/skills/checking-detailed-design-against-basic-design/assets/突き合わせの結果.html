@@ -3,6 +3,7 @@
 <title>{{{feature}}}の基本設計と詳細設計の突き合わせレポート</title>
 <style>{{{so}}}{{{css}}}</style>
 <script>{{{theme}}}</script>
+<script>{{{copyJs}}}</script>
 </head><body><main>
 <section><h1>{{{feature}}}の基本設計と詳細設計の突き合わせレポート</h1><h2>突き合わせの条件とインプット</h2><div class="grid">{{{条件}}}</div>
 <div class="meta" style="margin-top:var(--so-space-md)"><span>依頼の文</span><p class="request">{{{request}}}</p><details class="full"><summary>依頼の文の全文を見る</summary><pre>{{{request}}}</pre></details></div>
@@ -12,5 +13,5 @@
 <section><h2>仕様の件数と差分の件数</h2>{{{件数の表}}}</section>
 <section><h2>差分の一覧</h2>{{{差分の一覧}}}</section>
 <section><h2>確かめられなかった仕様</h2>{{{不明}}}</section>
-<section class="dark"><h2>AI に渡す材料</h2><p class="hint">この枠をそのまま AI に渡すと、詳細設計書の直しの材料になります。直すかどうかは、人が決めます。</p><button type="button" onclick="navigator.clipboard.writeText(document.getElementById('material').textContent)">材料をコピーする</button><details class="full"><summary>詳しい記録</summary><pre id="material">{{{材料の字}}}</pre></details></section>
+<section class="dark"><h2>AI に渡す材料</h2><p class="hint">この枠をそのまま AI に渡すと、詳細設計書の直しの材料になります。直すかどうかは、人が決めます。</p><button type="button" data-so-copy-from="material">材料をコピーする</button><details class="full"><summary>詳しい記録</summary><pre id="material">{{{材料の字}}}</pre></details></section>
 </main></body></html>

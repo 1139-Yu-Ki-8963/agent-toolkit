@@ -68,9 +68,9 @@ const USAGE = '使い方: node measure-breaks.js --config <一時フォルダ> (
 const str = v => typeof v === 'string' && v.trim() !== '';
 function need(ok, msg) { if (!ok) throw new Error(msg); }
 
-// 測る設定の値の合否と止まる文は、決まり/測る設定の確かめ.sql が決める
+// 測る設定の値の合否と止まる文は、決まり/まとめ.sql/測る設定の確かめ.sql が決める
 function judge(段, 事実) {
-  const { 問題: [p], 出す物 } = judgeSync({ rules: path.join(__dirname, '決まり/測る設定の確かめ.sql'), inputs: { 段: { 値: 段 }, 事実: { 中身: 事実 } } });
+  const { 問題: [p], 出す物 } = judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/測る設定の確かめ.sql'), inputs: { 段: { 値: 段 }, 事実: { 中身: 事実 } } });
   if (p) throw new Error(p.理由);
   return 出す物;
 }
@@ -81,11 +81,11 @@ function keepText(data, run) {
   const sent = 替える(data);
   return 戻す(run(sent));
 }
-// 止まる理由と次にすることの文は、決まり/止まりの文.sql が決める。
-const words = (段, 事実) => judgeSync({ rules: path.join(__dirname, '決まり/止まりの文.sql'), inputs: { 段: { 値: 段 }, 事実: { 中身: 事実 } } }).出す物.答え;
-// 崩れに当たるか、重さ、上限を超えたかは、決まり/崩れの判定.sql が決める。
-const broken = (段, 事実) => keepText(事実, (sent) => judgeSync({ rules: path.join(__dirname, '決まり/崩れの判定.sql'), inputs: { 段: { 値: 段 }, 事実: { 中身: sent } } })).出す物.答え;
-// JSON として読めないファイルの、止まる文と終了コードは、決まり/止まりの文.sql が決める。ファイルがないときの誤りは、そのまま投げる。
+// 止まる理由と次にすることの文は、決まり/まとめ.sql/止まりの文.sql が決める。
+const words = (段, 事実) => judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/止まりの文.sql'), inputs: { 段: { 値: 段 }, 事実: { 中身: 事実 } } }).出す物.答え;
+// 崩れに当たるか、重さ、上限を超えたかは、決まり/まとめ.sql/崩れの判定.sql が決める。
+const broken = (段, 事実) => keepText(事実, (sent) => judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/崩れの判定.sql'), inputs: { 段: { 値: 段 }, 事実: { 中身: sent } } })).出す物.答え;
+// JSON として読めないファイルの、止まる文と終了コードは、決まり/まとめ.sql/止まりの文.sql が決める。ファイルがないときの誤りは、そのまま投げる。
 function readJson(file) {
   const text = fs.readFileSync(file, 'utf8');
   try { return JSON.parse(text); } catch (e) {
@@ -95,10 +95,10 @@ function readJson(file) {
 }
 const flat = s => s.replace(/[\0\uD800-\uDFFF]/g, '\uE000');
 // decideScope は中に path という名前を持つので、決まりの道はここで組む。
-const notShown = 事実 => keepText(事実, (sent) => judgeSync({ rules: path.join(__dirname, '決まり/測る設定の確かめ.sql'), inputs: { 段: { 値: '点検用の描画' }, 事実: { 中身: sent } } })).問題[0];
+const notShown = 事実 => keepText(事実, (sent) => judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/測る設定の確かめ.sql'), inputs: { 段: { 値: '点検用の描画' }, 事実: { 中身: sent } } })).問題[0];
 // judge と同じ決まりを、字を変えずに返す形で動かす。
 function judgeText(段, 事実) {
-  const r = keepText(事実, (sent) => judgeSync({ rules: path.join(__dirname, '決まり/測る設定の確かめ.sql'), inputs: { 段: { 値: 段 }, 事実: { 中身: sent } } }));
+  const r = keepText(事実, (sent) => judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/測る設定の確かめ.sql'), inputs: { 段: { 値: 段 }, 事実: { 中身: sent } } }));
   // 終了の列が 2 の外れは、その終了コードで止める。
   if (r.問題[0]) throw Object.assign(new Error(r.問題[0].理由), r.問題[0].終了 === 2 ? { exit: r.問題[0].終了 } : {});
   return r.出す物;
@@ -198,7 +198,7 @@ async function collect(o) {
   const vis = els.filter(shown);
   const hits = [];
   const TABLE_PARTS = ['TBODY', 'THEAD', 'TFOOT', 'TR', 'COLGROUP', 'COL', 'CAPTION'];
-  // 崩れに当たるかを Node の側の SQL(決まり/崩れの判定.sql)が決める候補。asks[i] の答えが、ある値なら、later[i] の崩れを挙げる。
+  // 崩れに当たるかを Node の側の SQL(決まり/まとめ.sql/崩れの判定.sql)が決める候補。asks[i] の答えが、ある値なら、later[i] の崩れを挙げる。
   const asks = [], later = [];
   const ask = (e, fact, make) => { asks.push(fact); later.push([e, make]); };
   const hit = (kind, e, extra) => { const t = TABLE_PARTS.includes(e.tagName) ? e.closest('table') : null; hits.push(Object.assign({ kind, e: t && root.contains(t) ? t : e, src: e }, extra)); };
@@ -448,12 +448,12 @@ const idx = (list, id) => list.findIndex(x => x.id === id);
 function decide(facts, doc, c) {
   // 描けない文字があるかを 1 回で見るため。
   const missing = [...new Set(facts.runs.flatMap(r => r.missing || []))].sort();
-  const bad = keepText({ 数: missing.length, 字: missing.join(' ') }, (sent) => judgeSync({ rules: path.join(__dirname, '決まり/測る設定の確かめ.sql'), inputs: { 段: { 値: '描けない文字' }, 事実: { 中身: sent } } })).問題[0];
+  const bad = keepText({ 数: missing.length, 字: missing.join(' ') }, (sent) => judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/測る設定の確かめ.sql'), inputs: { 段: { 値: '描けない文字' }, 事実: { 中身: sent } } })).問題[0];
   if (bad) { const e = new Error(bad.理由); e.missing = missing; throw e; }
   const scope = scopeOf(facts, c);
-  // 止まる条件(範囲に当たる要素がない、文字が描かれない、DB が受け付けない行が半分を超える、出た行が半分より少ない)は、決まり 決まり/check-measured-stops.sql が決める。
+  // 止まる条件(範囲に当たる要素がない、文字が描かれない、DB が受け付けない行が半分を超える、出た行が半分より少ない)は、決まり 決まり/まとめ.sql/check-measured-stops.sql が決める。
   const slim = { runs: facts.runs.map(r => ({ state: r.state, condition: r.condition, noScope: r.noScope, texts: r.texts, errors: r.errors, rowsFound: r.rowsFound })), db: facts.db, rejected: facts.rejected, values: doc.values, worst: facts.db ? doc.sets.worst.length : null, scope };
-  const stop = judgeSync({ rules: path.join(__dirname, '決まり/check-measured-stops.sql'), made: { 事実: [slim] } }).問題[0];
+  const stop = judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/check-measured-stops.sql'), made: { 事実: [slim] } }).問題[0];
   if (stop) throw new Error(stop.理由);
   let occs = [];
   const halted = broken('処理が止まる', { 走: facts.runs.map(r => ({ 状: r.state, 有: r.state === 'stop' ? Boolean(r.errors.length) : false })) });
@@ -542,7 +542,7 @@ function decide(facts, doc, c) {
   out.sort((a, b) => WEIGHTS.indexOf(a.weight) - WEIGHTS.indexOf(b.weight) || KINDS.findIndex(k => k[0] === a.kind) - KINDS.findIndex(k => k[0] === b.kind) || order(a.occs[0]) - order(b.occs[0]) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 
   // ふだんの状態からある見た目: ふだんのデータのふだんの幅で出て、ほかのすべての記録が、同じ条件のふだんのデータの同じ要素の同じ場所(縦横 1px の中)の崩れと同じもの。入れた値の崩れに数えず、レポートの別の節に載せる。
-  // 当たるかは、決まり/崩れの判定.sql が決める。
+  // 当たるかは、決まり/まとめ.sql/崩れの判定.sql が決める。
   const usual = broken('ふだんの見た目', { 崩れ: out.map(b => b.occs.map(o => ({ state: o.state, cond: o.cond, key: o.key, boxes: (o.boxes || []).map(x => x.map(Number)) }))) }) || [];
   const base = out.filter((b, i) => usual[i]);
   for (const b of base) out.splice(out.indexOf(b), 1);
@@ -624,7 +624,7 @@ function decide(facts, doc, c) {
     const elsewhere = [...new Set(mine.filter(v => v.at && v.at.viewpoint !== p.id && p.kinds.includes(v.at.kind)).map(v => v.at))];
     return { p, mine, f, d, elsewhere, rej: mine.filter(v => v.rejected) };
   });
-  // 観点ごとの結果の種類は、決まり/止まりの文.sql が決める
+  // 観点ごとの結果の種類は、決まり/まとめ.sql/止まりの文.sql が決める
   const 結果 = words('観点の結果', { 観点: 材.map(x => ({ id: x.p.id, f: x.f.length, d: x.d.length, e: x.elsewhere.length, mine: x.mine.length, rej: x.rej.length, 上限: Boolean(x.p.id === '1,000 件' && limit) })) });
   const views = 材.map(({ p, mine, f, d, elsewhere, rej }, i) => {
     const result = 結果[i];
@@ -892,7 +892,7 @@ function listHeadings(o) {
   // 見出しの文字を items.json の label と同じ形で比べるため。
   return [...new Set(els.filter(shown).map(e => (e.textContent || '').replace(/[ \t\r\n]+/g, ' ').trim()).filter(Boolean))];
 }
-// 項目の型の一覧 items.json の、画面に出す名前 label の一覧と、項目にしない見出し others の text の一覧。比べるか(ファイルがあって読め、items が配列か)は 決まり/check-measured-stops.sql が決め、比べないときは undefined。
+// 項目の型の一覧 items.json の、画面に出す名前 label の一覧と、項目にしない見出し others の text の一覧。比べるか(ファイルがあって読め、items が配列か)は 決まり/まとめ.sql/check-measured-stops.sql が決め、比べないときは undefined。
 function readLabels(outDir) {
   const 事実 = { 読めた: false };
   try {
@@ -902,7 +902,7 @@ function readLabels(outDir) {
     // 見出しと同じ形の文字で比べるため。
     Object.assign(事実, { 配列: Array.isArray(d.items), 名: Array.isArray(d.items) ? d.items.map(it => String(it.label).replace(/\s+/g, ' ').trim()) : [], 他: others, 読めた: true });
   } catch (e) { 事実.読めた = false; }
-  return keepText(事実, (sent) => judgeSync({ rules: path.join(__dirname, '決まり/check-measured-stops.sql'), made: { 事実: [sent] } })).出す物.項目 ?? undefined;
+  return keepText(事実, (sent) => judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/check-measured-stops.sql'), made: { 事実: [sent] } })).出す物.項目 ?? undefined;
 }
 
 // 5 つの条件と 6 つのデータの状態の 30 通りで開いたページを測る。c.name がなければ、nameWith で画面の名前を決め、各 run の name に書く。visit は、条件と状態のページを開き、渡した関数を呼ぶ。
@@ -918,8 +918,8 @@ async function measureWith(c, visit, opt) {
   if (labels) {
     const cond = !conditions || conditions.includes('normal') ? 'normal' : conditions[0];
     const heads = await visit(cond, 'sample', async page => page.evaluate(listHeadings, clean({ scope })));
-    // 項目にない見出しと止まる文は、決まり/check-measured-stops.sql が決める
-    const { 問題: [p], 出す物 } = keepText({ 見出し: [...heads], 項目: labels }, (sent) => judgeSync({ rules: path.join(__dirname, '決まり/check-measured-stops.sql'), made: { 事実: [sent] } }));
+    // 項目にない見出しと止まる文は、決まり/まとめ.sql/check-measured-stops.sql が決める
+    const { 問題: [p], 出す物 } = keepText({ 見出し: [...heads], 項目: labels }, (sent) => judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/check-measured-stops.sql'), made: { 事実: [sent] } }));
     if (p) { const e = new Error(p.理由); Object.assign(e, { stop: true, tag: 'unknown-headings', detail: { headings: 出す物.見出し, scope } }); throw e; }
   }
   const name = str(c.name) ? undefined : await nameWith(c, visit, conditions);
@@ -1095,7 +1095,7 @@ function unmakeableFor(doc, state, reason) {
 // 1,000 件の状態で、画面の一覧に出た行の数が、入れた行(DB が受け付けなかった行を除く)より少ないときの { inserted }。少なくないときと、数えていないときは null。画面に出た行の数は、実行ごとに変わるので返さない。
 function manyLimit(facts, doc) {
   const r = (facts.runs || []).find(x => x.condition === 'normal' && x.state === 'many');
-  // 数えるか(1,000 件の run があり、行の数が数で、入れた行の配列がある)は、決まり/崩れの判定.sql が決める。doc がないときの配列は null で、数える側で元と同じ誤りになる。
+  // 数えるか(1,000 件の run があり、行の数が数で、入れた行の配列がある)は、決まり/まとめ.sql/崩れの判定.sql が決める。doc がないときの配列は null で、数える側で元と同じ誤りになる。
   if (!broken('上限の対象', { 型: typeof r?.listRows, 配列: doc == null ? null : Boolean(doc.sets && Array.isArray(doc.sets.many)) })) return null;
   const many = doc.sets.many;
   const rej = (facts.rejected || []).filter(x => x.state === 'many' && !x.unmakeable);
@@ -1125,8 +1125,8 @@ function hasTool(tools, which) {
       else 事実.有 = true;
     } catch (e) { 事実.有 = false; }
   }
-  // 版とファイルがそろっているかは、決まり/check-measured-stops.sql が決める
-  return judgeSync({ rules: path.join(__dirname, '決まり/check-measured-stops.sql'), made: { 事実: [事実] } }).出す物.道具;
+  // 版とファイルがそろっているかは、決まり/まとめ.sql/check-measured-stops.sql が決める
+  return judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/check-measured-stops.sql'), made: { 事実: [事実] } }).出す物.道具;
 }
 
 // 中止するときに、実行者が中止の表示の「理由」と「ユーザーが次にすること」を写せるように、その 2 行を標準エラーに出す。

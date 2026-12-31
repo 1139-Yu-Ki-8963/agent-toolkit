@@ -17,7 +17,7 @@ import { 参照化 } from './決まった値.mjs';
 // ひな形の書き方: {{名前}} は & < > " を文字参照にして入れる。{{{名前}}} はそのまま入れる。{{#名前}}…{{/名前}} は、配列なら要素ごとに、値があるときは 1 回出す。
 //   {{^名前}}…{{/名前}} は値がないとき(空の配列、空の文字列、0、false、null)に出す。{{+部品}}…{{/部品}} は部品を定め、{{>部品}} はそこに出す。
 //   ひな形の改行と次の行の行頭の空白は出さない。改行を出す所は {{~}} と書く。入れた値の中の {{ }} は読み直さない。定義の 改行を保つ が true のときは、改行と空白をそのまま出す
-// 画面の定義の任意の欄: 読む(SQL の表 ファイル(名, パス, 本文) に入れるファイル。パス は定義からの場所で、既定 はそのファイルがないときに読むファイル。入力の隣の欄 は、入力の欄が指す、入力と同じフォルダのファイルで、読めないときは 本文 が NULL)。
+// 画面の定義の任意の欄: 部品([道]: ひな形につなぐ、部品を定めたファイル。共通の部品は ui/部品.html)。読む(SQL の表 ファイル(名, パス, 本文) に入れるファイル。パス は定義からの場所で、既定 はそのファイルがないときに読むファイル。入力の隣の欄 は、入力の欄が指す、入力と同じフォルダのファイルで、読めないときは 本文 が NULL)。
 //   終了(変更なし と 上書き の終了コード)。表示(書いた、変更なし、上書き の行。{path} と、出力の値の名前を置き換える)。読めないとき(入力を読めないときの、次にすること)
 //   後で呼ぶ({部品, 関数, 欄, 名}: SQL の出力の 欄 の値を引数にして部品の関数を呼び、返り値をひな形の 名 の値にする)
 //   読む の {名, 入力の隣: ファイル名} は、入力と同じフォルダのファイル(なければ本文は NULL)
@@ -32,9 +32,9 @@ import { 参照化 } from './決まった値.mjs';
 // SQL から呼べる、ファイルの関数: NFC(字。NULL は NULL)、sha256(字)、ファイルのsha256(道。ファイルのバイトから。読めないときは NULL)、全文(道)、在るか(道)、実体(道)、道(フォルダ, 名前)、画像(道) は data URL。数の字は 固定(数, 小数の桁)
 
 
-// ひな形の外れは、事実を 共通/scripts/shared/ひな形の確かめ.sql に渡して決める
+// ひな形の外れは、事実を 共通/scripts/shared/まとめ.sql/ひな形の確かめ.sql に渡して決める
 const 確かめる部品 = () => createRequire(import.meta.url)('./確かめる.mjs');
-const ひな形を確かめる = (事実) => { const { 文 } = 確かめる部品().judgeValue('ひな形の確かめ.sql', 事実); if (文 !== null) throw new Error(文); };
+const ひな形を確かめる = (事実) => { const { 文 } = 確かめる部品().judgeValue('まとめ.sql/ひな形の確かめ.sql', 事実); if (文 !== null) throw new Error(文); };
 
 function 読む(ひな形, 保つ) {
   const 根 = [];
@@ -172,18 +172,18 @@ const 版の字 = (x) => crypto.createHash('sha256').update(x).digest('hex');
 function ファイルの関数() {
   const 文 = new Map();
   return {
-    全文: (p) => { if (p == null) return null; if (!文.has(p)) { let t = null; try { t = fs.readFileSync(path.resolve(p), 'utf8'); } catch { /* 読めないときは NULL */ } 文.set(p, t); } return 文.get(p); },
-    在るか: (p) => (p != null && fs.existsSync(p) ? 1 : 0),
+    全文: (p) => { if (p == null) return null; if (!文.has(p)) { let t = null; try { t = スキル.read(path.resolve(p), 'utf8'); } catch { /* 読めないときは NULL */ } 文.set(p, t); } return 文.get(p); },
+    在るか: (p) => (p != null && スキル.exists(p) ? 1 : 0),
     実体: (p) => { const abs = path.resolve(String(p)); try { return fs.realpathSync(abs); } catch { return abs; } },
     道: (...a) => path.join(...a.map(String)),
     絶対の道: (p) => path.resolve(String(p)),
-    画像: (p) => 'data:image/png;base64,' + fs.readFileSync(p).toString('base64'),
+    画像: (p) => 'data:image/png;base64,' + スキル.read(p).toString('base64'),
     固定: (n, w) => Number(n).toFixed(w),
     名前: (p) => path.basename(String(p)),
     NFC: (s) => (s === null ? null : String(s).normalize('NFC')),
     sha256: (s) => (s === null ? null : 版の字(String(s))),
-    ファイルのsha256: (p) => { try { return 版の字(fs.readFileSync(path.resolve(String(p)))); } catch { return null; } },
-    読めない理由: (p) => { try { fs.readFileSync(path.resolve(String(p)), 'utf8'); return null; } catch (e) { return e.code; } },
+    ファイルのsha256: (p) => { try { return 版の字(スキル.read(path.resolve(String(p)))); } catch { return null; } },
+    読めない理由: (p) => { try { スキル.read(path.resolve(String(p)), 'utf8'); return null; } catch (e) { return e.code; } },
     // JSON の [[元の字, 出す字], …] を、並びの順に、全部の所で置き換える
     順に置換: (s, 表) => JSON.parse(表).reduce((t, [a, b]) => t.split(a).join(b), String(s ?? '')),
     字数: (s) => String(s).length,
@@ -201,23 +201,23 @@ const 欄の値 = (J, 道) => 道.split('.').reduce((v, k) => v.flatMap((x) => x
 
 // base は、SQL の 写真(相対パス) が画像を読むフォルダ
 export function build(定義の場所, J, { base = '.', 入力のパス = null, 出力を受ける = null, 追加 = [], 今 = new Date() } = {}) {
-  const 定義 = JSON.parse(fs.readFileSync(スキル.part(path.resolve(定義の場所)), 'utf8'));
-  const read = (p) => fs.readFileSync(スキル.part(path.resolve(path.dirname(定義の場所), p)), 'utf8');
+  const 定義 = JSON.parse(スキル.read(スキル.part(path.resolve(定義の場所)), 'utf8'));
+  const read = (p) => スキル.read(スキル.part(path.resolve(path.dirname(定義の場所), p)), 'utf8');
   const shown = displayNames((定義.パスの欄 ?? []).flatMap((k) => 欄の値(J, k)));
-  const 写真 = (f) => 'data:image/png;base64,' + fs.readFileSync(path.join(base, f)).toString('base64');
+  const 写真 = (f) => 'data:image/png;base64,' + スキル.read(path.join(base, f)).toString('base64');
   const ファイル = (定義.読む ?? []).map((x) => {
-    if (x.入力の隣) { const p = path.join(path.dirname(入力のパス), x.入力の隣); return { 名: x.名, パス: null, 本文: fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null }; }
+    if (x.入力の隣) { const p = path.join(path.dirname(入力のパス), x.入力の隣); return { 名: x.名, パス: null, 本文: スキル.exists(p) ? スキル.read(p, 'utf8') : null }; }
     if (x.入力の隣の欄) {
       let 本文 = null;
       const 名前 = J?.[x.入力の隣の欄];
-      if (名前 && 入力のパス) try { 本文 = fs.readFileSync(path.join(path.dirname(path.resolve(入力のパス)), 名前), 'utf8'); } catch { /* ないか読めないときは NULL */ }
+      if (名前 && 入力のパス) try { 本文 = スキル.read(path.join(path.dirname(path.resolve(入力のパス)), 名前), 'utf8'); } catch { /* ないか読めないときは NULL */ }
       return { 名: x.名, パス: null, 本文 };
     }
     // 共通を読むスキル があるときは、そこにないスキルには 共通/ の表を当てない(自分の表がなければ 既定 を読む)
     const 自分 = path.resolve(path.dirname(定義の場所), x.パス);
     const p = x.共通を読むスキル && !x.共通を読むスキル.includes(path.basename(path.resolve(自分, '../..'))) ? 自分 : スキル.part(自分);
-    if (!x.既定 && !fs.existsSync(p)) 中止(1, p + ' を読めない', 'スキルのフォルダに、このファイルがあるかを確かめる');
-    return { 名: x.名, パス: p, 本文: fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : read(x.既定) };
+    if (!x.既定 && !スキル.exists(p)) 中止(1, p + ' を読めない', 'スキルのフォルダに、このファイルがあるかを確かめる');
+    return { 名: x.名, パス: p, 本文: スキル.exists(p) ? スキル.read(p, 'utf8') : read(x.既定) };
   });
   if (入力のパス) ファイル.push({ 名: '入力の名前', パス: null, 本文: path.basename(入力のパス) }, { 名: '入力の道', パス: null, 本文: 入力のパス }, { 名: '入力の場所', パス: null, 本文: path.dirname(入力のパス) });
   const 時 = 時刻の字(今);
@@ -233,7 +233,8 @@ export function build(定義の場所, J, { base = '.', 入力のパス = null, 
   const 材料 = Object.fromEntries(Object.entries(定義.材料).map(([k, 並び]) => [k, 並び.map(read).join('\n')]));
   // 定義の JSONの欄 に挙げた値は、<欄>Json の名前で、script の中に埋める字にする
   const 埋める = Object.fromEntries((定義.JSONの欄 ?? []).map((k) => [k + 'Json', json(data[k])]));
-  const html = 入れる(read(定義.ひな形), { ...data, ...材料, ...埋める, dataJson: json(J) }, 定義.改行を保つ);
+  // 部品のファイルは、ひな形の後ろにつなぐ(改行を保つ ひな形の先頭に、改行を出さないため)
+  const html = 入れる(read(定義.ひな形) + (定義.部品 ?? []).map((p) => read(p).trimEnd()).join(''), { ...data, ...材料, ...埋める, dataJson: json(J) }, 定義.改行を保つ);
   return 定義.コード記法 ? codeSpans(html) : html;
 }
 
@@ -253,36 +254,36 @@ function main(args) {
   const 余り = args.slice(3).map((a) => /^([^=:]+)(:?=)([\s\S]*)$/.exec(a));
   if (args.length < 3 || 余り.includes(null) || !定義の場所 || !jsonPath || !htmlPath) 中止(2, '引数が、node HTMLを作る.mjs <画面の定義のパス> <JSON のパス> <HTML のパス> [--yes] の形でない', '引数をこの形にそろえて、もう一度実行する');
   // 定義のパスは、カレントのフォルダになければ、このファイルのフォルダから探す(表の行が絶対パスを持てないため)
-  if (!fs.existsSync(定義の場所)) { const here = path.join(スキル.dir(), 'scripts', 'shared', 定義の場所); if (fs.existsSync(スキル.part(here))) 定義の場所 = here; }
-  const 定義 = JSON.parse(fs.readFileSync(スキル.part(path.resolve(定義の場所)), 'utf8'));
+  if (!スキル.exists(定義の場所)) { const here = path.join(スキル.dir(), 'scripts', 'shared', 定義の場所); if (スキル.exists(スキル.part(here))) 定義の場所 = here; }
+  const 定義 = JSON.parse(スキル.read(スキル.part(path.resolve(定義の場所)), 'utf8'));
   中止の決まり = 定義;
   const 道 = (a) => a.replace(/^\{隣:(.+)\}$/, (_, n) => path.join(path.dirname(jsonPath), n)).replace('{入力}', () => jsonPath);
   for (const x of 定義.要る ?? []) {
     const 並び = x.ファイル.map(道);
-    if (!並び.every((p) => fs.existsSync(p))) 中止(1, x.理由.replace(/\{(\d)\}/g, (_, i) => 並び[i]), x.次);
+    if (!並び.every((p) => スキル.exists(p))) 中止(1, x.理由.replace(/\{(\d)\}/g, (_, i) => 並び[i]), x.次);
   }
   const 追加 = 余り.map(([, 名, 印, v]) => {
     if (印 === ':=') return { 名, パス: null, 本文: v };
     let 本文 = null;
-    try { 本文 = fs.readFileSync(v, 'utf8'); } catch { /* 読めないときは NULL */ }
+    try { 本文 = スキル.read(v, 'utf8'); } catch { /* 読めないときは NULL */ }
     return { 名, パス: v, 本文 };
   });
   // 定義が指すファイルは、定義のフォルダからの道
   const 定義から = (p) => スキル.part(path.resolve(path.dirname(定義の場所), p));
   for (const x of 定義.形の確かめ ?? []) {
-    if (x.あるとき && !fs.existsSync(道(x.あるとき))) continue;
+    if (x.あるとき && !スキル.exists(道(x.あるとき))) continue;
     const 対象 = 道(x.道);
     let 外れ = null;
     try { const r = 確かめる部品().runShape(定義から(x.形), 対象); if (r.code !== 0) 外れ = r.lines; } catch (e) { 外れ = [e.message]; }
     if (外れ) 中止(1, `${対象} が形のファイル ${path.basename(x.形)} に外れる(${外れ.join(' / ')})`, '外れた箇所のファイルを作った step を、もう一度実行する');
   }
   for (const x of 定義.呼ぶ ?? []) {
-    if (x.あるとき && !fs.existsSync(道(x.あるとき))) continue;
+    if (x.あるとき && !スキル.exists(道(x.あるとき))) continue;
     createRequire(import.meta.url)(スキル.part(path.resolve(path.dirname(定義の場所), x.部品)))[x.関数](...x.引数.map(道));
   }
   let J;
-  try { J = JSON.parse(fs.readFileSync(jsonPath, 'utf8')); } catch (e) {
-    const r = 確かめる部品().judgeValue('読めない入力.sql', { 道: jsonPath, 誤り: String(e.code || e.message), 読めないとき: 定義.読めないとき, 中止の終了: 定義.終了?.中止 });
+  try { J = JSON.parse(スキル.read(jsonPath, 'utf8')); } catch (e) {
+    const r = 確かめる部品().judgeValue('まとめ.sql/読めない入力.sql', { 道: jsonPath, 誤り: String(e.code || e.message), 読めないとき: 定義.読めないとき, 中止の終了: 定義.終了?.中止 });
     中止(r.終了, r.理由, r.次);
   }
   if (定義.確かめ) {
@@ -309,12 +310,12 @@ function main(args) {
   if (定義.書く名前) {
     const フォルダ = htmlPath;
     htmlPath = path.join(フォルダ, 定義.書く名前.replace('{時刻名}', 時刻の字(時).名));
-    if (!fs.existsSync(フォルダ)) 中止(1, htmlPath + ' を書けない(ENOENT)', '出力先のフォルダを作ってから、もう一度実行する');
+    if (!スキル.exists(フォルダ)) 中止(1, htmlPath + ' を書けない(ENOENT)', '出力先のフォルダを作ってから、もう一度実行する');
   }
   const 終了 = { 上書き: 3, 変更なし: 0, ...定義.終了 };
   const 出す = (名, 既定) => { const 行 = 定義.表示 ? 定義.表示[名].replace(/\{([^{}]+)\}/g, (_, k) => (k === 'path' ? htmlPath : k === 'sha256' ? 版の字(text) : 出力[k])) : JSON.stringify(定義.sha256を出す ? { ...既定, sha256: 版の字(text) } : 既定); if (行 !== '') process.stdout.write(行 + '\n'); };
   let 今 = null;
-  try { 今 = fs.readFileSync(htmlPath); } catch (e) { if (e.code !== 'ENOENT') 中止(1, htmlPath + ' を読めない(' + e.code + ')', '出力する HTML のパスの権限を確かめてから、もう一度実行する'); }
+  try { 今 = スキル.read(htmlPath); } catch (e) { if (e.code !== 'ENOENT') 中止(1, htmlPath + ' を読めない(' + e.code + ')', '出力する HTML のパスの権限を確かめてから、もう一度実行する'); }
   const same = 今 !== null && 今.equals(text);
   if (今 !== null && !same && yi < 0) { 出す('上書き', { 上書きするパス: [htmlPath] }); process.exitCode = 終了.上書き; return; }
   if (!same) {

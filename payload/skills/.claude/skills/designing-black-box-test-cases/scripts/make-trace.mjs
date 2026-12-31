@@ -17,11 +17,11 @@ const die = (code, reason, next) => { process.stderr.write(`${止まる文(reaso
 const args = process.argv.slice(2);
 if (args.length !== 3) die(2, '引数が、node make-trace.mjs <シナリオの JSON のパス> <決まりの行の JSON のパス> <部分の JSON を書くパス> の形でない', '引数をこの形にそろえて、もう一度実行する');
 const [src, rulesPath, out] = args;
-// 止まるかと、止まる文は、決まり/トレーサビリティの入力.sql が決める。NUL と片方だけのサロゲートは SQL を通すと別の字になるので、材料にない私用領域の字に替えて渡し、戻す
+// 止まるかと、止まる文は、決まり/まとめ.sql/トレーサビリティの入力.sql が決める。NUL と片方だけのサロゲートは SQL を通すと別の字になるので、材料にない私用領域の字に替えて渡し、戻す
 function judge(name, value) {
   const { 替える, 戻す: restore } = 字を替える(value);
   const sent = 替える(value);
-  const r = judgeSync({ rules: fileURLToPath(new URL('決まり/トレーサビリティの入力.sql', import.meta.url)), inputs: { [name]: { 中身: sent } } });
+  const r = judgeSync({ rules: fileURLToPath(new URL('決まり/まとめ.sql/トレーサビリティの入力.sql', import.meta.url)), inputs: { [name]: { 中身: sent } } });
   const [p] = r.問題;
   if (p) die(p.終了, restore(p.理由), restore(p.直し方));
   return r.出す物;
@@ -38,7 +38,7 @@ headings = headings.slice().sort((a, b) => startOf(a) - startOf(b));
 const given = read(rulesPath)['行'];
 judge('行の欄', { 道: rulesPath, 配列: Array.isArray(given) });
 
-// 決まりを持つ扱い(AI が書く扱いの全部と、外れの条件は 決まり/決まりの行の確かめ.sql が持つ)
+// 決まりを持つ扱い(AI が書く扱いの全部と、外れの条件は 決まり/まとめ.sql/決まりの行の確かめ.sql が持つ)
 const RULE = ['決まりを挙げた', '参照の見出しの決まり(候補の外)'];
 const NOT_POINTED = '対象の名前も、リンクのつながりもない';
 const dirs = [process.cwd()];
@@ -57,7 +57,7 @@ for (const s of scenario['シナリオ'] || []) {
 }
 const isCited = (file, n) => (cited.get(file) || []).some(([a, b]) => n >= a && n <= b);
 
-// 見出しの判定は、決まり/置き場の共通.sql と同じで、コードブロックの中の「#」の行は、見出しにしない
+// 見出しの判定は、決まり/まとめ.sql/置き場の共通.sql と同じで、コードブロックの中の「#」の行は、見出しにしない
 function headingLines(lines, levels) {
   const heads = new Map();
   let fence = '';
@@ -145,7 +145,7 @@ for (const file of files) {
   }
   counts.push({ 名: file, 行の数: lines.length });
 }
-const wrong = judgeSync({ rules: fileURLToPath(new URL('決まり/決まりの行の確かめ.sql', import.meta.url)), inputs: { 決まりの行: { 中身: given.map((r) => (typeof r?.['行'] === 'number' && !Number.isFinite(r['行']) ? { ...r, 行: String(r['行']) } : r)) }, ファイル: { 中身: counts }, 見た: { 中身: seen } } }).問題;
+const wrong = judgeSync({ rules: fileURLToPath(new URL('決まり/まとめ.sql/決まりの行の確かめ.sql', import.meta.url)), inputs: { 決まりの行: { 中身: given.map((r) => (typeof r?.['行'] === 'number' && !Number.isFinite(r['行']) ? { ...r, 行: String(r['行']) } : r)) }, ファイル: { 中身: counts }, 見た: { 中身: seen } } }).問題;
 if (wrong.length) { process.stderr.write(wrong.map((p) => p.理由).join('\n') + '\n'); process.exit(1); }
 
 // 決まりを持たず、扱いと理由が同じで続く行は、1 行にまとめる
@@ -155,7 +155,7 @@ for (const r of rows) {
   if (last && !RULE.includes(r['扱い']) && last['ファイル'] === r['ファイル'] && last['扱い'] === r['扱い'] && last['期待結果の導き方か理由'] === r['期待結果の導き方か理由'] && last['終了行'] + 1 === r['開始行']) last['終了行'] = r['終了行'];
   else merged.push({ ...r });
 }
-// 範囲の見出しごとの「候補の外」の行の位置(決まり/工程の範囲.sql が、網羅の × の行の括弧と比べる書き方)
+// 範囲の見出しごとの「候補の外」の行の位置(決まり/まとめ.sql/工程の範囲.sql が、網羅の × の行の括弧と比べる書き方)
 for (const r of merged) {
   if (r['扱い'] !== '候補の外') continue;
   const h = headings.filter((x) => x['ファイル'] === r['ファイル'] && Number(String(x['行の範囲']).split('-')[0]) <= r['開始行']).pop();

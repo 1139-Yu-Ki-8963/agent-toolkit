@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 整列の指摘の一覧(SARIF 2.1.0)を組み立て、読む部品。候補の数字から、呼び名、実際の表示、重さの文を作る。あわせて、スクリプトの引数を読み、一時フォルダの JSON を受け渡し(合否は 決まり/整列の受け渡し.sql が決める)、止まるときの 2 行を出す
-// 引数: なし(import して readList、listOf、resultOf、describe、nameOf、weightOf、labelOf を使う。default の関数は、書き出す.mjs の --事実 が 決まり/settle-judgement.sql に渡す、指示文の候補ごとの塊を返す)
-// 読むもの: 引数で渡した整列の指摘の一覧か調べ直しの結果、受け渡す JSON、決まり/整列の受け渡し.sql が読む references/ の形のファイル
+// 目的: 整列の指摘の一覧(SARIF 2.1.0)を組み立て、読む部品。候補の数字から、呼び名、実際の表示、重さの文を作る。あわせて、スクリプトの引数を読み、一時フォルダの JSON を受け渡し(合否は 決まり/まとめ.sql/整列の受け渡し.sql が決める)、止まるときの 2 行を出す
+// 引数: なし(import して readList、listOf、resultOf、describe、nameOf、weightOf、labelOf を使う。default の関数は、書き出す.mjs の --事実 が 決まり/まとめ.sql/settle-judgement.sql に渡す、指示文の候補ごとの塊を返す)
+// 読むもの: 引数で渡した整列の指摘の一覧か調べ直しの結果、受け渡す JSON、決まり/まとめ.sql/整列の受け渡し.sql が読む references/ の形のファイル
 // 書くもの: send が、引数で渡したパスの JSON
 // 終了コード: なし(import して使う部品)
 import スキル from '../../共通/scripts/スキル.js';
@@ -33,8 +33,8 @@ export function judged(rules, values) {
   return 出す物;
 }
 
-// JSON を受け取る。読めるか、形に合うかと、止まるときの文は、決まり/整列の受け渡し.sql が決める
-export const receive = (形, 道, 次, 一覧 = 0) => judged('決まり/整列の受け渡し.sql', { スキルのフォルダ: SKILL, 件: [{ 形, 道, 次, 一覧 }] })[0];
+// JSON を受け取る。読めるか、形に合うかと、止まるときの文は、決まり/まとめ.sql/整列の受け渡し.sql が決める
+export const receive = (形, 道, 次, 一覧 = 0) => judged('決まり/まとめ.sql/整列の受け渡し.sql', { スキルのフォルダ: SKILL, 件: [{ 形, 道, 次, 一覧 }] })[0];
 
 export function send(形, 道, data) {
   fs.mkdirSync(path.dirname(道), { recursive: true });
@@ -103,7 +103,7 @@ export default function promptRows(values, cwd, paths) {
       `  - 写真: ${c.幅ごと.filter((w) => w.写真).map((w) => `幅 ${w.幅}px ${path.join(tmp, '写真', w.写真)}`).join('、') || 'なし'}`,
     ].join('\n') })) };
   } catch (e) {
-    // 止めるか、候補を 0 件として通すかは、決まり 止まる条件.sql が決める
+    // 止めるか、候補を 0 件として通すかは、決まり まとめ.sql/止まる条件.sql が決める
     const { 止まる } = stopOf({ 場面: '候補の一覧', 道: String(paths.候補), 誤り: e.message.replace(/\s*\n\s*/g, ' '), 次: RETRY, BOM: text.startsWith('\uFEFF') });
     if (止まる) throw Object.assign(e, { 案内: [止まる.理由, 止まる.次, 止まる.終了] });
     return { 塊: [] };

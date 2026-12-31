@@ -52,7 +52,7 @@ description: ふだんのデータでは見えない画面の崩れを部品を�
   - どちらの段でも、サブエージェントは、一時フォルダの `adapter-notes.json` を書き、雛形とスクリプトをそのまま残す。
   - アダプタ `screens/<部品の名前>/adapter.ts` はプロジェクトが持ち、このスキルは初回だけ雛形から作り、既にあるときは上書きせずに点検のときだけ `work/worst-case/` に写して使い、雛形の版が新しいときは差分と直す提案を出す(step 4-1)。
   - 調べて合わせるサブエージェントが書いた差し込み口の中身は、step 8-6 から 8-9 で `screens/<部品の名前>/adapter.ts` に残し、`info/準備情報.json` の欄「プロジェクトが持つ部品」に記録する(記録を書くときは、準備情報の項目の「識別」と「番号」と、空の字の値も補う)。
-  - アダプタの合否は、受け付けた行がすべて画面に出るかを、決まり `scripts/決まり/adjust-check-result.sql` が決める。
+  - アダプタの合否は、受け付けた行がすべて画面に出るかを、決まり `scripts/決まり/まとめ.sql/adjust-check-result.sql` が決める。
   - アダプタは、入れた行を画面に出す所だけに効く。
   - 次の 2 つは、調べて合わせるに回さず、その step のスクリプトが出す理由の中止の表示で終える。
     - 利用者の環境の不足(ツールがない、ファイルを読めない、前の実行の残り、準備の一式が足りない)
@@ -279,7 +279,7 @@ step 2-2へ進む。
 どれもないときは、尋ねずに、次の行へ進む。
 質問の文: 確かめる部品のファイルか、画面のフォルダのパスを教えてください。
 回答から、step 2-1 と同じ読み取り方で、「依頼の記入」の `request.txt` の末尾に改行 1 つと回答を追加する。`request.json` の欄 `target` に回答の中の対象のパスの引用を書く。すべての項目を「依頼の記入」にする。
-`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/declare.sql" 'target:=<request.json の欄 target の引用か「ない」>' 'writeTo:=<request.json の欄 writeTo の引用か「ない」>' 'devUrl:=<request.json の欄 devUrl の引用か「ない」>' 'scope:=<request.json の欄 scope の引用か「ない」>' 'normalWidth:=<request.json の欄 normalWidth の引用か「ない」>' 'wideWidth:=<request.json の欄 wideWidth の引用か「ない」>' 'noReport:=<request.json の欄 noReport の answer>'` を実行し、標準出力を作業の開始をユーザーに伝える宣言の文面にする。
+`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/declare.sql" 'target:=<request.json の欄 target の引用か「ない」>' 'writeTo:=<request.json の欄 writeTo の引用か「ない」>' 'devUrl:=<request.json の欄 devUrl の引用か「ない」>' 'scope:=<request.json の欄 scope の引用か「ない」>' 'normalWidth:=<request.json の欄 normalWidth の引用か「ない」>' 'wideWidth:=<request.json の欄 wideWidth の引用か「ない」>' 'noReport:=<request.json の欄 noReport の answer>'` を実行し、標準出力を作業の開始をユーザーに伝える宣言の文面にする。
 引用は単一引用符で囲んで渡し、引用の中の単一引用符は、bash と zsh では `'\''` に、PowerShell では 2 つ続けた単一引用符に替える。
 終了コード 0 のときは、その文面で、作業の開始をユーザーに伝える宣言を出す → step 2-3。
 ほか → 中止(理由と次にすることは、スクリプトが標準エラーに出す)。
@@ -293,7 +293,7 @@ step 2-2へ進む。
 
 「依頼の記入」の `request.txt` の中身を、ファイルを書くツールで `<一時フォルダのパス>/request.txt` に書く。「依頼の記入」の `request.json` の JSON の全文を、ファイルを書くツールで `<一時フォルダのパス>/request.json` に書く。
 依頼の記入を書けないときは、中止する。理由: <一時フォルダのパス> の依頼の記入に書けない。ユーザーが次にすること: 一時ファイルを置くフォルダ(環境変数 TMPDIR のフォルダ)に書けるかを確かめてから、もう一度実行する。
-`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/read-request.sql" "tmp:=<一時フォルダのパス>"` を実行する。このコマンドは、「確定した依頼」(対象のパス、書く先のパス、開発サーバーの URL、点検する範囲、ふだんの幅、広い画面の幅、作る範囲、終わり方。依頼の文にない項目は「ない」。終わり方は、スクリプトが依頼の文の語「修正まで」で決める)を `<一時フォルダのパス>/confirmed-request.json` に書く。
+`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/read-request.sql" "tmp:=<一時フォルダのパス>"` を実行する。このコマンドは、「確定した依頼」(対象のパス、書く先のパス、開発サーバーの URL、点検する範囲、ふだんの幅、広い画面の幅、作る範囲、終わり方。依頼の文にない項目は「ない」。終わり方は、スクリプトが依頼の文の語「修正まで」で決める)を `<一時フォルダのパス>/confirmed-request.json` に書く。
 終了コード 0 → step 3-1、1 → step 2-5、6 → step 2-5、ほか → 中止(理由と次にすることは、標準エラーに出る)。
 
 ### step 2-5 依頼の記入の外れを直す [やり直し]
@@ -329,7 +329,7 @@ step 3-6へ進む。
 
 ### step 3-6 確定した入力を作る [固定]
 
-`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/confirm-write-to.sql" "tmp:=<一時フォルダのパス>" "answer:=<書く先のパスの答え>"` を実行し、標準出力を「確定した入力」(step 3-4 と同じ形)にする。
+`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/confirm-write-to.sql" "tmp:=<一時フォルダのパス>" "answer:=<書く先のパスの答え>"` を実行し、標準出力を「確定した入力」(step 3-4 と同じ形)にする。
 終了コード 0 → step 4-1、ほか → 中止(理由と次にすることは、標準エラーに出る)。
 
 ## phase 4 項目の型の一覧づくりと点検用の値の作成
@@ -437,7 +437,7 @@ step 6-3 から戻ったときは、「記入の外れの一覧」が指す欄�
 
 ### step 6-4 調べて合わせる委任の指示文を作る [固定]
 
-作業フォルダで `node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/make-adjust-prompt.sql" "tmp:=<一時フォルダのパス>" "skill:=<SKILL.md があるフォルダ>" "scan=<一時フォルダのパス>/target-scan.json" "target=<一時フォルダのパス>/target.json" "run=<一時フォルダのパス>/db-run.json" "失敗=<一時フォルダのパス>/failure.json" "記録=<一時フォルダのパス>/adjust-rounds.json"` を、「測る前に呼んだ step」があるときは `"called:=<測る前に呼んだ step>" "stopped:=<測る前に止まった理由>"` を、ないときは `"failure:=<測るテストの失敗の 1 行目>"` を、step 6-5 か step 6-8 から来て「ユーザーが決めた続け方」があるときは `"user-way:=<ユーザーが決めた続け方>"` を付けて実行する。
+作業フォルダで `node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/make-adjust-prompt.sql" "tmp:=<一時フォルダのパス>" "skill:=<SKILL.md があるフォルダ>" "scan=<一時フォルダのパス>/target-scan.json" "target=<一時フォルダのパス>/target.json" "run=<一時フォルダのパス>/db-run.json" "失敗=<一時フォルダのパス>/failure.json" "記録=<一時フォルダのパス>/adjust-rounds.json"` を、「測る前に呼んだ step」があるときは `"called:=<測る前に呼んだ step>" "stopped:=<測る前に止まった理由>"` を、ないときは `"failure:=<測るテストの失敗の 1 行目>"` を、step 6-5 か step 6-8 から来て「ユーザーが決めた続け方」があるときは `"user-way:=<ユーザーが決めた続け方>"` を付けて実行する。
 標準出力を「調べて合わせる委任の指示文」にする。
 終了コード 0 → step 6-5、ほか → 中止(理由と次にすることは、標準エラーに出る)。
 
@@ -453,7 +453,7 @@ step 6-3 から戻ったときは、「記入の外れの一覧」が指す欄�
 ### step 6-6 調べて合わせた記録と結果を確かめる [固定]
 
 「調べて合わせた返り値」を 1 字も変えずに、ファイルを書くツールで `<一時フォルダのパス>/adjust-reply.txt` に書く。
-`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/adjust-check-reply.sql" "tmp:=<一時フォルダのパス>"` を、「測る前に呼んだ step」があるときだけ `"called:=<測る前に呼んだ step>"` を付けて実行する。
+`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/adjust-check-reply.sql" "tmp:=<一時フォルダのパス>"` を、「測る前に呼んだ step」があるときだけ `"called:=<測る前に呼んだ step>"` を付けて実行する。
 標準出力の JSON を「調べて合わせた結果」(欄 `result`、`count`、`happening`、`tried`、`found`、`failure`、`stopped` を持つ JSON)にする。欄 `failure` があるときは、その値を「測るテストの失敗の 1 行目」にする。欄 `stopped` があるときは、その値を「測る前に止まった理由」にする。
 欄 `result` が「点検の道を決め直す」か「点検のテストを書き直す」のときは、「測る前に呼んだ step」を残す。
 終了コード 0 で欄 `result` が「記録の外れ」か「やり直す」→ step 6-4、「合格」→ step 6-7、「点検の道を決め直す」→ step 3-1、「点検のテストを書き直す」→ step 4-1、「続け方を聞く」→ step 6-8、ほか → 中止(理由と次にすることは、標準エラーに出る)。
@@ -485,7 +485,7 @@ step 6-3 から戻ったときは、「記入の外れの一覧」が指す欄�
 リファレンス `references/記入の書き方.md` と `../共通/references/崩れの基準.md` を、ファイルを読むツールで全文読む。
 リファレンス `references/記入の書き方.md` の「文の欄の書き方」の章の基準で、`<一時フォルダのパス>/draft.json` の `fixes` と `decisions` の全件の文の欄を `<一時フォルダのパス>/photos.json` の切り出しの画面写真と対象のファイルから決める。直し方と候補をリファレンス `../共通/references/崩れの基準.md` の「崩れの見え方と直し方」の章、「切り詰めるか、折り返すか、行数で区切るかの決め方」の章、「直し方を選ぶときの決まり」の章の基準で決める。
 step 8-2 から戻ったときは、「記入の外れの一覧」が指す欄だけを直す。
-リファレンス `references/texts.schema.json` を、ファイルを読むツールで全文読む。その形で、決めた文の欄を、ファイルを書くツールで `<一時フォルダのパス>/texts.json` に書く。続けて `node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/check-report.sql" "tmp:=<一時フォルダのパス>"` を実行する。
+リファレンス `references/texts.schema.json` を、ファイルを読むツールで全文読む。その形で、決めた文の欄を、ファイルを書くツールで `<一時フォルダのパス>/texts.json` に書く。続けて `node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/check-report.sql" "tmp:=<一時フォルダのパス>"` を実行する。
 中間成果物「文の欄」の形: 形のファイル `references/texts.schema.json` に合わせて書き、スクリプト `<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs` で確かめる。
 終了コード 0 → step 8-3、1 → step 8-2、ほか(「決まらない」を持つときを含む)→ 中止(理由と次にすることは、標準エラーに出る)。
 
@@ -503,7 +503,7 @@ step 8-2 から戻ったときは、「記入の外れの一覧」が指す欄�
 ### step 8-7 アダプタの上書きの答えを依頼の文と会話から決める [AI]
 
 リファレンス `references/問いの例.md` を、ファイルを読むツールで全文読む。「アダプタの上書きの問い」の章の基準で、依頼の文と会話を見て、アダプタの上書きの答えを決める。
-リファレンス `references/overwrite.schema.json` を、ファイルを読むツールで全文読む。その形で、「アダプタの上書きの答えの記入」を、ファイルを書くツールで `<一時フォルダのパス>/overwrite.json` に書く。続けて `node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/check-facts.sql" 種類:=overwrite "記入:=<一時フォルダのパス>/overwrite.json" "tmp:=<一時フォルダのパス>"` を実行する。
+リファレンス `references/overwrite.schema.json` を、ファイルを読むツールで全文読む。その形で、「アダプタの上書きの答えの記入」を、ファイルを書くツールで `<一時フォルダのパス>/overwrite.json` に書く。続けて `node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/check-facts.sql" 種類:=overwrite "記入:=<一時フォルダのパス>/overwrite.json" "tmp:=<一時フォルダのパス>"` を実行する。
 中間成果物「アダプタの上書きの答えの記入」の形: 形のファイル `references/overwrite.schema.json` に合わせて書き、スクリプト `<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs` で確かめる。
 終了コード 1 のときは、標準エラーの外れの行を読んでアダプタの上書きの答えの記入を直し、同じコマンドをもう一度実行する。直すのは 2 回までとし、3 回目も 1 のときは、中止する(理由と次にすることは、標準エラーに出る)。
 終了コード 0 → 次の行、ほか(「決まらない」を持つときを含む)→ 中止(理由と次にすることは、標準エラーに出る)。
@@ -518,7 +518,7 @@ step 8-2 から戻ったときは、「記入の外れの一覧」が指す欄�
 
 ### step 8-11 崩れの一覧と、準備の一式を新しい形へ移す手順と、準備情報にアダプタの記録を追加する方法を表示する [固定]
 
-`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/show-results.sql" "tmp:=<一時フォルダのパス>"` を実行し、標準出力を、そのままチャットに表示する(表示の行の決まりは `assets/手順の進め方/結果の表示.md`)。
+`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/show-results.sql" "tmp:=<一時フォルダのパス>"` を実行し、標準出力を、そのままチャットに表示する(表示の行の決まりは `assets/手順の進め方/結果の表示.md`)。
 終了コード 0 で、`<一時フォルダのパス>/confirmed-request.json` の欄 `finish` が「修正まで」で、崩れの指摘の一覧が指摘を 1 件以上持つ → step 9-4、0 でほかのとき → step 8-12、ほか → 中止(理由と次にすることは、標準エラーに出る)。
 
 ### step 8-12 中間成果物を消す [固定]
@@ -584,7 +584,7 @@ step 9-3 の標準出力の JSON の欄「新しい崩れを直す依頼の文�
 
 リファレンス `references/最終報告の記入の書き方.md` を、ファイルを読むツールで全文読む。「欄の書き方」の章の形で、記入を決める。`<画面のファイル>` は、この実行で調べた画面のファイルのパスだけとする。
 直した指摘、残った指摘と理由(今回の依頼で番号を選ばなかった指摘は、調べ直しでなくなっていても残った指摘に入れ、理由を「今回は選ばれなかった」とし、調べ直しでなくなったものは「今回は選ばれなかった(調べ直しではなくなった)」とする)、調べ直しで新しく出て残った指摘、人が決める件、写真で確かめていない画面、レポート(崩れのレポート、最後の調べ直しの結果.html と 調べ直しの結果.json、画面の記録のスキルのレポート)を step 9-5 と step 9-6 の直しのスキルの返り値の行と、この実行の調べ直しの結果.json から決める。決めた中身を、ファイルを書くツールで `<一時フォルダのパス>/最終報告の記入.json` に書く。調べた基準は、「崩れの基準」とする。調べていない基準は、「DESIGN.md」、その頼み方は「DESIGN.md で <画面のファイル> の画面を突き合わせて、修正まで進めて」とする。
-`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/references/最終報告.sql" --確かめ 記入=../../共通/references/最終報告の記入.schema.json:../../共通/references/確かめるだけ.sql 記入="<一時フォルダのパス>/最終報告の記入.json"` を実行し、標準出力を、そのままチャットに表示する。
+`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/references/まとめ.sql/最終報告.sql" --確かめ 記入=../../共通/references/最終報告の記入.schema.json:../../共通/references/まとめ.sql/確かめるだけ.sql 記入="<一時フォルダのパス>/最終報告の記入.json"` を実行し、標準出力を、そのままチャットに表示する。
 中間成果物「最終報告の記入」の形: 形のファイル `../共通/references/最終報告の記入.schema.json` に合わせて書き、スクリプト `<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs` で確かめる。
 終了コード 1 のときは、標準エラーの行を読んでその行が挙げた欄を直し、同じコマンドをもう一度実行する。直すのは 2 回までとし、3 回目も 1 のときは、中止する。理由: 最終報告の記入が確かめに外れた(<標準エラーの行の一覧>)。ユーザーが次にすること: 外れの行を確かめてから、もう一度実行する。
 終了コード 0 → step 8-12、ほか(「決まらない」を持つときを含む)→ 中止(理由と次にすることは、標準エラーに出る)。

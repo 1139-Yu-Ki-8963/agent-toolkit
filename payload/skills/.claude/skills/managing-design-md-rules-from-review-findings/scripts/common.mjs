@@ -49,9 +49,9 @@ function judged(rules, 事実) {
 
 export function readJson(p, what = 'ファイル') {
   let text;
-  // 止まる文と終了コードは 決まり/読みの止まり.sql が決める
-  try { text = fs.readFileSync(p, 'utf8'); } catch (e) { judged('決まり/読みの止まり.sql', { 何: `${what}`, 道: `${p}`, 読めない: `${e.code ?? e.message}` }); }
-  try { return JSON.parse(text); } catch (e) { judged('決まり/読みの止まり.sql', { 何: `${what}`, 道: `${p}`, JSONの誤り: `${e.message}` }); }
+  // 止まる文と終了コードは 決まり/まとめ.sql/読みの止まり.sql が決める
+  try { text = fs.readFileSync(p, 'utf8'); } catch (e) { judged('決まり/まとめ.sql/読みの止まり.sql', { 何: `${what}`, 道: `${p}`, 読めない: `${e.code ?? e.message}` }); }
+  try { return JSON.parse(text); } catch (e) { judged('決まり/まとめ.sql/読みの止まり.sql', { 何: `${what}`, 道: `${p}`, JSONの誤り: `${e.message}` }); }
 }
 
 // 字下げは空白 2 つ、末尾は改行 1 つ。中身が同じときは書かず、false を返す
@@ -63,20 +63,20 @@ export function writeJson(p, data) {
   return true;
 }
 
-// 形のファイル(references/<形の名前>.schema.json)で JSON のファイルを確かめる。合否と止まる文は 決まり/形の止まり.sql が決める。外れたときは StopError を投げる。text を渡すと、ファイルを読まずに、その JSON の字を確かめる
+// 形のファイル(references/<形の名前>.schema.json)で JSON のファイルを確かめる。合否と止まる文は 決まり/まとめ.sql/形の止まり.sql が決める。外れたときは StopError を投げる。text を渡すと、ファイルを読まずに、その JSON の字を確かめる
 export function guardShape(shapeName, jsonPath, text) {
-  const [p] = judgeSync({ rules: path.join(HERE, '決まり/形の止まり.sql'), inputs: { 形: { 値: path.join(REFS, `${shapeName}.schema.json`) }, 形の名: { 値: shapeName }, 道: { 値: path.resolve(jsonPath) }, ...(text === undefined ? {} : { 中身の字: { 値: text } }) }, 守る: [] }).問題;
+  const [p] = judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/形の止まり.sql'), inputs: { 形: { 値: path.join(REFS, `${shapeName}.schema.json`) }, 形の名: { 値: shapeName }, 道: { 値: path.resolve(jsonPath) }, ...(text === undefined ? {} : { 中身の字: { 値: text } }) }, 守る: [] }).問題;
   // 文の片方だけのサロゲートは、標準エラーに出るときと同じ U+FFFD にそろえる
   if (p) throw new StopError(p.終了, p.理由.toWellFormed(), p.直し方.toWellFormed());
 }
 
-// つながりの一覧(references/<形の名前>.つながり.json)で、JSON の番号の欄が指す先にあるかを確かめる。合否と止まる文は 決まり/つながりの止まり.sql が決める
+// つながりの一覧(references/<形の名前>.つながり.json)で、JSON の番号の欄が指す先にあるかを確かめる。合否と止まる文は 決まり/まとめ.sql/つながりの止まり.sql が決める
 export function guardLinks(shapeName, jsonPath, baseDir) {
   const list = スキル.part(path.join(REFS, `${shapeName}.つながり.json`));
   const r = spawnSync(process.execPath, [path.join(HERE, '../../共通/scripts/shared', '確かめる.mjs'), 'つながり', list, jsonPath, baseDir], { encoding: 'utf8' });
   // NUL は SQL の字の終わりになるので、文にない私用領域の字に替えて渡し、戻った字で元に戻す
   const mark = ない字(r.stderr);
-  const [q] = judgeSync({ rules: path.join(HERE, '決まり/つながりの止まり.sql'), inputs: { 終了: { 値: String(r.status) }, 誤りの文: { 値: r.stderr.replaceAll('\0', mark) } } }).問題;
+  const [q] = judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/つながりの止まり.sql'), inputs: { 終了: { 値: String(r.status) }, 誤りの文: { 値: r.stderr.replaceAll('\0', mark) } } }).問題;
   const back = (s) => s.replaceAll(mark, '\0');
   if (q) throw new StopError(q.終了, `${path.basename(jsonPath)} ${back(q.理由)}`, back(q.直し方));
 }
@@ -94,28 +94,28 @@ export const guardRecordShape = (record) => guardShape('DESIGN.mdの決定の記
 export function readRecord(p) {
   const record = fillRecordIds(readJson(p, '決定の記録'));
   guardRecordShape(record);
-  // 守る は、番号を付ける record-ids.mjs と同じ字で番号を作るため。番号を付け直すと食い違いが消えるので、読んだままの番号を確かめる。合否と止まる文は 決まり/決定の記録の止まり.sql が決める
-  const [q] = judgeSync({ rules: path.join(HERE, '決まり/決定の記録の止まり.sql'), inputs: { 記録の字: { 値: JSON.stringify(record) } }, 守る: ['記録の字'] }).問題;
+  // 守る は、番号を付ける record-ids.mjs と同じ字で番号を作るため。番号を付け直すと食い違いが消えるので、読んだままの番号を確かめる。合否と止まる文は 決まり/まとめ.sql/決定の記録の止まり.sql が決める
+  const [q] = judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/決定の記録の止まり.sql'), inputs: { 記録の字: { 値: JSON.stringify(record) } }, 守る: ['記録の字'] }).問題;
   if (q) throw new StopError(q.終了, `${path.basename(p)} ${q.理由}`, q.直し方);
   return record;
 }
 
-// つながりの一覧(list)の行のすべてを、決まり/番号と引用の先.sql で決定の選択か決定の記録(data)と突き合わせた外れの行。place は 画面の見た目の現状調査結果.json があるフォルダ、project は根拠のファイルの基準のフォルダ
-export const recordLinkLines = (list, data, place, project) => judgeSync({ rules: path.join(HERE, '決まり/番号と引用の先.sql'), base: place, inputs: { 一覧: { 中身: { つながり: list } }, 中身: { 中身: data }, プロジェクト: { 値: project === undefined ? null : path.resolve(project) } } }).問題.map((p) => `${p.場所}: ${p.理由}。直し方: ${p.直し方}`);
+// つながりの一覧(list)の行のすべてを、決まり/まとめ.sql/番号と引用の先.sql で決定の選択か決定の記録(data)と突き合わせた外れの行。place は 画面の見た目の現状調査結果.json があるフォルダ、project は根拠のファイルの基準のフォルダ
+export const recordLinkLines = (list, data, place, project) => judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/番号と引用の先.sql'), base: place, inputs: { 一覧: { 中身: { つながり: list } }, 中身: { 中身: data }, プロジェクト: { 値: project === undefined ? null : path.resolve(project) } } }).問題.map((p) => `${p.場所}: ${p.理由}。直し方: ${p.直し方}`);
 
 // 決定の記録(record)の番号と根拠の引用が、指す先にあるかを確かめる。before は書き戻す前の記録、inventoryDir は 画面の見た目の現状調査結果.json のフォルダ、projectDir は根拠のファイルの基準のフォルダ
 export function guardRecordLinks(record, before, inventoryDir, projectDir) {
   // 現状調査結果が壊れているときに、理由と直し方を表示して止まるため、先に読む
   readJson(path.join(inventoryDir, INVENTORY_NAME), INVENTORY_NAME);
   const list = readJson(スキル.part(path.join(REFS, 'DESIGN.mdの決定の記録.つながり.json')), 'つながりの一覧').つながり;
-  // 合否と止まる文は 決まり/書き戻す記録のつながり.sql が決める
-  const [q] = judgeSync({ rules: path.join(HERE, '決まり/書き戻す記録のつながり.sql'), base: inventoryDir, inputs: { 一覧: { 中身: list }, 記録: { 中身: record }, 前の記録: { 中身: before }, プロジェクト: { 値: projectDir === undefined ? null : path.resolve(projectDir) }, 突き合わせ: { 値: path.join(HERE, '決まり/番号と引用の先.sql') } } }).問題;
+  // 合否と止まる文は 決まり/まとめ.sql/書き戻す記録のつながり.sql が決める
+  const [q] = judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/書き戻す記録のつながり.sql'), base: inventoryDir, inputs: { 一覧: { 中身: list }, 記録: { 中身: record }, 前の記録: { 中身: before }, プロジェクト: { 値: projectDir === undefined ? null : path.resolve(projectDir) }, 突き合わせ: { 値: path.join(HERE, '決まり/まとめ.sql/番号と引用の先.sql') } } }).問題;
   if (q) throw new StopError(q.終了, q.理由, q.直し方);
 }
 
 // テキストのファイルを読む。読めないときは、終了コード 2 の止まり方にする
 export function readText(p, what) {
-  try { return fs.readFileSync(p, 'utf8'); } catch (e) { judged('決まり/読みの止まり.sql', { 何: `${what}`, 道: `${p}`, 読めない: `${e.code ?? e.message}` }); }
+  try { return fs.readFileSync(p, 'utf8'); } catch (e) { judged('決まり/まとめ.sql/読みの止まり.sql', { 何: `${what}`, 道: `${p}`, 読めない: `${e.code ?? e.message}` }); }
 }
 
 // スクリプトの本体を包み、StopError を失敗の表示と終了コードに変える
@@ -194,7 +194,7 @@ export function parseDesignMd(text) {
   return { tokens, rules, max };
 }
 
-// 書き出す.mjs の --事実 で呼ぶ。決まり/classify-repeats.sql に、形を確かめて読んだ指摘の回の記録と書き戻しの記録と、DESIGN.md の読み取りの結果を渡す。値「仕分け」があるとき(決まり/書き戻しの案.sql)は、書き戻しの記録の代わりに、決定の記録と仕分け結果と判断の結果を渡す。読めないか形に合わないときは、理由を渡して決まりが止める
+// 書き出す.mjs の --事実 で呼ぶ。決まり/まとめ.sql/classify-repeats.sql に、形を確かめて読んだ指摘の回の記録と書き戻しの記録と、DESIGN.md の読み取りの結果を渡す。値「仕分け」があるとき(決まり/まとめ.sql/書き戻しの案.sql)は、書き戻しの記録の代わりに、決定の記録と仕分け結果と判断の結果を渡す。読めないか形に合わないときは、理由を渡して決まりが止める
 export default (値) => {
   if (値.プロジェクト === undefined || 値.記録の置き場 === undefined) return {};
   const [project, dir] = [path.resolve(値.プロジェクト), path.resolve(値.記録の置き場)];
@@ -213,16 +213,16 @@ export default (値) => {
 const UI = 'checking-ui-against-design-md';
 const SCREEN_EXTS = new Set(['css', 'scss', 'html', 'htm', 'jsx', 'tsx']);
 
-// 引用([{番, file, 始, 終, quote, kind}])が、今のファイルの行にあるかを 決まり/引用の場所.sql で確かめ、ない物の 番 → 理由の文 を返す。確かめる行は、決まりが選ぶ
-const quoteProblems = (projectDir, list) => new Map(judgeSync({ rules: path.join(HERE, '決まり/引用の場所.sql'), base: projectDir, inputs: { 引用: { 中身: list.map((q) => ({ ...q, 頭: norm(q.quote).slice(0, 30) })) } } }).問題.map((p) => [Number(p.場所), p.理由]));
+// 引用([{番, file, 始, 終, quote, kind}])が、今のファイルの行にあるかを 決まり/まとめ.sql/引用の場所.sql で確かめ、ない物の 番 → 理由の文 を返す。確かめる行は、決まりが選ぶ
+const quoteProblems = (projectDir, list) => new Map(judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/引用の場所.sql'), base: projectDir, inputs: { 引用: { 中身: list.map((q) => ({ ...q, 頭: norm(q.quote).slice(0, 30) })) } } }).問題.map((p) => [Number(p.場所), p.理由]));
 
 // 規則の識別と日時の決め方は、出どころごとに違う。ここでは 1 件の回の記録の形にそろえる
 function fromUi(folder, projectDir, exclude) {
   const base = path.basename(folder.replace(/\/$/, ''));
   // 結果のフォルダの名前 <YYYY-MM-DD-HHMM> を、回の日時にするために分ける
   const m = base.match(/^(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})$/);
-  // 名前の形の合否は 決まり/取り込みの止まり.sql が決める
-  judged('決まり/取り込みの止まり.sql', { 名前: base });
+  // 名前の形の合否は 決まり/まとめ.sql/取り込みの止まり.sql が決める
+  judged('決まり/まとめ.sql/取り込みの止まり.sql', { 名前: base });
   const file = path.join(folder, '指摘の一覧.json');
   const sarif = readJson(file, '指摘の一覧');
   const id = `ui-${sha256(fs.readFileSync(file, 'utf8')).slice(0, 16)}`;
@@ -257,8 +257,8 @@ function fromUi(folder, projectDir, exclude) {
       重さ: p['重さ'], ファイル: fileName, 行: real ? start : null, 引用: real ? quote : null, 画面の指摘: p['画面'] !== undefined, 文: r.message.text,
     });
   }
-  // 引用が合わない指摘で止めるか、行と引用を空にして残すかは 決まり/取り込みの止まり.sql が決める
-  for (const k of judged('決まり/取り込みの止まり.sql', { 回: { base, id }, 指摘: checks }).空にする) Object.assign(findings[k], { 行: null, 引用: null });
+  // 引用が合わない指摘で止めるか、行と引用を空にして残すかは 決まり/まとめ.sql/取り込みの止まり.sql が決める
+  for (const k of judged('決まり/まとめ.sql/取り込みの止まり.sql', { 回: { base, id }, 指摘: checks }).空にする) Object.assign(findings[k], { 行: null, 引用: null });
   return { 回の識別: id, 出どころ: UI, 日時: `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}`, 元のファイル: path.relative(projectDir, file), 指摘: findings };
 }
 
@@ -325,8 +325,8 @@ function fromExternal(file, projectDir, exclude) {
       ファイル: f.ファイル, 行: f.行, 引用: f.引用, 画面の指摘: f.画面の指摘, 文: f.文,
     };
   });
-  // 引用が合わない指摘があれば止めるかは 決まり/取り込みの止まり.sql が決める
-  judged('決まり/取り込みの止まり.sql', { 外部: { file: `${file}`, id }, 合わない: problems });
+  // 引用が合わない指摘があれば止めるかは 決まり/まとめ.sql/取り込みの止まり.sql が決める
+  judged('決まり/まとめ.sql/取り込みの止まり.sql', { 外部: { file: `${file}`, id }, 合わない: problems });
   return { 回の識別: id, 出どころ: data.出どころ, 日時: data.日時, 元のファイル: path.relative(projectDir, file), 指摘: findings };
 }
 
@@ -338,8 +338,8 @@ export function uiFoldersIn(root) {
 
 export function collect(projectDir, recordDir, opts) {
   const uiFolders = [...(opts.ui ?? []), ...(opts.uiRoot ?? []).flatMap(uiFoldersIn)];
-  // 出どころが 0 件かは 決まり/取り込みの止まり.sql が決める
-  judged('決まり/取り込みの止まり.sql', { 出どころ: { ui: uiFolders.length, lint: Boolean(opts.lint), external: (opts.external ?? []).length } });
+  // 出どころが 0 件かは 決まり/まとめ.sql/取り込みの止まり.sql が決める
+  judged('決まり/まとめ.sql/取り込みの止まり.sql', { 出どころ: { ui: uiFolders.length, lint: Boolean(opts.lint), external: (opts.external ?? []).length } });
   const exclude = opts.除く ?? [];
   const runs = [
     ...uiFolders.map((f) => fromUi(f, projectDir, exclude)),
@@ -400,8 +400,8 @@ export function apply(projectDir, recordDir, planPath, day) {
   const plan = readShaped('書き戻しの案', planPath, '書き戻しの案');
   const approvalPath = path.join(recordDir, '承認の記録.json');
   const approvals = fs.existsSync(approvalPath) ? readShaped('承認の記録', approvalPath, '承認の記録').承認 : [];
-  // 案の仕分けは 決まり/承認の仕分け.sql が決める
-  const sorted = judgeSync({ rules: path.join(HERE, '決まり/承認の仕分け.sql'), inputs: { 案: { 中身: plan.案 }, 承認: { 中身: approvals } } }).出す物;
+  // 案の仕分けは 決まり/まとめ.sql/承認の仕分け.sql が決める
+  const sorted = judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/承認の仕分け.sql'), inputs: { 案: { 中身: plan.案 }, 承認: { 中身: approvals } } }).出す物;
   const status = Object.fromEntries(Object.entries(sorted).map(([k, list]) => [k, list.map((i) => plan.案[i])]));
   const lines = ['**書き戻しの結果**'];
   const show = (label, list) => lines.push(`- ${label}: ${list.length === 0 ? 'なし' : list.map((p) => `${p.番号} ${p.種類} ${p.規則の番号}(単位 ${p.単位})`).join('、')}`);

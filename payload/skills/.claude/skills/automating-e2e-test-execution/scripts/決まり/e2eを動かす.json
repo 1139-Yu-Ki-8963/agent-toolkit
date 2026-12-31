@@ -299,7 +299,7 @@
     ]
    },
    {
-    "SQL": "決まり/e2eを動かす-plan.sql",
+    "SQL": "決まり/まとめ.sql/e2eを動かす-plan.sql",
     "渡す": {
      "match": "{{match}}",
      "mdRows": "{{mdRows}}",
@@ -338,7 +338,7 @@
     ]
    },
    {
-    "SQL": "決まり/e2eを動かす-package.sql",
+    "SQL": "決まり/まとめ.sql/e2eを動かす-package.sql",
     "渡す": {
      "text": "{{pkgText}}",
      "want": [
@@ -425,7 +425,7 @@
       ]
      },
      {
-      "SQL": "決まり/e2eを動かす-sort.sql",
+      "SQL": "決まり/まとめ.sql/e2eを動かす-sort.sql",
       "渡す": {
        "sort": "{{sort}}"
       }
@@ -484,7 +484,7 @@
       "頭": "{{stage}}-"
      },
      {
-      "SQL": "決まり/e2eを動かす-check.sql",
+      "SQL": "決まり/まとめ.sql/e2eを動かす-check.sql",
       "渡す": {
        "rep": "{{rep}}",
        "one": "{{one}}",
@@ -532,7 +532,7 @@
     ]
    },
    {
-    "SQL": "決まり/e2eを動かす-summary.sql",
+    "SQL": "決まり/まとめ.sql/e2eを動かす-summary.sql",
     "渡す": {
      "runs": "{{runs}}",
      "notRun": "{{notRun}}",
@@ -714,7 +714,7 @@
     ]
    },
    {
-    "SQL": "決まり/e2eを動かす-package.sql",
+    "SQL": "決まり/まとめ.sql/e2eを動かす-package.sql",
     "渡す": {
      "text": "{{pkgText}}",
      "want": [
@@ -878,7 +878,7 @@
       "使う": "run"
      },
      {
-      "SQL": "決まり/e2eを動かす-repeat.sql",
+      "SQL": "決まり/まとめ.sql/e2eを動かす-repeat.sql",
       "渡す": {
        "rep": "{{rep}}",
        "x": "{{x}}",
@@ -938,7 +938,7 @@
       "使う": "run"
      },
      {
-      "SQL": "決まり/e2eを動かす-retry.sql",
+      "SQL": "決まり/まとめ.sql/e2eを動かす-retry.sql",
       "渡す": {
        "rep": "{{rep}}",
        "tests": "{{tests}}"
@@ -951,7 +951,7 @@
     ]
    },
    {
-    "SQL": "決まり/e2eを動かす-repeat-lines.sql",
+    "SQL": "決まり/まとめ.sql/e2eを動かす-repeat-lines.sql",
     "渡す": {
      "tests": "{{tests}}"
     }
@@ -1225,7 +1225,7 @@
     ]
    },
    {
-    "SQL": "決まり/e2eを動かす-package.sql",
+    "SQL": "決まり/まとめ.sql/e2eを動かす-package.sql",
     "渡す": {
      "text": "{{pkgText}}",
      "want": "{{want}}"
@@ -1300,7 +1300,7 @@
     "元": "{{outputs}}",
     "手順": [
      {
-      "SQL": "決まり/e2eを動かす-output.sql",
+      "SQL": "決まり/まとめ.sql/e2eを動かす-output.sql",
       "渡す": {
        "o": "{{o}}",
        "results": "{{RESULTS}}"
@@ -1456,7 +1456,7 @@
     ]
    },
    {
-    "SQL": "決まり/e2eを動かす-sort.sql",
+    "SQL": "決まり/まとめ.sql/e2eを動かす-sort.sql",
     "渡す": {
      "sort": "{{sort}}"
     }
@@ -1515,7 +1515,7 @@
       "使う": "run"
      },
      {
-      "SQL": "決まり/e2eを動かす-report.sql",
+      "SQL": "決まり/まとめ.sql/e2eを動かす-report.sql",
       "渡す": {
        "file": "{{file}}",
        "rep": "{{rep}}",
@@ -1597,7 +1597,7 @@
       "使う": "run"
      },
      {
-      "SQL": "決まり/e2eを動かす-report.sql",
+      "SQL": "決まり/まとめ.sql/e2eを動かす-report.sql",
       "渡す": {
        "file": "{{file}}",
        "rep": "{{rep}}",
@@ -1606,7 +1606,7 @@
       }
      },
      {
-      "SQL": "決まり/e2eを動かす-prep.sql",
+      "SQL": "決まり/まとめ.sql/e2eを動かす-prep.sql",
       "渡す": {
        "plan": "{{planT}}",
        "planPath": "{{planPath}}",
@@ -1628,7 +1628,7 @@
     "元": "{{outputs}}",
     "手順": [
      {
-      "SQL": "決まり/e2eを動かす-name.sql",
+      "SQL": "決まり/まとめ.sql/e2eを動かす-name.sql",
       "渡す": {
        "o": "{{output}}",
        "results": "{{RESULTS}}"
@@ -1648,7 +1648,7 @@
       ]
      },
      {
-      "SQL": "決まり/e2eを動かす-old.sql",
+      "SQL": "決まり/まとめ.sql/e2eを動かす-old.sql",
       "渡す": {
        "text": "{{oldText}}",
        "except": "{{except}}",
@@ -1710,7 +1710,7 @@
         "使う": "run"
        },
        {
-        "SQL": "決まり/e2eを動かす-report.sql",
+        "SQL": "決まり/まとめ.sql/e2eを動かす-report.sql",
         "渡す": {
          "file": "{{file}}",
          "rep": "{{rep}}",
@@ -1747,7 +1747,7 @@
         ]
        },
        {
-        "SQL": "決まり/e2eを動かす-passed.sql",
+        "SQL": "決まり/まとめ.sql/e2eを動かす-passed.sql",
         "渡す": {
          "violations": "{{violations}}"
         }
@@ -1767,7 +1767,7 @@
     ]
    },
    {
-    "SQL": "決まり/e2eを動かす-rerun-lines.sql",
+    "SQL": "決まり/まとめ.sql/e2eを動かす-rerun-lines.sql",
     "渡す": {
      "prep": "{{prepResult}}",
      "runs": "{{runs}}"

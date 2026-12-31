@@ -131,7 +131,7 @@
     }
    },
    "引数": [
-    "決まり/make-report.sql",
+    "決まり/まとめ.sql/make-report.sql",
     "--形",
     "値=../references/値.schema.json",
     "--形",
@@ -288,7 +288,7 @@
     }
    },
    "引数": [
-    "決まり/make-report.sql",
+    "決まり/まとめ.sql/make-report.sql",
     "--形",
     "値=../references/値.schema.json",
     "--形",
@@ -394,7 +394,7 @@
     }
    },
    "引数": [
-    "決まり/make-report.sql",
+    "決まり/まとめ.sql/make-report.sql",
     "--形",
     "値=../references/値.schema.json",
     "--形",
@@ -416,7 +416,7 @@
   {
    "名": "引数がないと 2",
    "引数": [
-    "決まり/make-report.sql"
+    "決まり/まとめ.sql/make-report.sql"
    ],
    "終了": 2,
    "出る": [
@@ -429,7 +429,7 @@
     "0.json": {}
    },
    "引数": [
-    "決まり/make-report.sql",
+    "決まり/まとめ.sql/make-report.sql",
     "--形",
     "値=../references/値.schema.json",
     "--形",
@@ -587,7 +587,7 @@
     }
    },
    "引数": [
-    "決まり/make-report.sql",
+    "決まり/まとめ.sql/make-report.sql",
     "--形",
     "値=../references/値.schema.json",
     "--形",

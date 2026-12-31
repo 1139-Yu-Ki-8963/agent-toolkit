@@ -1,7 +1,7 @@
 {
  "スクリプト": "../../../共通/scripts/shared/書き出す.mjs",
  "引数": [
-  "決まり/plan-lint.sql",
+  "決まり/まとめ.sql/plan-lint.sql",
   "--形",
   "検出=../references/検出結果.schema.json",
   "--形",
@@ -103,7 +103,7 @@
     }
    },
    "引数": [
-    "決まり/plan-lint.sql",
+    "決まり/まとめ.sql/plan-lint.sql",
     "--形",
     "検出=../references/検出結果.schema.json",
     "--形",
@@ -158,7 +158,7 @@
     }
    },
    "引数": [
-    "決まり/plan-lint.sql",
+    "決まり/まとめ.sql/plan-lint.sql",
     "--形",
     "検出=../references/検出結果.schema.json",
     "--形",
@@ -203,7 +203,7 @@
     }
    },
    "引数": [
-    "決まり/plan-lint.sql",
+    "決まり/まとめ.sql/plan-lint.sql",
     "--形",
     "検出=../references/検出結果.schema.json",
     "--形",
@@ -258,7 +258,7 @@
     }
    },
    "引数": [
-    "決まり/plan-lint.sql",
+    "決まり/まとめ.sql/plan-lint.sql",
     "--形",
     "検出=../references/検出結果.schema.json",
     "--形",
@@ -393,7 +393,7 @@
   {
    "名": "引数がないときは 2",
    "引数": [
-    "決まり/plan-lint.sql"
+    "決まり/まとめ.sql/plan-lint.sql"
    ],
    "値": {},
    "終了": 2

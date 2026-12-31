@@ -1,6 +1,6 @@
 {
   "スクリプト": "../../../共通/scripts/shared/書き出す.mjs",
-  "引数": ["決まり/read-request.sql", "一時:=<一時>", "cwd:=/work/app"],
+  "引数": ["決まり/まとめ.sql/read-request.sql", "一時:=<一時>", "cwd:=/work/app"],
   "見本": { "依頼": { "repo": { "answer": "ない", "quote": "ない" }, "screens": { "answers": ["/orders", "/orders/1"], "quote": "/orders と /orders/1" }, "mode": { "answer": "基準を作る", "quote": "基準を作って" }, "widths": { "answers": [], "quote": "ない" }, "schemes": { "answers": [], "quote": "ない" }, "user": { "answer": "ない", "quote": "ない" } } },
   "ファイル": { "request.txt": "注文アプリの /orders と\n/orders/1 の基準を作って" },
   "場合": [

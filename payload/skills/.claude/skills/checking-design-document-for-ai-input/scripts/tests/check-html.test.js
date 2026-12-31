@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 確かめる.mjs と 決まり/check-html.sql が、正しい HTML を通し、食い違いのある HTML を問題として出し、決めた終了コードで終わるかを確かめる。
+// 目的: 確かめる.mjs と 決まり/まとめ.sql/check-html.sql が、正しい HTML を通し、食い違いのある HTML を問題として出し、決めた終了コードで終わるかを確かめる。
 // 引数: なし
 // 読むもの: なし
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -13,7 +13,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const MAKE = [path.join(__dirname, '..', '../../共通/scripts/shared', 'HTMLを作る.mjs'), path.join(__dirname, '..', '..', 'assets', '点検の結果.json')];
-const CHECK = [path.join(__dirname, '..', '../../共通/scripts/shared', '確かめる.mjs'), path.join(__dirname, '..', '決まり/check-html.sql')];
+const CHECK = [path.join(__dirname, '..', '../../共通/scripts/shared', '確かめる.mjs'), path.join(__dirname, '..', '決まり/まとめ.sql/check-html.sql')];
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir() || '/tmp', 'check-html-test-'));
 let failed = 0;
 function t(name, fn) {

@@ -4,7 +4,7 @@
 // 読むもの: 呼ぶ側が渡した形と値
 // 書くもの: なし
 // 終了コード: なし。形が、この部品の知らない決まりを持つときは、Error を投げる
-// 外れの 1 件は { keyword, instancePath, schemaPath, message, params }。文は、形の外れの問題.sql が作る
+// 外れの 1 件は { keyword, instancePath, schemaPath, message, params }。文は、まとめ.sql/形の外れの問題.sql が作る
 
 import { isIPv6 } from 'node:net';
 

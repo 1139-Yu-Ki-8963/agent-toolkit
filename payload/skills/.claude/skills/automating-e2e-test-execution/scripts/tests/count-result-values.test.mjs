@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり/結果の件数.sql が、結果入りのテストケースの JSON の、欄「結果」の値ごとの行の数と「- 結果の件数: …」の行を出し、実行前のままの行と値の外の行を 1、呼び出しの誤りと読めない JSON を 2 で断るかを確かめる
+// 目的: 決まり/まとめ.sql/結果の件数.sql が、結果入りのテストケースの JSON の、欄「結果」の値ごとの行の数と「- 結果の件数: …」の行を出し、実行前のままの行と値の外の行を 1、呼び出しの誤りと読めない JSON を 2 で断るかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の 決まり/結果の件数.sql
+// 読むもの: このテストの 1 つ上の 決まり/まとめ.sql/結果の件数.sql
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 const scripts = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'count-result-values-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-const run = (...a) => spawnSync(process.execPath, [path.join(scripts, '../../共通/scripts/shared/書き出す.mjs'), path.join(scripts, '決まり/結果の件数.sql'), ...a.map((x) => `元:=${x}`)], { encoding: 'utf8' });
+const run = (...a) => spawnSync(process.execPath, [path.join(scripts, '../../共通/scripts/shared/書き出す.mjs'), path.join(scripts, '決まり/まとめ.sql/結果の件数.sql'), ...a.map((x) => `元:=${x}`)], { encoding: 'utf8' });
 const write = (values) => {
   const f = path.join(tmp, `r-${Math.random().toString(36).slice(2)}.json`);
   fs.writeFileSync(f, JSON.stringify({ 工程: '結合', テストケース: values.map((v, i) => ({ ID: `TC-00${i + 1}`, 結果: { 結果: v } })) }));

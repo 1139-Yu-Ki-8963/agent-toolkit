@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: measure-screens.mjs の readTemp と writeList(共通の 決まり/受け渡し.sql と、決まり/測定の一覧の引用の確かめ.sql)が、形に合う JSON を読み書きし、読めない、形に合わないの 2 つと、引用がファイルの行にないときに、理由と「ユーザーが次にすること」を持つ TempError で止まることを確かめる
+// 目的: measure-screens.mjs の readTemp と writeList(共通の 決まり/まとめ.sql/受け渡し.sql と、決まり/まとめ.sql/測定の一覧の引用の確かめ.sql)が、形に合う JSON を読み書きし、読めない、形に合わないの 2 つと、引用がファイルの行にないときに、理由と「ユーザーが次にすること」を持つ TempError で止まることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の measure-screens.mjs と 決まり/測定の一覧の引用の確かめ.sql、共通の 決まり/受け渡し.sql、references/ の 元の結果の指紋、測定の一覧、測定の生の結果の形のファイル
+// 読むもの: 1 つ上の measure-screens.mjs と 決まり/まとめ.sql/測定の一覧の引用の確かめ.sql、共通の 決まり/まとめ.sql/受け渡し.sql、references/ の 元の結果の指紋、測定の一覧、測定の生の結果の形のファイル
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';

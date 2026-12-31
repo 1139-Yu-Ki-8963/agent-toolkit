@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: shared/仕分け.sql と shared/記録.sql が、仕分け.json と 記録.json の欄の抜け、決まった欄の外の欄、空の値、決まった値の外の値を外れにし、見本の JSON を通すかを確かめる
+// 目的: shared/まとめ.sql/仕分け.sql と shared/まとめ.sql/記録.sql が、仕分け.json と 記録.json の欄の抜け、決まった欄の外の欄、空の値、決まった値の外の値を外れにし、見本の JSON を通すかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の shared/仕分け.sql と shared/記録.sql と、同じフォルダの 見本の JSON/仕分け.json、見本の JSON/記録.json
+// 読むもの: このテストの 1 つ上の shared/まとめ.sql/仕分け.sql と shared/まとめ.sql/記録.sql と、同じフォルダの 見本の JSON/仕分け.json、見本の JSON/記録.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -17,9 +17,9 @@ import { validateRecord } from '../../../共通/scripts/test-cases.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const shared = path.join(here, '..', 'shared');
-const validateSort = (obj) => judgeSync({ rules: path.join(shared, '仕分け.sql'), inputs: { 元: { 中身: obj } } }).出す物.行;
+const validateSort = (obj) => judgeSync({ rules: path.join(shared, 'まとめ.sql/仕分け.sql'), inputs: { 元: { 中身: obj } } }).出す物.行;
 const validateRecordFile = (obj) => validateRecord(obj, 'ファイル');
-const cli = (kind, file) => spawnSync(process.execPath, [path.join(shared, '書き出す.mjs'), `shared/${kind}.sql`, ...(kind === '記録' ? ['単位:=ファイル'] : []), ...(file ? [`元=${file}`] : [])], { encoding: 'utf8' });
+const cli = (kind, file) => spawnSync(process.execPath, [path.join(shared, '書き出す.mjs'), `shared/まとめ.sql/${kind}.sql`, ...(kind === '記録' ? ['単位:=ファイル'] : []), ...(file ? [`元=${file}`] : [])], { encoding: 'utf8' });
 const samples = path.join(here, '見本の JSON');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-sort-record-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -119,6 +119,6 @@ test('CLI: 外れは標準エラーに出して 1、読めない JSON は 1、�
   assert.equal(r.status, 1);
   // 壊れた JSON を渡すと、読めない理由が出ることを確かめる
   assert.match(r.stderr, /JSON として読めない/);
-  assert.equal(spawnSync(process.execPath, [path.join(shared, '書き出す.mjs'), 'shared/記録.sql', '単位:=結果', `元=${f}`], { encoding: 'utf8' }).status, 2);
+  assert.equal(spawnSync(process.execPath, [path.join(shared, '書き出す.mjs'), 'shared/まとめ.sql/記録.sql', '単位:=結果', `元=${f}`], { encoding: 'utf8' }).status, 2);
   assert.equal(cli('仕分け').status, 2);
 });

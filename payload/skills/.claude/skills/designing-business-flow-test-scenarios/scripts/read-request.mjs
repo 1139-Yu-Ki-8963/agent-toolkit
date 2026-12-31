@@ -93,8 +93,8 @@ function labeled(text, key, work) {
   return m ? { ...valueAt(text, m.index + m[0].length, key, work), from: m.index } : null;
 }
 
-const SQL = () => path.join(path.dirname(fileURLToPath(import.meta.url)), '決まり', '足りない項目.sql');
-// 業務の候補を受けるかと、2 つ以上かは、決まり/足りない項目.sql が決める
+const SQL = () => path.join(path.dirname(fileURLToPath(import.meta.url)), '決まり', 'まとめ.sql/足りない項目.sql');
+// 業務の候補を受けるかと、2 つ以上かは、決まり/まとめ.sql/足りない項目.sql が決める
 const judgeBusiness = (候補) => judgeSync({ rules: SQL(), inputs: { 読み取り: { 中身: {} }, 候補: { 中身: 候補 } } }).出す物.業務;
 
 export function parse(text, work) {
@@ -196,7 +196,7 @@ function main(argv) {
     for (const k of ['definition', 'business', 'stage', 'output']) got[k] ??= (hasLabel ? a[k] : b[k] ?? a[k]) ?? null;
     got.cases ||= a.cases;
   }
-  // 出力先と業務の名前を使える形にする決まりと、足りない項目は、決まり/足りない項目.sql が持つ
+  // 出力先と業務の名前を使える形にする決まりと、足りない項目は、決まり/まとめ.sql/足りない項目.sql が持つ
   const read = { 定義: got.definition, 業務: got.business, 工程: got.stage, 出力: got.output };
   const { 除く字数, 業務を使う, 足りない: missing } = judgeSync({ rules: SQL(), inputs: { 読み取り: { 中身: read } } }).出す物.答え;
   const output = got.output ? got.output.slice(0, got.output.length - 除く字数) : null;

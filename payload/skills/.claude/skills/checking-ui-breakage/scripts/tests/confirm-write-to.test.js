@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり 決まり/confirm-write-to.sql のテスト。書く先のパスを聞かないときに 0 と confirmed-input.json の中身を出すこと、聞くときに 5 と質問の文を出すこと、「候補 <番号>」の回答を候補の語に直すこと、自分で入れたパスをそのまま使うこと、ない候補の番号と引数の誤りで 2 と「理由: 」の行を出すことを確かめる。
+// 目的: 決まり 決まり/まとめ.sql/confirm-write-to.sql のテスト。書く先のパスを聞かないときに 0 と confirmed-input.json の中身を出すこと、聞くときに 5 と質問の文を出すこと、「候補 <番号>」の回答を候補の語に直すこと、自分で入れたパスをそのまま使うこと、ない候補の番号と引数の誤りで 2 と「理由: 」の行を出すことを確かめる。
 // 引数: なし(node で直接実行する)
-// 読むもの: scripts/ の 決まり/confirm-write-to.sql
+// 読むもの: scripts/ の 決まり/まとめ.sql/confirm-write-to.sql
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格、1 は不合格あり
 'use strict';
@@ -27,7 +27,7 @@ function mk(req, target = TARGET) {
   fs.writeFileSync(path.join(tmp, 'target.json'), JSON.stringify(target));
   return tmp;
 }
-const run = (...a) => spawnSync(process.execPath, [SCRIPT, '決まり/confirm-write-to.sql', ...a], { encoding: 'utf8', cwd: root });
+const run = (...a) => spawnSync(process.execPath, [SCRIPT, '決まり/まとめ.sql/confirm-write-to.sql', ...a], { encoding: 'utf8', cwd: root });
 const input = (tmp) => JSON.parse(fs.readFileSync(path.join(tmp, 'confirmed-input.json'), 'utf8'));
 
 try {

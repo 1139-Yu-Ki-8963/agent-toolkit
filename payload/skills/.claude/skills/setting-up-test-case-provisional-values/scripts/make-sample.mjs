@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 架空のテストケースの JSON(tests/make-sample-input/)から、このスキルのスクリプトを順に流し、一時フォルダで新しい版の JSON と決めた記録を作り、見本のフォルダには、テスト仕様書の HTML と表示「仮を決めました」(.txt)だけを書く。
 // 引数: "<見本のフォルダ>"
-// 読むもの: tests/make-sample-input/テストケース-単体.json(読むだけで書き換えない)、流すスクリプトが読むもの、決まり/見本の失敗.sql
+// 読むもの: tests/make-sample-input/テストケース-単体.json(読むだけで書き換えない)、流すスクリプトが読むもの、決まり/まとめ.sql/見本の失敗.sql
 // 書くもの: <見本のフォルダ>/テスト仕様書-単体-仮を決めた版-1.html、仮を決めました.txt(フォルダがなければ作り、前に書いた同じ形の名前のファイルは消してから書く)。一時フォルダは TMPDIR の下に作り、終わる前に消す
 // 終了コード: 0 は書けた。1 は流したスクリプトの失敗か入力の欠け。2 は引数の誤り
 import スキル from '../../共通/scripts/スキル.js';
@@ -54,17 +54,17 @@ try {
   const appended = JSON.parse(run(work, 'append-records.mjs', src, q, outWork));
   for (const w of appended.書く一覧) fs.copyFileSync(w.一時フォルダの中のパス, w.書く先);
   const made = JSON.parse(run(work, 'make-new-version.mjs', src, q, outWork));
-  run(work, '../../共通/scripts/shared/確かめる.mjs', fileURLToPath(new URL('./決まり/書いた中身.sql', import.meta.url)), `中身:=${path.join(q, '書く中身')}`, `先:=${outWork}`);
+  run(work, '../../共通/scripts/shared/確かめる.mjs', fileURLToPath(new URL('./決まり/まとめ.sql/書いた中身.sql', import.meta.url)), `中身:=${path.join(q, '書く中身')}`, `先:=${outWork}`);
   const jsonName = made.新しい版のファイル名;
   const htmlName = path.basename(made['テスト仕様書の HTML のパス']);
   run(outWork, '../../共通/scripts/shared/HTMLを作る.mjs', 'テスト仕様書/画面.json', jsonName, htmlName);
-  const shown = run(outWork, '../../共通/scripts/shared/書き出す.mjs', '決まり/仮を決めた表示.sql', '--形', '一覧=../references/決めた値の一覧.schema.json', `一覧=${path.join(q, '決めた値の一覧.json')}`, `元=${src}`, `新=${jsonName}`, '記録:=決めた記録-単体.json', `HTML:=${htmlName}`);
+  const shown = run(outWork, '../../共通/scripts/shared/書き出す.mjs', '決まり/まとめ.sql/仮を決めた表示.sql', '--形', '一覧=../references/決めた値の一覧.schema.json', `一覧=${path.join(q, '決めた値の一覧.json')}`, `元=${src}`, `新=${jsonName}`, '記録:=決めた記録-単体.json', `HTML:=${htmlName}`);
   fs.copyFileSync(path.join(outWork, htmlName), path.join(out, htmlName));
   fs.writeFileSync(path.join(out, '仮を決めました.txt'), shown);
   console.log(`書いた: ${out}`);
 } catch (e) {
-  // 止まる文と、終了コードは 決まり/見本の失敗.sql が決める
-  const [p] = judgeSync({ rules: path.join(here, '決まり', '見本の失敗.sql'), inputs: { 失敗: { 中身: { 文: e.message.trim() } } }, 守る: ['失敗'] }).問題;
+  // 止まる文と、終了コードは 決まり/まとめ.sql/見本の失敗.sql が決める
+  const [p] = judgeSync({ rules: path.join(here, '決まり', 'まとめ.sql/見本の失敗.sql'), inputs: { 失敗: { 中身: { 文: e.message.trim() } } }, 守る: ['失敗'] }).問題;
   console.error(止まる文(p.理由, p.直し方));
   process.exit(p.終了);
 } finally {

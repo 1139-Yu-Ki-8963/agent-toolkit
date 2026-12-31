@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 決まり 決まり/check-report.sql のテスト。texts.json の形(空の欄、決まっていない欄、型)と where のファイルと行が 決まり/facts-common.sql の確かめで外れとして出ること、数で決まる欄が下書きのまま残ること、空の文の欄、「確かめていない」「未確認」、40 字を超える題、条件を書いた題、作りの言葉と専門の言葉(かぎかっこで引いた画面の文字と、直し方と直す場所は除く)、ない番号を指す「直すところ N」、外れた回数と終了コードを確かめる。
+// 目的: 決まり 決まり/まとめ.sql/check-report.sql のテスト。texts.json の形(空の欄、決まっていない欄、型)と where のファイルと行が 決まり/まとめ.sql/facts-common.sql の確かめで外れとして出ること、数で決まる欄が下書きのまま残ること、空の文の欄、「確かめていない」「未確認」、40 字を超える題、条件を書いた題、作りの言葉と専門の言葉(かぎかっこで引いた画面の文字と、直し方と直す場所は除く)、ない番号を指す「直すところ N」、外れた回数と終了コードを確かめる。
 // 引数: なし(node で直接実行する)
 // 読むもの: scripts/ の対象のスクリプトと、scripts/tests/.fixtures/ の架空の見本
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -13,7 +13,7 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const RUN = [path.join(__dirname, '..', '../../共通/scripts/shared', '書き出す.mjs'), '決まり/check-report.sql'];
+const RUN = [path.join(__dirname, '..', '../../共通/scripts/shared', '書き出す.mjs'), '決まり/まとめ.sql/check-report.sql'];
 const TEXTS = { fixes: ['title', 'expected', 'actual', 'frameLabel', 'fix', 'where'], decisions: ['title', 'expected', 'actual', 'candidates', 'recommend'] };
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir() || '/tmp', 'check-report-test-'));
 // 直す場所の行の確かめに使う、20 行を持つファイルを用意するため。

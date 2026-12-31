@@ -10,9 +10,9 @@
 この章は、雛形である。
 元のテストケースの JSON(`テストケース-<工程>.json`)を読むだけで書き換えず写しも作らない決まり、場所のファイルの形、このスキルが読む欄、前提条件の 1 文への直し方、形に合わない行の扱い。
 
-元のテストケースの JSON の形は、designing-black-box-test-cases の `../共通/references/テストケースの JSON の形.md` が決め、検査は `../共通/scripts/shared/テストケース.sql`(designing-black-box-test-cases と同じ字を、このスキルの `scripts/` に置く)が行う。
+元のテストケースの JSON の形は、designing-black-box-test-cases の `../共通/references/テストケースの JSON の形.md` が決め、検査は `../共通/scripts/shared/まとめ.sql/テストケース.sql`(designing-black-box-test-cases と同じ字を、このスキルの `scripts/` に置く)が行う。
 step 2-5 の `scripts/test-data.mjs inspect` が、この検査を通し、外れがあるときは中止する。
-このスキルのテストは、2 つの `shared/テストケース.sql` が 1 字も違わないことを確かめる。
+このスキルのテストは、2 つの `shared/まとめ.sql/テストケース.sql` が 1 字も違わないことを確かめる。
 
 元のテストケースの JSON は、次のとおりに扱う。
 
@@ -27,7 +27,7 @@ step 2-5 の `scripts/test-data.mjs inspect` が、この検査を通し、外�
 場所のファイルは、準備の検査と automating-e2e-test-execution が元の JSON を見つけるためのファイルで、次の形とする。
 
 - パス: `<アプリのリポジトリのパス>/e2e/cases/<工程>/テストケースの場所.json`(工程は、元の JSON の欄「工程」の語。スクリプトが `cases/<工程>/` のフォルダを作る)
-- 中身: 欄「テストケースの JSON」だけを持つオブジェクトで、値は元の JSON の絶対パス(`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/確かめる.mjs" "<SKILL.md があるフォルダ>/references/準備の3つのJSON.sql" --形 "<SKILL.md があるフォルダ>/references/テストケースの場所.schema.json" "中身=<パス>"` が形を確かめる)
+- 中身: 欄「テストケースの JSON」だけを持つオブジェクトで、値は元の JSON の絶対パス(`node "<SKILL.md があるフォルダ>/../共通/scripts/shared/確かめる.mjs" "<SKILL.md があるフォルダ>/references/まとめ.sql/準備の3つのJSON.sql" --形 "<SKILL.md があるフォルダ>/references/テストケースの場所.schema.json" "中身=<パス>"` が形を確かめる)
 - 書く step: step 4-4(元の JSON の形に外れがないときだけ、スクリプトが書く)
 
 ```json
@@ -46,7 +46,7 @@ step 2-5 の `scripts/test-data.mjs inspect` が、この検査を通し、外�
   アプリの外(ブラウザのアドレス欄、メール)から始める行のときは、名前を「なし(外部: <名前>)」とする。
   欄「URL」が、その行のテストが URL で開いてよい、ただ 1 つの URL になる(準備の検査 11 の urls)。
   URL が origin 付きのときは、origin を外したパスとクエリとする。
-  URL が空で仮の番号も空の画面は、検査 `shared/テストケース.sql` が外れにするので、このスキルは受け取らない。
+  URL が空で仮の番号も空の画面は、検査 `shared/まとめ.sql/テストケース.sql` が外れにするので、このスキルは受け取らない。
   URL が空で仮の番号を持つ画面は、テストケースが URL を決めていない画面とし、次のとおりに扱う。
   - テストの側は、その行の URL を、アプリの画面の道筋の定義から決めない。
   - その行の試しのテストとテストのファイルは、始まりの画面に届かないので、書かない。
@@ -102,7 +102,7 @@ step 2-5 の `scripts/test-data.mjs inspect` が、この検査を通し、外�
   実行者は、元の文を欄「役割」の字(例: 「店員」)とし、直す案を、直したあとの欄「役割」の字(例: 「北店の店員」)とする。直す案の書き方は、テストデータの計画と突き合わせの形.md の「突き合わせの形」の章の決まりに従う。
 - テストのコードは、呼び名の利用者を、`lib/users.mjs` の `userFor('<呼び名>')`(「A か B」の呼び名は、役割ごとに `userFor('<役割>')`)で引く。
   `userFor` は、`secrets/` の 2 つのファイルの `_ROLE` が呼び名と同じ最初の利用者の名前を返す。
-  呼び名に当たる利用者がいるかは、`check-users-env.sql` の `missingRoles` と `widthByRole` で確かめる。
+  呼び名に当たる利用者がいるかは、`まとめ.sql/check-users-env.sql` の `missingRoles` と `widthByRole` で確かめる。
 
 ### 要る利用者とデータ
 
@@ -121,7 +121,7 @@ step 2-5 の `scripts/test-data.mjs inspect` が、この検査を通し、外�
 - 呼び名か「データ:」の文が仮-番号を持つもの(テストケースが、利用者かデータの中身か作り方を決めていないもの)は、テストの側で作らない。
   実行者は、一覧に「作らない」を添えて入れる。
   「データ:」の文は、`info/準備情報.json` の `データ.requiredData` のその行に `notCreated`(作らない理由、仮-番号)を書いて状態を「まだ」にする(準備の検査 8 の needs が、`info/準備情報.json` に行を求めるため)。
-  呼び名は、`check-users-env.sql` の `undecidedRoles` に出て、利用者を追加しない。
+  呼び名は、`まとめ.sql/check-users-env.sql` の `undecidedRoles` に出て、利用者を追加しない。
   その呼び名か文を持つ行は、試しのテストとテストのファイルを書かずに、欄「テストケースの修正の提案」だけで扱う(根拠: テストケースが値を決めていない(<仮-番号>))。
   準備の検査 8 の verified は、`notCreated` を、条件が仮-番号を持つ行にだけ許す。
 - 集めた一覧のうち、要るデータは、step 5-1 で `info/準備情報.json` の `データ.requiredData` に書く。

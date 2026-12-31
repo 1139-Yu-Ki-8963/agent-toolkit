@@ -1,12 +1,13 @@
 #!/usr/bin/env node
-// 目的: render-html.js、check-html.js、shared/テストケース.sql が、止まるときに「理由:」と「ユーザーが次にすること:」で始まる 2 行を標準エラーに出すかと、render-html.js が、サイドバーの頭の名前の字の大きさと行の高さ、モーダルの後ろの暗い地の色を、共通の css の変数で書くかを確かめる。
+// 目的: render-html.js、check-html.js、shared/まとめ.sql/テストケース.sql が、止まるときに「理由:」と「ユーザーが次にすること:」で始まる 2 行を標準エラーに出すかと、render-html.js が、サイドバーの頭の名前の字の大きさと行の高さ、モーダルの後ろの暗い地の色を、共通の css の変数で書くかを確かめる。
 // 引数: なし(node --test で実行する)
-// 読むもの: ../render-html.js、../check-html.js、../shared/テストケース.sql(check-html.js がないスキルでは、check-html.js の分を飛ばす)
+// 読むもの: ../render-html.js、../check-html.js、../shared/まとめ.sql/テストケース.sql(check-html.js がないスキルでは、check-html.js の分を飛ばす)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 // このファイルは、designing-black-box-test-cases、automating-e2e-test-execution、setting-up-test-case-provisional-values の scripts/tests に、同じ字で置く
 'use strict';
 require('../../../共通/scripts/tests/テストの準備.js');
+const スキル = require('../../../共通/scripts/スキル.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -32,7 +33,7 @@ fs.writeFileSync(bad, '{');
 const empty = path.join(tmp, 'empty.json');
 fs.writeFileSync(empty, '{}');
 for (const name of JSON.parse(fs.readFileSync(path.join(__dirname, '表/script-conventions.json'), 'utf8'))) {
-  const skip = !fs.existsSync(require('../../../共通/scripts/スキル.js').part(path.join(scripts, name))) && name + ' がない';
+  const skip = !スキル.exists(require('../../../共通/scripts/スキル.js').part(path.join(scripts, name))) && name + ' がない';
   const 画面 = (n) => (n === '../../共通/scripts/shared/HTMLを作る.mjs' ? [path.join(scripts, 'shared', 'テスト仕様書', '画面.json')] : []);
   const withArgs = (json) => (name.endsWith('.sql') ? run(name, json) : run(name, ...画面(name), json, path.join(tmp, 'out.html')));
   test(`${name}: 引数が足りないとき、理由とユーザーが次にすることの 2 行を標準エラーに出す`, { skip }, () => twoLines(run(name)));

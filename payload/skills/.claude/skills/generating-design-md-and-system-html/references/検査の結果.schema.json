@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "検査の結果.json",
-  "description": "決まり/check-design-md-draft.sql が、下書きの検査の結果として一時フォルダに書く JSON の形。fix-draft.mjs が、直す指摘を選ぶために読む。",
+  "description": "決まり/まとめ.sql/check-design-md-draft.sql が、下書きの検査の結果として一時フォルダに書く JSON の形。fix-draft.mjs が、直す指摘を選ぶために読む。",
   "type": "object",
   "additionalProperties": false,
   "required": [

@@ -14,9 +14,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', '書き出す.mjs');
-const run = (...a) => spawnSync(process.execPath, [script, '決まり/check-written.sql', ...a.map((x) => `一時:=${x}`)], { encoding: 'utf8' });
+const run = (...a) => spawnSync(process.execPath, [script, '決まり/まとめ.sql/check-written.sql', ...a.map((x) => `一時:=${x}`)], { encoding: 'utf8' });
 
-test('決まり/check-written.sql の終了コードと、後のフォルダがないときの値', () => {
+test('決まり/まとめ.sql/check-written.sql の終了コードと、後のフォルダがないときの値', () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rsc-cw-'));
   try {
     const record = { 撮った日時: 'a', 幅: [800], 隠す箇所: [], 環境: { platform: 'x', browserVersion: '1', devicePixelRatio: 1, locale: 'ja', timezone: 't' },

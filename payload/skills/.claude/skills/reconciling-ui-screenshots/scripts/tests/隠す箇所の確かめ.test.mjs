@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 決まり/隠す箇所の確かめ.sql が、合う記入で masks.json を書いて 0、答えの抜け、引用の違い、危ないセレクタで 1、答えが「いいえ」か「決まらない」のとき 3、材料がないとき 2 で終わるかを確かめる
+// 目的: 決まり/まとめ.sql/隠す箇所の確かめ.sql が、合う記入で masks.json を書いて 0、答えの抜け、引用の違い、危ないセレクタで 1、答えが「いいえ」か「決まらない」のとき 3、材料がないとき 2 で終わるかを確かめる
 // 引数: なし
 // 読むもの: なし
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -16,7 +16,7 @@ import { checkMasks } from './check-masks-run.mjs';
 
 const mask = (o = {}) => ({ url: '/clock', selector: '#t', file: 'src/clock.html', line: 2, quote: 'new Date()', ...o });
 
-test('決まり/隠す箇所の確かめ.sql は、終了コードで直せる外れと中止を分け、合うときだけ masks.json を書く', () => {
+test('決まり/まとめ.sql/隠す箇所の確かめ.sql は、終了コードで直せる外れと中止を分け、合うときだけ masks.json を書く', () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-masks-'));
   try {
     const repo = path.join(tmp, 'repo');

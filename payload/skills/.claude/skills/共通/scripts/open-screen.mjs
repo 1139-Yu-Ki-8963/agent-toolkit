@@ -99,9 +99,9 @@ export async function openScreen(opts) {
     spawned = spawnSync(process.execPath, [path.join(e2e, 'lib', 'run-e2e.mjs'), 'run', path.relative(e2e, testFile)], {
       cwd: e2e, encoding: 'utf8', timeout: timeoutMs, maxBuffer: 20 * 1024 * 1024, env: { ...process.env, SCREEN_MEASURE_JOB: jobPath },
     });
-    // 結果を書かずに終わった(ログインの状態を戻せない、サーバーが起動しない、時間切れなど)ときに止めるか、その理由、次にすること、終了コードは 決まり/開けたかの判定.sql が決める。出力の末尾からは、パスワードに触れる行を除く
+    // 結果を書かずに終わった(ログインの状態を戻せない、サーバーが起動しない、時間切れなど)ときに止めるか、その理由、次にすること、終了コードは 決まり/まとめ.sql/開けたかの判定.sql が決める。出力の末尾からは、パスワードに触れる行を除く
     const tail = `${spawned.stdout || ''}\n${spawned.stderr || ''}`.split('\n').map((l) => l.trim()).filter((l) => l && !/password|パスワード|secret/i.test(l)).slice(-3).join(' / ').slice(0, 300);
-    const { 止まり } = judgeValue('../決まり/開けたかの判定.sql', { 結果がある: fs.existsSync(rawPath), 起動の誤り: spawned.error ? spawned.error.message : null, 終了コード: spawned.status, 末尾: tail });
+    const { 止まり } = judgeValue('../決まり/まとめ.sql/開けたかの判定.sql', { 結果がある: fs.existsSync(rawPath), 起動の誤り: spawned.error ? spawned.error.message : null, 終了コード: spawned.status, 末尾: tail });
     if (止まり) {
       const reason = 止まり.理由;
       const result = { ...base, 開いたか: false, 理由: reason, 最終のパス: null, 応答の状態: 0, 写真: null, 要素: [] };
@@ -115,7 +115,7 @@ export async function openScreen(opts) {
       photoPath = path.join(outDir, `${name}.png`);
       fs.copyFileSync(raw.写真, photoPath);
     }
-    // 開けたかと理由の文は、決まり 決まり/開けたかの判定.sql が決める。開く途中で止まったときは、例外の字だけを渡す
+    // 開けたかと理由の文は、決まり 決まり/まとめ.sql/開けたかの判定.sql が決める。開く途中で止まったときは、例外の字だけを渡す
     const reason = judgeOpened(raw.状態, screen, raw.開いたか ? null : `${raw.例外 ?? '理由不明'}`);
     const result = { ...base, 開いたか: reason === null, 理由: reason, 最終のパス: raw.状態 ? raw.状態.最終のパス : null, 応答の状態: raw.状態 ? raw.状態.応答の状態 : 0, 写真: photoPath ? `${name}.png` : null, 要素: [] };
     if (reason === null && measure && raw.集めた結果) {

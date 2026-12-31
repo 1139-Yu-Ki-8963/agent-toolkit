@@ -26,8 +26,8 @@ function judged(rules, values) {
   return 出す物;
 }
 
-// JSON を受け取る。読めるか、形に合うか、書いた中身と同じかと、止まるときの文は、決まり/検査の受け渡し.sql が決める
-export const receive = (読む, 比べる = []) => judged('決まり/検査の受け渡し.sql', { 読む: JSON.stringify(読む), 比べる: JSON.stringify(比べる) });
+// JSON を受け取る。読めるか、形に合うか、書いた中身と同じかと、止まるときの文は、決まり/まとめ.sql/検査の受け渡し.sql が決める
+export const receive = (読む, 比べる = []) => judged('決まり/まとめ.sql/検査の受け渡し.sql', { 読む: JSON.stringify(読む), 比べる: JSON.stringify(比べる) });
 
 export function send(形, 道, data) {
   fs.writeFileSync(道, `${JSON.stringify(data, null, 2)}\n`);
@@ -78,7 +78,7 @@ export function parseArgs(argv) {
 export function decide(args, cwd = process.cwd()) {
   const full = (p) => (p ? path.resolve(cwd, p) : null);
   const [e2e, storageState, previous] = [args.e2e, args['storage-state'], args.previous].map(full);
-  const { 稼働中のURL: base } = judged('決まり/検査の入力の確かめ.sql', { 画面: JSON.stringify(args.url), e2e, ログイン: storageState, 前: previous });
+  const { 稼働中のURL: base } = judged('決まり/まとめ.sql/検査の入力の確かめ.sql', { 画面: JSON.stringify(args.url), e2e, ログイン: storageState, 前: previous });
   const screens = [];
   const seen = new Set();
   for (const raw of args.url) {

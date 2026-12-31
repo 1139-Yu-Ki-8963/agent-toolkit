@@ -1,15 +1,15 @@
 {
  "スクリプト": "../../../共通/scripts/shared/書き出す.mjs",
  "引数": [
-  "決まり/decide-rule-source.sql"
+  "決まり/まとめ.sql/decide-rule-source.sql"
  ],
  "場合": [
   {
    "名": "ふつうのファイルは、雛形を使わず 0",
    "引数": [
-    "決まり/decide-rule-source.sql",
+    "決まり/まとめ.sql/decide-rule-source.sql",
     "--確かめ",
-    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
     "場所:=<一時>/a.md",
     "一時:=<一時>",
     "番号:=1",
@@ -86,9 +86,9 @@
   {
    "名": "ふつうのフォルダは、フォルダ",
    "引数": [
-    "決まり/decide-rule-source.sql",
+    "決まり/まとめ.sql/decide-rule-source.sql",
     "--確かめ",
-    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
     "場所:=<一時>/docs",
     "一時:=<一時>",
     "番号:=1",
@@ -160,9 +160,9 @@
   {
    "名": "雛形の形でないトップの下の URL は URL",
    "引数": [
-    "決まり/decide-rule-source.sql",
+    "決まり/まとめ.sql/decide-rule-source.sql",
     "--確かめ",
-    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
     "場所:=https://example.com/ds/foundations/",
     "一時:=<一時>",
     "番号:=1",
@@ -234,9 +234,9 @@
   {
    "名": "ほかのサイトの URL は URL",
    "引数": [
-    "決まり/decide-rule-source.sql",
+    "決まり/まとめ.sql/decide-rule-source.sql",
     "--確かめ",
-    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
     "場所:=https://example.net/rule/",
     "一時:=<一時>",
     "番号:=1",
@@ -307,9 +307,9 @@
   {
    "名": "一覧が空なら、ZIP の名前のファイルもファイル",
    "引数": [
-    "決まり/decide-rule-source.sql",
+    "決まり/まとめ.sql/decide-rule-source.sql",
     "--確かめ",
-    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
     "場所:=<一時>/sample-ds-20260101.zip",
     "一時:=<一時>",
     "番号:=1",
@@ -352,9 +352,9 @@
   {
    "名": "ない場所は 1",
    "引数": [
-    "決まり/decide-rule-source.sql",
+    "決まり/まとめ.sql/decide-rule-source.sql",
     "--確かめ",
-    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
     "場所:=<一時>/ない",
     "一時:=<一時>",
     "番号:=1",
@@ -421,9 +421,9 @@
   {
    "名": "雛形の元と同じ ZIP は雛形を使い 5",
    "引数": [
-    "決まり/decide-rule-source.sql",
+    "決まり/まとめ.sql/decide-rule-source.sql",
     "--確かめ",
-    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
     "場所:=<一時>/sample-ds-20260101.zip",
     "一時:=<一時>",
     "番号:=1",
@@ -500,9 +500,9 @@
   {
    "名": "既にある出典と同じ ZIP は作り直さない",
    "引数": [
-    "決まり/decide-rule-source.sql",
+    "決まり/まとめ.sql/decide-rule-source.sql",
     "--確かめ",
-    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
     "場所:=<一時>/sample-ds-20260101.zip",
     "一時:=<一時>",
     "番号:=1",
@@ -582,9 +582,9 @@
   {
    "名": "sha256 が違う ZIP は 1",
    "引数": [
-    "決まり/decide-rule-source.sql",
+    "決まり/まとめ.sql/decide-rule-source.sql",
     "--確かめ",
-    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
     "場所:=<一時>/sample-ds-20260101.zip",
     "一時:=<一時>",
     "番号:=1",
@@ -653,9 +653,9 @@
   {
    "名": "名前の版が違う ZIP は 1",
    "引数": [
-    "決まり/decide-rule-source.sql",
+    "決まり/まとめ.sql/decide-rule-source.sql",
     "--確かめ",
-    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
     "場所:=<一時>/sample-ds-20250101.zip",
     "一時:=<一時>",
     "番号:=1",
@@ -723,9 +723,9 @@
   {
    "名": "2 行目の雛形の ZIP は、2 行目と比べる",
    "引数": [
-    "決まり/decide-rule-source.sql",
+    "決まり/まとめ.sql/decide-rule-source.sql",
     "--確かめ",
-    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
     "場所:=<一時>/other-kit-v002.zip",
     "一時:=<一時>",
     "番号:=1",
@@ -793,9 +793,9 @@
   {
    "名": "名前に余りがある ZIP は、雛形でない",
    "引数": [
-    "決まり/decide-rule-source.sql",
+    "決まり/まとめ.sql/decide-rule-source.sql",
     "--確かめ",
-    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
     "場所:=<一時>/x-sample-ds-20260101.zip",
     "一時:=<一時>",
     "番号:=1",
@@ -867,9 +867,9 @@
   {
    "名": "元と同じ名前の展開したフォルダは雛形を使う",
    "引数": [
-    "決まり/decide-rule-source.sql",
+    "決まり/まとめ.sql/decide-rule-source.sql",
     "--確かめ",
-    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
     "場所:=<一時>/sample-ds-20260101",
     "一時:=<一時>",
     "番号:=1",
@@ -942,9 +942,9 @@
   {
    "名": "名前の違う展開したフォルダは、ほかの文書と同じに読む",
    "引数": [
-    "決まり/decide-rule-source.sql",
+    "決まり/まとめ.sql/decide-rule-source.sql",
     "--確かめ",
-    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
     "場所:=<一時>/sample-ds-20270101",
     "一時:=<一時>",
     "番号:=1",
@@ -1017,9 +1017,9 @@
   {
    "名": "トップの URL は、最新の ZIP が元と同じなら雛形を使う(末尾の / なし)",
    "引数": [
-    "決まり/decide-rule-source.sql",
+    "決まり/まとめ.sql/decide-rule-source.sql",
     "--確かめ",
-    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
     "場所:=https://example.com/ds",
     "一時:=<一時>",
     "番号:=1",
@@ -1092,9 +1092,9 @@
   {
    "名": "2 行目のトップの URL は、2 行目の名前の形で探す",
    "引数": [
-    "決まり/decide-rule-source.sql",
+    "決まり/まとめ.sql/decide-rule-source.sql",
     "--確かめ",
-    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
     "場所:=https://example.org/kit/",
     "一時:=<一時>",
     "番号:=1",
@@ -1166,9 +1166,9 @@
   {
    "名": "ページの最も新しい名前が元と違うときは 1",
    "引数": [
-    "決まり/decide-rule-source.sql",
+    "決まり/まとめ.sql/decide-rule-source.sql",
     "--確かめ",
-    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
     "場所:=https://example.com/ds/",
     "一時:=<一時>",
     "番号:=1",
@@ -1236,9 +1236,9 @@
   {
    "名": "名前がないページは 1",
    "引数": [
-    "決まり/decide-rule-source.sql",
+    "決まり/まとめ.sql/decide-rule-source.sql",
     "--確かめ",
-    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
     "場所:=https://example.com/ds/",
     "一時:=<一時>",
     "番号:=1",
@@ -1306,9 +1306,9 @@
   {
    "名": "返事が失敗のページは 1",
    "引数": [
-    "決まり/decide-rule-source.sql",
+    "決まり/まとめ.sql/decide-rule-source.sql",
     "--確かめ",
-    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
     "場所:=https://example.com/ds/",
     "一時:=<一時>",
     "番号:=1",
@@ -1375,9 +1375,9 @@
   {
    "名": "つながらないときは 1",
    "引数": [
-    "決まり/decide-rule-source.sql",
+    "決まり/まとめ.sql/decide-rule-source.sql",
     "--確かめ",
-    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
     "場所:=https://example.com/ds/",
     "一時:=<一時>",
     "番号:=1",
@@ -1445,9 +1445,9 @@
   {
    "名": "実物の一覧の、展開したフォルダは雛形を使う",
    "引数": [
-    "決まり/decide-rule-source.sql",
+    "決まり/まとめ.sql/decide-rule-source.sql",
     "--確かめ",
-    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
     "場所:=<一時>/dads-markdown-20261127",
     "一時:=<一時>",
     "番号:=2",
@@ -1489,9 +1489,9 @@
   {
    "名": "実物の一覧の ZIP の場所の URL は URL",
    "引数": [
-    "決まり/decide-rule-source.sql",
+    "決まり/まとめ.sql/decide-rule-source.sql",
     "--確かめ",
-    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
     "場所:=https://design.digital.go.jp/dads/dads-markdown-20261127.zip",
     "一時:=<一時>",
     "番号:=1",
@@ -1529,9 +1529,9 @@
   {
    "名": "既にある DESIGN.md.json がないと 2",
    "引数": [
-    "決まり/decide-rule-source.sql",
+    "決まり/まとめ.sql/decide-rule-source.sql",
     "--確かめ",
-    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
     "場所:=<一時>/a.md",
     "一時:=<一時>",
     "番号:=1",
@@ -1584,9 +1584,9 @@
   {
    "名": "雛形の一覧の項目を欠くと 2",
    "引数": [
-    "決まり/decide-rule-source.sql",
+    "決まり/まとめ.sql/decide-rule-source.sql",
     "--確かめ",
-    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
     "場所:=<一時>/a.md",
     "一時:=<一時>",
     "番号:=1",
@@ -1641,9 +1641,9 @@
   {
    "名": "\\.zip で終わらない形は 2",
    "引数": [
-    "決まり/decide-rule-source.sql",
+    "決まり/まとめ.sql/decide-rule-source.sql",
     "--確かめ",
-    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
     "場所:=<一時>/a.md",
     "一時:=<一時>",
     "番号:=1",
@@ -1698,9 +1698,9 @@
   {
    "名": "形に合わない ZIP の名前は 2",
    "引数": [
-    "決まり/decide-rule-source.sql",
+    "決まり/まとめ.sql/decide-rule-source.sql",
     "--確かめ",
-    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
     "場所:=<一時>/a.md",
     "一時:=<一時>",
     "番号:=1",
@@ -1754,7 +1754,7 @@
   {
    "名": "引数がないときは 2",
    "引数": [
-    "決まり/decide-rule-source.sql"
+    "決まり/まとめ.sql/decide-rule-source.sql"
    ],
    "終了": 2,
    "出る": [
@@ -1765,9 +1765,9 @@
   {
    "名": "番号が数字でないときは 2",
    "引数": [
-    "決まり/decide-rule-source.sql",
+    "決まり/まとめ.sql/decide-rule-source.sql",
     "--確かめ",
-    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/まとめ.sql/形だけ.sql",
     "場所:=<一時>/a.md",
     "一時:=<一時>",
     "番号:=x",

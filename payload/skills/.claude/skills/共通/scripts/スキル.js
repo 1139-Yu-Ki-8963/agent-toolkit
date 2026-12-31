@@ -6,6 +6,19 @@ const fs = require('node:fs');
 const path = require('node:path');
 const url = require('node:url');
 
+// 決まりの .sql は、フォルダごとに まとめ.sql 1 本に置く。道「…/まとめ.sql/名前.sql」は、その中の、行「-- ■ 名前.sql」の次から、次の「-- ■」の行の前までを指す
+const PART = /^(.*[\\/]まとめ\.sql)[\\/]([^\\/]+)$/;
+const cut = new Map();
+const section = (p) => {
+  const [, file, name] = p.match(PART);
+  let st;
+  try { st = fs.statSync(file); } catch { return undefined; }
+  const key = `${st.mtimeMs} ${st.size}`;
+  if (cut.get(file)?.key !== key) cut.set(file, { key, 中: new Map(fs.readFileSync(file, 'utf8').split(/^-- ■ /m).slice(1).map((s) => { const at = s.indexOf('\n'); return [s.slice(0, at).trim(), s.slice(at + 1)]; })) });
+  return cut.get(file).中.get(name);
+};
+const exists = (p) => (PART.test(p) ? section(p) !== undefined : fs.existsSync(p));
+
 const up = (p) => {
   let d = p;
   // 指した物が 共通/ にまとまって元の場所にないときも、上のフォルダからたどる
@@ -25,7 +38,7 @@ const fromArgs = () => process.argv.slice(2).filter((a) => /[\\/](scripts|refere
 // 引数の道の決まりが 共通/ にまとまって元の場所にないときは、その道の scripts/ の上のフォルダからスキルを決める
 const fromMoved = () => process.argv.slice(2).map((a) => {
   const m = a.match(/^(.*)[\\/]scripts[\\/](.+)$/);
-  return m && fs.existsSync(path.join(__dirname, m[2])) ? up(path.resolve(m[1])) : null;
+  return m && exists(path.join(__dirname, m[2])) ? up(path.resolve(m[1])) : null;
 }).find(Boolean);
 found = found || (process.argv[1] && up(process.argv[1])) || process.env.SKILL_DIR || fromArgs() || fromMoved() || null;
 if (found) process.env.SKILL_DIR = found;
@@ -61,15 +74,33 @@ exports.anchor = () => url.pathToFileURL(path.join(exports.dir(), 'scripts', '_'
 // スキルの scripts/、assets/、references/ の下の道で指した物が、共通/ にまとまって元の場所にないときは、共通/ の同じ相対の道の物にする
 // assets/ と references/ は、SKILL.md のあるフォルダの直下の物だけを引く(利用者のプロジェクトの同じ名前の道を、共通の物にしないため)
 exports.part = (p) => {
-  if (fs.existsSync(p)) return p;
+  if (exists(p)) return p;
   const full = path.resolve(p);
   for (let d = path.dirname(full); d !== path.dirname(d); d = path.dirname(d)) {
     if (!fs.existsSync(path.join(d, 'SKILL.md'))) continue;
     const rel = path.relative(d, full).split(path.sep);
     const to = ['scripts', 'assets', 'references'].includes(rel[0]) && path.join(__dirname, '..', ...rel);
-    return to && fs.existsSync(to) ? to : p;
+    return to && exists(to) ? to : p;
   }
   const m = p.split(path.sep).join('/').match(/\/scripts\/(.+)$/);
   const to = m && path.join(__dirname, m[1]);
-  return to && fs.existsSync(to) ? to : p;
+  return to && exists(to) ? to : p;
+};
+
+// 決まりの .sql を読む。まとめ.sql の中の決まりは、その決まりの行だけを返す(ほかの決まりの「-- 消してよい:」などの行を混ぜないため)
+exports.readSql = (p) => {
+  const at = exports.part(p);
+  if (!PART.test(at)) return fs.readFileSync(at, 'utf8');
+  const text = section(at);
+  if (text === undefined) throw Object.assign(new Error(`ENOENT: no such file or directory, open '${at}'`), { code: 'ENOENT', path: at });
+  return text;
+};
+// 決まりの .sql があるフォルダ(「-- 先に: まとめ.sql/名前.sql」などの、続けて読む道の基準)
+exports.sqlFolder = (p) => path.dirname(PART.test(p) ? p.match(PART)[1] : p);
+// fs.existsSync と fs.readFileSync の代わり。まとめ.sql の中の決まりの道も受ける
+exports.exists = exists;
+exports.read = (p, enc) => {
+  if (typeof p !== 'string' || !PART.test(p)) return fs.readFileSync(p, enc);
+  const text = exports.readSql(p);
+  return enc ? text : Buffer.from(text);
 };

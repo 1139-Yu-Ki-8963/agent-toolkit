@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 「修正まで」のときに fixing-ui-against-design-md へ渡す依頼の文(1 行目「<結果のフォルダ> の指摘を直して。」と、一覧の properties「画面」が 1 件以上のときの 2 行目「画面のパス: <パスを空白で区切る>」)を、スクリプトで固定し、直す指摘の承認を 直す指摘の選択.json(承認の記録。このスクリプトだけが書く。追記だけ)に残す。直す対象の一覧は、<結果のフォルダ>/調べ直し-<回>/調べ直しの結果.json のうち回の数が最も大きいもので、なければ <結果のフォルダ>/指摘の一覧.json。3 つの使い方がある。(1) 番号も答えもない(step 9-1)は、承認の記録から、このスクリプトが書き(欄「選んだもの」を持ち)、一覧の版が今の一覧と合う最後の承認を一時ファイルに書いて、つながり(承認の fix と skip の番号と指紋と規則が、一覧の同じ 1 件を指すこと)を確かめ、合うときだけ依頼の文を出す。承認の fix と skip の 1 件は、番号に加えて、一覧の指摘の指紋と規則の番号を持つ。指紋と規則を持たない前の形の承認と、番号と指紋と規則が食い違う承認は、使わない。使える承認がないときは、記録を変えずに、終了コード 7 で、ユーザーに聞く文を出す。前の承認を使わないときは、使わない理由を標準出力の 1 行目に出す。聞く文は、件数によらず、一覧の HTML の「直す指摘を選ぶ」で選んで文をコピーして貼る答え方、番号を直接書く答え方、「直さずに終える」の答え方と、一覧の HTML のパスとする。(2) --answer-file(step 9-3)は、実行者がユーザーの答えの文を 1 字も変えずに書いたファイルから、番号を読んで承認を記録に追記する。一覧の HTML が作った文の一覧の版が今の一覧と合わないときと、読めないときは、終了コード 5。答えの文が、前後の空白と句点を除いて「直さずに終える」のときは、承認を書かずに、直しを頼まずに終える 1 行を出し、終了コード 6。(3) 番号(step 9-6)は、最新の調べ直しの結果の、直しで書き換えた行の新しい指摘の番号だけを渡せ、その番号の承認を記録に追記する
 // 引数: "<結果のフォルダ>" [--answer-file "<答えの文のファイルのパス>"] [<番号>...](番号は数字だけ。--answer-file と番号は一緒に使えない)
-// 読むもの: 直す対象の一覧の JSON(勧める案を持つ)、同じフォルダの 直す指摘の選択.json、答えの文のファイル。部品が読む ../共通/references/指摘の一覧.schema.json、references/直す指摘の選択.schema.json、references/指摘の識別の確かめ.sql、references/依頼の止め.sql(止まる条件と文、選べる指摘)
+// 読むもの: 直す対象の一覧の JSON(勧める案を持つ)、同じフォルダの 直す指摘の選択.json、答えの文のファイル。部品が読む ../共通/references/指摘の一覧.schema.json、references/直す指摘の選択.schema.json、references/まとめ.sql/指摘の識別の確かめ.sql、references/まとめ.sql/依頼の止め.sql(止まる条件と文、選べる指摘)
 // 書くもの: 直す対象の一覧と同じフォルダの 直す指摘の選択.json(承認を追記したときだけ)。標準出力に、依頼の文か、ユーザーに見せる文(終了コード 5、6、7、8 のとき)。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は依頼の文を出した。1 は止めた(一覧か承認の記録が形に合わない、承認の番号が一覧と合わない、渡せない番号がある)。2 は呼び出しの誤り(数字でない引数、一覧がない、答えの文のファイルを読めない)か、想定外の誤り。5 は答えを読めない(標準出力の理由を添えて、もう一度聞く)。6 は直す番号がない(答えの文が「直さずに終える」か、選べる指摘が 0 件か、番号を渡して残りが値の要る指摘と手で直す指摘だけ。標準出力の行をユーザーに出す)。7 は使える承認がない(標準出力の文を見せて、答えを待つ)
 // 2 つ以上の step が使う理由: 引数の違い
@@ -27,10 +27,10 @@ const LIST_SHAPE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..',
 const STOP_ANSWER = '直さずに終える';
 const STOP_GUIDE = `直さないときは「${STOP_ANSWER}」と答えてください。`;
 
-// 止まる条件、止まる文、選べる指摘は、references/依頼の止め.sql が決める
+// 止まる条件、止まる文、選べる指摘は、references/まとめ.sql/依頼の止め.sql が決める
 function decide(material) {
   const { sent, restore } = keepChars(material, [JSON.stringify(material)]);
-  const { 問題: [p], 出す物 } = judgeSync({ rules: path.join(path.dirname(LIST_SHAPE), '依頼の止め.sql'), inputs: { 材料: { 中身: sent } } });
+  const { 問題: [p], 出す物 } = judgeSync({ rules: path.join(path.dirname(LIST_SHAPE), 'まとめ.sql/依頼の止め.sql'), inputs: { 材料: { 中身: sent } } });
   return { p: p && { 終了: p.終了, 理由: restore(p.理由), 直し方: restore(p.直し方) }, 位置: 出す物.位置, 選び直し: 出す物.選び直し === undefined ? undefined : restore(出す物.選び直し) };
 }
 // 外れがあるときは、理由と次にすることの 2 行を出す形で止める
@@ -114,7 +114,7 @@ export function main(argv) {
 
     // 承認の fix と skip の件が、一覧の指摘を指し、案の番号と値の指定が合うかの外れ
     const problemsOf = ({ fix, skip }) => linkProblems({ fix, skip }, approvalTargets(sarif));
-    // 承認を使うか、止める文、使わない理由は、references/承認を選ぶ.sql が決める
+    // 承認を使うか、止める文、使わない理由は、references/まとめ.sql/承認を選ぶ.sql が決める
     const judge = (sel, bad) => judgeApproval(sel, version, listName, slash(selFile), bad);
     const verify = (approval) => {
       const { 止め } = judge({ 承認: [] }, problemsOf(approval));
@@ -144,8 +144,8 @@ export function main(argv) {
     if (nums.length > 0) {
       // 渡された順によらず、同じ番号から同じ承認を作るため
       const numbers = [...new Set(nums.map(Number))].sort((a, b) => a - b);
-      // 渡せる番号かと、値の要らない残りの番号は、references/渡す番号の確かめ.sql が決める
-      const judged = judgeSync({ rules: path.join(path.dirname(LIST_SHAPE), '渡す番号の確かめ.sql'), inputs: { 渡す: { 中身: { 番号: numbers, 表示: NEW_FIXED } }, 一覧: { 中身: view.map(({ number, display, needs_value }) => ({ number, display, needs_value })) } } });
+      // 渡せる番号かと、値の要らない残りの番号は、references/まとめ.sql/渡す番号の確かめ.sql が決める
+      const judged = judgeSync({ rules: path.join(path.dirname(LIST_SHAPE), 'まとめ.sql/渡す番号の確かめ.sql'), inputs: { 渡す: { 中身: { 番号: numbers, 表示: NEW_FIXED } }, 一覧: { 中身: view.map(({ number, display, needs_value }) => ({ number, display, needs_value })) } } });
       const [stop] = judged.問題;
       if (stop?.終了 === 1) throw new Stop(1, stop.理由, reread());
       if (stop) { process.stdout.write(`${stop.理由}\n`); return 6; }

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: references/返り値の確かめ.sql(書き出す.mjs で流す)のレビュアーの返り値の形、insert の置く先、定義のない CSS の変数、まとめた指摘の同じ直しの検証と、--retried で形の崩れたファイルがあるときの標準エラーの 2 行と、呼び出しの誤りのときの終了コード 2 と標準エラーの 2 行を確かめる
+// 目的: references/まとめ.sql/返り値の確かめ.sql(書き出す.mjs で流す)のレビュアーの返り値の形、insert の置く先、定義のない CSS の変数、まとめた指摘の同じ直しの検証と、--retried で形の崩れたファイルがあるときの標準エラーの 2 行と、呼び出しの誤りのときの終了コード 2 と標準エラーの 2 行を確かめる
 // 引数: なし(node で直接実行するか、node --test で実行する)
-// 読むもの: references/返り値の確かめ.sql、1 つ上の merge-findings.js
+// 読むもの: references/まとめ.sql/返り値の確かめ.sql、1 つ上の merge-findings.js
 // 書くもの: 環境変数 TMPDIR の下(なければ /tmp)の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。1 は不合格がある
 require('../../../共通/scripts/tests/テストの準備.js');
@@ -15,7 +15,7 @@ let failed = 0;
 // 外れの行は標準エラーに出る。これまでの確かめが標準出力の行を見ていた書き方を保つため、標準出力に標準エラーを続けた文字列を stdout とする
 // 引数の並び(--root、--css-vars、--bundles、--retried と、返り値のパス)を、決まりの入力に替える
 const run = (args) => { const v = {}; const files = []; for (let i = 0; i < args.length; i++) { if (args[i] === "--retried") v.起動し直し = "1"; else if (args[i].startsWith("--")) v[args[i++]] = args[i]; else files.push(args[i]); }
-  const r = runSql("返り値の確かめ.sql", { 変数: ["CSSの変数", v["--css-vars"]], 束: ["照合の束の一覧", v["--bundles"]] }, { 根: v["--root"], 返り値: files.length ? JSON.stringify(files) : undefined, 起動し直し: v.起動し直し }); return { status: r.status, stdout: r.stdout + r.stderr, stderr: r.stderr }; };
+  const r = runSql("まとめ.sql/返り値の確かめ.sql", { 変数: ["CSSの変数", v["--css-vars"]], 束: ["照合の束の一覧", v["--bundles"]] }, { 根: v["--root"], 返り値: files.length ? JSON.stringify(files) : undefined, 起動し直し: v.起動し直し }); return { status: r.status, stdout: r.stdout + r.stderr, stderr: r.stderr }; };
 const t = (name, ok) => { if (ok) console.log(`成功: ${name}`); else { console.log(`失敗: ${name}`); failed = 1; } };
 const w = (name, body) => { const p = path.join(D, name); fs.writeFileSync(p, typeof body === "string" ? body : JSON.stringify(body)); return p; };
 // 挙げた行のない束の返り値(判定が空)のファイルを書く

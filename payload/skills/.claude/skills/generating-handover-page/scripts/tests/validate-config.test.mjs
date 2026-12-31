@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 一式の設定.sql が、合う設定を通し、外れ(ないパス、PC のパス、印の値、一式の外、差し込み、載っていないファイル、欄の不足)を全件出すかを確かめる
+// 目的: まとめ.sql/一式の設定.sql が、合う設定を通し、外れ(ないパス、PC のパス、印の値、一式の外、差し込み、載っていないファイル、欄の不足)を全件出すかを確かめる
 // 引数: なし
-// 読むもの: ../決まり/一式の設定.sql、../決まり/PCのパス.sql
+// 読むもの: ../決まり/まとめ.sql/一式の設定.sql、../決まり/まとめ.sql/PCのパス.sql
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
+import スキル from '../../../共通/scripts/スキル.js';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import test, { after } from 'node:test';
@@ -17,12 +18,12 @@ import { makeKit, RENDER, runByLink, validate } from './kit.mjs';
 
 // ホームを表す記号で始まるパスを直接書かないように、つないで作る
 const HOME_FILE = ['~', '.pgpass'].join('/');
-const RULES = fileURLToPath(new URL('../決まり/一式の設定.sql', import.meta.url));
+const RULES = fileURLToPath(new URL('../決まり/まとめ.sql/一式の設定.sql', import.meta.url));
 // 字だけを持つ設定を確かめ、PC のパスの外れが出るかを見る
 function hasPcPath(text) {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'handover-path-')), 'c.json');
   fs.writeFileSync(file, JSON.stringify({ x: text }));
-  try { return judgeSync({ rules: RULES, inputs: { 設定: { 値: file }, 一式: { 値: path.dirname(file) }, スキルのフォルダ: { 値: path.join(path.dirname(RULES), '../..') } } }).問題[0].理由.includes('/x: PC のパスがある'); } finally { fs.rmSync(path.dirname(file), { recursive: true }); }
+  try { return judgeSync({ rules: RULES, inputs: { 設定: { 値: file }, 一式: { 値: path.dirname(file) }, スキルのフォルダ: { 値: path.join(スキル.sqlFolder(RULES), '../..') } } }).問題[0].理由.includes('/x: PC のパスがある'); } finally { fs.rmSync(path.dirname(file), { recursive: true }); }
 }
 
 const kit = makeKit();
@@ -200,7 +201,7 @@ test('引数が足りないときは 2', () => {
 });
 
 test('リンクを通して実行しても、引数を確かめる', () => {
-  const r = runByLink(RENDER, ['決まり/一式の設定.sql']);
+  const r = runByLink(RENDER, ['決まり/まとめ.sql/一式の設定.sql']);
   assert.equal(r.status, 2, r.stdout + r.stderr);
   // 前に別の文が出ても見つかるように、行の頭で探す
   assert.match(r.stderr, /^理由: /m);

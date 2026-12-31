@@ -103,7 +103,7 @@ try {
       put(base, '総合テストが対象外/仕様管理票.html', fs.readFileSync(path.join(other, '仕様管理票.html'), 'utf8'));
       const html = fs.readFileSync(path.join(dest, '仕様管理票.html'), 'utf8');
       const [, needs, total] = /要確認 ([0-9]+) 件\(仕様 ([0-9]+) 件\)/.exec(html);
-      put(base, '仕様管理票を作りました.txt', execFileSync(process.execPath, [fileURLToPath(new URL('../../共通/scripts/shared/書き出す.mjs', import.meta.url)), '決まり/表示の結果.sql', '先:=<作業フォルダ>/仕様管理', `要確認:=${needs}`, `仕様:=${total}`], { encoding: 'utf8' }));
+      put(base, '仕様管理票を作りました.txt', execFileSync(process.execPath, [fileURLToPath(new URL('../../共通/scripts/shared/書き出す.mjs', import.meta.url)), '決まり/まとめ.sql/表示の結果.sql', '先:=<作業フォルダ>/仕様管理', `要確認:=${needs}`, `仕様:=${total}`], { encoding: 'utf8' }));
       if (shown.ask) put(base, '承認の候補を組に分けました.txt', shown.ask);
       console.log(`見本を ${dest} に書いた`);
     }

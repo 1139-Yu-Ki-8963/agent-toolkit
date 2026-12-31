@@ -7,7 +7,7 @@
   {
    "名": "画面のパスと URL のパスを取り、実在するフォルダはアプリのリポジトリにする",
    "引数": [
-    "決まり/decide-input.sql",
+    "決まり/まとめ.sql/decide-input.sql",
     "作業:=<一時>",
     "依頼:=<一時> の /app/orders/search と http://localhost:3000/admin/users?x=1 と /app/orders/search を測って。",
     "日時:=2026-01-15T09:05"
@@ -17,7 +17,7 @@
   {
    "名": "画面のパスがないときは、空の一覧",
    "引数": [
-    "決まり/decide-input.sql",
+    "決まり/まとめ.sql/decide-input.sql",
     "作業:=<一時>",
     "依頼:=画面を測って",
     "日時:=2026-01-15T09:05"
@@ -32,7 +32,7 @@
     "design-inventory-results/2026-01-02-0304/x": "x"
    },
    "引数": [
-    "決まり/decide-input.sql",
+    "決まり/まとめ.sql/decide-input.sql",
     "作業:=<一時>",
     "依頼:=<一時> の /x を測って",
     "日時:=2026-01-02T03:04"
@@ -46,7 +46,7 @@
     "p/sub/x": "x"
    },
    "引数": [
-    "決まり/decide-input.sql",
+    "決まり/まとめ.sql/decide-input.sql",
     "作業:=<一時>/p/sub",
     "依頼:=/x を測って",
     "日時:=2026-01-15T09:05"
@@ -58,7 +58,7 @@
   {
    "名": "引数が足りないときは、終了コード 2 で理由を標準エラーに出す",
    "引数": [
-    "決まり/decide-input.sql",
+    "決まり/まとめ.sql/decide-input.sql",
     "作業:=<一時>"
    ],
    "終了": 2,
@@ -69,7 +69,7 @@
   {
    "名": "決めたフォルダがないときは、終了コード 1",
    "引数": [
-    "決まり/decide-input.sql",
+    "決まり/まとめ.sql/decide-input.sql",
     "作業:=<一時>/none",
     "依頼:=/x を測って",
     "日時:=2026-01-15T09:05"
@@ -82,7 +82,7 @@
   {
    "名": "調べられない長さの / の語があるときは、終了コード 1 で理由を標準エラーに出す",
    "引数": [
-    "決まり/decide-input.sql",
+    "決まり/まとめ.sql/decide-input.sql",
     "作業:=<一時>",
     "依頼:=/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa を測って"
    ],

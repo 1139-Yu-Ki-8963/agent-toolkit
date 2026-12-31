@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 決まり/撮影の計画.sql が、e2e/ の準備と確定した依頼から、画面と幅と配色の組ごとの撮影の計画を書き、利用者の名前が一覧にないとき 1、e2e/ の準備がないとき 2 で終わるかを確かめる
+// 目的: 決まり/まとめ.sql/撮影の計画.sql が、e2e/ の準備と確定した依頼から、画面と幅と配色の組ごとの撮影の計画を書き、利用者の名前が一覧にないとき 1、e2e/ の準備がないとき 2 で終わるかを確かめる
 // 引数: なし
 // 読むもの: なし
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { identityOf, screenId } from '../見た目の差.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', '書き出す.mjs');
-const run = (tmp) => spawnSync(process.execPath, [script, '決まり/撮影の計画.sql', `一時:=${tmp}`], { encoding: 'utf8' });
+const run = (tmp) => spawnSync(process.execPath, [script, '決まり/まとめ.sql/撮影の計画.sql', `一時:=${tmp}`], { encoding: 'utf8' });
 const put = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); };
 
 // 見本の e2e/ の準備を作る。users が null のときは lib/users.mjs を作らない。
@@ -27,7 +27,7 @@ function makeKit(repo, users, screens) {
   return e2e;
 }
 
-test('決まり/撮影の計画.sql は、計画を書いて 0、利用者の名前が一覧にないとき 1、準備がないときと画面が決まらないとき 2 で終わる', () => {
+test('決まり/まとめ.sql/撮影の計画.sql は、計画を書いて 0、利用者の名前が一覧にないとき 1、準備がないときと画面が決まらないとき 2 で終わる', () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'plan-captures-'));
   try {
     const repo = path.join(tmp, 'app');

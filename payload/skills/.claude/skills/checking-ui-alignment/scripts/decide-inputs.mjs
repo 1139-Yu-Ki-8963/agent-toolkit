@@ -18,8 +18,8 @@ export async function decide({ project, screens = [], e2e = null, user = null, p
   const root = path.resolve(project);
   const guide = path.resolve(root, design ?? 'DESIGN.md');
   const facts = { 作業フォルダ: root, 終わり方: end, 線: lines, 画面: null, e2e: null, 足りない: null, 名簿: null, 利用者: user || null, 前の利用者: null, DESIGN: design ? guide : null };
-  // 分かった値を足して、決まりに渡す。止まるときの文は、決まり/調べる入力の確かめ.sql が決める
-  const judge = (more) => judged('決まり/調べる入力の確かめ.sql', Object.assign(facts, more));
+  // 分かった値を足して、決まりに渡す。止まるときの文は、決まり/まとめ.sql/調べる入力の確かめ.sql が決める
+  const judge = (more) => judged('決まり/まとめ.sql/調べる入力の確かめ.sql', Object.assign(facts, more));
   judge({});
   const list = previous ? readList(path.resolve(previous)) : null;
   const asked = list ? [list.props.画面のパス] : [...new Set(screens)];

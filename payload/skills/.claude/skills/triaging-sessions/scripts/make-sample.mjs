@@ -9,8 +9,7 @@ import path from 'node:path';
 
 const [out] = process.argv.slice(2);
 if (!out) {
-  process.stderr.write('呼び出しの誤り: node scripts/make-sample.mjs "<見本のフォルダ>" の形で実行してください。\n');
-  process.exit(2);
+  process.stderr.write('呼び出しの誤り: node scripts/make-sample.mjs "<見本のフォルダ>" の形で実行してください。\n'); process.exit(2);
 }
 const file = path.join(out, '確認事項の一覧.txt');
 fs.mkdirSync(out, { recursive: true });

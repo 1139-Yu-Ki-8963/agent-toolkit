@@ -9,14 +9,12 @@ const fs = require('fs');
 const { execFileSync } = require('child_process');
 
 function fail(message) {
-  process.stderr.write('失敗: ' + message + '\n');
-  process.exit(1);
+  process.stderr.write('失敗: ' + message + '\n'); process.exit(1);
 }
 
 const args = process.argv.slice(2);
 if (args.length !== 1) {
-  process.stderr.write('使い方: notify-macos.js <通知する名前のファイルのパス>\n');
-  process.exit(2);
+  process.stderr.write('使い方: notify-macos.js <通知する名前のファイルのパス>\n'); process.exit(2);
 }
 let titles;
 try {

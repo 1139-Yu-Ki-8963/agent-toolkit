@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: references/CSSの変数を集める.sql(書き出す.mjs で流す)のCSS の変数の定義を集めて置く先を決めることと、呼び出しの誤りのときの終了コード 2 と標準エラーの 2 行を確かめる
+// 目的: references/まとめ.sql/CSSの変数を集める.sql(書き出す.mjs で流す)のCSS の変数の定義を集めて置く先を決めることと、呼び出しの誤りのときの終了コード 2 と標準エラーの 2 行を確かめる
 // 引数: なし(node で直接実行するか、node --test で実行する)
-// 読むもの: references/CSSの変数を集める.sql
+// 読むもの: references/まとめ.sql/CSSの変数を集める.sql
 // 書くもの: 環境変数 TMPDIR の下(なければ /tmp)の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。1 は不合格がある
 require('../../../共通/scripts/tests/テストの準備.js');
@@ -11,7 +11,7 @@ const { runSql } = require("./helper.mjs");
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "test-list-css-vars-"));
 process.on("exit", () => fs.rmSync(D, { recursive: true, force: true }));
 let failed = 0;
-const run = (根, 先) => runSql("CSSの変数を集める.sql", {}, { 根, 先 });
+const run = (根, 先) => runSql("まとめ.sql/CSSの変数を集める.sql", {}, { 根, 先 });
 const t = (name, ok) => { if (ok) console.log(`成功: ${name}`); else { console.log(`失敗: ${name}`); failed = 1; } };
 const w = (rel, body) => { const p = path.join(D, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, body); return p; };
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり 決まり/check-extracted-rules.sql(compose-rules.mjs の resultProblems が動かす)が、決まりの取り出しの結果の JSON の選択肢、空の欄、引用の有無、重さの食い違い、「決まらない」、トークンの定義と Overview の文の形と引用、1 行でない欄を見つけ、合う結果で外れを 0 件にすることを確かめる
+// 目的: 決まり 決まり/まとめ.sql/check-extracted-rules.sql(compose-rules.mjs の resultProblems が動かす)が、決まりの取り出しの結果の JSON の選択肢、空の欄、引用の有無、重さの食い違い、「決まらない」、トークンの定義と Overview の文の形と引用、1 行でない欄を見つけ、合う結果で外れを 0 件にすることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の compose-rules.mjs と 決まり/check-extracted-rules.sql、step-json.mjs
+// 読むもの: 1 つ上の compose-rules.mjs と 決まり/まとめ.sql/check-extracted-rules.sql、step-json.mjs
 // 書くもの: なし
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import '../../../共通/scripts/tests/テストの準備.js';

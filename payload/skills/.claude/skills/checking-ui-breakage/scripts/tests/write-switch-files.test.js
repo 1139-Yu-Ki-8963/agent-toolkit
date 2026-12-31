@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 決まり/write-switch-files.sql のテスト。比べた結果が「なし」の行を書き、「同じ」の行を書かないこと、「違う」の行があるときは --overwrite がなければ 1 つも書かずに終了コード 4 と書き換える既存のファイルの一覧を出すこと、--overwrite で書き換えること、書けないときと compare.json がないときに終了コード 2 と理由の 2 行で止まることを確かめる。
+// 目的: 決まり/まとめ.sql/write-switch-files.sql のテスト。比べた結果が「なし」の行を書き、「同じ」の行を書かないこと、「違う」の行があるときは --overwrite がなければ 1 つも書かずに終了コード 4 と書き換える既存のファイルの一覧を出すこと、--overwrite で書き換えること、書けないときと compare.json がないときに終了コード 2 と理由の 2 行で止まることを確かめる。
 // 引数: なし(node で直接実行する)
 // 読むもの: scripts/ の対象のスクリプト
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -13,7 +13,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const SCRIPT = path.join(__dirname, '..', '../../共通/scripts/shared', '書き出す.mjs');
-const args = (tmp, extra) => [SCRIPT, '決まり/write-switch-files.sql', 'tmp:=' + tmp, 'compare=' + path.join(tmp, 'compare.json'), ...extra];
+const args = (tmp, extra) => [SCRIPT, '決まり/まとめ.sql/write-switch-files.sql', 'tmp:=' + tmp, 'compare=' + path.join(tmp, 'compare.json'), ...extra];
 const root = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir() || '/tmp', 'write-switch-files-test-'));
 let failed = 0, seq = 0;
 function t(name, fn) { try { fn(); process.stdout.write('合格: ' + name + '\n'); } catch (e) { failed++; process.stdout.write('不合格: ' + name + '(' + e.message + ')\n'); } }
@@ -100,7 +100,7 @@ try {
     assert.match(r.stderr, /^理由: .*compare\.json を読めない/);
   });
   t('引数の誤りは、終了コード 2 と理由の 2 行で止まる', () => {
-    const r = spawnSync(process.execPath, [SCRIPT, '決まり/write-switch-files.sql', '--force'], { encoding: 'utf8' });
+    const r = spawnSync(process.execPath, [SCRIPT, '決まり/まとめ.sql/write-switch-files.sql', '--force'], { encoding: 'utf8' });
     assert.strictEqual(r.status, 2);
     assert.match(r.stderr, /^理由: 引数が/);
   });

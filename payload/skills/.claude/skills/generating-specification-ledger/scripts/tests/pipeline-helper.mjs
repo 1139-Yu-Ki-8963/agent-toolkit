@@ -46,7 +46,7 @@ export function answerAll(work, word = '却下') {
     else if (list.聞き方 === '番号付きの一覧') fs.writeFileSync(path.join(dir, '全件.txt'), `${word} ${Math.min(...nos)}-${Math.max(...nos)}`);
     else {
       const made = runScript('../../共通/scripts/shared/書き出す.mjs', answerHtmlArgs(work));
-      if (made.status !== 0) throw new Error(`決まり/make-answer-html.sql が終了コード ${made.status}: ${made.stderr}`);
+      if (made.status !== 0) throw new Error(`決まり/まとめ.sql/make-answer-html.sql が終了コード ${made.status}: ${made.stderr}`);
       for (const g of JSON.parse(fs.readFileSync(path.join(work, '組の一覧.json'), 'utf8')).組の一覧) fs.writeFileSync(path.join(dir, `組${g.組の番号}.txt`), `${word} ${g.候補の番号.join(',')}`);
     }
     const applied = runScript('apply-answers.mjs', [work]);
@@ -54,6 +54,6 @@ export function answerAll(work, word = '却下') {
   }
   throw new Error('20 回聞いても、候補が 0 件にならない');
 }
-// 承認の候補を組に分ける決まり(決まり/make-answer-html.sql)を、一時フォルダに対して流すときの引数
-export const answerHtmlArgs = (work) => ['決まり/make-answer-html.sql', '--形', '一覧=../references/承認の候補の一覧.schema.json:1', `一覧=${path.join(work, '承認の候補の一覧.json')}`];
+// 承認の候補を組に分ける決まり(決まり/まとめ.sql/make-answer-html.sql)を、一時フォルダに対して流すときの引数
+export const answerHtmlArgs = (work) => ['決まり/まとめ.sql/make-answer-html.sql', '--形', '一覧=../references/承認の候補の一覧.schema.json:1', `一覧=${path.join(work, '承認の候補の一覧.json')}`];
 if (直接か(import.meta.url)) process.exit(0);

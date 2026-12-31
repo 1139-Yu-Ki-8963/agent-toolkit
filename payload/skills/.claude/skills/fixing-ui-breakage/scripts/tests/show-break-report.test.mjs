@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { HTML, NAME_FIX, project, row } from './sample-project.mjs';
-const RULES = fileURLToPath(new URL('../shared/写真の判定.sql', import.meta.url));
+const RULES = fileURLToPath(new URL('../shared/まとめ.sql/写真の判定.sql', import.meta.url));
 
 const ok = (r) => { assert.equal(r.status, 0, r.stderr); return r.stdout; };
 const report = (p) => ok(p.run('../../共通/scripts/直しを書く.mjs', '崩れ', '報告', p.tmp, '--checks', '[]'));
@@ -23,7 +23,7 @@ test('ふだんの画面が崩れた写真の判定のときは、書く前の�
     p.form({ fixes: [row(1, '名前を折り返す', [NAME_FIX])], human: [] });
     ok(p.run('../../共通/scripts/直しを書く.mjs', '崩れ', '案', p.tmp));
     for (const f of ['lib/run-e2e.mjs', 'e2e.config.ts']) p.put(path.join(p.app, 'e2e', f), 'x');
-    ok(p.run('../../共通/scripts/shared/書き出す.mjs', '決まり/写真の記録.sql', '--事実', '../../共通/scripts/sarif-findings.js', '動作:=前の依頼', `一時:=${p.tmp}`, '画面1:=/members'));
+    ok(p.run('../../共通/scripts/shared/書き出す.mjs', '決まり/まとめ.sql/写真の記録.sql', '--事実', '../../共通/scripts/sarif-findings.js', '動作:=前の依頼', `一時:=${p.tmp}`, '画面1:=/members'));
     ok(p.run('../../共通/scripts/直しを書く.mjs', '崩れ', '書く', p.tmp));
     const list = p.json('写真の一覧');
     Object.assign(list, { 証跡のフォルダ: '/ev', 画面: [{ 画面のパス: '/members', 幅: 1280, 利用者: 'staff', 前の写真: '/ev/a.png', 後の写真: '/ev/b.png', 画面の結果: '変わった', 幅の結果: '変わった', 比べられない理由: null }] });

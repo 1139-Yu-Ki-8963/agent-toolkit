@@ -62,9 +62,9 @@ function die(code, reason, next) {
 
 const shapeFile = (schemaName) => path.join(SKILL_DIR, 'references', `${schemaName}.schema.json`);
 
-// JSON を、形のファイル(references/ の <形の名前>.schema.json)で確かめてから読む。形に合うかと、止まるときの理由と終了コード(2)は、決まり 決まり/形の確かめ.sql が決める(書いた直後と読む直前の確かめ)。
+// JSON を、形のファイル(references/ の <形の名前>.schema.json)で確かめてから読む。形に合うかと、止まるときの理由と終了コード(2)は、決まり 決まり/まとめ.sql/形の確かめ.sql が決める(書いた直後と読む直前の確かめ)。
 function readChecked(schemaName, file, reason = `${path.basename(file)} が形(${schemaName})に合わない`, next = `${path.basename(file)} を書いた手順をやり直す`) {
-  const { 問題: [p] } = judgeSync({ rules: path.join(HERE, '決まり/形の確かめ.sql'), inputs: { 形: { 値: shapeFile(schemaName) }, 道: { 値: file }, 理由: { 値: reason }, 次: { 値: next } } });
+  const { 問題: [p] } = judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/形の確かめ.sql'), inputs: { 形: { 値: shapeFile(schemaName) }, 道: { 値: file }, 理由: { 値: reason }, 次: { 値: next } } });
   if (p) die(p.終了, p.理由, p.直し方);
   return JSON.parse(fs.readFileSync(file, 'utf8'));
 }
@@ -81,8 +81,8 @@ async function loadTools() {
   return { PNG, pixelmatch };
 }
 
-// 2 枚の PNG の状態(大きさが違う、同じ、差あり)は、決まり 決まり/写真の状態.sql が画素の事実から決める。画素の数が要るときは、状態がない。
-const pixelStatus = (画素) => judgeSync({ rules: path.join(HERE, '決まり/写真の状態.sql'), inputs: { 事実: { 中身: { 画素 } } } }).出す物.決定.状態;
+// 2 枚の PNG の状態(大きさが違う、同じ、差あり)は、決まり 決まり/まとめ.sql/写真の状態.sql が画素の事実から決める。画素の数が要るときは、状態がない。
+const pixelStatus = (画素) => judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/写真の状態.sql'), inputs: { 事実: { 中身: { 画素 } } } }).出す物.決定.状態;
 
 // 2 枚の PNG(Buffer)を比べる。戻り値: status(同じ、差あり、大きさが違う)、diffPixels、diffRatio、基準と今の大きさ、差の画像(差のあるときだけ)、差のある画素を囲む箱。
 async function comparePng(baseBuf, curBuf) {
@@ -169,9 +169,9 @@ function pngSize(buf) {
   return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
 }
 
-// 一時のテストが書いた写真と記録を集め、撮った写真の一覧を作る。撮れた写真と撮れなかった写真の分けは、決まり 決まり/撮った写真.sql が決める。ここは、撮れた写真の大きさと SHA-256 を読む。
+// 一時のテストが書いた写真と記録を集め、撮った写真の一覧を作る。撮れた写真と撮れなかった写真の分けは、決まり 決まり/まとめ.sql/撮った写真.sql が決める。ここは、撮れた写真の大きさと SHA-256 を読む。
 function collect(job, outDir) {
-  const { 写真, 失敗, 環境 } = judgeSync({ rules: path.join(HERE, '決まり/撮った写真.sql'), inputs: { 指示: { 中身: { captures: job.captures, outDir } }, 形: { 値: shapeFile('撮影の記録') } } }).出す物;
+  const { 写真, 失敗, 環境 } = judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/撮った写真.sql'), inputs: { 指示: { 中身: { captures: job.captures, outDir } }, 形: { 値: shapeFile('撮影の記録') } } }).出す物;
   const shots = 写真.map(({ stable, truncated, ...s }) => { const png = fs.readFileSync(path.join(outDir, s.file)); return { ...s, ...pngSize(png), sha256: sha256(png), stable, truncated }; });
   return { environment: 環境 ?? { platform: process.platform, browserVersion: '不明', devicePixelRatio: 1, locale: '不明', timezone: '不明' }, shots, failures: 失敗 };
 }
@@ -210,9 +210,9 @@ function runCaptureMain(argv) {
   const result = collect(job, outDir);
   // 出力の末尾から、パスワードに触れる行を除いて理由に持つ。
   const tail = `${spawned.stdout || ''}\n${spawned.stderr || ''}`.split('\n').map((l) => l.trim()).filter((l) => l && !/password|パスワード|secret/i.test(l)).slice(-3).join(' / ').slice(0, 300);
-  // 1 枚もないときに止めるかと、止まる文は 決まり/撮影の枚数.sql が決める。
+  // 1 枚もないときに止めるかと、止まる文は 決まり/まとめ.sql/撮影の枚数.sql が決める。
   const esc = (v) => JSON.stringify(String(v)).slice(1, -1);
-  const [p] = judgeSync({ rules: path.join(HERE, '決まり/撮影の枚数.sql'), inputs: { 撮影: { 中身: { 枚数: result.shots.length, 起動の誤り: spawned.error ? esc(spawned.error.message) : null, 終了コード: esc(spawned.status), 末尾: esc(tail) } } } }).問題;
+  const [p] = judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/撮影の枚数.sql'), inputs: { 撮影: { 中身: { 枚数: result.shots.length, 起動の誤り: spawned.error ? esc(spawned.error.message) : null, 終了コード: esc(spawned.status), 末尾: esc(tail) } } } }).問題;
   if (p) die(p.終了, JSON.parse(`"${p.理由}"`), p.直し方);
   const out = path.join(tmp, 'shots.json');
   writeJson(out, result);
@@ -226,15 +226,15 @@ function runCaptureMain(argv) {
 // 読むもの: <一時フォルダ>/plan.json、<一時フォルダ>/shots.json、<一時フォルダ>/shots/ の写真、<アプリのリポジトリ>/e2e/screens/<画面>/vrt/ の基準の記録と基準の画像
 // 書くもの: <一時フォルダ>/result/結果.json、<一時フォルダ>/result/今の写真/<写真の名前>.png、<一時フォルダ>/result/差の画像/<写真の名前>.png(差のある写真だけ)
 // 終了コード: 0 は、すべての写真が「同じ」。1 は、「同じ」でない写真がある(結果は書いた)。2 は引数の誤りか、計画か写真の一覧を読めない。127 は、pixelmatch と pngjs がない
-// 比べたあとに進む手順の名前は、決まり 決まり/比べの件数.sql が決める。動作は JSON の字の書き方で渡す(NUL の後ろを落とさないため)。
+// 比べたあとに進む手順の名前は、決まり 決まり/まとめ.sql/比べの件数.sql が決める。動作は JSON の字の書き方で渡す(NUL の後ろを落とさないため)。
 function nextStep(mode, result) {
-  return judgeSync({ rules: path.join(HERE, '決まり/比べの件数.sql'), inputs: { 状態: { 中身: result.items.map((i) => i.status) }, 動作: { 中身: { 字: JSON.stringify(mode) } } } }).出す物.次の手順;
+  return judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/比べの件数.sql'), inputs: { 状態: { 中身: result.items.map((i) => i.status) }, 動作: { 中身: { 字: JSON.stringify(mode) } } } }).出す物.次の手順;
 }
 
 const pad = (n) => `R${String(n).padStart(3, '0')}`;
 const sizeOf = (w, h) => (w ? { width: w, height: h } : null);
 
-// 計画の写真 1 件の事実を、決まり 決まり/写真の状態.sql が次に要ると言う順に集める(状態と説明は決まりが決める)。戻り値は、比べた結果の項目と、書く差の画像(Buffer か null)と、今の写真のパス(または null)。
+// 計画の写真 1 件の事実を、決まり 決まり/まとめ.sql/写真の状態.sql が次に要ると言う順に集める(状態と説明は決まりが決める)。戻り値は、比べた結果の項目と、書く差の画像(Buffer か null)と、今の写真のパス(または null)。
 async function judge(c, ctx) {
   const { plan, shots, tmp } = ctx;
   const fail = shots.failures.filter((f) => f.id === c.id);
@@ -264,7 +264,7 @@ async function judge(c, ctx) {
     },
     比べ: () => compare('比べ', baseBuf, fs.readFileSync(currentPath)),
   };
-  const rules = path.join(HERE, '決まり/写真の状態.sql');
+  const rules = path.join(HERE, '決まり/まとめ.sql/写真の状態.sql');
   let decided;
   for (;;) {
     decided = judgeSync({ rules, inputs: { 事実: { 中身: { ...facts, ...found } } } }).出す物.決定;
@@ -288,8 +288,8 @@ async function compareAll(plan, shots, tmp) {
     if (diff) { out.diffFile = `差の画像/${c.id}.png`; images.push({ file: out.diffFile, data: diff }); }
     items.push(out);
   }
-  // 同じ、差あり、そのほかの件数と、compare-shots の終了コードは、決まり 決まり/比べの件数.sql が決める
-  const { 件数, 終了 } = judgeSync({ rules: path.join(HERE, '決まり/比べの件数.sql'), inputs: { 状態: { 中身: items.map((i) => i.status) } } }).出す物;
+  // 同じ、差あり、そのほかの件数と、compare-shots の終了コードは、決まり 決まり/まとめ.sql/比べの件数.sql が決める
+  const { 件数, 終了 } = judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/比べの件数.sql'), inputs: { 状態: { 中身: items.map((i) => i.status) } } }).出す物;
   return { result: { version: 1, mode: plan.mode, environment: shots.environment, summary: 件数, items }, images, 終了 };
 }
 
@@ -318,7 +318,7 @@ async function compareShotsMain(argv) {
 }
 
 // ======== make-sample
-// 目的: 見本を作るコマンド。架空の画面 4 つ(同じ、差あり、大きさが違う、基準なし)の写真を作り、このスキルのスクリプト(compare-shots、HTMLを作る、決まり/show-results.sql)を流して、報告の HTML とチャットの表示の見本を書く
+// 目的: 見本を作るコマンド。架空の画面 4 つ(同じ、差あり、大きさが違う、基準なし)の写真を作り、このスキルのスクリプト(compare-shots、HTMLを作る、決まり/まとめ.sql/show-results.sql)を流して、報告の HTML とチャットの表示の見本を書く
 // 引数: "<見本を書くフォルダ>"
 // 読むもの: このスキルのスクリプト
 // 書くもの: <見本のフォルダ>/見た目の差のレポート.html、<見本のフォルダ>/差のある画面と差の画像の一覧.txt。作業用の一時フォルダ(環境変数 TMPDIR の下。終わる前に消す)
@@ -327,9 +327,9 @@ const ENV = { platform: 'darwin', browserVersion: '150.0.1', devicePixelRatio: 1
 
 const run = (script, args) => {
   const r = spawnSync(process.execPath, [...(script.includes('shared/') ? [path.join(HERE, script)] : [path.join(HERE, '見た目の差.mjs'), script.replace(/\.mjs$/, '')]), ...args], { encoding: 'utf8' });
-  // 止めるかと、止まる文は 決まり/撮影の枚数.sql が決める。
+  // 止めるかと、止まる文は 決まり/まとめ.sql/撮影の枚数.sql が決める。
   const esc = (v) => JSON.stringify(String(v)).slice(1, -1);
-  const [p] = judgeSync({ rules: path.join(HERE, '決まり/撮影の枚数.sql'), inputs: { 撮影: { 中身: { スクリプト: esc(script), 終了コード: esc(r.status), 標準エラー: esc((r.stderr || '').trim()) } } } }).問題;
+  const [p] = judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/撮影の枚数.sql'), inputs: { 撮影: { 中身: { スクリプト: esc(script), 終了コード: esc(r.status), 標準エラー: esc((r.stderr || '').trim()) } } } }).問題;
   if (p) die(p.終了, JSON.parse(`"${p.理由}"`), p.直し方);
   return r.stdout;
 };
@@ -367,7 +367,7 @@ async function makeSampleMain(argv) {
     writeJson(path.join(work, 'shots.json'), { environment: ENV, shots, failures: [] });
     run('compare-shots.mjs', ['--tmp', work]);
     run('../../共通/scripts/shared/HTMLを作る.mjs', [path.join(HERE, '..', 'assets', '見た目の差のレポート.json'), path.join(work, 'result', '結果.json'), path.join(work, 'result', '見た目の差のレポート.html'), '--yes']);
-    const text = run('../../共通/scripts/shared/書き出す.mjs', ['決まり/show-results.sql', '--形', '結果=../references/比べた結果.schema.json:2', `結果=${path.join(work, 'result', '結果.json')}`]);
+    const text = run('../../共通/scripts/shared/書き出す.mjs', ['決まり/まとめ.sql/show-results.sql', '--形', '結果=../references/比べた結果.schema.json:2', `結果=${path.join(work, 'result', '結果.json')}`]);
     fs.mkdirSync(out, { recursive: true });
     fs.copyFileSync(path.join(work, 'result', '見た目の差のレポート.html'), path.join(out, '見た目の差のレポート.html'));
     fs.writeFileSync(path.join(out, '差のある画面と差の画像の一覧.txt'), text);

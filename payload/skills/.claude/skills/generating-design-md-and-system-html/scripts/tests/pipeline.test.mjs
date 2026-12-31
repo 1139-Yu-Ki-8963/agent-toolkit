@@ -103,7 +103,7 @@ for (const template of [false, true]) {
     const args = ['--tools', TOOLS, '--tmp', tmp, '--project', project];
     const b0 = node('build-design-md.mjs', project, tmp);
     assert.equal(b0.status, 0, b0.stderr);
-    const check = (...more) => node('../../共通/scripts/shared/書き出す.mjs', '決まり/check-design-md-draft.sql', '--事実', 'tool-facts.mjs', `tools:=${TOOLS}`, `tmp:=${tmp}`, `project:=${project}`, ...more);
+    const check = (...more) => node('../../共通/scripts/shared/書き出す.mjs', '決まり/まとめ.sql/check-design-md-draft.sql', '--事実', 'tool-facts.mjs', `tools:=${TOOLS}`, `tmp:=${tmp}`, `project:=${project}`, ...more);
     const first = check();
     assert.ok(first.status === 0 || first.status === 3, first.stderr);
     if (first.status === 3) { const f = node('fix-draft.mjs', ...args); assert.equal(f.status, 0, f.stdout + f.stderr); }
@@ -114,12 +114,12 @@ for (const template of [false, true]) {
     // 決めた値(#1A5FB4)を指す既にある部品の色の比の warning は、既にある行を変えずに承認の材料へ回る
     assert.deepEqual(j.decidedContrast, ['components.button-primary']);
     assert.match(fs.readFileSync(path.join(tmp, 'DESIGN.mdの下書き.md'), 'utf8'), /  button-primary:\n    backgroundColor: "\{colors.primary\}"\n    textColor: "\{colors.text\}"\n/);
-    assert.equal(node('../../共通/scripts/shared/書き出す.mjs', '決まり/write-outputs.sql', `from:=${tmp}`, `design:=${path.join(project, 'DESIGN.md')}`, 'compare:=1').status, 0);
-    assert.equal(node('../../共通/scripts/shared/書き出す.mjs', '決まり/write-outputs.sql', `from:=${tmp}`, `design:=${path.join(project, 'DESIGN.md')}`, 'yes:=1').status, 0);
+    assert.equal(node('../../共通/scripts/shared/書き出す.mjs', '決まり/まとめ.sql/write-outputs.sql', `from:=${tmp}`, `design:=${path.join(project, 'DESIGN.md')}`, 'compare:=1').status, 0);
+    assert.equal(node('../../共通/scripts/shared/書き出す.mjs', '決まり/まとめ.sql/write-outputs.sql', `from:=${tmp}`, `design:=${path.join(project, 'DESIGN.md')}`, 'yes:=1').status, 0);
     // 書いた DESIGN.md から、もう一度組み立てても、同じ決定の記録なので書き換えない
     assert.equal(node('build-design-md.mjs', project, tmp).status, 3);
     const out = path.join(project, 'design-system-results', 'r');
-    assert.equal(node('../../共通/scripts/shared/書き出す.mjs', '決まり/make-result-folder.sql', `フォルダ:=${out}`).status, 0);
+    assert.equal(node('../../共通/scripts/shared/書き出す.mjs', '決まり/まとめ.sql/make-result-folder.sql', `フォルダ:=${out}`).status, 0);
     const built = node('build-html.mjs', project, out, '2026-12-04 10:30');
     assert.equal(built.status, 0, built.stderr);
     const html = fs.readFileSync(path.join(out, 'デザインシステム.html'), 'utf8');

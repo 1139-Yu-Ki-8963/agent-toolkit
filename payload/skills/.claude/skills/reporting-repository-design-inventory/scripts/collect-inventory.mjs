@@ -24,9 +24,9 @@ import { 直接か } from '../../共通/scripts/shared/動作を選ぶ.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const PLACES_NAME = '候補になりうる場所の一覧.json';
-// 部品の候補になりうる場所(見つけ方は 決まり/候補になりうる場所.sql)。texts は、画面のファイルのパスから文の行の配列への対応。スクリプトを書けるファイルは、設定の JSON の拡張子の分類のうち、スタイルのほかの 4 つ
+// 部品の候補になりうる場所(見つけ方は 決まり/まとめ.sql/候補になりうる場所.sql)。texts は、画面のファイルのパスから文の行の配列への対応。スクリプトを書けるファイルは、設定の JSON の拡張子の分類のうち、スタイルのほかの 4 つ
 const SCRIPT_EXTS = once(() => extsOf('マークアップ', '部品', 'スクリプト', 'テンプレート'));
-export const findPlaces = (inv, texts, extra = []) => judgeSync({ rules: path.join(HERE, '決まり/候補になりうる場所.sql'), inputs: { 行: { 中身: [...texts].filter(([f]) => SCRIPT_EXTS().has(path.extname(f).toLowerCase())).flatMap(([f, lines]) => lines.map((t, i) => [f, i + 1, t])) }, 部品の行: { 中身: inv.部品.flatMap((p) => p.出現.map((o) => `${o.ファイル}:${o.行}`)) }, 種類の行: { 中身: extra } } }).出す物;
+export const findPlaces = (inv, texts, extra = []) => judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/候補になりうる場所.sql'), inputs: { 行: { 中身: [...texts].filter(([f]) => SCRIPT_EXTS().has(path.extname(f).toLowerCase())).flatMap(([f, lines]) => lines.map((t, i) => [f, i + 1, t])) }, 部品の行: { 中身: inv.部品.flatMap((p) => p.出現.map((o) => `${o.ファイル}:${o.行}`)) }, 種類の行: { 中身: extra } } }).出す物;
 const PLACES_SCHEMA = path.join(HERE, '..', 'references', '候補になりうる場所の一覧.schema.json');
 export const UNDEFINED_KIND = '定義がリポジトリにないクラス';
 export { UNDECIDED_KIND };
@@ -80,11 +80,11 @@ function objectDeclarations(source) {
   return { decls, dynamic };
 }
 
-// ファイルの中を読まずに保留にするかは、決まり/読めるファイルか.sql が、読み方と、大きさなどの事実から決める。読めるときは null
-const unreadable = (facts) => judgeSync({ rules: path.join(HERE, '決まり/読めるファイルか.sql'), inputs: { ファイル: { 中身: facts } } }).出す物.保留;
+// ファイルの中を読まずに保留にするかは、決まり/まとめ.sql/読めるファイルか.sql が、読み方と、大きさなどの事実から決める。読めるときは null
+const unreadable = (facts) => judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/読めるファイルか.sql'), inputs: { ファイル: { 中身: facts } } }).出す物.保留;
 
-// 画面のファイルが 0 件のときに止まる文と終了コードは、決まり/画面のファイルの有無.sql が決める。止まらないときは undefined
-const noScreens = (count, project) => judgeSync({ rules: path.join(HERE, '決まり/画面のファイルの有無.sql'), inputs: { 画面: { 中身: { 数: count, プロジェクト: project } } } }).問題[0];
+// 画面のファイルが 0 件のときに止まる文と終了コードは、決まり/まとめ.sql/画面のファイルの有無.sql が決める。止まらないときは undefined
+const noScreens = (count, project) => judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/画面のファイルの有無.sql'), inputs: { 画面: { 中身: { 数: count, プロジェクト: project } } } }).問題[0];
 
 export function collect(project, startedAt) {
   const files = classify(project);
@@ -368,9 +368,9 @@ function main(argv) {
     writeInventory(inventoryFile, inv);
     const placesFile = path.join(tmp, PLACES_NAME);
     fs.writeFileSync(placesFile, JSON.stringify(inv.候補になりうる場所, null, 2) + '\n');
-    // 形の確かめの結果を受けて止まるかと、止まる文と、終了コードは、決まり/候補になりうる場所の一覧の形.sql が決める
+    // 形の確かめの結果を受けて止まるかと、止まる文と、終了コードは、決まり/まとめ.sql/候補になりうる場所の一覧の形.sql が決める
     const shape = checkShape(PLACES_SCHEMA, placesFile);
-    const { 問題: [bad] } = judgeSync({ rules: path.join(HERE, '決まり/候補になりうる場所の一覧の形.sql'), inputs: { 確かめ: { 中身: { code: shape.code, 名前: PLACES_NAME } } } });
+    const { 問題: [bad] } = judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/候補になりうる場所の一覧の形.sql'), inputs: { 確かめ: { 中身: { code: shape.code, 名前: PLACES_NAME } } } });
     if (bad) return stop(bad.終了, bad.理由.replace('{0}', () => shape.lines.slice(0, 3).join('、')), bad.直し方);
     process.stdout.write(JSON.stringify({ 画面のファイルの数: inv.調べた範囲.画面のファイルの数, 部品の総数: inv.部品.length, 文書の候補の総数: inv.文書の候補.length, 保留の数: inv.保留.length, 画面のファイル: inv.画面のファイル }) + '\n');
     return 0;

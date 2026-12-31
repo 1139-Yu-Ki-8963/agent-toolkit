@@ -34,7 +34,7 @@
         ]
       },
       {
-        "SQL": "../../共通/scripts/決まり/表の受け渡し.sql",
+        "SQL": "../../共通/scripts/決まり/まとめ.sql/表の受け渡し.sql",
         "渡す": {
           "動作": "読む",
           "パス": "{{planPath}}",
@@ -51,7 +51,7 @@
         "値": "{{受け.中身}}"
       },
       {
-        "SQL": "決まり/run-checks.sql",
+        "SQL": "決まり/まとめ.sql/run-checks.sql",
         "渡す": {
           "案": "{{案}}"
         }
@@ -92,7 +92,7 @@
         ]
       },
       {
-        "SQL": "../../共通/scripts/決まり/表の受け渡し.sql",
+        "SQL": "../../共通/scripts/決まり/まとめ.sql/表の受け渡し.sql",
         "渡す": {
           "動作": "読む",
           "パス": "{{pkgPath}}",
@@ -108,7 +108,7 @@
         "値": "{{受け.中身}}"
       },
       {
-        "SQL": "決まり/run-checks.sql",
+        "SQL": "決まり/まとめ.sql/run-checks.sql",
         "渡す": {
           "pkg": "{{pkg}}"
         }
@@ -131,7 +131,7 @@
             "結果": "r"
           },
           {
-            "SQL": "決まり/run-checks.sql",
+            "SQL": "決まり/まとめ.sql/run-checks.sql",
             "渡す": {
               "out": "{{r.出力}}",
               "err": "{{r.誤り出力}}",
@@ -224,7 +224,7 @@
     },
     "手順": [
       {
-        "SQL": "決まり/select-breaks-道.sql",
+        "SQL": "決まり/まとめ.sql/select-breaks-道.sql",
         "渡す": {
           "rest": "{{rest}}"
         }
@@ -256,7 +256,7 @@
         ]
       },
       {
-        "SQL": "../../共通/scripts/決まり/表の受け渡し.sql",
+        "SQL": "../../共通/scripts/決まり/まとめ.sql/表の受け渡し.sql",
         "渡す": {
           "動作": "読む",
           "パス": "{{list}}",
@@ -271,7 +271,7 @@
         "値": "{{受け.中身}}"
       },
       {
-        "SQL": "決まり/select-breaks-道.sql",
+        "SQL": "決まり/まとめ.sql/select-breaks-道.sql",
         "渡す": {
           "sarif": "{{sarif}}",
           "list": "{{list}}",
@@ -350,7 +350,7 @@
         "パス": "{{replyFile}}"
       },
       {
-        "SQL": "決まり/select-breaks-返事.sql",
+        "SQL": "決まり/まとめ.sql/select-breaks-返事.sql",
         "渡す": {
           "results": "{{results}}"
         }
@@ -386,7 +386,7 @@
         "呼ぶ": "../../共通/scripts/parse-reply.js",
         "関数": "judgeReply",
         "引数": [
-          "決まり/崩れの返事.sql",
+          "決まり/まとめ.sql/崩れの返事.sql",
           "{{text}}",
           {
             "版": "{{版}}",
@@ -396,7 +396,7 @@
         "結果": "got"
       },
       {
-        "SQL": "決まり/select-breaks-返事.sql",
+        "SQL": "決まり/まとめ.sql/select-breaks-返事.sql",
         "渡す": {
           "got": "{{got}}"
         }
@@ -428,7 +428,7 @@
             },
             "なら": [
               {
-                "SQL": "../../共通/scripts/決まり/表の受け渡し.sql",
+                "SQL": "../../共通/scripts/決まり/まとめ.sql/表の受け渡し.sql",
                 "渡す": {
                   "動作": "読む",
                   "パス": "{{keptFile}}",
@@ -449,7 +449,7 @@
         ]
       },
       {
-        "SQL": "../../共通/scripts/決まり/今の行.sql",
+        "SQL": "../../共通/scripts/決まり/まとめ.sql/今の行.sql",
         "渡す": {
           "results": "{{results}}",
           "project": "{{project}}",
@@ -482,7 +482,7 @@
         ]
       },
       {
-        "SQL": "決まり/select-breaks-返事.sql",
+        "SQL": "決まり/まとめ.sql/select-breaks-返事.sql",
         "渡す": {
           "pairs": "{{pairs}}"
         }
@@ -517,7 +517,7 @@
         ]
       },
       {
-        "SQL": "決まり/select-breaks.sql",
+        "SQL": "決まり/まとめ.sql/select-breaks.sql",
         "渡す": {
           "results": "{{results}}",
           "props": "{{props}}",
@@ -686,7 +686,7 @@
           ]
         },
         {
-          "SQL": "../../共通/scripts/決まり/表の受け渡し.sql",
+          "SQL": "../../共通/scripts/決まり/まとめ.sql/表の受け渡し.sql",
           "渡す": {
             "動作": "字",
             "パス": "{{書く先}}",
@@ -712,7 +712,7 @@
           ]
         },
         {
-          "SQL": "../../共通/scripts/決まり/表の受け渡し.sql",
+          "SQL": "../../共通/scripts/決まり/まとめ.sql/表の受け渡し.sql",
           "渡す": {
             "動作": "書いた",
             "パス": "{{書く先}}",

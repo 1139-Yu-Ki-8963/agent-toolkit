@@ -46,7 +46,7 @@ const overwriteLines = (stdout, json) => {
 
 // 前の版の lib/data.ts の移し方を step 5-13 が決めたときだけ、書くスクリプトに渡す
 const migration = (c) => { const f = c.tmpFile('前の版の data.ts の移し方.json'); return fs.existsSync(f) ? [`移し方=${f}`] : []; };
-const decisionArgs = (c) => ['決まり/write-prep-decision-files.sql', `決定=${c.file('準備のファイルの決定.json', '5-8')}`, `フォルダ:=${c.e2e}`, `種類:=${c.dbKind}`, `控え:=${c.tmpFile('この実行で書いたファイル.json')}`];
+const decisionArgs = (c) => ['決まり/まとめ.sql/write-prep-decision-files.sql', `決定=${c.file('準備のファイルの決定.json', '5-8')}`, `フォルダ:=${c.e2e}`, `種類:=${c.dbKind}`, `控え:=${c.tmpFile('この実行で書いたファイル.json')}`];
 const readTemplates = (c, r, j) => { if (j) { c.set('雛形から書いた準備のファイルの結果', j); mergeObject(c, j); } else compareLines(c, r.stdout); };
 
 export const STEPS = {
@@ -58,8 +58,8 @@ export const STEPS = {
   },
   '4-6': { script: 'test-env.mjs', args: (c) => ['node-version', c.nodeDir], next: { 0: '4-7' } },
   '4-7': {
-    script: '../../共通/scripts/shared/書き出す.mjs', name: '書き出す.mjs 決まり/check-users-env.sql',
-    args: (c) => ['決まり/check-users-env.sql', '--事実', '../../共通/scripts/環境の応答.mjs', '見る:=すべて', `e2e:=${c.e2e}`, `下書き=${c.file('準備情報.json', '4-1')}`],
+    script: '../../共通/scripts/shared/書き出す.mjs', name: '書き出す.mjs 決まり/まとめ.sql/check-users-env.sql',
+    args: (c) => ['決まり/まとめ.sql/check-users-env.sql', '--事実', '../../共通/scripts/環境の応答.mjs', '見る:=すべて', `e2e:=${c.e2e}`, `下書き=${c.file('準備情報.json', '4-1')}`],
     read: (c, r, j) => {
       if (!j) return;
       c.set('利用者の確かめの結果', j.users);

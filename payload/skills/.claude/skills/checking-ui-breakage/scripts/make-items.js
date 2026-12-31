@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: AI が書いた項目ごとの事実(items-facts.json)を 決まり/check-facts.sql で確かめ、型を最初の「はい」で決め、画面に出す名前を決め、ふだんの 1 行を取り、items.json(make-values.js が読む形)と、チャットに出す表示する値の一覧(items-list.md)を書く。
+// 目的: AI が書いた項目ごとの事実(items-facts.json)を 決まり/まとめ.sql/check-facts.sql で確かめ、型を最初の「はい」で決め、画面に出す名前を決め、ふだんの 1 行を取り、items.json(make-values.js が読む形)と、チャットに出す表示する値の一覧(items-list.md)を書く。
 // 引数: --tmp <一時フォルダ> [--target <target.json のパス>] [--base <根拠の基準のフォルダ>]。--keys を追加すると、ふだんの 1 行のキー(項目の候補)だけを、名前の文字の順に出す
 // 読むもの: <一時フォルダ> の items-facts.json、target.json、kit-rows.json、api-sample.json、probe.json、failure.json と根拠のファイル
 // 書くもの: <一時フォルダ> の items.json と items-list.md(--keys のときは書かず、標準出力に「項目の候補: <キー>」を、キーの文字の順に 1 行ずつ出す)
@@ -47,13 +47,13 @@ function decideType(type, isDb) {
   return '文字';
 }
 
-// 読み、行の配列、最初の行、決まらないの合否と止まる文も、決まり 決まり/check-normal-row.sql が決める。
-const judgeFacts = (段, facts) => judgeStage('決まり/check-normal-row.sql', 段, facts);
+// 読み、行の配列、最初の行、決まらないの合否と止まる文も、決まり 決まり/まとめ.sql/check-normal-row.sql が決める。
+const judgeFacts = (段, facts) => judgeStage('決まり/まとめ.sql/check-normal-row.sql', 段, facts);
 const unread = (名, 何, 誤り) => new Stop(judgeFacts('読めない', { 名, 何, 誤り }).bad.理由);
 // 値の型と並びの形だけが分かる値にする。深い入れ子は SQL の JSON の上限を超えるため。
 const shape = v => Array.isArray(v) ? [] : v !== null && typeof v === 'object' ? {} : typeof v === 'string' ? '' : v;
-// 止まる条件は、決まり 決まり/check-normal-row.sql が決める。stopIf は、先頭の問題の理由で止まる。
-const judge = (段, made, 道) => judgeSync({ rules: path.join(__dirname, '決まり/check-normal-row.sql'), inputs: { 段: { 値: 段 }, ...(道 === undefined ? {} : { 道: { 値: 道 } }) }, made });
+// 止まる条件は、決まり 決まり/まとめ.sql/check-normal-row.sql が決める。stopIf は、先頭の問題の理由で止まる。
+const judge = (段, made, 道) => judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/check-normal-row.sql'), inputs: { 段: { 値: 段 }, ...(道 === undefined ? {} : { 道: { 値: 道 } }) }, made });
 const stopIf = (段, made, 道) => { const p = judge(段, made, 道).問題[0]; if (p) throw new Stop(p.理由); };
 
 // ふだんのデータのファイルを vm で読み、行の配列を返す。
@@ -172,9 +172,9 @@ function listText(built, data, base) {
   return text + '\n**項目にしない見出し**\n\n' + others.join('\n\n') + '\n';
 }
 
-// 中止の表示(標準出力の「止まる:」の行と、実行者が中止の表示に写す「理由: 」と「ユーザーが次にすること: 」の行)と終了コードは、決まり 決まり/check-normal-row.sql が決める。ここは事実を渡して、返った字を書く。
+// 中止の表示(標準出力の「止まる:」の行と、実行者が中止の表示に写す「理由: 」と「ユーザーが次にすること: 」の行)と終了コードは、決まり 決まり/まとめ.sql/check-normal-row.sql が決める。ここは事実を渡して、返った字を書く。
 function halt(事実) {
-  const { 中止 } = judgeSync({ rules: path.join(__dirname, '決まり/check-normal-row.sql'), made: { 段: '中止', 事実 }, 守る: ['事実'] }).出す物;
+  const { 中止 } = judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/check-normal-row.sql'), made: { 段: '中止', 事実 }, 守る: ['事実'] }).出す物;
   process.stdout.write(中止.出力);
   process.stderr.write(中止.誤り);
   return 中止.終了;
@@ -217,7 +217,7 @@ function main(argv) {
   if (nested.length) return halt({ 種: '入れ子', 名: nested });
   // 決まりは、ふだんの 1 行の名前と型だけを使うので、字は空にして渡す。
   const line = JSON.stringify(row, (k, v) => (typeof v === 'string' ? '' : v));
-  const c = spawnSync(process.execPath, [path.join(__dirname, '../../共通/scripts/shared/書き出す.mjs'), path.join(__dirname, '決まり/check-facts.sql'), '種類:=items', '記入:=' + path.join(tmp, 'items-facts.json'), 'tmp:=' + tmp, 'base:=' + base, '道:=' + target.route, '行:=' + line], { encoding: 'utf8' });
+  const c = spawnSync(process.execPath, [path.join(__dirname, '../../共通/scripts/shared/書き出す.mjs'), path.join(__dirname, '決まり/まとめ.sql/check-facts.sql'), '種類:=items', '記入:=' + path.join(tmp, 'items-facts.json'), 'tmp:=' + tmp, 'base:=' + base, '道:=' + target.route, '行:=' + line], { encoding: 'utf8' });
   if (![0, 1, 6].includes(c.status)) throw new Error((c.stderr || '').split('\n')[0]);
   const lines = c.stdout.split('\n').filter(Boolean);
   // 外れと進展がないときは、終了コード 0 と頭の語の行で返し、items.json を書かない。

@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "仕分け結果.json の形",
-  "description": "決まり/classify-repeats.sql が、指摘の回の記録と書き戻しの記録から決めた、単位ごとの回数と状態。判断を頼む項目の閉じた選択肢(規則の候補、トークンの候補)も持つ。",
+  "description": "決まり/まとめ.sql/classify-repeats.sql が、指摘の回の記録と書き戻しの記録から決めた、単位ごとの回数と状態。判断を頼む項目の閉じた選択肢(規則の候補、トークンの候補)も持つ。",
   "type": "object",
   "additionalProperties": false,
   "required": [

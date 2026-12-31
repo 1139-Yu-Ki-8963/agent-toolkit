@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', '書き出す.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-test-data-plan-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-const rules = ['決まり/write-test-data-plan.sql', '--確かめ', '下書き=../references/テストデータの計画.schema.json:../references/準備の3つのJSON.sql'];
+const rules = ['決まり/まとめ.sql/write-test-data-plan.sql', '--確かめ', '下書き=../references/テストデータの計画.schema.json:../references/まとめ.sql/準備の3つのJSON.sql'];
 const run = (draft, dir, step, list, yes) => spawnSync(process.execPath, [script, ...rules, ...(draft ? [`下書き=${draft}`, `フォルダ:=${dir}`, `工程:=${step}`, `控え:=${list}`] : []), ...(yes ? ['yes:=1'] : [])], { encoding: 'utf8' });
 
 // 決まった形のテストデータの計画(架空のアプリ「注文の店」)。番号で、行のデータを変える

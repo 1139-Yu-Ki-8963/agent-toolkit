@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 計測の結果から、2 つの幅に出た同じずれを 1 件にまとめ、px の大きい順に判定する候補を決め、参考と、確かめていない状態を分けて書く
 // 引数: --tmp "<一時フォルダ>"
-// 読むもの: <一時フォルダ>/計測の結果.json、references/ の形のファイルと、../references/候補のまとめ.sql、../references/見つからない要素.sql、../references/止まる条件.sql
+// 読むもの: <一時フォルダ>/計測の結果.json、references/ の形のファイルと、../references/まとめ.sql/候補のまとめ.sql、../references/まとめ.sql/見つからない要素.sql、../references/まとめ.sql/止まる条件.sql
 // 書くもの: <一時フォルダ>/ずれの候補の一覧.json
 // 終了コード: 0 は、判定する候補が 1 件以上ある。6 は、判定する候補が 0 件。2 は呼び出しの誤りか、読めないファイル(標準エラーに「理由: 」と「ユーザーが次にすること: 」)
 import path from 'node:path';
@@ -38,7 +38,7 @@ export function mergeCandidates(screen) {
     }
   }
   const prints = [...found.keys()];
-  const { ずれ } = judgeSync({ rules: rulesOf('候補のまとめ.sql'), inputs: { 候補: { 中身: { 一覧: kinds.map((k) => ({ 組: prints.indexOf(k.指紋), 種類: k.種類 })) } } } }).出す物;
+  const { ずれ } = judgeSync({ rules: rulesOf('まとめ.sql/候補のまとめ.sql'), inputs: { 候補: { 中身: { 一覧: kinds.map((k) => ({ 組: prints.indexOf(k.指紋), 種類: k.種類 })) } } } }).出す物;
   for (const n of ずれ) found.get(prints[n]).種類 = 'ずれ';
   return [...found.values()];
 }
@@ -50,7 +50,7 @@ export function unseenOf(screen) {
   if (!screen.開けた) { add(`画面を測れなかった: ${screen.理由}`); return out; }
   for (const p of screen.開けなかった部品) add(`部品「${p.名前}」を開いた状態(幅 ${p.幅}px): ${p.理由}`);
   const lists = screen.測った状態.map((s) => s.見つからないセレクタ);
-  const { 番号 } = judgeSync({ rules: rulesOf('見つからない要素.sql'), inputs: { 状態: { 中身: { 列: lists.map((l) => l.map((x) => JSON.stringify(x))) } } } }).出す物;
+  const { 番号 } = judgeSync({ rules: rulesOf('まとめ.sql/見つからない要素.sql'), inputs: { 状態: { 中身: { 列: lists.map((l) => l.map((x) => JSON.stringify(x))) } } } }).出す物;
   for (const n of 番号) add(`記入した要素「${lists[0][n]}」が、画面に見つからない`);
   for (const s of screen.測った状態) for (const g of s.線が決まらない組) add(`容器「${g.容器}」の${g.組}(幅 ${s.幅}px): 2 つ以上の項目がそろう位置がなく、線を決められない`);
   return out;

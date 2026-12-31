@@ -1,7 +1,7 @@
 {
  "スクリプト": "../../../共通/scripts/shared/書き出す.mjs",
  "引数": [
-  "決まり/show-prep-result.sql",
+  "決まり/まとめ.sql/show-prep-result.sql",
   "一時:=<一時>/tmp"
  ],
  "見本": {},
@@ -105,7 +105,7 @@
     }
    },
    "引数": [
-    "決まり/show-prep-result.sql",
+    "決まり/まとめ.sql/show-prep-result.sql",
     "一時:=<一時>/tmp",
     "伏せ漏れ:=[\"伏せ漏れ: src/seed.ts:12\"]"
    ],
@@ -152,7 +152,7 @@
     }
    },
    "引数": [
-    "決まり/show-prep-result.sql",
+    "決まり/まとめ.sql/show-prep-result.sql",
     "一時:=<一時>/tmp",
     "前の形の一式の移す手順:={\"前の形の一式\":\"ある\",\"古い名前のファイル\":\"ある\",\"移す手順\":[\"準備情報.json を info/準備情報.json に移す\",\"info/記録-土台.md を info/記録.json に移す\"]}"
    ],
@@ -200,7 +200,7 @@
     }
    },
    "引数": [
-    "決まり/show-prep-result.sql",
+    "決まり/まとめ.sql/show-prep-result.sql",
     "一時:=<一時>/tmp",
     "前の形の一式の移す手順:={\"前の形の一式\":\"ない\",\"古い名前のファイル\":\"ある\",\"移す手順\":[\"lib/準備の確かめ-土台.e2e.ts を lib/準備の確かめ.e2e.ts に移す\"]}"
    ],
@@ -289,7 +289,7 @@
   {
    "名": "一時フォルダを渡さないと 2",
    "引数": [
-    "決まり/show-prep-result.sql"
+    "決まり/まとめ.sql/show-prep-result.sql"
    ],
    "終了": 2,
    "出る": [
@@ -329,7 +329,7 @@
     }
    },
    "引数": [
-    "決まり/show-prep-result.sql",
+    "決まり/まとめ.sql/show-prep-result.sql",
     "一時:=<一時>/tmp",
     "伏せ漏れ:=[こわれた"
    ],

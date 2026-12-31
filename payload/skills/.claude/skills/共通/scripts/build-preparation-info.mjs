@@ -50,15 +50,15 @@ export function resolveRef(node) {
   }
   return node;
 }
-// 準備情報の値を SCHEMA で確かめ、合わない欄の行と、決まり 決まり/準備情報の決まり.sql の外れの行の配列を返す(合うときは空の配列)
+// 準備情報の値を SCHEMA で確かめ、合わない欄の行と、決まり 決まり/まとめ.sql/準備情報の決まり.sql の外れの行の配列を返す(合うときは空の配列)
 export function validate(data) {
-  const { 外れ, 流せない } = judgeSync({ rules: fileURLToPath(new URL('./決まり/準備情報の決まり.sql', スキル.anchor())), inputs: { 準備情報: { 中身: data } } }).出す物;
+  const { 外れ, 流せない } = judgeSync({ rules: fileURLToPath(new URL('./決まり/まとめ.sql/準備情報の決まり.sql', スキル.anchor())), inputs: { 準備情報: { 中身: data } } }).出す物;
   if (流せない !== null) throw new Error(流せない);
   return 外れ;
 }
 
-// 読めないとき、外れがあるとき、呼ぶ子が終わったときの、止まるか、終了コード、文と、前の番号を引き継ぐかは、決まり 決まり/準備情報の止まり.sql が決める
-const stopOf = (材料) => judgeSync({ rules: fileURLToPath(new URL('./決まり/準備情報の止まり.sql', import.meta.url)), inputs: { 材料: { 中身: 材料 } } }).出す物.止まり;
+// 読めないとき、外れがあるとき、呼ぶ子が終わったときの、止まるか、終了コード、文と、前の番号を引き継ぐかは、決まり 決まり/まとめ.sql/準備情報の止まり.sql が決める
+const stopOf = (材料) => judgeSync({ rules: fileURLToPath(new URL('./決まり/まとめ.sql/準備情報の止まり.sql', import.meta.url)), inputs: { 材料: { 中身: 材料 } } }).出す物.止まり;
 const halt = (材料) => {
   const { 行, 終了 } = stopOf(材料);
   for (const l of 行) console.error(l);
@@ -510,8 +510,8 @@ function writeFlow(redraft, args) {
   // 比べた結果の行は「同じ: <パス>」の形なので、頭の語とパスに分ける
   const lines = cmp.stdout.split('\n');
   const compared = lines.filter((l) => /^(同じ|違う|ない): /.test(l)).map((l) => ({ state: l.slice(0, l.indexOf(': ')), path: l.slice(l.indexOf(': ') + 2) }));
-  // 上書きを止めるかは、決まり/上書きの止まり.sql が決める。パスは SQL を通すと字が変わることがあるので、ここで入れる
-  const held = judgeSync({ rules: fileURLToPath(new URL('./決まり/上書きの止まり.sql', import.meta.url)), inputs: { 比べ: { 中身: { 上書き可: overwrite, 頭: '上書きするパス', 行: compared.map((c) => ({ 状態: c.state, 書いた: written.includes(resolve(c.path)) })) } } } }).問題;
+  // 上書きを止めるかは、決まり/まとめ.sql/上書きの止まり.sql が決める。パスは SQL を通すと字が変わることがあるので、ここで入れる
+  const held = judgeSync({ rules: fileURLToPath(new URL('./決まり/まとめ.sql/上書きの止まり.sql', import.meta.url)), inputs: { 比べ: { 中身: { 上書き可: overwrite, 頭: '上書きするパス', 行: compared.map((c) => ({ 状態: c.state, 書いた: written.includes(resolve(c.path)) })) } } } }).問題;
   if (held.length > 0) { for (const p of held) console.log(p.理由.replace('{パス}', () => compared[Number(p.場所)].path)); process.exit(held[0].終了); }
   const info = join(e2e, 'info', '準備情報.json');
   const html = join(e2e, 'reports', '準備情報.html');
@@ -569,8 +569,8 @@ async function main() {
     umdSource = readFileSync(umd, 'utf8');
   } catch (e) { console.error(`呼び出しの誤り: ${tools}/node_modules の eta か minisearch を読めない(${e.message})。直し方: 中止せずに、AI が、step 1-3 で入れてよいかを 1 回だけ聞き、入れるなら step 1-4 で AI が入れて、同じコマンドを実行し直して続ける`); process.exit(2); }
 
-  // 警告の行(空の字の欄、ない根拠のファイル、行の数を超える根拠の行、行き先がない ref)は、決まり 決まり/準備情報の警告.sql が決める。相対パスは、リポジトリ(e2e のフォルダの親)の下から探す
-  const warnings = judgeSync({ rules: fileURLToPath(new URL('./決まり/準備情報の警告.sql', import.meta.url)), base: join(e2e, '..'), inputs: { 準備情報: { 中身: data }, 空の欄: { 中身: { filled: empty.filled, none: empty.none } } } }).出す物.警告;
+  // 警告の行(空の字の欄、ない根拠のファイル、行の数を超える根拠の行、行き先がない ref)は、決まり 決まり/まとめ.sql/準備情報の警告.sql が決める。相対パスは、リポジトリ(e2e のフォルダの親)の下から探す
+  const warnings = judgeSync({ rules: fileURLToPath(new URL('./決まり/まとめ.sql/準備情報の警告.sql', import.meta.url)), base: join(e2e, '..'), inputs: { 準備情報: { 中身: data }, 空の欄: { 中身: { filled: empty.filled, none: empty.none } } } }).出す物.警告;
 
   const slugOf = Object.fromEntries(CATS);
   const groupOf = Object.fromEntries(GROUPS.flatMap((g) => g.categories.map((c) => [c, g.label])));
@@ -609,12 +609,12 @@ async function main() {
   });
   const out = join(e2e, 'reports', '準備情報.html');
   if (compare) {
-    // 準備情報.json は、識別と番号のほかの値を比べ(識別と番号がない前の形のファイルは、次に書くときに補う)、HTML は、作る字を比べる。「同じ」「違う」「ない」は、決まり 決まり/準備情報の比べ.sql が決める
+    // 準備情報.json は、識別と番号のほかの値を比べ(識別と番号がない前の形のファイルは、次に書くときに補う)、HTML は、作る字を比べる。「同じ」「違う」「ない」は、決まり 決まり/まとめ.sql/準備情報の比べ.sql が決める
     const now = (p) => (existsSync(p) ? readFileSync(p, 'utf8') : null);
     const numbered = (t) => { try { const v = JSON.parse(t); return [JSON.stringify(numberItems(v, v)), JSON.stringify(numberItems(data, v))]; } catch { return null; } };
     const j = now(info);
     const material = { json: { 道: info, ある: j !== null, 組: j === null ? null : numbered(j) }, html: { 道: out, 今: now(out), 作る: html } };
-    for (const l of judgeSync({ rules: fileURLToPath(new URL('./決まり/準備情報の比べ.sql', import.meta.url)), inputs: { 材料: { 中身: material } } }).出す物.行) console.log(l);
+    for (const l of judgeSync({ rules: fileURLToPath(new URL('./決まり/まとめ.sql/準備情報の比べ.sql', import.meta.url)), inputs: { 材料: { 中身: material } } }).出す物.行) console.log(l);
     for (const w of warnings) console.log(`警告: ${w}`);
     return;
   }

@@ -17,7 +17,7 @@ const SKILL = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..'
 const empty = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'no-tools-'));
 after(() => fs.rmSync(empty, { recursive: true, force: true }));
 process.env.SKILL_DATA_CHECK_TOOLS = empty;
-const rules = (name) => path.join(SKILL, 'scripts', '決まり', `${name}.sql`);
+const rules = (name) => path.join(SKILL, 'scripts', '決まり', `まとめ.sql/${name}.sql`);
 
 const shape = (名) => judgeSync({ rules: rules('書いた JSON の形'), inputs: { 名: { 値: 名 }, 道: { 値: 'a.json' }, 次: { 値: '書き直す' }, 中身: { 中身: {} } } }).問題[0];
 

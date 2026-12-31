@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 決まり/検査の一覧.sql が、検査する md の一覧とレポートのパスを決め、対象も md もないときと、出力先がフォルダでないときに、決めた終了コードで終わるかを確かめる。出力先を渡さずに、検査対象だけを確かめられるかも見る。
+// 目的: 決まり/まとめ.sql/検査の一覧.sql が、検査する md の一覧とレポートのパスを決め、対象も md もないときと、出力先がフォルダでないときに、決めた終了コードで終わるかを確かめる。出力先を渡さずに、検査対象だけを確かめられるかも見る。
 // 引数: なし
 // 読むもの: なし
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', '書き出す.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'list-targets-'));
-const run = (target, out) => spawnSync(process.execPath, [script, '決まり/検査の一覧.sql', `対象:=${target}`, `出力先:=${out}`], { encoding: 'utf8' });
+const run = (target, out) => spawnSync(process.execPath, [script, '決まり/まとめ.sql/検査の一覧.sql', `対象:=${target}`, `出力先:=${out}`], { encoding: 'utf8' });
 const put = (rel) => { const p = path.join(tmp, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, 'x'); return p; };
 try {
   const docs = path.join(tmp, 'docs'); const out = path.join(tmp, 'out');
@@ -39,7 +39,7 @@ try {
   assert.equal(run('', out).status, 2, '空の引数');
   assert.equal(run(b, '').status, 2, '空の出力先');
   // 出力先を聞く前は、対象だけを渡す(step 2-2)
-  const only = (target) => spawnSync(process.execPath, [script, '決まり/検査の一覧.sql', `対象:=${target}`], { encoding: 'utf8' });
+  const only = (target) => spawnSync(process.execPath, [script, '決まり/まとめ.sql/検査の一覧.sql', `対象:=${target}`], { encoding: 'utf8' });
   const first = only(docs); assert.equal(first.status, 0, first.stderr);
   assert.deepEqual(JSON.parse(first.stdout), { 'md の一覧': [b, a] }, '出力先がないときは、md の一覧だけを出す');
   for (const [target, title] of [[path.join(tmp, 'ない'), 'ない検査対象'], [path.join(tmp, 'empty'), 'md のないフォルダ'], [txt, 'md でないファイル']]) { const r = only(target); assert.equal(r.status, 3, `出力先なし: ${title}`); assert.match(r.stderr, /検査対象/, `出力先なし: ${title} の理由`); }

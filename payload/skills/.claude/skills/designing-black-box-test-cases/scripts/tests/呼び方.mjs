@@ -27,13 +27,13 @@ const report = (args) => {
     else pos.push(a);
   }
   const [json, html, check, ...extra] = pos;
-  return ['決まり/チャットの報告.sql', ...file('元', json), ...value('HTML', html), ...value('確かめ', check), ...extra, ...out];
+  return ['決まり/まとめ.sql/チャットの報告.sql', ...file('元', json), ...value('HTML', html), ...value('確かめ', check), ...extra, ...out];
 };
 const forms = {
   'show-report.mjs': report,
-  'places-to-headings.mjs': ([json, root, flag, kind, ...extra]) => ['決まり/置き場の見出し.sql', ...file('元', json), ...value('作業', root), ...(flag === '--kind' ? value('種類', kind) : flag ? [flag] : []), ...extra],
-  'make-case-table.mjs': ([src, out, ...extra]) => ['決まり/テストケースの表.sql', ...file('元', src), ...value('表', out), ...extra],
-  'scenario-headings.mjs': ([src, out, ...extra]) => ['決まり/見出しの分け方.sql', ...file('元', src), ...value('出力', out), ...extra],
+  'places-to-headings.mjs': ([json, root, flag, kind, ...extra]) => ['決まり/まとめ.sql/置き場の見出し.sql', ...file('元', json), ...value('作業', root), ...(flag === '--kind' ? value('種類', kind) : flag ? [flag] : []), ...extra],
+  'make-case-table.mjs': ([src, out, ...extra]) => ['決まり/まとめ.sql/テストケースの表.sql', ...file('元', src), ...value('表', out), ...extra],
+  'scenario-headings.mjs': ([src, out, ...extra]) => ['決まり/まとめ.sql/見出しの分け方.sql', ...file('元', src), ...value('出力', out), ...extra],
 };
 
 // 元の名前の呼び出しは、書き出す.mjs の引数にする。ほかの名前は、そのまま返す
@@ -47,17 +47,17 @@ const judged = (rules, inputs) => {
   const r = judgeSync({ rules: path.join(SCRIPTS, '決まり', rules), inputs: { ...Object.fromEntries(Object.entries(inputs).map(([k, v]) => [k, { 中身: v }])), スキルのフォルダ: { 値: path.dirname(path.resolve(SCRIPTS)) } } });
   return r.出す物;
 };
-export const validate = (obj) => judged('シナリオの確かめ.sql', { 元: obj }).行;
-export const pickBaseRoute = (S) => judged('基本の経路.sql', { 元: S }).書く[0].json;
+export const validate = (obj) => judged('まとめ.sql/シナリオの確かめ.sql', { 元: obj }).行;
+export const pickBaseRoute = (S) => judged('まとめ.sql/基本の経路.sql', { 元: S }).書く[0].json;
 export const check = (obj, scenarioObj, only) => {
   const inputs = { 元: { 中身: obj }, ...(scenarioObj ? { シ: { 中身: scenarioObj } } : {}), ...(only === undefined ? {} : { 只: { 値: only.join(',') } }), スキルのフォルダ: { 値: path.dirname(path.resolve(SCRIPTS)) } };
-  return judgeSync({ rules: path.join(SCRIPTS, '決まり', 'つながりと単位.sql'), inputs }).出す物.行;
+  return judgeSync({ rules: path.join(SCRIPTS, '決まり', 'まとめ.sql/つながりと単位.sql'), inputs }).出す物.行;
 };
 // 元の名前の呼び出し(check-scenarios-json.js、take-scenario-parts.js、check-scenario-links.js、pick-base-route.js)を、SKILL.md の step の引数の形にする
 const SCHEMA = 'references/シナリオの JSON の形.schema.json';
-const shape = (name) => ['--確かめ', `${name}=../${SCHEMA}:決まり/形だけ.sql`];
-forms['check-scenarios-json.js'] = ([json, root, ...extra]) => ['決まり/シナリオの確かめ.sql', ...shape('元'), ...file('元', json), ...value('作業', root), ...extra];
-forms['pick-base-route.js'] = ([json, out, ...extra]) => ['決まり/基本の経路.sql', ...file('元', json), ...value('出力', out), ...extra];
+const shape = (name) => ['--確かめ', `${name}=../${SCHEMA}:決まり/まとめ.sql/形だけ.sql`];
+forms['check-scenarios-json.js'] = ([json, root, ...extra]) => ['決まり/まとめ.sql/シナリオの確かめ.sql', ...shape('元'), ...file('元', json), ...value('作業', root), ...extra];
+forms['pick-base-route.js'] = ([json, out, ...extra]) => ['決まり/まとめ.sql/基本の経路.sql', ...file('元', json), ...value('出力', out), ...extra];
 forms['take-scenario-parts.js'] = (args) => {
   const pos = [], out = [];
   for (let i = 0; i < args.length; i++) {
@@ -66,10 +66,10 @@ forms['take-scenario-parts.js'] = (args) => {
     else pos.push(args[i]);
   }
   const [json, part, ...extra] = pos;
-  return ['決まり/シナリオの部分.sql', ...shape('元'), ...file('元', json), ...value('部分', part), ...extra, ...out];
+  return ['決まり/まとめ.sql/シナリオの部分.sql', ...shape('元'), ...file('元', json), ...value('部分', part), ...extra, ...out];
 };
 forms['check-scenario-links.js'] = ([json, flag, only, ...extra]) => {
   let scenario;
   try { const j = JSON.parse(fs.readFileSync(json, 'utf8')); if (j && j['工程'] !== '単体' && typeof j['シナリオのファイル'] === 'string' && j['シナリオのファイル']) scenario = path.join(path.dirname(path.resolve(json)), j['シナリオのファイル']); } catch { /* 読めないときは、決まりが理由を出す */ }
-  return ['決まり/つながりと単位.sql', ...shape('シ'), ...file('元', json), ...file('シ', scenario), ...(flag === '--only' ? value('只', only ?? '') : flag ? [flag] : []), ...extra];
+  return ['決まり/まとめ.sql/つながりと単位.sql', ...shape('シ'), ...file('元', json), ...file('シ', scenario), ...(flag === '--only' ? value('只', only ?? '') : flag ? [flag] : []), ...extra];
 };

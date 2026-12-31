@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 販売と在庫の 2 ドメイン、受注、出荷、返品、棚卸の 4 業務を持つ架空のシナリオの JSON を入力にして、take-scenario-parts.js、write-test-cases-json.js、check-scenario-links.js、render-html.js、仕様書の確かめ を順に流し、テストケースの JSON にシナリオの配列が無いこと、すべてのテストケースがシナリオの ID と業務を持つこと、HTML の業務とシナリオの 2 段の絞り込みが結果の絞り込みと組み合わせて効くこと、幅 1280px と 375px の確かめが通ること、どの HTML にも単体・結合・総合の切り替えが無いことを確かめる。
 // 引数: なし(node --test で実行する)
-// 読むもの: ../take-scenario-parts.js、../write-test-cases-json.js、../check-scenario-links.js、../render-html.js、../決まり/仕様書の確かめ.sql、../仕様書をブラウザで測る.js、./scenario-fixtures.js、./pipeline-helpers.js、./visual-check.mjs、../../samples/*.html、../../guide.html
+// 読むもの: ../take-scenario-parts.js、../write-test-cases-json.js、../check-scenario-links.js、../render-html.js、../決まり/まとめ.sql/仕様書の確かめ.sql、../仕様書をブラウザで測る.js、./scenario-fixtures.js、./pipeline-helpers.js、./visual-check.mjs、../../samples/*.html、../../guide.html
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて合格か、ブラウザを起動できないので飛ばした(飛ばしたことは標準出力に「飛ばした」と出す)。0 でないときは不合格がある
 // 流し方: node --test scripts/tests/render-html-pipeline.test.mjs(ブラウザの起動はサンドボックスの外で行う。NODE_PATH に playwright の置き場を入れる)

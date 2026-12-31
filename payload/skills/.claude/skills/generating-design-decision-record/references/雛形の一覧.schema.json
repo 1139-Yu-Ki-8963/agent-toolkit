@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "雛形の一覧の形",
-  "description": "../共通/assets/雛形の一覧.json の形。DESIGN.md の雛形にするデザインシステムの、配布の ZIP とトップの URL の見分け方と、雛形のファイルの名前を持つ。ZIP の名前が ZIP の名前の形に合うことは、scripts/決まり/decide-rule-source.sql が確かめる",
+  "description": "../共通/assets/雛形の一覧.json の形。DESIGN.md の雛形にするデザインシステムの、配布の ZIP とトップの URL の見分け方と、雛形のファイルの名前を持つ。ZIP の名前が ZIP の名前の形に合うことは、scripts/決まり/まとめ.sql/decide-rule-source.sql が確かめる",
   "type": "object",
   "additionalProperties": false,
   "required": [

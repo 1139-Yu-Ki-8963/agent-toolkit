@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: テストの架空の入力(DESIGN.md、レビュアー 2 人の返り値)で、merge-findings.js、compare-findings.mjs、references/一覧を書く.sql、references/案を並べる.sql、references/勧める案を足す.sql、scripts/決まり/一覧の画面.json、references/調べ終わりの文.sql を、本物の順に流し、指摘の一覧.json(SARIF 2.1.0)と指摘の一覧.html と調べ終わりの文の見本を書く(見本を作るコマンド)。同じ入力からは、いつも同じ中身を書く(一時フォルダのパスは、見本の中で /work/my-app と /work/ui-check-results/my-app/2026-12-04-1030 に置き換える)
+// 目的: テストの架空の入力(DESIGN.md、レビュアー 2 人の返り値)で、merge-findings.js、compare-findings.mjs、references/まとめ.sql/一覧を書く.sql、references/まとめ.sql/案を並べる.sql、references/まとめ.sql/勧める案を足す.sql、scripts/決まり/一覧の画面.json、references/まとめ.sql/調べ終わりの文.sql を、本物の順に流し、指摘の一覧.json(SARIF 2.1.0)と指摘の一覧.html と調べ終わりの文の見本を書く(見本を作るコマンド)。同じ入力からは、いつも同じ中身を書く(一時フォルダのパスは、見本の中で /work/my-app と /work/ui-check-results/my-app/2026-12-04-1030 に置き換える)
 // 引数: "<見本のフォルダ>"
 // 読むもの: 同じフォルダのスクリプト
 // 書くもの: <見本のフォルダ>/指摘の一覧.json、<見本のフォルダ>/指摘の一覧.html、<見本のフォルダ>/調べ終わりの文.txt。環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -82,15 +82,15 @@ try {
   must(node('read-design-md.mjs', path.join(proj, 'DESIGN.md'), path.join(tmp, 'DESIGN.mdの規則の一覧.json')), 'read-design-md.mjs');
   must(node('merge-findings.js', '--design', path.join(proj, 'DESIGN.md'), '--root', proj, '--out', path.join(tmp, 'まとめた指摘.json'), '--dropped', path.join(tmp, '外した指摘.json'), path.join(tmp, '照合', '1-1.json'), path.join(tmp, '照合', '1-2.json')), 'merge-findings.js');
   must(node('compare-findings.mjs', tmp), 'compare-findings.mjs');
-  const listShape = (n) => `../references/${n}.schema.json:../references/確かめるだけ.sql`;
+  const listShape = (n) => `../references/${n}.schema.json:../references/まとめ.sql/確かめるだけ.sql`;
   const listFiles = [['入力', '確定した入力'], ['突き合わせ', '突き合わせた結果'], ['組', '画面のファイルと当てる節の組'], ['設計の規則', 'DESIGN.mdの規則の一覧'], ['外した', '外した指摘'], ['決まらない', '決まらなかった箇所'], ['測った', '測った値']];
-  must(node('../../共通/scripts/shared/書き出す.mjs', '../references/一覧を書く.sql', ...listFiles.flatMap(([n, f]) => ['--確かめ', `${n}=${listShape(f)}`]), '--事実', 'list-sarif.mjs', `一時:=${tmp}`, ...listFiles.map(([n, f]) => `${n}=${path.join(tmp, `${f}.json`)}`)), '一覧を書く.sql');
-  must(node('../../共通/scripts/shared/書き出す.mjs', '../references/案を並べる.sql', '--確かめ', `指摘=${listShape('一覧の指摘')}`, '--確かめ', `変数=${listShape('CSSの変数')}`, `指摘=${path.join(tmp, '一覧の指摘.json')}`, `変数=${path.join(tmp, 'CSSの変数.json')}`, `設計:=${path.join(proj, 'DESIGN.md')}`, `先:=${path.join(tmp, '勧める案.json')}`), '案を並べる.sql');
-  const shape = (n) => `../references/${n}.schema.json:../references/確かめるだけ.sql`;
-  must(node('../../共通/scripts/shared/書き出す.mjs', '../references/勧める案を足す.sql', '--確かめ', `入力=${shape('確定した入力')}`, '--確かめ', `規則=${shape('DESIGN.mdの規則の一覧')}`, '--確かめ', `案=${shape('勧める案')}`, '--確かめ', `一覧=${shape('指摘の一覧')}`, `一時:=${tmp}`, `入力=${path.join(tmp, '確定した入力.json')}`, `規則=${path.join(tmp, 'DESIGN.mdの規則の一覧.json')}`, `案=${path.join(tmp, '勧める案.json')}`, `一覧=${path.join(results, '指摘の一覧.json')}`), '勧める案を足す.sql');
+  must(node('../../共通/scripts/shared/書き出す.mjs', '../references/まとめ.sql/一覧を書く.sql', ...listFiles.flatMap(([n, f]) => ['--確かめ', `${n}=${listShape(f)}`]), '--事実', 'list-sarif.mjs', `一時:=${tmp}`, ...listFiles.map(([n, f]) => `${n}=${path.join(tmp, `${f}.json`)}`)), 'まとめ.sql/一覧を書く.sql');
+  must(node('../../共通/scripts/shared/書き出す.mjs', '../references/まとめ.sql/案を並べる.sql', '--確かめ', `指摘=${listShape('一覧の指摘')}`, '--確かめ', `変数=${listShape('CSSの変数')}`, `指摘=${path.join(tmp, '一覧の指摘.json')}`, `変数=${path.join(tmp, 'CSSの変数.json')}`, `設計:=${path.join(proj, 'DESIGN.md')}`, `先:=${path.join(tmp, '勧める案.json')}`), 'まとめ.sql/案を並べる.sql');
+  const shape = (n) => `../references/${n}.schema.json:../references/まとめ.sql/確かめるだけ.sql`;
+  must(node('../../共通/scripts/shared/書き出す.mjs', '../references/まとめ.sql/勧める案を足す.sql', '--確かめ', `入力=${shape('確定した入力')}`, '--確かめ', `規則=${shape('DESIGN.mdの規則の一覧')}`, '--確かめ', `案=${shape('勧める案')}`, '--確かめ', `一覧=${shape('指摘の一覧')}`, `一時:=${tmp}`, `入力=${path.join(tmp, '確定した入力.json')}`, `規則=${path.join(tmp, 'DESIGN.mdの規則の一覧.json')}`, `案=${path.join(tmp, '勧める案.json')}`, `一覧=${path.join(results, '指摘の一覧.json')}`), 'まとめ.sql/勧める案を足す.sql');
   const screen = path.join(path.dirname(fileURLToPath(import.meta.url)), '決まり/一覧の画面.json');
   must(node('../../共通/scripts/shared/HTMLを作る.mjs', screen, screen, path.join(results, '指摘の一覧.html'), `一時:=${tmp}`, '--yes'), 'HTMLを作る.mjs');
-  const shown = must(node('../../共通/scripts/shared/書き出す.mjs', '../references/調べ終わりの文.sql', `一時:=${tmp}`), '調べ終わりの文.sql');
+  const shown = must(node('../../共通/scripts/shared/書き出す.mjs', '../references/まとめ.sql/調べ終わりの文.sql', `一時:=${tmp}`), 'まとめ.sql/調べ終わりの文.sql');
   // 一時フォルダのパスは実行のたびに変わり、見本が毎回違う中身になるため、決まったパスに置き換える
   const fix = (text) => text.split(results).join('/work/ui-check-results/my-app/2026-12-04-1030').split(proj).join('/work/my-app').split(tmp).join('/work');
   const json = fix(fs.readFileSync(path.join(results, '指摘の一覧.json'), 'utf8'));

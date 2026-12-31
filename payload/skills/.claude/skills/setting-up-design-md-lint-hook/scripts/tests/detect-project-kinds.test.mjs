@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 目的: 決まり/detect-project-kinds.sql が、拡張子と package.json から種類と Tailwind の版を決めることを確かめる
+// 目的: 決まり/まとめ.sql/detect-project-kinds.sql が、拡張子と package.json から種類と Tailwind の版を決めることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: scripts/決まり/detect-project-kinds.sql、../共通/scripts/shared/書き出す.mjs
+// 読むもの: scripts/決まり/まとめ.sql/detect-project-kinds.sql、../共通/scripts/shared/書き出す.mjs
 // 書くもの: $TMPDIR の下の一時フォルダ(終わりに消す)
 // 終了コード: 0 は全件合格、1 は不合格あり
 import '../../../共通/scripts/tests/テストの準備.js';
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', '書き出す.mjs');
-const call = (d, out) => spawnSync(process.execPath, [SCRIPT, '決まり/detect-project-kinds.sql', `プロジェクト:=${d}`, `出力:=${out}`], { encoding: 'utf8' });
+const call = (d, out) => spawnSync(process.execPath, [SCRIPT, '決まり/まとめ.sql/detect-project-kinds.sql', `プロジェクト:=${d}`, `出力:=${out}`], { encoding: 'utf8' });
 const detect = (d) => {
   const r = call(d, path.join(d, 'o.json'));
   assert.equal(r.status, 0, r.stderr);

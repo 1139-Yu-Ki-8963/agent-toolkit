@@ -9,15 +9,15 @@
 //         node make-db-tests.js --clean --kit <準備の一式のフォルダ>
 //         node make-db-tests.js --plan-only --tmp <一時フォルダ> --kit <準備の一式のフォルダ>
 //         node make-db-tests.js --verify --tmp <一時フォルダ> --kit <準備の一式のフォルダ>
-// 入力: <一時フォルダ>/kit.json(形は references/kit.schema.json。決まり/check-facts.sql が確かめる)、<一時フォルダ>/kit-db.json(形は references/kit-db.schema.json。決まり/check-facts.sql が確かめる。DB のサービスの名前、子の表と親の表と結ぶ列と主キー、ログインした人に結ぶ列 login。
-//       決まり/check-facts.sql の確かめの前に、根拠のファイルが secrets/ の下か .env のファイルのときは、ファイルを読まずに外れにする。決まり/check-facts.sql の確かめに追加して、login の引用が列の名前とその人の値を含むか(login が lookup を持つときは、valueEvidence の引用が where のすべての値を含むか。値が語「ログインする利用者の ID」の列は、値の代わりに列の名前を含むかを見て、pick がその列でないことと、新しい形の一式の lib/users.mjs が credentialsFromSecrets を持つことも確かめる。表と列が listColumns にあるかは、テストを実行するときに共通の部品が確かめる)、parent の引用が親の表の名前を含み、その根拠のファイルが子の表の名前を含むか(スキーマ付きの名前は表の名前の部分で照らす)、
-//       filterColumn が kit.json の filter の有無と合うか、表が子の表か親の表か、引用が列の名前と比べる式を含み、根拠のファイルが子の表の名前を含むかを確かめる。login.column が parent.joinColumn と同じときは終了コード 2 で止まる。child と parent の一意の列 unique は、根拠の行を 決まり/check-facts.sql が確かめる)、
+// 入力: <一時フォルダ>/kit.json(形は references/kit.schema.json。決まり/まとめ.sql/check-facts.sql が確かめる)、<一時フォルダ>/kit-db.json(形は references/kit-db.schema.json。決まり/まとめ.sql/check-facts.sql が確かめる。DB のサービスの名前、子の表と親の表と結ぶ列と主キー、ログインした人に結ぶ列 login。
+//       決まり/まとめ.sql/check-facts.sql の確かめの前に、根拠のファイルが secrets/ の下か .env のファイルのときは、ファイルを読まずに外れにする。決まり/まとめ.sql/check-facts.sql の確かめに追加して、login の引用が列の名前とその人の値を含むか(login が lookup を持つときは、valueEvidence の引用が where のすべての値を含むか。値が語「ログインする利用者の ID」の列は、値の代わりに列の名前を含むかを見て、pick がその列でないことと、新しい形の一式の lib/users.mjs が credentialsFromSecrets を持つことも確かめる。表と列が listColumns にあるかは、テストを実行するときに共通の部品が確かめる)、parent の引用が親の表の名前を含み、その根拠のファイルが子の表の名前を含むか(スキーマ付きの名前は表の名前の部分で照らす)、
+//       filterColumn が kit.json の filter の有無と合うか、表が子の表か親の表か、引用が列の名前と比べる式を含み、根拠のファイルが子の表の名前を含むかを確かめる。login.column が parent.joinColumn と同じときは終了コード 2 で止まる。child と parent の一意の列 unique は、根拠の行を 決まり/まとめ.sql/check-facts.sql が確かめる)、
 //       項目が決まったあと(items.json か values.json があるとき)は、<一時フォルダ>/kit-rows.json の marks(目印の列の候補)がすべて項目の列か空で、ふだんの 1 行が主キーの列を持たない(主キーの控えも使えない)ときに、終了コード 0 と「回す: 調べて合わせる」の行で調べて合わせるに回し、項目でない一意の列の連番の桁が 3 に足りないときに、終了コード 2 で止まる(markStop)、
 //       <一時フォルダ>/items.json、<一時フォルダ>/values.json、<一時フォルダ>/target.json(あるものは JSON として読めるかだけを確かめる)。雛形は assets/ の下のファイル(e2e.config.ts、auth.setup.e2e.ts、worst-case-lib.ts、normal-row.e2e.ts、measure.e2e.ts、photos.e2e.ts、probe.e2e.ts、adapter.ts)。
 // 出力: <準備の一式>/work/worst-case/ の e2e.config.ts、auth.setup.e2e.ts、worst-case-lib.ts、normal-row.e2e.ts、measure.e2e.ts、photos.e2e.ts、probe.e2e.ts、adapter.ts と、<一時フォルダ>/db-run.json(実行する 4 つのコマンド)。標準出力に「書いた:」で始まる行。
 //       adapter.ts は、<一時フォルダ>/adapter.ts(前の実行で合格したアダプタ)があるときはそれを写し、ないときは雛形の何もしない形を書く。
 //       --verify は、測る前に、work/worst-case/ のアダプタのほかのファイルが、記入から雛形で書いた中身と 1 字も違わないか、アダプタがあるか、雛形にないテストのファイルがないかを確かめる(終了コード 0 は合格で「確かめた:」の 1 行、1 は外れで「外れ: <ファイル>: <理由>」を 1 行ずつ、2 は呼び出しの誤りか読めない)。
-//       <一時フォルダ>/db-plan.json(決まり/db-confirm.sql が読む。tables、rowCount、env、files、seqTables)。通常の実行は、values.json があるときだけ、テストのファイルを書く前に書く(values.json がないときは書かずに進む。DB の道では、values.json より先に通常の実行をする)。--plan-only は values.json が要る。rowCount は values.json の sets の全部の状態の行の合計。files の path は、準備の一式のフォルダからの相対(work/worst-case/<名前>)。目印の列がなく主キーの控えで見分けるときは、files に控え inserted-keys.json も載せる。
+//       <一時フォルダ>/db-plan.json(決まり/まとめ.sql/db-confirm.sql が読む。tables、rowCount、env、files、seqTables)。通常の実行は、values.json があるときだけ、テストのファイルを書く前に書く(values.json がないときは書かずに進む。DB の道では、values.json より先に通常の実行をする)。--plan-only は values.json が要る。rowCount は values.json の sets の全部の状態の行の合計。files の path は、準備の一式のフォルダからの相対(work/worst-case/<名前>)。目印の列がなく主キーの控えで見分けるときは、files に控え inserted-keys.json も載せる。
 //       --plan-only は、記入の確かめと準備の一式の確かめと db-plan.json の書き込みだけを行い、準備の一式に何も書かない(db-confirm の確認の前に使う)。標準出力は「書いた: <一時フォルダ>/db-plan.json」。
 //       --clean は、<準備の一式>/work/worst-case/ を消す。work/ は、e2e/ の決まったフォルダで、ほかのスキルも使うので消さない。
 //       主キーの控え inserted-keys.json に主キーが残っているときは、控えのファイルだけを残し、標準出力に「残した:」の行を出す。
@@ -67,19 +67,19 @@ class Route extends Error {}
 const ROUTE_HEAD = '回す: 調べて合わせる';
 const route = reason => new Route(ROUTE_HEAD + '\n理由: ' + reason);
 const posix = p => p.split(path.sep).join('/');
-// 止まる条件と止まる文は、決まり 決まり/check-db-tests.sql が決める。問題があれば、その理由の誤りを投げる。
-const stopIf = (stage, facts) => { const { bad } = judgeStage('決まり/check-db-tests.sql', stage, facts); if (bad) throw new Error(bad.理由); };
+// 止まる条件と止まる文は、決まり 決まり/まとめ.sql/check-db-tests.sql が決める。問題があれば、その理由の誤りを投げる。
+const stopIf = (stage, facts) => { const { bad } = judgeStage('決まり/まとめ.sql/check-db-tests.sql', stage, facts); if (bad) throw new Error(bad.理由); };
 const readJson = (file, what) => {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); }
   catch (e) {
     const 読み = { 何: what, ファイル: String(file) };
-    const { bad } = judgeStage('決まり/check-db-tests.sql', '読み', 読み);
+    const { bad } = judgeStage('決まり/まとめ.sql/check-db-tests.sql', '読み', 読み);
     if (bad) throw Object.assign(new Error(bad.理由), { 読み });
   }
 };
 // 読めない記入で止まるときの、標準エラーの文と終了コードは、呼び方ごとに決まりが決める。
 const unread = (読み, 呼び方) => {
-  const { bad } = judgeStage('決まり/check-db-tests.sql', '読みの止まり', { ...読み, 呼び方 });
+  const { bad } = judgeStage('決まり/まとめ.sql/check-db-tests.sql', '読みの止まり', { ...読み, 呼び方 });
   process.stderr.write(bad.理由 + '\n');
   return bad.終了;
 };
@@ -87,9 +87,9 @@ const unread = (読み, 呼び方) => {
 const layoutOf = kitDir => (fs.existsSync(e2ePath(kitDir, 'info/準備情報.json')) ? '新しい形' : '前の形');
 // 形ごとの、ログインの setup(一式のフォルダからの相対)。
 const KIT_PATHS = { '新しい形': { auth: 'lib/auth.setup.e2e.ts' }, '前の形': { auth: 'tests/auth.setup.e2e.ts' } };
-// 準備の一式が、ふだんの 1 行を取る処理の呼ぶ物を持つかを、決まり 決まり/check-kit-ready.sql に確かめさせる。足りないときは中止する。
+// 準備の一式が、ふだんの 1 行を取る処理の呼ぶ物を持つかを、決まり 決まり/まとめ.sql/check-kit-ready.sql に確かめさせる。足りないときは中止する。
 function preflight(kitDir, serviceName, dbFile) {
-  const c = spawnSync(process.execPath, [path.join(__dirname, '../../共通/scripts/shared/書き出す.mjs'), path.join(__dirname, '決まり/check-kit-ready.sql'), '一式:=' + kitDir, 'サービス:=' + serviceName, ...(dbFile ? ['記入:=' + dbFile] : [])], { encoding: 'utf8' });
+  const c = spawnSync(process.execPath, [path.join(__dirname, '../../共通/scripts/shared/書き出す.mjs'), path.join(__dirname, '決まり/まとめ.sql/check-kit-ready.sql'), '一式:=' + kitDir, 'サービス:=' + serviceName, ...(dbFile ? ['記入:=' + dbFile] : [])], { encoding: 'utf8' });
   // 終了 3 は、あるのに読めないファイル。読んだときの誤りを、そのまま投げる
   if (c.status === 3) throw new Error(c.stderr.split('\n')[0].replace(/^理由: /, ''));
   if (c.status !== 0) throw new Stop(c.stderr.trimEnd());
@@ -145,10 +145,10 @@ function sideOf(db, table) {
   if (db.parent && typeof db.parent === 'object' && eq(db.parent.table)) return 'parent';
   return null;
 }
-// 項目が決まったあと(items.json か values.json があるとき)に、点検用の行を見分けられるかと、一意の列に 1,000 行の連番が入るかを、決まり 決まり/check-marks.sql で確かめる。
+// 項目が決まったあと(items.json か values.json があるとき)に、点検用の行を見分けられるかと、一意の列に 1,000 行の連番が入るかを、決まり 決まり/まとめ.sql/check-marks.sql で確かめる。
 // 戻り値は、主キーの控えで見分けるか(目印の列がなく、主キーの控えを使えるとき true)。db-plan.json の追加するファイルに、控えを載せるため。
 function markStop(tmp, KIT) {
-  const r = judgeSync({ rules: path.join(__dirname, '決まり/check-marks.sql'), inputs: { tmp: { 値: path.resolve(tmp) } }, made: { KIT } });
+  const r = judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/check-marks.sql'), inputs: { tmp: { 値: path.resolve(tmp) } }, made: { KIT } });
   const bad = r.問題[0];
   if (bad) throw bad.終了 === 7 ? route(bad.理由) : bad.終了 === 2 ? stop(bad.理由, bad.直し方) : new Error(bad.理由);
   return Boolean(r.出す物?.控えで見分ける);
@@ -176,7 +176,7 @@ function commands(tmp, kitDir) {
   return { cwd: posix(path.resolve(kitDir)), normalRow: run('normal-row.e2e.ts'), measure: run('measure.e2e.ts'), photos: run('photos.e2e.ts'), probe: 'WORST_CASE_PROBE="1" ' + run('probe.e2e.ts') };
 }
 
-// 行を入れる前の確認の文面(決まり/db-confirm.sql)が読む db-plan.json を書く。主キーは DB に振らせるので、入れる表の採番が、入れた行の数だけ進む。
+// 行を入れる前の確認の文面(決まり/まとめ.sql/db-confirm.sql)が読む db-plan.json を書く。主キーは DB に振らせるので、入れる表の採番が、入れた行の数だけ進む。
 // keyed が真(主キーの控えで見分ける)のときは、テストが書く主キーの控えも、追加するファイルに載せる。
 function writePlan(tmp, kitDir, KIT, keyed) {
   const valuesFile = path.join(tmp, 'values.json');
@@ -186,7 +186,7 @@ function writePlan(tmp, kitDir, KIT, keyed) {
   const sets = values?.sets;
   const 型 = Array.isArray(sets) ? [] : sets && typeof sets === 'object' ? {} : typeof sets === 'string' ? '' : sets;
   const 組 = Object.values(sets || {}).map(rows => ({ 型: Array.isArray(rows) ? '配列' : 'ほか', 数: Array.isArray(rows) ? rows.length : 0 }));
-  const { bad, 出す物 } = judgeStage('決まり/check-db-tests.sql', 'sets の形', { sets: 型, 組 });
+  const { bad, 出す物 } = judgeStage('決まり/まとめ.sql/check-db-tests.sql', 'sets の形', { sets: 型, 組 });
   if (bad) throw new Error(bad.理由);
   const rowCount = 出す物.行の数;
   const tables = [KIT.child.table].concat(KIT.parent ? [KIT.parent.table] : []);
@@ -199,12 +199,12 @@ function writePlan(tmp, kitDir, KIT, keyed) {
   fs.writeFileSync(path.join(tmp, 'db-plan.json'), JSON.stringify(draftList, null, 2) + '\n');
 }
 
-// kit.json と kit-db.json の確かめの結果([{ code, out }])から、この段で終わるときの { code, lines, stopped } を、決まり 決まり/check-kit-result.sql に決めさせる。先へ進むときは undefined。
+// kit.json と kit-db.json の確かめの結果([{ code, out }])から、この段で終わるときの { code, lines, stopped } を、決まり 決まり/まとめ.sql/check-kit-result.sql に決めさせる。先へ進むときは undefined。
 // NUL は SQL の字の終わりになるので、出力にない私用領域の字に替えて渡し、戻す。
 function kitResult(checked) {
   const mark = ない字(checked.map(r => r.out));
   const sent = checked.map(r => ({ code: r.code, out: r.out.replaceAll('\0', mark) }));
-  const ended = judgeSync({ rules: path.join(__dirname, '決まり/check-kit-result.sql'), inputs: { 頭: { 値: ROUTE_HEAD } }, made: { 結果: sent } }).出す物.終わる;
+  const ended = judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/check-kit-result.sql'), inputs: { 頭: { 値: ROUTE_HEAD } }, made: { 結果: sent } }).出す物.終わる;
   return ended && { ...ended, lines: ended.lines.map(l => l.replaceAll(mark, '\0')) };
 }
 
@@ -218,7 +218,7 @@ function generate(tmp, kitDir, planOnly) {
   const result = { lines: [], code: 0 };
   const checked = [];
   for (const [kind, file] of [['kit', kitFile], ['kit-db', dbFile]]) {
-    const c = spawnSync(process.execPath, [path.join(__dirname, '../../共通/scripts/shared/書き出す.mjs'), path.join(__dirname, '決まり/check-facts.sql'), '種類:=' + kind, '記入:=' + file, 'tmp:=' + tmp, 'base:=' + kitDir], { encoding: 'utf8' });
+    const c = spawnSync(process.execPath, [path.join(__dirname, '../../共通/scripts/shared/書き出す.mjs'), path.join(__dirname, '決まり/まとめ.sql/check-facts.sql'), '種類:=' + kind, '記入:=' + file, 'tmp:=' + tmp, 'base:=' + kitDir], { encoding: 'utf8' });
     if (![0, 1, 6].includes(c.status)) throw new Error((c.stderr || '').split('\n')[0]);
     checked.push({ code: c.status, out: c.stdout });
   }
@@ -260,7 +260,7 @@ function verify(tmp, kitDir) {
   const vars = varsOf(buildKit(kit, db, layout), layout);
   const t = templates();
   const made = { あるべき: FILES.map(([head, name]) => ({ 名: name, 字: name === ADAPTER ? null : render(t[head], vars) })) };
-  return judgeSync({ rules: path.join(__dirname, '決まり/check-written-tests.sql'), inputs: { フォルダ: { 値: path.join(kitDir, WORST_DIR) } }, made }).問題.map(p => p.理由);
+  return judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/check-written-tests.sql'), inputs: { フォルダ: { 値: path.join(kitDir, WORST_DIR) } }, made }).問題.map(p => p.理由);
 }
 
 // 主キーの控え(目印の列がないときに、テストが入れた点検用の行の主キーを書くファイル)に、主キーが残っているか。読めないときも、残っているとする(消すと、入れた行を見分けられなくなるため)。
@@ -273,7 +273,7 @@ function keysLeft(dir) {
     事実 = { 読めた: true, 組: ['child', 'parent'].map(s => { const v = k && k[s]; return { 型: Array.isArray(v) ? '配列' : 'ほか', 数: Array.isArray(v) ? v.length : 0 }; }) };
   } catch (e) { 事実 = { 読めた: false, 組: [] }; }
   // 残さないと決まったときだけ消すため、false のほかは残す。
-  return judgeStage('決まり/check-db-tests.sql', '控え', 事実).出す物.残す !== false;
+  return judgeStage('決まり/まとめ.sql/check-db-tests.sql', '控え', 事実).出す物.残す !== false;
 }
 
 // work/worst-case/ を消す。work/ は、e2e/ の決まったフォルダで、ほかのスキルも使うので残す。
