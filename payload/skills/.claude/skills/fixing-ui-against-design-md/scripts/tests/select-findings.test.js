@@ -1,15 +1,16 @@
 #!/usr/bin/env node
-// 目的: select-findings.js が、返事のファイルの形ごとに直す番号、直さない番号と理由、使う案(返事で案を選んでいないときも、案が 2 つ以上の指摘は、勧める案、なければ 1)、勧める案がなく案 1 にした番号を出して選んだ指摘の JSON に書くことと、勧める案を直す対象の json の結果ごとの 勧める案 から読むことと、一覧の HTML が作る文を終わり方によらず読むことと、一覧の版が合わない文と前の HTML が保存した形の承認を使わないことと、一覧にない番号と読み取れない返事で終了コード 1、引数と json と返事のファイルの誤りで終了コード 2 になり、止まるときに標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行を出すことを確かめる
+// 目的: 決まり/e2eを動かす.json の行 select-findings が、返事のファイルの形ごとに直す番号、直さない番号と理由、使う案(返事で案を選んでいないときも、案が 2 つ以上の指摘は、勧める案、なければ 1)、勧める案がなく案 1 にした番号を出して選んだ指摘の JSON に書くことと、勧める案を直す対象の json の結果ごとの 勧める案 から読むことと、一覧の HTML が作る文を終わり方によらず読むことと、一覧の版が合わない文と前の HTML が保存した形の承認を使わないことと、一覧にない番号と読み取れない返事で終了コード 1、引数と json と返事のファイルの誤りで終了コード 2 になり、止まるときに標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行を出すことを確かめる
 // 引数: なし
-// 読むもの: 1 つ上の select-findings.js
+// 読むもの: 1 つ上の 決まり/e2eを動かす.json の行 select-findings
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。1 は不合格がある
+require('../../../共通/scripts/tests/テストの準備.js');
 const fs = require("fs");
-const { identitiesOf, listVersion } = require("../sarif-findings.js");
-const { toSarif } = require("./sarif-fixture.js");
+const { identitiesOf, listVersion } = require("../../../共通/scripts/sarif-findings.js");
+const { toSarif } = require("../../../共通/scripts/tests/sarif-fixture.js");
 const path = require("path");
 const { spawnSync } = require("child_process");
-const S = path.join(__dirname, "..", "select-findings.js");
+const S = path.join(__dirname, "..", "../../共通/scripts/shared", "e2eを動かす.mjs");
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "test-select-findings-"));
 process.on("exit", () => fs.rmSync(D, { recursive: true, force: true }));
 const item = (number, weight, extra) => ({ number, weight, rule_file: "DESIGN.md", rule_id: "Colors-01", rule_line: 34, rule_viewpoint: "Colors-01: 本文の文字と背景の色の比は 4.5:1 以上とする", rule_quote: "本文の文字と背景の色の比は 4.5:1 以上とする", file: "a.css", line: number, quote: `q${number}`, occurrence: 1, fix_before: `q${number}`, fix_after: `r${number}`, fix_reason: "理由", decision_needed: false, ...extra });
@@ -23,7 +24,7 @@ fs.writeFileSync(P, JSON.stringify(toSarif([item(1, "直す"), item(2, "でき�
 let pass = 0, fail = 0, k = 0;
 const OUT = path.join(D, "選んだ指摘.json");
 // 返事の文を返事のファイルに書き、選んだ指摘の JSON のパスを 3 つ目の引数にして実行する(引数が 1 つのときは、そのまま渡す)
-const call = (args) => { let a = args; if (args.length >= 2) { const f = path.join(D, `返事-${++k}.txt`); fs.writeFileSync(f, args[1]); a = [args[0], f, OUT, ...args.slice(2)]; } return spawnSync(process.execPath, [S, ...a], { encoding: "utf8" }); };
+const call = (args) => { let a = args; if (args.length >= 2) { const f = path.join(D, `返事-${++k}.txt`); fs.writeFileSync(f, args[1]); a = [args[0], f, OUT, ...args.slice(2)]; } return spawnSync(process.execPath, [S, "select-findings", ...a], { encoding: "utf8" }); };
 const t = (name, args, code, check) => { const r = call(args); let ok = r.status === code; if (ok && check) { try { ok = check(r.stdout); } catch { ok = false; } } if (ok) { pass++; console.log(`成功: ${name}`); } else { fail++; console.log(`失敗: ${name}(終了コード ${r.status}、出力 ${(r.stdout + r.stderr).trim()})`); } };
 const is = (want) => (o) => JSON.stringify(JSON.parse(o)) === JSON.stringify(want);
 t("「全部直して」は、すべての番号を重さの順に並べる", [J, "全部直して"], 0, is({ fix: [2, 3, 4, 1, 9], skip: [], plans: { 9: 2 } }));
@@ -40,7 +41,7 @@ t("file と quote と selector が空の写真の指摘も、番号で選ぶ", [
 t("引数が 1 つは、終了コード 2", [J], 2);
 t("読めない json は、終了コード 2", [path.join(D, "none.json"), "全部直して"], 2);
 // 標準エラーの 2 行の形を確かめるため
-{ const r = spawnSync(process.execPath, [S, J, path.join(D, "none.txt"), OUT], { encoding: "utf8" }); if (r.status === 2 && /^理由: .+\nユーザーが次にすること: .+/m.test(r.stderr)) { pass++; console.log("成功: ない返事のファイルは、終了コード 2 で 2 行を出す"); } else { fail++; console.log(`失敗: ない返事のファイル(終了コード ${r.status})`); } }
+{ const r = spawnSync(process.execPath, [S, "select-findings", J, path.join(D, "none.txt"), OUT], { encoding: "utf8" }); if (r.status === 2 && /^理由: .+\nユーザーが次にすること: .+/m.test(r.stderr)) { pass++; console.log("成功: ない返事のファイルは、終了コード 2 で 2 行を出す"); } else { fail++; console.log(`失敗: ない返事のファイル(終了コード ${r.status})`); } }
 const J2 = path.join(D, "決めてもらう指摘が 2 件.json");
 const twoDecisions = JSON.stringify(toSarif([item(1, "直す"), item(9, "直す", { fix_after: ["a", "b"], decision_needed: true, recommended: 2 }), item(10, "できれば直す", { fix_after: ["a", "b", "c"], decision_needed: true })]));
 fs.writeFileSync(J2, twoDecisions);
@@ -118,12 +119,12 @@ t("前の HTML が保存した形の承認(欄「選んだもの」がない)だ
   // 返事を読む途中の処理が誤りを投げるようにして、想定外の誤りを起こす
   const breaker = path.join(D, "誤りを起こす.js");
   fs.writeFileSync(breaker, 'String.prototype.normalize = () => { throw new Error("壊した"); };');
-  const r = spawnSync(process.execPath, ["--require", breaker, S, J, f, OUT], { encoding: "utf8" });
+  const r = spawnSync(process.execPath, ["--require", breaker, S, "select-findings", J, f, OUT], { encoding: "utf8" });
   // 標準エラーが 2 行だけであることを確かめるため
   if (r.status === 2 && /^理由: [^\n]+\nユーザーが次にすること: [^\n]+\n$/.test(r.stderr)) { pass++; console.log("成功: 想定外の誤りも、終了コード 2 で 2 行を出す"); } else { fail++; console.log(`失敗: 想定外の誤り(終了コード ${r.status}、${r.stderr})`); }
   const link = path.join(D, "リンク");
-  fs.symlinkSync(path.dirname(S), link, "dir");
-  const l = spawnSync(process.execPath, [path.join(link, "select-findings.js"), J, f, OUT], { encoding: "utf8" });
+  fs.symlinkSync(path.join(__dirname, '..', 'shared'), link, "dir");
+  const l = spawnSync(process.execPath, [path.join(link, "e2eを動かす.mjs"), "select-findings", J, f, OUT], { encoding: "utf8" });
   if (l.status === 0 && is({ fix: [2], skip: [], plans: {} })(l.stdout)) { pass++; console.log("成功: シンボリックリンク越しに実行しても読む"); } else { fail++; console.log(`失敗: シンボリックリンク越し(終了コード ${l.status}、${l.stderr})`); }
 }
 // 直す前の文.json は、選んだ指摘の JSON と同じフォルダに、直す番号の行と直す前の文を書く

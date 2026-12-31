@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 // 目的: open-in-e2e.mjs のテスト。画面の見分け方、利用者の順、一時のテストの後始末を、偽の run-e2e.mjs で確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ../open-in-e2e.mjs、sample/ のテストの見本
+// 読むもの: ../measure-screens.mjs、sample/ のテストの見本
 // 書くもの: 環境変数 TMPDIR(なければ /tmp)の下の一時フォルダ(終わりに消す)
 // 終了コード: 0 はすべて合格。1 は不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { listUsers, measureScreen, missingFiles, wrongScreen } from '../open-in-e2e.mjs';
+import { listUsers, measureScreen, missingFiles, wrongScreen } from '../measure-screens.mjs';
 import { SAMPLE } from '../make-sample.mjs';
 import { tempDir } from './fixture.mjs';
 

@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-// 目的: sample-screen.mjs が、見本の画面のひな形の部品の使いみちと固定の表の部品の使いみちが一致すること、決めた値の変数と部品の基本の作りが見本の画面に出ること、決めていない部品に「決めていない」の点線の囲みが出ること、外の仕組みの CSS で見た目が決まる部品(定義のないクラスだけの作りと、部品の仕組みのタグ)にその点線の囲みが出ることを確かめる
+// 目的: build-html.mjs が、見本の画面のひな形の部品の使いみちと固定の表の部品の使いみちが一致すること、決めた値の変数と部品の基本の作りが見本の画面に出ること、決めていない部品に「決めていない」の点線の囲みが出ること、外の仕組みの CSS で見た目が決まる部品(定義のないクラスだけの作りと、部品の仕組みのタグ)にその点線の囲みが出ることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の sample-screen.mjs と、スキルの assets/見本の画面.html
+// 読むもの: 1 つ上の build-html.mjs と、スキルの assets/見本の画面.html
 // 書くもの: なし
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { MARK_EXTERNAL, MARK_UNDECIDED, ROLES, SCREEN_FILE, TAG_NAMES, TOKEN_USES, renderScreen, standardTag, undrawnParts, varName } from '../sample-screen.mjs';
+import { MARK_EXTERNAL, MARK_UNDECIDED, ROLES, SCREEN_FILE, TAG_NAMES, TOKEN_USES, renderScreen, standardTag, undrawnParts, varName } from '../build-html.mjs';
 
 const part = (id, tag, group, builds) => ({ id, tag, group, builds, evidence: 'a:1' });
 const value = (id, token, v) => ({ id, role: 'r', token, value: v, evidence: 'a:1', count: 1 });

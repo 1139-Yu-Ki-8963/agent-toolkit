@@ -1,21 +1,22 @@
 #!/usr/bin/env node
-// 目的: resolve-input.mjs が、パスを絶対パスに整え、題名を決めた順で決め、md を読めないときと引数の誤りで決めた終了コードと 2 行の文を出すかを確かめる
+// 目的: site.mjs の resolve が、パスを絶対パスに整え、題名を決めた順で決め、md を読めないときと引数の誤りで決めた終了コードと 2 行の文を出すかを確かめる
 // 引数: なし
 // 読むもの: なし
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { findTitle } from '../resolve-input.mjs';
+import { findTitle } from '../site.mjs';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'resolve-input.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'site.mjs');
 // 一時フォルダは実体のパスにそろえ、スクリプトが出す現在のフォルダのパスと比べられるようにする。
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'resolve-input-')));
-const run = (args, env = {}, file = script) => spawnSync(process.execPath, [file, ...args], { encoding: 'utf8', cwd: tmp, env: { ...process.env, ...env } });
+const run = (args, env = {}, file = script) => spawnSync(process.execPath, [file, 'resolve', ...args], { encoding: 'utf8', cwd: tmp, env: { ...process.env, ...env } });
 const stops = (r, code, reason, next) => {
   assert.equal(r.status, code);
   assert.equal(r.stdout, '');
@@ -46,12 +47,12 @@ try {
 
   stops(run(['docs/none.md', 'x']), 5, `${base}/docs/none.md を読めない。`, 'パスを直してから、もう一度実行する。');
   stops(run(['docs', 'x']), 5, `${base}/docs を読めない。`, 'パスを直してから、もう一度実行する。');
-  stops(run(['docs/flow.md']), 2, '引数の数か形が違う。', 'node scripts/resolve-input.mjs');
-  stops(run(['docs/flow.md', 'x', '--title']), 2, '引数の数か形が違う。', 'node scripts/resolve-input.mjs');
+  stops(run(['docs/flow.md']), 2, '引数の数か形が違う。', 'node scripts/site.mjs resolve');
+  stops(run(['docs/flow.md', 'x', '--title']), 2, '引数の数か形が違う。', 'node scripts/site.mjs resolve');
 
   // シンボリックリンクを通ったパスで実行しても、何もせずに終わらない。
   fs.symlinkSync(path.dirname(script), path.join(tmp, 'link'), 'junction');
-  assert.equal(run(['docs/none.md', 'x'], {}, path.join(tmp, 'link', 'resolve-input.mjs')).status, 5, 'リンク越しでも動く');
+  assert.equal(run(['docs/none.md', 'x'], {}, path.join(tmp, 'link', 'site.mjs')).status, 5, 'リンク越しでも動く');
   console.log('resolve-input.test.mjs: すべて合格');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

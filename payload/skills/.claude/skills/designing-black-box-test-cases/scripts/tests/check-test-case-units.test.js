@@ -5,10 +5,10 @@
 // 書くもの: なし
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { pickBaseRoute } = require('../pick-base-route.js');
-const { check } = require('../check-scenario-links.js');
+const { check, pickBaseRoute } = require('./呼び方.mjs');
 const { scenarioJson, withCases } = require('./scenario-fixtures.js');
 
 const step = (name, type = '処理') => ({ 種類: type, 名前: name });

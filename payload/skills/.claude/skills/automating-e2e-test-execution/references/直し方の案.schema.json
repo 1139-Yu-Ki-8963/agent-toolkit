@@ -1,0 +1,204 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "直し方の案の JSON",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "工程",
+    "直すファイル",
+    "追加する提案",
+    "改造した部品",
+    "仕分けの行"
+  ],
+  "properties": {
+    "工程": {
+      "type": "string",
+      "minLength": 1
+    },
+    "直すファイル": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "パス",
+          "ID",
+          "根拠",
+          "全文"
+        ],
+        "properties": {
+          "パス": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ID": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "根拠": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "file",
+                "line",
+                "quote"
+              ],
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "line": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "quote": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "全文": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "追加する提案": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ID",
+          "元の文",
+          "直す案",
+          "根拠"
+        ],
+        "properties": {
+          "ID": {
+            "type": "string",
+            "minLength": 1
+          },
+          "元の文": {
+            "type": "string",
+            "minLength": 1
+          },
+          "直す案": {
+            "type": "string",
+            "minLength": 1
+          },
+          "根拠": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "改造した部品": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "パス",
+          "何を調べて書いたか"
+        ],
+        "properties": {
+          "パス": {
+            "type": "string",
+            "minLength": 1
+          },
+          "何を調べて書いたか": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "仕分けの行": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ID",
+          "落ちた実行",
+          "分類",
+          "原因",
+          "4 点の点検",
+          "判定(はいの数/人数)",
+          "根拠",
+          "直したファイル",
+          "直したか",
+          "変える前の確かめる文",
+          "変えた後の確かめる文"
+        ],
+        "properties": {
+          "ID": {
+            "type": "string",
+            "minLength": 1
+          },
+          "落ちた実行": {
+            "type": "string",
+            "minLength": 1
+          },
+          "分類": {
+            "type": "string",
+            "enum": [
+              "コードの誤り",
+              "準備の不足",
+              "時々落ちる",
+              "アプリの不具合",
+              "保留(テストケースの修正の提案)",
+              "保留(設計書への質問)"
+            ]
+          },
+          "原因": {
+            "type": "string",
+            "minLength": 1
+          },
+          "4 点の点検": {
+            "type": "string",
+            "minLength": 1
+          },
+          "判定(はいの数/人数)": {
+            "type": "string",
+            "minLength": 1
+          },
+          "根拠": {
+            "type": "string",
+            "minLength": 1
+          },
+          "直したファイル": {
+            "type": "string",
+            "minLength": 1
+          },
+          "直したか": {
+            "type": "string",
+            "enum": [
+              "はい",
+              "不要"
+            ]
+          },
+          "変える前の確かめる文": {
+            "type": "string",
+            "minLength": 1
+          },
+          "変えた後の確かめる文": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

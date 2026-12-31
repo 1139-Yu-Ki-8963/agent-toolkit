@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "決まりの取り出しの結果の形",
-  "description": "step 5-6 で scripts/compose-rules.mjs が書く「rules-<番号>.json」の形。人の選択と実行者が書いた値から組み立てた、ルールの文書 1 件の規則と、入れなかった決まりと、決まりでない文を持つ。引用がルールの文書の本文にあることは、scripts/check-extracted-rules.mjs が確かめる",
+  "description": "step 5-6 で scripts/compose-rules.mjs が書く「rules-<番号>.json」の形。人の選択と実行者が書いた値から組み立てた、ルールの文書 1 件の規則と、入れなかった決まりと、決まりでない文を持つ。引用がルールの文書の本文にあることは、scripts/決まり/check-extracted-rules.sql が確かめる",
   "type": "object",
   "additionalProperties": false,
   "required": [

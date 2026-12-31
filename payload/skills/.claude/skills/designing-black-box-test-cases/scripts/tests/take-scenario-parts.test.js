@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -14,7 +15,7 @@ const { spawnSync } = require('child_process');
 const { scenarioJson, withCases } = require('./scenario-fixtures.js');
 const { casesPart } = require('./pipeline-helpers.js');
 
-const take = path.join(__dirname, '..', 'take-scenario-parts.js');
+const { argv } = require('./呼び方.mjs');
 const writer = path.join(__dirname, '..', 'write-test-cases-json.js');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'take-scn-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -30,7 +31,7 @@ const writeDocs = (dir, rows) => {
   for (const [f, l] of lines) { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), l.join('\n') + '\n'); }
 };
 const put = (name, o) => { const p = path.join(tmp, name); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, JSON.stringify(o)); if (o && o['節'] && Array.isArray(o['節']['業務の資料への指摘'])) writeDocs(path.dirname(p), o['節']['業務の資料への指摘']); return p; };
-const run = (...a) => spawnSync(process.execPath, [take, ...a], { encoding: 'utf8' });
+const run = (...a) => spawnSync(process.execPath, argv(path.join(__dirname, '..'), 'take-scenario-parts.js', a), { encoding: 'utf8' });
 
 test('シナリオの JSON から、工程、テストベース、シナリオのファイル、シナリオの JSON が持つ節だけを持つ部分を書く。テストケース、シナリオの配列、網羅、確かめる範囲は持たない', () => {
   const src = put('シナリオ-結合.json', scenarioJson('結合'));

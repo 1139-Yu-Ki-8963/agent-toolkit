@@ -3,7 +3,7 @@
 // 引数: --config-from <target.json のパス>、--capture <measure.json のパス>、<measure.json のパス>、--facts <measure.json のパス>、--check <ツールのフォルダ> <道具の名前> のどれか
 // 読むもの: target.json、measure.json、items.json、values.json、facts.json と、測る画面のファイル。--check のときは assets/tools.package.json とツールのフォルダ
 // 書くもの: measure.json、api-sample.json、facts.json、draft.json(一時フォルダの中)
-// 終了コード: 0 は正常、1 は描けない文字があるか --check でツールがない、2 は呼び出しの誤りか止まった(1 の描けない文字と 2 の止まったときは、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行も出す)
+// 終了コード: 0 は正常、127 は playwright か Chromium の本体がない(本文の step 1-2 が、入れてよいかを 1 回だけ聞く)、1 は描けない文字があるか --check でツールがない、2 は呼び出しの誤りか止まった(1 の描けない文字と 2 の止まったときは、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行も出す)
 // 使い方: node measure-breaks.js --config <一時フォルダ> (--url <URL> [--api <API のパス> [--storage-state <ファイルの絶対パス>]] | --page <ページの絶対パス> --root <配るフォルダの絶対パス> | --db <対象のファイルの絶対パス>) [--file <対象のファイルの絶対パス>(--url の道だけ)] [--width <px>] [--max-width <px>] か、node measure-breaks.js --capture <測る設定の JSON のパス> か、node measure-breaks.js <測る設定の JSON のパス> か、node measure-breaks.js --facts <測る設定の JSON のパス> か、node measure-breaks.js --check <ツールのフォルダ> <道具の名前(playwright、chromium、@playwright/browser-chromium、mustache、ajv、parse5、es-module-lexer)>
 // --config は、一時フォルダに measure.json を書く(標準出力に「書いた:」で始まる 1 行)。測る設定に scope がないときは、測り始めに点検する範囲を決める。測る設定に name(画面の名前)がないときは、測り始めに、開いた画面から画面の名前を決める。--file は、画面の名前を決めるときに読む対象のファイルの絶対パスを、measure.json の file に書く。--api は API の道で、measure.json に api と storageState を書く。
 // --config-from <一時フォルダ>/target.json は、確定した入力 target.json から、--config と同じ測る設定 measure.json を、target.json と同じフォルダに書く。target.json の形: { "measure": { "url": "<URL>", "scope": "<点検する範囲のセレクタ>", "worstCaseHtml": "<部品の名前>.worst-case.html(page の代わり。base と root を伴い、page は confirmed-input.json の書く先のパスから決める)", "base": "<絶対パス>", "page": "<絶対パス>", "root": "<絶対パス>", "db": "<絶対パス>", "api": "<API のパス>", "storageState": "<絶対パス>", "file": "<絶対パス>", "width": <px>, "maxWidth": <px> } }(measure の外の route などの項目は読まない。--url、--page、--root、--db、--api、--storage-state、--file、--width、--max-width と 1 対 1。使わない項目は書かないか null)。
@@ -16,6 +16,11 @@
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
+require('../../共通/scripts/スキル.js').needSql(); // require() で ESM を読めない版の Node.js では、理由を出して止まる
+const { judgeSync, 字を替える } = require('../../共通/scripts/shared/確かめる.mjs');
+const { launchChromium, NEXT_TOOL } = require('./tool.js');
+const { 止まる文 } = require('../../共通/scripts/shared/止まる文.mjs');
+const { 開く待ち } = require('../../共通/scripts/shared/決まった値.mjs');
 
 const VERSION = '1.65.1';
 const CONDITIONS = [
@@ -63,22 +68,48 @@ const USAGE = '使い方: node measure-breaks.js --config <一時フォルダ> (
 const str = v => typeof v === 'string' && v.trim() !== '';
 function need(ok, msg) { if (!ok) throw new Error(msg); }
 
+// 測る設定の値の合否と止まる文は、決まり/測る設定の確かめ.sql が決める
+function judge(段, 事実) {
+  const { 問題: [p], 出す物 } = judgeSync({ rules: path.join(__dirname, '決まり/測る設定の確かめ.sql'), inputs: { 段: { 値: 段 }, 事実: { 中身: 事実 } } });
+  if (p) throw new Error(p.理由);
+  return 出す物;
+}
+
+// SQL を通すと、NUL は字の終わりになり、片方だけのサロゲートは別の字になるので、材料にない私用領域の字に替えて run に渡し、戻った字を元に戻す。
+function keepText(data, run) {
+  const { 替える, 戻す } = 字を替える(data);
+  const sent = 替える(data);
+  return 戻す(run(sent));
+}
+// 止まる理由と次にすることの文は、決まり/止まりの文.sql が決める。
+const words = (段, 事実) => judgeSync({ rules: path.join(__dirname, '決まり/止まりの文.sql'), inputs: { 段: { 値: 段 }, 事実: { 中身: 事実 } } }).出す物.答え;
+// 崩れに当たるか、重さ、上限を超えたかは、決まり/崩れの判定.sql が決める。
+const broken = (段, 事実) => keepText(事実, (sent) => judgeSync({ rules: path.join(__dirname, '決まり/崩れの判定.sql'), inputs: { 段: { 値: 段 }, 事実: { 中身: sent } } })).出す物.答え;
+// JSON として読めないファイルの、止まる文と終了コードは、決まり/止まりの文.sql が決める。ファイルがないときの誤りは、そのまま投げる。
+function readJson(file) {
+  const text = fs.readFileSync(file, 'utf8');
+  try { return JSON.parse(text); } catch (e) {
+    const w = keepText({ msg: String(e.message) }, (sent) => words('JSON でない', sent));
+    throw Object.assign(e, { message: w.文, exit: w.終了 });
+  }
+}
+const flat = s => s.replace(/[\0\uD800-\uDFFF]/g, '\uE000');
+// decideScope は中に path という名前を持つので、決まりの道はここで組む。
+const notShown = 事実 => keepText(事実, (sent) => judgeSync({ rules: path.join(__dirname, '決まり/測る設定の確かめ.sql'), inputs: { 段: { 値: '点検用の描画' }, 事実: { 中身: sent } } })).問題[0];
+// judge と同じ決まりを、字を変えずに返す形で動かす。
+function judgeText(段, 事実) {
+  const r = keepText(事実, (sent) => judgeSync({ rules: path.join(__dirname, '決まり/測る設定の確かめ.sql'), inputs: { 段: { 値: 段 }, 事実: { 中身: sent } } }));
+  // 終了の列が 2 の外れは、その終了コードで止める。
+  if (r.問題[0]) throw Object.assign(new Error(r.問題[0].理由), r.問題[0].終了 === 2 ? { exit: r.問題[0].終了 } : {});
+  return r.出す物;
+}
+
 // 測る設定に幅と高さがないときも、よくある画面の大きさで測れるようにするため。
 const WIDTH = { actualWidth: 1280, maxWidth: 1920, height: 900 };
 
 function check(c, facts) {
-  need(c && str(c.tools) && str(c.outDir) && str(c.values), 'tools、outDir、values のどれかがない');
-  for (const k of Object.keys(WIDTH)) if (c[k] === undefined) c[k] = WIDTH[k];
-  need(c.scope === undefined || str(c.scope), 'scope が空でない文字列でない');
-  // API の道の測る設定が、ページを開けない形で渡らないようにするため。
-  need(c.api === undefined || (c.api && /^\/[^?#\s]*$/.test(c.api.path) && (c.api.rows === undefined || typeof c.api.rows === 'string') && str(c.url)), 'api が、/ で始まる path を持つ url の設定でない');
-  need(c.storageState === undefined || str(c.storageState), 'storageState が空でない文字列でない');
-  // ブラウザの画面の大きさにできない値で測らないため。
-  need(Number.isInteger(c.actualWidth) && c.actualWidth >= 320 && Number.isInteger(c.maxWidth) && c.maxWidth >= 320 && Number.isInteger(c.height) && c.height >= 200, 'actualWidth、maxWidth か height が整数でないか小さすぎる');
-  need(c.file === undefined || str(c.file), 'file が空でない文字列でない');
-  if (facts) { need(str(c.url) || str(c.page) || str(c.name) || str(c.file), 'DB に入れる道の測る設定が、画面の名前 name も対象のファイルの名前 file も持たない'); return; }
-  need(str(c.url) !== str(c.page), 'url と page のどちらか 1 つだけを持たない');
-  need(!str(c.page) || str(c.root), 'page を持つのに root がない');
+  if (c) for (const k of Object.keys(WIDTH)) if (c[k] === undefined) c[k] = WIDTH[k];
+  judge('設定', { c, 'DB の道': Boolean(facts) });
 }
 
 function contextOptions(c0, cond) { const c = Object.assign({}, WIDTH, clean(c0));
@@ -167,6 +198,9 @@ async function collect(o) {
   const vis = els.filter(shown);
   const hits = [];
   const TABLE_PARTS = ['TBODY', 'THEAD', 'TFOOT', 'TR', 'COLGROUP', 'COL', 'CAPTION'];
+  // 崩れに当たるかを Node の側の SQL(決まり/崩れの判定.sql)が決める候補。asks[i] の答えが、ある値なら、later[i] の崩れを挙げる。
+  const asks = [], later = [];
+  const ask = (e, fact, make) => { asks.push(fact); later.push([e, make]); };
   const hit = (kind, e, extra) => { const t = TABLE_PARTS.includes(e.tagName) ? e.closest('table') : null; hits.push(Object.assign({ kind, e: t && root.contains(t) ? t : e, src: e }, extra)); };
 
   const cross = vis.filter(e => {
@@ -225,7 +259,9 @@ async function collect(o) {
       const a = rect(kids[i]);
       for (let j = i + 1; j < kids.length && rect(kids[j]).top < a.bottom - 1; j++) {
         const b = rect(kids[j]);
-        if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) hit('重なる', kids[j], { amt: (Math.min(a.right, b.right) - Math.max(a.left, b.left)) * (Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)) });
+        const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        // 縦か横が離れている組は、重ならないので、SQL に送らない。
+        if (w > 0 && h > 0) ask(kids[j], { 種: '重なる', w, h }, () => ({ kind: '重なる', amt: w * h }));
       }
     }
   }
@@ -243,22 +279,20 @@ async function collect(o) {
     if (outside(e, x, pr)) hit('枠の外に出る', e, { amt: Math.max(pr.left - x.left, x.right - pr.right, pr.top - x.top, x.bottom - pr.bottom) });
   }
 
-  const HEAD = '、。，．,.」』)）】ー!！?？';
   for (const e of vis) {
     if (!own(e).length) continue;
     // 文字の大きさが読めないときは 16 とし、文字を置ける幅を文字の数で比べるため。
     const s = st(e), size = parseFloat(s.fontSize) || 16;
     const width = s.display.startsWith('inline') ? rect(e).width : e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
     const n = lines(e);
-    // 列が狭くなりすぎて、数文字ずつに折り返した崩れを見つけるため。
-    if (width < size * 4 && n >= 3) hit('つぶれる', e, { amt: size * 4 - width });
-    // 折り返しのない文字には、2 行目からの先頭がないため。
+    // 折り返しのない文字には、2 行目からの先頭がなく、つぶれてもいないため。
     if (n < 2) continue;
-    let top = null, fresh = false, found = '';
+    let top = null, fresh = false;
+    const heads = [];
     for (const t of own(e)) {
       const r = document.createRange();
       // サロゲートの対の文字は 2 つ分進み、絵文字を 1 文字として扱うため。
-      for (let i = 0; i < t.data.length && !found; i += t.data.codePointAt(i) > 0xffff ? 2 : 1) {
+      for (let i = 0; i < t.data.length; i += t.data.codePointAt(i) > 0xffff ? 2 : 1) {
         // サロゲートの対の文字も 1 文字の枠で取るため。
         r.setStart(t, i); r.setEnd(t, i + (t.data.codePointAt(i) > 0xffff ? 2 : 1));
         const b = r.getClientRects()[0];
@@ -266,12 +300,16 @@ async function collect(o) {
         if (top !== null && b.top > top + 1) fresh = true;
         top = top === null ? b.top : Math.max(top, b.top);
         const ch = t.data.slice(i, r.endOffset);
-        if (fresh && ch.trim() !== '') { if (HEAD.includes(ch)) found = ch; fresh = false; }
+        if (fresh && ch.trim() !== '') { heads.push(ch); fresh = false; }
       }
     }
-    if (found) hit('行の先頭の記号', e, { ch: found });
+    ask(e, { 種: 'つぶれる', width, size, n }, () => ({ kind: 'つぶれる', amt: size * 4 - width }));
+    ask(e, { 種: '行の先頭の記号', heads }, ch => ({ kind: '行の先頭の記号', ch }));
   }
 
+  // 候補の答えを受けて、崩れをまとめて測った結果にする。候補があるときは、Node の側が答えを決めてから、この関数を呼ぶ。
+  const finish = answers => {
+  answers.forEach((yes, i) => { if (yes !== null) { const [e, make] = later[i], { kind, ...extra } = make(yes); hit(kind, e, extra); } });
   const inside = (a, b) => a !== b && a.contains(b);
   const drop = new Set();
   for (const h of hits) {
@@ -344,16 +382,30 @@ async function collect(o) {
     // 文字を描いて、その画素を比べるため。
     const cv = document.createElement('canvas'); cv.width = cv.height = 64;
     const g2 = cv.getContext('2d', { willReadFrequently: true });
-    // 2 つの文字の描かれた形が同じかを、同じ大きさと位置で描いて比べるため。
-    const pic = (ch, f) => { g2.clearRect(0, 0, 64, 64); g2.font = '40px ' + f; g2.fillText(ch, 4, 48); return g2.getImageData(0, 0, 64, 64).data.join(''); };
+    // 2 つの文字の描かれた形と送り幅が同じかを、同じ大きさと位置で描いて比べるため。何も描かれない書体があるので、幅も比べる。
+    const pic = (ch, f) => { g2.clearRect(0, 0, 64, 64); g2.font = '40px ' + f; g2.fillText(ch, 4, 48); return g2.measureText(ch).width + ':' + g2.getImageData(0, 0, 64, 64).data.join(''); };
     const byFont = new Map();
-    for (const e of vis) for (const t of own(e)) for (const ch of t.data) if (ch.trim() !== '') { const f = st(e).fontFamily; if (!byFont.has(f)) byFont.set(f, new Set()); byFont.get(f).add(ch); }
+    // 空白と、もともと何も描かない文字(異体字の指定、結合の指定、制御の文字)は、描けない文字にしないため。
+    const unseen = /[\s\p{Default_Ignorable_Code_Point}\p{Cc}]/u;
+    for (const e of vis) for (const t of own(e)) for (const ch of t.data) if (!unseen.test(ch)) { const f = st(e).fontFamily; if (!byFont.has(f)) byFont.set(f, new Set()); byFont.get(f).add(ch); }
     const miss = new Set();
-    for (const [f, chars] of byFont) { const ref = pic('͸', f); for (const ch of chars) if (pic(ch, f) === ref) miss.add(ch); }
+    // 描けない文字の形は書体で違うので、比べる相手を 1 文字にしない。U+10FFFF と U+3FFFD はどの書体も形を持たない文字、U+0378 は未定義の文字(Unifont などは専用の形を持つ)。
+    for (const [f, chars] of byFont) { const refs = new Set(['\u{10FFFF}', '\u{3FFFD}', '\u0378'].map(r => pic(r, f))); for (const ch of chars) if (refs.has(pic(ch, f))) miss.add(ch); }
     // 結果を実行ごとに同じ並びにするため。
     out.missing = [...miss].sort();
   }
   return out;
+  };
+  if (!asks.length) return finish([]);
+  window.__measureFinish = finish;
+  return { asks };
+}
+
+// page(Playwright の page か、E2E の道具の browser)の中を測る。候補の答えは SQL で決めて、画面の中に返す。
+async function measurePage(page, o) {
+  const r = await page.evaluate(collect, o);
+  if (!r.asks) return r;
+  return page.evaluate(answers => window.__measureFinish(answers), broken('画面の中', { 候補: r.asks }));
 }
 
 // 値なし(undefined)の項目を落とす。E2E の道具の browser.evaluate は、引数と戻り値に値なしがあると止まるため。
@@ -368,9 +420,8 @@ const holds = (t, s) => { if (t !== '' && s.startsWith(t)) return true; if ([...
 const commonKey = ks => { const parts = ks.map(k => k.split(' > ')); const out = []; for (let i = 0; parts.every(p => i < p.length && p[i] === parts[0][i]); i++) out.push(parts[0][i]); return out.join(' > '); };
 // 測った結果が持つ点検する範囲を 1 つ返す。設定ごとに違うときは止める。
 function scopeOf(facts, c) {
-  const scopes = [...new Set([facts.scope, ...facts.runs.map(r => r.scope)].filter(str))];
-  need(scopes.length <= 1, '設定ごとに点検する範囲が違う(' + scopes.join(' と ') + ')');
-  return scopes[0] || (c && c.scope) || 'body';
+  const 範囲 = judgeText('範囲', { 候補: [facts.scope, ...facts.runs.map(r => r.scope)] }).範囲;
+  return 範囲 || (c && c.scope) || 'body';
 }
 // 絶対パスから、ファイルの名前だけを取るため。
 const baseOf = p => String(p).split(/[\\/]/).pop();
@@ -397,32 +448,24 @@ const idx = (list, id) => list.findIndex(x => x.id === id);
 function decide(facts, doc, c) {
   // 描けない文字があるかを 1 回で見るため。
   const missing = [...new Set(facts.runs.flatMap(r => r.missing || []))].sort();
-  if (missing.length) { const e = new Error('描けない文字: ' + missing.join(' ')); e.missing = missing; throw e; }
+  const bad = keepText({ 数: missing.length, 字: missing.join(' ') }, (sent) => judgeSync({ rules: path.join(__dirname, '決まり/測る設定の確かめ.sql'), inputs: { 段: { 値: '描けない文字' }, 事実: { 中身: sent } } })).問題[0];
+  if (bad) { const e = new Error(bad.理由); e.missing = missing; throw e; }
   const scope = scopeOf(facts, c);
-  need(facts.runs.every(r => !r.noScope || ['empty', 'stop'].includes(r.state)), '点検する範囲 ' + scope + ' に当たる要素がない');
-  const first = facts.runs.find(r => r.condition === 'normal' && r.state === 'sample');
-  need(first && first.texts.length > 0 && first.errors.length === 0, 'ふだんのデータでも、ふだんの幅の画面に文字が描かれない' + (first && first.errors.length ? '(' + first.errors[0] + ')' : ''));
-  const probeRows = new Set(doc.values.filter(v => v.state === 'worst' && v.search.length).map(v => v.row));
-  const w = facts.runs.find(r => r.condition === 'normal' && r.state === 'worst');
-  const bad = facts.runs.find(r => r.state === 'worst' && r.errors.length);
-  need(w && !bad && (probeRows.size ? w.rowsFound > 0 : w.texts.length > 0), '点検用のデータの画面が描かれない' + (bad ? '(' + bad.errors[0] + ')' : '(点検用の行の値の文字が、ふだんの幅の画面に 1 つも出ていない)'));
-  if (facts.db) {
-    const rejRows = new Set((facts.rejected || []).filter(r => r.state === 'worst').map(r => r.row));
-    // 点検用の値の大半が画面に出ないまま、崩れを決めないため。
-    need(rejRows.size * 2 <= doc.sets.worst.length, 'DB が、入れた点検用の行の半分を超える ' + rejRows.size + ' 行を受け付けなかった');
-    const can = [...probeRows].filter(r => !rejRows.has(r)).length;
-    // 点検用の値の大半が画面に描かれないまま、崩れを決めないため。
-    need(w.rowsFound * 2 >= can, '画面に出た点検用の行が、入れた行の半分より少ない(' + w.rowsFound + ' 行 / ' + can + ' 行)');
-  }
+  // 止まる条件(範囲に当たる要素がない、文字が描かれない、DB が受け付けない行が半分を超える、出た行が半分より少ない)は、決まり 決まり/check-measured-stops.sql が決める。
+  const slim = { runs: facts.runs.map(r => ({ state: r.state, condition: r.condition, noScope: r.noScope, texts: r.texts, errors: r.errors, rowsFound: r.rowsFound })), db: facts.db, rejected: facts.rejected, values: doc.values, worst: facts.db ? doc.sets.worst.length : null, scope };
+  const stop = judgeSync({ rules: path.join(__dirname, '決まり/check-measured-stops.sql'), made: { 事実: [slim] } }).問題[0];
+  if (stop) throw new Error(stop.理由);
   let occs = [];
-  for (const r of facts.runs) {
-    if (r.state === 'stop' && r.errors.length) occs.push({ kind: '処理が止まる', key: 'ページ', cond: r.condition, state: r.state, texts: [], locs: [[]], has: true, container: null, error: r.errors[0] });
+  const halted = broken('処理が止まる', { 走: facts.runs.map(r => ({ 状: r.state, 有: r.state === 'stop' ? Boolean(r.errors.length) : false })) });
+  for (const [i, r] of facts.runs.entries()) {
+    if (halted[i]) occs.push({ kind: '処理が止まる', key: 'ページ', cond: r.condition, state: r.state, texts: [], locs: [[]], has: true, container: null, error: r.errors[0] });
     for (const h of r.hits) occs.push(Object.assign({}, h, { cond: r.condition, state: r.state }));
     const base = r.state !== 'sample' && r.shapes && facts.runs.find(x => x.condition === r.condition && x.state === 'sample');
-    if (base && base.shapes) for (const [k, v] of Object.entries(r.shapes)) {
-      const b = base.shapes[k];
-      // 文字の長い値に押されて、飾りやアイコンの幅だけが縮んだ崩れを見つけ、画面の外でも赤い枠を付けられるようにするため。
-      if (b && v.w < b.w * 0.75 && Math.abs(v.h - b.h) <= b.h * 0.1) occs.push({ kind: 'つぶれる', key: k, cond: r.condition, state: r.state, texts: [], rows: v.row ? [v.row] : [], locs: [v.loc], off: !!r.width && v.left >= r.width - 1, has: true, container: null, amt: b.w - v.w });
+    // 文字の長い値に押されて、飾りやアイコンの幅だけが縮んだ崩れを見つけ、画面の外でも赤い枠を付けられるようにするため。
+    const pairs = base && base.shapes ? Object.entries(r.shapes).map(([k, v]) => [k, v, base.shapes[k]]).filter(([, , b]) => b) : [];
+    const squashed = pairs.length ? broken('つぶれる', { 形: pairs.map(([, v, b]) => [v.w, b.w, v.h, b.h].map(x => String(Number(x)))) }) : [];
+    for (const [i, [k, v, b]] of pairs.entries()) {
+      if (squashed[i]) occs.push({ kind: 'つぶれる', key: k, cond: r.condition, state: r.state, texts: [], rows: v.row ? [v.row] : [], locs: [v.loc], off: !!r.width && v.left >= r.width - 1, has: true, container: null, amt: b.w - v.w });
     }
   }
   if (doc.values.some(v => v.state === 'worst' && v.viewpoint === '値がない')) {
@@ -436,7 +479,9 @@ function decide(facts, doc, c) {
       const had = new Set(s.texts.map(split).filter(([, t]) => WORD.test(t)).map(([k]) => k));
       const got = new Set(r.hits.filter(h => h.kind === '値がないときの文字').map(h => h.key));
       const left = new Map();
-      for (const [k, t] of r.texts.map(split)) { if (!had.has(k) || got.has(k) || WORD.test(t) || known.some(v => t.includes(v))) continue; left.set(k, [...(left.get(k) || []), t]); }
+      const texts = r.texts.map(split);
+      const keep = texts.length ? broken('値がないときの文字', { 字: texts.map(([k, t]) => ({ had: had.has(k), got: got.has(k), word: WORD.test(t), known: known.some(v => t.includes(v)) })) }) : [];
+      for (const [i, [k, t]] of texts.entries()) { if (!keep[i]) continue; left.set(k, [...(left.get(k) || []), t]); }
       for (const [k, ts] of left) occs.push({ kind: '値がないときの文字', key: k, cond: r.condition, state: 'worst', texts: ts, locs: [(r.all || {})[k] || []], has: true, container: null });
     }
   }
@@ -446,7 +491,7 @@ function decide(facts, doc, c) {
     const keysOf = r => new Set(r.texts.map(x => x.split('\t')[0])), ek = keysOf(e);
     const page = s.pageTexts && e.pageTexts;
     const gone = [...keysOf(s)].filter(k => !ek.has(k)), added = page ? e.pageTexts.filter(x => !s.pageTexts.includes(x)) : e.texts.filter(x => !s.texts.includes(x));
-    if (!gone.length || added.length) continue;
+    if (!broken('何も出ない', { 消えた数: gone.length, 増えた数: added.length })) continue;
     let k = commonKey(gone);
     while (k.includes(' > ') && !(k in e.all)) k = k.slice(0, k.lastIndexOf(' > '));
     occs.push({ kind: '何も出ない', key: k, cond, state: 'empty', texts: [], locs: [e.all[k] || []], has: true, container: null });
@@ -486,9 +531,7 @@ function decide(facts, doc, c) {
     list.sort((a, b) => order(a) - order(b) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
     // 崩れの種類と場所を 1 つに決めるため。
     const kind = list[0].kind, key = list.map(o => o.key).sort()[0];
-    const layout = list.every(o => list.some(x => x.cond === o.cond && x.state === 'sample'));
-    let weight = weightOf(kind);
-    if (kind === '切れる' && list.every(o => !o.has)) weight = '気になる';
+    const { weight, layout } = broken('重さ', { kind, 重さ: weightOf(kind), 記録: list.map(o => ({ has: Boolean(o.has), 条: list.findIndex(x => x.cond === o.cond), ふだん: o.state === 'sample' })) });
     // 赤い枠が画面の中に入る写真を先に選び、なければ横へスクロールして撮る写真を選ぶため。
     const seen = o => !o.locs.some(l => l.length) ? 2 : o.off ? 1 : 0;
     // 崩れがよく見え、赤い枠が入る 1 枚をレポートに使うため。
@@ -499,9 +542,9 @@ function decide(facts, doc, c) {
   out.sort((a, b) => WEIGHTS.indexOf(a.weight) - WEIGHTS.indexOf(b.weight) || KINDS.findIndex(k => k[0] === a.kind) - KINDS.findIndex(k => k[0] === b.kind) || order(a.occs[0]) - order(b.occs[0]) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 
   // ふだんの状態からある見た目: ふだんのデータのふだんの幅で出て、ほかのすべての記録が、同じ条件のふだんのデータの同じ要素の同じ場所(縦横 1px の中)の崩れと同じもの。入れた値の崩れに数えず、レポートの別の節に載せる。
-  const sameBox = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 1);
-  const asSample = (o, list) => list.some(s => s.state === 'sample' && s.cond === o.cond && s.key === o.key && (o.boxes || []).every(x => (s.boxes || []).some(y => sameBox(x, y))));
-  const base = out.filter(b => b.occs.some(o => o.state === 'sample' && o.cond === 'normal') && b.occs.every(o => o.state === 'sample' || asSample(o, b.occs)));
+  // 当たるかは、決まり/崩れの判定.sql が決める。
+  const usual = broken('ふだんの見た目', { 崩れ: out.map(b => b.occs.map(o => ({ state: o.state, cond: o.cond, key: o.key, boxes: (o.boxes || []).map(x => x.map(Number)) }))) }) || [];
+  const base = out.filter((b, i) => usual[i]);
   for (const b of base) out.splice(out.indexOf(b), 1);
 
   const vp = id => VIEWPOINTS.find(v => v.id === id);
@@ -526,7 +569,10 @@ function decide(facts, doc, c) {
     const got = [];
     for (const o of b.occs.filter(x => x.state === 'worst')) {
       const top = Math.max(...b.occs.filter(s => s.state === 'sample' && s.cond === o.cond).map(s => s.amt || 0));
-      for (const [t, amt] of o.rowAmts || []) if (amt > top + 1) for (const v of rowValues(t, o.cond)) if (!got.includes(v)) got.push(v);
+      const rows = [];
+      for (const [t, amt] of o.rowAmts || []) rows.push([t, amt]);
+      const over = rows.length ? broken('大きく崩れた行', { ふだん: String(top), 行: rows.map(([, amt]) => String(Number(amt))) }) : [];
+      for (const [i, [t]] of rows.entries()) if (over[i]) for (const v of rowValues(t, o.cond)) if (!got.includes(v)) got.push(v);
     }
     if (!got.length) continue;
     // 値がほかの崩れに付いたときも、直すところには、その行に入れた値として出す。
@@ -572,23 +618,28 @@ function decide(facts, doc, c) {
   decisions.forEach((b, i) => { b.no = i + 1; });
   const ref = b => (b.weight === '決める' ? '決めてほしいこと ' : '直すところ ') + b.no;
   const limit = manyLimit(facts, doc);
-  const views = VIEWPOINTS.map(p => {
+  const 材 = VIEWPOINTS.map(p => {
     const mine = values.filter(v => v.viewpoint === p.id);
     const f = fixes.filter(b => b.viewpoint === p.id), d = decisions.filter(b => b.viewpoint === p.id);
     const elsewhere = [...new Set(mine.filter(v => v.at && v.at.viewpoint !== p.id && p.kinds.includes(v.at.kind)).map(v => v.at))];
-    const rej = mine.filter(v => v.rejected);
-    let result, answer;
-    if (f.length) { result = { kind: '直す', n: f.length }; answer = '直すところが ' + f.length + ' 件見つかりました。'; }
-    else if (d.length) { result = { kind: '決める', n: d.length }; answer = '決めてほしいことが ' + d.length + ' 件あります。'; }
-    else if (elsewhere.length) { result = { kind: '別の観点に記載', n: elsewhere.length }; answer = 'この観点の値で起きた崩れは、' + elsewhere.map(ref).join('、') + ' に載せています。'; }
-    else if (p.id !== '画面の条件' && (!mine.length || rej.length === mine.length)) { result = { kind: '対象外', n: rej.length }; answer = !rej.length ? 'この画面には、この観点で値を入れる項目がありません。' : rej.every(v => v.unmade) ? rej[0].rejected + '。' : 'この観点の値は、テスト用の DB に入らないため、画面に出ていません(' + rej[0].rejected + ')。'; }
-    else { result = { kind: '問題なし', n: 0 }; answer = p.ok; }
+    return { p, mine, f, d, elsewhere, rej: mine.filter(v => v.rejected) };
+  });
+  // 観点ごとの結果の種類は、決まり/止まりの文.sql が決める
+  const 結果 = words('観点の結果', { 観点: 材.map(x => ({ id: x.p.id, f: x.f.length, d: x.d.length, e: x.elsewhere.length, mine: x.mine.length, rej: x.rej.length, 上限: Boolean(x.p.id === '1,000 件' && limit) })) });
+  const views = 材.map(({ p, mine, f, d, elsewhere, rej }, i) => {
+    const result = 結果[i];
+    let answer;
+    if (result.kind === '直す') answer = '直すところが ' + f.length + ' 件見つかりました。';
+    else if (result.kind === '決める') answer = '決めてほしいことが ' + d.length + ' 件あります。';
+    else if (result.kind === '別の観点に記載') answer = 'この観点の値で起きた崩れは、' + elsewhere.map(ref).join('、') + ' に載せています。';
+    else if (result.kind === '対象外') answer = !rej.length ? 'この画面には、この観点で値を入れる項目がありません。' : rej.every(v => v.unmade) ? rej[0].rejected + '。' : 'この観点の値は、テスト用の DB に入らないため、画面に出ていません(' + rej[0].rejected + ')。';
+    else answer = p.ok;
     let shownValues = mine.filter(v => !v.rejected).map(v => ({ item: v.item, label: v.label }));
     // 1,000 件の状態で、画面に出た行が入れた行より少ないときは、上限そのものを崩れにせず、点検の範囲の事実として、理由を書く。画面に出た行の数は、描き終わるまでの待ちで実行ごとに変わるので、書かない。問題なしにはしない。
     if (p.id === '1,000 件' && limit) {
       shownValues = [{ item: '入れた ' + limit.inserted.toLocaleString('ja-JP') + ' 件のうち', label: '一度に出す数の上限までを画面に出した' }];
       const note = 'この画面は、' + LIMIT_REASON + 'ため、入れた ' + limit.inserted.toLocaleString('ja-JP') + ' 件のすべては画面に出ませんでした。';
-      if (result.kind === '問題なし') { result = { kind: '一部だけ点検', n: 0 }; answer = note + '画面に出た行では、形は保たれました。'; } else answer += note;
+      if (result.kind === '一部だけ点検') { answer = note + '画面に出た行では、形は保たれました。'; } else answer += note;
     }
     return { id: p.id, label: p.label, question: p.question, result, answer, values: shownValues, rejected: rej.map(v => ({ item: v.item, label: v.label, reason: v.unmade ? '測っていない' : 'DB に入らない値(' + v.rejected + ')' })), fixes: f.map(b => b.no), decisions: d.map(b => b.no) };
   });
@@ -689,7 +740,8 @@ async function routeApi(page, api, rows, errors) {
       let json = null;
       try { json = await res.json(); } catch (e) { json = null; }
       const out = json === null ? null : replaceRows(json, api.rows, rows);
-      if (out === null) { errors.push(api.path + ' の応答に、行の配列(場所: ' + (api.rows === '' ? '応答そのもの' : api.rows) + ')がない'); await route.fulfill({ response: res }); return; }
+      const w = words('応答の行がない', { 無: out === null });
+      if (w) { errors.push(api.path + w.前 + (api.rows === '' ? w.本体 : api.rows) + w.後); await route.fulfill({ response: res }); return; }
       const headers = Object.fromEntries(Object.entries(res.headers()).filter(([k]) => !['content-length', 'content-encoding', 'transfer-encoding'].includes(k)));
       await route.fulfill({ status: res.status(), headers, body: JSON.stringify(out) });
     } catch (e) { await route.abort().catch(() => {}); }
@@ -702,14 +754,14 @@ async function openPage(browser, c, base, cond, state, fn, sets) {
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', e => errors.push(String(e.message).split('\n')[0]));
-    if (c.api) { need(sets && Array.isArray(sets[state]), 'values.json の sets に ' + state + ' の行の配列がない'); await routeApi(page, c.api, sets[state], errors); }
+    if (c.api) { judgeText('状態の行', { state: String(state), 在: Boolean(sets && Array.isArray(sets[state])) }); await routeApi(page, c.api, sets[state], errors); }
     const url = c.api ? base : pageUrl(base, state);
     // 開けないページで長く止まらないため。
-    const res = await page.goto(url, { waitUntil: 'load', timeout: 30000 });
-    need(!res || res.ok(), url + ' を開けない(HTTP ' + (res && res.status()) + ')');
+    const res = await page.goto(url, { waitUntil: 'load', timeout: 開く待ち.読み込み });
+    judgeText('開いた応答', { url, 良: !res || res.ok(), status: String(res && res.status()) });
     // あとから読み込むデータを待ちつつ、通信が続くページでも止まらないため。
-    await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
-    need(!c.api || new URL(page.url()).pathname === new URL(base).pathname, 'ログインの状態で画面を開けない(' + page.url() + ' に移った)');
+    await page.waitForLoadState('networkidle', { timeout: 開く待ち.通信 }).catch(() => {});
+    judgeText('開いた先', { url: page.url(), 同じ: !c.api || new URL(page.url()).pathname === new URL(base).pathname });
     await prepare(page, cond);
     return await fn(page, errors);
   } finally { await context.close(); }
@@ -718,12 +770,12 @@ async function openPage(browser, c, base, cond, state, fn, sets) {
 async function withPages(c, fn) {
   let server = null, browser = null;
   try {
-    need(!c.api || typeof c.api.rows === 'string', '測る設定に api.rows がない(--capture を先に実行する)');
-    const sets = c.api ? JSON.parse(fs.readFileSync(c.values, 'utf8')).sets : undefined;
+    judgeText('行の場所', { 有: Boolean(c.api), 型: c.api ? typeof c.api.rows : null });
+    const sets = c.api ? readJson(c.values).sets : undefined;
     let base = c.url;
     if (!str(base)) { server = await serve(c.root); base = 'http://127.0.0.1:' + server.address().port + '/' + c.page.split('/').map(encodeURIComponent).join('/'); }
     // Chromium がタイルの一部だけを描き直すと、同じページの写真でも丸い角の縁の濃さが 1 段変わるので、いつもタイルの全体を描かせるため。
-    browser = await require(path.join(c.tools, 'node_modules', 'playwright')).chromium.launch({ headless: true, args: ['--disable-partial-raster'] });
+    browser = await launchChromium(c.tools, { headless: true, args: ['--disable-partial-raster'] });
     return await fn((cond, state, f) => openPage(browser, c, base, cond, state, f, sets));
   } finally {
     if (browser) await browser.close();
@@ -781,7 +833,8 @@ async function decideScope(visit, probes, conditions, rejectedRows) {
     const items = (await page.evaluate(listTexts)).items;
     const live = probes.filter((g, i) => g.length && !rejectedRows().has(i)).flat();
     const A = items.filter(([, t]) => live.some(s => holds(t, s))).map(x => x[0]);
-    if (!A.length) { const e = new Error('点検用のデータの画面が描かれない' + (errors.length ? '(' + errors[0] + ')' : '(点検用の行の値の文字が、ふだんの幅の画面に 1 つも出ていない)')); if (!errors.length) Object.assign(e, { tag: 'not-shown', detail: { state: 'worst', condition: cond } }); throw e; }
+    const bad = notShown({ 数: A.length, 誤りの数: errors.length, 誤り: errors.length ? String(errors[0]) : null });
+    if (bad) { const e = new Error(bad.理由); if (!errors.length) Object.assign(e, { tag: 'not-shown', detail: { state: 'worst', condition: cond } }); throw e; }
     const sm = new Map(base.map(([p, t]) => [p.join('/'), t])), wm = new Map(items.map(([p, t]) => [p.join('/'), t]));
     const B = [...wm].filter(([k, t]) => sm.get(k) !== t).concat([...sm].filter(([k]) => !wm.has(k))).map(([k]) => (k === '' ? [] : k.split('/').map(Number)));
     const all = [...A, ...B];
@@ -839,15 +892,17 @@ function listHeadings(o) {
   // 見出しの文字を items.json の label と同じ形で比べるため。
   return [...new Set(els.filter(shown).map(e => (e.textContent || '').replace(/[ \t\r\n]+/g, ' ').trim()).filter(Boolean))];
 }
-// 項目の型の一覧 items.json の、画面に出す名前 label の一覧と、項目にしない見出し others の text の一覧。ファイルがないか読めないときは undefined。
+// 項目の型の一覧 items.json の、画面に出す名前 label の一覧と、項目にしない見出し others の text の一覧。比べるか(ファイルがあって読め、items が配列か)は 決まり/check-measured-stops.sql が決め、比べないときは undefined。
 function readLabels(outDir) {
+  const 事実 = { 読めた: false };
   try {
     const d = JSON.parse(fs.readFileSync(path.join(outDir, 'items.json'), 'utf8'));
     // 項目にしない見出しを、画面にあっても止まらない見出しとして扱うため。
     const others = Array.isArray(d.others) ? d.others.map(o => String(o.text).replace(/\s+/g, ' ').trim()) : [];
     // 見出しと同じ形の文字で比べるため。
-    return Array.isArray(d.items) ? d.items.map(it => String(it.label).replace(/\s+/g, ' ').trim()).concat(others) : undefined;
-  } catch (e) { return undefined; }
+    Object.assign(事実, { 配列: Array.isArray(d.items), 名: Array.isArray(d.items) ? d.items.map(it => String(it.label).replace(/\s+/g, ' ').trim()) : [], 他: others, 読めた: true });
+  } catch (e) { 事実.読めた = false; }
+  return keepText(事実, (sent) => judgeSync({ rules: path.join(__dirname, '決まり/check-measured-stops.sql'), made: { 事実: [sent] } })).出す物.項目 ?? undefined;
 }
 
 // 5 つの条件と 6 つのデータの状態の 30 通りで開いたページを測る。c.name がなければ、nameWith で画面の名前を決め、各 run の name に書く。visit は、条件と状態のページを開き、渡した関数を呼ぶ。
@@ -863,13 +918,14 @@ async function measureWith(c, visit, opt) {
   if (labels) {
     const cond = !conditions || conditions.includes('normal') ? 'normal' : conditions[0];
     const heads = await visit(cond, 'sample', async page => page.evaluate(listHeadings, clean({ scope })));
-    const lost = heads.filter(h => !labels.includes(h));
-    if (lost.length) { const e = new Error('止まる: 項目にない見出し ' + lost.map(h => '「' + h + '」').join('、')); Object.assign(e, { stop: true, tag: 'unknown-headings', detail: { headings: lost, scope } }); throw e; }
+    // 項目にない見出しと止まる文は、決まり/check-measured-stops.sql が決める
+    const { 問題: [p], 出す物 } = keepText({ 見出し: [...heads], 項目: labels }, (sent) => judgeSync({ rules: path.join(__dirname, '決まり/check-measured-stops.sql'), made: { 事実: [sent] } }));
+    if (p) { const e = new Error(p.理由); Object.assign(e, { stop: true, tag: 'unknown-headings', detail: { headings: 出す物.見出し, scope } }); throw e; }
   }
   const name = str(c.name) ? undefined : await nameWith(c, visit, conditions);
   for (const s of STATES) for (const k of CONDITIONS) {
     if (conditions && !conditions.includes(k.id)) continue;
-    runs.push(await visit(k.id, s.id, async (page, errors) => Object.assign({ condition: k.id, state: s.id, errors: [...errors], scope }, name === undefined ? {} : { name }, await page.evaluate(collect, clean({ scope, glyphs: k.id === 'normal' && ['sample', 'worst'].includes(s.id), probes, pageTexts: ['sample', 'empty'].includes(s.id), rowTexts: s.id === 'sample' })))));
+    runs.push(await visit(k.id, s.id, async (page, errors) => Object.assign({ condition: k.id, state: s.id, errors: [...errors], scope }, name === undefined ? {} : { name }, await measurePage(page, clean({ scope, glyphs: k.id === 'normal' && ['sample', 'worst'].includes(s.id), probes, pageTexts: ['sample', 'empty'].includes(s.id), rowTexts: s.id === 'sample' })))));
   }
   return runs;
 }
@@ -877,9 +933,9 @@ async function measureWith(c, visit, opt) {
 // 一時フォルダの facts.json(DB に入れる道が 1 つの設定で測った結果)を読む。DB に入らなかった行は、重ねずに 1 つにする。
 function readFacts(dir) {
   const file = path.join(dir, 'facts.json');
-  need(fs.existsSync(file), dir + ' に facts.json がない');
-  const f = JSON.parse(fs.readFileSync(file, 'utf8'));
-  need(Array.isArray(f.runs), 'facts.json が runs の配列を持たない');
+  judgeText('測った事実の有無', { dir: String(dir), 在: fs.existsSync(file) });
+  const f = readJson(file);
+  judgeText('測った事実の形', { runs: Object.prototype.toString.call(f.runs) });
   const rejected = [...new Map((f.rejected || []).map(r => [JSON.stringify(r), r])).values()];
   const out = { runs: f.runs, rejected, db: Boolean(f.db) };
   const scope = scopeOf({ scope: undefined, runs: [...f.runs, { scope: f.scope }] }, null);
@@ -915,10 +971,10 @@ function screenName(text, fallback) {
 
 // API の道で、ふだんの幅で url を開き、api.path に当たる最初の応答を api-sample.json に書き、行の配列の場所を measure.json の api.rows に書く。waitMs は、応答を待つ時間(ミリ秒)。
 async function capture(file, waitMs = 15000) {
-  const c = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const c = readJson(file);
   check(Object.assign({}, c), false);
-  need(c.api && str(c.url), '測る設定に api がない(--config に --api を付けて書き直す)');
-  const browser = await require(path.join(c.tools, 'node_modules', 'playwright')).chromium.launch({ headless: true });
+  judgeText('取得の設定', { 在: Boolean(c.api && str(c.url)) });
+  const browser = await launchChromium(c.tools, { headless: true });
   try {
     const context = await browser.newContext(contextOptions(c, 'normal'));
     const page = await context.newPage();
@@ -926,22 +982,22 @@ async function capture(file, waitMs = 15000) {
     const got = new Promise(r => { wake = r; });
     page.on('response', r => { if (!hit && new URL(r.url()).pathname === c.api.path && r.request().method() !== 'OPTIONS') { hit = r; wake(); } });
     // 開けないページで長く止まらないため。
-    const res = await page.goto(c.url, { waitUntil: 'load', timeout: 30000 });
-    need(!res || res.ok(), c.url + ' を開けない(HTTP ' + (res && res.status()) + ')');
+    const res = await page.goto(c.url, { waitUntil: 'load', timeout: 開く待ち.読み込み });
+    judgeText('開いた応答', { url: c.url, 良: !res || res.ok(), status: String(res && res.status()) });
     // あとから読み込むデータを待ちつつ、通信が続くページでも止まらないため。
-    await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
-    need(new URL(page.url()).pathname === new URL(c.url).pathname, 'ログインの状態で画面を開けない(' + page.url() + ' に移った)');
+    await page.waitForLoadState('networkidle', { timeout: 開く待ち.通信 }).catch(() => {});
+    judgeText('開いた先', { url: page.url(), 同じ: new URL(page.url()).pathname === new URL(c.url).pathname });
     let timer = null;
     if (!hit) await Promise.race([got, new Promise(r => { timer = setTimeout(r, waitMs); })]);
     clearTimeout(timer);
     // 待つ時間をミリ秒から秒に直して伝えるため。
-    need(hit, c.api.path + ' に当たる応答が ' + waitMs / 1000 + ' 秒で来ない');
-    need(hit.ok(), c.api.path + ' の応答が HTTP ' + hit.status());
+    judgeText('応答の到着', { path: c.api.path, 秒: String(waitMs / 1000), 来た: Boolean(hit) });
+    judgeText('応答の状態', { path: c.api.path, 良: hit.ok(), status: String(hit.status()) });
     let json = null;
     try { json = await hit.json(); } catch (e) { json = null; }
-    need(json !== null, c.api.path + ' の応答が JSON でない');
+    judgeText('応答の形', { path: c.api.path, 読めた: json !== null });
     const rows = findRows(json);
-    need(rows !== null, c.api.path + ' の応答に、オブジェクトの配列がない(行が 1 件もないときも含む)');
+    judgeText('応答の行の配列', { path: c.api.path, 在: rows !== null });
     const sample = path.join(c.outDir, 'api-sample.json');
     fs.writeFileSync(sample, JSON.stringify(json, null, 2) + '\n');
     c.api.rows = rows;
@@ -952,92 +1008,72 @@ async function capture(file, waitMs = 15000) {
 
 // --config の引数から measure.json を書く。戻り値は終了コード。
 async function writeConfig(argv) {
-  const opt = {};
   // --config と書く先のパスの 2 つのあとから、名前と値の対を 2 つずつ読むため。
-  for (let i = 2; i < argv.length; i += 2) {
-    const k = argv[i];
-    if (!['--url', '--page', '--root', '--db', '--file', '--api', '--storage-state', '--width', '--max-width'].includes(k) || argv[i + 1] === undefined || opt[k] !== undefined) { process.stderr.write(USAGE); return 2; }
-    opt[k] = argv[i + 1];
-  }
-  if (argv.length < 2 || argv[1].startsWith('--') || !validModes(opt)) { process.stderr.write(USAGE); return 2; }
+  const 名 = argv.filter((_, i) => i >= 2 && i % 2 === 0);
+  if (!judgeText('引数', { 名, 対: argv.length % 2 === 0, 先: argv[1] ?? null }).引数) { process.stderr.write(USAGE); return 2; }
+  const opt = {};
+  for (let i = 2; i < argv.length; i += 2) opt[argv[i]] = argv[i + 1];
+  if (!validModes(opt)) { process.stderr.write(USAGE); return 2; }
   return buildConfig(path.resolve(argv[1]), opt);
 }
 
-const validModes = opt => ['--url', '--page', '--db'].filter(k => opt[k] !== undefined).length === 1 && (opt['--page'] !== undefined) === (opt['--root'] !== undefined) && !(opt['--api'] !== undefined && opt['--url'] === undefined) && !(opt['--storage-state'] !== undefined && opt['--api'] === undefined) && !(opt['--file'] !== undefined && opt['--url'] === undefined);
+const validModes = opt => judge('道', { opt }).道;
 const TARGET_KEYS = { url: '--url', page: '--page', root: '--root', db: '--db', file: '--file', api: '--api', storageState: '--storage-state', width: '--width', maxWidth: '--max-width', scope: '--scope' };
 
 // --config-from の入力 target.json(項目は --config の引数と 1 対 1)から、--config と同じ測る設定を、target.json と同じフォルダに書く。戻り値は終了コード。
 function configFrom(argv) {
   if (argv.length !== 2) { process.stderr.write(USAGE); return 2; }
   const file = path.resolve(argv[1]);
-  const all = JSON.parse(fs.readFileSync(file, 'utf8'));
-  need(all && typeof all === 'object' && !Array.isArray(all), 'target.json がオブジェクトでない');
-  const t = all.measure;
-  need(t && typeof t === 'object' && !Array.isArray(t), 'target.json が、測る設定の値を持つ measure のオブジェクトを持たない');
+  const all = readJson(file);
+  const t = all?.measure;
+  const abs = (v) => typeof v === 'string' && path.isAbsolute(v);
+  judge('対象', { all, 絶対: { base: abs(t?.base), root: abs(t?.root) } });
   const opt = {};
   if (typeof t.worstCaseHtml === 'string') {
     // 測るのは、切り替えを組み込んだ <書く先のパス>/<部品の名前>.worst-case.html。書く先のパスは同じフォルダの confirmed-input.json から読む(相対なら t.base が基準)。
-    need(typeof t.base === 'string' && path.isAbsolute(t.base) && typeof t.root === 'string' && path.isAbsolute(t.root), 'target.json の measure が、worstCaseHtml と一緒に絶対パスの base と root を持たない');
     const ciFile = path.join(path.dirname(file), 'confirmed-input.json');
-    need(fs.existsSync(ciFile), 'confirmed-input.json がない(' + ciFile + ')');
-    const dest = JSON.parse(fs.readFileSync(ciFile, 'utf8'))['書く先のパス'];
-    need(typeof dest === 'string' && dest !== '' && dest !== 'なし', 'confirmed-input.json の「書く先のパス」がない');
+    judge('書く先', { 確定: ciFile });
+    const 中身 = readJson(ciFile);
+    judge('書く先', { 確定: ciFile, 中身 });
+    const dest = 中身['書く先のパス'];
     const page = path.resolve(t.base, dest, t.worstCaseHtml);
     let root = path.resolve(t.root);
     while (path.relative(root, page).startsWith('..')) root = path.dirname(root);
     opt['--page'] = page; opt['--root'] = root;
   }
+  judge('項目', { t, 除く: [['page', '--page'], ['root', '--root']].filter(([, o]) => opt[o] !== undefined).map(([k]) => k) });
   for (const [k, v] of Object.entries(t)) {
     if (k === 'page' && opt['--page'] !== undefined) continue;
     if (k === 'root' && opt['--root'] !== undefined) continue;
     if (!Object.hasOwn(TARGET_KEYS, k)) continue;
     if (v === null || v === undefined) continue;
-    need(typeof v === 'string' || Number.isInteger(v), 'target.json の「' + k + '」が文字列か整数でない');
     opt[TARGET_KEYS[k]] = String(v);
   }
-  need(validModes(opt), 'target.json の項目の組が、--config の引数の組(url か page と root か db のどれか 1 つの道。api は url と、storageState は api と、file は url と一緒)でない');
+  judge('対象の道', { opt });
   return buildConfig(path.dirname(file), opt);
 }
 
 // 測る設定 measure.json を dir に書く。opt は、--config の引数の名前(--url など)から値の文字列への組。戻り値は終了コード。
 function buildConfig(dir, opt) {
-  need(fs.existsSync(dir) && fs.statSync(dir).isDirectory(), dir + ' がフォルダでない');
   const posix = p => p.split(path.sep).join('/');
+  let u, urlError;
+  if (opt['--url'] !== undefined) try { u = new URL(opt['--url']); } catch (e) { urlError = e; }
+  const abs = (k) => opt[k] !== undefined && path.isAbsolute(opt[k]);
+  judge('書く前', { dir, opt, protocol: u?.protocol ?? null, 絶対: { file: abs('--file'), state: abs('--storage-state'), page: abs('--page'), root: abs('--root'), db: abs('--db') } });
+  if (urlError) throw urlError;
   const c = { tools: posix(path.resolve(__dirname, '..', '.tools')), outDir: posix(dir), values: posix(path.join(dir, 'values.json')) };
-  if (opt['--url'] !== undefined) {
-    const u = new URL(opt['--url']);
-    need(['http:', 'https:'].includes(u.protocol), '--url が http か https の URL でない');
+  if (u) {
     c.url = u.href;
-    if (opt['--file'] !== undefined) {
-      need(path.isAbsolute(opt['--file']) && fs.existsSync(opt['--file']) && fs.statSync(opt['--file']).isFile(), '--file が絶対パスのファイルでない');
-      c.file = posix(opt['--file']);
-    }
-    if (opt['--api'] !== undefined) {
-      // クエリのない、/ で始まる path だけを応答の待ち先にするため。
-      need(/^\/[^?#\s]*$/.test(opt['--api']), '--api が、/ で始まるクエリのない path でない');
-      c.api = { path: opt['--api'] };
-    }
-    if (opt['--storage-state'] !== undefined) {
-      need(path.isAbsolute(opt['--storage-state']) && fs.existsSync(opt['--storage-state']) && fs.statSync(opt['--storage-state']).isFile(), '--storage-state が絶対パスのファイルでない');
-      c.storageState = posix(opt['--storage-state']);
-    }
+    if (opt['--file'] !== undefined) c.file = posix(opt['--file']);
+    if (opt['--api'] !== undefined) c.api = { path: opt['--api'] };
+    if (opt['--storage-state'] !== undefined) c.storageState = posix(opt['--storage-state']);
   } else if (opt['--page'] !== undefined) {
-    need(path.isAbsolute(opt['--page']) && path.isAbsolute(opt['--root']), '--page と --root が絶対パスでない');
-    need(fs.existsSync(opt['--root']) && fs.statSync(opt['--root']).isDirectory(), '--root がフォルダでない');
-    need(fs.existsSync(opt['--page']) && fs.statSync(opt['--page']).isFile(), '--page がファイルでない');
     const root = fs.realpathSync(opt['--root']), page = fs.realpathSync(opt['--page']);
-    const rel = path.relative(root, page);
-    need(rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel), '--page が --root の外にある');
-    c.root = posix(root); c.page = posix(rel);
-  } else {
-    const target = opt['--db'];
-    need(path.isAbsolute(target) && fs.existsSync(target), '--db の対象が絶対パスのファイルでない');
-    need(fs.statSync(target).isFile(), 'DB の道の対象がフォルダ');
-    c.file = posix(target);
-  }
-  if (opt['--scope'] !== undefined) { need(opt['--scope'].trim() !== '', 'scope が空'); c.scope = opt['--scope']; }
+    c.root = posix(root); c.page = posix(path.relative(root, page));
+  } else c.file = posix(opt['--db']);
+  if (opt['--scope'] !== undefined) c.scope = opt['--scope'];
   // 数字だけの文字を、整数の幅として受け取るため。
-  const int = (k, d) => { if (opt[k] === undefined) return d; need(/^\d+$/.test(opt[k]), k + ' が整数でない'); return Number(opt[k]); };
+  const int = (k, d) => (opt[k] === undefined ? d : Number(opt[k]));
   c.actualWidth = int('--width', WIDTH.actualWidth); c.maxWidth = int('--max-width', WIDTH.maxWidth); c.height = WIDTH.height;
   check(Object.assign({}, c), opt['--db'] !== undefined);
   const file = path.join(dir, 'measure.json');
@@ -1059,10 +1095,12 @@ function unmakeableFor(doc, state, reason) {
 // 1,000 件の状態で、画面の一覧に出た行の数が、入れた行(DB が受け付けなかった行を除く)より少ないときの { inserted }。少なくないときと、数えていないときは null。画面に出た行の数は、実行ごとに変わるので返さない。
 function manyLimit(facts, doc) {
   const r = (facts.runs || []).find(x => x.condition === 'normal' && x.state === 'many');
-  if (!r || typeof r.listRows !== 'number' || !doc.sets || !Array.isArray(doc.sets.many)) return null;
+  // 数えるか(1,000 件の run があり、行の数が数で、入れた行の配列がある)は、決まり/崩れの判定.sql が決める。doc がないときの配列は null で、数える側で元と同じ誤りになる。
+  if (!broken('上限の対象', { 型: typeof r?.listRows, 配列: doc == null ? null : Boolean(doc.sets && Array.isArray(doc.sets.many)) })) return null;
+  const many = doc.sets.many;
   const rej = (facts.rejected || []).filter(x => x.state === 'many' && !x.unmakeable);
-  const inserted = doc.sets.many.length - new Set(rej.map((x, i) => (x.index === undefined ? 'n' + i : x.index))).size;
-  return r.listRows < inserted ? { inserted } : null;
+  const inserted = many.length - new Set(rej.map((x, i) => (x.index === undefined ? 'n' + i : x.index))).size;
+  return broken('上限', { 出た: String(r.listRows), 入れた: inserted }) ? { inserted } : null;
 }
 
 // 行を入れる前とあとの、表ごとの件数の違いを返す。
@@ -1076,30 +1114,33 @@ function toolVersions() { return JSON.parse(fs.readFileSync(path.join(__dirname,
 function toolName(which) { return which === 'chromium' ? '@playwright/browser-chromium' : which; }
 function hasTool(tools, which) {
   const name = toolName(which), want = toolVersions()[name];
-  if (!want) return false;
-  const dir = path.join(tools, 'node_modules', name);
-  try {
-    if (JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).version !== want) return false;
-    if (name === 'playwright') return fs.existsSync(path.join(dir, 'cli.js'));
-    if (name === '@playwright/browser-chromium') return fs.existsSync(path.join(dir, 'install.js')) && fs.existsSync(require(path.join(tools, 'node_modules', 'playwright')).chromium.executablePath());
-    return true;
-  } catch (e) { return false; }
+  const 事実 = { 欲: want };
+  // 一覧にない名前では、道具のフォルダを読まないため
+  if (want) {
+    const dir = path.join(tools, 'node_modules', name);
+    try {
+      事実.版 = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).version;
+      if (name === 'playwright') 事実.有 = fs.existsSync(path.join(dir, 'cli.js'));
+      else if (name === '@playwright/browser-chromium') 事実.有 = fs.existsSync(path.join(dir, 'install.js')) && fs.existsSync(require(path.join(tools, 'node_modules', 'playwright')).chromium.executablePath());
+      else 事実.有 = true;
+    } catch (e) { 事実.有 = false; }
+  }
+  // 版とファイルがそろっているかは、決まり/check-measured-stops.sql が決める
+  return judgeSync({ rules: path.join(__dirname, '決まり/check-measured-stops.sql'), made: { 事実: [事実] } }).出す物.道具;
 }
 
 // 中止するときに、実行者が中止の表示の「理由」と「ユーザーが次にすること」を写せるように、その 2 行を標準エラーに出す。
 const NEXT_CHECK = '標準エラーの理由を確かめてから、もう一度実行する。';
-const NEXT_SANDBOX = 'Claude Code の サンドボックス の中で「listen EPERM」か Chromium の起動の失敗が出るときは、ユーザーが自分のターミナルで同じコマンドを実行する。';
-const NEXT_FONT = '`SKILL.md` の「## 前提ツール」の章の「書体の入れ方:」の表の、実行している OS の行を読み、行にコマンドがあれば、そのコマンドで日本語と絵文字の書体を入れる。行が「なし」の OS では、描けない文字が、画面のどの値から来たかを対象のファイルで確かめる。そのあとで、もう一度実行する。';
+const NEXT_SANDBOX = 'Claude Code の サンドボックス の中で「listen EPERM」か Chromium の起動の失敗が出るときは、同じコマンドを、コマンドを実行するツールの許可の確認でユーザーの承認を受けてから、サンドボックスの外で 1 回だけ実行する。';
+const NEXT_FONT = '`../共通/references/前提ツールの入れ方.md` の章「聞いて入れる」で、日本語と絵文字の書体を入れてから、もう一度実行する。入れても同じ文字が出るときと、入れるコマンドがない OS では、描けない文字が、画面のどの値から来たかを対象のファイルで確かめる。';
 const NEXT_MEASURE = '標準エラーが「止まる: 項目にない見出し <一覧>」のときは、その見出しを描く項目の事実を `items-facts.json` に追加して step 4-5 から実行し直す。標準エラーが「点検用のデータの画面が描かれない」のときは、`items-facts.json` の `stops` の答えを、値なしで描く処理が止まる行の根拠で確かめ直して step 4-5 から実行し直すか、部品がその値の形で止まらないように直すか、その画面を対象のパスから外してから、もう一度実行する。開発サーバーの URL を添えたときは、そのサーバーが動いていて URL を開けるかを確かめ、ふだんのデータで画面が描かれることをブラウザで確かめてから、もう一度実行する。点検の道が「API」で、標準エラーが「ログインの状態で画面を開けない」のときは、プロジェクトの E2E の準備(global setup)を実行して、ログインの状態のファイルを作り直してから、もう一度実行する。' + NEXT_SANDBOX;
 const NEXT_FACTS = '標準エラーが「止まる: 項目にない見出し <一覧>」のときは、その見出しを描く項目の事実を `items-facts.json` に追加して step 4-5 から実行し直す。「設定ごとに点検する範囲が違う」のときは、依頼の文に点検する範囲を書く。そのあとで、もう一度実行する。';
-function stopLines(reason, next) { process.stderr.write('理由: ' + reason + '\nユーザーが次にすること: ' + next + '\n'); }
+function stopLines(reason, next) { process.stderr.write(`${止まる文(reason, next)}\n`); }
 function firstLine(e) { return String(e.message).split('\n')[0]; }
 // --capture の止まり方ごとの理由とユーザーが次にすること。止まり方は、capture が投げる Error の文で見分ける。
 function captureStop(msg) {
-  if (msg.includes('ログインの状態で画面を開けない')) return ['ログインの状態で画面を開けない(' + msg + ')', 'プロジェクトの E2E の準備(global setup)を実行して、ログインの状態のファイルを作り直してから、もう一度実行する。ログインの状態のファイルが「なし」のときは、プロジェクトの Playwright の設定の `storageState` にログインの状態のファイルを決めてから、もう一度実行する。'];
-  if (/秒で来ない/.test(msg)) return [msg, '開発サーバーと API のサーバーと開発 DB が動いているかと、依頼の文の URL が、その API を呼ぶ画面の URL かを確かめてから、もう一度実行する。'];
-  if (msg.includes('オブジェクトの配列がない')) return [msg, '開発 DB に、この画面が描く行を 1 件以上入れてから、もう一度実行する。'];
-  return ['API の応答を取れない(' + msg + ')', NEXT_CHECK + NEXT_SANDBOX];
+  const r = words('応答の取得', { msg: flat(msg), ほか: NEXT_CHECK + NEXT_SANDBOX });
+  return [r.前 + msg + r.後, r.次];
 }
 
 async function main(argv) {
@@ -1111,18 +1152,18 @@ async function main(argv) {
     try { return await writeConfig(argv); } catch (e) { process.stderr.write('失敗: ' + firstLine(e) + '\n'); stopLines('測る設定を書けない(' + firstLine(e) + ')', NEXT_CHECK); return 2; }
   }
   if (argv[0] === '--config-from') {
-    try { return configFrom(argv); } catch (e) { process.stderr.write('失敗: ' + firstLine(e) + '\n'); stopLines('測る設定を書けない(' + firstLine(e) + ')', NEXT_CHECK); return 2; }
+    try { return configFrom(argv); } catch (e) { process.stderr.write('失敗: ' + firstLine(e) + '\n'); stopLines('測る設定を書けない(' + firstLine(e) + ')', NEXT_CHECK); return e.exit ?? 2; }
   }
   if (argv[0] === '--capture') {
     if (argv.length !== 2) { process.stderr.write(USAGE); return 2; }
-    try { const r = await capture(argv[1]); process.stdout.write('書いた: ' + r.sample + '(行の配列の場所: ' + (r.rows === '' ? '応答そのもの' : r.rows) + ')\n'); return 0; } catch (e) { process.stderr.write('失敗: ' + firstLine(e) + '\n'); stopLines(...captureStop(firstLine(e))); return 2; }
+    try { const r = await capture(argv[1]); process.stdout.write('書いた: ' + r.sample + '(行の配列の場所: ' + (r.rows === '' ? '応答そのもの' : r.rows) + ')\n'); return 0; } catch (e) { if (e.終了 === 127) { stopLines(e.message, NEXT_TOOL); return 127; } process.stderr.write('失敗: ' + firstLine(e) + '\n'); stopLines(...captureStop(firstLine(e))); return e.exit ?? 2; }
   }
   const facts = argv[0] === '--facts';
   if (argv.length !== (facts ? 2 : 1)) { process.stderr.write(USAGE); return 2; }
   try {
-    const c = JSON.parse(fs.readFileSync(argv[facts ? 1 : 0], 'utf8'));
+    const c = readJson(argv[facts ? 1 : 0]);
     check(c, facts);
-    const doc = JSON.parse(fs.readFileSync(c.values, 'utf8'));
+    const doc = readJson(c.values);
     const factsPath = path.join(c.outDir, 'facts.json');
     let f;
     if (facts) f = readFacts(c.outDir);
@@ -1133,11 +1174,12 @@ async function main(argv) {
     process.stdout.write('決めた: 直すところ ' + d.counts.fixes + ' 件、決めてほしいこと ' + d.counts.decisions + ' 件、問題がなかった値 ' + d.counts.okValues + ' 件(' + path.join(c.outDir, 'draft.json').split(path.sep).join('/') + ')\n');
     return 0;
   } catch (e) {
+    if (e.終了 === 127) { stopLines(e.message, NEXT_TOOL); return 127; }
     process.stderr.write((e.stop ? '' : '失敗: ') + firstLine(e) + '\n');
     stopLines((facts ? '崩れを決められない(' : '画面を測れない(') + firstLine(e) + ')', facts ? NEXT_FACTS : NEXT_MEASURE);
-    return 2;
+    return e.exit ?? 2;
   }
 }
 
 if (require.main === module) main(process.argv.slice(2)).then(code => process.exit(code));
-module.exports = { LIMIT_REASON, unmakeableFor, manyLimit, titleAttrs, fallbackName, screenOf, placeOf, findRows, replaceRows, routeApi, capture, CONDITIONS, STATES, KINDS, VIEWPOINTS, holds, check, contextOptions, conditionCss, collect, decide, rowStrings, listTexts, resolveScope, decideScope, headingOf, nameWith, screenName, serve, pageUrl, prepare, openPage, withPages, measureWith, readFacts, listHeadings, readLabels, configFrom, clean, rejectedFor, countDiff, hasTool };
+module.exports = { LIMIT_REASON, unmakeableFor, manyLimit, titleAttrs, fallbackName, screenOf, placeOf, findRows, replaceRows, routeApi, capture, CONDITIONS, STATES, KINDS, VIEWPOINTS, holds, check, contextOptions, conditionCss, collect, measurePage, decide, rowStrings, listTexts, resolveScope, decideScope, headingOf, nameWith, screenName, serve, pageUrl, prepare, openPage, withPages, measureWith, readFacts, listHeadings, readLabels, configFrom, clean, rejectedFor, countDiff, hasTool };

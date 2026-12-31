@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: render-html.js と check-html.js のテストに渡す、見本の値と最悪の値のテストケースの JSON(オブジェクト)を作る。
+// 目的: render-html.js と 仕様書をブラウザで測る.js のテストに渡す、見本の値と最悪の値のテストケースの JSON(オブジェクト)を作る。
 // 引数: なし(require して関数を使う。CLI として流すと、作った 3 種類の件数を標準出力に出す)
 // 読むもの: scripts/tests/見本の JSON/テストケース-結果-単体.json、scripts/tests/見本の JSON/テストケース-単体.json
 // 書くもの: なし

@@ -4,17 +4,18 @@
 // 読むもの: 同じフォルダの 3 種類の指紋の見本/指摘の一覧.json(checking-ui-against-design-md の merge-findings.js、compare-findings.mjs、write-list-json.mjs を、make-sample.mjs の架空のプロジェクトで流して書いた一覧)。見本の部品は make-sample.mjs から読む
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
-import { collect, lintUnit, uiFoldersIn } from '../collect-findings.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
+import { collect, lintUnit, uiFoldersIn } from '../common.mjs';
 import { DESIGN_MD, writeExternal, writeProject, writeSarif } from '../make-sample.mjs';
-import { classify } from '../classify-repeats.mjs';
-import { StopError, parseDesignMd, readJson, writeJson } from '../common.mjs';
+import { StopError, readJson, writeJson } from '../common.mjs';
 
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'collect-test-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -79,6 +80,22 @@ test('axe-core の外部の検査の指摘を、単位つきの回に取り込�
   assert.equal(run.指摘[0].画面の指摘, true);
 });
 
+test('lint のパッケージがないときは 9、ほかの理由で動かないときは 2', { skip: AJV_SKIP }, () => {
+  const { project, rec } = fresh('lint-9');
+  fs.mkdirSync(path.join(project, '.design-md-lint'));
+  const put = (text, code = 1) => fs.writeFileSync(path.join(project, '.design-md-lint', 'check-file.mjs'), `console.error(${JSON.stringify(text)}); process.exit(${code});`);
+  // 今の hook の検査は、足りないパッケージを 2 で返す
+  put('design-md-lint: lint のパッケージが足りず、このファイルを検査できていない。\n- stylelint/bin/stylelint.mjs が node_modules にない', 2);
+  assert.throws(() => collect(project, rec, { lint: true }), (e) => e instanceof StopError && e.code === 9);
+  put('design-md-lint: stylelint が node_modules にない。npm install を実行する');
+  assert.throws(() => collect(project, rec, { lint: true }), (e) => e instanceof StopError && e.code === 9 && /1 回だけ聞き、入れて/.test(e.fix));
+  // パスで書いた設定のファイルがないのは、パッケージの不足ではない
+  put("design-md-lint: eslint の出力を JSON として読めない(終了コード 2): Cannot find module './x.cjs'");
+  assert.throws(() => collect(project, rec, { lint: true }), (e) => e instanceof StopError && e.code === 2);
+  put('design-md-lint: stylelint の出力を JSON として読めない(終了コード 78)。stylelint の設定と版を確かめ、直らなければ npm install を実行する');
+  assert.throws(() => collect(project, rec, { lint: true }), (e) => e instanceof StopError && e.code === 2);
+});
+
 test('lint の検査は、check-file.mjs の標準エラーの行を読み、lint の仕組みがないときは止まる', { skip: AJV_SKIP }, () => {
   const { project, rec } = fresh('e');
   assert.throws(() => collect(project, rec, { lint: true }), (e) => e instanceof StopError && e.code === 2 && /setting-up-design-md-lint-hook/.test(e.fix));
@@ -110,6 +127,18 @@ test('--ui-root は、結果の置き場の直下の、日時の名前で指摘�
   assert.throws(() => collect(project, rec, { uiRoot: [path.join(project, 'ない')] }), (e) => e instanceof StopError && e.code === 2);
 });
 
+// 取り込んだ回 1 件を、仕分けの決まり(決まり/classify-repeats.sql)に渡して、仕分けた単位を返す
+function sortRun(project, run) {
+  const rec = path.join(project, 'sort-run');
+  writeJson(path.join(rec, '指摘の回の記録.json'), { 回: [run] });
+  fs.writeFileSync(path.join(project, 'DESIGN.md'), DESIGN_MD);
+  const scripts = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const out = path.join(rec, '仕分け結果.json');
+  const r = spawnSync(process.execPath, [path.join(scripts, '../../共通/scripts/shared', '書き出す.mjs'), '決まり/classify-repeats.sql', '--事実', 'common.mjs', 'プロジェクト:=' + project, '記録の置き場:=' + rec, '出力:=' + out], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  return readJson(out).単位[0];
+}
+
 const THREE_NAMES = path.join(path.dirname(fileURLToPath(import.meta.url)), '3 種類の指紋の見本', '指摘の一覧.json');
 // 見本の一覧を結果のフォルダに置く。change で、置く前の一覧を変える
 function placeThreeNames(project, change = () => {}) {
@@ -129,7 +158,7 @@ function assertAllCollected(project, rec, { folder, results }) {
   assert.equal(run.指摘.length, 6);
   // このスキルの識別は、一覧の指紋の名前によらず、ファイルと引用から作る fileQuote/v1 の形になる
   for (const f of run.指摘) assert.match(f.識別, /^fileQuote\/v1:[0-9a-f]{32}$/);
-  const [unit] = classify({ runs: [run], log: { 記録: [] }, design: parseDesignMd(DESIGN_MD) }).単位;
+  const unit = sortRun(project, run);
   assert.deepEqual([unit.単位, unit.箇所数, unit.確かめる場所], ['Colors-01', 6, 'コードと画面']);
   return run.指摘;
 }
@@ -163,7 +192,7 @@ test('行だけで識別する指摘が同じファイルに 2 件あるとき�
   collect(project, rec, { ui: [folder] });
   const run = readJson(path.join(rec, '指摘の回の記録.json')).回[0];
   assert.equal(run.指摘.length, 8);
-  const [unit] = classify({ runs: [run], log: { 記録: [] }, design: parseDesignMd(DESIGN_MD) }).単位;
+  const unit = sortRun(project, run);
   assert.equal(unit.箇所数, 7);
 });
 

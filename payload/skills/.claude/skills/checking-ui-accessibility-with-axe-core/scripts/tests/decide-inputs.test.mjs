@@ -4,6 +4,7 @@
 // 読むもの: ../decide-inputs.mjs、../build-result.mjs、./make-e2e-folder.mjs、./raw-sample/raw-sample.json。これらが読む references/ と assets/ の形のファイルと部品、.tools/ の Ajv 一式を含む
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -12,7 +13,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { build } from '../build-result.mjs';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { makeE2e } from './make-e2e-folder.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));

@@ -4,11 +4,12 @@
 // 読むもの: ../find-unanswered-items.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { contentHash, openLedger } from '../ledger-db.mjs';
-import { findUnansweredItems, insertUnansweredPending } from '../find-unanswered-items.mjs';
+import { contentHash, openLedger } from '../../../共通/scripts/台帳の部品.mjs';
+import { findUnansweredItems, insertUnansweredPending } from '../仕様台帳.mjs';
 import { prepare } from './pipeline-helper.mjs';
 import { tmpDir } from './ledger-fixture.mjs';
 

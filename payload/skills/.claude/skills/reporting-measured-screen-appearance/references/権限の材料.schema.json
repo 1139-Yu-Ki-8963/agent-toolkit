@@ -1,6 +1,6 @@
 {
   "title": "権限の材料の形",
-  "description": "collect-access-sources.mjs が一時フォルダに書く、権限のグループと利用者と画面ごとの候補の行",
+  "description": "決まり/権限の材料.sql が一時フォルダに書く、権限のグループと利用者と画面ごとの候補の行",
   "type": "object",
   "additionalProperties": false,
   "required": [

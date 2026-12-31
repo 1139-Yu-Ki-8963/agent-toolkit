@@ -1,6 +1,6 @@
 {
   "title": "検査の指摘.sarif.json の形",
-  "description": "step 4-1 で write-results.mjs が仕様管理のフォルダに書く、検査の指摘(SARIF 2.1.0)。抜けとずれの 1 件につき results の 1 件を持ち、抜けとずれが 0 件のときは results が空になる。前の回にあって今の回にない指摘は、baselineState が absent の結果として results の最後に並ぶ。ファイル、行、引用を持つ欄は、検査の指摘.つながり.json に書く。",
+  "description": "step 4-1 で 仕様台帳の検査.mjs の動作 write-results が仕様管理のフォルダに書く、検査の指摘(SARIF 2.1.0)。抜けとずれの 1 件につき results の 1 件を持ち、抜けとずれが 0 件のときは results が空になる。前の回にあって今の回にない指摘は、baselineState が absent の結果として results の最後に並ぶ。ファイル、行、引用を持つ欄は、検査の指摘.つながり.json に書く。",
   "type": "object",
   "additionalProperties": false,
   "required": [

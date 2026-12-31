@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -13,7 +14,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const { scenarioJson, withCases } = require('./scenario-fixtures.js');
 const { casesPart } = require('./pipeline-helpers.js');
-const { validate } = require('../check-test-cases-json.js');
+const { validate } = require('./テストケースの確かめ.js');
 
 const take = path.join(__dirname, '..', 'take-scenario-parts.js');
 const writer = path.join(__dirname, '..', 'write-test-cases-json.js');
@@ -37,7 +38,8 @@ const put = (p, o) => {
   if (o && o['節'] && Array.isArray(o['節']['業務の資料への指摘'])) writeDocs(path.dirname(p), o['節']['業務の資料への指摘']);
   return p;
 };
-const node = (...a) => spawnSync(process.execPath, a, { encoding: 'utf8' });
+const { argv } = require('./呼び方.mjs');
+const node = (s, ...a) => spawnSync(process.execPath, argv(path.join(__dirname, '..'), path.basename(s), a), { encoding: 'utf8' });
 
 for (const stage of ['結合', '総合']) {
   test(`${stage}: シナリオの JSON から作った部分と、テストケースの部分を束ねると、シナリオの配列を持たず、すべてのテストケースがシナリオの JSON の ID を持つ JSON を書く`, () => {

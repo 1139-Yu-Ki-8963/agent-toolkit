@@ -5,8 +5,10 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 
+import '../../../共通/scripts/tests/テストの準備.js';
+import { argv } from './呼び方.mjs';
 import { test } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -83,7 +85,7 @@ function setup(values, j = fixture()) {
 }
 const dv = (n, v, who = '佐藤', origin = '今回の答え') => ({ '仮の番号': n, '決めた値': v, '決めた人': who, '決めた日': '2026-01-02', '由来': origin });
 // step 6-5 が、書く一覧のファイルを書く先へ書く動きを、コピーで写す
-const runOnly = (s) => spawnSync('node', [script, s.jp, s.tmp, s.out], { encoding: 'utf8' });
+const runOnly = (s) => spawnSync('node', argv(dirname(script), 'append-records.mjs', [s.jp, s.tmp, s.out]), { encoding: 'utf8' });
 const run = (s) => {
   const r = runOnly(s);
   if (r.status === 0 || r.status === 4) {
@@ -193,7 +195,7 @@ test('失敗: 既に決めた仮、節にない仮、壊れた記録、引数な
   writeFileSync(join(s.out, '決めた記録-単体.json'), JSON.stringify({ '版': '1', '決めた記録': [{ '識別': 'zz' }] }));
   r = run(s);
   assert.equal(r.status, 1);
-  assert.equal(spawnSync('node', [script], { encoding: 'utf8' }).status, 2);
+  assert.equal(spawnSync('node', argv(dirname(script), 'append-records.mjs', []), { encoding: 'utf8' }).status, 2);
 });
 
 test('スクリプトは出力先のフォルダに書かず、書く中身のフォルダに作り、書く一覧に書く先と一時フォルダの中のパスの組を出す', { skip: AJV_SKIP }, () => {

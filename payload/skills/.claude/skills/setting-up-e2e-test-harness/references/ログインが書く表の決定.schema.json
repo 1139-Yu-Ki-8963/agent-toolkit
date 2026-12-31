@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "ログインが書く表の決定",
-  "description": "step 4-18 が、一時フォルダの ログインが書く表の決定.json に書く JSON の形。中身の決まりは、決めた結果の JSON の形.md と check-decision-results.mjs rows が決める",
+  "description": "step 4-18 が、一時フォルダの ログインが書く表の決定.json に書く JSON の形。中身の決まりは、決めた結果の JSON の形.md と references/決めた結果/rows.sql が決める",
   "type": "object",
   "additionalProperties": false,
   "required": [

@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "前の版の data.ts の移し方",
-  "description": "step 5-13 が、一時フォルダの 前の版の data.ts の移し方.json に書く JSON の形。中身の決まりは、決めた結果の JSON の形.md と check-decision-results.mjs move が決める",
+  "description": "step 5-13 が、一時フォルダの 前の版の data.ts の移し方.json に書く JSON の形。中身の決まりは、決めた結果の JSON の形.md と references/決めた結果/move.sql が決める",
   "type": "object",
   "additionalProperties": false,
   "required": [

@@ -1,39 +1,20 @@
 #!/usr/bin/env node
-// 目的: check-end-conditions.mjs の終わりの条件ごとの合否と終了コードを、見本の e2e のフォルダで確かめる
+// 目的: 決まり/終わりの条件.sql の終わりの条件ごとの合否と終了コードを、見本の e2e のフォルダで確かめる
 // 引数: なし
-// 読むもの: このテストの 1 つ上の check-end-conditions.mjs
+// 読むもの: このテストの 1 つ上の 決まり/終わりの条件.sql と e2e-facts.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { caseJsonTextFromMd, jsonFixture } from './case-fixture.mjs';
+import { at, w, user, caseJsonTextFromMd } from './case-fixture.mjs';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'check-end-conditions.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '決まり/終わりの条件.sql');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'check-end-'));
 let failed = 0;
 const check = (name, ok, diff) => { if (ok) console.log(`合格: ${name}`); else { failed++; console.log(`失敗: ${name}: ${diff}`); } };
-// 見本の文は、古い形(表の md)で書き、md のファイルと、JSON のファイル(スクリプトが読む)の両方に書く。
-const at = (dir, p) => { const m = p.match(/^元\/(テストケース-.+\.md)$/); return m ? path.join(`${dir}-docs`, m[1]) : path.join(dir, p); };
-const w = (dir, p, s) => {
-  const to = at(dir, p);
-  fs.mkdirSync(path.dirname(to), { recursive: true });
-  fs.writeFileSync(to, s);
-  // 元のテストケースの md のパスを見分け、工程の名前を取り出すため
-  const m = p.match(/^元\/テストケース-(.+)\.md$/);
-  if (m) {
-    // 書いた md と同じ名前で、拡張子が .json の書き先を作るため
-    const json = to.replace(/\.md$/, '.json');
-    fs.writeFileSync(json, caseJsonTextFromMd(s, m[1]));
-    fs.mkdirSync(path.join(dir, 'cases', m[1]), { recursive: true });
-    fs.writeFileSync(path.join(dir, 'cases', m[1], 'テストケースの場所.json'), `${JSON.stringify({ 'テストケースの JSON': json })}\n`);
-    return;
-  }
-  // cases/<工程>/ のパスから工程の名前を取り、JSON の形の見本に直すため
-  const [jp, js] = jsonFixture(p, s, p.match(/^cases\/([^/]+)\//)?.[1]);
-  if (jp !== p) fs.writeFileSync(path.join(dir, jp), js);
-};
 // 元のテストケースの JSON を写し、結果の欄を全件「合格」にした、結果入りのテストケースの JSON を書く。
 const writeResults = (dir, env = 'chromium 120.0 / e2e 1.2.0') => {
   // 拡張子の .md を .json に置き換え、元のテストケースの JSON を読むため
@@ -42,14 +23,14 @@ const writeResults = (dir, env = 'chromium 120.0 / e2e 1.2.0') => {
   for (const c of obj.テストケース) c.結果 = { 結果: '合格', 実際の結果: ['期待どおりに出た'], 判定: '期待どおり', 実施日: '2026-12-05', 実施者: 'AI', 実施した環境: env, 証跡: [], 保留の理由: '', 修正の提案: [] };
   fs.writeFileSync(path.join(dir, 'cases/結合/テストケース-結果-2.json'), `${JSON.stringify(obj, null, 2)}\n`);
 };
-const run = (cwd, ...a) => spawnSync(process.execPath, [script, ...a], { cwd, encoding: 'utf8' });
+// 工程を渡さない呼び出しは、引数を付けずに書き出す.mjs を動かす
+const scripts = path.resolve(path.dirname(script), '..');
+const run = (cwd, ...a) => spawnSync(process.execPath, [path.join(scripts, '../../共通/scripts/shared', '書き出す.mjs'), path.join(scripts, '決まり/終わりの条件.sql'), '--伏せる', 'read-masked.mjs:maskText', '--事実', 'e2e-facts.mjs', ...a.map((x) => `終わり:=${x}`)], { cwd, encoding: 'utf8' });
 // 出力から「終わりの条件 <名前>: 終了コード <数>」の数を取り、条件ごとの終了コードを比べるため。
 const code = (out, name) => out.match(new RegExp(`^終わりの条件 ${name}: 終了コード (\\d)$`, 'm'))?.[1];
 // 中止の 2 行を確かめるため、標準エラーが「理由: 」で始まる行と「ユーザーが次にすること: 」で始まる行を持つかを返す。
 const aborts = (r) => /^理由: .+/m.test(r.stderr) && /^ユーザーが次にすること: .+/m.test(r.stderr);
 const SECRET = 'example-value-123';
-// secrets/ のファイルの、利用者 1 人の 3 行(<名前>、ID、_ROLE の呼び名、パスワード)。
-const user = (key, id, role, pw) => `E2E_USER_${key}_ID=${id}\nE2E_USER_${key}_ROLE=${role}\nE2E_USER_${key}_PASSWORD=${pw}\n`;
 const IDS = ['TC-001', 'TC-002'];
 const PASS4 = '操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 通った';
 const AFTER = "await expect(screen.getByRole('row', { name: '注文の行' })).toHaveText('受付')";
@@ -368,7 +349,7 @@ try {
 
   // 呼び出しの誤り: 工程がない。
   const r3 = run(ok);
-  check('工程がないと 2', r3.status === 2 && r3.stderr.split('\n')[0].startsWith('呼び出しの誤り') && r3.stdout === '', `終了コード ${r3.status}`);
+  check('工程がないと 2', r3.status === 2 && /^理由: .*呼び出しが誤っている/.test(r3.stderr) && r3.stdout === '', `終了コード ${r3.status}`);
   check('引数の誤りの中止は、標準エラーに理由とユーザーが次にすることの 2 行を出す', aborts(r3), r3.stderr);
 
   // 読むファイルがない: all-1 の report.json と、1 ファイルずつ実行した結果。

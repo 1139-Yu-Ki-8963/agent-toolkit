@@ -4,13 +4,14 @@
 // 読むもの: ../ のスクリプトと、make-large-fixture.mjs が作る見本
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す。作った文書、コード、テストは、スキルのフォルダに置かない)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { openLedger } from '../ledger-db.mjs';
+import { openLedger } from '../../../共通/scripts/台帳の部品.mjs';
 import { TARGET, makeLargeFixture } from './make-large-fixture.mjs';
 import { answerAll, inputArgs, runScript } from './pipeline-helper.mjs';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import test from 'node:test';
 import { tmpDir } from './ledger-fixture.mjs';
 
@@ -58,7 +59,7 @@ try {
   assert.equal(JSON.parse(first.outs['find-unlinked-groups.mjs']).案を出す組 !== undefined, true);
   assert.ok(first.outs['answer-all'] >= 1, 'つながりのない記載の候補を聞いて、全件に答えた');
   assert.ok(first.ms <= LIMIT_MS, `解析から HTML の作成まで ${first.ms} ms が、上限 ${LIMIT_MS} ms を超えた`);
-  const check = runScript('check-written-ledger.mjs', [path.join(tmp, '仕様管理')]);
+  const check = runScript('write-ledger.mjs', ['--verify', path.join(tmp, '仕様管理')]);
   assert.equal(check.status, 0, check.stderr);
   const res = JSON.parse(check.stdout);
   assert.equal(res.仕様の件数, TARGET.要件);

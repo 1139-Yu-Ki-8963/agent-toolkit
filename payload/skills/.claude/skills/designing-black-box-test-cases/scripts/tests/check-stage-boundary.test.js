@@ -1,29 +1,29 @@
 #!/usr/bin/env node
-// 目的: check-stage-boundary.js が、テストケースの JSON の工程の範囲と書き方の決まりを、工程ごとに確かめることを確かめる。
+// 目的: 決まり/工程の範囲.sql が、テストケースの JSON の工程の範囲と書き方の決まりを、工程ごとに確かめることを確かめる。
 // 引数: なし
-// 読むもの: ../check-stage-boundary.js、見本の JSON/テストケース-単体.json
+// 読むもの: ../決まり/工程の範囲.sql、見本の JSON/テストケース-単体.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawnSync } = require('child_process');
-const { validate: validateRules } = require('../check-test-cases-json.js');
+const { validate: validateRules } = require('./テストケースの確かめ.js');
 const { refreshIdentities } = require('./enrich-fixtures.js');
 // 見本を書き換えた JSON でも、識別の食い違いでなく、形から外れた箇所だけを見るため、識別を作り直してから確かめる
 const validate = (o) => validateRules(refreshIdentities(JSON.parse(JSON.stringify(o))));
-const { checkBoundary } = require('../check-stage-boundary.js');
+const boundary = require('./工程の範囲の呼び方.js');
+const { checkBoundary } = boundary;
 
-const SCRIPT = path.join(__dirname, '..', 'check-stage-boundary.js');
 const SAMPLE = path.join(__dirname, '見本の JSON', 'テストケース-単体.json');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'stage-boundary-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 let seq = 0;
 const write = (name, obj, d = tmp) => { fs.mkdirSync(d, { recursive: true }); const p = path.join(d, name); fs.writeFileSync(p, typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2)); return p; };
-const run = p => spawnSync(process.execPath, [SCRIPT, p], { encoding: 'utf8' });
+const run = p => boundary.run(['対象=' + p]);
 const clone = o => JSON.parse(JSON.stringify(o));
 const lines = r => r.stdout.trim().split('\n');
 
@@ -314,7 +314,7 @@ test('名前の形が違う JSON と、読めない JSON と、JSON でないフ
   assert.equal(broken.status, 2);
   assert.ok(broken.stderr.startsWith('失敗:'), broken.stderr);
   assert.equal(run(write('テストケース-結合-7.json', '[]')).status, 2);
-  assert.equal(spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8' }).status, 2);
+  assert.equal(boundary.run([]).status, 2);
 });
 
 test('checkBoundary は、名前か工程の語を受け取り、違反の配列を返す。名前の形が違うと例外', async () => {

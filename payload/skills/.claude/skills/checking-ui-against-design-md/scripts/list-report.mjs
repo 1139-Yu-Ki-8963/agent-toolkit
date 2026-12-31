@@ -1,19 +1,24 @@
 #!/usr/bin/env node
-// 目的: 指摘の一覧.json(SARIF)から、一覧の中身を組み立て(buildModel)、人が読んで直す指摘を選べる 1 ファイルの HTML(renderHtml)に書き出す部品。HTML の画面「直す指摘を選ぶ」は、selection-screen.js の部品で、最初は何も選ばれていない状態から、チェックした指摘だけを直す文(1 行目「<結果のフォルダ> の指摘を直して。」、2 行目「一覧の版: <先頭 12 桁>」、3 行目から「1、3 を直して。」「9 は案 2。」「7 は 80 で直して。」「4 は直さない(理由)。」のうち当たる行)を作り、クリップボードに写す。HTML は、ファイルを保存も書き換えもしない。HTML の章の本文は、一覧の JSON から作る内部の文字列(renderBody)を HTML にして作り、この文字列はファイルに書かない。表示の名前は、前の回と比べた状態と直さない記録との照合から list-sarif.mjs の displayOf が決める。write-recommendations.mjs と write-list-files.mjs と show-result.mjs が読み込んで使う
+// 目的: 指摘の一覧.json(SARIF)から、一覧の中身を組み立て(buildModel)、人が読んで直す指摘を選べる 1 ファイルの HTML(renderHtml)に書き出す部品。HTML の画面「直す指摘を選ぶ」は、selection-screen.js の部品で、最初は何も選ばれていない状態から、チェックした指摘だけを直す文(1 行目「<結果のフォルダ> の指摘を直して。」、2 行目「一覧の版: <先頭 12 桁>」、3 行目から「1、3 を直して。」「9 は案 2。」「7 は 80 で直して。」「4 は直さない(理由)。」のうち当たる行)を作り、クリップボードに写す。HTML は、ファイルを保存も書き換えもしない。HTML の章の本文は、一覧の JSON から作る内部の文字列(renderBody)を HTML にして作り、この文字列はファイルに書かない。表示の名前は、前の回と比べた状態と直さない記録との照合から list-sarif.mjs の displayOf が決める。step 8-4 では、HTMLを作る.mjs(定義 決まり/一覧の画面.json)が htmlOf を呼び、書く
 // 引数: なし(部品。実行しない)
-// 読むもの: スキルのフォルダの assets/skill-output.css(HTML の <style> の先頭に入れる)と assets/skill-output-theme.js(<style> のあとの <script> に入れる)と、buildModel が <一時フォルダのパス> の 確定した入力.json、DESIGN.mdの規則の一覧.json と、一覧の JSON(指摘の一覧.json か調べ直しの結果.json)と、直さないと決めた箇所の一覧.json(あるとき)と references/直さないと決めた箇所の一覧.schema.json を読む
+// 読むもの: スキルのフォルダの ../共通/assets/skill-output.css(HTML の <style> の先頭に入れる)と ../共通/assets/skill-output-theme.js(<style> のあとの <script> に入れる)と、buildModel が <一時フォルダのパス> の 確定した入力.json、DESIGN.mdの規則の一覧.json と、一覧の JSON(指摘の一覧.json か調べ直しの結果.json)と、直さないと決めた箇所の一覧.json(あるとき)と ../共通/references/直さないと決めた箇所の一覧.schema.json を読む。止まる条件と文は references/一覧の画面の止め.sql が決める
 // 書くもの: なし
-// 終了コード: なし(読めないときは ListError を投げる)
+// 終了コード: htmlOf は、読めないか一覧に足りない物があるときは 2、一時フォルダの JSON が形に合わないときは 1 で、理由の 2 行を出して終わる。ほかの関数は ListError を投げる
+import スキル from '../../共通/scripts/スキル.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { OTHER, NEW_FIXED, NEW_OTHER, SELECTABLE_LABELS, listVersion, listView } from './list-sarif.mjs';
-import { allRecords, readRecords } from './not-fix-records.mjs';
-import selectionScreen from './selection-screen.js';
+import { allRecords, keepChars, readRecords } from './list-sarif.mjs';
+import { judgeSync } from '../../共通/scripts/shared/確かめる.mjs';
+import { esc } from '../../共通/scripts/build-report.mjs';
+import selectionScreen from '../../共通/scripts/selection-screen.js';
+import { readShaped, reportStop } from './json-files.mjs';
+import { 止まる文 } from '../../共通/scripts/shared/止まる文.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SKILL_OUTPUT_CSS = fs.readFileSync(path.join(HERE, '..', 'assets', 'skill-output.css'), 'utf8');
-const SKILL_OUTPUT_THEME_JS = fs.readFileSync(path.join(HERE, '..', 'assets', 'skill-output-theme.js'), 'utf8');
+const SKILL_OUTPUT_CSS = fs.readFileSync(スキル.part(path.join(HERE, '..', 'assets', 'skill-output.css')), 'utf8');
+const SKILL_OUTPUT_THEME_JS = fs.readFileSync(スキル.part(path.join(HERE, '..', 'assets', 'skill-output-theme.js')), 'utf8');
 
 export class ListError extends Error {}
 
@@ -21,9 +26,6 @@ export const FIRST_NAME = '指摘の一覧';
 export const RECHECK_NAME = '調べ直しの結果';
 export { NEW_FIXED, NEW_OTHER };
 const WEIGHTS = ['直す', 'できれば直す'];
-const SCREEN_WHERE = ['画面', 'コードと画面'];
-// 開いたあとに出る部品の語(大文字と小文字を区別しない)。photograph-screens.mjs は、画面を開いた直後の画面だけを撮るので、この語が指す状態は写真と測った値に出ない。
-export const OPENED_WORDS = ['押したとき', '押したあと', '押すと', '押下', 'ホバー', 'hover', '指を乗せ', 'マウスを乗せ', 'フォーカス', 'focus', 'active', '選択中', 'メニュー', 'ドロップダウン', 'ダイアログ', 'モーダル', 'ツールチップ', 'tooltip', 'トースト', '通知', 'ポップオーバー', '開いた', '開くと', '展開', '読み込み中', 'ローディング', 'loading', 'エラーの表示', 'エラーメッセージ', '入力の誤り', 'disabled', '無効の状態'];
 
 const slash = (p) => String(p).split(path.sep).join('/');
 // 1 件 1 行の表示が崩れないように、改行と前後の空白を 1 つの空白にする
@@ -34,20 +36,27 @@ const head = (id) => String(id).replace(/-\d+$/, '');
 
 // ---- 入力の読み込み ----
 
+// 値の型の材料(配列かどうか)
+const kindOf = (v) => (Array.isArray(v) ? '配列' : 'ほか');
+
+// 止まるかと文は、references/一覧の画面の止め.sql が決める
+function judgeList(material) {
+  const { sent, restore } = keepChars(material, [JSON.stringify(material)]);
+  const [p] = judgeSync({ rules: path.join(HERE, '..', 'references', '一覧の画面の止め.sql'), inputs: { 材料: { 中身: sent } } }).問題;
+  return p && { 終了: p.終了, 理由: restore(p.理由), 直し方: restore(p.直し方) };
+}
+function stopList(material) {
+  const p = judgeList(material);
+  if (p) throw new ListError(p.理由);
+}
+
 function readJson(file, step, optional = false) {
   if (optional && !fs.existsSync(file)) return null;
   try {
     return JSON.parse(fs.readFileSync(file, 'utf8'));
   } catch (e) {
-    throw new ListError(`${slash(file)} を読めない(${e.code ?? 'JSON の形でない'})。${step} で書いたかを確かめる`);
+    stopList({ 種: '読み取り', 道: slash(file), code: e.code ?? null, step });
   }
-}
-
-// 一時フォルダの 勧める案.json(rank-options.js が書く)を読む。
-export function readRanks(tmp) {
-  const ranks = readJson(path.join(tmp, '勧める案.json'), 'step 8-2');
-  if (!Array.isArray(ranks)) throw new ListError('勧める案.json が配列でない');
-  return ranks;
 }
 
 // 一時フォルダのファイルと一覧の JSON(SARIF)から、一覧の中身を組み立てる。
@@ -61,21 +70,27 @@ export function buildModel(tmp) {
   try {
     bytes = fs.readFileSync(listFile);
   } catch {
-    throw new ListError(`${slash(listFile)} を読めない。step 8-1 で書いたかを確かめる`);
+    stopList({ 種: '一覧の読み取り', 道: slash(listFile) });
   }
   let sarif;
   try {
     sarif = JSON.parse(bytes.toString('utf8'));
   } catch {
-    throw new ListError(`${slash(listFile)} が JSON の形でない`);
+    stopList({ 種: '一覧の字の形', 道: slash(listFile) });
   }
-  if (!sarif || !Array.isArray(sarif.runs) || !sarif.runs[0] || !Array.isArray(sarif.runs[0].results)) throw new ListError(`${slash(listFile)} が SARIF の形(runs[0].results の配列)でない`);
+  stopList({ 種: 'SARIF の形', 道: slash(listFile), runs: kindOf(sarif?.runs), results: kindOf(sarif?.runs?.[0]?.results) });
   const run = sarif.runs[0];
   const design = readJson(path.join(tmp, 'DESIGN.mdの規則の一覧.json'), 'step 4-2');
-  if (!design || !Array.isArray(design.rules)) throw new ListError('DESIGN.mdの規則の一覧.json が rules の配列を持たない');
+  stopList({ 種: '規則の一覧の形', rules: kindOf(design?.rules) });
   const root = input.プロジェクトのフォルダ;
   let records = [];
-  try { records = allRecords(readRecords(path.join(root, 'ui-check-results', '直さないと決めた箇所の一覧.json'))); } catch { records = []; }
+  try { records = allRecords(readRecords(path.join(root, 'ui-check-results', '直さないと決めた箇所の一覧.json'))); }
+  catch (e) {
+    // 読めないときに空で続けるかは、決まりが決める
+    const material = { 種: '記録', 読めた: false, 誤り: String(e?.message) };
+    const { sent } = keepChars(material, [JSON.stringify(material)]);
+    if (!judgeSync({ rules: path.join(HERE, '..', 'references', '一覧の画面の止め.sql'), inputs: { 材料: { 中身: sent } } }).出す物.空で続ける) throw e;
+  }
   const p = run.properties;
   return {
     input, recheck, listName, dir, listFile, listVersion: listVersion(bytes), sarif, list: listView(sarif, records), design,
@@ -222,25 +237,6 @@ export function recommendReason(rank) {
   return reason;
 }
 
-// 画面で確かめていない規則と理由
-export function unverifiedRules(model) {
-  const { design, input, measured } = model;
-  const urls = input['画面のパスの一覧'] ?? [];
-  const nullRatio = measured.some((m) => (m.contrast ?? []).some((e) => e.ratio === null));
-  const out = [];
-  for (const r of design.rules) {
-    if (!SCREEN_WHERE.includes(r.where)) continue;
-    if (urls.length === 0) { out.push(`${r.id}: 画面のパスがない`); continue; }
-    const body = `${r.text ?? ''}\n${r.pass_example ?? ''}\n${r.fail_example ?? ''}`.toLowerCase();
-    const word = OPENED_WORDS.find((w) => body.includes(w.toLowerCase()));
-    if (word) { out.push(`${r.id}: 開いたあとに出る部品(語「${word}」)。読み込み直後の画面の写真と測った値には出ない`); continue; }
-    if (r.section === 'Motion') { out.push(`${r.id}: 動き。写真は動きを写さない`); continue; }
-    // 色の比を定める規則かを、規則の文の語で見分けるため
-    if (nullRatio && /色の比|コントラスト|contrast/i.test(body)) out.push(`${r.id}: 色の比が決まらない(測った値の contrast に ratio が null の文字がある)`);
-  }
-  return out;
-}
-
 // 1 件分の指摘の塊。章「指摘」と章「新しく出た」の塊で同じ形とする。
 function findingBlock(f, model, st) {
   const lines = [`**${f.number}. ${f.weight}**`];
@@ -291,7 +287,7 @@ function placeText(f, model, extra) {
 }
 
 function decisionBlock(f, model, st) {
-  if (f.recommended === undefined) throw new ListError(`一覧の JSON に指摘 ${f.number} の勧める案がない。step 8-3 の write-recommendations.mjs を実行する`);
+  stopList({ 種: '勧める案の有無', 番号: `${f.number}`, ある: f.recommended !== undefined });
   const lines = [`**${f.number}. ${f.rule_id} ${inline(placeKey(f))} の直し方を決める**`];
   const extra = [];
   lines.push(...bullet(`直す前: ${codeRef(f.fix_before, st, extra)}`, extra));
@@ -392,7 +388,6 @@ function renderBody(model) {
 // ---- HTML ----
 
 // 文の中の記号が HTML のタグや属性の終わりとして読まれないようにするため
-const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 // 行の中の文を HTML にする。バッククォートで囲んだ部分は code にする。
 function inlineHtml(text) {
   let out = '';
@@ -597,4 +592,20 @@ export function renderHtml(model, md = renderBody(model)) {
 </body>
 </html>
 `;
+}
+
+// step 8-4。HTMLを作る.mjs(定義 決まり/一覧の画面.json の 後で呼ぶ)が呼ぶ。一時フォルダの JSON の形を確かめてから一覧を組み立て、HTML の字を返す。外れは理由の 2 行を出して終わる
+export function htmlOf(tmp) {
+  // 理由を 1 行に収めるため、改行を空白にする。
+  const oneLineOf = (s) => String(s).replace(/\s*\r?\n\s*/g, ' ');
+  try {
+    readShaped(path.join(tmp, '確定した入力.json'), '確定した入力', 'step 2-4 の resolve-inputs.mjs');
+    readShaped(path.join(tmp, 'DESIGN.mdの規則の一覧.json'), 'DESIGN.mdの規則の一覧', 'step 4-2 の read-design-md.mjs');
+    return renderHtml(buildModel(tmp));
+  } catch (e) {
+    if (!(e instanceof ListError)) process.exit(reportStop(e, 'list-report.mjs'));
+    const p = judgeList({ 種: '画面の止め', 文: oneLineOf(e.message) });
+    process.stderr.write(`${止まる文(p.理由, p.直し方)}\n`);
+    process.exit(p.終了);
+  }
 }

@@ -1,0 +1,68 @@
+{
+  "値の前の語": null,
+  "引数の形": "<実行のたびに立てて止める か 起動済みのテスト専用の環境を使う>",
+  "値ごとの雛形": {
+    "実行のたびに立てて止める": "db-start-stop.ts",
+    "起動済みのテスト専用の環境を使う": "db-running.ts"
+  },
+  "雛形": [
+    {
+      "src": "package.json",
+      "to": "package.json",
+      "version": "1.0.0"
+    },
+    {
+      "src": "npmrc",
+      "to": ".npmrc",
+      "version": "1.0.0"
+    },
+    {
+      "src": "e2e.config.ts",
+      "to": "e2e.config.ts",
+      "version": "1.1.0"
+    },
+    {
+      "src": "run-e2e.mjs",
+      "to": "lib/run-e2e.mjs",
+      "version": "1.0.0"
+    },
+    {
+      "src": "準備の確かめ.e2e.ts",
+      "to": "lib/準備の確かめ.e2e.ts",
+      "version": "1.2.0"
+    },
+    {
+      "src": "users.mjs",
+      "to": "lib/users.mjs",
+      "version": "1.0.0"
+    },
+    {
+      "src": "auth.setup.e2e.ts",
+      "to": "lib/auth.setup.e2e.ts",
+      "version": "1.0.0"
+    },
+    {
+      "src": "fixtures.ts",
+      "to": "lib/fixtures.ts",
+      "version": "1.0.0"
+    },
+    {
+      "src": "shape",
+      "to": "lib/services/db.ts",
+      "place": "lib/services/**",
+      "version": "1.0.0"
+    },
+    {
+      "src": "state.ts",
+      "to": "lib/services/state.ts",
+      "place": "lib/services/**",
+      "version": "1.0.0"
+    },
+    {
+      "src": "app-data.ts",
+      "to": "lib/services/app-data.ts",
+      "place": "lib/services/**",
+      "version": "1.0.0"
+    }
+  ]
+}

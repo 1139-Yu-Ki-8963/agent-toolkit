@@ -1,16 +1,19 @@
 #!/usr/bin/env node
 // 目的: プロジェクトが持つ部品 screens/<画面>/adapter.ts の、雛形との版の比べと、info/準備情報.json の欄「プロジェクトが持つ部品」への記録と、記録の書く中身と今の準備情報との比べを行う。記録を書くときは、準備情報の項目の欄「識別」と欄「番号」と、前の版が空の字で書いた値も補う。スキルはプロジェクトの adapter.ts を上書きせず、雛形が新しいときは差分と直す提案だけを出す。
 // 引数: compare --kit "<準備の一式のフォルダ>" --screen "<画面>" か、record --kit "<準備の一式のフォルダ>" --screen "<画面>" --wrote "<何を調べて書いたかの 1 行>" --check "<合格 か 不合格: <理由> か 未確認>" か、record-preview に record と同じ引数と [--adapter "<版を取るアダプタのパス>"]
-// 読むもの: このスクリプトの 1 つ上のフォルダの assets/adapter.ts(雛形)と assets/e2e-layout.json、<準備の一式のフォルダ>/screens/<画面>/adapter.ts(record-preview で --adapter があるときは、そのファイル)、<準備の一式のフォルダ>/info/準備情報.json、references/準備情報.schema.json と Ajv 一式(read-preparation-info.mjs が読む)
+// 読むもの: このスクリプトの 1 つ上のフォルダの assets/adapter.ts(雛形)と ../共通/assets/e2e-layout.json、<準備の一式のフォルダ>/screens/<画面>/adapter.ts(record-preview で --adapter があるときは、そのファイル)、<準備の一式のフォルダ>/info/準備情報.json、../共通/references/準備情報.schema.json と Ajv 一式(read-preparation-info.mjs が読む)
 // 書くもの: record のときだけ <準備の一式のフォルダ>/info/準備情報.json(欄「プロジェクトが持つ部品」の 1 件を追加するか直し、項目の「識別」と「番号」がないときと、空の字の値があるときは補う。ほかの値は変えない)。前の形の一式(info/準備情報.json がなく、直下に 準備情報.json がある)では直下の 準備情報.json に書く。どちらもないときは書かず、「記録しない: 前の形」を標準出力に出す。アダプタの 1 行目に「// 雛形: <名前> <版>」の行がないときは、版を「なし」として記録する。record が空の字の欄に「なし」を入れたときは、欄ごとに「警告: 」の 1 行を出す。record-preview は何も書かず、record が書く中身を、今の中身に識別と番号と空の字の値を補ったものと比べた「同じ: <準備情報のパス>」か「違う: <準備情報のパス>」か「記録しない: 前の形」の 1 行を出す
 // 終了コード: 0 は compare で版が同じかプロジェクトのファイルがないか、record で書けたか記録しない、record-preview で比べられた。1 は compare で雛形の版のほうが新しい(差分と直す提案を標準出力に出す)。2 は引数の誤りか、ファイルを読めないか、部品の記録の形が違うか、Ajv 一式を読めない(標準エラーに「失敗: 」の行と、直し方が決まるときは「ユーザーが次にすること: 」の行)
+import スキル from '../../共通/scripts/スキル.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
-import { e2ePath } from './e2e-layout.mjs';
-import { numberItems } from './number-preparation-items.mjs';
-import { fillEmpty, partProblems } from './read-preparation-info.mjs';
+import { judgeSync, 字を替える } from '../../共通/scripts/shared/確かめる.mjs';
+import { e2ePath } from '../../共通/scripts/e2e-layout.mjs';
+import { numberItems } from '../../共通/scripts/number-preparation-items.mjs';
+import { fillEmpty, partProblems } from '../../共通/scripts/read-preparation-info.mjs';
+import { 直接か } from '../../共通/scripts/shared/動作を選ぶ.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const TEMPLATE = path.join(here, '..', 'assets', 'adapter.ts');
@@ -21,12 +24,8 @@ const USAGE = '使い方: node project-parts.mjs compare --kit "<準備の一式
 export function headerOf(text) {
   // 頭の 1 行だけを見て、雛形の名前と、点で区切った 3 つの整数の版を取り出すため。
   const m = String(text).split('\n')[0].match(/^\/\/ 雛形: (\S+) (\d+)\.(\d+)\.(\d+)$/);
-  // 2〜4 番目の取り出した値を、版の 3 つの数として比べられる形にするため。
-  return m ? { template: m[1], version: `${m[2]}.${m[3]}.${m[4]}`, parts: [+m[2], +m[3], +m[4]] } : null;
+  return m ? { template: m[1], version: `${m[2]}.${m[3]}.${m[4]}` } : null;
 }
-
-// 版の 3 つの数を、先頭から順に比べて新しいかを決めるため。
-const newer = (a, b) => { for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i]; return false; };
 
 // 行ごとの差分。同じ行を前から順に合わせる簡単な形で、消す行に「-」、追加する行に「+」を付ける。
 export function lineDiff(before, after) {
@@ -43,36 +42,50 @@ export function lineDiff(before, after) {
   return out;
 }
 
+// 版の比べと出す行は、決まり 決まり/check-adapter-version.sql が決める。雛形のほうが新しいときだけ、差分を続ける。
 export function compare(kit, screen) {
   const file = e2ePath(kit, 'screens/<画面>/adapter.ts', { 画面: screen });
-  if (!fs.existsSync(file)) return { code: 0, lines: [`なし: ${file}(初回なので、雛形から作る)`] };
-  const tpl = fs.readFileSync(TEMPLATE, 'utf8');
-  const cur = fs.readFileSync(file, 'utf8');
-  const t = headerOf(tpl), c = headerOf(cur);
-  if (!t) throw new Error(`雛形 ${TEMPLATE} の 1 行目が「// 雛形: <名前> <版>」の形でない。`);
-  if (!c) return { code: 1, lines: [`雛形が新しい: ${file} の 1 行目に雛形の名前と版がない(雛形は ${t.template} ${t.version})`, '直す提案: 次の差分のうち、4 つの差し込み口の外の行を、プロジェクトの adapter.ts に追加する。差し込み口の中身は変えない。', ...lineDiff(cur, tpl)] };
-  if (!newer(t.parts, c.parts)) return { code: 0, lines: [`同じか新しい: ${file}(${c.version}。雛形は ${t.version})`] };
-  return { code: 1, lines: [`雛形が新しい: ${file} は ${c.version}、雛形は ${t.version}`, '直す提案: 次の差分のうち、4 つの差し込み口の外の行を、プロジェクトの adapter.ts に追加し、頭の版の行を雛形の版にする。差し込み口の中身は変えない。', ...lineDiff(cur, tpl)] };
+  const r = judgeSync({ rules: path.join(here, '決まり/check-adapter-version.sql'), inputs: { 部品: { 値: file }, 雛形: { 値: TEMPLATE } } });
+  if (r.問題.length) throw new Error(r.問題[0].理由);
+  const { 行, 差分 } = r.出す物;
+  return 差分 ? { code: 1, lines: [...行, ...lineDiff(fs.readFileSync(file, 'utf8'), fs.readFileSync(TEMPLATE, 'utf8'))] } : { code: 0, lines: 行 };
 }
 
 // 失敗の理由と、理由ごとの直し方を、呼ぶ側の中止の表示に渡すため。
 class Fail extends Error {
-  constructor(reason, next) { super(reason); this.next = next; }
+  constructor(reason, next, code = 2) { super(reason); this.next = next; this.code = code; }
 }
 
 // 部品の記録の形の外れの行を返す。Ajv 一式を読めないときは、前提ツールの入れ方を直し方にする。
 function problemsOf(data) {
   try { return partProblems(data); } catch (e) {
-    // load-ajv.mjs の 1 行の文を、理由と直し方に分けるため。
+    // 確かめる.mjs の 1 行の文を、理由と直し方に分けるため。
     const m = /^理由: (.*)。ユーザーが次にすること: (.*)$/su.exec(e.message);
     throw m ? new Fail(m[1], m[2] + '。') : e;
   }
 }
 
+// NUL と片方だけのサロゲートは、SQL を通すと字が変わる。欄の名前と値の中のその字を、値にない私用領域の字に替えて run に渡し、run が返した値の字は元に戻して返す。
+function throughSql(value, run) {
+  const text = JSON.stringify(value);
+  const { 替える: send, 戻す } = 字を替える(value);
+  // NUL と、対にならないサロゲートを、1 種ずつ別の字にするため。
+  const sent = JSON.parse(text, (_, v) => {
+    if (typeof v === 'string') return send(v);
+    return v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [send(k), x])) : v;
+  });
+  const got = run(sent);
+  // 私用領域の字のうち、替えた字だけを元に戻すため。
+  return 戻す(got);
+}
+
+// 引数の形と記録の形の合否は、決まり 決まり/check-part-record.sql が決める。外れの 1 件(ないときは undefined)を返す。
+const recordProblem = (values) => throughSql(values, (sent) => judgeSync({ rules: path.join(here, '決まり/check-part-record.sql'), inputs: { 記録: { 中身: sent } } }).問題)[0];
+
 // record が書く準備情報のパスと全文を作る。same は、識別と番号と空の字の値を補っただけの今の中身と、書く中身が同じか。none は「なし」を入れた欄と理由。adapter は版を取るアダプタのパスで、ないときは screens/<画面>/adapter.ts とする。
 function planRecord(kit, screen, wrote, check, adapter) {
-  // --check の値を、合格、未確認、理由付きの不合格の 3 つの形だけに限るため。
-  if (!wrote || !/^(合格|未確認|不合格: .+)$/.test(check || '')) throw new Error('--wrote は空でない 1 行、--check は「合格」か「不合格: <理由>」か「未確認」にする。');
+  const wrong = recordProblem({ wrote: String(wrote || ''), check: String(check || '') });
+  if (wrong) throw new Error(wrong.理由);
   const info = e2ePath(kit, 'info/準備情報.json');
   // 前の形の一式は info/ を持たず、直下の 準備情報.json に記録するため。どちらもないときは記録しない。
   const oldInfo = path.join(kit, '準備情報.json');
@@ -84,12 +97,18 @@ function planRecord(kit, screen, wrote, check, adapter) {
   const h = headerOf(fs.readFileSync(file, 'utf8')) || { template: headerOf(fs.readFileSync(TEMPLATE, 'utf8')).template, version: 'なし' };
   const before = fs.readFileSync(target, 'utf8');
   let previous;
-  try { previous = JSON.parse(before); } catch (e) { throw new Fail(`${target} を JSON として読めない(${e.message.split('\n')[0]})`, `${target} を JSON の形に直してから、もう一度実行する。`); }
+  try { previous = JSON.parse(before); } catch (e) {
+    const bad = throughSql({ 道: target, 行: e.message.split('\n')[0] }, (sent) => judgeSync({ rules: path.join(here, '決まり/止まりの文.sql'), inputs: { 段: { 値: '準備情報を読めない' }, 事実: { 中身: sent } } }).問題)[0];
+    throw new Fail(bad.理由, bad.直し方, bad.終了);
+  }
   const filled = fillEmpty(previous);
   const data = filled.data;
   // 前の版の形を補っただけの違いで、使う人に上書きを聞かないように、今の中身にも同じ補いをしてから比べるため。
   const now = numberItems(filled.data, previous);
-  const list = Array.isArray(data[KEY]) ? [...data[KEY]] : [];
+  // 今の欄を引き継ぐかは、決まり 決まり/check-part-record.sql が決める
+  const field = data[KEY];
+  const { 引き継ぐ } = judgeSync({ rules: path.join(here, '決まり/check-part-record.sql'), inputs: { 記録: { 中身: { 欄の型: field === undefined ? 'なし' : Array.isArray(field) ? 'array' : field === null ? 'null' : typeof field } } } }).出す物;
+  const list = 引き継ぐ ? [...field] : [];
   // 記録の 1 件の例(架空の画面。step 8-6 か 8-9 の save-adapter.mjs が書く): e2e/info/準備情報.json の欄「プロジェクトが持つ部品」の
   // "プロジェクトが持つ部品": [{ "file": "screens/会員の一覧/adapter.ts", "template": "checking-ui-breakage/adapter.ts", "version": "1.0.0", "wrote": "afterOpen: 開いたあと 1.5 秒待つ", "lastCheck": "合格" }]
   // 欄「識別」と欄「番号」は、number-preparation-items.mjs が補う。
@@ -98,8 +117,8 @@ function planRecord(kit, screen, wrote, check, adapter) {
   const k = list.findIndex((x) => x && x.file === rel);
   if (k >= 0) list[k] = item; else list.push(item);
   const after = numberItems({ ...data, [KEY]: list }, previous);
-  const bad = problemsOf(after);
-  if (bad.length) throw new Fail(`${target} の欄「${KEY}」の記録が、準備情報の形に合わない(${bad.join('、')})`, `${target} の欄「${KEY}」を、理由の行の直し方のとおりに直してから、もう一度実行する。`);
+  const bad = recordProblem({ 対象: target, 外れ: throughSql(after, problemsOf) });
+  if (bad) throw new Fail(bad.理由, bad.直し方);
   return { target, after: JSON.stringify(after, null, 2) + '\n', same: isDeepStrictEqual(after, now), none: filled.none, rel, version: h.version };
 }
 
@@ -131,9 +150,9 @@ export function main(argv) {
     return r.code;
   } catch (e) {
     process.stderr.write((e instanceof TypeError ? '' : '失敗: ') + e.message + '\n' + (e instanceof Fail ? `ユーザーが次にすること: ${e.next}\n` : ''));
-    return 2;
+    return e instanceof Fail ? e.code : 2;
   }
 }
 
 // リンクを通ったパスで直接実行しても動くように、実体のパスで比べる
-if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exit(main(process.argv.slice(2)));
+if (直接か(import.meta.url)) process.exit(main(process.argv.slice(2)));

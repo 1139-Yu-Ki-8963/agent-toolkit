@@ -8,14 +8,17 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isMain } from '../ledger-db.mjs';
+import { 直接か } from '../../../共通/scripts/shared/動作を選ぶ.mjs';
 import { writeLoanSample } from './ledger-fixture.mjs';
 
 export const SCRIPTS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const NOW = '2026-01-01T00:00:00.000Z';
 // スクリプトを引数なしの環境で子のプロセスとして流す。日時と承認した人は決まった値にする
+// 仕様台帳.mjs の動作は、もとの名前(<動作>.mjs)で呼べる
+export const ACTIONS = ['assign-spec-numbers', 'check-link-proposals', 'link-by-number', 'find-unlinked-groups', 'decide-ask-mode', 'check-inputs', 'collect-proposals', 'apply-answers', 'write-ledger', 'parse-sources'];
 export function runScript(name, args = [], env = {}) {
-  return spawnSync(process.execPath, [path.join(SCRIPTS, name), ...args], { encoding: 'utf8', maxBuffer: 1024 * 1024 * 1024, env: { ...process.env, SPEC_LEDGER_NOW: NOW, SPEC_LEDGER_APPROVER: 'テストの承認者', ...env } });
+  const action = ACTIONS.find((a) => name === `${a}.mjs`);
+  return spawnSync(process.execPath, [...(action ? [path.join(SCRIPTS, '仕様台帳.mjs'), action] : [path.join(SCRIPTS, name)]), ...args], { encoding: 'utf8', maxBuffer: 1024 * 1024 * 1024, env: { ...process.env, SPEC_LEDGER_NOW: NOW, SPEC_LEDGER_APPROVER: 'テストの承認者', ...env } });
 }
 export const inputArgs = (root) => ['--docs', path.join(root, 'docs'), '--code', path.join(root, 'src'), '--tests', path.join(root, 'tests')];
 // 小さい見本を root に書き、作業フォルダ work を、stage(parse、assign、link)まで進める
@@ -42,8 +45,8 @@ export function answerAll(work, word = '却下') {
     if (list.聞き方 === 'ユーザー確認') for (const n of nos) fs.writeFileSync(path.join(dir, `候補${n}.txt`), `${word}する`);
     else if (list.聞き方 === '番号付きの一覧') fs.writeFileSync(path.join(dir, '全件.txt'), `${word} ${Math.min(...nos)}-${Math.max(...nos)}`);
     else {
-      const made = runScript('make-answer-html.mjs', [work]);
-      if (made.status !== 0) throw new Error(`make-answer-html.mjs が終了コード ${made.status}: ${made.stderr}`);
+      const made = runScript('../../共通/scripts/shared/書き出す.mjs', answerHtmlArgs(work));
+      if (made.status !== 0) throw new Error(`決まり/make-answer-html.sql が終了コード ${made.status}: ${made.stderr}`);
       for (const g of JSON.parse(fs.readFileSync(path.join(work, '組の一覧.json'), 'utf8')).組の一覧) fs.writeFileSync(path.join(dir, `組${g.組の番号}.txt`), `${word} ${g.候補の番号.join(',')}`);
     }
     const applied = runScript('apply-answers.mjs', [work]);
@@ -51,4 +54,6 @@ export function answerAll(work, word = '却下') {
   }
   throw new Error('20 回聞いても、候補が 0 件にならない');
 }
-if (isMain(import.meta.url)) process.exit(0);
+// 承認の候補を組に分ける決まり(決まり/make-answer-html.sql)を、一時フォルダに対して流すときの引数
+export const answerHtmlArgs = (work) => ['決まり/make-answer-html.sql', '--形', '一覧=../references/承認の候補の一覧.schema.json:1', `一覧=${path.join(work, '承認の候補の一覧.json')}`];
+if (直接か(import.meta.url)) process.exit(0);

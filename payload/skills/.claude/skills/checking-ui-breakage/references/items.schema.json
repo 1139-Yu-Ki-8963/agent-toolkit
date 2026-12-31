@@ -31,12 +31,9 @@
             "$ref": "#/$defs/evidence"
           },
           "heading": {
-            "type": [
-              "object",
-              "string"
-            ],
             "if": {
-              "type": "string"
+              "type": "string",
+              "pattern": "^"
             },
             "then": {
               "const": "ない"
@@ -114,12 +111,9 @@
             "$ref": "#/$defs/answer"
           },
           "limit": {
-            "type": [
-              "object",
-              "string"
-            ],
             "if": {
-              "type": "string"
+              "type": "string",
+              "pattern": "^"
             },
             "then": {
               "const": "ない"
@@ -154,11 +148,18 @@
             ],
             "properties": {
               "value": {
-                "type": [
-                  "string",
-                  "number",
-                  "boolean"
-                ]
+                "if": {
+                  "type": "string",
+                  "pattern": "^"
+                },
+                "else": {
+                  "if": {
+                    "type": "number"
+                  },
+                  "else": {
+                    "type": "boolean"
+                  }
+                }
               },
               "evidence": {
                 "$ref": "#/$defs/evidence"
@@ -240,19 +241,34 @@
         }
       },
       "if": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "answer"
+        ],
         "properties": {
           "answer": {
             "const": "はい"
-          }
+          },
+          "evidence": true
         },
-        "required": [
-          "answer"
-        ]
+        "patternProperties": {
+          "^(?!(answer|evidence)$)": true
+        }
       },
       "then": {
+        "type": "object",
+        "additionalProperties": false,
         "required": [
           "evidence"
-        ]
+        ],
+        "properties": {
+          "answer": true,
+          "evidence": true
+        },
+        "patternProperties": {
+          "^(?!(answer|evidence)$)": true
+        }
       }
     }
   }

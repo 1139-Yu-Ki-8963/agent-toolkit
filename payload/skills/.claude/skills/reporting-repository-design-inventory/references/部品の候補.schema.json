@@ -46,7 +46,7 @@
     },
     "名前の根拠": {
       "type": "array",
-      "description": "部品の作りの名前「タグ[type=値].クラス.クラス」を決める文。名前は、check-component-candidates.mjs がこの引用から作る",
+      "description": "部品の作りの名前「タグ[type=値].クラス.クラス」を決める文。名前は、決まり/部品の候補の確かめ.sql がこの引用から作る",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -81,7 +81,7 @@
     },
     "決まらない": {
       "type": "array",
-      "description": "問いの答えが「決まらない」の箇所。1 件以上あるときは、check-component-candidates.mjs が中止する",
+      "description": "問いの答えが「決まらない」の箇所。1 件以上あるときは、決まり/部品の候補の確かめ.sql が中止する",
       "items": {
         "type": "object",
         "additionalProperties": false,

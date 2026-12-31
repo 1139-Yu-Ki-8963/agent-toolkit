@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // 目的: write-prep-templates.mjs が、工程を渡したときに行ごとの準備の確かめを雛形から書いて JSON を出し、前からあり中身が違うスキルが作り直すファイルで終了コード 4 を返し、--yes とこの実行で書いたファイルでは書き、e2e のフォルダがないときに中止することを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の write-prep-templates.mjs と write-prep-files.mjs と assets/ の雛形
+// 読むもの: 1 つ上の write-prep-templates.mjs と write-prep-templates.mjs と assets/ の雛形
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -12,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'write-prep-templates.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/write-prep-templates.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-prep-templates-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });

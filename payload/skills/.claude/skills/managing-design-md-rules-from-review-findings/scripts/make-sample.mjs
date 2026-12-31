@@ -4,14 +4,16 @@
 // 読むもの: このスキルの scripts/ のスクリプトと references/ の形のファイル。道具(.tools/)の Ajv
 // 書くもの: <見本のフォルダ>/project/ の下の DESIGN.md、DESIGN.mdの決定の記録.json、画面のファイル、指摘の一覧、ui-review-writeback/ の記録と案と結果の表示
 // 終了コード: 0 は書いた。1 は、流したスクリプトのどれかが失敗した(その標準エラーを出す)。2 は引数の誤り
+import スキル from '../../共通/scripts/スキル.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { HERE, StopError, main, writeJson } from './common.mjs';
-import { addRecordIds } from './record-ids.mjs';
-import { fileQuote } from './fingerprint.mjs';
+import { addRecordIds } from '../../共通/scripts/record-ids.mjs';
+import { fileQuote } from '../../共通/scripts/fingerprint.mjs';
+import { SARIFの形, SARIFの版 } from '../../共通/scripts/shared/決まった値.mjs';
+import { 直接か } from '../../共通/scripts/shared/動作を選ぶ.mjs';
 
 export const SAMPLE_DAY = '2026-12-20';
 
@@ -84,7 +86,7 @@ export function decisionRecord() {
 export function writeSarif(projectDir, folderName, runNumber, results, ruleLines) {
   const rules = [...new Set(results.map((r) => r.ruleId))].map((id) => ({ id, fullDescription: { text: '本文の文字の色は `colors.text` とする' }, properties: { rule_line: ruleLines[id], 重さ: '直す' } }));
   const sarif = {
-    $schema: 'https://json.schemastore.org/sarif-2.1.0.json', version: '2.1.0',
+    $schema: SARIFの形, version: SARIFの版,
     runs: [{
       tool: { driver: { name: 'checking-ui-against-design-md', rules } }, originalUriBaseIds: { '%SRCROOT%': { uri: 'file:///sample/' } },
       results: results.map((r, i) => ({
@@ -135,14 +137,14 @@ export function build(out, stopAfter = 3) {
     // 仕分け結果と判断の結果は、一時フォルダに置いて、段階の終わりに消す
     const work = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sample-work-'));
     try {
-    script('collect-findings.mjs', project, rec, ...collectArgs);
-    script('classify-repeats.mjs', project, rec, path.join(work, '仕分け結果.json'));
+    script('common.mjs', '取り込む', project, rec, ...collectArgs);
+    script('../../共通/scripts/shared/書き出す.mjs', '決まり/classify-repeats.sql', '--事実', 'common.mjs', `プロジェクト:=${project}`, `記録の置き場:=${rec}`, `出力:=${path.join(work, '仕分け結果.json')}`);
     writeJson(path.join(work, '判断の結果.json'), judged);
-    script('check-judgement.mjs', path.join(work, '仕分け結果.json'), path.join(work, '判断の結果.json'), path.join(project, 'DESIGN.md'));
-    script('make-plan.mjs', project, rec, path.join(work, '仕分け結果.json'), path.join(work, '判断の結果.json'), dir);
+    script('../../共通/scripts/shared/確かめる.mjs', path.join(HERE, '決まり/判断の確かめ.sql'), '仕分け=' + path.join(work, '仕分け結果.json'), '判断=' + path.join(work, '判断の結果.json'), 'DESIGN:=' + path.join(project, 'DESIGN.md'));
+    script('../../共通/scripts/shared/書き出す.mjs', '決まり/書き戻しの案.sql', '--事実', 'common.mjs', `プロジェクト:=${project}`, `記録の置き場:=${rec}`, `仕分け:=${path.join(work, '仕分け結果.json')}`, `判断:=${path.join(work, '判断の結果.json')}`, `結果:=${dir}`);
     fs.writeFileSync(path.join(work, '答えの文-1.txt'), `${answer}\n`);
-    script('record-approval.mjs', rec, path.join(dir, '書き戻しの案.json'), path.join(work, '答えの文-1.txt'), '--決めた日', SAMPLE_DAY);
-    fs.writeFileSync(path.join(dir, '結果の表示.txt'), `${script('apply-writeback.mjs', project, rec, path.join(dir, '書き戻しの案.json'), '--決めた日', SAMPLE_DAY)}\n`);
+    script('../../共通/scripts/shared/書き出す.mjs', '決まり/承認を記録.sql', '--形', '案=../references/書き戻しの案.schema.json:1:2', `置き場:=${rec}`, `案=${path.join(dir, '書き戻しの案.json')}`, `答え1:=${path.join(work, '答えの文-1.txt')}`, `決めた日:=${SAMPLE_DAY}`);
+    fs.writeFileSync(path.join(dir, '結果の表示.txt'), `${script('common.mjs', '書き戻す', project, rec, path.join(dir, '書き戻しの案.json'), '--決めた日', SAMPLE_DAY)}\n`);
     } finally { fs.rmSync(work, { recursive: true, force: true }); }
   };
   const ui = (name, n, results) => ['--ui', writeSarif(project, name, n, results, ruleLines)];
@@ -171,7 +173,7 @@ export function build(out, stopAfter = 3) {
   stage(3, [...ui('2026-12-20-0900', 4, []), ...ui('2026-12-20-1000', 5, []), ...ui('2026-12-20-1100', 6, [])], { 書き戻し: [], 写し先: [] }, '承認: 1');
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (直接か(import.meta.url)) {
   main(() => {
     if (process.argv.length !== 3) throw new StopError(2, '引数が足りない', 'node make-sample.mjs "<見本のフォルダ>" の形で実行する');
     try { build(path.resolve(process.argv[2])); } catch (e) {

@@ -4,14 +4,15 @@
 // 読むもの: 1 つ上の read-rule-document.js
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+require('../../../共通/scripts/tests/テストの準備.js');
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
-const { AJV_SKIP } = require("./ajv-skip.mjs");
+const { AJV_SKIP } = require("../../../共通/scripts/tests/ajv-skip.mjs");
 const S = path.join(__dirname, "..", "read-rule-document.js");
-const { strengthOf, titleOf, bodyLines, uncovered, sourceOf } = require(S);
+const { strengthOf, titleOf, bodyLines, sourceOf } = require(S);
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "test-read-rule-"));
 process.on("exit", () => fs.rmSync(D, { recursive: true, force: true }));
 // step 4-1 と同じ引数で流し、書かれた rule-1.json の中身を返す。
@@ -65,10 +66,12 @@ test("題名は、front matter の name、最初の # の見出し、の順に�
   assert.strictEqual(titleOf("<html><title>ボタン</title><h1>x</h1>", ".html"), "ボタン");
 });
 
-test("決定の記録の文を引用にして、引用にない強さの行を出す", () => {
+test("決定の記録の文を引用にして、引用にない強さの行を出す", async () => {
+  const { judgeSync } = await import("../../../共通/scripts/shared/確かめる.mjs");
   const q = ["**Do** use the spacing scale.", "別の決まり", "図「並び」(a.png)"];
   const s = [{ text: "- **Do** use the spacing scale." }, { text: "- **Don't** use red text." }];
-  assert.deepStrictEqual(uncovered(s, q).map((x) => x.text), ["- **Don't** use red text."]);
+  const made = { 記録の字: JSON.stringify({ 入れなかった決まり: q.map((文) => ({ 文 })) }), 文書: [{ 文: s }] };
+  assert.deepStrictEqual(judgeSync({ rules: path.join(__dirname, "..", "決まり/記録にない文.sql"), made }).出す物.直す文, ["文「- **Don't** use red text.」"]);
 });
 
 test("1 つのファイルなら題名と版を出し、引数の誤りは終了コード 2", { skip: AJV_SKIP }, () => {
@@ -199,4 +202,17 @@ test("フォルダを渡すと、その下の全階層の読む形式のファ�
   assert.match(bad.stderr, /ユーザーが次にすること: .*展開/);
   fs.mkdirSync(path.join(D, "empty"));
   assert.strictEqual(runOn(path.join(D, "empty")).status, 2);
+});
+
+test("--雛形のページ は、トップの URL のときだけリソースのページを書き、読めないときは前のページを消す", () => {
+  const page = path.join(D, "雛形のページ-1.txt");
+  const go = (location, env) => spawnSync(process.execPath, ["--import", path.join(__dirname, "偽のfetch.mjs"), path.join(__dirname, "..", "read-rule-document.js"), "--雛形のページ", location, D, "1"], { encoding: "utf8", env: { ...process.env, ...env } }).status;
+  const hit = "https://design.digital.go.jp/dads/";
+  assert.strictEqual(go(hit, { STUB_PAGE: "x.zip" }), 0);
+  assert.strictEqual(fs.readFileSync(page, "utf8"), "x.zip");
+  for (const [location, env] of [[hit, { STUB_PAGE: "NG" }], [hit, {}], ["https://example.com/none", { STUB_PAGE: "x.zip" }], [D, { STUB_PAGE: "x.zip" }]]) {
+    fs.writeFileSync(page, "前のページ");
+    assert.strictEqual(go(location, env), 0);
+    assert.strictEqual(fs.existsSync(page), false, location);
+  }
 });

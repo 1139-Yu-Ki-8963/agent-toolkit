@@ -37,9 +37,11 @@ for (const c of job.captures) {
         .then(codeOf, () => 0);
       await app.open(c.url);
       const status = await answered;
-      const opened: any = status >= 400 ? { reason: `応答が ${status}` } : await browser.evaluate(job.openScript, { url: c.url });
-      if (opened.reason) {
-        rec.closed = opened.reason;
+      // 開けたかと、使う隠す箇所は、スキルの 決まり/画面の判定.sql が決める。
+      const { judgeScreen } = await import(job.judgeModule);
+      const reason = status >= 400 ? `応答が ${status}` : judgeScreen('開けた', await browser.evaluate(job.openScript, { url: c.url })).理由;
+      if (reason) {
+        rec.closed = reason;
       } else {
         await browser.evaluate(job.settleScript, { masks: c.masks });
         // 画面の高さをページの高さに合わせて、ページ全体を 1 枚に撮る。
@@ -64,7 +66,8 @@ for (const c of job.captures) {
           await browser.evaluate('new Promise((r) => setTimeout(r, 100))');
         }
         copyFileSync(last, join(job.outDir, `${c.id}.png`));
-        rec.parts = hide(await browser.evaluate(job.partsScript, { masks: c.masks, maxHeight: job.maxHeight }), c.user);
+        const masks = judgeScreen('隠すセレクタ', { セレクタ: await browser.evaluate(job.selectorScript, { masks: c.masks }) });
+        rec.parts = hide(await browser.evaluate(job.partsScript, { masks, maxHeight: job.maxHeight }), c.user);
         rec.environment = await browser.evaluate(job.environmentScript);
       }
       rec.ok = true;

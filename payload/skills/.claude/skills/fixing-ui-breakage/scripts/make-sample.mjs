@@ -1,18 +1,19 @@
 #!/usr/bin/env node
-// 目的: 架空の値を show-break-report.mjs に渡して、直しの報告の見本と、直さないと決めた崩れの一覧の見本を書く(見本を作るコマンド)
+// 目的: 架空の値を 直しを書く.mjs に渡して、直しの報告の見本と、直さないと決めた崩れの一覧の見本を書く(見本を作るコマンド)
 // 引数: "<見本のフォルダ>"
-// 読むもの: なし(show-break-report.mjs を子のプロセスで実行する)
+// 読むもの: なし(直しを書く.mjs を子のプロセスで実行する)
 // 書くもの: <見本のフォルダ>/直しの報告.txt と 直さないと決めた崩れの一覧.txt。環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
-// 終了コード: 0 は書いた。1 は show-break-report.mjs が失敗した。2 は引数の誤り
+// 終了コード: 0 は書いた。1 は 直しを書く.mjs が失敗した。2 は引数の誤り
+import スキル from '../../共通/scripts/スキル.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { stop } from './checked-json.js';
+import { 止まる文 } from '../../共通/scripts/shared/止まる文.mjs';
 
 const out = process.argv[2];
-if (!out || process.argv.length !== 3) stop(2, 'make-sample.mjs の引数が、見本のフォルダ 1 つでない。', 'node scripts/make-sample.mjs "<見本のフォルダ>" の形で、もう一度実行する。');
+if (!out || process.argv.length !== 3) { console.error(止まる文('make-sample.mjs の引数が、見本のフォルダ 1 つでない。', 'node scripts/make-sample.mjs "<見本のフォルダ>" の形で、もう一度実行する。')); process.exit(2); }
 const PROJECT = '/work/my-app', PRINT = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
 const human = [
   { number: 3, name: '直すところ 3', problem: '役職が隣の行と重なる', reason: '直し方の案が DESIGN.md の決まりと両立しない(決まり: 「一覧の役職の行の高さは、26px に固定する。」。高さを最小の高さに変えると、固定でなくなる)', candidates: '直し方の案: 役職の行の高さを、最小の高さにする' },
@@ -29,7 +30,7 @@ const values = {
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'fixing-ui-breakage-sample-'));
 try {
   for (const [name, v] of Object.entries(values)) fs.writeFileSync(path.join(tmp, `${name}.json`), JSON.stringify(v));
-  const r = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), 'show-break-report.mjs'), tmp, '--checks', JSON.stringify([{ command: 'npm run build', code: 0 }])], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), '../../共通/scripts/直しを書く.mjs'), '崩れ', '報告', tmp, '--checks', JSON.stringify([{ command: 'npm run build', code: 0 }])], { encoding: 'utf8' });
   if (r.status !== 0) { process.stderr.write(r.stderr); process.exitCode = 1; } else {
     fs.mkdirSync(out, { recursive: true });
     fs.writeFileSync(path.join(out, '直しの報告.txt'), r.stdout);

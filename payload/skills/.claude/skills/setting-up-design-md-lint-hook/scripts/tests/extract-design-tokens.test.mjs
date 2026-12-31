@@ -1,15 +1,16 @@
 #!/usr/bin/env node
-// 目的: extract-design-tokens.mjs が、front matter の値と規則の塊と候補の仕分けを読むことを確かめる
+// 目的: 決まり/extract-design-tokens.sql が、front matter の値と規則の塊と候補の仕分けを読むことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: scripts/extract-design-tokens.mjs
+// 読むもの: scripts/決まり/extract-design-tokens.sql、scripts/make-sample.mjs の extract()
 // 書くもの: なし
 // 終了コード: 0 は全件合格、1 は不合格あり
+import '../../../共通/scripts/tests/テストの準備.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extract } from '../extract-design-tokens.mjs';
-import { SAMPLE_DESIGN } from '../make-sample.mjs';
+import { extract, SAMPLE_DESIGN } from '../make-sample.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
-test('値を種類ごとに読む', () => {
+test('値を種類ごとに読む', { skip: AJV_SKIP }, () => {
   const r = extract(SAMPLE_DESIGN);
   assert.equal(r.トークン.colors.primary, '#0017C1');
   assert.equal(r.トークン.rounded.sm, '4px');
@@ -17,20 +18,20 @@ test('値を種類ごとに読む', () => {
   assert.equal(r.トークン.fontSize['body-md'], '16px');
 });
 
-test('確かめる場所が「コード」の規則だけを候補にし、見出しの行を持つ', () => {
+test('確かめる場所が「コード」の規則だけを候補にし、見出しの行を持つ', { skip: AJV_SKIP }, () => {
   const r = extract(SAMPLE_DESIGN);
   assert.deepEqual(r.規則.map((x) => [x.番号, x.候補]), [['Colors-01', true], ['Layout-01', false]]);
   assert.equal(SAMPLE_DESIGN.split('\n')[r.規則[0].行 - 1], r.規則[0].見出し);
   assert.equal(r.規則[0].重さ, '直す');
 });
 
-test('消した規則を数えず、front matter がないときは null', () => {
+test('消した規則を数えず、front matter がないときは null', { skip: AJV_SKIP }, () => {
   const t = '---\nversion: alpha\n---\n\n## Colors\n\n### Colors-01: (消した規則)\n';
   assert.equal(extract(t).規則.length, 0);
   assert.equal(extract('# 見出しだけ'), null);
 });
 
-test('「コードと画面」も候補にする', () => {
+test('「コードと画面」も候補にする', { skip: AJV_SKIP }, () => {
   const t = '---\nversion: alpha\n---\n\n## Colors\n\n### Colors-02: 文\n- 確かめる場所: コードと画面\n';
   assert.equal(extract(t).規則[0].候補, true);
 });

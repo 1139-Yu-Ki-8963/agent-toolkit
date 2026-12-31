@@ -4,6 +4,7 @@
 // 読むもの: scripts/project-parts.mjs、assets/adapter.ts
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -12,7 +13,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { TEMPLATE, headerOf, lineDiff } from '../project-parts.mjs';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'project-parts.mjs');
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
@@ -214,16 +215,16 @@ test('record: 準備情報が JSON でないときと、部品の記録の形が
     fs.writeFileSync(info, JSON.stringify({ meta: {} }));
     const none = spawnSync(process.execPath, [script, 'record', ...args], { encoding: 'utf8', env: { ...process.env, SKILL_DATA_CHECK_TOOLS: path.join(dir, 'ない') } });
     assert.equal(none.status, 2);
-    assert.match(none.stderr, /Ajv を入れていない.*\nユーザーが次にすること: スキルの前提ツールのインストールを行う/u);
+    assert.match(none.stderr, /Ajv を入れていない.*\nユーザーが次にすること: 中止せずに、AI が、step 1-2 の道具の確かめをもう一度行う。足りないツールがあるときは、step 1-3 で入れてよいかを 1 回だけ聞き、入れるなら step 1-4 で AI が入れて、止まったコマンドを実行し直して続ける。/u);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('リンクを通ったパスで実行しても、何もせずに終わらない(project-parts、next、make-sample)', () => {
+test('リンクを通ったパスで実行しても、何もせずに終わらない(project-parts、make-sample)', () => {
   const dir = kit();
   try {
     const link = path.join(dir, 'リンク');
     fs.symlinkSync(path.join(path.dirname(script), '..'), link);
-    for (const f of ['project-parts.mjs', 'next.mjs', 'make-sample.mjs']) {
+    for (const f of ['project-parts.mjs', 'make-sample.mjs']) {
       const r = spawnSync(process.execPath, [path.join(link, 'scripts', f)], { encoding: 'utf8' });
       assert.equal(r.status, 2, f);
       assert.notEqual(r.stderr, '', f);

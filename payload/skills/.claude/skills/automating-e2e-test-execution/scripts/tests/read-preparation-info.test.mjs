@@ -1,19 +1,20 @@
 #!/usr/bin/env node
-// 目的: read-preparation-info.mjs が、空の字の値を持つ前の版の準備情報を今の形に直し、部品の件の外れだけを出すかを確かめる
+// 目的: update-project-parts.mjs が、空の字の値を持つ前の版の準備情報を今の形に直し、部品の件の外れだけを出すかを確かめる
 // 引数: なし
-// 読むもの: 1 つ上のフォルダの read-preparation-info.mjs と check-shape.mjs、references/準備情報.schema.json
+// 読むもの: 1 つ上のフォルダの update-project-parts.mjs と 確かめる.mjs の形、../共通/references/準備情報.schema.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 は全件合格、1 は 1 件以上失敗
+import '../../../共通/scripts/tests/テストの準備.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fillEmpty, partProblems, EMPTY_BEFORE } from '../read-preparation-info.mjs';
-import { run } from '../check-shape.mjs';
+import { fillEmpty, partProblems, EMPTY_BEFORE } from '../e2e-write.mjs';
+import { runShape as run } from '../../../共通/scripts/shared/確かめる.mjs';
 
-const schemaFile = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'references', '準備情報.schema.json');
+const schemaFile = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '共通', 'references', '準備情報.schema.json');
 const schema = JSON.parse(fs.readFileSync(schemaFile, 'utf8'));
 // 形のファイルのすべての欄を持つ値を作る。決まった形を持たない字は、前の版が書けた空の字にする
 const KEEP = { '^[a-z0-9][a-z0-9-]*$': 'a', '^[0-9a-f]{12}$': '0123456789ab', '^B[0-9]{3,}$': 'B001', '^J[0-9]{3,}$': 'J001' };

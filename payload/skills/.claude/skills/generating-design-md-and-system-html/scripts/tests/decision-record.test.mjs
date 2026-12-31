@@ -4,6 +4,7 @@
 // 読むもの: 1 つ上の decision-record.mjs と read-decisions.mjs
 // 書くもの: なし
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseRecord, PREFIXES, recordProblems, renderRecord, renderRule } from '../decision-record.mjs';
@@ -49,7 +50,7 @@ test('データから組み立てた JSON の全文を読み直すと、同じ�
   assert.deepEqual(rec.excluded, d.excluded);
   assert.deepEqual(rec.template, d.template);
   assert.deepEqual(rec.max, Object.fromEntries(PREFIXES.map((p) => [p, d.max[p] ?? 0])));
-  assert.deepEqual(recordProblems(rec), []);
+  assert.deepEqual(recordProblems(t), []);
 });
 
 test('ルールの文書の文は、規則の出典の文書の id、ファイル、行、文と、採らなかった決まりと入れなかった決まりに、文そのものを持つ', () => {
@@ -72,7 +73,7 @@ test('旧い形の Markdown や JSON でない文字列は、読めない食い�
 });
 
 test('食い違いを見つける: 出典がない、番号が最大より大きい、部品の規則がない、同じ文が 2 か所、見出しが違う', () => {
-  const problems = (edit) => recordProblems(parseRecord(text(edit)));
+  const problems = (edit) => recordProblems(text(edit));
   assert.ok(problems((j) => { j.規則[0].出典['文書の id'] = 'S7'; return j; }).some((p) => p.includes('出典 S7 が、項目「出典」にない')));
   assert.ok(problems((j) => { j.規則の番号の最大.Colors = 2; return j; }).some((p) => p.includes('最大 2 より大きい')));
   assert.ok(problems((j) => { j.規則.splice(1, 1); return j; }).some((p) => p.includes('部品の決定 D2 に対応する規則が、0 件')));

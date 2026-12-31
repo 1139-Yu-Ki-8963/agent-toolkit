@@ -4,6 +4,7 @@
 // 読むもの: なし
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -11,13 +12,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
-import { compareAll, envDiff, nextStep } from '../compare-shots.mjs';
-import { identityOf, makePng, screenId, sha256, writeJson } from '../vrt-lib.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
+import { judgeSync } from '../../../共通/scripts/shared/確かめる.mjs';
+import { compareAll, nextStep } from '../見た目の差.mjs';
+import { identityOf, makePng, screenId, sha256, writeJson } from '../見た目の差.mjs';
 import { fullManifest } from './fixtures.mjs';
-import { pngSize } from '../run-capture.mjs';
+import { pngSize } from '../見た目の差.mjs';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'compare-shots.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '見た目の差.mjs');
 const ENV = { platform: 'darwin', browserVersion: '150.0.1', devicePixelRatio: 1, locale: 'ja-JP', timezone: 'Asia/Tokyo' };
 const GRAY = [200, 200, 200];
 
@@ -99,15 +101,23 @@ test('nextStep は、動作と安定しない写真の有無で次の手順を�
   assert.equal(nextStep('基準を作り直す', items('基準なし', '差あり')), '書く一覧を決める');
 });
 
-test('envDiff は、ブラウザの版の主版と描画の値だけを比べる', () => {
+test('環境の違いは、ブラウザの版の主版と描画の値だけを比べる', () => {
+  // 決まりが、基準を作った環境と今の環境の違う値の名前を、説明に並べる。違いがないときは、次に画素を比べる
+  const rules = fileURLToPath(new URL('../決まり/写真の状態.sql', import.meta.url));
+  const envDiff = (a, b) => {
+    const 事実 = { 失敗: [], 枚数: 1, 安定: true, 切れた: false, 基準: { ある: true, 比べる動作: true, sha256: 'x' }, 記録: { 環境: a, 今の環境: b, 承認: null } };
+    const decided = judgeSync({ rules, inputs: { 事実: { 中身: 事実 } } }).出す物.決定;
+    return decided.状態 === '環境が違う' ? /基準を作った環境と、(.*) が違う/.exec(decided.説明)[1].split('、') : [];
+  };
   assert.deepEqual(envDiff(ENV, { ...ENV, browserVersion: '150.9.9' }), []);
   assert.deepEqual(envDiff(ENV, { ...ENV, browserVersion: '151.0.0', locale: 'en-US' }), ['browserVersion', 'locale']);
 });
 
+
 test('compare-shots.mjs は、すべて同じなら 0、違う写真があれば 1、計画がなければ 2 で終わる', { skip: AJV_SKIP }, async () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'compare-shots-cli-'));
   try {
-    const run = () => spawnSync(process.execPath, [script, '--tmp', tmp], { encoding: 'utf8' });
+    const run = () => spawnSync(process.execPath, [script, 'compare-shots', '--tmp', tmp], { encoding: 'utf8' });
     assert.equal(run().status, 2);
     const s = await setup(tmp);
     const flat = await makePng(200, 80, GRAY);

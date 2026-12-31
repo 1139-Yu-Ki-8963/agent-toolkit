@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // 目的: 業務の指定があるときの表題の業務の名前、業務の塊と絞り込み、概要の画面の文、資料の場所、見出しの折り返し、結合の出典の区分の決まりを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ../render-scenarios-html.js、../check-scenarios-json.js、販売と在庫の見本、受注の見本、新しい欄の見本のシナリオの JSON
+// 読むもの: ../render-scenarios-html.js、./シナリオの確かめ.js、販売と在庫の見本、受注の見本、新しい欄の見本のシナリオの JSON
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -12,7 +13,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..');
@@ -24,7 +25,7 @@ let count = 0;
 const render = (json) => {
   const input = path.join(tmp, `${++count}.json`), out = path.join(tmp, `${count}.html`);
   fs.writeFileSync(input, JSON.stringify(json));
-  const r = spawnSync(process.execPath, [path.join(scripts, 'render-scenarios-html.js'), input, out], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [path.join(scripts, '../../共通/scripts/shared', 'HTMLを作る.mjs'), path.join(scripts, '..', 'assets', 'シナリオの画面.json'), input, out], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   return fs.readFileSync(out, 'utf8');
 };
@@ -56,7 +57,7 @@ test('同じ名前の業務が 2 つのドメインに出るときは、ドメ�
   const json = fixture('販売と在庫の見本', '結合');
   const moved = json['シナリオ'].find((x) => x['ドメイン'] === '在庫');
   moved['業務'] = '受注';
-  moved['識別'] = createRequire(import.meta.url)('../check-scenarios-json.js').identityOf('シナリオ', moved);
+  moved['識別'] = createRequire(import.meta.url)('./シナリオの確かめ.js').identityOf('シナリオ', moved);
   const html = render(json);
   assert.ok(!html.includes('class="grp dgrp"') && !/<select class="fsel f-dom"/.test(html));
   assert.equal((viewOf(html, 'scn').match(/<b>受注<\/b>/g) || []).length, 1);
@@ -88,7 +89,7 @@ test('幅 761px 以上で、表の見出しのセルは折り返さない(資料
 });
 
 test('結合のシナリオは、出典の区分が必須で、区分に合う資料の出典を持つ', { skip: AJV_SKIP }, () => {
-  const { validateObject } = createRequire(import.meta.url)('../check-scenarios-json.js');
+  const { validateObject } = createRequire(import.meta.url)('./シナリオの確かめ.js');
   const json = { ...fixture('受注の見本', '結合'), 詳細設計の資料: ['設計'] };
   const errorsWith = (change) => { const c = structuredClone(json); change(c['シナリオ'][0]); return validateObject(c).join('\n'); };
   const design = { ファイル: '設計/a.md', 見出し: 'x', 行の範囲: '1-2' };
@@ -100,7 +101,7 @@ test('結合のシナリオは、出典の区分が必須で、区分に合う�
 });
 
 test('相対パスと絶対パスの書き方が違っても、同じファイルとして比べる', { skip: AJV_SKIP }, () => {
-  const { validateObject } = createRequire(import.meta.url)('../check-scenarios-json.js');
+  const { validateObject } = createRequire(import.meta.url)('./シナリオの確かめ.js');
   const json = fixture('受注の見本', '結合');
   const root = path.join(scripts, '..');
   const absolute = (s) => s['出典'].map((o) => ({ ...o, ファイル: path.join(root, o['ファイル']) }));
@@ -129,7 +130,7 @@ test('確定した置き場の種類が詳細設計のファイルは、業務�
 });
 
 test('「詳細設計」の出典に行の範囲がないと、外れになる', { skip: AJV_SKIP }, () => {
-  const { validateObject } = createRequire(import.meta.url)('../check-scenarios-json.js');
+  const { validateObject } = createRequire(import.meta.url)('./シナリオの確かめ.js');
   const json = { ...fixture('受注の見本', '結合'), 詳細設計の資料: ['設計'] };
   const sc = json['シナリオ'][0];
   sc['出典の区分'] = '詳細設計';

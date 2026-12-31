@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "直す前の文.json の形",
-  "description": "select-findings.js が、直す番号ごとの行と直す前の文を <一時フォルダのパス>/直す前の文.json へ書く。追加する指摘(kind が insert)と、直す前の文が空の指摘は入れない。check-fix-plan.mjs が、まとめた組の前の文を比べるために読む。",
+  "description": "決まり/e2eを動かす.json の行 select-findings が、直す番号ごとの行と直す前の文を <一時フォルダのパス>/直す前の文.json へ書く。追加する指摘(kind が insert)と、直す前の文が空の指摘は入れない。決まり/e2eを動かす.json の行 check-fix-plan が、まとめた組の前の文を比べるために読む。",
   "type": "object",
   "additionalProperties": false,
   "patternProperties": {

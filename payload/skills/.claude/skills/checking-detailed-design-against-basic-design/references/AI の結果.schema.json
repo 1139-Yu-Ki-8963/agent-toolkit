@@ -1,0 +1,426 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "AI が決める step(3-2、4-2、4-3、4-4、7-1、8-5)が一時フォルダに書く JSON の形。欄 step が、どの step の結果かを決める。共通の 確かめる.mjs が、書いた直後に確かめる",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "step",
+        "置き場の決め方",
+        "資料の置き場",
+        "決定の記録の置き場"
+      ],
+      "properties": {
+        "step": {
+          "const": "3-2"
+        },
+        "置き場の決め方": {
+          "enum": [
+            "依頼で指定した資料",
+            "リポジトリから探した"
+          ]
+        },
+        "資料の置き場": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "side",
+              "根拠"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1
+              },
+              "side": {
+                "enum": [
+                  "基本設計",
+                  "詳細設計",
+                  "共通"
+                ]
+              },
+              "根拠": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "決定の記録の置き場": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "根拠"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1
+              },
+              "根拠": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "step",
+        "資料の候補"
+      ],
+      "properties": {
+        "step": {
+          "const": "4-2"
+        },
+        "資料の候補": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "file",
+              "side",
+              "readable",
+              "named",
+              "headings",
+              "参照する行"
+            ],
+            "properties": {
+              "file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "side": {
+                "enum": [
+                  "基本設計",
+                  "詳細設計",
+                  "共通"
+                ]
+              },
+              "readable": {
+                "type": "boolean"
+              },
+              "named": {
+                "type": "boolean"
+              },
+              "headings": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "参照する行": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "step",
+        "観点の資料の振り分け",
+        "除いた別の機能のファイル"
+      ],
+      "properties": {
+        "step": {
+          "const": "4-3"
+        },
+        "観点の資料の振り分け": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "basic",
+              "detailed"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "basic": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "file",
+                    "heading",
+                    "readable"
+                  ],
+                  "properties": {
+                    "file": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "heading": {
+                      "type": "string",
+                      "pattern": "^[^\\n]*$"
+                    },
+                    "readable": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              },
+              "detailed": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "file",
+                    "heading",
+                    "readable"
+                  ],
+                  "properties": {
+                    "file": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "heading": {
+                      "type": "string",
+                      "pattern": "^[^\\n]*$"
+                    },
+                    "readable": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "除いた別の機能のファイル": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "file",
+              "lines"
+            ],
+            "properties": {
+              "file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "lines": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "step",
+        "観点"
+      ],
+      "properties": {
+        "step": {
+          "const": "4-4"
+        },
+        "観点": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "scope",
+              "scopeReason"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "scope": {
+                "enum": [
+                  "対象",
+                  "対象外"
+                ]
+              },
+              "scopeReason": {
+                "type": "string",
+                "pattern": "^[^\\n]*$"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "step",
+        "仕様"
+      ],
+      "properties": {
+        "step": {
+          "const": "7-1"
+        },
+        "仕様": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "viewpoints",
+              "詳細設計の場所",
+              "基本設計の探した場所",
+              "決定の記録の場所"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "viewpoints": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "詳細設計の場所": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "file",
+                    "start",
+                    "end",
+                    "phrase"
+                  ],
+                  "properties": {
+                    "file": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "start": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "end": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "phrase": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              },
+              "基本設計の探した場所": {
+                "type": "string",
+                "minLength": 1
+              },
+              "決定の記録の場所": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "file",
+                    "start",
+                    "end",
+                    "phrase"
+                  ],
+                  "properties": {
+                    "file": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "start": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "end": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "phrase": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "step",
+        "章と列の順",
+        "件数の一致",
+        "原文の一致",
+        "外れた点"
+      ],
+      "properties": {
+        "step": {
+          "const": "8-5"
+        },
+        "章と列の順": {
+          "type": "string",
+          "minLength": 1
+        },
+        "件数の一致": {
+          "type": "string",
+          "minLength": 1
+        },
+        "原文の一致": {
+          "type": "string",
+          "minLength": 1
+        },
+        "外れた点": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  ]
+}

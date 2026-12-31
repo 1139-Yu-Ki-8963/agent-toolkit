@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "選んだ指摘.json の形",
-  "description": "select-findings.js が、返事か選択のファイルから読んだ番号を <一時フォルダのパス>/選んだ指摘.json へ書く。fix は直す番号、skip は直さない番号と理由、plans は番号ごとの使う案の番号。make-fix-draft.mjs、check-fix-plan.mjs、make-fix-review.mjs、show-fix-report.mjs が読む。",
+  "description": "決まり/e2eを動かす.json の行 select-findings が、返事か選択のファイルから読んだ番号を <一時フォルダのパス>/選んだ指摘.json へ書く。fix は直す番号、skip は直さない番号と理由、plans は番号ごとの使う案の番号。決まり/make-fix-draft.sql、決まり/e2eを動かす.json の行 check-fix-plan、make-fix-review.mjs、直しを書く.mjs(指摘 報告) が読む。",
   "type": "object",
   "additionalProperties": false,
   "required": [

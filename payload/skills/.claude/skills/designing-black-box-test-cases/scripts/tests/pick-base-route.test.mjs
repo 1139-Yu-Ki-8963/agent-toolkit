@@ -4,11 +4,12 @@
 // 読むもの: ../pick-base-route.js
 // 書くもの: なし
 // 終了コード: 0 はすべて合格。1 は不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
-const { pickBaseRoute } = createRequire(import.meta.url)('../pick-base-route.js');
+const { pickBaseRoute } = createRequire(import.meta.url)('./呼び方.mjs');
 const d = (名前) => ({ 種類: '画面', 名前 });
 
 test('主要のシナリオを基本の経路にし、ほかのシナリオは固有の段だけを担当する', () => {

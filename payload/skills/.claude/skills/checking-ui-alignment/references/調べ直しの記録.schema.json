@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "調べ直しの記録.json の形。recheck.mjs が一時フォルダに書き、check-written.mjs と show-recheck.mjs が読む",
+  "title": "調べ直しの記録.json の形。recheck.mjs が一時フォルダに書き、決まり/check-written.sql と 決まり/show-recheck.sql が読む",
   "type": "object",
   "additionalProperties": false,
   "required": [

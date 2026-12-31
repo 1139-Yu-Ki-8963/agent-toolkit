@@ -15,6 +15,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { 直接か } from '../../../共通/scripts/shared/動作を選ぶ.mjs';
 
 export const WIDTHS = [1280, 375];
 export const SCHEMES = ['light', 'dark'];
@@ -186,7 +187,7 @@ export async function launch(pw) {
   try { return await pw.chromium.launch(); } catch (e) { const err = new Error(String(e.message).split('\n')[0]); err.code = 'LAUNCH'; throw err; }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (直接か(import.meta.url)) {
   const args = process.argv.slice(2);
   const asJson = args.includes('--json');
   const files = args.filter((a) => a !== '--json');
@@ -194,7 +195,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const pw = loadPlaywright();
   if (!pw) { process.stderr.write('失敗: Playwright がない(NODE_PATH に playwright-core の置き場を入れる)\n'); process.exit(3); }
   let browser;
-  try { browser = await launch(pw); } catch (e) { process.stderr.write('失敗: ブラウザを起動できない(' + e.message + ')\n理由: ブラウザを起動できない\nユーザーが次にすること: NODE_PATH に playwright-core の置き場を入れるか、ユーザーが自分のターミナルで同じコマンドを実行する\n'); process.exit(5); }
+  try { browser = await launch(pw); } catch (e) { process.stderr.write('失敗: ブラウザを起動できない(' + e.message + ')\n理由: ブラウザを起動できない\nユーザーが次にすること: NODE_PATH に playwright-core の置き場を入れるか、同じコマンドを、コマンドを実行するツールの許可の確認でユーザーの承認を受けてから、サンドボックスの外で 1 回だけ実行する\n'); process.exit(5); }
   const all = [];
   for (const f of files) { try { all.push(...await auditFile(pw, browser, f)); } catch (e) { all.push({ file: f, width: 0, scheme: '-', check: '開けない', where: '', text: String(e.message).split('\n')[0] }); } }
   await browser.close();

@@ -3,114 +3,288 @@
   "title": "DB に入れる点検の事実の記入(kit-db.json)。DB のサービスの名前、子の表と親の表(それぞれの一意の列を持つ)、ログインした人に結ぶ列とその人の値(固定の値 value か、テストを実行するときに DB から引く形 lookup)、絞り込みの欄が探す列",
   "type": "object",
   "additionalProperties": false,
-  "required": ["service", "child", "parent", "login", "filterColumn"],
+  "required": [
+    "service",
+    "child",
+    "parent",
+    "login",
+    "filterColumn"
+  ],
   "properties": {
     "service": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "evidence"],
+      "required": [
+        "name",
+        "evidence"
+      ],
       "properties": {
-        "name": { "type": "string", "pattern": "^(決まらない|[A-Za-z_$][A-Za-z0-9_$]*)$" },
-        "evidence": { "$ref": "#/$defs/evidence" }
+        "name": {
+          "type": "string",
+          "pattern": "^(決まらない|[A-Za-z_$][A-Za-z0-9_$]*)$"
+        },
+        "evidence": {
+          "$ref": "#/$defs/evidence"
+        }
       }
     },
     "child": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["table", "primaryKey", "unique", "evidence"],
+      "required": [
+        "table",
+        "primaryKey",
+        "unique",
+        "evidence"
+      ],
       "properties": {
-        "table": { "$ref": "#/$defs/name" },
-        "primaryKey": { "$ref": "#/$defs/name" },
-        "evidence": { "$ref": "#/$defs/evidence" },
-        "unique": { "$ref": "#/$defs/unique" }
+        "table": {
+          "$ref": "#/$defs/name"
+        },
+        "primaryKey": {
+          "$ref": "#/$defs/name"
+        },
+        "evidence": {
+          "$ref": "#/$defs/evidence"
+        },
+        "unique": {
+          "$ref": "#/$defs/unique"
+        }
       }
     },
     "parent": {
-      "type": ["string", "object"],
-      "if": { "type": "string" },
-      "then": { "enum": ["ない", "決まらない"] },
+      "if": {
+        "type": "string",
+        "pattern": "^"
+      },
+      "then": {
+        "enum": [
+          "ない",
+          "決まらない"
+        ]
+      },
       "else": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["table", "primaryKey", "joinColumn", "unique", "evidence"],
+        "required": [
+          "table",
+          "primaryKey",
+          "joinColumn",
+          "unique",
+          "evidence"
+        ],
         "properties": {
-          "table": { "$ref": "#/$defs/name" },
-          "primaryKey": { "$ref": "#/$defs/name" },
-          "joinColumn": { "$ref": "#/$defs/name" },
-          "unique": { "$ref": "#/$defs/unique" },
-          "evidence": { "$ref": "#/$defs/evidence" }
+          "table": {
+            "$ref": "#/$defs/name"
+          },
+          "primaryKey": {
+            "$ref": "#/$defs/name"
+          },
+          "joinColumn": {
+            "$ref": "#/$defs/name"
+          },
+          "unique": {
+            "$ref": "#/$defs/unique"
+          },
+          "evidence": {
+            "$ref": "#/$defs/evidence"
+          }
         }
       }
     },
     "login": {
-      "type": ["string", "object"],
-      "if": { "type": "string" },
-      "then": { "enum": ["ない", "決まらない"] },
+      "if": {
+        "type": "string",
+        "pattern": "^"
+      },
+      "then": {
+        "enum": [
+          "ない",
+          "決まらない"
+        ]
+      },
       "else": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["column", "evidence", "valueEvidence"],
-        "if": { "required": ["lookup"] },
-        "then": { "properties": { "value": false } },
-        "else": { "required": ["value"] },
+        "required": [
+          "column",
+          "evidence",
+          "valueEvidence"
+        ],
+        "if": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "lookup"
+          ],
+          "properties": {
+            "column": true,
+            "value": true,
+            "lookup": true,
+            "evidence": true,
+            "valueEvidence": true
+          },
+          "patternProperties": {
+            "^(?!(column|value|lookup|evidence|valueEvidence)$)": true
+          }
+        },
+        "then": {
+          "patternProperties": {
+            "^value$": false
+          }
+        },
+        "else": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value"
+          ],
+          "properties": {
+            "column": true,
+            "value": true,
+            "lookup": true,
+            "evidence": true,
+            "valueEvidence": true
+          },
+          "patternProperties": {
+            "^(?!(column|value|lookup|evidence|valueEvidence)$)": true
+          }
+        },
         "properties": {
-          "column": { "$ref": "#/$defs/name" },
-          "value": { "type": ["string", "number"], "minLength": 1 },
+          "column": {
+            "$ref": "#/$defs/name"
+          },
+          "value": {
+            "if": {
+              "type": "number"
+            },
+            "else": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
           "lookup": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["table", "where", "pick"],
+            "required": [
+              "table",
+              "where",
+              "pick"
+            ],
             "properties": {
-              "table": { "$ref": "#/$defs/name" },
+              "table": {
+                "$ref": "#/$defs/name"
+              },
               "where": {
                 "type": "object",
                 "minProperties": 1,
-                "propertyNames": { "$ref": "#/$defs/name" },
-                "additionalProperties": { "type": ["string", "number"], "minLength": 1 }
+                "propertyNames": {
+                  "$ref": "#/$defs/name"
+                },
+                "additionalProperties": false,
+                "patternProperties": {
+                  "^": {
+                    "if": {
+                      "type": "number"
+                    },
+                    "else": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
               },
-              "pick": { "$ref": "#/$defs/name" }
+              "pick": {
+                "$ref": "#/$defs/name"
+              }
             }
           },
-          "evidence": { "$ref": "#/$defs/evidence" },
-          "valueEvidence": { "$ref": "#/$defs/evidence" }
+          "evidence": {
+            "$ref": "#/$defs/evidence"
+          },
+          "valueEvidence": {
+            "$ref": "#/$defs/evidence"
+          }
         }
       }
     },
     "filterColumn": {
-      "type": ["string", "object"],
-      "if": { "type": "string" },
-      "then": { "enum": ["ない", "決まらない"] },
+      "if": {
+        "type": "string",
+        "pattern": "^"
+      },
+      "then": {
+        "enum": [
+          "ない",
+          "決まらない"
+        ]
+      },
       "else": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["table", "column", "evidence"],
+        "required": [
+          "table",
+          "column",
+          "evidence"
+        ],
         "properties": {
-          "table": { "$ref": "#/$defs/name" },
-          "column": { "$ref": "#/$defs/name" },
-          "evidence": { "$ref": "#/$defs/evidence" }
+          "table": {
+            "$ref": "#/$defs/name"
+          },
+          "column": {
+            "$ref": "#/$defs/name"
+          },
+          "evidence": {
+            "$ref": "#/$defs/evidence"
+          }
         }
       }
     }
   },
   "$defs": {
     "unique": {
-      "type": ["array", "string"],
-      "if": { "type": "string" },
-      "then": { "enum": ["決まらない"] },
+      "if": {
+        "type": "string",
+        "pattern": "^"
+      },
+      "then": {
+        "enum": [
+          "決まらない"
+        ]
+      },
       "else": {
+        "type": "array",
         "items": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["column", "maxLength", "evidence"],
+          "required": [
+            "column",
+            "maxLength",
+            "evidence"
+          ],
           "properties": {
-            "column": { "$ref": "#/$defs/name" },
-            "maxLength": {
-              "type": ["integer", "string"],
-              "minimum": 1,
-              "if": { "type": "string" },
-              "then": { "enum": ["ない", "決まらない"] }
+            "column": {
+              "$ref": "#/$defs/name"
             },
-            "evidence": { "$ref": "#/$defs/evidence" }
+            "maxLength": {
+              "if": {
+                "type": "string",
+                "pattern": "^"
+              },
+              "then": {
+                "enum": [
+                  "ない",
+                  "決まらない"
+                ]
+              },
+              "else": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "evidence": {
+              "$ref": "#/$defs/evidence"
+            }
           }
         }
       }
@@ -123,11 +297,24 @@
     "evidence": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["file", "line", "quote"],
+      "required": [
+        "file",
+        "line",
+        "quote"
+      ],
       "properties": {
-        "file": { "type": "string", "minLength": 1 },
-        "line": { "type": "integer", "minimum": 1 },
-        "quote": { "type": "string", "minLength": 4 }
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 4
+        }
       }
     }
   }

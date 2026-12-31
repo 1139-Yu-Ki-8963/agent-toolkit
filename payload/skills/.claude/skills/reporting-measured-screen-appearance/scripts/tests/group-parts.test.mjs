@@ -1,13 +1,24 @@
 #!/usr/bin/env node
-// 目的: group-parts.mjs の、要素の部品の使いみちへの分け方(標準のタグ、ボタンの種類の属性、独自のタグ、メッセージの欄のクラス)と、同じ見た目の要素のまとめ方、回数の多い順を確かめる
+// 目的: 決まり/group-parts.sql(決まり/補った版.sql が先に読む)の、要素の部品の使いみちへの分け方(標準のタグ、ボタンの種類の属性、独自のタグ、メッセージの欄のクラス)と、同じ見た目の要素のまとめ方、回数の多い順を確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ../group-parts.mjs、assets/部品の使いみちの表.json
+// 読むもの: ../測定の事実.mjs、../決まり/補った版.sql、../決まり/group-parts.sql、assets/部品の使いみちの表.json
 // 書くもの: なし
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AJV_SKIP } from './ajv-skip.mjs';
-import { groupParts, ROLE_ORDER, ROLE_TABLE, roleOf } from '../group-parts.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
+import { sampleInventory } from '../make-sample.mjs';
+import { augment } from '../測定の事実.mjs';
+import { readAsset } from '../../../共通/scripts/read-asset.mjs';
+
+// 測った画面だけを渡して作った補った版の、画面に出た部品
+const groupParts = (screens) => augment(sampleInventory(), { 測った画面: screens, 測れなかった画面: [] }, { 元: 'x', 日時: 't' }).画面の測定.画面に出た部品;
+// 結果の欄の順。決まり/group-parts.sql のビュー「順」と同じ
+const ROLE_ORDER = ['画面の題名', 'ボタン', '入力欄', '選択欄', 'メッセージの欄', '一覧の表', '一覧の見出しのセル', '一覧のセル', 'ページ送りのリンク'];
+const ROLE_TABLE = () => readAsset('部品の使いみちの表').使いみち;
+// 要素 1 つの部品の使いみち。当たらないときは null
+const roleOf = (e) => groupParts([{ 画面のパス: '/', 要素: [{ ...e, 見た目: look('0px') }] }])[0]?.使いみち ?? null;
 
 const el = (タグ, クラス = [], 種類の属性 = null, 独自のタグ = false) => ({ タグ, クラス, 種類の属性, 独自のタグ });
 const look = (bg) => Object.fromEntries(['背景の色', '文字の色', '書体', '文字の大きさ', '文字の太さ', '行の高さ', '内側の余白', '外側の余白', '枠線', '角の丸み'].map((k) => [k, { 値: k === '背景の色' ? bg : '0px', css: null }]));

@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "残った箇所.json の形",
-  "description": "check-fix-plan.mjs が、指摘の行の範囲(line から line_end)の中に、直さない同じ文が残る行(rest)を <一時フォルダのパス>/残った箇所.json へ書く。残る箇所がないときは 0 件。show-fix-report.mjs が読む。",
+  "description": "決まり/e2eを動かす.json の行 check-fix-plan が、指摘の行の範囲(line から line_end)の中に、直さない同じ文が残る行(rest)を <一時フォルダのパス>/残った箇所.json へ書く。残る箇所がないときは 0 件。直しを書く.mjs(指摘 報告) が読む。",
   "type": "array",
   "items": {
     "type": "object",

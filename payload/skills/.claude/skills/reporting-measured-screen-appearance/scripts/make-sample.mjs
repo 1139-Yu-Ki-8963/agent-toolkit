@@ -1,17 +1,19 @@
 #!/usr/bin/env node
 // 目的: 架空の調べるスキルの結果と、架空の画面で測った要素から、補った版の結果を一時フォルダに作り、報告の HTML を見本のフォルダに書く(同じ入力から、いつも同じ中身になる)。テストが使う架空の結果と測った要素の部品(関数 sampleInventory、sampleMeasured)も持つ
 // 引数: "<見本のフォルダ>"
-// 読むもの: 部品の usage-table.mjs と group-parts.mjs が読む assets/値の使いみちの表.json と assets/部品の使いみちの表.json、references/ の同じ名前の形のファイル(値の使いみちの表.schema.json、部品の使いみちの表.schema.json)、build-augmented.mjs と build-report.mjs が頭の「読むもの」に書いたもの
+// 読むもの: 部品の usage-table.mjs と 測定の事実.mjs が読む ../共通/assets/値の使いみちの表.json と assets/部品の使いみちの表.json、references/ の同じ名前の形のファイル(値の使いみちの表.schema.json、部品の使いみちの表.schema.json)、測定の事実.mjs と build-report.mjs が頭の「読むもの」に書いたもの
 // 書くもの: <見本のフォルダ>/画面の見た目の現状調査結果.html。環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 は書いた。2 は呼び出しの誤り
+import スキル from '../../共通/scripts/スキル.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { augment } from './build-augmented.mjs';
-import { buildHtml } from './build-report.mjs';
-import { addContentIds, valueId } from './content-id.mjs';
-import { buildFindings } from './usage-table.mjs';
+import { augment } from './測定の事実.mjs';
+import { buildHtml } from '../../共通/scripts/build-report.mjs';
+import { addContentIds, valueId } from '../../共通/scripts/content-id.mjs';
+import { buildFindings } from '../../共通/scripts/usage-table.mjs';
+import { 止まる文 } from '../../共通/scripts/shared/止まる文.mjs';
+import { 直接か } from '../../共通/scripts/shared/動作を選ぶ.mjs';
 
 // 1 画素の PNG(写真の見本)
 export const TINY_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
@@ -49,17 +51,17 @@ export function sampleMeasured() {
 }
 
 function main(argv) {
-  if (argv.length !== 1) { process.stderr.write('理由: make-sample.mjs の引数が 1 つでない。\nユーザーが次にすること: node "scripts/make-sample.mjs" "<見本のフォルダ>" の形で、もう一度実行する。\n'); return 2; }
+  if (argv.length !== 1) { process.stderr.write(`${止まる文('make-sample.mjs の引数が 1 つでない。', 'node "scripts/make-sample.mjs" "<見本のフォルダ>" の形で、もう一度実行する。')}\n`); return 2; }
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'measured-sample-'));
   try {
     const photo = path.join(tmp, 'shot.png');
     fs.writeFileSync(photo, TINY_PNG);
     const measured = sampleMeasured();
     measured.測った画面[0].写真ファイル = photo;
-    const { next, photos } = augment(sampleInventory(), measured, { originalName: 'design-inventory-results/2026-01-01-0000', nowText: '2026-01-01T00:00:00' });
+    const next = augment(sampleInventory(), measured, { 元: '2026-01-01-0000', 日時: '2026-01-01T00:00:00' });
     const out = path.join(tmp, 'result');
     fs.mkdirSync(path.join(out, '画面の写真'), { recursive: true });
-    for (const p of photos) fs.copyFileSync(p.元, path.join(out, p.先));
+    for (const s of next.画面の測定.測った画面) fs.copyFileSync(photo, path.join(out, s.写真));
     fs.mkdirSync(argv[0], { recursive: true });
     fs.writeFileSync(path.join(argv[0], '画面の見た目の現状調査結果.html'), buildHtml(next, out));
     return 0;
@@ -68,4 +70,4 @@ function main(argv) {
   }
 }
 
-if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));
+if (直接か(import.meta.url)) process.exitCode = main(process.argv.slice(2));

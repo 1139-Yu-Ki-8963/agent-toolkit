@@ -1,15 +1,17 @@
 #!/usr/bin/env node
-// 目的: test-cases.mjs の readJson が先頭の BOM を取り除いて読み、writeJson がフォルダを作って JSON を書き、validateRecord が記録.json の形の外れを返し、heldRows が点検を通っていない保留の行を外れにすることを確かめる
+// 目的: test-cases.mjs の readJson が先頭の BOM を取り除いて読み、writeJson がフォルダを作って JSON を書き、validateRecord が記録.json の形の外れを返し、決まり/保留の行.sql が点検を通っていない保留の行を外れにすることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の test-cases.mjs
+// 読むもの: このテストの 1 つ上の test-cases.mjs と 決まり/保留の行.sql
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { readJson, writeJson, validateRecord, heldRows, preText } from '../test-cases.mjs';
+import { DatabaseSync } from 'node:sqlite';
+import { readJson, writeJson, validateRecord, preText } from '../../../共通/scripts/test-cases.mjs';
 
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'test-cases-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -32,12 +34,15 @@ test('validateRecord は、オブジェクトでない記録と、欄「節」�
   assert.deepEqual(validateRecord({ 節: [] }), []);
 });
 
-test('heldRows は、4 点の点検を通っていない保留の行を外れにし、点検を通った保留の行を通す', () => {
-  const cols = ['ID', '分類', '4 点の点検'];
+test('決まり/保留の行.sql は、4 点の点検を通っていない保留の行を外れにし、点検を通った保留の行を通す', () => {
   const ok = '操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 通った';
-  const pcols = ['ID', '根拠'];
   const rows = [['T-1', '保留(外部の事情)', ok], ['T-2', '保留(外部の事情)', '操作する人 外れた、事前データと場面 通った、手順のとおり 通った、確かめる文 通った']];
-  const out = heldRows({ cols, rows }, { cols: pcols, rows: [] }, '仕分け.json', '突き合わせ.json');
+  const db = new DatabaseSync(':memory:');
+  db.exec(fs.readFileSync(new URL('../決まり/保留の行.sql', import.meta.url), 'utf8'));
+  rows.forEach((r, n) => db.prepare('INSERT INTO 保仕 VALUES(?, ?, ?, ?)').run(n, ...r));
+  db.prepare('INSERT INTO 保名 VALUES(?, ?)').run('仕分け.json', '突き合わせ.json');
+  const out = db.prepare('SELECT 文 FROM 保違 ORDER BY n, k').all().map((v) => v.文);
+  db.close();
   assert.equal(out.length, 1);
   // 保留の行として T-2 が出ることを確かめる
   assert.match(out[0], /T-2/);

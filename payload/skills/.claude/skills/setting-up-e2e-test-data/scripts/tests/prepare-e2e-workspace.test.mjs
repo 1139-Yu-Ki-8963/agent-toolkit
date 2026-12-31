@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // 目的: prepare-e2e-workspace.mjs が、工程を渡したときに、書く先を比べた結果で終了コード 5、0 を返し、--write で「同じ」でない書く先だけを書き、古い名前のファイルを止めずに移す手順に入れ、中止のときに理由の 2 行を出すことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の prepare-e2e-workspace.mjs と e2e-layout.mjs(assets/e2e-layout.json の renamed)
+// 読むもの: このテストの 1 つ上の prepare-e2e-workspace.mjs と e2e-layout.mjs(../共通/assets/e2e-layout.json の renamed)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -11,12 +12,14 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { layout } from '../e2e-layout.mjs';
+import { layout } from '../../../共通/scripts/e2e-layout.mjs';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'prepare-e2e-workspace.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', 'e2eを動かす.mjs');
+// 共有の 1 本を 共通/ に置いても同じ表を読むように、表のパスを渡す
+const table = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '決まり/e2eを動かす.json');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'prepare-e2e-workspace-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+const run = (...a) => spawnSync(process.execPath, [script, table, 'prepare-e2e-workspace', ...a], { encoding: 'utf8' });
 
 test('工程を渡す実行: 初めは 5、書いたあとは 0、記録.json を雛形で書く', () => {
   const app = path.join(tmp, 'app1');

@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-// 目的: select-misalignments.mjs が、返事のとおりに直す指摘と直さない指摘を分け、選べない番号、古い版、動いた行、前に直さないと決めたずれを決まりのとおりに扱うことを確かめる
+// 目的: 決まり/e2eを動かす.json の行 select-misalignments が、返事のとおりに直す指摘と直さない指摘を分け、選べない番号、古い版、動いた行、前に直さないと決めたずれを決まりのとおりに扱うことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上のフォルダの select-misalignments.mjs と、同じフォルダの sample-project.mjs、ajv-skip.mjs
+// 読むもの: 1 つ上のフォルダの 決まり/e2eを動かす.json の行 select-misalignments と、同じフォルダの sample-project.mjs、ajv-skip.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わりに消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { project } from './sample-project.mjs';
 import crypto from 'node:crypto';
 const skip = AJV_SKIP;
@@ -56,7 +57,7 @@ test('調べ直しで「なくなった」番号は選べない', { skip }, () =
   assert.match(r.stderr, /1 は直っている/);
 }));
 test('読めない一覧は、終了コード 2 で、次にすることを出して止まる', { skip }, () => using({ reply: '1 を直して' }, (p) => {
-  const r = p.run('select-misalignments.mjs', `${p.listPath}.ない`, p.tmp);
+  const r = p.run('../../共通/scripts/shared/e2eを動かす.mjs', 'select-misalignments', `${p.listPath}.ない`, p.tmp);
   assert.equal(r.status, 2);
   assert.match(r.stderr, /ユーザーが次にすること: /);
   assert.equal(fs.existsSync(`${p.tmp}/選んだ指摘.json`), false);

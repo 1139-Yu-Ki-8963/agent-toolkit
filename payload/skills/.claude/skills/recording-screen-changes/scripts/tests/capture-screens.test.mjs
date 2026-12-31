@@ -4,12 +4,13 @@
 // 読むもの: なし
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { capture } from '../capture-screens.mjs';
+import { capture } from '../画面の記録.mjs';
 
 test('一時のテストを消し、結果のない撮影は missing にする', async () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rsc-cap-'));

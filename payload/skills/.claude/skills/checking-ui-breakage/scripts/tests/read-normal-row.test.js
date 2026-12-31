@@ -5,20 +5,24 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { parseCommand, failureLine } = require('../read-normal-row.js');
+const { parseCommand, normalRowFailure: failureLine } = require('../run-db-test.js');
 
-const root = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'read-normal-row-test-'));
+const base = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'read-normal-row-test-'));
+// 写しの隣に置く 共通/ も一時フォルダの中に入るように、1 つ下のフォルダをスキルのフォルダにする
+const root = path.join(base, 'skill');
+fs.mkdirSync(root);
 let failed = 0;
 function t(name, fn) { try { fn(); process.stdout.write('合格: ' + name + '\n'); } catch (e) { failed++; process.stdout.write('不合格: ' + name + '(' + String(e.message).split('\n')[0] + ')\n'); } }
 try {
   const bin = path.join(root, 'scripts');
   fs.mkdirSync(bin);
-  fs.copyFileSync(path.join(__dirname, '..', 'read-normal-row.js'), path.join(bin, 'read-normal-row.js'));
+  fs.copyFileSync(path.join(__dirname, '..', 'run-db-test.js'), path.join(bin, 'run-db-test.js'));
   // 偽の measure-breaks.js: 環境変数 FAKE_CONFIG_FAIL があれば失敗し、なければ measure.json を書く。
   fs.writeFileSync(path.join(bin, 'measure-breaks.js'), "const p=require('path'),f=require('fs');if(process.env.FAKE_CONFIG_FAIL){process.stderr.write('失敗: target.json が measure を持たない\\n');process.exit(2)}f.writeFileSync(p.join(p.dirname(process.argv[3]),'measure.json'),'{}');\n");
   // 偽のテスト: 受けた引数と環境変数を kit-rows.json に書き、FAKE_TEST の値で失敗の文を出す。
@@ -30,11 +34,10 @@ try {
   fs.mkdirSync(tmp);
   fs.writeFileSync(path.join(tmp, 'target.json'), '{}');
   fs.writeFileSync(path.join(tmp, 'db-run.json'), JSON.stringify({ cwd: kit, normalRow: 'WORST_CASE_SKILL="' + root + '" WORST_CASE_OUT="' + tmp + '" npm run e2e -- run --config work/worst-case/e2e.config.ts normal-row.e2e.ts' }));
-  const run = env => spawnSync(process.execPath, [path.join(bin, 'read-normal-row.js'), '--tmp', tmp], { encoding: 'utf8', env: Object.assign({}, process.env, { FAKE_TEST: '', FAKE_CONFIG_FAIL: '' }, env) });
+  const run = env => spawnSync(process.execPath, [path.join(bin, 'run-db-test.js'), '--step', 'normal-row', '--tmp', tmp], { encoding: 'utf8', env: Object.assign({}, process.env, { FAKE_TEST: '', FAKE_CONFIG_FAIL: '' }, env) });
 
   t('コマンドの 1 行を、頭の環境変数と npm の引数に分ける', () => {
-    assert.deepStrictEqual(parseCommand('A="x y" B="z" npm run e2e -- run f.ts'), { env: { A: 'x y', B: 'z' }, args: ['run', 'e2e', '--', 'run', 'f.ts'] });
-    assert.throws(() => parseCommand('node x.js'), /npm のコマンドでない/);
+    assert.deepStrictEqual(parseCommand('A="x y" B="z" npm run e2e -- run f.ts'), { env: { A: 'x y', B: 'z' }, cmd: 'npm', args: ['run', 'e2e', '--', 'run', 'f.ts'] });
   });
   t('失敗の 1 行目は Error の行で、ないときは最後の行', () => {
     assert.strictEqual(failureLine('a\n  Error: b\nc'), 'Error: b');
@@ -63,10 +66,15 @@ try {
     assert.ok(r.status === 2 && /^理由: 測る設定を書けない\(失敗: target.json が measure を持たない\)$/m.test(r.stderr), r.stderr);
     assert.ok(!fs.existsSync(path.join(tmp, 'kit-rows.json')));
   });
+  t('normalRow が npm のコマンドでないときは 2', () => {
+    fs.writeFileSync(path.join(tmp, 'db-run.json'), JSON.stringify({ cwd: kit, normalRow: 'node x.js' }));
+    const r = run({});
+    assert.ok(r.status === 2 && /npm のコマンドでない/.test(r.stderr), r.stderr);
+  });
   t('呼び出しの誤りは 2', () => {
-    assert.strictEqual(spawnSync(process.execPath, [path.join(bin, 'read-normal-row.js')], { encoding: 'utf8' }).status, 2);
+    assert.strictEqual(spawnSync(process.execPath, [path.join(bin, 'run-db-test.js')], { encoding: 'utf8' }).status, 2);
   });
 } finally {
-  fs.rmSync(root, { recursive: true, force: true });
+  fs.rmSync(base, { recursive: true, force: true });
 }
 process.exit(failed ? 1 : 0);

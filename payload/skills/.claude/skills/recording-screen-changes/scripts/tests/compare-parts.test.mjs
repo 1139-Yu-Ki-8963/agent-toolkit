@@ -4,9 +4,10 @@
 // 読むもの: なし
 // 書くもの: なし
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compareParts, pairParts } from '../compare-parts.mjs';
+import { compareParts, pairParts } from '../画面の記録.mjs';
 
 const part = (種類, 名前, 道筋, 場所, 値 = {}, more = {}) => ({ 種類, 名前, 道筋, 目印: null, 親: null, 箱: true, 場所, 値: { 文字: 名前, 角丸: '4', ...値 }, ...more });
 
@@ -40,7 +41,6 @@ test('囲みごと消えたときは、いちばん外の部品だけを出す�
   assert.deepEqual(compareParts(a, []).一覧.map((c) => [c.種類, c.部品, c.場所]), [['消えた', '囲み「外」', [{ 前: [0, 0, 300, 100], 後: null }]]]);
   assert.deepEqual(compareParts(a, a), { 一覧: [], つられて変わった部品: [] });
 });
-
 // 地の色を持つ「帯」の中に、地の色も枠もないリンクと、その中の図と文字がある画面。x は文字の左の位置。
 const nav = (x, more = {}) => [
   part('囲み', '帯', 'body>nav1', [0, 0, more.帯の幅 ?? 260, 200], { 文字: '' }),

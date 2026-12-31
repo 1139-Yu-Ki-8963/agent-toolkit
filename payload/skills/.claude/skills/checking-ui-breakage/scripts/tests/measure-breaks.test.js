@@ -6,6 +6,7 @@
 // 終了コード: 0 はすべて合格、1 は不合格あり
 // 使い方: node measure-breaks.test.js [<ツールのフォルダ>](終了コード 0 はすべて合格、1 は不合格あり)
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
@@ -598,7 +599,7 @@ const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
     const measure = async (body, o = {}, width = 400) => {
       // テストごとに、前のテストの HTML が残らないページで測るため。
       const page = await browser.newPage({ viewport: { width, height: 600 } });
-      try { await page.setContent('<!doctype html><meta charset="utf-8"><style>body{margin:0;font:16px/1.5 sans-serif}</style>' + body); return await page.evaluate(M.collect, o); } finally { await page.close(); }
+      try { await page.setContent('<!doctype html><meta charset="utf-8"><style>body{margin:0;font:16px/1.5 sans-serif}</style>' + body); return await M.measurePage(page, o); } finally { await page.close(); }
     };
     const kinds = r => r.hits.map(h => h.kind + ' ' + h.key);
     try {
@@ -649,7 +650,7 @@ const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
       });
       const measureLig = async (body, o = {}) => {
         const page = await browser.newPage({ viewport: { width: 400, height: 600 } });
-        try { await page.setContent('<!doctype html><meta charset="utf-8"><style>@font-face{font-family:Lig;src:url(' + LIG + ')}body{margin:0;font:16px/1.5 sans-serif}.i{font-family:Lig;line-height:1}</style>' + body); await page.evaluate(() => document.fonts.load('44px Lig', 'add').then(() => document.fonts.ready)); return await page.evaluate(M.collect, o); } finally { await page.close(); }
+        try { await page.setContent('<!doctype html><meta charset="utf-8"><style>@font-face{font-family:Lig;src:url(' + LIG + ')}body{margin:0;font:16px/1.5 sans-serif}.i{font-family:Lig;line-height:1}</style>' + body); await page.evaluate(() => document.fonts.load('44px Lig', 'add').then(() => document.fonts.ready)); return await M.measurePage(page, o); } finally { await page.close(); }
       };
       await t('Chromium の Canvas の measureText は、合字のフォントで文字 add を 1 つの絵として測り、絵の範囲は文字の箱より狭い', async () => {
         const page = await browser.newPage();
@@ -749,6 +750,24 @@ const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
         assert.deepStrictEqual((await measure('<p>あ🦊\u{20BB7}</p>', { glyphs: true })).missing, ['']);
         assert.deepStrictEqual((await measure('<p>あ</p>', { glyphs: false })).missing, []);
       });
+      // 入っている書体によらず同じ結果になるように、Canvas の描画を差し替えて書体の組を作る。own はその組が形を持つ字、blank は .notdef が何も描かれない書体(DejaVu Serif など)、hex は U+0378 に専用の形を持つ書体(Unifont など)がある組。
+      const fontSet = set => '<script>(' + (({ own, blank, hex }) => {
+        const P = CanvasRenderingContext2D.prototype;
+        const look = c => /\p{Default_Ignorable_Code_Point}/u.test(c) ? [0, 0] : own.includes(c) ? [c.codePointAt(0), 40] : c === '\u0378' && hex ? [2, 40] : [blank ? 0 : 1, 30];
+        let last = '';
+        P.fillText = function (c) { last = c; };
+        P.measureText = c => ({ width: look(c)[1], actualBoundingBoxLeft: 0, actualBoundingBoxRight: look(c)[1], actualBoundingBoxAscent: 1, actualBoundingBoxDescent: 0 });
+        P.getImageData = () => ({ data: [look(last)[0]] });
+      }) + ')(' + JSON.stringify(set) + ')</script>';
+      const chars = '<p>あ漢\u{20BB7}&#x200B;&#xFE0F;&#xE0100;</p>';
+      for (const [name, blank, hex] of [['U+0378 に専用の形がある', false, true], ['U+0378 も .notdef になる', false, false], ['.notdef が何も描かれない', true, true]]) {
+        await t('「\u{20BB7}」が描けない書体の組(' + name + ')では、描けない文字に返す', async () => {
+          assert.deepStrictEqual((await measure(fontSet({ own: ['あ', '漢'], blank, hex }) + chars, { glyphs: true })).missing, ['\u{20BB7}']);
+        });
+        await t('「\u{20BB7}」が描ける書体の組(' + name + ')では、描けない文字を返さない', async () => {
+          assert.deepStrictEqual((await measure(fontSet({ own: ['あ', '漢', '\u{20BB7}'], blank, hex }) + chars, { glyphs: true })).missing, []);
+        });
+      }
       await t('枠の外に出るは、はみ出した先が横にも縦にも送れる外側の要素(overflow が auto か scroll)の中なら数えない', async () => {
         const r = await measure('<div class="s" style="width:100px;overflow:auto"><div class="m" style="width:100px"><p class="in" style="width:150px;margin:0">あ</p></div></div><div class="t" style="width:100px"><p class="x" style="width:150px;margin:0">い</p></div><div class="v" style="width:100px;height:30px;overflow-y:scroll"><div style="width:100px"><p class="y" style="width:150px;margin:0">う</p></div></div>');
         assert.deepStrictEqual(r.hits.filter(h => h.kind === '枠の外に出る').map(h => h.key), ['body > div.t > p.x']);

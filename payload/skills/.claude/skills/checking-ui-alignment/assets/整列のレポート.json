@@ -1,0 +1,22 @@
+{
+  "SQL": "../scripts/決まり/render-report.sql",
+  "ひな形": "整列のレポート.html",
+  "改行を保つ": true,
+  "後で呼ぶ": {
+    "部品": "../../共通/scripts/selection-screen.js",
+    "関数": "render",
+    "欄": "選ぶ",
+    "名": "screen"
+  },
+  "材料": {
+    "soCss": [
+      "skill-output.css"
+    ],
+    "layout": [
+      "整列のレポート.css"
+    ],
+    "themeJs": [
+      "skill-output-theme.js"
+    ]
+  }
+}

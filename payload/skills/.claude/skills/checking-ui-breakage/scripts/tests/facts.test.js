@@ -1,19 +1,34 @@
 #!/usr/bin/env node
-// 目的: facts.js のテスト。形の外れ、引用がその行にない、決まらない、選択肢の外、外れた回数(3 回目で止まる)、確かめの step の形への直し(soften)、合格、外れを 1 行ずつ出すこと、ファイルと行の確かめ、id の過不足を確かめる。
+// 目的: 決まり 決まり/check-facts.sql のテスト。形の外れ、引用がその行にない、決まらない、選択肢の外、外れた回数(3 回目で止まる)、呼び元の外れ、合格、外れを 1 行ずつ出すこと、ファイルと行の確かめ、id の過不足を確かめる。
 // 引数: なし(node で直接実行する)
 // 読むもの: scripts/ の対象のスクリプトと、scripts/tests/.fixtures/ の架空の見本
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格、1 は不合格あり
 // 使い方: node facts.test.js(終了コード 0 はすべて合格、1 は不合格あり)
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { checkFacts, finish, soften, KINDS } = require('../facts.js');
+const KINDS = ['request', 'target-answers', 'items', 'switch', 'kit', 'kit-db', 'texts', 'overwrite'];
+// 記入をファイルに書いて、決まり 決まり/check-facts.sql で確かめ、外れと決まらないの一覧にする
+const factsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'check-facts-'));
+process.on('exit', () => fs.rmSync(factsDir, { recursive: true, force: true }));
+const checkFacts = (kind, data, { baseDir, more, expectedIds } = {}) => {
+  const file = path.join(factsDir, kind + '.json');
+  fs.writeFileSync(file, JSON.stringify(data));
+  const questions = path.join(factsDir, 'target-questions.json');
+  if (expectedIds) fs.writeFileSync(questions, JSON.stringify({ questions: expectedIds.map((id) => ({ id })) })); else fs.rmSync(questions, { force: true });
+  fs.rmSync(path.join(factsDir, 'attempts'), { recursive: true, force: true });
+  const r = spawnSync(process.execPath, [WRITER, RULES, '種類:=' + kind, '記入:=' + file, 'tmp:=' + factsDir, 'base:=' + (baseDir || '')].concat(more ? ['追加:=' + JSON.stringify(more)] : []), { encoding: 'utf8' });
+  const lines = r.stdout.split('\n');
+  const rows = (head) => lines.filter((l) => l.startsWith(head)).map((l) => l.slice(head.length));
+  return { ok: r.status === 0, violations: rows('外れ: ').map((l) => ({ path: l.slice(0, l.indexOf(': ')), reason: l.slice(l.indexOf(': ') + 2) })), undecided: rows('決まらない: ') };
+};
 
-const SCRIPT = path.join(__dirname, '..', 'facts.js');
+const WRITER = path.join(__dirname, '..', '..', '..', '共通', 'scripts', 'shared', '書き出す.mjs'), RULES = path.join(__dirname, '..', '決まり/check-facts.sql');
 const BASE = path.join(__dirname, '.fixtures', 'facts-sample');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir() || '/tmp', 'facts-test-'));
 let failed = 0;
@@ -23,7 +38,7 @@ const good = () => ({ answers: [{ id: 'q1-1', answer: 'はい', evidence: ev('li
 const run = (kind, data, name, extra) => {
   const f = path.join(tmp, name + '.json');
   fs.writeFileSync(f, typeof data === 'string' ? data : JSON.stringify(data));
-  const r = spawnSync(process.execPath, [SCRIPT, kind, f, '--tmp', path.join(tmp, 'work-' + name), '--base', BASE].concat(extra || []), { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [WRITER, RULES, '種類:=' + kind, '記入:=' + f, 'tmp:=' + path.join(tmp, 'work-' + name), 'base:=' + BASE].concat(extra || []), { encoding: 'utf8' });
   return { code: r.status, out: r.stdout, err: r.stderr };
 };
 const check = (data, opts) => checkFacts('target-answers', data, Object.assign({ baseDir: BASE }, opts));
@@ -75,11 +90,11 @@ t('where の file は、絶対パスと「..」を含むパスなら外れ', () 
   for (const f of [path.join(BASE, 'list.js'), '../facts-sample/list.js', 'C:\\x.js']) assert.match(checkFacts('texts', mk(f), { baseDir: BASE }).violations[0].reason, /相対パスでない/);
   assert.strictEqual(checkFacts('texts', mk('list.js'), { baseDir: BASE }).ok, true);
 });
-t('extra の外れは、形が合ったあとに追加される', () => assert.strictEqual(check(good(), { extra: () => [{ path: 'x', reason: 'y' }] }).violations[0].path, 'x'));
+t('値 追加 の外れは、形が合ったあとに追加される', () => assert.strictEqual(check(good(), { more: [{ path: 'x', reason: 'y' }] }).violations[0].path, 'x'));
 const goodDb = () => ({
   service: { name: 'db', evidence: ev('list.js', 3, 'r.name.charAt(0)') },
   child: { table: 'clients', primaryKey: 'id', unique: [{ column: 'code', maxLength: 14, evidence: ev('list.js', 3, 'r.name.charAt(0)') }], evidence: ev('list.js', 3, 'r.name.charAt(0)') },
-  parent: { table: 'groups', primaryKey: 'gid', joinColumn: 'group_id', unique: [], evidence: ev('list.js', 3, 'r.name.charAt(0)') },
+  parent: { table: 'groups', primaryKey: 'gid', joinColumn: 'group_id', unique: [], evidence: ev('query.sql', 2, 'JOIN groups') },
   login: 'ない', filterColumn: 'ない',
 });
 t('kit-db: 合う記入は合格し、親の表なし(ない)と一意の列の長さ(ない)も合格', () => {
@@ -142,30 +157,35 @@ t('CLI: 決まらないは「決まらない: <場所>」で終了コード 6(�
 });
 t('CLI: JSON として読めない記入は外れ、引数の誤りは 2', () => {
   assert.match(run('target-answers', '{x', 'bad').out, /外れ: \$: JSON として読めない/);
-  assert.strictEqual(spawnSync(process.execPath, [SCRIPT, 'nothing', 'x', '--tmp', tmp], { encoding: 'utf8' }).status, 2);
+  assert.strictEqual(spawnSync(process.execPath, [WRITER, RULES, '種類:=nothing', '記入:=x', 'tmp:=' + tmp], { encoding: 'utf8' }).status, 2);
 });
 t('CLI: tmp の target-questions.json の id で過不足を確かめる', () => {
   const w = path.join(tmp, 'work-ids'); fs.mkdirSync(w, { recursive: true });
   fs.writeFileSync(path.join(w, 'target-questions.json'), JSON.stringify({ questions: [{ id: 'q3' }, { id: 'q2-1' }] }));
   const f = path.join(tmp, 'ids.json'); fs.writeFileSync(f, JSON.stringify({ answers: [{ id: 'q3', answer: 'いいえ' }] }));
-  const r = spawnSync(process.execPath, [SCRIPT, 'target-answers', f, '--tmp', w, '--base', BASE], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [WRITER, RULES, '種類:=target-answers', '記入:=' + f, 'tmp:=' + w, 'base:=' + BASE], { encoding: 'utf8' });
   assert.deepStrictEqual([r.status, r.stdout], [1, '外れ: answers: id「q2-1」の答えがない\n']);
 });
-t('finish: 外れの回数は種類ごとに数える', () => {
-  const v = { ok: false, violations: [{ path: 'a', reason: 'b' }], undecided: [] };
-  const w = path.join(tmp, 'work-fin');
-  assert.deepStrictEqual([finish('items', v, w).code, finish('kit', v, w).code, finish('items', v, w).code, finish('items', v, w).code], [1, 1, 1, 6]);
+// 外れた回数を残したまま、同じ一時フォルダで決まりを流す
+const judge = (kind, f, w, ...more) => { const r = spawnSync(process.execPath, [WRITER, RULES, '種類:=' + kind, '記入:=' + f, 'tmp:=' + w, 'base:=' + BASE, ...more], { encoding: 'utf8' }); return { code: r.status, lines: r.stdout.split('\n').filter(Boolean) }; };
+t('外れの回数は種類ごとに数え、3 回目の行に「進展なし:」を追加する', () => {
+  const w = path.join(tmp, 'work-fin'); fs.mkdirSync(w, { recursive: true });
+  const f = path.join(w, 'a.json'); fs.writeFileSync(f, '{}');
+  const miss = ['外れ: items: 欄「items」がない'], one = (kind) => judge(kind, f, w);
+  assert.deepStrictEqual([one('items'), one('items')], Array(2).fill({ code: 1, lines: miss }));
+  const k = one('kit'); assert.deepStrictEqual([k.code, k.lines.some(l => l.startsWith('進展なし'))], [1, false]);
+  assert.deepStrictEqual(one('items'), { code: 6, lines: [...miss, '進展なし: items を 2 回直しても外れた'] });
 });
-t('soften: 外れは終了コード 0 と「外れ:」の行、2 回直しても外れたときは「止まる:」の行を「進展なし:」の行に替えて 0、決まらないは 6 のまま', () => {
-  assert.deepStrictEqual(soften({ code: 1, lines: ['外れ: a: b'] }), { code: 0, lines: ['外れ: a: b'] });
-  assert.deepStrictEqual(soften({ code: 6, lines: ['外れ: a: b', '止まる: items を 2 回直しても外れた'] }), { code: 0, lines: ['外れ: a: b', '進展なし: items を 2 回直しても外れた'] });
-  assert.deepStrictEqual(soften({ code: 6, lines: ['決まらない: a'] }), { code: 6, lines: ['決まらない: a'] });
-  assert.deepStrictEqual(soften({ code: 0, lines: [] }), { code: 0, lines: [] });
-});
-t('CLI: --form は、記入の種類ごとの形(references/ の JSON Schema)をそのまま出し、知らない種類は 2', () => {
-  const r = spawnSync(process.execPath, [SCRIPT, '--form', 'texts'], { encoding: 'utf8' });
-  assert.deepStrictEqual([r.status, r.stdout], [0, fs.readFileSync(path.join(__dirname, '..', '..', 'references', 'texts.schema.json'), 'utf8')]);
-  assert.strictEqual(spawnSync(process.execPath, [SCRIPT, '--form', 'nai']).status, 2);
+t('決まらないは数えず、合格は外れた回数を消し(値 下見 があるときは残す)、値 追加 の外れは形が合うときだけ加える', () => {
+  const w = path.join(tmp, 'work-soft'); fs.mkdirSync(w, { recursive: true });
+  const f = path.join(w, 'overwrite.json'), put = (d) => fs.writeFileSync(f, JSON.stringify(d)), count = path.join(w, 'attempts', 'overwrite'), more = '追加:=' + JSON.stringify([{ path: 'answer', reason: '聞く' }]);
+  put({ answer: '決まらない' });
+  assert.deepStrictEqual([judge('overwrite', f, w), fs.existsSync(count)], [{ code: 6, lines: ['決まらない: answer'] }, false]);
+  put({ answer: '聞く' });
+  assert.deepStrictEqual([judge('overwrite', f, w, more).lines, fs.readFileSync(count, 'utf8')], [['外れ: answer: 聞く'], '1\n']);
+  assert.strictEqual(judge('overwrite', f, w, '下見:=1').code, 0); assert.strictEqual(fs.existsSync(count), true);
+  assert.strictEqual(judge('overwrite', f, w).code, 0); assert.strictEqual(fs.existsSync(count), false);
+  put({}); const r = judge('overwrite', f, w, more); assert.deepStrictEqual([r.code, r.lines.some(l => l.includes('聞く') && l.startsWith('外れ: answer:'))], [1, false]);
 });
 
 fs.rmSync(tmp, { recursive: true, force: true });

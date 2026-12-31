@@ -15,6 +15,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { 直接か } from '../../../共通/scripts/shared/動作を選ぶ.mjs';
 
 export const WIDTHS = [1280, 375];
 export const SCHEMES = ['light', 'dark'];
@@ -187,7 +188,7 @@ export async function launch(pw) {
   try { return await pw.chromium.launch(); } catch (e) { const err = new Error(String(e.message).split('\n')[0]); err.code = 'LAUNCH'; throw err; }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (直接か(import.meta.url)) {
   const args = process.argv.slice(2);
   const asJson = args.includes('--json');
   const files = args.filter((a) => a !== '--json');

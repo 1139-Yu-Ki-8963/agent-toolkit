@@ -1,12 +1,13 @@
 #!/usr/bin/env node
-// 目的: find-lines.mjs のテスト。基準の線の決め方と、px の境目を確かめる
+// 目的: open-in-e2e.mjs の中の find-lines の関数のテスト。基準の線の決め方と、px の境目を確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ../find-lines.mjs
+// 読むもの: ../measure-screens.mjs
 // 書くもの: なし
 // 終了コード: 0 はすべて合格。1 は不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { findCandidates } from '../find-lines.mjs';
+import { findCandidates } from '../measure-screens.mjs';
 
 const box = (l, r = l + 50, t = 0) => ({ l, r, t, b: t + 20 });
 const item = (name, l, more = {}) => ({ セレクタ: name, タグ: 'li', クラス: [], 文字: name, 中身: box(l), 箱: null, 四角: box(0, 200), 列: [], ...more });

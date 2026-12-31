@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: run-try-tests.mjs が、試しのファイルを書いて偽の npm を実行し、伏せた report.json を出すことと、report.json がないときと試しのファイルの中身がないときと引数の誤りで止まることを確かめる
+// 目的: e2eを動かす.mjs の行 run-try-tests が、試しのファイルを書いて偽の npm を実行し、伏せた report.json を出すことと、report.json がないときと試しのファイルの中身がないときと引数の誤りで止まることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の run-try-tests.mjs と read-masked.mjs
+// 読むもの: このテストの 1 つ上の e2eを動かす.mjs の行 run-try-tests と read-masked.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,13 +13,15 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'run-try-tests.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', 'e2eを動かす.mjs');
+// 共有の 1 本を 共通/ に置いても同じ表を読むように、表のパスを渡す
+const table = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '決まり/e2eを動かす.json');
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'run-try-tests-')));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 // 偽の npm は、受けた引数を work/logs/npm-args.txt に書き、環境変数 FAKE_REPORT が 1 のときだけ report.json を書く
 const fakeNpm = path.join(tmp, 'fake-npm.mjs');
 fs.writeFileSync(fakeNpm, "import fs from 'node:fs';fs.mkdirSync('work/logs',{recursive:true});fs.writeFileSync('work/logs/npm-args.txt',process.argv.slice(2).join(' '));if(process.env.FAKE_REPORT==='1'){fs.mkdirSync('work/results/try',{recursive:true});fs.writeFileSync('work/results/try/report.json',JSON.stringify({run:{results:[{titlePath:['試し 結合-TC-001'],status:'failed',selected:true}]}}));}console.log('e2e の出力の最後の行');process.exit(1);\n");
-const run = (env, ...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8', env: { ...process.env, SETTING_UP_E2E_NPM_CLI: fakeNpm, ...env } });
+const run = (env, ...a) => spawnSync(process.execPath, [script, table, 'run-try-tests', ...a], { encoding: 'utf8', env: { ...process.env, SETTING_UP_E2E_NPM_CLI: fakeNpm, ...env } });
 const setup = (name) => {
   const e2e = path.join(tmp, name, 'e2e');
   fs.mkdirSync(e2e, { recursive: true });

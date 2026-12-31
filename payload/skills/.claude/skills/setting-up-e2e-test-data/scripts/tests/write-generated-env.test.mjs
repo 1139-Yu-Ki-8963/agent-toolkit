@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: write-generated-env.mjs が、ない <名前> の利用者の 3 行を乱数のパスワードで追加し、値を出さず、users.env にある <名前> を断ることを確かめる
+// 目的: test-data.mjs の generated-env が、ない <名前> の利用者の 3 行を乱数のパスワードで追加し、値を出さず、users.env にある <名前> を断ることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の write-generated-env.mjs
+// 読むもの: このテストの 1 つ上の test-data.mjs の generated-env
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test, after } from 'node:test';
@@ -11,14 +12,15 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
-import { inspectSecrets } from '../check-users-env.mjs';
+import { judgeSync } from '../../../共通/scripts/shared/確かめる.mjs';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'write-generated-env.mjs');
+const inspectSecrets = (dir, cases) => judgeSync({ rules: path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '決まり/check-users-env.sql'), inputs: { 見る: { 値: 'すべて' }, e2e: { 値: dir }, ...(cases ? { 元: { 値: cases } } : {}) } }).出す物.利用者の結果;
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'test-data.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'generated-env-test-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 let n = 0;
 const e2e = () => { const d = path.join(tmp, `app-${n++}`, 'e2e'); fs.mkdirSync(d, { recursive: true }); return d; };
-const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+const run = (...a) => spawnSync(process.execPath, [script, 'generated-env', ...a], { encoding: 'utf8' });
 const file = (dir) => path.join(dir, 'secrets', 'generated.env');
 
 test('追加する利用者ごとに 3 行を書き、ID は e2e- で始まり、パスワードは乱数で、値を出力に出さない', () => {

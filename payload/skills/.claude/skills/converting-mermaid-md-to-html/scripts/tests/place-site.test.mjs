@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: place-site.mjs が、設定ファイル 6 本と Hugo のビルドのロックのほかを 1 字も変えずに写し、中身が同じファイルを書かず、--yes がないときは上書きせずに 4 と一覧を出し、書けないときに 5 で終わるかを確かめる
+// 目的: site.mjs の place が、設定ファイル 6 本と Hugo のビルドのロックのほかを 1 字も変えずに写し、中身が同じファイルを書かず、--yes がないときは上書きせずに 4 と一覧を出し、書けないときに 5 で終わるかを確かめる
 // 引数: なし
 // 読むもの: なし
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -11,9 +12,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'place-site.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'site.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'place-site-'));
-const run = (args, file = script) => spawnSync(process.execPath, [file, ...args], { encoding: 'utf8' });
+const run = (args, file = script) => spawnSync(process.execPath, [file, 'place', ...args], { encoding: 'utf8' });
 try {
   const draft = path.join(tmp, 'draft');
   const out = path.join(tmp, 'out');
@@ -49,7 +50,7 @@ try {
   assert.equal(run([draft, out, '--no']).status, 2);
   // シンボリックリンクを通ったパスで実行しても、写さずに終わらない。
   fs.symlinkSync(path.dirname(script), path.join(tmp, 'link'), 'junction');
-  assert.equal(run([draft, page], path.join(tmp, 'link', 'place-site.mjs')).status, 5, 'リンク越しでも動く');
+  assert.equal(run([draft, page], path.join(tmp, 'link', 'site.mjs')).status, 5, 'リンク越しでも動く');
   console.log('place-site.test.mjs: すべて合格');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

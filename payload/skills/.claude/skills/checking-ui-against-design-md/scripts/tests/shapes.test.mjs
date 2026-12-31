@@ -1,16 +1,17 @@
 #!/usr/bin/env node
-// 目的: 中間の JSON の形のファイル 17 個のそれぞれが、通る例を通し、欄の抜け、空の値、決まった値の外、知らない欄の 4 つの外れを見つけることと、形のファイルが check-shape.mjs の書き方の決まりに合うことを確かめる
+// 目的: 中間の JSON の形のファイル 17 個のそれぞれが、通る例を通し、欄の抜け、空の値、決まった値の外、知らない欄の 4 つの外れを見つけることと、形のファイルが 確かめる.mjs の形 の書き方の決まりに合うことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ../json-files.mjs、../check-shape.mjs、./helper.mjs、../../references/ の形のファイル
+// 読むもの: ../json-files.mjs、../確かめる.mjs の形、./helper.mjs、../../references/ の形のファイル
 // 書くもの: なし
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkSchemaShape } from '../check-shape.mjs';
+import { checkSchemaShape } from '../../../共通/scripts/shared/確かめる.mjs';
 import { shapeProblems } from '../json-files.mjs';
 import { fullDesign, fullInput } from './helper.mjs';
 

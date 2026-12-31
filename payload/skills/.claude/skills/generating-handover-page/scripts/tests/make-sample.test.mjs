@@ -4,14 +4,14 @@
 // 読むもの: ../make-sample.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test, { after } from 'node:test';
-import { staticChecks } from '../check-page.mjs';
-import { AJV_SKIP } from './ajv-skip.mjs';
-import { run } from './kit.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
+import { run, staticFailures } from './kit.mjs';
 
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'handover-sample-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -19,7 +19,7 @@ after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 test('架空の一式と、合格する HTML を書く', { skip: AJV_SKIP }, () => {
   assert.equal(run('make-sample.mjs', [tmp]).status, 0);
   const html = fs.readFileSync(path.join(tmp, 'これだけお読みください.html'), 'utf8');
-  assert.deepEqual(staticChecks(html, tmp).filter((r) => r.問題.length), []);
+  assert.deepEqual(staticFailures(html, tmp), []);
 });
 
 for (const type of ['規約', '混在']) {
@@ -28,7 +28,7 @@ for (const type of ['規約', '混在']) {
     const r = run('make-sample.mjs', [dir, type]);
     assert.equal(r.status, 0, r.stderr);
     const html = fs.readFileSync(path.join(dir, 'これだけお読みください.html'), 'utf8');
-    assert.deepEqual(staticChecks(html, dir).filter((x) => x.問題.length), []);
+    assert.deepEqual(staticFailures(html, dir), []);
   });
 }
 

@@ -1,0 +1,99 @@
+{
+  "read-rule-documents": {
+    "引数": {
+      "並び": [
+        "project",
+        "tmp"
+      ],
+      "残り": "locations",
+      "誤り": {
+        "終了": 2,
+        "文": "理由: 順に動かす.mjs read-rule-documents の引数が、プロジェクトのフォルダ、一時フォルダ、1 件以上のルールの場所でない。\nユーザーが次にすること: node \"<SKILL.md があるフォルダ>/../共通/scripts/shared/順に動かす.mjs\" \"<SKILL.md があるフォルダ>/scripts/決まり/順に動かす.json\" read-rule-documents \"<プロジェクトのフォルダ>\" \"<一時フォルダのパス>\" \"<ルールの場所>\"... の形で、もう一度実行する。\n"
+      }
+    },
+    "件ごと": {
+      "残り": "locations",
+      "飛ばす終了": 5,
+      "欄": "ルールの文書",
+      "動かす": [
+        [
+          "read-rule-document.js",
+          [
+            "--雛形のページ",
+            "{{項}}",
+            "{{tmp}}",
+            "{{番号}}"
+          ],
+          false
+        ],
+        [
+          "../../共通/scripts/shared/書き出す.mjs",
+          [
+            "決まり/decide-rule-source.sql",
+            "--確かめ",
+            "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+            "場所:={{項}}",
+            "一時:={{tmp}}",
+            "番号:={{番号}}",
+            "existing={{tmp}}/既にある DESIGN.md.json"
+          ],
+          true
+        ],
+        [
+          "read-rule-document.js",
+          [
+            "{{項}}",
+            "{{project}}",
+            "{{tmp}}",
+            "{{番号}}"
+          ],
+          false
+        ],
+        [
+          "../../共通/scripts/shared/書き出す.mjs",
+          [
+            "決まり/compare-existing-source.sql",
+            "--確かめ",
+            "source=../references/ルールの文書の出典.schema.json:決まり/形だけ.sql",
+            "--確かめ",
+            "rule=../references/ルールの文書の読み取り.schema.json:決まり/形だけ.sql",
+            "--確かめ",
+            "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+            "番号:={{番号}}",
+            "source={{tmp}}/source-{{番号}}.json",
+            "rule={{tmp}}/rule-{{番号}}.json",
+            "existing={{tmp}}/既にある DESIGN.md.json"
+          ],
+          true
+        ],
+        [
+          "../../共通/scripts/shared/書き出す.mjs",
+          [
+            "決まり/classify-sentences.sql",
+            "--確かめ",
+            "rule=../references/ルールの文書の読み取り.schema.json:決まり/形だけ.sql",
+            "一時:={{tmp}}",
+            "番号:={{番号}}",
+            "rule={{tmp}}/rule-{{番号}}.json"
+          ],
+          false
+        ]
+      ],
+      "理由の頭": "ルールの文書 {{番号}} 件目({{項}})で止まった。",
+      "理由がないとき": "{{スクリプト}} が、理由を出さずに終わった({{r.誤りか終了}})。",
+      "次": "ルールの文書の場所を確かめてから、もう一度依頼する。",
+      "行": {
+        "番号": "番号",
+        "場所": "項",
+        "雛形": {
+          "欄": "雛形",
+          "が": "使わない",
+          "ほか": "使う"
+        },
+        "状態": {
+          "欄": "状態"
+        }
+      }
+    }
+  }
+}

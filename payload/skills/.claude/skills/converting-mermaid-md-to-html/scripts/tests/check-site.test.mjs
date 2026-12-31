@@ -1,20 +1,21 @@
 #!/usr/bin/env node
-// 目的: check-site.mjs が、正しい変換のフォルダで 0 と確かめの値を返し、md のコピー、設定ファイル、テーマ、HTML の外れごとに 1 と、外れに合う直し方を出し、md のコピーのリンク先と禁止語の外れでは 0 のまま件数を出すかを確かめる
+// 目的: site.mjs の check が、正しい変換のフォルダで 0 と確かめの値を返し、md のコピー、設定ファイル、テーマ、HTML の外れごとに 1 と、外れに合う直し方を出し、md のコピーのリンク先と禁止語の外れでは 0 のまま件数を出すかを確かめる
 // 引数: なし
 // 読むもの: assets/ の hugo.toml、theme-sekkei.css、start.html、custom-header.html
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { copyMarkdown, createFolders, writeSettings } from '../build-site.mjs';
+import { copyMarkdown, createFolders, writeSettings } from '../site.mjs';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'check-site.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'site.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-site-'));
-const run = (args, file = script, env = {}) => spawnSync(process.execPath, [file, ...args], { encoding: 'utf8', env: { ...process.env, TEXTLINT_JS: '', TEXTLINT_DIR: '', ...env } });
+const run = (args, file = script, env = {}) => spawnSync(process.execPath, [file, 'check', ...args], { encoding: 'utf8', env: { ...process.env, TEXTLINT_JS: '', TEXTLINT_DIR: '', ...env } });
 try {
   const md = path.join(tmp, 'flow.md');
   const out = path.join(tmp, 'out');
@@ -88,7 +89,7 @@ try {
   // シンボリックリンクを通ったパスで実行しても、確かめが素通りしない。
   fs.symlinkSync(path.dirname(script), path.join(tmp, 'link'), 'junction');
   fs.rmSync(at('hugo.toml'));
-  assert.equal(run([md, draft, out], path.join(tmp, 'link', 'check-site.mjs')).status, 1, 'リンク越しでも動く');
+  assert.equal(run([md, draft, out], path.join(tmp, 'link', 'site.mjs')).status, 1, 'リンク越しでも動く');
   console.log('check-site.test.mjs: すべて合格');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// 目的: read-findings.mjs が、回の数が最も大きい調べ直しのフォルダの 調べ直しの結果.json か 指摘の一覧.json を直す対象の json に決め、読む直前の共通の確かめ(形、規則の番号が DESIGN.md にあること)と SARIF の場所の引用の確かめに外れた一覧と読めないファイルを 1 で止め、直さないと決めた箇所の一覧を出し、呼び出しの誤りを 2 で止め、1 と 2 で「理由: 」「ユーザーが次にすること: 」の 2 行を出すかを確かめる
+// 目的: 決まり/e2eを動かす.json の行 read-findings が、回の数が最も大きい調べ直しのフォルダの 調べ直しの結果.json か 指摘の一覧.json を直す対象の json に決め、読む直前の共通の確かめ(形、規則の番号が DESIGN.md にあること)と SARIF の場所の引用の確かめに外れた一覧と読めないファイルを 1 で止め、直さないと決めた箇所の一覧を出し、呼び出しの誤りを 2 で止め、1 と 2 で「理由: 」「ユーザーが次にすること: 」の 2 行を出すかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の read-findings.mjs と、sarif-fixture.jsと、.tools/node_modules の Ajv 一式(ajv-skip.mjs が、あるかを見る)
+// 読むもの: 1 つ上の 決まり/e2eを動かす.json の行 read-findings と、sarif-fixture.jsと、.tools/node_modules の Ajv 一式(ajv-skip.mjs が、あるかを見る)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -15,8 +16,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
-const { toSarif, makeProject, legacyItem } = require('./sarif-fixture.js');
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'read-findings.mjs');
+const { toSarif, makeProject, legacyItem } = require('../../../共通/scripts/tests/sarif-fixture.js');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', 'e2eを動かす.mjs');
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'read-findings-')));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const project = makeProject(tmp);
@@ -27,7 +28,7 @@ const make = () => {
   return d;
 };
 const again = (d, n, json) => { const f = path.join(d, `調べ直し-${n}`); fs.mkdirSync(f); if (json) fs.writeFileSync(path.join(f, '調べ直しの結果.json'), JSON.stringify(json)); return f; };
-const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+const run = (...a) => spawnSync(process.execPath, [script, 'read-findings', ...a], { encoding: 'utf8' });
 const out = (r) => JSON.parse(r.stdout);
 // 止まるときの 2 行が、理由、次にすることの順に続くことを見る
 const twoLines = (r) => assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/m);

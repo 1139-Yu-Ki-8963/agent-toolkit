@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: scripts/make-case-table.mjs が、途中の結果の JSON からテストケースの表を書き、誤りを終了コードで返すかを確かめる
+// 目的: scripts/決まり/テストケースの表.sql が、途中の結果の JSON からテストケースの表を書き、誤りを終了コードで返すかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ../make-case-table.mjs
+// 読むもの: ../決まり/テストケースの表.sql
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。1 は不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -11,9 +12,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { argv } from './呼び方.mjs';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'make-case-table.mjs');
-const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
+const scripts = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const run = (...args) => spawnSync(process.execPath, argv(scripts, 'make-case-table.mjs', args), { encoding: 'utf8' });
 
 test('表を書き、縦棒を逃がし、0 件のときは「なし」を書く', (t) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'case-table-'));

@@ -4,10 +4,11 @@
 // 読むもの: なし
 // 書くもの: なし
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { collectParts } from '../collect-parts.mjs';
+import { collectParts } from '../画面の記録.mjs';
 
 test('文字列から作り直した関数が、何もない画面で空の一覧を返す', () => {
   const context = { document: { createElement: () => ({ getContext: () => ({}) }), body: { localName: 'body', matches: () => false } }, getComputedStyle: () => ({ display: 'none', opacity: '1' }) };

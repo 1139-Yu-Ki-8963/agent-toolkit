@@ -1,18 +1,19 @@
 #!/usr/bin/env node
 // 目的: write-ledger.mjs が、作業中の spec.db から spec.db(回を追加)、spec.sql(.dump と同じ文字)、仕様管理票.html を最終の置き場に直接書き、中身が同じファイルを書かず、すべて同じときは終了コード 3 になり、違うファイルがあって --overwrite がないときに書かずに終了コード 4 で上書きするパスを出し、途中の表を最終の spec.db に入れず、前の回の行を残すことと、検査の指摘の記録の表 finding_record を持つ前の回の spec.db を渡しても、最後まで書き出して、その行と索引を残すことを確かめる
 // 引数: なし
-// 読むもの: ../write-ledger.mjs と、見本の準備と結果の確かめに使う ../dump-ledger-sql.mjs、../parse-sources.mjs、../assign-spec-numbers.mjs、../link-by-number.mjs、../check-inputs.mjs、../find-unlinked-groups.mjs、../check-written-ledger.mjs
+// 読むもの: ../write-ledger.mjs と、見本の準備と結果の確かめに使う ../dump-ledger-sql.mjs、../parse-sources.mjs、../assign-spec-numbers.mjs、../link-by-number.mjs、../check-inputs.mjs、../find-unlinked-groups.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { currentRunId, openLedger } from '../ledger-db.mjs';
-import { dumpLedgerSql } from '../dump-ledger-sql.mjs';
+import { currentRunId, openLedger } from '../../../共通/scripts/台帳の部品.mjs';
+import { dumpLedgerSql } from '../../../共通/scripts/台帳の部品.mjs';
 import { answerAll, inputArgs, prepare, runScript } from './pipeline-helper.mjs';
 import { tmpDir } from './ledger-fixture.mjs';
 import { test } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 test('write-ledger の確かめ', { skip: AJV_SKIP }, async () => {
 const tmp = tmpDir('write-ledger-');
@@ -104,7 +105,7 @@ try {
   const sql6 = fs.readFileSync(path.join(out, 'spec.sql'), 'utf8');
   assert.ok(sql6.includes("INSERT INTO finding_record VALUES(2,'F001','0123456789abcdef','fileQuote/v1:0123','REQ-0001','spec-gap','要件/貸出.md',3,'引用の''文','下流がない');"), 'spec.sql にも、指摘の行が出る');
   assert.ok(sql6.includes('CREATE INDEX i_finding_record_run ON finding_record(run_id);'));
-  const verified = runScript('check-written-ledger.mjs', [out]);
+  const verified = runScript('write-ledger.mjs', ['--verify', out]);
   assert.equal(verified.status, 0, verified.stderr);
   // 書き出し先に書けないとき
   const blocked = path.join(tmp, 'file');

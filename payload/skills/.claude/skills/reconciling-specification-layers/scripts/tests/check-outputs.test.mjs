@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: check-outputs.mjs が、書いた 4 つのファイル(spec.db、spec.sql、仕様管理票.html、検査の指摘.sarif.json)が決めた形に合うときに終了コード 0 と件数を出し、ファイルがない、spec.sql が .dump と違う、HTML が作り直した中身と違うか外のファイルを参照する、SARIF の results の件数が抜けとずれの合計と違うか JSON として読めない、つながりの一覧が決めた形に外れるときに、終了コード 1 で外れた箇所を理由に出すことを確かめる
+// 目的: write-results.mjs --verify が、書いた 4 つのファイル(spec.db、spec.sql、仕様管理票.html、検査の指摘.sarif.json)が決めた形に合うときに終了コード 0 と件数を出し、ファイルがない、spec.sql が .dump と違う、HTML が作り直した中身と違うか外のファイルを参照する、SARIF の results の件数が抜けとずれの合計と違うか JSON として読めない、つながりの一覧が決めた形に外れるときに、終了コード 1 で外れた箇所を理由に出すことを確かめる
 // 引数: なし
-// 読むもの: ../check-outputs.mjs、写しを作るためのスキルのフォルダ ../../scripts、../../references(検査の指摘.つながり.json を含む)、../../assets
+// 読むもの: ../write-results.mjs、写しを作るためのスキルのフォルダ ../../scripts、../../references(検査の指摘.つながり.json を含む)、../../assets
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -11,7 +12,7 @@ import path from 'node:path';
 import { NOW, SCRIPTS, buildBaseline, inputArgs, reconcile, runScript } from './pipeline-helper.mjs';
 import { tmpDir, writeLoanSample } from './ledger-fixture.mjs';
 import test from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 // Ajv を使う処理を通るので、.tools/ に Ajv 一式がそろわないときは飛ばす
 test('check-outputs', { skip: AJV_SKIP }, async () => {
@@ -22,14 +23,14 @@ try {
   const spec = path.join(tmp, '仕様管理');
   buildBaseline(root, spec);
   const out = reconcile(root, spec);
-  assert.equal(out['check-outputs.mjs'].status, 0, out['check-outputs.mjs'].stderr);
-  const ok = JSON.parse(out['check-outputs.mjs'].stdout);
+  assert.equal(out['write-results.mjs --verify'].status, 0, out['write-results.mjs --verify'].stderr);
+  const ok = JSON.parse(out['write-results.mjs --verify'].stdout);
   const counts = JSON.parse(out['check-layers.mjs'].stdout).検査の結果;
   assert.deepEqual(ok, { 要確認の件数: counts.要確認の件数, 仕様の件数: counts.仕様の件数 });
   // 外れる箇所ごとに、1 つのファイルだけを壊して、理由にそのファイルが出る
   const names = ['spec.sql', '仕様管理票.html', '検査の指摘.sarif.json'];
   const good = Object.fromEntries(names.map((n) => [n, fs.readFileSync(path.join(spec, n), 'utf8')]));
-  const check = () => runScript('check-outputs.mjs', [spec, ...inputArgs(root)]);
+  const check = () => runScript('write-results.mjs', ['--verify', spec, ...inputArgs(root)]);
   const broken = (name, text, pattern) => {
     fs.writeFileSync(path.join(spec, name), text);
     const r = check();
@@ -86,8 +87,10 @@ try {
   // つながりの一覧が決めた形に外れるときは、引用を確かめないまま合格せずに止まる。スキルのファイルを変えないように、写しで流す
   const copy = path.join(tmp, 'スキルの写し');
   for (const d of ['scripts', 'references', 'assets']) fs.cpSync(path.join(SCRIPTS, '..', d), path.join(copy, d), { recursive: true });
+  // 共通/ にまとまった assets/ の雛形は、SKILL.md のあるフォルダから引くので、SKILL.md も写す
+  fs.copyFileSync(path.join(SCRIPTS, '..', 'SKILL.md'), path.join(copy, 'SKILL.md'));
   const list = path.join(copy, 'references/検査の指摘.つながり.json');
-  const inCopy = () => spawnSync(process.execPath, [path.join(copy, 'scripts/check-outputs.mjs'), spec, ...inputArgs(root)], { encoding: 'utf8', env: { ...process.env, SPEC_LEDGER_NOW: NOW, SKILL_DATA_CHECK_TOOLS: process.env.SKILL_DATA_CHECK_TOOLS || path.join(SCRIPTS, '..', '.tools') } });
+  const inCopy = () => spawnSync(process.execPath, [path.join(copy, 'scripts/仕様台帳の検査.mjs'), 'write-results', '--verify', spec, ...inputArgs(root)], { encoding: 'utf8', env: { ...process.env, SPEC_LEDGER_NOW: NOW, SKILL_DATA_CHECK_TOOLS: process.env.SKILL_DATA_CHECK_TOOLS || path.join(SCRIPTS, '..', '.tools') } });
   assert.equal(inCopy().status, 0, '写しでも合格する');
   // 一覧の場所が SARIF の欄と合わないときも、引用を確かめないまま合格せずに止まる
   const goodList = fs.readFileSync(list, 'utf8');
@@ -104,9 +107,9 @@ try {
     assert.equal(r.status, 1, text);
     assert.ok(r.stderr.includes('理由: references/検査の指摘.つながり.json の形の確かめに外れた('), r.stderr);
   }
-  assert.equal(runScript('check-outputs.mjs', []).status, 2);
-  assert.equal(runScript('check-outputs.mjs', [spec, 'x']).status, 2);
-  assert.equal(runScript('check-outputs.mjs', [spec], { SPEC_LEDGER_NO_SQLITE: '1' }).status, 5);
+  assert.equal(runScript('write-results.mjs', ['--verify']).status, 2);
+  assert.equal(runScript('write-results.mjs', ['--verify', spec, 'x']).status, 2);
+  assert.equal(runScript('write-results.mjs', ['--verify', spec], { SPEC_LEDGER_NO_SQLITE: '1' }).status, 5);
   assert.equal(inputArgs(root).length, 6);
   console.log('check-outputs.test.mjs: すべて合格');
 } finally {

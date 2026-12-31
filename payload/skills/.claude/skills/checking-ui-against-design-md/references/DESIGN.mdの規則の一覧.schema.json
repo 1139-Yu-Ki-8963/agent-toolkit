@@ -99,22 +99,154 @@
       ],
       "properties": {
         "colors": {
-          "description": "front matter に書かれた値をそのまま写す。値の形は DESIGN.md ごとに違うので決めない。front matter にないときは「なし」"
+          "description": "front matter に書かれた値をそのまま写す。front matter にないときは「なし」、キーだけがあって値がないときは空の文字",
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                ""
+              ]
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^[\\s\\S]+$": {}
+              }
+            },
+            {
+              "type": "array"
+            }
+          ]
         },
         "typography": {
-          "description": "front matter に書かれた値をそのまま写す。値の形は DESIGN.md ごとに違うので決めない。front matter にないときは「なし」"
+          "description": "front matter に書かれた値をそのまま写す。front matter にないときは「なし」、キーだけがあって値がないときは空の文字",
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                ""
+              ]
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^[\\s\\S]+$": {}
+              }
+            },
+            {
+              "type": "array"
+            }
+          ]
         },
         "rounded": {
-          "description": "front matter に書かれた値をそのまま写す。値の形は DESIGN.md ごとに違うので決めない。front matter にないときは「なし」"
+          "description": "front matter に書かれた値をそのまま写す。front matter にないときは「なし」、キーだけがあって値がないときは空の文字",
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                ""
+              ]
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^[\\s\\S]+$": {}
+              }
+            },
+            {
+              "type": "array"
+            }
+          ]
         },
         "spacing": {
-          "description": "front matter に書かれた値をそのまま写す。値の形は DESIGN.md ごとに違うので決めない。front matter にないときは「なし」"
+          "description": "front matter に書かれた値をそのまま写す。front matter にないときは「なし」、キーだけがあって値がないときは空の文字",
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                ""
+              ]
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^[\\s\\S]+$": {}
+              }
+            },
+            {
+              "type": "array"
+            }
+          ]
         },
         "components": {
-          "description": "front matter に書かれた値をそのまま写す。値の形は DESIGN.md ごとに違うので決めない。front matter にないときは「なし」"
+          "description": "front matter に書かれた値をそのまま写す。front matter にないときは「なし」、キーだけがあって値がないときは空の文字",
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                ""
+              ]
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^[\\s\\S]+$": {}
+              }
+            },
+            {
+              "type": "array"
+            }
+          ]
         },
         "motion": {
-          "description": "front matter に書かれた値をそのまま写す。値の形は DESIGN.md ごとに違うので決めない。front matter にないときは「なし」"
+          "description": "front matter に書かれた値をそのまま写す。front matter にないときは「なし」、キーだけがあって値がないときは空の文字",
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                ""
+              ]
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^[\\s\\S]+$": {}
+              }
+            },
+            {
+              "type": "array"
+            }
+          ]
         }
       }
     },

@@ -4,17 +4,18 @@
 // 読むもの: ../find-unlinked-groups.mjs、../collect-proposals.mjs、../check-link-proposals.mjs、../find-unanswered-items.mjs、../decide-ask-mode.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { DEFAULT_READING, addRun, createLedger, featureId, fingerprint, insertSpec } from '../ledger-db.mjs';
-import { findUnlinkedGroups } from '../find-unlinked-groups.mjs';
-import { collectProposals } from '../collect-proposals.mjs';
-import { groupView, loadGroup, namedFallback, namedUpstreams, verifyProposals } from '../check-link-proposals.mjs';
-import { findUnansweredItems } from '../find-unanswered-items.mjs';
-import { collectCandidates } from '../decide-ask-mode.mjs';
+import { DEFAULT_READING, addRun, createLedger, featureId, fingerprint, insertSpec } from '../../../共通/scripts/台帳の部品.mjs';
+import { findUnlinkedGroups } from '../仕様台帳.mjs';
+import { collectProposals } from '../仕様台帳.mjs';
+import { groupView, loadGroup, namedFallback, namedUpstreams, verifyProposals } from '../仕様台帳.mjs';
+import { findUnansweredItems } from '../仕様台帳.mjs';
+import { collectCandidates } from '../仕様台帳.mjs';
 import { inputArgs, prepare, runScript } from './pipeline-helper.mjs';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import test from 'node:test';
 import { addParsedSources, buildMarksScenario, tmpDir } from './ledger-fixture.mjs';
 
@@ -37,7 +38,7 @@ try {
   assert.deepEqual([g1.機能, g1.上流の記載の件数], ['貸出業務の要件', 4], '要件 REQ-0003、0005、0006、0007 が、基本設計につながらない');
   const codeGroup = out.案の組の一覧.find((g) => g.下流の工程 === 'コード');
   assert.equal(codeGroup.下流の記載の件数, 1, '番号のない関数 findBook は、機能を決められなくても、候補になる');
-  const { openLedger } = await import('../ledger-db.mjs');
+  const { openLedger } = await import('../../../共通/scripts/台帳の部品.mjs');
   const db0 = openLedger(path.join(work, 'spec.db'));
   assert.deepEqual(db0.prepare("SELECT item_key FROM proposal_group WHERE group_no = ? AND side = 'down'").all(codeGroup.組の番号).map((x) => x.item_key), ['src/loan.ts::findBook']);
   // 期待の並びと比べるため、組に入れた順に並べる

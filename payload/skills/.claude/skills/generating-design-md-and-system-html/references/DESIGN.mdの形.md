@@ -25,7 +25,7 @@ generating-design-md-and-system-html は、Google の DESIGN.md の仕様の版�
 ## ファイルの置き場と名前
 
 - `DESIGN.md` は、プロジェクトの直下に置く。
-- ファイルの名前は `DESIGN.md` とする。
+- ファイルの名前は、`DESIGN.md` とする。
 
 ## 全体の形
 
@@ -80,10 +80,10 @@ components:
 
 ### front matter
 
-- front matter のキーは、Google の仕様のキー(`version`、`name`、`description`、`colors`、`typography`、`rounded`、`spacing`、`components`、`motion`、`omitted`)だけとする。`version` は `alpha` とする。トークンは、front matter の平らなキーで書く。`colors`、`typography`、`rounded`、`spacing` の中の入れ子の組(`light`、`sm` のような名前の組)と、本文の中の ` ```yaml ` のコードブロックでのトークンの定義は、この形が書かない。既にある `DESIGN.md` が持つ入れ子の組とコードブロックは、下の既にある `DESIGN.md` から残すものとして残す。コードブロックが定義したトップレベルのキー(例: `colors`)は、front matter に重ねて書かない(`design.md lint` が「front matter とコードブロックの両方に同じキーがある」警告を出す)。コードブロックに追加するトークンは、そのコードブロックに追加する。checking-ui-against-design-md は、front matter のトークンだけを読む。
+- front matter のキーは、Google の仕様のキー(`version`、`name`、`description`、`colors`、`typography`、`rounded`、`spacing`、`components`、`motion`、`omitted`)だけとする。`version` は、`alpha` とする。トークンは、front matter の平らなキーで書く。`colors`、`typography`、`rounded`、`spacing` の中の入れ子の組(`light`、`sm` のような名前の組)と、本文の中の ` ```yaml ` のコードブロックでのトークンの定義は、この形が書かない。既にある `DESIGN.md` が持つ入れ子の組とコードブロックは、下の既にある `DESIGN.md` から残すものとして残す。コードブロックが定義したトップレベルのキー(例: `colors`)は、front matter に重ねて書かない(`design.md lint` が「front matter とコードブロックの両方に同じキーがある」警告を出す)。コードブロックに追加するトークンは、そのコードブロックに追加する。checking-ui-against-design-md は、front matter のトークンだけを読む。
 - 色の値は、ルールの文書か既にある `DESIGN.md` が書いた形のまま、Google の仕様が認める CSS の色(`#RRGGBB`、`#RRGGBBAA`、`rgba()`、`transparent` など)で書く。ルールの文書が色を言葉だけで書いたとき(例: 「4% white」)は、`#RRGGBB` か `rgba()` に書き直す。`colors` は、`primary` を持つ。ただし、`primary` の値が、既にある `DESIGN.md` にもルールの文書(デザインの文書と決定の記録)にもないときは、推測で埋めずに書かない(Google の検査の道具は `missing-primary` の warning を出す)。
 - グラデーション(`linear-gradient()`、`radial-gradient()`)は、色ではないので `colors` に置かない。部品の `backgroundColor` に置くときは、ルールの文書の文字の並びのまま書く。道具は、グラデーションの背景の比を出さない。
-- `typography` は、名前付きのトークン(例: `headline-lg`、`body-md`、`label-sm`)ごとに、`fontFamily`、`fontSize`、`fontWeight`、`lineHeight`、`letterSpacing` のうち、ルールの文書か既にある `DESIGN.md` に値があるキーを持つ。値がないキーは書かない。
+- `typography` は、名前付きのトークン(例: `headline-lg`、`body-md`、`label-sm`)ごとに、`fontFamily`、`fontSize`、`fontWeight`、`lineHeight`、`letterSpacing` のうち、ルールの文書か既にある `DESIGN.md` に値があるキーを持つ。値がないキーは、書かない。
 - 大きさの値は、`px`、`em`、`rem` のどれかの単位を付けた文字列で書く(例: `16px`)。`lineHeight` は、単位のない倍率(例: `1.7`)でもよい。
 - `components` の値は、ほかのトークンを `{colors.primary}` の形で指すか、値をそのまま書く。部品のトークンの名前は、`backgroundColor`、`textColor`、`typography`、`rounded`、`padding`、`size`、`height`、`width` とする。
 - トークンの名前は、Google の仕様の勧める名前(色は `primary`、`secondary`、`tertiary`、`neutral`、`surface`、`on-surface`、`error`、文字は `headline-lg`、`body-md`、`label-md` のような名前、角の丸みは `none`、`sm`、`md`、`lg`、`xl`、`full`)を先に使う。勧める名前に当たらない値は、ルールの文書の名前を英小文字とハイフンにした名前で書く。
@@ -95,7 +95,7 @@ components:
 - 本文の節は、上の 10 個の `## ` の見出しを、この順に持つ。前の 8 個(`## Motion` を含む)は Google の仕様の節で、後ろの 2 個(`## Accessibility`、`## Sources`)は、この形が追加した、仕様にない節である。`## Motion` は、Google の仕様の節 `## Motion & Micro-interaction` の別名で、`## Components` の前に置く(@google/design.md の `section-order` が、`## Components` を `## Motion & Micro-interaction` の前に置いた DESIGN.md に警告を出すため)。Google の仕様の節 `## Voice & Content Strategy` と `## Do's and Don'ts` は、新しく置かない。既にある `DESIGN.md` が `## Voice & Content Strategy` か `## Do's and Don'ts` を持つときは、下の既にある `DESIGN.md` から残す見出しの決まりのとおりに、その節を中身ごと、既にある位置のまま残す。そのときは、追加する `## Accessibility` を `## Components` の後ろで `## Do's and Don'ts` の前に置き、`## Sources` を最後に置く。
 - `## Overview` は、プロジェクトの画面がどう見えるべきかの説明を、ルールの文書の言葉から 1〜3 文で書く。規則の塊は置かない。この 1〜3 文のほかに、ルールの文書の使う条件が求める出典の行と加工した旨の行、雛形が置いた仮の値の説明の行を置いてよい。
 - `## Colors` から `## Accessibility` までの 8 個の節は、規則の塊を置く節である。当たる規則がない節は、見出しの下に「規則なし」とだけ書く。
-- 規則の番号の頭の語は、節ごとに次のとおりとする。
+- 節ごとの規則の番号の頭の語は、次のとおりとする。
   - `## Colors`: `Colors`
   - `## Typography`: `Typography`
   - `## Layout`: `Layout`(余白とレイアウトの規則)
@@ -127,14 +127,14 @@ components:
 - 違反の例: 白の背景に `#999999` の本文(比 2.9:1)
 ```
 
-- 規則の見出しは、`### <番号の頭の語>-<2 桁以上の番号>: <規則の文>` とする。番号の頭の語は、上の「本文の節」の対応のとおりとする。番号は、節ごとに 01 から振り、99 の次は 100 とする。
-- 規則の番号は、一度付けたら変えない。規則を消したときは、塊を消し、見出しだけを `### <番号の頭の語>-<2 桁以上の番号>: (消した規則)` の形で残し、その番号を次の規則に使わない。節の最も大きい番号を決めるときは、この見出しも数える。checking-ui-against-design-md の指摘は、この番号で規則を指す。
+- 規則の見出しは、「`### <番号の頭の語>-<2 桁以上の番号>: <規則の文>`」の形とする。番号の頭の語は、上の「本文の節」の対応のとおりとする。番号は、節ごとに 01 から振り、99 の次は 100 とする。
+- 一度付けた規則の番号は、変えない。規則を消したときは、塊を消し、見出しだけを `### <番号の頭の語>-<2 桁以上の番号>: (消した規則)` の形で残す。消した規則の番号は、次の規則に使わない。節の最も大きい番号を決めるときは、この見出しも数える。checking-ui-against-design-md の指摘は、この番号で規則を指す。
 - 規則の文は、合否が 1 つに決まる文で書く。数値の基準があるときは、数値と単位を書く。
-- 塊は、次の 5 つの行を、この順に持つ。行「決まりの対象」は、決まりの対象があるときだけ、出典の次に足す。
+- 塊は、次の 5 つの行を、この順に持つ。行「決まりの対象」は、決まりの対象があるときだけ、出典の次に置く。
   - 出典: `## Sources` の番号と、ルールの文書の文の引用。ルールの文書がフォルダか ZIP のときは、番号と引用の間に、その中のファイルの相対パスを置く(例: `S1 foundations/color/index.md 「…」`)。ルールの文書がなく、既にあった `DESIGN.md` から引き継いだ規則は、「既存の DESIGN.md」と書く。
   - 決まりの対象(あるときだけ): その決まりが、どの画面のどの部分についての決まりかを 1 行で書く(例: 「どの画面でも、本文の文字の色」)。決定の記録の項目「決まりの対象」が空のときは、行を書かない。
-  - 重さ: 「直す」か「できれば直す」。ルールの文書が「しなければならない」の強さで書いた規則は「直す」、「望ましい」の強さで書いた規則は「できれば直す」とする。
-  - 確かめる場所: 「コード」「画面」「コードと画面」のどれか。「画面」は、画面の写真か、画面で測った値で確かめる規則である。
+  - `重さ`: 「直す」か「できれば直す」。ルールの文書が「しなければならない」の強さで書いた規則は「直す」、「望ましい」の強さで書いた規則は「できれば直す」とする。
+  - 確かめる場所: 「コード」「画面」「コードと画面」のどれか 1 つ。「画面」は、画面の写真か、画面で測った値で確かめる規則である。
   - 合格の例: 規則に合う値か書き方の例を 1 つ。
   - 違反の例: 規則に外れる値か書き方の例を 1 つ。
 - front matter のトークンを使う規則は、規則の文でトークンの名前を指す(例: 「本文の文字の色は `colors.text` とする」)。
@@ -151,7 +151,7 @@ components:
 
 - `DESIGN.md` は、`design.md lint --format json <DESIGN.md のパス>` の結果の `summary.errors` が 0 の状態とする。この道具は、`summary.errors` が 0 のときは終了コード 0 を、1 以上のときは終了コード 1 を返す。合否は `summary.errors` で決め、終了コードが 0 と 1 のどちらでもないときと、出力が JSON でないときは、検査ができなかったものとする。
 - `error` の指摘(例: 指したトークンがない `broken-ref`)は、すべて直す。
-- `contrast-ratio` の `warning`(部品の背景の色と文字の色の比が 4.5:1 より小さい)は、出どころで次の 4 つに分け、`new` だけを直す。generating-design-md-and-system-html は、スクリプト `scripts/classify-contrast-findings.js` でこの 4 つに分ける。
+- `contrast-ratio` の `warning`(部品の背景の色と文字の色の比が 4.5:1 より小さい)は、出どころで次の 4 つに分け、`new` だけを直す。generating-design-md-and-system-html は、スクリプト `scripts/決まり/classify-contrast-findings.sql` でこの 4 つに分ける。
   - `translucent`: 背景か文字の色が半透明で、`colors.surface`(`#RRGGBB` でないときは `#FFFFFF`)に重ねた比が 4.5:1 以上の warning。道具は半透明の色を下の色に重ねずに比を出すので、この warning は道具の誤りである。
   - `existing`: 既にある `DESIGN.md` を同じ道具で検査した結果に、`path` と `message` が一字一句同じ warning がある warning。
   - `rule-document`: ルールの文書を同じ道具で検査した結果に、`path` と `message` が一字一句同じ warning がある warning。

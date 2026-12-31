@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// 目的: find-inventory.mjs が、最も新しい画面の見た目の現状調査結果を選び、DESIGN.md がなくても合格し、sha256 の違いと画面の見た目の現状調査結果がないときに中止することと、テストの架空の画面の見た目の現状調査結果.json が決めた形のキーを持つことを確かめる
+// 目的: 決まり/find-inventory.sql が、最も新しい画面の見た目の現状調査結果を選び、DESIGN.md がなくても合格し、sha256 の違いと画面の見た目の現状調査結果がないときに中止することと、テストの架空の画面の見た目の現状調査結果.json が決めた形のキーを持つことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の find-inventory.mjs と make-sample.mjs
+// 読むもの: 1 つ上の 決まり/find-inventory.sql と make-sample.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -13,20 +14,21 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeFixture } from '../make-sample.mjs';
-import { FORMS, inventoryLinkLines, shapeLines } from '../check-data.mjs';
+import { shapeLines } from '../read-decisions.mjs';
+import { inventoryLinks } from '../../../共通/scripts/inventory-file.mjs';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'find-inventory.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../共通/scripts/shared/書き出す.mjs');
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'find-inventory-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
-const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+const run = (...a) => spawnSync(process.execPath, [script, '決まり/find-inventory.sql', ...a.map((x) => `プロジェクト:=${x}`)], { encoding: 'utf8' });
 
 const INV = ['design-inventory-results', '2026-01-10-0900', '画面の見た目の現状調査結果.json'];
 
 test('架空の画面の見た目の現状調査結果.json は、形のファイルとつながりの一覧に合い、内容の番号を持つ', { skip: AJV_SKIP }, () => {
   const project = writeFixture(path.join(D, 'shape'));
   const file = path.join(project, ...INV);
-  assert.deepEqual(shapeLines(FORMS.inventory, file), []);
-  assert.deepEqual(inventoryLinkLines(file, project), []);
+  assert.deepEqual(shapeLines('画面の見た目の現状調査結果', file), []);
+  assert.deepEqual(inventoryLinks(file, project).lines, []);
   const inv = JSON.parse(fs.readFileSync(file, 'utf8'));
   assert.match(inv['部品'][0]['内容の番号'], /^p-[0-9a-f]{16}$/);
   assert.match(inv['値']['色'][0]['内容の番号'], /^v-[0-9a-f]{16}$/);

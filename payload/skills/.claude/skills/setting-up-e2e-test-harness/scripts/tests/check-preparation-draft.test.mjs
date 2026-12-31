@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: check-preparation-draft.mjs が、警告がないときに 0、警告を初めて出したときに 5、直したあとも同じ警告が残るときに 6、一部が消えたときに 0、形に合わないときに 1、引数の誤りで 2 になるかと、環境.shape.shape が「許す文がない」ときに、形と警告を確かめずに 0 で shape を出すかを確かめる。
+// 目的: 決まり/順に動かす.json の行 check-preparation-draft が、警告がないときに 0、警告を初めて出したときに 5、直したあとも同じ警告が残るときに 6、一部が消えたときに 0、形に合わないときに 1、引数の誤りで 2 になるかと、環境.shape.shape が「許す文がない」ときに、形と警告を確かめずに 0 で shape を出すかを確かめる。
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の check-preparation-draft.mjs と build-preparation-info.mjs、2 つ上の assets/準備情報.json
+// 読むもの: 1 つ上の 決まり/順に動かす.json の行 check-preparation-draft と build-preparation-info.mjs、2 つ上の assets/準備情報.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -11,14 +12,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const script = path.join(here, '..', 'check-preparation-draft.mjs');
+const script = path.join(here, '..', '../../共通/scripts/shared', '順に動かす.mjs');
 const sample = JSON.parse(fs.readFileSync(path.join(here, '..', '..', 'assets', '準備情報.json'), 'utf8'));
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-preparation-draft-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+const run = (...a) => spawnSync(process.execPath, [script, 'check-preparation-draft', ...a], { encoding: 'utf8' });
 const hasTools = fs.existsSync(path.join(here, '..', '..', '.tools', 'node_modules', 'minisearch'));
 
 function setup(name, withReadme) {

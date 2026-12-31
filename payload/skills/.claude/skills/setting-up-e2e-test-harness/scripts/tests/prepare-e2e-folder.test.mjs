@@ -1,20 +1,23 @@
 #!/usr/bin/env node
-// 目的: prepare-e2e-folder.mjs が、work/.e2e/ を作り、git の除外にない行だけを追加し、--only で書く先を 1 つに絞ることを確かめる
+// 目的: prepare-e2e-workspace.mjs の prepareFolder が、work/.e2e/ を作り、git の除外にない行だけを追加し、--only で書く先を 1 つに絞ることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の prepare-e2e-folder.mjs
+// 読むもの: このテストの 1 つ上の prepare-e2e-workspace.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const script = path.join(here, '..', 'prepare-e2e-folder.mjs');
+const script = path.join(here, '..', '../../共通/scripts/shared', 'e2eを動かす.mjs');
+// 共有の 1 本を 共通/ に置いても同じ表を読むように、表のパスを渡す
+const table = path.join(here, '..', '決まり/e2eを動かす.json');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'prepare-test-'));
 const failures = [];
 const check = (name, ok, out = '') => { if (!ok) failures.push(`${name}${out ? `\n${out}` : ''}`); };
-const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+const run = (...a) => spawnSync(process.execPath, [script, table, 'prepare-e2e-folder', ...a], { encoding: 'utf8' });
 try {
   const app = path.join(tmp, 'app');
   fs.mkdirSync(app);

@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-// 目的: sample-parts.mjs が、css の外の url() と @import を消し、テンプレートのタグを「(文言)」にし、作りに当たる要素を取り出し、取り出せない引用で null と終了コード 1 になることを確かめる
+// 目的: build-html.mjs が、css の外の url() と @import を消し、テンプレートのタグを「(文言)」にし、作りに当たる要素を取り出し、取り出せない引用で null と終了コード 1 になることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の sample-parts.mjs と、assets/画面のファイルの書き方.json
+// 読むもの: 1 つ上の build-html.mjs と、../共通/assets/画面のファイルの書き方.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
+import スキル from '../../../共通/scripts/スキル.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -17,11 +18,10 @@ import { writeFixture } from '../make-sample.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'dsh-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-const run = (name, ...a) => spawnSync(process.execPath, [path.join(HERE, '..', name), ...a], { encoding: 'utf8' });
 let n = 0;
 const fixture = () => writeFixture(path.join(tmp, 'p' + (++n)));
 
-import { cleanCss, neutralizeTemplates, extractElement } from '../sample-parts.mjs';
+import { cleanCss, neutralizeTemplates, extractElement } from '../build-html.mjs';
 
 test('css の data: でない url() と @import を消し、data: の url() は残す', () => {
   const r = cleanCss('@import url("a.css");\n.a{background:url(img/a.png)}.b{background:url(data:image/png;base64,AA)}');
@@ -35,7 +35,7 @@ test('テンプレートのタグ 4 種を「(文言)」にする', { skip: AJV_
 });
 
 test('設定の JSON の「テンプレートの区切り」のすべての組で囲まれた部分を「(文言)」にする', { skip: AJV_SKIP }, () => {
-  const rules = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'assets', '画面のファイルの書き方.json'), 'utf8'));
+  const rules = JSON.parse(fs.readFileSync(スキル.part(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'assets', '画面のファイルの書き方.json')), 'utf8'));
   for (const [open, close] of rules['テンプレートの区切り']) assert.equal(neutralizeTemplates(`<p>${open} 中身 ${close}</p>`), '<p>(文言)</p>', `${open} ${close}`);
 });
 
@@ -74,9 +74,8 @@ test('作りの属性の条件と、正規表現の記号を持つクラスを�
   assert.equal(extractElement('<input type="radio">', 'input[type=text]'), null);
 });
 
-test('作りに当たる要素がない引用は null、コマンドは終了コード 1', { skip: AJV_SKIP }, () => {
+test('作りに当たる要素がない引用は null、当たる引用は要素を返す', { skip: AJV_SKIP }, () => {
   assert.equal(extractElement('{items.map(i => <Item />)}', 'button.btn'), null);
-  assert.equal(run('sample-parts.mjs', 'element', 'button.btn', '{x}').status, 1);
-  assert.equal(run('sample-parts.mjs', 'element', 'button.btn', '<button class="btn">a</button>').stdout, '<button class="btn">a</button>\n');
-  assert.equal(run('sample-parts.mjs').status, 2);
+  assert.equal(extractElement('{x}', 'button.btn'), null);
+  assert.equal(extractElement('<button class="btn">a</button>', 'button.btn').html, '<button class="btn">a</button>');
 });

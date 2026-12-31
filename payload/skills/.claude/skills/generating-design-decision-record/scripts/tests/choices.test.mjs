@@ -4,9 +4,12 @@
 // 読むもの: 1 つ上の choices.mjs
 // 書くもの: なし
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyPrevious, candidateValue, canonical, classOfSentences, fnv, hasType, kindsByGroup, selectionProblems, sha64, valuesByRole } from '../choices.mjs';
+import { applyPrevious, candidateValue, canonical, fnv, hasType, kindsByGroup, selectionProblems, sha64, valuesByRole } from '../choices.mjs';
+import { judgeSync } from '../../../共通/scripts/shared/確かめる.mjs';
+import { fileURLToPath } from 'node:url';
 
 test('型のセレクタは、前後が区切りのときだけ当たる', () => {
   assert.equal(hasType('body .a', ['body']), true);
@@ -26,8 +29,8 @@ test('候補にする値は、種類ごとの形にそろえ、変数と計算�
 });
 
 test('決まりの取り出しの結果の振り分けは、番号ごとに、規則、入れなかった決まり、決まりでないを返す', () => {
-  const m = classOfSentences({ 規則: [{ 番号: [1] }], 入れなかった決まり: [{ 番号: [2, 3] }], 決まりでない: [{ 番号: 4 }] });
-  assert.deepEqual([1, 2, 3, 4].map((n) => m.get(n)), ['規則', '入れなかった決まり', '入れなかった決まり', '決まりでない']);
+  const m = judgeSync({ rules: fileURLToPath(new URL('../決まり/決定の選択の中身.sql', import.meta.url)), inputs: { 候補: { 中身: {} }, 選択: { 中身: {} }, 表: { 中身: {} }, 取り出し: { 中身: { 1: { 規則: [{ 番号: [1] }], 入れなかった決まり: [{ 番号: [2, 3] }], 決まりでない: [{ 番号: 4 }] } } } } }).出す物.振り分け[1];
+  assert.deepEqual([1, 2, 3, 4].map((n) => m[n]), ['規則', '入れなかった決まり', '入れなかった決まり', '決まりでない']);
 });
 
 test('確かめの印は、キーの並びによらず、版は決定の候補の sha256(64 桁)で決まる', () => {

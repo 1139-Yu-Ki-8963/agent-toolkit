@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: save-judge-returns.mjs が、受け取りのファイルを返り値ごとに分けて 判定-<url か bug>-<番号>.md に番号の続きから書き、受け取りのファイルを消して 0 で終わり、返り値のない受け取りと書けない一時フォルダを 1 で、引数の誤りを 2 で断って「理由: 」「ユーザーが次にすること: 」の 2 行を出すかを確かめる
+// 目的: 決まり/返り値を書き分ける.sql が、受け取りのファイルを返り値ごとに分けて 判定-<url か bug>-<番号>.md に番号の続きから書き、受け取りのファイルを消して 0 で終わり、返り値のない受け取りと書けない一時フォルダを 1 で、引数の誤りを 2 で断って「理由: 」「ユーザーが次にすること: 」の 2 行を出すかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の save-judge-returns.mjs
+// 読むもの: このテストの 1 つ上の 決まり/返り値を書き分ける.sql
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -12,13 +13,14 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'save-judge-returns.mjs');
+const scripts = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'save-judge-returns-'));
 const locked = [];
 after(() => { for (const d of locked) fs.chmodSync(d, 0o700); fs.rmSync(tmp, { recursive: true, force: true }); });
 let n = 0;
 const dir = () => { const d = path.join(tmp, `t${++n}`); fs.mkdirSync(d); return d; };
-const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+// 呼び方: 種類:=<url か bug> 一時:=<フォルダ>。3 つ目からの引数は、そのまま渡す(呼び出しの誤りの場合)
+const run = (...a) => spawnSync(process.execPath, [path.join(scripts, '../../共通/scripts/shared', '書き出す.mjs'), path.join(scripts, '決まり/返り値を書き分ける.sql'), '--事実', 'e2e-facts.mjs', ...a.map((x, i) => (i === 0 ? `種類:=${x}` : i === 1 ? `一時:=${x}` : x))], { encoding: 'utf8' });
 const twoLines = (r, reason, next) => {
   // 標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行が続けて出ることを確かめる
   assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/m);
@@ -88,4 +90,22 @@ test('引数の誤りは 2 で、2 行を出す', () => {
     assert.equal(r.status, 2, args.join(' '));
     twoLines(r);
   }
+});
+
+test('受け取りのファイルがリンクかフォルダのときは、何も書かず何も消さずに断る', () => {
+  const d = dir();
+  const outside = dir();
+  const receipt = path.join(d, '判定-bug-受け取り.md');
+  fs.writeFileSync(path.join(outside, '外.md'), `=== 返り値 ===\n${R1}\n`);
+  fs.symlinkSync(path.join(outside, '外.md'), receipt);
+  let r = run('bug', d);
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  twoLines(r);
+  assert.deepEqual(fs.readdirSync(d), ['判定-bug-受け取り.md']);
+  assert.equal(fs.existsSync(path.join(outside, '外.md')), true);
+  fs.unlinkSync(receipt);
+  fs.mkdirSync(receipt);
+  r = run('bug', d);
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.deepEqual(fs.readdirSync(d), ['判定-bug-受け取り.md']);
 });

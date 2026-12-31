@@ -1,27 +1,23 @@
 #!/usr/bin/env node
-// 目的: check-inventory.mjs が、正しい画面の見た目の現状調査結果.json を通し、形(欄の抜けと余り、型、id の形、種類の属性、出どころ)、つながり(CSS 変数と外の読み込みの引用)、回数、引用、sha256、id と内容の番号の重なり、部品と見た理由と出どころの食い違いの違いを、同じく外れとして見つけることを確かめる
+// 目的: 決まり/調査結果の確かめ.sql が、正しい画面の見た目の現状調査結果.json を通し、形(欄の抜けと余り、型、id の形、種類の属性、出どころ)、つながり(CSS 変数と外の読み込みの引用)、回数、引用、sha256、id と内容の番号の重なり、部品と見た理由と出どころの食い違いの違いを、同じく外れとして見つけることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の check-inventory.mjs
+// 読むもの: 1 つ上の 決まり/調査結果の確かめ.sql、部品の候補の補助.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { checkAll } from '../check-inventory.mjs';
-import { renderHtml } from '../build-candidate-choices.mjs';
-import { candidateId } from '../choice-lib.mjs';
+import { candidateId, checkAll, choose, run as rule } from './部品の候補の補助.mjs';
 import { collect } from '../collect-inventory.mjs';
-import { addContentIds } from '../content-id.mjs';
-import { packInventory } from '../inventory-file.mjs';
-import { buildFindings, FINDINGS_KEY } from '../usage-table.mjs';
+import { addContentIds } from '../../../共通/scripts/content-id.mjs';
+import { packInventory } from '../../../共通/scripts/inventory-file.mjs';
+import { buildFindings, FINDINGS_KEY } from '../../../共通/scripts/usage-table.mjs';
 import { writeFixture, writeMechanismFixture } from '../make-sample.mjs';
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rdi-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const p = writeFixture(path.join(tmp, 'p'));
@@ -162,7 +158,7 @@ test('コマンドは、合うとき 0、合わないとき 1(標準エラーの
   fs.mkdirSync(dir);
   const a = inv();
   fs.writeFileSync(path.join(dir, '画面の見た目の現状調査結果.json'), text(a));
-  const run = (...x) => spawnSync(process.execPath, [path.join(HERE, '..', 'check-inventory.mjs'), ...x], { encoding: 'utf8' });
+  const run = (project, results) => rule('決まり/調査結果の確かめ.sql', '調査結果', [`プロジェクト:=${project ?? ''}`, `結果:=${results ?? ''}`]);
   assert.equal(run(p, dir).status, 0);
   a.部品[0].回数 += 1;
   fs.writeFileSync(path.join(dir, '画面の見た目の現状調査結果.json'), text(a));
@@ -198,13 +194,15 @@ test('候補が 11 件以上のときは、部品の候補の選択.html がな�
     const c = { 番号: i + 1, 名前: `div.c${i + 1}`, ファイル: 'a.js', 行: i + 1, 引用: `x${i + 1}`, 部品と見た理由: '理由' };
     return { 識別: candidateId(c), ...c };
   });
-  const run = () => spawnSync(process.execPath, [path.join(HERE, '..', 'check-inventory.mjs'), p, dir, list], { encoding: 'utf8' });
+  const run = () => rule('決まり/調査結果の確かめ.sql', '調査結果', [`プロジェクト:=${p}`, `結果:=${dir}`, `確かめた:=${list}`]);
+  const html = (count) => { fs.writeFileSync(list, JSON.stringify({ 候補: make(count), 外した候補: [] })); assert.equal(choose('HTML', list, dir).status, 0); };
   fs.writeFileSync(list, JSON.stringify({ 候補: make(10), 外した候補: [] }));
   assert.equal(run().status, 0);
   fs.writeFileSync(list, JSON.stringify({ 候補: make(11), 外した候補: [] }));
   assert.equal(run().status, 1);
-  fs.writeFileSync(path.join(dir, '部品の候補の選択.html'), renderHtml(make(12)));
+  html(12);
+  fs.writeFileSync(list, JSON.stringify({ 候補: make(11), 外した候補: [] }));
   assert.equal(run().status, 1);
-  fs.writeFileSync(path.join(dir, '部品の候補の選択.html'), renderHtml(make(11)));
+  html(11);
   assert.equal(run().status, 0);
 });

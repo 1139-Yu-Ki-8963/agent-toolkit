@@ -4,6 +4,7 @@
 // 読むもの: 環境変数 VRT_TEST_E2E_NODE_MODULES(e2e の道具を持つ node_modules のパス。ないときは、ブラウザのテストを飛ばす)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -11,13 +12,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { E2E_SKIP, makeKit } from './make-kit.mjs';
-import { buildJob, collect, pngSize } from '../run-capture.mjs';
-import { makePng, writeJson } from '../vrt-lib.mjs';
+import { buildJob, collect, pngSize } from '../見た目の差.mjs';
+import { makePng, writeJson } from '../見た目の差.mjs';
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const node = (script, args, env = {}) => spawnSync(process.execPath, [path.join(dir, script), ...args], { encoding: 'utf8', env: { ...process.env, ...env }, timeout: 600000 });
+const node = (script, args, env = {}) => spawnSync(process.execPath, [...(script.includes('shared/') ? [path.join(dir, script)] : [path.join(dir, '見た目の差.mjs'), script.replace(/\.mjs$/, '')]), ...args], { encoding: 'utf8', env: { ...process.env, ...env }, timeout: 600000 });
 
 test('buildJob は、計画の写真を回の数だけ並べ、固定の値を持つ', () => {
   const plan = { repeats: 2, captures: [{ id: 'a-1280px-light', url: '/a', width: 1280, scheme: 'light', user: 'なし', masks: ['.t'] }] };
@@ -69,7 +70,7 @@ test('run-capture.mjs は、時刻と乱数とアニメーションを持つ画�
       const work = path.join(tmp, name);
       fs.mkdirSync(work);
       writeJson(path.join(work, 'confirmed-request.json'), { repo, screens: ['/', '/clock', '/tall'], mode: '基準を作る', widths: [800], schemes: ['light', 'dark'], user: 'なし' });
-      let r = node('plan-captures.mjs', ['--tmp', work]);
+      let r = node('../../共通/scripts/shared/書き出す.mjs', ['決まり/撮影の計画.sql', `一時:=${work}`]);
       assert.equal(r.status, 0, r.stderr);
       r = node('run-capture.mjs', ['--tmp', work], { VRT_VARIANT: variant });
       assert.equal(r.status, 0, `${r.stderr}\n${r.stdout}`);

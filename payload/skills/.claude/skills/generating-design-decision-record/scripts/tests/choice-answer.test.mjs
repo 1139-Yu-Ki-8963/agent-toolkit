@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // 目的: choice-answer.mjs が、画面に埋めた関数で作った答えの文から、画面が集めた選択と同じ選択を作ることを、前の選択がないときと、前の選択を引き継いで初めの選択が初めの案と違うときで確かめ、変えた項目がない答えの文が、版と確かめの印だけを持つことと、読めない文で AnswerError になることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の choice-answer.mjs、build-choices.mjs、choices.mjs、assets/skill-output-theme.js(build-choices.mjs 経由)
+// 読むもの: 1 つ上の choice-answer.mjs、build-choices.mjs、choices.mjs、../共通/assets/skill-output-theme.js(build-choices.mjs 経由)
 // 書くもの: なし
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -13,7 +14,7 @@ import { renderHtml } from '../build-choices.mjs';
 import { applyPrevious, canonical, fnv } from '../choices.mjs';
 import { addSelectionIds } from '../read-decisions.mjs';
 
-const THEME = fs.readFileSync(new URL('../../assets/skill-output-theme.js', import.meta.url), 'utf8');
+const THEME = fs.readFileSync(new URL('../../../共通/assets/skill-output-theme.js', import.meta.url), 'utf8');
 const VERSION = 'a'.repeat(64);
 const id = (head, n) => `${head}-${String(n).repeat(16)}`;
 const token = (n) => ({ token: 'x', value: '#000', valueNumber: id('v', n), count: 1, place: null });

@@ -1,0 +1,80 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "項目の有無の一覧.json の形",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "items"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "mark",
+          "places",
+          "viewpoint",
+          "missing",
+          "heading"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "機能",
+              "入出力",
+              "条件・分岐",
+              "例外・異常系",
+              "データ",
+              "外部とのつなぎ",
+              "業務ルール",
+              "非機能",
+              "初期値・境界値",
+              "エラー処理",
+              "トレーサビリティ",
+              "部品ごとの処理",
+              "部品の間のつなぎ",
+              "単体テストの条件と期待結果"
+            ],
+            "description": "項目の名前"
+          },
+          "mark": {
+            "type": "string",
+            "enum": [
+              "○",
+              "△",
+              "×",
+              "判定できない"
+            ],
+            "description": "○△× か「判定できない」"
+          },
+          "places": {
+            "type": "string",
+            "minLength": 1,
+            "description": "書かれている箇所。なければ「なし」"
+          },
+          "viewpoint": {
+            "type": "string",
+            "minLength": 1,
+            "description": "観点の語"
+          },
+          "missing": {
+            "type": "string",
+            "minLength": 1,
+            "description": "欠けている要素。なければ「なし」"
+          },
+          "heading": {
+            "type": "string",
+            "minLength": 1,
+            "description": "章の見出し。項目の有無の一覧で項目が入る章がないときは「設計書の全体」、要らないときは「なし」"
+          }
+        }
+      },
+      "minItems": 4,
+      "description": "工程の項目ごとの値"
+    }
+  }
+}

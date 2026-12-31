@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // 目的: write-users-env.mjs が、雛形を埋めて利用者ごとの 3 行を書くか、既にある users.env を開かず、書き換えず、中の値を標準出力にも標準エラーにも出さないか、secrets/ か git の除外のファイルに書けないときに、別の方法で書かずに理由を出して 2 で終わるか、引数がないときに 2 で終わるかを確かめる。
 // 引数: なし
-// 読むもの: 1 つ上の scripts/write-users-env.mjs、スキルの assets/users.env.template と、load-ajv.mjs が読む Ajv 一式
+// 読むもの: 1 つ上の scripts/write-users-env.mjs、スキルの assets/users.env.template と、確かめる.mjs が読む Ajv 一式
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -12,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { fillTemplate } from '../write-users-env.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));

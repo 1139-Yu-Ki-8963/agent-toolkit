@@ -1,22 +1,24 @@
 #!/usr/bin/env node
-// 目的: 選ぶ画面と選択のファイルが共に使う部品(値の使いみちと段の判定(表は assets/値の使いみちの表.json、判定は usage-table.mjs)、作り、決定の候補の組み立て(画面の測定を持つ結果では、画面で測った値の候補と、部品の使いみちごとの画面に出た見た目の選びも持つ)、選択の確かめの印、選択の確かめ)。build-choices.mjs、find-choices.mjs、write-decisions.mjs が読み込んで使う
+// 目的: 選ぶ画面と選択のファイルが共に使う部品(値の使いみちと段の判定(表は ../共通/assets/値の使いみちの表.json、判定は usage-table.mjs)、作り、決定の候補の組み立て(画面の測定を持つ結果では、画面で測った値の候補と、部品の使いみちごとの画面に出た見た目の選びも持つ)、選択の確かめの印、選択の確かめ)。build-choices.mjs、find-choices.mjs、write-decisions.mjs が読み込んで使う
 // 引数: なし(部品。実行しない)
-// 読むもの: buildCandidates が <一時フォルダのパス>/振り分け-<番号>.json と 食い違い.json、references/ の 文の振り分け.schema.json と 食い違い.schema.json(check-data.mjs 経由)、引数で渡した画面の見た目の現状調査結果、DESIGN.md の本文、決定の記録の本文、assets/値の使いみちの表.json(usage-table.mjs 経由)
+// 読むもの: buildCandidates が <一時フォルダのパス>/振り分け-<番号>.json と 食い違い.json、references/ の 文の振り分け.schema.json と 食い違い.schema.json(read-decisions.mjs 経由)、引数で渡した画面の見た目の現状調査結果、DESIGN.md の本文、決定の記録の本文、../共通/assets/値の使いみちの表.json(usage-table.mjs 経由)
 // 書くもの: なし
 // 終了コード: なし(読めないときは例外を投げる)
+import スキル from '../../共通/scripts/スキル.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { FORMS, readChecked } from './check-data.mjs';
-import { buildName, parseDecisions } from './read-decisions.mjs';
+import { buildName, parseDecisions, readTemp } from './read-decisions.mjs';
 import ruleDocument from './read-rule-document.js';
-import { SECTIONS } from './check-extracted-rules.mjs';
-import { buildFindings, candidateValue, FINDINGS_KEY, hasType, isDecided, isScaleDecided, order, pickScale, reasonOfScale, reasonOfUsage, same, SCALES, USAGES, valuesOf } from './usage-table.mjs';
+import { buildFindings, candidateValue, FINDINGS_KEY, hasType, isDecided, isScaleDecided, order, pickScale, reasonOfMeasured, reasonOfScale, reasonOfUsage, same, SCALES, USAGES, valuesOf } from '../../共通/scripts/usage-table.mjs';
 import { isMeasured, looksOf, rankValuesWithScreen, sourcesOf, valuesWithScreen } from './screen-values.mjs';
+import { judgeSync } from '../../共通/scripts/shared/確かめる.mjs';
+
+const SECTIONS = ['Colors', 'Typography', 'Layout', 'Elevation & Depth', 'Shapes', 'Motion', 'Components', 'Accessibility'];
 
 const { quoteText } = ruleDocument;
 
-// 値の使いみちと段の一覧は、assets/値の使いみちの表.json が持ち、usage-table.mjs が読む(調べるスキルと同じ写し)。ここに一覧を持たない。
+// 値の使いみちと段の一覧は、../共通/assets/値の使いみちの表.json が持ち、usage-table.mjs が読む(調べるスキルと同じ写し)。ここに一覧を持たない。
 export { candidateValue, hasType };
 const MAX_CANDIDATES = 5;
 
@@ -39,12 +41,7 @@ export const CONFLICTS_NAME = '食い違い.json';
 export function readClasses(tmp) {
   // 名前の番号だけを取り出し、10 が 2 より先に来ないように、数の順に並べる
   const numbers = fs.readdirSync(tmp).map((f) => f.match(/^振り分け-(\d+)\.json$/)?.[1]).filter(Boolean).map(Number).sort((a, b) => a - b);
-  return new Map(numbers.map((n) => [n, readChecked(path.join(tmp, `振り分け-${n}.json`), FORMS.classes)['文']]));
-}
-
-// 表で規則になった文の「<文書の番号>:<候補の番号>」。
-export function ruleKeys(classes) {
-  return new Set([...classes].flatMap(([n, list]) => list.filter((c) => CHOICE.get(c['案'])?.kind === '規則').map((c) => `${n}:${c['番号']}`)));
+  return new Map(numbers.map((n) => [n, readTemp('文の振り分け', path.join(tmp, `振り分け-${n}.json`))['文']]));
 }
 
 // 食い違う組で採らなかった文と、決定の記録に残す理由。
@@ -136,10 +133,7 @@ function roleChoice(inventory, usage, findings) {
 
 // 推奨なしの理由。調査の結果の見つかり方の判定が「画面で測った(…)」のときは、見立てがないので、画面で測った要素を入れた場所の数から書く。
 function reasonOfUsageMeasured(usage, finding, ranked) {
-  if (!String(finding?.['判定'] ?? '').startsWith('画面で測った')) return reasonOfUsage(usage, finding);
-  const top = ranked[0]?.hits ?? 0;
-  const head = top < 2 ? `この使いみちらしい使われ方(${usage['使われ方の呼び名']})が、画面で測った要素を入れても 2 か所未満` : `この使いみちらしい使われ方(${usage['使われ方の呼び名']})の場所の数が、画面で測った要素を入れても、1 番多い値と 2 番目の値で同じ`;
-  return `${head}。(調査の結果の「${FINDINGS_KEY}」の判定: ${finding['判定']})`;
+  return reasonOfMeasured(usage, finding, ranked[0]?.hits ?? 0) ?? reasonOfUsage(usage, finding);
 }
 
 // 段の選び。推奨は、値が段の名前の数だけそろい、すべての値が 2 か所以上にあるとき(usage-table.mjs の isScaleDecided)。
@@ -256,7 +250,7 @@ export function buildCandidates({ inventory, recordText, tmp }) {
       s.ref = n === 1 ? s.text : `${s.text}␞${n}`;
     }
     const f = path.join(tmp, CONFLICTS_NAME);
-    if (fs.existsSync(f)) conflicts = readChecked(f, FORMS.conflicts)['組'].map((p, i) => ({ id: String(i + 1), keys: p['文'], why: p['理由'] }));
+    if (fs.existsSync(f)) conflicts = readTemp('食い違い', f)['組'].map((p, i) => ({ id: String(i + 1), keys: p['文'], why: p['理由'] }));
   }
   const kept = {
     values: decided.values.filter((d) => !values.some((c) => c.from.includes(d.id))).map((d) => `${d.id}: ${d.role}(${d.token}) ${d.value}`),
@@ -272,14 +266,6 @@ export function buildCandidates({ inventory, recordText, tmp }) {
       return { ...l, initial: old && l.options.some((o) => o.id === old['見た目の番号']) ? old['見た目の番号'] : l.initial, from: old ? `決定の記録 ${old['決定の番号']}` : '画面の見た目の現状調査結果の回数' };
     });
   }
-  return out;
-}
-
-// 決まりの取り出しの結果の JSON の、候補の番号ごとの振り分け。
-export function classOfSentences(result) {
-  const out = new Map();
-  for (const r of result['決まりでない'] ?? []) out.set(r['番号'], '決まりでない');
-  for (const k of ['入れなかった決まり', '規則']) for (const r of result[k] ?? []) for (const n of r['番号'] ?? []) out.set(n, k);
   return out;
 }
 
@@ -306,61 +292,6 @@ export function fnv(s) {
   return ('00000000' + h.toString(16)).slice(-8);
 }
 
-// 選択の中身の誤りの 1 件ごとに、直す文か値の名前を返す。
-export function targetsOf(candidates, problems) {
-  const text = new Map((candidates.sentences ?? []).map((s) => [s.key, s.text]));
-  return problems.flatMap((p) => {
-    let m;
-    // 誤りの文の頭の形(文、値、まとまり、見た目、組)ごとに、直す所の番号を取り出す
-    if ((m = p.match(/^(?:文|食い違う組 \d+ で採る文) (\d+:\d+)/))) return [`文「${text.get(m[1])}」`];
-    if ((m = p.match(/^値 (\S+) の選び/)) || (m = p.match(/^(\S+) の値に/))) return [`値 ${m[1]}`];
-    if ((m = p.match(/^(g-[0-9a-f]{16})/))) return [`部品のまとまり ${m[1]}`];
-    if ((m = p.match(/^画面に出た見た目 (\S+)/))) return [`画面に出た見た目 ${m[1]}`];
-    if ((m = p.match(/^(食い違う組 \d+)/))) return [m[1]];
-    return [];
-  });
-}
-
-// 選択の中身の誤りの一覧。0 件なら、決定の記録を書ける。形(欄の抜け、型、番号の書式、選択肢)は、形のファイルが確かめるので、ここでは、決定の候補との食い違いだけを見る。
-export function selectionProblems(candidates, sel) {
-  const out = [];
-  const values = new Map(candidates.values.map((v) => [v.key, v]));
-  for (const [key, numbers] of valuesByRole(sel)) {
-    const candidate = values.get(key) && candidateOf(values.get(key), numbers);
-    if (!candidate) { out.push(`値 ${key} の選び ${JSON.stringify(numbers)} が、値の内容の番号の候補にない`); continue; }
-    // DESIGN.md のコードの文字の中に書くと形が崩れる、逆引用符と改行を見つける
-    for (const t of candidate.tokens) if (/[`\n]/.test(t.value)) out.push(`${t.token} の値に逆引用符か改行があり、DESIGN.md に書けない`);
-  }
-  const kindsOfGroups = kindsByGroup(sel);
-  for (const g of candidates.parts) {
-    const kinds = kindsOfGroups.get(g.id) ?? new Map();
-    for (const v of g.variants) {
-      if (!KINDS.includes(kinds.get(v.id))) out.push(`${g.id} の作り ${v.build} の区分がない`);
-    }
-    const adopted = g.variants.filter((v) => kinds.get(v.id) && kinds.get(v.id) !== '使わない');
-    if (adopted.length > 0 && !adopted.some((v) => kinds.get(v.id) === '基本')) out.push(`${g.id} に基本の作りがない(基本を選ぶか、すべて使わないにする)`);
-  }
-  for (const s of candidates.sentences) {
-    const c = CHOICE.get(sel['文']?.[s.key]);
-    if (!c) out.push(`文 ${s.key} の振り分けがない`);
-    else if (s.strong && c.kind === '決まりでない') out.push(`文 ${s.key} は強さの語を持つので、決まりでないにできない`);
-  }
-  // 決まりの対象は、決まりの対象が分からない文にだけ、人が書き入れる。
-  const blank = new Set(candidates.sentences.filter((s) => !s.target).map((s) => s.key));
-  for (const key of Object.keys(sel['決まりの対象'] ?? {})) if (!blank.has(key)) out.push(`決まりの対象 ${key} が、決まりの対象が分からない文の番号にない`);
-  // 画面に出た見た目は、候補の使いみちごとに、候補の見た目の番号か使わない(null)を 1 件ずつ選ぶ。
-  const looks = sel['画面に出た見た目'] ?? [];
-  for (const l of candidates.looks ?? []) {
-    const picked = looks.filter((e) => e['使いみち'] === l.use);
-    if (picked.length !== 1) out.push(`画面に出た見た目 ${l.use} の選びが、${picked.length} 件ある(1 件にする)`);
-    else if (picked[0]['見た目の番号'] !== null && !l.options.some((o) => o.id === picked[0]['見た目の番号'])) out.push(`画面に出た見た目 ${l.use} の選び ${picked[0]['見た目の番号']} が、見た目の番号の候補にない`);
-  }
-  for (const e of looks) if (!(candidates.looks ?? []).some((l) => l.use === e['使いみち'])) out.push(`画面に出た見た目 ${e['使いみち']} が、候補にない使いみち`);
-  const rejected = rejectedOf(candidates, sel);
-  for (const pair of candidates.conflicts ?? []) {
-    const adopted = sel['食い違い']?.[pair.id];
-    if (!pair.keys.includes(adopted)) out.push(`食い違う組 ${pair.id} で、どちらの文を採るかが選ばれていない`);
-    else if (!rejected.has(adopted) && CHOICE.get(sel['文']?.[adopted])?.kind !== '規則') out.push(`食い違う組 ${pair.id} で採る文 ${adopted} が、規則になっていない`);
-  }
-  return out;
-}
+// 選択の中身の外れの一覧(理由は外れの文、場所は直す文か値の名前)。0 件なら、決定の記録を書ける。合否と文は 決まり/決定の選択の中身.sql が決める。形(欄の抜け、型、番号の書式、選択肢)は、形のファイルが確かめる。tmp を渡すと、一時フォルダの決まりの取り出しの結果の振り分けが、選択と同じかも見る
+export const selectionFaults = (candidates, sel, tmp, { 版, 印, 承認 } = {}) => judgeSync({ rules: path.join(import.meta.dirname, '決まり/決定の選択の中身.sql'), inputs: { 候補: { 中身: candidates }, 選択: { 中身: sel }, 表: { 中身: { 振り分け: [...CHOICE], 区分: KINDS } }, ...(tmp === undefined ? {} : { 一時: { 値: tmp }, スキル: { 値: path.join(import.meta.dirname, '..') } }), ...(版 === undefined ? {} : { 版: { 値: 版 }, 印: { 値: 印 } }), ...(承認 === undefined ? {} : { 承認: { 中身: 承認 } }) } }).問題;
+export const selectionProblems = (candidates, sel) => selectionFaults(candidates, sel).map((p) => p.理由);

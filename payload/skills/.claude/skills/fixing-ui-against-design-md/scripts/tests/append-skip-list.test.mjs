@@ -4,8 +4,9 @@
 // 読むもの: このテストの 1 つ上の append-skip-list.mjs と、sarif-fixture.jsと、.tools/node_modules の Ajv 一式(ajv-skip.mjs が、あるかを見る)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -15,7 +16,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const require = createRequire(import.meta.url);
-const { toSarif, makeProject, legacyItem, fileQuote } = require('./sarif-fixture.js');
+const { toSarif, makeProject, legacyItem, fileQuote } = require('../../../共通/scripts/tests/sarif-fixture.js');
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'append-skip-list.mjs');
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'append-skip-list-')));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));

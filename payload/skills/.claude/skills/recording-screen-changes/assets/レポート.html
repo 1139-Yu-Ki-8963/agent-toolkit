@@ -1,0 +1,35 @@
+<!doctype html>{{~}}
+<html lang="ja">{{~}}
+<head>{{~}}
+<meta charset="utf-8">{{~}}
+<meta name="viewport" content="width=device-width,initial-scale=1">{{~}}
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">{{~}}
+<title>作業の前後のレポート</title>{{~}}
+<style>{{~}}
+{{{style}}}</style>{{~}}
+<script>{{~}}
+{{{themeJs}}}</script>{{~}}
+</head>{{~}}
+<body>{{~}}
+<header>{{~}}
+<div>{{~}}
+<h1>作業の前後のレポート</h1>{{~}}
+<div class="times"><span>作業の前 {{before}}</span><span>作業の後 {{after}}</span></div>{{~}}
+</div>{{~}}
+<div class="counts"><span>変わった画面 {{changed}}</span><span>比べられない画面 {{unknown}}</span><span>変わらない画面 {{same}}</span></div>{{~}}
+</header>{{~}}
+{{#stale}}<p class="warn">直しが画面に反映されていない疑いがあります。変わった画面が 1 つもありません。</p>{{~}}{{/stale}}
+{{#unplaced}}
+  <details class="unplaced" open><summary>撮った画面にない修正 {{count}} 件</summary>
+  {{#groups}}<h3>{{#noPath}}画面が決まらない修正{{/noPath}}{{^noPath}}{{path}}(撮っていない画面){{/noPath}}</h3><ul>
+  {{#fixes}}<li>{{#plain}}{{text}}{{/plain}}{{^plain}}<b>番号 {{{no}}}</b> {{text}}{{#files}}<small>{{files}}</small>{{/files}}{{/plain}}</li>{{/fixes}}</ul>{{/groups}}
+  </details>{{~}}
+{{/unplaced}}
+<div class="layout"><nav></nav><main></main></div>{{~}}
+<dialog id="zoom"></dialog>{{~}}
+<dialog id="detail"></dialog>{{~}}
+<script type="application/json" id="data">{"result":{{{dataJson}}},"images":{{{imagesJson}}}}</script>{{~}}
+<script>{{~}}
+{{{script}}}</script>{{~}}
+</body>{{~}}
+</html>{{~}}

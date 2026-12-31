@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "手順の進め方の値の形",
-  "description": "next.mjs が一時フォルダの 手順の進め方の値.json に書き、次の呼び出しで読む、step の間で受け渡す値。値は、その値を決める step を行うまでないので、必須の欄はない。確定した入力と同じ名前の値は、--set で渡したときだけ持ち、確定した入力の値の代わりに使う。",
+  "description": "共通/scripts/shared/順に動かす.mjs が一時フォルダの 手順の進め方の値.json に書き、次の呼び出しで読む、step の間で受け渡す値。値は、その値を決める step を行うまでないので、必須の欄はない。確定した入力と同じ名前の値は、--set で渡したときだけ持ち、確定した入力の値の代わりに使う。",
   "type": "object",
   "additionalProperties": false,
   "required": [],

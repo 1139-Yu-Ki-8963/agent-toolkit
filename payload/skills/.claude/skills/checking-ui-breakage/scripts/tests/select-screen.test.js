@@ -1,17 +1,18 @@
 #!/usr/bin/env node
 // 目的: select-screen.js が、崩れの指摘の一覧から、選ぶ画面の項目(番号、呼び名、候補、勧め、小さな絵、直さないと決めた理由)を作り、調べ直しの HTML を 1 ファイルで書き出すことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ../select-screen.js、../../assets/report.css、../../assets/report.html
+// 読むもの: ../recheck.js、../../assets/report.css、../../assets/report.html
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { fixRequestOf, pageOf, screenOf } = require('../select-screen.js');
-const { breakListVersion, splitCandidates } = require('../parse-reply.js');
+const { fixRequestOf, pageOf, screenOf } = require('../recheck.js');
+const { breakListVersion, splitCandidates } = require('../../../共通/scripts/parse-reply.js');
 
 const one = (number, more) => ({ message: { text: '名前が切れる' }, partialFingerprints: { 'uiBreakage/v1': 'print-' + number }, locations: [], properties: Object.assign({ number, 呼び名: '直すところ ' + number, 重さ: '高い', 要素: '名前の欄', 実際の表示: '末尾が切れる', after_look: '全部読める', 直し方: '折り返す', decision_needed: false, 候補: '', 勧め: '' }, more) });
 

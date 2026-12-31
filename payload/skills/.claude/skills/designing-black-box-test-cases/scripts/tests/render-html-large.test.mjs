@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // 目的: render-html.js が、テストケース 1,500 件とシナリオ 150 件(30 業務、6 ドメイン)を持つ架空のテストケースの JSON から書いた HTML が、幅 1280px で、開くまでと、業務で絞り込む操作と、モーダルを開く操作が、それぞれ 2 秒以内に終わるかを確かめる。
 // 引数: なし(node --test で実行する)
-// 読むもの: ../render-html.js、../check-scenarios-json.js、../check-test-cases-json.js、./scenario-fixtures.js、./visual-check.mjs
+// 読むもの: ../render-html.js、../check-scenarios-json.js、../shared/テストケース.sql、./scenario-fixtures.js、./visual-check.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて合格か、ブラウザを起動できないので飛ばした(飛ばしたことは標準出力に「飛ばした」と出す)。0 でないときは不合格がある
 // 流し方: node --test scripts/tests/render-html-large.test.mjs(ブラウザの起動はサンドボックスの外で行う。NODE_PATH に playwright の置き場を入れる)
+import '../../../共通/scripts/tests/テストの準備.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -19,9 +20,9 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const skill = path.join(here, '..', '..');
 const require = createRequire(import.meta.url);
 const { scenarioJson, withCases } = require('./scenario-fixtures.js');
-const { validate: validateScenarios } = require('../check-scenarios-json.js');
+const { validate: validateScenarios } = require('./呼び方.mjs');
 const { refreshIdentities, refreshScenarioIdentities } = require('./enrich-fixtures.js');
-const { validate: validateCases } = require('../check-test-cases-json.js');
+const { validate: validateCases } = require('./テストケースの確かめ.js');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'render-large-'));
 const pw = loadPlaywright();
 let browser = null;
@@ -85,7 +86,7 @@ test('幅 1280px で、開くまでと、業務で絞り込む操作と、モー
   const j = path.join(tmp, 'テストケース-結合.json');
   fs.writeFileSync(j, JSON.stringify(J));
   const out = path.join(tmp, 'テスト仕様書-結合.html');
-  const r = spawnSync(process.execPath, [path.join(skill, 'scripts', 'render-html.js'), j, out], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [path.join(skill, 'scripts', '../../共通/scripts/shared/HTMLを作る.mjs'), path.join(skill, 'scripts', 'shared/テスト仕様書/画面.json'), j, out], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const t0 = Date.now();

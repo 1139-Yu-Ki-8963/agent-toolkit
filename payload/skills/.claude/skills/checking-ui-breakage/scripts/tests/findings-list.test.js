@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // 目的: findings-list.js のテスト。崩れの基準の文書の表が、点検のスクリプトが決める崩れの種類と重さと 1 対 1 で合うか、指紋が種類と要素だけで決まるか、ログインの値と行の値が一覧に出ず、材料を戻すと元の記入と同じ値になるかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ../findings-list.js、../measure-breaks.js、../../references/崩れの基準.md
+// 読むもの: ../findings-list.js、../measure-breaks.js、../../../共通/references/崩れの基準.md
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
@@ -14,7 +15,7 @@ const F = require('../findings-list.js');
 const { KINDS } = require('../measure-breaks.js');
 
 test('崩れの基準の表は、点検のスクリプトが決める種類と重さを、同じ順で持つ', () => {
-  const text = fs.readFileSync(path.join(__dirname, '..', '..', 'references', '崩れの基準.md'), 'utf8');
+  const text = fs.readFileSync(path.join(__dirname, '..', '..', '..', '共通', 'references', '崩れの基準.md'), 'utf8');
   const part = text.slice(text.indexOf('## 崩れの種類'), text.indexOf('## 重さ'));
   const rows = part.split('\n').filter((l) => l.startsWith('| ')).slice(1).map((l) => l.split('|').slice(1, 3).map((c) => c.trim()));
   assert.deepEqual(rows, KINDS);

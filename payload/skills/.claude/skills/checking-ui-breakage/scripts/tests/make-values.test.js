@@ -6,6 +6,7 @@
 // 終了コード: 0 はすべて合格、1 は不合格あり
 // 使い方: node make-values.test.js(終了コード 0 はすべて合格、1 は不合格あり)
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');

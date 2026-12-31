@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // 目的: make-sample.mjs が、見本のフォルダに users.env とユーザーがすること.txt を書き、2 回流して同じ中身になるかと、引数がないときに 2 で終わるか、途中のスクリプトが止まったときと、見本のフォルダに書けないときに、一時フォルダを消して 2 で終わるか、一時フォルダを作れないときに 2 で終わるかを確かめる。
 // 引数: なし
-// 読むもの: 1 つ上の scripts/make-sample.mjs と、load-ajv.mjs が読む Ajv 一式
+// 読むもの: 1 つ上の scripts/make-sample.mjs と、確かめる.mjs が読む Ajv 一式
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -11,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 // Ajv を使うスクリプトを通るので、Ajv 一式がそろわないときは飛ばす
 test('make-sample.mjs の動き', { skip: AJV_SKIP }, () => {

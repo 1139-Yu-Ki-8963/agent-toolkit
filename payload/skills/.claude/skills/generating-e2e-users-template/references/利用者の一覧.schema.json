@@ -1,6 +1,6 @@
 {
   "title": "利用者の一覧の JSON の形",
-  "description": "step 3-6 で check-users.mjs が書く、確かめに合った利用者の一覧。declared は、宣言したファイルがないときに null とし、password は、パスワードを見る行がリポジトリにないときに null とする。",
+  "description": "step 3-6 で 決まり/check-users.sql が書く、確かめに合った利用者の一覧。declared は、宣言したファイルがないときに null とし、password は、パスワードを見る行がリポジトリにないときに null とする。",
   "type": "object",
   "additionalProperties": false,
   "required": [

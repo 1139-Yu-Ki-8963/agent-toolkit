@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: build-report.mjs が、見本の JSON から雛形の差し込み位置をすべて埋めた HTML を書き、特殊文字を逃がし、足りない入力で 1 か 2 で終わるかを確かめる。
+// 目的: 決まり/報告.sql が、見本の JSON から雛形の差し込み位置をすべて埋めた HTML を書き、特殊文字を逃がし、足りない入力で 1 か 2 で終わるかを確かめる。
 // 引数: なし
 // 読むもの: scripts/tests/build-report-fixture/report.json、assets/report-template.html、samples/textlint.html
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -12,11 +13,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const script = path.join(here, '..', 'build-report.mjs');
+const script = path.join(here, '..', '../../共通/scripts/shared', '書き出す.mjs');
 const fixture = path.join(here, 'build-report-fixture', 'report.json');
 const sample = path.join(here, '..', '..', 'samples', 'textlint.html');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'build-report-'));
-const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
+const run = (input, out) => spawnSync(process.execPath, [script, '決まり/報告.sql', ...(input ? [`報告=${input}`] : []), ...(out ? [`出力:=${out}`] : [])], { encoding: 'utf8' });
 try {
   const out = path.join(tmp, 'sub', 'report.html');
   const ok = run(fixture, out);

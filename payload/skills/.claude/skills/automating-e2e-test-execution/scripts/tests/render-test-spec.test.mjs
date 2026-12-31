@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: render-test-spec.mjs が、結果入りのテストケースの JSON から reports/テスト仕様書-<工程>-<番号>.html を render-html.js で書き(番号は JSON の名前の番号)、同じ名前の HTML を上書きせず、失敗と呼び出しの誤りを断るかを確かめる。本物の render-html.js と、差し替えた偽の render-html.js の両方で確かめる
+// 目的: 決まり/順に動かす.json の行 render-test-spec が、結果入りのテストケースの JSON から reports/テスト仕様書-<工程>-<番号>.html を HTMLを作る.mjs で書き(番号は JSON の名前の番号)、同じ名前の HTML を上書きせず、失敗と呼び出しの誤りを断るかを確かめる。本物の HTMLを作る.mjs と、差し替えた偽の HTMLを作る.mjs の両方で確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の render-test-spec.mjs と render-html.js と check-test-cases-json.js
+// 読むもの: このテストの 1 つ上の決まり/順に動かす.json と shared/HTMLを作る.mjs と shared/テストケース.sql
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -13,7 +14,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { writeCaseSet } from './case-fixture.mjs';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'render-test-spec.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', '順に動かす.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'render-test-spec-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const ROW = '| TC-001 | 画面：注文の一覧 | 観点 | こと | 技法 | だれ: 店員。画面: 注文の一覧(/orders)。データ: 注文が 1 件ある。 | なし | 値 | 1. 押す。 | 1. 出る。 |  |  |  |  |  |';
@@ -28,11 +29,11 @@ function setup(num = 1) {
   fs.writeFileSync(path.join(e2e, json), JSON.stringify(obj));
   return { e2e, json };
 }
-const run = (cwd, env, ...a) => spawnSync(process.execPath, [script, ...a], { cwd, encoding: 'utf8', env: { ...process.env, ...env } });
+const run = (cwd, env, ...a) => spawnSync(process.execPath, [script, 'render-test-spec', ...a], { cwd, encoding: 'utf8', env: { ...process.env, ...env } });
 // 中止のときの「理由: 」と「ユーザーが次にすること: 」の連続する 2 行を見分ける
 const twoLines = (r) => assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/m);
 
-test('本物の render-html.js で、reports/テスト仕様書-<工程>-<番号>.html を書き、1 行目に相対パスを出す', () => {
+test('本物の HTMLを作る.mjs で、reports/テスト仕様書-<工程>-<番号>.html を書き、1 行目に相対パスを出す', () => {
   const { e2e, json } = setup(3);
   const r = run(e2e, {}, '結合', json);
   assert.equal(r.status, 0, r.stderr);
@@ -54,10 +55,10 @@ test('同じ名前の HTML があるときは、上書きせずに 1 で止ま�
   assert.equal(fs.readFileSync(path.join(e2e, 'reports/テスト仕様書-結合-1.html'), 'utf8'), '前の HTML');
 });
 
-test('環境変数で差し替えた render-html.js を、JSON のパスと HTML のパスの順の引数で呼ぶ。失敗と空の出力は 1', () => {
+test('環境変数で差し替えた HTMLを作る.mjs を、画面の定義と JSON のパスと HTML のパスの順の引数で呼ぶ。失敗と空の出力は 1', () => {
   const { e2e, json } = setup(2);
   const fake = path.join(tmp, 'fake-render.js');
-  fs.writeFileSync(fake, "require('fs').writeFileSync(process.argv[3], '<html>' + process.argv[2] + '</html>');\n");
+  fs.writeFileSync(fake, "require('fs').writeFileSync(process.argv[4], '<html>' + process.argv[3] + '</html>');\n");
   let r = run(e2e, { AUTOMATING_E2E_TEST_EXECUTION_RENDER_HTML: fake }, '結合', json);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(fs.readFileSync(path.join(e2e, 'reports/テスト仕様書-結合-2.html'), 'utf8'), `<html>${json}</html>`);
@@ -66,7 +67,7 @@ test('環境変数で差し替えた render-html.js を、JSON のパスと HTML
   r = run(e2e, { AUTOMATING_E2E_TEST_EXECUTION_RENDER_HTML: fake }, '結合', json);
   assert.equal(r.status, 1);
   twoLines(r);
-  fs.writeFileSync(fake, "require('fs').writeFileSync(process.argv[3], '');\n");
+  fs.writeFileSync(fake, "require('fs').writeFileSync(process.argv[4], '');\n");
   fs.rmSync(path.join(e2e, 'reports/テスト仕様書-結合-2.html'), { force: true });
   r = run(e2e, { AUTOMATING_E2E_TEST_EXECUTION_RENDER_HTML: fake }, '結合', json);
   assert.equal(r.status, 1);

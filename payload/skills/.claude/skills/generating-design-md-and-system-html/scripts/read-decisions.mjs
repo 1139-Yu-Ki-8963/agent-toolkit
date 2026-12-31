@@ -1,19 +1,22 @@
 #!/usr/bin/env node
-// 目的: build-design-md.mjs、build-html.mjs、check-html.mjs が使う部品として、DESIGN.mdの決定の記録.json の項目「値」と項目「部品」と、画面で測った見た目を使うと選んだ記録だけが持つ項目「画面に出た部品の見た目」を読み、値の決定(決定の番号、値の使いみち、トークンの名前、値、値の内容の番号、根拠、使われた回数、決めた日)と、部品の決定(決定の番号、タグ、まとまりの内容の番号、作り(部品の内容の番号を持つ)、根拠、決めた日)にし、画面の見た目の現状調査結果があるときは、まとまりの内容の番号から通し番号(G001)を引く。形の確かめは、check-inputs.mjs が先に行う
+// 目的: build-design-md.mjs、build-html.mjs が使う部品として、DESIGN.mdの決定の記録.json の項目「値」と項目「部品」と、画面で測った見た目を使うと選んだ記録だけが持つ項目「画面に出た部品の見た目」を読み、値の決定(決定の番号、値の使いみち、トークンの名前、値、値の内容の番号、根拠、使われた回数、決めた日)と、部品の決定(決定の番号、タグ、まとまりの内容の番号、作り(部品の内容の番号を持つ)、根拠、決めた日)にし、画面の見た目の現状調査結果があるときは、まとまりの内容の番号から通し番号(G001)を引く。形の確かめは、check-inputs.mjs が先に行う
 // 引数: "<決定の記録.json のパス>"(標準出力に JSON)
 // 読むもの: <決定の記録.json のパス>
 // 書くもの: なし(標準出力だけ)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は出した。2 は呼び出しの誤りか、読めない
+import スキル from '../../共通/scripts/スキル.js';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { fillRecordIds } from './record-ids.mjs';
+import { fillRecordIds } from '../../共通/scripts/record-ids.mjs';
+import { judgeSync } from '../../共通/scripts/shared/確かめる.mjs';
+import { buildName } from '../../共通/scripts/build-name.mjs';
+import { 止まる文 } from '../../共通/scripts/shared/止まる文.mjs';
+import { 直接か } from '../../共通/scripts/shared/動作を選ぶ.mjs';
 
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 
 // 作りの名前。種類の属性を持つ作りは「タグ[type=値].クラス.クラス」、持たない作りは「タグ.クラス.クラス」。
-export function buildName({ tag, attr, classes }) {
-  return `${String(tag).toLowerCase()}${attr === null || attr === undefined || attr === '' ? '' : `[type=${attr}]`}${(classes ?? []).map((c) => `.${c}`).join('')}`;
-}
+export { buildName };
 
 // 作りの名前から、タグと種類の属性とクラスを読む(構造を持たない作りに使う)。
 export function parseBuildName(name) {
@@ -68,14 +71,20 @@ export const compareGroups = (a, b) => groupRank(a) - groupRank(b) || (a < b ? -
 
 // 決定の記録の本文(JSON の文字列。形の確かめ済み)から、値の決定と部品の決定を読む。inventory(画面の見た目の現状調査結果の中身)があるときは、部品の決定の group を通し番号にする。JSON として読めないときは、problems に挙げる。
 export function parseDecisions(text, inventory = null) {
-  let json;
-  try { json = JSON.parse(text); } catch (e) { return { values: [], parts: [], looks: [], problems: [`JSON として読めない(${String(e.message).split('\n')[0]})`] }; }
-  if (!isObject(json)) return { values: [], parts: [], looks: [], problems: ['決定の記録が、JSON の組(オブジェクト)でない'] };
-  return { ...withGroupNumbers(readDecisionItems(json), inventory), problems: [] };
+  let json, said = '';
+  let 読めた = true;
+  try { json = JSON.parse(text); } catch (e) { 読めた = false; said = String(e.message).split('\n')[0]; }
+  // 読めた値を使うかと、使わないときの文は、決まり/入力の確かめ.sql が決める。誤りの文は SQL を通すと字が変わることがあるので、{文} の所にここで入れる
+  const none = { 値: '' };
+  const 本文 = { 中身: { 読めた, 型: Array.isArray(json) ? 'array' : json === null ? 'null' : typeof json } };
+  const { 出す物 } = judgeSync({ rules: fileURLToPath(new URL('./決まり/入力の確かめ.sql', import.meta.url)), inputs: { 段: { 値: '本文' }, プロジェクト: none, 形の道: none, 決め直す: none, 調べ直す: none, 測り直す: none, 本文 } });
+  const problems = 出す物.本文.map((p) => p.replace('{文}', () => said));
+  if (problems.length) return { values: [], parts: [], looks: [], problems };
+  return { ...withGroupNumbers(readDecisionItems(json), inventory), problems };
 }
 
 function main(argv) {
-  const stop = (reason, next) => { process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${next}\n`); return 2; };
+  const stop = (reason, next) => { process.stderr.write(`${止まる文(reason, next)}\n`); return 2; };
   if (argv.length !== 1) return stop('read-decisions.mjs の引数が 1 つでない。', 'node "<SKILL.md があるフォルダ>/scripts/read-decisions.mjs" "<決定の記録.json のパス>" の形で、もう一度実行する。');
   let text;
   try { text = fs.readFileSync(argv[0], 'utf8'); } catch (e) { return stop(`決定の記録 ${argv[0]} を読めない(${e.code ?? e.message})`, 'ファイルのパスと権限を確かめてから、もう一度実行する。'); }
@@ -83,4 +92,4 @@ function main(argv) {
   return 0;
 }
 
-if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));
+if (直接か(import.meta.url)) process.exitCode = main(process.argv.slice(2));

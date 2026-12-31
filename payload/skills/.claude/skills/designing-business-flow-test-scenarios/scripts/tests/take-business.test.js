@@ -1,16 +1,17 @@
 #!/usr/bin/env node
-// 目的: take-business.js が、決まりの表のとおりに、業務を「<名前>の業務フロー」の見出しから、ドメインを「<名前>ドメイン」の見出しか共通のフォルダより下のフォルダの名前から取り、取れないときは取れた=false を返すことを確かめる。
+// 目的: check-scenarios.js の takeBusiness が、決まりの表のとおりに、業務を「<名前>の業務フロー」の見出しから、ドメインを「<名前>ドメイン」の見出しか共通のフォルダより下のフォルダの名前から取り、取れないときは取れた=false を返すことを確かめる。
 // 引数: なし(node --test で実行する)
-// 読むもの: ../take-business.js、受注の見本/業務の資料/、販売と在庫の見本/業務の資料/
+// 読むもの: ../check-scenarios.js、受注の見本/業務の資料/、販売と在庫の見本/業務の資料/
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { takeBusiness } = require('../take-business.js');
+const { takeBusiness } = require('./シナリオの決まりの呼び方.js');
 
 const skill = path.join(__dirname, '..', '..');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'take-business-'));

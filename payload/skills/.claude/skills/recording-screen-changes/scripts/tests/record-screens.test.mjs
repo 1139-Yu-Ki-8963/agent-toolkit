@@ -4,9 +4,10 @@
 // 読むもの: なし
 // 書くもの: なし
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { candidatesFor, checkRequest, screenResult, suspicion, unplaced } from '../record-screens.mjs';
+import { candidatesFor, checkRequest, screenResult, suspicion, unplaced } from '../画面の記録.mjs';
 
 test('依頼の JSON の形', () => {
   assert.doesNotThrow(() => checkRequest({ 動作: '前', アプリのリポジトリ: '/a', 画面: [{ パス: '/orders' }] }));
@@ -18,7 +19,7 @@ test('依頼の JSON の形', () => {
 });
 
 test('形の違う依頼は 2 で終わる', async () => {
-  const { Stop } = await import('../screen-lib.mjs');
+  const { Stop } = await import('../画面の記録.mjs');
   assert.throws(() => checkRequest({ 動作: '中' }), (e) => e instanceof Stop && e.code === 2);
   assert.equal(new Stop('a', 'b').code, 5);
 });

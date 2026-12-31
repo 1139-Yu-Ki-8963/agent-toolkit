@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // 目的: prepare-items-route.js が、点検の道ごとに準備を行うかを確かめる。ブラウザ側は何もしない。DB は前の実行のアダプタと記録を、一時フォルダにないものだけ写し(adapter-notes.json は fills を除く)、雛形の版が新しいときだけ比べた文面を出す。API は測る設定と応答の取得の失敗を、標準エラーの文で見分けた理由の 2 行にする。measure-breaks.js と project-parts.mjs は偽のスクリプトに置き換える。
 // 引数: なし
-// 読むもの: ../prepare-items-route.js、../e2e-path.js、../../assets/e2e-layout.json
+// 読むもの: ../prepare-items-route.js、../e2e-layout.mjs、../../../共通/assets/e2e-layout.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
@@ -18,7 +19,7 @@ try {
   const bin = path.join(root, 'skill', 'scripts');
   fs.mkdirSync(bin, { recursive: true });
   fs.mkdirSync(path.join(root, 'skill', 'assets'));
-  for (const n of ['prepare-items-route.js', 'e2e-path.js']) fs.copyFileSync(path.join(__dirname, '..', n), path.join(bin, n));
+  for (const n of ['prepare-items-route.js', 'e2e-layout.mjs']) fs.copyFileSync(path.join(__dirname, '..', n), path.join(bin, n));
   fs.copyFileSync(path.join(__dirname, '..', '..', 'assets', 'e2e-layout.json'), path.join(root, 'skill', 'assets', 'e2e-layout.json'));
   // 偽の measure-breaks.js: FAKE_CONFIG と FAKE_CAPTURE に文があれば、その文で失敗する。
   fs.writeFileSync(path.join(bin, 'measure-breaks.js'), "const a=process.argv[2];const m=a==='--config-from'?process.env.FAKE_CONFIG:process.env.FAKE_CAPTURE;if(m){process.stderr.write('失敗: '+m+'\\n');process.exit(2)}require('fs').appendFileSync(require('path').join(__dirname,'calls.txt'),a+'\\n');\n");
@@ -68,12 +69,20 @@ try {
       [{ FAKE_CAPTURE: 'ログインの状態で画面を開けない(/login に移った)' }, /^理由: ログインの状態で画面を開けない\(/m, /global setup/],
       [{ FAKE_CAPTURE: '/api/members に当たる応答が 15 秒で来ない' }, /^理由: 失敗: \/api\/members に当たる応答が 15 秒で来ない$/m, /開発サーバーと API のサーバー/],
       [{ FAKE_CAPTURE: '/api/members の応答に、オブジェクトの配列がない(行が 1 件もないときも含む)' }, /^理由: 失敗: \/api\/members の応答に、オブジェクトの配列がない/m, /開発 DB に、この画面が描く行を/],
-      [{ FAKE_CAPTURE: 'listen EPERM' }, /^理由: API の応答を取れない\(失敗: listen EPERM\)$/m, /自分のターミナルで同じコマンドを実行する/],
+      [{ FAKE_CAPTURE: 'listen EPERM' }, /^理由: API の応答を取れない\(失敗: listen EPERM\)$/m, /同じコマンドを、コマンドを実行するツールの許可の確認でユーザーの承認を受けてから、サンドボックスの外で 1 回だけ実行する/],
     ];
     for (const [env, reason, next] of cases) {
       const r = run(env);
       assert.ok(r.status === 2 && reason.test(r.stderr) && next.test(r.stderr), r.stderr);
     }
+  });
+  t('API の道で、ブラウザの道具がないときは、呼んだ先の 2 行のまま 127', () => {
+    setTarget('API');
+    fs.writeFileSync(path.join(bin, 'measure-breaks.js'), "if(process.argv[2]==='--capture'){process.stderr.write('理由: 道具がない: playwright(架空)。\\nユーザーが次にすること: step 1-2 へ進む(架空)。\\n');process.exit(127)}\n");
+    const r = run({});
+    assert.strictEqual(r.status, 127, r.stderr);
+    assert.match(r.stderr, /^理由: 道具がない: playwright\(架空\)/m);
+    assert.match(r.stderr, /^ユーザーが次にすること: step 1-2 へ進む/m);
   });
   t('target.json がないときと、知らない点検の道と、呼び出しの誤りは 2', () => {
     fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp);

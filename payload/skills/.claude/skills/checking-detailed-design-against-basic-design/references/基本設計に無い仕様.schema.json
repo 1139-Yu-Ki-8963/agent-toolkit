@@ -1,0 +1,35 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "基本設計に無い仕様.json",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "id",
+      "viewpoint",
+      "searched"
+    ],
+    "properties": {
+      "id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "viewpoint": {
+        "type": "string",
+        "minLength": 1
+      },
+      "viewpoints": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "searched": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

@@ -1,13 +1,12 @@
 #!/usr/bin/env node
 // 目的: step 3-1 が使う部品として、css、scss、less の文を、宣言(プロパティ、値、行、セレクタ)、読み込み(@import)、定義するクラス、変数の定義、クラスの名前で値を書く指令の文(適用)に分ける
-// 引数: "<css か scss か less のファイルのパス>"
-// 読むもの: <css か scss か less のファイルのパス>、assets/画面のファイルの書き方.json と references/画面のファイルの書き方.schema.json(project-files.mjs 経由。クラスの名前で値を書く CSS の指令)
-// 書くもの: なし(標準出力に {"宣言", "読み込み", "クラス", "適用"} の 1 行の JSON)
-// 終了コード: 0 は分けた。2 は呼び出しの誤りか、ファイルを読めないか、設定の JSON が形のファイルに合わないか確かめられない
-import fs from 'node:fs';
-import { fileURLToPath } from 'node:url';
+// 引数: なし(ほかのスクリプトが import する)
+// 読むもの: <css か scss か less のファイルのパス>、../共通/assets/画面のファイルの書き方.json と ../共通/references/画面のファイルの書き方.schema.json(project-files.mjs 経由。クラスの名前で値を書く CSS の指令)
+// 書くもの: なし
+// 終了コード: 直接は実行しない
+import スキル from '../../共通/scripts/スキル.js';
 import { NOTATION } from './project-files.mjs';
-import { AssetError, once } from './read-asset.mjs';
+import { AssetError, once } from '../../共通/scripts/read-asset.mjs';
 
 const DIRECTIVES = once(() => NOTATION()['クラスの名前で値を書く CSS の指令']);
 // 行の番号と位置を変えずに消すため、改行のほかの文字を空白にする。
@@ -103,22 +102,4 @@ export function parseCss(text, { firstLine = 1, lineComments = false, selector =
   flush();
   result.クラス = [...new Set(result.クラス)];
   return result;
-}
-
-function main(argv) {
-  const stop = (reason) => { process.stderr.write(`理由: ${reason}\nユーザーが次にすること: css のファイルのパスを 1 つ渡して、もう一度実行する。\n`); return 2; };
-  if (argv.length !== 1) return stop('parse-css.mjs の引数が 1 つでない。');
-  let text;
-  try { text = fs.readFileSync(argv[0], 'utf8'); } catch (e) { return stop(`${argv[0]} を読めない(${e.code ?? e.message})。`); }
-  // 「//」のコメントは scss と less だけの書き方なので、拡張子で決める。
-  process.stdout.write(JSON.stringify(parseCss(text, { lineComments: /\.(scss|less)$/i.test(argv[0]) })) + '\n');
-  return 0;
-}
-
-if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  try { process.exitCode = main(process.argv.slice(2)); } catch (e) {
-    if (!(e instanceof AssetError)) throw e;
-    process.stderr.write(`理由: ${e.reason}\nユーザーが次にすること: ${e.next}\n`);
-    process.exitCode = 2;
-  }
 }

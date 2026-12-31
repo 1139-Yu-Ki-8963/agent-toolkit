@@ -1,26 +1,39 @@
 #!/usr/bin/env node
 // 目的: 崩れの測定の phase の続いた決まった処理(作る範囲と点検の道の見分け、ブラウザ側の測る設定、ブラウザ側と API の道の測定、DB の道の測るテストと調べるテストと合わせ方、項目にしない見出しの確かめ、雛形と同じかの確かめ、測り直し、合わせたあとの確かめ、崩れの決定、合わせた所の下書き)を、1 本で順に行い、次に進む道を JSON で返す。 例外の理由(規約集 skill-template-rule の規則「スクリプト 1 本が受け持つ step」の、引数の違いで 2 つ以上の step から実行する例外): --from start、--from headings、--from adapted で、測る処理の入る所だけが違い、そのあとの確かめと崩れの決定は同じ処理を通るので、1 本で受け持つ。
 // 引数: --tmp <一時フォルダ> --from <start か headings か adapted>
-// 読むもの: <一時フォルダ> の confirmed-input.json、target.json、db-run.json、failure.json、probe.json、adjust-rounds.json。実行する measure-breaks.js、make-items.js、make-db-tests.js、adjust.js と、db-run.json の測るテストと調べるテストのコマンドの出力
+// 読むもの: <一時フォルダ> の confirmed-input.json、target.json、db-run.json、failure.json、probe.json、adjust-rounds.json。実行する measure-breaks.js、make-items.js、make-db-tests.js、決まり adjust-*.sql と、db-run.json の測るテストと調べるテストのコマンドの出力
 // 書くもの: 標準出力に 1 行の JSON({ "result": "測った" か "見出し" か "合わせる" か "作る範囲の外", "failure": <測るテストの失敗の 1 行目>, "headings": [<項目にない見出し>] })。<一時フォルダ> の adjust-rounds.json の pendingTell(合わせたあとの確かめで外れたとき)。実行したスクリプトとテストが書くファイル(measure.json、facts.json、draft.json、failure.json、probe.json、adjust.json、items.json)
-// 終了コード: 0 は次に進む道を JSON で出した、1 は項目にしない見出しの記入が確かめに外れた(標準出力に「外れ:」の行。2 回直しても外れたときは「進展なし:」の行も)、2 は中止か呼び出しの誤り(標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行)
+// 終了コード: 0 は次に進む道を JSON で出した、1 は項目にしない見出しの記入が確かめに外れた(標準出力に「外れ:」の行。2 回直しても外れたときは「進展なし:」の行も)、127 は前提ツールがない(本文の step 1-2 が、入れてよいかを 1 回だけ聞く)、2 は中止か呼び出しの誤り(標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行)
+// 2 つ以上の step が使う理由: 引数の違い
 'use strict';
+const スキル = require('../../共通/scripts/スキル.js');
 const fs = require('fs');
 const path = require('path');
 const cp = require('child_process');
+const { parseCommand, runCommand } = require('./run-db-test.js');
+require('../../共通/scripts/スキル.js').needSql(); // require() で ESM を読めない版の Node.js では、理由を出して止まる
+const { judgeSync } = require('../../共通/scripts/shared/確かめる.mjs');
+const { 止まる文 } = require('../../共通/scripts/shared/止まる文.mjs');
 
 const HERE = __dirname;
 const FULL = 'すべての流れ';
 const USAGE = '使い方: node measure-screen.js --tmp <一時フォルダ> --from <start か headings か adapted>\n';
 const NEXT_CHECK = '標準エラーの理由を確かめてから、もう一度実行する。';
-const NEXT_WC = '失敗が「頭が WC の行が」のときは、テスト用の DB に残った、頭が `WC` の行を消し、「入れる前とあとで件数が違う」のときは、テスト用の DB に、頭が `WC` の行が残っていないかを確かめて消してから、もう一度実行する。ブラウザの起動か、準備の一式の設定による `secrets/` の `.env` のファイルの読み込みが止められたときは、ユーザーが自分のターミナルで同じコマンドを実行する。';
+const NEXT_WC = '失敗が「頭が WC の行が」のときは、テスト用の DB に残った、頭が `WC` の行を消し、「入れる前とあとで件数が違う」のときは、テスト用の DB に、頭が `WC` の行が残っていないかを確かめて消してから、もう一度実行する。ブラウザの起動か、準備の一式の設定による `secrets/` の `.env` のファイルの読み込みが止められたときは、同じコマンドを、コマンドを実行するツールの許可の確認でユーザーの承認を受けてから、サンドボックスの外で 1 回だけ実行する。';
 
-class Stop extends Error { constructor(reason, next) { super(reason); this.reason = reason; this.next = next; } }
-const stop = (reason, next) => { throw new Stop(reason, next); };
+class Stop extends Error { constructor(reason, next, code = 2) { super(reason); this.reason = reason; this.next = next; this.code = code; } }
+const stop = (reason, next, code) => { throw new Stop(reason, next, code); };
 
 function readJson(file) {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { stop(path.basename(file) + ' を読めない(' + e.message.split('\n')[0] + ')', 'OS の一時フォルダを読めるかを確かめてから、もう一度実行する。'); }
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) {
+    const w = words('記録を読めない', {});
+    stop(path.basename(file) + w.前 + e.message.split('\n')[0] + w.後, w.次, w.終了);
+  }
 }
+
+// 止まる理由の文と、失敗の文の行からの合否は、決まり/止まりの文.sql が決める。
+const words = (段, 事実) => judgeSync({ rules: path.join(HERE, '決まり/止まりの文.sql'), inputs: { 段: { 値: 段 }, 事実: { 中身: 事実 } } }).出す物.答え;
+const flat = s => s.replace(/[\0\uD800-\uDFFF]/g, '\uE000');
 
 // 同梱のスクリプトを、今のフォルダ(作業フォルダ)で実行する。
 function node(script, args) {
@@ -30,52 +43,28 @@ function node(script, args) {
 
 // 実行したスクリプトが標準エラーに出した「理由:」「ユーザーが次にすること:」の行を、そのまま中止の 2 行にする。ないときは、決まった理由で止める。
 function passStop(r, reason) {
-  const pick = re => { const m = (r.err + '\n' + r.out).split('\n').find(l => re.test(l)); return m ? m.replace(re, '') : null; };
+  const lines = (r.err + '\n' + r.out).split('\n');
   // 呼んだスクリプトが出した理由と直し方を、そのまま中止の表示に使うため。
-  const why = pick(/^理由: /), next = pick(/^ユーザーが次にすること: /);
-  if (why && next) stop(why, next);
+  const got = words('呼んだ先の失敗', { 行: lines.map(flat) });
+  if (got) stop(lines[got.理].slice('理由: '.length), lines[got.次].slice('ユーザーが次にすること: '.length), r.code === 127 ? 127 : 2);
   stop(reason + '(' + firstErr(r) + ')', NEXT_CHECK);
 }
 const firstErr = r => (r.err.split('\n').find(l => l.trim()) || r.out.split('\n').find(l => l.trim()) || '終了コード ' + r.code).trim();
 const linesOf = (text, head) => text.split('\n').filter(l => l.startsWith(head));
 
-// db-run.json のコマンドは、頭に「名前="値"」の環境変数を並べた 1 行の文字なので、シェルを通さずに、環境変数と、コマンドと引数の配列に分けて実行する。
+// db-run.json のコマンドを、環境変数と、コマンドと引数の配列に分ける。
 function splitCommand(line) {
-  const env = {};
-  let rest = String(line).trim();
-  // コマンドの前に書かれた環境変数を、シェルを通さずに渡せるように、1 つずつ取り出すため。
-  for (let m; (m = rest.match(/^([A-Za-z_][A-Za-z0-9_]*)="([^"]*)"\s+/));) { env[m[1]] = m[2]; rest = rest.slice(m[0].length); }
-  const argv = rest.split(/\s+/).filter(Boolean);
-  return { env, argv };
-}
-// Windows の npm は npm.cmd で、シェルを通さずに起動できないので、node の横の npm-cli.js を node で実行する。
-function resolveCommand(argv) {
-  if (argv[0] === 'npm' && process.platform === 'win32') {
-    const cli = path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
-    if (fs.existsSync(cli)) return [process.execPath, [cli, ...argv.slice(1)]];
-  }
-  return [argv[0], argv.slice(1)];
+  const { env, cmd, args } = parseCommand(line);
+  return { env, argv: [cmd, ...args] };
 }
 function runTest(run, key) {
-  const { env, argv } = splitCommand(run[key]);
-  const [cmd, args] = resolveCommand(argv);
-  const r = cp.spawnSync(cmd, args, { cwd: run.cwd, env: Object.assign({}, process.env, env), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const r = runCommand(parseCommand(run[key]), run.cwd);
   return { code: r.status === null ? 1 : r.status, out: r.stdout || '', err: (r.stderr || '') + (r.error ? '\n' + r.error.message : '') };
 }
-// テストの失敗の 1 行目。Playwright の list の報告の「Error: 」の行の文を先に使う。
-function failureLine(r) {
-  const all = (r.out + '\n' + r.err).split('\n');
-  const e = all.find(l => /^\s*Error: /.test(l));
-  // Playwright が付ける頭の語を除き、失敗の中身だけを 1 行にするため。
-  if (e) return e.replace(/^\s*Error: /, '').trim();
-  return firstErr(r);
-}
-// アプリごとの作りの違いでは起きない失敗。合わせずに中止する。
-function blocked(r) {
-  const text = r.out + '\n' + r.err;
-  // アダプタを直しても消えない失敗(残った行、権限)を、調べて合わせるに回さずに中止するため。
-  return /頭が WC の行が|入れる前とあとで件数が違う/.test(failureLine(r)) || /EPERM|Operation not permitted|EACCES/.test(text);
-}
+// テストの失敗の 1 行目と、合わせずに中止する失敗か(アプリごとの作りの違いでは起きない失敗)は、決まり 決まり/check-test-failure.sql が決める。
+const failure = r => judgeSync({ rules: path.join(HERE, '決まり/check-test-failure.sql'), made: { 結果: [{ out: r.out, err: r.err, code: r.code }] } }).出す物;
+const failureLine = r => failure(r).行;
+const blocked = r => Boolean(failure(r).止める);
 
 function rounds(tmp) {
   const f = path.join(tmp, 'adjust-rounds.json');
@@ -93,11 +82,11 @@ function decideBreaks(tmp, db) {
     // 理由の行の中で、頭の「失敗: 」が 2 重にならないようにするため。
     const line = firstErr(r).replace(/^失敗: /, '');
     // 入れた行が DB に入らないか画面に出ないのは、アプリごとの作りの違いなので、合わせる。
-    if (/^(DB が|画面に出た点検用の行が|点検用のデータの画面が描かれない)/.test(line)) return adjustTo(line);
+    if (words('崩れの決定の失敗', { line: flat(line) })) return adjustTo(line);
   }
   if (r.code !== 0) passStop(r, '崩れを決められない');
   if (db) {
-    const s = node('adjust.js', ['--summary', '--tmp', tmp]);
+    const s = node('../../共通/scripts/shared/書き出す.mjs', ['決まり/adjust-summary.sql', 'tmp:=' + tmp]);
     if (s.code !== 0) passStop(s, '合わせた所を下書きに書けない');
   }
   return done({ result: '測った' });
@@ -120,7 +109,7 @@ function verifyAndMeasure(tmp, target, run) {
     if (blocked(m)) stop('測るテストが失敗した(' + failureLine(m) + ')', NEXT_WC);
     return tell(failureLine(m));
   }
-  const c = node('adjust.js', ['--check-result', '--tmp', tmp]);
+  const c = node('../../共通/scripts/shared/書き出す.mjs', ['決まり/adjust-check-result.sql', 'tmp:=' + tmp]);
   if (c.code === 1) return tell(linesOf(c.out, '外れ:')[0] || firstErr(c));
   if (c.code !== 0) passStop(c, '合わせたあとの測った結果を確かめられない');
   return decideBreaks(tmp, true);
@@ -140,7 +129,8 @@ function fromStart(tmp) {
     if (r.code !== 0) passStop(r, '画面を測れない');
     return done({ result: '測った' });
   }
-  if (route !== 'DB') stop('確定した入力の点検の道が「ブラウザ側」「API」「DB」のどれでもない(' + route + ')', NEXT_CHECK);
+  const wrong = words('点検の道', { route: typeof route === 'string' ? flat(route) : null });
+  if (wrong) stop(wrong.前 + route + wrong.後, NEXT_CHECK);
   const run = readJson(path.join(tmp, 'db-run.json'));
   const m = runTest(run, 'measure');
   if (m.code === 0) return decideBreaks(tmp, true);
@@ -151,7 +141,7 @@ function fromStart(tmp) {
   const p = runTest(run, 'probe');
   if (p.code !== 0 && blocked(p)) stop('失敗の原因を調べるテストが失敗した(' + failureLine(p) + ')', NEXT_WC);
   if (p.code !== 0 || !fs.existsSync(path.join(tmp, 'probe.json'))) return adjustTo(line);
-  const a = node('adjust.js', ['--tmp', tmp]);
+  const a = node('../../共通/scripts/shared/書き出す.mjs', ['決まり/adjust-decide.sql', 'tmp:=' + tmp]);
   if (a.code === 7) return adjustTo(line);
   if (a.code !== 0) passStop(a, '合わせ方を決められない');
   const failure = readJson(failureFile);
@@ -163,8 +153,9 @@ function fromHeadings(tmp) {
   const r = node('make-items.js', ['--tmp', tmp]);
   if (r.code === 6) stop(linesOf(r.out, '決まらない:')[0] || firstErr(r), 'その行が挙げた項目にしない見出しを、対象のファイルと、測るテストの失敗の見出しで確かめてから、もう一度実行する。');
   if (r.code !== 0) stop('項目にしない見出しを確かめられない(' + (linesOf(r.out, '止まる:')[0] || firstErr(r)) + ')', NEXT_CHECK);
-  const misses = linesOf(r.out, '外れ:').concat(linesOf(r.out, '進展なし:'));
-  if (misses.length) { process.stdout.write(misses.join('\n') + '\n'); return null; }
+  const lines = r.out.split('\n');
+  const misses = words('見出しの外れ', { 行: lines.map(flat) });
+  if (misses) { process.stdout.write(misses.map(i => lines[i]).join('\n') + '\n'); return null; }
   return verifyAndMeasure(tmp, readJson(path.join(tmp, 'target.json')), readJson(path.join(tmp, 'db-run.json')));
 }
 
@@ -172,7 +163,7 @@ function main(argv) {
   const get = k => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : undefined; };
   const tmp = get('--tmp'), from = get('--from');
   if (!tmp || argv.length !== 4 || !['start', 'headings', 'adapted'].includes(from)) {
-    process.stderr.write(USAGE + '理由: measure-screen.js の呼び出しの形が違う\nユーザーが次にすること: SKILL.md の step のコマンドの形で実行し直す。\n');
+    process.stderr.write(USAGE + `${止まる文('measure-screen.js の呼び出しの形が違う', 'SKILL.md の step のコマンドの形で実行し直す。')}\n`);
     return 2;
   }
   try {
@@ -181,8 +172,8 @@ function main(argv) {
     process.stdout.write(JSON.stringify(out) + '\n');
     return 0;
   } catch (e) {
-    if (e instanceof Stop) { process.stderr.write('理由: ' + e.reason + '\nユーザーが次にすること: ' + e.next + '\n'); return 2; }
-    process.stderr.write('理由: 崩れを測れない(' + String(e.message).split('\n')[0] + ')\nユーザーが次にすること: ' + NEXT_CHECK + '\n');
+    if (e instanceof Stop) { process.stderr.write(`${止まる文(e.reason, e.next)}\n`); return e.code; }
+    process.stderr.write(`${止まる文(`崩れを測れない(${String(e.message).split('\n')[0]})`, NEXT_CHECK)}\n`);
     return 2;
   }
 }

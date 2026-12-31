@@ -1,16 +1,17 @@
 #!/usr/bin/env node
-// 目的: check-link-proposals.mjs が、案の組 1 つのつながりの案の JSON のうち、根拠のファイルと行が番号の指す組の記載の場所と同じこと、つながりの案の 2 つの引用が同じ語であること、案が重ならないこと、1 つの下流に 5 件以上の上流が当たる案がないこと、欄「決まらない問い」が答え「決まらない」を持たないことを確かめ、--show で組の記載を出すことを確かめる。形(check-shape.mjs)と番号(check-links.mjs)の確かめは、同じ案と組の記載のフォルダで流れる
+// 目的: check-link-proposals.mjs が、案の組 1 つのつながりの案の JSON のうち、根拠のファイルと行が番号の指す組の記載の場所と同じこと、つながりの案の 2 つの引用が同じ語であること、案が重ならないこと、1 つの下流に 5 件以上の上流が当たる案がないこと、欄「決まらない問い」が答え「決まらない」を持たないことを確かめ、--show で組の記載を出すことを確かめる。形(確かめる.mjs の形)と番号(確かめる.mjs のつながり)の確かめは、同じ案と組の記載のフォルダで流れる
 // 引数: なし
-// 読むもの: ../check-link-proposals.mjs、../check-shape.mjs、../check-links.mjs、../../references/つながりの案.schema.json、../../references/つながりの案.つながり.json と、見本の準備と結果の確かめに使う ../find-unlinked-groups.mjs
+// 読むもの: ../check-link-proposals.mjs、../確かめる.mjs の形、../確かめる.mjs のつながり、../../references/つながりの案.schema.json、../../references/つながりの案.つながり.json と、見本の準備と結果の確かめに使う ../find-unlinked-groups.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { verifyProposals } from '../check-link-proposals.mjs';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { verifyProposals } from '../仕様台帳.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { inputArgs, prepare, runScript } from './pipeline-helper.mjs';
 import test from 'node:test';
 import { put, tmpDir } from './ledger-fixture.mjs';
@@ -73,12 +74,12 @@ try {
   const undecided = runScript('check-link-proposals.mjs', [work, '1']);
   assert.equal(undecided.status, 6);
   assert.match(undecided.stderr, /ユーザーが次にすること: /);
-  // 共通の確かめ: 形(check-shape.mjs)と番号(check-links.mjs)は、同じ案と組のフォルダで確かめる
+  // 共通の確かめ: 形(確かめる.mjs の形)と番号(確かめる.mjs のつながり)は、同じ案と組のフォルダで確かめる
   {
     const schema = path.join(SKILL, 'references', 'つながりの案.schema.json');
     const links = path.join(SKILL, 'references', 'つながりの案.つながり.json');
     const groupDir = path.join(work, '組の記載', '1');
-    const shapeOk = runNode('check-shape.mjs', [schema, file]);
+    const shapeOk = runNode('../../共通/scripts/shared/確かめる.mjs', ['形', schema, file]);
     assert.equal(shapeOk.status, 0, shapeOk.stderr);
     const goodFile = path.join(tmp, '1-good.json');
     // 欄「場所」の「<パス> <行> 行」を、根拠の欄に書くファイルのパスと行の番号に分ける
@@ -88,19 +89,19 @@ try {
     assert.ok(fs.existsSync(path.join(groupDir, u.file)) && fs.existsSync(path.join(groupDir, d.file)), 'step 5-2 が、場所のファイルの写しを組のフォルダに置く');
     const mk = (mut) => ({ 組の番号: 1, つながりの案: [{ 上流の番号: 'REQ-0005', 下流の番号: 'BD-0004', 上流の根拠のファイル: u.file, 上流の根拠の行: u.line, 上流の根拠の引用: '再発行', 下流の根拠のファイル: d.file, 下流の根拠の行: d.line, 下流の根拠の引用: '再発行', ...mut }], 決まらない問い: [] });
     fs.writeFileSync(goodFile, JSON.stringify(mk({})));
-    assert.equal(runNode('check-shape.mjs', [schema, goodFile]).status, 0);
-    assert.equal(runNode('check-links.mjs', [links, goodFile, groupDir]).status, 0);
-    // 引用が行にないとき、行が違うとき、ファイルがないときは、check-links.mjs が外す
+    assert.equal(runNode('../../共通/scripts/shared/確かめる.mjs', ['形', schema, goodFile]).status, 0);
+    assert.equal(runNode('../../共通/scripts/shared/確かめる.mjs', ['つながり', links, goodFile, groupDir]).status, 0);
+    // 引用が行にないとき、行が違うとき、ファイルがないときは、確かめる.mjs のつながり が外す
     fs.writeFileSync(goodFile, JSON.stringify(mk({ 上流の根拠の引用: '返却箱' })));
-    const noQuote = runNode('check-links.mjs', [links, goodFile, groupDir]);
+    const noQuote = runNode('../../共通/scripts/shared/確かめる.mjs', ['つながり', links, goodFile, groupDir]);
     assert.equal(noQuote.status, 1);
     // 見本のファイルのパスと行の値が変わっても、欄の名前と外れの内容を確かめられるようにするため、間を .* とする
     assert.match(noQuote.stderr, /上流の根拠の引用: .* 行に引用がない/);
     fs.writeFileSync(goodFile, JSON.stringify(mk({ 下流の根拠の行: 9999 })));
-    assert.match(runNode('check-links.mjs', [links, goodFile, groupDir]).stderr, /下流の根拠の行/);
+    assert.match(runNode('../../共通/scripts/shared/確かめる.mjs', ['つながり', links, goodFile, groupDir]).stderr, /下流の根拠の行/);
     fs.writeFileSync(goodFile, JSON.stringify(mk({ 下流の根拠のファイル: 'docs/ない.md' })));
     // 区切りの / と点を、式の記号でなくパスの文字として合わせるため、\ を付ける
-    assert.match(runNode('check-links.mjs', [links, goodFile, groupDir]).stderr, /ファイル docs\/ない\.md がない/);
+    assert.match(runNode('../../共通/scripts/shared/確かめる.mjs', ['つながり', links, goodFile, groupDir]).stderr, /ファイル docs\/ない\.md がない/);
     // 場所と違うファイルと行は、check-link-proposals.mjs が外す
     fs.writeFileSync(file, JSON.stringify(mk({ 上流の根拠の行: u.line + 1 })));
     const wrongLine = runScript('check-link-proposals.mjs', [work, '1']);
@@ -110,19 +111,19 @@ try {
     const placed = runScript('check-link-proposals.mjs', [work, '1']);
     assert.equal(placed.status, 0, placed.stderr);
     fs.writeFileSync(goodFile, JSON.stringify({ ...mk({}), つながりの案: [{ ...mk({}).つながりの案[0], 上流の番号: 'X9' }] }));
-    const missing = runNode('check-links.mjs', [links, goodFile, groupDir]);
+    const missing = runNode('../../共通/scripts/shared/確かめる.mjs', ['つながり', links, goodFile, groupDir]);
     assert.equal(missing.status, 1);
     assert.match(missing.stderr, /X9/);
     // 決まらない問いの番号は、組の記載の上流か下流のどちらかの番号だけが合う
     fs.writeFileSync(goodFile, JSON.stringify({ ...mk({}), 決まらない問い: [{ 番号: 'X7', 問い: '問い 2', 答え: '決まらない' }, { 番号: 'BD-0004', 問い: '問い 1', 答え: '決まらない' }] }));
-    assert.equal(runNode('check-shape.mjs', [schema, goodFile]).status, 0);
-    const notListed = runNode('check-links.mjs', [links, goodFile, groupDir]);
+    assert.equal(runNode('../../共通/scripts/shared/確かめる.mjs', ['形', schema, goodFile]).status, 0);
+    const notListed = runNode('../../共通/scripts/shared/確かめる.mjs', ['つながり', links, goodFile, groupDir]);
     assert.equal(notListed.status, 1);
     // 外れた欄の場所(/ で区切る)まで確かめるため、/ に \ を付けて文字として合わせる
     assert.match(notListed.stderr, /決まらない問い\/0\/番号: 値 X7/);
     assert.ok(!notListed.stderr.includes('BD-0004'));
     fs.writeFileSync(goodFile, JSON.stringify({ 組の番号: 1, つながりの案: [] }));
-    assert.equal(runNode('check-shape.mjs', [schema, goodFile]).status, 1, '欄「決まらない問い」がない案は、形に合わない');
+    assert.equal(runNode('../../共通/scripts/shared/確かめる.mjs', ['形', schema, goodFile]).status, 1, '欄「決まらない問い」がない案は、形に合わない');
   }
   fs.writeFileSync(file, '{ これは JSON ではない');
   assert.equal(runScript('check-link-proposals.mjs', [work, '1']).status, 1);

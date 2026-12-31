@@ -1,13 +1,17 @@
 #!/usr/bin/env node
 // 目的: アプリのリポジトリの全階層から、パスか中身に seed、fixture、user、account、role と、日本語の語(アカウント、ユーザー、利用者、ログイン、パスワード、権限、ロール)を持つファイルを、除くフォルダとファイルを除いて列挙し、アカウントの行らしさで点数を付け、読む件数と大きさの上限の中で読むファイルを選ぶ。除くものは、出力先のフォルダ、.git、.tools、依存の部品、ビルドと生成の結果、secrets/、名前が .env で始まるファイル、鍵のファイル、型定義、圧縮したコード(.min.js)、依存の固定のファイル、パスに語を持たない 2 MB を超えるファイルとする。上限を超えるときは、点数が 3 以上のファイルを点数の高い順に見て、上限に収まるファイルを選び、選ばなかったファイルを理由と一緒に残す。
 // 引数: "<アプリのリポジトリのパス>" ["<出力先のフォルダ>"] [--out "<一時フォルダのパス>"](出力先のフォルダは、列挙から除く。--out があるときは、全文の JSON を一時フォルダに書き、標準出力に要約を出す)
-// 読むもの: <アプリのリポジトリのパス> の下の、読む形式(SQL、JSON、YAML、TypeScript か JavaScript のコード、Markdown)のファイルの名前と中身(中身は出さず、点数を付ける形だけを見る)。形のファイル references/読むファイルの一覧.schema.json と、load-ajv.mjs が読む Ajv 一式
+// 読むもの: <アプリのリポジトリのパス> の下の、読む形式(SQL、JSON、YAML、TypeScript か JavaScript のコード、Markdown)のファイルの名前と中身(中身は出さず、点数を付ける形だけを見る)。決まり scripts/決まり/読むファイルを探す.sql(止まるか)と scripts/決まり/一覧の道の除外.sql(読まない道)、形のファイル references/読むファイルの一覧.schema.json と、確かめる.mjs が読む Ajv 一式
 // 書くもの: --out がないときは、なし(標準出力に {"files":[<読むファイルの相対パス>...]} を出す)。--out があるときは、<一時フォルダのパス>/読むファイルの一覧.json(files と、選ばなかったファイルの点数と大きさと理由の notSelected)と、標準出力の要約({"files","count","bytes","notSelectedByFolder","limits","fullList"})
 // 終了コード: 0 は読むファイルを 1 件以上選んだ。1 は 0 件(標準エラーに理由とユーザーが次にすることを出す)。2 は呼び出しの誤りか、アプリのリポジトリのパスがフォルダでない。アプリのリポジトリの中に、読む権限のないフォルダかファイルがあるときと、一時フォルダに JSON を書けないか、書いた JSON が形に合わないか、形を確かめられないときも 2
+import スキル from '../../共通/scripts/スキル.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { writeShaped, stopOnShapeError } from './shape-guard.mjs';
+import { judgeSync, 字を替える } from '../../共通/scripts/shared/確かめる.mjs';
+import { maskLines, tablesOf, valuesOf } from '../../共通/scripts/read-masked.mjs';
+import { 止まる文 } from '../../共通/scripts/shared/止まる文.mjs';
+import { 直接か } from '../../共通/scripts/shared/動作を選ぶ.mjs';
 
 // 除くフォルダ。依存の部品、git の記録、パスワードを持つ secrets の中、スキルごとのツールの置き場は読まない
 // ビルドの結果、カバレッジの結果、生成したコードのフォルダも、アカウントを書く元のファイルでないので読まない
@@ -113,48 +117,81 @@ export function listAccountFiles(repo, outDir) {
   return found.sort(byText);
 }
 
+// 一時フォルダの JSON を受け渡す。値があるときは先に書く。合うかと、止まるときの文は、決まり/利用者の受け渡し.sql が決める
+export function handOver(道の並び, 値) {
+  const 件 = 道の並び.map((道) => ({ 道 }));
+  if (値 !== undefined) try { fs.writeFileSync(道の並び[0], `${JSON.stringify(値, null, 2)}\n`); } catch (e) { 件[0].書けない = e.code || e.name; }
+  const here = path.dirname(fs.realpathSync(fileURLToPath(import.meta.url)));
+  const { 問題: [p], 出す物 } = judgeSync({ rules: path.join(here, '決まり/利用者の受け渡し.sql'), inputs: { スキルのフォルダ: { 値: path.join(here, '..') }, 件: { 値: JSON.stringify(件) } } });
+  // 先頭に BOM を持つファイルは、形の確かめ(BOM を除いて読む)は通り、中身を読む JSON.parse が誤りを投げる。どのファイルで投げるかは、決まり/利用者の受け渡し.sql が決める
+  for (const 道 of 出す物.投げる) JSON.parse(fs.readFileSync(道, 'utf8'));
+  if (!p) return 道の並び.map((道) => 出す物[道]);
+  // 形の外れの行は、SQL の字にすると NUL で切れ、片方だけのサロゲートが変わるので、{行} の所にここで入れる
+  const 理由 = p.理由.replace(/\{行\}\)。$/, () => `${出す物[`行:${p.場所}`].join('、')})。`);
+  console.error(止まる文(理由, p.直し方));
+  return process.exit(p.終了);
+}
+
 // --out のときに一時フォルダに書く、読むファイルの一覧の全文のファイルの名前
 export const LIST_FILE = '読むファイルの一覧.json';
 
 // リンクを通ったパスで直接実行しても動くように、実体のパスで比べる
-if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (直接か(import.meta.url)) {
   const args = process.argv.slice(2);
   const o = args.indexOf('--out');
   const tmp = o >= 0 ? args[o + 1] : undefined;
   const [repo, outDir, ...extra] = o >= 0 ? [...args.slice(0, o), ...args.slice(o + 2)] : args;
-  if (!repo || extra.length > 0 || (o >= 0 && (!tmp || !fs.existsSync(tmp) || !fs.statSync(tmp).isDirectory()))) {
-    console.error('理由: 引数が、node scripts/list-account-files.mjs "<アプリのリポジトリのパス>" ["<出力先のフォルダ>"] [--out "<一時フォルダのパス>"] の形でないか、--out のフォルダがない。');
-    console.error('ユーザーが次にすること: アプリのリポジトリのパスを渡して、もう一度実行する。');
-    process.exit(2);
-  }
-  if (!fs.existsSync(repo) || !fs.statSync(repo).isDirectory()) {
-    console.error(`理由: ${repo} はフォルダでない。`);
-    console.error('ユーザーが次にすること: アプリのリポジトリのフォルダのパスを確かめてから、もう一度実行する。');
-    process.exit(2);
-  }
+  // 止まるか(引数、--out のフォルダ、アプリのリポジトリのフォルダ、読むファイルの数)は、決まり 決まり/読むファイルを探す.sql が決める
+  const stopIf = (count) => {
+    const [stop] = judgeSync({ rules: fileURLToPath(new URL('./決まり/読むファイルを探す.sql', import.meta.url)), inputs: { repo: { 値: repo ?? '' }, 余り: { 値: String(extra.length) }, out: { 値: o >= 0 ? '1' : '0' }, tmp: { 値: tmp ?? '' }, 件数: { 値: count } } }).問題;
+    if (!stop) return;
+    console.error(止まる文(stop.理由, stop.直し方));
+    process.exit(stop.終了);
+  };
+  stopIf('');
   let found, files, notSelected;
   try {
     found = listAccountFiles(repo, outDir);
     ({ files, notSelected } = selectFiles(repo, found));
   } catch (e) {
     // 読めない所を飛ばすと、そこにある利用者が抜けたまま一覧ができるので、止まってユーザーに知らせる
-    console.error(`理由: アプリのリポジトリの中に、読めないフォルダかファイルがある(${e.code || e.name}${e.path ? `: ${e.path}` : ''})。`);
-    console.error('ユーザーが次にすること: そのフォルダかファイルを読める権限にするか、アプリのリポジトリの外へ移してから、もう一度依頼する。');
+    console.error(止まる文(`アプリのリポジトリの中に、読めないフォルダかファイルがある(${e.code || e.name}${e.path ? `: ${e.path}` : ''})。`, 'そのフォルダかファイルを読める権限にするか、アプリのリポジトリの外へ移してから、もう一度依頼する。'));
     process.exit(2);
   }
   if (tmp) {
     // 長い一覧は一時フォルダに書き、標準出力には、読むファイルと件数と、選ばなかったファイルのフォルダごとの数だけを出す
     const full = path.join(tmp, LIST_FILE);
-    stopOnShapeError(() => writeShaped(full, { files, notSelected }));
+    handOver([full], { files, notSelected });
     const byFolder = {};
     for (const f of notSelected) { const top = f.path.includes('/') ? f.path.split('/')[0] + '/' : '(直下)'; byFolder[top] = (byFolder[top] || 0) + 1; }
     const bytes = files.reduce((n, rel) => n + fs.statSync(path.join(path.resolve(repo), rel)).size, 0);
     // フォルダごとの数は、流すたびに同じ表示にするため、フォルダの名前の順に並べる。fullList のパスは、OS が違っても同じ形にするため、区切りを / にそろえる
     console.log(JSON.stringify({ files, count: { found: found.length, selected: files.length, notSelected: notSelected.length }, bytes, notSelectedByFolder: Object.fromEntries(Object.entries(byFolder).sort((a, b) => byText(a[0], b[0]))), limits: { files: MAX_READ_FILES, bytes: MAX_READ_BYTES }, fullList: full.split(path.sep).join('/') }, null, 2));
   } else console.log(JSON.stringify({ files }, null, 2));
-  if (files.length === 0) {
-    console.error('理由: 既存のアカウントが見つからない。');
-    console.error('ユーザーが次にすること: seed か fixture か設計書にアカウントの行を持つリポジトリのパスを確かめてから、もう一度依頼する。');
-    process.exit(1);
+  stopIf(String(files.length));
+}
+
+// 利用者の結果の確かめ(決まり/check-users.sql)に渡す事実。書き出す.mjs の --事実 が読み込む。読むファイルの一覧のファイルごとに、パスワードを伏せたあとの行だけを返す(元の字は返さない)
+// 表の列の並び(tables)と、伏せる値(seen)は、read-masked.mjs と同じく、読むファイルのすべてから集める。一覧がないか壊れているときは空とし、形の確かめが止める
+// 形の確かめは先頭の BOM を除いて読むので、BOM を持つ一覧は、行を 0 件とせずに、ここで「読めない」の中止にする。中止にするかと、その文は、決まり/利用者の受け渡し.sql が決める
+export default function maskedLines({ repo }, base, { 一覧 }) {
+  let all = [], names = [], json = '';
+  try { json = fs.readFileSync(path.resolve(base, 一覧), 'utf8'); const listed = JSON.parse(json).files; names = listed.map((f) => String(f).replaceAll('\0', 'x')); all = listed; } catch (e) {
+    // NUL と片方だけのサロゲートは SQL を通すと字が変わるので、文にも道にもない私用領域の字に替えて渡し、戻す
+    const said = e.message.replace(/\s*\n\s*/g, ' ');
+    const { 替える, 戻す } = 字を替える([said, 一覧]);
+    const sent = 替える(said);
+    const here = path.dirname(fs.realpathSync(fileURLToPath(import.meta.url)));
+    const { 問題: [p] } = judgeSync({ rules: path.join(here, '決まり/利用者の受け渡し.sql'), inputs: { スキルのフォルダ: { 値: path.join(here, '..') }, 件: { 値: '[]' }, 読めない一覧: { 値: JSON.stringify({ 道: 一覧, 先頭: json.slice(0, 1), 文: sent }) } } });
+    if (p) throw Object.assign(e, { 案内: [戻す(p.理由), p.直し方, p.終了] });
   }
+  // 読まない道は、決まり 決まり/一覧の道の除外.sql が決める
+  const { 番号 } = judgeSync({ rules: fileURLToPath(new URL('./決まり/一覧の道の除外.sql', import.meta.url)), inputs: { 一覧: { 中身: { 道: names } } } }).出す物;
+  const files = 番号.map((i) => all[i]);
+  const texts = files.flatMap((rel) => {
+    try { const text = fs.readFileSync(path.resolve(base, repo, rel), 'utf8'); return text.includes('\0') ? [] : [{ rel, text, code: /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/i.test(rel) }]; } catch { return []; }
+  });
+  const tables = new Map(texts.filter((x) => !x.code).flatMap((x) => [...tablesOf(x.text)]));
+  const seen = [...new Set(texts.flatMap((x) => valuesOf(x.text, { code: x.code, tables })))];
+  return { 伏せた行: Object.fromEntries(texts.map((x) => [x.rel, maskLines(x.text, { code: x.code, tables, seen }).lines])) };
 }

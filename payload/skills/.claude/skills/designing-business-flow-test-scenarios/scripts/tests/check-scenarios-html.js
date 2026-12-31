@@ -23,7 +23,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { validate } = require('../check-scenarios-json.js');
+const { validate } = require('./シナリオの確かめ.js');
 
 const WIDTHS = [375, 1280];
 const MAX_HEIGHT = 20000;
@@ -39,7 +39,7 @@ let doc, html;
 try { doc = JSON.parse(fs.readFileSync(jsonPath, 'utf8')); } catch (e) { fail(jsonPath + ' を読めない(' + (e.code || e.message) + ')', 'シナリオの JSON のパスと読む権限を確かめてから、もう一度実行する'); }
 try { html = fs.readFileSync(htmlPath, 'utf8'); } catch (e) { fail(htmlPath + ' を読めない(' + e.code + ')', 'HTML のパスと読む権限を確かめてから、もう一度実行する'); }
 const bad = validate(doc);
-if (bad.length) fail(jsonPath + ' が、シナリオの JSON の形から外れている(' + bad[0] + ')', 'node check-scenarios-json.js で外れた箇所を確かめて直してから、もう一度実行する');
+if (bad.length) fail(jsonPath + ' が、シナリオの JSON の形から外れている(' + bad[0] + ')', '決まり/シナリオの確かめ.sql を流して外れた箇所を確かめて直してから、もう一度実行する');
 
 const problems = [];
 const S = doc.節, scs = doc.シナリオ;
@@ -148,7 +148,7 @@ function loadPlaywright() {
   const pw = loadPlaywright();
   if (!pw) fail('Playwright がない', 'NODE_PATH に playwright-core の置き場を入れてから、もう一度実行する', 3);
   let browser;
-  try { browser = await pw.chromium.launch(); } catch (e) { fail('ブラウザを起動できない(' + String(e.message).split('\n')[0] + ')', 'PLAYWRIGHT_BROWSERS_PATH にブラウザの置き場を入れ、ユーザーが自分のターミナルで同じコマンドを実行する', 5); }
+  try { browser = await pw.chromium.launch(); } catch (e) { fail('ブラウザを起動できない(' + String(e.message).split('\n')[0] + ')', 'PLAYWRIGHT_BROWSERS_PATH にブラウザの置き場を入れ、同じコマンドを、コマンドを実行するツールの許可の確認でユーザーの承認を受けてから、サンドボックスの外で 1 回だけ実行する', 5); }
   if (shots) { try { fs.mkdirSync(shots, { recursive: true }); } catch (e) { fail(shots + ' を作れない(' + e.code + ')', '画像を書くフォルダを確かめてから、もう一度実行する'); } }
   const url = require('url').pathToFileURL(path.resolve(htmlPath)).href;
   for (const w of WIDTHS) {

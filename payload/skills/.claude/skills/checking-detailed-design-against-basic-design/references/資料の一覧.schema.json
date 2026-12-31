@@ -1,0 +1,92 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "資料の一覧.json",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "file",
+      "side",
+      "readable",
+      "named",
+      "lines",
+      "heading",
+      "summary",
+      "feature",
+      "excluded"
+    ],
+    "properties": {
+      "file": {
+        "type": "string",
+        "minLength": 1
+      },
+      "side": {
+        "type": "string",
+        "enum": [
+          "基本設計",
+          "詳細設計",
+          "共通"
+        ]
+      },
+      "readable": {
+        "type": "boolean"
+      },
+      "named": {
+        "type": "boolean"
+      },
+      "lines": {
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": 0
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "文字のファイルの行の数。読めない資料は null"
+      },
+      "heading": {
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              ""
+            ]
+          },
+          {
+            "type": "string",
+            "minLength": 1
+          }
+        ],
+        "description": "最初の見出しの文字。見出しがないときは空"
+      },
+      "summary": {
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              ""
+            ]
+          },
+          {
+            "type": "string",
+            "minLength": 1
+          }
+        ],
+        "description": "見出しと表の区切りの行と空行でない最初の行の先頭の 100 文字。ないときは空"
+      },
+      "feature": {
+        "type": "boolean"
+      },
+      "excluded": {
+        "type": "string",
+        "enum": [
+          "別の機能の文書",
+          ""
+        ]
+      }
+    }
+  }
+}

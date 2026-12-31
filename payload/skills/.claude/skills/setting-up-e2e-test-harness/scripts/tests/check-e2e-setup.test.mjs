@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// 目的: check-e2e-setup.mjs の確かめごとに、合格と不合格の形と、ID とパスワードの値が出力に出ないことを確かめる
+// 目的: 準備の検査の確かめごとに、合格と不合格の形と、ID とパスワードの値が出力に出ないことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の check-e2e-setup.mjs
+// 読むもの: このテストの 1 つ上の 決まり/e2eを動かす.json の行 check と、準備の検査/ の決まり
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
-// check-e2e-setup.mjs のテスト。一時のフォルダを e2e のフォルダ(info/、lib/、cases/、secrets/、work/ の置き場)として作り、終わりに消す。
+// 準備の検査のテスト。一時のフォルダを e2e のフォルダ(info/、lib/、cases/、secrets/、work/ の置き場)として作り、終わりに消す。
 // 利用者は secrets/users.env と secrets/generated.env に E2E_USER_<名前>_ID、_ROLE、_PASSWORD の 3 行で置き、ID とパスワードの値が出力に出ないかも確かめる。
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -13,16 +14,17 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { parseEnv } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'check-e2e-setup.mjs');
+const scripts = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const script = [path.join(scripts, '../../共通/scripts/shared/e2eを動かす.mjs'), path.join(scripts, '決まり/e2eを動かす.json'), 'check'];
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'check-test-'));
 const failures = [];
 const check = (name, ok, out = '') => { if (!ok) failures.push(`${name}${out ? `\n${out}` : ''}`); };
 // 一時のフォルダの上の git のリポジトリを見ないように、git の探す範囲を一時のフォルダまでにする。
 const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_CEILING_DIRECTORIES: path.dirname(tmp) };
 // 失敗の文は標準エラー、注記と合格の行は標準出力に出るので、確かめの多くは両方をつないだ stdout を見る。分けて見る確かめは runRaw を使う。
-const runRaw = (...a) => spawnSync(process.execPath, [script, tmp, ...a], { encoding: 'utf8', env: gitEnv });
+const runRaw = (...a) => spawnSync(process.execPath, [...script, tmp, ...a], { encoding: 'utf8', env: gitEnv });
 // accounts は、準備情報の アカウント.roles が users.env の役割と 1 行ずつ揃うかも見る。accounts の確かめの多くは役割の一覧を見ない形なので、
 // 準備情報の roles が空の配列か、このテストが埋めた行だけのときに、users.env の 3 行がそろう利用者の _ROLE の一覧(重ねない)で埋めてから流す。roles を埋めた形の確かめは、空でない roles を書く。
 const syncRoles = (infoRel) => {
@@ -154,7 +156,7 @@ const urls = (change, files) => {
   rmCode();
   wi('info/準備情報-URL.json', change);
   for (const [p, s] of Object.entries(files)) w(p, s);
-  return run('urls', '-', 'info/準備情報-URL.json');
+  return run('urls', '-', 'info/準備情報-URL.json', '仕組み');
 };
 test('確かめごとに、合格と不合格の形がすべて合格する', { skip: AJV_SKIP }, async () => {
 try {
@@ -527,18 +529,18 @@ try {
   // 出力の行を、一部の字「listQuery「」が、準備情報の」で見分けるため
   check('counts は表 1 つだけを手で書いた counts.json(サーバーの DB)を、問い合わせの文と消した行がないとして出す', ch1.status === 1 && /listQuery「」が、準備情報の データ\.counting\.listQuery と違う/.test(ch1.stdout) && /removed\(removeLoginRows が表ごとに消した行の数\)がない/.test(ch1.stdout) && /sessions: 準備情報の データ\.cleanupRows の表が/.test(ch1.stdout), ch1.stdout);
   // dbFile が「なし」のとき、DB から表の一覧を取り直して tables と比べる(例 1 の続き。コンテナの DB は、起動済みの環境)。
-  // lib/data.ts を書く write-db-crud.mjs は setting-up-e2e-test-harness だけが持つので、隣にあるスキルでだけ確かめる
-  if (fs.existsSync(path.join(path.dirname(script), 'write-db-crud.mjs'))) {
+  // lib/data.ts を書く 決まり/write-db-crud.sql は setting-up-e2e-test-harness だけが持つので、隣にあるスキルでだけ確かめる
+  if (fs.existsSync(path.join(path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), '決まり/write-db-crud.sql'))) {
     // 受けた SQL にかかわらず、表 orders と order_items の列を JSON で返す偽の psql(DB を取り直す部品が、実際に DB のコマンドを実行することを見るため)
     const fake = path.join(tmp, 'fake-psql.mjs');
     fs.writeFileSync(fake, "#!/usr/bin/env node\nprocess.stdin.resume(); process.stdin.on('end', () => { const col = (tbl) => ({ tbl, name: 'id', type: 'text', nullable: false, pk: true, dflt: false, len: null }); console.log(JSON.stringify([col('orders'), col('order_items'), col('jobs'), col('sessions'), col('login_logs')])); });\n");
     fs.chmodSync(fake, 0o755);
     const live = (d) => { d.categories.環境.shape.shape = v('起動済みのテスト専用の環境を使う'); d.categories.データ.db = { kind: v('postgres'), command: v(JSON.stringify([fake])), checkColumn: v('orders: note'), marker: v('E2E-') }; };
-    const crudSrc = spawnSync(process.execPath, [path.join(path.dirname(script), 'write-db-crud.mjs'), tmp, 'postgres'], { encoding: 'utf8' });
+    const crudSrc = spawnSync(process.execPath, [path.join(path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), '../../共通/scripts/shared', '書き出す.mjs'), '決まり/write-db-crud.sql', `フォルダ:=${tmp}`, '種類:=postgres'], { encoding: 'utf8' });
     const counts = (info) => run('counts', 'work/results/try/counts.json', 'work/results/try/report.json', info);
     w('work/results/try/counts.json', JSON.stringify(C1));
     wi('info/準備情報-数-取り直し.json', counting(Q1, 'なし', [['sessions', 'ユーザー名の頭が e2e- の行'], ['login_logs', 'ユーザー名の頭が e2e- の行']]), live);
-    // listQuery の文は、lib/ のコードに要るので、write-db-crud.mjs が書いた lib/data.ts の後ろに追加する
+    // listQuery の文は、lib/ のコードに要るので、決まり/write-db-crud.sql が書いた lib/data.ts の後ろに追加する
     fs.appendFileSync(path.join(tmp, 'lib', 'data.ts'), `\nexport const LIST_TABLES_QUERY = \`${Q1}\`;\n`);
     check('counts は、DB から取り直した表の一覧が tables と同じなら、dbFile が「なし」でも合格にする', crudSrc.status === 0 && counts('info/準備情報-数-取り直し.json').status === 0, counts('info/準備情報-数-取り直し.json').stdout);
     w('work/results/try/counts.json', JSON.stringify({ ...C1, tables: ['orders', 'order_items', 'jobs', 'sessions'], before: { orders: 3, order_items: 5, jobs: 0, sessions: 0 }, after: { orders: 3, order_items: 5, jobs: 0, sessions: 0 } }));
@@ -700,7 +702,7 @@ try {
     fs.mkdirSync(path.join(e2e, 'secrets'), { recursive: true });
     spawnSync('git', ['init', '-q', repo], { env: gitEnv });
     fs.writeFileSync(path.join(e2e, 'secrets', 'users.env'), env3(U_CLERK));
-    const inRepo = () => { const r = spawnSync(process.execPath, [script, e2e, 'secrets'], { encoding: 'utf8', env: gitEnv }); return { ...r, stdout: r.stdout + r.stderr }; };
+    const inRepo = () => { const r = spawnSync(process.execPath, [...script, e2e, 'secrets'], { encoding: 'utf8', env: gitEnv }); return { ...r, stdout: r.stdout + r.stderr }; };
     const g0 = inRepo();
     // 出力の行を、一部の字「secrets/ が git の除外にない」で見分けるため
     check('secrets は git のリポジトリの中で、e2e/secrets/ が git の除外にないと出し、値は出さない', g0.status === 1 && /secrets\/ が git の除外にない/.test(g0.stdout) && noValues(g0.stdout), g0.stdout);
@@ -719,7 +721,7 @@ try {
     fs.mkdirSync(path.join(nestedE2e, 'secrets'), { recursive: true });
     spawnSync('git', ['init', '-q', nestedRoot], { env: gitEnv });
     fs.writeFileSync(path.join(nestedE2e, 'secrets', 'users.env'), env3(U_CLERK));
-    const nestedRun = (line) => { fs.mkdirSync(path.join(nestedRoot, '.git', 'info'), { recursive: true }); fs.writeFileSync(path.join(nestedRoot, '.git', 'info', 'exclude'), line); return spawnSync(process.execPath, [script, nestedE2e, 'secrets'], { encoding: 'utf8', env: gitEnv }); };
+    const nestedRun = (line) => { fs.mkdirSync(path.join(nestedRoot, '.git', 'info'), { recursive: true }); fs.writeFileSync(path.join(nestedRoot, '.git', 'info', 'exclude'), line); return spawnSync(process.execPath, [...script, nestedE2e, 'secrets'], { encoding: 'utf8', env: gitEnv }); };
     const n0 = nestedRun('e2e/secrets/\n');
     check('secrets は、git のルートの下のアプリで、アプリからのパスの行だけのとき、違反にする', n0.status === 1, n0.stdout + n0.stderr);
     const n1 = nestedRun('apps/shop/e2e/secrets/\n');
@@ -844,11 +846,11 @@ try {
   rmCode();
   w('lib/auth.setup.e2e.ts', "import { credentials, test } from 'e2e';\nimport { users } from './users.mjs';\nfor (const u of users) test.setup(`${u.name} でログインする`, { sessions: [u.name] }, async ({ app }) => {\n  credentials.user(u.name);\n  await app.goto('/login');\n  await app.goto('/orders');\n});\n");
   w('lib/data.ts', "import { DatabaseSync as CrudDatabaseSync } from 'node:sqlite';\nexport const kind = typeof CrudDatabaseSync;\n");
-  const ub0 = run('urls', '-', 'info/準備情報-最小.json');
+  const ub0 = run('urls', '-', 'info/準備情報-最小.json', '仕組み');
   check('urls - は、auth.setup が準備情報の 2 つの URL だけを開き、lib/users.mjs の雛形を持つ e2e/ を合格にする', ub0.status === 0, ub0.stdout);
   w('lib/準備の確かめ.e2e.ts', "import { test } from 'e2e';\ntest.describe('[準備] テスト用の DB の操作', () => {\n  test('作成: 極端な値の行を追加して読める', async ({ app }) => {\n    await app.goto('/orders');\n  });\n});\n");
   w('lib/auth.setup.e2e.ts', "import { test } from 'e2e';\ntest('clerk でログインする', async ({ app }) => {\n  await app.goto('/admin');\n});\n");
-  const uu = run('urls', '-', 'info/準備情報-最小.json');
+  const uu = run('urls', '-', 'info/準備情報-最小.json', '仕組み');
   // 出力の行を、一部の字「lib/準備の確かめ.e2e.ts:4」で見分けるため
   check('urls - は、テストのファイルが開く URL と、auth.setup が開く準備情報にない URL を出す', uu.status === 1 && /lib\/準備の確かめ\.e2e\.ts:4: \/orders\(テストケースの ID を持たない部品は URL を開かない\)/.test(uu.stdout) && /lib\/auth\.setup\.e2e\.ts:3: \/admin\(auth\.setup が開いてよい URL: \/login、\/orders\)/.test(uu.stdout), uu.stdout);
   rmCode();
@@ -870,7 +872,7 @@ try {
   w('work/results/prep/report-paths.json', report([[[PG, '/app/rooms を開ける'], 'passed'], [[PG, '/app/login を開ける'], 'passed']]));
   check('paths は、ログインの 2 つのパスごとの合格したテストがあると合格にする', run('paths', 'work/results/prep/report-paths.json', pInfo).status === 0, run('paths', 'work/results/prep/report-paths.json', pInfo).stdout);
   w('work/results/prep/report-paths-違う.json', report([[[PG, '/app/rooms を開ける'], 'failed'], [['[準備] テスト用の DB の操作', '/app/login を開ける'], 'passed']]));
-  const pa = run('paths', 'work/results/prep/report-paths-違う.json', pInfo);
+  const pa = run('paths', 'work/results/prep/report-paths-違う.json', pInfo, '仕組み');
   check('paths の直し方は、lib/ に絞った prep:check を案内する', pa.stdout.includes('npm run prep:check -- lib/ を実行し直す'), pa.stdout);
   // 落ちたパスとテストのないパスが出ることを確かめるため
   check('paths は、落ちたかテストのないパスを、直し方を添えて出す(別の群の同じ題名は数えない)', pa.status === 1 && /\/app\/rooms: テスト「\/app\/rooms を開ける」が failed/.test(pa.stdout) && /\/app\/login: 群「\[準備\] 画面のパス」に、テスト「\/app\/login を開ける」がない/.test(pa.stdout) && /直し方: .*公開パスの頭/.test(pa.stdout), pa.stdout);

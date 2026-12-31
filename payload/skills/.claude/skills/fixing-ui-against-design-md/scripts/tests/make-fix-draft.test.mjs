@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: make-fix-draft.mjs の下書きが、選んだ案、変更の組、追加する指摘、直さない指摘の規則と理由を写し、画面のファイルを決められない指摘を分け、下書きのまま check-fix-plan.mjs に合格し、直す指摘も直さない指摘もないときと読めないファイルで終了コード 1、呼び出しの誤りで 2 になるかを確かめる
+// 目的: 決まり/make-fix-draft.sql の下書きが、選んだ案、変更の組、追加する指摘、直さない指摘の規則と理由を写し、画面のファイルを決められない指摘を分け、下書きのまま 決まり/e2eを動かす.json の行 check-fix-plan に合格し、直す指摘も直さない指摘もないときと読めないファイルで終了コード 1、呼び出しの誤りで 2 になるかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上のフォルダの make-fix-draft.mjs、check-fix-plan.mjs、sarif-findings.js と、同じフォルダの sarif-fixture.js、ajv-skip.mjs
+// 読むもの: 1 つ上のフォルダの 決まり/make-fix-draft.sql、受け渡しの止め.sql、shared/、決まり/e2eを動かす.json の行 check-fix-plan、sarif-findings.js と、同じフォルダの sarif-fixture.js、ajv-skip.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -12,15 +13,29 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const require = createRequire(import.meta.url);
-const { toSarif, legacyItem } = require('./sarif-fixture.js');
-const { toFindings } = require('../sarif-findings.js');
+const { toSarif, legacyItem } = require('../../../共通/scripts/tests/sarif-fixture.js');
+// 決まり/指摘の旧欄.sql を、表の手順 {"SQL": …, "渡す": …} と同じ入れ方で動かし、出力 found の list を返す
+function toFindings(sarif) {
+  const { openSqlite, register } = require('../../../共通/scripts/shared/確かめる.mjs');
+  const db = openSqlite(':memory:');
+  register(db, process.cwd());
+  try {
+    db.exec('CREATE TABLE 値(名前 TEXT PRIMARY KEY, 中身 TEXT)');
+    db.prepare('INSERT INTO 値 VALUES(?, ?)').run('text', JSON.stringify(JSON.stringify(sarif)));
+    db.exec(fs.readFileSync(path.join(import.meta.dirname, '..', '..', '..', '共通', 'scripts', '決まり/指摘の旧欄.sql'), 'utf8'));
+    const found = JSON.parse(db.prepare("SELECT 値 FROM 出力 WHERE 名前 = 'found'").get().値);
+    if (found.why) throw new Error(found.why);
+    return found.list;
+  } finally { db.close(); }
+}
 const scripts = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const base = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-fix-draft-')));
 after(() => fs.rmSync(base, { recursive: true, force: true }));
 const node = (name, ...args) => spawnSync(process.execPath, [path.join(scripts, name), ...args], { encoding: 'utf8' });
+const cli = (...a) => node('../../共通/scripts/shared/書き出す.mjs', '決まり/make-fix-draft.sql', ...a.map((v, i) => `${['一時', '指摘', 'プロジェクト'][i]}:=${v}`));
 const json = (...p) => JSON.parse(fs.readFileSync(path.join(...p), 'utf8'));
 
 // 指摘 3 は案 2 が app.css の変更を持つ。5 は app.css への追加。8 は直さない指摘
@@ -37,7 +52,7 @@ function setup(sel, change = (x) => x) {
   fs.writeFileSync(path.join(project, 'app.css'), '.old { color: red; }\n');
   fs.writeFileSync(path.join(tmp, '選んだ指摘.json'), JSON.stringify(sel));
   fs.writeFileSync(path.join(tmp, '選んだ指摘の中身.json'), JSON.stringify(toFindings(toSarif(ITEMS, { project })).map(change)));
-  return { project, folder, tmp, run: () => node('make-fix-draft.mjs', tmp, folder, project) };
+  return { project, folder, tmp, run: () => cli(tmp, folder, project) };
 }
 const css = (file = 'app.css') => [{ file, before: 'color: red;', occurrence: 1, after: 'color: black;' }];
 const SEL = { fix: [3, 5], skip: [{ number: 8, reason: '' }], plans: { 3: 2 }, changes: { 3: css() }, looks: { 3: '欄にヒントが出る' } };
@@ -58,7 +73,7 @@ test('選んだ案、変更の組、追加する指摘、直さない指摘を�
   ]);
   assert.equal(plan.skip_rows[0].reason, 'ユーザーの返事に理由がない');
   assert.deepEqual(JSON.parse(r.stdout).直すファイル.map((f) => f.numbers), [[3], [3, 5]]);
-  const check = node('check-fix-plan.mjs', c.tmp);
+  const check = node('../../共通/scripts/shared/e2eを動かす.mjs', 'check-fix-plan', c.tmp);
   assert.equal(check.status, 0, check.stderr);
 });
 
@@ -102,7 +117,7 @@ test('直す指摘も直さない指摘もないときと、推し量ってい�
   assert.match(missing.stderr, /ない\.html を読めない\(指摘 3\)/);
   assert.equal(fs.existsSync(path.join(c.tmp, '直しの案.json')), false);
   const unknown = setup({ ...SEL, fix: [99] }).run();
-  const usage = node('make-fix-draft.mjs', c.tmp);
+  const usage = cli(c.tmp);
   assert.deepEqual([unknown.status, usage.status], [2, 2]);
   for (const r of [none, missing, unknown, usage]) twoLines(r);
 });

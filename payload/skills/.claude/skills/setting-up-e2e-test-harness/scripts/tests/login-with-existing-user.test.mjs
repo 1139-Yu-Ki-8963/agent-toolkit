@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: login-with-existing-user.mjs が、ログインできたときに 0、できなかったか応答がないか利用者がいないときに 1、users.env がないときと引数の誤りで 2 になり、出力が 3 行で、パスワードの字を出さないかを確かめる。ログインの画面の URL があるときは、フォームの隠し項目と Cookie を付けて送り、転送を追うかも確かめる。
+// 目的: test-env.mjs の login が、ログインできたときに 0、できなかったか応答がないか利用者がいないときに 1、users.env がないときと引数の誤りで 2 になり、出力が 3 行で、パスワードの字を出さないかを確かめる。ログインの画面の URL があるときは、フォームの隠し項目と Cookie を付けて送り、転送を追うかも確かめる。
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の login-with-existing-user.mjs と check-users-env.mjs
+// 読むもの: 1 つ上の test-env.mjs の login と 決まり/check-users-env.sql
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)。127.0.0.1 の空いたポートで待ち受ける試しのサーバー(終わる前に止める)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
@@ -14,13 +15,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const script = path.join(here, '..', 'login-with-existing-user.mjs');
+const script = path.join(here, '..', 'test-env.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'login-with-existing-user-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-const runSync = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+const runSync = (...a) => spawnSync(process.execPath, [script, 'login', ...a], { encoding: 'utf8' });
 // 試しのサーバーと同じプロセスで待つので、子のプロセスは非同期で動かす
 const run = (...a) => new Promise((resolve) => {
-  const c = spawn(process.execPath, [script, ...a]);
+  const c = spawn(process.execPath, [script, 'login', ...a]);
   let out = '';
   c.stdout.on('data', (d) => { out += d; });
   c.on('close', (status) => resolve({ status, stdout: out }));

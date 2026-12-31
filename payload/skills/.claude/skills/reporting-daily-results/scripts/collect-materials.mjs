@@ -1,15 +1,18 @@
 #!/usr/bin/env node
 // 目的: 当日に更新されたファイルの一覧(ほかの人だけがコミットしたものの一覧を含む)と、同じフォルダで当日に開いたほかのセッションの会話の文を集めて、当日の材料の JSON と、ほかのセッションの発言の JSON に書く
 // 引数: "<成果を集めるフォルダのパス>" "<当日の材料の JSON のパス>" "<ほかのセッションの発言の JSON のパス>"
-// 読むもの: 成果を集めるフォルダの下の全階層のファイルの更新日(.git、.tools、node_modules のフォルダと、リンクは除く)、git の当日の記録、ホームのフォルダの .claude/projects/ の下の、そのフォルダの会話の記録(記録のフォルダの直下の .jsonl。下のフォルダの記録と、環境変数 CLAUDE_CODE_SESSION_ID が指す実行中のセッションの記録は除く)、references/当日の材料.schema.json、references/ほかのセッションの発言.schema.json、load-ajv.mjs が読む Ajv 一式
+// 読むもの: 成果を集めるフォルダの下の全階層のファイルの更新日(.git、.tools、node_modules のフォルダと、リンクは除く)、git の当日の記録、ホームのフォルダの .claude/projects/ の下の、そのフォルダの会話の記録(記録のフォルダの直下の .jsonl。下のフォルダの記録と、環境変数 CLAUDE_CODE_SESSION_ID が指す実行中のセッションの記録は除く)、references/当日の材料.schema.json、references/ほかのセッションの発言.schema.json、確かめる.mjs が読む Ajv 一式
 // 書くもの: 引数の 2 つ目と 3 つ目のファイル(読めなかったファイルとフォルダは、標準エラーに 1 件 1 行で出して続ける)
 // 終了コード: 0 は書けた(材料が 0 件のときも、空の一覧を書いて 0 で終わる)。1 は書いた JSON が形に合わない。2 は引数の誤りか、フォルダか Ajv 一式を読めない。5 はファイルを書けない
+import スキル from '../../共通/scripts/スキル.js';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { run as checkShape } from './check-shape.mjs';
+import { judgeSync } from '../../共通/scripts/shared/確かめる.mjs';
+import { 止まる文 } from '../../共通/scripts/shared/止まる文.mjs';
+import { 直接か } from '../../共通/scripts/shared/動作を選ぶ.mjs';
 
 const REFERENCES = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references');
 // JSON に書くパスを、どの OS でも同じ文字にするため、区切りを「/」にそろえる
@@ -87,6 +90,13 @@ function textOf(content) {
   return content.filter((c) => c && c.type === 'text' && typeof c.text === 'string').map((c) => c.text).join('\n');
 }
 
+// 読めない会話の行を飛ばすかと、警告の文は、決まり/集めた材料の形.sql が決める
+function skipRow(fact, warn) {
+  const { 飛ばす, 警告 } = judgeSync({ rules: fileURLToPath(new URL('決まり/集めた材料の形.sql', import.meta.url)), inputs: { 会話の行: { 中身: fact } } }).出す物.行;
+  if (警告) warn(警告);
+  return 飛ばす;
+}
+
 export function otherSessionTexts(dirs, since, currentId, warn) {
   const day = localDate(since);
   const out = [];
@@ -109,10 +119,11 @@ export function otherSessionTexts(dirs, since, currentId, warn) {
       for (const line of body.split(/\r?\n/)) {
         if (!line.trim()) continue;
         let row;
-        try { row = JSON.parse(line); } catch { warn(`${file} の JSON として読めない行を飛ばした`); continue; }
+        try { row = JSON.parse(line); } catch (e) { if (skipRow({ 道: file, 誤り: e.message }, warn)) continue; }
         if (!row || (row.type !== 'user' && row.type !== 'assistant')) continue;
         const at = new Date(row.timestamp);
-        if (Number.isNaN(at.getTime()) || localDate(at) !== day) continue;
+        if (Number.isNaN(at.getTime()) && skipRow({ 道: file, 日時が読めた: false }, warn)) continue;
+        if (localDate(at) !== day) continue;
         const text = textOf(row.message?.content).trim();
         if (!text) continue;
         // 根拠を 1 行ずつ引用で指せるように、文を行で分け、空の行を除く
@@ -142,7 +153,7 @@ export function collect(folder, { now = new Date(), home = os.homedir(), current
 }
 
 function fail(reason, next, code) {
-  console.error(`理由: ${reason}\nユーザーが次にすること: ${next}`);
+  console.error(止まる文(reason, next));
   return code;
 }
 
@@ -160,12 +171,11 @@ function main(args) {
   } catch (e) {
     return fail(`集めた材料を ${e.path} に書けない(${e.code})。`, '一時ファイルを置くフォルダに書けるかを確かめてから、もう一度実行する。', 5);
   }
-  for (const [name, file] of [['当日の材料', out], ['ほかのセッションの発言', textsFile]]) {
-    const r = checkShape(path.join(REFERENCES, `${name}.schema.json`), file);
-    if (r.code !== 0) return fail(`${name}の JSON を形のファイルで確かめられないか、形に合わない(${r.lines.join('、')})。`, '前提ツールの ajv、ajv-formats、ajv-keywords が入っているかを確かめてから、もう一度実行する。', r.code);
-  }
+  // 書いた 2 つの JSON の形の合否、止まる文、終了コードは、決まり/集めた材料の形.sql が決める
+  const { 問題: [bad] } = judgeSync({ rules: fileURLToPath(new URL('決まり/集めた材料の形.sql', import.meta.url)), inputs: { 当日の材料: { 値: out }, ほかのセッションの発言: { 値: textsFile }, スキル: { 値: path.join(REFERENCES, '..') } } });
+  if (bad) return fail(bad.理由, bad.直し方, bad.終了);
   return 0;
 }
 
 // リンクを通ったパスで直接実行しても動くように、実体のパスで比べる
-if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));
+if (直接か(import.meta.url)) process.exitCode = main(process.argv.slice(2));

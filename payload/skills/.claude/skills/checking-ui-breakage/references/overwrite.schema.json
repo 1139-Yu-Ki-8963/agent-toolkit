@@ -22,21 +22,36 @@
     }
   },
   "if": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "answer"
+    ],
     "properties": {
       "answer": {
         "enum": [
           "上書きする",
           "上書きしない"
         ]
-      }
+      },
+      "quote": true
     },
-    "required": [
-      "answer"
-    ]
+    "patternProperties": {
+      "^(?!(answer|quote)$)": true
+    }
   },
   "then": {
+    "type": "object",
+    "additionalProperties": false,
     "required": [
       "quote"
-    ]
+    ],
+    "properties": {
+      "answer": true,
+      "quote": true
+    },
+    "patternProperties": {
+      "^(?!(answer|quote)$)": true
+    }
   }
 }

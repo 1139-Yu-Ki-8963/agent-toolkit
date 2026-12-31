@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "部品の規則の対象の形",
-  "description": "make-bundles.mjs(単独では component-scope.js)が一時フォルダの 部品の規則の対象.json に書く、部品の規則ごとの対象の決め方と、対象の要素。",
+  "description": "make-bundles.mjsが一時フォルダの 部品の規則の対象.json に書く、部品の規則ごとの対象の決め方と、対象の要素。",
   "type": "object",
   "additionalProperties": false,
   "required": [

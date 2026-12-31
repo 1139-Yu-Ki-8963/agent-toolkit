@@ -4,6 +4,7 @@
 // 読むもの: 環境変数 VRT_TEST_E2E_NODE_MODULES(e2e の道具を持つ node_modules のパス。ないときは飛ぶ)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -11,13 +12,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { E2E_SKIP, makeKit } from './make-kit.mjs';
-import { screenId, writeJson } from '../vrt-lib.mjs';
+import { screenId, writeJson } from '../見た目の差.mjs';
+import { checkMasks } from './check-masks-run.mjs';
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const node = (script, args, env = {}) => spawnSync(process.execPath, [path.join(dir, script), ...args], { encoding: 'utf8', env: { ...process.env, ...env }, timeout: 600000 });
+const node = (script, args, env = {}) => spawnSync(process.execPath, [...(script.includes('shared/') ? [path.join(dir, script)] : [path.join(dir, '見た目の差.mjs'), script.replace(/\.mjs$/, '')]), ...args], { encoding: 'utf8', env: { ...process.env, ...env }, timeout: 600000 });
 const read = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
+const html = (def, work, input, out) => node('../../共通/scripts/shared/HTMLを作る.mjs', [path.join(dir, '..', 'assets', def), path.join(work, input), path.join(work, out), '--yes']);
 
 test('基準の作成から差の検出までが、スクリプトの順に通る', { skip: E2E_SKIP || AJV_SKIP, timeout: 1800000 }, () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'pipeline-'));
@@ -33,8 +36,8 @@ test('基準の作成から差の検出までが、スクリプトの順に通�
     };
     // 同じ作業フォルダで、計画から比べまでをもう一度流す(隠す箇所を足したあと)。
     const again = (work, variant) => {
-      for (const [script, env] of [['plan-captures.mjs', {}], ['run-capture.mjs', { VRT_VARIANT: variant }]]) {
-        const r = node(script, ['--tmp', work], env);
+      for (const [script, env] of [['../../共通/scripts/shared/書き出す.mjs', {}], ['run-capture.mjs', { VRT_VARIANT: variant }]]) {
+        const r = node(script, script.includes('shared/') ? ['決まり/撮影の計画.sql', `一時:=${work}`] : ['--tmp', work], env);
         assert.equal(r.status, 0, `${script}: ${r.stderr}${r.stdout}`);
       }
       const cmp = node('compare-shots.mjs', ['--tmp', work]);
@@ -46,24 +49,24 @@ test('基準の作成から差の検出までが、スクリプトの順に通�
     // 1. 基準を作る。読み込みのたびに値が変わる画面は、安定しないとなり、基準にできない。
     const make = flow('make', '基準を作る', 'a');
     assert.deepEqual(status(make.result), { '/': '基準なし', '/clock': '基準なし', '/jitter': '安定しない' });
-    assert.equal(node('write-baseline.mjs', ['--prepare', '--tmp', make.work]).status, 1);
+    assert.equal(node('../../共通/scripts/shared/書き出す.mjs', ['決まり/基準の一覧.sql', `一時:=${make.work}`]).status, 1);
 
     // 2. 隠す箇所を、根拠つきで足して確かめ、撮り直す。
     const lines = fs.readFileSync(path.join(repo, 'app', 'server.mjs'), 'utf8').split('\n');
     const line = lines.findIndex((l) => l.includes('++counter')) + 1;
     writeJson(path.join(make.work, 'masks-answer.json'), { answers: [{ url: '/jitter', answer: 'はい' }], masks: [{ url: '/jitter', selector: '#j', file: 'app/server.mjs', line, quote: '++counter' }] });
-    const cm = node('check-masks.mjs', ['--tmp', make.work, '--repo', repo]);
-    assert.equal(cm.status, 0, cm.stderr);
+    const cm = checkMasks(make.work, repo);
+    assert.equal(cm.status, 0, cm.stdout + cm.stderr);
     const second = again(make.work, 'a');
     assert.deepEqual(status(second.result), { '/': '基準なし', '/clock': '基準なし', '/jitter': '基準なし' }, '隠すと、安定する');
 
     // 3. 承認を得て基準を書く。
-    let r = node('write-baseline.mjs', ['--prepare', '--tmp', make.work]);
+    let r = node('../../共通/scripts/shared/書き出す.mjs', ['決まり/基準の一覧.sql', `一時:=${make.work}`]);
     assert.equal(r.status, 0, r.stderr);
-    assert.equal(node('render-report.mjs', ['--kind', 'preview', '--tmp', make.work]).status, 0);
+    assert.equal(html('基準の確認.json', make.work, 'baseline-set.json', 'baseline-preview.html').status, 0);
     const answer = path.join(tmp, 'answer.txt');
     fs.writeFileSync(answer, '書く');
-    r = node('write-baseline.mjs', ['--apply', '--tmp', make.work, '--answer-file', answer]);
+    r = node('../../共通/scripts/shared/書き出す.mjs', ['決まり/基準を書く.sql', `一時:=${make.work}`, `答え:=${answer}`]);
     assert.equal(r.status, 0, r.stderr);
     const manifest = read(path.join(e2e, 'screens', screenId('/jitter'), 'vrt', '基準.json'));
     assert.deepEqual(manifest.masks.map((m) => m.selector), ['#j']);
@@ -81,11 +84,11 @@ test('基準の作成から差の検出までが、スクリプトの順に通�
     const top = diff.result.items.find((i) => i.url === '/');
     assert.ok(top.diffPixels > 0 && top.box);
     assert.ok(fs.existsSync(path.join(diff.work, 'result', top.diffFile)));
-    assert.equal(node('render-report.mjs', ['--kind', 'result', '--tmp', diff.work]).status, 0);
-    r = node('write-results.mjs', ['--tmp', diff.work]);
+    assert.equal(html('見た目の差のレポート.json', diff.work, 'result/結果.json', 'result/見た目の差のレポート.html').status, 0);
+    r = node('../../共通/scripts/shared/書き出す.mjs', ['決まり/結果を書く.sql', '--形', '計画=../references/撮影の計画.schema.json:2:2', `一時:=${diff.work}`, `e2e:=${e2e}`, `計画=${path.join(diff.work, 'plan.json')}`]);
     assert.equal(r.status, 0, r.stderr);
     assert.ok(fs.existsSync(path.join(e2e, 'reports', '見た目の差', '見た目の差のレポート.html')));
-    r = node('show-results.mjs', ['--tmp', diff.work]);
+    r = node('../../共通/scripts/shared/書き出す.mjs', ['決まり/show-results.sql', '--形', '結果=../references/比べた結果.schema.json:2', `結果=${path.join(diff.work, 'result', '結果.json')}`]);
     assert.match(r.stdout, /差あり 1 件/);
     assert.ok(!fs.existsSync(path.join(e2e, 'cases')), '一時のテストと cases/ が残らない');
   } finally {

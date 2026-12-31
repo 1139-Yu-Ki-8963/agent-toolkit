@@ -1,0 +1,62 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "記載の場所.json",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "id",
+      "viewpoint",
+      "viewpoints",
+      "file",
+      "start",
+      "end",
+      "phrase"
+    ],
+    "properties": {
+      "id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "viewpoint": {
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              ""
+            ]
+          },
+          {
+            "type": "string",
+            "minLength": 1
+          }
+        ],
+        "description": "先頭の観点の内部の番号。観点なしの記載は空"
+      },
+      "viewpoints": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "file": {
+        "type": "string",
+        "minLength": 1
+      },
+      "start": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "end": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "phrase": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

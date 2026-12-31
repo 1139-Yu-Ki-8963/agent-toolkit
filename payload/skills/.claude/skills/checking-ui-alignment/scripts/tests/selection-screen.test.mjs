@@ -4,9 +4,10 @@
 // 読むもの: ../selection-screen.js
 // 書くもの: なし
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import selection from '../selection-screen.js';
+import selection from '../../../共通/scripts/selection-screen.js';
 
 const items = [{ number: 1, options: 0 }, { number: 2, options: 2 }, { number: 3, options: 0 }, { number: 4, options: 0, locked: true }];
 const config = { listPlace: '見本/ui-check-results/2026-01-01-0900', version: '0123456789abcdef', kind: 'design', items };

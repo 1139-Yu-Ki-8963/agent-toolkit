@@ -4,6 +4,7 @@
 // 読むもの: このテストの 1 つ上の make-sample.mjs と、./見本の JSON/テストケース-結果-1.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -14,7 +15,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
-const { validate } = require('../check-test-cases-json.js');
+const { validate } = require('./テストケースの確かめ.js');
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', 'make-sample.mjs');
 const sample = path.join(here, '見本の JSON', 'テストケース-結果-1.json');
@@ -59,10 +60,11 @@ test('引数がないときと余分な引数があるときは 2', () => {
 });
 
 test('render-html.js が失敗したときは、標準エラーの全部の行を出して 1', () => {
-  const dir = path.join(tmp, '失敗');
+  const dir = path.join(tmp, '失敗', 's', 'scripts');
   fs.mkdirSync(dir, { recursive: true });
   fs.copyFileSync(script, path.join(dir, 'make-sample.mjs'));
-  fs.writeFileSync(path.join(dir, 'render-html.js'), "console.error('理由: 形が違う'); console.error('理由: Ajv を入れていない'); process.exit(1);\n");
+  fs.mkdirSync(path.join(dir, 'shared'));
+  fs.writeFileSync(path.join(dir, '../../共通/scripts/shared/HTMLを作る.mjs'), "console.error('理由: 形が違う'); console.error('理由: Ajv を入れていない'); process.exit(1);\n");
   const r = spawnSync(process.execPath, [path.join(dir, 'make-sample.mjs'), path.join(dir, 'out')], { encoding: 'utf8' });
   assert.equal(r.status, 1);
   // 描くスクリプトの 1 行目の理由が、そのまま出ることを確かめる

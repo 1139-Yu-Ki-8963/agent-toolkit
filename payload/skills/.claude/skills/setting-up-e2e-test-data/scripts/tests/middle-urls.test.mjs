@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // 目的: 準備の検査 11 の urls が、総合の手順の途中の URL を、3 つがそろう手順の注記の下だけで許し、1 つ欠けるときと結合では許さないことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の check-e2e-setup.mjs、fixtures-json.mjs
+// 読むもの: このテストの 1 つ上の 準備の検査/urls.sql、fixtures-json.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -13,7 +14,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jsonFor } from './fixtures-json.mjs';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'check-e2e-setup.mjs');
+const scripts = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const script = [path.join(scripts, '../../共通/scripts/shared/e2eを動かす.mjs'), path.join(scripts, '決まり/e2eを動かす.json'), 'check'];
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'middle-urls-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const w = (p, s) => { fs.mkdirSync(path.dirname(path.join(tmp, p)), { recursive: true }); fs.writeFileSync(path.join(tmp, p), s); };
@@ -26,7 +28,7 @@ const run = ({ stage, md = MD, screens = [{ name: '返却の確認', url: '/retu
   w('元.json', jsonFor('元/元.json', `# ${stage}のテストケース\n\n${md}`));
   w('info/準備情報.json', JSON.stringify({ categories: { ログイン: { urls: { loginUrl: { value: '/login' }, homeUrl: { value: '/home' } } }, 画面: { facts: [], caseScreens: screens } } }));
   w(`cases/${stage}/${stage}-TC-01.e2e.ts`, code);
-  const r = spawnSync(process.execPath, [script, tmp, 'urls', '元.json', 'info/準備情報.json'], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [...script, tmp, 'urls', '元.json', 'info/準備情報.json'], { encoding: 'utf8' });
   return { status: r.status, out: r.stdout + r.stderr };
 };
 const FILE = (note, url) => `// 1.\nawait app.open('/loans');\n// ${note}. 返却の確認を開く\nawait app.open('${url}');\n`;

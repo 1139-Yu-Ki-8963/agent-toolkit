@@ -4,6 +4,7 @@
 // 読むもの: ../check-html-written.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -12,10 +13,11 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'check-html-written.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', '確かめる.mjs');
+const rules = path.join(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'shared'), '..', '決まり/check-html-written.sql');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-html-written-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+const run = (...a) => spawnSync(process.execPath, [script, rules, ...a.map((p) => 'ファイル:=' + p)], { encoding: 'utf8' });
 
 test('HTML の文書の宣言で始まる HTML は終了コード 0、ない HTML と空の HTML と別の文書は終了コード 1', () => {
   const ok = path.join(tmp, 'ok.html');
@@ -29,7 +31,8 @@ test('HTML の文書の宣言で始まる HTML は終了コード 0、ない HTM
   fs.writeFileSync(other, '{"a": 1}');
   const r = run(other);
   assert.equal(r.status, 1);
-  assert.ok(r.stderr.startsWith('理由:') && r.stderr.includes('ユーザーが次にすること:'));
+  const out = JSON.parse(r.stdout);
+  assert.ok(out['合否'] === '不合格' && out['問題'][0]['理由'] && out['問題'][0]['直し方']);
 });
 test('引数の誤りは終了コード 2 を返す', () => {
   assert.equal(run().status, 2);

@@ -1,12 +1,13 @@
 #!/usr/bin/env node
-// 目的: read-existing-design.mjs が、DESIGN.md の形(前の版の形、front matter のトークンの形、文章の形)と、出典の一覧を読むことを確かめる
+// 目的: build-design-md.mjs が、DESIGN.md の形(前の版の形、front matter のトークンの形、文章の形)と、出典の一覧を読むことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の read-existing-design.mjs
+// 読むもの: 1 つ上の build-design-md.mjs
 // 書くもの: なし
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formOf, sourcesOf } from '../read-existing-design.mjs';
+import { formOf, sourcesOf } from '../build-design-md.mjs';
 
 test('形を見分ける', () => {
   assert.equal(formOf('---\nversion: alpha\ncolors:\n  primary: "#000000"\n---\n\n# x\n'), 'front matter のトークンの形');

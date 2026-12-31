@@ -4,18 +4,21 @@
 // 読むもの: 1 つ上の next.mjs、2 つ上の SKILL.md と assets/手順の進め方/流れ.md と、.tools/node_modules の Ajv 一式(ajv-skip.mjs が、あるかを見る)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { STEPS } from '../next.mjs';
+// step の定義は、scripts/決まり/順に動かす.json の行 next
+const STEPS = JSON.parse(fs.readFileSync(new URL('../決まり/順に動かす.json', import.meta.url), 'utf8')).next.流れ.step;
+const destinations = (d) => Object.values(d.次).flatMap((to) => (typeof to === 'string' ? [to] : to.表 ? Object.values(to.表) : [to.空, to.ほか, to.次].filter(Boolean)));
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const script = path.join(here, '..', 'next.mjs');
+const script = path.join(here, '..', '../../共通/scripts/shared', '順に動かす.mjs');
 const skill = path.join(here, '..', '..');
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'next-')));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -25,7 +28,7 @@ const headings = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/^### step
 
 // 偽のスクリプトは、受けた引数を <スキル>/calls.jsonl に 1 行ずつ追加し、<スキル>/behavior.json の、スクリプトの名前の {stdout, stderr, code} を返す
 const FAKE = `import fs from 'node:fs'; import path from 'node:path';
-const dir = path.dirname(path.dirname(process.argv[1])); const name = path.basename(process.argv[1]);
+const dir = process.argv[1].slice(0, process.argv[1].lastIndexOf('/scripts/')).replace(/共通$/, 'skill'); const name = path.basename(process.argv[1]);
 fs.appendFileSync(path.join(dir, 'calls.jsonl'), JSON.stringify({ name, args: process.argv.slice(2) }) + '\\n');
 const b = JSON.parse(fs.readFileSync(path.join(dir, 'behavior.json'), 'utf8'));
 const x = b[name] || { code: 0 };
@@ -36,12 +39,12 @@ const setup = (behavior) => {
   const root = path.join(tmp, `case-${++count}`);
   const dir = path.join(root, 'skill');
   fs.mkdirSync(path.join(dir, 'scripts'), { recursive: true });
-  for (const d of Object.values(STEPS)) fs.writeFileSync(path.join(dir, 'scripts', d.script), FAKE);
+  for (const d of Object.values(STEPS)) { const f = path.join(dir, 'scripts', d.動かす); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, FAKE); }
   fs.writeFileSync(path.join(dir, 'behavior.json'), JSON.stringify(behavior));
   const work = path.join(root, 'work'); fs.mkdirSync(work);
   return { dir, work, root };
 };
-const run = (c, step, ...a) => spawnSync(process.execPath, [script, c.work, step, ...a], { encoding: 'utf8', cwd: c.root, env: { ...process.env, FIXING_UI_AGAINST_DESIGN_MD_SKILL_DIR: c.dir } });
+const run = (c, step, ...a) => spawnSync(process.execPath, [script, 'next', c.work, step, ...a], { encoding: 'utf8', cwd: c.root, env: { ...process.env, FIXING_UI_AGAINST_DESIGN_MD_SKILL_DIR: c.dir } });
 const calls = (c) => fs.readFileSync(path.join(c.dir, 'calls.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
 const values = (c) => JSON.parse(fs.readFileSync(path.join(c.work, '手順の進め方の値.json'), 'utf8'));
 const outOf = (r) => JSON.parse(r.stdout);
@@ -57,21 +60,21 @@ test('step の定義の行き先は、すべて流れ.md の step か SKILL.md �
   const inSkill = new Set(headings(path.join(skill, 'SKILL.md')));
   for (const [n, d] of Object.entries(STEPS)) {
     assert.equal(inSkill.has(n), false, `step ${n} が SKILL.md にもある`);
-    for (const to of Object.values(d.next)) assert.ok(STEPS[to] || inSkill.has(to), `step ${n} の行き先 ${to} が、どちらにもない`);
+    for (const to of destinations(d)) assert.ok(STEPS[to] || inSkill.has(to), `step ${n} の行き先 ${to} が、どちらにもない`);
   }
 });
 
-test('3-10 は一時フォルダのパスを渡して write-fixes.mjs を実行し、書いたファイルのパスを値に持って 3-11 で止まる', { skip: AJV_SKIP }, () => {
-  const c = setup({ 'write-fixes.mjs': { code: 0, stdout: '書いた: /p/a.css\n書いた: /p/b.tsx\n' } });
+test('3-10 は一時フォルダのパスを渡して 直しを書く.mjs を実行し、書いたファイルのパスを値に持って 3-11 で止まる', { skip: AJV_SKIP }, () => {
+  const c = setup({ '直しを書く.mjs': { code: 0, stdout: '書いた: /p/a.css\n書いた: /p/b.tsx\n' } });
   const r = run(c, '3-10');
   assert.equal(r.status, 0, r.stderr);
   assert.equal(outOf(r)['次の step'], '3-11');
-  assert.deepEqual(calls(c)[0].args, [c.work]);
+  assert.deepEqual(calls(c)[0].args, ['指摘', '書く', c.work]);
   assert.deepEqual(values(c)['直した画面のファイルのパスの一覧'], ['/p/a.css', '/p/b.tsx']);
 });
 
 test('スクリプトが中止の 2 行を出して止まると、その 2 行を写して終了コード 1 で中止する', { skip: AJV_SKIP }, () => {
-  const c = setup({ 'write-fixes.mjs': { code: 1, stderr: '理由: /p/a.css を書けない。\nユーザーが次にすること: 権限を確かめる。\n' } });
+  const c = setup({ '直しを書く.mjs': { code: 1, stderr: '理由: /p/a.css を書けない。\nユーザーが次にすること: 権限を確かめる。\n' } });
   const r = run(c, '3-10');
   assert.equal(r.status, 1);
   assert.equal(outOf(r)['次の step'], '中止');
@@ -79,11 +82,11 @@ test('スクリプトが中止の 2 行を出して止まると、その 2 行�
 });
 
 test('2 行を出さずに止まったスクリプトは、終了コードと標準エラーの 1 行目で 2 行を作る', { skip: AJV_SKIP }, () => {
-  const c = setup({ 'write-fixes.mjs': { code: 2, stderr: '呼び出しの誤り: x\n' } });
+  const c = setup({ '直しを書く.mjs': { code: 2, stderr: '呼び出しの誤り: x\n' } });
   const r = run(c, '3-10');
   assert.equal(r.status, 1);
   // 理由が、step の番号、スクリプトの名前、終了コード、標準エラーの 1 行目を持つことを見る
-  assert.match(r.stderr, /^理由: step 3-10 の write-fixes\.mjs が終了コード 2 で終わった\(呼び出しの誤り: x\)。\nユーザーが次にすること: /);
+  assert.match(r.stderr, /^理由: step 3-10 の 直しを書く\.mjs が終了コード 2 で終わった\(呼び出しの誤り: x\)。\nユーザーが次にすること: /);
 });
 
 test('値のファイルと --set の値が形に合わないときは、スクリプトを実行せずに終了コード 2 で、外れの行と 2 行を出し、値のファイルを変えない', { skip: AJV_SKIP }, () => {
@@ -107,7 +110,7 @@ test('値のファイルと --set の値が形に合わないときは、スク�
 test('SKILL.md の step の番号、一時フォルダがない、--set の形が違うときは、終了コード 2', () => {
   const c = setup({});
   assert.equal(run(c, '3-11').status, 2);
-  assert.equal(spawnSync(process.execPath, [script, path.join(tmp, 'ない'), '3-10'], { encoding: 'utf8' }).status, 2);
+  assert.equal(spawnSync(process.execPath, [script, 'next', path.join(tmp, 'ない'), '3-10'], { encoding: 'utf8' }).status, 2);
   assert.equal(run(c, '3-10', '--set', 'x').status, 2);
   assert.equal(fs.existsSync(path.join(c.dir, 'calls.jsonl')), false);
 });

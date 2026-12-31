@@ -5,8 +5,10 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 
+import '../../../共通/scripts/tests/テストの準備.js';
+import { argv } from './呼び方.mjs';
 import { test } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
@@ -38,7 +40,7 @@ function setup({ materials = [1, 2, 3], carried = [], groups = null } = {}) {
 function run(tmp, who, answer, ...extra) {
   const texts = answer === null ? [] : [].concat(answer);
   texts.forEach((t, i) => writeFileSync(join(tmp, `使う人の答えの文-${i + 1}.txt`), t));
-  return spawnSync('node', [script, tmp, who, ...extra], { encoding: 'utf8' });
+  return spawnSync('node', argv(dirname(script), 'make-decisions.mjs', [tmp, who, ...extra]), { encoding: 'utf8' });
 }
 const out = (tmp) => JSON.parse(readFileSync(join(tmp, '決めた値の一覧.json'), 'utf8'));
 
@@ -163,7 +165,7 @@ test('聞く仮が 0 件のときは答えの文のファイルを渡さなく�
 
 test('位置引数が多いと終了コード 2(答えの文のパスは渡さない)', { skip: AJV_SKIP }, () => {
   const tmp = setup();
-  assert.equal(spawnSync('node', [script, tmp, '佐藤', join(tmp, '使う人の答えの文-1.txt')], { encoding: 'utf8' }).status, 2);
+  assert.equal(spawnSync('node', argv(dirname(script), 'make-decisions.mjs', [tmp, '佐藤', join(tmp, '使う人の答えの文-1.txt')]), { encoding: 'utf8' }).status, 2);
 });
 
 test('形に外れる使える決定の一覧(中間の JSON)を読む直前に、終了コード 1 で止まる', { skip: AJV_SKIP }, () => {
@@ -175,7 +177,7 @@ test('形に外れる使える決定の一覧(中間の JSON)を読む直前に�
 });
 
 test('引数の誤りは終了コード 2', { skip: AJV_SKIP }, () => {
-  assert.equal(spawnSync('node', [script], { encoding: 'utf8' }).status, 2);
+  assert.equal(spawnSync('node', argv(dirname(script), 'make-decisions.mjs', []), { encoding: 'utf8' }).status, 2);
   const tmp = setup();
   assert.equal(run(tmp, '佐藤', '1: a\n', '--日', '2026/1/2').status, 2);
 });

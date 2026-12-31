@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: write-prep-files.mjs が、cases/<工程>/ の行ごとの準備の確かめを雛形から書き、中身が同じときは書かず、--compare で今の中身と比べた結果だけを出し、--only で書くファイルを 1 本に絞ることを確かめる
+// 目的: write-prep-templates.mjs --files が、cases/<工程>/ の行ごとの準備の確かめを雛形から書き、中身が同じときは書かず、--compare で今の中身と比べた結果だけを出し、--only で書くファイルを 1 本に絞ることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の write-prep-files.mjs と、assets/ の雛形
+// 読むもの: このテストの 1 つ上の write-prep-templates.mjs --files と、assets/ の雛形
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -12,8 +13,8 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'write-prep-files.mjs');
-const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/write-prep-templates.mjs');
+const run = (...a) => spawnSync(process.execPath, [script, '--files', ...a], { encoding: 'utf8' });
 
 test('--case の工程の行ごとの準備の確かめだけを書き、2 回目は中身が同じなら書かず、手で直したものは書き直す', () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-prep-files-'));

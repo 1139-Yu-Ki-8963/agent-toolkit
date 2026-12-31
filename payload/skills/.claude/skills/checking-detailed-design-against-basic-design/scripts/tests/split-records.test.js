@@ -1,16 +1,16 @@
 #!/usr/bin/env node
-// 目的: split-records.js が、架空の資料から決めた出力と終了コードを出し、合わない入力を見つけるかを確かめる。
+// 目的: 決まり/split-records.sql が、架空の資料から決めた出力と終了コードを出し、合わない入力を見つけるかを確かめる。
 // 引数: なし
 // 読むもの: なし
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const script = path.join(__dirname, '..', 'split-records.js');
-const cutter = path.join(__dirname, '..', 'cut-source.js');
+const cutter = path.join(__dirname, '..', '../../共通/scripts/shared', '書き出す.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'split-records-test-'));
 const repo = path.join(tmp, 'repo');
 const dir = path.join(tmp, 'work');
@@ -18,7 +18,7 @@ const failures = [];
 const check = (ok, message) => { if (!ok) failures.push('失敗: ' + message); };
 const write = (name, value) => fs.writeFileSync(path.join(dir, name), typeof value === 'string' ? value : JSON.stringify(value));
 const put = (file, text) => { fs.mkdirSync(path.dirname(path.join(repo, file)), { recursive: true }); fs.writeFileSync(path.join(repo, file), text); };
-const run = (extra) => spawnSync(process.execPath, [script, '--dir', dir, '--repo', repo, '--form', path.join(dir, '形のファイル.md')].concat(extra || []), { encoding: 'utf8' });
+const run = (extra) => spawnSync(process.execPath, [cutter, '決まり/split-records.sql', '一覧=' + path.join(dir, '資料の一覧.json'), '観点=' + path.join(dir, '観点と資料の場所.json'), '除外=' + path.join(dir, '除いた資料.json'), '形:=' + path.join(dir, '形のファイル.md'), '根:=' + repo, '作業:=' + dir].concat(extra || []), { encoding: 'utf8' });
 const read = () => JSON.parse(fs.readFileSync(path.join(dir, '記載の場所.json'), 'utf8'));
 const form = (mode) => '# 形のファイル\n\n## 置き場の決め方\n\n' + mode + '\n\n## 資料の置き場\n\n| フォルダかファイル | 別 | 根拠のファイル |\n|---|---|---|\n| docs | 基本設計 | 依頼の文 |\n';
 const entry = (file, side) => ({ file: file, side: side, readable: true, named: false, lines: 1, heading: '', summary: '', feature: true });
@@ -80,14 +80,14 @@ try {
   const again = fs.readFileSync(path.join(dir, '記載の場所.json'), 'utf8');
   run();
   check(fs.readFileSync(path.join(dir, '記載の場所.json'), 'utf8') === again, '同じ入力で流した 2 回目の記載の場所.json が、1 回目と同じでない');
-  const cut = spawnSync(process.execPath, [cutter, '--base', repo, '--in', path.join(dir, '記載の場所.json'), '--out', path.join(dir, '記載の一覧.json')], { encoding: 'utf8' });
-  check(cut.status === 0 && JSON.parse(fs.readFileSync(path.join(dir, '記載の一覧.json'), 'utf8')).every((item) => item.state === '切り出せた'), 'cut-source.js が、すべての記載を切り出せない');
+  const cut = spawnSync(process.execPath, [cutter, '決まり/cut-source.sql', '場所=' + path.join(dir, '記載の場所.json'), 'フォルダ:=' + repo, '先:=' + path.join(dir, '記載の一覧.json')], { encoding: 'utf8' });
+  check(cut.status === 0 && JSON.parse(fs.readFileSync(path.join(dir, '記載の一覧.json'), 'utf8')).every((item) => item.state === '切り出せた'), '決まり/cut-source.sql が、すべての記載を切り出せない');
 
   write('形のファイル.md', form('リポジトリから探した'));
   const searched = run();
   check(searched.status === 0 && read().every((record) => record.file === 'docs/会員登録画面.md'), '資料を指定しないときに、観点に振り分けた基本設計のファイルのほかが記載になっている(' + searched.stderr + ')');
   fs.rmSync(path.join(dir, '記載の場所.json'));
-  const checked = run(['--check']);
+  const checked = run(['確かめるだけ:=はい']);
   check(checked.status === 0 && checked.stdout.startsWith('確かめた: ') && !fs.existsSync(path.join(dir, '記載の場所.json')), '--check で、記載の場所.json を書かずに確かめない');
 
   write('観点と資料の場所.json', [viewpoint('v1', [{ file: 'docs/会員登録画面.md', heading: '出力項目', readable: true }])]);
@@ -97,7 +97,7 @@ try {
   check(run().status === 2, '見出しを持つファイルの見出しが空のときの終了コードが 2 でない');
   write('形のファイル.md', '# 形のファイル\n\n## 資料の置き場\n');
   check(run().status === 2, '置き場の決め方がない形のファイルのときの終了コードが 2 でない');
-  check(spawnSync(process.execPath, [script], { encoding: 'utf8' }).status === 2, '引数がないときの終了コードが 2 でない');
+  check(spawnSync(process.execPath, [cutter, '決まり/split-records.sql'], { encoding: 'utf8' }).status === 2, '引数がないときの終了コードが 2 でない');
 
   put('docs/項目定義.md', [
     '# 項目定義',
@@ -135,4 +135,4 @@ if (failures.length) {
   process.stdout.write(failures.join('\n') + '\n');
   process.exit(1);
 }
-process.stdout.write('split-records.js のテスト: すべて合格\n');
+process.stdout.write('決まり/split-records.sql のテスト: すべて合格\n');

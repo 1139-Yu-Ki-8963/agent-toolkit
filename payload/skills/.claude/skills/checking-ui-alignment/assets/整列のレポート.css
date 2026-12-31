@@ -1,0 +1,7 @@
+
+main{max-width:960px;margin:0 auto;padding:var(--so-space-2xl) var(--so-space-lg)}
+main>section{margin:var(--so-space-3xl) 0}
+.al-counts{display:flex;flex-wrap:wrap;gap:var(--so-space-md);margin:var(--so-space-md) 0;padding:0;list-style:none}
+.al-photos{display:grid;gap:var(--so-space-md);margin:0}
+.al-photos img{display:block;max-width:100%;height:auto}
+li,p,dd{overflow-wrap:anywhere}

@@ -4,12 +4,12 @@
 // 読むもの: 引数の文字列だけ
 // 書くもの: writeCaseSet と writeMatch と writePlan が、渡されたフォルダの下に JSON を書く
 // 終了コード: 0(単体で実行しても何もせず終わる)
-// テストケースの表の形の文字列(15 列の行)から、スキーマ(designing-black-box-test-cases の references/テストケースの JSON の形.md)を満たすテストケースの JSON を作る。
+// テストケースの表の形の文字列(15 列の行)から、スキーマ(designing-black-box-test-cases の ../共通/references/テストケースの JSON の形.md)を満たすテストケースの JSON を作る。
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
-const { assignIdentities } = createRequire(import.meta.url)('../check-test-cases-json.js');
+const { assignIdentities } = createRequire(import.meta.url)('./テストケースの確かめ.js');
 
 export const CASE_HEAD = '| ID | 対象 | テスト観点 | 確かめること | テスト技法 | 前提条件 | つながる前の行 | 準備 | 手順 | 期待結果 | 結果(合格、不合格、保留) | 実際の結果 | 実施日 | 実施者 | 証跡と不具合の番号 |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|';
 // 表の行の両端の | を外し、\| でない | で欄に分けて、欄の中の \| は | に戻すため
@@ -195,3 +195,26 @@ export function jsonFixture(rel, content, stage = '結合') {
   if (m[2] === '突き合わせ') return [to, content.startsWith('{') ? content : matchJsonTextFromMd(content, m[1])];
   return [to, content.startsWith('{') ? content : rowsJsonTextFromMd(content, m[1])];
 }
+
+// 見本の文は、古い形(表の md)で書き、md のファイルと、JSON のファイル(スクリプトが読む)の両方に書く。
+export const at = (dir, p) => { const m = p.match(/^元\/(テストケース-.+\.md)$/); return m ? path.join(`${dir}-docs`, m[1]) : path.join(dir, p); };
+export const w = (dir, p, s) => {
+  const to = at(dir, p);
+  fs.mkdirSync(path.dirname(to), { recursive: true });
+  fs.writeFileSync(to, s);
+  // 元のテストケースの md のパスを見分け、工程の名前を取り出すため
+  const m = p.match(/^元\/テストケース-(.+)\.md$/);
+  if (m) {
+    // 書いた md と同じ名前で、拡張子が .json の書き先を作るため
+    const json = to.replace(/\.md$/, '.json');
+    fs.writeFileSync(json, caseJsonTextFromMd(s, m[1]));
+    fs.mkdirSync(path.join(dir, 'cases', m[1]), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'cases', m[1], 'テストケースの場所.json'), `${JSON.stringify({ 'テストケースの JSON': json })}\n`);
+    return;
+  }
+  // cases/<工程>/ のパスから工程の名前を取り、JSON の形の見本に直すため
+  const [jp, js] = jsonFixture(p, s, p.match(/^cases\/([^/]+)\//)?.[1]);
+  if (jp !== p) fs.writeFileSync(path.join(dir, jp), js);
+};
+// secrets/ のファイルの、利用者 1 人の 3 行(<名前>、ID、_ROLE の呼び名、パスワード)。
+export const user = (key, id, role, pw) => `E2E_USER_${key}_ID=${id}\nE2E_USER_${key}_ROLE=${role}\nE2E_USER_${key}_PASSWORD=${pw}\n`;

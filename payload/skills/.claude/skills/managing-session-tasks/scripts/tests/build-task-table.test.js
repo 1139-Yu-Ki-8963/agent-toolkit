@@ -5,11 +5,12 @@
 // 書くもの: 一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。1 は失敗あり
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const SCRIPT = path.join(__dirname, '..', 'build-task-table.js');
+const SCRIPT = path.join(__dirname, '..', '../../共通/scripts/shared', '書き出す.mjs');
 const base = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'build-task-table-test-'));
 let failures = 0;
 
@@ -65,7 +66,7 @@ function writeJson(name, value) {
 }
 
 function run(args) {
-  return spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8' });
+  return spawnSync(process.execPath, [SCRIPT, '決まり/build-task-table.sql', ...args.map((a, i) => (i ? a : 'タスク=' + a))], { encoding: 'utf8' });
 }
 
 function check(title, ok, detail) {
@@ -111,7 +112,7 @@ try {
   ];
   shapes.forEach(([title, value], i) => {
     const result = run([writeJson('bad-' + i + '.json', value)]);
-    check(title + 'で終了コードが 1', result.status === 1 && result.stderr.startsWith('失敗: '), 'status=' + result.status);
+    check(title + 'で終了コードが 1', result.status === 1 && result.stderr.startsWith('理由: '), 'status=' + result.status);
   });
 
   check('引数が 0 個で終了コードが 2', run([]).status === 2, 'status');

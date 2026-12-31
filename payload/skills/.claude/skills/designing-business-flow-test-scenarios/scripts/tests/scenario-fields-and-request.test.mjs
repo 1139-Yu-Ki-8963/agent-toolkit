@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // 目的: スキル designing-business-flow-test-scenarios の 5 つの直し(出力先のフォルダを作る、依頼の文の「業務の指定」と、SKILL.md とスキルのフォルダのパスを入力の資料に数えない、欄「業務」の決め方、一時フォルダを実行ごとに分ける、新しい欄 シナリオ文 などを工程ごとに必ず書かせる)を確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ../read-request.mjs、../take-business.js、../write-scenarios-json.js、../check-scenarios-json.js、../../SKILL.md、受注の見本/部分-結合.json、受注の見本/シナリオ-結合.json、受注の見本/シナリオ-総合.json
+// 読むもの: ../read-request.mjs、../check-scenarios.js、../write-scenarios-json.js、./シナリオの確かめ.js、../../SKILL.md、受注の見本/部分-結合.json、受注の見本/シナリオ-結合.json、受注の見本/シナリオ-総合.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -12,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const require = createRequire(import.meta.url);
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -23,8 +24,8 @@ test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const node = (script, ...args) => spawnSync(process.execPath, [path.join(scripts, script), ...args], { encoding: 'utf8', cwd: skill });
 const fixture = (name) => path.join(here, '受注の見本', name);
 const read = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
-const { takeBusiness } = require('../take-business.js');
-const { validate } = require('../check-scenarios-json.js');
+const { takeBusiness } = require('./シナリオの決まりの呼び方.js');
+const { validate } = require('./シナリオの確かめ.js');
 
 // ---------- 【1】出力先のフォルダを作る ----------
 test('【1】write-scenarios-json.js は、出力先のフォルダが無ければ、書く前に作る', { skip: AJV_SKIP }, () => {
@@ -112,7 +113,7 @@ test('【5】検査は、結合で 区分 か 受け渡すデータ が無けれ
 });
 
 test('【5】形のファイルは、条件と業務の結果と受け渡すデータの 0 件を外れにし、前のシナリオと次のシナリオの空の配列を許す', { skip: AJV_SKIP }, () => {
-  const { validateObject } = require('../check-scenarios-json.js');
+  const { validateObject } = require('./シナリオの確かめ.js');
   const all = read(fixture('シナリオ-総合.json'));
   assert.deepEqual(validateObject(all), []);
   for (const k of ['条件', '業務の結果']) { const bad = clone(all); bad['シナリオ'][0][k] = []; assert.ok(validateObject(bad).length > 0, k + ' の 0 件'); }

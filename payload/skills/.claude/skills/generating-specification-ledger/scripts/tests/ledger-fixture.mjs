@@ -7,7 +7,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { addEntryVersion, addRun, createLedger, featureId, fingerprint, insertSpec, isMain, nowIso } from '../ledger-db.mjs';
+import { addEntryVersion, addRun, createLedger, featureId, fingerprint, insertSpec, nowIso } from '../../../共通/scripts/台帳の部品.mjs';
+import { 直接か } from '../../../共通/scripts/shared/動作を選ぶ.mjs';
 
 // 一時フォルダを作る。作ったフォルダは、プロセスが終わるときに消す
 const made = [];
@@ -168,4 +169,4 @@ export function buildMarksScenario(file) {
   return { db, expected, nowIso };
 }
 
-if (isMain(import.meta.url)) process.exit(0);
+if (直接か(import.meta.url)) process.exit(0);

@@ -1,0 +1,42 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "テストのファイルの案の JSON",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "工程",
+    "戻ったとき",
+    "テストのファイル",
+    "部品",
+    "実行しない行",
+    "実行しない行の提案",
+    "決まらない"
+  ],
+  "properties": {
+    "工程": {
+      "type": "string",
+      "minLength": 1
+    },
+    "戻ったとき": {
+      "type": "boolean"
+    },
+    "テストのファイル": {
+      "type": "array"
+    },
+    "部品": {
+      "type": "array"
+    },
+    "実行しない行": {
+      "type": "array"
+    },
+    "実行しない行の提案": {
+      "type": "array"
+    },
+    "決まらない": {
+      "type": "array"
+    },
+    "保留にした行": {
+      "type": "array"
+    }
+  }
+}

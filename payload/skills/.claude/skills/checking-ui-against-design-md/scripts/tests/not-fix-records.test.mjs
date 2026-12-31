@@ -4,14 +4,15 @@
 // 読むもの: 1 つ上の not-fix-records.mjs と fingerprint.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { compare, fileQuote } from '../fingerprint.mjs';
-import { allRecords, compareInput, emptyRecords, goneRecords, readRecords, withoutFingerprints, writeRecords } from '../not-fix-records.mjs';
+import { compare, fileQuote } from '../../../共通/scripts/fingerprint.mjs';
+import { allRecords, compareInput, emptyRecords, goneRecords, readRecords, withoutFingerprints, writeRecords } from '../list-sarif.mjs';
 
 const dir = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'not-fix-records-'));
 after(() => fs.rmSync(dir, { recursive: true, force: true }));

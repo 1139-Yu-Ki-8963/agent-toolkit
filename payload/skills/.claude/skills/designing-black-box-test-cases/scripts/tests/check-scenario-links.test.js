@@ -5,16 +5,16 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { check } = require('../check-scenario-links.js');
+const { argv, check } = require('./呼び方.mjs');
 const { scenarioJson, withCases } = require('./scenario-fixtures.js');
 
-const script = path.join(__dirname, '..', 'check-scenario-links.js');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'scn-links-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
@@ -83,7 +83,7 @@ test('コマンド: 合格は終了コード 0、外れは 1、引数の誤り�
   delete badJ.テストケース[0].シナリオ;
   const bad = put('bad.json', badJ);
   const noScn = put('no-scn.json', Object.assign(withCases('結合'), { シナリオのファイル: 'ない.json' }));
-  const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+  const run = (...a) => spawnSync(process.execPath, argv(path.join(__dirname, '..'), 'check-scenario-links.js', a), { encoding: 'utf8' });
   assert.equal(run(good).status, 0, run(good).stderr);
   assert.match(run(good).stdout, /^問題なし: /);
   for (const r of [run(bad), run(noScn), run(), run(path.join(tmp, 'ない.json'))]) {
@@ -111,7 +111,7 @@ test('--only に渡した ID のシナリオだけを確かめる。並びが空
   fs.writeFileSync(path.join(tmp, J.シナリオのファイル), JSON.stringify(S));
   const file = path.join(tmp, 'テストケース-only.json');
   fs.writeFileSync(file, JSON.stringify(J));
-  const run = (...a) => spawnSync(process.execPath, [script, file, ...a], { encoding: 'utf8' });
+  const run = (...a) => spawnSync(process.execPath, argv(path.join(__dirname, '..'), 'check-scenario-links.js', [file, ...a]), { encoding: 'utf8' });
   const ok = run('--only', id);
   assert.equal(ok.status, 0, ok.stderr);
   const all = run();

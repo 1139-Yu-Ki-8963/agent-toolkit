@@ -4,19 +4,20 @@
 // 読むもの: 1 つ上の write-test-data-plan.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { validatePlan } from '../check-setup-json.mjs';
 import { fileURLToPath } from 'node:url';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'write-test-data-plan.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', '書き出す.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-test-data-plan-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+const rules = ['決まり/write-test-data-plan.sql', '--確かめ', '下書き=../references/テストデータの計画.schema.json:../references/準備の3つのJSON.sql'];
+const run = (draft, dir, step, list, yes) => spawnSync(process.execPath, [script, ...rules, ...(draft ? [`下書き=${draft}`, `フォルダ:=${dir}`, `工程:=${step}`, `控え:=${list}`] : []), ...(yes ? ['yes:=1'] : [])], { encoding: 'utf8' });
 
 // 決まった形のテストデータの計画(架空のアプリ「注文の店」)。番号で、行のデータを変える
 const plan = (n = 1) => ({
@@ -32,10 +33,6 @@ const plan = (n = 1) => ({
 });
 const put = (p, obj) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, typeof obj === 'string' ? obj : JSON.stringify(obj)); return p; };
 const planPath = (e2e) => path.join(e2e, 'cases/結合/テストデータの計画.json');
-
-test('決まった形の見本は検査を通る', () => {
-  assert.deepEqual(validatePlan(plan()), []);
-});
 
 test('ないときは書き、同じときは書かず、この実行で書いたファイルは聞かずに書き直す', () => {
   const e2e = path.join(tmp, 'a', 'e2e'); fs.mkdirSync(e2e, { recursive: true });
@@ -80,13 +77,13 @@ test('欄の抜け、空の値、決まった値の外の値、決まった欄�
   const r = run(draft, e2e, '結合', list);
   assert.equal(r.status, 2);
   // fixture の欄の抜けのエラーが出ることを確かめるため
-  assert.match(r.stderr, /fixture: 欄がない/);
+  assert.match(r.stderr, /fixture: 必須の欄がない/);
   // 消し方が空の値だというエラーが出ることを確かめるため
-  assert.match(r.stderr, /消し方: 空の値/);
+  assert.match(r.stderr, /消し方: 値が空/);
   // 工程が決まった値の外だというエラーが出ることを確かめるため
-  assert.match(r.stderr, /工程: 決まった値/);
+  assert.match(r.stderr, /工程: 値が .* のどれでもない/);
   // 余りの欄のエラーが出ることを確かめるため
-  assert.match(r.stderr, /余り: 決まった欄の外の欄/);
+  assert.match(r.stderr, /余り: 形にない欄がある/);
   assert.equal(fs.existsSync(planPath(e2e)), false);
 });
 

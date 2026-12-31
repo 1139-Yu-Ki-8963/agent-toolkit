@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// 目的: show-fix-report.mjs が、直しの案の JSON と確かめのコマンドの結果から直しの報告の行を決まった順に出し、調べ直しを頼む 4 行を直したファイルが 0 件のときも出すことと、写真を撮った画面の行、元に戻した番号を出さない行、直しで崩れるか壊れる指摘の文面を出すことと、読めない残った箇所.json と、結果のフォルダの直下に決まった名前でないものがあると終了コード 5 になることと、引数と JSON の誤りで終了コード 2 になり、標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行を出すことを確かめる
+// 目的: 直しを書く.mjs(報告) が、直しの案の JSON と確かめのコマンドの結果から直しの報告の行を決まった順に出し、調べ直しを頼む 4 行を直したファイルが 0 件のときも出すことと、写真を撮った画面の行、元に戻した番号を出さない行、直しで崩れるか壊れる指摘の文面を出すことと、読めない残った箇所.json と、結果のフォルダの直下に決まった名前でないものがあると終了コード 5 になることと、引数と JSON の誤りで終了コード 2 になり、標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行を出すことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の show-fix-report.mjs と、.tools/node_modules の Ajv 一式(ajv-skip.mjs が、あるかを見る)
+// 読むもの: 1 つ上の 直しを書く.mjs(報告) と、.tools/node_modules の Ajv 一式(ajv-skip.mjs が、あるかを見る)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -13,10 +14,10 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'show-fix-report.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/直しを書く.mjs');
 const base = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'show-fix-report-'));
 after(() => fs.rmSync(base, { recursive: true, force: true }));
-const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+const run = (...a) => spawnSync(process.execPath, [script, '指摘', '報告', ...a], { encoding: 'utf8' });
 // 止まるときの 2 行が、理由、次にすることの順に続くことを見る
 const twoLines = (r) => assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/m);
 const make = (plan) => { const tmp = fs.mkdtempSync(path.join(base, 'case-')); fs.writeFileSync(path.join(tmp, '直しの案.json'), JSON.stringify(plan)); return tmp; };

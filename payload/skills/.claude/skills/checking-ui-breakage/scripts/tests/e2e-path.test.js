@@ -1,15 +1,16 @@
 #!/usr/bin/env node
-// 目的: e2e-path.js の e2ePath が、定義の置き場を e2e のフォルダの下のパスにすること、山かっこの値を入れること、末尾が /** の置き場をフォルダのパスにすること、定義にない置き場と値がない山かっこで Error を投げることを確かめる。
+// 目的: e2e-layout.mjs の e2ePath が、定義の置き場を e2e のフォルダの下のパスにすること、山かっこの値を入れること、末尾が /** の置き場をフォルダのパスにすること、定義にない置き場と値がない山かっこで Error を投げることを確かめる。
 // 引数: なし(node --test で実行する)
-// 読むもの: scripts/e2e-path.js、assets/e2e-layout.json
+// 読むもの: ../共通/scripts/e2e-layout.mjs、../共通/assets/e2e-layout.json
 // 書くもの: なし
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 // 使い方: node --test scripts/tests/e2e-path.test.js
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
-const { e2ePath } = require('../e2e-path.js');
+const { e2ePath } = require('../../../共通/scripts/e2e-layout.mjs');
 
 const E2E = path.join(path.sep, 'sample', 'e2e');
 

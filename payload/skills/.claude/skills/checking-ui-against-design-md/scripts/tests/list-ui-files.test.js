@@ -4,10 +4,11 @@
 // 読むもの: 1 つ上の list-ui-files.js
 // 書くもの: 環境変数 TMPDIR の下(なければ /tmp)の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。1 は不合格がある
+require('../../../共通/scripts/tests/テストの準備.js');
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
-const { AJV_SKIP } = require("./ajv-skip.mjs");
+const { AJV_SKIP } = require("../../../共通/scripts/tests/ajv-skip.mjs");
 if (AJV_SKIP) { console.log(`飛ばした: ${AJV_SKIP}`); process.exit(0); }
 const S = path.join(__dirname, "..", "list-ui-files.js");
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "test-list-ui-files-"));

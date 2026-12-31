@@ -1,17 +1,18 @@
 #!/usr/bin/env node
-// 目的: decide-target.js のテスト。read-target.js --collect で問いを作った架空の見本に答えを書き、合格の 0 と target.json の中身、直せる外れの 1、調べて合わせるへの回しの 4、決まらないの 3、中止と引数の誤りの 2 と、標準エラーの「理由: 」「ユーザーが次にすること: 」の行を確かめる。
+// 目的: 決まり/順に動かす.json の行 decide-target のテスト。read-target.js --collect で問いを作った架空の見本に答えを書き、合格の 0 と target.json の中身、直せる外れの 1、調べて合わせるへの回しの 4、決まらないの 3、中止と引数の誤りの 2 と、標準エラーの「理由: 」「ユーザーが次にすること: 」の行を確かめる。
 // 引数: なし(node で直接実行する)
-// 読むもの: scripts/ の decide-target.js と read-target.js と、scripts/tests/.fixtures/read-target-samples/ の架空の見本
+// 読むもの: scripts/ の shared/順に動かす.mjs と 決まり/順に動かす.json と read-target.js と、scripts/tests/.fixtures/read-target-samples/ の架空の見本
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格、1 は不合格あり
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const SCRIPT = path.join(__dirname, '..', 'decide-target.js');
+const SCRIPT = path.join(__dirname, '..', '../../共通/scripts/shared', '順に動かす.mjs');
 const READ_TARGET = path.join(__dirname, '..', 'read-target.js');
 const SAMPLES = path.join(__dirname, '.fixtures', 'read-target-samples');
 const roots = [];
@@ -52,7 +53,7 @@ function answer(sb, fn) {
   });
   fs.writeFileSync(path.join(sb.tmp, 'target-answers.json'), JSON.stringify({ answers }));
 }
-const run = (sb, args) => spawnSync(process.execPath, [SCRIPT].concat(args || ['--tmp', sb.tmp, '--root', sb.root]), { encoding: 'utf8', cwd: sb ? sb.root : undefined });
+const run = (sb, args) => spawnSync(process.execPath, [SCRIPT, 'decide-target'].concat(args || ['--tmp', sb.tmp, '--root', sb.root]), { encoding: 'utf8', cwd: sb ? sb.root : undefined });
 const kitAnswers = (sb) => answer(sb, (q) => {
   if (q.kind === 'q2') return ['はい', lineWith(sb, 'kit-app/public/members.html', '<%= row.name %>')];
   if (q.kind === 'q3') return ['はい', lineWith(sb, 'kit-app/public/members.html', 'rows.forEach')];

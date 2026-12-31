@@ -1,21 +1,27 @@
 #!/usr/bin/env node
-// 目的: check-users-env.mjs が、secrets の 2 つのファイルの形の問題と、利用者を JSON で出し、見張りの値(Fake- で始まる ID とパスワード)を出力に出さないことを確かめる
+// 目的: 決まり/check-users-env.sql が、secrets の 2 つのファイルの形の問題と、利用者を JSON で出し、見張りの値(Fake- で始まる ID とパスワード)を出力に出さないことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の check-users-env.mjs
+// 読むもの: このテストの 1 つ上の 決まり/check-users-env.sql
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 // 見張りの値(Fake- で始まる ID とパスワード)が、出力に出ないことも確かめる。
+import '../../../共通/scripts/tests/テストの準備.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { readSecrets, inspectSecrets, userName } from '../check-users-env.mjs';
+import { judgeSync } from '../../../共通/scripts/shared/確かめる.mjs';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'check-users-env.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', '書き出す.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'users-env-test-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+const inspectSecrets = (dir, cases) => judgeSync({ rules: path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '決まり/check-users-env.sql'), inputs: { 見る: { 値: 'すべて' }, e2e: { 値: dir }, ...(cases ? { 元: { 値: cases } } : {}) } }).出す物.利用者の結果;
+// 値を持つ表 秘_人 は、決まりの出す物に出ない。読み取りの中身は、確かめのための SQL で見る
+const peek = path.join(tmp, '見る.sql');
+fs.writeFileSync(peek, `-- 先に: ${path.join(path.dirname(script), '..', '決まり/秘密.sql')}\nCREATE TABLE 要る入力(名前 TEXT); CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT 1, 1, 1, 1 WHERE 0; CREATE VIEW 出す物(名前, 中身) AS SELECT 'users', json_group_array(json_object('file', file, 'key', 名, 'name', name, 'role', role, 'password', password) ORDER BY i) FROM 秘_人;`);
+const readSecrets = (dir) => judgeSync({ rules: peek, inputs: { e2e: { 値: dir } } }).出す物;
 let n = 0;
 // e2e のフォルダを作り、secrets の 2 つのファイル(null のときは置かない)を書いて、パスを返す。
 const e2e = (users, generated = null) => {
@@ -26,7 +32,8 @@ const e2e = (users, generated = null) => {
   return dir;
 };
 const three = (key, role, id = `Fake-${key}-id`, pw = `Fake-${key}-pw01`) => `E2E_USER_${key}_ID=${id}\nE2E_USER_${key}_ROLE=${role}\nE2E_USER_${key}_PASSWORD=${pw}\n`;
-const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+// 2 つ目からの引数は、「元:=<テストケースの JSON>」か「見る:=追加」の形で渡す(見る:= は、後に渡した値を使う)
+const run = (dir, ...a) => spawnSync(process.execPath, [script, '決まり/check-users-env.sql', '見る:=すべて', ...(dir === undefined ? [] : [`e2e:=${dir}`]), ...a], { encoding: 'utf8' });
 // 見本の ID とパスワードの値が持つ字 Fake- が、出力に出ないことを確かめるため
 const quiet = (r) => assert.ok(!/Fake-/.test(r.stdout + r.stderr), `ID かパスワードの値が出力に出た:\n${r.stdout}`);
 
@@ -68,16 +75,16 @@ test('3 行がそろわない既存の利用者は除き、除いた利用者ご
   assert.deepEqual(inspectSecrets(dir).users, ['OK']);
 });
 
-test('読み込みの関数: readSecrets は値を返し、userName は英小文字と - にする', () => {
+test('読み込みの決まり: 決まり/秘密.sql は値を返し、利用者の名前は英小文字と - にする', () => {
   const { users } = readSecrets(e2e(three('STORE_NORTH', '北店の店員')));
   assert.deepEqual(users.map((u) => [u.file, u.key, u.name, u.role]), [['users.env', 'STORE_NORTH', 'store-north', '北店の店員']]);
   assert.equal(users[0].password, 'Fake-STORE_NORTH-pw01');
-  assert.equal(userName('E2E_STORE_NORTH'), 'e2e-store-north');
+  assert.equal(readSecrets(e2e(null, three('E2E_STORE_NORTH', '北店の店員'))).users[0].name, 'e2e-store-north');
 });
 
-test('--generated-only は、generated.env の利用者と、generated.env の行の問題だけを出し、値を出さない', () => {
+test('見る:=追加 は、generated.env の利用者と、generated.env の行の問題だけを出し、値を出さない', () => {
   const dir = e2e(three('ADMIN', '管理者') + 'OTHER=1\n', three('E2E_CLERK', '店員', 'e2e-clerk') + three('CLERK2', '店員', 'x-id'));
-  const r = run(dir, '--generated-only');
+  const r = run(dir, '見る:=追加');
   quiet(r);
   assert.equal(r.status, 0);
   const j = JSON.parse(r.stdout);
@@ -90,9 +97,10 @@ test('--generated-only は、generated.env の利用者と、generated.env の�
 test('呼び出しの誤りは終了コード 2', () => {
   assert.equal(run().status, 2);
   assert.equal(run(path.join(tmp, 'ない')).status, 2);
-  // 2 つ目の引数は --generated-only だけを受ける
-  assert.equal(run(e2e(null), path.join(tmp, 'ない.md')).status, 2);
-  assert.equal(run(e2e(null), '--generated-only', 'x').status, 2);
+  // このスキルは、テストケースの JSON を受け取らない(ある JSON を渡しても断る)
+  assert.equal(run(e2e(null), `元:=${fileURLToPath(new URL('../../assets/準備情報.json', import.meta.url))}`).status, 2);
+  assert.equal(run(e2e(null), `元:=${path.join(tmp, 'ない.md')}`).status, 2);
+  assert.equal(run(e2e(null), '見る:=追加', 'x').status, 2);
 });
 
 test('呼び出しの誤りは、標準エラーに、何が起きたかと直し方を出し、標準出力に出さない', () => {

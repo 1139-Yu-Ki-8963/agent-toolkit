@@ -1,20 +1,21 @@
 #!/usr/bin/env node
-// 目的: render-report.js のテスト。左の目次と右の 1 つの画面、まとめの画面の並び、観点ごとの結果の語、直すところ 1 件の並びと送り、写真をまとめの 1 組と直すところの 1 組だけ埋め込むこと、値によらない崩れの名前、決めた色(skill-output.css の値)、文字の参照、外の URL を読まないこと、形の誤りでの失敗を確かめ、ツールのフォルダがあるときは、Chromium で幅 320px のはみ出しとページのエラーと送りを確かめる。
+// 目的: 崩れのレポート(HTMLを作る.mjs と assets/崩れのレポート.json)のテスト。左の目次と右の 1 つの画面、まとめの画面の並び、観点ごとの結果の語、直すところ 1 件の並びと送り、写真をまとめの 1 組と直すところの 1 組だけ埋め込むこと、値によらない崩れの名前、決めた色(skill-output.css の値)、文字の参照、外の URL を読まないこと、形の誤りでの失敗を確かめ、ツールのフォルダがあるときは、Chromium で幅 320px のはみ出しとページのエラーと送りを確かめる。
 // 引数: [<ツールのフォルダ>](node で直接実行する)
 // 読むもの: scripts/ の対象のスクリプトと、scripts/tests/.fixtures/ の架空の見本
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格、1 は不合格あり
 // 使い方: node render-report.test.js [<ツールのフォルダ>](終了コード 0 はすべて合格、1 は不合格あり)
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { check, render, loadTemplate, refParts, whereText } = require('../render-report.js');
 const M = require('../measure-breaks.js');
 
-const SCRIPT = path.join(__dirname, '..', 'render-report.js');
+const SCRIPT = path.join(__dirname, '..', '../../共通/scripts/shared', 'HTMLを作る.mjs');
+const DEF = path.join(__dirname, '..', '..', 'assets', '崩れのレポート.json');
 // playwright と Chromium の置き場を、呼び出す側が変えられるようにするため。
 const TOOLS = path.resolve(process.argv[2] || path.join(__dirname, '..', '..', '.tools'));
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
@@ -22,7 +23,9 @@ const IMG = 'data:image/png;base64,' + PNG.toString('base64');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir() || '/tmp', 'render-report-test-'));
 let failed = 0;
 async function t(name, fn) { try { await fn(); process.stdout.write('合格: ' + name + '\n'); } catch (e) { failed++; process.stdout.write('不合格: ' + name + '(' + e.message + ')\n'); } }
-const run = args => spawnSync(process.execPath, [SCRIPT, ...args], { cwd: tmp, encoding: 'utf8' });
+const run = ([r, p, out], cwd = tmp, def = DEF) => spawnSync(process.execPath, [SCRIPT, def, r, out, 'photos=' + p, '--yes'], { cwd, encoding: 'utf8' });
+// レポートの中身と写真の一覧を置いて流し、書いた HTML を返す。失敗は、標準エラーを誤りの文にする。
+const render = (d, p) => { fs.writeFileSync(path.join(tmp, 'x.json'), JSON.stringify(d)); fs.writeFileSync(path.join(tmp, 'xp.json'), JSON.stringify(p)); const r = run(['x.json', 'xp.json', 'x.html']); if (r.status !== 0) throw new Error(r.stderr); return fs.readFileSync(path.join(tmp, 'x.html'), 'utf8'); };
 const fix = (no, weight, viewpoint, title) => ({ no, weight, kind: '切れる', viewpoint, viewpointLabel: viewpoint === '画面の条件' ? '値によらない崩れ' : viewpoint, place: 'div.a', conditions: ['ふだんの幅', '暗い配色'], states: ['点検用のデータ'], values: viewpoint === '画面の条件' ? [] : [{ item: 'name', label: '<長い名前>' }], photo: { condition: 'normal', state: 'worst', conditionLabel: 'ふだんの幅', stateLabel: '点検用のデータ', frames: [[0]] }, title, expected: '全文が出る。', actual: '後ろが切れる。', frameLabel: '会社名', fix: '直すところ 1 と同じ。', where: [{ file: '一覧.html', line: 12, text: '会社名の span' }] });
 // 5 つの結果の語と、数を付けない対象外をすべて試すため。
 const results = { 日付と金額: { kind: '対象外', n: 0 }, 長い文字: { kind: '直す', n: 2 }, 短い文字: { kind: '問題なし', n: 0 }, 値がない: { kind: '決める', n: 1 }, 大きな数: { kind: '対象外', n: 1 }, '1 件': { kind: '別の観点に記載', n: 1 }, 画面の条件: { kind: '直す', n: 1 } };
@@ -74,18 +77,18 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
       assert.ok(s.includes('<dt>画面の名前</dt><dd>会員の一覧</dd><dt>条件</dt>'));
       assert.ok(/<details class="more"><summary>詳しい記録<\/summary><dl><dt>ページのパス<\/dt><dd class="mono">見本\/一覧.html<\/dd><dt>点検した範囲<\/dt>/.test(s), 'ページのパスと点検した範囲は、詳しい記録の中');
       const d = report(); d.target = 'http://localhost:8001/master/fields'; d.targetLabel = 'URL';
-      assert.ok(render(d, photos(), f => fs.readFileSync(path.join(tmp, f))).includes('<dt>URL</dt><dd class="mono">http://localhost:8001/master/fields</dd>'));
+      assert.ok(render(d, photos()).includes('<dt>URL</dt><dd class="mono">http://localhost:8001/master/fields</dd>'));
       const old = report(); delete old.name; delete old.targetLabel;
-      const h = render(old, photos(), f => fs.readFileSync(path.join(tmp, f)));
+      const h = render(old, photos());
       assert.ok(h.includes('<h1>見本/一覧.html の崩れのレポート</h1>') && !h.includes('<dt>場所</dt>'));
     });
     await t('点検した画面は、adjusted が空でない配列のときだけ「合わせた所」と 1 行ずつを出し、ないときと空のときは出さない', () => {
       const a = report(); a.adjusted = ['絞り込みを 3 回やり直した', '子の表の name に <印> を入れた'];
-      const s = section(render(a, photos(), f => fs.readFileSync(path.join(tmp, f))), 'summary');
+      const s = section(render(a, photos()), 'summary');
       assert.ok(s.includes('<dt>条件</dt><dd>' + M.CONDITIONS.map(c => c.label).join('、') + '</dd><dt>合わせた所</dt><dd><ul style="margin:0;padding-left:var(--so-space-lg)"><li>絞り込みを 3 回やり直した</li><li>子の表の name に &lt;印&gt; を入れた</li></ul></dd></dl>'));
       assert.ok(!section(html, 'summary').includes('合わせた所'));
       const e = report(); e.adjusted = [];
-      assert.ok(!render(e, photos(), f => fs.readFileSync(path.join(tmp, f))).includes('合わせた所'));
+      assert.ok(!render(e, photos()).includes('合わせた所'));
     });
     await t('直すところの一覧は、番号、困り方、起きることと困ること、出る条件、観点を持ち、重さの順に並び、行を押すと開く', () => {
       const s = section(html, 'summary');
@@ -133,7 +136,7 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
       assert.ok(h.includes('<dt>赤い枠が囲んでいる所</dt><dd>赤い枠なし(画面の全体)</dd>'));
       assert.ok(h.includes('<dt>赤い枠が囲んでいる所</dt><dd>赤い枠なし(隠れて写らない所)</dd>'));
       assert.ok(h.includes('<dt>赤い枠が囲んでいる所</dt><dd>一覧の下</dd>'));
-      const b = report(); b.fixes[1].frameLabel = ''; assert.throws(() => check(b, photos()), /直すところ 2 の文の欄/);
+      const b = report(); b.fixes[1].frameLabel = ''; assert.throws(() => render(b, photos()), /直すところ 2 の文の欄/);
     });
     await t('画面写真は、まとめの 1 組と、直すところの 1 組ずつだけを埋め込み、直すところのない観点には貼らない', () => {
       assert.strictEqual(section(html, 'summary').split('src="' + IMG + '"').length - 1, 2);
@@ -176,23 +179,30 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
     await t('条件ごとの数の画面は、5 つの条件の言葉と直すところの数を持ち、ブラウザの拡大の条件を持たない', () => { assert.strictEqual(M.CONDITIONS.length, 5); order(section(html, 'conds'), M.CONDITIONS.map(c => c.label)); assert.ok(!section(html, 'conds').includes('ブラウザの拡大')); });
     await t('直す場所は「ファイル:行(文)」を読点で並べ、文が空なら「ファイル:行」だけを出す', () => {
       assert.ok(html.includes('<dd class="mono">一覧.html:12(会社名の span)</dd>'));
-      assert.strictEqual(whereText([{ file: 'a.html', line: 3, text: '' }, { file: 'b.css', line: 8, text: 'x' }]), 'a.html:3、b.css:8(x)');
+      const a = report(); a.fixes[0].where = [{ file: 'a.html', line: 3, text: '' }, { file: 'b.css', line: 8, text: 'x' }];
+      assert.ok(render(a, photos()).includes('<dd class="mono">a.html:3、b.css:8(x)</dd>'));
     });
     await t('この点検でしたことの条件の数は、レポートの条件の数と同じにする', () => assert.ok(section(html, 'summary').includes('の組を入れ、5 つの条件で、')));
     await t('置き換え前の出力と 1 字も違わない(見本の入力 2 通りを、置き換え前の render-report.js の出力の保存と比べる)', () => {
       const D = path.join(__dirname, '.fixtures', 'render-report-sample');
       for (const [r, p, g] of [['report.json', 'photos.json', 'golden.html'], ['report-edge.json', 'photos-edge.json', 'golden-edge.html']]) {
-        const out = render(JSON.parse(fs.readFileSync(path.join(D, r), 'utf8')), JSON.parse(fs.readFileSync(path.join(D, p), 'utf8')), f => fs.readFileSync(path.join(D, f)));
-        assert.ok(out === fs.readFileSync(path.join(D, g), 'utf8'), g);
+        const out = path.join(tmp, g);
+        const x = run([r, p, out], D);
+        assert.strictEqual(x.status, 0, x.stderr);
+        assert.ok(fs.readFileSync(out, 'utf8') === fs.readFileSync(path.join(D, g), 'utf8'), g);
       }
     });
-    await t('雛形のファイル 4 つ(html、refs、css、js)がないと止まり、スクリプトは HTML の文字列を持たない', () => {
-      const bad = path.join(tmp, 'bad'); fs.mkdirSync(bad); fs.writeFileSync(path.join(bad, 'report.html'), '<p></p>\n');
-      // 誤りの文に、欠けた部品のファイルの名前が出ることを確かめるため。
-      assert.throws(() => loadTemplate(bad), /refs のファイル refs.html がない/);
-      assert.deepStrictEqual(refParts('a直すところ 2とb決めてほしいこと 3'), [{ text: 'a', isRef: false, n: '' }, { text: '直すところ 2', isRef: true, n: '2' }, { text: 'とb', isRef: false, n: '' }, { text: '決めてほしいこと 3', isRef: false, n: '3' }]);
-      // HTML を雛形に置き、スクリプトの文字列にタグを書かせないため。
-      assert.ok(!/['"`]<\/?[a-z!]/i.test(fs.readFileSync(SCRIPT, 'utf8').split('\n').filter(l => !l.startsWith('//')).join('\n')));
+    await t('雛形のファイルがないと終了コード 2 で止まり、決まりは HTML の文字列を持たない', () => {
+      const bad = path.join(tmp, 'bad'); fs.mkdirSync(bad); fs.copyFileSync(DEF, path.join(bad, 'def.json'));
+      // 定義の SQL の道は定義の場所からなので、置き場を 1 段そろえる。
+      const d = JSON.parse(fs.readFileSync(DEF, 'utf8')); d.SQL = path.join(path.dirname(DEF), d.SQL); fs.writeFileSync(path.join(bad, 'def.json'), JSON.stringify(d));
+      const x = run(['r.json', 'p.json', 'bad.html'], tmp, path.join(bad, 'def.json'));
+      assert.strictEqual(x.status, 2); assert.match(x.stderr, /^失敗: .*report\.html を読めない/); assert.ok(!fs.existsSync(path.join(tmp, 'bad.html')));
+      // 文の中の「直すところ N」は押せる参照にし、「決めてほしいこと N」は参照にしない。
+      const a = report(); a.viewpoints[0].answer = 'a直すところ 2とb決めてほしいこと 3';
+      assert.ok(render(a, photos()).includes('a<button class="ref" data-fix="2">直すところ 2</button>とb決めてほしいこと 3'));
+      // HTML を雛形に置き、決まりの文字列にタグを書かせないため。
+      assert.ok(!/['"`]<\/?[a-z!]/i.test(fs.readFileSync(path.join(__dirname, '..', '決まり/render-report.sql'), 'utf8').split('\n').filter(l => !l.startsWith('--')).join('\n')));
     });
     await t('決めた色(skill-output.css の値)を使う', () => {
       for (const c of ['#eef0f3', '#1f2328', '#9aa1ab', '#1f4e8c', '#e8eef7', '#b42318', '#fdecea', '#8a5300', '#fff4e0', '#166c2f', '#e6f4ea', '#5b6470', '#f0f2f5', '#ffffff']) assert.ok(html.includes(c), c);
@@ -205,18 +215,18 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
     // 値をタグとして読ませず、外のファイルと書体を読まない 1 ファイルの HTML であることを確かめるため。
     await t('値の中の < と > を文字の参照にし、外の URL と外の書体を読まない', () => { assert.ok(html.includes('&lt;長い名前&gt;') && !html.includes('<長い名前>')); assert.ok(!/(src|href)="https?:/.test(html) && !/@import|@font-face|url\(/.test(html)); });
     await t('文の欄が空の直すところ、写真のない直すところ、12 でない観点は、形の誤りとする', () => {
-      const a = report(); a.fixes[0].where = []; assert.throws(() => check(a, photos()), /直すところ 1 の文の欄/);
-      const w = report(); w.fixes[0].where = '一覧.html:12'; assert.throws(() => check(w, photos()), /直すところ 1 の文の欄/);
+      const a = report(); a.fixes[0].where = []; assert.throws(() => render(a, photos()), /直すところ 1 の文の欄/);
+      const w = report(); w.fixes[0].where = '一覧.html:12'; assert.throws(() => render(w, photos()), /直すところ 1 の文の欄/);
       // 写真のない直すところを受け付けないことを確かめるため。
-      const p = photos(); delete p.fixes[2]; assert.throws(() => check(report(), p), /直すところ 2 の写真/);
-      const b = report(); b.viewpoints.pop(); assert.throws(() => check(b, photos()), /12 の観点/);
+      const p = photos(); delete p.fixes[2]; assert.throws(() => render(report(), p), /直すところ 2 の写真/);
+      const b = report(); b.viewpoints.pop(); assert.throws(() => render(b, photos()), /12 の観点/);
     });
     await t('読めない画面写真と引数の数の誤りは、終了コード 2 で止まる', () => {
       const p = photos(); p.overview.sample = 'ない.png'; fs.writeFileSync(path.join(tmp, 'lost.json'), JSON.stringify(p));
       // 読めない写真のパスを、誤りの理由に出すことを確かめるため。
       const a = run(['r.json', 'lost.json', 'x.html']); assert.strictEqual(a.status, 2); assert.match(a.stderr, /^失敗: .*ない\.png/);
       // 引数の数の誤りを、終了コード 2 で伝えることを確かめるため。
-      const b = run(['r.json']); assert.strictEqual(b.status, 2); assert.match(b.stderr, /^使い方:/);
+      const b = spawnSync(process.execPath, [SCRIPT, DEF, 'r.json'], { cwd: tmp, encoding: 'utf8' }); assert.strictEqual(b.status, 2); assert.match(b.stderr, /^理由: 引数が/);
     });
 
     if (!M.hasTool(TOOLS, 'chromium')) { process.stdout.write('不合格: 実際の Chromium での確かめ(' + TOOLS + ' に playwright と chromium がない)\n'); failed++; process.exitCode = 1; return; }

@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // 目的: 入力の定義から読む範囲を確定し、流れの表から数え、シナリオの JSON と HTML を書くまでを、空白、日本語、かっこ、#、% を含むフォルダで流して確かめる。定義の外れが 1 回で全部出ること、同じ流れの表から 2 回作ると件数と区分が同じになること、決めごとの値で数える流れが変わること、受注のあとに返品を作っても受注の出力が変わらないこと、総合の条件の表の確かめも確かめる。
 // 引数: なし(node --test で実行する)
-// 読むもの: ../ の各スクリプト、../../assets/入力の定義の記入例.json と ひな形、../../assets/テストの決めごと.json、../../../managing-test-input-definition/scripts/definition.mjs(あるとき)
+// 読むもの: ../ の各スクリプト、../../assets/入力の定義の記入例.json と ひな形、../../../共通/assets/テストの決めごと.json、../../../managing-test-input-definition/scripts/definition.mjs(あるとき)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
+import { rowsArgs } from './行の表の呼び方.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -12,13 +14,13 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { countFlows } from '../count-flows.mjs';
-import { linkOnly } from '../read-definition.mjs';
+import { judgeSync } from '../../../共通/scripts/shared/確かめる.mjs';
 import { placesToHeadings } from '../places-to-headings.mjs';
 
 const require = createRequire(import.meta.url);
-const { validateScenarios } = require('../check-scenarios.js');
+const { validateScenarios } = require('./シナリオの決まりの呼び方.js');
 const here = path.dirname(fileURLToPath(import.meta.url));
 const skill = path.join(here, '..', '..');
 const scripts = path.join(skill, 'scripts');
@@ -31,6 +33,10 @@ const example = read(path.join(skill, 'assets', '入力の定義の記入例.jso
 const put = (root, rel, text) => { const f = path.join(root, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, typeof text === 'string' ? text : JSON.stringify(text, null, 2)); return f; };
 const run = (cwd, script, ...args) => spawnSync(process.execPath, [path.join(scripts, script), ...args], { encoding: 'utf8', cwd, env: { ...process.env, SKILL_ROW_CHECK_LOG: path.join(tmp, '記録.jsonl') } });
 const ok = (cwd, script, ...args) => { const r = run(cwd, script, ...args); assert.equal(r.status, 0, `${script}: ${r.stderr}${r.stdout}`); return r; };
+// SKILL.md の step と同じく、部分の JSON を書いてから形を確かめる
+const assemble = (cwd, dir, n) => ok(cwd, '../../共通/scripts/shared/確かめる.mjs', '形', path.join(scripts, '..', 'references', '部分の形.schema.json'), ok(cwd, '../../共通/scripts/shared/書き出す.mjs', '決まり/assemble-part.sql', `一時:=${dir}`, `番号:=${n}`).stdout.trim());
+
+const split = (cwd, dir) => ok(cwd, '../../共通/scripts/shared/書き出す.mjs', '決まり/split-bundles.sql', '--事実', 'places-to-headings.mjs', `一時:=${dir}`, `作業:=${cwd}`);
 
 // 記入例の定義が指す、架空の資料を持つ作業フォルダ
 function workFolder(name) {
@@ -50,7 +56,7 @@ const SELECTION = (root, business) => [{ 値: '{申請の種類}', 選び: [{ �
 
 function resolve(root, business, phase, dir = fs.mkdtempSync(path.join(root, 'tmp-')), definition = '定義 (案).json') {
   put(dir, '値の選び.json', SELECTION(root, business));
-  // 束を切らないテストは、束が 0 件の一覧で流れを数える。束を切るテストは、split-bundles.mjs が上書きする
+  // 束を切らないテストは、束が 0 件の一覧で流れを数える。束を切るテストは、決まり/split-bundles.sql が上書きする
   put(dir, '束の一覧.json', []);
   return { dir, r: run(root, 'read-definition.mjs', dir, root, definition, business, phase) };
 }
@@ -61,14 +67,14 @@ function produce(root, business, out, flowsOf = flowTable) {
   assert.deepEqual(asked['足りない項目'], []);
   const { dir, r } = resolve(root, business, '結合', undefined, asked['この定義のファイル']);
   assert.equal(r.status, 0, r.stderr + r.stdout);
-  ok(root, 'split-bundles.mjs', dir, root);
-  ok(root, 'assemble-part.mjs', dir, '1');
-  ok(root, 'extract-rows.mjs', dir, '2');
+  split(root, dir);
+  assemble(root, dir, '1');
+  ok(root, ...rowsArgs('決まり/extract-rows.sql', dir, '2'));
   const draft = read(path.join(dir, '束-2-行の下書き.json'));
   put(dir, '束-2-行の分類.json', { 行: draft['行'].map((x) => ({ 番号: x['番号'], 分類: ['どれでもない'], どれでもない: { 理由: '見本' } })) });
-  ok(root, 'make-rows.mjs', dir, '2');
-  ok(root, 'check-rows.mjs', dir, '2');
-  ok(root, 'assemble-part.mjs', dir, '2');
+  ok(root, '../../共通/scripts/shared/書き出す.mjs', '決まり/make-rows.sql', `フォルダ:=${dir}`, `番号:=${'2'}`);
+  ok(root, ...rowsArgs('決まり/check-rows.sql', dir, '2'));
+  assemble(root, dir, '2');
   const table = flowsOf(business);
   put(dir, '流れの表.json', table);
   ok(root, 'count-flows.mjs', dir, root);
@@ -78,12 +84,12 @@ function produce(root, business, out, flowsOf = flowTable) {
     仮に決めた点: [],
   });
   put(dir, '覆うべきもの.json', { 覆うべきもの: [{ key: '分-1', 種類: '業務の流れ(主要業務)', 確かめるべきもの: '承認の順の経路' }], 足りない箇所: [] });
-  ok(root, 'assemble-part.mjs', dir, '3');
+  assemble(root, dir, '3');
   ok(root, 'write-scenarios-json.js', asked['シナリオの JSON のパス'], '結合', '--parts-dir', dir, '--root', root);
-  ok(root, 'check-scenarios-json.js', asked['シナリオの JSON のパス']);
-  ok(root, 'check-scenarios.js', asked['シナリオの JSON のパス'], '--root', root);
-  ok(root, 'write-html.mjs', asked['シナリオの JSON のパス'], asked['シナリオの HTML のパス']);
-  const report = ok(root, 'show-report.mjs', asked['シナリオの JSON のパス'], asked['シナリオの HTML のパス']).stdout;
+  { const r = spawnSync(process.execPath, require('./シナリオの確かめ.js').command(asked['シナリオの JSON のパス']), { encoding: 'utf8', cwd: root }); assert.equal(r.status, 0, r.stderr + r.stdout); }
+  ok(root, '../../共通/scripts/shared/書き出す.mjs', '決まり/シナリオの決まり.sql', `対象=${asked['シナリオの JSON のパス']}`, `根:=${root}`);
+  ok(root, '../../共通/scripts/shared/HTMLを作る.mjs', fileURLToPath(new URL('../../assets/シナリオの画面.json', import.meta.url)), asked['シナリオの JSON のパス'], asked['シナリオの HTML のパス']);
+  const report = ok(root, '../../共通/scripts/shared/書き出す.mjs', '決まり/show-report.sql', `シナリオ=${asked['シナリオの JSON のパス']}`, `html:=${asked['シナリオの HTML のパス']}`).stdout;
   const json = read(path.resolve(root, asked['シナリオの JSON のパス']));
   return { json, html: fs.readFileSync(path.resolve(root, asked['シナリオの HTML のパス']), 'utf8'), report, dir };
 }
@@ -175,6 +181,16 @@ test('型の違う値と、必須の欄の欠けは、知らせに回さず、�
   for (const w of ['理由: ', 'ユーザーが次にすること: ', '{情報, 必須} でない', '備考が文字列でない']) assert.ok(r.stderr.includes(w), `${w}: ${r.stderr}`);
   assert.ok(!fs.existsSync(path.join(dir, '置き場.json')));
 });
+
+// 1 行だけのページのその行を根拠にした答えが、リンクだけの行の外れになるか
+const linkOnly = (line) => {
+  const page = path.join(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'link-only-')), 'p.md');
+  fs.writeFileSync(page, line);
+  try {
+    return judgeSync({ rules: fileURLToPath(new URL('../決まり/値の選びの確かめ.sql', import.meta.url)), inputs: { 選び: { 中身: { 選び: [{ 中身: 'あ', 使う: 'はい', 理由: 'x', 根拠: [{ ファイル: page, 行: 1 }] }] } }, 答える候補: { 中身: ['あ'] }, 合う候補: { 中身: ['あ'] }, 名: { 値: '{a}' }, 作業: { 値: path.dirname(page) }, ページ: { 値: page }, ページの表示: { 値: page } } })
+      .問題.some((p) => p.理由.includes('リンクだけの行'));
+  } finally { fs.rmSync(path.dirname(page), { recursive: true, force: true }); }
+};
 
 test('業務のページから決まらない値は候補を出し、根拠がリンクだけの行の選びは外れにする', { skip: AJV_SKIP }, () => {
   const root = workFolder('選び');
@@ -467,7 +483,7 @@ test('総合の条件の表は、数値の桁区切りと日付を 1 つの値�
   assert.match(table(obj(['5'])).join('\n'), /4 つでない/);
   put(root, '資料/業務/返品.json', {});
   const json = put(root, 'x.json', obj([]));
-  const r = run(root, 'check-scenarios.js', json, '--root', root);
+  const r = run(root, '../../共通/scripts/shared/書き出す.mjs', '決まり/シナリオの決まり.sql', `対象=${json}`, `根:=${root}`);
   assert.equal(r.status, 1);
   assert.ok(r.stderr.includes(`資料 ${file} の条件の表を直してから`), r.stderr);
 });
@@ -482,12 +498,12 @@ test('流れの段の出典が確定した置き場の外を指すと外れに�
 test('行を拾って確かめるスクリプトは、作業フォルダの引数で、今のフォルダに頼らずに読む', { skip: AJV_SKIP }, () => {
   const root = workFolder('今のフォルダ');
   const { dir } = resolve(root, '受注', '結合');
-  ok(root, 'split-bundles.mjs', dir, root);
-  ok(tmp, 'extract-rows.mjs', dir, '2', root);
+  split(root, dir);
+  ok(tmp, ...rowsArgs('決まり/extract-rows.sql', dir, '2', root));
   const draft = read(path.join(dir, '束-2-行の下書き.json'));
   put(dir, '束-2-行の分類.json', { 行: draft['行'].map((x) => ({ 番号: x['番号'], 分類: ['どれでもない'], どれでもない: { 理由: '見本' } })) });
-  ok(tmp, 'make-rows.mjs', dir, '2');
-  ok(tmp, 'check-rows.mjs', dir, '2', root);
+  ok(tmp, '../../共通/scripts/shared/書き出す.mjs', '決まり/make-rows.sql', `フォルダ:=${dir}`, `番号:=${'2'}`);
+  ok(tmp, ...rowsArgs('決まり/check-rows.sql', dir, '2', root));
 });
 
 test('流れの表の確かめ役への指示文は、返す書式を持つ', () => {
@@ -511,15 +527,15 @@ test('業務の資料の行を指す別の矛盾の指摘があっても、欄 �
 function writeOverall(root) {
   const dir = fs.mkdtempSync(path.join(root, 'tmp-'));
   ok(root, 'read-definition.mjs', dir, root, '定義 (案).json', '受注', '総合');
-  ok(root, 'split-bundles.mjs', dir, root);
-  ok(root, 'assemble-part.mjs', dir, '1');
+  split(root, dir);
+  assemble(root, dir, '1');
   const numbers = read(path.join(dir, '束の一覧.json')).map((b) => b['部分の番号']);
   for (const n of numbers) {
-    ok(root, 'extract-rows.mjs', dir, String(n), root);
+    ok(root, ...rowsArgs('決まり/extract-rows.sql', dir, String(n), root));
     const draft = read(path.join(dir, `束-${n}-行の下書き.json`));
     put(dir, `束-${n}-行の分類.json`, { 行: draft['行'].map((x) => ({ 番号: x['番号'], 分類: ['どれでもない'], どれでもない: { 理由: '見本' } })) });
-    ok(root, 'make-rows.mjs', dir, String(n));
-    ok(root, 'assemble-part.mjs', dir, String(n));
+    ok(root, '../../共通/scripts/shared/書き出す.mjs', '決まり/make-rows.sql', `フォルダ:=${dir}`, `番号:=${String(n)}`);
+    assemble(root, dir, String(n));
   }
   const row = (n, line, over) => flow(n, { 経路の種類: '業務の結果', 出典: [{ ファイル: '資料/業務/受注の条件.md', 見出し: '受注の条件', 行の範囲: line }], ...over });
   put(dir, '流れの表.json', { 確かめる範囲: '受注の条件を確かめる。', 流れ: [row(1, '5', {}), row(2, '6', { 例か決まりがある: false })] });
@@ -527,7 +543,7 @@ function writeOverall(root) {
   const counted = read(path.join(dir, '数えた流れ.json'))['数えた流れ'].filter((f) => f['数える']);
   put(dir, 'シナリオの案.json', { シナリオ: counted.map((f) => ({ 流れの番号: f['番号'], 名前: f['流れ'], 担い手: '担当者', 流れ: [{ 種類: '画面', 名前: '登録の画面', 担い手: '担当者', 出典: f['出典'][0] }], 始まりの状態: '登録がない', 期待する業務の結果: '状態が「承認済み」になる。', 出典: f['出典'], 覆う: ['分-1'], シナリオ文: '登録の画面から、内容が表へ渡り、状態が更新される。', 条件: [{ 名前: '支払の方法', 値: '前払い' }], 業務の結果: ['受注が出荷される'], 前のシナリオ: [], 次のシナリオ: [] })), 仮に決めた点: [] });
   put(dir, '覆うべきもの.json', { 覆うべきもの: [{ key: '分-1', 種類: '業務の流れ(主要業務)', 確かめるべきもの: '条件の組み合わせ' }], 足りない箇所: [] });
-  ok(root, 'assemble-part.mjs', dir, String(Math.max(1, ...numbers) + 1));
+  assemble(root, dir, String(Math.max(1, ...numbers) + 1));
   return run(root, 'write-scenarios-json.js', path.join('出力', '受注', 'シナリオ-総合.json'), '総合', '--parts-dir', dir, '--root', root);
 }
 

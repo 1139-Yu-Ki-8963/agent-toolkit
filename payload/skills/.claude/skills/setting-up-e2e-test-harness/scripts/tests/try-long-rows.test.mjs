@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: try-long-rows.mjs が、1 万字の 2 行を受け付ける列で 0、長さの制限で受け付けない列、ない列、project の DB で 5、引数の誤りとない DB で 2 になり、試した行を残さず、決まった値だけを受ける必須の列を今ある行の値で満たすかを確かめる
+// 目的: test-env.mjs の long-rows が、1 万字の 2 行を受け付ける列で 0、長さの制限で受け付けない列、ない列、project の DB で 5、引数の誤りとない DB で 2 になり、試した行を残さず、決まった値だけを受ける必須の列を今ある行の値で満たすかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の try-long-rows.mjs と open-trial-db.mjs と write-db-crud.mjs
+// 読むもの: 1 つ上の test-env.mjs の long-rows と 決まり/write-db-crud.sql
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -13,7 +14,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'try-long-rows.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'test-env.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'try-long-rows-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const file = path.join(tmp, 't.db');
@@ -27,7 +28,7 @@ const count = (t) => { const x = new DatabaseSync(file); try { return x.prepare(
 const run = (col, x = {}) => {
   const f = path.join(tmp, 'info.json');
   fs.writeFileSync(f, JSON.stringify({ categories: { データ: { db: { kind: { value: 'sqlite' }, command: { value: 't.db' }, checkColumn: { value: col }, ...x } } } }));
-  return spawnSync(process.execPath, [script, f, tmp], { encoding: 'utf8' });
+  return spawnSync(process.execPath, [script, 'long-rows', f, tmp], { encoding: 'utf8' });
 };
 
 test('一意の必須の列を持つ表でも 2 行を受け付けて 0、行を残さない', () => {
@@ -55,5 +56,5 @@ test('長さの制限、ない列、形の違う値、project は 5 で理由を
 test('ない DB のファイルと引数の誤りは 2 で、理由の 2 行を出す', () => {
   const r = run('notes: body', { command: { value: 'ない.db' } });
   assert.equal(r.status, 2); assert.match(r.stderr, /^理由: .*\nユーザーが次にすること: /);
-  assert.equal(spawnSync(process.execPath, [script]).status, 2);
+  assert.equal(spawnSync(process.execPath, [script, 'long-rows']).status, 2);
 });

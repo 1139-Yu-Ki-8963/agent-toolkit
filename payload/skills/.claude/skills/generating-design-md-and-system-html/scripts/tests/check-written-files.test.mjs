@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: check-written-files.mjs が、書いたファイルの有無、.md のリンク先の有無、禁止語(textlint がある環境とない環境)を確かめ、合わないファイルのパスと検査の名前を標準エラーの「理由: 」の行に出して終了コード 1 で終わることを確かめる
+// 目的: 決まり 決まり/check-written-files.sql が、書いたファイルの有無、.md のリンク先の有無、禁止語(textlint がある環境とない環境)を確かめ、合わないファイルのパスと検査の名前を標準エラーの「理由: 」の行に出して終了コード 1 で終わることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の check-written-files.mjs
+// 読むもの: 1 つ上の 決まり/check-written-files.sql、tool-facts.mjs、shared/書き出す.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -11,13 +12,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { brokenLinks } from '../check-written-files.mjs';
 
-const S = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'check-written-files.mjs');
+const W = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', '書き出す.mjs');
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'test-check-written-files-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
 const NONE = { TEXTLINT_JS: path.join(D, 'ない.js'), TEXTLINT_DIR: path.join(D, 'ない') };
-const run = (args, env = NONE) => spawnSync(process.execPath, [S, ...args], { encoding: 'utf8', env: { ...process.env, ...env } });
+const run = (args, env = NONE) => spawnSync(process.execPath, [W, '決まり/check-written-files.sql', '--事実', 'tool-facts.mjs', ...args.map((a) => `書いた:=${a}`)], { encoding: 'utf8', env: { ...process.env, ...env } });
 
 test('リンク先がある .md と、リンクのない .md は合格し、textlint がないときは禁止語の確かめを飛ばしたことと理由を標準出力の行に出す', () => {
   fs.writeFileSync(path.join(D, 'a.md'), '# 題\n\n[別の文書](b.md#章)と[外](https://example.com/x)と[絶対](/x)と[電話](tel:0000)\n');
@@ -35,7 +35,8 @@ test('リンク先のファイルがない .md は、ファイルのパスと検
   assert.equal(r.status, 1);
   assert.match(r.stderr, new RegExp(`^理由: ${f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} の検査「checkLinks」`));
   assert.match(r.stderr, /ユーザーが次にすること: /);
-  assert.deepEqual(brokenLinks('[x](y.md) [z](#a) [w](http://example.com)', path.join(D, 'q.md')), ['y.md']);
+  fs.writeFileSync(path.join(D, 'q.md'), '[x](y.md) [z](#a) [w](http://example.com)');
+  assert.match(run([path.join(D, 'q.md')]).stderr, /リンク先のファイルがない: y\.md\)/);
 });
 
 test('書く先のファイルがないときは、終了コード 1 で終わる', () => {

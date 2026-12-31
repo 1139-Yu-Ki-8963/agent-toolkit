@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: check-rows.mjs が、行の欠け、原文の書き換え、分類と欄の抜けを終了コード 1 にして、実行のたびに記録を追記することを確かめる
+// 目的: 決まり/check-rows.sql が、行の欠け、原文の書き換え、分類と欄の抜けを終了コード 1 にして、実行のたびに記録を追記することを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ../extract-rows.mjs、../check-rows.mjs
+// 読むもの: ../決まり/extract-rows.sql、../決まり/check-rows.sql
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -11,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { rowsArgs } from './行の表の呼び方.mjs';
 
 const scripts = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-rows-'));
@@ -30,10 +32,10 @@ put('束の一覧.json', [{ 部分の番号: 2, 見出し: [{ ファイル: '返
 const classify = (r) => ({ ...r, 分類: ['どれでもない'], どれでもない: { 理由: '見本' } });
 
 test('行の表は、欠け、原文の書き換え、分類と欄の抜けで終了コード 1 になり、実行のたびに記録が増える', () => {
-  const made = node('extract-rows.mjs', tmp, '2');
+  const made = node(...rowsArgs('決まり/extract-rows.sql', tmp, '2'));
   assert.equal(made.status, 0, made.stderr);
   const draft = read('束-2-行の下書き.json')['行'];
-  const run = (rows) => { put('束-2-行の表.json', { 行: rows }); return node('check-rows.mjs', tmp, '2'); };
+  const run = (rows) => { put('束-2-行の表.json', { 行: rows }); return node(...rowsArgs('決まり/check-rows.sql', tmp, '2')); };
   const good = draft.map(classify);
   good[0] = { ...draft[0], 分類: ['条件'], 条件: { 名前: '締め日', 結果の名前: '返金', 値: ['前', '後'], 関係: '書いていない' } };
   const added = { ファイル: '条件.md', 行番号: 3, 原文: '返金は翌月に請求する。', 分類: ['結果'], 結果: { 名前: '請求' }, 足した: true };

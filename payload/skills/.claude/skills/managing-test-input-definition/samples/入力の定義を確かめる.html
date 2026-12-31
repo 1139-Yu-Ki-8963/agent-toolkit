@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>入力の定義を確かめる 入力の定義.json</title>
+<style>/* DESIGN.md から scripts/build-css.mjs が作ったファイル。手で直さない */
+
+:root {
+  color-scheme: light;
+  --so-font: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif;
+  --so-mono: ui-monospace, Menlo, monospace;
+  --so-accent: #1f4e8c;
+  --so-accent-soft: #e8eef7;
+  --so-on-accent: #ffffff;
+  --so-fg: #1f2328;
+  --so-sub: #5b6470;
+  --so-bg: #eef0f3;
+  --so-surface: #ffffff;
+  --so-line: #9aa1ab;
+  --so-line-row: #e3e6ea;
+  --so-th: #f0f2f5;
+  --so-code: #eef1f5;
+  --so-fix: #b42318;
+  --so-fix-bg: #fdecea;
+  --so-warn: #8a5300;
+  --so-warn-bg: #fff4e0;
+  --so-ok: #166c2f;
+  --so-ok-bg: #e6f4ea;
+  --so-space-2xs: 2px;
+  --so-space-xs: 4px;
+  --so-space-sm: 8px;
+  --so-space-md: 12px;
+  --so-space-lg: 16px;
+  --so-space-xl: 20px;
+  --so-space-2xl: 24px;
+  --so-space-3xl: 32px;
+  --so-radius-sm: 6px;
+  --so-radius-md: 10px;
+  --so-radius-full: 999px;
+  --so-text-h1: 24px;
+  --so-weight-h1: 700;
+  --so-leading-h1: 1.4;
+  --so-text-h2: 19px;
+  --so-weight-h2: 700;
+  --so-leading-h2: 1.4;
+  --so-text-h3: 16px;
+  --so-weight-h3: 600;
+  --so-leading-h3: 1.5;
+  --so-text-body: 15px;
+  --so-weight-body: 400;
+  --so-leading-body: 1.7;
+  --so-text-menu: 14px;
+  --so-weight-menu: 400;
+  --so-leading-menu: 1.7;
+  --so-text-caption: 13px;
+  --so-weight-caption: 400;
+  --so-leading-caption: 1.6;
+  --so-text-code: 13px;
+  --so-weight-code: 400;
+  --so-leading-code: 1.5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --so-accent: #8fb3ec;
+    --so-accent-soft: #26344a;
+    --so-on-accent: #16181c;
+    --so-fg: #e6e8eb;
+    --so-sub: #a2a9b3;
+    --so-bg: #0f1114;
+    --so-surface: #181b20;
+    --so-line: #5a626d;
+    --so-line-row: #2a2f36;
+    --so-th: #20242a;
+    --so-code: #20242a;
+    --so-fix: #ff9a8f;
+    --so-fix-bg: #3d2220;
+    --so-warn: #f2b866;
+    --so-warn-bg: #3b2c12;
+    --so-ok: #7fd49a;
+    --so-ok-bg: #173525;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --so-accent: #8fb3ec;
+  --so-accent-soft: #26344a;
+  --so-on-accent: #16181c;
+  --so-fg: #e6e8eb;
+  --so-sub: #a2a9b3;
+  --so-bg: #0f1114;
+  --so-surface: #181b20;
+  --so-line: #5a626d;
+  --so-line-row: #2a2f36;
+  --so-th: #20242a;
+  --so-code: #20242a;
+  --so-fix: #ff9a8f;
+  --so-fix-bg: #3d2220;
+  --so-warn: #f2b866;
+  --so-warn-bg: #3b2c12;
+  --so-ok: #7fd49a;
+  --so-ok-bg: #173525;
+}
+
+body {
+  margin: 0;
+  font-family: var(--so-font);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.7;
+  color: var(--so-fg);
+  background: var(--so-bg);
+}
+
+h1 {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h2 {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h3 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+a {
+  color: var(--so-accent);
+}
+
+.so-sub {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--so-sub);
+}
+
+.so-card {
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+  border-radius: var(--so-radius-md);
+  padding: 16px 20px;
+}
+
+.so-tag {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 2px 12px;
+  border-radius: var(--so-radius-full);
+}
+
+.so-tag-fix {
+  color: var(--so-fix);
+  background: var(--so-fix-bg);
+}
+
+.so-tag-warn {
+  color: var(--so-warn);
+  background: var(--so-warn-bg);
+}
+
+.so-tag-ok {
+  color: var(--so-ok);
+  background: var(--so-ok-bg);
+}
+
+.so-btn, .so-btn-primary {
+  font: inherit;
+  font-size: 15px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: var(--so-radius-sm);
+  cursor: pointer;
+}
+
+.so-btn {
+  color: var(--so-fg);
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+}
+
+.so-btn-primary {
+  color: var(--so-on-accent);
+  background: var(--so-accent);
+  border: 1px solid var(--so-accent);
+  font-weight: 600;
+}
+
+.so-theme-toggle {
+  position: fixed;
+  top: var(--so-space-md);
+  right: var(--so-space-md);
+  z-index: 10;
+  min-width: 44px;
+  padding: 0;
+}
+
+.so-code {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: nowrap;
+  vertical-align: bottom;
+  font-family: var(--so-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 2px 8px;
+  border-radius: var(--so-radius-sm);
+  background: var(--so-code);
+}
+
+.so-table {
+  border-collapse: collapse;
+  font-size: 14px;
+  border: 0;
+}
+
+.so-table th {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--so-sub);
+  background: var(--so-th);
+  padding: 8px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--so-line-row);
+}
+
+td {
+  background: var(--so-surface);
+}
+
+.so-table td {
+  padding: 8px 12px;
+  border-top: 1px solid var(--so-line-row);
+  background: var(--so-surface);
+}
+
+.so-nav a {
+  display: block;
+  font-size: 14px;
+  padding: 8px 12px;
+  border-radius: var(--so-radius-sm);
+  color: var(--so-fg);
+  text-decoration: none;
+}
+
+.so-nav a:hover, .so-nav a.on {
+  color: var(--so-accent);
+  background: var(--so-accent-soft);
+}
+
+.so-card .so-card:not([data-so-keep]) {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--so-line-row);
+  border-radius: 0;
+  padding: var(--so-space-md) 0 0;
+}
+
+.so-card .so-table {
+  border: 0;
+}
+
+body{max-width:60rem;margin:0 auto;padding:var(--so-space-md) var(--so-space-md) var(--so-space-3xl);background:var(--so-bg);color:var(--so-fg);font-family:var(--so-font);font-size:var(--so-text-body);line-height:var(--so-leading-body);overflow-wrap:anywhere}
+h1{font-size:var(--so-text-h1)}h2{font-size:var(--so-text-h2);margin-top:var(--so-space-2xl);border-bottom:1px solid var(--so-line)}
+.card{border:1px solid var(--so-line);border-radius:var(--so-radius-md);padding:var(--so-space-sm);margin:var(--so-space-xs) 0;background:var(--so-surface)}
+.sub{color:var(--so-sub);font-size:var(--so-text-caption)}
+ul{padding-left:var(--so-space-lg)}
+input,select,button,textarea{font:inherit;min-height:44px;padding:var(--so-space-2xs) var(--so-space-xs);margin:var(--so-space-2xs);max-width:100%;box-sizing:border-box;background:var(--so-bg);color:var(--so-fg);border:1px solid var(--so-line);border-radius:var(--so-radius-sm)}
+textarea{width:100%;min-height:9rem;font-family:var(--so-mono)}
+#output{background:var(--so-surface);border-radius:var(--so-radius-md);padding:var(--so-space-sm);margin-top:var(--so-space-2xl)}
+</style>
+<script>
+/* 明るい表示と暗い表示の切り替えのボタン。skill-output.css の写しと一緒に、出力の HTML の <head> の中に写す。手で直さない */
+(() => {
+  const root = document.documentElement;
+  try { const saved = localStorage.getItem('so-theme'); if (saved === 'light' || saved === 'dark') root.dataset.theme = saved; } catch {}
+  const mq = matchMedia('(prefers-color-scheme: dark)');
+  const now = () => root.dataset.theme || (mq.matches ? 'dark' : 'light');
+  const add = () => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'so-btn so-theme-toggle';
+    btn.setAttribute('aria-label', '明るい表示と暗い表示を切り替える');
+    const show = () => { btn.textContent = now() === 'dark' ? '☀' : '☾'; };
+    btn.addEventListener('click', () => {
+      root.dataset.theme = now() === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('so-theme', root.dataset.theme); } catch {}
+      show();
+    });
+    mq.addEventListener('change', show);
+    show();
+    document.body.appendChild(btn);
+  };
+  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+})();
+</script>
+</head>
+<body>
+<h1>入力の定義を確かめる: 入力の定義.json</h1>
+<p>この画面は、定義を書き換えません。直しを選んで、できた文をコピーし、チャットに貼ってください。</p>
+<h2>結合テストが求める情報と、当てた資料</h2>
+<div id="phase-結合"></div>
+<h2>結合テストの決めごと</h2>
+<div id="rules-結合"></div>
+<h2>総合テストが求める情報と、当てた資料</h2>
+<div id="phase-総合"></div>
+<h2>総合テストの決めごと</h2>
+<div id="rules-総合"></div>
+<h2>チャットで渡す情報</h2>
+<ul id="chat"></ul>
+<p class="sub">チャットに入力する文の例</p>
+<ul id="samples"></ul>
+<h2>資料のフォルダ</h2>
+<p class="sub">相対パスは、入力の定義のファイルがあるフォルダから数える。絶対パスは、そのまま使う。</p>
+<div id="folders"></div>
+<h2>パスの中の値</h2>
+<ul id="values"></ul>
+<div id="add-value"></div>
+<div id="output">
+<strong id="count" aria-live="polite"></strong>
+<ul id="list"></ul>
+<textarea id="sentence" readonly aria-label="直しの文"></textarea>
+<button type="button" id="copy">コピーする</button> <span id="copied" aria-live="polite"></span>
+</div>
+<script>
+(function client(data) {
+  const { F, HOW, def, voc, samples, name } = data;
+  const fixes = [];
+  const el = (tag, props, ...children) => {
+    const node = document.createElement(tag);
+    Object.assign(node, props || {});
+    node.append(...children.filter((c) => c !== null && c !== undefined));
+    return node;
+  };
+  const byId = (id) => document.getElementById(id);
+  const select = (label, options, value) => {
+    const s = el('select', { ariaLabel: label }, ...options.map((o) => el('option', { value: o[0], textContent: o[1] })));
+    if (value !== undefined) s.value = value;
+    return s;
+  };
+  const input = (placeholder, value) => el('input', { placeholder, ariaLabel: placeholder, value: value || '' });
+  const button = (text, onclick) => el('button', { type: 'button', textContent: text, onclick });
+  const render = () => {
+    byId('count').textContent = '選んだ直し: ' + fixes.length + ' 件';
+    byId('list').replaceChildren(...fixes.map((f, i) => el('li', {}, Object.values(f).join(' / ') + ' ', button('取り消す', () => { fixes.splice(i, 1); render(); }))));
+    byId('sentence').value = fixes.length ? name + ' を、次のとおりに直して。直し: ' + JSON.stringify(fixes) : '';
+  };
+  const add = (fix) => { fixes.push(fix); render(); };
+  const kinds = voc['資料の種類'].map((k) => [k, k]);
+  for (const phase of voc['工程']) {
+    const root = byId('phase-' + phase);
+    const rows = (def[F.mapping] || {})[phase] || [];
+    for (const item of voc['求める情報'][phase]) {
+      const row = rows.filter((r) => r['情報'] === item['名前']);
+      const docs = row.flatMap((r) => r['資料']);
+      const note = row.map((r) => r['備考'] || '').join('');
+      const base = { '工程': phase, '情報': item['名前'] };
+      const kind = select('資料の種類', kinds);
+      const path = input('パス(資料のフォルダから)');
+      const heading = input('見出し(任意)');
+      const memo = input('備考', note);
+      root.append(el('div', { className: 'card' },
+        el('strong', { textContent: item['表示の名前'] }),
+        el('div', { className: 'sub', textContent: item['名前'] + ': ' + voc['使いみちの文'].find((u) => u['番号'] === item['使いみちの番号'])['文'] }),
+        docs.length ? el('ul', {}, ...docs.map((d) => el('li', {}, d['種類'] + ': ' + d['パス'] + (d['見出し'] ? ' # ' + d['見出し'] : '') + ' ',
+          button('この資料を消す', () => add(Object.assign({ '直し': '資料を消す' }, base, { '種類': d['種類'], 'パス': d['パス'] }, d['見出し'] ? { '見出し': d['見出し'] } : {}))))))
+          : el('div', { textContent: '当てた資料: なし' }),
+        el('div', {}, kind, path, heading, button('資料を足す', () => {
+          if (!path.value) return path.focus();
+          add(Object.assign({ '直し': '資料を足す' }, base, { '種類': kind.value, 'パス': path.value }, heading.value ? { '見出し': heading.value } : {}));
+        })),
+        el('div', {}, memo, button('備考を書く', () => add(Object.assign({ '直し': '備考を書く' }, base, { '備考': memo.value }))))));
+    }
+    const rules = byId('rules-' + phase);
+    const current = (def[F.rules] || {})[phase] || [];
+    if (!voc['決めごと'][phase].length) rules.append(el('p', { textContent: '言葉の一覧に、この工程の決めごとは無い。' }));
+    for (const rule of voc['決めごと'][phase]) {
+      const now = current.find((r) => r['決めごと'] === rule['名前']);
+      const values = rule['選べる値'].map((v) => [v, v === rule['既定'] ? v + '(既定)' : v]);
+      if (!rule['選べる値'].includes(rule['既定'])) values.unshift(['', '既定' + (rule['既定'] ? ': ' + rule['既定'] : '')]);
+      const value = select(rule['名前'], values, now ? now['値'] : rule['選べる値'].includes(rule['既定']) ? rule['既定'] : '');
+      const reason = input('根拠(任意)', now && now['根拠']);
+      rules.append(el('div', { className: 'card' }, el('strong', { textContent: rule['名前'] }), el('div', {}, value, reason,
+        button('決めを替える', () => add(Object.assign({ '直し': '決めを替える', '工程': phase, '決めごと': rule['名前'], '決め': value.value }, reason.value ? { '根拠': reason.value } : {}))))));
+    }
+  }
+  byId('chat').append(...(def[F.chat] || []).map((c) => el('li', { textContent: c['情報'] + (c['必須'] ? '(必須)' : '(任意)') + (voc.examples[c['情報']] ? ' 例: ' + voc.examples[c['情報']] : '') })));
+  byId('samples').append(...samples.map((s) => el('li', { textContent: s })));
+  const folders = def[F.folders] || {};
+  for (const [k] of kinds) {
+    const dir = input('資料のフォルダ', folders[k]);
+    byId('folders').append(el('div', { className: 'card' }, el('strong', { textContent: k }),
+      el('div', {}, dir,
+        button('フォルダを書く', () => { if (!dir.value) return dir.focus(); add({ '直し': 'フォルダを書く', '種類': k, 'フォルダ': dir.value }); }),
+        k in folders ? button('種類を消す', () => add({ '直し': '種類を消す', '種類': k })) : null)));
+  }
+  byId('values').append(...(def[F.values] || []).map((v) => el('li', {}, v['値'] + ': ' + v['決まり方'] + ' ', button('この値を消す', () => add({ '直し': 'パスの中の値を消す', '値': v['値'] })))));
+  const newName = input('{名前}');
+  const how = select('決まり方', HOW.map((h) => [h, h]));
+  byId('add-value').append(newName, how, button('パスの中の値を足す', () => { if (!newName.value) return newName.focus(); add({ '直し': 'パスの中の値を足す', '値': newName.value, '決まり方': how.value }); }));
+  byId('copy').onclick = () => {
+    const area = byId('sentence');
+    if (!area.value) { byId('copied').textContent = '直しを 1 件以上選んでください'; return; }
+    const manual = () => {
+      area.focus();
+      area.select();
+      byId('copied').textContent = document.execCommand('copy') ? 'コピーしました' : '選んだ文を、手でコピーしてください';
+    };
+    if (navigator.clipboard) navigator.clipboard.writeText(area.value).then(() => { byId('copied').textContent = 'コピーしました'; }, manual);
+    else manual();
+  };
+  render();
+})({"F":{"chat":"チャットで渡す情報","folders":"資料のフォルダ","values":"パスの中の値","mapping":"資料との対応","rules":"テストの決めごと"},"HOW":["チャットで渡す","業務の流れのページから","フォルダにあるものを全部"],"def":{"チャットで渡す情報":[{"情報":"業務の名前","必須":true},{"情報":"工程","必須":true},{"情報":"この定義のファイル","必須":true},{"情報":"出力先のフォルダ","必須":true},{"情報":"テストケースまでの依頼","必須":false}],"資料のフォルダ":{},"パスの中の値":[{"値":"{業務}","決まり方":"チャットで渡す"}],"資料との対応":{"結合":[{"情報":"承認や画面遷移の経路","資料":[{"種類":"業務の資料","パス":"返品/業務フロー.md"}]},{"情報":"各段で登録・更新・表示されるデータ","資料":[]},{"情報":"処理対象者の決まり","資料":[]},{"情報":"外部 I/F とバッチの一覧","資料":[]},{"情報":"失敗したときの扱い","資料":[]},{"情報":"画面の項目と操作の名前","資料":[]},{"情報":"状態の値","資料":[]}],"総合":[{"情報":"業務の一覧と業務の結果","資料":[]},{"情報":"業務の結果を変える条件","資料":[]},{"情報":"後に続く業務","資料":[]},{"情報":"担い手","資料":[]},{"情報":"画面の項目と操作の名前","資料":[]},{"情報":"状態の値","資料":[]}]},"テストの決めごと":{"結合":[],"総合":[]}},"voc":{"工程":["結合","総合"],"求める情報":{"結合":[{"識別":"結合/承認や画面遷移の経路","番号":"I001","名前":"承認や画面遷移の経路","表示の名前":"承認と画面の移り方","使いみちの番号":"U001"},{"識別":"結合/各段で登録・更新・表示されるデータ","番号":"I002","名前":"各段で登録・更新・表示されるデータ","表示の名前":"段ごとのデータ","使いみちの番号":"U002"},{"識別":"結合/処理対象者の決まり","番号":"I003","名前":"処理対象者の決まり","表示の名前":"誰が処理するか","使いみちの番号":"U003"},{"識別":"結合/外部 I/F とバッチの一覧","番号":"I004","名前":"外部 I/F とバッチの一覧","表示の名前":"外部との連携とバッチ","使いみちの番号":"U004"},{"識別":"結合/失敗したときの扱い","番号":"I005","名前":"失敗したときの扱い","表示の名前":"失敗したとき","使いみちの番号":"U005"},{"識別":"結合/画面の項目と操作の名前","番号":"I006","名前":"画面の項目と操作の名前","表示の名前":"画面の項目名と、ボタンの名前","使いみちの番号":"U006"},{"識別":"結合/状態の値","番号":"I007","名前":"状態の値","表示の名前":"申請や契約の「状態」の一覧","使いみちの番号":"U007"}],"総合":[{"識別":"総合/業務の一覧と業務の結果","番号":"I008","名前":"業務の一覧と業務の結果","表示の名前":"業務と、その結果","使いみちの番号":"U008"},{"識別":"総合/業務の結果を変える条件","番号":"I009","名前":"業務の結果を変える条件","表示の名前":"結果が分かれる条件","使いみちの番号":"U009"},{"識別":"総合/後に続く業務","番号":"I010","名前":"後に続く業務","表示の名前":"次の業務","使いみちの番号":"U010"},{"識別":"総合/担い手","番号":"I011","名前":"担い手","表示の名前":"操作する人","使いみちの番号":"U011"},{"識別":"総合/画面の項目と操作の名前","番号":"I012","名前":"画面の項目と操作の名前","表示の名前":"画面の項目名と、ボタンの名前","使いみちの番号":"U006"},{"識別":"総合/状態の値","番号":"I013","名前":"状態の値","表示の名前":"申請や契約の「状態」の一覧","使いみちの番号":"U007"}]},"使いみちの文":[{"識別":"使いみち/70f76cb2be03","番号":"U001","文":"承認の順、差戻し、引戻し、取止め、否認、代理、画面の移り先ごとに、内部結合のシナリオを分けるため","ファイル":"designing-business-flow-test-scenarios/assets/シナリオに要る情報の項目.json","行":7},{"識別":"使いみち/f46c14dabc13","番号":"U002","文":"段から段へ受け渡すデータと、渡った先で確かめる登録・表示を、シナリオ文と期待する業務の結果に書くため","ファイル":"designing-business-flow-test-scenarios/assets/シナリオに要る情報の項目.json","行":14},{"識別":"使いみち/e09873aa019e","番号":"U003","文":"担い手と、案件が誰に振り分けられるかを決めるため","ファイル":"designing-business-flow-test-scenarios/assets/シナリオに要る情報の項目.json","行":21},{"識別":"使いみち/7e71a74bf792","番号":"U004","文":"外部結合のシナリオを、連携ごとに分けるため","ファイル":"designing-business-flow-test-scenarios/assets/シナリオに要る情報の項目.json","行":28},{"識別":"使いみち/c6dc1e7b56ad","番号":"U005","文":"連携の失敗、拒否、再実行の流れを、例外のシナリオにするため","ファイル":"designing-business-flow-test-scenarios/assets/シナリオに要る情報の項目.json","行":35},{"識別":"使いみち/9127f6bf5d65","番号":"U006","文":"テストの手順を、画面の言葉で書く","ファイル":"designing-business-flow-test-scenarios/assets/シナリオに要る情報の項目.json","行":42},{"識別":"使いみち/e1400b42a543","番号":"U007","文":"期待結果に、状態の名前を書く","ファイル":"designing-business-flow-test-scenarios/assets/シナリオに要る情報の項目.json","行":50},{"識別":"使いみち/1a16d9ebbfc2","番号":"U008","文":"シナリオが確かめる業務の結果を決めるため","ファイル":"designing-business-flow-test-scenarios/assets/シナリオに要る情報の項目.json","行":67},{"識別":"使いみち/696ed0e81968","番号":"U009","文":"条件の組み合わせごとに、シナリオを分けるため","ファイル":"designing-business-flow-test-scenarios/assets/シナリオに要る情報の項目.json","行":74},{"識別":"使いみち/9d4b6c1089b7","番号":"U010","文":"業務と業務の連なりを通すシナリオを作るため","ファイル":"designing-business-flow-test-scenarios/assets/シナリオに要る情報の項目.json","行":81},{"識別":"使いみち/38aa100cef0d","番号":"U011","文":"シナリオの「誰が」を決めるため","ファイル":"designing-business-flow-test-scenarios/assets/シナリオに要る情報の項目.json","行":88}],"決めごと":{"結合":[{"識別":"結合/シナリオの区分","番号":"R001","名前":"シナリオの区分","既定":"内部結合と外部結合","選べる値":["内部結合と外部結合","内部結合だけ","外部結合だけ"]},{"識別":"結合/テストの種類","番号":"R002","名前":"テストの種類","既定":"3 つとも","選べる値":["3 つとも","シナリオテストだけ"]},{"識別":"結合/詳細設計にだけある申請の種類","番号":"R003","名前":"詳細設計にだけある申請の種類","既定":"段の並びか承認する人が違うときだけ数える","選べる値":["段の並びか承認する人が違うときだけ数える","いつも数える","数えない"]},{"識別":"結合/資料に例も決まりも無い流れ","番号":"R004","名前":"資料に例も決まりも無い流れ","既定":"シナリオにしない","選べる値":["シナリオにしない","シナリオにする"]},{"識別":"結合/次の段へ何も渡らない失敗","番号":"R005","名前":"次の段へ何も渡らない失敗","既定":"シナリオにしない","選べる値":["シナリオにしない","シナリオにする"]},{"識別":"結合/1 つの画面の中だけで終わる操作","番号":"R006","名前":"1 つの画面の中だけで終わる操作","既定":"シナリオにしない","選べる値":["シナリオにしない","シナリオにする"]},{"識別":"結合/資料どうしが食い違う所","番号":"R007","名前":"資料どうしが食い違う所","既定":"業務の資料の側だけ","選べる値":["業務の資料の側だけ","両方作る"]}],"総合":[{"識別":"総合/資料に例も決まりも無い流れ","番号":"R008","名前":"資料に例も決まりも無い流れ","既定":"シナリオにしない","選べる値":["シナリオにしない","シナリオにする"]},{"識別":"総合/1 つの画面の中だけで終わる操作","番号":"R009","名前":"1 つの画面の中だけで終わる操作","既定":"シナリオにしない","選べる値":["シナリオにしない","シナリオにする"]},{"識別":"総合/資料どうしが食い違う所","番号":"R010","名前":"資料どうしが食い違う所","既定":"業務の資料の側だけ","選べる値":["業務の資料の側だけ","両方作る"]}]},"決めごとの取得元":"テストの決めごと.json","資料の種類":["業務の資料","詳細設計"],"チャットで渡す情報":[{"識別":"チャット/業務の名前","番号":"C001","情報":"業務の名前","必須":true,"例":"返品"},{"識別":"チャット/工程","番号":"C002","情報":"工程","必須":true,"例":"結合"},{"識別":"チャット/この定義のファイル","番号":"C003","情報":"この定義のファイル","必須":true,"例":"設定/入力の定義.json"},{"識別":"チャット/出力先のフォルダ","番号":"C004","情報":"出力先のフォルダ","必須":true,"例":"出力/"},{"識別":"チャット/テストケースまでの依頼","番号":"C005","情報":"テストケースまでの依頼","必須":false,"例":"テストケースまで"}],"examples":{"業務の名前":"返品","工程":"結合","この定義のファイル":"設定/入力の定義.json","出力先のフォルダ":"出力/","テストケースまでの依頼":"テストケースまで"}},"samples":["設定/入力の定義.json から返品の結合テストのシナリオを作って。出力先は 出力/。","入力の定義は 設定/入力の定義.json、業務は受注、工程は総合、出力先は 出力/。"],"name":"入力の定義.json"});
+</script>
+</body>
+</html>

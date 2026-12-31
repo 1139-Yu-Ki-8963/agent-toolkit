@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: 架空のアプリ「図書館の予約」のリポジトリ(利用者の表を持つ docs/test-users.md)で、inspect-target.mjs、list-account-files.mjs、read-masked.mjs、check-shape.mjs、check-links.mjs、check-users.mjs、write-users-env.mjs、check-written-files.mjs、show-password-places.mjs を順に流し、最終出力の見本(e2e/secrets/users.env)と、ユーザーがすることの枠(ユーザーがすること.txt)を書く。日時と乱数を持たないので、同じ見本のフォルダに流すたびに同じ中身になる
+// 目的: 架空のアプリ「図書館の予約」のリポジトリ(利用者の表を持つ docs/test-users.md)で、inspect-target.mjs、list-account-files.mjs、read-masked.mjs、確かめる.mjs の形、確かめる.mjs のつながり、決まり/check-users.sql、write-users-env.mjs、決まり/check-written-files.sql、show-password-places.mjs を順に流し、最終出力の見本(e2e/secrets/users.env)と、ユーザーがすることの枠(ユーザーがすること.txt)を書く。日時と乱数を持たないので、同じ見本のフォルダに流すたびに同じ中身になる
 // 引数: "<見本のフォルダ>"
 // 読むもの: このスクリプトと同じフォルダのスクリプトと、そのスクリプトが読む references/ の形のファイルと Ajv 一式
 // 書くもの: <見本のフォルダ>/library-app/docs/test-users.md、<見本のフォルダ>/library-app/e2e/secrets/users.env(前に流したときのものは、消してから書く)、<見本のフォルダ>/ユーザーがすること.txt。作業用に環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 は見本を書いた。2 は引数の誤りか、見本のフォルダか一時フォルダに書けないか、同じフォルダのスクリプトが 0 で終わらなかった
+import スキル from '../../共通/scripts/スキル.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -48,7 +49,7 @@ try {
   if (fs.existsSync(oldEnv)) fs.rmSync(oldEnv);
   run('inspect-target.mjs', [repo, work]);
   const files = JSON.parse(run('list-account-files.mjs', [repo, path.join(repo, 'e2e'), '--out', work])).files;
-  run('read-masked.mjs', ['--out', work, ...files.map((f) => path.join(repo, f))]);
+  run('../../共通/scripts/read-masked.mjs', ['--out', work, ...files.map((f) => path.join(repo, f))]);
   const ev = (line, quote) => ({ path: 'docs/test-users.md', line, quote });
   const people = [['admin', '管理者', 5], ['staff', '職員', 6], ['member', '会員', 7]];
   const result = {
@@ -62,11 +63,11 @@ try {
   const resultFile = path.join(work, '利用者の結果.json');
   fs.writeFileSync(resultFile, JSON.stringify(result));
   const shapes = path.join(here, '..', 'references');
-  run('check-shape.mjs', [path.join(shapes, '利用者の結果.schema.json'), resultFile]);
-  run('check-links.mjs', [path.join(shapes, '利用者の結果.つながり.json'), resultFile, repo]);
-  run('check-users.mjs', [resultFile, repo, work]);
+  run('../../共通/scripts/shared/確かめる.mjs', ['形', path.join(shapes, '利用者の結果.schema.json'), resultFile]);
+  run('../../共通/scripts/shared/確かめる.mjs', ['つながり', path.join(shapes, '利用者の結果.つながり.json'), resultFile, repo]);
+  run('../../共通/scripts/shared/書き出す.mjs', ['決まり/check-users.sql', '--形', '一覧=../references/読むファイルの一覧.schema.json:2', '--事実', 'list-account-files.mjs', `結果=${resultFile}`, `repo:=${repo}`, `一覧=${path.join(work, '読むファイルの一覧.json')}`, `先:=${path.join(work, '利用者の一覧.json')}`]);
   run('write-users-env.mjs', [work, repo]);
-  run('check-written-files.mjs', [work, repo]);
+  run('../../共通/scripts/shared/書き出す.mjs', ['決まり/check-written-files.sql', '--形', '書いた=../references/書いた結果.schema.json:2', '--事実', 'inspect-target.mjs', `repo:=${repo}`, `書いた=${path.join(work, '書いた結果.json')}`]);
   fs.writeFileSync(path.join(out, 'ユーザーがすること.txt'), run('show-password-places.mjs', [work, repo, '--platform', 'mac']));
 } catch (e) {
   // ファイルを読み書きするときの誤りは code を持つ。code を持たない誤りは、このスクリプトの不具合なので、隠さずにそのまま投げる

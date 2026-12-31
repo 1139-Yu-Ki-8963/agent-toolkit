@@ -4,6 +4,7 @@
 // 読むもの: ../recheck.mjs、sample/ のテストの見本
 // 書くもの: 環境変数 TMPDIR(なければ /tmp)の下の一時フォルダ(終わりに消す)
 // 終了コード: 0 はすべて合格。1 は不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,8 +13,8 @@ import { readList } from '../alignment-list.mjs';
 import { fixedMeasure } from '../make-sample.mjs';
 import { fixedLists, recheck, recheckAll, savedLines } from '../recheck.mjs';
 import { writeOutputs } from '../write-outputs.mjs';
-import { AJV_SKIP } from './ajv-skip.mjs';
-import { runScript, sampleRoot, write } from './fixture.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
+import { runScript, runWritten, sampleRoot, write } from './fixture.mjs';
 
 const states = ({ 一覧 }) => Object.fromEntries(readList(一覧).results.map((r) => [r.properties.number, r.properties.状態]));
 async function first(t) {
@@ -67,7 +68,7 @@ test('流し直したときに、記録にある一覧を、もう 1 回調べ�
   const args = { tmp, targets: [{ file, lines: [] }], open: fixedMeasure(measured) };
   const one = await recheckAll(args);
   assert.deepEqual(await recheckAll(args), one);
-  assert.equal(runScript('check-written.mjs', '--tmp', tmp, '--recheck', 'yes').code, 0);
+  assert.equal(runWritten(tmp, '調べ直しの記録').code, 0);
   fs.appendFileSync(one[0].レポート, 'x');
-  assert.equal(runScript('check-written.mjs', '--tmp', tmp, '--recheck', 'yes').code, 1);
+  assert.equal(runWritten(tmp, '調べ直しの記録').code, 1);
 });

@@ -4,6 +4,7 @@
 // 読むもの: ../photograph-screens.mjs、../../SKILL.md、../../references/ の 写真の一覧.schema.json と 画面の権限.schema.json と 測定の生の結果.schema.json と、あるときだけ 直しの案.schema.json と 測った値.schema.json、同じフォルダの sample-app/(あるときだけ)、環境変数 SCREEN_MEASURE_E2E_NODE_MODULES のフォルダ
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -12,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { candidates, groupElements, photographBeforeAfter, photographForCheck, prepare, readList, toContrast, WIDTHS } from '../photograph-screens.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -50,9 +51,9 @@ test('権限のグループがあるときは、そのグループの利用者�
   assert.deepEqual(candidates(USERS, null).map((u) => u.name), ['staff', 'manager']);
 });
 
-test('画面のパスがないときは、写真の確かめをしない理由を 写真の一覧.json に書く', { skip: AJV_SKIP }, () => {
+test('画面のパスがないときは、写真の確かめをしない理由を 写真の一覧.json に書く', { skip: AJV_SKIP }, async () => {
   const t = dir('p0');
-  const r = prepare({ project: path.join(t, 'proj'), tmp: t, screens: [] });
+  const r = await prepare({ project: path.join(t, 'proj'), tmp: t, screens: [] });
   assert.equal(r.code, 5);
   const l = readList(t);
   assert.equal(l.確かめる, false);
@@ -60,26 +61,26 @@ test('画面のパスがないときは、写真の確かめをしない理由�
   assert.match(l.理由, /画面のパスが、依頼の文にない/);
 });
 
-test('e2e/ がないときは、写真の確かめをしない理由に e2e/ がないことを書く', { skip: AJV_SKIP }, () => {
+test('e2e/ がないときは、写真の確かめをしない理由に e2e/ がないことを書く', { skip: AJV_SKIP }, async () => {
   const t = dir('p1');
-  const r = prepare({ project: path.join(t, 'proj'), tmp: t, screens: ['/a'] });
+  const r = await prepare({ project: path.join(t, 'proj'), tmp: t, screens: ['/a'] });
   assert.equal(r.code, 5);
   // 記録した理由に、確かめなかったか開けなかった原因が出ることを確かめるため
   assert.match(readList(t).理由, /e2e\/ の仕組みがない/);
 });
 
-test('e2e/ があり、権限の材料を集められたときは、確かめる', { skip: AJV_SKIP }, () => {
+test('e2e/ があり、権限の材料を集められたときは、確かめる', { skip: AJV_SKIP }, async () => {
   const t = dir('p2');
   const proj = path.join(t, 'proj');
   fs.mkdirSync(path.join(proj, 'e2e', 'lib'), { recursive: true });
   fs.writeFileSync(path.join(proj, 'e2e', 'lib', 'run-e2e.mjs'), '');
   fs.writeFileSync(path.join(proj, 'e2e', 'e2e.config.ts'), '');
   let args = null;
-  const r = prepare({ project: proj, tmp: t, screens: ['/a', '/b'], collect: (a) => { args = a; return { status: 0, stderr: '' }; } });
+  const r = await prepare({ project: proj, tmp: t, screens: ['/a', '/b'], collect: (a) => { args = a; return { status: 0, stderr: '' }; } });
   assert.equal(r.code, 0);
-  assert.deepEqual(args.slice(3), ['/a', '/b']);
+  assert.deepEqual(args.screens, ['/a', '/b']);
   assert.equal(readList(t).確かめる, true);
-  const bad = prepare({ project: proj, tmp: t, screens: ['/a'], collect: () => ({ status: 2, stderr: '理由: 準備情報を読めない\n' }) });
+  const bad = await prepare({ project: proj, tmp: t, screens: ['/a'], collect: () => ({ status: 2, stderr: '理由: 準備情報を読めない\n' }) });
   assert.equal(bad.code, 5);
   // 記録した理由に、確かめなかったか開けなかった原因が出ることを確かめるため
   assert.match(readList(t).理由, /権限の材料を集められない\(理由: 準備情報を読めない\)/);
@@ -227,7 +228,7 @@ test('実際のブラウザで、前と後の写真を撮り、直したあと�
   if (!process.env.PLAYWRIGHT_BROWSERS_PATH) process.env.PLAYWRIGHT_BROWSERS_PATH = path.join(os.homedir(), 'Library', 'Caches', 'ms-playwright');
   const root = prepareApp();
   const t = dir('real');
-  const pr = prepare({ project: root, tmp: t, screens: ['/admin/users', '/orders/plain'] });
+  const pr = await prepare({ project: root, tmp: t, screens: ['/admin/users', '/orders/plain'] });
   assert.equal(pr.code, 0, pr.reason);
   fs.writeFileSync(path.join(t, '画面の権限.json'), JSON.stringify({ 判定した画面: [{ 画面のパス: '/admin/users', 権限のグループ: '店長', ファイル: 'docs/認可の設計.md', 行: 6, 引用: '- 店長は、店員が開ける画面に加えて、ユーザーの管理(/admin/users)を開ける。' }], 決まらない画面: [{ 画面のパス: '/orders/plain', 理由: '候補の行が 0 件' }] }));
   const before = await photographBeforeAfter({ mode: '前', project: root, tmp: t });
@@ -250,9 +251,9 @@ test('実際のブラウザで、前と後の写真を撮り、直したあと�
   assert.ok(!fs.existsSync(path.join(root, 'e2e', 'cases')));
 });
 
-test('画面のパスが / で始まらない(URL)ときは、写真の確かめをしない理由を書く', { skip: AJV_SKIP }, () => {
+test('画面のパスが / で始まらない(URL)ときは、写真の確かめをしない理由を書く', { skip: AJV_SKIP }, async () => {
   const t = dir('url');
-  const r = prepare({ project: path.join(t, 'proj'), tmp: t, screens: ['http://localhost:3000/login', '/ok'] });
+  const r = await prepare({ project: path.join(t, 'proj'), tmp: t, screens: ['http://localhost:3000/login', '/ok'] });
   assert.equal(r.code, 5);
   const l = readList(t);
   // 記録した理由に、確かめなかったか開けなかった原因が出ることを確かめるため
@@ -275,7 +276,7 @@ test('実際のブラウザで、突き合わせは、画面ごとに 3 つの�
   if (!process.env.PLAYWRIGHT_BROWSERS_PATH) process.env.PLAYWRIGHT_BROWSERS_PATH = path.join(os.homedir(), 'Library', 'Caches', 'ms-playwright');
   const root = prepareApp();
   const t = dir('realcheck');
-  assert.equal(prepare({ project: root, tmp: t, screens: ['/orders/search'] }).code, 0);
+  assert.equal((await prepare({ project: root, tmp: t, screens: ['/orders/search'] })).code, 0);
   fs.writeFileSync(path.join(t, '画面の権限.json'), JSON.stringify({ 判定した画面: [{ 画面のパス: '/orders/search', 権限のグループ: '店員', ファイル: 'docs/認可の設計.md', 行: 5, 引用: '- 店員は、注文の検索(/orders/search)と注文の一覧(/orders/plain)を開ける。' }], 決まらない画面: [] }));
   const r = await photographForCheck({ project: root, tmp: t });
   assert.equal(r.code, 0, r.reason);

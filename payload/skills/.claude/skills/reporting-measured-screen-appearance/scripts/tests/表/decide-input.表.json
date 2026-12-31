@@ -1,0 +1,95 @@
+{
+ "スクリプト": "../../../共通/scripts/shared/書き出す.mjs",
+ "ファイル": {
+  "p/src/a.css": "a"
+ },
+ "場合": [
+  {
+   "名": "画面のパスと URL のパスを取り、実在するフォルダはアプリのリポジトリにする",
+   "引数": [
+    "決まり/decide-input.sql",
+    "作業:=<一時>",
+    "依頼:=<一時> の /app/orders/search と http://localhost:3000/admin/users?x=1 と /app/orders/search を測って。",
+    "日時:=2026-01-15T09:05"
+   ],
+   "標準出力": "{\"アプリのリポジトリ\":\"<一時>\",\"画面のパス\":[\"/admin/users\",\"/app/orders/search\"],\"結果のフォルダ\":\"<一時>/design-inventory-results/2026-01-15-0905\",\"開始日時\":\"2026-01-15T09:05:00\"}\n"
+  },
+  {
+   "名": "画面のパスがないときは、空の一覧",
+   "引数": [
+    "決まり/decide-input.sql",
+    "作業:=<一時>",
+    "依頼:=画面を測って",
+    "日時:=2026-01-15T09:05"
+   ],
+   "出る": [
+    "\"画面のパス\":[]"
+   ]
+  },
+  {
+   "名": "結果のフォルダは、同じ名前のフォルダがあるときは 1 分進める",
+   "ファイル": {
+    "design-inventory-results/2026-01-02-0304/x": "x"
+   },
+   "引数": [
+    "決まり/decide-input.sql",
+    "作業:=<一時>",
+    "依頼:=<一時> の /x を測って",
+    "日時:=2026-01-02T03:04"
+   ],
+   "標準出力": "{\"アプリのリポジトリ\":\"<一時>\",\"画面のパス\":[\"/x\"],\"結果のフォルダ\":\"<一時>/design-inventory-results/2026-01-02-0305\",\"開始日時\":\"2026-01-02T03:05:00\"}\n"
+  },
+  {
+   "名": "依頼にフォルダがないときは、git の根にする",
+   "ファイル": {
+    "p/.git/HEAD": "x",
+    "p/sub/x": "x"
+   },
+   "引数": [
+    "決まり/decide-input.sql",
+    "作業:=<一時>/p/sub",
+    "依頼:=/x を測って",
+    "日時:=2026-01-15T09:05"
+   ],
+   "出る": [
+    "\"アプリのリポジトリ\":\"<一時>/p\""
+   ]
+  },
+  {
+   "名": "引数が足りないときは、終了コード 2 で理由を標準エラーに出す",
+   "引数": [
+    "決まり/decide-input.sql",
+    "作業:=<一時>"
+   ],
+   "終了": 2,
+   "出る": [
+    "理由: "
+   ]
+  },
+  {
+   "名": "決めたフォルダがないときは、終了コード 1",
+   "引数": [
+    "決まり/decide-input.sql",
+    "作業:=<一時>/none",
+    "依頼:=/x を測って",
+    "日時:=2026-01-15T09:05"
+   ],
+   "終了": 1,
+   "出る": [
+    "理由: アプリのリポジトリを決められない。"
+   ]
+  },
+  {
+   "名": "調べられない長さの / の語があるときは、終了コード 1 で理由を標準エラーに出す",
+   "引数": [
+    "決まり/decide-input.sql",
+    "作業:=<一時>",
+    "依頼:=/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa を測って"
+   ],
+   "終了": 1,
+   "出る": [
+    "調べられない長さ"
+   ]
+  }
+ ]
+}

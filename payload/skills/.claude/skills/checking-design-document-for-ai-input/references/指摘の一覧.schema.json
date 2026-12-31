@@ -1,0 +1,130 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "指摘の一覧.json の形",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "findings"
+  ],
+  "properties": {
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file",
+          "heading",
+          "line",
+          "endLine",
+          "sentence",
+          "otherLines",
+          "category",
+          "viewpoint",
+          "problem",
+          "guess",
+          "fix"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "minLength": 1,
+            "description": "ファイルのパス"
+          },
+          "heading": {
+            "type": "string",
+            "minLength": 1,
+            "description": "章の見出し。項目の有無の一覧で項目が入る章がないときは「設計書の全体」、要らないときは「なし」"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "文が始まる行の番号。記載がないときは null"
+          },
+          "endLine": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "文が終わる行の番号。1 行の文と、記載がないときは null"
+          },
+          "sentence": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "何番目の文か"
+          },
+          "otherLines": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "同じ文の、ほかの記載の行の番号"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "不足",
+              "曖昧",
+              "矛盾",
+              "推測依存"
+            ],
+            "description": "分類"
+          },
+          "viewpoint": {
+            "type": "string",
+            "enum": [
+              "完全性",
+              "条件の網羅性",
+              "データ定義",
+              "エラー仕様",
+              "状態遷移",
+              "処理順序",
+              "追跡可能性",
+              "一意性",
+              "具体性",
+              "条件と結果の対応",
+              "境界値",
+              "参照先",
+              "用語統一",
+              "整合性",
+              "前提・制約",
+              "知識依存性",
+              "実装決定性",
+              "テスト決定性"
+            ],
+            "description": "観点の語"
+          },
+          "problem": {
+            "type": "string",
+            "minLength": 1,
+            "description": "AI が読むときの問題"
+          },
+          "guess": {
+            "type": "string",
+            "minLength": 1,
+            "description": "AI が推測すること"
+          },
+          "fix": {
+            "type": "string",
+            "minLength": 1,
+            "description": "直し方の案"
+          }
+        }
+      },
+      "description": "指摘の全件。0 件のときは空の配列"
+    }
+  }
+}

@@ -4,8 +4,9 @@
 // 読むもの: 1 つ上の resolve-inputs.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -13,7 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readCheckInputs, readNotFixEntries, readRequest, resultPlace, startedAt } from '../resolve-inputs.mjs';
-import { fileQuote } from '../fingerprint.mjs';
+import { fileQuote } from '../../../共通/scripts/fingerprint.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'resolve-inputs.mjs');
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'resolve-inputs-')));
@@ -170,6 +171,17 @@ test('readRequest は、依頼の文の語の有無で、終わり方、直し�
     ['突き合わせて修正までやって', { end: '修正まで' }],
     ['直すまでやって', { end: '修正まで' }],
     ['報告までで止めて', { end: '報告まで' }],
+    ['突き合わせて。修正まではしないで', {}],
+    ['直すまではしなくてよい', {}],
+    ['修正まで不要', {}],
+    ['修正まではやらないで', {}],
+    ['直すまではやらなくていい', {}],
+    ['修正までは行わないで', {}],
+    ['修正までは必要ない', {}],
+    ['修正まではしません', {}],
+    ['修正までは、しないで', {}],
+    ['修正まではしないで、と前に言ったけれど、今回は修正まで', { end: '修正まで' }],
+    ['修正までやって。ほかは変えないで', { end: '修正まで' }],
     ['修正までと書いたけれど、報告までにして', { end: '報告まで' }],
     ['/r を調べ直して。\nプロジェクトのフォルダ: /p\n直したファイル: /p/a b.tsx、 /p/c.css、/p/c.css\n続きの行', { fixed: ['/p/a b.tsx', '/p/c.css'], recheck: true }],
     ['/r を調べ直して。\r\n直したファイル: /p/a.tsx\r\n', { fixed: ['/p/a.tsx'], recheck: true }],

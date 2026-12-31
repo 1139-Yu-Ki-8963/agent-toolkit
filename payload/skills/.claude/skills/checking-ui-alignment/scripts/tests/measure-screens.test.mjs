@@ -4,12 +4,13 @@
 // 読むもの: ../measure-screens.mjs、sample/ のテストの見本
 // 書くもの: 環境変数 TMPDIR(なければ /tmp)の下の一時フォルダ(終わりに消す)
 // 終了コード: 0 はすべて合格。1 は不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { measureAll } from '../measure-screens.mjs';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { runScript, sampleRoot } from './fixture.mjs';
 
 const entry = { 開く部品: [], 見出し: [], 入れ子: [], 上部の帯: [], DESIGNの線: [] };

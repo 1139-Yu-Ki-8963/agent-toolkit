@@ -1,16 +1,17 @@
 #!/usr/bin/env node
-// 目的: open-trial-db.mjs の openTrialDb が、sqlite の DB を開いて操作と接続を返し、close で一時のファイルを消し、project で null を返し、接続の形の誤りとない DB のファイルで Error を投げるかを確かめる
+// 目的: test-env.mjs の openTrialDb が、sqlite の DB を開いて操作と接続を返し、close で一時のファイルを消し、project で null を返し、接続の形の誤りとない DB のファイルで Error を投げるかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の open-trial-db.mjs と write-db-crud.mjs
+// 読むもの: 1 つ上の test-env.mjs と 決まり/write-db-crud.sql
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { openTrialDb } from '../open-trial-db.mjs';
+import { openTrialDb } from '../test-env.mjs';
 
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'open-trial-db-'));
 // 並んで流れるほかのテストの一時フォルダを数えないように、このテストだけの置き場にする。

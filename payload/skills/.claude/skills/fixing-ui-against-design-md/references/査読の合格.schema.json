@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "合格.json の形",
-  "description": "check-fix-review.mjs が、起きる問題の残らない直しだけを 査読/合格.json へ書く。回 は合格した査読の回、直し は合格した直しの reviewKey の値。write-fixes.mjs が、書く前に読む。",
+  "description": "決まり/check-fix-review.sql が、起きる問題の残らない直しだけを 査読/合格.json へ書く。回 は合格した査読の回、直し は合格した直しの reviewKey の値。直しを書く.mjs が、書く前に読む。",
   "type": "object",
   "additionalProperties": false,
   "required": [

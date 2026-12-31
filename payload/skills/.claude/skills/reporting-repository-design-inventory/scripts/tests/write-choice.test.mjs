@@ -1,25 +1,23 @@
 #!/usr/bin/env node
-// 目的: write-choice.mjs が、組ごとの答えの文のファイルから入れる候補の番号を読み、すべての組を 1 つの承認にまとめて 部品の候補の選択.json に追記し、読めない組だけの質問の文を、聞く候補が 4 件以下なら終了コード 1、5 件以上なら 5 で返すことを確かめる
+// 目的: 決まり/部品の候補.sql(動作 選択) が、組ごとの答えの文のファイルから入れる候補の番号を読み、すべての組を 1 つの承認にまとめて 部品の候補の選択.json に追記し、読めない組だけの質問の文を、聞く候補が 4 件以下なら終了コード 1、5 件以上なら 5 で返すことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の write-choice.mjs
+// 読むもの: 1 つ上の 決まり/部品の候補.sql(動作 選択)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { answerPath, candidateId } from '../choice-lib.mjs';
+import { candidateId, choose } from './部品の候補の補助.mjs';
 import { collect } from '../collect-inventory.mjs';
-import { writeInventory } from '../inventory-file.mjs';
+import { writeInventory } from '../../../共通/scripts/inventory-file.mjs';
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rdi-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-// 候補が count 件の一覧と、結果のフォルダと、組ごとの答えの文のファイルを作り、write-choice.mjs を流す。
+// 候補が count 件の一覧と、結果のフォルダと、組ごとの答えの文のファイルを作り、決まり/部品の候補.sql(動作 選択) を流す。
 const setup = (name, count) => {
   const dir = path.join(tmp, name);
   const results = path.join(dir, 'r');
@@ -37,8 +35,8 @@ const setup = (name, count) => {
     return { 識別: candidateId(c), ...c };
   }), 外した候補: [] }));
   return {
-    answer: (group, text) => fs.writeFileSync(answerPath(list, group), text),
-    run: () => spawnSync(process.execPath, [path.join(HERE, '..', 'write-choice.mjs'), list, results], { encoding: 'utf8' }),
+    answer: (group, text) => fs.writeFileSync(path.join(dir, `候補への答え-${group}.txt`), text),
+    run: () => choose('選択', list, results),
     file: path.join(results, '部品の候補の選択.json'),
     saved: () => JSON.parse(fs.readFileSync(path.join(results, '部品の候補の選択.json'), 'utf8')).承認,
   };
@@ -93,5 +91,5 @@ test('読めない答え、候補にない番号、答えの文のファイル�
 });
 
 test('引数が足りないときは、終了コード 2', () => {
-  assert.equal(spawnSync(process.execPath, [path.join(HERE, '..', 'write-choice.mjs')]).status, 2);
+  assert.equal(choose('選択', '', '').status, 2);
 });

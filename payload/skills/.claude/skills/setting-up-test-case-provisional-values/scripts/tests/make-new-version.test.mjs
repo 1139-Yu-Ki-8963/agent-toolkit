@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // 目的: make-new-version.mjs が、決めた値で語「仮-<n>」を置き換え、節の決めた仮の行を書き換え、元の JSON を変えずに、新しい版を「テストケース-<工程>-仮を決めた版-<番号>.json」の名前で、書く中身のフォルダと出力先のフォルダに同じ中身で直接書き、前の版と中身が同じときは書かないことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の make-new-version.mjs と check-test-cases-json.js、このテストの black-box-samples/ の見本(designing-black-box-test-cases の samples/ の JSON の写し)
+// 読むもの: このテストの 1 つ上の make-new-version.mjs と shared/テストケース.sql、このテストの black-box-samples/ の見本(designing-black-box-test-cases の samples/ の JSON の写し)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
+import { argv } from './呼び方.mjs';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -11,11 +13,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', 'make-new-version.mjs');
-const checker = path.join(here, '..', 'check-test-cases-json.js');
+const checker = path.join(here, '..', '../../共通/scripts/shared', '書き出す.mjs');
 const sample = path.join(here, 'black-box-samples', 'テストケース-単体.json');
 const tmpRoot = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-new-version-'));
 after(() => fs.rmSync(tmpRoot, { recursive: true, force: true }));
@@ -38,7 +40,7 @@ const setup = (values, skip = []) => {
   }));
   return { root, dir, tmp, json, data, out: dir };
 };
-const run = (c) => spawnSync(process.execPath, [script, c.json, c.tmp, c.out], { encoding: 'utf8' });
+const run = (c) => spawnSync(process.execPath, argv(path.dirname(script), 'make-new-version.mjs', [c.json, c.tmp, c.out]), { encoding: 'utf8' });
 const NAME = (n) => `テストケース-単体-仮を決めた版-${n}.json`;
 const load = (r) => {
   assert.equal(r.status, 0, r.stderr);
@@ -188,10 +190,10 @@ test('形に外れる決めた値の一覧(中間の JSON)を読む直前に、�
   assert.match(r.stderr, /理由: /);
 });
 
-test('新しい版が check-test-cases-json.js の終了コード 0 に通る', { skip: AJV_SKIP }, () => {
+test('新しい版が shared/テストケース.sql の終了コード 0 に通る', { skip: AJV_SKIP }, () => {
   const c = setup([[1, '/members/new'], [2, '押す'], [3, '下']], [4]);
   const { o } = load(run(c));
-  const r = spawnSync(process.execPath, [checker, o['新しい版のパス']], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [checker, 'shared/テストケース.sql', `元=${o['新しい版のパス']}`], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
 });
 
@@ -210,5 +212,5 @@ test('節にない仮の番号を決めた値が指すときは、終了コー�
 });
 
 test('引数が足りないときは、終了コード 2 になる', { skip: AJV_SKIP }, () => {
-  assert.equal(spawnSync(process.execPath, [script], { encoding: 'utf8' }).status, 2);
+  assert.equal(spawnSync(process.execPath, argv(path.dirname(script), 'make-new-version.mjs', []), { encoding: 'utf8' }).status, 2);
 });

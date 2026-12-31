@@ -1,16 +1,18 @@
 #!/usr/bin/env node
-// 目的: vrt-lib.mjs の、画面の名前と識別が同じ入力で同じ値になること、PNG の比べが同じと差ありと大きさ違いを見分けること、形の確かめが外れを返すことを確かめる
+// 目的: vrt-lib.mjs の、画面の名前と識別が同じ入力で同じ値になること、PNG の比べが同じと差ありと大きさ違いを見分けること、readChecked が使う 決まり/形の確かめ.sql が形の外れを返すことを確かめる
 // 引数: なし
 // 読むもの: なし
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { AJV_SKIP } from './ajv-skip.mjs';
-import { captureId, comparePng, conditionName, identityOf, makePng, numberOf, screenId, shapeLines } from '../vrt-lib.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
+import { captureId, comparePng, conditionName, identityOf, makePng, numberOf, screenId, SKILL_DIR } from '../見た目の差.mjs';
+import { judgeSync } from '../../../共通/scripts/shared/確かめる.mjs';
 
 test('screenId と identityOf は、同じ入力で同じ値になり、別の URL で別の値になる', () => {
   assert.equal(screenId('/orders/1'), screenId('/orders/1'));
@@ -38,10 +40,11 @@ test('comparePng は、同じ、差あり(違う画素の数と箱)、大きさ�
   assert.equal((await comparePng(flat, await makePng(50, 50, [250, 250, 250]))).status, '同じ', '5 の違いは threshold 0.2 の内');
 });
 
-test('shapeLines は、形に合う JSON で空、外れの JSON で外れの行を返す', { skip: AJV_SKIP }, () => {
+test('決まり/形の確かめ.sql は、形に合う JSON で問題なし、外れの JSON で外れの行を返す', { skip: AJV_SKIP }, () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'vrt-lib-'));
   try {
     const f = path.join(tmp, 'x.json');
+    const shapeLines = (name, file) => judgeSync({ rules: path.join(SKILL_DIR, 'scripts', '決まり/形の確かめ.sql'), inputs: { 形: { 値: path.join(SKILL_DIR, 'references', `${name}.schema.json`) }, 道: { 値: file }, 理由: { 値: '' }, 次: { 値: '' } } }).問題.map((p) => p.理由);
     fs.writeFileSync(f, JSON.stringify({ e2eDir: '/x', runScript: 'lib/run-e2e.mjs', users: [], screens: ['/a'] }));
     assert.deepEqual(shapeLines('準備の情報', f), []);
     fs.writeFileSync(f, JSON.stringify({ e2eDir: '/x' }));

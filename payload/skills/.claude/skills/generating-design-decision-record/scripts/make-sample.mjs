@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // 目的: 架空の画面の見た目の現状調査結果.json と画面のファイルとルールの文書 2 つを持つプロジェクトを書き、このスキルのスクリプトを順に流して(既にある DESIGN.md の読み取り、ルールの文書の読み取り、決まりの取り出しの確かめ、決定の選択の画面、初めの選択のままの架空の選択、決定の記録の組み立て)、結果のフォルダと決定の記録の見本を書く(見本を作るコマンド)。日時と乱数を持たない。テストも writeFixture を使う
 // 引数: "<見本のフォルダ>"
-// 読むもの: scripts/tests/sample/ の button.md、color.md、values-1.json、values-2.json、references/ の 決まりの取り出しの結果.schema.json(check-data.mjs 経由)、呼び出す build-choices.mjs、find-inventory.mjs、compose-rules.mjs、write-decisions.mjs などが頭の「読むもの」に書いたもの
+// 読むもの: scripts/tests/sample/ の button.md、color.md、values-1.json、values-2.json、references/ の 決まりの取り出しの結果.schema.json(read-decisions.mjs 経由)、呼び出す build-choices.mjs、決まり/find-inventory.sql、compose-rules.mjs、write-decisions.mjs などが頭の「読むもの」に書いたもの
 // 書くもの: <見本のフォルダ>/sample-project/ の下の src/、css/、docs/、design-inventory-results/2026-01-10-0900/画面の見た目の現状調査結果.json、design-decision-results/2026-12-04-1030/(.gitignore、決定の選択.html、決定の選択.json、承認の記録.json)、DESIGN.mdの決定の記録.json。途中のファイルは、環境変数 TMPDIR の下の一時フォルダに書き、終わる前に消す。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は見本を書いた。1 は見本の途中のスクリプトが失敗した。2 は呼び出しの誤り
+import スキル from '../../共通/scripts/スキル.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -11,17 +12,18 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { build } from './build-choices.mjs';
-import { addSelectionIds } from './read-decisions.mjs';
+import { addSelectionIds, writeTemp } from './read-decisions.mjs';
 import { canonical, fnv, readClasses, sha64, CANDIDATES_NAME, SELECTION_NAME } from './choices.mjs';
 import { appendApproval } from './approval-record.mjs';
-import { run as classify } from './classify-sentences.mjs';
-import { FORMS, writeChecked } from './check-data.mjs';
 import { compose } from './compose-rules.mjs';
 import { write } from './write-decisions.mjs';
 import { readContext } from './rule-examples.mjs';
-import { buildFindings, FINDINGS_KEY } from './usage-table.mjs';
-import { addContentIds } from './content-id.mjs';
-import { packInventory } from './inventory-file.mjs';
+import { buildFindings, FINDINGS_KEY } from '../../共通/scripts/usage-table.mjs';
+import { addContentIds } from '../../共通/scripts/content-id.mjs';
+import { packInventory } from '../../共通/scripts/inventory-file.mjs';
+import { judgeSync } from '../../共通/scripts/shared/確かめる.mjs';
+import { 止まる文 } from '../../共通/scripts/shared/止まる文.mjs';
+import { 直接か } from '../../共通/scripts/shared/動作を選ぶ.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SAMPLE = path.join(HERE, 'tests', 'sample');
@@ -135,28 +137,36 @@ export function saveProposed(tmp, result, date = '2026-12-04') {
   return selection;
 }
 
+// 見本を作る途中で止めるかと、終了コード、文は 決まり/見本の止まり.sql が決める。止めないときは undefined
+const judgeStop = (事実) => judgeSync({ rules: path.join(HERE, '決まり/見本の止まり.sql'), inputs: { 事実: { 中身: 事実 } }, 守る: ['事実'] }).問題[0];
+
 // ルールの文書(docs/ の下)を、step 3-2 と step 4-1 と同じ順のスクリプトで読み、一時フォルダに rule-<番号>.json、source-<番号>.json、振り分け-<番号>.json、values-<番号>.json を書く。失敗したスクリプトの標準エラーの 1 行を返す(成功なら null)。
 // overrides は、文書の名前ごとの、values-<番号>.json の中身(テストが、見本と違う値を使うときだけ渡す)。
 export function readRuleDocuments(out, tmp, docs = ['button', 'color'], overrides = {}) {
-  const run = (script, args, okCodes = [0]) => {
+  const passed = (status, 役 = '') => !judgeStop({ 段: '子', 役, 終了: String(status) });
+  const run = (script, args, 役) => {
     const r = spawnSync(process.execPath, [path.join(HERE, script), ...args], { encoding: 'utf8' });
-    return okCodes.includes(r.status) ? { ...r, ok: true } : { ...r, ok: false, why: `${script}(${(r.stderr || r.stdout).trim()})` };
+    return passed(r.status, 役) ? { ...r, ok: true } : { ...r, ok: false, why: `${script}(${(r.stderr || r.stdout).trim()})` };
   };
-  let r = run('read-existing-design.mjs', [out, tmp]);
+  // ルールの文書の 1 件ごとの出典の手順は、決まり/順に動かす.json の行 read-rule-documents と同じ引数で実行する
+  const steps = JSON.parse(fs.readFileSync(path.join(HERE, '決まり/順に動かす.json'), 'utf8'))['read-rule-documents'].件ごと.動かす.filter(([, a]) => a[0] !== '--雛形のページ');
+  const fill = (args, v) => args.map((a) => a.replace(/\{\{(.+?)\}\}/g, (m, k) => v[k]));
+  let r = run('../../共通/scripts/shared/書き出す.mjs', ['決まり/read-existing-design.sql', `プロジェクト:=${out}`, `一時:=${tmp}`]);
   if (!r.ok) return r.why;
   for (const [i, name] of docs.entries()) {
     const n = i + 1;
     const file = path.join(out, 'docs', `${name}.md`);
-    r = run('decide-rule-source.mjs', [file, tmp, String(n)]);
+    r = run(steps[0][0], fill(steps[0][1], { 項: file, tmp, 番号: String(n) }));
     if (!r.ok) return r.why;
     // 引用の場所がフォルダの場所に左右されないように、プロジェクトのフォルダを作業のフォルダにして、相対パスで渡す。
     r = spawnSync(process.execPath, [path.join(HERE, 'read-rule-document.js'), `docs/${name}.md`, fs.realpathSync(out), tmp, String(n)], { encoding: 'utf8', cwd: out });
-    if (r.status !== 0) return `read-rule-document.js(${(r.stderr || r.stdout).trim()})`;
+    if (!passed(r.status)) return `read-rule-document.js(${(r.stderr || r.stdout).trim()})`;
     // 終了コード 5 は、既にある DESIGN.md が同じ版の出典を持つので、決まりを取り出さない。
-    r = run('compare-existing-source.mjs', [tmp, String(n)], [0, 5]);
+    r = run(steps[2][0], fill(steps[2][1], { tmp, 番号: String(n) }), '出典');
     if (!r.ok) return r.why;
     if (r.status === 5) continue;
-    classify(tmp, n);
+    r = run(steps[3][0], fill(steps[3][1], { tmp, 番号: String(n) }));
+    if (!r.ok) return r.why;
     fs.writeFileSync(path.join(tmp, `values-${n}.json`), overrides[name] ? JSON.stringify(overrides[name]) : fs.readFileSync(path.join(SAMPLE, `values-${n}.json`)));
   }
   return null;
@@ -169,12 +179,12 @@ export function composeRules(tmp, result) {
   const values = new Map([...classes.keys()].map((n) => [n, read(path.join(tmp, `values-${n}.json`))]));
   const r = compose(read(path.join(tmp, CANDIDATES_NAME)), read(path.join(result, SELECTION_NAME)), classes, values, readContext(tmp));
   if (r.problems.length) return r.problems.join('。');
-  for (const [n, v] of r.results) writeChecked(path.join(tmp, `rules-${n}.json`), FORMS.extracted, v);
+  for (const [n, v] of r.results) writeTemp('決まりの取り出しの結果', path.join(tmp, `rules-${n}.json`), v);
   return null;
 }
 
 function main(argv) {
-  const stop = (code, reason, next) => { console.error(`理由: ${reason}`); console.error(`ユーザーが次にすること: ${next}`); return code; };
+  const stop = (code, reason, next) => { console.error(止まる文(reason, next)); return code; };
   if (argv.length !== 1 || !argv[0]) return stop(2, '見本のフォルダが渡されていない。', 'node scripts/make-sample.mjs "<見本のフォルダ>" の形で、もう一度実行する。');
   // 決定の記録の name は、プロジェクトのフォルダの名前になるので、見本のフォルダの名前に左右されない名前のフォルダに書く。
   const out = path.join(path.resolve(argv[0]), 'sample-project');
@@ -186,11 +196,13 @@ function main(argv) {
     fs.mkdirSync(result, { recursive: true });
     fs.writeFileSync(path.join(result, '.gitignore'), '*\n');
     const why = readRuleDocuments(out, tmp);
-    if (why) return stop(1, `見本の途中で ${why} が失敗した。`, 'scripts/tests/sample/ の見本の入力を確かめてから、もう一度実行する。');
+    const failed = judgeStop({ 段: '途中', 何: why ?? '' });
+    if (failed) return stop(failed.終了, failed.理由, failed.直し方);
     build(out, tmp, result);
     saveProposed(tmp, result, '2026-12-04');
     const bad = composeRules(tmp, result);
-    if (bad) return stop(1, `見本の結果を組み立てられない(${bad})。`, 'scripts/tests/sample/ の見本の入力を確かめてから、もう一度実行する。');
+    const broken = judgeStop({ 段: '組み立て', 何: bad ?? '' });
+    if (broken) return stop(broken.終了, broken.理由, broken.直し方);
     write(out, result, tmp, '2026-12-04', { apply: true });
   } catch (e) {
     return stop(1, `見本の決定を作れない(${String(e?.reason ?? e?.message ?? e).trim()})。`, '見本のフォルダに書けるかを確かめてから、もう一度実行する。');
@@ -200,4 +212,4 @@ function main(argv) {
   return 0;
 }
 
-if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));
+if (直接か(import.meta.url)) process.exitCode = main(process.argv.slice(2));

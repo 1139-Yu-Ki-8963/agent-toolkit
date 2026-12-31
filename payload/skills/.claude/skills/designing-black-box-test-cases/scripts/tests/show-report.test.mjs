@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: show-report.mjs が、見本の JSON から、チャットの報告の文面を、決まった行の順と件数で出すかを確かめる
+// 目的: 決まり/チャットの報告.sql が、見本の JSON から、チャットの報告の文面を、決まった行の順と件数で出すかを確かめる
 // 引数: なし
-// 読むもの: ../show-report.mjs、見本の JSON/テストケース-単体.json、見本の JSON/テストケース-結果-単体.json、./scenario-fixtures.js
+// 読むもの: ../決まり/チャットの報告.sql、見本の JSON/テストケース-単体.json、見本の JSON/テストケース-結果-単体.json、./scenario-fixtures.js
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -12,12 +13,12 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { argv } from './呼び方.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const script = path.join(here, '..', 'show-report.mjs');
 const first = path.join(here, '見本の JSON', 'テストケース-単体.json');
 const second = path.join(here, '見本の JSON', 'テストケース-結果-単体.json');
-const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+const run = (...a) => spawnSync(process.execPath, argv(path.join(here, '..'), 'show-report.mjs', a), { encoding: 'utf8' });
 
 test('1 回目の報告は、13 行の見出しの行と、「なし(この工程の 1 回目)」の 3 行を持つ', () => {
   const r = run(first, 'a.html', '問題なし: 例');

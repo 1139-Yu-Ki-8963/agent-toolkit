@@ -4,20 +4,21 @@
 // 読むもの: ../check-layers.mjs、../decide-marks.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COLS, decideMarks, markOf, needCheck, summarize } from '../decide-marks.mjs';
-import { fileQuote } from '../fingerprint.mjs';
-import { openLedger } from '../ledger-db.mjs';
-import { readRunRecord } from '../check-inputs.mjs';
-import { RULES, evaluate } from '../check-layers.mjs';
-import { dropCurrentView } from '../read-current-entries.mjs';
+import { COLS, decideMarks, markOf, needCheck, summarize } from '../../../共通/scripts/台帳の部品.mjs';
+import { fileQuote } from '../../../共通/scripts/fingerprint.mjs';
+import { openLedger } from '../../../共通/scripts/台帳の部品.mjs';
+import { readRunRecord } from '../仕様台帳の検査.mjs';
+import { RULES, evaluate } from '../仕様台帳の検査.mjs';
+import { dropCurrentView } from '../仕様台帳の検査.mjs';
 import { approveLink, buildBaseline, inputArgs, runScript, writeCleanProject } from './pipeline-helper.mjs';
 import { put, tmpDir, writeLoanSample } from './ledger-fixture.mjs';
 import test from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 // Ajv を使う処理を通るので、.tools/ に Ajv 一式がそろわないときは飛ばす
 test('check-layers', { skip: AJV_SKIP }, async () => {
@@ -209,11 +210,12 @@ try {
 
   // 5. 疎通の記号を決める処理は、固定の SQL だけで、AI の出力と外部を読まない
   const here = path.dirname(fileURLToPath(import.meta.url));
-  for (const name of ['check-layers.mjs', 'decide-marks.mjs']) {
-    const src = fs.readFileSync(path.join(here, '..', name), 'utf8');
+  // まとめた 1 本の中の、部の行(// ======== <部の名前>)から次の部の行までを、その部の文とする
+  const part = (file, name) => fs.readFileSync(path.join(here, '..', file), 'utf8').split(`// ======== ${name}\n`)[1].split('// ======== ')[0];
+  const layersSrc = part('仕様台帳の検査.mjs', 'check-layers');
+  for (const [name, src] of [['check-layers', layersSrc], ['decide-marks', part('台帳の部品.mjs', 'decide-marks')]]) {
     for (const word of ['child_process', 'fetch(', 'process.env', 'ev' + 'al(', 'new Fun' + 'ction']) assert.ok(!src.includes(word), `${name} が ${word} を持たない`);
   }
-  const layersSrc = fs.readFileSync(path.join(here, '..', 'check-layers.mjs'), 'utf8');
   // 文書の文が SQL として実行される書き方が混ざったら落ちるように、prepare か exec に渡すテンプレート文字列の中の、値の埋め込み($ と波括弧)を探す
   assert.ok(!/db\.(?:prepare|exec)\(`[^`]*\$\{/.test(layersSrc), 'SQL に値を文字列で組み込まない');
 

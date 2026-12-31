@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: スクリプトの間で受け渡す JSON の形のファイル(references/ の、選んだ指摘、直す前の文、選んだ指摘の中身、直しの組、直しの案、残った箇所、元のファイルの一覧、手順の進め方の値、直さないと決めた箇所の一覧の記録、査読のつながりの確かめ)が、合う JSON を通し、欄の抜け、空の値、決まった値の外、形にない欄を、場所を指す行で止めることと、select-findings.js が書く 3 つの JSON が形に合うことを確かめる
+// 目的: スクリプトの間で受け渡す JSON の形のファイル(references/ の、選んだ指摘、直す前の文、選んだ指摘の中身、直しの組、直しの案、残った箇所、元のファイルの一覧、手順の進め方の値、直さないと決めた箇所の一覧の記録)が、合う JSON を通し、欄の抜け、空の値、決まった値の外、形にない欄を、場所を指す行で止めることと、決まり/e2eを動かす.json の行 select-findings が書く 3 つの JSON が形に合うことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の check-shape.mjs、checked-json.js、select-findings.js と、sarif-fixture.js と、references/ の上の 10 個の形のファイルと、.tools/node_modules の Ajv 一式(ajv-skip.mjs が、あるかを見る)
+// 読むもの: 1 つ上の 確かめる.mjs の形、決まり/表の受け渡し.sql、決まり/e2eを動かす.json の行 select-findings と、sarif-fixture.js と、references/ の上の 9 個の形のファイルと、.tools/node_modules の Ajv 一式(ajv-skip.mjs が、あるかを見る)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -12,16 +13,26 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
-import { run as checkShape } from '../check-shape.mjs';
-import { misfits } from '../checked-json.js';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
+import { openSqlite, register, runShape as checkShape } from '../../../共通/scripts/shared/確かめる.mjs';
 
-const { toSarif, legacyItem } = createRequire(import.meta.url)('./sarif-fixture.js');
+const { toSarif, legacyItem } = createRequire(import.meta.url)('../../../共通/scripts/tests/sarif-fixture.js');
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const base = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'intermediate-schemas-')));
 after(() => fs.rmSync(base, { recursive: true, force: true }));
 const file = path.join(base, '確かめる.json');
 const check = (schema, value) => { fs.writeFileSync(file, JSON.stringify(value)); return checkShape(path.join(HERE, '..', '..', 'references', `${schema}.schema.json`), file); };
+// 決まり/表の受け渡し.sql の動作「形」を、表の手順と同じ入れ方で動かし、外れの行を返す
+const misfits = (target, schema) => {
+  const db = openSqlite(':memory:');
+  register(db, process.cwd());
+  try {
+    db.exec('CREATE TABLE 値(名前 TEXT PRIMARY KEY, 中身 TEXT)');
+    for (const [k, x] of Object.entries({ 動作: '形', パス: target, 形: schema, スキル: path.join(HERE, '..', '..') })) db.prepare('INSERT INTO 値 VALUES(?, ?)').run(k, JSON.stringify(x));
+    db.exec(fs.readFileSync(path.join(HERE, '..', '..', '..', '共通', 'scripts', '決まり/表の受け渡し.sql'), 'utf8'));
+    return JSON.parse(db.prepare("SELECT 値 FROM 出力 WHERE 名前 = '受け'").get().値).止める?.行 ?? [];
+  } finally { db.close(); }
+};
 // 例の値の 1 か所を変えた写しを作る。値が undefined のときは、欄を消す
 const change = (value, keys, v) => {
   const copy = structuredClone(value);
@@ -45,7 +56,6 @@ const PLAN = {
 const REPLACE = { numbers: [1], quote: 'a', occurrence: 1, before: 'a', after: '' };
 const INSERT = { numbers: [2], kind: 'insert', insert_after: '', after: '.a {}' };
 const SHA = 'a'.repeat(64);
-const REVIEW = { files: [{ file: 'a.css', checked: '見た' }], problems: [{ file: 'a.css', quote: 'x', numbers: [1], kind: '重なる', result: 'r', fix: 'f' }], numbers: [{ number: 1, where: '/problems/0/numbers/0' }], rules: [{ rule: 'Colors-01', where: '/problems/0/rule' }] };
 
 // 形の名前ごとの、合う例の並びと、外れる例([変える場所, 値, 外れの行の場所] の並び。1 つ目の合う例を変える)
 const CASES = {
@@ -70,7 +80,6 @@ const CASES = {
   元のファイルの一覧: { ok: [[{ path: '/p/a.css', backup: '/t/1' }]], ng: [[[0, 'backup'], undefined, '/0/backup'], [[0, 'path'], '', '/0/path'], [[0, 'ほか'], 1, '/0/ほか']] },
   手順の進め方の値: { ok: [{ 直した画面のファイルのパスの一覧: ['/p/a.css'] }, {}], ng: [[['直した画面のファイルのパスの一覧'], '/p/a.css', '/直した画面のファイルのパスの一覧'], [['直した画面のファイルのパスの一覧', 0], '', '/直した画面のファイルのパスの一覧/0'], [['ほか'], 1, '/ほか']] },
   直さないと決めた箇所の一覧の記録: { ok: [{ 鍵: SHA }], ng: [[['鍵'], undefined, '/鍵'], [['鍵'], '', '/鍵'], [['ほか'], 1, '/ほか']] },
-  査読のつながりの確かめ: { ok: [REVIEW, { ...REVIEW, problems: [], numbers: [], rules: [] }], ng: [[['numbers'], undefined, '/numbers'], [['numbers', 0, 'where'], '', '/numbers/0/where'], [['rules', 0, 'rule'], 'x', '/rules/0/rule'], [['problems', 0, 'kind'], 'ほか', '/problems/0/kind']] },
 };
 
 for (const [schema, { ok, ng }] of Object.entries(CASES)) {
@@ -92,7 +101,7 @@ test('直しの組の外れは、欄を指す行だけを 1 回ずつ持つ', { 
   assert.ok(!lines.some((l) => l.includes('schema"')), lines.join('\n'));
 });
 
-test('select-findings.js が書く 3 つの JSON は、返事の形と指摘の種類によらず、形に合う', { skip: AJV_SKIP }, () => {
+test('決まり/e2eを動かす.json の行 select-findings が書く 3 つの JSON は、返事の形と指摘の種類によらず、形に合う', { skip: AJV_SKIP }, () => {
   const items = [
     legacyItem(1, '直す', { line: 3, line_end: 6, after_look: '文字が濃い', split: true }),
     legacyItem(2, 'できれば直す', { decision_needed: true, fix_after: ['x', ''], after_look: ['案 1 の見た目', '案 2 の見た目'], other_changes: [[], [{ file: 'b.css', before: 'y', occurrence: 1, after: '' }]] }),
@@ -110,7 +119,7 @@ test('select-findings.js が書く 3 つの JSON は、返事の形と指摘の�
   fs.writeFileSync(json, JSON.stringify(sarif));
   for (const text of ['全部直して', '1、3 を直して。2 は案 2。4 は直さない。5 は直さない(理由)。6 は 80 で直して', '全部直して。決めてもらう指摘は、勧める案で']) {
     fs.writeFileSync(reply, text);
-    const r = spawnSync(process.execPath, [path.join(HERE, '..', 'select-findings.js'), json, reply, out], { encoding: 'utf8' });
+    const r = spawnSync(process.execPath, [path.join(HERE, '..', '../../共通/scripts/shared', 'e2eを動かす.mjs'), 'select-findings', json, reply, out], { encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr + r.stdout);
     for (const name of ['選んだ指摘', '直す前の文', '選んだ指摘の中身']) assert.deepEqual(misfits(path.join(base, `${name}.json`), name), [], `${text}: ${name}`);
   }

@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: write-record.mjs が、記録の節の JSON を工程「なし」の記録にして記録の検査に通し、info/記録.json が「ない」「同じ」「違う」のときに正しく書くか書かないかと、終了コード 0、1、2 を確かめる
+// 目的: 決まり/write-record.sql が、記録の節の JSON を工程「なし」の記録にして記録の検査に通し、info/記録.json が「ない」「同じ」「違う」のときに正しく書くか書かないかと、終了コード 0、1、2 を確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の write-record.mjs
+// 読むもの: 1 つ上の 決まり/write-record.sql と shared/書き出す.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -12,10 +13,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'write-record.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', '書き出す.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-record-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+const run = (f, dir, ...more) => spawnSync(process.execPath, [script, '決まり/write-record.sql', ...(f === undefined ? [] : [`節=${f}`]), ...(dir === undefined ? [] : [`フォルダ:=${dir}`]), ...more], { encoding: 'utf8' });
 const section = (extra = []) => ({
   スキル: 'setting-up-e2e-test-harness',
   手順ごとの時刻: [{ 段: 'phase 2 入力の確定', 始めた時刻: '10:00', 終えた時刻: '10:05' }],

@@ -4,7 +4,7 @@
 // 読むもの: なし
 // 書くもの: 呼び出し側が渡したフォルダの下の docs/、src/、tests/
 // 終了コード: 0 は正常
-import { isMain } from '../ledger-db.mjs';
+import { 直接か } from '../../../共通/scripts/shared/動作を選ぶ.mjs';
 import { put } from './ledger-fixture.mjs';
 
 // 機能の名前ごとの記載。要件の番号(R-)、基本設計の番号(B-)、詳細設計の番号(P-)は文書の番号で、下流はこの番号で上流を指す
@@ -98,4 +98,4 @@ export function writeSampleProject(root, { withE2e = true } = {}) {
   put(root, 'docs/基本設計/画面一覧.docx', 'docx は読めない拡張子の見本\n');
 }
 
-if (isMain(import.meta.url)) process.exit(0);
+if (直接か(import.meta.url)) process.exit(0);

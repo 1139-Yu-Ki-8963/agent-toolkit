@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "食い違い.json の形",
-  "description": "実行者が step 4-2 で書く、規則になった文どうしの食い違う組。組の 2 つの文が、振り分けの表で規則になった文にあることと、同じ組が重ならないことは、scripts/check-conflicts.mjs が確かめる",
+  "description": "実行者が step 4-2 で書く、規則になった文どうしの食い違う組。組の 2 つの文が、振り分けの表で規則になった文にあることと、同じ組が重ならないことは、scripts/決まり/check-conflicts.sql が確かめる",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -33,7 +33,7 @@
               "はい",
               "決まらない"
             ],
-            "description": "問い「2 つの文が、同じ対象に、同時には満たせない決まりを言うか」の答え。答えが「いいえ」の組は書かない。「決まらない」の組が 1 件でもあれば、scripts/check-conflicts.mjs が中止にする"
+            "description": "問い「2 つの文が、同じ対象に、同時には満たせない決まりを言うか」の答え。答えが「いいえ」の組は書かない。「決まらない」の組が 1 件でもあれば、scripts/決まり/check-conflicts.sql が中止にする"
           },
           "理由": {
             "type": "string",

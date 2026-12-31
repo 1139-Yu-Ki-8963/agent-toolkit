@@ -1,0 +1,208 @@
+<!doctype html>{{~}}
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">{{~}}
+<title>{{name}}のシナリオ({{S}})</title>{{~}}
+<style>{{~}}{{{style}}}{{~}}</style>{{~}}
+<script>{{~}}{{{themeJs}}}{{~}}</script></head><body>{{~}}
+<div class="layout">{{~}}{{>side}}{{~}}<main class="page">{{~}}{{>band}}{{~}}
+{{>state}}{{~}}{{>scn}}{{~}}{{>cover}}{{~}}{{>tmp}}{{~}}{{>gaps}}{{~}}{{>findings}}{{~}}{{>read}}{{~}}{{>flows}}{{~}}{{>record}}{{~}}{{>guide}}
+{{~}}</main></div>{{~}}
+<script id="summary" type="application/json">{{{summaryJson}}}</script>{{~}}
+<script id="data" type="application/json">{{{dataJson}}}</script>{{~}}
+<script>{{~}}{{{script}}}{{~}}</script></body></html>{{~}}
+
+{{+side}}
+  <nav class="side" aria-label="目次"><button type="button" class="tocbtn" aria-expanded="false">目次</button><div class="sidebody">
+  <div class="stitle">シナリオ</div><div class="sname" title="{{name}}">{{{wbrName}}}</div><div class="ssub"><span class="spill">{{S}}</span></div>
+  <a class="item top" href="#state" data-v="state"><span>概要</span></a>
+  {{#menu}}
+    {{#group}}<div class="grp">シナリオの補足</div>{{/group}}
+    <a class="item" href="#{{v}}" data-v="{{v}}"><span>{{label}}</span><span class="cnt{{#warn}} warn{{/warn}}">{{n}}</span></a>
+  {{/menu}}
+  <div class="sfoot"><a class="item quiet" href="#record" data-v="record"><span>記録</span></a><a class="item quiet" href="#guide" data-v="guide"><span>読み方</span></a></div></div></nav>
+{{/side}}
+
+{{+band}}
+  <div class="sec so-card scopebar"{{#stage}} data-stg="{{cls}}"{{/stage}} data-scope="band"><b class="sb-name">{{name}}</b><span class="pill stg-pill">{{S}}のシナリオ</span>
+  <span class="sb-files">業務の資料: {{#materials}}{{sep}}{{base}}{{/materials}}</span><span class="sb-next">次に作るテストケースの HTML: {{next}}</span>
+  {{#stage}}<span class="sb-view"><b>このシナリオで見ること:</b> {{view}}</span>{{/stage}}</div>
+{{/band}}
+
+{{+head}}<div class="sec so-card"><div class="crumb">{{S}}のシナリオ</div>{{/head}}
+
+{{+state}}
+  <section class="view" id="state" hidden>
+  <div class="sec so-card scope" data-scope="card"><div class="scope-head"><span class="lbl">このシナリオの範囲</span><h2 class="scope-name">{{name}}</h2><span class="pill">{{S}}のシナリオ</span></div>
+  <dl class="scope-fields"><div><dt>業務の資料</dt><dd>{{#materials}}<span class="path-line">{{base}}</span>{{/materials}}</dd></div><div><dt>次に作るもの</dt><dd>{{next}}</dd></div></dl>
+  <div class="scope-range"><div class="lbl">確かめる範囲</div><p>{{scope}}</p></div></div>
+  {{>head}}<h1>概要</h1><p class="lead">シナリオの件数、網羅、確認が要る点の件数。</p>
+  <div class="kpis">{{#kpis}}<div class="kpi{{#warn}} warn{{/warn}}"><div class="lbl">{{{label}}}</div><div class="num">{{n}} <small>件</small></div><div class="sub">{{{sub}}}</div></div>{{/kpis}}</div></div></section>
+{{/state}}
+
+{{+filters}}
+  {{#domSelect}}<label class="fl">ドメイン <select class="fsel f-dom" aria-label="ドメインで絞り込む"><option value="">すべて</option>{{#doms}}<option value="{{k}}">{{label}}({{n}})</option>{{/doms}}</select></label>{{/domSelect}}
+  {{#bizSelect}}<label class="fl">業務 <select class="fsel f-biz" aria-label="業務で絞り込む"><option value="">すべて</option>{{#allBiz}}<option value="{{k}}" data-dom="{{dk}}">{{b}}({{n}})</option>{{/allBiz}}</select></label>{{/bizSelect}}
+{{/filters}}
+
+{{+bizOpen}}<details class="grp bgrp" open data-dom="{{dk}}" data-biz="{{k}}"><summary{{#oneBiz}} hidden{{/oneBiz}}><b>{{b}}</b>{{/bizOpen}}
+{{+domOpen}}<details class="grp dgrp" open data-dom="{{k}}"><summary><b>{{label}}</b>{{/domOpen}}
+
+{{+link}}<a class="mono" href="#{{low}}">{{id}}</a>{{/link}}
+{{+ref}}{{sep}}{{#known}}{{>link}}{{/known}}{{^known}}{{id}}{{/known}}{{/ref}}
+{{+dash}}<span class="dash"></span>{{/dash}}
+{{+srcPill}}{{#src}}<span class="srcpill sp-{{cls}}">{{label}}</span>{{/src}}{{^src}}{{>dash}}{{/src}}{{/srcPill}}
+{{+chain}}{{#hasChain}}{{#hasPrev}}<div>前: {{#prev}}{{>ref}}{{/prev}}</div>{{/hasPrev}}{{#hasNext}}<div>次: {{#next}}{{>ref}}{{/next}}</div>{{/hasNext}}{{/hasChain}}{{^hasChain}}なし{{/hasChain}}{{/chain}}
+{{+field}}<dl><dt>{{label}}</dt><dd>{{{v}}}</dd></dl>{{/field}}
+
+{{+row}}
+  <tr class="scn-row" data-sc="{{id}}"{{#kubun}} data-k="{{.}}"{{/kubun}}{{#srcName}} data-src="{{.}}"{{/srcName}} id="{{low}}" tabindex="0" role="button" aria-expanded="false" aria-controls="flow-{{id}}">
+  <td class="nw mono">{{id}}</td><td>{{{sentence}}}</td>
+  {{#join}}
+    {{#hasK}}<td class="nw c-opt">{{#kp}}<span class="kpill"><span class="ticon ti-{{cls}}">{{mark}}</span> {{label}}</span>{{/kp}}{{^kp}}{{>dash}}{{/kp}}</td>{{/hasK}}
+    {{#hasSrc}}<td class="nw c-opt">{{>srcPill}}</td>{{/hasSrc}}
+    {{#hasLink}}<td class="chaincol c-opt">{{>chain}}</td>{{/hasLink}}
+  {{/join}}
+  {{^join}}<td class="nw c-opt">{{>srcPill}}</td><td class="chaincol">{{>chain}}</td>{{/join}}</tr>
+  <tr class="scn-flow" id="flow-{{id}}" hidden><td colspan="{{ncols}}"><div class="flowcard">
+  {{#join}}<div class="fc-grid fc-grid3">{{#joinTop}}{{>field}}{{/joinTop}}</div>{{#joinEnd}}{{>field}}{{/joinEnd}}{{/join}}
+  {{^join}}
+    <div class="fc-head"><span class="mono">{{id}}</span><b>{{{title}}}</b><span class="pill">{{kind}}</span></div>
+    <div class="fc-grid fc-grid3">{{#allTop}}{{>field}}{{/allTop}}</div>
+    {{#hasConds}}<div><div class="lbl">結果を左右する条件</div><div class="rchips" data-so-keep>{{#conds}}<span class="rchip">{{name_}}: {{value}}</span>{{/conds}}</div></div>{{/hasConds}}
+  {{/join}}
+  <ol class="steps2">{{#steps}}<li><span class="stn">{{no}}</span><span class="pill">{{kind_}}</span><span class="stx">{{{text}}}<span class="who">({{who}})</span></span><span class="src">{{from}}</span></li>{{/steps}}</ol></div></td></tr>
+{{/row}}
+
+{{+condCard}}
+  <div class="sec so-card cond-card" data-scope="cond" data-dom="{{dk}}" data-biz="{{k}}"><div class="cards-head"><h2>{{b}}の業務の結果と、結果を左右する条件</h2>{{#hasNames}}<span class="sub">条件の組み合わせ 1 つが、シナリオ 1 件</span>{{/hasNames}}</div>
+  {{#hasResults}}<div class="rchips" data-so-keep><span class="lbl">業務の結果</span>{{#results}}<span class="rchip">{{.}}</span>{{/results}}</div>{{/hasResults}}
+  <div class="scroll"><table class="mx cond"><thead><tr><th>シナリオ</th>{{#names}}<th class="ctr wrapok">{{.}}</th>{{/names}}{{#hasResults}}<th class="res">業務の結果</th>{{/hasResults}}</tr></thead><tbody>
+  {{#rows}}
+    <tr><td class="nw">{{>link}}</td>{{#cells}}<td class="ctr">{{#none}}{{>dash}}{{/none}}{{#bold}}<b>{{v}}</b>{{/bold}}{{#plain}}{{v}}{{/plain}}</td>{{/cells}}
+    {{#hasResults}}<td class="res">{{#res}}{{text}}{{/res}}{{^res}}{{>dash}}{{/res}}</td>{{/hasResults}}</tr>
+  {{/rows}}
+  </tbody></table></div></div>
+{{/condCard}}
+
+{{+scn}}
+  <section class="view" id="scn" hidden><div class="sec so-card">
+  <div class="cards-head"><h2>シナリオ</h2><span class="sub">{{{scnLead}}}</span></div>
+  {{#hasScnFilter}}<div class="filters" data-so-keep>
+    {{#kPills}}<span class="kpills" role="group" aria-label="区分で絞り込む"><span class="lbl">区分</span><button type="button" class="kbtn" data-k="" aria-pressed="true">すべて {{total}}</button>{{#kinds}}<button type="button" class="kbtn" data-k="{{k}}" aria-pressed="false">{{k}} {{n}}</button>{{/kinds}}</span>{{/kPills}}
+    {{>filters}}
+    {{#srcSelect}}<label class="fl">出典 <select class="fsel f-src" aria-label="出典で絞り込む"><option value="">すべて</option>{{#srcKinds}}<option value="{{s}}">{{s}}({{n}})</option>{{/srcKinds}}</select></label>{{/srcSelect}}
+  </div>{{/hasScnFilter}}
+  <div class="groups">{{#tiers}}
+    {{#hasDom}}{{>domOpen}}<span class="gcount">業務 {{nbiz}}・{{count}}</span></summary>{{/hasDom}}
+    {{#bizs}}
+      {{>bizOpen}}<span class="gcount">{{count}}</span></summary>
+      <div class="scroll"><table class="mx scn2 {{tableCls}}"><thead><tr><th>ID</th><th>{{sentenceHead}}</th>
+      {{#join}}{{#hasK}}<th class="c-opt">区分</th>{{/hasK}}{{#hasSrc}}<th class="c-opt">出典</th>{{/hasSrc}}{{#hasLink}}<th class="chaincol c-opt">前後に連結するシナリオ</th>{{/hasLink}}{{/join}}
+      {{^join}}<th class="c-opt">出典</th><th class="chaincol">前後に連結するシナリオ</th>{{/join}}
+      </tr></thead><tbody>{{#items}}{{>row}}{{/items}}</tbody></table></div></details>
+    {{/bizs}}
+    {{#hasDom}}</details>{{/hasDom}}
+  {{/tiers}}</div>
+  {{#hasChains}}<div class="chain" data-so-keep><span class="lbl">業務の連なり</span>{{#chains}}<span class="chain-row">{{#nodes}}{{#arrow}}<span class="arrow" aria-hidden="true">→</span>{{/arrow}}<a class="cnode" href="#{{low}}"><span class="mono">{{id}}</span> {{title}}</a>{{/nodes}}</span>{{/chains}}</div>{{/hasChains}}
+  </div>{{#conds_}}{{>condCard}}{{/conds_}}</section>
+{{/scn}}
+
+{{+coverTable}}
+  <div class="scroll"><table class="mx"><thead><tr><th>確かめるべきもの</th><th>種類</th><th>シナリオ</th><th>網羅</th><th>確かめていない理由</th></tr></thead><tbody>
+  {{#crows}}
+    <tr data-r="{{i}}"><td>{{{what}}}</td><td class="nw">{{ckind}}</td><td class="ids">{{#ids}}{{sp}}{{>link}}{{/ids}}{{^ids}}<span class="miss">なし</span>{{/ids}}</td>
+    <td class="nw {{#covered}}covered{{/covered}}{{^covered}}nospec{{/covered}}">{{mark_}}</td><td>{{#reason}}{{{.}}}{{/reason}}{{^reason}}{{>dash}}{{/reason}}</td></tr>
+  {{/crows}}
+  </tbody></table></div>
+{{/coverTable}}
+
+{{+cover}}
+  <section class="view" id="cover" hidden>{{>head}}<h1>網羅の表</h1><p class="lead">確かめるべきもの {{ncover}} 件のうち、シナリオで確かめている {{ok}} 件、確かめていない {{ng}} 件。確かめていない所は、足りない箇所と指摘を持つ。業務の塊で並べ、複数の業務のシナリオが覆う行は、それぞれの塊に出る。</p>
+  {{#hasFilter}}<div class="filters" data-so-keep>{{>filters}}</div>{{/hasFilter}}
+  <div class="groups">{{#ctiers}}
+    {{#hasDom}}{{>domOpen}}<span class="gcount">業務 {{nbiz}}</span></summary>{{/hasDom}}
+    {{#bizs}}{{>bizOpen}}<span class="gcount">{{ncrows}} 行</span></summary>{{>coverTable}}</details>{{/bizs}}
+    {{#hasDom}}</details>{{/hasDom}}
+  {{/ctiers}}
+  {{#loose}}<details class="grp bgrp loose" open data-loose="1"><summary><b>どの業務のシナリオにも覆われていない行</b><span class="gcount">{{n}} 行(絞り込みが「すべて」のときだけ出す)</span></summary>{{>coverTable}}</details>{{/loose}}
+  </div></div></section>
+{{/cover}}
+
+{{+foldOpen}}{{#fold}}<details class="tmore"><summary>{{{label}}}は {{n}} 行。先頭の 40 行を出している(押すと全行を出す)</summary></details><div class="tclip">{{/fold}}<div class="scroll"><table class="mx"><thead><tr>{{/foldOpen}}
+{{+foldClose}}</tbody></table></div>{{#fold}}</div>{{/fold}}{{/foldClose}}
+
+{{+tmp}}
+  <section class="view" id="tmp" hidden>{{>head}}<h1>仮に決めた点</h1><p class="lead">業務の資料に書かれていないので、シナリオを作るために仮に決めた点。確かめる相手に聞いて、業務の資料を直す。</p>
+  {{#tmpTable}}
+    {{>foldOpen}}<th>番号</th><th>業務の資料のどこが読めなかったか</th><th>仮に決めた中身</th><th>確かめる相手</th><th>指摘</th><th>使うシナリオ</th></tr></thead><tbody>
+    {{#rows}}<tr><td class="nw"><span class="tmp">仮-{{no}}</span></td><td>{{{unread}}}</td><td>{{{decided}}}</td><td>{{ask}}</td><td class="nw">{{#finding}}{{{.}}}{{/finding}}{{^finding}}なし{{/finding}}</td><td class="ids">{{#used}}{{sp}}{{>link}}{{/used}}{{^used}}なし{{/used}}</td></tr>{{/rows}}
+    {{>foldClose}}
+  {{/tmpTable}}
+  {{^tmpTable}}<p class="sub">仮に決めた点はない</p>{{/tmpTable}}</div></section>
+{{/tmp}}
+
+{{+gaps}}
+  <section class="view" id="gaps" hidden>{{>head}}<h1>足りない箇所</h1><p class="lead">業務の資料に決まりがなく、シナリオで覆えなかった所(観点表のマス、移るところ、見つからなかった工程の単位)。</p>
+  {{#gapTable}}
+    {{>foldOpen}}<th>種類</th><th>名前</th><th>業務の資料のどこに書かれていなかったか</th><th>確かめる相手</th><th>指摘</th></tr></thead><tbody>
+    {{#rows}}<tr><td class="nw">{{gkind}}</td><td>{{{what}}}</td><td>{{{unread}}}</td><td>{{ask}}</td><td class="nw">{{{finding}}}</td></tr>{{/rows}}
+    {{>foldClose}}
+  {{/gapTable}}
+  {{^gapTable}}<p class="sub">足りない箇所はない</p>{{/gapTable}}</div></section>
+{{/gaps}}
+
+{{+findings}}
+  <section class="view" id="findings" hidden>{{>head}}<h1>業務の資料への指摘</h1><p class="lead">この工程に影響のある指摘 {{nfind}} 件({{findKinds}})。1 行を押すと、直し方の案と影響が開く。</p>
+  {{#hasFindings}}<section class="flist"><div class="fhead"><span>番号</span><span>種類</span><span>場所</span><span>何が問題か</span><span>確かめる相手</span></div>
+  {{#frows}}{{#nl}}{{~}}{{/nl}}
+    <details class="frow" id="指摘-{{no}}"><summary><span class="mono">指摘-{{no}}</span><span class="kind k-{{fkind}}">{{fkind}}</span><span class="fplace">{{place}}</span><span class="fprob">{{problem}}</span><span class="fask">{{ask}}</span></summary>
+    <dl class="fbody"><div><dt>場所</dt><dd>{{place}}</dd></div><div><dt>確かめる相手</dt><dd>{{ask}}</dd></div><div><dt>何が問題か</dt><dd>{{problem}}</dd></div><div><dt>直し方の案</dt><dd>{{fix}}</dd></div><div><dt>影響</dt><dd>{{effect}}</dd></div></dl>
+    <details class="more"><summary>詳しい記録</summary><code class="so-code">{{file}}:{{line}}</code></details></details>
+  {{/frows}}</section>{{/hasFindings}}
+  {{^hasFindings}}<p class="sub">指摘はありません</p>{{/hasFindings}}</div></section>
+{{/findings}}
+
+{{+pathCell}}<td><span class="path" title="{{base}}"><span class="pbase">{{base}}</span></span></td>{{/pathCell}}
+
+{{+read}}
+  <section class="view" id="read" hidden>{{>head}}<h1>読んだ範囲</h1><p class="lead">入力の定義が指す {{nfiles}} ファイルの、確定した置き場の見出し {{nsplits}} 個を読んだ。読んだ候補 {{ncands}} 件。</p>
+  <h3>読んだファイル</h3>
+  {{#hasFiles}}<div class="scroll"><table class="mx"><thead><tr><th>資料のファイル</th><th>行の数</th><th>読んだ行の範囲</th></tr></thead><tbody>
+    {{#files}}<tr>{{>pathCell}}<td class="num-r">{{{lines}}}</td><td>{{range}}</td></tr>{{/files}}
+  </tbody></table></div>{{/hasFiles}}{{^hasFiles}}<p class="sub">なし</p>{{/hasFiles}}
+  <h3>読んだ候補</h3>
+  {{#candTable}}
+    {{>foldOpen}}<th>候補</th><th>書かれている所</th><th>中身の濃さ</th><th>扱い</th></tr></thead><tbody>
+    {{#rows}}<tr><td>{{{what}}}</td><td>{{#from}}<div>{{base}}({{heading}}、{{range}})</div>{{/from}}</td><td class="nw">{{depth}}</td><td>{{handle}}</td></tr>{{/rows}}
+    {{>foldClose}}
+  {{/candTable}}{{^candTable}}<p class="sub">なし</p>{{/candTable}}
+  <h3>見出しの分け方</h3>
+  {{#splitTable}}
+    {{>foldOpen}}<th>業務の資料のファイル</th><th>見出し</th><th>分け方</th><th>決め手になった文</th><th>指摘</th></tr></thead><tbody>
+    {{#rows}}<tr>{{>pathCell}}<td>{{heading}}</td><td class="nw"><span class="hk hk-{{hk}}">{{how}}</span></td><td>{{{why}}}</td><td class="nw">{{#finding}}{{{.}}}{{/finding}}{{^finding}}なし{{/finding}}</td></tr>{{/rows}}
+    {{>foldClose}}
+  {{/splitTable}}{{^splitTable}}<p class="sub">見出しの行はない</p>{{/splitTable}}</div></section>
+{{/read}}
+
+{{+flows}}
+  <section class="view" id="flows" hidden>{{>head}}<h1>数えた流れと決めごと</h1><p class="lead">数えた流れ {{ncounted}} 件、数えなかった流れ {{ndropped}} 件。</p>
+  <h3>数えなかった流れと理由</h3>
+  {{#dropTable}}
+    {{>foldOpen}}<th>番号</th><th>流れ</th><th>理由</th><th>出典</th></tr></thead><tbody>
+    {{#rows}}<tr><td class="nw">{{{no}}}</td><td>{{{flow}}}</td><td>{{{why}}}</td><td>{{#from}}<div>{{text}}</div>{{/from}}</td></tr>{{/rows}}
+    {{>foldClose}}
+  {{/dropTable}}{{^dropTable}}<p class="sub">なし</p>{{/dropTable}}
+  <h3>使った決めごと</h3><div class="scroll"><table class="mx"><thead><tr><th>決めごと</th><th>値</th><th>根拠</th></tr></thead><tbody>{{#rules}}<tr><td>{{a}}</td><td>{{b_}}</td><td>{{c}}</td></tr>{{/rules}}</tbody></table></div>
+  {{#hasMissing}}<h3>見つからない資料</h3><div class="scroll"><table class="mx"><thead><tr><th>情報</th><th>種類</th><th>パス</th><th>値</th></tr></thead><tbody>{{#notFound}}<tr><td>{{a}}</td><td>{{b_}}</td><td>{{c}}</td><td>{{d}}</td></tr>{{/notFound}}</tbody></table></div>{{/hasMissing}}</div></section>
+{{/flows}}
+
+{{+record}}
+  <section class="view" id="record" hidden>{{>head}}<h1>記録</h1><p class="lead">この画面の元にしたシナリオの JSON の、確かめる範囲。</p>
+  <dl class="rec"><div><dt>確かめる範囲</dt><dd>{{scope}}</dd></div><div><dt>業務の資料のファイルの数</dt><dd>{{nmaterials}} ファイル</dd></div></dl>
+  <details class="more"><summary>詳しい記録</summary><dl class="msec"><div><dt>業務の資料</dt><dd><ul class="baselist">{{#materials}}<li>{{base}}</li>{{/materials}}</ul></dd></div></dl></details></div></section>
+{{/record}}
+
+{{+guide}}
+  <section class="view" id="guide" hidden>{{>head}}<h1>読み方</h1><p class="lead">確認する人の読み方と、画面の印と語の意味。</p>
+  <div class="box"><div class="b">確認する人(くり返しの間)</div><ol><li>「概要」で、シナリオの件数と、確認が要る点の件数を見る。</li><li>「シナリオ」で、1 件を押して、流れと、始まりの状態と、期待する業務の結果が、業務の資料のとおりかを見る。</li><li>「網羅の表」で、確かめていない所と、その指摘を見る。</li><li>業務の資料の誤りは、業務の資料を直す。</li><li>承認したシナリオから、テストケースを作る(テスト仕様書-{{S}}.html ができる)。</li></ol></div>
+  <dl class="rec"><div><dt><span class="tmp">仮-1</span></dt><dd>業務の資料に書かれていないので、仮に決めた点。中身と確かめる相手は、「仮に決めた点」にある。</dd></div><div><dt>欠落・矛盾・曖昧</dt><dd>欠落: 業務の資料に書かれていない。矛盾: 2 か所以上で値や決まりが食い違う。曖昧: 2 通り以上に読める。</dd></div><div><dt>画面、処理、外部</dt><dd>シナリオの流れの段の種類。画面は人が見る画面、処理は API とバッチと機能、外部はメールと通知と他のシステム。</dd></div></dl></div></section>
+{{/guide}}

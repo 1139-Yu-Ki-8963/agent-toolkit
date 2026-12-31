@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: check-preparation-draft.mjs が、警告がないときに 0、警告を初めて出したときに 5、直したあとも同じ警告が残るときに 6、一部が消えたときに 0、形に合わないときに 1、引数の誤りで 2 になるかと、環境.shape.shape が「許す文がない」ときに、形と警告を確かめずに 0 で shape を出すかを確かめる。
+// 目的: 決まり/順に動かす.json の行 check-preparation-draft(shared/下書き.sql)が、警告がないときに 0、警告を初めて出したときに 5、直したあとも同じ警告が残るときに 6、一部が消えたときに 0、形に合わないときに 1、引数の誤りで 2 になるかと、環境.shape.shape が「許す文がない」ときに、形と警告を確かめずに 0 で shape を出すかを確かめる。
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の check-preparation-draft.mjs と build-preparation-info.mjs、2 つ上の assets/準備情報.json
+// 読むもの: 1 つ上の shared/順に動かす.mjs と build-preparation-info.mjs、2 つ上の assets/準備情報.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -11,13 +12,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const script = path.join(here, '..', 'check-preparation-draft.mjs');
+const script = path.join(here, '..', '../../共通/scripts/shared', '順に動かす.mjs');
 const sample = JSON.parse(fs.readFileSync(path.join(here, '..', '..', 'assets', '準備情報.json'), 'utf8'));
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-preparation-draft-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+const run = (...a) => spawnSync(process.execPath, [script, 'check-preparation-draft', ...a], { encoding: 'utf8' });
 const hasTools = fs.existsSync(path.join(here, '..', '..', '.tools', 'node_modules', 'minisearch'));
 
 function setup(name, withReadme) {
@@ -29,7 +31,7 @@ function setup(name, withReadme) {
   return { e2e: path.join(repo, 'e2e'), draft, warned: path.join(repo, '警告.json') };
 }
 
-test('警告がないときは 0 で、比べた結果を JSON で出す', { skip: !hasTools }, () => {
+test('警告がないときは 0 で、比べた結果を JSON で出す', { skip: AJV_SKIP || !hasTools }, () => {
   const s = setup('ok', true);
   const r = run(s.draft, s.e2e, s.warned);
   assert.equal(r.status, 0, r.stderr);
@@ -39,7 +41,7 @@ test('警告がないときは 0 で、比べた結果を JSON で出す', { ski
   assert.equal(j.shape, '実行のたびに立てて止める');
 });
 
-test('警告を初めて出すと 5、同じ警告が残ると 6、一部が消えると 0', { skip: !hasTools }, () => {
+test('警告を初めて出すと 5、同じ警告が残ると 6、一部が消えると 0', { skip: AJV_SKIP || !hasTools }, () => {
   const s = setup('warn', false);
   assert.equal(run(s.draft, s.e2e, s.warned).status, 5);
   assert.ok(fs.readFileSync(s.warned, 'utf8').includes('警告:'));
@@ -50,7 +52,7 @@ test('警告を初めて出すと 5、同じ警告が残ると 6、一部が消�
   assert.ok(JSON.parse(r.stdout).warnings.length > 0);
 });
 
-test('形に合わない下書きは 1 で、理由とユーザーが次にすることを出す', () => {
+test('形に合わない下書きは 1 で、理由とユーザーが次にすることを出す', { skip: AJV_SKIP }, () => {
   const s = setup('bad', true);
   fs.writeFileSync(s.draft, JSON.stringify({ meta: {} }));
   const r = run(s.draft, s.e2e, s.warned);
@@ -90,7 +92,7 @@ const withUsers = (s, roles, rows) => {
   fs.writeFileSync(s.draft, JSON.stringify(d));
 };
 
-test('アカウント.roles は users.env の順に並べ直し、id を role-1 から振り直し、users.env にない行を消して、下書きを書き直す', { skip: !hasTools }, () => {
+test('アカウント.roles は users.env の順に並べ直し、id を role-1 から振り直し、users.env にない行を消して、下書きを書き直す', { skip: AJV_SKIP || !hasTools }, () => {
   const s = setup('roles', true);
   withUsers(s, ['店長', '店員'], [roleRow('店員', '注文を扱う'), roleRow('誰か', '何か'), roleRow('店長', '注文を取り消せる')]);
   const r = run(s.draft, s.e2e, s.warned);
@@ -112,7 +114,7 @@ test('users.env の役割の行が下書きにないときは、理由とユー�
   assert.equal(fs.readFileSync(s.draft, 'utf8'), before);
 });
 
-test('できる仕事が「リポジトリに書かれていない」の役割の名前がアプリのファイルにあるときは、ファイルと行の番号の警告にし、パスワードを持つファイルと .env は飛ばす', { skip: !hasTools }, () => {
+test('できる仕事が「リポジトリに書かれていない」の役割の名前がアプリのファイルにあるときは、ファイルと行の番号の警告にし、パスワードを持つファイルと .env は飛ばす', { skip: AJV_SKIP || !hasTools }, () => {
   const s = setup('roles-warn', true);
   const repo = path.dirname(s.e2e);
   fs.mkdirSync(path.join(repo, 'src'), { recursive: true });

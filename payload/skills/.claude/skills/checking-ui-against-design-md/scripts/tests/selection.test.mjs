@@ -4,14 +4,15 @@
 // 読むもの: 1 つ上の selection.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { appendApprovals, linkProblems, pickApproval, readSelection, SELECTION, unusedReason } from '../selection.mjs';
+import { appendApprovals, linkProblems, pickApproval, readSelection, SELECTION, unusedReason } from '../list-sarif.mjs';
 
 const dir = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'selection-'));
 after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -73,7 +74,7 @@ test('指紋と規則を持たない件がある承認は、形に合うが選�
 test('linkProblems は、一覧にない番号、指紋、規則と、番号と指紋の食い違いを外れにし、一時フォルダを残さない', { skip: AJV_SKIP }, () => {
   const other = `screenPlace/v1:${'1'.repeat(32)}`;
   const ids = [{ number: 1, fingerprint: PRINT, ruleId: 'Colors-01' }, { number: 2, fingerprint: other, ruleId: 'Layout-01' }];
-  const check = (x) => linkProblems('直した行.つながり.json', { fixed_numbers: [x] }, ['fixed_numbers'], ids);
+  const check = (x) => linkProblems({ fixed_numbers: [x] }, ids).map((b) => b.理由);
   const before = process.env.TMPDIR;
   const own = fs.mkdtempSync(path.join(dir, 'tmpdir-'));
   process.env.TMPDIR = own;
@@ -91,6 +92,6 @@ test('linkProblems は、一覧にない番号、指紋、規則と、番号と�
 test('シンボリックリンク越しに読み込んでも、形のファイルを見つけて読む', { skip: AJV_SKIP }, async () => {
   const link = path.join(dir, 'リンク');
   fs.symlinkSync(path.dirname(path.dirname(fileURLToPath(import.meta.url))), link, 'dir');
-  const linked = await import(pathToFileURL(path.join(link, 'selection.mjs')).href);
+  const linked = await import(pathToFileURL(path.join(link, 'list-sarif.mjs')).href);
   assert.equal(linked.readSelection(path.join(dir, '前の形.json')).承認.length, 2);
 });

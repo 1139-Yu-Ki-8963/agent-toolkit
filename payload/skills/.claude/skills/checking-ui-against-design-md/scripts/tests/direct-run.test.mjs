@@ -4,6 +4,7 @@
 // 読むもの: 1 つ上のフォルダのスクリプト
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -23,7 +24,7 @@ const isPart = (name) => fs.readFileSync(path.join(SCRIPTS, name), 'utf8').split
 const scripts = fs.readdirSync(SCRIPTS).filter((n) => /\.m?js$/.test(n) && !isPart(n)).sort();
 
 test('直接実行するスクリプトが、見つかる', () => {
-  for (const n of ['next.mjs', 'resolve-inputs.mjs', 'decide-next.mjs', 'check-findings.js']) assert.ok(scripts.includes(n), n);
+  for (const n of ['resolve-inputs.mjs', 'merge-findings.js']) assert.ok(scripts.includes(n), n);
 });
 
 for (const name of scripts) {

@@ -4,6 +4,7 @@
 // 読むもの: .tools の Ajv(ないときは飛ばす)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -11,12 +12,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'check-written.mjs');
-const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', '書き出す.mjs');
+const run = (...a) => spawnSync(process.execPath, [script, '決まり/check-written.sql', ...a.map((x) => `一時:=${x}`)], { encoding: 'utf8' });
 
-test('check-written.mjs の終了コードと、後のフォルダがないときの値', { skip: AJV_SKIP }, () => {
+test('決まり/check-written.sql の終了コードと、後のフォルダがないときの値', { skip: AJV_SKIP }, () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rsc-cw-'));
   try {
     const record = { 撮った日時: 'a', 幅: [800], 隠す箇所: [], 環境: { platform: 'x', browserVersion: '1', devicePixelRatio: 1, locale: 'ja', timezone: 't' },

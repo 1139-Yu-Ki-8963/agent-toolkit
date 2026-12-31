@@ -1,18 +1,19 @@
 #!/usr/bin/env node
-// 目的: check-outputs.mjs の引用の確かめが、続きの行がある箇条書き、空白のない表、関数のずれ、消えた関数と要件で合格し、行がずれた引用で外れることと、前の版の関数のずれの記録が同じ指摘として続くことを確かめる
+// 目的: write-results.mjs --verify の引用の確かめが、続きの行がある箇条書き、空白のない表、関数のずれ、消えた関数と要件で合格し、行がずれた引用で外れることと、前の版の関数のずれの記録が同じ指摘として続くことを確かめる
 // 引数: なし
 // 読むもの: ../ のスクリプトと、./pipeline-helper.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { readRunRecord } from '../check-inputs.mjs';
-import { openLedger } from '../ledger-db.mjs';
+import { readRunRecord } from '../仕様台帳の検査.mjs';
+import { openLedger } from '../../../共通/scripts/台帳の部品.mjs';
 import { approveLink, buildBaseline, inputArgs, reconcile, runScript, writeCleanProject } from './pipeline-helper.mjs';
 import { tmpDir, writeLoanSample } from './ledger-fixture.mjs';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const edit = (root, rel, from, to) => {
   const f = path.join(root, rel);
@@ -30,7 +31,7 @@ const setup = (tmp, name) => {
   assert.equal(approveLink(db, 'detail_code_link', 'DD-00001'), 1);
   return { root, spec, db };
 };
-const ok = (out) => assert.equal(out['check-outputs.mjs']?.status, 0, Object.values(out).map((r) => r.stderr).join(''));
+const ok = (out) => assert.equal(out['write-results.mjs --verify']?.status, 0, Object.values(out).map((r) => r.stderr).join(''));
 const sarif = (spec) => JSON.parse(fs.readFileSync(path.join(spec, '検査の指摘.sarif.json'), 'utf8')).runs[0].results;
 
 test('指摘の引用の確かめ', { skip: AJV_SKIP }, () => {
@@ -77,14 +78,14 @@ test('指摘の引用の確かめ', { skip: AJV_SKIP }, () => {
       const j2 = JSON.parse(original);
       j2.runs[0].results.find((r) => r.ruleId === 'spec-drift').locations[0].physicalLocation.region.snippet.text = 'ない関数';
       fs.writeFileSync(f, JSON.stringify(j2, null, 2));
-      const bad = runScript('check-outputs.mjs', [a.spec, ...inputArgs(a.root)]);
+      const bad = runScript('write-results.mjs', ['--verify', a.spec, ...inputArgs(a.root)]);
       assert.equal(bad.status, 1);
       assert.ok(bad.stderr.includes('行に引用がない'), bad.stderr);
       fs.writeFileSync(f, original);
     }
     // 読み直したあとに行がずれたファイルは、引用が外れる
     fs.writeFileSync(path.join(a.root, 'docs/要件/a.md'), `足した行\n${fs.readFileSync(path.join(a.root, 'docs/要件/a.md'), 'utf8')}`);
-    const shifted = runScript('check-outputs.mjs', [a.spec, ...inputArgs(a.root)]);
+    const shifted = runScript('write-results.mjs', ['--verify', a.spec, ...inputArgs(a.root)]);
     assert.equal(shifted.status, 1);
     assert.ok(shifted.stderr.includes('行に引用がない'), shifted.stderr);
 

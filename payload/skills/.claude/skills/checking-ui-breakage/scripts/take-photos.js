@@ -3,7 +3,7 @@
 // 引数: <測る設定の JSON のパス>
 // 読むもの: measure.json、draft.json、values.json と、測る画面
 // 書くもの: 一時フォルダの photos/ と photos.json
-// 終了コード: 0 は正常、2 は中止(標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行)か呼び出しの誤り(標準エラーに「使い方:」)
+// 終了コード: 0 は正常、127 は playwright か Chromium の本体がない(本文の step 1-2 が、入れてよいかを 1 回だけ聞く)、2 は中止(標準エラーに「理由: 」と「ユーザーが次にすること: 」の 2 行)か呼び出しの誤り(標準エラーに「使い方:」)
 // 赤い枠の根は、draft.json の scope(measure-breaks.js が決めた点検する範囲。photo.frames の添字は、この根から子の番号でたどる)とする。
 // 使い方: node take-photos.js <測る設定の JSON のパス>
 // 測る設定に api があるとき(API の道)は、ページを開く所(measure-breaks.js の withPages)が、storageState で開き、api.path に当たる要求の応答の行を、条件の状態の行に替える。
@@ -12,6 +12,9 @@
 const fs = require('fs');
 const path = require('path');
 const { check, withPages, clean } = require('./measure-breaks.js');
+const { launchChromium, NEXT_TOOL } = require('./tool.js');
+const { 止まる文 } = require('../../共通/scripts/shared/止まる文.mjs');
+const { judgeSync } = require('../../共通/scripts/shared/確かめる.mjs');
 
 // 長いページでも、写真のファイルを大きくしすぎないため。
 const MAX_HEIGHT = 2400;
@@ -20,7 +23,6 @@ const PAD = 80;
 // 小さな要素でも、まわりと見比べられる幅で写すため。
 const MIN_WIDTH = 360;
 const USAGE = '使い方: node take-photos.js <測る設定の JSON のパス>\n';
-const PHOTO_NEXT = '開発サーバーの URL を添えたときは、そのサーバーが動いているかを確かめてから、もう一度実行する。点検の道が「API」で、理由が「ログインの状態で画面を開けない」のときは、プロジェクトの E2E の準備(global setup)を実行して、ログインの状態のファイルを作り直してから、もう一度実行する。Claude Code の サンドボックス の中で「listen EPERM」か Chromium の起動の失敗が出るときは、ユーザーが自分のターミナルで同じコマンドを実行する。';
 
 // ブラウザの中で動く。点検する範囲の根から子の番号でたどった要素に、赤い枠を重ねる。はみ出しを隠す外側の要素の箱で枠を止める。
 function frames(o) {
@@ -127,7 +129,7 @@ async function photosWith(c, draft, visit) {
 
 // 撮った画面の全体の写真から、CSS の px の範囲を切り出す道具を、スキルのツールのフォルダのブラウザで作る。scale は、写真の画素と CSS の px の比。
 async function cropper(tools) {
-  const browser = await require(path.join(tools, 'node_modules', 'playwright')).chromium.launch({ headless: true });
+  const browser = await launchChromium(tools, { headless: true });
   return {
     async crop(src, dst, clip, scale) {
       // 写真と同じ大きさのページを開くため(PNG の 16 バイト目と 20 バイト目に幅と高さがある)。
@@ -157,9 +159,12 @@ async function main(argv) {
     process.stdout.write('撮った: ' + (2 + draft.fixes.length * 4) + ' 枚(' + list.split(path.sep).join('/') + ')\n');
     return 0;
   } catch (e) {
+    if (e.終了 === 127) { process.stderr.write(`${止まる文(e.message, NEXT_TOOL)}\n`); return 127; }
     // 中止の表示の理由とユーザーが次にすることを、実行者が標準エラーから写せるように出す。
-    process.stderr.write('理由: 画面写真を撮れない(' + String(e.message).split('\n')[0] + ')。\nユーザーが次にすること: ' + PHOTO_NEXT + '\n');
-    return 2;
+    // 理由の前後の文と終了コードは、決まり/止まりの文.sql が決める。
+    const w = judgeSync({ rules: path.join(__dirname, '決まり/止まりの文.sql'), inputs: { 段: { 値: '写真を撮れない' }, 事実: { 中身: {} } } }).出す物.答え;
+    process.stderr.write(w.前 + String(e.message).split('\n')[0] + w.後);
+    return w.終了;
   }
 }
 

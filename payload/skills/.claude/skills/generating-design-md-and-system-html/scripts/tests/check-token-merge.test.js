@@ -1,20 +1,34 @@
 #!/usr/bin/env node
-// 目的: check-token-merge.js の check の関数を道具を使わずに確かめ、CLI は、ツールのフォルダに道具があるときだけ流して終了コードを確かめる
+// 目的: 決まり 決まり/check-token-merge.sql を道具を使わずに確かめ、道具で読む分は、ツールのフォルダに道具があるときだけ流して終了コードを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の check-token-merge.js、2 つ上の .tools/(あるときだけ)
+// 読むもの: 1 つ上の 決まり/check-token-merge.sql、tool-facts.mjs、shared/、2 つ上の .tools/(あるときだけ)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+require('../../../共通/scripts/tests/テストの準備.js');
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
-const S = path.join(__dirname, "..", "check-token-merge.js");
-const { check, frontMatterText, fillTypography } = require(S);
+const { pathToFileURL } = require("url");
+const SCRIPTS = path.join(__dirname, "..");
+const load = (rel) => import(pathToFileURL(path.join(SCRIPTS, rel)).href);
+let judgeSync;
+test.before(async () => { ({ judgeSync } = await load("../../共通/scripts/shared/確かめる.mjs")); });
 const TOOLS = path.join(__dirname, "..", "..", ".tools");
 const HAS_TOOLS = fs.existsSync(path.join(TOOLS, "node_modules", "@google", "design.md", "dist", "linter", "index.js"));
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "test-token-merge-"));
 process.on("exit", () => fs.rmSync(D, { recursive: true, force: true }));
+// 解決したトークンの組を、道具を使わずに決まりへ渡し、違反を返す。
+const pairs = (s) => ({ 状態: Object.fromEntries(Object.entries(s).map(([g, m]) => [g, [...m].map(([n, v]) => [n, g === "components" ? [...v.properties] : v])])) });
+function check(draft, existing, rules, draftText = "") {
+  const file = path.join(D, "draft-text.md");
+  fs.writeFileSync(file, draftText);
+  const r = judgeSync({ rules: path.join(SCRIPTS, "決まり/check-token-merge.sql"), inputs: { draft: { 値: file }, 下書き: { 中身: pairs(draft) }, 既存: { 中身: existing && pairs(existing) }, ルール: { 中身: rules.map(pairs) } } });
+  assert.deepStrictEqual(r.問題, []);
+  return JSON.parse(r.出す物.表示[0]).violations;
+}
+const run = (args) => spawnSync(process.execPath, [path.join(SCRIPTS, "../../共通/scripts/shared", "書き出す.mjs"), "決まり/check-token-merge.sql", "--事実", "tool-facts.mjs", ...args.flatMap((a, i) => (i % 2 ? [] : [`${a.slice(2)}:=${args[i + 1]}`]))], { encoding: "utf8" });
 
 const color = (hex) => ({ type: "color", hex });
 const dim = (value) => ({ type: "dimension", value, unit: "px" });
@@ -89,22 +103,20 @@ test("既にある部品と同じ名前のルールの文書の部品は、既�
   assert.deepStrictEqual(check(e, e, [r]), []);
 });
 
-test("front matter の文だけを取り出す", () => {
-  assert.strictEqual(frontMatterText("---\na: 1\n---\n## Overview\n"), "a: 1");
-  assert.strictEqual(frontMatterText("## Overview\n"), "");
-});
-
-test("道具が捨てた単位のない lineHeight を、YAML の生の値で補う", () => {
-  const t = { type: "typography", fontFamily: "Example Sans", fontSize: dim(12) };
-  const s = fillTypography({ ...state({}), typography: new Map([["body-sm", t]]) }, { typography: { "body-sm": { fontFamily: "Example Sans", fontSize: "12px", lineHeight: 1.5 } } });
-  assert.strictEqual(s.typography.get("body-sm").lineHeight, 1.5);
-  assert.strictEqual(s.typography.get("body-sm").fontSize, t.fontSize);
+test("front matter のトークンだけを読み、道具が捨てた単位のない lineHeight を、YAML の生の値で補う", { skip: HAS_TOOLS ? false : "道具(.tools/)がない" }, async () => {
+  const { default: facts } = await load("tool-facts.mjs");
+  const read = async (name, text) => { const f = path.join(D, name); fs.writeFileSync(f, text); return (await facts({ tools: TOOLS, draft: f })).下書き.状態; };
+  const s = await read("body.md", "---\nname: t\ntypography:\n  body-sm:\n    fontFamily: Example Sans\n    fontSize: 12px\n    lineHeight: 1.5\n---\n## Overview\n");
+  // 道具の版によって、単位のない値は、生の値か、単位が空の大きさになる
+  assert.strictEqual(s.typography[0][1].lineHeight.value ?? s.typography[0][1].lineHeight, 1.5);
+  assert.deepStrictEqual([s.typography[0][1].fontSize.value, s.typography[0][1].fontSize.unit], [12, "px"]);
+  assert.deepStrictEqual((await read("no-front.md", "## Overview\n")).colors, []);
 });
 
 test("lineHeight だけが違う typography は、同じ値の新しい名前としない", () => {
-  const e = fillTypography({ ...state({}), typography: new Map([["body-sm", { type: "typography", fontSize: dim(12) }]]) }, { typography: { "body-sm": { lineHeight: 1.6 } } });
-  const d = fillTypography({ ...state({}), typography: new Map([["body-sm", { type: "typography", fontSize: dim(12) }], ["body-sm-s1", { type: "typography", fontSize: dim(12) }]]) }, { typography: { "body-sm": { lineHeight: 1.6 }, "body-sm-s1": { lineHeight: 1.5 } } });
-  assert.deepStrictEqual(check(d, e, []), []);
+  const t = (lineHeight) => ({ type: "typography", fontSize: dim(12), lineHeight });
+  const e = { ...state({}), typography: new Map([["body-sm", t(1.6)]]) };
+  assert.deepStrictEqual(check({ ...state({}), typography: new Map([["body-sm", t(1.6)], ["body-sm-s1", t(1.5)]]) }, e, []), []);
 });
 
 test("道具で読むときも、単位のない lineHeight の違いを見つける", { skip: HAS_TOOLS ? false : "道具(.tools/)がない" }, () => {
@@ -115,9 +127,16 @@ test("道具で読むときも、単位のない lineHeight の違いを見つ�
   fs.writeFileSync(e, head + "---\n## Overview\nx\n");
   fs.writeFileSync(ng, head + "  small-s1:\n    fontFamily: Example Sans\n    fontSize: 12px\n    lineHeight: 1.6\n---\n## Overview\nx\n");
   fs.writeFileSync(ok, head + "  small-s1:\n    fontFamily: Example Sans\n    fontSize: 12px\n    lineHeight: 1.5\n---\n## Overview\nx\n");
-  const run = (args) => spawnSync(process.execPath, [S, ...args], { encoding: "utf8" });
   assert.strictEqual(run(["--tools", TOOLS, "--draft", ng, "--existing", e]).status, 1);
   assert.strictEqual(run(["--tools", TOOLS, "--draft", ok, "--existing", e]).status, 0);
+});
+
+test("道具がないときは、入れてよいかを聞く step へ進む終了コード 8", () => {
+  const f = path.join(D, "no-tool.md");
+  fs.writeFileSync(f, "---\nname: t\n---\n");
+  const r = run(["--tools", path.join(D, "ない"), "--draft", f]);
+  assert.strictEqual(r.status, 8, r.stderr);
+  assert.match(r.stderr, /1 回だけ聞き、入れて/);
 });
 
 test("道具で front matter を読み、違反があれば終了コード 1", { skip: HAS_TOOLS ? false : "道具(.tools/)がない" }, () => {
@@ -125,7 +144,6 @@ test("道具で front matter を読み、違反があれば終了コード 1", {
   const d = path.join(D, "d.md");
   fs.writeFileSync(e, '---\nname: t\ncolors:\n  primary: "#3366cc"\n---\n## Overview\nx\n');
   fs.writeFileSync(d, '---\nversion: alpha\nname: t\ncolors:\n  primary: "#3366cc"\n  gold: "#3366cc"\n---\n## Overview\nx\n');
-  const run = (args) => spawnSync(process.execPath, [S, ...args], { encoding: "utf8" });
   assert.strictEqual(run(["--tools", TOOLS, "--draft", e, "--existing", e]).status, 0);
   assert.strictEqual(run(["--tools", TOOLS, "--draft", d, "--existing", e]).status, 1);
   assert.strictEqual(run(["--draft", d]).status, 2);

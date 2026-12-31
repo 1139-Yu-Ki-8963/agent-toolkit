@@ -1,14 +1,11 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "準備のファイルの決定",
-  "description": "step 5-8 が、一時フォルダの 準備のファイルの決定.json に書く JSON の形。中身の決まりは、決めた結果の JSON の形.md と check-decision-results.mjs prep が決める",
+  "description": "step 5-8 が、一時フォルダの 準備のファイルの決定.json に書く JSON の形。中身の決まりは、決めた結果の JSON の形.md と ../共通/references/決めた結果/prep.sql が決める",
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "決めたファイル",
-    "中身",
-    "addedInTest",
-    "locale"
+    "決めたファイル"
   ],
   "properties": {
     "決めたファイル": {

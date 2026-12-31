@@ -1,19 +1,28 @@
 #!/usr/bin/env node
 // 目的: 直しの案の JSON の skip_rows の件を、指摘の一覧の指紋と場所と引用つきで、直さないと決めた箇所の一覧の JSON に追加する。前の回の件は残し、指紋と規則が、流す前の一覧にある件と同じ件は追加しない。今回の指摘どうしは、指紋と規則が同じでも、番号ごとに 1 件ずつ追加する。直しが件の行を動かしただけのときは、行の番号を今の中身に合わせ、引用の行を書き換えたときは、直す前の件を残し、書き換えたあとの引用と行と指紋を持つ件を足す(どちらも、前の回の件を含む)。書く前に、共通の確かめ(形、番号が一覧と DESIGN.md にあること、引用が画面のファイルのその行にあること)を行う。今回の件の番号と指紋と引用は、書く前の写しで確かめ、動いた件と、書き換えたあとの件の引用は、今の中身で確かめる(step 3-15)
 // 引数: "<一時フォルダのパス>"
-// 読むもの: <一時フォルダのパス>/直しの案.json の folder と project と skip_rows、<一時フォルダのパス>/元のファイルの一覧.json とその写し(画面のファイルを書いたときだけある)、<一時フォルダのパス>/直さないと決めた箇所の一覧の記録.json(前に流したときだけある)、直しの案の folder の直す対象の SARIF の指摘の一覧、<project>/ui-check-results/直さないと決めた箇所の一覧.json(あるとき)、SARIF の DESIGN.md のパスのファイルと、件の場所が指す画面のファイル。形の確かめのための references/ の 直しの案.schema.json、指摘の一覧.schema.json、元のファイルの一覧.schema.json、直さないと決めた箇所の一覧の記録.schema.json、直さないと決めた箇所の一覧.schema.jsonと、つながりの一覧 直さないと決めた箇所の一覧.つながり.json(check-shape.mjs と check-links.mjs が読む)。部品の fingerprint.mjs、sarif-findings.js、verify-data.js、checked-json.js
+// 読むもの: <一時フォルダのパス>/直しの案.json の folder と project と skip_rows、<一時フォルダのパス>/元のファイルの一覧.json とその写し(画面のファイルを書いたときだけある)、<一時フォルダのパス>/直さないと決めた箇所の一覧の記録.json(前に流したときだけある)、直しの案の folder の直す対象の SARIF の指摘の一覧、<project>/ui-check-results/直さないと決めた箇所の一覧.json(あるとき)、SARIF の DESIGN.md のパスのファイルと、件の場所が指す画面のファイル。形の確かめのための references/ の 直しの案.schema.json、指摘の一覧.schema.json、元のファイルの一覧.schema.json、直さないと決めた箇所の一覧の記録.schema.json、直さないと決めた箇所の一覧.schema.jsonと、つながりの一覧 直さないと決めた箇所の一覧.つながり.json(確かめる.mjs の形 と 確かめる.mjs のつながり が読む)。共通の 受け渡しの止め.sql(読み書きする JSON の合否と止まるときの文)。決まり/追加の確かめ.sql(追加する件を書いてよいかの合否と止まるときの文)。部品の fingerprint.mjs、sarif-findings.js、確かめる.mjs
 // 書くもの: 追加する件か、直しで動いたか書き換わった件が 1 件以上で、確かめに合ったときだけ、<project>/ui-check-results/直さないと決めた箇所の一覧.json(フォルダがなければ作る。前の件を残し、追加する件を末尾に置く。書いた直後に読み直し、確かめた中身とバイト単位で同じかを確かめる)。確かめのための候補を <一時フォルダのパス>/直さないと決めた箇所の一覧.json と <一時フォルダのパス>/追加する件.json に、流し直したときに行を 2 回動かさないための記録を <一時フォルダのパス>/直さないと決めた箇所の一覧の記録.json に書く。環境変数 TMPDIR の下に、書く前の中身を置く確かめ用のフォルダ fixing-ui-before-<乱数> を作り、どの終了コードで終わるときも消す。標準出力に「書いた: <パス>」か「書かなかった: 追加する件が 0 件」か、中身が今と同じで書かなかったときの「書かなかった: 変更がない」で始まる 1 行。終了コード 1 と 2 のときは、標準エラーに外れの行と、「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いたか、追加する件も、動いたか書き換わった件も 0 件か、書く中身が今の一覧と同じ。1 は既にある一覧か追加する件が形かつながりの確かめに外れたか、一覧を書けない。2 は呼び出しの誤りか、直しの案の JSON か指摘の一覧か、書く前の写しか、一時フォルダの記録を読めないか形に合わないか、想定していない誤り
+import スキル from '../../共通/scripts/スキル.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { fileQuote } from './fingerprint.mjs';
-import { failure, misfits, mustFit, onUnexpected, readChecked, stop, writeBytes, writeChecked } from './checked-json.js';
+import { fileQuote } from '../../共通/scripts/fingerprint.mjs';
+import { failure, judgeHandOver, misfits, mustFit, onUnexpected, readChecked, stop, writeBytes } from '../../共通/scripts/shared/受け渡しを止める.mjs';
 
 const require = createRequire(import.meta.url);
-const { findTarget, fingerprintHash, fingerprintIn, readSarif, today } = require('./sarif-findings.js');
-const V = require('./verify-data.js');
+const F = require('../../共通/scripts/sarif-findings.js');
+const { findTarget, fingerprintHash, fingerprintIn, readSarif, today } = F;
+// 共通の つながり の確かめは、1 行の引用と、プロジェクトの中のファイルだけを確かめられるので、複数行の引用と絶対パスのファイルの件を、引用.sql で別に確かめる
+const isSpecial = (r) => /\r?\n/.test(r.引用) || path.isAbsolute(r.ファイル);
+const skipQuotes = (rows, base) => F.quoteLines({ 記録: rows }, base, { 種類: 'skip', 番号: rows.flatMap((r, i) => (isSpecial(r) ? [i] : [])) });
+
+// 追加する件の合否と、止まるときの文と、外れの行は、決まり/追加の確かめ.sql が決める
+const judgeRows = (material) => judgeHandOver(material, fileURLToPath(new URL('決まり/追加の確かめ.sql', import.meta.url)));
 
 onUnexpected('append-skip-list.mjs');
 const argv = process.argv.slice(2);
@@ -22,12 +31,12 @@ const tmp = argv[0];
 const planPath = path.join(tmp, '直しの案.json');
 const plan = readChecked(planPath, '直しの案', { next: 'step 3-2 から、もう一度返事をする。' });
 // 報告だけを作る直しの案があるため、形は skip_rows を必須にしない
-if (plan.skip_rows === undefined) stop(2, `${planPath} が、欄「skip_rows」を持たない。`, 'step 3-2 から、もう一度返事をする。');
+judgeRows({ 道: planPath, skip_rowsがない: plan.skip_rows === undefined });
 
 const listPath = findTarget(path.resolve(plan.folder));
 const sarif = readSarif(listPath);
 const LIST_AGAIN = 'checking-ui-against-design-md で突き合わせ、指摘の一覧のフォルダを確かめてから、もう一度返事をする。';
-if (sarif === null) stop(2, `指摘の一覧 ${listPath} を読めないか、JSON として読めない。`, LIST_AGAIN);
+judgeRows({ 一覧: listPath, 読めない: sarif === null, 次: LIST_AGAIN });
 mustFit(listPath, '指摘の一覧', { next: LIST_AGAIN });
 const results = new Map(sarif.runs[0].results.map((r) => [r.properties.number, r]));
 
@@ -39,7 +48,7 @@ if (fs.existsSync(target)) {
   listText = fs.readFileSync(target, 'utf8');
 }
 
-// 書く前の写しを、画面のファイルの実体のパスから引けるようにする。写しは、write-fixes.mjs が、画面のファイルを書く前に取っておく
+// 書く前の写しを、画面のファイルの実体のパスから引けるようにする。写しは、直しを書く.mjs が、画面のファイルを書く前に取っておく
 const realPath = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
 const backupList = path.join(tmp, '元のファイルの一覧.json');
 const originals = new Map();
@@ -236,9 +245,10 @@ const seenRows = new Set();
 const day = today();
 const placed = [];
 const addedNoPlace = [];
+// 番号が指摘の一覧にない件があるかの合否は、決まり/追加の確かめ.sql が決める
+judgeRows({ 一覧: listPath, 番号: plan.skip_rows.map((r) => ({ 番号: String(r.number), ある: results.has(r.number) })) });
 for (const row of plan.skip_rows) {
   const res = results.get(row.number);
-  if (!res) stop(2, `直しの案の skip_rows の番号 ${row.number} が、指摘の一覧 ${listPath} にない。`, 'step 3-2 から、もう一度返事をする。');
   // 指紋は、指摘の一覧の指紋をそのまま写す
   const item = { 指摘の番号: row.number, 規則: row.rule, 理由: row.reason, 指紋: fingerprintIn(res), 決めた日: day };
   const rowKey = `${item.指摘の番号}\n${key(item)}`;
@@ -287,7 +297,7 @@ const kept = applied ? list['記録'] : list['記録'].map(settle);
 if (addedPlace.length + addedNoPlace.length + moved.length + rewritten.length === 0) { console.log('書かなかった: 追加する件が 0 件'); process.exit(0); }
 
 // 今回足す件を確かめるために、書く前の中身を持つプロジェクトの写しを作る(件が指すファイルだけを置く)。プロジェクトの外のファイルは、写しの外のフォルダに置き、確かめるときだけ、その絶対パスで指す
-const work = fs.mkdtempSync(path.join(V.tmpRoot(), 'fixing-ui-before-'));
+const work = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'fixing-ui-before-'));
 process.on('exit', () => fs.rmSync(work, { recursive: true, force: true }));
 const project = path.join(work, 'プロジェクト');
 fs.mkdirSync(project);
@@ -311,24 +321,28 @@ const body = JSON.stringify(merged, null, 2) + '\n';
 const mergedPath = path.join(tmp, '直さないと決めた箇所の一覧.json');
 const addedPath = path.join(tmp, '追加する件.json');
 const asOne = (fn) => { try { return fn(); } catch (e) { const t = failure(e, 'append-skip-list.mjs'); return stop(1, t.reason, t.next, t.lines); } };
+const forLinks = { 記録: toChecked.filter((r) => !isSpecial(r)), 場所の決まらない記録: addedNoPlace };
 asOne(() => {
   writeBytes(mergedPath, body);
-  writeBytes(addedPath, JSON.stringify(V.splitSkipForLinks({ 記録: toChecked, 場所の決まらない記録: addedNoPlace })) + '\n');
+  writeBytes(addedPath, JSON.stringify(forLinks) + '\n');
 });
-const problems = asOne(() => misfits(mergedPath, '直さないと決めた箇所の一覧'));
-const design = V.designPath(sarif, plan.project);
-if (design === null || !fs.existsSync(design)) problems.push(`/: DESIGN.md(${design ?? '指摘の一覧の DESIGN.md のパス'})がない。直し方: プロジェクトのフォルダを確かめる`);
-else {
-  const linked = V.withBase({ project, design: path.resolve(design), list: listPath }, (base) => V.links('直さないと決めた箇所の一覧.つながり.json', addedPath, base));
-  problems.push(...linked.lines);
+const shapeLines = asOne(() => misfits(mergedPath, '直さないと決めた箇所の一覧'));
+const design = F.designPath(sarif, plan.project);
+const hasDesign = design !== null && fs.existsSync(design);
+let linkProblems = [];
+if (hasDesign) {
+  const ids = path.join(work, '指摘の識別.json');
+  fs.writeFileSync(ids, JSON.stringify({ 指摘: F.identitiesOf(sarif) }));
+  linkProblems = F.linkLines('直さないと決めた箇所の一覧', forLinks, { 'DESIGN.md': path.resolve(design), '指摘の一覧.json': path.resolve(listPath), '指摘の識別.json': ids }, project);
 }
-problems.push(...named(V.skipQuotes({ 記録: toChecked }, project), [...outside].map(([file, copy]) => [copy, file])));
+const beforeLines = named(skipQuotes(toChecked, project), [...outside].map(([file, copy]) => [copy, file]));
 // 動いた件と、書き換えたあとの件の引用は、今の中身で確かめる。書き換えたあとの件の指紋は指摘の一覧にないので、番号と指紋のつながりは確かめない。どの件も同じ部品で確かめるために、ファイルを絶対パスで渡す
 const current = [...moved, ...rewritten];
-problems.push(...named(V.skipQuotes({ 記録: current.map((r) => ({ ...r, ファイル: absolute(r.ファイル) })) }, plan.project), current.map((r) => [absolute(r.ファイル), r.ファイル])));
-if (problems.length) stop(1, `追加する件が、直さないと決めた箇所の一覧の形かつながりの確かめに外れた(${problems.length} 件)。`, '標準エラーの外れの行を確かめ、プロジェクトのフォルダと指摘の一覧が合うかを確かめてから、もう一度返事をする。', problems);
+const nowLines = named(skipQuotes(current.map((r) => ({ ...r, ファイル: absolute(r.ファイル) })), plan.project), current.map((r) => [absolute(r.ファイル), r.ファイル]));
+judgeRows({ DESIGN: design, DESIGNがある: hasDesign ? 1 : 0, 形: shapeLines, つながり: linkProblems, 書く前: beforeLines, 今: nowLines });
 const wrote = asOne(() => {
-  writeChecked(statePath, { 鍵: stateKey(body) }, '直さないと決めた箇所の一覧の記録');
+  writeBytes(statePath, `${JSON.stringify({ 鍵: stateKey(body) }, null, 2)}\n`);
+  mustFit(statePath, '直さないと決めた箇所の一覧の記録');
   try { fs.mkdirSync(path.dirname(target), { recursive: true }); } catch (e) { stop(1, `${path.dirname(target)} を作れない(${e.code})。`, 'フォルダの権限を確かめてから、もう一度返事をする。'); }
   // 書いた中身を読み直してバイト単位で比べるので、上の形とつながりの確かめは、書いた一覧でも成り立つ
   return writeBytes(target, body);

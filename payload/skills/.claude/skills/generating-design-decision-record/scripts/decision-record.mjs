@@ -1,11 +1,14 @@
 #!/usr/bin/env node
-// 目的: DESIGN.mdの決定の記録.json(形は references/DESIGN.mdの決定の記録.schema.json)の、組み立てたデータを JSON の全文にする部品と、全文を読み直して構造にする部品と、構造の項目どうしの食い違いの一覧を出す部品と、部品の規則の文と画面に出た見た目の規則の文を作る部品。形(欄の抜け、型、選択肢、番号の書式)は、形のファイルが確かめるので、ここでは確かめない。write-decisions.mjs、check-decision-record.mjs、show-result.mjs、make-sample.mjs が読み込んで使う
+// 目的: DESIGN.mdの決定の記録.json(形は ../共通/references/DESIGN.mdの決定の記録.schema.json)の、組み立てたデータを JSON の全文にする部品と、全文の項目どうしの食い違いの一覧を 決まり/決定の記録の食い違い.sql から読む部品と、部品の規則の文と画面に出た見た目の規則の文を作る部品。形(欄の抜け、型、選択肢、番号の書式)は、形のファイルが確かめるので、ここでは確かめない。write-decisions.mjs、make-sample.mjs が読み込んで使う
 // 引数: なし(部品。実行しない)
-// 読むもの: なし(引数で渡した文字列だけを読む)
+// 読むもの: ../共通/scripts/決まり/決定の記録の食い違い.sql(記録は、引数で渡した文字列だけを読む)
 // 書くもの: なし
-// 終了コード: なし(読めない形のときは、parseRecord が problems に食い違いを入れる)
-import { buildName, evidenceJson, parseBuildName, readDecisionItems } from './read-decisions.mjs';
-import { addRecordIds, recordIdProblems } from './record-ids.mjs';
+// 終了コード: なし
+import スキル from '../../共通/scripts/スキル.js';
+import { fileURLToPath } from 'node:url';
+import { evidenceJson, parseBuildName } from './read-decisions.mjs';
+import { addRecordIds } from '../../共通/scripts/record-ids.mjs';
+import { judgeSync } from '../../共通/scripts/shared/確かめる.mjs';
 
 // 規則を置く 8 個の節と、規則の見出しの番号の頭の語(リファレンス 決定の記録の形.md の章「規則と出典の項目」)。
 export const SECTION_PREFIX = { Colors: 'Colors', Typography: 'Typography', Layout: 'Layout', 'Elevation & Depth': 'Elevation', Shapes: 'Shapes', Motion: 'Motion', Components: 'Components', Accessibility: 'Accessibility' };
@@ -150,101 +153,5 @@ export function renderRecord(data) {
   return `${JSON.stringify(addRecordIds(out), null, 2)}\n`;
 }
 
-const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
-
-// 記録の全文を構造にする。形(欄の抜け、型、選択肢)は、書く前と読む前に形のファイルで確かめた JSON だけを渡す。JSON として読めないことと、項目の並びが決めた順でないことは、problems に入れる。
-export function parseRecord(text) {
-  const problems = [];
-  let json;
-  try { json = JSON.parse(text); } catch (e) { return { ...empty(), problems: [`JSON として読めない(${String(e.message).split('\n')[0]})`] }; }
-  if (!isObject(json)) return { ...empty(), problems: ['決定の記録が、JSON の組(オブジェクト)でない'] };
-  const order = Object.keys(json).join('|');
-  if (order !== KEYS.join('|') && order !== [...KEYS, LOOK_KEY].join('|')) problems.push(`項目の並びが決めた順(${KEYS.join('、')}。画面で測った見た目を使うときだけ、最後に ${LOOK_KEY})と違う`);
-  problems.push(...recordIdProblems(json));
-  const decisions = readDecisionItems({ 値: json['値'] ?? [], 部品: json['部品'] ?? [], [LOOK_KEY]: json[LOOK_KEY] ?? [] });
-  const list = (key) => (Array.isArray(json[key]) ? json[key] : []);
-  // 出典の組({文書の id、ファイル、行、文})。
-  const srcOf = (x) => ({ source: x['文書の id'], file: x['ファイル'] ?? '', line: x['行'] ?? null, quote: x['文'] });
-  const pj = isObject(json['プロジェクト']) ? json['プロジェクト'] : {};
-  const project = { name: pj.name ?? '', description: pj.description ?? '', overview: (pj['Overview の文'] ?? []).map((o) => { const x = srcOf(o); return { source: x.source, file: x.file, line: x.line, text: x.quote }; }) };
-  const sources = list('出典').map((s) => ({ id: s['文書の id'], title: s['題名'], location: s['場所'], version: s.version, state: s['状態'] }));
-  const ex = isObject(json['既にある DESIGN.md']) ? json['既にある DESIGN.md'] : {};
-  const existing = {
-    form: ex['形'] ?? '',
-    sha256: ex.sha256 ?? 'なし',
-    sources: (ex['出典'] ?? []).map((s) => ({ id: s['文書の id'], title: s['題名'], location: s['場所'], version: s.version })),
-    max: isObject(ex['規則の最大の番号']) ? { ...ex['規則の最大の番号'] } : {},
-  };
-  const tokens = list('ルールの文書のトークン').map((t) => { const x = srcOf(t['出典']); return { name: t['トークンの名前'], value: t['値'], source: x.source, file: x.file, line: x.line, quote: x.quote }; });
-  const rules = list('規則').map((r) => {
-    const x = srcOf(r['出典']);
-    return { prefix: r['頭の語'], number: r['番号'], heading: r['見出し'], text: r['規則の文'], target: r['決まりの対象'] ?? '', exampleOrigin: r['例文の出どころ'] ?? '実行者が書いた', source: x.source, file: x.file, line: x.line, quote: x.quote, weight: r['重さ'], place: r['確かめる場所'], pass: r['合格の例'], fail: r['違反の例'], tokens: r['トークン'], origin: r['番号の由来'], rejected: (r['採らなかった決まり'] ?? []).map((y) => ({ ...srcOf(y), reason: y['採らなかった理由'] })) };
-  });
-  const excluded = list('入れなかった決まり').map((x) => ({ ...srcOf(x), reason: x['入れなかった理由'] }));
-  const tp = json['雛形'];
-  const template = isObject(tp) ? { state: tp['状態'], source: tp['文書の id'], location: tp['場所'], version: tp.version } : null;
-  const max = isObject(json['規則の番号の最大']) ? { ...json['規則の番号の最大'] } : {};
-  return { values: decisions.values, parts: decisions.parts, looks: decisions.looks, project, sources, existing, tokens, rules, removed: list('消す規則'), excluded, template, max, problems };
-}
-
-function empty() {
-  return { values: [], parts: [], looks: [], project: { name: '', description: '', overview: [] }, sources: [], existing: { form: '', sources: [], max: {}, sha256: 'なし' }, tokens: [], rules: [], removed: [], excluded: [], template: null, max: {} };
-}
-
-// 文 1 件の場所の名前。鍵は「文書の id、ファイル、行、文そのもの」で、文は、引数の quote か text から取り、先頭の箇条書きの印(「- 」「* 」「+ 」「1. 」など)とすべての空白を除いてから入れる。同じ行にある別の文は、別の場所になる。
-export const placeKey = (x) => `${x.source} ${x.file || ''} ${x.line} ${String(x.quote ?? x.text ?? '').replace(/^\s*(?:[-*+]|\d+\.)\s+/, '').replace(/\s+/g, '')}`;
-
-// 読み直した構造の、項目どうしの食い違いの一覧。0 件なら、DESIGN.md を AI の判断なしに作れる。形(欄の型、選択肢、番号の書式)は、形のファイルが確かめるので、ここでは、項目をまたぐ食い違いだけを見る。
-export function recordProblems(rec) {
-  const out = [...rec.problems];
-  const ids = new Set(rec.sources.map((s) => s.id));
-  if (rec.sources.filter((s) => s.state === '決定の記録').length !== 1) out.push('状態が「決定の記録」の出典が、ちょうど 1 件でない');
-  if (new Set(rec.sources.map((s) => s.id)).size !== rec.sources.length) out.push('出典の番号が重なっている');
-  const heads = new Set();
-  for (const r of rec.rules) {
-    const id = ruleId(r);
-    if (r.heading !== id) out.push(`規則 ${id} の見出しが、頭の語と番号から作る見出しと違う`);
-    if (heads.has(id)) out.push(`規則の見出し ${id} が重なっている`);
-    heads.add(id);
-    if (!ids.has(r.source)) out.push(`規則 ${id} の出典 ${r.source} が、項目「出典」にない`);
-    for (const x of r.rejected) if (!ids.has(x.source)) out.push(`規則 ${id} の採らなかった決まりの出典 ${x.source} が、項目「出典」にない`);
-    if ((rec.max[r.prefix] ?? 0) < r.number) out.push(`規則 ${id} の番号が、項目「規則の番号の最大」の ${r.prefix} の最大 ${rec.max[r.prefix] ?? 0} より大きい`);
-    // 番号を引き継ぐ 3 つの出どころの規則は、既にある最大の番号以下でも誤りにしない
-    if ((rec.existing.max[r.prefix] ?? 0) >= r.number && !/^(?:既にある規則|部品の決定|画面の見た目の決定)/.test(r.origin)) out.push(`規則 ${id} の番号が、既にある DESIGN.md の最大 ${rec.existing.max[r.prefix]} 以下なのに、由来が「既にある規則」でない`);
-  }
-  for (const t of rec.tokens) if (!ids.has(t.source)) out.push(`ルールの文書のトークン ${t.name} の出典 ${t.source} が、項目「出典」にない`);
-  for (const o of rec.project.overview) if (!ids.has(o.source)) out.push(`Overview の文の出典 ${o.source} が、項目「出典」にない`);
-  for (const x of rec.excluded) if (!ids.has(x.source)) out.push(`入れなかった決まりの出典 ${x.source} が、項目「出典」にない`);
-  if (rec.template && !ids.has(rec.template.source)) out.push(`雛形の出典 ${rec.template.source} が、項目「出典」にない`);
-  // 値の決定と部品の決定の番号は、重ならない。
-  const decided = [...rec.values.map((d) => d.id), ...rec.parts.map((d) => d.id), ...rec.looks.map((d) => d.id)];
-  for (const id of new Set(decided.filter((x, at) => decided.indexOf(x) !== at))) out.push(`決定の番号 ${id} が重なっている`);
-  for (const d of rec.parts) for (const b of d.builds) {
-    if (b.build !== buildName(b)) out.push(`部品の決定 ${d.id} の作りの名前「${b.build}」が、タグと種類の属性とクラスから作る名前「${buildName(b)}」と違う`);
-  }
-  // 部品の決定は、使う作りがあるものすべてに、対応する規則を 1 件持つ。
-  for (const d of rec.parts) {
-    const adopted = d.builds.filter((b) => b.kind !== '使わない' && !b.moved);
-    if (adopted.length === 0) continue;
-    const hit = rec.rules.filter((r) => r.prefix === 'Components' && r.origin === `部品の決定 ${d.id}`);
-    if (hit.length !== 1) out.push(`部品の決定 ${d.id} に対応する規則が、${hit.length} 件ある(1 件にする)`);
-  }
-  // 画面に出た見た目の決定は、使いみちごとに 1 件まで。1 件ずつに、対応する規則を 1 件持つ。
-  const uses = rec.looks.map((d) => d.use);
-  for (const u of new Set(uses.filter((x, at) => uses.indexOf(x) !== at))) out.push(`画面に出た見た目の決定の使いみち「${u}」が重なっている`);
-  for (const d of rec.looks) {
-    const hit = rec.rules.filter((r) => r.prefix === 'Components' && r.origin === `画面の見た目の決定 ${d.id}`);
-    if (hit.length !== 1) out.push(`画面に出た見た目の決定 ${d.id} に対応する規則が、${hit.length} 件ある(1 件にする)`);
-  }
-  // ルールの文書の文は、規則の出典か、採らなかった決まりか、入れなかった決まりの、どれか 1 か所にだけある。
-  const seen = new Map();
-  // ルールの文書の文を持たない、決定から作った規則を、文の重なりの確かめから外す
-  const places = [...rec.rules.flatMap((r) => (/^(?:部品の決定|画面の見た目の決定)/.test(r.origin) ? [] : [{ ...r, where: `規則 ${ruleId(r)} の出典` }, ...r.rejected.map((x) => ({ ...x, where: `規則 ${ruleId(r)} の採らなかった決まり` }))])), ...rec.excluded.map((x) => ({ ...x, where: '入れなかった決まり' }))];
-  for (const x of places) {
-    if (x.line === null || x.line === undefined) continue;
-    const key = placeKey(x);
-    if (seen.has(key)) out.push(`文「${String(x.quote).slice(0, 40)}」(${x.file || x.source}:${x.line})が、${seen.get(key)}と${x.where}の 2 か所にある(1 か所にする)`);
-    else seen.set(key, x.where);
-  }
-  return out;
-}
+// 記録の全文の、項目どうしの食い違いの一覧。0 件なら、DESIGN.md を AI の判断なしに作れる。
+export const recordProblems = (text) => judgeSync({ rules: fileURLToPath(new URL('../../共通/scripts/決まり/決定の記録の食い違い.sql', import.meta.url)), inputs: { 記録の字: { 値: text } } }).出す物.食い違い;

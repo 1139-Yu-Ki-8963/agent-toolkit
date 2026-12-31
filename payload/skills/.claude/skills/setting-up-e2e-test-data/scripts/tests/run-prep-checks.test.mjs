@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: run-prep-checks.mjs が、表の準備の検査をすべて実行して、すべて 0 なら 0、0 でない検査があれば 5 と違反と戻る phase の文の JSON、確かめのスクリプトが 2 なら 2 と「理由: 」の行で終わるかを確かめる
+// 目的: 決まり/e2eを動かす.json の行 run-prep-checks が、表の準備の検査をすべて実行して、すべて 0 なら 0、0 でない検査があれば 5 と違反と戻る phase の文の JSON、確かめのスクリプトが 2 なら 2 と「理由: 」の行で終わるかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の run-prep-checks.mjs と read-masked.mjs
+// 読むもの: 1 つ上の 決まり/e2eを動かす.json、決まり/準備の検査の一覧.sql、決まり/準備の検査の結果.sql と、read-masked.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(偽の表、偽の確かめのスクリプト、偽の npm。終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -12,7 +13,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'run-prep-checks.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', 'e2eを動かす.mjs');
+// 共有の 1 本を 共通/ に置いても同じ表を読むように、表のパスを渡す
+const table = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '決まり/e2eを動かす.json');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'run-prep-checks-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
@@ -44,7 +47,7 @@ fs.writeFileSync(ref, [
   '| 12 | 準備情報の形 | `<確かめ> info info/準備情報.json` | phase 5 |',
   '', '## 古い方法', '',
 ].join('\n'));
-const run = (args, env = {}) => spawnSync(process.execPath, [script, ...args], {
+const run = (args, env = {}) => spawnSync(process.execPath, [script, table, 'run-prep-checks', ...args], {
   encoding: 'utf8',
   env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, PREP_CHECKS_REFERENCE: ref, PREP_CHECKS_CHECKER: checker, ...env },
 });

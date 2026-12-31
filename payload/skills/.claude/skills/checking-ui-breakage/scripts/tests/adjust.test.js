@@ -1,26 +1,33 @@
 #!/usr/bin/env node
-// 目的: adjust.js のテスト。見本の画面 1(1 回目の絞り込みのあとに一覧が初めの表示に戻る)、見本の画面 2(採番なしの文字の主キー)、見本の画面 3(アイコンだけの列)の合わせ方、前の adjust.json の項目が残ること、--check-notes(測る前の段で書き直した記入 fills を含む)、--check-result、--summary(kit-db.json の一意の項目の列と、主キーの控えで点検用の行を見分けたことを含む)、同じ入力から同じ adjust.json を書くことを確かめる。
+// 目的: 決まり/adjust-decide.sql、決まり/adjust-check-notes.sql、決まり/adjust-check-result.sql、決まり/adjust-summary.sql のテスト。見本の画面 1(1 回目の絞り込みのあとに一覧が初めの表示に戻る)、見本の画面 2(採番なしの文字の主キー)、見本の画面 3(アイコンだけの列)の合わせ方、前の adjust.json の項目が残ること、記録の確かめ(測る前の段で書き直した記入 fills を含む)、--check-result、--summary(kit-db.json の一意の項目の列と、主キーの控えで点検用の行を見分けたことを含む)、同じ入力から同じ adjust.json を書くことを確かめる。
 // 引数: なし(node で直接実行する)
 // 読むもの: scripts/ の対象のスクリプトと、scripts/tests/.fixtures/ の架空の見本
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格、1 は不合格あり
 // 使い方: node adjust.test.js(終了コード 0 はすべて合格、1 は不合格あり)
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { decide, decideNarrow, sameTail, checkResult, summaryLines } = require('../adjust.js');
 
-const SCRIPT = path.join(__dirname, '..', 'adjust.js');
+const SCRIPT = path.join(__dirname, '..', '../../共通/scripts/shared', '書き出す.mjs');
+const RULES = { '': '決まり/adjust-decide.sql', '--check-notes': '決まり/adjust-check-notes.sql', '--check-result': '決まり/adjust-check-result.sql', '--summary': '決まり/adjust-summary.sql' };
 const root = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir() || '/tmp', 'adjust-test-'));
 let failed = 0, n = 0;
 function t(name, fn) { try { fn(); process.stdout.write('合格: ' + name + '\n'); } catch (e) { failed++; process.stdout.write('不合格: ' + name + '(' + e.message + ')\n'); } }
 const dir = () => { const d = path.join(root, 'w' + (n++)); fs.mkdirSync(d); return d; };
 const put = (d, name, v) => fs.writeFileSync(path.join(d, name), typeof v === 'string' ? v : JSON.stringify(v));
 const get = (d, name) => { const f = path.join(d, name); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : undefined; };
-const run = (d, mode) => { const r = spawnSync(process.execPath, [SCRIPT].concat(mode ? [mode] : [], ['--tmp', d]), { encoding: 'utf8' }); return { code: r.status, out: r.stdout, err: r.stderr }; };
+const call = args => { const r = spawnSync(process.execPath, [SCRIPT].concat(args), { encoding: 'utf8' }); return { code: r.status, out: r.stdout, err: r.stderr }; };
+const run = (d, mode) => call([RULES[mode || ''], 'tmp:=' + d]);
+// 決まりの中の 1 つの計算を、同じ名前の入力のファイルを置いて流し、書いた物か出した行で確かめる。
+const decideNarrow = probe => { const d = setup('not-shown', {}, probe); run(d); return { set: get(d, 'adjust.json') || {} }; };
+const sameTail = attempts => { const d = dir(); put(d, 'adapter-notes.json', { failure: 'f', probe: 'なし', checks: [], hooks: [], fills: [{ file: 'kit.json', path: 'p', what: 'w', why: 'y' }], attempts }); return Number(/同じ失敗が続いた回数: (\d+)/.exec(run(d, '--check-notes').out)[1]); };
+const checkResult = (f, v) => { const d = dir(); put(d, 'values.json', v); put(d, 'facts.json', f); const out = run(d, '--check-result').out; const m = /受け付けた (\d+) 行のすべては/.exec(out); return { problems: out.split('\n').filter(l => l.startsWith('外れ: ')), limit: m ? { inserted: Number(m[1]) } : null }; };
+const summaryLines = (adjust, items, notes, kit, kitDb, values) => { const d = dir(); const given = { 'draft.json': {}, 'adjust.json': adjust, 'items.json': items, 'adapter-notes.json': notes, 'kit-rows.json': kit, 'kit-db.json': kitDb, 'values.json': values }; for (const [k, v] of Object.entries(given)) if (v !== undefined) put(d, k, v); const r = run(d, '--summary'); assert.strictEqual(r.code, 0, r.out + r.err); return get(d, 'draft.json').adjusted; };
 // 子の表 clients(文字の主キー code)と親の表 groups(数の主キー id)を持たせ、all-rejected と --summary の入力にするため。
 const KIT = { built: false, row: { code: 'C-1', memo: null, name: '見本 一郎' }, child: { table: 'clients', row: { code: 'C-1', memo: null, name: '見本 一郎', rank: 2 } }, parent: { table: 'groups', row: { id: 1, title: '見本の組' } }, columns: { code: { nullable: false, primaryKey: true, type: 'TEXT' }, memo: { nullable: false, primaryKey: false, type: 'TEXT' }, name: { nullable: false, primaryKey: false, type: 'TEXT' }, groups__id: { nullable: false, primaryKey: true, type: 'INTEGER' } } };
 // 失敗の種類ごとに、failure.json と probe.json(と kit-rows.json)を置いたフォルダを作る。
@@ -117,12 +124,12 @@ t('同じ入力から 2 回流すと、同じ adjust.json になる', () => {
 });
 t('tag の食い違い、読めないファイル、引数の誤りは終了コード 2', () => {
   const d = notShown([]); put(d, 'probe.json', { tag: 'all-rejected', columns: [] });
-  const r = run(d); assert.strictEqual(r.code, 2); assert.ok(r.err.startsWith('失敗: '), r.err); assert.match(r.err, /\n理由: 合わせ方を決められない\(.*\)\nユーザーが次にすること: /);
+  const r = run(d); assert.strictEqual(r.code, 2); assert.match(r.err, /^理由: 合わせ方を決められない\(.*\)\nユーザーが次にすること: /);
   const e = notShown([]); put(e, 'probe.json', '{ 壊れた');
   assert.strictEqual(run(e).code, 2);
-  const u = spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8' }); assert.strictEqual(u.status, 2); assert.ok(u.stderr.startsWith('使い方: '));
-  assert.strictEqual(spawnSync(process.execPath, [SCRIPT, '--tmp', d, '--bad'], { encoding: 'utf8' }).status, 2);
-  assert.throws(() => decide({ tag: 'x' }, { tag: 'x' }), /tag/);
+  const u = call(['決まり/adjust-decide.sql']); assert.strictEqual(u.code, 2); assert.match(u.err, /使い方に合わない/);
+  assert.strictEqual(call(['決まり/adjust-decide.sql', 'tmp:=' + d, '--bad']).code, 2);
+  const x = setup('x', {}, {}); const rx = run(x); assert.strictEqual(rx.code, 2); assert.match(rx.err, /tag/);
 });
 
 // --check-notes

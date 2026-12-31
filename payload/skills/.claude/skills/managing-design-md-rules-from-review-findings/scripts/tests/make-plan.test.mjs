@@ -4,13 +4,21 @@
 // 読むもの: なし(見本の DESIGN.md と決定の記録を make-sample.mjs から読む)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DESIGN_MD, decisionRecord } from '../make-sample.mjs';
-import { buildPlans } from '../make-plan.mjs';
-import { applyPlansToRecord } from '../apply-writeback.mjs';
-import { parseDesignMd } from '../common.mjs';
+import { addRecordIds } from '../../../共通/scripts/record-ids.mjs';
+import { judgeSync } from '../../../共通/scripts/shared/確かめる.mjs';
+import { HERE, SKILL_DIR, applyPlansToRecord, parseDesignMd } from '../common.mjs';
 
+// 決まりが書く案と、表示の「機械へ移せない単位」を返す。問題の行があるときは、その理由を投げる
+function buildPlans({ sorted, judged, record, design }) {
+  const 値 = Object.fromEntries(['プロジェクト', '記録の置き場', '仕分け', '判断', '結果'].map((n) => [n, { 値: '/x' }]));
+  const r = judgeSync({ rules: `${HERE}/決まり/書き戻しの案.sql`, inputs: { スキルのフォルダ: { 値: SKILL_DIR }, ...値, 入力: { 中身: { 決定: record, 設計: design, 回: [{ 日時: '2026-12-20T09:00' }], 仕分け: sorted, 判断: judged } } } });
+  if (r.問題.length) throw new Error(r.問題[0].理由);
+  return { plans: r.出す物.書く[0].json.案, unmovable: JSON.parse(r.出す物.表示[0]).機械へ移せない単位 };
+}
 const design = parseDesignMd(DESIGN_MD);
 const record = decisionRecord();
 const unit = (name, state, extra = {}) => ({ 単位: name, 出どころ: ['lint'], 規則の文: name, 回数: 2, 箇所数: 3, 回の識別: ['a', 'b'], 最初の回: 'a', 最後の回: 'b', 状態: state, 状態の理由: '理由', 既にある規則の番号: null, 重さ: '直す', 確かめる場所: 'コード', 違反の例: { ファイル: 'a.css', 行: 2, 引用: 'color: #333;' }, 書き戻しの記録の最新の件: null, ...extra });
@@ -64,4 +72,15 @@ test('剪定する単位は、消す規則の案になり、適用すると規�
 
 test('DESIGN.md にも決定の記録にもない規則を指す単位は、止まる', () => {
   assert.throws(() => buildPlans({ sorted: sorted([unit('Colors-09', '書き戻す', { 既にある規則の番号: 'Colors-09' })]), judged: { 書き戻し: [writeJudge('Colors-09', 'Colors', 'Colors-09')], 写し先: [] }, record, design }), /決定の記録にも DESIGN.md にもない/);
+});
+
+test('決定の記録の規則から作る案は、中身から作る番号を持たない', () => {
+  const at = (文) => ({ '文書の id': 'S1', ファイル: null, 行: 1, 文 });
+  const full = addRecordIds({ ...structuredClone(record), 規則: [{ 頭の語: 'Colors', 番号: 1, 見出し: 'Colors-01', 規則の文: '文字の色は黒', 出典: at('文字の色は黒'), 重さ: '直す', 確かめる場所: 'コード', 合格の例: 'a', 違反の例: 'b', トークン: [], 番号の由来: '新規', 採らなかった決まり: [{ ...at('文字の色は黒の反対'), 採らなかった理由: '食い違う' }] }] });
+  assert.ok(full.規則[0].識別 && full.規則[0].採らなかった決まり[0].番号);
+  const [planItem] = buildPlans({ sorted: sorted([unit('Colors-01', '書き戻す', { 既にある規則の番号: 'Colors-01' })]), judged: { 書き戻し: [writeJudge('Colors-01', 'Colors', 'Colors-01')], 写し先: [] }, record: full, design }).plans;
+  const written = planItem.決定の記録に書く規則;
+  assert.equal('識別' in written, false);
+  assert.deepEqual(Object.keys(written.採らなかった決まり[0]).filter((k) => k === '識別' || k === '番号'), []);
+  assert.equal(written.番号, 1);
 });

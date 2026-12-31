@@ -1,0 +1,486 @@
+{
+ "スクリプト": "../../../共通/scripts/shared/書き出す.mjs",
+ "引数": [
+  "決まり/compare-existing-source.sql"
+ ],
+ "場合": [
+  {
+   "名": "出典の行がなければ新規",
+   "引数": [
+    "決まり/compare-existing-source.sql",
+    "--確かめ",
+    "source=../references/ルールの文書の出典.schema.json:決まり/形だけ.sql",
+    "--確かめ",
+    "rule=../references/ルールの文書の読み取り.schema.json:決まり/形だけ.sql",
+    "--確かめ",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "番号:=1",
+    "source=<一時>/source-1.json",
+    "rule=<一時>/rule-1.json",
+    "existing=<一時>/既にある DESIGN.md.json"
+   ],
+   "ファイル": {
+    "source-1.json": {
+     "番号": 1,
+     "場所": "/x/docs/color.md",
+     "種類": "ファイル",
+     "雛形": "使わない"
+    },
+    "rule-1.json": {
+     "title": "色",
+     "version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "texts": [
+      {
+       "file": "docs/color.md",
+       "text": "# 色\n"
+      }
+     ],
+     "sentences": [],
+     "candidates": [],
+     "source": "docs/color.md"
+    },
+    "既にある DESIGN.md.json": {
+     "形": "なし",
+     "name": null,
+     "description": null,
+     "sha256": "なし",
+     "出典": [],
+     "規則": [],
+     "最大": {
+      "Colors": 0,
+      "Typography": 0,
+      "Layout": 0,
+      "Elevation": 0,
+      "Shapes": 0,
+      "Motion": 0,
+      "Components": 0,
+      "Accessibility": 0
+     }
+    }
+   },
+   "終了": 0,
+   "書く": {
+    "source-1.json": {
+     "出る": [
+      "\"状態\": \"新規\"",
+      "\"題名\": \"色\"",
+      "\"出典の場所\": \"docs/color.md\"",
+      "\"既にある番号\": null",
+      "\"version\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\""
+     ]
+    }
+   }
+  },
+  {
+   "名": "場所が同じで version が違えば版更新",
+   "引数": [
+    "決まり/compare-existing-source.sql",
+    "--確かめ",
+    "source=../references/ルールの文書の出典.schema.json:決まり/形だけ.sql",
+    "--確かめ",
+    "rule=../references/ルールの文書の読み取り.schema.json:決まり/形だけ.sql",
+    "--確かめ",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "番号:=1",
+    "source=<一時>/source-1.json",
+    "rule=<一時>/rule-1.json",
+    "existing=<一時>/既にある DESIGN.md.json"
+   ],
+   "ファイル": {
+    "source-1.json": {
+     "番号": 1,
+     "場所": "/x/docs/color.md",
+     "種類": "ファイル",
+     "雛形": "使わない"
+    },
+    "rule-1.json": {
+     "title": "色",
+     "version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "texts": [
+      {
+       "file": "docs/color.md",
+       "text": "# 色\n"
+      }
+     ],
+     "sentences": [],
+     "candidates": [],
+     "source": "docs/color.md"
+    },
+    "既にある DESIGN.md.json": {
+     "形": "なし",
+     "name": null,
+     "description": null,
+     "sha256": "なし",
+     "出典": [
+      {
+       "id": "S4",
+       "title": "色",
+       "location": "docs/color.md",
+       "version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+     ],
+     "規則": [],
+     "最大": {
+      "Colors": 0,
+      "Typography": 0,
+      "Layout": 0,
+      "Elevation": 0,
+      "Shapes": 0,
+      "Motion": 0,
+      "Components": 0,
+      "Accessibility": 0
+     }
+    }
+   },
+   "終了": 0,
+   "書く": {
+    "source-1.json": {
+     "出る": [
+      "\"状態\": \"版更新\"",
+      "\"既にある番号\": \"S4\""
+     ]
+    }
+   }
+  },
+  {
+   "名": "version も同じなら作り直さない(5)",
+   "引数": [
+    "決まり/compare-existing-source.sql",
+    "--確かめ",
+    "source=../references/ルールの文書の出典.schema.json:決まり/形だけ.sql",
+    "--確かめ",
+    "rule=../references/ルールの文書の読み取り.schema.json:決まり/形だけ.sql",
+    "--確かめ",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "番号:=1",
+    "source=<一時>/source-1.json",
+    "rule=<一時>/rule-1.json",
+    "existing=<一時>/既にある DESIGN.md.json"
+   ],
+   "ファイル": {
+    "source-1.json": {
+     "番号": 1,
+     "場所": "/x/docs/color.md",
+     "種類": "ファイル",
+     "雛形": "使わない"
+    },
+    "rule-1.json": {
+     "title": "色",
+     "version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "texts": [
+      {
+       "file": "docs/color.md",
+       "text": "# 色\n"
+      }
+     ],
+     "sentences": [],
+     "candidates": [],
+     "source": "docs/color.md"
+    },
+    "既にある DESIGN.md.json": {
+     "形": "なし",
+     "name": null,
+     "description": null,
+     "sha256": "なし",
+     "出典": [
+      {
+       "id": "S4",
+       "title": "色",
+       "location": "docs/color.md",
+       "version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+     ],
+     "規則": [],
+     "最大": {
+      "Colors": 0,
+      "Typography": 0,
+      "Layout": 0,
+      "Elevation": 0,
+      "Shapes": 0,
+      "Motion": 0,
+      "Components": 0,
+      "Accessibility": 0
+     }
+    }
+   },
+   "終了": 5,
+   "出る": [
+    "\"状態\":\"作り直さない\""
+   ],
+   "書く": {
+    "source-1.json": {
+     "出る": [
+      "\"状態\": \"作り直さない\""
+     ]
+    }
+   }
+  },
+  {
+   "名": "URL のときは、出典の場所を source の場所にする",
+   "引数": [
+    "決まり/compare-existing-source.sql",
+    "--確かめ",
+    "source=../references/ルールの文書の出典.schema.json:決まり/形だけ.sql",
+    "--確かめ",
+    "rule=../references/ルールの文書の読み取り.schema.json:決まり/形だけ.sql",
+    "--確かめ",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "番号:=1",
+    "source=<一時>/source-1.json",
+    "rule=<一時>/rule-1.json",
+    "existing=<一時>/既にある DESIGN.md.json"
+   ],
+   "ファイル": {
+    "source-1.json": {
+     "番号": 1,
+     "場所": "https://example.com/r/",
+     "種類": "URL",
+     "雛形": "使わない"
+    },
+    "rule-1.json": {
+     "title": "色",
+     "version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "texts": [
+      {
+       "file": "docs/color.md",
+       "text": "# 色\n"
+      }
+     ],
+     "sentences": [],
+     "candidates": [],
+     "source": "docs/color.md"
+    },
+    "既にある DESIGN.md.json": {
+     "形": "なし",
+     "name": null,
+     "description": null,
+     "sha256": "なし",
+     "出典": [
+      {
+       "id": "S4",
+       "title": "色",
+       "location": "https://example.com/r/",
+       "version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+     ],
+     "規則": [],
+     "最大": {
+      "Colors": 0,
+      "Typography": 0,
+      "Layout": 0,
+      "Elevation": 0,
+      "Shapes": 0,
+      "Motion": 0,
+      "Components": 0,
+      "Accessibility": 0
+     }
+    }
+   },
+   "終了": 5,
+   "書く": {
+    "source-1.json": {
+     "出る": [
+      "\"出典の場所\": \"https://example.com/r/\""
+     ]
+    }
+   }
+  },
+  {
+   "名": "rule が形に合わないと 2",
+   "引数": [
+    "決まり/compare-existing-source.sql",
+    "--確かめ",
+    "source=../references/ルールの文書の出典.schema.json:決まり/形だけ.sql",
+    "--確かめ",
+    "rule=../references/ルールの文書の読み取り.schema.json:決まり/形だけ.sql",
+    "--確かめ",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "番号:=1",
+    "source=<一時>/source-1.json",
+    "rule=<一時>/rule-1.json",
+    "existing=<一時>/既にある DESIGN.md.json"
+   ],
+   "ファイル": {
+    "source-1.json": {
+     "番号": 1,
+     "場所": "/x/docs/color.md",
+     "種類": "ファイル",
+     "雛形": "使わない"
+    },
+    "rule-1.json": {
+     "title": "色"
+    },
+    "既にある DESIGN.md.json": {
+     "形": "なし",
+     "name": null,
+     "description": null,
+     "sha256": "なし",
+     "出典": [
+      {
+       "id": "S4",
+       "title": "色",
+       "location": "docs/color.md",
+       "version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+     ],
+     "規則": [],
+     "最大": {
+      "Colors": 0,
+      "Typography": 0,
+      "Layout": 0,
+      "Elevation": 0,
+      "Shapes": 0,
+      "Motion": 0,
+      "Components": 0,
+      "Accessibility": 0
+     }
+    }
+   },
+   "終了": 2,
+   "出る": [
+    "rule-1.json が、形のファイルと合わない",
+    "理由: ",
+    "ユーザーが次にすること: "
+   ]
+  },
+  {
+   "名": "source がないと 2",
+   "引数": [
+    "決まり/compare-existing-source.sql",
+    "--確かめ",
+    "source=../references/ルールの文書の出典.schema.json:決まり/形だけ.sql",
+    "--確かめ",
+    "rule=../references/ルールの文書の読み取り.schema.json:決まり/形だけ.sql",
+    "--確かめ",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "番号:=1",
+    "source=<一時>/source-1.json",
+    "rule=<一時>/rule-1.json",
+    "existing=<一時>/既にある DESIGN.md.json"
+   ],
+   "ファイル": {
+    "source-1.json": null,
+    "rule-1.json": {
+     "title": "色",
+     "version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "texts": [
+      {
+       "file": "docs/color.md",
+       "text": "# 色\n"
+      }
+     ],
+     "sentences": [],
+     "candidates": [],
+     "source": "docs/color.md"
+    },
+    "既にある DESIGN.md.json": {
+     "形": "なし",
+     "name": null,
+     "description": null,
+     "sha256": "なし",
+     "出典": [
+      {
+       "id": "S4",
+       "title": "色",
+       "location": "docs/color.md",
+       "version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+     ],
+     "規則": [],
+     "最大": {
+      "Colors": 0,
+      "Typography": 0,
+      "Layout": 0,
+      "Elevation": 0,
+      "Shapes": 0,
+      "Motion": 0,
+      "Components": 0,
+      "Accessibility": 0
+     }
+    }
+   },
+   "終了": 2,
+   "出る": [
+    "source-1.json がない"
+   ]
+  },
+  {
+   "名": "番号の違う呼び出しは 2",
+   "引数": [
+    "決まり/compare-existing-source.sql",
+    "--確かめ",
+    "source=../references/ルールの文書の出典.schema.json:決まり/形だけ.sql",
+    "--確かめ",
+    "rule=../references/ルールの文書の読み取り.schema.json:決まり/形だけ.sql",
+    "--確かめ",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "番号:=9",
+    "source=<一時>/source-9.json",
+    "rule=<一時>/rule-9.json",
+    "existing=<一時>/既にある DESIGN.md.json"
+   ],
+   "ファイル": {
+    "source-1.json": {
+     "番号": 1,
+     "場所": "/x/docs/color.md",
+     "種類": "ファイル",
+     "雛形": "使わない"
+    },
+    "rule-1.json": {
+     "title": "色",
+     "version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "texts": [
+      {
+       "file": "docs/color.md",
+       "text": "# 色\n"
+      }
+     ],
+     "sentences": [],
+     "candidates": [],
+     "source": "docs/color.md"
+    },
+    "既にある DESIGN.md.json": {
+     "形": "なし",
+     "name": null,
+     "description": null,
+     "sha256": "なし",
+     "出典": [
+      {
+       "id": "S4",
+       "title": "色",
+       "location": "docs/color.md",
+       "version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+     ],
+     "規則": [],
+     "最大": {
+      "Colors": 0,
+      "Typography": 0,
+      "Layout": 0,
+      "Elevation": 0,
+      "Shapes": 0,
+      "Motion": 0,
+      "Components": 0,
+      "Accessibility": 0
+     }
+    }
+   },
+   "終了": 2,
+   "出る": [
+    "理由: ",
+    "ユーザーが次にすること: ",
+    "source-9.json がない"
+   ]
+  },
+  {
+   "名": "引数がないときは 2",
+   "引数": [
+    "決まり/compare-existing-source.sql"
+   ],
+   "終了": 2,
+   "出る": [
+    "理由: "
+   ]
+  }
+ ]
+}

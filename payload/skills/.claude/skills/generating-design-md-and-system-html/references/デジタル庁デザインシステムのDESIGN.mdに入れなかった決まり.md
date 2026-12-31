@@ -11,7 +11,7 @@
 
 ## 出典
 
-- S1: デジタル庁デザインシステム ドキュメント(Markdown)(https://design.digital.go.jp/dads/dads-markdown-20261127.zip、版 a615792d1ddcf0f27e21e0a744e92436329f41db8ecf1c5d47365fb5b58d01f9)
+- S1: デジタル庁デザインシステム ドキュメント(Markdown)(場所: https://design.digital.go.jp/dads/dads-markdown-20261127.zip、version: a615792d1ddcf0f27e21e0a744e92436329f41db8ecf1c5d47365fb5b58d01f9)
 
 ## 入れなかった決まり
 

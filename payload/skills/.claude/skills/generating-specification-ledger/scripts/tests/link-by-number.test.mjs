@@ -4,11 +4,12 @@
 // 読むもの: ../link-by-number.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { DEFAULT_READING, addRun, createLedger, fingerprint, insertSpec, setSpecStatus } from '../ledger-db.mjs';
-import { linkByNumber } from '../link-by-number.mjs';
+import { DEFAULT_READING, addRun, createLedger, fingerprint, insertSpec, setSpecStatus } from '../../../共通/scripts/台帳の部品.mjs';
+import { linkByNumber } from '../仕様台帳.mjs';
 import { runScript, prepare } from './pipeline-helper.mjs';
 import { tmpDir } from './ledger-fixture.mjs';
 

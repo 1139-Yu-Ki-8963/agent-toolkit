@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // 目的: select-carried-decisions.mjs が、前の回の決定を、同じ仮だけ使い、節から消えた仮とハッシュの違う記録を使わず、壊れた記録で終了コード 1 になるかを確かめる
 // 引数: なし
-// 読むもの: ../select-carried-decisions.mjs、../hash-provisional.mjs
+// 読むもの: ../select-carried-decisions.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
+import { argv } from './呼び方.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
-import { AJV_SKIP } from "./ajv-skip.mjs";
+import { AJV_SKIP } from "../../../共通/scripts/tests/ajv-skip.mjs";
 import { createHash } from "node:crypto";
 
 import { mkdtempSync, writeFileSync, rmSync, readFileSync, mkdirSync } from "node:fs";
@@ -25,7 +27,7 @@ export function mk() {
   return d;
 }
 export function run(script, args) {
-  const r = spawnSync("node", [join(scripts, script), ...args], { encoding: "utf8" });
+  const r = spawnSync("node", argv(scripts, script, args), { encoding: "utf8" });
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
 function tc(id, pre, prep, steps) {
@@ -58,13 +60,15 @@ function setup(records) {
   if (records) writeJson(out, "決めた記録-単体.json", records);
   return { d, out, tmp, p };
 }
-async function record(n, value, num, hash) {
-  const m = await import("../hash-provisional.mjs");
-  return { 識別: m.identifier(n, hash ?? m.contentHash(fixture(), n)), 番号: num, 仮の番号: n, 決めた値: value, 決めた人: "鈴木", 決めた日: "2026-12-10", 中身のハッシュ: hash ?? m.contentHash(fixture(), n) };
+// fixture() の仮 2 の中身のハッシュと、識別(決まり/仮の共通.sql の 中身 と 識別 と同じ値)
+const HASH = { 2: "e0b6d16e01d244efce8a8b318c44ed09af4a5d1930c929c4b96b960eade4123d" };
+const ID = {"2":"bd538e293471c796","a":"708951fb7f5de615","b":"5011942e747ba701"};
+function record(n, value, num, hash = HASH[n]) {
+  return { 識別: ID[hash === HASH[2] ? 2 : hash[0]], 番号: num, 仮の番号: n, 決めた値: value, 決めた人: "鈴木", 決めた日: "2026-12-10", 中身のハッシュ: hash };
 }
 const read = (tmp) => JSON.parse(readFileSync(join(tmp, "使える決定の一覧.json"), "utf8"));
 test("同じ仮は使える決定になり、同じ仮に複数あれば番号が最大のものを使う", { skip: AJV_SKIP }, async () => {
-  const s = setup({ 版: "1", 工程: "単体", 決めた記録: [await record(2, "古い", "D001"), await record(2, "新しい", "D002")] });
+  const s = setup({ 版: "1", 工程: "単体", 決めた記録: [record(2, "古い", "D001"), record(2, "新しい", "D002")] });
   const r = run("select-carried-decisions.mjs", [s.p, s.out, s.tmp]);
   assert.equal(r.code, 0, r.err);
   const o = JSON.parse(r.out);
@@ -74,7 +78,7 @@ test("同じ仮は使える決定になり、同じ仮に複数あれば番号�
   assert.deepEqual(read(s.tmp)["使える決定"], [{ 仮の番号: 2, 決めた値: "新しい", 決めた人: "鈴木", 決めた日: "2026-12-10" }]);
 });
 test("仮が節から消えた記録と、決めた仮の記録は使わない", { skip: AJV_SKIP }, async () => {
-  const bad = await record(2, "x", "D001", "a".repeat(64));
+  const bad = record(2, "x", "D001", "a".repeat(64));
   const s = setup({ 版: "1", 工程: "単体", 決めた記録: [{ ...bad, 仮の番号: 77 }, { ...bad, 仮の番号: 3, 番号: "D002" }] });
   assert.equal(run("select-carried-decisions.mjs", [s.p, s.out, s.tmp]).code, 0);
   const o = read(s.tmp);
@@ -82,7 +86,7 @@ test("仮が節から消えた記録と、決めた仮の記録は使わない",
   assert.deepEqual(o["使えなかった"], [{ 仮の番号: 3, 理由: "節に残っていない" }, { 仮の番号: 77, 理由: "節に残っていない" }]);
 });
 test("ハッシュが違う記録は使わない", { skip: AJV_SKIP }, async () => {
-  const s = setup({ 版: "1", 工程: "単体", 決めた記録: [await record(1, "x", "D001", "b".repeat(64))] });
+  const s = setup({ 版: "1", 工程: "単体", 決めた記録: [record(1, "x", "D001", "b".repeat(64))] });
   const r = run("select-carried-decisions.mjs", [s.p, s.out, s.tmp]);
   assert.equal(r.code, 0);
   assert.deepEqual(read(s.tmp)["使えなかった"], [{ 仮の番号: 1, 理由: "ハッシュが違う" }]);
@@ -94,7 +98,7 @@ test("記録なしなら 0 件で、JSON があるフォルダの記録を探す
   assert.equal(r.code, 0);
   assert.equal(JSON.parse(r.out)["前の回の記録"], "前の回の記録なし");
   assert.equal(read(s.tmp)["使える決定"].length, 0);
-  writeJson(s.d, "決めた記録-単体.json", { 版: "1", 工程: "単体", 決めた記録: [await record(2, "同じ場所", "D001")] });
+  writeJson(s.d, "決めた記録-単体.json", { 版: "1", 工程: "単体", 決めた記録: [record(2, "同じ場所", "D001")] });
   const r2 = run("select-carried-decisions.mjs", [s.p, s.out, s.tmp]);
   assert.equal(JSON.parse(r2.out)["使える決定の件数"], 1);
   assert.equal(JSON.parse(r2.out)["前の回の記録"], join(s.d, "決めた記録-単体.json"));

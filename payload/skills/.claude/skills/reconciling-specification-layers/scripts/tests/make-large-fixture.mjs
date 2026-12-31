@@ -6,7 +6,7 @@
 // 終了コード: 0 は作った(引数がないときも 0)。2 は出力のフォルダに書けない
 import fs from 'node:fs';
 import path from 'node:path';
-import { isMain } from '../ledger-db.mjs';
+import { 直接か } from '../../../共通/scripts/shared/動作を選ぶ.mjs';
 
 const FEATURES = ['会員登録', '会員証', 'ログイン', '貸出', '返却', '予約', '延滞', '蔵書検索', '蔵書登録', '除籍', '寄贈受入', '相互貸借', '督促', '通知', '利用統計', '館内端末', '自動貸出機', '書誌連携', '電子書籍', '読書記録', 'イベント', '施設予約', '複写申請', 'レファレンス', '職員管理', '権限', '監査ログ', '帳票', 'バックアップ', '外部認証', '料金', '決済', '多言語', 'アクセシビリティ', '障害者サービス', '移動図書館', '学校連携', '分館', 'システム設定', 'データ移行'];
 const VERBS = ['受け付ける', '確かめる', '記録する', '表示する', '通知する', '止める', '計算する', '保存する', '検索する', '送る'];
@@ -90,7 +90,7 @@ export function makeLargeFixture(root) {
 }
 
 const out = process.argv[2];
-if (isMain(import.meta.url) && out) {
+if (直接か(import.meta.url) && out) {
   try {
     fs.mkdirSync(out, { recursive: true });
     console.log(JSON.stringify(makeLargeFixture(out)));

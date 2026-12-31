@@ -1,20 +1,27 @@
 #!/usr/bin/env node
 // 目的: 項目の型の一覧を作る前に、点検の道ごとの準備をまとめて行う。API の道では測る設定 measure.json を書いて API の本当の応答を取り、DB の道では前の実行のアダプタと記録を一時フォルダに写して、プロジェクトのアダプタと雛形の版を比べる。ブラウザ側の道では何もしない。
 // 引数: --tmp <一時フォルダ>
-// 読むもの: <一時フォルダ>/target.json(route、kitDir、componentName、measure)、DB の道では <準備の一式のフォルダ>/screens/<部品の名前>/ の adapter.ts、adapter-notes.json、adjust.json
+// 読むもの: <一時フォルダ>/target.json(route、kitDir、componentName、measure)、DB の道では <準備の一式のフォルダ>/screens/<部品の名前>/ の adapter.ts、adapter-notes.json、adjust.json、共通/scripts/決まり/点検の道の準備の確かめ.sql(点検の道と、DB の道の欄の合否と、中止の文)
 // 書くもの: API の道では <一時フォルダ> の measure.json と api-sample.json(measure-breaks.js が書く)。DB の道では、<一時フォルダ> に、前の実行の adapter.ts、adapter-notes.json(欄 fills を除く)、adjust.json のうち、あって一時フォルダにまだないもの。標準出力は、DB の道で雛形の版が新しいときだけ、project-parts.mjs compare の差分と直す提案(チャットに出す文面)
-// 終了コード: 0 は正常、2 は中止(標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)か呼び出しの誤り
+// 終了コード: 0 は正常、127 は前提ツールがない(本文の step 1-2 が、入れてよいかを 1 回だけ聞く)、2 は中止(標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)か呼び出しの誤り
 'use strict';
+const スキル = require('../../共通/scripts/スキル.js');
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { e2ePath } = require('./e2e-path.js');
+require('../../共通/scripts/スキル.js').needSql(); // require() で ESM を読めない版の Node.js では、理由を出して止まる
+const { e2ePath } = require('../../共通/scripts/e2e-layout.mjs');
+const { judgeSync } = require('../../共通/scripts/shared/確かめる.mjs');
+const { 止まる文 } = require('../../共通/scripts/shared/止まる文.mjs');
 
 const USAGE = '使い方: node prepare-items-route.js --tmp <一時フォルダ>\n';
 const COPY = ['adapter.ts', 'adapter-notes.json', 'adjust.json'];
 
+// 止まる理由と次にすることの文は、共通/scripts/決まり/準備の止まりの文.sql が決める。
+const words = (段, 事実) => judgeSync({ rules: path.join(__dirname, '../../共通/scripts/決まり/準備の止まりの文.sql'), inputs: { 段: { 値: 段 }, 事実: { 中身: 事実 } } }).出す物.答え;
+
 class Stop extends Error {
-  constructor(reason, next) { super(reason); this.next = next; }
+  constructor(reason, next, code = 2) { super(reason); this.next = next; this.code = code; }
 }
 const firstLine = text => (String(text || '').split('\n').find(l => l.trim() !== '') || '').trim();
 const node = (args) => spawnSync(process.execPath, args, { encoding: 'utf8' });
@@ -22,11 +29,8 @@ const node = (args) => spawnSync(process.execPath, args, { encoding: 'utf8' });
 // API の道の、応答を取る処理の失敗を、標準エラーの文で見分けて、中止の理由とユーザーが次にすることにする。
 function captureStop(err) {
   const line = firstLine(err);
-  if (line.includes('ログインの状態で画面を開けない')) return new Stop('ログインの状態で画面を開けない(' + line + ')', 'プロジェクトの E2E の準備(global setup)を実行して、ログインの状態のファイルを作り直してから、もう一度実行する。ログインの状態のファイルが「なし」のときは、プロジェクトの Playwright の設定の storageState にログインの状態のファイルを決めてから、もう一度実行する');
-  // 「<API のパス> に当たる応答が <秒数> 秒で来ない」の文を、秒数によらずに見分けるため。
-  if (/に当たる応答が .* 秒で来ない/.test(line)) return new Stop(line, '開発サーバーと API のサーバーと開発 DB が動いているかと、依頼の文の URL が、その API を呼ぶ画面の URL かを確かめてから、もう一度実行する');
-  if (line.includes('の応答に、オブジェクトの配列がない')) return new Stop(line, '開発 DB に、この画面が描く行を 1 件以上入れてから、もう一度実行する');
-  return new Stop('API の応答を取れない(' + line + ')', '理由の行が挙げたことを確かめてから、もう一度実行する。Claude Code のサンドボックスの中で「listen EPERM」か Chromium の起動の失敗が出るときは、ユーザーが自分のターミナルで同じコマンドを実行する');
+  const r = words('準備の応答の取得', { line: line.replace(/[\0\uD800-\uDFFF]/g, '\uE000') });
+  return new Stop(r.前 + line + r.後, r.次);
 }
 
 function api(tmp) {
@@ -34,6 +38,9 @@ function api(tmp) {
   const c = node([measure, '--config-from', path.join(tmp, 'target.json')]);
   if (c.status !== 0) throw new Stop('測る設定を書けない(' + firstLine(c.stderr) + ')', '理由の行が挙げたことを確かめてから、もう一度実行する');
   const r = node([measure, '--capture', path.join(tmp, 'measure.json')]);
+  // 前提ツールがないときは、呼んだ先の 2 行のまま、聞く step へ回す。
+  const said = (head) => (r.stderr.split('\n').find(l => l.startsWith(head)) || '').slice(head.length);
+  if (r.status === 127) throw new Stop(said('理由: '), said('ユーザーが次にすること: '), 127);
   if (r.status !== 0) throw captureStop(r.stderr);
   return '';
 }
@@ -55,11 +62,10 @@ function copyPrevious(tmp, kitDir, screen) {
 
 function db(tmp, target) {
   const kitDir = target.kitDir, screen = target.componentName;
-  if (typeof kitDir !== 'string' || typeof screen !== 'string') throw new Stop('target.json に準備の一式のフォルダ kitDir か部品の名前 componentName がない', '理由の行が挙げたことを確かめてから、もう一度実行する');
   // 後ろの区切りの字を除き、続けてファイルの名前をつなげられるようにするため。
   const place = e2ePath(kitDir, 'screens/<画面>/', { '画面': screen }).replace(/[\\/]$/, '');
   try { copyPrevious(tmp, kitDir, screen); }
-  catch (e) { throw new Stop('前の実行のアダプタと記録を一時フォルダに写せない(' + firstLine(e.message) + ')', place + ' の adapter.ts、adapter-notes.json、adjust.json を読めるかを確かめてから、もう一度実行する'); }
+  catch (e) { const r = words('写せない', {}); throw new Stop(r.前 + firstLine(e.message) + r.後, place + r.次, r.終了); }
   const r = spawnSync(process.execPath, [path.join(__dirname, 'project-parts.mjs'), 'compare', '--kit', kitDir, '--screen', screen], { encoding: 'utf8' });
   if (r.status === 1) return r.stdout;
   if (r.status !== 0) throw new Stop('プロジェクトのアダプタと雛形の版を比べられない(' + firstLine(r.stderr) + ')', place + '/adapter.ts を読めるかを確かめてから、もう一度実行する');
@@ -72,15 +78,17 @@ function main(argv) {
   try {
     let target;
     try { target = JSON.parse(fs.readFileSync(path.join(tmp, 'target.json'), 'utf8')); }
-    catch (e) { throw new Stop('target.json を読めない(' + path.join(tmp, 'target.json') + ')', '一時フォルダを読めるかを確かめてから、もう一度実行する'); }
-    if (!['API', 'DB', 'ブラウザ側'].includes(target.route)) throw new Stop('target.json の点検の道 route が、ブラウザ側、DB、API のどれでもない', '理由の行が挙げたことを確かめてから、もう一度実行する');
+    catch (e) { const r = words('対象を読めない', {}); throw new Stop(r.前 + path.join(tmp, 'target.json') + r.後, r.次, r.終了); }
+    const 材 = { route: typeof target.route === 'string' ? target.route : null, kitDir: typeof target.kitDir, componentName: typeof target.componentName };
+    const stop = judgeSync({ rules: path.join(__dirname, '../../共通/scripts/決まり/点検の道の準備の確かめ.sql'), inputs: { 材: { 中身: 材 } } }).問題[0];
+    if (stop) throw new Stop(stop.理由, stop.直し方);
     const out = target.route === 'API' ? api(tmp) : target.route === 'DB' ? db(tmp, target) : '';
     if (out) process.stdout.write(out);
     return 0;
   } catch (e) {
     if (!(e instanceof Stop)) throw e;
-    process.stderr.write('理由: ' + e.message + '\nユーザーが次にすること: ' + e.next + '\n');
-    return 2;
+    process.stderr.write(`${止まる文(e.message, e.next)}\n`);
+    return e.code;
   }
 }
 

@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: 架空のアプリのリポジトリで、step 3-2 から 7-1 のスクリプト(inspect-target.mjs、list-account-files.mjs、read-masked.mjs、check-users.mjs、write-users-env.mjs、check-written-files.mjs、check-final-outputs.mjs、show-password-places.mjs)を順に流し、書く先の調べ、利用者の結果の確かめ(形と引用の行の確かめ、呼び名の重なり、宣言したファイルの外の行、passwords が指す利用者、「決まらない」)、users.env の書き方(ないときだけ書き、権限 600、PASSWORD は空、既にあるときは書かない)、git の除外の 1 行、ユーザーがすることの枠(環境ごとの開くコマンドと囲み方、Windows の \\ の区切り、ないファイル、画面のない環境、表、users.env が前からあったときの追加する行)と、*.env の規則だけでは e2e/secrets/ が除外されているとしないことを確かめる。同じ ID で呼び名が違う 2 行が users.env の 2 組になること、Markdown の表で ID がセルの字と完全に同じか・呼び名が呼び名の欄の見出しの位置のセルの字か・根拠のパスが読むファイルの一覧にあるかの確かめ、step 4-1 の 1 人 1 行の表、secrets/ の権限 700、値を ' で囲む注意、wslpath がないときのパスも確かめる。どの出力も、架空のパスワードの字を持たないことも確かめる
+// 目的: 架空のアプリのリポジトリで、step 3-2 から 7-1 のスクリプト(inspect-target.mjs、list-account-files.mjs、read-masked.mjs、決まり/check-users.sql、write-users-env.mjs、決まり/check-written-files.sql、check-final-outputs.mjs、show-password-places.mjs)を順に流し、書く先の調べ、利用者の結果の確かめ(形と引用の行の確かめ、呼び名の重なり、宣言したファイルの外の行、passwords が指す利用者、「決まらない」)、users.env の書き方(ないときだけ書き、権限 600、PASSWORD は空、既にあるときは書かない)、git の除外の 1 行、ユーザーがすることの枠(環境ごとの開くコマンドと囲み方、Windows の \\ の区切り、ないファイル、画面のない環境、表、users.env が前からあったときの追加する行)と、*.env の規則だけでは e2e/secrets/ が除外されているとしないことを確かめる。同じ ID で呼び名が違う 2 行が users.env の 2 組になること、Markdown の表で ID がセルの字と完全に同じか・呼び名が呼び名の欄の見出しの位置のセルの字か・根拠のパスが読むファイルの一覧にあるかの確かめ、step 4-1 の 1 人 1 行の表、secrets/ の権限 700、値を ' で囲む注意、wslpath がないときのパスも確かめる。どの出力も、架空のパスワードの字を持たないことも確かめる
 // 引数: なし
-// 読むもの: 1 つ上の scripts/ のスクリプトと、スキルの SKILL.md、assets/users.env.template、references/利用者の結果.schema.json、references/利用者の結果.つながり.json と、load-ajv.mjs が読む Ajv 一式
+// 読むもの: 1 つ上の scripts/ のスクリプトと、スキルの SKILL.md、assets/users.env.template、references/利用者の結果.schema.json、references/利用者の結果.つながり.json と、確かめる.mjs が読む Ajv 一式
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -12,10 +13,16 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
-import { namesOf, listOf, checkUsers } from '../check-users.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { fillTemplate } from '../write-users-env.mjs';
 import { openCommand, placesText } from '../show-password-places.mjs';
+
+// 最終出力の確かめは、共有の 1 本(../共通/scripts/shared/)を呼ぶ。指摘は標準出力の JSON に出る
+function finalCheck(cwd, skillMd, work, ...pairs) {
+  const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'shared');
+  const r = spawnSync(process.execPath, [path.join(dir, '確かめる.mjs'), path.join(dir, '最終出力.sql'), `skill:=${skillMd}`, `作業:=${work}`, ...pairs.map((p) => `埋:${p.replace('=', ':=')}`)], { encoding: 'utf8', cwd });
+  return { status: r.status, stdout: r.stdout, stderr: `${r.stdout}${r.stderr}` };
+}
 
 // Ajv を使うスクリプトを通るので、Ajv 一式がそろわないときは飛ばす
 test('step 3-2 から 7-1 のスクリプトを順に流した動き', { skip: AJV_SKIP }, () => {
@@ -59,7 +66,7 @@ test('step 3-2 から 7-1 のスクリプトを順に流した動き', { skip: A
     assert.equal(r.status, 0, `list-account-files.mjs は 0(${r.stderr})`);
     const files = JSON.parse(r.stdout).files;
     assert.ok(files.includes('docs/利用者.md') && files.includes('db/seed.sql'), '利用者の表と seed を読むファイルに選ぶ');
-    r = run('read-masked.mjs', ['--out', tmp, ...files.map((f) => path.join(repo, f))]);
+    r = run('../../共通/scripts/read-masked.mjs', ['--out', tmp, ...files.map((f) => path.join(repo, f))]);
     assert.equal(r.status, 0, `read-masked.mjs は 0(${r.stderr})`);
     const masked = r.stdout.trim().split('\n').map((f) => fs.readFileSync(f, 'utf8')).join('\n');
     assert.ok(!PASSWORDS.some((p) => masked.includes(p)) && masked.includes('<パスワードの字>'), '伏せて読んだ中身は、パスワードの字を持たない');
@@ -80,7 +87,9 @@ test('step 3-2 から 7-1 のスクリプトを順に流した動き', { skip: A
       undecided: [],
     };
     const resultFile = path.join(tmp, '利用者の結果.json');
-    const check = (res) => { fs.writeFileSync(resultFile, JSON.stringify(res)); return run('check-users.mjs', [resultFile, repo, tmp]); };
+    const checkWritten = (dir) => run('../../共通/scripts/shared/書き出す.mjs', ['決まり/check-written-files.sql', '--形', '書いた=../references/書いた結果.schema.json:2', '--事実', 'inspect-target.mjs', `repo:=${dir}`, `書いた=${path.join(tmp, '書いた結果.json')}`]);
+    const check = (res) => { fs.writeFileSync(resultFile, JSON.stringify(res)); return run('../../共通/scripts/shared/書き出す.mjs', ['決まり/check-users.sql', '--形', '一覧=../references/読むファイルの一覧.schema.json:2', '--事実', 'list-account-files.mjs', `結果=${resultFile}`, `repo:=${repo}`, `一覧=${path.join(tmp, '読むファイルの一覧.json')}`, `先:=${path.join(tmp, '利用者の一覧.json')}`]); };
+    const show = () => run('../../共通/scripts/shared/書き出す.mjs', ['決まり/show-users.sql', ...[['書く先', '書く先'], ['利用者', '利用者の一覧'], ['一覧', '読むファイルの一覧']].flatMap(([k, f]) => ['--形', `${k}=../references/${f}.schema.json:2`]), ...[['書く先', '書く先'], ['利用者', '利用者の一覧'], ['一覧', '読むファイルの一覧']].map(([k, f]) => `${k}=${path.join(tmp, `${f}.json`)}`)]);
     const [u1, u2] = result.users;
     const [p1, p2] = result.passwords;
     fs.writeFileSync(path.join(repo, 'docs', '読まない.md'), '| ten-a | 店長A |\n');
@@ -120,22 +129,23 @@ test('step 3-2 から 7-1 のスクリプトを順に流した動き', { skip: A
     const twoRoles = { ...result, users: [u1, user(8, 'ten-a', '南店の店長')], passwords: [p1, pw(8, 'ten-a', ev(8, '| ten-a | 南店の店長 |'))] };
     r = check(twoRoles);
     assert.equal(r.status, 0, `同じ ID で呼び名が違う 2 行は通る(${r.stderr})`);
-    const two = fillTemplate(fs.readFileSync(path.join(scripts, '..', 'assets', 'users.env.template'), 'utf8'), listOf(checkUsers(twoRoles, repo).resolved)).text;
+    const two = fillTemplate(fs.readFileSync(path.join(scripts, '..', 'assets', 'users.env.template'), 'utf8'), JSON.parse(fs.readFileSync(path.join(tmp, '利用者の一覧.json'), 'utf8'))).text;
     for (const s of ['E2E_USER_TEN_A_ID=ten-a', 'E2E_USER_TEN_A_ROLE=店長A', 'E2E_USER_TEN_A_2_ID=ten-a', 'E2E_USER_TEN_A_2_ROLE=南店の店長']) assert.ok(two.includes(s), `同じ ID で呼び名が違う 2 行は、users.env の 2 組になる(${s})`);
     // リンクを通ったパスで実行しても、同じように動く(何もせずに 0 で終わらない)
-    const linked = path.join(root, 'linked-scripts');
-    fs.symlinkSync(scripts, linked);
-    for (const name of ['inspect-target.mjs', 'list-account-files.mjs', 'check-users.mjs', 'write-users-env.mjs', 'check-written-files.mjs', 'show-password-places.mjs']) assert.equal(spawnSync(process.execPath, [path.join(linked, name)], { encoding: 'utf8' }).status, 2, `リンクを通ったパスで ${name} を引数なしで実行すると 2`);
+    // スキルのフォルダへのリンクから ../../共通 をたどると、字の計算でリンクの隣になるので、スキルの置き場ごとリンクする
+    fs.symlinkSync(path.join(scripts, '..', '..'), path.join(root, 'linked-skills'));
+    const linked = path.join(root, 'linked-skills', 'generating-e2e-users-template', 'scripts');
+    for (const [name, ...rest] of [['inspect-target.mjs'], ['list-account-files.mjs'], ['../../共通/scripts/shared/書き出す.mjs', '決まり/check-users.sql'], ['../../共通/scripts/shared/書き出す.mjs', '決まり/show-users.sql'], ['write-users-env.mjs'], ['show-password-places.mjs']]) assert.equal(spawnSync(process.execPath, [path.join(linked, name), ...rest], { encoding: 'utf8' }).status, 2, `リンクを通ったパスで ${name} を引数なしで実行すると 2`);
     r = check(result);
     assert.equal(r.status, 0, `確かめに合う結果は 0(${r.stderr})`);
-    assert.deepEqual(namesOf(['ten-a', 'ten_a', 'x']), ['TEN_A', 'TEN_A_2', 'X'], 'users.env の名前は ID から作り、同じ名前の 2 つ目から _2 を加える');
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(tmp, '利用者の一覧.json'), 'utf8')).users.map((u) => u.name), ['TEN_A', 'TEN_A_2'], 'users.env の名前は ID から作り、同じ名前の 2 つ目から _2 を加える');
 
     // 形と引用の行の確かめ
     {
       const refs = path.join(scripts, '..', 'references');
       const both = (res) => {
         fs.writeFileSync(resultFile, JSON.stringify(res));
-        return [run('check-shape.mjs', [path.join(refs, '利用者の結果.schema.json'), resultFile]), run('check-links.mjs', [path.join(refs, '利用者の結果.つながり.json'), resultFile, repo])];
+        return [run('../../共通/scripts/shared/確かめる.mjs', ['形', path.join(refs, '利用者の結果.schema.json'), resultFile]), run('../../共通/scripts/shared/確かめる.mjs', ['つながり', path.join(refs, '利用者の結果.つながり.json'), resultFile, repo])];
       };
       assert.deepEqual(both(result).map((x) => x.status), [0, 0], '確かめに合う結果は、形も引用の行も 0');
       for (const bad of ['/etc/a.md', 'C:/a.md', '../a.md', 'e2e/secrets/users.env', 'app/.env.local', '\\\\host\\a']) assert.equal(both({ ...result, users: [{ ...u1, path: bad }, u2] })[0].status, 1, `根拠のパス ${bad} は、形の確かめで 1`);
@@ -146,8 +156,8 @@ test('step 3-2 から 7-1 のスクリプトを順に流した動き', { skip: A
     }
 
     // step 4-1: 表示
-    r = run('check-users.mjs', ['--show', tmp]);
-    assert.equal(r.status, 0, '--show は 0');
+    r = show();
+    assert.equal(r.status, 0, `決まり/show-users.sql は 0(${r.stderr})`);
     for (const s of [`書く先: ${target.usersEnv}`, '- users.env: ない(書く)', `- git の除外の e2e/secrets/: ない(${target.excludeFile} に e2e/secrets/ の 1 行を追加する)`, '根拠のファイル: docs/利用者.md', 'パスワードのファイル: docs/利用者.md', '| 名前 | ID | 呼び名 | 根拠の行 | パスワードを見る行 |', '| TEN_A_2 | ten_a | 店長B | 7 | 7 |', '- extra-user: db/seed.sql:1']) assert.ok(r.stdout.includes(s), `step 4-1 の表示が「${s}」を持つ`);
     assert.equal(r.stdout.split('docs/利用者.md').length - 1, 3, 'step 4-1 の表示は、根拠とパスワードのファイルのパスを表の上に 1 回ずつ出し、表の行で繰り返さない(宣言したファイルの行を含めて 3 回)');
 
@@ -156,7 +166,7 @@ test('step 3-2 から 7-1 のスクリプトを順に流した動き', { skip: A
     const listText = fs.readFileSync(listFile, 'utf8');
     assert.ok(!r.stdout.includes('選ばなかったファイル'), '選ばなかったファイルがないときは、件数の行を出さない');
     fs.writeFileSync(listFile, JSON.stringify({ files, notSelected: ['docs/a.md', 'docs/b.md'].map((p) => ({ path: p, bytes: 1, score: 3, reason: '上限を超える' })) }));
-    r = run('check-users.mjs', ['--show', tmp]);
+    r = show();
     assert.ok(r.status === 0 && r.stdout.includes(`読むファイル: ${files.length} 件(選ばなかったファイル: 2 件。上限の 30 件か 300 KB を超えた`), `選ばなかったファイルの件数を出す(${r.stdout})`);
     fs.writeFileSync(listFile, listText);
 
@@ -176,11 +186,11 @@ test('step 3-2 から 7-1 のスクリプトを順に流した動き', { skip: A
     assert.ok(exclude.split('\n').includes('e2e/secrets/'), 'git の除外に e2e/secrets/ の 1 行を追加する');
 
     // step 5-2: 書いたファイルの確かめ
-    r = run('check-written-files.mjs', [tmp, repo]);
+    r = checkWritten(repo);
     assert.equal(r.status, 0, `書いたファイルは確かめに合う(${r.stderr})`);
 
     // step 7-1: 最終出力の確かめ
-    r = spawnSync(process.execPath, [path.join(scripts, 'check-final-outputs.mjs'), skillMd, '.', `アプリのリポジトリのパス=${repo}`, `git の除外のファイルのパス=${target.excludeFile}`, `ツールのフォルダのパス=${path.join(scripts, '..', '.tools')}`], { encoding: 'utf8' });
+    r = finalCheck(undefined, skillMd, '.', `アプリのリポジトリのパス=${repo}`, `git の除外のファイルのパス=${target.excludeFile}`, `ツールのフォルダのパス=${path.join(scripts, '..', '.tools')}`);
     assert.equal(r.status, 0, `最終出力の表のとおり(${r.stderr})`);
 
     // step 6-1: ユーザーがすることの枠
@@ -231,7 +241,7 @@ test('step 3-2 から 7-1 のスクリプトを順に流した動き', { skip: A
     fs.mkdirSync(shop, { recursive: true });
     spawnSync('git', ['init', '-q', mono]);
     for (let i = 0; i < 2; i += 1) assert.equal(run('write-users-env.mjs', [tmp, shop]).status, 0, 'git のルートの下のアプリでも 0');
-    r = run('check-written-files.mjs', [tmp, shop]);
+    r = checkWritten(shop);
     assert.equal(r.status, 0, `git のルートの下のアプリでも、除外に当たる(${r.stderr})`);
     assert.equal(fs.readFileSync(path.join(mono, '.git', 'info', 'exclude'), 'utf8').split('\n').filter((l) => l.endsWith('e2e/secrets/')).length, 1, '除外の行は 1 つだけ');
 

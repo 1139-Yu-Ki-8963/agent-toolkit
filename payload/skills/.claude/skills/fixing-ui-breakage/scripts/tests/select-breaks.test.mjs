@@ -1,17 +1,18 @@
 #!/usr/bin/env node
-// 目的: select-breaks.mjs が、返事の番号、候補、直さない理由を読み、直す指摘、直さない指摘、人が決める件に分けるかを確かめる
+// 目的: 決まり/e2eを動かす.json の行 select-breaks が、返事の番号、候補、直さない理由を読み、直す指摘、直さない指摘、人が決める件に分けるかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ../select-breaks.mjs、sample-project.mjs、.tools/node_modules の Ajv 一式
+// 読むもの: 決まり/e2eを動かす.json の行 select-breaks、sample-project.mjs、.tools/node_modules の Ajv 一式
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
-import replies from '../parse-reply.js';
+import replies from '../../../共通/scripts/parse-reply.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { project } from './sample-project.mjs';
-import { parseReply } from '../select-breaks.mjs';
+const parseReply = (s, fixCount) => replies.parseBreakReply(s, fixCount, '');
 
 test('返事の文を、直す番号、選んだ候補、直さない番号と理由に分ける', () => {
   const read = (s) => { const r = parseReply(s, 9); return { fix: [...r.fix], skip: [...r.skip], chosen: r.chosen, all: r.all }; };

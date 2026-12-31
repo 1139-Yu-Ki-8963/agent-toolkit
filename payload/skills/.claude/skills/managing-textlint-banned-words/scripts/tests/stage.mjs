@@ -45,11 +45,20 @@ export function makeStage() {
   fs.mkdirSync(path.join(root, 'work'));
   fs.mkdirSync(path.join(root, 'tmp'));
   // リンクを通したパスで実行しても動くかを、すべてのテストで確かめる
-  fs.symlinkSync(SKILL, path.join(root, 'link'), 'junction');
-  const call = (script, args) => spawnSync(process.execPath, [path.join(root, 'link', 'scripts', `${script}.mjs`), ...args], { cwd: path.join(root, 'work'), encoding: 'utf8' });
+  // スキルのフォルダへのリンクから ../../共通 をたどると、字の計算でリンクの隣になるので、スキルの置き場ごとリンクする
+  fs.symlinkSync(path.join(SKILL, '..'), path.join(root, 'link'), 'junction');
+  const link = path.join(root, 'link', 'managing-textlint-banned-words');
+  // NODE_PATH を引き継ぐと、偽の kuromojin を消しても、PC に入っている kuromojin が読まれるので、空にする
+  const call = (script, args) => spawnSync(process.execPath, [path.join(link, 'scripts', `${script}.mjs`), ...args], { cwd: path.join(root, 'work'), encoding: 'utf8', env: { ...process.env, NODE_PATH: '' } });
+  const rule = (...args) => call('shared/書き出す', [...args, `一時:=${path.join(root, 'tmp')}`, `ツール:=${path.join(root, 'skill', '.tools')}`]);
   return {
     root, put, call,
-    run: (script) => call(script, [path.join(root, 'tmp'), path.join(root, 'skill', '.tools')]),
+    // 道具を動かす決まり(決まり/分ける.sql、決まり/試験する.sql、決まり/書いたあと.sql)
+    run: (action) => rule(`決まり/${action}.sql`, '--事実', '道具を動かす.mjs', `動作:=${action}`),
+    current: () => rule('決まり/read-current.sql'),
+    confirm: () => rule('決まり/compose-confirmation.sql'),
+    propose: () => rule('決まり/案.sql'),
+    list: () => rule('決まり/show-list.sql'),
     read: (name) => JSON.parse(fs.readFileSync(path.join(root, name), 'utf8')),
     exists: (name) => fs.existsSync(path.join(root, name)),
   };

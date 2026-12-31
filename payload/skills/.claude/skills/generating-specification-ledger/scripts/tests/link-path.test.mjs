@@ -4,12 +4,13 @@
 // 読むもの: ../ のスクリプト
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
-import { SCRIPTS } from './pipeline-helper.mjs';
+import { ACTIONS, SCRIPTS } from './pipeline-helper.mjs';
 import { tmpDir } from './ledger-fixture.mjs';
 
 test('リンク越しに実行しても、引数の誤りで止まる', () => {
@@ -17,13 +18,11 @@ test('リンク越しに実行しても、引数の誤りで止まる', () => {
   try {
     const link = path.join(tmp, 'skill');
     fs.symlinkSync(path.join(SCRIPTS, '..'), link, 'dir');
-    // 部品は、直接実行しても何もせず、素通りとの違いを確かめられないため、main を持つスクリプト(末尾の行が guard(main) のもの)だけを選ぶ
-    const names = fs.readdirSync(SCRIPTS).filter((f) => f.endsWith('.mjs') && /if \(isMain\(import\.meta\.url\)\) guard\(main\);/.test(fs.readFileSync(path.join(SCRIPTS, f), 'utf8')));
-    assert.ok(names.includes('write-ledger.mjs') && names.includes('check-written-ledger.mjs'));
-    for (const name of names) {
-      const r = spawnSync(process.execPath, [path.join(link, 'scripts', name)], { encoding: 'utf8' });
-      assert.equal(r.status, 2, `${name} の終了コード`);
-      assert.match(r.stderr, /理由: /, name);
+    // 動作の名前を受ける 1 本を、動作ごとに、引数なしで呼ぶ
+    for (const action of ACTIONS) {
+      const r = spawnSync(process.execPath, [path.join(link, 'scripts', '仕様台帳.mjs'), action], { encoding: 'utf8' });
+      assert.equal(r.status, 2, `${action} の終了コード`);
+      assert.match(r.stderr, /理由: /, action);
     }
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });

@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // 目的: make-sample.mjs が、決まりの区分(一致、内容が違う、詳細設計に無い、基本設計に無い、確かめられない)を 1 件以上ずつ持つ見本を書き、2 回流して同じ中身になり、引数がないときに終了コード 2 で止まることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の make-sample.mjs と render-html.js
+// 読むもの: 1 つ上の make-sample.mjs と assets/突き合わせの結果.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

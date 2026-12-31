@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格、1 は不合格あり
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const assert = require('assert');
 const fs = require('fs');
 const http = require('http');
@@ -105,7 +106,7 @@ function place() { const base = path.join(root, 'c' + (seq++)); const work = pat
     await ok('make-values.js', [path.join(c.tmp, 'items.json'), path.join(c.tmp, 'values.json')], c.work);
     write(c.tmp, 'switch.json', { edits: [{ file: 'app/index.html', line: html.split('\n').findIndex((l) => l.includes('data/members.js')) + 1, quote: '<script src="data/members.js"></script>' }] });
     await ok('make-switch.js', ['--tmp', c.tmp], c.work);
-    await ok('write-switch-files.js', ['--tmp', c.tmp, '--overwrite'], c.work);
+    await ok('../../共通/scripts/shared/書き出す.mjs', ['決まり/write-switch-files.sql', 'tmp:=' + c.tmp, 'compare=' + path.join(c.tmp, 'compare.json'), 'overwrite:=yes'], c.work);
     assert.match(await ok('measure-screen.js', ['--tmp', c.tmp, '--from', 'start'], c.work), /測った/);
     const { file, list } = writeList(c, whereOf('app/index.html', html));
     const first = list.runs[0].results;
@@ -132,7 +133,7 @@ function place() { const base = path.join(root, 'c' + (seq++)); const work = pat
     const line = html.split('\n').indexOf('window.MEMBERS = [') + 1;
     write(c.tmp, 'switch.json', { edits: [{ file: 'index.html', line, quote: 'window.MEMBERS = [' }] });
     await ok('make-switch.js', ['--tmp', c.tmp], c.work);
-    await ok('write-switch-files.js', ['--tmp', c.tmp, '--overwrite'], c.work);
+    await ok('../../共通/scripts/shared/書き出す.mjs', ['決まり/write-switch-files.sql', 'tmp:=' + c.tmp, 'compare=' + path.join(c.tmp, 'compare.json'), 'overwrite:=yes'], c.work);
     await ok('measure-screen.js', ['--tmp', c.tmp, '--from', 'start'], c.work);
     const { file } = writeList(c, whereOf('index.html', html));
     edit(page, [FIX, ['<style>\n', '<style>\n/* 見本の注 */\n']]);
@@ -190,7 +191,7 @@ function place() { const base = path.join(root, 'c' + (seq++)); const work = pat
     write(c.tmp, 'kit.json', { screenPath: { value: '/clients', evidence: EV('info/準備情報.json', 2, '"url": "/clients"') }, authState: { value: '管理者', evidence: EV('lib/users.mjs', 2, 'export function userFor') }, filter: { inputSelector: '#q', submit: 'enter', buttonSelector: 'ない', evidence: EV('client.html', 1, '<input id="q">') }, readyCheck: { waitFor: 'visible', selector: '#rows tr', evidence: EV('client.html', 2, '<tbody id="rows">') } });
     write(c.tmp, 'kit-db.json', { service: { name: 'db', evidence: EV('e2e.config.ts', 5, 'services: { db }') }, child: { table: 'clients', primaryKey: 'id', unique: [], evidence: EV('client.html', 3, 'CREATE TABLE clients') }, parent: 'ない', login: { column: 'owner_id', value: 90417, evidence: EV('client.html', 4, 'clients.owner_id = $1'), valueEvidence: EV('seed.sql', 2, 'VALUES (90417,') }, filterColumn: { table: 'clients', column: 'name', evidence: EV('client.html', 5, 'clients.name LIKE $2') } });
     await ok('make-db-tests.js', ['--tmp', c.tmp, '--kit', kit], c.work);
-    await ok('read-normal-row.js', ['--tmp', c.tmp], c.work);
+    await ok('run-db-test.js', ['--step', 'normal-row', '--tmp', c.tmp], c.work);
     write(c.tmp, 'items.json', { items: ITEMS, normal: { name: '見本 花子', role: '見本の係' } });
     await ok('make-values.js', [path.join(c.tmp, 'items.json'), path.join(c.tmp, 'values.json')], c.work);
     await ok('make-db-tests.js', ['--tmp', c.tmp, '--kit', kit], c.work);

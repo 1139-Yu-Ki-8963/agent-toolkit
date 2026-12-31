@@ -40,7 +40,7 @@ export function project({ design = null, reply }) {
     app, tmp, listPath, put, run,
     page: path.join(app, 'src', 'list.html'),
     json: (name) => JSON.parse(fs.readFileSync(path.join(tmp, `${name}.json`), 'utf8')),
-    select: (...more) => run('select-breaks.mjs', listPath, tmp, ...more),
+    select: (...more) => run('../../共通/scripts/shared/e2eを動かす.mjs', 'select-breaks', listPath, tmp, ...more),
     form: (v) => put(path.join(tmp, '直しの記入.json'), v),
     close: () => fs.rmSync(root, { recursive: true, force: true }),
   };

@@ -4,6 +4,7 @@
 // 読むもの: 1 つ上の settle-photo-check.mjs、sarif-findings.js と、同じフォルダの sarif-fixture.js と、.tools/node_modules の Ajv 一式(ajv-skip.mjs が、あるかを見る)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -11,15 +12,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { createRequire } from 'node:module';
-import { decideRevert, settle } from '../settle-photo-check.mjs';
+import { decideRevert, settle } from '../../../共通/scripts/settle-photo-check.mjs';
 
 const require = createRequire(import.meta.url);
-const { legacyItem, toSarif } = require('./sarif-fixture.js');
-const { identitiesOf } = require('../sarif-findings.js');
+const { legacyItem, toSarif } = require('../../../共通/scripts/tests/sarif-fixture.js');
+const { identitiesOf } = require('../../../共通/scripts/sarif-findings.js');
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'settle-photo-check.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/settle-photo-check.mjs');
 const base = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'settle-photo-check-'));
 after(() => fs.rmSync(base, { recursive: true, force: true }));
 const w = (f, text) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };

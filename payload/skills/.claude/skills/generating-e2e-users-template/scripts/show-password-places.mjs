@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 // 目的: 実行している環境(Windows、WSL、macOS、xdg-open がある画面のある Linux、画面か xdg-open のない環境)を見分けて、ユーザーがすることの表示(「━━ ここから、あなたがすること ━━」の枠)を作る。枠は、users.env とパスワードが書いてあるファイルを、ユーザーのパソコンで決まっているアプリで開くコマンドと、利用者ごとの「users.env の行 ↔ 見る行の番号」の表と、書いたパスワードを AI に読ませないための設定の案内を持つ。パスワードがリポジトリにない利用者は、管理者に確かめるように出す。
 // 引数: "<一時フォルダのパス>" "<アプリのリポジトリのパス>" [--platform <windows|wsl|mac|linux-gui|none>](--platform がないときは、実行している環境から決める)
-// 読むもの: <一時フォルダのパス>/利用者の一覧.json と 書いた結果.json、開くファイルがあるか(中身は開かない)。Linux では /proc/version(WSL かを見分けるため)と、環境変数 PATH のフォルダに xdg-open があるか。WSL では wslpath -w の出力。形のファイル references/利用者の一覧.schema.json、references/書いた結果.schema.json と、load-ajv.mjs が読む Ajv 一式
+// 読むもの: <一時フォルダのパス>/利用者の一覧.json と 書いた結果.json、開くファイルがあるか(中身は開かない)。Linux では /proc/version(WSL かを見分けるため)と、環境変数 PATH のフォルダに xdg-open があるか。WSL では wslpath -w の出力。形のファイル references/利用者の一覧.schema.json、references/書いた結果.schema.json と、確かめる.mjs が読む Ajv 一式
 // 書くもの: なし(標準出力に表示を出す)
 // 終了コード: 0 は表示を出した。2 は呼び出しの誤りか、一覧を読めない。一時フォルダの JSON が形に合わないか、形を確かめられないときも 2
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-import { readShaped, stopOnShapeError } from './shape-guard.mjs';
-import { LIST_FILE } from './check-users.mjs';
-import { WRITTEN_FILE, linesOf } from './write-users-env.mjs';
+import { handOver } from './list-account-files.mjs';
+import { LIST_FILE, WRITTEN_FILE, linesOf } from './write-users-env.mjs';
+import { 止まる文 } from '../../共通/scripts/shared/止まる文.mjs';
+import { 直接か } from '../../共通/scripts/shared/動作を選ぶ.mjs';
 
 // 書いたパスワードを AI に読ませないための、ユーザーの環境の設定の案内。パスワードを書く前に読めるように、枠の中に出す
 const READ_GUARD = [
@@ -89,16 +89,15 @@ export function placesText(list, written, repo, platform, toWindows) {
 }
 
 // リンクを通ったパスで直接実行しても動くように、実体のパスで比べる
-if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (直接か(import.meta.url)) {
   const args = process.argv.slice(2);
   const p = args.indexOf('--platform');
   const platform = p >= 0 ? args[p + 1] : detectPlatform();
   const [tmp, repo, ...extra] = p >= 0 ? [...args.slice(0, p), ...args.slice(p + 2)] : args;
   if (!tmp || !repo || extra.length > 0 || !PLATFORMS.includes(platform)) {
-    console.error(`理由: 引数が、node scripts/show-password-places.mjs "<一時フォルダのパス>" "<アプリのリポジトリのパス>" [--platform <${PLATFORMS.join('|')}>] の形でない。`);
-    console.error('ユーザーが次にすること: 引数を直して、もう一度実行する。');
+    console.error(止まる文(`引数が、node scripts/show-password-places.mjs "<一時フォルダのパス>" "<アプリのリポジトリのパス>" [--platform <${PLATFORMS.join('|')}>] の形でない。`, '引数を直して、もう一度実行する。'));
     process.exit(2);
   }
-  const [list, written] = stopOnShapeError(() => [LIST_FILE, WRITTEN_FILE].map((f) => readShaped(path.join(tmp, f))));
+  const [list, written] = handOver([LIST_FILE, WRITTEN_FILE].map((f) => path.join(tmp, f)));
   process.stdout.write(placesText(list, written, repo, platform));
 }

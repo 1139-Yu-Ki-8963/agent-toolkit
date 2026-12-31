@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<style>
+{{{soCss}}}{{{layout}}}{{#screen}}{{{css}}}{{/screen}}</style>
+<script>
+{{{themeJs}}}</script>
+</head>
+<body>
+<main>
+<h1>{{title}}</h1>
+<p class="so-sub">利用者: {{user}}。幅: {{widths}}。2px 以上をずれ、1px を超えて 2px 未満を参考とする。</p>
+<ul class="al-counts">{{#counts}}<li><span class="so-tag{{{cls}}}">{{{k}}} {{v}} 件{{{more}}}</span></li>{{/counts}}</ul>
+<section id="select">
+<h2>直すずれを選ぶ</h2>
+{{#openAny}}<p>直すずれにチェックを入れ、下の「チャットに貼る文をコピー」で作った文を、チャットに貼ってください。</p>
+{{#screen}}{{{html}}}{{/screen}}{{/openAny}}{{^openAny}}<p>{{#again}}残ったずれはありません。{{/again}}{{^again}}基準の線から 2px 以上離れた項目は、見つかりませんでした。{{/again}}</p>{{/openAny}}
+</section>
+{{#again}}<section id="gone">
+<h2>なくなったずれ</h2>
+{{#goneAny}}<ul>{{#gone}}<li>{{.}}</li>{{/gone}}</ul>{{/goneAny}}{{^goneAny}}<p>なし</p>{{/goneAny}}
+</section>
+{{/again}}<section id="notes">
+<h2>参考(1px を超えて 2px 未満)</h2>
+{{#notesAny}}<ul>{{#notes}}<li>{{.}}</li>{{/notes}}</ul>{{/notesAny}}{{^notesAny}}<p>なし</p>{{/notesAny}}
+</section>
+<section id="unseen">
+<h2>確かめていない状態</h2>
+{{#unseenAny}}<ul>{{#unseen}}<li>{{.}}</li>{{/unseen}}</ul>{{/unseenAny}}{{^unseenAny}}<p>なし</p>{{/unseenAny}}
+</section>{{#staleAny}}
+<section id="stale">
+<h2>消した「直さない」の記録</h2>
+<p>今回の計測で見つからなくなったので、直さないと決めたずれの一覧から消しました。</p>
+<ul>{{#stale}}<li>{{.}}</li>{{/stale}}</ul>
+</section>{{/staleAny}}
+</main>
+{{#openAny}}<script>
+{{#screen}}{{{js}}}{{/screen}}
+</script>
+{{/openAny}}</body>
+</html>

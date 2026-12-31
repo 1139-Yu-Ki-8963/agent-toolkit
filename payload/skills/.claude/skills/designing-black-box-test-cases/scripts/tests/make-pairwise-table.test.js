@@ -1,19 +1,22 @@
 #!/usr/bin/env node
-// 目的: make-pairwise-table.js のテスト。
+// 目的: 決まり/組み合わせの表.sql のテスト。
 // 引数: なし
-// 読むもの: ../make-pairwise-table.js
+// 読むもの: ../決まり/組み合わせの表.sql
 // 書くもの: 一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて成功。0 でないときは失敗
 // 流し方: node scripts/tests/make-pairwise-table.test.js
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const SCRIPT = path.join(__dirname, '..', 'make-pairwise-table.js');
-const run = (...args) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8' });
+const SCRIPT = path.join(__dirname, '..', '../../共通/scripts/shared', '書き出す.mjs');
+// 因子と水準の JSON の字は 元:= で、ファイルは 入力= で渡す
+const values = args => (args[0] === '--input-file' ? ['入力=' + args[1]] : args.map(a => '元:=' + a));
+const run = (...args) => spawnSync(process.execPath, [SCRIPT, '決まり/組み合わせの表.sql', ...values(args)], { encoding: 'utf8' });
 const rowsOf = out => out.split('\n').filter(l => /^\| \d+ \|/.test(l)).map(l => l.split('|').slice(2, -1).map(s => s.trim()));
 let n = 0;
 function test(name, fn) { fn(); n++; console.log('成功: ' + name); }

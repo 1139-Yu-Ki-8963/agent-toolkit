@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: render-page.mjs が、同じ設定から同じ HTML を作り、章と見本の順、エスケープ、リンクの形、入力欄を持つかを確かめる
+// 目的: render-page.sql が、同じ設定から同じ HTML を作り、章と見本の順、エスケープ、リンクの形、入力欄を持つかを確かめる
 // 引数: なし
-// 読むもの: ../render-page.mjs、assets/ の page-template.html と skill-output.css と skill-output-theme.js
+// 読むもの: ../決まり/render-page.sql、assets/ の page-template.html と skill-output.css と skill-output-theme.js
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -11,14 +12,14 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import test, { after } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
-import { makeKit, run, runByLink } from './kit.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
+import { makeKit, RENDER, renderArgs, run, runByLink } from './kit.mjs';
 
 const kit = AJV_SKIP ? null : makeKit();
 after(() => kit?.remove());
 const make = (name, change) => {
   const out = path.join(kit.tmp, name);
-  const r = run('render-page.mjs', [kit.config(change), kit.dir, out]);
+  const r = run(RENDER, renderArgs([kit.config(change), kit.dir, out]));
   return { r, out, html: r.status === 0 ? fs.readFileSync(out, 'utf8') : null };
 };
 
@@ -121,7 +122,7 @@ test('入力欄は、選べる値があるときは切り替え、ないとき�
 });
 
 test('共通の CSS と切り替えのボタンの JS を <head> に持ち、ひな形の CSS は色と文字の値を変数で書く', { skip: AJV_SKIP }, () => {
-  const asset = (name) => fs.readFileSync(fileURLToPath(new URL(`../../assets/${name}`, import.meta.url)), 'utf8');
+  const asset = (name) => fs.readFileSync(fileURLToPath(new URL(name === 'page-template.html' ? `../../assets/${name}` : `../../../共通/assets/${name}`, import.meta.url)), 'utf8');
   const head = make('t.html').html.split('</head>')[0];
   assert.ok(head.includes(`<style>\n${asset('skill-output.css').trimEnd()}`));
   assert.ok(head.includes(`<script>\n${asset('skill-output-theme.js').trimEnd()}\n</script>`));
@@ -142,7 +143,7 @@ const page = (type) => {
   const other = makeKit(type);
   try {
     const out = path.join(other.tmp, 'page.html');
-    const r = run('render-page.mjs', [other.config(), other.dir, out]);
+    const r = run(RENDER, renderArgs([other.config(), other.dir, out]));
     assert.equal(r.status, 0, r.stderr);
     const html = fs.readFileSync(out, 'utf8');
     // CSS と JS にも部品の名前があるので、本文だけを見る
@@ -177,15 +178,15 @@ test('種類の混ざった一式は、列のない見本、4 章の注意事項
 });
 
 test('引数が足りないときは 2', () => {
-  assert.equal(run('render-page.mjs', []).status, 2);
+  assert.equal(run(RENDER, renderArgs([])).status, 2);
 });
 
 test('Ajv がないときは、理由と次にすることを 2 行で出し、設定の外れにしない', () => {
   const dir = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'handover-noajv-'));
   try {
     fs.writeFileSync(path.join(dir, 'config.json'), '{}');
-    const script = fileURLToPath(new URL('../render-page.mjs', import.meta.url));
-    const r = spawnSync(process.execPath, [script, path.join(dir, 'config.json'), dir, path.join(dir, 'out.html')], { encoding: 'utf8', env: { ...process.env, SKILL_DATA_CHECK_TOOLS: dir } });
+    const script = fileURLToPath(new URL(`../${RENDER}`, import.meta.url));
+    const r = spawnSync(process.execPath, [script, ...renderArgs([path.join(dir, 'config.json'), dir, path.join(dir, 'out.html')])], { encoding: 'utf8', env: { ...process.env, SKILL_DATA_CHECK_TOOLS: dir } });
     assert.equal(r.status, 1);
     // 2 つの文が、別の行の頭から始まることを見る
     assert.match(r.stderr, /^理由: .*Ajv/m);
@@ -197,7 +198,7 @@ test('Ajv がないときは、理由と次にすることを 2 行で出し、�
 });
 
 test('リンクを通して実行しても、引数を確かめる', () => {
-  const r = runByLink('render-page.mjs', []);
+  const r = runByLink(RENDER, renderArgs([]));
   assert.equal(r.status, 2, r.stdout + r.stderr);
   // 前に別の文が出ても見つかるように、行の頭で探す
   assert.match(r.stderr, /^理由: /m);
@@ -205,7 +206,7 @@ test('リンクを通して実行しても、引数を確かめる', () => {
 
 test('書けないときと、assets/ を読めないときは、原因ごとの直し方を出す', { skip: AJV_SKIP }, () => {
   const out = path.join(kit.tmp, 'ないフォルダ', 'x.html');
-  const unwritten = run('render-page.mjs', [kit.config(), kit.dir, out]);
+  const unwritten = run(RENDER, renderArgs([kit.config(), kit.dir, out]));
   assert.equal(unwritten.status, 1);
   assert.ok(unwritten.stderr.includes(`${out} に書けるか`), unwritten.stderr);
   const copy = path.join(kit.tmp, 'スキルの写し');
@@ -213,7 +214,7 @@ test('書けないときと、assets/ を読めないときは、原因ごとの
   for (const name of ['scripts', 'references', 'assets']) fs.cpSync(path.join(skill, name), path.join(copy, name), { recursive: true });
   fs.rmSync(path.join(copy, 'assets', 'page-template.html'));
   const tools = process.env.SKILL_DATA_CHECK_TOOLS || path.join(skill, '.tools');
-  const unread = spawnSync(process.execPath, [path.join(copy, 'scripts', 'render-page.mjs'), kit.config(), kit.dir, path.join(kit.tmp, 'y.html')], { encoding: 'utf8', env: { ...process.env, SKILL_DATA_CHECK_TOOLS: tools } });
+  const unread = spawnSync(process.execPath, [path.join(copy, 'scripts', RENDER), ...renderArgs([kit.config(), kit.dir, path.join(kit.tmp, 'y.html')])], { encoding: 'utf8', env: { ...process.env, SKILL_DATA_CHECK_TOOLS: tools } });
   assert.equal(unread.status, 1);
   assert.ok(unread.stderr.includes('assets/ のファイルを読めるか') && !unread.stderr.includes('に書けるか'), unread.stderr);
 });

@@ -4,6 +4,7 @@
 // 読むもの: テスト対象のスクリプト
 // 書くもの: 一時フォルダだけ
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -12,11 +13,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'find-definition.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', '書き出す.mjs');
 
 test('使う定義のパスの決まり方と終了コード', () => {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'find-definition-')));
-  const find = (...args) => spawnSync(process.execPath, [script, ...args], { cwd: dir, encoding: 'utf8' });
+  const find = (action, file) => spawnSync(process.execPath, [script, '決まり/find-definition.sql', `すること:=${action}`, `定義:=${file}`], { cwd: dir, encoding: 'utf8' });
   const name = '入力の定義.json';
   const put = (p) => { fs.mkdirSync(path.join(dir, path.dirname(p)), { recursive: true }); fs.writeFileSync(path.join(dir, p), '{}'); };
   try {

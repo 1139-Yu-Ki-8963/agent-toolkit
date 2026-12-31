@@ -7,13 +7,14 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { SCREEN_NAME } from './field-names.mjs';
-import { reasonLines } from './shape-errors.mjs';
+import { SCREEN_NAME } from './definition.mjs';
+import { reasonLines } from './definition.mjs';
 import { reportText, run } from './run.mjs';
+import { 止まる文 } from '../../共通/scripts/shared/止まる文.mjs';
 
 const dir = process.argv[2];
 if (!dir) {
-  console.error('理由: 見本のフォルダの引数が無い\nユーザーが次にすること: 見本のフォルダのパスを添えて実行する');
+  console.error(止まる文('見本のフォルダの引数が無い', '見本のフォルダのパスを添えて実行する'));
   process.exit(2);
 }
 const def = '入力の定義.json';

@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: decide-majority.mjs が、判定者の返り値の表から件ごとの多数を決め、「数えない」と「決まらない」を分け、同数の件を判定者の人数で「判定者を 1 人追加する」か「判定が割れたまま」にし、形の違う返り値を断るかを確かめる
+// 目的: 決まり/多数を決める.sql が、判定者の返り値の表から件ごとの多数を決め、「数えない」と「決まらない」を分け、同数の件を判定者の人数で「判定者を 1 人追加する」か「判定が割れたまま」にし、形の違う返り値を断るかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の decide-majority.mjs
+// 読むもの: このテストの 1 つ上の 決まり/多数を決める.sql と shared/書き出す.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -12,7 +13,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'decide-majority.mjs');
+const scripts = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'decide-majority-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 let n = 0;
@@ -20,7 +21,8 @@ let n = 0;
 const file = (text) => { const p = path.join(tmp, `判定者-${++n}.md`); fs.writeFileSync(p, text); return p; };
 // 列 ID(か ファイル)、答え、根拠の表を作る。rows は [件, 答え, 根拠] の配列。
 const table = (key, rows) => `| ${key} | 答え | 根拠 |\n|---|---|---|\n${rows.map((r) => `| ${r.join(' | ')} |`).join('\n')}\n`;
-const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+// 呼び方: 判定:=<url か bug> と、返り値<番号>:=<ファイル>
+const run = (mode, ...files) => spawnSync(process.execPath, [path.join(scripts, '../../共通/scripts/shared', '書き出す.mjs'), path.join(scripts, '決まり/多数を決める.sql'), '--伏せる', 'read-masked.mjs:maskText', `判定:=${mode}`, ...files.map((f, i) => `返り値${i + 1}:=${f}`)], { encoding: 'utf8' });
 
 // 例 1(注文の一覧と詳細。アプリの不具合の判定)。
 test('判定者 2 人で多数が決まった件と同数の件を分け、同数の件は「判定者を 1 人追加する」にし、終了コード 1 で終わる', () => {
@@ -102,7 +104,7 @@ test('表の形が違う返り値と、判定者の間で件が食い違う返�
   const wrong = run('bug', ok, urlCols);
   assert.equal(wrong.status, 2);
   // 列の名前が違う返り値の誤りが、直し方を添えて出ることを確かめる
-  assert.match(wrong.stderr, /判定者 2 の返り値 .* に、列が ID、答え、根拠の 3 列の表がない。直し方: /);
+  assert.match(wrong.stderr, /判定者 2 の返り値 .* に、列が ID、答え、根拠の 3 列の表がない\)。\nユーザーが次にすること: .*直し方: /);
   const other = file(table('ID', [['TC-002', 'はい', 'a.ts:1']]));
   const differ = run('bug', ok, other);
   assert.equal(differ.status, 2);
@@ -111,7 +113,7 @@ test('表の形が違う返り値と、判定者の間で件が食い違う返�
   // 中止の表示に写す 2 行を、bug の文で、誤りの 1 行を括弧に入れて出す。
   assert.match(differ.stderr, /^理由: 判定者の返り値が決めた形と違うか、判定者の間で行の ID が食い違う\(判定者 2 の返り値の ID が、判定者 1 と食い違う\(ない: TC-001。多い: TC-002\)\)。$/m);
   // 「ユーザーが次にすること: 」の行が、サブエージェントの返り値を確かめる指示を持つことを確かめる
-  assert.match(differ.stderr, /^ユーザーが次にすること: サブエージェントを起動するツールが最終の報告を返すかを確かめてから、もう一度依頼する。$/m);
+  assert.match(differ.stderr, /^ユーザーが次にすること: サブエージェントを起動するツールが最終の報告を返すかを確かめてから、もう一度依頼する。直し方: 判定者に同じ委任の指示文を渡したかと、返り値がすべての件の行を持つかを確かめる$/m);
   // url のときは、url の文の理由にする。
   const urlWrong = run('url', urlCols, ok);
   assert.equal(urlWrong.status, 2);

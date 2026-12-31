@@ -1,17 +1,18 @@
 #!/usr/bin/env node
-// 目的: screen.mjs の HTML が、定義の中身で壊れず、外のファイルを読まないかを確かめる
+// 目的: run.mjs の画面の HTML が、定義の中身で壊れず、外のファイルを読まないかを確かめる
 // 引数: なし
 // 読むもの: テスト対象のスクリプトと assets のファイル
 // 書くもの: なし
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createDefinition } from '../definition.mjs';
-import { F } from '../field-names.mjs';
-import { renderScreen } from '../screen.mjs';
+import { F } from '../definition.mjs';
+import { renderScreen } from '../run.mjs';
 
 const SKILL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (p) => fs.readFileSync(p, 'utf8');

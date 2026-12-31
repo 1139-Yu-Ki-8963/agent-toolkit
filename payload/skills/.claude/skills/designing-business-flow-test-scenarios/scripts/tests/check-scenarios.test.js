@@ -5,16 +5,16 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { validateScenarios } = require('../check-scenarios.js');
+const { validateScenarios } = require('./シナリオの決まりの呼び方.js');
 
 const skill = path.join(__dirname, '..', '..');
-const script = path.join(skill, 'scripts', 'check-scenarios.js');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-scenarios-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const base = () => JSON.parse(fs.readFileSync(path.join(skill, 'scripts', 'tests', '受注の見本', 'シナリオ-結合.json'), 'utf8'));
@@ -48,7 +48,7 @@ test('× の行に当たる足りない箇所がないとき、または理由�
 });
 
 test('CLI: 見本は終了コード 0、外れは 1、引数の誤りは 2', () => {
-  const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+  const run = (...a) => require('./シナリオの決まりの呼び方.js').run(a);
   const good = path.join(skill, 'scripts', 'tests', '受注の見本', 'シナリオ-結合.json');
   assert.equal(run(good, '--root', skill).status, 0);
   const o = base(); o['シナリオ'][0]['出典'] = [];

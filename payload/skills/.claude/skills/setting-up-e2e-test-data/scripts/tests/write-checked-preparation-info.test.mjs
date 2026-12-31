@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: write-checked-preparation-info.mjs が、下書きが形に合わないときは 1 で何も書かず、合うときは違う書く先だけを書き、verified が通れば 0(工程を渡さないときは verified に「-」を渡す)、--after-try-fix で 5、verified が通らなければ 6、作れないときは 2 と「理由: 」の行で終わるかを確かめる
+// 目的: build-preparation-info.mjs --checked が、下書きが形に合わないときは 1 で何も書かず、合うときは違う書く先だけを書き、verified が通れば 0(工程を渡さないときは verified に「-」を渡す)、--after-try-fix で 5、verified が通らなければ 6、作れないときは 2 と「理由: 」の行で終わるかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の write-checked-preparation-info.mjs、assets/準備情報.json(形に合う準備情報の見本)
-// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(偽の build-preparation-info と check-e2e-setup、e2e のフォルダ。終わる前に消す)
+// 読むもの: 1 つ上の build-preparation-info.mjs --checked、assets/準備情報.json(形に合う準備情報の見本)
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(偽の build-preparation-info と準備の検査、e2e のフォルダ。終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -12,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'write-checked-preparation-info.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/build-preparation-info.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-checked-preparation-info-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const e2e = path.join(tmp, 'e2e');
@@ -35,7 +36,7 @@ fs.writeFileSync(builder, [
   'const e2e = a[0]; fs.mkdirSync(path.join(e2e, "reports"), { recursive: true });',
   'fs.writeFileSync(path.join(e2e, "reports/準備情報.html"), "<html>" + fs.readFileSync(path.join(e2e, "info/準備情報.json"), "utf8"));',
 ].join('\n'));
-// 偽の check-e2e-setup: verified の引数を印に残し、FAKE_VERIFIED_FAIL なら 1、FAKE_VERIFIED_BROKEN なら 2。
+// 偽の準備の検査: verified の引数を印に残し、FAKE_VERIFIED_FAIL なら 1、FAKE_VERIFIED_BROKEN なら 2。
 const checker = path.join(tmp, 'checker.cjs');
 fs.writeFileSync(checker, [
   'require("fs").writeFileSync(require("path").join(process.env.FAKE_LOG), process.argv.slice(3).join(" ") + "|" + process.cwd());',
@@ -44,10 +45,10 @@ fs.writeFileSync(checker, [
   'console.log("問題なし: verified");',
 ].join('\n'));
 // 書いた準備情報は形で確かめられるので、下書きと今のファイルは、形に合う見本から作る
-const sample = JSON.parse(fs.readFileSync(path.join(path.dirname(script), '..', 'assets', '準備情報.json'), 'utf8'));
+const sample = JSON.parse(fs.readFileSync(path.join(path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), '..', 'assets', '準備情報.json'), 'utf8'));
 const withTime = (t) => JSON.stringify({ ...sample, meta: { ...sample.meta, resultsAt: t } });
 const log = path.join(tmp, 'log.txt');
-const run = (args, env = {}) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env: { ...process.env, PREP_INFO_BUILDER: builder, E2E_SETUP_CHECKER: checker, FAKE_LOG: log, ...env } });
+const run = (args, env = {}) => spawnSync(process.execPath, [script, '--checked', ...args], { encoding: 'utf8', env: { ...process.env, PREP_INFO_BUILDER: builder, E2E_SETUP_CHECKER: checker, FAKE_LOG: log, ...env } });
 const fresh = (current) => {
   fs.rmSync(e2e, { recursive: true, force: true });
   fs.mkdirSync(path.join(e2e, 'info'), { recursive: true });

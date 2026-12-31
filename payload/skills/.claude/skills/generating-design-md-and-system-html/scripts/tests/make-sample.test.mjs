@@ -1,17 +1,18 @@
 #!/usr/bin/env node
 // 目的: make-sample.mjs が、見本のフォルダに、架空のプロジェクトと決定の記録と DESIGN.md とデザインシステムの HTML を、日時と乱数なしで同じ中身に書くことと、引数の誤りで終了コード 2 を返すことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の make-sample.mjs と check-html.mjs
+// 読むもの: 1 つ上の make-sample.mjs と 決まり/check-html.sql
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkHtml } from '../check-html.mjs';
+import { checkHtml } from './html-points.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const S = path.join(HERE, '..', 'make-sample.mjs');

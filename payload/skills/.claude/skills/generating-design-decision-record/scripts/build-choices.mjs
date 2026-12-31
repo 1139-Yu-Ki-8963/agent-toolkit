@@ -1,24 +1,30 @@
 #!/usr/bin/env node
 // 目的: step 5-1 で、画面の見た目の現状調査結果、ルールの文書の決まりの取り出しの結果、既にある決定の記録から、決定の候補.json と 画面の見た目の現状調査結果の場所.json(どちらも一時フォルダに書く)と、人が値の正本、部品の作り(画面の測定を持つ結果では、部品の使いみちごとの画面に出た見た目も)、文の振り分けを選び、決まりの対象が分からない文に決まりの対象を書き入れて、チャットに貼る文を作る 1 ファイルの HTML(決定の選択.html。結果のフォルダに書く。ファイルを保存も書き換えもしない)を作る
 // 引数: "<プロジェクトのフォルダ>" "<一時フォルダのパス>" "<結果のフォルダ>"
-// 読むもの: find-inventory.mjs が決める画面の見た目の現状調査結果.json、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json(あるときだけ。読む直前に形のファイルで確かめる)、<一時フォルダのパス>/振り分け-<番号>.json と 食い違い.json、前の 決定の選択.json(結果のフォルダか、その隣と <プロジェクトのフォルダ>/design-decision-results/ の下の最も新しいもの)、スキルのフォルダの assets/skill-output.css(出力の <style> の先頭に入れる)、assets/skill-output-theme.js、assets/値の使いみちの表.json(usage-table.mjs 経由)、references/ の 画面の見た目の現状調査結果.schema.json と 画面の見た目の現状調査結果.つながり.json と DESIGN.mdの決定の記録.schema.json と 決定の選択.schema.json と 決定の候補.schema.json と 文の振り分け.schema.json と 食い違い.schema.json と 前の例文.schema.json と 画面の見た目の現状調査結果の場所.schema.json と ルールの文書の出典.schema.json(check-data.mjs 経由)、assets/例文の作り方の表.json と <一時フォルダのパス>/source-<番号>.json(rule-examples.mjs 経由)
+// 読むもの: 決まり/find-inventory.sql が決める画面の見た目の現状調査結果.json、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json(あるときだけ。読む直前に形のファイルで確かめる)、<一時フォルダのパス>/振り分け-<番号>.json と 食い違い.json、前の 決定の選択.json(結果のフォルダか、その隣と <プロジェクトのフォルダ>/design-decision-results/ の下の最も新しいもの)、スキルのフォルダの ../共通/assets/skill-output.css(出力の <style> の先頭に入れる)、../共通/assets/skill-output-theme.js、../共通/assets/値の使いみちの表.json(usage-table.mjs 経由)、references/ の 画面の見た目の現状調査結果.schema.json と 画面の見た目の現状調査結果.つながり.json と DESIGN.mdの決定の記録.schema.json と 決定の選択.schema.json と 決定の候補.schema.json と 文の振り分け.schema.json と 食い違い.schema.json と 前の例文.schema.json と 画面の見た目の現状調査結果の場所.schema.json と ルールの文書の出典.schema.json(read-decisions.mjs 経由)、assets/例文の作り方の表.json と <一時フォルダのパス>/source-<番号>.json(rule-examples.mjs 経由)
 // 書くもの: <一時フォルダのパス>/決定の候補.json と 画面の見た目の現状調査結果の場所.json と 前の例文.json(前の決定の記録で実行者が書いた例文。なければ空)、<結果のフォルダ>/決定の選択.html。標準出力に JSON の 1 行(値、部品のまとまり、文、保留の件数)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は書いた。1 は画面の見た目の現状調査結果を読めない(find-inventory.mjs と同じ理由)。2 は呼び出しの誤りか、読めないか書けない
+// 終了コード: 0 は書いた。1 は画面の見た目の現状調査結果を読めない(決まり/find-inventory.sql と同じ理由)。2 は呼び出しの誤りか、読めないか書けない
+import スキル from '../../共通/scripts/スキル.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { findInventory, InputStop } from './find-inventory.mjs';
-import { FORMS, shapeLinesMigrated, writeChecked, writePlace } from './check-data.mjs';
-import { migrateRecord, migrateSelection } from './read-decisions.mjs';
+import { judgeSync } from '../../共通/scripts/shared/確かめる.mjs';
+import { 参照化 as esc } from '../../共通/scripts/shared/決まった値.mjs';
+import { migrateRecord, migrateSelection, shapeLinesMigrated, writePlace, writeTemp } from './read-decisions.mjs';
 import { carriedFrom, writeCarried } from './rule-examples.mjs';
 import { LOOK_FIELDS } from './screen-values.mjs';
 import { ANSWER_HEAD, ANSWER_TAIL, answerText, baseOf } from './choice-answer.mjs';
 import { applyPrevious, buildCandidates, canonical, fnv, sha64, CANDIDATES_NAME, CHOICE, HTML_NAME, KINDS, RECORD_NAME, SELECTION_NAME, UNDECIDED } from './choices.mjs';
-import { AssetError } from './read-asset.mjs';
+import { AssetError } from '../../共通/scripts/read-asset.mjs';
+import { 止まる文 } from '../../共通/scripts/shared/止まる文.mjs';
+import { 直接か } from '../../共通/scripts/shared/動作を選ぶ.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SKILL_OUTPUT_CSS = fs.readFileSync(path.join(HERE, '..', 'assets', 'skill-output.css'), 'utf8');
-const SKILL_OUTPUT_THEME_JS = fs.readFileSync(path.join(HERE, '..', 'assets', 'skill-output-theme.js'), 'utf8');
+class InputStop extends Error {
+  constructor(reason, next) { super(reason); this.reason = reason; this.next = next; }
+}
+const SKILL_OUTPUT_CSS = fs.readFileSync(スキル.part(path.join(HERE, '..', 'assets', 'skill-output.css')), 'utf8');
+const SKILL_OUTPUT_THEME_JS = fs.readFileSync(スキル.part(path.join(HERE, '..', 'assets', 'skill-output-theme.js')), 'utf8');
 // 共通の見た目の部品のクラスを、選択肢のカード(li)、コード、メニュー、文を作るボタンに当てる
 const skin = (html) => html
   // class が 2 つになると後ろが捨てられるので、既にある class には加え合わせる。
@@ -29,7 +35,6 @@ const skin = (html) => html
   .replace('<button id="make"', '<button class="so-btn-primary" id="make"');
 
 // HTML の札と属性の区切りに読まれる 4 字を、文字の参照に替える
-const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const where = (file, line) => `<details class="more"><summary>詳しい記録</summary><code>${esc(file)}:${esc(line)}</code></details>`;
 const place = (p) => (p ? `${where(p.file, p.line)} <code>${esc(p.quote.slice(0, 200))}</code>` : '出現なし');
 const radios = (name, options, checked, off = []) => options.map((o) => `<label><input type="radio" name="${esc(name)}" value="${esc(o)}"${o === checked ? ' checked' : ''}${off.includes(o) ? ' disabled' : ''}>${esc(o)}</label>`).join(' ');
@@ -209,7 +214,7 @@ ${c.conflicts?.length ? `<section class="so-card"><h2 id="conflicts">食い違�
 // 前の決定の選択。この実行の結果のフォルダになければ、隣の結果のフォルダと既定の置き場の、名前が最も新しいものを読む。
 export function previousSelection(project, result) {
   // 形のファイルに合う選択だけを、初めの選択にする。
-  const parse = (dir) => { const file = path.join(dir, SELECTION_NAME); try { return shapeLinesMigrated(FORMS.selection, file, migrateSelection).length === 0 ? migrateSelection(JSON.parse(fs.readFileSync(file, 'utf8'))) : null; } catch { return null; } };
+  const parse = (dir) => { const file = path.join(dir, SELECTION_NAME); try { return screenCheck({ 前の選択: { 中身: { 行: shapeLinesMigrated('決定の選択', file, migrateSelection) } } }).前を使う ? migrateSelection(JSON.parse(fs.readFileSync(file, 'utf8'))) : null; } catch { return null; } };
   const under = (dir) => { try { return fs.readdirSync(dir).map((name) => path.join(dir, name)); } catch { return []; } };
   // 無関係なフォルダを読まないように、ほかのフォルダは、名前が開始日時の形のものだけにする。
   const others = [...new Set([...under(path.dirname(path.resolve(result))), ...under(path.join(project, 'design-decision-results'))])].filter((d) => /^\d{4}-\d{2}-\d{2}-\d{4}/.test(path.basename(d))).sort((a, b) => (path.basename(a) < path.basename(b) ? 1 : -1));
@@ -217,18 +222,23 @@ export function previousSelection(project, result) {
   return null;
 }
 
+// 止まる文と、書いた画面の確かめは、決まり 決まり/選ぶ画面の確かめ.sql が決める
+const screenCheck = (inputs) => judgeSync({ rules: path.join(HERE, '決まり/選ぶ画面の確かめ.sql'), inputs }).出す物;
+
 export function build(project, tmp, result) {
-  const { inventory, paths } = findInventory(project);
+  const { 問題: [p], 出す物: { 調査: inventory, 所: paths } } = judgeSync({ rules: path.join(HERE, '決まり/find-inventory.sql'), inputs: { スキルのフォルダ: { 値: path.join(HERE, '..') }, プロジェクト: { 値: project } } });
+  if (p) throw new InputStop(p.理由, p.直し方);
   const recordFile = path.join(project, RECORD_NAME);
   // 前の決定の記録は、読む直前に、形のファイルで確かめる。
-  const bad = fs.existsSync(recordFile) ? shapeLinesMigrated(FORMS.record, recordFile, migrateRecord) : [];
-  if (bad.length > 0) throw new InputStop(`既にある決定の記録 ${recordFile} が、形のファイルと合わない(${bad.slice(0, 5).join('。')})。`, '前の決定を引き継がないときは、そのファイルを移してから、もう一度依頼する。');
+  const bad = fs.existsSync(recordFile) ? shapeLinesMigrated('DESIGN.mdの決定の記録', recordFile, migrateRecord) : [];
+  const { 記録の止め: halt } = screenCheck({ 記録: { 中身: { 記録: recordFile, 行: bad } } });
+  if (halt) throw new InputStop(halt.理由, halt.直し方);
   const base = buildCandidates({ inventory, recordText: fs.existsSync(recordFile) ? fs.readFileSync(recordFile, 'utf8') : null, tmp });
   writePlace(tmp, paths['フォルダ']);
   const json = JSON.stringify(base, null, 2) + '\n';
   // 版は、前の選択を引き継ぐ前の決定の候補のバイトの sha256 とする。引き継ぎは、画面の初めの選択だけを変える。
   const version = sha64(json);
-  writeChecked(path.join(tmp, CANDIDATES_NAME), FORMS.candidates, base);
+  writeTemp('決定の候補', path.join(tmp, CANDIDATES_NAME), base);
   // 前の決定の記録で、実行者が書いた例文は、同じ文の規則に引き継ぐので、一時フォルダに写す。
   writeCarried(tmp, fs.existsSync(recordFile) ? carriedFrom(fs.readFileSync(recordFile, 'utf8')) : []);
   const first = baseOf(base);
@@ -238,12 +248,12 @@ export function build(project, tmp, result) {
   const page = path.join(result, HTML_NAME);
   if (!fs.existsSync(page) || fs.readFileSync(page, 'utf8') !== html) fs.writeFileSync(page, html);
   // 書いたあとの確かめ: 書く先に、中身のあるファイルがある。
-  if (!fs.existsSync(path.join(result, HTML_NAME)) || fs.statSync(path.join(result, HTML_NAME)).size === 0) throw new Error(`${path.join(result, HTML_NAME)} がない`);
+  if (!screenCheck({ 画面: { 値: path.join(result, HTML_NAME) } }).画面がある) throw new Error(`${path.join(result, HTML_NAME)} がない`);
   return { 値: c.values.filter((v) => v.candidates.length > 0).length, 部品のまとまり: c.parts.length, ...(c.looks ? { 画面に出た見た目: c.looks.length } : {}), 文: c.sentences.length, 保留: c.holds.length };
 }
 
 function main(argv) {
-  const stop = (code, reason, next) => { process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${next}\n`); return code; };
+  const stop = (code, reason, next) => { process.stderr.write(`${止まる文(reason, next)}\n`); return code; };
   if (argv.length !== 3 || argv.some((a) => !a)) return stop(2, 'build-choices.mjs の引数が 3 つでない。', 'node "<SKILL.md があるフォルダ>/scripts/build-choices.mjs" "<プロジェクトのフォルダ>" "<一時フォルダのパス>" "<結果のフォルダ>" の形で、もう一度実行する。');
   try {
     process.stdout.write(JSON.stringify(build(path.resolve(argv[0]), argv[1], argv[2])) + '\n');
@@ -255,4 +265,4 @@ function main(argv) {
   }
 }
 
-if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));
+if (直接か(import.meta.url)) process.exitCode = main(process.argv.slice(2));

@@ -4,6 +4,8 @@
 // 読むもの: ../render-scenarios-html.js、新しい欄の見本/シナリオ-結合.json、新しい欄の見本/シナリオ-総合.json、受注の見本/シナリオ-結合.json(古い形)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
+import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -11,13 +13,14 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const render = path.join(here, '..', 'render-scenarios-html.js');
+const render = path.join(here, '..', '../../共通/scripts/shared', 'HTMLを作る.mjs');
+const def = path.join(here, '..', '..', 'assets', 'シナリオの画面.json');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'render-scn-fields-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-const make = (json, name) => { const out = path.join(tmp, name + '.html'); const r = spawnSync(process.execPath, [render, json, out], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return fs.readFileSync(out, 'utf8'); };
+const make = (json, name) => { const out = path.join(tmp, name + '.html'); const r = spawnSync(process.execPath, [render, def, json, out], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return fs.readFileSync(out, 'utf8'); };
 const newJson = (s) => path.join(here, '新しい欄の見本', `シナリオ-${s}.json`);
 // 帯と表は改行を含むので、次の閉じタグまでを、改行を含めて最短で取る。タグは列の区切りに置き換える
 const bandOf = (html) => html.match(/<div class="sec so-card scopebar"[\s\S]*?<\/div>/)[0];
@@ -76,9 +79,9 @@ test('欄のない古い JSON: 区分の切り替え、条件の欄、連なり�
   assert.ok(bandOf(html).includes('data-stg="join"'));
 });
 
-test('欄のない古い JSON: 検査(check-scenarios-json.js)は、工程ごとの欄が無いことを外れにし、画面の描画は開く', { skip: AJV_SKIP }, () => {
+test('欄のない古い JSON: 検査(決まり/シナリオの確かめ.sql)は、工程ごとの欄が無いことを外れにし、画面の描画は開く', { skip: AJV_SKIP }, () => {
   const old = path.join(here, '古い形の見本', 'シナリオ-結合.json');
-  const r = spawnSync(process.execPath, [path.join(here, '..', 'check-scenarios-json.js'), old], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, createRequire(import.meta.url)('./シナリオの確かめ.js').command(old), { encoding: 'utf8' });
   assert.equal(r.status, 1);
   for (const k of ['シナリオ文', '区分', '受け渡すデータ']) assert.ok(r.stderr.includes(k), k + ' が外れの行にない');
   assert.ok(make(old, 'old2').includes('<table class="mx scn2 scn-join">'));

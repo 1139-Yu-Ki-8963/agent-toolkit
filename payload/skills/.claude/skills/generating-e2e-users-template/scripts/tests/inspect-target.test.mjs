@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: inspect-target.mjs が、git のリポジトリの中か外か、users.env と e2e のフォルダがあるか、git の除外に e2e/secrets/ があるかを、一時フォルダの 書く先.json と標準出力に出し、引数がないときに 2 で終わるかを確かめる。
+// 目的: inspect-target.mjs が、git のリポジトリの中か外か、users.env と e2e のフォルダがあるか、git の除外に e2e/secrets/ があるかを、一時フォルダの 書く先.json と標準出力に出し、引数がないときに 2 で終わるか、node:sqlite がないときに理由を出して止まるかを確かめる。
 // 引数: なし
-// 読むもの: 1 つ上の scripts/inspect-target.mjs と、load-ajv.mjs が読む Ajv 一式
+// 読むもの: 1 つ上の scripts/inspect-target.mjs と、確かめる.mjs が読む Ajv 一式
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -11,12 +12,13 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
-import { isNodeEnough } from '../inspect-target.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
-test('node の版が足りるかを決める', () => {
-  const cases = { '18.20.0': false, '20.11.1': false, '20.12.0': true, '21.6.2': false, '21.7.0': true, '22.0.0': true, '26.1.0': true };
-  for (const [version, expected] of Object.entries(cases)) assert.equal(isNodeEnough(version), expected, `node ${version}`);
+test('node:sqlite がないときに、共通の処理が理由を出して 0 以外で止まる', () => {
+  const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'inspect-target.mjs');
+  const r = spawnSync(process.execPath, ['--no-experimental-sqlite', script], { encoding: 'utf8' });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /理由: Node\.js 22\.13\.0 以上/);
 });
 
 // Ajv を使うスクリプトを通るので、Ajv 一式がそろわないときは飛ばす

@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "直す場所の記入.json の形。実行者が一時フォルダに書き、check-places.mjs が確かめ、write-outputs.mjs が読む",
+  "title": "直す場所の記入.json の形。実行者が一時フォルダに書き、直す場所の確かめ.sql が確かめ、write-outputs.mjs が読む",
   "type": "object",
   "additionalProperties": false,
   "required": [

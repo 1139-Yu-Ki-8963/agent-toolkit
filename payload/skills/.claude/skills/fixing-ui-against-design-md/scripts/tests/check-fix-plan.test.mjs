@@ -1,20 +1,21 @@
 #!/usr/bin/env node
-// 目的: check-fix-plan.mjs が、直しの案の JSON の形、status と reason の選択肢、直しの組の json があるか、fixes の番号が直しの組の numbers にあるか、選んだ指摘との番号の食い違いを見分け、まとめた組の前の文、同じイベントの処理、タグと括弧のつり合い、書くだけの名前、JavaScript の構文と宣言の届き方、finally に重なる呼び出し、2 件以上の指摘の直しで入れ子になる囲みで直しの組の書き直しを求め、査読のあとに中身を変えた番号と、ほかの番号にまとめた囲みと後始末の変更を認め、合格は 0、外れは 1、呼び出しの誤りと読めないファイルは 2、書き直しは 5 で終わり、1 と 2 と 5 で「理由: 」「ユーザーが次にすること: 」の 2 行を出すかを確かめる
+// 目的: 決まり/e2eを動かす.json の行 check-fix-plan が、直しの案の JSON の形、status と reason の選択肢、直しの組の json があるか、fixes の番号が直しの組の numbers にあるか、選んだ指摘との番号の食い違いを見分け、まとめた組の前の文、同じイベントの処理、タグと括弧のつり合い、書くだけの名前、JavaScript の構文と宣言の届き方、finally に重なる呼び出し、2 件以上の指摘の直しで入れ子になる囲みで直しの組の書き直しを求め、査読のあとに中身を変えた番号と、ほかの番号にまとめた囲みと後始末の変更を認め、合格は 0、外れは 1、呼び出しの誤りと読めないファイルは 2、書き直しは 5 で終わり、1 と 2 と 5 で「理由: 」「ユーザーが次にすること: 」の 2 行を出すかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の check-fix-plan.mjs と check-fix-review.mjs(査読の前の中身の値を作る editKey)と、.tools/node_modules の ajv、ajv-formats、ajv-keywords、ajv-skip.mjs、.tools/node_modules の acorn と eslint-scope
+// 読むもの: このテストの 1 つ上の 決まり/e2eを動かす.json の行 check-fix-plan と 直しの案/ の決まりと make-fix-review.mjs(査読の前の中身の値を作る editKey)と、.tools/node_modules の ajv、ajv-formats、ajv-keywords、ajv-skip.mjs、.tools/node_modules の acorn と eslint-scope
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { editKey } from '../check-fix-review.mjs';
+import { editKey } from '../make-fix-review.mjs';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'check-fix-plan.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', 'e2eを動かす.mjs');
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-fix-plan-')));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 // 例(login 画面): 1 と 3 を login.tsx で直し、12 は画面のファイルを決められず、4 は直さない
@@ -33,7 +34,7 @@ const make = (plan, sel) => {
   fs.writeFileSync(path.join(d, '選んだ指摘.json'), JSON.stringify(sel ?? { fix: [1, 3, 12], skip: [{ number: 4, reason: '独自のフォーカスの表示を持つため' }], plans: {} }));
   return d;
 };
-const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+const run = (...a) => spawnSync(process.execPath, [script, 'check-fix-plan', ...a], { encoding: 'utf8' });
 // 止まるときの 2 行が、理由、次にすることの順に続くことを見る
 const twoLines = (r) => assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/m);
 
@@ -479,7 +480,7 @@ test('理由「入力の上限の値は人が決める」の unresolved は、ur
   assert.equal(r.status, 0, r.stderr);
 });
 
-// 画面のファイル(files は { 名前: { text, edits } })を直しの案にし、check-fix-plan.mjs を流す。found は選んだ指摘の中身、changes は 2 件目からの変更、first は 1 回目の査読の前の直しの組
+// 画面のファイル(files は { 名前: { text, edits } })を直しの案にし、行 check-fix-plan を流す。found は選んだ指摘の中身、changes は 2 件目からの変更、first は 1 回目の査読の前の直しの組
 const swap = (numbers, before, after) => ({ numbers, quote: before, occurrence: 1, before, after });
 const flow = ({ files, found = [], changes, looks, planLooks = looks, first, unresolved = [], env = {} }) => {
   const d = fs.mkdtempSync(path.join(tmp, 'flow-'));
@@ -499,9 +500,9 @@ const flow = ({ files, found = [], changes, looks, planLooks = looks, first, unr
     fs.mkdirSync(path.join(d, '査読'));
     fs.writeFileSync(path.join(d, '査読', '最初の直し.json'), typeof first === 'string' ? first : JSON.stringify({ files: Object.entries(first).map(([name, edits]) => ({ path: path.join(d, name), edits: edits.map((e) => ({ numbers: e.numbers, 中身: editKey(e) })) })) }));
   }
-  const res = spawnSync(process.execPath, [script, d], { encoding: 'utf8', env: { ...process.env, ...env } });
+  const res = spawnSync(process.execPath, [script, 'check-fix-plan', d], { encoding: 'utf8', env: { ...process.env, ...env } });
   // 確かめ用の写しと直しの組の名前だけを探す
-  assert.deepEqual(fs.readdirSync(d).filter((n) => /^(?:写し|囲みの確かめ)-/.test(n)), [], '確かめ用のファイルが残る');
+  assert.deepEqual(fs.readdirSync(d).filter((n) => /^(?:写し|囲みの確かめ)/.test(n)), [], '確かめ用のファイルが残る');
   return res;
 };
 const is = (res, status, m = '') => { assert.equal(res.status, status, `${m} ${res.stderr}`); return res; };
@@ -528,16 +529,18 @@ test('同じ呼び出しが try か catch の中と finally の両方にある�
   is(flow({ files: { 'a.js': { text, edits: [swap([1], before, '} catch (e) {\n    note(e);\n  } finally {\n    unlock();\n  }')] } } }), 0);
 });
 
-test('acorn か eslint-scope を読めないときは 2 で、前提ツールのインストールを案内する。JavaScript でないファイルだけなら 0', { skip: AJV_SKIP }, () => {
+test('acorn か eslint-scope を読めないときは 127 で、形の外れと分ける。JavaScript でないファイルだけなら 0', { skip: AJV_SKIP }, () => {
   // 形の確かめが使う Ajv 一式だけがあり、acorn と eslint-scope がない前提ツールのフォルダ
   const tools = path.join(tmp, 'no-parsers');
   fs.mkdirSync(path.join(tools, 'node_modules'), { recursive: true });
-  for (const name of ['ajv', 'ajv-formats', 'ajv-keywords']) fs.symlinkSync(path.join(path.dirname(script), '..', '.tools', 'node_modules', name), path.join(tools, 'node_modules', name));
+  for (const name of ['ajv', 'ajv-formats', 'ajv-keywords']) fs.symlinkSync(path.join(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'shared'), '..', '.tools', 'node_modules', name), path.join(tools, 'node_modules', name));
   const env = { SKILL_DATA_CHECK_TOOLS: tools };
-  const r = is(flow({ files: { 'a.js': { text: SEND, edits: [swap([1], 'post();', 'post(1);')] } }, env }), 2);
+  const r = is(flow({ files: { 'a.js': { text: SEND, edits: [swap([1], 'post();', 'post(1);')] } }, env }), 127);
   twoLines(r);
-  // 次にすることが、インストールの確かめを示すことを見る
-  assert.match(r.stderr, /前提ツールのインストール/);
+  // 理由が、形の外れでなく、構文の確かめを動かせないことを示すことを見る
+  assert.match(r.stderr, /直しの構文の確かめを実行できない/);
+  // 形の確かめが使う Ajv 一式もないときも、同じ終了コードで止まる
+  twoLines(is(flow({ files: { 'a.css': { text: '.a { top: 0; }\n', edits: [swap([1], 'top: 0;', 'top: 1px;')] } }, env: { SKILL_DATA_CHECK_TOOLS: path.join(tmp, 'ない') } }), 127));
   is(flow({ files: { 'a.css': { text: '.a { top: 0; }\n', edits: [swap([1], 'top: 0;', 'top: 1px;')] } }, env }), 0);
 });
 
@@ -775,3 +778,33 @@ test('2 行の順を入れ替える 2 件の指摘を 1 つの範囲にまとめ
     assert.match(is(r(after), 1, name).stderr, /files の直しの組に書かれていない/);
   }
 });
+
+// 入れ子の段の数に上限を置くと、深い入れ子の外れを見落とすか、正しい直しを止めるので、8 段と 20 段で確かめる
+const nest = (n, open, inner, close) => open.repeat(n) + inner + close.repeat(n);
+for (const n of [8, 20]) {
+  test(`後始末の括弧と { } が ${n} 段でも、同じ後始末は 0、呼び出しの抜けは 1`, { skip: AJV_SKIP }, () => {
+    const call = (f) => `${f}(${nest(n, 'f(', 'x', ')')})`, block = (f) => nest(n, 'if (a) {\n', `${f}();\n`, '}\n');
+    const forms = {
+      '式の矢印': (f) => `post().finally(() => ${call(f)});`,
+      'then の 2 つの処理': (f) => `post().then((r) => { ${block(f)} return r; }, (e) => { ${block(f)} throw e; });`,
+      'finally の { }': (f) => `try {\n post();\n} finally {\n${block(f)}}`,
+      '条件の括弧': (f) => `try {\n post();\n} finally {\n if (${nest(n, '(', 'a', ')')}) ${f}();\n}`,
+    };
+    const same = { '式の矢印': `post().catch((e) => {\n ${call('hide')};\n throw e;\n});`, 'then の 2 つの処理': `post().finally(() => {\n${block('hide')}});` };
+    for (const [name, form] of Object.entries(forms)) {
+      const a8 = same[name] ?? form('hide').replace('finally', 'catch (e)');
+      is(tidy({ a7: form('hide'), a8, after: form('hide') }), 0, name);
+      is(tidy({ a7: form('hide'), a8: a8.replaceAll('hide', 'reset'), after: form('hide') }), 1, `${name}の呼び出しの抜け`);
+    }
+  });
+  test(`タグの属性の { } が ${n} 段でも、つり合いと属性の名前を読み、外れは 5`, { skip: AJV_SKIP }, () => {
+    const data = `data={${nest(n, '{ a: ', 'x > 1', ' }')}}`, tsx = `export function A({ x }: P) {\n  post();\n  return <div ${data} className="a">本文</div>;\n}\n`;
+    const r = (before, after) => flow({ files: { 'a.tsx': { text: tsx, edits: [swap([1], before, after)] } } });
+    is(r('className="a"', 'className="a" title="数量"'), 0);
+    is(r('className="a"', 'className="a" hidden'), 0);
+    // つり合いの行が出ることを見る
+    redo(r('className="a">', 'className="a" />'), /タグの開きと閉じのつり合いが変わる: div\(前 0、後 -1\)/);
+    // 書くだけの名前の行が出ることを見る
+    redo(r('post();', 'isBusy = true;\n  post();'), /名前 isBusy を書く/);
+  });
+}

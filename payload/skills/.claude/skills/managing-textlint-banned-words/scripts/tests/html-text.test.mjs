@@ -1,14 +1,15 @@
 #!/usr/bin/env node
-// 目的: scripts/html-text.js が、HTML から見える文だけを、HTML と同じ行の数で取り出すかを確かめる
+// 目的: scripts/textlint-hook.js が、HTML から見える文だけを、HTML と同じ行の数で取り出すかを確かめる
 // 引数: なし
-// 読むもの: scripts/html-text.js
+// 読むもの: scripts/textlint-hook.js
 // 書くもの: なし
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-const { htmlText } = createRequire(import.meta.url)("../html-text.js");
+const { htmlText } = createRequire(import.meta.url)("../textlint-hook.js");
 
 test("タグの外の文を、HTML と同じ行に置く", () => {
   const lines = htmlText("<html>\n<body>\n<p>見える文</p>\n</body>\n</html>").split("\n");

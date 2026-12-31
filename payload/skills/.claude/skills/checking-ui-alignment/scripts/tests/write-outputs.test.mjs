@@ -4,11 +4,12 @@
 // 読むもの: ../write-outputs.mjs、sample/ のテストの見本
 // 書くもの: 環境変数 TMPDIR(なければ /tmp)の下の一時フォルダ(終わりに消す)
 // 終了コード: 0 はすべて合格。1 は不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { read, runScript, sampleRoot, write } from './fixture.mjs';
 
 test('仕込んだ 4 件のずれを一覧に書き、同じ中身なら 3、中身が違えば 4、上書きの答えのあとは 0 で終わる', { skip: AJV_SKIP }, async (t) => {

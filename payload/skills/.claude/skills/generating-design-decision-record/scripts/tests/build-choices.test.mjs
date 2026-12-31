@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // 目的: build-choices.mjs が、決まりの取り出しの結果の文と初めの選択を持つ決定の候補と、script の構文が通り外を読まない選ぶ画面を書くことと、値の候補を値の使いみちと段ごとに出すことと、見出しの印と理由の出し方、部品の初めの区分と前の決定の引き継ぎ(choices.mjs の組み立て)を確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の build-choices.mjs、choices.mjs、write-decisions.mjs、make-sample.mjs、step-json.mjs、assets/skill-output-theme.js(build-choices.mjs 経由)
+// 読むもの: 1 つ上の build-choices.mjs、choices.mjs、write-decisions.mjs、make-sample.mjs、step-json.mjs、../共通/assets/skill-output-theme.js(build-choices.mjs 経由)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -16,17 +17,16 @@ import { writeFixture, partNumber, groupNumber, valueNumber } from '../make-samp
 import { appendApproval } from '../approval-record.mjs';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
-import { decisionLinkLines, FORMS, readPlace, shapeLines, writePlace } from '../check-data.mjs';
 import { build, previousSelection, renderHtml } from '../build-choices.mjs';
 import { buildCandidates, candidateValue, canonical, fnv, hasType, selectionProblems, sha64, valuesByRole } from '../choices.mjs';
-import { buildFindings, FINDINGS_KEY } from '../usage-table.mjs';
-import { parseBuildName, parseDecisions, addSelectionIds } from '../read-decisions.mjs';
+import { buildFindings, FINDINGS_KEY } from '../../../共通/scripts/usage-table.mjs';
+import { parseBuildName, parseDecisions, addSelectionIds, shapeLines, linkedLines, readPlace, writePlace } from '../read-decisions.mjs';
 import { renderRecord } from '../decision-record.mjs';
 import { buildRecord as buildRecordOf, write } from '../write-decisions.mjs';
-import { expandInventory, packInventory } from '../inventory-file.mjs';
+import { expandInventory, packInventory } from '../../../共通/scripts/inventory-file.mjs';
 
-// 共通の切り替えの JS(assets/skill-output-theme.js)の script。画面の script だけを確かめるときに除く
-const THEME_SCRIPT = `<script>${fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'assets', 'skill-output-theme.js'), 'utf8')}</script>`;
+// 共通の切り替えの JS(../共通/assets/skill-output-theme.js)の script。画面の script だけを確かめるときに除く
+const THEME_SCRIPT = `<script>${fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '共通', 'assets', 'skill-output-theme.js'), 'utf8')}</script>`;
 const withoutTheme = (html) => html.replace(THEME_SCRIPT, '');
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'build-choices-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
@@ -103,8 +103,8 @@ test('決定の候補と選ぶ画面を書く', { skip: AJV_SKIP }, () => {
   assert.deepEqual(collected['部品'].map((x) => [x['まとまりの内容の番号'], x['部品の内容の番号'], x['区分']]), variants.map((p, i) => [gn(...variants), p, i === 0 ? '基本' : '変種']));
   const savedFile = path.join(D, 'collected.json');
   fs.writeFileSync(savedFile, JSON.stringify(addSelectionIds(collected)));
-  assert.deepEqual(shapeLines(FORMS.selection, savedFile), [], '画面が集めた選択に、識別と番号を付けると、形のファイルに合う');
-  assert.deepEqual(decisionLinkLines(FORMS.selectionLinks, savedFile, place), [], '番号は、画面の見た目の現状調査結果にある');
+  assert.deepEqual(shapeLines('決定の選択', savedFile), [], '画面が集めた選択に、識別と番号を付けると、形のファイルに合う');
+  assert.deepEqual(linkedLines('決定の選択', savedFile, place), [], '番号は、画面の見た目の現状調査結果にある');
   assert.match(html, /<li class="so-card" data-choice="colors.error">[\s\S]*?value="保留"[^>]* checked/);
 });
 
@@ -457,9 +457,9 @@ test('前の版の決定の選択(欄「役のキー」)は、「値の使いみ
   assert.deepEqual(prev['値'], [item]);
   assert.deepEqual([...valuesByRole(prev)], [['colors.primary', [N]]]);
   // 形のファイルそのものは、新しい欄だけを受ける。
-  assert.notEqual(shapeLines(FORMS.selection, path.join(result, '決定の選択.json')).length, 0);
+  assert.notEqual(shapeLines('決定の選択', path.join(result, '決定の選択.json')).length, 0);
   const fresh = fs.mkdtempSync(path.join(D, 'new-sel-r-'));
   fs.writeFileSync(path.join(fresh, '決定の選択.json'), JSON.stringify({ ...oldSel, 値: [item] }));
-  assert.equal(shapeLines(FORMS.selection, path.join(fresh, '決定の選択.json')).length, 0);
+  assert.equal(shapeLines('決定の選択', path.join(fresh, '決定の選択.json')).length, 0);
   assert.deepEqual(previousSelection(D, fresh)['値'], [item]);
 });

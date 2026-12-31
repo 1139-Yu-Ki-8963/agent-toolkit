@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// 目的: write-db-crud.mjs が書いた lib/data.ts を import し、4 つの DB の汎用の操作が動くことと、プロジェクトが持つ lib/data.ts を上書きしないことを確かめる
+// 目的: 決まり/write-db-crud.sql が書いた lib/data.ts を import し、4 つの DB の汎用の操作が動くことと、プロジェクトが持つ lib/data.ts を上書きしないことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の write-db-crud.mjs
+// 読むもの: このテストの 1 つ上の 決まり/write-db-crud.sql、決まり/lib-data.sql、shared/書き出す.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 // 書き出した lib/data.ts を実際に import し、sqlite は node:sqlite の一時のファイルで、postgres、mysql、sqlserver は、受けた SQL を記録して決まった出力を返す偽の psql、mysql、sqlcmd で確かめる。
+import '../../../共通/scripts/tests/テストの準備.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -12,12 +13,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const script = path.join(here, '..', 'write-db-crud.mjs');
-const checker = path.join(here, '..', 'check-e2e-setup.mjs');
+const script = path.join(here, '..', '../../共通/scripts/shared', '書き出す.mjs');
+const checker = [path.join(here, '..', '../../共通/scripts/shared/e2eを動かす.mjs'), path.join(here, '..', '決まり/e2eを動かす.json'), 'check'];
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'crud-test-'));
 const failures = [];
 const check = (name, ok, out = '') => { if (!ok) failures.push(`${name}${out ? `\n${out}` : ''}`); };
-const run = (dir, kind) => spawnSync(process.execPath, [script, dir, kind], { encoding: 'utf8' });
+const run = (dir, kind) => spawnSync(process.execPath, [script, '決まり/write-db-crud.sql', `フォルダ:=${dir}`, `種類:=${kind}`], { encoding: 'utf8' });
 // 書いたファイルの頭の 2 行。
 const HEAD = '// 雛形: lib/data.ts(write-db-crud.mjs) 2.0.0\n// スキルが作り直す。';
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -68,26 +69,21 @@ try {
   const r5 = run(s1.dir, 'sqlite');
   check('前の版の印があるファイルは、書かずに 6 で終わり、ファイルが変わらない', r5.status === 6 && fs.readFileSync(f1, 'utf8') === OLD, r5.stderr);
   check('前の版の印の行と、移す先を出す', r5.stderr.includes('前の版の印: // ── 汎用の DB の操作(write-db-crud.mjs が書く。手で直さない) ──。印の外の行を lib/services/app-data.ts に移してから流し直す'), r5.stderr);
-  // --compare が、書かずに、今の中身と比べた結果だけを出すことを確かめるため
-  const runCompare = (dir, kind) => spawnSync(process.execPath, [script, '--compare', dir, kind], { encoding: 'utf8' });
-  const cmp = (kind) => runCompare(s1.dir, kind);
+  // 決定の中身を書く前の比べ(決まり/write-prep-decision-files.sql)が、lib/data.ts を書かずに、今の中身と比べることを確かめるため
+  const emptyDecision = path.join(tmp, '中身なし.json');
+  fs.writeFileSync(emptyDecision, '{"中身":{}}');
+  let listNo = 0;
+  const cmp = (kind) => spawnSync(process.execPath, [script, '決まり/write-prep-decision-files.sql', `決定=${emptyDecision}`, `フォルダ:=${s1.dir}`, `種類:=${kind}`, `控え:=${path.join(tmp, `控え-${listNo++}.json`)}`], { encoding: 'utf8' });
   const c5 = cmp('sqlite');
-  // 前の版の印を持つファイルが、「違う」の行で出ることを確かめるため
-  check('--compare は、前の版の印を持つファイルを「違う」とし、書かずに 0 で終わる', c5.status === 0 && /^違う: lib\/data\.ts\(前の版の印を持つ\)$/m.test(c5.stdout) && fs.readFileSync(f1, 'utf8') === OLD, c5.stdout + c5.stderr);
+  check('前の版の印を持つファイルは、移し方がなければ、書かずに 6 で終わる', c5.status === 6 && /^前の版の印: lib\/data\.ts$/m.test(c5.stdout) && fs.readFileSync(f1, 'utf8') === OLD, c5.stdout + c5.stderr);
   fs.writeFileSync(f1, PROJECT);
   const c4 = cmp('sqlite');
-  // プロジェクトが持つファイルが、「同じ」の行で出ることを確かめるため
-  check('--compare は、プロジェクトが持つファイルを「同じ」とし、0 で終わる', c4.status === 0 && /^同じ: lib\/data\.ts\(プロジェクトが持つ。書かない\)$/m.test(c4.stdout) && fs.readFileSync(f1, 'utf8') === PROJECT, c4.stdout);
+  check('プロジェクトが持つファイルは「同じ」とし、書かない', c4.status === 0 && JSON.parse(c4.stdout).compared['lib/data.ts'] === '同じ' && fs.readFileSync(f1, 'utf8') === PROJECT, c4.stdout);
   fs.writeFileSync(f1, text2);
   const c2 = cmp('postgres');
   const c3 = cmp('sqlite');
-  // 中身が同じときは「同じ」、DB の種類が違うときは「違う」の行が出ることを確かめるため
-  check('--compare は、中身が同じなら「同じ」、DB の種類が違えば「違う」を出し、書かない', /^同じ: lib\/data\.ts$/m.test(c2.stdout) && /^違う: lib\/data\.ts$/m.test(c3.stdout) && fs.readFileSync(f1, 'utf8') === text2, c2.stdout + c3.stdout);
-  const emptyDir = path.join(tmp, 'e2e-compare-empty');
-  fs.mkdirSync(emptyDir, { recursive: true });
-  const c0 = runCompare(emptyDir, 'sqlite');
-  // ファイルがないときに、「ない」の行が出ることを確かめるため
-  check('--compare は、ファイルがないときに「ない」を出し、作らない', c0.status === 0 && /^ない: lib\/data\.ts$/m.test(c0.stdout) && !fs.existsSync(path.join(emptyDir, 'lib')), c0.stdout);
+  // 中身が同じときは「同じ」、DB の種類が違うときは上書きの行が出ることを確かめるため
+  check('中身が同じなら「同じ」、DB の種類が違えば上書きを聞き、書かない', c2.status === 0 && JSON.parse(c2.stdout).compared['lib/data.ts'] === '同じ' && c3.status === 4 && /^上書き: lib\/data\.ts$/m.test(c3.stdout) && fs.readFileSync(f1, 'utf8') === text2, c2.stdout + c3.stdout);
   // node が型を外してそのまま実行できない書き方と、コマンドを動かす書き方がないことを確かめるため
   check('書いた TypeScript は enum、namespace、テンプレートの文字列、eval を持たない', !/\benum\b|\bnamespace\b|`|\beval\b|new\s+Function|\bexec\b|shell:/.test(text0 + text2));
 
@@ -96,7 +92,7 @@ try {
   fs.mkdirSync(path.join(s1.dir, 'info'), { recursive: true });
   fs.writeFileSync(path.join(s1.dir, 'info', '準備情報.json'), JSON.stringify({ categories: { ログイン: { urls: { loginUrl: { value: '/login', evidence: ev }, homeUrl: { value: '/home', evidence: ev } } } } }));
   fs.writeFileSync(f1, text2);
-  const ur = spawnSync(process.execPath, [checker, s1.dir, 'urls', '-', 'info/準備情報.json'], { encoding: 'utf8' });
+  const ur = spawnSync(process.execPath, [...checker, s1.dir, 'urls', '-', 'info/準備情報.json'], { encoding: 'utf8' });
   check('書いた lib/data.ts は準備の検査 urls を通る', ur.status === 0, ur.stdout);
 
   // sqlite: 例 2(図書の貸し出しと返却)の表 notes に、目印のない行を先に入れておく。

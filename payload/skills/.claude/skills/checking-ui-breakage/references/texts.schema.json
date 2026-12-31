@@ -40,7 +40,8 @@
             "minLength": 1
           },
           "frameLabel": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^[\\s\\S]*$"
           },
           "fix": {
             "type": "string",
@@ -102,7 +103,8 @@
             "minLength": 1
           },
           "actual": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^[\\s\\S]*$"
           },
           "candidates": {
             "type": "string",

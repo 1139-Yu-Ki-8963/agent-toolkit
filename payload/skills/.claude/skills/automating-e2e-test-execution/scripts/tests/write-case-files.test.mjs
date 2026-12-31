@@ -4,6 +4,7 @@
 // 読むもの: このテストの 1 つ上の write-case-files.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -12,7 +13,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'write-case-files.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'e2e-write.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-case-files-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const w = (p, s) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, s); };
@@ -42,7 +43,7 @@ const make = () => {
 const run = (e2e, mode, obj, stage = '結合') => {
   const json = path.join(e2e, 'work', 'logs', `${mode}-案.json`);
   w(json, typeof obj === 'string' ? obj : JSON.stringify(obj));
-  return spawnSync(process.execPath, [script, mode, stage, json], { encoding: 'utf8', cwd: e2e });
+  return spawnSync(process.execPath, [script, 'cases', mode, stage, json], { encoding: 'utf8', cwd: e2e });
 };
 const PROPOSAL = { ID: 'TC-08', 元の文: '2. 司書が別のブラウザで返却を押す。', 直す案: '<決める値: 1 つのブラウザで行える手順>', 根拠: 'テストケースの手順を、この e2e の道具ではそのまま行えない(ログインの状態を分けたブラウザを 2 つ持つ機能がない)' };
 const TEST = { ID: 'TC-01', パス: 'cases/結合/結合-TC-01.e2e.ts', 全文: "// 結合-TC-01: 本を返す\nimport { expect } from 'e2e';\n" };
@@ -170,10 +171,10 @@ test('置き場の外のパス、.. を持つパス、ほかの工程のパス�
 
 test('引数の誤り、JSON でない案、どちらの形でもない案、工程の違う案、proposals に渡した直し方の案は 2 で断る', () => {
   const e2e = make();
-  let x = spawnSync(process.execPath, [script, 'compare', '結合'], { encoding: 'utf8', cwd: e2e });
+  let x = spawnSync(process.execPath, [script, 'cases', 'compare', '結合'], { encoding: 'utf8', cwd: e2e });
   assert.equal(x.status, 2);
   twoLines(x);
-  x = spawnSync(process.execPath, [script, 'other', '結合', 'a.json'], { encoding: 'utf8', cwd: e2e });
+  x = spawnSync(process.execPath, [script, 'cases', 'other', '結合', 'a.json'], { encoding: 'utf8', cwd: e2e });
   assert.equal(x.status, 2);
   x = run(e2e, 'compare', PLAN, '../結合');
   assert.equal(x.status, 2);

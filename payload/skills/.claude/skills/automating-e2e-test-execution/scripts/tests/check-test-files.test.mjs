@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: check-test-files.mjs の違反の見分け方を、見本のテストのファイルで確かめる
+// 目的: 決まり/静的な確かめ.sql の違反の見分け方を、見本のテストのファイルで確かめる
 // 引数: なし
-// 読むもの: このテストの 1 つ上の check-test-files.mjs
+// 読むもの: このテストの 1 つ上の 決まり/静的な確かめ.sql、決まり/画面を開く.sql、e2e-facts.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -11,12 +12,12 @@ import { fileURLToPath } from 'node:url';
 import { caseJsonTextFromMd, jsonFixture } from './case-fixture.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const script = path.join(here, '..', 'check-test-files.mjs');
+const script = path.join(here, '..', '../../共通/scripts/shared', '書き出す.mjs');
 // TMPDIR の下に一時フォルダを作るのは、サンドボックスの中でも書けるフォルダに置くため。
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'check-test-files-'));
 let failed = 0;
 const check = (name, ok, diff) => { if (ok) console.log(`合格: ${name}`); else { failed++; console.log(`失敗: ${name}: ${diff}`); } };
-const run = (cwd, ...a) => spawnSync(process.execPath, [script, ...a], { cwd, encoding: 'utf8' });
+const run = (cwd, stage = '') => spawnSync(process.execPath, [script, '決まり/静的な確かめ.sql', '--伏せる', 'e2e-facts.mjs:shownMasked', '--事実', 'e2e-facts.mjs', `静的:=${stage}`], { cwd, encoding: 'utf8' });
 // 元のテストケースの md は、e2e のフォルダの外(<e2e のフォルダ>-docs/)に置き、場所のファイル cases/<工程>/テストケースの場所.json に、その絶対パスを書く。キーは「元/テストケース-<工程>.md」。
 const at = (dir, p) => { const m = p.match(/^元\/(テストケース-.+)\.md$/); return m ? path.join(`${dir}-docs`, `${m[1]}.json`) : path.join(dir, p); };
 const w = (dir, p0, s0) => {
@@ -647,7 +648,6 @@ try {
   // 場所のファイルがないとき、標準エラーの 1 行目がそのパスを示すことを確かめる
   check('場所のファイルがないと 2', rp.status === 2 && /cases\/結合\/テストケースの場所\.json/.test(rp.stderr.split('\n')[0]), `終了コード ${rp.status}`);
 
-  // 写した URL の確かめの関数が、隣のフォルダの setting-up-e2e-test-data の check-e2e-setup.mjs と同じかを比べる。
   // 「A か B」の呼び名(例 6: 注文の一覧と詳細の店員か店長、例 7: 図書の利用者か司書か館長)は、役割ごとのテストを持つ。前提条件の「画面:」が仮-番号の行は URL を開かない。
   const roles = path.join(tmp, 'roles');
   w(roles, 'e2e.config.ts', 'export default {};\n');
@@ -809,7 +809,6 @@ try {
   const r52 = run(fine2, '結合');
   check('戻り値の型、do-while のあとの expect、test.step( の中の expect、describe の中の test(、受け手でない location の値は違反にしない', r52.status === 0, r52.stdout);
 
-  // 注: 写した URL の確かめの関数を、setting-up-e2e-test-data の check-e2e-setup.mjs と 1 字ずつ比べるテストは外した。始まりの URL を読む startOf は、scripts/test-cases.mjs に 1 つだけ置き、テストケースの JSON の欄を読む形に変わったため。
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // 目的: 大きなリポジトリで、list-account-files.mjs が、型定義とカバレッジとビルドの結果と生成したコードを除き、アカウントの行らしさの点数の高いファイル(Markdown の表、利用者の表への INSERT)を、読む件数と大きさの上限の中で選び、--out で全文の一覧を一時フォルダに書いて標準出力に要約だけを出すことを、架空のリポジトリで確かめる。
 // 引数: なし
-// 読むもの: 1 つ上の list-account-files.mjs と、load-ajv.mjs が読む Ajv 一式
+// 読むもの: 1 つ上の list-account-files.mjs と、確かめる.mjs が読む Ajv 一式
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(架空のリポジトリ。終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -11,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { MAX_READ_BYTES, MAX_READ_FILES, scoreFile } from '../list-account-files.mjs';
 
 // Ajv を使うスクリプトを通るので、Ajv 一式がそろわないときは飛ばす

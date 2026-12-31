@@ -1,13 +1,16 @@
 #!/usr/bin/env node
-// 目的: DESIGN.md の、確かめる場所が「コード」か「コードと画面」の規則の、違反の例と合格の例の逆引用符の中のコードから、CSS の書き方と、JS の style のオブジェクトの書き方(キャメルケースの名前、引用符で囲んだ値、単位 px を省いた数)の両方に当たる検索の形(文字の並び、CSS のプロパティと値、タグの属性の名前)を作り、画面のファイルの 1 行ごとに当て、当たった行を件数の上限なしですべて書く。あわせて、ボタンの位置の決まり(節によらず、規則の文にボタンと位置の語を持つ規則)には、CSS の位置を決める指定のうち、ボタンを持つ要素に当たる行を、使う場所と一緒に出す。テンプレートの区切り、クラスを組み立てる属性の名前の形、見た目のファイルの拡張子は、共通の設定の JSON(assets/画面のファイルの書き方.json)の値で見分ける
+// 目的: DESIGN.md の、確かめる場所が「コード」か「コードと画面」の規則の、違反の例と合格の例の逆引用符の中のコードから、CSS の書き方と、JS の style のオブジェクトの書き方(キャメルケースの名前、引用符で囲んだ値、単位 px を省いた数)の両方に当たる検索の形(文字の並び、CSS のプロパティと値、タグの属性の名前)を作り、画面のファイルの 1 行ごとに当て、当たった行を件数の上限なしですべて書く。あわせて、ボタンの位置の決まり(節によらず、規則の文にボタンと位置の語を持つ規則)には、CSS の位置を決める指定のうち、ボタンを持つ要素に当たる行を、使う場所と一緒に出す。テンプレートの区切り、クラスを組み立てる属性の名前の形、見た目のファイルの拡張子は、共通の設定の JSON(../共通/assets/画面のファイルの書き方.json)の値で見分ける
 // 引数: --design "<DESIGN.md のパス>" --out "<書く JSON のパス>" "<画面のファイルのパス>"...
-// 読むもの: スキルのフォルダの assets/画面のファイルの書き方.json(list-ui-files.js を通して読む)、<DESIGN.md のパス>、画面のファイル、references/ の形のファイル(下調べで当たった箇所.schema.json)
+// 読むもの: スキルのフォルダの ../共通/assets/画面のファイルの書き方.json(list-ui-files.js を通して読む)、<DESIGN.md のパス>、画面のファイル、references/ の形のファイル(下調べで当たった箇所.schema.json)と決まり(下調べの呼び出しの確かめ.sql、下調べの対象.sql)
 // 書くもの: <書く JSON のパス>(規則の番号、ファイル、行、行の文の組の配列)。止まったときは、標準出力に誤りの 1 行と、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は正常(当たった箇所が 0 件のときも 0)。2 は呼び出しの誤りか、ファイルを読めないか書けない
 const fs = require("fs");
 const path = require("path");
+require('../../共通/scripts/スキル.js').needSql(); // require() で ESM を読めない版の Node.js では、理由を出して止まる
 const { StopError, writeShaped, reportStopOnBoth } = require("./json-files.mjs");
 const { readDesign } = require("./merge-findings.js");
+const { judgeSync, 字を替える } = require("../../共通/scripts/shared/確かめる.mjs");
+const { 正規表現に逃がす } = require('../../共通/scripts/shared/決まった値.mjs');
 const { STYLE_FILE, TEMPLATE_SPAN, TEMPLATE_LT_OPENERS, isClassAttr } = require("./list-ui-files.js");
 
 // 違反の例の値の 16 進の色を、どの 16 進の色にも当たる形にするため、16 進の色の語を見分ける。
@@ -15,7 +18,7 @@ const HEX = /^#[0-9a-f]{3,8}$/i;
 
 function esc(text) {
   // 違反の例の括弧や点を、正規表現の記号でなく文字として探すため、記号の前に逆スラッシュを追加する。
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return 正規表現に逃がす(text);
 }
 
 function valuePattern(value) {
@@ -79,17 +82,15 @@ const ATTR_PAIR = new RegExp(`([^\\s=<>"'/{}]+)\\s*=\\s*("(?:${TPL}|[^"<]|<)*"|'
 // ボタンの文字から HTML のタグを除くときに、テンプレートのタグ(名前に「:」を持つタグと、「<」で始まるテンプレートの区切り)を残す。
 const NOT_TEXT = new RegExp(`<(?![\\w:.-]*:${TEMPLATE_LT_OPENERS.map((o) => `|${o}`).join("")})[^>]*>`, "g");
 
-function places(prop, value) {
-  // margin の数の値は間隔の指定で、位置をそろえる指定でないため、auto のときだけ数える
-  if (/^margin/i.test(prop)) return /\bauto\b/i.test(value);
-  // inherit などの値は、向きを自分で決めないため、寄せる向きの値だけを数える
-  if (/^text-align$/i.test(prop)) return /\b(?:left|right|center|start|end)\b/i.test(value);
-  // none や inherit などの値は、位置を決めない指定なので除く。
-  return !/\b(?:none|inherit|initial|unset)\b/i.test(value);
+// ボタンの位置の規則、コードを探す規則、位置を決める指定は、references/下調べの対象.sql が選ぶ。戻り値は、渡した配列の中の位置の集まり。
+function select(name, material) {
+  // NUL と片方だけのサロゲートは SQL を通すと変わる。どちらも決まりの語に当たらない字なので、U+FFFD に替えて渡す。
+  const sent = JSON.parse(JSON.stringify(material), (_, v) => (typeof v === "string" ? v.toWellFormed().replaceAll("\0", "\ufffd") : v));
+  return new Set(judgeSync({ rules: path.join(__dirname, "..", "references", "下調べの対象.sql"), inputs: { 対象: { 中身: sent } } }).出す物[name]);
 }
 
-// CSS の指定ごとに、セレクタと行を出す。コメントは、行の番号を保つため、改行を残して空白にする。
-function placingRules(css) {
+// CSS の指定ごとに、セレクタを出す。コメントは、行の番号を保つため、改行を残して空白にする。
+function declarations(css) {
   // コメントの中の指定に当てないため、行の番号が変わらないように、改行だけを残して空白にする。
   const text = css.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "));
   const out = [];
@@ -103,15 +104,24 @@ function placingRules(css) {
     else {
       const selector = [...stack].reverse().find((s) => !s.startsWith("@"));
       for (const m of part.matchAll(PLACING)) {
-        if (!selector || !places(m[1], m[2])) continue;
-        // 下調べの結果は 1 件を 1 行で渡すため、2 行以上のセレクタの改行を空白にする
-        out.push({ selector: selector.replace(/\s+/g, " "), decl: `${m[1]}: ${m[2].trim()}`, line: text.slice(0, from + m.index).split("\n").length });
+        if (!selector) continue;
+        out.push({ selector, prop: m[1], value: m[2], text, at: from + m.index });
       }
       if (c === "}") stack.pop();
     }
     from = i + 1;
   }
   return out;
+}
+
+// CSS ごとに、位置を決める指定を、セレクタと行にして出す。決まりを 1 回で流すため、すべての CSS をまとめて受ける。
+function placingRules(sheets) {
+  const found = sheets.map(declarations);
+  const all = found.flat();
+  const chosen = select("位置の指定", { 指定: all.map((d) => [d.prop, d.value]) });
+  const placing = new Set(all.filter((_, i) => chosen.has(i)));
+  // 下調べの結果は 1 件を 1 行で渡すため、2 行以上のセレクタの改行を空白にする
+  return found.map((list) => list.filter((d) => placing.has(d)).map((d) => ({ selector: d.selector.replace(/\s+/g, " "), decl: `${d.prop}: ${d.value.trim()}`, line: d.text.slice(0, d.at).split("\n").length })));
 }
 
 // セレクタが指す要素のクラスと id。最後の部分にないとき(「.foot td」)は、手前のクラスと id を使う。
@@ -173,16 +183,14 @@ function buttonUses(name, screens) {
   return [...found.values()];
 }
 
-// ボタンの位置の決まりは、DESIGN.md を作るたびに置く節が変わるので、節でなく規則の文で決める。ボタンの大きさや数の決まりを除くため、位置の語も見る。
-function isPlacementRule(rule) {
-  const text = rule.text ?? "";
-  // 節によらずボタンの位置の規則を見つけるため、規則の文がボタンの語と位置の語の両方を持つかを見る。
-  return /ボタン|\bbutton/i.test(text) && /中央|左|右|端|上部|下部|配置|置く|揃え|そろえ|並べ|\b(?:center|left|right|align)/i.test(text);
+function placementRules(rules) {
+  const chosen = select("位置の規則", { 文: rules.map((r) => String(r.text ?? "")) });
+  return rules.filter((_, i) => chosen.has(i));
 }
 
 function buttonPlacementHits(rules, files) {
   // 突き合わせの束は、確かめる場所が「画面」の規則もコードの突き合わせに渡すので、確かめる場所では絞らない。
-  const targets = rules.filter(isPlacementRule);
+  const targets = placementRules(rules);
   if (targets.length === 0) return [];
   // コメントの中のボタンを拾わないため、HTML のコメントは、行の番号を保って改行だけにする。
   const read = (file) => ({ file, text: fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n").replace(/<!--[\s\S]*?-->/g, (c) => c.replace(/[^\n]/g, "")) });
@@ -191,8 +199,10 @@ function buttonPlacementHits(rules, files) {
   const hits = [];
   // HTML や .vue の中の <style> も見る。行の番号を保つため、<style> の外は改行だけを残す。
   const inline = screens.filter((s) => /<style\b/i.test(s.text)).map((s) => ({ file: s.file, text: s.text.split(/(<style\b[^>]*>[\s\S]*?<\/style>)/i).map((p, i) => (i % 2 ? p.replace(/^<style\b[^>]*>|<\/style>$/gi, "") : p.replace(/[^\n]/g, ""))).join("") }));
-  for (const { file, text } of [...files.filter((f) => STYLE_FILE.test(f)).map(read), ...inline]) {
-    for (const r of placingRules(text)) {
+  const sheets = [...files.filter((f) => STYLE_FILE.test(f)).map(read), ...inline];
+  const placing = placingRules(sheets.map((s) => s.text));
+  for (const [k, { file }] of sheets.entries()) {
+    for (const r of placing[k]) {
       for (const name of namesOf(r.selector)) {
         if (!uses.has(name)) uses.set(name, buttonUses(name, screens));
         const use = uses.get(name);
@@ -226,8 +236,9 @@ function examplePatterns(rule) {
 }
 
 function search(rules, files) {
-  // 画面だけで確かめる規則をコードで探さないため、確かめる場所に「コード」を含む規則だけを選ぶ。
-  const targets = rules.filter((r) => /コード/.test(r.where)).map((r) => ({ id: r.id, res: examplePatterns(r) })).filter((t) => t.res.length > 0);
+  const all = rules.map((r) => ({ id: r.id, where: String(r.where), res: examplePatterns(r) }));
+  const chosen = select("探す規則", { 探す: all.map((t) => [t.where, t.res.length]) });
+  const targets = all.filter((_, i) => chosen.has(i));
   const hits = [];
   for (const file of files) {
     // 改行の種類によらず同じ行の番号になるように、CRLF と LF の両方で分ける。
@@ -246,17 +257,32 @@ function parseArgs(argv) {
     else if (argv[i] === "--out") a.out = argv[++i];
     else a.files.push(argv[i]);
   }
-  if (!a.design || !a.out || a.files.length === 0) throw new StopError(2, "呼び出しの誤り: --design、--out と、画面のファイルが 1 つ以上要る", 'node "<SKILL.md があるフォルダ>/scripts/search-violation-examples.js" --design "<DESIGN.md のパス>" --out "<書く JSON のパス>" "<画面のファイルのパス>"... の形で、もう一度実行する。');
   return a;
+}
+
+// NUL と片方だけのサロゲートは SQL を通すと変わるので、文にない私用領域の字に替えて渡し、戻す。
+function swapForSql(material) {
+  const { 替える, 戻す } = 字を替える(material);
+  const sent = 替える(material);
+  return { sent, restore: 戻す };
+}
+
+// 呼び出しの誤りと読めない画面のファイルで止めるかは、references/下調べの呼び出しの確かめ.sql が決める。
+function stopIfBadCall(a, files) {
+  let unreadable = null;
+  for (const f of files) {
+    try { fs.accessSync(f, fs.constants.R_OK); } catch (e) { unreadable = { 道: f, 理由: String(e.code ?? e.message) }; break; }
+  }
+  const { sent, restore } = swapForSql({ design: a.design, out: a.out, 数: files.length, 読めない: unreadable });
+  const [bad] = judgeSync({ rules: path.join(__dirname, "..", "references", "下調べの呼び出しの確かめ.sql"), inputs: { 呼び出し: { 中身: sent } } }).問題;
+  if (bad) throw new StopError(2, restore(bad.理由), bad.直し方);
 }
 
 function main() {
   try {
     const a = parseArgs(process.argv.slice(2));
     const files = [...new Set(a.files)];
-    for (const f of files) {
-      try { fs.accessSync(f, fs.constants.R_OK); } catch (e) { throw new StopError(2, `画面のファイル ${f} を読めない(${e.code ?? e.message})`, "画面のファイルのパスと権限を確かめ、画面のファイルと当てる節の組.json を直してから、もう一度実行する。"); }
-    }
+    stopIfBadCall(a, files);
     const hits = search(readDesign(a.design), files);
     writeShaped(a.out, "下調べで当たった箇所", hits, "step 5-3 の search-violation-examples.js");
     console.log(`当たった: ${hits.length} 件`);
@@ -266,4 +292,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { patternsOf, attributePatterns, examplePatterns, search, isPlacementRule, STYLE_FILE };
+module.exports = { patternsOf, attributePatterns, examplePatterns, search, placementRules, STYLE_FILE };

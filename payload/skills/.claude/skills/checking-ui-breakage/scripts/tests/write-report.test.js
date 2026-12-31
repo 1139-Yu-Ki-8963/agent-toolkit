@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // 目的: write-report.js のテスト。書く先に崩れのレポートがないときは書いて終了コード 0、中身が同じときは書かずに 0、中身が違うときは書かずに終了コード 4 と上書きするファイルの行、--answer overwrite で上書きして 0、レポートを作れないときと引数の誤りで標準エラーの「理由: 」「ユーザーが次にすること: 」の 2 行と終了コード 2 になることと、report-line.txt と compare.json を書くことを、架空の見本で確かめる。
 // 引数: なし(node で直接実行する)
-// 読むもの: scripts/write-report.js、scripts/tests/.fixtures/render-report-sample/ の架空の見本、ツールのフォルダの mustache(render-report.js が読む)
+// 読むもの: scripts/write-report.js、scripts/tests/.fixtures/render-report-sample/ の架空の見本、../共通/scripts/shared/HTMLを作る.mjs と assets/崩れのレポート.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');

@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// 目的: list-report.mjs と write-recommendations.mjs と write-list-files.mjs が、一覧の JSON(SARIF)と一時フォルダのファイルから、雛形の章が並ぶ画面と、画面「直す指摘を選ぶ」を持つ 1 ファイルの HTML を書き(Markdown のファイルは書かない)、勧める案の理由と画面で確かめていない規則の理由を決めた文で書くことと、選ぶ画面に渡した指摘の一覧から selection-screen.js が作る「チャットに貼る文」を、このスキルの parse-reply.js と fixing-ui-against-design-md の select-findings.js がそのまま読むことを確かめる
+// 目的: list-report.mjs と references/勧める案を足す.sql と step 8-4 が、一覧の JSON(SARIF)と一時フォルダのファイルから、雛形の章が並ぶ画面と、画面「直す指摘を選ぶ」を持つ 1 ファイルの HTML を書き(Markdown のファイルは書かない)、勧める案の理由と画面で確かめていない規則の理由を決めた文で書くことと、選ぶ画面に渡した指摘の一覧から selection-screen.js が作る「チャットに貼る文」を、このスキルの parse-reply.js と fixing-ui-against-design-md の select-findings.js がそのまま読むことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の list-report.mjs ほか、helper.mjs が流すスクリプト、同じ親のフォルダの下の fixing-ui-against-design-md の scripts/select-findings.js(あるときだけ)
+// 読むもの: 1 つ上の list-report.mjs ほか、helper.mjs が流すスクリプト、同じ親のフォルダの下の fixing-ui-against-design-md の scripts/決まり/e2eを動かす.json の行 select-findings(あるときだけ)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { identitiesOf } from '../list-sarif.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -14,22 +15,23 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { renderHtml, buildModel, recommendReason, unverifiedRules } from '../list-report.mjs';
+import { renderHtml, buildModel, recommendReason } from '../list-report.mjs';
 import { listVersion } from '../list-sarif.mjs';
-import selectionScreen from '../selection-screen.js';
-import { SCRIPTS, world, round, run, finding, checkAndWrite, renderAll, readJson } from './helper.mjs';
+import selectionScreen from '../../../共通/scripts/selection-screen.js';
+import { SCRIPTS, world, round, run, finding, checkAndWrite, renderAll, readJson, recommend, writeList } from './helper.mjs';
 
 const worlds = [];
 after(() => worlds.forEach((w) => w.cleanup()));
 const mk = () => { const w = world('list-report'); worlds.push(w); return w; };
-// 共通の切り替えの JS(assets/skill-output-theme.js)の script。画面「直す指摘を選ぶ」の script だけを確かめるときに除く
-const THEME_SCRIPT = `<script>${fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'assets', 'skill-output-theme.js'), 'utf8')}</script>`;
+// 共通の切り替えの JS(../共通/assets/skill-output-theme.js)の script。画面「直す指摘を選ぶ」の script だけを確かめるときに除く
+const THEME_SCRIPT = `<script>${fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '共通', 'assets', 'skill-output-theme.js'), 'utf8')}</script>`;
 const withoutTheme = (html) => html.replace(THEME_SCRIPT, '');
 // 章の見出しだけを、並びのまま取り出すため
 const chapters = (html) => [...html.matchAll(/<section id="ch\d+"><h2>([^<]*)<\/h2>/g)].map((m) => m[1]);
 const FIRST_CHAPTERS = ['突き合わせの入力', '件数のまとめ', '指摘', '合格', '直さないと決めた', '直さないと決めた箇所への、別の決まりの指摘', '決めてもらうこと', '画面で確かめていない規則', '直し方の案を出せなかった箇所', 'DESIGN.md の形に合わない点', '当たらなくなった直さない記録'];
 const RECHECK_CHAPTERS = ['突き合わせの入力', '件数のまとめ', '直った', '範囲の外', '直さないと決めた', '直さないと決めた箇所への、別の決まりの指摘', '規則が消えた', '新しく出た(直しで書き換えた行)', '新しく出た(書き換えていない行)', '残っている', '決めてもらうこと', '画面で確かめていない規則', '直し方の案を出せなかった箇所', 'DESIGN.md の形に合わない点', '当たらなくなった直さない記録'];
-const FIXING = path.join(path.dirname(fs.realpathSync(path.join(SCRIPTS, '..'))), 'fixing-ui-against-design-md', 'scripts', 'select-findings.js');
+const FIXING = path.join(path.dirname(fs.realpathSync(path.join(SCRIPTS, '..'))), 'fixing-ui-against-design-md', 'scripts', '決まり/e2eを動かす.json');
+const RUN_TABLE = fileURLToPath(new URL('../../../共通/scripts/shared/e2eを動かす.mjs', import.meta.url));
 const slash = (p) => p.split(path.sep).join('/');
 
 // 一覧の HTML の選ぶ画面に渡した指摘の一覧(config)を取り出し、画面の操作の結果(state)から貼る文を作る。画面の操作そのものは selection-screen.test.js とブラウザで確かめる
@@ -40,7 +42,7 @@ function openPage(html) {
   return { config, state, open, numbers: open.map((e) => e.number), build: () => selectionScreen.buildRequestText(config, state) };
 }
 
-// 貼る文を、このスキルの make-fix-request.mjs と、fixing-ui-against-design-md の select-findings.js の両方に渡し、読んだ番号を返す
+// 貼る文を、このスキルの make-fix-request.mjs と、fixing-ui-against-design-md の e2eを動かす.json の行 select-findings の両方に渡し、読んだ番号を返す
 function readBoth(w, listFile, text) {
   const file = path.join(w.base, '答え.txt');
   fs.writeFileSync(file, text);
@@ -48,7 +50,9 @@ function readBoth(w, listFile, text) {
   assert.equal(mine.status, 0, mine.stdout + mine.stderr);
   const approval = readJson(path.join(path.dirname(listFile), '直す指摘の選択.json')).承認.at(-1);
   const out = path.join(w.base, '選んだ指摘.json');
-  const theirs = spawnSync(process.execPath, [FIXING, listFile, file, out], { encoding: 'utf8' });
+  // 実際の呼び出しと同じく、表のパスからスキルを決めさせるため、このテストのスキルのフォルダを渡さない
+  const { SKILL_DIR, ...env } = process.env;
+  const theirs = spawnSync(process.execPath, [RUN_TABLE, FIXING, 'select-findings', listFile, file, out], { encoding: 'utf8', env });
   assert.equal(theirs.status, 0, theirs.stdout + theirs.stderr);
   const got = readJson(out);
   // 2 つの読む側が、直す番号、案、直さない番号と理由を同じに読んだことを確かめる
@@ -219,21 +223,36 @@ test('勧める案の理由は、勧める案とほかの案の値が違う最�
   assert.match(recommendReason(rank(base, base, 1)), /^\(a\)、\(b\)、\(c\) で案の差がない/);
 });
 
-test('画面で確かめていない規則は、画面のパスがないとき、開いたあとに出る部品、動き、色の比が決まらないときの理由を書く', () => {
-  const design = { rules: [{ id: 'Colors-01', section: 'Colors', where: '画面', text: '色', pass_example: '', fail_example: '' }, { id: 'Motion-01', section: 'Motion', where: 'コードと画面', text: '動き', pass_example: '', fail_example: '' }, { id: 'Layout-01', section: 'Layout', where: 'コードと画面', text: 'ホバーしたときの色', pass_example: '', fail_example: '' }] };
-  const none = unverifiedRules({ design, input: { '画面のパスの一覧': [] }, measured: [] });
-  assert.equal(none.length, 3);
-  assert.ok(none.every((t) => t.includes('画面のパスがない')));
-  const some = unverifiedRules({ design, input: { '画面のパスの一覧': ['http://localhost:3000'] }, measured: [] });
-  assert.ok(some.some((t) => t.startsWith('Motion-01: 動き')));
-  assert.ok(some.some((t) => t.includes('開いたあとに出る部品')));
+test('画面で確かめていない規則は、画面のパスがないとき、開いたあとに出る部品、動き、色の比が決まらないときの理由を書く', { skip: AJV_SKIP }, () => {
+  const w = mk();
+  const written = (urls) => {
+    const r = round(w, { urls });
+    assert.equal(checkAndWrite(w, r, []).status, 0);
+    const file = path.join(r.tmp, 'DESIGN.mdの規則の一覧.json');
+    const design = readJson(file);
+    const base = design.rules.find((x) => x.id === 'Colors-01');
+    const rule = (id, section, where, text) => ({ ...base, id, section, where, text, pass_example: '', fail_example: '' });
+    // 規則の番号は DESIGN.md にある番号でないと確かめに落ちるため、番号は元の一覧から取る
+    const ids = design.rules.map((x) => x.id);
+    design.rules = [rule(ids[0], 'Colors', '画面', '色'), rule(ids[1], 'Motion', 'コードと画面', '動き'), rule(ids[2], 'Layout', 'コードと画面', 'ホバーしたときの色')];
+    fs.writeFileSync(file, JSON.stringify(design));
+    const x = writeList(r.tmp);
+    assert.equal(x.status, 0, x.stderr);
+    return { ids, rows: readJson(r.listFile).runs[0].properties.画面で確かめていない規則 };
+  };
+  const none = written([]);
+  assert.equal(none.rows.length, 3);
+  assert.ok(none.rows.every((t) => t.理由 === '画面のパスがない'));
+  const some = written(['/a']);
+  assert.ok(some.rows.some((t) => t.規則の番号 === some.ids[1] && t.理由.startsWith('動き')));
+  assert.ok(some.rows.some((t) => t.理由.includes('開いたあとに出る部品(語「ホバー」)')));
 });
 
-test('読めないファイルがあるときは、write-recommendations.mjs が終了コード 2 と標準エラーの 2 行で止まる', { skip: AJV_SKIP }, () => {
+test('読めないファイルがあるときは、references/勧める案を足す.sql が終了コード 2 と標準エラーの 2 行で止まる', { skip: AJV_SKIP }, () => {
   const w = mk();
   const r = firstRound(w);
   fs.rmSync(path.join(r.tmp, '勧める案.json'));
-  const x = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'write-recommendations.mjs'), r.tmp], { encoding: 'utf8' });
+  const x = recommend(r.tmp, r.listFile);
   assert.equal(x.status, 2);
   // 標準エラーが、理由と次にすることの 2 行を持つことを確かめるため
   assert.match(x.stderr, /^理由: .+\nユーザーが次にすること: .+/);
@@ -266,7 +285,7 @@ test('照合する人で分かれた指摘と、直したあとの見た目と�
   write(2, [hit(3, '当たらない', '決まりの対象の外の行。'), hit(7, '当たらない', '対象の外。')]);
   const m = run('merge-findings.js', '--design', w.design, '--root', w.proj, '--out', path.join(r.tmp, 'まとめた指摘.json'), '--dropped', path.join(r.tmp, '外した指摘.json'), '--undecided', path.join(r.tmp, '決まらなかった箇所.json'), path.join(r.tmp, '照合', '1-1.json'), path.join(r.tmp, '照合', '1-2.json'));
   assert.equal(m.status, 0, m.stderr);
-  for (const s of ['compare-findings.mjs', 'write-list-json.mjs']) { const x = run(s, r.tmp); assert.equal(x.status, 0, x.stderr); }
+  for (const x of [run('compare-findings.mjs', r.tmp), writeList(r.tmp)]) assert.equal(x.status, 0, x.stderr);
   const done = renderAll(w, r);
   assert.equal(done.status, 0, done.stderr);
   const html = fs.readFileSync(path.join(w.results, '指摘の一覧.html'), 'utf8');

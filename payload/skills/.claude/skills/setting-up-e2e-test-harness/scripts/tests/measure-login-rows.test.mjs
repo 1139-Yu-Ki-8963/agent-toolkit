@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: measure-login-rows.mjs が、--check でログインの手段の形と欄の食い違いを見分け、一時の利用者を追加してログインの前とあとの件数を数えて消し、ログインできないときと追加できないときに 5、DB に入れないときに 2 で終わり、パスワードの字を出さないかを確かめる
+// 目的: test-env.mjs の measure-login と、ログインの手段の決まり login.sql が、形と欄の食い違いを見分け、一時の利用者を追加してログインの前とあとの件数を数えて消し、ログインできないときと追加できないときに 5、DB に入れないときに 2 で終わり、パスワードの字を出さないかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の measure-login-rows.mjs と、それが読む部品
+// 読むもの: 1 つ上の test-env.mjs の measure-login と、それが読む部品
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)。127.0.0.1 の空いたポートで待ち受ける試しのサーバー(終わる前に止める)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -13,18 +14,22 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'measure-login-rows.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'test-env.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'measure-login-rows-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 // 試しのサーバーと同じプロセスで待つので、子のプロセスは非同期で動かす
-const run = (...a) => new Promise((resolve) => {
-  const c = spawn(process.execPath, [script, ...a]);
+const start = (...a) => new Promise((resolve) => {
+  const c = spawn(process.execPath, a);
   let stdout = ''; let stderr = '';
   c.stdout.on('data', (d) => { stdout += d; }); c.stderr.on('data', (d) => { stderr += d; });
   c.on('close', (status) => resolve({ status, stdout, stderr }));
 });
+const run = (...a) => start(script, 'measure-login', ...a);
+// step 4-16 のコマンドと同じ形で、決まりを流す
+const skill = path.join(path.dirname(script), '..');
+const check = (file) => start(path.join(skill, '../共通/scripts/shared/確かめる.mjs'), path.join(skill, 'references/決めた結果/login.sql'), '--形', `結果=${path.join(skill, 'references/ログインの手段.schema.json')}`, `結果=${file}`, '--BOMを残す');
 const dbFile = path.join(tmp, 'test.db');
 const db = new DatabaseSync(dbFile);
 db.exec('CREATE TABLE users (id TEXT PRIMARY KEY, pw TEXT NOT NULL); CREATE TABLE logins (id INTEGER PRIMARY KEY, who TEXT NOT NULL);');
@@ -61,16 +66,16 @@ const listen = async (t) => {
   return `http://127.0.0.1:${server.address().port}/login`;
 };
 
-test('--check: 合えば 0、「決まらない」と、利用者とコマンドの食い違いと、環境変数で受けないコマンドは 1', { skip: AJV_SKIP }, async () => {
+test('ログインの手段の決まり: 合えば 0、「決まらない」と、利用者とコマンドの食い違いと、環境変数で受けないコマンドは 1', { skip: AJV_SKIP }, async () => {
   const url = 'http://127.0.0.1:1/login';
-  assert.equal((await run('--check', wj('ok.json', temp(url)))).status, 0);
-  const undecided = await run('--check', wj('u.json', temp('決まらない')));
-  assert.equal(undecided.status, 1); assert.match(undecided.stderr, /決めていない/);
-  const none = await run('--check', wj('n.json', temp(url, { 消すコマンド: [] })));
-  assert.equal(none.status, 1); assert.match(none.stderr, /消すコマンド: .*コマンドがない/);
-  const fixed = await run('--check', wj('f.json', temp(url, { 追加するコマンド: node("d.exec('SELECT 1')") })));
-  assert.equal(fixed.status, 1); assert.match(fixed.stderr, /環境変数 E2E_TEMP_ID と E2E_TEMP_PASSWORD がない/);
-  assert.equal((await run('--check', wj('x.json', { 利用者: '一時の利用者' }))).status, 1);
+  assert.equal((await check(wj('ok.json', temp(url)))).status, 0);
+  const undecided = await check(wj('u.json', temp('決まらない')));
+  assert.equal(undecided.status, 1); assert.match(undecided.stdout, /決めていない/);
+  const none = await check(wj('n.json', temp(url, { 消すコマンド: [] })));
+  assert.equal(none.status, 1); assert.match(none.stdout, /消すコマンド",\s*"理由": .*コマンドがない/);
+  const fixed = await check(wj('f.json', temp(url, { 追加するコマンド: node("d.exec('SELECT 1')") })));
+  assert.equal(fixed.status, 1); assert.match(fixed.stdout, /環境変数 E2E_TEMP_ID と E2E_TEMP_PASSWORD がない/);
+  assert.equal((await check(wj('x.json', { 利用者: '一時の利用者' }))).status, 1);
 });
 
 test('一時の利用者でログインし、増えた表と件数を出し、利用者を消し、パスワードを出さない', { skip: AJV_SKIP }, async (t) => {

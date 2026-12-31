@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: write-baseline.mjs が、書く一覧を決め、承認の答えと識別が合うときだけ基準の画像と基準の記録(番号、隠す箇所、承認の記録)を書き、既にある基準を作るときと環境が違うときと根拠のない隠す箇所のときに書かないかを確かめる
+// 目的: 決まり/基準の一覧.sql と 決まり/基準を書く.sql が、書く一覧を決め、承認の答えと識別が合うときだけ基準の画像と基準の記録(番号、隠す箇所、承認の記録)を書き、既にある基準を作るときと環境が違うときと根拠のない隠す箇所のときに書かないかを確かめる
 // 引数: なし
 // 読むもの: なし
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -11,13 +12,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
-import { setIdOf } from '../write-baseline.mjs';
-import { captureId, identityOf, makePng, screenId, sha256, writeJson } from '../vrt-lib.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
+import { captureId, identityOf, makePng, screenId, sha256, writeJson } from '../見た目の差.mjs';
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ENV = { platform: 'darwin', browserVersion: '150.0.1', devicePixelRatio: 1, locale: 'ja-JP', timezone: 'Asia/Tokyo' };
-const node = (script, args) => spawnSync(process.execPath, [path.join(dir, script), ...args], { encoding: 'utf8' });
+const node = (script, args) => spawnSync(process.execPath, [...(script.includes('shared/') ? [path.join(dir, script)] : [path.join(dir, '見た目の差.mjs'), script.replace(/\.mjs$/, '')]), ...args], { encoding: 'utf8' });
+const baseline = (rules, ...args) => node('../../共通/scripts/shared/書き出す.mjs', [rules, ...args]);
 
 // 2 画面 x 幅 2 つの計画と、2 回ずつ撮った同じ写真を作り、比べた結果まで書く。
 async function setup(tmp, { mode = '基準を作る', masks = [], hasBaseline = false, environment = ENV, widths = [300, 200] } = {}) {
@@ -44,27 +45,37 @@ async function setup(tmp, { mode = '基準を作る', masks = [], hasBaseline = 
   return { e2e, work };
 }
 
-test('setIdOf は、並びによらず同じ識別を作り、写真が 1 つ変わると違う識別を作る', () => {
-  const a = { identity: 'i1', sha256: 's1' };
-  const b = { identity: 'i2', sha256: 's2' };
-  assert.equal(setIdOf([a, b]), setIdOf([b, a]));
-  assert.notEqual(setIdOf([a, b]), setIdOf([a, { ...b, sha256: 's3' }]));
+test('写真の集まりの識別は、計画の並びによらず同じで、写真が 1 つ変わると違う', { skip: AJV_SKIP }, async () => {
+  const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-baseline-id-'));
+  try {
+    const { work } = await setup(tmp);
+    const id = () => { const r = baseline('決まり/基準の一覧.sql', `一時:=${work}`); assert.equal(r.status, 0, r.stderr); return JSON.parse(fs.readFileSync(path.join(work, 'baseline-set.json'), 'utf8')).setId; };
+    const first = id();
+    const plan = JSON.parse(fs.readFileSync(path.join(work, 'plan.json'), 'utf8'));
+    plan.captures.reverse();
+    writeJson(path.join(work, 'plan.json'), plan);
+    assert.equal(id(), first);
+    fs.writeFileSync(path.join(work, 'result', '今の写真', fs.readdirSync(path.join(work, 'result', '今の写真'))[0]), await makePng(300, 40, [0, 0, 0]));
+    assert.notEqual(id(), first);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });
 
-test('write-baseline.mjs は、承認の答えと識別が合うときだけ基準を書き、番号と承認の記録を持たせる', { skip: AJV_SKIP }, async () => {
+test('基準の書き込みは、承認の答えと識別が合うときだけ基準を書き、番号と承認の記録を持たせる', { skip: AJV_SKIP }, async () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-baseline-'));
   try {
     const { e2e, work } = await setup(tmp);
     const answer = (text) => { const f = path.join(tmp, 'answer.txt'); fs.writeFileSync(f, text); return f; };
-    let r = node('write-baseline.mjs', ['--prepare', '--tmp', work]);
+    let r = baseline('決まり/基準の一覧.sql', `一時:=${work}`);
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /書く基準の画像: 4 枚\(新規 4、変更 0、同じ 0\)/);
     const set = JSON.parse(fs.readFileSync(path.join(work, 'baseline-set.json'), 'utf8'));
     assert.match(r.stdout, new RegExp(set.setId));
-    r = node('write-baseline.mjs', ['--apply', '--tmp', work, '--answer-file', answer('やめる')]);
+    r = baseline('決まり/基準を書く.sql', `一時:=${work}`, `答え:=${answer('やめる')}`);
     assert.equal(r.status, 3, '答えが違うとき');
     assert.ok(!fs.existsSync(path.join(e2e, 'screens')), '答えが違うときは何も書かない');
-    r = node('write-baseline.mjs', ['--apply', '--tmp', work, '--answer-file', answer('書く\n')]);
+    r = baseline('決まり/基準を書く.sql', `一時:=${work}`, `答え:=${answer('書く\n')}`);
     assert.equal(r.status, 0, r.stderr);
     const a = screenId('/a');
     const m = JSON.parse(fs.readFileSync(path.join(e2e, 'screens', a, 'vrt', '基準.json'), 'utf8'));
@@ -72,13 +83,13 @@ test('write-baseline.mjs は、承認の答えと識別が合うときだけ基�
     assert.deepEqual(m.approvals, [{ identity: set.setId, number: 'A001', action: '作る', answer: '書く' }]);
     assert.ok(fs.existsSync(path.join(e2e, `screens/${a}/vrt/300px-light.png`)));
     // 同じ写真でもう一度書くと、変更がない。
-    r = node('write-baseline.mjs', ['--apply', '--tmp', work, '--answer-file', answer('書く')]);
+    r = baseline('決まり/基準を書く.sql', `一時:=${work}`, `答え:=${answer('書く')}`);
     assert.equal(r.status, 0, r.stderr);
     assert.ok(!/書いた:/.test(r.stdout), r.stdout);
     assert.equal(JSON.parse(fs.readFileSync(path.join(e2e, 'screens', a, 'vrt', '基準.json'), 'utf8')).approvals.length, 1, '承認の記録は、同じ識別を 2 回追記しない');
     // 承認のあとに写真が変わったときは、書かない。
     fs.writeFileSync(path.join(work, 'result', '今の写真', fs.readdirSync(path.join(work, 'result', '今の写真'))[0]), await makePng(300, 40, [0, 0, 0]));
-    r = node('write-baseline.mjs', ['--apply', '--tmp', work, '--answer-file', answer('書く')]);
+    r = baseline('決まり/基準を書く.sql', `一時:=${work}`, `答え:=${answer('書く')}`);
     assert.equal(r.status, 4);
     assert.match(r.stderr, /識別が、今の写真の集まりの識別と違う/);
   } finally {
@@ -86,11 +97,11 @@ test('write-baseline.mjs は、承認の答えと識別が合うときだけ基�
   }
 });
 
-test('write-baseline.mjs は、既にある基準を作るときと、安定しない写真があるときに、書く一覧を決めずに 1 で終わる', { skip: AJV_SKIP }, async () => {
+test('基準の書き込みは、既にある基準を作るときと、安定しない写真があるときに、書く一覧を決めずに 1 で終わる', { skip: AJV_SKIP }, async () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-baseline-ng-'));
   try {
     const { work } = await setup(tmp, { hasBaseline: true });
-    const r = node('write-baseline.mjs', ['--prepare', '--tmp', work]);
+    const r = baseline('決まり/基準の一覧.sql', `一時:=${work}`);
     assert.equal(r.status, 1);
     assert.match(r.stderr, /基準の画像が既にある/);
     const shotsFile = path.join(work, 'shots.json');
@@ -101,7 +112,7 @@ test('write-baseline.mjs は、既にある基準を作るときと、安定し�
     plan.captures.forEach((c) => { c.hasBaseline = false; });
     writeJson(path.join(work, 'plan.json'), plan);
     assert.ok([0, 1].includes(node('compare-shots.mjs', ['--tmp', work]).status));
-    const r2 = node('write-baseline.mjs', ['--prepare', '--tmp', work]);
+    const r2 = baseline('決まり/基準の一覧.sql', `一時:=${work}`);
     assert.equal(r2.status, 1);
     assert.match(r2.stderr, /状態が「安定しない」/);
   } finally {
@@ -109,18 +120,18 @@ test('write-baseline.mjs は、既にある基準を作るときと、安定し�
   }
 });
 
-test('write-baseline.mjs は、隠す箇所の根拠がないとき 1、根拠があるとき記録に入れ、環境が違う基準が残るとき 1 で終わる', { skip: AJV_SKIP }, async () => {
+test('基準の書き込みは、隠す箇所の根拠がないとき 1、根拠があるとき記録に入れ、環境が違う基準が残るとき 1 で終わる', { skip: AJV_SKIP }, async () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-baseline-mask-'));
   try {
     const { e2e, work } = await setup(tmp, { masks: ['.clock'] });
     const answer = path.join(tmp, 'answer.txt');
     fs.writeFileSync(answer, '書く');
-    assert.equal(node('write-baseline.mjs', ['--prepare', '--tmp', work]).status, 0);
-    let r = node('write-baseline.mjs', ['--apply', '--tmp', work, '--answer-file', answer]);
+    assert.equal(baseline('決まり/基準の一覧.sql', `一時:=${work}`).status, 0);
+    let r = baseline('決まり/基準を書く.sql', `一時:=${work}`, `答え:=${answer}`);
     assert.equal(r.status, 1);
     assert.match(r.stderr, /隠す箇所 \.clock に、根拠/);
     writeJson(path.join(work, 'masks.json'), { answers: [{ url: '/a', answer: 'はい' }], masks: [{ url: '/a', selector: '.clock', file: 'src/a.html', line: 3, quote: 'new Date()' }] });
-    r = node('write-baseline.mjs', ['--apply', '--tmp', work, '--answer-file', answer]);
+    r = baseline('決まり/基準を書く.sql', `一時:=${work}`, `答え:=${answer}`);
     assert.equal(r.status, 0, r.stderr);
     const m = JSON.parse(fs.readFileSync(path.join(e2e, 'screens', screenId('/a'), 'vrt', '基準.json'), 'utf8'));
     assert.deepEqual(m.masks, [{ identity: sha256('/a\n.clock'), number: 'M001', selector: '.clock', file: 'src/a.html', line: 3, quote: 'new Date()' }]);
@@ -133,8 +144,8 @@ test('write-baseline.mjs は、隠す箇所の根拠がないとき 1、根拠�
     plan2.e2eDir = e2e;
     writeJson(path.join(work2, 'plan.json'), plan2);
     assert.ok([0, 1].includes(node('compare-shots.mjs', ['--tmp', work2]).status));
-    assert.equal(node('write-baseline.mjs', ['--prepare', '--tmp', work2]).status, 0);
-    r = node('write-baseline.mjs', ['--apply', '--tmp', work2, '--answer-file', answer]);
+    assert.equal(baseline('決まり/基準の一覧.sql', `一時:=${work2}`).status, 0);
+    r = baseline('決まり/基準を書く.sql', `一時:=${work2}`, `答え:=${answer}`);
     assert.equal(r.status, 1);
     assert.match(r.stderr, /環境が違う/);
   } finally {

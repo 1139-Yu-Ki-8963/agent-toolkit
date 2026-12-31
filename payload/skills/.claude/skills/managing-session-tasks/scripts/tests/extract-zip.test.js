@@ -5,6 +5,7 @@
 // 書くもの: 一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。1 は失敗あり
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');

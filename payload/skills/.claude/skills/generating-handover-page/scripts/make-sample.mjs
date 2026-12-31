@@ -4,10 +4,21 @@
 // 読むもの: assets/ の page-template.html と skill-output.css と skill-output-theme.js、references/一式の設定.schema.json、.tools/node_modules の Ajv、<見本のフォルダ> に書いた一式の設定と一式のファイルの有無
 // 書くもの: <見本のフォルダ>/ の下の、一式の設定.json、一式の架空のファイル、これだけお読みください.html
 // 終了コード: 0 は書いた。1 は書けないか、Ajv かスキルのファイルを読めないか、見本の設定に外れがある。2 は引数の誤り
+import スキル from '../../共通/scripts/スキル.js';
 import fs from 'node:fs';
 import path from 'node:path';
-import { render } from './render-page.mjs';
-import { validate } from './validate-config.mjs';
+import { fileURLToPath } from 'node:url';
+import { judgeSync } from '../../共通/scripts/shared/確かめる.mjs';
+import { 止まる文 } from '../../共通/scripts/shared/止まる文.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+// 説明の HTML の中身を、SKILL.md の step 3-3 と同じ決まり(render-page.sql)で作る(書くのは呼んだ側)
+const render = (kit) => {
+  const values = { 設定: path.join(kit, '一式の設定.json'), 一式: kit, 出力: path.join(kit, 'これだけお読みください.html'), スキルのフォルダ: path.dirname(HERE) };
+  const r = judgeSync({ rules: path.join(HERE, '決まり/render-page.sql'), inputs: Object.fromEntries(Object.entries(values).map(([k, v]) => [k, { 値: v }])) });
+  if (r.問題.length) throw Object.assign(new Error(r.問題[0].理由), { 次: r.問題[0].直し方 });
+  return r.出す物.書く[0].中身;
+};
 
 const skill = (folder, text, result, group, look) => ({ 区分: group, 名前: folder, 説明: text, できるもの: result, ...(look ? { 印: { 文: look === '済み' ? '実施済み' : '実行のあとに使う', 見た目: look } } : {}) });
 const file = (stage, kind, name, mark) => ({ 種類: kind, パス: `見本/${name}`, 列: `${stage}テスト`, 組: '返品', ...(mark ? { 印: mark } : {}) });
@@ -172,23 +183,12 @@ try {
   for (const m of kit.補足資料?.項目 ?? []) for (const p of m.パス) put(p, '架空の資料\n');
   write('一式の設定.json', JSON.stringify(kit, null, 2) + '\n');
   reason = '見本の設定を確かめられないか、見本の HTML を作れない';
-  next = '前提ツール(Ajv)が入っているかと、スキルのフォルダの references/ と assets/ のファイルを読めるかを確かめ、なければ入れ直してから、もう一度実行する。';
-  const { config, problems } = validate(path.join(out, '一式の設定.json'), out);
-  if (problems.length) {
-    reason = '見本の設定に外れがある';
-    next = '見本を書くフォルダに、空のフォルダを指定して、もう一度実行する。';
-    throw new Error(problems.join(' / '));
-  }
-  const page = render(config);
+  next = '中止せずに、AI が、step 1-2 の道具の確かめをもう一度行う。足りないツールがあるときは、step 1-3 で入れてよいかを 1 回だけ聞き、入れるなら step 1-4 で AI が入れて、止まったコマンドをもう一度実行して続ける。足りないツールがないときは、スキルのフォルダの references/ と assets/ のファイルを読めるかを確かめてから、もう一度実行する。';
+  const page = render(out);
   reason = '見本を書けない';
   next = '見本を書くフォルダに書けるかを確かめてから、もう一度実行する。';
   write('これだけお読みください.html', page);
 } catch (e) {
-  // Ajv を読めないときの文は「理由:」と「ユーザーが次にすること:」を持つので、2 行に分けてそのまま出す
-  if (e.message.startsWith('理由: ')) console.error(e.message.replace('。ユーザーが次にすること: ', '。\nユーザーが次にすること: '));
-  else {
-    console.error(`理由: ${reason}(${e.message})。`);
-    console.error(`ユーザーが次にすること: ${next}`);
-  }
+  console.error(止まる文(`${reason}(${e.message})。`, e.次 ?? next));
   process.exit(1);
 }

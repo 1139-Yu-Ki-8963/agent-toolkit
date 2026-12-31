@@ -1,16 +1,17 @@
 #!/usr/bin/env node
-// 目的: record-links.mjs が、入れ子の配列の番号、分類ごとの値の番号、使いみちごとの見た目の番号、入れ子の根拠の引用を、つながりの一覧の行のとおりに突き合わせ、外れの行に欄の場所と直し方を出すことを確かめる
+// 目的: 決まり/番号と引用の先.sql が、入れ子の配列の番号、分類ごとの値の番号、使いみちごとの見た目の番号、入れ子の根拠の引用を、つながりの一覧の行のとおりに突き合わせ、外れの行に欄の場所と直し方を出すことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の record-links.mjs、references/DESIGN.mdの決定の記録.つながり.json
+// 読むもの: 1 つ上の 決まり/番号と引用の先.sql、../共通/references/DESIGN.mdの決定の記録.つながり.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { evidenceHolds, recordLinkLines } from '../record-links.mjs';
+import { recordLinkLines } from '../common.mjs';
 
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'record-links-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
@@ -46,7 +47,7 @@ test('指す先がない番号と引用は、1 件ごとに、欄の場所と直
 });
 
 test('引用は、空白の数の違いを同じとみなし、行とファイルがないときは、ないとする', () => {
-  assert.equal(evidenceHolds(D, { ...E, 引用: ' .b{color:red} ' }), true);
-  assert.equal(evidenceHolds(D, { ...E, 行: 50 }), false);
-  assert.equal(evidenceHolds(D, { ...E, ファイル: 'b.css' }), false);
+  assert.equal(record((r) => { r.値[0].根拠.引用 = ' .b{color:red} '; }).length, 0);
+  assert.equal(record((r) => { r.値[0].根拠.行 = 50; }).length, 1);
+  assert.equal(record((r) => { r.値[0].根拠.ファイル = 'b.css'; }).length, 1);
 });

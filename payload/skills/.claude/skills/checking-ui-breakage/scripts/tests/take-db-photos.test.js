@@ -5,18 +5,19 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格、1 は不合格あり
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { tokenize, parseCommand, firstFailure } = require('../take-db-photos.js');
+const { tokenize, parseCommand, firstFailure } = require('../run-db-test.js');
 
-const SCRIPT = path.join(__dirname, '..', 'take-db-photos.js');
+const SCRIPT = path.join(__dirname, '..', 'run-db-test.js');
 const root = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir() || '/tmp', 'take-db-photos-test-'));
 let failed = 0;
 function t(name, fn) { try { fn(); process.stdout.write('合格: ' + name + '\n'); } catch (e) { failed++; process.stdout.write('不合格: ' + name + '(' + e.message + ')\n'); } }
-const run = (...a) => spawnSync(process.execPath, [SCRIPT, ...a], { encoding: 'utf8' });
+const run = (...a) => spawnSync(process.execPath, [SCRIPT, ...(a.length ? ['--step', 'photos', ...a] : a)], { encoding: 'utf8' });
 
 try {
   t('コマンドの行を、先頭の環境変数と、コマンドと引数に分け、二重引用符の中の空白で区切らない', () => {

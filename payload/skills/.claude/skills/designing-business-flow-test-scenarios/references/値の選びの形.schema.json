@@ -1,0 +1,106 @@
+{
+  "title": "値の選びの形",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "値",
+      "選び"
+    ],
+    "properties": {
+      "値": {
+        "type": "string",
+        "minLength": 1
+      },
+      "選び": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "中身",
+            "使う",
+            "理由",
+            "根拠"
+          ],
+          "properties": {
+            "中身": {
+              "type": "string",
+              "minLength": 1
+            },
+            "使う": {
+              "enum": [
+                "はい",
+                "いいえ"
+              ]
+            },
+            "理由": {
+              "type": "string",
+              "minLength": 1
+            },
+            "根拠": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "ファイル",
+                  "行"
+                ],
+                "properties": {
+                  "ファイル": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "行": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "ファイルが無い": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "中身",
+            "根拠"
+          ],
+          "properties": {
+            "中身": {
+              "type": "string",
+              "minLength": 1
+            },
+            "根拠": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "ファイル",
+                  "行"
+                ],
+                "properties": {
+                  "ファイル": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "行": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

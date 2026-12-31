@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "既にあるDESIGN.mdの形",
-  "description": "step 3-2 で scripts/read-existing-design.mjs が書く「既にある DESIGN.md.json」の形。既にある DESIGN.md の形、名前、出典、規則、節ごとの規則の最大の番号を持つ。DESIGN.md がないときは、形と sha256 を「なし」にする",
+  "description": "step 3-2 で scripts/決まり/read-existing-design.sql が書く「既にある DESIGN.md.json」の形。既にある DESIGN.md の形、名前、出典、規則、節ごとの規則の最大の番号を持つ。DESIGN.md がないときは、形と sha256 を「なし」にする",
   "type": "object",
   "additionalProperties": false,
   "required": [

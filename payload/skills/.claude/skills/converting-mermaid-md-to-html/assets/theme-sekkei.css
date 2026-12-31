@@ -329,3 +329,18 @@ td {
   --MENU-M-width: 0rem;
   --MENU-L-width: 0rem;
 }
+
+/* テーマの上の帯(#R-topbar の z-index 170)より前に出して、明るさの切り替えのボタンを押せるようにする */
+.so-theme-toggle {
+  z-index: 171;
+}
+
+/* 暗い表示でも図の線と矢印が見えるように、図の下地を明るい色にする(図は明るい配色で描かれる) */
+:root[data-theme="dark"] pre.mermaid {
+  background-color: #fff !important;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) pre.mermaid {
+    background-color: #fff !important;
+  }
+}

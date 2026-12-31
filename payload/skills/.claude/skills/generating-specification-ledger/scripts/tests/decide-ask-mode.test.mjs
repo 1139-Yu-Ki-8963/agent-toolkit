@@ -4,16 +4,17 @@
 // 読むもの: ../decide-ask-mode.mjs と、見本の準備と結果の確かめに使う ../find-unanswered-items.mjs、../apply-answers.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { askModeOf, collectCandidates } from '../decide-ask-mode.mjs';
-import { addRun, createLedger, fingerprint, openLedger } from '../ledger-db.mjs';
+import { askModeOf, collectCandidates } from '../仕様台帳.mjs';
+import { addRun, createLedger, fingerprint, openLedger } from '../../../共通/scripts/台帳の部品.mjs';
 import { runScript } from './pipeline-helper.mjs';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { addParsedSources, buildMarksScenario, tmpDir } from './ledger-fixture.mjs';
 import test from 'node:test';
-import { insertUnansweredPending } from '../find-unanswered-items.mjs';
+import { insertUnansweredPending } from '../仕様台帳.mjs';
 
 // Ajv を使う処理を通るので、.tools/ に Ajv 一式がそろわないときは飛ばす
 test('decide-ask-mode', { skip: AJV_SKIP }, async () => {

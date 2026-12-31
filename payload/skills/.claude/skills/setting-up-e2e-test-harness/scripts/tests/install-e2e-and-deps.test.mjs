@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: install-e2e-and-deps.mjs が、使う node のフォルダの偽の npm で、アプリの依存と npm ci と利用データの送信を止めるコマンドを順に実行し、リンクの形で node_modules をリンクにし、コマンドが落ちたときに終了コード 1 と理由の行を出すことを確かめる
+// 目的: e2eを動かす.mjs の行 install-e2e-and-deps が、使う node のフォルダの偽の npm で、アプリの依存と npm ci と利用データの送信を止めるコマンドを順に実行し、リンクの形で node_modules をリンクにし、コマンドが落ちたときに終了コード 1 と理由の行を出すことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の install-e2e-and-deps.mjs
+// 読むもの: 1 つ上の e2eを動かす.mjs の行 install-e2e-and-deps
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -12,7 +13,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'install-e2e-and-deps.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', 'e2eを動かす.mjs');
+// 共有の 1 本を 共通/ に置いても同じ表を読むように、表のパスを渡す
+const table = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '決まり/e2eを動かす.json');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'install-e2e-and-deps-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 // 受けた引数を log に 1 行で書き、引数が fail のときだけ 1 で終わる偽のコマンド
@@ -29,7 +32,7 @@ const setup = (plan) => {
   const file = path.join(base, 'plan.json'); fs.writeFileSync(file, JSON.stringify(plan));
   return { base, e2e, bin, log, file };
 };
-const run = (s) => spawnSync(process.execPath, [script, s.file, s.e2e, s.bin], { encoding: 'utf8' });
+const run = (s) => spawnSync(process.execPath, [script, table, 'install-e2e-and-deps', s.file, s.e2e, s.bin], { encoding: 'utf8' });
 
 test('アプリの依存、npm ci、利用データの送信を止めるコマンドを順に実行する', { skip: process.platform === 'win32' }, () => {
   const s = setup({ 'アプリの依存の入れ方': 'pip install -r "../req s.txt"', 'e2e の入れ方': 'npm ci', 'リンク先の node_modules': 'なし', '消す node_modules': 'なし' });
@@ -83,5 +86,5 @@ test('コマンドが落ちたときは 1、入れ方の値が違うときと引
   assert.equal(r.status, 1); assert.match(r.stderr, /^理由: pip fail の終了コードが 1 だった。$/m); assert.match(r.stderr, /^ユーザーが次にすること: /m);
   s = setup({ 'アプリの依存の入れ方': '入れない', 'e2e の入れ方': 'ほか' });
   assert.equal(run(s).status, 2);
-  assert.equal(spawnSync(process.execPath, [script]).status, 2);
+  assert.equal(spawnSync(process.execPath, [script, table, 'install-e2e-and-deps']).status, 2);
 });

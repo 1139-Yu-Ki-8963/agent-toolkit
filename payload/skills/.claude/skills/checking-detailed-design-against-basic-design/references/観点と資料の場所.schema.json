@@ -1,0 +1,136 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "観点と資料の場所.json",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "id",
+      "area",
+      "deliverable",
+      "element",
+      "target",
+      "scope",
+      "scopeReason",
+      "basic",
+      "detailed"
+    ],
+    "properties": {
+      "id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "area": {
+        "type": "string",
+        "minLength": 1
+      },
+      "deliverable": {
+        "type": "string",
+        "minLength": 1
+      },
+      "element": {
+        "type": "string",
+        "minLength": 1
+      },
+      "target": {
+        "type": "string",
+        "minLength": 1
+      },
+      "scope": {
+        "type": "string",
+        "enum": [
+          "対象",
+          "対象外"
+        ]
+      },
+      "scopeReason": {
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              ""
+            ]
+          },
+          {
+            "type": "string",
+            "minLength": 1
+          }
+        ],
+        "description": "対象外の理由の 1 文。対象のときは空"
+      },
+      "basic": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "file",
+            "heading",
+            "readable"
+          ],
+          "properties": {
+            "file": {
+              "type": "string",
+              "minLength": 1
+            },
+            "heading": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    ""
+                  ]
+                },
+                {
+                  "type": "string",
+                  "minLength": 1
+                }
+              ],
+              "description": "見出しの文字。見出しの行を持たないファイルと読めない資料は空"
+            },
+            "readable": {
+              "type": "boolean"
+            }
+          }
+        }
+      },
+      "detailed": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "file",
+            "heading",
+            "readable"
+          ],
+          "properties": {
+            "file": {
+              "type": "string",
+              "minLength": 1
+            },
+            "heading": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    ""
+                  ]
+                },
+                {
+                  "type": "string",
+                  "minLength": 1
+                }
+              ],
+              "description": "見出しの文字。見出しの行を持たないファイルと読めない資料は空"
+            },
+            "readable": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    }
+  }
+}

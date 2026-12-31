@@ -51,14 +51,17 @@
         }
       },
       "if": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "answer"
+        ],
         "properties": {
           "answer": {
             "const": "はい"
-          }
-        },
-        "required": [
-          "answer"
-        ]
+          },
+          "quote": true
+        }
       },
       "then": {
         "required": [
@@ -69,16 +72,10 @@
   },
   "$defs": {
     "quoteOrNone": {
-      "type": [
-        "object",
-        "string"
-      ],
       "if": {
-        "type": "string"
-      },
-      "then": {
         "const": "ない"
       },
+      "then": true,
       "else": {
         "type": "object",
         "additionalProperties": false,

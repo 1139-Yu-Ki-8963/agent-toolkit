@@ -4,13 +4,14 @@
 // 読むもの: テスト対象のスクリプトと assets のファイル
 // 書くもの: なし
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { applyFixes, createDefinition, validate } from '../definition.mjs';
-import { F } from '../field-names.mjs';
+import { F } from '../definition.mjs';
 
 const SKILL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (p) => fs.readFileSync(p, 'utf8');

@@ -1,36 +1,38 @@
 #!/usr/bin/env node
-// 目的: 公開パスの頭の関数 withPublicPrefix と loginUrlsFrom が、list-start-urls.mjs、check-test-files.mjs、check-preparation-gates.mjs で同じ字であることと、頭の端の入力での振る舞いを確かめる。
+// 目的: 公開パスの頭の関数 withPublicPrefix と loginUrlsFrom が、e2e-facts.mjs に 1 つだけあることと、頭の端の入力での振る舞いを確かめる。
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の list-start-urls.mjs、check-test-files.mjs、check-preparation-gates.mjs、e2e-layout.mjs と、setting-up-e2e-test-data の scripts の e2e-layout.mjs
+// 読むもの: このテストの 1 つ上の e2e-facts.mjs、e2e-layout.mjs と、setting-up-e2e-test-data の scripts の e2e-layout.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { withPublicPrefix } from '../e2e-layout.mjs';
+import { withPublicPrefix } from '../../../共通/scripts/e2e-layout.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const mine = path.join(here, '..');
 const other = path.join(here, '..', '..', '..', 'setting-up-e2e-test-data', 'scripts');
-const files = ['list-start-urls.mjs', 'check-test-files.mjs', 'check-preparation-gates.mjs'].map((f) => path.join(mine, f));
+const files = ['e2e-facts.mjs'].map((f) => path.join(mine, f));
 const read = (f) => fs.readFileSync(f, 'utf8');
 // 関数 loginUrlsFrom の字(function の行から、行頭の } の行まで)を取り出すため
 const fnText = (src) => src.match(/^function loginUrlsFrom\(info\) \{\n[\s\S]*?\n\}\n/m)?.[0];
 
-test('loginUrlsFrom は、3 つのファイルで同じ字である', () => {
+test('loginUrlsFrom は、e2e-facts.mjs に 1 つだけある', () => {
   const texts = files.map((f) => fnText(read(f)));
   texts.forEach((t, i) => assert.ok(t, `${path.basename(files[i])} に loginUrlsFrom がある`));
-  texts.forEach((t, i) => assert.equal(t, texts[0], `${path.basename(files[i])} の loginUrlsFrom が同じ字`));
+  const all = fs.readdirSync(mine).filter((f) => f.endsWith('.mjs') && read(path.join(mine, f)).includes('function loginUrlsFrom('));
+  assert.deepEqual(all, ['e2e-facts.mjs']);
 });
 
-test('withPublicPrefix は、3 つのファイルが e2e-layout.mjs から読み、2 つのスキルの e2e-layout.mjs は同じ字である', () => {
-  // withPublicPrefix を自分で呼ぶファイルは、e2e-layout.mjs から読む(list-start-urls.mjs は、頭を test-cases.mjs の startOf に渡すので、呼ばない)。
-  files.filter((f) => /\bwithPublicPrefix\(/.test(read(f))).forEach((f) => assert.match(read(f), /import \{[^}]*\bwithPublicPrefix\b[^}]*\} from '\.\/e2e-layout\.mjs';/, `${path.basename(f)} が withPublicPrefix を読む`));
+test('withPublicPrefix は、使うファイルが e2e-layout.mjs から読み、2 つのスキルの e2e-layout.mjs は同じ字である', () => {
+  // withPublicPrefix を自分で呼ぶファイルは、e2e-layout.mjs から読む(e2e-facts.mjs は、頭を test-cases.mjs の startOf に渡すので、呼ばない)。
+  files.filter((f) => /\bwithPublicPrefix\(/.test(read(f))).forEach((f) => assert.match(read(f), /import \{[^}]*\bwithPublicPrefix\b[^}]*\} from '(?:\.\/|(?:\.\.\/)+共通\/scripts\/)e2e-layout\.mjs';/, `${path.basename(f)} が withPublicPrefix を読む`));
   // withPublicPrefix を呼ぶファイルが、e2e-layout.mjs からの import にその名前を持つことを確かめる
-  assert.match(read(path.join(mine, 'test-cases.mjs')), /import \{[^}]*\bwithPublicPrefix\b[^}]*\} from '\.\/e2e-layout\.mjs';/);
+  assert.match(read(path.join(mine, 'test-cases.mjs')), /import \{[^}]*\bwithPublicPrefix\b[^}]*\} from '(?:\.\/|(?:\.\.\/)+共通\/scripts\/)e2e-layout\.mjs';/);
   assert.equal(read(path.join(mine, 'e2e-layout.mjs')), read(path.join(other, 'e2e-layout.mjs')));
 });
 

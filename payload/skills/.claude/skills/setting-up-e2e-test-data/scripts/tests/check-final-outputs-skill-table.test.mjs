@@ -4,6 +4,7 @@
 // 読むもの: 1 つ上の check-final-outputs.mjs と、スキルの SKILL.md の最終出力の表と、開始時の入力の表と受け渡す値の表
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test, after } from 'node:test';
@@ -11,9 +12,15 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+// 最終出力の確かめは、共有の 1 本(../共通/scripts/shared/)を呼ぶ。指摘は標準出力の JSON に出る
+function finalCheck(cwd, skillMd, work, ...pairs) {
+  const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'shared');
+  const r = spawnSync(process.execPath, [path.join(dir, '確かめる.mjs'), path.join(dir, '最終出力.sql'), `skill:=${skillMd}`, `作業:=${work}`, ...pairs.map((p) => `埋:${p.replace('=', ':=')}`)], { encoding: 'utf8', cwd });
+  return { status: r.status, stdout: r.stdout, stderr: `${r.stdout}${r.stderr}` };
+}
+
 const skillDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const skillMd = path.join(skillDir, 'SKILL.md');
-const script = path.join(skillDir, 'scripts', 'check-final-outputs.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'check-final-outputs-skill-table-test-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
@@ -57,7 +64,7 @@ function build(stage, { drop } = {}) {
   const names = argNamesOfTable();
   const missing = names.filter((n) => !(n in values));
   assert.deepEqual(missing, [], `最終出力の表の見分け方に、テストが値を持たない名前がある: ${missing}`);
-  return spawnSync(process.execPath, [script, skillMd, e2e, ...names.map((n) => `${n}=${values[n]}`)], { encoding: 'utf8' });
+  return finalCheck(undefined, skillMd, e2e, ...names.map((n) => `${n}=${values[n]}`));
 }
 
 test('テストケースありの実行の形の e2e/ は、最終出力の確認のコマンドの終了コードが 0 になる', () => {

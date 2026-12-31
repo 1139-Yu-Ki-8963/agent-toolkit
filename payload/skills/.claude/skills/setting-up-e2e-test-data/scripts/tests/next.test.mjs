@@ -4,6 +4,7 @@
 // 読むもの: 1 つ上の next.mjs、1 つ上の SKILL.md と assets/手順の進め方/流れ.md
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -24,10 +25,11 @@ const headings = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/^### step
 
 // 偽のスクリプトは、受けた引数を <スキル>/calls.jsonl に 1 行ずつ追加し、<スキル>/behavior.json の、スクリプトの名前の配列の n 回目の {stdout, stderr, code} を返す
 const FAKE = `import fs from 'node:fs';import path from 'node:path';
-const dir = path.dirname(path.dirname(process.argv[1])); const name = path.basename(process.argv[1]);
-fs.appendFileSync(path.join(dir, 'calls.jsonl'), JSON.stringify({ name, args: process.argv.slice(2) }) + '\\n');
+const dir = path.dirname(process.argv[1]).split(path.sep + 'scripts')[0].replace(/共通$/, 'skill');
+const e2e = ['e2eを動かす.mjs', '順に動かす.mjs'].includes(path.basename(process.argv[1])); const at = e2e && process.argv[2].endsWith('.json') ? 3 : 2; const file = path.basename(process.argv[1]); const name = e2e ? process.argv[at] + '.mjs' : file === 'test-data.mjs' ? 'test-data ' + process.argv[2] : file;
+fs.appendFileSync(path.join(dir, 'calls.jsonl'), JSON.stringify({ name, args: process.argv.slice(e2e ? at + 1 : 2) }) + '\\n');
 const b = JSON.parse(fs.readFileSync(path.join(dir, 'behavior.json'), 'utf8'));
-const cf = path.join(dir, 'count-' + name + '.txt'); const n = fs.existsSync(cf) ? Number(fs.readFileSync(cf, 'utf8')) : 0; fs.writeFileSync(cf, String(n + 1));
+const cf = path.join(dir, 'count-' + name.replaceAll('/', '-') + '.txt'); const n = fs.existsSync(cf) ? Number(fs.readFileSync(cf, 'utf8')) : 0; fs.writeFileSync(cf, String(n + 1));
 const list = b[name] ?? []; const x = list[Math.min(n, list.length - 1)] ?? { code: 0 };
 if (x.stdout) process.stdout.write(x.stdout); if (x.stderr) process.stderr.write(x.stderr); process.exit(x.code ?? 0);
 `;
@@ -36,7 +38,7 @@ const setup = (behavior) => {
   const root = path.join(tmp, `case-${++count}`);
   const dir = path.join(root, 'skill');
   fs.mkdirSync(path.join(dir, 'scripts'), { recursive: true });
-  for (const d of Object.values(STEPS)) if (d.script) fs.writeFileSync(path.join(dir, 'scripts', d.script), FAKE);
+  for (const d of Object.values(STEPS)) if (d.script) { const f = path.join(dir, 'scripts', d.script); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, FAKE); }
   fs.writeFileSync(path.join(dir, 'behavior.json'), JSON.stringify(behavior));
   const work = path.join(root, 'work'); fs.mkdirSync(work);
   const app = path.join(root, 'app'); fs.mkdirSync(path.join(app, 'e2e'), { recursive: true });
@@ -90,16 +92,23 @@ test('調べた結果.json から工程と元の JSON の絶対パスを決め�
 });
 
 test('2-4 は、調べた結果.json がなくても、アプリのリポジトリのパスだけで仕組みを確かめ、2-5 で止まる。足りないときは中止の 2 行を写す', () => {
-  const c = setup({ 'check-test-harness.mjs': [{ code: 0 }, { code: 1, stderr: '理由: e2e/info/準備情報.json がない。\nユーザーが次にすること: setting-up-e2e-test-harness で、E2E テストを実行する仕組みを作ってから、もう一度依頼する。\n' }] });
+  const c = setup({ '確かめる.mjs': [{ code: 0 }, { code: 1, stdout: JSON.stringify({ 知らせ: ['理由: e2e/info/準備情報.json がない。', 'ユーザーが次にすること: setting-up-e2e-test-harness で、E2E テストを実行する仕組みを作ってから、もう一度依頼する。'] }) }] });
   let r = run(c, '2-4', '--set', `アプリのリポジトリのパス=${c.app}`);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(JSON.parse(r.stdout)['次の step'], '2-5');
-  assert.deepEqual(calls(c)[0].args, [c.app]);
+  assert.deepEqual(calls(c)[0].args, [path.join(c.dir, 'references', '仕組みがある.sql'), `リポジトリ:=${c.app}`]);
   assert.equal(values(c)['アプリのリポジトリのパス'], c.app);
   r = run(c, '2-4');
   assert.equal(r.status, 1);
   // 次にすることの行が、仕組みを作るスキルを案内することを確かめるため
   assert.match(r.stderr, /^ユーザーが次にすること: setting-up-e2e-test-harness で/m);
+});
+
+test('2-4 は、足りない物が e2e/node_modules だけ(終了コード 127)のときは、中止せずに、入れてよいかを聞く 2-8 で止まる', () => {
+  const c = setup({ '確かめる.mjs': [{ code: 127, stdout: JSON.stringify({ 知らせ: ['理由: e2e/node_modules がない。'] }) }] });
+  const r = run(c, '2-4', '--set', `アプリのリポジトリのパス=${c.app}`);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(JSON.parse(r.stdout)['次の step'], '2-8');
 });
 
 test('スクリプトが中止の 2 行を出して 0 でない終了コードで終わると、その 2 行を写して終了コード 1 で終わる', () => {
@@ -124,9 +133,9 @@ test('スクリプトが中止の 2 行を出さないときは、step の番号
   const r = run(c, '5-13', '--set', `アプリのリポジトリのパス=${c.app}`);
   assert.equal(r.status, 1);
   // 理由の行が、落ちた step とスクリプトと終了コードを出すことを確かめるため
-  assert.match(r.stderr, /^理由: step 5-13 の route-preparation-env.mjs が終了コード 2 で終わった\(読めない\)。$/m);
+  assert.match(r.stderr, /^理由: step 5-13 の e2eを動かす\.mjs route-preparation-env が終了コード 2 で終わった\(読めない\)。$/m);
   // 次にすることの行が、落ちたスクリプトの標準エラーを案内することを確かめるため
-  assert.match(r.stderr, /^ユーザーが次にすること: route-preparation-env.mjs の標準エラーを確かめてから、もう一度実行する。$/m);
+  assert.match(r.stderr, /^ユーザーが次にすること: e2eを動かす\.mjs route-preparation-env の標準エラーを確かめてから、もう一度実行する。$/m);
 });
 
 test('SKILL.md の step の番号を渡すと終了コード 2 で、何も実行しない', () => {
@@ -162,12 +171,13 @@ test('書く先の比べた結果は、最後に比べた結果を使い、こ�
   const info = path.join(c.e2e, 'info', '準備情報.json');
   const html = path.join(c.e2e, 'reports', '準備情報.html');
   fs.writeFileSync(path.join(c.dir, 'behavior.json'), JSON.stringify({
-    'write-preparation-info.mjs': [
+    // --write、--redraft、--write の順に呼ぶ
+    'build-preparation-info.mjs': [
       { code: 0, stdout: JSON.stringify({ results: [{ path: info, state: 'この実行で書いた' }, { path: html, state: '同じ' }] }) },
+      { code: 0, stdout: JSON.stringify({ compared: { 'info/準備情報.json': '違う', 'reports/準備情報.html': '同じ' }, written: [], warnings: ['w1'] }) },
       { code: 0, stdout: JSON.stringify({ results: [{ path: info, state: '同じ' }, { path: html, state: '同じ' }] }) },
     ],
-    'write-prep-info-redraft.mjs': [{ code: 0, stdout: JSON.stringify({ compared: { 'info/準備情報.json': '違う', 'reports/準備情報.html': '同じ' }, written: [], warnings: ['w1'] }) }],
-    'write-prep-decision-files.mjs': [{ code: 4, stdout: '上書き: lib/users.mjs\n' }],
+    '書き出す.mjs': [{ code: 4, stdout: '上書き: lib/users.mjs\n' }],
   }));
   writeTmp(c, '準備情報.json', prepInfo);
   writeTmp(c, '準備のファイルの決定.json', {});
@@ -186,8 +196,8 @@ test('書く先の比べた結果は、最後に比べた結果を使い、こ�
   assert.deepEqual(values(c)['手順書で進められなかった点'], ['w1']);
   r = run(c, '5-18', ...base);
   assert.equal(r.status, 0, r.stderr);
-  const args = calls(c).filter((x) => x.name === 'write-preparation-info.mjs')[1].args;
-  assert.deepEqual(args.slice(0, 2), ['--written', info]);
+  const args = calls(c).filter((x) => x.name === 'build-preparation-info.mjs' && x.args[0] === '--write')[1].args;
+  assert.deepEqual(args.slice(0, 3), ['--write', '--written', info]);
   assert.equal(args.filter((a) => a === '--written').length, 1);
   v = values(c)['書く先の比べた結果'];
   assert.deepEqual(v['info/準備情報.json'], { 結果: '同じ', この実行で書いた: true }, '「同じ」で比べ直しても印は残る');
@@ -195,8 +205,8 @@ test('書く先の比べた結果は、最後に比べた結果を使い、こ�
 
 test('8-7 は印を持つ try-files のパスにだけ --written を付け、8-14 は突き合わせに印があるときだけ --written を付ける', () => {
   const c = setup({
-    'finish-try-tests.mjs': [{ code: 0, stdout: JSON.stringify({ 比べた結果: [{ パス: 'work/.e2e/try-files/試し-TC-002.e2e.ts', 結果: 'ない' }], 書いた: ['work/.e2e/try-files/試し-TC-002.e2e.ts'], 消した: [] }) }],
-    'write-matching.mjs': [{ code: 0, stdout: JSON.stringify({ パス: 'cases/結合/突き合わせ.json', 比べた結果: '違う', 書いた: true, 中身: '{}\n' }) }],
+    'test-data finish-try': [{ code: 0, stdout: JSON.stringify({ 比べた結果: [{ パス: 'work/.e2e/try-files/試し-TC-002.e2e.ts', 結果: 'ない' }], 書いた: ['work/.e2e/try-files/試し-TC-002.e2e.ts'], 消した: [] }) }],
+    'test-data matching': [{ code: 0, stdout: JSON.stringify({ パス: 'cases/結合/突き合わせ.json', 比べた結果: '違う', 書いた: true, 中身: '{}\n' }) }],
   });
   writeTmp(c, '調べた結果.json', { 工程: '結合', '元の JSON の絶対パス': '/docs/結合.json' });
   writeTmp(c, '突き合わせの決定.json', {});
@@ -208,11 +218,11 @@ test('8-7 は印を持つ try-files のパスにだけ --written を付け、8-1
   let r = run(c, '8-7', '--set', `アプリのリポジトリのパス=${c.app}`, '--set', `書く先の比べた結果=${JSON.stringify(before)}`);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(JSON.parse(r.stdout)['次の step'], '8-10');
-  assert.deepEqual(calls(c)[0].args, [c.e2e, '結合', '--written', 'work/.e2e/try-files/試し-TC-001.e2e.ts']);
+  assert.deepEqual(calls(c)[0].args, ['finish-try', c.e2e, '結合', '--written', 'work/.e2e/try-files/試し-TC-001.e2e.ts']);
   assert.equal(values(c)['書く先の比べた結果']['work/.e2e/try-files/試し-TC-002.e2e.ts'].この実行で書いた, true);
   r = run(c, '8-14');
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(calls(c)[1].args, [c.e2e, '結合', path.join(c.work, '突き合わせの決定.json'), '/docs/結合.json', '--written']);
+  assert.deepEqual(calls(c)[1].args, ['matching', c.e2e, '結合', path.join(c.work, '突き合わせの決定.json'), '/docs/結合.json', '--written']);
   assert.equal(values(c)['突き合わせの中身'], '{}\n');
   assert.deepEqual(values(c)['書く先の比べた結果']['cases/結合/突き合わせ.json'], { 結果: '違う', この実行で書いた: true });
 });
@@ -241,7 +251,7 @@ test('7-1 の比べた結果の「(プロジェクトが持つ。書かない)�
 });
 
 test('7-7 が形に合わない(終了コード 1)ときは、欄ごとの行を「準備の確かめの違反」にして 7-8 で止まる', () => {
-  const c = setup({ 'write-prep-info-redraft.mjs': [{ code: 1, stdout: '$.categories.環境: 形が違う\n$.meta: 欄がない\n' }] });
+  const c = setup({ 'build-preparation-info.mjs': [{ code: 1, stdout: '$.categories.環境: 形が違う\n$.meta: 欄がない\n' }] });
   writeTmp(c, '準備情報.json', prepInfo);
   const r = run(c, '7-7', '--set', `アプリのリポジトリのパス=${c.app}`);
   assert.equal(r.status, 0, r.stderr);
@@ -250,7 +260,7 @@ test('7-7 が形に合わない(終了コード 1)ときは、欄ごとの行を
 });
 
 test('中止したときは、スクリプトの出力から値を読まず、書いた印も付けない', () => {
-  const c = setup({ 'write-test-case-place.mjs': [{ code: 2, stderr: '理由: 書けない。\nユーザーが次にすること: 確かめる。\n' }] });
+  const c = setup({ 'test-data place': [{ code: 2, stderr: '理由: 書けない。\nユーザーが次にすること: 確かめる。\n' }] });
   writeTmp(c, '調べた結果.json', { 工程: '結合', '元の JSON の絶対パス': '/docs/結合.json' });
   const r = run(c, '4-4', '--set', `アプリのリポジトリのパス=${c.app}`);
   assert.equal(r.status, 1);
@@ -293,7 +303,7 @@ test('--set 書く先の比べた結果に加える は、置き換えずにパ�
 
 
 test('8-9 は、工程が決まらない試しのファイルの案内を表示に出す', () => {
-  const c = setup({ 'finish-try-tests.mjs': [{ code: 0, stdout: JSON.stringify({ 比べた結果: [], 書いた: [], 工程が決まらない試しのファイル: ['work/.e2e/try-files/試し-TC-009.e2e.ts'] }) }] });
+  const c = setup({ 'test-data finish-try': [{ code: 0, stdout: JSON.stringify({ 比べた結果: [], 書いた: [], 工程が決まらない試しのファイル: ['work/.e2e/try-files/試し-TC-009.e2e.ts'] }) }] });
   const r = run(c, '8-9', '--set', `アプリのリポジトリのパス=${c.app}`, '--set', '工程=結合');
   assert.equal(r.status, 0, r.stderr);
   // 表示に、工程が決まらない試しのファイルの案内が出ることを確かめるため

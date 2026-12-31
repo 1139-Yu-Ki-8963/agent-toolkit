@@ -9,16 +9,32 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { judgeSync } from '../../../共通/scripts/shared/確かめる.mjs';
 
 export const SCRIPTS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const run = (name, args, env = {}) => spawnSync(process.execPath, [path.join(SCRIPTS, name), ...args], { encoding: 'utf8', env: { ...process.env, ...env }, timeout: 90000 });
 
-// スキルのフォルダをリンクで置いたときと同じように、scripts/ へのリンクを通して実行する。Windows では、権限の要らない junction を使う
+// SKILL.md の step 3-3 と同じ、説明の HTML を作るコマンドの引数(args は、一式の設定、一式のフォルダ、書く HTML の順。足りない分は渡さない)
+export const RENDER = '../../共通/scripts/shared/書き出す.mjs';
+// SKILL.md の step 3-2 と 3-4 のコマンド(引数は、設定か HTML、一式のフォルダ、--user の順)
+export const validate = (args, env) => run(RENDER, ['決まり/一式の設定.sql', ...args.map((v, i) => `${['設定', '一式'][i]}:=${v}`)], env);
+export const checkPage = (args, env) => run(RENDER, ['決まり/説明の確かめ.sql', '--事実', '幅を測る.mjs', ...args.map((v, i) => `${['ページ', '一式', '自分で'][i]}:=${v}`)], env);
+// ブラウザを使わない確かめの、不合格の項目と文(ブラウザは起動しない)
+export function staticFailures(html, dir) {
+  const file = path.join(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'handover-static-')), 'page.html');
+  fs.writeFileSync(file, html);
+  const input = { ページ: { 値: file }, 一式: { 値: dir } };
+  try { return judgeSync({ rules: path.join(SCRIPTS, '決まり/説明の確かめ.sql'), inputs: input }).出す物.表示[0].split('\n').filter((l) => !l.endsWith(': 合格')).map((l) => l.slice(2)); } finally { fs.rmSync(path.dirname(file), { recursive: true, force: true }); }
+}
+export const renderArgs = (args) => ['決まり/render-page.sql', ...args.map((v, i) => `${['設定', '一式', '出力'][i]}:=${v}`)];
+
+// スキルのフォルダをリンクで置いたときと同じように、リンクを通して実行する。Windows では、権限の要らない junction を使う
 export function runByLink(name, args, env = {}) {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'handover-link-'));
   try {
-    fs.symlinkSync(fs.realpathSync(SCRIPTS), path.join(tmp, 'scripts'), 'junction');
-    return spawnSync(process.execPath, [path.join(tmp, 'scripts', name), ...args], { encoding: 'utf8', env: { ...process.env, ...env }, timeout: 90000 });
+    // スキルのフォルダへのリンクから ../../共通 をたどると、字の計算でリンクの隣になるので、スキルの置き場ごとリンクする
+    fs.symlinkSync(path.join(fs.realpathSync(SCRIPTS), '..', '..'), path.join(tmp, 'スキル'), 'junction');
+    return spawnSync(process.execPath, [path.join(tmp, 'スキル', 'generating-handover-page', 'scripts', name), ...args], { encoding: 'utf8', env: { ...process.env, ...env }, timeout: 90000 });
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

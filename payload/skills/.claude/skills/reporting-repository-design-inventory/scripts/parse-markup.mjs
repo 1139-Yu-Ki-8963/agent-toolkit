@@ -1,13 +1,11 @@
 #!/usr/bin/env node
 // 目的: step 3-1 が使う部品として、画面のファイル(html、各種テンプレート、jsx、vue、js など)から、要素(タグ、属性、行、引用)、style の塊、読み込みを取り出し、class の値を決まったクラスと組み立てるクラスに分ける
-// 引数: "<画面のファイルのパス>"
-// 読むもの: <画面のファイルのパス>、assets/標準のタグの名前.json と references/標準のタグの名前.schema.json(read-asset.mjs 経由)、assets/画面のファイルの書き方.json と references/画面のファイルの書き方.schema.json(project-files.mjs 経由。拡張子の分類、コメントの区切り、テンプレートの区切り、クラスを組み立てる属性の名前の形)
-// 書くもの: なし(標準出力に {"要素", "style", "読み込み"} の 1 行の JSON)
-// 終了コード: 0 は取り出した。2 は呼び出しの誤りか、ファイルを読めないか、設定の JSON が形のファイルに合わないか確かめられない
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { AssetError, once, readAsset } from './read-asset.mjs';
+// 引数: なし(ほかのスクリプトが import する)
+// 読むもの: <画面のファイルのパス>、../共通/assets/標準のタグの名前.json と ../共通/references/標準のタグの名前.schema.json(read-asset.mjs 経由)、../共通/assets/画面のファイルの書き方.json と ../共通/references/画面のファイルの書き方.schema.json(project-files.mjs 経由。拡張子の分類、コメントの区切り、テンプレートの区切り、クラスを組み立てる属性の名前の形)
+// 書くもの: なし
+// 終了コード: 直接は実行しない
+import スキル from '../../共通/scripts/スキル.js';
+import { AssetError, once, readAsset } from '../../共通/scripts/read-asset.mjs';
 import { NOTATION, anyOf, escapeRegExp, extsOf, pairsSource, TEMPLATE_PAIRS, TEMPLATE_OPEN_SOURCE } from './project-files.mjs';
 
 const STANDARD = once(() => readAsset('標準のタグの名前'));
@@ -299,22 +297,4 @@ export function classesFrom(element) {
   }
   // 書かれた順だけが違うクラスの組を同じ部品とするため、名前の順に並べる。
   return { classes: [...new Set(classes)].sort(), dynamic };
-}
-
-function main(argv) {
-  const stop = (reason) => { process.stderr.write(`理由: ${reason}\nユーザーが次にすること: 画面のファイルのパスを 1 つ渡して、もう一度実行する。\n`); return 2; };
-  if (argv.length !== 1) return stop('parse-markup.mjs の引数が 1 つでない。');
-  let text;
-  try { text = fs.readFileSync(argv[0], 'utf8'); } catch (e) { return stop(`${argv[0]} を読めない(${e.code ?? e.message})。`); }
-  const r = parseMarkup(text, path.extname(argv[0]).toLowerCase());
-  process.stdout.write(JSON.stringify({ 要素: r.要素, style: r.style, 読み込み: r.読み込み }) + '\n');
-  return 0;
-}
-
-if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  try { process.exitCode = main(process.argv.slice(2)); } catch (e) {
-    if (!(e instanceof AssetError)) throw e;
-    process.stderr.write(`理由: ${e.reason}\nユーザーが次にすること: ${e.next}\n`);
-    process.exitCode = 2;
-  }
 }

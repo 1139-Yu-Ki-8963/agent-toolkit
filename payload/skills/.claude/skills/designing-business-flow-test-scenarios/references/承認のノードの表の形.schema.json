@@ -1,0 +1,128 @@
+{
+  "title": "承認のノードの表の形",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ノード",
+    "照らし合わせ"
+  ],
+  "properties": {
+    "ノード": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ノード",
+          "順の位置",
+          "分かれる条件",
+          "差戻し先",
+          "引戻し",
+          "取止め",
+          "否認",
+          "保留",
+          "代理",
+          "根拠"
+        ],
+        "properties": {
+          "ノード": {
+            "type": "string",
+            "minLength": 1
+          },
+          "順の位置": {
+            "type": "string",
+            "minLength": 1
+          },
+          "分かれる条件": {
+            "type": "string",
+            "minLength": 1
+          },
+          "差戻し先": {
+            "type": "string",
+            "minLength": 1
+          },
+          "根拠": {
+            "type": "string",
+            "minLength": 1
+          },
+          "引戻し": {
+            "enum": [
+              "許可",
+              "不許可",
+              "—"
+            ]
+          },
+          "取止め": {
+            "enum": [
+              "許可",
+              "不許可",
+              "—"
+            ]
+          },
+          "否認": {
+            "enum": [
+              "許可",
+              "不許可",
+              "—"
+            ]
+          },
+          "保留": {
+            "enum": [
+              "許可",
+              "不許可",
+              "—"
+            ]
+          },
+          "代理": {
+            "enum": [
+              "許可",
+              "不許可",
+              "—"
+            ]
+          }
+        }
+      }
+    },
+    "照らし合わせ": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ノード",
+          "対象",
+          "業務の資料",
+          "指摘"
+        ],
+        "properties": {
+          "ノード": {
+            "type": "string",
+            "minLength": 1
+          },
+          "対象": {
+            "enum": [
+              "引戻し",
+              "取止め",
+              "否認",
+              "保留",
+              "代理",
+              "差戻し先",
+              "分かれる条件"
+            ]
+          },
+          "業務の資料": {
+            "enum": [
+              "ある",
+              "無い",
+              "食い違い"
+            ]
+          },
+          "指摘": {
+            "type": "string",
+            "pattern": "^.*$"
+          }
+        }
+      }
+    }
+  }
+}

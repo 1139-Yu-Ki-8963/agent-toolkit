@@ -4,16 +4,17 @@
 // 読むもの: ../read-current-entries.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { openLedger } from '../ledger-db.mjs';
-import { readInquiries } from '../read-current-entries.mjs';
+import { openLedger } from '../../../共通/scripts/台帳の部品.mjs';
+import { readInquiries } from '../仕様台帳の検査.mjs';
 import { approveLink, buildBaseline, inputArgs, runScript } from './pipeline-helper.mjs';
 import { put, tmpDir, writeLoanSample } from './ledger-fixture.mjs';
 import test from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 // Ajv を使う処理を通るので、.tools/ に Ajv 一式がそろわないときは飛ばす
 test('read-current-entries', { skip: AJV_SKIP }, async () => {

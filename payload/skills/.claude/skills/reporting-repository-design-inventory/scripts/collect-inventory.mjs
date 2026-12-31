@@ -1,36 +1,38 @@
 #!/usr/bin/env node
-// 目的: step 3-1 で、プロジェクトの画面のファイルと文書から、見た目の値(id つき)、CSS の変数、部品(種類の属性つき。HTML と SVG の標準のタグにないタグは、すべて部品の仕組みのタグとして)、クラス、組、外の読み込み、文書の候補、保留、部品のまとまり、値の使いみちごとの見つかり方(assets/値の使いみちの表.json で計算する)を、行と回数つきで集め、中身から作る番号を付けて画面の見た目の現状調査結果.json を書き、部品の候補になりうる場所の一覧を一時フォルダに書く。2 MB を超える画面のファイルと文書、クラスの定義だけを読む css のうち 8 MB を超えるものは、中を読まずに、保留の「読めないファイル」に入れる
+// 目的: step 3-1 で、プロジェクトの画面のファイルと文書から、見た目の値(id つき)、CSS の変数、部品(種類の属性つき。HTML と SVG の標準のタグにないタグは、すべて部品の仕組みのタグとして)、クラス、組、外の読み込み、文書の候補、保留、部品のまとまり、値の使いみちごとの見つかり方(../共通/assets/値の使いみちの表.json で計算する)を、行と回数つきで集め、中身から作る番号を付けて画面の見た目の現状調査結果.json を書き、部品の候補になりうる場所の一覧を一時フォルダに書く。2 MB を超える画面のファイルと文書、クラスの定義だけを読む css のうち 8 MB を超えるものは、中を読まずに、保留の「読めないファイル」に入れる
 // 引数: "<プロジェクトのフォルダ>" "<結果のフォルダ>" "<開始日時 YYYY-MM-DDTHH:MM>" "<一時フォルダのパス>"
-// 読むもの: project-files.mjs が決める画面のファイル、文書、css、設定ファイル、assets/値の使いみちの表.json と references/値の使いみちの表.schema.json(usage-table.mjs 経由)、assets/標準のタグの名前.json と references/標準のタグの名前.schema.json(parse-markup.mjs 経由)、references/画面の見た目の現状調査結果.schema.json(inventory-file.mjs 経由)、references/候補になりうる場所の一覧.schema.json、references/画面のファイルの書き方.schema.json と assets/画面のファイルの書き方.json(project-files.mjs 経由。style を組み立てる属性の名前の形、CSS を書くタグ付きテンプレートの関数、見た目を決めるオブジェクトを受け取る関数、テンプレートの区切り)
+// 読むもの: project-files.mjs が決める画面のファイル、文書、css、設定ファイル、../共通/assets/値の使いみちの表.json と ../共通/references/値の使いみちの表.schema.json(usage-table.mjs 経由)、../共通/assets/標準のタグの名前.json と ../共通/references/標準のタグの名前.schema.json(parse-markup.mjs 経由)、../共通/references/画面の見た目の現状調査結果.schema.json(inventory-file.mjs 経由)、references/候補になりうる場所の一覧.schema.json、../共通/references/画面のファイルの書き方.schema.json と ../共通/assets/画面のファイルの書き方.json(project-files.mjs 経由。style を組み立てる属性の名前の形、CSS を書くタグ付きテンプレートの関数、見た目を決めるオブジェクトを受け取る関数、テンプレートの区切り)
 // 書くもの: <結果のフォルダ>/画面の見た目の現状調査結果.json と <一時フォルダのパス>/候補になりうる場所の一覧.json(どちらも、書いた直後に、形のファイルで確かめる)。標準出力に {"画面のファイルの数", "部品の総数", "文書の候補の総数", "保留の数", "画面のファイル"(パスの配列)} の 1 行の JSON。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いた。1 は画面のファイルが 0 件。2 は呼び出しの誤りか、読むファイルを読めないか形に合わないか、書けない
+import スキル from '../../共通/scripts/スキル.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { anyOf, classify, escapeRegExp, findCss, CSS_EXTS, NOTATION, pairsSource, TEMPLATE_PAIRS } from './project-files.mjs';
-import { AssetError, once } from './read-asset.mjs';
+import { anyOf, classify, escapeRegExp, findCss, CSS_EXTS, extsOf, NOTATION, pairsSource, TEMPLATE_PAIRS } from './project-files.mjs';
+import { AssetError, once } from '../../共通/scripts/read-asset.mjs';
 import { parseCss } from './parse-css.mjs';
-import { CATEGORIES, classifyDeclaration, colorsIn, hasForeignUnit } from './classify-values.mjs';
+import { CATEGORIES, classifyDeclaration, colorsIn, hasForeignUnit } from '../../共通/scripts/classify-values.mjs';
 import { classesFrom, lineAt, parseMarkup, skipBraces, JS_EXTS, TEMPLATE_OPEN } from './parse-markup.mjs';
 import { groupParts, UNDECIDED_KIND } from './group-parts.mjs';
-import { addContentIds } from './content-id.mjs';
-import { findPlaces } from './find-candidate-places.mjs';
-import { run as checkShape } from './check-shape.mjs';
-import { CANNOT_CHECK } from './choice-lib.mjs';
-import { InventoryError, INVENTORY_NAME as JSON_NAME, writeInventory } from './inventory-file.mjs';
-import { buildFindings, FINDINGS_KEY } from './usage-table.mjs';
+import { addContentIds } from '../../共通/scripts/content-id.mjs';
+import { judgeSync, runShape as checkShape } from '../../共通/scripts/shared/確かめる.mjs';
+import { InventoryError, INVENTORY_NAME as JSON_NAME, writeInventory } from '../../共通/scripts/inventory-file.mjs';
+import { buildFindings, FINDINGS_KEY } from '../../共通/scripts/usage-table.mjs';
+import { 止まる文 } from '../../共通/scripts/shared/止まる文.mjs';
+import { 直接か } from '../../共通/scripts/shared/動作を選ぶ.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const PLACES_NAME = '候補になりうる場所の一覧.json';
+// 部品の候補になりうる場所(見つけ方は 決まり/候補になりうる場所.sql)。texts は、画面のファイルのパスから文の行の配列への対応。スクリプトを書けるファイルは、設定の JSON の拡張子の分類のうち、スタイルのほかの 4 つ
+const SCRIPT_EXTS = once(() => extsOf('マークアップ', '部品', 'スクリプト', 'テンプレート'));
+export const findPlaces = (inv, texts, extra = []) => judgeSync({ rules: path.join(HERE, '決まり/候補になりうる場所.sql'), inputs: { 行: { 中身: [...texts].filter(([f]) => SCRIPT_EXTS().has(path.extname(f).toLowerCase())).flatMap(([f, lines]) => lines.map((t, i) => [f, i + 1, t])) }, 部品の行: { 中身: inv.部品.flatMap((p) => p.出現.map((o) => `${o.ファイル}:${o.行}`)) }, 種類の行: { 中身: extra } } }).出す物;
 const PLACES_SCHEMA = path.join(HERE, '..', 'references', '候補になりうる場所の一覧.schema.json');
 export const UNDEFINED_KIND = '定義がリポジトリにないクラス';
 export { UNDECIDED_KIND };
 export const SOURCE_SCRIPT = 'スクリプトが集めた';
 export const UNIT_KIND = '形にない単位の値';
 const LENGTH_CATEGORIES = ['文字の大きさ', '字間', '余白', '角の丸み', '影'];
-const MAX_BYTES = 2 * 1024 * 1024;
-const CSS_MAX_BYTES = 4 * MAX_BYTES;
 // クラスがなくても部品として数える要素。部品の仕組みのタグも、クラスがなくても部品として数える。
 const NATIVE_PARTS = new Set(['button', 'input', 'select', 'textarea', 'a', 'table', 'th', 'td', 'dialog', 'label', 'form', 'nav', 'img', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
 const NOT_PARTS = new Set(['html', 'head', 'meta', 'link', 'script', 'style', 'title', 'base', 'noscript']);
@@ -50,6 +52,8 @@ const STYLE_OBJECT_CALL = once(() => new RegExp(String.raw`(?<![\w$.])(?:${names
 
 const sha64 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 // Windows でもパスの区切りを「/」にそろえるため、OS の区切りを置き換える。
+// Ajv 一式を読めないときの文か(共通の 確かめる.mjs の loadAjv が決める文)
+const noAjv = (line) => /Ajv を入れていない|Ajv 一式を読めない/.test(line ?? '');
 const slash = (p) => p.split(path.sep).join('/');
 
 // UTF-8 でないファイルは、Shift_JIS として読む(日本語の古い画面のファイルのため)。
@@ -78,9 +82,15 @@ function objectDeclarations(source) {
   return { decls, dynamic };
 }
 
+// ファイルの中を読まずに保留にするかは、決まり/読めるファイルか.sql が、読み方と、大きさなどの事実から決める。読めるときは null
+const unreadable = (facts) => judgeSync({ rules: path.join(HERE, '決まり/読めるファイルか.sql'), inputs: { ファイル: { 中身: facts } } }).出す物.保留;
+
+// 画面のファイルが 0 件のときに止まる文と終了コードは、決まり/画面のファイルの有無.sql が決める。止まらないときは undefined
+const noScreens = (count, project) => judgeSync({ rules: path.join(HERE, '決まり/画面のファイルの有無.sql'), inputs: { 画面: { 中身: { 数: count, プロジェクト: project } } } }).問題[0];
+
 export function collect(project, startedAt) {
   const files = classify(project);
-  if (files.画面.length === 0) return null;
+  if (noScreens(files.画面.length, project)) return null;
   const hashes = new Map();
   const values = new Map(CATEGORIES.map((c) => [c, new Map()]));
   const variables = [];
@@ -101,15 +111,11 @@ export function collect(project, startedAt) {
   };
   const read = (rel) => {
     const full = path.join(project, rel);
-    if (fs.statSync(full).size > MAX_BYTES) {
-      hold('読めないファイル', rel, rel, 0, '', '2 MB を超える', 'ファイルの中の見た目の値と部品');
-      return null;
-    }
+    const skip = (bad) => { if (bad) hold(bad.種類, rel, rel, 0, '', bad.なぜ, bad.人が渡すもの); return bad !== null; };
+    const size = fs.statSync(full).size;
+    if (skip(unreadable({ 読み方: '文', 大きさ: size }))) return null;
     const buf = fs.readFileSync(full);
-    if (buf.includes(0)) {
-      hold('読めないファイル', rel, rel, 0, '', 'バイトの 0 を持つので、文として読めない', 'ファイルの中の見た目の値と部品');
-      return null;
-    }
+    if (skip(unreadable({ 読み方: '文', 大きさ: size, バイトの0: buf.includes(0) }))) return null;
     hashes.set(rel, sha64(buf));
     return decode(buf);
   };
@@ -147,7 +153,8 @@ export function collect(project, startedAt) {
     const lines = text.split(/\r?\n/);
     screenLines.set(rel, lines);
     if (CSS_EXTS().has(ext)) {
-      if (ext === '.sass') hold('読めないファイル', rel, rel, 0, '', '字下げで書く sass は、宣言に分けられない', 'ファイルの中の見た目の値');
+      const bad = unreadable({ 読み方: '宣言', 拡張子: ext });
+      if (bad) hold(bad.種類, rel, rel, 0, '', bad.なぜ, bad.人が渡すもの);
       else addCss(rel, lines, text, { lineComments: ext !== '.css' });
       continue;
     }
@@ -240,8 +247,9 @@ export function collect(project, startedAt) {
     // 字下げで書く .sass は、波かっこがなく parse-css.mjs で読めないので、値を集めない(保留には別に入れる)。
     if (screen.includes(rel) || /\.sass$/i.test(rel)) continue;
     const full = path.join(project, rel);
-    if (fs.statSync(full).size > CSS_MAX_BYTES) {
-      hold('読めないファイル', rel, rel, 0, '', '8 MB を超える', 'ファイルの中のクラスの定義');
+    const bad = unreadable({ 読み方: 'クラスの定義', 大きさ: fs.statSync(full).size });
+    if (bad) {
+      hold(bad.種類, rel, rel, 0, '', bad.なぜ, bad.人が渡すもの);
       continue;
     }
     // 「//」のコメントは scss と less だけの書き方なので、.css では読まない。
@@ -254,8 +262,9 @@ export function collect(project, startedAt) {
   const documents = [];
   for (const rel of files.文書) {
     const full = path.join(project, rel);
-    if (fs.statSync(full).size > MAX_BYTES) {
-      hold('読めないファイル', rel, rel, 0, '', '2 MB を超える', 'ファイルの中のデザインの語');
+    const bad = unreadable({ 読み方: '文書', 大きさ: fs.statSync(full).size });
+    if (bad) {
+      hold(bad.種類, rel, rel, 0, '', bad.なぜ, bad.人が渡すもの);
       continue;
     }
     const text = decode(fs.readFileSync(full));
@@ -348,25 +357,30 @@ export function collect(project, startedAt) {
 }
 
 function main(argv) {
-  const stop = (code, reason, next) => { process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${next}\n`); return code; };
+  const stop = (code, reason, next) => { process.stderr.write(`${止まる文(reason, next)}\n`); return code; };
   if (argv.length !== 4 || argv.some((a) => !a)) return stop(2, 'collect-inventory.mjs の引数が 4 つでない。', 'node "<SKILL.md があるフォルダ>/scripts/collect-inventory.mjs" "<プロジェクトのフォルダ>" "<結果のフォルダ>" "<開始日時>" "<一時フォルダのパス>" の形で、もう一度実行する。');
   const [project, results, startedAt, tmp] = argv;
   try {
     const inv = collect(path.resolve(project), startedAt);
-    if (!inv) return stop(1, `${project} に画面のファイルがない。`, '画面のファイルがあるプロジェクトのフォルダの絶対パスを依頼の文に書いて、もう一度依頼する。');
+    if (!inv) {
+      const none = noScreens(0, project);
+      return stop(none.終了, none.理由, none.直し方);
+    }
     const inventoryFile = path.join(results, JSON_NAME);
     writeInventory(inventoryFile, inv);
     const placesFile = path.join(tmp, PLACES_NAME);
     fs.writeFileSync(placesFile, JSON.stringify(inv.候補になりうる場所, null, 2) + '\n');
-    const bad = checkShape(PLACES_SCHEMA, placesFile);
-    if (bad.code !== 0) return stop(2, `${PLACES_NAME} が形のファイルに合うと確かめられない(${bad.lines.slice(0, 3).join('、')})。`, bad.code === 2 ? CANNOT_CHECK : 'スキルを入れ直してから、もう一度実行する。');
+    // 形の確かめの結果を受けて止まるかと、止まる文と、終了コードは、決まり/候補になりうる場所の一覧の形.sql が決める
+    const shape = checkShape(PLACES_SCHEMA, placesFile);
+    const { 問題: [bad] } = judgeSync({ rules: path.join(HERE, '決まり/候補になりうる場所の一覧の形.sql'), inputs: { 確かめ: { 中身: { code: shape.code, 道具: noAjv(shape.lines[0]), 名前: PLACES_NAME } } } });
+    if (bad) return stop(bad.終了, bad.理由.replace('{0}', () => shape.lines.slice(0, 3).join('、')), bad.直し方);
     process.stdout.write(JSON.stringify({ 画面のファイルの数: inv.調べた範囲.画面のファイルの数, 部品の総数: inv.部品.length, 文書の候補の総数: inv.文書の候補.length, 保留の数: inv.保留.length, 画面のファイル: inv.画面のファイル }) + '\n');
     return 0;
   } catch (e) {
-    if (e instanceof InventoryError) return stop(2, e.reason, e.next);
-    if (e instanceof AssetError) return stop(2, e.reason, e.next);
+    if (e instanceof InventoryError) return stop(noAjv(e.reason) ? 8 : e.終了, e.reason, e.next);
+    if (e instanceof AssetError) return noAjv(e.message) ? stop(8, e.reason, '前提ツールを入れてよいかを 1 回だけ聞き、入れて、同じコマンドを実行し直して続ける(SKILL.md の全体の決まりの「終了コード 8」)。') : stop(2, e.reason, e.next);
     return stop(2, `collect-inventory.mjs が止まった(${String(e?.message ?? e).split('\n')[0]})。`, 'プロジェクトと結果のフォルダの権限を確かめてから、もう一度依頼する。');
   }
 }
 
-if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));
+if (直接か(import.meta.url)) process.exitCode = main(process.argv.slice(2));

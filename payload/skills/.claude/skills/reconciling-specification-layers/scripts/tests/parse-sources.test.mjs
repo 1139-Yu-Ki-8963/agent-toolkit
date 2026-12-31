@@ -4,22 +4,23 @@
 // 読むもの: ../parse-sources.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_READING, createLedger, fingerprint, openLedger } from '../ledger-db.mjs';
-import { isSeparatorRow, parseDoc, parseSources, scanFunctions, scanTests } from '../parse-sources.mjs';
+import { DEFAULT_READING, createLedger, fingerprint, openLedger } from '../../../共通/scripts/台帳の部品.mjs';
+import { isSeparatorRow, parseDoc, parseSources, scanFunctions, scanTests } from '../../../共通/scripts/台帳の部品.mjs';
 import { put, tmpDir, writeLoanSample } from './ledger-fixture.mjs';
 import { test } from 'node:test';
 
 // Ajv 一式を読む部品があるスキルのフォルダでだけ読む(共通部品の置き場には、形のファイルも部品もない)
-const AJV_SKIP = fs.existsSync(new URL('./ajv-skip.mjs', import.meta.url)) ? (await import('./ajv-skip.mjs')).AJV_SKIP : false;
+const AJV_SKIP = fs.existsSync(new URL('../../../共通/scripts/tests/ajv-skip.mjs', import.meta.url)) ? (await import('../../../共通/scripts/tests/ajv-skip.mjs')).AJV_SKIP : false;
 
 test('parse-sources の確かめ', { skip: AJV_SKIP }, async () => {
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'parse-sources.mjs');
-const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '仕様台帳の検査.mjs');
+const run = (...args) => spawnSync(process.execPath, [script, 'parse-sources', ...args], { encoding: 'utf8' });
 const tmp = tmpDir('parse-sources-');
 try {
   // 文書: 段落の 1 文、箇条書きの 1 項目、表の 1 行(見出しの行と区切りの行は除く)を記載にし、文書の番号を読む

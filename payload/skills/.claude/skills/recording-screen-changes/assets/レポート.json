@@ -1,0 +1,6 @@
+{
+  "SQL": "../scripts/決まり/render-report.sql",
+  "ひな形": "レポート.html",
+  "JSONの欄": ["images"],
+  "材料": { "style": ["skill-output.css", "report.css"], "themeJs": ["skill-output-theme.js"], "script": ["report.js"] }
+}

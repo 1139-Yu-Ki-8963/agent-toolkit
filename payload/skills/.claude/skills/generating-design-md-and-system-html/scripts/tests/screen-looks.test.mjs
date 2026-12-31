@@ -1,23 +1,24 @@
 #!/usr/bin/env node
 // 目的: 決定の記録が項目「画面に出た部品の見た目」を持つとき、見本の画面の部品の使いみちが、決めた見た目の 10 の欄で描かれ、印が「決めた(画面で測った): <部品の使いみち>」になり、独自のタグの部品も使いみちの見本の部品に当てはめて描かれ、DESIGN.md の Components の規則に見た目の値が入り、確かめが取り違えを見つけることと、項目を持たない決定の記録は今までのとおり動くことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の sample-screen.mjs、check-html.mjs、check-inputs.mjs、build-html.mjs、decision-record.mjs、make-sample.mjs、sample/決定の記録.json
+// 読むもの: 1 つ上の build-html.mjs、決まり/check-html.sql、find-inputs.mjs、build-html.mjs、decision-record.mjs、make-sample.mjs、sample/決定の記録.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { documentOf } from '../build-html.mjs';
-import { checkHtml } from '../check-html.mjs';
-import { MARK_MEASURED, MARK_UNDECIDED, looksCss, partState, renderScreen, undrawnParts } from '../sample-screen.mjs';
+import { checkHtml } from './html-points.mjs';
+import { MARK_MEASURED, MARK_UNDECIDED, looksCss, partState, renderScreen, undrawnParts } from '../build-html.mjs';
 import { parseRecord, recordProblems } from '../decision-record.mjs';
 import { parseDecisions } from '../read-decisions.mjs';
 import { withLooks, writeProject } from '../make-sample.mjs';
-import { inputStop, REMEASURE } from '../check-inputs.mjs';
+import { inputStop, REMEASURE } from '../find-inputs.mjs';
 
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'screen-looks-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
@@ -59,13 +60,13 @@ test('見た目の決定を持たない決定の記録は、今までのとお�
 
 test('決定の記録の確かめは、見た目の決定に対応する規則が 1 件でないときと、使いみちが重なるときと、決定の番号が重なるときに挙げる', () => {
   const text = withLooks(sampleRecord());
-  assert.deepEqual(recordProblems(parseRecord(text)), []);
+  assert.deepEqual(recordProblems(text), []);
   const r = JSON.parse(text);
   r.規則 = r.規則.filter((x) => x.番号の由来 !== '画面の見た目の決定 D7');
-  assert.match(recordProblems(parseRecord(JSON.stringify(r))).join('\n'), /画面に出た見た目の決定 D7 に対応する規則が、0 件ある/);
+  assert.match(recordProblems(JSON.stringify(r)).join('\n'), /画面に出た見た目の決定 D7 に対応する規則が、0 件ある/);
   const dup = JSON.parse(text);
   dup['画面に出た部品の見た目'][1] = { ...dup['画面に出た部品の見た目'][0], 決定の番号: 'D3' };
-  const problems = recordProblems(parseRecord(JSON.stringify(dup))).join('\n');
+  const problems = recordProblems(JSON.stringify(dup)).join('\n');
   assert.match(problems, /使いみち「ボタン」が重なっている/);
   assert.match(problems, /決定の番号 D3 が重なっている/);
 });

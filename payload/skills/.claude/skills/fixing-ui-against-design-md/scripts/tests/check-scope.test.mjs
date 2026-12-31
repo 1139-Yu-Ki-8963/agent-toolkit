@@ -1,16 +1,32 @@
 #!/usr/bin/env node
-// 目的: check-scope.mjs の lostNames が、直しで宣言が届かなくなった名前と構文の壊れを、doubledCalls が、直しで try か catch の中と finally の両方に置かれた同じ呼び出しを、codeNames が、コードに出る名前だけを返すかと、loadParsers が、前提ツールがないときに例外を投げるかを確かめる
+// 目的: 直しの案/構文.sql が、直しで宣言が届かなくなった名前(lostNames)と構文の壊れ、直しで try か catch の中と finally の両方に置かれた同じ呼び出し(doubledCalls)、コードに出る名前(codeNames)だけを出すかと、確かめる.mjs の loadParsers が、前提ツールがないときに例外を投げるかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の check-scope.mjs と、.tools/node_modules の acorn と eslint-scope
-// 書くもの: なし
+// 読むもの: このテストの 1 つ上の 直しの案/構文.sql、shared/確かめる.mjs、.tools/node_modules の acorn と eslint-scope
+// 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
-import { test as nodeTest } from 'node:test';
+import '../../../共通/scripts/tests/テストの準備.js';
+import { test as nodeTest, after } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { codeNames, doubledCalls, loadParsers, lostNames } from '../check-scope.mjs';
+import { judgeSync, loadParsers, readCode } from '../../../共通/scripts/shared/確かめる.mjs';
+
+// 構文.sql の表を、テストが比べる形で出す
+const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-scope-'));
+after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+const rules = path.join(tmp, '構文を出す.sql');
+fs.writeFileSync(rules, `-- 先に: ${path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '直しの案', '構文.sql')}
+CREATE TABLE 要る入力(名前 TEXT); INSERT INTO 要る入力 VALUES ('構文');
+CREATE VIEW 問題 AS SELECT NULL AS 場所, NULL AS 理由, NULL AS 直し方, 0 AS 終了 WHERE 0;
+CREATE VIEW 出す物(名前, 中身) AS SELECT '壊れた', json_group_array(fi) FROM 壊れた UNION ALL SELECT '届かない', json_group_array(名) FROM 届かない UNION ALL SELECT '呼', json_group_array(文) FROM 重なる呼び出し UNION ALL SELECT '名', json_group_array(名) FROM コードの名前;
+`);
+const compare = (before, after) => judgeSync({ rules, inputs: { 構文: { 中身: [{ fi: 0, 側: '前', 木: readCode(before) }, { fi: 0, 側: '後', 木: readCode(after) }] } } }).出す物;
+const lostNames = (before, after) => { const r = compare(before, after); return { broken: r.壊れた.length > 0, names: r.届かない }; };
+const doubledCalls = (before, after) => compare(before, after).呼;
+const codeNames = (src) => (readCode(src) ? new Set(compare(src, src).名) : null);
 
 const skip = (() => { try { loadParsers(); return false; } catch { return '道具(.tools/)の acorn か eslint-scope がない'; } })();
 const test = (name, f) => nodeTest(name, { skip }, f);
@@ -123,7 +139,7 @@ test('module も読む(import と一番外の await)', () => {
 });
 
 nodeTest('acorn と eslint-scope がないフォルダを環境変数で渡すと、loadParsers が例外を投げる', () => {
-  const url = pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'check-scope.mjs')).href;
+  const url = pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '共通', 'scripts', 'shared', '確かめる.mjs')).href;
   const r = spawnSync(process.execPath, ['--input-type=module', '-e', `const m = await import(${JSON.stringify(url)}); try { m.loadParsers(); } catch (e) { console.log(e.message); process.exit(7); }`], { encoding: 'utf8', env: { ...process.env, SKILL_DATA_CHECK_TOOLS: path.join(os.tmpdir(), 'no-such-tools') } });
   assert.equal(r.status, 7, r.stderr);
   // 例外の文が、足りない前提ツールの名前を持つことを見る

@@ -1,17 +1,16 @@
 #!/usr/bin/env node
-// 目的: check-record-reflected.mjs が、DESIGN.md の下書きが決定の記録のすべての決定(値、トークン、規則の塊、消す規則、出典の行、name と description)を持つかを確かめ、足りない点を出すことを確かめる
+// 目的: build-design-md.mjs が、DESIGN.md の下書きが決定の記録のすべての決定(値、トークン、規則の塊、消す規則、出典の行、name と description)を持つかを確かめ、足りない点を出すことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の check-record-reflected.mjs と build-design-md.mjs、sample/決定の記録.json
+// 読むもの: 1 つ上の build-design-md.mjs、sample/決定の記録.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build, sha256 } from '../build-design-md.mjs';
-import { unreflected } from '../check-record-reflected.mjs';
+import { build, sha256, unreflected } from '../build-design-md.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SAMPLE = fs.readFileSync(path.join(HERE, 'sample', '決定の記録.json'), 'utf8');
@@ -32,18 +31,11 @@ test('値の決定が違うとき、規則の塊が消えたとき、出典の�
   assert.ok(list.some((x) => /出典 S2 の行が/.test(x)));
 });
 
-test('コマンドは、足りない点がないとき 0、あるとき 1、引数の誤りのとき 2 を返す', () => {
-  const S = path.join(HERE, '..', 'check-record-reflected.mjs');
-  const f = (n, t) => { const p = path.join(D, n); fs.writeFileSync(p, t); return p; };
-  const rec = f('record.json', SAMPLE);
-  const rep = f('report.json', JSON.stringify(built.report));
-  assert.equal(spawnSync(process.execPath, [S, f('ok.md', built.text), rec, rep], { encoding: 'utf8' }).status, 0);
-  const bad = spawnSync(process.execPath, [S, f('bad.md', built.text.replace('name: sample-project', 'x: 1')), rec, rep], { encoding: 'utf8' });
-  assert.equal(bad.status, 1);
-  assert.match(bad.stdout, /name がない/);
-  const usage = spawnSync(process.execPath, [S], { encoding: 'utf8' });
-  assert.equal(usage.status, 2);
-  assert.match(usage.stderr, /^理由: /);
+test('足りない点がないとき 0 件、あるときはその点を返す', () => {
+  const sha = sha256(SAMPLE);
+  assert.deepEqual(unreflected(built.text, SAMPLE, built.report, sha), []);
+  const bad = unreflected(built.text.replace('name: sample-project', 'x: 1'), SAMPLE, built.report, sha);
+  assert.ok(bad.some((x) => /name がない/.test(x)), bad.join('\n'));
 });
 
 test('決まりの対象がある規則は、DESIGN.md の下書きに「- 決まりの対象:」の行を出典の次に持ち、空の規則は持たない', () => {

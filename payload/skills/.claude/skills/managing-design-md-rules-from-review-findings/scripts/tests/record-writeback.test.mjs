@@ -4,18 +4,18 @@
 // 読むもの: 1 つ上のスクリプトと references/ の形のファイルとつながりの一覧
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
-import { apply } from '../apply-writeback.mjs';
-import { HERE, StopError, guardRecordLinks, guardRecordShape, parseDesignMd, readJson, readRecord, writeJson } from '../common.mjs';
-import { buildPlans } from '../make-plan.mjs';
-import { DESIGN_MD, decisionRecord, writeProject } from '../make-sample.mjs';
-import { addRecordIds, recordIdProblems } from '../record-ids.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
+import { apply } from '../common.mjs';
+import { HERE, StopError, guardRecordLinks, guardRecordShape, readJson, readRecord, writeJson } from '../common.mjs';
+import { decisionRecord, writeProject } from '../make-sample.mjs';
+import { addRecordIds, recordIdProblems } from '../../../共通/scripts/record-ids.mjs';
 
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'record-writeback-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -99,7 +99,7 @@ test('中身と合わない番号を持つ記録は、何も書かずに止ま�
     assert.throws(() => readRecord(s.recordPath), stops);
     assert.equal(fs.readFileSync(s.recordPath, 'utf8'), before);
     writeJson(path.join(s.project, 'sorted.json'), {});
-    const r = spawnSync(process.execPath, [path.join(HERE, 'make-plan.mjs'), s.project, s.rec, path.join(s.project, 'sorted.json'), path.join(s.project, 'sorted.json'), path.join(s.project, 'out')], { encoding: 'utf8' });
+    const r = spawnSync(process.execPath, [path.join(HERE, '../../共通/scripts/shared', '書き出す.mjs'), '決まり/書き戻しの案.sql', '--事実', 'common.mjs', `プロジェクト:=${s.project}`, `記録の置き場:=${s.rec}`, `仕分け:=${path.join(s.project, 'sorted.json')}`, `判断:=${path.join(s.project, 'sorted.json')}`, `結果:=${path.join(s.project, 'out')}`], { encoding: 'utf8' });
     assert.equal(r.status, 1);
     assert.match(r.stderr, /番号が中身と合わない/);
   }
@@ -122,14 +122,4 @@ test('指摘を直して前の決定の根拠の行が変わったあとも書�
   assert.match(run(s), /書き換えた/);
   assert.equal(readJson(s.recordPath).値[0].根拠.行, 1);
   assert.throws(() => guardRecordLinks(stale, good, s.inventory, s.project), (e) => e instanceof StopError && /\/値\/0\/根拠\/引用/.test(e.message));
-});
-
-test('決定の記録の規則から作る案は、中身から作る番号を持たない', () => {
-  const unit = { 単位: 'Colors-01', 出どころ: ['lint'], 規則の文: 'x', 回数: 2, 箇所数: 2, 回の識別: ['a'], 状態: '書き戻す', 既にある規則の番号: 'Colors-01', 重さ: '直す', 確かめる場所: 'コード', 違反の例: { 引用: 'x' } };
-  const judged = { 書き戻し: [{ 単位: 'Colors-01', 頭の語: 'Colors', 原因の規則の番号: 'Colors-01', 規則の文: 'y', 合格の例: 'z', トークン: [] }], 写し先: [] };
-  const [planItem] = buildPlans({ sorted: { 単位: [unit], トークンの候補: [] }, judged, record: fullRecord(), design: parseDesignMd(DESIGN_MD) }).plans;
-  const written = planItem.決定の記録に書く規則;
-  assert.equal('識別' in written, false);
-  assert.deepEqual(Object.keys(written.採らなかった決まり[0]).filter((k) => k === '識別' || k === '番号'), []);
-  assert.equal(written.番号, 1);
 });

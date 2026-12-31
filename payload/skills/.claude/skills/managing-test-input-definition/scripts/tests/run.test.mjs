@@ -4,6 +4,7 @@
 // 読むもの: テスト対象のスクリプト、assets のファイル、references の形のファイル、.tools/node_modules の Ajv
 // 書くもの: 一時フォルダだけ
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -11,11 +12,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { run } from '../run.mjs';
 import { applyFixes, createDefinition } from '../definition.mjs';
 import vm from 'node:vm';
-import { F } from '../field-names.mjs';
+import { F } from '../definition.mjs';
 
 const SKILL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (p) => fs.readFileSync(p, 'utf8');
@@ -277,10 +278,13 @@ test('壊れた欄と、無い欄と、形にない欄は、直し「欄を作�
 });
 
 test('リンクを通ったパスで実行しても、確かめが動く', { skip: AJV_SKIP }, () => {
-  const link = path.join(temp(), 'リンク');
-  fs.symlinkSync(SKILL, link, 'dir');
-  for (const [name, args, code] of [['run', [], 2], ['find-definition', [], 2], ['check-written', [], 2], ['build-vocabulary', ['--無い引数'], 2], ['make-sample', [], 2]])
+  // スキルのフォルダへのリンクから ../../共通 をたどると、字の計算でリンクの隣になるので、スキルの置き場ごとリンクする
+  const skills = path.join(temp(), 'リンク');
+  fs.symlinkSync(path.join(SKILL, '..'), skills, 'dir');
+  const link = path.join(skills, path.basename(path.resolve(SKILL)));
+  for (const [name, args, code] of [['run', [], 2], ['make-sample', [], 2]])
     assert.equal(spawnSync('node', [path.join(link, 'scripts', name + '.mjs'), ...args]).status, code, name);
+  for (const args of [['決まり/find-definition.sql'], ['決まり/言葉の一覧.sql', '--無い引数']]) assert.equal(spawnSync('node', [path.join(link, 'scripts', '../../共通/scripts/shared', '書き出す.mjs'), ...args]).status, 2, args[0]);
 });
 
 test('オブジェクトでない定義は、「直す」でも例外にならず、直し方を言う', { skip: AJV_SKIP }, () => {

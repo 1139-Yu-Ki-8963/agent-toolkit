@@ -1,18 +1,21 @@
 #!/usr/bin/env node
 // 目的: find-legacy-kit.mjs が、前の形の一式と古い名前のファイルを見分け、実際にあるものだけの移す手順を出すことと、--places を渡したときに、このスキルが作る置き場ごとに上書きか新しく作るかを出すことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の find-legacy-kit.mjs と、2 つ上の assets/e2e-layout.json
+// 読むもの: このテストの 1 つ上の find-legacy-kit.mjs と、2 つ上の ../共通/assets/e2e-layout.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { layout } from '../e2e-layout.mjs';
+import { layout } from '../../../共通/scripts/e2e-layout.mjs';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'find-legacy-kit.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', 'e2eを動かす.mjs');
+// 共有の 1 本を 共通/ に置いても同じ表を読むように、表のパスを渡す
+const table = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '決まり/e2eを動かす.json');
 // 作る置き場はスキルごとに違うので、テストを持つスキルの名前をフォルダの名前から取るため
 const SKILL = path.basename(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'));
 const mine = layout.places.filter((p) => p.create.includes(SKILL));
@@ -30,7 +33,7 @@ const e2e = (paths) => {
   }
   return dir;
 };
-const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+const run = (...a) => spawnSync(process.execPath, [script, table, 'find-legacy-kit', ...a], { encoding: 'utf8' });
 const steps = (r) => r.stdout.split('\n').filter((l) => l.startsWith('移す手順: ')).map((l) => l.slice('移す手順: '.length));
 
 test('前の形の一式は、一式にある行だけを、工程と ID と番号を置き換えた移す手順で出し、ファイルを動かさない', () => {

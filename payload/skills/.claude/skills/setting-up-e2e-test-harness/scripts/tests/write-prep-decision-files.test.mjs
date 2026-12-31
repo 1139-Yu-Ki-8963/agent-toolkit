@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: write-prep-decision-files.mjs が、決定の中身のファイルと lib/data.ts を書き、前からあり中身が違うファイルで終了コード 4、前の版の印の lib/data.ts で 6 を返し、--yes と --migration の動きと、プロジェクトが持つ lib/data.ts を残すことを確かめる
+// 目的: 決まり/write-prep-decision-files.sql が、決定の中身のファイルと lib/data.ts を書き、前からあり中身が違うファイルで終了コード 4、前の版の印の lib/data.ts で 6 を返し、--yes と --migration の動きと、プロジェクトが持つ lib/data.ts を残すことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の write-prep-decision-files.mjs と write-db-crud.mjs
+// 読むもの: 1 つ上の 決まり/write-prep-decision-files.sql、決まり/lib-data.sql、shared/書き出す.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -11,13 +12,19 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const OLD_MARKS = ['// ── 汎用の DB の操作(write-db-crud.mjs が書く。手で直さない) ──', '// ── 汎用の DB の操作、ここまで ──'];
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'write-prep-decision-files.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', '書き出す.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-prep-decision-files-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+// 決定、e2e のフォルダ、DB の種類、書いたファイルの一覧の順の引数と、--yes と --migration を、決まりの名前つきの引数にする
+const run = (...a) => {
+  const [f, e2e, kind, list, ...opt] = a;
+  const args = a.length === 0 ? [] : [`決定=${f}`, `フォルダ:=${e2e}`, `種類:=${kind}`, `控え:=${list}`];
+  for (let i = 0; i < opt.length; i++) args.push(opt[i] === '--yes' ? 'yes:=1' : `移し方=${opt[++i]}`);
+  return spawnSync(process.execPath, [script, '決まり/write-prep-decision-files.sql', ...args], { encoding: 'utf8' });
+};
 let k = 0;
 const setup = (contents) => {
   const base = path.join(tmp, `c${k++}`); const e2e = path.join(base, 'e2e'); fs.mkdirSync(path.join(e2e, 'lib'), { recursive: true });
@@ -80,4 +87,18 @@ test('決定の JSON を読めないときと引数の誤りは 2', () => {
   // 「ユーザーが次にすること: 」の行が出ることを確かめるため
   assert.equal(r.status, 2); assert.match(r.stderr, /^ユーザーが次にすること: /m);
   assert.equal(run().status, 2);
+});
+
+test('前の版の移し方のファイルを書けないときは、lib/data.ts を作り直さない', { skip: AJV_SKIP }, () => {
+  const s = setup({ 'e2e.config.ts': 'x\n' });
+  const old = `export function createOrder() {}\n${OLD_MARKS[0]}\n${OLD_MARKS[1]}\n`;
+  const data = path.join(s.e2e, 'lib/data.ts');
+  fs.writeFileSync(data, old);
+  const move = path.join(path.dirname(s.file), '移し方.json');
+  fs.writeFileSync(move, JSON.stringify({ 中身: { 'lib/services/app-data.ts': 'export function createOrder() {}\n' } }));
+  // 移す先のフォルダの名前をファイルにして、書けないようにする
+  fs.writeFileSync(path.join(s.e2e, 'lib/services'), '');
+  const r = run(s.file, s.e2e, 'sqlite', s.list, '--yes', '--migration', move);
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.equal(fs.readFileSync(data, 'utf8'), old);
 });

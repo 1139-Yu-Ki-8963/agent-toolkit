@@ -4,6 +4,7 @@
 // 読むもの: ../../references/シナリオに要る情報の項目.md と assets/シナリオに要る情報の項目.json
 // 書くもの: なし
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';

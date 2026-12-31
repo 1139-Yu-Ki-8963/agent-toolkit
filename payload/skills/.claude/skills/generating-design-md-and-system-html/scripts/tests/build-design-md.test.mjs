@@ -1,21 +1,22 @@
 #!/usr/bin/env node
 // 目的: build-design-md.mjs が、決定の記録から DESIGN.md の下書きを、既にある DESIGN.md の行を変えずに組み立てることを確かめる。DESIGN.md がないとき、front matter のトークンの形の DESIGN.md があるとき(値の決定の優先、食い違うトークン、同じ値で名前が違うトークン、版更新と消す規則と置き換える規則)、前の版の形の DESIGN.md があるとき、雛形を使うとき(実物の雛形の一覧の雛形での番号の振り直しと出典の振り直しと、架空の雛形の行での、入れないトークン、Overview の行、一覧に行がないときの中止)、記録のあとに DESIGN.md が変わったとき、同じ記録から作った DESIGN.md があるとき
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の build-design-md.mjs と decision-record.mjs と template-list.mjs、tests/sample/決定の記録.json、assets/雛形の一覧.json と、その 1 行目が指す references/ の雛形
+// 読むもの: 1 つ上の build-design-md.mjs と decision-record.mjs と build-design-md.mjs、tests/sample/決定の記録.json、../共通/assets/雛形の一覧.json と、その 1 行目が指す references/ の雛形
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, sha256, Stop } from '../build-design-md.mjs';
-import { partNumber } from '../check-inputs.mjs';
+import { partId } from '../../../共通/scripts/content-id.mjs';
 import { writeFixture } from '../make-sample.mjs';
 import { parseRecord, recordProblems, renderRecord, renderRule, PREFIXES } from '../decision-record.mjs';
-import { readTemplates, templatePath } from '../template-list.mjs';
+import { readTemplates, templatePath } from '../build-design-md.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 // 実物の雛形の一覧の 1 行目の雛形。Ajv がないときは、一覧を読めないので null にし、使うテストを飛ばす。
@@ -30,7 +31,7 @@ function record({ values = [], parts = [], project, sources, existing, tokens = 
   return renderRecord({ values, parts, project, sources, existing, tokens, rules, removed, excluded, template, max: { ...zero(), ...max } });
 }
 // 作りの名前から、タグとクラスを分ける。
-const build1 = (name, kind) => { const tag = name.match(/^[^.[]+/)[0]; const classes = name.split('.').slice(1); return { build: name, tag, attr: null, classes, kind, moved: false, contentId: partNumber({ tag, attr: null, classes }) }; };
+const build1 = (name, kind) => { const tag = name.match(/^[^.[]+/)[0]; const classes = name.split('.').slice(1); return { build: name, tag, attr: null, classes, kind, moved: false, contentId: partId({ タグ: tag, 種類の属性: null, クラス: classes }) }; };
 const rule = (o) => ({ prefix: 'Colors', number: 1, text: 'x', source: 'S1', file: '', quote: 'q', weight: '直す', place: 'コード', pass: '`a`', fail: '`b`', tokens: [], origin: '新規', rejected: [], ...o });
 
 test('DESIGN.md がないときは、記録のサンプルから、10 個の節と出典と値を持つ下書きになる', () => {
@@ -323,6 +324,6 @@ test('コマンドは、下書きと組み立ての記録を一時フォルダ�
 
 test('組み立てた下書きの規則の塊が、記録の塊と同じ行を持つ', () => {
   const rec = parseRecord(existingRecord());
-  assert.deepEqual(recordProblems(rec), []);
+  assert.deepEqual(recordProblems(existingRecord()), []);
   assert.match(renderRule(rec.rules[0]), /番号の由来: 既にある規則 Colors-01/);
 });

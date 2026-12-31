@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "CSSの変数の形",
-  "description": "list-css-vars.js が一時フォルダの CSSの変数.json に書く、プロジェクトの CSS の変数の定義と、CSS の規則を追加する先のファイル。",
+  "description": "references/CSSの変数を集める.sql(書き出す.mjs)が一時フォルダの CSSの変数.json に書く、プロジェクトの CSS の変数の定義と、CSS の規則を追加する先のファイル。",
   "type": "object",
   "additionalProperties": false,
   "required": [

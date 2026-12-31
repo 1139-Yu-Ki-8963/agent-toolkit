@@ -4,12 +4,13 @@
 // 読むもの: スキルの .tools の pixelmatch と pngjs(ないときは比べのテストを飛ばす)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { compareShots, loadSettings, loadTools } from '../screen-lib.mjs';
+import { compareShots, loadSettings, loadTools } from '../画面の記録.mjs';
 
 const tools = await loadTools().catch(() => null);
 

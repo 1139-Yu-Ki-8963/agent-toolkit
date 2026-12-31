@@ -1,19 +1,22 @@
 #!/usr/bin/env node
 // 目的: 架空の画面の見た目の現状調査結果.json と画面のファイルと決定の記録を持つプロジェクトを書き、このスキルのスクリプトを順に流して(DESIGN.md の下書きの組み立て、検査、DESIGN.md の書き出し、デザインシステムの HTML の組み立てと確かめ)、DESIGN.md とデザインシステムの HTML の見本を書く(見本を作るコマンド)。日時と乱数を持たない。テストも writeFixture を使う
 // 引数: "<見本のフォルダ>"
-// 読むもの: scripts/tests/sample/決定の記録.json。呼び出す build-design-md.mjs、build-html.mjs、check-inputs.mjs が頭の「読むもの」に書いたもの(assets/標準のタグの名前.json と assets/画面のファイルの書き方.json と、references/ の同じ名前の形のファイルを含む)
+// 読むもの: scripts/tests/sample/決定の記録.json。呼び出す build-design-md.mjs、build-html.mjs、find-inputs.mjs が頭の「読むもの」に書いたもの(../共通/assets/標準のタグの名前.json と ../共通/assets/画面のファイルの書き方.json と、references/ の同じ名前の形のファイルを含む)
 // 書くもの: <見本のフォルダ>/sample-project/ の下の src/、css/、design-inventory-results/2026-01-10-0900/画面の見た目の現状調査結果.json、DESIGN.mdの決定の記録.json、DESIGN.md、design-system-results/2026-12-04-1030/(.gitignore、デザインシステム.html)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は見本を書いた。1 は見本の途中のスクリプトが失敗した。2 は呼び出しの誤り
+import スキル from '../../共通/scripts/スキル.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from './build-design-md.mjs';
 import { documentOf } from './build-html.mjs';
-import { groupNumber, partNumber, valueNumber } from './check-inputs.mjs';
-import { addContentIds, LOOK_FIELDS, lookId } from './content-id.mjs';
-import { packInventory } from './inventory-file.mjs';
-import { addRecordIds } from './record-ids.mjs';
+import { groupId, partId, valueId } from '../../共通/scripts/content-id.mjs';
+import { addContentIds, LOOK_FIELDS, lookId } from '../../共通/scripts/content-id.mjs';
+import { packInventory } from '../../共通/scripts/inventory-file.mjs';
+import { addRecordIds } from '../../共通/scripts/record-ids.mjs';
+import { 止まる文 } from '../../共通/scripts/shared/止まる文.mjs';
+import { 直接か } from '../../共通/scripts/shared/動作を選ぶ.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const RESULT_REL = 'design-system-results/2026-12-04-1030';
@@ -65,8 +68,8 @@ export function writeFixture(dir, { measured = false } = {}) {
   w('css/main.css', CSS);
   const sha = (rel) => crypto.createHash('sha256').update(fs.readFileSync(path.join(dir, rel))).digest('hex');
   const occ = (line, quote) => [{ ファイル: 'src/order.html', 行: line, 引用: quote }];
-  const value = (id, category, v, style, line, property, selector, count) => ({ id, 内容の番号: valueNumber(category, v), 値: v, 書き方: style, 回数: count, 出現: Array.from({ length: count }, () => ({ ファイル: 'css/main.css', 行: line, 引用: CSS.split('\n')[line - 1], プロパティ: property, セレクタ: selector })) });
-  const part = (id, tag, kind, classes, line, count) => ({ id, 内容の番号: partNumber({ tag, attr: kind, classes }), タグ: tag, 種類の属性: kind, クラス: classes, 回数: count, 出現: occ(line, SCREEN.split('\n')[line - 1]), 出どころ: 'スクリプトが集めた' });
+  const value = (id, category, v, style, line, property, selector, count) => ({ id, 内容の番号: valueId(category, v), 値: v, 書き方: style, 回数: count, 出現: Array.from({ length: count }, () => ({ ファイル: 'css/main.css', 行: line, 引用: CSS.split('\n')[line - 1], プロパティ: property, セレクタ: selector })) });
+  const part = (id, tag, kind, classes, line, count) => ({ id, 内容の番号: partId({ タグ: tag, 種類の属性: kind, クラス: classes }), タグ: tag, 種類の属性: kind, クラス: classes, 回数: count, 出現: occ(line, SCREEN.split('\n')[line - 1]), 出どころ: 'スクリプトが集めた' });
   const inventory = {
     調べた範囲: { プロジェクトのフォルダ: '.', 開始日時: '2026-01-10T09:00', 内容の番号の作り方: 'inventoryContent/v1', 外したフォルダ: ['node_modules'], 画面のファイルだけ外したフォルダ: [], 画面のファイルの数: 1, 部品の総数: 6, 文書の候補の総数: 0, ファイル: ['src/order.html', 'css/main.css'].map((p) => ({ パス: p, sha256: sha(p) })) },
     値: { 色: [value('V001', '色', '#1A5FB4', 'hex', 2, 'background', '.btn', 3), value('V002', '色', '#FFFFFF', 'hex', 2, 'color', '.btn', 2)], 書体: [], 文字の大きさ: [], 文字の太さ: [], 行の高さ: [], 字間: [], 余白: [value('V003', '余白', '8px', 'px', 2, 'padding', '.btn', 2)], 角の丸み: [], 影: [], 動き: [] },
@@ -83,7 +86,7 @@ export function writeFixture(dir, { measured = false } = {}) {
   };
   // 部品のまとまりの内容の番号は、変種の部品の内容の番号から作る。
   const numberOfPart = (id) => inventory.部品.find((c) => c.id === id).内容の番号;
-  inventory.部品のまとまり = inventory.部品のまとまり.map((g) => ({ id: g.id, 内容の番号: groupNumber(g.変種.map(numberOfPart)), ...Object.fromEntries(Object.entries(g).filter(([k]) => k !== 'id')) }));
+  inventory.部品のまとまり = inventory.部品のまとまり.map((g) => ({ id: g.id, 内容の番号: groupId(g.変種.map(numberOfPart)), ...Object.fromEntries(Object.entries(g).filter(([k]) => k !== 'id')) }));
   if (measured) {
     inventory.画面の測定 = {
       版: 'screenMeasure/v1', 元の結果のフォルダ: 'design-inventory-results/2026-01-10-0900', 日時: '2026-01-11T09:30:00',
@@ -115,7 +118,7 @@ export function writeProject(dir, { looks = false } = {}) {
 }
 
 function main(argv) {
-  const stop = (code, reason, next) => { process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${next}\n`); return code; };
+  const stop = (code, reason, next) => { process.stderr.write(`${止まる文(reason, next)}\n`); return code; };
   if (argv.length !== 1 || !argv[0]) return stop(2, '見本のフォルダが 1 つ渡されていない。', 'node scripts/make-sample.mjs "<見本のフォルダ>" の形で、もう一度実行する。');
   const dir = path.resolve(argv[0]);
   try {
@@ -132,4 +135,4 @@ function main(argv) {
   }
 }
 
-if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));
+if (直接か(import.meta.url)) process.exitCode = main(process.argv.slice(2));

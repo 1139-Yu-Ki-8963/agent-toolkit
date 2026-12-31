@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: link-screen-record.mjs が、写真で確かめられるかを分けて直す前の記録の依頼を作り、指摘の一覧が持つ画面の利用者を候補にし、直した指摘を画面ごとに分けて直したあとの記録の依頼を作り、記録を画面と幅の組ごとの 写真の一覧.json に変え、反映されていない疑いで 1 回だけ頼み直し、元に戻したあとの記録で判定の材料を変えず、記録のスキルの中止を理由として残すことを確かめる
+// 目的: 決まり/写真の記録.sql が、写真で確かめられるかを分けて直す前の記録の依頼を作り、指摘の一覧が持つ画面の利用者を候補にし、直した指摘を画面ごとに分けて直したあとの記録の依頼を作り、記録を画面と幅の組ごとの 写真の一覧.json に変え、反映されていない疑いで 1 回だけ頼み直し、元に戻したあとの記録で判定の材料を変えず、記録のスキルの中止を理由として残すことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の link-screen-record.mjs と、同じフォルダの sarif-fixture.js と、.tools/node_modules の Ajv 一式(ajv-skip.mjs が、あるかを見る)
+// 読むもの: 1 つ上の 決まり/写真の記録.sql、sarif-findings.js、shared/ と、同じフォルダの sarif-fixture.js と、.tools/node_modules の Ajv 一式(ajv-skip.mjs が、あるかを見る)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -12,16 +13,22 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
-import { settle } from '../settle-photo-check.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
+import { settle } from '../../../共通/scripts/settle-photo-check.mjs';
 
-const { legacyItem, toSarif } = createRequire(import.meta.url)('./sarif-fixture.js');
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'link-screen-record.mjs');
+const { legacyItem, toSarif } = createRequire(import.meta.url)('../../../共通/scripts/tests/sarif-fixture.js');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', '書き出す.mjs');
 const base = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'link-screen-record-')));
 after(() => fs.rmSync(base, { recursive: true, force: true }));
 const w = (f, v) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, typeof v === 'string' ? v : JSON.stringify(v)); };
 const json = (...p) => JSON.parse(fs.readFileSync(path.join(...p), 'utf8'));
-const go = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+// 前の呼び方(動作 一時 …)を、決まり/写真の記録.sql の引数にする
+const args = (mode, tmp, ...rest) => {
+  const stopped = rest[0] === '--stopped';
+  const more = mode === '前の依頼' ? rest.map((p, i) => `画面${i + 1}:=${p}`) : stopped ? (rest.length > 1 ? [`中止:=${rest[1]}`] : ['--stopped']) : mode === '前の結果' ? rest.map((p) => `証跡:=${p}`) : rest;
+  return ['決まり/写真の記録.sql', '--事実', '../../共通/scripts/sarif-findings.js', ...(mode ? [`動作:=${mode}`] : []), ...(tmp ? [`一時:=${tmp}`] : []), ...more];
+};
+const go = (...a) => spawnSync(process.execPath, [script, ...args(...a)], { encoding: 'utf8' });
 const SHA = 'a'.repeat(64);
 
 // 指摘 1 は /a、2 は /z、3 は画面のパスを持たない。/z は、直す前に開けない画面として使う
@@ -113,7 +120,7 @@ test('直したあとの記録の依頼は、指摘を画面ごとに分け、�
   const fix = (n) => ({ 番号: n, 文: `直し ${n}`, ファイル: ['a.css'] });
   const request = json(t, '記録の依頼-後.json');
   assert.deepEqual([request.動作, request.証跡のフォルダ], ['後', dir]);
-  assert.equal(request.呼び出し元, path.basename(path.resolve(path.dirname(script), '..')));
+  assert.equal(request.呼び出し元, path.basename(path.resolve(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'shared'), '..', '..')));
   assert.deepEqual(request.修正の一覧, [{ パス: '/a', 修正: [fix(1)] }, { パス: '/z', 修正: [fix(2)] }]);
   assert.deepEqual(request.画面が決まらない修正, [fix(3)]);
   assert.deepEqual(list(t).写真で確かめない番号, [2]);

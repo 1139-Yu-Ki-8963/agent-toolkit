@@ -4,6 +4,8 @@
 // 読むもの: ../ の各スクリプト、../../references/途中の結果.schema.json、./scenario-fixtures.js、./pipeline-helpers.js
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
+import スキル from '../../../共通/scripts/スキル.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -17,31 +19,32 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 const { scenarioJson, withCases } = require('./scenario-fixtures.js');
 const { casesPart } = require('./pipeline-helpers.js');
-const { pickBaseRoute } = require('../pick-base-route.js');
 const script = (name) => path.join(here, '..', name);
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'folders-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 // 空白、日本語、かっこ、#、% を含む作業フォルダ
 const root = path.join(tmp, '作業 フォルダ (新) #1 50%');
 fs.mkdirSync(root, { recursive: true });
-const run = (name, ...args) => spawnSync(process.execPath, [script(name), ...args], { encoding: 'utf8', cwd: root });
+const { argv, pickBaseRoute } = await import('./呼び方.mjs');
+const run = (name, ...args) => spawnSync(process.execPath, argv(path.join(here, '..'), name, args), { encoding: 'utf8', cwd: root });
+const decide = (out, stage, scn) => run('../../共通/scripts/shared/書き出す.mjs', '決まり/出力先のフォルダ.sql', ...(out === undefined ? [] : ['出力先:=' + out]), ...(stage === undefined ? [] : ['工程:=' + stage]), ...(scn === undefined ? [] : ['シナリオ=' + scn]));
 const ok = (r) => { assert.equal(r.status, 0, r.stderr + r.stdout); return r.stdout; };
 const put = (rel, value) => { const p = path.resolve(root, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, typeof value === 'string' ? value : JSON.stringify(value)); return p; };
 
 test('出力先のフォルダは、単体はそのまま、結合と総合は業務の名前のフォルダになる。シナリオの JSON がそこに無いときと、業務の名前が無いときは止まる', () => {
   const S = scenarioJson('結合');
   const scn = put('out/受注/シナリオ-結合.json', S);
-  assert.equal(ok(run('decide-output-folder.mjs', 'docs/', '単体')), 'docs\n');
-  assert.equal(ok(run('decide-output-folder.mjs', 'out', '結合', scn)), path.join('out', '受注') + '\n');
-  const other = run('decide-output-folder.mjs', 'out/受注', '結合', scn);
+  assert.equal(ok(decide('docs/', '単体')), 'docs\n');
+  assert.equal(ok(decide('out', '結合', scn)), path.join('out', '受注') + '\n');
+  const other = decide('out/受注', '結合', scn);
   assert.equal(other.status, 1);
   assert.match(other.stderr, /^理由: .*\nユーザーが次にすること: /);
   delete S.入力の定義;
-  const old = run('decide-output-folder.mjs', 'old', '総合', put('old/シナリオ-総合.json', S));
+  const old = decide('old', '総合', put('old/シナリオ-総合.json', S));
   assert.equal(old.status, 1);
   assert.match(old.stderr, /作り直して/);
-  assert.equal(run('decide-output-folder.mjs', 'out', '結合').status, 2);
-  assert.equal(run('decide-output-folder.mjs').status, 2);
+  assert.equal(decide('out', '結合').status, 2);
+  assert.equal(decide().status, 2);
 });
 
 test('確定した置き場から、読む設計書の見出しと行の範囲を出す。置き場に無い見出しは出さない', () => {
@@ -81,13 +84,13 @@ const make = (business) => {
     const at = path.join(path.dirname(scn), r.ファイル);
     if (!fs.existsSync(at)) put(at, Array.from({ length: 60 }, (_, i) => (i + 1 === r.行 ? r.引用 : (i + 1) + ' 行目の文')).join('\n') + '\n');
   }
-  const folder = ok(run('decide-output-folder.mjs', 'out #1', '結合', scn)).trimEnd();
+  const folder = ok(decide('out #1', '結合', scn)).trimEnd();
   const part1 = path.join(root, 'part', business, 'part1.json');
   ok(run('take-scenario-parts.js', scn, part1, '--chosen', 'すべての候補'));
   const json = path.join(root, folder, 'テストケース-結合.json');
   ok(run('write-test-cases-json.js', json, part1, put(path.join('part', business, 'cases.json'), casesPart(withCases('結合')))));
   const html = path.join(root, folder, 'テスト仕様書-結合.html');
-  ok(run('render-html.js', json, html));
+  ok(run('../../共通/scripts/shared/HTMLを作る.mjs', script('shared/テスト仕様書/画面.json'), json, html));
   return path.join(root, folder);
 };
 const snapshot = (dir) => Object.fromEntries(fs.readdirSync(dir).filter((f) => fs.statSync(path.join(dir, f)).isFile()).sort().map((f) => [f, fs.readFileSync(path.join(dir, f), 'utf8')]));
@@ -110,7 +113,7 @@ test('HTML は、同じ名前の資料を、見分けが付くところまで上
   J.テストベース.push(other);
   J.節.読んだ範囲.ファイル.push({ ...J.節.読んだ範囲.ファイル[0], テストベースのファイル: other });
   const html = path.join(root, 'same', 'a.html');
-  ok(run('render-html.js', put('same/テストケース-単体.json', J), html));
+  ok(run('../../共通/scripts/shared/HTMLを作る.mjs', script('shared/テスト仕様書/画面.json'), put('same/テストケース-単体.json', J), html));
   const out = fs.readFileSync(html, 'utf8');
   assert.ok(out.includes('<li>' + old.split('/').slice(-2).join('/') + '</li>'), '元の資料');
   const shown = other.split('/').slice(-2).join('/');
@@ -144,11 +147,11 @@ test('テストの種類が「シナリオテストだけ」の、1 シナリオ
   const json = path.join(root, 'only', 'テストケース-結合.json');
   ok(run('write-test-cases-json.js', json, part1, put('only/cases.json', casesPart(J))));
   ok(run('check-scenario-links.js', json));
-  ok(run('check-stage-boundary.js', json));
+  ok(run('../../共通/scripts/shared/書き出す.mjs', '決まり/工程の範囲.sql', `対象=${json}`));
 });
 
 test('テストケースの JSON は、シナリオの JSON の形にある足りない箇所の種類の全部を受けて、HTML に出す', () => {
-  const load = (name) => JSON.parse(fs.readFileSync(path.join(here, '..', '..', 'references', name), 'utf8'));
+  const load = (name) => JSON.parse(fs.readFileSync(スキル.part(path.join(here, '..', '..', 'references', name)), 'utf8'));
   const kinds = load('シナリオの JSON の形.schema.json').$defs.足りない箇所の行.properties.種類.enum;
   assert.deepEqual(load('テストケースの JSON の形.schema.json').properties.節.properties.足りない箇所.items.properties.種類.enum, kinds);
   const S = scenarioJson('結合');
@@ -164,7 +167,7 @@ test('テストケースの JSON は、シナリオの JSON の形にある足�
   const json = path.join(root, 'kinds', 'テストケース-結合.json');
   ok(run('write-test-cases-json.js', json, part1, put('kinds/cases.json', cases)));
   const html = path.join(root, 'kinds', 'a.html');
-  ok(run('render-html.js', json, html));
+  ok(run('../../共通/scripts/shared/HTMLを作る.mjs', script('shared/テスト仕様書/画面.json'), json, html));
   const out = fs.readFileSync(html, 'utf8');
   for (const kind of ['業務の名前', '情報の項目']) assert.ok(out.includes(kind + ': ' + kind + 'の行'), kind);
 });

@@ -1,18 +1,28 @@
 #!/usr/bin/env node
-// 目的: check-existing-lines-kept.js が、既にある行が同じ順で残っているかを比べ、終了コード 0、1、2 を返すことを確かめる
+// 目的: 決まり/check-existing-lines-kept.sql が、既にある行が同じ順で残っているかを比べ、終了コード 0、1、2 を返すことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の check-existing-lines-kept.js
+// 読むもの: 1 つ上の 決まり/check-existing-lines-kept.sql
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+require('../../../共通/scripts/tests/テストの準備.js');
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
-const S = path.join(__dirname, "..", "check-existing-lines-kept.js");
-const { missingLines } = require(S);
+const W = path.join(__dirname, "..", "../../共通/scripts/shared", "書き出す.mjs");
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "test-existing-lines-"));
 process.on("exit", () => fs.rmSync(D, { recursive: true, force: true }));
+
+const run = (existing, draft) => spawnSync(process.execPath, [W, "決まり/check-existing-lines-kept.sql", ...(existing ? [`既存:=${existing}`] : []), ...(draft ? [`下書き:=${draft}`] : [])], { encoding: "utf8" });
+// 行の配列を 2 つのファイルにして、残っていない行を受け取る。
+function missingLines(existing, draft) {
+  const e = path.join(D, "m-e.md");
+  const d = path.join(D, "m-d.md");
+  fs.writeFileSync(e, existing.join("\n") + "\n");
+  fs.writeFileSync(d, draft.join("\n") + "\n");
+  return JSON.parse(run(e, d).stdout).missing;
+}
 
 test("既にある行が同じ順で残り、間に行を追加しただけなら 0 行", () => {
   assert.deepStrictEqual(missingLines(["---", "a: 1", "---", "## Colors"], ["---", "version: alpha", "a: 1", "b: 2", "---", "## Colors", "### Colors-01: x"]), []);
@@ -38,8 +48,7 @@ test("すべて残れば終了コード 0、残らなければ 1、引数が足�
   fs.writeFileSync(e, "a\nb\n");
   fs.writeFileSync(ok, "a\nx\nb\n");
   fs.writeFileSync(ng, "a\n");
-  const run = (args) => spawnSync(process.execPath, [S, ...args], { encoding: "utf8" });
-  assert.strictEqual(run([e, ok]).status, 0);
-  assert.strictEqual(run([e, ng]).status, 1);
-  assert.strictEqual(run([e]).status, 2);
+  assert.strictEqual(run(e, ok).status, 0);
+  assert.strictEqual(run(e, ng).status, 1);
+  assert.strictEqual(run(e).status, 2);
 });

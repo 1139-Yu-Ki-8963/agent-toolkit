@@ -1,21 +1,20 @@
 #!/usr/bin/env node
-// 目的: 指摘の一覧.json(調べ直しの結果.json)の SARIF 2.1.0 の形と、このスキルの中で使う指摘 1 件の形(まとめた指摘)を行き来させる部品。指紋は、作り方ごとに名前を分ける(ファイルと引用からは fileQuote/v1、URL と写真の中の場所かセレクタからは screenPlace/v1、ファイルと行の番号からは fileLine/v1)。推し量ったファイルの画面の指摘の指紋は、ファイルを入れず、URL と写真の中の場所かセレクタから作る。結果から指紋を取り出し(fingerprintIn)、前の版の一覧とも比べられるように指紋の名前を除く(fingerprintHash)、番号と指紋と規則の並びを作る(identitiesOf)、番号と指紋と規則が同じ 1 件を指すかを確かめる(identityProblems)、まとめた指摘から SARIF の結果 1 件を作る(resultFromFinding)、SARIF の結果から表示用の指摘を作る(listView)、前の回との比較と直さない記録との照合などから表示の名前を決める(displayOf)、一覧の版を出す(listVersion)。ほかのスクリプトが読み込んで使う
+// 目的: 指摘の一覧.json(調べ直しの結果.json)の SARIF 2.1.0 の形と、このスキルの中で使う指摘 1 件の形(まとめた指摘)を行き来させる部品。指紋は、作り方ごとに名前を分ける(ファイルと引用からは fileQuote/v1、URL と写真の中の場所かセレクタからは screenPlace/v1、ファイルと行の番号からは fileLine/v1)。推し量ったファイルの画面の指摘の指紋は、ファイルを入れず、URL と写真の中の場所かセレクタから作る。結果から指紋を取り出し(fingerprintIn)、前の版の一覧とも比べられるように指紋の名前を除く(fingerprintHash)、番号と指紋と規則の並びを作る(identitiesOf)、番号と指紋と規則が同じ 1 件を指すかを確かめる(linkProblems)、まとめた指摘から SARIF の結果 1 件を作る(resultFromFinding)、SARIF の結果から表示用の指摘を作る(listView)、前の回との比較と直さない記録との照合などから表示の名前を決める(displayOf)、一覧の版を出す(listVersion)。ほかのスクリプトが読み込んで使う
 // 引数: なし(部品。実行しない)
 // 読むもの: なし
 // 書くもの: なし
 // 終了コード: 該当なし(部品)
+import スキル from '../../共通/scripts/スキル.js';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { fileQuote } from './fingerprint.mjs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileQuote } from '../../共通/scripts/fingerprint.mjs';
+import { judgeSync, runShape as checkShape, 字を替える } from '../../共通/scripts/shared/確かめる.mjs';
 
 export const OTHER = '直さないと決めた箇所への、別の決まりの指摘';
 export const NEW_FIXED = '新しく出た(直しで書き換えた行)';
 export const NEW_OTHER = '新しく出た(書き換えていない行)';
-export const TOOL_NAME = 'checking-ui-against-design-md';
-export const SARIF_SCHEMA = 'https://json.schemastore.org/sarif-2.1.0.json';
-export const NOT_FOUND_NOTE = '直していないが、今回の突き合わせでは見つからなかった';
-export const CHANGED_NOTE = '規則か重さが変わった';
 
 // 改行と空白の並びの違いだけで別の引用としないため、1 つの空白にそろえる。
 export const squash = (t) => String(t ?? '').replace(/\s+/g, ' ').trim();
@@ -56,15 +55,6 @@ export const fingerprintIn = (res) => FINGERPRINT_NAMES.map((n) => res.partialFi
 
 // 一覧の指摘ごとの、番号と指紋と規則。承認と直した行が、別のファイルの指摘を指すときの識別に使う
 export const identitiesOf = (sarif) => sarif.runs[0].results.map((r) => ({ number: r.properties.number, fingerprint: fingerprintIn(r), ruleId: r.ruleId }));
-
-// items(番号と指紋と規則を持つ件の配列)のうち、一覧の同じ 1 件を指さない件の、外れの行を返す。指摘は、指紋と規則で探す。同じ指紋と規則の指摘が 2 件以上あるときも、その中に番号が同じ指摘がなければ、別の指摘を指さないように、外れとする
-export function identityProblems(items, identities, at) {
-  return items.flatMap((x, i) => {
-    const same = identities.filter((e) => e.fingerprint === x.fingerprint && e.ruleId === x.ruleId);
-    if (same.some((e) => e.number === x.number)) return [];
-    return [`${at}/${i}: 番号 ${x.number} の指紋と規則が、一覧の指摘 ${x.number} と合わない(同じ指紋と規則の指摘: ${same.map((e) => e.number).join('、') || 'なし'})。直し方: 番号を選び直す`];
-  });
-}
 
 // まとめた指摘 1 件の指紋。ファイルと引用が決まれば、その 2 つから作る(fileQuote/v1)。引用がない画面の指摘と、推し量ったファイルの画面の指摘は、「<url> の <photo_area か selector>」から作る(screenPlace/v1)。ほかの引用のない指摘は、行の番号から作る(fileLine/v1)
 export function fingerprintOf(f) {
@@ -140,21 +130,20 @@ export function rulesOfFinding(f) {
 }
 
 // 前の回との比較、直さない記録との照合、各印から、表示の名前と添える文を決める(一覧の形のファイルの description の「表示の決め方」)
+// 表示の名前、添える文、選べる表示の名前は、決まり 表示の決め方.sql が決める。同じ事実の指摘は、1 回だけ流す
+const judgeDisplay = (中身) => judgeSync({ rules: path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references', '表示の決め方.sql'), inputs: { 指摘: { 中身 } } }).出す物;
+const shown = new Map();
 export function displayOf(p) {
-  if (p['直さない記録との照合'] === '別の決まりの指摘') return { label: OTHER, note: '' };
-  if (p['直さない記録との照合'] === '直さないと決めた') return { label: '直さないと決めた', note: '' };
-  const cmp = p['前の回との比較'];
-  if (cmp === '新しく出た') return { label: p['直しで書き換えた行'] === true ? NEW_FIXED : NEW_OTHER, note: '' };
-  if (cmp === '変わらない') return { label: '残っている', note: '' };
-  if (cmp === '変わった') return { label: '残っている', note: CHANGED_NOTE };
-  if (p['範囲の外'] === true) return { label: '範囲の外', note: '' };
-  if (p['規則が消えた'] === true) return { label: '規則が消えた', note: '' };
-  if (p['直した記録にある'] === true) return { label: '直った', note: '' };
-  return { label: '残っている', note: NOT_FOUND_NOTE };
+  // NUL は SQL の字の終わりになるので、決まりのどの字にも当たらない字に替える
+  const word = (v) => (typeof v === 'string' ? v.replaceAll('\0', '\uE000') : '');
+  const facts = { 照合: word(p['直さない記録との照合']), 回: word(p['前の回との比較']), 書換: p['直しで書き換えた行'] === true, 外: p['範囲の外'] === true, 消: p['規則が消えた'] === true, 直: p['直した記録にある'] === true };
+  const key = JSON.stringify(facts);
+  if (!shown.has(key)) shown.set(key, judgeDisplay(facts).表示);
+  return { ...shown.get(key) };
 }
 
 // 画面の選択に出せる(直すか直さないかを選べる)表示の名前
-export const SELECTABLE_LABELS = new Set(['残っている', NEW_FIXED, NEW_OTHER]);
+export const SELECTABLE_LABELS = new Set(judgeDisplay({}).選べる);
 
 // 引用が snippet の代わりの文かを見分ける(引用のない指摘の snippet は、まとめた指摘に戻すときに空の引用へ戻す)
 function realQuote(p, text, file) {
@@ -239,8 +228,161 @@ export function listView(sarif, records = []) {
   return sarif.runs[0].results.map((r) => findingView(r, rules, records));
 }
 
-// SARIF の一覧の文字列を作る(2 つの空白の字下げ、末尾の改行)
-export const sarifText = (sarif) => `${JSON.stringify(sarif, null, 2)}\n`;
-
 // SARIF の基準の URI は末尾が / でなければならないので、/ をちょうど 1 つにする。
 export const fileUriOf = (dir) => pathToFileURL(`${slash(dir).replace(/\/+$/, '')}/`).href;
+
+// references/一覧を書く.sql が使う事実(書き出す.mjs の --事実)。相対のパス(相対)、プロジェクトのフォルダの URI(根URI)、表示用の指摘の配列(表示用)、直さないと決めた箇所の記録(記録の路、記録の誤り文、当たらなくなった記録を除いた 残す記録)を返す。読めない入力は、決まりが見つけるので、ここでは空として扱う
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+
+// ---- 直さないと決めた箇所の一覧.json の読み書き ----
+export const NOT_FIX_SHAPE_FILE = path.join(HERE, '..', 'references', '直さないと決めた箇所の一覧.schema.json');
+
+export const emptyRecords = () => ({ 記録: [], 場所の決まらない記録: [] });
+
+// NUL と片方だけのサロゲートは SQL を通すと変わるので、texts にない私用領域の字に替えた値(sent)と、戻った字を元に戻す restore を返す
+export function keepChars(value, texts) {
+  const { 替える, 戻す } = 字を替える(texts);
+  const sent = 替える(value);
+  return { sent, restore: 戻す };
+}
+
+// 形の確かめの結果から、断るかと文を references/形に合わないときの文.sql に決めさせる。断るときは Error を投げる(行を持つ が真のときは、外れの行を持つ)。空を許すときは、ないか空のファイルかを返す
+function judgeShape(種, file, r, { 本 = null, 空を許す = false, 行を持つ = true } = {}) {
+  const { sent: material, restore } = keepChars({ 種, 道: String(file), 本, 空を許す, 結果: r?.code ?? null, 行: r?.lines ?? [] }, [String(file), 本 ?? '', ...(r?.lines ?? [])]);
+  const { 問題: [p], 出す物 } = judgeSync({ rules: path.join(HERE, '..', 'references', '形に合わないときの文.sql'), inputs: { 物: { 中身: material } } });
+  if (p) {
+    const e = new Error(restore(p.理由));
+    if (行を持つ) e.lines = r.lines;
+    throw e;
+  }
+  return 出す物.空;
+}
+
+// 一覧を読む。ファイルがないときと空のときは 0 件とする。形に合わないときは、外れの行を持つ Error を投げる
+export function readRecords(file, shape = NOT_FIX_SHAPE_FILE) {
+  const 本 = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+  if (judgeShape('直さないと決めた箇所の一覧', file, 本 === null ? null : checkShape(shape, file), { 本, 空を許す: true })) return emptyRecords();
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
+}
+
+export const allRecords = (rec) => [...rec.記録, ...rec.場所の決まらない記録];
+
+// compare に渡す一時ファイルの中だけで使う指紋。compare は fileQuote/v1 の名前だけを読み、前の版の一覧と記録は、どの作り方の指紋も fileQuote/v1 の名前で持つので、名前をそろえる
+export const comparePrint = (fp) => `fileQuote/v1:${fingerprintHash(fp)}`;
+
+// fingerprint.mjs の compare の 3 つ目の引数に渡す一時ファイルを書く(記録の配列に、2 種類の記録を並べる)
+export function compareInput(rec, file) {
+  fs.writeFileSync(file, JSON.stringify({ 記録: allRecords(rec).map((r) => ({ 指紋: comparePrint(r.指紋), 理由: r.理由, 決めた日: r.決めた日 })) }));
+  return file;
+}
+
+// 今の回の指摘に指紋が当たらなかった記録(candidates)のうち、場所がなくなっているものを返す。場所の決まらない記録(画面の場所)は、レビュアーが確かめるので、消さない。どれを返すかは、references/当たらなくなった記録.sql が決める
+const units = (s) => Buffer.from(s, 'utf16le').toString('hex').replace(/..../g, ',$&');
+export function goneRecords(rec, candidates, { root, checked, readText = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } } }) {
+  const rows = rec.記録.map((r) => {
+    const rel = relUri(r.ファイル, root);
+    const text = readText(path.isAbsolute(rel) ? rel : path.join(root, rel));
+    return { 指: units(fingerprintHash(r.指紋)), 本: text === null ? null : units(squash(text)), 引: units(squash(r.引用)), 見: checked.has(rel) };
+  });
+  const hashes = candidates.map((c) => units(fingerprintHash(c.指紋)));
+  const { 位置 } = judgeSync({ rules: path.join(HERE, '..', 'references', '当たらなくなった記録.sql'), inputs: { 記録: { 中身: rows }, 候補: { 中身: hashes } } }).出す物;
+  return 位置.map((i) => rec.記録[i]);
+}
+
+// 指紋の一覧に当たる記録を、一覧から除いた新しい中身を返す
+export function withoutFingerprints(rec, fingerprints) {
+  const gone = new Set(fingerprints);
+  return { 記録: rec.記録.filter((r) => !gone.has(r.指紋)), 場所の決まらない記録: rec.場所の決まらない記録.filter((r) => !gone.has(r.指紋)) };
+}
+
+// 一覧を書く。書いたあとに、共通の確かめで読み直す。外れたときは Error を投げる
+export function writeRecords(file, rec, shape = NOT_FIX_SHAPE_FILE) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${JSON.stringify(rec, null, 2)}\n`);
+  judgeShape('直さないと決めた箇所の一覧', file, checkShape(shape, file), { 行を持つ: false });
+}
+
+// ---- 直す指摘の選択.json(承認の記録)の読み書き ----
+export const SELECTION = '直す指摘の選択.json';
+export const SELECTION_SHAPE_FILE = path.join(HERE, '..', 'references', '直す指摘の選択.schema.json');
+
+// 形に合うファイルを読む。外れたときは、外れの行を持つ Error を投げる
+function readChecked(file) {
+  judgeShape('直す指摘の選択', file, checkShape(SELECTION_SHAPE_FILE, file));
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
+}
+
+// 記録を読む。ファイルがないときは、承認 0 件とする
+export function readSelection(file) {
+  return fs.existsSync(file) ? readChecked(file) : { 承認: [] };
+}
+
+// items({配列の名前: 件の配列})の件が、一覧の指摘 list(番号と指紋と規則。承認を確かめるときは approvalTargets の形)の同じ 1 件を指すかを references/指摘の識別の確かめ.sql で確かめ、外れ({理由: 外れの 1 行, 終了})の配列を返す。終了 1 は同じ 1 件を指さない件、2 は案の番号か値の指定が合わない件
+export const linkProblems = (items, list) => judgeSync({ rules: path.join(HERE, '..', 'references', '指摘の識別の確かめ.sql'), inputs: { 件: { 中身: items }, 一覧: { 中身: list } } }).問題;
+// 承認を確かめるときの一覧の指摘。番号と指紋と規則に、欄「値が要る」と案の数を足す
+export const approvalTargets = (sarif) => identitiesOf(sarif).map((x, i) => { const p = sarif.runs[0].results[i].properties; return { ...x, need: p['値が要る'], options: Array.isArray(p.fix_after) ? p.fix_after.length : 0 }; });
+
+// 今の一覧に使える承認と、使わない理由は、references/承認を選ぶ.sql が決める
+const chosen = (sel, version, name, file = '', 外れ = []) => judgeSync({ rules: path.join(HERE, '..', 'references', '承認を選ぶ.sql'), inputs: { 記録: { 中身: sel }, 今: { 中身: { 版: version, 名前: name, 道: file } }, 外れ: { 中身: 外れ } } }).出す物;
+// スクリプトが書き(欄「選んだもの」を持ち)、すべての件が指紋と規則を持ち、一覧の版と一覧の名前が今の一覧と合う承認のうち、最後の 1 件を返す。ないときは null
+export const pickApproval = (sel, version, name) => chosen(sel, version, name).承認;
+// 承認があるのに使える承認がないときの、使わない理由の 1 行を返す。承認が 0 件のときは null
+export const unusedReason = (sel, version, name, file) => chosen(sel, version, name, file).理由;
+
+// 外れ(選んだ承認か書く前の承認の linkProblems)から、承認を使うか、止める文、使わない理由を返す
+export function judgeApproval(sel, version, name, file, 外れ) {
+  const { sent, restore } = keepChars(外れ, [file, name, ...外れ.map((b) => b.理由)]);
+  const { 使う, 止め, 理由 } = chosen(sel, version, name, file, sent).分け;
+  return { 使う, 止め: 止め && restore(止め), 理由: 理由 && restore(理由) };
+}
+
+// 承認を記録の末尾に追記する。今の一覧で使う承認(最後の 1 件)と同じ中身のときは追記しない。もっと前の承認と同じ中身のときは、選び直した答えを最後の 1 件にするために追記する。追記した件数を返す
+export function appendApprovals(file, approvals) {
+  const sel = readSelection(file);
+  let added = 0;
+  for (const a of approvals) {
+    if (JSON.stringify(pickApproval(sel, a.一覧の版, a.一覧)) === JSON.stringify(a)) continue;
+    sel.承認.push(a);
+    added++;
+  }
+  if (added === 0) return 0;
+  fs.writeFileSync(file, `${JSON.stringify(sel, null, 2)}\n`);
+  readChecked(file);
+  return added;
+}
+
+export default async function 事実(values, cwd, paths) {
+  const read = (p) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; } };
+  const input = read(paths.入力);
+  const compared = read(paths.突き合わせ);
+  const root = input?.プロジェクトのフォルダ;
+  if (typeof root !== 'string' || !compared) return {};
+  const 相対 = {};
+  const add = (p) => { if (typeof p === 'string') 相対[p] = relUri(p, root); };
+  add(input['DESIGN.md のパス']);
+  for (const p of [read(paths.組)].flat()) add(p?.file);
+  for (const p of [input.直した画面のファイルの一覧 ?? []].flat()) add(p);
+  const out = { 相対, 根URI: fileUriOf(root), 記録の路: path.join(root, 'ui-check-results', '直さないと決めた箇所の一覧.json') };
+  let records = { 記録: [], 場所の決まらない記録: [] };
+  try {
+    records = readRecords(out.記録の路);
+    const gone = compared.当たらなくなった直さない記録;
+    if (Array.isArray(gone) && gone.length > 0) out.残す記録 = withoutFingerprints(records, gone.map((r) => r.指紋));
+  } catch (e) { out.記録の誤り文 = e.message; }
+  try { out.表示用 = listView({ runs: [{ tool: { driver: { rules: compared.rules } }, results: compared.results }] }, allRecords(records)); } catch { /* 形の外れは、書く前の形の確かめが見つける */ out.表示用 = []; }
+  // 書けないときの終了コードと文は、書く物ごとに違うので、何も変えずに開いてみて、書けない物の誤りの文を渡す。どれで止めるかは、一覧を書く.sql が決める(指摘の一覧が書けないときは、決まりの文のまま)
+  const probe = (name, p) => {
+    try {
+      if (fs.existsSync(p)) fs.closeSync(fs.openSync(p, 'r+'));
+      else {
+        let at = path.dirname(p);
+        while (!fs.existsSync(at)) at = path.dirname(at);
+        fs.accessSync(at, fs.constants.W_OK);
+      }
+    } catch (e) { out[name] = e.message; }
+  };
+  probe('書けない一覧', input.調べ直しか === '調べ直し' ? path.join(String(input.書く先のフォルダ), '調べ直しの結果.json') : path.join(String(input.結果のフォルダ), '指摘の一覧.json'));
+  probe('書けない記録', out.記録の路);
+  probe('書けない表示', path.join(String(values.一時), '一覧の指摘.json'));
+  return out;
+}

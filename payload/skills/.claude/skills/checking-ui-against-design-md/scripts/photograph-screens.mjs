@@ -1,16 +1,19 @@
 #!/usr/bin/env node
-// 目的: アプリのリポジトリの e2e/ のログインの状態で画面のパスを開き、画面の写真を撮って、一時フォルダの 写真の一覧.json と 写真/ に書く。4 つの動作を持つ。prepare は、写真を撮れる前提(画面のパス、e2e/ の仕組み)を確かめ、前提がそろえば権限の材料を集めて、写真の一覧.json を書く。前と後は、画面ごとに、画面の権限.json の権限のグループの利用者を順に試して開き、直す前と直したあとの写真を 1 枚ずつ撮る(後は、前に開けた利用者で開く)。照合は、画面ごとに、画面の権限.json の権限のグループの利用者(決まらない画面は、ログインできるすべての利用者)を順に試し、開けた利用者で、幅 1440、768、375 で写真を撮り、要素ごとの計算された見た目を測って、一時フォルダの 測った値.json に書く
-// 引数: prepare "<プロジェクトのフォルダ>" "<一時フォルダのパス>" "<画面のパス>"... か、前 か 後 か 照合 のあとに "<プロジェクトのフォルダ>" "<一時フォルダのパス>"
-// 読むもの: <プロジェクトのフォルダ>/e2e/(lib/run-e2e.mjs と e2e.config.ts と lib/users.mjs の利用者の名前と権限のグループだけ。ID とパスワードは読み出さない)、<一時フォルダのパス>/画面の権限.json と 写真の一覧.json(前と後と照合)、<一時フォルダのパス>/直しの案.json(後だけ。書き換えたファイルがあるか)、references/ の 写真の一覧.schema.json と 画面の権限.schema.json と 測定の生の結果.schema.json(open-screen.mjs の一時のテストが書いた JSON を、読む直前に確かめる)と、あるときだけ 直しの案.schema.json(後)と 測った値.schema.json(照合)
-// 書くもの: <一時フォルダのパス>/写真の一覧.json、<一時フォルダのパス>/写真/(前-<番号>.png、後-<番号>.png、照合のときは <画面の番号>-<幅>.png)、照合のときは <一時フォルダのパス>/測った値.json。prepare は、collect-access-sources.mjs が書く 権限の材料.json も書く。標準出力に 1 行の JSON。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
+// 目的: アプリのリポジトリの e2e/ のログインの状態で画面のパスを開き、画面の写真を撮って、一時フォルダの 写真の一覧.json と 写真/ に書く。5 つの動作を持つ。prepare は、写真を撮れる前提(画面のパス、e2e/ の仕組み)を確かめ、前提がそろえば権限の材料を集めて、写真の一覧.json を書く。権限の材料 は、権限の材料だけを集める(e2e/info/準備情報.json のアカウントの権限のグループとその出典の行、利用者の名前と権限のグループ、アプリのリポジトリの文書(.md、.mdx、.txt、.adoc、.rst)の中で画面のパスを持つ行。行は前後 2 行つきで、1 画面で 20 行まで。node_modules、vendor、.git、design-inventory-results などのフォルダの下は除く)。前と後は、画面ごとに、画面の権限.json の権限のグループの利用者を順に試して開き、直す前と直したあとの写真を 1 枚ずつ撮る(後は、前に開けた利用者で開く)。照合は、画面ごとに、画面の権限.json の権限のグループの利用者(決まらない画面は、ログインできるすべての利用者)を順に試し、開けた利用者で、幅 1440、768、375 で写真を撮り、要素ごとの計算された見た目を測って、一時フォルダの 測った値.json に書く
+// 引数: prepare か 権限の材料 のあとに "<プロジェクトのフォルダ>" "<一時フォルダのパス>" "<画面のパス>"... か、前 か 後 か 照合 のあとに "<プロジェクトのフォルダ>" "<一時フォルダのパス>"
+// 読むもの: <プロジェクトのフォルダ>/e2e/(lib/run-e2e.mjs と e2e.config.ts と lib/users.mjs の利用者の名前と権限のグループだけ。ID とパスワードは読み出さない。prepare と 権限の材料 は info/準備情報.json も)、アプリのリポジトリの文書(prepare と 権限の材料)、<一時フォルダのパス>/画面の権限.json と 写真の一覧.json(前と後と照合)、<一時フォルダのパス>/直しの案.json(後だけ。書き換えたファイルがあるか)、references/ の 権限の材料.schema.json と 写真の一覧.schema.json と 画面の権限.schema.json と 測定の生の結果.schema.json(open-screen.mjs の一時のテストが書いた JSON を、読む直前に確かめる)と、あるときだけ 直しの案.schema.json(後)と 測った値.schema.json(照合)
+// 書くもの: <一時フォルダのパス>/写真の一覧.json、<一時フォルダのパス>/写真/(前-<番号>.png、後-<番号>.png、照合のときは <画面の番号>-<幅>.png)、照合のときは <一時フォルダのパス>/測った値.json。prepare と 権限の材料 は、<一時フォルダのパス>/権限の材料.json も書く。権限の材料 は、標準出力に {"権限のグループの数", "利用者の数", "候補の行の数"} を出す。標準出力に 1 行の JSON。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は写真を撮れる状態か、撮った。1 は照合で画面を開けない。2 は呼び出しの誤りか、読めない。5 は写真の確かめをしない(画面のパスがない、画面のパスが / で始まらない、e2e/ がない、どの利用者でも開けない、書き換えたファイルがない。理由は 写真の一覧.json の欄「理由」と標準エラー)。6 は後で、直したあとに開けなくなった画面がある(開けなかった画面に理由を書いた)
+// 2 つ以上の step が使う理由: 引数の違い
+import スキル from '../../共通/scripts/スキル.js';
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { run as checkShape } from './check-shape.mjs';
-import { listLoginUsers, openScreen } from './open-screen.mjs';
-import { normalizeColor } from './screen-collect.mjs';
+import { judgeSync, runShape as checkShape, 字を替える } from '../../共通/scripts/shared/確かめる.mjs';
+import { listLoginUsers, openScreen } from '../../共通/scripts/open-screen.mjs';
+import { normalizeColor } from '../../共通/scripts/screen-collect.mjs';
+import { 止まる文 } from '../../共通/scripts/shared/止まる文.mjs';
+import { 直接か } from '../../共通/scripts/shared/動作を選ぶ.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 // 直す前と直したあとを比べる写真の大きさ。1 つの大きさで撮る
@@ -21,10 +24,20 @@ export const WIDTHS = [1440, 768, 375];
 const slash = (p) => p.split(path.sep).join('/');
 const num = (n) => String(n).padStart(3, '0');
 
-// 形のファイル(references/)で確かめる。外れたときは、外れの行を持つ Error を投げる
-function mustFit(schemaName, file) {
-  const r = checkShape(path.join(HERE, '..', 'references', `${schemaName}.schema.json`), file);
-  if (r.code !== 0) throw new Error(`${path.basename(file)} が形のファイル ${schemaName}.schema.json に合わない(${r.lines.slice(0, 3).join('、')})`);
+// 事実を 写真の合否.sql に渡して、合否か理由の文を得る。NUL と片方だけのサロゲートは SQL を通すと変わるので、事実にない私用領域の字に替えて渡し、戻った字で元に戻す
+function decide(facts) {
+  const { 替える, 戻す } = 字を替える(facts);
+  const sent = 替える(facts);
+  const { 値 } = judgeSync({ rules: path.join(HERE, '..', 'references', '写真の合否.sql'), inputs: { 事: { 中身: sent } } }).出す物;
+  return 戻す(値);
+}
+
+// 形のファイル(references/)で確かめる。合否と文は 写真の合否.sql が決め、止めるときはその文の Error を投げる。任意 は、形のファイルがないときに確かめないこと
+function mustFit(schemaName, file, 任意 = false) {
+  const schema = path.join(HERE, '..', 'references', `${schemaName}.schema.json`);
+  const r = checkShape(schema, file);
+  const reason = decide({ 問い: '形', 名: path.basename(file), 形の名: schemaName, 任意, 形がある: fs.existsSync(schema), code: r.code, lines: r.lines });
+  if (reason !== null) throw new Error(reason);
 }
 
 // open-screen.mjs の一時のテストは別のプロセスが書くので、壊れた結果を写真や測った値に使わないように、読む直前に形を確かめる
@@ -37,9 +50,7 @@ export function writeList(tmp, list) {
 }
 
 // 2 本のスキル(checking-ui-against-design-md と fixing-ui-against-design-md)が同じ中身で使うので、そのスキルが使わない動作の形のファイル(照合の 測った値、後の 直しの案)は、スキルのフォルダにないことがある。あるときだけ確かめる
-function mustFitIfHere(schemaName, file) {
-  if (fs.existsSync(path.join(HERE, '..', 'references', `${schemaName}.schema.json`))) mustFit(schemaName, file);
-}
+const mustFitIfHere = (schemaName, file) => mustFit(schemaName, file, true);
 
 export function readList(tmp) {
   mustFit('写真の一覧', path.join(tmp, '写真の一覧.json'));
@@ -57,19 +68,67 @@ function screensOf(tmp) {
   return [...access.判定した画面.map((s) => ({ 画面のパス: s.画面のパス, group: s.権限のグループ })), ...access.決まらない画面.map((s) => ({ 画面のパス: s.画面のパス, group: null }))];
 }
 
-const hasE2e = (e2e) => fs.existsSync(path.join(e2e, 'lib', 'run-e2e.mjs')) && fs.existsSync(path.join(e2e, 'e2e.config.ts'));
+const SKIP = new Set(['node_modules', '.git', 'dist', 'build', 'design-inventory-results', 'vendor', '.next', 'work']);
+export const MAX_LINES_PER_SCREEN = 20;
+function docFiles(root) {
+  const out = [];
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      // 人が書く文書だけを読むため、文書の拡張子で見分ける。
+      if (e.isDirectory()) { if (!SKIP.has(e.name)) walk(path.join(dir, e.name)); } else if (/\.(md|mdx|txt|adoc|rst)$/i.test(e.name)) out.push(path.join(dir, e.name));
+    }
+  };
+  walk(root);
+  // 実行する PC によらず、20 行の上限で残る行を同じにするため、パスの名前の順に並べる。
+  return out.sort();
+}
+
+// 文書の行のうち、画面のパスを持つ行を、画面ごとに集める。引用は 1 行の文字列
+export function findLines(project, screens) {
+  // 改行の種類によらず同じ行の番号になるように、CRLF と LF の両方で分ける。
+  const files = docFiles(project).map((f) => ({ rel: slash(path.relative(project, f)), lines: fs.readFileSync(f, 'utf8').split(/\r?\n/) }));
+  return screens.map((screen) => {
+    const 候補 = [];
+    for (const f of files) {
+      f.lines.forEach((line, i) => {
+        if (line.trim() !== '' && line.includes(screen) && 候補.length < MAX_LINES_PER_SCREEN) {
+          候補.push({ ファイル: f.rel, 行: i + 1, 引用: line, 前後の行: f.lines.slice(Math.max(0, i - 2), i + 3) });
+        }
+      });
+    }
+    return { 画面のパス: screen, 候補 };
+  });
+}
+
+// 画面ごとに開ける権限のグループを決める材料を、一時フォルダの 権限の材料.json に書く。戻りは { status, summary, stderr }
+export async function collectSources({ e2e, project, tmp, screens }) {
+  try {
+    const text = fs.readFileSync(path.join(e2e, 'info', '準備情報.json'), 'utf8');
+    let info;
+    // JSON として読めないときの文と終了コードは 写真の合否.sql が決める
+    try { info = JSON.parse(text); } catch (e) { return decide({ 問い: '準備情報の読み', 誤り: e.message }); }
+    const roles = (info.categories?.アカウント?.roles ?? []).map((r) => ({ 名前: r.name, 説明: r.description ?? '', 出典: (r.evidence ?? []).map((x) => ({ ファイル: x.source?.file, 行: x.source?.line })).filter((x) => x.ファイル) }));
+    const users = await listLoginUsers(e2e);
+    const lines = findLines(project, screens);
+    const file = path.join(tmp, '権限の材料.json');
+    fs.writeFileSync(file, `${JSON.stringify({ 権限のグループ: roles, 利用者: users.map((u) => ({ 名前: u.name, 権限のグループ: u.role })), 画面ごとの候補の行: lines }, null, 2)}\n`);
+    mustFit('権限の材料', file);
+    return { status: 0, summary: { 権限のグループの数: roles.length, 利用者の数: users.length, 候補の行の数: lines.reduce((n, s) => n + s.候補.length, 0) } };
+  } catch (e) {
+    return { status: 2, stderr: `${止まる文(`権限の材料の集めが止まった(${String(e?.message ?? e).split('\n')[0]})。`, 'e2e/info/準備情報.json と e2e/lib/users.mjs を確かめてから、もう一度依頼する。')}\n` };
+  }
+}
 
 // 前提を確かめて 写真の一覧.json を書く。戻りは { code, list, reason }
-export function prepare({ project, tmp, screens, collect }) {
+export async function prepare({ project, tmp, screens, collect }) {
   const e2e = path.join(project, 'e2e');
   const base = { 確かめる: false, 理由: null, e2e: slash(e2e), 画面のパス: screens.filter((x) => x.startsWith('/')), 画面: [], 開けなかった画面: [], 元に戻した番号: [], 元に戻したファイル: [], 写真の保存先: null };
-  let reason = null;
-  if (screens.length === 0) reason = '画面のパスが、依頼の文にない';
-  else if (screens.some((x) => !x.startsWith('/'))) reason = `画面のパス ${screens.filter((x) => !x.startsWith('/')).join('、')} が、/ で始まらない(URL でなく、/app/orders/search の形のパスで書く)`;
-  else if (!hasE2e(e2e)) reason = `${slash(e2e)} に lib/run-e2e.mjs か e2e.config.ts がない(e2e/ の仕組みがない)`;
-  else {
-    const r = (collect ?? ((args) => spawnSync(process.execPath, [path.join(HERE, 'collect-access-sources.mjs'), ...args], { encoding: 'utf8' })))([project, e2e, tmp, ...screens]);
-    if (r.status !== 0) reason = `権限の材料を集められない(${String(r.stderr ?? '').split('\n').find((l) => l.startsWith('理由: ')) ?? '理由不明'})`;
+  const facts = { 問い: '前提', 画面: screens, e2e: slash(e2e), 流す: fs.existsSync(path.join(e2e, 'lib', 'run-e2e.mjs')), 設定: fs.existsSync(path.join(e2e, 'e2e.config.ts')) };
+  // 権限の材料は、ほかの前提がそろうときだけ集める
+  let reason = decide(facts);
+  if (reason === null) {
+    const r = await (collect ?? collectSources)({ project, e2e, tmp, screens });
+    reason = decide({ ...facts, 集め: { status: r.status, stderr: String(r.stderr ?? '') } });
   }
   const list = { ...base, 確かめる: reason === null, 理由: reason };
   writeList(tmp, list);
@@ -93,7 +152,6 @@ export async function photographBeforeAfter({ mode, project, tmp, open = openScr
       const reasons = [];
       let done = null;
       const tried = candidates(all, s.group);
-      if (tried.length === 0) reasons.push(s.group === null ? 'ログインできる利用者が e2e/ にいない' : `権限のグループ「${s.group}」の利用者が e2e/ にいない`);
       for (const u of tried) {
         const name = `前-${num(n)}`;
         const r = await open({ e2eDir: e2e, screen: s.画面のパス, user: u.name, outDir, name, projectDir: project, measure: false, checkRaw, ...PHOTO_SIZE });
@@ -103,11 +161,12 @@ export async function photographBeforeAfter({ mode, project, tmp, open = openScr
         fs.rmSync(path.join(outDir, `${name}.png`), { force: true });
       }
       if (done) list.画面.push({ 画面のパス: s.画面のパス, 利用者: done.u.name, 権限のグループ: s.group ?? (done.u.role || null), 前の写真: `写真/${done.name}.png`, 後の写真: null });
-      else list.開けなかった画面.push({ 画面のパス: s.画面のパス, 理由: `どの利用者でも開けなかった(${reasons.join('。')})` });
+      else list.開けなかった画面.push({ 画面のパス: s.画面のパス, 理由: decide({ 問い: '前で開けない', 試した数: tried.length, group: s.group === null ? null : `${s.group}`, 理由の並び: reasons }) });
     }
-    if (list.開けなかった画面.length > 0) {
+    const closed = decide({ 問い: '前の写真', 開けなかった: list.開けなかった画面 });
+    if (closed !== null) {
       list.確かめる = false;
-      list.理由 = `開けない画面がある(${list.開けなかった画面.map((m) => `${m.画面のパス}: ${m.理由}`).join('。')})`;
+      list.理由 = closed;
     }
     writeList(tmp, list);
     return { code: list.確かめる ? 0 : 5, list, reason: list.理由 };
@@ -115,7 +174,8 @@ export async function photographBeforeAfter({ mode, project, tmp, open = openScr
   // 書き換えたファイルがないときは、写真を撮らない
   mustFitIfHere('直しの案', path.join(tmp, '直しの案.json'));
   const plan = JSON.parse(fs.readFileSync(path.join(tmp, '直しの案.json'), 'utf8'));
-  if (!(plan.files ?? []).some((f) => f.status === '書く')) return { code: 5, list, reason: '書き換えたファイルがない' };
+  const unwritten = decide({ 問い: '書き換え', ある: (plan.files ?? []).some((f) => decide({ 問い: '書くか', 状態: f.status })) });
+  if (unwritten !== null) return { code: 5, list, reason: unwritten };
   for (const s of list.画面) s.後の写真 = null;
   let n = 0;
   for (const s of list.画面) {
@@ -126,13 +186,13 @@ export async function photographBeforeAfter({ mode, project, tmp, open = openScr
     if (r.code === 0) s.後の写真 = `写真/${name}.png`;
     else {
       fs.rmSync(path.join(outDir, `${name}.png`), { force: true });
-      list.開けなかった画面.push({ 画面のパス: s.画面のパス, 理由: `直したあとに開けなかった(${r.reason})` });
+      list.開けなかった画面.push({ 画面のパス: s.画面のパス, 理由: decide({ 問い: '直したあとで開けない', 理由: `${r.reason}` }) });
     }
   }
   writeList(tmp, list);
   // 前の写真で開けなかった画面を除き、直したあとに開けなくなった画面だけを数えるため、理由の頭の語で見分ける。
-  const afterMissed = list.開けなかった画面.filter((m) => /^直したあとに/.test(m.理由));
-  if (afterMissed.length > 0) return { code: 6, list, reason: `直したあとに開けなくなった画面がある(${afterMissed.map((m) => m.画面のパス).join('、')})` };
+  const broken = decide({ 問い: '直したあと', 開けなかった: list.開けなかった画面 });
+  if (broken !== null) return { code: 6, list, reason: broken };
   return { code: 0, list, reason: null };
 }
 
@@ -214,25 +274,34 @@ export async function photographForCheck({ project, tmp, open = openScreen, user
       if (ok) { user = u; rows = got; break; }
     }
     if (rows) measured.push(...rows);
-    else missed.push(`${s.画面のパス}: どの利用者でも開けなかった(${reasons.join('。') || 'ログインできる利用者が e2e/ にいない'})`);
+    else missed.push(decide({ 問い: '照合で開けない', パス: `${s.画面のパス}`, 理由の並び: reasons }));
   }
-  if (missed.length > 0) return { code: 1, measured, reason: `画面を開けない(${missed.join(' / ')})` };
+  const closed = decide({ 問い: '照合', 開けなかった: missed });
+  if (closed !== null) return { code: 1, measured, reason: closed };
   fs.writeFileSync(path.join(tmp, '測った値.json'), `${JSON.stringify(measured, null, 2)}\n`);
   mustFitIfHere('測った値', path.join(tmp, '測った値.json'));
   return { code: 0, measured, reason: null };
 }
 
 async function main(argv) {
-  const stop = (code, reason, next) => { process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${next}\n`); return code; };
+  const stop = (code, reason, next) => { process.stderr.write(`${止まる文(reason, next)}\n`); return code; };
   const [mode, project, tmp, ...rest] = argv;
-  const USAGE = 'node "<SKILL.md があるフォルダ>/scripts/photograph-screens.mjs" prepare|前|後|照合 "<プロジェクトのフォルダ>" "<一時フォルダのパス>" [<画面のパス>...(prepareだけ)] の形で、もう一度実行する。';
-  if (!['prepare', '前', '後', '照合'].includes(mode) || !project || !tmp) return stop(2, 'photograph-screens.mjs の引数が、動作と 2 つのフォルダのパスの形でない。', USAGE);
-  if (mode !== 'prepare' && rest.length > 0) return stop(2, `${mode} は、画面のパスを受け取らない。`, USAGE);
+  const USAGE = 'node "<SKILL.md があるフォルダ>/scripts/photograph-screens.mjs" prepare|権限の材料|前|後|照合 "<プロジェクトのフォルダ>" "<一時フォルダのパス>" [<画面のパス>...(prepare と 権限の材料 だけ)] の形で、もう一度実行する。';
+  if (!['prepare', '権限の材料', '前', '後', '照合'].includes(mode) || !project || !tmp) return stop(2, 'photograph-screens.mjs の引数が、動作と 2 つのフォルダのパスの形でない。', USAGE);
+  if (mode === '権限の材料' && rest.length === 0) return stop(2, '権限の材料 は、画面のパスを 1 つ以上受け取る。', USAGE);
+  if (!['prepare', '権限の材料'].includes(mode) && rest.length > 0) return stop(2, `${mode} は、画面のパスを受け取らない。`, USAGE);
   try {
+    if (mode === '権限の材料') {
+      const root = path.resolve(project);
+      const r = await collectSources({ project: root, e2e: path.join(root, 'e2e'), tmp, screens: rest });
+      if (r.status === 0) process.stdout.write(`${JSON.stringify(r.summary)}\n`);
+      else process.stderr.write(r.stderr);
+      return r.status;
+    }
     if (mode === 'prepare') {
-      const r = prepare({ project: path.resolve(project), tmp, screens: rest });
+      const r = await prepare({ project: path.resolve(project), tmp, screens: rest });
       process.stdout.write(`${JSON.stringify({ 確かめる: r.list.確かめる, 理由: r.reason })}\n`);
-      return r.code === 0 ? 0 : stop(5, `写真の確かめをしない(${r.reason})`, r.list.画面のパス.length === 0 ? '画面のパスを書いて、もう一度依頼する' : 'setting-up-e2e-test-harness で E2E テストを実行する仕組みを作る');
+      return r.code === 0 ? 0 : stop(5, `写真の確かめをしない(${r.reason})`, decide({ 問い: '前提の次', 数: r.list.画面のパス.length }));
     }
     if (mode === '照合') {
       const r = await photographForCheck({ project: path.resolve(project), tmp });
@@ -248,4 +317,4 @@ async function main(argv) {
   }
 }
 
-if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = await main(process.argv.slice(2));
+if (直接か(import.meta.url)) process.exitCode = await main(process.argv.slice(2));

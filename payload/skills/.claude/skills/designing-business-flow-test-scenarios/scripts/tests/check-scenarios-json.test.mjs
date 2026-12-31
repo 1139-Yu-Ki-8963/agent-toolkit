@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: check-scenarios-json.js が、形のファイルの確かめ(check-shape.mjs)のあとに、形で書けない決まり(ID と番号の重複、ID と番号が JSON の中にあること、網羅の ○ と ×、識別の作り方)を外れにし、シナリオの JSON の見本(結合と総合)を通すことを確かめる。
+// 目的: 決まり/シナリオの確かめ.sql が、形のファイルの確かめ(確かめる.mjs の形)のあとに、形で書けない決まり(ID と番号の重複、ID と番号が JSON の中にあること、網羅の ○ と ×、識別の作り方)を外れにし、シナリオの JSON の見本(結合と総合)を通すことを確かめる。
 // 引数: なし(node --test で実行する)
-// 読むもの: ../check-scenarios-json.js、../../references/シナリオの JSON の形.schema.json、受注の見本/シナリオ-結合.json、受注の見本/シナリオ-総合.json
+// 読むもの: ../決まり/シナリオの確かめ.sql、./シナリオの確かめ.js、../../../共通/references/シナリオの JSON の形.schema.json、受注の見本/シナリオ-結合.json、受注の見本/シナリオ-総合.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -12,12 +13,11 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const { validate, validateObject, identityOf } = createRequire(import.meta.url)('../check-scenarios-json.js');
+const { validate, validateObject, identityOf, command } = createRequire(import.meta.url)('./シナリオの確かめ.js');
 const skill = path.join(here, '..', '..');
-const script = path.join(skill, 'scripts', 'check-scenarios-json.js');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-scenarios-json-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const base = (stage = '結合') => JSON.parse(fs.readFileSync(path.join(skill, 'scripts', 'tests', '受注の見本', `シナリオ-${stage}.json`), 'utf8'));
@@ -41,7 +41,7 @@ test('形の外れ(Ajv): トップの欄、節、シナリオの欄、流れの�
   o = base(); o['シナリオ'][0]['流れ'][0]['種類'] = 'API'; has(validateObject(o), '/シナリオ/0/流れ/0/種類: 値が');
   o = base(); o['シナリオ'][0]['流れ'] = []; has(validateObject(o), '/シナリオ/0/流れ: 配列の要素が 1 件未満');
   o = base(); delete o['シナリオ'][0]['流れ'][0]['担い手']; has(validateObject(o), '/シナリオ/0/流れ/0/担い手: 必須の欄がない');
-  o = base(); o['シナリオ'][0]['流れ'][0]['担い手'] = ''; has(validateObject(o), '/シナリオ/0/流れ/0/担い手: 値が正規表現');
+  o = base(); o['シナリオ'][0]['流れ'][0]['担い手'] = ''; has(validateObject(o), '/シナリオ/0/流れ/0/担い手: 値が空');
   o = base(); delete o['シナリオ'][0]['流れ'][0]['出典']; has(validateObject(o), '/シナリオ/0/流れ/0/出典: 必須の欄がない');
   o = base(); o['シナリオ'][0]['流れ'][0]['出典'] = [o['シナリオ'][0]['出典'][0]]; has(validateObject(o), '/シナリオ/0/流れ/0/出典: 値の型が object でない');
   o = base(); o['シナリオ'][0]['出典'] = []; has(validateObject(o), '/シナリオ/0/出典: 配列の要素が 1 件未満');
@@ -52,7 +52,7 @@ test('形の外れ(Ajv): トップの欄、節、シナリオの欄、流れの�
   o = base(); delete o['節']['今回の状態']['消したシナリオ']; has(validateObject(o), '/節/今回の状態/消したシナリオ: 必須の欄がない');
   o = base(); o['節']['今回の状態']['これまでに振った最大の番号']['TC'] = 0; has(validateObject(o), '形にない欄がある');
   o = base(); o['節']['読んだ範囲']['見出しの分け方'][0]['分け方'] = '決まらない'; has(validateObject(o), '分け方: 値が');
-  o = base(); o['シナリオ'][0]['業務'] = ''; has(validateObject(o), '/シナリオ/0/業務: 値が正規表現');
+  o = base(); o['シナリオ'][0]['業務'] = ''; has(validateObject(o), '/シナリオ/0/業務: 値が空');
   o = base(); o['シナリオ'][0]['ドメイン'] = ''; assert.deepEqual(validateObject(o).filter((e) => e.includes('ドメイン')), [], 'ドメインは空の文字列を許す');
   o = base(); o['シナリオ'][0]['ドメイン'] = 3; has(validateObject(o), '/シナリオ/0/ドメイン: 値の型が string でない');
 });
@@ -83,7 +83,7 @@ test('シナリオの ID の重複と、仮の番号、網羅、指摘の番号�
 });
 
 test('CLI: 見本は終了コード 0、外れは 1 で理由とユーザーが次にすることを出し、読めない JSON は 1、引数の誤りは 2', { skip: AJV_SKIP }, () => {
-  const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+  const run = (json) => spawnSync(process.execPath, command(json), { encoding: 'utf8' });
   const good = path.join(skill, 'scripts', 'tests', '受注の見本', 'シナリオ-結合.json');
   const r0 = run(good);
   assert.equal(r0.status, 0);

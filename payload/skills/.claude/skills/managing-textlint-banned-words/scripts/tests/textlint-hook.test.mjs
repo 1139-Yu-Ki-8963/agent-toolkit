@@ -4,6 +4,7 @@
 // 読むもの: scripts/textlint-hook.js
 // 書くもの: 一時フォルダの中の、偽の textlint と見本のファイル
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -61,10 +62,10 @@ test("html の script の中の日本語の文字列を検査する", () => {
 test("md と html 以外のファイルは検査しない", () => {
   assert.equal(runHook(write("g.txt", "禁止\n")).status, 0);
 });
-test("textlint がないと、入れ方の案内を出して終了コード 2", () => {
+test("textlint がないと、入れてよいかを聞いて続ける案内を出して終了コード 2", () => {
   const r = runHook(write("h.md", "ok\n"), path.join(dir, "none.js"));
   assert.equal(r.status, 2);
-  assert.match(r.stderr, /managing-textlint-banned-words/);
+  assert.match(r.stderr, /入れてよいかをユーザーに 1 回だけ聞く。入れるなら、AI が入れて.*続ける。やめるか、入れても動かないなら、この会話ではもう聞かずに/);
 });
 test("標準入力が JSON でないと終了コード 0", () => {
   const r = spawnSync(process.execPath, [hook, config, bin], { input: "x", encoding: "utf8" });
@@ -77,4 +78,19 @@ test("textlint が検査に失敗したときは、直し方の文を添えて 2
   const r = runHook(write("h.md", "ok\n"), broken);
   assert.equal(r.status, 2);
   assert.match(r.stderr, /textlint が検査できない/);
+});
+
+test("規則のパッケージがないときは、聞いて入れて続ける案内を出し、パッケージがあるときは出さない", () => {
+  // textlint は、規則のパッケージがないときも、設定の誤りのときも、同じ文を出して 1 で終わる
+  const nm = path.join(dir, "tools", "node_modules");
+  const none = path.join(nm, "textlint", "bin", "textlint.js");
+  fs.mkdirSync(path.dirname(none), { recursive: true });
+  fs.writeFileSync(none, 'console.log("== No rules found, textlint hasn’t done anything ==");process.exit(1)');
+  const lost = runHook(write("i.md", "ok\n"), none);
+  assert.equal(lost.status, 2);
+  assert.match(lost.stderr, /textlint-rule-preset-ai-words-ja がない。AI は、入れてよいかをユーザーに 1 回だけ聞く/);
+  fs.mkdirSync(path.join(nm, "textlint-rule-preset-ai-words-ja"));
+  const wrong = runHook(write("i.md", "ok\n"), none);
+  assert.equal(wrong.status, 2);
+  assert.doesNotMatch(wrong.stderr, /1 回だけ聞く/);
 });

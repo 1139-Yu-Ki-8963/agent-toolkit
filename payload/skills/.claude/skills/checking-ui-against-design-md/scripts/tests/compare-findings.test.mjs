@@ -4,15 +4,16 @@
 // 読むもの: 1 つ上の compare-findings.mjs ほか、helper.mjs が流すスクリプト
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileQuote } from '../fingerprint.mjs';
+import { fileQuote } from '../../../共通/scripts/fingerprint.mjs';
 import { displayOf, fingerprintHash, fingerprintIn } from '../list-sarif.mjs';
 import { compareRounds, pairByFingerprint, pairUnfixed } from '../compare-findings.mjs';
-import { world, round, finding, checkAndWrite, run, resultsOf, readJson, DESIGN_LINES } from './helper.mjs';
+import { world, round, finding, checkAndWrite, run, resultsOf, readJson, DESIGN_LINES, checkList } from './helper.mjs';
 
 const worlds = [];
 after(() => worlds.forEach((w) => w.cleanup()));
@@ -82,7 +83,7 @@ test('前の回にあって今回ない結果は、なくなったで、前の�
   assert.equal(added.properties['前の回との比較'], '新しく出た');
   assert.ok(added.properties.number > 6, '新しい番号は、前の回の最大の番号の続き');
   assert.equal(added.properties['直しで書き換えた行'], false);
-  assert.equal(run('check-list-json.mjs', r2.listFile, w.design, w.proj).status, 0, '消えた規則の結果があっても、一覧は確かめに合う');
+  assert.equal(checkList(r2.listFile, w.design, w.proj).status, 0, '消えた規則の結果があっても、一覧は確かめに合う');
 });
 
 test('直した行と重なる新しい結果は、直しで書き換えた行になり、件数の new_on_fixed_lines に入る', { skip: AJV_SKIP }, () => {

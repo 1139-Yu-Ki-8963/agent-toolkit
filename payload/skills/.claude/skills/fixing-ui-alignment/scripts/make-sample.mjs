@@ -1,19 +1,21 @@
 #!/usr/bin/env node
-// 目的: 架空の値を show-fix-report.mjs に渡して、直しの報告の見本と、直さないと決めたずれの一覧の見本を書く(見本を作るコマンド)
+// 目的: 架空の値を 直しを書く.mjs に渡して、直しの報告の見本と、直さないと決めたずれの一覧の見本を書く(見本を作るコマンド)
 // 引数: "<見本のフォルダ>"
-// 読むもの: なし(show-fix-report.mjs を子のプロセスで実行する)
+// 読むもの: 決まり/見本の子の終了.sql(直しを書く.mjs は子のプロセスで実行する)
 // 書くもの: <見本のフォルダ>/直しの報告.txt、直しの報告-写真なし.txt、直しの報告-0件.txt、直しの報告-元に戻した.txt、直しの報告-写真で決まらない.txt、直しの報告-一部だけ確かめた.txt、直さないと決めたずれの一覧.txt。環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
-// 終了コード: 0 は書いた。1 は show-fix-report.mjs が失敗した。2 は引数の誤り
+// 終了コード: 0 は書いた。1 は 直しを書く.mjs が失敗した。2 は引数の誤り
+import スキル from '../../共通/scripts/スキル.js';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { stop } from './checked-json.js';
+import { judgeSync } from '../../共通/scripts/shared/確かめる.mjs';
+import { 止まる文 } from '../../共通/scripts/shared/止まる文.mjs';
 
 const out = process.argv[2];
-if (!out || process.argv.length !== 3) stop(2, 'make-sample.mjs の引数が、見本のフォルダ 1 つでない。', 'node scripts/make-sample.mjs "<見本のフォルダ>" の形で、もう一度実行する。');
+if (!out || process.argv.length !== 3) { console.error(止まる文('make-sample.mjs の引数が、見本のフォルダ 1 つでない。', 'node scripts/make-sample.mjs "<見本のフォルダ>" の形で、もう一度実行する。')); process.exit(2); }
 const PROJECT = '/work/my-app', SCREEN = '/orders', CSS = 'src/orders.css', RECORD = `${PROJECT}/e2e/reports/作業の前後/2026-12-26-1030`;
 const PRINT = 'a1b2c3d4e5f60718'.repeat(4);
 const human = [{ number: 2, name: '「状態」の上下の中心(帯)', problem: '「状態」の上下の中心が、線から下へ 4px ずれている', reason: '文字の大きさを変えないと、上下の中心がそろわない', candidates: '文字の大きさを 14px にする、今のまま残す' }];
@@ -41,8 +43,10 @@ for (const [name, values] of Object.entries(reports)) {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'fixing-ui-alignment-sample-'));
   try {
     for (const [k, v] of Object.entries(values)) fs.writeFileSync(path.join(tmp, `${k}.json`), JSON.stringify(v));
-    const r = spawnSync(process.execPath, [path.join(HERE, 'show-fix-report.mjs'), tmp, '--checks', JSON.stringify([{ command: 'npm run build', code: 0 }])], { encoding: 'utf8' });
-    if (r.status !== 0) { process.stderr.write(r.stderr); process.exitCode = 1; } else fs.writeFileSync(path.join(out, name), r.stdout);
+    const r = spawnSync(process.execPath, [path.join(HERE, '../../共通/scripts/直しを書く.mjs'), '整列', '報告', tmp, '--checks', JSON.stringify([{ command: 'npm run build', code: 0 }])], { encoding: 'utf8' });
+    // 見本を書くかと終了コードは、決まり/見本の子の終了.sql が決める
+    const a = judgeSync({ rules: path.join(HERE, '決まり/見本の子の終了.sql'), inputs: { 終了コード: { 値: String(r.status) } } }).出す物.答え;
+    if (a.書く) fs.writeFileSync(path.join(out, name), r.stdout); else { process.stderr.write(r.stderr); process.exitCode = a.終了; }
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 // 決めた日は、見本を作り直しても同じ中身になるように、決まった日付にする

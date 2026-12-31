@@ -1,16 +1,19 @@
 #!/usr/bin/env node
-// 目的: run-e2e-tests.mjs の実行の順と report と rows の確かめを、PATH の先頭に置いた偽の npm で確かめる
+// 目的: e2eを動かす.mjs の行 run-e2e-tests の実行の順と report と rows の確かめを、PATH の先頭に置いた偽の npm で確かめる
 // 引数: なし
-// 読むもの: このテストの 1 つ上の run-e2e-tests.mjs
+// 読むもの: このテストの 1 つ上の e2eを動かす.mjs の行 run-e2e-tests
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { caseJsonTextFromMd, jsonFixture } from './case-fixture.mjs';
 import { fileURLToPath } from 'node:url';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'run-e2e-tests.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', 'e2eを動かす.mjs');
+// 共有の 1 本を 共通/ に置いても同じ表を読むように、表のパスを渡す
+const table = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '決まり/e2eを動かす.json');
 // 偽の npm: 引数を記録し、秘密の行と普通の行を出し、--output のフォルダに report.json を書く。
 const FAKE_NPM = `#!/usr/bin/env node
 const fs = require('fs');
@@ -72,7 +75,7 @@ function setup(files = {}) {
 function run(dir, args, mode = {}) {
   const log = path.join(dir, 'npm-args.log');
   // 本物の npm の代わりに偽の npm を呼ばせるため、PATH の先頭に偽の npm のフォルダを置き、記録のパスと動きを環境変数で渡す。
-  const r = spawnSync(process.execPath, [script, ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, PATH: `${path.join(root, 'bin')}${path.delimiter}${process.env.PATH}`, FAKE_NPM_LOG: log, FAKE_NPM_MODE: JSON.stringify(mode) } });
+  const r = spawnSync(process.execPath, [script, table, 'run-e2e-tests', ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, PATH: `${path.join(root, 'bin')}${path.delimiter}${process.env.PATH}`, FAKE_NPM_LOG: log, FAKE_NPM_MODE: JSON.stringify(mode) } });
   // npm を呼ばなかった形も 0 件として確かめるため、記録のファイルがあるときだけ、行ごとに JSON として読む。
   r.calls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : [];
   r.first = (r.status === 2 ? r.stderr : r.stdout).split('\n')[0];

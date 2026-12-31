@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-// 目的: page-collect.mjs のテスト。ページの中で動く関数が、外の変数を使わないことと、状態の集め方を確かめる(位置の計測は、見本のアプリを開くテストが確かめる)
+// 目的: open-in-e2e.mjs の中の page-collect の関数のテスト。ページの中で動く関数が、外の変数を使わないことと、状態の集め方を確かめる(位置の計測は、見本のアプリを開くテストが確かめる)
 // 引数: なし(node --test で実行する)
-// 読むもの: ../page-collect.mjs
+// 読むもの: ../measure-screens.mjs
 // 書くもの: なし
 // 終了コード: 0 はすべて合格。1 は不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import vm from 'node:vm';
-import { collect, drawLines, readState } from '../page-collect.mjs';
+import { collect, drawLines, readState } from '../measure-screens.mjs';
 
 const page = (extra) => vm.createContext({ document: { title: '受注', body: { innerText: '  受注の \n 一覧 ', querySelectorAll: () => [] }, querySelectorAll: () => [], getElementById: () => null }, location: { pathname: '/orders' }, ...extra });
 

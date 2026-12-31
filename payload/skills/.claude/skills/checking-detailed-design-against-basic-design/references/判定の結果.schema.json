@@ -1,0 +1,42 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "判定の結果.json",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "id",
+      "verdict",
+      "severity",
+      "reason"
+    ],
+    "properties": {
+      "id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "verdict": {
+        "type": "string",
+        "enum": [
+          "一致",
+          "不一致",
+          "判定できない"
+        ]
+      },
+      "severity": {
+        "type": "string",
+        "enum": [
+          "重大",
+          "中",
+          "軽",
+          "なし"
+        ]
+      },
+      "reason": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

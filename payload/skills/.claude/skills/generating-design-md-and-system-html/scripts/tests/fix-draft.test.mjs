@@ -4,6 +4,7 @@
 // 読むもの: 1 つ上の fix-draft.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -11,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fix } from '../fix-draft.mjs';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'test-fix-draft-'));
@@ -91,4 +92,10 @@ test('既にある部品は、色の比が足りなくても行を変えず、�
   const b = fix(draft, existing, { contrast: { items: [item] }, decidedContrast: [] });
   assert.equal(b.text, draft);
   assert.equal(b.remaining.length, 1);
+});
+
+test('文字の色を選ぶ比の境目は 4.5:1(白の背景で、比 4.48 の #777777 は選ばず、比 4.54 の #767676 を選ぶ)', () => {
+  const front = 'version: alpha\nname: x\ncolors:\n  primary: "#FFFFFF"\n  on-primary: "#777777"\n  text: "#767676"\ncomponents:\n  card:\n    backgroundColor: "{colors.primary}"\n    textColor: "{colors.on-primary}"';
+  const r = fix(doc(front), null, { contrast: { items: [{ category: 'new', path: 'components.card', message: 'x' }] } });
+  assert.match(r.text, /textColor: "\{colors\.text\}"/);
 });

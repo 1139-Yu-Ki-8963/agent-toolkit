@@ -1,41 +1,21 @@
 #!/usr/bin/env node
-// 目的: check-preparation-gates.mjs の準備の検査ごとの合否と終了コードを、PATH の先頭に置いた偽の npm と見本の e2e のフォルダで確かめる
+// 目的: 決まり/準備の検査.sql の準備の検査ごとの合否と終了コードを、PATH の先頭に置いた偽の npm と見本の e2e のフォルダで確かめる
 // 引数: なし
-// 読むもの: このテストの 1 つ上の check-preparation-gates.mjs と、setting-up-e2e-test-data の check-e2e-setup.mjs(写した関数が同じかを比べる)
+// 読むもの: このテストの 1 つ上の 決まり/準備の検査.sql、準備の検査/ の決まり、決まり/画面を開く.sql、e2e-facts.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 // 一時ファイルは TMPDIR の下に作り、終わりに消す。
+import '../../../共通/scripts/tests/テストの準備.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { caseJsonTextFromMd, jsonFixture } from './case-fixture.mjs';
+import { at, w, user, caseJsonTextFromMd } from './case-fixture.mjs';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'check-preparation-gates.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', '書き出す.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'check-gates-'));
 let failed = 0;
 const check = (name, ok, diff) => { if (ok) console.log(`合格: ${name}`); else { failed++; console.log(`失敗: ${name}: ${diff}`); } };
-// 元のテストケースの md は、e2e のフォルダの外(<e2e のフォルダ>-docs/)に置き、場所のファイル cases/<工程>/テストケースの場所.txt に、その絶対パスを書く。キーは「元/テストケース-<工程>.md」。
-// 見本の文は、古い形(表の md)で書き、md のファイルと、JSON のファイル(スクリプトが読む)の両方に書く。置き換えの見本(replace)は md を読み、書き直すと JSON も作り直す。
-const at = (dir, p) => { const m = p.match(/^元\/(テストケース-.+\.md)$/); return m ? path.join(`${dir}-docs`, m[1]) : path.join(dir, p); };
-const w = (dir, p, s) => {
-  const to = at(dir, p);
-  fs.mkdirSync(path.dirname(to), { recursive: true });
-  fs.writeFileSync(to, s);
-  // 元のテストケースの md のパスを見分け、工程の名前を取り出すため
-  const m = p.match(/^元\/テストケース-(.+)\.md$/);
-  if (m) {
-    // 書いた md と同じ名前で、拡張子が .json の書き先を作るため
-    const json = to.replace(/\.md$/, '.json');
-    fs.writeFileSync(json, caseJsonTextFromMd(s, m[1]));
-    fs.mkdirSync(path.join(dir, 'cases', m[1]), { recursive: true });
-    fs.writeFileSync(path.join(dir, 'cases', m[1], 'テストケースの場所.json'), `${JSON.stringify({ 'テストケースの JSON': json })}\n`);
-    return;
-  }
-  // cases/<工程>/ のパスから工程の名前を取り、JSON の形の見本に直すため
-  const [jp, js] = jsonFixture(p, s, p.match(/^cases\/([^/]+)\//)?.[1]);
-  if (jp !== p) fs.writeFileSync(path.join(dir, jp), js);
-};
 const SECRET = 'example-value-123';
 
 // 偽の npm: 引数を 1 行の JSON で記録し、引数に合わせて出力と report.json を書く。
@@ -58,9 +38,9 @@ if (o >= 0) { report(a[o + 1], (process.env.FAKE_LOGINS ?? 'e2e-clerk,e2e-manage
 process.exit(1);
 `);
 fs.chmodSync(path.join(bin, 'npm'), 0o755);
-const run = (cwd, extra, ...a) => {
+const run = (cwd, extra, stage = '') => {
   fs.rmSync(callLog, { force: true });
-  return spawnSync(process.execPath, [script, ...a], {
+  return spawnSync(process.execPath, [script, '決まり/準備の検査.sql', '--伏せる', 'e2e-facts.mjs:shown', '--事実', 'e2e-facts.mjs', `準備の工程:=${stage}`], {
     cwd,
     encoding: 'utf8',
     env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, FAKE_NPM_LOG: callLog, ...extra },
@@ -96,8 +76,6 @@ const INFO_OK = () => ({
   },
 });
 const info = (dir, f) => { const p = path.join(dir, 'info/準備情報.json'); const j = JSON.parse(fs.readFileSync(p, 'utf8')); f(j.categories); fs.writeFileSync(p, JSON.stringify(j, null, 2)); };
-// secrets/ のファイルの、利用者 1 人の 3 行(<名前>、ID、_ROLE の呼び名、パスワード)。
-const user = (key, id, role, pw) => `E2E_USER_${key}_ID=${id}\nE2E_USER_${key}_ROLE=${role}\nE2E_USER_${key}_PASSWORD=${pw}\n`;
 // 追加した利用者(店員と店長)の generated.env。利用者の名前は e2e-clerk と e2e-manager。
 const GENERATED = user('E2E_CLERK', 'e2e-clerk', '店員', SECRET) + user('E2E_MANAGER', 'e2e-manager', '店長', `${SECRET}-m`);
 const CONFIG = "import { credentialsFromSecrets } from './lib/users.mjs';\nexport default { credentials: credentialsFromSecrets() };\n";
@@ -297,6 +275,14 @@ try {
   info(old, (c) => { c.アカウント = { usersFile: val('e2e/secrets/users.env'), addMethod: val('追加できない: アプリに利用者を追加する手段がない') }; });
   const r9c = run(old, {}, '結合');
   check('addMethod が「追加できない: <理由>」でも、アカウントは 0', code(r9c.stdout, 'アカウント') === '0', r9c.stdout.trim());
+  // 前の版が書いた字も、今の版の字と同じに読むことを確かめるため
+  info(old, (c) => { c.アカウント = { usersFile: val('e2e/secrets/users.env'), addMethod: val('e2e の seed で足す(seed.ts の addTestUsers)') }; });
+  const r9c1 = run(old, {}, '結合');
+  check('前の版が書いた addMethod「e2e の seed で足す」でも、アカウントは 0', code(r9c1.stdout, 'アカウント') === '0', r9c1.stdout.trim());
+  // 前の版が書いた字も、今の版の字と同じに読むことを確かめるため
+  info(old, (c) => { c.アカウント = { usersFile: val('e2e/secrets/users.env'), addMethod: val('足せない: アプリに利用者を足す手段がない') }; });
+  const r9c2 = run(old, {}, '結合');
+  check('前の版が書いた addMethod「足せない」でも、アカウントは 0', code(r9c2.stdout, 'アカウント') === '0', r9c2.stdout.trim());
   // 指摘あり(例 3 の続き): e2e.config.ts が、process.loadEnvFile を呼ぶか、lib/users.mjs の credentialsFromSecrets を読まないか、ないときは、アカウントが 1。
   fs.writeFileSync(path.join(old, 'e2e.config.ts'), `process.loadEnvFile('secrets/users.env');\n${CONFIG}`);
   const rcf = run(old, {}, '結合');
@@ -548,19 +534,19 @@ try {
   const r22 = run(one, {}, '結合');
   // DB のファイルにある表が記録から抜けていると、表の名前を出すことを確かめるため
   check('表 1 つだけを手で書いた counts.json(ファイルの DB)は、計画と prep が 1 で、DB のファイルにある表の抜けを出す', code(r22.stdout, '計画と prep') === '1' && /loans: DB のファイルにあり、/.test(r22.stdout) && /tokens: DB のファイルにあり、/.test(r22.stdout), r22.stdout.trim());
-  // checkCounts は、3 本のスキルが同じ中身で持つ e2e-code-scan.mjs の 1 つを使う(中身の一致は e2e-code-scan-copy.test.mjs が確かめる)。
+  // 件数の合否は、3 本のスキルが同じ中身で持つ 準備の検査/counts.sql が決め、事実の countFacts は e2e-code-scan.mjs の 1 つを使う(中身の一致は e2e-code-scan-copy.test.mjs が確かめる)。
   {
-    const src = fs.readFileSync(script, 'utf8');
-    check('check-preparation-gates.mjs は checkCounts を e2e-code-scan.mjs から読み、自分では定義しない', /^import \{[^}]*\bcheckCounts\b[^}]*\} from '\.\/e2e-code-scan\.mjs';$/m.test(src) && !/function checkCounts\b/.test(src), 'import の行か定義を確かめる');
+    const src = fs.readFileSync(path.join(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'shared'), '..', 'e2e-facts.mjs'), 'utf8');
+    check('e2e-facts.mjs は 準備の検査/counts.sql を流し、countFacts を e2e-code-scan.mjs から読み、自分では定義しない', /準備の検査\/counts\.sql/.test(src) && /^import \{[^}]*\bcountFacts\b[^}]*\} from '(?:\.\/|(?:\.\.\/)+共通\/scripts\/)e2e-code-scan\.mjs';$/m.test(src) && !/function countFacts\b/.test(src), 'import の行か定義を確かめる');
   }
 
-  // needsFrom も同じ 1 つを使う。提案に回す行の決め方が、setting-up-e2e-test-data と食い違わないようにするため。
+  // 前提条件の形の見分けも同じ 1 つを使う。提案に回す行の決め方が、setting-up-e2e-test-data と食い違わないようにするため。
   {
-    const src = fs.readFileSync(script, 'utf8');
-    check('check-preparation-gates.mjs は needsFrom を e2e-code-scan.mjs から読み、自分では定義しない', /^import \{[^}]*\bneedsFrom\b[^}]*\} from '\.\/e2e-code-scan\.mjs';$/m.test(src) && !/function needsFrom\b/.test(src), 'import の行か定義を確かめる');
+    const src = fs.readFileSync(path.join(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'shared'), '..', 'e2e-facts.mjs'), 'utf8');
+    const sql = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '決まり/準備の材料.sql'), 'utf8');
+    check('決まり/準備の材料.sql は 前提の形 を 前提条件の語.sql から読み、自分では定義せず、e2e-facts.mjs は needsFrom を定義しない', /^-- 先に: \.\.\/\.\.\/\.\.\/共通\/scripts\/準備の検査\/前提条件の語\.sql$/m.test(sql) && /FROM 前提の形 WHERE 合/.test(sql) && !/CREATE VIEW 前提の形\b/.test(sql) && !/function needsFrom\b/.test(src), '先に の行か定義を確かめる');
   }
 
-  // 注: undecidedRows を、setting-up-e2e-test-data の check-e2e-setup.mjs と 1 字ずつ比べるテストは外した。テストケースの JSON の欄を読む形に変わったため。
 
   // counts.json がないときは、読むファイルがないの 2 でなく、不合格の 1 にする。
   fs.rmSync(path.join(ng, 'work/results/try/counts.json'));

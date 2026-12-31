@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // 目的: build-result.mjs が、保存した生の結果の見本から、違反と要確認を別の kind と番号で持つ SARIF 形の結果を、同じ入力から同じ中身で作るかと、形に外れた生の結果を止めるかを確かめる
 // 引数: なし
-// 読むもの: ./raw-sample/raw-sample.json、../build-result.mjs、../decide-inputs.mjs、../check-shape.mjs、../../references/ の検査の入力、axe-core の生の結果、アクセシビリティの検査結果の .schema.json。これらが読む references/ と assets/ の形のファイルと部品、.tools/ の Ajv 一式を含む
+// 読むもの: ./raw-sample/raw-sample.json、../build-result.mjs、../decide-inputs.mjs、../確かめる.mjs の形、../../references/ の検査の入力、axe-core の生の結果、アクセシビリティの検査結果の .schema.json。これらが読む references/ と assets/ の形のファイルと部品、.tools/ の Ajv 一式を含む
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -13,7 +14,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { build, fingerprintFile, successCriteria, targetText } from '../build-result.mjs';
 import { decide } from '../decide-inputs.mjs';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const raw = JSON.parse(fs.readFileSync(path.join(here, 'raw-sample', 'raw-sample.json'), 'utf8'));
@@ -62,20 +63,20 @@ test('標準のスクリプトとして、一時フォルダの result.json を�
     fs.copyFileSync(path.join(here, 'raw-sample', 'raw-sample.json'), path.join(tmp, 'raw.json'));
     const r = spawnSync(process.execPath, [path.join(here, '..', 'build-result.mjs'), '--tmp', tmp], { encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
-    const c = spawnSync(process.execPath, [path.join(here, '..', 'check-shape.mjs'), path.join(here, '..', '..', 'references', 'アクセシビリティの検査結果.schema.json'), path.join(tmp, 'result.json')], { encoding: 'utf8' });
+    const c = spawnSync(process.execPath, [path.join(here, '..', '../../共通/scripts/shared', '確かめる.mjs'), '形', path.join(here, '..', '..', 'references', 'アクセシビリティの検査結果.schema.json'), path.join(tmp, 'result.json')], { encoding: 'utf8' });
     assert.equal(c.status, 0, c.stderr);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
 
-test('形に外れた結果(違反の kind が fail でも review でもない)は、check-shape.mjs が終了コード 1 にする', { skip: AJV_SKIP }, () => {
+test('形に外れた結果(違反の kind が fail でも review でもない)は、確かめる.mjs の形 が終了コード 1 にする', { skip: AJV_SKIP }, () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'build-result-bad-'));
   try {
     const bad = build(inputs, raw);
     bad.runs[0].results[0].kind = 'pass';
     fs.writeFileSync(path.join(tmp, 'result.json'), JSON.stringify(bad));
-    const c = spawnSync(process.execPath, [path.join(here, '..', 'check-shape.mjs'), path.join(here, '..', '..', 'references', 'アクセシビリティの検査結果.schema.json'), path.join(tmp, 'result.json')], { encoding: 'utf8' });
+    const c = spawnSync(process.execPath, [path.join(here, '..', '../../共通/scripts/shared', '確かめる.mjs'), '形', path.join(here, '..', '..', 'references', 'アクセシビリティの検査結果.schema.json'), path.join(tmp, 'result.json')], { encoding: 'utf8' });
     assert.equal(c.status, 1);
     assert.match(c.stderr, /kind/);
   } finally {

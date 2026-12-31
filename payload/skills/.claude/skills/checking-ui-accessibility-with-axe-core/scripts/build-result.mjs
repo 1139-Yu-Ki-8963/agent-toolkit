@@ -4,12 +4,13 @@
 // 読むもの: <一時フォルダ>/inputs.json、<一時フォルダ>/raw.json、references/検査の入力.schema.json、references/axe-core の生の結果.schema.json、references/アクセシビリティの検査結果.schema.json
 // 書くもの: <一時フォルダ>/result.json
 // 終了コード: 0 は result.json を書いた。2 は呼び出しの誤りか、JSON を読めないか、形に合わない(標準エラーに「理由: 」と「ユーザーが次にすること: 」)
+import スキル from '../../共通/scripts/スキル.js';
 import crypto from 'node:crypto';
-import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { fileQuote } from './fingerprint.mjs';
-import { parseTmpArgs, readChecked, runMain, writeChecked } from './temp-json.mjs';
+import { fileQuote } from '../../共通/scripts/fingerprint.mjs';
+import { parseTmpArgs, receive, runMain, send } from './decide-inputs.mjs';
+import { SARIFの形, SARIFの版 } from '../../共通/scripts/shared/決まった値.mjs';
+import { 直接か } from '../../共通/scripts/shared/動作を選ぶ.mjs';
 
 const IMPACT_ORDER = ['critical', 'serious', 'moderate', 'minor'];
 const rank = (i) => (IMPACT_ORDER.includes(i) ? IMPACT_ORDER.indexOf(i) : IMPACT_ORDER.length);
@@ -112,8 +113,8 @@ export function build(inputs, raw) {
   // 規則の並びが、違反の見つかった順で変わらないように、id の順に並べる
   const sortedRules = [...rules.values()].sort((a, b) => a.id.localeCompare(b.id));
   return {
-    $schema: 'https://json.schemastore.org/sarif-2.1.0.json',
-    version: '2.1.0',
+    $schema: SARIFの形,
+    version: SARIFの版,
     runs: [{
       tool: { driver: { name: 'axe-core', version: raw.axeVersion, rules: sortedRules } },
       results,
@@ -128,10 +129,9 @@ export function build(inputs, raw) {
 
 function main() {
   const { tmp } = parseTmpArgs(process.argv.slice(2), 'node scripts/build-result.mjs --tmp "<一時フォルダ>"');
-  const inputs = readChecked('検査の入力', path.join(tmp, 'inputs.json'));
-  const raw = readChecked('axe-core の生の結果', path.join(tmp, 'raw.json'));
-  writeChecked('アクセシビリティの検査結果', path.join(tmp, 'result.json'), build(inputs, raw));
+  const { inputs, raw } = receive([{ 名: 'inputs', 形: '検査の入力', 道: path.join(tmp, 'inputs.json') }, { 名: 'raw', 形: 'axe-core の生の結果', 道: path.join(tmp, 'raw.json') }]);
+  send('アクセシビリティの検査結果', path.join(tmp, 'result.json'), build(inputs, raw));
 }
 
 // リンクを通ったパスで直接実行しても動くように、実体のパスで比べる
-if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) runMain(main);
+if (直接か(import.meta.url)) runMain(main);

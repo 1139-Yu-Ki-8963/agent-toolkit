@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // 目的: render-html.js が書いたテスト仕様書の、サイドバーの頭の名前が長いときに、ファイル名の「_」と「-」の後ろで折り返し、日本語の語の途中で折り返さないことを確かめる。
 // 引数: なし(node --test で実行する)
-// 読むもの: 見本のテストケースの JSON(このフォルダの 見本の JSON/)、../render-html.js、../check-test-cases-json.js、./visual-check.mjs
+// 読むもの: 見本のテストケースの JSON(このフォルダの 見本の JSON/)、../render-html.js、../shared/テストケース.sql、./visual-check.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて合格か、ブラウザを起動できないので、ブラウザで開く確かめだけを飛ばした(飛ばしたことは標準出力に「飛ばした」と出す)。0 でないときは不合格がある
 // 流し方: node --test scripts/tests/render-html-wrap.test.mjs(ブラウザの起動はサンドボックスの外で行う。NODE_PATH に playwright-core の置き場、PLAYWRIGHT_BROWSERS_PATH にブラウザの置き場を入れる)
+import '../../../共通/scripts/tests/テストの準備.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -17,7 +18,7 @@ import { launch, loadPlaywright } from './visual-check.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const skill = path.join(here, '..', '..');
-const { validate: validateRules, assignIdentities } = createRequire(import.meta.url)('../check-test-cases-json.js');
+const { validate: validateRules, assignIdentities } = createRequire(import.meta.url)('./テストケースの確かめ.js');
 // 見本を書き換えた JSON でも、識別の食い違いでなく、書き換えた中身だけを見るため、識別を作り直してから確かめる
 const fresh = (o) => { const c = JSON.parse(JSON.stringify(o)); if (Array.isArray(c['テストケース'])) { const ids = assignIdentities(c['テストケース'], 'テストケース'); c['テストケース'].forEach((t, i) => { t['識別'] = ids[i]; }); } return c; };
 const validate = (o) => { const c = JSON.parse(JSON.stringify(o)); if (Array.isArray(c['テストケース'])) { const ids = assignIdentities(c['テストケース'], 'テストケース'); c['テストケース'].forEach((t, i) => { t['識別'] = ids[i]; }); } return validateRules(c); };
@@ -40,7 +41,7 @@ function render(bases) {
   assert.deepEqual(validate(d), []);
   const j = path.join(tmp, 'in' + ++n + '.json'), h = path.join(tmp, 'out' + n + '.html');
   fs.writeFileSync(j, JSON.stringify(fresh(d)));
-  const r = spawnSync(process.execPath, [path.join(here, '..', 'render-html.js'), j, h], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [path.join(here, '..', '../../共通/scripts/shared/HTMLを作る.mjs'), path.join(here, '..', 'shared/テスト仕様書/画面.json'), j, h], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   return { html: fs.readFileSync(h, 'utf8'), url: pathToFileURL(h).href };
 }

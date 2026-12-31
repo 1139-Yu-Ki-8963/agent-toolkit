@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// 目的: find-selection.mjs が、直す対象の一覧と同じフォルダの 直す指摘の選択.json を探し、形とつながりに合い、スクリプトが書き、一覧の版が今の一覧と合う最後の承認があればパスを出し(0)、形に外れれば 1、選択のファイルがないか使える承認がなければ 5(前の形か、一覧の指摘とつながらない承認を使わないときは理由の 1 行)、引数の誤りは 2 になるかと、承認の確かめに使う一時フォルダが残らないかを確かめる
+// 目的: 決まり/e2eを動かす.json の行 find-selection が、直す対象の一覧と同じフォルダの 直す指摘の選択.json を探し、形とつながりに合い、スクリプトが書き、一覧の版が今の一覧と合う最後の承認があればパスを出し(0)、形に外れれば 1、選択のファイルがないか使える承認がなければ 5(前の形か、一覧の指摘とつながらない承認を使わないときは理由の 1 行)、引数の誤りは 2 になるかと、承認の確かめに使う一時フォルダが残らないかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の find-selection.mjs と sarif-findings.js
+// 読むもの: 1 つ上の 決まり/e2eを動かす.json の行 find-selection と sarif-findings.js
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -15,13 +16,13 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const script = path.join(HERE, '..', 'find-selection.mjs');
+const script = path.join(HERE, "..", "../../共通/scripts/shared", "e2eを動かす.mjs");
 const require = createRequire(import.meta.url);
-const { identitiesOf, listVersion, readSarif } = require('../sarif-findings.js');
-const { toSarif, legacyItem } = require('./sarif-fixture.js');
+const { identitiesOf, listVersion, readSarif } = require('../../../共通/scripts/sarif-findings.js');
+const { toSarif, legacyItem } = require('../../../共通/scripts/tests/sarif-fixture.js');
 const base = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'find-selection-')));
 after(() => fs.rmSync(base, { recursive: true, force: true }));
-const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+const run = (...a) => spawnSync(process.execPath, [script, 'find-selection', ...a], { encoding: 'utf8' });
 // 標準エラーが、理由と次にすることの 2 行を持つことを確かめるため
 const twoLines = (r) => assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/m);
 const list = (numbers) => JSON.stringify(toSarif(numbers.map((n) => legacyItem(n, '直す'))));
@@ -123,7 +124,7 @@ test('承認の番号が一覧にあってもなくても、終わったあと�
     const d = make('報告まで');
     select(d, { fix: [point(d, 1, { number: fix })] });
     const TMPDIR = fs.mkdtempSync(path.join(base, 'tmpdir-'));
-    const r = spawnSync(process.execPath, [script, d], { encoding: 'utf8', env: { ...process.env, TMPDIR } });
+    const r = spawnSync(process.execPath, [script, 'find-selection', d], { encoding: 'utf8', env: { ...process.env, TMPDIR } });
     assert.equal(r.status, code, r.stderr);
     if (code === 5) assert.ok(r.stdout.includes('同じ指摘を指さない'), r.stdout);
     assert.deepEqual(fs.readdirSync(TMPDIR), []);
@@ -156,7 +157,7 @@ test('想定外の誤りも、終了コード 2 と標準エラーの 2 行で�
   const breaker = path.join(base, '誤りを起こす.cjs');
   fs.writeFileSync(breaker, "require('node:crypto').createHash = () => { throw new Error('壊した'); };");
   const TMPDIR = fs.mkdtempSync(path.join(base, 'tmpdir-'));
-  const r = spawnSync(process.execPath, ['--require', breaker, script, d], { encoding: 'utf8', env: { ...process.env, TMPDIR } });
+  const r = spawnSync(process.execPath, ['--require', breaker, script, 'find-selection', d], { encoding: 'utf8', env: { ...process.env, TMPDIR } });
   assert.equal(r.status, 2, r.stderr);
   assert.ok(r.stderr.includes('想定外の誤り') && r.stderr.trim().split('\n').length === 2, r.stderr);
   twoLines(r);
@@ -167,8 +168,9 @@ test('シンボリックリンク越しに実行しても、選択のファイ�
   const d = make('報告まで');
   select(d);
   const link = path.join(base, 'リンク');
-  fs.symlinkSync(path.join(HERE, '..'), link, 'dir');
-  const r = spawnSync(process.execPath, [path.join(link, 'find-selection.mjs'), d], { encoding: 'utf8' });
+  // スキルのフォルダへのリンクから ../../共通 をたどると、字の計算でリンクの隣になるので、スキルの置き場ごとリンクする
+  fs.symlinkSync(path.join(HERE, '..', '..', '..'), link, 'dir');
+  const r = spawnSync(process.execPath, [path.join(link, 'fixing-ui-against-design-md', 'scripts', '../../共通/scripts/shared', 'e2eを動かす.mjs'), 'find-selection', d], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout, `${path.join(d, '直す指摘の選択.json')}\n`);
 });

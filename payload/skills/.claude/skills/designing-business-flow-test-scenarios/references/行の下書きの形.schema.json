@@ -1,0 +1,80 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "束の行の下書き",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ファイル",
+    "行"
+  ],
+  "properties": {
+    "ファイル": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "テストベースのファイル",
+          "行の数",
+          "読んだ行の範囲"
+        ],
+        "properties": {
+          "テストベースのファイル": {
+            "type": "string",
+            "minLength": 1
+          },
+          "行の数": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "読んだ行の範囲": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "行": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "番号",
+          "ファイル",
+          "行番号",
+          "原文"
+        ],
+        "properties": {
+          "番号": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "ファイル": {
+            "type": "string",
+            "minLength": 1
+          },
+          "行番号": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "原文": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  ""
+                ]
+              },
+              {
+                "type": "string",
+                "minLength": 1
+              }
+            ],
+            "description": "元の行の字"
+          }
+        }
+      }
+    }
+  }
+}

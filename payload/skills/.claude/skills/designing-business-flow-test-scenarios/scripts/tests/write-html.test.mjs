@@ -4,6 +4,7 @@
 // 読むもの: ../write-html.mjs、受注の見本/シナリオ-結合.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -11,14 +12,15 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const script = path.join(here, '..', 'write-html.mjs');
+const script = path.join(here, '..', '../../共通/scripts/shared', 'HTMLを作る.mjs');
+const def = path.join(here, '..', '..', 'assets', 'シナリオの画面.json');
 const json = path.join(here, '受注の見本', 'シナリオ-結合.json');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-html-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
+const run = (...args) => spawnSync(process.execPath, [script, def, ...args], { encoding: 'utf8' });
 
 test('新しい HTML を書き、同じ中身なら書かず、違う中身は --yes がなければ終了コード 3、--yes があれば上書きする', { skip: AJV_SKIP }, () => {
   const html = path.join(tmp, 'o.html');

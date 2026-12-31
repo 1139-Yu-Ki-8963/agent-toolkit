@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// 目的: show-result.mjs が、一覧の JSON(SARIF)から、調べ終わりの文(最初の突き合わせの指摘が 1 件以上と 0 件、調べ直し)を作り、確定した入力がないときと一覧を読めないときに標準エラーの 2 行で止まることを確かめる
+// 目的: references/調べ終わりの文.sql(書き出す.mjs で実行)が、一覧の JSON(SARIF)から、調べ終わりの文(最初の突き合わせの指摘が 1 件以上と 0 件、調べ直し)を作り、確定した入力がないときと一覧を読めないときに標準エラーの 2 行で止まることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の show-result.mjs、helper.mjs が流すスクリプト
+// 読むもの: references/調べ終わりの文.sql、helper.mjs が流すスクリプト
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,6 +17,8 @@ const worlds = [];
 after(() => worlds.forEach((w) => w.cleanup()));
 const mk = () => { const w = world('show-result'); worlds.push(w); return w; };
 // 標準エラーが、理由と次にすることの 2 行だけであることを確かめるため
+const SQL = '../references/調べ終わりの文.sql';
+const show = (tmp) => run('../../共通/scripts/shared/書き出す.mjs', SQL, `一時:=${tmp}`);
 const TWO_LINES = /^理由: [^\n]+\nユーザーが次にすること: [^\n]+\n$/;
 
 test('最初の突き合わせで指摘が 1 件以上のときは、重さごとの行と決めてもらうことと件数を出す', { skip: AJV_SKIP }, () => {
@@ -23,7 +26,7 @@ test('最初の突き合わせで指摘が 1 件以上のときは、重さご�
   const r = round(w);
   assert.equal(checkAndWrite(w, r, [finding(w, 'Colors-01', 3), finding(w, 'Colors-02', 5, { decision_needed: true, fix_after: ['案 1 の文', '案 2 の文'] })]).status, 0);
   assert.equal(renderAll(w, r).status, 0);
-  const x = run('show-result.mjs', r.tmp);
+  const x = show(r.tmp);
   assert.equal(x.status, 0, x.stderr);
   const lines = x.stdout.trim().split('\n');
   // 1 行目が、件数と一覧のファイルのパスを持つことを確かめるため
@@ -41,7 +44,7 @@ test('最初の突き合わせで指摘が 0 件のときは、3 行だけを出
   const r = round(w);
   checkAndWrite(w, r, []);
   assert.equal(renderAll(w, r).status, 0);
-  const x = run('show-result.mjs', r.tmp);
+  const x = show(r.tmp);
   assert.equal(x.stdout.trim().split('\n').length, 3);
   // 指摘が 0 件のときの 1 行目を確かめるため
   assert.match(x.stdout, /^調べ終わりました。範囲の中に、DESIGN.md の規則に合わない箇所はありませんでした。/);
@@ -55,7 +58,7 @@ test('調べ直しのときは、表示の名前ごとの番号と、新しく�
   const r2 = round(w, { recheck: true });
   checkAndWrite(w, r2, [finding(w, 'Colors-01', 5), finding(w, 'Colors-01', 12), finding(w, 'Colors-01', 15)]);
   assert.equal(renderAll(w, r2).status, 0);
-  const lines = run('show-result.mjs', r2.tmp).stdout.trim().split('\n');
+  const lines = show(r2.tmp).stdout.trim().split('\n');
   // 調べ直しの 1 行目が、結果の HTML のパスを持つことを確かめるため
   assert.match(lines[0], /^調べ直しました。結果の HTML: .*調べ直しの結果\.html$/);
   assert.ok(lines.includes('直った: 1'));
@@ -69,10 +72,10 @@ test('調べ直しのときは、表示の名前ごとの番号と、新しく�
 test('確定した入力がないときは 2、一覧を読めないときは 1 で、標準エラーに 2 行', () => {
   const w = mk();
   const r = round(w);
-  const none = run('show-result.mjs', path.join(w.base, '空'));
+  const none = show(path.join(w.base, '空'));
   assert.equal(none.status, 2);
   assert.match(none.stderr, TWO_LINES);
-  const x = run('show-result.mjs', r.tmp);
+  const x = show(r.tmp);
   assert.equal(x.status, 1);
   assert.match(x.stderr, TWO_LINES);
 });
@@ -82,12 +85,13 @@ test('答え方の案内は、「チャットに貼る文をコピー」でで�
   const r = round(w);
   assert.equal(checkAndWrite(w, r, [finding(w, 'Colors-01', 3)]).status, 0);
   assert.equal(renderAll(w, r).status, 0);
-  const x = run('show-result.mjs', r.tmp);
+  const x = show(r.tmp);
   assert.equal(x.status, 0, x.stderr);
   assert.ok(x.stdout.includes('「チャットに貼る文をコピー」でできた文をチャットに貼る') && !x.stdout.includes('保存'), x.stdout);
   const link = path.join(w.base, 'リンク');
-  fs.symlinkSync(SCRIPTS, link, 'dir');
-  const y = spawnSync(process.execPath, [path.join(link, 'show-result.mjs'), r.tmp], { encoding: 'utf8' });
+  // スキルのフォルダへのリンクから ../../共通 をたどると、字の計算でリンクの隣になるので、スキルの置き場ごとリンクする
+  fs.symlinkSync(path.join(SCRIPTS, '..', '..'), link, 'dir');
+  const y = spawnSync(process.execPath, [path.join(link, 'checking-ui-against-design-md', 'scripts', '../../共通/scripts/shared', '書き出す.mjs'), SQL, `一時:=${r.tmp}`], { encoding: 'utf8' });
   assert.equal(y.status, 0, y.stderr);
   assert.equal(y.stdout, x.stdout);
 });
@@ -95,7 +99,7 @@ test('答え方の案内は、「チャットに貼る文をコピー」でで�
 test('想定外の誤り(確定した入力.json が null)は、終了コード 2 と標準エラーの 2 行で終わる', () => {
   const w = mk();
   fs.writeFileSync(path.join(w.base, '確定した入力.json'), 'null');
-  const x = run('show-result.mjs', w.base);
+  const x = show(w.base);
   assert.equal(x.status, 2, x.stderr);
   assert.match(x.stderr, TWO_LINES);
 });

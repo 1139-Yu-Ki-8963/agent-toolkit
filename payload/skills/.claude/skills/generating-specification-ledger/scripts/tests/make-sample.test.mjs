@@ -4,15 +4,16 @@
 // 読むもの: ../make-sample.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { SCRIPTS } from './pipeline-helper.mjs';
-import { openLedger } from '../ledger-db.mjs';
+import { openLedger } from '../../../共通/scripts/台帳の部品.mjs';
 import { tmpDir } from './ledger-fixture.mjs';
 import { test } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 test('make-sample の確かめ', { skip: AJV_SKIP }, async () => {
 const tmp = tmpDir('make-sample-');

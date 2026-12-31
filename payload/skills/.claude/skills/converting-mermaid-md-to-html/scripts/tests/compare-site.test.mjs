@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: compare-site.mjs が、出力先がないとき、同じ中身のとき、違う中身のとき、このスキルが作らないものを持つときに、決めた終了コードと一覧を出し、どこにも書かないかを確かめる
+// 目的: site.mjs の compare が、出力先がないとき、同じ中身のとき、違う中身のとき、このスキルが作らないものを持つときに、決めた終了コードと一覧を出し、どこにも書かないかを確かめる
 // 引数: なし
 // 読むもの: なし
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -11,9 +12,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'compare-site.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'site.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'compare-site-'));
-const run = (args, file = script) => spawnSync(process.execPath, [file, ...args], { encoding: 'utf8' });
+const run = (args, file = script) => spawnSync(process.execPath, [file, 'compare', ...args], { encoding: 'utf8' });
 // チャットに出す一覧は、現在のフォルダからの、どの OS でも「/」区切りの相対パスになる。
 const shown = (root, rel) => path.relative(process.cwd(), path.join(root, rel)).split(path.sep).join('/');
 const settings = ['hugo.toml', 'assets/css/theme-sekkei.css', 'layouts/partials/menu-footer.html', 'layouts/partials/heading.html', 'layouts/partials/topbar/area/start.html', 'layouts/partials/custom-header.html'];
@@ -73,7 +74,7 @@ try {
   assert.equal(run([draft]).status, 2);
   // シンボリックリンクを通ったパスで実行しても、比べずに終わらない。
   fs.symlinkSync(path.dirname(script), path.join(tmp, 'link'), 'junction');
-  assert.equal(run([draft, out], path.join(tmp, 'link', 'compare-site.mjs')).status, 5, 'リンク越しでも動く');
+  assert.equal(run([draft, out], path.join(tmp, 'link', 'site.mjs')).status, 5, 'リンク越しでも動く');
   console.log('compare-site.test.mjs: すべて合格');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

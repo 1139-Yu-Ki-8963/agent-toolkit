@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: write-matching.mjs が、突き合わせの決定の JSON から突き合わせを作り、前の写しの承認を残し、元の JSON で片づいた提案の承認を写さず、今の中身と比べて書くか止めるかを確かめる
+// 目的: test-data.mjs の matching が、突き合わせの決定の JSON から突き合わせを作り、前の写しの承認を残し、元の JSON で片づいた提案の承認を写さず、今の中身と比べて書くか止めるかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の write-matching.mjs
+// 読むもの: このテストの 1 つ上の test-data.mjs の matching
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,10 +14,10 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { casesFromTable } from './fixtures-json.mjs';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'write-matching.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'test-data.mjs');
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'write-matching-')));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+const run = (...a) => spawnSync(process.execPath, [script, 'matching', ...a], { encoding: 'utf8' });
 // 元の JSON(注文の一覧と詳細): TC-006 の期待結果、TC-007 の準備はパスワードを字のまま書く
 const CASES = casesFromTable('# 結合のテストケース\n\n| ID | 前提条件 | 準備 | 手順 | 期待結果 |\n|---|---|---|---|---|\n| TC-006 | だれ: 店員。画面: 注文の一覧(/orders)。データ: なし。 | なし | 1. 一覧を開く。 2. 見る。 | 2. 注文の一覧に「取り消し」と出る。 |\n| TC-007 | だれ: 店員。画面: 注文の一覧(/orders)。データ: なし。 | パスワード: abc123 | 1. 見る。 | 1. 出る。 |\n| TC-008 | だれ: 店長。画面: 注文の一覧(/orders)。データ: なし。 | 引き当てる数: 仮-3 | 1. 見る。 | 1. 出る。 |\n');
 const PREV = {

@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: run-other-config-trial.mjs が、試しを実行して終了コードと、合格した試しのテストの題名と落ちたテストを伏せて出し、report.json がないときは「ない」を出して、どちらも 0 で終わり、引数がないときは 2 で終わるかを確かめる
+// 目的: e2eを動かす.mjs の行 run-other-config-trial が、試しを実行して終了コードと、合格した試しのテストの題名と落ちたテストを伏せて出し、report.json がないときは「ない」を出して、どちらも 0 で終わり、引数がないときは 2 で終わるかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の run-other-config-trial.mjs と read-masked.mjs
+// 読むもの: 1 つ上の e2eを動かす.mjs の行 run-other-config-trial と read-masked.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(偽の npm と e2e のフォルダ。終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -11,9 +12,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'run-other-config-trial.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', 'e2eを動かす.mjs');
+// 共有の 1 本を 共通/ に置いても同じ表を読むように、表のパスを渡す
+const table = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '決まり/e2eを動かす.json');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'run-other-config-trial-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const e2e = path.join(tmp, 'e2e');
@@ -36,7 +39,7 @@ fs.chmodSync(path.join(bin, 'npm'), 0o755);
 const decision = { 中身: { 'e2e.config.ts': "import base from '../../e2e.config.ts';\nexport default base;\n", 'tests/auth.setup.e2e.ts': "import '../../../lib/auth.setup.e2e.ts';\n", 'tests/試し-最初の画面.e2e.ts': "test('ログインのあとの最初の画面を開ける', () => {});\n" } };
 const file = path.join(tmp, '決定.json');
 fs.writeFileSync(file, JSON.stringify(decision));
-const run = (args, env = {}) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, ...env } });
+const run = (args, env = {}) => spawnSync(process.execPath, [script, table, 'run-other-config-trial', ...args], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, ...env } });
 
 test('試しの結果の題名と、伏せて読んだ report.json を出し、試しが落ちても 0', { skip: AJV_SKIP }, () => {
   const r = run([e2e, file], { FAKE_NPM_EXIT: '1' });
@@ -75,12 +78,12 @@ test('大きい report.json(3 MB)も、最後の行まで切れずに出し、�
   fs.mkdirSync(bigBin, { recursive: true });
   fs.writeFileSync(path.join(bigBin, 'npm'), '#!/usr/bin/env node\n');
   fs.chmodSync(path.join(bigBin, 'npm'), 0o755);
-  const r = spawnSync(process.execPath, [script, e2e, file], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: { ...process.env, PATH: `${bigBin}${path.delimiter}${process.env.PATH}` } });
+  const r = spawnSync(process.execPath, [script, table, 'run-other-config-trial', e2e, file], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: { ...process.env, PATH: `${bigBin}${path.delimiter}${process.env.PATH}` } });
   assert.equal(r.status, 0, r.stderr);
   // 長い出力が、最後の行と「伏せた行: 」の行まで届くことを確かめるため
   assert.ok(r.stdout.includes('"最後": "最後の行"') && /伏せた行: .*\n$/.test(r.stdout), `出力が途中で切れている(${r.stdout.length} 字)`);
   // 出力を流し切れるように、終了コードを process.exitCode で渡していることを確かめるため
-  assert.match(fs.readFileSync(script, 'utf8'), /process\.exitCode = 0/);
+  assert.match(fs.readFileSync(script, 'utf8'), /process\.exitCode = e\.code/);
   // 出力を途中で切る process.exit(0) の行がないことを確かめるため
-  assert.doesNotMatch(fs.readFileSync(script, 'utf8'), /^process\.exit\(0\)/m);
+  assert.doesNotMatch(fs.readFileSync(script, 'utf8'), /^\s*process\.exit\(/m);
 });

@@ -4,6 +4,7 @@
 // 読むもの: ../render-scenarios-html.js、受注の見本/シナリオ-結合.json、受注の見本/シナリオ-総合.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -11,15 +12,16 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const skill = path.join(here, '..', '..');
-const render = path.join(skill, 'scripts', 'render-scenarios-html.js');
+const render = path.join(skill, 'scripts', '../../共通/scripts/shared', 'HTMLを作る.mjs');
+const def = path.join(skill, 'assets', 'シナリオの画面.json');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'render-scenarios-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const sample = (stage) => (stage === '販売と在庫' ? path.join(here, '販売と在庫の見本', 'シナリオ-結合.json') : path.join(here, '受注の見本', `シナリオ-${stage}.json`));
-const run = (...args) => spawnSync(process.execPath, [render, ...args], { encoding: 'utf8' });
+const run = (...args) => spawnSync(process.execPath, [render, def, ...args], { encoding: 'utf8' });
 const strip = (s) => s.replace(/&amp;/g, '&');
 
 for (const stage of ['結合', '総合', '販売と在庫']) {
@@ -31,7 +33,7 @@ for (const stage of ['結合', '総合', '販売と在庫']) {
 
   test(`${stage}: HTML を書く(終了コード 0)`, { skip: AJV_SKIP }, () => { assert.equal(r.status, 0, r.stderr); assert.ok(html.startsWith('<!doctype html>')); });
 
-  test(`${stage}: 明るい表示と暗い表示の切り替えの JS(assets/skill-output-theme.js)が、</style> のあとの head の中に入る`, { skip: AJV_SKIP }, () => {
+  test(`${stage}: 明るい表示と暗い表示の切り替えの JS(../共通/assets/skill-output-theme.js)が、</style> のあとの head の中に入る`, { skip: AJV_SKIP }, () => {
     const js = fs.readFileSync(path.join(skill, 'assets', 'skill-output-theme.js'), 'utf8');
     assert.ok(html.includes('</style>\n<script>\n' + js + '\n</script></head>'));
   });

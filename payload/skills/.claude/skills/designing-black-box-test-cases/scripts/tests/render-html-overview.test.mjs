@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // 目的: テスト仕様書の画面の、表題の名前、概要とテストケースの画面の中身と並び、一覧の列、表の折り返し、資料の title、テストの種類の必須の決まりを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ../render-html.js と ../check-html.js と ../check-test-cases-json.js と ../show-report.mjs、./scenario-fixtures.js、./種類の見本/、./見本の JSON/テストケース-単体.json、../../references/テストの種類.md
+// 読むもの: ../render-html.js と ../決まり/仕様書の確かめ.sql と ../仕様書をブラウザで測る.js と ../shared/テストケース.sql と ../決まり/チャットの報告.sql、./scenario-fixtures.js、./種類の見本/、./見本の JSON/テストケース-単体.json、../../../共通/references/テストの種類.md
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
+import { argv } from './呼び方.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -12,14 +14,15 @@ import path from 'node:path';
 import test from 'node:test';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { launch, loadPlaywright } from './visual-check.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+const 確かめ = createRequire(import.meta.url)('./仕様書の確かめの呼び方.js');
 const skill = path.join(here, '..', '..');
 const require = createRequire(import.meta.url);
 const { scenarioJson, withCases } = require('./scenario-fixtures.js');
-const { validate } = require('../check-test-cases-json.js');
+const { validate } = require('./テストケースの確かめ.js');
 const script = (n) => path.join(skill, 'scripts', n);
 const node = (...a) => spawnSync(process.execPath, a, { encoding: 'utf8' });
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'render-overview-'));
@@ -41,7 +44,7 @@ function render(J, sc) {
   fs.writeFileSync(json, JSON.stringify(J));
   if (sc) fs.writeFileSync(path.join(dir, J.シナリオのファイル), JSON.stringify(sc));
   const out = path.join(dir, 'out.html');
-  const r = node(script('render-html.js'), json, out);
+  const r = node(script('../../共通/scripts/shared/HTMLを作る.mjs'), script('shared/テスト仕様書/画面.json'), json, out);
   assert.equal(r.status, 0, r.stderr);
   return { html: fs.readFileSync(out, 'utf8'), json, out };
 }
@@ -130,15 +133,15 @@ test('幅 761px 以上は表の見出しと種類の印が 1 行で、760px 以�
   await page.close();
 });
 
-test('check-html.js は、2 行になった表の見出しと、流す人向けの語を外れにする', { skip: skip || AJV_SKIP }, () => {
+test('仕様書の確かめ は、2 行になった表の見出しと、流す人向けの語を外れにする', { skip: skip || AJV_SKIP }, () => {
   const two = named(['受注', '出荷']);
   const { json, out, html } = render(two.J, two.sc);
-  const ok = node(script('check-html.js'), json, out);
+  const ok = node(...確かめ(json, out));
   assert.equal(ok.status, 0, ok.stdout + ok.stderr);
   const bad = out.replace(/\.html$/, '-bad.html');
   const two_lines = html.replace('<th class="ck">確かめること</th>', '<th class="ck">確かめること<br>(補足)</th>');
   fs.writeFileSync(bad, two_lines.replace(/(<section class="view" id="state-結合"[\s\S]*?<p class="lead">)/, '$1前の回'));
-  const r = node(script('check-html.js'), json, bad);
+  const r = node(...確かめ(json, bad));
   assert.equal(r.status, 1, r.stdout + r.stderr);
   assert.match(r.stdout, /折り返し: /);
   assert.match(r.stdout, /「前の回」がある/);
@@ -163,7 +166,7 @@ test('結合のチャットの報告は、テストケースが 0 件の種類�
   const S = scenarioJson('結合');
   fs.writeFileSync(path.join(dir, 'シナリオ-結合.json'), JSON.stringify(S));
   for (const p of S.確定した置き場) { fs.mkdirSync(path.dirname(path.join(dir, p.ファイル)), { recursive: true }); fs.writeFileSync(path.join(dir, p.ファイル), '行\n'.repeat(20)); }
-  const run = (J) => { const f = path.join(dir, 'テストケース-' + J.工程 + '.json'); fs.writeFileSync(f, JSON.stringify(J)); const r = node(script('show-report.mjs'), f, path.join(dir, 'a.html'), '問題なし', '--root', dir); assert.equal(r.status, 0, r.stderr); return r.stdout; };
+  const run = (J) => { const f = path.join(dir, 'テストケース-' + J.工程 + '.json'); fs.writeFileSync(f, JSON.stringify(J)); const r = node(...argv(path.dirname(script('render-html.js')), 'show-report.mjs', [f, path.join(dir, 'a.html'), '問題なし', '--root', dir])); assert.equal(r.status, 0, r.stderr); return r.stdout; };
   assert.match(run(withCases('結合')), /- テストケースが 0 件のテストの種類: .*シナリオテスト\(画面の業務の流れ\).*シナリオテスト\(バッチ・外部 I\/F\)/);
   assert.ok(!run(unit()).includes('0 件のテストの種類'));
 });

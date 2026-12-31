@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: scripts/check-test-cases-json.js が designing-black-box-test-cases の同じ名前のファイルと 1 字も違わないことと、テストケースの JSON を読んで準備(場所の JSON、突き合わせ、準備の検査)ができることと、元のテストケースの JSON を書き換えないことを確かめる
+// 目的: ../共通/scripts/shared/テストケース.sql が designing-black-box-test-cases の同じ名前のファイルと 1 字も違わないことと、テストケースの JSON を読んで準備(場所の JSON、突き合わせ、準備の検査)ができることと、元のテストケースの JSON を書き換えないことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の test-cases-json.mjs、check-test-cases-json.js、inspect-test-case-json.mjs、write-test-case-place.mjs、write-matching.mjs、check-e2e-setup.mjs、designing-black-box-test-cases の check-test-cases-json.js と samples/テストケース-単体.json、このスキルと designing-black-box-test-cases の references/テストケースの JSON の形.schema.json と references/テストケースの JSON の形.つながり.json
+// 読むもの: 1 つ上の test-cases-json.mjs、shared/テストケース.sql、test-data.mjs、準備の検査/、designing-black-box-test-cases の shared/テストケース.sql と samples/テストケース-単体.json、このスキルと designing-black-box-test-cases の ../共通/references/テストケースの JSON の形.schema.json と ../共通/references/テストケースの JSON の形.つながり.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -12,7 +13,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { casesTable, preconditionText, rowHaystack, tablesOf, validateCases } from '../test-cases-json.mjs';
+import スキル from '../../../共通/scripts/スキル.js';
+import { casesTable, preconditionText, rowHaystack, tablesOf, validateCases } from '../../../共通/scripts/test-cases-json.mjs';
 import { validCases } from './fixtures-json.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -24,10 +26,13 @@ const node = (script, ...a) => spawnSync(process.execPath, [path.join(scripts, s
 const sha = (p) => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 const put = (p, obj) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2)); return p; };
 
-test('check-test-cases-json.js は、designing-black-box-test-cases の同じ名前のファイルと 1 字も違わない', () => {
-  const theirs = path.join(skills, 'designing-black-box-test-cases', 'scripts', 'check-test-cases-json.js');
-  assert.ok(fs.existsSync(theirs), `${theirs} がない`);
-  assert.equal(fs.readFileSync(path.join(scripts, 'check-test-cases-json.js'), 'utf8'), fs.readFileSync(theirs, 'utf8'));
+test('shared/テストケース.sql は、designing-black-box-test-cases の同じ名前のファイルと 1 字も違わない', () => {
+  const theirs = path.join(skills, 'designing-black-box-test-cases', 'scripts', 'shared', 'テストケース.sql');
+  // 本体は 共通/ にまとまった。どちらのスキルも、自分の写しがなければ 共通/ の同じ名前の物を引く
+  const found = (p) => (fs.existsSync(p) ? p : path.join(skills, '共通', 'scripts', 'shared', 'テストケース.sql'));
+  const ours = found(path.join(scripts, 'shared', 'テストケース.sql'));
+  assert.ok(fs.existsSync(found(theirs)), `${theirs} がない`);
+  assert.equal(fs.readFileSync(ours, 'utf8'), fs.readFileSync(found(theirs), 'utf8'));
 });
 
 test('前提条件の 1 文は、役割、画面の名前と URL か仮の番号、事前のデータの内容から作る', () => {
@@ -67,15 +72,15 @@ test('JSON のテストケースを読んで、形の確かめ、場所の JSON�
   const srcPath = put(path.join(tmp, 'docs', 'テストケース-結合.json'), src);
   const before = sha(srcPath);
   // 形の確かめ(2-5)
-  let r = node('inspect-test-case-json.mjs', srcPath, app);
+  let r = node('test-data.mjs', 'inspect', srcPath, app);
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(JSON.parse(r.stdout)['行の ID'], ['TC-001', 'TC-002']);
   // 場所の JSON(4-4)
-  r = node('write-test-case-place.mjs', srcPath, e2e);
+  r = node('test-data.mjs', 'place', srcPath, e2e);
   assert.equal(r.status, 0, r.stderr);
   const place = path.join(e2e, 'cases', '結合', 'テストケースの場所.json');
   assert.equal(JSON.parse(fs.readFileSync(place, 'utf8'))['テストケースの JSON'], srcPath);
-  assert.equal(node('check-setup-json.mjs', 'place', place).status, 0);
+  assert.equal(spawnSync(process.execPath, [path.join(scripts, '../../共通/scripts/shared', '確かめる.mjs'), path.join(scripts, '..', 'references', '準備の3つのJSON.sql'), '--形', path.join(scripts, '..', 'references', 'テストケースの場所.schema.json'), '中身=' + place], { encoding: 'utf8' }).status, 0);
   // 突き合わせ(8-14)。前の写しは、行と提案が 0 件の JSON
   const prev = path.join(e2e, 'work', '.e2e', '突き合わせ-結合.前.json');
   put(prev, { 工程: '結合', 行: [], テストケースの修正の提案: [] });
@@ -86,13 +91,13 @@ test('JSON のテストケースを読んで、形の確かめ、場所の JSON�
     ],
     提案: [{ ID: 'TC-002', 元の文: '状態が出る。', 直す案: '「受付済み」と出る。', 根拠: 'docs/設計/注文.md:30' }],
   });
-  r = node('write-matching.mjs', e2e, '結合', decision, srcPath);
+  r = node('test-data.mjs', 'matching', e2e, '結合', decision, srcPath);
   assert.equal(r.status, 0, r.stderr);
   const match = path.join(e2e, 'cases', '結合', '突き合わせ.json');
-  assert.equal(node('check-setup-json.mjs', 'matching', match).status, 0);
+  assert.equal(spawnSync(process.execPath, [path.join(scripts, '../../共通/scripts/shared', '確かめる.mjs'), path.join(scripts, '..', 'references', '準備の3つのJSON.sql'), '--形', path.join(scripts, '..', 'references', '突き合わせ.schema.json'), '中身=' + match], { encoding: 'utf8' }).status, 0);
   assert.equal(JSON.parse(fs.readFileSync(match, 'utf8')).テストケースの修正の提案[0].承認, '未承認');
   // 準備の検査 6 の proposals と link と undecided は、JSON のテストケースを読んで通る
-  const check = (...a) => spawnSync(process.execPath, [path.join(scripts, 'check-e2e-setup.mjs'), e2e, ...a], { encoding: 'utf8' });
+  const check = (...a) => spawnSync(process.execPath, [...[path.join(scripts, '../../共通/scripts/shared/e2eを動かす.mjs'), path.join(scripts, '決まり/e2eを動かす.json'), 'check'], e2e, ...a], { encoding: 'utf8' });
   r = check('proposals', 'cases/結合/突き合わせ.json', 'work/.e2e/突き合わせ-結合.前.json', srcPath);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   r = check('link', srcPath, 'cases/結合/突き合わせ.json');
@@ -112,7 +117,7 @@ test('designing-black-box-test-cases の見本のテストケースの JSON(単�
   fs.mkdirSync(path.join(app, 'docs'), { recursive: true });
   fs.writeFileSync(path.join(app, 'docs', '会員登録の仕様.md'), 'docs/会員登録の仕様.md の節 1 画面定義書(1〜2 行)\n');
   spawnSync('git', ['init', '-q', app]);
-  const r = spawnSync(process.execPath, [path.join(scripts, 'inspect-test-case-json.mjs'), sample, app], { encoding: 'utf8', cwd: app });
+  const r = spawnSync(process.execPath, [path.join(scripts, 'test-data.mjs'), 'inspect', sample, app], { encoding: 'utf8', cwd: app });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(JSON.parse(r.stdout).工程, '単体');
 });
@@ -120,8 +125,8 @@ test('designing-black-box-test-cases の見本のテストケースの JSON(単�
 // 規約集 skill-writing-rule の規則「形のファイルと、確かめの道具」: 同じ JSON を読み書きするスキルは、同じ中身の形のファイルとつながりの一覧を持つ
 for (const rel of ['references/テストケースの JSON の形.schema.json', 'references/テストケースの JSON の形.つながり.json']) {
   test(`${rel} は、designing-black-box-test-cases の ${rel} と 1 字も違わない`, () => {
-    const theirs = path.join(skills, 'designing-black-box-test-cases', rel);
+    const theirs = スキル.part(path.join(skills, 'designing-black-box-test-cases', rel));
     assert.ok(fs.existsSync(theirs), `${theirs} がない`);
-    assert.ok(fs.readFileSync(path.join(scripts, '..', rel)).equals(fs.readFileSync(theirs)), `${rel} の中身が違う`);
+    assert.ok(fs.readFileSync(スキル.part(path.join(scripts, '..', rel))).equals(fs.readFileSync(theirs)), `${rel} の中身が違う`);
   });
 }

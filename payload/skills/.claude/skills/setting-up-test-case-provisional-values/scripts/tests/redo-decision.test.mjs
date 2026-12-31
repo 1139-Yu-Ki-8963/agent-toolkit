@@ -4,6 +4,8 @@
 // 読むもの: ../ のスクリプトと、make-sample-input/テストケース-単体.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
+import { argv } from './呼び方.mjs';
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -11,13 +13,13 @@ import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { AJV_SKIP } from "./ajv-skip.mjs";
+import { AJV_SKIP } from "../../../共通/scripts/tests/ajv-skip.mjs";
 
 const scripts = fileURLToPath(new URL("..", import.meta.url));
 const roots = [];
 after(() => { for (const r of roots) rmSync(r, { recursive: true, force: true }); });
 const run = (script, ...args) => {
-  const r = spawnSync("node", [join(scripts, script), ...args], { encoding: "utf8" });
+  const r = spawnSync("node", argv(scripts, script, args), { encoding: "utf8" });
   return { code: r.status, out: r.stdout, err: r.stderr };
 };
 const ok = (script, ...args) => {
@@ -97,9 +99,9 @@ test("決め直した値が、新しい版の JSON と HTML と決めた記録�
   assert.equal(valueOf(list, 4)["前の値"], "「年齢を入れてください」");
   assert.equal(valueOf(list, 4)["由来"], "今回の答え");
   assert.equal(list["決めた値"].filter((v) => v["仮の番号"] === 4).length, 1);
-  assert.match(ok("show-decisions.mjs", join(r.tmp, "決めた値の一覧.json")).out, /- 前の値: 「年齢を入れてください」\n- 新しい値: 「年齢は数字で入れてください」/);
+  assert.match(ok("../../共通/scripts/shared/書き出す.mjs", "決まり/決めた値の表示.sql", `一覧=${join(r.tmp, "決めた値の一覧.json")}`).out, /- 前の値: 「年齢を入れてください」\n- 新しい値: 「年齢は数字で入れてください」/);
   assert.match(ask(r.tmp, [4])["質問の文の一覧"][0]["質問の文"], /今回の新しい値: 「年齢は数字で入れてください」/);
-  ok("make-answer-html.mjs", r.tmp);
+  ok("../../共通/scripts/shared/HTMLを作る.mjs", join(scripts, "..", "assets", "仮の材料.json"), join(r.tmp, "仮ごとの材料の一覧.json"), join(r.tmp, "答えを見る.html"), "--yes");
   const page = readFileSync(join(r.tmp, "答えを見る.html"), "utf8");
   assert.ok(page.includes("「年齢を入れてください」") && page.includes("「年齢は数字で入れてください」"));
   const made = write(s, r.tmp);
@@ -107,7 +109,7 @@ test("決め直した値が、新しい版の JSON と HTML と決めた記録�
   const json = readFileSync(made["新しい版のパス"], "utf8");
   assert.ok(json.includes("「年齢は数字で入れてください」"));
   assert.ok(!json.includes("「年齢を入れてください」"));
-  ok("render-spec-html.mjs", made["新しい版のパス"], made["テスト仕様書の HTML のパス"]);
+  ok("../../共通/scripts/shared/順に動かす.mjs", "render-spec-html", made["新しい版のパス"], made["テスト仕様書の HTML のパス"]);
   assert.ok(readFileSync(made["テスト仕様書の HTML のパス"], "utf8").includes("「年齢は数字で入れてください」"));
   // 決めた記録は足すだけで、前の行は変わらない
   const records = read(s.record)["決めた記録"];

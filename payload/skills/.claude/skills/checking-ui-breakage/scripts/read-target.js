@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 対象のファイルを集め、読み込み先をたどり、準備の一式を探し、AI に聞く 3 種類の問い(Q1、Q2、Q3)を作り、答えから点検の道を決める。 対象の集め(--collect)は step 3-1 が実行し、答えの決め(--decide)は decide-target.js が子のプロセスで実行する。どちらも同じ対象のファイルの読み方(構文の読みと準備の一式の見分け)を共有するので、1 本で受け持つ。
 // 引数: --collect --tmp <一時フォルダ> [--cwd <作業フォルダ>] か、--decide --tmp <一時フォルダ> [--cwd <作業フォルダ>]
-// 読むもの: <一時フォルダ> の confirmed-request.json、target-answers.json、target-fix.json と、対象のファイルと読み込み先、準備の一式、assets/e2e-layout.json の legacy
+// 読むもの: <一時フォルダ> の confirmed-request.json、target-answers.json、target-fix.json と、対象のファイルと読み込み先、準備の一式、../共通/assets/e2e-layout.json の legacy
 // 書くもの: <一時フォルダ> の target-scan.json、target-questions.json、target.json
 // 終了コード: 0 は正常か、--decide の直せる外れ(「外れ:」の行)か、進展がない(「進展なし:」の行)か、調べて合わせるへの回し(「回す: 調べて合わせる」の行)、2 は中止(標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行)か呼び出しの誤り、6 は決まらない
 // 使い方:
@@ -10,7 +10,7 @@
 //     入口、パッケージの名前、API の候補、API の呼び出しの部品(api.members.list(...) の先)の道筋の文字、準備の一式、ログインの状態のファイルを調べて、<一時フォルダ>/target-scan.json と <一時フォルダ>/target-questions.json を書く。
 //   node read-target.js --decide --tmp <一時フォルダ> [--root <作業フォルダ>]
 //     <一時フォルダ>/target-answers.json(実行者が target-questions.json の問いに書いた答え)を確かめ、点検の道、ふだんのデータのファイル、部品の名前などを決めて、<一時フォルダ>/target.json を書く。
-// 入力: confirmed-request.json(read-request.js が書く形。項目 target、writeTo、devUrl、range。「ない」と「なし」は、依頼の文にないこと。range が「点検用のデータと切り替えだけ」のとき、作る範囲はそれ)。
+// 入力: confirmed-request.json(決まり/read-request.sql が書く形。項目 target、writeTo、devUrl、range。「ない」と「なし」は、依頼の文にないこと。range が「点検用のデータと切り替えだけ」のとき、作る範囲はそれ)。
 //   target-answers.json の形: { "answers": [ { "id": "q1-1", "answer": "はい"|"いいえ"|"決まらない", "evidence": { "file", "line", "quote" } } ] }
 //   「はい」の答えは evidence(ファイル、行、その行の文字そのまま 4 文字以上)を持つ。問いの id は target-questions.json の questions の id。
 // 出力: 標準出力に書いたファイルの名前か、外れた所(`外れ: <JSON の道>: <理由>`)か、中止の 3 行(理由、ユーザーが次にすること、中止までの成果物)。
@@ -23,14 +23,19 @@
 //   調べて合わせるに回す(アプリの作りの違いで、サーバー側のスクリプトを見つけられないときか、target-fix.json が確かめに外れたとき。「回す: 調べて合わせる」と「理由:」の行と、外れの行を出す。target.json を書かない)、
 //   2 は中止(中止の 3 行を標準出力に出す)か呼び出しの誤り、6 は答えに「決まらない」がある(「決まらない: <場所>」を出す)。
 'use strict';
+const スキル = require('../../共通/scripts/スキル.js');
 const fs = require('fs');
 const path = require('path');
 const cp = require('child_process');
 
 
 // ツールは scripts/tool.js(parse5 と es-module-lexer を、入れた版で読む)から受け取る。
-const { parse5: loadParse5, lexer: loadLexer } = require('./tool.js');
-const { e2ePath } = require('./e2e-path.js');
+const { parse5: loadParse5, lexer: loadLexer, NEXT_TOOL } = require('./tool.js');
+require('../../共通/scripts/スキル.js').needSql(); // require() で ESM を読めない版の Node.js では、理由を出して止まる
+const { e2ePath } = require('../../共通/scripts/e2e-layout.mjs');
+const { judgeSync, 字を替える } = require('../../共通/scripts/shared/確かめる.mjs');
+const { 止まる文 } = require('../../共通/scripts/shared/止まる文.mjs');
+const { 正規表現に逃がす } = require('../../共通/scripts/shared/決まった値.mjs');
 
 class Abort extends Error {
   constructor(reason, next) { super(reason); this.reason = reason; this.next = next; }
@@ -56,9 +61,6 @@ const TEMPLATE_EXT = new Set(['.html', '.htm', '.ejs', '.erb', '.php', '.jsp', '
 const SERVER_EXT = new Set(['.py', '.rb', '.php', '.js', '.mjs', '.cjs', '.ts', '.go', '.java', '.cs', '.kt', '.rs', '.ex', '.exs', '.pl', '.scala', '.groovy', '.swift']);
 const IMPORT_EXTS = ['.js', '.mjs', '.ts', '.jsx', '.tsx', '.json'];
 const RESIDUE_WORDS = ['worstCasePick', 'worst-case-switch', '.worst-case.'];
-const DB_FUNCS = ['insertRows', 'selectRows', 'countWhere', 'listColumns', 'updateRows', 'deleteRows'];
-// 準備の一式の中に、前の実行が追加した点検用の関数の名前が残っていることを見つけるため。
-const DB_LEFTOVER_WORDS = /worstCaseMark|insertWorstCaseRows|removeWorstCaseRows|countLeftoverWorstCaseRows|countWorstCaseTables|\bworstCase\b/;
 
 const posix = (p) => p.split(path.sep).join('/');
 
@@ -84,22 +86,32 @@ function usageError(msg) {
 
 // ---- 入力の読み取り ----
 function readJson(p, what) {
-  try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { process.stderr.write(`失敗: ${what} を読めない(${p}: ${e.message})\n`); process.exit(2); }
+  try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) {
+    // SQL を通すと変わる字があるので、理由の {0}、{1}、{2} は、ここで字に替える
+    const bad = judgeSync({ rules: path.join(__dirname, '決まり/check-target-files.sql'), inputs: { 材: { 中身: { JSONを読めない: true } } } }).問題[0];
+    process.stderr.write(bad.理由.replace(/\{(\d)\}/g, (_, n) => [what, p, e.message][n]) + '\n');
+    process.exit(bad.終了);
+  }
 }
-function pick(obj, names) {
+function valueOf(obj, names) {
   for (const n of names) {
     if (obj && Object.prototype.hasOwnProperty.call(obj, n)) {
-      let v = obj[n];
-      if (v && typeof v === 'object' && 'value' in v) v = v.value;
-      if (v === null || v === undefined || v === 'ない' || v === 'なし' || v === '') return null;
-      return v;
+      const v = obj[n];
+      return v && typeof v === 'object' && 'value' in v ? v.value : v;
     }
   }
-  return null;
+  return undefined;
+}
+function pick(obj, names) {
+  const v = valueOf(obj, names);
+  return v === undefined || v === 'ない' || v === 'なし' || v === '' ? null : v;
 }
 function readRequest(p) {
   const r = readJson(p, 'confirmed-request.json');
-  return {
+  // 対象があるかは、決まり 決まり/check-target-files.sql が決めるので、値の型と字をそのまま渡す
+  const v = valueOf(r, ['target']);
+  const 対象 = { 対象の型: v === null ? 'null' : typeof v, 対象の字: typeof v === 'object' ? '' : String(v) };
+  const request = {
     targetPath: pick(r, ['target']),
     devUrl: pick(r, ['devUrl']),
     writePath: pick(r, ['writeTo']),
@@ -108,6 +120,7 @@ function readRequest(p) {
     width: Number.isInteger(r.normalWidth) ? r.normalWidth : null,
     maxWidth: Number.isInteger(r.wideWidth) ? r.wideWidth : null,
   };
+  return { request, 対象 };
 }
 
 // ---- ファイルの操作 ----
@@ -177,7 +190,11 @@ function splitFile(rel, text, parse5) {
       const t = (n.childNodes || []).find((c) => c.nodeName === '#text');
       if (!t) return;
       if (type === 'importmap') {
-        try { const m = JSON.parse(t.value); for (const k of Object.keys(m.imports || {})) out.importmap.push(k); } catch (e) { /* 読めない importmap は無視する */ }
+        try { const m = JSON.parse(t.value); for (const k of Object.keys(m.imports || {})) out.importmap.push(k); } catch (e) {
+          // 無視して通すかは、決まり 決まり/check-target-files.sql が決める
+          const { sent } = forSql({ ファイル: rel, 行: line, importmapの誤り: e.message });
+          if (!judgeSync({ rules: path.join(__dirname, '決まり/check-target-files.sql'), inputs: { 材: { 中身: sent } } }).出す物.無視) throw e;
+        }
         return;
       }
       if (type === '' || type === 'module' || type === 'text/javascript' || type === 'application/javascript') out.chunks.push({ code: t.value, startLine: t.sourceCodeLocation ? t.sourceCodeLocation.startLine : line });
@@ -634,37 +651,19 @@ function sqlUsesTable(text, tables) {
   return false;
 }
 
-// 調べて合わせるサブエージェントが書いた <一時フォルダ>/target-fix.json の serverScripts を確かめ、サーバー側のスクリプトのパス(作業フォルダからの相対)の一覧を返す。ファイルがないときは null を返す。
-// 根拠は、探す範囲の下の、サーバーの言語のファイル(画面のファイルと、画面が読み込むファイルと、準備の一式のフォルダの下と、パスに auth、seed、secret、credential、password を含むファイルを除く)の、その行の文字そのまま(4 文字以上)とする。外れたときは、外れの行を持って、調べて合わせるに回す。
-function fixedServerScripts(args, searchAbs, kitAbs, screenSet) {
+// 調べて合わせるサブエージェントが書いた <一時フォルダ>/target-fix.json の serverScripts を確かめ、サーバー側のスクリプトのパス(作業フォルダからの相対)の一覧を返す。ファイルがないときは、調べて合わせるに回す。
+// 根拠は、探す範囲の下の、サーバーの言語のファイルの、その行の文字そのまま(4 文字以上)とし、決まり 決まり/check-server-scripts.sql が確かめる。外れたときは、外れの行を持って、調べて合わせるに回す。
+function fixedServerScripts(args, searchAbs, kitAbs, screenSet, target) {
   const file = path.join(args.tmp, 'target-fix.json');
-  if (!isFile(file)) return null;
-  const root = args.root;
-  const data = readJson(file, 'target-fix.json');
-  const list = data && Array.isArray(data.serverScripts) ? data.serverScripts : null;
-  const errs = [];
-  const out = [];
-  if (!list || list.length === 0) errs.push('外れ: target-fix.json の serverScripts: 1 つ以上の配列でない');
-  (list || []).forEach((ev, i) => {
-    const at = `target-fix.json の serverScripts[${i}]`;
-    if (!ev || typeof ev.file !== 'string' || !Number.isInteger(ev.line) || ev.line < 1 || typeof ev.quote !== 'string') { errs.push(`外れ: ${at}: file、line(1 以上の整数)、quote の形でない`); return; }
-    if ([...ev.quote].length < 4) { errs.push(`外れ: ${at}.quote: 4 文字未満`); return; }
-    const abs = path.resolve(root, ev.file);
-    const inSearch = posix(path.relative(searchAbs, abs));
-    // 準備の一式のフォルダの下かは、リンクの道で書いたパスも見分けるため、実体のパスで比べる。
-    const absReal = realOf(abs), kitReal = realOf(kitAbs);
-    if (inSearch.startsWith('..') || path.isAbsolute(inSearch) || absReal === kitReal || absReal.startsWith(kitReal + path.sep)) { errs.push(`外れ: ${at}.file: ${ev.file} が、サーバーのコードを探す範囲の下にないか、準備の一式のフォルダの下にある`); return; }
-    if (!SERVER_EXT.has(path.extname(abs).toLowerCase()) || screenSet.has(abs)) { errs.push(`外れ: ${at}.file: ${ev.file} が、サーバーの言語のファイルでないか、画面のファイルか画面が読み込むファイル`); return; }
-    if (SECRET_PATH.test(inSearch)) { errs.push(`外れ: ${at}.file: ${ev.file} のパスが、auth、seed、secret、credential、password のどれかを含む`); return; }
-    let lines;
-    try { lines = fs.readFileSync(abs, 'utf8').split('\n'); } catch (e) { errs.push(`外れ: ${at}.file: ${ev.file} を読めない`); return; }
-    if (ev.line > lines.length) { errs.push(`外れ: ${at}.line: ${ev.file} は ${lines.length} 行しかない`); return; }
-    // 行末の CR を外して、根拠がそのファイルのその行の文字そのままであることを確かめるため。
-    if (!lines[ev.line - 1].replace(/\r$/, '').includes(ev.quote)) { errs.push(`外れ: ${at}.quote: ${ev.file}:${ev.line} の行にその文字がない`); return; }
-    out.push(posix(path.relative(root, abs)));
-  });
-  if (errs.length > 0) route('調べて合わせるサブエージェントが書いた target-fix.json が、確かめに外れた。', errs);
-  return [...new Set(out)];
+  // ファイルがないときは記入を空の配列にし、調べて合わせるに回すかを決まりが決める。
+  const 記入 = isFile(file) ? [readJson(file, 'target-fix.json')] : [];
+  const { sent, back } = forSql(target);
+  const inputs = { 作業フォルダ: { 値: path.resolve(args.root) }, 探す範囲: { 値: searchAbs }, 一式: { 値: kitAbs }, 対象: { 値: sent } };
+  const r = judgeSync({ rules: path.join(__dirname, '決まり/check-server-scripts.sql'), base: args.root, inputs, made: { 記入, 画面: [...screenSet] } });
+  // 終了 0 の行は、記入がないときの回し
+  if (r.問題[0]?.終了 === 0) route(back(r.問題[0].理由));
+  if (r.問題.length > 0) route('調べて合わせるサブエージェントが書いた target-fix.json が、確かめに外れた。', r.問題.map((p) => p.理由));
+  return [...new Set(r.出す物.道.map((p) => posix(path.relative(args.root, p))))];
 }
 
 // ---- 準備の一式 ----
@@ -696,10 +695,10 @@ function testsDirsOf(cfg) {
   });
   return [...new Set(dirs)];
 }
-// 前の形から新しい形へ移す表。e2e/ の決まりの定義 assets/e2e-layout.json(scripts/e2e-layout.mjs が読むのと同じファイル)の legacy を読む。
+// 前の形から新しい形へ移す表。e2e/ の決まりの定義 ../共通/assets/e2e-layout.json(../共通/scripts/e2e-layout.mjs が読むのと同じファイル)の legacy を読む。
 // このスクリプトは CommonJS で、ほかの関数が同期で呼ぶので、ES モジュールの e2e-layout.mjs を import せず、同じ JSON を require で読む。
 function legacyTable() {
-  return require('../assets/e2e-layout.json').legacy;
+  return require(require('../../共通/scripts/スキル.js').part(require('node:path').join(__dirname, '../assets/e2e-layout.json'))).legacy;
 }
 // 前の形の一式に実際にあるファイルとフォルダを、legacy の表の行に当て、移す手順 [{ from, to }] を作る。<工程> などの置き換えは、当たった字を to に入れる。
 // <補助の設定ファイル> の行は、直下のファイルのうち、直下に置ける 4 つのファイルと、ほかの行に当たるファイルを除いたものに当てる。
@@ -713,7 +712,7 @@ function migrateSteps(dir) {
   for (const r of rows) {
     if (r.from === '<補助の設定ファイル>') continue;
     // 山括弧の穴を 1 区切りの名前に、そのほかの字を逃がした文字に置き換え、表の行の形を正規表現にするため。
-    const re = new RegExp('^' + r.from.split(/(<[^>]+>)/).map((s) => (/^<[^>]+>$/.test(s) ? '([^/]+)' : s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('') + '$');
+    const re = new RegExp('^' + r.from.split(/(<[^>]+>)/).map((s) => (/^<[^>]+>$/.test(s) ? '([^/]+)' : 正規表現に逃がす(s))).join('') + '$');
     // 山括弧の穴を、置き換えの先に名前を写す順に集めるため。
     const holes = r.from.match(/<[^>]+>/g) || [];
     for (const h of here) {
@@ -736,25 +735,9 @@ function inspectKit(configAbs, root) {
   const rel = (p) => posix(path.relative(root, p));
   const layout = kitLayout(dir);
   const P = KIT_PATHS[layout];
-  const missing = [];
-  const readSafe = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch (e) { return null; } };
-  const cfg = readSafe(configAbs);
-  // 設定のファイルが defineConfig を持つかで、設定のファイルの有無を確かめるため。
-  if (!cfg || !/\bdefineConfig\s*\(/.test(cfg)) missing.push('設定のファイル(e2e.config.ts の defineConfig)');
-  if (!isFile(path.join(dir, P.run))) missing.push(`e2e を呼ぶスクリプト(${P.run})`);
-  let db = null; try { db = JSON.parse(readSafe(path.join(dir, P.info))).categories['データ'].db; } catch (e) { db = null; }
-  // 空の字と「なし」は、値がないことを表すため。
-  if (!db || !db.kind || typeof db.kind.value !== 'string' || ['', 'なし'].includes(db.kind.value.trim())) missing.push(`準備情報(${P.info} の \`データ.db\`)`);
-  const auth = readSafe(path.join(dir, P.auth));
-  // ログインの状態を本当に保存する setup かを、呼び出しの形で見分けるため。
-  if (!auth || !/session\.save\(/.test(auth)) missing.push(`ログインの状態を保存する setup(${P.auth} の session.save)`);
-  // 点検のテストが userFor でログインの状態の名前を引くため。
-  if (P.users && !/\buserFor\b/.test(readSafe(path.join(dir, P.users)) || '')) missing.push(`利用者を役割で引く部品(${P.users} の userFor)`);
-  const data = readSafe(path.join(dir, P.data));
-  // lib/data.ts は、準備のスキルが作り直すか(4 つの DB)、プロジェクトが書く(ほかの DB)。どちらでも、ファイルの中に 6 つの関数を書き出していればよい。
-  // 前の形の印(CRUD_BEGIN と CRUD_END)の間に書いた一式も、同じ見方で当たる。
-  const crudOk = Boolean(data) && DB_FUNCS.every((f) => new RegExp(`export\\s+(async\\s+)?function\\s+${f}\\s*\\(`).test(data));
-  if (!crudOk) missing.push(`汎用の DB の操作の 6 つの関数(${P.data} の insertRows、selectRows、countWhere、listColumns、updateRows、deleteRows)`);
+  let cfg = null;
+  try { cfg = fs.readFileSync(configAbs, 'utf8'); } catch (e) { /* 決まりが、足りない部品に挙げる */ }
+  const missing = judgeSync({ rules: path.join(__dirname, '決まり/check-kit-parts.sql'), inputs: { 一式: { 値: dir }, 設定: { 値: configAbs } }, made: { 置き場: P } }).出す物.足りない;
   return {
     dir: rel(dir) || '.',
     config: rel(configAbs),
@@ -889,10 +872,21 @@ function evalConst(id, fileAbs, seen) {
 }
 
 // ---- 集める ----
+// SQL を通すと、NUL と片方だけのサロゲートは字が変わる。材料にない私用領域の字に替えた写し(sent)と、返った字を戻す関数(back)を返す。
+function forSql(材) {
+  const { 替える, 戻す } = 字を替える(材);
+  return { sent: 替える(材), back: 戻す };
+}
+// 集める前と後の中止は、決まり 決まり/check-target-files.sql が決める。
+function stopTargetFiles(材) {
+  const { sent, back } = forSql(材);
+  const stop = judgeSync({ rules: path.join(__dirname, '決まり/check-target-files.sql'), inputs: { 材: { 中身: sent } } }).問題[0];
+  if (stop) abort(back(stop.理由), stop.直し方);
+}
 async function collect(args) {
   const root = args.root;
-  const request = readRequest(args.request);
-  if (!request.targetPath) abort('<対象のパス> を読めない。', '確かめる部品か画面のパスを書く(パスを確かめてから、もう一度実行する)。');
+  const { request, 対象 } = readRequest(args.request);
+  stopTargetFiles(対象);
   const lexerMod = await loadLexer();
   const parse5 = await loadParse5();
   const rel = (p) => posix(path.relative(root, p));
@@ -920,14 +914,13 @@ async function collect(args) {
     walkT(targetAbs);
     targetFilesAbs = all;
   }
-  if (targetFilesAbs.length > MAX_FILES) abort(`集めたファイルが ${targetFilesAbs.length} 件あり、上限の ${MAX_FILES} 件を超える。`, '確かめる部品か画面のファイルを 1 つに絞ったパスを書いて、もう一度実行する。');
-  if (targetFilesAbs.length === 0) abort(`${request.targetPath} を読めない。`, '確かめる部品か画面のパスを書く(パスを確かめてから、もう一度実行する)。');
+  stopTargetFiles({ 件数: targetFilesAbs.length, 上限: MAX_FILES, 対象: String(request.targetPath) });
   const texts = new Map();
   const unreadable = [];
   for (const f of targetFilesAbs) {
     try { texts.set(f, fs.readFileSync(f, 'utf8')); } catch (e) { unreadable.push(rel(f)); }
   }
-  if (unreadable.length > 0) abort(`${unreadable.join('、')} を読めない。`, 'そのファイルの権限を確かめてから、もう一度実行する。');
+  stopTargetFiles({ 読めない: unreadable });
 
   const targetDirAbs = isDir(targetAbs) ? targetAbs : path.dirname(targetAbs);
   const { projectDir: projectAbs, repoRoot } = findProject(targetDirAbs, root);
@@ -1073,49 +1066,6 @@ async function collect(args) {
   process.stdout.write(`書いた: target-scan.json(対象のファイル ${scan.targetFiles.length} 件、読み込み先 ${scan.tracedFiles.length} 件)、target-questions.json(問い ${questions.length} 件)\n`);
 }
 
-// ---- 答えの確かめ ----
-function checkAnswers(args, questions, data) {
-  const errs = [];
-  const root = args.root;
-  const list = Array.isArray(data && data.answers) ? data.answers : null;
-  if (!list) { errs.push('外れ: answers: 配列でない'); return { errs, undecided: [] }; }
-  const byId = new Map();
-  list.forEach((a, i) => {
-    if (!a || typeof a.id !== 'string') { errs.push(`外れ: answers[${i}].id: 文字でない`); return; }
-    if (byId.has(a.id)) errs.push(`外れ: answers[${i}].id: ${a.id} が 2 回ある`);
-    byId.set(a.id, { a, i });
-  });
-  const qids = new Set(questions.map((q) => q.id));
-  for (const [id, { i }] of byId) if (!qids.has(id)) errs.push(`外れ: answers[${i}].id: 問い ${id} はない`);
-  const undecided = [];
-  for (const q of questions) {
-    const rec = byId.get(q.id);
-    if (!rec) { errs.push(`外れ: answers: 問い ${q.id} の答えがない`); continue; }
-    const { a, i } = rec;
-    if (!['はい', 'いいえ', '決まらない'].includes(a.answer)) { errs.push(`外れ: answers[${i}].answer: はい、いいえ、決まらない のどれでもない`); continue; }
-    if (a.answer === '決まらない') { undecided.push(q.id + (q.file ? `(${q.file}${q.line ? ':' + q.line : ''})` : '')); continue; }
-    if (a.answer === 'はい' || (a.evidence !== undefined && a.evidence !== null)) {
-      const ev = a.evidence;
-      if (!ev || typeof ev !== 'object') { errs.push(`外れ: answers[${i}].evidence: 根拠がない`); continue; }
-      if (typeof ev.file !== 'string' || !Number.isInteger(ev.line) || ev.line < 1 || typeof ev.quote !== 'string') { errs.push(`外れ: answers[${i}].evidence: file、line(1 以上の整数)、quote の形でない`); continue; }
-      if ([...ev.quote].length < 4) { errs.push(`外れ: answers[${i}].evidence.quote: 4 文字未満`); continue; }
-      let lines;
-      try { lines = fs.readFileSync(path.resolve(root, ev.file), 'utf8').split('\n'); } catch (e) { errs.push(`外れ: answers[${i}].evidence.file: ${ev.file} を読めない`); continue; }
-      if (ev.line > lines.length) { errs.push(`外れ: answers[${i}].evidence.line: ${ev.file} は ${lines.length} 行しかない`); continue; }
-      // 行末の CR を外して、根拠が実際の行にあることを確かめるため。
-      if (!lines[ev.line - 1].replace(/\r$/, '').includes(ev.quote)) errs.push(`外れ: answers[${i}].evidence.quote: ${ev.file}:${ev.line} の行にその文字がない`);
-    }
-  }
-  return { errs, undecided };
-}
-// facts.js(別の担当)があれば、形と根拠の確かめを facts.js に任せる。ないときは、この中の確かめだけで進む。
-function verifyWithFacts(args, answersPath) {
-  const facts = path.join(__dirname, 'facts.js');
-  if (!isFile(facts)) return { used: false };
-  const r = cp.spawnSync(process.execPath, [facts, 'target-answers', answersPath, '--tmp', args.tmp], { encoding: 'utf8', cwd: args.root });
-  return { used: true, status: r.status, stdout: r.stdout || '', stderr: r.stderr || '' };
-}
-
 // ---- 測る設定の引数(measure-breaks.js --config-from が読む値。絶対パスは / 区切り) ----
 function measureFields(out, scan, req, root) {
   const abs = (p) => posix(path.resolve(root, p));
@@ -1133,7 +1083,6 @@ function measureFields(out, scan, req, root) {
     // 拡張子 .html と .htm のファイルを、測るページとして選ぶため。
     const isHtml = (f) => /\.html?$/i.test(f);
     const page = (targetIsFile && isHtml(scan.targetFiles[0]) ? [scan.targetFiles[0]] : [...out.entryFiles.filter(isHtml), ...scan.targetFiles.filter(isHtml)])[0];
-    if (!page && !req.dataOnly) abort('測るページを決められない。', '開発サーバーを起動して、その URL を依頼の文に添えて、もう一度実行する。');
     if (page) {
       const proj = path.resolve(root, scan.projectDir);
       const pa = path.resolve(root, page);
@@ -1155,20 +1104,17 @@ function decide(args) {
   const scan = readJson(path.join(args.tmp, 'target-scan.json'), 'target-scan.json');
   const qdoc = readJson(path.join(args.tmp, 'target-questions.json'), 'target-questions.json');
   const answersPath = path.join(args.tmp, 'target-answers.json');
-  // 直せる外れは、終了コード 0 と「外れ:」の行で返す(確かめの step が、その行で答えを決める step へ戻るため)。
-  if (!isFile(answersPath)) { process.stdout.write('外れ: target-answers.json: ファイルがない\n'); process.exit(0); }
+  // 答えのファイルがないときの行と終了コードは、決まり 決まり/check-answers-file.sql が決める。
+  const missing = judgeSync({ rules: path.join(__dirname, '決まり/check-answers-file.sql'), inputs: { ある: { 値: isFile(answersPath) ? '1' : '' } } }).問題[0];
+  if (missing) { process.stdout.write(`${missing.理由}\n`); process.exit(missing.終了); }
   const data = readJson(answersPath, 'target-answers.json');
-  const f = verifyWithFacts(args, answersPath);
-  // facts.js の直せる外れ(1)と、2 回直しても外れた(6 と「止まる:」の行)は、終了コード 0 と頭の語の行(「外れ:」、「進展なし:」)で返す。決まらない(6 と「決まらない:」の行)と呼び出しの誤りは、そのまま返す。
-  if (f.used && f.status !== 0) {
-    // facts.js の「止まる: 」の行は、答えを直して続けられるので、この段の「進展なし: 」に読み替えるため。
-    const soft = f.status === 1 || (f.status === 6 && /^止まる: /m.test(f.stdout));
-    process.stdout.write(soft ? f.stdout.replace(/^止まる: /mg, '進展なし: ') : f.stdout); process.stderr.write(f.stderr);
-    process.exit(soft ? 0 : f.status === null ? 2 : f.status);
+  // 形、問いの id、根拠の行、決まらないは、決まり/check-facts.sql だけが確かめる
+  const f = cp.spawnSync(process.execPath, [path.join(__dirname, '../../共通/scripts/shared/書き出す.mjs'), path.join(__dirname, '決まり/check-facts.sql'), '種類:=target-answers', '段:=decide', `記入:=${answersPath}`, `tmp:=${args.tmp}`], { encoding: 'utf8', cwd: args.root });
+  // 合格は何も出さない。行があるか、終了コードが 0 でないときは、決まり/check-facts.sql が決めた行と終了コードを返して終わる
+  if (f.status !== 0 || f.stdout) {
+    process.stdout.write(f.stdout || ''); process.stderr.write(f.stderr || '');
+    process.exit(f.status === null ? 2 : f.status);
   }
-  const { errs, undecided } = checkAnswers(args, qdoc.questions, data);
-  if (errs.length > 0) { process.stdout.write(errs.join('\n') + '\n'); process.exit(0); }
-  if (undecided.length > 0) { process.stdout.write(`決まらない: ${undecided.join('、')}\n`); process.exit(6); }
   const ans = new Map(data.answers.map((a) => [a.id, a.answer]));
   const yes = (id) => ans.get(id) === 'はい';
   const root = args.root;
@@ -1183,19 +1129,15 @@ function decide(args) {
   const dataFiles = dataFilesAll.filter((fl) => !targetSet.has(fl));
   const targetHasData = dataFilesAll.some((fl) => targetSet.has(fl));
 
-  // 前の実行の残り。
-  const residueHit = scan.residue.filter((fl) => targetSet.has(fl) || dataFilesAll.includes(fl));
-  if (residueHit.length > 0) abort(`${residueHit.join('、')} に、前の実行の切り替えか、点検用のデータの読み込みが残っている。`, '直しを確かめるときは、前の点検が書いた「<部品の名前>.崩れの指摘の一覧.json」のパスを書いて、調べ直しを頼む。はじめから点検するときは、前の実行が書き換えた箇所を元に戻し、前の実行が写した `worst-case-switch.js` と前の実行が書いた点検用のデータのファイルを消してから、もう一度実行する。');
-  if (dataFiles.length >= 2) abort(`ふだんのデータのファイルが 2 つ以上ある(${dataFiles.join('、')})。`, '点検する画面が読むふだんのデータのファイルを 1 つにしてから、もう一度実行する。');
+  // 中止にする入力の外れは、決まり 決まり/check-target-stops.sql が判定の順に挙げ、先頭の 1 件で中止する。
+  const kitOne = scan.kit.configs.length === 1 && scan.kit.items ? scan.kit.items : null;
+  const kitFiles = kitOne ? walk(path.resolve(root, kitOne.dir), new Set(['node_modules', '.git'])).map((fl) => posix(path.relative(path.resolve(root, kitOne.dir), fl))) : [];
+  const stop = judgeSync({ rules: path.join(__dirname, '決まり/check-target-stops.sql'), base: root, inputs: { tmp: { 値: path.resolve(args.tmp) } }, made: { 一式のファイル: kitFiles } }).問題[0];
+  if (stop) abort(stop.理由, stop.直し方);
 
   // 切り替えを置く場所の候補を、名前の順の一覧にするため。
   const entriesOf = (df) => [...new Set(scan.edges.filter((e) => e.status === 'resolved' && e.to.includes(df)).map((e) => e.from))].sort();
-  // 末尾の一致が 2 つ以上ある読み込み先は、置く場所が決まらないため。
-  const suffixMulti = scan.edges.filter((e) => e.suffixMatches >= 2);
   const entries = dataFiles.length === 1 ? entriesOf(dataFiles[0]) : [];
-  if (entries.length >= 2) abort(`${entries.join('、')} が 2 つ以上あり、切り替えを置く場所を 1 つに決められない。`, '入口か公開用のフォルダの読み込み先を 1 つにしてから、もう一度実行する。');
-  // 中止の文面に挙げるファイルの順を一定にするため。
-  if (suffixMulti.length > 0) abort(`${[...new Set(suffixMulti.flatMap((e) => e.to))].sort().join('、')} が 2 つ以上あり、切り替えを置く場所を 1 つに決められない。`, '入口か公開用のフォルダの読み込み先を 1 つにしてから、もう一度実行する。');
 
   const out = {
     version: 1,
@@ -1205,7 +1147,6 @@ function decide(args) {
     targetFiles: scan.targetFiles, tracedFiles: scan.tracedFiles, serverTemplateFiles: [...q2yes].sort(), serverCode: [], packages: scan.packages,
   };
   // 崩れのレポートは、依頼で聞かずに e2e/ の reports/ に書く。一式が 1 つ見つかったとき(道がブラウザ側か API でも)はその一式の reports/、ないときは <リポジトリのいちばん上か、ないときはプロジェクトのフォルダ>/e2e/reports とする。
-  const kitOne = scan.kit.configs.length === 1 && scan.kit.items ? scan.kit.items : null;
   // フォルダのパスを、後ろの区切りの字のない形にそろえるため。
   out.reportsDir = posix(e2ePath(kitOne ? kitOne.dir : path.join(scan.repoRoot || scan.projectDir, 'e2e'), 'reports/').replace(/\/$/, ''));
   if (kitOne) { out.kitLayout = kitOne.layout; out.kitMigrate = kitOne.migrate; }
@@ -1224,46 +1165,25 @@ function decide(args) {
     out.dataVar = first && !/\.json$/i.test(first.file) ? first.name : null;
   }
   if (dataFiles.length === 1) {
-    if (entries.length === 0) abort(`${req.targetPath} に、切り替えを置く場所を決められない。`, 'ふだんのデータを読み込む箇所か、ふだんのデータを持つ部品のパスを確かめてから、もう一度実行する。');
     out.dataFile = dataFiles[0]; out.project = 'プロジェクトがある'; out.entryFiles = entries;
   } else if (targetHasData) {
     out.project = 'プロジェクトがない';
   }
   const browserSide = out.project !== null;
   if (browserSide) {
-    if (!req.dataOnly && !req.devUrl && scan.packages.length > 0) abort(`${req.targetPath} は、パッケージの名前で ${scan.packages.join('、')} を import するので、開発サーバーがないと画面を開いて測れない。`, '開発サーバーを起動して、その URL を依頼の文に添えて、もう一度実行する。');
     out.route = 'ブラウザ側';
     return finish();
   }
 
   // 値がブラウザ側にない画面。
-  const unresolved = scan.edges.filter((e) => e.status === 'unresolved');
   const kitInfo = scan.kit;
-  const kitComplete = kitInfo.configs.length === 1 && kitInfo.items && kitInfo.items.missing.length === 0;
-  // API のパスの一覧を名前の順にそろえ、1 つに決まるかを見るため。
-  const apiPaths = [...new Set(scan.apiCandidates.map((a) => a.path))].sort();
-  const apiCond = !!req.devUrl && apiPaths.length > 0;
-  if (unresolved.length > 0 && q2yes.size === 0 && !kitComplete && !apiCond) {
-    const names = [...new Set(unresolved.map((e) => e.spec))];
-    const searched = [...new Set(unresolved.flatMap((e) => e.searched))];
-    abort(`${names.join('、')} を見つけられない(探したパス: ${searched.join('、')})。`, `${searched.join('、')} に、そのファイルを置くか写してから、もう一度実行する。`);
-  }
-  if (kitComplete) {
-    out.route = 'DB';
-  } else if (apiCond) {
-    out.route = 'API';
-  } else {
-    if (kitInfo.configs.length !== 1) abort(`設定のファイル e2e.config.ts が ${kitInfo.configs.length} 個あり、一式のフォルダを 1 つに決められない。`, '一式のフォルダを依頼の文に書いてから、もう一度実行する。');
-    abort(`${req.targetPath} の画面の値がブラウザ側のファイルになく、テスト用の DB に行を入れる E2E のテストの準備の一式のうち、${kitInfo.items.missing.join('、')} がなく、開発サーバーの API から行を取る画面でもない。`, `${kitInfo.items.missing.join('、')} をプロジェクトに用意するか、開発サーバーの URL を依頼の文に添えるか、ふだんのデータをファイルで持つ画面のパスを確かめてから、もう一度実行する。`);
-  }
+  out.route = kitInfo.configs.length === 1 && kitInfo.items && kitInfo.items.missing.length === 0 ? 'DB' : 'API';
 
   if (out.route === 'API') {
     out.project = 'プロジェクトがある';
-    if (apiPaths.length >= 2) abort(`対象が描く行を返す API が 2 つ以上ある(${apiPaths.join('、')})。`, '点検する画面が行を取る API を 1 つにしてから、もう一度実行する。');
-    if (req.dataOnly) abort('API の道は、点検用のデータと切り替えを作らないので、作る範囲「点検用のデータと切り替えだけ」で作るものがない。', '作る範囲を「すべての流れ」にするか、ふだんのデータをファイルで持つ画面のパスを確かめてから、もう一度実行する。');
     const st = scan.storageState.path;
-    if (st && !isFile(path.resolve(root, st))) abort(`ログインの状態のファイル ${st} がない。`, 'プロジェクトの E2E の準備(global setup など)を実行して、ログインの状態のファイルを作ってから、もう一度実行する。');
-    out.apiPath = apiPaths[0];
+    // API のパスの一覧を名前の順にそろえるため。
+    out.apiPath = [...new Set(scan.apiCandidates.map((a) => a.path))].sort()[0];
     out.storageStatePath = st || 'なし';
     return finish();
   }
@@ -1275,22 +1195,7 @@ function decide(args) {
   out.e2eTestDirs = kit.testsDirs;
   // フォルダのパスを、後ろの区切りの字のない形にそろえるため。
   out.screensDir = posix(e2ePath(kit.dir, 'screens/<画面>/', { 画面: scan.componentName }).replace(/\/$/, ''));
-  if (isDir(path.resolve(root, req.targetPath))) abort('DB に入れる道では、対象のパスがフォルダで、点検する画面のファイルを 1 つに決められない。', '点検する画面のファイルのパスを書いて、もう一度実行する。');
-  if (req.dataOnly) abort('DB の道は、点検用のデータと切り替えのファイルを作らないので、作る範囲「点検用のデータと切り替えだけ」で作るものがない。', '作る範囲を「すべての流れ」にするか、ふだんのデータをファイルで持つ画面のパスを確かめてから、もう一度実行する。');
   const kitAbs = path.resolve(root, kit.dir);
-  const left = [];
-  for (const fl of walk(kitAbs, new Set(['node_modules', '.git']))) {
-    const r = rel(fl);
-    if (path.basename(fl).includes('worst-case')) { left.push(r); continue; }
-    const k = posix(path.relative(kitAbs, fl));
-    // 前の形では prep と services、新しい形では lib の下だけで、前の実行が追加した関数を探すため。
-    if ((kit.layout === '前の形' ? /^(prep|services)\// : /^lib\//).test(k)) { try { if (DB_LEFTOVER_WORDS.test(fs.readFileSync(fl, 'utf8'))) left.push(r); } catch (e) { /* 読めないファイルは数えない */ } }
-  }
-  // 前の形の一式に、前のスキルの点検が残した主キーの控え(.e2e/worst-case/inserted-keys.json)があるときは、残りとして挙げ、新しい置き場へ移す手順を出す。移した控えは、次の実行の点検のテストが、初めにその主キーで点検用の行を消す。
-  const oldKeys = path.join(kitAbs, '.e2e', 'worst-case', 'inserted-keys.json');
-  if (kit.layout === '前の形' && isFile(oldKeys)) abort(`${rel(oldKeys)} に、前の実行の点検用の行の主キーの控えが残っている。`, `${rel(oldKeys)} を ${posix(path.join(e2ePath(kit.dir, 'work/worst-case/**'), 'inserted-keys.json'))} に移してから、もう一度実行する。次の実行の点検のテストが、初めにその主キーで点検用の行を消す。`);
-  // 中止の文面に挙げるファイルの順を一定にするため。
-  if (left.length > 0) abort(`${[...new Set(left)].sort().join('、')} に、前の実行の点検のテストか、点検用の関数が残っている。`, `前の実行が書いた点検のテスト(\`*.worst-case.*.e2e.ts\`)と、${kit.layout === '前の形' ? '`prep/` と `services/`' : '`lib/`'} に追加した点検用の関数とサービス \`worstCase\` を消してから、もう一度実行する。`);
 
   // 画面に値を渡すサーバーのコードと SQL。
   // 探す範囲は、リポジトリのいちばん上(ないときはプロジェクトのフォルダ)の下の全体とする。画面が frontend/ にあり、サーバーが backend/ にあるアプリも探せるようにするため。
@@ -1323,11 +1228,9 @@ function decide(args) {
     if (ext === '.sql') sqlFiles.push({ fl, t });
     else if (t.includes(name) || t.includes(baseName)) serverCode.push(rel(fl));
   }
-  if (!yes('q3')) abort('入れた行のうち、画面に出るのは 1 件だけなので、点検できない。', '行を並べて出す画面のパスを書いて、もう一度実行する。');
   // 同じ名前のファイルも、経路の道筋も持たないアプリ(経路を別の書き方で決めるアプリ)は、調べて合わせるサブエージェントが target-fix.json に書いたサーバー側のスクリプトを使う。まだ書いていないときは、調べて合わせるに回す。
   if (sameName.length === 0) {
-    const fixed = fixedServerScripts(args, searchAbs, kitAbs, screenSet);
-    if (!fixed) route(`${req.targetPath} と同じ名前か、画面が呼ぶ API のパスを持つサーバー側のスクリプトが 0 件で、画面に値を渡すサーバーのコードを見つけられない。`);
+    const fixed = fixedServerScripts(args, searchAbs, kitAbs, screenSet, `${req.targetPath}`);
     for (const r of fixed) {
       const t = fs.readFileSync(path.resolve(root, r), 'utf8');
       sameName.push(r);
@@ -1355,7 +1258,7 @@ async function main() {
   } catch (e) {
     if (e instanceof Abort) {
       // 中止の理由とユーザーが次にすることは、全スキル共通の決まりの中止の表示に写すため、標準エラーに 2 行で出す。
-      process.stderr.write(`理由: ${e.reason}\nユーザーが次にすること: ${e.next}\n`);
+      process.stderr.write(`${止まる文(e.reason, e.next)}\n`);
       process.exit(2);
     }
     if (e instanceof Route) {
@@ -1366,4 +1269,4 @@ async function main() {
     throw e;
   }
 }
-main().catch((e) => { process.stderr.write(`失敗: ${e.stack || e.message}\n`); process.exit(2); });
+main().catch((e) => { if (e.終了 === 127) { process.stderr.write(`${止まる文(e.message, NEXT_TOOL)}\n`); process.exit(127); } process.stderr.write(`失敗: ${e.stack || e.message}\n`); process.exit(2); });

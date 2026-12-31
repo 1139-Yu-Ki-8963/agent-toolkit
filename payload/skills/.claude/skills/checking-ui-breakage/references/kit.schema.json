@@ -76,29 +76,88 @@
       "allOf": [
         {
           "if": {
-            "properties": { "submit": { "const": "click" } },
-            "required": ["submit"]
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "submit"
+            ],
+            "properties": {
+              "inputSelector": true,
+              "submit": {
+                "const": "click"
+              },
+              "buttonSelector": true,
+              "evidence": true
+            },
+            "patternProperties": {
+              "^(?!(inputSelector|submit|buttonSelector|evidence)$)": true
+            }
           },
           "then": {
-            "properties": { "buttonSelector": { "not": { "const": "ない" } } }
+            "patternProperties": {
+              "^buttonSelector$": {
+                "not": {
+                  "const": "ない"
+                }
+              }
+            }
           }
         },
         {
           "if": {
-            "properties": { "inputSelector": { "const": "ない" } },
-            "required": ["inputSelector"]
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "inputSelector"
+            ],
+            "properties": {
+              "inputSelector": {
+                "const": "ない"
+              },
+              "submit": true,
+              "buttonSelector": true,
+              "evidence": true
+            },
+            "patternProperties": {
+              "^(?!(inputSelector|submit|buttonSelector|evidence)$)": true
+            }
           },
           "then": {
-            "properties": { "submit": { "const": "ない" }, "buttonSelector": { "const": "ない" } }
+            "patternProperties": {
+              "^submit$": {
+                "const": "ない"
+              },
+              "^buttonSelector$": {
+                "const": "ない"
+              }
+            }
           }
         },
         {
           "if": {
-            "properties": { "submit": { "const": "ない" } },
-            "required": ["submit"]
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "submit"
+            ],
+            "properties": {
+              "inputSelector": true,
+              "submit": {
+                "const": "ない"
+              },
+              "buttonSelector": true,
+              "evidence": true
+            },
+            "patternProperties": {
+              "^(?!(inputSelector|submit|buttonSelector|evidence)$)": true
+            }
           },
           "then": {
-            "properties": { "inputSelector": { "const": "ない" } }
+            "patternProperties": {
+              "^inputSelector$": {
+                "const": "ない"
+              }
+            }
           }
         }
       ]

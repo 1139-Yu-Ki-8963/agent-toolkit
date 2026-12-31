@@ -4,14 +4,15 @@
 // 読むもの: ../ のスクリプトと、./pipeline-helper.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { openLedger } from '../ledger-db.mjs';
+import { openLedger } from '../../../共通/scripts/台帳の部品.mjs';
 import { approveLink, buildBaseline, reconcile, writeCleanProject } from './pipeline-helper.mjs';
 import { tmpDir } from './ledger-fixture.mjs';
 import { test } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 test('changed-content-drift の確かめ', { skip: AJV_SKIP }, async () => {
 const tmp = tmpDir('changed-content-drift-');
@@ -44,7 +45,7 @@ try {
   }
   // 変えない入力では、ずれが 0 件
   const same = reconcile(root, spec);
-  assert.equal(same['check-outputs.mjs'].status, 0, same['check-outputs.mjs'].stderr);
+  assert.equal(same['write-results.mjs --verify'].status, 0, same['write-results.mjs --verify'].stderr);
   assert.equal(result(same).ずれの件数, 0);
   assert.equal(sarifOf(spec).filter((r) => r.ruleId === 'spec-drift' || r.ruleId === 'spec-pending').length, 0);
 
@@ -53,7 +54,7 @@ try {
   edit(root, 'docs/基本設計/a.md', '受付画面で貸出を受け付ける。根拠: R-01', '受付画面で貸出を受け付け、期限を決める。根拠: R-01');
   edit(root, 'src/a.ts', 'return card;', 'return card.trim();');
   const changed = reconcile(root, spec);
-  assert.equal(changed['check-outputs.mjs'].status, 0, changed['check-outputs.mjs'].stderr);
+  assert.equal(changed['write-results.mjs --verify'].status, 0, changed['write-results.mjs --verify'].stderr);
   // 検査の結果のずれの件数: 番号の行(B-01)の承認済みのつながり 1 件、関数の承認済みのつながり 1 件、番号のない箇条書きの「同じ仕様か」の問い合わせ 1 件
   assert.equal(result(changed).ずれの件数, 3);
   const found = sarifOf(spec).filter((r) => r.ruleId === 'spec-drift' || r.ruleId === 'spec-pending');
@@ -88,7 +89,7 @@ try {
   d3.prepare("UPDATE req_basic_link SET state = '端の仕様を削除' WHERE req = 'REQ-0001'").run();
   d3.close();
   const gone = reconcile(root, spec);
-  assert.equal(gone['check-outputs.mjs'].status, 0, gone['check-outputs.mjs'].stderr);
+  assert.equal(gone['write-results.mjs --verify'].status, 0, gone['write-results.mjs --verify'].stderr);
   assert.equal(result(gone).ずれの件数, 2);
   assert.equal(sarifOf(spec).filter((r) => r.ruleId === 'spec-drift').length, 1);
   console.log('changed-content-drift.test.mjs: すべて合格');

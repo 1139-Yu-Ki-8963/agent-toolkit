@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
@@ -15,12 +16,12 @@ const root = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'list-i
 let failed = 0;
 function t(name, fn) { try { fn(); process.stdout.write('合格: ' + name + '\n'); } catch (e) { failed++; process.stdout.write('不合格: ' + name + '(' + String(e.message).split('\n')[0] + ')\n'); } }
 try {
-  fs.copyFileSync(path.join(__dirname, '..', 'list-items-and-make-values.js'), path.join(root, 'list-items-and-make-values.js'));
+  const RUNNER = path.join(__dirname, '..', '../../共通/scripts/shared', '順に動かす.mjs');
   // 偽の make-values.js: FAKE_FAIL があれば失敗し、なければ受けた 2 つのパスを values.json に書く。
   fs.writeFileSync(path.join(root, 'make-values.js'), "if(process.env.FAKE_FAIL){process.stderr.write('失敗: items.json に items がない\\n');process.exit(2)}require('fs').writeFileSync(process.argv[3],JSON.stringify(process.argv.slice(2)));\n");
   const tmp = path.join(root, 'tmp');
   fs.mkdirSync(tmp);
-  const run = env => spawnSync(process.execPath, [path.join(root, 'list-items-and-make-values.js'), '--tmp', tmp], { encoding: 'utf8', env: Object.assign({}, process.env, { FAKE_FAIL: '' }, env) });
+  const run = env => spawnSync(process.execPath, [RUNNER, 'list-items-and-make-values', '--tmp', tmp], { encoding: 'utf8', env: Object.assign({}, process.env, { FAKE_FAIL: '', RUN_STEPS_SCRIPTS_DIR: root }, env) });
 
   t('items-list.md がないときは 2 で、values.json を書かない', () => {
     const r = run({});
@@ -38,7 +39,7 @@ try {
     assert.ok(r.status === 2 && /^理由: 点検用の値を作れない\(失敗: items.json に items がない\)$/m.test(r.stderr) && /^ユーザーが次にすること: /m.test(r.stderr), r.stderr);
   });
   t('呼び出しの誤りは 2', () => {
-    assert.strictEqual(spawnSync(process.execPath, [path.join(root, 'list-items-and-make-values.js')], { encoding: 'utf8' }).status, 2);
+    assert.strictEqual(spawnSync(process.execPath, [RUNNER, 'list-items-and-make-values'], { encoding: 'utf8' }).status, 2);
   });
 } finally {
   fs.rmSync(root, { recursive: true, force: true });

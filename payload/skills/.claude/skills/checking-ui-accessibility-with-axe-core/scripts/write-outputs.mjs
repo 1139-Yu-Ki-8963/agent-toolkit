@@ -1,19 +1,23 @@
 #!/usr/bin/env node
 // 目的: result.json から、違反と要確認を別の章に出す 1 ファイルの HTML を作り、出力先に結果の JSON と HTML を書く。出力先に中身の違う同名のファイルがあるときは、書かずに上書きの確認が要ると伝える。中身が同じファイルは書かない
-// 引数: --tmp "<一時フォルダ>" [--overwrite yes](中身の違う既存のファイルを上書きしてよいとユーザーが答えたときだけ付ける)
-// 読むもの: <一時フォルダ>/inputs.json、<一時フォルダ>/result.json、assets/検査結果の雛形.html、assets/skill-output.css、assets/skill-output-theme.js、出力先にある同名のファイル、references/検査の入力.schema.json、references/アクセシビリティの検査結果.schema.json、references/書いた結果の記録.schema.json
+// 引数: --tmp "<一時フォルダ>" [--check yes](書いたあとの確かめ。何も書かず、終了コード 0 は 2 ファイルとも同じ中身、1 はファイルがないか中身が違う) [--overwrite yes](中身の違う既存のファイルを上書きしてよいとユーザーが答えたときだけ付ける)
+// 読むもの: <一時フォルダ>/inputs.json、<一時フォルダ>/result.json、assets/検査結果の雛形.html、../共通/assets/skill-output.css、../共通/assets/skill-output-theme.js、出力先にある同名のファイル、references/検査の入力.schema.json、references/アクセシビリティの検査結果.schema.json、references/書いた結果の記録.schema.json
 // 書くもの: <出力先>/アクセシビリティの検査結果.json、<出力先>/アクセシビリティの検査結果.html、<一時フォルダ>/write-status.json
 // 終了コード: 0 は 1 つ以上のファイルを書いた。2 は呼び出しの誤りか、読めないか書けないファイルか、形に合わない JSON(標準エラーに「理由: 」と「ユーザーが次にすること: 」)。3 は、2 ファイルとも同じ中身で、出力先に書かなかった(write-status.json は書く)。4 は、中身の違う既存のファイルがあり、上書きの確認が要る(何も書かず、標準出力に、上書きするパスを 1 行に 1 つ出す)
+// 2 つ以上の step が使う理由: 引数の違い
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { TempError, parseTmpArgs, readChecked, runMain, writeChecked } from './temp-json.mjs';
+import { judgeSync } from '../../共通/scripts/shared/確かめる.mjs';
+import { esc } from '../../共通/scripts/build-report.mjs';
+import { TempError, parseTmpArgs, receive, runMain, send } from './decide-inputs.mjs';
+import スキル from '../../共通/scripts/スキル.js';
+import { 直接か } from '../../共通/scripts/shared/動作を選ぶ.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const IMPACT_LABEL = { critical: '致命的', serious: '重大', moderate: '中程度', minor: '軽微' };
 
 // HTML に値を出すとき、値の中の記号がタグや属性として読まれないようにする
-const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 // script の中に </script> が出ても HTML が壊れないようにする
 const safeScript = (s) => s.replace(/<\/script/gi, '<\\/script');
 
@@ -21,10 +25,23 @@ const TAG_CLASS = { error: 'so-tag so-tag-fix', warning: 'so-tag so-tag-warn', n
 
 function fill(template, values) {
   // 画面から取った値に {{ }} が入っていても雛形の欄と取り違えないように、1 回の置き換えで全部の欄を埋める
-  return template.replace(/\{\{(.+?)\}\}/g, (_, name) => {
-    if (!(name in values)) throw new Error(`雛形の {{${name}}} に入れる値がない`);
+  const slot = /\{\{(.+?)\}\}/g;
+  const has = [];
+  template.replace(slot, (all, name) => { has.push(name in values); return all; });
+  const stop = fieldStop(has);
+  let at = 0;
+  return template.replace(slot, (_, name) => {
+    if (at++ === stop?.番号) throw new Error(stop.文.replace('\uE000', () => name));
     return String(values[name]);
   });
+}
+
+// 欄の有無の並びが同じなら結果は同じなので、指摘の数だけ DB を開かないように覚えておく
+const fieldStops = new Map();
+function fieldStop(has) {
+  const key = has.join();
+  if (!fieldStops.has(key)) fieldStops.set(key, judgeSync({ rules: path.join(HERE, '決まり/雛形の欄の確かめ.sql'), made: { 入力: { 有る: has } } }).出す物.止める);
+  return fieldStops.get(key);
 }
 
 function card(r, rulesById, parts) {
@@ -77,7 +94,7 @@ export function renderHtml(result, { css, themeJs, parts }) {
 }
 
 export function readAssets() {
-  const read = (name) => fs.readFileSync(path.join(HERE, '..', 'assets', name), 'utf8');
+  const read = (name) => fs.readFileSync(スキル.part(path.join(HERE, '..', 'assets', name)), 'utf8');
   // 画面と指摘の数だけくり返す部品を、名前で選べるようにする。改行が CR と LF の環境で取り出しても部品が崩れないように、行末の CR も改行に含める
   const pieces = read('検査結果の雛形.html').split(/^<!-- 部品: (.+) -->\r?\n/m).slice(1);
   const parts = {};
@@ -87,30 +104,31 @@ export function readAssets() {
 }
 
 function main() {
-  const args = parseTmpArgs(process.argv.slice(2), 'node scripts/write-outputs.mjs --tmp "<一時フォルダ>" [--overwrite yes]', ['--overwrite']);
-  const inputs = readChecked('検査の入力', path.join(args.tmp, 'inputs.json'));
+  const args = parseTmpArgs(process.argv.slice(2), 'node scripts/write-outputs.mjs --tmp "<一時フォルダ>" [--overwrite yes] [--check yes]', ['--overwrite', '--check']);
   const source = path.join(args.tmp, 'result.json');
-  const result = readChecked('アクセシビリティの検査結果', source);
+  const { inputs, result } = receive([{ 名: 'inputs', 形: '検査の入力', 道: path.join(args.tmp, 'inputs.json') }, { 名: 'result', 形: 'アクセシビリティの検査結果', 道: source }]);
   const targets = [
     { key: 'json', path: inputs.結果のJSON, text: fs.readFileSync(source, 'utf8') },
     { key: 'html', path: inputs.結果のHTML, text: renderHtml(result, readAssets()) },
   ];
+  // --check yes のときは、出力先の 2 ファイルを検査の受け渡し.sql で確かめるだけで、何も書かない
+  if (args.check === 'yes') return void receive([{ 名: 'json', 形: 'アクセシビリティの検査結果', 道: inputs.結果のJSON }], targets.map((t) => ({ 名: `書いた ${t.key.toUpperCase()} の中身`, 道: t.path, 文: t.text })));
   // 使う人が置いた中身を黙って消さないように、書く前に、出力先にある今の中身を読んで比べる
   for (const t of targets) {
     t.existing = fs.existsSync(t.path) ? fs.readFileSync(t.path, 'utf8') : null;
     t.status = t.existing === null ? '新しく書いた' : t.existing === t.text ? '変更なし' : '上書きした';
   }
-  const needConfirm = targets.filter((t) => t.status === '上書きした').map((t) => t.path);
-  if (needConfirm.length > 0 && args.overwrite !== 'yes') {
-    console.log(needConfirm.join('\n'));
-    throw new TempError(`出力先に中身の違う同名のファイルがある(${needConfirm.join('、')})`, '上書きしてよいかを答える', 4);
+  const { 止める } = judgeSync({ rules: path.join(HERE, '決まり/上書きの確認.sql'), made: { 入力: { 上書き: args.overwrite === 'yes', 状態: targets.map((t) => t.status) } } }).出す物;
+  if (止める) {
+    console.log(止める.番号.map((i) => targets[i].path).join('\n'));
+    throw new TempError(止める.理由.replace(/[\uE000-\uF8FF]/g, (c) => targets[c.charCodeAt(0) - 0xE000].path), 止める.直し方, 止める.終了);
   }
   const changed = targets.filter((t) => t.status !== '変更なし');
   fs.mkdirSync(inputs.出力先, { recursive: true });
   for (const t of changed) fs.writeFileSync(t.path, t.text);
-  writeChecked('書いた結果の記録', path.join(args.tmp, 'write-status.json'), Object.fromEntries(targets.map((t) => [t.key, { path: t.path, status: t.status }])));
+  send('書いた結果の記録', path.join(args.tmp, 'write-status.json'), Object.fromEntries(targets.map((t) => [t.key, { path: t.path, status: t.status }])));
   if (changed.length === 0) process.exit(3);
 }
 
 // リンクを通ったパスで直接実行しても動くように、実体のパスで比べる
-if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) runMain(main);
+if (直接か(import.meta.url)) runMain(main);

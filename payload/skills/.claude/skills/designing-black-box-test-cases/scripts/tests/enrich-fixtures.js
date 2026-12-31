@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 // 目的: テストが JS で組み立てたテストケースの JSON に、スクリプトが作る欄(識別、シナリオの識別、引用、指紋、指摘の状態)を足し、形のファイルの形にそろえる。
 // 引数: なし(require して使う)
-// 読むもの: ../check-test-cases-json.js
+// 読むもの: ../shared/テストケース.sql
 // 書くもの: なし
 // 終了コード: 0 は読み込めた(直接は実行しない)
 // export: refreshIdentities(J) は、識別を今の中身から作り直した J を返す。refreshScenarioIdentities(S) は、シナリオの JSON の識別を作り直す。enrichCases(J, シナリオの JSON) は、引用、指紋、指摘の状態も足した J を返す。fingerprintOf(ファイル, 引用) は、指紋の値を返す
 'use strict';
 const crypto = require('crypto');
-const { assignIdentities } = require('../check-test-cases-json.js');
-const scenarioLib = require('../check-scenarios-json.js');
+const { assignIdentities } = require('./テストケースの確かめ.js');
+const scenarioLib = require('../../../共通/scripts/shared/確かめる.mjs');
 
 const A = (v) => (Array.isArray(v) ? v : []);
-// scripts/fingerprint.mjs の fileQuote/v1 と同じ作り方(テストのデータを作るために、CommonJS で書き直した写し)
+// ../共通/scripts/fingerprint.mjs の fileQuote/v1 と同じ作り方(テストのデータを作るために、CommonJS で書き直した写し)
 const fingerprintOf = (file, quote) => 'fileQuote/v1:' + crypto.createHash('sha256').update(String(file).replace(/\\/g, '/') + '\n' + String(quote).replace(/\s+/g, ' ').trim()).digest('hex').slice(0, 32);
 const withFirst = (o, first) => { const r = {}; for (const k of first) if (k in o) r[k] = o[k]; for (const k of Object.keys(o)) if (!(k in r)) r[k] = o[k]; return r; };
 

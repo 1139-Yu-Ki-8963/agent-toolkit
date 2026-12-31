@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: finish-try-tests.mjs が、全件の実行と件数の写しのあとに、試しのファイルの import のパスの頭を直して try-files に書き、cases/ から消すことと、上書きするファイルがあるときの終了コード 4 と、--write と --written と、report.json か counts.json がないときの止まり方を確かめる
+// 目的: test-data.mjs の finish-try が、全件の実行と件数の写しのあとに、試しのファイルの import のパスの頭を直して try-files に書き、cases/ から消すことと、上書きするファイルがあるときの終了コード 4 と、--write と --written と、report.json か counts.json がないときの止まり方を確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の finish-try-tests.mjs
+// 読むもの: このテストの 1 つ上の test-data.mjs の finish-try
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,13 +13,13 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'finish-try-tests.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'test-data.mjs');
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'finish-try-tests-')));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 // 偽の npm は、環境変数 FAKE_REPORT と FAKE_COUNTS が 1 のときだけ、report.json と counts.json を書く
 const fakeNpm = path.join(tmp, 'fake-npm.mjs');
 fs.writeFileSync(fakeNpm, "import fs from 'node:fs';fs.mkdirSync('work/logs',{recursive:true});fs.writeFileSync('work/logs/npm-args.txt',process.argv.slice(2).join(' '));if(process.env.FAKE_REPORT==='1'){fs.mkdirSync('work/results/try',{recursive:true});fs.writeFileSync('work/results/try/report.json','{}');}if(process.env.FAKE_COUNTS==='1'){fs.mkdirSync('work/logs',{recursive:true});fs.writeFileSync('work/logs/counts.json','{\"startedAt\":\"t\"}');}console.log('最後の行');process.exit(1);\n");
-const run = (env, ...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8', env: { ...process.env, SETTING_UP_E2E_NPM_CLI: fakeNpm, FAKE_REPORT: '1', FAKE_COUNTS: '1', ...env } });
+const run = (env, ...a) => spawnSync(process.execPath, [script, 'finish-try', ...a], { encoding: 'utf8', env: { ...process.env, SETTING_UP_E2E_NPM_CLI: fakeNpm, FAKE_REPORT: '1', FAKE_COUNTS: '1', ...env } });
 const TRY = "import { test } from '../../lib/fixtures.ts';\nimport { userFor } from \"../../lib/users.mjs\";\n";
 const MOVED = "import { test } from '../../../lib/fixtures.ts';\nimport { userFor } from \"../../../lib/users.mjs\";\n";
 const setup = (name) => {

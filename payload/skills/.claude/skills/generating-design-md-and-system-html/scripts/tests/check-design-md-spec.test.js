@@ -1,17 +1,17 @@
 #!/usr/bin/env node
-// 目的: check-design-md-spec.js が、版と sha256 を読み、一致、不一致、最新版の仕様をまだ確かめていないとき、記録があるとき、--write-record のときの JSON と終了コードを出すことと、中止の 2 行を標準エラーに出すことを確かめる。npm とネットワークを使わない
+// 目的: 決まり 決まり/check-design-md-spec.sql が、版と sha256 を読み、一致、不一致、最新版の仕様をまだ確かめていないとき、記録があるとき、--write-record のときの JSON と終了コードを出すことと、中止の 2 行を標準エラーに出すことを確かめる。npm とネットワークを使わない
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の check-design-md-spec.js、2 つ上の references/DESIGN.mdの形.md
+// 読むもの: 1 つ上の 決まり/check-design-md-spec.sql、tool-facts.mjs、shared/書き出す.mjs、2 つ上の references/DESIGN.mdの形.md
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+require('../../../共通/scripts/tests/テストの準備.js');
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { spawnSync } = require("child_process");
-const S = path.join(__dirname, "..", "check-design-md-spec.js");
-const { parseForm, sha256Of, compare, installedVersion, specSha256, readRecord } = require(S);
+const W = path.join(__dirname, "..", "../../共通/scripts/shared", "書き出す.mjs");
 const FORM = path.join(__dirname, "..", "..", "references", "DESIGN.mdの形.md");
 // 記録のファイルの形は Ajv で確かめるので、Ajv がないときは、記録を読むか書くテストを飛ばす。
 const skip = require("child_process").spawnSync(process.execPath, ["--input-type=module", "-e", `import { AJV_SKIP } from ${JSON.stringify(require("url").pathToFileURL(path.join(__dirname, "ajv-skip.mjs")).href)}; process.exit(AJV_SKIP ? 1 : 0)`]).status === 0 ? false : "Ajv がない";
@@ -35,103 +35,109 @@ function writeForm(name, version, sha) {
   fs.writeFileSync(p, formText(version, sha));
   return p;
 }
-const run = (args) => spawnSync(process.execPath, [S, ...args], { encoding: "utf8" });
+// --名前 値 の並びを、決まりの値の入力(名前:=値)にして呼ぶ。
+const run = (args) => spawnSync(process.execPath, [W, "決まり/check-design-md-spec.sql", "--事実", "tool-facts.mjs", ...args.flatMap((a, i) => (i % 2 ? [] : [`${a.slice(2)}:=${args[i + 1]}`]))], { encoding: "utf8" });
+let count = 0;
+// 版、形、記録をファイルにして決まりを呼び、出した JSON を返す(道具の版が null のときは、道具のない空のフォルダを渡す)。
+function compare(latest, installed, form, record) {
+  const id = `c${(count += 1)}`;
+  const args = ["--tools", installed ? makeTools(id, installed) : fs.mkdtempSync(path.join(D, "empty-")), "--form", writeForm(`${id}.md`, form.formVersion, form.formSha256), "--latest", latest];
+  if (record !== undefined) {
+    fs.writeFileSync(path.join(D, `${id}.json`), typeof record === "string" ? record : JSON.stringify(record));
+    args.push("--record", path.join(D, `${id}.json`));
+  }
+  return JSON.parse(run(args).stdout);
+}
 
 test("本物の DESIGN.md の形から版と sha256 を読む", () => {
-  const f = parseForm(fs.readFileSync(FORM, "utf8"));
-  assert.ok(f);
+  const f = JSON.parse(run(["--tools", makeTools("real-form", "0.4.0"), "--form", FORM, "--latest", "0.4.0"]).stdout);
   assert.match(f.formVersion, /^\d+\.\d+\.\d+$/);
   assert.match(f.formSha256, /^[0-9a-f]{64}$/);
 });
 
 test("章「元にした Google の仕様の版」の中の値だけを読む", () => {
-  const f = parseForm(formText("0.4.0", "a".repeat(64)));
-  assert.deepStrictEqual(f, { formVersion: "0.4.0", formSha256: "a".repeat(64) });
+  const { formVersion, formSha256 } = compare("0.4.0", "0.4.0", { formVersion: "0.4.0", formSha256: "a".repeat(64) });
+  assert.deepStrictEqual({ formVersion, formSha256 }, { formVersion: "0.4.0", formSha256: "a".repeat(64) });
 });
 
-test("章がないときは null を返す", () => {
-  assert.strictEqual(parseForm("# DESIGN.md の形\n\n## ファイルの置き場と名前\n"), null);
+test("章がないときは終了コード 2", () => {
+  fs.writeFileSync(path.join(D, "no-chapter.md"), "# DESIGN.md の形\n\n## ファイルの置き場と名前\n");
+  const r = run(["--tools", D, "--form", path.join(D, "no-chapter.md"), "--latest", "0.4.0"]);
+  assert.strictEqual(r.status, 2);
+  assert.match(r.stderr, /章「元にした Google の仕様の版」の版と sha256 がない/);
 });
 
 test("sha256 は出力のバイトをそのまま数える", () => {
-  assert.strictEqual(sha256Of(Buffer.from(SPEC)), SPEC_SHA);
-  assert.notStrictEqual(sha256Of(Buffer.from(SPEC.trim())), SPEC_SHA);
+  assert.strictEqual(compare("0.4.0", "0.4.0", FORM_OBJ).sha256, SPEC_SHA);
+  assert.notStrictEqual(crypto.createHash("sha256").update(SPEC.trim()).digest("hex"), SPEC_SHA);
 });
 
 const FORM_OBJ = { formVersion: "0.4.0", formSha256: SPEC_SHA };
 
 test("最新版が形の版と同じで sha256 が合えば、一致し、最新版を確かめる要はない", () => {
-  const r = compare("0.4.0", "0.4.0", FORM_OBJ, SPEC_SHA, null);
+  const r = compare("0.4.0", "0.4.0", FORM_OBJ);
   assert.deepStrictEqual(r, { latest: "0.4.0", formVersion: "0.4.0", formSha256: SPEC_SHA, specVersion: "0.4.0", sha256: SPEC_SHA, match: true, recordedVersion: null, latestSpecDiffers: false, latestCheckNeeded: false });
 });
 
 test("最新版が形の版と違い、記録もなければ、最新版を確かめる要がある", () => {
-  const r = compare("0.5.0", "0.4.0", FORM_OBJ, SPEC_SHA, null);
+  const r = compare("0.5.0", "0.4.0", FORM_OBJ);
   assert.strictEqual(r.match, true);
   assert.strictEqual(r.latestCheckNeeded, true);
 });
 
 test("最新版を入れた道具で比べたときは、最新版を確かめる要はない", () => {
-  const r = compare("0.5.0", "0.5.0", FORM_OBJ, SPEC_SHA, null);
+  const r = compare("0.5.0", "0.5.0", FORM_OBJ);
   assert.strictEqual(r.latestCheckNeeded, false);
   assert.strictEqual(r.match, true);
 });
 
 test("最新版が記録の版と同じで、記録の sha256 が形と同じなら、確かめ直さない", () => {
-  const r = compare("0.5.0", "0.4.0", FORM_OBJ, SPEC_SHA, { version: "0.5.0", sha256: SPEC_SHA });
+  const r = compare("0.5.0", "0.4.0", FORM_OBJ, { version: "0.5.0", sha256: SPEC_SHA });
   assert.strictEqual(r.recordedVersion, "0.5.0");
   assert.strictEqual(r.latestCheckNeeded, false);
 });
 
 test("記録の版が最新版と同じで、記録の sha256 が形と違えば、最新版の仕様が形と違うと知らせ済みとして、確かめ直さない", () => {
-  const r = compare("0.5.0", "0.4.0", FORM_OBJ, SPEC_SHA, { version: "0.5.0", sha256: "d".repeat(64) });
+  const r = compare("0.5.0", "0.4.0", FORM_OBJ, { version: "0.5.0", sha256: "d".repeat(64) });
   assert.strictEqual(r.recordedVersion, null);
   assert.strictEqual(r.latestSpecDiffers, true);
   assert.strictEqual(r.latestCheckNeeded, false);
 });
 
 test("記録の版が最新版と違い、記録の sha256 が形と違えば、記録を使わず、最新版を確かめる要がある", () => {
-  const r = compare("0.5.1", "0.4.0", FORM_OBJ, SPEC_SHA, { version: "0.5.0", sha256: "d".repeat(64) });
+  const r = compare("0.5.1", "0.4.0", FORM_OBJ, { version: "0.5.0", sha256: "d".repeat(64) });
   assert.strictEqual(r.latestSpecDiffers, false);
   assert.strictEqual(r.latestCheckNeeded, true);
 });
 
 test("npm にさらに新しい版が出たら、記録があっても確かめ直す", () => {
-  const r = compare("0.6.0", "0.4.0", FORM_OBJ, SPEC_SHA, { version: "0.5.0", sha256: SPEC_SHA });
+  const r = compare("0.6.0", "0.4.0", FORM_OBJ, { version: "0.5.0", sha256: SPEC_SHA });
   assert.strictEqual(r.latestCheckNeeded, true);
 });
 
 test("sha256 が違えば一致しない", () => {
-  const r = compare("0.5.0", "0.5.0", { formVersion: "0.4.0", formSha256: "b".repeat(64) }, SPEC_SHA, null);
+  const r = compare("0.5.0", "0.5.0", { formVersion: "0.4.0", formSha256: "b".repeat(64) });
   assert.strictEqual(r.match, false);
 });
 
 test("道具が入っていなければ、入っている版と sha256 は null で、一致しない", () => {
-  const dir = path.join(D, "empty");
-  fs.mkdirSync(dir);
-  assert.strictEqual(installedVersion(dir), null);
-  assert.strictEqual(specSha256(dir), null);
-  const r = compare("0.4.0", null, FORM_OBJ, null, null);
+  const r = compare("0.4.0", null, FORM_OBJ);
+  assert.strictEqual(r.specVersion, null);
+  assert.strictEqual(r.sha256, null);
   assert.strictEqual(r.match, false);
 });
 
 test("入っている版と spec の sha256 を道具のフォルダから読む", () => {
-  const dir = makeTools("tools-read", "0.4.0");
-  assert.strictEqual(installedVersion(dir), "0.4.0");
-  assert.strictEqual(specSha256(dir), SPEC_SHA);
+  const r = compare("0.4.0", "0.4.0", FORM_OBJ);
+  assert.strictEqual(r.specVersion, "0.4.0");
+  assert.strictEqual(r.sha256, SPEC_SHA);
 });
 
-test("記録のファイルがないか、形が違えば、記録がないものとして null を返す", { skip }, async () => {
-  assert.strictEqual(await readRecord(null), null);
-  assert.strictEqual(await readRecord(path.join(D, "no-record.json")), null);
-  const bad = path.join(D, "bad-record.json");
-  fs.writeFileSync(bad, "{");
-  assert.strictEqual(await readRecord(bad), null);
-  fs.writeFileSync(bad, JSON.stringify({ version: "0.5.0", sha256: "x" }));
-  assert.strictEqual(await readRecord(bad), null);
-  const good = path.join(D, "good-record.json");
-  fs.writeFileSync(good, JSON.stringify({ version: "0.5.0", sha256: SPEC_SHA }));
-  assert.deepStrictEqual(await readRecord(good), { version: "0.5.0", sha256: SPEC_SHA });
+test("記録のファイルがないか、形が違えば、記録がないものとする", { skip }, () => {
+  const noRecord = run(["--tools", makeTools("no-record", "0.4.0"), "--form", writeForm("no-record.md", "0.4.0", SPEC_SHA), "--latest", "0.5.0", "--record", path.join(D, "no-record.json")]);
+  assert.strictEqual(noRecord.status, 5, noRecord.stderr);
+  for (const bad of ["{", { version: "0.5.0", sha256: "x" }]) assert.strictEqual(compare("0.5.0", "0.4.0", FORM_OBJ, bad).recordedVersion, null);
+  assert.strictEqual(compare("0.5.0", "0.4.0", FORM_OBJ, { version: "0.5.0", sha256: SPEC_SHA }).recordedVersion, "0.5.0");
 });
 
 test("形の版の道具で一致し、最新版が形の版なら、JSON を出して終了コード 0", () => {
@@ -142,9 +148,15 @@ test("形の版の道具で一致し、最新版が形の版なら、JSON を出
   assert.strictEqual(j.latest, "0.4.0");
 });
 
-test("sha256 が違えば終了コード 1 で、中止の 2 行を標準エラーに出す", () => {
+test("道具が空のフォルダのときは、入れてよいかを聞く step へ進む終了コード 8", () => {
+  const r = run(["--tools", fs.mkdtempSync(path.join(D, "none-")), "--form", writeForm("none.md", "0.4.0", SPEC_SHA), "--latest", "0.4.0"]);
+  assert.strictEqual(r.status, 8, r.stderr);
+  assert.match(r.stderr, /1 回だけ聞き、入れて/);
+});
+
+test("sha256 が違えば、入れ直すかを聞く step へ進む終了コード 8 で、2 行を標準エラーに出す", () => {
   const r = run(["--tools", makeTools("tools-ng", "0.4.0"), "--form", writeForm("ng.md", "0.4.0", "c".repeat(64)), "--latest", "0.4.0"]);
-  assert.strictEqual(r.status, 1);
+  assert.strictEqual(r.status, 8);
   assert.strictEqual(JSON.parse(r.stdout).match, false);
   assert.match(r.stderr, /^理由: ツールのフォルダの @google\/design\.md 0\.4\.0 の仕様の sha256 .+\nユーザーが次にすること: .+/);
 });

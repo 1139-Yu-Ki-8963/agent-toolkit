@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // 目的: 画面の見た目の現状調査結果が画面の測定を持つ(補った版)とき、値の候補に画面で測った値と出どころを出し、使われ方の場所の数に画面で測った要素を入れ、部品の使いみちごとの「画面に出た見た目」を選べ(初めの選択は回数がいちばん多い見た目、使わないも選べる)、決定の記録に見た目と対応する規則を書くことと、補った版でない結果は今までのとおり動くこと(後方互換)を確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の screen-values.mjs、choices.mjs、build-choices.mjs、write-decisions.mjs、decision-record.mjs、check-decision-record.mjs、make-sample.mjs、assets/skill-output-theme.js(build-choices.mjs 経由)
+// 読むもの: 1 つ上の screen-values.mjs、choices.mjs、build-choices.mjs、write-decisions.mjs、decision-record.mjs、決まり/check-decision-record.sql、make-sample.mjs、../共通/assets/skill-output-theme.js(build-choices.mjs 経由)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -17,16 +18,17 @@ import { writeFixture, readRuleDocuments, composeRules, proposedSelection, value
 import { appendApproval } from '../approval-record.mjs';
 import { build } from '../build-choices.mjs';
 import { buildCandidates, canonical, fnv, selectionProblems, sha64 } from '../choices.mjs';
-import { parseRecord, recordProblems } from '../decision-record.mjs';
+import { recordProblems } from '../decision-record.mjs';
+import { parseRecord } from './記録を読み直す.mjs';
 import { rankValuesWithScreen, sourcesOf, valuesWithScreen } from '../screen-values.mjs';
-import { rankValues, USAGES } from '../usage-table.mjs';
+import { rankValues, USAGES } from '../../../共通/scripts/usage-table.mjs';
 import { write } from '../write-decisions.mjs';
-import { shapeLines, FORMS } from '../check-data.mjs';
-import { expandInventory } from '../inventory-file.mjs';
+import { shapeLines } from '../read-decisions.mjs';
+import { expandInventory } from '../../../共通/scripts/inventory-file.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-// 共通の切り替えの JS(assets/skill-output-theme.js)の script。画面の script だけを確かめるときに除く
-const THEME_SCRIPT = `<script>${fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'assets', 'skill-output-theme.js'), 'utf8')}</script>`;
+// 共通の切り替えの JS(../共通/assets/skill-output-theme.js)の script。画面の script だけを確かめるときに除く
+const THEME_SCRIPT = `<script>${fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '共通', 'assets', 'skill-output-theme.js'), 'utf8')}</script>`;
 const withoutTheme = (html) => html.replace(THEME_SCRIPT, '');
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'screen-looks-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
@@ -101,19 +103,19 @@ function setup(name) {
 test('選んだ見た目が決定の記録に入り、対応する規則を持ち、書いたあとの確かめを通る。使わないを選んだ使いみちは決定にならない', { skip: AJV_SKIP }, () => {
   const s = setup('flow');
   const sel = s.save((x) => { x['画面に出た見た目'].find((e) => e['使いみち'] === '画面の題名')['見た目の番号'] = null; });
-  assert.deepEqual(shapeLines(FORMS.selection, path.join(s.result, '決定の選択.json')), []);
+  assert.deepEqual(shapeLines('決定の選択', path.join(s.result, '決定の選択.json')), []);
   const r = write(s.project, s.result, s.tmp, '2026-01-02', { apply: true });
   assert.equal(r.画面に出た見た目の決定, 1);
   const text = fs.readFileSync(s.file, 'utf8');
-  assert.deepEqual(shapeLines(FORMS.record, s.file), []);
+  assert.deepEqual(shapeLines('DESIGN.mdの決定の記録', s.file), []);
   const rec = parseRecord(text);
-  assert.deepEqual(recordProblems(rec), []);
+  assert.deepEqual(recordProblems(text), []);
   assert.deepEqual(rec.looks.map((d) => [d.use, d.std, d.build, d.look['背景の色'], d.count]), [['ボタン', 'button', 'button.btn', '#1a5fb4', 12]]);
   const rule = rec.rules.find((x) => x.origin === `画面の見た目の決定 ${rec.looks[0].id}`);
   assert.match(rule.text, /^ボタンの部品 `button\.btn` は、画面で測った見た目\(背景の色 `#1a5fb4`、文字の色 `#ffffff`、/);
   assert.equal(rule.quote, `${rec.looks[0].id}: ボタンの画面に出た見た目`);
   assert.equal(Object.keys(JSON.parse(text)).at(-1), '画面に出た部品の見た目');
-  const checked = spawnSync(process.execPath, [path.join(here, '..', 'check-decision-record.mjs'), s.file, '--result', s.result, '--tmp', s.tmp], { encoding: 'utf8' });
+  const checked = spawnSync(process.execPath, [path.join(here, '..', '../../共通/scripts/shared', '書き出す.mjs'), '決まり/check-decision-record.sql', `記録:=${s.file}`, `結果:=${s.result}`, `一時:=${s.tmp}`], { encoding: 'utf8' });
   assert.equal(checked.status, 0, checked.stderr);
   // 次の回(決定の選択の画面を作り直してから選ぶ): 同じ選びなら変更なし、別の見た目を選ぶと決定の番号を保って見た目だけが変わり、使わないにすると決定と規則が消える。
   build(s.project, s.tmp, s.result);
@@ -124,13 +126,13 @@ test('選んだ見た目が決定の記録に入り、対応する規則を持�
   write(s.project, s.result, s.tmp, '2026-02-02', { apply: true });
   const second = parseRecord(fs.readFileSync(s.file, 'utf8'));
   assert.deepEqual(second.looks.map((d) => [d.id, d.tag, d.look['背景の色'], d.date]), [[rec.looks[0].id, 'x-widget', '#0b6e4f', '2026-02-02']]);
-  assert.deepEqual(recordProblems(second), []);
+  assert.deepEqual(recordProblems(fs.readFileSync(s.file, 'utf8')), []);
   build(s.project, s.tmp, s.result);
   s.save((x) => { for (const e of x['画面に出た見た目']) e['見た目の番号'] = null; });
   write(s.project, s.result, s.tmp, '2026-02-03', { apply: true });
   const third = fs.readFileSync(s.file, 'utf8');
   assert.equal(Object.keys(JSON.parse(third)).includes('画面に出た部品の見た目'), false, '見た目を 1 件も使わないときは、12 個目の項目を書かない');
-  assert.deepEqual(recordProblems(parseRecord(third)), []);
+  assert.deepEqual(recordProblems(third), []);
   assert.equal(sel['画面に出た見た目'].length, 2);
 });
 

@@ -4,6 +4,7 @@
 // 読むもの: このテストの 1 つ上の update-project-parts.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -12,7 +13,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'update-project-parts.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'e2e-write.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'update-project-parts-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 // 部品の頭の 2 行を、定義の projectHeader の形(雛形の行と持ち主の行)にする。
@@ -36,7 +37,7 @@ const plan = (e2e, field, parts) => {
   fs.writeFileSync(p, JSON.stringify(field === '部品' ? { 工程: '結合', 戻ったとき: true, テストのファイル: [], 部品: parts, 実行しない行: [], 実行しない行の提案: [], 決まらない: [] } : { 工程: '結合', 直すファイル: [], 改造した部品: parts, 仕分けの行: [] }));
   return p;
 };
-const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+const run = (...a) => spawnSync(process.execPath, [script, 'parts', ...a], { encoding: 'utf8' });
 const infoFile = (e2e) => path.join(e2e, 'info', '準備情報.json');
 // 識別と番号は、すべての件が持つことだけを確かめ、ほかの欄を比べる
 const parts = (e2e) => JSON.parse(fs.readFileSync(infoFile(e2e), 'utf8')).プロジェクトが持つ部品.map(({ 識別, 番号, ...rest }) => rest);

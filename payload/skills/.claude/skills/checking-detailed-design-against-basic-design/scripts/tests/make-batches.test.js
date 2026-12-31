@@ -5,17 +5,18 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const script = path.join(__dirname, '..', 'make-batches.js');
+const script = path.join(__dirname, '..', '../../共通/scripts/shared', '書き出す.mjs');
 const template = path.join(__dirname, '..', '..', 'references', '判定の委任.md');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'make-batches-test-'));
 const failures = [];
 const check = (ok, message) => { if (!ok) failures.push('失敗: ' + message); };
 const record = (id, viewpoint, state) => ({ id: id, viewpoint: viewpoint, viewpoints: viewpoint ? [viewpoint] : [], file: 'docs/基本設計/会員登録.md', start: Number(id.slice(1)), end: Number(id.slice(1)), phrase: 'x', state: state || '切り出せた', reason: '', text: '| 項目' + id + ' | $& <機能の名前> |' });
-const run = (dir) => spawnSync(process.execPath, [script, '--dir', dir, '--template', template, '--feature', '会員登録', '--repo', '/repo', '--form', dir + '/形のファイル.md', '--size', '2'], { encoding: 'utf8' });
+const run = (dir) => spawnSync(process.execPath, [script, '決まり/make-batches.sql', 'dir:=' + dir, 'template:=' + template, 'feature:=会員登録', 'repo:=/repo', 'form:=' + dir + '/形のファイル.md', 'size:=2'], { encoding: 'utf8' });
 const write = (dir, records) => {
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, '記載の一覧.json'), JSON.stringify(records));
@@ -52,7 +53,7 @@ try {
   write(empty, [record('r1', '1', '判定できない')]);
   const none = run(empty);
   check(none.status === 0 && JSON.parse(fs.readFileSync(path.join(empty, '組の一覧.json'), 'utf8')).length === 0, '切り出せた記載が 0 件のとき、組の一覧が空にならない');
-  const noArgs = spawnSync(process.execPath, [script], { encoding: 'utf8' });
+  const noArgs = spawnSync(process.execPath, [script, '決まり/make-batches.sql'], { encoding: 'utf8' });
   check(noArgs.status === 2, '引数がないときの終了コードが 2 でない');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

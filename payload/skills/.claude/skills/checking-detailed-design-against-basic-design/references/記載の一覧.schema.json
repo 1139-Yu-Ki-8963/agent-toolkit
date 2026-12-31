@@ -1,0 +1,115 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "記載の一覧.json",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "id",
+      "file",
+      "start",
+      "end",
+      "phrase",
+      "state",
+      "reason",
+      "text"
+    ],
+    "properties": {
+      "id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "viewpoint": {
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              ""
+            ]
+          },
+          {
+            "type": "string",
+            "minLength": 1
+          }
+        ],
+        "description": "先頭の観点の内部の番号。観点なしの記載は空"
+      },
+      "viewpoints": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "file": {
+        "type": "string",
+        "minLength": 1
+      },
+      "start": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "end": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "phrase": {
+        "type": "string",
+        "minLength": 1
+      },
+      "state": {
+        "type": "string",
+        "enum": [
+          "切り出せた",
+          "判定できない"
+        ]
+      },
+      "reason": {
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              ""
+            ]
+          },
+          {
+            "type": "string",
+            "minLength": 1
+          }
+        ],
+        "description": "「判定できない」の理由。切り出せたときは空"
+      },
+      "text": {
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              ""
+            ]
+          },
+          {
+            "type": "string",
+            "minLength": 1
+          }
+        ],
+        "description": "切り出した原文。判定できないときは空"
+      },
+      "owner": {
+        "type": "string",
+        "minLength": 1,
+        "description": "判定の引用を切り出すときだけ持つ。引用した判定の番号"
+      },
+      "kind": {
+        "type": "string",
+        "enum": [
+          "詳細設計",
+          "決定の記録",
+          "基本設計に無い仕様",
+          "読めない資料"
+        ],
+        "description": "判定の引用を切り出すときだけ持つ。引用の種類"
+      }
+    }
+  }
+}

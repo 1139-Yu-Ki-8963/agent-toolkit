@@ -1,21 +1,25 @@
 #!/usr/bin/env node
-// 目的: list-headings.js が、架空の資料から決めた出力と終了コードを出し、合わない入力を見つけるかを確かめる。
+// 目的: 決まり/list-headings.sql が、架空の資料から決めた出力と終了コードを出し、合わない入力を見つけるかを確かめる。
 // 引数: なし
 // 読むもの: なし
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const script = path.join(__dirname, '..', 'list-headings.js');
+const script = path.join(__dirname, '..', '../../共通/scripts/shared', '書き出す.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'list-headings-test-'));
 const repo = path.join(tmp, 'repo');
 const out = path.join(tmp, 'out');
 const failures = [];
 const check = (ok, message) => { if (!ok) failures.push('失敗: ' + message); };
-const node = (args) => spawnSync(process.execPath, [script].concat(args), { encoding: 'utf8' });
+// 「--名前 値」の引数の並びを、決まりの「名前:=値」に直して流す
+const names = { '--repo': 'repo', '--form': 'form', '--feature': 'feature', '--out-dir': '出力先' };
+const values = (args) => args.flatMap((arg, i) => (arg === '--folders' || arg === '--files' ? ['方式:=' + arg.slice(2)] : names[arg] ? [names[arg] + ':=' + args[i + 1]] : []));
+const node = (args) => spawnSync(process.execPath, [script, '決まり/list-headings.sql'].concat(values(args)), { encoding: 'utf8' });
 const put = (file, text) => { fs.mkdirSync(path.dirname(path.join(repo, file)), { recursive: true }); fs.writeFileSync(path.join(repo, file), text); };
 
 try {
@@ -100,4 +104,4 @@ if (failures.length) {
   process.stdout.write(failures.join('\n') + '\n');
   process.exit(1);
 }
-process.stdout.write('list-headings.js のテスト: すべて合格\n');
+process.stdout.write('決まり/list-headings.sql のテスト: すべて合格\n');

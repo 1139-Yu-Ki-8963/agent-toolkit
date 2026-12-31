@@ -4,12 +4,13 @@
 // 読むもの: ../collect-proposals.mjs と、見本の準備と結果の確かめに使う ../find-unlinked-groups.mjs、../check-link-proposals.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { contentHash, openLedger } from '../ledger-db.mjs';
+import { contentHash, openLedger } from '../../../共通/scripts/台帳の部品.mjs';
 import { prepare, runScript } from './pipeline-helper.mjs';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import test from 'node:test';
 import { put, tmpDir } from './ledger-fixture.mjs';
 

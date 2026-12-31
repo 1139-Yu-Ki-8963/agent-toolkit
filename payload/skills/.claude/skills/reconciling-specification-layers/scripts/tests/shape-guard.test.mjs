@@ -4,13 +4,14 @@
 // 読むもの: ../shape-guard.mjs、../../references/検査の指摘.schema.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダと、その中に shape-guard.mjs が作る一時のファイル(どちらも終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import test from 'node:test';
-import { checkShape } from '../shape-guard.mjs';
+import { checkShape } from '../../../共通/scripts/台帳の部品.mjs';
 
 // Ajv を使う処理を通るので、.tools/ に Ajv 一式がそろわないときは飛ばす
 test('shape-guard', { skip: AJV_SKIP }, async () => {

@@ -4,6 +4,8 @@
 // 読むもの: ../../SKILL.md、受注の見本/部分-結合.json、受注の見本/部分-総合.json、受注の見本/業務の資料/
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
+import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -11,13 +13,21 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
+
+// 最終出力の確かめは、共有の 1 本(../共通/scripts/shared/)を呼ぶ。指摘は標準出力の JSON に出る
+function finalCheck(cwd, skillMd, work, ...pairs) {
+  const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'shared');
+  const r = spawnSync(process.execPath, [path.join(dir, '確かめる.mjs'), path.join(dir, '最終出力.sql'), `skill:=${skillMd}`, `作業:=${work}`, ...pairs.map((p) => `埋:${p.replace('=', ':=')}`)], { encoding: 'utf8', cwd });
+  return { status: r.status, stdout: r.stdout, stderr: `${r.stdout}${r.stderr}` };
+}
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const skill = path.join(here, '..', '..');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'outputs-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const node = (script, args, cwd = skill) => spawnSync(process.execPath, [path.join(skill, 'scripts', script), ...args], { encoding: 'utf8', cwd });
+const { command } = createRequire(import.meta.url)('./シナリオの確かめ.js');
 const part = (stage) => path.join(here, '受注の見本', `部分-${stage}.json`);
 
 test('同じ業務のフォルダに結合、総合、テストケースの出力があっても、最終出力の確かめに通る', () => {
@@ -27,7 +37,7 @@ test('同じ業務のフォルダに結合、総合、テストケースの出�
   fs.mkdirSync(path.join(work, '.tools'));
   for (const name of ['シナリオ-結合.json', 'シナリオ-結合.html', 'シナリオ-総合.json', 'シナリオ-総合.html', 'テストケース-結合.json', 'テスト仕様書-結合.html']) fs.writeFileSync(path.join(out, name), 'x');
   for (const stage of ['結合', '総合']) {
-    const r = node('check-final-outputs.mjs', [path.join(skill, 'SKILL.md'), work, '出力先のフォルダ=出力', '業務の名前=受注', `工程=${stage}`, 'ツールのフォルダのパス=.tools']);
+    const r = finalCheck(skill, path.join(skill, 'SKILL.md'), work, '出力先のフォルダ=出力', '業務の名前=受注', `工程=${stage}`, 'ツールのフォルダのパス=.tools');
     assert.equal(r.status, 0, r.stderr);
   }
 });
@@ -41,13 +51,13 @@ for (const stage of ['結合', '総合']) {
   test(`${stage}: 1 回流すと、シナリオ-${stage}.json と シナリオ-${stage}.html だけができ、テストケースの JSON とテスト仕様書の HTML ができない`, { skip: AJV_SKIP }, () => {
     let r = node('write-scenarios-json.js', [jsonPath, stage, part(stage)]);
     assert.equal(r.status, 0, r.stderr);
-    r = node('check-scenarios-json.js', [jsonPath]);
+    r = spawnSync(process.execPath, command(jsonPath), { encoding: 'utf8', cwd: skill });
     assert.equal(r.status, 0, r.stderr);
-    r = node('check-scenarios.js', [jsonPath]);
+    r = node('../../共通/scripts/shared/書き出す.mjs', ['決まり/シナリオの決まり.sql', `対象=${jsonPath}`]);
     assert.equal(r.status, 0, r.stderr);
-    r = node('write-html.mjs', [jsonPath, htmlPath]);
+    r = node('../../共通/scripts/shared/HTMLを作る.mjs', [path.join(skill, 'assets', 'シナリオの画面.json'), jsonPath, htmlPath]);
     assert.equal(r.status, 0, r.stderr);
-    r = node('check-html-written.mjs', [htmlPath]);
+    r = node('../../共通/scripts/shared/確かめる.mjs', [path.join(skill, 'scripts', '決まり/check-html-written.sql'), 'ファイル:=' + htmlPath]);
     assert.equal(r.status, 0, r.stderr);
     assert.deepEqual(fs.readdirSync(out).sort(), [`シナリオ-${stage}.html`, `シナリオ-${stage}.json`]);
     assert.ok(!fs.existsSync(path.join(out, `テストケース-${stage}.json`)));
@@ -57,7 +67,7 @@ for (const stage of ['結合', '総合']) {
   test(`${stage}: SKILL.md の最終出力の表の、ファイルとフォルダの行のとおりである`, { skip: AJV_SKIP }, () => {
     // 最終出力の表の行「ツールのフォルダ」は、ツールのフォルダがあることを求める
     fs.mkdirSync(path.join(tmp, '.tools'), { recursive: true });
-    const r = node('check-final-outputs.mjs', [path.join(skill, 'SKILL.md'), tmp, `出力先のフォルダ=${stage}`, '業務の名前=受注', `工程=${stage}`, 'ツールのフォルダのパス=.tools']);
+    const r = finalCheck(skill, path.join(skill, 'SKILL.md'), tmp, `出力先のフォルダ=${stage}`, '業務の名前=受注', `工程=${stage}`, 'ツールのフォルダのパス=.tools');
     assert.equal(r.status, 0, r.stderr);
     // 最終出力の表のファイルの行は、シナリオの JSON とシナリオの HTML だけ(テストケースの JSON とテスト仕様書の HTML の行を持たない)
     const table = fs.readFileSync(path.join(skill, 'SKILL.md'), 'utf8').split('### 最終出力')[1].split('## できないこと')[0];

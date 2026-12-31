@@ -1,6 +1,6 @@
 {
   "title": "元の結果の指紋の形",
-  "description": "check-prerequisites.mjs が一時フォルダに書く、元の結果の JSON と HTML の sha256",
+  "description": "決まり/前提の確かめ.sql が一時フォルダに書く、元の結果の JSON と HTML の sha256",
   "type": "object",
   "additionalProperties": false,
   "required": [

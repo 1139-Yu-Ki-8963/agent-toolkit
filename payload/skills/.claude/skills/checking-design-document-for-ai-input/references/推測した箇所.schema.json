@@ -1,0 +1,58 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "推測した箇所.json の形",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "points"
+  ],
+  "properties": {
+    "points": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file",
+          "heading",
+          "line",
+          "viewpoint",
+          "guess"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "minLength": 1,
+            "description": "ファイルのパス"
+          },
+          "heading": {
+            "type": "string",
+            "minLength": 1,
+            "description": "章の見出し。項目の有無の一覧で項目が入る章がないときは「設計書の全体」、要らないときは「なし」"
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "文が始まる行の番号"
+          },
+          "viewpoint": {
+            "type": "string",
+            "enum": [
+              "前提・制約",
+              "知識依存性",
+              "実装決定性",
+              "テスト決定性"
+            ],
+            "description": "観点の語"
+          },
+          "guess": {
+            "type": "string",
+            "minLength": 1,
+            "description": "AI が推測すること"
+          }
+        }
+      },
+      "description": "推測した箇所の全件。0 件のときは空の配列"
+    }
+  }
+}

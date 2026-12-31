@@ -4,8 +4,10 @@
 // 読むもの: 1 つ上の build-html.mjs と make-sample.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
+import スキル from '../../../共通/scripts/スキル.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -14,12 +16,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bindRule, documentOf } from '../build-html.mjs';
 import { writeProject } from '../make-sample.mjs';
-import { groupNumber, partNumber } from '../check-inputs.mjs';
-import { addContentIds } from '../content-id.mjs';
-import { addRecordIds } from '../record-ids.mjs';
-import { readInventory, writeInventory } from '../inventory-file.mjs';
+import { groupId, partId } from '../../../共通/scripts/content-id.mjs';
+import { addContentIds } from '../../../共通/scripts/content-id.mjs';
+import { addRecordIds } from '../../../共通/scripts/record-ids.mjs';
+import { readInventory, writeInventory } from '../../../共通/scripts/inventory-file.mjs';
 import { build } from '../build-design-md.mjs';
-import { checkHtml, externalReferences } from '../check-html.mjs';
+import { checkHtml, externalReferences } from './html-points.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'test-build-html-'));
@@ -82,8 +84,8 @@ test('HTML は外のファイルを読まず、確かめのスクリプトを通
   assert.deepEqual(checkHtml(r.html, project), []);
 });
 
-test('HTML は、<head> の中の <style> のあとに、明るい表示と暗い表示の切り替えの JS(assets/skill-output-theme.js)を 1 回だけ持つ', { skip: AJV_SKIP }, () => {
-  const theme = `</style>\n<script>${fs.readFileSync(path.join(HERE, '..', '..', 'assets', 'skill-output-theme.js'), 'utf8')}</script></head>`;
+test('HTML は、<head> の中の <style> のあとに、明るい表示と暗い表示の切り替えの JS(../共通/assets/skill-output-theme.js)を 1 回だけ持つ', { skip: AJV_SKIP }, () => {
+  const theme = `</style>\n<script>${fs.readFileSync(スキル.part(path.join(HERE, '..', '..', 'assets', 'skill-output-theme.js')), 'utf8')}</script></head>`;
   assert.equal(r.html.split(theme).length - 1, 1);
 });
 
@@ -108,9 +110,9 @@ test('部品の仕組みのタグの部品は、見本の画面で外の仕組�
   writeProject(p);
   const recFile = path.join(p, 'DESIGN.mdの決定の記録.json');
   const j0 = JSON.parse(fs.readFileSync(recFile, 'utf8'));
-  const selMain = partNumber({ tag: 'x-select', attr: 'main', classes: ['sel-main'] });
-  const selSub = partNumber({ tag: 'x-select', attr: 'sub', classes: ['sel-main'] });
-  j0.部品.push({ 決定の番号: 'D6', タグ: 'x-select', まとまりの内容の番号: groupNumber([selMain, selSub]), 作り: [{ 作りの名前: 'x-select[type=main].sel-main', タグ: 'x-select', 種類の属性: 'main', クラス: ['sel-main'], 区分: '基本', 別のまとまりに移った: false, 部品の内容の番号: selMain }], 根拠: null, 決めた日: '2026-12-04' });
+  const selMain = partId({ タグ: 'x-select', 種類の属性: 'main', クラス: ['sel-main'] });
+  const selSub = partId({ タグ: 'x-select', 種類の属性: 'sub', クラス: ['sel-main'] });
+  j0.部品.push({ 決定の番号: 'D6', タグ: 'x-select', まとまりの内容の番号: groupId([selMain, selSub]), 作り: [{ 作りの名前: 'x-select[type=main].sel-main', タグ: 'x-select', 種類の属性: 'main', クラス: ['sel-main'], 区分: '基本', 別のまとまりに移った: false, 部品の内容の番号: selMain }], 根拠: null, 決めた日: '2026-12-04' });
   j0.規則.push({ 頭の語: 'Components', 番号: 5, 見出し: 'Components-05', 規則の文: 'x-select の部品 G004 のうち、クラス `sel-main` をすべて持つ要素は、`x-select[type=main].sel-main`(基本) のどれかの作りにする', 出典: { '文書の id': 'S3', ファイル: null, 行: null, 文: 'D6: x-select の部品 G004' }, 重さ: '直す', 確かめる場所: 'コード', 合格の例: '`<x-select type="main" class="sel-main">`', 違反の例: '`<x-select type="main" class="sel-main" style="color:red">`', トークン: [], 番号の由来: '部品の決定 D6', 採らなかった決まり: [] });
   j0.規則の番号の最大.Components = 5;
   const rec = `${JSON.stringify(addRecordIds(j0), null, 2)}\n`;
@@ -120,7 +122,7 @@ test('部品の仕組みのタグの部品は、見本の画面で外の仕組�
   const inv = readInventory(j);
   inv.部品.push({ id: 'C007', 内容の番号: selMain, タグ: 'x-select', 種類の属性: 'main', クラス: ['sel-main'], 回数: 1, 出現: [{ ファイル: 'src/shop.erb', 行: 1, 引用: '<x-select type="main" class="sel-main"/>' }], 出どころ: 'スクリプトが集めた', 仕組みのタグ: true });
   inv.部品.push({ id: 'C008', 内容の番号: selSub, タグ: 'x-select', 種類の属性: 'sub', クラス: ['sel-main'], 回数: 1, 出現: [{ ファイル: 'src/shop.erb', 行: 2, 引用: '<x-select type="sub" class="sel-main"/>' }], 出どころ: 'スクリプトが集めた', 仕組みのタグ: true });
-  inv.部品のまとまり.push({ id: 'G004', 内容の番号: groupNumber([selMain, selSub]), タグ: 'x-select', 回数: 2, 変種: ['C007', 'C008'] });
+  inv.部品のまとまり.push({ id: 'G004', 内容の番号: groupId([selMain, selSub]), タグ: 'x-select', 回数: 2, 変種: ['C007', 'C008'] });
   // 引用が指すファイルを書き、調べた範囲に入れる。
   const erb = '<x-select type="main" class="sel-main"/>\n<x-select type="sub" class="sel-main"/>\n';
   fs.writeFileSync(path.join(p, 'src/shop.erb'), erb);

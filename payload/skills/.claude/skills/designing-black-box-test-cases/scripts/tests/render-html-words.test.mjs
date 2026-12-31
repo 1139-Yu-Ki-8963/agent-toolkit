@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// 目的: check-html.js が流す人向けの語を決まった文の所だけで探すことと、render-html.js の記録の画面のテストベースの一覧がファイル名だけであることを確かめる。
+// 目的: 仕様書の確かめ が流す人向けの語を決まった文の所だけで探すことと、render-html.js の記録の画面のテストベースの一覧がファイル名だけであることを確かめる。
 // 引数: なし(node --test で実行する)
-// 読むもの: 見本の JSON/テストケース-結果-単体.json、../render-html.js、../check-html.js、../check-test-cases-json.js、./visual-check.mjs
+// 読むもの: 見本の JSON/テストケース-結果-単体.json、../render-html.js、../決まり/仕様書の確かめ.sql、../仕様書をブラウザで測る.js、../shared/テストケース.sql、./visual-check.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて合格か、ブラウザを起動できないので、ブラウザで開く確かめだけを飛ばした(飛ばしたことは標準出力に「飛ばした」と出す)。0 でないときは不合格がある
 // 流し方: node --test scripts/tests/render-html-words.test.mjs
+import '../../../共通/scripts/tests/テストの準備.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -16,7 +17,8 @@ import { spawnSync } from 'node:child_process';
 import { launch, loadPlaywright } from './visual-check.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const { assignIdentities } = createRequire(import.meta.url)('../check-test-cases-json.js');
+const 確かめ = createRequire(import.meta.url)('./仕様書の確かめの呼び方.js');
+const { assignIdentities } = createRequire(import.meta.url)('./テストケースの確かめ.js');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'render-words-'));
 const pw = loadPlaywright();
 let browser = null;
@@ -34,11 +36,11 @@ function render(name, edit) {
   d.テストケース.forEach((t, i) => { t.識別 = ids[i]; });
   const j = path.join(tmp, name + '.json'), h = path.join(tmp, name + '.html');
   fs.writeFileSync(j, JSON.stringify(d));
-  const r = spawnSync(process.execPath, [path.join(here, '..', 'render-html.js'), j, h], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [path.join(here, '..', '../../共通/scripts/shared/HTMLを作る.mjs'), path.join(here, '..', 'shared/テスト仕様書/画面.json'), j, h], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   return { j, h, html: fs.readFileSync(h, 'utf8') };
 }
-const check = (j, h) => spawnSync(process.execPath, [path.join(here, '..', 'check-html.js'), j, h], { encoding: 'utf8', env: process.env });
+const check = (j, h) => spawnSync(process.execPath, 確かめ(j, h), { encoding: 'utf8', env: process.env });
 const WORD = '第 1 回目のみ受付';
 
 test('資料と JSON から来る文の「回目」は外れにせず、概要の画面に足した「1 回目」は外れにする', { skip }, () => {

@@ -4,24 +4,26 @@
 // 読むもの: このスキルの scripts/ のスクリプトと、scripts/tests/sample-project.mjs と scripts/tests/pipeline-helper.mjs が書く架空の見本
 // 書くもの: <見本のフォルダ>/仕様管理/spec.db、spec.sql、仕様管理票.html、検査の指摘.sarif.json、<見本のフォルダ>/総合テストが対象外/仕様管理票.html、<見本のフォルダ>/検査の結果の表示.txt。環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 は見本を書き、確かめに合った。1 は見本が確かめに合わない。2 は引数の誤り、見本のフォルダに 仕様管理/ が既にある(何も消さずに止まる)。5 は見本を書けないか、見本を作る途中のスクリプトが止まった
+import スキル from '../../共通/scripts/スキル.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { approveLink, buildBaseline, reconcile } from './tests/pipeline-helper.mjs';
 import { put, tmpDir } from './tests/ledger-fixture.mjs';
 import { NOT_WRITTEN, writeSampleProject } from './tests/sample-project.mjs';
-import { openLedger } from './ledger-db.mjs';
-import { resultLines } from './show-result.mjs';
+import { openLedger } from '../../共通/scripts/台帳の部品.mjs';
+import { judgeSync } from '../../共通/scripts/shared/確かめる.mjs';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { 止まる文 } from '../../共通/scripts/shared/止まる文.mjs';
 
 const [out, ...rest] = process.argv.slice(2);
 if (!out || rest.length > 0) {
-  console.error('理由: 引数が <見本のフォルダ> の 1 個でない');
-  console.error('ユーザーが次にすること: node scripts/make-sample.mjs "<見本のフォルダ>" の形で、もう一度実行する');
+  console.error(止まる文('引数が <見本のフォルダ> の 1 個でない', 'node scripts/make-sample.mjs "<見本のフォルダ>" の形で、もう一度実行する'));
   process.exit(2);
 }
 // 理由と次にすることを出して、終了コードを返す(呼ぶ側が一時フォルダを消してから終わる)
 const stop = (code, reason, next) => {
-  console.error(`理由: ${reason}`);
-  console.error(`ユーザーが次にすること: ${next}`);
+  console.error(止まる文(reason, next));
   return code;
 };
 const edit = (root, rel, from, to) => { const f = path.join(root, rel); fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(from, to)); };
@@ -46,14 +48,19 @@ function check(root, dest, options) {
   edit(root, 'docs/基本設計/1_貸出.md', '冊数を確かめる', '冊数と延滞を確かめる');
   edit(root, last, REMOVED_ROW, '');
   for (const [name, x] of Object.entries(reconcile(root, dest))) {
-    if (x.status !== 0) return stop(name === 'check-outputs.mjs' ? 1 : 5, `見本を作る途中の ${name} が終了コード ${x.status} で終わった(${(x.stderr || x.stdout).trim()})`, '見本のもとのスクリプトと scripts/tests/ のテストを確かめてから、もう一度実行する');
+    // 止まるか、終了コード、文は 決まり/見本の先の確かめ.sql が決める
+    const 値 = { 子: name, 終了: String(x.status), 文: String(x.stderr || x.stdout).trim() };
+    const { 問題: [p] } = judgeSync({ rules: fileURLToPath(new URL('./決まり/見本の先の確かめ.sql', import.meta.url)), inputs: Object.fromEntries(Object.entries(値).map(([k, v]) => [k, { 値: v }])), 守る: Object.keys(値) });
+    if (p) return stop(p.終了, p.理由, p.直し方);
   }
   return 0;
 }
 function make(tmp) {
   const base = path.resolve(out);
   const dest = path.join(base, '仕様管理');
-  if (fs.existsSync(dest)) return stop(2, `${dest} が既にある`, '見本のフォルダを、仕様管理/ を持たない別のフォルダにして、もう一度実行する');
+  // 止まるかと文は 決まり/見本の先の確かめ.sql が決める
+  const { 問題: [p] } = judgeSync({ rules: fileURLToPath(new URL('./決まり/見本の先の確かめ.sql', import.meta.url)), inputs: { 先: { 値: dest }, あるか: { 値: fs.existsSync(dest) ? '1' : '0' } } });
+  if (p) return stop(p.終了, p.理由, p.直し方);
   const code = check(path.join(tmp, 'project'), dest, {});
   if (code) return code;
   // 総合テストをまだ書いていないプロジェクトは、仕様管理票.html だけを見本にする
@@ -62,7 +69,7 @@ function make(tmp) {
   if (otherCode) return otherCode;
   put(base, '総合テストが対象外/仕様管理票.html', fs.readFileSync(path.join(other, '仕様管理票.html'), 'utf8'));
   const [, needs, total] = /要確認 ([0-9]+) 件\(仕様 ([0-9]+) 件\)/.exec(fs.readFileSync(path.join(dest, '仕様管理票.html'), 'utf8'));
-  put(base, '検査の結果の表示.txt', resultLines('<作業フォルダ>/仕様管理', Number(needs), Number(total)).join('\n') + '\n');
+  put(base, '検査の結果の表示.txt', execFileSync(process.execPath, [fileURLToPath(new URL('../../共通/scripts/shared/書き出す.mjs', import.meta.url)), '決まり/表示の結果.sql', '先:=<作業フォルダ>/仕様管理', `要確認:=${needs}`, `仕様:=${total}`], { encoding: 'utf8' }));
   console.log(`見本を ${dest} に書いた`);
   return 0;
 }

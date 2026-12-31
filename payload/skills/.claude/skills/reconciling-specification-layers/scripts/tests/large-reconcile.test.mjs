@@ -4,15 +4,16 @@
 // 読むもの: ../ のスクリプトと、make-large-fixture.mjs が作る見本
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す。作った文書、コード、テストは、スキルのフォルダに置かない)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { openLedger } from '../ledger-db.mjs';
+import { openLedger } from '../../../共通/scripts/台帳の部品.mjs';
 import { TARGET, makeLargeFixture } from './make-large-fixture.mjs';
 import { buildBaseline, inputArgs, runScript } from './pipeline-helper.mjs';
 import { tmpDir } from './ledger-fixture.mjs';
 import test from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 // Ajv を使う処理を通るので、.tools/ に Ajv 一式がそろわないときは飛ばす
 test('large-reconcile', { skip: AJV_SKIP }, async () => {
@@ -50,8 +51,8 @@ try {
   const flow = () => {
     const t0 = Date.now();
     const outs = {};
-    for (const [name, args] of [['check-inputs.mjs', [spec, ...inputArgs(root)]], ['read-current-entries.mjs', [spec, ...inputArgs(root), '--overwrite']], ['check-layers.mjs', [spec]], ['write-results.mjs', [spec, '--overwrite']], ['check-outputs.mjs', [spec, ...inputArgs(root)]]]) {
-      const r = runScript(name, args);
+    for (const [name, args, script = name] of [['check-inputs.mjs', [spec, ...inputArgs(root)]], ['read-current-entries.mjs', [spec, ...inputArgs(root), '--overwrite']], ['check-layers.mjs', [spec]], ['write-results.mjs', [spec, '--overwrite']], ['verify', ['--verify', spec, ...inputArgs(root)], 'write-results.mjs']]) {
+      const r = runScript(script, args);
       assert.ok([0, 3].includes(r.status), `${name}: ${r.stderr}`);
       outs[name] = r.stdout;
     }

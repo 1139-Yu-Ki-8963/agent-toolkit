@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// 目的: 販売と在庫の 2 ドメイン、受注、出荷、返品、棚卸の 4 業務を持つ架空のシナリオの JSON を入力にして、take-scenario-parts.js、write-test-cases-json.js、check-scenario-links.js、render-html.js、check-html.js を順に流し、テストケースの JSON にシナリオの配列が無いこと、すべてのテストケースがシナリオの ID と業務を持つこと、HTML の業務とシナリオの 2 段の絞り込みが結果の絞り込みと組み合わせて効くこと、幅 1280px と 375px の確かめが通ること、どの HTML にも単体・結合・総合の切り替えが無いことを確かめる。
+// 目的: 販売と在庫の 2 ドメイン、受注、出荷、返品、棚卸の 4 業務を持つ架空のシナリオの JSON を入力にして、take-scenario-parts.js、write-test-cases-json.js、check-scenario-links.js、render-html.js、仕様書の確かめ を順に流し、テストケースの JSON にシナリオの配列が無いこと、すべてのテストケースがシナリオの ID と業務を持つこと、HTML の業務とシナリオの 2 段の絞り込みが結果の絞り込みと組み合わせて効くこと、幅 1280px と 375px の確かめが通ること、どの HTML にも単体・結合・総合の切り替えが無いことを確かめる。
 // 引数: なし(node --test で実行する)
-// 読むもの: ../take-scenario-parts.js、../write-test-cases-json.js、../check-scenario-links.js、../render-html.js、../check-html.js、./scenario-fixtures.js、./pipeline-helpers.js、./visual-check.mjs、../../samples/*.html、../../guide.html
+// 読むもの: ../take-scenario-parts.js、../write-test-cases-json.js、../check-scenario-links.js、../render-html.js、../決まり/仕様書の確かめ.sql、../仕様書をブラウザで測る.js、./scenario-fixtures.js、./pipeline-helpers.js、./visual-check.mjs、../../samples/*.html、../../guide.html
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて合格か、ブラウザを起動できないので飛ばした(飛ばしたことは標準出力に「飛ばした」と出す)。0 でないときは不合格がある
 // 流し方: node --test scripts/tests/render-html-pipeline.test.mjs(ブラウザの起動はサンドボックスの外で行う。NODE_PATH に playwright の置き場を入れる)
+import '../../../共通/scripts/tests/テストの準備.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -16,6 +17,7 @@ import { spawnSync } from 'node:child_process';
 import { auditFile, launch, loadPlaywright } from './visual-check.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+const 確かめ = createRequire(import.meta.url)('./仕様書の確かめの呼び方.js');
 const skill = path.join(here, '..', '..');
 const require = createRequire(import.meta.url);
 const { scenarioJson, withCases } = require('./scenario-fixtures.js');
@@ -29,7 +31,8 @@ const skip = browser ? false : '飛ばした: ' + why;
 if (skip) console.log(skip);
 test.after(async () => { if (browser) await browser.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
-const node = (...a) => spawnSync(process.execPath, a, { encoding: 'utf8' });
+const node = (s, ...a) => spawnSync(process.execPath, argv(path.join(skill, 'scripts'), path.relative(path.join(skill, 'scripts'), s), a), { encoding: 'utf8' });
+import { argv } from './呼び方.mjs';
 const script = (n) => path.join(skill, 'scripts', n);
 // シナリオ 5 件を、受注(販売)、出荷(販売)、返品(販売)、棚卸(在庫)の 4 業務に分ける
 const BIZ = { 'SC-001': ['受注', '販売'], 'SC-002': ['出荷', '販売'], 'SC-003': ['返品', '販売'], 'SC-004': ['棚卸', '在庫'], 'SC-005': ['棚卸', '在庫'] };
@@ -86,10 +89,10 @@ test('書いた JSON の業務を書き換えると、check-scenario-links.js �
   assert.match(r.stderr, /TC-001\.業務/);
 });
 
-test('HTML を書き、check-html.js が、幅 1280px と 375px で問題 0 件。共通の見た目の決まりの違反が 0 件', { skip }, async () => {
-  const r = node(script('render-html.js'), run.out, run.html);
+test('HTML を書き、仕様書の確かめ が、幅 1280px と 375px で問題 0 件。共通の見た目の決まりの違反が 0 件', { skip }, async () => {
+  const r = node(script('../../共通/scripts/shared/HTMLを作る.mjs'), script('shared/テスト仕様書/画面.json'), run.out, run.html);
   assert.equal(r.status, 0, r.stderr);
-  const c = node(script('check-html.js'), run.out, run.html);
+  const c = node(...確かめ(run.out, run.html));
   assert.equal(c.status, 0, c.stdout + c.stderr);
   assert.match(c.stdout, /問題なし/);
   const v = await auditFile(pw, browser, run.html);
@@ -98,7 +101,7 @@ test('HTML を書き、check-html.js が、幅 1280px と 375px で問題 0 件�
 
 for (const width of [1280, 375]) {
   test(`幅 ${width}px: 業務とシナリオの 2 段の絞り込みと、結果の絞り込みが、組み合わせて効く`, { skip }, async () => {
-    if (!fs.existsSync(run.html)) assert.equal(node(script('render-html.js'), run.out, run.html).status, 0);
+    if (!fs.existsSync(run.html)) assert.equal(node(script('../../共通/scripts/shared/HTMLを作る.mjs'), script('shared/テスト仕様書/画面.json'), run.out, run.html).status, 0);
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     await page.goto(pathToFileURL(run.html).href + '#cases-結合');
     const shown = () => page.evaluate(() => [...document.querySelectorAll('.tc-row')].filter((r) => !r.hidden).length);
@@ -123,6 +126,6 @@ test('スキルの見本の HTML と guide.html と、ここで書いた HTML �
   assert.ok(files.length >= 3);
   const bad = /class="sw[ "]|data-s="/;
   for (const f of files) assert.ok(!bad.test(fs.readFileSync(f, 'utf8')), f + ' に切り替えが残っている');
-  node(script('render-html.js'), run.out, run.html);
+  node(script('../../共通/scripts/shared/HTMLを作る.mjs'), script('shared/テスト仕様書/画面.json'), run.out, run.html);
   assert.ok(!bad.test(fs.readFileSync(run.html, 'utf8')));
 });

@@ -1,26 +1,31 @@
 #!/usr/bin/env node
-// 目的: step 6-1 と step 6-3 で、決定の選択(形のファイルとつながりの一覧で確かめる)と、承認の記録の承認と、決定の候補と、既にある DESIGN.mdの決定の記録.json と、一時フォルダの既にある DESIGN.md.json、source-<番号>.json、rule-<番号>.json、rules-<番号>.json から、DESIGN.md を AI の判断なしに作れる決定の記録(JSON。形は references/DESIGN.mdの決定の記録.schema.json)の全文を組み立て、一時フォルダの 決定の記録の組み立て.json に書いて、形のファイルとつながりの一覧で確かめる。--write を渡したときだけ、プロジェクトの直下の最終の置き場に直接書く(一時フォルダに作って写さない)。同じトークンと同じ作りの決定と、同じ使いみちの画面に出た見た目の決定(選んだ見た目を、規則の文と一緒に書く)は決定の番号を保って書き換え、新しい決定は最も大きい番号の次から振り、今の画面の見た目の現状調査結果の番号を指せない前の決定は外し、作りが 1 つのまとまりに移った決定の前の区分は、今のまとまりの番号に直して残す。プロジェクトの直下の記録と同じ中身のときは、書かない
+// 目的: step 6-1 と step 6-3 で、決定の選択(形のファイルとつながりの一覧で確かめる)と、承認の記録の承認と、決定の候補と、既にある DESIGN.mdの決定の記録.json と、一時フォルダの既にある DESIGN.md.json、source-<番号>.json、rule-<番号>.json、rules-<番号>.json から、DESIGN.md を AI の判断なしに作れる決定の記録(JSON。形は ../共通/references/DESIGN.mdの決定の記録.schema.json)の全文を組み立て、一時フォルダの 決定の記録の組み立て.json に書いて、形のファイルとつながりの一覧で確かめる。--write を渡したときだけ、プロジェクトの直下の最終の置き場に直接書く(一時フォルダに作って写さない)。同じトークンと同じ作りの決定と、同じ使いみちの画面に出た見た目の決定(選んだ見た目を、規則の文と一緒に書く)は決定の番号を保って書き換え、新しい決定は最も大きい番号の次から振り、今の画面の見た目の現状調査結果の番号を指せない前の決定は外し、作りが 1 つのまとまりに移った決定の前の区分は、今のまとまりの番号に直して残す。プロジェクトの直下の記録と同じ中身のときは、書かない
 // 引数: "<プロジェクトのフォルダ>" "<結果のフォルダ>" "<一時フォルダのパス>" ["<決めた日 YYYY-MM-DD。テストのときだけ>"] [--write]
-// 読むもの: <一時フォルダのパス>/決定の候補.json、既にある DESIGN.md.json、source-<番号>.json、rule-<番号>.json、rules-<番号>.json、<結果のフォルダ>/決定の選択.json と 承認の記録.json、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json(あるときだけ)、<一時フォルダのパス>/画面の見た目の現状調査結果の場所.json が指す 画面の見た目の現状調査結果.json、根拠が指す画面のファイル、references/ の 決定の選択.schema.json と 決定の選択.つながり.json と DESIGN.mdの決定の記録.schema.json と DESIGN.mdの決定の記録.つながり.json と 承認の記録.schema.json と 決定の候補.schema.json と 既にあるDESIGN.md.schema.json と ルールの文書の出典.schema.json と ルールの文書の読み取り.schema.json と 決まりの取り出しの結果.schema.json と 画面の見た目の現状調査結果の場所.schema.json(check-data.mjs 経由)
+// 読むもの: <一時フォルダのパス>/決定の候補.json、既にある DESIGN.md.json、source-<番号>.json、rule-<番号>.json、rules-<番号>.json、<結果のフォルダ>/決定の選択.json と 承認の記録.json、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json(あるときだけ)、<一時フォルダのパス>/画面の見た目の現状調査結果の場所.json が指す 画面の見た目の現状調査結果.json、根拠が指す画面のファイル、references/ の 決定の選択.schema.json と 決定の選択.つながり.json と DESIGN.mdの決定の記録.schema.json と DESIGN.mdの決定の記録.つながり.json と 承認の記録.schema.json と 決定の候補.schema.json と 既にあるDESIGN.md.schema.json と ルールの文書の出典.schema.json と ルールの文書の読み取り.schema.json と 決まりの取り出しの結果.schema.json と 画面の見た目の現状調査結果の場所.schema.json(read-decisions.mjs 経由)
 // 書くもの: <一時フォルダのパス>/決定の記録の組み立て.json。--write のときだけ、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json。標準出力に JSON の 1 行(値と部品の決定の件数、規則の件数、上書きするパス、変更なしか、書いたか)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は組み立てた(プロジェクトの直下に同じ名前のファイルがない。--write のときは、新しく書いたか、上書きした)。3 は組み立てた(プロジェクトの直下の記録と中身が同じで、書かない)。4 は組み立てた(プロジェクトの直下の記録を上書きするので、承認が要る。--write のときは出さない)。1 は選択の形かつながりか版か印か中身が合わないか、組み立てた記録が形かつながりか決まった形と食い違う。2 は呼び出しの誤りか、読めないか書けない。5 は今の選択の承認が、承認の記録にない
+// 2 つ以上の step が使う理由: 引数の違い
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { migrateRecord, parseDecisions } from './read-decisions.mjs';
-import { candidateOf, canonical, fnv, kindsByGroup, redoText, rerunText, selectionProblems, sha64, targetsOf, valuesByRole, CANDIDATES_NAME, REMAKE, RECORD_NAME, SELECTION_NAME } from './choices.mjs';
-import { latestApproval, readApprovals } from './approval-record.mjs';
-import { decisionLinkLines, FORMS, readChecked, readPlace, shapeLines, shapeLinesMigrated } from './check-data.mjs';
-import { componentRule, componentSource, frontTokensOf, lookRule, lookSource, parseRecord, PREFIXES, recordProblems, renderRecord, SECTION_PREFIX } from './decision-record.mjs';
-import { evidenceHolds } from './record-links.mjs';
-import { EXISTING_NAME } from './read-existing-design.mjs';
-import { isRejected, norm } from './check-extracted-rules.mjs';
+import { evidenceHolds, migrateRecord, parseDecisions, shapeLines, shapeLinesMigrated, readPlace, readTemp, linkedLines, selectionStop } from './read-decisions.mjs';
+import { candidateOf, canonical, fnv, kindsByGroup, redoText, rerunText, selectionFaults, sha64, valuesByRole, CANDIDATES_NAME, REMAKE, RECORD_NAME, SELECTION_NAME } from './choices.mjs';
+import { readApprovals } from './approval-record.mjs';
+import { componentRule, componentSource, frontTokensOf, lookRule, lookSource, PREFIXES, recordProblems, renderRecord, SECTION_PREFIX } from './decision-record.mjs';
+import { norm } from './rule-examples.mjs';
 import ruleDocument from './read-rule-document.js';
+import { judgeSync } from '../../共通/scripts/shared/確かめる.mjs';
+import { 止まる文 } from '../../共通/scripts/shared/止まる文.mjs';
+import { 直接か } from '../../共通/scripts/shared/動作を選ぶ.mjs';
 
 const { quoteText } = ruleDocument;
 
 class Stop extends Error {
   constructor(code, reason, next) { super(reason); this.code = code; this.reason = reason; this.next = next; }
+}
+// 外れの行があるときは止まる。合否と、行の先頭 count 件を持つ文は、決まり 決まり/つながりの行.sql が決める
+function stopOnLines(lines, 場面, head, count, next) {
+  const { 問題: [p], 出す物 } = judgeSync({ rules: path.join(import.meta.dirname, '決まり/つながりの行.sql'), inputs: { 読み: { 中身: { 行: lines, 誤り: null, 頭: head, 件: count, 場面 } } } });
+  if (p) throw new Stop(p.終了, 出す物.文, p.直し方 || next());
 }
 // 1 行に書く値にするため、改行とその前後の空白を 1 つの空白にする
 const oneLine = (s) => String(s ?? '').replace(/\s*\r?\n\s*/g, ' ').trim();
@@ -131,12 +136,13 @@ export function assemble({ projectName, candidates, existing, docs, parts, looks
     for (const r of d.result.規則) {
       const prefix = SECTION_PREFIX[r.置く節];
       const list = r.番号.map((n) => byNumber.get(n)).filter(Boolean);
-      const own = list.find((c) => !isRejected(c.text, d.result)) ?? list[0];
+      const pairOf = (text) => (d.result.食い違う決まりの組 ?? []).find((p) => { const [t, q] = [norm(text), norm(p.採らなかった側の引用)]; return t && q && (t.includes(q) || q.includes(t)); });
+      const own = list.find((c) => !pairOf(c.text)) ?? list[0];
       const quote = own ? quoteText(own.text) : oneLine(r.引用);
       const old = d.source.既にある番号 ? existing.規則.find((e) => !e.removed && !matched.has(e) && e.prefix === prefix && e.source === d.source.既にある番号 && norm(e.quote) === norm(quote)) : null;
       if (old) matched.add(old);
       const number = old ? old.number : ++counters[prefix];
-      const rejected = list.filter((c) => c !== own).map((c) => ({ source: sid, file: relativeOf(d.doc, c.file), line: c.line, quote: quoteText(c.text), reason: (d.result.食い違う決まりの組 ?? []).find((p) => norm(c.text).includes(norm(p.採らなかった側の引用)) || norm(p.採らなかった側の引用).includes(norm(c.text)))?.理由 ?? '食い違う決まりの採らなかった側' }));
+      const rejected = list.filter((c) => c !== own).map((c) => ({ source: sid, file: relativeOf(d.doc, c.file), line: c.line, quote: quoteText(c.text), reason: pairOf(c.text)?.理由 ?? '食い違う決まりの採らなかった側' }));
       const id = `${prefix}-${pad2(number)}`;
       rules.push({ prefix, number, text: oneLine(r.規則の文), source: sid, file: own ? relativeOf(d.doc, own.file) : '', line: own ? own.line : null, quote, weight: r.重さ, place: r.確かめる場所, target: oneLine(r.決まりの対象), pass: oneLine(r.合格の例), fail: oneLine(r.違反の例), exampleOrigin: r.例文の出どころ ?? '実行者が書いた', tokens: r.トークン, origin: old ? `既にある規則 ${id}` : '新規', rejected });
     }
@@ -194,6 +200,8 @@ export function assemble({ projectName, candidates, existing, docs, parts, looks
   };
 }
 
+// 決まり/read-existing-design.sql が一時フォルダに書くファイルの名前
+const EXISTING_NAME = '既にある DESIGN.md.json';
 export const BUILT_NAME = '決定の記録の組み立て.json';
 
 // 一時フォルダの source-<番号>.json があるルールの文書を、番号の順に集める。
@@ -203,7 +211,7 @@ export function collectDocs(tmp) {
   return numbers.map((n) => {
     const doc = path.join(tmp, `rule-${n}.json`);
     const res = path.join(tmp, `rules-${n}.json`);
-    return { number: n, source: readChecked(path.join(tmp, `source-${n}.json`), FORMS.source), doc: fs.existsSync(doc) ? readChecked(doc, FORMS.document) : null, result: fs.existsSync(res) ? readChecked(res, FORMS.extracted) : null };
+    return { number: n, source: readTemp('ルールの文書の出典', path.join(tmp, `source-${n}.json`)), doc: fs.existsSync(doc) ? readTemp('ルールの文書の読み取り', doc) : null, result: fs.existsSync(res) ? readTemp('決まりの取り出しの結果', res) : null };
   });
 }
 
@@ -218,42 +226,47 @@ export function write(project, result, tmp, date, { apply = false } = {}) {
   const selPath = path.join(result, SELECTION_NAME);
   try {
     buf = fs.readFileSync(path.join(tmp, CANDIDATES_NAME));
-    candidates = readChecked(path.join(tmp, CANDIDATES_NAME), FORMS.candidates);
-    existing = readChecked(path.join(tmp, EXISTING_NAME), FORMS.existing);
+    candidates = readTemp('決定の候補', path.join(tmp, CANDIDATES_NAME));
+    existing = readTemp('既にあるDESIGN.md', path.join(tmp, EXISTING_NAME));
     place = readPlace(tmp);
     docs = collectDocs(tmp);
   } catch (e) {
-    throw new Stop(2, `一時フォルダの、組み立てる元の JSON を読めない(${e.message})。`, REMAKE);
+    throw new Stop(2, `一時フォルダの、組み立てる元の JSON を読めない(${e.reason ?? e.message})。`, REMAKE);
   }
   if (!fs.existsSync(selPath)) throw new Stop(2, `選択のファイル ${selPath} がない。`, REMAKE);
   // 決定の選択は、読む直前に、形のファイルとつながりの一覧で確かめる。
-  const bad = shapeLines(FORMS.selection, selPath);
-  if (bad.length === 0) bad.push(...decisionLinkLines(FORMS.selectionLinks, selPath, place));
-  if (bad.length > 0) throw new Stop(1, `決定の選択が、形のファイルかつながりの一覧と合わない(${bad.slice(0, 5).join('。')})。`, rerunText());
+  const bad = shapeLines('決定の選択', selPath);
+  if (bad.length === 0) bad.push(...linkedLines('決定の選択', selPath, place));
+  stopOnLines(bad, '決定の選択', '決定の選択が、形のファイルかつながりの一覧と合わない', 5, () => rerunText());
   sel = JSON.parse(fs.readFileSync(selPath, 'utf8'));
-  const wrong = selectionProblems(candidates, sel);
   const version = sha64(buf);
-  if (sel['版'] !== version || sel['確かめの印'] !== fnv(canonical(sel)) || wrong.length > 0) throw new Stop(1, '選択の版(決定の候補の sha256)か確かめの印か中身が、決定の候補と合わない。', rerunText(targetsOf(candidates, wrong)));
+  // 版と印と中身の合否は、決まり/決定の選択の中身.sql が決める
+  const wrong = selectionFaults(candidates, sel, undefined, { 版: version, 印: fnv(canonical(sel)) });
+  // 外れで止まるかと、終了コードと理由は、決まり/選択の止まり方.sql が決める
+  const halt = (場面, list, extra) => {
+    const h = selectionStop(場面, list, extra);
+    if (h) throw new Stop(h.終了, h.理由, { 選び直し: () => rerunText(h.場所), 頼み直し: () => redoText(result) }[h.案内]());
+  };
+  halt('書く中身', wrong);
   // 承認は、一覧の版が今の決定の候補と合う、最後の 1 件を使う。ないときと、承認のあとに選択が書き直されたときは、承認を使わずに止まり(終了コード 5)、手順は、step 5-3 で聞き直す。
   let approvals;
   try { approvals = readApprovals(result); } catch (e) { throw new Stop(2, `承認の記録を読めない(${String(e.message).split('\n')[0]})。`, REMAKE); }
-  const approved = latestApproval(approvals, version);
-  if (!approved || approved['選択の確かめの印'] !== sel['確かめの印']) throw new Stop(5, `承認の記録に、今の決定の候補(版 ${version.slice(0, 12)})と今の選択(確かめの印 ${sel['確かめの印']})の承認がない。`, redoText(result));
+  halt('書く承認', selectionFaults(candidates, sel, undefined, { 版: version, 印: sel['確かめの印'], 承認: approvals }), { 版: version.slice(0, 12), 印: sel['確かめの印'] });
   const recordPath = path.join(project, RECORD_NAME);
   const oldText = fs.existsSync(recordPath) ? fs.readFileSync(recordPath, 'utf8') : null;
-  const oldShape = oldText === null ? [] : shapeLinesMigrated(FORMS.record, recordPath, migrateRecord);
-  if (oldShape.length > 0) throw new Stop(2, `既にある決定の記録 ${recordPath} が読めない(${oldShape[0]})。`, '前の決定を引き継がないときは、そのファイルを移してから、もう一度依頼する。');
+  const oldShape = oldText === null ? [] : shapeLinesMigrated('DESIGN.mdの決定の記録', recordPath, migrateRecord);
+  stopOnLines(oldShape, '既にある記録', `既にある決定の記録 ${recordPath} が読めない`, 1);
   const old = oldText ? parseDecisions(oldText) : { values: [], parts: [], looks: [], problems: [] };
   const r = buildRecord(candidates, sel, old, date, (e) => evidenceHolds(project, e));
   const data = assemble({ projectName: path.basename(path.resolve(project)), candidates, existing, docs, parts: r.parts, looks: r.looks });
   const text = renderRecord({ ...data, values: r.allValues, parts: r.allParts, looks: r.allLooks });
-  const problems = recordProblems(parseRecord(text));
+  const problems = recordProblems(text);
   // 組み立てた全文は、一時フォルダに書いて、書く前に、形のファイルとつながりの一覧で確かめる。
   const built = path.join(tmp, BUILT_NAME);
   fs.writeFileSync(built, text);
-  problems.push(...shapeLines(FORMS.record, built));
-  if (problems.length === 0) problems.push(...decisionLinkLines(FORMS.recordLinks, built, place, project));
-  if (problems.length > 0) throw new Stop(1, `組み立てた決定の記録が、決めた形と合わない(${problems.slice(0, 10).join('。')})。`, rerunText(problems.flatMap((p) => {
+  problems.push(...shapeLines('DESIGN.mdの決定の記録', built));
+  if (problems.length === 0) problems.push(...linkedLines('DESIGN.mdの決定の記録', built, place, project));
+  stopOnLines(problems, '組み立てた記録', '組み立てた決定の記録が、決めた形と合わない', 10, () => rerunText(problems.flatMap((p) => {
     // 外れの文にある規則の番号から、直す文の引用を探す
     const m = p.match(/規則 ([A-Za-z]+)-(\d+)/);
     const hit = m && data.rules.find((x) => x.prefix === m[1] && x.number === Number(m[2]));
@@ -267,7 +280,7 @@ export function write(project, result, tmp, date, { apply = false } = {}) {
 }
 
 function main(argv) {
-  const stop = (code, reason, next) => { process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${next}\n`); return code; };
+  const stop = (code, reason, next) => { process.stderr.write(`${止まる文(reason, next)}\n`); return code; };
   const apply = argv.includes('--write');
   const args = argv.filter((a) => a !== '--write');
   if (args.length < 3 || args.length > 4) return stop(2, 'write-decisions.mjs の引数の数が違う。', 'node "<SKILL.md があるフォルダ>/scripts/write-decisions.mjs" "<プロジェクトのフォルダ>" "<結果のフォルダ>" "<一時フォルダのパス>" [--write] の形で、もう一度実行する。');
@@ -283,4 +296,4 @@ function main(argv) {
   }
 }
 
-if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));
+if (直接か(import.meta.url)) process.exitCode = main(process.argv.slice(2));

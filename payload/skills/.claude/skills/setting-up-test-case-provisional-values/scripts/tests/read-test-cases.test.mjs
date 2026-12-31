@@ -4,8 +4,10 @@
 // 読むもの: ../read-test-cases.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
+import { argv } from './呼び方.mjs';
 import test from "node:test";
-import { AJV_SKIP } from "./ajv-skip.mjs";
+import { AJV_SKIP } from "../../../共通/scripts/tests/ajv-skip.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 
@@ -25,7 +27,7 @@ export function mk() {
   return d;
 }
 export function run(script, args) {
-  const r = spawnSync("node", [join(scripts, script), ...args], { encoding: "utf8" });
+  const r = spawnSync("node", argv(scripts, script, args), { encoding: "utf8" });
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
 function tc(id, pre, prep, steps) {

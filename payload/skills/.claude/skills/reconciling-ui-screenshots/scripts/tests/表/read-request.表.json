@@ -1,0 +1,14 @@
+{
+  "スクリプト": "../../../共通/scripts/shared/書き出す.mjs",
+  "引数": ["決まり/read-request.sql", "一時:=<一時>", "cwd:=/work/app"],
+  "見本": { "依頼": { "repo": { "answer": "ない", "quote": "ない" }, "screens": { "answers": ["/orders", "/orders/1"], "quote": "/orders と /orders/1" }, "mode": { "answer": "基準を作る", "quote": "基準を作って" }, "widths": { "answers": [], "quote": "ない" }, "schemes": { "answers": [], "quote": "ない" }, "user": { "answer": "ない", "quote": "ない" } } },
+  "ファイル": { "request.txt": "注文アプリの /orders と\n/orders/1 の基準を作って" },
+  "場合": [
+    { "名": "ファイルがない", "ファイル": { "request.txt": null }, "終了": 2, "出る": ["request.json か request.txt がない"] },
+    { "名": "合う記入は既定の値を入れる", "ファイル": { "request.json": { "repo": { "answer": "ない", "quote": "ない" }, "screens": { "answers": ["/orders", "/orders/1"], "quote": "/orders と /orders/1" }, "mode": { "answer": "基準を作る", "quote": "基準を作って" }, "widths": { "answers": [], "quote": "ない" }, "schemes": { "answers": [], "quote": "ない" }, "user": { "answer": "ない", "quote": "ない" } } }, "標準出力": "{\n  \"repo\": \"/work/app\",\n  \"screens\": [\n    \"/orders\",\n    \"/orders/1\"\n  ],\n  \"mode\": \"基準を作る\",\n  \"widths\": [\n    1280,\n    375\n  ],\n  \"schemes\": [\n    \"light\"\n  ],\n  \"user\": \"既定\"\n}\n", "書く": { "confirmed-request.json": { "出る": ["\"repo\": \"/work/app\"", "\"user\": \"既定\""] } } },
+    { "名": "引用が依頼の文にない", "ファイル": { "request.json": { "repo": { "answer": "ない", "quote": "ない" }, "screens": { "answers": ["/orders"], "quote": "/orders と" }, "mode": { "answer": "基準を作る", "quote": "基準を壊して" }, "widths": { "answers": [], "quote": "ない" }, "schemes": { "answers": [], "quote": "ない" }, "user": { "answer": "ない", "quote": "ない" } } }, "終了": 1, "出る": ["mode.quote: 引用が依頼の文にない"], "書く": { "confirmed-request.json": null } },
+    { "名": "画面が / で始まらない", "ファイル": { "request.json": { "repo": { "answer": "ない", "quote": "ない" }, "screens": { "answers": ["orders"], "quote": "/orders と" }, "mode": { "answer": "基準を作る", "quote": "基準を作って" }, "widths": { "answers": [], "quote": "ない" }, "schemes": { "answers": [], "quote": "ない" }, "user": { "answer": "ない", "quote": "ない" } } }, "終了": 1, "出る": ["/ で始まらない"] },
+    { "名": "値がないのに引用がある", "ファイル": { "request.json": { "repo": { "answer": "ない", "quote": "ない" }, "screens": { "answers": ["/orders"], "quote": "/orders と" }, "mode": { "answer": "基準を作る", "quote": "基準を作って" }, "widths": { "answers": [], "quote": "幅 400" }, "schemes": { "answers": [], "quote": "ない" }, "user": { "answer": "ない", "quote": "ない" } } }, "終了": 1, "出る": ["widths.quote: 値がないのに引用が「ない」でない"] },
+    { "名": "動作が決まらない", "ファイル": { "request.json": { "repo": { "answer": "ない", "quote": "ない" }, "screens": { "answers": [], "quote": "ない" }, "mode": { "answer": "決まらない", "quote": "基準を作って" }, "widths": { "answers": [], "quote": "ない" }, "schemes": { "answers": [], "quote": "ない" }, "user": { "answer": "ない", "quote": "ない" } } }, "終了": 3, "出る": ["依頼の文が、動作を決めていない"] }
+  ]
+}

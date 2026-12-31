@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: find-project-folder.mjs が、依頼の文面の値、SARIF の指摘の一覧の run の properties「プロジェクトのフォルダ」の値、.git を持つ親のフォルダ、作業フォルダの順にプロジェクトのフォルダを決め、相対パスを作業フォルダから決め、直さないと決めた箇所の一覧のパスを出し、ないフォルダは 1、呼び出しの誤りは 2 で、1 と 2 で「理由: 」「ユーザーが次にすること: 」の 2 行を出すかを確かめる
+// 目的: 決まり/e2eを動かす.json の行 find-project-folder が、依頼の文面の値、SARIF の指摘の一覧の run の properties「プロジェクトのフォルダ」の値、.git を持つ親のフォルダ、作業フォルダの順にプロジェクトのフォルダを決め、相対パスを作業フォルダから決め、直さないと決めた箇所の一覧のパスを出し、ないフォルダは 1、呼び出しの誤りは 2 で、1 と 2 で「理由: 」「ユーザーが次にすること: 」の 2 行を出すかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の find-project-folder.mjs
+// 読むもの: このテストの 1 つ上の 決まり/e2eを動かす.json の行 find-project-folder
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -12,7 +13,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'find-project-folder.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', 'e2eを動かす.mjs');
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'find-project-folder-')));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const slash = (p) => p.split(path.sep).join('/');
@@ -28,7 +29,7 @@ const make = (place) => {
   if (place !== null) fs.writeFileSync(path.join(results, '指摘の一覧.json'), JSON.stringify({ version: '2.1.0', runs: [{ properties: { プロジェクトのフォルダ: place === '' ? undefined : place } }] }));
   return { root, repo, results };
 };
-const run = (cwd, ...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', cwd });
+const run = (cwd, ...args) => spawnSync(process.execPath, [script, 'find-project-folder', ...args], { encoding: 'utf8', cwd });
 const out = (r) => JSON.parse(r.stdout);
 // 止まるときの 2 行が、理由、次にすることの順に続くことを見る
 const twoLines = (r) => assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/m);

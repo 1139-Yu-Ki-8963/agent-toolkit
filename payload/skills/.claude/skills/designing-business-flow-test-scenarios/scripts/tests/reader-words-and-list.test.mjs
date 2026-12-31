@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて合格か、ブラウザを起動できないので、ブラウザで開く確かめだけを飛ばした(飛ばしたことは標準出力に「飛ばした」と出す)。0 でないときは不合格がある
 // 流し方: node --test scripts/tests/reader-words-and-list.test.mjs
+import '../../../共通/scripts/tests/テストの準備.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -12,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { launch, loadPlaywright } from './visual-check.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -31,7 +32,7 @@ function render(name, edit) {
   edit(d);
   const j = path.join(tmp, name + '.json'), h = path.join(tmp, name + '.html');
   fs.writeFileSync(j, JSON.stringify(d));
-  const r = spawnSync(process.execPath, [path.join(here, '..', 'render-scenarios-html.js'), j, h], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [path.join(here, '..', '../../共通/scripts/shared', 'HTMLを作る.mjs'), path.join(here, '..', '..', 'assets', 'シナリオの画面.json'), j, h], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   return { j, h, html: fs.readFileSync(h, 'utf8') };
 }

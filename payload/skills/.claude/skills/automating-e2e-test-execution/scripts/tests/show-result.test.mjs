@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // 目的: show-result.mjs が、end で、手順の進め方の値と結果入りのテストケースの JSON と突き合わせとテストデータの計画から、終わりの条件の結果の表示(保留にした行の ID と理由を含む)を出すことと、要る値がないときと数えられないときに「理由: 」「ユーザーが次にすること: 」の 2 行で中止することを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の show-result.mjs と count-result-values.mjs
+// 読むもの: 1 つ上の show-result.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -12,7 +13,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'show-result.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'e2e-write.mjs');
 const base = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'show-result-'));
 after(() => fs.rmSync(base, { recursive: true, force: true }));
 const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });

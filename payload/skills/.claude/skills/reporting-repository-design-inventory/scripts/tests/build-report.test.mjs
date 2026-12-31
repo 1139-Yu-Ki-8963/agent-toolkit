@@ -1,21 +1,22 @@
 #!/usr/bin/env node
 // 目的: build-report.mjs が、外を読む要素のない HTML を書き、リポジトリの中の文を要素にしないことと、部品の仕組みのタグの章と部品の表の種類の属性と出どころを載せることと、値の使いみちごとの見つかり方の章の位置、並び、印、中身と、雛形の名前を値に置き換えることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の build-report.mjs、スキルのフォルダの assets/skill-output-theme.js
+// 読むもの: 1 つ上の build-report.mjs、スキルのフォルダの ../共通/assets/skill-output-theme.js
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { buildHtml, fillTemplate } from '../build-report.mjs';
+import { buildHtml, fillTemplate } from '../../../共通/scripts/build-report.mjs';
 import { collect } from '../collect-inventory.mjs';
 import { writeFixture, writeMechanismFixture } from '../make-sample.mjs';
 import { fileURLToPath } from 'node:url';
 
-// 共通の切り替えの JS(assets/skill-output-theme.js)の script。報告の HTML が持つ script は、これだけとする
+// 共通の切り替えの JS(../共通/assets/skill-output-theme.js)の script。報告の HTML が持つ script は、これだけとする
 const THEME_SCRIPT = `<script>${fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'assets', 'skill-output-theme.js'), 'utf8')}</script>`;
 
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rdi-'));

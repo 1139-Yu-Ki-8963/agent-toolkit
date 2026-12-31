@@ -1,0 +1,1836 @@
+{
+ "スクリプト": "../../../共通/scripts/shared/書き出す.mjs",
+ "引数": [
+  "決まり/decide-rule-source.sql"
+ ],
+ "場合": [
+  {
+   "名": "ふつうのファイルは、雛形を使わず 0",
+   "引数": [
+    "決まり/decide-rule-source.sql",
+    "--確かめ",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "場所:=<一時>/a.md",
+    "一時:=<一時>",
+    "番号:=1",
+    "existing=<一時>/既にある DESIGN.md.json",
+    "一覧:=<一時>/一覧.json"
+   ],
+   "ファイル": {
+    "一覧.json": {
+     "雛形": [
+      {
+       "題名": "見本のデザインシステム",
+       "ZIP の名前の形": "sample-ds-\\d{8}\\.zip",
+       "ZIP の名前": "sample-ds-20260101.zip",
+       "ZIP の場所": "https://example.com/ds/sample-ds-20260101.zip",
+       "sha256": "4a70fe9aa6436e02c2dea340fbd1e352e4ef2d8ce6ca52ad25d4b95471fc8bf2",
+       "トップの URL の形": "^https://example.com/ds/?$",
+       "リソースの URL": "https://example.com/ds/resources/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      },
+      {
+       "題名": "別の見本",
+       "ZIP の名前の形": "other-kit-v\\d{3}\\.zip",
+       "ZIP の名前": "other-kit-v002.zip",
+       "ZIP の場所": "https://example.org/kit/other-kit-v002.zip",
+       "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+       "トップの URL の形": "^https://example.org/kit/?$",
+       "リソースの URL": "https://example.org/kit/files/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      }
+     ]
+    },
+    "既にある DESIGN.md.json": {
+     "形": "なし",
+     "name": null,
+     "description": null,
+     "sha256": "なし",
+     "出典": [],
+     "規則": [],
+     "最大": {
+      "Colors": 0,
+      "Typography": 0,
+      "Layout": 0,
+      "Elevation": 0,
+      "Shapes": 0,
+      "Motion": 0,
+      "Components": 0,
+      "Accessibility": 0
+     }
+    },
+    "a.md": "x"
+   },
+   "終了": 0,
+   "出る": [
+    "{\"番号\":1,"
+   ],
+   "書く": {
+    "source-1.json": {
+     "出る": [
+      "\"種類\": \"ファイル\"",
+      "\"雛形\": \"使わない\"",
+      "\"番号\": 1"
+     ]
+    }
+   }
+  },
+  {
+   "名": "ふつうのフォルダは、フォルダ",
+   "引数": [
+    "決まり/decide-rule-source.sql",
+    "--確かめ",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "場所:=<一時>/docs",
+    "一時:=<一時>",
+    "番号:=1",
+    "existing=<一時>/既にある DESIGN.md.json",
+    "一覧:=<一時>/一覧.json"
+   ],
+   "ファイル": {
+    "一覧.json": {
+     "雛形": [
+      {
+       "題名": "見本のデザインシステム",
+       "ZIP の名前の形": "sample-ds-\\d{8}\\.zip",
+       "ZIP の名前": "sample-ds-20260101.zip",
+       "ZIP の場所": "https://example.com/ds/sample-ds-20260101.zip",
+       "sha256": "4a70fe9aa6436e02c2dea340fbd1e352e4ef2d8ce6ca52ad25d4b95471fc8bf2",
+       "トップの URL の形": "^https://example.com/ds/?$",
+       "リソースの URL": "https://example.com/ds/resources/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      },
+      {
+       "題名": "別の見本",
+       "ZIP の名前の形": "other-kit-v\\d{3}\\.zip",
+       "ZIP の名前": "other-kit-v002.zip",
+       "ZIP の場所": "https://example.org/kit/other-kit-v002.zip",
+       "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+       "トップの URL の形": "^https://example.org/kit/?$",
+       "リソースの URL": "https://example.org/kit/files/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      }
+     ]
+    },
+    "既にある DESIGN.md.json": {
+     "形": "なし",
+     "name": null,
+     "description": null,
+     "sha256": "なし",
+     "出典": [],
+     "規則": [],
+     "最大": {
+      "Colors": 0,
+      "Typography": 0,
+      "Layout": 0,
+      "Elevation": 0,
+      "Shapes": 0,
+      "Motion": 0,
+      "Components": 0,
+      "Accessibility": 0
+     }
+    },
+    "docs/x": "x"
+   },
+   "終了": 0,
+   "書く": {
+    "source-1.json": {
+     "出る": [
+      "\"種類\": \"フォルダ\""
+     ]
+    }
+   }
+  },
+  {
+   "名": "雛形の形でないトップの下の URL は URL",
+   "引数": [
+    "決まり/decide-rule-source.sql",
+    "--確かめ",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "場所:=https://example.com/ds/foundations/",
+    "一時:=<一時>",
+    "番号:=1",
+    "existing=<一時>/既にある DESIGN.md.json",
+    "一覧:=<一時>/一覧.json"
+   ],
+   "ファイル": {
+    "一覧.json": {
+     "雛形": [
+      {
+       "題名": "見本のデザインシステム",
+       "ZIP の名前の形": "sample-ds-\\d{8}\\.zip",
+       "ZIP の名前": "sample-ds-20260101.zip",
+       "ZIP の場所": "https://example.com/ds/sample-ds-20260101.zip",
+       "sha256": "4a70fe9aa6436e02c2dea340fbd1e352e4ef2d8ce6ca52ad25d4b95471fc8bf2",
+       "トップの URL の形": "^https://example.com/ds/?$",
+       "リソースの URL": "https://example.com/ds/resources/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      },
+      {
+       "題名": "別の見本",
+       "ZIP の名前の形": "other-kit-v\\d{3}\\.zip",
+       "ZIP の名前": "other-kit-v002.zip",
+       "ZIP の場所": "https://example.org/kit/other-kit-v002.zip",
+       "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+       "トップの URL の形": "^https://example.org/kit/?$",
+       "リソースの URL": "https://example.org/kit/files/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      }
+     ]
+    },
+    "既にある DESIGN.md.json": {
+     "形": "なし",
+     "name": null,
+     "description": null,
+     "sha256": "なし",
+     "出典": [],
+     "規則": [],
+     "最大": {
+      "Colors": 0,
+      "Typography": 0,
+      "Layout": 0,
+      "Elevation": 0,
+      "Shapes": 0,
+      "Motion": 0,
+      "Components": 0,
+      "Accessibility": 0
+     }
+    }
+   },
+   "終了": 0,
+   "書く": {
+    "source-1.json": {
+     "出る": [
+      "\"種類\": \"URL\"",
+      "\"雛形\": \"使わない\""
+     ]
+    }
+   }
+  },
+  {
+   "名": "ほかのサイトの URL は URL",
+   "引数": [
+    "決まり/decide-rule-source.sql",
+    "--確かめ",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "場所:=https://example.net/rule/",
+    "一時:=<一時>",
+    "番号:=1",
+    "existing=<一時>/既にある DESIGN.md.json",
+    "一覧:=<一時>/一覧.json"
+   ],
+   "ファイル": {
+    "一覧.json": {
+     "雛形": [
+      {
+       "題名": "見本のデザインシステム",
+       "ZIP の名前の形": "sample-ds-\\d{8}\\.zip",
+       "ZIP の名前": "sample-ds-20260101.zip",
+       "ZIP の場所": "https://example.com/ds/sample-ds-20260101.zip",
+       "sha256": "4a70fe9aa6436e02c2dea340fbd1e352e4ef2d8ce6ca52ad25d4b95471fc8bf2",
+       "トップの URL の形": "^https://example.com/ds/?$",
+       "リソースの URL": "https://example.com/ds/resources/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      },
+      {
+       "題名": "別の見本",
+       "ZIP の名前の形": "other-kit-v\\d{3}\\.zip",
+       "ZIP の名前": "other-kit-v002.zip",
+       "ZIP の場所": "https://example.org/kit/other-kit-v002.zip",
+       "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+       "トップの URL の形": "^https://example.org/kit/?$",
+       "リソースの URL": "https://example.org/kit/files/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      }
+     ]
+    },
+    "既にある DESIGN.md.json": {
+     "形": "なし",
+     "name": null,
+     "description": null,
+     "sha256": "なし",
+     "出典": [],
+     "規則": [],
+     "最大": {
+      "Colors": 0,
+      "Typography": 0,
+      "Layout": 0,
+      "Elevation": 0,
+      "Shapes": 0,
+      "Motion": 0,
+      "Components": 0,
+      "Accessibility": 0
+     }
+    }
+   },
+   "終了": 0,
+   "書く": {
+    "source-1.json": {
+     "出る": [
+      "\"種類\": \"URL\""
+     ]
+    }
+   }
+  },
+  {
+   "名": "一覧が空なら、ZIP の名前のファイルもファイル",
+   "引数": [
+    "決まり/decide-rule-source.sql",
+    "--確かめ",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "場所:=<一時>/sample-ds-20260101.zip",
+    "一時:=<一時>",
+    "番号:=1",
+    "existing=<一時>/既にある DESIGN.md.json",
+    "一覧:=<一時>/一覧.json"
+   ],
+   "ファイル": {
+    "一覧.json": {
+     "雛形": []
+    },
+    "既にある DESIGN.md.json": {
+     "形": "なし",
+     "name": null,
+     "description": null,
+     "sha256": "なし",
+     "出典": [],
+     "規則": [],
+     "最大": {
+      "Colors": 0,
+      "Typography": 0,
+      "Layout": 0,
+      "Elevation": 0,
+      "Shapes": 0,
+      "Motion": 0,
+      "Components": 0,
+      "Accessibility": 0
+     }
+    },
+    "sample-ds-20260101.zip": "zip"
+   },
+   "終了": 0,
+   "書く": {
+    "source-1.json": {
+     "出る": [
+      "\"種類\": \"ファイル\""
+     ]
+    }
+   }
+  },
+  {
+   "名": "ない場所は 1",
+   "引数": [
+    "決まり/decide-rule-source.sql",
+    "--確かめ",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "場所:=<一時>/ない",
+    "一時:=<一時>",
+    "番号:=1",
+    "existing=<一時>/既にある DESIGN.md.json",
+    "一覧:=<一時>/一覧.json"
+   ],
+   "ファイル": {
+    "一覧.json": {
+     "雛形": [
+      {
+       "題名": "見本のデザインシステム",
+       "ZIP の名前の形": "sample-ds-\\d{8}\\.zip",
+       "ZIP の名前": "sample-ds-20260101.zip",
+       "ZIP の場所": "https://example.com/ds/sample-ds-20260101.zip",
+       "sha256": "4a70fe9aa6436e02c2dea340fbd1e352e4ef2d8ce6ca52ad25d4b95471fc8bf2",
+       "トップの URL の形": "^https://example.com/ds/?$",
+       "リソースの URL": "https://example.com/ds/resources/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      },
+      {
+       "題名": "別の見本",
+       "ZIP の名前の形": "other-kit-v\\d{3}\\.zip",
+       "ZIP の名前": "other-kit-v002.zip",
+       "ZIP の場所": "https://example.org/kit/other-kit-v002.zip",
+       "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+       "トップの URL の形": "^https://example.org/kit/?$",
+       "リソースの URL": "https://example.org/kit/files/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      }
+     ]
+    },
+    "既にある DESIGN.md.json": {
+     "形": "なし",
+     "name": null,
+     "description": null,
+     "sha256": "なし",
+     "出典": [],
+     "規則": [],
+     "最大": {
+      "Colors": 0,
+      "Typography": 0,
+      "Layout": 0,
+      "Elevation": 0,
+      "Shapes": 0,
+      "Motion": 0,
+      "Components": 0,
+      "Accessibility": 0
+     }
+    }
+   },
+   "終了": 1,
+   "出る": [
+    "がない"
+   ]
+  },
+  {
+   "名": "雛形の元と同じ ZIP は雛形を使い 5",
+   "引数": [
+    "決まり/decide-rule-source.sql",
+    "--確かめ",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "場所:=<一時>/sample-ds-20260101.zip",
+    "一時:=<一時>",
+    "番号:=1",
+    "existing=<一時>/既にある DESIGN.md.json",
+    "一覧:=<一時>/一覧.json"
+   ],
+   "ファイル": {
+    "一覧.json": {
+     "雛形": [
+      {
+       "題名": "見本のデザインシステム",
+       "ZIP の名前の形": "sample-ds-\\d{8}\\.zip",
+       "ZIP の名前": "sample-ds-20260101.zip",
+       "ZIP の場所": "https://example.com/ds/sample-ds-20260101.zip",
+       "sha256": "4a70fe9aa6436e02c2dea340fbd1e352e4ef2d8ce6ca52ad25d4b95471fc8bf2",
+       "トップの URL の形": "^https://example.com/ds/?$",
+       "リソースの URL": "https://example.com/ds/resources/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      },
+      {
+       "題名": "別の見本",
+       "ZIP の名前の形": "other-kit-v\\d{3}\\.zip",
+       "ZIP の名前": "other-kit-v002.zip",
+       "ZIP の場所": "https://example.org/kit/other-kit-v002.zip",
+       "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+       "トップの URL の形": "^https://example.org/kit/?$",
+       "リソースの URL": "https://example.org/kit/files/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      }
+     ]
+    },
+    "既にある DESIGN.md.json": {
+     "形": "なし",
+     "name": null,
+     "description": null,
+     "sha256": "なし",
+     "出典": [],
+     "規則": [],
+     "最大": {
+      "Colors": 0,
+      "Typography": 0,
+      "Layout": 0,
+      "Elevation": 0,
+      "Shapes": 0,
+      "Motion": 0,
+      "Components": 0,
+      "Accessibility": 0
+     }
+    },
+    "sample-ds-20260101.zip": "zip"
+   },
+   "終了": 5,
+   "書く": {
+    "source-1.json": {
+     "出る": [
+      "\"種類\": \"ZIP のファイル\"",
+      "\"雛形\": \"使う\"",
+      "\"状態\": \"雛形を使う\"",
+      "\"出典の場所\": \"https://example.com/ds/sample-ds-20260101.zip\"",
+      "\"version\": \"4a70fe9aa6436e02c2dea340fbd1e352e4ef2d8ce6ca52ad25d4b95471fc8bf2\"",
+      "\"題名\": \"見本のデザインシステム\""
+     ]
+    }
+   }
+  },
+  {
+   "名": "既にある出典と同じ ZIP は作り直さない",
+   "引数": [
+    "決まり/decide-rule-source.sql",
+    "--確かめ",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "場所:=<一時>/sample-ds-20260101.zip",
+    "一時:=<一時>",
+    "番号:=1",
+    "existing=<一時>/既にある DESIGN.md.json",
+    "一覧:=<一時>/一覧.json"
+   ],
+   "ファイル": {
+    "一覧.json": {
+     "雛形": [
+      {
+       "題名": "見本のデザインシステム",
+       "ZIP の名前の形": "sample-ds-\\d{8}\\.zip",
+       "ZIP の名前": "sample-ds-20260101.zip",
+       "ZIP の場所": "https://example.com/ds/sample-ds-20260101.zip",
+       "sha256": "4a70fe9aa6436e02c2dea340fbd1e352e4ef2d8ce6ca52ad25d4b95471fc8bf2",
+       "トップの URL の形": "^https://example.com/ds/?$",
+       "リソースの URL": "https://example.com/ds/resources/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      },
+      {
+       "題名": "別の見本",
+       "ZIP の名前の形": "other-kit-v\\d{3}\\.zip",
+       "ZIP の名前": "other-kit-v002.zip",
+       "ZIP の場所": "https://example.org/kit/other-kit-v002.zip",
+       "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+       "トップの URL の形": "^https://example.org/kit/?$",
+       "リソースの URL": "https://example.org/kit/files/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      }
+     ]
+    },
+    "既にある DESIGN.md.json": {
+     "形": "なし",
+     "name": null,
+     "description": null,
+     "sha256": "なし",
+     "出典": [
+      {
+       "id": "S1",
+       "title": "x",
+       "location": "https://example.com/ds/sample-ds-20260101.zip",
+       "version": "4a70fe9aa6436e02c2dea340fbd1e352e4ef2d8ce6ca52ad25d4b95471fc8bf2"
+      }
+     ],
+     "規則": [],
+     "最大": {
+      "Colors": 0,
+      "Typography": 0,
+      "Layout": 0,
+      "Elevation": 0,
+      "Shapes": 0,
+      "Motion": 0,
+      "Components": 0,
+      "Accessibility": 0
+     }
+    },
+    "sample-ds-20260101.zip": "zip"
+   },
+   "終了": 5,
+   "書く": {
+    "source-1.json": {
+     "出る": [
+      "\"雛形\": \"作り直さない\"",
+      "\"状態\": \"作り直さない\""
+     ]
+    }
+   }
+  },
+  {
+   "名": "sha256 が違う ZIP は 1",
+   "引数": [
+    "決まり/decide-rule-source.sql",
+    "--確かめ",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "場所:=<一時>/sample-ds-20260101.zip",
+    "一時:=<一時>",
+    "番号:=1",
+    "existing=<一時>/既にある DESIGN.md.json",
+    "一覧:=<一時>/一覧.json"
+   ],
+   "ファイル": {
+    "一覧.json": {
+     "雛形": [
+      {
+       "題名": "見本のデザインシステム",
+       "ZIP の名前の形": "sample-ds-\\d{8}\\.zip",
+       "ZIP の名前": "sample-ds-20260101.zip",
+       "ZIP の場所": "https://example.com/ds/sample-ds-20260101.zip",
+       "sha256": "4a70fe9aa6436e02c2dea340fbd1e352e4ef2d8ce6ca52ad25d4b95471fc8bf2",
+       "トップの URL の形": "^https://example.com/ds/?$",
+       "リソースの URL": "https://example.com/ds/resources/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      },
+      {
+       "題名": "別の見本",
+       "ZIP の名前の形": "other-kit-v\\d{3}\\.zip",
+       "ZIP の名前": "other-kit-v002.zip",
+       "ZIP の場所": "https://example.org/kit/other-kit-v002.zip",
+       "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+       "トップの URL の形": "^https://example.org/kit/?$",
+       "リソースの URL": "https://example.org/kit/files/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      }
+     ]
+    },
+    "既にある DESIGN.md.json": {
+     "形": "なし",
+     "name": null,
+     "description": null,
+     "sha256": "なし",
+     "出典": [],
+     "規則": [],
+     "最大": {
+      "Colors": 0,
+      "Typography": 0,
+      "Layout": 0,
+      "Elevation": 0,
+      "Shapes": 0,
+      "Motion": 0,
+      "Components": 0,
+      "Accessibility": 0
+     }
+    },
+    "sample-ds-20260101.zip": "ffff"
+   },
+   "終了": 1,
+   "出る": [
+    "雛形の元の ZIP",
+    "展開"
+   ]
+  },
+  {
+   "名": "名前の版が違う ZIP は 1",
+   "引数": [
+    "決まり/decide-rule-source.sql",
+    "--確かめ",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "場所:=<一時>/sample-ds-20250101.zip",
+    "一時:=<一時>",
+    "番号:=1",
+    "existing=<一時>/既にある DESIGN.md.json",
+    "一覧:=<一時>/一覧.json"
+   ],
+   "ファイル": {
+    "一覧.json": {
+     "雛形": [
+      {
+       "題名": "見本のデザインシステム",
+       "ZIP の名前の形": "sample-ds-\\d{8}\\.zip",
+       "ZIP の名前": "sample-ds-20260101.zip",
+       "ZIP の場所": "https://example.com/ds/sample-ds-20260101.zip",
+       "sha256": "4a70fe9aa6436e02c2dea340fbd1e352e4ef2d8ce6ca52ad25d4b95471fc8bf2",
+       "トップの URL の形": "^https://example.com/ds/?$",
+       "リソースの URL": "https://example.com/ds/resources/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      },
+      {
+       "題名": "別の見本",
+       "ZIP の名前の形": "other-kit-v\\d{3}\\.zip",
+       "ZIP の名前": "other-kit-v002.zip",
+       "ZIP の場所": "https://example.org/kit/other-kit-v002.zip",
+       "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+       "トップの URL の形": "^https://example.org/kit/?$",
+       "リソースの URL": "https://example.org/kit/files/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      }
+     ]
+    },
+    "既にある DESIGN.md.json": {
+     "形": "なし",
+     "name": null,
+     "description": null,
+     "sha256": "なし",
+     "出典": [],
+     "規則": [],
+     "最大": {
+      "Colors": 0,
+      "Typography": 0,
+      "Layout": 0,
+      "Elevation": 0,
+      "Shapes": 0,
+      "Motion": 0,
+      "Components": 0,
+      "Accessibility": 0
+     }
+    },
+    "sample-ds-20250101.zip": "zip"
+   },
+   "終了": 1,
+   "出る": [
+    "sample-ds-20260101.zip"
+   ]
+  },
+  {
+   "名": "2 行目の雛形の ZIP は、2 行目と比べる",
+   "引数": [
+    "決まり/decide-rule-source.sql",
+    "--確かめ",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "場所:=<一時>/other-kit-v002.zip",
+    "一時:=<一時>",
+    "番号:=1",
+    "existing=<一時>/既にある DESIGN.md.json",
+    "一覧:=<一時>/一覧.json"
+   ],
+   "ファイル": {
+    "一覧.json": {
+     "雛形": [
+      {
+       "題名": "見本のデザインシステム",
+       "ZIP の名前の形": "sample-ds-\\d{8}\\.zip",
+       "ZIP の名前": "sample-ds-20260101.zip",
+       "ZIP の場所": "https://example.com/ds/sample-ds-20260101.zip",
+       "sha256": "4a70fe9aa6436e02c2dea340fbd1e352e4ef2d8ce6ca52ad25d4b95471fc8bf2",
+       "トップの URL の形": "^https://example.com/ds/?$",
+       "リソースの URL": "https://example.com/ds/resources/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      },
+      {
+       "題名": "別の見本",
+       "ZIP の名前の形": "other-kit-v\\d{3}\\.zip",
+       "ZIP の名前": "other-kit-v002.zip",
+       "ZIP の場所": "https://example.org/kit/other-kit-v002.zip",
+       "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+       "トップの URL の形": "^https://example.org/kit/?$",
+       "リソースの URL": "https://example.org/kit/files/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      }
+     ]
+    },
+    "既にある DESIGN.md.json": {
+     "形": "なし",
+     "name": null,
+     "description": null,
+     "sha256": "なし",
+     "出典": [],
+     "規則": [],
+     "最大": {
+      "Colors": 0,
+      "Typography": 0,
+      "Layout": 0,
+      "Elevation": 0,
+      "Shapes": 0,
+      "Motion": 0,
+      "Components": 0,
+      "Accessibility": 0
+     }
+    },
+    "other-kit-v002.zip": "zip"
+   },
+   "終了": 1,
+   "出る": [
+    "other-kit-v002.zip が、雛形の元の ZIP other-kit-v002.zip(sha256 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   ]
+  },
+  {
+   "名": "名前に余りがある ZIP は、雛形でない",
+   "引数": [
+    "決まり/decide-rule-source.sql",
+    "--確かめ",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "場所:=<一時>/x-sample-ds-20260101.zip",
+    "一時:=<一時>",
+    "番号:=1",
+    "existing=<一時>/既にある DESIGN.md.json",
+    "一覧:=<一時>/一覧.json"
+   ],
+   "ファイル": {
+    "一覧.json": {
+     "雛形": [
+      {
+       "題名": "見本のデザインシステム",
+       "ZIP の名前の形": "sample-ds-\\d{8}\\.zip",
+       "ZIP の名前": "sample-ds-20260101.zip",
+       "ZIP の場所": "https://example.com/ds/sample-ds-20260101.zip",
+       "sha256": "4a70fe9aa6436e02c2dea340fbd1e352e4ef2d8ce6ca52ad25d4b95471fc8bf2",
+       "トップの URL の形": "^https://example.com/ds/?$",
+       "リソースの URL": "https://example.com/ds/resources/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      },
+      {
+       "題名": "別の見本",
+       "ZIP の名前の形": "other-kit-v\\d{3}\\.zip",
+       "ZIP の名前": "other-kit-v002.zip",
+       "ZIP の場所": "https://example.org/kit/other-kit-v002.zip",
+       "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+       "トップの URL の形": "^https://example.org/kit/?$",
+       "リソースの URL": "https://example.org/kit/files/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      }
+     ]
+    },
+    "既にある DESIGN.md.json": {
+     "形": "なし",
+     "name": null,
+     "description": null,
+     "sha256": "なし",
+     "出典": [],
+     "規則": [],
+     "最大": {
+      "Colors": 0,
+      "Typography": 0,
+      "Layout": 0,
+      "Elevation": 0,
+      "Shapes": 0,
+      "Motion": 0,
+      "Components": 0,
+      "Accessibility": 0
+     }
+    },
+    "x-sample-ds-20260101.zip": "zip"
+   },
+   "終了": 0,
+   "書く": {
+    "source-1.json": {
+     "出る": [
+      "\"種類\": \"ファイル\""
+     ]
+    }
+   }
+  },
+  {
+   "名": "元と同じ名前の展開したフォルダは雛形を使う",
+   "引数": [
+    "決まり/decide-rule-source.sql",
+    "--確かめ",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "場所:=<一時>/sample-ds-20260101",
+    "一時:=<一時>",
+    "番号:=1",
+    "existing=<一時>/既にある DESIGN.md.json",
+    "一覧:=<一時>/一覧.json"
+   ],
+   "ファイル": {
+    "一覧.json": {
+     "雛形": [
+      {
+       "題名": "見本のデザインシステム",
+       "ZIP の名前の形": "sample-ds-\\d{8}\\.zip",
+       "ZIP の名前": "sample-ds-20260101.zip",
+       "ZIP の場所": "https://example.com/ds/sample-ds-20260101.zip",
+       "sha256": "4a70fe9aa6436e02c2dea340fbd1e352e4ef2d8ce6ca52ad25d4b95471fc8bf2",
+       "トップの URL の形": "^https://example.com/ds/?$",
+       "リソースの URL": "https://example.com/ds/resources/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      },
+      {
+       "題名": "別の見本",
+       "ZIP の名前の形": "other-kit-v\\d{3}\\.zip",
+       "ZIP の名前": "other-kit-v002.zip",
+       "ZIP の場所": "https://example.org/kit/other-kit-v002.zip",
+       "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+       "トップの URL の形": "^https://example.org/kit/?$",
+       "リソースの URL": "https://example.org/kit/files/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      }
+     ]
+    },
+    "既にある DESIGN.md.json": {
+     "形": "なし",
+     "name": null,
+     "description": null,
+     "sha256": "なし",
+     "出典": [],
+     "規則": [],
+     "最大": {
+      "Colors": 0,
+      "Typography": 0,
+      "Layout": 0,
+      "Elevation": 0,
+      "Shapes": 0,
+      "Motion": 0,
+      "Components": 0,
+      "Accessibility": 0
+     }
+    },
+    "sample-ds-20260101/x": "x"
+   },
+   "終了": 5,
+   "書く": {
+    "source-1.json": {
+     "出る": [
+      "\"種類\": \"ZIP を展開したフォルダ\"",
+      "\"雛形\": \"使う\""
+     ]
+    }
+   }
+  },
+  {
+   "名": "名前の違う展開したフォルダは、ほかの文書と同じに読む",
+   "引数": [
+    "決まり/decide-rule-source.sql",
+    "--確かめ",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "場所:=<一時>/sample-ds-20270101",
+    "一時:=<一時>",
+    "番号:=1",
+    "existing=<一時>/既にある DESIGN.md.json",
+    "一覧:=<一時>/一覧.json"
+   ],
+   "ファイル": {
+    "一覧.json": {
+     "雛形": [
+      {
+       "題名": "見本のデザインシステム",
+       "ZIP の名前の形": "sample-ds-\\d{8}\\.zip",
+       "ZIP の名前": "sample-ds-20260101.zip",
+       "ZIP の場所": "https://example.com/ds/sample-ds-20260101.zip",
+       "sha256": "4a70fe9aa6436e02c2dea340fbd1e352e4ef2d8ce6ca52ad25d4b95471fc8bf2",
+       "トップの URL の形": "^https://example.com/ds/?$",
+       "リソースの URL": "https://example.com/ds/resources/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      },
+      {
+       "題名": "別の見本",
+       "ZIP の名前の形": "other-kit-v\\d{3}\\.zip",
+       "ZIP の名前": "other-kit-v002.zip",
+       "ZIP の場所": "https://example.org/kit/other-kit-v002.zip",
+       "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+       "トップの URL の形": "^https://example.org/kit/?$",
+       "リソースの URL": "https://example.org/kit/files/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      }
+     ]
+    },
+    "既にある DESIGN.md.json": {
+     "形": "なし",
+     "name": null,
+     "description": null,
+     "sha256": "なし",
+     "出典": [],
+     "規則": [],
+     "最大": {
+      "Colors": 0,
+      "Typography": 0,
+      "Layout": 0,
+      "Elevation": 0,
+      "Shapes": 0,
+      "Motion": 0,
+      "Components": 0,
+      "Accessibility": 0
+     }
+    },
+    "sample-ds-20270101/x": "x"
+   },
+   "終了": 0,
+   "書く": {
+    "source-1.json": {
+     "出る": [
+      "\"種類\": \"ZIP を展開したフォルダ\"",
+      "\"雛形\": \"使わない\""
+     ]
+    }
+   }
+  },
+  {
+   "名": "トップの URL は、最新の ZIP が元と同じなら雛形を使う(末尾の / なし)",
+   "引数": [
+    "決まり/decide-rule-source.sql",
+    "--確かめ",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "場所:=https://example.com/ds",
+    "一時:=<一時>",
+    "番号:=1",
+    "existing=<一時>/既にある DESIGN.md.json",
+    "一覧:=<一時>/一覧.json"
+   ],
+   "ファイル": {
+    "一覧.json": {
+     "雛形": [
+      {
+       "題名": "見本のデザインシステム",
+       "ZIP の名前の形": "sample-ds-\\d{8}\\.zip",
+       "ZIP の名前": "sample-ds-20260101.zip",
+       "ZIP の場所": "https://example.com/ds/sample-ds-20260101.zip",
+       "sha256": "4a70fe9aa6436e02c2dea340fbd1e352e4ef2d8ce6ca52ad25d4b95471fc8bf2",
+       "トップの URL の形": "^https://example.com/ds/?$",
+       "リソースの URL": "https://example.com/ds/resources/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      },
+      {
+       "題名": "別の見本",
+       "ZIP の名前の形": "other-kit-v\\d{3}\\.zip",
+       "ZIP の名前": "other-kit-v002.zip",
+       "ZIP の場所": "https://example.org/kit/other-kit-v002.zip",
+       "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+       "トップの URL の形": "^https://example.org/kit/?$",
+       "リソースの URL": "https://example.org/kit/files/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      }
+     ]
+    },
+    "既にある DESIGN.md.json": {
+     "形": "なし",
+     "name": null,
+     "description": null,
+     "sha256": "なし",
+     "出典": [],
+     "規則": [],
+     "最大": {
+      "Colors": 0,
+      "Typography": 0,
+      "Layout": 0,
+      "Elevation": 0,
+      "Shapes": 0,
+      "Motion": 0,
+      "Components": 0,
+      "Accessibility": 0
+     }
+    },
+    "雛形のページ-1.txt": "<a href=\"x/sample-ds-20260101.zip\">a</a> sample-ds-20250101.zip other-29991231.zip"
+   },
+   "終了": 5,
+   "書く": {
+    "source-1.json": {
+     "出る": [
+      "\"種類\": \"トップの URL\"",
+      "\"雛形\": \"使う\""
+     ]
+    }
+   }
+  },
+  {
+   "名": "2 行目のトップの URL は、2 行目の名前の形で探す",
+   "引数": [
+    "決まり/decide-rule-source.sql",
+    "--確かめ",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "場所:=https://example.org/kit/",
+    "一時:=<一時>",
+    "番号:=1",
+    "existing=<一時>/既にある DESIGN.md.json",
+    "一覧:=<一時>/一覧.json"
+   ],
+   "ファイル": {
+    "一覧.json": {
+     "雛形": [
+      {
+       "題名": "見本のデザインシステム",
+       "ZIP の名前の形": "sample-ds-\\d{8}\\.zip",
+       "ZIP の名前": "sample-ds-20260101.zip",
+       "ZIP の場所": "https://example.com/ds/sample-ds-20260101.zip",
+       "sha256": "4a70fe9aa6436e02c2dea340fbd1e352e4ef2d8ce6ca52ad25d4b95471fc8bf2",
+       "トップの URL の形": "^https://example.com/ds/?$",
+       "リソースの URL": "https://example.com/ds/resources/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      },
+      {
+       "題名": "別の見本",
+       "ZIP の名前の形": "other-kit-v\\d{3}\\.zip",
+       "ZIP の名前": "other-kit-v002.zip",
+       "ZIP の場所": "https://example.org/kit/other-kit-v002.zip",
+       "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+       "トップの URL の形": "^https://example.org/kit/?$",
+       "リソースの URL": "https://example.org/kit/files/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      }
+     ]
+    },
+    "既にある DESIGN.md.json": {
+     "形": "なし",
+     "name": null,
+     "description": null,
+     "sha256": "なし",
+     "出典": [],
+     "規則": [],
+     "最大": {
+      "Colors": 0,
+      "Typography": 0,
+      "Layout": 0,
+      "Elevation": 0,
+      "Shapes": 0,
+      "Motion": 0,
+      "Components": 0,
+      "Accessibility": 0
+     }
+    },
+    "雛形のページ-1.txt": "other-kit-v001.zip other-kit-v002.zip"
+   },
+   "終了": 5,
+   "書く": {
+    "source-1.json": {
+     "出る": [
+      "\"題名\": \"別の見本\""
+     ]
+    }
+   }
+  },
+  {
+   "名": "ページの最も新しい名前が元と違うときは 1",
+   "引数": [
+    "決まり/decide-rule-source.sql",
+    "--確かめ",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "場所:=https://example.com/ds/",
+    "一時:=<一時>",
+    "番号:=1",
+    "existing=<一時>/既にある DESIGN.md.json",
+    "一覧:=<一時>/一覧.json"
+   ],
+   "ファイル": {
+    "一覧.json": {
+     "雛形": [
+      {
+       "題名": "見本のデザインシステム",
+       "ZIP の名前の形": "sample-ds-\\d{8}\\.zip",
+       "ZIP の名前": "sample-ds-20260101.zip",
+       "ZIP の場所": "https://example.com/ds/sample-ds-20260101.zip",
+       "sha256": "4a70fe9aa6436e02c2dea340fbd1e352e4ef2d8ce6ca52ad25d4b95471fc8bf2",
+       "トップの URL の形": "^https://example.com/ds/?$",
+       "リソースの URL": "https://example.com/ds/resources/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      },
+      {
+       "題名": "別の見本",
+       "ZIP の名前の形": "other-kit-v\\d{3}\\.zip",
+       "ZIP の名前": "other-kit-v002.zip",
+       "ZIP の場所": "https://example.org/kit/other-kit-v002.zip",
+       "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+       "トップの URL の形": "^https://example.org/kit/?$",
+       "リソースの URL": "https://example.org/kit/files/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      }
+     ]
+    },
+    "既にある DESIGN.md.json": {
+     "形": "なし",
+     "name": null,
+     "description": null,
+     "sha256": "なし",
+     "出典": [],
+     "規則": [],
+     "最大": {
+      "Colors": 0,
+      "Typography": 0,
+      "Layout": 0,
+      "Elevation": 0,
+      "Shapes": 0,
+      "Motion": 0,
+      "Components": 0,
+      "Accessibility": 0
+     }
+    },
+    "雛形のページ-1.txt": "sample-ds-20260101.zip sample-ds-29991231.zip sample-ds-20250101.zip other-99991231.zip"
+   },
+   "終了": 1,
+   "出る": [
+    "見本のデザインシステムの最新の ZIP sample-ds-29991231.zip"
+   ]
+  },
+  {
+   "名": "名前がないページは 1",
+   "引数": [
+    "決まり/decide-rule-source.sql",
+    "--確かめ",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "場所:=https://example.com/ds/",
+    "一時:=<一時>",
+    "番号:=1",
+    "existing=<一時>/既にある DESIGN.md.json",
+    "一覧:=<一時>/一覧.json"
+   ],
+   "ファイル": {
+    "一覧.json": {
+     "雛形": [
+      {
+       "題名": "見本のデザインシステム",
+       "ZIP の名前の形": "sample-ds-\\d{8}\\.zip",
+       "ZIP の名前": "sample-ds-20260101.zip",
+       "ZIP の場所": "https://example.com/ds/sample-ds-20260101.zip",
+       "sha256": "4a70fe9aa6436e02c2dea340fbd1e352e4ef2d8ce6ca52ad25d4b95471fc8bf2",
+       "トップの URL の形": "^https://example.com/ds/?$",
+       "リソースの URL": "https://example.com/ds/resources/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      },
+      {
+       "題名": "別の見本",
+       "ZIP の名前の形": "other-kit-v\\d{3}\\.zip",
+       "ZIP の名前": "other-kit-v002.zip",
+       "ZIP の場所": "https://example.org/kit/other-kit-v002.zip",
+       "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+       "トップの URL の形": "^https://example.org/kit/?$",
+       "リソースの URL": "https://example.org/kit/files/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      }
+     ]
+    },
+    "既にある DESIGN.md.json": {
+     "形": "なし",
+     "name": null,
+     "description": null,
+     "sha256": "なし",
+     "出典": [],
+     "規則": [],
+     "最大": {
+      "Colors": 0,
+      "Typography": 0,
+      "Layout": 0,
+      "Elevation": 0,
+      "Shapes": 0,
+      "Motion": 0,
+      "Components": 0,
+      "Accessibility": 0
+     }
+    },
+    "雛形のページ-1.txt": "<p>なし</p>"
+   },
+   "終了": 1,
+   "出る": [
+    "読めないか"
+   ]
+  },
+  {
+   "名": "返事が失敗のページは 1",
+   "引数": [
+    "決まり/decide-rule-source.sql",
+    "--確かめ",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "場所:=https://example.com/ds/",
+    "一時:=<一時>",
+    "番号:=1",
+    "existing=<一時>/既にある DESIGN.md.json",
+    "一覧:=<一時>/一覧.json"
+   ],
+   "ファイル": {
+    "一覧.json": {
+     "雛形": [
+      {
+       "題名": "見本のデザインシステム",
+       "ZIP の名前の形": "sample-ds-\\d{8}\\.zip",
+       "ZIP の名前": "sample-ds-20260101.zip",
+       "ZIP の場所": "https://example.com/ds/sample-ds-20260101.zip",
+       "sha256": "4a70fe9aa6436e02c2dea340fbd1e352e4ef2d8ce6ca52ad25d4b95471fc8bf2",
+       "トップの URL の形": "^https://example.com/ds/?$",
+       "リソースの URL": "https://example.com/ds/resources/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      },
+      {
+       "題名": "別の見本",
+       "ZIP の名前の形": "other-kit-v\\d{3}\\.zip",
+       "ZIP の名前": "other-kit-v002.zip",
+       "ZIP の場所": "https://example.org/kit/other-kit-v002.zip",
+       "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+       "トップの URL の形": "^https://example.org/kit/?$",
+       "リソースの URL": "https://example.org/kit/files/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      }
+     ]
+    },
+    "既にある DESIGN.md.json": {
+     "形": "なし",
+     "name": null,
+     "description": null,
+     "sha256": "なし",
+     "出典": [],
+     "規則": [],
+     "最大": {
+      "Colors": 0,
+      "Typography": 0,
+      "Layout": 0,
+      "Elevation": 0,
+      "Shapes": 0,
+      "Motion": 0,
+      "Components": 0,
+      "Accessibility": 0
+     }
+    }
+   },
+   "終了": 1,
+   "出る": [
+    "読めないか"
+   ]
+  },
+  {
+   "名": "つながらないときは 1",
+   "引数": [
+    "決まり/decide-rule-source.sql",
+    "--確かめ",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "場所:=https://example.com/ds/",
+    "一時:=<一時>",
+    "番号:=1",
+    "existing=<一時>/既にある DESIGN.md.json",
+    "一覧:=<一時>/一覧.json"
+   ],
+   "ファイル": {
+    "一覧.json": {
+     "雛形": [
+      {
+       "題名": "見本のデザインシステム",
+       "ZIP の名前の形": "sample-ds-\\d{8}\\.zip",
+       "ZIP の名前": "sample-ds-20260101.zip",
+       "ZIP の場所": "https://example.com/ds/sample-ds-20260101.zip",
+       "sha256": "4a70fe9aa6436e02c2dea340fbd1e352e4ef2d8ce6ca52ad25d4b95471fc8bf2",
+       "トップの URL の形": "^https://example.com/ds/?$",
+       "リソースの URL": "https://example.com/ds/resources/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      },
+      {
+       "題名": "別の見本",
+       "ZIP の名前の形": "other-kit-v\\d{3}\\.zip",
+       "ZIP の名前": "other-kit-v002.zip",
+       "ZIP の場所": "https://example.org/kit/other-kit-v002.zip",
+       "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+       "トップの URL の形": "^https://example.org/kit/?$",
+       "リソースの URL": "https://example.org/kit/files/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      }
+     ]
+    },
+    "既にある DESIGN.md.json": {
+     "形": "なし",
+     "name": null,
+     "description": null,
+     "sha256": "なし",
+     "出典": [],
+     "規則": [],
+     "最大": {
+      "Colors": 0,
+      "Typography": 0,
+      "Layout": 0,
+      "Elevation": 0,
+      "Shapes": 0,
+      "Motion": 0,
+      "Components": 0,
+      "Accessibility": 0
+     }
+    }
+   },
+   "終了": 1,
+   "出る": [
+    "読めないか",
+    "ネットワーク"
+   ]
+  },
+  {
+   "名": "実物の一覧の、展開したフォルダは雛形を使う",
+   "引数": [
+    "決まり/decide-rule-source.sql",
+    "--確かめ",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "場所:=<一時>/dads-markdown-20261127",
+    "一時:=<一時>",
+    "番号:=2",
+    "existing=<一時>/既にある DESIGN.md.json"
+   ],
+   "ファイル": {
+    "既にある DESIGN.md.json": {
+     "形": "なし",
+     "name": null,
+     "description": null,
+     "sha256": "なし",
+     "出典": [],
+     "規則": [],
+     "最大": {
+      "Colors": 0,
+      "Typography": 0,
+      "Layout": 0,
+      "Elevation": 0,
+      "Shapes": 0,
+      "Motion": 0,
+      "Components": 0,
+      "Accessibility": 0
+     }
+    },
+    "dads-markdown-20261127/x": "x"
+   },
+   "終了": 5,
+   "書く": {
+    "source-2.json": {
+     "出る": [
+      "\"状態\": \"雛形を使う\"",
+      "\"version\": \"a615792d1ddcf0f27e21e0a744e92436329f41db8ecf1c5d47365fb5b58d01f9\"",
+      "\"出典の場所\": \"https://design.digital.go.jp/dads/dads-markdown-20261127.zip\"",
+      "\"題名\": \"デジタル庁デザインシステム\""
+     ]
+    }
+   }
+  },
+  {
+   "名": "実物の一覧の ZIP の場所の URL は URL",
+   "引数": [
+    "決まり/decide-rule-source.sql",
+    "--確かめ",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "場所:=https://design.digital.go.jp/dads/dads-markdown-20261127.zip",
+    "一時:=<一時>",
+    "番号:=1",
+    "existing=<一時>/既にある DESIGN.md.json"
+   ],
+   "ファイル": {
+    "既にある DESIGN.md.json": {
+     "形": "なし",
+     "name": null,
+     "description": null,
+     "sha256": "なし",
+     "出典": [],
+     "規則": [],
+     "最大": {
+      "Colors": 0,
+      "Typography": 0,
+      "Layout": 0,
+      "Elevation": 0,
+      "Shapes": 0,
+      "Motion": 0,
+      "Components": 0,
+      "Accessibility": 0
+     }
+    }
+   },
+   "終了": 0,
+   "書く": {
+    "source-1.json": {
+     "出る": [
+      "\"種類\": \"URL\""
+     ]
+    }
+   }
+  },
+  {
+   "名": "既にある DESIGN.md.json がないと 2",
+   "引数": [
+    "決まり/decide-rule-source.sql",
+    "--確かめ",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "場所:=<一時>/a.md",
+    "一時:=<一時>",
+    "番号:=1",
+    "existing=<一時>/既にある DESIGN.md.json",
+    "一覧:=<一時>/一覧.json"
+   ],
+   "ファイル": {
+    "一覧.json": {
+     "雛形": [
+      {
+       "題名": "見本のデザインシステム",
+       "ZIP の名前の形": "sample-ds-\\d{8}\\.zip",
+       "ZIP の名前": "sample-ds-20260101.zip",
+       "ZIP の場所": "https://example.com/ds/sample-ds-20260101.zip",
+       "sha256": "4a70fe9aa6436e02c2dea340fbd1e352e4ef2d8ce6ca52ad25d4b95471fc8bf2",
+       "トップの URL の形": "^https://example.com/ds/?$",
+       "リソースの URL": "https://example.com/ds/resources/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      },
+      {
+       "題名": "別の見本",
+       "ZIP の名前の形": "other-kit-v\\d{3}\\.zip",
+       "ZIP の名前": "other-kit-v002.zip",
+       "ZIP の場所": "https://example.org/kit/other-kit-v002.zip",
+       "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+       "トップの URL の形": "^https://example.org/kit/?$",
+       "リソースの URL": "https://example.org/kit/files/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      }
+     ]
+    },
+    "既にある DESIGN.md.json": null,
+    "a.md": "x"
+   },
+   "終了": 2,
+   "出る": [
+    "理由: ",
+    "がない",
+    "ユーザーが次にすること: "
+   ]
+  },
+  {
+   "名": "雛形の一覧の項目を欠くと 2",
+   "引数": [
+    "決まり/decide-rule-source.sql",
+    "--確かめ",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "場所:=<一時>/a.md",
+    "一時:=<一時>",
+    "番号:=1",
+    "existing=<一時>/既にある DESIGN.md.json",
+    "一覧:=<一時>/一覧.json"
+   ],
+   "ファイル": {
+    "一覧.json": {
+     "雛形": [
+      {
+       "題名": "見本のデザインシステム",
+       "ZIP の名前の形": "sample-ds-\\d{8}\\.zip",
+       "ZIP の名前": "sample-ds-20260101.zip",
+       "ZIP の場所": "https://example.com/ds/sample-ds-20260101.zip",
+       "sha256": "",
+       "トップの URL の形": "^https://example.com/ds/?$",
+       "リソースの URL": "https://example.com/ds/resources/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      }
+     ]
+    },
+    "既にある DESIGN.md.json": {
+     "形": "なし",
+     "name": null,
+     "description": null,
+     "sha256": "なし",
+     "出典": [],
+     "規則": [],
+     "最大": {
+      "Colors": 0,
+      "Typography": 0,
+      "Layout": 0,
+      "Elevation": 0,
+      "Shapes": 0,
+      "Motion": 0,
+      "Components": 0,
+      "Accessibility": 0
+     }
+    },
+    "a.md": "x"
+   },
+   "終了": 2,
+   "出る": [
+    "雛形の一覧",
+    "sha256"
+   ]
+  },
+  {
+   "名": "\\.zip で終わらない形は 2",
+   "引数": [
+    "決まり/decide-rule-source.sql",
+    "--確かめ",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "場所:=<一時>/a.md",
+    "一時:=<一時>",
+    "番号:=1",
+    "existing=<一時>/既にある DESIGN.md.json",
+    "一覧:=<一時>/一覧.json"
+   ],
+   "ファイル": {
+    "一覧.json": {
+     "雛形": [
+      {
+       "題名": "見本のデザインシステム",
+       "ZIP の名前の形": "sample-ds-\\d{8}",
+       "ZIP の名前": "sample-ds-20260101.zip",
+       "ZIP の場所": "https://example.com/ds/sample-ds-20260101.zip",
+       "sha256": "4a70fe9aa6436e02c2dea340fbd1e352e4ef2d8ce6ca52ad25d4b95471fc8bf2",
+       "トップの URL の形": "^https://example.com/ds/?$",
+       "リソースの URL": "https://example.com/ds/resources/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      }
+     ]
+    },
+    "既にある DESIGN.md.json": {
+     "形": "なし",
+     "name": null,
+     "description": null,
+     "sha256": "なし",
+     "出典": [],
+     "規則": [],
+     "最大": {
+      "Colors": 0,
+      "Typography": 0,
+      "Layout": 0,
+      "Elevation": 0,
+      "Shapes": 0,
+      "Motion": 0,
+      "Components": 0,
+      "Accessibility": 0
+     }
+    },
+    "a.md": "x"
+   },
+   "終了": 2,
+   "出る": [
+    "雛形の一覧",
+    "ZIP の名前の形"
+   ]
+  },
+  {
+   "名": "形に合わない ZIP の名前は 2",
+   "引数": [
+    "決まり/decide-rule-source.sql",
+    "--確かめ",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "場所:=<一時>/a.md",
+    "一時:=<一時>",
+    "番号:=1",
+    "existing=<一時>/既にある DESIGN.md.json",
+    "一覧:=<一時>/一覧.json"
+   ],
+   "ファイル": {
+    "一覧.json": {
+     "雛形": [
+      {
+       "題名": "見本のデザインシステム",
+       "ZIP の名前の形": "sample-ds-\\d{8}\\.zip",
+       "ZIP の名前": "other.zip",
+       "ZIP の場所": "https://example.com/ds/sample-ds-20260101.zip",
+       "sha256": "4a70fe9aa6436e02c2dea340fbd1e352e4ef2d8ce6ca52ad25d4b95471fc8bf2",
+       "トップの URL の形": "^https://example.com/ds/?$",
+       "リソースの URL": "https://example.com/ds/resources/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      }
+     ]
+    },
+    "既にある DESIGN.md.json": {
+     "形": "なし",
+     "name": null,
+     "description": null,
+     "sha256": "なし",
+     "出典": [],
+     "規則": [],
+     "最大": {
+      "Colors": 0,
+      "Typography": 0,
+      "Layout": 0,
+      "Elevation": 0,
+      "Shapes": 0,
+      "Motion": 0,
+      "Components": 0,
+      "Accessibility": 0
+     }
+    },
+    "a.md": "x"
+   },
+   "終了": 2,
+   "出る": [
+    "1 行目の ZIP の名前が、ZIP の名前の形に合わない"
+   ]
+  },
+  {
+   "名": "引数がないときは 2",
+   "引数": [
+    "決まり/decide-rule-source.sql"
+   ],
+   "終了": 2,
+   "出る": [
+    "理由: ",
+    "ユーザーが次にすること: "
+   ]
+  },
+  {
+   "名": "番号が数字でないときは 2",
+   "引数": [
+    "決まり/decide-rule-source.sql",
+    "--確かめ",
+    "existing=../references/既にあるDESIGN.md.schema.json:決まり/形だけ.sql",
+    "場所:=<一時>/a.md",
+    "一時:=<一時>",
+    "番号:=x",
+    "existing=<一時>/既にある DESIGN.md.json",
+    "一覧:=<一時>/一覧.json"
+   ],
+   "ファイル": {
+    "一覧.json": {
+     "雛形": [
+      {
+       "題名": "見本のデザインシステム",
+       "ZIP の名前の形": "sample-ds-\\d{8}\\.zip",
+       "ZIP の名前": "sample-ds-20260101.zip",
+       "ZIP の場所": "https://example.com/ds/sample-ds-20260101.zip",
+       "sha256": "4a70fe9aa6436e02c2dea340fbd1e352e4ef2d8ce6ca52ad25d4b95471fc8bf2",
+       "トップの URL の形": "^https://example.com/ds/?$",
+       "リソースの URL": "https://example.com/ds/resources/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      },
+      {
+       "題名": "別の見本",
+       "ZIP の名前の形": "other-kit-v\\d{3}\\.zip",
+       "ZIP の名前": "other-kit-v002.zip",
+       "ZIP の場所": "https://example.org/kit/other-kit-v002.zip",
+       "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+       "トップの URL の形": "^https://example.org/kit/?$",
+       "リソースの URL": "https://example.org/kit/files/",
+       "雛形のファイル": "見本の雛形.md",
+       "入れなかった決まりのファイル": "見本に入れなかった決まり.md",
+       "雛形から入れないトークン": [],
+       "Overview から外す行の形": "^見本は",
+       "既にある Overview に足す行の形": "^出典"
+      }
+     ]
+    },
+    "既にある DESIGN.md.json": {
+     "形": "なし",
+     "name": null,
+     "description": null,
+     "sha256": "なし",
+     "出典": [],
+     "規則": [],
+     "最大": {
+      "Colors": 0,
+      "Typography": 0,
+      "Layout": 0,
+      "Elevation": 0,
+      "Shapes": 0,
+      "Motion": 0,
+      "Components": 0,
+      "Accessibility": 0
+     }
+    },
+    "a.md": "x"
+   },
+   "終了": 2,
+   "出る": [
+    "理由: "
+   ]
+  }
+ ]
+}

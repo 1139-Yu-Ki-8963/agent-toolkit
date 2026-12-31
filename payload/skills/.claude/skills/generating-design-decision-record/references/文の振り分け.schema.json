@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "文の振り分けの形",
-  "description": "step 4-1 で scripts/classify-sentences.mjs が書く「振り分け-<番号>.json」の形。ルールの文書 1 件の文ごとの、振り分けの案(前の文と同じ文は、案を null にし、重複元に前の文を書く)を持つ",
+  "description": "step 4-1 で scripts/決まり/classify-sentences.sql が書く「振り分け-<番号>.json」の形。ルールの文書 1 件の文ごとの、振り分けの案(前の文と同じ文は、案を null にし、重複元に前の文を書く)を持つ",
   "type": "object",
   "additionalProperties": false,
   "required": [

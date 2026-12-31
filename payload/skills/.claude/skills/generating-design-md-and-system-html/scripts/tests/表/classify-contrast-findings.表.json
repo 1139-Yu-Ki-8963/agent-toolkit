@@ -1,0 +1,218 @@
+{
+ "スクリプト": "../../../共通/scripts/shared/書き出す.mjs",
+ "場合": [
+  {
+   "名": "半透明の背景は、決まった背景に重ねて比を出し直し、4.5:1 以上なら translucent で合格",
+   "引数": [
+    "決まり/classify-contrast-findings.sql",
+    "draft=<一時>/d.json",
+    "backdrop:=#102030"
+   ],
+   "ファイル": {
+    "d.json": "{\"findings\":[{\"severity\":\"warning\",\"rule\":\"contrast-ratio\",\"path\":\"components.card\",\"message\":\"textColor (#eeeeee) on backgroundColor (#ffffff0a) has contrast ratio 1.00:1, below WCAG AA minimum of 4.5:1.\"}],\"summary\":{\"errors\":0,\"warnings\":1,\"infos\":0}}"
+   },
+   "終了": 0,
+   "出る": [
+    "\"category\":\"translucent\"",
+    "\"pass\":true"
+   ]
+  },
+  {
+   "名": "重ねても 4.5:1 より小さい半透明の背景は new(白と白の重ねは比 1)",
+   "引数": [
+    "決まり/classify-contrast-findings.sql",
+    "draft=<一時>/d.json",
+    "backdrop:=#ffffff"
+   ],
+   "ファイル": {
+    "d.json": "{\"findings\":[{\"severity\":\"warning\",\"rule\":\"contrast-ratio\",\"path\":\"components.x\",\"message\":\"textColor (#ffffff) on backgroundColor (#ffffff80) has contrast ratio 1.00:1, below WCAG AA minimum of 4.5:1.\"}],\"summary\":{\"errors\":0,\"warnings\":1,\"infos\":0}}"
+   },
+   "終了": 1,
+   "出る": [
+    "\"category\":\"new\",\"compositeRatio\":1}"
+   ]
+  },
+  {
+   "名": "重ねても 4.5:1 より小さく、ルールの文書と同じなら rule-document",
+   "引数": [
+    "決まり/classify-contrast-findings.sql",
+    "draft=<一時>/d.json",
+    "backdrop:=#ffffff",
+    "rule=<一時>/r.json"
+   ],
+   "ファイル": {
+    "d.json": "{\"findings\":[{\"severity\":\"warning\",\"rule\":\"contrast-ratio\",\"path\":\"components.x\",\"message\":\"textColor (#ffffff) on backgroundColor (#ffffff80) has contrast ratio 1.00:1, below WCAG AA minimum of 4.5:1.\"}],\"summary\":{\"errors\":0,\"warnings\":1,\"infos\":0}}",
+    "r.json": "{\"findings\":[{\"severity\":\"warning\",\"rule\":\"contrast-ratio\",\"path\":\"components.x\",\"message\":\"textColor (#ffffff) on backgroundColor (#ffffff80) has contrast ratio 1.00:1, below WCAG AA minimum of 4.5:1.\"}],\"summary\":{\"errors\":0,\"warnings\":1,\"infos\":0}}"
+   },
+   "終了": 0,
+   "出る": [
+    "\"category\":\"rule-document\""
+   ]
+  },
+  {
+   "名": "既にある DESIGN.md と path と message が同じ警告は existing",
+   "引数": [
+    "決まり/classify-contrast-findings.sql",
+    "draft=<一時>/d.json",
+    "backdrop:=#102030",
+    "existing=<一時>/e.json"
+   ],
+   "ファイル": {
+    "d.json": "{\"findings\":[{\"severity\":\"warning\",\"rule\":\"contrast-ratio\",\"path\":\"components.button-hot\",\"message\":\"textColor (#ffffff) on backgroundColor (#cc3344) has contrast ratio 1.00:1, below WCAG AA minimum of 4.5:1.\"}],\"summary\":{\"errors\":0,\"warnings\":1,\"infos\":0}}",
+    "e.json": "{\"findings\":[{\"severity\":\"warning\",\"rule\":\"contrast-ratio\",\"path\":\"components.button-hot\",\"message\":\"textColor (#ffffff) on backgroundColor (#cc3344) has contrast ratio 1.00:1, below WCAG AA minimum of 4.5:1.\"}],\"summary\":{\"errors\":0,\"warnings\":1,\"infos\":0}}"
+   },
+   "終了": 0,
+   "出る": [
+    "\"category\":\"existing\",\"compositeRatio\":null",
+    "\"pass\":true"
+   ]
+  },
+  {
+   "名": "ルールの文書と path と message が同じ警告は rule-document",
+   "引数": [
+    "決まり/classify-contrast-findings.sql",
+    "draft=<一時>/d.json",
+    "backdrop:=#102030",
+    "existing=<一時>/e.json",
+    "rule=<一時>/r.json"
+   ],
+   "ファイル": {
+    "d.json": "{\"findings\":[{\"severity\":\"warning\",\"rule\":\"contrast-ratio\",\"path\":\"components.badge-alert\",\"message\":\"textColor (#ffffff) on backgroundColor (#cc3344) has contrast ratio 1.00:1, below WCAG AA minimum of 4.5:1.\"}],\"summary\":{\"errors\":0,\"warnings\":1,\"infos\":0}}",
+    "e.json": "{\"findings\":[],\"summary\":{\"errors\":0,\"warnings\":0,\"infos\":0}}",
+    "r.json": "{\"findings\":[{\"severity\":\"warning\",\"rule\":\"contrast-ratio\",\"path\":\"components.badge-alert\",\"message\":\"textColor (#ffffff) on backgroundColor (#cc3344) has contrast ratio 1.00:1, below WCAG AA minimum of 4.5:1.\"}],\"summary\":{\"errors\":0,\"warnings\":1,\"infos\":0}}"
+   },
+   "終了": 0,
+   "出る": [
+    "\"category\":\"rule-document\"",
+    "\"pass\":true"
+   ]
+  },
+  {
+   "名": "どこにもない組は new で不合格",
+   "引数": [
+    "決まり/classify-contrast-findings.sql",
+    "draft=<一時>/d.json",
+    "backdrop:=#102030",
+    "existing=<一時>/e.json",
+    "rule=<一時>/r.json"
+   ],
+   "ファイル": {
+    "d.json": "{\"findings\":[{\"severity\":\"warning\",\"rule\":\"contrast-ratio\",\"path\":\"components.y\",\"message\":\"textColor (#777777) on backgroundColor (#888888) has contrast ratio 1.00:1, below WCAG AA minimum of 4.5:1.\"}],\"summary\":{\"errors\":0,\"warnings\":1,\"infos\":0}}",
+    "e.json": "{\"findings\":[],\"summary\":{\"errors\":0,\"warnings\":0,\"infos\":0}}",
+    "r.json": "{\"findings\":[],\"summary\":{\"errors\":0,\"warnings\":0,\"infos\":0}}"
+   },
+   "終了": 1,
+   "出る": [
+    "\"category\":\"new\"",
+    "\"new\":1}",
+    "\"pass\":false"
+   ]
+  },
+  {
+   "名": "errors が 1 以上なら不合格",
+   "引数": [
+    "決まり/classify-contrast-findings.sql",
+    "draft=<一時>/d.json",
+    "backdrop:=#102030"
+   ],
+   "ファイル": {
+    "d.json": "{\"findings\":[],\"summary\":{\"errors\":1,\"warnings\":0,\"infos\":0}}"
+   },
+   "終了": 1,
+   "出る": [
+    "\"errors\":1",
+    "\"pass\":false"
+   ]
+  },
+  {
+   "名": "contrast-ratio でない警告は数えない",
+   "引数": [
+    "決まり/classify-contrast-findings.sql",
+    "draft=<一時>/d.json",
+    "backdrop:=#102030"
+   ],
+   "ファイル": {
+    "d.json": "{\"findings\":[{\"severity\":\"warning\",\"rule\":\"orphaned-tokens\",\"path\":\"colors.a\",\"message\":\"x\"}],\"summary\":{\"errors\":0,\"warnings\":1,\"infos\":0}}"
+   },
+   "終了": 0,
+   "出る": [
+    "\"items\":[]"
+   ]
+  },
+  {
+   "名": "重ねる背景が不透明の #RRGGBB でないときは 2",
+   "引数": [
+    "決まり/classify-contrast-findings.sql",
+    "draft=<一時>/d.json",
+    "backdrop:=#ffffff80"
+   ],
+   "ファイル": {
+    "d.json": "{\"findings\":[],\"summary\":{\"errors\":0,\"warnings\":0,\"infos\":0}}"
+   },
+   "終了": 2,
+   "出る": [
+    "重ねる背景の色が #RRGGBB でない: #ffffff80"
+   ]
+  },
+  {
+   "名": "backdrop がないときは 2",
+   "引数": [
+    "決まり/classify-contrast-findings.sql",
+    "draft=<一時>/d.json"
+   ],
+   "ファイル": {
+    "d.json": "{\"findings\":[],\"summary\":{\"errors\":0,\"warnings\":0,\"infos\":0}}"
+   },
+   "終了": 2,
+   "出る": [
+    "理由: 呼び出しの誤り: ",
+    "ユーザーが次にすること: "
+   ]
+  },
+  {
+   "名": "lint の形でない JSON は 2",
+   "引数": [
+    "決まり/classify-contrast-findings.sql",
+    "draft=<一時>/d.json",
+    "backdrop:=#102030"
+   ],
+   "ファイル": {
+    "d.json": "{}"
+   },
+   "終了": 2,
+   "出る": [
+    "lint の JSON でない"
+   ]
+  },
+  {
+   "名": "透明な背景を黒に重ねた白の字は、比が 21",
+   "引数": [
+    "決まり/classify-contrast-findings.sql",
+    "draft=<一時>/d.json",
+    "backdrop:=#000000"
+   ],
+   "ファイル": {
+    "d.json": "{\"findings\":[{\"severity\":\"warning\",\"rule\":\"contrast-ratio\",\"path\":\"components.a\",\"message\":\"textColor (#ffffff) on backgroundColor (#00000000) has contrast ratio 1.00:1, below WCAG AA minimum of 4.5:1.\"}],\"summary\":{\"errors\":0,\"warnings\":1,\"infos\":0}}"
+   },
+   "終了": 0,
+   "出る": [
+    "\"category\":\"translucent\",\"compositeRatio\":21}"
+   ]
+  },
+  {
+   "名": "色が #RRGGBB でない字(transparent)の警告は、比を出さず new",
+   "引数": [
+    "決まり/classify-contrast-findings.sql",
+    "draft=<一時>/d.json",
+    "backdrop:=#102030"
+   ],
+   "ファイル": {
+    "d.json": "{\"findings\":[{\"severity\":\"warning\",\"rule\":\"contrast-ratio\",\"path\":\"components.a\",\"message\":\"textColor (#ffffff) on backgroundColor (transparent) has contrast ratio 1.00:1, below WCAG AA minimum of 4.5:1.\"}],\"summary\":{\"errors\":0,\"warnings\":1,\"infos\":0}}"
+   },
+   "終了": 1,
+   "出る": [
+    "\"category\":\"new\",\"compositeRatio\":null"
+   ]
+  }
+ ]
+}

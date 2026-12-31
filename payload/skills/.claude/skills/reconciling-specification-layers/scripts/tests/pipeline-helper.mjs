@@ -8,9 +8,10 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { LAYERS, addEntryVersion, addRun, createLedger, featureId, insertSpec, isMain, nextSpecNo, openLedger, readReadingConfig } from '../ledger-db.mjs';
-import { parseSources } from '../parse-sources.mjs';
-import { linkByNumber } from '../read-current-entries.mjs';
+import { LAYERS, addEntryVersion, addRun, createLedger, featureId, insertSpec, nextSpecNo, openLedger, readReadingConfig } from '../../../共通/scripts/台帳の部品.mjs';
+import { 直接か } from '../../../共通/scripts/shared/動作を選ぶ.mjs';
+import { parseSources } from '../../../共通/scripts/台帳の部品.mjs';
+import { linkByNumber } from '../仕様台帳の検査.mjs';
 import { put } from './ledger-fixture.mjs';
 
 export const SCRIPTS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -18,8 +19,11 @@ export const NOW = '2026-01-01T00:00:00.000Z';
 // このプロセスで前の回の spec.db を作るときの日時も、決まった値にする
 process.env.SPEC_LEDGER_NOW ||= NOW;
 // スクリプトを子のプロセスとして流す。日時は決まった値にする。大きい見本の出力も途中で切れないように、受け取る上限を 256 MB にする
+// 仕様台帳の検査.mjs の動作は、もとの名前(<動作>.mjs)で呼べる
+export const ACTIONS = ['check-inputs', 'read-current-entries', 'check-layers', 'write-results'];
 export function runScript(name, args = [], env = {}) {
-  return spawnSync(process.execPath, [path.join(SCRIPTS, name), ...args], { encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, SPEC_LEDGER_NOW: NOW, ...env } });
+  const action = ACTIONS.find((a) => name === `${a}.mjs`);
+  return spawnSync(process.execPath, [...(action ? [path.join(SCRIPTS, '仕様台帳の検査.mjs'), action] : [path.join(SCRIPTS, name)]), ...args], { encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, SPEC_LEDGER_NOW: NOW, ...env } });
 }
 export const inputArgs = (root) => ['--docs', path.join(root, 'docs'), '--code', path.join(root, 'src'), '--tests', path.join(root, 'tests')];
 
@@ -65,10 +69,10 @@ export function reconcile(root, specDir, { overwrite = true, env = {} } = {}) {
     ['read-current-entries.mjs', [specDir, ...inputArgs(root), '--overwrite']],
     ['check-layers.mjs', [specDir]],
     ['write-results.mjs', [specDir, ...(overwrite ? ['--overwrite'] : [])]],
-    ['check-outputs.mjs', [specDir, ...inputArgs(root)]],
+    ['write-results.mjs --verify', ['--verify', specDir, ...inputArgs(root)]],
   ];
   for (const [name, args] of steps) {
-    const r = runScript(name, args, env);
+    const r = runScript(name.split(' ')[0], args, env);
     out[name] = r;
     if (![0, 3].includes(r.status)) break;
   }
@@ -84,4 +88,4 @@ export function writeCleanProject(root) {
   put(root, 'tests/integration/a.test.ts', ["test('[BD-0001] 受付で貸出できる', () => {", '  run();', '});', ''].join('\n'));
   put(root, 'tests/e2e/a.spec.ts', ["test('[REQ-0001] 会員が本を借りられる', () => {", '  run();', '});', ''].join('\n'));
 }
-if (isMain(import.meta.url)) process.exit(0);
+if (直接か(import.meta.url)) process.exit(0);

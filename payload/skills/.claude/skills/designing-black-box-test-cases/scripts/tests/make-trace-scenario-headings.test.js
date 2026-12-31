@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// 目的: 同じ名前の見出しを 2 つ持つ架空の返品の資料で、scenario-headings.mjs、take-scenario-parts.js、make-trace.mjs の出力が、write-test-cases-json.js と check-stage-boundary.js を通ることと、make-trace.mjs が、シナリオの出典に入らない参照の見出しの行の「候補の外」を通すことを確かめる
+// 目的: 同じ名前の見出しを 2 つ持つ架空の返品の資料で、scenario-headings.mjs、take-scenario-parts.js、make-trace.mjs の出力が、write-test-cases-json.js と 決まり/工程の範囲.sql を通ることと、make-trace.mjs が、シナリオの出典に入らない参照の見出しの行の「候補の外」を通すことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: ../ の各スクリプト、./scenario-fixtures.js、./pipeline-helpers.js
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -13,12 +14,15 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const { scenarioJson, withCases } = require('./scenario-fixtures.js');
 const { casesPart } = require('./pipeline-helpers.js');
-const { checkBoundary } = require('../check-stage-boundary.js');
+const boundary = require('./工程の範囲の呼び方.js');
+const { checkBoundary } = boundary;
 
 const script = (name) => path.join(__dirname, '..', name);
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'ret-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-const run = (name, args, cwd = tmp) => spawnSync(process.execPath, [script(name), ...args], { encoding: 'utf8', cwd });
+// scenario-headings は、書き出しの決まりの引数にする
+const command = (name, args) => (name === 'take-scenario-parts.js' ? require('./呼び方.mjs').argv(path.join(__dirname, '..'), name, args) : name === 'scenario-headings.mjs' ? [script('../../共通/scripts/shared/書き出す.mjs'), '決まり/見出しの分け方.sql', `元=${args[0]}`, `出力:=${args[1]}`] : [script(name), ...args]);
+const run = (name, args, cwd = tmp) => spawnSync(process.execPath, command(name, args), { encoding: 'utf8', cwd });
 const put = (rel, text) => { const p = path.join(tmp, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, typeof text === 'string' ? text : JSON.stringify(text)); return p; };
 const load = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 
@@ -47,7 +51,7 @@ test('scenario-headings.mjs は、同じ名前の見出しが 2 つあっても�
   const r = run('scenario-headings.mjs', [src, out]);
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(load(out).見出しの分け方.map((x) => [x.見出し, x.本文の行の範囲]), HEADS.map((h) => [h.見出し, h.行の範囲]));
-  const shape = run('check-shape.mjs', [path.join(__dirname, '..', '..', 'references', '途中の結果.schema.json'), out]);
+  const shape = run('../../共通/scripts/shared/確かめる.mjs', ['形', path.join(__dirname, '..', '..', 'references', '途中の結果.schema.json'), out]);
   if (!/Ajv/.test(shape.stderr)) assert.equal(shape.status, 0, shape.stderr + shape.stdout);
   const old = returnScenario();
   delete old.節.読んだ範囲.見出しの分け方[0].行の範囲;
@@ -96,7 +100,7 @@ test('make-trace.mjs は、決まりの行だけから全行の表を書き、�
   const out = path.join(tmp, dir, 'テストケース-結合.json');
   const w = run('write-test-cases-json.js', [out, part1, put(dir + '/cases.json', cases), tracePart]);
   assert.equal(w.status, 0, w.stderr);
-  const checked = run('check-stage-boundary.js', [out]);
+  const checked = boundary.run(['対象=' + out], { cwd: tmp });
   assert.equal(checked.status, 0, checked.stdout + checked.stderr);
 
   const merged = load(out);
@@ -155,7 +159,7 @@ test('make-trace.mjs は、指されている参照の見出しでも、どの�
   const merged = path.join(tmp, 'g', 'テストケース-結合.json');
   const w = run('write-test-cases-json.js', [merged, part1, put('g/cases.json', cases), ok]);
   assert.equal(w.status, 0, w.stderr);
-  const checked = run('check-stage-boundary.js', [merged]);
+  const checked = boundary.run(['対象=' + merged], { cwd: tmp });
   assert.equal(checked.status, 0, checked.stdout + checked.stderr);
   for (const c of s.シナリオ) c.出典.push({ ファイル: FILE, 見出し: '承認', 行の範囲: '13' });
   const out = path.join(tmp, 'h', 'trace.json');

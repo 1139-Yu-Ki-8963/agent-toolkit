@@ -1,0 +1,135 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "観点ごとの点検の結果.json の形",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "findings",
+    "checked",
+    "undetermined"
+  ],
+  "properties": {
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file",
+          "heading",
+          "line",
+          "category",
+          "viewpoint",
+          "guess",
+          "fix"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "minLength": 1,
+            "description": "ファイルのパス"
+          },
+          "heading": {
+            "type": "string",
+            "minLength": 1,
+            "description": "章の見出し。項目の有無の一覧で項目が入る章がないときは「設計書の全体」、要らないときは「なし」"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "文が始まる行の番号。記載がないときは null"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "不足",
+              "曖昧",
+              "矛盾"
+            ],
+            "description": "分類"
+          },
+          "viewpoint": {
+            "type": "string",
+            "enum": [
+              "完全性",
+              "条件の網羅性",
+              "データ定義",
+              "エラー仕様",
+              "状態遷移",
+              "処理順序",
+              "追跡可能性",
+              "一意性",
+              "具体性",
+              "条件と結果の対応",
+              "境界値",
+              "参照先",
+              "用語統一",
+              "整合性"
+            ],
+            "description": "観点の語"
+          },
+          "guess": {
+            "type": "string",
+            "minLength": 1,
+            "description": "AI が推測すること"
+          },
+          "fix": {
+            "type": "string",
+            "minLength": 1,
+            "description": "直し方の案"
+          }
+        }
+      },
+      "description": "指摘の全件。0 件のときは空の配列"
+    },
+    "checked": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file",
+          "count",
+          "lines"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "minLength": 1,
+            "description": "ファイルのパス"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "点検した記載の件数"
+          },
+          "lines": {
+            "type": "string",
+            "pattern": "^([0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*)?$",
+            "description": "点検した行の番号(「3-5,8」の形)"
+          }
+        }
+      },
+      "minItems": 1,
+      "description": "点検した行。対象のファイルごと"
+    },
+    "undetermined": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "矛盾(設計書の間): 判定できない",
+          "追跡可能性: 判定できない"
+        ]
+      },
+      "description": "「判定できない」の行。なければ空の配列"
+    }
+  }
+}

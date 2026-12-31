@@ -1,0 +1,342 @@
+{
+ "スクリプト": "../../../共通/scripts/shared/書き出す.mjs",
+ "引数": [
+  "決まり/show-prep-result.sql",
+  "一時:=<一時>/tmp"
+ ],
+ "見本": {},
+ "場合": [
+  {
+   "名": "頭の 3 行、部品、除いた利用者、次に使うスキルの行を出し、提案の行を出さない",
+   "ファイル": {
+    "tmp/手順の進め方の値.json": {
+     "アプリのリポジトリのパス": "<一時>/app",
+     "準備の検査のコマンドの終了コード": {
+      "process": "なし",
+      "checks": [
+       {
+        "name": "pins",
+        "exitCode": 0
+       },
+       {
+        "name": "setup",
+        "exitCode": 1
+       }
+      ],
+      "proposals": []
+     },
+     "書く先の比べた結果": {
+      "info/準備情報.json": {
+       "結果": "違う",
+       "この実行で書いた": true
+      },
+      "package.json": {
+       "結果": "同じ",
+       "この実行で書いた": false
+      }
+     },
+     "利用者の確かめの結果": {
+      "usersFile": "ある",
+      "excluded": [
+       "除いた利用者: E2E_OLD。足りない行: E2E_USER_E2E_OLD_ROLE"
+      ],
+      "problems": []
+     }
+    },
+    "app/e2e/info/準備情報.json": {
+     "プロジェクトが持つ部品": [
+      {
+       "file": "lib/users.mjs",
+       "template": "lib/users.mjs の雛形",
+       "version": "1.0.0",
+       "wrote": "管理の API で追加する",
+       "lastCheck": "合格"
+      }
+     ]
+    }
+   },
+   "出る": [
+    "準備の検査の結果\n- 書いたファイルとフォルダ: info/準備情報.json\n- 準備の検査: pins 0、setup 1\n- プロジェクトが持つ部品: lib/users.mjs(雛形 lib/users.mjs の雛形 1.0.0。",
+    "\n- 除いた利用者: E2E_OLD(",
+    "\n- 次に使うスキル: テストケースの JSON ができたら",
+    "setting-up-e2e-test-data を呼ぶ"
+   ],
+   "出ない": [
+    "テストケースの修正の提案",
+    "利用者のいない呼び名",
+    "移す手順"
+   ]
+  },
+  {
+   "名": "users.env がないときの直し方と、渡した値の伏せ漏れを出す",
+   "ファイル": {
+    "tmp/手順の進め方の値.json": {
+     "アプリのリポジトリのパス": "<一時>/app",
+     "準備の検査のコマンドの終了コード": {
+      "process": "なし",
+      "checks": [
+       {
+        "name": "pins",
+        "exitCode": 0
+       },
+       {
+        "name": "setup",
+        "exitCode": 1
+       }
+      ],
+      "proposals": []
+     },
+     "利用者の確かめの結果": {
+      "usersFile": "ない",
+      "excluded": [],
+      "problems": []
+     }
+    },
+    "app/e2e/info/準備情報.json": {
+     "プロジェクトが持つ部品": [
+      {
+       "file": "lib/users.mjs",
+       "template": "lib/users.mjs の雛形",
+       "version": "1.0.0",
+       "wrote": "管理の API で追加する",
+       "lastCheck": "合格"
+      }
+     ]
+    }
+   },
+   "引数": [
+    "決まり/show-prep-result.sql",
+    "一時:=<一時>/tmp",
+    "伏せ漏れ:=[\"伏せ漏れ: src/seed.ts:12\"]"
+   ],
+   "出る": [
+    "\n- users.env の直し方: secrets/users.env がない(",
+    "\n- 伏せ漏れ: src/seed.ts:12\n"
+   ]
+  },
+  {
+   "名": "前の形の一式と古い名前のファイルの移す手順を、それぞれの括弧で出し、前のパスワードのファイルの行を出す",
+   "ファイル": {
+    "tmp/手順の進め方の値.json": {
+     "アプリのリポジトリのパス": "<一時>/app",
+     "準備の検査のコマンドの終了コード": {
+      "process": "なし",
+      "checks": [
+       {
+        "name": "pins",
+        "exitCode": 0
+       },
+       {
+        "name": "setup",
+        "exitCode": 1
+       }
+      ],
+      "proposals": []
+     },
+     "利用者の確かめの結果": {
+      "usersFile": "ある",
+      "excluded": [],
+      "problems": []
+     }
+    },
+    "app/e2e/info/準備情報.json": {
+     "プロジェクトが持つ部品": [
+      {
+       "file": "lib/users.mjs",
+       "template": "lib/users.mjs の雛形",
+       "version": "1.0.0",
+       "wrote": "管理の API で追加する",
+       "lastCheck": "合格"
+      }
+     ]
+    }
+   },
+   "引数": [
+    "決まり/show-prep-result.sql",
+    "一時:=<一時>/tmp",
+    "前の形の一式の移す手順:={\"前の形の一式\":\"ある\",\"古い名前のファイル\":\"ある\",\"移す手順\":[\"準備情報.json を info/準備情報.json に移す\",\"info/記録-土台.md を info/記録.json に移す\"]}"
+   ],
+   "出る": [
+    "\n- 移す手順: 準備情報.json を info/準備情報.json に移す(ユーザーが移す。このスキルは、前の形のファイルを",
+    "\n- 移す手順: info/記録-土台.md を info/記録.json に移す(ユーザーが移す。このスキルは、古い名前のファイルを",
+    "\n- 前のパスワードのファイル: "
+   ]
+  },
+  {
+   "名": "古い名前のファイルだけのときは、前のパスワードのファイルの行を出さない",
+   "ファイル": {
+    "tmp/手順の進め方の値.json": {
+     "アプリのリポジトリのパス": "<一時>/app",
+     "準備の検査のコマンドの終了コード": {
+      "process": "なし",
+      "checks": [
+       {
+        "name": "pins",
+        "exitCode": 0
+       },
+       {
+        "name": "setup",
+        "exitCode": 1
+       }
+      ],
+      "proposals": []
+     },
+     "利用者の確かめの結果": {
+      "usersFile": "ある",
+      "excluded": [],
+      "problems": []
+     }
+    },
+    "app/e2e/info/準備情報.json": {
+     "プロジェクトが持つ部品": [
+      {
+       "file": "lib/users.mjs",
+       "template": "lib/users.mjs の雛形",
+       "version": "1.0.0",
+       "wrote": "管理の API で追加する",
+       "lastCheck": "合格"
+      }
+     ]
+    }
+   },
+   "引数": [
+    "決まり/show-prep-result.sql",
+    "一時:=<一時>/tmp",
+    "前の形の一式の移す手順:={\"前の形の一式\":\"ない\",\"古い名前のファイル\":\"ある\",\"移す手順\":[\"lib/準備の確かめ-土台.e2e.ts を lib/準備の確かめ.e2e.ts に移す\"]}"
+   ],
+   "出る": [
+    "\n- 移す手順: lib/準備の確かめ-土台.e2e.ts を"
+   ],
+   "出ない": [
+    "前のパスワードのファイル",
+    "移す手順: 準備情報"
+   ]
+  },
+  {
+   "名": "雛形の直す提案は {file, lines} から作る",
+   "ファイル": {
+    "tmp/手順の進め方の値.json": {
+     "アプリのリポジトリのパス": "<一時>/app",
+     "準備の検査のコマンドの終了コード": {
+      "process": "なし",
+      "checks": [
+       {
+        "name": "pins",
+        "exitCode": 0
+       },
+       {
+        "name": "setup",
+        "exitCode": 1
+       }
+      ],
+      "proposals": []
+     },
+     "利用者の確かめの結果": {
+      "usersFile": "ある",
+      "excluded": [],
+      "problems": []
+     },
+     "雛形から書いた準備のファイルの結果": {
+      "templateNewer": [
+       {
+        "file": "lib/users.mjs",
+        "lines": [
+         "雛形が新しい: lib/users.mjs(1.0.0 → 1.1.0)",
+         "+ export function a() {}",
+         "+ export function b() {}",
+         "- old()"
+        ]
+       }
+      ]
+     }
+    },
+    "app/e2e/info/準備情報.json": {
+     "プロジェクトが持つ部品": [
+      {
+       "file": "lib/users.mjs",
+       "template": "lib/users.mjs の雛形",
+       "version": "1.0.0",
+       "wrote": "管理の API で追加する",
+       "lastCheck": "合格"
+      }
+     ]
+    }
+   },
+   "出る": [
+    "\n- 雛形の直す提案: lib/users.mjs(1.0.0 → 1.1.0)(このスキルは上書きしない。+ の行を、改造を残して入れる提案: + 2 行、- 1 行)\n"
+   ]
+  },
+  {
+   "名": "値のファイルがないときは中止の 2 行で 2",
+   "終了": 2,
+   "出る": [
+    "理由: ",
+    "手順の進め方の値.json を読めない\nユーザーが次にすること: "
+   ]
+  },
+  {
+   "名": "準備の検査の結果がないときは 2",
+   "ファイル": {
+    "tmp/手順の進め方の値.json": {
+     "アプリのリポジトリのパス": "<一時>/app"
+    }
+   },
+   "終了": 2,
+   "出る": [
+    "理由: 手順の進め方の値に、アプリのリポジトリのパスか、準備の検査のコマンドの終了コードがない"
+   ]
+  },
+  {
+   "名": "一時フォルダを渡さないと 2",
+   "引数": [
+    "決まり/show-prep-result.sql"
+   ],
+   "終了": 2,
+   "出る": [
+    "引数が足りない"
+   ]
+  },
+  {
+   "名": "[ で始まる値が JSON でないと 2",
+   "ファイル": {
+    "tmp/手順の進め方の値.json": {
+     "アプリのリポジトリのパス": "<一時>/app",
+     "準備の検査のコマンドの終了コード": {
+      "process": "なし",
+      "checks": [
+       {
+        "name": "pins",
+        "exitCode": 0
+       },
+       {
+        "name": "setup",
+        "exitCode": 1
+       }
+      ],
+      "proposals": []
+     }
+    },
+    "app/e2e/info/準備情報.json": {
+     "プロジェクトが持つ部品": [
+      {
+       "file": "lib/users.mjs",
+       "template": "lib/users.mjs の雛形",
+       "version": "1.0.0",
+       "wrote": "管理の API で追加する",
+       "lastCheck": "合格"
+      }
+     ]
+    }
+   },
+   "引数": [
+    "決まり/show-prep-result.sql",
+    "一時:=<一時>/tmp",
+    "伏せ漏れ:=[こわれた"
+   ],
+   "終了": 2,
+   "出る": [
+    "JSON として読めない"
+   ]
+  }
+ ]
+}

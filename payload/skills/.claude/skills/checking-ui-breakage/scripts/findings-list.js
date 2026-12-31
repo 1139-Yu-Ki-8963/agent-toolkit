@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: 崩れの指摘の一覧(SARIF 2.1.0)の中身を、report.json と一時フォルダの点検の材料から作る関数と、点検の材料を一時フォルダに戻す関数を置く。write-report.js と recheck.js が読む
 // 引数: なし(ほかのスクリプトが読む)
-// 読むもの: <一時フォルダ> の report.json、confirmed-input.json、compare.json、originals.json と、点検の材料のファイル、references/崩れの基準.md
+// 読むもの: <一時フォルダ> の report.json、confirmed-input.json、compare.json、originals.json と、点検の材料のファイル、../共通/references/崩れの基準.md
 // 書くもの: 関数 restore が、点検の材料を一時フォルダに書く
 // 終了コード: なし(ほかのスクリプトが読む)
 'use strict';
@@ -9,6 +9,8 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { KINDS } = require('./measure-breaks.js');
+const { judgeStage } = require('./judge-stage.js');
+const { SARIFの形, SARIFの版 } = require('../../共通/scripts/shared/決まった値.mjs');
 
 const TOOLS = path.resolve(__dirname, '..', '.tools');
 const LEVELS = { '使う人が困る': 'error', '読みにくい': 'warning', '気になる': 'note', '決める': 'note' };
@@ -16,11 +18,14 @@ const LEVELS = { '使う人が困る': 'error', '読みにくい': 'warning', '�
 const MATERIALS = ['confirmed-input.json', 'target.json', 'items.json', 'switch.json', 'kit.json', 'kit-db.json'];
 // lookup の where に書く、ログインする利用者の ID を指す語(make-db-tests.js と同じ)。値そのものではない。
 const LOGIN_ID = 'ログインする利用者の ID';
-const CRITERIA = path.join(__dirname, '..', 'references', '崩れの基準.md');
+const スキル = require('../../共通/scripts/スキル.js');
+const CRITERIA = スキル.part(path.join(__dirname, '..', 'references', '崩れの基準.md'));
 const FINGERPRINT = 'uiBreakage/v1';
 const sha = (x) => crypto.createHash('sha256').update(x).digest('hex');
 const posix = (p) => p.split(path.sep).join('/');
 const readJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
+// 根拠の行の合否と理由は、決まり 決まり/check-findings-login.sql が決める。
+const judgeLogin = (stage, facts) => judgeStage('決まり/check-findings-login.sql', stage, facts);
 
 // 種類と要素だけから指紋を作る。同じ組が 2 つ以上あるときは、出た順の番号で分ける。
 function fingerprints(items) {
@@ -60,11 +65,11 @@ function hideLogin(db, kitDir) {
     return at < 0 ? null : { 始まり: at, 長さ: String(v).length, 数: typeof v === 'number' };
   };
   const login = Object.assign({}, L);
-  const lost = [];
-  const hide = (v) => { if (v === LOGIN_ID) return v; const p = place(v); if (!p) lost.push(v); return p; };
+  const places = [];
+  const hide = (v) => { if (v === LOGIN_ID) return v; const p = place(v); places.push(p); return p; };
   if (L.value !== undefined) login.value = hide(L.value);
   if (L.lookup) login.lookup = Object.assign({}, L.lookup, { where: Object.fromEntries(Object.entries(L.lookup.where).map(([k, v]) => [k, hide(v)])) });
-  if (lost.length) return null;
+  if (judgeLogin('値の位置', { 位置: places }).bad) return null;
   login.valueEvidence = { file, line, '行の文字の sha256': sha(text) };
   return Object.assign({}, db, { login });
 }
@@ -72,8 +77,9 @@ function showLogin(db, kitDir) {
   const L = db.login;
   if (!L || typeof L !== 'object') return;
   const lines = fs.readFileSync(path.resolve(kitDir, L.valueEvidence.file), 'utf8').split('\n');
-  const at = lines.findIndex((l) => sha(l) === L.valueEvidence['行の文字の sha256']);
-  if (at < 0) throw new Error('ログインの値の根拠の行が、前の点検から変わった(' + L.valueEvidence.file + ')');
+  const found = judgeLogin('根拠の行', { ファイル: L.valueEvidence.file, 根拠: L.valueEvidence['行の文字の sha256'], 行: lines.map((l) => sha(l)) });
+  if (found.bad) throw new Error(found.bad.理由);
+  const at = found.出す物.行;
   const text = lines[at];
   const show = (p) => { if (!p || typeof p !== 'object') return p; const v = text.slice(p.始まり, p.始まり + p.長さ); return p.数 ? Number(v) : v; };
   if (L.value !== undefined) L.value = show(L.value);
@@ -98,7 +104,7 @@ function materials(tmp, cwd, input) {
     let v = readJson(f);
     if (name === 'items.json') v = hideRow(tmp, v, input['点検の道']);
     if (name === 'kit-db.json') v = hideLogin(v, path.resolve(cwd, input['準備の一式のフォルダ']));
-    if (v === null) return { できない理由: 'ログインの値が、根拠の 1 行の中にない' };
+    if (v === null) return { できない理由: judgeLogin('材料なし', {}).bad.理由 };
     files[name] = mapStrings(v, mark(list));
   }
   return { JSON: files };
@@ -152,7 +158,7 @@ function criteria() {
 
 function sarif(results, properties) {
   return {
-    $schema: 'https://json.schemastore.org/sarif-2.1.0.json', version: '2.1.0',
+    $schema: SARIFの形, version: SARIFの版,
     runs: [{ tool: { driver: { name: 'checking-ui-breakage', rules: criteria() } }, results, properties }],
   };
 }
@@ -163,7 +169,7 @@ function screenPathOf(tmp) {
   const value = fs.existsSync(f) ? readJson(f).screenPath?.value : undefined;
   return value ? { 画面のパス: value } : {};
 }
-const commonOf = (tmp, cwd, input, draft) => ({ 画面: draft.name, 部品の名前: input['部品の名前'], 対象のパス: input['対象のパス'], 点検の道: input['点検の道'], レポートの置き場: input['レポートの置き場'], 基準: 'references/崩れの基準.md', 組み込み: embedded(tmp), 点検の材料: materials(tmp, cwd, input), ...screenPathOf(tmp) });
+const commonOf = (tmp, cwd, input, draft) => ({ 画面: draft.name, 部品の名前: input['部品の名前'], 対象のパス: input['対象のパス'], 点検の道: input['点検の道'], レポートの置き場: input['レポートの置き場'], 基準: '../共通/references/崩れの基準.md', 組み込み: embedded(tmp), 点検の材料: materials(tmp, cwd, input), ...screenPathOf(tmp) });
 
 function build(tmp, cwd) {
   const report = readJson(path.join(tmp, 'report.json'));

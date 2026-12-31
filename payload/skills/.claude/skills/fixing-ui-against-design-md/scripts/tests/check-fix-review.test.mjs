@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// 目的: check-fix-review.mjs の reviewKey と editKey の決まりと、査読の返り値の確かめ(形、つながり、見たファイル、引用、別の決まりに反する問題の決まり)、裏取りへ進むこと、「起きない」だけを外すこと、3 回目の直し方、合格の記録と、査読の間に中身が変わったときに合格にしないことを確かめる
+// 目的: make-fix-review.mjs の reviewKey と editKey の決まりと、決まり/check-fix-review.sql の、査読の返り値の確かめ(形、つながり、見たファイル、引用、別の決まりに反する問題の決まり)、裏取りへ進むこと、「起きない」だけを外すこと、3 回目の直し方、合格の記録と、査読の間に中身が変わったときに合格にしないことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の check-fix-review.mjs、make-fix-review.mjs(材料を作る)、apply-fixes.js、sarif-findings.js と、references/ の形のファイルとつながりの一覧と 直しの査読.md、sarif-fixture.jsと、.tools/node_modules の Ajv 一式(ajv-skip.mjs が、あるかを見る)
+// 読むもの: 1 つ上の 決まり/check-fix-review.sql、make-fix-review.mjs(材料を作る)、apply-fixes.js、sarif-findings.js と、references/ の形のファイルとつながりの一覧と 直しの査読.md、sarif-fixture.jsと、.tools/node_modules の Ajv 一式(ajv-skip.mjs が、あるかを見る)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -13,17 +14,32 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { reviewKey, editKey } from '../check-fix-review.mjs';
+import { reviewKey, editKey } from '../make-fix-review.mjs';
 
 const require = createRequire(import.meta.url);
-const { toSarif, legacyItem } = require('./sarif-fixture.js');
-const { toFindings } = require('../sarif-findings.js');
+const { toSarif, legacyItem } = require('../../../共通/scripts/tests/sarif-fixture.js');
+// 決まり/指摘の旧欄.sql を、表の手順 {"SQL": …, "渡す": …} と同じ入れ方で動かし、出力 found の list を返す
+function toFindings(sarif) {
+  const { openSqlite, register } = require('../../../共通/scripts/shared/確かめる.mjs');
+  const db = openSqlite(':memory:');
+  register(db, process.cwd());
+  try {
+    db.exec('CREATE TABLE 値(名前 TEXT PRIMARY KEY, 中身 TEXT)');
+    db.prepare('INSERT INTO 値 VALUES(?, ?)').run('text', JSON.stringify(JSON.stringify(sarif)));
+    db.exec(fs.readFileSync(path.join(import.meta.dirname, '..', '..', '..', '共通', 'scripts', '決まり/指摘の旧欄.sql'), 'utf8'));
+    const found = JSON.parse(db.prepare("SELECT 値 FROM 出力 WHERE 名前 = 'found'").get().値);
+    if (found.why) throw new Error(found.why);
+    return found.list;
+  } finally { db.close(); }
+}
 const skill = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const base = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-fix-review-')));
 after(() => fs.rmSync(base, { recursive: true, force: true }));
 const node = (name, args, env = {}, dir = skill) => spawnSync(process.execPath, [path.join(dir, 'scripts', name), ...args], { encoding: 'utf8', env: { ...process.env, ...env } });
 // 止まるときの 2 行が、理由、次にすることの順に続くことを見る
 const twoLines = (r) => assert.match(r.stderr, /^理由: .+\nユーザーが次にすること: .+/m);
+// 決まりの SQL を、書き出すプログラムで動かす引数の頭
+const RULE_FILE = ['../../共通/scripts/shared/書き出す.mjs', ['決まり/check-fix-review.sql']];
 const save = (file, v) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, typeof v === 'string' ? v : JSON.stringify(v)); };
 const json = (...p) => JSON.parse(fs.readFileSync(path.join(...p), 'utf8'));
 
@@ -43,14 +59,14 @@ function setup({ eol = '\n', name = 'case' } = {}) {
   save(path.join(tmp, '直しの案.json'), { folder, project, files, unresolved: [], looks: {}, skip: [], no_recommended: [], skip_rows: [] });
   save(path.join(tmp, '選んだ指摘.json'), { fix: [3, 8], skip: [], plans: {} });
   const items = [[3, 0], [8, 1]].map(([n, i]) => legacyItem(n, '直す', { rule_id: 'Components-01', problem: '合成の問題', file: files[i].file, fix_before: list[i][1][0].before, fix_after: list[i][1][0].after }));
-  // 選んだ指摘の中身は、select-findings.js と同じ部品で、一覧から作る
+  // 選んだ指摘の中身は、決まり/e2eを動かす.json の行 select-findings と同じ部品で、一覧から作る
   save(path.join(tmp, '選んだ指摘の中身.json'), toFindings(toSarif(items, { project })));
   save(path.join(folder, '指摘の一覧.json'), toSarif(items, { project }));
   const c = { root, tmp, html, css, files, round: 0 };
   c.make = () => { const r = node('make-fix-review.mjs', [tmp]); assert.equal(r.status, 0, r.stderr); c.round++; };
   c.at = (...n) => path.join(tmp, '査読', String(c.round), ...n);
   c.review = (one = [], two = []) => { save(c.at('査読-1.json'), body(one)); save(c.at('査読-2.json'), body(two)); };
-  c.run = (env) => node('check-fix-review.mjs', [tmp], env);
+  c.run = (env) => node(RULE_FILE[0], [...RULE_FILE[1], `一時:=${tmp}`], env);
   c.passed = () => fs.existsSync(path.join(tmp, '査読', '合格.json'));
   c.make();
   return c;
@@ -260,20 +276,23 @@ test('最後の回は、数として比べて決める(9 より 10)', { skip: AJ
   assert.equal(json(c.tmp, '査読', '合格.json').回, 10);
 });
 
-test('引数の誤り、回のフォルダがない、DESIGN.md を読めない、前提ツールがないときは、返り値の外れと分けて 2', { skip: AJV_SKIP }, () => {
+test('引数の誤り、回のフォルダがない、DESIGN.md を読めないときは、返り値の外れと分けて 2、前提ツールがないときは 127', { skip: AJV_SKIP }, () => {
   const c = setup();
   c.review();
   const noTool = c.run({ SKILL_DATA_CHECK_TOOLS: path.join(base, 'ない') });
   fs.rmSync(path.join(c.root, 'project', 'DESIGN.md'));
-  for (const r of [node('check-fix-review.mjs', []), node('check-fix-review.mjs', [base]), c.run(), noTool]) { assert.equal(r.status, 2, r.stderr); twoLines(r); }
+  for (const r of [node(...RULE_FILE), node(RULE_FILE[0], [...RULE_FILE[1], `一時:=${base}`]), c.run()]) { assert.equal(r.status, 2, r.stderr); twoLines(r); }
+  assert.equal(noTool.status, 127, noTool.stderr);
+  twoLines(noTool);
 });
 
 test('スキルのフォルダを symlink 経由で呼んでも、2 つのスクリプトの本体が動く', { skip: AJV_SKIP }, () => {
   const c = setup();
-  const link = path.join(c.root, 'link');
-  fs.symlinkSync(skill, link);
+  // スキルのフォルダへのリンクから ../../共通 をたどると、字の計算でリンクの隣になるので、スキルの置き場ごとリンクする
+  fs.symlinkSync(path.dirname(skill), path.join(c.root, 'link'));
+  const link = path.join(c.root, 'link', path.basename(skill));
   c.review();
-  const r = node('check-fix-review.mjs', [c.tmp], {}, link);
+  const r = node(RULE_FILE[0], [...RULE_FILE[1], `一時:=${c.tmp}`], {}, link);
   assert.equal(r.status, 0, r.stderr);
   // リンク越しでも、合格の行が出ることを見る
   assert.match(r.stdout, /^合格: /);

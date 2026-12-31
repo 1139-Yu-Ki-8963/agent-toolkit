@@ -1,25 +1,29 @@
 #!/usr/bin/env node
-// 目的: check-db-kit.js が、make-db-tests.js の結果(合格、外れ、進展なし、回す、決まらない、中止)を終了コード 0、1、7、2 にそろえ、--plan で合格したときだけ確認の文面の見出しと箇条書きを出すか、--kit がないときに target.json の kitDir を使うかを確かめる。make-db-tests.js と texts-for-user.js は、環境変数で結果を決める偽のスクリプトに置き換える。
+// 目的: 決まり/順に動かす.json の行 check-db-kit が、make-db-tests.js の結果(合格、外れ、進展なし、回す、決まらない、中止)を終了コード 0、1、7、2 にそろえ、--plan で合格したときだけ確認の文面の見出しと箇条書きを出すか、--kit がないときに target.json の kitDir を使うかを確かめる。make-db-tests.js と 書き出す.mjs は、環境変数で結果を決める偽のスクリプトに置き換える。
 // 引数: なし
-// 読むもの: ../check-db-kit.js
+// 読むもの: ../shared/順に動かす.mjs と ../決まり/順に動かす.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const root = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-db-kit-test-'));
+// 決まりの道 ../../共通/scripts/shared が一時フォルダの中に収まるように、スクリプトのフォルダを 2 つ下に置く
+const top = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'check-db-kit-test-'));
+const root = path.join(top, 'skill', 'scripts');
 let failed = 0;
 function t(name, fn) { try { fn(); process.stdout.write('合格: ' + name + '\n'); } catch (e) { failed++; process.stdout.write('不合格: ' + name + '(' + String(e.message).split('\n')[0] + ')\n'); } }
 try {
-  fs.copyFileSync(path.join(__dirname, '..', 'check-db-kit.js'), path.join(root, 'check-db-kit.js'));
   // 偽の make-db-tests.js: 環境変数 FAKE_OUT、FAKE_ERR、FAKE_CODE をそのまま返し、受けた引数を args.json に書く。
+  fs.mkdirSync(root, { recursive: true });
   fs.writeFileSync(path.join(root, 'make-db-tests.js'), "require('fs').writeFileSync(require('path').join(__dirname,'args.json'),JSON.stringify(process.argv.slice(2)));process.stdout.write(process.env.FAKE_OUT||'');process.stderr.write(process.env.FAKE_ERR||'');process.exit(Number(process.env.FAKE_CODE||0));\n");
-  fs.writeFileSync(path.join(root, 'texts-for-user.js'), "if(process.env.FAKE_TEXT_FAIL){process.stderr.write('失敗: db-plan.json がない\\n');process.exit(2)}process.stdout.write('**テスト用の DB に入れる行**\\n- 入れる表: clients\\n\\nこの表に、点検用の行を入れてよいですか。\\n');\n");
-  const run = (args, env) => spawnSync(process.execPath, [path.join(root, 'check-db-kit.js'), ...args], { encoding: 'utf8', env: Object.assign({}, process.env, env) });
+  fs.mkdirSync(path.join(root, '../../共通/scripts/shared'), { recursive: true });
+  fs.writeFileSync(path.join(root, '../../共通/scripts/shared', '書き出す.mjs'), "import process from 'node:process';if(process.env.FAKE_TEXT_FAIL){process.stderr.write('失敗: db-plan.json がない\\n');process.exit(2)}process.stdout.write('**テスト用の DB に入れる行**\\n- 入れる表: clients\\n\\nこの表に、点検用の行を入れてよいですか。\\n');\n");
+  const run = (args, env) => spawnSync(process.execPath, [path.join(__dirname, '..', '../../共通/scripts/shared', '順に動かす.mjs'), 'check-db-kit', ...args], { encoding: 'utf8', env: Object.assign({}, process.env, { RUN_STEPS_SCRIPTS_DIR: root }, env) });
   const base = ['--tmp', path.join(root, 'tmp'), '--kit', path.join(root, 'kit')];
 
   t('合格(終了コード 0 で行なし)は 0 で、--plan がないときは何も出さない', () => {
@@ -66,6 +70,6 @@ try {
     assert.strictEqual(run(base.concat('--x')).status, 2);
   });
 } finally {
-  fs.rmSync(root, { recursive: true, force: true });
+  fs.rmSync(top, { recursive: true, force: true });
 }
 process.exit(failed ? 1 : 0);

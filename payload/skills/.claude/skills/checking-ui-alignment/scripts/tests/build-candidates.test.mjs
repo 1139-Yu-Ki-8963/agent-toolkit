@@ -4,12 +4,13 @@
 // 読むもの: ../build-candidates.mjs、sample/ のテストの見本
 // 書くもの: 環境変数 TMPDIR(なければ /tmp)の下の一時フォルダ(終わりに消す)
 // 終了コード: 0 はすべて合格。1 は不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import test from 'node:test';
 import { MAX_CANDIDATES, buildCandidates, fingerprint } from '../build-candidates.mjs';
 import { SAMPLE } from '../make-sample.mjs';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { read, runScript, sampleRoot, write } from './fixture.mjs';
 
 const measured = () => read(path.join(SAMPLE, '計測の結果.json'));

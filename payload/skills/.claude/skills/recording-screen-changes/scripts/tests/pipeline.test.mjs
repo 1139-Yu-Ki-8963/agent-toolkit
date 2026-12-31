@@ -4,6 +4,7 @@
 // 読むもの: 環境変数 RSC_TEST_E2E_NODE_MODULES(e2e の道具を持つ node_modules のパス。ないときは飛ぶ)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(環境変数 RSC_TEST_KEEP があるときは残す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -31,13 +32,13 @@ test('作業の前と後の撮影からレポートまで', { skip: E2E_SKIP, ti
     const work = path.join(tmp, `work-${++n}`);
     fs.mkdirSync(work);
     fs.writeFileSync(path.join(work, '依頼.json'), JSON.stringify(request));
-    const r = spawnSync(process.execPath, [path.join(dir, 'record-screens.mjs'), '--request', path.join(work, '依頼.json'), '--tmp', work, '--repo', repo], { encoding: 'utf8', env: { ...process.env, RSC_VARIANT: variant }, timeout: 600000 });
+    const r = spawnSync(process.execPath, [path.join(dir, '画面の記録.mjs'), 'record-screens', '--request', path.join(work, '依頼.json'), '--tmp', work, '--repo', repo], { encoding: 'utf8', env: { ...process.env, RSC_VARIANT: variant }, timeout: 600000 });
     clean(r.stdout + r.stderr, '標準出力か標準エラー');
     if (r.status !== 0) return { ...r, out: null };
     clean(fs.readFileSync(path.join(work, '出力.json'), 'utf8'), '出力.json');
-    const written = spawnSync(process.execPath, [path.join(dir, 'check-written.mjs'), work], { encoding: 'utf8' });
+    const written = spawnSync(process.execPath, [path.join(dir, '../../共通/scripts/shared', '書き出す.mjs'), '決まり/check-written.sql', `一時:=${work}`], { encoding: 'utf8' });
     assert.equal(written.status, 0, written.stderr);
-    const shown = spawnSync(process.execPath, [path.join(dir, 'show-lines.mjs'), work], { encoding: 'utf8' });
+    const shown = spawnSync(process.execPath, [path.join(dir, '../../共通/scripts/shared', '書き出す.mjs'), '決まり/show-lines.sql', `フォルダ:=${work}`], { encoding: 'utf8' });
     assert.equal(shown.stdout, r.stdout, '表示の行が同じ');
     return { ...r, out: read(path.join(work, '出力.json')) };
   };

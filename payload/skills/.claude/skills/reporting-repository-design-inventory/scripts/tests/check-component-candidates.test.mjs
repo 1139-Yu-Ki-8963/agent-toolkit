@@ -1,23 +1,21 @@
 #!/usr/bin/env node
-// 目的: check-component-candidates.mjs が、部品の候補の JSON の形の違いと、引用がそのファイルのその行にない候補を、終了コード 1 と直し方つきの標準エラーで止め、名前の根拠から名前を作り、集めた部品と重なる候補を外し、残った候補に番号を付けることと、「決まらない」があるとき、画面の見た目の現状調査結果.json が形に合わないとき、引数が足りないときに、終了コード 2 で止まることを確かめる
+// 目的: 決まり/部品の候補の確かめ.sql が、部品の候補の JSON の形の違いと、引用がそのファイルのその行にない候補を、終了コード 1 と直し方つきの標準エラーで止め、名前の根拠から名前を作り、集めた部品と重なる候補を外し、残った候補に番号を付けることと、「決まらない」があるとき、画面の見た目の現状調査結果.json が形に合わないとき、引数が足りないときに、終了コード 2 で止まることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の check-component-candidates.mjs
+// 読むもの: 1 つ上の 決まり/部品の候補の確かめ.sql、部品の候補の補助.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { collect } from '../collect-inventory.mjs';
-import { nameFrom } from '../check-component-candidates.mjs';
-import { writeInventory } from '../inventory-file.mjs';
+import { candidateId, judge, run as rule } from './部品の候補の補助.mjs';
+import { writeInventory } from '../../../共通/scripts/inventory-file.mjs';
 import { CANDIDATES, writeFixture, writeMechanismFixture } from '../make-sample.mjs';
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rdi-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const project = writeMechanismFixture(writeFixture(path.join(tmp, 'p')));
@@ -34,11 +32,12 @@ const listOf = (...pairs) => ({
   候補: pairs.map(([c]) => c),
   名前の根拠: pairs.flatMap(([c, evidence]) => (evidence ?? goodEvidence.map((e) => [e.行, e.引用])).map(([行, 引用]) => ({ ファイル: c.ファイル, 候補の行: c.行, 行, 引用 }))),
 });
+const check = (f, options) => rule('決まり/部品の候補の確かめ.sql', '候補', [`候補:=${f}`, `プロジェクト:=${project}`, `結果:=${results}`], options);
 const run = (data) => {
   const f = path.join(tmp, '部品の候補.json');
   fs.writeFileSync(f, JSON.stringify(Array.isArray(data) ? data : { 名前の根拠: [], 決まらない: [], ...data }));
   fs.rmSync(path.join(tmp, '確かめた部品の候補.json'), { force: true });
-  const r = spawnSync(process.execPath, [path.join(HERE, '..', 'check-component-candidates.mjs'), f, project, results], { encoding: 'utf8' });
+  const r = check(f);
   return { r, out: r.status === 0 ? JSON.parse(fs.readFileSync(path.join(tmp, '確かめた部品の候補.json'), 'utf8')) : null };
 };
 
@@ -50,11 +49,21 @@ test('合う候補は番号 1 から付けて残し、件数を標準出力に�
   assert.deepEqual(o.質問の文の一覧.map((q) => [q.組, q.答えの文のパス]), [[1, path.join(tmp, '候補への答え-1.txt')]]);
   // 識別と番号は中身から計算されるので、値でなく、形のファイルが決めた形だけを見る
   assert.match(out.候補[0].識別, /^c-[0-9a-f]{16}$/);
+  assert.equal(out.候補[0].識別, candidateId(out.候補[0]), '識別は、ファイル、行、引用、名前だけから作る');
   assert.equal(out.候補[0].番号, 1);
   assert.equal(out.候補[0].名前, 'div.toast.toast-info');
 });
 
-test('名前は、引用の決まった文字だけから作り、1 つに決まらない引用は誤りにする', () => {
+// 引用の並びから、部品の作りの名前か、名前を作れない誤りを得る
+const nameFrom = (quotes) => {
+  // 引用のすべてが 1 行目にある、調べた範囲にないファイル
+  fs.writeFileSync(path.join(project, 'a.js'), `x ${quotes.join(' ')}\n`);
+  const f = path.join(tmp, '名前の候補.json');
+  fs.writeFileSync(f, JSON.stringify({ 決まらない: [], ...listOf([{ ファイル: 'a.js', 行: 1, 引用: 'x', 部品と見た理由: 'x' }, quotes.map((q) => [1, q])]) }));
+  const r = judge('決まり/部品の候補の確かめ.sql', { 動作: '候補', 候補: f, プロジェクト: project, 結果: results });
+  return r.問題.length ? { 誤り: r.問題[0].理由 } : { 名前: r.出す物.書く[0].json.外した候補[0].名前 };
+};
+test('名前は、引用の決まった文字だけから作り、1 つに決まらない引用は誤りにする', { skip: AJV_SKIP }, () => {
   assert.equal(nameFrom(["document.createElement('button')", "b.type = 'submit'", "b.classList.add('btn', 'btn-main')"]).名前, 'button[type=submit].btn.btn-main');
   assert.equal(nameFrom(['<input type="text" class="field">']).名前, 'input[type=text].field');
   assert.equal(nameFrom(["document.createElement('hr')"]).名前, 'hr');
@@ -141,14 +150,14 @@ test('画面の見た目の現状調査結果.json が形のファイルに合�
   assert.match(r.stderr, /画面の見た目の現状調査結果\.json が形のファイルに合わない/);
 });
 
-test('Ajv 一式を読めないときは、前提ツールのインストールを案内して終了コード 2 で止まる', { skip: AJV_SKIP }, () => {
+test('Ajv 一式を読めないときは、入れてよいかを聞く step へ進む終了コード 8 になる', { skip: AJV_SKIP }, () => {
   const f = path.join(tmp, '部品の候補.json');
   fs.writeFileSync(f, JSON.stringify({ 決まらない: [], ...listOf([good]) }));
-  const r = spawnSync(process.execPath, [path.join(HERE, '..', 'check-component-candidates.mjs'), f, project, results], { encoding: 'utf8', env: { ...process.env, SKILL_DATA_CHECK_TOOLS: path.join(tmp, 'ない') } });
-  assert.equal(r.status, 2);
-  assert.match(r.stderr, /ユーザーが次にすること: .*前提ツールのインストール/);
+  const r = check(f, { env: { ...process.env, SKILL_DATA_CHECK_TOOLS: path.join(tmp, 'ない') } });
+  assert.equal(r.status, 8);
+  assert.match(r.stderr, /ユーザーが次にすること: 前提ツールを入れてよいかを 1 回だけ聞き、入れて、同じコマンドを実行し直して続ける/);
 });
 
 test('引数が足りないときは、終了コード 2', () => {
-  assert.equal(spawnSync(process.execPath, [path.join(HERE, '..', 'check-component-candidates.mjs')]).status, 2);
+  assert.equal(rule('決まり/部品の候補の確かめ.sql', '候補', []).status, 2);
 });

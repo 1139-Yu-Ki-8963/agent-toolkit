@@ -4,14 +4,16 @@
 // 読むもの: 1 つ上の decision-record.mjs と read-decisions.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { componentRule, componentSource, parseRecord, PREFIXES, recordProblems, renderRecord } from '../decision-record.mjs';
-import { FORMS, shapeLines } from '../check-data.mjs';
+import { componentRule, componentSource, PREFIXES, recordProblems, renderRecord } from '../decision-record.mjs';
+import { parseRecord } from './記録を読み直す.mjs';
+import { shapeLines } from '../read-decisions.mjs';
 
 const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'decision-record-'));
 after(() => fs.rmSync(D, { recursive: true, force: true }));
@@ -72,7 +74,7 @@ test('データから組み立てた JSON の全文を読み直すと、同じ�
   const t = renderRecord(data());
   assert.equal(`${JSON.stringify(JSON.parse(t), null, 2)}\n`, t);
   const rec = parseRecord(t);
-  assert.deepEqual(rec.problems, []);
+  assert.deepEqual(recordProblems(t), []);
   const d = data();
   assert.deepEqual(Object.keys(JSON.parse(t)), ['値', '部品', 'プロジェクト', '出典', '既にある DESIGN.md', 'ルールの文書のトークン', '規則', '消す規則', '入れなかった決まり', '雛形', '規則の番号の最大']);
   assert.deepEqual(rec.values, d.values);
@@ -89,7 +91,7 @@ test('データから組み立てた JSON の全文を読み直すと、同じ�
   assert.deepEqual(rec.excluded, d.excluded);
   assert.deepEqual(rec.template, d.template);
   assert.deepEqual(rec.max, Object.fromEntries(PREFIXES.map((p) => [p, d.max[p] ?? 0])));
-  assert.deepEqual(recordProblems(rec), []);
+  assert.deepEqual(recordProblems(t), []);
 });
 
 test('ルールの文書の文は、規則の出典の文書の id、ファイル、行、文と、採らなかった決まりと入れなかった決まりに、文そのものを持つ', () => {
@@ -108,13 +110,13 @@ test('ルールの文書の文は、規則の出典の文書の id、ファイ�
 });
 
 test('旧い形の Markdown や JSON でない文字列は、読めない食い違いに挙げる', () => {
-  assert.ok(parseRecord('# DESIGN.mdの決定の記録\n\n## 値\n').problems[0].startsWith('JSON として読めない'));
-  assert.ok(parseRecord('[]').problems.length > 0);
-  assert.ok(parseRecord('{}').problems.some((p) => p.includes('項目の並びが決めた順')));
+  assert.ok(recordProblems('# DESIGN.mdの決定の記録\n\n## 値\n')[0].startsWith('JSON として読めない'));
+  assert.ok(recordProblems('[]').length > 0);
+  assert.ok(recordProblems('{}').some((p) => p.includes('項目の並びが決めた順')));
 });
 
 test('食い違いを見つける: 出典がない、番号が最大より大きい、部品の規則がない、同じ文が 2 か所、見出しが違う', () => {
-  const problems = (edit) => recordProblems(parseRecord(text(edit)));
+  const problems = (edit) => recordProblems(text(edit));
   assert.ok(problems((j) => { j.規則[0].出典['文書の id'] = 'S7'; return j; }).some((p) => p.includes('出典 S7 が、項目「出典」にない')));
   assert.ok(problems((j) => { j.規則の番号の最大.Colors = 2; return j; }).some((p) => p.includes('最大 2 より大きい')));
   assert.ok(problems((j) => { j.規則.splice(1, 1); return j; }).some((p) => p.includes('部品の決定 D2 に対応する規則が、0 件')));
@@ -127,14 +129,42 @@ test('食い違いを見つける: 出典がない、番号が最大より大き
   assert.deepEqual(problems((j) => j), []);
 });
 
+test('食い違いの文と順: 番号、出典、最大の番号、決定の番号、見た目の決定、雛形', () => {
+  assert.deepEqual(recordProblems(text((j) => {
+    j.値[0].識別 = 'dv-0000000000000000';
+    j.入れなかった決まり[0].番号 = 'E009';
+    j.出典.push({ ...j.出典[0] });
+    j.規則[0].採らなかった決まり[0]['文書の id'] = 'S7';
+    j.規則[0].番号の由来 = '新規';
+    j['既にある DESIGN.md'].規則の最大の番号.Colors = 3;
+    j.部品[0].決定の番号 = 'D1';
+    j.雛形['文書の id'] = 'S8';
+    j.画面に出た部品の見た目 = [1, 2].map(() => ({ 決定の番号: 'D5', 使いみち: '主なボタン' }));
+    return j;
+  })).filter((x) => !/識別、|出典 の 3 件目|採らなかった決まり の/.test(x)), [
+    `値 の 1 件目の識別が、中身から作った識別 ${JSON.parse(renderRecord(data())).値[0].識別} と違う`,
+    '入れなかった決まり の 1 件目の番号が、並びの順の番号 E001 と違う',
+    '出典の番号が重なっている',
+    '規則 Colors-03 の採らなかった決まりの出典 S7 が、項目「出典」にない',
+    '規則 Colors-03 の番号が、既にある DESIGN.md の最大 3 以下なのに、由来が「既にある規則」でない',
+    '雛形の出典 S8 が、項目「出典」にない',
+    '決定の番号 D1 が重なっている',
+    '決定の番号 D5 が重なっている',
+    '部品の決定 D1 に対応する規則が、0 件ある(1 件にする)',
+    '画面に出た見た目の決定の使いみち「主なボタン」が重なっている',
+    '画面に出た見た目の決定 D5 に対応する規則が、0 件ある(1 件にする)',
+    '画面に出た見た目の決定 D5 に対応する規則が、0 件ある(1 件にする)',
+  ]);
+});
+
 test('並びの違う項目を見つける', () => {
   const swapped = text((j) => ({ 規則: j.規則, ...j }));
-  assert.ok(recordProblems(parseRecord(swapped)).some((x) => x.includes('項目の並びが決めた順')));
+  assert.ok(recordProblems(swapped).some((x) => x.includes('項目の並びが決めた順')));
 });
 
 // 形のファイルは、選択肢にない値、足りない項目、型の違い、書いていない項目(人が書いたメモ)を、外れにする。
 test('形のファイルが、選択肢の外の値と、足りない項目と、型の違いと、決まった 11 個の項目のほかの項目を外れにする', { skip: AJV_SKIP }, () => {
-  const shape = (edit) => { const file = path.join(D, 'r.json'); fs.writeFileSync(file, text(edit)); return shapeLines(FORMS.record, file); };
+  const shape = (edit) => { const file = path.join(D, 'r.json'); fs.writeFileSync(file, text(edit)); return shapeLines('DESIGN.mdの決定の記録', file); };
   assert.deepEqual(shape((j) => j), []);
   const p = shape((j) => { j.規則[0].重さ = '大切'; j.規則[0].確かめる場所 = '紙'; return j; }).join('\n');
   assert.match(p, /\/規則\/0\/重さ: 値が \["直す","できれば直す"\] のどれでもない/);

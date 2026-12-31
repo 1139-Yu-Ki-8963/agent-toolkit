@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "査読の返り値(査読-1.json と 査読-2.json)の形",
-  "description": "査読者が、査読の回ごとに 査読/<回>/査読-1.json か 査読-2.json へ書く。files は、材料の files の file と、見た変更とたどった道筋の 1 文。problems は、見つけた問題で、問題がないときは空の配列。rule は、kind が「別の決まりに反する」のときだけ書く、反した規則の番号(check-fix-review.mjs が確かめる)。",
+  "description": "査読者が、査読の回ごとに 査読/<回>/査読-1.json か 査読-2.json へ書く。files は、材料の files の file と、見た変更とたどった道筋の 1 文。problems は、見つけた問題で、問題がないときは空の配列。rule は、kind が「別の決まりに反する」のときだけ書く、反した規則の番号(決まり/check-fix-review.sql が確かめる)。",
   "type": "object",
   "additionalProperties": false,
   "required": [

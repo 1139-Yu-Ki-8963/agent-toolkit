@@ -5,31 +5,47 @@
 // 書くもの: 部分の JSON(節.トレーサビリティ だけを持つ)。標準出力に「書いた:」の行と、範囲の見出しごとの扱い「候補の外」の行の位置(節「網羅」の × の行の括弧に書く形)
 // 終了コード: 0 は書けた。1 は外れがある(標準エラーに 1 件 1 行。何も書かない)。2 は引数の誤り
 //   決まりの行の JSON: { "行": [ { "ファイル", "行"(行の番号), "扱い", "決まり"({番号, 文} か null), "挙げた人", "テストケース"(ID の配列), "期待結果の導き方か理由" } ] }
+import スキル from '../../共通/scripts/スキル.js';
 import fs from 'node:fs';
 import path from 'node:path';
-import { maskLines } from './read-masked.mjs';
+import { fileURLToPath } from 'node:url';
+import { maskLines } from '../../共通/scripts/read-masked.mjs';
+import { judgeSync, 字を替える } from '../../共通/scripts/shared/確かめる.mjs';
+import { 止まる文 } from '../../共通/scripts/shared/止まる文.mjs';
 
-const die = (code, reason, next) => { process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${next}\n`); process.exit(code); };
+const die = (code, reason, next) => { process.stderr.write(`${止まる文(reason, next)}\n`); process.exit(code); };
 const args = process.argv.slice(2);
 if (args.length !== 3) die(2, '引数が、node make-trace.mjs <シナリオの JSON のパス> <決まりの行の JSON のパス> <部分の JSON を書くパス> の形でない', '引数をこの形にそろえて、もう一度実行する');
 const [src, rulesPath, out] = args;
-const read = (p) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { return die(1, `${p} を JSON として読めない(${e.code || e.message})`, 'パスと中身を確かめてから、もう一度実行する'); } };
+// 止まるかと、止まる文は、決まり/トレーサビリティの入力.sql が決める。NUL と片方だけのサロゲートは SQL を通すと別の字になるので、材料にない私用領域の字に替えて渡し、戻す
+function judge(name, value) {
+  const { 替える, 戻す: restore } = 字を替える(value);
+  const sent = 替える(value);
+  const r = judgeSync({ rules: fileURLToPath(new URL('決まり/トレーサビリティの入力.sql', import.meta.url)), inputs: { [name]: { 中身: sent } } });
+  const [p] = r.問題;
+  if (p) die(p.終了, restore(p.理由), restore(p.直し方));
+  return r.出す物;
+}
+const read = (p) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { return judge('読めない', { 道: p, 符号: e.code, 文: e.message }); } };
 const scenario = read(src);
 let headings = (((scenario['節'] || {})['読んだ範囲']) || {})['見出しの分け方'];
-if (!Array.isArray(headings) || headings.some((h) => !h['行の範囲'])) die(1, `${src} の見出しの一覧に、行の範囲がない`, 'designing-business-flow-test-scenarios でシナリオを作り直してから、もう一度実行する');
+const ranges = judge('範囲', { 道: src, 配列: Array.isArray(headings), 行: Array.isArray(headings) ? headings.map((h) => (h === null ? null : { 範囲: Boolean(h['行の範囲']) })) : [] });
+// 行の範囲がない行より先に null の行があるときは、欄を読む誤りで止める
+if (ranges.空の行[0]) headings.find((h) => h === null)['行の範囲'];
 // 置き場の並びは定義の順なので、ファイルの中の行の順にそろえる
 const startOf = (h) => Number(String(h['行の範囲']).split('-')[0]);
 headings = headings.slice().sort((a, b) => startOf(a) - startOf(b));
 const given = read(rulesPath)['行'];
-if (!Array.isArray(given)) die(1, `${rulesPath} に、欄「行」の配列がない`, '欄「行」に、決まりのある行を配列で書いてから、もう一度実行する');
+judge('行の欄', { 道: rulesPath, 配列: Array.isArray(given) });
 
+// 決まりを持つ扱い(AI が書く扱いの全部と、外れの条件は 決まり/決まりの行の確かめ.sql が持つ)
 const RULE = ['決まりを挙げた', '参照の見出しの決まり(候補の外)'];
-const OTHER = ['テストケースにしていない候補', '別の工程で扱う(単体)', '別の工程で扱う(結合)', '別の工程で扱う(総合)', '候補の外'];
 const NOT_POINTED = '対象の名前も、リンクのつながりもない';
 const dirs = [process.cwd()];
 for (let d = path.dirname(path.resolve(src)); ; d = path.dirname(d)) { dirs.push(d); if (path.dirname(d) === d) break; }
-const filled = (v) => typeof v === 'string' && v.trim() !== '';
-const errors = [];
+// 決まりの行の確かめに渡す事実
+const seen = [];
+const counts = [];
 // どれかのシナリオの出典(流れの段の出典を含む)に入る行
 const cited = new Map();
 for (const s of scenario['シナリオ'] || []) {
@@ -41,7 +57,7 @@ for (const s of scenario['シナリオ'] || []) {
 }
 const isCited = (file, n) => (cited.get(file) || []).some(([a, b]) => n >= a && n <= b);
 
-// 見出しの判定は、places-to-headings.mjs と同じで、コードブロックの中の「#」の行は、見出しにしない
+// 見出しの判定は、決まり/置き場の共通.sql と同じで、コードブロックの中の「#」の行は、見出しにしない
 function headingLines(lines, levels) {
   const heads = new Map();
   let fence = '';
@@ -69,12 +85,20 @@ for (const file of files) {
   // 行の番号ごとの、その行が入る見出し(見出しの一覧の行。一覧にない見出しの下の行は null)
   const listed = new Map();
   let pre = null;
+  // 見出しの一覧の見出しと、ファイルの行が合うかを決める材料
+  const matched = [];
   for (const h of headings.filter((x) => x['ファイル'] === file)) {
     if (h['見出し'] === '(見出しの前)') { pre = h; continue; }
     const start = Number(String(h['行の範囲']).split('-')[0]);
-    if (heads.get(start) !== h['見出し']) die(1, `${file} の ${start} 行が、見出しの一覧の見出し「${h['見出し']}」でない(シナリオを作ったあとに、ファイルが変わった)`, 'designing-business-flow-test-scenarios でシナリオを作り直してから、もう一度実行する');
+    const v = h['見出し'];
+    // 字にできない値は null にして、外れになったときだけ、下で字にする誤りを投げる
+    let shown = null;
+    try { shown = `${v}`; } catch { shown = null; }
+    matched.push({ 始め: String(start), 今: heads.get(start) ?? null, 字: typeof v === 'string' ? v : null, 欠け: v === undefined, 表示: shown, 値: v });
     listed.set(start, h);
   }
+  const [bad] = judge('見出し', { ファイル: file, 行: matched.map(({ 値, ...m }) => m) }).字にできない;
+  if (bad !== undefined) `${matched[bad].値}`;
   const mine = given.map((r, i) => ({ r, i })).filter((x) => x.r['ファイル'] === file);
   // n 行の小見出しを行の範囲の中に持つ、一覧の見出しのうち、いちばん内側のもの
   const holder = (n) => headings.filter((x) => x['ファイル'] === file && (x === pre || (heads.get(startOf(x)) && levels.get(startOf(x)) < levels.get(n)))).filter((x) => {
@@ -92,18 +116,14 @@ for (const file of files) {
     }
     const line = lines[n - 1];
     const here = mine.filter((x) => x.r['行'] === n);
-    const at = `${file}:${n}`;
     const base = { ファイル: file, 開始行: n, 終了行: n, 原文: '', 決まり: null, 挙げた人: '', テストケース: [], 期待結果の導き方か理由: '' };
     const kind = listed.has(n) ? '見出し' : line.trim() === '' ? '空の行' : '';
-    if (kind === '見出し' || kind === '空の行') {
-      if (here.length) errors.push(`${at}: ${kind}の行に、決まりの行がある。直し方: 決まりの文がある行の番号にする`);
+    for (const { i } of here) seen.push({ 順: i, 種: kind, 一覧外: unlisted, 分け方: head ? head['分け方'] : '', 指されない: head?.['決め手になった文'] === NOT_POINTED, 引かれた: isCited(file, n) });
+    if (kind) {
       rows.push({ ...base, 扱い: kind });
       continue;
     }
-    if (unlisted) {
-      if (here.some((x) => x.r['扱い'] === '候補の外')) errors.push(`${at}: 見出しの一覧にない見出しの下の行を、扱い「候補の外」にしている。直し方: この行の決まりの行を消す`);
-      if (!here.length) { rows.push({ ...base, 扱い: '決まりを含まない', 期待結果の導き方か理由: '見出しの一覧にない見出しの下の行' }); continue; }
-    }
+    if (unlisted && !here.length) { rows.push({ ...base, 扱い: '決まりを含まない', 期待結果の導き方か理由: '見出しの一覧にない見出しの下の行' }); continue; }
     if (!here.length) {
       const unpointed = head && head['分け方'] === '参照' && head['決め手になった文'] === NOT_POINTED;
       rows.push(unpointed
@@ -111,15 +131,8 @@ for (const file of files) {
         : { ...base, 扱い: '決まりを含まない', 期待結果の導き方か理由: '決まりを持たない行' });
       continue;
     }
-    if (here.length > 1 && !here.every((x) => RULE.includes(x.r['扱い']))) errors.push(`${at}: 1 つの行に、2 つ以上の扱いがある。直し方: 決まりを持たない扱いの行は、1 行にする`);
     for (const { r } of here) {
       const h = r['扱い'];
-      const kindOfHead = head ? head['分け方'] : '';
-      if (![...RULE, ...OTHER].includes(h)) errors.push(`${at}: 扱い「${h}」は、AI が書く扱いでない。直し方: ${[...RULE, ...OTHER].join('、')} のどれかにする(見出し、空の行、決まりを含まない行は書かない)`);
-      else if (h === '参照の見出しの決まり(候補の外)' && kindOfHead !== '参照') errors.push(`${at}: 参照の見出しでない行を、扱い「${h}」にしている。直し方: 扱いを「候補の外」にする`);
-      else if (h === '候補の外' && kindOfHead === '参照' && head['決め手になった文'] !== NOT_POINTED && isCited(file, n)) errors.push(`${at}: 指されている参照か名前で触れた参照の見出しの行を、扱い「候補の外」にしている。直し方: 扱いを「参照の見出しの決まり(候補の外)」にする`);
-      else if (h === '決まりを挙げた' && !(r['決まり'] && filled(r['決まり']['文']) && filled(r['挙げた人']) && filled(r['期待結果の導き方か理由']))) errors.push(`${at}: 扱い「決まりを挙げた」の行に、決まり、挙げた人、期待結果の導き方か理由のどれかがない。直し方: 3 つの欄を書く`);
-      else if (OTHER.includes(h) && !filled(r['期待結果の導き方か理由'])) errors.push(`${at}: 扱い「${h}」の行に、理由がない。直し方: 欄「期待結果の導き方か理由」を書く`);
       rows.push({
         ...base, 扱い: h,
         原文: h === '決まりを挙げた' ? line : '',
@@ -130,10 +143,10 @@ for (const file of files) {
       });
     }
   }
-  for (const { r } of mine) if (!(Number.isInteger(r['行']) && r['行'] >= 1 && r['行'] <= lines.length)) errors.push(`${file}:${r['行']}: ファイルの行の番号でない。直し方: 1 から ${lines.length} の番号にする`);
+  counts.push({ 名: file, 行の数: lines.length });
 }
-for (const r of given) if (!files.includes(r['ファイル'])) errors.push(`${r['ファイル']}: 見出しの一覧にないファイルの行がある。直し方: 欄「ファイル」を、見出しの一覧のファイルにする`);
-if (errors.length) { process.stderr.write(errors.join('\n') + '\n'); process.exit(1); }
+const wrong = judgeSync({ rules: fileURLToPath(new URL('決まり/決まりの行の確かめ.sql', import.meta.url)), inputs: { 決まりの行: { 中身: given.map((r) => (typeof r?.['行'] === 'number' && !Number.isFinite(r['行']) ? { ...r, 行: String(r['行']) } : r)) }, ファイル: { 中身: counts }, 見た: { 中身: seen } } }).問題;
+if (wrong.length) { process.stderr.write(wrong.map((p) => p.理由).join('\n') + '\n'); process.exit(1); }
 
 // 決まりを持たず、扱いと理由が同じで続く行は、1 行にまとめる
 const merged = [];
@@ -142,7 +155,7 @@ for (const r of rows) {
   if (last && !RULE.includes(r['扱い']) && last['ファイル'] === r['ファイル'] && last['扱い'] === r['扱い'] && last['期待結果の導き方か理由'] === r['期待結果の導き方か理由'] && last['終了行'] + 1 === r['開始行']) last['終了行'] = r['終了行'];
   else merged.push({ ...r });
 }
-// 範囲の見出しごとの「候補の外」の行の位置(check-stage-boundary.js が、網羅の × の行の括弧と比べる書き方)
+// 範囲の見出しごとの「候補の外」の行の位置(決まり/工程の範囲.sql が、網羅の × の行の括弧と比べる書き方)
 for (const r of merged) {
   if (r['扱い'] !== '候補の外') continue;
   const h = headings.filter((x) => x['ファイル'] === r['ファイル'] && Number(String(x['行の範囲']).split('-')[0]) <= r['開始行']).pop();

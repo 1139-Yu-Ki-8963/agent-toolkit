@@ -4,8 +4,9 @@
 // 読むもの: 1 つ上の collect-inventory.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -14,8 +15,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collect } from '../collect-inventory.mjs';
 import { writeFixture, writeMechanismFixture } from '../make-sample.mjs';
-import { buildHtml } from '../build-report.mjs';
-import { FINDINGS_KEY, USAGES } from '../usage-table.mjs';
+import { buildHtml } from '../../../共通/scripts/build-report.mjs';
+import { FINDINGS_KEY, USAGES } from '../../../共通/scripts/usage-table.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rdi-'));
@@ -270,4 +271,14 @@ test('設定の JSON の「テンプレートの区切り」を持つ style の�
     assert.ok(r.保留.some((h) => h.種類 === '組み立てる style'), t[0]);
     assert.ok(r.保留.some((h) => h.種類 === '組み立てる種類の属性'), t[1]);
   }
+});
+
+test('Ajv 一式がないときは、入れてよいかを聞く step へ進む終了コード 8', { skip: AJV_SKIP }, () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'collect-no-ajv-'));
+  try {
+    fs.writeFileSync(path.join(d, 'a.css'), '.a { color: #123456; }\n');
+    const r = spawnSync(process.execPath, [path.join(HERE, '..', 'collect-inventory.mjs'), d, d, '2026-01-15T09:00', d], { encoding: 'utf8', env: { ...process.env, SKILL_DATA_CHECK_TOOLS: path.join(d, 'ない') } });
+    assert.equal(r.status, 8, r.stderr);
+    assert.match(r.stderr, /1 回だけ聞き、入れて/);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });

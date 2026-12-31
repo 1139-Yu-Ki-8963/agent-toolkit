@@ -1,12 +1,13 @@
 #!/usr/bin/env node
-// 目的: number-preparation-items.mjs が、準備情報の項目に識別と番号を補い、前に振った番号を保つかを確かめる
+// 目的: update-project-parts.mjs が、準備情報の項目に識別と番号を補い、前に振った番号を保つかを確かめる
 // 引数: なし
-// 読むもの: 1 つ上のフォルダの number-preparation-items.mjs
+// 読むもの: 1 つ上のフォルダの update-project-parts.mjs
 // 書くもの: なし
 // 終了コード: 0 は全件合格、1 は 1 件以上失敗
+import '../../../共通/scripts/tests/テストの準備.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { numberItems } from '../number-preparation-items.mjs';
+import { numberItems } from '../e2e-write.mjs';
 
 const KEY = 'プロジェクトが持つ部品';
 const base = () => ({ [KEY]: [{ file: 'lib/users.mjs' }, { file: 'lib/fixtures.ts' }], categories: { 環境: { shape: { shape: { value: 'x' } }, facts: [{ id: 'node', name: 'node' }] }, データ: { requiredData: [{ id: 'node', name: '別の置き場' }] } } });

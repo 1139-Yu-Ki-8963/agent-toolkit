@@ -4,6 +4,7 @@
 // 読むもの: ../render-html.js、種類の見本/(テストケースの JSON とシナリオの JSON、結合と総合)、受注の見本/テストケース-結合.json(欄を除いて使う)、見本の JSON/テストケース-単体.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -11,13 +12,13 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const render = path.join(here, '..', 'render-html.js');
+const render = [path.join(here, '..', '../../共通/scripts/shared/HTMLを作る.mjs'), path.join(here, '..', 'shared/テスト仕様書/画面.json')];
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'render-types-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-const make = (json, name) => { const out = path.join(tmp, name + '.html'); const r = spawnSync(process.execPath, [render, json, out, '--yes'], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return fs.readFileSync(out, 'utf8'); };
+const make = (json, name) => { const out = path.join(tmp, name + '.html'); const r = spawnSync(process.execPath, [...render, json, out, '--yes'], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return fs.readFileSync(out, 'utf8'); };
 const typed = (s) => path.join(here, '種類の見本', `テストケース-${s}.json`);
 const bandOf = (html) => html.match(/<div class="sec so-card scopebar"[\s\S]*?<\/div>/)[0];
 const head = (html) => (html.match(/<table class="mx tcl[^"]*"[\s\S]*?<\/thead>/) || [''])[0].replace(/<[^>]+>/g, ',').replace(/,+/g, ',');
@@ -66,7 +67,7 @@ test('単体の JSON: カード、切り替え、種類の列と表を書かず�
   for (const c of old.テストケース) delete c.テストの種類;
   const file = path.join(tmp, 'テストケース-結合.json');
   fs.writeFileSync(file, JSON.stringify(old));
-  const r = spawnSync(process.execPath, [render, file, path.join(tmp, 'old.html')], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [...render, file, path.join(tmp, 'old.html')], { encoding: 'utf8' });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /テストの種類: 結合のテストケースは、この欄が必須/);
 });

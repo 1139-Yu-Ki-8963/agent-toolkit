@@ -1,21 +1,22 @@
 #!/usr/bin/env node
 // 目的: step 3-1 が使う部品として、プロジェクトの中の画面のファイル、文書の候補のファイル、クラスの定義を読む css のファイル、値を決める設定ファイル、外したフォルダを決め、読み込みの先のファイルを探す
-// 引数: "<プロジェクトのフォルダ>"
-// 読むもの: <プロジェクトのフォルダ> の下のファイルの一覧(秘密の情報のファイルとシンボリックリンクは入れない)と、references/画面のファイルの書き方.schema.json と assets/画面のファイルの書き方.json(read-asset.mjs 経由。画面のファイルの拡張子、外すフォルダ、見本とテストのファイルの名前の形、値を決める設定のファイルの名前の形。parse-markup.mjs、parse-css.mjs、find-candidate-places.mjs、collect-inventory.mjs も、この JSON から作った値をここから読み込む)
-// 書くもの: なし(標準出力に {"画面", "文書", "css", "設定", "外したフォルダ", "画面だけ外したフォルダ"} の 1 行の JSON。パスはプロジェクトからの相対パスで、区切りは /)
-// 終了コード: 0 は出した。2 は呼び出しの誤りか、プロジェクトのフォルダがないか、設定の JSON が形のファイルに合わないか確かめられない
+// 引数: なし(ほかのスクリプトが import する)
+// 読むもの: <プロジェクトのフォルダ> の下のファイルの一覧(秘密の情報のファイルとシンボリックリンクは入れない)と、../共通/references/画面のファイルの書き方.schema.json と ../共通/assets/画面のファイルの書き方.json(read-asset.mjs 経由。画面のファイルの拡張子、外すフォルダ、見本とテストのファイルの名前の形、値を決める設定のファイルの名前の形。parse-markup.mjs、parse-css.mjs、collect-inventory.mjs も、この JSON から作った値をここから読み込む)
+// 書くもの: なし
+// 終了コード: 直接は実行しない
+import スキル from '../../共通/scripts/スキル.js';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { AssetError, once, readAsset } from './read-asset.mjs';
+import { AssetError, once, readAsset } from '../../共通/scripts/read-asset.mjs';
+import { 正規表現に逃がす } from '../../共通/scripts/shared/決まった値.mjs';
 
-// 画面のファイルの書き方(拡張子、フォルダ、ファイルの名前の形、属性と関数の名前、区切り)は、assets/画面のファイルの書き方.json から読む。名前の形の文字列は new RegExp で使う。
+// 画面のファイルの書き方(拡張子、フォルダ、ファイルの名前の形、属性と関数の名前、区切り)は、../共通/assets/画面のファイルの書き方.json から読む。名前の形の文字列は new RegExp で使う。
 export const NOTATION = once(() => readAsset('画面のファイルの書き方'));
 const EXT = once(() => NOTATION()['画面のファイルの拡張子']);
 // 拡張子の分類の名前(マークアップ、部品、スクリプト、スタイル、テンプレート)を受け取り、その拡張子の和を返す。
 export const extsOf = (...kinds) => new Set(kinds.flatMap((k) => EXT()[k]));
 // 正規表現の中で、文字をそのままの意味で使う。
-export const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export { 正規表現に逃がす as escapeRegExp };
 // 名前の形の一覧から、名前がどれかに合うかを返す関数を作る。flags の i は、大文字と小文字を区別しない。
 export const anyOf = (patterns, flags = '') => {
   // 名前の形は、設定の JSON が正規表現の文字列で持つので、正規表現に変える。
@@ -23,10 +24,10 @@ export const anyOf = (patterns, flags = '') => {
   return (name) => res.some((re) => re.test(name));
 };
 // 区切りの組([開き, 閉じ])の一覧から、開きから閉じまでのどれかに合う正規表現の文字列を作る(一覧の順に試す)。
-export const pairsSource = (pairs) => pairs.map(([o, c]) => `${escapeRegExp(o)}[\\s\\S]*?${escapeRegExp(c)}`).join('|');
+export const pairsSource = (pairs) => pairs.map(([o, c]) => `${正規表現に逃がす(o)}[\\s\\S]*?${正規表現に逃がす(c)}`).join('|');
 export const TEMPLATE_PAIRS = once(() => NOTATION()['テンプレートの区切り']);
 // テンプレートの区切りの開きと、値を組み立てる「${」「#{」のどれかに合う正規表現の文字列。
-export const TEMPLATE_OPEN_SOURCE = once(() => [...TEMPLATE_PAIRS().map(([o]) => escapeRegExp(o)), '\\$\\{', '#\\{'].join('|'));
+export const TEMPLATE_OPEN_SOURCE = once(() => [...TEMPLATE_PAIRS().map(([o]) => 正規表現に逃がす(o)), '\\$\\{', '#\\{'].join('|'));
 
 export const UI_EXTS = once(() => extsOf(...Object.keys(EXT())));
 export const CSS_EXTS = once(() => extsOf('スタイル'));
@@ -107,19 +108,4 @@ export function classify(project) {
   };
   walk('', false, false);
   return r;
-}
-
-function main(argv) {
-  const stop = (reason) => { process.stderr.write(`理由: ${reason}\nユーザーが次にすること: プロジェクトのフォルダの絶対パスを 1 つ渡して、もう一度実行する。\n`); return 2; };
-  if (argv.length !== 1 || !fs.statSync(argv[0], { throwIfNoEntry: false })?.isDirectory()) return stop('project-files.mjs の引数が、あるフォルダ 1 つでない。');
-  process.stdout.write(JSON.stringify(classify(path.resolve(argv[0]))) + '\n');
-  return 0;
-}
-
-if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  try { process.exitCode = main(process.argv.slice(2)); } catch (e) {
-    if (!(e instanceof AssetError)) throw e;
-    process.stderr.write(`理由: ${e.reason}\nユーザーが次にすること: ${e.next}\n`);
-    process.exitCode = 2;
-  }
 }

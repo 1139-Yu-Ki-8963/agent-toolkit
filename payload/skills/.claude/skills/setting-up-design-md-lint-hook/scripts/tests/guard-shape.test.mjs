@@ -1,20 +1,23 @@
 #!/usr/bin/env node
-// 目的: guard-shape.mjs が、形に合う JSON で空の配列を、外れた JSON と読めない形のファイルで外れの行を返し、guardOrExit が外れで終了コード 1 になることを確かめる
+// 目的: 共通の確かめ(shared/確かめる.mjs の runShape)が、このスキルの形のファイルで、形に合う JSON を通し、外れた JSON と読めない形のファイルで外れの行を返すことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: scripts/guard-shape.mjs、references/ の形のファイル、.tools の Ajv(ないときはテストを飛ばす)
+// 読むもの: ../共通/scripts/shared/確かめる.mjs、references/ の形のファイル、.tools の Ajv(ないときはテストを飛ばす)
 // 書くもの: $TMPDIR の下の一時フォルダ(終わりに消す)
 // 終了コード: 0 は全件合格、1 は不合格あり
-import test from 'node:test';
+import '../../../共通/scripts/tests/テストの準備.js';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawnSync } from 'node:child_process';
-import { guard } from '../guard-shape.mjs';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { runShape } from '../../../共通/scripts/shared/確かめる.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
-const MODULE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'guard-shape.mjs');
+const REF = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'references');
+const D = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'gs-'));
+after(() => fs.rmSync(D, { recursive: true, force: true }));
+const guard = (name, data) => { const file = path.join(D, 'x.json'); fs.writeFileSync(file, JSON.stringify(data)); return runShape(path.join(REF, `${name}.schema.json`), file).lines; };
 
 test('形に合う登録結果は、外れの行を持たない', { skip: AJV_SKIP }, () => {
   assert.deepEqual(guard('登録結果', { 変更: true, パス: '.claude/settings.json' }), []);
@@ -27,24 +30,5 @@ test('欄が抜けた登録結果と、型の違う登録結果は、外れの�
 
 test('形のファイルがない名前は、読めない旨の行を返す', () => {
   const lines = guard('存在しない形', {});
-  assert.match(lines[0], /形のファイル references\/存在しない形\.schema\.json を読めない/);
-});
-
-test('guardOrExit は、外れのとき終了コード 1 で、理由とユーザーが次にすることを標準エラーに出す', { skip: AJV_SKIP }, () => {
-  const code = `import { guardOrExit } from ${JSON.stringify(MODULE)}; guardOrExit('登録結果', { 変更: true }, '出力');`;
-  const r = spawnSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8' });
-  assert.equal(r.status, 1);
-  assert.match(r.stderr, /^理由: /);
-  assert.match(r.stderr, /ユーザーが次にすること: /);
-});
-
-test('writeJson は形に合う JSON を書き、外れのときは終了コード 1 で終わる。readJson は渡した終了コードで終わる', { skip: AJV_SKIP }, (t) => {
-  const d = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'gs-'));
-  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
-  const file = path.join(d, 'x.json');
-  const run = (body) => spawnSync(process.execPath, ['--input-type=module', '-e', `import { readJson, writeJson } from ${JSON.stringify(MODULE)}; const file = ${JSON.stringify(file)}; ${body}`], { encoding: 'utf8' });
-  assert.equal(run("writeJson('登録結果', file, { 変更: true, パス: 'a' }); if (!readJson('登録結果', file).変更) process.exit(9);").status, 0);
-  assert.equal(run("writeJson('登録結果', file, { 変更: true });").status, 1);
-  fs.writeFileSync(file, '{ 壊れた');
-  assert.equal(run("readJson('登録結果', file, 2);").status, 2);
+  assert.match(lines[0], /形のファイル .*references\/存在しない形\.schema\.json を読めない/);
 });

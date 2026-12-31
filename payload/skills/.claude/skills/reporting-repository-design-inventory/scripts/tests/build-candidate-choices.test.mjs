@@ -1,20 +1,20 @@
 #!/usr/bin/env node
-// 目的: build-candidate-choices.mjs が、確かめた部品の候補の 1 件ごとの行を持ち、入力欄と保存のボタンを持たない、見るだけの 1 ファイルの HTML を書き、外を読む要素を持たず、script を閉じる文字を候補の文に混ぜられないことと、一覧が形に合わないときと引数が足りないときに終了コード 2 で止まることを確かめる
+// 目的: 決まり/部品の候補.sql(動作 HTML) が、確かめた部品の候補の 1 件ごとの行を持ち、入力欄と保存のボタンを持たない、見るだけの 1 ファイルの HTML を書き、外を読む要素を持たず、script を閉じる文字を候補の文に混ぜられないことと、一覧が形に合わないときと引数が足りないときに終了コード 2 で止まることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の build-candidate-choices.mjs、スキルのフォルダの assets/skill-output-theme.js
+// 読むもの: 1 つ上の 決まり/部品の候補.sql(動作 HTML)、スキルのフォルダの ../共通/assets/skill-output-theme.js
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { candidateId } from '../choice-lib.mjs';
+import { candidateId, choose } from './部品の候補の補助.mjs';
 import { collect } from '../collect-inventory.mjs';
-import { writeInventory } from '../inventory-file.mjs';
+import { writeInventory } from '../../../共通/scripts/inventory-file.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rdi-'));
@@ -33,10 +33,10 @@ fs.writeFileSync(path.join(project, 'a.html'), '<p>a</p>\n');
 fs.writeFileSync(path.join(project, 'a.js'), Array.from({ length: 12 }, (_, i) => `${i === 0 ? '</script><b>' : `x${i}`}\n`).join(''));
 // Ajv を読めない環境では、このあとの確かめを飛ばすので、調べた結果も書かない
 if (!AJV_SKIP) writeInventory(path.join(results, '画面の見た目の現状調査結果.json'), collect(project, '2026-01-15T09:00'));
-// 共通の切り替えの JS(assets/skill-output-theme.js)の script。候補の画面の script だけを確かめるときに除く
+// 共通の切り替えの JS(../共通/assets/skill-output-theme.js)の script。候補の画面の script だけを確かめるときに除く
 const THEME_SCRIPT = `<script>${fs.readFileSync(path.join(HERE, '..', '..', 'assets', 'skill-output-theme.js'), 'utf8')}</script>`;
 const withoutTheme = (html) => html.replace(THEME_SCRIPT, '');
-const run = () => spawnSync(process.execPath, [path.join(HERE, '..', 'build-candidate-choices.mjs'), list, results], { encoding: 'utf8' });
+const run = () => choose('HTML', list, results);
 
 test('候補ごとの行を持ち、入力欄と保存のボタンを持たない HTML を書き、HTML のパスを出す', { skip: AJV_SKIP }, () => {
   const r = run();
@@ -59,9 +59,9 @@ test('候補ごとの行を持ち、入力欄と保存のボタンを持たな�
 test('一覧が形に合わないときは、終了コード 2', { skip: AJV_SKIP }, () => {
   const bad = path.join(tmp, 'bad.json');
   fs.writeFileSync(bad, '{"候補":[{}]}');
-  assert.equal(spawnSync(process.execPath, [path.join(HERE, '..', 'build-candidate-choices.mjs'), bad, results]).status, 2);
+  assert.equal(choose('HTML', bad, results).status, 2);
 });
 
 test('引数が足りないときは、終了コード 2', () => {
-  assert.equal(spawnSync(process.execPath, [path.join(HERE, '..', 'build-candidate-choices.mjs')]).status, 2);
+  assert.equal(choose('HTML', '', '').status, 2);
 });

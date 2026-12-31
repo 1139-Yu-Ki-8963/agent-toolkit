@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて合格か、ブラウザを起動できないので飛ばした(飛ばしたことは標準出力に「飛ばした」と出す)。0 でないときは不合格がある
 // 流し方: node --test scripts/tests/check-scenarios-html.test.mjs(ブラウザの起動はサンドボックスの外で行う。NODE_PATH に playwright-core の置き場、PLAYWRIGHT_BROWSERS_PATH にブラウザの置き場を入れる)
+import '../../../共通/scripts/tests/テストの準備.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -29,7 +30,7 @@ test.after(async () => { if (browser) await browser.close(); fs.rmSync(tmp, { re
 const sample = (stage) => (stage === '販売と在庫' ? path.join(here, '販売と在庫の見本', 'シナリオ-結合.json') : path.join(here, '受注の見本', `シナリオ-${stage}.json`));
 const make = (stage, name = stage) => {
   const out = path.join(tmp, `${name}.html`);
-  const r = spawnSync(process.execPath, [path.join(skill, 'scripts', 'render-scenarios-html.js'), sample(stage), out], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [path.join(skill, 'scripts', '../../共通/scripts/shared', 'HTMLを作る.mjs'), path.join(skill, 'assets', 'シナリオの画面.json'), sample(stage), out], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   return out;
 };

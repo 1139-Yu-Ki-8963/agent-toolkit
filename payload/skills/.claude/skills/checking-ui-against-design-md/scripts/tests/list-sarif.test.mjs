@@ -4,10 +4,11 @@
 // 読むもの: 1 つ上の list-sarif.mjs と fingerprint.mjs
 // 書くもの: なし
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fileQuote } from '../fingerprint.mjs';
-import { displayOf, fingerprintHash, fingerprintIn, fingerprintOf, identitiesOf, identityProblems, listVersion, listView, relUri, resultFromFinding, rulesOfFinding, today, NEW_FIXED, NEW_OTHER, OTHER } from '../list-sarif.mjs';
+import { fileQuote } from '../../../共通/scripts/fingerprint.mjs';
+import { displayOf, fingerprintHash, fingerprintIn, fingerprintOf, identitiesOf, linkProblems, listVersion, listView, relUri, resultFromFinding, rulesOfFinding, today, NEW_FIXED, NEW_OTHER, OTHER } from '../list-sarif.mjs';
 
 const code = { number: 4, rule_id: 'Colors-01', rule_line: 12, rule_viewpoint: 'Colors-01: 規則の文', weight: '直す', file: 'src/a.css', line: 3, line_end: 3, quote: 'color:  red;', occurrence: 1, problem: '問題', fix_before: 'color:  red;', fix_after: 'color: blue;', fix_reason: '理由', decision_needed: false, kind: 'replace', checked_by: ['code'], single: false };
 
@@ -35,11 +36,13 @@ test('行だけの指摘の指紋は fileLine/v1 の名前で、結果は、作�
 test('番号と指紋と規則が同じ 1 件を指さない件は、外れになる。同じ指紋と規則の指摘が 2 件あるときは、番号がその中にあるときだけ合う', () => {
   const res = (number, over = {}) => { const r = resultFromFinding({ ...code, ...over }, '/p'); r.properties.number = number; return r; };
   const ids = identitiesOf({ runs: [{ results: [res(1), res(2), res(3, { rule_id: 'Layout-01' }), res(4, { quote: 'x' })] }] });
-  assert.deepEqual(identityProblems(ids, ids, '/fix'), []);
+  // 一覧にない値の行のあとに、同じ 1 件を指さない件の行が並ぶので、最後の行を見る
+  const problems = (fix) => linkProblems({ fix }, ids).map((b) => b.理由);
+  assert.deepEqual(problems(ids), []);
   const [one] = ids;
-  assert.match(identityProblems([{ ...one, number: 3 }], ids, '/fix')[0], /^\/fix\/0: 番号 3 .+同じ指紋と規則の指摘: 1、2/, '別の規則の指摘の番号');
-  assert.match(identityProblems([{ ...one, number: 4 }], ids, '/fix')[0], /番号 4/, '別の指紋の指摘の番号');
-  assert.match(identityProblems([{ ...one, ruleId: 'Motion-01' }], ids, '/fix')[0], /同じ指紋と規則の指摘: なし/);
+  assert.match(problems([{ ...one, number: 3 }]).at(-1), /^\/fix\/0: 番号 3 .+同じ指紋と規則の指摘: 1、2/, '別の規則の指摘の番号');
+  assert.match(problems([{ ...one, number: 4 }]).at(-1), /番号 4/, '別の指紋の指摘の番号');
+  assert.match(problems([{ ...one, ruleId: 'Motion-01' }]).at(-1), /同じ指紋と規則の指摘: なし/);
 });
 
 test('引用のない画面の指摘は、URL と写真の中の場所(なければセレクタ)から指紋を作る', () => {

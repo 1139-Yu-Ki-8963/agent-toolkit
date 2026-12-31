@@ -4,6 +4,7 @@
 // 読むもの: ../render-html.js、種類の見本/(テストケースの JSON とシナリオの JSON)、../../../designing-business-flow-test-scenarios/scripts/render-scenarios-html.js(同じスキルの置き場にあるときだけ)、./visual-check.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格(Playwright がないときは飛ばす)。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -11,12 +12,13 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { launch, loadPlaywright } from './visual-check.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const render = path.join(here, '..', 'render-html.js');
-const scnRender = path.join(here, '..', '..', '..', 'designing-business-flow-test-scenarios', 'scripts', 'render-scenarios-html.js');
+const render = [path.join(here, '..', '../../共通/scripts/shared/HTMLを作る.mjs'), path.join(here, '..', 'shared/テスト仕様書/画面.json')];
+const scnTable = path.join(here, '..', '..', '..', 'designing-business-flow-test-scenarios', 'assets', 'シナリオの画面.json');
+const scnRender = [render[0], scnTable];
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'render-fit-'));
 const pw = loadPlaywright();
 let browser = null;
@@ -25,7 +27,7 @@ if (pw) { try { browser = await launch(pw); } catch (e) { why = 'ブラウザを
 const skip = AJV_SKIP || (browser ? false : '飛ばした: ' + why);
 test.after(async () => { if (browser) await browser.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 const sample = (n) => path.join(here, '種類の見本', n);
-const run = (script, json, out) => { const r = spawnSync(process.execPath, [script, json, out].concat(script === render ? ['--yes'] : []), { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return out; };
+const run = (script, json, out) => { const r = spawnSync(process.execPath, [...script, json, out].concat(script === render ? ['--yes'] : []), { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return out; };
 
 const buttonHits = () => {
   const b = document.querySelector('.so-theme-toggle').getBoundingClientRect();
@@ -50,7 +52,7 @@ for (const stage of ['結合', '総合']) {
 }
 
 for (const stage of ['結合', '総合']) {
-  test(`${stage}のシナリオ: 幅 1280px と 375px で、ボタンがどの枠にも重ならない`, { skip: skip || (fs.existsSync(scnRender) ? false : '飛ばした: シナリオのスキルがない') }, async () => {
+  test(`${stage}のシナリオ: 幅 1280px と 375px で、ボタンがどの枠にも重ならない`, { skip: skip || (fs.existsSync(scnTable) ? false : '飛ばした: シナリオのスキルがない') }, async () => {
     const html = run(scnRender, sample(`シナリオ-${stage}.json`), path.join(tmp, `scn-${stage}.html`));
     for (const w of [1280, 375]) {
       const page = await browser.newPage({ viewport: { width: w, height: 900 } });

@@ -1,0 +1,236 @@
+{
+ "スクリプト": "../../../共通/scripts/shared/書き出す.mjs",
+ "場合": [
+  {
+   "名": "形を見分ける 1: front matter のトークンの形",
+   "引数": [
+    "決まり/read-existing-design.sql",
+    "プロジェクト:=<一時>/p",
+    "一時:=<一時>/t"
+   ],
+   "ファイル": {
+    "t/.keep": "",
+    "p/DESIGN.md": "---\nversion: alpha\ncolors:\n  primary: \"#000000\"\n---\n\n# x\n"
+   },
+   "終了": 0,
+   "出る": [
+    "\"形\":\"front matter のトークンの形\""
+   ]
+  },
+  {
+   "名": "形を見分ける 2: 前の版の形",
+   "引数": [
+    "決まり/read-existing-design.sql",
+    "プロジェクト:=<一時>/p",
+    "一時:=<一時>/t"
+   ],
+   "ファイル": {
+    "t/.keep": "",
+    "p/DESIGN.md": "# デザイン\n\n## 色\n\n文\n"
+   },
+   "終了": 0,
+   "出る": [
+    "\"形\":\"前の版の形\""
+   ]
+  },
+  {
+   "名": "形を見分ける 3: 前の版の形",
+   "引数": [
+    "決まり/read-existing-design.sql",
+    "プロジェクト:=<一時>/p",
+    "一時:=<一時>/t"
+   ],
+   "ファイル": {
+    "t/.keep": "",
+    "p/DESIGN.md": "---\nradii: [4, 8]\n---\n"
+   },
+   "終了": 0,
+   "出る": [
+    "\"形\":\"前の版の形\""
+   ]
+  },
+  {
+   "名": "形を見分ける 4: 前の版の形",
+   "引数": [
+    "決まり/read-existing-design.sql",
+    "プロジェクト:=<一時>/p",
+    "一時:=<一時>/t"
+   ],
+   "ファイル": {
+    "t/.keep": "",
+    "p/DESIGN.md": "---\nversion: alpha\nspacing:\n  - 4\n  - 8\n---\n"
+   },
+   "終了": 0,
+   "出る": [
+    "\"形\":\"前の版の形\""
+   ]
+  },
+  {
+   "名": "形を見分ける 5: 前の版の形",
+   "引数": [
+    "決まり/read-existing-design.sql",
+    "プロジェクト:=<一時>/p",
+    "一時:=<一時>/t"
+   ],
+   "ファイル": {
+    "t/.keep": "",
+    "p/DESIGN.md": "---\ncolors:\n  primary: \"#000000\"\n---\n\n### 色-01: x\n"
+   },
+   "終了": 0,
+   "出る": [
+    "\"形\":\"前の版の形\""
+   ]
+  },
+  {
+   "名": "形を見分ける 6: 文章の形",
+   "引数": [
+    "決まり/read-existing-design.sql",
+    "プロジェクト:=<一時>/p",
+    "一時:=<一時>/t"
+   ],
+   "ファイル": {
+    "t/.keep": "",
+    "p/DESIGN.md": "# デザインの決まり\n\n文だけ。\n"
+   },
+   "終了": 0,
+   "出る": [
+    "\"形\":\"文章の形\""
+   ]
+  },
+  {
+   "名": "形を見分ける 7: 文章の形",
+   "引数": [
+    "決まり/read-existing-design.sql",
+    "プロジェクト:=<一時>/p",
+    "一時:=<一時>/t"
+   ],
+   "ファイル": {
+    "t/.keep": "",
+    "p/DESIGN.md": "---\n---\n\n文\n"
+   },
+   "終了": 0,
+   "出る": [
+    "\"形\":\"文章の形\""
+   ]
+  },
+  {
+   "名": "形を見分ける 8: front matter のトークンの形",
+   "引数": [
+    "決まり/read-existing-design.sql",
+    "プロジェクト:=<一時>/p",
+    "一時:=<一時>/t"
+   ],
+   "ファイル": {
+    "t/.keep": "",
+    "p/DESIGN.md": "---\nversion: alpha\ntypography:\n  font-family:\n    fontFamily: Example Sans\n  body-md:\n    fontSize: 15px\n---\n"
+   },
+   "終了": 0,
+   "出る": [
+    "\"形\":\"front matter のトークンの形\""
+   ]
+  },
+  {
+   "名": "形を見分ける 9: 前の版の形",
+   "引数": [
+    "決まり/read-existing-design.sql",
+    "プロジェクト:=<一時>/p",
+    "一時:=<一時>/t"
+   ],
+   "ファイル": {
+    "t/.keep": "",
+    "p/DESIGN.md": "---\ntypography:\n  font-family: Example Sans\n---\n"
+   },
+   "終了": 0,
+   "出る": [
+    "\"形\":\"前の版の形\""
+   ]
+  },
+  {
+   "名": "DESIGN.md がないときは、形をなしにして、最大の番号をすべて 0 にする",
+   "引数": [
+    "決まり/read-existing-design.sql",
+    "プロジェクト:=<一時>/p",
+    "一時:=<一時>/t"
+   ],
+   "ファイル": {
+    "t/.keep": "",
+    "p/.keep": ""
+   },
+   "終了": 0,
+   "標準出力": "{\"形\":\"なし\",\"出典\":0,\"規則\":0}\n",
+   "書く": {
+    "t/既にある DESIGN.md.json": {
+     "出る": [
+      "{\n  \"形\": \"なし\",\n  \"name\": null,\n  \"description\": null,\n  \"sha256\": \"なし\",\n  \"出典\": [],\n  \"規則\": [],\n  \"最大\": {\n    \"Colors\": 0,\n    \"Typography\": 0,\n    \"Layout\": 0,\n    \"Elevation\": 0,\n    \"Shapes\": 0,\n    \"Motion\": 0,\n    \"Components\": 0,\n    \"Accessibility\": 0\n  }\n}\n"
+     ]
+    }
+   }
+  },
+  {
+   "名": "front matter のトークンの形から、name、description、出典、規則、消した規則、部品の決定の番号、最大の番号を読む",
+   "引数": [
+    "決まり/read-existing-design.sql",
+    "プロジェクト:=<一時>/p",
+    "一時:=<一時>/t"
+   ],
+   "ファイル": {
+    "t/.keep": "",
+    "p/DESIGN.md": "---\nversion: alpha\nname: 見本の店\ndescription: \"見本の説明\"\ncolors:\n  primary: \"#1A5FB4\"\n---\n\n# 見本の店 のデザインの決まり\n\n## Colors\n\n### Colors-01: 本文の文字の色は `colors.text` とする\n- 出典: S1 foundations/color.md 「本文のテキスト。」\n- 重さ: 直す\n\n### Colors-07: (消した規則)\n\n## Components\n\n### Components-02: button の部品は、`button.btn` のどれかの作りにする\n- 出典: S3 「D1: button の部品」\n\n## Sources\n\n- S1: 色(場所: docs/color.md、version: v1)\n- S3: DESIGN.mdの決定の記録(場所: DESIGN.mdの決定の記録.json、version: v3)\n"
+   },
+   "終了": 0,
+   "標準出力": "{\"形\":\"front matter のトークンの形\",\"出典\":2,\"規則\":3}\n",
+   "書く": {
+    "t/既にある DESIGN.md.json": {
+     "出る": [
+      "{\n  \"形\": \"front matter のトークンの形\",\n  \"name\": \"見本の店\",\n  \"description\": \"見本の説明\",\n  \"sha256\": \"60b57b795186582687f3ba098498a1305f0a32479f30aac97e8b58528e331041\",\n  \"出典\": [\n    {\n      \"id\": \"S1\",\n      \"title\": \"色\",\n      \"location\": \"docs/color.md\",\n      \"version\": \"v1\"\n    },\n    {\n      \"id\": \"S3\",\n      \"title\": \"DESIGN.mdの決定の記録\",\n      \"location\": \"DESIGN.mdの決定の記録.json\",\n      \"version\": \"v3\"\n    }\n  ],\n  \"規則\": [\n    {\n      \"prefix\": \"Colors\",\n      \"number\": 1,\n      \"text\": \"本文の文字の色は `colors.text` とする\",\n      \"source\": \"S1\",\n      \"quote\": \"本文のテキスト。\",\n      \"removed\": false,\n      \"decision\": \"\"\n    },\n    {\n      \"prefix\": \"Colors\",\n      \"number\": 7,\n      \"text\": \"(消した規則)\",\n      \"source\": \"\",\n      \"quote\": \"\",\n      \"removed\": true,\n      \"decision\": \"\"\n    },\n    {\n      \"prefix\": \"Components\",\n      \"number\": 2,\n      \"text\": \"button の部品は、`button.btn` のどれかの作りにする\",\n      \"source\": \"S3\",\n      \"quote\": \"D1: button の部品\",\n      \"removed\": false,\n      \"decision\": \"D1\"\n    }\n  ],\n  \"最大\": {\n    \"Colors\": 7,\n    \"Typography\": 0,\n    \"Layout\": 0,\n    \"Elevation\": 0,\n    \"Shapes\": 0,\n    \"Motion\": 0,\n    \"Components\": 2,\n    \"Accessibility\": 0\n  }\n}\n"
+     ]
+    }
+   }
+  },
+  {
+   "名": "前の版の形は、front matter の sources と、頭の語を今の形に直した規則の番号を読む",
+   "引数": [
+    "決まり/read-existing-design.sql",
+    "プロジェクト:=<一時>/p",
+    "一時:=<一時>/t"
+   ],
+   "ファイル": {
+    "t/.keep": "",
+    "p/DESIGN.md": "---\nsources:\n  - id: S1\n    title: 昔の色\n    location: docs/color.md\n    version: \"v9\"\nradii: [4]\n---\n\n## 色\n\n### 色-03: 文字は黒\n- 出典: S1 「黒にする。」\n\n### 部品-01: button の部品 G001 は、x\n- 出典: 既存の DESIGN.md\n"
+   },
+   "終了": 0,
+   "標準出力": "{\"形\":\"前の版の形\",\"出典\":1,\"規則\":2}\n",
+   "書く": {
+    "t/既にある DESIGN.md.json": {
+     "出る": [
+      "{\n  \"形\": \"前の版の形\",\n  \"name\": null,\n  \"description\": null,\n  \"sha256\": \"dc96b5b32885e1dc7e7c2a47b0c409463dada3c2ee84f73d6a31f680ca58956d\",\n  \"出典\": [\n    {\n      \"id\": \"S1\",\n      \"title\": \"昔の色\",\n      \"location\": \"docs/color.md\",\n      \"version\": \"v9\"\n    }\n  ],\n  \"規則\": [\n    {\n      \"prefix\": \"Colors\",\n      \"number\": 3,\n      \"text\": \"文字は黒\",\n      \"source\": \"S1\",\n      \"quote\": \"黒にする。\",\n      \"removed\": false,\n      \"decision\": \"\"\n    },\n    {\n      \"prefix\": \"Components\",\n      \"number\": 1,\n      \"text\": \"button の部品 G001 は、x\",\n      \"source\": \"\",\n      \"quote\": \"\",\n      \"removed\": false,\n      \"decision\": \"\"\n    }\n  ],\n  \"最大\": {\n    \"Colors\": 3,\n    \"Typography\": 0,\n    \"Layout\": 0,\n    \"Elevation\": 0,\n    \"Shapes\": 0,\n    \"Motion\": 0,\n    \"Components\": 1,\n    \"Accessibility\": 0\n  }\n}\n"
+     ]
+    }
+   }
+  },
+  {
+   "名": "引数の誤りは 2",
+   "引数": [
+    "決まり/read-existing-design.sql",
+    "プロジェクト:=<一時>"
+   ],
+   "終了": 2,
+   "出る": [
+    "理由: ",
+    "ユーザーが次にすること: "
+   ]
+  },
+  {
+   "名": "一時フォルダがないときは、書かずに 2",
+   "引数": [
+    "決まり/read-existing-design.sql",
+    "プロジェクト:=<一時>",
+    "一時:=<一時>/ない"
+   ],
+   "終了": 2,
+   "出る": [
+    "を書けない"
+   ]
+  }
+ ]
+}

@@ -7,6 +7,7 @@
 // 準備の一式の見分けと中止、一意の列の連番の桁、書くファイル、準備の一式を書き換えないこと、--clean、共通の部品(行の組み立て、親から先に入れる、受け付けなかった行、消す順、絞り込み)、ログインした人の値を DB から引く記入 login.lookup、目印の列の選び方(項目の列を使わず、子の表になければ親の表の列にし、どちらにもなければ null)、目印の列がないときの主キーの控え(書く、消す、前の実行の控えを初めに消す、主キーを返さない insertRows、--plan-only と --clean)、親の表の一意の列 parent.unique と、項目の一意の列の行ごとに違う値と、絞り込みが一覧の部品の押せる状態を待つことを確かめる。
 // 使い方: node make-db-tests.test.js(終了コード 0 はすべて合格、1 は不合格あり)。見本の画面を測る件(項目にない見出しの列と、絞り込みの部品の待ち)が、ツールのフォルダの Chromium を使う(サンドボックスの外で実行する)。
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const assert = require('assert');
 const crypto = require('crypto');
 const fs = require('fs');
@@ -14,7 +15,20 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const M = require('../make-db-tests.js');
-const checkKitDb = (d, base) => require('../facts.js').checkFacts('kit-db', d, { baseDir: base });
+// 記入をファイルに書いて、決まり 決まり/check-facts.sql で確かめ、外れと決まらないの一覧にする
+const factsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'check-facts-'));
+process.on('exit', () => fs.rmSync(factsDir, { recursive: true, force: true }));
+const checkFacts = (kind, data, { baseDir, kit, more } = {}) => {
+  const file = path.join(factsDir, kind + '.json');
+  fs.writeFileSync(file, JSON.stringify(data));
+  if (kit) fs.writeFileSync(path.join(factsDir, 'kit.json'), JSON.stringify(kit)); else if (kind !== 'kit') fs.rmSync(path.join(factsDir, 'kit.json'), { force: true });
+  fs.rmSync(path.join(factsDir, 'attempts'), { recursive: true, force: true });
+  const r = spawnSync(process.execPath, [path.join(__dirname, '../../../共通/scripts/shared/書き出す.mjs'), path.join(__dirname, '..', '決まり/check-facts.sql'), '種類:=' + kind, '記入:=' + file, 'tmp:=' + factsDir, 'base:=' + (baseDir || '')].concat(more ? ['追加:=' + JSON.stringify(more)] : []), { encoding: 'utf8' });
+  const lines = r.stdout.split('\n');
+  const rows = (head) => lines.filter((l) => l.startsWith(head)).map((l) => l.slice(head.length));
+  return { ok: r.status === 0, violations: rows('外れ: ').map((l) => ({ path: l.slice(0, l.indexOf(': ')), reason: l.slice(l.indexOf(': ') + 2) })), undecided: rows('決まらない: ') };
+};
+const checkKitDb = (d, base) => checkFacts('kit-db', d, { baseDir: base });
 
 const SCRIPT = path.join(__dirname, '..', 'make-db-tests.js');
 const M_FILE = SCRIPT;
@@ -190,12 +204,11 @@ try {
   });
   t('絞り込みの欄がない記入(3 つとも ない)は合格し、buildKit は filter を null にする。一部だけ ない、は外れ', () => {
     const k = goodKit(); k.filter = { inputSelector: 'ない', submit: 'ない', buttonSelector: 'ない', evidence: ev('info/準備情報.json', 2, '"url": "/clients"') };
-    const F = require('../facts.js');
-    assert.deepStrictEqual(F.checkFacts('kit', k, { baseDir: kit }).violations, []);
+    assert.deepStrictEqual(checkFacts('kit', k, { baseDir: kit }).violations, []);
     assert.strictEqual(M.buildKit(k, goodDb()).filter, null);
     for (const bad of [{ inputSelector: 'ない', submit: 'enter', buttonSelector: 'ない' }, { inputSelector: '#q', submit: 'ない', buttonSelector: 'ない' }, { inputSelector: 'ない', submit: 'ない', buttonSelector: '#go' }]) {
       const x = goodKit(); x.filter = Object.assign({ evidence: x.filter.evidence }, bad);
-      assert.ok(F.checkFacts('kit', x, { baseDir: kit }).violations.length > 0, JSON.stringify(bad));
+      assert.ok(checkFacts('kit', x, { baseDir: kit }).violations.length > 0, JSON.stringify(bad));
     }
   });
   const T1 = setTmp('t1', goodKit(), goodDb());
@@ -330,7 +343,7 @@ try {
     assert.strictEqual(r.status, 0, r.stdout + r.stderr);
     // 2 つの根拠の外れの行を、複数行の出力の行の頭で見つけるため。
     assert.ok(/^外れ: authState\.evidence: 根拠のファイル secrets\/users\.env が secrets\/ の下か \.env のファイル/m.test(r.stdout) && /^外れ: service\.evidence: 根拠のファイル \.env\.local が/m.test(r.stdout), r.stdout);
-    assert.deepStrictEqual(M.secretEvidence({ a: { file: 'lib/data.ts' }, b: [{ file: 'x/secrets/a.json' }] }).map(x => x.path), ['b[0]']);
+    assert.deepStrictEqual(checkFacts('kit', { a: { file: 'lib/data.ts' }, b: [{ file: 'x/secrets/a.json' }] }, { baseDir: k }).violations.map(x => x.path), ['b[0]']);
   });
   t('引用がその行にない記入は、外れの行を出して終了コード 0、2 回直しても外れたときは「進展なし:」の行を追加して終了コード 0', () => {
     const bad = goodKit(); bad.screenPath.evidence.quote = 'この文字は行にない';
@@ -542,7 +555,7 @@ console.log(JSON.stringify(out));
   });
 
   // login と parent の引用、login と親に結ぶ列が同じとき(依頼の 2 と 3)
-  const checkExtra = (d, k) => require('../facts.js').checkFacts('kit-db', d, { baseDir: kit, extra: x => M.dbExtra(x, k || goodKit(), kit) });
+  const checkExtra = (d, k) => checkFacts('kit-db', d, { baseDir: kit, kit: k || goodKit() });
   t('login と parent の引用が、列の名前、その人の値、2 つの表の名前を含む記入は合格し、buildKit は login を列と値にする', () => {
     assert.deepStrictEqual(checkExtra(loginDb()).violations, []);
     assert.deepStrictEqual(M.buildKit(goodKit(), loginDb()).login, { column: 'owner_id', value: 42 });
@@ -1103,7 +1116,7 @@ console.log(JSON.stringify(out));
     if (users) w(path.join(k, 'lib', 'users.mjs'), users);
     return k;
   };
-  const checkId = (d, k) => require('../facts.js').checkFacts('kit-db', d, { baseDir: k, extra: x => M.dbExtra(x, goodKit(), k) });
+  const checkId = (d, k) => checkFacts('kit-db', d, { baseDir: k, kit: goodKit() });
   const leaks = (text) => [FAKE_ID, FAKE_ID.toLowerCase(), FAKE_PW].filter((s) => text.includes(s));
   t('lookup の where の語「ログインする利用者の ID」は、列の名前を含む引用で合格し、pick がその列、引用に列の名前がない、value に書いた、users.mjs に credentialsFromSecrets がない、前の形の一式は外れ', () => {
     const k = idKit('kit-id', withCredentials);
@@ -1422,17 +1435,17 @@ console.log(JSON.stringify(out));
     assert.strictEqual(r.stdout, 'name-for-管理者', r.stderr);
   });
   t('新しい形の authState の「最初の利用者」は、lib/users.mjs の users の行を根拠に通り(決まらないにならない)、SESSION は users[0]?.name で、利用者が 0 人のときは止まる', () => {
-    const first = () => Object.assign(goodKit(), { authState: { value: M.FIRST_USER, evidence: ev('lib/users.mjs', 1, 'export const users') } });
+    const first = () => Object.assign(goodKit(), { authState: { value: '最初の利用者', evidence: ev('lib/users.mjs', 1, 'export const users') } });
     const k = makeKit('kit-first');
     const r = run(['--tmp', setTmp('tfirst', first(), goodDb()), '--kit', k]);
     assert.strictEqual(r.status, 0, r.stdout + r.stderr);
     assert.ok(fs.readFileSync(path.join(k, 'work', 'worst-case', 'worst-case-lib.ts'), 'utf8').includes('"role": "最初の利用者"'));
     const sample = path.join(__dirname, '.fixtures', 'read-target-samples', 'kit-app', 'e2e');
-    const f = require('../facts.js').checkFacts('kit', Object.assign(first(), { authState: { value: M.FIRST_USER, evidence: ev('lib/users.mjs', 2, 'export const users') } }), { baseDir: sample, extra: d => M.kitExtra(d, M.layoutOf(sample)) });
+    const f = checkFacts('kit', Object.assign(first(), { authState: { value: '最初の利用者', evidence: ev('lib/users.mjs', 2, 'export const users') } }), { baseDir: sample });
     assert.deepStrictEqual([f.violations.filter(v => v.path.startsWith('authState')), f.undecided], [[], []]);
-    assert.deepStrictEqual(M.kitExtra(first(), '前の形').map(x => x.path), ['authState.value']);
+    assert.deepStrictEqual(checkFacts('kit', first(), { baseDir: makeKit('kit-first-old', { legacy: true }) }).violations.filter(x => /新しい形の一式/.test(x.reason)).map(x => x.path), ['authState.value']);
     const bad = first(); bad.authState.evidence = ev('lib/users.mjs', 2, 'export function userFor');
-    assert.deepStrictEqual(M.kitExtra(bad, '新しい形').map(x => x.path), ['authState.evidence']);
+    assert.deepStrictEqual(checkFacts('kit', bad, { baseDir: k }).violations.map(x => x.path), ['authState.evidence']);
     const base = path.join(tmp, 'kit-first-session');
     const lib = path.join(base, 'work', 'worst-case', 'worst-case-lib.ts');
     writeLib(lib, JSON.stringify(M.buildKit(first(), goodDb()), null, 2));

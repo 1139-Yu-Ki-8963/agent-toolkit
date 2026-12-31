@@ -4,14 +4,15 @@
 // 読むもの: ../assign-spec-numbers.mjs と、見本の準備と結果の確かめに使う ../decide-marks.mjs、../link-by-number.mjs、../parse-sources.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { DEFAULT_READING, addRun, allSpecs, createLedger, getSpec } from '../ledger-db.mjs';
-import { decideMarks, needCheck } from '../decide-marks.mjs';
-import { assignNumbers } from '../assign-spec-numbers.mjs';
-import { linkByNumber } from '../link-by-number.mjs';
-import { parseSources } from '../parse-sources.mjs';
+import { DEFAULT_READING, addRun, allSpecs, createLedger, getSpec } from '../../../共通/scripts/台帳の部品.mjs';
+import { decideMarks, needCheck } from '../../../共通/scripts/台帳の部品.mjs';
+import { assignNumbers } from '../仕様台帳.mjs';
+import { linkByNumber } from '../仕様台帳.mjs';
+import { parseSources } from '../仕様台帳.mjs';
 import { runScript } from './pipeline-helper.mjs';
 import { put, tmpDir, writeLoanSample } from './ledger-fixture.mjs';
 

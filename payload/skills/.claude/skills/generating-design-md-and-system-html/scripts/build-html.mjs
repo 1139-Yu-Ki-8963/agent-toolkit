@@ -1,22 +1,398 @@
 #!/usr/bin/env node
 // 目的: プロジェクトの直下の DESIGN.md、DESIGN.mdの決定の記録.json、画面の見た目の現状調査結果.json、リポジトリの css から、人が見て確かめるデザインシステムの HTML を、外のファイルを読まない 1 ファイルとして結果のフォルダに書く。1 枚目は、決定の記録の値と部品の基本の作りで描いた見本の画面(決めた部品の同じタグの最初の要素の横には「決めた」の実線の囲み、決めていない部品の上か横には「決めていない」の点線の囲み、外の仕組みの CSS で見た目が決まる部品の上か横にはその点線の囲みを置く。見本の画面の部品の使いみちに当たらない決めた部品は、説明の段落に挙げる。見本の画面の部品から部品の説明へ移れる)で、2 枚目から、概要、色、文字、余白と角と影と動き、値を入れていない項目、部品(部品の行ごとに 1 画面。使わない作りは見本を描かず、使わないの印を付けて並べる)、部品に結び付かない規則、保留の部品の章を切り替える
 // 引数: "<プロジェクトのフォルダ>" "<結果のフォルダ>" "<作った日時>"
-// 読むもの: <プロジェクトのフォルダ>/DESIGN.md、find-inputs.mjs が決める決定の記録、画面の見た目の現状調査結果.json、css と、スキルのフォルダの assets/skill-output.css と assets/skill-output-theme.js と assets/見本の画面.html(find-inputs.mjs が、読む前に形とつながりを確かめる)。部品の sample-parts.mjs が、assets/標準のタグの名前.json と assets/画面のファイルの書き方.json を、references/ の同じ名前の形のファイル(標準のタグの名前.schema.json、画面のファイルの書き方.schema.json)で確かめてから読む
+// 読むもの: <プロジェクトのフォルダ>/DESIGN.md、find-inputs.mjs が決める決定の記録、画面の見た目の現状調査結果.json、css と、スキルのフォルダの ../共通/assets/skill-output.css と ../共通/assets/skill-output-theme.js と assets/見本の画面.html(find-inputs.mjs が、読む前に形とつながりを確かめる)。部品の build-html.mjs が、../共通/assets/標準のタグの名前.json と ../共通/assets/画面のファイルの書き方.json を、references/ の同じ名前の形のファイル(標準のタグの名前.schema.json、画面のファイルの書き方.schema.json)で確かめてから読む
 // 書くもの: <結果のフォルダ>/デザインシステム.html。標準出力に {"HTML", "見本の数", "保留の数", "消した数"} の 1 行の JSON。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は書いた。1 は入力を読めない(find-inputs.mjs と同じ理由)。2 は呼び出しの誤りか、書けない
+import スキル from '../../共通/scripts/スキル.js';
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { findInputs, InputStop, sha12 } from './find-inputs.mjs';
-import { readDesign } from './read-design-md.mjs';
-import { MARK_EXTERNAL, MARK_MEASURED, MARK_UNDECIDED, renderScreen, undrawnParts } from './sample-screen.mjs';
-import { parseDecisions } from './read-decisions.mjs';
-import { cleanCss, extractElement, matchesAttrs, parseBuild } from './sample-parts.mjs';
-import { AssetError } from './read-asset.mjs';
+import { parseDecisions, compareGroups, LOOK_FIELDS } from './read-decisions.mjs';
+import { AssetError, once, readAsset } from '../../共通/scripts/read-asset.mjs';
+import { TOKEN_KEYS, TYPO_PROPS, parseFrontMatter, splitFrontMatter, tokensOf, readRuleBlocks } from '../../共通/scripts/design-md-parse.mjs';
+import { judgeSync } from '../../共通/scripts/shared/確かめる.mjs';
+import { esc } from '../../共通/scripts/build-report.mjs';
+import { 止まる文 } from '../../共通/scripts/shared/止まる文.mjs';
+import { 直接か } from '../../共通/scripts/shared/動作を選ぶ.mjs';
+import { 正規表現に逃がす } from '../../共通/scripts/shared/決まった値.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SKILL_OUTPUT_CSS = fs.readFileSync(path.join(HERE, '..', 'assets', 'skill-output.css'), 'utf8');
-const SKILL_OUTPUT_THEME_JS = fs.readFileSync(path.join(HERE, '..', 'assets', 'skill-output-theme.js'), 'utf8');
+
+// ---- design-md-parse ----
+export { TOKEN_KEYS, TYPO_PROPS, stripComment, parseFrontMatter, splitFrontMatter, tokensOf } from '../../共通/scripts/design-md-parse.mjs';
+// 規則の塊が持つ 5 つの行の頭の語。
+export const BLOCK_ROWS = ['出典', '重さ', '確かめる場所', '合格の例', '違反の例'];
+// 規則の塊が、あるときだけ持つ行の頭の語。持たない規則は、形に合わない点にしない。
+export const OPTIONAL_ROWS = ['決まりの対象'];
+const DELETED = '(消した規則)';
+
+// reason は止まった理由、next はユーザーが次にすること。終了は終了コード。
+export class DesignFormError extends Error {
+  constructor(reason, next) { super(reason); this.reason = reason; this.next = next; }
+}
+// ひな形の部品の使いみち、値を入れていない項目、作りの保留の合否は、決まり/デザインシステムを作るときの判定.sql が決める
+function judgeHtml(事実) {
+  const r = judgeSync({ rules: path.join(HERE, '決まり/デザインシステムを作るときの判定.sql'), inputs: { 事実: { 中身: 事実 } } });
+  const [p] = r.問題;
+  if (p) throw Object.assign(new Error(p.理由), { next: p.直し方, 終了: p.終了 });
+  return r.出す物;
+}
+
+export function readDesign(text) {
+  // 行の番号を、改行が CRLF のファイルでも同じにする。
+  const fileLines = text.split(/\r?\n/);
+  // 合否は 共通の 決まり/DESIGN.mdの形の確かめ.sql が決める。中止する点があるときは DesignFormError を投げる
+  const judged = (設計) => {
+    const r = judgeSync({ rules: path.join(HERE, '../../共通/scripts/決まり/DESIGN.mdの形の確かめ.sql'), inputs: { 設計: { 中身: 設計 } } });
+    const [p] = r.問題;
+    if (p) throw Object.assign(new DesignFormError(`${p.理由}。`, p.直し方), { 終了: p.終了 });
+    return r.出す物.合わない点;
+  };
+  // front matter が読めないかは 決まり/front matterの形の確かめ.sql が決める
+  const frontStop = (事実) => {
+    const why = judgeSync({ rules: path.join(HERE, '決まり/front matterの形の確かめ.sql'), inputs: { 事実: { 中身: 事実 } } }).出す物.読めない;
+    if (why !== null) judged({ 読めない: why });
+  };
+  const fm = splitFrontMatter(fileLines);
+  frontStop({ ある: Boolean(fm) });
+  let front;
+  try {
+    front = parseFrontMatter(fm.lines, 2);
+  } catch (e) {
+    judged({ 読めない: e.message });
+  }
+  frontStop({ 型: front === null ? 'null' : Array.isArray(front) ? 'array' : typeof front });
+  const { headings, heads, rules } = readRuleBlocks(fileLines, fm.bodyStart, { rowNames: [...BLOCK_ROWS, ...OPTIONAL_ROWS], deleted: DELETED });
+  const mismatches = judged({ 読めない: null, front, 見出し: headings, 規則の見出し: heads, 規則: rules.map((r) => ({ id: r.id, line: r.line, rows: [...new Set(r.rows)] })) });
+  return {
+    rules: rules.map(({ rows, ...r }) => r),
+    front,
+    tokens: tokensOf(front),
+    mismatches,
+  };
+}
+
+// ---- sample-parts ----
+export const WORD = '(文言)';
+const TAG_LIST = once(() => readAsset('標準のタグの名前'));
+const STANDARD_TAGS = once(() => new Set([...TAG_LIST().HTML, ...TAG_LIST().SVG].map((t) => t.toLowerCase())));
+// テンプレートの区切り(開きと閉じの組)は、設定の JSON(../共通/assets/画面のファイルの書き方.json)の「テンプレートの区切り」から読む。
+const RULES = once(() => readAsset('画面のファイルの書き方'));
+// テンプレートの区切りの記号を、正規表現の記号として読ませない。
+const TEMPLATE_DELIMITERS = once(() => RULES()['テンプレートの区切り'].map(([open, close]) => new RegExp(`${正規表現に逃がす(open)}[\\s\\S]*?${正規表現に逃がす(close)}`, 'g')));
+const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+
+// css の url() と @import のうち、data: でないもの(と # で始まる参照でないもの)を消す。url() は none にし、@import は規則ごと消す。
+export function cleanCss(css) {
+  let removed = 0;
+  // CSS の @import は、外のファイルを読み込むので消す。
+  let out = css.replace(/@import\b[^;]*;/gi, (m) => {
+    // data: の取り込みは、外を読まないので残す。
+    if (/url\(\s*["']?data:/i.test(m) || /@import\s+["']data:/i.test(m)) return m;
+    removed++;
+    return '';
+  });
+  // url() の引数は、二重引用符、一重引用符、引用符なしの 3 つの書き方がある。
+  out = out.replace(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*?))\s*\)/gi, (m, a, b, c) => {
+    const arg = (a ?? b ?? c ?? '').trim();
+    // data: と、文書の中を指す「#…」は、外を読まない。
+    if (/^data:/i.test(arg) || arg.startsWith('#')) return m;
+    removed++;
+    return 'none';
+  });
+  return { css: out, removed };
+}
+
+// 引用の中のテンプレートのタグ(設定の JSON の「テンプレートの区切り」のすべての組で囲まれた部分、標準のタグにない名前の自己閉じタグ(例: <x-widget … />)、{ … })を「(文言)」にする。標準のタグは、HTML と SVG の標準のタグの名前の一覧に、大文字と小文字を区別せずにある名前とする。keep に渡したタグの名前(取り出す作りのタグ)の自己閉じタグは残す。
+export function neutralizeTemplates(quote, keep = null) {
+  const kept = (name) => STANDARD_TAGS().has(name.toLowerCase()) || (keep !== null && name.toLowerCase() === keep.toLowerCase());
+  const text = TEMPLATE_DELIMITERS().reduce((t, re) => t.replace(re, WORD), quote);
+  return text
+    // 標準のタグにない名前の自己閉じタグは、画面に描けないので、文言に置き換える。
+    .replace(/<([A-Za-z][\w:.-]*)(?=[\s/])[^<>]*\/>/g, (m, name) => (kept(name) ? m : WORD))
+    // 残った波括弧の式も、画面には値が出る場所なので、文言に置き換える。
+    .replace(/\{[^{}]*\}/g, WORD);
+}
+
+// 見本に入れる断片から、外を読む要素と属性と、スクリプトの起動を消す。消した url() の数を返す。
+export function sanitizeFragment(html) {
+  let out = html
+    // 見本は、引用の中のコードを動かさず、外のファイルを読まない。そのため、次の 5 行で、script、外を読む要素、外を読む属性、イベントの属性、リンクの先を除く。
+    .replace(/<script\b[\s\S]*?<\/script\s*>/gi, '')
+    .replace(/<(?:link|iframe|object|embed)\b[^>]*>(?:\s*<\/(?:iframe|object)\s*>)?/gi, '')
+    .replace(/\s(?:src|srcset|poster|action|formaction|data)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/\shref\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, ' href="#"');
+  const c = cleanCss(out);
+  return { html: c.css, removed: c.removed };
+}
+
+// 作り「タグ[属性=値].クラス.クラス」を、タグと属性の条件とクラスの集まりにする。属性の値は、引用符の有無を問わない。値のない属性の条件は value が null。
+const CONDITION = /\[\s*([^\]=\s]+)\s*(?:=\s*(?:"([^"]*)"|'([^']*)'|([^\]]*?))\s*)?\]|\.([^.[\]]+)/g;
+export function parseBuild(build) {
+  // 作りの名前「button.btn[type=…]」の、タグの部分だけを取る。
+  const tag = build.match(/^[^.[]*/)[0];
+  const classes = [];
+  const attrs = [];
+  for (const m of build.slice(tag.length).matchAll(CONDITION)) {
+    if (m[5] !== undefined) classes.push(m[5]);
+    else attrs.push({ name: m[1].toLowerCase(), value: m[2] ?? m[3] ?? m[4] ?? null });
+  }
+  return { tag: tag.toLowerCase(), classes, attrs };
+}
+
+// 開きタグの属性の文が、すべての属性の条件に合うか。
+export function matchesAttrs(text, conditions) {
+  const found = new Map();
+  // 属性は、値の引用符が 3 通り(二重、一重、なし)と、値のない書き方がある。
+  for (const m of text.matchAll(/([^\s=/"'<>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g)) found.set(m[1].toLowerCase(), m[2] ?? m[3] ?? m[4] ?? '');
+  return conditions.every((c) => found.has(c.name) && (c.value === null || found.get(c.name) === c.value));
+}
+
+// タグの名前の記号を、正規表現の記号として読ませない。
+
+const classesOf = (attrs) => {
+  // クラスの値は、二重引用符と一重引用符のどちらの書き方もある。
+  const m = attrs.match(/\bclass\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+  return m ? (m[1] ?? m[2]).split(/\s+/).filter((t) => t !== '' && t !== WORD) : [];
+};
+
+// 引用から、作りに当たる要素(開きタグから閉じタグまで)を取り出す。クラスの集まりが同じ開きタグを先に探し、なければ作りのクラスをすべて含む開きタグを探す。ないときは null。
+export function extractElement(quote, build) {
+  const { tag, classes, attrs } = parseBuild(build);
+  const text = neutralizeTemplates(quote, tag);
+  // 属性の値の中の「>」で、開きタグが切れないようにする。
+  const open = new RegExp(`<${正規表現に逃がす(tag)}\\b((?:"[^"]*"|'[^']*'|[^>"'])*)>`, 'gi');
+  const found = [...text.matchAll(open)].filter((m) => matchesAttrs(m[1], attrs)).map((m) => ({ m, cls: classesOf(m[1]) }));
+  const same = (a, b) => a.length === b.length && a.every((c) => b.includes(c));
+  const hit = found.find((f) => same(f.cls, classes)) ?? found.find((f) => classes.every((c) => f.cls.includes(c)));
+  if (!hit) return null;
+  const start = hit.m.index;
+  const afterOpen = start + hit.m[0].length;
+  let html;
+  // 閉じタグを持たない要素は、開きタグだけを見本にする。
+  if (VOID.has(tag) || /\/\s*>$/.test(hit.m[0])) html = hit.m[0];
+  else {
+    // 同じタグの入れ子を数えて、対になる閉じタグを見つける。
+    const scan = new RegExp(`<${正規表現に逃がす(tag)}\\b[^>]*>|</${正規表現に逃がす(tag)}\\s*>`, 'gi');
+    scan.lastIndex = afterOpen;
+    let depth = 1;
+    let end = -1;
+    for (let m = scan.exec(text); m; m = scan.exec(text)) {
+      if (m[0].startsWith('</')) depth--;
+      // 自己閉じの開きタグは、入れ子の深さに数えない。
+      else if (!/\/\s*>$/.test(m[0])) depth++;
+      if (depth === 0) { end = m.index + m[0].length; break; }
+    }
+    html = end > 0 ? text.slice(start, end) : `${hit.m[0]}${WORD}</${tag}>`;
+  }
+  const clean = sanitizeFragment(html);
+  let out = clean.html;
+  if (tag === 'th' || tag === 'td') out = `<table><tbody><tr>${out}</tr></tbody></table>`;
+  else if (tag === 'tr') out = `<table><tbody>${out}</tbody></table>`;
+  return { html: out, removed: clean.removed };
+}
+
+// ---- sample-screen ----
+export const SCREEN_FILE = path.join(HERE, '..', 'assets', '見本の画面.html');
+export const MARK_UNDECIDED = '決めていない';
+export const MARK_EXTERNAL = '見た目は外の仕組みの CSS で決まる';
+export const MARK_DECIDED = '決めた';
+// 決定の記録の項目「画面に出た部品の見た目」を持つ部品の使いみちの状態。見た目は、その決定の見た目の 10 の欄で描く。
+export const MARK_MEASURED = '決めた(画面で測った)';
+export { esc };
+// AI が HTML を読んで部品の状態を見分けるための属性。値は部品の名前(TAG_NAMES)。決めた部品には付けない。
+export const AI_ATTRS = { [MARK_UNDECIDED]: 'data-undecided', [MARK_EXTERNAL]: 'data-external-style' };
+
+// タグと部品の使いみちの固定の表。部品の使いみちは、見本の画面のひな形の {{<部品の使いみち>|文言}} の名前と同じにする。
+export const ROLES = {
+  title: { tag: 'h1', label: '画面の題名' },
+  'toolbar-back': { tag: 'button', attrs: { type: 'button' }, label: 'ツールバーの戻るボタン' },
+  'toolbar-print': { tag: 'button', attrs: { type: 'button' }, label: 'ツールバーの印刷ボタン' },
+  'search-text': { tag: 'input', attrs: { type: 'text' }, label: '検索条件のテキストボックス' },
+  'search-select': { tag: 'select', label: '検索条件のセレクト' },
+  'search-date': { tag: 'input', attrs: { type: 'date' }, label: '検索条件の日付' },
+  'search-submit': { tag: 'button', attrs: { type: 'button' }, label: '検索ボタン' },
+  'search-clear': { tag: 'button', attrs: { type: 'button' }, label: 'クリアボタン' },
+  message: { tag: 'div', neutral: 'ds-message', label: 'メッセージの欄' },
+  'list-table': { tag: 'table', label: '一覧の表' },
+  'th-text': { tag: 'th', label: '一覧の見出し(文字の列)' },
+  'th-number': { tag: 'th', label: '一覧の見出し(数値の列)' },
+  'th-date': { tag: 'th', label: '一覧の見出し(日付の列)' },
+  'td-text': { tag: 'td', label: '一覧のセル(文字の列)' },
+  'td-number': { tag: 'td', label: '一覧のセル(数値の列)' },
+  'td-date': { tag: 'td', label: '一覧のセル(日付の列)' },
+  'pager-link': { tag: 'a', attrs: { href: '#' }, label: 'ページ送りのリンク' },
+  'action-submit': { tag: 'button', attrs: { type: 'button' }, label: '下の操作の登録ボタン' },
+  'action-back': { tag: 'button', attrs: { type: 'button' }, label: '下の操作の戻るボタン' },
+};
+// 点線の囲みに書く部品の名前。点線の囲みはタグごとに 1 つなので、タグから引く。
+export const TAG_NAMES = { h1: '画面の題名', button: 'ボタン', input: '入力欄', select: '選択欄', div: 'メッセージの欄', table: '一覧の表', th: '一覧の見出しのセル', td: '一覧のセル', a: 'ページ送りのリンク' };
+const STANDARD = new Set(['h1', 'button', 'input', 'select', 'div', 'table', 'th', 'td', 'a']);
+// 部品の仕組みのタグ(標準のタグでないタグ)の名前から、見本の画面の標準のタグへ対応させる固定の表。
+const TAG_HINTS = [[/button|btn/i, 'button'], [/select/i, 'select'], [/date|input|text|field/i, 'input'], [/table/i, 'table'], [/(^|[-_])th|head/i, 'th'], [/(^|[-_])td|cell/i, 'td'], [/link|anchor/i, 'a'], [/title|heading/i, 'h1'], [/message|alert|notice/i, 'div']];
+export const standardTag = (tag) => { const t = String(tag).toLowerCase(); return STANDARD.has(t) ? t : TAG_HINTS.find(([re]) => re.test(t))?.[1] ?? null; };
+
+// 決めた値のうち、見本の画面の中立の見た目が使うもの(トークンと、使う場所の文)。
+export const TOKEN_USES = [
+  ['colors.primary', 'ボタンの背景とリンクの色'],
+  ['colors.on-primary', 'ボタンの文字の色'],
+  ['colors.text', '本文の文字の色'],
+  ['colors.surface', '画面の背景の色'],
+  ['colors.border', '入力欄と表の枠線の色'],
+  ['colors.error', 'メッセージの欄の枠線の色(誤りを知らせる色)'],
+  ['typography.body-md.fontFamily', '本文の書体'],
+  ['typography.body-md.fontSize', '本文の文字の大きさ'],
+  ['typography.body-md.lineHeight', '本文の行の高さ'],
+  ['typography.headline-lg.fontSize', '画面の題名の文字の大きさ'],
+  ['typography.headline-lg.fontWeight', '画面の題名の文字の太さ'],
+  ['spacing.sm', '部品どうしの間の余白'],
+  ['spacing.md', '入力欄とセルの内側の余白'],
+  ['rounded.sm', 'ボタンと入力欄の角'],
+  ['rounded.md', 'メッセージの欄の角'],
+  ['elevation.sm', 'メッセージの欄の影'],
+];
+// CSS の変数の名前に「.」を使えない。
+export const varName = (token) => `--ds-${token.replace(/\./g, '-')}`;
+const v = (token, fallback) => `var(${varName(token)},${fallback})`;
+
+// 見本の画面の、中立の見た目。:where で優先度を下げ、プロジェクトの css とクラスの指定が勝つようにする。決めた値は、変数で入る。
+export function baseCss() {
+  return `:where(body){margin:0;padding:${v('spacing.md', '16px')};background:${v('colors.surface', '#ffffff')};color:${v('colors.text', '#333333')};font-family:${v('typography.body-md.fontFamily', 'sans-serif')};font-size:${v('typography.body-md.fontSize', '14px')};line-height:${v('typography.body-md.lineHeight', '1.5')}}
+:where(h1){margin:0 0 ${v('spacing.sm', '8px')};font-size:${v('typography.headline-lg.fontSize', '22px')};font-weight:${v('typography.headline-lg.fontWeight', 'bold')}}
+:where(.ds-toolbar,.ds-search-actions,.ds-actions,.ds-pager){display:flex;gap:${v('spacing.sm', '8px')};align-items:center;margin:${v('spacing.sm', '8px')} 0}
+:where(.ds-field){display:flex;flex-wrap:wrap;gap:${v('spacing.sm', '8px')};align-items:center;margin:${v('spacing.sm', '8px')} 0}
+:where(button){padding:${v('spacing.sm', '8px')} ${v('spacing.md', '16px')};border:1px solid ${v('colors.border', '#9ca3af')};border-radius:${v('rounded.sm', '2px')};background:${v('colors.primary', '#e5e7eb')};color:${v('colors.on-primary', '#374151')};font:inherit}
+:where(input,select){padding:${v('spacing.sm', '8px')};border:1px solid ${v('colors.border', '#9ca3af')};border-radius:${v('rounded.sm', '2px')};font:inherit}
+:where(a){color:${v('colors.primary', '#374151')}}
+:where(table){border-collapse:collapse;width:100%;margin:${v('spacing.sm', '8px')} 0}
+:where(th,td){padding:${v('spacing.md', '8px')};border:1px solid ${v('colors.border', '#d1d5db')};text-align:left}
+:where(.ds-message){padding:${v('spacing.md', '8px')};border:1px solid ${v('colors.error', '#d1d5db')};border-radius:${v('rounded.md', '2px')};box-shadow:${v('elevation.sm', 'none')}}
+.ds-mark{display:inline-block;margin-left:4px;padding:0 4px;border:1px dashed #6b7280;background:#f3f4f6;color:#374151;font:12px/1.6 sans-serif;overflow-wrap:anywhere}
+@media (max-width:480px){:where(th,td){padding:4px;overflow-wrap:anywhere}}
+.ds-mark[data-ds-mark="決めた"]{border:1px solid #15803d;background:#f0fdf4;color:#14532d}
+.ds-mark[data-ds-mark="決めた(画面で測った)"]{border:1px solid #15803d;background:#f0fdf4;color:#14532d}
+.ds-mark-row{margin:4px 0}
+.ds-stack{display:inline-flex;flex-direction:column;align-items:flex-start;gap:2px}
+`;
+}
+
+// 決めた値の変数の宣言。決めたトークンだけを書く。
+export function varsCss(values) {
+  // 値が CSS の宣言の外に出ないように、区切りになる文字を除く。
+  return `:root{${values.map((d) => `${varName(d.token)}:${String(d.value).replace(/[;{}<>\\]/g, '')}`).join(';')}}`;
+}
+
+// 部品の決定から、タグごとの「基本の作りを持つ部品」を選ぶ。同じタグ(の対応先)に 2 つ以上のまとまりがあるときは、まとまりの番号が小さい方とする。
+function partFor(std, parts) {
+  return parts
+    .filter((p) => standardTag(p.tag) === std && p.builds.some((b) => b.kind === '基本'))
+    // 同じタグの決定が 2 件以上あるときは、まとまりの番号の小さい決定を、見本の基本の作りにする。
+    .sort((a, b) => compareGroups(a.group, b.group))[0] ?? null;
+}
+
+// 見本の画面の部品の使いみちに当たらない決めた部品(基本の作りを持つ部品のうち、どの部品の使いみちにも使われない部品。同じタグの対応先に 2 つ以上のまとまりがあるときの、まとまりの番号が大きい部品も含む)。
+export function undrawnParts(parts, looks = []) {
+  // 画面に出た見た目の決定を持つ独自のタグの部品は、その使いみちの見本の部品に当てはめて描くので、描けない部品に挙げない。
+  const viaLook = (p) => looks.some((l) => l.tag === p.tag.toLowerCase());
+  const drawn = new Set([...new Set(Object.values(ROLES).map((r) => r.tag))].map((std) => partFor(std, parts)?.id).filter(Boolean));
+  return parts.filter((p) => p.builds.some((b) => b.kind === '基本') && !drawn.has(p.id) && !viaLook(p));
+}
+
+// 部品の使いみち(標準のタグ)に当たる、画面に出た見た目の決定。独自のタグの部品の決定も、標準のタグで当てはめる。
+export const lookFor = (std, looks = []) => looks.find((l) => l.std === std) ?? null;
+
+// 画面に出た見た目の印に書く文。
+export const measuredMarkText = (look) => `${MARK_MEASURED}: ${look.use}`;
+
+// 画面に出た見た目の決定の値を、描く部品の CSS にする。:where の中立の見た目とプロジェクトの CSS より優先するよう、属性を 2 つ持つセレクタにする。値に入れられない文字は除く。
+const lookValue = (v) => String(v).replace(/[;{}<>\\"]/g, '');
+export function looksCss(looks = []) {
+  const props = { 背景の色: 'background-color', 文字の色: 'color', 書体: 'font-family', 文字の大きさ: 'font-size', 文字の太さ: 'font-weight', 行の高さ: 'line-height', 内側の余白: 'padding', 外側の余白: 'margin', 枠線: 'border', 角の丸み: 'border-radius' };
+  return looks.map((l) => `[data-ds-look="${l.use}"][data-ds-role]{${LOOK_FIELDS.map((k) => `${props[k]}:${lookValue(l.look[k])}`).join(';')}}`).join('\n');
+}
+
+// 部品の「決めた」の印に書く文。
+export const decidedMarkText = (spec, part, build) => `${MARK_DECIDED}: ${TAG_NAMES[spec.tag]}(${part.tag} ${part.group}、${part.id}、基本の作り ${build.build})`;
+
+// 標準のタグの部品の状態を、決定の記録の部品と画面の見た目の現状調査結果から決める。描くときと確かめるときで同じ決め方を使う。
+export function partState(std, parts, inventory, looks = []) {
+  const invParts = inventory?.['部品'] ?? [];
+  const classInfo = inventory?.['クラス'] ?? {};
+  const part = partFor(std, parts);
+  const look = lookFor(std, looks);
+  if (look) {
+    const build = part?.builds.find((b) => b.kind === '基本') ?? null;
+    return { state: MARK_MEASURED, part, build, pb: build ? parseBuild(build.build) : null, look };
+  }
+  if (!part) return { state: MARK_UNDECIDED, part: null, build: null };
+  const build = part.builds.find((b) => b.kind === '基本');
+  const pb = parseBuild(build.build);
+  const mechanism = invParts.some((c) => String(c['タグ']).toLowerCase() === part.tag.toLowerCase() && c['仕組みのタグ'] === true);
+  const undefinedOnly = pb.classes.length > 0 && pb.classes.every((c) => classInfo[c]?.['定義がある'] === false);
+  return { state: mechanism || undefinedOnly ? MARK_EXTERNAL : '決めた', part, build, pb };
+}
+
+// 見本の画面を描く。decisions は parseDecisions の結果、inventory は画面の見た目の現状調査結果の中身。
+export function renderScreen({ decisions, inventory, template = fs.readFileSync(SCREEN_FILE, 'utf8') }) {
+  const parts = decisions?.parts ?? [];
+  const looks = decisions?.looks ?? [];
+  const slots = [];
+  const marked = new Set();
+  const decide = (std) => partState(std, parts, inventory, looks);
+  const element = (role, content, closeOnly) => {
+    const spec = ROLES[role];
+    const d = decide(spec.tag);
+    const tag = d.part && standardTag(d.part.tag) !== d.part.tag.toLowerCase() ? d.part.tag.toLowerCase() : spec.tag;
+    if (closeOnly) return `</${tag}>`;
+    const attrs = { ...(spec.attrs ?? {}) };
+    const classes = [...(spec.neutral ? [spec.neutral] : []), ...(d.pb ? d.pb.classes : [])];
+    for (const a of d.pb?.attrs ?? []) attrs[a.name] = a.value;
+    const attrText = Object.entries(attrs).map(([k, val]) => (val === null ? ` ${k}` : ` ${k}="${esc(val)}"`)).join('');
+    const forAi = AI_ATTRS[d.state] ? ` ${AI_ATTRS[d.state]}="${esc(TAG_NAMES[spec.tag])}"` : '';
+    const data = ` data-ds-role="${role}" data-ds-state="${esc(d.state)}"${d.part ? ` data-ds-part="${d.part.id}"` : ''}${d.look ? ` data-ds-look="${esc(d.look.use)}"` : ''}${forAi}`;
+    const cls = classes.length ? ` class="${esc(classes.join(' '))}"` : '';
+    slots.push({ role, tag: spec.tag, state: d.state, part: d.part?.id ?? null, build: d.build?.build ?? null });
+    // 点線の囲みは、同じタグの最初の部品だけに付ける。
+    const key = `${spec.tag}|${d.state}`;
+    const needMark = !marked.has(key);
+    if (needMark) marked.add(key);
+    const markText = d.state === MARK_MEASURED ? measuredMarkText(d.look) : d.state === MARK_DECIDED ? decidedMarkText(spec, d.part, d.build) : `${d.state}: ${TAG_NAMES[spec.tag]}`;
+    const mark = needMark ? `<span class="ds-mark" data-ds-mark="${esc(d.state)}">${esc(markText)}</span>` : '';
+    return { tag, open: `<${tag}${cls}${attrText}${data}`, mark, spec };
+  };
+  // 幅いっぱいに並ぶ部品の点線の囲みは上の行に、ほかの部品の点線の囲みはすぐ横(表のセルは中)に置く。
+  const above = (mark) => (mark ? `<div class="ds-mark-row">${mark}</div>` : '');
+  // 入力欄と選択欄の点線の囲みは、折り返しても離れないように、部品と縦にまとめる。
+  const stacked = (mark, control) => (mark ? `<span class="ds-stack">${mark}${control}</span>` : control);
+  // 固定の見本の画面の置き場は、{{名前}}、{{open:名前|属性}}、{{close:名前}} の 3 つの形である。
+  const slot = /\{\{(open:|close:)?([a-z-]+)(?:\|([^}]*))?\}\}/g;
+  judgeHtml({ 使いみち: [...template.matchAll(slot)].map(([, , 役]) => ({ 役, 型: typeof ROLES[役] })) });
+  const html = template.replace(slot, (all, kind, role, content = '') => {
+    if (kind === 'close:') return `${element(role, '', true)}`;
+    const e = element(role, content, false);
+    if (kind === 'open:') return `${above(e.mark)}${e.open}>`;
+    if (e.spec.tag === 'input') return stacked(e.mark, `${e.open} value="${esc(content)}">`);
+    if (e.spec.tag === 'select') return stacked(e.mark, `${e.open}>${content.split(',').map((o) => `<option>${esc(o)}</option>`).join('')}</${e.tag}>`);
+    if (e.spec.tag === 'th' || e.spec.tag === 'td') return `${e.open}>${esc(content)}${e.mark}</${e.tag}>`;
+    if (e.spec.tag === 'h1' || e.spec.tag === 'div') return `${above(e.mark)}${e.open}>${esc(content)}</${e.tag}>`;
+    return `${e.open}>${esc(content)}</${e.tag}>${e.mark}`;
+  });
+  const values = decisions?.values ?? [];
+  const decidedTokens = values.map((d) => d.token);
+  const tokenRows = TOKEN_USES.map(([token, use]) => {
+    const d = values.find((x) => x.token === token);
+    return { token, use, state: d ? '決めた' : MARK_UNDECIDED, value: d ? d.value : null };
+  });
+  const others = values.filter((d) => !TOKEN_USES.some(([t]) => t === d.token)).map((d) => ({ token: d.token, use: '見本の画面では使わない', state: '決めた', value: d.value }));
+  return { html, slots, tokenRows: [...tokenRows, ...others], decidedTokens, css: `${baseCss()}${varsCss(values)}\n${looksCss(looks)}` };
+}
+
+const SKILL_OUTPUT_CSS = fs.readFileSync(スキル.part(path.join(HERE, '..', 'assets', 'skill-output.css')), 'utf8');
+const SKILL_OUTPUT_THEME_JS = fs.readFileSync(スキル.part(path.join(HERE, '..', 'assets', 'skill-output-theme.js')), 'utf8');
 // 共通の見た目の部品のクラスを、ページの枠(トークンのカード、コード、表、印)に当てる。srcdoc の中の見本は、エスケープされているので当たらない
 const skin = (html) => html
   .replace(/<li data-token=/g, '<li class="so-card" data-token=')
@@ -28,9 +404,7 @@ export const SAMPLE_TEXT = 'あいうえお アイウエオ 漢字 ABC abc 0123'
 export const HTML_NAME = 'デザインシステム.html';
 // 決定の記録にあるはずの値の使いみち。DESIGN.md の colors にも決定の記録にもない値の使いみちを、保留の印で並べる。
 export const COLOR_ROLES = [['主の色', 'primary'], ['副の色', 'secondary'], ['強調の色', 'accent'], ['背景の色', 'surface'], ['文字の色', 'text'], ['エラーの色', 'error']];
-const HOLD_UNDEFINED = '外の CSS にしか定義のないクラスだけの作り';
 
-export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 // 決定の記録の値が、style 属性や CSS の宣言の外に出ないように、区切りになる文字を除く。
 const safeCss = (v) => String(v).replace(/[;"'<>{}\\]/g, '');
 // 色の比は、3 桁か 6 桁の 16 進の色だけから計算できる。
@@ -94,7 +468,7 @@ export function documentOf(project, now) {
   let designText;
   try { designText = fs.readFileSync(designPath, 'utf8'); } catch { throw new InputStop(`DESIGN.md ${designPath} がない。`, 'generating-design-md-and-system-html の DESIGN.md の作成を先に行ってから、もう一度依頼する。'); }
   let design;
-  try { design = readDesign(designText); } catch (e) { throw new InputStop(e.reason ?? `DESIGN.md を読めない(${e.message})。`, e.next ?? 'DESIGN.md を作り直してから、もう一度依頼する。'); }
+  try { design = readDesign(designText); } catch (e) { throw Object.assign(new InputStop(e.reason ?? `DESIGN.md を読めない(${e.message})。`, e.next ?? 'DESIGN.md を作り直してから、もう一度依頼する。'), { 終了: e.終了 }); }
   paths.版['DESIGN.md'] = sha12(Buffer.from(designText));
   const front = design.front;
   const decisions = paths['決定の記録'] ? parseDecisions(fs.readFileSync(paths['決定の記録'], 'utf8'), inventory) : null;
@@ -161,8 +535,11 @@ export function documentOf(project, now) {
   add('ch-spacing', '余白、角、影、動き', `<h3>余白</h3><ul class="tokens">${sp.join('') || '<li>なし</li>'}</ul><h3>角</h3><ul class="tokens">${rd.join('') || '<li>なし</li>'}</ul><h3>影</h3><ul class="tokens">${el.join('') || '<li>なし</li>'}</ul><h3>動き</h3>${mo.length ? `<table><tr><th>名前</th><th>値</th></tr>${mo.join('')}</table>` : '<p>なし</p>'}`);
 
   // 5 値を入れていない項目
-  const omitted = (Array.isArray(front.omitted) ? front.omitted : []).map((o) => (o && typeof o === 'object' ? `${o.section ?? ''}: ${o.reason ?? '理由なし'}` : String(o)));
-  const missing = COLOR_ROLES.filter(([, token]) => flatColors[token] === undefined && !decisionValues.some((d) => d.token === token || d.token === `colors.${token}`));
+  const { 省いたを読む } = judgeHtml({ 省いた型: Array.isArray(front.omitted) ? 'array' : typeof front.omitted });
+  const omitted = (省いたを読む ? front.omitted : []).map((o) => (o && typeof o === 'object' ? `${o.section ?? ''}: ${o.reason ?? '理由なし'}` : String(o)));
+  // NUL を含む名前は、色の使いみちのどれにも当たらない。SQL の字は NUL で切れるので、渡さない
+  const names = (list) => list.filter((n) => typeof n === 'string' && !n.includes('\0'));
+  const missing = judgeHtml({ 色の使いみち: COLOR_ROLES, 色の名前: names(Object.keys(flatColors).filter((k) => flatColors[k] !== undefined)), 決定のトークン: names(decisionValues.map((d) => d.token)) }).足りない色;
   add('ch-omitted', '値を入れていない項目', `<ul>${omitted.map((o) => `<li><span class="mark">保留</span> DESIGN.md の omitted: ${esc(o)}</li>`).join('')}${missing.map(([role, token]) => `<li><span class="mark">保留</span> 決定の記録にない値の使いみち: ${esc(role)}(${esc(token)})</li>`).join('')}</ul>${omitted.length + missing.length === 0 ? '<p>なし</p>' : ''}`);
 
   // 6 部品
@@ -175,7 +552,7 @@ export function documentOf(project, now) {
   if (parts.length === 0) add('ch-parts', '部品', '<p>決定の記録がない</p>');
   for (const p of parts) {
     const ruleList = rules.filter((r) => bound.get(r.id)?.part === p);
-    const figures = p.builds.map((b) => {
+    const found = p.builds.map((b) => {
       const pb = parseBuild(b.build);
       // 同じ部品は、タグ、種類の属性(type 属性の値。ないときは null)、クラスの組が同じ部品とする。
       const kind = pb.attrs.find((a) => a.name === 'type')?.value ?? null;
@@ -183,16 +560,19 @@ export function documentOf(project, now) {
       const occs = matches.flatMap((c) => c['出現'] ?? []);
       const places = occs.slice(0, 3).map(where).join('、') || 'なし';
       const ruleNos = rules.filter((r) => { const x = bound.get(r.id); return x?.part === p && (x.build === null || x.build === b.build); }).map((r) => r.id).join('、') || 'なし';
-      let reason = null;
+      // 見本の要素を、引用から取り出せるだけ取り出す。保留にするかは SQL が決める
       let sample = null;
-      if (matches.length === 0) reason = '画面の見た目の現状調査結果.json にこの作りの部品がない';
-      else if (pb.classes.length > 0 && pb.classes.every((x) => classInfo[x]?.['定義がある'] === false)) reason = HOLD_UNDEFINED;
-      else if (b.kind !== '使わない') {
+      let loose = false;
+      if (b.kind !== '使わない') {
         for (const o of occs) { sample = extractElement(String(o['引用'] ?? ''), b.build); if (sample) break; }
-        // 属性の条件を外せば取り出せるときは、属性の条件が理由である。
-        if (!sample) reason = pb.attrs.length && occs.some((o) => extractElement(String(o['引用'] ?? ''), [pb.tag, ...pb.classes].join('.'))) ? '作りの属性の条件に合う要素が引用にない' : '引用から作りに当たる要素を取り出せない';
-        else removed += sample.removed;
+        if (!sample) loose = pb.attrs.length > 0 && occs.some((o) => extractElement(String(o['引用'] ?? ''), [pb.tag, ...pb.classes].join('.')));
       }
+      const 事実 = { 件数: matches.length, 定義: pb.classes.map((x) => classInfo[x]?.['定義がある'] ?? null), 使わない: b.kind === '使わない', 取れた: Boolean(sample), 属性の数: pb.attrs.length, 条件なしで取れた: loose };
+      return { b, places, ruleNos, sample, 事実 };
+    });
+    const reasons = judgeHtml({ 作り: found.map((x) => x.事実) }).保留の理由;
+    const figures = found.map(({ b, places, ruleNos, sample }, i) => {
+      const reason = reasons[i];
       const cap = `<figcaption>作り: <code>${esc(b.build)}</code> / ${esc(b.kind)}<br>使う場所の例: ${placesHtml(places)}<br>当てる DESIGN.md の規則: ${esc(ruleNos)}</figcaption>`;
       const id = `${p.id}|${b.build}`;
       // 使わない作りは、見本を描かず、使わないの印を付けて並べる。
@@ -202,6 +582,7 @@ export function documentOf(project, now) {
         return `<figure data-build-id="${esc(id)}" data-kind="${esc(b.kind)}" data-state="保留"><div class="hold"><span class="mark">保留</span> ${esc(reason)}</div>${cap}</figure>`;
       }
       samples++;
+      removed += sample.removed;
       const doc = `<!doctype html><html><head><meta charset="utf-8"><style>${cssText}</style></head><body style="margin:12px">${sample.html}</body></html>`;
       return `<figure data-build-id="${esc(id)}" data-kind="${esc(b.kind)}" data-state="見本"><iframe sandbox title="${esc(b.build)}" srcdoc="${esc(doc)}"></iframe>${cap}</figure>`;
     });
@@ -266,8 +647,37 @@ document.querySelectorAll('[data-goto]').forEach(function(b){b.addEventListener(
   return { html: skin(html).replace('__REMOVED__', String(removed)), samples, holds: holds.length, removed };
 }
 
+// 決まり/check-html.sql(step 6-3)に渡す事実。書いた HTML を信じず、入力から決め直した期待の材料(書くときと同じ関数で作る)と、埋めた script の構文の誤りを返す
+export default ({ HTML, プロジェクト }) => {
+  if (!HTML || !プロジェクト || !fs.existsSync(HTML)) return {};
+  try {
+    const project = path.resolve(プロジェクト);
+    const { front, rules } = readDesign(fs.readFileSync(path.join(project, 'DESIGN.md'), 'utf8'));
+    const { inventory, paths } = findInputs(project);
+    const { values, parts, looks } = parseDecisions(fs.readFileSync(paths.決定の記録, 'utf8'), inventory);
+    const slots = [...fs.readFileSync(SCREEN_FILE, 'utf8').matchAll(/\{\{(?:open:)?([a-z-]+)[|}]/g)].map((x) => x[1]);
+    const tags = new Map(Object.values(ROLES).map((r) => [r.tag, partState(r.tag, parts, inventory, looks)]));
+    // 期待は 決まり/check-html.sql がこの材料から組み立てる。ここは、HTML を描く行と共用の関数の結果を渡す
+    return { 材料: {
+      トークン: Object.fromEntries(['colors', 'typography', 'spacing', 'rounded', 'elevation', 'motion'].map((key) => [key, key === 'typography' ? Object.keys(front[key] ?? {}) : flatten(front[key]).map(([n]) => n)])),
+      部品: parts.map((p) => ({ id: p.id, builds: p.builds.map((b) => ({ build: b.build, kind: b.kind })) })),
+      規則: rules.map((r) => ({ id: r.id, section: r.section })),
+      値: values.map((d) => ({ token: d.token, value: d.value, 字: String(d.value), 変数名: varName(d.token) })),
+      使うトークン: TOKEN_USES.map(([t]) => t),
+      使いみち: Object.entries(ROLES).map(([役, { tag }]) => ({ 役, tag, 名: TAG_NAMES[tag] })),
+      状態: [...tags].map(([tag, s]) => ({ tag, 状態: s.state, 部品: s.part?.id ?? null, 作り: s.build?.build ?? null, クラス: s.build ? parseBuild(s.build.build).classes : [], 見た目: s.look?.use ?? null, 測った文: s.look ? measuredMarkText(s.look) : null, 決めた文: s.part && s.build ? decidedMarkText({ tag }, s.part, s.build) : null })),
+      ひな形: slots,
+      見た目のCSS: looksCss(looks),
+      描けない部品: undrawnParts(parts, looks).map((p) => ({ tag: p.tag, group: p.group, id: p.id })),
+      構文の誤り: [...fs.readFileSync(HTML, 'utf8').matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].flatMap(([, code], i) => { try { vm.compileFunction(code); return []; } catch (e) { return [{ 番: i + 1, 文: String(e) }]; } }),
+    } };
+  } catch (e) {
+    throw Object.assign(e, { 案内: e.reason ? [e.reason, e.next, 2] : [`HTML の確かめの期待を作れない(${String(e.message).split('\n')[0]})。`, 'プロジェクトのフォルダの DESIGN.md を確かめてから、もう一度実行する。', 2] });
+  }
+};
+
 function main(argv) {
-  const stop = (code, reason, next) => { process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${next}\n`); return code; };
+  const stop = (code, reason, next) => { process.stderr.write(`${止まる文(reason, next)}\n`); return code; };
   if (argv.length !== 3 || argv.some((a) => !a)) return stop(2, 'build-html.mjs の引数が 3 つでない。', 'node "<SKILL.md があるフォルダ>/scripts/build-html.mjs" "<プロジェクトのフォルダ>" "<結果のフォルダ>" "<作った日時>" の形で、もう一度実行する。');
   try {
     const r = documentOf(path.resolve(argv[0]), argv[2]);
@@ -276,10 +686,10 @@ function main(argv) {
     process.stdout.write(JSON.stringify({ HTML: out.split(path.sep).join('/'), 見本の数: r.samples, 保留の数: r.holds, 消した数: r.removed }) + '\n');
     return 0;
   } catch (e) {
-    if (e instanceof InputStop) return stop(1, e.reason, e.next);
+    if (e instanceof InputStop) return stop(e.終了 ?? 1, e.reason, e.next);
     if (e instanceof AssetError) return stop(2, e.reason, e.next);
-    return stop(2, `build-html.mjs が思わぬ誤りで止まった(${String(e?.message ?? e).split('\n')[0]})`, '入力のファイルを確かめてから、もう一度実行する。');
+    return stop(e?.終了 ?? 2, `build-html.mjs が思わぬ誤りで止まった(${String(e?.message ?? e).split('\n')[0]})`, e?.終了 ? e.next : '入力のファイルを確かめてから、もう一度実行する。');
   }
 }
 
-if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));
+if (直接か(import.meta.url)) process.exitCode = main(process.argv.slice(2));

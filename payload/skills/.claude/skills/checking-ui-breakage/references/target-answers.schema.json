@@ -34,19 +34,36 @@
           }
         },
         "if": {
-          "properties": {
-            "answer": {
-              "const": "はい"
-            }
-          },
+          "type": "object",
+          "additionalProperties": false,
           "required": [
             "answer"
-          ]
+          ],
+          "properties": {
+            "id": true,
+            "answer": {
+              "const": "はい"
+            },
+            "evidence": true
+          },
+          "patternProperties": {
+            "^(?!(id|answer|evidence)$)": true
+          }
         },
         "then": {
+          "type": "object",
+          "additionalProperties": false,
           "required": [
             "evidence"
-          ]
+          ],
+          "properties": {
+            "id": true,
+            "answer": true,
+            "evidence": true
+          },
+          "patternProperties": {
+            "^(?!(id|answer|evidence)$)": true
+          }
         }
       }
     }

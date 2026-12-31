@@ -5,6 +5,7 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて合格か、ブラウザを起動できないので飛ばした(飛ばしたことは標準出力に「飛ばした」と出す)。0 でないときは不合格がある
 // 流し方: node --test scripts/tests/render-html-business.test.mjs(ブラウザの起動はサンドボックスの外で行う。NODE_PATH に playwright の置き場を入れる)
+import '../../../共通/scripts/tests/テストの準備.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -35,7 +36,7 @@ const render = (name, J) => {
   fs.writeFileSync(j, JSON.stringify(J));
   if (J.シナリオのファイル) fs.writeFileSync(path.join(dir, J.シナリオのファイル), JSON.stringify(scenarioJson(J.工程)));
   const out = path.join(dir, `テスト仕様書-${J.工程}.html`);
-  const r = spawnSync(process.execPath, [path.join(skill, 'scripts', 'render-html.js'), j, out], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [path.join(skill, 'scripts', '../../共通/scripts/shared/HTMLを作る.mjs'), path.join(skill, 'scripts', 'shared/テスト仕様書/画面.json'), j, out], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   return { html: fs.readFileSync(out, 'utf8'), out };
 };

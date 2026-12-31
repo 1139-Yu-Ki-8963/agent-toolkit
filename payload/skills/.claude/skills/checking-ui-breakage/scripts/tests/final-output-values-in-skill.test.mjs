@@ -4,6 +4,7 @@
 // 読むもの: ../../SKILL.md の最終出力の表と最後の phase、../../SKILL.md と ../../assets/手順の進め方/流れ.md の final-output-values.js を実行する step、../../references/全スキル共通の決まり.md の 5 章、../final-output-values.js の標準出力
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -17,6 +18,8 @@ const md = fs.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf8');
 const flowMd = fs.readFileSync(path.join(skillDir, 'assets', '手順の進め方', '流れ.md'), 'utf8');
 const common = fs.readFileSync(path.join(skillDir, 'references', '全スキル共通の決まり.md'), 'utf8');
 const SENTENCE = 'リファレンス `references/全スキル共通の決まり.md` の「5. 最終出力の確認とユーザーへの完了の報告」の章を行う。';
+// そのあとに続く、全スキルで同じ 3 行
+const AFTER = ['章の確かめのコマンドの終了コードを次のとおりに扱う。', '終了コード 0 → 次の行、ほか → 中止(理由と次にすることは、章のとおり)。', '章のとおりに、ユーザーへの完了の報告を出す。'];
 
 // SKILL.md と流れ.md の step を、見出しの番号と本文の組に分けるため。コードブロックの中の見出しは数えない。
 function steps(text) {
@@ -42,33 +45,34 @@ const all = steps(md);
 const order = (s) => s.no.split('-').map(Number);
 // SKILL.md と流れ.md に分かれた step を、実行の順に並べるため
 const both = [...all, ...steps(flowMd)].sort((a, b) => order(a)[0] - order(b)[0] || order(a)[1] - order(b)[1]);
-const decide = both.find((s) => s.body.some((l) => l.includes('scripts/final-output-values.js"')));
+const decide = both.find((s) => s.body.some((l) => l.includes('決まり/final-output-values.sql')));
 const last = all.at(-1);
 
 // 全スキル共通の決まりの 5 章のコマンドから、二重引用符で囲んだ引数を取り出し、最後の「<山かっこの名前>=<値>」の形の引数を除いた 3 つを返す。
 function commandHead() {
   const ch = common.slice(common.indexOf('## 5. '));
   // SKILL.md が書いたコマンドを、書かれたとおりに実行するため
-  const body = ch.match(/`(node "<SKILL\.md があるフォルダ>\/scripts\/check-final-outputs\.mjs"[^`]+)`/)[1];
+  const body = ch.match(/`(node "<SKILL\.md があるフォルダ>(?:\/\.\.\/共通)?\/scripts\/shared\/確かめる\.mjs"[^`]+)`/)[1];
   const args = [...body.matchAll(/"([^"]*)"/g)].map((m) => m[1]);
-  assert.equal(args.at(-1), '<山かっこの名前>=<値>', '5 章のコマンドの最後の引数が「<山かっこの名前>=<値>」である');
+  assert.equal(args.at(-1), '埋:<山かっこの名前>:=<値>', '5 章のコマンドの最後の引数が「埋:<山かっこの名前>:=<値>」である');
   return args.slice(0, -1);
 }
 
 // final-output-values.js を実行する step のコマンドの引数を、一時フォルダとツールのフォルダで埋めて実行し、標準出力の「名前=値」の行を返す。
 function valuesOf(toolsDir, input) {
   // SKILL.md が書いたコマンドの引数を、書かれたとおりに渡すため
-  const cmd = decide.body.join('\n').match(/`node "<SKILL\.md があるフォルダ>\/scripts\/final-output-values\.js"([^`]*)`/);
+  const cmd = decide.body.join('\n').match(/`node "<SKILL\.md があるフォルダ>(?:\/\.\.\/共通)?\/scripts\/shared\/書き出す\.mjs"( "<SKILL\.md があるフォルダ>\/scripts\/決まり\/final-output-values\.sql"[^`]*)`/);
   assert.ok(cmd, 'final-output-values.js を実行するコマンドがある');
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'fov-in-skill-'));
   try {
     fs.writeFileSync(path.join(tmp, 'confirmed-input.json'), JSON.stringify(input));
-    const args = [...cmd[1].matchAll(/(--[a-z-]+) "([^"]*)"/g)].flatMap(([, flag, v]) => [flag, v.replace(/<([^<>]+)>/g, (m, name) => {
+    const args = [...cmd[1].matchAll(/"([^"]*)"| ([^ "]+)/g)].map(([, quoted, bare]) => (quoted ?? bare).replace(/<([^<>]+)>/g, (m, name) => {
+      if (name === 'SKILL.md があるフォルダ') return skillDir;
       if (name === '一時フォルダのパス') return tmp;
       if (name === 'ツールのフォルダのパス') return toolsDir;
       return assert.fail(`山かっこ <${name}> の値を、このテストが持たない`);
-    })]);
-    const r = spawnSync(process.execPath, [path.join(skillDir, 'scripts', 'final-output-values.js'), ...args], { encoding: 'utf8' });
+    }));
+    const r = spawnSync(process.execPath, [path.join(skillDir, 'scripts', '../../共通/scripts/shared', '書き出す.mjs'), ...args], { encoding: 'utf8' });
     assert.equal(r.status, 0, `final-output-values.js: ${r.stderr}`);
     return r.stdout.split('\n').filter(Boolean);
   } finally {
@@ -84,10 +88,10 @@ function run(work, toolsDir, input) {
     if (name === '作業フォルダ') return work;
     return assert.fail(`山かっこ <${name}> の値を、このテストが持たない`);
   });
-  const args = commandHead().map(fill).concat(valuesOf(toolsDir, input));
-  assert.ok(args[0].endsWith('/scripts/check-final-outputs.mjs'), 'コマンドが check-final-outputs.mjs を呼ぶ');
+  const args = commandHead().map(fill).concat(valuesOf(toolsDir, input).map((p) => `埋:${p.replace('=', ':=')}`));
+  assert.ok(args[0].endsWith('/../共通/scripts/shared/確かめる.mjs'), 'コマンドが共有の 確かめる.mjs を呼ぶ');
   const r = spawnSync(process.execPath, args, { encoding: 'utf8' });
-  return { status: r.status, stderr: r.stderr };
+  return { status: r.status, stderr: `${r.stdout}${r.stderr}` };
 }
 
 // 道ごとの確定した入力(一時フォルダの confirmed-input.json の中身)。
@@ -120,11 +124,11 @@ function makeWork(root, { toolDir, files }) {
 }
 
 
-test('最後の phase は、雛形の 1 文だけを持つ [固定] の step を 1 つ持ち、最終出力の見分け方の値を受け取る', () => {
+test('最後の phase は、雛形の 1 文と、全スキルで同じ 3 行だけを持つ [固定] の step を 1 つ持ち、最終出力の見分け方の値を受け取る', () => {
   const lastPhase = md.slice(md.lastIndexOf('\n## phase '));
   assert.equal((lastPhase.match(/^### step /gm) || []).length, 1, '最後の phase の step は 1 つ');
   assert.equal(last.kind, '固定', '最後の step は [固定]');
-  assert.deepEqual(last.body, [SENTENCE]);
+  assert.deepEqual(last.body, [SENTENCE, ...AFTER]);
   assert.ok(decide, 'final-output-values.js を実行する step がある');
   // 表「受け渡す値」をなくしたので、値を出す step の文が値の名前を「」で囲んで持ち、その step が最後の step より前にあることを確かめる
   assert.ok(decide.body.some((l) => l.includes('を「最終出力の見分け方の値」にする')), 'final-output-values.js を実行する step が、標準出力を「最終出力の見分け方の値」にする');

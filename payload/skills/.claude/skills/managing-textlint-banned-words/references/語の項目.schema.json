@@ -1,5 +1,5 @@
 {
-  "$comment": "pattern の「改行を含まない 1 文字以上」は、語と例文を 1 行ずつ textlint に渡し、指摘の行の番号で例文を見分けるため。改行があると、行の番号がずれる。pos と pos_detail_1 の選択肢は、kuromojin が使う IPA 辞書の品詞の全件とする。surface_form と basic_form の値が例文の形か使い方にあることは、scripts/check-entries.mjs が確かめる",
+  "$comment": "pattern の「改行を含まない 1 文字以上」は、語と例文を 1 行ずつ textlint に渡し、指摘の行の番号で例文を見分けるため。改行があると、行の番号がずれる。pos と pos_detail_1 の選択肢は、kuromojin が使う IPA 辞書の品詞の全件とする。surface_form と basic_form の値が例文の形か使い方にあることは、references/語の項目.sql の決まりが確かめる",
   "type": "object",
   "additionalProperties": false,
   "required": ["版", "項目の組", "置き換え", "決まらない"],

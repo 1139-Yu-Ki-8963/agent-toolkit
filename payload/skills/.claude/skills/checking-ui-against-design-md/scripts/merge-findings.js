@@ -4,29 +4,116 @@
 // 読むもの: <DESIGN.md のパス>、<CSS の変数の一覧の JSON>、<部品の規則の対象の JSON>(make-bundles.mjs が書く。部品の規則の指摘のうち、規則の対象の要素の行の範囲と重ならないコードの指摘を、対象の外の指摘に分ける)、レビュアーの返り値のファイル、案の上限の値の根拠(limit_evidence)が指すファイル、references/ の形のファイル(レビュアーの返り値.schema.json、CSSの変数.schema.json、部品の規則の対象.schema.json、まとめた指摘.schema.json、外した指摘.schema.json、対象の外の指摘.schema.json、決まらなかった箇所.schema.json)
 // 書くもの: <まとめた指摘の JSON>、<外した指摘の JSON>、<対象の外の指摘の JSON>(--scope を付けたとき)、<決まらなかった箇所の JSON>(--undecided を付けたとき。「決まらない」と答えられ「当たる」と答えた人がいない行の配列)。標準出力に件数の JSON({total, excluded, dropped, out_of_scope(--scope を付けたときだけ), undecided(--undecided を付けたときだけ。決まらなかった箇所の件数), by_weight, by_section})。止まったときは、標準出力に誤りの 1 行と、標準エラーに「理由: 」「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は正常。2 は呼び出しの誤りか、ファイルを読めないか書けないか、読むファイルかまとめた指摘が形に合わない
+const スキル = require('../../共通/scripts/スキル.js');
 const fs = require("fs");
 const path = require("path");
-const { StopError, readShaped, writeShaped, joinProblems, reportStopOnBoth } = require("./json-files.mjs");
-const { problemOf, returnProblems, squash, optionsOf, undefinedVars, optionKey, strictKey, otherPlace, duplicates, readReturn, hitKey } = require("./check-findings.js");
-const { PLACEHOLDER, addedLimits, gate } = require("./limit-values.js");
-const { nestedWrappers, addedClasses, onlyWrappers } = require("./wrappers.js");
-// 規則の番号はプロジェクトごとに違い、番号では上限の決まりを見分けられないため、規則の文の語で見分ける
-const LIMIT_RULE = /maxlength|minlength|入力桁数|(入力|文字)[^。]{0,10}(桁数|文字数|上限)/i;
-
-// まとめたあとの指摘が崩れているときに、ユーザーがすること
-const BROKEN_MERGE = "scripts/merge-findings.js の誤りなので、理由の行と、レビュアーの返り値のファイルを添えて、スキルを直す人に知らせる。";
+require('../../共通/scripts/スキル.js').needSql(); // require() で ESM を読めない版の Node.js では、理由を出して止まる
+const { StopError, readShaped, writeShaped, shapeProblems, joinProblems, reportStopOnBoth } = require("./json-files.mjs");
+const { judgeSync, 字を替える } = require("../../共通/scripts/shared/確かめる.mjs");
+// 決まり 共通/scripts/決まり/<name>.sql を流し、出す物「結果」を返す。守る は、NUL と片方だけのサロゲートを元の字のまま判定して返す入力の名前
+const askShared = (name, inputs, 守る) => judgeSync({ rules: path.join(__dirname, "..", "..", "共通", "scripts", "決まり", `${name}.sql`), inputs, 守る }).出す物.結果;
+// 前の文と後の文の対ごとに、囲みの差 {足, 入れ子, だけ} を返す
+const wrapperDiffs = (...pairs) => askShared("囲みの差", { 対: { 中身: pairs.map(([b, a]) => ({ b, a })) } });
 // 指摘を重さの重い順に並べるため、重さの並びを決める。
 const WEIGHT_ORDER = ["直す", "できれば直す"];
 // 同じ重さの指摘を DESIGN.md の節の順に並べるため、規則を置く 8 つの節の番号の頭の語を、DESIGN.md の形の順に並べる。
 const SECTIONS = ["Colors", "Typography", "Layout", "Elevation", "Shapes", "Motion", "Components", "Accessibility"];
 
+// 改行が CRLF のファイルでも、同じ文字列として比べるため、LF にそろえる。
+const lf = (text) => String(text ?? "").replace(/\r\n?/g, "\n");
+
+function squash(text) {
+  // レビュアーごとに写した文字列の空白の並びが違っても、同じ文字列とするため、空白の連なりを 1 つの空白にする。
+  return String(text ?? "").replace(/[ \t\r\n]+/g, " ").trim();
+}
+
+function optionsOf(item) {
+  return Array.isArray(item.fix_after) ? item.fix_after : [item.fix_after];
+}
+
+function valueKey(option) {
+  // セレクタや書き方(CSS か style のオブジェクトか)が違っても、同じ宣言を書く案を同じ案とするため、宣言「名前: 値」を取る。値は、括弧(2 段の入れ子まで)の中のカンマを含めて読み、前後の引用符を除く。「input::placeholder」のようなコロンが続く並びは宣言にしない。
+  const re = /(?<![\w-])([A-Za-z][A-Za-z-]*)\s*:\s*['"`]?((?:[^;,'"`{}\n:()]|\((?:[^()]|\([^()]*\))*\))+?)['"`]?\s*(?=[;,}\n]|$)/g;
+  // style のオブジェクトの名前(borderRadius)と CSS の名前(border-radius)を同じ組にするため、名前をハイフンの形の小文字にする。
+  const pairs = [...String(option ?? "").matchAll(re)].map((m) => `${m[1].replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()).toLowerCase()}:${squash(m[2]).toLowerCase()}`);
+  // 書いた順だけが違う同じ宣言の集まりを、同じ鍵にするため、並べ替える。
+  return pairs.length > 0 ? JSON.stringify([...new Set(pairs)].sort()) : null;
+}
+
+function optionKey(option) {
+  return valueKey(option) ?? squash(option);
+}
+
+// 違う規則の案を比べる鍵。属性や要素を持つ案(「<」か「=」がある案)は、宣言が同じでも属性の違いで直る違反が違うので、全文で比べる。
+function strictKey(option) {
+  // JSX か HTML のタグか代入を持つ案は、宣言だけを比べると違うコードを同じとするので、全文で比べる。
+  return /[<=]/.test(String(option ?? "")) ? squash(option) : optionKey(option);
+}
+
+// 案ごとの定義のない変数を references/定義のない変数.sql で見つける。NUL は SQL の字の終わりになり、片方だけのサロゲートは別の字になる。変数の名前は ASCII だけなので、どちらも名前と空白に当たらない字に替えて渡す。
+function undefinedVars(options, defined) {
+  const sent = (text) => text.replace(/[\0\uD800-\uDFFF]/g, "\uFFFD");
+  const inputs = { 案: { 中身: Array.from(options, (o) => sent(String(o ?? ""))) }, 定義: { 中身: [...defined].map((n) => sent(String(n))) } };
+  return judgeSync({ rules: path.join(__dirname, "..", "references", "定義のない変数.sql"), inputs }).出す物.結果;
+}
+
+function placeKey(f) {
+  // 1 つの数で書いたレビュアーと配列で書いたレビュアーの指摘を、同じ鍵にするため、幅を小さい順に並べる。
+  const widths = (Array.isArray(f.width) ? f.width : [f.width]).slice().sort((a, b) => a - b);
+  return JSON.stringify([f.url, widths, f.selector, f.selector ? "" : squash(f.photo_area)]);
+}
+
+// 直す前の文がある行。引用と直す前の文のどちらかがもう片方を含むときだけ決まる。
+function targetLine(f) {
+  const quote = lf(f.quote);
+  const before = lf(f.fix_before).trim();
+  if (before === "" || !Number.isInteger(f.line)) return null;
+  const linesBefore = (text, i) => text.slice(0, i).split("\n").length - 1;
+  const inQuote = quote.indexOf(before);
+  if (inQuote >= 0) return f.line + linesBefore(quote, inQuote);
+  const inBefore = quote.trim() === "" ? -1 : before.indexOf(quote.trim());
+  return inBefore >= 0 ? f.line - linesBefore(before, inBefore) : null;
+}
+
+// 同じ文を別の行で直す 2 件。1 件にまとめると、片方の行が直らずに残る。
+function otherPlace(a, b) {
+  const x = targetLine(a);
+  const y = targetLine(b);
+  // 引用が同じで出現の番号も同じ 2 件は、line の書き違いなので、同じ箇所とする。
+  if (squash(a.quote) === squash(b.quote) && a.occurrence === b.occurrence) return false;
+  return x !== null && y !== null && x !== y && squash(a.fix_before) === squash(b.fix_before);
+}
+
+// 同じ箇所の同じ直しの 2 件を references/同じ直し.sql で見つけ、組ごとの「<番号> と <番号>」の配列を返す。案の順と書き方の違いを違う直しとしないため、案の鍵(strictKey)を並べ替えた集まりを渡す。
+function duplicates(findings) {
+  const 指摘 = findings.map((f) => ({ number: f.number, 画面: "url" in f, 案: JSON.stringify(optionsOf(f).map(strictKey).sort()), 場所: "url" in f ? placeKey(f) : null, file: f.file, line: f.line, end: Number.isInteger(f.line_end) ? f.line_end : f.line, occurrence: f.occurrence, 引用: squash(f.quote), 前: squash(f.fix_before), 行: targetLine(f) }));
+  return judgeSync({ rules: path.join(__dirname, "..", "references", "同じ直し.sql"), inputs: { 指摘: { 中身: 指摘 } } }).問題.map((p) => p.理由);
+}
+
+// 挙げた行の 1 件を指す鍵。同じ行に 2 つの規則が当たったときも、規則ごとに答えを持つため、規則の番号を入れる。ファイルの区切りは「/」にそろえる。
+function hitKey(ruleId, file, line) {
+  // Windows の区切り(\)のパスも、/ の区切りにそろえて出すため。
+  return JSON.stringify([String(ruleId), String(file).split(path.sep).join("/"), Number(line)]);
+}
+
+// 返り値の中身が形のファイルに合わない点の一覧。指摘だけの配列は、何を足せばよいかが分かる 1 つの点にする。
+function returnProblems(data) {
+  if (Array.isArray(data)) return ["指摘だけの配列で、配列「判定」と配列「指摘」を持つオブジェクトでない"];
+  return shapeProblems("レビュアーの返り値", data);
+}
+
+// 形のファイルに合う返り値の中身を、判定の配列と指摘の配列にする。返り値は {"判定": [...], "指摘": [...]}。判定の「当たる」の件が持つ指摘(finding)は、「指摘」の配列の指摘と同じに扱い、挙げた行の鍵を hit_key に付ける。
+function readReturn(data) {
+  const judgments = data["判定"];
+  const findings = [];
+  for (const j of judgments) if (j.verdict === "当たる" && j.finding) findings.push({ ...j.finding, hit_key: hitKey(j.rule_id, j.file, j.line) });
+  findings.push(...data["指摘"]);
+  return { judgments, findings };
+}
+
 function keyOf(f) {
-  if ("url" in f) {
-    // 1 つの数で書いたレビュアーと配列で書いたレビュアーの指摘を、同じ鍵にするため、幅を小さい順に並べる。
-    const widths = (Array.isArray(f.width) ? f.width : [f.width]).slice().sort((a, b) => a - b);
-    // 推し量ったファイルは回によって変わるので鍵に入れない。セレクタのない写真の指摘どうしを写真の中の場所で見分けるため、selector が空のときだけ photo_area を鍵に入れる。
-    return JSON.stringify(["screen", f.rule_id, f.url, widths, f.selector, f.selector ? "" : squash(f.photo_area)]);
-  }
+  // 推し量ったファイルは回によって変わるので鍵に入れない。
+  if ("url" in f) return JSON.stringify(["screen", f.rule_id, placeKey(f)]);
   // 追加する直しは引用が空で、引用で見分けられないため、置く先のファイルと位置の行で鍵を作る。
   if (f.kind === "insert") return JSON.stringify(["insert", f.rule_id, f.file, f.insert_after]);
   // 直すと行がずれるので行の番号を鍵に入れず、レビュアーごとに写した quote の空白の並びが違っても同じ箇所を 1 件にまとめるため、空白の並びをそろえた quote と occurrence で鍵を作る。
@@ -251,13 +338,13 @@ function unionList(values) {
   return [...new Set(values)];
 }
 
-function combine(members) {
+function combine(members, dropped) {
   const withOptions = members.filter((m) => m.options.length > 0);
   const who = new Set(members.flatMap((m) => [...m.who]));
   // 調べ直しの突き合わせで、どのレビュアーの引き方でも同じ指摘とするため、塊の指摘の鍵をすべて残す。
   const keys = unionList(members.map((m) => m.key));
   const span = [Math.min(...members.map((m) => m.span[0])), Math.max(...members.map((m) => m.span[1]))];
-  if (withOptions.length === 0) return { dropped: true, members, who, keys, span };
+  if (dropped) return { dropped: true, members, who, keys, span };
   const size = (m) => (isScreen(m.f) ? selectorsOf(m.f).length : m.span[1] - m.span[0]);
   // 代表の直しが、ほかのレビュアーの直す箇所を覆うため、大きさが最も大きい指摘(同じ大きさなら先の指摘)を代表にする。
   const rep = withOptions.reduce((a, b) => (size(b) > size(a) ? b : a));
@@ -298,19 +385,35 @@ function combine(members) {
   return { dropped: false, members, rep: { ...rep, f }, options, who, keys, span };
 }
 
-// 指摘の行の範囲が、同じ規則の対象の要素の行の範囲と重なるか。
-function inTargets(f, targets, root) {
-  const end = f.line + lineCount(f.quote) - 1;
-  return targets.some((x) => x.rule_id === f.rule_id && toRel(x.file, root) === f.file && f.line <= x.line_end && x.line <= end);
+// レビュアーの指摘ごとに、まとめから外すか(今の DESIGN.md にない規則の番号、部品の規則の対象の外)を references/指摘を外す判定.sql で決め、指摘の順に「残す」「ない規則」「対象の外」を返す。字は一致だけを比べるので、SQL を通して変わらないように JSON の字にして渡す
+function setAsides(raws, byId, opts) {
+  const enc = (v) => JSON.stringify(v);
+  const { scope } = opts;
+  const 材料 = {
+    規則: [...byId.keys()].map(enc),
+    範囲の規則: scope ? [...scope.rules].map(enc) : [],
+    対象: scope ? scope.targets.map((x) => ({ 規則: enc(x.rule_id), file: enc(toRel(x.file, opts.root)), line: x.line, end: x.line_end })) : [],
+    指摘: raws.map((raw) => ({ 規則: enc(raw.rule_id), file: enc(toRel(raw.file, opts.root)), line: raw.line, end: raw.line + lineCount(raw.quote) - 1, 画面: isScreen(raw) })),
+  };
+  return judgeSync({ rules: path.join(__dirname, "..", "references", "指摘を外す判定.sql"), inputs: { 材料: { 中身: 材料 } } }).出す物.結果;
 }
 
-// 案の並びを、上限の値の根拠で確かめる。見た目の「80文字」「80桁」は、値を {値} にした案では言い換える
-function gateOptions(before, options, metaOf, root, isLimit) {
-  const input = options.map((o) => {
+// 同じ指摘の組ごとに、案が 1 つも残らないので外すかを references/案のない指摘の判定.sql で決める
+function droppedClusters(counts) {
+  return judgeSync({ rules: path.join(__dirname, "..", "references", "案のない指摘の判定.sql"), inputs: { 組: { 中身: counts } } }).出す物.結果.map(Boolean);
+}
+
+// 案の並びの組ごとに、上限の値の根拠で確かめる(asks は [{before, options, metaOf, limit}])。見た目の「80文字」「80桁」は、値を {値} にした案では言い換える
+function gateOptions(asks, root) {
+  if (asks.length === 0) return [];
+  const input = asks.map(({ before, options, metaOf, limit }) => ({ before, limit, options: options.map((o) => {
     const m = metaOf.get(strictKey(o));
     return { after: o, others: m?.others ?? [], evidence: m?.evidence ?? [], look: m?.look };
-  });
-  const res = gate(before, input, root, isLimit);
+  }) }));
+  return askShared("上限の案", { 件: { 中身: input }, project: { 値: root ?? "" } }, ["件", "project"]).map(withMeta);
+}
+
+function withMeta(res) {
   const meta = new Map();
   for (const item of res.items) {
     let look = item.look;
@@ -332,17 +435,11 @@ function addMeta(map, k, v) {
   else if (v.evidence.length > 0) map.set(k, { ...had, evidence: [...had.evidence, ...v.evidence] });
 }
 
-function isLimitRule(f, rule) {
-  return LIMIT_RULE.test(`${f.rule_quote ?? ""}\n${rule.id}: ${rule.text}`);
+// 指摘と規則の対ごとに、入力の上限の決まりかを references/上限の決まりの判定.sql で決める。NUL とサロゲートは語に当たらず、SQL を通すと変わるので、1 単位を 1 字の U+FFFD に替えて渡す
+function limitRules(pairs) {
+  const 文 = pairs.map(([f, rule]) => `${f.rule_quote ?? ""}\n${rule.id}: ${rule.text}`.replace(/[\0\uD800-\uDFFF]/g, "\uFFFD"));
+  return judgeSync({ rules: path.join(__dirname, "..", "references", "上限の決まりの判定.sql"), inputs: { 文: { 中身: 文 } } }).出す物.結果;
 }
-
-// 上限の位置に {値} がある案があるか
-function hasHole(before, options, meta) {
-  return options.some((o) => [{ before, after: o }, ...(meta.get(strictKey(o))?.others ?? [])].some((p) => addedLimits(p.before, p.after).some((x) => x.value === PLACEHOLDER)));
-}
-
-// 改行が CRLF のファイルでも、同じ文字列として比べるため、LF にそろえる。
-const lf = (text) => String(text ?? "").replace(/\r\n?/g, "\n");
 
 function applyChanges(text, changes) {
   // 前の変更で後ろの位置がずれないように、後ろの変更から当てる。
@@ -517,12 +614,11 @@ function wrapperPlan(c, root, cache) {
     }
     if (overlapping(changes)) return null;
     const after = applyChanges(text, changes);
-    const classes = new Set(addedClasses(text, after));
+    const [whole, ...single] = wrapperDiffs([text, after], ...changes.map((x) => [text, applyChanges(text, [x])]));
+    const classes = new Set(whole.足);
     if (classes.size === 0) return null;
-    for (const x of changes) {
-      const one = applyChanges(text, [x]);
-      if (!onlyWrappers(text, one) || !onlyAddsWrapper(tokens, wrapperTokens(one), classes)) return null;
-    }
+    if (!single.every((d) => d.だけ)) return null;
+    if (!changes.every((x) => onlyAddsWrapper(tokens, wrapperTokens(applyChanges(text, [x])), classes))) return null;
     const counts = tokenCounts(wrapperTokens(after));
     const more = (key) => (counts.get(key) ?? 0) - (base.get(key) ?? 0);
     // 開くタグと閉じるタグの数が合わない案は、囲む直しにならない。
@@ -531,7 +627,7 @@ function wrapperPlan(c, root, cache) {
     if (more("空の囲み") > 0) return null;
     // クラスを書いた順によらず同じ鍵にするため、並べ替える。
     const spacing = [...counts.keys()].filter((key) => key.startsWith("class ") && !classes.has(key.slice(6)) && more(key) > 0).map((key) => key + " " + more(key)).sort().join(",");
-    options.push({ changes, ...wrappedRange(changes, after, classes), classes, spacing, many: [...classes].some((x) => more("class " + x) > 1), nested: nestedWrappers(text, after) });
+    options.push({ changes, ...wrappedRange(changes, after, classes), classes, spacing, many: [...classes].some((x) => more("class " + x) > 1), nested: whole.入れ子 });
   }
   return { text, options, start: Math.min(...options.map((o) => o.from)), end: Math.max(...options.map((o) => o.to)) };
 }
@@ -547,7 +643,7 @@ function wrapsTwice(a, b, planOf) {
     if (x.to <= y.from || y.to <= x.from) return false;
     const changes = [...x.changes, ...y.changes];
     if (overlapping(changes)) return false;
-    const nested = nestedWrappers(pa.text, applyChanges(pa.text, changes));
+    const nested = wrapperDiffs([pa.text, applyChanges(pa.text, changes)])[0].入れ子;
     if (nested.length === 0 || nested.some((c) => x.nested.includes(c) || y.nested.includes(c))) return false;
     // 片方だけが足す class か余白の class は、まとめると消える。
     const same = (classes) => classes.size === nested.length && nested.every((c) => classes.has(c));
@@ -590,9 +686,12 @@ function merge(lists, rules, opts = {}) {
   let excluded = 0;
   const outOfScope = [];
   const items = [];
+  const aside = setAsides(lists.flatMap(({ list }) => [...list]), byId, opts);
+  let seq = 0;
   for (const { who, list } of lists) {
     for (const raw of list) {
-      if (!byId.has(raw.rule_id)) {
+      const verdict = aside[seq++];
+      if (verdict === "ない規則") {
         excluded++;
         continue;
       }
@@ -600,7 +699,7 @@ function merge(lists, rules, opts = {}) {
       const { hit_key: hit, ...rawRest } = raw;
       const f = { ...rawRest, file: toRel(raw.file, opts.root) };
       // 部品の規則の指摘は、規則の対象の要素の中の指摘だけを残す。対象の要素の外の指摘(クラスのない th など)は、対象の外の指摘に分ける。
-      if (opts.scope && !isScreen(f) && opts.scope.rules.has(f.rule_id) && !inTargets(f, opts.scope.targets, opts.root)) {
+      if (verdict === "対象の外") {
         outOfScope.push({ rule_id: f.rule_id, file: f.file, line: f.line, problem: f.problem });
         continue;
       }
@@ -609,10 +708,11 @@ function merge(lists, rules, opts = {}) {
       // 案ごとの、直したあとの見た目と、変更の組の 2 件目からの変更を、案の鍵で引けるように持つ(案を合わせても、案に付いた見た目と変更が離れないため)。
       const meta = new Map();
       const looks = Array.isArray(f.after_look) ? f.after_look : [f.after_look];
-      optionsOf(f).forEach((o, idx) => {
-        const shown = f.kind === "insert" ? o : reindent(o, f.fix_before);
-        if (opts.defined) {
-          const u = undefinedVars(shown, opts.defined);
+      const shownOptions = optionsOf(f).map((o) => (f.kind === "insert" ? o : reindent(o, f.fix_before)));
+      const missing = opts.defined ? undefinedVars(shownOptions, opts.defined) : null;
+      shownOptions.forEach((shown, idx) => {
+        if (missing) {
+          const u = missing[idx];
           undef.push(...u);
           // 案を合わせる前に外し、ほかのレビュアーの正しい案を残すため、定義のない変数を書く案だけを外す。
           if (u.length > 0) return;
@@ -652,17 +752,24 @@ function merge(lists, rules, opts = {}) {
     // 追加する位置(オブジェクトの 1 行目か途中の行か)だけが違う指摘を 1 件にするため、同じオブジェクトの中で両方が宣言を追加する直しなら、同じ違反とする。
     return a.block !== null && a.block === b.block && isInsertion(a.f, a.options) && isInsertion(b.f, b.options);
   };
-  const clusters = groups(items, sameRule).map(combine);
+  const grouped = groups(items, sameRule);
+  const drops = droppedClusters(grouped.map((g) => g.map((x) => x.options.length)));
+  const clusters = grouped.map((g, i) => combine(g, drops[i]));
   const dropped = clusters.filter((c) => c.dropped).map((c) => ({
     rule_id: c.members[0].f.rule_id, file: c.members[0].f.file, line: c.members[0].f.line, problem: c.members[0].f.problem,
     undefined_vars: unionList(c.members.flatMap((m) => m.undef)),
   }));
   const separate = clusters.filter((c) => !c.dropped);
+  const limits = limitRules(separate.map((c) => [c.rep.f, byId.get(c.rep.f.rule_id)]));
+  for (const [i, c] of separate.entries()) c.limit = limits[i];
   // 違う規則の案は、値を確かめたあとの形で比べる(根拠のない 80 と 100 が、どちらも {値} の同じ直しになるため)
-  for (const c of separate) {
+  const checkedValues = gateOptions(separate.map((c) => {
     const metaOf = new Map();
     for (const m of [c.rep, ...c.members]) for (const [k, v] of m.meta ?? []) addMeta(metaOf, k, v);
-    const res = gateOptions(c.rep.f.fix_before ?? "", c.options, metaOf, opts.root, isLimitRule(c.rep.f, byId.get(c.rep.f.rule_id)));
+    return { before: c.rep.f.fix_before ?? "", options: c.options, metaOf, limit: c.limit };
+  }), opts.root);
+  for (const [i, c] of separate.entries()) {
+    const res = checkedValues[i];
     c.rawCount = c.options.length;
     c.options = res.options;
     c.meta = res.meta;
@@ -687,14 +794,17 @@ function merge(lists, rules, opts = {}) {
       bundles.push({ members: [c], common: keys });
     }
   }
-  const merged = bundles.map(({ members: group, common }) => {
-    const main = group[0];
-    const shared = main.options.filter((o) => common.has(strictKey(o)));
+  const asks = bundles.map(({ members: group, common }) => {
     // 案ごとの見た目と 2 件目からの変更と根拠は、塊の指摘から、案の鍵で探す。
     const metaOf = new Map();
     for (const c of group) for (const [k, v] of c.meta) addMeta(metaOf, k, v);
-    const before = main.rep.f.fix_before ?? "";
-    const gated = gateOptions(before, shared, metaOf, opts.root, group.some((c) => isLimitRule(c.rep.f, byId.get(c.rep.f.rule_id))));
+    return { before: group[0].rep.f.fix_before ?? "", options: group[0].options.filter((o) => common.has(strictKey(o))), metaOf, limit: group.some((c) => c.limit) };
+  });
+  const gates = gateOptions(asks, opts.root);
+  const merged = bundles.map(({ members: group }, i) => {
+    const main = group[0];
+    const shared = asks[i].options;
+    const gated = gates[i];
     const options = gated.options;
     const conflicts = [...group.flatMap((c) => c.conflicts), ...gated.conflicts];
     let reason = main.rep.f.fix_reason;
@@ -702,11 +812,10 @@ function merge(lists, rules, opts = {}) {
       reason = `直し方の案は ${options.length} つとする(まとめた規則のすべてに共通する案だけを残した)。${unionList(group.map((c) => squash(c.rep.f.fix_reason))).join(" ")}`;
     }
     if (options.length < main.rawCount && (main.options.length < main.rawCount || options.length < shared.length)) reason = `直し方の案は ${options.length} つとする(値の決まらない案と、同じになった案を外した)。`;
-    const hole = hasHole(before, options, gated.meta);
     if (conflicts.length > 0) {
       const places = unionList(conflicts.flatMap((c) => c.evidence.map((e) => `${e.file}:${e.line}`)));
       reason = `入力の上限の値の定義が 2 つ以上あって値が違うので、値は人が決める(定義: ${places.join("、")})。`;
-    } else if (gated.needs && hole) reason = "入力の上限の値の、確かめられる定義がないので、値は人が決める。";
+    } else if (gated.needs && gated.穴) reason = "入力の上限の値の、確かめられる定義がないので、値は人が決める。";
     else if (gated.needs) reason = `${reason}案に値の決まらない箇所が残るので、手で直す。`;
     const rule = byId.get(main.rep.f.rule_id);
     const related = [];
@@ -724,7 +833,7 @@ function merge(lists, rules, opts = {}) {
     const { after_look: _look, other_changes: _others, limit_evidence: _evidence, ...mainRest } = main.rep.f;
     const finding = {
       ...mainRest,
-      // すべての案が見た目を持つときだけ、after_look を書く(前の形の返り値は持たない)。変更の組の 2 件目からの変更は、1 件でもあるときだけ書く。
+      // すべての案が見た目を持つときだけ、after_look を書く。変更の組の 2 件目からの変更は、1 件でもあるときだけ書く。
       ...(metas.every((m) => m && typeof m.look === "string") ? { after_look: options.length > 1 ? metas.map((m) => m.look) : metas[0].look } : {}),
       ...(metas.some((m) => m && m.others.length > 0) ? { other_changes: metas.map((m) => (m ? m.others : [])) } : {}),
       fix_reason: reason,
@@ -789,13 +898,10 @@ function merge(lists, rules, opts = {}) {
     // 同じ行に違う規則の違う直しがあることを、ユーザーと直しのスキルが見落とさないため、同じ箇所のほかの指摘の番号を書く。
     if (others.length > 0) f.same_place_numbers = others;
   }
-  for (const f of findings) {
-    // まとめ方の誤りを、指摘の一覧に書く前に見つけるため、まとめた指摘を形の確かめにかける。
-    const p = problemOf(f);
-    if (p) throw new StopError(2, `まとめた ${f.number} 件目の ${p}`, BROKEN_MERGE);
-  }
-  const d = duplicates(findings);
-  if (d.length > 0) throw new StopError(2, `同じ直しの指摘が 2 件ある(番号 ${d.map((x) => x.join(" と ")).join("、")})`, BROKEN_MERGE);
+  // まとめ方の誤りを、指摘の一覧に書く前に見つけるため、まとめた指摘の欄どうしの関係を確かめる。
+  const [broken] = judgeSync({ rules: path.join(__dirname, "..", "references", "指摘の関係.sql"), inputs: { 指摘: { 中身: findings } } }).問題;
+  stopByRules({ 問い: "崩れ", 理由: broken?.理由 });
+  stopByRules({ 問い: "同じ直し", 組: duplicates(findings) });
   // 「決まらない」と答えた行のうち、「当たる」と答えたレビュアーがいない行は、黙って捨てずに、決まらなかった箇所として残す(人が確かめる)。
   const undecided = [];
   if (opts.judgments) {
@@ -816,13 +922,21 @@ function merge(lists, rules, opts = {}) {
   return { findings, counts, dropped, outOfScope, undecided };
 }
 
-// レビュアーの返り値のファイルを読み、形を確かめる(指摘だけの配列は、判定を持たない前の形として受ける)。
+// 止まる条件と文は references/指摘をまとめる止まる文.sql が決める。NUL と片方だけのサロゲートは SQL を通すと変わるので、事実にない私用領域の字に替えて渡し、戻った文で元に戻す
+function stopByRules(facts) {
+  const { 替える, 戻す: restore } = 字を替える(facts);
+  const sent = 替える(facts);
+  const [stop] = judgeSync({ rules: path.join(__dirname, "..", "references", "指摘をまとめる止まる文.sql"), inputs: { 事: { 中身: sent } } }).問題;
+  if (!stop) return;
+  throw new StopError(stop.終了, restore(stop.理由), restore(stop.直し方));
+}
+
+// レビュアーの返り値のファイルを読み、形を確かめる。
 function readReturnFile(file) {
-  const next = "そのファイルを書いたレビュアーを起動し直し、check-findings.js に合格してから、もう一度実行する。";
   let data;
-  try { data = JSON.parse(fs.readFileSync(file, "utf8")); } catch (e) { throw new StopError(2, `返り値のファイル ${file} を JSON として読めない(${e.code ?? String(e.message).split("\n")[0]})`, next); }
+  try { data = JSON.parse(fs.readFileSync(file, "utf8")); } catch (e) { stopByRules({ 問い: "返り値を読めない", file, 符号: e.code, 文: String(e.message) }); }
   const bad = returnProblems(data);
-  if (bad.length > 0) throw new StopError(2, `返り値のファイル ${file} が決めた形と違う(${joinProblems(bad)})`, next);
+  stopByRules({ 問い: "返り値の形", file, 外れの数: bad.length, 並び: joinProblems(bad) });
   return data;
 }
 
@@ -854,7 +968,7 @@ function main() {
     const a = parseArgs(process.argv.slice(2));
     const rules = readDesign(a.design);
     let defined = null;
-    if (a.cssVars) defined = new Set(Object.keys(readShaped(a.cssVars, "CSSの変数", "step 5-4 の list-css-vars.js").vars));
+    if (a.cssVars) defined = new Set(Object.keys(readShaped(a.cssVars, "CSSの変数", "step 5-4").vars));
     // レビュアーごとの判定を、挙げた行の鍵から引けるように持つ(「照合する人で分かれた」と、決まらなかった箇所を決めるため)。
     const judgments = new Map();
     const lists = [...new Set(a.files)].map((f, i) => {
@@ -883,4 +997,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { keyOf, readDesign, merge, toRel, spanOf, objectBlocks, reindent };
+module.exports = { duplicates, valueKey, keyOf, readDesign, merge, toRel, spanOf, objectBlocks, reindent };

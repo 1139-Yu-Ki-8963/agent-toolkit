@@ -1,0 +1,14 @@
+{"スクリプト": "../../../共通/scripts/shared/書き出す.mjs", "引数": ["決まり/show-result.sql"], "見本": {}, "ファイル": {"DESIGN.md": "### Colors-01: a\n### Components-02: (消した規則)\n### Components-03: b\n"}, "場合": [
+ {"名": "spec で版が同じときは何も出さない", "引数": ["決まり/show-result.sql", "mode:=spec", "latest:=0.5.0", "form-version:=0.5.0", "differs:=false"], "標準出力": ""},
+ {"名": "版が違い仕様が同じ", "引数": ["決まり/show-result.sql", "mode:=spec", "latest:=0.6.0", "form-version:=0.5.0", "differs:=false"], "出る": ["npm に @google/design.md の新しい版 0.6.0 がありますが、仕様は DESIGN.md の形を作った版 0.5.0 と同じです。"]},
+ {"名": "版も仕様も違う", "引数": ["決まり/show-result.sql", "mode:=spec", "latest:=0.6.0", "form-version:=0.5.0", "differs:=true"], "出る": ["npm の @google/design.md の新しい版 0.6.0 は、仕様が DESIGN.md の形を作った版 0.5.0 と違います。"]},
+ {"名": "result の 5 行", "引数": ["決まり/show-result.sql", "mode:=result", "status:=書く", "design:=DESIGN.md", "html:=out/デザインシステム.html", "excluded:=2", "banned-line:=禁止語の確かめ: 飛ばした(textlint がない(/x/textlint.js))"], "標準出力": "DESIGN.md を書きました。規則は 2 件です。DESIGN.md: DESIGN.md\nデザインシステムの HTML: out/デザインシステム.html\nDESIGN.md に入れなかった決まり: 2 件\n禁止語の確かめ: 飛ばした(textlint がない(/x/textlint.js))\n次は、checking-ui-against-design-md で、この DESIGN.md と画面を突き合わせできます。\n"},
+ {"名": "変更なし", "引数": ["決まり/show-result.sql", "mode:=result", "status:=変更なし", "design:=DESIGN.md", "html:=h", "excluded:=0"], "出る": ["DESIGN.md は、決定の記録から変わる箇所がなく、書き換えませんでした。", "禁止語の確かめ: 対象なし(DESIGN.md を書き換えなかった)\n次は、"]},
+ {"名": "引数なしは 2", "終了": 2, "出る": ["理由: ", "ユーザーが次にすること: "]},
+ {"名": "mode が x は 2", "引数": ["決まり/show-result.sql", "mode:=x"], "終了": 2, "出る": ["spec か result でない"]},
+ {"名": "spec だけは 2", "引数": ["決まり/show-result.sql", "mode:=spec"], "終了": 2, "出る": ["spec の引数が足りない。"]},
+ {"名": "result の引数が足りないと 2", "引数": ["決まり/show-result.sql", "mode:=result", "status:=書く"], "終了": 2, "出る": ["そろっていない"]},
+ {"名": "DESIGN.md を読めないと 2", "引数": ["決まり/show-result.sql", "mode:=result", "status:=書く", "design:=none", "html:=h", "excluded:=0"], "終了": 2, "出る": ["none を読めない"]},
+ {"名": "banned-line がないと 2", "引数": ["決まり/show-result.sql", "mode:=result", "status:=書く", "design:=DESIGN.md", "html:=h", "excluded:=0"], "終了": 2, "出る": ["banned-line"]},
+ {"名": "banned-line の形が違うと 2", "引数": ["決まり/show-result.sql", "mode:=result", "status:=書く", "design:=DESIGN.md", "html:=h", "excluded:=0", "banned-line:=通った"], "終了": 2, "出る": ["banned-line"]}
+]}

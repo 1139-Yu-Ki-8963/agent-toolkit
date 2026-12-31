@@ -1,0 +1,832 @@
+{
+ "スクリプト": "../../../共通/scripts/shared/書き出す.mjs",
+ "引数": [
+  "決まり/classify-repeats.sql",
+  "--事実",
+  "common.mjs",
+  "プロジェクト:=<一時>/p",
+  "記録の置き場:=<一時>/r",
+  "出力:=<一時>/s/仕分け結果.json"
+ ],
+ "場合": [
+  {
+   "名": "記録のない単位は、別の回 2 回で書き戻す、1 回で 1 回だけになる",
+   "ファイル": {
+    "r/指摘の回の記録.json": {
+     "回": [
+      {
+       "回の識別": "ui-0000000000000001",
+       "出どころ": "checking-ui-against-design-md",
+       "日時": "2026-12-18T10:00",
+       "元のファイル": null,
+       "指摘": [
+        {
+         "識別": "fileQuote/v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+         "番号": "F001",
+         "単位": "Colors-01",
+         "規則の文": "Colors-01",
+         "重さ": "直す",
+         "ファイル": "src/a.css",
+         "行": 2,
+         "引用": "color: #333333;",
+         "画面の指摘": false,
+         "文": "文"
+        }
+       ]
+      },
+      {
+       "回の識別": "ui-0000000000000002",
+       "出どころ": "checking-ui-against-design-md",
+       "日時": "2026-12-19T10:00",
+       "元のファイル": null,
+       "指摘": [
+        {
+         "識別": "fileQuote/v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+         "番号": "F001",
+         "単位": "Colors-01",
+         "規則の文": "Colors-01",
+         "重さ": "直す",
+         "ファイル": "src/a.css",
+         "行": 2,
+         "引用": "color: #333333;",
+         "画面の指摘": false,
+         "文": "文"
+        },
+        {
+         "識別": "fileQuote/v1:cccccccccccccccccccccccccccccccc",
+         "番号": "F001",
+         "単位": "Colors-01",
+         "規則の文": "Colors-01",
+         "重さ": "直す",
+         "ファイル": "src/a.css",
+         "行": 2,
+         "引用": "color: #333333;",
+         "画面の指摘": false,
+         "文": "文"
+        }
+       ]
+      },
+      {
+       "回の識別": "axe-0000000000000001",
+       "出どころ": "axe-core",
+       "日時": "2026-12-19T11:00",
+       "元のファイル": null,
+       "指摘": [
+        {
+         "識別": "fileQuote/v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+         "番号": "F001",
+         "単位": "color-contrast",
+         "規則の文": "color-contrast",
+         "重さ": "直す",
+         "ファイル": "src/a.css",
+         "行": 2,
+         "引用": "color: #333333;",
+         "画面の指摘": false,
+         "文": "文"
+        }
+       ]
+      }
+     ]
+    },
+    "p/DESIGN.md": "---\nversion: alpha\nname: 見本の画面\ndescription: 架空の画面の見本\ncolors:\n  primary: \"#0017C1\"\n  text: \"#1A1A1C\"\nrounded:\n  sm: 4px\nspacing:\n  md: 16px\ntypography:\n  body-md:\n    fontFamily: Example Sans\n    fontSize: 16px\n---\n\n# 見本の画面 のデザインの決まり\n\n## Overview\n\n見本の画面のための、架空のデザインの決まり。\n\n## Colors\n\n### Colors-01: 本文の文字の色は `colors.text` とする\n- 出典: S1 「文字の色は本文の色を使う」\n- 重さ: 直す\n- 確かめる場所: コード\n- 合格の例: `color: #1A1A1C`\n- 違反の例: `color: #333333`\n- トークン: colors.text\n- 番号の由来: 新規\n\n## Typography\n\n## Layout\n\n## Elevation & Depth\n\n## Shapes\n\n## Motion\n\n## Components\n\n## Accessibility\n\n## Sources\n\n- S1: 見本のルール\n"
+   },
+   "標準出力": "{\"書き戻す\":1,\"1 回だけ\":1}\n",
+   "書く": {
+    "s/仕分け結果.json": {
+     "出る": [
+      "\"回数\": 2,\n      \"箇所数\": 2"
+     ]
+    }
+   }
+  },
+  {
+   "名": "繰り返しの回数を 3 にすると、2 回は 1 回だけになる",
+   "ファイル": {
+    "r/指摘の回の記録.json": {
+     "回": [
+      {
+       "回の識別": "ui-0000000000000001",
+       "出どころ": "checking-ui-against-design-md",
+       "日時": "2026-12-18T10:00",
+       "元のファイル": null,
+       "指摘": [
+        {
+         "識別": "fileQuote/v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+         "番号": "F001",
+         "単位": "Colors-01",
+         "規則の文": "Colors-01",
+         "重さ": "直す",
+         "ファイル": "src/a.css",
+         "行": 2,
+         "引用": "color: #333333;",
+         "画面の指摘": false,
+         "文": "文"
+        }
+       ]
+      },
+      {
+       "回の識別": "ui-0000000000000002",
+       "出どころ": "checking-ui-against-design-md",
+       "日時": "2026-12-19T10:00",
+       "元のファイル": null,
+       "指摘": [
+        {
+         "識別": "fileQuote/v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+         "番号": "F001",
+         "単位": "Colors-01",
+         "規則の文": "Colors-01",
+         "重さ": "直す",
+         "ファイル": "src/a.css",
+         "行": 2,
+         "引用": "color: #333333;",
+         "画面の指摘": false,
+         "文": "文"
+        },
+        {
+         "識別": "fileQuote/v1:cccccccccccccccccccccccccccccccc",
+         "番号": "F001",
+         "単位": "Colors-01",
+         "規則の文": "Colors-01",
+         "重さ": "直す",
+         "ファイル": "src/a.css",
+         "行": 2,
+         "引用": "color: #333333;",
+         "画面の指摘": false,
+         "文": "文"
+        }
+       ]
+      },
+      {
+       "回の識別": "axe-0000000000000001",
+       "出どころ": "axe-core",
+       "日時": "2026-12-19T11:00",
+       "元のファイル": null,
+       "指摘": [
+        {
+         "識別": "fileQuote/v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+         "番号": "F001",
+         "単位": "color-contrast",
+         "規則の文": "color-contrast",
+         "重さ": "直す",
+         "ファイル": "src/a.css",
+         "行": 2,
+         "引用": "color: #333333;",
+         "画面の指摘": false,
+         "文": "文"
+        }
+       ]
+      }
+     ]
+    },
+    "p/DESIGN.md": "---\nversion: alpha\nname: 見本の画面\ndescription: 架空の画面の見本\ncolors:\n  primary: \"#0017C1\"\n  text: \"#1A1A1C\"\nrounded:\n  sm: 4px\nspacing:\n  md: 16px\ntypography:\n  body-md:\n    fontFamily: Example Sans\n    fontSize: 16px\n---\n\n# 見本の画面 のデザインの決まり\n\n## Overview\n\n見本の画面のための、架空のデザインの決まり。\n\n## Colors\n\n### Colors-01: 本文の文字の色は `colors.text` とする\n- 出典: S1 「文字の色は本文の色を使う」\n- 重さ: 直す\n- 確かめる場所: コード\n- 合格の例: `color: #1A1A1C`\n- 違反の例: `color: #333333`\n- トークン: colors.text\n- 番号の由来: 新規\n\n## Typography\n\n## Layout\n\n## Elevation & Depth\n\n## Shapes\n\n## Motion\n\n## Components\n\n## Accessibility\n\n## Sources\n\n- S1: 見本のルール\n"
+   },
+   "引数": [
+    "決まり/classify-repeats.sql",
+    "--事実",
+    "common.mjs",
+    "プロジェクト:=<一時>/p",
+    "記録の置き場:=<一時>/r",
+    "出力:=<一時>/s/仕分け結果.json",
+    "繰り返しの回数:=3"
+   ],
+   "標準出力": "{\"1 回だけ\":2}\n"
+  },
+  {
+   "名": "同じ回の中の同じ単位の指摘は、回数を増やさない",
+   "ファイル": {
+    "r/指摘の回の記録.json": {
+     "回": [
+      {
+       "回の識別": "ui-0000000000000001",
+       "出どころ": "checking-ui-against-design-md",
+       "日時": "2026-12-18T10:00",
+       "元のファイル": null,
+       "指摘": [
+        {
+         "識別": "fileQuote/v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+         "番号": "F001",
+         "単位": "Colors-01",
+         "規則の文": "Colors-01",
+         "重さ": "直す",
+         "ファイル": "src/a.css",
+         "行": 2,
+         "引用": "color: #333333;",
+         "画面の指摘": false,
+         "文": "文"
+        },
+        {
+         "識別": "fileQuote/v1:cccccccccccccccccccccccccccccccc",
+         "番号": "F001",
+         "単位": "Colors-01",
+         "規則の文": "Colors-01",
+         "重さ": "直す",
+         "ファイル": "src/a.css",
+         "行": 2,
+         "引用": "color: #333333;",
+         "画面の指摘": false,
+         "文": "文"
+        }
+       ]
+      }
+     ]
+    },
+    "p/DESIGN.md": "---\nversion: alpha\nname: 見本の画面\ndescription: 架空の画面の見本\ncolors:\n  primary: \"#0017C1\"\n  text: \"#1A1A1C\"\nrounded:\n  sm: 4px\nspacing:\n  md: 16px\ntypography:\n  body-md:\n    fontFamily: Example Sans\n    fontSize: 16px\n---\n\n# 見本の画面 のデザインの決まり\n\n## Overview\n\n見本の画面のための、架空のデザインの決まり。\n\n## Colors\n\n### Colors-01: 本文の文字の色は `colors.text` とする\n- 出典: S1 「文字の色は本文の色を使う」\n- 重さ: 直す\n- 確かめる場所: コード\n- 合格の例: `color: #1A1A1C`\n- 違反の例: `color: #333333`\n- トークン: colors.text\n- 番号の由来: 新規\n\n## Typography\n\n## Layout\n\n## Elevation & Depth\n\n## Shapes\n\n## Motion\n\n## Components\n\n## Accessibility\n\n## Sources\n\n- S1: 見本のルール\n"
+   },
+   "書く": {
+    "s/仕分け結果.json": {
+     "出る": [
+      "\"回数\": 1,"
+     ]
+    }
+   }
+  },
+  {
+   "名": "書き戻したあとの回に出た単位は、DESIGN.md の規則があれば機械へ移す、axe-core の単位は変更なし",
+   "ファイル": {
+    "r/指摘の回の記録.json": {
+     "回": [
+      {
+       "回の識別": "ui-0000000000000001",
+       "出どころ": "checking-ui-against-design-md",
+       "日時": "2026-12-18T10:00",
+       "元のファイル": null,
+       "指摘": [
+        {
+         "識別": "fileQuote/v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+         "番号": "F001",
+         "単位": "Colors-01",
+         "規則の文": "Colors-01",
+         "重さ": "直す",
+         "ファイル": "src/a.css",
+         "行": 2,
+         "引用": "color: #333333;",
+         "画面の指摘": false,
+         "文": "文"
+        }
+       ]
+      },
+      {
+       "回の識別": "ui-0000000000000003",
+       "出どころ": "checking-ui-against-design-md",
+       "日時": "2026-12-19T15:00",
+       "元のファイル": null,
+       "指摘": [
+        {
+         "識別": "fileQuote/v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+         "番号": "F001",
+         "単位": "Colors-01",
+         "規則の文": "Colors-01",
+         "重さ": "直す",
+         "ファイル": "src/a.css",
+         "行": 2,
+         "引用": "color: #333333;",
+         "画面の指摘": false,
+         "文": "文"
+        }
+       ]
+      },
+      {
+       "回の識別": "axe-0000000000000001",
+       "出どころ": "axe-core",
+       "日時": "2026-12-18T11:00",
+       "元のファイル": null,
+       "指摘": [
+        {
+         "識別": "fileQuote/v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+         "番号": "F001",
+         "単位": "color-contrast",
+         "規則の文": "color-contrast",
+         "重さ": "直す",
+         "ファイル": "src/a.css",
+         "行": 2,
+         "引用": "color: #333333;",
+         "画面の指摘": false,
+         "文": "文"
+        }
+       ]
+      },
+      {
+       "回の識別": "axe-0000000000000002",
+       "出どころ": "axe-core",
+       "日時": "2026-12-19T16:00",
+       "元のファイル": null,
+       "指摘": [
+        {
+         "識別": "fileQuote/v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+         "番号": "F001",
+         "単位": "color-contrast",
+         "規則の文": "color-contrast",
+         "重さ": "直す",
+         "ファイル": "src/a.css",
+         "行": 2,
+         "引用": "color: #333333;",
+         "画面の指摘": false,
+         "文": "文"
+        }
+       ]
+      }
+     ]
+    },
+    "r/書き戻しの記録.json": {
+     "記録": [
+      {
+       "識別": "rec-bbbbbbbbbbbbbbbb",
+       "番号": "W001",
+       "単位": "Colors-01",
+       "種類": "書き戻した",
+       "回の識別": "ui-1",
+       "回の日時": "2026-12-19T11:00",
+       "規則の番号": "Colors-01",
+       "写し先": "color",
+       "移した先": "lint",
+       "決めた日": "2026-12-20"
+      },
+      {
+       "識別": "rec-bbbbbbbbbbbbbbbb",
+       "番号": "W001",
+       "単位": "color-contrast",
+       "種類": "書き戻した",
+       "回の識別": "ui-1",
+       "回の日時": "2026-12-19T11:00",
+       "規則の番号": "Accessibility-01",
+       "写し先": "color",
+       "移した先": "lint",
+       "決めた日": "2026-12-20"
+      }
+     ]
+    },
+    "p/DESIGN.md": "---\nversion: alpha\nname: 見本の画面\ndescription: 架空の画面の見本\ncolors:\n  primary: \"#0017C1\"\n  text: \"#1A1A1C\"\nrounded:\n  sm: 4px\nspacing:\n  md: 16px\ntypography:\n  body-md:\n    fontFamily: Example Sans\n    fontSize: 16px\n---\n\n# 見本の画面 のデザインの決まり\n\n## Overview\n\n見本の画面のための、架空のデザインの決まり。\n\n## Colors\n\n### Colors-01: 本文の文字の色は `colors.text` とする\n- 出典: S1 「文字の色は本文の色を使う」\n- 重さ: 直す\n- 確かめる場所: コード\n- 合格の例: `color: #1A1A1C`\n- 違反の例: `color: #333333`\n- トークン: colors.text\n- 番号の由来: 新規\n\n## Typography\n\n## Layout\n\n## Elevation & Depth\n\n## Shapes\n\n## Motion\n\n## Components\n\n## Accessibility\n\n## Sources\n\n- S1: 見本のルール\n"
+   },
+   "標準出力": "{\"機械へ移す\":1,\"変更なし\":1}\n"
+  },
+  {
+   "名": "移したあとの回が 3 回以上で、出ていなければ剪定する",
+   "ファイル": {
+    "r/指摘の回の記録.json": {
+     "回": [
+      {
+       "回の識別": "ui-0000000000000001",
+       "出どころ": "checking-ui-against-design-md",
+       "日時": "2026-12-18T10:00",
+       "元のファイル": null,
+       "指摘": [
+        {
+         "識別": "fileQuote/v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+         "番号": "F001",
+         "単位": "Colors-01",
+         "規則の文": "Colors-01",
+         "重さ": "直す",
+         "ファイル": "src/a.css",
+         "行": 2,
+         "引用": "color: #333333;",
+         "画面の指摘": false,
+         "文": "文"
+        }
+       ]
+      },
+      {
+       "回の識別": "ui-0000000000000004",
+       "出どころ": "checking-ui-against-design-md",
+       "日時": "2026-12-20T00:00",
+       "元のファイル": null,
+       "指摘": []
+      },
+      {
+       "回の識別": "ui-0000000000000005",
+       "出どころ": "checking-ui-against-design-md",
+       "日時": "2026-12-20T01:00",
+       "元のファイル": null,
+       "指摘": []
+      },
+      {
+       "回の識別": "ui-0000000000000006",
+       "出どころ": "checking-ui-against-design-md",
+       "日時": "2026-12-20T02:00",
+       "元のファイル": null,
+       "指摘": []
+      }
+     ]
+    },
+    "r/書き戻しの記録.json": {
+     "記録": [
+      {
+       "識別": "rec-bbbbbbbbbbbbbbbb",
+       "番号": "W001",
+       "単位": "Colors-01",
+       "種類": "移した",
+       "回の識別": "ui-1",
+       "回の日時": "2026-12-19T15:00",
+       "規則の番号": "Colors-01",
+       "写し先": "color",
+       "移した先": "lint",
+       "決めた日": "2026-12-20"
+      }
+     ]
+    },
+    "p/DESIGN.md": "---\nversion: alpha\nname: 見本の画面\ndescription: 架空の画面の見本\ncolors:\n  primary: \"#0017C1\"\n  text: \"#1A1A1C\"\nrounded:\n  sm: 4px\nspacing:\n  md: 16px\ntypography:\n  body-md:\n    fontFamily: Example Sans\n    fontSize: 16px\n---\n\n# 見本の画面 のデザインの決まり\n\n## Overview\n\n見本の画面のための、架空のデザインの決まり。\n\n## Colors\n\n### Colors-01: 本文の文字の色は `colors.text` とする\n- 出典: S1 「文字の色は本文の色を使う」\n- 重さ: 直す\n- 確かめる場所: コード\n- 合格の例: `color: #1A1A1C`\n- 違反の例: `color: #333333`\n- トークン: colors.text\n- 番号の由来: 新規\n\n## Typography\n\n## Layout\n\n## Elevation & Depth\n\n## Shapes\n\n## Motion\n\n## Components\n\n## Accessibility\n\n## Sources\n\n- S1: 見本のルール\n"
+   },
+   "標準出力": "{\"剪定する\":1}\n"
+  },
+  {
+   "名": "移したあとの回が 2 回までは変更なし",
+   "ファイル": {
+    "r/指摘の回の記録.json": {
+     "回": [
+      {
+       "回の識別": "ui-0000000000000001",
+       "出どころ": "checking-ui-against-design-md",
+       "日時": "2026-12-18T10:00",
+       "元のファイル": null,
+       "指摘": [
+        {
+         "識別": "fileQuote/v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+         "番号": "F001",
+         "単位": "Colors-01",
+         "規則の文": "Colors-01",
+         "重さ": "直す",
+         "ファイル": "src/a.css",
+         "行": 2,
+         "引用": "color: #333333;",
+         "画面の指摘": false,
+         "文": "文"
+        }
+       ]
+      },
+      {
+       "回の識別": "ui-0000000000000004",
+       "出どころ": "checking-ui-against-design-md",
+       "日時": "2026-12-20T00:00",
+       "元のファイル": null,
+       "指摘": []
+      },
+      {
+       "回の識別": "ui-0000000000000005",
+       "出どころ": "checking-ui-against-design-md",
+       "日時": "2026-12-20T01:00",
+       "元のファイル": null,
+       "指摘": []
+      }
+     ]
+    },
+    "r/書き戻しの記録.json": {
+     "記録": [
+      {
+       "識別": "rec-bbbbbbbbbbbbbbbb",
+       "番号": "W001",
+       "単位": "Colors-01",
+       "種類": "移した",
+       "回の識別": "ui-1",
+       "回の日時": "2026-12-19T15:00",
+       "規則の番号": "Colors-01",
+       "写し先": "color",
+       "移した先": "lint",
+       "決めた日": "2026-12-20"
+      }
+     ]
+    },
+    "p/DESIGN.md": "---\nversion: alpha\nname: 見本の画面\ndescription: 架空の画面の見本\ncolors:\n  primary: \"#0017C1\"\n  text: \"#1A1A1C\"\nrounded:\n  sm: 4px\nspacing:\n  md: 16px\ntypography:\n  body-md:\n    fontFamily: Example Sans\n    fontSize: 16px\n---\n\n# 見本の画面 のデザインの決まり\n\n## Overview\n\n見本の画面のための、架空のデザインの決まり。\n\n## Colors\n\n### Colors-01: 本文の文字の色は `colors.text` とする\n- 出典: S1 「文字の色は本文の色を使う」\n- 重さ: 直す\n- 確かめる場所: コード\n- 合格の例: `color: #1A1A1C`\n- 違反の例: `color: #333333`\n- トークン: colors.text\n- 番号の由来: 新規\n\n## Typography\n\n## Layout\n\n## Elevation & Depth\n\n## Shapes\n\n## Motion\n\n## Components\n\n## Accessibility\n\n## Sources\n\n- S1: 見本のルール\n"
+   },
+   "標準出力": "{\"変更なし\":1}\n"
+  },
+  {
+   "名": "写し先が inline-style は変更なし",
+   "ファイル": {
+    "r/指摘の回の記録.json": {
+     "回": [
+      {
+       "回の識別": "ui-0000000000000001",
+       "出どころ": "checking-ui-against-design-md",
+       "日時": "2026-12-18T10:00",
+       "元のファイル": null,
+       "指摘": [
+        {
+         "識別": "fileQuote/v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+         "番号": "F001",
+         "単位": "Colors-01",
+         "規則の文": "Colors-01",
+         "重さ": "直す",
+         "ファイル": "src/a.css",
+         "行": 2,
+         "引用": "color: #333333;",
+         "画面の指摘": false,
+         "文": "文"
+        }
+       ]
+      },
+      {
+       "回の識別": "ui-0000000000000004",
+       "出どころ": "checking-ui-against-design-md",
+       "日時": "2026-12-20T00:00",
+       "元のファイル": null,
+       "指摘": []
+      },
+      {
+       "回の識別": "ui-0000000000000005",
+       "出どころ": "checking-ui-against-design-md",
+       "日時": "2026-12-20T01:00",
+       "元のファイル": null,
+       "指摘": []
+      },
+      {
+       "回の識別": "ui-0000000000000006",
+       "出どころ": "checking-ui-against-design-md",
+       "日時": "2026-12-20T02:00",
+       "元のファイル": null,
+       "指摘": []
+      }
+     ]
+    },
+    "r/書き戻しの記録.json": {
+     "記録": [
+      {
+       "識別": "rec-bbbbbbbbbbbbbbbb",
+       "番号": "W001",
+       "単位": "Colors-01",
+       "種類": "移した",
+       "回の識別": "ui-1",
+       "回の日時": "2026-12-19T15:00",
+       "規則の番号": "Colors-01",
+       "写し先": "inline-style",
+       "移した先": "lint",
+       "決めた日": "2026-12-20"
+      }
+     ]
+    },
+    "p/DESIGN.md": "---\nversion: alpha\nname: 見本の画面\ndescription: 架空の画面の見本\ncolors:\n  primary: \"#0017C1\"\n  text: \"#1A1A1C\"\nrounded:\n  sm: 4px\nspacing:\n  md: 16px\ntypography:\n  body-md:\n    fontFamily: Example Sans\n    fontSize: 16px\n---\n\n# 見本の画面 のデザインの決まり\n\n## Overview\n\n見本の画面のための、架空のデザインの決まり。\n\n## Colors\n\n### Colors-01: 本文の文字の色は `colors.text` とする\n- 出典: S1 「文字の色は本文の色を使う」\n- 重さ: 直す\n- 確かめる場所: コード\n- 合格の例: `color: #1A1A1C`\n- 違反の例: `color: #333333`\n- トークン: colors.text\n- 番号の由来: 新規\n\n## Typography\n\n## Layout\n\n## Elevation & Depth\n\n## Shapes\n\n## Motion\n\n## Components\n\n## Accessibility\n\n## Sources\n\n- S1: 見本のルール\n"
+   },
+   "標準出力": "{\"変更なし\":1}\n"
+  },
+  {
+   "名": "移したあとにも出た単位は変更なし",
+   "ファイル": {
+    "r/指摘の回の記録.json": {
+     "回": [
+      {
+       "回の識別": "ui-0000000000000001",
+       "出どころ": "checking-ui-against-design-md",
+       "日時": "2026-12-18T10:00",
+       "元のファイル": null,
+       "指摘": [
+        {
+         "識別": "fileQuote/v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+         "番号": "F001",
+         "単位": "Colors-01",
+         "規則の文": "Colors-01",
+         "重さ": "直す",
+         "ファイル": "src/a.css",
+         "行": 2,
+         "引用": "color: #333333;",
+         "画面の指摘": false,
+         "文": "文"
+        }
+       ]
+      },
+      {
+       "回の識別": "ui-0000000000000004",
+       "出どころ": "checking-ui-against-design-md",
+       "日時": "2026-12-20T00:00",
+       "元のファイル": null,
+       "指摘": []
+      },
+      {
+       "回の識別": "ui-0000000000000005",
+       "出どころ": "checking-ui-against-design-md",
+       "日時": "2026-12-20T01:00",
+       "元のファイル": null,
+       "指摘": []
+      },
+      {
+       "回の識別": "ui-0000000000000006",
+       "出どころ": "checking-ui-against-design-md",
+       "日時": "2026-12-20T02:00",
+       "元のファイル": null,
+       "指摘": []
+      },
+      {
+       "回の識別": "ui-0000000000000009",
+       "出どころ": "checking-ui-against-design-md",
+       "日時": "2026-12-20T09:00",
+       "元のファイル": null,
+       "指摘": [
+        {
+         "識別": "fileQuote/v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+         "番号": "F001",
+         "単位": "Colors-01",
+         "規則の文": "Colors-01",
+         "重さ": "直す",
+         "ファイル": "src/a.css",
+         "行": 2,
+         "引用": "color: #333333;",
+         "画面の指摘": false,
+         "文": "文"
+        }
+       ]
+      }
+     ]
+    },
+    "r/書き戻しの記録.json": {
+     "記録": [
+      {
+       "識別": "rec-bbbbbbbbbbbbbbbb",
+       "番号": "W001",
+       "単位": "Colors-01",
+       "種類": "移した",
+       "回の識別": "ui-1",
+       "回の日時": "2026-12-19T15:00",
+       "規則の番号": "Colors-01",
+       "写し先": "color",
+       "移した先": "lint",
+       "決めた日": "2026-12-20"
+      }
+     ]
+    },
+    "p/DESIGN.md": "---\nversion: alpha\nname: 見本の画面\ndescription: 架空の画面の見本\ncolors:\n  primary: \"#0017C1\"\n  text: \"#1A1A1C\"\nrounded:\n  sm: 4px\nspacing:\n  md: 16px\ntypography:\n  body-md:\n    fontFamily: Example Sans\n    fontSize: 16px\n---\n\n# 見本の画面 のデザインの決まり\n\n## Overview\n\n見本の画面のための、架空のデザインの決まり。\n\n## Colors\n\n### Colors-01: 本文の文字の色は `colors.text` とする\n- 出典: S1 「文字の色は本文の色を使う」\n- 重さ: 直す\n- 確かめる場所: コード\n- 合格の例: `color: #1A1A1C`\n- 違反の例: `color: #333333`\n- トークン: colors.text\n- 番号の由来: 新規\n\n## Typography\n\n## Layout\n\n## Elevation & Depth\n\n## Shapes\n\n## Motion\n\n## Components\n\n## Accessibility\n\n## Sources\n\n- S1: 見本のルール\n"
+   },
+   "標準出力": "{\"変更なし\":1}\n"
+  },
+  {
+   "名": "剪定したあとにまた出た単位は書き戻す。剪定済みの規則を指す単位でも止まらない",
+   "ファイル": {
+    "r/指摘の回の記録.json": {
+     "回": [
+      {
+       "回の識別": "ui-0000000000000001",
+       "出どころ": "checking-ui-against-design-md",
+       "日時": "2026-12-18T10:00",
+       "元のファイル": null,
+       "指摘": [
+        {
+         "識別": "fileQuote/v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+         "番号": "F001",
+         "単位": "Colors-01",
+         "規則の文": "Colors-01",
+         "重さ": "直す",
+         "ファイル": "src/a.css",
+         "行": 2,
+         "引用": "color: #333333;",
+         "画面の指摘": false,
+         "文": "文"
+        }
+       ]
+      },
+      {
+       "回の識別": "ui-0000000000000008",
+       "出どころ": "checking-ui-against-design-md",
+       "日時": "2026-12-20T12:00",
+       "元のファイル": null,
+       "指摘": [
+        {
+         "識別": "fileQuote/v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+         "番号": "F001",
+         "単位": "Colors-01",
+         "規則の文": "Colors-01",
+         "重さ": "直す",
+         "ファイル": "src/a.css",
+         "行": 2,
+         "引用": "color: #333333;",
+         "画面の指摘": false,
+         "文": "文"
+        }
+       ]
+      }
+     ]
+    },
+    "r/書き戻しの記録.json": {
+     "記録": [
+      {
+       "識別": "rec-bbbbbbbbbbbbbbbb",
+       "番号": "W001",
+       "単位": "Colors-01",
+       "種類": "剪定した",
+       "回の識別": "ui-1",
+       "回の日時": "2026-12-20T11:00",
+       "規則の番号": "Colors-01",
+       "写し先": "color",
+       "移した先": "lint",
+       "決めた日": "2026-12-20"
+      }
+     ]
+    },
+    "p/DESIGN.md": "---\nversion: alpha\nname: 見本の画面\ndescription: 架空の画面の見本\ncolors:\n  primary: \"#0017C1\"\n  text: \"#1A1A1C\"\nrounded:\n  sm: 4px\nspacing:\n  md: 16px\ntypography:\n  body-md:\n    fontFamily: Example Sans\n    fontSize: 16px\n---\n\n# 見本の画面 のデザインの決まり\n\n## Overview\n\n見本の画面のための、架空のデザインの決まり。\n\n## Colors\n\n### Colors-01: (消した規則)\n\n## Typography\n\n## Layout\n\n## Elevation & Depth\n\n## Shapes\n\n## Motion\n\n## Components\n\n## Accessibility\n\n## Sources\n\n- S1: 見本のルール\n"
+   },
+   "標準出力": "{\"書き戻す\":1}\n"
+  },
+  {
+   "名": "規則の番号の形の単位で、DESIGN.md に生きた規則がなければ止まる",
+   "ファイル": {
+    "r/指摘の回の記録.json": {
+     "回": [
+      {
+       "回の識別": "ui-0000000000000001",
+       "出どころ": "checking-ui-against-design-md",
+       "日時": "2026-12-18T10:00",
+       "元のファイル": null,
+       "指摘": [
+        {
+         "識別": "fileQuote/v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+         "番号": "F001",
+         "単位": "Colors-09",
+         "規則の文": "Colors-09",
+         "重さ": "直す",
+         "ファイル": "src/a.css",
+         "行": 2,
+         "引用": "color: #333333;",
+         "画面の指摘": false,
+         "文": "文"
+        }
+       ]
+      }
+     ]
+    },
+    "p/DESIGN.md": "---\nversion: alpha\nname: 見本の画面\ndescription: 架空の画面の見本\ncolors:\n  primary: \"#0017C1\"\n  text: \"#1A1A1C\"\nrounded:\n  sm: 4px\nspacing:\n  md: 16px\ntypography:\n  body-md:\n    fontFamily: Example Sans\n    fontSize: 16px\n---\n\n# 見本の画面 のデザインの決まり\n\n## Overview\n\n見本の画面のための、架空のデザインの決まり。\n\n## Colors\n\n### Colors-01: 本文の文字の色は `colors.text` とする\n- 出典: S1 「文字の色は本文の色を使う」\n- 重さ: 直す\n- 確かめる場所: コード\n- 合格の例: `color: #1A1A1C`\n- 違反の例: `color: #333333`\n- トークン: colors.text\n- 番号の由来: 新規\n\n## Typography\n\n## Layout\n\n## Elevation & Depth\n\n## Shapes\n\n## Motion\n\n## Components\n\n## Accessibility\n\n## Sources\n\n- S1: 見本のルール\n"
+   },
+   "終了": 1,
+   "出る": [
+    "DESIGN.md に生きた規則がない"
+   ],
+   "書く": {
+    "s/仕分け結果.json": null
+   }
+  },
+  {
+   "名": "引数が足りないときは、終了コード 2 で直し方を出す",
+   "引数": [
+    "決まり/classify-repeats.sql",
+    "--事実",
+    "common.mjs",
+    "プロジェクト:=x"
+   ],
+   "終了": 2,
+   "出る": [
+    "ユーザーが次にすること:"
+   ]
+  },
+  {
+   "名": "指摘の回の記録がないときは、終了コード 2",
+   "ファイル": {
+    "p/DESIGN.md": "---\nversion: alpha\nname: 見本の画面\ndescription: 架空の画面の見本\ncolors:\n  primary: \"#0017C1\"\n  text: \"#1A1A1C\"\nrounded:\n  sm: 4px\nspacing:\n  md: 16px\ntypography:\n  body-md:\n    fontFamily: Example Sans\n    fontSize: 16px\n---\n\n# 見本の画面 のデザインの決まり\n\n## Overview\n\n見本の画面のための、架空のデザインの決まり。\n\n## Colors\n\n### Colors-01: 本文の文字の色は `colors.text` とする\n- 出典: S1 「文字の色は本文の色を使う」\n- 重さ: 直す\n- 確かめる場所: コード\n- 合格の例: `color: #1A1A1C`\n- 違反の例: `color: #333333`\n- トークン: colors.text\n- 番号の由来: 新規\n\n## Typography\n\n## Layout\n\n## Elevation & Depth\n\n## Shapes\n\n## Motion\n\n## Components\n\n## Accessibility\n\n## Sources\n\n- S1: 見本のルール\n"
+   },
+   "終了": 2,
+   "出る": [
+    "指摘の回の記録.json を確かめられない"
+   ]
+  },
+  {
+   "名": "指摘の回の記録が形に合わないときは、終了コード 1",
+   "ファイル": {
+    "r/指摘の回の記録.json": {
+     "回": 1
+    },
+    "p/DESIGN.md": "---\nversion: alpha\nname: 見本の画面\ndescription: 架空の画面の見本\ncolors:\n  primary: \"#0017C1\"\n  text: \"#1A1A1C\"\nrounded:\n  sm: 4px\nspacing:\n  md: 16px\ntypography:\n  body-md:\n    fontFamily: Example Sans\n    fontSize: 16px\n---\n\n# 見本の画面 のデザインの決まり\n\n## Overview\n\n見本の画面のための、架空のデザインの決まり。\n\n## Colors\n\n### Colors-01: 本文の文字の色は `colors.text` とする\n- 出典: S1 「文字の色は本文の色を使う」\n- 重さ: 直す\n- 確かめる場所: コード\n- 合格の例: `color: #1A1A1C`\n- 違反の例: `color: #333333`\n- トークン: colors.text\n- 番号の由来: 新規\n\n## Typography\n\n## Layout\n\n## Elevation & Depth\n\n## Shapes\n\n## Motion\n\n## Components\n\n## Accessibility\n\n## Sources\n\n- S1: 見本のルール\n"
+   },
+   "終了": 1,
+   "出る": [
+    "形「指摘の回の記録」に合わない",
+    "直し方"
+   ]
+  },
+  {
+   "名": "回数の指定が正の整数でないときは、終了コード 2",
+   "ファイル": {
+    "r/指摘の回の記録.json": {
+     "回": [
+      {
+       "回の識別": "ui-0000000000000001",
+       "出どころ": "checking-ui-against-design-md",
+       "日時": "2026-12-18T10:00",
+       "元のファイル": null,
+       "指摘": [
+        {
+         "識別": "fileQuote/v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+         "番号": "F001",
+         "単位": "Colors-01",
+         "規則の文": "Colors-01",
+         "重さ": "直す",
+         "ファイル": "src/a.css",
+         "行": 2,
+         "引用": "color: #333333;",
+         "画面の指摘": false,
+         "文": "文"
+        }
+       ]
+      }
+     ]
+    },
+    "p/DESIGN.md": "---\nversion: alpha\nname: 見本の画面\ndescription: 架空の画面の見本\ncolors:\n  primary: \"#0017C1\"\n  text: \"#1A1A1C\"\nrounded:\n  sm: 4px\nspacing:\n  md: 16px\ntypography:\n  body-md:\n    fontFamily: Example Sans\n    fontSize: 16px\n---\n\n# 見本の画面 のデザインの決まり\n\n## Overview\n\n見本の画面のための、架空のデザインの決まり。\n\n## Colors\n\n### Colors-01: 本文の文字の色は `colors.text` とする\n- 出典: S1 「文字の色は本文の色を使う」\n- 重さ: 直す\n- 確かめる場所: コード\n- 合格の例: `color: #1A1A1C`\n- 違反の例: `color: #333333`\n- トークン: colors.text\n- 番号の由来: 新規\n\n## Typography\n\n## Layout\n\n## Elevation & Depth\n\n## Shapes\n\n## Motion\n\n## Components\n\n## Accessibility\n\n## Sources\n\n- S1: 見本のルール\n"
+   },
+   "引数": [
+    "決まり/classify-repeats.sql",
+    "--事実",
+    "common.mjs",
+    "プロジェクト:=<一時>/p",
+    "記録の置き場:=<一時>/r",
+    "出力:=<一時>/s/仕分け結果.json",
+    "剪定の回数:=0"
+   ],
+   "終了": 2,
+   "出る": [
+    "--剪定の回数 の値 0 が正の整数でない"
+   ]
+  }
+ ]
+}

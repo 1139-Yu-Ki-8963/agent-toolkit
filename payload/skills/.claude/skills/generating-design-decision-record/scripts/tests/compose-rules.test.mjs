@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // 目的: 食い違う 2 つの文を持つ架空のルールの文書で、選ぶ画面の先頭に組が出て選ばないと文を作れないこと、compose-rules.mjs が採らなかった文を理由と一緒に残すこと、外れたときに保存した選択が次の画面の初めの選択に残ることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の compose-rules.mjs、build-choices.mjs、classify-sentences.mjs、make-sample.mjs
+// 読むもの: 1 つ上の compose-rules.mjs、build-choices.mjs、決まり/classify-sentences.sql、make-sample.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -15,9 +16,12 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { writeFixture, proposedSelection, readRuleDocuments, composeRules, saveProposed } from '../make-sample.mjs';
 import { build } from '../build-choices.mjs';
-import { run as classify } from '../classify-sentences.mjs';
 import { canonical, fnv } from '../choices.mjs';
 import ruleDocument from '../read-rule-document.js';
+
+// 決まり/順に動かす.json の行 read-rule-documents の 決まり/classify-sentences.sql の手と同じ引数で、文の振り分けの決まりを流す
+const STEP = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '決まり/順に動かす.json'), 'utf8'))['read-rule-documents'].件ごと.動かす.find(([, a]) => a[0] === '決まり/classify-sentences.sql');
+const classifyRun = (tmp, n) => spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), '..', STEP[0]), ...STEP[1].map((a) => a.replaceAll('{{tmp}}', tmp).replaceAll('{{番号}}', String(n)))], { encoding: 'utf8' });
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', 'compose-rules.mjs');
@@ -33,7 +37,7 @@ function setup() {
   const md = path.join(D, 'a.md');
   fs.writeFileSync(md, '本文の色は青にすること。\n本文の色は赤にすること。\n');
   fs.writeFileSync(path.join(tmp, 'rule-1.json'), JSON.stringify(ruleDocument.read([md], 'a')));
-  classify(tmp, 1);
+  assert.equal(classifyRun(tmp, 1).status, 0);
   fs.writeFileSync(path.join(tmp, '食い違い.json'), JSON.stringify({ 組: [{ 文: ['1:1', '1:2'], 答え: 'はい', 理由: '本文の色が違う' }] }));
   return { project, tmp, result };
 }
@@ -113,7 +117,7 @@ test('表で決まらなかった文は、後ろにあっても文の一覧の�
   fs.mkdirSync(result);
   fs.writeFileSync(path.join(D, 'first', 'b.md'), '本文の色は青にすること。\n1 つにすること。\n');
   fs.writeFileSync(path.join(tmp, 'rule-1.json'), JSON.stringify(ruleDocument.read([path.join(D, 'first', 'b.md')], 'b')));
-  classify(tmp, 1);
+  assert.equal(classifyRun(tmp, 1).status, 0);
   build(project, tmp, result);
   const html = fs.readFileSync(path.join(result, '決定の選択.html'), 'utf8');
   assert.match(html.slice(html.indexOf('id="sentences"')), /^[^<]*<\/h2><ul><li class="so-card undecided" data-sentence="1:2"/);
@@ -142,6 +146,6 @@ test('食い違う組で外した文は、決定の記録の「入れなかっ�
   const excluded = JSON.parse(fs.readFileSync(record, 'utf8')).入れなかった決まり.find((x) => x.文 === '本文の文字の色は、黒を使用すること。');
   assert.equal(excluded.入れなかった理由, '食い違う決まりで、人が「本文の文字の色は、Ink-900 を使用すること。」を採った(食い違い: 色が「黒」と違う(本文))');
   assert.ok(Number.isInteger(excluded.行));
-  const checked = node('check-decision-record.mjs', record, '--result', result, '--tmp', tmp);
+  const checked = node('../../共通/scripts/shared/書き出す.mjs', '決まり/check-decision-record.sql', `記録:=${record}`, `結果:=${result}`, `一時:=${tmp}`);
   assert.equal(checked.status, 0, checked.stderr);
 });

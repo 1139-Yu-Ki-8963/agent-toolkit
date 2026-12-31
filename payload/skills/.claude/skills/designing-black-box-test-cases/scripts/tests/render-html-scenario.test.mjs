@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// 目的: render-html.js が、トップの欄 シナリオのファイル を持つ JSON(結合と総合)にだけ、一覧の列「シナリオ」と、シナリオで絞り込む選択と、上の帯の「テストベース: <シナリオのファイル>(シナリオ <件数> 件)」と、シナリオの HTML を開くリンクを書くことと、シナリオのページを書かないことと、単体の JSON の HTML にこれらを書かないことと、どの HTML にも単体・結合・総合の切り替えがないことと、幅 1280px と 375px の確かめ(check-html.js)と見た目の確かめを通ることを確かめる
+// 目的: render-html.js が、トップの欄 シナリオのファイル を持つ JSON(結合と総合)にだけ、一覧の列「シナリオ」と、シナリオで絞り込む選択と、上の帯の「テストベース: <シナリオのファイル>(シナリオ <件数> 件)」と、シナリオの HTML を開くリンクを書くことと、シナリオのページを書かないことと、単体の JSON の HTML にこれらを書かないことと、どの HTML にも単体・結合・総合の切り替えがないことと、幅 1280px と 375px の確かめ(仕様書の確かめ)と見た目の確かめを通ることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: ../render-html.js、../check-html.js、./scenario-fixtures.js、./visual-check.mjs、見本の JSON/*.json
+// 読むもの: ../render-html.js、../決まり/仕様書の確かめ.sql、../仕様書をブラウザで測る.js、./scenario-fixtures.js、./visual-check.mjs、見本の JSON/*.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)
 // 終了コード: 0 はすべて合格か、ブラウザを起動できないので飛ばした(飛ばしたことは標準出力に「飛ばした」と出す)。0 でないときは不合格がある
 // 流し方: node --test scripts/tests/render-html-scenario.test.mjs(ブラウザの起動はサンドボックスの外で行う。NODE_PATH に playwright の置き場を入れる)
+import '../../../共通/scripts/tests/テストの準備.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -16,6 +17,7 @@ import { spawnSync } from 'node:child_process';
 import { auditFile, launch, loadPlaywright } from './visual-check.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+const 確かめ = createRequire(import.meta.url)('./仕様書の確かめの呼び方.js');
 const skill = path.join(here, '..', '..');
 const require = createRequire(import.meta.url);
 const { scenarioJson, withCases } = require('./scenario-fixtures.js');
@@ -36,7 +38,7 @@ const render = (name, J, withScenario = true) => {
   fs.writeFileSync(j, JSON.stringify(J));
   if (withScenario && J.シナリオのファイル) fs.writeFileSync(path.join(dir, J.シナリオのファイル), JSON.stringify(scenarioJson(J.工程)));
   const out = path.join(dir, `テスト仕様書-${J.工程}.html`);
-  const r = spawnSync(process.execPath, [path.join(skill, 'scripts', 'render-html.js'), j, out], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [path.join(skill, 'scripts', '../../共通/scripts/shared/HTMLを作る.mjs'), path.join(skill, 'scripts', 'shared/テスト仕様書/画面.json'), j, out], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   return { html: fs.readFileSync(out, 'utf8'), json: j, out };
 };
@@ -86,9 +88,9 @@ test('シナリオのファイルを持たない JSON(単体の見本)の HTML �
 });
 
 for (const [stage, label] of [['結合', '結合のシナリオを元にしたテストケース'], ['総合', '総合のシナリオを元にしたテストケース']]) {
-  test(`${label}の JSON: check-html.js が、幅 1280px と 375px で問題 0 件(シナリオの選択が行を絞ることを含む)`, { skip }, () => {
+  test(`${label}の JSON: 仕様書の確かめ が、幅 1280px と 375px で問題 0 件(シナリオの選択が行を絞ることを含む)`, { skip }, () => {
     const { json, out } = render('chk-' + stage, withCases(stage));
-    const r = spawnSync(process.execPath, [path.join(skill, 'scripts', 'check-html.js'), json, out], { encoding: 'utf8' });
+    const r = spawnSync(process.execPath, 確かめ(json, out), { encoding: 'utf8' });
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.match(r.stdout, /問題なし/);
   });

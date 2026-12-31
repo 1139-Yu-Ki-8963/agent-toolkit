@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "ずれの候補の一覧.json の形。build-candidates.mjs が一時フォルダに書き、make-judge-prompt.mjs、settle-judgement.mjs、check-places.mjs、write-outputs.mjs が読む",
+  "title": "ずれの候補の一覧.json の形。build-candidates.mjs が一時フォルダに書き、決まり/settle-judgement.sql、直す場所の確かめ.sql、write-outputs.mjs が読む",
   "type": "object",
   "additionalProperties": false,
   "required": [

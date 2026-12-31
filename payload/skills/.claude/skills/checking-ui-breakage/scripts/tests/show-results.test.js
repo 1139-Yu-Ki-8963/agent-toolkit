@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// 目的: show-results.js のテスト。作る範囲が「すべての流れ」のときに崩れの一覧を出し、準備の一式が前の形のときに新しい形へ移す手順の塊を追加し、一時フォルダに adapter-unasked.txt があるときに準備情報にアダプタの記録を追加する方法の塊を追加し、作る範囲が短く準備の一式が前の形でないときは何も出さず、入力を読めないときは標準エラーの「理由: 」「ユーザーが次にすること: 」の 2 行と終了コード 2 になることを、架空の値で確かめる。
+// 目的: 決まり 決まり/show-results.sql のテスト。作る範囲が「すべての流れ」のときに崩れの一覧を出し、準備の一式が前の形のときに新しい形へ移す手順の塊を追加し、一時フォルダに adapter-unasked.txt があるときに準備情報にアダプタの記録を追加する方法の塊を追加し、作る範囲が短く準備の一式が前の形でないときは何も出さず、入力を読めないときは標準エラーの「理由: 」「ユーザーが次にすること: 」の 2 行と終了コード 2 になることを、架空の値で確かめる。
 // 引数: なし(node で直接実行する)
-// 読むもの: scripts/show-results.js
+// 読むもの: ../共通/scripts/shared/書き出す.mjs と scripts/決まり/show-results.sql
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
@@ -12,7 +13,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const test = require('node:test');
 
-const SCRIPT = path.join(__dirname, '..', 'show-results.js');
+const SCRIPT = path.join(__dirname, '..', '../../共通/scripts/shared', '書き出す.mjs');
 const LINE = '書いた: /x/report.html(直すところ 11 件、決めてほしいこと 2 件、問題がなかった値 6 件)';
 
 function setup(input) {
@@ -25,7 +26,7 @@ function setup(input) {
   fs.writeFileSync(path.join(tmp, 'report-line.txt'), LINE + '\n');
   return tmp;
 }
-const run = (tmp) => spawnSync(process.execPath, [SCRIPT, '--tmp', tmp], { encoding: 'utf8' });
+const run = (tmp) => spawnSync(process.execPath, [SCRIPT, '決まり/show-results.sql', 'tmp:=' + tmp], { encoding: 'utf8' });
 
 test('すべての流れのときは崩れの一覧だけを出し、準備の一式が前の形のときは移す手順の塊を後ろに追加する', () => {
   const tmp = setup({});
@@ -74,7 +75,7 @@ test('report-line.txt がないすべての流れと、引数の誤りは、標�
     const r = run(tmp);
     assert.equal(r.status, 2);
     assert.match(r.stderr, /^理由: 崩れの一覧の文面を作れない\(.*\)。\nユーザーが次にすること: 標準エラーの理由を確かめてから、もう一度実行する。\n$/);
-    const bad = spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8' });
+    const bad = spawnSync(process.execPath, [SCRIPT, '決まり/show-results.sql'], { encoding: 'utf8' });
     assert.equal(bad.status, 2);
     assert.match(bad.stderr, /^理由: 引数が/);
   } finally {

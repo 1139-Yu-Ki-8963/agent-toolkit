@@ -4,6 +4,7 @@
 // 読むもの: ./violations-sample/index.html、../run-axe.mjs、../decide-inputs.mjs、../../.tools/node_modules の playwright と chromium。これらが読む references/ と assets/ の形のファイルと部品、.tools/ の Ajv 一式を含む
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -12,7 +13,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { browsersFolder, launchError } from '../run-axe.mjs';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const skill = path.join(here, '..', '..');
@@ -68,23 +69,24 @@ test('開けない画面があるときは、終了コード 6 で、理由を r
   }
 });
 
-test('ブラウザの起動の失敗は、本体がないと 7、OS が操作を拒むと 5、ほかは 7 に分ける', () => {
-  assert.equal(launchError('x', false).code, 7);
+test('ブラウザの起動の失敗は、本体がないと 127、OS が操作を拒むと 5、ほかは 126 に分ける', () => {
+  assert.equal(launchError('x', false).code, 127);
   const denied = launchError('browserType.launch: Target page, context or browser has been closed\nBrowser logs:\n<launching> --no-sandbox\n[err] bootstrap_check_in org.chromium.Chromium: Permission denied (1100)', true);
   assert.equal(denied.code, 5);
   assert.match(denied.message, /bootstrap_check_in/);
   const broken = launchError('browserType.launch: Failed\n<launching> --no-sandbox\nerror while loading shared libraries: libnss3.so', true, '/cache/ms-playwright');
-  assert.equal(broken.code, 7);
-  assert.ok(broken.next.startsWith('/cache/ms-playwright の、名前が chromium で始まるフォルダを消してから'));
+  assert.equal(broken.code, 126);
+  assert.match(broken.message, /libnss3|browserType\.launch: Failed/);
+  assert.equal(broken.next, '理由の行が示す原因を除いてから、もう一度依頼する');
   assert.equal(browsersFolder('/cache/ms-playwright/chromium-1200/chrome-mac/Chromium.app/Contents/MacOS/Chromium'), '/cache/ms-playwright');
 });
 
-test('ツールのフォルダに playwright がないときは、終了コード 7 と「理由: 」で止まる', { skip: AJV_SKIP }, () => {
+test('ツールのフォルダに playwright がないときは、終了コード 127 と「理由: 」で止まる', { skip: AJV_SKIP }, () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'run-axe-tools-'));
   try {
     prepare(tmp, ['http://localhost/'], ['--tools', path.join(tmp, 'tools')]);
     const r = spawnSync(process.execPath, [runAxe, '--tmp', tmp], { encoding: 'utf8' });
-    assert.equal(r.status, 7);
+    assert.equal(r.status, 127);
     assert.match(r.stderr, /理由: /);
     assert.ok(!fs.existsSync(path.join(tmp, 'raw.json')));
   } finally {

@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "書いたファイルの記録.json の形。write-outputs.mjs が一時フォルダに書き、check-written.mjs と show-summary.mjs が読む",
+  "title": "書いたファイルの記録.json の形。write-outputs.mjs が一時フォルダに書き、決まり/check-written.sql と 決まり/show-summary.sql が読む",
   "type": "object",
   "additionalProperties": false,
   "required": [

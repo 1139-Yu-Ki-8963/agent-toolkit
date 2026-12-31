@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "選んだ指摘.json の形",
-  "description": "select-breaks.mjs が書き、build-fix-plan.mjs、append-skipped-breaks.mjs、show-break-report.mjs が読む。",
+  "description": "決まり/e2eを動かす.json の行 select-breaks が書き、直しを書く.mjs(案)、直しを書く.mjs(直さない)、直しを書く.mjs(報告) が読む。",
   "type": "object",
   "additionalProperties": false,
   "required": [

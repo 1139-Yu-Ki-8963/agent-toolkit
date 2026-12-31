@@ -1,21 +1,26 @@
 #!/usr/bin/env node
-// 目的: write-test-case-place.mjs が、元のテストケースの JSON の形を check-test-cases-json.js で確かめ、外れがないときだけ場所の JSON を書くことを確かめる
+// 目的: test-data.mjs の place が、元のテストケースの JSON の形を shared/テストケース.sql で確かめ、外れがないときだけ場所の JSON を書くことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の write-test-case-place.mjs
+// 読むもの: このテストの 1 つ上の test-data.mjs の place
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { validCases } from './fixtures-json.mjs';
-import { validatePlace } from '../check-setup-json.mjs';
+import { judgeSync, valueErrors } from '../../../共通/scripts/shared/確かめる.mjs';
+const validatePlace = (o) => [
+  ...valueErrors(fileURLToPath(new URL(`../../references/${encodeURIComponent('テストケースの場所')}.schema.json`, import.meta.url)), o),
+  ...judgeSync({ rules: fileURLToPath(new URL('../../references/準備の3つのJSON.sql', import.meta.url)), inputs: { 中身: { 中身: o } } }).問題.map((p) => `${p.場所}: ${p.理由}`),
+];
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'write-test-case-place.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'test-data.mjs');
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'place-test-')));
 const failures = [];
 const check = (name, ok) => { if (!ok) failures.push(name); };
-const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+const run = (...a) => spawnSync(process.execPath, [script, 'place', ...a], { encoding: 'utf8' });
 const write = (p, obj) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2)); return p; };
 // 例 1(結合、注文の一覧と詳細。元の JSON は docs/ の下でアプリの外): TC-001 の前提条件は前の行の ID を指し、TC-002 は「A か B」の呼び名と先に行うテストケース TC-001 を持つ
 const table1 = '| ID | 前提条件 | つながる前の行 | 準備 | 手順 | 期待結果 |\n|---|---|---|---|---|---|\n'
@@ -56,7 +61,7 @@ try {
   // 前提条件が前の行を指す行だけを、提案で出すことを確かめるため
   check('前提条件が前の行を指す行は違反にせず提案で出す', /提案: TC-001: 前提条件が前の行を指している/.test(r.stdout + run(srcPath, e2e1).stdout) && !/提案: TC-002/.test(run(srcPath, e2e1).stdout));
   // 相対のパスで渡しても、場所の JSON は絶対パスを持つ。
-  r = spawnSync(process.execPath, [script, path.join('docs', 'テスト', 'テストケース-結合.json'), path.join('my-web-app', 'e2e')], { encoding: 'utf8', cwd: tmp });
+  r = spawnSync(process.execPath, [script, 'place', path.join('docs', 'テスト', 'テストケース-結合.json'), path.join('my-web-app', 'e2e')], { encoding: 'utf8', cwd: tmp });
   check('相対のパスで渡しても、絶対パスを書く', r.status === 0 && JSON.parse(fs.readFileSync(place1, 'utf8'))['テストケースの JSON'] === srcPath);
   const app2 = path.join(tmp, 'library-app');
   const src2Path = write(path.join(app2, 'テスト', 'テストケース-単体.json'), src2);

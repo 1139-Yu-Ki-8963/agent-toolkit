@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: assemble-part.mjs が、置き場から部分 1 を、行の表から束の部分を、シナリオの案と覆うべきものと指摘からまとめの部分を作り、覆うべきものの key にない key を終了コード 1 で止めることを確かめる。
+// 目的: 決まり/assemble-part.sql が、置き場から部分 1 を、行の表から束の部分を、シナリオの案と覆うべきものと指摘からまとめの部分を作り、覆うべきものの key にない key を終了コード 1 で止めることを確かめる。
 // 引数: なし(node --test で実行する)
-// 読むもの: ../assemble-part.mjs、受注の見本/部分-結合.json
+// 読むもの: ../決まり/assemble-part.sql、../shared/書き出す.mjs、受注の見本/部分-結合.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -11,15 +12,23 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const script = path.join(here, '..', 'assemble-part.mjs');
+const shared = path.join(here, '..', 'shared');
+const schema = path.join(here, '..', '..', 'references', '部分の形.schema.json');
 const part = JSON.parse(fs.readFileSync(path.join(here, '受注の見本', '部分-結合.json'), 'utf8'));
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'assemble-part-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const put = (name, obj) => fs.writeFileSync(path.join(tmp, name), JSON.stringify(obj));
-const run = (n) => spawnSync(process.execPath, [script, tmp, String(n)], { encoding: 'utf8' });
+const node = (...a) => spawnSync(process.execPath, a, { encoding: 'utf8' });
+// SKILL.md の step と同じく、書いたあとに形を確かめる
+const run = (n) => {
+  const r = node(path.join(shared, '書き出す.mjs'), '決まり/assemble-part.sql', `一時:=${tmp}`, `番号:=${n}`);
+  if (r.status !== 0) return r;
+  const c = node(path.join(shared, '確かめる.mjs'), '形', schema, r.stdout.trim());
+  return c.status === 0 ? r : { status: c.status, stdout: r.stdout, stderr: c.stdout + c.stderr };
+};
 
 const places = { 入力の定義: part['入力の定義'], パスの中の値: part['パスの中の値'], 確定した置き場: part['確定した置き場'], テストの決めごと: part['テストの決めごと'], 見つからない資料: [], 読んだファイル: part['読んだ範囲']['ファイル'], 情報の項目の対応: [], 情報の項目の指摘: [] };
 test('部分 1 は、置き場.json の欄と、確定した置き場の見出しを範囲にした見出しの分け方を持つ', { skip: AJV_SKIP }, () => {
@@ -74,7 +83,7 @@ test('シナリオの案が数える流れと 1 対 1 で合わないとき、�
 });
 test('結果のファイルがないとき終了コード 1、引数の誤りは終了コード 2', { skip: AJV_SKIP }, () => {
   assert.equal(run(9).status, 1);
-  assert.equal(spawnSync(process.execPath, [script], { encoding: 'utf8' }).status, 2);
+  assert.equal(node(path.join(shared, '書き出す.mjs'), '決まり/assemble-part.sql').status, 2);
 });
 
 test('部分の JSON が形のファイルに合わないとき(担い手が空)、終了コード 1 と欄の場所を返す', { skip: AJV_SKIP }, () => {
@@ -83,5 +92,5 @@ test('部分の JSON が形のファイルに合わないとき(担い手が空)
   putSummary(bad, cov());
   const r = run(3);
   assert.equal(r.status, 1);
-  assert.ok(r.stderr.includes('部分の形.schema.json') && r.stderr.includes('/シナリオ/0/担い手'), r.stderr);
+  assert.ok(r.stderr.includes('/シナリオ/0/担い手'), r.stderr);
 });

@@ -1,19 +1,20 @@
 #!/usr/bin/env node
-// 目的: build-site.mjs が、変換の下書きのフォルダに決めたファイルを書き、失敗の原因ごとに決めた終了コードと 2 行の文を出し、取得先を必ず消すかを、偽の git と偽の hugo で確かめる。assets/ の設定ファイルの型が、共通の CSS と、明るい表示と暗い表示の切り替えの JS の写しを、印の間に持ち、決めた字下げと末尾の改行を持つかも確かめる
+// 目的: site.mjs の build が、変換の下書きのフォルダに決めたファイルを書き、失敗の原因ごとに決めた終了コードと 2 行の文を出し、取得先を必ず消すかを、偽の git と偽の hugo で確かめる。assets/ の設定ファイルの型が、共通の CSS と、明るい表示と暗い表示の切り替えの JS の写しを、印の間に持ち、決めた字下げと末尾の改行を持つかも確かめる
 // 引数: なし
 // 読むもの: assets/ の hugo.toml、theme-sekkei.css、start.html、custom-header.html
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格(Windows では、偽のコマンドを置けないので、コマンドを使わない確かめだけを行う)。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { settingText } from '../build-site.mjs';
+import { settingText } from '../site.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const script = path.join(here, '..', 'build-site.mjs');
+const script = path.join(here, '..', 'site.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'build-site-'));
 const fake = (file, body) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -57,7 +58,7 @@ try {
       fake(path.join(bin, 'git'), git);
       if (body === null) fs.rmSync(hugo, { force: true });
       else fake(hugo, body);
-      const r = spawnSync(process.execPath, [file, from, out, title, tools], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, TMPDIR: work } });
+      const r = spawnSync(process.execPath, [file, 'build', from, out, title, tools], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, TMPDIR: work } });
       assert.deepEqual(fs.readdirSync(work), [], '取得先が一時フォルダに残らない');
       return { ...r, out };
     };
@@ -96,15 +97,28 @@ try {
     stops(run({ from: path.join(tmp, 'none.md') }), 9, 'md のコピーが失敗した。', `${path.join(tmp, 'none.md')} を読めるかと`);
     stops(run({ body: "console.error('ERROR 1 つ目');console.log('ERROR 2 つ目');process.exit(1)" }), 10, 'HTML の生成が失敗した。ERROR 2 つ目、ERROR 1 つ目。', 'md 側を直してから');
     stops(run({ body: 'process.exit(1)' }), 10, 'HTML の生成が失敗した。hugo の終了コードが 0 でなかった。', 'md 側を直してから');
-    stops(run({ body: null }), 10, 'HTML の生成が失敗した。hugo を実行できない(', `${tools} を消してから`);
+    // hugo-extended のファイルがないときは、入れてよいかを聞く step へ進む 127 で終わり、入れたあとに同じ出力先で実行し直せる。
+    for (const missing of [hugo, cli]) {
+      const kept = fs.readFileSync(missing);
+      const out = path.join(tmp, `out-missing-${path.basename(missing)}`);
+      if (missing === cli) fs.rmSync(cli);
+      const none = run({ out, body: missing === hugo ? null : hugoOk });
+      assert.equal(none.status, 127, none.stderr);
+      assert.ok(none.stderr.includes(`ない物: hugo-extended(${missing} がない)`), none.stderr);
+      assert.ok(none.stderr.includes('step 1-3 で入れてよいかを 1 回だけ聞き'), none.stderr);
+      assert.ok(!fs.existsSync(out), '変換の下書きのフォルダを作らない');
+      fs.writeFileSync(missing, kept, { mode: 0o755 });
+      const again = run({ out });
+      assert.equal(again.status, 0, again.stderr);
+    }
     stops(run({ body: "console.error('Failed to spawn Hugo binary: spawn EACCES');process.exit(1)" }), 10, 'HTML の生成が失敗した。hugo を実行できない(Failed to spawn', `${tools} を消してから`);
     stops(run({ body: '' }), 11, 'HTML の生成が失敗した。public/index.html が作られなかった。', 'md 側を直してから');
 
     // シンボリックリンクを通ったパスで実行しても、何もせずに終わらない。
     fs.symlinkSync(path.dirname(script), path.join(tmp, 'link'));
-    assert.equal(run({ file: path.join(tmp, 'link', 'build-site.mjs'), out: ok.out }).status, 5, 'リンク越しでも動く');
+    assert.equal(run({ file: path.join(tmp, 'link', 'site.mjs'), out: ok.out }).status, 5, 'リンク越しでも動く');
   }
-  const none = spawnSync(process.execPath, [script, 'a.md'], { encoding: 'utf8' });
+  const none = spawnSync(process.execPath, [script, 'build', 'a.md'], { encoding: 'utf8' });
   assert.equal(none.status, 2);
   assert.ok(none.stderr.includes('理由: 引数の数か形が違う。'));
   console.log('build-site.test.mjs: すべて合格');

@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 目的: validate-config.mjs が、合う設定を通し、外れ(ないパス、PC のパス、印の値、一式の外、差し込み、載っていないファイル、欄の不足)を全件出すかを確かめる
+// 目的: 一式の設定.sql が、合う設定を通し、外れ(ないパス、PC のパス、印の値、一式の外、差し込み、載っていないファイル、欄の不足)を全件出すかを確かめる
 // 引数: なし
-// 読むもの: ../validate-config.mjs
+// 読むもの: ../決まり/一式の設定.sql、../決まり/PCのパス.sql
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -11,17 +12,24 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import test, { after } from 'node:test';
-import { hasPcPath } from '../validate-config.mjs';
-import { AJV_SKIP } from './ajv-skip.mjs';
-import { makeKit, run, runByLink } from './kit.mjs';
+import { judgeSync } from '../../../共通/scripts/shared/確かめる.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
+import { makeKit, RENDER, runByLink, validate } from './kit.mjs';
 
 // ホームを表す記号で始まるパスを直接書かないように、つないで作る
 const HOME_FILE = ['~', '.pgpass'].join('/');
+const RULES = fileURLToPath(new URL('../決まり/一式の設定.sql', import.meta.url));
+// 字だけを持つ設定を確かめ、PC のパスの外れが出るかを見る
+function hasPcPath(text) {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'handover-path-')), 'c.json');
+  fs.writeFileSync(file, JSON.stringify({ x: text }));
+  try { return judgeSync({ rules: RULES, inputs: { 設定: { 値: file }, 一式: { 値: path.dirname(file) }, スキルのフォルダ: { 値: path.join(path.dirname(RULES), '../..') } } }).問題[0].理由.includes('/x: PC のパスがある'); } finally { fs.rmSync(path.dirname(file), { recursive: true }); }
+}
 
 // Ajv がないときは、架空の一式を作れないので、一式を使うテストを飛ばす
 const kit = AJV_SKIP ? null : makeKit();
 after(() => kit?.remove());
-const check = (change) => run('validate-config.mjs', [kit.config(change), kit.dir]);
+const check = (change) => validate([kit.config(change), kit.dir]);
 const fails = (change, ...words) => {
   const r = check(change);
   assert.equal(r.status, 1, r.stdout + r.stderr);
@@ -31,7 +39,7 @@ const fails = (change, ...words) => {
   return r.stderr;
 };
 
-test('PC のパスの形を拾い、https の URL の中の文字は拾わない', () => {
+test('PC のパスの形を拾い、https の URL の中の文字は拾わない', { skip: AJV_SKIP }, () => {
   // テストの文の中に、実在の形のパスを直接書かないように、つないで作る
   for (const p of [['', 'Users', 'x'], ['', 'home', 'x'], ['', 'tmp', 'x'], ['', 'private', 'tmp', 'x'], ['', 'var', 'folders', 'x'], ['', 'private', 'var', 'x']]) {
     assert.equal(hasPcPath(`置き場は ${p.join('/')} です`), true, p.join('/'));
@@ -151,7 +159,7 @@ test('載っているパスの上のフォルダは中を 1 つずつ見て、�
   fs.writeFileSync(page, 'x');
   fs.copyFileSync(kit.config(), inside);
   try {
-    const r = run('validate-config.mjs', [inside, kit.dir]);
+    const r = validate([inside, kit.dir]);
     assert.equal(r.status, 0, r.stderr);
     // 下のフォルダに置いた設定と、リンクを通るパスも通る
     const sub = path.join(kit.dir, '設定の置き場');
@@ -163,7 +171,7 @@ test('載っているパスの上のフォルダは中を 1 つずつ見て、�
       config.見本.項目[0].パス = `近道/${config.見本.項目[0].パス.slice('見本/'.length)}`;
       fs.writeFileSync(nested, JSON.stringify(config));
       fs.rmSync(inside);
-      const deep = run('validate-config.mjs', [nested, kit.dir]);
+      const deep = validate([nested, kit.dir]);
       assert.equal(deep.status, 0, deep.stderr);
       fs.copyFileSync(nested, inside);
     } finally {
@@ -190,15 +198,15 @@ test('secrets の中のファイルだけを載せると外れで、中は一覧
 });
 
 test('引数が足りないときは 2', () => {
-  assert.equal(run('validate-config.mjs', []).status, 2);
+  assert.equal(validate([]).status, 2);
 });
 
 test('Ajv がないときは、理由と次にすることを 2 行で出し、設定の外れにしない', () => {
   const dir = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'handover-noajv-'));
   try {
     fs.writeFileSync(path.join(dir, 'config.json'), '{}');
-    const script = fileURLToPath(new URL('../validate-config.mjs', import.meta.url));
-    const r = spawnSync(process.execPath, [script, path.join(dir, 'config.json'), dir], { encoding: 'utf8', env: { ...process.env, SKILL_DATA_CHECK_TOOLS: dir } });
+    const script = fileURLToPath(new URL(`../${RENDER}`, import.meta.url));
+    const r = spawnSync(process.execPath, [script, '決まり/一式の設定.sql', `設定:=${path.join(dir, 'config.json')}`, `一式:=${dir}`], { encoding: 'utf8', env: { ...process.env, SKILL_DATA_CHECK_TOOLS: dir } });
     assert.equal(r.status, 1);
     // 2 つの文が、別の行の頭から始まることを見る
     assert.match(r.stderr, /^理由: .*Ajv/m);
@@ -210,7 +218,7 @@ test('Ajv がないときは、理由と次にすることを 2 行で出し、�
 });
 
 test('リンクを通して実行しても、引数を確かめる', () => {
-  const r = runByLink('validate-config.mjs', []);
+  const r = runByLink(RENDER, ['決まり/一式の設定.sql']);
   assert.equal(r.status, 2, r.stdout + r.stderr);
   // 前に別の文が出ても見つかるように、行の頭で探す
   assert.match(r.stderr, /^理由: /m);
@@ -220,7 +228,7 @@ test('一式のフォルダか設定を読めないときは、作り直しで�
   const file = kit.config();
   const missing = path.join(kit.tmp, 'ない');
   for (const [args, word] of [[[file, missing], 'がない'], [[file, file], 'がフォルダでない'], [[missing, kit.dir], 'を JSON として読めない']]) {
-    const r = run('validate-config.mjs', args);
+    const r = validate(args);
     assert.equal(r.status, 1);
     assert.ok(r.stderr.includes(word) && r.stderr.includes('「直し方:」のとおり') && !r.stderr.includes('作った AI'), r.stderr);
   }

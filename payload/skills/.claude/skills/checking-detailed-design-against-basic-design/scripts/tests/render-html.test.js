@@ -1,15 +1,16 @@
 #!/usr/bin/env node
-// 目的: render-html.js が、架空の資料から決めた出力と終了コードを出し、合わない入力を見つけるかを確かめる。
+// 目的: 結果の HTML の定義(assets/突き合わせの結果.json)が、架空の資料から決めた出力と終了コードを出し、合わない入力を見つけるかを確かめる。
 // 引数: なし
 // 読むもの: なし
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const script = path.join(__dirname, '..', 'render-html.js');
+const script = path.join(__dirname, '..', '../../共通/scripts/shared', 'HTMLを作る.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'render-html-test-'));
 const failures = [];
 const check = (ok, message) => { if (!ok) failures.push('失敗: ' + message); };
@@ -21,7 +22,16 @@ const lines = (map) => Array.from({ length: 30 }, (_, i) => map[i + 1] || '行 '
 const out = path.join(tmp, '結果.html');
 const request = '会員登録の基本設計と詳細設計を突き合わせて\n2 行目: 画面の資料も見て\n3 行目: 共通のルールも見て\n4 行目: <b>太字</b> & 記号';
 const base = ['--dir', tmp, '--feature', '会員登録', '--repo', repo, '--started', '2026-01-02-0304', '--out', out];
-const run = (extra) => spawnSync(process.execPath, [script].concat(base, extra || ['--request', request]), { encoding: 'utf8' });
+// 一時フォルダと --名前 値 の並びを、HTMLを作る.mjs の引数(定義、記載の一覧、出力、ほかの 4 つの JSON、名前:=値)にする
+const renderArgs = (list) => {
+  const a = {};
+  for (let i = 0; i < list.length; i += 2) a[list[i].slice(2)] = list[i + 1];
+  const names = { repo: 'repo', feature: 'feature', request: 'request', started: 'started', 'specified-basic': '指定基本', 'specified-detailed': '指定詳細', 'specified-decision': '指定決定' };
+  return [script, path.join(__dirname, '..', '..', 'assets', '突き合わせの結果.json'), path.join(a.dir, '記載の一覧.json'), a.out, '--yes',
+    ...[['観点', '観点と資料の場所'], ['判定', '判定の結果'], ['余分', '基本設計に無い仕様'], ['引用', '引用の場所']].map(([k, f]) => k + '=' + path.join(a.dir, f + '.json')),
+    ...Object.entries(names).filter(([k]) => a[k] !== undefined).map(([k, n]) => n + ':=' + a[k])];
+};
+const run = (extra) => spawnSync(process.execPath, renderArgs(base.concat(extra || ['--request', request])), { encoding: 'utf8' });
 const ids = (html, name) => [...html.matchAll(new RegExp('<article class="' + name + '" data-id="([^"]*)"', 'g'))].map((found) => found[1]).join(',');
 const mail = 'メール <必須> & "半角"\n\'重複不可\'';
 const required = '画面 / 画面入出力項目一覧 / 必須';
@@ -43,7 +53,7 @@ try {
     cut('i6', 'v1', 4, '電話 任意'),
     cut('i7', 'v1', 5, '住所 必須'),
     cut('i8', 'v1', 6, '性別 任意'),
-    { id: 'i9', viewpoint: 'v1', file: 'docs/基本設計.md', start: 9, end: 9, phrase: '年齢', state: '判定できない', reason: '突き合わせる語句「年齢」が 9〜9 行目にない', text: '' },
+    { id: 'i9', viewpoint: 'v1', viewpoints: ['v1'], file: 'docs/基本設計.md', start: 9, end: 9, phrase: '年齢', state: '判定できない', reason: '突き合わせる語句「年齢」が 9〜9 行目にない', text: '' },
     cut('i10', 'v1', 10, '生年月日'),
     cut('i11', 'v1', 11, '職業'),
     cut('i12', 'v3', 12, '完了の画面へ進む')
@@ -150,7 +160,7 @@ try {
     fs.writeFileSync(path.join(dir, '判定の結果.json'), JSON.stringify(verdicts));
     fs.writeFileSync(path.join(dir, '基本設計に無い仕様.json'), '[]');
     const file = path.join(dir, '結果.html');
-    const result = spawnSync(process.execPath, [script, '--dir', dir, '--feature', '会員登録', '--request', request, '--repo', repo, '--started', '2026-01-02-0304', '--out', file], { encoding: 'utf8' });
+    const result = spawnSync(process.execPath, renderArgs(['--dir', dir, '--feature', '会員登録', '--request', request, '--repo', repo, '--started', '2026-01-02-0304', '--out', file]), { encoding: 'utf8' });
     return { status: result.status, stderr: result.stderr, html: result.status === 0 ? fs.readFileSync(file, 'utf8') : '' };
   };
   const same = other('same', [cut('i1', 'v1', 1, '氏名 必須 20 桁')], [{ id: 'i1', verdict: '一致', severity: 'なし', reason: '同じ決まりがある' }]);
@@ -172,7 +182,7 @@ try {
     const files = { '観点と資料の場所.json': viewpointsValue, '記載の一覧.json': [cut('i1', 'v1', 1, '氏名 必須 20 桁')], '判定の結果.json': [{ id: 'i1', verdict: '一致', severity: 'なし', reason: '同じ決まりがある' }], '基本設計に無い仕様.json': extrasValue || [{ id: 'e1', viewpoint: 'v3', searched: '基本設計の画面の流れの見出しを探し、なかった。' }, { id: 'e2', viewpoint: 'v1', searched: '基本設計のメッセージの見出しを探し、なかった。' }], '引用の場所.json': extraQuotes.concat(quotesValue) };
     for (const file of Object.keys(files)) fs.writeFileSync(path.join(dir, file), JSON.stringify(files[file]));
     const file = path.join(dir, '結果.html');
-    const result = spawnSync(process.execPath, [script, '--dir', dir, '--feature', '会員登録', '--request', request, '--repo', repo, '--started', '2026-01-02-0304', '--out', file].concat(extra || []), { encoding: 'utf8' });
+    const result = spawnSync(process.execPath, renderArgs(['--dir', dir, '--feature', '会員登録', '--request', request, '--repo', repo, '--started', '2026-01-02-0304', '--out', file].concat(extra || [])), { encoding: 'utf8' });
     return { status: result.status, stderr: result.stderr, html: result.status === 0 ? fs.readFileSync(file, 'utf8') : '' };
   };
   const lead = (files) => '理由: 基本設計の資料 ' + files + ' を読めないので、基本設計に元の記載があるかを確かめられない。';
@@ -234,7 +244,7 @@ try {
   };
   for (const file of Object.keys(splitFiles)) fs.writeFileSync(path.join(splitDir, file), JSON.stringify(splitFiles[file]));
   const splitOut = path.join(splitDir, '結果.html');
-  const split = spawnSync(process.execPath, [script, '--dir', splitDir, '--feature', '会員登録', '--request', request, '--repo', repo, '--started', '2026-01-02-0304', '--out', splitOut], { encoding: 'utf8' });
+  const split = spawnSync(process.execPath, renderArgs(['--dir', splitDir, '--feature', '会員登録', '--request', request, '--repo', repo, '--started', '2026-01-02-0304', '--out', splitOut]), { encoding: 'utf8' });
   const splitHtml = split.status === 0 ? fs.readFileSync(splitOut, 'utf8') : '';
   check(split.status === 0 && splitHtml.includes('<tr class="count" data-name="観点なし" data-values="1,1,0,0">'), '観点を持たない記載が、件数の表の「観点なし」の行で数えられない(' + split.stderr + ')');
   check(splitHtml.includes('<tr class="count" data-name="システム振舞い / システム振舞い共通ルール" data-values="1,1,0,0">') && !splitHtml.includes('data-name="画面 / 画面遷移・レイアウト共通ルール"') && splitHtml.includes('<tr class="total" data-values="3,2,1,0">'), '2 つの工程成果物の観点を持つ記載が、先頭の観点の工程成果物の行で 1 件として数えられない');
@@ -272,4 +282,4 @@ if (failures.length) {
   process.stdout.write(failures.join('\n') + '\n');
   process.exit(1);
 }
-process.stdout.write('render-html.js のテスト: すべて合格\n');
+process.stdout.write('結果の HTML のテスト: すべて合格\n');

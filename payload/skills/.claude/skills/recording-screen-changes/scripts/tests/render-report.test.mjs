@@ -4,12 +4,15 @@
 // 読むもの: assets/report.css と assets/report.js
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { renderReport } from '../render-report.mjs';
+import { fileURLToPath } from 'node:url';
+import { build } from '../../../共通/scripts/shared/HTMLを作る.mjs';
+const renderReport = (result, base) => build(fileURLToPath(new URL('../../assets/レポート.json', import.meta.url)), result, { base });
 
 test('1 つのファイルに写真を入れ、文をタグとして解かない', () => {
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rsc-rep-'));

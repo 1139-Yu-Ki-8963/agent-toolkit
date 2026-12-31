@@ -1,22 +1,29 @@
 #!/usr/bin/env node
-// 目的: read-verdicts.js が、架空の資料から決めた出力と終了コードを出し、合わない入力を見つけるかを確かめる。
+// 目的: 決まり/read-verdicts.sql が、架空の資料から決めた出力と終了コードを出し、合わない入力を見つけるかを確かめる。
 // 引数: なし
 // 読むもの: なし
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const script = path.join(__dirname, '..', 'read-verdicts.js');
+const script = path.join(__dirname, '..', '../../共通/scripts/shared', '書き出す.mjs');
 const template = path.join(__dirname, '..', '..', 'references', '判定の委任.md');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'read-verdicts-test-'));
 const repo = path.join(tmp, 'repo');
 const dir = path.join(tmp, 'work');
 const failures = [];
 const check = (ok, message) => { if (!ok) failures.push('失敗: ' + message); };
-const run = (...args) => spawnSync(process.execPath, [script, ...args, '--dir', dir, '--repo', repo], { encoding: 'utf8' });
+const what = { '--check': 'すること:=確かめる', '--write': 'すること:=書く', '--verify': 'すること:=照らす', '--rewritten': '書き直し:=はい' };
+const names = { '--template': '指示:=', '--batch': '組:=' };
+const run = (...args) => {
+  const list = [];
+  for (let i = 0; i < args.length; i += 1) list.push(what[args[i]] || names[args[i]] + args[(i += 1)]);
+  return spawnSync(process.execPath, [script, '決まり/read-verdicts.sql', ...list, '作業:=' + dir, '根:=' + repo], { encoding: 'utf8' });
+};
 const good = [
   '記載: r1', '判定: 一致', '重さ: なし', '詳細設計の場所: docs/詳細設計/会員登録処理.md の 2〜2 行目', '詳細設計の照合する語句: メールアドレス', '決定の記録の場所: なし', '決定の記録の照合する語句: なし', '理由: 詳細設計の入力チェックの表に、同じ桁数と必須の決まりがある。',
   '',
@@ -73,7 +80,7 @@ try {
   const moved = run('--verify');
   check(moved.status === 1 && moved.stdout.includes('引用の場所.json の詳細設計と決定の記録の場所が、返り値の場所と違う'), 'パスを変えた引用の場所を --verify が外れとしない');
 
-  const noArgs = spawnSync(process.execPath, [script], { encoding: 'utf8' });
+  const noArgs = spawnSync(process.execPath, [script, '決まり/read-verdicts.sql'], { encoding: 'utf8' });
   check(noArgs.status === 2, '引数がないときの終了コードが 2 でない');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
@@ -83,4 +90,4 @@ if (failures.length) {
   process.stdout.write(failures.join('\n') + '\n');
   process.exit(1);
 }
-process.stdout.write('read-verdicts.js のテスト: すべて合格\n');
+process.stdout.write('決まり/read-verdicts.sql のテスト: すべて合格\n');

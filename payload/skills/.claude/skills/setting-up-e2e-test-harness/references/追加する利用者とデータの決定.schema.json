@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "追加する利用者とデータの決定",
-  "description": "step 4-12 が、一時フォルダの 追加する利用者とデータの決定.json に書く JSON の形。中身の決まりは、決めた結果の JSON の形.md と check-decision-results.mjs add が決める",
+  "description": "step 4-12 が、一時フォルダの 追加する利用者とデータの決定.json に書く JSON の形。中身の決まりは、決めた結果の JSON の形.md と references/決めた結果/add.sql が決める",
   "type": "object",
   "additionalProperties": false,
   "required": [

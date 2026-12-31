@@ -4,11 +4,15 @@
 // 読むもの: 引数の文、入力の定義の候補のファイルの有無
 // 書くもの: なし(標準出力に JSON を 1 つ出す。依頼の文面にない項目は null)
 // 終了コード: 0 は読み取れた。2 は引数の誤り
+// 2 つ以上の step が使う理由: 引数の違い
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { judgeSync } from '../../共通/scripts/shared/確かめる.mjs';
+import { 止まる文 } from '../../共通/scripts/shared/止まる文.mjs';
+import { 直接か } from '../../共通/scripts/shared/動作を選ぶ.mjs';
 
-const fail = (msg, next) => { process.stderr.write(`理由: ${msg}\nユーザーが次にすること: ${next}\n`); process.exit(2); };
+const fail = (msg, next) => { process.stderr.write(`${止まる文(msg, next)}\n`); process.exit(2); };
 
 // 欄の見出しの語。値の終わりは、句読点、改行、ほかの見出しの語とする
 const LABEL = {
@@ -89,6 +93,10 @@ function labeled(text, key, work) {
   return m ? { ...valueAt(text, m.index + m[0].length, key, work), from: m.index } : null;
 }
 
+const SQL = () => path.join(path.dirname(fileURLToPath(import.meta.url)), '決まり', '足りない項目.sql');
+// 業務の候補を受けるかと、2 つ以上かは、決まり/足りない項目.sql が決める
+const judgeBusiness = (候補) => judgeSync({ rules: SQL(), inputs: { 読み取り: { 中身: {} }, 候補: { 中身: 候補 } } }).出す物.業務;
+
 export function parse(text, work) {
   let rest = text;
   const cut = (hit) => { rest = rest.slice(0, hit.from) + ' '.repeat(hit.to - hit.from) + rest.slice(hit.to); };
@@ -122,9 +130,9 @@ export function parse(text, work) {
   const b = labeled(rest, '業務');
   if (b && b.value) {
     const v = cleanValue(b.value);
-    // 業務は 1 回に 1 つだけ作るので、並べる記号と、後ろに文字が続く「と」で分けて、2 つ以上かを見る
+    // 並べる記号と、後ろに文字が続く「と」で分ける
     const parts = v.split(/[、,，・･]|と(?=[^\s])/).filter(Boolean);
-    many = parts.length > 1;
+    many = Boolean(judgeBusiness({ 分け: parts }).多い);
     business = many ? null : v;
     cut(b);
   } else {
@@ -137,10 +145,10 @@ export function parse(text, work) {
       const after = m.index - definitionEnd;
       // 名前の先頭の文字を助詞と取り違えないように、この定義のファイルの名前の直後だけで、言い添えを外す
       if (definitionEnd > 0 && after >= 0 && after <= 1) v = v.replace(/^(?:をもとに|を基に|を元に|に基づいて|に基づき|に沿って|に従って|に従い|を使って|を使い|を参照して|から|で|の|に|は)/, '');
-      // 資料を指す語は業務の名前ではないので、足りない項目として聞き取りに回す
-      if (v && !/(?:フォルダ|ファイル|資料|定義)$/.test(v)) {
+      const judged = judgeBusiness({ 名前: v });
+      if (judged.受ける) {
         // 業務が 2 つ以上のときは、片方を選ばずに聞き取りに回す
-        many = /[・･]|.と./.test(v);
+        many = Boolean(judged.多い);
         business = many ? null : v;
       }
     }
@@ -188,15 +196,11 @@ function main(argv) {
     for (const k of ['definition', 'business', 'stage', 'output']) got[k] ??= (hasLabel ? a[k] : b[k] ?? a[k]) ?? null;
     got.cases ||= a.cases;
   }
-  // 末尾の区切りの有無で、同じフォルダのパスが 2 通りにならないようにする。ルートの / だけは残す
-  const output = got.output ? got.output.replace(/(?!^)[\/\\]+$/, '') : null;
-  // 業務の名前は出力先のフォルダの名前になるので、ほかのフォルダを指す名前を使わない
-  const business = got.business && !/[\/\\]|^\.\.?$/.test(got.business) ? got.business : null;
-  const missing = [];
-  if (!got.definition) missing.push('この定義のファイル');
-  if (!business) missing.push('業務の名前');
-  if (!got.stage) missing.push('工程');
-  if (!output) missing.push('出力先のフォルダ');
+  // 出力先と業務の名前を使える形にする決まりと、足りない項目は、決まり/足りない項目.sql が持つ
+  const read = { 定義: got.definition, 業務: got.business, 工程: got.stage, 出力: got.output };
+  const { 除く字数, 業務を使う, 足りない: missing } = judgeSync({ rules: SQL(), inputs: { 読み取り: { 中身: read } } }).出す物.答え;
+  const output = got.output ? got.output.slice(0, got.output.length - 除く字数) : null;
+  const business = 業務を使う ? got.business : null;
   const folder = output && business ? path.join(output, business) : null;
   const file = (ext) => (folder && got.stage ? path.join(folder, `シナリオ-${got.stage}.${ext}`) : null);
   process.stdout.write(JSON.stringify({
@@ -213,4 +217,4 @@ function main(argv) {
   }, null, 2) + '\n');
 }
 
-if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv.slice(2));
+if (直接か(import.meta.url)) main(process.argv.slice(2));

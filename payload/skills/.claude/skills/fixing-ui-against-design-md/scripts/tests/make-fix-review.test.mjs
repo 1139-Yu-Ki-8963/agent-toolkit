@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // 目的: make-fix-review.mjs が、画面のファイルを変えずに、直しを当てた写しと差分と材料と 2 人の指示文を書くことと、最初の直し.json を 1 回目だけ書くことと、終了コード 1、2、5 の条件と、終了コード 2 の回が回の数に残らないことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の make-fix-review.mjs、check-fix-review.mjs、apply-fixes.js、sarif-findings.js と、references/ の形のファイルと 直しの査読.md、sarif-fixture.jsと、.tools/node_modules の Ajv 一式(ajv-skip.mjs が、あるかを見る)
+// 読むもの: 1 つ上の make-fix-review.mjs、apply-fixes.js、sarif-findings.js と、references/ の形のファイルと 直しの査読.md、sarif-fixture.jsと、.tools/node_modules の Ajv 一式(ajv-skip.mjs が、あるかを見る)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -14,11 +15,24 @@ import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { makeDiff } from '../make-fix-review.mjs';
-import { reviewKey, editKey } from '../check-fix-review.mjs';
+import { reviewKey, editKey } from '../make-fix-review.mjs';
 
 const require = createRequire(import.meta.url);
-const { toSarif, legacyItem } = require('./sarif-fixture.js');
-const { toFindings } = require('../sarif-findings.js');
+const { toSarif, legacyItem } = require('../../../共通/scripts/tests/sarif-fixture.js');
+// 決まり/指摘の旧欄.sql を、表の手順 {"SQL": …, "渡す": …} と同じ入れ方で動かし、出力 found の list を返す
+function toFindings(sarif) {
+  const { openSqlite, register } = require('../../../共通/scripts/shared/確かめる.mjs');
+  const db = openSqlite(':memory:');
+  register(db, process.cwd());
+  try {
+    db.exec('CREATE TABLE 値(名前 TEXT PRIMARY KEY, 中身 TEXT)');
+    db.prepare('INSERT INTO 値 VALUES(?, ?)').run('text', JSON.stringify(JSON.stringify(sarif)));
+    db.exec(fs.readFileSync(path.join(import.meta.dirname, '..', '..', '..', '共通', 'scripts', '決まり/指摘の旧欄.sql'), 'utf8'));
+    const found = JSON.parse(db.prepare("SELECT 値 FROM 出力 WHERE 名前 = 'found'").get().値);
+    if (found.why) throw new Error(found.why);
+    return found.list;
+  } finally { db.close(); }
+}
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'make-fix-review.mjs');
 const base = fs.realpathSync(fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-fix-review-')));
 after(() => fs.rmSync(base, { recursive: true, force: true }));
@@ -52,7 +66,7 @@ function setup(name = 'case', page = PAGE) {
     item(5, { file: 'app.css', problem: 'ヒントの色がない', kind: 'insert', fix_before: '', insert_after: '', fix_after: '.hint { color: gray; }' }),
     item(7, { file: 'done.css', problem: '色が違う', fix_before: 'color: green;', fix_after: 'color: blue;' }),
   ];
-  // 選んだ指摘の中身は、select-findings.js と同じ部品で、一覧から作る
+  // 選んだ指摘の中身は、決まり/e2eを動かす.json の行 select-findings と同じ部品で、一覧から作る
   save(path.join(tmp, '選んだ指摘の中身.json'), toFindings(toSarif(items, { project })));
   save(path.join(folder, '指摘の一覧.json'), toSarif(items, { project }));
   return { root, project, folder, tmp, plan, html, css, done, savePlan: () => save(path.join(tmp, '直しの案.json'), plan) };
@@ -173,8 +187,14 @@ test('DESIGN.md を読めない、直しを当てられない、材料が形に�
   }
 });
 
-test('引数の誤り、直しの案がない、前提ツールがないときは終了コード 2', { skip: AJV_SKIP }, () => {
-  for (const r of [run(), run(path.join(base, 'ない')), run(setup('tool').tmp, { SKILL_DATA_CHECK_TOOLS: path.join(base, 'ない') })]) { assert.equal(r.status, 2); twoLines(r); }
+test('引数の誤り、直しの案がないときは終了コード 2、前提ツールがないときは 127', { skip: AJV_SKIP }, () => {
+  for (const r of [run(), run(path.join(base, 'ない'))]) { assert.equal(r.status, 2); twoLines(r); }
+  const c = setup('tool');
+  const noTool = run(c.tmp, { SKILL_DATA_CHECK_TOOLS: path.join(base, 'ない') });
+  assert.equal(noTool.status, 127);
+  twoLines(noTool);
+  // 入れたあとに実行し直せるように、査読の回を増やさない
+  assert.deepEqual(rounds(c), []);
 });
 
 test('CRLF のファイルは、変えた行だけが差分に出る', { skip: AJV_SKIP }, () => {

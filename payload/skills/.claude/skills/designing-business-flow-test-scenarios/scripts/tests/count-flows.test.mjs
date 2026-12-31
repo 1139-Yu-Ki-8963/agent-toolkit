@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // 目的: 架空の返品の資料の流れの表を count-flows.mjs に渡し、結合の流れの種類と 1 件の単位の外れ、区分、種類、数え方を確かめる。資料から流れを切り出す判断(条件の値で処理が変わるか)は実行者がするので、ここでは確かめない。
 // 引数: なし(node --test で実行する)
-// 読むもの: ../count-flows.mjs、../../assets/テストの決めごと.json
+// 読むもの: ../count-flows.mjs、../../../共通/assets/テストの決めごと.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -11,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', 'count-flows.mjs');

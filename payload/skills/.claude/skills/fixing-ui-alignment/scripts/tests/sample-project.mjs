@@ -30,7 +30,7 @@ export function project({ reply, design = null, change = (list) => list }) {
     skipFile: path.join(app, 'ui-check-results', '直さないと決めたずれの一覧.json'),
     prints: list.runs[0].results.map((r) => r.partialFingerprints['uiAlignment/v1']),
     json: (name) => JSON.parse(fs.readFileSync(path.join(tmp, `${name}.json`), 'utf8')),
-    select: (...more) => run('select-misalignments.mjs', listPath, tmp, ...more),
+    select: (...more) => run('../../共通/scripts/shared/e2eを動かす.mjs', 'select-misalignments', listPath, tmp, ...more),
     form: (v) => put(path.join(tmp, '直しの記入.json'), { undecided: [], ...v }),
     close: () => fs.rmSync(root, { recursive: true, force: true }),
   };

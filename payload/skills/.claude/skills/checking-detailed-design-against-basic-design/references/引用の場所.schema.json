@@ -1,0 +1,61 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "引用の場所.json",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "id",
+      "owner",
+      "kind",
+      "file"
+    ],
+    "properties": {
+      "id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "owner": {
+        "type": "string",
+        "minLength": 1
+      },
+      "kind": {
+        "type": "string",
+        "enum": [
+          "詳細設計",
+          "決定の記録",
+          "基本設計に無い仕様",
+          "読めない資料"
+        ]
+      },
+      "file": {
+        "type": "string",
+        "minLength": 1
+      },
+      "start": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "end": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "phrase": {
+        "type": "string",
+        "minLength": 1
+      },
+      "side": {
+        "type": "string",
+        "enum": [
+          "基本設計",
+          "詳細設計",
+          "共通"
+        ]
+      },
+      "specified": {
+        "type": "boolean"
+      }
+    }
+  }
+}

@@ -9,14 +9,17 @@
 //   edits の 1 件は、ふだんのデータを読み込む箇所の根拠とする。--window は、ふだんのデータの <script src> の行(入口の HTML の中。プロジェクトがないときは、対象のファイルの中のふだんのデータを定義する行)。--module と --json は、import の文を持つ行か、fetch( を持つ行。
 // 出力(一時フォルダ): write/1-<点検用のデータのファイルの名前>、write/2- 以降の<書き換えたファイルの名前>(書き換えた全文)、switch-plan.json(書き方、変数の名前、enabled の式、ファイルごとのパスと変える箇所と書く中身のパスと比べた結果)、compare.json の「点検用のデータ」と「切り替えの組み込み」(write-switch-files.js が読む)。
 // 構文の読み: import と export は es-module-lexer、入口の HTML の <script> は parse5(tool.js)で読む。読めないときは外れか中止にする。fetch の式と右辺の式は、文字列とコメントを飛ばす括弧の走査で読む。
-// 標準出力: 書いた行。外れは `外れ: <JSON の道>: <理由>`、2 回直しても外れたときは、そのあとに `進展なし: switch を 2 回直しても外れた`、決まらないは `決まらない: <JSON の道>`(facts.js と同じ)。中止と決まらないは、標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行。
+// 標準出力: 書いた行。外れは `外れ: <JSON の道>: <理由>`、2 回直しても外れたときは、そのあとに `進展なし: switch を 2 回直しても外れた`、決まらないは `決まらない: <JSON の道>`。中止と決まらないは、標準エラーに「理由: 」「ユーザーが次にすること: 」の 2 行。
 // 終了コードの詳しい意味: 0 は正常、1 は直せる記入の外れ(「外れ:」の行。外れた所だけ直して実行し直す。write/ と compare.json を書かない)か、2 回直しても外れた(「外れ:」の行と「進展なし:」の行)、2 は中止(切り替えを置く場所を決められない、点検用のデータを作れない、変わった行が決まった行だけでない)と呼び出しの誤り、6 は決まらないがある。関数 run の code は、直せる外れでも 0 のまま(終了コード 1 は main が決める)。
 'use strict';
+const スキル = require('../../共通/scripts/スキル.js');
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { checkFacts, finish, soften } = require('./facts.js');
-const { lexer, parse5 } = require('./tool.js');
+const { lexer, parse5, NEXT_TOOL } = require('./tool.js');
+require('../../共通/scripts/スキル.js').needSql(); // require() で ESM を読めない版の Node.js では、理由を出して止まる
+const { judgeSync, 字を替える } = require('../../共通/scripts/shared/確かめる.mjs');
+const { 止まる文 } = require('../../共通/scripts/shared/止まる文.mjs');
 
 const SKILL_SCRIPTS = __dirname;
 // 写す切り替えの JS は、スクリプトが出力に使う型なので、assets/ に置く。
@@ -24,7 +27,7 @@ const SWITCH_SRC = path.join(__dirname, '..', 'assets', 'worst-case-switch.js');
 const HOST_EXPR = 'location.hostname === "localhost" || location.hostname === "127.0.0.1"';
 
 class Stop extends Error {
-  constructor(reason, next, artifacts) { super(reason); this.reason = reason; this.next = next; this.artifacts = artifacts || 'なし'; }
+  constructor(reason, next, artifacts, code = 2) { super(reason); this.reason = reason; this.next = next; this.artifacts = artifacts || 'なし'; this.code = code; }
 }
 
 const PLACE_STOP_NEXT = 'ふだんのデータを読み込む箇所を 1 つにするか、`window.<名前>` に読める形(`var` か `window.<名前> =`)にしてから、もう一度実行する。';
@@ -157,40 +160,26 @@ function applyEdits(text, edits) {
 }
 // 元と書き換えた全文を行で突き合わせ、決まった行(書き換える範囲の行と、追加する位置)のほかが 1 行も変わっていないことを確かめる。外れたら Error を投げる。
 function verifyEdits(orig, next, edits) {
-  const o = orig.split('\n'), starts = lineStarts(orig);
-  const draftList = new Map();
-  for (const e of edits) {
-    if (e.start === e.end && (e.start === 0 || orig[e.start - 1] === '\n') && e.text.endsWith('\n')) {
-      const k = e.start === orig.length && starts[starts.length - 1] === orig.length ? o.length - 1 : lineIndexOf(starts, e.start);
-      draftList.set('i' + k, { insert: e.text.slice(0, -1).split('\n') });
-      continue;
-    }
-    const sl = lineIndexOf(starts, e.start), el = lineIndexOf(starts, Math.max(e.start, e.end - 1));
-    const expected = (o[sl].slice(0, e.start - starts[sl]) + e.text + o[el].slice(e.end - starts[el])).split('\n');
-    draftList.set('r' + sl, { to: el, expected });
-  }
-  const n = next.split('\n');
-  let j = 0;
-  const bad = (k, why) => { throw new Error('元の ' + (k + 1) + ' 行目の付近が決まった行と違う(' + why + ')'); };
-  for (let k = 0; k < o.length;) {
-    const ins = draftList.get('i' + k);
-    if (ins) { for (const l of ins.insert) { if (n[j] !== l) bad(k, '追加した行が違う'); j++; } }
-    const rep = draftList.get('r' + k);
-    if (rep) {
-      for (const l of rep.expected) { if (n[j] !== l) bad(k, '書き換えた行が違う'); j++; }
-      k = rep.to + 1;
-      continue;
-    }
-    if (n[j] !== o[k]) bad(k, '決まっていない行が変わった');
-    j++; k++;
-  }
-  if (j !== n.length) throw new Error('書き換えた全文に、決まった行のほかの行がある');
+  // 直しの位置は UTF-16 の数なので、NUL とサロゲートを 1 単位ずつ別の字に替えて、SQL の字の数とそろえる
+  const { 替える: one } = 字を替える([orig, next, ...edits.map(e => e.text)], /[\0\uD800-\uDFFF]/g);
+  const made = { 元: one(orig).split('\n'), 後: one(next).split('\n'), 直し: edits.map(e => ({ 始: e.start, 終: e.end, 字: one(e.text) })) };
+  const bad = judgeSync({ rules: path.join(__dirname, '決まり/check-switch-edits.sql'), made }).問題;
+  if (bad.length) throw new Error(bad[0].理由);
 }
 
 // ---- 入力 ----
 function readJson(p, what) {
   try { return JSON.parse(fs.readFileSync(p, 'utf8')); }
-  catch (e) { throw new Error(what + ' を読めない(' + e.message.split('\n')[0] + ')'); }
+  catch (e) {
+    const bad = judgeBuild('読み', { 何: what, 誤り: e.message.split('\n')[0] });
+    throw new Stop(bad.理由, bad.直し方, undefined, bad.終了);
+  }
+}
+// 読めなくても止めない JSON。読んだ中身を使うかは、決まり/check-switch-build.sql が決める
+function readOptional(p, stage, none) {
+  let data, error = null;
+  try { data = JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { error = e.message.split('\n')[0]; }
+  return judgeBuild(stage, { 誤り: error }).結果 === '使う' ? data : none;
 }
 const rel = (fromFile, toFile) => path.relative(path.dirname(fromFile), toFile).split(path.sep).join('/');
 const relImport = (fromFile, toFile) => { const r = rel(fromFile, toFile); return r.startsWith('.') ? r : './' + r; };
@@ -227,10 +216,10 @@ async function scriptsOf(html) {
 async function buildWindowProject(ev, text, ctx) {
   const lines = text.split('\n'), line = lines[ev.line - 1];
   const sc = (await scriptsOf(text)).find(s => s.src && s.startLine === ev.line);
-  if (!sc) return { error: '<script src> の行でない(parse5 で、その行から始まる src を持つ <script> がない)' };
   // クエリと # を除いて読み込み先を比べるため。
-  const base = path.basename(sc.src.split(/[?#]/)[0]);
-  if (base !== path.basename(ctx.dataFile)) return { error: '<script src> が、ふだんのデータのファイル ' + path.basename(ctx.dataFile) + ' を指さない' };
+  const base = sc ? path.basename(sc.src.split(/[?#]/)[0]) : null;
+  const bad = judgeBuild('script src', { ある: Boolean(sc), 先: base, ファイル: sc ? path.basename(ctx.dataFile) : null });
+  if (bad) return { error: bad.理由 };
   // 追加する行を同じ字下げで揃えるため。
   const indent = /^\s*/.exec(line)[0];
   const abs = path.resolve(ctx.cwd, ev.file);
@@ -248,14 +237,13 @@ async function buildWindowProject(ev, text, ctx) {
 // 根拠の行から始まる静的な import の文を、es-module-lexer の結果(importStart、importEnd、specifier、start)から取る。
 async function parseImport(text, lineStart) {
   const lineEnd = text.indexOf('\n', lineStart) < 0 ? text.length : text.indexOf('\n', lineStart);
-  let lex;
-  try { lex = await lexModule(text); } catch (e) { return { error: 'import の文を' + e.message }; }
-  const im = lex.imports.find(i => i.type === 'static' && i.importStart >= lineStart && i.importStart < lineEnd);
-  if (!im) return { error: '根拠の行から始まる import の文がない(es-module-lexer が見つけた import の文の中にない)' };
-  if (im.typeOnly) return { error: 'import type は書き換えない' };
+  let lex, failed = null;
+  try { lex = await lexModule(text); } catch (e) { failed = e.message; }
+  const im = lex && lex.imports.find(i => i.type === 'static' && i.importStart >= lineStart && i.importStart < lineEnd);
   // import と from の間の、読み込む名前を調べるため。
-  const m = /^import\s+([\s\S]*?)\s*from\s*$/.exec(text.slice(im.importStart, im.start - 1));
-  if (!m) return { error: 'import の文が、import ... from "..." の形でない' };
+  const m = im && !im.typeOnly ? /^import\s+([\s\S]*?)\s*from\s*$/.exec(text.slice(im.importStart, im.start - 1)) : null;
+  const bad = judgeBuild('import の文', { 読めない: failed, ある: Boolean(im), 型だけ: Boolean(im && im.typeOnly), 形: Boolean(m) });
+  if (bad) return { error: bad.理由 };
   let end = im.importEnd;
   // セミコロンまで書き換えの範囲に入れるため。
   const semi = /^[ \t]*;/.exec(text.slice(end));
@@ -268,7 +256,8 @@ async function buildImport(ev, text, ctx, form) {
   const st = await parseImport(text, starts[ev.line - 1]);
   if (st.error) return { error: st.error };
   // 拡張子を除いた名前で比べ、別のファイルの import を根拠にしていないか確かめるため。
-  if (path.basename(st.spec).replace(/\.[^.]+$/, '') !== path.basename(ctx.dataFile).replace(/\.[^.]+$/, '')) return { error: 'import の読み込み先が、ふだんのデータのファイル ' + path.basename(ctx.dataFile) + ' でない' };
+  const other = judgeBuild('import の先', { 先: path.basename(st.spec).replace(/\.[^.]+$/, ''), 元: path.basename(ctx.dataFile).replace(/\.[^.]+$/, ''), ファイル: path.basename(ctx.dataFile) });
+  if (other) return { error: other.理由 };
   const clause = st.clause.trim();
   let nameImported, binding, normalClause, worstClause;
   const q = st.quote;
@@ -276,20 +265,20 @@ async function buildImport(ev, text, ctx, form) {
   const d = /^([A-Za-z_$][\w$]*)$/.exec(clause);
   // 名前付きの import の書き換えを分けるため。
   const nm = /^\{([^}]*)\}$/.exec(clause);
+  // 「a as b」の形の名前も扱うため。
+  const specs = !d && nm ? nm[1].split(',').map(s => s.trim()).filter(Boolean).map(s => { const a = /^([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?$/.exec(s); return a ? { imported: a[1], binding: a[2] || a[1], raw: s } : null; }) : null;
+  const pick = specs ? (specs.length === 1 ? specs[0] : specs.find(s => s && s.imported === ctx.dataVar) || null) : null;
+  const bad = judgeBuild('import の中身', { 種類: d ? '既定' : nm ? '名前付き' : 'ほか', 指定: (specs || []).map(Boolean), 選べた: Boolean(pick) });
+  if (bad) return { error: bad.理由 };
   if (d) {
     nameImported = binding = d[1];
     normalClause = d[1] + '_NORMAL';
     worstClause = form === '--json' ? d[1] + '_WORST_CASE' : '{ ' + d[1] + '_WORST_CASE }';
-  } else if (nm) {
-    // 「a as b」の形の名前も扱うため。
-    const specs = nm[1].split(',').map(s => s.trim()).filter(Boolean).map(s => { const a = /^([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?$/.exec(s); return a ? { imported: a[1], binding: a[2] || a[1], raw: s } : null; });
-    if (specs.some(s => !s)) return { error: '名前付きの import の中身を読めない' };
-    const pick = specs.length === 1 ? specs[0] : specs.find(s => s.imported === ctx.dataVar) || null;
-    if (!pick) return { error: 'import の名前が 2 つ以上あり、ふだんのデータの変数を決められない' };
+  } else {
     nameImported = pick.imported; binding = pick.binding;
     normalClause = '{ ' + specs.map(s => (s === pick ? s.imported + ' as ' + binding + '_NORMAL' : s.raw)).join(', ') + ' }';
     worstClause = form === '--json' ? nameImported + '_WORST_CASE' : '{ ' + nameImported + '_WORST_CASE }';
-  } else return { error: 'import の中身が、既定の import か名前付きの import でない' };
+  }
   // 追加する行を同じ字下げで揃えるため。
   const indent = /^\s*/.exec(text.slice(starts[ev.line - 1]))[0];
   const semi = ';';
@@ -310,22 +299,20 @@ async function buildFetch(ev, text, ctx, isModule, entries) {
   const ls = starts[ev.line - 1];
   const idx = text.indexOf('fetch(', ls);
   const le = text.indexOf('\n', ls) < 0 ? text.length : text.indexOf('\n', ls);
-  if (idx < 0 || idx >= le) return { error: '行に fetch( がない' };
+  const onLine = idx >= 0 && idx < le;
   const open = idx + 'fetch'.length;
-  const close = matchClose(text, open);
-  if (close < 0) return { error: 'fetch の括弧が閉じない' };
-  const U = text.slice(open + 1, close).trim();
-  if (depthAt(U, 0, U.length) !== 0 || hasTopLevelComma(U)) return { error: 'fetch の引数が、URL の式 1 つでない' };
+  const close = onLine ? matchClose(text, open) : -1;
+  const U = close < 0 ? '' : text.slice(open + 1, close).trim();
+  const badCall = judgeBuild('fetch の式', { ある: onLine, 閉じる: close >= 0, 一つ: close >= 0 && depthAt(U, 0, U.length) === 0 && !hasTopLevelComma(U) });
+  if (badCall) return { error: badCall.理由 };
   const abs = path.resolve(ctx.cwd, ev.file);
   // HTML の中の fetch は、全文を JavaScript として読まず、parse5 で fetch を持つ <script> を探し、その type が module かどうかで書き方を決める。
   let host = null;
   if (isHtml(abs)) {
     host = (await scriptsOf(text)).find(s => s.contentStart <= idx && idx < s.contentEnd);
-    if (!host) return { error: 'fetch が <script> の中にない(parse5)' };
-    if (host.type === 'module') isModule = true;
-    // type がないか JavaScript の MIME の型の script だけを、module でない script として扱うため。
-    else if (host.type === '' || /^(text|application)\/(x-)?(java|ecma)script$/.test(host.type)) isModule = false;
-    else return { error: 'fetch を持つ <script> の type「' + host.type + '」が、module でも JavaScript でもない' };
+    const badHost = judgeBuild('fetch の script', { ある: Boolean(host), 型: host ? host.type : null });
+    if (badHost) return { error: badHost.理由 };
+    isModule = host.type === 'module';
   }
   const E = ctx.enabled(isModule ? 'bundler' : 'plain');
   const expr = 'fetch(' + U + ').then(function (r) { worstCasePick(r, null, ' + E + '); if (window.worstCaseState === null || window.worstCaseState === "sample" || !(' + E + ')) { return r; } return fetch(worstCaseUrl(' + U + ')).then(function (w) { return w.json(); }).then(function (sets) { return new Response(JSON.stringify(sets[window.worstCaseState])); }); })';
@@ -356,7 +343,8 @@ async function buildFetch(ev, text, ctx, isModule, entries) {
       // 最初に見つかった入口だけを使い、追加する行をその行の字下げに揃えるため。
       if (hit) { const at = hs[hit.startLine - 1]; found = { entry, at, indent: /^\s*/.exec(html.slice(at))[0] }; break; }
     }
-    if (!found) return { error: 'fetch を持つファイルを読み込む入口の <script src> が見つからない' };
+    const badEntry = judgeBuild('入口', { ある: Boolean(found) });
+    if (badEntry) return { error: badEntry.理由 };
     extra.push({ file: found.entry, edit: { start: found.at, end: found.at, text: found.indent + '<script src="' + rel(found.entry, ctx.switchPath) + '"></script>\n' }, html: true });
   }
   return { edits, extra, change: '行 ' + ev.line + ' の fetch の式 1 つを、点検用のデータを読む式に替える' + (isModule ? '。先頭に worst-case-switch.js の import を 1 行追加する' : '。読み込む <script src> の直前に worst-case-switch.js の script を 1 行追加する') };
@@ -381,11 +369,13 @@ async function buildNoProject(ev, text, ctx) {
   const le = text.indexOf('\n', ls) < 0 ? text.length : text.indexOf('\n', ls);
   const lineText = text.slice(ls, le);
   const def = firstDefinition(lineText.trim());
-  if (!def) return { error: '行が window.<名前> =、var、const、let のどれかの定義の行でない' };
+  const badDef = judgeBuild('定義の行', { ある: Boolean(def) });
+  if (badDef) return { error: badDef.理由 };
   // 行の最初の空白でない文字の位置で、どの script の中かを調べるため。
   const pos = ls + lineText.search(/\S/);
   const host = (await scriptsOf(text)).find(s => s.contentStart <= pos && pos < s.contentEnd);
-  if (!host) return { error: '行が <script> の中にない(parse5)' };
+  const badHost = judgeBuild('定義の script', { ある: Boolean(host) });
+  if (badHost) return { error: badHost.理由 };
   const openTag = host.startOffset, closeTag = host.contentEnd, contentStart = host.contentStart;
   const global = depthAt(text, contentStart, pos) === 0;
   const N = def.name;
@@ -401,14 +391,16 @@ async function buildNoProject(ev, text, ctx) {
   }
   // const、let、関数の中の変数: 定義の右辺の式 1 つを worstCasePick(...) に替える。
   const eq = text.indexOf('=', text.indexOf(def.name, pos) + def.name.length);
-  if (eq < 0 || eq >= closeTag) return { error: '定義の右辺の式がない' };
-  let rs = eq + 1;
-  // 空白を飛ばして式の先頭を決めるため。
-  while (/\s/.test(text[rs])) rs++;
-  const re = Math.min(rhsEnd(text, rs), closeTag);
-  // 末尾の空白を除いて worstCasePick の引数に使うため。
-  const rhs = text.slice(rs, re).replace(/\s+$/, '');
-  if (!rhs) return { error: '定義の右辺の式がない' };
+  const hasEq = eq >= 0 && eq < closeTag;
+  let rs = eq + 1, rhs = '';
+  if (hasEq) {
+    // 空白を飛ばして式の先頭を決めるため。
+    while (/\s/.test(text[rs])) rs++;
+    // 末尾の空白を除いて worstCasePick の引数に使うため。
+    rhs = text.slice(rs, Math.min(rhsEnd(text, rs), closeTag)).replace(/\s+$/, '');
+  }
+  const badRhs = judgeBuild('右辺', { ある: hasEq && rhs !== '' });
+  if (badRhs) return { error: badRhs.理由 };
   const tagStartLine = lineIndexOf(starts, openTag);
   // 追加する行を同じ字下げで揃えるため。
   const indent = /^\s*/.exec(text.slice(starts[tagStartLine]))[0];
@@ -423,11 +415,28 @@ async function buildNoProject(ev, text, ctx) {
 }
 
 // ---- 全体 ----
+// 合否と止まる文は、決まり 決まり/check-switch-build.sql が決める。問題があれば { 場所, 理由 }、なければ null を返す。
+function judgeBuild(stage, facts) {
+  // NUL と片方だけのサロゲートは SQL を通すと別の字になるので、文にない私用領域の字に替えて渡す
+  const { 替える, 戻す } = 字を替える(facts);
+  const sent = 替える(facts);
+  const { 問題: [bad], 出す物 } = judgeSync({ rules: path.join(__dirname, '決まり/check-switch-build.sql'), made: { 段: stage, 事実: sent } });
+  if (!bad) return 出す物.結果 ? { 結果: 出す物.結果 } : null;
+  return { 場所: bad.場所, 理由: 戻す(bad.理由), 直し方: bad.直し方, 終了: bad.終了 };
+}
+// 問題があれば、中止(Error)か、切り替えを置く場所を決められない中止(Stop)を投げる。
+function stopIf(stage, facts, target) {
+  const bad = judgeBuild(stage, facts);
+  if (bad) throw bad.場所 === '置く場所' ? placeStop(target, bad.理由) : new Error(bad.理由);
+}
+
 function compareResult(content, dest) {
   let st;
-  try { st = fs.statSync(dest); } catch (e) { if (e.code === 'ENOENT') return 'なし'; throw e; }
-  if (!st.isFile()) throw new Error('書く先がファイルでない: ' + dest);
-  return Buffer.from(content).equals(fs.readFileSync(dest)) ? '同じ' : '違う';
+  try { st = fs.statSync(dest); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  const isFile = Boolean(st && st.isFile());
+  const judged = judgeBuild('書く先の比べ', { ある: Boolean(st), ファイル: isFile, 同じ: isFile && Buffer.from(content).equals(fs.readFileSync(dest)), 先: '' + dest });
+  if (judged.理由) throw new Error(judged.理由);
+  return judged.結果;
 }
 
 async function run(opts) {
@@ -436,34 +445,39 @@ async function run(opts) {
   const out = [];
   const target = readJson(path.join(tmp, 'target.json'), 'target.json');
   const ci = readJson(path.join(tmp, 'confirmed-input.json'), 'confirmed-input.json');
-  if (target.route !== 'ブラウザ側') throw new Error('点検の道が「ブラウザ側」でない(' + target.route + ')');
+  stopIf('道', { 道: '' + target.route, 字か: typeof target.route === 'string' });
   const destDisp = ci['書く先のパス'];
-  if (!destDisp || destDisp === 'なし') throw new Error('confirmed-input.json の「書く先のパス」がない');
+  stopIf('書く先', { ある: Boolean(destDisp), 字: typeof destDisp === 'string' ? destDisp : null });
   const targetPathDisp = ci['対象のパス'];
   const swPath = path.join(path.resolve(cwd, destDisp), 'worst-case-switch.js');
   const sw = readJson(path.join(tmp, 'switch.json'), 'switch.json');
 
-  // 記入の確かめ(形、根拠、そのほかの確かめ。外れの回数は facts.js が数える)
+  // 記入の確かめ(形、根拠、そのほかの確かめ。外れの回数は 決まり/check-facts.sql が数える)
   const hasProject = target.project === 'プロジェクトがある';
   const dataFileAbs = hasProject && target.dataFile ? path.resolve(cwd, target.dataFile) : null;
   const dataText = dataFileAbs ? fs.readFileSync(dataFileAbs, 'utf8') : '';
   let dataHasModule = false;
   if (dataFileAbs && path.extname(dataFileAbs).toLowerCase() === '.js') {
-    try { dataHasModule = await hasModuleSyntax(dataText); } catch (e) { throw placeStop(targetPathDisp, 'ふだんのデータのファイル ' + target.dataFile + ' を' + e.message); }
+    try { dataHasModule = await hasModuleSyntax(dataText); } catch (e) { stopIf('データの読み', { ファイル: '' + target.dataFile, 誤り: e.message }, targetPathDisp); }
   }
   const form = dataForm(hasProject, dataFileAbs || '', dataHasModule);
-  const result = checkFacts('switch', sw, { baseDir: cwd });
-  // 外れの回数を数える finish は、確かめがすべて終わってから 1 回だけ呼ぶ。記入が形か根拠で外れたときは、組み立てに進めないので、ここで 1 回呼んで返す。
-  // 外れと進展がないときは、終了コード 0 と頭の語の行で返す(soften)。
-  if (!result.ok) { const early = soften(finish('switch', result, tmp)); return { code: early.code, out: early.lines }; }
-  if (form !== '--window' && sw.edits.length > 1) throw placeStop(targetPathDisp, 'ふだんのデータを読み込む文が ' + sw.edits.length + ' か所ある(' + [...new Set(sw.edits.map(e => e.file))].join('、') + ')');
+  // 外れ、進展がない、決まらないのときは、終了コードと頭の語の行で返す。合格のときは null。
+  const checkSwitch = more => {
+    const c = spawnSync(process.execPath, [path.join(__dirname, '../../共通/scripts/shared/書き出す.mjs'), path.join(__dirname, '決まり/check-facts.sql'), '種類:=switch', '記入:=' + path.join(tmp, 'switch.json'), 'tmp:=' + tmp, 'base:=' + cwd, more], { encoding: 'utf8' });
+    if (![0, 1, 6].includes(c.status)) throw new Error((c.stderr || '').split('\n')[0]);
+    return c.status === 0 ? null : { code: judgeBuild('記入の結果', { 出力: c.stdout })?.終了 ?? 0, out: c.stdout.split('\n').filter(Boolean) };
+  };
+  // 組み立ての確かめが残っているので、合格しても外れた回数を消さない。
+  const first = checkSwitch('下見:=1');
+  if (first) return first;
+  stopIf('読み込む文', { 形: form, ファイル: sw.edits.map(e => e.file) }, targetPathDisp);
 
   const component = target.componentName;
   const dataBase = dataFileAbs ? path.basename(dataFileAbs, path.extname(dataFileAbs)) : component;
   const dataExt = dataFileAbs ? path.extname(dataFileAbs) : '.js';
   const dataPath = path.join(path.resolve(cwd, destDisp), hasProject ? dataBase + '.worst-case' + dataExt : component + '.worst-case.js');
   let pkg = null;
-  if (hasProject && target.projectDir) { try { pkg = JSON.parse(fs.readFileSync(path.join(path.resolve(cwd, target.projectDir), 'package.json'), 'utf8')); } catch (e) { pkg = null; } }
+  if (hasProject && target.projectDir) pkg = readOptional(path.join(path.resolve(cwd, target.projectDir), 'package.json'), 'package.json', null);
   const enabled = kind => enabledExpr(hasProject, pkg, kind);
   const entries = (target.entryFiles || []).map(p => path.resolve(cwd, p));
 
@@ -471,7 +485,7 @@ async function run(opts) {
   let name = null, dataVar = null;
   if (form === '--window' && hasProject) {
     const def = firstDefinition(dataText);
-    if (def && (def.kind === 'const' || def.kind === 'let')) throw placeStop(targetPathDisp, 'ふだんのデータが `' + def.kind + '` で、`window.' + def.name + '` に読めない');
+    if (def) stopIf('定義', { 種類: def.kind, 名前: def.name }, targetPathDisp);
     name = def ? def.name : nameFromFile(dataBase);
   } else if (form === '--module') {
     dataVar = target.dataVar || null;
@@ -485,7 +499,7 @@ async function run(opts) {
   const mism = [];
   let dataName = name;
   if (!hasProject) {
-    if (sw.edits.length > 1) throw placeStop(targetPathDisp, '定義の右辺の式が ' + sw.edits.length + ' か所ある');
+    stopIf('右辺の式', { ファイル: sw.edits.map(e => e.file) }, targetPathDisp);
     const ev = sw.edits[0], abs = path.resolve(cwd, ev.file);
     const f = getFile(abs);
     const r = await buildNoProject(ev, f.orig, ctx);
@@ -503,14 +517,15 @@ async function run(opts) {
     const lineText = f.orig.split('\n')[ev.line - 1];
     // 根拠の行と引用の両方が fetch を呼ぶときだけ、URL を変える書き方にするため。
     const isFetch = /fetch\(/.test(lineText) && /fetch\(/.test(ev.quote);
-    if (form === '--module' && isFetch) mism.push({ path: 'edits[0].quote', reason: '--module は import の文の行を書く' });
+    const bad = judgeBuild('fetch の行', { 形: form, fetch: isFetch });
+    if (bad) mism.push({ path: 'edits[0].quote', reason: bad.理由 });
     else {
       let r;
       if (isFetch) {
         let isModule = null;
         // HTML は全文を JavaScript として読まない(buildFetch が parse5 で <script> の type を見る)。
         if (!isHtml(abs)) { try { isModule = await hasModuleSyntax(f.orig); } catch (e) { isModule = e; } }
-        r = isModule instanceof Error ? { error: 'fetch を持つファイルを' + isModule.message } : await buildFetch(ev, f.orig, ctx, isModule, entries);
+        r = isModule instanceof Error ? { error: judgeBuild('fetch の読み', { 誤り: isModule.message }).理由 } : await buildFetch(ev, f.orig, ctx, isModule, entries);
       }
       else r = await buildImport(ev, f.orig, ctx, form);
       if (r.error) mism.push({ path: 'edits[0].quote', reason: r.error });
@@ -521,9 +536,9 @@ async function run(opts) {
       }
     }
   }
-  // 組み立ての確かめ(引用の行が決まった形の行か)が終わった。外れがあればその外れで、なければ合格として、finish を 1 回だけ呼ぶ。
-  const fin = finish('switch', mism.length ? { violations: mism, undecided: [] } : result, tmp);
-  if (fin.code !== 0) { const soft = soften(fin); return { code: soft.code, out: soft.lines }; }
+  // 組み立ての確かめ(引用の行が決まった形の行か)が終わった。外れがあればその外れで、なければ合格として記録する。
+  const last = checkSwitch('追加:=' + JSON.stringify(mism));
+  if (last) return last;
 
   // 点検用のデータのファイル(make-values.js --data)
   const writeDir = path.join(tmp, 'write');
@@ -532,7 +547,8 @@ async function run(opts) {
   const mv = ['--data', path.join(tmp, 'values.json'), dataWrite, form];
   if (form !== '--json') mv.push('--name', (dataName || nameFromFile(dataBase)) + '_WORST_CASE');
   const sp = spawnSync(process.execPath, [path.join(SKILL_SCRIPTS, 'make-values.js'), ...mv], { encoding: 'utf8' });
-  if (sp.status !== 0) throw new Stop('点検用のデータのファイルを作れない(' + (sp.stderr || '').split('\n')[0] + ')。', '標準エラーの理由を確かめてから、もう一度実行する。');
+  const badValues = judgeBuild('値の生成', { 終了: sp.status, 誤り: (sp.stderr || '').split('\n')[0] });
+  if (badValues) throw new Stop(badValues.理由, badValues.直し方);
 
   // 書き換えた全文と、元との比べ
   const draftList = [];
@@ -554,8 +570,7 @@ async function run(opts) {
   }
   const summary = { form: form.slice(2), name: form === '--json' ? null : (dataName || nameFromFile(dataBase)) + '_WORST_CASE', enabled: enabled(form === '--window' ? 'plain' : 'bundler'), files: draftList };
   fs.writeFileSync(path.join(tmp, 'switch-plan.json'), JSON.stringify(summary, null, 2) + '\n');
-  let cmp = {};
-  try { cmp = JSON.parse(fs.readFileSync(path.join(tmp, 'compare.json'), 'utf8')); } catch (e) { cmp = {}; }
+  const cmp = readOptional(path.join(tmp, 'compare.json'), 'compare.json', {});
   Object.assign(cmp, compare);
   fs.writeFileSync(path.join(tmp, 'compare.json'), JSON.stringify(cmp, null, 2) + '\n');
   for (const p of draftList) out.push('書いた: ' + p.writePath + '(' + p.path + '、' + p.change + '、比べた結果: ' + p.result + ')');
@@ -567,25 +582,26 @@ const UNDECIDED_NEXT = 'その行が挙げた根拠を、対象のファイル�
 
 async function main(argv) {
   const ti = argv.indexOf('--tmp'), ci = argv.indexOf('--cwd');
-  if (ti < 0 || !argv[ti + 1] || (ci >= 0 && !argv[ci + 1])) { process.stderr.write('使い方: node make-switch.js --tmp <一時フォルダ> [--cwd <基準のフォルダ>]\n理由: make-switch.js の引数の形が違う。\nユーザーが次にすること: SKILL.md の step のコマンドの形で実行し直す。\n'); return 2; }
+  if (ti < 0 || !argv[ti + 1] || (ci >= 0 && !argv[ci + 1])) { process.stderr.write(`使い方: node make-switch.js --tmp <一時フォルダ> [--cwd <基準のフォルダ>]\n${止まる文('make-switch.js の引数の形が違う。', 'SKILL.md の step のコマンドの形で実行し直す。')}\n`); return 2; }
   const tmp = argv[ti + 1];
   try {
+    // 道具がないことを、対象のファイルの外れと取り違えないように、読む前に確かめる
+    await lexer();
+    await parse5();
     const r = await run({ tmp, cwd: ci >= 0 ? argv[ci + 1] : undefined });
     if (r.out.length) process.stdout.write(r.out.join('\n') + '\n');
     // 直せる外れは、[AI] の step がやり直しの step へ進めるように、終了コード 1 で返す。
-    if (r.code === 0 && r.out.some(l => l.startsWith('外れ: '))) return 1;
+    const end = judgeBuild('終了', { code: r.code, 行: r.out });
     // 決まらないは中止なので、中止の表示に写す理由とユーザーが次にすることを標準エラーに出す。
-    if (r.code === 6) {
-      const u = r.out.find(l => l.startsWith('決まらない: ')) || '決まらない: switch';
-      process.stderr.write('理由: ' + u + '\nユーザーが次にすること: ' + UNDECIDED_NEXT + '\n');
-    }
-    return r.code;
+    if (end && end.終了 === 6) process.stderr.write(`${止まる文(end.理由, UNDECIDED_NEXT)}\n`);
+    return end ? end.終了 : r.code;
   } catch (e) {
     if (e instanceof Stop) {
-      process.stderr.write('理由: ' + e.reason + '\nユーザーが次にすること: ' + e.next + '\n');
-      return 2;
+      process.stderr.write(`${止まる文(e.reason, e.next)}\n`);
+      return e.code;
     }
-    process.stderr.write('理由: 切り替えの組み込みの案を作れない(' + String(e.message).split('\n')[0] + ')。\nユーザーが次にすること: 標準エラーの理由を確かめてから、もう一度実行する。\n');
+    if (e.終了 === 127) { process.stderr.write(`${止まる文(e.message, NEXT_TOOL)}\n`); return 127; }
+    process.stderr.write(`${止まる文(`切り替えの組み込みの案を作れない(${String(e.message).split('\n')[0]})。`, '標準エラーの理由を確かめてから、もう一度実行する。')}\n`);
     return 2;
   }
 }

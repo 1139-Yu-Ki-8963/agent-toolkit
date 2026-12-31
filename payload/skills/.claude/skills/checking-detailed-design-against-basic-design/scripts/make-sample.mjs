@@ -1,19 +1,21 @@
 #!/usr/bin/env node
-// 目的: 架空の貸出の基本設計、詳細設計、決定の記録と、判定の結果で、render-html.js を流し、突き合わせ結果の HTML の見本を書く。日時と乱数を持たないので、流すたびに同じ中身になる
+// 目的: 架空の貸出の基本設計、詳細設計、決定の記録と、判定の結果で、結果の HTML の定義(assets/突き合わせの結果.json)を流し、突き合わせ結果の HTML の見本を書く。日時と乱数を持たないので、流すたびに同じ中身になる
 // 引数: "<見本のフォルダ>"
-// 読むもの: 同じフォルダの render-html.js と、render-html.js が読む assets/
+// 読むもの: 同じフォルダの shared/HTMLを作る.mjs と 決まり/render-html.sql と、定義が読む assets/
 // 書くもの: <見本のフォルダ>/突き合わせ結果.html。環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 は書いた。1 は見本を作るスクリプトが失敗した。2 は引数の誤り
+import スキル from '../../共通/scripts/スキル.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { 止まる文 } from '../../共通/scripts/shared/止まる文.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const [out, ...extra] = process.argv.slice(2);
 if (!out || extra.length > 0) {
-  console.error('理由: 見本のフォルダを 1 つだけ渡していない。\nユーザーが次にすること: node scripts/make-sample.mjs "<見本のフォルダ>" の形で、もう一度実行する。');
+  console.error(止まる文('見本のフォルダを 1 つだけ渡していない。', 'node scripts/make-sample.mjs "<見本のフォルダ>" の形で、もう一度実行する。'));
   process.exit(2);
 }
 const BASIC = 'docs/貸出の基本設計.md';
@@ -62,9 +64,10 @@ try {
   const html = path.join(path.resolve(out), '突き合わせ結果.html');
   fs.mkdirSync(path.resolve(out), { recursive: true });
   // 調べたリポジトリの欄に、実行のたびに変わる一時フォルダのパスを出さないように、架空のリポジトリの中で実行する
-  const r = spawnSync(process.execPath, [path.join(here, 'render-html.js'), '--dir', tmp, '--feature', '貸出', '--request', '貸出の基本設計と詳細設計を突き合わせて。', '--repo', '.', '--started', '2026-01-15-1000', '--out', html], { cwd: path.join(tmp, 'repo'), encoding: 'utf8' });
+  const inputs = [['観点', '観点と資料の場所'], ['判定', '判定の結果'], ['余分', '基本設計に無い仕様'], ['引用', '引用の場所']].map(([key, name]) => `${key}=${path.join(tmp, `${name}.json`)}`);
+  const r = spawnSync(process.execPath, [path.join(here, '../../共通/scripts/shared', 'HTMLを作る.mjs'), path.join(here, '..', 'assets', '突き合わせの結果.json'), path.join(tmp, '記載の一覧.json'), html, '--yes', ...inputs, 'repo:=.', 'feature:=貸出', 'request:=貸出の基本設計と詳細設計を突き合わせて。', 'started:=2026-01-15-1000'], { cwd: path.join(tmp, 'repo'), encoding: 'utf8' });
   if (r.status !== 0) {
-    console.error(`理由: render-html.js が見本の入力で失敗した(${(r.stderr || r.stdout).trim()})。\nユーザーが次にすること: render-html.js のテストを流して直してから、もう一度実行する。`);
+    console.error(止まる文(`結果の HTML が見本の入力で失敗した(${(r.stderr || r.stdout).trim()})。`, 'scripts/tests/render-html.test.js を流して直してから、もう一度実行する。'));
     process.exitCode = 1;
   } else console.log(`書いた: ${html}`);
 } finally {

@@ -4,7 +4,7 @@
 // 読むもの: なし
 // 書くもの: なし
 // 終了コード: 該当なし(import して使う部品)
-import { identityOf, screenId, sha256 } from '../vrt-lib.mjs';
+import { identityOf, screenId, sha256 } from '../見た目の差.mjs';
 
 export const ENV = { platform: 'darwin', browserVersion: '150.0.1', devicePixelRatio: 1, locale: 'ja-JP', timezone: 'Asia/Tokyo' };
 

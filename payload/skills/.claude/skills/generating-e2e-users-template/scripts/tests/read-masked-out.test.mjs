@@ -4,16 +4,17 @@
 // 読むもの: 1 つ上の read-masked.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { splitParts, PART_BYTES, PART_LINES, PART_PREFIX } from '../read-masked.mjs';
+import { splitParts, PART_BYTES, PART_LINES, PART_PREFIX } from '../../../共通/scripts/read-masked.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const script = path.join(here, '..', 'read-masked.mjs');
+const script = path.join(here, '..', '../../共通/scripts/read-masked.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'read-masked-out-test-'));
 const run = (args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
 try {

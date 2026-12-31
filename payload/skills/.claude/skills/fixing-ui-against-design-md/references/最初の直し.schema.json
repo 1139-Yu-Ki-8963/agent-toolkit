@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "最初の直し.json の形",
-  "description": "make-fix-review.mjs が、1 回目の査読のときだけ 査読/最初の直し.json へ書く。files は、直しの案のすべての画面のファイル(「変更なし」も含む)。edits は、直しの組の json の並びの順の、指摘の番号と、check-fix-review.mjs の editKey の値(中身)。check-fix-plan.mjs が、査読のあとに中身を変えた番号を決めるために読む。",
+  "description": "make-fix-review.mjs が、1 回目の査読のときだけ 査読/最初の直し.json へ書く。files は、直しの案のすべての画面のファイル(「変更なし」も含む)。edits は、直しの組の json の並びの順の、指摘の番号と、make-fix-review.mjs の editKey の値(中身)。決まり/e2eを動かす.json の行 check-fix-plan が、査読のあとに中身を変えた番号を決めるために読む。",
   "type": "object",
   "additionalProperties": false,
   "required": [

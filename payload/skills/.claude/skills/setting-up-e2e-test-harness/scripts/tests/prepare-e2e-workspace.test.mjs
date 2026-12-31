@@ -4,6 +4,7 @@
 // 読むもの: このテストの 1 つ上の prepare-e2e-workspace.mjs と、2 つ上の assets/記録の初め.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -11,12 +12,14 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { validateRecordFile } from '../check-sort-record-json.mjs';
+import { validateRecord } from '../../../共通/scripts/test-cases.mjs';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'prepare-e2e-workspace.mjs');
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '../../共通/scripts/shared', 'e2eを動かす.mjs');
+// 共有の 1 本を 共通/ に置いても同じ表を読むように、表のパスを渡す
+const table = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '決まり/e2eを動かす.json');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'prepare-e2e-workspace-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8' });
+const run = (...a) => spawnSync(process.execPath, [script, table, 'prepare-e2e-workspace', ...a], { encoding: 'utf8' });
 const TIME = 'phase 2 入力の確定=2026-12-10T10:00=2026-12-10T10:05';
 
 test('初めは 5、書いたあとは 0、記録を info/記録.json にこのスキルの記録の初め(記録の検査を通る JSON)で書く', () => {
@@ -36,7 +39,7 @@ test('初めは 5、書いたあとは 0、記録を info/記録.json にこの�
   assert.equal(r.status, 0, r.stderr);
   assert.ok(JSON.parse(r.stdout).書く先の比べた結果.every((x) => x.この実行で書いた));
   const rec = JSON.parse(fs.readFileSync(path.join(app, 'e2e', 'info', '記録.json'), 'utf8'));
-  assert.deepEqual(validateRecordFile(rec), []);
+  assert.deepEqual(validateRecord(rec, 'ファイル'), []);
   assert.equal(rec.工程, 'なし');
   assert.deepEqual(rec.節[0].手順ごとの時刻, [{ 段: 'phase 2 入力の確定', 始めた時刻: '2026-12-10T10:00', 終えた時刻: '2026-12-10T10:05' }]);
   assert.equal(rec.節[0].スキル, 'setting-up-e2e-test-harness');

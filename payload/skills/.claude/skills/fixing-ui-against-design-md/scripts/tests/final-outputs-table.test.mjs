@@ -4,6 +4,7 @@
 // 読むもの: 1 つ上の check-final-outputs.mjs、2 つ上の SKILL.md
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -12,8 +13,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// 最終出力の確かめは、共有の 1 本(../共通/scripts/shared/)を呼ぶ。指摘は標準出力の JSON に出る
+function finalCheck(cwd, skillMd, work, ...pairs) {
+  const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'shared');
+  const r = spawnSync(process.execPath, [path.join(dir, '確かめる.mjs'), path.join(dir, '最終出力.sql'), `skill:=${skillMd}`, `作業:=${work}`, ...pairs.map((p) => `埋:${p.replace('=', ':=')}`)], { encoding: 'utf8', cwd });
+  return { status: r.status, stdout: r.stdout, stderr: `${r.stdout}${r.stderr}` };
+}
+
 const here = path.dirname(fileURLToPath(import.meta.url));
-const script = path.join(here, '..', 'check-final-outputs.mjs');
 const skillMd = path.join(here, '..', '..', 'SKILL.md');
 const base = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'final-outputs-table-'));
 after(() => fs.rmSync(base, { recursive: true, force: true }));
@@ -33,7 +40,7 @@ const setup = ({ photos = true } = {}) => {
   fs.mkdirSync(path.join(skill, '.tools', 'node_modules'));
   return { root, results, skill };
 };
-const run = (s) => spawnSync(process.execPath, [script, skillMd, s.root, `直した画面のファイルのパス=${path.join(s.root, 'proj', 'src', 'a.css')}`, `直さないと決めた箇所の一覧のパス=${path.join(s.root, 'proj', 'ui-check-results', '直さないと決めた箇所の一覧.json')}`, `プロジェクトのフォルダ=${path.join(s.root, 'proj')}`, `指摘の一覧のフォルダ=${s.results}`, '回=*', `ツールのフォルダのパス=${s.skill}/.tools`], { encoding: 'utf8' });
+const run = (s) => finalCheck(undefined, skillMd, s.root, `直した画面のファイルのパス=${path.join(s.root, 'proj', 'src', 'a.css')}`, `直さないと決めた箇所の一覧のパス=${path.join(s.root, 'proj', 'ui-check-results', '直さないと決めた箇所の一覧.json')}`, `プロジェクトのフォルダ=${path.join(s.root, 'proj')}`, `指摘の一覧のフォルダ=${s.results}`, '回=*', `ツールのフォルダのパス=${s.skill}/.tools`);
 
 test('画面の記録のスキルが書いた証跡と設定があるプロジェクトは、表にないファイルが 0 件で、終了コード 0', () => {
   const r = run(setup());

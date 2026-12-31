@@ -1,27 +1,24 @@
 #!/usr/bin/env node
 // 目的: 架空の小さなプロジェクト(html のテンプレート、jsx、vue、css、文書)を書き、画面の見た目の現状調査結果.json と報告の HTML を、部品の候補 1 件を人が認めた流れまで通して作って見本にする(見本を作るコマンド)。見本の JSON と HTML の中のプロジェクトのフォルダのパスは、架空の /work/my-app にする。テストも、writeFixture が書く同じ架空のプロジェクトを使う
 // 引数: "<見本のフォルダ>"
-// 読むもの: 一時フォルダの 部品の候補.json と 確かめた部品の候補.json と、書いた 画面の見た目の現状調査結果.json と 画面の見た目の現状調査結果.html(プロジェクトのフォルダのパスを架空のパスに置き換えるため)と、references/確かめた部品の候補.schema.json と確かめた部品の候補.つながり.json と部品の候補の選択.schema.json と部品の候補の選択.つながり.json(choice-lib.mjs 経由)、references/部品の候補.schema.json、references/画面の見た目の現状調査結果.schema.json、1 つ上のフォルダの SKILL.md の題名(make-result-folder.mjs、collect-inventory.mjs、check-component-candidates.mjs、add-components.mjs、check-inventory.mjs、build-report.mjs を子のプロセスで実行する)
+// 読むもの: 一時フォルダの 部品の候補.json と 確かめた部品の候補.json と、書いた 画面の見た目の現状調査結果.json と 画面の見た目の現状調査結果.html(プロジェクトのフォルダのパスを架空のパスに置き換えるため)と、../共通/references/画面の見た目の現状調査結果.schema.json、1 つ上のフォルダの SKILL.md の題名(make-result-folder.mjs、collect-inventory.mjs、決まり/部品の候補の確かめ.sql、決まり/部品の候補.sql、決まり/調査結果の確かめ.sql、build-report.mjs を子のプロセスで実行する)
 // 書くもの: <見本のフォルダ>/project の下の架空のプロジェクト(部品の仕組みのタグ ui_button と ui_input は、標準のタグにないので自動で集まる)と、<見本のフォルダ>/project/design-inventory-results/2026-01-15-0900/ の 画面の見た目の現状調査結果.json、画面の見た目の現状調査結果.html、部品の候補の選択.json、.gitignore、<見本のフォルダ>/完了の報告.txt、環境変数 TMPDIR の下の一時フォルダ rdi-sample-…(終わる前に消す)。0 でないときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は書いた。1 は見本を作れなかった。2 は引数の誤り
+// 終了コード: 0 は書いた。1 は見本を作れなかった。2 は引数の誤り。8 は前提ツールの Ajv 一式がない(入れてよいかを 1 回だけ聞き、入れて続ける)
+import スキル from '../../共通/scripts/スキル.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { appendApproval, CANNOT_CHECK, ChoiceError, parseAnswer, readChecked } from './choice-lib.mjs';
-import { CANDIDATE_SCHEMA } from './check-component-candidates.mjs';
-import { run as checkShape } from './check-shape.mjs';
-import { INVENTORY_NAME, INVENTORY_SCHEMA } from './inventory-file.mjs';
+import { judgeSync } from '../../共通/scripts/shared/確かめる.mjs';
+import { INVENTORY_NAME, INVENTORY_SCHEMA } from '../../共通/scripts/inventory-file.mjs';
+import { 止まる文 } from '../../共通/scripts/shared/止まる文.mjs';
+import { 直接か } from '../../共通/scripts/shared/動作を選ぶ.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
-// 見本の承認は、write-choice.mjs と同じ appendApproval で書く。承認した日は、流す日によらず同じ中身にするため、決まった値にする。
+// 承認した日は、流す日によらず同じ中身にするため、決まった値にする。
 const SAMPLE_APPROVAL_DAY = '2026-01-15';
-function approve(work, out, project) {
-  const checked = readChecked(path.join(work, '確かめた部品の候補.json'), project);
-  appendApproval(out, checked, checked.list, parseAnswer('すべて', checked.list.map((c) => c.番号)), SAMPLE_APPROVAL_DAY);
-}
 
 export const FILES = {
   'app/css/main.css': `:root {
@@ -149,7 +146,7 @@ export function reportSample() {
 
 export const SAMPLE_PROJECT = '/work/my-app';
 
-const stop = (code, reason, next) => { process.stderr.write(`理由: ${reason}\nユーザーが次にすること: ${next}\n`); return code; };
+const stop = (code, reason, next) => { process.stderr.write(`${止まる文(reason, next)}\n`); return code; };
 
 function build(argv) {
   const project = writeMechanismFixture(writeFixture(path.join(path.resolve(argv[0]), 'project')));
@@ -160,12 +157,16 @@ function build(argv) {
   const work = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'rdi-sample-'));
   try {
     fs.writeFileSync(path.join(work, '部品の候補.json'), JSON.stringify(CANDIDATES));
-    const candidates = checkShape(CANDIDATE_SCHEMA, path.join(work, '部品の候補.json'));
-    if (candidates.code !== 0) return stop(1, `見本の 部品の候補.json が形のファイルに合うと確かめられない(${candidates.lines.slice(0, 3).join('、')})。`, candidates.code === 2 ? CANNOT_CHECK : 'make-sample.mjs の CANDIDATES を形のファイルに合わせてから、もう一度実行する。');
-    for (const [name, ...a] of [['make-result-folder.mjs', out], ['collect-inventory.mjs', project, out, '2026-01-15T09:00', work], ['check-component-candidates.mjs', path.join(work, '部品の候補.json'), project, out], ['@approve'], ['add-components.mjs', out, path.join(work, '確かめた部品の候補.json')], ['check-inventory.mjs', project, out, path.join(work, '確かめた部品の候補.json')], ['build-report.mjs', out]]) {
-      if (name === '@approve') { approve(work, out, project); continue; }
+    const checked = `確かめた:=${path.join(work, '確かめた部品の候補.json')}`;
+    const rule = (sql, action, ...a) => ['../../共通/scripts/shared/書き出す.mjs', sql, `動作:=${action}`, `結果:=${out}`, ...a];
+    // 答えの文の名前は、決まり/部品の候補の表.sql のビュー「質問」が決める
+    fs.writeFileSync(path.join(work, '候補への答え-1.txt'), 'すべて');
+    for (const [name, ...a] of [['../../共通/scripts/shared/書き出す.mjs', '決まり/make-inventory-result-folder.sql', `フォルダ:=${out}`], ['collect-inventory.mjs', project, out, '2026-01-15T09:00', work], rule('決まり/部品の候補の確かめ.sql', '候補', `候補:=${path.join(work, '部品の候補.json')}`, `プロジェクト:=${project}`), rule('決まり/部品の候補.sql', '選択', checked, `日:=${SAMPLE_APPROVAL_DAY}`), rule('決まり/部品の候補.sql', '入れる', checked), rule('決まり/調査結果の確かめ.sql', '調査結果', `プロジェクト:=${project}`, checked), ['../../共通/scripts/build-report.mjs', out]]) {
       const r = run(name, ...a);
-      if (r.status !== 0) { console.error(r.stderr); return 1; }
+      // 子の終了コードで止めるかと、終了コードは 決まり/見本の調査結果の形.sql が決める
+      const 値 = { 子: name, 終了: String(r.status), 誤り出力: String(r.stderr) };
+      const { 問題: [p] } = judgeSync({ rules: path.join(HERE, '決まり/見本の調査結果の形.sql'), inputs: Object.fromEntries(Object.entries(値).map(([k, v]) => [k, { 値: v }])), 守る: Object.keys(値) });
+      if (p) { console.error(p.理由); return p.終了; }
     }
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
@@ -177,8 +178,9 @@ function build(argv) {
     for (const p of new Set([fs.realpathSync(project), project])) text = text.split(p).join(SAMPLE_PROJECT);
     fs.writeFileSync(file, text);
   }
-  const shape = checkShape(INVENTORY_SCHEMA, path.join(out, INVENTORY_NAME));
-  if (shape.code !== 0) return stop(1, `パスを置き換えた ${INVENTORY_NAME} が形のファイルに合うと確かめられない(${shape.lines.slice(0, 3).join('、')})。`, shape.code === 2 ? CANNOT_CHECK : '外れの行が挙げる欄を書くスクリプトを直してから、もう一度実行する。');
+  // パスを置き換えたあとの形の合否と止まる文は、決まり/見本の調査結果の形.sql が決める
+  const { 問題: [bad] } = judgeSync({ rules: path.join(HERE, '決まり/見本の調査結果の形.sql'), inputs: { 形: { 値: INVENTORY_SCHEMA }, 道: { 値: path.join(out, INVENTORY_NAME) }, 名: { 値: INVENTORY_NAME } } });
+  if (bad) return stop(bad.終了, bad.理由, bad.直し方);
   fs.writeFileSync(path.join(path.resolve(argv[0]), '完了の報告.txt'), reportSample());
   console.log(`書いた: ${out}`);
   return 0;
@@ -187,9 +189,8 @@ function build(argv) {
 function main(argv) {
   if (argv.length !== 1 || !argv[0]) return stop(2, 'make-sample.mjs の引数が 1 つでない。', 'node scripts/make-sample.mjs "<見本のフォルダ>" の形で、もう一度実行する。');
   try { return build(argv); } catch (e) {
-    if (e instanceof ChoiceError) return stop(1, e.reason, e.next);
     return stop(1, `make-sample.mjs が止まった(${String(e?.message ?? e).split('\n')[0]})。`, '見本のフォルダと一時フォルダに書けるかを確かめてから、もう一度実行する。');
   }
 }
 
-if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));
+if (直接か(import.meta.url)) process.exitCode = main(process.argv.slice(2));

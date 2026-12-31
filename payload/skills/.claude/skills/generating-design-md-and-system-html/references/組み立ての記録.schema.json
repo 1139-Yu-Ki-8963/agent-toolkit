@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "組み立ての記録.json",
-  "description": "build-design-md.mjs が、DESIGN.md の下書きと一緒に一時フォルダに書く記録の形。run-checks.mjs が、組み立てが変えた行を検査の結果に数えないために読む。",
+  "description": "build-design-md.mjs が、DESIGN.md の下書きと一緒に一時フォルダに書く記録の形。決まり/check-design-md-draft.sql が、組み立てが変えた行を検査の結果に数えないために読む。",
   "type": "object",
   "additionalProperties": false,
   "required": [

@@ -1,17 +1,22 @@
 #!/usr/bin/env node
 // 目的: check-inputs.mjs が、確定した入力から読み方を決め、依頼の文の設定の値(--setting)を形のファイルで確かめて一時フォルダに写しを書き(今の中身と同じときは書かず、形が違うときは次にすることを「依頼の文の設定の値を直して、もう一度実行する」にして止まり)、node:sqlite を使えない版で終了コード 5 で止まり、フォルダを読めないとき、設定の形が違うとき、前の回の spec.db の版が違うときに終了コード 1 で理由と次にすることを出すことと、check-written-setting.mjs が、書いた設定を写しと比べることを確かめる
 // 引数: なし
-// 読むもの: ../check-inputs.mjs、../check-written-setting.mjs
+// 読むもの: ../check-inputs.mjs、../決まり/書いた設定.sql
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { createLedger } from '../ledger-db.mjs';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { createLedger } from '../../../共通/scripts/台帳の部品.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 import { inputArgs, runScript } from './pipeline-helper.mjs';
 import test from 'node:test';
 import { put, tmpDir, writeLoanSample } from './ledger-fixture.mjs';
+import { fileURLToPath } from 'node:url';
+
+const RULES = fileURLToPath(new URL('../決まり/書いた設定.sql', import.meta.url));
+const judgeSetting = (...a) => runScript('../../共通/scripts/shared/確かめる.mjs', [RULES, ...a]);
 
 // Ajv を使う処理を通るので、.tools/ に Ajv 一式がそろわないときは飛ばす
 test('check-inputs', { skip: AJV_SKIP }, async () => {
@@ -96,12 +101,12 @@ try {
   assert.deepEqual(fr.書く一覧, [{ 一時フォルダのパス: copy, 書く先: sFile }]);
   assert.equal(fs.existsSync(sFile), false, '仕様管理のフォルダへは、スクリプトは書かない');
   // 書く step の前は、確かめが不合格になり、書いたあとは合格になる
-  assert.equal(runScript('check-written-setting.mjs', [tmp, sLedger]).status, 1);
+  assert.equal(judgeSetting(`一時:=${tmp}`, `仕様管理:=${sLedger}`).status, 1);
   fs.mkdirSync(sLedger, { recursive: true });
   fs.copyFileSync(copy, sFile);
-  assert.equal(runScript('check-written-setting.mjs', [tmp, sLedger]).status, 0);
-  assert.equal(runScript('check-written-setting.mjs', [path.join(tmp, 'ない'), sLedger]).status, 0, '書く設定がないときは合格');
-  assert.equal(runScript('check-written-setting.mjs', []).status, 2);
+  assert.equal(judgeSetting(`一時:=${tmp}`, `仕様管理:=${sLedger}`).status, 0);
+  assert.equal(judgeSetting(`一時:=${path.join(tmp, 'ない')}`, `仕様管理:=${sLedger}`).status, 0, '書く設定がないときは合格');
+  assert.equal(judgeSetting().status, 2);
   assert.equal(fr.工程ごとのテストのフォルダ.単体, path.join(root, 'tests', 'u'));
   assert.deepEqual(JSON.parse(fs.readFileSync(sFile, 'utf8')), { 見出しの深さ: 2, テストのフォルダ: { 単体: 'u' } });
   const mtime = fs.statSync(sFile).mtimeMs;

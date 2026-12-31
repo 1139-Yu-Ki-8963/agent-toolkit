@@ -1,16 +1,18 @@
 #!/usr/bin/env node
 // 目的: 利用者の一覧から、<アプリのリポジトリのパス>/e2e/secrets/users.env を、ファイルがないときだけ、雛形 assets/users.env.template を埋めて書く(PASSWORD は空、権限は 600。書けないときは、別の方法で書かずに終了コード 2 で終わる。secrets/ のフォルダを作るときは権限 700)。既にあるときは開かず、書かず、追加する行を標準出力に出す。git のリポジトリの中で、まだ除外されていないときだけ、git の除外のファイルに、git のルートからの e2e/secrets/ のパスの 1 行を追加する。
 // 引数: "<一時フォルダのパス>" "<アプリのリポジトリのパス>"
-// 読むもの: <一時フォルダのパス>/利用者の一覧.json、このスクリプトの 1 つ上の assets/users.env.template、git の設定(git rev-parse と git check-ignore の結果)、git の除外のファイル(行を追加するとき)。形のファイル references/利用者の一覧.schema.json、references/書いた結果.schema.json と、load-ajv.mjs が読む Ajv 一式
+// 読むもの: <一時フォルダのパス>/利用者の一覧.json、このスクリプトの 1 つ上の assets/users.env.template、git の設定(git rev-parse と git check-ignore の結果)、git の除外のファイル(行を追加するとき)。形のファイル references/利用者の一覧.schema.json、references/書いた結果.schema.json と、確かめる.mjs が読む Ajv 一式
 // 書くもの: <アプリのリポジトリのパス>/e2e/secrets/users.env(ないときだけ)、git の除外のファイル(追加するときだけ 1 行)、<一時フォルダのパス>/書いた結果.json。標準出力に、書いたかと、追加する行(既にあるとき)と、git の除外の扱いを出す
 // 終了コード: 0 は書いたか、既にあるので書かなかった。2 は呼び出しの誤りか、一覧か雛形か git の除外のファイルを読めないか、users.env か git の除外のファイルか書いた結果.json を書けない。一時フォルダの JSON が形に合わないか、形を確かめられないときも 2
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readShaped, writeShaped, stopOnShapeError } from './shape-guard.mjs';
+import { handOver } from './list-account-files.mjs';
 import { inspectTarget, USERS_ENV } from './inspect-target.mjs';
-import { LIST_FILE } from './check-users.mjs';
+import { 止まる文 } from '../../共通/scripts/shared/止まる文.mjs';
+import { 直接か } from '../../共通/scripts/shared/動作を選ぶ.mjs';
 
+export const LIST_FILE = '利用者の一覧.json';
 export const WRITTEN_FILE = '書いた結果.json';
 const TEMPLATE = path.join(path.dirname(fs.realpathSync(fileURLToPath(import.meta.url))), '..', 'assets', 'users.env.template');
 
@@ -39,7 +41,7 @@ export function fillTemplate(template, list) {
 }
 
 export function writeUsersEnv(tmp, repo) {
-  const list = readShaped(path.join(tmp, LIST_FILE));
+  const [list] = handOver([path.join(tmp, LIST_FILE)]);
   const target = inspectTarget(repo);
   const file = path.join(path.resolve(repo), USERS_ENV);
   const out = { usersEnv: target.usersEnv, written: false, passwordLines: [], inGit: target.inGit, excludeFile: target.excludeFile, excludeAdded: false };
@@ -70,22 +72,20 @@ export function writeUsersEnv(tmp, repo) {
     out.excludeAdded = true;
     report.push(`git の除外のファイルに ${target.excludeLine} の 1 行を追加した: ${target.excludeFile}`);
   }
-  writeShaped(path.join(tmp, WRITTEN_FILE), out);
+  handOver([path.join(tmp, WRITTEN_FILE)], out);
   return { out, report };
 }
 
 // リンクを通ったパスで直接実行しても動くように、実体のパスで比べる
-if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (直接か(import.meta.url)) {
   const [tmp, repo, ...extra] = process.argv.slice(2);
   if (!tmp || !repo || extra.length > 0) {
-    console.error('理由: 引数が、node scripts/write-users-env.mjs "<一時フォルダのパス>" "<アプリのリポジトリのパス>" の形でない。');
-    console.error('ユーザーが次にすること: 2 つのパスを渡して、もう一度実行する。');
+    console.error(止まる文('引数が、node scripts/write-users-env.mjs "<一時フォルダのパス>" "<アプリのリポジトリのパス>" の形でない。', '2 つのパスを渡して、もう一度実行する。'));
     process.exit(2);
   }
   let r;
-  try { r = stopOnShapeError(() => writeUsersEnv(tmp, repo)); } catch (e) {
-    console.error(`理由: 利用者の一覧か雛形か git の除外のファイルを読めないか、users.env か git の除外のファイルを書けない(${e.code || e.name}${e.path ? `: ${e.path}` : ''})。書けないときは、別の方法で書かずに止まる。`);
-    console.error('ユーザーが次にすること: 一時フォルダに利用者の一覧があって書けるかと、アプリのリポジトリの e2e のフォルダと、git の除外のファイルに書けるか(Claude Code の設定やサンドボックスが、secrets/ への書き込みを禁じていないか)を確かめてから、もう一度依頼する。');
+  try { r = writeUsersEnv(tmp, repo); } catch (e) {
+    console.error(止まる文(`利用者の一覧か雛形か git の除外のファイルを読めないか、users.env か git の除外のファイルを書けない(${e.code || e.name}${e.path ? `: ${e.path}` : ''})。書けないときは、別の方法で書かずに止まる。`, '一時フォルダに利用者の一覧があって書けるかと、アプリのリポジトリの e2e のフォルダと、git の除外のファイルに書けるか(Claude Code の設定やサンドボックスが、secrets/ への書き込みを禁じていないか)を確かめてから、もう一度依頼する。'));
     process.exit(2);
   }
   console.log(r.report.join('\n'));

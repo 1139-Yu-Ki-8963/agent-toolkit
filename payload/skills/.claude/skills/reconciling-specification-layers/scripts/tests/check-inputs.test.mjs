@@ -4,17 +4,18 @@
 // 読むもの: ../check-inputs.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
+import '../../../共通/scripts/tests/テストの準備.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { createLedger, addRun, openLedger } from '../ledger-db.mjs';
-import { currentFinding, readRunRecord, requireUnchanged, writeRunRecord } from '../check-inputs.mjs';
-import { fileQuote } from '../fingerprint.mjs';
+import { createLedger, addRun, openLedger } from '../../../共通/scripts/台帳の部品.mjs';
+import { currentFinding, readRunRecord, requireUnchanged, writeRunRecord } from '../仕様台帳の検査.mjs';
+import { fileQuote } from '../../../共通/scripts/fingerprint.mjs';
 import { SCRIPTS, buildBaseline, inputArgs, runScript } from './pipeline-helper.mjs';
 import { put, tmpDir, writeLoanSample } from './ledger-fixture.mjs';
 import test from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
+import { AJV_SKIP } from '../../../共通/scripts/tests/ajv-skip.mjs';
 
 // Ajv を使う処理を通るので、.tools/ に Ajv 一式がそろわないときは飛ばす
 test('check-inputs', { skip: AJV_SKIP }, async () => {
@@ -135,7 +136,8 @@ try {
   // リンクを通ったパスで直接実行しても、何もせずに終わらず、引数を確かめる
   const link = path.join(tmp, 'リンク');
   fs.symlinkSync(SCRIPTS, link);
-  for (const n of ['check-inputs.mjs', 'read-current-entries.mjs', 'check-layers.mjs', 'write-results.mjs', 'check-outputs.mjs', 'show-result.mjs', 'make-sample.mjs']) assert.equal(spawnSync(process.execPath, [path.join(link, n)], { encoding: 'utf8' }).status, 2, n);
+  for (const n of ['check-inputs', 'read-current-entries', 'check-layers', 'write-results']) assert.equal(spawnSync(process.execPath, [path.join(link, '仕様台帳の検査.mjs'), n], { encoding: 'utf8' }).status, 2, n);
+  assert.equal(spawnSync(process.execPath, [path.join(link, 'make-sample.mjs')], { encoding: 'utf8' }).status, 2, 'make-sample.mjs');
   // 回の検査の記録: 検査の欄を持たない回は空の組、形に合う記録は読み書きでき、形に合わない記録は書く前に戻して止まる
   const count = { 要件: 1, 基本設計: 1, 詳細設計: 0, コード: 0, 単体テスト: 0, 結合テスト: 0, 総合テスト: 0, 読めなかった資料: 0 };
   const rdb = createLedger(path.join(tmp, 'record', 'spec.db'));

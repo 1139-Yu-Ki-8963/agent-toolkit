@@ -1,6 +1,6 @@
 {
   "title": "承認の候補の一覧.json の形",
-  "description": "step 6-1 で decide-ask-mode.mjs が一時フォルダに書く、人に承認してもらう候補と聞き方。",
+  "description": "step 6-1 で 仕様台帳.mjs の動作 decide-ask-mode が一時フォルダに書く、人に承認してもらう候補と聞き方。",
   "type": "object",
   "additionalProperties": false,
   "required": [

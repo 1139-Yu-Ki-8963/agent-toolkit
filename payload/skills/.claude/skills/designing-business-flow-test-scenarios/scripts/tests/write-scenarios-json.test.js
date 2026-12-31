@@ -5,15 +5,16 @@
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 'use strict';
+require('../../../共通/scripts/tests/テストの準備.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { validate } = require('../check-scenarios-json.js');
-const { validateScenarios } = require('../check-scenarios.js');
-const AJV_SKIP = (() => { try { require('child_process').execFileSync(process.execPath, [path.join(__dirname, '..', 'load-ajv.mjs')], { stdio: 'ignore' }); return false; } catch (e) { return '道具(.tools/)がない'; } })();
+const { validate } = require('./シナリオの確かめ.js');
+const { validateScenarios } = require('./シナリオの決まりの呼び方.js');
+const AJV_SKIP = (() => { try { require('child_process').execFileSync(process.execPath, ['--input-type=module', '-e', `import { loadAjv } from ${JSON.stringify(require('url').pathToFileURL(path.join(__dirname, '..', '../../共通/scripts/shared', '確かめる.mjs')).href)}; loadAjv();`], { stdio: 'ignore' }); return false; } catch (e) { return '道具(.tools/)がない'; } })();
 
 const skill = path.join(__dirname, '..', '..');
 const script = path.join(skill, 'scripts', 'write-scenarios-json.js');
@@ -211,7 +212,7 @@ test('識別と引用と指紋: 1 回目は指摘の状態がすべて「新し�
     const line = fs.readFileSync(path.join(skill, f['ファイル']), 'utf8').split('\n')[f['行'] - 1].replace(/\s+/g, ' ').trim();
     assert.equal(f['引用'], line, '引用が、ファイルの行の文と違う');
   }
-  const links = spawnSync(process.execPath, [path.join(skill, 'scripts', 'check-links.mjs'), path.join(skill, 'references', 'シナリオの JSON の形.つながり.json'), o1, skill], { encoding: 'utf8' });
+  const links = spawnSync(process.execPath, [path.join(skill, 'scripts', '../../共通/scripts/shared', '確かめる.mjs'), 'つながり', path.join(skill, 'references', 'シナリオの JSON の形.つながり.json'), o1, skill], { encoding: 'utf8' });
   assert.equal(links.status, 0, links.stderr);
   const r2 = run(o2, '結合', part('結合'), '--prev', o1);
   assert.equal(r2.status, 0, r2.stderr);
