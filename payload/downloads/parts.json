@@ -165,8 +165,8 @@
    "72ed5815"
   ],
   "skill-generating-skill-guide": [
-   49291,
-   "f07e86b6"
+   40335,
+   "ce40cec8"
   ],
   "skill-scoring-skill-structure-and-danger": [
    81136,
@@ -767,13 +767,13 @@
      "スキル"
     ],
     [
-     "skill-generating-skill-guide",
-     "agent-toolkit/skills/generating-skill-guide/",
+     "shared",
+     "agent-toolkit/shared/4f50396f/",
      "スキル"
     ],
     [
-     "common",
-     "agent-toolkit/skills/共通/",
+     "skill-generating-skill-guide",
+     "agent-toolkit/skills/generating-skill-guide/",
      "スキル"
     ],
     [

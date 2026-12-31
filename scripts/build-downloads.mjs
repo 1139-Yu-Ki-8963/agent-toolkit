@@ -51,7 +51,7 @@ const isPrep = (rel, m) => /^(scripts\/check-tools\.mjs|assets\/tools\.package\.
 // 共通のフォルダ(スキルの隣の 共通/)を読むスキルは、書き換えずに、共通のフォルダと一緒に配る。テストと、見本を書く 見本を作る.mjs を外す
 const COMMON = '共通'; const COMMON_DIR = `payload/skills/.claude/skills/${COMMON}`;
 const commonFiles = fs.existsSync(path.join(ROOT, COMMON_DIR)) ? new Map([...listFiles(COMMON_DIR)].filter(([rel]) => !/^scripts\/((shared\/)?tests\/|見本を作る\.mjs$)/.test(rel.normalize("NFC")))) : new Map();
-const plain = new Set([...originals].filter(([, m]) => commonFiles.size && [...m].some(([rel, body]) => /\.(md|mjs|js)$/.test(rel) && body.includes(`../${COMMON}/`))).map(([n]) => n));
+const plain = new Set([...originals].filter(([n, m]) => commonFiles.size && path.dirname(skillAt.get(n).dir) === path.dirname(COMMON_DIR) && [...m].some(([rel, body]) => /\.(md|mjs|js)$/.test(rel) && body.includes(`../${COMMON}/`))).map(([n]) => n));
 const plainFiles = new Map([...plain].map((n) => [n, new Map([...originals.get(n)].filter(([rel]) => !isDev(rel)))]));
 const files = new Map([...originals].filter(([n]) => !plain.has(n)).map(([n, m]) => [n, new Map([...m].filter(([rel]) => !isDev(rel) && !isPrep(rel, m)))]));
 
