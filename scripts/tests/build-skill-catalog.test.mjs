@@ -194,7 +194,7 @@ test("見本を選ぶ左のサイドバーが、手順ごとのまとまりを�
 
 test("「HTML で保存」で作る HTML が、部品の CSS と JS を持つ", () => {
   // saveGoal は、ページ全体の写し(documentElement.cloneNode(true))から、データの要素だけを空にして作る
-  const save = listHtml.slice(listHtml.indexOf("function saveGoal()"), listHtml.indexOf("setTimeout(function () { URL.revokeObjectURL"));
+  const at = listHtml.indexOf("function saveGoal()"), save = listHtml.slice(at, listHtml.indexOf("setTimeout(function () { URL.revokeObjectURL", at));
   assert.match(save, /document\.documentElement\.cloneNode\(true\)/);
   assert.equal(/find\("style"\)|find\("script"\)|querySelectorAll\("(style|script)/.test(save), false, "style か script の要素を外している");
   assert.match(save, /outerHTML/);

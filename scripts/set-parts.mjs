@@ -3,8 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { FOLDERS } from './download-sets.mjs';
 
-// 画面では「<label>」のセットと呼ぶ。rules は、規約のファイルが 2 つ以上あるセットの、規約の zip の名前。
-// ここにない目的は、目的の名前をそのままセットの名前にし、規約が 2 ファイル以上なら規約のダウンロードを出さない(公開は止めない)
+// 画面では「<label>」のセットと呼ぶ。rules は、スキルの zip を持たないセットの、規約の zip の名前(なければ、最初の規約の名前)。
+// ここにない目的は、目的の名前をそのままセットの名前にする(公開は止めない)
 export const SETS = {
   '設計書を AI に渡せるか確かめる': { label: '設計書チェック' },
   '設計書の仕様の引き継ぎを仕様のトレーサビリティで確かめる': { label: '仕様の引き継ぎ' },
@@ -43,8 +43,7 @@ export const pluginsOf = (goal, items) => goal.flow.map((x) => (typeof x === 'st
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 
-// 目的が挙げる規約のダウンロード。folders は skill-catalog.json の folders。
-// 1 ファイルなら md をそのまま、2 ファイル以上なら、規約のフォルダ(雛形を含む)を 1 つの zip にする。案内の guide.html は AI が読まないので除く
+// 目的が挙げる規約のファイル(雛形を含む)と、zip の名前。folders は skill-catalog.json の folders。案内の guide.html は AI が読まないので除く
 export function rulesOf(goal, folders, payload) {
   // フォルダを丸ごと配るセットの規約は、そのフォルダの .claude/rules/ にある
   if (FOLDERS.some((f) => f.goal === goal.name)) return null;
@@ -56,17 +55,5 @@ export function rulesOf(goal, folders, payload) {
     const root = path.join(payload, r.dir, '.claude/rules');
     for (const top of new Set(r.docs.map((d) => d.split('/')[0]))) for (const f of walk(path.join(root, top)).filter((x) => /\.(md|json)$/.test(x))) files.set(path.relative(root, f).normalize('NFC'), f);
   }
-  const ja = found.map((r) => r.ja);
-  if (files.size === 1) {
-    const [rel, abs] = [...files][0]; const file = path.basename(rel);
-    return { ja, file, href: path.relative(payload, abs), mac: `mkdir -p ~/.claude/rules && cp ~/Downloads/${file} ~/.claude/rules/`, win: `mkdir -Force "$HOME\\.claude\\rules" | Out-Null; Copy-Item -Force "$HOME\\Downloads\\${file}" "$HOME\\.claude\\rules\\"` };
-  }
-  const id = SETS[goal.name]?.rules;
-  if (!id) return null;
-  return {
-    ja, id, file: `${id}.zip`, href: `downloads/${id}.zip`, files,
-    // Safari は、保存した zip を自動で展開して zip を消すので、zip があれば展開してから写す
-    mac: `cd ~/Downloads && if [ -f ${id}.zip ]; then unzip -oq ${id}.zip; fi && mkdir -p ~/.claude/rules && cp -R ${id}/. ~/.claude/rules/`,
-    win: `cd "$HOME\\Downloads"; Expand-Archive -Force ${id}.zip .; mkdir -Force "$HOME\\.claude\\rules" | Out-Null; Copy-Item -Recurse -Force ${id}\\* "$HOME\\.claude\\rules\\"`,
-  };
+  return { ja: found.map((r) => r.ja), id: SETS[goal.name]?.rules ?? path.basename([...files.keys()][0], '.md'), files };
 }

@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { checkScene, checkOutputs, sceneBody, FONT, WIDTH, HEIGHT } from "./goal-scene.mjs";
 import { checkSkillNames } from "./check-skill-names.mjs";
-import { FOLDERS, KIT, PLUGINS, folderMac, folderOpen, folderWin, macCommand, winCommand } from "./download-sets.mjs";
+import { FOLDERS, KIT, PLUGINS, folderOpen } from "./download-sets.mjs";
 import { SETS, labelOf, pluginsOf, rulesOf } from "./set-parts.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -401,26 +401,28 @@ if (!process.argv.includes("--check")) {
   const r = spawnSync(process.execPath, [fileURLToPath(new URL("./build-downloads.mjs", import.meta.url))], { encoding: "utf8" });
   if (r.status !== 0) errors.push(`スキルのセットの zip を作り直せません。\n${r.stderr || r.error}`);
 }
+// 部品の表。部品ごとの大きさと版と、セットごとの部品と置く場所を持つ
+const zipFile = path.join(payload, "downloads/parts.json");
+if (!fs.existsSync(zipFile)) errors.push("payload/downloads/parts.json がありません。");
+const zips = fs.existsSync(zipFile) ? JSON.parse(read(zipFile)) : { parts: {}, sets: {} };
+Object.keys(zips.parts).filter((n) => !fs.existsSync(path.join(payload, "downloads/parts", n + ".zip"))).forEach((n) => errors.push(`payload/downloads/parts/${n}.zip がありません。`));
 const usedSets = new Set();
 // download-sets.mjs が zip を決めた目的に、そのセットを付ける
 function setOf(goal, flowSkills) {
   const p = [...PLUGINS, ...FOLDERS].find((x) => x.goal === goal);
   if (!p) return null;
   usedSets.add(p.name);
-  const file = path.join(payload, "downloads", p.name + ".zip");
-  if (!fs.existsSync(file)) { errors.push(`payload/downloads/${p.name}.zip がありません。`); return null; }
+  if (!zips.sets[goal]) { errors.push(`payload/downloads/parts.json に、「${goal}」の部品がありません。`); return null; }
   if (p.dir) {
     const own = folders.find((f) => f.dir === p.dir);
-    return { name: p.name, folder: true, n: own.skills.length, rules: own.rules.length, size: (fs.statSync(file).size / 1e6).toFixed(1) + " MB", needs: p.needs, mac: folderMac(p.name), win: folderWin(p.name), open: folderOpen(p.name), ask: p.ask };
+    return { name: p.name, folder: true, n: own.skills.length, rules: own.rules.length, needs: p.needs, open: folderOpen(p.name), ask: p.ask };
   }
-  return { name: p.name, n: new Set(flowSkills.filter((s) => skillInfo[s])).size, kit: KIT, size: (fs.statSync(file).size / 1e6).toFixed(1) + " MB", needs: p.needs, mac: macCommand(p.name), win: winCommand(p.name), ask: p.ask };
+  return { name: p.name, n: new Set(flowSkills.filter((s) => skillInfo[s])).size, needs: p.needs, ask: p.ask };
 }
-// 規約のダウンロード。zip は build-downloads.mjs が作る
+// セットに入る規約の名前と、いつも読み込まれるか
 function ruleGetOf(g, rules) {
   const x = rulesOf(g, folders, payload);
-  if (!x) { if (rules.length && !FOLDERS.some((f) => f.goal === g.name)) warnings.push(`規約のダウンロードのないセット: 「${g.name}」の規約の zip の名前が、set-parts.mjs の SETS にありません。`); return null; }
-  if (!fs.existsSync(path.join(payload, x.href))) { errors.push(`payload/${x.href} がありません。`); return null; }
-  return { ja: x.ja, file: x.file, href: x.href, mac: x.mac, win: x.win, always: rules.every((r) => r.when === "常に") };
+  return x && { ja: x.ja, always: rules.every((r) => r.when === "常に") };
 }
 allGoals.filter((g) => !SETS[g.name]).forEach((g) => warnings.push(`セットの名前がない目的: 「${g.name}」が、set-parts.mjs の SETS にありません。目的の名前をそのまま出します。`));
 // 自作でない物(本体、公式、外部製)は、payload にスキルのフォルダがないので、物.json の項目を、目的の流れの 1 歩として置ける
@@ -911,6 +913,20 @@ html[data-export] .ov{position:static;display:block;padding:0}html[data-export] 
 .gbtn.go{color:#FFFFFF;background:var(--ac)}
 .gbtn.go:hover{background:#1B2A41;border-color:#1B2A41}
 .get{display:flex;flex-direction:column;gap:16px;margin:0 32px 32px}
+.g-kinds{display:flex;flex-wrap:wrap;gap:0 20px;margin:0;padding:0;border:0}.g-kinds legend{padding:0;font-size:14px;color:var(--sub)}
+.g-kinds label,.lg-ck{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:14px;cursor:pointer}
+.g-kinds input,.lg-ck input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--ac);cursor:pointer}
+.lg-ck{flex:none;flex-direction:column;justify-content:center;min-width:44px;font-size:13px;color:var(--mid);white-space:nowrap}
+.g-kinds input:focus-visible,.lg-ck input:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+/* 選んだセットをまとめて入れる帯と、選んだセットの一覧 */
+.pickbar{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 32px;background:#FFFFFF;border-top:1px solid var(--line)}
+.pickbar[hidden]{display:none}.pickbar p{flex:1;min-width:0;margin:0;font-size:15px;line-height:1.6}.pickbar p span{display:block;font-size:13px;color:var(--sub)}
+body.picking .main{padding-bottom:140px!important}
+.picks{display:flex;flex-direction:column;margin:0 32px 24px;padding:0;list-style:none}
+.picks li{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line)}
+.picks b,.picks span{display:block;overflow-wrap:anywhere}.picks b{font-size:15px;line-height:1.6}.picks span{font-size:13px;line-height:1.7;color:var(--sub)}
+.g-asks{display:flex;flex-direction:column;gap:10px}
+@media (max-width:560px){.pickbar{padding:12px 16px}.pickbar p{flex-basis:100%}.pickbar .gbtn{flex:1}.picks{margin:0 16px 20px}.lg-row{flex-wrap:wrap}.lg-ck{flex-direction:row;order:3}}
 .get-h{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .get h3{margin:0;font-size:18px;line-height:1.6}
 .get p{margin:0;font-size:14px;line-height:1.8;color:var(--sub);overflow-wrap:anywhere}
@@ -946,7 +962,7 @@ ${VIEWER_CSS}
 </aside>
 <div class="main">
 <header>
-<p class="lead">やりたいことか、Web 開発の工程から、使うスキルと守る規約のセットを探せます。セットの行か、工程の物を押すと、絵と、関連するスキルと規約と、流れと、出力と置き場所が開きます。セットの行の絵を押すと、絵だけが大きく開きます。</p>
+<p class="lead">やりたいことか、Web 開発の工程から、使うスキルと守る規約のセットを探せます。セットの行の「選ぶ」にチェックを付けると、2 つ以上のセットをまとめて自分の PC に入れられます。セットの行か、工程の物を押すと、絵と、関連するスキルと規約と、流れと、出力と置き場所が開きます。セットの行の絵を押すと、絵だけが大きく開きます。</p>
 <div class="entry"><button type="button" class="sw" id="sw-goal" aria-pressed="true">セットから探す</button><button type="button" class="sw" id="sw-phase" aria-pressed="false">工程から探す</button></div>
 <div class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg><label for="q">探す</label><input id="q" type="search" autocomplete="off" placeholder="セット、スキル、規約の名前(例: E2E、checking-ui)"></div>
 <p id="status" role="status" hidden></p>
@@ -971,6 +987,7 @@ ${vmap}
 </div>
 </div>
 </div>
+<div class="pickbar" id="pickbar" role="region" aria-label="選んだセット" hidden></div>
 <div class="ov" id="ov" hidden>
 <button type="button" class="scrim" id="scrim" aria-label="閉じる" tabindex="-1"></button>
 <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="d-name">
@@ -988,12 +1005,17 @@ ${vmap}
 <script type="application/json" id="data">${embed(pageDomains)}</script>
 <script type="application/json" id="work">${embed(work)}</script>
 <script type="application/json" id="samples">${embed(samples)}</script>
+<script type="application/json" id="zips">${embed(zips)}</script>
+<script>
+${read(path.join(root, "scripts/zip-assemble.js"))}
+</script>
 <script>
 ${VIEWER_JS}
 </script>
 <script>
 var D = JSON.parse(document.getElementById("data").textContent);
 var W = JSON.parse(document.getElementById("work").textContent);
+var Z = JSON.parse(document.getElementById("zips").textContent);
 var ITEM = {}; W.items.forEach(function (it) { ITEM[it.id] = it; });
 var mode = location.hash === "#工程" || location.hash === "#" + encodeURIComponent("工程") ? "phase" : "goal", phase = null, mapOpen = false;
 function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -1208,7 +1230,7 @@ function openSolo(id) {
   body.scrollTop = 0;
   document.getElementById("close").focus();
 }
-var selT = null;
+var selT = null, picked = [];
 // フォーカスの枠は、キーボードで操作しているときだけ出す。マウスで押したあとは、描き直しやモーダルの開閉でフォーカスが移っても、枠を出さない
 document.addEventListener("keydown", function (e) { if (e.key === "Tab" || e.key === "Enter" || e.key === " " || e.key.indexOf("Arrow") === 0) document.documentElement.classList.add("kb"); }, true);
 document.addEventListener("pointerdown", function () { document.documentElement.classList.remove("kb"); }, true);
@@ -1336,6 +1358,12 @@ function renderGoals(focusT) {
       if (cnt) tags.appendChild(el("span", "lg-n", cnt));
       if (canGet(g)) { var can = el("span", "can"); can.appendChild(icon("box", 16)); can.appendChild(document.createTextNode((g.left ? "規約を" : "") + "自分の PC に入れられる")); tags.appendChild(can); }
       tx.appendChild(tags); b.appendChild(tx);
+      if (canGet(g)) {
+        var ck = el("label", "lg-ck"), box = document.createElement("input"); box.type = "checkbox"; box.checked = picked.indexOf(g.name) >= 0; box.setAttribute("aria-label", setName(g) + "を選ぶ");
+        ck.appendChild(box); ck.appendChild(el("span", null, "選ぶ")); ck.addEventListener("click", function (e) { e.stopPropagation(); });
+        box.addEventListener("change", function () { pick(g.name, this.checked); });
+        b.insertBefore(ck, tx);
+      }
       // 絵は別のボタンにして、詳細を開かずに大きく開く
       if (g.pic) {
         var th = el("button", "lg-th"); th.type = "button"; th.setAttribute("aria-haspopup", "dialog"); th.setAttribute("aria-label", g.name + "の絵を大きく開く");
@@ -1716,10 +1744,28 @@ function getStep(n, title, parts) {
   li.appendChild(box); return li;
 }
 function codeLine(text) { var d = el("div", "g-cmd"); d.appendChild(el("code", "mono", text)); d.appendChild(copyBtn("gbtn", "copy", "コピー", text)); return d; }
-function getLink(cls, ic, label, href, file) {
-  var row = el("div", "get-row"), a = el("a", cls); a.href = href; a.appendChild(icon(ic, 18)); a.appendChild(document.createTextNode(label));
-  if (file) a.download = file; else { a.target = "_blank"; a.rel = "noopener noreferrer"; }
-  row.appendChild(a); if (file) row.appendChild(el("p", null, file)); return row;
+function getLink(cls, ic, label, href) {
+  var row = el("div", "get-row"), a = el("a", cls); a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; a.appendChild(icon(ic, 18)); a.appendChild(document.createTextNode(label));
+  row.appendChild(a); return row;
+}
+function sizeText(n) { return n < 100000 ? Math.ceil(n / 1000) + " KB" : (n / 1e6).toFixed(1) + " MB"; }
+// 選んだセットの部品をまとめた zip の中身。goals の部品のうち、同じ部品は 1 回だけ数える
+function zipOf(goals, kinds) {
+  var p = ZIP_ASSEMBLE.plan(goals.map(function (g) { return Z.sets[g.name]; }).filter(Boolean), kinds);
+  p.size = p.parts.reduce(function (n, x) { return n + Z.parts[x[0]][0]; }, 0);
+  p.skills = p.parts.filter(function (x) { return x[0].indexOf("skill-") === 0 && x[2] === "スキル"; }).length;
+  return p;
+}
+var KINDS = ["スキル", "一式", "規約"];
+// 部品を読んで 1 つの zip に組み立て、保存する
+function zipBtn(p, label) {
+  var row = el("div", "get-row"), b = el("button", "gbtn go"), say = el("p", null, p.name + ".zip"); b.type = "button"; say.setAttribute("role", "status");
+  b.appendChild(icon("get", 18)); b.appendChild(document.createTextNode(label));
+  b.addEventListener("click", function () {
+    b.disabled = true; say.textContent = "zip を作っています。";
+    ZIP_ASSEMBLE.fetchZip(p, "downloads/parts/", Z.parts).then(function (z) { ZIP_ASSEMBLE.save(z, p.name + ".zip"); say.textContent = p.name + ".zip"; }, function () { say.textContent = "ファイルを読めませんでした。ネットのつながりを確かめて、もう一度ボタンを押してください。"; }).then(function () { b.disabled = false; });
+  });
+  row.appendChild(b); row.appendChild(say); return row;
 }
 // 札、名前、説明、手順を持つ 1 枚。スマホとタブレットでは入れられないので、手順を出さない
 function getCard(tag, name, texts, steps) {
@@ -1728,44 +1774,104 @@ function getCard(tag, name, texts, steps) {
   if (!MOBILE) { steps.forEach(function (s, i) { ol.appendChild(getStep(i + 1, s[0], s.slice(1))); }); c.appendChild(ol); }
   return c;
 }
-// スキル、公式のプラグイン、規約を、別々の 1 枚に分ける。片方だけでも入れられる
-function getSection(g) {
-  var s = g.set, r = g.ruleGet, sec = el("section", "get"), head = el("div", "get-h"), h = el("h3", null, getName(g) + "を自分の PC に入れる"), grid = el("div", "g-cards");
-  var term = (osWin ? "「PowerShell」" : "「ターミナル」") + "を開き、次の 1 行を貼り付けて実行します。", inside = [];
+// goals のスキル、フォルダの一式、規約は、1 つの zip にまとめる。公式のプラグインは、別々の 1 枚に分ける。kinds は、zip に入れる物の種類
+function getSection(goals, kinds) {
+  var one = goals.length === 1 ? goals[0] : null, full = zipOf(goals, KINDS), p = zipOf(goals, kinds || KINDS), sec = el("section", "get"), head = el("div", "get-h"), h = el("h3", null, one ? getName(one) + "を自分の PC に入れる" : "まとめて自分の PC に入れる"), grid = el("div", "g-cards"), inside = [];
+  var folder = goals.filter(function (g) { return g.set && g.set.folder; })[0], plugins = [], rules = [], always = true, left = 0;
+  goals.forEach(function (g) {
+    g.plugins.forEach(function (x) { if (!plugins.some(function (y) { return y.id === x.id; })) plugins.push(x); });
+    if (g.ruleGet) { always = always && g.ruleGet.always; g.ruleGet.ja.forEach(function (n) { if (rules.indexOf(n) < 0) rules.push(n); }); }
+    left += g.left;
+  });
+  var term = (osWin ? "「PowerShell」" : "「ターミナル」") + "を開き、次の 1 行を貼り付けて実行します。", on = function (k) { return p.has.indexOf(k) >= 0; };
+  var redraw = function (k, find) { var next = getSection(goals, k); sec.replaceWith(next); if (one) watchBar(next); var f = next.querySelector(find); if (f) f.focus({ preventScroll: true }); };
   h.tabIndex = -1; h.id = "get-h"; sec.setAttribute("aria-labelledby", "get-h"); head.appendChild(h); sec.appendChild(head);
-  if (s) inside.push(s.folder ? "スキル " + s.n + " 本、規約 " + s.rules + " 本、hook、画面の入ったフォルダの一式" : "スキル " + s.n + " 本");
-  if (g.plugins.length) inside.push("公式のプラグイン " + g.plugins.length + " つ");
-  if (r) inside.push("規約 " + r.ja.length + " 本");
-  head.appendChild(el("p", null, (g.left ? "ここから入れられるのは、" + inside.join("と") + "です。スキル " + g.left + " 本は、まだ配っていません。" : "セットの中身は、" + inside.join("と") + "です。") + (inside.length > 1 ? "片方だけでも入れられます。" : "") + (MOBILE ? "Claude Code のある PC に入れて使います。スマホからは、リンクを PC に送ってください。" : s && s.folder ? "置いたフォルダで Claude Code を起動して使います。" : "入れたあとに、Claude Code を開き直してください。")));
-  if (MOBILE) head.appendChild(copyBtn("gbtn go", "link", "リンクをコピー", location.href.split("#")[0] + "#" + encodeURIComponent("セット=" + g.name)));
-  else if (s || r) {
+  if (full.skills) inside.push("スキル " + full.skills + " 本");
+  if (folder) inside.push("スキル " + folder.set.n + " 本、規約 " + folder.set.rules + " 本、hook、画面の入ったフォルダの一式");
+  if (plugins.length) inside.push("公式のプラグイン " + plugins.length + " つ");
+  if (rules.length) inside.push("規約 " + rules.length + " 本");
+  head.appendChild(el("p", null, (left ? "ここから入れられるのは、" + inside.join("と") + "です。スキル " + left + " 本は、まだ配っていません。" : "中身は、" + inside.join("と") + "です。") + (MOBILE ? "Claude Code のある PC に入れて使います。スマホからは、リンクを PC に送ってください。" : "")));
+  if (MOBILE) head.appendChild(copyBtn("gbtn go", "link", "リンクをコピー", location.href.split("#")[0] + "#" + encodeURIComponent(one ? "セット=" + one.name : pickHash())));
+  else if (full.has.length) {
     var os = el("div", "g-os"); os.setAttribute("role", "group"); os.setAttribute("aria-label", "PC の種類");
     [["Mac", false], ["Windows", true]].forEach(function (o, i) {
       var b = el("button", null, o[0]); b.type = "button"; b.setAttribute("aria-pressed", String(osWin === o[1]));
-      b.addEventListener("click", function () { osWin = o[1]; var next = getSection(g); sec.replaceWith(next); watchBar(next); next.querySelectorAll(".g-os button")[i].focus({ preventScroll: true }); }); os.appendChild(b);
+      b.addEventListener("click", function () { osWin = o[1]; redraw(kinds, ".g-os button:nth-child(" + (i + 1) + ")"); }); os.appendChild(b);
     });
     head.appendChild(os);
   }
-  g.plugins.forEach(function (p) {
-    var c = getCard(el("span", "mk mark-official", "公式"), p.id, [p.ja + "ための、Anthropic の公式のプラグインです。"], [
-      ["公式のページで中身を見る", getLink("gbtn", "out", "公式のページを開く", p.url)],
-      ["プラグインを入れる", "Claude Code を開き、次の 1 行を貼り付けて実行します。", codeLine(p.install)]]);
-    if (MOBILE) c.appendChild(getLink("gbtn", "out", "公式のページを開く", p.url));
+  if (full.has.length) {
+    var name = [on("スキル") ? "スキル " + p.skills + " 本" : "", on("一式") ? "フォルダの一式" : "", on("規約") ? "規約 " + rules.length + " 本" : ""].filter(Boolean).join("と"), tags = el("div", "lg-tags");
+    p.has.forEach(function (k) { tags.appendChild(el("span", "kt " + (k === "規約" ? "kind-rule" : "kind-skill"), k)); });
+    var texts = [on("規約") ? "規約: " + rules.join("、") : "", one && one.set ? "先に要るもの: " + one.set.needs : ""].filter(Boolean), steps = [
+      ["zip を保存する(" + sizeText(p.size) + ")", zipBtn(p, name + "をダウンロード")],
+      ["zip の中身を置く", term, codeLine(ZIP_ASSEMBLE.command(p.name, p.has, osWin))]];
+    if (on("スキル")) steps[1].push("スキルは、~/.claude/skills/${KIT} に入ります。ほかのセットのスキルも同じフォルダに入るので、このフォルダを消すと、すべて消えます。");
+    if (on("規約")) steps[1].push("規約は、~/.claude/rules に入り、" + (always ? "どのプロジェクトでも、自動で読み込まれます。" : "規約ごとに決まった場面で、自動で読み込まれます。"));
+    if (on("一式")) { steps[1].push("一式は、ホームのフォルダの " + folder.set.name + " に入ります。検査用の部品も、このフォルダの中に入ります。"); steps.push(["置いたフォルダで Claude Code を起動して、作りたいスキルを送る", codeLine(folder.set.open), codeLine(folder.set.ask)]); }
+    var asks = goals.filter(function (g) { return g.set && !g.set.folder; });
+    if (on("スキル")) {
+      var box = el("div", "g-asks"); asks.forEach(function (g) { if (!one) box.appendChild(el("p", null, setName(g))); box.appendChild(codeLine(g.set.ask)); });
+      steps.push(["Claude Code を開き直して、最初の依頼を送る", "フォルダの名前は、自分のプロジェクトに合わせて直してください。", box]);
+    } else if (on("規約")) steps.push(["Claude Code を開き直す"]);
+    var card = getCard(tags, name, texts, steps);
+    if (full.has.length > 1 && !MOBILE) {
+      var fs = el("fieldset", "g-kinds"); fs.appendChild(el("legend", null, "zip に入れる物"));
+      full.has.forEach(function (k) {
+        var l = el("label"), c = document.createElement("input"); c.type = "checkbox"; c.checked = on(k); c.value = k; c.disabled = on(k) && p.has.length === 1; l.appendChild(c); l.appendChild(document.createTextNode(k)); fs.appendChild(l);
+        c.addEventListener("change", function () { redraw(KINDS.filter(function (x) { return x === k ? c.checked : on(x); }), '.g-kinds input[value="' + k + '"]'); });
+      });
+      card.insertBefore(fs, card.querySelector("ol"));
+    }
+    grid.appendChild(card);
+  }
+  plugins.forEach(function (x) {
+    var c = getCard(el("span", "mk mark-official", "公式"), x.id, [x.ja + "ための、Anthropic の公式のプラグインです。"], [
+      ["公式のページで中身を見る", getLink("gbtn", "out", "公式のページを開く", x.url)],
+      ["プラグインを入れる", "Claude Code を開き、次の 1 行を貼り付けて実行します。", codeLine(x.install)]]);
+    if (MOBILE) c.appendChild(getLink("gbtn", "out", "公式のページを開く", x.url));
     grid.appendChild(c);
   });
-  if (s && s.folder) grid.appendChild(getCard(el("span", "kt kind-skill", "一式"), "フォルダの一式", ["スキルが、同じフォルダの規約、hook、画面を使うので、分けずに 1 つの zip にまとめています(" + s.size + ")。", "先に要るもの: " + s.needs], [
-    ["一式を保存する", getLink("gbtn go", "get", "一式をダウンロード", "downloads/" + s.name + ".zip", s.name + ".zip")],
-    ["フォルダを置く", term, codeLine(osWin ? s.win : s.mac), "ホームのフォルダの " + s.name + " に入ります。検査用の部品も、このフォルダの中に入ります。"],
-    ["置いたフォルダで Claude Code を起動する", codeLine(s.open)],
-    ["作りたいスキルを送る", "文は、作りたいスキルに合わせて直してください。", codeLine(s.ask)]]));
-  else if (s) grid.appendChild(getCard(el("span", "kt kind-skill", "スキル"), "スキル " + s.n + " 本", [(s.n > 1 ? "続けて使うので、1 つの zip にまとめています" : "一緒に使うファイルと、1 つの zip にまとめています") + "(" + s.size + ")。", "先に要るもの: " + s.needs], [
-    ["スキルを保存する", getLink("gbtn go", "get", "スキル " + s.n + " 本をダウンロード", "downloads/" + s.name + ".zip", s.name + ".zip")],
-    ["スキルを置く", term, codeLine(osWin ? s.win : s.mac), "~/.claude/skills/" + s.kit + " に入ります。ほかのセットのスキルも同じフォルダに入るので、このフォルダを消すと、すべて消えます。"],
-    ["Claude Code を開き直して、最初の依頼を送る", "フォルダの名前は、自分のプロジェクトに合わせて直してください。", codeLine(s.ask)]]));
-  if (r) grid.appendChild(getCard(el("span", "kt kind-rule", "規約"), r.ja.length > 1 ? "規約 " + r.ja.length + " 本" : r.ja[0], r.ja.length > 1 ? [r.ja.join("、")] : [g.rules[0].line], [
-    ["規約を保存する", getLink("gbtn go", "get", "規約をダウンロード", r.href, r.file)],
-    ["規約を置く", term, codeLine(osWin ? r.win : r.mac), r.always ? "どのプロジェクトでも、自動で読み込まれます。" : "規約ごとに決まった場面で、自動で読み込まれます。場面は、「守る規約」に書いてあります。"]]));
   sec.appendChild(grid); return sec;
+}
+// ---- 選んだセットをまとめて入れる ----
+// 選んだセットの名前は、URL の #選択=<名前>&選択=<名前> に置く。開き直しても、送った先でも、同じ選択になる
+function hashValues(key) {
+  var want = ""; try { want = decodeURIComponent(location.hash.slice(1)); } catch (e) { want = ""; }
+  return want.split("&").filter(function (x) { return x.indexOf(key + "=") === 0; }).map(function (x) { return x.slice(key.length + 1); });
+}
+function pickedGoals() { var a = []; D.forEach(function (d) { d.goals.forEach(function (g) { if (picked.indexOf(g.name) >= 0) a.push(g); }); }); return a; }
+function pickHash() { return pickedGoals().map(function (g) { return "選択=" + g.name; }).join("&"); }
+function pick(name, yes) {
+  picked = picked.filter(function (n) { return n !== name; }); if (yes) picked.push(name);
+  history.replaceState(null, "", picked.length ? "#" + encodeURIComponent(pickHash()) : location.pathname + location.search);
+  pickBar();
+}
+function pickBar() {
+  var bar = document.getElementById("pickbar"), goals = pickedGoals(), p = zipOf(goals, KINDS), t = el("p");
+  bar.textContent = ""; bar.hidden = !goals.length; document.body.classList.toggle("picking", !!goals.length);
+  if (!goals.length) return;
+  t.setAttribute("role", "status"); t.appendChild(el("b", null, "セットを " + goals.length + " 件選んでいます。")); t.appendChild(el("span", null, [p.skills ? "スキル " + p.skills + " 本" : "", p.has.indexOf("一式") >= 0 ? "フォルダの一式" : "", p.size ? "zip " + sizeText(p.size) : ""].filter(Boolean).join("、")));
+  var clear = el("button", "gbtn", "選択を解除"), go = el("button", "gbtn go"); clear.type = go.type = "button"; go.id = "pick-go"; go.setAttribute("aria-haspopup", "dialog");
+  go.appendChild(icon("box", 18)); go.appendChild(document.createTextNode("まとめて入れる"));
+  clear.addEventListener("click", function () { picked = []; pick("", false); render(); document.getElementById("q").focus(); });
+  go.addEventListener("click", openPicked);
+  bar.appendChild(t); bar.appendChild(clear); bar.appendChild(go);
+}
+function openPicked() {
+  var goals = pickedGoals(), body = document.getElementById("d-body"), ul = el("ul", "picks");
+  closePreview(); curGoal = null; document.getElementById("save").hidden = true; setBar(null); setMulti(0, 0, null);
+  document.getElementById("d-name").textContent = "選んだセット";
+  document.getElementById("d-line").textContent = ""; document.getElementById("d-count").textContent = goals.length + " 件";
+  body.textContent = "";
+  goals.forEach(function (g) {
+    var li = el("li"), tx = el("div"), b = el("button", "gbtn", "選択から外す"); b.type = "button"; b.setAttribute("aria-label", setName(g) + "を選択から外す");
+    tx.appendChild(el("b", null, g.name)); tx.appendChild(el("span", null, "先に要るもの: " + (g.set ? g.set.needs : "Claude Code"))); li.appendChild(tx); li.appendChild(b); ul.appendChild(li);
+    b.addEventListener("click", function () { pick(g.name, false); render(); if (picked.length) openPicked(); else shut(); });
+  });
+  body.appendChild(ul); body.appendChild(getSection(goals));
+  lastCard = document.getElementById("pick-go");
+  document.getElementById("ov").hidden = false; body.scrollTop = 0; document.getElementById("close").focus({ preventScroll: true });
 }
 // 下の帯は、入れる欄が見えている間は隠す
 function watchBar(sec) {
@@ -1822,7 +1928,7 @@ function open(di, gi, item) {
   }
   if (accs.children.length) body.appendChild(accs);
   setBar(g);
-  if (canGet(g)) { var get = getSection(g); body.appendChild(get); }
+  if (canGet(g)) { var get = getSection([g]); body.appendChild(get); }
   if (!EXPORTED) { var end = el("div", "save-end"), sv = el("button", "ag save"); sv.type = "button"; sv.appendChild(icon("txt", 18)); sv.appendChild(document.createTextNode("この説明を保存")); sv.addEventListener("click", saveGoal); end.appendChild(sv); body.appendChild(end); }
   // 行が 1 つだけの目的と、保存した HTML は、開いて出す
   if (accs.children.length === 1 || EXPORTED) Array.prototype.forEach.call(accs.children, function (sec) { setRow(sec, true); });
@@ -1844,7 +1950,8 @@ function saveGoal() {
   page.setAttribute("data-export", "");
   find("title").textContent = g.name;
   page.querySelectorAll('link[href*="fonts.g"]').forEach(function (e) { e.remove(); });
-  ["#domains", "#rail", "#phase-body", "#d-body", "#d-multi", "#getbar"].forEach(function (q) { find(q).textContent = ""; });
+  ["#domains", "#rail", "#phase-body", "#d-body", "#d-multi", "#getbar", "#pickbar"].forEach(function (q) { find(q).textContent = ""; });
+  find("#pickbar").setAttribute("hidden", ""); find("body").classList.remove("picking"); find("#zips").textContent = "{}";
   if (find("#pv")) find("#pv").remove();
   find("#big").setAttribute("hidden", ""); find("#big-body").textContent = ""; find(".dlg").removeAttribute("inert");
   page.querySelectorAll("#scenes symbol").forEach(function (e) { if (e.id !== g.pic) e.remove(); });
@@ -1887,12 +1994,14 @@ document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !c
 document.getElementById("big-close").addEventListener("click", closeBig);
 document.getElementById("big-scrim").addEventListener("click", closeBig);
 window.addEventListener("resize", function () { if (!document.getElementById("big").hidden) bigHint(); });
+if (!EXPORTED) picked = hashValues("選択").filter(function (n) { return D.some(function (d) { return d.goals.some(function (g) { return g.name === n && canGet(g); }); }); });
 render();
 if (EXPORTED) open(0, 0);
 else {
+  pickBar();
   // 「リンクをコピー」のリンク(#セット=<名前>。前に送られたリンクは #目的=<名前>)で開いたときは、その目的を開く
-  var want = ""; try { want = decodeURIComponent(location.hash.slice(1)); } catch (e) { want = ""; }
-  D.forEach(function (d, i) { d.goals.forEach(function (g, j) { if (want === "セット=" + g.name || want === "目的=" + g.name) open(i, j); }); });
+  var want = hashValues("セット").concat(hashValues("目的"))[0];
+  D.forEach(function (d, i) { d.goals.forEach(function (g, j) { if (want === g.name) open(i, j); }); });
 }
 </script>
 </body>

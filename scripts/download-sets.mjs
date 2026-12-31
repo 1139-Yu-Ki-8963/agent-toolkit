@@ -1,5 +1,5 @@
-// 目的: 自分の PC に入れられる目的と、zip の名前を決める。zip を作る build-downloads.mjs と、一覧を作る build-skill-catalog.mjs が読む。
-// どの zip も、同じ 1 つのプラグイン KIT のフォルダを持つ。2 つ以上の目的を入れても、共通のファイルとスキルは 1 つずつになる。
+// 目的: 自分の PC に入れられる目的と、zip の名前を決める。zip の部品を作る build-downloads.mjs と、一覧を作る build-skill-catalog.mjs が読む。
+// スキルは、同じ 1 つのプラグイン KIT のフォルダに入る。2 つ以上の目的を入れても、共通のファイルとスキルは 1 つずつになる。
 // スキルの組は、catalog/データ/目的.json の、goal と同じ名前の目的の流れから決まる。
 export const KIT = 'agent-toolkit';
 
@@ -27,14 +27,8 @@ export const PLUGINS = [
 ];
 
 // フォルダを丸ごと配るセット。スキルが、同じフォルダの規約、hook、画面、output/ を使うので、KIT には入れず、開いて使う作業フォルダとして配る。
-// dir は payload の下のフォルダ。zip の中は <zip の名前>/ の形で、~/<zip の名前>/ に置く
+// dir は payload の下のフォルダ。~/<name>/ に置く
 export const FOLDERS = [
   { name: 'skill-factory', goal: 'スキルを作る', dir: 'skill-factory', needs: 'Claude Code と Node.js と npm(フォルダを置くときに、検査用の部品を npm から入れます)', ask: '会議のメモを要約するスキルを作って' },
 ];
-export const folderMac = (name) => `cd ~/Downloads && if [ -f ${name}.zip ]; then unzip -oq ${name}.zip; fi && mkdir -p ~/${name} && cp -R ${name}/. ~/${name}/ && node ~/${name}/shared-scripts/install-tools/install-tools.mjs`;
-export const folderWin = (name) => `cd "$HOME\\Downloads"; Expand-Archive -Force ${name}.zip .; mkdir -Force "$HOME\\${name}" | Out-Null; Copy-Item -Recurse -Force ${name}\\* "$HOME\\${name}\\"; node "$HOME\\${name}\\shared-scripts\\install-tools\\install-tools.mjs"`;
 export const folderOpen = (name) => `cd ~/${name} && claude`;
-
-// zip の中は <zip の名前>/<KIT>/ の形。Safari は、保存した zip を自動で展開して zip を消すので、zip があれば展開してから、展開したフォルダの中の KIT を写す
-export const macCommand = (name) => `cd ~/Downloads && if [ -f ${name}.zip ]; then unzip -oq ${name}.zip; fi && mkdir -p ~/.claude/skills && cp -R ${name}/${KIT} ~/.claude/skills/`;
-export const winCommand = (name) => `cd "$HOME\\Downloads"; Expand-Archive -Force ${name}.zip .; mkdir -Force "$HOME\\.claude\\skills" | Out-Null; Copy-Item -Recurse -Force ${name}\\${KIT} "$HOME\\.claude\\skills\\"`;
