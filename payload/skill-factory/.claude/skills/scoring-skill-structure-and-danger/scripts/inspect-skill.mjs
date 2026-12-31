@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // 目的: スキル 1 本に安全性と品質の検査を全部流し、日時、中身のハッシュ値、安全性と品質の合否と指摘を JSON で出す。合否はスクリプトの終了コードと指摘の行だけで決める。
+// 安全性のうち、秘密の値、危ないコード、確認のない削除、ライセンス、部品の脆弱性は、ここでは調べない。スキルを DB に登録するときに、DB の側で調べる
 // 引数: <調べるスキルのフォルダ>
 // 読むもの: そのフォルダ、このスキルと checking-skill-with-template の検査のスクリプト、雛形 skill-template.md
 // 書くもの: 標準出力。テストと見本を作るコマンドが書くものは、それぞれが決める
@@ -29,7 +30,7 @@ const split = (name, args, isSafety) => {
 };
 const [dangerSafe, dangerQuality] = split("check-danger-patterns", [MD], (m) => /秘密の値と例の値|個人の情報と行末の CR|見えない文字|コマンドを実行する形/.test(m));
 const [commonSafe, commonQuality] = split("compare-common-rules", [TEMPLATE, DIR], (m) => m.startsWith("| 安全性"));
-const safety = [...["check-safety-text", "check-secrets", "check-code-risk", "check-dependencies", "check-unicode", "check-license"].map((n) => json(HERE, n)), dangerSafe, commonSafe];
+const safety = [json(HERE, "check-unicode"), dangerSafe, commonSafe];
 const quality = [
   json(HERE, "check-schema"), json(HERE, "check-structure"),
   ...["check-frontmatter", "check-folder-and-references", "check-required-lines", "check-heading-order", "check-script-headers", "check-guide", "check-intermediate-names", "check-fixed-phases", "check-flow-step-numbers", "check-sample-states"].map((n) => rows(n, [MD])),

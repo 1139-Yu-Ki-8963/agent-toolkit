@@ -16,7 +16,7 @@ const row = f => { keep(f.file); return `<tr><td>${sev(f.severity)}</td><td>${e(
 const table = (rows, empty) => rows.length ? `<div class="wrap"><table><thead><tr><th>重さ</th><th>検査</th><th>項目</th><th>ファイル</th><th>行</th><th>中身</th><th>直し方</th><th>区分</th><th>減点(分野)</th></tr></thead><tbody>${rows.map(row).join("")}</tbody></table></div>` : `<p>${empty}</p>`;
 const sec = (h, body) => `<section class="so-card"><h2>${h}</h2>\n${body}</section>`;
 keep(S.target, S.report.dir);
-const st = S.structure, dg = S.danger, first = S.findings.filter(f => f.severity === "重大"), cnt = (c, ref) => `重大 ${c.重大} 件、注意 ${c.注意} 件${ref ? `、参考 ${c.参考} 件` : ""}`, card = c => { const g = s => S.findings.filter(f => f.check === c.script && f.severity === s).length; return `<div class="card"><div>${e(nm(c.script))}</div><div class="big">${e(c.findings)} 件</div><div>${cnt({ 重大: g("重大"), 注意: g("注意"), 参考: g("参考") }, ["check-harness", "check-unicode", "check-dependencies"].includes(c.script))}</div></div>`; };
+const st = S.structure, dg = S.danger, first = S.findings.filter(f => f.severity === "重大"), cnt = (c, ref) => `重大 ${c.重大} 件、注意 ${c.注意} 件${ref ? `、参考 ${c.参考} 件` : ""}`, card = c => { const g = s => S.findings.filter(f => f.check === c.script && f.severity === s).length; return `<div class="card"><div>${e(nm(c.script))}</div><div class="big">${e(c.findings)} 件</div><div>${cnt({ 重大: g("重大"), 注意: g("注意"), 参考: g("参考") }, ["check-harness", "check-unicode"].includes(c.script))}</div></div>`; };
 const html = `<!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${e(S.skill)} の構造と危険の静的チェック</title>
 <style>${SO_CSS}
