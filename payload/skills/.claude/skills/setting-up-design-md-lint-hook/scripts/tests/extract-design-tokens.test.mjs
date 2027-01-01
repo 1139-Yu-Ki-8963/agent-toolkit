@@ -34,3 +34,11 @@ test('「コードと画面」も候補にする', () => {
   const t = '---\nversion: alpha\n---\n\n## Colors\n\n### Colors-02: 文\n- 確かめる場所: コードと画面\n';
   assert.equal(extract(t).規則[0].候補, true);
 });
+
+test('値が 150 個、規則が 100 個ある長い DESIGN.md も、メモリを使い切らずに読む', () => {
+  const colors = Array.from({ length: 150 }, (_, i) => `  c${i}: "#0017C1"`);
+  const rules = Array.from({ length: 100 }, (_, i) => `### Colors-${String(i + 1).padStart(2, '0')}: 文 ${i}\n- 重さ: 直す\n- 確かめる場所: コード\n- 合格の例: 例\n`);
+  const r = extract(['---', 'version: alpha', 'colors:', ...colors, '---', '', '## Colors', '', ...rules].join('\n'));
+  assert.equal(Object.keys(r.トークン.colors).length, 150);
+  assert.equal(r.規則.length, 100);
+});

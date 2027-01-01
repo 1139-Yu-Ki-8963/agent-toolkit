@@ -85,7 +85,9 @@ CREATE VIEW 出す物(名前, 中身) AS
 -- 終了: 0 は読めた。1 は front matter がないか、結果の JSON が形に合わない(例: 値が空のトークンがある)か、書けない。2 は引数の誤りか、読めないファイル
 CREATE TABLE 要る入力(名前 TEXT);
 CREATE VIEW 引数(f, 出) AS SELECT a.値, b.値 FROM 値 a, 値 b WHERE a.名前 = '設計' AND b.名前 = '出力' AND b.値 <> '';
-CREATE VIEW 行(i, s) AS SELECT CAST(j.key AS INTEGER), j.value FROM 引数, json_each(分ける(全文(引数.f), '\n')) j WHERE 全文(引数.f) IS NOT NULL;
+-- 行は表にする。ビューにすると、行を 1 つ見るたびに DESIGN.md の全文を分け直し、数百行の DESIGN.md でメモリを使い切る
+CREATE TABLE 行(i INTEGER PRIMARY KEY, s TEXT);
+INSERT INTO 行 SELECT CAST(j.key AS INTEGER), j.value FROM 引数, json_each(分ける(全文(引数.f), '\n')) j WHERE 全文(引数.f) IS NOT NULL;
 -- front matter は、先頭の --- から、字がちょうど --- の次の行まで
 CREATE VIEW 終(e) AS SELECT MIN(i) FROM 行 WHERE i >= 1 AND s = '---' AND EXISTS (SELECT 1 FROM 行 WHERE i = 0 AND 刈る(s) = '---');
 -- 「キー: 値」の行。字下げは、行の頭の空白の数。値の中にもコロンと # があるので、最初のコロンだけで分ける
