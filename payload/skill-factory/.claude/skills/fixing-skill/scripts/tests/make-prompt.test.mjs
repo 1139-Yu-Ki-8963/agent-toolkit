@@ -58,3 +58,20 @@ test('revert は、直しの記録と判定する差分の空欄を埋め、判�
   assert.equal(run('revert', e, 'skills/memo').status, 3);
   assert.equal(run('other', e, 'x').status, 2);
 });
+
+test('revert は、言い回しだけの直しで語が変わった差分にだけ、見つけた違いを添える', () => {
+  const pair = (no, before, after, step = 'なし') => ({ 指摘の番号: no, ファイル: 'SKILL.md', 前の文: before, 後の文: after, '直した step の番号': '2-1', 'step の変更': step });
+  const fixes = [pair('1', '必ず 3 回読む。', '3 回読む。'), pair('2', '必ず読む。', '読む。'), pair('3', '全ての行を読む。', 'すべての行を読む。'), pair('1', '必ず書く。', '書く。', '2-1 を消す'), pair('4', '必ず見る。', '見る。')];
+  const d = dir({
+    '差分の分け方.json': { 判定する差分の一覧: fixes.map((f, i) => ({ 番号: i + 1, ファイル: f.ファイル, 消えた行: [f.前の文], 追加した行: [f.後の文], 直しの番号: i, 指摘の番号: f.指摘の番号 })), 直しの記録にない差分: [] },
+    '承認した直しの記録.json': { 直し: fixes },
+    '仕分けの結果.json': { 指摘: [{ 番号: '1', 直す理由: '短くする', 変わる動き: 'なし' }, { 番号: '2', 直す理由: '条件を変える', 変わる動き: '2 中止の条件' }, { 番号: '3', 直す理由: 'ひらがなにする', 変わる動き: 'なし' }, { 番号: '4', 直す理由: '短くする' }] },
+  });
+  const r = run('revert', d, 'skills/memo');
+  assert.equal(r.status, 0, r.stderr);
+  const lines = fs.readFileSync(path.join(d, '戻す直しの判定の指示文.md'), 'utf8').split('\n').filter((l) => l.startsWith('   - 差分の番号:'));
+  assert.equal(lines.length, 5);
+  // 欄「変わる動き」がない指摘も、ほかのスクリプトと同じく「なし」として比べる
+  for (const l of [lines[0], lines[4]]) assert.match(l, / \/ 言い回しの検査で見つけた違い: 義務と限定\(消えた: 必ず\)$/);
+  for (const l of lines.slice(1, 4)) assert.doesNotMatch(l, /言い回しの検査/);
+});

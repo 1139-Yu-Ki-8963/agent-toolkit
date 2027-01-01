@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { stop, markOutside, splitChapters, section } from './read-markdown.mjs';
+import { diffNote, wordingDiff } from './wording-diff.mjs';
 
 const REF = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references', 'スキルの修正の決まり.md');
 
@@ -63,7 +64,14 @@ export function revertPrompt(ref, tmp, target) {
     const s = reasonOf(f.指摘の番号);
     return `- 指摘の番号: ${f.指摘の番号} / 直す理由: ${one(s.直す理由 ?? 'なし')} / 変わる動き: ${one(s.変わる動き ?? 'なし')} / ファイルのパス: ${f.ファイル} / 前の文: ${JSON.stringify(f.前の文)} / 後の文: ${JSON.stringify(f.後の文)}`;
   });
-  const diffLines = diff.判定する差分の一覧.map((d) => `- 差分の番号: ${d.番号} / ファイルのパス: ${d.ファイル} / 消えた行: ${JSON.stringify(d.消えた行.map((l) => `- ${l}`))} / 追加した行: ${JSON.stringify(d.追加した行.map((l) => `+ ${l}`))}`);
+  // 変わる動きも step の変更もない直し(言い回しだけの直し)は、数字、「必ず」、否定などが変わった差分に、その違いを添える。違いがないときと、動きを変える直しには、何も添えない
+  const wording = (d) => {
+    const f = fixes[d.直しの番号];
+    if (!f || (reasonOf(f.指摘の番号).変わる動き ?? 'なし') !== 'なし' || (f['step の変更'] ?? 'なし') !== 'なし') return '';
+    const found = wordingDiff(f.前の文, f.後の文);
+    return found.length > 0 ? ` / 言い回しの検査で見つけた違い: ${diffNote(found)}` : '';
+  };
+  const diffLines = diff.判定する差分の一覧.map((d) => `- 差分の番号: ${d.番号} / ファイルのパス: ${d.ファイル} / 消えた行: ${JSON.stringify(d.消えた行.map((l) => `- ${l}`))} / 追加した行: ${JSON.stringify(d.追加した行.map((l) => `+ ${l}`))}${wording(d)}`);
   let text = fill(order, '直す前の写しのフォルダのパス', path.join(tmp, '直す前の写し'));
   text = fill(text, '対象のスキルのフォルダ', target);
   text = text.replace(/^ *<承認した直しの記録>$/m, () => indent(fixLines));
