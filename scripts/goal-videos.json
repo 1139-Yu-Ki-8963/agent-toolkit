@@ -39,19 +39,19 @@
     "TanStack Oracles": {
       "video": "videos/tanstack-oracles.mp4",
       "poster": "videos/tanstack-oracles.png",
-      "seconds": 41,
+      "seconds": 81,
       "note": "使い方の流れを、実行結果をもとにした図と、本物の出力の抜粋で見せます。画面の録画ではありません。音はありません。"
     },
     "TLA-ts": {
       "video": "videos/tla-ts.mp4",
       "poster": "videos/tla-ts.png",
-      "seconds": 40,
+      "seconds": 63,
       "note": "使い方の流れを、実行結果をもとにした図と、本物の出力の抜粋で見せます。画面の録画ではありません。音はありません。"
     },
     "mutator": {
       "video": "videos/mutator.mp4",
       "poster": "videos/mutator.png",
-      "seconds": 42,
+      "seconds": 63,
       "note": "使い方の流れを、実行結果をもとにした図と、本物の出力の抜粋で見せます。画面の録画ではありません。音はありません。"
     }
   }
