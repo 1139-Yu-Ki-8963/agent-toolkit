@@ -426,7 +426,7 @@ const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
     });
     await t('崩れた要素が画面の外にある条件の記録より、画面の中に写る条件の記録で写真を撮る', () => { const d = M.decide(facts([['narrow', 'worst', { hits: [H('つぶれる', 'body > p', [], { locs: [] })] }], ['text', 'worst', { hits: [H('つぶれる', 'body > p', [], { locs: [[0, 1]] })] }]]), doc, cfg); assert.deepStrictEqual([d.fixes[0].photo.condition, d.fixes[0].photo.frames], ['text', [[0, 1]]]); });
     // 直すところの写真に、赤い枠が入るため。
-    await t('写真の条件は、画面の中の要素の記録、画面の外の印を付けた要素の記録、枠のない記録の順に選ぶ', () => { const at = (cond, o) => ['' + cond, 'worst', { hits: [H('つぶれる', 'body > p', [], o)] }]; const pick = list => M.decide(facts(list), doc, cfg).fixes[0].photo.condition; assert.strictEqual(pick([at('narrow', { locs: [[0, 1]], off: true }), at('text', { locs: [[0, 2]] })]), 'text'); assert.strictEqual(pick([at('narrow', { locs: [[0, 1]], off: true }), at('text', { locs: [] })]), 'narrow'); });
+    await t('写真の条件は、画面の中の要素の記録、「画面の外」と記録した要素の記録、枠のない記録の順に選ぶ', () => { const at = (cond, o) => ['' + cond, 'worst', { hits: [H('つぶれる', 'body > p', [], o)] }]; const pick = list => M.decide(facts(list), doc, cfg).fixes[0].photo.condition; assert.strictEqual(pick([at('narrow', { locs: [[0, 1]], off: true }), at('text', { locs: [[0, 2]] })]), 'text'); assert.strictEqual(pick([at('narrow', { locs: [[0, 1]], off: true }), at('text', { locs: [] })]), 'narrow'); });
     await t('ふだんのデータだけで出る崩れの写真は、同じ条件の点検用のデータで撮る', () => { const d = M.decide(facts([['narrow', 'sample', { hits: [H('重なる', 'body > p')] }]]), doc, cfg); assert.deepStrictEqual([d.fixes[0].photo.condition, d.fixes[0].photo.state], ['narrow', 'worst']); });
     await t('当たる項目がない観点は、対象外 0 にする', () => { const one = make({ items: [{ name: 'name', type: '氏名', required: true, stops: false, label: 'name' }], normal: { name: '架空 太郎' } }); const d = M.decide(facts([]), one, cfg); assert.deepStrictEqual(d.viewpoints.find(v => v.id === '日付と金額').result, { kind: '対象外', n: 0 }); });
     // 範囲を誤った設定のまま、崩れのない下書きを作らないため。
@@ -735,7 +735,7 @@ const LIG = 'data:font/ttf;base64,' + ligatureFont().toString('base64');
         assert.deepStrictEqual(g.locs, [[0, 1, 0], [0, 2, 0], [0, 3, 0]]);
         assert.ok(g.rows.includes('値200'));
       });
-      await t('崩れた要素がすべて画面の右の外にあるときは、その要素を、画面の外の印を付けて選ぶ', async () => {
+      await t('崩れた要素がすべて画面の右の外にあるときは、その要素を、「画面の外」と記録して選ぶ', async () => {
         const row = (w, l) => '<li style="position:relative;height:20px"><span class="c" style="position:absolute;left:' + l + 'px;width:50px;overflow:hidden;white-space:nowrap"><b style="display:inline-block;width:' + w + 'px">値' + w + '</b></span></li>';
         // 崩れた要素が画面の右の外にしかない画面を作るため。
         const g = (await measure('<ul class="l" style="margin:0;padding:0;list-style:none">' + row(300, 500) + '</ul>')).hits.find(h => h.kind === '切れる');

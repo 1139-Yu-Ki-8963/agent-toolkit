@@ -214,7 +214,7 @@ CREATE VIEW 出す物(名前, 中身) AS
 -- ■ adjust-summary.sql
 -- 先に: まとめ.sql/adjust-common.sql
 -- adjust.json、items.json の others、adapter-notes.json、kit-rows.json、kit-db.json、values.json から、合わせたところの 1 行ずつを draft.json の adjusted に書く
--- kit-db.json の一意の列のうち項目の列は、共通の部品が、重なる値の末尾を行ごとの番号に置き換えて入れるので、合わせたところに載せる。目印の列がなく、主キーの控えで点検用の行を見分けたときも、合わせたところに載せる
+-- kit-db.json の一意の列のうち項目の列は、共通の部品が、重なる値の末尾を行ごとの番号に置き換えて入れるので、合わせたところに載せる。識別用の文字を入れる列がなく、主キーの控えで点検用の行を見分けたときも、合わせたところに載せる
 -- 使い方: node ../共通/scripts/shared/書き出す.mjs 決まり/まとめ.sql/adjust-summary.sql tmp:=<一時フォルダ>
 -- 終了: 0 は書いた。2 は読めないファイルか引数の誤り
 INSERT INTO 中止の語 VALUES ('合わせたところを書く');
@@ -236,13 +236,13 @@ CREATE VIEW 子列(n) AS SELECT e.key FROM J, json_each(J.k, '$.child.row') e WH
 CREATE VIEW 鍵列(side, c, i) AS SELECT 部.side, e.key, e.id FROM 部, json_each(部.p, '$.row') e WHERE json_type(部.p, '$.row') = 'object'
   AND CASE WHEN 部.side = 'child' THEN e.key IN (SELECT n FROM 主列)
     ELSE COALESCE(部.p ->> '$.table', 'undefined') || '__' || e.key IN (SELECT n FROM 主列) OR (e.key NOT IN (SELECT n FROM 子列) AND e.key IN (SELECT n FROM 主列)) END;
-CREATE VIEW 鍵(side, way, o) AS SELECT s.side, CASE J.a ->> ('$.keys.' || s.side) WHEN 'mark' THEN '目印と番号の文字' WHEN 'max' THEN '今ある最大の番号の次からの番号' END, s.o FROM J, (SELECT 'child' AS side, 1 AS o UNION ALL SELECT 'parent', 2) s WHERE json_type(J.a, '$.keys') = 'object';
+CREATE VIEW 鍵(side, way, o) AS SELECT s.side, CASE J.a ->> ('$.keys.' || s.side) WHEN 'mark' THEN '識別用の文字と番号' WHEN 'max' THEN '今ある最大の番号の次からの番号' END, s.o FROM J, (SELECT 'child' AS side, 1 AS o UNION ALL SELECT 'parent', 2) s WHERE json_type(J.a, '$.keys') = 'object';
 CREATE VIEW 一意(o, i, side, c) AS
   SELECT 1, e.key, 'child', e.value ->> '$.column' FROM J, json_each(J.db, '$.child.unique') e WHERE json_type(J.db, '$.child') = 'object' AND json_type(J.db, '$.child.unique') = 'array' AND e.type = 'object' AND json_type(e.value, '$.column') = 'text' AND 刈る(e.value ->> '$.column') <> ''
   UNION ALL SELECT 2, e.key, 'parent', e.value ->> '$.column' FROM J, json_each(J.db, '$.parent.unique') e WHERE json_type(J.db, '$.parent') = 'object' AND json_type(J.db, '$.parent.unique') = 'array' AND e.type = 'object' AND json_type(e.value, '$.column') = 'text' AND 刈る(e.value ->> '$.column') <> '';
 CREATE VIEW 親の短い名(s) AS SELECT (SELECT value FROM json_each(分ける(db ->> '$.parent.table', '\.')) ORDER BY key DESC LIMIT 1) FROM J;
 CREATE VIEW 行(組, i, t) AS
-  SELECT 1, 0, '点検用の行の見分け方: 目印を入れられる文字の列が、すべて項目の列か、ないので、入れた行の主キーを控え(work/worst-case/inserted-keys.json)に書いて点検用の行を見分け、その主キーで消した' FROM 控え分け
+  SELECT 1, 0, '点検用の行の見分け方: 識別用の文字を入れられる列が、すべて項目の列か、ないので、入れた行の主キーを控え(work/worst-case/inserted-keys.json)に書いて点検用の行を見分け、その主キーで消した' FROM 控え分け
   UNION ALL SELECT 2, 0, '絞り込みのやり直し: ' || COALESCE(a ->> '$.narrow.tries', 'undefined') || ' 回まで、1 回 ' || 字(round(COALESCE(a ->> '$.narrow.waitMs', 0) / 100.0) / 10) || ' 秒待つ(' || iif(COALESCE(a ->> '$.narrow.reopen', 0) IN (0, ''), '開き直さない', '開き直す') || ')' FROM J WHERE json_type(a, '$.narrow') = 'object'
   UNION ALL SELECT 3, o, '主キーの値の作り方: ' || t || COALESCE('.' || (SELECT c FROM 鍵列 x WHERE x.side = 鍵.side ORDER BY i LIMIT 1), ' の主キー') || ' は' || way FROM 鍵 JOIN 表名 USING (side) WHERE way IS NOT NULL
   UNION ALL SELECT 4, e.key, '値なしの列に入れた値: ' || (SELECT t FROM 表名 WHERE side = iif(e.value ->> '$.side' IS 'child', 'child', 'parent')) || '.' || COALESCE(e.value ->> '$.column', iif(json_type(e.value, '$.column') = 'null', 'null', 'undefined')) FROM J, json_each(J.a, '$.fill') e WHERE json_type(J.a, '$.fill') = 'array' AND e.type = 'object'
@@ -296,12 +296,12 @@ CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
   WHERE 形 <> '--json' AND (名前 IS NULL OR 名前 = '' OR length(名前) <> length(CAST(名前 AS BLOB))
     OR 名前 GLOB '*[^A-Za-z0-9_$.]*' OR 名前 GLOB '[0-9.]*' OR 名前 GLOB '*.[0-9.]*' OR 名前 GLOB '*.');
 -- ■ check-db-tests.sql
--- make-db-tests.js が、記入の JSON の読み、雛形の印の入れ残し、values.json の形を確かめる決まり
+-- make-db-tests.js が、記入の JSON の読み、雛形の空欄の入れ残し、values.json の形を確かめる決まり
 -- 入力: 値 段と、事実(段ごとの欄を持つ 1 つの物)。NUL と片方だけのサロゲートは、呼ぶ側が別の字に替えて渡す
 --   読み: 何(読む物の呼び名)、ファイル。JSON として読めなかったときだけ呼ぶ
 --   読みの止まり: 読み の欄と、呼び方(--verify、--plan-only、ふつう)。理由は、標準エラーに出す文の全部
---   雛形の印: 印([雛形の中の { 字: 印の全体, 名 }])、値の名([入れる値の名前])
---   残った印: 残り([値を入れたあとに残った最初の印。ないときは空の配列])
+--   雛形の空欄: 値「印」([雛形の中の { 字: 空欄の全体, 名 }])、値の名([入れる値の名前])
+--   残った空欄: 残り([値を入れたあとに残った最初の空欄。ないときは空の配列])
 --   sets の形: sets(values.json の sets。中身は空にして渡す。ないときは欄がない)、組([sets の組ごとの {型(配列、ほか), 数}])。出す物「行の数」は、配列の組の行の合計
 --   控え: 読めた、組([控えの child と parent の {型, 数}])。出す物「残す」は、主キーの控えを残すか
 CREATE TABLE 要る入力(名前 TEXT);
@@ -315,9 +315,9 @@ CREATE VIEW 出す物(名前, 中身) AS
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
   SELECT 段, (j ->> '$."何"') || ' を JSON として読めない(' || (j ->> '$."ファイル"') || ')', '', 2 FROM 事 WHERE 段 = '読み'
   UNION ALL SELECT '読みの止まり', '失敗: ' || 文 || iif(呼び方 = '--verify', '', char(10) || '理由: ' || iif(呼び方 = '--plan-only', 'テスト用の DB に入れる行の計画を書けない', '点検用の設定とテストを書けない') || '(' || 文 || ')' || char(10) || 'ユーザーが次にすること: 理由の行が挙げたファイルと記入を確かめてから、もう一度実行する'), '', 2 FROM 読めない
-  UNION ALL SELECT * FROM (SELECT 段, '雛形に値を入れ残した印がある: ' || (m.value ->> '$."字"'), '', 2 FROM 事, json_each(j, '$."印"') m
+  UNION ALL SELECT * FROM (SELECT 段, '雛形に値を入れていない空欄がある: ' || (m.value ->> '$."字"'), '', 2 FROM 事, json_each(j, '$."印"') m
     WHERE 段 = '雛形の印' AND (m.value ->> '$."名"') NOT IN (SELECT value FROM json_each(j, '$."値の名"')) ORDER BY m.key LIMIT 1)
-  UNION ALL SELECT 段, '雛形に値を入れ残した印がある: ' || (j ->> '$."残り"[0]'), '', 2 FROM 事 WHERE 段 = '残った印' AND json_array_length(j, '$."残り"') > 0
+  UNION ALL SELECT 段, '雛形に値を入れていない空欄がある: ' || (j ->> '$."残り"[0]'), '', 2 FROM 事 WHERE 段 = '残った印' AND json_array_length(j, '$."残り"') > 0
   UNION ALL SELECT 段, 'values.json に sets がない', '', 2 FROM 事 WHERE 段 = 'sets の形' AND json_type(j, '$."sets"') IS NOT 'object';
 -- ■ check-facts.sql
 -- 先に: まとめ.sql/check-items.sql
@@ -516,7 +516,7 @@ CREATE VIEW 準備の外れ(順, 道, 理由) AS
 -- ■ check-marks.sql
 -- make-db-tests.js が、項目が決まったあと(items.json か values.json があるとき)に、点検用の行を見分けられるかと、一意の列に 1,000 行の連番が入るかを確かめる決まり
 -- 入力: 値 tmp(一時フォルダ。items.json、values.json、ふだんの 1 行を読むテストが書いた kit-rows.json を読む)、KIT(記入から作った値)
--- 問題の終了: 7 は調べて合わせるに回す(目印の列も主キーの控えも使えない。主キーの列の記入の誤りは、書き直して直せる)、2 は中止、1 は kit-rows.json を読めない。出す物: 控えで見分ける(目印の列がなく、主キーの控えを使えるとき 1)
+-- 問題の終了: 7 は調べて合わせるに回す(識別用の文字を入れる列も主キーの控えも使えない。主キーの列の記入の誤りは、書き直して直せる)、2 は中止、1 は kit-rows.json を読めない。出す物: 控えで見分ける(識別用の文字を入れる列がなく、主キーの控えを使えるとき 1)
 CREATE TABLE 要る入力(名前 TEXT);
 CREATE TABLE 材 AS SELECT K, 読み解く(全文(tmp || '/items.json')) AS I, 読み解く(全文(tmp || '/values.json')) AS V, 在るか(tmp || '/kit-rows.json') AS ある, 読み解く(全文(tmp || '/kit-rows.json')) AS R, tmp FROM (SELECT 中身 AS K, (SELECT rtrim(値, '/') FROM 値 WHERE 名前 = 'tmp') AS tmp FROM ファイル WHERE 名前 = 'KIT');
 DELETE FROM 材 WHERE COALESCE(I, 'null') IN ('null', '0', 'false', '""') AND COALESCE(V, 'null') IN ('null', '0', 'false', '""');
@@ -532,7 +532,7 @@ CREATE VIEW 一意(側, n, 列, 桁, 長さ, 項目か) AS SELECT 側, n, 列, �
   FROM (SELECT p.key AS 側, u.key AS n, u.value ->> '$.column' AS 列, u.value ->> '$.digits' AS 桁, u.value ->> '$.maxLength' AS 長さ, (分ける(K ->> '$.parent.table', '\.') ->> '$[#-1]') || '__' AS 頭, iif(json_type(R, '$.child.row') = 'object', R -> '$.child.row', NULL) AS 子 FROM 材, json_each('["child","parent"]') p, json_each(K, '$.' || p.value || '.unique') u);
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT 'kit-rows.json', 理由, 次, 終了 FROM (
   SELECT 0 AS 順, 0 AS n, 'kit-rows.json を JSON として読めない(' || tmp || '/kit-rows.json)' AS 理由, '' AS 次, 1 AS 終了 FROM 材 WHERE ある AND R IS NULL
-  UNION ALL SELECT 1, 0, '目印を入れられる文字の列(' || COALESCE((SELECT group_concat(列, '、' ORDER BY n) FROM 目印), 'なし') || ')が、すべて項目の列か、なく、kit-rows.json のふだんの 1 行が主キーの列(' || group_concat(列, '、' ORDER BY n) || ')を持たないので、主キーの控えでも点検用の行を見分けられない', '', 7 FROM 主キーがない HAVING count(*)
+  UNION ALL SELECT 1, 0, '識別用の文字を入れられる列(' || COALESCE((SELECT group_concat(列, '、' ORDER BY n) FROM 目印), 'なし') || ')が、すべて項目の列か、なく、kit-rows.json のふだんの 1 行が主キーの列(' || group_concat(列, '、' ORDER BY n) || ')を持たないので、主キーの控えでも点検用の行を見分けられない', '', 7 FROM 主キーがない HAVING count(*)
   UNION ALL SELECT 2 + 側, n, '一意の列 ' || 列 || ' の長さが ' || 長さ || ' 文字で、1,000 行の連番が入らない(連番の桁が ' || 桁 || ' になる)', '一意の列の長さを 12 文字以上にするか、別の画面を選んで、もう一度実行する', 2 FROM 一意 WHERE NOT 項目か AND 桁 < 3 ORDER BY 1, 2);
 CREATE VIEW 出す物(名前, 中身) AS SELECT '控えで見分ける', 1 FROM 目印がない;
 -- ■ check-measured-stops.sql

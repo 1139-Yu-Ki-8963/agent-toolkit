@@ -167,26 +167,26 @@ function targetOf(c, first) {
   return chapter ? `${chapter}: ${sentences}` : sentences;
 }
 
-// 決まりが黙って落ちないように、本文の 1 文ずつと、強さの語を持つ見出し(見出し行の印を持つ)を、番号を持つ候補にする。step 4-1 は、すべての候補を振り分けの表で分ける。
-// 途中で改行した文は、空行、箇条書き、見出し、表、HTML の段落の切れ目か、文の終わりの印まで、つないでから「。」で分ける。
+// 決まりが黙って落ちないように、本文の 1 文ずつと、強さの語を持つ見出し(見出し行の記号を持つ)を、番号を持つ候補にする。step 4-1 は、すべての候補を振り分けの表で分ける。
+// 途中で改行した文は、空行、箇条書き、見出し、表、HTML の段落の切れ目か、文の終わりの記号まで、つないでから「。」で分ける。
 // 候補は、節を決めるために上の見出し(近い順。文書の題名の 1 段目は除く)と、表の行かの別を持つ。表の行は、欄をまとめて 1 つの候補にする。
 function candidatesOf(file, text, out) {
   // URL と、名前が .html か .htm で終わるファイルを、HTML として読む
   const html = /^https?:\/\/|\.html?$/i.test(file);
   // 行の番号がずれないように、改行だけを残して消す
   const blank = (m) => m.replace(/[^\n]/g, "");
-  // HTML は、行の番号を保って、script と style の中身とタグを除く。見出しは、段と文を印にして残す。
+  // HTML は、行の番号を保って、script と style の中身とタグを除く。見出しは、段と文を区切りの文字にして残す。
   const src = html
     ? text
         // 画面に出ない script、style、head、注記を除く
         .replace(/<(script|style|head)\b[\s\S]*?<\/\1>|<!--[\s\S]*?-->/gi, blank)
-        // 見出しを、段と文字を持つ印に替え、あとの行で見出しとして読めるようにする
+        // 見出しを、段の数と見出しの文を持つ 1 行に替え、あとの行で見出しとして読めるようにする
         .replace(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi, (m, level, inner) => `\u0001${level}\u0002${inner.replace(/<[^<>]*>/g, " ").replace(/\s+/g, " ").trim()}\u0001${blank(m)}`)
         // 画像の説明の文は、引用の確かめと同じく、alt の文にする。
         .replace(/<img\b[^<>]*?\balt\s*=\s*(["'])([\s\S]*?)\1[^<>]*>/gi, (m, q, alt) => alt.replace(/\n/g, " ") + blank(m))
-        // 表のセルの始まりを印に替え、表の行と分かるようにする
+        // 表のセルの始まりを区切りの文字に替え、表の行と分かるようにする
         .replace(/<(?:td|th)\b[^>]*>/gi, (m) => `\u0003${blank(m)}`)
-        // 段落を分けるタグは、つながないための印にする。
+        // 段落を分けるタグは、つながないための文字にする。
         .replace(/<\/?(?:p|div|li|ul|ol|br|hr|tr|table|section|article|header|footer|nav|main|aside|blockquote|pre|dl|dt|dd|details|summary|figure|figcaption|button|label|option|select|form|caption|fieldset|legend)\b[^<>]*>/gi, (m) => `\u0004${blank(m)}`)
         // 残りの札を除き、文字だけにする
         .replace(/<[^<>]*>/g, blank)
@@ -260,13 +260,13 @@ function candidatesOf(file, text, out) {
     const title = (level, text) => { flush(); heading(level, text); chapterFirst = undefined; prev = { kind: "none", text: "" }; if (strengthOf(text)) add(text, l.line, false, true); };
     if (md) { title(md[1].length, md[2]); continue; }
     if (!content.has(l.line)) { flush(); continue; }
-    // HTML の行は、見出しの印の前後に分け、順に読む。
+    // HTML の行は、見出しの文字の前後に分け、順に読む。
     const pieces = l.text.split(/\u0001(\d)\u0002([^\u0001]*)\u0001/);
     for (let i = 0; i < pieces.length; i += 3) {
       if (i > 0) title(Number(pieces[i - 2]), pieces[i - 1]);
-      // HTML のセルの印か「|」で始まる行を、表の行とする
+      // HTML のセルの区切りの文字か「|」で始まる行を、表の行とする
       const row = pieces[i].includes("\u0003") || /^\s*\|/.test(pieces[i]) || tableLine === l.line;
-      // セルの印を空白に、段落の切れ目の印を文の区切りにする
+      // セルの区切りの文字を空白に、段落の切れ目の文字を文の区切りにする
       pieces[i].replace(/\u0003/g, " ").split("\u0004").forEach((body, at) => {
         if (at > 0) flush();
         // リンクだけの行(目次)は、決まりの文でないので候補にしない。空の行と水平線も、文の切れ目とする。

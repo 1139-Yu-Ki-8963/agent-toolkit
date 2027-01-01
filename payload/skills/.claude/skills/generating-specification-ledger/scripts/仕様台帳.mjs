@@ -22,7 +22,7 @@ import { 動作を選ぶ, 直接か } from '../../共通/scripts/shared/動作�
 // 読むもの: <一時フォルダのパス>/spec.db の entry_now と requirement、basic_design、detailed_design
 // 書くもの: <一時フォルダのパス>/spec.db の requirement、basic_design、detailed_design、entry_version、feature、pending、entry_now.spec_no。標準出力に JSON({"振った件数", "引き継いだ件数", "削除にした件数", "同じ仕様かの問い合わせの件数"})。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
 // 終了コード: 0 は番号を振った。1 は作業中の spec.db を開けないか、今の回がない。2 は引数の誤り。5 は node:sqlite を使えない
-// 前の回の仕様の番号から、その仕様がつながる要件の番号を探す(問い合わせ中の印を、その要件の行に付けるため)。列 state が「有効」のつながりだけをたどる。なければ null
+// 前の回の仕様の番号から、その仕様がつながる要件の番号を探す(問い合わせ中の表示を、その要件の行に出すため)。列 state が「有効」のつながりだけをたどる。なければ null
 function reqOfSpec(db, layer, no) {
   if (!no) return null;
   if (layer === '要件') return no;
@@ -991,11 +991,11 @@ function applyAnswersMain() {
 }
 
 // ======== write-ledger
-// 目的: (--verify のときは、書いた 3 つのファイルと設定が決まりに合うかを確かめ、件数の JSON を出す。引数は --verify "<仕様管理のフォルダ>") 作業中の spec.db から、仕様管理のフォルダの spec.db(前の回の行を残して回を追加した DB)、spec.sql(spec.db の .dump と同じ文字)、仕様管理票.html を、最終の置き場に直接書く。印は decide-marks.mjs の固定の SQL だけで決め、AI の出力を使わない。書く前に、3 つのファイルの今の中身と書く中身を比べ、中身が同じファイルは書かず、違うファイルがあって --overwrite がないときは、書かずに終了コード 4 で終わる
+// 目的: (--verify のときは、書いた 3 つのファイルと設定が決まりに合うかを確かめ、件数の JSON を出す。引数は --verify "<仕様管理のフォルダ>") 作業中の spec.db から、仕様管理のフォルダの spec.db(前の回の行を残して回を追加した DB)、spec.sql(spec.db の .dump と同じ文字)、仕様管理票.html を、最終の置き場に直接書く。記号は decide-marks.mjs の固定の SQL だけで決め、AI の出力を使わない。書く前に、3 つのファイルの今の中身と書く中身を比べ、中身が同じファイルは書かず、違うファイルがあって --overwrite がないときは、書かずに終了コード 4 で終わる
 // 引数: "<一時フォルダのパス>" "<仕様管理のフォルダ>" [--overwrite]
 // 読むもの: <一時フォルダのパス>/spec.db、<仕様管理のフォルダ> の spec.db、spec.sql、仕様管理票.html(あるときだけ)、../../共通/assets/ledger-template.html、../../共通/assets/skill-output.css、../../共通/assets/skill-output-theme.js
 // 書くもの: <仕様管理のフォルダ>/spec.db、spec.sql、仕様管理票.html(中身が違うものだけ)。一時フォルダの spec.db の entry_now と proposal_group を消す。標準出力に JSON({"書いたファイルの一覧", "変更なしの一覧"})。終了コード 4 のときは、上書きするパスを標準出力に 1 行ずつ出す。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は書いた。3 はすべて同じ中身で書かなかった。1 は作業中の spec.db か雛形を読めないか、書けないか、人の答えがまだない項目がある(印が有効のつながりで両端の指紋が今と違うもの、上流か下流のつながりがなく答えもない記載、答えを待つ候補。何も書かない)。2 は引数の誤り。4 は上書きするファイルがあり、--overwrite がない。5 は node:sqlite を使えない
+// 終了コード: 0 は書いた。3 はすべて同じ中身で書かなかった。1 は作業中の spec.db か雛形を読めないか、書けないか、人の答えがまだない項目がある(状態が有効のつながりで両端の指紋が今と違うもの、上流か下流のつながりがなく答えもない記載、答えを待つ候補。何も書かない)。2 は引数の誤り。4 は上書きするファイルがあり、--overwrite がない。5 は node:sqlite を使えない
 const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } };
 // 標準出力に出すパスの区切りを、OS によらず / にそろえて、実行者が同じ文字列を受け取れるようにするため
 const posix = (p) => p.split(path.sep).join('/');

@@ -18,7 +18,7 @@ function swapped(text, run) {
 // 返事の文を渡して、決まりの答えを受け取る
 const judgeReply = (rules, reply, extra) => swapped(String(reply), (sent) => judgeSync({ rules: path.join(__dirname, rules), inputs: { 返事: { 中身: { 文: sent, ...extra } } } }).出す物.答え);
 
-// 返事の文から、直す番号、直さない番号と理由、案、値、「全部」と「勧める案で」の印、読めない文を集める。version は今の一覧の版(sha256 の 16 進 64 桁)で、「一覧の版: 」の行を持つ文だけが使う。
+// 返事の文から、直す番号、直さない番号と理由、案、値、「全部」と「勧める案で」の指定、読めない文を集める。version は今の一覧の版(sha256 の 16 進 64 桁)で、「一覧の版: 」の行を持つ文だけが使う。
 // 版が合わない文は stale に理由を入れ、番号を集めない。直すのスキルは、この戻り値を自分の一覧の形に合わせて仕上げる
 function collectAnswer(reply, version) {
   const got = judgeReply('決まり/まとめ.sql/返事を読む.sql', reply, { 版: String(version ?? '') });

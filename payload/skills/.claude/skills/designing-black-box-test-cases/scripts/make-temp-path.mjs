@@ -18,7 +18,7 @@ if (!dir || !(kind in need) || (need[kind] && !extra) || (!need[kind] && extra !
   process.exit(2);
 }
 const d = path.resolve(dir);
-// 出力先の印: 末尾の 2 つのフォルダの名前と、絶対パスの sha1 の先頭 8 文字(出力先が違う実行を別のパスにするため)
+// 出力先を見分ける文字: 末尾の 2 つのフォルダの名前と、絶対パスの sha1 の先頭 8 文字(出力先が違う実行を別のパスにするため)
 const mark = `${path.basename(path.dirname(d))}-${path.basename(d)}-${crypto.createHash('sha1').update(d).digest('hex').slice(0, 8)}`;
 if (kind === '消す') {
   const t = os.tmpdir();

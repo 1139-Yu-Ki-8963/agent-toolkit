@@ -14,7 +14,7 @@ test('失敗の原因を測る', { session: SESSION }, async ({ app, browser, se
   await app.open(KIT.screen);
   const mark = newMark();
   const parentIds: unknown[] = [];
-  // 初めに、頭が目印の行を消し、ほかに頭が WC の行が残っていれば止まる。
+  // 初めに、頭が識別用の文字を持つ行を消し、ほかに頭が WC の行が残っていれば止まる。
   await removeMarked(svc, mark, parentIds);
   await leftover(svc);
   const before = await counts(svc);

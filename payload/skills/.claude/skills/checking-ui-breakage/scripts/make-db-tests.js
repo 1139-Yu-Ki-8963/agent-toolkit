@@ -3,7 +3,7 @@
 // 引数: --tmp <一時フォルダ> --kit <準備の一式のフォルダ>(--verify、--plan-only、--clean を付けることがある)
 // 読むもの: <一時フォルダ> の kit.json、kit-db.json、items.json、values.json、adapter.ts、<準備の一式のフォルダ> の e2e.config.ts、info/準備情報.json、lib/、assets/ の雛形
 // 書くもの: <準備の一式のフォルダ>/work/worst-case/ の 8 ファイル、<一時フォルダ> の db-run.json、db-plan.json、kit-rows.json
-// 終了コード: 0 は正常か、直せる記入の外れ(「外れ:」の行)か、進展がない(「進展なし:」の行)か、目印の列も主キーの控えも使えないときの調べて合わせるへの回し(「回す: 調べて合わせる」の行)、1 は --verify の外れ、2 は中止か呼び出しの誤り、7 は記入の「決まらない」の欄を調べて合わせるに回す
+// 終了コード: 0 は正常か、直せる記入の外れ(「外れ:」の行)か、進展がない(「進展なし:」の行)か、識別用の文字を入れる列も主キーの控えも使えないときの調べて合わせるへの回し(「回す: 調べて合わせる」の行)、1 は --verify の外れ、2 は中止か呼び出しの誤り、7 は記入の「決まらない」の欄を調べて合わせるに回す
 // 準備の一式の形は、info/準備情報.json があれば新しい形(lib/ の部品を使う)、なければ前の形(tests/、services/ を使う)とし、ディスクから見分ける。前の形の一式も止めずに扱う。
 // 使い方: node make-db-tests.js --tmp <一時フォルダ> --kit <準備の一式のフォルダ>
 //         node make-db-tests.js --clean --kit <準備の一式のフォルダ>
@@ -12,17 +12,17 @@
 // 入力: <一時フォルダ>/kit.json(形は references/kit.schema.json。決まり/まとめ.sql/check-facts.sql が確かめる)、<一時フォルダ>/kit-db.json(形は references/kit-db.schema.json。決まり/まとめ.sql/check-facts.sql が確かめる。DB のサービスの名前、子の表と親の表と結ぶ列と主キー、ログインした人に結ぶ列 login。
 //       決まり/まとめ.sql/check-facts.sql の確かめの前に、根拠のファイルが secrets/ の下か .env のファイルのときは、ファイルを読まずに外れにする。決まり/まとめ.sql/check-facts.sql の確かめに追加して、login の引用が列の名前とその人の値を含むか(login が lookup を持つときは、valueEvidence の引用が where のすべての値を含むか。値が語「ログインする利用者の ID」の列は、値の代わりに列の名前を含むかを見て、pick がその列でないことと、新しい形の一式の lib/users.mjs が credentialsFromSecrets を持つことも確かめる。表と列が listColumns にあるかは、テストを実行するときに共通の部品が確かめる)、parent の引用が親の表の名前を含み、その根拠のファイルが子の表の名前を含むか(スキーマ付きの名前は表の名前の部分で照らす)、
 //       filterColumn が kit.json の filter の有無と合うか、表が子の表か親の表か、引用が列の名前と比べる式を含み、根拠のファイルが子の表の名前を含むかを確かめる。login.column が parent.joinColumn と同じときは終了コード 2 で止まる。child と parent の一意の列 unique は、根拠の行を 決まり/まとめ.sql/check-facts.sql が確かめる)、
-//       項目が決まったあと(items.json か values.json があるとき)は、<一時フォルダ>/kit-rows.json の marks(目印の列の候補)がすべて項目の列か空で、ふだんの 1 行が主キーの列を持たない(主キーの控えも使えない)ときに、終了コード 0 と「回す: 調べて合わせる」の行で調べて合わせるに回し、項目でない一意の列の連番の桁が 3 に足りないときに、終了コード 2 で止まる(markStop)、
+//       項目が決まったあと(items.json か values.json があるとき)は、<一時フォルダ>/kit-rows.json の marks(識別用の文字を入れる列の候補)がすべて項目の列か空で、ふだんの 1 行が主キーの列を持たない(主キーの控えも使えない)ときに、終了コード 0 と「回す: 調べて合わせる」の行で調べて合わせるに回し、項目でない一意の列の連番の桁が 3 に足りないときに、終了コード 2 で止まる(markStop)、
 //       <一時フォルダ>/items.json、<一時フォルダ>/values.json、<一時フォルダ>/target.json(あるものは JSON として読めるかだけを確かめる)。雛形は assets/ の下のファイル(e2e.config.ts、auth.setup.e2e.ts、worst-case-lib.ts、normal-row.e2e.ts、measure.e2e.ts、photos.e2e.ts、probe.e2e.ts、adapter.ts)。
 // 出力: <準備の一式>/work/worst-case/ の e2e.config.ts、auth.setup.e2e.ts、worst-case-lib.ts、normal-row.e2e.ts、measure.e2e.ts、photos.e2e.ts、probe.e2e.ts、adapter.ts と、<一時フォルダ>/db-run.json(実行する 4 つのコマンド)。標準出力に「書いた:」で始まる行。
 //       adapter.ts は、<一時フォルダ>/adapter.ts(前の実行で合格したアダプタ)があるときはそれを写し、ないときは雛形の何もしない形を書く。
 //       --verify は、測る前に、work/worst-case/ のアダプタのほかのファイルが、記入から雛形で書いた中身と 1 字も違わないか、アダプタがあるか、雛形にないテストのファイルがないかを確かめる(終了コード 0 は合格で「確かめた:」の 1 行、1 は外れで「外れ: <ファイル>: <理由>」を 1 行ずつ、2 は呼び出しの誤りか読めない)。
-//       <一時フォルダ>/db-plan.json(決まり/まとめ.sql/db-confirm.sql が読む。tables、rowCount、env、files、seqTables)。通常の実行は、values.json があるときだけ、テストのファイルを書く前に書く(values.json がないときは書かずに進む。DB の道では、values.json より先に通常の実行をする)。--plan-only は values.json が要る。rowCount は values.json の sets の全部の状態の行の合計。files の path は、準備の一式のフォルダからの相対(work/worst-case/<名前>)。目印の列がなく主キーの控えで見分けるときは、files に控え inserted-keys.json も載せる。
+//       <一時フォルダ>/db-plan.json(決まり/まとめ.sql/db-confirm.sql が読む。tables、rowCount、env、files、seqTables)。通常の実行は、values.json があるときだけ、テストのファイルを書く前に書く(values.json がないときは書かずに進む。DB の道では、values.json より先に通常の実行をする)。--plan-only は values.json が要る。rowCount は values.json の sets の全部の状態の行の合計。files の path は、準備の一式のフォルダからの相対(work/worst-case/<名前>)。識別用の文字を入れる列がなく主キーの控えで見分けるときは、files に控え inserted-keys.json も載せる。
 //       --plan-only は、記入の確かめと準備の一式の確かめと db-plan.json の書き込みだけを行い、準備の一式に何も書かない(db-confirm の確認の前に使う)。標準出力は「書いた: <一時フォルダ>/db-plan.json」。
 //       --clean は、<準備の一式>/work/worst-case/ を消す。work/ は、e2e/ の決まったフォルダで、ほかのスキルも使うので消さない。
 //       主キーの控え inserted-keys.json に主キーが残っているときは、控えのファイルだけを残し、標準出力に「残した:」の行を出す。
 //       終了コード 2 と 7 で止まるときと、終了コード 0 で「進展なし:」か「回す: 調べて合わせる」の行を出すときは、<準備の一式>/work/worst-case/ を自分で消してから終わる(呼び出しの誤りと、準備の一式のフォルダがないときを除く)。実行者は --clean を実行するか決めない。
-// 終了コード: 0 は正常か、直せる記入の外れ(「外れ: <JSON の道>: <理由>」を 1 行ずつ。外れと「決まらない」が一緒にあるときは、外れの行だけ)か、2 回直しても外れた(「外れ:」の行のあとに「進展なし: <kit か kit-db> を 2 回直しても外れた」)か、目印の列も主キーの控えも使えない(「回す: 調べて合わせる」と「理由:」の行)、1 は --verify の外れ、2 は呼び出しの誤りか、準備の一式が足りないときの中止(標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)、
+// 終了コード: 0 は正常か、直せる記入の外れ(「外れ: <JSON の道>: <理由>」を 1 行ずつ。外れと「決まらない」が一緒にあるときは、外れの行だけ)か、2 回直しても外れた(「外れ:」の行のあとに「進展なし: <kit か kit-db> を 2 回直しても外れた」)か、識別用の文字を入れる列も主キーの控えも使えない(「回す: 調べて合わせる」と「理由:」の行)、1 は --verify の外れ、2 は呼び出しの誤りか、準備の一式が足りないときの中止(標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)、
 //       7 は調べて合わせるに回す(kit.json か kit-db.json の欄が「決まらない」だけのとき。「回す: 調べて合わせる」と「理由:」の行と、「決まらない: <場所>」の行を出す)。
 'use strict';
 const スキル = require('../../共通/scripts/スキル.js');
@@ -56,7 +56,7 @@ const FILES = [
 // 一時フォルダに置いた、前の実行で合格したアダプタ。あるときは、雛形の代わりに写す。
 const ADAPTER = 'adapter.ts';
 const OPS = ['insertRows', 'selectRows', 'deleteRows', 'countWhere', 'listColumns'];
-// 主キーの控え。目印の列がないときに、共通の部品が、入れた点検用の行の主キーを書く work/worst-case/ の下のファイル。--clean は、主キーが残っているときは、このファイルを残す。
+// 主キーの控え。識別用の文字を入れる列がないときに、共通の部品が、入れた点検用の行の主キーを書く work/worst-case/ の下のファイル。--clean は、主キーが残っているときは、このファイルを残す。
 const KEYS_FILE = 'inserted-keys.json';
 
 class Stop extends Error {}
@@ -106,13 +106,13 @@ function templates() {
   return out;
 }
 
-// 記入から、テストのファイルに入れる値(KIT)を作る。一意の列は、列と、項目でない列に入れる目印-連番の桁 digits と、長さの上限 maxLength(ないときは null)を持つ。桁が 3 に足りないかは、項目が決まってから markStop が見る。
+// 記入から、テストのファイルに入れる値(KIT)を作る。一意の列は、列と、項目でない列に入れる識別用の文字-連番の桁 digits と、長さの上限 maxLength(ないときは null)を持つ。桁が 3 に足りないかは、項目が決まってから markStop が見る。
 // layout が新しい形のときは、kit.json の authState の値を、テストケースの「だれ:」の呼び名 role とし、テストが lib/users.mjs の userFor でログインの状態の名前を引く(session は null)。前の形のときは、値をログインの状態の名前 session とする。
 function buildKit(kit, db, layout) {
   const fresh = (layout || '新しい形') === '新しい形';
   const uniqueOf = us => us.map(u => {
     const len = u.maxLength === 'ない' ? null : u.maxLength;
-    // 連番の桁は、列の長さから目印と - の 9 文字を除いた数とし、6 桁を上限にするため。
+    // 連番の桁は、列の長さから識別用の文字と - の 9 文字を除いた数とし、6 桁を上限にするため。
     return { column: u.column, digits: len === null ? 6 : Math.min(6, len - 9), maxLength: len };
   });
   return {
@@ -120,7 +120,7 @@ function buildKit(kit, db, layout) {
     session: fresh ? null : kit.authState.value,
     role: fresh ? kit.authState.value : null,
     service: db.service.name,
-    // 絞り込みの欄がない画面は null。目印の行だけに絞り込まずに測る。
+    // 絞り込みの欄がない画面は null。識別用の文字を持つ行だけに絞り込まずに測る。
     filter: kit.filter.inputSelector === 'ない' ? null : { field: kit.filter.inputSelector, submit: kit.filter.submit, button: kit.filter.submit === 'click' ? kit.filter.buttonSelector : null },
     ready: { kind: kit.readyCheck.waitFor, selector: kit.readyCheck.selector },
     child: {
@@ -128,7 +128,7 @@ function buildKit(kit, db, layout) {
       unique: uniqueOf(db.child.unique),
     },
     parent: db.parent === 'ない' ? null : { table: db.parent.table, primaryKey: db.parent.primaryKey, joinColumn: db.parent.joinColumn, unique: uniqueOf(db.parent.unique) },
-    // 画面の絞り込みの欄が探す列。絞り込みの欄がない画面は null。side は、その列がある表(child か parent)。点検用の行のその列に、目印-行の番号(4 桁)を入れる。
+    // 画面の絞り込みの欄が探す列。絞り込みの欄がない画面は null。side は、その列がある表(child か parent)。点検用の行のその列に、「識別用の文字-行の番号」(4 桁)を入れる。
     filterColumn: !db.filterColumn || db.filterColumn === 'ない' ? null : { side: sideOf(db, db.filterColumn.table), column: db.filterColumn.column },
     // 画面の行を読む問い合わせが、ログインした人に結ぶ列で行を絞らないときは null。ふだんの 1 行と、0 件と 1 件を作れるかの数え方は、この列がその人の値の行だけを見る。
     // その人の値は、記入が value を持つときは value、lookup を持つときは、テストを実行するときに共通の部品が DB から引く(table の where に合う 1 行の pick の列の値)。
@@ -146,7 +146,7 @@ function sideOf(db, table) {
   return null;
 }
 // 項目が決まったあと(items.json か values.json があるとき)に、点検用の行を見分けられるかと、一意の列に 1,000 行の連番が入るかを、決まり 決まり/まとめ.sql/check-marks.sql で確かめる。
-// 戻り値は、主キーの控えで見分けるか(目印の列がなく、主キーの控えを使えるとき true)。db-plan.json の追加するファイルに、控えを載せるため。
+// 戻り値は、主キーの控えで見分けるか(識別用の文字を入れる列がなく、主キーの控えを使えるとき true)。db-plan.json の追加するファイルに、控えを載せるため。
 function markStop(tmp, KIT) {
   const r = judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/check-marks.sql'), inputs: { tmp: { 値: path.resolve(tmp) } }, made: { KIT } });
   const bad = r.問題[0];
@@ -154,7 +154,7 @@ function markStop(tmp, KIT) {
   return Boolean(r.出す物?.控えで見分ける);
 }
 
-// 雛形に値を入れる。⟦名前⟧ の印を mustache で置き、値は JSON の字のまま入れる(HTML の逃がしをしない)。
+// 雛形に値を入れる。⟦名前⟧ の空欄を mustache で置き、値は JSON の字のまま入れる(HTML の逃がしをしない)。
 function render(src, vars) {
   const Mustache = tool('mustache');
   // 値の入れ残しを、書く前に見つけるため。
@@ -263,7 +263,7 @@ function verify(tmp, kitDir) {
   return judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/check-written-tests.sql'), inputs: { フォルダ: { 値: path.join(kitDir, WORST_DIR) } }, made }).問題.map(p => p.理由);
 }
 
-// 主キーの控え(目印の列がないときに、テストが入れた点検用の行の主キーを書くファイル)に、主キーが残っているか。読めないときも、残っているとする(消すと、入れた行を見分けられなくなるため)。
+// 主キーの控え(識別用の文字を入れる列がないときに、テストが入れた点検用の行の主キーを書くファイル)に、主キーが残っているか。読めないときも、残っているとする(消すと、入れた行を見分けられなくなるため)。
 function keysLeft(dir) {
   const file = path.join(dir, KEYS_FILE);
   if (!fs.existsSync(file)) return false;

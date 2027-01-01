@@ -1,4 +1,4 @@
-/* 文をコピーする。印: ボタンに data-so-copy(コピーする文)か data-so-copy-from(文を持つ要素の id)。結果はボタンの文字で 2 秒伝える */
+/* 文をコピーする。使う属性: ボタンに data-so-copy(コピーする文)か data-so-copy-from(文を持つ要素の id)。結果はボタンの文字で 2 秒伝える */
 (function (SO) {
   function fallback(text) {
     var t = document.createElement('textarea');

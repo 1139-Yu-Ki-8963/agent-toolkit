@@ -111,7 +111,7 @@ export function repair(source, fixes, voc) {
     else if (Array.isArray(owner)) owner[key] = GONE;
     else delete owner[key];
   }
-  // 並びの要素は、番号がずれないように印を付けておき、最後にまとめて除く
+  // 並びの要素は、番号がずれないように「除く」と記録しておき、最後にまとめて除く
   for (const { owner } of spots) if (Array.isArray(owner)) owner.splice(0, owner.length, ...owner.filter((x) => x !== GONE));
   return { def, errors, removed };
 }

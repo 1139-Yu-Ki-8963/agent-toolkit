@@ -227,7 +227,7 @@ t('--summary: adjust.json、items.json の others、adapter-notes.json から ad
   assert.deepStrictEqual(draft.counts, { fixes: 0 });
   assert.deepStrictEqual(draft.adjusted, [
     '絞り込みのやり直し: 3 回まで、1 回 5 秒待つ(開き直さない)',
-    '主キーの値の作り方: clients.code は目印と番号の文字',
+    '主キーの値の作り方: clients.code は識別用の文字と番号',
     '主キーの値の作り方: groups.id は今ある最大の番号の次からの番号',
     '値なしの列に入れた値: clients.memo',
     '項目にしない見出し: 「操作」(値を持たない列)',
@@ -255,7 +255,7 @@ t('--summary: kit-db.json の一意の列(子の表と親の表)のうち項目�
   assert.deepStrictEqual(summaryLines(undefined, { items: [{ name: 'name' }] }, undefined, undefined, { child: { table: 'clients', unique: [u('name')] }, parent: 'ない' }), ['一意の項目の列の値: clients.name は、同じ値の行を入れられないので、DB か同じ状態の前の行と重なる点検用の値だけ、末尾 4 文字を行ごとの番号に置き換えた']);
 });
 t('--summary: kit-rows.json の目印の列の候補 marks がすべて項目の列(items.json の name と values.json の値の組のキー)か空のときは、主キーの控えで点検用の行を見分けたことを 1 行目に書く。項目でない候補があるときと、marks がないときは書かない', () => {
-  const KEYED = '点検用の行の見分け方: 目印を入れられる文字の列が、すべて項目の列か、ないので、入れた行の主キーを控え(work/worst-case/inserted-keys.json)に書いて点検用の行を見分け、その主キーで消した';
+  const KEYED = '点検用の行の見分け方: 識別用の文字を入れられる列が、すべて項目の列か、ないので、入れた行の主キーを控え(work/worst-case/inserted-keys.json)に書いて点検用の行を見分け、その主キーで消した';
   const d = dir(); put(d, 'draft.json', {});
   put(d, 'kit-rows.json', Object.assign({}, KIT, { marks: [{ side: 'child', column: 'role', name: 'role' }, { side: 'parent', column: 'player_name', name: 'player_name' }] }));
   put(d, 'items.json', { items: [{ name: 'role' }] });

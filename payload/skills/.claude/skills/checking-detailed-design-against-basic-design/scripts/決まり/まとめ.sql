@@ -42,7 +42,7 @@ CREATE TABLE 名札 AS SELECT p.vp, coalesce(CASE WHEN a.id IS NULL THEN '' ELSE
 CREATE TABLE 全体 AS SELECT i, id, NOT EXISTS (SELECT 1 FROM 余分の観点 p WHERE p.i = x.i AND NOT EXISTS (SELECT 1 FROM 妨げ b WHERE b.vp = p.vp)) AS whole FROM 余分 x;
 CREATE TABLE 全体の妨げ AS SELECT w.i, b.file, min(p.k * 10000000 + b.o) AS o FROM 全体 w JOIN 余分の観点 p ON p.i = w.i JOIN 妨げ b ON b.vp = p.vp WHERE w.whole GROUP BY w.i, b.file;
 
--- HTML の中の記事と欄。開きの印の中の欄は、文字参照を戻す
+-- HTML の中の記事と欄。始まりのタグの中の欄は、文字参照を戻す
 CREATE TABLE 記事 AS SELECT c.cls, CAST(a.key AS INTEGER) AS n, a.value AS attrs, b.value AS body
   FROM (SELECT 'diff' AS cls UNION ALL SELECT 'unknown') c, H, json_each(全部の語('<article class="' || c.cls || '"([^>]*)>[\s\S]*?</article>', H.t)) a,
     json_each(全部の語('<article class="' || c.cls || '"[^>]*>([\s\S]*?)</article>', H.t)) b WHERE b.key = a.key;

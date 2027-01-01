@@ -95,10 +95,10 @@ try {
     assert.deepStrictEqual(M.FILES.map(f => f[1]), ['e2e.config.ts', 'auth.setup.e2e.ts', 'worst-case-lib.ts', 'normal-row.e2e.ts', 'measure.e2e.ts', 'photos.e2e.ts', 'probe.e2e.ts', 'adapter.ts']);
     for (const [h] of M.FILES) assert.ok(x[h].length > 10, h);
   });
-  t('雛形の印 ⟦名前⟧ は、値で置き換わり、置き残しがあると誤りを投げる', () => {
+  t('雛形の空欄 ⟦名前⟧ は、値で置き換わり、置き残しがあると誤りを投げる', () => {
     assert.strictEqual(M.render('const A = ⟦A⟧;', { A: '"<&>"' }), 'const A = "<&>";');
-    // 誤りの文の言い回しが 2 通りのどちらでも、入れ残しの誤りとして合格にするため。
-    assert.throws(() => M.render('const A = ⟦B⟧;', {}), /置き残し|入れ残した/);
+    // 値を入れていない空欄の誤りで止まったことを確かめるため。
+    assert.throws(() => M.render('const A = ⟦B⟧;', {}), /雛形に値を入れていない空欄がある/);
   });
   t('設定の雛形は、テストの場所と出力の置き場を work/worst-case/ の中にし、準備の一式の設定を読み込み、画面のサーバーの起動のフォルダを直す。ログインの setup は、一式の形で決まるパスを読み込む', () => {
     const c = M.templates()['設定のファイルの雛形'];
@@ -1409,7 +1409,7 @@ console.log(JSON.stringify(out));
     w(path.join(T, 'kit-rows.json'), JSON.stringify({ child: { table: 'clients', row: { id: 1, name: 'a' } }, marks: [{ side: 'child', column: 'name', name: 'name' }, { side: 'parent', column: 'gname', name: 'gname' }] }));
     const r = run(['--plan-only', '--tmp', T, '--kit', k]);
     assert.strictEqual(r.status, 0, r.stdout + r.stderr);
-    assert.deepStrictEqual(r.stdout.trim().split('\n'), ['回す: 調べて合わせる', '理由: 目印を入れられる文字の列(clients.name、groups.gname)が、すべて項目の列か、なく、kit-rows.json のふだんの 1 行が主キーの列(groups.gid)を持たないので、主キーの控えでも点検用の行を見分けられない']);
+    assert.deepStrictEqual(r.stdout.trim().split('\n'), ['回す: 調べて合わせる', '理由: 識別用の文字を入れられる列(clients.name、groups.gname)が、すべて項目の列か、なく、kit-rows.json のふだんの 1 行が主キーの列(groups.gid)を持たないので、主キーの控えでも点検用の行を見分けられない']);
     assert.strictEqual(fs.existsSync(path.join(k, 'work', 'worst-case')), false);
     w(path.join(T, 'items.json'), JSON.stringify({ items: [{ name: 'name' }] }));
     const r2 = run(['--plan-only', '--tmp', T, '--kit', k]);

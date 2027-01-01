@@ -17,7 +17,7 @@ export const layout = JSON.parse(fs.readFileSync(LAYOUT_PATH, 'utf8'));
 // 定義の置き場のパス(e2e/ からの相対)を、山かっこの値で埋めて e2e のフォルダの下のパスにする。定義にないパスは誤りとして投げる。
 export function e2ePath(e2eDir, pattern, values = {}) {
   if (!layout.places.some((p) => p.path === pattern)) throw new Error(`置き場 ${pattern} が assets/e2e-layout.json にない。定義の places の path を使ってください。`);
-  // 末尾の「/**」は「その下のすべて」の印なので、フォルダのパスにする。
+  // 末尾の「/**」は「その下のすべて」という指定なので、フォルダのパスにする。
   const rel = pattern.replace(/\/\*\*$/, '/').replace(/<([^<>]+)>/g, (m, name) => {
     if (!(name in values)) throw new Error(`置き場 ${pattern} の <${name}> の値がない。e2ePath の values に ${name} の値を渡してください。`);
     return values[name];

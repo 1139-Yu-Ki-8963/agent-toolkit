@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 仕様台帳の 2 スキルが読み込む部品(spec.db の表と読み書き、形の確かめ、要確認の印、記載の対応、.dump の文字、設計の文書とコードとテストの解析、仕様管理票の HTML)
+// 目的: 仕様台帳の 2 スキルが読み込む部品(spec.db の表と読み書き、形の確かめ、要確認の表示、記載の対応、.dump の文字、設計の文書とコードとテストの解析、仕様管理票の HTML)
 // 引数: なし(import して使う)
 // 終了コード: なし(import して使う)
 import スキル from './スキル.js';
@@ -18,7 +18,7 @@ import { 参照化 } from './shared/決まった値.mjs';
 // 読むもの: 開く spec.db、文書の読み方の設定のファイル(readReadingConfig に渡されたとき)
 // 書くもの: createLedger が作る spec.db(既にあるファイルは消してから作る)。公開する関数に渡された、開いた spec.db の entry_now と proposal_group の表の作成(ensureWorkTables)、run(addRun)、db_meta(nextSpecNo)、requirement と basic_design と detailed_design(insertSpec、updateSpec、setSpecStatus)、req_basic_link と basic_detail_link と detail_code_link と test_link の列 state(setSpecStatus)、entry_version(addEntryVersion)、feature(featureId)
 // 終了コード: 0 は正常。部品を呼ぶスクリプトが、止まる理由ごとに 1(入力の誤り)か 5(node:sqlite を使えない)で終わる
-// node:sqlite の読み込み時に出る実験の機能の警告だけを出さない。ほかの警告は、そのまま出す。環境変数 SPEC_LEDGER_NO_SQLITE=1 は、node:sqlite を使えない版のふりをするテスト用の目印
+// node:sqlite の読み込み時に出る実験の機能の警告だけを出さない。ほかの警告は、そのまま出す。環境変数 SPEC_LEDGER_NO_SQLITE=1 は、node:sqlite を使えない版のふりをするテスト用の設定
 let sqlite = null;
 if (process.env.SPEC_LEDGER_NO_SQLITE !== '1') {
   const original = process.emitWarning;
@@ -356,7 +356,7 @@ function cellRules(facts) {
 const column = (db, sql) => db.prepare(sql).all().map((r) => Object.values(r)[0]);
 
 // ======== decide-marks
-// 目的: 仕様管理票の疎通の印を、固定の SQL だけで決める部品。要件 1 件ごとに、基本設計、詳細設計、コード、単体テスト、結合テスト、総合テストの 6 列の重さを返す。AI の出力を読む箇所を持たない。重さは ✕=4、△(承認のあとの変更)=3、？(問い合わせ中)=2、●=1、−(書かないと承認済み)=0 とし、上流の列に疎通がないために下流をたどれない欄は 5 とする。読んだファイルが 1 本もない工程の列は、対象外=6 とする。つながりの表は、列 state が「有効」の行だけを使い、端の仕様が削除のつながりを疎通に数えない
+// 目的: 仕様管理票の疎通の記号を、固定の SQL だけで決める部品。要件 1 件ごとに、基本設計、詳細設計、コード、単体テスト、結合テスト、総合テストの 6 列の重さを返す。AI の出力を読む箇所を持たない。重さは ✕=4、△(承認のあとの変更)=3、？(問い合わせ中)=2、●=1、−(書かないと承認済み)=0 とし、上流の列に疎通がないために下流をたどれない欄は 5 とする。読んだファイルが 1 本もない工程の列は、対象外=6 とする。つながりの表は、列 state が「有効」の行だけを使い、端の仕様が削除のつながりを疎通に数えない
 // 引数: なし(import して使う。直接実行すると何もせず終了コード 0 で終わる)
 // 読むもの: 引数の DB の source_file、requirement、basic_design、detailed_design、code_symbol、test_case、req_basic_link、basic_detail_link、detail_code_link、test_link、no_downstream、pending
 // 書くもの: DB の temp の view 11 本(一時のもので、DB のファイルには残らない)
@@ -366,7 +366,7 @@ const SEV = { 疎通なし: 4, 承認のあとの変更: 3, 問い合わせ中: 
 // 表に ✕ を出す重さ(抜け、承認のあとの変更、問い合わせ中)かを返す。どの重さかは SQL が決め、初めて使うときに 1 回だけ読む
 let needSevs = null;
 const needCheck = (sev) => (needSevs ??= new Set(column(cellRules([]), 'SELECT s FROM temp.欄_要の重さ'))).has(sev);
-// 表に出す印。● は疎通あり、− は書かないと承認済み、✕ は要確認、空は上流の列が ✕ か対象外のためにたどれない欄
+// 表に出す記号。● は疎通あり、− は書かないと承認済み、✕ は要確認、空は上流の列が ✕ か対象外のためにたどれない欄
 const markOf = (sev) => (needCheck(sev) ? '✕' : sev === 5 ? '' : sev === 6 ? '対象外' : sev === 0 ? '−' : '●');
 // 読んだファイルが 1 本もない工程の列。この列は、抜けにも、人に聞く候補にも、検査の指摘にも数えない
 function absentCols(db) {
@@ -690,7 +690,7 @@ function dumpLedgerSql(db) {
 }
 
 // ======== render-ledger-html
-// 目的: spec.db から、仕様管理票.html の中身を組み立てる部品。印は decide-marks.mjs の固定の SQL で決め、表の見出しと機能の行と上の 1 行を HTML に直接書き、要件の行と押したときのモーダルの中身は、HTML の中の JSON に持つ(外のファイルを読まない 1 つの HTML)。書いた 仕様管理票.html が決まりに合うかを確かめる部品でもある
+// 目的: spec.db から、仕様管理票.html の中身を組み立てる部品。記号は decide-marks.mjs の固定の SQL で決め、表の見出しと機能の行と上の 1 行を HTML に直接書き、要件の行と押したときのモーダルの中身は、HTML の中の JSON に持つ(外のファイルを読まない 1 つの HTML)。書いた 仕様管理票.html が決まりに合うかを確かめる部品でもある
 // 引数: なし(import して使う。直接実行すると何もせず終了コード 0 で終わる)
 // 読むもの: 引数の DB。雛形 ../assets/ledger-template.html と、共通の CSS と切り替えのボタンの JS(引数で文字として渡さないときは ../assets/skill-output.css と ../assets/skill-output-theme.js)
 // 書くもの: なし(HTML の文字と件数を返す)
@@ -738,7 +738,7 @@ function filesAndUnlinked(db, absent) {
   return { files, unlinked };
 }
 
-// 機能の行の欄の印。✕、●、−、対象外、空の順に強い
+// 機能の行の欄の記号。✕、●、−、対象外、空の順に強い
 const groupCell = (rs, i) => {
   const sevs = rs.map((r) => r[4][i]);
   const sev = sevs.find(needCheck) ?? [1, 0, 6].find((s) => sevs.includes(s)) ?? 5;
@@ -779,7 +779,7 @@ function renderLedgerHtml(db, opts = {}) {
   const s = summarize(marks);
   // JSON の中の「<」は、script を閉じる文字の並びにならないよう、文字列「\u003c」に置き換える。行の区切りの文字 U+2028 と U+2029 も、文字列「\u2028」「\u2029」に置き換える(置き換えないと script の中で文字列が切れる)
   const json = JSON.stringify(data).replace(/</g, '\\u003c').replace(new RegExp(String.fromCharCode(0x2028), 'g'), '\\u2028').replace(new RegExp(String.fromCharCode(0x2029), 'g'), '\\u2029');
-  // 雛形の目印を中身に置き換える。中身の中の「$&」などを置き換えの記号として読まないように、値は関数で渡す
+  // 雛形の空欄を中身に置き換える。中身の中の「$&」などを置き換えの記号として読まないように、値は関数で渡す
   const html = template
     .replace('/*SO*/', () => css)
     .replace('/*SO-THEME*/', () => themeJs)

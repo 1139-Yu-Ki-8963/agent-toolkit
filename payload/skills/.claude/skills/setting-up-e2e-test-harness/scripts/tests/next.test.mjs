@@ -341,7 +341,7 @@ test('4-6 は node のフォルダを渡し、4-13 と 4-14 は追加した結�
 });
 
 test('5-12 は、移し方のファイルがあるときだけ --migration を渡し、5-20 は示された置き場を渡す', () => {
-  const c = setup({ '決まり/まとめ.sql/write-prep-decision-files.sql.mjs': [{ code: 6, stdout: '前の版の印: lib/data.ts\n' }, { code: 4, stdout: '上書き: lib/data.ts\n' }], 'run-e2e-doctor.mjs': [{ code: 5, stdout: JSON.stringify({ 'ブラウザの入れ方': '入れる', 'doctor の終了コード': 1 }) }] });
+  const c = setup({ '決まり/まとめ.sql/write-prep-decision-files.sql.mjs': [{ code: 6, stdout: '前の版が書いた行: lib/data.ts\n' }, { code: 4, stdout: '上書き: lib/data.ts\n' }], 'run-e2e-doctor.mjs': [{ code: 5, stdout: JSON.stringify({ 'ブラウザの入れ方': '入れる', 'doctor の終了コード': 1 }) }] });
   writeTmp(c, '準備情報.json', prepInfo);
   writeTmp(c, '準備のファイルの決定.json', {});
   let r = run(c, '5-12', '--set', `アプリのリポジトリのパス=${c.app}`);

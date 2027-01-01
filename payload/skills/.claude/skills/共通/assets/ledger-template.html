@@ -62,7 +62,7 @@ const main = document.getElementById('main');
 const q = document.getElementById('q');
 const groupCell = (rs, i) => {
   const sevs = rs.map((r) => r[4][i]);
-  // 機能の行を閉じたままでも確かめるところに気づけるように、要確認の欄が 1 つでもあれば ✕ にする。なければ、疎通あり、書かないと承認済み、対象外の順に、最初に当たる印を出し、どれもなければ空にする
+  // 機能の行を閉じたままでも確かめるところに気づけるように、要確認の欄が 1 つでもあれば ✕ にする。なければ、疎通あり、書かないと承認済み、対象外の順に、最初に当たる記号を出し、どれもなければ空にする
   const [m, cls] = disp(sevs.find(needCheck) ?? [1, 0, 6].find((s) => sevs.includes(s)) ?? 5);
   return `<td class="m ${cls}">${m}</td>`;
 };

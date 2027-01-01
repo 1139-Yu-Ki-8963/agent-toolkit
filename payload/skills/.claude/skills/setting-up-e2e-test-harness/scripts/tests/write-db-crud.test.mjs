@@ -68,14 +68,14 @@ try {
   fs.writeFileSync(f1, OLD);
   const r5 = run(s1.dir, 'sqlite');
   check('前の版の印があるファイルは、書かずに 6 で終わり、ファイルが変わらない', r5.status === 6 && fs.readFileSync(f1, 'utf8') === OLD, r5.stderr);
-  check('前の版の印の行と、移す先を出す', r5.stderr.includes('前の版の印: // ── 汎用の DB の操作(write-db-crud.mjs が書く。手で直さない) ──。印の外の行を lib/services/app-data.ts に移してから流し直す'), r5.stderr);
+  check('前の版の印の行と、移す先を出す', r5.stderr.includes('前の版が書いた行: // ── 汎用の DB の操作(write-db-crud.mjs が書く。手で直さない) ──。そのほかの行を lib/services/app-data.ts に移してから流し直す'), r5.stderr);
   // 決定の中身を書く前の比べ(決まり/まとめ.sql/write-prep-decision-files.sql)が、lib/data.ts を書かずに、今の中身と比べることを確かめるため
   const emptyDecision = path.join(tmp, '中身なし.json');
   fs.writeFileSync(emptyDecision, '{"中身":{}}');
   let listNo = 0;
   const cmp = (kind) => spawnSync(process.execPath, [script, '決まり/まとめ.sql/write-prep-decision-files.sql', `決定=${emptyDecision}`, `フォルダ:=${s1.dir}`, `種類:=${kind}`, `控え:=${path.join(tmp, `控え-${listNo++}.json`)}`], { encoding: 'utf8' });
   const c5 = cmp('sqlite');
-  check('前の版の印を持つファイルは、移し方がなければ、書かずに 6 で終わる', c5.status === 6 && /^前の版の印: lib\/data\.ts$/m.test(c5.stdout) && fs.readFileSync(f1, 'utf8') === OLD, c5.stdout + c5.stderr);
+  check('前の版の印を持つファイルは、移し方がなければ、書かずに 6 で終わる', c5.status === 6 && /^前の版が書いた行: lib\/data\.ts$/m.test(c5.stdout) && fs.readFileSync(f1, 'utf8') === OLD, c5.stdout + c5.stderr);
   fs.writeFileSync(f1, PROJECT);
   const c4 = cmp('sqlite');
   check('プロジェクトが持つファイルは「同じ」とし、書かない', c4.status === 0 && JSON.parse(c4.stdout).compared['lib/data.ts'] === '同じ' && fs.readFileSync(f1, 'utf8') === PROJECT, c4.stdout);

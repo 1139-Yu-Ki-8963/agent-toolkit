@@ -62,7 +62,7 @@ UNION ALL SELECT '終了', '2'
 -- つながりの一覧の形(JSON Schema)。欄の順は、外れの順になる。配列 と 先の欄 の pattern は、欄の名前だけを書いた誤りを先に見つけるため、「/」で始まる JSON のパスだけを受ける
 UNION ALL SELECT '形', '{"type":"object","additionalProperties":false,"required":["つながり"],"properties":{"外れの案内":{"type":"object","additionalProperties":false,"required":["理由","次にすること"],"properties":{"理由":{"type":"string","minLength":1},"次にすること":{"type":"string","minLength":1}}},"つながり":{"type":"array","items":{"type":"object","oneOf":[{"type":"object","additionalProperties":false,"required":["種類","配列","欄","先のファイル","先の形式"],"properties":{"種類":{"const":"番号"},"配列":{"type":"string","pattern":"^/"},"欄":{"type":"string","minLength":1},"先のファイル":{"type":"string","minLength":1},"先の形式":{"enum":["text","json"]},"先の欄":{"type":"string","pattern":"^/"}}},{"type":"object","additionalProperties":false,"required":["種類","配列","ファイルの欄","行の欄","引用の欄"],"properties":{"種類":{"const":"引用"},"配列":{"type":"string","pattern":"^/"},"ファイルの欄":{"type":"string","minLength":1},"行の欄":{"type":"string","minLength":1},"引用の欄":{"type":"string","minLength":1}}}],"discriminator":{"propertyName":"種類"}}}}}';
 -- ■ ひな形の確かめ.sql
--- ひな形の書き方の確かめ。HTMLを作る.mjs が流す。材料は {札: [[印, 名], …]}(始まりと終わりの札を、出てくる順に)、{ない名前}(入れる値がない名前)、{ない部品}(定めのない部品の名前) のどれか。
+-- ひな形の書き方の確かめ。HTMLを作る.mjs が流す。材料は {札: [[「印」, 名], …]}(始まりと終わりの札を、出てくる順に)、{ない名前}(入れる値がない名前)、{ない部品}(定めのない部品の名前) のどれか。
 -- 出す物の「文」が NULL でなければ、HTMLを作る.mjs はその文で止まる
 CREATE TABLE 要る入力(名前 TEXT);
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT '', '', '', 0 WHERE 0;
@@ -262,7 +262,7 @@ CREATE TABLE 先の元 AS SELECT o ->> '$.ID' AS id, min(i) AS 初, max(i) AS �
 INSERT INTO 外れ SELECT 40, p.初, q.key, 0, 'テストケース ' || p.id || '.先に行うテストケース: 存在しない ID を指す: ' || q.value
   FROM 先の元 p JOIN 行 r ON r.表 = 'ケース' AND r.i = p.後, json_each(CASE WHEN json_type(r.o, '$."先に行うテストケース"') = 'array' THEN r.o -> '$."先に行うテストケース"' ELSE '[]' END) q
   WHERE q.type = 'text' AND q.value REGEXP '^TC-\d+$' AND q.value NOT IN (SELECT id FROM ID);
--- 循環。先を持つ件だけを深さ優先でたどる。待は後ろから取り出す積み重ね([ID, 来た道]。道が null の行は、たどり終えた印)、済は ID ごとの 1(たどっている)と 2(終えた)
+-- 循環。先を持つ件だけを深さ優先でたどる。待は後ろから取り出す積み重ね([ID, 来た道]。道が null の行は、たどり終えたことを示す)、済は ID ごとの 1(たどっている)と 2(終えた)
 CREATE TABLE 先 AS SELECT p.id, p.初, (SELECT json_group_array(value ORDER BY key DESC) FROM json_each(r.o, '$."先に行うテストケース"') WHERE type = 'text') AS 次 FROM 先の元 p JOIN 行 r ON r.表 = 'ケース' AND r.i = p.後 WHERE json_type(r.o, '$."先に行うテストケース"') = 'array' AND json_array_length(r.o, '$."先に行うテストケース"') > 0;
 CREATE INDEX 先の索引 ON 先(id);
 INSERT INTO 外れ WITH RECURSIVE 歩(n, 待, 済, 輪, 印) AS (SELECT 0, (SELECT json_group_array(json_array(id, ' → ') ORDER BY 初 DESC) FROM 先), '{}', NULL, NULL
@@ -735,13 +735,15 @@ CREATE VIEW 埋めた AS WITH RECURSIVE r(n, i, t) AS (SELECT n, 0, t FROM 元�
   SELECT n, t FROM r WHERE i = (SELECT count(*) FROM 埋める値);
 CREATE VIEW 行き先 AS SELECT o.*, つなぐ((SELECT 値 FROM 値 WHERE 名前 = '作業'), e.t) AS 全, e.t AS 型 FROM 出力の行 o JOIN 埋めた e USING (n);
 CREATE VIEW 当たり AS SELECT g.n FROM 行き先 g, json_each(一覧(親(全), 0)) f WHERE 型に合う(名前(全), f.value);
+-- 表「前提ツール」に区分「スキルごとのツール」の行がないスキルは、ツールを入れないので、ツールのフォルダを作らない
+CREATE VIEW 入れない道具 AS SELECT n FROM 元の型 WHERE t = '<ツールのフォルダのパス>/' AND NOT EXISTS (SELECT 1 FROM 文書の行 WHERE s LIKE '|%| スキルごとのツール |%');
 CREATE VIEW 中身 AS SELECT g.n, g.名, g.全, f.value AS 子 FROM 行き先 g, json_each(一覧(g.全, 0)) f
   WHERE g.種類 = 'フォルダ' AND instr(g.見分け, '(既にあるファイルと並べて書く)') = 0 AND instr(g.見分け, '(別のスキルを動かす作業用のフォルダ)') = 0;
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
   SELECT '引数', 'skill と 作業 の 2 つの値がない', 'skill:=<SKILL.md のパス> 作業:=<作業フォルダ> を渡す', 2 WHERE (SELECT count(*) FROM 値 WHERE 名前 IN ('skill', '作業')) < 2
   UNION ALL SELECT '引数', 'SKILL.md を読めない', 'SKILL.md のパスを直す', 2 FROM 値 WHERE 名前 = 'skill' AND 全文(値) IS NULL
   UNION ALL SELECT '最終出力の表の行「' || 名 || '」', '見分け方 ' || 型 || ' の山かっこを埋める値がない', '埋:<名前>:=<値> を引数に追加する', 2 FROM 行き先 WHERE 型 REGEXP '<[^<>]+>'
-  UNION ALL SELECT '最終出力の表の行「' || 名 || '」', 全 || ' に当たるものがない', 'このパスに書いたかを確かめる', 1 FROM 行き先 g WHERE ゼロ可 = 'いいえ' AND NOT 型 REGEXP '<[^<>]+>' AND NOT EXISTS (SELECT 1 FROM 当たり a WHERE a.n = g.n)
+  UNION ALL SELECT '最終出力の表の行「' || 名 || '」', 全 || ' に当たるものがない', 'このパスに書いたかを確かめる', 1 FROM 行き先 g WHERE ゼロ可 = 'いいえ' AND NOT 型 REGEXP '<[^<>]+>' AND NOT EXISTS (SELECT 1 FROM 当たり a WHERE a.n = g.n) AND NOT EXISTS (SELECT 1 FROM 入れない道具 d WHERE d.n = g.n)
   UNION ALL SELECT '最終出力の表の行「' || 名 || '」', つなぐ(全, 子) || ' が最終出力の表のどの行にも当たらない', '表の行を追加するか、このファイルを書く手順を直す', 1 FROM 中身 c
     WHERE NOT EXISTS (SELECT 1 FROM 引用符 q WHERE q.n = c.n AND k > 0 AND rtrim(t, '/') = 子) AND NOT EXISTS (SELECT 1 FROM 行き先 o WHERE o.n <> c.n AND 親(o.全) = c.全 AND 型に合う(名前(o.全), c.子));
 -- 渡し忘れた入力を「問題なし」と読み違えないために、要る名前を宣言する

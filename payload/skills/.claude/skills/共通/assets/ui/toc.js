@@ -1,4 +1,4 @@
-/* 目次の開閉。印: nav に data-so-toc、開くボタンに data-so-toc-button。目次の中のリンクを押すと閉じる */
+/* 目次の開閉。使う属性: nav に data-so-toc、開くボタンに data-so-toc-button。目次の中のリンクを押すと閉じる */
 (function (SO) {
   function set(nav, open) {
     if (!nav) return;

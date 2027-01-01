@@ -18,7 +18,7 @@ const STEP_MS = +process.env.CHECK_HTML_STEP_MS || 60000; // 開く、切り替�
 const PW_MS = STEP_MS + 5000; // Playwright の上限は、within より後に切れるようにする(止まった画面を、within の文で返すため)
 const RESULTS = ['合格', '不合格', '保留', '実行前'];
 function fail(msg, next, code) { throw Object.assign(new Error(msg), { 案内: [msg, next, code || 8] }); }
-// 読み取りの止まる文と終了コードは 決まり/まとめ.sql/仕様書の読み取りの停止.sql が決め、印の所に道と誤りの字を入れる
+// 読み取りの止まる文と終了コードは 決まり/まとめ.sql/仕様書の読み取りの停止.sql が決め、空欄の所に道と誤りの字を入れる
 const stopRead = (種, 材料) => {
   const [文, 次, 終了] = judgeSync({ rules: path.join(__dirname, '決まり/まとめ.sql/仕様書の読み取りの停止.sql'), inputs: { 種: { 値: 種 } } }).出す物.停止;
   const fill = (t) => t.replace(/\{(道|HTML|誤り|欄)\}/g, (_, k) => String(材料[k]));
@@ -125,7 +125,7 @@ try {
     // 結果の札は、まだ実行していない件だけ説明の文が続くので、その文を除いて JSON の結果と比べるため
     return { rowWidth: row.width, inner, heights, 順: order.map((e) => all.indexOf(e)), id: q('.m-id').textContent, title: q('.m-title').textContent, resultText: q('.m-result').textContent.trim().replace(/実行していない$/, ''), date: q('.m-date').textContent.trim(), who: q('.m-who').textContent.trim(), env: q('.m-env').textContent.trim(), titleTag: q('.m-title').tagName, buttons: tools ? tools.querySelectorAll('button').length : -1, text: document.getElementById('tcdlg').innerText };
   };
-  // 見えている表の見出しのセルと、一覧の種類の印の、字の箱の位置と大きさを読む
+  // 見えている表の見出しのセルと、一覧の種類の記号の、字の箱の位置と大きさを読む
   const wrapped = () => {
     const boxes = (e) => {
       const range = document.createRange();
@@ -134,7 +134,7 @@ try {
     };
     const out = [];
     document.querySelectorAll('.page thead th').forEach((th) => { if (th.getClientRects().length) out.push(['表の見出し「' + th.textContent.trim() + '」', boxes(th)]); });
-    document.querySelectorAll('.page .tcl .tpill').forEach((p) => { if (p.getClientRects().length) out.push(['種類の印「' + p.textContent.trim() + '」', boxes(p)]); });
+    document.querySelectorAll('.page .tcl .tpill').forEach((p) => { if (p.getClientRects().length) out.push(['種類の記号「' + p.textContent.trim() + '」', boxes(p)]); });
     return out;
   };
   const bannedIn = (text, label, w) => fact({ 種: '語', w, 文: safe(text) }, (got) => got.map((t) => t.replace('{名}', () => label)));

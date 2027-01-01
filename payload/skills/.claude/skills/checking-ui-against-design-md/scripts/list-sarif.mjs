@@ -129,7 +129,7 @@ export function rulesOfFinding(f) {
   return out;
 }
 
-// 前の回との比較、直さない記録との照合、各印から、表示の名前と添える文を決める(一覧の形のファイルの description の「表示の決め方」)
+// 前の回との比較、直さない記録との照合、それぞれの値から、表示の名前と添える文を決める(一覧の形のファイルの description の「表示の決め方」)
 // 表示の名前、添える文、選べる表示の名前は、決まり まとめ.sql/表示の決め方.sql が決める。同じ事実の指摘は、1 回だけ流す
 const judgeDisplay = (中身) => judgeSync({ rules: path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references', 'まとめ.sql/表示の決め方.sql'), inputs: { 指摘: { 中身 } } }).出す物;
 const shown = new Map();

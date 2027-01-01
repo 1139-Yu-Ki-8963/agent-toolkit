@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 選ぶ画面と選択のファイルが共に使う部品(値の使いみちと段の判定(表は ../共通/assets/値の使いみちの表.json、判定は usage-table.mjs)、作り、決定の候補の組み立て(画面の測定を持つ結果では、画面で測った値の候補と、部品の使いみちごとの画面に出た見た目の選びも持つ)、選択の確かめの印、選択の確かめ)。build-choices.mjs、find-choices.mjs、write-decisions.mjs が読み込んで使う
+// 目的: 選ぶ画面と選択のファイルが共に使う部品(値の使いみちと段の判定(表は ../共通/assets/値の使いみちの表.json、判定は usage-table.mjs)、作り、決定の候補の組み立て(画面の測定を持つ結果では、画面で測った値の候補と、部品の使いみちごとの画面に出た見た目の選びも持つ)、選択の確認用のコード、選択の確かめ)。build-choices.mjs、find-choices.mjs、write-decisions.mjs が読み込んで使う
 // 引数: なし(部品。実行しない)
 // 読むもの: buildCandidates が <一時フォルダのパス>/振り分け-<番号>.json と 食い違い.json、references/ の 文の振り分け.schema.json と 食い違い.schema.json(read-decisions.mjs 経由)、引数で渡した画面の見た目の現状調査結果、DESIGN.md の本文、決定の記録の本文、../共通/assets/値の使いみちの表.json(usage-table.mjs 経由)
 // 書くもの: なし
@@ -269,14 +269,14 @@ export function buildCandidates({ inventory, recordText, tmp }) {
   return out;
 }
 
-// 選択の確かめの印の元になる文字列。並び順によらない。ブラウザにも関数の文のまま埋めるので、外の名前を使わない。
+// 選択の確認用のコードの元になる文字列。並び順によらない。ブラウザにも関数の文のまま埋めるので、外の名前を使わない。
 export function canonical(sel) {
   function sorted(x) {
     if (Array.isArray(x)) return x.map(sorted);
     if (x && typeof x === 'object') {
       var o = {};
       // 欄の書かれた順が違っても、同じ中身が同じ文字列になるように、欄の名前の順に並べる
-      // 識別と番号は、書いたあとに付ける欄なので、画面で作る印と同じになるように除く
+      // 識別と番号は、書いたあとに付ける欄なので、画面で作る確認用のコードと同じになるように除く
       Object.keys(x).sort().forEach(function (k) { if (k !== '識別' && k !== '番号') o[k] = sorted(x[k]); });
       return o;
     }

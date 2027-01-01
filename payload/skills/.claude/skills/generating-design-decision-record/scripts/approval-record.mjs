@@ -32,7 +32,7 @@ export function readApprovals(result) {
 // 一覧の版が今の決定の候補と合う承認のうち、最後の 1 件。ないときは undefined。
 export const latestApproval = (approvals, version) => [...approvals].reverse().find((a) => a['一覧'] === LIST_NAME && a['一覧の版'] === version);
 
-// 承認を 1 件追記する。前の承認は消さず、最後の承認と同じ版と印の承認は、重ねて追記しない。追記したかを返す。
+// 承認を 1 件追記する。前の承認は消さず、最後の承認と同じ版と確認用のコードの承認は、重ねて追記しない。追記したかを返す。
 export function appendApproval(result, version, mark, date = todayText()) {
   const approvals = readApprovals(result);
   const last = approvals[approvals.length - 1];

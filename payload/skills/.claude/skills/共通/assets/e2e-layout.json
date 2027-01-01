@@ -158,7 +158,7 @@
     { "from": "準備情報.html", "to": "reports/準備情報.html" },
     { "from": "tools/run-e2e.mjs", "to": "lib/run-e2e.mjs" },
     { "from": "services/", "to": "lib/services/" },
-    { "from": "prep/data.ts", "to": "lib/data.ts", "note": "印の外の行(アプリ用の関数)は lib/services/app-data.ts に移す。前の版の利用者の関数 addTestUsers と removeTestUsers は、lib/users.mjs の addUser と removeUsers に名前を変える" },
+    { "from": "prep/data.ts", "to": "lib/data.ts", "note": "前の版が書いた行のほかの行(アプリ用の関数)は lib/services/app-data.ts に移す。前の版の利用者の関数 addTestUsers と removeTestUsers は、lib/users.mjs の addUser と removeUsers に名前を変える" },
     { "from": "tests/fixtures.ts", "to": "lib/fixtures.ts" },
     { "from": "tests/auth.setup.e2e.ts", "to": "lib/auth.setup.e2e.ts" },
     { "from": "tests/準備の確かめ-土台.e2e.ts", "to": "lib/準備の確かめ.e2e.ts" },

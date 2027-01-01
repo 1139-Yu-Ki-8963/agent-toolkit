@@ -323,7 +323,7 @@ export const STEPS = {
   },
 };
 
-// 「書く先の比べた結果」で「この実行で書いた」の印を持つパスに --written を付ける
+// 「書く先の比べた結果」で「この実行で書いた」と書かれたパスに --written を付ける
 function writtenFlags(c, keys, absolute) {
   const done = c.writtenKeys();
   return keys.filter((k) => done.includes(k)).flatMap((k) => ['--written', absolute ? c.absOf(k) : k]);

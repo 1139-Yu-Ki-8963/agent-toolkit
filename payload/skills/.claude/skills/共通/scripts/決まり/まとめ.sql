@@ -255,7 +255,7 @@ CREATE VIEW 並び(組, i, s, j) AS
   SELECT b.組, CAST(e.key AS INTEGER), CASE e.type WHEN 'null' THEN 'null' WHEN 'true' THEN 'true' WHEN 'false' THEN 'false' ELSE e.value END, CASE WHEN e.type = 'object' THEN e.value END
     FROM 並びの元 b, json_each(b.j) e WHERE b.t = 'array'
   UNION ALL SELECT 組, 0, j ->> '$', CASE WHEN t = 'object' THEN j END FROM 並びの元 WHERE t = 'object' OR (t = 'text' AND j ->> '$' <> '') OR t = 'true' OR (t IN ('integer', 'real') AND j ->> '$' <> 0);
--- 書いたファイルとフォルダは、「書く先の比べた結果」で「この実行で書いた」の印を持つパス。SKILL.md の step が書いたパスは、「書く先の比べた結果に加える」で受ける
+-- 書いたファイルとフォルダは、「書く先の比べた結果」で「この実行で書いた」と書かれたパス。SKILL.md の step が書いたパスは、「書く先の比べた結果に加える」で受ける
 CREATE VIEW 比べた(p, 順, 印) AS
   SELECT e.key, e.id, CASE e.type WHEN 'object' THEN ifnull(e.value ->> 'この実行で書いた', 0) NOT IN (0, '') ELSE 0 END FROM 全, json_each(全.v, '$."書く先の比べた結果"') e;
 CREATE VIEW 加える(p, 順, 印) AS
@@ -572,13 +572,13 @@ CREATE VIEW 出す物(名前, 中身) AS SELECT '結果', json_object(
       '結果', json((SELECT json_group_array((SELECT count(*) FROM 行 WHERE (b.value = '' OR 業務 = b.value) AND 結果 = 名) ORDER BY k) FROM 種))) ORDER BY b.key) FROM 材, json_each(j, '$."業務"') b)));
 -- ■ 仕様書の画面の指摘.sql
 -- 仕様書をブラウザで測る.js がブラウザで得た事実から、はみ出し、モーダルの頭の形、流す人向けの語、バッククォート、折り返し、Esc で閉じるかを決める。件数と並びの比べは 決まり/まとめ.sql/仕様書の確かめ.sql が持つ
--- 入力: 事実 の欄「行」は、事実の配列。欄「種」ごとの欄は下の各文のとおり。字は呼ぶ側に残し、文の中の {名} {字} の印は呼ぶ側が入れる
+-- 入力: 事実 の欄「行」は、事実の配列。欄「種」ごとの欄は下の各文のとおり。字は呼ぶ側に残し、文の中の {名} {字} の空欄は呼ぶ側が入れる
 -- 出す物: 判定(事実と同じ順の配列)
 CREATE TABLE 要る入力(名前 TEXT);
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT '', '', '', 0 WHERE 0;
 CREATE TABLE 事 AS SELECT CAST(e.key AS INTEGER) AS i, e.value ->> '$."種"' AS 種, e.value ->> '$.w' AS w, e.value AS j FROM ファイル f, json_each(f.中身, '$."行"') e WHERE f.名前 = '事実';
 -- はみ出し: 欄「要素」は [[scrollWidth, clientWidth, 箱があるか, 横に動く枠の中か, overflow-x, text-overflow]]。外れは、中の幅があり、中の字の幅が 1px を超えて広い要素。名は 5 件まで出し、残りは数にする
--- 箱がない要素、横に動く枠(overflow-x が auto か scroll)とその中の要素は数えない。省略の印を出す要素も数えない(指摘の一覧の行は、押すと全文を開くので、1 行に収めて省略の印を出す)
+-- 箱がない要素、横に動く枠(overflow-x が auto か scroll)とその中の要素は数えない。省略の記号(…)を出す要素も数えない(指摘の一覧の行は、押すと全文を開くので、1 行に収めて省略の記号(…)を出す)
 CREATE TABLE 外れ AS SELECT 事.i AS i, CAST(e.key AS INTEGER) AS k, row_number() OVER (PARTITION BY 事.i ORDER BY CAST(e.key AS INTEGER)) AS n
   FROM 事, json_each(事.j, '$."要素"') e WHERE 事.種 = 'はみ出し' AND e.value ->> 0 > (e.value ->> 1) + 1 AND e.value ->> 1 > 0
     AND e.value ->> 2 AND NOT e.value ->> 3 AND e.value ->> 4 NOT IN ('auto', 'scroll') AND e.value ->> 5 <> 'ellipsis';
@@ -783,7 +783,7 @@ CREATE VIEW 出す物(名前, 中身) AS
   SELECT '表示', CASE WHEN EXISTS (SELECT 1 FROM 外) THEN (SELECT json_group_array(m ORDER BY rowid) FROM 外) ELSE (SELECT json_array('問題なし: ' || 画面 || '(テストケース ' || 全 || ' 件、幅 375px と 1280px)') FROM 引, 数) END
   UNION ALL SELECT '後で中止', json_object('理由', 'テスト仕様書の HTML が確かめに外れた(' || (SELECT count(*) FROM 外) || ' 件。標準出力に 1 行 1 件で出した)', '次', '標準出力の外れの行を確かめて、HTMLを作る.mjs か JSON を直してから、もう一度実行する', '終了', 1) WHERE EXISTS (SELECT 1 FROM 外);
 -- ■ 仕様書の読み取りの停止.sql
--- 仕様書をブラウザで測る.js が、JSON か HTML を読めないとき、HTML に埋めた欄がないか JSON でないときの止まる文を決める。道と誤りの字は、NUL を SQL に通さないため、{道} {HTML} {誤り} {欄} の印にして呼ぶ側が入れる
+-- 仕様書をブラウザで測る.js が、JSON か HTML を読めないとき、HTML に埋めた欄がないか JSON でないときの止まる文を決める。道と誤りの字は、NUL を SQL に通さないため、{道} {HTML} {誤り} {欄} の差し込み位置にして呼ぶ側が入れる
 -- 入力: 種(値: JSON、HTML、欄なし、欄の字)
 -- 出す物: 停止([文, 次にすること, 終了コード])
 CREATE TABLE 要る入力(名前 TEXT);
@@ -940,7 +940,7 @@ INSERT INTO 外 SELECT '表の見出しが 8 列(番号、機能 / 仕様、' ||
 CREATE TABLE 件 AS SELECT regexp('^要確認 [0-9]+ 件\(仕様 [0-9]+ 件\)$', 行1) AS 形, CAST(全部の語('^要確認 ([0-9]+)', 行1) ->> 0 AS INTEGER) AS 要, CAST(全部の語('\(仕様 ([0-9]+)', 行1) ->> 0 AS INTEGER) AS 全, 行1 FROM 切;
 INSERT INTO 外 SELECT '上の 1 行が「要確認 <件数> 件(仕様 <件数> 件)」の形でない: ' || 行1 FROM 件 WHERE NOT 形;
 INSERT INTO 外 SELECT m FROM (
-  SELECT i, -1 AS j, coalesce(番号, 'undefined') || ' の印が 6 列の 0 から 6 の整数でない' AS m FROM 行
+  SELECT i, -1 AS j, coalesce(番号, 'undefined') || ' の記号が 6 列の 0 から 6 の整数でない' AS m FROM 行
     WHERE NOT 並 OR json_array_length(a) <> 6 OR EXISTS (SELECT 1 FROM 印 WHERE 印.i = 行.i AND (t NOT IN ('integer', 'real') OR v <> CAST(v AS INTEGER) OR v NOT BETWEEN 0 AND 6))
   UNION ALL SELECT 印.i, 印.j, 番号 || ' の ' || n || ' が空なのに、左の列に ✕ も対象外もない' FROM 印 JOIN 行 USING (i) JOIN 欄 ON 欄.k = 印.j
     WHERE v = 5 AND t IN ('integer', 'real') AND NOT EXISTS (SELECT 1 FROM 印 y WHERE y.i = 印.i AND y.j < 印.j AND (y.v BETWEEN 2 AND 4 OR y.v = 6))
@@ -949,7 +949,7 @@ CREATE VIEW 数(要, 全) AS SELECT (SELECT count(*) FROM 要), (SELECT count(*)
 CREATE VIEW 行あり(x) AS SELECT 1 FROM 中 WHERE json_type(d, '$.rows') = 'array';
 INSERT INTO 外 SELECT '上の 1 行の件数(' || 件.要 || '、' || 件.全 || ')が、表の要確認 ' || 数.要 || ' 件、仕様 ' || 数.全 || ' 件と違う' FROM 件, 数, 行あり WHERE 形 AND (件.要 <> 数.要 OR 件.全 <> 数.全);
 
--- 機能の行(class が g の行)ごとの、名前、要確認の件数、6 つの欄の印の数
+-- 機能の行(class が g の行)ごとの、名前、要確認の件数、6 つの欄の記号の数
 CREATE TABLE 群 AS SELECT CAST(e.key AS INTEGER) AS i,
   replace(replace(replace(replace(全部の語('<td></td><td>([\s\S]*?) 要確認 [0-9]+ 件</td>', e.value) ->> 0, '&amp;', '&'), '&lt;', '<'), '&gt;', '>'), '&quot;', '"') AS 名,
   CAST(全部の語(' 要確認 ([0-9]+) 件</td>', e.value) ->> 0 AS INTEGER) AS n,
@@ -961,7 +961,7 @@ INSERT INTO 外 SELECT '機能の行が ' || (SELECT count(*) FROM 群) || ' 件
 INSERT INTO 外 SELECT '機能の行が、要確認の多い順でない' FROM (SELECT i, n, lag(n) OVER (ORDER BY i) AS 前 FROM 群) WHERE 前 < n ORDER BY i;
 INSERT INTO 外 SELECT m FROM (
   SELECT i, 0 AS o, '機能「' || 名 || '」の要確認の件数が、表と違う' AS m FROM 群 WHERE NOT EXISTS (SELECT 1 FROM 機能 f WHERE f.名 = 群.名 AND f.n = 群.n)
-  UNION ALL SELECT i, 1, '機能「' || 名 || '」の欄の印が 6 つでない' FROM 群 WHERE 欄数 <> 6
+  UNION ALL SELECT i, 1, '機能「' || 名 || '」の欄の記号が 6 つでない' FROM 群 WHERE 欄数 <> 6
 ) ORDER BY i, o;
 
 INSERT INTO 外 SELECT '検索欄の「探す」がない' FROM 票 WHERE NOT instr(h, 'placeholder="探す"');
@@ -1427,7 +1427,7 @@ CREATE TABLE 結果 AS SELECT p, json_set(x, '$.足', json((SELECT json_group_ar
   '$.だけ', json(iif((SELECT 残 FROM 囲みのほか WHERE s = b) = (SELECT 残 FROM 囲みのほか WHERE s = a), 'true', 'false'))) AS j FROM 囲みの対 t WHERE p >= 0;
 CREATE VIEW 出す物(名前, 中身) AS SELECT '結果', json_group_array(json(j) ORDER BY p) FROM 結果 UNION ALL SELECT '入れ子あり', json_group_array(json(j) ORDER BY p) FROM 結果 WHERE j ->> '$.入れ子[0]' IS NOT NULL;
 -- ■ 崩れの返事.sql
--- 崩れの組の返事の文から、直す番号、直さない番号と理由、選んだ候補、「全部」と「勧める候補で」の印、読めない文を取り出す。parse-reply.js の parseBreakReply が、judgeSync で動かす
+-- 崩れの組の返事の文から、直す番号、直さない番号と理由、選んだ候補、「全部」と「勧める候補で」の指定、読めない文を取り出す。parse-reply.js の parseBreakReply が、judgeSync で動かす
 -- 返事(中身)は {文: 返事の全文, 版: 今の一覧の版か空の字, 件数: 直すところの件数}。出す物の 答え は {fix: [番号], skip: [[番号, 理由]], chosen: [[番号の字, 候補の名前]], all, recommended, bad: [文], stale}。並びは読んだ順
 CREATE TABLE 要る入力(名前 TEXT);
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT '', '', '', 0 WHERE 0;
@@ -1837,7 +1837,7 @@ CREATE TABLE 文 AS
   SELECT i AS a, -1 AS b, 元 AS o, '規則 ' || id || ' の出典' AS 所, NOT 由来 REGEXP '^(?:部品の決定|画面の見た目の決定)' AS 比べる FROM 規則
   UNION ALL SELECT i, key, value, '規則 ' || 規則.id || ' の採らなかった決まり', NOT 由来 REGEXP '^(?:部品の決定|画面の見た目の決定)' FROM 規則, json_each(外した)
   UNION ALL SELECT 1e9, key, value, '入れなかった決まり', 1 FROM 記, json_each(j, '$.入れなかった決まり');
--- 場所の名前: 文書の id、ファイル、行、文そのもの。文は、先頭の箇条書きの印とすべての空白を除く。同じ行の別の文は、別の場所になる
+-- 場所の名前: 文書の id、ファイル、行、文そのもの。文は、先頭の箇条書きの記号とすべての空白を除く。同じ行の別の文は、別の場所になる
 CREATE TABLE 場所 AS SELECT a, b, 所, 比べる, o ->> '文書の id' AS 文書, ifnull(o ->> 'ファイル', '') AS f, o ->> '行' AS 行, o ->> '文' AS 文,
     (o ->> '文書の id') || ' ' || ifnull(o ->> 'ファイル', '') || ' ' || (o ->> '行') || ' ' || (SELECT group_concat(value, '') FROM json_each(分ける((SELECT group_concat(value, '') FROM json_each(分ける(o ->> '文', '^\s*(?:[-*+]|\d+\.)\s+'))), '\s+'))) AS 鍵 FROM 文;
 CREATE TABLE 作り AS SELECT d.key AS i, b.key AS k, d.value ->> '決定の番号' AS 決定, b.value ->> '作りの名前' AS 名, b.value ->> '区分' <> '使わない' AND NOT ifnull(b.value ->> '別のまとまりに移った', 0) AS 使う,
@@ -3025,7 +3025,7 @@ CREATE VIEW 出す物(名前, 中身) AS
   SELECT 'bad', json_group_array(文 ORDER BY 段, i) FROM 先
   UNION ALL SELECT 'unknown', json_group_array(n ORDER BY n) FROM 番号 WHERE n NOT IN (SELECT number FROM 指摘);
 -- ■ 返事を読む.sql
--- 選ぶ画面の返事の文から、直す番号、直さない番号と理由、案、値、「全部」と「勧める案で」の印、読めない文を取り出す。parse-reply.js の collectAnswer が、judgeSync で動かす
+-- 選ぶ画面の返事の文から、直す番号、直さない番号と理由、案、値、「全部」と「勧める案で」の指定、読めない文を取り出す。parse-reply.js の collectAnswer が、judgeSync で動かす
 -- 返事(中身)は {文: 返事の全文, 版: 今の一覧の版か空の字}。出す物の 答え は {fix: [番号], skip: [[番号, 理由]], plans: [[番号の字, 案]], values: [[番号の字, 値]], all, useRec, allPlan, bad: [文], stale}。並びは読んだ順
 CREATE TABLE 要る入力(名前 TEXT);
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT '', '', '', 0 WHERE 0;

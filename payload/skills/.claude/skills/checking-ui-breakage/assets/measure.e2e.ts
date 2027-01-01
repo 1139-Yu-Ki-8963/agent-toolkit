@@ -29,7 +29,7 @@ test('点検用の行を入れて画面を測る', { session: SESSION }, async (
   });
   // E2E の道具の引数に undefined を入れない。
   const page = { evaluate: (fn: any, arg?: any) => (arg === undefined ? browser.evaluate(fn) : browser.evaluate(fn, arg)) };
-  // 絞り込みの欄がない画面と、点検用の行が絞り込みの欄が探す列に目印を持たない画面(目印の列がなく、その列が項目の列)は、目印の行だけを画面に出せない。画面に出る子の表の行がほかにあるときは、目印の行だけが画面に要る 0 件と 1 件の状態を、測らずに「作れない」として rejected に置く。
+  // 絞り込みの欄がない画面と、点検用の行が絞り込みの欄が探す列に識別用の文字を持たない画面(識別用の文字を入れる列がなく、その列が項目の列)は、識別用の文字を持つ行だけを画面に出せない。画面に出る子の表の行がほかにあるときは、識別用の文字を持つ行だけが画面に要る 0 件と 1 件の状態を、測らずに「作れない」として rejected に置く。
   await markColumnOf(svc);
   const unmakeable = !canNarrow() && shown > 0 ? ['empty', 'one'] : [];
   const visit = async (cond: string, state: string, fn: any) => {
@@ -52,7 +52,7 @@ test('点検用の行を入れて画面を測る', { session: SESSION }, async (
   try {
     const runs = (await M.measureWith(CONFIG, visit, { conditions: CONDITIONS, rows: rowProbes(VALUES, NORMAL), rejected })).filter((r: unknown) => r !== null);
     // 作れない理由は、レポートの答えにそのまま出るので、使う人が読む文で書く。
-    for (const st of unmakeable) rejected.push(...M.unmakeableFor(VALUES, st, KIT.filter ? 'この画面の絞り込む欄は、点検用の行だけを選び出せない(欄が探す列が項目の列で、点検用の目印を入れられない)ので、テスト用の DB にあるほかの行が一緒に出て、0 件と 1 件の状態は作れない' : KIT.login ? 'この画面は、ログインした人に結ぶ行をすべて出し、絞り込む欄もないので、テスト用の DB にあるほかの行が一緒に出て、0 件と 1 件の状態は作れない' : 'この画面は、表の行をすべて出し、絞り込む欄もないので、テスト用の DB にあるほかの行が一緒に出て、0 件と 1 件の状態は作れない'));
+    for (const st of unmakeable) rejected.push(...M.unmakeableFor(VALUES, st, KIT.filter ? 'この画面の絞り込む欄は、点検用の行だけを選び出せない(欄が探す列が項目の列で、点検用の識別用の文字を入れられない)ので、テスト用の DB にあるほかの行が一緒に出て、0 件と 1 件の状態は作れない' : KIT.login ? 'この画面は、ログインした人に結ぶ行をすべて出し、絞り込む欄もないので、テスト用の DB にあるほかの行が一緒に出て、0 件と 1 件の状態は作れない' : 'この画面は、表の行をすべて出し、絞り込む欄もないので、テスト用の DB にあるほかの行が一緒に出て、0 件と 1 件の状態は作れない'));
     if (canNarrow() && !narrowed && shown > 0) for (const st of ['empty', 'one']) rejected.push(...M.unmakeableFor(VALUES, st, '絞り込む欄で点検用の行だけに絞り込めず、テスト用の DB にあるほかの行が一緒に出たので、0 件と 1 件の状態は作れない'));
     writeFileSync(join(OUT, FACTS_FILE), JSON.stringify({ runs, rejected, db: true }) + '\n');
   } catch (e) {

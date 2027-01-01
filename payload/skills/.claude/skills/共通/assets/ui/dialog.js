@@ -1,4 +1,4 @@
-/* 重ねて出す窓。印: dialog に data-so-dialog、閉じるボタンに data-so-dialog-close、開くボタンに data-so-dialog-open(開く dialog の id)。窓の外を押しても閉じる */
+/* 重ねて出す窓。使う属性: dialog に data-so-dialog、閉じるボタンに data-so-dialog-close、開くボタンに data-so-dialog-open(開く dialog の id)。窓の外を押しても閉じる */
 (function (SO) {
   function open(d) { if (d && !d.open) d.showModal(); }
   function close(d) { if (d && d.open) d.close(); }

@@ -66,7 +66,7 @@ export function parseCss(text, { firstLine = 1, lineComments = false, selector =
     if (directive) { result.適用.push({ 指令: directive, 値: s.slice(directive.length).replace(/^\s*:?/, '').trim(), 行: at }); return; }
     // 宣言を、プロパティ(CSS の変数と、sass と less の変数を含む)と値に分ける。
     const d = s.match(/^(--[^\s:]+|[$@][\w-]+|-?[A-Za-z][\w-]*)\s*:\s*([\s\S]*)$/);
-    // 変数の名前は大文字と小文字を区別するので、変数のほかのプロパティだけを小文字にする。値から、値の種類を変えない !important などの印を除き、空白をそろえる。
+    // 変数の名前は大文字と小文字を区別するので、変数のほかのプロパティだけを小文字にする。値から、値の種類を変えない !important などの指定を除き、空白をそろえる。
     if (d && d[2].trim()) result.宣言.push({ プロパティ: d[1].startsWith('--') || /^[$@]/.test(d[1]) ? d[1] : d[1].toLowerCase(), 値: d[2].replace(/\s*!(important|default|global)\b/g, '').replace(/\s+/g, ' ').trim(), 行: at, セレクタ: current() });
   };
   for (let i = 0; i < src.length; i++) {

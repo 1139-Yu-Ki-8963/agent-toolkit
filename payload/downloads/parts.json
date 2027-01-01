@@ -1,60 +1,60 @@
 {
  "parts": {
   "skill-factory": [
-   2753375,
-   "c267b461"
+   2753385,
+   "2b76ed78"
   ],
   "kit": [
    1205,
    "0831479b"
   ],
   "skill-checking-design-document-for-ai-input": [
-   51948,
-   "0295ca90"
+   51954,
+   "b7098067"
   ],
   "skill-checking-detailed-design-against-basic-design": [
-   95020,
-   "d885a1d1"
+   95030,
+   "0a262909"
   ],
   "common": [
-   618266,
-   "2812f5d8"
+   618511,
+   "d3c5efdf"
   ],
   "skill-generating-specification-ledger": [
-   87848,
-   "3fa897fa"
+   87862,
+   "63099bde"
   ],
   "skill-reconciling-specification-layers": [
-   78589,
-   "22bc30c2"
+   78606,
+   "5dd0892a"
   ],
   "skill-reporting-repository-design-inventory": [
-   88999,
-   "55a8df3f"
+   89004,
+   "194c9de7"
   ],
   "skill-generating-e2e-users-template": [
-   63247,
-   "693e9af6"
+   63253,
+   "d38390e4"
   ],
   "skill-setting-up-e2e-test-harness": [
-   255766,
-   "04630b2c"
+   255848,
+   "9ec91c6d"
   ],
   "skill-reporting-measured-screen-appearance": [
-   67263,
-   "e94cc712"
+   67265,
+   "b741dd42"
   ],
   "skill-generating-design-decision-record": [
-   181063,
-   "2ff9d5f1"
+   181213,
+   "5d8bf76a"
   ],
   "skill-generating-design-md-and-system-html": [
-   174949,
-   "d1427642"
+   174966,
+   "d528570d"
   ],
   "skill-setting-up-design-md-lint-hook": [
-   57926,
-   "25a1bee7"
+   57933,
+   "ad2ae3eb"
   ],
   "tool-eta": [
    6743,
@@ -65,16 +65,16 @@
    "1a67032e"
   ],
   "skill-checking-ui-against-design-md": [
-   247105,
-   "a7bb95bd"
+   247120,
+   "d4c4e30f"
   ],
   "skill-fixing-ui-against-design-md": [
-   129729,
-   "a3a709ce"
+   129738,
+   "8beade00"
   ],
   "skill-recording-screen-changes": [
-   84249,
-   "b79ba71a"
+   84280,
+   "ccf82b4d"
   ],
   "tool-acorn": [
    59537,
@@ -93,76 +93,76 @@
    "e932922d"
   ],
   "skill-checking-ui-accessibility-with-axe-core": [
-   64949,
-   "6e5f1339"
+   64959,
+   "f179a6b2"
   ],
   "skill-reconciling-ui-screenshots": [
-   70663,
-   "d961f1bb"
+   70675,
+   "68bf2a63"
   ],
   "skill-managing-design-md-rules-from-review-findings": [
    68789,
-   "eadaf23a"
+   "45046f4a"
   ],
   "skill-managing-test-input-definition": [
-   59976,
-   "c189dd77"
+   59992,
+   "c86e8cbc"
   ],
   "skill-designing-business-flow-test-scenarios": [
-   195933,
-   "ce4ef2a8"
+   195967,
+   "c34a34b8"
   ],
   "skill-designing-black-box-test-cases": [
-   210277,
-   "5e90162a"
+   210336,
+   "3915739b"
   ],
   "skill-setting-up-test-case-provisional-values": [
-   72659,
-   "54908b56"
+   72684,
+   "bc8e9bd7"
   ],
   "skill-setting-up-e2e-test-data": [
-   231780,
-   "10d15419"
+   231830,
+   "99d68ced"
   ],
   "skill-automating-e2e-test-execution": [
-   230213,
-   "e20d5329"
+   230265,
+   "b3a7a34b"
   ],
   "skill-checking-ui-breakage": [
-   353601,
-   "11a94432"
+   353796,
+   "1918ff8c"
   ],
   "skill-fixing-ui-breakage": [
    42199,
-   "9b9d85a4"
+   "794c6a26"
   ],
   "skill-checking-ui-alignment": [
-   187681,
-   "eacbe809"
+   187715,
+   "09fda2b8"
   ],
   "skill-fixing-ui-alignment": [
-   42912,
-   "76cacf1f"
+   42916,
+   "e5dadca3"
   ],
   "shared": [
    11092,
    "d4694ebd"
   ],
   "skill-managing-textlint-banned-words": [
-   56039,
-   "39b1bfb7"
+   56040,
+   "de1949f1"
   ],
   "skill-reporting-textlint-findings": [
-   35464,
-   "44b138e1"
+   35476,
+   "4f6d5b41"
   ],
   "skill-checking-text-with-rules": [
-   22990,
-   "7dabb1d3"
+   22993,
+   "efbe73b0"
   ],
   "skill-fixing-text-with-rules": [
-   31861,
-   "72ed5815"
+   31868,
+   "135ef2f1"
   ],
   "skill-generating-skill-guide": [
    40335,
@@ -193,20 +193,20 @@
    "960ba782"
   ],
   "skill-triaging-sessions": [
-   32071,
-   "a86dc47d"
+   32079,
+   "a19c37fd"
   ],
   "skill-reporting-daily-results": [
-   32372,
-   "120de6ee"
+   32373,
+   "673c935b"
   ],
   "skill-converting-mermaid-md-to-html": [
-   43841,
-   "42109678"
+   43847,
+   "c12d729d"
   ],
   "skill-generating-handover-page": [
-   54488,
-   "40c6d9df"
+   54502,
+   "e41d8ecb"
   ],
   "rules-commit-and-pr-writing": [
    2108,

@@ -3,7 +3,7 @@
 // 引数: "<プロジェクトのフォルダ>" "<結果のフォルダ>" "<一時フォルダのパス>" ["<決めた日 YYYY-MM-DD。テストのときだけ>"] [--write]
 // 読むもの: <一時フォルダのパス>/決定の候補.json、既にある DESIGN.md.json、source-<番号>.json、rule-<番号>.json、rules-<番号>.json、<結果のフォルダ>/決定の選択.json と 承認の記録.json、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json(あるときだけ)、<一時フォルダのパス>/画面の見た目の現状調査結果の場所.json が指す 画面の見た目の現状調査結果.json、根拠が指す画面のファイル、references/ の 決定の選択.schema.json と 決定の選択.つながり.json と DESIGN.mdの決定の記録.schema.json と DESIGN.mdの決定の記録.つながり.json と 承認の記録.schema.json と 決定の候補.schema.json と 既にあるDESIGN.md.schema.json と ルールの文書の出典.schema.json と ルールの文書の読み取り.schema.json と 決まりの取り出しの結果.schema.json と 画面の見た目の現状調査結果の場所.schema.json(read-decisions.mjs 経由)
 // 書くもの: <一時フォルダのパス>/決定の記録の組み立て.json。--write のときだけ、<プロジェクトのフォルダ>/DESIGN.mdの決定の記録.json。標準出力に JSON の 1 行(値と部品の決定の件数、規則の件数、上書きするパス、変更なしか、書いたか)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は組み立てた(プロジェクトの直下に同じ名前のファイルがない。--write のときは、新しく書いたか、上書きした)。3 は組み立てた(プロジェクトの直下の記録と中身が同じで、書かない)。4 は組み立てた(プロジェクトの直下の記録を上書きするので、承認が要る。--write のときは出さない)。1 は選択の形かつながりか版か印か中身が合わないか、組み立てた記録が形かつながりか決まった形と食い違う。2 は呼び出しの誤りか、読めないか書けない。5 は今の選択の承認が、承認の記録にない
+// 終了コード: 0 は組み立てた(プロジェクトの直下に同じ名前のファイルがない。--write のときは、新しく書いたか、上書きした)。3 は組み立てた(プロジェクトの直下の記録と中身が同じで、書かない)。4 は組み立てた(プロジェクトの直下の記録を上書きするので、承認が要る。--write のときは出さない)。1 は選択の形かつながりか版か確認用のコードか中身が合わないか、組み立てた記録が形かつながりか決まった形と食い違う。2 は呼び出しの誤りか、読めないか書けない。5 は今の選択の承認が、承認の記録にない
 // 2 つ以上の step が使う理由: 引数の違い
 import fs from 'node:fs';
 import path from 'node:path';
@@ -240,7 +240,7 @@ export function write(project, result, tmp, date, { apply = false } = {}) {
   stopOnLines(bad, '決定の選択', '決定の選択が、形のファイルかつながりの一覧と合わない', 5, () => rerunText());
   sel = JSON.parse(fs.readFileSync(selPath, 'utf8'));
   const version = sha64(buf);
-  // 版と印と中身の合否は、決まり/まとめ.sql/決定の選択の中身.sql が決める
+  // 版と確認用のコードと中身の合否は、決まり/まとめ.sql/決定の選択の中身.sql が決める
   const wrong = selectionFaults(candidates, sel, undefined, { 版: version, 印: fnv(canonical(sel)) });
   // 外れで止まるかと、終了コードと理由は、決まり/まとめ.sql/選択の止まり方.sql が決める
   const halt = (場面, list, extra) => {

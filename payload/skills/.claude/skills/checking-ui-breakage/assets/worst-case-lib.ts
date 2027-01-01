@@ -1,4 +1,4 @@
-// 点検用の行をテスト用の DB に入れて消す部品と、画面を目印の行に絞り込んで待つ部品。スキル checking-ui-breakage が書いた。
+// 点検用の行をテスト用の DB に入れて消す部品と、画面を識別用の文字を持つ行に絞り込んで待つ部品。スキル checking-ui-breakage が書いた。
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,7 +8,7 @@ import * as ADAPTER from './adapter.ts';
 // 値の組を、中まで書き換えられないようにする。アダプタが、絞り込みの欄や列の決まりを変えられないようにするため。
 const deepFreeze = <T,>(o: T): T => { if (o && typeof o === 'object') { for (const v of Object.values(o)) deepFreeze(v); Object.freeze(o); } return o; };
 export const KIT = deepFreeze(⟦KIT⟧);
-// KIT: screen(画面のパス)、session(前の形の一式のログインの状態の名前。新しい形は null)、role(新しい形の一式の、画面を開く利用者の呼び名。前の形は null)、service(DB のサービスの名前)、filter(絞り込みの欄がない画面は null)、ready、child と parent(表、主キー、一意の列 unique(列、連番の桁 digits、長さの上限 maxLength)。parent は親に結ぶ列 joinColumn も持つ)、login(ログインした人に結ぶ列と、その人の値 value か、値を DB から引く形 lookup(table、where、pick)。ないときは null。値は loginValue で得る)、filterColumn(絞り込みの欄が探す列と、その列がある表 side(child か parent)。絞り込みの欄がない画面は null)。目印の列は、KIT に持たず、markColumnOf が準備の一式の列の一覧から選ぶ。
+// KIT: screen(画面のパス)、session(前の形の一式のログインの状態の名前。新しい形は null)、role(新しい形の一式の、画面を開く利用者の呼び名。前の形は null)、service(DB のサービスの名前)、filter(絞り込みの欄がない画面は null)、ready、child と parent(表、主キー、一意の列 unique(列、連番の桁 digits、長さの上限 maxLength)。parent は親に結ぶ列 joinColumn も持つ)、login(ログインした人に結ぶ列と、その人の値 value か、値を DB から引く形 lookup(table、where、pick)。ないときは null。値は loginValue で得る)、filterColumn(絞り込みの欄が探す列と、その列がある表 side(child か parent)。絞り込みの欄がない画面は null)。識別用の文字を入れる列は、KIT に持たず、markColumnOf が準備の一式の列の一覧から選ぶ。
 // ログインの状態の名前。KIT.role があるときは、準備の一式の lib/users.mjs が secrets/ の利用者から引く(テストは secrets/ のファイルの値を持たない)。ないときは KIT.session。
 export const SESSION: string = KIT.role ? await sessionOf(KIT.role) : KIT.session;
 // 呼び名が「最初の利用者」のときは users の最初の利用者の名前、ほかの呼び名のときは userFor の名前を返す。利用者が 0 人のときは止まる。
@@ -100,15 +100,15 @@ export function dbOf(services: any): any {
   return svc;
 }
 
-// 目印は、頭 WC と、values.json の中身から決めた 6 桁の 16 進(同じ入力から同じ目印にし、画面写真に写る目印を、実行するたびに同じにする)。
+// 識別用の文字は、頭 WC と、values.json の中身から決めた 6 桁の 16 進(同じ入力から同じ識別用の文字にし、画面写真に写る識別用の文字を、実行するたびに同じにする)。
 export const newMark = () => 'WC' + createHash('sha256').update(readFileSync(join(OUT, 'values.json'))).digest('hex').slice(0, 6);
 
 type Side = 'child' | 'parent';
-// 目印の列。side は列がある表(child か parent)、name は項目の名前の形(親の表の列で、子の表に同じ名前の列があるときは parentColumnName の名前)。
+// 識別用の文字を入れる列。side は列がある表(child か parent)、name は項目の名前の形(親の表の列で、子の表に同じ名前の列があるときは parentColumnName の名前)。
 export type MarkCol = { side: Side; column: string; name: string };
 const tableOf = (side: Side): string => (side === 'parent' ? (KIT.parent as any).table : KIT.child.table);
 
-// 項目の列の名前。items.json の name と、values.json の値の組のキーを合わせる。目印の列と、一意の列の値の作り方と、アダプタが変えてはいけない列を決めるのに使う。どちらのファイルもないとき(ふだんの 1 行を読むとき)は空。
+// 項目の列の名前。items.json の name と、values.json の値の組のキーを合わせる。識別用の文字を入れる列と、一意の列の値の作り方と、アダプタが変えてはいけない列を決めるのに使う。どちらのファイルもないとき(ふだんの 1 行を読むとき)は空。
 let itemNamesCache: Set<string> | null = null;
 function itemNames(): Set<string> {
   if (itemNamesCache) return itemNamesCache;
@@ -122,7 +122,7 @@ function itemNames(): Set<string> {
 // 列の、項目の名前の形。親の表の列で、子の表に同じ名前の列があるときは parentColumnName の名前、ほかは列の名前。
 const nameOn = (side: Side, c: string, childNames: Set<string>) => (side === 'parent' && childNames.has(c) ? parentColumnName(c) : c);
 
-// 目印の列の候補。文字の型の列(型の名前が char、text、clob、string のどれかを含む列)を、次の 4 段の順に並べる(同じ段の中は表の定義の順)。1 段目は子の表の、主キーでも一意の列でも親に結ぶ列でもログインした人に結ぶ列でもない列、2 段目は子の表の、一意の列のうち主キーでも親に結ぶ列でもログインした人に結ぶ列でもない列、3 段目は親の表の、主キーでも一意の列でもない列、4 段目は親の表の、一意の列のうち主キーでない列。どの段にもないときは、空の並びを返す(点検用の行は、主キーの控えで見分ける)。項目の列かは、ここでは見ない(markColumnOf が見る)。
+// 識別用の文字を入れる列の候補。文字の型の列(型の名前が char、text、clob、string のどれかを含む列)を、次の 4 段の順に並べる(同じ段の中は表の定義の順)。1 段目は子の表の、主キーでも一意の列でも親に結ぶ列でもログインした人に結ぶ列でもない列、2 段目は子の表の、一意の列のうち主キーでも親に結ぶ列でもログインした人に結ぶ列でもない列、3 段目は親の表の、主キーでも一意の列でもない列、4 段目は親の表の、一意の列のうち主キーでない列。どの段にもないときは、空の並びを返す(点検用の行は、主キーの控えで見分ける)。項目の列かは、ここでは見ない(markColumnOf が見る)。
 const TEXT_TYPE = /char|text|clob|string/i;
 export async function markCandidates(svc: any): Promise<MarkCol[]> {
   const all = await allColumns(svc);
@@ -137,8 +137,8 @@ export async function markCandidates(svc: any): Promise<MarkCol[]> {
   return out;
 }
 
-// 目印の列は、候補のうち、項目の列(itemNames)でない最初の列とする。項目の列は、画面に出す点検用の値を目印で潰すので、どの段でも使わない。項目でない候補がないとき(候補がすべて項目の列か、候補がないとき)は null を返し、点検用の行を主キーの控えで見分ける。AI は選ばない。
-// 絞り込みの欄が探す列が項目の列でないか(filterHoldsMark)も、ここで決める。主キーの控えで見分けるときは、この列に目印-行の番号を入れられるときだけ、目印で絞り込める。
+// 識別用の文字を入れる列は、候補のうち、項目の列(itemNames)でない最初の列とする。項目の列は、画面に出す点検用の値を識別用の文字で潰すので、どの段でも使わない。項目でない候補がないとき(候補がすべて項目の列か、候補がないとき)は null を返し、点検用の行を主キーの控えで見分ける。AI は選ばない。
+// 絞り込みの欄が探す列が項目の列でないか(filterHoldsMark)も、ここで決める。主キーの控えで見分けるときは、この列に「識別用の文字-行の番号」を入れられるときだけ、識別用の文字で絞り込める。
 let markColumnCache: MarkCol | null = null;
 let markColumnDone = false;
 let filterHoldsMark = false;
@@ -154,10 +154,10 @@ export async function markColumnOf(svc: any): Promise<MarkCol | null> {
   return markColumnCache;
 }
 
-// 画面を目印の行に絞り込めるか。絞り込みの欄がない画面は偽。目印の列があるとき(目印の列をまだ決めていないときを含む)と、絞り込みの欄が探す列が項目の列でないときは真。主キーの控えで見分け、絞り込みの欄が探す列が項目の列のときは、その列に目印を入れないので偽。
+// 画面を識別用の文字を持つ行に絞り込めるか。絞り込みの欄がない画面は偽。識別用の文字を入れる列があるとき(識別用の文字を入れる列をまだ決めていないときを含む)と、絞り込みの欄が探す列が項目の列でないときは真。主キーの控えで見分け、絞り込みの欄が探す列が項目の列のときは、その列に識別用の文字を入れないので偽。
 export const canNarrow = (): boolean => !!KIT.filter && (!markColumnDone || markColumnCache !== null || filterHoldsMark);
 
-// 主キーの控え。目印の列がないときに、入れた点検用の行の主キーを、子の表と親の表ごとに書くファイル(work/worst-case/inserted-keys.json)。消すときと、前の実行の点検用の行を消すときに、この主キーで消す。
+// 主キーの控え。識別用の文字を入れる列がないときに、入れた点検用の行の主キーを、子の表と親の表ごとに書くファイル(work/worst-case/inserted-keys.json)。消すときと、前の実行の点検用の行を消すときに、この主キーで消す。
 const KEYS_FILE = fileURLToPath(new URL('./inserted-keys.json', import.meta.url));
 // child と parent は主キーの並び、rows は表ごとに、入った行の値(主キーと同じ並び)。
 type Keys = { child: unknown[]; parent: unknown[]; rows: { child: Row[]; parent: Row[] } };
@@ -235,7 +235,7 @@ async function keptKeys(svc: any, side: Side, table: string, key: string, sent: 
   return { keys: fresh.map((r) => r[key]), ordered: sent.length <= 1 };
 }
 
-// 点検の前に、前の実行の主キーの控えが残っていれば、その主キーで消す(removeKeyed が、控えに書いた行の値のままかを先に確かめる)。そのあと、頭が WC の行が 1 行でもあれば止まる。目印の列は、項目がまだ決まらないことがあるので、候補のすべての列(子の表と親の表)で数える。絞り込みの欄が探す列が候補にないときは、その列(子の表か親の表)も数える。
+// 点検の前に、前の実行の主キーの控えが残っていれば、その主キーで消す(removeKeyed が、控えに書いた行の値のままかを先に確かめる)。そのあと、頭が WC の行が 1 行でもあれば止まる。識別用の文字を入れる列は、項目がまだ決まらないことがあるので、候補のすべての列(子の表と親の表)で数える。絞り込みの欄が探す列が候補にないときは、その列(子の表か親の表)も数える。
 export async function leftover(svc: any): Promise<void> {
   const k = readKeys();
   if (k.child.length || k.parent.length) await removeKeyed(svc, []);
@@ -321,13 +321,13 @@ export async function normalRow(svc: any): Promise<Normal> {
   return { child, parent: ps[0] };
 }
 
-// 値の組 1 行から、子の表の行と親の表の行を作る。値の組にない列は、ふだんの 1 行の値を使う。値の組の parentColumnName の名前の値は、親の行のその列に入れる。目印の列(markCol の side の表)には目印を、絞り込みの欄が探す列には、目印-行の番号(4 桁)を入れる(親の表の列なら親の行)。目印の列がない(markCol が null)ときは、目印を入れず、絞り込みの欄が探す列が項目の列なら、その列にも入れない(項目の値は、状態の値のまま入れる)。合わせ方の fill の列は、値なしのときだけ、その値を入れる。
+// 値の組 1 行から、子の表の行と親の表の行を作る。値の組にない列は、ふだんの 1 行の値を使う。値の組の parentColumnName の名前の値は、親の行のその列に入れる。識別用の文字を入れる列(markCol の side の表)には識別用の文字を、絞り込みの欄が探す列には、「識別用の文字-行の番号」(4 桁)を入れる(親の表の列なら親の行)。識別用の文字を入れる列がない(markCol が null)ときは、識別用の文字を入れず、絞り込みの欄が探す列が項目の列なら、その列にも入れない(項目の値は、状態の値のまま入れる)。合わせ方の fill の列は、値なしのときだけ、その値を入れる。
 export function build(normal: Normal, values: Row[], mark: string, markCol: MarkCol | null): { child: Row; parent: Row | null }[] {
   const fill = (row: Row, side: string) => { for (const f of ADJUST.fill ?? []) if (f.side === side && row[f.column] == null) row[f.column] = f.value; return row; };
   return buildRaw(normal, values, mark, markCol).map((b) => ({ child: fill(b.child, 'child'), parent: b.parent ? fill(b.parent, 'parent') : null }));
 }
 
-// 一意の列(子の表と親の表)のうち、項目の列であるもの。name は項目の名前の形、maxLength は記入の長さの上限(ないときは null)。項目でない一意の列には目印-連番を入れ、項目の一意の列は、状態の値を保って行ごとに違う値にする(distinctUnique)。
+// 一意の列(子の表と親の表)のうち、項目の列であるもの。name は項目の名前の形、maxLength は記入の長さの上限(ないときは null)。項目でない一意の列には識別用の文字-連番を入れ、項目の一意の列は、状態の値を保って行ごとに違う値にする(distinctUnique)。
 type UniqueCol = { side: Side; column: string; name: string; maxLength: number | null };
 function uniqueItemList(childNames: Set<string>): UniqueCol[] {
   const items = itemNames();
@@ -335,7 +335,7 @@ function uniqueItemList(childNames: Set<string>): UniqueCol[] {
   return [...list('child', KIT.child.unique), ...(KIT.parent ? list('parent', KIT.parent.unique) : [])];
 }
 
-// 項目でない一意の列の値。目印-行の番号(記入の長さから決めた桁 digits)。桁が 3 に足りないときは、1,000 行の連番が入らないので止まる。
+// 項目でない一意の列の値。「識別用の文字-行の番号」(記入の長さから決めた桁 digits)。桁が 3 に足りないときは、1,000 行の連番が入らないので止まる。
 function uniqueMark(mark: string, i: number, u: { column: string; digits: number; maxLength: number | null }): string {
   if (u.digits < 3) throw new Error('一意の列 ' + u.column + ' の長さが ' + u.maxLength + ' 文字で、1,000 行の連番が入らない(連番の桁が ' + u.digits + ' になる)');
   return mark + '-' + String(i + 1).padStart(u.digits, '0');
@@ -425,7 +425,7 @@ async function keyLength(svc: any, table: string, key: string): Promise<number |
   return c && typeof c.maxLength === 'number' ? c.maxLength : null;
 }
 
-// 文字の主キーの値。目印-行の番号(4 桁)とし、長さの上限が足りないときは、頭 W と目印の頭と番号を長さに詰める。5 文字に足りないときは作れないので止まる。
+// 文字の主キーの値。「識別用の文字-行の番号」(4 桁)とし、長さの上限が足りないときは、頭 W と識別用の文字の先頭と番号を長さに詰める。5 文字に足りないときは作れないので止まる。
 export function markKey(mark: string, n: number, len: number | null): string {
   const no = String(n).padStart(4, '0');
   const full = mark + '-' + no;
@@ -441,7 +441,7 @@ export async function maxKey(svc: any, table: string, key: string): Promise<numb
   return rows.reduce((m, r) => (typeof r[key] === 'number' && r[key] > m ? r[key] : m), 0);
 }
 
-// 合わせ方の keys に従い、主キーを振らない表の行に主キーの値を入れる。mark は、目印-行の番号の文字で、入れる前に同じ値の行があれば番号を進める。max は、今の最大の値の続きの数。
+// 合わせ方の keys に従い、主キーを振らない表の行に主キーの値を入れる。mark は、「識別用の文字-行の番号」の文字で、入れる前に同じ値の行があれば番号を進める。max は、今の最大の値の続きの数。
 async function assignKeys(svc: any, rows: Row[], side: 'child' | 'parent', table: string, key: string, mark: string): Promise<void> {
   const way = ADJUST.keys?.[side];
   if (way === 'max') { const top = await maxKey(svc, table, key); rows.forEach((r, i) => { r[key] = top + i + 1; }); return; }
@@ -457,7 +457,7 @@ async function assignKeys(svc: any, rows: Row[], side: 'child' | 'parent', table
   }
 }
 
-// アダプタの patchRow が変えてはいけない列。項目の列(itemNames)、目印と絞り込みの列、一意の列、主キー、親に結ぶ列、ログインした人に結ぶ列。目印と絞り込みの列は、その列がある表(side)の行でだけ守る。
+// アダプタの patchRow が変えてはいけない列。項目の列(itemNames)、識別用の文字と絞り込みの列、一意の列、主キー、親に結ぶ列、ログインした人に結ぶ列。識別用の文字と絞り込みの列は、その列がある表(side)の行でだけ守る。
 function guarded(side: Side, markCol: MarkCol | null): (c: string) => boolean {
   const items = itemNames();
   const here = (m: { side: string; column: string } | null) => (m && m.side === side ? [m.column] : []);
@@ -499,7 +499,7 @@ async function prepared(svc: any, normal: Normal, values: Row[], mark: string, m
 }
 
 // 状態の行を入れる。親があるときは、親の行を先に入れ、返った主キーを子の行の joinColumn に入れる。入れる前に、合わせ方の keys で主キーの値を入れ、アダプタの patchRow で行を直す。DB が受け付けなかった行は、行の番号と DB の理由を返す。
-// 目印の列がないときは、入れるたびに、入った行の主キーを主キーの控えに書く(keptKeys)。親の行の主キーを返り値から取れず、2 行以上の子の行をどの親の行に結ぶかが決まらないときは、控えを書いてから止まる。
+// 識別用の文字を入れる列がないときは、入れるたびに、入った行の主キーを主キーの控えに書く(keptKeys)。親の行の主キーを返り値から取れず、2 行以上の子の行をどの親の行に結ぶかが決まらないときは、控えを書いてから止まる。
 export async function insertState(svc: any, normal: Normal, values: Row[], mark: string, parentIds: unknown[]): Promise<{ index: number; reason: string }[]> {
   const markCol = await markColumnOf(svc);
   const keyed = markCol === null;
@@ -542,7 +542,7 @@ export async function insertState(svc: any, normal: Normal, values: Row[], mark:
   return rejected.sort((a, b) => a.index - b.index);
 }
 
-// 点検用の行を、子から親の順に消す。目印の列がないときは、主キーの控えの主キーで消す(removeKeyed)。目印の列が子の表にあるときは、目印を持つ子の行を消す。親の表にあるときは、目印を持つ親の行を selectRows で読み、その行とこの実行で入れた親の行(parentIds)に、親に結ぶ列 joinColumn で結ぶ子の行を消す。そのあと、それらの親の行を消す。
+// 点検用の行を、子から親の順に消す。識別用の文字を入れる列がないときは、主キーの控えの主キーで消す(removeKeyed)。識別用の文字を入れる列が子の表にあるときは、識別用の文字を持つ子の行を消す。親の表にあるときは、識別用の文字を持つ親の行を selectRows で読み、その行とこの実行で入れた親の行(parentIds)に、親に結ぶ列 joinColumn で結ぶ子の行を消す。そのあと、それらの親の行を消す。
 export async function removeMarked(svc: any, mark: string, parentIds: unknown[]): Promise<void> {
   const m = await markColumnOf(svc);
   if (m === null) { await removeKeyed(svc, parentIds); parentIds.length = 0; return; }
@@ -566,7 +566,7 @@ export async function removeMarked(svc: any, mark: string, parentIds: unknown[])
 const CONTROLS_MS = 15_000;
 
 // 入れる欄 field と、押すボタン button(null のときは見ない)が押せる状態になるまで、300 ミリ秒ごとに CONTROLS_MS まで待つ。なったら true、ならなければ false を返す。一覧の部品ができあがる前に検索を押して、行が出ないまま進まないため。
-// セレクタは、オブジェクトでなく JSON の文字で browser.evaluate に渡す。テスト make-db-tests.test.js の偽のブラウザは、オブジェクトの引数を受けた evaluate を、目印を入れて送る narrow の呼び出しとして数えるので、文字で渡すと、偽のブラウザが、この待ちの呼び出しを narrow の呼び出しと見分けられるため。
+// セレクタは、オブジェクトでなく JSON の文字で browser.evaluate に渡す。テスト make-db-tests.test.js の偽のブラウザは、オブジェクトの引数を受けた evaluate を、識別用の文字を入れて送る narrow の呼び出しとして数えるので、文字で渡すと、偽のブラウザが、この待ちの呼び出しを narrow の呼び出しと見分けられるため。
 export async function waitControls(browser: any, field: string, button: string | null, limit = CONTROLS_MS): Promise<boolean> {
   const end = Date.now() + limit;
   for (;;) {
@@ -581,7 +581,7 @@ export async function waitControls(browser: any, field: string, button: string |
   }
 }
 
-// 画面を、目印の行だけに絞り込む。入れる欄と押すボタンが押せる状態になるまで待ってから(waitControls)、入れる欄に目印を入れ、送る操作(enter はフォームの送信、click はボタンの押下)を行う。絞り込めたときは true、絞り込めないときは false を返す。絞り込みの欄がない画面(KIT.filter が null)と、点検用の行が絞り込みの欄が探す列に目印を持たない画面(canNarrow が偽)は、何も操作せずに false を返す。
+// 画面を、識別用の文字を持つ行だけに絞り込む。入れる欄と押すボタンが押せる状態になるまで待ってから(waitControls)、入れる欄に識別用の文字を入れ、送る操作(enter はフォームの送信、click はボタンの押下)を行う。絞り込めたときは true、絞り込めないときは false を返す。絞り込みの欄がない画面(KIT.filter が null)と、点検用の行が絞り込みの欄が探す列に識別用の文字を持たない画面(canNarrow が偽)は、何も操作せずに false を返す。
 export async function narrow(browser: any, mark: string): Promise<boolean> {
   const F: any = KIT.filter;
   if (!F || !canNarrow()) return false;
@@ -659,7 +659,7 @@ async function waitWith(app: any, browser: any, mark: string, rows: Row[], limit
   return typeof r === 'boolean' ? r : waitRows(browser, rows, limit);
 }
 
-// 画面を開き、目印の行に絞り込み、行が出るまで待つ。絞り込みの欄がある画面で行を見る状態は、絞り込んだあと NARROW.waitMs で行が出なければ、絞り込みをやり直す(NARROW.tries 回まで)。NARROW.reopen が真のときは、それでも出なければ、開き直して同じことをする。絞り込めたかを返す。
+// 画面を開き、識別用の文字を持つ行に絞り込み、行が出るまで待つ。絞り込みの欄がある画面で行を見る状態は、絞り込んだあと NARROW.waitMs で行が出なければ、絞り込みをやり直す(NARROW.tries 回まで)。NARROW.reopen が真のときは、それでも出なければ、開き直して同じことをする。絞り込めたかを返す。
 export async function show(app: any, browser: any, mark: string, rows: Row[]): Promise<boolean> {
   await openScreen(app, browser, mark, rows);
   const narrowed = await narrowWith(app, browser, mark, rows);

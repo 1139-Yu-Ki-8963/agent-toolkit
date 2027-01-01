@@ -57,7 +57,7 @@ export function normalizeColorsIn(text) {
   return String(text).replace(/rgba?\([^)]*\)/gi, (m) => normalizeColor(m));
 }
 
-// スタイルシートの URL か印を、「ファイル」と「種類」にする。origin は画面の origin、cssFiles はアプリのリポジトリの css のパス(リポジトリからの相対)の一覧
+// スタイルシートの URL か置き換え用の文字を、「ファイル」と「種類」にする。origin は画面の origin、cssFiles はアプリのリポジトリの css のパス(リポジトリからの相対)の一覧
 // cssFiles が undefined のとき、同じ origin のスタイルシートは案件の css とする。cssFiles があるとき、リポジトリの中に同じパスのファイルがあるものだけを案件の css とする
 export function classifySheet(source, { origin, cssFiles } = {}) {
   if (source === '(style 属性)') return { ファイル: '(style 属性)', 種類: 'style 属性' };

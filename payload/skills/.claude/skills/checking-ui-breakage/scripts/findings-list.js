@@ -39,7 +39,7 @@ function fingerprints(items) {
   });
 }
 
-// 絶対パスを、別の実行でも読める印に替える。長いパスから替えないと、一時フォルダの中の作業フォルダを取り違える。
+// 絶対パスを、別の実行でも読める置き換え用の文字に替える。長いパスから替えないと、一時フォルダの中の作業フォルダを取り違える。
 function places(tmp, cwd) {
   const list = [];
   const add = (dir, mark) => { for (const d of new Set([dir, fs.existsSync(dir) ? fs.realpathSync(dir) : dir])) list.push([posix(d), mark]); };

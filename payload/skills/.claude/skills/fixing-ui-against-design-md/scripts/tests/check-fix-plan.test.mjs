@@ -334,7 +334,7 @@ test('直しが新しく持ち込んだ名前が、書くだけで読まれな�
   let r = run(build({ name: 'save.js', content: js, numbers: [1], edits: [{ numbers: [1], quote: 'post();', occurrence: 1, before: 'post();', after: 'const unused = 1;\n  post();' }] }));
   assert.equal(r.status, 5);
   // 書き直す行が、読まれない名前と、直し方の 2 つの文を持つことを見る
-  assert.match(r.stderr, /^書き直す: .+ の直しを当てると、save\.js で、直しが新しく持ち込んだ名前 unused を書く\(代入する\)だけで、一度も読まない\(直し方: 同じ印や値を、別の直しと同じ名前で書く。名前を宣言して使う\)/m);
+  assert.match(r.stderr, /^書き直す: .+ の直しを当てると、save\.js で、直しが新しく持ち込んだ名前 unused を書く\(代入する\)だけで、一度も読まない\(直し方: 同じ属性や値を、別の直しと同じ名前で書く。名前を宣言して使う\)/m);
   r = run(build({ name: 'save.js', content: js, numbers: [1], edits: [{ numbers: [1], quote: 'post();', occurrence: 1, before: 'post();', after: 'const used = 1;\n  post(used);' }] }));
   assert.equal(r.status, 0, r.stderr);
 });

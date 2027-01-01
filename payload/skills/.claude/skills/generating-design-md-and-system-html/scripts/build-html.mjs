@@ -305,7 +305,7 @@ export function undrawnParts(parts, looks = []) {
 // 部品の使いみち(標準のタグ)に当たる、画面に出た見た目の決定。独自のタグの部品の決定も、標準のタグで当てはめる。
 export const lookFor = (std, looks = []) => looks.find((l) => l.std === std) ?? null;
 
-// 画面に出た見た目の印に書く文。
+// 画面に出た見た目の横に書く文。
 export const measuredMarkText = (look) => `${MARK_MEASURED}: ${look.use}`;
 
 // 画面に出た見た目の決定の値を、描く部品の CSS にする。:where の中立の見た目とプロジェクトの CSS より優先するよう、属性を 2 つ持つセレクタにする。値に入れられない文字は除く。
@@ -315,7 +315,7 @@ export function looksCss(looks = []) {
   return looks.map((l) => `[data-ds-look="${l.use}"][data-ds-role]{${LOOK_FIELDS.map((k) => `${props[k]}:${lookValue(l.look[k])}`).join(';')}}`).join('\n');
 }
 
-// 部品の「決めた」の印に書く文。
+// 部品の「決めた」と示すところに書く文。
 export const decidedMarkText = (spec, part, build) => `${MARK_DECIDED}: ${TAG_NAMES[spec.tag]}(${part.tag} ${part.group}、${part.id}、基本の作り ${build.build})`;
 
 // 標準のタグの部品の状態を、決定の記録の部品と画面の見た目の現状調査結果から決める。描くときと確かめるときで同じ決め方を使う。
@@ -393,7 +393,7 @@ export function renderScreen({ decisions, inventory, template = fs.readFileSync(
 
 const SKILL_OUTPUT_CSS = fs.readFileSync(スキル.part(path.join(HERE, '..', 'assets', 'skill-output.css')), 'utf8');
 const SKILL_OUTPUT_THEME_JS = fs.readFileSync(スキル.part(path.join(HERE, '..', 'assets', 'skill-output-theme.js')), 'utf8');
-// 共通の見た目の部品のクラスを、ページの枠(トークンのカード、コード、表、印)に当てる。srcdoc の中の見本は、エスケープされているので当たらない
+// 共通の見た目の部品のクラスを、ページの枠(トークンのカード、コード、表、札)に当てる。srcdoc の中の見本は、エスケープされているので当たらない
 const skin = (html) => html
   .replace(/<li data-token=/g, '<li class="so-card" data-token=')
   .replace(/<code>/g, '<code class="so-code">')
@@ -402,7 +402,7 @@ const skin = (html) => html
 
 export const SAMPLE_TEXT = 'あいうえお アイウエオ 漢字 ABC abc 0123';
 export const HTML_NAME = 'デザインシステム.html';
-// 決定の記録にあるはずの値の使いみち。DESIGN.md の colors にも決定の記録にもない値の使いみちを、保留の印で並べる。
+// 決定の記録にあるはずの値の使いみち。DESIGN.md の colors にも決定の記録にもない値の使いみちを、「保留」と書いて並べる。
 export const COLOR_ROLES = [['主の色', 'primary'], ['副の色', 'secondary'], ['強調の色', 'accent'], ['背景の色', 'surface'], ['文字の色', 'text'], ['エラーの色', 'error']];
 
 // 決定の記録の値が、style 属性や CSS の宣言の外に出ないように、区切りになる文字を除く。

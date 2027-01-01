@@ -302,7 +302,7 @@ DELETE FROM 新しい名前 WHERE EXISTS (SELECT 1 FROM 本文 WHERE 本文.fi =
 -- 宣言するだけの所と、代入の左は、値を書くだけなので、読む所に数えない。export した宣言は、ほかのファイルが読むので、読む所に数える
 DELETE FROM 新しい名前 WHERE EXISTS (SELECT 1 FROM 本文 WHERE 本文.fi = 新しい名前.fi AND s REGEXP '(?<!(?:const|let|var)\s+)' || 形 || '(?!\s*(?:=(?![=>])|(?:\+|-|\*|\/|%|\|\||&&|\?\?)=))|(?<=export\s+(?:const|let|var)\s+)' || 形);
 -- 文字列の中の語と、開いたままのタグの中の属性の名前(<input autoFocus={true}> の autoFocus)は、コードの名前に数えない。構文として読めるファイルは、構文の名前で決める
--- 名前の所(読)ごとに、直前の 4,000 字にある近い 20 個のタグ(印)の始まりから名前までの文を、引用符と { } の中の正規表現を飛ばし、{ } の深さを数えて読む。{ } の外の「>」に会わずに名前に着くタグがあれば、属性とする
+-- 名前の所(読)ごとに、直前の 4,000 字にある近い 20 個のタグの始まりから名前までの文を、引用符と { } の中の正規表現を飛ばし、{ } の深さを数えて読む。{ } の外の「>」に会わずに名前に着くタグがあれば、属性とする
 CREATE TABLE 出る所 AS SELECT n.fi, n.名, p.key AS 読, (SELECT group_concat(value, '' ORDER BY key) FROM json_each(分ける(s, '(' || n.形 || ')')) q WHERE q.key < p.key) AS 前 FROM 新しい名前 n JOIN 本文 USING (fi), json_each(分ける(s, '(' || n.形 || ')')) p WHERE p.key % 2 AND NOT EXISTS (SELECT 1 FROM 木 WHERE 木.fi = n.fi AND 側 = '後' AND 木 <> 'null');
 CREATE TABLE 印の文 AS WITH 片 AS (SELECT fi, 名, 読, p.key AS k, p.value AS v, max(p.key) OVER (PARTITION BY fi, 名, 読) AS 末 FROM 出る所, json_each(分ける(substr(前, -4000), '(<[A-Za-z][\w.:-]*(?=\s))')) p WHERE NOT 前 REGEXP '(?:\b(?:let|const|var)|[;{(])\s*$')
   SELECT row_number() OVER () AS 目, fi, 名, 読, (SELECT group_concat(v, '' ORDER BY k) FROM 片 q WHERE q.fi = 片.fi AND q.名 = 片.名 AND q.読 = 片.読 AND q.k > 片.k) AS 文 FROM 片 WHERE k % 2 AND k > 末 - 41;
@@ -314,7 +314,7 @@ CREATE UNIQUE INDEX 字句の所 ON 字句(目, 所);
 CREATE TABLE 属性の所 AS WITH RECURSIVE r(目, p, 波, 丸) AS (SELECT 目, 0, 0, 0 FROM 印の文
   UNION ALL SELECT r.目, iif(v = '/' AND 波 <= 0, 所, 終), 波 + (v = '{') - (v = '}'), 丸 + iif(波 = 0, (v = '(') - (v = ')'), 0) FROM r JOIN 字句 t ON t.目 = r.目 AND t.所 = (SELECT min(所) FROM 字句 u WHERE u.目 = r.目 AND u.所 > p) WHERE 終 IS NOT NULL AND NOT (閉 AND 波 = 0))
   SELECT DISTINCT fi, 名, 読 FROM r JOIN 印の文 USING (目) WHERE 波 = 0 AND 丸 = 0 AND NOT EXISTS (SELECT 1 FROM 字句 u WHERE u.目 = r.目 AND u.所 > p);
-INSERT INTO 行 SELECT 頭 || ' で、直しが新しく持ち込んだ名前 ' || 名 || ' を書く(代入する)だけで、一度も読まない(直し方: 同じ印や値を、別の直しと同じ名前で書く。名前を宣言して使う)' FROM 新しい名前 n JOIN 本文 USING (fi) JOIN 当てると USING (fi)
+INSERT INTO 行 SELECT 頭 || ' で、直しが新しく持ち込んだ名前 ' || 名 || ' を書く(代入する)だけで、一度も読まない(直し方: 同じ属性や値を、別の直しと同じ名前で書く。名前を宣言して使う)' FROM 新しい名前 n JOIN 本文 USING (fi) JOIN 当てると USING (fi)
   WHERE CASE WHEN EXISTS (SELECT 1 FROM 木 WHERE 木.fi = n.fi AND 側 = '後' AND 木 <> 'null') THEN 名 IN (SELECT 名 FROM コードの名前 c WHERE c.fi = n.fi)
     ELSE EXISTS (SELECT 1 FROM 出る所 x WHERE x.fi = n.fi AND x.名 = n.名 AND (x.fi, x.名, x.読) NOT IN (SELECT fi, 名, 読 FROM 属性の所)) END;
 CREATE VIEW 問題 AS SELECT '直しの組' AS 場所, 行 AS 理由, '行の直し方のとおりに直す' AS 直し方, 5 AS 終了 FROM 行;

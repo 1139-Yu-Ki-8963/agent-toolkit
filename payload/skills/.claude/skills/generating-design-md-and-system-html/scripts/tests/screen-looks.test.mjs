@@ -96,7 +96,7 @@ test('DESIGN.md の Components の規則に見た目の値が入り、デザイ�
   assert.match(checkHtml(bad, dir).join('\n'), /画面に出た見た目の決定の見た目が、見本の画面の CSS に決定の値のまま入っていない/);
   const wrongMark = html.replace('決めた(画面で測った): ボタン&lt;', '決めた(画面で測った): ボタンX&lt;');
   assert.notEqual(wrongMark, html);
-  assert.match(checkHtml(wrongMark, dir).join('\n'), /「決めた\(画面で測った\)」の印「決めた\(画面で測った\): ボタンX」が、画面に出た見た目の決定と合わない/);
+  assert.match(checkHtml(wrongMark, dir).join('\n'), /「決めた\(画面で測った\)」のラベル「決めた\(画面で測った\): ボタンX」が、画面に出た見た目の決定と合わない/);
 });
 
 test('見た目の番号が、見た目から作る番号と違うときと、画面の見た目の現状調査結果の同じ使いみちの見た目の種類にないときは、理由と次にすることを出して止める', () => {

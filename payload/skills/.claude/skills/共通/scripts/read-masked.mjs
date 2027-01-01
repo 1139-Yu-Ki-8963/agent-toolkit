@@ -307,7 +307,7 @@ function tableCells(lines, code) {
   let fence = false;
   // - が 2 つ以上の区切りの行を、表の見出しの下の行として見分けるため
   const sepRow = (cells) => cells && cells.length > 0 && cells.every((c) => /^:?-{2,}:?$/.test(c.text));
-  // セルの語を、太字の印と ` を外した字で見分けるため
+  // セルの語を、太字の記号と ` を外した字で見分けるため
   const bare = (t) => t.replace(/[*`]/g, '').trim();
   for (let i = 0; i < lines.length; i += 1) {
     // コードの囲みの中の字を、表として読まないため

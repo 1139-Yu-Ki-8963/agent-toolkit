@@ -85,7 +85,7 @@ function audit(opts) {
     // inline で始まる表示の要素と contents の要素は、調べる対象から外すため
     if (/^inline/.test(s.display) || s.display === 'contents') return;
     if (!fourSides(s)) return;
-    // 状態の札、小さな印、押す道具は、枠ではなく部品とする
+    // 状態の札、小さな記号、押す道具は、枠ではなく部品とする
     if (e.matches('.pill,.kind,.hk,.chip,.dchip,.stg,.off,.tmp,.so-tag,.so-btn,.so-btn-primary,.fbtn,.sw,.badge,.tag') || parseFloat(s.borderTopLeftRadius) >= 100) return;
     let inside = false;
     for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (isFrame(p)) { inside = true; break; }

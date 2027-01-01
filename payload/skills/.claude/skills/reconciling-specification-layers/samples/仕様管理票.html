@@ -323,7 +323,7 @@ dialog form{text-align:right;margin-top:var(--so-space-md)}
 
 </script>
 <script>
-/* 重ねて出す窓。印: dialog に data-so-dialog、閉じるボタンに data-so-dialog-close、開くボタンに data-so-dialog-open(開く dialog の id)。窓の外を押しても閉じる */
+/* 重ねて出す窓。使う属性: dialog に data-so-dialog、閉じるボタンに data-so-dialog-close、開くボタンに data-so-dialog-open(開く dialog の id)。窓の外を押しても閉じる */
 (function (SO) {
   function open(d) { if (d && !d.open) d.showModal(); }
   function close(d) { if (d && d.open) d.close(); }
@@ -362,7 +362,7 @@ const main = document.getElementById('main');
 const q = document.getElementById('q');
 const groupCell = (rs, i) => {
   const sevs = rs.map((r) => r[4][i]);
-  // 機能の行を閉じたままでも確かめる所に気づけるように、要確認の欄が 1 つでもあれば ✕ にする。なければ、疎通あり、書かないと承認済み、対象外の順に、最初に当たる印を出し、どれもなければ空にする
+  // 機能の行を閉じたままでも確かめる所に気づけるように、要確認の欄が 1 つでもあれば ✕ にする。なければ、疎通あり、書かないと承認済み、対象外の順に、最初に当たる記号を出し、どれもなければ空にする
   const [m, cls] = disp(sevs.find(needCheck) ?? [1, 0, 6].find((s) => sevs.includes(s)) ?? 5);
   return `<td class="m ${cls}">${m}</td>`;
 };

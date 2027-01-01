@@ -1017,7 +1017,7 @@ CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
   UNION ALL SELECT 'ファイル', 'テスト準備の一式に、足りないファイル ' || (SELECT group_concat(名, '、') FROM (SELECT 名 FROM 結果 WHERE NOT ある ORDER BY n)) || ' がある',
     'setting-up-e2e-test-data でテスト準備をしてから(足りないファイルが `cases/' || s || '/` の外にあるときは、先に setting-up-e2e-test-harness で E2E テストを実行する仕組みを作ってから)、もう一度依頼する', 1 FROM a WHERE EXISTS (SELECT 1 FROM 結果 WHERE NOT ある);
 -- ■ 準備の材料.sql
--- 準備の検査(step 2-10)の材料のうち、保留にした行の ID と、試しのテストのファイルの ID と、JSON を読めないときの文と、prep:check を流すかと、試しのテストのファイルと、注記を空白にしたコードと、実行の結果のファイルがないかと、ほかの工程の要るデータの文と ID の組と、テストケースの JSON の形の外れと準備情報を読めないときに止める文と、npm の出力の印を決める
+-- 準備の検査(step 2-10)の材料のうち、保留にした行の ID と、試しのテストのファイルの ID と、JSON を読めないときの文と、prep:check を流すかと、試しのテストのファイルと、注記を空白にしたコードと、実行の結果のファイルがないかと、ほかの工程の要るデータの文と ID の組と、テストケースの JSON の形の外れと準備情報を読めないときに止める文と、npm の出力のうちサンドボックスが止めたことを示す文字を決める
 -- 先に: ../../../共通/scripts/準備の検査/まとめ.sql/前提条件の語.sql
 -- 使い方: e2e-facts.mjs の gateFacts が、ファイルを読んだ中身を入力 材料 に渡して judgeSync で流し、出す物を out に重ねてから hidden() で伏せる。NUL と片方だけのサロゲートは、呼ぶ側が私用領域の字に替えて渡す
 -- 終了コード: なし(合否は 決まり/まとめ.sql/準備の検査.sql が決める)
@@ -1077,7 +1077,7 @@ INSERT INTO 止 SELECT g, 0, 文 FROM (SELECT g, 文, min(o) FROM (
   FROM a, json_each('[[5,0,"計画",".\"誤り\""],[5,1,"元の誤り",""],[6,0,"突き合わせ",".\"誤り\""],[6,1,"元の誤り",""],[7,0,"元の誤り",""],[7,1,"突き合わせ",".\"誤り\""],[8,0,"準備情報",".\"誤り\""],[8,1,"元の誤り",""],[9,0,"秘密の誤り",""],[9,1,"秘密",".\"誤り\""],[11,0,"元の誤り",""],[11,1,"コードの誤り",""],[11,2,"準備情報",".\"誤り\""]]')) WHERE 文 IS NOT NULL GROUP BY g);
 -- ── npm の実行(2 telemetry、3 doctor、4 setup、5 計画と prep)と、pins と report の決まりの結果 ──
 CREATE TABLE 実行 AS SELECT value ->> '$[0]' AS g, j -> ('$."' || (value ->> '$[1]') || '"') AS v FROM a, json_each('[[2,"telemetry"],[3,"doctor"],[4,"setup"],[5,"prep"]]');
-INSERT INTO 線 SELECT g, 2, 0, 0, 'サンドボックスが止めた印: ' || (v ->> '$."印"') FROM 実行 WHERE v ->> '$."印"' IS NOT NULL;
+INSERT INTO 線 SELECT g, 2, 0, 0, 'サンドボックスが止めたことを示す文字: ' || (v ->> '$."印"') FROM 実行 WHERE v ->> '$."印"' IS NOT NULL;
 INSERT INTO 線 SELECT 2, 3, 0, 0, 'npm run e2e -- telemetry の出力が「Status: disabled」を持たない' FROM 実行 WHERE g = 2 AND (v ->> '$."終了"' IS NOT 0 OR NOT v ->> '$."止めた"');
 INSERT INTO 線 SELECT g, 3, 0, 0, 'npm ' || (v ->> '$."命令"') || ' の終了コードが ' || ifnull(v ->> '$."終了"', 'null') FROM 実行 WHERE g > 2 AND json_type(v) = 'object' AND v ->> '$."終了"' IS NOT 0;
 CREATE TABLE 止設定 AS SELECT '.config/e2e/telemetry.json' AS 道, 全文('.config/e2e/telemetry.json') AS 字;

@@ -20,16 +20,16 @@ INSERT INTO 雛形の部分 VALUES ('sqlite',1,'head'),('sqlite',2,'sqlite'),('s
   ('mysql',1,'head'),('mysql',2,'mysql'),('mysql',4,'common'),('sqlserver',1,'head'),('sqlserver',2,'sqlserver'),('sqlserver',4,'common');
 CREATE VIEW data先 AS SELECT (SELECT 値 FROM 値 WHERE 名前 = '種類') AS kind, rtrim((SELECT 値 FROM 値 WHERE 名前 = 'フォルダ'), '/') || '/lib/data.ts' AS 先, (SELECT 値 FROM 値 WHERE 名前 = 'スキルのフォルダ') AS skill;
 CREATE VIEW 本文 AS SELECT (SELECT group_concat(t, '') FROM (SELECT 全文(skill || '/assets/lib-data-' || 名 || '.ts') AS t FROM 雛形の部分, data先 d WHERE 雛形の部分.kind = d.kind ORDER BY o)) AS t;
--- 今の中身の行。頭の 5 行のどれかがプロジェクトの行なら、プロジェクトが持つ。前の版の印がある行を持てば、前の版
+-- 今の中身の行。頭の 5 行のどれかがプロジェクトの行なら、プロジェクトが持つ。前の版が書いた行を持てば、前の版
 CREATE VIEW data行 AS SELECT j.key AS i, trim(j.value, char(32, 9, 10, 11, 12, 13, 160, 12288, 65279)) AS l FROM data先, json_each(分ける(全文(先), char(10))) j WHERE 全文(先) IS NOT NULL;
 CREATE VIEW 今data AS SELECT 先, 在るか(先) AS ある, 全文(先) AS t,
   EXISTS(SELECT 1 FROM data行 WHERE i < 5 AND l = '// プロジェクトが持つ。スキルは上書きしない') AS project,
   (SELECT l FROM data行 WHERE l IN ('// ── 汎用の DB の操作(write-db-crud.mjs が書く。手で直さない) ──', '// ── 汎用の DB の操作、ここまで ──') ORDER BY i LIMIT 1) AS 印
   FROM data先;
 -- ■ write-db-crud.sql
--- 目的: lib/data.ts の全体を、DB の種類に合う汎用の操作で作り直す。プロジェクトが持つ lib/data.ts と、前の版の印を持つ lib/data.ts は書かない
+-- 目的: lib/data.ts の全体を、DB の種類に合う汎用の操作で作り直す。プロジェクトが持つ lib/data.ts と、前の版が書いた行を持つ lib/data.ts は書かない
 -- 引数: node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/write-db-crud.sql" フォルダ:="<e2e のフォルダ>" 種類:=<sqlite か postgres か mysql か sqlserver>
--- 終了コード: 0 は書けたか、中身が同じで書かなかった。2 は呼び出しの誤りか、書けない。5 はプロジェクトが持つので書かなかった。6 は前の版の印があるので書かなかった
+-- 終了コード: 0 は書けたか、中身が同じで書かなかった。2 は呼び出しの誤りか、書けない。5 はプロジェクトが持つので書かなかった。6 は前の版が書いた行があるので書かなかった
 -- 先に: まとめ.sql/lib-data.sql
 CREATE TABLE 要る入力(名前 TEXT);
 CREATE VIEW 引 AS SELECT (SELECT 値 FROM 値 WHERE 名前 = 'フォルダ') AS dir, kind FROM data先;
@@ -37,22 +37,22 @@ CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
   SELECT '引数', '呼び出しの誤り: e2e のフォルダか DB の種類が渡されていない。直し方: node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/write-db-crud.sql" フォルダ:="<e2e のフォルダ>" 種類:=<sqlite か postgres か mysql か sqlserver> の形で実行し直す(4 つ以外の DB は、スキルが lib/data.ts を書かないので、プロジェクトが書き、頭の 2 行目を「// プロジェクトが持つ。スキルは上書きしない」にする)', NULL, 2 FROM 引 WHERE ifnull(dir, '') = '' OR ifnull(kind, '') NOT IN ('sqlite', 'postgres', 'mysql', 'sqlserver')
   UNION ALL SELECT 'フォルダ', '呼び出しの誤り: フォルダがない: ' || dir || '。直し方: アプリのリポジトリの e2e/ のパスを渡して実行し直す', NULL, 2 FROM 引 WHERE NOT フォルダか(dir)
   UNION ALL SELECT '持ち主', '書かなかった: lib/data.ts はプロジェクトが持つ(頭に「// プロジェクトが持つ。スキルは上書きしない」の行がある)。汎用の操作の 7 つの関数を、プロジェクトの lib/data.ts が書き出すかは、準備の検査 crud で確かめる。直し方: スキルに書かせるときは、頭の行を消して実行し直す。プロジェクトが持つままにするときは、何もせずに次へ進む', NULL, 5 FROM 今data WHERE project
-  UNION ALL SELECT '印', '前の版の印: ' || 印 || '。印の外の行を lib/services/app-data.ts に移してから流し直す。直し方: リファレンス「準備のファイルの書き方」の章「古い方法」の手順で、lib/data.ts を移して消してから、同じコマンドを実行し直す', NULL, 6 FROM 今data WHERE 印 IS NOT NULL AND NOT project;
+  UNION ALL SELECT '印', '前の版が書いた行: ' || 印 || '。そのほかの行を lib/services/app-data.ts に移してから流し直す。直し方: リファレンス「準備のファイルの書き方」の章「古い方法」の手順で、lib/data.ts を移して消してから、同じコマンドを実行し直す', NULL, 6 FROM 今data WHERE 印 IS NOT NULL AND NOT project;
 CREATE VIEW 出す物(名前, 中身) AS
   SELECT '書く', json_array(json_object('先', 先, '中身', (SELECT t FROM 本文))) FROM 今data WHERE t IS NOT (SELECT t FROM 本文)
   UNION ALL SELECT '表示', json_array(CASE WHEN t IS (SELECT t FROM 本文) THEN '変更なし: lib/data.ts(' || (SELECT kind FROM 引) || ')' ELSE '書いた: lib/data.ts(' || (SELECT kind FROM 引) || '。全体を作り直した)' END) FROM 今data
   UNION ALL SELECT '書けない', json_object('理由', '呼び出しの誤り: lib/data.ts を書けない', '次', 'e2e/lib/ の書き込みの権限を直して実行し直す');
 -- ■ write-prep-decision-files.sql
--- 目的: 準備のファイルの決定の JSON の欄「中身」のファイルと、DB の種類が project でないときの lib/data.ts を、今の中身と比べて書く。この実行の前からあり中身が違うファイルがあるときは、yes がなければ書かずに上書きするパスを出す。前の版の印を持つ lib/data.ts は、移し方の中身を書いて、同じ回に作り直す
+-- 目的: 準備のファイルの決定の JSON の欄「中身」のファイルと、DB の種類が project でないときの lib/data.ts を、今の中身と比べて書く。この実行の前からあり中身が違うファイルがあるときは、yes がなければ書かずに上書きするパスを出す。前の版が書いた行を持つ lib/data.ts は、移し方の中身を書いて、同じ回に作り直す
 -- 引数: node ../共通/scripts/shared/書き出す.mjs 決まり/まとめ.sql/write-prep-decision-files.sql 決定="<準備のファイルの決定の JSON>" フォルダ:="<e2e のフォルダ>" 種類:=<sqlite か postgres か mysql か sqlserver か project> 控え:="<この実行で書いたファイルの一覧の JSON>" [yes:=1] [移し方="<前の版の data.ts の移し方の JSON>"]
--- 終了コード: 0 は書き終えた。2 は呼び出しの誤りか、読めないか書けない。4 は上書きするファイルがあり yes がないので書かなかった。6 は lib/data.ts が前の版の印を持ち、移し方がないので、どのファイルも書かなかった
+-- 終了コード: 0 は書き終えた。2 は呼び出しの誤りか、読めないか書けない。4 は上書きするファイルがあり yes がないので書かなかった。6 は lib/data.ts が前の版が書いた行を持ち、移し方がないので、どのファイルも書かなかった
 -- 先に: まとめ.sql/lib-data.sql
 -- 2 つ以上の step が使う理由: 引数の違い
 CREATE TABLE 要る入力(名前 TEXT);
 CREATE VIEW v AS SELECT (SELECT 値 FROM 値 WHERE 名前 = 'フォルダ') AS dir, (SELECT 値 FROM 値 WHERE 名前 = '控え') AS 控え, (SELECT 値 FROM 値 WHERE 名前 = '決定のパス') AS 決定, (SELECT 値 FROM 値 WHERE 名前 = '移し方のパス') AS 移し方, kind, ifnull(kind, '') <> 'project' AS crud, EXISTS(SELECT 1 FROM 値 WHERE 名前 = 'yes' AND 値 = '1') AS yes FROM data先;
--- 前の版の印を持つ lib/data.ts だけは、移し方の中身を決定の中身に重ねる
+-- 前の版が書いた行を持つ lib/data.ts だけは、移し方の中身を決定の中身に重ねる
 CREATE VIEW 古い AS SELECT crud AND EXISTS(SELECT 1 FROM 今data WHERE 印 IS NOT NULL AND NOT project) AS y FROM v;
--- 前の版の印があり移し方がないときは、どのファイルも書かずに 6
+-- 前の版が書いた行があり移し方がないときは、どのファイルも書かずに 6
 CREATE VIEW 止め AS SELECT y AND (SELECT 移し方 FROM v) IS NULL AS y FROM 古い;
 CREATE VIEW 中身の欄 AS SELECT CAST(j.key AS TEXT) AS rel, j.type AS 型, j.value AS body, 1 AS o, j.id AS id FROM ファイル f, json_each(f.中身, '$."中身"') j WHERE f.名前 = '決定' AND json_type(f.中身, '$."中身"') IN ('object', 'array')
   UNION ALL SELECT CAST(j.key AS TEXT), j.type, j.value, 2, j.id FROM 古い, ファイル f, json_each(f.中身, '$."中身"') j WHERE 古い.y AND f.名前 = '移し方' AND json_type(f.中身, '$."中身"') IN ('object', 'array');
@@ -73,7 +73,7 @@ CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT 場所, 理由, 
 CREATE VIEW 聞く AS SELECT rel, n FROM 比べた, v WHERE s = '違う' AND NOT yes AND rel NOT IN (SELECT rel FROM 控えの行);
 CREATE VIEW 書く行 AS SELECT * FROM 比べた WHERE s <> '同じ' ORDER BY n;
 CREATE VIEW 出す物(名前, 中身) AS
-  SELECT '表示', json_array('前の版の印: lib/data.ts') FROM 止め WHERE y
+  SELECT '表示', json_array('前の版が書いた行: lib/data.ts') FROM 止め WHERE y
   UNION ALL SELECT '終了', '6' FROM 止め WHERE y
   UNION ALL
 SELECT '表示', json_group_array('上書き: ' || rel) FROM (SELECT rel FROM 聞く ORDER BY n) WHERE NOT (SELECT y FROM 止め) HAVING count(*) > 0

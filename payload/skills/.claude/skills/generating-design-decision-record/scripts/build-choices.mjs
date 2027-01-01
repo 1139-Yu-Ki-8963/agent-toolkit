@@ -40,7 +40,7 @@ const where = (file, line) => `<details class="more"><summary>詳しい記録</s
 const place = (p) => (p ? `${where(p.file, p.line)} <code>${esc(p.quote.slice(0, 200))}</code>` : '出現なし');
 const radios = (name, options, checked, off = []) => options.map((o) => `<label><input type="radio" name="${esc(name)}" value="${esc(o)}"${o === checked ? ' checked' : ''}${off.includes(o) ? ' disabled' : ''}>${esc(o)}</label>`).join(' ');
 
-// ブラウザで、画面の入力から選択の中身を集め、版と確かめの印を付けて、チャットに貼る文(答えの文)を作る。答えの文は、choice-answer.mjs が読む。
+// ブラウザで、画面の入力から選択の中身を集め、版と確認用のコードを書いて、チャットに貼る文(答えの文)を作る。答えの文は、choice-answer.mjs が読む。
 const CLIENT = `
 function collect() {
   var out = { '版': VERSION, '値': [], '部品': [], '文': {}, '食い違い': {}, '決まりの対象': {} };
@@ -120,7 +120,7 @@ const LOOK_DEFAULT = '初めの選択: 部品の使いみちごとに、回数�
 // 値が style の外の指定に広がらないように、区切りの記号を除く
 const band = (kind, value) => (kind === '色' ? `<span class="band" style="background:${esc(value.replace(/[;"'<>{}\\]/g, ''))}"></span>` : '');
 
-// 値の使いみちか段の 1 件。候補と、保留の選びを並べる。推奨がある使いみちは、推奨の候補にだけ「推奨」の印を付ける。推奨がない使いみちは、候補ごとの印を出さず、見出しの横に印「推奨なし」を 1 回だけ出し、その下に理由を 1 行で出す。
+// 値の使いみちか段の 1 件。候補と、保留の選びを並べる。推奨がある使いみちは、推奨の候補にだけ「推奨」と表示する。推奨がない使いみちは、候補ごとの表示を出さず、見出しの横に「推奨なし」を 1 回だけ出し、その下に理由を 1 行で出す。
 function choiceItem(v) {
   const radio = (id, label = '') => `<input type="radio" name="v-${esc(v.key)}" value="${esc(id)}"${label ? ` aria-label="${esc(label)}"` : ''}${(v.initial ?? '保留') === id ? ' checked' : ''}>`;
   const rows = v.candidates.map((x) => {

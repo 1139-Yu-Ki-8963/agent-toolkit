@@ -33,7 +33,7 @@ const table = (heads, rows) => (rows.length ? `<div class="wide"><table class="s
 // style 属性に色でない文字を入れないため、色の書き方の値だけに色の見本を出す。
 const swatch = (v) => (/^(#[0-9a-f]{6}([0-9a-f]{2})?|[a-z]+|(rgba?|hsla?|oklch|oklab|lab|lch|hwb)\([\d\s.,%/a-z-]*\))$/i.test(v) ? `<span class="swatch" style="background-color:${esc(v)}"></span>` : '');
 
-// 値の使いみちごとの見つかり方の章の中身。「決まっていない」ものを上にまとめて黄色の印を付け、「決まっている」ものは下に、緑の印と、いちばん多い値と場所の数だけを 1 行で出す。
+// 値の使いみちごとの見つかり方の章の中身。「決まっていない」ものを上にまとめて黄色で示し、「決まっている」ものは下に緑で示し、いちばん多い値と場所の数だけを 1 行で出す。
 function findingsBody(list) {
   const name = (f) => `${esc(f.値の使いみち.説明)} <code class="so-code">${esc(f.値の使いみち.トークンの名前)}</code>`;
   // 見つかった値には寸法や書体も入るので、色の書き出しの値だけに色の見本を出す。

@@ -122,7 +122,7 @@ export function baseCtx(tmp, values, prepStep, infoName) {
       }
       return path.resolve(s);
     },
-    // 同じパスの「同じ」「違う」「ない」は置き換え、「この実行で書いた」の印は残す
+    // 同じパスの「同じ」「違う」「ない」は置き換え、「この実行で書いた」の記録は残す
     merge(p, state, wrote = false) {
       const all = values[RESULTS] && typeof values[RESULTS] === 'object' && !Array.isArray(values[RESULTS]) ? { ...values[RESULTS] } : {};
       const k = ctx.key(p);

@@ -113,7 +113,7 @@ function place(argv) {
   const ask = argv[0] === '--ask';
   const [srcPath, e2eDir, ...extra] = argv.slice(compare || ask ? 1 : 0);
   // 中止の表示の「理由」と「ユーザーが次にすること」を、実行者が写せる 2 行で出すため(--compare は、ほかのスクリプトの部品として使うので出さない)
-  // 出す文は references/まとめ.sql/場所の止まる文.sql が選び、印の所に道と詳しい文を入れる
+  // 出す文は references/まとめ.sql/場所の止まる文.sql が選び、空欄の所に道と詳しい文を入れる
   const reason = (code, detail) => {
     const 材料 = { 場所: path.join(e2eDir ?? '', 'cases', '<工程>', 'テストケースの場所.json'), 詳しい: detail, e2e: e2eDir, 元: srcPath };
     const { 文 } = judgeSync({ rules: fileURLToPath(new URL('../references/まとめ.sql/場所の止まる文.sql', import.meta.url)), inputs: { 事実: { 中身: { 比べるだけ: compare, 聞く: ask, 終了: code } } } }).出す物;

@@ -15,7 +15,7 @@ import { readAsset } from '../../共通/scripts/read-asset.mjs';
 import ruleDocument from './read-rule-document.js';
 
 // 引用は、ルールの文書の文を一字一句写すが、タグ、文字の参照、Markdown の記法、記号、空白、改行、強調、エスケープは写し方で揺れるので、両方から次の順に外し、文字と数字だけにして比べる。
-// 名前の参照のうち、表にない名前は、元の文字を決められないので、どの 1 字か 2 字にも当たる印(U+FFFC)に替える。
+// 名前の参照のうち、表にない名前は、元の文字を決められないので、どの 1 字か 2 字にも当たる文字(U+FFFC)に替える。
 const WILD = '\uFFFC';
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', times: '×', divide: '÷', middot: '·', hellip: '…', mdash: '—', ndash: '–', laquo: '«', raquo: '»', ldquo: '“', rdquo: '”', lsquo: '‘', rsquo: '’', copy: '©', reg: '®', trade: '™', deg: '°', plusmn: '±', micro: 'µ', yen: '¥', euro: '€', larr: '←', rarr: '→', uarr: '↑', darr: '↓', harr: '↔', le: '≤', ge: '≥', ne: '≠', minus: '−', bull: '•', sect: '§', para: '¶', thinsp: ' ', ensp: ' ', emsp: ' ' };
 // keepTags が true のときは、地の文の a<b … > のような、タグに見える並びを消さずに照らす
@@ -39,7 +39,7 @@ export function norm(s, keepTags = false) {
     .replace(/\]\([^)]*\)/g, ']')
     // 参照の形のリンクの、参照の名前を除き、表示の文字だけを残す
     .replace(/\]\[[^\]]*\]/g, ']')
-    // 3. 記号、空白、改行、強調、エスケープの違いを照らさないように、文字と数字と印のほかをすべて消す。
+    // 3. 記号、空白、改行、強調、エスケープの違いを照らさないように、文字と数字と代わりの文字(U+FFFC)のほかをすべて消す。
     .replace(/[^\p{L}\p{N}\uFFFC]/gu, '');
 }
 

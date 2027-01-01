@@ -87,7 +87,7 @@ test('食い違う組か基本の作りを選んでいないときは、文を�
 test('初めの案のままの答えの文は、版と確かめの印の行だけを持ち、値の中の script の終わりの札で画面が壊れない', () => {
   const c = { ...candidates(), conflicts: [] };
   const { collected, text } = press(renderHtml(c, VERSION), c);
-  assert.deepEqual(text.split('\n'), [ANSWER_HEAD, `版: ${VERSION}`, `確かめの印: ${collected['確かめの印']}`, ANSWER_TAIL]);
+  assert.deepEqual(text.split('\n'), [ANSWER_HEAD, `版: ${VERSION}`, `確認用のコード: ${collected['確かめの印']}`, ANSWER_TAIL]);
   assert.equal(collected['確かめの印'], fnv(canonical(collected)));
   assert.deepEqual(selectionFromAnswer(text, c, VERSION), addSelectionIds(collected));
   assert.equal(answerText(collected, baseOf(c), ANSWER_HEAD, ANSWER_TAIL), text);

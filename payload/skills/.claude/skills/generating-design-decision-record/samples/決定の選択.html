@@ -307,7 +307,7 @@ label{display:inline-flex;align-items:center;min-height:44px;margin-right:var(--
   };
   if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
 })();
-</script><script>/* 文をコピーする。印: ボタンに data-so-copy(コピーする文)か data-so-copy-from(文を持つ要素の id)。結果はボタンの文字で 2 秒伝える */
+</script><script>/* 文をコピーする。使う属性: ボタンに data-so-copy(コピーする文)か data-so-copy-from(文を持つ要素の id)。結果はボタンの文字で 2 秒伝える */
 (function (SO) {
   function fallback(text) {
     var t = document.createElement('textarea');
@@ -359,7 +359,7 @@ function canonical(sel) {
     if (x && typeof x === 'object') {
       var o = {};
       // 欄の書かれた順が違っても、同じ中身が同じ文字列になるように、欄の名前の順に並べる
-      // 識別と番号は、書いたあとに付ける欄なので、画面で作る印と同じになるように除く
+      // 識別と番号は、書いたあとに付ける欄なので、画面で作る確認用のコードと同じになるように除く
       Object.keys(x).sort().forEach(function (k) { if (k !== '識別' && k !== '番号') o[k] = sorted(x[k]); });
       return o;
     }
@@ -387,7 +387,7 @@ function answerText(sel, base, head, tail) {
   ['食い違い', '決まりの対象'].forEach(function (kind) {
     Object.keys(sel[kind] || {}).forEach(function (k) { lines.push(kind + ' ' + k + ': ' + sel[kind][k]); });
   });
-  lines.push('確かめの印: ' + sel['確かめの印'], tail);
+  lines.push('確認用のコード: ' + sel['確かめの印'], tail);
   return lines.join('\n');
 }
 

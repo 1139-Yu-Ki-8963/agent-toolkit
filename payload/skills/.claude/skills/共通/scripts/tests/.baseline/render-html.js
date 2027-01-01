@@ -713,7 +713,7 @@ function renderFindings(store, stagesWithMd, tcIds, askList) {
 
 // 読み方の画面(工程によらず 1 つ)
 function renderGuide() {
-  return '<section class="view" id="guide" hidden><div class="crumb">読み方</div><h1>読み方</h1><p class="lead">確認する人とテストを行う人の読み方と、画面の印と語の意味。</p>'
+  return '<section class="view" id="guide" hidden><div class="crumb">読み方</div><h1>読み方</h1><p class="lead">確認する人とテストを行う人の読み方と、画面の記号と語の意味。</p>'
     + '<div class="grid2"><div class="box"><div class="b">確認する人(くり返しの間)</div><ol>'
     + '<li>「今回の状態」で、次にすることと、前の回との差を見る。</li><li>「テストベースへの指摘」で直し方の案を、網羅表の項目で見送ったところと仕様にないところを見る。</li><li>テストケースごとに、確かめることと期待結果が仕様のとおりかを見る。</li>'
     + '<li>見つけた誤りを分ける。テストベースの誤りは、テストベースを直す。AI の作り方の誤りは、チャットで伝える。今回は直さないものは、そのままにする。</li><li>テストベースを直したら、スキルを流し直す。md は次の回に作り直すので、手で直さない。</li></ol></div>'

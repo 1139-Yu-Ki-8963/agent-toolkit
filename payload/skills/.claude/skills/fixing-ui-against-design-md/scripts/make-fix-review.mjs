@@ -120,7 +120,7 @@ const SELECT_AGAIN = 'step 3-1 から、もう一度返事をする。';
 // 中身を行の並びにする。改行の種類の違いは、差分に出さない
 const toLines = (s) => { const l = s.split(/\r?\n/); if (l.at(-1) === '') l.pop(); return l; };
 
-// 直す前の行と直したあとの行を、最も少ない変更の並び(Myers の方法)で比べ、[印, 文] の並びを返す。印は「 」「-」「+」
+// 直す前の行と直したあとの行を、最も少ない変更の並び(Myers の方法)で比べ、[記号, 文] の並びを返す。記号は「 」「-」「+」
 function compare(a, b) {
   const max = a.length + b.length;
   const trace = [];

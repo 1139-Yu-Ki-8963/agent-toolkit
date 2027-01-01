@@ -161,7 +161,7 @@ function staticFacts(stage) {
 // ── 準備の検査の材料(step 2-10) ──
 // 保留にした行の ID、試しのテストのファイルとその ID、注記を空白にしたコード、prep:check を流すか、実行の結果のファイルがないか、ほかの工程の要るデータは、決まり 決まり/まとめ.sql/準備の材料.sql が決める
 const gateMaterial = (材料) => viaSql('./決まり/まとめ.sql/準備の材料.sql', '材料', 材料);
-// npm を、シェルを通さずに起動する。出力は返さず、telemetry が止まっている印と、サンドボックスが止めた印だけを返す。2 つの印は 決まり/まとめ.sql/準備の材料.sql が出力から決める
+// npm を、シェルを通さずに起動する。出力は返さず、telemetry が止まっているかと、サンドボックスが止めたことを示す文字だけを返す。2 つの値は 決まり/まとめ.sql/準備の材料.sql が出力から決める
 function npm(args) {
   const cli = path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
   const r = process.platform === 'win32' ? spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' }) : spawnSync('npm', args, { encoding: 'utf8' });

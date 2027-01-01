@@ -50,19 +50,19 @@ export function answerText(sel, base, head, tail) {
   ['食い違い', '決まりの対象'].forEach(function (kind) {
     Object.keys(sel[kind] || {}).forEach(function (k) { lines.push(kind + ' ' + k + ': ' + sel[kind][k]); });
   });
-  lines.push('確かめの印: ' + sel['確かめの印'], tail);
+  lines.push('確認用のコード: ' + sel['確かめの印'], tail);
   return lines.join('\n');
 }
 
-// 答えの文の始まりの行から終わりの行までを、版と、項目の行と、確かめの印に分ける。前後に書かれた文は読み飛ばす。
+// 答えの文の始まりの行から終わりの行までを、版と、項目の行と、確認用のコードに分ける。前後に書かれた文は読み飛ばす。
 export function parseAnswer(text) {
   // 貼るときに行末に付く CR と空白で行の一致が外れないように、行末の空白を除く
   const lines = String(text).split('\n').map((l) => l.replace(/\s+$/, ''));
   const head = lines.lastIndexOf(ANSWER_HEAD);
   const tail = head < 0 ? -1 : lines.indexOf(ANSWER_TAIL, head);
   const rows = (tail < 0 ? [] : lines.slice(head + 1, tail)).filter((line) => line !== '').map((line) => {
-    // 版と確かめの印の行は、名前と値の 2 つに分ける
-    const single = line.match(/^(版|確かめの印): (\S+)$/);
+    // 版と確認用のコードの行は、名前と値の 2 つに分ける
+    const single = line.match(/^(版|確認用のコード): (\S+)$/);
     // 項目の行は、項目の種類、番号か名前、選んだものの 3 つに分ける。選んだものは「: 」を含むので、最初の「: 」で分ける
     const item = single ? null : line.match(/^(値|部品|画面に出た見た目|文|食い違い|決まりの対象) (.+?): (.+)$/);
     return { line, single, item };
@@ -82,7 +82,7 @@ export function parseAnswer(text) {
   return out;
 }
 
-// 答えの文と決定の候補から、決定の選択の全体を作る。画面が集めた選択の確かめの印と、作った選択の確かめの印が違うときは、文が欠けたか書き換わっているので止める。
+// 答えの文と決定の候補から、決定の選択の全体を作る。画面が集めた選択の確認用のコードと、作った選択の確認用のコードが違うときは、文が欠けたか書き換わっているので止める。
 export function selectionFromAnswer(text, candidates, version) {
   const answer = parseAnswer(text);
   check('版', { 答え: escaped(answer.version), 今: typeof version === 'string' ? escaped(version) : null });

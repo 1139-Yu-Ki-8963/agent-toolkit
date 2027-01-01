@@ -61,7 +61,7 @@ test('tools/run-e2e.mjs だけを持つ一式も前の形とし、ない行は�
   assert.deepEqual([r.stdout.split('\n')[0], steps(r)], ['前の形の一式: ある', ['tools/run-e2e.mjs を lib/run-e2e.mjs に移す']]);
 });
 
-test('新しい形の一式と、e2e.config.ts のないフォルダと、目印のないフォルダは「ない」', () => {
+test('新しい形の一式と、e2e.config.ts のないフォルダと、識別用の文字のないフォルダは「ない」', () => {
   for (const files of [['e2e.config.ts', 'info/準備情報.json', '準備情報.json', 'lib/run-e2e.mjs'], ['準備情報.json', 'tools/run-e2e.mjs'], ['e2e.config.ts', 'package.json'], []]) {
     const r = run(e2e(files));
     assert.ok(r.status === 0 && r.stdout.trim() === '前の形の一式: ない\n古い名前のファイル: ない', `${files.join(' ')}\n${r.stdout}`);

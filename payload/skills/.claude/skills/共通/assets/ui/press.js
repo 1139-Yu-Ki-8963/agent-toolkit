@@ -1,4 +1,4 @@
-/* 1 つだけ選ぶボタンの組。印: 組に data-so-press、ボタンに data-so-value と aria-pressed。data-so-press に属性の名前を書くと、その属性を値として読む。選ぶと、組がイベント so:press(detail.value)を出す */
+/* 1 つだけ選ぶボタンの組。使う属性: 組に data-so-press、ボタンに data-so-value と aria-pressed。data-so-press に属性の名前を書くと、その属性を値として読む。選ぶと、組がイベント so:press(detail.value)を出す */
 (function (SO) {
   function attr(group) { return group.getAttribute('data-so-press') || 'data-so-value'; }
   function buttons(group) { return Array.prototype.slice.call(group.querySelectorAll('[' + attr(group) + ']')); }

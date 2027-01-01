@@ -58,7 +58,7 @@ test('前の版の印の lib/data.ts は、どのファイルも書かずに 6�
   fs.writeFileSync(data, old);
   let r = run(s.file, s.e2e, 'sqlite', s.list, '--yes');
   // 前の版の印を持つ lib/data.ts が出ることを確かめるため
-  assert.equal(r.status, 6, r.stderr); assert.match(r.stdout, /前の版の印: lib\/data.ts/);
+  assert.equal(r.status, 6, r.stderr); assert.match(r.stdout, /前の版が書いた行: lib\/data.ts/);
   assert.equal(fs.existsSync(path.join(s.e2e, 'e2e.config.ts')), false, 'ほかのファイルも書かない');
   const move = path.join(path.dirname(s.file), '移し方.json');
   const app = 'export function createOrder() {}\n';

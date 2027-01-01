@@ -209,7 +209,7 @@ CREATE VIEW 先の誤り(m, why) AS
     WHERE json_type(j, '$."文"') = 'array' AND CASE WHEN v.type <> 'object' THEN 1 ELSE
       ifnull(json_type(v.value, '$."番号"'), '') <> 'integer' OR ifnull(json_type(v.value, '$.text'), '') <> 'text' OR ifnull(json_type(v.value, '$."順"'), '') <> 'integer'
       OR ifnull(json_type(v.value, '$."重複元"'), '') NOT IN ('null', 'object') END;
--- 重複を見分けるための、空白、記号、句読点を除いた文字。4.5 と 45、-1 と 1、3 以上の印のように、数の意味を変える小数点、負の号、不等号は、消えない印(1 から 6 の番号の字)に替えて残す
+-- 重複を見分けるための、空白、記号、句読点を除いた文字。4.5 と 45、-1 と 1、3 以上の記号のように、数の意味を変える小数点、負の号、不等号は、消えない文字(1 から 6 の番号の字)に替えて残す
 CREATE TABLE 文(i INTEGER, c TEXT, text TEXT, weight TEXT, 見出し行 INTEGER, 表 INTEGER);
 INSERT INTO 文 SELECT v.key, v.value, v.value ->> '$.text', ifnull(v.value ->> '$.weight', ''),
   ifnull(v.value ->> '$."見出し行"', 0) NOT IN (0, ''), ifnull(v.value ->> '$."表"', 0) NOT IN (0, '')
@@ -641,13 +641,13 @@ CREATE VIEW 出す物(名前, 中身) AS SELECT '行', '[' || ifnull(group_conca
 -- ■ 引用の照合.sql
 -- 抜き出した決まりの引用のうち、ルールの文書の本文にあるものを決める。rule-examples.mjs の quoteFacts が、judgeSync で動かす
 -- 照合(中身): {原文: 本文そのまま, 本文: [記号とタグを外した本文 2 つ], 引用: [{形: 前後の空白を除いた文, 刈: 同じ文, 字: 記号とタグを外した文}]}
--- 原文、本文、刈、字は、UTF-16 の 1 単位に U+10000 を足した 1 字にしてある。本文の印 U+FFFC は U+1FFFC(131068)になる
+-- 原文、本文、刈、字は、UTF-16 の 1 単位に U+10000 を足した 1 字にしてある。本文の代わりの文字 U+FFFC は U+1FFFC(131068)になる
 -- 出す物の ある: 本文にある引用の、引用の中の順番(0 始まり)
 CREATE TABLE 要る入力(名前 TEXT);
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT '', '', '', 0 WHERE 0;
 CREATE TABLE 本 AS SELECT DISTINCT e.value AS 文 FROM ファイル, json_each(中身, '$."本文"') e WHERE 名前 = '照合';
 CREATE TABLE 引 AS SELECT e.key AS 番, e.value ->> '$."形"' AS 形, e.value ->> '$."刈"' AS 刈, e.value ->> '$."字"' AS 字 FROM ファイル, json_each(中身, '$."引用"') e WHERE 名前 = '照合';
--- 印のある本文を、1 字ずつに分ける
+-- 代わりの文字がある本文を、1 字ずつに分ける
 CREATE TABLE 本の字(本 INTEGER, 位 INTEGER, 符 INTEGER, 次 INTEGER, PRIMARY KEY (本, 位)) WITHOUT ROWID;
 INSERT INTO 本の字 SELECT 本.rowid, e.key, unicode(e.value), lead(unicode(e.value)) OVER (PARTITION BY 本.rowid ORDER BY e.key) FROM 本, json_each(分ける(本.文, '')) e WHERE instr(本.文, char(131068)) > 0;
 CREATE INDEX 本の字の符 ON 本の字(本, 符);
@@ -657,7 +657,7 @@ INSERT INTO 歩 VALUES (1), (2);
 -- 同じ字の引用は、1 回だけ調べる。本文にそのまま並んでいれば当たり
 CREATE TABLE 字(字 TEXT PRIMARY KEY, 長 INTEGER, 当 INTEGER);
 INSERT INTO 字 SELECT DISTINCT 字, length(字), EXISTS (SELECT 1 FROM 本 WHERE instr(本.文, 引.字) > 0) FROM 引 WHERE 字 <> '';
--- 印のある本文では、印が引用の 1 字か 2 字に当たる。本文の位置 i と引用の位置 k を並べて進め、引用の終わりに届く道が 1 つ見つかった時点で打ち切る(先へ進んだ道から試す。同じ位置の組は 2 度調べない)
+-- 代わりの文字がある本文では、代わりの文字が引用の 1 字か 2 字に当たる。本文の位置 i と引用の位置 k を並べて進め、引用の終わりに届く道が 1 つ見つかった時点で打ち切る(先へ進んだ道から試す。同じ位置の組は 2 度調べない)
 UPDATE 字 SET 当 = 1 WHERE NOT 当 AND EXISTS (SELECT 1 FROM 本 WHERE EXISTS (
   WITH RECURSIVE 道(i, k) AS (
     SELECT 位, 0 FROM 本の字 WHERE 本の字.本 = 本.rowid AND (符 = 131068 OR (符 = unicode(字.字) AND (字.長 = 1 OR 次 = 131068 OR 次 = unicode(substr(字.字, 2, 1)))))
@@ -691,8 +691,8 @@ CREATE VIEW 出す物(名前, 中身) AS SELECT '行', (SELECT json_group_array(
 -- ■ 決定の選択の中身.sql
 -- 目的: 決定の選択(決定の選択.json の中身)が、決定の候補と合うかを決める。値 一時 を渡したときは、一時フォルダの決まりの取り出しの結果(rules-<番号>.json)の振り分けが、選択と同じかも決める。choices.mjs の selectionFaults が呼び、find-choices.mjs、write-decisions.mjs、compose-rules.mjs が使う
 -- 使い方: judgeSync の入力に、候補(決定の候補)、選択(決定の選択)、表({振り分け: [[選べる振り分けの名前, {kind}], …], 区分: [区分の名前, …]})を中身で渡す。振り分けも比べるときは、値 一時(一時フォルダ)と 値 スキル(SKILL.md があるフォルダ)も渡す。入力 取り出し({<文書の番号>: 決まりの取り出しの結果})は、読み込み済みの結果の振り分けだけを出すときに渡す
--- 値 版(今の決定の候補の版)と 値 印(今の選択から作った確かめの印)を渡したときは、選択の版と印が同じかも決める。入力 承認(承認の記録の承認の配列)も渡したときは、版が合う最後の承認の印が、選択の印と同じかも決める
--- 問題の行: 場所は、直す文か値の名前(ないときは NULL)。理由は、外れ 1 件の文。終了は 1。版か印の外れは、直し方を「版」にして、最初に出す。承認がない外れは、終了 5。rules-<番号>.json を読めないか形に合わないときは、最初の 1 件だけを終了 2 で出し、振り分けの違いは出さない
+-- 値 版(今の決定の候補の版)と 値「印」(今の選択から作った確認用のコード)を渡したときは、選択の版と確認用のコードが同じかも決める。入力 承認(承認の記録の承認の配列)も渡したときは、版が合う最後の承認の確認用のコードが、選択の確認用のコードと同じかも決める
+-- 問題の行: 場所は、直す文か値の名前(ないときは NULL)。理由は、外れ 1 件の文。終了は 1。版か確認用のコードの外れは、直し方を「版」にして、最初に出す。承認がない外れは、終了 5。rules-<番号>.json を読めないか形に合わないときは、最初の 1 件だけを終了 2 で出し、振り分けの違いは出さない
 -- 出す物: 振り分け({<文書の番号>: {<候補の番号>: 規則 | 入れなかった決まり | 決まりでない}})
 CREATE TABLE 要る入力 AS SELECT value AS 名前 FROM json_each('["候補","選択","表"]');
 CREATE TABLE 材 AS SELECT (SELECT 中身 FROM ファイル WHERE 名前 = '候補') AS 候, (SELECT 中身 FROM ファイル WHERE 名前 = '選択') AS 選, (SELECT 中身 FROM ファイル WHERE 名前 = '表') AS 表, (SELECT 値 FROM 値 WHERE 名前 = '一時') AS 一時, (SELECT 値 FROM 値 WHERE 名前 = 'スキル') AS スキル;
@@ -733,7 +733,7 @@ CREATE TABLE 結果の振り分け AS SELECT doc, n, 種類, max(段) AS 段 FRO
   UNION ALL SELECT doc, n.value, '規則', 2 FROM 取り出し, json_each(結果, '$.規則') e, json_each(e.value, '$.番号') n) GROUP BY doc, n;
 -- 外れは、値、部品、文、決まりの対象、画面に出た見た目(候補の順、そのあと候補にない使いみち)、食い違う組、決まりの取り出しの結果の順に出す
 CREATE VIEW 外れ(段, a, b, 場所, 理由, 終了) AS
-  SELECT -1, 0, 0, NULL, '版か確かめの印が、決定の候補と合わない', 1 FROM 材, (SELECT 値 AS 版 FROM 値 WHERE 名前 = '版'), (SELECT 値 AS 印 FROM 値 WHERE 名前 = '印')
+  SELECT -1, 0, 0, NULL, '版か確認用のコードが、決定の候補と合わない', 1 FROM 材, (SELECT 値 AS 版 FROM 値 WHERE 名前 = '版'), (SELECT 値 AS 印 FROM 値 WHERE 名前 = '印')
     WHERE (選 ->> '$."版"') IS NOT 版 OR (選 ->> '$."確かめの印"') IS NOT 印
   UNION ALL SELECT 9, 0, 0, NULL, '承認の記録に、今の決定の候補と今の選択の承認がない', 5 FROM 材, (SELECT 中身 AS 承認 FROM ファイル WHERE 名前 = '承認'), (SELECT 値 AS 版 FROM 値 WHERE 名前 = '版')
     WHERE (SELECT a.value ->> '$."選択の確かめの印"' FROM json_each(承認) a WHERE a.value ->> '$."一覧"' = '決定の候補.json' AND a.value ->> '$."一覧の版"' = 版 ORDER BY a.key DESC LIMIT 1) IS NOT (選 ->> '$."確かめの印"')
@@ -762,7 +762,7 @@ CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT 場所, 理由, 
 CREATE VIEW 出す物(名前, 中身) AS SELECT '振り分け', (SELECT json_group_object(doc, json(m)) FROM (SELECT doc, json_group_object(n, 種類) AS m FROM 結果の振り分け GROUP BY doc));
 -- ■ 答えの文の外れ.sql
 -- 目的: choice-answer.mjs が、ユーザーがチャットに貼った答えの文を読み、決定の候補と合わせるときに、止まるかと止まる文を決める
--- 入力: 次のどれか 1 つ。文(始まりと終わりは行の番号で、ないときは -1。行は、始まりと終わりの間の空でない行の配列 [{版か印, 項目, 字}])、版({答え, 今})、項目({項目: [{種, 番}], 候補: {種: [番]}})、印({答え, 今})。答えの文と決定の候補から取った字は、NUL と片方だけのサロゲートを変えないように、JSON の字の中身の形で渡す
+-- 入力: 次のどれか 1 つ。文(始まりと終わりは行の番号で、ないときは -1。行は、始まりと終わりの間の空でない行の配列 [{「版か印」, 項目, 字}])、版({答え, 今})、項目({項目: [{種, 番}], 候補: {種: [番]}})、値「印」({答え, 今})。答えの文と決定の候補から取った字は、NUL と片方だけのサロゲートを変えないように、JSON の字の中身の形で渡す
 -- 問題: 外れの先頭の 1 件(終了 1)。理由は JSON の字の中身の形で、呼ぶ側が戻す
 CREATE TABLE 要る入力(名前 TEXT);
 CREATE TABLE 文 AS SELECT 中身 ->> '始まり' AS 始まり, 中身 ->> '終わり' AS 終わり, 中身 ->> '始まりの行' AS 始まりの行, 中身 ->> '終わりの行' AS 終わりの行 FROM ファイル WHERE 名前 = '文';
@@ -772,10 +772,10 @@ CREATE VIEW 外れ(段, i, 理由) AS
   SELECT 1, 0, '答えの文に、始まりの行「' || 始まりの行 || '」がない' FROM 文 WHERE 始まり < 0
   UNION ALL SELECT 2, 0, '答えの文に、終わりの行「' || 終わりの行 || '」がない(文が途中で切れている)' FROM 文 WHERE 終わり < 0
   UNION ALL SELECT 3, i, '答えの文の行「' || 字 || '」が、決めた形でない' FROM 行 WHERE 版か印 IS NULL AND NOT 項目
-  UNION ALL SELECT 4, 0, '答えの文に、「版: 」か「確かめの印: 」の行がない' FROM 文 WHERE NOT EXISTS (SELECT 1 FROM 行 WHERE 版か印 = '版') OR NOT EXISTS (SELECT 1 FROM 行 WHERE 版か印 = '確かめの印')
+  UNION ALL SELECT 4, 0, '答えの文に、「版: 」か「確認用のコード: 」の行がない' FROM 文 WHERE NOT EXISTS (SELECT 1 FROM 行 WHERE 版か印 = '版') OR NOT EXISTS (SELECT 1 FROM 行 WHERE 版か印 = '確認用のコード')
   UNION ALL SELECT 5, 0, '答えの文の版が、今の決定の候補と違う(前の画面で作った文である)' FROM ファイル WHERE 名前 = '版' AND 中身 ->> '答え' IS NOT 中身 ->> '今'
   UNION ALL SELECT 6, t.key, '答えの文の「' || (t.value ->> '種') || ' ' || (t.value ->> '番') || '」が、今の決定の候補にない' FROM ファイル f, json_each(f.中身, '$.項目') t WHERE f.名前 = '項目' AND (t.value ->> '種', t.value ->> '番') NOT IN (SELECT 種, 番 FROM 候補)
-  UNION ALL SELECT 7, 0, '答えの文の確かめの印が、書かれた選びと合わない(文が欠けたか、書き換わっている)' FROM ファイル WHERE 名前 = '印' AND 中身 ->> '答え' IS NOT 中身 ->> '今';
+  UNION ALL SELECT 7, 0, '答えの文の確認用のコードが、書かれた選びと合わない(文が欠けたか、書き換わっている)' FROM ファイル WHERE 名前 = '印' AND 中身 ->> '答え' IS NOT 中身 ->> '今';
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT NULL, 理由, NULL, 1 FROM 外れ ORDER BY 段, i LIMIT 1;
 -- ■ 組み立ての外れの文.sql
 -- 目的: compose-rules.mjs の resultProblems が、決まり 決まり/まとめ.sql/check-extracted-rules.sql が返した問題の一覧から、外れの文を受け取る
@@ -890,7 +890,7 @@ CREATE VIEW 出す物(名前, 中身) AS
   UNION ALL SELECT '画面がある', iif(在るか(値) AND 大きさ(値) <> 0, 'true', 'false') FROM 値 WHERE 名前 = '画面';
 -- ■ 選択の止まり方.sql
 -- 目的: 決定の選択の中身の外れ(決まり/まとめ.sql/決定の選択の中身.sql の問題の行)で止まるか、終了コード、止まる理由、直すところ、案内の種類を決める。find-choices.mjs と write-decisions.mjs が、read-decisions.mjs の selectionStop で使う
--- 入力: 止まり(中身は {場面, 問題: 外れの行, 道: 選択のファイル, 印: 選択の確かめの印, 版: 決定の候補の版の先頭 12 字})。場面は、中身、承認(find-choices.mjs の確かめ)、振り分け、書く中身、書く承認(write-decisions.mjs)
+-- 入力: 止まり(中身は {場面, 問題: 外れの行, 道: 選択のファイル, 「印」: 選択の確認用のコード, 版: 決定の候補の版の先頭 12 字})。場面は、中身、承認(find-choices.mjs の確かめ)、振り分け、書く中身、書く承認(write-decisions.mjs)
 -- 出す物: 止まり。外れがないときは null。あるときは {終了, 理由, 場所(直すところの配列か null), 案内(直し、頼み直し、選び直し、作り直し)}。字は、NUL と片方だけのサロゲートを変えないように、JSON の字のままつなぐ
 CREATE TABLE 要る入力 AS SELECT '止まり' AS 名前;
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT '', '', '', 0 WHERE 0;
@@ -904,11 +904,11 @@ CREATE VIEW 場所の列 AS SELECT '[' || coalesce((SELECT group_concat(v -> '$.
 CREATE VIEW 理由の列(区切り, 件) AS SELECT '。', 10 FROM 元 WHERE 場面 = '中身' UNION ALL SELECT '、', 20 FROM 元 WHERE 場面 = '振り分け';
 CREATE VIEW 並び AS SELECT group_concat(substr(v -> '$."理由"', 2, length(v -> '$."理由"') - 2), 区切り ORDER BY n) AS 字 FROM 行, 理由の列 WHERE n < 件;
 CREATE VIEW 決め(終了, 理由, 場所, 案内) AS
-  SELECT 1, '"選択のファイル ' || 道 || ' の版(決定の候補の sha256)か確かめの印が、今の決定の候補と合わない。"', 'null', '直し' FROM 元, 字 WHERE 場面 = '中身' AND EXISTS (SELECT 1 FROM 版違い)
+  SELECT 1, '"選択のファイル ' || 道 || ' の版(決定の候補の sha256)か確認用のコードが、今の決定の候補と合わない。"', 'null', '直し' FROM 元, 字 WHERE 場面 = '中身' AND EXISTS (SELECT 1 FROM 版違い)
   UNION ALL SELECT 1, '"選択の中身が合わない(' || 並び.字 || ')。"', 列, '直し' FROM 元, 並び, 場所の列 WHERE 場面 = '中身' AND NOT EXISTS (SELECT 1 FROM 版違い)
-  UNION ALL SELECT 5, '"承認の記録に、今の決定の選択(確かめの印 ' || 印 || ')の承認がない(選択が承認のあとに書き直されたか、承認の版が今の決定の候補と違う)。"', 'null', '頼み直し' FROM 元, 字 WHERE 場面 = '承認'
+  UNION ALL SELECT 5, '"承認の記録に、今の決定の選択(確認用のコード ' || 印 || ')の承認がない(選択が承認のあとに書き直されたか、承認の版が今の決定の候補と違う)。"', 'null', '頼み直し' FROM 元, 字 WHERE 場面 = '承認'
   UNION ALL SELECT 2, v -> '$."理由"', 'null', '作り直し' FROM 元, 読めない WHERE 場面 = '振り分け'
   UNION ALL SELECT 1, '"決まりの取り出しの結果の振り分けが、選択と違う(' || 並び.字 || ')。"', 列, '直し' FROM 元, 並び, 場所の列 WHERE 場面 = '振り分け' AND NOT EXISTS (SELECT 1 FROM 読めない)
-  UNION ALL SELECT 1, '"選択の版(決定の候補の sha256)か確かめの印か中身が、決定の候補と合わない。"', 列, '選び直し' FROM 元, 場所の列 WHERE 場面 = '書く中身'
-  UNION ALL SELECT 5, '"承認の記録に、今の決定の候補(版 ' || 版 || ')と今の選択(確かめの印 ' || 印 || ')の承認がない。"', 'null', '頼み直し' FROM 元, 字 WHERE 場面 = '書く承認';
+  UNION ALL SELECT 1, '"選択の版(決定の候補の sha256)か確認用のコードか中身が、決定の候補と合わない。"', 列, '選び直し' FROM 元, 場所の列 WHERE 場面 = '書く中身'
+  UNION ALL SELECT 5, '"承認の記録に、今の決定の候補(版 ' || 版 || ')と今の選択(確認用のコード ' || 印 || ')の承認がない。"', 'null', '頼み直し' FROM 元, 字 WHERE 場面 = '書く承認';
 CREATE VIEW 出す物(名前, 中身) AS SELECT '止まり', coalesce((SELECT '{"終了":' || 終了 || ',"理由":' || 理由 || ',"場所":' || 場所 || ',"案内":"' || 案内 || '"}' FROM 決め WHERE EXISTS (SELECT 1 FROM 行)), 'null');

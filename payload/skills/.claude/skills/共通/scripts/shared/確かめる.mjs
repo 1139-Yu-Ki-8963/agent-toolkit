@@ -490,7 +490,7 @@ export function register(db, base) {
   fn('親', (s) => path.dirname(String(s)));
   // Markdown の表の行のセル(「\\|」は縦線の字)
   fn('表のセル', (s) => JSON.stringify(String(s).split(/(?<!\\)\|/).slice(1, -1).map((c) => c.trim().replace(/\\\|/g, '|'))));
-  // 「*」だけをどんな字の並びにも当たる印として比べる
+  // 「*」だけをどんな字の並びにも当たる記号として比べる
   fn('型に合う', (pattern, name) => (new RegExp(`^${String(pattern).split('*').map((x) => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`).test(String(name)) ? 1 : 0));
   const split = new Map();
   const linesOf = (s) => { if (!split.has(s)) { const t = read(s); split.set(s, t === null ? null : t.split(/\r?\n/)); } return split.get(s); };

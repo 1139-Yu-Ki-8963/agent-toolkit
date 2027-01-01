@@ -27,6 +27,19 @@ test('まとめ.sql/最終出力.sql: 表の行のファイルがないと 1、�
   assert.equal(yes.status, 0, yes.stdout + yes.stderr);
 });
 
+test('まとめ.sql/最終出力.sql: 入れるツールがないスキルは、ツールのフォルダがなくても 0、入れるツールがあるスキルは 1', (t) => {
+  const d = tmp(t);
+  const f = (name, kind) => {
+    const md = put(d, `${name}.md`, `# x\n\n### 最終出力\n\n| 名前 | 種類 | 見分け | 0 件可 |\n|---|---|---|---|\n| ツールのフォルダ | フォルダ | \`<ツールのフォルダのパス>/\` | いいえ |\n\n## 前提ツール\n\n| ツール | 区分 |\n|---|---|\n| node | ${kind} |\n`);
+    return cli('まとめ.sql/最終出力.sql', `skill:=${md}`, `作業:=${d}`, `埋:ツールのフォルダのパス:=${path.join(d, '.tools')}`);
+  };
+  const none = f('a', '前提');
+  assert.equal(none.status, 0, none.stdout + none.stderr);
+  const some = f('b', 'スキルごとのツール');
+  assert.equal(some.status, 1, some.stderr);
+  assert.match(some.stdout, /\.tools に当たるものがない/);
+});
+
 test('まとめ.sql/道具の版.sql: 前提のコマンドがない道具と、版が違う道具を「問題」にする', () => {
   const db = new DatabaseSync(':memory:');
   db.exec('CREATE TABLE 道具(順, 名前, 区分, コマンド, 要る版, 見つかった版); CREATE TABLE 道具のファイル(順, 在る); CREATE TABLE ブラウザ(順, 本体, 画面なし)');

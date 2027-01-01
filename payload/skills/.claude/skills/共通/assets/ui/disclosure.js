@@ -1,4 +1,4 @@
-/* 行や見出しを押して、続きを開閉する。印: 押す要素に data-so-disclosure と aria-controls(開く要素の id)と aria-expanded。中のリンクを押したときは開閉しない */
+/* 行や見出しを押して、続きを開閉する。使う属性: 押す要素に data-so-disclosure と aria-controls(開く要素の id)と aria-expanded。中のリンクを押したときは開閉しない */
 (function (SO) {
   function set(el, open) {
     var body = document.getElementById(el.getAttribute('aria-controls'));

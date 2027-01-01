@@ -37,7 +37,7 @@ CREATE VIEW 章の名 AS SELECT p.*, x.パス AS 道 FROM 位置 p JOIN ファ�
 INSERT INTO 誤り SELECT o*100+1, 道||' が、章「'||name||'」を持たない' FROM 章の名 WHERE at IS NULL;
 INSERT INTO 誤り SELECT o*100+2, 道||' の章「'||name||'」の表の見出しが、名前のある '||cols||' 列でない' FROM 章の名 WHERE f='観点表' AND at IS NOT NULL AND (json_array_length(head)<>cols OR EXISTS (SELECT 1 FROM json_each(head) WHERE value=''));
 INSERT INTO 誤り SELECT o*100+3+k.key*0.1, 道||' の章「'||name||'」の表の '||(k.key+1)||' 列目の見出しが「'||k.value||'」でない' FROM 章の名 p, json_each(p.fixed) k WHERE p.f='観点表' AND at IS NOT NULL AND k.value IS NOT NULL AND coalesce(json_extract(p.head,'$['||k.key||']'),'')<>k.value;
-INSERT INTO 誤り SELECT o*100+2, 道||' の章「'||name||'」の表の見出しが、「種類、印、範囲と確かめること」の 3 列でない' FROM 章の名 WHERE f='種類' AND at IS NOT NULL AND coalesce((SELECT group_concat(value,'|' ORDER BY key) FROM json_each(head)),'')<>'種類|印|範囲と確かめること';
+INSERT INTO 誤り SELECT o*100+2, 道||' の章「'||name||'」の表の見出しが、「種類、記号、範囲と確かめること」の 3 列でない' FROM 章の名 WHERE f='種類' AND at IS NOT NULL AND coalesce((SELECT group_concat(value,'|' ORDER BY key) FROM json_each(head)),'')<>'種類|記号|範囲と確かめること';
 INSERT INTO 誤り SELECT r.o*100+4+r.k*0.00001, x.パス||' の章「'||r.name||'」の行「'||trim(r.t)||'」が、値のある '||(CASE WHEN r.f='観点表' THEN r.n ELSE 3 END)||' 個のセルを持たない' FROM 表行 r JOIN ファイル x ON x.名=r.f
  WHERE json_array_length(r.cells)<>(CASE WHEN r.f='観点表' THEN r.n ELSE 3 END) OR EXISTS (SELECT 1 FROM json_each(r.cells) WHERE value='');
 INSERT INTO 誤り SELECT o*100+5, 道||' の章「'||name||'」の表が、行を持たない' FROM 章の名 p WHERE at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM 表行 r WHERE r.o=p.o);

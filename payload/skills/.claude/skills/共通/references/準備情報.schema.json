@@ -534,7 +534,7 @@
                 },
                 "marker": {
                   "type": "object",
-                  "title": "目印",
+                  "title": "識別用の文字",
                   "required": [
                     "value",
                     "evidence"

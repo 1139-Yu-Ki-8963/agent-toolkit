@@ -98,7 +98,7 @@ export function migrateSelection(json) {
   return items.every((x) => isObject(x) && !('識別' in x)) ? addSelectionIds(out) : out;
 }
 
-// 決定の選択の値、部品、画面に出た見た目の 1 件ごとに、中身から作る番号(欄 識別)と、並びの順の通し番号(欄 番号)を付ける。確かめの印は、この 2 つの欄を除いた中身から作る。
+// 決定の選択の値、部品、画面に出た見た目の 1 件ごとに、中身から作る番号(欄 識別)と、並びの順の通し番号(欄 番号)を付ける。確認用のコードは、この 2 つの欄を除いた中身から作る。
 export function addSelectionIds(sel) {
   const add = (list, prefix, letter, materialsOf) => list.map((x, i) => { const { 識別: _old, 番号: _no, ...rest } = x; return { 識別: makeId(prefix, materialsOf(x)), 番号: `${letter}${String(i + 1).padStart(3, '0')}`, ...rest }; });
   return {

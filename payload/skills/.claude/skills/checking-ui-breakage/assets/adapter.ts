@@ -7,7 +7,7 @@ export type Ctx = { app: any; browser: any; mark: string; rows: Row[]; kit: any 
 // 画面を開いた直後に呼ぶ。
 export async function afterOpen(ctx: Ctx): Promise<void> {}
 
-// 目印の行に絞り込む所で呼ぶ。真偽を返すと、共通の部品の絞り込みの代わりになる。
+// 識別用の文字を持つ行に絞り込む所で呼ぶ。真偽を返すと、共通の部品の絞り込みの代わりになる。
 export async function narrow(ctx: Ctx): Promise<boolean | undefined> { return undefined; }
 
 // 行が出るのを待つところで呼ぶ。真偽を返すと、共通の部品の待ちの代わりになる。

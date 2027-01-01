@@ -6,8 +6,8 @@ import { test } from './fixtures.ts';
 
 const TABLE = '<確かめに使う表>';
 const COLUMN = '<確かめに使う文字の列>';
-// 表のほかの必須の列に入れる値を、行ごとに作る。目印の行だけで使う、ほかの画面の既定を動かさない値にする。
-// 一意の索引を持つ必須の列は、目印 head と行の番号 n から、行ごとに違う値にする(1 回に 2 行以上を追加するため)。
+// 表のほかの必須の列に入れる値を、行ごとに作る。識別用の文字を持つ行だけで使う、ほかの画面の既定を動かさない値にする。
+// 一意の索引を持つ必須の列は、識別用の文字 head と行の番号 n から、行ごとに違う値にする(1 回に 2 行以上を追加するため)。
 const required = (head: string, n: number | string): Record<string, string | number> => ({ /* '<必須の列>': <値>, '<一意の索引を持つ必須の列>': `${head}${n}` */ });
 const REQUIRED_COLUMNS = Object.keys(required('', 0));
 // 極端な値。長い文字(1 万字)、絵文字、引用符 ' と "、改行。
@@ -55,7 +55,7 @@ describe('[準備] テスト用の DB の操作', { tags: ['prep'] }, () => {
     expect(await db.countWhere(TABLE)).toEqual(before);
   });
 
-  test('削除: 目印を持つ行だけを消し、件数が前と同じに戻る', async ({ services }) => {
+  test('削除: 識別用の文字を持つ行だけを消し、件数が前と同じに戻る', async ({ services }) => {
     const db = services.<DB のサービス>;
     const head = mark('CRUD-4');
     const before = await db.countWhere(TABLE);
