@@ -523,7 +523,7 @@ Object.keys(sceneConf).filter((n) => !allGoals.some((g) => g.name === n)).forEac
 // 目的の動画: scripts/goal-videos.json にある目的は、モーダルの絵の枠に、絵の代わりに動画の静止画を出す
 const videoConf = JSON.parse(fs.readFileSync(process.env.GOAL_VIDEOS_FILE || new URL("./goal-videos.json", import.meta.url), "utf8")).videos;
 Object.entries(videoConf).forEach(([n, v]) => {
-  if (!allGoals.some((g) => g.name === n)) errors.push(`goal-videos.json の「${n}」という目的が、目的.json にありません。`);
+  if (!allGoals.some((g) => g.name === n) && !facets.tools.some((x) => x.name === n)) errors.push(`goal-videos.json の「${n}」という目的が、目的.json にも外部ツール.json にもありません。`);
   [v.video, v.poster].filter((f) => !fs.existsSync(path.join(payload, f))).forEach((f) => errors.push(`goal-videos.json の「${n}」のファイル ${f} が、payload にありません。`));
 });
 const symbols = [];
@@ -566,6 +566,7 @@ a{color:var(--ac)}
 .mark-builtin{background:var(--builtin-bg);color:var(--builtin-fg)}
 .mark-official{background:var(--official-bg);color:var(--official-fg)}
 .mark-external{background:var(--external-bg);color:var(--external-fg)}
+.mark-adopted{background:#1B2A41;color:#FFFFFF}
 .mark-planned{background:var(--planned-bg);color:var(--planned-fg)}
 .entry{display:flex;flex-wrap:wrap;gap:8px}
 .sw{min-height:44px;padding:0 20px;font:inherit;font-size:15px;font-weight:700;color:var(--ink);background:#FFFFFF;border:1px solid var(--edge);border-radius:10px;cursor:pointer}
@@ -762,7 +763,7 @@ h2{margin:0;font-size:20px;line-height:1.4}
 .lg-th,.gp-big{display:flex;flex:none;flex-direction:column;align-items:center;gap:6px;width:280px;padding:0;font:inherit;background:none;border:0;cursor:zoom-in}
 .pf{display:block;width:100%;height:160px;overflow:hidden;background:#FFFFFF;border:1px solid var(--line);border-radius:10px}
 .pf svg{display:block;width:100%;height:100%}
-.gp-big .pf.vd{position:relative}.pf.vd img{display:block;width:100%;height:100%;object-fit:cover}.pf.vd .play{position:absolute;left:50%;bottom:6px;width:40px;height:40px;margin-left:-20px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#1B2A41}.pf.vd .play svg{width:18px;height:18px}
+.pf.vd{position:relative}.pf.vd img{display:block;width:100%;height:100%;object-fit:cover}.pf.vd .play{position:absolute;left:50%;bottom:6px;width:40px;height:40px;margin-left:-20px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#1B2A41}.pf.vd .play svg{width:18px;height:18px}
 #big-body{width:100%}.gp-box:has(video){width:min(960px,100%,calc((100dvh - 120px)*16/9))}.gp-box video{display:block;width:100%;aspect-ratio:16/9;background:#111827}
 .zl{display:flex;align-items:center;gap:4px;font-size:12px;font-weight:700;line-height:1.6;color:#1D4ED8}
 .lg-row mark{background:#FDE68A;color:inherit;border-radius:2px}
@@ -1012,7 +1013,8 @@ body.picking .main{padding-bottom:140px!important}
 .g-os button{min-height:44px;padding:0 20px;font:inherit;font-size:14px;color:var(--ink);background:none;border:0;border-radius:8px;cursor:pointer}
 .g-os button[aria-pressed="true"]{font-weight:700;color:#FFFFFF;background:#1B2A41}
 .g-cmd{display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;background:#FFFFFF;border-radius:10px}
-.g-cmd code{flex:1;min-width:0;font-size:13px;line-height:1.7;overflow-wrap:anywhere}
+.g-cmd code{flex:1;min-width:0;font-size:13px;line-height:1.7;overflow-wrap:anywhere;white-space:pre-wrap}
+.g-card .g-wh{margin-top:4px;font-size:15px}.g-warn{margin:0;padding-left:20px;list-style:disc;font-size:14px;line-height:1.8;overflow-wrap:anywhere}.gp-rel.one{grid-template-columns:minmax(0,1fr)}.gp-rel .v-note{margin:10px 0 0;font-size:13px;line-height:1.7;color:var(--sub)}
 @media (max-width:560px){.dh #save{display:none}.save-end{display:flex}.getbar{gap:12px;padding:12px 16px}.gb-i,.getbar p span{display:none}.get{margin:0 16px 24px}.g-card{padding:20px 16px}.g-cmd{flex-direction:column;align-items:stretch;padding:12px}.gbtn{padding:0 14px}}
 html[data-export] .save-end{display:none}
 @media (max-width:560px){.dh{padding:20px 16px 16px}.made{padding:16px 16px 0}.gp-head{padding:12px 16px 0}.accs{padding:16px}.acc-b{padding:4px 10px 12px}.ocs{padding-left:0}.ov{padding:12px}}
@@ -1355,7 +1357,7 @@ function bigHint() { var b = document.getElementById("big-body"); document.getEl
 function openBig(g, from, movie) {
   bigBack = from;
   var body = document.getElementById("big-body"); body.textContent = ""; body.appendChild(movie || picEl(g));
-  document.querySelector(".gp-box").setAttribute("aria-label", movie ? "セットの動画" : "セットの絵");
+  document.querySelector(".gp-box").setAttribute("aria-label", movie ? g.name + "の動画" : "セットの絵");
   // 後ろに隠れる側(一覧か詳細)を操作できなくする
   bigUnder = document.querySelector(document.getElementById("ov").hidden ? ".wrap" : ".dlg");
   bigUnder.inert = true;
@@ -1399,6 +1401,12 @@ function goalRow(hit, q) {
     zoomBody(th, g);
     (function (btn) { btn.addEventListener("click", function (e) { e.stopPropagation(); openBig(g, btn); }); })(th);
     b.appendChild(th);
+  }
+  // 外部ツールは絵を持たないので、動画の静止画を同じ枠に出す
+  else if (g.ext && g.video) {
+    var vb = el("button", "lg-th"); vb.type = "button"; vb.setAttribute("aria-haspopup", "dialog"); vb.setAttribute("aria-label", g.name + "の動画を開く(" + g.video.seconds + " 秒)");
+    videoBody(vb, g); vb.addEventListener("click", function (e) { e.stopPropagation(); playTool(g, vb); });
+    b.appendChild(vb);
   }
   // 名前と一言は、選んでコピーできる文字にする。文字を選び終えたときの押下では、開かない
   (function (row, btn) { row.addEventListener("click", function (e) { var sl = window.getSelection(); if (e.detail && sl && !sl.isCollapsed && row.contains(sl.anchorNode)) return; lastCard = btn; if (g.ext) openTool(di, gi); else open(di, gi); }); })(b, tx);

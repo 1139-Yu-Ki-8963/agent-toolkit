@@ -57,8 +57,19 @@ for (const k of ["url", "author", "checkedAt", "observedVersion", "license", "li
 for (const [k, p] of [["maturity", /成熟度の「undefined」/], ["adoption", /採用の「undefined」/], ["acquisition", /入手方法 acquisition がありません/], ["origin", /出自の「undefined」/], ["parts", /部品 parts がありません/]]) stops(`外部ツールの ${k} の欠落を止める`, ({ tool }) => { delete tool("mutator")[k]; }, p);
 stops("未来の確認日を止める", ({ tool }) => { tool("mutator").source.checkedAt = "2027-02-01"; }, /未来の日付です/);
 stops("https でない出典を止める", ({ tool }) => { tool("mutator").source.url = "javascript:alert(1)"; }, /https:\/\/ で始まる URL ではありません/);
-stops("候補の導入コマンドを止める", ({ tool }) => { tool("mutator").install = "npm i x"; }, /導入コマンド install を書けません/);
-stops("候補の固定する版を止める", ({ tool }) => { tool("mutator").pinnedVersion = "1.0.0"; }, /固定する版 pinnedVersion を書けません/);
+stops("候補の導入の案内を止める", ({ tool }) => { tool("mutator").adoption = "candidate"; }, /導入の案内 install を書けません/);
+stops("候補の固定する版を止める", ({ tool }) => { tool("mutator").adoption = "candidate"; }, /固定する版 pinnedVersion を書けません/);
+test("候補は、案内と版がなければ通る", () => { assert.deepEqual(run(({ tool }) => { const t = tool("mutator"); t.adoption = "candidate"; delete t.install; delete t.pinnedVersion; }).errors, []); });
+stops("採用済みで、固定する版がない物を止める", ({ tool }) => { delete tool("mutator").pinnedVersion; }, /固定する版 pinnedVersion「undefined」/);
+stops("採用済みで、版の範囲を書いた物を止める", ({ tool }) => { tool("mutator").pinnedVersion = "^0.5.15"; }, /1 つの版ではありません/);
+stops("固定する版と確かめた版の違いを止める", ({ tool }) => { tool("mutator").source.observedVersion = "0.6.0"; }, /確かめた版 0.6.0 と違います/);
+stops("採用済みで、導入の案内がない物を止める", ({ tool }) => { delete tool("mutator").install; }, /手順 steps がない/);
+stops("確かめた記録がない案内を止める", ({ tool }) => { delete tool("mutator").install.checked; }, /checked/);
+stops("安定版でないのに注意がない案内を止める", ({ tool }) => { delete tool("tanstack-oracles").install.cautions; }, /注意 cautions がありません/);
+stops("版のない導入のコマンドを止める", ({ tool }) => { tool("mutator").install.steps[0].commands = ["npm install @mizchi/mutator@0.5.15 vitest"]; }, /「vitest」に、固定する版がありません/);
+stops("別の版の導入のコマンドを止める", ({ tool }) => { tool("mutator").install.steps[0].commands = ["npm install @mizchi/mutator@0.5.14"]; }, /@mizchi\/mutator@0.5.15 がありません/);
+stops("--no のない npx を止める", ({ tool }) => { tool("mutator").install.steps[1].commands = ["npx mutator"]; }, /npx --no -- と書いてください/);
+stops("使わないと決めた入手先を止める", ({ tool }) => { tool("mutator").install.steps[1].commands = ["npx --no -- skills add https://skills.sh/x"]; }, /使えないコマンド/);
 stops("2 つの語を指す別名を止める", ({ vocab }) => { FS.axis(vocab, "methods").terms[0].aliases.push("ＭＢＴ"); }, /2 つの語を指しています/);
 stops("1 文字の別名を止める", ({ vocab }) => { FS.axis(vocab, "methods").terms[0].aliases.push("P"); }, /1 文字です/);
 stops("語彙と重なる、物の別名を止める", ({ tool }) => { tool("mutator").aliases.push("変異テスト"); }, /と重なっています/);
@@ -74,7 +85,7 @@ test("確かめ直しの期限を過ぎた外部ツールは、止めずに知�
 const html = fs.readFileSync(path.join(root, "payload/スキルと規約の一覧.html"), "utf8");
 const embedded = (id) => JSON.parse(html.match(new RegExp(`<script type="application/json" id="${id}">(.*?)</script>`, "s"))[1]);
 const V = embedded("vocab");
-const all = embedded("data").flatMap((d) => d.goals.map((g) => ({ name: g.name, id: g.id, label: g.label, line: g.line, target: d.name, words: [...g.steps.filter((s) => s.s).flatMap((s) => [s.ja, s.s]), ...g.rules.flatMap((r) => [r.ja, r.name])], c: g.c })));
+const all = embedded("data").flatMap((d) => d.goals.map((g) => ({ name: g.name, id: g.id, label: g.label, line: g.line, target: d.name, words: [...g.steps.filter((s) => s.s).flatMap((s) => [s.ja, s.s]), ...g.rules.flatMap((r) => [r.ja, r.name])], c: g.c, video: g.video })));
 const ids = (list) => list.map((h) => h.g.id);
 const find = (f) => { const r = FS.run(all, { f }, V); return { hits: ids(r.hits), unknown: ids(r.unknown) }; };
 const words = (q) => ids(FS.run(all, { q }, V).hits);
@@ -118,4 +129,4 @@ test("URL に書いて読むと、同じ条件に戻り、知らない値は捨�
   assert.deepEqual(FS.fromQuery(FS.toQuery(s, V), V, ["テスト"]), { state: s, bad: [] });
   assert.deepEqual(FS.fromQuery("?lang=cobol&cat=なし", V, ["テスト"]).bad, ["なし", "cobol"]);
 });
-test("未承認の候補の HTML に、導入コマンドが出ない", () => { assert.doesNotMatch(JSON.stringify(all.filter((g) => g.c.kind === "tool")), /npm (i|install)|pnpm|npx/); });
+test("採用済みの外部ツールは、固定した版の案内と動画を持つ", () => { all.filter((g) => g.c.kind === "tool").forEach((g) => { assert.equal(g.c.adoption, "adopted"); assert.match(JSON.stringify(g.c.install), new RegExp("@" + g.c.pinnedVersion.replaceAll(".", "\\."))); assert.ok(g.video && g.video.seconds > 0, g.name); }); });

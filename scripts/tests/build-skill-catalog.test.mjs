@@ -334,7 +334,7 @@ test("goal-videos.json の、ない目的の名前と、payload にないファ�
   const r = spawnSync(process.execPath, [script, "--check"], { env: { ...process.env, GOAL_VIDEOS_FILE: file }, encoding: "utf8" });
   fs.rmSync(dir, { recursive: true, force: true });
   assert.equal(r.status, 1);
-  assert.match(r.stdout + r.stderr, /「ない目的」という目的が、目的\.json にありません/);
+  assert.match(r.stdout + r.stderr, /「ない目的」という目的が、目的\.json にも外部ツール\.json にもありません/);
   assert.match(r.stdout + r.stderr, /ない動画\.mp4 が、payload にありません/);
 });
 

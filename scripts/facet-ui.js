@@ -158,6 +158,7 @@ function toolMarks(g) {
   if (g.c.adoption !== "adopted") a.push([termName("adoption", g.c.adoption), "mark-wait"]);
   if (FS.isStale(g.c, V, Date.now())) a.push(["要再確認", "mark-wait"]);
   if (g.c.maturity === "preview" || g.c.maturity === "experimental") a.push([termName("maturity", g.c.maturity), "mark-planned"]);
+  if (g.c.adoption === "adopted") a.push([termName("adoption", "adopted"), "mark-adopted"]);
   a.push([termName("origin", g.c.origin), "mark-external"]);
   return a.slice(0, 3).map(function (m) { return el("span", "mk " + m[1], m[0]); });
 }
@@ -186,7 +187,30 @@ function classSection(g, target) {
 }
 function linkTo(url) { var a = el("a", null, url); a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer"; return a; }
 var PART = { "package": "パッケージ", cli: "コマンド", skill: "付属 skill", action: "GitHub Action" };
-// 外部ツールの詳細。採用済みでない物には、導入コマンドの代わりに、未承認の注意を出す
+// 外部ツールの入れ方。コマンドは、固定した版だけを書く。動画を見ながら読めるように、スマホでも手順を出す
+function toolInstall(g) {
+  var c = g.c, x = c.install, sec = el("section", "get"), head = el("div", "get-h"), h = el("h3", null, g.name + " の入れ方と使い方"), card = el("section", "g-card"), ol = el("ol");
+  h.id = "get-h"; h.tabIndex = -1; sec.setAttribute("aria-labelledby", "get-h"); head.appendChild(h);
+  head.appendChild(el("p", null, "固定する版は " + c.pinnedVersion + " です。" + x.checked.text + "(" + x.checked.at + ")"));
+  sec.appendChild(head);
+  card.appendChild(el("p", null, "先に要るもの: " + x.needs));
+  if (x.cautions) { card.appendChild(el("h4", "g-wh", "注意")); var ul = el("ul", "g-warn"); x.cautions.forEach(function (t) { ul.appendChild(el("li", null, t)); }); card.appendChild(ul); }
+  x.steps.forEach(function (s, i) { ol.appendChild(getStep(i + 1, s.title, [s.text || ""].filter(Boolean).concat((s.commands || []).map(codeLine)))); });
+  card.appendChild(ol); card.appendChild(el("p", null, "やめるとき")); card.appendChild(codeLine(x.remove));
+  sec.appendChild(card); return sec;
+}
+// 外部ツールの詳細の上の部分: 動画と、中身の一覧
+function toolTop(g) {
+  var box = el("div", "gp-head"), top = el("div", "gp-top"), rel = el("div"), big = el("button", "gp-big"), ul = el("ul");
+  big.type = "button"; big.setAttribute("aria-label", g.name + "の動画を開く(" + g.video.seconds + " 秒)"); videoBody(big, g);
+  big.addEventListener("click", function () { playTool(g, big); });
+  rel.className = "gp-rel one"; rel.appendChild(el("div")).appendChild(el("h3", null, "中身")); rel.firstChild.appendChild(ul);
+  g.c.parts.forEach(function (p) { var li = el("li"); li.appendChild(el("span", "kt " + (p.kind === "skill" ? "kind-skill" : "kind-rule"), PART[p.kind])); li.appendChild(el("code", "mono", p.id)); ul.appendChild(li); });
+  if (g.video.note) rel.firstChild.appendChild(el("p", "v-note", g.video.note));
+  top.appendChild(big); top.appendChild(rel); box.appendChild(top); return box;
+}
+function playTool(g, from) { var movie = videoEl(g); openBig(g, from, movie); movie.play().catch(function () {}); }
+// 外部ツールの詳細。採用済みの物には入れ方を、採用済みでない物には未承認の注意を出す
 function openTool(di, gi) {
   var g = D[di].goals[gi], c = g.c, s = c.source, body = document.getElementById("d-body");
   closePreview(); curGoal = null; document.getElementById("save").hidden = true; setBar(null); setMulti(0, 0, null);
@@ -196,16 +220,18 @@ function openTool(di, gi) {
   body.textContent = "";
   var note = el("div", "tool-note"), marks = el("div", "lg-tags"); toolMarks(g).forEach(function (m) { marks.appendChild(m); }); note.appendChild(marks);
   if (c.adoption !== "adopted") note.appendChild(el("p", null, c.adoption === "candidate" ? "採用は未承認です。版と導入手順は決まっていません。" : "使わないと決めたツールです。"));
-  else if (c.install) note.appendChild(el("p", "mono", c.install + (c.pinnedVersion ? "(固定する版 " + c.pinnedVersion + ")" : "")));
+  else note.appendChild(el("p", null, "使うと決めたツールです。固定する版は " + c.pinnedVersion + " です。"));
+  if (g.video) body.appendChild(toolTop(g));
   body.appendChild(note);
+  if (c.adoption === "adopted" && c.install) body.appendChild(toolInstall(g));
   var sec = classSection(g, D[di].name); body.appendChild(sec);
   var src = el("section", "cls"), dl = el("dl"); src.appendChild(el("h3", null, "出典"));
   dlRow(dl, "配布元", "").appendChild(linkTo(s.url));
   if (s.docs) dlRow(dl, "説明", "").appendChild(linkTo(s.docs));
   dlRow(dl, "作者", s.author);
-  dlRow(dl, "中身", c.parts.map(function (p) { return PART[p.kind] + " " + p.id; }).join("、"));
+  if (!g.video) dlRow(dl, "中身", c.parts.map(function (p) { return PART[p.kind] + " " + p.id; }).join("、"));
   dlRow(dl, "確かめた日", s.checkedAt + (FS.isStale(c, V, Date.now()) ? "(期限切れ。要再確認)" : ""));
-  dlRow(dl, "確かめた版", s.observedVersion === "unknown" ? "不明" : s.observedVersion + "(確かめたときの版で、勧める版ではない)", c.evidence && c.evidence.source);
+  dlRow(dl, "確かめた版", s.observedVersion === "unknown" ? "不明" : s.observedVersion + (c.pinnedVersion ? "" : "(確かめたときの版で、勧める版ではない)"), c.evidence && c.evidence.source);
   dlRow(dl, "ライセンス", s.license + "(" + s.licenseChecked + " に確認) ").appendChild(linkTo(s.licenseUrl));
   src.appendChild(dl); body.appendChild(src);
   document.getElementById("ov").hidden = false; body.scrollTop = 0;

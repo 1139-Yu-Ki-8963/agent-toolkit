@@ -12,6 +12,9 @@ const DERIVED = ["origin", "acquisition", "parts", "skillCount", "ruleCount", "c
 const FACET_KEYS = ["subcategory", "placement", "kind", "publication", "adoption", "maturity", ...STATED, "targets", "judgement", "tools", "runtimes", "agents", "prerequisites", "relations", "evidence", "aliases", "tags"];
 const TOOL_KEYS = ["id", "name", "line", "target", "origin", "acquisition", "parts", "source", "install", "pinnedVersion", ...FACET_KEYS];
 const SOURCE_KEYS = ["url", "docs", "author", "checkedAt", "observedVersion", "license", "licenseUrl", "licenseChecked"];
+const INSTALL_KEYS = ["checked", "needs", "cautions", "steps", "remove"];
+// 導入の案内の確かめ方: documented は公式の説明から書いただけ、executed は実際に動かした
+const CHECKED = ["documented", "executed"];
 const GOAL_KEYS = ["id", "name", "line", "target", "stage", "folder", "flow", "after", "rules", "separate", "finals", "facets"];
 
 const axisOf = (vocab, key) => vocab.axes.find((a) => a.key === key) || { terms: [] };
@@ -47,6 +50,27 @@ export function checkVocab(vocab) {
   (vocab.related || []).forEach((r) => r.terms.filter((id) => !all.includes(id)).forEach((id) => at(`related の語 ${id} がありません。`)));
   axisOf(vocab, "methods").terms.filter((m) => m.view && !termOf(axisOf(vocab, "testViews").terms, m.view)).forEach((m) => at(`methods の ${m.id} の視点 view「${m.view}」がありません。`));
   return { errors, words };
+}
+
+// 採用済みの外部ツールの、固定する版と導入の案内の確かめ。版を書かない導入、確かめずに外から落として動かす形、使わないと決めた入手先を止める
+function checkInstall(x, at, today) {
+  const g = x.install || {}, pin = x.pinnedVersion, steps = g.steps || [];
+  if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(pin || "")) { at(`採用済みですが、固定する版 pinnedVersion「${pin}」が、1 つの版ではありません。`); return; }
+  if (pin !== x.source?.observedVersion) at(`固定する版 ${pin} が、確かめた版 ${x.source?.observedVersion} と違います。版を上げるときは、出典を確かめ直してください。`);
+  Object.keys(g).filter((k) => !INSTALL_KEYS.includes(k)).forEach((k) => at(`導入の案内 install に、知らない項目「${k}」があります。`));
+  for (const k of ["needs", "remove"]) if (!TEXT(g[k])) at(`導入の案内の ${k} がありません。`);
+  if (!steps.length || steps.some((s) => !TEXT(s.title) || !(TEXT(s.text) || s.commands?.length))) at("導入の案内の手順 steps がないか、題名か中身がない手順があります。");
+  const c = g.checked || {};
+  if (!CHECKED.includes(c.state) || !TEXT(c.text) || !DATE.test(c.at || "") || c.at > today) at("導入の案内を確かめた記録 checked(state、at、text)がないか、形が違います。");
+  if (x.maturity !== "stable" && !(g.cautions || []).length) at("安定版と確かめていないのに、導入の案内に注意 cautions がありません。");
+  const lines = steps.flatMap((s) => s.commands || []), pkgs = (x.parts || []).filter((p) => p.kind === "package").map((p) => p.id);
+  for (const l of lines) {
+    if (/skills\.sh|npx skills\b|\b(curl|wget)\b|@latest\b/.test(l)) at(`導入の案内に、使えないコマンド「${l}」があります。`);
+    const add = l.match(/^(?:npm (?:install|i)|pnpm add|yarn add) (.+)$/);
+    if (add) add[1].split(" ").filter((w) => w && !w.startsWith("-") && !/.@\d+\.\d+\.\d+[^ ]*$/.test(w)).forEach((w) => at(`導入のコマンドの「${w}」に、固定する版がありません。`));
+    if (/^npx /.test(l) && !/^npx --no -- /.test(l)) at(`「${l}」は、入れた版がないときに別の版を落とします。npx --no -- と書いてください。`);
+  }
+  pkgs.filter((p) => !lines.some((l) => l.split(" ").includes(`${p}@${pin}`))).forEach((p) => at(`導入のコマンドに ${p}@${pin} がありません。`));
 }
 
 // 1 件の分類の確かめ。x は目的の facets か、外部ツール.json の 1 件
@@ -123,7 +147,8 @@ function checkOne(x, { at, vocab, words, target, external, ids, id, today }) {
   (x.acquisition || []).forEach((v) => inVocab(axisOf(vocab, "acquisition").terms, v, "入手方法"));
   if (!(x.parts || []).length) at("部品 parts がありません。");
   (x.parts || []).forEach((p) => { if (!["package", "cli", "skill", "action"].includes(p.kind) || !TEXT(p.id)) at(`部品 ${JSON.stringify(p)} の形が違います。`); });
-  if (x.adoption !== "adopted") ["install", "pinnedVersion"].filter((k) => x[k] !== undefined).forEach((k) => at(`採用済みでないので、${k === "install" ? "導入コマンド install" : "固定する版 pinnedVersion"} を書けません。`));
+  if (x.adoption !== "adopted") ["install", "pinnedVersion"].filter((k) => x[k] !== undefined).forEach((k) => at(`採用済みでないので、${k === "install" ? "導入の案内 install" : "固定する版 pinnedVersion"} を書けません。`));
+  else if (listed) checkInstall(x, at, today);
   const s = x.source || {};
   Object.keys(s).filter((k) => !SOURCE_KEYS.includes(k)).forEach((k) => at(`出典 source に、知らない項目「${k}」があります。`));
   SOURCE_KEYS.filter((k) => k !== "docs" && !TEXT(s[k])).forEach((k) => at(`出典の ${k} がありません。`));

@@ -1,5 +1,5 @@
 {
-  "note": "目的の流れのモーダルで再生する動画。video と poster は payload からの相対パス、seconds は動画の長さ(秒)",
+  "note": "目的と外部ツールのモーダルで再生する動画。video と poster は payload からの相対パス、seconds は動画の長さ(秒)。note は、外部ツールの動画の下に出す説明",
   "videos": {
     "画面を悪いデータで壊して、崩れを見る": {
       "video": "videos/checking-ui-breakage.mp4",
@@ -35,6 +35,24 @@
       "video": "videos/reconciling-ui-screenshots.mp4",
       "poster": "videos/reconciling-ui-screenshots.png",
       "seconds": 42
+    },
+    "TanStack Oracles": {
+      "video": "videos/tanstack-oracles.mp4",
+      "poster": "videos/tanstack-oracles.png",
+      "seconds": 41,
+      "note": "使い方の流れを、実行結果をもとにした図と、本物の出力の抜粋で見せます。画面の録画ではありません。音はありません。"
+    },
+    "TLA-ts": {
+      "video": "videos/tla-ts.mp4",
+      "poster": "videos/tla-ts.png",
+      "seconds": 40,
+      "note": "使い方の流れを、実行結果をもとにした図と、本物の出力の抜粋で見せます。画面の録画ではありません。音はありません。"
+    },
+    "mutator": {
+      "video": "videos/mutator.mp4",
+      "poster": "videos/mutator.png",
+      "seconds": 42,
+      "note": "使い方の流れを、実行結果をもとにした図と、本物の出力の抜粋で見せます。画面の録画ではありません。音はありません。"
     }
   }
 }
