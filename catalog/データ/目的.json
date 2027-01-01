@@ -75,6 +75,7 @@
   ],
   "goals": [
     {
+      "id": "design-doc-check",
       "name": "設計書を AI に渡せるか確かめる",
       "line": "設計書が AI に推測させずに実装まで進めさせられるかと、基本設計が詳細設計に引き継がれたかを点検する。",
       "target": "仕様",
@@ -85,9 +86,43 @@
         "checking-detailed-design-against-basic-design"
       ],
       "rules": [],
-      "separate": true
+      "separate": true,
+      "facets": {
+        "kind": "set",
+        "publication": "listed",
+        "adoption": "adopted",
+        "maturity": "unknown",
+        "languages": {
+          "state": "agnostic"
+        },
+        "testLevels": {
+          "state": "not-applicable"
+        },
+        "testViews": {
+          "state": "not-applicable"
+        },
+        "methods": {
+          "state": "not-applicable"
+        },
+        "runtimes": [
+          {
+            "id": "nodejs"
+          }
+        ],
+        "agents": {
+          "state": "known",
+          "values": [
+            "claude-code"
+          ]
+        },
+        "evidence": {
+          "languages": "入力が設計書だけ(推測)",
+          "agents": "「先に要るもの」の記載"
+        }
+      }
     },
     {
+      "id": "spec-ledger",
       "name": "設計書の仕様の引き継ぎを仕様のトレーサビリティで確かめる",
       "line": "要件、基本設計、詳細設計の記載をつないだ仕様のトレーサビリティを作り、文書が変わるたびに抜けとずれを機械だけで出す。",
       "target": "仕様",
@@ -98,9 +133,53 @@
         "reconciling-specification-layers"
       ],
       "rules": [],
-      "separate": true
+      "separate": true,
+      "facets": {
+        "kind": "set",
+        "publication": "listed",
+        "adoption": "adopted",
+        "maturity": "unknown",
+        "languages": {
+          "state": "known",
+          "values": [
+            {
+              "id": "typescript",
+              "support": "primary"
+            },
+            {
+              "id": "javascript",
+              "support": "primary"
+            }
+          ]
+        },
+        "testLevels": {
+          "state": "not-applicable"
+        },
+        "testViews": {
+          "state": "not-applicable"
+        },
+        "methods": {
+          "state": "not-applicable"
+        },
+        "runtimes": [
+          {
+            "id": "nodejs"
+          }
+        ],
+        "agents": {
+          "state": "known",
+          "values": [
+            "claude-code"
+          ]
+        },
+        "evidence": {
+          "languages": "generating-specification-ledger/SKILL.md:177 の、探すコードの種類",
+          "agents": "「先に要るもの」の記載"
+        }
+      }
     },
     {
+      "id": "feature-dev",
       "name": "機能を調べて設計してから作る",
       "line": "要件の確認、コードの調査、質問、設計、実装、レビュー、まとめの 7 段階で、公式のプラグイン feature-dev に新しい機能を作らせる。",
       "target": "コード",
@@ -115,9 +194,29 @@
         "実装したコード",
         "追加したテスト",
         "レビューとまとめ"
-      ]
+      ],
+      "facets": {
+        "kind": "set",
+        "publication": "listed",
+        "adoption": "adopted",
+        "maturity": "unknown",
+        "languages": {
+          "state": "unknown"
+        },
+        "testLevels": {
+          "state": "not-applicable"
+        },
+        "testViews": {
+          "state": "not-applicable"
+        },
+        "methods": {
+          "state": "not-applicable"
+        },
+        "evidence": {}
+      }
     },
     {
+      "id": "design-md-setup",
       "name": "プロジェクトにデザインの仕組み(DESIGN.md と lint の hook)を入れる",
       "line": "画面の見た目の現状を調べ、動いている画面で測って補い、ルールの文書から決定の記録を作り、DESIGN.md とデザインシステムの HTML を作り、DESIGN.md の値を lint の規則に写して Claude Code の hook に登録する。",
       "target": "UI",
@@ -149,9 +248,67 @@
         "generating-design-md-and-system-html",
         "setting-up-design-md-lint-hook"
       ],
-      "rules": []
+      "rules": [],
+      "facets": {
+        "kind": "set",
+        "publication": "listed",
+        "adoption": "adopted",
+        "maturity": "unknown",
+        "languages": {
+          "state": "known",
+          "values": [
+            {
+              "id": "html",
+              "support": "primary"
+            },
+            {
+              "id": "css",
+              "support": "primary"
+            },
+            {
+              "id": "typescript",
+              "support": "partial"
+            },
+            {
+              "id": "javascript",
+              "support": "partial"
+            }
+          ]
+        },
+        "testLevels": {
+          "state": "not-applicable"
+        },
+        "testViews": {
+          "state": "not-applicable"
+        },
+        "methods": {
+          "state": "not-applicable"
+        },
+        "tools": [
+          {
+            "id": "playwright",
+            "need": "optional"
+          }
+        ],
+        "runtimes": [
+          {
+            "id": "nodejs"
+          }
+        ],
+        "agents": {
+          "state": "known",
+          "values": [
+            "claude-code"
+          ]
+        },
+        "evidence": {
+          "languages": "setting-up-design-md-lint-hook/SKILL.md:3。CSS、SCSS、HTML と、Tailwind v4 の JSX と TSX だけ",
+          "agents": "「先に要るもの」の記載"
+        }
+      }
     },
     {
+      "id": "design-md-check",
       "name": "画面を DESIGN.md で検査して直す",
       "line": "画面のファイルを DESIGN.md で照合し、頼んだ指摘だけを直す。画面の写真でも確かめるときは、先に E2E テストの準備の一式を作る。",
       "target": "UI",
@@ -196,9 +353,48 @@
       "rules": [],
       "after": [
         "プロジェクトにデザインの仕組み(DESIGN.md と lint の hook)を入れる"
-      ]
+      ],
+      "facets": {
+        "kind": "set",
+        "publication": "listed",
+        "adoption": "adopted",
+        "maturity": "unknown",
+        "languages": {
+          "state": "unknown"
+        },
+        "testLevels": {
+          "state": "not-applicable"
+        },
+        "testViews": {
+          "state": "not-applicable"
+        },
+        "methods": {
+          "state": "not-applicable"
+        },
+        "tools": [
+          {
+            "id": "playwright",
+            "need": "optional"
+          }
+        ],
+        "runtimes": [
+          {
+            "id": "nodejs"
+          }
+        ],
+        "agents": {
+          "state": "known",
+          "values": [
+            "claude-code"
+          ]
+        },
+        "evidence": {
+          "agents": "「先に要るもの」の記載"
+        }
+      }
     },
     {
+      "id": "ui-accessibility",
       "name": "画面のアクセシビリティを axe-core で検査する",
       "line": "ブラウザで表示した画面を axe-core で WCAG(世界基準のアクセシビリティの規格)の観点で検査し、違反と要確認の一覧を出す。画面をパスで頼むときは、先に E2E テストの準備の一式を作る。",
       "target": "UI",
@@ -229,9 +425,64 @@
         },
         "checking-ui-accessibility-with-axe-core"
       ],
-      "rules": []
+      "rules": [],
+      "facets": {
+        "kind": "set",
+        "publication": "listed",
+        "adoption": "adopted",
+        "maturity": "unknown",
+        "languages": {
+          "state": "agnostic"
+        },
+        "testLevels": {
+          "state": "unknown"
+        },
+        "testViews": {
+          "state": "unknown"
+        },
+        "methods": {
+          "state": "known",
+          "values": [
+            "accessibility"
+          ]
+        },
+        "targets": {
+          "state": "known",
+          "values": [
+            "ui"
+          ]
+        },
+        "tools": [
+          {
+            "id": "axe-core",
+            "need": "required"
+          },
+          {
+            "id": "playwright",
+            "need": "required"
+          }
+        ],
+        "runtimes": [
+          {
+            "id": "nodejs"
+          }
+        ],
+        "agents": {
+          "state": "known",
+          "values": [
+            "claude-code"
+          ]
+        },
+        "evidence": {
+          "languages": "表示した画面を検査する(推測)",
+          "methods": "セットの名前と説明",
+          "targets": "セットの名前",
+          "agents": "「先に要るもの」の記載"
+        }
+      }
     },
     {
+      "id": "ui-screenshot-diff",
       "name": "画面の見た目の差を前回の写真と比べて見つける",
       "line": "画面の写真を撮って前回の写真と比べ、見た目の差をレポートにする。先に E2E テストの準備の一式を作る。",
       "target": "UI",
@@ -259,9 +510,68 @@
         },
         "reconciling-ui-screenshots"
       ],
-      "rules": []
+      "rules": [],
+      "facets": {
+        "kind": "set",
+        "publication": "listed",
+        "adoption": "adopted",
+        "maturity": "unknown",
+        "languages": {
+          "state": "agnostic"
+        },
+        "testLevels": {
+          "state": "unknown"
+        },
+        "testViews": {
+          "state": "known",
+          "values": [
+            "black-box"
+          ]
+        },
+        "methods": {
+          "state": "known",
+          "values": [
+            "visual-regression"
+          ]
+        },
+        "targets": {
+          "state": "known",
+          "values": [
+            "ui"
+          ]
+        },
+        "tools": [
+          {
+            "id": "playwright",
+            "need": "required"
+          },
+          {
+            "id": "pixelmatch",
+            "need": "required"
+          }
+        ],
+        "runtimes": [
+          {
+            "id": "nodejs"
+          }
+        ],
+        "agents": {
+          "state": "known",
+          "values": [
+            "claude-code"
+          ]
+        },
+        "evidence": {
+          "languages": "画像どうしを比べる(推測)",
+          "testViews": "画像どうしを比べる(推測)",
+          "methods": "セットの名前と説明",
+          "targets": "セットの名前",
+          "agents": "「先に要るもの」の記載"
+        }
+      }
     },
     {
+      "id": "design-md-feedback",
       "name": "繰り返し出た画面の指摘を DESIGN.md の規則に反映する仕組みを取り入れる",
       "line": "画面の検査で繰り返し出た指摘を数え、DESIGN.md の決定の記録に規則を加える案、lint の規則へ移す案、使われなくなった規則を消す案を作り、承認された案だけを決定の記録に書く。",
       "target": "UI",
@@ -275,9 +585,48 @@
       "after": [
         "プロジェクトにデザインの仕組み(DESIGN.md と lint の hook)を入れる",
         "画面を DESIGN.md で検査して直す"
-      ]
+      ],
+      "facets": {
+        "kind": "set",
+        "publication": "listed",
+        "adoption": "adopted",
+        "maturity": "unknown",
+        "languages": {
+          "state": "not-applicable"
+        },
+        "testLevels": {
+          "state": "not-applicable"
+        },
+        "testViews": {
+          "state": "not-applicable"
+        },
+        "methods": {
+          "state": "not-applicable"
+        },
+        "tools": [
+          {
+            "id": "git",
+            "need": "required"
+          }
+        ],
+        "runtimes": [
+          {
+            "id": "nodejs"
+          }
+        ],
+        "agents": {
+          "state": "known",
+          "values": [
+            "claude-code"
+          ]
+        },
+        "evidence": {
+          "agents": "「先に要るもの」の記載"
+        }
+      }
     },
     {
+      "id": "code-review",
       "name": "変えたコードをレビューして、レビューの改善が効くかを計測する",
       "line": "変えたコードのバグと規約違反を /code-review で見て、過去の PR で /eval-builder に、REVIEW.md の改善が効くかを計測させる。",
       "target": "レビュー",
@@ -291,9 +640,29 @@
       "separate": true,
       "finals": [
         "バグと規約違反の指摘の一覧"
-      ]
+      ],
+      "facets": {
+        "kind": "set",
+        "publication": "listed",
+        "adoption": "adopted",
+        "maturity": "unknown",
+        "languages": {
+          "state": "unknown"
+        },
+        "testLevels": {
+          "state": "not-applicable"
+        },
+        "testViews": {
+          "state": "not-applicable"
+        },
+        "methods": {
+          "state": "not-applicable"
+        },
+        "evidence": {}
+      }
     },
     {
+      "id": "test-cases",
       "name": "テストケースを作る",
       "line": "単体はテストベースから、結合と総合はシナリオから、テストケースの JSON とテスト仕様書の HTML を作り、仮に決めた点を決める。",
       "target": "テスト",
@@ -311,9 +680,77 @@
         "テスト仕様書.html",
         "テストケース-<工程>-仮を決めた版-<番号>.json",
         "テスト仕様書-<工程>-仮を決めた版-<番号>.html"
-      ]
+      ],
+      "facets": {
+        "subcategory": "test-design",
+        "placement": {
+          "rule": 1,
+          "reason": "主な成果物がテストケースとテスト仕様書"
+        },
+        "kind": "set",
+        "publication": "listed",
+        "adoption": "adopted",
+        "maturity": "unknown",
+        "languages": {
+          "state": "agnostic"
+        },
+        "testLevels": {
+          "state": "known",
+          "values": [
+            "unit",
+            "integration",
+            "system"
+          ]
+        },
+        "testViews": {
+          "state": "known",
+          "values": [
+            "black-box"
+          ]
+        },
+        "methods": {
+          "state": "known",
+          "values": [
+            "scenario-based",
+            "equivalence-partitioning",
+            "boundary-value",
+            "decision-table",
+            "state-transition",
+            "orthogonal-array"
+          ]
+        },
+        "judgement": [
+          "ai",
+          "human"
+        ],
+        "tools": [
+          {
+            "id": "playwright",
+            "need": "optional"
+          }
+        ],
+        "runtimes": [
+          {
+            "id": "nodejs"
+          }
+        ],
+        "agents": {
+          "state": "known",
+          "values": [
+            "claude-code"
+          ]
+        },
+        "evidence": {
+          "languages": "入力が設計書で、コードを読まない(推測)",
+          "testLevels": "セットの説明",
+          "testViews": "designing-black-box-test-cases/SKILL.md:20。ホワイトボックスは範囲の外",
+          "methods": "designing-black-box-test-cases/references/テストケースの作り方.md:115",
+          "agents": "「先に要るもの」の記載"
+        }
+      }
     },
     {
+      "id": "e2e-test",
       "name": "E2E テストを流す",
       "line": "利用者のファイルと実行の仕組みとテストデータを用意し、テストケースの全行を E2E テストで流す。",
       "target": "テスト",
@@ -343,9 +780,75 @@
       "rules": [],
       "after": [
         "テストケースを作る"
-      ]
+      ],
+      "facets": {
+        "subcategory": "test-execution",
+        "placement": {
+          "rule": 4,
+          "reason": "すでにあるテストケースを全行流し、結果を残す"
+        },
+        "kind": "set",
+        "publication": "listed",
+        "adoption": "adopted",
+        "maturity": "unknown",
+        "languages": {
+          "state": "agnostic"
+        },
+        "testLevels": {
+          "state": "known",
+          "values": [
+            "unit",
+            "integration",
+            "system"
+          ]
+        },
+        "testViews": {
+          "state": "known",
+          "values": [
+            "black-box"
+          ]
+        },
+        "methods": {
+          "state": "known",
+          "values": [
+            "e2e"
+          ]
+        },
+        "targets": {
+          "state": "known",
+          "values": [
+            "ui"
+          ]
+        },
+        "tools": [
+          {
+            "id": "playwright",
+            "need": "required"
+          }
+        ],
+        "runtimes": [
+          {
+            "id": "nodejs"
+          }
+        ],
+        "agents": {
+          "state": "known",
+          "values": [
+            "claude-code"
+          ]
+        },
+        "evidence": {
+          "languages": "setting-up-e2e-test-harness/SKILL.md の「どんな Web アプリにも」",
+          "testLevels": "setting-up-e2e-test-data/SKILL.md:3",
+          "testViews": "画面を操作し、期待する結果と比べる(推測)",
+          "methods": "セットの名前と説明",
+          "targets": "Web アプリの画面を開く",
+          "agents": "「先に要るもの」の記載"
+        }
+      }
     },
     {
+      "id": "ui-breakage",
       "name": "画面を悪いデータで壊して、崩れを見る",
       "line": "長い文字や空のデータを画面に入れ、5 つの条件で崩れを測ってレポートにし、頼んだ崩れだけを直す。DB に行を追加して試すときと、直しを写真で確かめるときは、先に E2E テストの準備の一式を作る。",
       "target": "UI",
@@ -389,9 +892,55 @@
         "e2e/reports/作業の前後/<日時>/後-<番号>/作業の前後のレポート.html"
       ],
       "rules": [],
-      "after": []
+      "after": [],
+      "facets": {
+        "kind": "set",
+        "publication": "listed",
+        "adoption": "adopted",
+        "maturity": "unknown",
+        "languages": {
+          "state": "unknown"
+        },
+        "testLevels": {
+          "state": "unknown"
+        },
+        "testViews": {
+          "state": "unknown"
+        },
+        "methods": {
+          "state": "unknown"
+        },
+        "targets": {
+          "state": "known",
+          "values": [
+            "ui"
+          ]
+        },
+        "tools": [
+          {
+            "id": "playwright",
+            "need": "required"
+          }
+        ],
+        "runtimes": [
+          {
+            "id": "nodejs"
+          }
+        ],
+        "agents": {
+          "state": "known",
+          "values": [
+            "claude-code"
+          ]
+        },
+        "evidence": {
+          "targets": "セットの名前",
+          "agents": "「先に要るもの」の記載"
+        }
+      }
     },
     {
+      "id": "ui-alignment",
       "name": "画面の部品の並びのずれを測って直す",
       "line": "画面を幅 1440px と 390px で開き、部品の端や中心の線のずれを測ってレポートにし、選んだずれだけを直す。先に E2E テストの準備の一式を作る。",
       "target": "UI",
@@ -432,9 +981,55 @@
         "e2e/reports/作業の前後/<日時>/後-<番号>/作業の前後のレポート.html"
       ],
       "rules": [],
-      "after": []
+      "after": [],
+      "facets": {
+        "kind": "set",
+        "publication": "listed",
+        "adoption": "adopted",
+        "maturity": "unknown",
+        "languages": {
+          "state": "unknown"
+        },
+        "testLevels": {
+          "state": "unknown"
+        },
+        "testViews": {
+          "state": "unknown"
+        },
+        "methods": {
+          "state": "unknown"
+        },
+        "targets": {
+          "state": "known",
+          "values": [
+            "ui"
+          ]
+        },
+        "tools": [
+          {
+            "id": "playwright",
+            "need": "required"
+          }
+        ],
+        "runtimes": [
+          {
+            "id": "nodejs"
+          }
+        ],
+        "agents": {
+          "state": "known",
+          "values": [
+            "claude-code"
+          ]
+        },
+        "evidence": {
+          "targets": "セットの名前",
+          "agents": "「先に要るもの」の記載"
+        }
+      }
     },
     {
+      "id": "commit-and-pr-writing-rule",
       "name": "コミットと PR を作る",
       "line": "コミットの文面と PR の本文を決まった形で書き、コミットと push と PR の作成までを公式のプラグインで進める。",
       "target": "コード",
@@ -445,9 +1040,37 @@
       ],
       "rules": [
         "commit-and-pr-writing-rule"
-      ]
+      ],
+      "facets": {
+        "kind": "set",
+        "publication": "listed",
+        "adoption": "adopted",
+        "maturity": "unknown",
+        "languages": {
+          "state": "agnostic"
+        },
+        "testLevels": {
+          "state": "not-applicable"
+        },
+        "testViews": {
+          "state": "not-applicable"
+        },
+        "methods": {
+          "state": "not-applicable"
+        },
+        "tools": [
+          {
+            "id": "git",
+            "need": "required"
+          }
+        ],
+        "evidence": {
+          "languages": "コミットと PR の文を扱う(推測)"
+        }
+      }
     },
     {
+      "id": "skill-factory",
       "name": "スキルを作る",
       "line": "作りたいスキルを言うと、要件定義、分割、構成、執筆、点検、テスト計画、テストの実行までを、8 段階で続けて進める。できたスキルの重なりと危険も調べられる。",
       "target": "スキルファクトリー",
@@ -510,9 +1133,42 @@
         "要件定義書.md",
         "テスト計画書.md",
         "シナリオテストの結果の表示"
-      ]
+      ],
+      "facets": {
+        "kind": "set",
+        "publication": "listed",
+        "adoption": "adopted",
+        "maturity": "unknown",
+        "languages": {
+          "state": "not-applicable"
+        },
+        "testLevels": {
+          "state": "not-applicable"
+        },
+        "testViews": {
+          "state": "not-applicable"
+        },
+        "methods": {
+          "state": "not-applicable"
+        },
+        "runtimes": [
+          {
+            "id": "nodejs"
+          }
+        ],
+        "agents": {
+          "state": "known",
+          "values": [
+            "claude-code"
+          ]
+        },
+        "evidence": {
+          "agents": "「先に要るもの」の記載"
+        }
+      }
     },
     {
+      "id": "skill-guide",
       "name": "スキルの案内を作る",
       "line": "スキルのフォルダから、人が読む案内の guide.html を作る。",
       "target": "スキルファクトリー",
@@ -523,9 +1179,42 @@
       ],
       "rules": [
         "skill-writing-rule"
-      ]
+      ],
+      "facets": {
+        "kind": "set",
+        "publication": "listed",
+        "adoption": "adopted",
+        "maturity": "unknown",
+        "languages": {
+          "state": "not-applicable"
+        },
+        "testLevels": {
+          "state": "not-applicable"
+        },
+        "testViews": {
+          "state": "not-applicable"
+        },
+        "methods": {
+          "state": "not-applicable"
+        },
+        "runtimes": [
+          {
+            "id": "nodejs"
+          }
+        ],
+        "agents": {
+          "state": "known",
+          "values": [
+            "claude-code"
+          ]
+        },
+        "evidence": {
+          "agents": "「先に要るもの」の記載"
+        }
+      }
     },
     {
+      "id": "text-check",
       "name": "AI の書く文を読みやすく揃える",
       "line": "textlint の禁止語の検査(機械)と、規約集の規則と直し方での照合と直し(AI の推論)の 2 段で、md と HTML の文を揃える。",
       "target": "文書",
@@ -539,9 +1228,48 @@
       ],
       "rules": [
         "text-writing-rule"
-      ]
+      ],
+      "facets": {
+        "kind": "set",
+        "publication": "listed",
+        "adoption": "adopted",
+        "maturity": "unknown",
+        "languages": {
+          "state": "not-applicable"
+        },
+        "testLevels": {
+          "state": "not-applicable"
+        },
+        "testViews": {
+          "state": "not-applicable"
+        },
+        "methods": {
+          "state": "not-applicable"
+        },
+        "tools": [
+          {
+            "id": "textlint",
+            "need": "required"
+          }
+        ],
+        "runtimes": [
+          {
+            "id": "nodejs"
+          }
+        ],
+        "agents": {
+          "state": "known",
+          "values": [
+            "claude-code"
+          ]
+        },
+        "evidence": {
+          "agents": "「先に要るもの」の記載"
+        }
+      }
     },
     {
+      "id": "agent-rule",
       "name": "AI の回答と作業の進め方をそろえる",
       "line": "回答が持つものと、作業の進め方を、常に読み込む規約で決める。",
       "target": "AI の決まり",
@@ -550,9 +1278,29 @@
       "flow": [],
       "rules": [
         "agent-rule"
-      ]
+      ],
+      "facets": {
+        "kind": "set",
+        "publication": "listed",
+        "adoption": "adopted",
+        "maturity": "unknown",
+        "languages": {
+          "state": "not-applicable"
+        },
+        "testLevels": {
+          "state": "not-applicable"
+        },
+        "testViews": {
+          "state": "not-applicable"
+        },
+        "methods": {
+          "state": "not-applicable"
+        },
+        "evidence": {}
+      }
     },
     {
+      "id": "hook-writing-rules",
       "name": "hook を書く",
       "line": "settings.json に登録する hook と、hook が呼ぶスクリプトを、決まった形で書く。",
       "target": "AI の決まり",
@@ -561,9 +1309,29 @@
       "flow": [],
       "rules": [
         "hook-writing-rule"
-      ]
+      ],
+      "facets": {
+        "kind": "set",
+        "publication": "listed",
+        "adoption": "adopted",
+        "maturity": "unknown",
+        "languages": {
+          "state": "unknown"
+        },
+        "testLevels": {
+          "state": "not-applicable"
+        },
+        "testViews": {
+          "state": "not-applicable"
+        },
+        "methods": {
+          "state": "not-applicable"
+        },
+        "evidence": {}
+      }
     },
     {
+      "id": "skill-inspection",
       "name": "スキルの重なりと危険を調べる",
       "line": "配る前か使う前に、スキルの構造と危険を採点し、重複を調べる。",
       "target": "スキルファクトリー",
@@ -574,9 +1342,42 @@
         "checking-skill-duplication"
       ],
       "rules": [],
-      "separate": true
+      "separate": true,
+      "facets": {
+        "kind": "set",
+        "publication": "listed",
+        "adoption": "adopted",
+        "maturity": "unknown",
+        "languages": {
+          "state": "not-applicable"
+        },
+        "testLevels": {
+          "state": "not-applicable"
+        },
+        "testViews": {
+          "state": "not-applicable"
+        },
+        "methods": {
+          "state": "not-applicable"
+        },
+        "runtimes": [
+          {
+            "id": "nodejs"
+          }
+        ],
+        "agents": {
+          "state": "known",
+          "values": [
+            "claude-code"
+          ]
+        },
+        "evidence": {
+          "agents": "「先に要るもの」の記載"
+        }
+      }
     },
     {
+      "id": "skill-run",
       "name": "作り終えたスキルを題材で流して確かめる",
       "line": "検証計画書のとおりに、作り終えたスキルを実際の題材で流して採点し、外れを直して、検証の報告と元のスキルを直すプロンプトを出す。",
       "target": "スキルファクトリー",
@@ -588,9 +1389,42 @@
       "rules": [
         "skill-verification-rule"
       ],
-      "separate": true
+      "separate": true,
+      "facets": {
+        "kind": "set",
+        "publication": "listed",
+        "adoption": "adopted",
+        "maturity": "unknown",
+        "languages": {
+          "state": "not-applicable"
+        },
+        "testLevels": {
+          "state": "not-applicable"
+        },
+        "testViews": {
+          "state": "not-applicable"
+        },
+        "methods": {
+          "state": "not-applicable"
+        },
+        "runtimes": [
+          {
+            "id": "nodejs"
+          }
+        ],
+        "agents": {
+          "state": "known",
+          "values": [
+            "claude-code"
+          ]
+        },
+        "evidence": {
+          "agents": "「先に要るもの」の記載"
+        }
+      }
     },
     {
+      "id": "session-watch",
       "name": "並行するセッションを見回る",
       "line": "セッションの状態を名前に付け、ユーザーの判断が要るセッションを一覧にする。",
       "target": "作業の管理",
@@ -600,9 +1434,42 @@
         "triaging-sessions"
       ],
       "rules": [],
-      "separate": true
+      "separate": true,
+      "facets": {
+        "kind": "set",
+        "publication": "listed",
+        "adoption": "adopted",
+        "maturity": "unknown",
+        "languages": {
+          "state": "not-applicable"
+        },
+        "testLevels": {
+          "state": "not-applicable"
+        },
+        "testViews": {
+          "state": "not-applicable"
+        },
+        "methods": {
+          "state": "not-applicable"
+        },
+        "runtimes": [
+          {
+            "id": "nodejs"
+          }
+        ],
+        "agents": {
+          "state": "known",
+          "values": [
+            "claude-code"
+          ]
+        },
+        "evidence": {
+          "agents": "「先に要るもの」の記載"
+        }
+      }
     },
     {
+      "id": "daily-report",
       "name": "本日の成果を報告する",
       "line": "当日の作業から、調べて分かったことと決まったことを短く報告する。",
       "target": "作業の管理",
@@ -612,9 +1479,48 @@
         "reporting-daily-results"
       ],
       "rules": [],
-      "separate": true
+      "separate": true,
+      "facets": {
+        "kind": "set",
+        "publication": "listed",
+        "adoption": "adopted",
+        "maturity": "unknown",
+        "languages": {
+          "state": "not-applicable"
+        },
+        "testLevels": {
+          "state": "not-applicable"
+        },
+        "testViews": {
+          "state": "not-applicable"
+        },
+        "methods": {
+          "state": "not-applicable"
+        },
+        "tools": [
+          {
+            "id": "git",
+            "need": "required"
+          }
+        ],
+        "runtimes": [
+          {
+            "id": "nodejs"
+          }
+        ],
+        "agents": {
+          "state": "known",
+          "values": [
+            "claude-code"
+          ]
+        },
+        "evidence": {
+          "agents": "「先に要るもの」の記載"
+        }
+      }
     },
     {
+      "id": "mermaid-html",
       "name": "Mermaid の図を読める HTML にする",
       "line": "Mermaid の図を含む md を、拡大と移動ができる 1 ページの HTML にする。",
       "target": "文書",
@@ -623,9 +1529,48 @@
       "flow": [
         "converting-mermaid-md-to-html"
       ],
-      "rules": []
+      "rules": [],
+      "facets": {
+        "kind": "set",
+        "publication": "listed",
+        "adoption": "adopted",
+        "maturity": "unknown",
+        "languages": {
+          "state": "not-applicable"
+        },
+        "testLevels": {
+          "state": "not-applicable"
+        },
+        "testViews": {
+          "state": "not-applicable"
+        },
+        "methods": {
+          "state": "not-applicable"
+        },
+        "tools": [
+          {
+            "id": "hugo",
+            "need": "required"
+          }
+        ],
+        "runtimes": [
+          {
+            "id": "nodejs"
+          }
+        ],
+        "agents": {
+          "state": "known",
+          "values": [
+            "claude-code"
+          ]
+        },
+        "evidence": {
+          "agents": "「先に要るもの」の記載"
+        }
+      }
     },
     {
+      "id": "slide-writing-rules",
       "name": "スライドを作る",
       "line": "Claude デザインでスライドを作り、全ページを 1 つの HTML にまとめる。",
       "target": "文書",
@@ -637,9 +1582,29 @@
       ],
       "rules": [
         "slide-writing"
-      ]
+      ],
+      "facets": {
+        "kind": "set",
+        "publication": "listed",
+        "adoption": "adopted",
+        "maturity": "unknown",
+        "languages": {
+          "state": "not-applicable"
+        },
+        "testLevels": {
+          "state": "not-applicable"
+        },
+        "testViews": {
+          "state": "not-applicable"
+        },
+        "methods": {
+          "state": "not-applicable"
+        },
+        "evidence": {}
+      }
     },
     {
+      "id": "handover-page",
       "name": "プロジェクトへ渡すフォルダの説明を作る",
       "line": "プロジェクトへ渡すフォルダを受け取った人が、何が入っていて、どこに置き、どう使い始め、何に気を付けるかを、1 枚だけで分かる説明の HTML を作る。",
       "target": "作業の管理",
@@ -649,7 +1614,45 @@
         "generating-handover-page"
       ],
       "rules": [],
-      "separate": true
+      "separate": true,
+      "facets": {
+        "kind": "set",
+        "publication": "listed",
+        "adoption": "adopted",
+        "maturity": "unknown",
+        "languages": {
+          "state": "not-applicable"
+        },
+        "testLevels": {
+          "state": "not-applicable"
+        },
+        "testViews": {
+          "state": "not-applicable"
+        },
+        "methods": {
+          "state": "not-applicable"
+        },
+        "tools": [
+          {
+            "id": "playwright",
+            "need": "optional"
+          }
+        ],
+        "runtimes": [
+          {
+            "id": "nodejs"
+          }
+        ],
+        "agents": {
+          "state": "known",
+          "values": [
+            "claude-code"
+          ]
+        },
+        "evidence": {
+          "agents": "「先に要るもの」の記載"
+        }
+      }
     }
   ],
   "stages": [

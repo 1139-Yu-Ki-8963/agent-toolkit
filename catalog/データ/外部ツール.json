@@ -1,0 +1,357 @@
+{
+  "note": "外部ツール。この一覧の作者が作っていないので、スキルの流れも zip も持たない。採用が「候補・未承認」の間は、導入コマンドと固定する版を書けない。値は、作者の公式の説明とパッケージの情報だけから書き、確かめられない値は unknown にする。",
+  "items": [
+    {
+      "kind": "tool",
+      "origin": "third-party",
+      "acquisition": [
+        "npm"
+      ],
+      "publication": "listed",
+      "adoption": "candidate",
+      "id": "tanstack-oracles",
+      "name": "TanStack Oracles",
+      "line": "AI が書いたコードが約束どおりに振る舞うかを、独立したモデルの期待値と比べて確かめるテストフレームワーク。",
+      "target": "テスト",
+      "subcategory": "behavior-verification",
+      "placement": {
+        "rule": 2,
+        "reason": "守る性質と独立したモデルで、製品コードの振る舞いを判定する"
+      },
+      "maturity": "preview",
+      "parts": [
+        {
+          "kind": "package",
+          "id": "@tanstack/oracles"
+        },
+        {
+          "kind": "cli",
+          "id": "oracle-gaps"
+        },
+        {
+          "kind": "cli",
+          "id": "oracle-replay"
+        },
+        {
+          "kind": "skill",
+          "id": "oracles-explore"
+        }
+      ],
+      "languages": {
+        "state": "known",
+        "values": [
+          {
+            "id": "typescript",
+            "support": "primary"
+          },
+          {
+            "id": "javascript",
+            "support": "primary"
+          },
+          {
+            "id": "other",
+            "support": "unverified"
+          }
+        ]
+      },
+      "testLevels": {
+        "state": "unknown"
+      },
+      "testViews": {
+        "state": "known",
+        "values": [
+          "black-box",
+          "white-box"
+        ]
+      },
+      "methods": {
+        "state": "known",
+        "values": [
+          "property-based",
+          "model-based",
+          "fuzzing",
+          "oracle-model",
+          "mutation"
+        ]
+      },
+      "judgement": [
+        "deterministic",
+        "generative"
+      ],
+      "tools": [
+        {
+          "id": "vitest",
+          "need": "required",
+          "range": "^4.1.0 || ^5.0.0"
+        },
+        {
+          "id": "fast-check",
+          "need": "required",
+          "range": "^4.0.0"
+        }
+      ],
+      "runtimes": [
+        {
+          "id": "nodejs",
+          "range": ">=20"
+        }
+      ],
+      "agents": {
+        "state": "unknown"
+      },
+      "source": {
+        "url": "https://github.com/TanStack/oracles",
+        "docs": "https://tanstack.com/oracles/latest/docs/intro",
+        "author": "TanStack",
+        "checkedAt": "2027-01-01",
+        "observedVersion": "0.0.11",
+        "license": "MIT",
+        "licenseUrl": "https://github.com/TanStack/oracles/blob/main/LICENSE",
+        "licenseChecked": "2027-01-01"
+      },
+      "aliases": [
+        "Oracles"
+      ],
+      "evidence": {
+        "maturity": "公式の発表記事の early preview の記載",
+        "languages": "公式の README。ほかの言語は、使えるとあるが、名前の記載がない",
+        "testViews": "モデルとの比較は外から見た結果、oracle-gaps は製品コードへの故障の注入(推測。公式に視点の記載は見ていない)",
+        "methods": "公式の README と説明のページ",
+        "tools": "npm の 0.0.11 の情報"
+      }
+    },
+    {
+      "kind": "tool",
+      "origin": "third-party",
+      "acquisition": [
+        "npm"
+      ],
+      "publication": "listed",
+      "adoption": "candidate",
+      "id": "tla-ts",
+      "name": "TLA-ts",
+      "line": "TypeScript か JavaScript のコードを仕様記述言語 TLA+ に変換し、性質に反する手順がないかをモデル検査で調べるツール。",
+      "target": "テスト",
+      "subcategory": "behavior-verification",
+      "placement": {
+        "rule": 2,
+        "reason": "コードから作った TLA+ のモデルと、守る性質を基準に、振る舞いを判定する"
+      },
+      "maturity": "unknown",
+      "parts": [
+        {
+          "kind": "package",
+          "id": "tla"
+        },
+        {
+          "kind": "cli",
+          "id": "tla"
+        }
+      ],
+      "languages": {
+        "state": "known",
+        "values": [
+          {
+            "id": "typescript",
+            "support": "primary"
+          },
+          {
+            "id": "javascript",
+            "support": "primary"
+          },
+          {
+            "id": "tla-plus",
+            "support": "primary"
+          }
+        ]
+      },
+      "testLevels": {
+        "state": "unknown"
+      },
+      "testViews": {
+        "state": "unknown"
+      },
+      "methods": {
+        "state": "known",
+        "values": [
+          "formal-verification",
+          "model-checking",
+          "theorem-proving"
+        ]
+      },
+      "targets": {
+        "state": "known",
+        "values": [
+          "state"
+        ]
+      },
+      "judgement": [
+        "deterministic"
+      ],
+      "agents": {
+        "state": "unknown"
+      },
+      "prerequisites": "証明の機能には、Z3 や Zenon などの証明器が別に要る。",
+      "source": {
+        "url": "https://github.com/aidenybai/tla-ts",
+        "docs": "https://tla-ts.com/docs",
+        "author": "Aiden Bai",
+        "checkedAt": "2027-01-01",
+        "observedVersion": "0.0.37",
+        "license": "MIT",
+        "licenseUrl": "https://github.com/aidenybai/tla-ts/blob/main/LICENSE",
+        "licenseChecked": "2027-01-01"
+      },
+      "aliases": [
+        "tla"
+      ],
+      "evidence": {
+        "languages": "公式の README",
+        "methods": "公式の README の「model checks」と「prove」",
+        "targets": "公式の README の、状態と操作の例"
+      }
+    },
+    {
+      "kind": "tool",
+      "origin": "third-party",
+      "acquisition": [
+        "npm"
+      ],
+      "publication": "listed",
+      "adoption": "candidate",
+      "id": "mutator",
+      "name": "mutator",
+      "line": "変更したコードに小さな故障を入れ、今のテストが気付くかを調べるミューテーションテストのツール。",
+      "target": "テスト",
+      "subcategory": "test-adequacy",
+      "placement": {
+        "rule": 3,
+        "reason": "主な成果物が、テストが気付いた故障と見逃した故障の一覧"
+      },
+      "maturity": "unknown",
+      "parts": [
+        {
+          "kind": "package",
+          "id": "@mizchi/mutator"
+        },
+        {
+          "kind": "cli",
+          "id": "mutator"
+        },
+        {
+          "kind": "skill",
+          "id": "mutator"
+        },
+        {
+          "kind": "skill",
+          "id": "mutation-test-loop"
+        },
+        {
+          "kind": "skill",
+          "id": "mutator-playwright"
+        }
+      ],
+      "languages": {
+        "state": "known",
+        "values": [
+          {
+            "id": "typescript",
+            "support": "primary"
+          },
+          {
+            "id": "javascript",
+            "support": "primary"
+          },
+          {
+            "id": "go",
+            "support": "partial"
+          },
+          {
+            "id": "rust",
+            "support": "partial"
+          },
+          {
+            "id": "python",
+            "support": "partial"
+          },
+          {
+            "id": "php",
+            "support": "partial"
+          },
+          {
+            "id": "java",
+            "support": "partial"
+          }
+        ]
+      },
+      "testLevels": {
+        "state": "unknown"
+      },
+      "testViews": {
+        "state": "known",
+        "values": [
+          "white-box"
+        ]
+      },
+      "methods": {
+        "state": "known",
+        "values": [
+          "mutation"
+        ]
+      },
+      "judgement": [
+        "deterministic"
+      ],
+      "tools": [
+        {
+          "id": "vitest",
+          "need": "one-of",
+          "range": "4.0.18 から 5.x"
+        },
+        {
+          "id": "jest",
+          "need": "one-of",
+          "range": "30。実験的"
+        },
+        {
+          "id": "bun",
+          "need": "one-of",
+          "range": "1.4 以上。実験的"
+        },
+        {
+          "id": "playwright",
+          "need": "one-of",
+          "range": "実験的"
+        }
+      ],
+      "runtimes": [
+        {
+          "id": "nodejs",
+          "range": ">=24"
+        }
+      ],
+      "agents": {
+        "state": "unknown"
+      },
+      "source": {
+        "url": "https://github.com/mizchi/mutator",
+        "docs": "https://github.com/mizchi/mutator/tree/main/docs",
+        "author": "mizchi",
+        "checkedAt": "2027-01-01",
+        "observedVersion": "0.5.15",
+        "license": "MIT",
+        "licenseUrl": "https://github.com/mizchi/mutator/blob/main/LICENSE",
+        "licenseChecked": "2027-01-01"
+      },
+      "aliases": [
+        "@mizchi/mutator"
+      ],
+      "evidence": {
+        "languages": "公式の README。Go、Rust、Python、PHP、Java は実験的なアダプター",
+        "testViews": "製品コードに故障を入れる(手法からの判断)",
+        "methods": "公式の README",
+        "tools": "公式の README の対応するテストの道具"
+      }
+    }
+  ]
+}

@@ -25,6 +25,7 @@ import { checkScene, checkOutputs, sceneBody, FONT, WIDTH, HEIGHT } from "./goal
 import { checkSkillNames } from "./check-skill-names.mjs";
 import { FOLDERS, KIT, PLUGINS, folderOpen } from "./download-sets.mjs";
 import { SETS, labelOf, pluginsOf, rulesOf } from "./set-parts.mjs";
+import { checkFacets } from "./catalog-facets.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const payload = path.join(root, "payload");
@@ -396,6 +397,33 @@ goalsConf.goals.forEach((g) => {
 const stageRank = (g) => Math.max(0, stageList.findIndex((s) => s.name === g.stage));
 const stageLine = (g) => (stageList.find((s) => s.name === g.stage) || {}).line || "";
 const allGoals = goalsConf.goals;
+// 分類: 目的の facets と、外部ツール.json を、分類.json の語彙で確かめる。出自と入手方法は、流れと配り方から計算する
+const vocab = readData("分類.json"), toolConf = readData("外部ツール.json");
+const facets = checkFacets({
+  vocab, goals: allGoals, targets: goalsConf.targets || [], tools: toolConf.items,
+  zipId: (name) => { const p = [...PLUGINS, ...FOLDERS].find((x) => x.goal === name); return p ? p.name : rulesOf(allGoals.find((g) => g.name === name), folders, payload)?.id ?? null; },
+  derive: (g) => {
+    const srcs = (g.flow || []).map((x) => (typeof x === "string" ? x : x.s)).filter(Boolean).map((n) => officialItem(n)?.src ?? "自作"), rules = rulesOf(g, folders, payload);
+    const anthropic = srcs.some((n) => n === "公式" || n === "本体"), zip = [...PLUGINS, ...FOLDERS].some((x) => x.goal === g.name) || rules;
+    return {
+      origin: [...(srcs.some((n) => n === "自作" || n === "未作成" || n === "配布前") || (g.rules || []).length ? ["self"] : []), ...(anthropic ? ["official"] : []), ...(srcs.includes("外部製") ? ["third-party"] : [])],
+      acquisition: [...(zip ? ["zip"] : []), ...(srcs.includes("公式") ? ["plugin"] : []), ...(srcs.includes("本体") ? ["builtin"] : [])],
+    };
+  },
+  previous: publishedGoals(),
+});
+errors.push(...facets.errors); warnings.push(...facets.warnings);
+// 前に公開した一覧の、目的の名前と id。公開した id が変わるのを止めるために読む
+function publishedGoals() {
+  const f = path.join(payload, OUT_LIST), m = fs.existsSync(f) && read(f).match(/<script type="application\/json" id="data">(.*?)<\/script>/s);
+  return m ? JSON.parse(m[1]).flatMap((d) => d.goals) : [];
+}
+const subRank = (c) => { const i = vocab.subcategories.findIndex((x) => x.id === c?.subcategory); return i < 0 ? vocab.subcategories.length : i; };
+// 外部ツールは、流れも zip もない 1 件として、対象の中に並べる
+const toolGoal = (x) => {
+  const { id, name, line, target, ...c } = x;
+  return { id, name, line, label: name, ext: true, c, stage: "", stageLine: "", after: [], steps: [], finals: [], rules: [], set: null, plugins: [], ruleGet: null, left: 0, rulesNote: "" };
+};
 // スキルのセットの zip。書くときは、一覧と一緒に作り直して、スキルを直したあとの公開で zip が古いまま残らないようにする
 if (!process.argv.includes("--check")) {
   const r = spawnSync(process.execPath, [fileURLToPath(new URL("./build-downloads.mjs", import.meta.url))], { encoding: "utf8" });
@@ -426,7 +454,7 @@ function ruleGetOf(g, rules) {
 }
 allGoals.filter((g) => !SETS[g.name]).forEach((g) => warnings.push(`セットの名前がない目的: 「${g.name}」が、set-parts.mjs の SETS にありません。目的の名前をそのまま出します。`));
 // 自作でない物(本体、公式、外部製)は、payload にスキルのフォルダがないので、物.json の項目を、目的の流れの 1 歩として置ける
-const pageDomains = (goalsConf.targets || []).map((t) => ({ name: t.name, line: t.line, group: t.group, goals: allGoals.filter((g) => g.target === t.name).sort((a, b) => stageRank(a) - stageRank(b)).map((g) => {
+const pageDomains = (goalsConf.targets || []).map((t) => ({ name: t.name, line: t.line, group: t.group, goals: [...allGoals.filter((g) => g.target === t.name).sort((a, b) => stageRank(a) - stageRank(b)).map((g) => {
   const items = g.flow.map((x) => typeof x === "string" ? { s: x, only: "", prep: false } : x.human ? { human: x.human, changes: x.changes || [], only: x.only || "", prep: x.prep === true } : { s: x.s, only: x.only || "", prep: x.prep === true, part: x.part === true });
   let n = 0;
   items.forEach((it) => { if (it.s) { it.num = String(++n); if (!skillInfo[it.s] && !officialItem(it.s)) errors.push(`目的.json の目的「${g.name}」のスキル ${it.s} が、skill-catalog.json の folders にも、物.json の自作でない物にもありません。`); } });
@@ -482,8 +510,8 @@ const pageDomains = (goalsConf.targets || []).map((t) => ({ name: t.name, line: 
   (g.finals || []).filter((n) => !skillOuts.some((o) => o[1] === n)).forEach((n) => errors.push(`目的.json の ${g.name} の finals の「${n}」は、流れのスキルの出力にありません。`));
   const lastStep = [...steps].reverse().find((s) => s.s);
   const finals = g.finals ? g.finals.map((n) => skillOuts.find((o) => o[1] === n)).filter(Boolean) : lastStep ? lastStep.outs : [];
-  return { name: g.name, line: g.line, stage: g.stage || "", stageLine: stageLine(g), after, steps, finals, rules, label: labelOf(g.name), set: setOf(g.name, flowSkills), plugins: pluginsOf(g, T.items), ruleGet: ruleGetOf(g, rules), left: [...PLUGINS, ...FOLDERS].some((p) => p.goal === g.name) ? 0 : flowSkills.filter((s) => skillInfo[s]).length, rulesNote: "このセットを使うときに守る規約です。" };
-}) })).filter((d) => d.goals.length);
+  return { id: g.id, c: facets.sets.get(g.name) || {}, name: g.name, line: g.line, stage: g.stage || "", stageLine: stageLine(g), after, steps, finals, rules, label: labelOf(g.name), set: setOf(g.name, flowSkills), plugins: pluginsOf(g, T.items), ruleGet: ruleGetOf(g, rules), left: [...PLUGINS, ...FOLDERS].some((p) => p.goal === g.name) ? 0 : flowSkills.filter((s) => skillInfo[s]).length, rulesNote: "このセットを使うときに守る規約です。" };
+}), ...facets.tools.filter((x) => x.target === t.name).map(toolGoal)].sort((a, b) => subRank(a.c) - subRank(b.c)) })).filter((d) => d.goals.length);
 folders.filter((f) => !goalsConf.excludeFolders.includes(f.dir)).forEach((f) => {
   f.skills.filter((s) => !shownSkills.has(s.name)).forEach((s) => errors.push(`スキル ${s.name}(${f.dir})が、目的.json のどの目的にもありません。`));
   f.rules.filter((r) => !shownRules.has(r.name)).forEach((r) => errors.push(`規約 ${r.name}(${f.dir})が、目的.json のどの目的の規約にもありません。`));
@@ -511,7 +539,9 @@ pageDomains.flatMap((d) => d.goals).forEach((g) => {
   symbols.push(`<symbol id="${g.pic}" viewBox="0 0 ${WIDTH} ${HEIGHT}"><g font-family="${FONT}">${sceneBody(g.name, def, g.steps.filter((s) => !s.human).length)}</g></symbol>`);
 });
 PLUGINS.filter((p) => !usedSets.has(p.name)).forEach((p) => warnings.push(`目的のないセット: ${p.name} の「${p.goal}」という目的がない。一覧に、入れる欄が出ない`));
-const nGoals = pageDomains.reduce((a, d) => a + d.goals.length, 0);
+const nGoals = pageDomains.reduce((a, d) => a + d.goals.filter((g) => !g.ext).length, 0);
+// 画面が使わない、語彙の書き方の説明は埋めない
+const vocabPage = JSON.parse(JSON.stringify(vocab, (k, v) => (["note", "near", "allowedTags", "states"].includes(k) ? undefined : v)));
 const embed = (v) => JSON.stringify(v).replace(/</g, "\\u003c");
 
 const htmlList = `<!doctype html>
@@ -668,6 +698,45 @@ h2{margin:0;font-size:20px;line-height:1.4}
 .lg-ri.on span{color:#1B2A41}
 .lg-ri.zero span{color:#FFFFFF}
 .lg-sel{display:none}
+.lg-ri.lg-sub{min-height:44px;padding-left:30px;font-size:14px}
+.lg-meta{font-size:13px;line-height:1.7;color:var(--mid);overflow-wrap:anywhere}
+.lg-why{font-size:13px;font-weight:700;line-height:1.6;color:var(--ac)}
+.lg-uh{padding-top:20px;border-top:1px solid var(--line)}
+.mark-wait{background:#FFFFFF;color:#9A3412;border-color:currentColor}
+.fl{display:flex;flex-direction:column;gap:12px}
+.fl-row,.fl-chips{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.fl-t{margin-right:4px;font-size:14px;font-weight:700}
+.fl-b,.fl-chip,.fl-clear{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;font:inherit;font-size:14px;color:var(--ink);background:#E9EDF4;border:1px solid transparent;border-radius:10px;cursor:pointer}
+.fl-b:hover,.fl-chip:hover{background:#DFE5EF}
+.fl-b.on{font-weight:700;color:var(--ac);border-color:var(--ac)}
+.fl-b[aria-expanded="true"]{background:#1B2A41;color:#FFFFFF;border-color:#1B2A41}
+.fl-chip{font-size:13px;background:#DCE6FA}
+.fl-clear{color:var(--ac);background:none;text-decoration:underline}
+.fl-panel{padding:16px 20px;background:#F3F4F6;border-radius:14px}
+.fl-body{display:flex;flex-direction:column;gap:16px}
+.fl-set{min-width:0;margin:0;padding:0;border:0}
+.fl-set legend{padding:0;font-size:14px;font-weight:700}
+.fl-g{margin:8px 0 0;font-size:13px;color:var(--sub)}
+.fl-opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:0 16px}
+.fl-o{display:flex;align-items:center;gap:8px;min-height:44px;font-size:14px;line-height:1.4;cursor:pointer}
+.fl-o.zero{color:var(--sub)}
+.fl-o input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--ac);cursor:pointer}
+.fl-c{font-size:13px;color:var(--sub);white-space:nowrap}
+.fl-bad,.fl-rel,.fl-none p{margin:0;font-size:14px;line-height:1.7;color:var(--mid)}
+.fl-rel{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.fl-none ul{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0;padding:0;list-style:none}
+.fl-scrim{position:fixed;inset:0;z-index:44;background:rgba(17,24,39,.6)}
+.fl-panel.sheet{position:fixed;left:0;right:0;bottom:0;z-index:45;display:flex;flex-direction:column;gap:12px;max-height:85dvh;padding:16px;background:#FFFFFF;border-radius:16px 16px 0 0}
+.sheet .fl-body{flex:1;min-height:0;overflow:auto}
+.cls{margin:0 32px 28px}
+.cls h3{margin:0 0 8px;font-size:18px;line-height:1.6}
+.cls dl{display:grid;grid-template-columns:148px minmax(0,1fr);gap:8px 16px;margin:0;font-size:14px;line-height:1.7}
+.cls dt{font-weight:700;color:var(--sub)}
+.cls dd{margin:0;overflow-wrap:anywhere}
+.cls small{display:block;font-size:13px;color:var(--sub)}
+.tool-note{display:flex;flex-direction:column;gap:8px;margin:16px 32px 24px;padding:16px 20px;font-size:15px;line-height:1.7;background:#E9EDF4;border-radius:14px}
+.tool-note p{margin:0}
+@media (max-width:560px){.cls{margin:0 16px 24px}.cls dl{grid-template-columns:minmax(0,1fr);gap:0}.cls dd{margin-bottom:10px}.tool-note{margin:12px 16px 20px}}
 .lg-main{display:flex;flex-direction:column;gap:36px}
 .lg-st{margin:0 0 -12px;font-size:14px;line-height:1.8;color:var(--sub)}
 .lg-grp{display:flex;flex-direction:column;gap:12px}
@@ -964,9 +1033,10 @@ ${VIEWER_CSS}
 <header>
 <p class="lead">やりたいことか、Web 開発の工程から、使うスキルと守る規約のセットを探せます。セットの行の「選ぶ」にチェックを付けると、2 つ以上のセットをまとめて自分の PC に入れられます。セットの行か、工程の物を押すと、絵と、関連するスキルと規約と、流れと、出力と置き場所が開きます。セットの行の絵を押すと、絵だけが大きく開きます。</p>
 <div class="entry"><button type="button" class="sw" id="sw-goal" aria-pressed="true">セットから探す</button><button type="button" class="sw" id="sw-phase" aria-pressed="false">工程から探す</button></div>
-<div class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg><label for="q">探す</label><input id="q" type="search" autocomplete="off" placeholder="セット、スキル、規約の名前(例: E2E、checking-ui)"></div>
+<div class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg><label for="q">探す</label><input id="q" type="search" autocomplete="off" placeholder="名前、言語、手法(例: E2E、TypeScript、境界値)"></div>
 <p id="status" role="status" hidden></p>
 </header>
+<section id="filters" class="fl" aria-label="絞り込み"></section>
 <div id="domains" class="lg-main"></div>
 <div id="phase-view" hidden>
 <p class="hitline" id="hitline" role="status" hidden></p>
@@ -1004,10 +1074,14 @@ ${vmap}
 </div>
 <script type="application/json" id="data">${embed(pageDomains)}</script>
 <script type="application/json" id="work">${embed(work)}</script>
+<script type="application/json" id="vocab">${embed(vocabPage)}</script>
 <script type="application/json" id="samples">${embed(samples)}</script>
 <script type="application/json" id="zips">${embed(zips)}</script>
 <script>
 ${read(path.join(root, "scripts/zip-assemble.js"))}
+</script>
+<script>
+${read(path.join(root, "scripts/facet-search.js"))}
 </script>
 <script>
 ${VIEWER_JS}
@@ -1016,6 +1090,7 @@ ${VIEWER_JS}
 var D = JSON.parse(document.getElementById("data").textContent);
 var W = JSON.parse(document.getElementById("work").textContent);
 var Z = JSON.parse(document.getElementById("zips").textContent);
+var V = JSON.parse(document.getElementById("vocab").textContent);
 var ITEM = {}; W.items.forEach(function (it) { ITEM[it.id] = it; });
 var mode = location.hash === "#工程" || location.hash === "#" + encodeURIComponent("工程") ? "phase" : "goal", phase = null, mapOpen = false;
 function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -1044,6 +1119,7 @@ function render() {
   document.getElementById("sw-goal").setAttribute("aria-pressed", String(goal));
   document.getElementById("sw-phase").setAttribute("aria-pressed", String(!goal));
   document.getElementById("domains").hidden = !goal;
+  document.getElementById("filters").hidden = !goal;
   document.querySelector(".wrap").classList.toggle("gm", goal);
   document.getElementById("phase-view").hidden = goal;
   document.getElementById("ph-wrap").hidden = goal;
@@ -1239,10 +1315,6 @@ document.addEventListener("click", function (e) {
   var sl = window.getSelection(), b = e.target.closest ? e.target.closest(".rp-i, button[data-out], .pvi") : null;
   if (b && sl && !sl.isCollapsed && b.contains(sl.anchorNode)) { e.stopPropagation(); e.preventDefault(); }
 }, true);
-function goalHit(g, q) {
-  if (!q) return true;
-  return (g.name + "\\n" + setName(g) + "\\n" + g.line).toLowerCase().indexOf(q) >= 0 || names(g).some(function (p) { return (p[0] || "").toLowerCase().indexOf(q) >= 0 || (p[1] || "").toLowerCase().indexOf(q) >= 0; });
-}
 function markText(parent, text, q) {
   var low = text.toLowerCase(), at = 0, i;
   while (q && (i = low.indexOf(q, at)) >= 0) {
@@ -1299,87 +1371,121 @@ function closeBig() {
   if (bigBack) bigBack.focus();
   return true;
 }
-// 左の紺の列(対象)と、右の 1 列(対象ごとの目的の行)。D の 1 件は 1 つの対象で、目的を 1 件も持たない対象は D に入らない
+// 物の 1 行。hit は検索の結果 { g, rank, why }、q は目立たせる語
+function goalRow(hit, q) {
+  var di = hit.g.at[0], gi = hit.g.at[1], g = hit.g.g, item = el("div", "lg-item");
+  var b = el("div", "lg-row"), tx = el("button", "lg-tx"), nm = el("span", "lg-nm"), tags = el("span", "lg-tags"), s = g.steps.filter(function (x) { return !x.human; }).length;
+  var cnt = [s ? "スキル " + s : "", g.rules.length ? "規約 " + g.rules.length : ""].filter(Boolean).join("・");
+  // 流れに、出どころが公式の物(公式のプラグイン)を持つ目的には、公式の印を付ける
+  var mks = []; g.steps.forEach(function (x) { var it = !x.human && ITEM[x.s]; if (it && it.mark && !mks.some(function (m) { return m.mark === it.mark; })) mks.push(it); });
+  tx.type = "button"; tx.setAttribute("aria-haspopup", "dialog");
+  markText(nm, g.name, q); tx.appendChild(nm);
+  var sn = el("span", "lg-set"); markText(sn, g.ext ? kindText(g) : setName(g), q); tags.appendChild(sn); tx.appendChild(el("span", "lg-ln", g.line));
+  var meta = metaText(g); if (meta) tx.appendChild(el("span", "lg-meta", meta));
+  if (hit.why) tx.appendChild(el("span", "lg-why", hit.why));
+  (g.ext ? toolMarks(g) : mks.slice(0, 3).map(markOf)).forEach(function (m) { tags.appendChild(m); });
+  if (cnt) tags.appendChild(el("span", "lg-n", cnt));
+  if (canGet(g)) { var can = el("span", "can"); can.appendChild(icon("box", 16)); can.appendChild(document.createTextNode((g.left ? "規約を" : "") + "自分の PC に入れられる")); tags.appendChild(can); }
+  tx.appendChild(tags); b.appendChild(tx);
+  if (canGet(g)) {
+    var ck = el("label", "lg-ck"), box = document.createElement("input"); box.type = "checkbox"; box.checked = picked.indexOf(g.name) >= 0; box.setAttribute("aria-label", setName(g) + "を選ぶ");
+    ck.appendChild(box); ck.appendChild(el("span", null, "選ぶ")); ck.addEventListener("click", function (e) { e.stopPropagation(); });
+    box.addEventListener("change", function () { pick(g.name, this.checked); });
+    b.insertBefore(ck, tx);
+  }
+  // 絵は別のボタンにして、詳細を開かずに大きく開く
+  if (g.pic) {
+    var th = el("button", "lg-th"); th.type = "button"; th.setAttribute("aria-haspopup", "dialog"); th.setAttribute("aria-label", g.name + "の絵を大きく開く");
+    zoomBody(th, g);
+    (function (btn) { btn.addEventListener("click", function (e) { e.stopPropagation(); openBig(g, btn); }); })(th);
+    b.appendChild(th);
+  }
+  // 名前と一言は、選んでコピーできる文字にする。文字を選び終えたときの押下では、開かない
+  (function (row, btn) { row.addEventListener("click", function (e) { var sl = window.getSelection(); if (e.detail && sl && !sl.isCollapsed && row.contains(sl.anchorNode)) return; lastCard = btn; if (g.ext) openTool(di, gi); else open(di, gi); }); })(b, tx);
+  item.appendChild(b); return item;
+}
+// 対象ごとの見出しと、サブカテゴリー(ない対象では小区分)の小見出しと、行
+function goalGroups(root, hits, q, head) {
+  D.forEach(function (d, di) {
+    var rows = hits.filter(function (h) { return h.g.at[0] === di; });
+    if (!rows.length) return;
+    var grp = el("section", "lg-grp"), ch = el(head, "lg-ch"); ch.appendChild(document.createTextNode(d.name)); ch.appendChild(el("span", null, d.line)); grp.appendChild(ch);
+    var parts = [];
+    rows.forEach(function (h) {
+      var sub = FS.term(V.subcategories, h.g.c.subcategory || ""), name = sub ? sub.name : h.g.g.stage, p = parts.filter(function (x) { return x.name === name; })[0];
+      if (!p) { p = { name: name, line: sub ? sub.line : h.g.g.stageLine, rows: [] }; parts.push(p); }
+      p.rows.push(h);
+    });
+    parts.forEach(function (p) {
+      if (p.name) { var sh = el(head === "h2" ? "h3" : "h4", "lg-st", p.name); if (p.line) sh.appendChild(el("span", null, p.line)); grp.appendChild(sh); }
+      // 検索の語があるときは、見出しの中で、名前、分類の語、説明の順に並べる
+      p.rows.map(function (h, i) { return [h, i]; }).sort(function (a, b) { return a[0].rank - b[0].rank || a[1] - b[1]; }).forEach(function (x) { grp.appendChild(goalRow(x[0], q)); });
+    });
+    root.appendChild(grp);
+  });
+}
+// 左の紺の列(対象)と、右の 1 列(対象ごとの物の行)。D の 1 件は 1 つの対象で、物を 1 件も持たない対象は D に入らない。件数は、すべてデータから数える
 function renderGoals(focusT) {
-  var raw = document.getElementById("q").value.trim(), q = raw.toLowerCase(), total = 0, all = 0, shownN = 0;
+  var s = fltState(), raw = s.q, q = raw.toLowerCase(), chosen = fltChosen(), narrowed = !!raw || chosen.length > 0;
   var root = document.getElementById("domains"), rail = document.getElementById("rail");
   root.textContent = ""; rail.textContent = "";
   document.getElementById("status").hidden = true;
   if (selT !== null && !D[selT]) selT = null;
-  var hits = D.map(function (d) {
-    var r = []; d.goals.forEach(function (g, gi) { all++; if (goalHit(g, q)) r.push(gi); });
-    total += r.length; return r;
-  });
-  function railItem(label, n, di) {
-    var b = el("button", "lg-ri" + (di === selT ? " on" : "") + (q && !n ? " zero" : ""));
+  renderFilters(); fltUrl();
+  // 左の列の件数は、検索と絞り込みを当てたあとの件数
+  var every = FS.run(ALL, { q: raw, f: s.f }, V).hits, countIn = function (di, sub) { return every.filter(function (h) { return h.g.at[0] === di && (!sub || h.g.c.subcategory === sub); }).length; };
+  function railItem(label, n, di, sub) {
+    var on = di === selT && (sub || "") === flt.sub, b = el("button", "lg-ri" + (sub ? " lg-sub" : "") + (on ? " on" : "") + (narrowed && !n ? " zero" : ""));
     b.type = "button"; b.appendChild(document.createTextNode(label)); b.appendChild(el("span", null, String(n)));
-    b.setAttribute("aria-pressed", String(di === selT));
-    b.addEventListener("click", function () { selT = di; renderGoals(di); });
+    b.setAttribute("aria-pressed", String(on));
+    b.addEventListener("click", function () { selT = di; flt.sub = sub || ""; renderGoals(di); });
     return b;
   }
-  rail.appendChild(railItem("すべて", total, null));
+  // 物を 1 件も持たないサブカテゴリーは出さない
+  function subsOf(di) { return V.subcategories.filter(function (x) { return x.target === D[di].name && ALL.some(function (g) { return g.at[0] === di && g.c.subcategory === x.id; }); }); }
+  function option(value, text) { var o = document.createElement("option"); o.value = value; o.textContent = text; return o; }
+  rail.appendChild(railItem("すべて", every.length, null));
   var groups = []; D.forEach(function (d) { if (groups.indexOf(d.group) < 0) groups.push(d.group); });
   // 狭い画面では、ボタンの縦の並びの代わりに、選ぶ欄で対象を選ぶ(ボタンを横に並べて折り返さない)
   var selBox = el("label", "lg-sel"), sel2 = document.createElement("select");
-  selBox.appendChild(el("span", null, "扱う対象"));
-  var o0 = document.createElement("option"); o0.value = ""; o0.textContent = "すべて(" + total + ")"; sel2.appendChild(o0);
+  selBox.appendChild(el("span", null, "扱う対象")); sel2.appendChild(option("", "すべて(" + every.length + ")"));
   groups.forEach(function (gr) {
     rail.appendChild(el("div", "lg-rg", gr));
     var og = document.createElement("optgroup"); og.label = gr;
     D.forEach(function (d, di) {
       if (d.group !== gr) return;
-      rail.appendChild(railItem(d.name, hits[di].length, di));
-      var o = document.createElement("option"); o.value = String(di); o.textContent = d.name + "(" + hits[di].length + ")"; og.appendChild(o);
+      rail.appendChild(railItem(d.name, countIn(di), di));
+      if (di === selT) subsOf(di).forEach(function (x) { rail.appendChild(railItem(x.name, countIn(di, x.id), di, x.id)); });
+      og.appendChild(option(String(di), d.name + "(" + countIn(di) + ")"));
     });
     sel2.appendChild(og);
   });
   sel2.value = selT === null ? "" : String(selT);
-  sel2.addEventListener("change", function () { selT = sel2.value === "" ? null : Number(sel2.value); renderGoals(); var ns = document.querySelector(".lg-sel select"); if (ns) ns.focus(); });
+  sel2.addEventListener("change", function () { selT = sel2.value === "" ? null : Number(sel2.value); flt.sub = ""; renderGoals(); var ns = document.querySelector(".lg-sel select"); if (ns) ns.focus(); });
   selBox.appendChild(sel2); rail.appendChild(selBox);
+  if (selT !== null && subsOf(selT).length) {
+    var subBox = el("label", "lg-sel"), sel3 = document.createElement("select");
+    subBox.appendChild(el("span", null, "その中の分類")); sel3.appendChild(option("", "すべて(" + countIn(selT) + ")"));
+    subsOf(selT).forEach(function (x) { sel3.appendChild(option(x.id, x.name + "(" + countIn(selT, x.id) + ")")); });
+    sel3.value = flt.sub;
+    sel3.addEventListener("change", function () { flt.sub = sel3.value; renderGoals(); var ns = document.querySelectorAll(".lg-sel select")[1]; if (ns) ns.focus(); });
+    subBox.appendChild(sel3); rail.appendChild(subBox);
+  }
+  var found = FS.run(ALL, s, V), sets = found.hits.filter(function (h) { return !h.g.g.ext; }).length, tools = found.hits.length - sets;
   var st = el("p", "lg-st"); st.setAttribute("role", "status"); root.appendChild(st);
-  D.forEach(function (d, di) {
-    if (selT !== null && selT !== di) return;
-    var rows = hits[di];
-    if (!rows.length) return;
-    shownN += rows.length;
-    var grp = el("section", "lg-grp"), ch = el("h2", "lg-ch"); ch.appendChild(document.createTextNode(d.name)); ch.appendChild(el("span", null, d.line)); grp.appendChild(ch);
-    var lastStage = null;
-    rows.forEach(function (gi) {
-      var g = d.goals[gi], item = el("div", "lg-item");
-      if (g.stage && g.stage !== lastStage) { lastStage = g.stage; var sh = el("h3", "lg-st", g.stage); if (g.stageLine) sh.appendChild(el("span", null, g.stageLine)); grp.appendChild(sh); }
-      var b = el("div", "lg-row"), tx = el("button", "lg-tx"), nm = el("span", "lg-nm"), tags = el("span", "lg-tags"), s = g.steps.filter(function (x) { return !x.human; }).length;
-      var cnt = [s ? "スキル " + s : "", g.rules.length ? "規約 " + g.rules.length : ""].filter(Boolean).join("・");
-      // 流れに、出どころが公式の物(公式のプラグイン)を持つ目的には、公式の印を付ける
-      var mks = []; g.steps.forEach(function (x) { var it = !x.human && ITEM[x.s]; if (it && it.mark && !mks.some(function (m) { return m.mark === it.mark; })) mks.push(it); });
-      tx.type = "button"; tx.setAttribute("aria-haspopup", "dialog");
-      markText(nm, g.name, q); tx.appendChild(nm);
-      var sn = el("span", "lg-set"); markText(sn, setName(g), q); tags.appendChild(sn); tx.appendChild(el("span", "lg-ln", g.line));
-      mks.forEach(function (m) { tags.appendChild(markOf(m)); });
-      if (cnt) tags.appendChild(el("span", "lg-n", cnt));
-      if (canGet(g)) { var can = el("span", "can"); can.appendChild(icon("box", 16)); can.appendChild(document.createTextNode((g.left ? "規約を" : "") + "自分の PC に入れられる")); tags.appendChild(can); }
-      tx.appendChild(tags); b.appendChild(tx);
-      if (canGet(g)) {
-        var ck = el("label", "lg-ck"), box = document.createElement("input"); box.type = "checkbox"; box.checked = picked.indexOf(g.name) >= 0; box.setAttribute("aria-label", setName(g) + "を選ぶ");
-        ck.appendChild(box); ck.appendChild(el("span", null, "選ぶ")); ck.addEventListener("click", function (e) { e.stopPropagation(); });
-        box.addEventListener("change", function () { pick(g.name, this.checked); });
-        b.insertBefore(ck, tx);
-      }
-      // 絵は別のボタンにして、詳細を開かずに大きく開く
-      if (g.pic) {
-        var th = el("button", "lg-th"); th.type = "button"; th.setAttribute("aria-haspopup", "dialog"); th.setAttribute("aria-label", g.name + "の絵を大きく開く");
-        zoomBody(th, g);
-        (function (btn) { btn.addEventListener("click", function (e) { e.stopPropagation(); openBig(g, btn); }); })(th);
-        b.appendChild(th);
-      }
-      // 名前と一言は、選んでコピーできる文字にする。文字を選び終えたときの押下では、開かない
-      (function (row, btn) { row.addEventListener("click", function (e) { var sl = window.getSelection(); if (e.detail && sl && !sl.isCollapsed && row.contains(sl.anchorNode)) return; lastCard = btn; open(di, gi); }); })(b, tx);
-      item.appendChild(b); grp.appendChild(item);
-    });
-    root.appendChild(grp);
-  });
-  var scope = selT === null ? "" : "「" + D[selT].name + "」", scopeIn = selT === null ? "" : "「" + D[selT].name + "」で";
-  st.textContent = !q ? (selT === null ? "セット " + all + " 件。対象を選ぶと、その対象のセットだけになります。" : scope + "のセット: " + shownN + " 件")
-    : shownN ? scopeIn + "「" + raw + "」に当たるセット: " + shownN + " 件" : scopeIn + "「" + raw + "」に当たるセットはありません。";
+  var rel = relatedRow(raw); if (rel) root.appendChild(rel);
+  goalGroups(root, found.hits, q, "h2");
+  var scope = flt.sub ? "「" + FS.term(V.subcategories, flt.sub).name + "」" : selT === null ? "" : "「" + D[selT].name + "」", num = [sets || !tools ? "セット " + sets + " 件" : "", tools ? "外部ツール " + tools + " 件" : ""].filter(Boolean).join("、");
+  var what = [raw ? "「" + raw + "」" : "", chosen.length ? "絞り込みの条件" : ""].filter(Boolean).join("と");
+  st.textContent = !narrowed ? (scope ? scope + ": " + num : num + "。対象を選ぶと、その対象だけになります。")
+    : found.hits.length ? (scope ? scope + "で" : "") + what + "に当たる物: " + num : (scope ? scope + "で" : "") + what + "に当たる物はありません。";
+  if (!found.hits.length) root.appendChild(emptyBox(s));
+  if (found.unknown.length) {
+    var box = el("div", "fl-unk"), ub = el("button", "ag", "不明のため外した項目 " + found.unknown.length + " 件を" + (flt.showUnknown ? "隠す" : "見る")); ub.type = "button"; ub.id = "fl-unk"; ub.setAttribute("aria-expanded", String(flt.showUnknown));
+    ub.addEventListener("click", function () { flt.showUnknown = !flt.showUnknown; renderGoals(); document.getElementById("fl-unk").focus({ preventScroll: true }); });
+    box.appendChild(ub); root.appendChild(box);
+    if (flt.showUnknown) { root.appendChild(el("h2", "lg-uh", "条件に合うかが不明の項目")); goalGroups(root, found.unknown, q, "h3"); }
+  }
   if (focusT !== undefined) { var fb = rail.querySelector('[aria-pressed="true"]'); if (fb) fb.focus(); }
 }
 // ---- 目的のモーダルの部品。出力 x は [種類, 名前かパス, 説明] ----
@@ -1928,6 +2034,7 @@ function open(di, gi, item) {
   }
   if (accs.children.length) body.appendChild(accs);
   setBar(g);
+  body.appendChild(classSection(g, EXPORTED ? "" : D[di].name));
   if (canGet(g)) { var get = getSection([g]); body.appendChild(get); }
   if (!EXPORTED) { var end = el("div", "save-end"), sv = el("button", "ag save"); sv.type = "button"; sv.appendChild(icon("txt", 18)); sv.appendChild(document.createTextNode("この説明を保存")); sv.addEventListener("click", saveGoal); end.appendChild(sv); body.appendChild(end); }
   // 行が 1 つだけの目的と、保存した HTML は、開いて出す
@@ -1950,7 +2057,7 @@ function saveGoal() {
   page.setAttribute("data-export", "");
   find("title").textContent = g.name;
   page.querySelectorAll('link[href*="fonts.g"]').forEach(function (e) { e.remove(); });
-  ["#domains", "#rail", "#phase-body", "#d-body", "#d-multi", "#getbar", "#pickbar"].forEach(function (q) { find(q).textContent = ""; });
+  ["#domains", "#filters", "#rail", "#phase-body", "#d-body", "#d-multi", "#getbar", "#pickbar"].forEach(function (q) { find(q).textContent = ""; });
   find("#pickbar").setAttribute("hidden", ""); find("body").classList.remove("picking"); find("#zips").textContent = "{}";
   if (find("#pv")) find("#pv").remove();
   find("#big").setAttribute("hidden", ""); find("#big-body").textContent = ""; find(".dlg").removeAttribute("inert");
@@ -1994,6 +2101,8 @@ document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !c
 document.getElementById("big-close").addEventListener("click", closeBig);
 document.getElementById("big-scrim").addEventListener("click", closeBig);
 window.addEventListener("resize", function () { if (!document.getElementById("big").hidden) bigHint(); });
+${read(path.join(root, "scripts/facet-ui.js"))}
+if (!EXPORTED) fltRead();
 if (!EXPORTED) picked = hashValues("選択").filter(function (n) { return D.some(function (d) { return d.goals.some(function (g) { return g.name === n && canGet(g); }); }); });
 render();
 if (EXPORTED) open(0, 0);
@@ -2001,7 +2110,7 @@ else {
   pickBar();
   // 「リンクをコピー」のリンク(#セット=<名前>。前に送られたリンクは #目的=<名前>)で開いたときは、その目的を開く
   var want = hashValues("セット").concat(hashValues("目的"))[0];
-  D.forEach(function (d, i) { d.goals.forEach(function (g, j) { if (want === g.name) open(i, j); }); });
+  D.forEach(function (d, i) { d.goals.forEach(function (g, j) { if (want && (want === g.name || want === g.id)) { if (g.ext) openTool(i, j); else open(i, j); } }); });
 }
 </script>
 </body>
@@ -2017,5 +2126,5 @@ if (process.argv.includes("--check")) {
   console.log(`payload/${OUT_LIST} は最新です。`);
 } else {
   fs.writeFileSync(outFile, htmlList);
-  console.log(`payload/${OUT_LIST}(目的 ${nGoals}、規約 ${shownRules.size}、スキル ${[...shownSkills].filter((n) => skillInfo[n]).length}、公式の物 ${[...shownSkills].filter((n) => !skillInfo[n]).length}、工程の物 ${pageItems.length})を書きました。`);
+  console.log(`payload/${OUT_LIST}(目的 ${nGoals}、外部ツール ${facets.tools.length}、規約 ${shownRules.size}、スキル ${[...shownSkills].filter((n) => skillInfo[n]).length}、公式の物 ${[...shownSkills].filter((n) => !skillInfo[n]).length}、工程の物 ${pageItems.length})を書きました。`);
 }
