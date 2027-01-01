@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // 目的: step 5-2、6-3、7-3、9-2 が書いた聞き取りの記録の結果の JSON を、形のファイルと、リファレンスの「聞き取りの記録の形」の章の章の並びと、章「進んだ段階」の値で確かめ、欄「聞き取りの記録の書き換えの有無」を出す
 // 引数: "<聞き取りの記録の結果の JSON>" <step の番号(5-2、6-3、7-3、9-2 のどれか)>
-// 読むもの: <聞き取りの記録の結果の JSON>、このスクリプトの 1 つ上の references/聞き取りの記録の結果.schema.jsonと、共通の 確かめる.mjs
+// 読むもの: <聞き取りの記録の結果の JSON>、このスクリプトの 1 つ上の references/聞き取りの記録の結果.schema.json、load-ajv.mjs が読む Ajv 一式
 // 書くもの: なし(標準出力に、欄「聞き取りの記録の書き換えの有無」の値を出す)
 // 終了コード: 0 は形に合う(値は「書く」か「変更なし」)。1 は形か章に外れる。2 は引数の誤り。5 は値が「決まらない」
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runShape as checkShape } from '../../共通/scripts/shared/確かめる.mjs';
+import { run as checkShape } from './check-shape.mjs';
 
 const stop = (code, reason, next) => {
   console.error(`理由: ${reason}`);

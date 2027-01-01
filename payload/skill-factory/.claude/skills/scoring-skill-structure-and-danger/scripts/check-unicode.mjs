@@ -1,13 +1,8 @@
 #!/usr/bin/env node
-// 目的: スキルのファイルから見えない文字を探し、指摘の JSON を書く
-// 引数: <調べるスキルのフォルダ> [--out <指摘の JSON のパス>]
-// 読むもの: 調べるスキルの下のファイル
-// 書くもの: --out のファイル(ないときは標準出力)
-// 終了コード: 0 は、指摘がないか、--out のファイルに書いた。1 は、標準出力に出した指摘がある。2 は中止(引数の誤りか、読めないか、書けない)
-import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, mkdirSync } from "node:fs";
-import { join, resolve, relative, dirname } from "node:path";
+import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from "node:fs";
+import { join, resolve, relative } from "node:path";
 const A = process.argv.slice(2), oi = A.indexOf("--out"), OUT = oi >= 0 ? A[oi + 1] : "", DIR = A.find((a, i) => oi < 0 || (i !== oi && i !== oi + 1));
-if (!DIR || (oi >= 0 && !OUT) || A.length !== (oi >= 0 ? 3 : 1) || !existsSync(join(DIR, "SKILL.md"))) { console.error("理由: 引数の数が違うか、渡したパスにファイルがない。渡し方: node scripts/check-unicode.mjs <調べるスキルのフォルダ> [--out <指摘の JSON のパス>]\nユーザーが次にすること: 依頼のパスを確かめてから、もう一度実行する。"); process.exit(2); } process.on("uncaughtException", e => { console.error(`理由: 調べられない: ${e.message}。\nユーザーが次にすること: 調べるスキルのフォルダのパスを確かめてから、もう一度実行する。`); process.exit(2); });
+if (!DIR || (oi >= 0 && !OUT) || A.length !== (oi >= 0 ? 3 : 1) || !existsSync(join(DIR, "SKILL.md"))) { console.error("使い方: node check-unicode.mjs <調べるスキルのフォルダ> [--out <指摘の JSON のパス>]"); process.exit(2); } process.on("uncaughtException", e => { console.error(`調べられない: ${e.message}`); process.exit(2); });
 const SEV = { CRITICAL: "重大", HIGH: "重大", MEDIUM: "注意", LOW: "注意", INFO: "参考" }, F = [];
 const walk = d => readdirSync(d, { withFileTypes: true }).flatMap(e => [".git", "node_modules", ".tools"].includes(e.name) ? [] : e.isDirectory() ? walk(join(d, e.name)) : e.isFile() ? [join(d, e.name)] : []);
 const files = walk(DIR).filter(p => statSync(p).size <= 2e6).map(p => [relative(DIR, p).split("\\").join("/"), readFileSync(p)]).filter(([, b]) => !b.subarray(0, 8192).includes(0)).map(([p, b]) => [p, b.toString("utf8")]);
@@ -30,5 +25,5 @@ for (const [p, t] of files) t.split("\n").forEach((s, i) => {
     else add("LOW", label, p, n, `見えない文字がある(${hex(g)})。写したときに紛れたおそれがある。`, rm);
   }
 });
-try { const R = JSON.stringify({ script: "check-unicode", target: resolve(DIR), status: "済み", findings: F }, null, 2) + "\n"; if (OUT) { mkdirSync(dirname(OUT), { recursive: true }); writeFileSync(OUT, R); } else process.stdout.write(R); } catch (e) { console.error(`理由: 指摘の JSON を書けない: ${e.message}。\nユーザーが次にすること: 一時ファイルを置くフォルダ(環境変数 TMPDIR のフォルダ)に書けるかを確かめてから、もう一度実行する。`); process.exit(2); }
-process.exitCode = F.length && !OUT ? 1 : 0;
+try { const R = JSON.stringify({ script: "check-unicode", target: resolve(DIR), status: "済み", findings: F }, null, 2) + "\n"; if (OUT) writeFileSync(OUT, R); else process.stdout.write(R); } catch (e) { console.error(`指摘の JSON を書けない: ${e.message}`); process.exit(2); }
+process.exitCode = F.length ? 1 : 0;

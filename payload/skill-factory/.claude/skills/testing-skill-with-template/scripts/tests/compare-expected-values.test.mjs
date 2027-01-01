@@ -59,7 +59,7 @@ try {
   assert.equal(r.status, 0, '上限を超えた実行は判定しないので 0');
   assert.deepEqual(JSON.parse(r.stdout), [], '上限を超えた実行の組は出さない');
 
-  assert.equal(run(planFile).status, 2, '引数の数が違うときは 2');
+  assert.equal(run(planFile).status, 2, '引数が足りないときは 2');
   console.log('compare-expected-values.test.mjs: すべて合格');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

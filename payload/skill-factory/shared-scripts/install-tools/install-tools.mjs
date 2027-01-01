@@ -2,8 +2,8 @@
 // 目的: スキルが使う検査用の部品を、最初に 1 回でまとめて入れる。Claude Code のサンドボックスは .claude/skills/ の下への書き込みを止めるので、人がターミナルで実行する
 // 引数: なし
 // 読むもの: .claude/skills/*/SKILL.md の前提ツールの表の、区分が「スキルごとのツール」の行の名前と版
-// 書くもの: 部品を使うスキルごとの .tools/(git の対象外)。スキル管理 DB の道具 tools/cloud/setup.mjs があるとき(配った skill-factory)は、その道具が使う node と部品(~/.cache/skill-factory-tools/)
-// 終了コード: 0 はすべて入った。1 は、入らなかったスキルか、準備できなかった DB の道具がある
+// 書くもの: 部品を使うスキルごとの .tools/(git の対象外)
+// 終了コード: 0 はすべて入った。1 は、入らなかったスキルがある
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -25,7 +25,4 @@ for (const name of fs.readdirSync(skills).sort()) {
   const ok = r.status === 0 && parts.every((p) => fs.existsSync(path.join(tools, 'node_modules', p.split('@')[0])));
   if (!ok) { failed += 1; console.error(`入らなかった: ${name}\n${r.stderr || r.error || ''}`); } else console.log(`入った: ${name}(${parts.join('、')})`);
 }
-// スキルは DB に登録して作るので、DB の道具も、ここで準備する
-const db = path.join(skills, '../../tools/cloud/setup.mjs');
-if (fs.existsSync(db) && spawnSync(process.execPath, [db], { stdio: 'inherit' }).status !== 0) failed += 1;
 process.exit(failed ? 1 : 0);

@@ -8,9 +8,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 import { failed, passed, readPlan, setup } from './fixture.mjs';
 
-test('check-run.mjs の終了コード', () => {
+test('check-run.mjs の終了コード', { skip: AJV_SKIP }, () => {
   const p = setup('check-run');
   const q = setup('check-run-passed');
   try {

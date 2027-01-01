@@ -9,8 +9,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { failed, setup } from './fixture.mjs';
 import test from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 
-test('write-score.mjs の終了コードと書く中身', () => {
+test('write-score.mjs の終了コードと書く中身', { skip: AJV_SKIP }, () => {
   const p = setup('write-score');
   try {
     failed(p);
@@ -21,7 +22,7 @@ test('write-score.mjs の終了コードと書く中身', () => {
     // 文の全体でなく、決め手の語があるかだけを見る
     assert.match(record.条件[1].根拠, /終了コード 1/, '機械の条件の根拠を、原因を決める材料に残す');
     assert.equal(record.条件[2].根拠, '判定者の票: はい、はい');
-    assert.equal(JSON.parse(fs.readFileSync(path.join(p.tmp, '外れの一覧.json'), 'utf8')).外れの一覧[0].内容, '一覧がある');
+    assert.equal(JSON.parse(fs.readFileSync(path.join(p.tmp, '外れの一覧.json'), 'utf8'))[0].内容, '一覧がある');
     const r = p.run('write-score', p.tmp);
     assert.equal(r.status, 0);
     assert.ok(r.stdout.startsWith('回の結果\n'));

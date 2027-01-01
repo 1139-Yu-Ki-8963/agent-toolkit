@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// 目的: 直すケースの番号を読点で区切った整数の一覧にし、リファレンス「判定の記録の雛形」で判定の記録の章と表の列を確かめてから、判定の記録の章「対象」の 2 つの行と、章「ケースごとの判定」の直すケースの行を取り出し、テスト計画書のパスを決める
+// 目的: 直すケースの番号を読点で区切った整数の一覧にし、testing-skill-with-template のリファレンス「テストの実行の仕方」の章「判定の記録の雛形」で判定の記録の章と表の列を確かめてから、判定の記録の章「対象」の 2 つの行と、章「ケースごとの判定」の直すケースの行を取り出し、テスト計画書のパスを決める
 // 引数: "<一時フォルダのパス>" "<判定の記録のパス>" "<直すケースの番号>" "<テスト計画書のパス>"(依頼にないときは「ユーザーのチャット入力にない」)
-// 読むもの: <判定の記録のパス>、<このスキルのフォルダ>/references/判定の記録の雛形.md。書いた直後の確かめのための references/読んだ判定の記録.schema.json と、共通の 確かめる.mjs
+// 読むもの: <判定の記録のパス>、<このスキルのフォルダ>/../testing-skill-with-template/references/テストの実行の仕方.md。書いた直後の確かめのための references/読んだ判定の記録.schema.json と、load-ajv.mjs が読む Ajv 一式
 // 書くもの: <一時フォルダのパス>/読んだ判定の記録.json。標準出力に JSON(欄「テスト計画書のパス」「テスト計画書の絶対パス」「テスト対象のスキルのフォルダの絶対パス」「読むファイルの一覧」)。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は取り出した。1 は中止(番号の形が違う、雛形か判定の記録を読めない、要る行と列がない、直すケースの行がない、書いた JSON が形に合わない)。2 は引数の誤りか、形の確かめを実行できない
+// 終了コード: 0 は取り出した。1 は中止(番号の形が違う、雛形か判定の記録を読めない、要る行と列がない、直すケースの行がない、書いた JSON が形に合わない)。2 は引数の誤りか、形の確かめを実行できない(Ajv 一式がない)
 import fs from 'node:fs';
 import path from 'node:path';
 import { FILES, stop, usage, writeJson, joinList, resolvePath, dirOf, splitChapters, readTable, cells } from './lib-plan.mjs';
@@ -25,8 +25,8 @@ const numbers = [...new Set(parts.map((s) => String(Number(s))))];
 // 判定の記録の章と表の列は、testing-skill-with-template のリファレンスの章「判定の記録の雛形」で読む。
 // このスキルのフォルダは、実行者が渡したこのスクリプトのパス(シンボリックリンクを解かない)の 2 つ上とする。テストのときだけ、環境変数で差し替える
 const skillDir = process.env.FIXING_TEST_PLAN_SKILL_DIR || path.resolve(path.dirname(path.resolve(process.argv[1])), '..');
-const tplPath = path.join(skillDir, 'references', '判定の記録の雛形.md');
-const tplShown = 'references/判定の記録の雛形.md';
+const tplPath = path.join(skillDir, '..', 'testing-skill-with-template', 'references', 'テストの実行の仕方.md');
+const tplShown = '../testing-skill-with-template/references/テストの実行の仕方.md';
 let tpl;
 try { tpl = fs.readFileSync(tplPath, 'utf8'); } catch { stop(`${tplShown} を読めない。`, `スキルのフォルダに ${tplShown} があるかを確かめ、なければ、スキルを入れ直してから、もう一度実行する。`); }
 const NEED_COLS = ['ケースの番号', '実施したか', '合否', '根拠か未実施の理由'];

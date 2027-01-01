@@ -76,18 +76,18 @@ export const STEPS = {
   '4-2': { script: 'record-script-results.mjs', args: (c) => [c.tmp, asText(c.need('スクリプトの終了コード'))], next: { 0: '5-1', 3: '6-1' } },
   '5-1': { script: 'make-prompts.mjs', args: (c) => ['runner', c.tmp], next: { 0: '5-2', 3: '6-1' } },
   '5-4': { script: 'record-run.mjs', args: (c) => [c.tmp, c.need('いま処理している実行')], read: writeList, next: { 0: '5-5', 3: '5-5' } },
-  '5-6': { script: 'check-written-files.mjs', args: (c) => [c.file('書く一覧.json'), '5-6'], next: { 0: '5-2', 3: '6-1' } },
+  '5-6': { script: 'check-written-files.mjs', args: (c) => [c.file('書く一覧.json')], next: { 0: '5-2', 3: '6-1' } },
   '6-1': { script: 'compare-expected-values.mjs', args: (c) => [plan(c), runDir(c)], read: saveStdout('値を比べたケースの合否.json'), next: { 0: '6-2' } },
   '6-2': { script: 'make-prompts.mjs', args: (c) => ['judge', c.tmp], next: { 0: '6-3', 3: '6-4' } },
   '6-4': { script: 'save-answers.mjs', args: (c) => [c.tmp, '1', '2'], read: writeList, next: { 0: '6-5' } },
-  '6-6': { script: 'check-written-files.mjs', args: (c) => [c.file('書く一覧.json'), '6-6'], next: { 0: '6-7' } },
+  '6-6': { script: 'check-written-files.mjs', args: (c) => [c.file('書く一覧.json')], next: { 0: '6-7' } },
   '6-7': { script: 'check-judgments.mjs', args: (c) => [plan(c), runDir(c), answer(c, 1), answer(c, 2)], read: saveStdout('判定の結果.json'), next: { 0: '6-14', 3: '6-8' } },
   '6-8': { script: 'make-prompts.mjs', args: (c) => ['third', c.tmp], next: { 0: '6-9' } },
   '6-10': { script: 'save-answers.mjs', args: (c) => [c.tmp, '3'], read: writeList, next: { 0: '6-11' } },
-  '6-12': { script: 'check-written-files.mjs', args: (c) => [c.file('書く一覧.json'), '6-12'], next: { 0: '6-13' } },
+  '6-12': { script: 'check-written-files.mjs', args: (c) => [c.file('書く一覧.json')], next: { 0: '6-13' } },
   '6-13': { script: 'check-judgments.mjs', args: (c) => [plan(c), runDir(c), answer(c, 1), answer(c, 2), answer(c, 3)], read: saveStdout('判定の結果.json'), next: { 0: '6-14' } },
   '6-14': { script: 'write-judgment-record.mjs', args: (c) => [c.tmp], read: writeList, next: { 0: '6-15' } },
-  '6-16': { script: 'check-written-files.mjs', args: (c) => [c.file('書く一覧.json'), '6-16'], next: { 0: '6-17' } },
+  '6-16': { script: 'check-written-files.mjs', args: (c) => [c.file('書く一覧.json')], next: { 0: '6-17' } },
 };
 
 // ---- 中止の文 ----

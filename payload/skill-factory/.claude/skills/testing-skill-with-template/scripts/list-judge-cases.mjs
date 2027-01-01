@@ -9,7 +9,7 @@ import path from 'node:path';
 
 const [planPath, runDir, only] = process.argv.slice(2);
 if (!planPath || !runDir || !fs.existsSync(planPath) || !fs.existsSync(runDir)) {
-  console.error('引数の数が違うか、パスがない。node scripts/list-judge-cases.mjs "<テスト計画書のパス>" "<実行日時のフォルダ>" ["<組の一覧>"] の形で、あるパスを渡して実行してください。');
+  console.error('引数が足りないか、パスがない。node scripts/list-judge-cases.mjs "<テスト計画書のパス>" "<実行日時のフォルダ>" ["<組の一覧>"] の形で、あるパスを渡して実行してください。');
   process.exit(2);
 }
 // 3 体目の判定者には、2 体の判定が割れた組だけを渡す。組は「<ケースの番号>:<シナリオの番号>-<何回目か>」で指す

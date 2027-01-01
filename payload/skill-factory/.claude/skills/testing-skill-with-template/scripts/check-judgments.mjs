@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const [planPath, runDir, ...answerPaths] = process.argv.slice(2);
 if (!planPath || !runDir || answerPaths.length < 2 || answerPaths.length > 3) {
-  console.error('引数の数が違う。node scripts/check-judgments.mjs "<テスト計画書のパス>" "<実行日時のフォルダ>" "<返り値 1>" "<返り値 2>" ["<返り値 3>"] の形で実行してください。');
+  console.error('引数が足りない。node scripts/check-judgments.mjs "<テスト計画書のパス>" "<実行日時のフォルダ>" "<返り値 1>" "<返り値 2>" ["<返り値 3>"] の形で実行してください。');
   process.exit(2);
 }
 for (const p of [planPath, runDir, ...answerPaths]) {

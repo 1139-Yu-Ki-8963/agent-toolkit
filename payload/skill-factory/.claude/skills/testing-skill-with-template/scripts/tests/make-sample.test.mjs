@@ -32,7 +32,7 @@ test('最終出力の見本を書き、2 回流しても同じ中身になる', 
     ].sort(), '最終出力だけを残す');
     for (const f of list(a)) assert.equal(fs.readFileSync(path.join(a, f), 'utf8'), fs.readFileSync(path.join(b, f), 'utf8'), `${f} が 2 回で同じ`);
     assert.match(fs.readFileSync(path.join(a, run, '判定の記録.md'), 'utf8'), /\| 7 \| 1 \| 0 \| 0 \|/);
-    assert.equal(spawnSync(process.execPath, [script]).status, 2, '引数の数が違うときは 2');
+    assert.equal(spawnSync(process.execPath, [script]).status, 2, '引数が足りないときは 2');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

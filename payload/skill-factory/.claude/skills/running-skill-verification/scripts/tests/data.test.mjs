@@ -10,7 +10,8 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { expandLinks, formName, identity, linkProblems, readJson, shapeProblems, writeJson, writeJsonIfChanged } from '../data.mjs';
-import { runShape as checkShape } from '../../../共通/scripts/shared/確かめる.mjs';
+import { run as checkShape } from '../check-shape.mjs';
+import { AJV_SKIP } from './ajv-skip.mjs';
 
 const references = path.join(import.meta.dirname, '..', '..', 'references');
 
@@ -20,7 +21,7 @@ test('形の名前と識別', () => {
   assert.notEqual(identity('a', 1), identity('a', 2));
 });
 
-test('形とつながりの外れを止める', () => {
+test('形とつながりの外れを止める', { skip: AJV_SKIP }, () => {
   const dir = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'data-'));
   try {
     const file = path.join(dir, 'プロンプトの結果.json');
@@ -41,7 +42,7 @@ test('形とつながりの外れを止める', () => {
     assert.equal(linkProblems(file, { 番号: dir }).length, 1);
     fs.writeFileSync(file, 'JSON でない');
     assert.equal(shapeProblems(file).length, 1);
-    // 形のファイル自体が、共通の 確かめる.mjs で読める閉じた形かを、全件で確かめる
+    // 形のファイル自体が、Ajv の厳密な検査で読める閉じた形かを、全件で確かめる
     for (const name of fs.readdirSync(references).filter((n) => n.endsWith('.schema.json'))) {
       fs.writeFileSync(file, 'null');
       const lines = checkShape(path.join(references, name), file).lines.join('\n');

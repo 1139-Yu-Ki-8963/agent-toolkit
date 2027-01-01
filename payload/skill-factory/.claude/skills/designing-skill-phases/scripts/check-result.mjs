@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // 目的: AI が決める step が一時フォルダに書いた結果を、JSON は形のファイルとつながりの一覧と番号の並びで、構成の案の下書きは題名と行と章の見出しの並びで確かめる
 // 引数: <step の番号> "<結果のファイルのパス>"(step 7-1 は構成の案の下書きの .md、ほかは .json)
-// 読むもの: <結果のファイルのパス>と、step 5-1 と 5-3 では同じフォルダの phase の一覧.json。このスクリプトの 1 つ上の references/ の、それぞれの形のファイル(<結果の名前>.schema.json)と、合格の条件.つながり.json。共通の 確かめる.mjs
+// 読むもの: <結果のファイルのパス>と、step 5-1 と 5-3 では同じフォルダの phase の一覧.json。このスクリプトの 1 つ上の references/ の、それぞれの形のファイル(<結果の名前>.schema.json)と、合格の条件.つながり.json。load-ajv.mjs が読む Ajv 一式
 // 書くもの: なし
 // 終了コード: 0 は形に合う。1 は形かつながりか番号か章の並びに外れる。2 は引数の誤り。5 は、直しても合わない結果(欄「決まらない」を持つか、step 2-5 で文脈になかった章がある)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runShape as checkShape, runLinks as checkLinks } from '../../共通/scripts/shared/確かめる.mjs';
+import { run as checkShape } from './check-shape.mjs';
+import { run as checkLinks } from './check-links.mjs';
 
 const stop = (code, reason, next) => {
   console.error(`理由: ${reason}`);

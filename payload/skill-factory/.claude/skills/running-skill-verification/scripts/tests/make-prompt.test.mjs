@@ -9,8 +9,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { PROMPT, fixed, passed, put, setup } from './fixture.mjs';
 import test from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 
-test('make-prompt.mjs の終了コードと書く中身', () => {
+test('make-prompt.mjs の終了コードと書く中身', { skip: AJV_SKIP }, () => {
   const p = setup('make-prompt');
   try {
     fixed(p);

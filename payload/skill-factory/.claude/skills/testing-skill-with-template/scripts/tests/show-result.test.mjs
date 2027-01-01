@@ -49,7 +49,7 @@ test('判定の記録から 2 つの塊を出し、判定の記録がないと�
     r = spawnSync(process.execPath, [script, path.join(tmp, 'ない')], { encoding: 'utf8' });
     assert.equal(r.status, 1);
     assert.match(r.stderr, /^理由: .*判定の記録\.md を読めない。$/m);
-    assert.equal(spawnSync(process.execPath, [script]).status, 2, '引数の数が違うときは 2');
+    assert.equal(spawnSync(process.execPath, [script]).status, 2, '引数が足りないときは 2');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

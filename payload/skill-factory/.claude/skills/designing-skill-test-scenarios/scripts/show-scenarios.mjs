@@ -7,7 +7,7 @@
 import { FILES, usage, readJson } from './lib-scenarios.mjs';
 
 const [tmp] = process.argv.slice(2);
-if (!tmp) usage('引数の数が違う。node scripts/show-scenarios.mjs "<一時フォルダのパス>" の形で実行してください。');
+if (!tmp) usage('引数が足りない。node scripts/show-scenarios.mjs "<一時フォルダのパス>" の形で実行してください。');
 const plan = readJson(tmp, FILES.plan);
 const { シナリオ: scenarios, 実施する範囲ごとの件数: counts } = readJson(tmp, FILES.values);
 const range = readJson(tmp, FILES.decisions)['案の実施する範囲'];

@@ -1,35 +1,26 @@
 {
   "title": "いま流している段階の、回答の表に番号を付けた一覧の形",
-  "type": "object",
-  "additionalProperties": false,
-  "required": [
-    "回答の一覧"
-  ],
-  "properties": {
-    "回答の一覧": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "番号",
-          "質問",
-          "回答"
-        ],
-        "properties": {
-          "番号": {
-            "type": "integer",
-            "minimum": 1
-          },
-          "質問": {
-            "type": "string",
-            "minLength": 1
-          },
-          "回答": {
-            "type": "string",
-            "minLength": 1
-          }
-        }
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "番号",
+      "質問",
+      "回答"
+    ],
+    "properties": {
+      "番号": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "質問": {
+        "type": "string",
+        "minLength": 1
+      },
+      "回答": {
+        "type": "string",
+        "minLength": 1
       }
     }
   }

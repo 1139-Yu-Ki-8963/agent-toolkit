@@ -32,17 +32,8 @@
           "重なる作業の番号": {
             "type": "array",
             "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "番号"
-              ],
-              "properties": {
-                "番号": {
-                  "type": "string",
-                  "minLength": 1
-                }
-              }
+              "type": "string",
+              "minLength": 1
             }
           }
         }

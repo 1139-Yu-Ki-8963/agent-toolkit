@@ -10,7 +10,7 @@ import { readJson, viewpointTable, FILE_KEYS } from './lib-change.mjs';
 
 const [tmp] = process.argv.slice(2);
 if (!tmp) {
-  console.error('引数の数が違う。node scripts/find-references.mjs "<一時フォルダのパス>" の形で実行してください。');
+  console.error('引数が足りない。node scripts/find-references.mjs "<一時フォルダのパス>" の形で実行してください。');
   process.exit(2);
 }
 

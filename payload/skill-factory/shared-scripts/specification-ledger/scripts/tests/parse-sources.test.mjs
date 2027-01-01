@@ -77,9 +77,9 @@ try {
   assert.ok(sf.some((x) => x.layer === '単体テスト' && x.path === 'tests/unit/loan.test.ts'));
   // 期待の一覧と 1 件ずつ比べるため、行の順に並べる
   const syms = db.prepare('SELECT name, ref_raw FROM code_symbol ORDER BY line').all();
-  assert.deepEqual(syms.map((s) => [s.name, s.ref_raw]), [['checkMember', 'P-01'], ['dueDate', 'P-02'], ['findBook', null]]);
+  assert.deepEqual(syms.map((s) => [s.name, s.ref_raw]), [['checkMember', 'DD-00001'], ['dueDate', 'DD-00002'], ['findBook', null]]);
   // 期待の一覧と 1 件ずつ比べるため、テストの鍵の順に並べる
-  assert.deepEqual(db.prepare('SELECT level, ref_raw FROM test_case ORDER BY test_key').all().map((t) => `${t.level}:${t.ref_raw}`), ['総合:R-01', '結合:B-01', '単体:P-01', '単体:null']);
+  assert.deepEqual(db.prepare('SELECT level, ref_raw FROM test_case ORDER BY test_key').all().map((t) => `${t.level}:${t.ref_raw}`), ['総合:REQ-0001', '結合:BD-0001', '単体:DD-00001', '単体:null']);
   // 続けて 2 回読んでも、今の回の行だけが残る
   parseSources(db, { docsDir: path.join(root, 'docs'), codeDir: path.join(root, 'src'), testsDir: path.join(root, 'tests'), reading: DEFAULT_READING });
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM entry_now').get().n, 14);
@@ -106,21 +106,6 @@ try {
   assert.equal(db2.prepare('SELECT COUNT(*) AS n FROM run').get().n, 2);
   db2.close();
 
-  // 前の回の spec.db がないのに、コードかテストに仕様の番号があるときは、終了コード 1 で場所と番号を出す。前の回があれば止めない
-  for (const [name, rel, text] of [['code', 'src/n.ts', '// @impl DD-00001\nexport function n() {\n}\n'], ['test', 'tests/unit/n.test.ts', "test('[REQ-0001] n', () => {\n});\n"]]) {
-    const nroot = path.join(tmp, `no-${name}`);
-    put(nroot, 'docs/要件/a.md', '# a\n\n要件の文です。\n');
-    fs.mkdirSync(path.join(nroot, 'src'), { recursive: true });
-    fs.mkdirSync(path.join(nroot, 'tests'), { recursive: true });
-    put(nroot, rel, text);
-    const args = ['--docs', path.join(nroot, 'docs'), '--code', path.join(nroot, 'src'), '--tests', path.join(nroot, 'tests')];
-    const stopped = run(path.join(tmp, `wn-${name}`), ...args);
-    assert.equal(stopped.status, 1);
-    assert.match(stopped.stderr, /理由: 前の回の spec\.db がないのに.*(DD-00001|REQ-0001)/);
-    assert.match(stopped.stderr, /ユーザーが次にすること: /);
-    const kept = run(path.join(tmp, `wp-${name}`), ...args, '--prev', path.join(w, 'spec.db'));
-    assert.equal(kept.status, 0, kept.stderr);
-  }
   // 要件が 0 件のときは終了コード 1 で、理由とユーザーが次にすることを出す
   const empty = path.join(tmp, 'empty');
   fs.mkdirSync(path.join(empty, 'docs', '基本設計'), { recursive: true });

@@ -29,21 +29,20 @@ test('全件が 1 字も違わないときは 0、末尾の改行が欠けたと
   put(path.join(src, 'テストの見本', 'a.csv'), 'x,y\n');
   put(path.join(out, '要件定義書.md'), '# 要件定義書\n');
   put(path.join(out, 'テストの見本', 'a.csv'), 'x,y\n');
-  const ok = spawnSync(process.execPath, [script, src, out, '5-5'], { encoding: 'utf8' });
+  const ok = spawnSync(process.execPath, [script, src, out], { encoding: 'utf8' });
   assert.equal(ok.status, 0, ok.stderr);
   put(path.join(out, '要件定義書.md'), '# 要件定義書');
-  const bad = spawnSync(process.execPath, [script, src, out, '5-5'], { encoding: 'utf8' });
+  const bad = spawnSync(process.execPath, [script, src, out], { encoding: 'utf8' });
   assert.equal(bad.status, 1);
-  assert.match(bad.stderr, /^理由: step 5-5 .*要件定義書\.md.*\nユーザーが次にすること: /);
+  assert.match(bad.stderr, /^理由: .*要件定義書\.md.*\nユーザーが次にすること: /);
   fs.rmSync(path.join(out, 'テストの見本', 'a.csv'));
   put(path.join(out, '要件定義書.md'), '# 要件定義書\n');
-  assert.equal(spawnSync(process.execPath, [script, src, out, '5-5']).status, 1);
+  assert.equal(spawnSync(process.execPath, [script, src, out]).status, 1);
 }));
 
 test('書く中身が 0 件のときは 0、書く中身/ がないときは 1、引数の誤りは 2', () => withTmp((tmp) => {
   fs.mkdirSync(path.join(tmp, '書く中身'));
-  assert.equal(spawnSync(process.execPath, [script, path.join(tmp, '書く中身'), path.join(tmp, 'out'), '9-13']).status, 0);
-  assert.equal(spawnSync(process.execPath, [script, path.join(tmp, 'ない'), path.join(tmp, 'out'), '9-13']).status, 1);
+  assert.equal(spawnSync(process.execPath, [script, path.join(tmp, '書く中身'), path.join(tmp, 'out')]).status, 0);
+  assert.equal(spawnSync(process.execPath, [script, path.join(tmp, 'ない'), path.join(tmp, 'out')]).status, 1);
   assert.equal(spawnSync(process.execPath, [script, 'a']).status, 2);
-  assert.equal(spawnSync(process.execPath, [script, path.join(tmp, '書く中身'), path.join(tmp, 'out'), '1-1']).status, 2, 'この確かめをしない step の番号は受けない');
 }));

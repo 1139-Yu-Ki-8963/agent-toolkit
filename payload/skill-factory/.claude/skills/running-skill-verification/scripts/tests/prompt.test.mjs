@@ -10,8 +10,9 @@ import path from 'node:path';
 import { PROMPT, setup } from './fixture.mjs';
 import { forbidden, hunks, promptText } from '../prompt.mjs';
 import test from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 
-test('prompt.mjs の終了コードと書く中身', () => {
+test('prompt.mjs の終了コードと書く中身', { skip: AJV_SKIP }, () => {
   const p = setup('prompt');
   try {
     assert.deepEqual(hunks('a\nb\nc', 'a\nx\nc'), [{ 行: 1, 前: 'b', 後: 'x' }]);

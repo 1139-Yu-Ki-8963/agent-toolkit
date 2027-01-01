@@ -1,16 +1,16 @@
 #!/usr/bin/env node
-// 目的: 3 体の検証者の返り値の表の行のうち、同じ箇所と同じ規則を指す行が 2 体以上の返り値にあるものを 1 行にし、DB の指摘と、比べたファイルと違反の件数を並べた指摘の一覧を出す
-// 引数: "<一時フォルダのパス>" "<結果の JSON の書き先>"(書かないときは「なし」)
-// 読むもの: <一時フォルダのパス> の 検証者の返り値-1.md、検証者の返り値-2.md、検証者の返り値-3.md、DB の指摘.md、対象のスキル.json
-// 書くもの: 書き先が「なし」でないときだけ、<結果の JSON の書き先>
+// 目的: 3 体の検証者の返り値の表の行のうち、同じ箇所と同じ項目か規則を指す行が 2 体以上の返り値にあるものを 1 行にし、雛形の照合の表に写しの指摘とスクリプトの指摘の行を加え、比べたファイルの件数と 2 つの表の行の数を数えて、指摘の一覧の文を出す。--result を付けたときは、日時、スキルの中身のハッシュ値、合否、指摘を持つ結果の JSON も書く。
+// 引数: "<一時フォルダのパス>" "<対象のスキルのフォルダ>" [--result "<結果の JSON の書き先>"]
+// 読むもの: <一時フォルダのパス> の 検証者の返り値-1.md、検証者の返り値-2.md、検証者の返り値-3.md、写しの指摘.md、スクリプトの指摘.md と、--result のときは 手順の進め方の値.json と、<対象のスキルのフォルダ> の下のファイルの一覧(list-target-files.mjs と同じ数え方)
+// 書くもの: --result のときだけ、<結果の JSON の書き先>(指摘の一覧の文は標準出力に出す。止まるときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)
 // 終了コード: 0 は出せた。2 は引数の誤りか、ファイルを読めないか、返り値が決めた形でないか、結果の JSON を書けない
 import fs from 'node:fs';
 import path from 'node:path';
+import { listTargetFiles } from './list-target-files.mjs';
 
-const [T, to, ...rest] = process.argv.slice(2);
+const [T, D, flag, resultFile] = process.argv.slice(2);
 const fail = (reason, next) => { console.error(`理由: ${reason}`); console.error(`ユーザーが次にすること: ${next}`); process.exit(2); };
-if (!T || !to || rest.length || !fs.existsSync(T)) fail('引数が、一時フォルダのパスと結果の JSON の書き先の 2 つでない。', '2 つの値を渡して、もう一度実行する。');
-const resultFile = to === 'なし' ? null : to;
+if (!(process.argv.length === 4 || (process.argv.length === 6 && flag === '--result' && resultFile)) || !fs.existsSync(T) || !fs.existsSync(D)) fail('指摘の一覧の文を作れない(引数が、ある一時フォルダのパスと、ある対象のスキルのフォルダの 2 つでない)。', 'node "<SKILL.md があるフォルダ>/scripts/compose-findings-list.mjs" "<一時フォルダのパス>" "<対象のスキルのフォルダ>" の 2 つのパスを確かめてから、もう一度実行する。');
 const read = (name) => {
   try { return fs.readFileSync(path.join(T, name), 'utf8').replace(/\r\n/g, '\n'); } catch (e) { fail(`指摘の一覧の文を作れない(${path.join(T, name)} を読めない(${e.code}))。`, 'step 3-8 でこのファイルを書いたかを確かめてから、もう一度実行する。'); }
 };
@@ -18,15 +18,17 @@ const read = (name) => {
 const cellsOf = (line) => line.split(/(?<!\\)\|/).slice(1, -1).map((c) => c.trim());
 const isRow = (l) => l.startsWith('|') && !/^\|\s*-/.test(l);
 
-// 返り値 1 つを、規約の照合の表の行にする。「違反なし」は 0 行とする。
+// 返り値 1 つを、雛形の照合の表の行と規約の照合の表の行に分ける。「違反なし」は 0 行とする。
 const parse = (name) => {
   const text = read(name).trim();
-  if (text === '違反なし') return { rule: [] };
+  if (text === '違反なし') return { tpl: [], rule: [] };
   const lines = text.split('\n');
+  const a = lines.findIndex((l) => l.trim() === '## 雛形の照合');
   const b = lines.findIndex((l) => l.trim() === '## 規約の照合');
-  if (b < 0) fail(`${path.join(T, name)} が、「違反なし」か、見出し「## 規約の照合」を持つ形でない。`, '検証者の返り値の形を確かめてから、もう一度実行する。');
-  // 表の 1 行目は列の名前の行なので、行として数えない。
-  return { rule: lines.slice(b + 1).filter(isRow).slice(1) };
+  if (a < 0 || b < a) fail(`指摘の一覧の文を作れない(${path.join(T, name)} が、「違反なし」か、見出し「## 雛形の照合」「## 規約の照合」をこの順に持つ形でない)。`, 'step 3-7 の返り値の形を確かめてから、もう一度実行する。');
+  // 各表の 1 行目は列の名前の行なので、行として数えない。
+  const rows = (from, to) => lines.slice(from + 1, to).filter((l) => l.startsWith('|')).filter(isRow).slice(1);
+  return { tpl: rows(a, b), rule: rows(b, lines.length) };
 };
 const results = [1, 2, 3].map((n) => parse(`検証者の返り値-${n}.md`));
 
@@ -47,6 +49,7 @@ const near = (p, q) => {
 // 項目か規則は、括弧書きと言い添えを除いた雛形の該当行の文か、規則「<観点>」の観点で比べる。
 // 言い添えは、一方の文の末尾に追加した語句とし、一方がもう一方の先頭に一致すれば同じとする。
 const strip = (s) => s.replace(/`/g, '').replace(/[(（][^()（）]*[)）]/g, '').replace(/\s+/g, '');
+const keyTpl = (c) => strip(c[1] || '');
 const keyRule = (c) => { const m = (c[0] || '').match(/規則「([^」]+)」/); return strip(m ? m[1] : c[0] || ''); };
 const sameKey = (x, y) => x !== '' && y !== '' && (x.startsWith(y) || y.startsWith(x));
 
@@ -70,11 +73,10 @@ const merge = (kind, locCol, key) => {
   return out;
 };
 const rowsOf = (name) => read(name).split('\n').map((l) => l.trim()).filter((l) => l.startsWith('|'));
-const values = JSON.parse(read('対象のスキル.json'));
-const D = values.対象のスキルのフォルダ;
-const tpl = rowsOf('DB の指摘.md');
+const tpl = [...merge('tpl', 2, keyTpl), ...rowsOf('写しの指摘.md'), ...rowsOf('スクリプトの指摘.md')];
 const rule = merge('rule', 1, keyRule);
-const count = values.対象のファイルの一覧.length;
+let count;
+try { count = listTargetFiles(D).length; } catch (e) { fail(`指摘の一覧の文を作れない(${D} の下を読めない(${e.code || e.message}))。`, `${D} の権限を確かめてから、もう一度実行する。`); }
 
 console.log([
   '# 指摘の一覧', '', '## 雛形の照合', '| 項目 | 雛形の該当行 | 対象の箇所 | 違い |', '|---|---|---|---|', ...tpl, '',
@@ -84,6 +86,8 @@ console.log([
 
 // 結果の JSON は、照合の履歴を記録する道具が読む。書き先が対象のスキルの中だと照合の対象が変わるので、外だけに書く
 if (resultFile) {
+  const values = JSON.parse(read('手順の進め方の値.json'));
+  if (!values['スキルの中身のハッシュ値'] || !values['照合を始めた日時']) fail('結果の JSON を書けない(手順の進め方の値.json に、スキルの中身のハッシュ値か、照合を始めた日時がない)。', 'step 3-2 から next.mjs を実行し直してから、もう一度実行する。');
   const real = fs.realpathSync(D);
   const target = path.resolve(resultFile);
   const parent = fs.existsSync(path.dirname(target)) ? fs.realpathSync(path.dirname(target)) : '';

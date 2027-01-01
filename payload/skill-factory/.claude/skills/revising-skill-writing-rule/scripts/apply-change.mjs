@@ -21,7 +21,7 @@ const args = process.argv.slice(2);
 const approved = args.includes('--承認');
 const [tmp, design] = args.filter((a) => a !== '--承認');
 if (!tmp || !design) {
-  console.error('引数の数が違う。node scripts/apply-change.mjs "<一時フォルダのパス>" "<設計書のパス>" [--承認] の形で実行してください。');
+  console.error('引数が足りない。node scripts/apply-change.mjs "<一時フォルダのパス>" "<設計書のパス>" [--承認] の形で実行してください。');
   process.exit(2);
 }
 

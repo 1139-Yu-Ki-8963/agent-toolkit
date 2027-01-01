@@ -1,30 +1,46 @@
 #!/usr/bin/env node
-// 目的: 架空の登録の道具で run-form.mjs を実行し、登録できたときと、直す空欄があるときの登録の結果を、見本として書く
+// 目的: このスキルが書くスキルのフォルダの見本(架空のスキル summarizing-logs の SKILL.md、全スキル共通の決まり、全スキル共通のスクリプトとそのテスト)を見本のフォルダに書き、check-final-outputs.mjs で最終出力の表と合うかを確かめる。
 // 引数: "<見本のフォルダ>"
-// 読むもの: なし
-// 書くもの: <見本のフォルダ>/登録できたとき.txt、<見本のフォルダ>/空欄を直すとき.txt。環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
-// 終了コード: 0 は書けた。2 は呼び出しの誤りか、見本を作れなかった
+// 読むもの: このスキルの SKILL.md、references/全スキル共通の決まり.md、scripts/check-final-outputs.mjs、scripts/tests/check-final-outputs.test.mjs
+// 書くもの: <見本のフォルダ>/skills/summarizing-logs/ の下の SKILL.md、references/全スキル共通の決まり.md、scripts/check-final-outputs.mjs、scripts/tests/check-final-outputs.test.mjs
+// 終了コード: 0 は見本を書き、最終出力の表と合った。1 は見本が最終出力の表と合わない。2 は引数の誤りか、見本を書けない
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const [to, ...rest] = process.argv.slice(2);
-if (!to || rest.length) { console.error('理由: 引数が、見本のフォルダのパス 1 つでない。\nユーザーが次にすること: 見本のフォルダのパスを渡して、もう一度実行する。'); process.exit(2); }
-const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'drafting-sample-'));
-process.on('exit', () => fs.rmSync(temp, { recursive: true, force: true }));
-const tool = path.join(temp, 'form.mjs');
-// 登録の道具の代わり。最初の呼び出しは断り、2 回目は登録できる
-fs.writeFileSync(tool, `import fs from 'node:fs';
-const [forms, to] = process.argv.slice(2);
-if (!fs.existsSync(forms)) { fs.mkdirSync(forms); console.log('DB が止めた。次の空欄を直して、同じコマンドをもう一度実行する。\\n- 用紙-1.jsonc の「題」: 空になっている'); process.exitCode = 1; }
-else { fs.mkdirSync(to + '/summarizing-logs', { recursive: true }); console.log('登録した。\\nスキルのフォルダ: ' + to + '/summarizing-logs'); }
-`);
-const out = path.join(temp, 'skills/summarizing-logs');
-fs.mkdirSync(to, { recursive: true });
-for (const [file, code] of [['空欄を直すとき.txt', 1], ['登録できたとき.txt', 0]]) {
-  const r = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), 'run-form.mjs'), 'next', temp, out], { encoding: 'utf8', env: { ...process.env, SKILL_FORM_TOOL: tool } });
-  if (r.status !== code) { console.error(`理由: 見本を作れない(${r.stderr.trim()})。\nユーザーが次にすること: スキルを入れ直してから、もう一度実行する。`); process.exit(2); }
-  fs.writeFileSync(path.join(to, file), r.stdout.replaceAll(`${temp}/`, 'output/2026-12-09-1000/'));
+const [out] = process.argv.slice(2);
+if (!out || process.argv.length !== 3) {
+  console.error('引数が 1 個でない。node scripts/make-sample.mjs "<見本のフォルダ>" の形で実行してください。');
+  process.exit(2);
 }
+const skillDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const target = path.join(out, 'skills', 'summarizing-logs');
+const sample = [
+  '---',
+  'name: summarizing-logs',
+  'description: ログファイルを読み、エラーと警告を抜き出して、要約をチャットに表示する。発動する場面は、保存されたログファイル 1 本の中身を、その場で調べるとき。発動しない場面は、ログファイルを書き換えるとき。',
+  '---',
+  '',
+  '# ログの要約',
+  '',
+  '## 全体像',
+  '',
+  '- 目的: ログファイルのエラーと警告をまとめ、何がどれだけ起きているかを一目で分かるようにする。',
+  '',
+];
+try {
+  fs.mkdirSync(path.join(target, 'references'), { recursive: true });
+  fs.mkdirSync(path.join(target, 'scripts', 'tests'), { recursive: true });
+  fs.writeFileSync(path.join(target, 'SKILL.md'), sample.join('\n'));
+  fs.copyFileSync(path.join(skillDir, 'references', '全スキル共通の決まり.md'), path.join(target, 'references', '全スキル共通の決まり.md'));
+  fs.copyFileSync(path.join(skillDir, 'scripts', 'check-final-outputs.mjs'), path.join(target, 'scripts', 'check-final-outputs.mjs'));
+  fs.copyFileSync(path.join(skillDir, 'scripts', 'tests', 'check-final-outputs.test.mjs'), path.join(target, 'scripts', 'tests', 'check-final-outputs.test.mjs'));
+  for (const f of ['scripts/check-final-outputs.mjs', 'scripts/tests/check-final-outputs.test.mjs']) fs.chmodSync(path.join(target, f), 0o755);
+} catch (e) {
+  console.error(`見本を ${target} に書けない(${e.message})。見本のフォルダに書けるかを確かめてから実行してください。`);
+  process.exit(2);
+}
+const r = spawnSync(process.execPath, [path.join(skillDir, 'scripts', 'check-final-outputs.mjs'), path.join(skillDir, 'SKILL.md'), out, '出力先のフォルダ=skills/summarizing-logs'], { encoding: 'utf8' });
+process.stderr.write(r.stderr || '');
+process.exit(r.status === 0 ? 0 : 1);

@@ -92,5 +92,5 @@ test('スクリプトで確かめるテストが合格でないときは、す�
   const empty = fs.readFileSync(staged(w), 'utf8');
   assert.match(empty, /## 未実施の実行\n\nなし\n/, '未実施の実行が 0 件なら、表の代わりに「なし」');
   assert.match(empty, /- 合格のケースを持つテストの対象: 0 \/ 0\n\nなし\n/, 'テストの対象が 0 行なら、表の代わりに「なし」');
-  assert.equal(runIn(w, 'write-judgment-record.mjs').status, 2, '引数の数が違うときは 2');
+  assert.equal(runIn(w, 'write-judgment-record.mjs').status, 2, '引数が足りないときは 2');
 }));

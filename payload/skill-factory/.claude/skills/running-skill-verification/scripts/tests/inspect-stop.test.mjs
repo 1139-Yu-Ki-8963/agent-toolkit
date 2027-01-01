@@ -9,8 +9,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { prepared, setup, transcript } from './fixture.mjs';
 import test from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 
-test('inspect-stop.mjs の終了コードと書く中身', () => {
+test('inspect-stop.mjs の終了コードと書く中身', { skip: AJV_SKIP }, () => {
   const p = setup('inspect-stop');
   try {
     prepared(p);

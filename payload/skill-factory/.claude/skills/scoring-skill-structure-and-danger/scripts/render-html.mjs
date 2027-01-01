@@ -1,17 +1,12 @@
 #!/usr/bin/env node
-// 目的: 点数の JSON から報告の HTML を書き、構造の点数と危険の合否の文を出す
-// 引数: <点数の JSON のパス>
-// 読むもの: 点数の JSON、assets/ の skill-output.css と skill-output-theme.js
-// 書くもの: 点数の JSON が持つパスの報告の HTML
-// 終了コード: 0 は書いた。2 は中止(引数の誤りか、読めないか、同じ名前のファイルがあるか、書けない)
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path"; import { fileURLToPath } from "node:url";
 const SO_CSS = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "assets", "skill-output.css"), "utf8"); const SO_JS = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "assets", "skill-output-theme.js"), "utf8"); const P = process.argv.slice(2);
-if (P.length !== 1 || !existsSync(P[0])) { console.error("理由: 引数の数が違うか、渡したパスにファイルがない。渡し方: node scripts/render-html.mjs <点数の JSON のパス>\nユーザーが次にすること: 依頼のパスを確かめてから、もう一度実行する。"); process.exit(2); }
+if (P.length !== 1 || !existsSync(P[0])) { console.error("使い方: node render-html.mjs <点数の JSON のパス>"); process.exit(2); }
 let S;
-try { S = JSON.parse(readFileSync(P[0], "utf8")); if (!S.structure || !S.danger || !Array.isArray(S.findings) || !S.report || !S.report.path || !/^\d{12}$/.test(S.stamp || "")) throw new Error("structure、danger、findings、report、stamp を持たない"); } catch (e) { console.error(`理由: 点数の JSON を読めない: ${e.message}。\nユーザーが次にすること: もう一度実行する。`); process.exit(2); }
+try { S = JSON.parse(readFileSync(P[0], "utf8")); if (!S.structure || !S.danger || !Array.isArray(S.findings) || !S.report || !S.report.path || !/^\d{12}$/.test(S.stamp || "")) throw new Error("structure、danger、findings、report、stamp を持たない"); } catch (e) { console.error(`点数の JSON を読めない: ${e.message}`); process.exit(2); }
 const file = S.report.path;
-if (existsSync(file)) { console.error(`理由: 同じ名前のファイルがある: ${file}。\nユーザーが次にすること: 1 分待ってから、もう一度実行する。`); process.exit(2); }
+if (existsSync(file)) { console.error(`同じ名前のファイルがある: ${file}`); process.exit(2); }
 const e = v => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"), N = S.names || {}, nm = c => N[c] || c;
 // 値がないときは「なし」と出す。フォルダ付きの場所は、本文にはファイルの名前だけを出し、全文は「詳しい記録」に集める
 const nz = v => (v === undefined || v === null || v === "" ? "なし" : e(v)), base = v => String(v ?? "").replace(/^.*\//, ""), pth = v => nz(base(v)), places = new Set();
@@ -45,6 +40,6 @@ ${sec("参考の数の値", `<p>数の上限は、規約に入れていないの
 <details class="more"><summary>詳しい記録</summary><ul class="files">${[...places].map(x => `<li><code class="so-code">${e(x)}</code></li>`).join("")}</ul></details></section>
 </main></body></html>
 `;
-try { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, html); } catch (err) { console.error(`理由: 報告の HTML を書けない: ${err.message}。\nユーザーが次にすること: 報告の出力先のフォルダに書けるかを確かめてから、もう一度実行する。`); process.exit(2); }
-console.log(S.text ?? file.split("\\").join("/"));
+try { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, html); } catch (err) { console.error(`報告の HTML を書けない: ${err.message}`); process.exit(2); }
+console.log(file.split("\\").join("/"));
 process.exitCode = 0;

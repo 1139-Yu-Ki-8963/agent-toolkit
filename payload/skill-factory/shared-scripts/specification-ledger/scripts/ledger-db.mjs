@@ -2,7 +2,7 @@
 // 目的: 仕様の DB(sqlite のファイル spec.db)を作り、開き、版を確かめ、仕様の番号を採番し、文書の読み方の設定を読む部品。ほかのスクリプトが import して使う
 // 引数: なし(import して使う。直接実行すると何もせず終了コード 0 で終わる)
 // 読むもの: 開く spec.db、文書の読み方の設定のファイル(readReadingConfig に渡されたとき)
-// 書くもの: createLedger が作る spec.db(既にあるファイルは消してから作る)。公開する関数に渡された、開いた spec.db の entry_now と proposal_group の表の作成(ensureWorkTables)、run(addRun)、db_meta(nextSpecNo)、requirement と basic_design と detailed_design(insertSpec、updateSpec、setSpecStatus)、req_basic_link と basic_detail_link と detail_code_link と test_link の列 state(setSpecStatus)、entry_version(addEntryVersion)、feature(featureId)
+// 書くもの: createLedger が作る spec.db(既にあるファイルは消してから作る)
 // 終了コード: 0 は正常。部品を呼ぶスクリプトが、止まる理由ごとに 1(入力の誤り)か 5(node:sqlite を使えない)で終わる
 import crypto from 'node:crypto';
 import fs from 'node:fs';

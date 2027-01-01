@@ -1,5 +1,5 @@
 {
-  "title": "検証用のフォルダに残り、続きの実行が読む検証の状態の形。「<検証用のフォルダ>/状態.json」の形",
+  "title": "検証用のフォルダに残り、続きの実行が読む検証の状態の形",
   "type": "object",
   "additionalProperties": false,
   "required": [

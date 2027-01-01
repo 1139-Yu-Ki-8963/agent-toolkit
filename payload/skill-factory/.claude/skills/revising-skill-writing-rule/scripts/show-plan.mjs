@@ -10,7 +10,7 @@ import { readJson, toLines, currentText } from './lib-change.mjs';
 
 const [tmp, request] = process.argv.slice(2);
 if (!tmp || request === undefined) {
-  console.error('引数の数が違う。node scripts/show-plan.mjs "<一時フォルダのパス>" "<変更の内容>" の形で実行してください。');
+  console.error('引数が足りない。node scripts/show-plan.mjs "<一時フォルダのパス>" "<変更の内容>" の形で実行してください。');
   process.exit(2);
 }
 

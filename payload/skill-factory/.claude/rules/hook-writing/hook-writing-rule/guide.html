@@ -4,345 +4,56 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>hook の書き方の案内</title>
-<style>/* DESIGN.md から scripts/build-css.mjs が作ったファイル。手で直さない */
-
-:root {
-  color-scheme: light;
-  --so-font: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif;
-  --so-mono: ui-monospace, Menlo, monospace;
-  --so-accent: #1f4e8c;
-  --so-accent-soft: #e8eef7;
-  --so-on-accent: #ffffff;
-  --so-fg: #1f2328;
-  --so-sub: #5b6470;
-  --so-bg: #eef0f3;
-  --so-surface: #ffffff;
-  --so-line: #9aa1ab;
-  --so-line-row: #e3e6ea;
-  --so-th: #f0f2f5;
-  --so-code: #eef1f5;
-  --so-fix: #b42318;
-  --so-fix-bg: #fdecea;
-  --so-warn: #8a5300;
-  --so-warn-bg: #fff4e0;
-  --so-ok: #166c2f;
-  --so-ok-bg: #e6f4ea;
-  --so-space-2xs: 2px;
-  --so-space-xs: 4px;
-  --so-space-sm: 8px;
-  --so-space-md: 12px;
-  --so-space-lg: 16px;
-  --so-space-xl: 20px;
-  --so-space-2xl: 24px;
-  --so-space-3xl: 32px;
-  --so-radius-sm: 6px;
-  --so-radius-md: 10px;
-  --so-radius-full: 999px;
-  --so-text-h1: 24px;
-  --so-weight-h1: 700;
-  --so-leading-h1: 1.4;
-  --so-text-h2: 19px;
-  --so-weight-h2: 700;
-  --so-leading-h2: 1.4;
-  --so-text-h3: 16px;
-  --so-weight-h3: 600;
-  --so-leading-h3: 1.5;
-  --so-text-body: 15px;
-  --so-weight-body: 400;
-  --so-leading-body: 1.7;
-  --so-text-menu: 14px;
-  --so-weight-menu: 400;
-  --so-leading-menu: 1.7;
-  --so-text-caption: 13px;
-  --so-weight-caption: 400;
-  --so-leading-caption: 1.6;
-  --so-text-code: 13px;
-  --so-weight-code: 400;
-  --so-leading-code: 1.5;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --so-accent: #8fb3ec;
-    --so-accent-soft: #26344a;
-    --so-on-accent: #16181c;
-    --so-fg: #e6e8eb;
-    --so-sub: #a2a9b3;
-    --so-bg: #0f1114;
-    --so-surface: #181b20;
-    --so-line: #5a626d;
-    --so-line-row: #2a2f36;
-    --so-th: #20242a;
-    --so-code: #20242a;
-    --so-fix: #ff9a8f;
-    --so-fix-bg: #3d2220;
-    --so-warn: #f2b866;
-    --so-warn-bg: #3b2c12;
-    --so-ok: #7fd49a;
-    --so-ok-bg: #173525;
-  }
-}
-
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --so-accent: #8fb3ec;
-  --so-accent-soft: #26344a;
-  --so-on-accent: #16181c;
-  --so-fg: #e6e8eb;
-  --so-sub: #a2a9b3;
-  --so-bg: #0f1114;
-  --so-surface: #181b20;
-  --so-line: #5a626d;
-  --so-line-row: #2a2f36;
-  --so-th: #20242a;
-  --so-code: #20242a;
-  --so-fix: #ff9a8f;
-  --so-fix-bg: #3d2220;
-  --so-warn: #f2b866;
-  --so-warn-bg: #3b2c12;
-  --so-ok: #7fd49a;
-  --so-ok-bg: #173525;
-}
-
-body {
-  margin: 0;
-  font-family: var(--so-font);
-  font-size: 15px;
-  font-weight: 400;
-  line-height: 1.7;
-  color: var(--so-fg);
-  background: var(--so-bg);
-}
-
-h1 {
-  font-size: 24px;
-  font-weight: 700;
-  line-height: 1.4;
-}
-
-h2 {
-  font-size: 19px;
-  font-weight: 700;
-  line-height: 1.4;
-}
-
-h3 {
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.5;
-}
-
-a {
-  color: var(--so-accent);
-}
-
-.so-sub {
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--so-sub);
-}
-
-.so-card {
-  background: var(--so-surface);
-  border: 1px solid var(--so-line);
-  border-radius: var(--so-radius-md);
-  padding: 16px 20px;
-}
-
-.so-tag {
-  display: inline-block;
-  font-size: 13px;
-  font-weight: 600;
-  padding: 2px 12px;
-  border-radius: var(--so-radius-full);
-}
-
-.so-tag-fix {
-  color: var(--so-fix);
-  background: var(--so-fix-bg);
-}
-
-.so-tag-warn {
-  color: var(--so-warn);
-  background: var(--so-warn-bg);
-}
-
-.so-tag-ok {
-  color: var(--so-ok);
-  background: var(--so-ok-bg);
-}
-
-.so-btn, .so-btn-primary {
-  font: inherit;
-  font-size: 15px;
-  min-height: 44px;
-  padding: 0 20px;
-  border-radius: var(--so-radius-sm);
-  cursor: pointer;
-}
-
-.so-btn {
-  color: var(--so-fg);
-  background: var(--so-surface);
-  border: 1px solid var(--so-line);
-}
-
-.so-btn-primary {
-  color: var(--so-on-accent);
-  background: var(--so-accent);
-  border: 1px solid var(--so-accent);
-  font-weight: 600;
-}
-
-.so-theme-toggle {
-  position: fixed;
-  top: var(--so-space-md);
-  right: var(--so-space-md);
-  z-index: 10;
-  min-width: 44px;
-  padding: 0;
-}
-
-.so-code {
-  display: inline-block;
-  max-width: 100%;
-  overflow-x: auto;
-  white-space: nowrap;
-  vertical-align: bottom;
-  font-family: var(--so-mono);
-  font-size: 13px;
-  line-height: 1.5;
-  padding: 2px 8px;
-  border-radius: var(--so-radius-sm);
-  background: var(--so-code);
-}
-
-.so-table {
-  border-collapse: collapse;
-  font-size: 14px;
-  border: 0;
-}
-
-.so-table th {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--so-sub);
-  background: var(--so-th);
-  padding: 8px 12px;
-  text-align: left;
-  border-bottom: 1px solid var(--so-line-row);
-}
-
-td {
-  background: var(--so-surface);
-}
-
-.so-table td {
-  padding: 8px 12px;
-  border-top: 1px solid var(--so-line-row);
-  background: var(--so-surface);
-}
-
-.so-nav a {
-  display: block;
-  font-size: 14px;
-  padding: 8px 12px;
-  border-radius: var(--so-radius-sm);
-  color: var(--so-fg);
-  text-decoration: none;
-}
-
-.so-nav a:hover, .so-nav a.on {
-  color: var(--so-accent);
-  background: var(--so-accent-soft);
-}
-
-.so-card .so-card:not([data-so-keep]) {
-  background: transparent;
-  border: 0;
-  border-top: 1px solid var(--so-line-row);
-  border-radius: 0;
-  padding: var(--so-space-md) 0 0;
-}
-
-.so-card .so-table {
-  border: 0;
-}
-
+<style>
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{display:flex;flex-direction:column;background:var(--so-bg);color:var(--so-fg);font-family:var(--so-font);overflow:hidden}
+body{display:flex;flex-direction:column;background:#f7f8fa;color:#1d2330;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic UI",system-ui,sans-serif;overflow:hidden}
 button{font-family:inherit;cursor:pointer}
-a{color:var(--so-accent)}
-header{flex:none;display:flex;flex-wrap:wrap;column-gap:20px;row-gap:2px;align-items:baseline;padding:10px 72px 10px 16px;background:var(--so-surface);border-bottom:1px solid var(--so-line-row)}
-header h1{margin:0;font-size:var(--so-text-h2)}
-header .sub{font-size:var(--so-text-caption);color:var(--so-sub)}
-header .about{flex-basis:100%;font-size:var(--so-text-caption);line-height:1.7;color:var(--so-sub)}
+a{color:#0b5f8a}
+header{flex:none;display:flex;flex-wrap:wrap;column-gap:20px;row-gap:2px;align-items:baseline;padding:10px 16px;background:#fff;border-bottom:1px solid #d5d9e2}
+header h1{margin:0;font-size:18px}
+header .sub{font-size:13px;color:#434b5c}
+header .about{flex-basis:100%;font-size:13px;line-height:1.7;color:#434b5c}
 #stage{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;cursor:grab;user-select:none}
 #stage.drag{cursor:grabbing}
 #world{position:absolute;left:0;top:0;transform-origin:0 0;display:flex;flex-direction:column;align-items:center}
-.root{padding:9px 32px;background:var(--so-fg);color:var(--so-surface);border-radius:8px;font-size:var(--so-text-menu);font-weight:700;white-space:nowrap}
-.stem{width:2px;height:22px;background:var(--so-line)}
+.root{padding:9px 32px;background:#1d2330;color:#fff;border-radius:8px;font-size:14px;font-weight:700;white-space:nowrap}
+.stem{width:2px;height:22px;background:#9aa2b1}
 .cols{display:flex;align-items:flex-start}
 .col{position:relative;width:262px;margin:0 14px;padding-top:22px;display:flex;flex-direction:column;align-items:stretch}
-.col::before{content:"";position:absolute;top:0;left:-14px;right:-14px;height:2px;background:var(--so-line)}
+.col::before{content:"";position:absolute;top:0;left:-14px;right:-14px;height:2px;background:#9aa2b1}
 .col:first-child::before{left:50%}
 .col:last-child::before{right:50%}
 .col:only-child::before{display:none}
-.col::after{content:"";position:absolute;top:0;left:calc(50% - 1px);width:2px;height:22px;background:var(--so-line)}
-.node{display:block;width:100%;margin:0;text-align:left;color:var(--so-fg);border:2px solid var(--so-line);border-radius:8px;background:var(--so-surface);padding:5px 9px}
-.node:focus-visible,.close:focus-visible{outline:3px solid var(--so-accent);outline-offset:2px}
-.chap{background:var(--so-accent-soft);padding:8px 10px;min-height:96px}
-.chap .k{display:block;font-size:var(--so-text-caption);line-height:1.5}
-.chap .n{display:block;font-size:var(--so-text-menu);font-weight:700;line-height:1.45}
-.chap .w{display:block;font-size:var(--so-text-caption);line-height:1.55;margin-top:2px}
+.col::after{content:"";position:absolute;top:0;left:calc(50% - 1px);width:2px;height:22px;background:#9aa2b1}
+.node{display:block;width:100%;margin:0;text-align:left;color:#1d2330;border:2px solid #56607a;border-radius:8px;background:#fff;padding:5px 9px}
+.node:focus-visible,.close:focus-visible{outline:3px solid #0b5f8a;outline-offset:2px}
+.chap{background:#e6e9f2;padding:8px 10px;min-height:96px}
+.chap .k{display:block;font-size:11px;line-height:1.5}
+.chap .n{display:block;font-size:14px;font-weight:700;line-height:1.45}
+.chap .w{display:block;font-size:12px;line-height:1.55;margin-top:2px}
 .leaves{display:flex;flex-direction:column;gap:6px;padding-top:14px;position:relative}
-.leaves::before{content:"";position:absolute;top:0;left:calc(50% - 1px);width:2px;height:14px;background:var(--so-line)}
+.leaves::before{content:"";position:absolute;top:0;left:calc(50% - 1px);width:2px;height:14px;background:#9aa2b1}
 .leaves[hidden]{display:none}
-.leaf .k{display:block;font-size:var(--so-text-caption);line-height:1.5}
-.leaf .n{display:block;font-size:var(--so-text-caption);font-weight:700;line-height:1.45}
-.leaf.on{background:var(--so-warn-bg);border-color:var(--so-fg);box-shadow:0 0 0 2px var(--so-fg)}
-#panel{position:absolute;right:14px;bottom:14px;width:500px;max-width:calc(100% - 28px);max-height:calc(100% - 28px);overflow:auto;background:var(--so-surface);border:2px solid var(--so-line);border-radius:10px;padding:16px 18px;box-shadow:0 6px 24px rgba(20,30,50,.18);cursor:auto;user-select:text}
+.leaf .k{display:block;font-size:11px;line-height:1.5}
+.leaf .n{display:block;font-size:12.5px;font-weight:700;line-height:1.45}
+.leaf.on{background:#fff3d6;border-color:#1d2330;box-shadow:0 0 0 2px #1d2330}
+#panel{position:absolute;right:14px;bottom:14px;width:500px;max-width:calc(100% - 28px);max-height:calc(100% - 28px);overflow:auto;background:#fff;border:2px solid #2f3b52;border-radius:10px;padding:16px 18px;box-shadow:0 6px 24px rgba(20,30,50,.18);cursor:auto;user-select:text}
 #panel[hidden]{display:none}
-#panel .where{font-size:var(--so-text-caption);color:var(--so-sub)}
-#panel h2{margin:4px 0 10px;font-size:var(--so-text-h3);line-height:1.5}
-#panel .hooks{margin:0 0 10px;padding:8px 10px;background:var(--so-th);border-radius:8px;font-size:var(--so-text-caption);line-height:1.7}
+#panel .where{font-size:12px;color:#434b5c}
+#panel h2{margin:4px 0 10px;font-size:16px;line-height:1.5}
+#panel .hooks{margin:0 0 10px;padding:8px 10px;background:#eef1f6;border-radius:8px;font-size:13px;line-height:1.7}
 #panel .hooks b{display:block}
-#panel .li{font-size:var(--so-text-caption);line-height:1.75;margin:0 0 6px}
-#panel .li .lb{font-weight:700;color:var(--so-accent)}
-#panel p{font-size:var(--so-text-caption);line-height:1.75;margin:0 0 6px}
-#panel pre{font-size:var(--so-text-caption);line-height:1.6;background:var(--so-th);border-radius:8px;padding:8px 10px;overflow:auto}
+#panel .li{font-size:13px;line-height:1.75;margin:0 0 6px}
+#panel .li .lb{font-weight:700;color:#0b6e69}
+#panel p{font-size:13px;line-height:1.75;margin:0 0 6px}
+#panel pre{font-size:12px;line-height:1.6;background:#eef1f6;border-radius:8px;padding:8px 10px;overflow:auto}
 #panel .tw{overflow-x:auto;margin:0 0 8px}
-#panel table{border-collapse:collapse;font-size:var(--so-text-caption);line-height:1.6}
-#panel th,#panel td{border-bottom:1px solid var(--so-line-row);padding:4px 8px;text-align:left;vertical-align:top}
-#panel th{background:var(--so-th)}
-.close{display:block;margin:6px 0 0 auto;border:0;background:transparent;padding:6px 0;font-size:var(--so-text-caption);color:var(--so-fg);text-decoration:underline;text-underline-offset:5px}
+#panel table{border-collapse:collapse;font-size:12.5px;line-height:1.6}
+#panel th,#panel td{border-bottom:1px solid #d5d9e2;padding:4px 8px;text-align:left;vertical-align:top}
+#panel th{background:#eef1f6}
+.close{display:block;margin:6px 0 0 auto;border:0;background:transparent;padding:6px 0;font-size:13px;color:#1d2330;text-decoration:underline;text-underline-offset:5px}
 </style>
-<script>/* 明るい表示と暗い表示の切り替えのボタン。skill-output.css の写しと一緒に、出力の HTML の <head> の中に写す。手で直さない */
-(() => {
-  const root = document.documentElement;
-  try { const saved = localStorage.getItem('so-theme'); if (saved === 'light' || saved === 'dark') root.dataset.theme = saved; } catch {}
-  const mq = matchMedia('(prefers-color-scheme: dark)');
-  const now = () => root.dataset.theme || (mq.matches ? 'dark' : 'light');
-  const add = () => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'so-btn so-theme-toggle';
-    btn.setAttribute('aria-label', '明るい表示と暗い表示を切り替える');
-    const show = () => { btn.textContent = now() === 'dark' ? '☀' : '☾'; };
-    btn.addEventListener('click', () => {
-      root.dataset.theme = now() === 'dark' ? 'light' : 'dark';
-      try { localStorage.setItem('so-theme', root.dataset.theme); } catch {}
-      show();
-    });
-    mq.addEventListener('change', show);
-    show();
-    document.body.appendChild(btn);
-  };
-  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
-})();
-</script>
 </head>
 <body>
 <header>
@@ -354,9 +65,9 @@ header .about{flex-basis:100%;font-size:var(--so-text-caption);line-height:1.7;c
 </header>
 <main id="stage">
 <div id="world"></div>
-<section id="panel" tabindex="-1" aria-label="規則の中身" hidden></section>
+<section id="panel" aria-live="polite" hidden></section>
 </main>
-<script type="application/json" id="data">{"title":"hook の書き方","chapters":[{"no":1,"name":"この規約集で使う語の定義","when":"この規約集と、hook の登録とスクリプトと README と点検の依頼の文を読むとき、書くとき。","rules":[{"no":"1-1","title":"語は、次の定義の意味で使う","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"この規約集と、登録とスクリプトと README と点検の依頼の文の中では、次の表の語を、表の意味で使う。1 つのものは、1 つの語で呼ぶ。"},{"t":"table","rows":[["用語","意味"],["settings.json","Claude Code の設定ファイル。`hooks` の項目に、hook の書き込みを持つ"],["登録","settings.json の `hooks` の中の、hook 1 つ分の書き込み。いつ動かすか(発火点)、どのツールのときか(matcher)、何を動かすか(`type` と `command`)、何秒まで待つか(`timeout`)を持つ"],["発火点","登録をいつ動かすかを表す名前(`PostToolUse` はツールが動いたあと、`Stop` は AI が回答を終えたとき)。settings.json では、`hooks` の中の見出しの名前"],["matcher","登録を動かすツールの名前の条件(`Edit|Write` は Edit か Write のとき)。settings.json では、発火点の下の `matcher` の値"],["スクリプト","登録の `command` が呼ぶ、`hooks/` の直下の JavaScript のファイル 1 本。hook が動くときに Claude Code が実行する"],["スクリプトの名前","スクリプトのファイル名から拡張子 `.js` を除いたもの"],["検査","スクリプトの中の、1 つのことを確かめる関数"],["点検の依頼の文","検査が AI に渡す、文の意味の点検を頼む文を持つ `.md` のファイル 1 本"],["テスト","スクリプトのフォルダの中の、検査ごとの確かめを持つ node のテストのファイル 1 本。名前は `\u003cスクリプトの名前>.test.js`"],["まとめた文章","スクリプトが、検査の結果の全件を 1 つにまとめて AI に渡す文章"],["`hookSpecificOutput.additionalContext`","Claude Code が AI の文脈に足す文を受け取る、標準出力の JSON の項目"]]},{"t":"p","text":"次の見本は、settings.json の `hooks` の書き方である。この見本は、発火点 `PostToolUse`、matcher `Edit|Write` の登録を 1 つ持つ。"},{"t":"code","text":"{\n  \"hooks\": {\n    \"PostToolUse\": [\n      {\n        \"matcher\": \"Edit|Write\",\n        \"hooks\": [\n          { \"type\": \"command\", \"command\": \"node \u003cプロジェクトのパス>/hooks/post-tool-use-write-file.js\", \"timeout\": 60 }\n        ]\n      }\n    ]\n  }\n}"}],"hooks":[]}]},{"no":2,"name":"登録","when":"settings.json の `hooks` に登録を追加する、直す、消すとき。","rules":[{"no":"2-1","title":"登録が持つ type と command の値","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"登録の `type` は、Claude Code が登録をどう動かすかを選ぶ値で、コマンドを実行する `command` とする。"},{"t":"li","depth":0,"label":"","text":"登録の `command` は、`node \u003cスクリプトのパス>` の 1 つのコマンドとする。パスは、`/` か `~` で始まる文字列とする。"}],"hooks":[]},{"no":"2-2","title":"発火点と matcher ごとに、スクリプトを 1 本とする","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"1 つの発火点と 1 つの matcher(matcher を持たない発火点では、1 つの発火点)は、この規約集に従う登録を 1 つだけ持つ。"},{"t":"li","depth":0,"label":"","text":"1 つのスクリプトを `command` で呼ぶ登録は、1 つとする。"}],"hooks":[]},{"no":"2-3","title":"登録が持つ timeout","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"登録の `timeout` の値は、秒で 60 以下とする。"}],"hooks":[]}]},{"no":3,"name":"名前とフォルダ","when":"`hooks/` の下のスクリプトと README と点検の依頼の文を置くとき、名前を付けるとき。","rules":[{"no":"3-1","title":"hooks/ の中のどこに置くか","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"`hooks/` は、スクリプトと README と点検の依頼の文とテストを持つ。hook と、hook 以外の仕組みの両方が呼ぶコマンドは、`hooks/` の外に置く。スクリプトは、そのコマンドをパスで呼ぶ。"},{"t":"li","depth":0,"label":"","text":"スクリプトと README と点検の依頼の文とテストは、次の形で置く。"},{"t":"code","text":"hooks/\n├── \u003cスクリプトの名前>.js\n└── \u003cスクリプトの名前>/\n    ├── README.md\n    ├── \u003c点検の依頼の文のファイル名>\n    ├── \u003cスクリプトの名前>.test.js\n    └── \u003c2 本以上のスクリプトが require で読み込む部品のファイル名>.js"},{"t":"li","depth":0,"label":"","text":"2 本以上のスクリプトが `require` で読み込む部品は、その部品を読み込むスクリプトのうち、名前の辞書順で最初のスクリプトのフォルダに置く。"}],"hooks":[{"script":"post-tool-use-write-file.js","check":"checkHookRequires","what":"スクリプトの `require` の相対パスが、すべて `hooks/` の下を指す"}]},{"no":"3-2","title":"スクリプトの名前","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"スクリプトの名前は、`\u003c発火点の部分>-\u003cmatcher の部分>` の形とし、英小文字、数字、ハイフンで書く。"},{"t":"li","depth":0,"label":"","text":"発火点の部分は、発火点の名前を英小文字にして語の境をハイフンでつないだもの(`post-tool-use`)とする。"},{"t":"li","depth":0,"label":"","text":"matcher の部分は、matcher が指すツールを日常の語にしたもの(`Edit|Write` → `write-file`)とする。matcher を持たない発火点では、名前は発火点の部分だけ(`stop`)とする。"}],"hooks":[]}]},{"no":4,"name":"スクリプトと README と点検の依頼の文の中身","when":"スクリプトと README と点検の依頼の文を書くとき。","rules":[{"no":"4-1","title":"スクリプトを動かすものは node","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"スクリプトは、node で動く JavaScript とする。"}],"hooks":[]},{"no":"4-2","title":"スクリプト、README、点検の依頼の文が持つもの","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"スクリプトは、雛形 hook-script-template の本文のとおりに書く。"},{"t":"li","depth":0,"label":"","text":"README は、雛形 hook-readme-template の本文のとおりに、日本語で書く。"},{"t":"li","depth":0,"label":"","text":"スクリプトの先頭の注釈は、README のパスの 1 行とする。"},{"t":"li","depth":0,"label":"","text":"点検の依頼の文は、日本語で書き、README の検査の表の「根拠の規約集と規則の観点」の値と同じ根拠を持つ。"},{"t":"li","depth":0,"label":"","text":"テストは、README の検査の表のすべての行について、列「テスト」の名前を持つテストを持つ。テストは、見本の標準入力をスクリプトに流し、終了コードと出力を比べる。"}],"hooks":[{"script":"post-tool-use-write-file.js","check":"checkHookTests","what":"README の検査の表の列「テスト」の名前が、すべてテストのファイルにある"}]},{"no":"4-3","title":"検査が確かめることと、AI に点検を頼むこと","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"検査は、ファイルの有無、文字列の一致、外部のコマンドの終了コードのように、機械的に決まることを確かめる。"},{"t":"li","depth":0,"label":"","text":"文の意味で決まることは、検査が点検の依頼の文で AI に点検を頼む。"}],"hooks":[]}]},{"no":5,"name":"入出力","when":"スクリプトの入力と出力を書くとき。","rules":[{"no":"5-1","title":"標準入力の JSON が持つ項目","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"スクリプトは、Claude Code が標準入力に渡す JSON の全文を読む。この JSON は、次の表の項目を持つ。"},{"t":"table","rows":[["標準入力の JSON の項目","持つもの","持つ発火点"],["`hook_event_name`","発火点の名前","すべて"],["`session_id`","セッションの ID","すべて"],["`transcript_path`","親の会話の記録のファイルのパス。サブエージェントの中のツールのときも、親の会話の記録を指す","すべて"],["`agent_id`","サブエージェントの ID。サブエージェントの中のツールのときだけ持つ","すべて"],["`tool_name`","ツールの名前","PreToolUse、PostToolUse"],["`tool_input.file_path`","Edit か Write が変えるファイルのパス","PreToolUse、PostToolUse"],["`tool_input.notebook_path`","NotebookEdit が変えるファイルのパス","PreToolUse、PostToolUse"],["`stop_hook_active`","Stop の hook が同じ回答で既に 1 回動いたか(true か false)","Stop"]]},{"t":"li","depth":0,"label":"","text":"発火点が PostToolUse のときは、スクリプトは、ファイルの全文を `tool_input.file_path` のパスから読む。"}],"hooks":[]},{"no":"5-2","title":"検査の結果の形","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"検査は、次の 3 つを持つ結果を 0 件以上返す。"},{"t":"li","depth":1,"label":"`kind`","text":"`violation`(機械的に決まった違反)か `prompt`(AI への点検の依頼)"},{"t":"li","depth":1,"label":"`source`","text":"検査の名前"},{"t":"li","depth":1,"label":"`text`","text":"AI に渡す文"},{"t":"li","depth":0,"label":"","text":"スクリプトは、結果の全件を、`kind` ごとの見出しの行(「違反」「点検の依頼」)と、`source` の行と、`text` の行で、まとめた文章にする。"}],"hooks":[]},{"no":"5-3","title":"終了コードと出力先","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"スクリプトは、次の表の場合のうち合う 1 つの行の終了コードと出力先と出力の形で終える。"},{"t":"table","rows":[["発火点","場合","終了コード","出力先","出力の形"],["すべて","標準入力が JSON として読めない","0","なし","なし"],["すべて","`hook_event_name` が登録の発火点と違う","0","なし","なし"],["すべて","結果が 0 件","0","なし","なし"],["Stop 以外","結果に `violation` が 1 件以上ある","2","標準エラー","まとめた文章"],["Stop 以外","結果が `prompt` だけ","0","標準出力","`hookSpecificOutput.additionalContext` の値にまとめた文章を入れた JSON"],["Stop","`stop_hook_active` が true で、スクリプトが、回答のたびに確かめる検査を持たない","0","なし","なし"],["Stop","結果が 1 件以上ある","2","標準エラー","まとめた文章"]]}],"hooks":[]}]},{"no":6,"name":"ほかの仕組みが追加する登録","when":"スキルや外部のアプリが settings.json に追加した登録を扱うとき。","rules":[{"no":"6-1","title":"この規約集が当てはまる登録の範囲","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"この規約集は、`command` が `hooks/` の直下のスクリプトを呼ぶ登録に当てはまる。"},{"t":"li","depth":0,"label":"","text":"ほかの登録は、この規約集の外とし、追加した仕組みが書いた形のままとする。"}],"hooks":[]},{"no":"6-2","title":"スクリプトの検査が確かめることと、スキルが追加する登録の検査が確かめることの違い","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"スクリプトの検査は、スキルが追加する登録の検査と別のことを確かめる。"}],"hooks":[]}]},{"no":7,"name":"雛形が持つもの","when":"雛形 hook-script-template と hook-readme-template を書くとき、直すとき。","rules":[{"no":"7-1","title":"雛形が持つ部分","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"雛形は、使う場面と、省ける部分と、雛形の本文を持つ。"},{"t":"li","depth":0,"label":"","text":"雛形 hook-script-template の本文は、スクリプトの骨格の JavaScript を持ち、書く人が入れる部分を注釈で示す。"},{"t":"li","depth":0,"label":"","text":"雛形 hook-readme-template の本文は、README に書く項目を、表の列の名前か項目の名前で持ち、書く人が入れる値を山かっこで示す。"}],"hooks":[]},{"no":"7-2","title":"雛形の完成例が持つもの","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"雛形の完成例は、雛形の本文のとおりに書いたスクリプトか README の全文を、雛形ごとに 1 本持つ。"}],"hooks":[]}]},{"no":8,"name":"この規約集を直すとき","when":"この規約集に規則を追加する、直す、消すとき。","rules":[{"no":"8-1","title":"規約の順と、新しい規約を置く位置","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"規約は、節「この規約集について」に書いた順に並ぶ。"},{"t":"li","depth":0,"label":"","text":"新しい規約は、規約「この規約集を直すとき」の前に置く。"}],"hooks":[]}]}]}</script>
+<script type="application/json" id="data">{"title":"hook の書き方","chapters":[{"no":1,"name":"この規約集で使う語の定義","when":"この規約集と、hook の登録とスクリプトと README と点検の依頼の文を読むとき、書くとき。","rules":[{"no":"1-1","title":"語は、次の定義の意味で使う","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"この規約集と、登録とスクリプトと README と点検の依頼の文の中では、次の表の語を、表の意味で使う。1 つのものは、1 つの語で呼ぶ。"},{"t":"table","rows":[["用語","意味"],["settings.json","Claude Code の設定ファイル。`hooks` の項目に、hook の書き込みを持つ"],["登録","settings.json の `hooks` の中の、hook 1 つ分の書き込み。いつ動かすか(発火点)、どのツールのときか(matcher)、何を動かすか(`type` と `command`)、何秒まで待つか(`timeout`)を持つ"],["発火点","登録をいつ動かすかを表す名前(`PostToolUse` はツールが動いたあと、`Stop` は AI が回答を終えたとき)。settings.json では、`hooks` の中の見出しの名前"],["matcher","登録を動かすツールの名前の条件(`Edit|Write` は Edit か Write のとき)。settings.json では、発火点の下の `matcher` の値"],["スクリプト","登録の `command` が呼ぶ、`hooks/` の直下の JavaScript のファイル 1 本。hook が動くときに Claude Code が実行する"],["スクリプトの名前","スクリプトのファイル名から拡張子 `.js` を除いたもの"],["検査","スクリプトの中の、1 つのことを確かめる関数"],["点検の依頼の文","検査が AI に渡す、文の意味の点検を頼む文を持つ `.md` のファイル 1 本"],["テスト","スクリプトのフォルダの中の、検査ごとの確かめを持つ node のテストのファイル 1 本。名前は `\u003cスクリプトの名前>.test.js`"],["まとめた文章","スクリプトが、検査の結果の全件を 1 つにまとめて AI に渡す文章"],["`hookSpecificOutput.additionalContext`","Claude Code が AI の文脈に足す文を受け取る、標準出力の JSON の項目"]]},{"t":"p","text":"次の見本は、settings.json の `hooks` の書き方である。この見本は、発火点 `PostToolUse`、matcher `Edit|Write` の登録を 1 つ持つ。"},{"t":"code","text":"{\n  \"hooks\": {\n    \"PostToolUse\": [\n      {\n        \"matcher\": \"Edit|Write\",\n        \"hooks\": [\n          { \"type\": \"command\", \"command\": \"node \u003cプロジェクトのパス>/hooks/post-tool-use-write-file.js\", \"timeout\": 60 }\n        ]\n      }\n    ]\n  }\n}"}],"hooks":[]}]},{"no":2,"name":"登録","when":"settings.json の `hooks` に登録を追加する、直す、消すとき。","rules":[{"no":"2-1","title":"登録が持つ type と command の値","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"登録の `type` は、Claude Code が登録をどう動かすかを選ぶ値で、コマンドを実行する `command` とする。"},{"t":"li","depth":0,"label":"","text":"登録の `command` は、`node \u003cスクリプトのパス>` の 1 つのコマンドとする。パスは、`/` か `~` で始まる文字列とする。"}],"hooks":[]},{"no":"2-2","title":"発火点と matcher ごとに、スクリプトを 1 本とする","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"1 つの発火点と 1 つの matcher(matcher を持たない発火点では、1 つの発火点)は、この規約集に従う登録を 1 つだけ持つ。"},{"t":"li","depth":0,"label":"","text":"1 つのスクリプトを `command` で呼ぶ登録は、1 つとする。"}],"hooks":[]},{"no":"2-3","title":"登録が持つ timeout","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"登録の `timeout` の値は、秒で 60 以下とする。"}],"hooks":[]}]},{"no":3,"name":"名前とフォルダ","when":"`hooks/` の下のスクリプトと README と点検の依頼の文を置くとき、名前を付けるとき。","rules":[{"no":"3-1","title":"hooks/ の中のどこに置くか","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"`hooks/` は、スクリプトと README と点検の依頼の文とテストを持つ。hook と、hook 以外の仕組みの両方が呼ぶコマンドは、`hooks/` の外に置く。スクリプトは、そのコマンドをパスで呼ぶ。"},{"t":"li","depth":0,"label":"","text":"スクリプトと README と点検の依頼の文とテストは、次の形で置く。"},{"t":"code","text":"hooks/\n├── \u003cスクリプトの名前>.js\n└── \u003cスクリプトの名前>/\n    ├── README.md\n    ├── \u003c点検の依頼の文のファイル名>\n    ├── \u003cスクリプトの名前>.test.js\n    └── \u003c2 本以上のスクリプトが require で読み込む部品のファイル名>.js"},{"t":"li","depth":0,"label":"","text":"2 本以上のスクリプトが `require` で読み込む部品は、その部品を読み込むスクリプトのうち、名前の辞書順で最初のスクリプトのフォルダに置く。"}],"hooks":[]},{"no":"3-2","title":"スクリプトの名前","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"スクリプトの名前は、`\u003c発火点の部分>-\u003cmatcher の部分>` の形とし、英小文字、数字、ハイフンで書く。"},{"t":"li","depth":0,"label":"","text":"発火点の部分は、発火点の名前を英小文字にして語の境をハイフンでつないだもの(`post-tool-use`)とする。"},{"t":"li","depth":0,"label":"","text":"matcher の部分は、matcher が指すツールを日常の語にしたもの(`Edit|Write` → `write-file`)とする。matcher を持たない発火点では、名前は発火点の部分だけ(`stop`)とする。"}],"hooks":[]}]},{"no":4,"name":"スクリプトと README と点検の依頼の文の中身","when":"スクリプトと README と点検の依頼の文を書くとき。","rules":[{"no":"4-1","title":"スクリプトを動かすものは node","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"スクリプトは、node で動く JavaScript とする。"}],"hooks":[]},{"no":"4-2","title":"スクリプト、README、点検の依頼の文が持つもの","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"スクリプトは、雛形 hook-script-template の本文のとおりに書く。"},{"t":"li","depth":0,"label":"","text":"README は、雛形 hook-readme-template の本文のとおりに、日本語で書く。"},{"t":"li","depth":0,"label":"","text":"スクリプトの先頭の注釈は、README のパスの 1 行とする。"},{"t":"li","depth":0,"label":"","text":"点検の依頼の文は、日本語で書き、README の検査の表の「根拠の規約集と規則の観点」の値と同じ根拠を持つ。"},{"t":"li","depth":0,"label":"","text":"テストは、README の検査の表のすべての行について、列「テスト」の名前を持つテストを持つ。テストは、見本の標準入力をスクリプトに流し、終了コードと出力を比べる。"}],"hooks":[]},{"no":"4-3","title":"検査が確かめることと、AI に点検を頼むこと","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"検査は、ファイルの有無、文字列の一致、外部のコマンドの終了コードのように、機械的に決まることを確かめる。"},{"t":"li","depth":0,"label":"","text":"文の意味で決まることは、検査が点検の依頼の文で AI に点検を頼む。"}],"hooks":[]}]},{"no":5,"name":"入出力","when":"スクリプトの入力と出力を書くとき。","rules":[{"no":"5-1","title":"標準入力の JSON が持つ項目","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"スクリプトは、Claude Code が標準入力に渡す JSON の全文を読む。この JSON は、次の表の項目を持つ。"},{"t":"table","rows":[["標準入力の JSON の項目","持つもの","持つ発火点"],["`hook_event_name`","発火点の名前","すべて"],["`session_id`","セッションの ID","すべて"],["`transcript_path`","親の会話の記録のファイルのパス。サブエージェントの中のツールのときも、親の会話の記録を指す","すべて"],["`agent_id`","サブエージェントの ID。サブエージェントの中のツールのときだけ持つ","すべて"],["`tool_name`","ツールの名前","PreToolUse、PostToolUse"],["`tool_input.file_path`","Edit か Write が変えるファイルのパス","PreToolUse、PostToolUse"],["`tool_input.notebook_path`","NotebookEdit が変えるファイルのパス","PreToolUse、PostToolUse"],["`stop_hook_active`","Stop の hook が同じ回答で既に 1 回動いたか(true か false)","Stop"]]},{"t":"li","depth":0,"label":"","text":"発火点が PostToolUse のときは、スクリプトは、ファイルの全文を `tool_input.file_path` のパスから読む。"}],"hooks":[]},{"no":"5-2","title":"検査の結果の形","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"検査は、次の 3 つを持つ結果を 0 件以上返す。"},{"t":"li","depth":1,"label":"`kind`","text":"`violation`(機械的に決まった違反)か `prompt`(AI への点検の依頼)"},{"t":"li","depth":1,"label":"`source`","text":"検査の名前"},{"t":"li","depth":1,"label":"`text`","text":"AI に渡す文"},{"t":"li","depth":0,"label":"","text":"スクリプトは、結果の全件を、`kind` ごとの見出しの行(「違反」「点検の依頼」)と、`source` の行と、`text` の行で、まとめた文章にする。"}],"hooks":[]},{"no":"5-3","title":"終了コードと出力先","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"スクリプトは、次の表の場合のうち合う 1 つの行の終了コードと出力先と出力の形で終える。"},{"t":"table","rows":[["発火点","場合","終了コード","出力先","出力の形"],["すべて","標準入力が JSON として読めない","0","なし","なし"],["すべて","`hook_event_name` が登録の発火点と違う","0","なし","なし"],["すべて","結果が 0 件","0","なし","なし"],["Stop 以外","結果に `violation` が 1 件以上ある","2","標準エラー","まとめた文章"],["Stop 以外","結果が `prompt` だけ","0","標準出力","`hookSpecificOutput.additionalContext` の値にまとめた文章を入れた JSON"],["Stop","`stop_hook_active` が true で、スクリプトが、回答のたびに確かめる検査を持たない","0","なし","なし"],["Stop","結果が 1 件以上ある","2","標準エラー","まとめた文章"]]}],"hooks":[]}]},{"no":6,"name":"ほかの仕組みが追加する登録","when":"スキルや外部のアプリが settings.json に追加した登録を扱うとき。","rules":[{"no":"6-1","title":"この規約集が当てはまる登録の範囲","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"この規約集は、`command` が `hooks/` の直下のスクリプトを呼ぶ登録に当てはまる。"},{"t":"li","depth":0,"label":"","text":"ほかの登録は、この規約集の外とし、追加した仕組みが書いた形のままとする。"}],"hooks":[]},{"no":"6-2","title":"スクリプトの検査が確かめることと、スキルが追加する登録の検査が確かめることの違い","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"スクリプトの検査は、スキルが追加する登録の検査と別のことを確かめる。"}],"hooks":[]}]},{"no":7,"name":"雛形が持つもの","when":"雛形 hook-script-template と hook-readme-template を書くとき、直すとき。","rules":[{"no":"7-1","title":"雛形が持つ部分","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"雛形は、使う場面と、省ける部分と、雛形の本文を持つ。"},{"t":"li","depth":0,"label":"","text":"雛形 hook-script-template の本文は、スクリプトの骨格の JavaScript を持ち、書く人が入れる部分を注釈で示す。"},{"t":"li","depth":0,"label":"","text":"雛形 hook-readme-template の本文は、README に書く項目を、表の列の名前か項目の名前で持ち、書く人が入れる値を山かっこで示す。"}],"hooks":[]},{"no":"7-2","title":"雛形の完成例が持つもの","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"雛形の完成例は、雛形の本文のとおりに書いたスクリプトか README の全文を、雛形ごとに 1 本持つ。"}],"hooks":[]}]},{"no":8,"name":"この規約集を直すとき","when":"この規約集に規則を追加する、直す、消すとき。","rules":[{"no":"8-1","title":"規約の順と、新しい規約を置く位置","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"規約は、節「この規約集について」に書いた順に並ぶ。"},{"t":"li","depth":0,"label":"","text":"新しい規約は、規約「この規約集を直すとき」の前に置く。"}],"hooks":[]}]}]}</script>
 <script>
 (function () {
   var D = JSON.parse(document.getElementById("data").textContent);
@@ -366,7 +77,7 @@ header .about{flex-basis:100%;font-size:var(--so-text-caption);line-height:1.7;c
   function apply() { world.style.transform = "translate(" + view.x + "px," + view.y + "px) scale(" + view.s + ")"; }
   function fit() {
     var w = world.offsetWidth, h = world.offsetHeight, sw = stage.clientWidth, sh = stage.clientHeight;
-    var s = Math.max(0.8, Math.min(1.15, (sw - 24) / w, (sh - 20) / h));
+    var s = Math.max(0.3, Math.min(1.15, (sw - 24) / w, (sh - 20) / h));
     view = { s: s, x: w * s > sw - 24 ? 12 : (sw - w * s) / 2, y: 10 };
     apply();
   }
@@ -404,7 +115,7 @@ header .about{flex-basis:100%;font-size:var(--so-text-caption);line-height:1.7;c
     }
     blocks(panel, r.blocks);
     var x = el("button", "close", "閉じる"); x.type = "button"; x.addEventListener("click", close); panel.appendChild(x);
-    panel.hidden = false; panel.scrollTop = 0; panel.focus();
+    panel.hidden = false; panel.scrollTop = 0;
   }
   world.appendChild(el("div", "root", D.title));
   world.appendChild(el("div", "stem"));

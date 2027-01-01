@@ -10,7 +10,7 @@ import path from 'node:path';
 import { FILES, stop, usage, writeJson, joinList, splitChapters, readTable } from './lib-scenarios.mjs';
 
 const [planPath, tmp] = process.argv.slice(2);
-if (!planPath || !tmp) usage('引数の数が違う。node scripts/read-test-plan.mjs "<テスト計画書のパス>" "<一時フォルダのパス>" の形で実行してください。');
+if (!planPath || !tmp) usage('引数が足りない。node scripts/read-test-plan.mjs "<テスト計画書のパス>" "<一時フォルダのパス>" の形で実行してください。');
 
 let text;
 try { text = fs.readFileSync(planPath, 'utf8'); } catch { stop(`${planPath} を読めない。`, 'テスト計画書のパスを確かめてから、もう一度実行する。'); }

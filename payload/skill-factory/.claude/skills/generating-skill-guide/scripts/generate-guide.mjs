@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: スキルのフォルダの SKILL.md、スクリプトの頭の説明、見本を作るコマンドの出力、assets/guide/ の表と認定.json から、人向けの案内 guide.html を作る。同じ入力からは、いつも 1 字も違わない HTML を作る。
 // 引数: "<対象のスキルのフォルダ>" "<書く HTML のパス>" か、--check "<対象のスキルのフォルダ>"
-// 読むもの: <対象のスキルのフォルダ> の SKILL.md、scripts/ の下のスクリプトの頭の説明、assets/guide/ の 構成.md と 認定.json、assets/手順の進め方/流れ.md、assets/e2e-layout.json、見本を作るコマンドがなく最終出力がチャットへの表示だけのときの samples/ の .txt。このスクリプトのスキルのフォルダの assets/ の CSS と JS と、references/認定.schema.json
+// 読むもの: <対象のスキルのフォルダ> の SKILL.md、scripts/ の下のスクリプトの頭の説明、assets/guide/ の 構成.md と 認定.json、assets/手順の進め方/流れ.md、assets/e2e-layout.json。このスクリプトのスキルのフォルダの assets/ の CSS と JS と、references/認定.schema.json
 // 書くもの: <書く HTML のパス>(--check のときは書かない)。見本を作るコマンドがあるときは、環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)。標準エラーには、終了コードが 2 のときは理由を、そのほかのときは、出力の例のカードにしなかった見本を「カードにしなかった見本: <スキルの名前> <見本のファイル名>」の形で 1 件 1 行で書く
 // 終了コード: 0 は書けたか、--check で今の guide.html と同じ。1 は --check で今の guide.html がないか違う。2 は呼び出しの誤りか、入力の形が決まりに合わないか、スクリプトの頭に説明がないか、見本を作るコマンドが失敗した
 import fs from 'node:fs';
@@ -135,25 +135,18 @@ export function findSampleCommand(skillMdText) {
   const holes = cmd.split(SAMPLE_HOLE).length - 1;
   if (holes !== 1) return { ok: false, reason: `${line} 行目のコマンドが、${SAMPLE_HOLE} を ${holes} つ持つ。${form}にしてください。` };
   const args = splitArgs(cmd);
-  // スキルのフォルダの外のスクリプトを動かさないため、node と scripts/ の下のパスか、共通の見本を作るスクリプトと、二重引用符で囲んだ見本のフォルダを持つ形だけを流す。パスに使えるのは、日本語を含む文字と数字と「.」「_」「/」「-」だけとし、空白とほかの記号は通さない。
-  if (args[0] !== 'node' || (args[1] !== SAMPLE_COMMON && !/^scripts\/[\p{L}\p{M}\p{N}._/-]+$/u.test(args[1] || '')) || !cmd.includes(`"${SAMPLE_HOLE}"`)) {
+  // スキルのフォルダの外のスクリプトを動かさないため、node と scripts/ の下のパスか、共通の見本を作るスクリプトと、二重引用符で囲んだ見本のフォルダを持つ形だけを流す。
+  if (args[0] !== 'node' || (args[1] !== SAMPLE_COMMON && !/^scripts\/[A-Za-z0-9._/-]+$/.test(args[1] || '')) || !cmd.includes(`"${SAMPLE_HOLE}"`)) {
     return { ok: false, reason: `${line} 行目のコマンドが、${form}でない。` };
   }
   return { ok: true, line, args: args.slice(1) };
 }
 
-// 見本を作るコマンドがなく、最終出力がチャットへの表示だけのスキルは、samples/ の .txt をチャットの見本とする。ほかのスキルの .txt は入力やフォルダの図のことがあるので、見本としない。
-function chatSamples(skillDir, finals) {
-  const dir = path.join(skillDir, 'samples');
-  if (!finals.length || !finals.every((r) => plain(r['出力の種類']).startsWith('チャットへの表示')) || !fs.existsSync(dir)) return null;
-  return fs.readdirSync(dir).filter((f) => f.endsWith('.txt')).sort().map((f) => ({ rel: f, text: readLf(path.join(dir, f)), chat: true }));
-}
-
 // 見本を作るコマンドを、シェルを通さずに node で流し、書かれたファイルを集める。
-function runSample(skillDir, skillText, finals) {
+function runSample(skillDir, skillText) {
   const found = findSampleCommand(skillText);
   if (!found.ok) throw new UsageError(`SKILL.md の${found.reason}`);
-  if (!found.args) return chatSamples(skillDir, finals);
+  if (!found.args) return null;
   const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'skill-guide-sample-'));
   try {
     const real = found.args.map((a) => (a === SAMPLE_HOLE ? tmp : a));
@@ -241,46 +234,10 @@ function steps(body) {
   return { list: out, phaseNames };
 }
 
-// フォルダの SQL は、1 本の「まとめ.sql」にまとめてあり、「-- ■ <名前>.sql」の行が、その名前の SQL の始まりになる。「…/まとめ.sql/<名前>.sql」の道から、まとめたファイルと、その部分の行を返す。
-function sqlPart(file) {
-  const box = path.dirname(file);
-  if (path.basename(box) !== 'まとめ.sql' || !fs.existsSync(box)) return null;
-  const lines = readLf(box).split('\n');
-  const start = lines.indexOf(`-- ■ ${path.basename(file)}`);
-  if (start < 0) return null;
-  const next = lines.findIndex((l, i) => i > start && l.startsWith('-- ■ '));
-  return lines.slice(start + 1, next < 0 ? undefined : next);
-}
-
 function scriptPurpose(file) {
-  const lines = sqlPart(file) ?? readLf(file).split('\n');
-  // 頭の説明の目的の行は、2 行目の「// 目的: <文>」。1 行目が「#!」の行でないファイルでは、1 行目にあってもよい。
-  const m = ((/^\/\/ 目的: ./.test(lines[0]) ? lines[0] : lines[1]) || '').match(/^\/\/ 目的: (.+)$/);
-  if (m) return plain(m[1].trim());
-  if (!/\.sql$/.test(file)) return '';
-  // .sql は、先頭に続く「-- 」の行のうち「-- 目的: <文>」の行、なければ最初の「-- <文>」の行。
-  const start = lines.findIndex((l) => l.trim());
-  const head = [];
-  for (let i = start; i >= 0 && i < lines.length && lines[i].startsWith('--'); i++) head.push(lines[i].replace(/^--\s*/, '').trim());
-  const own = head.find((l) => /^目的:\s*\S/.test(l));
-  return plain(own ? own.replace(/^目的:\s*/, '') : head.find((l) => l) || '');
-}
-
-// 表「使用するスクリプト」の 1 行の、出す名前と役割を決める。役割が読めないときは空の文字を返す。
-function scriptRow(r, skillDir) {
-  const rel = unTick(r['パス']);
-  // 「../共通/<パス>」は、スキルのフォルダの隣の 共通/ のファイルになる。
-  const file = path.join(skillDir, rel);
-  const role = /^(役割)?なし$/.test((r['役割'] ?? '').trim()) ? '' : (r['役割'] ?? '').trim();
-  const stat = fs.existsSync(file) ? fs.statSync(file) : null;
-  if (stat?.isFile() || sqlPart(file)) {
-    // プログラムは「// 目的:」の行を必ず持つ決まりなので、表の役割の列で補わない。
-    return { name: path.posix.basename(rel), purpose: scriptPurpose(file) || (/\.[cm]?js$/.test(rel) ? '' : role) };
-  }
-  // パスが 1 つだけの行で、そのファイルがないときは、書き間違いなので止める。
-  if (!stat && /^[^\s、,()（）<>*]+\.[A-Za-z0-9]+$/.test(rel)) return { name: rel, purpose: '' };
-  // フォルダ、<…> や * を持つパス、2 つ以上のパス、動作の名前を添えたパスは、ファイルが 1 つに決まらないので、表の役割の列を使う。出す名前は、パスごとに、前のフォルダを除く。
-  return { name: rel.replace(/(?:[^\s/、()（）]+\/)+(?=[^\s/、()（）])/g, ''), purpose: role };
+  // 頭の説明の目的の行は、2 行目の「// 目的: <文>」。
+  const m = (readLf(file).split('\n')[1] || '').match(/^\/\/ 目的: (.+)$/);
+  return m ? plain(m[1].trim()) : '';
 }
 
 // 形のファイル(JSON Schema)のうち、認定の形が使う語だけを確かめる。合わない所の一覧を返す。
@@ -454,7 +411,7 @@ function sampleChapter(samples, finals) {
   const skipped = [];
   const cards = (samples || []).flatMap((x) => {
     const base = path.posix.basename(x.rel);
-    const kind = x.text === null ? undefined : x.chat ? 'chat' : sampleKind(x, namedRow(finals, base));
+    const kind = x.text === null ? undefined : sampleKind(x, namedRow(finals, base));
     const label = kind === 'chat' ? 'チャット' : kind === 'html' ? 'HTML' : 'ファイル';
     const described = describingRow(finals, base, kind);
     if (kind !== 'chat' && !described) { skipped.push(x.rel); return []; }
@@ -531,9 +488,8 @@ export function e2eTree(layout, skill) {
 }
 
 function placeChapter(body, skillDir, name) {
-  // 定義は、スキルのフォルダか、隣の 共通/ が持つ。共通/ の定義は全スキルから見えるので、扱う置き場がないスキルでは、木を出さない(e2eTree が null を返す)。
-  const file = [skillDir, path.join(skillDir, '..', '共通')].map((d) => path.join(d, 'assets', 'e2e-layout.json')).find((f) => fs.existsSync(f));
-  const tree = file ? e2eTree(JSON.parse(readLf(file)), name) : null;
+  const file = path.join(skillDir, 'assets', 'e2e-layout.json');
+  const tree = fs.existsSync(file) ? e2eTree(JSON.parse(readLf(file)), name) : null;
   return `<h3>実行後に残るファイル</h3>${leftFiles(body)}<p class="note">作業用のファイルは、終わる前にスキルが消します。</p>${tree ? `<h3>e2e フォルダの使用箇所</h3><p class="note">このスキルが読む場所と書く場所です。ここにない場所は触りません。</p>${tree}` : ''}`;
 }
 
@@ -547,20 +503,21 @@ function flowChapter(body, stepList, phaseNames) {
     const items = stepList.filter((s) => s.phase === p).map((s) => `<li><span class="num">${s.num}</span><span>${esc(s.name)}</span>${s.confirm ? '<span class="confirm">確認</span>' : '<span></span>'}</li>`);
     return `<div class="phase"><h3>${p}. ${esc(name)}</h3><ol>${items.join('')}</ol></div>`;
   });
-  return `<p class="note">${phases.length} つの段階、${stepList.length} 個の手順で動きます。「確認」と書いた手順で、使う人の答えを待ちます。</p>${blocks.join('')}`;
+  return `<p class="note">${phases.length} つの段階、${stepList.length} 個の手順で動きます。印のある手順で、使う人の答えを待ちます。</p>${blocks.join('')}`;
 }
 
-// 7. 使う step を持つスクリプトだけを出す。役割が読めない行があるときは、案内を作らない。
+// 7. 使う step を持つスクリプトだけを出す。頭の説明がないスクリプトがあるときは、案内を作らない。
 function scriptChapter(body, skillDir) {
   const rows = table(section(body, '## 使用するスクリプト')).filter((r) => r['使う step'] && !r['使う step'].startsWith('なし'));
   const missing = [];
   const out = rows.map((r) => {
     const rel = unTick(r['パス']);
-    const { name, purpose } = scriptRow(r, skillDir);
+    const file = path.join(skillDir, rel);
+    const purpose = fs.existsSync(file) ? scriptPurpose(file) : '';
     if (!purpose) missing.push(rel);
-    return [`<code>${esc(name)}</code>`, esc(purpose), esc(r['使う step'].replace(/[(（][^)）]*[)）]/g, ''))];
+    return [`<code>${esc(path.posix.basename(rel))}</code>`, esc(purpose), esc(r['使う step'].replace(/[(（][^)）]*[)）]/g, ''))];
   });
-  if (missing.length) throw new UsageError(`スクリプトの頭に「// 目的:」の行がない(またはファイルがない): ${missing.join('、')}。行を追加してから、もう一度実行してください。.sql は先頭の「-- 」の行、ほかの種類のファイルとフォルダは、表の列「役割」でも読めます。`);
+  if (missing.length) throw new UsageError(`スクリプトの頭に「// 目的:」の行がない(またはファイルがない): ${missing.join('、')}。行を追加してから、もう一度実行してください。`);
   return table2(['スクリプト', '役割', '使う手順'], out).replace('so-table tbl', 'so-table tbl scripts');
 }
 
@@ -584,7 +541,7 @@ export function generate(dirArg, skipped = []) {
   const certs = readMarks(skillDir);
   const finals = rawTable(section(skill.body, '### 最終出力'));
   const scripts = scriptChapter(skill.body, skillDir);
-  const samples = sampleChapter(runSample(skillDir, skillText, finals), finals);
+  const samples = sampleChapter(runSample(skillDir, skillText), finals);
   skipped.push(...samples.skipped.map((rel) => `カードにしなかった見本: ${name} ${rel}`));
   const confirm = confirmChapter(stepList, rawTable(section(skill.body, '### 確認の決め方')));
   const chapters = [
@@ -628,7 +585,7 @@ export function main(argv) {
     console.log(`OK ${argv[1]}`);
     return 0;
   } catch (e) {
-    console.error(`理由: ${e instanceof UsageError ? e.message.replace(/。$/, '') : `guide.html を作れない(${e.message})`}。\nユーザーが次にすること: 理由の行が指す箇所を直し、対象のスキルのフォルダに書けるかを確かめてから、もう一度実行する。`);
+    console.error(e instanceof UsageError ? e.message : `guide.html を作れない(${e.message})。対象のスキルのフォルダを確かめてください。`);
     return 2;
   }
 }

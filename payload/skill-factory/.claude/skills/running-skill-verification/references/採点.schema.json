@@ -1,5 +1,5 @@
 {
-  "title": "回ごとの採点の記録の形。「runs/<番号>/採点.json」と「runs/<回>/採点.json」の形",
+  "title": "回ごとの採点の記録の形",
   "type": "object",
   "additionalProperties": false,
   "required": [

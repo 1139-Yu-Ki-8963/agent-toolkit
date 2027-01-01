@@ -1,8 +1,8 @@
 {
  "parts": {
   "skill-factory": [
-   7120156,
-   "5c3e7646"
+   3695754,
+   "bdd7a54c"
   ],
   "kit": [
    1205,
@@ -144,6 +144,10 @@
    43446,
    "6b278f47"
   ],
+  "shared": [
+   11092,
+   "d4694ebd"
+  ],
   "skill-managing-textlint-banned-words": [
    56761,
    "b80bc384"
@@ -153,28 +157,40 @@
    "74a38ae7"
   ],
   "skill-checking-text-with-rules": [
-   27578,
-   "401dcbe4"
+   28781,
+   "7cf60d3c"
   ],
   "skill-fixing-text-with-rules": [
-   47210,
-   "a92ec6f4"
+   32237,
+   "eca966a5"
   ],
   "skill-generating-skill-guide": [
-   49600,
-   "863e3d41"
+   40335,
+   "ce40cec8"
   ],
   "skill-scoring-skill-structure-and-danger": [
-   67927,
-   "38a8d034"
+   81136,
+   "8bcb5e6a"
   ],
   "skill-checking-skill-duplication": [
-   47032,
-   "93556491"
+   45101,
+   "e7843b8e"
+  ],
+  "tool-ajv": [
+   61762,
+   "e60cd8c7"
+  ],
+  "tool-ajv-formats": [
+   1205,
+   "53c9d4f2"
+  ],
+  "tool-ajv-keywords": [
+   1214,
+   "03751951"
   ],
   "skill-running-skill-verification": [
-   116768,
-   "759281f3"
+   115710,
+   "960ba782"
   ],
   "skill-triaging-sessions": [
    32471,
@@ -197,16 +213,16 @@
    "cf7c8d31"
   ],
   "rules-skill-writing": [
-   66804,
-   "454469f6"
+   65788,
+   "901cf228"
   ],
   "rules-text-writing": [
-   10733,
-   "b7aaea77"
+   9258,
+   "22eff24d"
   ],
   "rules-agent": [
-   15108,
-   "67bfd3f1"
+   10579,
+   "4e797f8d"
   ],
   "rules-hook-writing": [
    11596,
@@ -751,13 +767,13 @@
      "スキル"
     ],
     [
-     "skill-generating-skill-guide",
-     "agent-toolkit/skills/generating-skill-guide/",
+     "shared",
+     "agent-toolkit/shared/4f50396f/",
      "スキル"
     ],
     [
-     "common",
-     "agent-toolkit/skills/共通/",
+     "skill-generating-skill-guide",
+     "agent-toolkit/skills/generating-skill-guide/",
      "スキル"
     ],
     [
@@ -773,6 +789,11 @@
     [
      "kit",
      "agent-toolkit/",
+     "スキル"
+    ],
+    [
+     "shared",
+     "agent-toolkit/shared/4f50396f/",
      "スキル"
     ],
     [
@@ -836,6 +857,11 @@
      "スキル"
     ],
     [
+     "shared",
+     "agent-toolkit/shared/4f50396f/",
+     "スキル"
+    ],
+    [
      "skill-scoring-skill-structure-and-danger",
      "agent-toolkit/skills/scoring-skill-structure-and-danger/",
      "スキル"
@@ -843,11 +869,6 @@
     [
      "skill-checking-skill-duplication",
      "agent-toolkit/skills/checking-skill-duplication/",
-     "スキル"
-    ],
-    [
-     "common",
-     "agent-toolkit/skills/共通/",
      "スキル"
     ]
    ]
@@ -861,13 +882,28 @@
      "スキル"
     ],
     [
-     "skill-running-skill-verification",
-     "agent-toolkit/skills/running-skill-verification/",
+     "shared",
+     "agent-toolkit/shared/4f50396f/",
      "スキル"
     ],
     [
-     "common",
-     "agent-toolkit/skills/共通/",
+     "tool-ajv",
+     "agent-toolkit/shared/4f50396f/.tools/node_modules/ajv/",
+     "スキル"
+    ],
+    [
+     "tool-ajv-formats",
+     "agent-toolkit/shared/4f50396f/.tools/node_modules/ajv-formats/",
+     "スキル"
+    ],
+    [
+     "tool-ajv-keywords",
+     "agent-toolkit/shared/4f50396f/.tools/node_modules/ajv-keywords/",
+     "スキル"
+    ],
+    [
+     "skill-running-skill-verification",
+     "agent-toolkit/skills/running-skill-verification/",
      "スキル"
     ],
     [

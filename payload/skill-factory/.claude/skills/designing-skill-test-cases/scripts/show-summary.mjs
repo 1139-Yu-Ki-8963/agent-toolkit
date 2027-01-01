@@ -9,7 +9,7 @@ import { tableIn, chapterLines } from './lib-plan.mjs';
 
 const [outArg] = process.argv.slice(2);
 if (!outArg) {
-  console.error('引数の数が違う。node scripts/show-summary.mjs "<出力先のフォルダ>" の形で実行してください。');
+  console.error('引数が足りない。node scripts/show-summary.mjs "<出力先のフォルダ>" の形で実行してください。');
   process.exit(2);
 }
 const file = `${outArg.replace(/\/+$/, '')}/テスト計画書.md`;

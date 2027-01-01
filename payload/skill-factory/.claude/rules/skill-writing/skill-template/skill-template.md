@@ -24,8 +24,6 @@ paths:
 
 この雛形で作るスキルが守る規則は、規約集 skill-template-rule にある。
 
-スキルのファイルの形は、スキル管理 DB が決める。この雛形の文と DB が書き出す形が食い違うときは、DB が書き出す形に従う。最終出力の確かめ、前提ツールの確かめ、結果の JSON の確かめは、スキルごとの写しを持たずに、`.claude/skills/共通/scripts/shared/確かめる.mjs` の 1 本が行う。この雛形の `scripts/check-final-outputs.mjs`、`scripts/check-tools.mjs`、`scripts/check-shape.mjs`、`scripts/check-links.mjs` の箇所は、DB に登録していない、前からあるスキルだけに当てはまる。
-
 この雛形では、山かっこは、書き手が埋める欄と、実行のたびに変わる値の両方を表す。`<SKILL.md があるフォルダ>` は、実行者が読んだ `SKILL.md` の絶対パスから、ファイルの名前を除いたフォルダとする。`<作業フォルダ>` は、全スキル共通の決まりの章「2. チャットへの表示の書式」が決める作業フォルダとする。
 
 ## 省ける部分

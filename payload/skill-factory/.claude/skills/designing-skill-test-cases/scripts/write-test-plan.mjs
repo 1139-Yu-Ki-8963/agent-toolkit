@@ -11,7 +11,7 @@ const args = process.argv.slice(2);
 const overwrite = args.includes('--overwrite');
 const [tmp, outArg, ...extra] = args.filter((a) => a !== '--overwrite');
 if (!tmp || !outArg || extra.length > 0) {
-  console.error('引数の数が違う。node scripts/write-test-plan.mjs "<一時フォルダのパス>" "<出力先のフォルダ>" [--overwrite] の形で実行してください。');
+  console.error('引数が足りない。node scripts/write-test-plan.mjs "<一時フォルダのパス>" "<出力先のフォルダ>" [--overwrite] の形で実行してください。');
   process.exit(2);
 }
 const stop = (reason, todo) => {

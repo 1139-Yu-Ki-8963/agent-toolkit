@@ -8,7 +8,7 @@ import fs from 'node:fs';
 
 const [dirArg] = process.argv.slice(2);
 if (!dirArg) {
-  console.error('引数の数が違う。node scripts/read-past-records.mjs "<出力先のフォルダ>" の形で実行してください。');
+  console.error('引数が足りない。node scripts/read-past-records.mjs "<出力先のフォルダ>" の形で実行してください。');
   process.exit(2);
 }
 const dir = dirArg.replace(/\/+$/, '');

@@ -17,7 +17,7 @@ if (process.argv[3] === '--verify') {
   writeJson(file('計画.json'), next);
   // 追加した質問をもう一度聞かれたときに、番号で選べるようにする
   const stage = next.段階.find((s) => s.キー === readJson(file('回.json')).キー);
-  writeJson(file('回答の一覧.json'), { 回答の一覧: stage.回答.map((r, i) => ({ 番号: i + 1, ...r })) });
+  writeJson(file('回答の一覧.json'), stage.回答.map((r, i) => ({ 番号: i + 1, ...r })));
   print({ 次: '4-7' });
   process.exit(0);
 }

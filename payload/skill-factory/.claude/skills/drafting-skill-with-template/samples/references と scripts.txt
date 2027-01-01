@@ -1,0 +1,8 @@
+summarizing-logs/
+├── references/
+│   ├── 全スキル共通の決まり.md
+│   └── ログの要約の決まり.md
+└── scripts/
+    ├── count-log-levels.mjs
+    └── tests/
+        └── count-log-levels.test.mjs

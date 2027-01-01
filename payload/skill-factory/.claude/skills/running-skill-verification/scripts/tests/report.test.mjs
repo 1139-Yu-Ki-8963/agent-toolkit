@@ -10,8 +10,9 @@ import path from 'node:path';
 import { setup } from './fixture.mjs';
 import { renderReport } from '../report.mjs';
 import test from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 
-test('report.mjs の終了コードと書く中身', () => {
+test('report.mjs の終了コードと書く中身', { skip: AJV_SKIP }, () => {
   const p = setup('report');
   try {
     const html = renderReport({ 段階: [{ キー: 'k', 段階: '1', skill: ['<b>'], 範囲: 'x' }], 条件: [] }, { 回: [], 直し: [], 止めた理由: 'a<b', 残った流す担当: [], 決まりの直しの案: [] }, '', {});

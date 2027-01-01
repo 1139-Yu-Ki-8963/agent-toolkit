@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // 目的: 書くテストの見本の一覧の JSON(ファイルの名前と全文の組の配列)の 1 件ごとに、テストの見本/<ファイルの名前> に書く中身を一時フォルダの書く中身/ の下に作り、書くパスと一時フォルダの中のパスと末尾の改行の有無の組の一覧を出す。0 件のときは空の一覧を出す。見本のファイルそのものは、次の step でファイルを書くツールが書く
 // 引数: "<書くテストの見本の一覧の JSON>" "<要件定義書の出力先のフォルダ>" "<一時フォルダのパス>"
-// 読むもの: <書くテストの見本の一覧の JSON>、このスクリプトの 1 つ上の references/書くテストの見本の一覧.schema.jsonと、共通の 確かめる.mjs
+// 読むもの: <書くテストの見本の一覧の JSON>、このスクリプトの 1 つ上の references/書くテストの見本の一覧.schema.json、load-ajv.mjs が読む Ajv 一式
 // 書くもの: <一時フォルダのパス>/書く中身/テストの見本/<ファイルの名前>(前の書く中身/ は消してから作る。0 件のときは空の書く中身/ だけ)。標準出力に、書く中身の一覧の JSON(欄「書くパス」、欄「一時フォルダの中のパス」、欄「末尾の改行」(「あり」か「なし」)の組の配列)
 // 終了コード: 0 は全件の書く中身を作ったか、0 件だった。1 は一覧が形に外れるか、書く中身を作れない。2 は引数の誤り
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runShape as checkShape } from '../../共通/scripts/shared/確かめる.mjs';
+import { run as checkShape } from './check-shape.mjs';
 
 const stop = (code, reason, next) => {
   console.error(`理由: ${reason}`);

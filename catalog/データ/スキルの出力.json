@@ -525,12 +525,13 @@
         "ファイル",
         "SKILL.md",
         "スキルの本体",
-        "登録できたとき.txt"
+        "SKILL.txt"
       ],
       [
         "フォルダ",
         "references/ と scripts/",
-        "付属のファイルとスクリプトのテスト"
+        "付属のファイルとスクリプトのテスト",
+        "references と scripts.txt"
       ]
     ],
     "checking-skill-with-template": [
@@ -911,9 +912,6 @@
     },
     "fixing-ui-alignment": {
       "直した画面のファイル": "利用者のプロジェクトのファイルで、中身は画面ごとに変わる。直した番号とファイルは、直しの報告の見本で見られる。"
-    },
-    "drafting-skill-with-template": {
-      "references/ と scripts/": "スキルを使う AI が読むファイルを入れるフォルダで、利用者が開いて読む物がない。"
     }
   }
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: テストの架空の入力(scripts/tests/見本/ の、架空のスキル summarizing-logs のテスト計画書、判定の記録、実行の記録、step 3-1 の直しの案の見本)で、step 2-4、2-5、2-6、3-2 のスクリプトを順に流し、step 3-3 が一時フォルダに作った書く中身を写して、直したテスト計画書の見本を書く
 // 引数: "<見本のフォルダ>"
-// 読むもの: <このスキルのフォルダ>/scripts/tests/見本/ の下のファイルと、流すスクリプトが読むもの(references/判定の記録の雛形.md、references/ の形のファイルとつながりの一覧と、共通の 確かめる.mjs)
+// 読むもの: <このスキルのフォルダ>/scripts/tests/見本/ の下のファイルと、流すスクリプトが読むもの(../testing-skill-with-template/references/テストの実行の仕方.md、references/ の形のファイルとつながりの一覧、load-ajv.mjs が読む Ajv 一式)
 // 書くもの: <見本のフォルダ>/skills/summarizing-logs/tests/テスト計画書.md(直したテスト計画書)。流す間だけ、<見本のフォルダ>/skills/summarizing-logs/tests/2026-12-09-1030/ に判定の記録と実行の記録を置き、終わる前に消す。環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 は書いた。1 は流したスクリプトが、決めた終了コード(step 3-3 は 4、ほかは 0)で終わらなかった。2 は引数の誤り
 import fs from 'node:fs';

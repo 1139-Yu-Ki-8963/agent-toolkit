@@ -259,24 +259,6 @@ try {
     assert.equal(e2eTree(layout, 'c'), null);
   });
 
-  test('見本を作るコマンドがないスキルは、最終出力がチャットだけのときだけ、samples/ の .txt をカードにする', () => {
-    const make = (name, kind) => {
-      const dir = writeFixtureSkill(path.join(tmp, name, 'summarizing-logs'), { 'samples/要約 0 件.txt': 'エラーなし\n', 'samples/入力.json': '{}\n' });
-      const file = path.join(dir, 'SKILL.md');
-      const lines = fs.readFileSync(file, 'utf8').split('\n');
-      const at = lines.findIndex((l) => l === '### 最終出力');
-      const from = lines.findIndex((l, k) => k > at && /^\|---/.test(l)) + 1;
-      let to = from; while (lines[to]?.startsWith('|')) to++;
-      lines.splice(from, to - from, `| 要約 | ${kind} | 見出し「要約」 | いいえ |`);
-      fs.writeFileSync(file, lines.join('\n'));
-      const out = path.join(tmp, `${name}.html`); const r = run([dir, out]); assert.equal(r.status, 0, r.stderr);
-      return chapter(fs.readFileSync(out, 'utf8'), 2);
-    };
-    const html = make('chat-only', 'チャットへの表示(成果物の表示)');
-    assert.ok(html.includes('要約 0 件.txt') && html.includes('見本を見る') && !html.includes('入力.json'));
-    assert.ok(!make('with-file', 'ファイル').includes('要約 0 件.txt'));
-  });
-
   test('見本を作るコマンドがあるときは、出力の例の章に書かれたファイルのカードを持ち、一時フォルダのパスを持たない', () => {
     const s2 = writeFixtureSkill(path.join(tmp, 'b', 'summarizing-logs'), {
       'scripts/sample.mjs': '#!/usr/bin/env node\n// 目的: 見本を書く。\n// 引数: "<見本のフォルダ>"\n// 読むもの: なし\n// 書くもの: <見本のフォルダ>/要約.txt\n// 終了コード: 0 は書けた\nimport fs from "node:fs";\nfs.writeFileSync(process.argv[2] + "/要約.txt", "エラー 2 件 <b>\\n場所 " + process.argv[2] + "\\n");\n',

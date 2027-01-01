@@ -10,8 +10,9 @@ import path from 'node:path';
 import { put, readPlan, setup } from './fixture.mjs';
 import { answerList, runId } from '../plan.mjs';
 import test from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 
-test('next-run.mjs の終了コードと書く中身', () => {
+test('next-run.mjs の終了コードと書く中身', { skip: AJV_SKIP }, () => {
   const p = setup('next-run');
   try {
     readPlan(p);

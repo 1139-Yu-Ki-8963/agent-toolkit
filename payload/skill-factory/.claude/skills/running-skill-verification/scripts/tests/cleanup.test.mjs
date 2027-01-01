@@ -9,8 +9,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fixed, passed, setup } from './fixture.mjs';
 import test from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 
-test('cleanup.mjs の終了コードと書く中身', () => {
+test('cleanup.mjs の終了コードと書く中身', { skip: AJV_SKIP }, () => {
   const p = setup('cleanup');
   const broken = setup('cleanup-broken');
   try {

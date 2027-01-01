@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: read-test-plan.mjs が、テスト計画書の直すケースの行、前提の状況の見出しと使うケース、シナリオテストの表の行を取り出し、全文の写しを置くことと、読めないとき、表にない番号のとき、要る章か列がないときに終了コード 1 で止まることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上のスクリプトと scripts/tests/見本/。スクリプトが読む references/ の形のファイルとつながりの一覧と、共通の 確かめる.mjs
+// 読むもの: 1 つ上のスクリプトと scripts/tests/見本/。スクリプトが読む references/ の形のファイルとつながりの一覧と、.tools/ の Ajv 一式
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
@@ -9,11 +9,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { setup, run, readTmp, cleanup, RECORD, PLAN } from './fixture.mjs';
+import { AJV_SKIP } from './ajv-skip.mjs';
 after(cleanup);
 
 const read = (c, numbers = '3、5') => run(c, 'read-judgment-record.mjs', c.tmp, RECORD, numbers, 'ユーザーのチャット入力にない');
 
-test('直すケースの行と、前提の状況と、シナリオテストの表を取り出す', () => {
+test('直すケースの行と、前提の状況と、シナリオテストの表を取り出す', { skip: AJV_SKIP }, () => {
   const c = setup();
   read(c);
   const r = run(c, 'read-test-plan.mjs', c.tmp);
@@ -27,7 +28,7 @@ test('直すケースの行と、前提の状況と、シナリオテストの�
   assert.equal(fs.readFileSync(path.join(c.tmp, '読んだテスト計画書.md'), 'utf8'), fs.readFileSync(path.join(c.work, PLAN), 'utf8'));
 });
 
-test('シナリオテストの表がないときは「なし」', () => {
+test('シナリオテストの表がないときは「なし」', { skip: AJV_SKIP }, () => {
   const c = setup();
   const p = path.join(c.work, PLAN);
   fs.writeFileSync(p, fs.readFileSync(p, 'utf8').split('## シナリオテストの表')[0]);
@@ -36,7 +37,7 @@ test('シナリオテストの表がないときは「なし」', () => {
   assert.equal(readTmp(c, '読んだテスト計画書.json')['シナリオテストの表'], 'なし');
 });
 
-test('読めないとき、表にない番号のとき、要る章か列がないときは終了コード 1', () => {
+test('読めないとき、表にない番号のとき、要る章か列がないときは終了コード 1', { skip: AJV_SKIP }, () => {
   const c = setup();
   read(c);
   const p = path.join(c.work, PLAN);

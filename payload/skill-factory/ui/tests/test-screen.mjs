@@ -841,8 +841,8 @@ testCase('複数行の文と本文の区切りの語', async page => {
   check('AI の返事の見出しや表を md の形で出す', await until(async () => (await page.locator('.msg.ai li').count()) === 1 && (await page.locator('.msg.ai table').count()) === 1));
   check('ユーザーの複数行を 1 つの吹き出しに出す', (await page.locator('.msg.user').count()) === 1 && (await text(page, '.msg.user')).includes('2 行目'));
   const align = sel => page.locator(sel).first().evaluate(e => getComputedStyle(e).alignSelf);
-  check('ユーザーの文を右寄せにする', ['flex-end', 'flow-end'].includes(await align('.msg.user')), await align('.msg.user'));
-  check('AI の文を左寄せにする', ['flex-start', 'flow-start'].includes(await align('.msg.ai')), await align('.msg.ai'));
+  check('ユーザーの文を右寄せにする', (await align('.msg.user')) === 'flex-end', await align('.msg.user'));
+  check('AI の文を左寄せにする', (await align('.msg.ai')) === 'flex-start', await align('.msg.ai'));
   await waitIdle(page);
   planNext(null, {reply: '説明です。\nユーザー: この行も AI の本文です'});
   await page.fill('#input', '次の文');

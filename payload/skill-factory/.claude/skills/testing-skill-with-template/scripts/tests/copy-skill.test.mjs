@@ -33,12 +33,11 @@ test('除くものを除いて写し、置いたファイルを残し、空の�
     assert.equal(fs.existsSync(path.join(s1, 'b.md')), false, '写さないファイルのパスを写さない');
     assert.ok(fs.statSync(path.join(s1, 'c.md')).isDirectory(), '空のフォルダを置くパスに空のフォルダを作る');
     assert.equal(fs.readFileSync(path.join(w.root, run, 'S2/skills/memo/references/b.md'), 'utf8'), '# b\n', 'ほかの実行のフォルダには写す');
-    assert.equal(runIn(w, 'copy-skill.mjs').status, 2, '引数の数が違うときは 2');
+    assert.equal(runIn(w, 'copy-skill.mjs').status, 2, '引数が足りないときは 2');
     fs.rmSync(path.join(w.root, 'skills/memo/references'), { recursive: true });
-    // 権限で止める形は、管理者で動かす環境では止まらないので、写す先のフォルダの場所にファイルを置く
-    fs.rmSync(path.join(w.root, run, 'S1/skills'), { recursive: true });
-    fs.writeFileSync(path.join(w.root, run, 'S1/skills'), 'x');
+    fs.chmodSync(path.join(w.root, 'skills/memo'), 0o000);
     const stop = runIn(w, 'copy-skill.mjs', w.tmp);
+    fs.chmodSync(path.join(w.root, 'skills/memo'), 0o755);
     assert.equal(stop.status, 1, '写せないときは 1');
     assert.match(stop.stderr, /^理由: テスト対象のスキルを実行のフォルダに写せない\(/m);
   } finally {

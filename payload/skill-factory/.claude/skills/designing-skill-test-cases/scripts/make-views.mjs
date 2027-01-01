@@ -47,7 +47,7 @@ export function makeViews(casesJson, tableJson) {
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
   const [tmp] = process.argv.slice(2);
   if (!tmp) {
-    console.error('引数の数が違う。node scripts/make-views.mjs "<一時フォルダのパス>" の形で実行してください。');
+    console.error('引数が足りない。node scripts/make-views.mjs "<一時フォルダのパス>" の形で実行してください。');
     process.exit(2);
   }
   try {

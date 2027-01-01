@@ -50,7 +50,7 @@ test('中身が違うときは 4 で欄「上書き」にパスを出し、同�
   assert.deepEqual(o3['変更なし'], [target]);
 });
 
-test('SVG の中身を読めないときは 1、引数の数が違うときは 2', () => {
+test('SVG の中身を読めないときは 1、引数が足りないときは 2', () => {
   const empty = fs.mkdtempSync(path.join(root, 'e-'));
   const r = run(empty, out);
   assert.equal(r.status, 1);

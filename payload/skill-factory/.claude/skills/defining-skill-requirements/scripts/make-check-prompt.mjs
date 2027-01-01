@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // 目的: 突き合わせの材料の JSON から、リファレンスの「突き合わせの委任の指示文」の章の指示文(突き合わせる観点で 2 つの観点の指示文か観点 1 だけの指示文)の空欄を埋めた全文を作る
 // 引数: "<突き合わせの材料の JSON>"
-// 読むもの: <突き合わせの材料の JSON>、このスクリプトの 1 つ上の references/突き合わせの材料.schema.json と references/要件定義書の雛形と判定の基準.mdと、共通の 確かめる.mjs
+// 読むもの: <突き合わせの材料の JSON>、このスクリプトの 1 つ上の references/突き合わせの材料.schema.json と references/要件定義書の雛形と判定の基準.md、load-ajv.mjs が読む Ajv 一式
 // 書くもの: なし(標準出力に、空欄を埋めた指示文の全文を出す)
 // 終了コード: 0 は指示文を出した。1 は材料の JSON かリファレンスの章が形と違う。2 は引数の誤り
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runShape as checkShape } from '../../共通/scripts/shared/確かめる.mjs';
+import { run as checkShape } from './check-shape.mjs';
 
 const stop = (code, reason, next) => {
   console.error(`理由: ${reason}`);

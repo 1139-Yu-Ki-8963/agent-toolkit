@@ -9,8 +9,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { FIX, checkFix, failed, setup } from './fixture.mjs';
 import test from 'node:test';
+import { AJV_SKIP } from './ajv-skip.mjs';
 
-test('check-fix.mjs の終了コードと書く中身', () => {
+test('check-fix.mjs の終了コードと書く中身', { skip: AJV_SKIP }, () => {
   const p = setup('check-fix');
   try {
     failed(p);

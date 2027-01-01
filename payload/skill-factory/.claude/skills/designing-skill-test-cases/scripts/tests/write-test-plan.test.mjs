@@ -81,4 +81,4 @@ test('今のファイルが読めないときと、下書きがないときは�
   assert.equal(run(work(), path.join(tmp, 'x')).status, 1);
 });
 
-test('引数の数が違うと終了コード 2', () => assert.equal(run(path.join(tmp, 'x')).status, 2));
+test('引数が足りないと終了コード 2', () => assert.equal(run(path.join(tmp, 'x')).status, 2));

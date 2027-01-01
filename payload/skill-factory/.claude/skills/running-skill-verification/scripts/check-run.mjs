@@ -28,6 +28,6 @@ const broken = copies.filter((rel) => {
 if (broken.length > 0) stop('写したファイルがないか、題材のファイルと中身が違う(確かめ: 書いた中身が元と同じか): ' + broken.join('、') + '。', todo);
 const answers = loadState(plan).回.find((r) => r.番号 === run.番号)?.結果?.条件.map((c) => [c.識別, c.答え]);
 if (JSON.stringify(answers) !== JSON.stringify(scored)) stop('検証の状態の、回 ' + run.番号 + ' の結果が 採点.json と違う(確かめ: 書いた記録が同じか)。', todo);
-const missed = readJson(file('外れの一覧.json')).外れの一覧.length;
+const missed = readJson(file('外れの一覧.json')).length;
 print({ 写したファイルの数: copies.length, 外れの数: missed });
 process.exit(missed > 0 ? 5 : 0);
