@@ -1,5 +1,5 @@
 {
-  "note": "外部ツール。この一覧の作者が作っていないので、スキルの流れも zip も持たない。採用が「候補・未承認」の間は、導入コマンドと固定する版を書けない。値は、作者の公式の説明とパッケージの情報だけから書き、確かめられない値は unknown にする。",
+  "note": "この一覧の作者が作っていないツール。スキルの流れも zip も持たない。採用済みの物だけが、固定する版 pinnedVersion と導入の案内 install を持つ。値は、作者の公式の説明とパッケージの情報だけから書き、確かめられない値は unknown にする。",
   "items": [
     {
       "kind": "tool",
@@ -8,7 +8,7 @@
         "npm"
       ],
       "publication": "listed",
-      "adoption": "candidate",
+      "adoption": "adopted",
       "id": "tanstack-oracles",
       "name": "TanStack Oracles",
       "line": "AI が書いたコードが約束どおりに振る舞うかを、独立したモデルの期待値と比べて確かめるテストフレームワーク。",
@@ -117,7 +117,50 @@
         "languages": "公式の README。ほかの言語は、使えるとあるが、名前の記載がない",
         "testViews": "モデルとの比較は外から見た結果、oracle-gaps は製品コードへの故障の注入(推測。公式に視点の記載は見ていない)",
         "methods": "公式の README と説明のページ",
-        "tools": "npm の 0.0.11 の情報"
+        "tools": "npm の 0.0.11 の情報。fast-check の最新は 5.0.1 で、対象の範囲の外にある",
+        "adoption": "ユーザーの 2027-01-01 の指示"
+      },
+      "pinnedVersion": "0.0.11",
+      "install": {
+        "checked": {
+          "state": "executed",
+          "at": "2027-01-01",
+          "text": "Linux と Node.js 22.24 で、入れる、抜けを調べる、やめる、の手順が動くことを確かめました。AI に頼む手順は、まだ試していません。"
+        },
+        "needs": "Node.js 22.12 以上の 22 系、24 系、26 以上のどれか(下の Vitest 5.1.2 の条件)。npm。Claude Code などの AI エージェント",
+        "cautions": [
+          "プレビュー版です。版が上がると、使い方が変わることがあります。",
+          "fast-check は 4 系を使います。最新の 5 系は、Oracles 0.0.11 の対象外です。",
+          "Oracles の本体は ESM だけに対応しています。require では読み込めません。"
+        ],
+        "steps": [
+          {
+            "title": "プロジェクトに入れる",
+            "text": "package.json があるフォルダで実行します。Vitest 4.1 以上と fast-check 4 系がすでにあるときは、Oracles だけを入れます。",
+            "commands": [
+              "npm install --save-dev --save-exact @tanstack/oracles@0.0.11 vitest@5.1.2 fast-check@4.11.1"
+            ]
+          },
+          {
+            "title": "AI に調べてもらう",
+            "text": "調べたい機能を 1 つ決めて、AI エージェントに次の文を送ります。公式の文は最新の版を入れ直すので、入れた版のままで動くように書き換えています。",
+            "commands": [
+              "node_modules/@tanstack/oracles/skills/oracles-explore/SKILL.md を全文読み、その手順で、このリポジトリの <調べたい機能> を Oracles で調べて。パッケージは入れ直さず、入っている 0.0.11 を使って。"
+            ]
+          },
+          {
+            "title": "約束を決める",
+            "text": "AI が見つけた動きを見て、正しい動きを人が決めます。AI は、その約束を確かめる検査(オラクル)をプロジェクトに書きます。"
+          },
+          {
+            "title": "検査の抜けを調べる",
+            "text": "コードに小さな故障を入れて、検査が気付くかを見ます。終了コード 0 は「調べ終えた」という意味で、抜けが残っていても 0 になります。検査が 1 つもないときは「refused」と出て止まります。",
+            "commands": [
+              "npx --no -- oracle-gaps --package ."
+            ]
+          }
+        ],
+        "remove": "npm uninstall @tanstack/oracles"
       }
     },
     {
@@ -127,7 +170,7 @@
         "npm"
       ],
       "publication": "listed",
-      "adoption": "candidate",
+      "adoption": "adopted",
       "id": "tla-ts",
       "name": "TLA-ts",
       "line": "TypeScript か JavaScript のコードを仕様記述言語 TLA+ に変換し、性質に反する手順がないかをモデル検査で調べるツール。",
@@ -208,7 +251,46 @@
       "evidence": {
         "languages": "公式の README",
         "methods": "公式の README の「model checks」と「prove」",
-        "targets": "公式の README の、状態と操作の例"
+        "targets": "公式の README の、状態と操作の例",
+        "adoption": "ユーザーの 2027-01-01 の指示"
+      },
+      "pinnedVersion": "0.0.37",
+      "install": {
+        "checked": {
+          "state": "executed",
+          "at": "2027-01-01",
+          "text": "Linux と Node.js 22.24 で、すべての手順が動くことを確かめました。"
+        },
+        "needs": "Node.js と npm。必要な Node.js の版は、公式のパッケージの情報に書かれていません",
+        "cautions": [
+          "0.0 系の版で、開発版が 1 日に何度も出ています。版を固定して使います。",
+          "パッケージの名前は tla です。tla-ts ではありません。",
+          "証明(tla tlapm)には、Z3 や Zenon を別に入れる必要があります。下の手順では使いません。"
+        ],
+        "steps": [
+          {
+            "title": "プロジェクトに入れる",
+            "text": "package.json があるフォルダで実行します。",
+            "commands": [
+              "npm install --save-dev --save-exact tla@0.0.37"
+            ]
+          },
+          {
+            "title": "調べるファイルを用意する",
+            "text": "最初は、状態と操作と、守りたい条件だけの小さいファイルで試します。次の公式の例を counter.ts に保存します。",
+            "commands": [
+              "let count = 0;\n\nexport const increment = () => {\n  count += 1;\n};\n\nexport const small = () => count < 3;"
+            ]
+          },
+          {
+            "title": "条件が破れる手順がないかを調べる",
+            "text": "この例では、increment を 3 回呼ぶと count が 3 になり、small の条件が破れます。「Invariant small is violated」と、そこまでの状態が 4 つ出ます。破れたときの終了コードは 0 ではありません。",
+            "commands": [
+              "npx --no -- tla counter.ts"
+            ]
+          }
+        ],
+        "remove": "npm uninstall tla"
       }
     },
     {
@@ -218,7 +300,7 @@
         "npm"
       ],
       "publication": "listed",
-      "adoption": "candidate",
+      "adoption": "adopted",
       "id": "mutator",
       "name": "mutator",
       "line": "変更したコードに小さな故障を入れ、今のテストが気付くかを調べるミューテーションテストのツール。",
@@ -350,7 +432,49 @@
         "languages": "公式の README。Go、Rust、Python、PHP、Java は実験的なアダプター",
         "testViews": "製品コードに故障を入れる(手法からの判断)",
         "methods": "公式の README",
-        "tools": "公式の README の対応するテストの道具"
+        "tools": "公式の README の対応するテストの道具",
+        "adoption": "ユーザーの 2027-01-01 の指示"
+      },
+      "pinnedVersion": "0.5.15",
+      "install": {
+        "checked": {
+          "state": "executed",
+          "at": "2027-01-01",
+          "text": "Linux と Node.js 24.24 と Vitest 5.1.2 で、すべての手順が動くことを確かめました。"
+        },
+        "needs": "Node.js 24 以上。npm。テストがすべて通るプロジェクト(Vitest 4.0.18 から 5 系)",
+        "cautions": [
+          "Jest、Bun、Playwright への対応と、Go、Rust、Python、PHP、Java への対応は、実験的な機能です。",
+          "結果は、プロジェクトの .mutator/ に保存されます。"
+        ],
+        "steps": [
+          {
+            "title": "プロジェクトに入れる",
+            "text": "package.json があるフォルダで実行します。",
+            "commands": [
+              "npm install --save-dev --save-exact @mizchi/mutator@0.5.15"
+            ]
+          },
+          {
+            "title": "テストが気付かない故障を調べる",
+            "text": "src/ の下のコードが対象です。ほかの場所にあるときは、後ろに --include 'lib/**/*.ts' のように付けます。",
+            "commands": [
+              "npx --no -- mutator"
+            ]
+          },
+          {
+            "title": "変更した所だけを調べる",
+            "text": "origin/main との差分だけを調べます。",
+            "commands": [
+              "npx --no -- mutator --since origin/main"
+            ]
+          },
+          {
+            "title": "見逃した故障にテストを追加する",
+            "text": "結果の「not infected」は、違いが出る値を試していない故障です。「not detected」は、テストの確かめ方が足りない故障です。「not reached」は、どのテストも通らなかった所です。テストを追加して、もう一度流します。"
+          }
+        ],
+        "remove": "npm uninstall @mizchi/mutator"
       }
     }
   ]
