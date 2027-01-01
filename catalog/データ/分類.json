@@ -1,0 +1,893 @@
+{
+  "note": "分類の語彙。セットと外部ツールに付けてよい値を決める。axes は絞り込みの軸で、並びが画面の順になる。語は、付ける項目と一緒にだけ追加する。別名は、語の全体が一致したときだけ検索に当たる。使わなくなった語は、消さずに retired を true にし、移す先を movedTo に書く。",
+  "states": [
+    {
+      "id": "known",
+      "name": "分かっている",
+      "line": "根拠があり、値が分かっている"
+    },
+    {
+      "id": "agnostic",
+      "name": "依存しない",
+      "line": "特定の値に依存しないと確かめた"
+    },
+    {
+      "id": "unknown",
+      "name": "不明",
+      "line": "まだ確かめていない"
+    },
+    {
+      "id": "not-applicable",
+      "name": "対象外",
+      "line": "その問いが当てはまらない"
+    }
+  ],
+  "subcategories": [
+    {
+      "id": "test-design",
+      "name": "テスト設計・ケース作成",
+      "line": "テストケースかテスト仕様書を作る",
+      "aliases": [
+        "テスト設計",
+        "ケース作成"
+      ],
+      "target": "テスト",
+      "rule": 1
+    },
+    {
+      "id": "test-execution",
+      "name": "テスト実行・E2E",
+      "line": "あるテストを流すか、流す仕組みを作る",
+      "aliases": [
+        "テスト実行",
+        "実行"
+      ],
+      "target": "テスト",
+      "rule": 4
+    },
+    {
+      "id": "behavior-verification",
+      "name": "仕様・振る舞いの検証",
+      "line": "守る性質やモデルを基準に、製品コードの振る舞いを判定する",
+      "aliases": [
+        "振る舞いの検証",
+        "仕様の検証"
+      ],
+      "target": "テスト",
+      "rule": 2
+    },
+    {
+      "id": "test-adequacy",
+      "name": "テスト自体の品質・網羅",
+      "line": "テストが誤りに気付く力や、網羅を評価する",
+      "aliases": [
+        "テストの品質",
+        "テストの網羅"
+      ],
+      "target": "テスト",
+      "rule": 3
+    }
+  ],
+  "axes": [
+    {
+      "key": "languages",
+      "param": "lang",
+      "name": "言語",
+      "always": true,
+      "stated": true,
+      "terms": [
+        {
+          "id": "typescript",
+          "name": "TypeScript",
+          "line": "TypeScript のコードに使える",
+          "aliases": [
+            "TS"
+          ]
+        },
+        {
+          "id": "javascript",
+          "name": "JavaScript",
+          "line": "JavaScript のコードに使える",
+          "aliases": [
+            "JS"
+          ]
+        },
+        {
+          "id": "html",
+          "name": "HTML",
+          "line": "HTML のファイルに使える",
+          "aliases": []
+        },
+        {
+          "id": "css",
+          "name": "CSS",
+          "line": "CSS のファイルに使える",
+          "aliases": []
+        },
+        {
+          "id": "go",
+          "name": "Go",
+          "line": "Go のコードに使える",
+          "aliases": [
+            "golang"
+          ]
+        },
+        {
+          "id": "rust",
+          "name": "Rust",
+          "line": "Rust のコードに使える",
+          "aliases": []
+        },
+        {
+          "id": "python",
+          "name": "Python",
+          "line": "Python のコードに使える",
+          "aliases": []
+        },
+        {
+          "id": "php",
+          "name": "PHP",
+          "line": "PHP のコードに使える",
+          "aliases": []
+        },
+        {
+          "id": "java",
+          "name": "Java",
+          "line": "Java のコードに使える",
+          "aliases": []
+        },
+        {
+          "id": "tla-plus",
+          "name": "TLA+",
+          "line": "仕様記述言語 TLA+ の仕様に使える",
+          "aliases": []
+        },
+        {
+          "id": "other",
+          "name": "その他",
+          "line": "上にない言語",
+          "aliases": []
+        }
+      ]
+    },
+    {
+      "key": "testLevels",
+      "param": "level",
+      "name": "テストレベル",
+      "always": true,
+      "stated": true,
+      "terms": [
+        {
+          "id": "unit",
+          "name": "単体",
+          "line": "関数や部品を 1 つずつ確かめる",
+          "aliases": [
+            "単体テスト",
+            "ユニットテスト",
+            "unit test"
+          ]
+        },
+        {
+          "id": "integration",
+          "name": "結合",
+          "line": "部品どうしのつながりを確かめる",
+          "aliases": [
+            "結合テスト",
+            "統合テスト",
+            "integration test"
+          ]
+        },
+        {
+          "id": "system",
+          "name": "総合",
+          "line": "システム全体を確かめる",
+          "aliases": [
+            "総合テスト",
+            "システムテスト",
+            "system test"
+          ]
+        },
+        {
+          "id": "acceptance",
+          "name": "受け入れ",
+          "line": "利用者の要求を満たすかを確かめる",
+          "aliases": [
+            "受け入れテスト",
+            "受入テスト",
+            "acceptance test"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "testViews",
+      "param": "view",
+      "name": "テストの視点",
+      "always": true,
+      "stated": true,
+      "terms": [
+        {
+          "id": "black-box",
+          "name": "ブラックボックス",
+          "line": "仕様と、外から見える結果だけを根拠に、テストを作るか判定する",
+          "aliases": [
+            "ブラックボックステスト",
+            "black box"
+          ]
+        },
+        {
+          "id": "white-box",
+          "name": "ホワイトボックス",
+          "line": "製品コードの構造を根拠に、テストを作るか測るか、コードに手を加えて試す",
+          "aliases": [
+            "ホワイトボックステスト",
+            "white box"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "methods",
+      "param": "method",
+      "name": "手法",
+      "always": true,
+      "stated": true,
+      "terms": [
+        {
+          "id": "property-based",
+          "name": "プロパティベース",
+          "line": "生成した多数の入力で、常に成り立つ性質を確かめる",
+          "aliases": [
+            "PBT",
+            "プロパティベーステスト",
+            "property based testing"
+          ],
+          "group": "生成とモデル"
+        },
+        {
+          "id": "model-based",
+          "name": "モデルベース",
+          "line": "状態を持つモデルから操作列を作るか、モデルと実物を並べて動かす",
+          "aliases": [
+            "MBT",
+            "モデルベーステスト",
+            "model based testing"
+          ],
+          "group": "生成とモデル"
+        },
+        {
+          "id": "fuzzing",
+          "name": "ファジング",
+          "line": "想定外の入力を大量に与え、異常を探す。固定の悪いデータは含めない",
+          "aliases": [
+            "ファズテスト",
+            "fuzz"
+          ],
+          "group": "生成とモデル"
+        },
+        {
+          "id": "oracle-model",
+          "name": "オラクル/参照モデル",
+          "line": "製品コードを使わずに期待値を計算し、観測と比べる",
+          "aliases": [
+            "テストオラクル",
+            "参照モデル",
+            "オラクル"
+          ],
+          "group": "生成とモデル"
+        },
+        {
+          "id": "formal-verification",
+          "name": "形式検証",
+          "line": "数学的な意味を持つ仕様に照らして、性質が成り立つかを調べる。入力の例を選んで動かすテストは含めない",
+          "aliases": [
+            "形式手法",
+            "formal verification"
+          ],
+          "group": "生成とモデル",
+          "near": "モデルベースは、モデルから作った操作列を実物で動かす。形式検証は、仕様やモデルそのものを調べる"
+        },
+        {
+          "id": "model-checking",
+          "name": "モデル検査",
+          "line": "決めた範囲の状態を調べ尽くし、性質に反する手順を探す",
+          "aliases": [
+            "モデルチェック",
+            "モデルチェッキング",
+            "model checking"
+          ],
+          "group": "生成とモデル",
+          "parent": "formal-verification",
+          "near": "モデルベースは操作列の例を動かす。モデル検査は、範囲の中の状態を全部調べる"
+        },
+        {
+          "id": "theorem-proving",
+          "name": "定理証明",
+          "line": "証明器を使って、性質が成り立つことを証明する",
+          "aliases": [
+            "theorem proving"
+          ],
+          "group": "生成とモデル",
+          "parent": "formal-verification",
+          "near": "モデル検査は状態を調べ尽くす。定理証明は、証明を組み立てる"
+        },
+        {
+          "id": "mutation",
+          "name": "ミューテーション",
+          "line": "製品コードに故障を入れ、テストが気付くかを見る",
+          "aliases": [
+            "変異テスト",
+            "ミューテーションテスト",
+            "mutation testing"
+          ],
+          "group": "検出力と網羅",
+          "view": "white-box"
+        },
+        {
+          "id": "coverage",
+          "name": "カバレッジ",
+          "line": "実行されたコードの割合を測る。要件の網羅表は含めない",
+          "aliases": [
+            "コードカバレッジ",
+            "網羅率"
+          ],
+          "group": "検出力と網羅",
+          "view": "white-box"
+        },
+        {
+          "id": "coverage-c0",
+          "name": "C0(命令網羅)",
+          "line": "実行した命令の割合を基準にする",
+          "aliases": [
+            "C0",
+            "命令網羅"
+          ],
+          "group": "検出力と網羅",
+          "view": "white-box",
+          "parent": "coverage"
+        },
+        {
+          "id": "coverage-c1",
+          "name": "C1(分岐網羅)",
+          "line": "通った分岐の割合を基準にする",
+          "aliases": [
+            "C1",
+            "分岐網羅"
+          ],
+          "group": "検出力と網羅",
+          "view": "white-box",
+          "parent": "coverage"
+        },
+        {
+          "id": "scenario-based",
+          "name": "シナリオベース",
+          "line": "業務や利用の流れからケースを作る",
+          "aliases": [
+            "シナリオテスト"
+          ],
+          "group": "仕様からの設計",
+          "view": "black-box"
+        },
+        {
+          "id": "equivalence-partitioning",
+          "name": "同値分割",
+          "line": "同じ扱いになる値のまとまりから代表を選ぶ",
+          "aliases": [
+            "同値分割法"
+          ],
+          "group": "仕様からの設計",
+          "view": "black-box"
+        },
+        {
+          "id": "boundary-value",
+          "name": "境界値",
+          "line": "範囲の端とその隣を選ぶ",
+          "aliases": [
+            "境界値分析",
+            "境界値テスト"
+          ],
+          "group": "仕様からの設計",
+          "view": "black-box"
+        },
+        {
+          "id": "decision-table",
+          "name": "デシジョンテーブル",
+          "line": "条件の組み合わせと結果の表から作る",
+          "aliases": [
+            "決定表",
+            "デシジョンテーブルテスト"
+          ],
+          "group": "仕様からの設計",
+          "view": "black-box"
+        },
+        {
+          "id": "state-transition",
+          "name": "状態遷移",
+          "line": "状態と遷移の表か図からケースを作る",
+          "aliases": [
+            "状態遷移テスト"
+          ],
+          "group": "仕様からの設計",
+          "view": "black-box"
+        },
+        {
+          "id": "orthogonal-array",
+          "name": "直交表",
+          "line": "因子の組み合わせを直交表で減らす",
+          "aliases": [],
+          "group": "仕様からの設計",
+          "view": "black-box"
+        },
+        {
+          "id": "regression",
+          "name": "回帰",
+          "line": "変更の前後で、前に通った確認を再び行うことを主な目的にする",
+          "aliases": [
+            "回帰テスト",
+            "リグレッション",
+            "リグレッションテスト"
+          ],
+          "group": "比較"
+        },
+        {
+          "id": "snapshot",
+          "name": "スナップショット",
+          "line": "保存した出力の文字やデータと比べる",
+          "aliases": [
+            "スナップショットテスト"
+          ],
+          "group": "比較"
+        },
+        {
+          "id": "visual-regression",
+          "name": "見た目の差分",
+          "line": "保存した画面の画像と比べる",
+          "aliases": [
+            "VRT",
+            "ビジュアルリグレッション",
+            "ビジュアルリグレッションテスト"
+          ],
+          "group": "比較",
+          "view": "black-box"
+        },
+        {
+          "id": "e2e",
+          "name": "E2E",
+          "line": "利用者の入口から、つながったシステムを通して確かめる",
+          "aliases": [
+            "E2E テスト",
+            "エンドツーエンド",
+            "end to end"
+          ],
+          "group": "範囲と品質特性",
+          "view": "black-box"
+        },
+        {
+          "id": "contract",
+          "name": "契約",
+          "line": "呼ぶ側と呼ばれる側の取り決めを確かめる",
+          "aliases": [
+            "契約テスト",
+            "コントラクトテスト"
+          ],
+          "group": "範囲と品質特性"
+        },
+        {
+          "id": "performance-testing",
+          "name": "性能",
+          "line": "時間、量、負荷を測って判定する",
+          "aliases": [
+            "性能テスト",
+            "負荷テスト"
+          ],
+          "group": "範囲と品質特性"
+        },
+        {
+          "id": "security",
+          "name": "セキュリティ",
+          "line": "脆弱性か権限の破れを確かめる",
+          "aliases": [
+            "セキュリティテスト"
+          ],
+          "group": "範囲と品質特性"
+        },
+        {
+          "id": "accessibility",
+          "name": "アクセシビリティ",
+          "line": "WCAG などの基準で判定する",
+          "aliases": [
+            "a11y",
+            "アクセシビリティテスト"
+          ],
+          "group": "範囲と品質特性"
+        }
+      ]
+    },
+    {
+      "key": "kind",
+      "param": "kind",
+      "name": "種別",
+      "terms": [
+        {
+          "id": "set",
+          "name": "セット",
+          "line": "スキルか規約の組",
+          "aliases": []
+        },
+        {
+          "id": "tool",
+          "name": "外部ツール",
+          "line": "この一覧の作者が作っていないツール",
+          "aliases": []
+        }
+      ]
+    },
+    {
+      "key": "origin",
+      "param": "origin",
+      "name": "出自",
+      "terms": [
+        {
+          "id": "self",
+          "name": "自作",
+          "line": "この一覧の作者が作った",
+          "aliases": []
+        },
+        {
+          "id": "official",
+          "name": "公式",
+          "line": "Anthropic が作った",
+          "aliases": []
+        },
+        {
+          "id": "third-party",
+          "name": "第三者",
+          "line": "ほかの作者が作った",
+          "aliases": []
+        }
+      ]
+    },
+    {
+      "key": "maturity",
+      "param": "maturity",
+      "name": "成熟度",
+      "terms": [
+        {
+          "id": "stable",
+          "name": "安定",
+          "line": "作者が安定版としている",
+          "aliases": [],
+          "recheckDays": 180
+        },
+        {
+          "id": "preview",
+          "name": "プレビュー",
+          "line": "作者が正式版の前としている",
+          "aliases": [],
+          "recheckDays": 30
+        },
+        {
+          "id": "experimental",
+          "name": "実験",
+          "line": "作者が実験としている",
+          "aliases": [],
+          "recheckDays": 30
+        },
+        {
+          "id": "unknown",
+          "name": "不明",
+          "line": "作者の説明で確かめられていない",
+          "aliases": [],
+          "recheckDays": 30
+        }
+      ]
+    },
+    {
+      "key": "adoption",
+      "param": "adoption",
+      "name": "採用",
+      "terms": [
+        {
+          "id": "adopted",
+          "name": "採用済み",
+          "line": "使うと決めた",
+          "aliases": []
+        },
+        {
+          "id": "candidate",
+          "name": "候補・未承認",
+          "line": "使うかを決めていない。導入手順を載せない",
+          "aliases": []
+        },
+        {
+          "id": "rejected",
+          "name": "見送り",
+          "line": "使わないと決めた",
+          "aliases": []
+        }
+      ]
+    },
+    {
+      "key": "acquisition",
+      "param": "get",
+      "name": "入手方法",
+      "terms": [
+        {
+          "id": "zip",
+          "name": "zip",
+          "line": "この一覧の zip で入れる",
+          "aliases": []
+        },
+        {
+          "id": "plugin",
+          "name": "プラグイン",
+          "line": "Claude Code のプラグインとして入れる",
+          "aliases": []
+        },
+        {
+          "id": "builtin",
+          "name": "最初から入っている",
+          "line": "Claude Code に入っている",
+          "aliases": []
+        },
+        {
+          "id": "npm",
+          "name": "npm",
+          "line": "npm のパッケージとして配られている",
+          "aliases": []
+        },
+        {
+          "id": "manual",
+          "name": "手動",
+          "line": "手で置く",
+          "aliases": []
+        },
+        {
+          "id": "reference",
+          "name": "参照のみ",
+          "line": "読むだけで、入れる物はない",
+          "aliases": []
+        }
+      ]
+    },
+    {
+      "key": "tools",
+      "param": "tool",
+      "name": "一緒に使うツール",
+      "terms": [
+        {
+          "id": "playwright",
+          "name": "Playwright",
+          "line": "ブラウザを操作する",
+          "aliases": []
+        },
+        {
+          "id": "axe-core",
+          "name": "axe-core",
+          "line": "アクセシビリティを検査する",
+          "aliases": [
+            "axe"
+          ]
+        },
+        {
+          "id": "pixelmatch",
+          "name": "pixelmatch",
+          "line": "画像を比べる",
+          "aliases": []
+        },
+        {
+          "id": "textlint",
+          "name": "textlint",
+          "line": "文章を検査する",
+          "aliases": []
+        },
+        {
+          "id": "hugo",
+          "name": "Hugo",
+          "line": "HTML を作る",
+          "aliases": []
+        },
+        {
+          "id": "git",
+          "name": "git",
+          "line": "版を管理する",
+          "aliases": []
+        },
+        {
+          "id": "vitest",
+          "name": "Vitest",
+          "line": "テストを流す",
+          "aliases": []
+        },
+        {
+          "id": "fast-check",
+          "name": "fast-check",
+          "line": "入力を生成する",
+          "aliases": []
+        },
+        {
+          "id": "jest",
+          "name": "Jest",
+          "line": "テストを流す",
+          "aliases": []
+        },
+        {
+          "id": "bun",
+          "name": "Bun",
+          "line": "テストを流す",
+          "aliases": []
+        }
+      ]
+    }
+  ],
+  "supports": [
+    {
+      "id": "primary",
+      "name": "主対応"
+    },
+    {
+      "id": "partial",
+      "name": "部分対応"
+    },
+    {
+      "id": "unverified",
+      "name": "未確認"
+    }
+  ],
+  "needs": [
+    {
+      "id": "required",
+      "name": "必須"
+    },
+    {
+      "id": "optional",
+      "name": "任意"
+    },
+    {
+      "id": "one-of",
+      "name": "どれか 1 つ"
+    }
+  ],
+  "runtimes": [
+    {
+      "id": "nodejs",
+      "name": "Node.js"
+    },
+    {
+      "id": "browser",
+      "name": "ブラウザ"
+    }
+  ],
+  "agents": [
+    {
+      "id": "claude-code",
+      "name": "Claude Code"
+    },
+    {
+      "id": "codex",
+      "name": "Codex"
+    }
+  ],
+  "judgements": [
+    {
+      "id": "deterministic",
+      "name": "決定論的チェック"
+    },
+    {
+      "id": "generative",
+      "name": "生成探索"
+    },
+    {
+      "id": "ai",
+      "name": "AI の判断"
+    },
+    {
+      "id": "human",
+      "name": "人の判断"
+    }
+  ],
+  "targets": [
+    {
+      "id": "function",
+      "name": "関数"
+    },
+    {
+      "id": "module",
+      "name": "モジュール"
+    },
+    {
+      "id": "api",
+      "name": "API"
+    },
+    {
+      "id": "ui",
+      "name": "UI"
+    },
+    {
+      "id": "state",
+      "name": "状態遷移"
+    },
+    {
+      "id": "data",
+      "name": "データ"
+    }
+  ],
+  "relations": [
+    {
+      "id": "complements",
+      "name": "補完する"
+    },
+    {
+      "id": "alternative",
+      "name": "代わりになる"
+    }
+  ],
+  "related": [
+    {
+      "words": [
+        "総合テスト",
+        "総合"
+      ],
+      "terms": [
+        "e2e"
+      ]
+    },
+    {
+      "words": [
+        "E2E",
+        "E2E テスト",
+        "エンドツーエンド"
+      ],
+      "terms": [
+        "system"
+      ]
+    },
+    {
+      "words": [
+        "スナップショット",
+        "スナップショットテスト"
+      ],
+      "terms": [
+        "visual-regression"
+      ]
+    },
+    {
+      "words": [
+        "見た目の差分",
+        "VRT"
+      ],
+      "terms": [
+        "snapshot"
+      ]
+    },
+    {
+      "words": [
+        "モデルベース",
+        "モデルベーステスト",
+        "MBT"
+      ],
+      "terms": [
+        "model-checking"
+      ]
+    },
+    {
+      "words": [
+        "モデル検査"
+      ],
+      "terms": [
+        "model-based"
+      ]
+    },
+    {
+      "words": [
+        "グレーボックス",
+        "グレーボックステスト"
+      ],
+      "terms": [
+        "black-box",
+        "white-box"
+      ]
+    }
+  ],
+  "allowedTags": []
+}
