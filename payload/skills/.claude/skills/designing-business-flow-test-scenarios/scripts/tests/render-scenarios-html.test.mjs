@@ -86,7 +86,7 @@ for (const stage of ['結合', '総合', '販売と在庫']) {
     // 見本の JSON は、工程ごとの新しい欄を持つので、一覧は新しい列(結合は シナリオ文 から 出典 まで、総合は シナリオ文、出典、前後に連結するシナリオ)
     const want = shown === '結合' ? ',ID,シナリオ文,区分,出典,' : ',ID,シナリオ文,出典,前後に連結するシナリオ,';
     assert.equal(head, want);
-    assert.equal((html.match(/<tr class="scn-row"[^>]*aria-expanded="false"/g) || []).length, json['シナリオ'].length);
+    assert.equal((html.match(/<button type="button" class="scn-open"[^>]*aria-expanded="false"/g) || []).length, json['シナリオ'].length);
     assert.equal((html.match(/<tr class="scn-flow"[^>]* hidden>/g) || []).length, json['シナリオ'].length);
   });
 

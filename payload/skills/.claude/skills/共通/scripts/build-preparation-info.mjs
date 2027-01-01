@@ -256,10 +256,11 @@ const SKILL_OUTPUT_CSS = readFileSync(スキル.part(join(スキル.dir(), 'asse
 const SKILL_OUTPUT_THEME_JS = readFileSync(スキル.part(join(スキル.dir(), 'assets', 'skill-output-theme.js')), 'utf8');
 const STYLE = `* { box-sizing: border-box; }
 a { text-decoration: none; }
+main a:not([class]) { text-decoration: underline; }
 a:hover { text-decoration: underline; }
 code, pre { font-family: var(--so-mono); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.top { display: flex; align-items: center; gap: var(--so-space-2xl); padding: var(--so-space-md) var(--so-space-lg) var(--so-space-md) max(var(--so-space-lg), calc((100vw - 1280px) / 2 + var(--so-space-lg))); border-bottom: 1px solid var(--so-line); position: sticky; top: 0; background: var(--so-surface); z-index: 10; }
+.top { display: flex; align-items: center; gap: var(--so-space-2xl); padding: var(--so-space-md) 68px var(--so-space-md) max(var(--so-space-lg), calc((100vw - 1280px) / 2 + var(--so-space-lg))); border-bottom: 1px solid var(--so-line); position: sticky; top: 0; background: var(--so-surface); z-index: 10; }
 .site { font-weight: var(--so-weight-h3); color: var(--so-fg); white-space: nowrap; }
 .site-sub { display: block; }
 .search { position: relative; flex: 1; max-width: 480px; margin-left: auto; }
@@ -326,7 +327,7 @@ dd { margin: 0; min-width: 0; }
 pre.cmdbox { margin: 0; overflow-x: auto; background: var(--so-code); border-radius: var(--so-radius-sm); padding: var(--so-space-md) var(--so-space-lg); }
 pre code.so-code { display: inline; overflow: visible; background: none; padding: 0; }
 @media (max-width: 800px) {
-  .top { flex-wrap: wrap; gap: var(--so-space-sm); padding: var(--so-space-md) var(--so-space-lg); position: static; }
+  .top { flex-wrap: wrap; gap: var(--so-space-sm); padding: var(--so-space-md) 68px var(--so-space-md) var(--so-space-lg); position: static; }
   .site { white-space: normal; }
   .search { max-width: none; flex-basis: 100%; }
   .wrap { display: block; }

@@ -6,10 +6,12 @@ function show(){
  else if(/^sc-\d+$/i.test(h)){v='scn';target=h.toUpperCase();}
  else if(/^指摘-\d+$/.test(h)){v='findings';target=h;}
  SO.views.show(document.getElementById(v),v);
- if(v==='scn'&&target){var r=rows().filter(function(x){return x.dataset.sc===target;})[0];if(r){document.querySelectorAll('.fsel').forEach(function(x){x.value='';});setK('');var g=r.closest('details.bgrp');if(g)g.open=true;var gd=r.closest('details.dgrp');if(gd)gd.open=true;SO.disclosure.set(r,true);r.scrollIntoView();}}
+ if(v==='scn'&&target){var r=rows().filter(function(x){return x.dataset.sc===target;})[0];if(r){document.querySelectorAll('.fsel').forEach(function(x){x.value='';});setK('');var g=r.closest('details.bgrp');if(g)g.open=true;var gd=r.closest('details.dgrp');if(gd)gd.open=true;SO.disclosure.set(r.querySelector('.scn-open'),true);r.scrollIntoView();}}
  else if(v==='findings'&&target){var d=document.getElementById(target);if(d){d.open=true;d.scrollIntoView();}}
  else window.scrollTo(0,0);
 }
+/* 行のどこを押しても開閉する。ボタンとリンクは、自分の動きを持つ */
+document.addEventListener('click',function(e){var r=e.target.closest&&e.target.closest('.scn-row');if(r&&!e.target.closest('a,button'))SO.disclosure.toggle(r.querySelector('.scn-open'));});
 function curK(){return SO.press.value(document.querySelector('.kpills'))||'';}
 function setK(k){
  SO.press.set(document.querySelector('.kpills'),k);
@@ -18,7 +20,7 @@ function setK(k){
 function filt(){
  var d=document.querySelector('.f-dom'),dv=d?d.value:'',bf=document.querySelector('.f-biz'),bv=bf?bf.value:'';
  var kv=curK(),sf=document.querySelector('.f-src'),sv=sf?sf.value:'';
- rows().forEach(function(r){var off=(kv!==''&&r.dataset.k!==kv)||(sv!==''&&r.dataset.src!==sv);r.hidden=off;var f=document.getElementById('flow-'+r.dataset.sc);if(f)f.hidden=off||r.getAttribute('aria-expanded')!=='true';});
+ rows().forEach(function(r){var off=(kv!==''&&r.dataset.k!==kv)||(sv!==''&&r.dataset.src!==sv);r.hidden=off;var f=document.getElementById('flow-'+r.dataset.sc);if(f)f.hidden=off||r.querySelector('.scn-open').getAttribute('aria-expanded')!=='true';});
  document.querySelectorAll('.f-biz option[data-dom]').forEach(function(o){var off=dv!==''&&o.dataset.dom!==dv;o.hidden=off;o.disabled=off;});
  if(bv&&dv){var o=document.querySelector('.f-biz option[value="'+bv+'"]');if(o&&o.dataset.dom!==dv){bv='';document.querySelectorAll('.f-biz').forEach(function(x){x.value='';});}}
  document.querySelectorAll('details.grp').forEach(function(g){

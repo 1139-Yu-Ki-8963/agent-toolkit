@@ -74,7 +74,7 @@ test('欄のない古い JSON: 区分の切り替え、条件の欄、連なり�
   const html = make(json, 'old');
   for (const bad of ['class="kcard"', 'class="kpills"', 'class="sec so-card cond-card"', 'class="chain"', 'どこから → どこへ', '渡った先で確かめる', '<th>仮</th>', '<th>段の数</th>']) assert.ok(!html.includes(bad), bad);
   assert.equal(head(html), ',ID,シナリオ文,');
-  for (const sc of JSON.parse(fs.readFileSync(json, 'utf8'))['シナリオ']) assert.ok(html.includes('<td class="nw mono">' + sc['ID'] + '</td><td>'), sc['ID']);
+  for (const sc of JSON.parse(fs.readFileSync(json, 'utf8'))['シナリオ']) assert.ok(html.includes('aria-controls="flow-' + sc['ID'] + '">' + sc['ID'] + '</button></td><td>'), sc['ID']);
   assert.ok(bandOf(html).includes('data-stg="join"'));
 });
 

@@ -91,8 +91,8 @@ CREATE TABLE 一覧の箱 AS SELECT CAST(a.key AS INTEGER) AS n, a.value AS attr
 CREATE TABLE 読めない欄 AS SELECT CAST(j.key AS INTEGER) AS n, replace(replace(replace(replace(replace(j.value, '&lt;', '<'), '&gt;', '>'), '&quot;', '"'), '&#39;', ''''), '&amp;', '&') AS file
   FROM H, json_each(全部の語('<li>([^<]*)</li>', coalesce(全部の語('<ul class="files" data-kind="読めない" data-count="\d+">([\s\S]*?)</ul>', H.t) ->> 0, ''))) j
   WHERE (全部の語('<ul class="files" data-kind="読めない" data-count="(\d+)">[\s\S]*?</ul>', H.t) ->> 0) <> '0';
-CREATE TABLE 材料 AS SELECT CASE WHEN json_array_length(全部の語('<pre id="material">([\s\S]*?)</pre>', H.t)) = 0 THEN -1 ELSE
-  (SELECT count(*) FROM json_each(分ける(replace(replace(replace(replace(replace(coalesce(全部の語('<pre id="material">([\s\S]*?)</pre>', H.t) ->> 0, ''), '&lt;', '<'), '&gt;', '>'), '&quot;', '"'), '&#39;', ''''), '&amp;', '&'), '[\n\r\u2028\u2029]')) x
+CREATE TABLE 材料 AS SELECT CASE WHEN json_array_length(全部の語('<pre id="material"[^>]*>([\s\S]*?)</pre>', H.t)) = 0 THEN -1 ELSE
+  (SELECT count(*) FROM json_each(分ける(replace(replace(replace(replace(replace(coalesce(全部の語('<pre id="material"[^>]*>([\s\S]*?)</pre>', H.t) ->> 0, ''), '&lt;', '<'), '&gt;', '>'), '&quot;', '"'), '&#39;', ''''), '&amp;', '&'), '[\n\r\u2028\u2029]')) x
     WHERE x.value GLOB '- 番号: *') END AS n FROM H;
 
 CREATE VIEW 見つけた(g, a, b, 文) AS
@@ -624,14 +624,14 @@ CREATE TABLE 数 AS SELECT (SELECT count(*) FROM 仕様 WHERE g = 0) AS 仕様, 
   (SELECT count(*) FROM 不明 WHERE g = 0) AS 記載の不明, (SELECT count(*) FROM 仕様 WHERE g = 1) AS 余分, (SELECT count(*) FROM 差分 WHERE g = 1) AS 余分の差, (SELECT count(*) FROM 不明 WHERE g = 1) AS 余分の不明,
   (SELECT count(*) FROM 差分) AS 差, (SELECT count(*) FROM 不明) AS 不明, (SELECT count(*) FROM 差分 d WHERE EXISTS (SELECT 1 FROM 欄 r WHERE r.g = d.g AND r.i = d.i AND r.kind = '決定の記録')) AS 記録あり;
 
-CREATE TABLE 側 AS SELECT d.n, r.kind, r.o, '<div class="side"><span class="where">' || r.kind || ' ' || 当て('e', p.shown) || '</span><pre class="source" data-kind="' || r.kind || '"' || CASE WHEN p.source = '' THEN '>' ELSE p.source END || '</pre></div>' AS s, p.quoted, p.source <> '' AS 切れた
+CREATE TABLE 側 AS SELECT d.n, r.kind, r.o, '<div class="side"><span class="where">' || r.kind || ' ' || 当て('e', p.shown) || '</span><pre class="source" data-kind="' || r.kind || '"' || CASE WHEN p.source = '' THEN '>' ELSE ' tabindex="0" role="group" aria-label="原文"' || p.source END || '</pre></div>' AS s, p.quoted, p.source <> '' AS 切れた
   FROM 差分 d JOIN 欄 r ON r.g = d.g AND r.i = d.i JOIN 場所 p ON p.鍵 = r.鍵;
 CREATE INDEX 側の順 ON 側(n, kind, o);
 CREATE TABLE 箱 AS SELECT d.n, d.g, d.severity, '<article class="diff" data-id="' || 当て('e', d.id) || '" data-items="' || 当て('e', d.id) || '" data-kind="' || d.kind || '" data-severity="' || d.severity || '">'
   || '<div class="tags">' || CASE WHEN d.severity = 'なし' THEN '' ELSE '<span class="tag sev">' || d.severity || '</span>' END || '<span class="tag kind">' || d.kind || '</span>'
   || CASE WHEN EXISTS (SELECT 1 FROM 側 WHERE 側.n = d.n AND kind = '決定の記録') THEN '<span class="tag note">決定の記録あり</span>' ELSE '' END
   || '<span class="viewpoint">' || 当て('e', (SELECT 札 FROM 札の並び a WHERE a.g = d.g AND a.i = d.i)) || '</span></div>'
-  || '<div class="pair"><div class="side"><span class="where">基本設計 ' || 当て('e', coalesce(b.shown, 'なし')) || '</span><pre class="source" data-kind="基本設計"' || CASE WHEN coalesce(b.source, '') = '' THEN '>' ELSE b.source END || '</pre></div>'
+  || '<div class="pair"><div class="side"><span class="where">基本設計 ' || 当て('e', coalesce(b.shown, 'なし')) || '</span><pre class="source" data-kind="基本設計"' || CASE WHEN coalesce(b.source, '') = '' THEN '>' ELSE ' tabindex="0" role="group" aria-label="原文"' || b.source END || '</pre></div>'
   || coalesce((SELECT group_concat(s, '' ORDER BY o) FROM 側 WHERE 側.n = d.n AND kind = '詳細設計'), '<div class="side"><span class="where">詳細設計 なし</span><pre class="source" data-kind="詳細設計"></pre></div>')
   || coalesce((SELECT group_concat(s, '' ORDER BY o) FROM 側 WHERE 側.n = d.n AND kind = '決定の記録'), '') || '</div>'
   || '<p class="reason">理由: ' || 当て('e', d.reason) || '</p></article>' AS s,
@@ -649,7 +649,7 @@ CREATE VIEW まとまり(o, 名, html) AS SELECT o, 名, CASE WHEN (SELECT count
   FROM (SELECT 0 AS o, '重大' AS 名 UNION ALL SELECT 1, '中' UNION ALL SELECT 2, '軽' UNION ALL SELECT 3, '基本設計に無い');
 CREATE VIEW 不明の行(g, i, s) AS SELECT s.g, s.i, '<article class="unknown" data-id="' || 当て('e', s.id) || '" data-items="' || 当て('e', s.id) || '" data-kind="' || CASE s.g WHEN 0 THEN '基本設計' ELSE '詳細設計にだけある仕様' END || '"><div class="tags"><span class="viewpoint">'
   || 当て('e', (SELECT 札 FROM 札の並び a WHERE a.g = s.g AND a.i = s.i)) || '</span></div><span class="where">' || CASE s.g WHEN 0 THEN '基本設計' ELSE '詳細設計' END || ' ' || 当て('e', coalesce(p.shown, 'なし'))
-  || '</span><pre class="source" data-kind="' || CASE s.g WHEN 0 THEN '基本設計' ELSE '詳細設計' END || '"' || CASE WHEN coalesce(p.source, '') = '' THEN '>' ELSE p.source END || '</pre><p class="reason">理由: ' || 当て('e', s.reason) || '</p></article>'
+  || '</span><pre class="source" data-kind="' || CASE s.g WHEN 0 THEN '基本設計' ELSE '詳細設計' END || '"' || CASE WHEN coalesce(p.source, '') = '' THEN '>' ELSE ' tabindex="0" role="group" aria-label="原文"' || p.source END || '</pre><p class="reason">理由: ' || 当て('e', s.reason) || '</p></article>'
   FROM 不明 s LEFT JOIN 場所 p ON p.鍵 = CASE s.g WHEN 0 THEN s.basic ELSE (SELECT 鍵 FROM 欄 r WHERE r.g = 1 AND r.i = s.i AND r.kind = '詳細設計') END;
 
 -- 工程成果物ごとの件数

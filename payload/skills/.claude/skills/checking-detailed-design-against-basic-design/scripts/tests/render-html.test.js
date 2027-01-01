@@ -91,7 +91,7 @@ try {
   check(!/人の決定|先送り|引き継がれ|詳細設計の仕様|網羅|資料が見つからない観点/.test(html), '旧の区分か旧の章か旧の列の名前が残っている');
   const escapedRequest = '会員登録の基本設計と詳細設計を突き合わせて\n2 行目: 画面の資料も見て\n3 行目: 共通のルールも見て\n4 行目: &lt;b&gt;太字&lt;/b&gt; &amp; 記号';
   check(html.includes('<p class="request">' + escapedRequest + '</p>'), '依頼の文が 3 行で切る欄に、逃がした形で入っていない');
-  check(html.includes('<details class="full"><summary>依頼の文の全文を見る</summary><pre>' + escapedRequest + '</pre></details>'), '依頼の文の全文を開いて見る欄がない');
+  check(html.includes('<details class="full"><summary>依頼の文の全文を見る</summary><pre tabindex="0" role="group" aria-label="依頼の文の全文">' + escapedRequest + '</pre></details>'), '依頼の文の全文を開いて見る欄がない');
   check(/\.request\{[^}]*-webkit-line-clamp:3/.test(html), '依頼の文を 3 行で切る見た目がない');
   check(html.includes('2026-01-02 03:04'), '突き合わせた日時が読める形でない');
   check(html.includes('<ul class="files" data-kind="基本設計" data-count="1"><li>docs/基本設計.md</li></ul>'), '基本設計としてインプットした資料の一覧が読める資料だけを持たない');
@@ -117,17 +117,17 @@ try {
   check(html.includes('<article class="diff" data-id="i3" data-items="i3" data-kind="内容が違う" data-severity="重大">'), '2 つの観点を持つ記載が 1 件の差分にならないか、重さか、詳細設計の原文がある種類「内容が違う」を持たない');
   check(html.includes('<span class="viewpoint">' + required + '、' + length + '</span>'), '2 つの観点を持つ記載の観点が「、」で並ばない');
   check(/data-id="i3"[\s\S]*?<p class="reason">理由: 詳細設計ではメールが 100 桁までで、氏名の行に必須の決まりがある<\/p>/.test(html), '記載の理由が、判定者の理由のとおりでない');
-  check(/data-id="i3"[\s\S]*?data-kind="詳細設計" data-file="docs\/詳細設計.md" data-start="12" data-end="12">メール 半角 100 桁まで<\/pre>[\s\S]*?data-kind="詳細設計" data-file="docs\/詳細設計.md" data-start="10" data-end="10">氏名 必須 20 桁<\/pre>/.test(html), '2 つの詳細設計の場所を持つ記載が、場所ごとに原文の枠を持たない');
+  check(/data-id="i3"[\s\S]*?data-kind="詳細設計" tabindex="0" role="group" aria-label="原文" data-file="docs\/詳細設計.md" data-start="12" data-end="12">メール 半角 100 桁まで<\/pre>[\s\S]*?data-kind="詳細設計" tabindex="0" role="group" aria-label="原文" data-file="docs\/詳細設計.md" data-start="10" data-end="10">氏名 必須 20 桁<\/pre>/.test(html), '2 つの詳細設計の場所を持つ記載が、場所ごとに原文の枠を持たない');
   check(html.includes('<article class="diff" data-id="i6" data-items="i6" data-kind="内容が違う" data-severity="中">'), '決定の記録がある不一致が、不一致の差分にならない');
   check(html.includes('<span class="tag sev">中</span><span class="tag kind">内容が違う</span><span class="tag note">決定の記録あり</span><span class="viewpoint">' + required + '</span>'), '決定の記録がある不一致に「決定の記録あり」の札が付かない');
-  check(html.includes('<div class="side"><span class="where">決定の記録 議事録.md の 3〜3 行目</span><pre class="source" data-kind="決定の記録" data-file="docs/議事録.md" data-start="3" data-end="3">電話は必須にすると決めた</pre></div></div><p class="reason">理由: 詳細設計では電話が必須</p>'), '決定の記録がある不一致に、決定の記録の場所と原文の枠が付かない');
+  check(html.includes('<div class="side"><span class="where">決定の記録 議事録.md の 3〜3 行目</span><pre class="source" data-kind="決定の記録" tabindex="0" role="group" aria-label="原文" data-file="docs/議事録.md" data-start="3" data-end="3">電話は必須にすると決めた</pre></div></div><p class="reason">理由: 詳細設計では電話が必須</p>'), '決定の記録がある不一致に、決定の記録の場所と原文の枠が付かない');
   check((html.match(/決定の記録あり<\/span>/g) || []).length === 1, '「決定の記録あり」の札が、決定の記録がある不一致の 1 件のほかにも付いている');
   check(!html.includes('住所は暫定'), '判定が「一致」の記載の決定の記録が、レポートに出ている');
   check(html.includes('<article class="diff" data-id="i12" data-items="i12" data-kind="詳細設計に無い" data-severity="軽">'), '詳細設計の原文がない差分が「詳細設計に無い」と重さ「軽」を持たない');
   check(/data-id="i12"[\s\S]*?<span class="where">詳細設計 なし<\/span><pre class="source" data-kind="詳細設計"><\/pre>/.test(html), '詳細設計に無い差分の詳細設計の欄が「なし」と空の原文にならない');
   check(html.includes('<article class="diff" data-id="e1" data-items="e1" data-kind="基本設計に無い" data-severity="なし">'), '基本設計に無い仕様が差分にならない');
-  check(html.includes('<pre class="source" data-kind="基本設計" data-file="docs/基本設計.md" data-start="3" data-end="3">メール &lt;必須&gt; &amp; &quot;半角&quot;\n&#39;重複不可&#39;</pre>'), '基本設計の原文が逃がした形で、場所を持って入っていない');
-  check(html.includes('<pre class="source" data-kind="詳細設計" data-file="docs/詳細設計.md" data-start="20" data-end="20">確認の画面へ進む</pre>'), '基本設計に無い仕様の詳細設計の原文が切り出されていない');
+  check(html.includes('<pre class="source" data-kind="基本設計" tabindex="0" role="group" aria-label="原文" data-file="docs/基本設計.md" data-start="3" data-end="3">メール &lt;必須&gt; &amp; &quot;半角&quot;\n&#39;重複不可&#39;</pre>'), '基本設計の原文が逃がした形で、場所を持って入っていない');
+  check(html.includes('<pre class="source" data-kind="詳細設計" tabindex="0" role="group" aria-label="原文" data-file="docs/詳細設計.md" data-start="20" data-end="20">確認の画面へ進む</pre>'), '基本設計に無い仕様の詳細設計の原文が切り出されていない');
   check(/data-id="e2"[\s\S]*?<pre class="source" data-kind="詳細設計"><\/pre><\/div><\/div><p class="reason">理由: 基本設計のメッセージの見出しを探し、なかった。\(詳細設計の原文を切り出せない: 突き合わせる語句「メール」が 10〜10 行目にない\)<\/p>/.test(html), '突き合わせる語句がない引用の原文の欄が空にならないか、理由が添わない');
   check(/data-id="e1"[\s\S]*?<span class="where">基本設計 なし<\/span><pre class="source" data-kind="基本設計"><\/pre>/.test(html), '基本設計に無い仕様の基本設計の欄が「なし」にならない');
   check(!/<article class="(diff|unknown)" data-id="(i1|i7)"/.test(html), '一致した記載が差分か確かめられないに出ている');
@@ -139,7 +139,7 @@ try {
   check(/data-id="i10"[\s\S]*?理由: 判定の結果がない/.test(html), '判定の結果がない記載が「判定できない」にならない');
   check(/data-id="i11"[\s\S]*?理由: 詳細設計の場所 docs\/詳細設計.md の 99〜99 行目 を切り出せない/.test(html), '行の範囲がファイルの外の詳細設計の場所が「判定できない」にならない');
 
-  const material = html.match(/<pre id="material">([\s\S]*?)<\/pre>/);
+  const material = html.match(/<pre id="material"[^>]*>([\s\S]*?)<\/pre>/);
   const materialText = material ? material[1] : '';
   check((materialText.match(/^- 番号: /gm) || []).length === 6, 'AI に渡す材料の差分が 6 件でない');
   check(materialText.startsWith('機能: 会員登録\n基本設計の資料: docs/基本設計.md\n詳細設計の資料: docs/詳細設計.md\n'), 'AI に渡す材料の先頭が機能と資料を持たない');
@@ -191,7 +191,7 @@ try {
   check(byViewpoint.status === 0, '観点に読めない基本設計の資料がある呼び出しの終了コードが 0 でない(' + byViewpoint.stderr + ')');
   check(ids(byViewpoint.html, 'diff') === 'e1', '読めない基本設計の資料を持たない観点の詳細設計にだけある仕様だけが、基本設計に無い差分にならない(' + ids(byViewpoint.html, 'diff') + ')');
   check(byViewpoint.html.includes('<article class="unknown" data-id="e2" data-items="e2" data-kind="詳細設計にだけある仕様">'), '読めない基本設計の資料を振り分けた観点の詳細設計にだけある仕様が、確かめられなかった仕様にならない');
-  check(byViewpoint.html.includes('<span class="where">詳細設計 詳細設計.md の 10〜10 行目</span><pre class="source" data-kind="詳細設計" data-file="docs/詳細設計.md" data-start="10" data-end="10">氏名 必須 20 桁</pre><p class="reason">' + lead('docs/画面.png') + '基本設計のメッセージの見出しを探し、なかった。</p>'), '確かめられない詳細設計にだけある仕様が、詳細設計の場所と原文と、読めなかった資料の名前で始まる理由を持たない');
+  check(byViewpoint.html.includes('<span class="where">詳細設計 詳細設計.md の 10〜10 行目</span><pre class="source" data-kind="詳細設計" tabindex="0" role="group" aria-label="原文" data-file="docs/詳細設計.md" data-start="10" data-end="10">氏名 必須 20 桁</pre><p class="reason">' + lead('docs/画面.png') + '基本設計のメッセージの見出しを探し、なかった。</p>'), '確かめられない詳細設計にだけある仕様が、詳細設計の場所と原文と、読めなかった資料の名前で始まる理由を持たない');
   check(byViewpoint.html.includes('<tr class="count" data-name="画面 / 画面入出力項目一覧" data-values="1,1,0,1">') && byViewpoint.html.includes('<tr class="count" data-name="画面 / 画面遷移" data-values="0,0,1,0">') && byViewpoint.html.includes('<tr class="total" data-values="1,1,1,1">'), '確かめられない詳細設計にだけある仕様が、件数の表で不一致でなく確かめられないに数えられない');
   check(byViewpoint.html.includes('data-kind="結果" data-value="2">不一致 1 件<') && byViewpoint.html.includes('ほかに、詳細設計にだけある仕様 2 件: 基本設計に無い 1 件、確かめられない 1 件'), '結果の枠の件数か、詳細設計にだけある仕様の添え書きの件数が合わない');
   check(byViewpoint.html.includes('<details class="group" data-group="確かめられない"><summary>1 件</summary>'), '確かめられなかった仕様の件数の見出しが 1 件でない');
@@ -250,8 +250,8 @@ try {
   check(splitHtml.includes('<tr class="count" data-name="システム振舞い / システム振舞い共通ルール" data-values="1,1,0,0">') && !splitHtml.includes('data-name="画面 / 画面遷移・レイアウト共通ルール"') && splitHtml.includes('<tr class="total" data-values="3,2,1,0">'), '2 つの工程成果物の観点を持つ記載が、先頭の観点の工程成果物の行で 1 件として数えられない');
   check(/data-id="a3"[\s\S]*?data-start="10"[\s\S]*?data-start="12"[\s\S]*?決定の記録 議事録.md の 3〜3 行目[\s\S]*?決定の記録 議事録.md の 5〜5 行目/.test(splitHtml), '2 つの詳細設計の場所と 2 つの決定の記録を持つ記載が、場所ごとに原文の枠を持たない');
   const a3Block = (splitHtml.match(/<article class="diff" data-id="a3"[\s\S]*?<\/article>/) || [''])[0];
-  check((a3Block.match(/data-kind="詳細設計" data-file="docs\/詳細設計.md" data-start="10"/g) || []).length === 1 && (a3Block.match(/data-kind="決定の記録" data-file="docs\/議事録.md" data-start="3"/g) || []).length === 1, '判定者が同じ行を突き合わせる語句だけ変えて 2 組返したときに、原文の枠が 1 つにならない');
-  const splitMaterial = (splitHtml.match(/<pre id="material">([\s\S]*?)<\/pre>/) || ['', ''])[1];
+  check((a3Block.match(/data-kind="詳細設計" tabindex="0" role="group" aria-label="原文" data-file="docs\/詳細設計.md" data-start="10"/g) || []).length === 1 && (a3Block.match(/data-kind="決定の記録" tabindex="0" role="group" aria-label="原文" data-file="docs\/議事録.md" data-start="3"/g) || []).length === 1, '判定者が同じ行を突き合わせる語句だけ変えて 2 組返したときに、原文の枠が 1 つにならない');
+  const splitMaterial = (splitHtml.match(/<pre id="material"[^>]*>([\s\S]*?)<\/pre>/) || ['', ''])[1];
   check(splitMaterial.includes('  詳細設計: docs/詳細設計.md の 10〜10 行目「氏名 必須 20 桁」、docs/詳細設計.md の 12〜12 行目「メール 半角 100 桁まで」') && splitMaterial.includes('  決定の記録: docs/議事録.md の 3〜3 行目「電話は必須にすると決めた」、docs/議事録.md の 5〜5 行目「住所は暫定」'), 'AI に渡す材料が、詳細設計の場所と決定の記録のすべてを「、」で並べない');
 
   const messageViewpoint = Object.assign(ruleViewpoint('v4', 'システム振舞い', 'システム振舞い共通ルール', 'メッセージ: 表記に使うメッセージ'), { basic: [{ file: 'docs/基本設計.md', heading: 'x', readable: true }, { file: 'docs/メッセージ一覧.xlsx', heading: '', readable: false }] });
