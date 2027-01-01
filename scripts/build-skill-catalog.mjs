@@ -377,17 +377,17 @@ const compact = (names) => {
   return out;
 };
 const shownSkills = new Set(), shownRules = new Set();
-// 目的は、扱う対象 target を 1 つ持つ。対象 targets の並びが、目的から探すの紺の列と目的の行の並びの順になる
+// 目的は、カテゴリー target を 1 つ持つ。カテゴリー targets の並びが、目的から探すの紺の列と目的の行の並びの順になる
 const targetNames = new Set((goalsConf.targets || []).map((t) => t.name));
 (goalsConf.targets || []).forEach((t) => {
-  if (t.group !== "開発" && t.group !== "開発の外") errors.push(`目的.json の対象「${t.name}」の group「${t.group}」が、「開発」と「開発の外」のどちらでもありません。`);
-  if (t.group === "開発" && !T.cats.some((c) => c.name === t.name)) errors.push(`目的.json の開発の対象「${t.name}」が、カテゴリー.json にありません。`);
+  if (t.group !== "開発" && t.group !== "開発の外") errors.push(`目的.json のカテゴリー「${t.name}」の group「${t.group}」が、「開発」と「開発の外」のどちらでもありません。`);
+  if (t.group === "開発" && !T.cats.some((c) => c.name === t.name)) errors.push(`目的.json の開発のカテゴリー「${t.name}」が、カテゴリー.json にありません。`);
 });
 goalsConf.goals.forEach((g) => {
-  if (!g.target) errors.push(`目的.json の目的「${g.name}」が、対象 target を持っていません。`);
-  else if (!targetNames.has(g.target)) errors.push(`目的.json の目的「${g.name}」の対象「${g.target}」が、targets にありません。`);
+  if (!g.target) errors.push(`目的.json の目的「${g.name}」が、カテゴリー target を持っていません。`);
+  else if (!targetNames.has(g.target)) errors.push(`目的.json の目的「${g.name}」のカテゴリー「${g.target}」が、targets にありません。`);
 });
-// サブカテゴリー(stages): 対象の中の目的を、サブカテゴリーの順(AI 開発の土台を整える、作業のたびに使う、仕組みを育てる)に並べて、小見出しを出す
+// サブカテゴリー(stages): カテゴリーの中の目的を、サブカテゴリーの順(AI 開発の土台を整える、作業のたびに使う、仕組みを育てる)に並べて、小見出しを出す
 const stageList = goalsConf.stages || [];
 if (!stageList.length) errors.push("目的.json が、サブカテゴリーの一覧 stages を持っていません。");
 goalsConf.goals.forEach((g) => {
@@ -419,7 +419,7 @@ function publishedGoals() {
   return m ? JSON.parse(m[1]).flatMap((d) => d.goals) : [];
 }
 const subRank = (c) => { const i = vocab.subcategories.findIndex((x) => x.id === c?.subcategory); return i < 0 ? vocab.subcategories.length : i; };
-// 外部ツールは、流れも zip もない 1 件として、対象の中に並べる
+// 外部ツールは、流れも zip もない 1 件として、カテゴリーの中に並べる
 const toolGoal = (x) => {
   const { id, name, line, target, ...c } = x;
   return { id, name, line, label: name, ext: true, c, stage: "", stageLine: "", after: [], steps: [], finals: [], rules: [], set: null, plugins: [], ruleGet: null, left: 0, rulesNote: "" };
@@ -541,7 +541,7 @@ pageDomains.flatMap((d) => d.goals).forEach((g) => {
 PLUGINS.filter((p) => !usedSets.has(p.name)).forEach((p) => warnings.push(`目的のないセット: ${p.name} の「${p.goal}」という目的がない。一覧に、入れる欄が出ない`));
 const nGoals = pageDomains.reduce((a, d) => a + d.goals.filter((g) => !g.ext).length, 0);
 // 画面が使わない、語彙の書き方の説明は埋めない
-const vocabPage = JSON.parse(JSON.stringify(vocab, (k, v) => (["note", "near", "allowedTags", "states"].includes(k) ? undefined : v)));
+const vocabPage = JSON.parse(JSON.stringify(vocab, (k, v) => (["note", "near", "states"].includes(k) ? undefined : v)));
 const embed = (v) => JSON.stringify(v).replace(/</g, "\\u003c");
 
 const htmlList = `<!doctype html>
@@ -706,7 +706,6 @@ h2{margin:0;font-size:20px;line-height:1.4}
 .mark-wait{background:#FFFFFF;color:#9A3412;border-color:currentColor}
 .fl{display:flex;flex-direction:column;gap:12px}
 .fl-row,.fl-chips{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.fl-t{margin-right:4px;font-size:14px;font-weight:700}
 .fl-b,.fl-chip,.fl-clear{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;font:inherit;font-size:14px;color:var(--ink);background:#E9EDF4;border:1px solid transparent;border-radius:10px;cursor:pointer}
 .fl-b:hover,.fl-chip:hover{background:#DFE5EF}
 .fl-b.on{font-weight:700;color:var(--ac);border-color:var(--ac)}
@@ -714,7 +713,7 @@ h2{margin:0;font-size:20px;line-height:1.4}
 .fl-chip{font-size:13px;background:#DCE6FA}
 .fl-clear{color:var(--ac);background:none;text-decoration:underline}
 .fl-panel{padding:16px 20px;background:#F3F4F6;border-radius:14px}
-.fl-body{display:flex;flex-direction:column;gap:16px}
+.fl-body{display:flex;flex-direction:column;gap:16px;max-height:60vh;overflow:auto}
 .fl-set{min-width:0;margin:0;padding:0;border:0}
 .fl-set legend{padding:0;font-size:14px;font-weight:700}
 .fl-g{margin:8px 0 0;font-size:13px;color:var(--sub)}
@@ -728,7 +727,7 @@ h2{margin:0;font-size:20px;line-height:1.4}
 .fl-none ul{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0;padding:0;list-style:none}
 .fl-scrim{position:fixed;inset:0;z-index:44;background:rgba(17,24,39,.6)}
 .fl-panel.sheet{position:fixed;left:0;right:0;bottom:0;z-index:45;display:flex;flex-direction:column;gap:12px;max-height:85dvh;padding:16px;background:#FFFFFF;border-radius:16px 16px 0 0}
-.sheet .fl-body{flex:1;min-height:0;overflow:auto}
+.sheet .fl-body{flex:1;min-height:0;max-height:none}
 .cls{margin:0 32px 28px}
 .cls h3{margin:0 0 8px;font-size:18px;line-height:1.6}
 .cls dl{display:grid;grid-template-columns:148px minmax(0,1fr);gap:8px 16px;margin:0;font-size:14px;line-height:1.7}
@@ -1028,7 +1027,7 @@ ${VIEWER_CSS}
 <div class="wrap">
 <aside class="side">
 <h1>スキルと規約の一覧</h1>
-<nav id="rail" class="lg-rail" aria-label="扱う対象"></nav>
+<nav id="rail" class="lg-rail" aria-label="カテゴリー"></nav>
 <label class="ph-sel" id="ph-wrap" hidden>工程<select id="ph-sel"></select></label>
 </aside>
 <div class="main">
@@ -1038,7 +1037,7 @@ ${VIEWER_CSS}
 <div class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg><label for="q">探す</label><input id="q" type="search" autocomplete="off" placeholder="名前、言語、手法(例: E2E、TypeScript、境界値)"></div>
 <p id="status" role="status" hidden></p>
 </header>
-<section id="filters" class="fl" aria-label="絞り込み"></section>
+<section id="filters" class="fl" aria-label="タグ"></section>
 <div id="domains" class="lg-main"></div>
 <div id="phase-view" hidden>
 <p class="hitline" id="hitline" role="status" hidden></p>
@@ -1206,7 +1205,7 @@ function paintCounts(q) {
 }
 function legend() {
   var key = el("p", "rp-key");
-  [[el("span", "kt kind-rule", "規約"), "守る決まり"], [null, "印なしは、スキル"], [el("span", "mk mark-official", "公式"), "Claude Code の公式のもの"], [el("span", "rp-cat", "UI"), "扱う対象"], [null, "右の絵は、それを使うセットの絵", "k-pic"]].forEach(function (r) {
+  [[el("span", "kt kind-rule", "規約"), "守る決まり"], [null, "印なしは、スキル"], [el("span", "mk mark-official", "公式"), "Claude Code の公式のもの"], [el("span", "rp-cat", "UI"), "カテゴリー"], [null, "右の絵は、それを使うセットの絵", "k-pic"]].forEach(function (r) {
     var s = el("span", r[2]); if (r[0]) s.appendChild(r[0]); s.appendChild(document.createTextNode(r[1])); key.appendChild(s);
   });
   return key;
@@ -1412,7 +1411,7 @@ function goalRow(hit, q) {
   (function (row, btn) { row.addEventListener("click", function (e) { var sl = window.getSelection(); if (e.detail && sl && !sl.isCollapsed && row.contains(sl.anchorNode)) return; lastCard = btn; if (g.ext) openTool(di, gi); else open(di, gi); }); })(b, tx);
   item.appendChild(b); return item;
 }
-// 対象ごとの見出しと、サブカテゴリー(ない対象では小区分)の小見出しと、行
+// カテゴリーごとの見出しと、サブカテゴリー(ないカテゴリーでは小区分)の小見出しと、行
 function goalGroups(root, hits, q, head) {
   D.forEach(function (d, di) {
     var rows = hits.filter(function (h) { return h.g.at[0] === di; });
@@ -1432,7 +1431,7 @@ function goalGroups(root, hits, q, head) {
     root.appendChild(grp);
   });
 }
-// 左の紺の列(対象)と、右の 1 列(対象ごとの物の行)。D の 1 件は 1 つの対象で、物を 1 件も持たない対象は D に入らない。件数は、すべてデータから数える
+// 左の紺の列(カテゴリー)と、右の 1 列(カテゴリーごとの物の行)。D の 1 件は 1 つのカテゴリーで、物を 1 件も持たないカテゴリーは D に入らない。件数は、すべてデータから数える
 function renderGoals(focusT) {
   var s = fltState(), raw = s.q, q = raw.toLowerCase(), chosen = fltChosen(), narrowed = !!raw || chosen.length > 0;
   var root = document.getElementById("domains"), rail = document.getElementById("rail");
@@ -1454,9 +1453,9 @@ function renderGoals(focusT) {
   function option(value, text) { var o = document.createElement("option"); o.value = value; o.textContent = text; return o; }
   rail.appendChild(railItem("すべて", every.length, null));
   var groups = []; D.forEach(function (d) { if (groups.indexOf(d.group) < 0) groups.push(d.group); });
-  // 狭い画面では、ボタンの縦の並びの代わりに、選ぶ欄で対象を選ぶ(ボタンを横に並べて折り返さない)
+  // 狭い画面では、ボタンの縦の並びの代わりに、選ぶ欄でカテゴリーを選ぶ(ボタンを横に並べて折り返さない)
   var selBox = el("label", "lg-sel"), sel2 = document.createElement("select");
-  selBox.appendChild(el("span", null, "扱う対象")); sel2.appendChild(option("", "すべて(" + every.length + ")"));
+  selBox.appendChild(el("span", null, "カテゴリー")); sel2.appendChild(option("", "すべて(" + every.length + ")"));
   groups.forEach(function (gr) {
     rail.appendChild(el("div", "lg-rg", gr));
     var og = document.createElement("optgroup"); og.label = gr;
@@ -1485,7 +1484,7 @@ function renderGoals(focusT) {
   goalGroups(root, found.hits, q, "h2");
   var scope = flt.sub ? "「" + FS.term(V.subcategories, flt.sub).name + "」" : selT === null ? "" : "「" + D[selT].name + "」", num = [sets || !tools ? "セット " + sets + " 件" : "", tools ? "外部ツール " + tools + " 件" : ""].filter(Boolean).join("、");
   var what = [raw ? "「" + raw + "」" : "", chosen.length ? "絞り込みの条件" : ""].filter(Boolean).join("と");
-  st.textContent = !narrowed ? (scope ? scope + ": " + num : num + "。対象を選ぶと、その対象だけになります。")
+  st.textContent = !narrowed ? (scope ? scope + ": " + num : num + "。カテゴリーを選ぶと、そのカテゴリーだけになります。")
     : found.hits.length ? (scope ? scope + "で" : "") + what + "に当たる物: " + num : (scope ? scope + "で" : "") + what + "に当たる物はありません。";
   if (!found.hits.length) root.appendChild(emptyBox(s));
   if (found.unknown.length) {

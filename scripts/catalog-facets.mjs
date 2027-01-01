@@ -4,12 +4,14 @@ import { createRequire } from "node:module";
 const { normalize } = createRequire(import.meta.url)("./facet-search.js");
 
 const STATED = ["languages", "testLevels", "testViews", "methods"];
+// 語の id の配列で書くタグのグループ。セットか外部ツールに付ける項目があるときだけ書く
+const PLAIN = ["topics", "handling", "resourceTypes", "mechanisms", "knowledge"];
 const TEXT = (v) => typeof v === "string" && v.trim() !== "";
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const HTTPS = /^https:\/\/[^\s"'<>]+$/;
 // 手で書くと二重管理になる項目。スクリプトがデータから計算する
 const DERIVED = ["origin", "acquisition", "parts", "skillCount", "ruleCount", "count", "counts", "phases"];
-const FACET_KEYS = ["subcategory", "placement", "kind", "publication", "adoption", "maturity", ...STATED, "targets", "judgement", "tools", "runtimes", "agents", "prerequisites", "relations", "evidence", "aliases", "tags"];
+const FACET_KEYS = ["subcategory", "placement", "kind", "publication", "adoption", "maturity", ...STATED, "targets", "judgement", "tools", "runtimes", "agents", "prerequisites", "relations", "evidence", "aliases", ...PLAIN];
 const TOOL_KEYS = ["id", "name", "line", "target", "origin", "acquisition", "parts", "source", "install", "pinnedVersion", ...FACET_KEYS];
 const SOURCE_KEYS = ["url", "docs", "author", "checkedAt", "observedVersion", "license", "licenseUrl", "licenseChecked"];
 const INSTALL_KEYS = ["checked", "needs", "cautions", "steps", "remove"];
@@ -37,7 +39,7 @@ export function checkVocab(vocab) {
       if (!Array.isArray(x.aliases)) continue;
       if (!TEXT(x.line)) at(`${key} の ${x.id} が、定義 line を持っていません。`);
       // 「不明」のように、複数の軸にあってよい表示名があるので、検索に使う軸だけを比べる
-      if (!["subcategories", ...STATED, "tools"].includes(key)) continue;
+      if (!["subcategories", ...STATED, "tools", "topics"].includes(key)) continue;
       const own = new Set([x.name, ...x.aliases].map(normalize));
       x.aliases.filter((w) => [...normalize(w)].length < 2).forEach((w) => at(`${key} の ${x.id} の別名「${w}」が 1 文字です。`));
       for (const w of own) {
@@ -95,7 +97,7 @@ function checkOne(x, { at, vocab, words, target, external, ids, id, today }) {
   // サブカテゴリーと、決めた番号
   const sub = x.subcategory === undefined ? null : inVocab(vocab.subcategories, x.subcategory, "サブカテゴリー");
   if (Array.isArray(x.subcategory)) at("サブカテゴリーは 1 つだけです。");
-  if (sub && sub.target !== target) at(`サブカテゴリー「${sub.name}」は、対象「${sub.target}」の物です。対象「${target}」には付けられません。`);
+  if (sub && sub.target !== target) at(`サブカテゴリー「${sub.name}」は、カテゴリー「${sub.target}」の物です。カテゴリー「${target}」には付けられません。`);
   if (isTest && listed && !x.subcategory) at("サブカテゴリー subcategory がありません。");
   if (isTest && listed && !(x.placement && TEXT(x.placement.reason))) at("置き場所を決めた番号と理由 placement がありません。");
   if (sub && x.placement && x.placement.rule !== sub.rule) at(`置き場所を決めた番号 ${x.placement.rule} が、サブカテゴリー「${sub.name}」の番号 ${sub.rule} と違います。`);
@@ -111,7 +113,7 @@ function checkOne(x, { at, vocab, words, target, external, ids, id, today }) {
     if (v.state === "known" && !values.length) at(`${name}が known ですが、値がありません。`);
     if (v.state !== "known" && v.values !== undefined) at(`${name}が ${v.state} ですが、値を持っています。`);
     if ((v.state === "known" || v.state === "agnostic") && !TEXT(evidence[k])) at(`${name}が ${v.state} ですが、根拠 evidence.${k} がありません。`);
-    if (isTest && v.state === "not-applicable" && ["testLevels", "testViews", "methods"].includes(k)) at(`${name}は、対象「${target}」では not-applicable にできません。`);
+    if (isTest && v.state === "not-applicable" && ["testLevels", "testViews", "methods"].includes(k)) at(`${name}は、カテゴリー「${target}」では not-applicable にできません。`);
     const idOf = (e) => (k === "languages" ? e.id : e);
     values.forEach((e) => {
       inVocab(k === "targets" ? vocab.targets : k === "agents" ? vocab.agents : axisOf(vocab, k).terms, idOf(e), name);
@@ -126,8 +128,14 @@ function checkOne(x, { at, vocab, words, target, external, ids, id, today }) {
   });
   (x.judgement || []).forEach((v) => inVocab(vocab.judgements, v, "判定の仕方"));
   (x.runtimes || []).forEach((v) => inVocab(vocab.runtimes, v.id, "実行環境"));
-  (x.tools || []).forEach((v) => { inVocab(axisOf(vocab, "tools").terms, v.id, "一緒に使うツール"); if (!termOf(vocab.needs, v.need)) at(`ツール「${v.id}」の need「${v.need}」が、分類.json の needs にありません。`); });
-  (x.tags || []).filter((v) => !(vocab.allowedTags || []).includes(v)).forEach((v) => at(`タグ「${v}」が、分類.json の allowedTags にありません。`));
+  (x.tools || []).forEach((v) => { inVocab(axisOf(vocab, "tools").terms, v.id, "ツール"); if (!termOf(vocab.needs, v.need)) at(`ツール「${v.id}」の need「${v.need}」が、分類.json の needs にありません。`); });
+  PLAIN.filter((k) => x[k] !== undefined).forEach((k) => {
+    const name = axisOf(vocab, k).name, v = x[k];
+    if (!Array.isArray(v) || !v.length) { at(`${name} ${k} が、語の id の配列ではありません。`); return; }
+    v.forEach((id) => inVocab(axisOf(vocab, k).terms, id, name));
+    if (new Set(v).size !== v.length) at(`${name}に、同じ値が 2 つあります。`);
+    if (!TEXT(evidence[k])) at(`${name}の根拠 evidence.${k} がありません。`);
+  });
   Object.keys(evidence).filter((k) => !allowed.includes(k)).forEach((k) => at(`根拠 evidence の「${k}」という項目がありません。`));
   (x.aliases || []).forEach((w) => {
     if ([...normalize(w)].length < 2) at(`別名「${w}」が 1 文字です。`);
@@ -187,7 +195,7 @@ export function checkFacets({ vocab, goals, targets, tools, zipId, derive, previ
   });
   tools.forEach((x) => {
     const at = atTool(x);
-    if (!targets.some((t) => t.name === x.target)) at(`対象 target「${x.target}」が、目的.json の targets にありません。`);
+    if (!targets.some((t) => t.name === x.target)) at(`カテゴリー target「${x.target}」が、目的.json の targets にありません。`);
     checkOne(x, { at, vocab, words, target: x.target, external: true, ids, id: x.id, today });
     const limit = termOf(axisOf(vocab, "maturity").terms, x.maturity)?.recheckDays;
     if (limit && x.source && (Date.parse(today) - Date.parse(x.source.checkedAt)) / 864e5 > limit) warnings.push(`確かめ直しの期限切れ: 外部ツール ${x.id} は、${x.source.checkedAt} に確かめてから ${limit} 日を過ぎています。`);

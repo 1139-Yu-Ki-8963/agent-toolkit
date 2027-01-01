@@ -34,9 +34,10 @@ stops("zip の名前と違う id を止める", null, /zip の名前「ほか」
 stops("分類がないセットを止める", ({ goal }) => { delete goal("e2e-test").facets; }, /分類 facets がありません/);
 stops("言語の欄の欠落を止める", ({ f }) => { delete f("e2e-test").languages; }, /言語 languages がありません/);
 stops("未登録の言語を止める", ({ tool }) => { tool("mutator").languages.values.push({ id: "cobol", support: "primary" }); }, /言語の「cobol」が、分類\.json にありません/);
-stops("言語の欄に書いたツールを止める", ({ tool }) => { tool("mutator").languages.values.push({ id: "vitest", support: "primary" }); }, /言語の「vitest」.*「一緒に使うツール」の語です/);
+stops("言語の欄に書いたツールを止める", ({ tool }) => { tool("mutator").languages.values.push({ id: "vitest", support: "primary" }); }, /言語の「vitest」.*「ツール」の語です/);
 stops("未登録の手法を止める", ({ f }) => { f("test-cases").methods.values.push("monkey"); }, /手法の「monkey」/);
-stops("未登録のタグを止める", ({ f }) => { f("test-cases").tags = ["便利"]; }, /タグ「便利」/);
+stops("未登録の話題を止める", ({ f }) => { f("test-cases").topics = ["benri"]; }, /話題の「benri」が、分類.json にありません/);
+stops("根拠のない話題を止める", ({ f }) => { f("test-cases").topics = ["automation"]; }, /話題の根拠 evidence.topics がありません/);
 stops("知らない項目を止める", ({ f }) => { f("test-cases").lang = "ts"; }, /知らない項目「lang」/);
 stops("目的の知らない項目を止める", ({ goal }) => { goal("test-cases").lang = "ts"; }, /知らない項目「lang」/);
 stops("手で書いた件数を止める", ({ f }) => { f("test-cases").skillCount = 4; }, /スクリプトがデータから計算する/);
@@ -45,9 +46,9 @@ stops("言語非依存と、個別の言語の同時の指定を止める", ({ f
 stops("値のない known を止める", ({ f }) => { f("test-cases").testLevels.values = []; }, /known ですが、値がありません/);
 stops("根拠のない known を止める", ({ f }) => { delete f("test-cases").evidence.methods; }, /根拠 evidence\.methods がありません/);
 stops("根拠のない言語非依存を止める", ({ f }) => { delete f("test-cases").evidence.languages; }, /根拠 evidence\.languages がありません/);
-stops("対象「テスト」で、レベルを対象外にするのを止める", ({ f }) => { f("test-cases").testLevels = { state: "not-applicable" }; }, /not-applicable にできません/);
-stops("対象「テスト」で、サブカテゴリーの欠落を止める", ({ f }) => { delete f("test-cases").subcategory; }, /subcategory がありません/);
-stops("対象と合わないサブカテゴリーを止める", ({ f }) => { f("design-doc-check").subcategory = "test-design"; }, /対象「仕様」には付けられません/);
+stops("カテゴリー「テスト」で、レベルを対象外にするのを止める", ({ f }) => { f("test-cases").testLevels = { state: "not-applicable" }; }, /not-applicable にできません/);
+stops("カテゴリー「テスト」で、サブカテゴリーの欠落を止める", ({ f }) => { delete f("test-cases").subcategory; }, /subcategory がありません/);
+stops("カテゴリーと合わないサブカテゴリーを止める", ({ f }) => { f("design-doc-check").subcategory = "test-design"; }, /カテゴリー「仕様」には付けられません/);
 stops("決めた番号と合わないサブカテゴリーを止める", ({ f }) => { f("test-cases").placement.rule = 4; }, /番号 4 が/);
 stops("境界値なのにブラックボックスがないのを止める", ({ f }) => { f("test-cases").testViews.values = ["white-box"]; }, /「境界値」は、テストの視点「ブラックボックス」を必ず含みます/);
 stops("ミューテーションなのにホワイトボックスがないのを止める", ({ tool }) => { tool("tanstack-oracles").testViews.values = ["black-box"]; }, /「ミューテーション」は、テストの視点「ホワイトボックス」を必ず含みます/);
@@ -119,10 +120,14 @@ test("総合テストと E2E は同じ語にせず、関連する語として出
   assert.match(FS.search(all.find((g) => g.id === "test-cases"), "総合テスト", V).why, /テストレベル: 総合/);
 });
 test("2 字の別名は、ほかの語の途中に当たらない", () => assert.ok(!words("TS").includes("daily-report")));
-test("物を 1 件足すと、対象、絞り込み、検索の件数が 1 ずつ増える", () => {
+test("物を 1 件足すと、カテゴリー、絞り込み、検索の件数が 1 ずつ増える", () => {
   const more = [...all, { ...all.find((g) => g.id === "mutator"), id: "extra", name: "追加の例" }], a = FS.axis(V, "methods");
   const n = (list) => [FS.run(list, { target: "テスト" }, V).hits.length, FS.optionCounts(list, { f: {} }, a, V).mutation, FS.run(list, { q: "ミューテーション" }, V).hits.length];
   assert.deepEqual(n(more), n(all).map((x) => x + 1));
+});
+test("AI slop は、絞り込みでも検索でも見つかる", () => {
+  assert.deepEqual(find({ topics: ["ai-slop"] }).hits, words("AI slop"));
+  assert.ok(find({ topics: ["ai-slop"] }).hits.length);
 });
 test("URL に書いて読むと、同じ条件に戻り、知らない値は捨てる", () => {
   const s = { q: "a b", target: "テスト", sub: "test-design", f: { languages: ["typescript"], methods: ["mutation", "fuzzing"] } };

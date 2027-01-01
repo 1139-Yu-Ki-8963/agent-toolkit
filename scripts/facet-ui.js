@@ -1,6 +1,6 @@
 // 目的: 一覧の「セットから探す」の、絞り込みの欄、行の分類の文字、詳細の「分類」と「出典」の欄を描く。一覧のページの中に、このまま入れる。
-// 計算は facet-search.js が行う。この部品は、ページの D(対象と物)、V(分類の語彙)、ITEM、el、render、renderGoals、selT、mode を使う。
-var FS = FACET_SEARCH, flt = { f: {}, sub: "", open: null, showUnknown: false, bad: [] };
+// 計算は facet-search.js が行う。この部品は、ページの D(カテゴリーと物)、V(分類の語彙)、ITEM、el、render、renderGoals、selT、mode を使う。
+var FS = FACET_SEARCH, flt = { f: {}, sub: "", open: false, showUnknown: false, bad: [] };
 function goalWords(g) { var a = []; names(g).forEach(function (p) { a.push(p[0], p[1]); }); return a; }
 // 計算に渡す 1 件の並び。at は、D の中の場所
 var ALL = [];
@@ -37,16 +37,23 @@ function keepFocus(draw) {
 }
 function fltFirst() { return Array.prototype.filter.call(document.querySelectorAll("#filters .fl-chip, #filters .fl-b"), function (e) { return e.offsetParent !== null; })[0]; }
 function fltClose() {
-  var key = flt.open; if (!key) return false;
-  flt.open = null; renderFilters();
-  var b = document.querySelector('#filters [data-fk="open:' + key + '"]'); if (b) b.focus({ preventScroll: true });
+  if (!flt.open) return false;
+  flt.open = false; renderFilters();
+  var b = document.querySelector('#filters [data-fk="open"]'); if (b) b.focus({ preventScroll: true });
   return true;
+}
+// 付いている物がある語だけを出す。URL で選んだ語は、外せるように、付いている物がなくても出す
+function fltTerms(a) {
+  return a.terms.filter(function (t) {
+    if (t.retired) return false;
+    if ((flt.f[a.key] || []).indexOf(t.id) >= 0) return true;
+    return ALL.some(function (g) { return FS.valuesOf(g, a).some(function (h) { var own = FS.term(a.terms, h); return h === t.id || (own && own.parent === t.id); }); });
+  });
 }
 function fltBox(a, s) {
   var fs = el("fieldset", "fl-set"), n = FS.optionCounts(ALL, s, a, V), group = null, into = null;
   fs.appendChild(el("legend", null, a.name));
-  a.terms.forEach(function (t) {
-    if (t.retired) return;
+  fltTerms(a).forEach(function (t) {
     if (!into || (t.group || "") !== group) {
       group = t.group || ""; into = el("div", "fl-opts");
       if (group) { into.setAttribute("role", "group"); into.setAttribute("aria-label", a.name + ": " + group); fs.appendChild(el("p", "fl-g", group)); }
@@ -62,33 +69,22 @@ function fltBox(a, s) {
 function renderFilters() { keepFocus(drawFilters); }
 function drawFilters() {
   var box = document.getElementById("filters"), s = fltState(), chosen = fltChosen(), narrow = narrowNow();
-  if (narrow ? flt.open && flt.open !== "all" : flt.open === "all") flt.open = null;
   box.textContent = "";
-  var sheet = flt.open === "all";
+  // 広い画面ではボタンの下に開き、狭い画面では下から開く
+  var sheet = flt.open && narrow;
   ["header", "#domains", ".side", "#pickbar"].forEach(function (q) { document.querySelector(q).inert = sheet; });
-  var count = function (axes) { return chosen.filter(function (x) { return axes.indexOf(x.axis) >= 0; }).length; };
-  var button = function (key, label, n) {
-    var b = el("button", "fl-b" + (n ? " on" : ""), label + (n ? "(" + n + ")" : "")); b.type = "button"; b.dataset.fk = "open:" + key;
-    b.setAttribute("aria-expanded", String(flt.open === key)); b.setAttribute("aria-controls", "fl-panel"); b.appendChild(icon("down", 16));
-    b.addEventListener("click", function () { if (flt.open === key) { fltClose(); return; } flt.open = key; renderFilters(); if (key === "all") document.querySelector(".fl-x").focus({ preventScroll: true }); });
-    return b;
-  };
-  var always = V.axes.filter(function (a) { return a.always; }), rest = V.axes.filter(function (a) { return !a.always; }), row = el("div", "fl-row");
-  if (narrow) row.appendChild(button("all", "絞り込み", chosen.length));
-  else {
-    row.appendChild(el("span", "fl-t", "絞り込み"));
-    always.forEach(function (a) { row.appendChild(button(a.key, a.name, count([a]))); });
-    row.appendChild(button("more", "条件を増やす", count(rest)));
-  }
-  box.appendChild(row);
+  var row = el("div", "fl-row"), open = el("button", "fl-b" + (chosen.length ? " on" : ""), "タグ" + (chosen.length ? "(" + chosen.length + ")" : ""));
+  open.type = "button"; open.dataset.fk = "open"; open.setAttribute("aria-expanded", String(flt.open)); open.setAttribute("aria-controls", "fl-panel"); open.appendChild(icon("down", 16));
+  open.addEventListener("click", function () { if (flt.open) { fltClose(); return; } flt.open = true; renderFilters(); if (narrowNow()) document.querySelector(".fl-x").focus({ preventScroll: true }); });
+  row.appendChild(open); box.appendChild(row);
   var panel = el("div", "fl-panel" + (sheet ? " sheet" : "")); panel.id = "fl-panel"; panel.hidden = !flt.open;
   if (flt.open) {
     var body = el("div", "fl-body");
-    (sheet ? V.axes : flt.open === "more" ? rest : always.filter(function (a) { return a.key === flt.open; })).forEach(function (a) { body.appendChild(fltBox(a, s)); });
+    V.axes.filter(function (a) { return fltTerms(a).length; }).forEach(function (a) { body.appendChild(fltBox(a, s)); });
     panel.appendChild(body);
     if (sheet) {
       var x = el("button", "gbtn go fl-x", FS.run(ALL, s, V).hits.length + " 件を見る"); x.type = "button"; x.dataset.fk = "close"; x.addEventListener("click", fltClose);
-      panel.setAttribute("role", "dialog"); panel.setAttribute("aria-modal", "true"); panel.setAttribute("aria-label", "絞り込み"); panel.appendChild(x);
+      panel.setAttribute("role", "dialog"); panel.setAttribute("aria-modal", "true"); panel.setAttribute("aria-label", "タグ"); panel.appendChild(x);
       var sc = el("div", "fl-scrim"); sc.addEventListener("click", fltClose); box.appendChild(sc);
     }
   }
@@ -116,7 +112,7 @@ function emptyBox(s) {
   var copy = function (x) { return { q: "q" in x ? x.q : s.q, target: "target" in x ? x.target : s.target, sub: "sub" in x ? x.sub : s.sub, f: x.f || s.f }; };
   if (s.q) add("探す語「" + s.q + "」", copy({ q: "" }), function () { document.getElementById("q").value = ""; });
   if (s.sub) add("サブカテゴリー「" + FS.term(V.subcategories, s.sub).name + "」", copy({ sub: "" }), function () { flt.sub = ""; });
-  else if (s.target) add("対象「" + s.target + "」", copy({ target: "" }), function () { selT = null; });
+  else if (s.target) add("カテゴリー「" + s.target + "」", copy({ target: "" }), function () { selT = null; });
   fltChosen().forEach(function (x) {
     var f = JSON.parse(JSON.stringify(s.f)); f[x.axis.key] = f[x.axis.key].filter(function (id) { return id !== x.term.id; });
     add(x.axis.name + "「" + x.term.name + "」", copy({ f: f }), function () { fltToggle(x.axis.key, x.term.id, false); });
@@ -176,6 +172,7 @@ function classSection(g, target) {
   });
   if (c.targets && c.targets.values) dlRow(dl, "確かめる物", c.targets.values.map(function (x) { return listName("targets", x); }).join("、"), ev.targets);
   if (c.judgement) dlRow(dl, "判定の仕方", c.judgement.map(function (x) { return listName("judgements", x); }).join("、"));
+  ["topics", "handling", "resourceTypes", "mechanisms", "knowledge"].forEach(function (k) { if (c[k]) dlRow(dl, axisName(k), c[k].map(function (x) { return termName(k, x); }).join("、"), ev[k]); });
   if (c.tools) dlRow(dl, axisName("tools"), c.tools.map(function (x) { return termName("tools", x.id) + "(" + listName("needs", x.need) + (x.range ? "。" + x.range : "") + ")"; }).join("、"), ev.tools);
   if (c.runtimes) dlRow(dl, "実行環境", c.runtimes.map(function (x) { return listName("runtimes", x.id) + (x.range ? " " + x.range : ""); }).join("、"));
   if (c.agents) dlRow(dl, "AI エージェント", c.agents.values ? c.agents.values.map(function (x) { return listName("agents", x); }).join("、") : stateText("agents", c.agents), ev.agents);

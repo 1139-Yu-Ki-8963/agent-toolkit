@@ -12,7 +12,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const script = path.join(root, "scripts/build-skill-catalog.mjs");
 const dataDir = path.join(root, "catalog/データ");
 
-// 目的は、1 列の goals 配列に、対象 target を持つ
+// 目的は、1 列の goals 配列に、カテゴリー target を持つ
 const goalsOf = (j) => j.goals;
 
 function checkWith(edit, file = "スキルの関連.json") {
@@ -214,31 +214,31 @@ test("目的の流れの名前が、folders にも物.json の自作でない物
   assert.match(r.out, /物.json の自作でない物にもありません/);
 });
 
-test("対象 target を持たない目的を止める", () => {
+test("カテゴリー target を持たない目的を止める", () => {
   const r = checkWith((j) => { delete goalsOf(j).find((g) => g.name === "コミットと PR を作る").target; }, "目的.json");
   assert.equal(r.code, 1);
-  assert.match(r.out, /目的「コミットと PR を作る」が、対象 target を持っていません/);
+  assert.match(r.out, /目的「コミットと PR を作る」が、カテゴリー target を持っていません/);
 });
 
-test("targets にない対象を持つ目的を止める", () => {
-  const r = checkWith((j) => { goalsOf(j).find((g) => g.name === "コミットと PR を作る").target = "ない対象"; }, "目的.json");
+test("targets にないカテゴリーを持つ目的を止める", () => {
+  const r = checkWith((j) => { goalsOf(j).find((g) => g.name === "コミットと PR を作る").target = "ないカテゴリー"; }, "目的.json");
   assert.equal(r.code, 1);
-  assert.match(r.out, /対象「ない対象」が、targets にありません/);
+  assert.match(r.out, /カテゴリー「ないカテゴリー」が、targets にありません/);
 });
 
-test("対象の group が「開発」「開発の外」のどちらでもないときは止める", () => {
+test("カテゴリーの group が「開発」「開発の外」のどちらでもないときは止める", () => {
   const r = checkWith((j) => { j.targets[0].group = "その他"; }, "目的.json");
   assert.equal(r.code, 1);
   assert.match(r.out, /group「その他」が、「開発」と「開発の外」のどちらでもありません/);
 });
 
-test("開発の対象の名前が、カテゴリー.json にないときは止める", () => {
+test("開発のカテゴリーの名前が、カテゴリー.json にないときは止める", () => {
   const r = checkWith((j) => { j.targets[0].name = "ない名前"; goalsOf(j).forEach((g) => { if (g.target === "仕様") g.target = "ない名前"; }); }, "目的.json");
   assert.equal(r.code, 1);
-  assert.match(r.out, /開発の対象「ない名前」が、カテゴリー.json にありません/);
+  assert.match(r.out, /開発のカテゴリー「ない名前」が、カテゴリー.json にありません/);
 });
 
-test("目的を 1 件も持たない対象は、止めない", () => {
+test("目的を 1 件も持たないカテゴリーは、止めない", () => {
   const r = checkWith((j) => { j.targets.push({ name: "運用の仮", line: "", group: "開発の外" }); }, "目的.json");
   assert.equal(r.code, 0, r.out);
 });

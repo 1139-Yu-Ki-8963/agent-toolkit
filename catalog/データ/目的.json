@@ -1264,8 +1264,12 @@
           ]
         },
         "evidence": {
-          "agents": "「先に要るもの」の記載"
-        }
+          "agents": "「先に要るもの」の記載",
+          "topics": "reporting-textlint-findings が、AI らしい文を見つける textlint の部品 preset-ai-writing で検査する"
+        },
+        "topics": [
+          "ai-slop"
+        ]
       }
     },
     {

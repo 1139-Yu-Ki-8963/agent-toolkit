@@ -44,7 +44,7 @@ var FACET_SEARCH = (function () {
     return unknown ? "unknown" : "hit";
   }
   // 語の全体が、分類の語の表示名か別名に一致したもの
-  var SEARCH_AXES = ["languages", "testLevels", "testViews", "methods", "tools"];
+  var SEARCH_AXES = ["languages", "testLevels", "testViews", "methods", "tools", "topics"];
   function wordTerms(vocab, n) {
     var out = [], hit = function (t) { return [t.name].concat(t.aliases || []).some(function (w) { return normalize(w) === n; }); };
     SEARCH_AXES.forEach(function (k) { var a = axis(vocab, k); a.terms.forEach(function (t) { if (hit(t)) out.push({ axis: a, term: t }); }); });
@@ -85,7 +85,7 @@ var FACET_SEARCH = (function () {
     });
     return out;
   }
-  // 全件を、検索、対象、サブカテゴリー、絞り込みで分ける。s は { q, target, sub, f }
+  // 全件を、検索、カテゴリー、サブカテゴリー、絞り込みで分ける。s は { q, target, sub, f }
   function run(all, s, vocab) {
     var hits = [], unknown = [];
     all.forEach(function (g) {
