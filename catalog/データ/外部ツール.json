@@ -11,12 +11,12 @@
       "adoption": "adopted",
       "id": "tanstack-oracles",
       "name": "TanStack Oracles",
-      "line": "AI が書いたコードが約束どおりに振る舞うかを、独立したモデルの期待値と比べて確かめるテストフレームワーク。",
+      "line": "AI が仕様から書き起こした単純コードと、実際のコードに同じ操作をさせ、結果の違いから間違いを見つけるテストツール。",
       "target": "テスト",
       "subcategory": "behavior-verification",
       "placement": {
         "rule": 2,
-        "reason": "守る性質と独立したモデルで、製品コードの振る舞いを判定する"
+        "reason": "仕様から書き起こした単純コードを基準に、実際のコードの振る舞いを判定する"
       },
       "maturity": "preview",
       "parts": [
@@ -115,7 +115,7 @@
       "evidence": {
         "maturity": "公式の発表記事の early preview の記載",
         "languages": "公式の README。ほかの言語は、使えるとあるが、名前の記載がない",
-        "testViews": "モデルとの比較は外から見た結果、oracle-gaps は製品コードへの故障の注入(推測。公式に視点の記載は見ていない)",
+        "testViews": "仕様から書き起こした単純コードとの比較は外から見た結果、oracle-gaps は製品コードへの故障の注入(推測。公式に視点の記載は見ていない)",
         "methods": "公式の README と説明のページ",
         "tools": "npm の 0.0.11 の情報。fast-check の最新は 5.0.1 で、対象の範囲の外にある",
         "adoption": "ユーザーの 2027-01-01 の指示"
@@ -149,8 +149,8 @@
             ]
           },
           {
-            "title": "約束を決める",
-            "text": "AI が見つけた動きを見て、正しい動きを人が決めます。AI は、その約束を確かめる検査(オラクル)をプロジェクトに書きます。"
+            "title": "検査を作らせる",
+            "text": "AI が、仕様から書き出したルールで単純コードを作成します。Oracles は、操作を自動で大量に作り、両方のコードに同じ操作をさせて、結果を比べます。違えば、AI が原因を調べて直します。"
           },
           {
             "title": "検査の抜けを調べる",
@@ -173,12 +173,12 @@
       "adoption": "adopted",
       "id": "tla-ts",
       "name": "TLA-ts",
-      "line": "TypeScript か JavaScript のコードを仕様記述言語 TLA+ に変換し、性質に反する手順がないかをモデル検査で調べるツール。",
+      "line": "TypeScript か JavaScript のコードで、起こりうる操作の順番を調べ、守りたい条件が破れる順番を見つけるツール。中では、仕様記述言語 TLA+ に変換して調べる。",
       "target": "テスト",
       "subcategory": "behavior-verification",
       "placement": {
         "rule": 2,
-        "reason": "コードから作った TLA+ のモデルと、守る性質を基準に、振る舞いを判定する"
+        "reason": "守りたい条件を基準に、コードの振る舞いを判定する"
       },
       "maturity": "unknown",
       "parts": [
