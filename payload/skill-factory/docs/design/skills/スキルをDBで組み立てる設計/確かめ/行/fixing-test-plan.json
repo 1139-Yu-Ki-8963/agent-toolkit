@@ -1,0 +1,39 @@
+{
+ "output_step": [
+  {
+   "skill": "fixing-test-plan",
+   "output": "直したテスト計画書",
+   "step_key": "s4-1",
+   "changes_existing": 1
+  }
+ ],
+ "sf_script_free": [
+  {
+   "skill": "fixing-test-plan",
+   "path": "scripts/lib-plan.mjs",
+   "why": "ほかのスクリプトが読む"
+  },
+  {
+   "skill": "fixing-test-plan",
+   "path": "scripts/make-sample.mjs",
+   "why": "見本を作るコマンド"
+  },
+  {
+   "skill": "fixing-test-plan",
+   "path": "scripts/next.mjs",
+   "why": "全体の決まりが使う"
+  },
+  {
+   "skill": "fixing-test-plan",
+   "path": "scripts/fingerprint.mjs",
+   "why": "全体の決まりが使う"
+  }
+ ],
+ "script_many": [
+  {
+   "skill": "fixing-test-plan",
+   "path": "scripts/check-result.mjs",
+   "why": "引数の違い"
+  }
+ ]
+}

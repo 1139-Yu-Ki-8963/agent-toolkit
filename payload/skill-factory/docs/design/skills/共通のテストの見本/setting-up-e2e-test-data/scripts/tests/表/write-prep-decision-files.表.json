@@ -1,0 +1,16 @@
+{"スクリプト": "../../../共通/scripts/shared/書き出す.mjs", "引数": ["決まり/まとめ.sql/write-prep-decision-files.sql", "決定=<入力>", "フォルダ:=<一時>/e2e", "控え:=<一時>/list.json"],
+ "見本": {},
+ "場合": [
+  {"名": "ないファイルを書く", "値": {"中身": {"cases/結合/準備の確かめ.e2e.ts": "// 結合\n", "lib/fixtures.ts": "export const test = 1;\n"}}, "出る": ["\"written\": [", "\"lib/fixtures.ts\""], "書く": {"e2e/lib/fixtures.ts": {"出る": ["export const test = 1;"]}, "list.json": {"出る": ["cases/結合/準備の確かめ.e2e.ts", "lib/fixtures.ts"]}}},
+  {"名": "同じ中身は書かない", "値": {"中身": {"lib/fixtures.ts": "a\n"}}, "ファイル": {"e2e/lib/fixtures.ts": "a\n"}, "出る": ["\"written\": []", "\"同じ\""]},
+  {"名": "前からあり中身が違うファイルは 4 で書かない", "値": {"中身": {"lib/users.mjs": "新\n", "lib/services/orders.ts": "export {};\n"}}, "ファイル": {"e2e/lib/users.mjs": "// 前\n"}, "終了": 4, "出る": ["上書き: lib/users.mjs"], "書く": {"e2e/lib/users.mjs": {"出る": ["// 前"]}, "e2e/lib/services/orders.ts": null}},
+  {"名": "yes で書く", "値": {"中身": {"lib/users.mjs": "新\n"}}, "ファイル": {"e2e/lib/users.mjs": "// 前\n"}, "引数": ["決まり/まとめ.sql/write-prep-decision-files.sql", "決定=<入力>", "フォルダ:=<一時>/e2e", "控え:=<一時>/list.json", "yes:=1"], "書く": {"e2e/lib/users.mjs": {"出る": ["新"], "出ない": ["// 前"]}}},
+  {"名": "この実行で書いたファイルは聞かずに書き直す", "値": {"中身": {"lib/users.mjs": "新\n"}}, "ファイル": {"e2e/lib/users.mjs": "// 前\n", "list.json": ["lib/users.mjs"]}, "書く": {"e2e/lib/users.mjs": {"出る": ["新"]}}},
+  {"名": "harness が書くファイルは 2 で何も書かない", "各": ["e2e.config.ts", "lib/data.ts", "lib/auth.setup.e2e.ts", "lib/準備の確かめ.e2e.ts", "lib/run-e2e.mjs", "package.json", "Cases/x", "LIB/services/x"], "値": {"中身": {"$各": "x\n", "lib/fixtures.ts": "y\n"}}, "終了": 2, "出る": ["setting-up-e2e-test-harness"], "書く": {"e2e/lib/fixtures.ts": null}},
+  {"名": "字でない中身は書けずに 2", "値": {"中身": {"info/準備情報.json": {"a": 1}}}, "終了": 2, "出る": ["を書けない。"]},
+  {"名": "中身が null の決定は何も書かない", "値": {"中身": null}, "出る": ["\"written\": []"]},
+  {"名": "壊れた一覧は 2", "値": {"中身": {"lib/fixtures.ts": "y\n"}}, "ファイル": {"list.json": "{}"}, "終了": 2, "出る": ["配列の JSON でない"], "書く": {"e2e/lib/fixtures.ts": null}},
+  {"名": "読めない決定は 2", "字": "# x\n", "終了": 2, "出る": ["を読めない(", "準備のファイルの中身を決める step からやり直す。"]},
+  {"名": "引数がないと 2", "引数": ["決まり/まとめ.sql/write-prep-decision-files.sql"], "終了": 2, "出る": ["引数の形が違う"]},
+  {"名": "引数が余ると 2", "値": {"中身": {}}, "引数": ["決まり/まとめ.sql/write-prep-decision-files.sql", "決定=<入力>", "フォルダ:=<一時>/e2e", "控え:=<一時>/list.json", "sqlite"], "終了": 2, "出る": ["引数の形が違う"]}
+ ]}

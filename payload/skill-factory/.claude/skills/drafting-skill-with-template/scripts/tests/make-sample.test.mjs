@@ -1,28 +1,23 @@
 #!/usr/bin/env node
-// 目的: make-sample.mjs が、見本のフォルダに 4 つのファイルを書いて終了コード 0 で終わるかと、引数がないときに 2 で終わるかを確かめる。
+// 目的: make-sample.mjs が、登録できたときと、直す空欄があるときの見本を書くことを確かめる
 // 引数: なし
-// 読むもの: なし
+// 読むもの: ../make-sample.mjs、../run-form.mjs、../../samples/
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
-// 終了コード: 0 はすべて合格。0 でないときは不合格がある
+// 終了コード: 0 は全部合格。1 は不合格がある
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'make-sample.mjs');
-const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'make-sample-'));
-const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
-try {
-  const r = run(tmp);
-  assert.equal(r.status, 0, `見本を書けるときは 0(${r.stderr})`);
-  const target = path.join(tmp, 'skills', 'summarizing-logs');
-  for (const f of ['SKILL.md', 'references/全スキル共通の決まり.md', 'scripts/check-final-outputs.mjs', 'scripts/tests/check-final-outputs.test.mjs']) {
-    assert.ok(fs.existsSync(path.join(target, f)), `${f} を書く`);
-  }
-  assert.equal(run().status, 2, '引数がないときは 2');
-  console.log('make-sample.test.mjs: すべて合格');
-} finally {
-  fs.rmSync(tmp, { recursive: true, force: true });
-}
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'draft-sample-test-'));
+process.on('exit', () => fs.rmSync(root, { recursive: true, force: true }));
+test('見本の 2 つのファイルが、samples/ のファイルと同じになる', () => {
+  const r = spawnSync(process.execPath, [path.join(here, '../make-sample.mjs'), root], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  for (const f of ['登録できたとき.txt', '空欄を直すとき.txt']) assert.equal(fs.readFileSync(path.join(root, f), 'utf8'), fs.readFileSync(path.join(here, '../../samples', f), 'utf8'));
+});
+test('引数がなければ止まる', () => { assert.equal(spawnSync(process.execPath, [path.join(here, '../make-sample.mjs')]).status, 2); });

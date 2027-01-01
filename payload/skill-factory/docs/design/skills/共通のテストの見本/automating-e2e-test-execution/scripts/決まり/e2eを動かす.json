@@ -1,0 +1,1796 @@
+{
+ "run-e2e-tests": {
+  "引数": {
+   "位置": [
+    "stage"
+   ],
+   "残り": "extra"
+  },
+  "部分": {
+   "stop": [
+    {
+     "止める": {
+      "終了": 2,
+      "文": "呼び出しの誤り: {{m}}\n理由: テストの実行のスクリプトの呼び出しが誤っているか、読むファイルがない({{m}})。\nユーザーが次にすること: `{{pkgPath}}` の scripts に `test:e2e` があるかと、場所のファイル `{{placePath}}` が元のテストケースの JSON を指すかを確かめてから、もう一度依頼する。"
+     }
+    }
+   ],
+   "run": [
+    {
+     "テストを動かす": {
+      "npm": "{{npmArgs}}",
+      "report": "{{file}}",
+      "ログ": {
+       "道": [
+        "{{LOGS}}",
+        "{{log}}.txt"
+       ]
+      }
+     },
+     "結果": "t"
+    },
+    {
+     "もし": {
+      "値": "{{t.起動できない文}}"
+     },
+     "なら": [
+      {
+       "置く": "m",
+       "値": "npm を起動できない: {{t.起動できない文}}"
+      },
+      {
+       "使う": "stop"
+      }
+     ]
+    },
+    {
+     "もし": {
+      "でない": {
+       "値": "{{t.新しい}}"
+      }
+     },
+     "なら": [
+      {
+       "置く": "m",
+       "値": "report.json が書かれていない: {{file}}"
+      },
+      {
+       "使う": "stop"
+      }
+     ]
+    },
+    {
+     "もし": {
+      "でない": {
+       "値": "{{t.読めた}}"
+      }
+     },
+     "なら": [
+      {
+       "置く": "m",
+       "値": "JSON として読めない: {{file}}"
+      },
+      {
+       "使う": "stop"
+      }
+     ]
+    },
+    {
+     "置く": "rep",
+     "値": "{{t.run}}"
+    }
+   ]
+  },
+  "手順": [
+   {
+    "道を置く": "pkgPath",
+    "値": [
+     "{{cwd}}",
+     "package.json"
+    ]
+   },
+   {
+    "置く": "shownStage",
+    "値": "{{stage}}"
+   },
+   {
+    "もし": {
+     "でない": {
+      "字": "{{stage}}"
+     }
+    },
+    "なら": [
+     {
+      "置く": "shownStage",
+      "値": "<工程>"
+     }
+    ]
+   },
+   {
+    "道を置く": "placePath",
+    "値": [
+     "{{cwd}}",
+     "cases",
+     "{{shownStage}}",
+     "テストケースの場所.json"
+    ]
+   },
+   {
+    "もし": {
+     "どれか": [
+      {
+       "空": "{{stage}}"
+      },
+      {
+       "値": "{{extra.length}}"
+      }
+     ]
+    },
+    "なら": [
+     {
+      "置く": "m",
+      "値": "e2eを動かす.mjs run-e2e-tests <工程>"
+     },
+     {
+      "使う": "stop"
+     }
+    ]
+   },
+   {
+    "呼ぶ": "../../共通/scripts/e2e-layout.mjs",
+    "関数": "e2ePath",
+    "引数": [
+     ".",
+     "cases/<工程>/",
+     {
+      "工程": "{{stage}}"
+     }
+    ],
+    "結果": "casesDir"
+   },
+   {
+    "置き換え": "CASES",
+    "元": "{{casesDir}}",
+    "形": "/$",
+    "先": ""
+   },
+   {
+    "呼ぶ": "../../共通/scripts/e2e-layout.mjs",
+    "関数": "e2ePath",
+    "引数": [
+     ".",
+     "work/results/**"
+    ],
+    "結果": "RESULTS"
+   },
+   {
+    "呼ぶ": "../../共通/scripts/e2e-layout.mjs",
+    "関数": "e2ePath",
+    "引数": [
+     ".",
+     "work/logs/**"
+    ],
+    "結果": "LOGS"
+   },
+   {
+    "呼ぶ": "../../共通/scripts/test-cases.mjs",
+    "関数": "caseJsonPath",
+    "引数": [
+     ".",
+     "{{stage}}"
+    ],
+    "結果": "mdPath",
+    "失敗なら": [
+     {
+      "置く": "m",
+      "値": "{{誤り.message}}"
+     },
+     {
+      "使う": "stop"
+     }
+    ]
+   },
+   {
+    "呼ぶ": "../../共通/scripts/test-cases.mjs",
+    "関数": "loadCaseFile",
+    "引数": [
+     "{{mdPath}}"
+    ],
+    "結果": "loaded"
+   },
+   {
+    "もし": {
+     "値": "{{loaded.errors.length}}"
+    },
+    "なら": [
+     {
+      "置く": "m",
+      "値": "{{mdPath}} がスキーマの形を満たさない({{loaded.errors.0}})"
+     },
+     {
+      "使う": "stop"
+     }
+    ]
+   },
+   {
+    "呼ぶ": "../../共通/scripts/test-cases.mjs",
+    "関数": "rowsOf",
+    "引数": [
+     "{{loaded.obj}}"
+    ],
+    "結果": "caseRows"
+   },
+   {
+    "置く": "mdRows",
+    "値": []
+   },
+   {
+    "ごと": "r",
+    "元": "{{caseRows}}",
+    "手順": [
+     {
+      "呼ぶ": "../../共通/scripts/test-cases.mjs",
+      "関数": "preText",
+      "引数": [
+       "{{r}}"
+      ],
+      "結果": "pre"
+     },
+     {
+      "追加": "mdRows",
+      "値": {
+       "id": "{{r.id}}",
+       "pre": "{{pre}}"
+      }
+     }
+    ]
+   },
+   {
+    "もし": {
+     "でない": {
+      "値": "{{mdRows.length}}"
+     }
+    },
+    "なら": [
+     {
+      "置く": "m",
+      "値": "{{mdPath}} のテストケースが 0 件"
+     },
+     {
+      "使う": "stop"
+     }
+    ]
+   },
+   {
+    "呼ぶ": "../../共通/scripts/test-cases.mjs",
+    "関数": "matchFile",
+    "引数": [
+     ".",
+     "{{stage}}"
+    ],
+    "結果": "matchPath"
+   },
+   {
+    "置く": "match",
+    "値": null
+   },
+   {
+    "もし": {
+     "ある": "{{matchPath}}"
+    },
+    "なら": [
+     {
+      "呼ぶ": "../../共通/scripts/test-cases.mjs",
+      "関数": "readJson",
+      "引数": [
+       "{{matchPath}}"
+      ],
+      "結果": "match",
+      "失敗なら": [
+       {
+        "置く": "m",
+        "値": "JSON として読めない: {{matchPath}}"
+       },
+       {
+        "使う": "stop"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "SQL": "決まり/まとめ.sql/e2eを動かす-plan.sql",
+    "渡す": {
+     "match": "{{match}}",
+     "mdRows": "{{mdRows}}",
+     "stage": "{{stage}}",
+     "results": "{{RESULTS}}",
+     "cases": "{{CASES}}"
+    }
+   },
+   {
+    "もし": {
+     "でない": {
+      "値": "{{runIds.length}}"
+     }
+    },
+    "なら": [
+     {
+      "置く": "m",
+      "値": "{{mdPath}} の行がすべて実行しない行で、実行する行が 0 行"
+     },
+     {
+      "使う": "stop"
+     }
+    ]
+   },
+   {
+    "読む": "pkgText",
+    "パス": "package.json",
+    "失敗なら": [
+     {
+      "置く": "m",
+      "値": "読めない: package.json"
+     },
+     {
+      "使う": "stop"
+     }
+    ]
+   },
+   {
+    "SQL": "決まり/まとめ.sql/e2eを動かす-package.sql",
+    "渡す": {
+     "text": "{{pkgText}}",
+     "want": [
+      "test:e2e"
+     ]
+    }
+   },
+   {
+    "もし": {
+     "値": "{{pkgBad}}"
+    },
+    "なら": [
+     {
+      "置く": "m",
+      "値": "package.json を JSON として読めない"
+     },
+     {
+      "使う": "stop"
+     }
+    ]
+   },
+   {
+    "もし": {
+     "値": "{{pkgMissing}}"
+    },
+    "なら": [
+     {
+      "置く": "m",
+      "値": "package.json の scripts に {{pkgMissing}} がない"
+     },
+     {
+      "使う": "stop"
+     }
+    ]
+   },
+   {
+    "もし": {
+     "ない": "{{CASES}}"
+    },
+    "なら": [
+     {
+      "置く": "m",
+      "値": "{{CASES}}/ がない"
+     },
+     {
+      "使う": "stop"
+     }
+    ]
+   },
+   {
+    "呼ぶ": "../../共通/scripts/test-cases.mjs",
+    "関数": "sortFile",
+    "引数": [
+     ".",
+     "{{stage}}"
+    ],
+    "結果": "sortPath"
+   },
+   {
+    "置く": "except",
+    "値": []
+   },
+   {
+    "もし": {
+     "ある": "{{sortPath}}"
+    },
+    "なら": [
+     {
+      "呼ぶ": "../../共通/scripts/test-cases.mjs",
+      "関数": "sortTable",
+      "引数": [
+       ".",
+       "{{stage}}"
+      ],
+      "結果": "sort",
+      "失敗なら": [
+       {
+        "置く": "m",
+        "値": "{{誤り.message}}"
+       },
+       {
+        "使う": "stop"
+       }
+      ]
+     },
+     {
+      "SQL": "決まり/まとめ.sql/e2eを動かす-sort.sql",
+      "渡す": {
+       "sort": "{{sort}}"
+      }
+     },
+     {
+      "もし": {
+       "値": "{{sortBad}}"
+      },
+      "なら": [
+       {
+        "置く": "m",
+        "値": "{{sortPath}} の行に、欄「ID」か「分類」がない"
+       },
+       {
+        "使う": "stop"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "置く": "runs",
+    "値": []
+   },
+   {
+    "ごと": "one",
+    "元": "{{plan}}",
+    "手順": [
+     {
+      "置く": "file",
+      "値": "{{one.output}}/report.json"
+     },
+     {
+      "置く": "log",
+      "値": "{{one.name}}"
+     },
+     {
+      "置く": "npmArgs",
+      "値": [
+       "run",
+       "test:e2e",
+       "--",
+       {
+        "展開": "{{one.args}}"
+       },
+       "--output",
+       "{{one.output}}"
+      ]
+     },
+     {
+      "使う": "run"
+     },
+     {
+      "フォルダの一覧": "files",
+      "パス": "{{CASES}}",
+      "頭": "{{stage}}-"
+     },
+     {
+      "SQL": "決まり/まとめ.sql/e2eを動かす-check.sql",
+      "渡す": {
+       "rep": "{{rep}}",
+       "one": "{{one}}",
+       "files": "{{files}}",
+       "cases": "{{CASES}}",
+       "stage": "{{stage}}",
+       "ids": "{{ids}}",
+       "notRun": "{{notRun}}"
+      }
+     },
+     {
+      "もし": {
+       "全部": [
+        {
+         "でない": {
+          "値": "{{checked.passed}}"
+         }
+        },
+        {
+         "でない": {
+          "値": "{{checked.failed.length}}"
+         }
+        }
+       ]
+      },
+      "なら": [
+       {
+        "つなぐ": "vText",
+        "元": "{{checked.violations}}",
+        "区切り": "、"
+       },
+       {
+        "置く": "m",
+        "値": "実行 {{one.name}} が落ちたが、落ちたテストの行の ID がない({{vText}})"
+       },
+       {
+        "使う": "stop"
+       }
+      ]
+     },
+     {
+      "追加": "runs",
+      "値": "{{checked}}"
+     }
+    ]
+   },
+   {
+    "SQL": "決まり/まとめ.sql/e2eを動かす-summary.sql",
+    "渡す": {
+     "runs": "{{runs}}",
+     "notRun": "{{notRun}}",
+     "except": "{{except}}"
+    }
+   },
+   {
+    "ごと": "line",
+    "元": "{{lines}}",
+    "手順": [
+     {
+      "出す": "{{line}}"
+     }
+    ]
+   },
+   {
+    "JSONを出す": {
+     "runs": "{{runs}}",
+     "notRun": "{{notRun}}",
+     "remaining": "{{remaining}}"
+    }
+   },
+   {
+    "終わる": "{{code}}"
+   }
+  ]
+ },
+ "repeat-failed-tests": {
+  "引数": {
+   "位置": [
+    "stage"
+   ],
+   "順": {
+    "値": {
+     "--ids": "idText"
+    },
+    "有無": {
+     "--retries": "retries"
+    }
+   }
+  },
+  "部分": {
+   "stop": [
+    {
+     "止める": {
+      "終了": 2,
+      "出す": "呼び出しの誤り: {{m}}",
+      "文": "理由: 続けて実行するスクリプトの呼び出しが誤っているか、読むファイルがない({{m}})。\nユーザーが次にすること: 実行の結果の要約の落ちたテストの ID を確かめてから、もう一度依頼する。"
+     }
+    }
+   ],
+   "run": [
+    {
+     "テストを動かす": {
+      "npm": "{{npmArgs}}",
+      "report": "{{file}}",
+      "ログ": {
+       "道": [
+        "{{LOGS}}",
+        "{{log}}.txt"
+       ]
+      }
+     },
+     "結果": "t"
+    },
+    {
+     "もし": {
+      "値": "{{t.起動できない文}}"
+     },
+     "なら": [
+      {
+       "置く": "m",
+       "値": "npm を起動できない: {{t.起動できない文}}"
+      },
+      {
+       "使う": "stop"
+      }
+     ]
+    },
+    {
+     "もし": {
+      "でない": {
+       "値": "{{t.新しい}}"
+      }
+     },
+     "なら": [
+      {
+       "置く": "m",
+       "値": "report.json が書かれていない: {{file}}"
+      },
+      {
+       "使う": "stop"
+      }
+     ]
+    },
+    {
+     "もし": {
+      "でない": {
+       "値": "{{t.読めた}}"
+      }
+     },
+     "なら": [
+      {
+       "置く": "m",
+       "値": "JSON として読めない: {{file}}"
+      },
+      {
+       "使う": "stop"
+      }
+     ]
+    },
+    {
+     "置く": "rep",
+     "値": "{{t.run}}"
+    }
+   ]
+  },
+  "手順": [
+   {
+    "もし": {
+     "字": "{{知らない}}"
+    },
+    "なら": [
+     {
+      "置く": "m",
+      "値": "知らない引数: {{知らない}}(e2eを動かす.mjs repeat-failed-tests <工程> --ids <ID,ID,...> [--retries])"
+     },
+     {
+      "使う": "stop"
+     }
+    ]
+   },
+   {
+    "区切る": "ids",
+    "元": "{{idText}}",
+    "区切り": ","
+   },
+   {
+    "もし": {
+     "どれか": [
+      {
+       "空": "{{stage}}"
+      },
+      {
+       "合う": [
+        "{{stage}}",
+        "^--"
+       ]
+      },
+      {
+       "でない": {
+        "値": "{{ids.length}}"
+       }
+      }
+     ]
+    },
+    "なら": [
+     {
+      "置く": "m",
+      "値": "e2eを動かす.mjs repeat-failed-tests <工程> --ids <ID,ID,...> [--retries]"
+     },
+     {
+      "使う": "stop"
+     }
+    ]
+   },
+   {
+    "読む": "pkgText",
+    "パス": "package.json",
+    "ないとき": null,
+    "失敗なら": [
+     {
+      "置く": "m",
+      "値": "package.json を読めない"
+     },
+     {
+      "使う": "stop"
+     }
+    ]
+   },
+   {
+    "SQL": "決まり/まとめ.sql/e2eを動かす-package.sql",
+    "渡す": {
+     "text": "{{pkgText}}",
+     "want": [
+      "test:e2e"
+     ]
+    }
+   },
+   {
+    "もし": {
+     "値": "{{pkgBad}}"
+    },
+    "なら": [
+     {
+      "置く": "m",
+      "値": "package.json を読めない"
+     },
+     {
+      "使う": "stop"
+     }
+    ]
+   },
+   {
+    "もし": {
+     "値": "{{pkgMissing}}"
+    },
+    "なら": [
+     {
+      "置く": "m",
+      "値": "package.json の scripts に {{pkgMissing}} がない"
+     },
+     {
+      "使う": "stop"
+     }
+    ]
+   },
+   {
+    "呼ぶ": "../../共通/scripts/e2e-layout.mjs",
+    "関数": "e2ePath",
+    "引数": [
+     ".",
+     "cases/<工程>/",
+     {
+      "工程": "{{stage}}"
+     }
+    ],
+    "結果": "casesDir"
+   },
+   {
+    "置き換え": "CASES",
+    "元": "{{casesDir}}",
+    "形": "/$",
+    "先": ""
+   },
+   {
+    "呼ぶ": "../../共通/scripts/e2e-layout.mjs",
+    "関数": "e2ePath",
+    "引数": [
+     ".",
+     "work/results/**"
+    ],
+    "結果": "RESULTS"
+   },
+   {
+    "呼ぶ": "../../共通/scripts/e2e-layout.mjs",
+    "関数": "e2ePath",
+    "引数": [
+     ".",
+     "work/logs/**"
+    ],
+    "結果": "LOGS"
+   },
+   {
+    "道を置く": "RETRY",
+    "値": [
+     "{{RESULTS}}",
+     "retry"
+    ]
+   },
+   {
+    "置く": "targets",
+    "値": []
+   },
+   {
+    "ごと": "id",
+    "元": "{{ids}}",
+    "手順": [
+     {
+      "呼ぶ": "../../共通/scripts/e2e-layout.mjs",
+      "関数": "e2ePath",
+      "引数": [
+       ".",
+       "cases/<工程>/<工程>-<ID>.e2e.ts",
+       {
+        "工程": "{{stage}}",
+        "ID": "{{id}}"
+       }
+      ],
+      "結果": "testFile"
+     },
+     {
+      "もし": {
+       "ない": "{{testFile}}"
+      },
+      "なら": [
+       {
+        "置く": "m",
+        "値": "テストのファイルがない: {{testFile}}"
+       },
+       {
+        "使う": "stop"
+       }
+      ]
+     },
+     {
+      "追加": "targets",
+      "値": {
+       "id": "{{id}}",
+       "file": "{{testFile}}"
+      }
+     }
+    ]
+   },
+   {
+    "置く": "tests",
+    "値": []
+   },
+   {
+    "ごと": "x",
+    "元": "{{targets}}",
+    "手順": [
+     {
+      "道を置く": "output",
+      "値": [
+       "{{RESULTS}}",
+       "repeat",
+       "{{stage}}-{{x.id}}"
+      ]
+     },
+     {
+      "置く": "file",
+      "値": "{{output}}/report.json"
+     },
+     {
+      "置く": "log",
+      "値": "repeat-{{stage}}-{{x.id}}"
+     },
+     {
+      "置く": "npmArgs",
+      "値": [
+       "run",
+       "test:e2e",
+       "--",
+       "{{x.file}}",
+       "--repeat-each",
+       "5",
+       "--output",
+       "{{output}}"
+      ]
+     },
+     {
+      "使う": "run"
+     },
+     {
+      "SQL": "決まり/まとめ.sql/e2eを動かす-repeat.sql",
+      "渡す": {
+       "rep": "{{rep}}",
+       "x": "{{x}}",
+       "output": "{{output}}",
+       "tests": "{{tests}}"
+      }
+     },
+     {
+      "もし": {
+       "でない": {
+        "値": "{{found}}"
+       }
+      },
+      "なら": [
+       {
+        "置く": "m",
+        "値": "{{output}}/report.json に {{x.file}} のテストがない"
+       },
+       {
+        "使う": "stop"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "置く": "retryOutput",
+    "値": null
+   },
+   {
+    "もし": {
+     "値": "{{retries}}"
+    },
+    "なら": [
+     {
+      "置く": "file",
+      "値": "{{RETRY}}/report.json"
+     },
+     {
+      "置く": "log",
+      "値": "retry"
+     },
+     {
+      "置く": "npmArgs",
+      "値": [
+       "run",
+       "test:e2e",
+       "--",
+       "{{CASES}}/",
+       "--retries",
+       "2",
+       "--output",
+       "{{RETRY}}"
+      ]
+     },
+     {
+      "使う": "run"
+     },
+     {
+      "SQL": "決まり/まとめ.sql/e2eを動かす-retry.sql",
+      "渡す": {
+       "rep": "{{rep}}",
+       "tests": "{{tests}}"
+      }
+     },
+     {
+      "置く": "retryOutput",
+      "値": "{{RETRY}}"
+     }
+    ]
+   },
+   {
+    "SQL": "決まり/まとめ.sql/e2eを動かす-repeat-lines.sql",
+    "渡す": {
+     "tests": "{{tests}}"
+    }
+   },
+   {
+    "ごと": "line",
+    "元": "{{lines}}",
+    "手順": [
+     {
+      "出す": "{{line}}"
+     }
+    ]
+   },
+   {
+    "JSONを出す": {
+     "tests": "{{tests}}",
+     "retryOutput": "{{retryOutput}}"
+    }
+   }
+  ]
+ },
+ "rerun-fixed-tests": {
+  "引数": {
+   "位置": [
+    "stage"
+   ],
+   "順": {
+    "値": {
+     "--outputs": "outputText"
+    },
+    "有無": {
+     "--prep": "prep"
+    }
+   }
+  },
+  "部分": {
+   "stop": [
+    {
+     "置く": "toDo",
+     "値": []
+    },
+    {
+     "もし": {
+      "どれか": [
+       {
+        "値": "{{outputs.length}}"
+       },
+       {
+        "でない": {
+         "値": "{{prep}}"
+        }
+       }
+      ]
+     },
+     "なら": [
+      {
+       "追加": "toDo",
+       "値": "実行の結果の要約の output のパス"
+      }
+     ]
+    },
+    {
+     "もし": {
+      "どれか": [
+       {
+        "値": "{{prep}}"
+       },
+       {
+        "でない": {
+         "値": "{{outputs.length}}"
+        }
+       }
+      ]
+     },
+     "なら": [
+      {
+       "道を置く": "pkgPath",
+       "値": [
+        "{{cwd}}",
+        "package.json"
+       ]
+      },
+      {
+       "道を置く": "authPath",
+       "値": [
+        "{{cwd}}",
+        "lib",
+        "auth.setup.e2e.ts"
+       ]
+      },
+      {
+       "追加": "toDo",
+       "値": "`{{pkgPath}}` の scripts に `e2e` と `prep:check` があるかと、テストデータの計画、場所のファイルが指す元のテストケースの JSON、`{{authPath}}` があるか"
+      }
+     ]
+    },
+    {
+     "つなぐ": "toDoText",
+     "元": "{{toDo}}",
+     "区切り": "と、"
+    },
+    {
+     "止める": {
+      "終了": 2,
+      "出す": "呼び出しの誤り: {{m}}",
+      "文": "理由: 実行し直しのスクリプトの呼び出しが誤っているか、読むファイルがない({{m}})。\nユーザーが次にすること: {{toDoText}}を確かめてから、もう一度依頼する。"
+     }
+    }
+   ],
+   "run": [
+    {
+     "テストを動かす": {
+      "npm": "{{npmArgs}}",
+      "report": "{{file}}",
+      "ログ": {
+       "道": [
+        "{{LOGS}}",
+        "{{log}}.txt"
+       ]
+      }
+     },
+     "結果": "t"
+    },
+    {
+     "もし": {
+      "値": "{{t.起動できない文}}"
+     },
+     "なら": [
+      {
+       "置く": "m",
+       "値": "npm を起動できない: {{t.起動できない文}}"
+      },
+      {
+       "使う": "stop"
+      }
+     ]
+    },
+    {
+     "もし": {
+      "でない": {
+       "値": "{{t.新しい}}"
+      }
+     },
+     "なら": [
+      {
+       "置く": "m",
+       "値": "report.json が書かれていない: {{file}}"
+      },
+      {
+       "使う": "stop"
+      }
+     ]
+    },
+    {
+     "もし": {
+      "でない": {
+       "値": "{{t.読めた}}"
+      }
+     },
+     "なら": [
+      {
+       "置く": "m",
+       "値": "JSON として読めない: {{file}}"
+      },
+      {
+       "使う": "stop"
+      }
+     ]
+    },
+    {
+     "置く": "rep",
+     "値": "{{t.run}}"
+    }
+   ]
+  },
+  "手順": [
+   {
+    "置く": "outputs",
+    "値": []
+   },
+   {
+    "区切る": "outputs",
+    "元": "{{outputText}}",
+    "区切り": ",",
+    "末尾を除く": "/+$"
+   },
+   {
+    "もし": {
+     "字": "{{知らない}}"
+    },
+    "なら": [
+     {
+      "置く": "m",
+      "値": "知らない引数: {{知らない}}(e2eを動かす.mjs rerun-fixed-tests <工程> [--outputs <output,output,...>] [--prep](--outputs と --prep の少なくとも 1 つを付ける))"
+     },
+     {
+      "使う": "stop"
+     }
+    ]
+   },
+   {
+    "もし": {
+     "どれか": [
+      {
+       "空": "{{stage}}"
+      },
+      {
+       "合う": [
+        "{{stage}}",
+        "^--"
+       ]
+      },
+      {
+       "全部": [
+        {
+         "でない": {
+          "値": "{{outputs.length}}"
+         }
+        },
+        {
+         "でない": {
+          "値": "{{prep}}"
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "なら": [
+     {
+      "置く": "m",
+      "値": "e2eを動かす.mjs rerun-fixed-tests <工程> [--outputs <output,output,...>] [--prep](--outputs と --prep の少なくとも 1 つを付ける)"
+     },
+     {
+      "使う": "stop"
+     }
+    ]
+   },
+   {
+    "読む": "pkgText",
+    "パス": "package.json",
+    "失敗なら": [
+     {
+      "置く": "m",
+      "値": "読めない: package.json"
+     },
+     {
+      "使う": "stop"
+     }
+    ]
+   },
+   {
+    "置く": "want",
+    "値": [
+     "test:e2e"
+    ]
+   },
+   {
+    "もし": {
+     "値": "{{prep}}"
+    },
+    "なら": [
+     {
+      "置く": "want",
+      "値": [
+       "test:e2e",
+       "e2e",
+       "prep:check"
+      ]
+     }
+    ]
+   },
+   {
+    "SQL": "決まり/まとめ.sql/e2eを動かす-package.sql",
+    "渡す": {
+     "text": "{{pkgText}}",
+     "want": "{{want}}"
+    }
+   },
+   {
+    "もし": {
+     "値": "{{pkgBad}}"
+    },
+    "なら": [
+     {
+      "置く": "m",
+      "値": "package.json を JSON として読めない"
+     },
+     {
+      "使う": "stop"
+     }
+    ]
+   },
+   {
+    "もし": {
+     "値": "{{pkgMissing}}"
+    },
+    "なら": [
+     {
+      "置く": "m",
+      "値": "package.json の scripts に {{pkgMissing}} がない"
+     },
+     {
+      "使う": "stop"
+     }
+    ]
+   },
+   {
+    "呼ぶ": "../../共通/scripts/e2e-layout.mjs",
+    "関数": "e2ePath",
+    "引数": [
+     ".",
+     "cases/<工程>/",
+     {
+      "工程": "{{stage}}"
+     }
+    ],
+    "結果": "casesDir"
+   },
+   {
+    "置き換え": "CASES",
+    "元": "{{casesDir}}",
+    "形": "/$",
+    "先": ""
+   },
+   {
+    "呼ぶ": "../../共通/scripts/e2e-layout.mjs",
+    "関数": "e2ePath",
+    "引数": [
+     ".",
+     "work/results/**"
+    ],
+    "結果": "RESULTS"
+   },
+   {
+    "呼ぶ": "../../共通/scripts/e2e-layout.mjs",
+    "関数": "e2ePath",
+    "引数": [
+     ".",
+     "work/logs/**"
+    ],
+    "結果": "LOGS"
+   },
+   {
+    "ごと": "o",
+    "元": "{{outputs}}",
+    "手順": [
+     {
+      "SQL": "決まり/まとめ.sql/e2eを動かす-output.sql",
+      "渡す": {
+       "o": "{{o}}",
+       "results": "{{RESULTS}}"
+      }
+     },
+     {
+      "もし": {
+       "値": "{{outputBad}}"
+      },
+      "なら": [
+       {
+        "置く": "m",
+        "値": "output が work/results/ の下のパスでない: {{o}}"
+       },
+       {
+        "使う": "stop"
+       }
+      ]
+     },
+     {
+      "もし": {
+       "ない": "{{o}}/report.json"
+      },
+      "なら": [
+       {
+        "置く": "m",
+        "値": "落ちたテストを選ぶ report.json がない: {{o}}/report.json"
+       },
+       {
+        "使う": "stop"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "呼ぶ": "../../共通/scripts/e2e-layout.mjs",
+    "関数": "e2ePath",
+    "引数": [
+     ".",
+     "lib/auth.setup.e2e.ts"
+    ],
+    "結果": "AUTH_SETUP"
+   },
+   {
+    "道を置く": "SETUP_REPORT",
+    "値": [
+     "{{RESULTS}}",
+     "setup",
+     "report.json"
+    ]
+   },
+   {
+    "道を置く": "PREP_REPORT",
+    "値": [
+     "{{RESULTS}}",
+     "prep",
+     "report.json"
+    ]
+   },
+   {
+    "呼ぶ": "../../共通/scripts/test-cases.mjs",
+    "関数": "planFile",
+    "引数": [
+     ".",
+     "{{stage}}"
+    ],
+    "結果": "planPath"
+   },
+   {
+    "呼ぶ": "../../共通/scripts/test-cases.mjs",
+    "関数": "placeFile",
+    "引数": [
+     ".",
+     "{{stage}}"
+    ],
+    "結果": "PLACE"
+   },
+   {
+    "置く": "mdPath",
+    "値": "{{PLACE}}"
+   },
+   {
+    "呼ぶ": "../../共通/scripts/test-cases.mjs",
+    "関数": "caseJsonPath",
+    "引数": [
+     ".",
+     "{{stage}}"
+    ],
+    "結果": "mdPath",
+    "なかったことにする": true
+   },
+   {
+    "もし": {
+     "値": "{{prep}}"
+    },
+    "なら": [
+     {
+      "ごと": "f",
+      "元": [
+       "{{planPath}}",
+       "{{mdPath}}",
+       "{{AUTH_SETUP}}"
+      ],
+      "手順": [
+       {
+        "もし": {
+         "ない": "{{f}}"
+        },
+        "なら": [
+         {
+          "置く": "m",
+          "値": "読むファイルがない: {{f}}"
+         },
+         {
+          "使う": "stop"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "呼ぶ": "../../共通/scripts/test-cases.mjs",
+    "関数": "sortFile",
+    "引数": [
+     ".",
+     "{{stage}}"
+    ],
+    "結果": "sortPath"
+   },
+   {
+    "置く": "except",
+    "値": []
+   },
+   {
+    "呼ぶ": "../../共通/scripts/test-cases.mjs",
+    "関数": "sortTable",
+    "引数": [
+     ".",
+     "{{stage}}"
+    ],
+    "結果": "sort",
+    "失敗なら": [
+     {
+      "置く": "m",
+      "値": "{{誤り.message}}"
+     },
+     {
+      "使う": "stop"
+     }
+    ]
+   },
+   {
+    "SQL": "決まり/まとめ.sql/e2eを動かす-sort.sql",
+    "渡す": {
+     "sort": "{{sort}}"
+    }
+   },
+   {
+    "もし": {
+     "値": "{{sortBad}}"
+    },
+    "なら": [
+     {
+      "置く": "m",
+      "値": "{{sortPath}} の行に、欄「ID」か「分類」がない"
+     },
+     {
+      "使う": "stop"
+     }
+    ]
+   },
+   {
+    "置く": "prepResult",
+    "値": null
+   },
+   {
+    "もし": {
+     "値": "{{prep}}"
+    },
+    "なら": [
+     {
+      "置く": "file",
+      "値": "{{SETUP_REPORT}}"
+     },
+     {
+      "置く": "log",
+      "値": "rerun-setup"
+     },
+     {
+      "道を置く": "setupOut",
+      "値": [
+       "{{RESULTS}}",
+       "setup"
+      ]
+     },
+     {
+      "置く": "npmArgs",
+      "値": [
+       "run",
+       "e2e",
+       "--",
+       "run",
+       "{{AUTH_SETUP}}",
+       "--output",
+       "{{setupOut}}"
+      ]
+     },
+     {
+      "使う": "run"
+     },
+     {
+      "SQL": "決まり/まとめ.sql/e2eを動かす-report.sql",
+      "渡す": {
+       "file": "{{file}}",
+       "rep": "{{rep}}",
+       "except": [],
+       "pre": ""
+      }
+     },
+     {
+      "置く": "setupViolations",
+      "値": "{{violations}}"
+     },
+     {
+      "呼ぶ": "../../共通/scripts/test-cases.mjs",
+      "関数": "planTable",
+      "引数": [
+       ".",
+       "{{stage}}"
+      ],
+      "結果": "planT",
+      "失敗なら": [
+       {
+        "置く": "m",
+        "値": "{{誤り.message}}"
+       },
+       {
+        "使う": "stop"
+       }
+      ]
+     },
+     {
+      "呼ぶ": "../../共通/scripts/test-cases.mjs",
+      "関数": "loadCaseFile",
+      "引数": [
+       "{{mdPath}}"
+      ],
+      "結果": "loaded"
+     },
+     {
+      "もし": {
+       "値": "{{loaded.errors.length}}"
+      },
+      "なら": [
+       {
+        "置く": "m",
+        "値": "{{mdPath}} がスキーマの形を満たさない({{loaded.errors.0}})"
+       },
+       {
+        "使う": "stop"
+       }
+      ]
+     },
+     {
+      "呼ぶ": "../../共通/scripts/test-cases.mjs",
+      "関数": "caseTable",
+      "引数": [
+       "{{loaded.obj}}"
+      ],
+      "結果": "caseT"
+     },
+     {
+      "置く": "file",
+      "値": "{{PREP_REPORT}}"
+     },
+     {
+      "置く": "log",
+      "値": "rerun-prep"
+     },
+     {
+      "置く": "npmArgs",
+      "値": [
+       "run",
+       "prep:check",
+       "--",
+       "lib/",
+       "cases/{{stage}}/"
+      ]
+     },
+     {
+      "使う": "run"
+     },
+     {
+      "SQL": "決まり/まとめ.sql/e2eを動かす-report.sql",
+      "渡す": {
+       "file": "{{file}}",
+       "rep": "{{rep}}",
+       "except": [],
+       "pre": ""
+      }
+     },
+     {
+      "SQL": "決まり/まとめ.sql/e2eを動かす-prep.sql",
+      "渡す": {
+       "plan": "{{planT}}",
+       "planPath": "{{planPath}}",
+       "caseRows": "{{caseT.rows}}",
+       "rep": "{{rep}}",
+       "stage": "{{stage}}",
+       "setup": "{{setupViolations}}",
+       "prep": "{{violations}}"
+      }
+     }
+    ]
+   },
+   {
+    "置く": "runs",
+    "値": []
+   },
+   {
+    "ごと": "output",
+    "元": "{{outputs}}",
+    "手順": [
+     {
+      "SQL": "決まり/まとめ.sql/e2eを動かす-name.sql",
+      "渡す": {
+       "o": "{{output}}",
+       "results": "{{RESULTS}}"
+      }
+     },
+     {
+      "読む": "oldText",
+      "パス": "{{output}}/report.json",
+      "失敗なら": [
+       {
+        "置く": "m",
+        "値": "読めない: {{output}}/report.json"
+       },
+       {
+        "使う": "stop"
+       }
+      ]
+     },
+     {
+      "SQL": "決まり/まとめ.sql/e2eを動かす-old.sql",
+      "渡す": {
+       "text": "{{oldText}}",
+       "except": "{{except}}",
+       "pre": "{{CASES}}/{{stage}}-"
+      }
+     },
+     {
+      "もし": {
+       "値": "{{oldBad}}"
+      },
+      "なら": [
+       {
+        "置く": "m",
+        "値": "JSON として読めない: {{output}}/report.json"
+       },
+       {
+        "使う": "stop"
+       }
+      ]
+     },
+     {
+      "もし": {
+       "値": "{{skip}}"
+      },
+      "なら": [
+       {
+        "追加": "runs",
+        "値": {
+         "name": "rerun-{{name}}",
+         "output": "{{output}}",
+         "passed": true,
+         "skipped": true,
+         "failedIds": [],
+         "violations": []
+        }
+       }
+      ],
+      "ほか": [
+       {
+        "置く": "file",
+        "値": "{{output}}/report.json"
+       },
+       {
+        "置く": "log",
+        "値": "rerun-{{name}}"
+       },
+       {
+        "置く": "npmArgs",
+        "値": [
+         "run",
+         "test:e2e",
+         "--",
+         "--last-failed",
+         "--output",
+         "{{output}}"
+        ]
+       },
+       {
+        "使う": "run"
+       },
+       {
+        "SQL": "決まり/まとめ.sql/e2eを動かす-report.sql",
+        "渡す": {
+         "file": "{{file}}",
+         "rep": "{{rep}}",
+         "except": "{{except}}",
+         "pre": "{{CASES}}/{{stage}}-"
+        }
+       },
+       {
+        "もし": {
+         "全部": [
+          {
+           "値": "{{violations.length}}"
+          },
+          {
+           "でない": {
+            "値": "{{failedIds.length}}"
+           }
+          }
+         ]
+        },
+        "なら": [
+         {
+          "つなぐ": "vText",
+          "元": "{{violations}}",
+          "区切り": "、"
+         },
+         {
+          "置く": "m",
+          "値": "実行し直し {{output}} が落ちたが、落ちたテストの行の ID がない({{vText}})"
+         },
+         {
+          "使う": "stop"
+         }
+        ]
+       },
+       {
+        "SQL": "決まり/まとめ.sql/e2eを動かす-passed.sql",
+        "渡す": {
+         "violations": "{{violations}}"
+        }
+       },
+       {
+        "追加": "runs",
+        "値": {
+         "name": "rerun-{{name}}",
+         "output": "{{output}}",
+         "passed": "{{passed}}",
+         "failedIds": "{{failedIds}}",
+         "violations": "{{violations}}"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "SQL": "決まり/まとめ.sql/e2eを動かす-rerun-lines.sql",
+    "渡す": {
+     "prep": "{{prepResult}}",
+     "runs": "{{runs}}"
+    }
+   },
+   {
+    "ごと": "line",
+    "元": "{{lines}}",
+    "手順": [
+     {
+      "出す": "{{line}}"
+     }
+    ]
+   },
+   {
+    "JSONを出す": {
+     "prep": "{{prepResult}}",
+     "outputs": "{{runs}}"
+    }
+   },
+   {
+    "終わる": "{{code}}"
+   }
+  ]
+ }
+}

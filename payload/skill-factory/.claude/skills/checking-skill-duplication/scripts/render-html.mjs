@@ -1,12 +1,17 @@
 #!/usr/bin/env node
+// 目的: 結果の JSON から報告の HTML を書き、重複の検査の合否の文を出す
+// 引数: <結果の JSON のパス>
+// 読むもの: 結果の JSON、assets/ の skill-output.css と skill-output-theme.js
+// 書くもの: 結果の JSON が持つパスの報告の HTML
+// 終了コード: 0 は書いた。2 は中止(引数の誤りか、読めないか、同じ名前のファイルがあるか、書けない)
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path"; import { fileURLToPath } from "node:url";
 const SO_CSS = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "assets", "skill-output.css"), "utf8"); const SO_JS = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "assets", "skill-output-theme.js"), "utf8"); const P = process.argv.slice(2);
-if (P.length !== 1 || !existsSync(P[0])) { console.error("使い方: node render-html.mjs <結果の JSON のパス>"); process.exit(2); }
+if (P.length !== 1 || !existsSync(P[0])) { console.error("理由: 引数の数が違うか、渡したパスにファイルがない。渡し方: node scripts/render-html.mjs <結果の JSON のパス>\nユーザーが次にすること: 依頼のパスを確かめてから、もう一度実行する。"); process.exit(2); }
 let S;
-try { S = JSON.parse(readFileSync(P[0], "utf8")); if (!S.verdict || !Array.isArray(S.findings) || !Array.isArray(S.checks) || !S.judged || !S.report || !S.report.path || !/^\d{12}$/.test(S.stamp || "")) throw new Error("verdict、findings、checks、judged、report、stamp を持たない"); } catch (e) { console.error(`結果の JSON を読めない: ${e.message}`); process.exit(2); }
+try { S = JSON.parse(readFileSync(P[0], "utf8")); if (!S.verdict || !Array.isArray(S.findings) || !Array.isArray(S.checks) || !S.judged || !S.report || !S.report.path || !/^\d{12}$/.test(S.stamp || "")) throw new Error("verdict、findings、checks、judged、report、stamp を持たない"); } catch (e) { console.error(`理由: 結果の JSON を読めない: ${e.message}。\nユーザーが次にすること: もう一度実行する。`); process.exit(2); }
 const file = S.report.path;
-if (existsSync(file)) { console.error(`同じ名前のファイルがある: ${file}`); process.exit(2); }
+if (existsSync(file)) { console.error(`理由: 同じ名前のファイルがある: ${file}。\nユーザーが次にすること: 1 分待ってから、もう一度実行する。`); process.exit(2); }
 const e = v => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"), cl = { 合格: "pass", 不合格: "fail", 調べきれなかった: "warn" };
 // 値がないときは「なし」と出す。フォルダ付きの場所は、本文にはファイルの名前だけを出し、全文は「詳しい記録」に集める
 const nz = v => (v === undefined || v === null || v === "" ? "なし" : e(v)), base = v => String(v ?? "").replace(/^.*\//, ""), pth = v => nz(base(v)), places = new Set();
@@ -42,6 +47,6 @@ ${sec("スキルどうしの重なりの候補と判定", skills + "\n")}
 <details class="more"><summary>詳しい記録</summary><ul class="files">${[...places].map(x => `<li><code class="so-code">${e(x)}</code></li>`).join("")}</ul></details></section>
 </main></body></html>
 `;
-try { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, html); } catch (err) { console.error(`報告の HTML を書けない: ${err.message}`); process.exit(2); }
-console.log(file.split("\\").join("/"));
+try { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, html); } catch (err) { console.error(`理由: 報告の HTML を書けない: ${err.message}。\nユーザーが次にすること: 報告の出力先のフォルダに書けるかを確かめてから、もう一度実行する。`); process.exit(2); }
+console.log(S.shown ?? file.split("\\").join("/"));
 process.exitCode = 0;

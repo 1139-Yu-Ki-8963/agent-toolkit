@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{目的}}の案内</title>
+<style>
+{{CSS}}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--so-bg);color:var(--so-fg);font-family:var(--so-font);font-size:var(--so-text-body);line-height:var(--so-leading-body);overflow-wrap:anywhere}
+main{max-width:880px;margin:0 auto;padding:var(--so-space-3xl) var(--so-space-lg)}
+h1{margin:0 0 var(--so-space-sm);font-size:var(--so-text-h1);line-height:var(--so-leading-h1)}
+h2{margin:var(--so-space-3xl) 0 var(--so-space-md);font-size:var(--so-text-h2);line-height:var(--so-leading-h2)}
+h3{margin:0;font-size:var(--so-text-h3);line-height:var(--so-leading-h3)}
+p{margin:var(--so-space-xs) 0}
+.zip,.name{color:var(--so-sub);font-family:var(--so-mono);font-size:var(--so-text-caption)}
+ol,ul{margin:0;padding:0;list-style:none}
+.skill{display:flex;gap:var(--so-space-lg);margin-bottom:var(--so-space-md);padding:var(--so-space-lg);background:var(--so-surface);border:1px solid var(--so-line-row);border-radius:var(--so-radius-md)}
+.no{flex:none;color:var(--so-accent);font-size:var(--so-text-h2);font-weight:var(--so-weight-h2)}
+.body{min-width:0}
+.marks{display:flex;flex-wrap:wrap;gap:var(--so-space-sm);margin-top:var(--so-space-sm)}
+.marks li{padding:var(--so-space-2xs) var(--so-space-md);border-radius:var(--so-radius-full);font-size:var(--so-text-caption);background:var(--so-th);color:var(--so-sub)}
+.marks .ok{background:var(--so-ok-bg);color:var(--so-ok)}
+</style>
+</head>
+<body>
+<main>
+<p class="zip">{{zip}}.zip</p>
+<h1>{{目的}}</h1>
+<p>この zip には、スキルが {{本数}} 本入っています。</p>
+<h2>使う順</h2>
+<ol>
+{{流れ}}
+</ol>
+{{依存}}
+</main>
+</body>
+</html>

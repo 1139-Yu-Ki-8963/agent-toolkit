@@ -14,7 +14,7 @@ body{background:var(--so-bg);color:var(--so-fg);overflow-wrap:anywhere}
 .mark.off>button{color:var(--so-sub)}
 .mark svg{width:76px;height:76px;fill:none;stroke:var(--so-surface);stroke-width:1.5}
 .mark svg circle:first-child{fill:var(--so-accent);stroke:var(--so-accent);stroke-width:2}
-.mark svg text{fill:var(--so-surface);stroke:none;font-family:var(--so-mono);font-size:var(--so-text-caption);font-weight:var(--so-weight-h2);letter-spacing:1px}
+.mark svg text{fill:var(--so-surface);stroke-width:0;font-family:var(--so-mono);font-size:var(--so-text-caption);font-weight:var(--so-weight-h2);letter-spacing:1px}
 .mark.off svg{stroke:var(--so-sub)}
 .mark.off svg circle{stroke:var(--so-line);stroke-dasharray:4 4}
 .mark.off svg circle:first-child{fill:var(--so-surface);stroke:var(--so-line);stroke-dasharray:5 5}

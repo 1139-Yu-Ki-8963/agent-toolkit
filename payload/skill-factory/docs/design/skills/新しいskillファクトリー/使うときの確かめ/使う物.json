@@ -1,0 +1,70 @@
+{
+  "組": {
+    "check-judgement": [
+      "確かめる.mjs",
+      "判定.sql"
+    ],
+    "check-tools": [
+      "確かめる.mjs",
+      "道具の版.sql"
+    ],
+    "check-final-outputs": [
+      "確かめる.mjs",
+      "最終出力.sql"
+    ],
+    "check-file-exists": [
+      "確かめる.mjs",
+      "ファイルがある.sql"
+    ],
+    "check-shape": [
+      "確かめる.mjs"
+    ],
+    "check-links": [
+      "確かめる.mjs",
+      "つながり.sql"
+    ],
+    "load-ajv": [
+      "確かめる.mjs"
+    ],
+    "check-photo-judgement": [
+      "確かめる.mjs",
+      "写真の判定.sql"
+    ],
+    "check-sort-record-json": [
+      "確かめる.mjs",
+      "仕分け.sql"
+    ],
+    "check-test-cases-json": [
+      "確かめる.mjs",
+      "テストケース.sql"
+    ],
+    "check-scenarios-json": [
+      "確かめる.mjs",
+      "シナリオ.sql"
+    ],
+    "verify-data": [
+      "確かめる.mjs",
+      "引用.sql"
+    ],
+    "test-cases": [
+      "確かめる.mjs",
+      "記録.sql"
+    ],
+    "check-preparation-draft": [
+      "確かめる.mjs",
+      "下書き.sql"
+    ]
+  },
+  "スキル": {},
+  "部品": {
+    "check-test-cases-json.js": [],
+    "check-sort-record-json.mjs": [],
+    "check-photo-judgement.mjs": [],
+    "check-scenarios-json.js": [],
+    "check-preparation-draft.mjs": [],
+    "checked-json.js": [],
+    "verify-data.js": [],
+    "check-prep-passwords.mjs": [],
+    "test-cases.mjs": []
+  }
+}

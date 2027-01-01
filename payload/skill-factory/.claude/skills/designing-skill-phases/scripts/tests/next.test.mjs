@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: next.mjs の step の定義が流れ.md の step とそろい、行き先が流れ.md か SKILL.md の step を指すことと、偽のスクリプトを持つ一時のスキルのフォルダで、終了コードで行き先を分けて SKILL.md の step で止まること、値を次の step に渡すこと、書く一覧を値にして、ファイルを書くツールで書く SKILL.md の step 9-2 で止まること、上書きの値で --overwrite を付けること、中止の 2 行を写すこと、呼び出しの誤りと足りない値で終了コード 2 になることを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上の next.mjs、2 つ上の SKILL.md と assets/手順の進め方/流れ.md、references/ の形のファイル、ajv-skip.mjs が読む Ajv 一式
+// 読むもの: 1 つ上の next.mjs、2 つ上の SKILL.md と assets/手順の進め方/流れ.md、references/ の形のファイルと、共通の 確かめる.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
@@ -11,7 +11,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
 import { STEPS } from '../next.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -62,7 +61,7 @@ test('step の定義の行き先は、すべて流れ.md の step か SKILL.md �
   }
 });
 
-test('8-3 は返り値の 2 つのファイルと写す値の一覧を渡し、終了コード 1 の標準出力を指摘の和集合にして 8-4 で止まる', { skip: AJV_SKIP }, () => {
+test('8-3 は返り値の 2 つのファイルと写す値の一覧を渡し、終了コード 1 の標準出力を指摘の和集合にして 8-4 で止まる', () => {
   const c = setup({ 'make-union.mjs': [{ code: 1, stdout: '| 値の番号 | 足りない記述 |\n|---|---|\n| 3 | 目的が章 1 にない |\n' }] });
   const r = run(c, '8-3', ...SET('いいえ'));
   assert.equal(r.status, 0, r.stderr);
@@ -71,14 +70,14 @@ test('8-3 は返り値の 2 つのファイルと写す値の一覧を渡し、�
   assert.match(values(c)['指摘の和集合'], /\| 3 \| 目的が章 1 にない \|/);
 });
 
-test('8-3 は終了コード 0 で「指摘なし」を指摘の和集合にして 8-4 で止まる', { skip: AJV_SKIP }, () => {
+test('8-3 は終了コード 0 で「指摘なし」を指摘の和集合にして 8-4 で止まる', () => {
   const c = setup({ 'make-union.mjs': [{ code: 0, stdout: '指摘なし\n' }] });
   const r = run(c, '8-3', ...SET('いいえ'));
   assert.equal(outOf(r)['次の step'], '8-4');
   assert.equal(values(c)['指摘の和集合'], '指摘なし');
 });
 
-test('8-3 は終了コード 5 で、標準エラーの理由の行を返り値の外れの行にして 8-2 で止まり、次に通ったときにその値を捨てる', { skip: AJV_SKIP }, () => {
+test('8-3 は終了コード 5 で、標準エラーの理由の行を返り値の外れの行にして 8-2 で止まり、次に通ったときにその値を捨てる', () => {
   const c = setup({ 'make-union.mjs': [{ code: 5, stderr: '理由: 返り値が外れた。\nユーザーが次にすること: もう一度実行する。\n' }, { code: 0, stdout: '指摘なし\n' }] });
   const r = run(c, '8-3', ...SET('いいえ'));
   assert.equal(r.status, 0, r.stderr);
@@ -88,7 +87,7 @@ test('8-3 は終了コード 5 で、標準エラーの理由の行を返り値�
   assert.equal('返り値の外れの行' in values(c), false);
 });
 
-test('--set の値の名前か中身が形と違うときは終了コード 2 で、スクリプトを実行せず、前の値を残す', { skip: AJV_SKIP }, () => {
+test('--set の値の名前か中身が形と違うときは終了コード 2 で、スクリプトを実行せず、前の値を残す', () => {
   const c = setup({ 'make-union.mjs': [{ code: 0, stdout: '指摘なし\n' }] });
   assert.equal(run(c, '8-3', ...SET('いいえ')).status, 0);
   const r = run(c, '9-1', '--set', '知らない名前=1');
@@ -99,7 +98,7 @@ test('--set の値の名前か中身が形と違うときは終了コード 2 �
   assert.equal(values(c)['上書きを受けた'], 'いいえ');
 });
 
-test('リンクを通ったパスで直接実行しても、呼び出しの誤りを終了コード 2 で出す', { skip: AJV_SKIP }, () => {
+test('リンクを通ったパスで直接実行しても、呼び出しの誤りを終了コード 2 で出す', () => {
   const link = path.join(tmp, 'link-skill');
   fs.symlinkSync(skill, link);
   const r = spawnSync(process.execPath, [path.join(link, 'scripts', 'next.mjs')], { encoding: 'utf8' });
@@ -107,7 +106,7 @@ test('リンクを通ったパスで直接実行しても、呼び出しの誤�
   assert.match(r.stderr, /呼び出しの誤り/);
 });
 
-test('9-1 は上書きを受けていないとき --overwrite を付けず、終了コード 0 で「書く」と書く一覧を値にして SKILL.md の 9-2 で止まり、2 回目は --overwrite を付け、終了コード 3 で 9-4 で止まる', { skip: AJV_SKIP }, () => {
+test('9-1 は上書きを受けていないとき --overwrite を付けず、終了コード 0 で「書く」と書く一覧を値にして SKILL.md の 9-2 で止まり、2 回目は --overwrite を付け、終了コード 3 で 9-4 で止まる', () => {
   const pair = { 書くパス: '/w/out/skills/checking-logs/構成の案.md', 一時フォルダの中のパス: '/t/書く中身/構成の案.md' };
   const c = setup({ 'write-structure-plan.mjs': [
     { code: 0, stdout: JSON.stringify({ 書く一覧: [pair], 変更なし: [] }) },
@@ -126,7 +125,7 @@ test('9-1 は上書きを受けていないとき --overwrite を付けず、終
   assert.deepEqual(values(c)['書く一覧'], []);
 });
 
-test('9-3 は書く一覧のファイルを渡し、終了コード 0 で 9-4 で止まり、1 で中止の 2 行を写す', { skip: AJV_SKIP }, () => {
+test('9-3 は書く一覧のファイルを渡し、終了コード 0 で 9-4 で止まり、1 で中止の 2 行を写す', () => {
   const c = setup({ 'check-written-files.mjs': [{ code: 0 }, { code: 1, stderr: '理由: ファイルを書くツールで書いた中身が、書く中身と違う: x。\nユーザーが次にすること: 書くパスのファイルを確かめてから、もう一度実行する。\n' }] });
   const r = run(c, '9-3');
   assert.equal(r.status, 0, r.stderr);
@@ -138,14 +137,14 @@ test('9-3 は書く一覧のファイルを渡し、終了コード 0 で 9-4 �
   assert.match(r2.stderr, /^理由: ファイルを書くツールで書いた中身が、書く中身と違う/);
 });
 
-test('9-1 は上書きを受けたとき --overwrite を付け、終了コード 4 で 3-1 で止まる', { skip: AJV_SKIP }, () => {
+test('9-1 は上書きを受けたとき --overwrite を付け、終了コード 4 で 3-1 で止まる', () => {
   const c = setup({ 'write-structure-plan.mjs': [{ code: 4, stdout: 'x\n' }] });
   const r = run(c, '9-1', ...SET('はい'));
   assert.equal(outOf(r)['次の step'], '3-1');
   assert.equal(calls(c)[0].args.at(-1), '--overwrite');
 });
 
-test('スクリプトが中止したときは、標準エラーの 2 行を写して終了コード 1', { skip: AJV_SKIP }, () => {
+test('スクリプトが中止したときは、標準エラーの 2 行を写して終了コード 1', () => {
   const c = setup({ 'write-structure-plan.mjs': [{ code: 1, stderr: '理由: x を書けない。\nユーザーが次にすること: フォルダの権限を確かめてから、もう一度実行する。\n' }] });
   const r = run(c, '9-1', ...SET('いいえ'));
   assert.equal(r.status, 1);
@@ -153,7 +152,7 @@ test('スクリプトが中止したときは、標準エラーの 2 行を写�
   assert.match(r.stderr, /^理由: x を書けない。\nユーザーが次にすること: /);
 });
 
-test('--set の値が足りないときと、SKILL.md の step の番号と、一時フォルダがないときは終了コード 2', { skip: AJV_SKIP }, () => {
+test('--set の値が足りないときと、SKILL.md の step の番号と、一時フォルダがないときは終了コード 2', () => {
   const c = setup({});
   const r = run(c, '8-3');
   assert.equal(r.status, 2);

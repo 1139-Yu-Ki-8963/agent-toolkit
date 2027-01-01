@@ -1,0 +1,20 @@
+{
+  "説明": "前提のツールの、OS ごとの入れ方。取り込みが、表 tool_host に入れる。出典は、2026-12-30 に開いて確かめた。Homebrew は formula の API の name(npm は node の aliases)、winget は manifest の PackageIdentifier、snap と apt は公式のページ。Linux の node と npm を apt にしないのは、Ubuntu の nodejs の版(24.04 は 18.19.1、26.04 は 22.22.1)が、下限の 23.5.0 に届かないため。ffmpeg と ffprobe の出典は、2027-01-01 に開き、どの OS でも、1 つのパッケージが両方を含むことを確かめた。snap の node の既定の版は 24 で、--classic を付けて入れる。winget の npm は、Node.js のインストーラーが npm を含む。",
+  "行": [
+    { "tool": "git", "os": "macOS", "manager": "Homebrew", "package": "git", "source": "https://git-scm.com/install/mac" },
+    { "tool": "git", "os": "Linux", "manager": "apt", "package": "git", "source": "https://git-scm.com/install/linux" },
+    { "tool": "git", "os": "Windows", "manager": "winget", "package": "Git.Git", "source": "https://git-scm.com/install/windows" },
+    { "tool": "node", "os": "macOS", "manager": "Homebrew", "package": "node", "source": "https://formulae.brew.sh/api/formula/node.json" },
+    { "tool": "node", "os": "Linux", "manager": "snap", "package": "node", "source": "https://snapcraft.io/node" },
+    { "tool": "node", "os": "Windows", "manager": "winget", "package": "OpenJS.NodeJS", "source": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/o/OpenJS/NodeJS/26.12.1/OpenJS.NodeJS.yaml" },
+    { "tool": "npm", "os": "macOS", "manager": "Homebrew", "package": "node", "source": "https://formulae.brew.sh/api/formula/node.json" },
+    { "tool": "npm", "os": "Linux", "manager": "snap", "package": "node", "source": "https://snapcraft.io/node" },
+    { "tool": "npm", "os": "Windows", "manager": "winget", "package": "OpenJS.NodeJS", "source": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/o/OpenJS/NodeJS/26.12.1/OpenJS.NodeJS.yaml" },
+    { "tool": "ffmpeg", "os": "macOS", "manager": "Homebrew", "package": "ffmpeg", "source": "https://raw.githubusercontent.com/Homebrew/homebrew-core/HEAD/Formula/f/ffmpeg.rb" },
+    { "tool": "ffmpeg", "os": "Linux", "manager": "apt", "package": "ffmpeg", "source": "https://packages.ubuntu.com/noble/amd64/ffmpeg/filelist" },
+    { "tool": "ffmpeg", "os": "Windows", "manager": "winget", "package": "Gyan.FFmpeg", "source": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/g/Gyan/FFmpeg/8.0/Gyan.FFmpeg.installer.yaml" },
+    { "tool": "ffprobe", "os": "macOS", "manager": "Homebrew", "package": "ffmpeg", "source": "https://raw.githubusercontent.com/Homebrew/homebrew-core/HEAD/Formula/f/ffmpeg.rb" },
+    { "tool": "ffprobe", "os": "Linux", "manager": "apt", "package": "ffmpeg", "source": "https://packages.ubuntu.com/noble/amd64/ffmpeg/filelist" },
+    { "tool": "ffprobe", "os": "Windows", "manager": "winget", "package": "Gyan.FFmpeg", "source": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/g/Gyan/FFmpeg/8.0/Gyan.FFmpeg.installer.yaml" }
+  ]
+}

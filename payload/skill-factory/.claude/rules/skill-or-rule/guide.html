@@ -4,56 +4,345 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>スキルか規約集かの案内</title>
-<style>
+<style>/* DESIGN.md から scripts/build-css.mjs が作ったファイル。手で直さない */
+
+:root {
+  color-scheme: light;
+  --so-font: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif;
+  --so-mono: ui-monospace, Menlo, monospace;
+  --so-accent: #1f4e8c;
+  --so-accent-soft: #e8eef7;
+  --so-on-accent: #ffffff;
+  --so-fg: #1f2328;
+  --so-sub: #5b6470;
+  --so-bg: #eef0f3;
+  --so-surface: #ffffff;
+  --so-line: #9aa1ab;
+  --so-line-row: #e3e6ea;
+  --so-th: #f0f2f5;
+  --so-code: #eef1f5;
+  --so-fix: #b42318;
+  --so-fix-bg: #fdecea;
+  --so-warn: #8a5300;
+  --so-warn-bg: #fff4e0;
+  --so-ok: #166c2f;
+  --so-ok-bg: #e6f4ea;
+  --so-space-2xs: 2px;
+  --so-space-xs: 4px;
+  --so-space-sm: 8px;
+  --so-space-md: 12px;
+  --so-space-lg: 16px;
+  --so-space-xl: 20px;
+  --so-space-2xl: 24px;
+  --so-space-3xl: 32px;
+  --so-radius-sm: 6px;
+  --so-radius-md: 10px;
+  --so-radius-full: 999px;
+  --so-text-h1: 24px;
+  --so-weight-h1: 700;
+  --so-leading-h1: 1.4;
+  --so-text-h2: 19px;
+  --so-weight-h2: 700;
+  --so-leading-h2: 1.4;
+  --so-text-h3: 16px;
+  --so-weight-h3: 600;
+  --so-leading-h3: 1.5;
+  --so-text-body: 15px;
+  --so-weight-body: 400;
+  --so-leading-body: 1.7;
+  --so-text-menu: 14px;
+  --so-weight-menu: 400;
+  --so-leading-menu: 1.7;
+  --so-text-caption: 13px;
+  --so-weight-caption: 400;
+  --so-leading-caption: 1.6;
+  --so-text-code: 13px;
+  --so-weight-code: 400;
+  --so-leading-code: 1.5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --so-accent: #8fb3ec;
+    --so-accent-soft: #26344a;
+    --so-on-accent: #16181c;
+    --so-fg: #e6e8eb;
+    --so-sub: #a2a9b3;
+    --so-bg: #0f1114;
+    --so-surface: #181b20;
+    --so-line: #5a626d;
+    --so-line-row: #2a2f36;
+    --so-th: #20242a;
+    --so-code: #20242a;
+    --so-fix: #ff9a8f;
+    --so-fix-bg: #3d2220;
+    --so-warn: #f2b866;
+    --so-warn-bg: #3b2c12;
+    --so-ok: #7fd49a;
+    --so-ok-bg: #173525;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --so-accent: #8fb3ec;
+  --so-accent-soft: #26344a;
+  --so-on-accent: #16181c;
+  --so-fg: #e6e8eb;
+  --so-sub: #a2a9b3;
+  --so-bg: #0f1114;
+  --so-surface: #181b20;
+  --so-line: #5a626d;
+  --so-line-row: #2a2f36;
+  --so-th: #20242a;
+  --so-code: #20242a;
+  --so-fix: #ff9a8f;
+  --so-fix-bg: #3d2220;
+  --so-warn: #f2b866;
+  --so-warn-bg: #3b2c12;
+  --so-ok: #7fd49a;
+  --so-ok-bg: #173525;
+}
+
+body {
+  margin: 0;
+  font-family: var(--so-font);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.7;
+  color: var(--so-fg);
+  background: var(--so-bg);
+}
+
+h1 {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h2 {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+h3 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+a {
+  color: var(--so-accent);
+}
+
+.so-sub {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--so-sub);
+}
+
+.so-card {
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+  border-radius: var(--so-radius-md);
+  padding: 16px 20px;
+}
+
+.so-tag {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 2px 12px;
+  border-radius: var(--so-radius-full);
+}
+
+.so-tag-fix {
+  color: var(--so-fix);
+  background: var(--so-fix-bg);
+}
+
+.so-tag-warn {
+  color: var(--so-warn);
+  background: var(--so-warn-bg);
+}
+
+.so-tag-ok {
+  color: var(--so-ok);
+  background: var(--so-ok-bg);
+}
+
+.so-btn, .so-btn-primary {
+  font: inherit;
+  font-size: 15px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: var(--so-radius-sm);
+  cursor: pointer;
+}
+
+.so-btn {
+  color: var(--so-fg);
+  background: var(--so-surface);
+  border: 1px solid var(--so-line);
+}
+
+.so-btn-primary {
+  color: var(--so-on-accent);
+  background: var(--so-accent);
+  border: 1px solid var(--so-accent);
+  font-weight: 600;
+}
+
+.so-theme-toggle {
+  position: fixed;
+  top: var(--so-space-md);
+  right: var(--so-space-md);
+  z-index: 10;
+  min-width: 44px;
+  padding: 0;
+}
+
+.so-code {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: nowrap;
+  vertical-align: bottom;
+  font-family: var(--so-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 2px 8px;
+  border-radius: var(--so-radius-sm);
+  background: var(--so-code);
+}
+
+.so-table {
+  border-collapse: collapse;
+  font-size: 14px;
+  border: 0;
+}
+
+.so-table th {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--so-sub);
+  background: var(--so-th);
+  padding: 8px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--so-line-row);
+}
+
+td {
+  background: var(--so-surface);
+}
+
+.so-table td {
+  padding: 8px 12px;
+  border-top: 1px solid var(--so-line-row);
+  background: var(--so-surface);
+}
+
+.so-nav a {
+  display: block;
+  font-size: 14px;
+  padding: 8px 12px;
+  border-radius: var(--so-radius-sm);
+  color: var(--so-fg);
+  text-decoration: none;
+}
+
+.so-nav a:hover, .so-nav a.on {
+  color: var(--so-accent);
+  background: var(--so-accent-soft);
+}
+
+.so-card .so-card:not([data-so-keep]) {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--so-line-row);
+  border-radius: 0;
+  padding: var(--so-space-md) 0 0;
+}
+
+.so-card .so-table {
+  border: 0;
+}
+
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{display:flex;flex-direction:column;background:#f7f8fa;color:#1d2330;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic UI",system-ui,sans-serif;overflow:hidden}
+body{display:flex;flex-direction:column;background:var(--so-bg);color:var(--so-fg);font-family:var(--so-font);overflow:hidden}
 button{font-family:inherit;cursor:pointer}
-a{color:#0b5f8a}
-header{flex:none;display:flex;flex-wrap:wrap;column-gap:20px;row-gap:2px;align-items:baseline;padding:10px 16px;background:#fff;border-bottom:1px solid #d5d9e2}
-header h1{margin:0;font-size:18px}
-header .sub{font-size:13px;color:#434b5c}
-header .about{flex-basis:100%;font-size:13px;line-height:1.7;color:#434b5c}
+a{color:var(--so-accent)}
+header{flex:none;display:flex;flex-wrap:wrap;column-gap:20px;row-gap:2px;align-items:baseline;padding:10px 72px 10px 16px;background:var(--so-surface);border-bottom:1px solid var(--so-line-row)}
+header h1{margin:0;font-size:var(--so-text-h2)}
+header .sub{font-size:var(--so-text-caption);color:var(--so-sub)}
+header .about{flex-basis:100%;font-size:var(--so-text-caption);line-height:1.7;color:var(--so-sub)}
 #stage{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;cursor:grab;user-select:none}
 #stage.drag{cursor:grabbing}
 #world{position:absolute;left:0;top:0;transform-origin:0 0;display:flex;flex-direction:column;align-items:center}
-.root{padding:9px 32px;background:#1d2330;color:#fff;border-radius:8px;font-size:14px;font-weight:700;white-space:nowrap}
-.stem{width:2px;height:22px;background:#9aa2b1}
+.root{padding:9px 32px;background:var(--so-fg);color:var(--so-surface);border-radius:8px;font-size:var(--so-text-menu);font-weight:700;white-space:nowrap}
+.stem{width:2px;height:22px;background:var(--so-line)}
 .cols{display:flex;align-items:flex-start}
 .col{position:relative;width:262px;margin:0 14px;padding-top:22px;display:flex;flex-direction:column;align-items:stretch}
-.col::before{content:"";position:absolute;top:0;left:-14px;right:-14px;height:2px;background:#9aa2b1}
+.col::before{content:"";position:absolute;top:0;left:-14px;right:-14px;height:2px;background:var(--so-line)}
 .col:first-child::before{left:50%}
 .col:last-child::before{right:50%}
 .col:only-child::before{display:none}
-.col::after{content:"";position:absolute;top:0;left:calc(50% - 1px);width:2px;height:22px;background:#9aa2b1}
-.node{display:block;width:100%;margin:0;text-align:left;color:#1d2330;border:2px solid #56607a;border-radius:8px;background:#fff;padding:5px 9px}
-.node:focus-visible,.close:focus-visible{outline:3px solid #0b5f8a;outline-offset:2px}
-.chap{background:#e6e9f2;padding:8px 10px;min-height:96px}
-.chap .k{display:block;font-size:11px;line-height:1.5}
-.chap .n{display:block;font-size:14px;font-weight:700;line-height:1.45}
-.chap .w{display:block;font-size:12px;line-height:1.55;margin-top:2px}
+.col::after{content:"";position:absolute;top:0;left:calc(50% - 1px);width:2px;height:22px;background:var(--so-line)}
+.node{display:block;width:100%;margin:0;text-align:left;color:var(--so-fg);border:2px solid var(--so-line);border-radius:8px;background:var(--so-surface);padding:5px 9px}
+.node:focus-visible,.close:focus-visible{outline:3px solid var(--so-accent);outline-offset:2px}
+.chap{background:var(--so-accent-soft);padding:8px 10px;min-height:96px}
+.chap .k{display:block;font-size:var(--so-text-caption);line-height:1.5}
+.chap .n{display:block;font-size:var(--so-text-menu);font-weight:700;line-height:1.45}
+.chap .w{display:block;font-size:var(--so-text-caption);line-height:1.55;margin-top:2px}
 .leaves{display:flex;flex-direction:column;gap:6px;padding-top:14px;position:relative}
-.leaves::before{content:"";position:absolute;top:0;left:calc(50% - 1px);width:2px;height:14px;background:#9aa2b1}
+.leaves::before{content:"";position:absolute;top:0;left:calc(50% - 1px);width:2px;height:14px;background:var(--so-line)}
 .leaves[hidden]{display:none}
-.leaf .k{display:block;font-size:11px;line-height:1.5}
-.leaf .n{display:block;font-size:12.5px;font-weight:700;line-height:1.45}
-.leaf.on{background:#fff3d6;border-color:#1d2330;box-shadow:0 0 0 2px #1d2330}
-#panel{position:absolute;right:14px;bottom:14px;width:500px;max-width:calc(100% - 28px);max-height:calc(100% - 28px);overflow:auto;background:#fff;border:2px solid #2f3b52;border-radius:10px;padding:16px 18px;box-shadow:0 6px 24px rgba(20,30,50,.18);cursor:auto;user-select:text}
+.leaf .k{display:block;font-size:var(--so-text-caption);line-height:1.5}
+.leaf .n{display:block;font-size:var(--so-text-caption);font-weight:700;line-height:1.45}
+.leaf.on{background:var(--so-warn-bg);border-color:var(--so-fg);box-shadow:0 0 0 2px var(--so-fg)}
+#panel{position:absolute;right:14px;bottom:14px;width:500px;max-width:calc(100% - 28px);max-height:calc(100% - 28px);overflow:auto;background:var(--so-surface);border:2px solid var(--so-line);border-radius:10px;padding:16px 18px;box-shadow:0 6px 24px rgba(20,30,50,.18);cursor:auto;user-select:text}
 #panel[hidden]{display:none}
-#panel .where{font-size:12px;color:#434b5c}
-#panel h2{margin:4px 0 10px;font-size:16px;line-height:1.5}
-#panel .hooks{margin:0 0 10px;padding:8px 10px;background:#eef1f6;border-radius:8px;font-size:13px;line-height:1.7}
+#panel .where{font-size:var(--so-text-caption);color:var(--so-sub)}
+#panel h2{margin:4px 0 10px;font-size:var(--so-text-h3);line-height:1.5}
+#panel .hooks{margin:0 0 10px;padding:8px 10px;background:var(--so-th);border-radius:8px;font-size:var(--so-text-caption);line-height:1.7}
 #panel .hooks b{display:block}
-#panel .li{font-size:13px;line-height:1.75;margin:0 0 6px}
-#panel .li .lb{font-weight:700;color:#0b6e69}
-#panel p{font-size:13px;line-height:1.75;margin:0 0 6px}
-#panel pre{font-size:12px;line-height:1.6;background:#eef1f6;border-radius:8px;padding:8px 10px;overflow:auto}
+#panel .li{font-size:var(--so-text-caption);line-height:1.75;margin:0 0 6px}
+#panel .li .lb{font-weight:700;color:var(--so-accent)}
+#panel p{font-size:var(--so-text-caption);line-height:1.75;margin:0 0 6px}
+#panel pre{font-size:var(--so-text-caption);line-height:1.6;background:var(--so-th);border-radius:8px;padding:8px 10px;overflow:auto}
 #panel .tw{overflow-x:auto;margin:0 0 8px}
-#panel table{border-collapse:collapse;font-size:12.5px;line-height:1.6}
-#panel th,#panel td{border-bottom:1px solid #d5d9e2;padding:4px 8px;text-align:left;vertical-align:top}
-#panel th{background:#eef1f6}
-.close{display:block;margin:6px 0 0 auto;border:0;background:transparent;padding:6px 0;font-size:13px;color:#1d2330;text-decoration:underline;text-underline-offset:5px}
+#panel table{border-collapse:collapse;font-size:var(--so-text-caption);line-height:1.6}
+#panel th,#panel td{border-bottom:1px solid var(--so-line-row);padding:4px 8px;text-align:left;vertical-align:top}
+#panel th{background:var(--so-th)}
+.close{display:block;margin:6px 0 0 auto;border:0;background:transparent;padding:6px 0;font-size:var(--so-text-caption);color:var(--so-fg);text-decoration:underline;text-underline-offset:5px}
 </style>
+<script>/* 明るい表示と暗い表示の切り替えのボタン。skill-output.css の写しと一緒に、出力の HTML の <head> の中に写す。手で直さない */
+(() => {
+  const root = document.documentElement;
+  try { const saved = localStorage.getItem('so-theme'); if (saved === 'light' || saved === 'dark') root.dataset.theme = saved; } catch {}
+  const mq = matchMedia('(prefers-color-scheme: dark)');
+  const now = () => root.dataset.theme || (mq.matches ? 'dark' : 'light');
+  const add = () => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'so-btn so-theme-toggle';
+    btn.setAttribute('aria-label', '明るい表示と暗い表示を切り替える');
+    const show = () => { btn.textContent = now() === 'dark' ? '☀' : '☾'; };
+    btn.addEventListener('click', () => {
+      root.dataset.theme = now() === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('so-theme', root.dataset.theme); } catch {}
+      show();
+    });
+    mq.addEventListener('change', show);
+    show();
+    document.body.appendChild(btn);
+  };
+  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+})();
+</script>
 </head>
 <body>
 <header>
@@ -65,7 +354,7 @@ header .about{flex-basis:100%;font-size:13px;line-height:1.7;color:#434b5c}
 </header>
 <main id="stage">
 <div id="world"></div>
-<section id="panel" aria-live="polite" hidden></section>
+<section id="panel" tabindex="-1" aria-label="規則の中身" hidden></section>
 </main>
 <script type="application/json" id="data">{"title":"スキルか規約集か","chapters":[{"no":1,"name":"スキルと規約集の違い","when":"スキルと規約集のどちらにするかを考えるとき。","rules":[{"no":"1-1","title":"どう発動するか","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"スキルは、ユーザーがその場面で呼んで実行させる決められた手順である。"},{"t":"li","depth":0,"label":"","text":"規約集は、セッションの開始時、または該当するファイルを触るときに、自動で読み込まれる決まりである。"}],"hooks":[]},{"no":"1-2","title":"何が結果になるか","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"スキルは、文書、ファイル、チャットの表示のような成果物を生む。"},{"t":"li","depth":0,"label":"","text":"規約集は、振る舞いの制限や形の指定を結果とする。"}],"hooks":[]}]},{"no":2,"name":"依頼の見分け方","when":"依頼を受けて、スキルにするか規約集にするかを決めるとき。","rules":[{"no":"2-1","title":"依頼の文のどの語で決めるか","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"「作って」「書いて」「要約して」「一覧にして」のように、成果物を求める依頼は、スキルにする。"},{"t":"li","depth":0,"label":"","text":"「〜の形にする」「〜を守る」「〜のときは〜する」「必ず〜する」のように、振る舞いを決める依頼は、規約集にする。"},{"t":"li","depth":0,"label":"","text":"どちらとも読めるときは、その場面が来たときにユーザーがその作業を呼ぶなら、スキルにし、自動で守られることを期待するなら、規約集にする。"}],"hooks":[]},{"no":"2-2","title":"その場で依頼するもの","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"1 回だけ行う作業は、その場で依頼する。"}],"hooks":[]},{"no":"2-3","title":"スキルの形と、規約集を直してから作る場面","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"AI の推論"},{"t":"li","depth":0,"label":"","text":"スキルは、規約集の形で作る。"},{"t":"li","depth":0,"label":"","text":"規約集にない場面が繰り返し起こるなら、規約集を直してから、スキルを作る。"}],"hooks":[]}]},{"no":3,"name":"依頼をどちらにするかの例","when":"見分け方を実際の依頼に当てはめて確かめるとき。","rules":[{"no":"3-1","title":"見分けの例の表","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"次の表は、依頼をどちらにするかの例である。"},{"t":"table","rows":[["依頼","見分けの根拠","置き場"],["コミットの直前に、変更の内容から文面を作る","文面という成果物を生む","スキル"],["コミットの文面の 1 行目を「【種別】要約」の形にする","形の指定","規約集"],["5 ファイル以上を読む調査は安いモデルに委譲する","振る舞いの制限","規約集"],["コミットの前に必ず文面を整えて","文面を生む。「必ず」は、呼ぶ頻度の表現","スキル"],["今回のサーバーの移行のときだけ設定を確かめる","1 回の作業","その場で依頼"]]}],"hooks":[]}]},{"no":4,"name":"この規約集を直すとき","when":"この規約集に規則を足すとき、規則を直すとき、規則を消すとき。","rules":[{"no":"4-1","title":"規約の順と、新しい規約を置く位置","blocks":[{"t":"li","depth":0,"label":"判定の仕方","text":"機械的"},{"t":"li","depth":0,"label":"","text":"規約は、節「この規約集について」に書いた順に並ぶ。"},{"t":"li","depth":0,"label":"","text":"新しい規約は、規約「この規約集を直すとき」の前に置く。"}],"hooks":[]}]}]}</script>
 <script>
@@ -77,7 +366,7 @@ header .about{flex-basis:100%;font-size:13px;line-height:1.7;color:#434b5c}
   function apply() { world.style.transform = "translate(" + view.x + "px," + view.y + "px) scale(" + view.s + ")"; }
   function fit() {
     var w = world.offsetWidth, h = world.offsetHeight, sw = stage.clientWidth, sh = stage.clientHeight;
-    var s = Math.max(0.3, Math.min(1.15, (sw - 24) / w, (sh - 20) / h));
+    var s = Math.max(0.8, Math.min(1.15, (sw - 24) / w, (sh - 20) / h));
     view = { s: s, x: w * s > sw - 24 ? 12 : (sw - w * s) / 2, y: 10 };
     apply();
   }
@@ -115,7 +404,7 @@ header .about{flex-basis:100%;font-size:13px;line-height:1.7;color:#434b5c}
     }
     blocks(panel, r.blocks);
     var x = el("button", "close", "閉じる"); x.type = "button"; x.addEventListener("click", close); panel.appendChild(x);
-    panel.hidden = false; panel.scrollTop = 0;
+    panel.hidden = false; panel.scrollTop = 0; panel.focus();
   }
   world.appendChild(el("div", "root", D.title));
   world.appendChild(el("div", "stem"));

@@ -46,5 +46,5 @@ test('元のファイルを読めないときと、変える前の文が 1 回�
     assert.equal(r.status, 1);
     assert.match(r.stderr, /^理由: 変える前の文「"x": 1」が、元のファイルに 1 回だけ出ない。$/m);
   });
-  withWs({}, (w) => assert.equal(runIn(w, 'place-preconditions.mjs').status, 2, '引数が足りないときは 2'));
+  withWs({}, (w) => assert.equal(runIn(w, 'place-preconditions.mjs').status, 2, '引数の数が違うときは 2'));
 });

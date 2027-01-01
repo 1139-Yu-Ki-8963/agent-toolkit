@@ -1,0 +1,142 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "phase の一覧",
+    "開始時の入力の表",
+    "最終出力の表",
+    "name",
+    "題名",
+    "description"
+  ],
+  "properties": {
+    "phase の一覧": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "番号",
+          "名前",
+          "作業の番号",
+          "phase の入力",
+          "phase の出力"
+        ],
+        "properties": {
+          "番号": {
+            "$comment": "番号の順に並べ、番号で件を指せるように、番号を 1 以上の数字だけにする",
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "名前": {
+            "type": "string",
+            "minLength": 1
+          },
+          "作業の番号": {
+            "type": "string",
+            "minLength": 1
+          },
+          "phase の入力": {
+            "type": "string",
+            "minLength": 1
+          },
+          "phase の出力": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "開始時の入力の表": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "項目",
+          "入力の種類",
+          "必須か任意か",
+          "受け取り方",
+          "読み取れないときの動作"
+        ],
+        "properties": {
+          "項目": {
+            "type": "string",
+            "minLength": 1
+          },
+          "入力の種類": {
+            "enum": [
+              "ユーザーのチャット入力",
+              "既存のファイル",
+              "コマンドの結果"
+            ]
+          },
+          "必須か任意か": {
+            "$comment": "必須と任意を先頭の語で見分け、後ろに条件を書けるようにする",
+            "type": "string",
+            "pattern": "^(必須|任意)"
+          },
+          "受け取り方": {
+            "type": "string",
+            "minLength": 1
+          },
+          "読み取れないときの動作": {
+            "$comment": "4 つの動作を先頭の語で見分け、後ろに step の番号を書けるようにする",
+            "type": "string",
+            "pattern": "^(聞き取る|既定の値を使う|AI が案を作る|中止する)"
+          }
+        }
+      }
+    },
+    "最終出力の表": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "名前",
+          "出力の種類",
+          "見分け方",
+          "0 件でもよいか"
+        ],
+        "properties": {
+          "名前": {
+            "type": "string",
+            "minLength": 1
+          },
+          "出力の種類": {
+            "$comment": "3 つの種類を先頭の語で見分け、後ろに表示の種類を書けるようにする",
+            "type": "string",
+            "pattern": "^(ファイル|フォルダ|チャットへの表示)"
+          },
+          "見分け方": {
+            "type": "string",
+            "minLength": 1
+          },
+          "0 件でもよいか": {
+            "enum": [
+              "はい",
+              "いいえ"
+            ]
+          }
+        }
+      }
+    },
+    "name": {
+      "$comment": "スキルのフォルダの名前に使えるように、英小文字と数字をハイフンでつないだ形にする",
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "題名": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

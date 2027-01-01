@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 目的: check-result.mjs が、形に合う結果を通し、欄の抜け、形にない欄、閉じた選択肢の外の値、件数の外れ、欄「決まらない」、文脈になかった章、phase の一覧との食い違い、下書きの章の抜けを、理由とユーザーが次にすることの 2 行で止め、引数の誤りで終了コード 2 になるかを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: このテストの 1 つ上の check-result.mjs と、見本の 構成の案の下書き.md、references/ の形のファイル、ajv-skip.mjs が読む Ajv 一式
+// 読むもの: このテストの 1 つ上の check-result.mjs と、見本の 構成の案の下書き.md、references/ の形のファイルと、共通の 確かめる.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test } from 'node:test';
@@ -11,7 +11,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { AJV_SKIP } from './ajv-skip.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', 'check-result.mjs');
@@ -39,7 +38,7 @@ const step = (s, kind = '固定の手順') => ({ step: s, 名前: 'x', 種別: k
 const steps = { 'step の一覧': [step('1-1'), step('2-1', 'AI による推論'), step('2-2')], 付属のファイルの一覧: [{ パス: 'references/ログの点検の基準.md', 種類: '判定の基準', 内容: 'x', 章の本文: 'なし' }] };
 const others = { 'phase の一覧.json': phases };
 
-test('形に合う結果は終了コード 0', { skip: AJV_SKIP }, () => {
+test('形に合う結果は終了コード 0', () => {
   for (const [s, n, v, o] of [
     ['2-5', '文脈になかった章の一覧.json', { 文脈になかった章の一覧: [] }],
     ['4-1', 'phase の一覧.json', phases],
@@ -54,7 +53,7 @@ test('形に合う結果は終了コード 0', { skip: AJV_SKIP }, () => {
   }
 });
 
-test('欄の抜け、形にない欄、閉じた選択肢の外の値、件数の外れ、JSON でない中身は止める', { skip: AJV_SKIP }, () => {
+test('欄の抜け、形にない欄、閉じた選択肢の外の値、件数の外れ、JSON でない中身は止める', () => {
   stopped(run('4-1', 'phase の一覧.json', { ...phases, 'phase の一覧': [] }));
   stopped(run('4-1', 'phase の一覧.json', { ...phases, 余分: '1' }));
   stopped(run('4-1', 'phase の一覧.json', { ...phases, 'phase の一覧': [phase(2)] }));
@@ -65,7 +64,7 @@ test('欄の抜け、形にない欄、閉じた選択肢の外の値、件数�
   stopped(run('8-1', '写す値の一覧.json', { 写す値の一覧: [] }));
 });
 
-test('欄「決まらない」と、文脈になかった章と、phase の一覧との食い違いと、下書きの章の抜けは止める', { skip: AJV_SKIP }, () => {
+test('欄「決まらない」と、文脈になかった章と、phase の一覧との食い違いと、下書きの章の抜けは止める', () => {
   const r = run('4-1', 'phase の一覧.json', { 決まらない: '作業の順が読めない' });
   stopped(r, 5);
   assert.match(r.stderr, /決まらない/);

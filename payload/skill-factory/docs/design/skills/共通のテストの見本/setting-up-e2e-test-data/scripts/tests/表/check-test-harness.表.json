@@ -1,0 +1,16 @@
+{
+ "スクリプト": "../../../共通/scripts/shared/確かめる.mjs",
+ "引数": ["<スクリプト>/../../references/まとめ.sql/仕組みがある.sql", "リポジトリ:=<一時>/app"],
+ "ファイル": {
+  "app/e2e/info/準備情報.json": "{}\n", "app/e2e/e2e.config.ts": "\n", "app/e2e/package.json": "\n", "app/e2e/lib/users.mjs": "\n", "app/e2e/lib/準備の確かめ.e2e.ts": "\n", "app/e2e/node_modules/x": "\n"
+ },
+ "場合": [
+  { "名": "仕組みのファイルがそろうときは 0" },
+  { "名": "足りないファイルを理由に並べ、setting-up-e2e-test-harness を案内して 1 で終わる", "ファイル": { "app/e2e/lib/準備の確かめ.e2e.ts": null, "app/e2e/node_modules/x": null }, "終了": 1,
+    "出る": ["理由: e2e/lib/準備の確かめ.e2e.ts、e2e/node_modules がない。", "ユーザーが次にすること: setting-up-e2e-test-harness で、E2E テストを実行する仕組みを作ってから、もう一度依頼する。"] },
+  { "名": "足りない物が node_modules だけのときは、入れてよいかを聞く step へ進むために 127 で終わる", "ファイル": { "app/e2e/node_modules/x": null }, "終了": 127, "出る": ["理由: e2e/node_modules がない。", "step 2-8 で、入れてよいかを 1 回だけ聞く"] },
+  { "名": "アプリのフォルダがないときは 1", "引数": ["<スクリプト>/../../references/まとめ.sql/仕組みがある.sql", "リポジトリ:=<一時>/ない"], "終了": 1 },
+  { "名": "準備情報が JSON として読めないときは 1", "ファイル": { "app/e2e/info/準備情報.json": "{" }, "終了": 1, "出る": "JSON として読めない" },
+  { "名": "引数の誤りは 2", "引数": ["<スクリプト>/../../references/まとめ.sql/仕組みがある.sql"], "終了": 2, "出る": "引数の形が違う" }
+ ]
+}

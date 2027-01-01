@@ -1,0 +1,31 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "受け渡しの見本の一覧"
+  ],
+  "properties": {
+    "受け渡しの見本の一覧": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "パス",
+          "中身"
+        ],
+        "properties": {
+          "パス": {
+            "$comment": "受け渡しの見本を、出力先のフォルダのテストの見本/ の外に書かないように、パスにこのフォルダの段を求める",
+            "type": "string",
+            "pattern": "/テストの見本/[^/]"
+          },
+          "中身": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

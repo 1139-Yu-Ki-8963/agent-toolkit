@@ -28,8 +28,8 @@ const missing = [
 ];
 entry.外れ = missing.map((m) => missId(run.番号, m));
 // 直しの結果の欄「番号」と「ファイル」は、この一覧から選ぶ
-writeJson(file('外れの一覧.json'), missing.map((m) => ({ ...missId(run.番号, m), 内容: m.内容 })));
-writeJson(file('直す先の一覧.json'), ['検証計画書', ...run.skill.flatMap((n) => listFiles(copiedDir(plan, n), (rel) => rel === '.tools').map((rel) => n + '/' + rel))]);
+writeJson(file('外れの一覧.json'), { 外れの一覧: missing.map((m) => ({ ...missId(run.番号, m), 内容: m.内容 })) });
+writeJson(file('直す先の一覧.json'), { 直す先の一覧: ['検証計画書', ...run.skill.flatMap((n) => listFiles(copiedDir(plan, n), (rel) => rel === '.tools').map((rel) => n + '/' + rel))] });
 
 const record = path.join(dir, '採点.json');
 // 期待値と合否の条件の文は検証計画書が持つので、番号だけを書く

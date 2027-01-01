@@ -1,0 +1,22 @@
+{
+ "output_step": [
+  {
+   "skill": "drawing-skill-factory-figure",
+   "output": "図のファイル",
+   "step_key": "s4-4",
+   "changes_existing": 1
+  }
+ ],
+ "sf_script_free": [
+  {
+   "skill": "drawing-skill-factory-figure",
+   "path": "scripts/lib-figure.mjs",
+   "why": "ほかのスクリプトが読む"
+  },
+  {
+   "skill": "drawing-skill-factory-figure",
+   "path": "scripts/make-sample.mjs",
+   "why": "見本を作るコマンド"
+  }
+ ]
+}

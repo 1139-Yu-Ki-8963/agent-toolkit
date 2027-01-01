@@ -1,0 +1,18 @@
+{
+  "title": "直しの結果の欄「ファイル」に使える値の一覧の形",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "直す先の一覧"
+  ],
+  "properties": {
+    "直す先の一覧": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1
+    }
+  }
+}

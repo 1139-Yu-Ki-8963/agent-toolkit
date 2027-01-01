@@ -42,7 +42,7 @@ try {
   r = run(planFile, dir);
   assert.equal(r.stdout, '', '実行の記録が 0 件なら何も出さない');
 
-  assert.equal(run(planFile).status, 2, '引数が足りないときは 2');
+  assert.equal(run(planFile).status, 2, '引数の数が違うときは 2');
   console.log('list-judge-cases.test.mjs: すべて合格');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

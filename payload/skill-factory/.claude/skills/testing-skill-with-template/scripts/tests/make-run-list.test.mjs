@@ -46,7 +46,7 @@ test('実行日時のフォルダと実行の一覧を作り、同じ名前の�
     const TILDE = '~';
     const home = spawnSync(process.execPath, [path.join(SCRIPTS, 'make-run-list.mjs'), w.tmp, `${TILDE}/out`, '2026-12-09-1031'], { encoding: 'utf8', cwd: w.root, env: { ...process.env, HOME: w.root } });
     assert.equal(home.stdout.trim(), path.join(w.root, 'out', '2026-12-09-1031'), '「~」で始まる出力先のフォルダは、ホームのフォルダにする');
-    assert.equal(runIn(w, 'make-run-list.mjs', w.tmp).status, 2, '引数が足りないときは 2');
+    assert.equal(runIn(w, 'make-run-list.mjs', w.tmp).status, 2, '引数の数が違うときは 2');
   } finally {
     fs.rmSync(w.root, { recursive: true, force: true });
   }

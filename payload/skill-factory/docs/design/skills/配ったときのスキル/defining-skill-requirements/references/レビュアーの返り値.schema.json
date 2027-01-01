@@ -1,0 +1,67 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "答えの指摘",
+    "語の指摘"
+  ],
+  "properties": {
+    "答えの指摘": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "番号",
+          "足りない記述"
+        ],
+        "properties": {
+          "番号": {
+            "type": "string",
+            "minLength": 1
+          },
+          "足りない記述": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "語の指摘": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "語",
+          "項目",
+          "読みの候補"
+        ],
+        "properties": {
+          "語": {
+            "type": "string",
+            "minLength": 1
+          },
+          "項目": {
+            "enum": [
+              "何か",
+              "範囲",
+              "部分",
+              "使い道",
+              "できた状態",
+              "境目"
+            ]
+          },
+          "読みの候補": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    }
+  }
+}

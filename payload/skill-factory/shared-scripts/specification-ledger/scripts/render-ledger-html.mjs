@@ -68,6 +68,7 @@ function detailOf(S, q, absent) {
   const bds = S.bdOf.all(q.spec_no);
   const nd = S.ndOf.get(q.spec_no, '基本設計');
   const ndOk = nd && nd.fp_at_approval === q.fp;
+  // 総合テストの欄は、後の testRows が要件の番号から決めるので、総合テストを除く 5 列に入れる
   if (ndOk && !bds.length) for (const c of COLS.slice(0, 5)) D[c].push([q.spec_no, approvedAt(nd), '書かないと承認済み']);
   else if (nd && !ndOk) D.基本設計.push([q.spec_no, approvedAt(nd), '「書かない」と承認したあとに、要件の中身が変わった。承認は使わない']);
   const testRows = (no, level, col, fp) => {
@@ -114,6 +115,7 @@ function detailOf(S, q, absent) {
   const first = COLS.find((c) => !absent.has(c));
   for (const c of COLS) {
     for (const p of S.pendOf.all(q.spec_no, c)) {
+      // 「同じ仕様か」の問い合わせは工程の抜けではないので、置く列が対象外のときは、対象外でない最初の列に出し、ほかの種類は出さない
       const to = absent.has(c) ? (p.kind === '同じ仕様か' ? first : null) : c;
       if (to) D[to].push([q.spec_no, 'なし', `問い合わせ中(${p.kind}): ${p.question ?? ''}`]);
     }

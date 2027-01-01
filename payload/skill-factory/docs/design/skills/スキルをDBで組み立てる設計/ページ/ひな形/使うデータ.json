@@ -1,0 +1,39 @@
+{
+  "説明": "一覧のページのひな形と JS が使うデータの項目。作成用のスクリプトは、ページを作る前に、ここに書いた穴、DB の表と列、ページのデータの項目が、実際にあることを確かめ、1 つでもなければ止まる。",
+  "ひな形の穴": ["LIST_CSS", "SAMPLE_VIEWER_CSS", "SCENE_SYMBOLS", "VMAP", "ALL_PHASE_BUTTON", "BAND_PHASE_BUTTONS", "DATA_JSON", "WORK_JSON", "SAMPLES_JSON", "SAMPLE_VIEWER_JS", "LIST_JS"],
+  "DB の表と列": {
+    "public_skill": ["skill", "dir", "seq", "list_name", "stage_label", "grp", "title", "description"],
+    "rule_set": ["name", "dir", "seq", "list_name", "line", "src_label", "when_text", "extra", "publish"],
+    "list_item": ["id", "seq", "kind", "source", "skill", "rule", "list_name", "description", "note", "all_phases", "category", "url", "version", "license", "license_checked", "author", "license_url"],
+    "list_item_phase": ["item", "phase", "seq"],
+    "list_item_view": ["item", "view_name", "seq"],
+    "work_phase": ["name", "seq", "pair"],
+    "list_view": ["name", "seq", "line"],
+    "list_category": ["name", "seq"],
+    "list_kind": ["name", "seq", "look"],
+    "list_source": ["name", "seq", "mark", "look", "line"],
+    "goal_target": ["name", "seq", "line", "grp"],
+    "goal_stage": ["name", "seq", "line"],
+    "goal": ["name", "seq", "line", "target", "stage", "dir", "separate"],
+    "goal_step": ["goal", "seq", "skill", "item", "human", "plain", "prep", "only_text", "part", "changes"],
+    "goal_rule": ["goal", "seq", "rule"],
+    "goal_final": ["goal", "seq", "out_owner", "out_seq", "name"],
+    "goal_after": ["goal", "seq", "after_goal"],
+    "goal_scene_item": ["goal", "seq", "props", "out_owner", "out_seq"],
+    "skill_relation": ["id", "seq", "from_skill", "to_skill", "kind", "required", "one_of", "out_seq", "output_name", "input_name", "path"],
+    "list_output_name": ["owner", "seq", "kind", "shown_name", "note", "sample", "sample_none"],
+    "list_output_no_sample": ["owner", "out_seq", "reason", "seq"],
+    "output_place": ["owner", "seq", "type", "item", "default_value", "path", "evidence"],
+    "output_place_name": ["owner", "place_seq", "seq", "out_seq"],
+    "list_setting": ["key", "value"]
+  },
+  "ページのデータの項目": {
+    "DATA_JSON の対象": ["name", "line", "group", "goals"],
+    "DATA_JSON の目的": ["name", "line", "stage", "stageLine", "after", "steps", "finals", "rules", "label", "set", "plugins", "ruleGet", "left", "rulesNote", "pic"],
+    "DATA_JSON の手順": ["only", "prep", "get", "getFull", "dn", "outs"],
+    "WORK_JSON": ["items", "phases", "cats", "views"],
+    "WORK_JSON の物": ["id", "kind", "look", "mark", "markLook", "ja", "desc", "note", "allPhases", "phases", "cat", "views", "url", "licUrl", "author", "licOk", "locLabel", "loc"],
+    "WORK_JSON の工程": ["name", "pair"],
+    "WORK_JSON の観点": ["name", "line"]
+  }
+}

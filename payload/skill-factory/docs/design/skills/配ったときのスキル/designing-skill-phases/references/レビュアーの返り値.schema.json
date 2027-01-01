@@ -1,0 +1,31 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "指摘"
+  ],
+  "properties": {
+    "指摘": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "番号",
+          "足りない記述"
+        ],
+        "properties": {
+          "番号": {
+            "$comment": "番号の順に並べ、番号で件を指せるように、番号を 1 以上の数字だけにする",
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "足りない記述": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

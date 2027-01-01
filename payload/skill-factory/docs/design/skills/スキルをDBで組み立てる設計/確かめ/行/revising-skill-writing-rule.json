@@ -1,0 +1,52 @@
+{
+ "output_step": [
+  {
+   "skill": "revising-skill-writing-rule",
+   "output": "書き換え後のスキルのファイル",
+   "step_key": "s4-2",
+   "changes_existing": 1
+  },
+  {
+   "skill": "revising-skill-writing-rule",
+   "output": "書き換え後の規約の一式",
+   "step_key": "s4-2",
+   "changes_existing": 1
+  },
+  {
+   "skill": "revising-skill-writing-rule",
+   "output": "消した規則の記録",
+   "step_key": "s4-2",
+   "changes_existing": 1
+  },
+  {
+   "skill": "revising-skill-writing-rule",
+   "output": "設計書の決定の記録",
+   "step_key": "s4-2",
+   "changes_existing": 1
+  }
+ ],
+ "sf_script_free": [
+  {
+   "skill": "revising-skill-writing-rule",
+   "path": "scripts/lib-change.mjs",
+   "why": "ほかのスクリプトが読む"
+  },
+  {
+   "skill": "revising-skill-writing-rule",
+   "path": "scripts/make-sample.mjs",
+   "why": "見本を作るコマンド"
+  },
+  {
+   "skill": "revising-skill-writing-rule",
+   "path": "scripts/next.mjs",
+   "why": "全体の決まりが使う"
+  }
+ ],
+ "script_many": [
+  {
+   "skill": "revising-skill-writing-rule",
+   "path": "scripts/check-result.mjs",
+   "why": "引数の違い"
+  }
+ ]
+}

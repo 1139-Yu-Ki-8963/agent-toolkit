@@ -481,6 +481,39 @@ body.later .pfoot .pleave{margin-right:0}
   </section>
 </main>
 <script>
+/* agent-home の design-systems/skill-output/primitives/copy.js の写し ここから。手で直さない */
+/* 文をコピーする。印: ボタンに data-so-copy(コピーする文)か data-so-copy-from(文を持つ要素の id)。結果はボタンの文字で 2 秒伝える */
+(function (SO) {
+  function fallback(text) {
+    var t = document.createElement('textarea');
+    t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    t.remove();
+    return ok;
+  }
+  function write(text) {
+    if (!navigator.clipboard) return Promise.resolve(fallback(text));
+    return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return fallback(text); });
+  }
+  SO.copy = write;
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-so-copy],[data-so-copy-from]');
+    if (!b || b.hasAttribute('data-so-copying')) return;
+    var from = b.getAttribute('data-so-copy-from'), src = from && document.getElementById(from);
+    var text = from ? (src ? ('value' in src ? src.value : src.textContent) : '') : b.getAttribute('data-so-copy');
+    var label = b.textContent;
+    b.setAttribute('data-so-copying', '');
+    write(text).then(function (ok) {
+      b.textContent = ok ? 'コピーした' : 'コピーできない';
+      setTimeout(function () { b.textContent = label; b.removeAttribute('data-so-copying'); }, 2000);
+    });
+  });
+})(window.SO = window.SO || {});
+/* copy.js の写し ここまで */
+</script>
+<script>
 const $ = id => document.getElementById(id);
 // state は、1 回目の読み込みで必ず描くように、読んだ値(なしは null)と違う undefined で始める
 const last = {state: undefined, conv: undefined, svg: null, doc: null, figs: null};
@@ -3071,7 +3104,7 @@ function laterResult(sc) {
       for (const c of ins.commands) {
         const copy = h('button', null, 'コピー');
         copy.type = 'button';
-        copy.onclick = () => { navigator.clipboard && navigator.clipboard.writeText(c.command).then(() => { copy.textContent = 'コピーしました'; setTimeout(() => { copy.textContent = 'コピー'; }, 1800); }).catch(() => {}); };
+        copy.onclick = () => SO.copy(c.command).then(ok => { copy.textContent = ok ? 'コピーしました' : 'コピーできません'; setTimeout(() => { copy.textContent = 'コピー'; }, 1800); });
         body.push(h('div', 'lcnt', c.when), h('div', 'lcmd', h('code', null, c.command), copy));
       }
     }

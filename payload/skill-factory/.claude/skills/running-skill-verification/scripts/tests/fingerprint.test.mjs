@@ -45,7 +45,7 @@ try {
   assert.equal(run('compare', prev, w('版違い.json', { version: '2.0.0', runs: [] })).status, 2, 'version の違い');
   assert.equal(run('compare', prev, path.join(tmp, 'ない.json')).status, 2, '読めない');
   assert.equal(run('compare', prev, cur, w('記録の形.json', { 記録: [{ 指紋: 'f1' }] })).status, 1, '記録の形の違い');
-  assert.equal(run('compare', prev).status, 2, '引数が足りない');
+  assert.equal(run('compare', prev).status, 2, '引数の数が違う');
   assert.equal(run().status, 2, '引数なし');
   assert.ok(run('foo').stderr.includes('直し方'), '引数の誤りの文');
   console.log('fingerprint.test.mjs: すべて合格');

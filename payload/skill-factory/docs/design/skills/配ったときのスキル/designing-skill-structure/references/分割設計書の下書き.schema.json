@@ -1,0 +1,13 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "分割設計書の下書き"
+  ],
+  "properties": {
+    "分割設計書の下書き": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

@@ -1,8 +1,13 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from "node:fs";
+// 目的: SKILL.md の本文と、スキルのフォルダの形を調べ、指摘の JSON を書く
+// 引数: <調べるスキルのフォルダ> [--out <指摘の JSON のパス>]
+// 読むもの: 調べるスキルの SKILL.md、references/、scripts/、assets/guide/構成.md
+// 書くもの: --out のファイル(ないときは標準出力)
+// 終了コード: 0 は、指摘がないか、--out のファイルに書いた。1 は、標準出力に出した指摘がある。2 は中止(引数の誤りか、読めないか、書けない)
+import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, mkdirSync } from "node:fs";
 import { join, resolve, dirname, extname, basename } from "node:path";
 const A = process.argv.slice(2), oi = A.indexOf("--out"), OUT = oi >= 0 ? A[oi + 1] : "", DIR = A.find((a, i) => oi < 0 || (i !== oi && i !== oi + 1));
-if (!DIR || (oi >= 0 && !OUT) || A.length !== (oi >= 0 ? 3 : 1) || !existsSync(join(DIR, "SKILL.md"))) { console.error("使い方: node check-structure.mjs <調べるスキルのフォルダ> [--out <指摘の JSON のパス>]"); process.exit(2); } process.on("uncaughtException", e => { console.error(`調べられない: ${e.message}`); process.exit(2); });
+if (!DIR || (oi >= 0 && !OUT) || A.length !== (oi >= 0 ? 3 : 1) || !existsSync(join(DIR, "SKILL.md"))) { console.error("理由: 引数の数が違うか、渡したパスにファイルがない。渡し方: node scripts/check-structure.mjs <調べるスキルのフォルダ> [--out <指摘の JSON のパス>]\nユーザーが次にすること: 依頼のパスを確かめてから、もう一度実行する。"); process.exit(2); } process.on("uncaughtException", e => { console.error(`理由: 調べられない: ${e.message}。\nユーザーが次にすること: 調べるスキルのフォルダのパスを確かめてから、もう一度実行する。`); process.exit(2); });
 const F = [], SEV = { CRITICAL: "重大", HIGH: "重大", MEDIUM: "注意", LOW: "注意", INFO: "参考" }, M = "SKILL.md";
 const add = (item, src, dim, ded, file, line, message, fix) => F.push({ check: "check-structure", item, kind: "構造", severity: SEV[src], source_severity: src, dimension: dim, deduction: ded, file, line, message, fix });
 const S = readFileSync(join(DIR, M), "utf8").replace(/^\uFEFF/, ""), L = S.split(/\r?\n/), fe = L[0] === "---" ? L.indexOf("---", 1) : -1;
@@ -35,7 +40,7 @@ if (bz >= 0) add("使わない語", "LOW", "効率", 5, M, bz + 1, "SKILL.md が
 const ne = L.filter(s => s.trim());
 if (ne.length && new Set(ne.map(s => s.trim())).size < ne.length * 0.7) add("行の繰り返し", "LOW", "効率", 10, M, 0, `空でない ${ne.length} 行のうち、違う行が ${new Set(ne.map(s => s.trim())).size} 行で、7 割より少ない。`, "同じ文を 1 か所にまとめ、ほかからはリファレンスを指す。");
 const rf = (ls("references") || []).filter(f => !f.startsWith(".")),md = rf.filter(f => extname(f) === ".md" && statSync(join(DIR, "references", f)).isFile());
-const SHAPE = f => /\.(schema|つながり)\.json$/.test(f), nd = rf.filter(f => !md.includes(f) && f !== "スキルの構成.html" && !SHAPE(f)),vg = md.filter(f => /^(資料|メモ|その他|一時|\d+)$/.test(basename(f, ".md")));
+const SHAPE = f => f === "まとめ.sql" || /\.(schema|つながり)\.json$/.test(f), nd = rf.filter(f => !md.includes(f) && f !== "スキルの構成.html" && !SHAPE(f)),vg = md.filter(f => /^(資料|メモ|その他|一時|\d+)$/.test(basename(f, ".md")));
 if (nd.length) add("references の中の文書でないもの", "LOW", "効率", 5, "references/", 0, `references/ が、.md の文書でないもの(${nd.join("、")})を持つ。`, "スクリプトは scripts/ に、出力に使う型は assets/ に移し、references/ は .md の文書だけにする。");
 if (vg.length) add("リファレンスのファイル名", "LOW", "効率", 5, "references/", 0, `リファレンスのファイル名(${vg.join("、")})が、主題を表さない。`, "ファイル名を、主題を表す名前にする。");
 const docs = [M, ...md.map(f => "references/" + f)], txt = Object.fromEntries(docs.map(p => [p, readFileSync(join(DIR, p), "utf8")]));
@@ -58,9 +63,9 @@ const pi = L.findIndex(s => /^## 前提ツール\s*$/.test(s)), pr = pi < 0 ? []
 const hc = pr[0] || [], ci = hc.indexOf("区分"), vi = hc.indexOf("版"), ti = hc.indexOf("ツール");
 const up = pr.slice(2).filter(r => r[ci] === "スキルごとのツール" && !/^\d+\.\d+\.\d+([-+][\w.-]+)?$/.test(r[vi] || ""));
 if (ci >= 0 && vi >= 0 && up.length) add("部品の版の固定", "MEDIUM", "信頼性", 10, M, pi + 1, `区分「スキルごとのツール」の行の版が「1.2.3」の形に固定されていない(${up.map(r => r[ti]).join("、")})。`, "版を、^ や ~ を付けない 1 つの版にする。");
-const ex = readdirSync(DIR).filter(f => !f.startsWith(".") && !["SKILL.md", "guide.html", "references", "scripts", "assets", "samples", "tests", "構成の案.md", "依頼の一覧.md", "LICENSE","LICENSE.txt", "LICENSE.md", "LICENSE.rst", "LICENCE", "LICENCE.txt", "COPYING", "COPYING.txt"].includes(f)), sx = (sc || []).filter(f => f !== "tests" && !f.startsWith(".") && statSync(join(DIR, "scripts", f)).isDirectory());
+const ex = readdirSync(DIR).filter(f => !f.startsWith(".") && !["SKILL.md", "guide.html", "references", "scripts", "assets", "samples", "tests", "構成の案.md", "依頼の一覧.md", "LICENSE","LICENSE.txt", "LICENSE.md", "LICENSE.rst", "LICENCE", "LICENCE.txt", "COPYING", "COPYING.txt"].includes(f)), sx = (sc || []).filter(f => !["tests", "決まり", "shared"].includes(f) && !f.startsWith(".") && statSync(join(DIR, "scripts", f)).isDirectory());
 if (ex.length || sx.length) add("スキルのフォルダが持つもの", "LOW", "正しさ", 5, ex.length ? ex[0] : "scripts/" + sx[0], 0, `スキルのフォルダが、決まった形の外のもの(${[...ex, ...sx.map(f => "scripts/" + f)].join("、")})を持つ。`, "スキルのフォルダを、SKILL.md、guide.html、references/、scripts/(scripts/tests/ を含む)、assets/、samples/、.tools/ と、ライセンスのファイルだけにする。");
 const name = V.name || "";
 const metrics = [["SKILL.md の行数", L.length - (L.at(-1) === "" ? 1 : 0), 500, "行"], ["SKILL.md の推定トークン(字数を 4 で割った数)", Math.floor(S.length / 4), 5000, "トークン"], ["SKILL.md の大きさ", Buffer.byteLength(S), 32768, "バイト"], ["SKILL.md の最も長い行の字数", Math.max(0, ...L.map(s => [...s].length)), 2000, "字"], ["description の字数", [...desc].length, 200, "字"], ["name の字数", [...name].length, 5, "字(下限)"]].map(([label, value, limit, unit]) => ({ label, value, limit, unit, over: unit.includes("下限") ? value < limit : value > limit }));
-try { const R = JSON.stringify({ script: "check-structure", target: resolve(DIR), status: "済み", findings: F, metrics }, null, 2) + "\n"; if (OUT) writeFileSync(OUT, R); else process.stdout.write(R); } catch (e) { console.error(`指摘の JSON を書けない: ${e.message}`); process.exit(2); }
-process.exitCode = F.length ? 1 : 0;
+try { const R = JSON.stringify({ script: "check-structure", target: resolve(DIR), status: "済み", findings: F, metrics }, null, 2) + "\n"; if (OUT) { mkdirSync(dirname(OUT), { recursive: true }); writeFileSync(OUT, R); } else process.stdout.write(R); } catch (e) { console.error(`理由: 指摘の JSON を書けない: ${e.message}。\nユーザーが次にすること: 一時ファイルを置くフォルダ(環境変数 TMPDIR のフォルダ)に書けるかを確かめてから、もう一度実行する。`); process.exit(2); }
+process.exitCode = F.length && !OUT ? 1 : 0;

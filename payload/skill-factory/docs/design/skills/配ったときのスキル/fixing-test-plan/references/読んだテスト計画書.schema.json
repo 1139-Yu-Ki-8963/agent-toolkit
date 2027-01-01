@@ -1,0 +1,164 @@
+{
+  "title": "読んだテスト計画書.json の形",
+  "description": "read-test-plan.mjs が step 2-5 で書き、step 2-6 と step 3-1 が読む、テスト計画書から取り出した値",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "テスト計画書のパス",
+    "直すケース",
+    "前提の状況",
+    "シナリオテストの表"
+  ],
+  "properties": {
+    "テスト計画書のパス": {
+      "type": "string",
+      "minLength": 1,
+      "description": "依頼か判定の記録に書かれたパス"
+    },
+    "直すケース": {
+      "type": "array",
+      "description": "直すケースごとの、テストケースの一覧の表の行",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "番号",
+          "確かめ方",
+          "対象の番号",
+          "前提の状況",
+          "依頼の文",
+          "回答",
+          "実行の回数",
+          "期待する結果",
+          "期待の根拠",
+          "判定"
+        ],
+        "properties": {
+          "番号": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "ケースの番号"
+          },
+          "確かめ方": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$",
+            "description": "表のセルの文字。セルが空のときは空の文字列。空の文字列も正しい値なので、pattern ですべての文字列を受ける"
+          },
+          "対象の番号": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$",
+            "description": "表のセルの文字。セルが空のときは空の文字列。空の文字列も正しい値なので、pattern ですべての文字列を受ける"
+          },
+          "前提の状況": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$",
+            "description": "表のセルの文字。セルが空のときは空の文字列。空の文字列も正しい値なので、pattern ですべての文字列を受ける"
+          },
+          "依頼の文": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$",
+            "description": "表のセルの文字。セルが空のときは空の文字列。空の文字列も正しい値なので、pattern ですべての文字列を受ける"
+          },
+          "回答": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$",
+            "description": "表のセルの文字。セルが空のときは空の文字列。空の文字列も正しい値なので、pattern ですべての文字列を受ける"
+          },
+          "実行の回数": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$",
+            "description": "表のセルの文字。セルが空のときは空の文字列。空の文字列も正しい値なので、pattern ですべての文字列を受ける"
+          },
+          "期待する結果": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$",
+            "description": "表のセルの文字。セルが空のときは空の文字列。空の文字列も正しい値なので、pattern ですべての文字列を受ける"
+          },
+          "期待の根拠": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$",
+            "description": "表のセルの文字。セルが空のときは空の文字列。空の文字列も正しい値なので、pattern ですべての文字列を受ける"
+          },
+          "判定": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$",
+            "description": "表のセルの文字。セルが空のときは空の文字列。空の文字列も正しい値なので、pattern ですべての文字列を受ける"
+          }
+        }
+      }
+    },
+    "前提の状況": {
+      "type": "array",
+      "description": "章「前提の状況として置くファイルとコマンド」の見出しごとの 1 件",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "名前",
+          "全文",
+          "ケース"
+        ],
+        "properties": {
+          "名前": {
+            "type": "string",
+            "minLength": 1,
+            "description": "見出しの名前"
+          },
+          "全文": {
+            "type": "string",
+            "minLength": 1,
+            "description": "見出しの行からの全文"
+          },
+          "ケース": {
+            "type": "array",
+            "description": "この見出しを前提の状況に持つケースの番号",
+            "items": {
+              "type": "string",
+              "pattern": "^[\\s\\S]*$",
+              "description": "ケースの番号のセルの文字。空の文字列も正しい値なので、pattern ですべての文字列を受ける"
+            }
+          }
+        }
+      }
+    },
+    "シナリオテストの表": {
+      "description": "章「シナリオテストの表」の行。章がないときは「なし」",
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "なし"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "シナリオの番号",
+              "含むケース",
+              "実行の回数"
+            ],
+            "properties": {
+              "シナリオの番号": {
+                "type": "string",
+                "minLength": 1,
+                "description": "表のセルの文字"
+              },
+              "含むケース": {
+                "type": "string",
+                "pattern": "^[\\s\\S]*$",
+                "description": "表のセルの文字。空の文字列も正しい値なので、pattern ですべての文字列を受ける"
+              },
+              "実行の回数": {
+                "type": "string",
+                "pattern": "^[\\s\\S]*$",
+                "description": "表のセルの文字。空の文字列も正しい値なので、pattern ですべての文字列を受ける"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

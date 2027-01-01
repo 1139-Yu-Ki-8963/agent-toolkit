@@ -10,7 +10,7 @@ import path from 'node:path';
 
 const [dirArg] = process.argv.slice(2);
 if (!dirArg) {
-  console.error('引数が足りない。node scripts/read-target-skill.mjs "<テスト対象のスキルのフォルダ>" の形で実行してください。');
+  console.error('引数の数が違う。node scripts/read-target-skill.mjs "<テスト対象のスキルのフォルダ>" の形で実行してください。');
   process.exit(2);
 }
 const dir = dirArg.replace(/\/+$/, '');

@@ -1,0 +1,34 @@
+{
+ "output_step": [
+  {
+   "skill": "designing-skill-test-scenarios",
+   "output": "テスト計画書",
+   "step_key": "s4-2",
+   "changes_existing": 1
+  }
+ ],
+ "sf_script_free": [
+  {
+   "skill": "designing-skill-test-scenarios",
+   "path": "scripts/lib-scenarios.mjs",
+   "why": "ほかのスクリプトが読む"
+  },
+  {
+   "skill": "designing-skill-test-scenarios",
+   "path": "scripts/make-sample.mjs",
+   "why": "見本を作るコマンド"
+  },
+  {
+   "skill": "designing-skill-test-scenarios",
+   "path": "scripts/next.mjs",
+   "why": "全体の決まりが使う"
+  }
+ ],
+ "script_many": [
+  {
+   "skill": "designing-skill-test-scenarios",
+   "path": "scripts/check-result.mjs",
+   "why": "引数の違い"
+  }
+ ]
+}

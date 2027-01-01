@@ -1,0 +1,24 @@
+{
+ "output_step": [
+  {
+   "skill": "generating-skill-guide",
+   "output": "スキルの案内",
+   "step_key": "s3-2",
+   "changes_existing": 1
+  }
+ ],
+ "sf_script_free": [
+  {
+   "skill": "generating-skill-guide",
+   "path": "scripts/make-sample.mjs",
+   "why": "見本を作るコマンド"
+  }
+ ],
+ "script_many": [
+  {
+   "skill": "generating-skill-guide",
+   "path": "scripts/generate-guide.mjs",
+   "why": "引数の違い"
+  }
+ ]
+}

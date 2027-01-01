@@ -1,27 +1,26 @@
 #!/usr/bin/env node
 // 目的: check-result.mjs が、step 2-8 の種別の表と step 3-1 の直しの案の見本を通し、「いいえ」と「決まらない」で中止の 2 行と終了コード 5 を、形の外れ、根拠の引用の外れ、パスの外れ、一覧の抜けで、欄の場所と直し方の行と終了コード 1 を出すことを確かめる
 // 引数: なし(node --test で実行する)
-// 読むもの: 1 つ上のスクリプトと scripts/tests/見本/。スクリプトが読む references/ の形のファイルとつながりの一覧と、.tools/ の Ajv 一式
+// 読むもの: 1 つ上のスクリプトと scripts/tests/見本/。スクリプトが読む references/ の形のファイルとつながりの一覧と、共通の 確かめる.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
 // 終了コード: 0 はすべて合格。0 でないときは不合格がある
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { prepared, run, readTmp, writeTmp, cleanup } from './fixture.mjs';
-import { AJV_SKIP } from './ajv-skip.mjs';
 after(cleanup);
 
 const check = (c, step) => run(c, 'check-result.mjs', step, c.tmp);
 const edit = (c, f) => { const v = readTmp(c, '直しの案.json'); f(v); writeTmp(c, '直しの案.json', v); };
 
-test('見本の種別の表と直しの案は終了コード 0', { skip: AJV_SKIP }, () => {
+test('見本の種別の表と直しの案は終了コード 0', () => {
   const c = prepared();
   assert.equal(check(c, '2-8').status, 0, check(c, '2-8').stderr);
   const r = check(c, '3-1');
   assert.equal(r.status, 0, r.stderr);
 });
 
-test('種別の表の有無が「いいえ」のときは、規約集が読み込まれていない理由で中止する', { skip: AJV_SKIP }, () => {
+test('種別の表の有無が「いいえ」のときは、規約集が読み込まれていない理由で中止する', () => {
   const c = prepared();
   writeTmp(c, '種別の表.json', { 種別の表の有無: 'いいえ', 種別の表: [] });
   const r = check(c, '2-8');
@@ -31,7 +30,7 @@ test('種別の表の有無が「いいえ」のときは、規約集が読み�
   assert.match(check(c, '2-8').stderr, /^\/種別の表: .*行が 0 件。直し方: /);
 });
 
-test('判断が「決まらない」のときは中止する', { skip: AJV_SKIP }, () => {
+test('判断が「決まらない」のときは中止する', () => {
   const c = prepared();
   edit(c, (v) => { v['ケース'][1]['判断']['追加する対象'] = '決まらない'; });
   const r = check(c, '3-1');
@@ -43,7 +42,7 @@ test('判断が「決まらない」のときは中止する', { skip: AJV_SKIP 
   assert.match(both.stderr, /ケース 1 の「直せない項目」.*ケース 3 の期待する結果の「直すか」/);
 });
 
-test('外れた直しの案は、外れた箇所と直し方の行を出す', { skip: AJV_SKIP }, () => {
+test('外れた直しの案は、外れた箇所と直し方の行を出す', () => {
   // 外れの行は、欄の場所を頭に持ち、値が文の途中に入るので、確かめる語の前後を決めずに、語の並びだけを比べる
   const bad = [
     [(v) => { v['ケース'][1]['期待する結果']['後の文'] = 'エラーの件数が 1 件である'; }, /合う判定が「AI が読んで判定する」で、行の「判定」の値「値を比べる」と違うのに/],
@@ -71,7 +70,7 @@ test('外れた直しの案は、外れた箇所と直し方の行を出す', { 
   }
 });
 
-test('根拠が種別の表のときは、欄「種別の表の根拠」の性質が種別の表にあるかを確かめる', { skip: AJV_SKIP }, () => {
+test('根拠が種別の表のときは、欄「種別の表の根拠」の性質が種別の表にあるかを確かめる', () => {
   const c = prepared();
   edit(c, (v) => { v['期待の根拠'].shift(); v['種別の表の根拠'] = [{ ケースの番号: '3', 性質: '保守性' }]; });
   assert.equal(check(c, '3-1').status, 0);

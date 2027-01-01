@@ -10,13 +10,11 @@ import { TEMPLATE_PATH, templateLayout, buildStateText } from './lib-state.mjs';
 
 const [outArg] = process.argv.slice(2);
 if (!outArg) {
-  process.stderr.write('理由: 引数が足りない。\nユーザーが次にすること: node scripts/make-sample.mjs "<見本のフォルダ>" の形で実行してください。\n');
-  process.exit(2);
+  console.error('理由: 引数の数が違う。\nユーザーが次にすること: node scripts/make-sample.mjs "<見本のフォルダ>" の形で実行してください。'); process.exit(2);
 }
 let template;
 try { template = fs.readFileSync(TEMPLATE_PATH, 'utf8'); } catch {
-  process.stderr.write(`理由: ${TEMPLATE_PATH} を読めない。\nユーザーが次にすること: スキルを入れ直してから、もう一度実行してください。\n`);
-  process.exit(2);
+  console.error(`理由: ${TEMPLATE_PATH} を読めない。\nユーザーが次にすること: スキルを入れ直してから、もう一度実行してください。`); process.exit(2);
 }
 
 const stages = ['要件定義書', '分割設計書', '構成の案', 'SKILL.md', '照合の指摘の一覧', 'テスト計画書', 'シナリオテストの表', '判定の記録'];

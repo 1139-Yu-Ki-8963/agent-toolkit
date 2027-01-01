@@ -1,0 +1,143 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "step の一覧",
+    "付属のファイルの一覧"
+  ],
+  "properties": {
+    "step の一覧": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "step",
+          "名前",
+          "種別",
+          "流れのパターン",
+          "入力",
+          "出力",
+          "中止の条件",
+          "中止の理由",
+          "ユーザーが次にすること",
+          "中止までの成果物",
+          "選択肢",
+          "行き先",
+          "1 件の定義",
+          "0 件のときの動き",
+          "決めた値",
+          "使うリファレンスの章"
+        ],
+        "properties": {
+          "step": {
+            "$comment": "phase の番号と、phase の中の順を取り出せるように、2 つの数字をハイフンでつないだ形にする",
+            "type": "string",
+            "pattern": "^[0-9]+-[0-9]+$"
+          },
+          "名前": {
+            "type": "string",
+            "minLength": 1
+          },
+          "種別": {
+            "enum": [
+              "固定の手順",
+              "AI による推論"
+            ]
+          },
+          "流れのパターン": {
+            "enum": [
+              "直列",
+              "分岐",
+              "繰り返し",
+              "やり直し",
+              "ユーザー確認",
+              "委任"
+            ]
+          },
+          "入力": {
+            "type": "string",
+            "minLength": 1
+          },
+          "出力": {
+            "type": "string",
+            "minLength": 1
+          },
+          "中止の条件": {
+            "type": "string",
+            "minLength": 1
+          },
+          "中止の理由": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ユーザーが次にすること": {
+            "type": "string",
+            "minLength": 1
+          },
+          "中止までの成果物": {
+            "type": "string",
+            "minLength": 1
+          },
+          "選択肢": {
+            "type": "string",
+            "minLength": 1
+          },
+          "行き先": {
+            "type": "string",
+            "minLength": 1
+          },
+          "1 件の定義": {
+            "type": "string",
+            "minLength": 1
+          },
+          "0 件のときの動き": {
+            "type": "string",
+            "minLength": 1
+          },
+          "決めた値": {
+            "type": "string",
+            "minLength": 1
+          },
+          "使うリファレンスの章": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "付属のファイルの一覧": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "パス",
+          "種類",
+          "内容",
+          "章の本文"
+        ],
+        "properties": {
+          "パス": {
+            "$comment": "付属のファイルを、スキルの決まった 2 つのフォルダの下に置く",
+            "type": "string",
+            "pattern": "^(references|scripts)/."
+          },
+          "種類": {
+            "type": "string",
+            "minLength": 1
+          },
+          "内容": {
+            "type": "string",
+            "minLength": 1
+          },
+          "章の本文": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,15 +1,14 @@
 #!/usr/bin/env node
 // 目的: このスキルのスクリプトが共通に使う部品として、一時フォルダの中間成果物の名前、中止の 2 行の出し方、形のファイルとつながりの一覧で確かめる JSON の読み書き、パスの読み方、Markdown の章の区切り方と表の読み方、直しの案をテスト計画書に写す処理(期待する結果と前提の状況の置き換えと、前提の状況の見出しの決め方と、追加するファイルの行の形)を持つ
 // 引数: なし(ほかのスクリプトが import して使う)
-// 読むもの: readJson と writeJson と misfits が、一時フォルダの JSON と、このスキルの references/<形の名前>.schema.json と、あるときだけ references/<形の名前>.つながり.json と、つながりの一覧が指すファイルと、load-ajv.mjs が読む Ajv 一式を読む
+// 読むもの: readJson と writeJson と misfits が、一時フォルダの JSON と、このスキルの references/<形の名前>.schema.json と、あるときだけ references/<形の名前>.つながり.json と、つながりの一覧が指すファイルと、共通の 確かめる.mjsを読む
 // 書くもの: writeJson が、一時フォルダの JSON を書く。stop と usage が、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行を出す
 // 終了コード: 単独で実行したときは、何もせずに 0 で終わる。stop は、読み込んだスクリプトを、渡された終了コード(渡さないときは 1)で終わらせる。usage は 2 で終わらせる。misfits と readJson と writeJson は、形の確かめを実行できないときに 2 で終わらせる
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { run as runLinks } from './check-links.mjs';
-import { run as runShape } from './check-shape.mjs';
+import { runLinks as runLinks, runShape as runShape } from '../../共通/scripts/shared/確かめる.mjs';
 
 // 一時フォルダの中のファイルの名前。中間成果物の表の置き場と同じ名前にする
 export const FILES = {
@@ -38,7 +37,7 @@ const REFERENCES = path.join(path.dirname(fileURLToPath(import.meta.url)), '..',
 export function misfits(dir, name) {
   const file = path.join(dir, name);
   const form = path.join(REFERENCES, path.basename(name, '.json'));
-  const cannot = (r) => stop(`${file} の形の確かめを実行できない(${r.lines.join(' ')})。`, 'step 1-2 から行い直して、前提ツール(ajv、ajv-formats、ajv-keywords)を入れてから、もう一度実行する。', { code: 2 });
+  const cannot = (r) => stop(`${file} の形の確かめを実行できない(${r.lines.join(' ')})。`, 'スキルを入れ直してから、もう一度実行する。', { code: 2 });
   const shape = runShape(`${form}.schema.json`, file);
   if (shape.code === 2) cannot(shape);
   if (shape.lines.length > 0 || !fs.existsSync(`${form}.つながり.json`)) return shape.lines;

@@ -1,9 +1,14 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
-import { join, resolve, basename } from "node:path";
+// 目的: SKILL.md のフロントマターの形を調べ、指摘の JSON を書く
+// 引数: <調べるスキルのフォルダ> [--out <指摘の JSON のパス>]
+// 読むもの: 調べるスキルの SKILL.md と、中身のハッシュ値のもとのファイル
+// 書くもの: --out のファイル(ないときは標準出力)
+// 終了コード: 0 は、指摘がないか、--out のファイルに書いた。1 は、標準出力に出した指摘がある。2 は中止(引数の誤りか、読めないか、書けない)
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
+import { join, resolve, basename, dirname } from "node:path";
 import { contentHash } from "./content-hash.mjs";
 const A = process.argv.slice(2), oi = A.indexOf("--out"), OUT = oi >= 0 ? A[oi + 1] : "", DIR = A.find((a, i) => oi < 0 || (i !== oi && i !== oi + 1));
-if (!DIR || (oi >= 0 && !OUT) || A.length !== (oi >= 0 ? 3 : 1) || !existsSync(join(DIR, "SKILL.md"))) { console.error("使い方: node check-schema.mjs <調べるスキルのフォルダ> [--out <指摘の JSON のパス>]"); process.exit(2); } process.on("uncaughtException", e => { console.error(`調べられない: ${e.message}`); process.exit(2); });
+if (!DIR || (oi >= 0 && !OUT) || A.length !== (oi >= 0 ? 3 : 1) || !existsSync(join(DIR, "SKILL.md"))) { console.error("理由: 引数の数が違うか、渡したパスにファイルがない。渡し方: node scripts/check-schema.mjs <調べるスキルのフォルダ> [--out <指摘の JSON のパス>]\nユーザーが次にすること: 依頼のパスを確かめてから、もう一度実行する。"); process.exit(2); } process.on("uncaughtException", e => { console.error(`理由: 調べられない: ${e.message}。\nユーザーが次にすること: 調べるスキルのフォルダのパスを確かめてから、もう一度実行する。`); process.exit(2); });
 const F = [], SEV = { CRITICAL: "重大", HIGH: "重大", MEDIUM: "注意", LOW: "注意", INFO: "参考" }, M = "SKILL.md";
 const add = (item, src, ded, line, message, fix) => F.push({ check: "check-schema", item, kind: "構造", severity: SEV[src], source_severity: src, dimension: "正しさ", deduction: ded, file: M, line, message, fix });
 const raw = readFileSync(join(DIR, M));
@@ -45,5 +50,5 @@ if (fb.length) add("alwaysApply と globs", "HIGH", 15, LN[fb[0]], `フロント
 if ("metadata.version" in V && !/^(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})$/.test(V["metadata.version"])) add("metadata.version の形", "HIGH", 15, LN["metadata.version"], `metadata.version「${V["metadata.version"]}」が「1.2.3」の形でない。`, "metadata.version を、点で区切った 3 つの整数にする。");
 let hash = null; try { hash = contentHash(DIR); } catch { hash = null; }
 const d = new Date(), pad = n => String(n).padStart(2, "0"), started = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
-try { const R = JSON.stringify({ script: "check-schema", target: resolve(DIR), status: "済み", started, content_hash: hash, findings: F }, null, 2) + "\n"; if (OUT) writeFileSync(OUT, R); else process.stdout.write(R); } catch (e) { console.error(`指摘の JSON を書けない: ${e.message}`); process.exit(2); }
-process.exitCode = F.length ? 1 : 0;
+try { const R = JSON.stringify({ script: "check-schema", target: resolve(DIR), status: "済み", started, content_hash: hash, findings: F }, null, 2) + "\n"; if (OUT) { mkdirSync(dirname(OUT), { recursive: true }); writeFileSync(OUT, R); } else process.stdout.write(R); } catch (e) { console.error(`理由: 指摘の JSON を書けない: ${e.message}。\nユーザーが次にすること: 一時ファイルを置くフォルダ(環境変数 TMPDIR のフォルダ)に書けるかを確かめてから、もう一度実行する。`); process.exit(2); }
+process.exitCode = F.length && !OUT ? 1 : 0;

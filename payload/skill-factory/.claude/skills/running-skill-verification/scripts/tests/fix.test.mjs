@@ -10,9 +10,8 @@ import path from 'node:path';
 import { FIX, setup } from './fixture.mjs';
 import { copyProblems, newContents, targetOf } from '../fix.mjs';
 import test from 'node:test';
-import { AJV_SKIP } from './ajv-skip.mjs';
 
-test('fix.mjs の終了コードと書く中身', { skip: AJV_SKIP }, () => {
+test('fix.mjs の終了コードと書く中身', () => {
   const p = setup('fix');
   try {
     // 文の全体でなく、決め手の語があるかだけを見る

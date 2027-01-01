@@ -14,7 +14,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const sample = path.join(here, 'tests', '見本');
 const [out] = process.argv.slice(2);
 if (!out) {
-  console.error('引数が足りない。node scripts/make-sample.mjs "<見本のフォルダ>" の形で実行してください。');
+  console.error('引数の数が違う。node scripts/make-sample.mjs "<見本のフォルダ>" の形で実行してください。');
   process.exit(2);
 }
 

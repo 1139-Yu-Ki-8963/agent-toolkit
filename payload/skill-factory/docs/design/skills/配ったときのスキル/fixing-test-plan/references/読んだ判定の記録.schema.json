@@ -1,0 +1,107 @@
+{
+  "title": "読んだ判定の記録.json の形",
+  "description": "read-judgment-record.mjs が step 2-4 で書き、step 2-5 からあとのスクリプトが読む、判定の記録から取り出した値",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "判定の記録のパス",
+    "判定の記録があるフォルダ",
+    "判定の記録があるフォルダの絶対パス",
+    "出力先のフォルダ",
+    "テスト計画書のパス",
+    "テスト計画書の絶対パス",
+    "テスト対象のスキルのフォルダ",
+    "テスト対象のスキルのフォルダの絶対パス",
+    "直すケースの番号",
+    "ケースごとの判定"
+  ],
+  "properties": {
+    "判定の記録のパス": {
+      "type": "string",
+      "minLength": 1,
+      "description": "依頼に書かれたパス"
+    },
+    "判定の記録があるフォルダ": {
+      "type": "string",
+      "minLength": 1,
+      "description": "書かれたパスの形を保ったフォルダ"
+    },
+    "判定の記録があるフォルダの絶対パス": {
+      "type": "string",
+      "minLength": 1,
+      "description": "絶対パス"
+    },
+    "出力先のフォルダ": {
+      "type": "string",
+      "minLength": 1,
+      "description": "判定の記録があるフォルダの 1 つ上"
+    },
+    "テスト計画書のパス": {
+      "type": "string",
+      "minLength": 1,
+      "description": "依頼か判定の記録に書かれたパス"
+    },
+    "テスト計画書の絶対パス": {
+      "type": "string",
+      "minLength": 1,
+      "description": "絶対パス"
+    },
+    "テスト対象のスキルのフォルダ": {
+      "type": "string",
+      "minLength": 1,
+      "description": "判定の記録に書かれたパス"
+    },
+    "テスト対象のスキルのフォルダの絶対パス": {
+      "type": "string",
+      "minLength": 1,
+      "description": "絶対パス"
+    },
+    "直すケースの番号": {
+      "type": "array",
+      "description": "依頼の番号を 1 つずつにしたもの",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9]+$",
+        "description": "ケースの番号"
+      }
+    },
+    "ケースごとの判定": {
+      "type": "array",
+      "description": "直すケースごとの、判定の記録の表の行",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ケースの番号",
+          "実施したか",
+          "合否",
+          "根拠か未実施の理由"
+        ],
+        "properties": {
+          "ケースの番号": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "ケースの番号"
+          },
+          "実施したか": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$",
+            "description": "表のセルの文字。空の文字列も正しい値なので、pattern ですべての文字列を受ける"
+          },
+          "合否": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$",
+            "description": "表のセルの文字。空の文字列も正しい値なので、pattern ですべての文字列を受ける"
+          },
+          "根拠か未実施の理由": {
+            "type": "string",
+            "pattern": "^[\\s\\S]*$",
+            "description": "表のセルの文字。空の文字列も正しい値なので、pattern ですべての文字列を受ける"
+          }
+        }
+      }
+    }
+  }
+}

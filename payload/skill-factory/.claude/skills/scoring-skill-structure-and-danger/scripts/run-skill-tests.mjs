@@ -10,7 +10,7 @@ import { join, resolve, relative, dirname } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 const A = process.argv.slice(2), oi = A.indexOf("--out"), OUT = oi >= 0 ? A[oi + 1] : "", DIR = A.find((a, i) => oi < 0 || (i !== oi && i !== oi + 1));
-if (!DIR || (oi >= 0 && !OUT) || A.length !== (oi >= 0 ? 3 : 1) || !existsSync(join(DIR, "SKILL.md"))) { console.error("使い方: node run-skill-tests.mjs <調べるスキルのフォルダ> [--out <結果の JSON のパス>]"); process.exit(2); }
+if (!DIR || (oi >= 0 && !OUT) || A.length !== (oi >= 0 ? 3 : 1) || !existsSync(join(DIR, "SKILL.md"))) { console.error("理由: 引数の数が違うか、渡したパスにファイルがない。渡し方: node scripts/run-skill-tests.mjs <調べるスキルのフォルダ> [--out <結果の JSON のパス>]\nユーザーが次にすること: 依頼のパスを確かめてから、もう一度実行する。"); process.exit(2); }
 const root = resolve(DIR);
 // 見本のフォルダの中のテストは、スキルのテストが読む材料なので流さない。
 const walk = (d) => !existsSync(d) ? [] : readdirSync(d, { withFileTypes: true }).filter((e) => !e.name.startsWith(".") && e.name !== "node_modules" && !/見本|sample|fixture/i.test(e.name)).flatMap((e) => e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]);
@@ -31,5 +31,5 @@ const tests = count("tests"), skipped = count("skipped") + count("todo"), fail =
 const failed = [...out.matchAll(/^\s*not ok \d+ - (.+)$/gm)].map((m) => m[1].replace(root, "").slice(0, 200)).slice(0, 20);
 const why = !files.length ? "テストのファイルがない" : code !== 0 ? `テストが終了コード ${code} で終わった` : !tests ? "実行したテストが 0 件" : skipped ? `飛ばしたテストが ${skipped} 件` : "";
 const result = { script: "run-skill-tests", target: root, pass: !why, why, files: files.map((p) => relative(root, p).split("\\").join("/")), tests, fail, skipped, failed };
-try { const R = JSON.stringify(result, null, 2) + "\n"; if (OUT) writeFileSync(OUT, R); else process.stdout.write(R); } catch (e) { console.error(`結果の JSON を書けない: ${e.message}`); process.exit(2); }
+try { const R = JSON.stringify(result, null, 2) + "\n"; if (OUT) writeFileSync(OUT, R); else process.stdout.write(R); } catch (e) { console.error(`理由: 結果の JSON を書けない: ${e.message}。\nユーザーが次にすること: 結果の JSON の書き先を、調べるスキルのフォルダの外の、まだないファイルのパスにしてから、もう一度実行する。`); process.exit(2); }
 process.exitCode = why ? 1 : 0;

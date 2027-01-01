@@ -1,14 +1,13 @@
 #!/usr/bin/env node
 // 目的: AI が決める step(4-1、5-1、5-2、5-3、6-1、6-2、7-1、7-2、8-1、8-3、9-1)が一時フォルダに書いた結果の JSON を、形のファイルと、つながりの一覧と、分割設計書の章の並びで確かめ、step 8-1 では質問の件数を出す
 // 引数: <step の番号> "<一時フォルダのパス>/<結果の名前>.json"
-// 読むもの: <結果の名前>.json と、step 5-2 と 5-3 では同じフォルダの 作業の流れの表.json、step 6-2 では 切り方の案の一覧.json、step 8-3 と質問が 0 件の step 8-1 では 分割設計書の下書き.json と 質問の一覧.json と 書く下書き.json。このスクリプトの 1 つ上の references/ の、それぞれの形のファイル(<結果の名前>.schema.json)とつながりの一覧(<結果の名前>.つながり.json)。load-ajv.mjs が読む Ajv 一式
+// 読むもの: <結果の名前>.json と、step 5-2 と 5-3 では同じフォルダの 作業の流れの表.json、step 6-2 では 切り方の案の一覧.json、step 8-3 と質問が 0 件の step 8-1 では 分割設計書の下書き.json と 質問の一覧.json と 書く下書き.json。このスクリプトの 1 つ上の references/ の、それぞれの形のファイル(<結果の名前>.schema.json)とつながりの一覧(<結果の名前>.つながり.json)。共通の 確かめる.mjs
 // 書くもの: なし(step 8-1 では、標準出力に質問の件数を出す)
 // 終了コード: 0 は形に合う。1 は形かつながりか章の並びに外れる。2 は引数の誤り。5 は、直しても合わない結果(欄「決まらない」を持つか、切り方の案が 0 件)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { run as checkShape } from './check-shape.mjs';
-import { checkLinks } from './check-links.mjs';
+import { runShape as checkShape, checkLinks } from '../../共通/scripts/shared/確かめる.mjs';
 
 const stop = (code, reason, next) => {
   console.error(`理由: ${reason}`);
@@ -65,8 +64,8 @@ const load = (n) => {
 
 // つながりの一覧は、番号の欄を持つ組の一覧だけを指せるので、番号の並びと 1 件の案を、組の一覧に並べ直してから渡す
 const LINKED = {
-  '5-2': (r) => ({ 重なる作業の番号: r[name].flatMap((s) => s['重なる作業の番号'].map((番号) => ({ 番号 }))) }),
-  '5-3': (r) => ({ 重なる作業の番号: r[name].flatMap((s) => s['重なる作業の番号'].map((番号) => ({ 番号 }))) }),
+  '5-2': (r) => ({ 重なる作業の番号: r[name].flatMap((s) => s['重なる作業の番号']) }),
+  '5-3': (r) => ({ 重なる作業の番号: r[name].flatMap((s) => s['重なる作業の番号']) }),
   '6-2': (r) => ({ 選んだ案: [r[name]] }),
 };
 if (LINKED[step]) {

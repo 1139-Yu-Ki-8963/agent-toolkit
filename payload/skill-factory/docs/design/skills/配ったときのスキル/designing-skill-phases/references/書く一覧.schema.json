@@ -1,0 +1,38 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "書く一覧",
+    "変更なし"
+  ],
+  "properties": {
+    "書く一覧": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "書くパス",
+          "一時フォルダの中のパス"
+        ],
+        "properties": {
+          "書くパス": {
+            "type": "string",
+            "minLength": 1
+          },
+          "一時フォルダの中のパス": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "変更なし": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

@@ -1,14 +1,13 @@
 #!/usr/bin/env node
 // 目的: レビュアー 2 人の返り値の JSON を形と答えの番号で確かめ、指摘を集め、答えの番号か語と項目の組が同じ指摘を 1 件にし、答えの番号の指摘を答えの一覧の順に、語の指摘をそのあとに語と項目の順に並べた指摘の和集合の表を作る
 // 引数: "<レビュアー 1 人目の返り値の JSON>" "<レビュアー 2 人目の返り値の JSON>" "<突き合わせの材料の JSON>"
-// 読むもの: 引数の 3 つのファイルと、このスクリプトの 1 つ上の references/ のレビュアーの返り値.schema.json、レビュアーの返り値.つながり.json、突き合わせの材料.schema.json と、load-ajv.mjs が読む Ajv 一式
+// 読むもの: 引数の 3 つのファイルと、このスクリプトの 1 つ上の references/ のレビュアーの返り値.schema.json、レビュアーの返り値.つながり.json、突き合わせの材料.schema.json と、共通の 確かめる.mjs
 // 書くもの: なし(標準出力に、指摘の和集合の表か「指摘なし」を出す)
 // 終了コード: 0 は和集合を出した。1 は材料の JSON が形に外れる。2 は引数の誤り。5 は返り値が形か答えの番号の確かめに外れる(外れの行は、返り値のファイルのパスで始まる)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { run as checkShape } from './check-shape.mjs';
-import { run as checkLinks } from './check-links.mjs';
+import { runShape as checkShape, runLinks as checkLinks } from '../../共通/scripts/shared/確かめる.mjs';
 
 const stop = (code, reason, next) => {
   console.error(`理由: ${reason}`);
