@@ -1,8 +1,8 @@
 {
  "parts": {
   "skill-factory": [
-   3690031,
-   "854a8006"
+   3690123,
+   "814f36c0"
   ],
   "kit": [
    1205,
@@ -17,8 +17,8 @@
    "0a262909"
   ],
   "common": [
-   618511,
-   "d3c5efdf"
+   626835,
+   "3c12b6ee"
   ],
   "skill-generating-specification-ledger": [
    87862,

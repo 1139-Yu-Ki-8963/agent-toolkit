@@ -219,6 +219,11 @@
           "name": "generating-handover-page",
           "ja": "プロジェクトへ渡す納品物の説明のHTMLを作る",
           "cat": "管理"
+        },
+        {
+          "name": "reporting-heading-level-skips",
+          "ja": "見出しの階層の飛びを見つける",
+          "cat": "管理"
         }
       ]
     },

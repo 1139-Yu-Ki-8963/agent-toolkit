@@ -1657,6 +1657,37 @@
           "agents": "「先に要るもの」の記載"
         }
       }
+    },
+    {
+      "id": "reporting-heading-level-skips",
+      "name": "見出しの階層の飛びを見つける",
+      "line": "文書の見出しを上から順に見て、階層の飛びを一覧にする。",
+      "target": "文書",
+      "stage": "作業のたびに使う",
+      "folder": "skills",
+      "flow": [
+        "reporting-heading-level-skips"
+      ],
+      "rules": [],
+      "separate": true,
+      "facets": {
+        "kind": "set",
+        "publication": "listed",
+        "adoption": "adopted",
+        "maturity": "unknown",
+        "languages": {
+          "state": "unknown"
+        },
+        "testLevels": {
+          "state": "unknown"
+        },
+        "testViews": {
+          "state": "unknown"
+        },
+        "methods": {
+          "state": "unknown"
+        }
+      }
     }
   ],
   "stages": [
