@@ -1,0 +1,29 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "標準のタグの名前の形",
+  "description": "assets/標準のタグの名前.json の形。HTML と SVG の標準のタグの名前を持つ",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "HTML",
+    "SVG"
+  ],
+  "properties": {
+    "HTML": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "SVG": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

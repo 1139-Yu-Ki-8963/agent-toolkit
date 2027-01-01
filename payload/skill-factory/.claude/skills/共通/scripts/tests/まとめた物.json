@@ -1,0 +1,734 @@
+[
+ {
+  "file": "fingerprint.test.mjs",
+  "to": "fingerprint.test.mjs",
+  "sha256": "37168675b482ef53e9536a965eece651321d9b35c77644c2b6e8420afb861aed",
+  "skills": [
+   "automating-e2e-test-execution",
+   "checking-ui-accessibility-with-axe-core",
+   "checking-ui-against-design-md",
+   "designing-black-box-test-cases",
+   "designing-business-flow-test-scenarios",
+   "fixing-ui-against-design-md",
+   "generating-design-decision-record",
+   "generating-e2e-users-template",
+   "generating-specification-ledger",
+   "managing-design-md-rules-from-review-findings",
+   "managing-textlint-banned-words",
+   "reconciling-specification-layers",
+   "reporting-daily-results",
+   "setting-up-design-md-lint-hook",
+   "setting-up-e2e-test-data",
+   "setting-up-test-case-provisional-values"
+  ]
+ },
+ {
+  "file": "read-masked-insert.test.mjs",
+  "to": "read-masked-insert.test.mjs",
+  "sha256": "60280293d9ad220d6d2097efd38437cc3eb75eaa6d460753819d8ae5963a7684",
+  "skills": [
+   "automating-e2e-test-execution",
+   "checking-ui-breakage",
+   "designing-black-box-test-cases",
+   "designing-business-flow-test-scenarios",
+   "generating-e2e-users-template",
+   "setting-up-e2e-test-data",
+   "setting-up-e2e-test-harness"
+  ]
+ },
+ {
+  "file": "read-masked-link.test.mjs",
+  "to": "read-masked-link.test.mjs",
+  "sha256": "41cf296dfeb3f1c88f3be7dcf2f30e8117549b22253767096fc59e14cb1d9582",
+  "skills": [
+   "automating-e2e-test-execution",
+   "checking-ui-breakage",
+   "designing-black-box-test-cases",
+   "designing-business-flow-test-scenarios",
+   "generating-e2e-users-template",
+   "setting-up-e2e-test-data",
+   "setting-up-e2e-test-harness"
+  ]
+ },
+ {
+  "file": "read-masked.test.mjs",
+  "to": "read-masked.test.mjs",
+  "sha256": "d19598e771c159147cf170ebfedc35daaa095d6a3b8fa5e411dff7336b921b9e",
+  "skills": [
+   "automating-e2e-test-execution",
+   "checking-ui-breakage",
+   "designing-black-box-test-cases",
+   "designing-business-flow-test-scenarios",
+   "generating-e2e-users-template",
+   "setting-up-e2e-test-data",
+   "setting-up-e2e-test-harness"
+  ]
+ },
+ {
+  "file": "make-sample-date.test.mjs",
+  "to": "make-sample-date.test.mjs",
+  "sha256": "abe34649df13f7066d032fa3db6fcf104b56d63f56827ba2472275ae5f5c3fc6",
+  "skills": [
+   "checking-ui-against-design-md",
+   "generating-design-decision-record",
+   "generating-design-md-and-system-html",
+   "reporting-repository-design-inventory"
+  ]
+ },
+ {
+  "file": "parse-reply.test.mjs",
+  "to": "parse-reply.test.mjs",
+  "sha256": "9f6470f9f77c046cfa355ee5c2b215a2d7c747cddc7f079f3f97a2a260266164",
+  "skills": [
+   "checking-ui-against-design-md",
+   "checking-ui-breakage",
+   "fixing-ui-against-design-md",
+   "fixing-ui-alignment",
+   "fixing-ui-breakage"
+  ]
+ },
+ {
+  "file": "visual-check.test.mjs",
+  "to": "visual-check.test.mjs",
+  "sha256": "2ec424785c7be2bee3a24d0ed29556c1d6c7b2479c3e5d321e23971a1cda3242",
+  "skills": [
+   "automating-e2e-test-execution",
+   "designing-black-box-test-cases",
+   "setting-up-e2e-test-data",
+   "setting-up-e2e-test-harness",
+   "setting-up-test-case-provisional-values"
+  ]
+ },
+ {
+  "file": "e2e-layout-link.test.mjs",
+  "to": "e2e-layout-link.test.mjs",
+  "sha256": "83aa5f7b4ea2f91c50048b0497bd69c2f9b98c82235b85f396c8e959ed0b8f1f",
+  "skills": [
+   "automating-e2e-test-execution",
+   "checking-ui-breakage",
+   "setting-up-e2e-test-data",
+   "setting-up-e2e-test-harness"
+  ]
+ },
+ {
+  "file": "form-fields-match.test.mjs",
+  "to": "form-fields-match.test.mjs",
+  "sha256": "b15712083748844797a603d67ac51571cebeb02e4e35d65a0c146056db104a05",
+  "skills": [
+   "automating-e2e-test-execution",
+   "designing-black-box-test-cases",
+   "setting-up-e2e-test-data",
+   "setting-up-test-case-provisional-values"
+  ]
+ },
+ {
+  "file": "apply-fixes.test.js",
+  "to": "apply-fixes.test.js",
+  "sha256": "77afc214fb57e1358705043af8a2da429d50510911ce67217f7f1ee320270a1e",
+  "skills": [
+   "fixing-ui-against-design-md",
+   "fixing-ui-alignment",
+   "fixing-ui-breakage"
+  ]
+ },
+ {
+  "file": "number-preparation-items.test.mjs",
+  "to": "number-preparation-items.test.mjs",
+  "sha256": "bd657ab9bda6885843fd9c53b4e87861f3bf99664314b7542ea9e889f963a675",
+  "skills": [
+   "checking-ui-breakage",
+   "setting-up-e2e-test-data",
+   "setting-up-e2e-test-harness"
+  ]
+ },
+ {
+  "file": "read-preparation-info.test.mjs",
+  "to": "read-preparation-info.test.mjs",
+  "sha256": "76072c8e04891144e3fc9a98f95e6ffe5fe06e066fd01fcdaae3c079185d9ace",
+  "skills": [
+   "checking-ui-breakage",
+   "setting-up-e2e-test-data",
+   "setting-up-e2e-test-harness"
+  ]
+ },
+ {
+  "file": "record-ids.test.mjs",
+  "to": "record-ids.test.mjs",
+  "sha256": "85387c5ad0de03dcd6bdcb6d3cb4c45af4894dd9449d0dd3ce85015d705ce477",
+  "skills": [
+   "generating-design-decision-record",
+   "generating-design-md-and-system-html",
+   "managing-design-md-rules-from-review-findings"
+  ]
+ },
+ {
+  "file": "render-html-baseline.test.mjs",
+  "to": "render-html-baseline.test.mjs",
+  "sha256": "9566195d6a44f7f53d6c8bbc2c10b356b7f271cf7ee32a72b29e0e59fed2ac46",
+  "skills": [
+   "automating-e2e-test-execution",
+   "designing-black-box-test-cases",
+   "setting-up-test-case-provisional-values"
+  ]
+ },
+ {
+  "file": "render-html-modal.test.mjs",
+  "to": "render-html-modal.test.mjs",
+  "sha256": "51c7a9a2067170c2f11b7dc98171beab189288bfe068625cf4957c3241e45ab1",
+  "skills": [
+   "automating-e2e-test-execution",
+   "designing-black-box-test-cases",
+   "setting-up-test-case-provisional-values"
+  ]
+ },
+ {
+  "file": "render-html-overwrite.test.mjs",
+  "to": "render-html-overwrite.test.mjs",
+  "sha256": "458738164509cb1fa6c4d16828c0e2026c73e26c360c6ba47373ffa352c945e7",
+  "skills": [
+   "automating-e2e-test-execution",
+   "designing-black-box-test-cases",
+   "setting-up-test-case-provisional-values"
+  ]
+ },
+ {
+  "file": "render-html-visual.test.mjs",
+  "to": "render-html-visual.test.mjs",
+  "sha256": "cb336e5bfcc227f92d348b461ef6cd07e11b56dc78b9d8f348643400a3480962",
+  "skills": [
+   "automating-e2e-test-execution",
+   "designing-black-box-test-cases",
+   "setting-up-test-case-provisional-values"
+  ]
+ },
+ {
+  "file": "run-checks.test.mjs",
+  "to": "run-checks.test.mjs",
+  "sha256": "b0e2ea97b3c0e0268c8a9b78a7d217083c5f30ee9c96b90c1070dea133561b61",
+  "skills": [
+   "fixing-ui-against-design-md",
+   "fixing-ui-alignment",
+   "fixing-ui-breakage"
+  ]
+ },
+ {
+  "file": "sarif-findings.test.js",
+  "to": "sarif-findings.test.js",
+  "sha256": "735faf7ebf8895596370fae56c28553e23c0e118b92ed315d44e7f73d21d888f",
+  "skills": [
+   "fixing-ui-against-design-md",
+   "fixing-ui-alignment",
+   "fixing-ui-breakage"
+  ]
+ },
+ {
+  "file": "shared-parts.test.mjs",
+  "to": "shared-parts.test.mjs",
+  "sha256": "bcc52b01d579f99d0ae5469c297b89699afdf1b4baa8bddfd4c1a5fa3230b667",
+  "skills": [
+   "automating-e2e-test-execution",
+   "setting-up-e2e-test-data",
+   "setting-up-e2e-test-harness"
+  ]
+ },
+ {
+  "file": "テストケースの確かめ.test.mjs",
+  "to": "テストケースの確かめ.test.mjs",
+  "sha256": "a99e882b79384508bcec1d4b81041a70de90724d7bdf101f170e76006fec652a",
+  "skills": [
+   "automating-e2e-test-execution",
+   "setting-up-e2e-test-data",
+   "setting-up-e2e-test-harness"
+  ]
+ },
+ {
+  "file": "指摘の識別.test.js",
+  "to": "指摘の識別.test.js",
+  "sha256": "5e6b29f0679a69cdca24f77d9738bd08bdf1400fa1eef081f64444d8509c5a24",
+  "skills": [
+   "fixing-ui-against-design-md",
+   "fixing-ui-alignment",
+   "fixing-ui-breakage"
+  ]
+ },
+ {
+  "file": "build-preparation-info.test.mjs",
+  "to": "build-preparation-info.test.mjs",
+  "sha256": "f68b65fc3bceb0fe204e8a6a40d5b6a6e1b104baea008bc14bb4e6f1fac81acd",
+  "skills": [
+   "setting-up-e2e-test-data",
+   "setting-up-e2e-test-harness"
+  ]
+ },
+ {
+  "file": "check-prep-passwords.test.mjs",
+  "to": "check-prep-passwords.test.mjs",
+  "sha256": "73575bd81b5aa59cf07c51439ee4cf8f0084836251428f96a3f18263bc18e448",
+  "skills": [
+   "setting-up-e2e-test-data",
+   "setting-up-e2e-test-harness"
+  ]
+ },
+ {
+  "file": "check-preparation-users-and-env.test.mjs",
+  "to": "check-preparation-users-and-env.test.mjs",
+  "sha256": "6907579448f1051c69f24667e68ad5841fd943d1e82ca83184d008a1accc141f",
+  "skills": [
+   "setting-up-e2e-test-data",
+   "setting-up-e2e-test-harness"
+  ]
+ },
+ {
+  "file": "decide-marks.test.mjs",
+  "to": "decide-marks.test.mjs",
+  "sha256": "f5572a408e73b89fc4a4bc44d7bcb54ffab020263c63c9ddc36deec366ee322e",
+  "skills": [
+   "generating-specification-ledger",
+   "reconciling-specification-layers"
+  ]
+ },
+ {
+  "file": "dump-ledger-sql.test.mjs",
+  "to": "dump-ledger-sql.test.mjs",
+  "sha256": "c1a06a5ce25c510eb335472b4515cd76b65b3013ff992915a539d83ed1dd3060",
+  "skills": [
+   "generating-specification-ledger",
+   "reconciling-specification-layers"
+  ]
+ },
+ {
+  "file": "form-errors.test.mjs",
+  "to": "form-errors.test.mjs",
+  "sha256": "e1279a35a3c7032c6eacd3aa4e474a26154be27254accf752fee213050894c1a",
+  "skills": [
+   "setting-up-e2e-test-data",
+   "setting-up-e2e-test-harness"
+  ]
+ },
+ {
+  "file": "ledger-db.test.mjs",
+  "to": "ledger-db.test.mjs",
+  "sha256": "a8f7e119fee8546da6696a74e6c545a6f5863ffd0d20f21ac71c7e9d10484859",
+  "skills": [
+   "generating-specification-ledger",
+   "reconciling-specification-layers"
+  ]
+ },
+ {
+  "file": "make-sample.test.mjs",
+  "to": "make-sample.test.mjs",
+  "sha256": "18a870fcb600a0cc6951269f70241e5cb72c230484aa8a85846b8731802aaf8c",
+  "skills": []
+ },
+ {
+  "file": "match-entries.test.mjs",
+  "to": "match-entries.test.mjs",
+  "sha256": "617b1e1c142c4bfbd225ae9679827da8f17e53dfdd689f912762feccdac5be7a",
+  "skills": [
+   "generating-specification-ledger",
+   "reconciling-specification-layers"
+  ]
+ },
+ {
+  "file": "open-screen.test.mjs",
+  "to": "open-screen.test.mjs",
+  "sha256": "f7357c9712ab49683697178350a1b961f74357c9c45bb7694720e5d9152120e7",
+  "skills": [
+   "checking-ui-against-design-md",
+   "reporting-measured-screen-appearance"
+  ]
+ },
+ {
+  "file": "places-to-headings-link.test.mjs",
+  "to": "places-to-headings-link.test.mjs",
+  "sha256": "78bf4ab9416a9dbc8c1de5d0e078ff2a927d63941df4d108114ba5ecb8296334",
+  "skills": [
+   "designing-black-box-test-cases",
+   "designing-business-flow-test-scenarios"
+  ]
+ },
+ {
+  "file": "render-html-check-html.test.js",
+  "to": "render-html-check-html.test.js",
+  "sha256": "5b1d4370962b45194524638058faf3d32b6d0eadfb070dc1197be14907f541ff",
+  "skills": [
+   "designing-black-box-test-cases",
+   "setting-up-test-case-provisional-values"
+  ]
+ },
+ {
+  "file": "render-html-decided.test.mjs",
+  "to": "render-html-decided.test.mjs",
+  "sha256": "93369aae3e079142bff09d3232037f2bdd93556b29b9635212c5de487e19cd7e",
+  "skills": [
+   "designing-black-box-test-cases",
+   "setting-up-test-case-provisional-values"
+  ]
+ },
+ {
+  "file": "render-html-scope.test.mjs",
+  "to": "render-html-scope.test.mjs",
+  "sha256": "37422407507361b5ffc248acd0bfb38260001bc8dbfbcd5cc650bc3458df63b0",
+  "skills": [
+   "automating-e2e-test-execution",
+   "designing-black-box-test-cases"
+  ]
+ },
+ {
+  "file": "render-ledger-html.test.mjs",
+  "to": "render-ledger-html.test.mjs",
+  "sha256": "33b8a6ae48e0d1bfdf365cc239276cb0ebbe63ff5eea47ba8b1e8631668af320",
+  "skills": [
+   "generating-specification-ledger",
+   "reconciling-specification-layers"
+  ]
+ },
+ {
+  "file": "route-preparation-env.test.mjs",
+  "to": "route-preparation-env.test.mjs",
+  "sha256": "94befc2d2559df208dea2e5eaaba630c429a5170482a91809e8dda86d18b6abf",
+  "skills": [
+   "setting-up-e2e-test-data",
+   "setting-up-e2e-test-harness"
+  ]
+ },
+ {
+  "file": "run-e2e-doctor.test.mjs",
+  "to": "run-e2e-doctor.test.mjs",
+  "sha256": "0fe8b0de2f63e456bbf641882ae5e1d5fcde36733a38165963f3b5192ed0eb27",
+  "skills": [
+   "setting-up-e2e-test-data",
+   "setting-up-e2e-test-harness"
+  ]
+ },
+ {
+  "file": "run-login-setup.test.mjs",
+  "to": "run-login-setup.test.mjs",
+  "sha256": "031fc59864a137f9a5e10f04cce742a550cc806c03a0b56ac264cea999a2580a",
+  "skills": [
+   "setting-up-e2e-test-data",
+   "setting-up-e2e-test-harness"
+  ]
+ },
+ {
+  "file": "run-masked.test.mjs",
+  "to": "run-masked.test.mjs",
+  "sha256": "3704eb685f8e85f830e2e044b127b34f811a725ebf8f02936186b312238590ab",
+  "skills": [
+   "setting-up-e2e-test-data",
+   "setting-up-e2e-test-harness"
+  ]
+ },
+ {
+  "file": "run-prep-check-and-mask-reports.test.mjs",
+  "to": "run-prep-check-and-mask-reports.test.mjs",
+  "sha256": "c39de997cf5b1e1335e4d437d19f527e6663d297d9693c79a4b135349602b809",
+  "skills": [
+   "setting-up-e2e-test-data",
+   "setting-up-e2e-test-harness"
+  ]
+ },
+ {
+  "file": "run-through-link.test.mjs",
+  "to": "run-through-link.test.mjs",
+  "sha256": "f0e6030640c2578d7d3a3570738a579c4765c7cdc08ddf77cee67a2bcf4f105e",
+  "skills": [
+   "generating-design-md-and-system-html",
+   "reporting-measured-screen-appearance"
+  ]
+ },
+ {
+  "file": "same-as-designing.test.mjs",
+  "to": "same-as-designing.test.mjs",
+  "sha256": "b6a927bf4d61e5095724d86be5aca14923a1f6b8ac3238dbf9a1ac9ccd2430fb",
+  "skills": [
+   "automating-e2e-test-execution",
+   "setting-up-test-case-provisional-values"
+  ]
+ },
+ {
+  "file": "schema-copy.test.mjs",
+  "to": "schema-copy.test.mjs",
+  "sha256": "63b786cf2deeaec9eb8758474f177f36625da9fae81f8b05fb95a5532ba92632",
+  "skills": [
+   "reporting-measured-screen-appearance",
+   "reporting-repository-design-inventory"
+  ]
+ },
+ {
+  "file": "screen-collect.test.mjs",
+  "to": "screen-collect.test.mjs",
+  "sha256": "3b478e1e2f0cb01e02cdc5cde57164a24e3655a41889daf7a0c24690b7f5e618",
+  "skills": [
+   "checking-ui-against-design-md",
+   "reporting-measured-screen-appearance"
+  ]
+ },
+ {
+  "file": "script-conventions.test.js",
+  "to": "script-conventions.test.js",
+  "sha256": "29d8228ed15f1c2fcfb6c0a2a28cce484cee4dff7f2b63e8f34e0f251d5da027",
+  "skills": [
+   "designing-black-box-test-cases",
+   "setting-up-test-case-provisional-values"
+  ]
+ },
+ {
+  "file": "settle-photo-check.test.mjs",
+  "to": "settle-photo-check.test.mjs",
+  "sha256": "f21a540af097e4769787bcea4907a0aafc8c5776489583587133045c5d8c7f76",
+  "skills": [
+   "fixing-ui-alignment",
+   "fixing-ui-breakage"
+  ]
+ },
+ {
+  "file": "test-cases.test.mjs",
+  "to": "test-cases.test.mjs",
+  "sha256": "c3ab245f4e142ed717019cd7a2b458e99de5d3ca8211018e2b58a8fbff49ea90",
+  "skills": [
+   "setting-up-e2e-test-data",
+   "setting-up-e2e-test-harness"
+  ]
+ },
+ {
+  "file": "wrappers.test.mjs",
+  "to": "wrappers.test.mjs",
+  "sha256": "2d28d62ba4b79287678f14022abb43e8cc4820270063c40e2f99eb4afe0c85fc",
+  "skills": [
+   "checking-ui-against-design-md",
+   "fixing-ui-against-design-md"
+  ]
+ },
+ {
+  "file": "write-prep-info-redraft.test.mjs",
+  "to": "write-prep-info-redraft.test.mjs",
+  "sha256": "c18a08b0fd03d4402735ce24f4fe0e85be02512f181d930c0715abfd731669e8",
+  "skills": [
+   "setting-up-e2e-test-data",
+   "setting-up-e2e-test-harness"
+  ]
+ },
+ {
+  "file": "write-preparation-info.test.mjs",
+  "to": "write-preparation-info.test.mjs",
+  "sha256": "02229c0d3714abb4978ae09a67938211cd5afe55c48e9ab52422ee67b0ce5af7",
+  "skills": [
+   "setting-up-e2e-test-data",
+   "setting-up-e2e-test-harness"
+  ]
+ },
+ {
+  "file": "writing-forms-copy.test.mjs",
+  "to": "writing-forms-copy.test.mjs",
+  "sha256": "ffc0d9e74254cc913e9850f17d463c0ac0a49a24819c1cd2242a31e53d8cb084",
+  "skills": [
+   "checking-ui-against-design-md",
+   "fixing-ui-against-design-md"
+  ]
+ },
+ {
+  "file": "written-files-list.test.mjs",
+  "to": "written-files-list.test.mjs",
+  "sha256": "541a7d4801a7453224c70b026bc6b9c92bba784f2fbbcada288ea18051852bec",
+  "skills": [
+   "setting-up-e2e-test-data",
+   "setting-up-e2e-test-harness"
+  ]
+ },
+ {
+  "file": "仕分けと記録の確かめ.test.mjs",
+  "to": "仕分けと記録の確かめ.test.mjs",
+  "sha256": "a405713ed2eb911dce4dda02220d3ef7157dbb9b5babf0f3c057e8b9cc7fdcda",
+  "skills": [
+   "setting-up-e2e-test-data",
+   "setting-up-e2e-test-harness"
+  ]
+ },
+ {
+  "file": "visual-check.mjs",
+  "to": "visual-check.mjs",
+  "sha256": "c445563fcb270c4a42491b2461ccb3d83dc1932f37679a80bbd09e8a55276910",
+  "skills": [
+   "automating-e2e-test-execution",
+   "setting-up-e2e-test-data",
+   "setting-up-e2e-test-harness"
+  ]
+ },
+ {
+  "file": "表/最終報告.表.json",
+  "to": "表/最終報告.表.json",
+  "sha256": "24daa0044fe702e655a2a319aeb88c75490329a06303ab144a210921060e62a5",
+  "skills": [
+   "checking-ui-against-design-md",
+   "checking-ui-alignment",
+   "checking-ui-breakage"
+  ]
+ },
+ {
+  "file": "表/写真の判定.表.json",
+  "to": "表/写真の判定.表.json",
+  "sha256": "17c1348dd6a47df7ac77ad252bbb014799e94289c8b0d105746e573a541ff1ac",
+  "skills": [
+   "fixing-ui-against-design-md",
+   "fixing-ui-alignment",
+   "fixing-ui-breakage"
+  ]
+ },
+ {
+  "file": "表/make-result-folder.表.json",
+  "to": "表/make-result-folder.表.json",
+  "sha256": "c558e7f0b6895e58479da7ce86da858a52b35538abf01ac44c7b45efbb18e866",
+  "skills": [
+   "generating-design-decision-record",
+   "generating-design-md-and-system-html"
+  ]
+ },
+ {
+  "file": "表/script-conventions.json",
+  "to": "表/script-conventions.json",
+  "sha256": "b5ca9c9cee4f68fb313011c21a744bb63184529c53706061a4f9b1266ef54b4c",
+  "skills": [
+   "designing-black-box-test-cases",
+   "setting-up-test-case-provisional-values"
+  ]
+ },
+ {
+  "file": "表で流す.mjs",
+  "to": "表で流す.mjs",
+  "sha256": "f4d6e4406f108bb21f7d1d2394e8a4a653d521e0da192814dfe25a0a2528200c",
+  "skills": [
+   "automating-e2e-test-execution",
+   "checking-detailed-design-against-basic-design",
+   "checking-ui-against-design-md",
+   "checking-ui-alignment",
+   "checking-ui-breakage",
+   "designing-black-box-test-cases",
+   "designing-business-flow-test-scenarios",
+   "fixing-ui-against-design-md",
+   "fixing-ui-alignment",
+   "fixing-ui-breakage",
+   "generating-design-decision-record",
+   "generating-design-md-and-system-html",
+   "generating-handover-page",
+   "generating-specification-ledger",
+   "managing-design-md-rules-from-review-findings",
+   "managing-textlint-banned-words",
+   "reconciling-specification-layers",
+   "reconciling-ui-screenshots",
+   "recording-screen-changes",
+   "reporting-daily-results",
+   "reporting-measured-screen-appearance",
+   "reporting-repository-design-inventory",
+   "setting-up-design-md-lint-hook",
+   "setting-up-e2e-test-data",
+   "setting-up-e2e-test-harness",
+   "setting-up-test-case-provisional-values"
+  ]
+ },
+ {
+  "file": "sarif-fixture.js",
+  "to": "sarif-fixture.js",
+  "sha256": "d61ac9baadcc3fd4ced73c8d8aebf0ad5e5b45dcca9ec240b8b9e57d0a25d0d6",
+  "skills": [
+   "fixing-ui-against-design-md",
+   "fixing-ui-alignment",
+   "fixing-ui-breakage"
+  ]
+ },
+ {
+  "file": "content-id.test.mjs",
+  "to": "content-id.test.mjs",
+  "sha256": "39d98986875e8d5daaa3900df99539ae9de5510e071bd5311ee66f734ef95ced",
+  "skills": [
+   "generating-design-decision-record",
+   "generating-design-md-and-system-html",
+   "managing-design-md-rules-from-review-findings",
+   "reporting-measured-screen-appearance",
+   "reporting-repository-design-inventory"
+  ]
+ },
+ {
+  "file": "inventory-file.test.mjs",
+  "to": "inventory-file.test.mjs",
+  "sha256": "64ac1ec3719220afdc2548a0f58c81a498a505bc2731305e1acc9f801d5fee29",
+  "skills": [
+   "generating-design-decision-record",
+   "generating-design-md-and-system-html",
+   "managing-design-md-rules-from-review-findings",
+   "reporting-measured-screen-appearance",
+   "reporting-repository-design-inventory"
+  ]
+ },
+ {
+  "file": "e2e-layout.test.mjs",
+  "to": "e2e-layout.test.mjs",
+  "sha256": "3cc58d784d589e3284d5ac0eeff73be3f7a3256a30741846ce7018fd76ffbd54",
+  "skills": [
+   "automating-e2e-test-execution",
+   "checking-ui-breakage",
+   "setting-up-e2e-test-data",
+   "setting-up-e2e-test-harness"
+  ]
+ },
+ {
+  "file": "read-asset.test.mjs",
+  "to": "read-asset.test.mjs",
+  "sha256": "4c143c0036ed65a5fc7a1c8f8b5762f912c24d9c6ded0fbd612a1f35c64c1b34",
+  "skills": [
+   "generating-design-decision-record",
+   "generating-design-md-and-system-html",
+   "reporting-measured-screen-appearance",
+   "reporting-repository-design-inventory"
+  ]
+ },
+ {
+  "file": "表/置き場の表.sql",
+  "to": "表/置き場の表.sql",
+  "sha256": "df41f42d184b6c6241e868ec4b53e394e8158cd07b802978b8df69ff9e83dcf0",
+  "skills": [
+   "automating-e2e-test-execution",
+   "checking-ui-breakage",
+   "setting-up-e2e-test-data",
+   "setting-up-e2e-test-harness"
+  ]
+ },
+ {
+  "file": ".baseline/render-html.js",
+  "to": ".baseline/render-html.js",
+  "sha256": "885378e5b8f1f26bbfe266419c0d9335c386618f89d89b30d272f3cc161a953d",
+  "skills": [
+   "automating-e2e-test-execution",
+   "designing-black-box-test-cases",
+   "setting-up-test-case-provisional-values"
+  ]
+ },
+ {
+  "file": "usage-table.test.mjs",
+  "to": "usage-table.test.mjs",
+  "sha256": "56db9ece23e70f2927ffd0235bbcdabf6e56c32e685ad334606d5b6250bc1e70",
+  "skills": [
+   "generating-design-decision-record",
+   "reporting-measured-screen-appearance",
+   "reporting-repository-design-inventory"
+  ]
+ },
+ {
+  "file": "classify-values.test.mjs",
+  "to": "classify-values.test.mjs",
+  "sha256": "c7d4c96396aeb7b2a1c46c070b2d0b126ac688a77188497d7a1f33e706a01c9b",
+  "skills": [
+   "reporting-measured-screen-appearance",
+   "reporting-repository-design-inventory"
+  ]
+ },
+ {
+  "file": "selection-screen.test.js",
+  "to": "selection-screen.test.js",
+  "sha256": "c7552c2626326fbfe1b1622004c38cf62e0dde4c7e04702de13fdec0d7485a33",
+  "skills": [
+   "checking-ui-against-design-md",
+   "checking-ui-breakage"
+  ]
+ }
+]

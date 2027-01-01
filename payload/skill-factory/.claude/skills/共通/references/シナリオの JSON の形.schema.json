@@ -1,0 +1,1187 @@
+{
+  "title": "シナリオの JSON(シナリオ-<工程>.json)",
+  "description": "designing-business-flow-test-scenarios が書くシナリオの JSON(シナリオ-<工程>.json)の欄と決まった値。designing-business-flow-test-scenarios と designing-black-box-test-cases の 2 つのスキルが、同じ中身で持つ。欄の説明は references/シナリオの JSON の形.md が持つ。ID と番号の重複、ID が JSON の中にあること、網羅の ○ と × と理由の食い違い、識別の重複と作り方の食い違いは、形では外せないので、scripts/決まり/まとめ.sql/シナリオの確かめ.sql が確かめる。引用が、ファイルの行にあることは、references/シナリオの JSON の形.つながり.json を読む ../共通/scripts/shared/確かめる.mjs が確かめる。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "工程",
+    "業務の資料",
+    "確かめる範囲",
+    "シナリオ",
+    "節",
+    "入力の定義",
+    "パスの中の値",
+    "確定した置き場",
+    "テストの決めごと",
+    "数えた流れ"
+  ],
+  "properties": {
+    "工程": {
+      "enum": [
+        "結合",
+        "総合"
+      ]
+    },
+    "業務の資料": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/空でない文字列"
+      }
+    },
+    "詳細設計の資料": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/空でない文字列"
+      }
+    },
+    "確かめる範囲": {
+      "$ref": "#/$defs/空でない文字列"
+    },
+    "シナリオ": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/シナリオ"
+      }
+    },
+    "業務の指定": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/空でない文字列"
+      }
+    },
+    "覆うべきもの": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "内部結合",
+        "外部結合"
+      ],
+      "properties": {
+        "内部結合": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/空でない文字列"
+          }
+        },
+        "外部結合": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/空でない文字列"
+          }
+        }
+      }
+    },
+    "節": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "今回の状態",
+        "網羅",
+        "仮に決めた点",
+        "足りない箇所",
+        "業務の資料への指摘",
+        "読んだ範囲"
+      ],
+      "properties": {
+        "今回の状態": {
+          "$ref": "#/$defs/今回の状態"
+        },
+        "網羅": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/網羅の行"
+          }
+        },
+        "仮に決めた点": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/仮に決めた点の行"
+          }
+        },
+        "足りない箇所": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/足りない箇所の行"
+          }
+        },
+        "業務の資料への指摘": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/指摘の行"
+          }
+        },
+        "読んだ範囲": {
+          "$ref": "#/$defs/読んだ範囲"
+        }
+      }
+    },
+    "入力の定義": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "パス",
+        "業務の名前"
+      ],
+      "properties": {
+        "パス": {
+          "type": "string",
+          "minLength": 1
+        },
+        "業務の名前": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "パスの中の値": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "値",
+          "中身",
+          "決まり方",
+          "根拠"
+        ],
+        "properties": {
+          "値": {
+            "type": "string",
+            "minLength": 1
+          },
+          "中身": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "決まり方": {
+            "type": "string",
+            "minLength": 1
+          },
+          "根拠": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "ファイル",
+                "行"
+              ],
+              "properties": {
+                "ファイル": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "行": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "確定した置き場": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "情報",
+          "種類",
+          "ファイル",
+          "見出し",
+          "行の範囲"
+        ],
+        "properties": {
+          "情報": {
+            "type": "string",
+            "minLength": 1
+          },
+          "種類": {
+            "enum": [
+              "業務の資料",
+              "詳細設計"
+            ]
+          },
+          "ファイル": {
+            "type": "string",
+            "minLength": 1
+          },
+          "見出し": {
+            "type": "string", "minLength": 0,
+            "pattern": "^[\\s\\S]*$"
+          },
+          "行の範囲": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[0-9]+(-[0-9]+)?$"
+          }
+        }
+      }
+    },
+    "テストの決めごと": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "決めごと",
+          "値",
+          "根拠"
+        ],
+        "properties": {
+          "決めごと": {
+            "type": "string",
+            "minLength": 1
+          },
+          "値": {
+            "type": "string",
+            "minLength": 1
+          },
+          "根拠": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "数えた流れ": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "番号",
+          "流れ",
+          "数える",
+          "区分",
+          "種類",
+          "理由",
+          "出典",
+          "シナリオ"
+        ],
+        "properties": {
+          "番号": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "流れ": {
+            "type": "string",
+            "minLength": 1
+          },
+          "数える": {
+            "type": "boolean"
+          },
+          "区分": {
+            "enum": [
+              "内部結合",
+              "外部結合",
+              ""
+            ]
+          },
+          "種類": {
+            "enum": [
+              "主要",
+              "例外",
+              ""
+            ]
+          },
+          "理由": {
+            "type": "string", "minLength": 0,
+            "pattern": "^[\\s\\S]*$"
+          },
+          "出典": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "ファイル",
+                "見出し",
+                "行の範囲"
+              ],
+              "properties": {
+                "ファイル": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "見出し": {
+                  "type": "string", "minLength": 0,
+                  "pattern": "^[\\s\\S]*$"
+                },
+                "行の範囲": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[0-9]+(-[0-9]+)?$"
+                }
+              }
+            }
+          },
+          "シナリオ": {
+            "type": "string", "minLength": 0,
+            "pattern": "^(SC-[0-9]+)?$"
+          },
+          "識別": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$"
+          }
+        }
+      }
+    },
+    "見つからない資料": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "情報",
+          "種類",
+          "パス",
+          "値"
+        ],
+        "properties": {
+          "情報": {
+            "type": "string",
+            "minLength": 1
+          },
+          "種類": {
+            "enum": [
+              "業務の資料",
+              "詳細設計"
+            ]
+          },
+          "パス": {
+            "type": "string",
+            "minLength": 1
+          },
+          "値": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "空でない文字列": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "SC の ID": {
+      "type": "string",
+      "pattern": "^SC-\\d+$"
+    },
+    "指摘の番号": {
+      "type": "string",
+      "pattern": "^指摘-\\d+$"
+    },
+    "1 以上の整数": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "0 以上の整数": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "出典": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ファイル",
+        "見出し",
+        "行の範囲"
+      ],
+      "properties": {
+        "ファイル": {
+          "$ref": "#/$defs/空でない文字列"
+        },
+        "見出し": {
+          "$ref": "#/$defs/空でない文字列"
+        },
+        "行の範囲": {
+          "$ref": "#/$defs/空でない文字列"
+        }
+      }
+    },
+    "シナリオ": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ID",
+        "名前",
+        "種類",
+        "業務",
+        "ドメイン",
+        "担い手",
+        "流れ",
+        "始まりの状態",
+        "期待する業務の結果",
+        "出典",
+        "仮の番号",
+        "識別"
+      ],
+      "properties": {
+        "ID": {
+          "$ref": "#/$defs/SC の ID"
+        },
+        "名前": {
+          "$ref": "#/$defs/空でない文字列"
+        },
+        "種類": {
+          "enum": [
+            "主要",
+            "例外"
+          ]
+        },
+        "業務": {
+          "$ref": "#/$defs/空でない文字列"
+        },
+        "ドメイン": {
+          "type": "string", "minLength": 0,
+          "pattern": "^[\\s\\S]*$"
+        },
+        "担い手": {
+          "$ref": "#/$defs/空でない文字列"
+        },
+        "流れ": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "種類",
+              "名前",
+              "担い手",
+              "出典"
+            ],
+            "properties": {
+              "種類": {
+                "enum": [
+                  "画面",
+                  "処理",
+                  "外部"
+                ]
+              },
+              "名前": {
+                "$ref": "#/$defs/空でない文字列"
+              },
+              "担い手": {
+                "$ref": "#/$defs/空でない文字列"
+              },
+              "出典": {
+                "$ref": "#/$defs/出典"
+              }
+            }
+          }
+        },
+        "始まりの状態": {
+          "$ref": "#/$defs/空でない文字列"
+        },
+        "期待する業務の結果": {
+          "$ref": "#/$defs/空でない文字列"
+        },
+        "出典": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/出典"
+          }
+        },
+        "仮の番号": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/1 以上の整数"
+          }
+        },
+        "識別": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$"
+        },
+        "区分": {
+          "enum": [
+            "内部結合",
+            "外部結合"
+          ]
+        },
+        "シナリオ文": {
+          "type": "string",
+          "minLength": 1
+        },
+        "受け渡すデータ": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "前のシナリオ": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "次のシナリオ": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "出典の区分": {
+          "description": "結合は必須。詳細設計は出典にトップの欄 詳細設計の資料 のファイルを、業務の資料は出典に業務の資料のファイルを 1 件以上持つ(scripts/決まり/まとめ.sql/シナリオの確かめ.sql が確かめる)",
+          "enum": [
+            "業務の資料",
+            "詳細設計"
+          ]
+        },
+        "条件": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "名前",
+              "値"
+            ],
+            "properties": {
+              "名前": {
+                "type": "string",
+                "minLength": 1
+              },
+              "値": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "条件の文": {
+          "type": "string",
+          "minLength": 1
+        },
+        "業務の結果": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "要素": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {
+            "誰が": {
+              "type": "string",
+              "minLength": 1
+            },
+            "状態": {
+              "type": "string",
+              "minLength": 1
+            },
+            "行い": {
+              "type": "string",
+              "minLength": 1
+            },
+            "結果まで": {
+              "type": "string",
+              "minLength": 1
+            },
+            "どこから": {
+              "type": "string",
+              "minLength": 1
+            },
+            "データ": {
+              "type": "string",
+              "minLength": 1
+            },
+            "どこへ": {
+              "type": "string",
+              "minLength": 1
+            },
+            "渡った先": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "覆うもの": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "今回の状態": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "回",
+        "前の回",
+        "調べた候補",
+        "消えた指摘",
+        "増えた指摘",
+        "残った指摘",
+        "仮に決めた点の件数",
+        "この工程に影響のある指摘",
+        "追加したシナリオ",
+        "消したシナリオ",
+        "これまでに振った最大の番号",
+        "指摘の状態"
+      ],
+      "properties": {
+        "回": {
+          "enum": [
+            "1 回目",
+            "2 回目以降"
+          ]
+        },
+        "前の回": {
+          "$ref": "#/$defs/空でない文字列"
+        },
+        "調べた候補": {
+          "enum": [
+            "依頼の文面で指定した",
+            "前の回の選択を引き継いだ",
+            "決まりを持つ候補のすべて",
+            "すべての候補",
+            "候補がない"
+          ]
+        },
+        "消えた指摘": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/指摘の番号"
+          }
+        },
+        "増えた指摘": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/指摘の番号"
+          }
+        },
+        "残った指摘": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/指摘の番号"
+          }
+        },
+        "仮に決めた点の件数": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "前の回",
+            "今回"
+          ],
+          "properties": {
+            "前の回": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/0 以上の整数"
+                }
+              ]
+            },
+            "今回": {
+              "$ref": "#/$defs/0 以上の整数"
+            }
+          }
+        },
+        "この工程に影響のある指摘": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/指摘の番号"
+          }
+        },
+        "追加したシナリオ": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SC の ID"
+          }
+        },
+        "消したシナリオ": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SC の ID"
+          }
+        },
+        "これまでに振った最大の番号": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "SC",
+            "仮"
+          ],
+          "properties": {
+            "SC": {
+              "$ref": "#/$defs/0 以上の整数"
+            },
+            "仮": {
+              "$ref": "#/$defs/0 以上の整数"
+            }
+          }
+        },
+        "指摘の状態": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "指紋",
+              "状態",
+              "番号"
+            ],
+            "properties": {
+              "指紋": {
+                "type": "string",
+                "pattern": "^fileQuote/v1:[0-9a-f]{32}$"
+              },
+              "状態": {
+                "enum": [
+                  "新しく出た",
+                  "変わらない",
+                  "変わった",
+                  "なくなった"
+                ]
+              },
+              "番号": {
+                "type": "string",
+                "pattern": "^指摘-[0-9]+$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "網羅の行": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "確かめるべきもの",
+        "種類",
+        "シナリオ",
+        "網羅",
+        "確かめていない理由"
+      ],
+      "properties": {
+        "確かめるべきもの": {
+          "$ref": "#/$defs/空でない文字列"
+        },
+        "種類": {
+          "enum": [
+            "分かれ道",
+            "例外",
+            "状態の移り変わり",
+            "業務の流れ(主要業務)",
+            "業務の流れ(例外業務)",
+            "移るところ",
+            "工程の単位",
+            "テスト観点"
+          ]
+        },
+        "シナリオ": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SC の ID"
+          }
+        },
+        "網羅": {
+          "enum": [
+            "○",
+            "×"
+          ]
+        },
+        "確かめていない理由": {
+          "type": "string", "minLength": 0,
+          "pattern": "^[\\s\\S]*$"
+        },
+        "識別": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$"
+        }
+      }
+    },
+    "仮に決めた点の行": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "番号",
+        "テストベースのどこが読めなかったか",
+        "仮に決めた中身",
+        "確かめる相手",
+        "指摘",
+        "識別"
+      ],
+      "properties": {
+        "番号": {
+          "$ref": "#/$defs/1 以上の整数"
+        },
+        "テストベースのどこが読めなかったか": {
+          "$ref": "#/$defs/空でない文字列"
+        },
+        "仮に決めた中身": {
+          "$ref": "#/$defs/空でない文字列"
+        },
+        "確かめる相手": {
+          "$ref": "#/$defs/空でない文字列"
+        },
+        "指摘": {
+          "oneOf": [
+            {
+              "const": ""
+            },
+            {
+              "$ref": "#/$defs/指摘の番号"
+            }
+          ]
+        },
+        "識別": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$"
+        }
+      }
+    },
+    "足りない箇所の行": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "種類",
+        "名前",
+        "テストベースのどこに書かれていなかったか",
+        "確かめる相手",
+        "指摘"
+      ],
+      "properties": {
+        "種類": {
+          "enum": [
+            "観点表のマス",
+            "工程の単位",
+            "移るところ",
+            "業務の名前",
+            "情報の項目"
+          ]
+        },
+        "名前": {
+          "$ref": "#/$defs/空でない文字列"
+        },
+        "テストベースのどこに書かれていなかったか": {
+          "$ref": "#/$defs/空でない文字列"
+        },
+        "確かめる相手": {
+          "$ref": "#/$defs/空でない文字列"
+        },
+        "指摘": {
+          "$ref": "#/$defs/指摘の番号"
+        },
+        "識別": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$"
+        }
+      }
+    },
+    "指摘の行": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "番号",
+        "種類",
+        "場所",
+        "ファイル",
+        "行",
+        "問題",
+        "直し方の案",
+        "確かめる相手",
+        "影響",
+        "識別",
+        "引用",
+        "指紋"
+      ],
+      "properties": {
+        "番号": {
+          "$ref": "#/$defs/1 以上の整数"
+        },
+        "種類": {
+          "enum": [
+            "欠落",
+            "矛盾",
+            "曖昧"
+          ]
+        },
+        "場所": {
+          "$ref": "#/$defs/空でない文字列"
+        },
+        "ファイル": {
+          "$ref": "#/$defs/空でない文字列"
+        },
+        "行": {
+          "$ref": "#/$defs/1 以上の整数"
+        },
+        "問題": {
+          "type": "string",
+          "pattern": "。$"
+        },
+        "直し方の案": {
+          "type": "string",
+          "pattern": "。$"
+        },
+        "確かめる相手": {
+          "$ref": "#/$defs/空でない文字列"
+        },
+        "影響": {
+          "type": "string",
+          "pattern": "。$"
+        },
+        "識別": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$"
+        },
+        "引用": {
+          "$ref": "#/$defs/空でない文字列"
+        },
+        "指紋": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "fileQuote/v1"
+          ],
+          "properties": {
+            "fileQuote/v1": {
+              "type": "string",
+              "pattern": "^fileQuote/v1:[0-9a-f]{32}$"
+            }
+          }
+        }
+      }
+    },
+    "読んだ範囲": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ファイル",
+        "候補",
+        "見出しの分け方"
+      ],
+      "properties": {
+        "ファイル": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "テストベースのファイル",
+              "行の数",
+              "読んだ行の範囲"
+            ],
+            "properties": {
+              "テストベースのファイル": {
+                "$ref": "#/$defs/空でない文字列"
+              },
+              "行の数": {
+                "$ref": "#/$defs/0 以上の整数"
+              },
+              "読んだ行の範囲": {
+                "$ref": "#/$defs/空でない文字列"
+              }
+            }
+          }
+        },
+        "行の表": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ファイル",
+              "行番号",
+              "分類"
+            ],
+            "properties": {
+              "ファイル": {
+                "type": "string",
+                "minLength": 1
+              },
+              "行番号": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "原文": {
+                "type": "string",
+                "minLength": 1
+              },
+              "分類": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "enum": [
+                    "条件",
+                    "結果",
+                    "渡すもの",
+                    "承認の経路",
+                    "外部連携",
+                    "どれでもない"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "候補": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "番号",
+              "名前",
+              "出典",
+              "中身の濃さ",
+              "扱い",
+              "識別"
+            ],
+            "properties": {
+              "番号": {
+                "$ref": "#/$defs/1 以上の整数"
+              },
+              "名前": {
+                "$ref": "#/$defs/空でない文字列"
+              },
+              "出典": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/$defs/出典"
+                }
+              },
+              "中身の濃さ": {
+                "enum": [
+                  "決まりまで書かれている",
+                  "一部だけ",
+                  "名前だけ"
+                ]
+              },
+              "扱い": {
+                "enum": [
+                  "テストケースにした",
+                  "読んだが、テストケースにしていない"
+                ]
+              },
+              "識別": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{16}$"
+              }
+            }
+          }
+        },
+        "見出しの分け方": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ファイル",
+              "見出し",
+              "行の範囲",
+              "分け方",
+              "決め手になった文",
+              "指摘"
+            ],
+            "properties": {
+              "ファイル": {
+                "$ref": "#/$defs/空でない文字列"
+              },
+              "見出し": {
+                "$ref": "#/$defs/空でない文字列"
+              },
+              "行の範囲": {
+                "$ref": "#/$defs/空でない文字列"
+              },
+              "分け方": {
+                "enum": [
+                  "範囲",
+                  "参照"
+                ]
+              },
+              "決め手になった文": {
+                "$ref": "#/$defs/空でない文字列"
+              },
+              "指摘": {
+                "oneOf": [
+                  {
+                    "const": ""
+                  },
+                  {
+                    "$ref": "#/$defs/指摘の番号"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "情報の項目の対応": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "項目",
+              "満たす",
+              "区分",
+              "出どころ"
+            ],
+            "properties": {
+              "項目": {
+                "$ref": "#/$defs/空でない文字列"
+              },
+              "満たす": {
+                "enum": [
+                  "はい",
+                  "いいえ"
+                ]
+              },
+              "区分": {
+                "enum": [
+                  "業務の資料",
+                  "詳細設計"
+                ]
+              },
+              "出どころ": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "ファイル",
+                    "見出し"
+                  ],
+                  "properties": {
+                    "ファイル": {
+                      "$ref": "#/$defs/空でない文字列"
+                    },
+                    "見出し": {
+                      "$ref": "#/$defs/空でない文字列"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

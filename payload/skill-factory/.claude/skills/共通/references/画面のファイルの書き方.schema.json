@@ -1,0 +1,180 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "画面のファイルの書き方の形",
+  "description": "assets/画面のファイルの書き方.json の形。画面のファイルを選び、読むときに使う拡張子、名前の形、区切りを持つ",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "画面のファイルの拡張子",
+    "依存と作った物のフォルダ",
+    "見本とテストのフォルダ",
+    "見本とテストのファイルの名前の形",
+    "値を決める設定のファイルの名前の形",
+    "クラスを組み立てる属性の名前の形",
+    "style を組み立てる属性の名前の形",
+    "CSS を書くタグ付きテンプレートの関数",
+    "見た目を決めるオブジェクトを受け取る関数",
+    "クラスの名前で値を書く CSS の指令",
+    "テンプレートの区切り",
+    "コメントの区切り"
+  ],
+  "properties": {
+    "画面のファイルの拡張子": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "マークアップ",
+        "部品",
+        "スクリプト",
+        "スタイル",
+        "テンプレート"
+      ],
+      "properties": {
+        "マークアップ": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^\\.[a-z]+$"
+          }
+        },
+        "部品": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^\\.[a-z]+$"
+          }
+        },
+        "スクリプト": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^\\.[a-z]+$"
+          }
+        },
+        "スタイル": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^\\.[a-z]+$"
+          }
+        },
+        "テンプレート": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^\\.[a-z]+$"
+          }
+        }
+      }
+    },
+    "依存と作った物のフォルダ": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "見本とテストのフォルダ": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "見本とテストのファイルの名前の形": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "名前に当てる正規表現の一覧"
+    },
+    "値を決める設定のファイルの名前の形": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "名前に当てる正規表現の一覧"
+    },
+    "クラスを組み立てる属性の名前の形": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "名前に当てる正規表現の一覧"
+    },
+    "style を組み立てる属性の名前の形": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "名前に当てる正規表現の一覧"
+    },
+    "CSS を書くタグ付きテンプレートの関数": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "見た目を決めるオブジェクトを受け取る関数": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "クラスの名前で値を書く CSS の指令": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "テンプレートの区切り": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "description": "開きと閉じの組の一覧"
+    },
+    "コメントの区切り": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "description": "開きと閉じの組の一覧"
+    }
+  }
+}

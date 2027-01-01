@@ -1,0 +1,276 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "チャットで渡す情報",
+    "資料のフォルダ",
+    "パスの中の値",
+    "資料との対応",
+    "テストの決めごと"
+  ],
+  "properties": {
+    "チャットで渡す情報": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "情報",
+          "必須"
+        ],
+        "properties": {
+          "情報": {
+            "enum": [
+              "業務の名前",
+              "工程",
+              "この定義のファイル",
+              "出力先のフォルダ",
+              "テストケースまでの依頼"
+            ]
+          },
+          "必須": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "資料のフォルダ": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "業務の資料": {
+          "type": "string",
+          "minLength": 1
+        },
+        "詳細設計": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "パスの中の値": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "値",
+          "決まり方"
+        ],
+        "properties": {
+          "値": {
+            "type": "string",
+            "pattern": "^\\{[^{}]+\\}$"
+          },
+          "決まり方": {
+            "enum": [
+              "チャットで渡す",
+              "業務の流れのページから",
+              "フォルダにあるものを全部"
+            ]
+          }
+        }
+      }
+    },
+    "資料との対応": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "結合": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "情報",
+              "資料"
+            ],
+            "properties": {
+              "情報": {
+                "enum": [
+                  "承認や画面遷移の経路",
+                  "各段で登録・更新・表示されるデータ",
+                  "処理対象者の決まり",
+                  "外部 I/F とバッチの一覧",
+                  "失敗したときの扱い",
+                  "画面の項目と操作の名前",
+                  "状態の値"
+                ]
+              },
+              "資料": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "種類",
+                    "パス"
+                  ],
+                  "properties": {
+                    "種類": {
+                      "enum": [
+                        "業務の資料",
+                        "詳細設計"
+                      ]
+                    },
+                    "パス": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "見出し": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              },
+              "備考": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "総合": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "情報",
+              "資料"
+            ],
+            "properties": {
+              "情報": {
+                "enum": [
+                  "業務の一覧と業務の結果",
+                  "業務の結果を変える条件",
+                  "後に続く業務",
+                  "担い手",
+                  "画面の項目と操作の名前",
+                  "状態の値"
+                ]
+              },
+              "資料": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "種類",
+                    "パス"
+                  ],
+                  "properties": {
+                    "種類": {
+                      "enum": [
+                        "業務の資料",
+                        "詳細設計"
+                      ]
+                    },
+                    "パス": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "見出し": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              },
+              "備考": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "テストの決めごと": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "結合": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "決めごと",
+              "値"
+            ],
+            "properties": {
+              "決めごと": {
+                "enum": [
+                  "シナリオの区分",
+                  "テストの種類",
+                  "詳細設計にだけある申請の種類",
+                  "資料に例も決まりも無い流れ",
+                  "次の段へ何も渡らない失敗",
+                  "1 つの画面の中だけで終わる操作",
+                  "資料どうしが食い違う所"
+                ]
+              },
+              "値": {
+                "enum": [
+                  "内部結合と外部結合",
+                  "内部結合だけ",
+                  "外部結合だけ",
+                  "3 つとも",
+                  "シナリオテストだけ",
+                  "段の並びか承認する人が違うときだけ数える",
+                  "いつも数える",
+                  "数えない",
+                  "シナリオにしない",
+                  "シナリオにする",
+                  "業務の資料の側だけ",
+                  "両方作る"
+                ]
+              },
+              "根拠": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "総合": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "決めごと",
+              "値"
+            ],
+            "properties": {
+              "決めごと": {
+                "enum": [
+                  "資料に例も決まりも無い流れ",
+                  "1 つの画面の中だけで終わる操作",
+                  "資料どうしが食い違う所"
+                ]
+              },
+              "値": {
+                "enum": [
+                  "シナリオにしない",
+                  "シナリオにする",
+                  "業務の資料の側だけ",
+                  "両方作る"
+                ]
+              },
+              "根拠": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

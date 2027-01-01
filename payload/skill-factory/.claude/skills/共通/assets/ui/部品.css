@@ -1,0 +1,75 @@
+/* design-systems/skill-output から scripts/copy-to-skills.mjs が写したファイル。手で直さない */
+
+.so-dialog {
+  width: min(880px, calc(100vw - 24px));
+  max-height: calc(100vh - 48px);
+  padding: 0;
+  border: 1px solid var(--so-line);
+  border-radius: var(--so-radius-md);
+  background: var(--so-surface);
+  color: var(--so-fg);
+}
+
+.so-dialog-body {
+  padding: var(--so-space-lg) var(--so-space-xl);
+}
+
+.so-dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--so-space-md) var(--so-space-xl);
+  border-top: 1px solid var(--so-line-row);
+}
+
+.so-empty {
+  margin: 0;
+  padding: var(--so-space-2xl);
+  text-align: center;
+  color: var(--so-sub);
+}
+
+.so-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--so-space-sm);
+}
+
+.so-filter [aria-pressed="true"] {
+  color: var(--so-accent);
+  background: var(--so-accent-soft);
+  border-color: var(--so-accent);
+}
+
+.so-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.so-toc-button {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .so-toc-button {
+    display: block;
+    width: 100%;
+  }
+
+  .so-toc:not(.open) .so-toc-body {
+    display: none;
+  }
+}
+
+.so-approval label {
+  display: block;
+  min-height: 44px;
+  line-height: 44px;
+}
+
+.so-finding > summary {
+  cursor: pointer;
+}
+
+.so-report-head h1, .so-report-head p {
+  margin: 0 0 var(--so-space-xs);
+}

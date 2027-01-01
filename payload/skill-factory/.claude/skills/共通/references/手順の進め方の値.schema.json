@@ -1,0 +1,12 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "手順の進め方の値",
+  "description": "step を順に動かすスクリプト(next.mjs か 共通/scripts/shared/順に動かす.mjs)が、一時フォルダの 手順の進め方の値.json に書く JSON の形。値の名前は、流れ.md とそのスクリプトが決める",
+  "type": "object",
+  "additionalProperties": false,
+  "patternProperties": {
+    "^.+$": {
+      "description": "step が決めた値。字、数、配列、オブジェクトのどれか"
+    }
+  }
+}

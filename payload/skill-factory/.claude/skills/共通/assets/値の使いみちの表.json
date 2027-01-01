@@ -1,0 +1,198 @@
+{
+  "使いみち": [
+    {
+      "トークンの名前": "colors.primary",
+      "名前": "主の色",
+      "説明": "主の色(ボタンの背景の色)",
+      "使われ方の呼び名": "ボタンの背景",
+      "値の種類": "色",
+      "使われ方": [
+        { "プロパティが等しい": ["background", "background-color"], "セレクタの文字の並び": "button|btn|submit|primary|\\.active|selected|current" },
+        { "プロパティが等しい": ["color"], "型のセレクタ": ["a"] }
+      ],
+      "当たらないセレクタの形": [
+        { "最後の要素のタグ": ["input", "select", "textarea", "td", "th", "tr", "li"] },
+        { "どこかにある状態の語": ["readonly", "read-only", "disabled", "hover", "focus"] }
+      ],
+      "関係する部品": [
+        { "タグ": ["button"] },
+        { "種類の属性": ["submit", "button"] },
+        { "クラスの名前に含む語": ["button", "btn"] }
+      ]
+    },
+    {
+      "トークンの名前": "colors.on-primary",
+      "名前": "主の色の上の文字の色",
+      "説明": "主の色の上の文字の色(ボタンの文字の色)",
+      "使われ方の呼び名": "ボタンの文字",
+      "値の種類": "色",
+      "使われ方": [
+        { "プロパティが等しい": ["color"], "セレクタの文字の並び": "button|btn|submit|primary|\\.active|selected|current" }
+      ],
+      "当たらないセレクタの形": [
+        { "最後の要素のタグ": ["input", "select", "textarea", "td", "th", "tr", "li"] },
+        { "どこかにある状態の語": ["readonly", "read-only", "disabled", "hover", "focus"] }
+      ],
+      "関係する部品": [
+        { "タグ": ["button"] },
+        { "種類の属性": ["submit", "button"] },
+        { "クラスの名前に含む語": ["button", "btn"] }
+      ]
+    },
+    {
+      "トークンの名前": "colors.text",
+      "名前": "本文の文字の色",
+      "説明": "本文の文字の色(本文のタグの文字の色)",
+      "使われ方の呼び名": "本文のタグの文字",
+      "値の種類": "色",
+      "使われ方": [
+        { "プロパティが等しい": ["color"], "型のセレクタ": ["html", "body", "p", "td", "th", "li", "label"] }
+      ],
+      "当たらないセレクタの形": [
+        { "最後の要素のタグ": ["input", "select", "textarea", "button", "th"] },
+        { "どこかにある状態の語": ["readonly", "read-only", "disabled", "selected", "hover", "focus"] }
+      ],
+      "関係する部品": []
+    },
+    {
+      "トークンの名前": "colors.surface",
+      "名前": "画面の背景の色",
+      "説明": "画面の背景の色(ページ全体の背景の色)",
+      "使われ方の呼び名": "ページ全体の背景",
+      "値の種類": "色",
+      "使われ方": [
+        { "プロパティが等しい": ["background", "background-color"], "最後の要素の型のセレクタ": ["html", "body", "main"] },
+        { "プロパティが等しい": ["background", "background-color"], "最後の要素の文字の並び": "container|wrapper|page" }
+      ],
+      "当たらないセレクタの形": [
+        { "最後の要素のタグ": ["input", "select", "textarea", "button", "td", "th", "tr", "li"] },
+        { "最後の要素のクラスの名前に含む語": ["input", "button", "btn", "cell", "row", "item"] },
+        { "どこかにある状態の語": ["readonly", "read-only", "disabled", "selected", "hover", "focus"] }
+      ],
+      "関係する部品": []
+    },
+    {
+      "トークンの名前": "colors.border",
+      "名前": "枠線の色",
+      "説明": "枠線の色(部品の枠線の色)",
+      "使われ方の呼び名": "部品の枠線",
+      "値の種類": "色",
+      "使われ方": [
+        { "プロパティの頭": ["border", "outline"] }
+      ],
+      "当たらないセレクタの形": [
+        { "どこかにある状態の語": ["readonly", "read-only", "disabled", "selected", "hover", "focus"] },
+        { "セレクタの文字の並び": "error|danger|alert|invalid|warn|required" }
+      ],
+      "関係する部品": [
+        { "タグ": ["input", "select", "textarea", "table", "th", "td"] },
+        { "クラスの名前に含む語": ["card", "input", "border", "table"] }
+      ]
+    },
+    {
+      "トークンの名前": "colors.error",
+      "名前": "誤りを知らせる色",
+      "説明": "誤りを知らせる色(エラーの表示の色)",
+      "使われ方の呼び名": "エラーの表示",
+      "値の種類": "色",
+      "使われ方": [
+        { "セレクタの文字の並び": "error|danger|alert|invalid|warn|required" }
+      ],
+      "当たらないセレクタの形": [
+        { "最後の要素のタグ": ["html", "body"] },
+        { "最後の要素のクラスの名前に含む語": ["page", "container", "wrapper", "layout"] },
+        { "どこかにある状態の語": ["readonly", "read-only", "disabled", "hover", "focus"] }
+      ],
+      "関係する部品": [
+        { "クラスの名前に含む語": ["error", "danger", "alert", "invalid", "warn", "required"] }
+      ]
+    },
+    {
+      "トークンの名前": "typography.body-md.fontFamily",
+      "名前": "本文の書体",
+      "説明": "本文の書体(本文のタグの書体)",
+      "使われ方の呼び名": "本文のタグの書体",
+      "値の種類": "書体",
+      "使われ方": [
+        { "型のセレクタ": ["html", "body", "p", "td", "th", "li", "label"] }
+      ],
+      "当たらないセレクタの形": [
+        { "最後の要素のタグ": ["input", "select", "textarea", "button", "th"] },
+        { "どこかにある状態の語": ["readonly", "read-only", "disabled", "selected", "hover", "focus"] }
+      ],
+      "関係する部品": []
+    },
+    {
+      "トークンの名前": "typography.body-md.fontSize",
+      "名前": "本文の文字の大きさ",
+      "説明": "本文の文字の大きさ(本文のタグの文字の大きさ)",
+      "使われ方の呼び名": "本文のタグの文字の大きさ",
+      "値の種類": "文字の大きさ",
+      "使われ方": [
+        { "型のセレクタ": ["html", "body", "p", "td", "th", "li", "label"] }
+      ],
+      "当たらないセレクタの形": [
+        { "最後の要素のタグ": ["input", "select", "textarea", "button", "th"] },
+        { "どこかにある状態の語": ["readonly", "read-only", "disabled", "selected", "hover", "focus"] }
+      ],
+      "関係する部品": []
+    },
+    {
+      "トークンの名前": "typography.body-md.lineHeight",
+      "名前": "本文の行の高さ",
+      "説明": "本文の行の高さ(本文のタグの行の高さ)",
+      "使われ方の呼び名": "本文のタグの行の高さ",
+      "値の種類": "行の高さ",
+      "使われ方": [
+        { "型のセレクタ": ["html", "body", "p", "td", "th", "li", "label"] }
+      ],
+      "当たらないセレクタの形": [
+        { "最後の要素のタグ": ["input", "select", "textarea", "button", "th"] },
+        { "どこかにある状態の語": ["readonly", "read-only", "disabled", "selected", "hover", "focus"] }
+      ],
+      "関係する部品": []
+    },
+    {
+      "トークンの名前": "typography.headline-lg.fontSize",
+      "名前": "画面の題名の文字の大きさ",
+      "説明": "画面の題名の文字の大きさ(h1 と題名のクラスの文字の大きさ)",
+      "使われ方の呼び名": "h1 と題名のクラスの文字の大きさ",
+      "値の種類": "文字の大きさ",
+      "使われ方": [
+        { "型のセレクタ": ["h1"] },
+        { "セレクタの文字の並び": "title|heading|headline" }
+      ],
+      "当たらないセレクタの形": [
+        { "最後の要素のタグ": ["input", "select", "textarea", "button", "td", "th", "tr"] },
+        { "どこかにある状態の語": ["readonly", "read-only", "disabled", "selected", "hover", "focus"] }
+      ],
+      "関係する部品": [
+        { "タグ": ["h1"] },
+        { "クラスの名前に含む語": ["title", "heading", "headline"] }
+      ]
+    },
+    {
+      "トークンの名前": "typography.headline-lg.fontWeight",
+      "名前": "画面の題名の文字の太さ",
+      "説明": "画面の題名の文字の太さ(h1 と題名のクラスの文字の太さ)",
+      "使われ方の呼び名": "h1 と題名のクラスの文字の太さ",
+      "値の種類": "文字の太さ",
+      "使われ方": [
+        { "型のセレクタ": ["h1"] },
+        { "セレクタの文字の並び": "title|heading|headline" }
+      ],
+      "当たらないセレクタの形": [
+        { "最後の要素のタグ": ["input", "select", "textarea", "button", "td", "th", "tr"] },
+        { "どこかにある状態の語": ["readonly", "read-only", "disabled", "selected", "hover", "focus"] }
+      ],
+      "関係する部品": [
+        { "タグ": ["h1"] },
+        { "クラスの名前に含む語": ["title", "heading", "headline"] }
+      ]
+    }
+  ],
+  "段": [
+    { "トークンの名前": "rounded", "説明": "角の丸みの段", "値の種類": "角の丸み", "段の名前": ["sm", "md", "lg"] },
+    { "トークンの名前": "spacing", "説明": "余白の段", "値の種類": "余白", "段の名前": ["sm", "md", "lg", "xl"] }
+  ]
+}

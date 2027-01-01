@@ -1,0 +1,173 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "記録",
+  "description": "info/記録.json(準備の記録)と cases/<工程>/記録.json の形。3 つのスキル setting-up-e2e-test-harness、setting-up-e2e-test-data、automating-e2e-test-execution が、欄「節」の 1 件を 1 回の実行で書く",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "工程",
+    "節"
+  ],
+  "properties": {
+    "工程": {
+      "type": "string",
+      "enum": [
+        "単体",
+        "結合",
+        "総合",
+        "なし"
+      ],
+      "description": "テストの工程。工程を持たない準備の記録では「なし」"
+    },
+    "節": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "スキル",
+          "手順ごとの時刻",
+          "実行したコマンド",
+          "判定",
+          "手順書で進められなかった点"
+        ],
+        "properties": {
+          "スキル": {
+            "type": "string",
+            "minLength": 1,
+            "description": "節を書いたスキルの名前"
+          },
+          "手順ごとの時刻": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "段",
+                "始めた時刻",
+                "終えた時刻"
+              ],
+              "properties": {
+                "段": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "phase の名前"
+                },
+                "始めた時刻": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "始めた時刻"
+                },
+                "終えた時刻": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "終えた時刻"
+                }
+              }
+            },
+            "minItems": 1,
+            "description": "phase ごとの時刻"
+          },
+          "実行したコマンド": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "時刻",
+                "コマンド",
+                "サンドボックスの中か外か",
+                "終了コード"
+              ],
+              "properties": {
+                "時刻": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "実行した時刻"
+                },
+                "コマンド": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "実行したコマンド"
+                },
+                "サンドボックスの中か外か": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "実行した場所"
+                },
+                "終了コード": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "終了コード"
+                }
+              }
+            },
+            "minItems": 1,
+            "description": "実行したコマンド"
+          },
+          "判定": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "ID",
+                "判定者ごとの答え",
+                "多数の答え"
+              ],
+              "properties": {
+                "ID": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "判定したものの ID"
+                },
+                "判定者ごとの答え": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "判定者ごとの答え"
+                },
+                "多数の答え": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "多数の答え"
+                }
+              }
+            },
+            "description": "判定者の判定。ないときは空の配列"
+          },
+          "手順書で進められなかった点": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "段",
+                "起きたこと",
+                "どう進めたか"
+              ],
+              "properties": {
+                "段": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "起きた phase か step"
+                },
+                "起きたこと": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "起きたこと"
+                },
+                "どう進めたか": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "どう進めたか"
+                }
+              }
+            },
+            "description": "手順書だけでは進められなかった点。ないときは空の配列"
+          }
+        }
+      },
+      "description": "スキルの実行ごとの記録"
+    }
+  }
+}

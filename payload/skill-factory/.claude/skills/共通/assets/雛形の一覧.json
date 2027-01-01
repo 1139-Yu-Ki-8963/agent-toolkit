@@ -1,0 +1,18 @@
+{
+  "雛形": [
+    {
+      "題名": "デジタル庁デザインシステム",
+      "ZIP の名前の形": "dads-markdown-\\d{8}\\.zip",
+      "ZIP の名前": "dads-markdown-20261127.zip",
+      "ZIP の場所": "https://design.digital.go.jp/dads/dads-markdown-20261127.zip",
+      "sha256": "a615792d1ddcf0f27e21e0a744e92436329f41db8ecf1c5d47365fb5b58d01f9",
+      "トップの URL の形": "^https://design\\.digital\\.go\\.jp/dads/?$",
+      "リソースの URL": "https://design.digital.go.jp/dads/resources/",
+      "雛形のファイル": "デジタル庁デザインシステムのDESIGN.mdの雛形.md",
+      "入れなかった決まりのファイル": "デジタル庁デザインシステムのDESIGN.mdに入れなかった決まり.md",
+      "雛形から入れないトークン": ["colors.primary"],
+      "Overview から外す行の形": "^デジタル庁デザインシステムは、プライマリーカラーを",
+      "既にある Overview に足す行の形": "^(?:出典：|この DESIGN\\.md は、)"
+    }
+  ]
+}

@@ -1,0 +1,164 @@
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "動作",
+        "画面"
+      ],
+      "properties": {
+        "動作": {
+          "const": "前"
+        },
+        "アプリのリポジトリ": {
+          "type": "string",
+          "minLength": 1
+        },
+        "画面": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "パス"
+            ],
+            "properties": {
+              "パス": {
+                "type": "string",
+                "minLength": 1
+              },
+              "名前": {
+                "type": "string",
+                "minLength": 1
+              },
+              "利用者の候補": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "minItems": 1
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "動作"
+      ],
+      "properties": {
+        "動作": {
+          "const": "後"
+        },
+        "証跡のフォルダ": {
+          "type": "string",
+          "minLength": 1
+        },
+        "アプリのリポジトリ": {
+          "type": "string",
+          "minLength": 1
+        },
+        "呼び出し元": {
+          "type": "string",
+          "minLength": 1
+        },
+        "修正の一覧": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "パス",
+              "修正"
+            ],
+            "properties": {
+              "パス": {
+                "type": "string",
+                "minLength": 1
+              },
+              "修正": {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "番号",
+                        "文",
+                        "ファイル"
+                      ],
+                      "properties": {
+                        "番号": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "文": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "ファイル": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "画面が決まらない修正": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "番号",
+                  "文",
+                  "ファイル"
+                ],
+                "properties": {
+                  "番号": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "文": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "ファイル": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,238 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "値の使いみちの表の形",
+  "description": "assets/値の使いみちの表.json の形。見た目の値を、使いみちに当てる条件を持つ",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "使いみち",
+    "段"
+  ],
+  "properties": {
+    "使いみち": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "トークンの名前",
+          "名前",
+          "説明",
+          "使われ方の呼び名",
+          "値の種類",
+          "使われ方",
+          "当たらないセレクタの形",
+          "関係する部品"
+        ],
+        "properties": {
+          "トークンの名前": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9.-]*$"
+          },
+          "名前": {
+            "type": "string",
+            "minLength": 1
+          },
+          "説明": {
+            "type": "string",
+            "minLength": 1
+          },
+          "使われ方の呼び名": {
+            "type": "string",
+            "minLength": 1
+          },
+          "値の種類": {
+            "enum": [
+              "色",
+              "書体",
+              "文字の大きさ",
+              "文字の太さ",
+              "行の高さ",
+              "字間",
+              "余白",
+              "角の丸み",
+              "影",
+              "動き"
+            ]
+          },
+          "使われ方": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [],
+              "properties": {
+                "プロパティが等しい": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "プロパティの頭": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "型のセレクタ": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "最後の要素の型のセレクタ": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "セレクタの文字の並び": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "最後の要素の文字の並び": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "minProperties": 1
+            },
+            "description": "「または」で並べた条件。1 つの条件の欄は「かつ」で結ぶ"
+          },
+          "当たらないセレクタの形": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [],
+              "properties": {
+                "最後の要素のタグ": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "どこかにある状態の語": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "最後の要素のクラスの名前に含む語": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "セレクタの文字の並び": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "minProperties": 1
+            },
+            "description": "「または」で並べた条件"
+          },
+          "関係する部品": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [],
+              "properties": {
+                "タグ": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "種類の属性": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "クラスの名前に含む語": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "minProperties": 1
+            },
+            "description": "「または」で並べた条件"
+          }
+        }
+      }
+    },
+    "段": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "トークンの名前",
+          "説明",
+          "値の種類",
+          "段の名前"
+        ],
+        "properties": {
+          "トークンの名前": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9.-]*$"
+          },
+          "説明": {
+            "type": "string",
+            "minLength": 1
+          },
+          "値の種類": {
+            "enum": [
+              "色",
+              "書体",
+              "文字の大きさ",
+              "文字の太さ",
+              "行の高さ",
+              "字間",
+              "余白",
+              "角の丸み",
+              "影",
+              "動き"
+            ]
+          },
+          "段の名前": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    }
+  }
+}
