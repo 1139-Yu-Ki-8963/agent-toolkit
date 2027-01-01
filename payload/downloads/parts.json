@@ -13,44 +13,44 @@
    "0295ca90"
   ],
   "skill-checking-detailed-design-against-basic-design": [
-   95023,
-   "7032ac95"
+   95020,
+   "d885a1d1"
   ],
   "common": [
-   618250,
-   "78001d15"
+   618266,
+   "2812f5d8"
   ],
   "skill-generating-specification-ledger": [
-   87840,
-   "f8884460"
+   87848,
+   "3fa897fa"
   ],
   "skill-reconciling-specification-layers": [
-   78579,
-   "5ddbc173"
+   78589,
+   "22bc30c2"
   ],
   "skill-reporting-repository-design-inventory": [
    88999,
    "55a8df3f"
   ],
   "skill-generating-e2e-users-template": [
-   63245,
-   "1520030c"
+   63247,
+   "693e9af6"
   ],
   "skill-setting-up-e2e-test-harness": [
-   255742,
-   "1b70da8a"
+   255766,
+   "04630b2c"
   ],
   "skill-reporting-measured-screen-appearance": [
    67263,
    "e94cc712"
   ],
   "skill-generating-design-decision-record": [
-   181051,
-   "e20abb27"
+   181063,
+   "2ff9d5f1"
   ],
   "skill-generating-design-md-and-system-html": [
-   174960,
-   "5162b664"
+   174949,
+   "d1427642"
   ],
   "skill-setting-up-design-md-lint-hook": [
    57926,
@@ -65,16 +65,16 @@
    "1a67032e"
   ],
   "skill-checking-ui-against-design-md": [
-   247082,
-   "0122ecb1"
+   247105,
+   "a7bb95bd"
   ],
   "skill-fixing-ui-against-design-md": [
-   129717,
-   "23d9add3"
+   129729,
+   "a3a709ce"
   ],
   "skill-recording-screen-changes": [
-   84230,
-   "ea24f62b"
+   84249,
+   "b79ba71a"
   ],
   "tool-acorn": [
    59537,
@@ -97,8 +97,8 @@
    "6e5f1339"
   ],
   "skill-reconciling-ui-screenshots": [
-   70659,
-   "55f98833"
+   70663,
+   "d961f1bb"
   ],
   "skill-managing-design-md-rules-from-review-findings": [
    68789,
@@ -109,40 +109,40 @@
    "c189dd77"
   ],
   "skill-designing-business-flow-test-scenarios": [
-   195905,
-   "bc341ce8"
+   195933,
+   "ce4ef2a8"
   ],
   "skill-designing-black-box-test-cases": [
-   210273,
-   "276c2e65"
+   210277,
+   "5e90162a"
   ],
   "skill-setting-up-test-case-provisional-values": [
-   72661,
-   "09287fb5"
+   72659,
+   "54908b56"
   ],
   "skill-setting-up-e2e-test-data": [
-   231744,
-   "c5e2c271"
+   231780,
+   "10d15419"
   ],
   "skill-automating-e2e-test-execution": [
-   230151,
-   "830dbb5d"
+   230213,
+   "e20d5329"
   ],
   "skill-checking-ui-breakage": [
-   353570,
-   "5742db6a"
+   353601,
+   "11a94432"
   ],
   "skill-fixing-ui-breakage": [
-   42195,
-   "6d133c41"
+   42199,
+   "9b9d85a4"
   ],
   "skill-checking-ui-alignment": [
-   187670,
-   "60a3178c"
+   187681,
+   "eacbe809"
   ],
   "skill-fixing-ui-alignment": [
-   42899,
-   "05b87109"
+   42912,
+   "76cacf1f"
   ],
   "shared": [
    11092,
@@ -197,8 +197,8 @@
    "a86dc47d"
   ],
   "skill-reporting-daily-results": [
-   32371,
-   "e4b5ce0a"
+   32372,
+   "120de6ee"
   ],
   "skill-converting-mermaid-md-to-html": [
    43841,

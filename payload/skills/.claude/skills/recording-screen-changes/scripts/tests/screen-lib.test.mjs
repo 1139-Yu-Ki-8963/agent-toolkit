@@ -39,7 +39,7 @@ test('画素と高さの違いを見つける', { skip: !tools }, async () => {
   assert.deepEqual([(await compareShots(white, white)).changed, (await compareShots(white, white)).overlay], [false, null]);
   assert.equal((await compareShots(white, make(20, [240, 240, 240]))).changed, true, '小さい色の違いも数える');
   const taller = await compareShots(white, make(30, [255, 255, 255]));
-  assert.ok(taller.changed && taller.overlay, '増えた所は違う所');
+  assert.ok(taller.changed && taller.overlay, '増えたところは違う所');
   const shorter = await compareShots(white, make(10, [255, 255, 255]));
   assert.ok(shorter.changed && !shorter.overlay, '色を付ける所がなければ overlay は null');
 });

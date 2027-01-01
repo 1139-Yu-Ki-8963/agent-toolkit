@@ -1134,7 +1134,7 @@ try {
     check('secrets は 2 つのファイルの同じ <名前> を、名前だけで出す', r3s.status === 1 && /CLERK: secrets\/users\.env と secrets\/generated\.env の両方にある/.test(r3s.stdout) && noValues(r3s.stdout, ['e2e-clerk-2', 'Zq9-gen-Cc1', ...VALUES]), r3s.stdout);
     sec(S1);
   }
-  // 同じ利用者の役割の字の中の一致(パスワード keeper、役割 shop_keeper)は違反にせず、ほかの所に出たパスワードは違反にする。
+  // 同じ利用者の役割の字の中の一致(パスワード keeper、役割 shop_keeper)は違反にせず、ほかのところに出たパスワードは違反にする。
   {
     sec([['SHOP_KEEPER', 'shop_keeper', 'sk.u8k3', 'keeper']]);
     w('info/役割.txt', '役割 shop_keeper の利用者でログインする\n');

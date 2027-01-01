@@ -77,7 +77,7 @@ CREATE TABLE 比べ AS SELECT 決まりの結果(skill || '/scripts/決まり/�
 CREATE TABLE 行 AS SELECT '形の行' AS 種, j.key AS i, j.value AS l FROM (SELECT 形 AS s FROM 記録の形 UNION ALL SELECT l FROM つながりの外れ), json_each(s) j
   -- 書き方が決まった形(字下げは空白 2 つ、末尾は改行 1 つ)かは、JSON にし直した全文と比べる
   UNION ALL SELECT '食い違い', -1, '書き方が決まった形(字下げは空白 2 つ、末尾は改行 1 つ)でない' FROM 比べ, 記録の形 WHERE t <> json_pretty(j, '  ') || char(10)
-  UNION ALL SELECT iif(k.key = '直す文', '直す所', k.key), x.key, x.value FROM 比べ, json_each(r) k, json_each(k.value) x;
+  UNION ALL SELECT iif(k.key = '直す文', '直すところ', k.key), x.key, x.value FROM 比べ, json_each(r) k, json_each(k.value) x;
 CREATE TABLE 事実 AS SELECT '読めない' AS k, ifnull(読めない理由(file), 'ENOENT') AS v FROM 引数, 記録の形 WHERE t IS NULL
   UNION ALL SELECT '場所の誤り', r ->> '$.問題[0].理由' FROM 場所の読み WHERE json_array_length(r, '$.問題') > 0
   UNION ALL SELECT '文書の誤り', v FROM 文書の誤り
@@ -94,7 +94,7 @@ CREATE VIEW 中止(順, 理由, 次) AS
     FROM 引数 WHERE EXISTS(SELECT 1 FROM 行 WHERE 種 = '形の行')
   UNION ALL SELECT 2, '決定の記録 ' || file || '(検査: 書いたあとの確かめ)が、決めた形と合わない(' || (SELECT group_concat(t, '。' ORDER BY a, i) FROM (
       SELECT CASE 種 WHEN '食い違い' THEN 0 ELSE 1 END AS a, i, CASE 種 WHEN '食い違い' THEN l ELSE '記録にない行 ' || l END AS t FROM 行 WHERE 種 IN ('食い違い', '記録にない') ORDER BY a, i LIMIT 10)) || ')。',
-    (SELECT replace(v, '選び直す。', '選び直す' || ifnull('(直す所: ' || (SELECT group_concat(l, '、' ORDER BY i) FROM 行 WHERE 種 = '直す所') || ')', '') || '。') FROM 事実 WHERE k = 'もう一度')
+    (SELECT replace(v, '選び直す。', '選び直す' || ifnull('(直すところ: ' || (SELECT group_concat(l, '、' ORDER BY i) FROM 行 WHERE 種 = '直すところ') || ')', '') || '。') FROM 事実 WHERE k = 'もう一度')
     FROM 引数 WHERE EXISTS(SELECT 1 FROM 行 WHERE 種 IN ('食い違い', '記録にない'));
 CREATE VIEW 出す物(名前, 中身) AS
   SELECT '表示', json_array(json_object(
@@ -710,7 +710,7 @@ CREATE TABLE 作り AS SELECT g.key AS gi, 表示(g.value -> 'id') AS g, v.key A
 CREATE TABLE 文の選び AS SELECT f.key AS k, (SELECT t.value ->> '$[1].kind' FROM json_each(表, '$.振り分け') t WHERE t.value ->> 0 = f.value) AS 種類 FROM 材, json_each(選, '$.文') f WHERE f.type = 'text';
 CREATE TABLE 文 AS SELECT e.key AS i, e.value ->> 'key' AS k, 全部の語('^\d+:\d+', ifnull(e.value ->> 'key', '')) ->> 0 AS 頭, e.value ->> 'strong' AS 強, e.value ->> 'target' AS 対象, '文「' || 表示(e.value -> 'text') || '」' AS 場,
     (SELECT 種類 FROM 文の選び c WHERE c.k = e.value ->> 'key') AS 種類 FROM 材, json_each(候, '$.sentences') e;
--- 直す所に書く文。同じ番号の文が 2 件あるときは、後の件
+-- 直すところに書く文。同じ番号の文が 2 件あるときは、後の件
 CREATE TABLE 本文 AS SELECT k, 場, max(i) AS i FROM 文 GROUP BY k;
 -- 食い違う組: 採る文の選びが組の 2 つの文のどちらかのときだけ、もう一方が採らなかった文になる
 CREATE TABLE 組 AS SELECT *, EXISTS (SELECT 1 FROM json_each(keys) WHERE type = 'text' AND value = 採) AS 有, '食い違う組 ' || (全部の語('^\d+', id) ->> 0) AS 場
@@ -836,7 +836,7 @@ CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
   SELECT '番号', '規則にする文の値の番号が、文の振り分けにない(' || (SELECT group_concat(l, '。' ORDER BY 順, i) FROM (SELECT * FROM ない番号 ORDER BY 順, i LIMIT 10)) || ')。', 'values-<番号>.json を、標準エラーの直し方のとおりに直して、もう一度実行する。', 1
     WHERE EXISTS (SELECT 1 FROM ファイル WHERE 名前 = '振り分け') AND EXISTS (SELECT 1 FROM ない番号)
   UNION ALL SELECT '確かめる場所', '確かめる場所が「決まらない」の文が ' || (SELECT count(*) FROM 決まらない) || ' 件ある(' || (SELECT group_concat(名 || 所, '。' ORDER BY 順, i) FROM 決まらない) || ')。',
-      replace((SELECT 値 FROM 値 WHERE 名前 = 'もう一度'), '選び直す。', '選び直す(直す所: ' || (SELECT group_concat(名 || 'は、合否が 1 つに決まる文に直すか、入れなかった決まりにする', '、' ORDER BY i) FROM (SELECT 名, min(順) AS 順, min(順 * 1000000 + i) AS i FROM 決まらない GROUP BY 名 ORDER BY 3 LIMIT 10)) || ')。'), 5
+      replace((SELECT 値 FROM 値 WHERE 名前 = 'もう一度'), '選び直す。', '選び直す(直すところ: ' || (SELECT group_concat(名 || 'は、合否が 1 つに決まる文に直すか、入れなかった決まりにする', '、' ORDER BY i) FROM (SELECT 名, min(順) AS 順, min(順 * 1000000 + i) AS i FROM 決まらない GROUP BY 名 ORDER BY 3 LIMIT 10)) || ')。'), 5
     WHERE EXISTS (SELECT 1 FROM ファイル WHERE 名前 = '振り分け') AND NOT EXISTS (SELECT 1 FROM ない番号) AND EXISTS (SELECT 1 FROM 決まらない)
   UNION ALL SELECT '組み立て', 理由, 'values-<番号>.json を、理由のとおりに直す', 1 FROM (SELECT * FROM 組み立ての外れ WHERE EXISTS (SELECT 1 FROM ファイル WHERE 名前 = '材料') ORDER BY 段, 順, i);
 -- ■ 記録にない文.sql
@@ -866,7 +866,7 @@ CREATE TABLE 振り分けて消えた文 AS SELECT d.key AS a, n.key AS b, c.val
 CREATE VIEW 記録にない(段, a, b, l) AS
   SELECT 0, a, b, (o ->> 'file') || ':' || (o ->> 'line') || ' 「' || (o ->> 'text') || '」' FROM 引用にない文
   UNION ALL SELECT 1, a, b, (o ->> 'file') || ':' || (o ->> 'line') || ' 「' || (o ->> 'text') || '」(規則か入れなかった決まりに振り分けたのに、記録の文にない)' FROM 振り分けて消えた文;
--- 直す所は、同じ文を 1 つにして、10 件まで挙げる
+-- 直すところは、同じ文を 1 つにして、10 件まで挙げる
 CREATE VIEW 直す文(i, l) AS SELECT min(a * 1000000 + b) AS i, '文「' || (o ->> 'text') || '」' AS l FROM 引用にない文 GROUP BY 2 ORDER BY 1 LIMIT 10;
 CREATE VIEW 出す物(名前, 中身) AS SELECT '食い違い', (SELECT json_group_array(l ORDER BY 段, a, b, c) FROM 食い違い)
   UNION ALL SELECT '記録にない', (SELECT json_group_array(l ORDER BY 段, a, b) FROM 記録にない)
@@ -889,9 +889,9 @@ CREATE VIEW 出す物(名前, 中身) AS
     || ifnull((SELECT group_concat(substr(f.中身 -> ('$.行[' || e.key || ']'), 2, length(f.中身 -> ('$.行[' || e.key || ']')) - 2), '。' ORDER BY e.key) FROM json_each(f.中身, '$.行') e WHERE e.key < 5), '') || ')。","直し方":"前の決定を引き継がないときは、そのファイルを移してから、もう一度依頼する。"}', 'null') FROM ファイル f WHERE f.名前 = '記録'
   UNION ALL SELECT '画面がある', iif(在るか(値) AND 大きさ(値) <> 0, 'true', 'false') FROM 値 WHERE 名前 = '画面';
 -- ■ 選択の止まり方.sql
--- 目的: 決定の選択の中身の外れ(決まり/まとめ.sql/決定の選択の中身.sql の問題の行)で止まるか、終了コード、止まる理由、直す所、案内の種類を決める。find-choices.mjs と write-decisions.mjs が、read-decisions.mjs の selectionStop で使う
+-- 目的: 決定の選択の中身の外れ(決まり/まとめ.sql/決定の選択の中身.sql の問題の行)で止まるか、終了コード、止まる理由、直すところ、案内の種類を決める。find-choices.mjs と write-decisions.mjs が、read-decisions.mjs の selectionStop で使う
 -- 入力: 止まり(中身は {場面, 問題: 外れの行, 道: 選択のファイル, 印: 選択の確かめの印, 版: 決定の候補の版の先頭 12 字})。場面は、中身、承認(find-choices.mjs の確かめ)、振り分け、書く中身、書く承認(write-decisions.mjs)
--- 出す物: 止まり。外れがないときは null。あるときは {終了, 理由, 場所(直す所の配列か null), 案内(直し、頼み直し、選び直し、作り直し)}。字は、NUL と片方だけのサロゲートを変えないように、JSON の字のままつなぐ
+-- 出す物: 止まり。外れがないときは null。あるときは {終了, 理由, 場所(直すところの配列か null), 案内(直し、頼み直し、選び直し、作り直し)}。字は、NUL と片方だけのサロゲートを変えないように、JSON の字のままつなぐ
 CREATE TABLE 要る入力 AS SELECT '止まり' AS 名前;
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT '', '', '', 0 WHERE 0;
 CREATE TABLE 元 AS SELECT 中身 AS d, 中身 ->> '$."場面"' AS 場面 FROM ファイル WHERE 名前 = '止まり';
@@ -899,7 +899,7 @@ CREATE TABLE 行 AS SELECT q.key AS n, q.value AS v FROM 元, json_each(d, '$."�
 CREATE TABLE 字 AS SELECT substr(d -> '$."道"', 2, length(d -> '$."道"') - 2) AS 道, substr(d -> '$."印"', 2, length(d -> '$."印"') - 2) AS 印, substr(d -> '$."版"', 2, length(d -> '$."版"') - 2) AS 版 FROM 元;
 CREATE TABLE 版違い AS SELECT 1 AS x FROM 行 WHERE v ->> '$."直し方"' IS '版';
 CREATE TABLE 読めない AS SELECT v FROM 行 WHERE n = 0 AND v ->> '$."終了"' IS 2;
--- 場所のある外れの、直す所(外れの順)。振り分けの場面は、場所のない行もそのまま渡す
+-- 場所のある外れの、直すところ(外れの順)。振り分けの場面は、場所のない行もそのまま渡す
 CREATE VIEW 場所の列 AS SELECT '[' || coalesce((SELECT group_concat(v -> '$."場所"', ',' ORDER BY n) FROM 行, 元 WHERE 場面 = '振り分け' OR json_type(v, '$."場所"') <> 'null'), '') || ']' AS 列;
 CREATE VIEW 理由の列(区切り, 件) AS SELECT '。', 10 FROM 元 WHERE 場面 = '中身' UNION ALL SELECT '、', 20 FROM 元 WHERE 場面 = '振り分け';
 CREATE VIEW 並び AS SELECT group_concat(substr(v -> '$."理由"', 2, length(v -> '$."理由"') - 2), 区切り ORDER BY n) AS 字 FROM 行, 理由の列 WHERE n < 件;

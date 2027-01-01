@@ -414,7 +414,7 @@ ${recHtml}
     + tmpRows.map(r => '<tr><td class="nw"><span class="tmp">' + esc(r[0]) + '</span></td><td>' + R(r[1]) + '</td><td>' + R(r[2]) + '</td><td>' + esc(r[3]) + '</td><td class="nw">' + (r[4] && r[4] !== 'なし' ? fLinks(r[4]) : 'なし') + '</td><td class="ids">' + ((usedBy[r[0]] || []).map(id => tcA(S, id)).join(' ') || 'なし') + '</td></tr>').join('') + '</tbody></table></div>') : '<p class="sub">仮に決めた点はない</p>';
   const tmpPage = page('tmp', '仮に決めた点', 'テストベースに書かれていないので、テストケースを作るために仮に決めた点。確かめる相手がテストを行う人以外の ' + others.length + ' 件は、テストベースを直す相手に確かめる。', tmpTable);
   const gapRows = doc.missing ? doc.missing.rows : [];
-  const gapsPage = page('gaps', '足りない箇所', 'テストベースに決まりがなく、テストケースを作れなかった所(テスト観点表のマス、結合の移るところ、見つからなかった工程の単位)。',
+  const gapsPage = page('gaps', '足りない箇所', 'テストベースに決まりがなく、テストケースを作れなかったところ(テスト観点表のマス、結合の移るところ、見つからなかった工程の単位)。',
     gapRows.length ? foldTable(gapRows.length, '足りない箇所の表', '<div class="scroll"><table class="mx"><thead><tr><th>観点表のマスか単位</th><th>テストベースのどこに書かれていなかったか</th><th>確かめる相手</th><th>指摘</th></tr></thead><tbody>' + gapRows.map(r => '<tr><td>' + esc(r[0]) + '</td><td>' + R(r[1]) + '</td><td>' + esc(r[2]) + '</td><td class="nw">' + (r[3] && r[3] !== 'なし' ? fLinks(r[3]) : 'なし') + '</td></tr>').join('') + '</tbody></table></div>') : '<p class="sub">足りない箇所はない</p>');
 
   // ---------- 網羅表 ----------
@@ -538,12 +538,12 @@ ${recHtml}
     const table = flows.map(f => byFlow[f].map((x, j) => '<tr class="move">' + (j === 0 ? '<td rowspan="' + byFlow[f].length + '">' + esc(f) + '</td>' : '') + '<td class="mono-w">' + esc(x.move) + '</td><td class="' + (x.r[3] === '○' ? 'covered' : 'nospec') + '">' + (x.r[3] === '○' ? L(x.r[2]) : '<span class="miss">なし</span> ' + R(x.r[4])) + '</td></tr>').join('')).join('');
     const flowRows = doc.coverage.filter(r => /^業務の流れ/.test(r[1]));
     const flowOk = flowRows.filter(r => r[3] === '○').length;
-    movesSub = '業務の流れ ' + flows.length + ' 本の中で、画面から画面、機能から機能へ移るところ ' + moveRows.length + ' か所。テストケースで確かめたのは ' + ok + ' か所。確かめていない所は、移る先か移る先へつなぐ機能が書かれていない所で、理由と指摘を書く。' + (flowRows.length ? '流れを通すシナリオは ' + flowRows.length + ' 本で、テストケースで確かめたのは ' + flowOk + ' 本。' : '流れを通すシナリオはない。');
+    movesSub = '業務の流れ ' + flows.length + ' 本の中で、画面から画面、機能から機能へ移るところ ' + moveRows.length + ' か所。テストケースで確かめたのは ' + ok + ' か所。確かめていないところは、移る先か移る先へつなぐ機能が書かれていないところで、理由と指摘を書く。' + (flowRows.length ? '流れを通すシナリオは ' + flowRows.length + ' 本で、テストケースで確かめたのは ' + flowOk + ' 本。' : '流れを通すシナリオはない。');
     const flowTable = flowRows.length ? '<h3>流れを通すシナリオ</h3><div class="scroll"><table class="mx"><thead><tr><th style="width:22%">種類</th><th>通る並び</th><th style="width:34%">テストケース</th></tr></thead><tbody>' + flowRows.map(r => '<tr class="flow"><td>' + esc(r[1].replace(/^業務の流れ/, '').replace(/^\(|\)$/g, '')) + '</td><td class="mono-w">' + esc(r[0]) + '</td><td class="' + (r[3] === '○' ? 'covered' : 'nospec') + '">' + (r[3] === '○' ? L(r[2]) : '<span class="miss">なし</span> ' + R(r[4])) + '</td></tr>').join('') + '</tbody></table></div>' : '';
     return foldTable(moveRows.length, '移るところの表', '<div class="scroll"><table class="mx"><thead><tr><th style="width:22%">業務の流れ</th><th>移るところ</th><th style="width:34%">テストケース</th></tr></thead><tbody>' + table + '</tbody></table></div>') + flowTable;
   })();
   const candT = doc.read[1];
-  const cands = candT ? { head: ['候補', '書かれている所', '中身の濃さ'], rows: candT.rows.filter(r => /テストケースにしていない/.test(r[3])).map(r => r.slice(0, 3)) } : null;
+  const cands = candT ? { head: ['候補', '書かれているところ', '中身の濃さ'], rows: candT.rows.filter(r => /テストケースにしていない/.test(r[3])).map(r => r.slice(0, 3)) } : null;
 
   // ---------- 見出しの分け方 ----------
   // doc.heads が null のときは、節「見出しの分け方」を持たない前の形の md で、画面もサイドバーの項目も出さない
@@ -715,11 +715,11 @@ function renderFindings(store, stagesWithMd, tcIds, askList) {
 function renderGuide() {
   return '<section class="view" id="guide" hidden><div class="crumb">読み方</div><h1>読み方</h1><p class="lead">確認する人とテストを行う人の読み方と、画面の印と語の意味。</p>'
     + '<div class="grid2"><div class="box"><div class="b">確認する人(くり返しの間)</div><ol>'
-    + '<li>「今回の状態」で、次にすることと、前の回との差を見る。</li><li>「テストベースへの指摘」で直し方の案を、網羅表の項目で見送った所と仕様にない所を見る。</li><li>テストケースごとに、確かめることと期待結果が仕様のとおりかを見る。</li>'
+    + '<li>「今回の状態」で、次にすることと、前の回との差を見る。</li><li>「テストベースへの指摘」で直し方の案を、網羅表の項目で見送ったところと仕様にないところを見る。</li><li>テストケースごとに、確かめることと期待結果が仕様のとおりかを見る。</li>'
     + '<li>見つけた誤りを分ける。テストベースの誤りは、テストベースを直す。AI の作り方の誤りは、チャットで伝える。今回は直さないものは、そのままにする。</li><li>テストベースを直したら、スキルを流し直す。md は次の回に作り直すので、手で直さない。</li></ol></div>'
     + '<div class="box"><div class="b">テストを行う人(確定のあと)</div><ol><li>「前提条件」の状態にする。</li><li>「準備」のものを用意する。</li><li>手順を 1 から順に行い、同じ番号の期待結果と合うかを見る。</li><li>結果を、テストケースの md の結果の列に、合格、不合格(アプリの不具合の候補)、保留(&lt;理由&gt;)のどれかで書く。</li></ol></div></div>'
     + '<div class="box"><div class="b">指摘の直し方の選び方(確認する人)</div><ul><li>テストベースの誤りなら、「直し方の案」を見て、テストベースを直す。自分で直せないときは、「確かめる相手」に渡す。</li><li>指摘そのものが誤り(AI の作り方の誤り)なら、チャットで伝える。</li><li>今回は直さないと決めたものは、そのままにする。スキルは、この決定を記録しない。</li><li>直したら、スキルを流し直す。直った指摘は、次の回に、その工程の一覧から消える。</li></ul></div>'
-    + '<dl class="rec"><div><dt><span class="tmp">仮-1</span></dt><dd>仕様に書かれていないので、仮に決めた点。中身と確かめる相手は、各テストケースの中と「仮に決めた点」にある。</dd></div><div><dt><span class="off">画面の外</span></dt><dd>受信箱、API の応答、会員の状態のような、画面でない所で確かめる結果。</dd></div>'
+    + '<dl class="rec"><div><dt><span class="tmp">仮-1</span></dt><dd>仕様に書かれていないので、仮に決めた点。中身と確かめる相手は、各テストケースの中と「仮に決めた点」にある。</dd></div><div><dt><span class="off">画面の外</span></dt><dd>受信箱、API の応答、会員の状態のような、画面でないところで確かめる結果。</dd></div>'
     + '<div><dt>テストベース</dt><dd>テストのために集めた情報で、仕様書、画面定義書、要件定義書、API の仕様のような、文字で書かれたインプット資料。ソースコード、テストケース、テスト計画書は含まない。</dd></div>'
     + '<div><dt>欠落・矛盾・曖昧</dt><dd>欠落: テストベースに書かれていない。矛盾: 2 か所以上で値や決まりが食い違う。曖昧: 2 通り以上に読める。</dd></div><div><dt>結果の値</dt><dd>合格: 手順のとおりに行い、期待結果のとおりになった。不合格(アプリの不具合の候補): 環境の不足とテストコードの誤りを除いても、期待結果のとおりにならなかった。保留(テストケースの修正の提案がある、設計書への質問がある): テストケースを直す案か、テストベースへの質問があり、答えが出るまで合否を決めない。期待結果から外した項目を持つテストケースも、保留にする。実行前: 結果の列が空。</dd></div><div><dt><span class="off">外した項目</span></dt><dd>テストベースの矛盾のために、期待結果から外した項目。括弧の中の指摘の番号が、その矛盾の指摘を指す。</dd></div></dl></section>';
 }

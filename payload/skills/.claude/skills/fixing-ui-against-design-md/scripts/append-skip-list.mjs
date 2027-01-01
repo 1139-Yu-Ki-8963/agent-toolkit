@@ -212,7 +212,7 @@ function follow(item) {
   const here = norm(c.after[first] ?? ''), quoted = norm(item.引用);
   if (count === 1 && norm(c.before[first]) === quoted && here !== quoted && here.startsWith(quoted) && standsAlone(here, quoted) && same(first - 1) && (!c.kept.has(first) || same(first + 1))) return { kind: 'rewritten', 行: first + 1, 引用: c.after[first].trim() };
   if (rows.every((i, k) => c.kept.has(i) && c.kept.get(i) === c.kept.get(first) + k)) return moved(c.kept.get(first));
-  // 行のほかの所だけが変わり、引用が残っているときは、動いた件とする
+  // 行のほかのところだけが変わり、引用が残っているときは、動いた件とする
   let from = first - 1, to = last + 1;
   while (from >= 0 && !c.kept.has(from)) from--;
   while (to < c.before.length && !c.kept.has(to)) to++;

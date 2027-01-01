@@ -112,7 +112,7 @@
     { "path": "screens/<画面>/adapter.ts", "form": "4 つの差し込み口", "functions": [
       { "name": "afterOpen", "args": "画面を開いた直後", "returns": "なし" },
       { "name": "narrow", "args": "絞り込む所", "returns": "絞り込めたかの真偽(返さないときは共通の部品が動く)" },
-      { "name": "waitShown", "args": "行が出るのを待つ所", "returns": "行が出たかの真偽(返さないときは共通の部品が動く)" },
+      { "name": "waitShown", "args": "行が出るのを待つところ", "returns": "行が出たかの真偽(返さないときは共通の部品が動く)" },
       { "name": "patchRow", "args": "DB に入れる前の 1 行", "returns": "直した 1 行" }
     ], "check": "受け付けた行が、すべて画面に出る", "firstSkill": "checking-ui-breakage" },
     { "path": "lib/<部品>.ts", "form": "自由", "functions": [], "check": "上の部品の確かめを通す", "firstSkill": "誰でも" }

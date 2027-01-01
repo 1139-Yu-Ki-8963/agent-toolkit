@@ -168,10 +168,10 @@ t('--check-notes: 測る前の段の記録(hooks が空で、fills が 1 つ以�
   put(d, 'adapter-notes.json', Object.assign(preNotes(), { fills: 'x' }));
   assert.ok(run(d, '--check-notes').out.includes('外れ: fills: 配列でない'));
 });
-t('--summary: 測る前の段で書き直した記入 fills を、「記入で合わせた所:」の行で、アダプタで合わせた所の前に書く', () => {
+t('--summary: 測る前の段で書き直した記入 fills を、「記入で合わせたところ:」の行で、アダプタで合わせたところの前に書く', () => {
   assert.deepStrictEqual(summaryLines(undefined, undefined, Object.assign(preNotes(), { hooks: [{ name: 'afterOpen', what: 'a', why: 'b' }] })), [
-    '記入で合わせた所: target-fix.json の serverScripts(server/routes.py をサーバー側のスクリプトに書いた。経路を辞書 ROUTES で決めていて、名前でも経路の道筋でも見つからない)',
-    'アダプタで合わせた所: afterOpen(a。b)',
+    '記入で合わせたところ: target-fix.json の serverScripts(server/routes.py をサーバー側のスクリプトに書いた。経路を辞書 ROUTES で決めていて、名前でも経路の道筋でも見つからない)',
+    'アダプタで合わせたところ: afterOpen(a。b)',
   ]);
 });
 
@@ -211,8 +211,8 @@ t('--check-result: 1,000 件の状態で、画面の一覧の行(listRows)が DB
 });
 t('--summary: 記録の what が句点で終わっても、what と why の間の句点を重ねない(「。。」を出さない)', () => {
   assert.deepStrictEqual(summaryLines(undefined, undefined, { hooks: [{ name: 'patchRow', what: '行の列を値なしにする。', why: '外部キーの違反だった。' }], fills: [{ file: 'kit.json', path: 'screen', what: '画面のパスを書き直した。 ', why: '経路が違った' }] }), [
-    '記入で合わせた所: kit.json の screen(画面のパスを書き直した。経路が違った)',
-    'アダプタで合わせた所: patchRow(行の列を値なしにする。外部キーの違反だった。)',
+    '記入で合わせたところ: kit.json の screen(画面のパスを書き直した。経路が違った)',
+    'アダプタで合わせたところ: patchRow(行の列を値なしにする。外部キーの違反だった。)',
   ]);
 });
 
@@ -231,17 +231,17 @@ t('--summary: adjust.json、items.json の others、adapter-notes.json から ad
     '主キーの値の作り方: groups.id は今ある最大の番号の次からの番号',
     '値なしの列に入れた値: clients.memo',
     '項目にしない見出し: 「操作」(値を持たない列)',
-    'アダプタで合わせた所: afterOpen(一覧の読み込みを待つ。開いた直後は初めの表示に戻る)',
+    'アダプタで合わせたところ: afterOpen(一覧の読み込みを待つ。開いた直後は初めの表示に戻る)',
     'アダプタの前に調べたこと: 絞り込みの欄が消える',
   ]);
 });
-t('--summary: 合わせた所がないときは空の配列を書く。draft.json がないときは終了コード 2', () => {
+t('--summary: 合わせたところがないときは空の配列を書く。draft.json がないときは終了コード 2', () => {
   const d = dir(); put(d, 'draft.json', {});
   assert.strictEqual(run(d, '--summary').code, 0); assert.deepStrictEqual(get(d, 'draft.json').adjusted, []);
   assert.deepStrictEqual(summaryLines(undefined, undefined, undefined, undefined), []);
   assert.strictEqual(run(dir(), '--summary').code, 2);
 });
-t('--summary: kit-db.json の一意の列(子の表と親の表)のうち項目の列を、合わせた所に 1 行ずつ書く。親の表の列で子の表に同じ名前の列があるときは「<親の表の名前>__<列>」の項目で見る。項目でない一意の列は書かない', () => {
+t('--summary: kit-db.json の一意の列(子の表と親の表)のうち項目の列を、合わせたところに 1 行ずつ書く。親の表の列で子の表に同じ名前の列があるときは「<親の表の名前>__<列>」の項目で見る。項目でない一意の列は書かない', () => {
   const d = dir(); put(d, 'kit-rows.json', KIT); put(d, 'draft.json', {});
   put(d, 'items.json', { items: [{ name: 'name' }, { name: 'title' }, { name: 'groups__name' }] });
   const u = (column) => ({ column, maxLength: 20, evidence: { file: 'a', line: 1, quote: 'xxxx' } });

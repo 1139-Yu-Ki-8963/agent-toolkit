@@ -66,7 +66,7 @@ main{background:var(--so-surface);border:1px solid var(--so-line);border-radius:
 .mark.outer b{left:auto;right:100%;top:0;margin-right:var(--so-space-xs)}
 .mark.on{outline-width:2px;opacity:1;z-index:2}
 .mark.on b{background:var(--rsc-ink);color:var(--rsc-paper)}
-/* ui-lint-allow: gradient 斜線の模様で、変わった所の範囲を、色を見分けにくい人にも示すため */
+/* ui-lint-allow: gradient 斜線の模様で、変わったところの範囲を、色を見分けにくい人にも示すため */
 .hatch{z-index:1;opacity:.3;mix-blend-mode:multiply;background:repeating-linear-gradient(135deg,var(--rsc-ink) 0 1px,transparent 1px 7px)}
 .old{z-index:1;border:1px dashed var(--rsc-ink)}
 .from{border:1px dashed var(--rsc-ink);opacity:.7}

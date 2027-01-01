@@ -83,13 +83,13 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
       const h = render(old, photos());
       assert.ok(h.includes('<h1>見本/一覧.html の崩れのレポート</h1>') && !h.includes('<dt>場所</dt>'));
     });
-    await t('点検した画面は、adjusted が空でない配列のときだけ「合わせた所」と 1 行ずつを出し、ないときと空のときは出さない', () => {
+    await t('点検した画面は、adjusted が空でない配列のときだけ「合わせたところ」と 1 行ずつを出し、ないときと空のときは出さない', () => {
       const a = report(); a.adjusted = ['絞り込みを 3 回やり直した', '子の表の name に <印> を入れた'];
       const s = section(render(a, photos()), 'summary');
-      assert.ok(s.includes('<dt>条件</dt><dd>' + M.CONDITIONS.map(c => c.label).join('、') + '</dd><dt>合わせた所</dt><dd><ul style="margin:0;padding-left:var(--so-space-lg)"><li>絞り込みを 3 回やり直した</li><li>子の表の name に &lt;印&gt; を入れた</li></ul></dd></dl>'));
-      assert.ok(!section(html, 'summary').includes('合わせた所'));
+      assert.ok(s.includes('<dt>条件</dt><dd>' + M.CONDITIONS.map(c => c.label).join('、') + '</dd><dt>合わせたところ</dt><dd><ul style="margin:0;padding-left:var(--so-space-lg)"><li>絞り込みを 3 回やり直した</li><li>子の表の name に &lt;印&gt; を入れた</li></ul></dd></dl>'));
+      assert.ok(!section(html, 'summary').includes('合わせたところ'));
       const e = report(); e.adjusted = [];
-      assert.ok(!render(e, photos()).includes('合わせた所'));
+      assert.ok(!render(e, photos()).includes('合わせたところ'));
     });
     await t('直すところの一覧は、番号、困り方、起きることと困ること、出る条件、観点を持ち、重さの順に並び、行を押すと開く', () => {
       const s = section(html, 'summary');
@@ -104,9 +104,9 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
       assert.ok(section(html, 'vp12').includes('<h2>値によらない崩れ</h2>') && section(html, 'vp12').includes('<p>なし(値によらない)</p>'));
     });
     await t('直すところは、「前へ」「次へ」と通し番号のボタンで 1 件ずつ送る', () => order(section(html, 'vp1'), ['<button class="prev" type="button">前へ</button>', 'data-no="1">1</button>', 'data-no="2">2</button>', '<button class="next" type="button">次へ</button>']));
-    await t('直すところ 1 件は、番号と重さの印、題、本来の表示と実際の表示、入れた値(項目)、写真(左がふだんのデータ、右が点検用のデータ)、全体を見るボタン、赤い枠が囲んでいる所、直し方、直す場所の順に並ぶ', () => {
+    await t('直すところ 1 件は、番号と重さの印、題、本来の表示と実際の表示、入れた値(項目)、写真(左がふだんのデータ、右が点検用のデータ)、全体を見るボタン、赤い枠が囲んでいるところ、直し方、直す場所の順に並ぶ', () => {
       const s = section(html, 'vp1'), card = s.slice(s.indexOf('data-no="2"><div'));
-      order(card, ['直すところ 2</h4>', 'tag w1">使う人が困る', '<h3>名前が切れて', '本来の表示', '実際の表示', '入れた値(項目)</dt><dd>&lt;長い名前&gt;(name)', 'd-sample">ふだんのデータ', 'd-worst">点検用のデータ', '画面の全体を見る', '赤い枠が囲んでいる所', '<dt>直し方</dt>', '<dt>直す場所</dt>']);
+      order(card, ['直すところ 2</h4>', 'tag w1">使う人が困る', '<h3>名前が切れて', '本来の表示', '実際の表示', '入れた値(項目)</dt><dd>&lt;長い名前&gt;(name)', 'd-sample">ふだんのデータ', 'd-worst">点検用のデータ', '画面の全体を見る', '赤い枠が囲んでいるところ', '<dt>直し方</dt>', '<dt>直す場所</dt>']);
       assert.ok(card.includes('<button class="ref" data-fix="1">直すところ 1</button>'));
     });
     await t('ページ送りは、2 件以上の観点だけに出し、上に件数と通し番号、ボタンは観点の中の順番で aria-label に通し番号、横に「i / N 件目」を出し、1 件の観点にはボタンを出さない', () => {
@@ -134,9 +134,9 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
       fs.writeFileSync(path.join(tmp, 'f.json'), JSON.stringify(a)); fs.writeFileSync(path.join(tmp, 'fp.json'), JSON.stringify(p));
       assert.strictEqual(run(['f.json', 'fp.json', 'f.html']).status, 0);
       const h = fs.readFileSync(path.join(tmp, 'f.html'), 'utf8');
-      assert.ok(h.includes('<dt>赤い枠が囲んでいる所</dt><dd>赤い枠なし(画面の全体)</dd>'));
-      assert.ok(h.includes('<dt>赤い枠が囲んでいる所</dt><dd>赤い枠なし(隠れて写らない所)</dd>'));
-      assert.ok(h.includes('<dt>赤い枠が囲んでいる所</dt><dd>一覧の下</dd>'));
+      assert.ok(h.includes('<dt>赤い枠が囲んでいるところ</dt><dd>赤い枠なし(画面の全体)</dd>'));
+      assert.ok(h.includes('<dt>赤い枠が囲んでいるところ</dt><dd>赤い枠なし(隠れて写らない所)</dd>'));
+      assert.ok(h.includes('<dt>赤い枠が囲んでいるところ</dt><dd>一覧の下</dd>'));
       const b = report(); b.fixes[1].frameLabel = ''; assert.throws(() => render(b, photos()), /直すところ 2 の文の欄/);
     });
     await t('画面写真は、まとめの 1 組と、直すところの 1 組ずつだけを埋め込み、直すところのない観点には貼らない', () => {
@@ -168,7 +168,7 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
       assert.ok(s.includes('このほかに、1,000 件と、値がない行 3 行の処理が止まる値の組を入れ、5 つの条件で、画面の要素ごとの位置と大きさを測りました。0 件と 1 件の状態は、作れないので測っていません(理由は、その観点の答えに書きました)。1,000 件の組は、画面が一度に出す数に上限がある(ページ分けか API の上限)ため、画面に出た行を測りました。'), s);
       assert.ok(s.includes('<td class="r-out">一部だけ点検</td>'));
     });
-    await t('ふだんの状態からある見た目は、下書きの baseline が空でないときだけ、直すところの一覧の次に、起きること、出た所(画面の文字と場所)、出る条件の表で出す', () => {
+    await t('ふだんの状態からある見た目は、下書きの baseline が空でないときだけ、直すところの一覧の次に、起きること、出たところ(画面の文字と場所)、出る条件の表で出す', () => {
       assert.ok(!html.includes('ふだんの状態からある見た目'));
       const a = report(); a.baseline = [{ kind: '重なる', place: 'body > button.fab', conditions: ['ふだんの幅', '暗い配色'], texts: ['DEV'] }, { kind: '枠の外に出る', place: 'div.sheet', conditions: ['ふだんの幅'], texts: [] }];
       fs.writeFileSync(path.join(tmp, 'b.json'), JSON.stringify(a));

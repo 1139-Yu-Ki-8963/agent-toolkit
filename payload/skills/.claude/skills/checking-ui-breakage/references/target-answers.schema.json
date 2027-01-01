@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "対象を読む所の 3 つの問いの答え(target-answers.json)",
+  "title": "対象を読むところの 3 つの問いの答え(target-answers.json)",
   "type": "object",
   "additionalProperties": false,
   "required": [

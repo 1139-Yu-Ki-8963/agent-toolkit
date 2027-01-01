@@ -76,7 +76,7 @@ test('食い違う組は画面の先頭に出て、選ばないと文を作れ�
   const bad = compose();
   assert.equal(bad.status, 5, '「決まらない」は、書き方の誤りと違う終了コードで止まる');
   assert.match(bad.stderr, /確かめる場所が「決まらない」の文が 1 件ある\(文「本文の色は赤にすること。」/);
-  assert.match(bad.stderr, /ユーザーが次にすること: 決定の記録を作るスキルをもう一度依頼し、決定の選択の画面で選び直す\(直す所: 文「本文の色は赤にすること。」/);
+  assert.match(bad.stderr, /ユーザーが次にすること: 決定の記録を作るスキルをもう一度依頼し、決定の選択の画面で選び直す\(直すところ: 文「本文の色は赤にすること。」/);
   assert.doesNotMatch(bad.stderr, /step\s*\d/);
   const none = spawnSync(process.execPath, [script, s.tmp, path.join(D, 'ない')], { encoding: 'utf8' });
   assert.equal(none.status, 2);

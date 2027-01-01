@@ -360,7 +360,7 @@ test('2 周目は、変数の名前(E2E_USER_ADMIN_PASSWORD)と . でつない�
   assert.equal(lines[3], 'foo(process.env.PW_X)');
 });
 
-// パスワードの語を持つ式と比べる文字列を、同じ値がファイルのほかの所になくても伏せる形(js、py、java、txt、sql、md の 6 種)
+// パスワードの語を持つ式と比べる文字列を、同じ値がファイルのほかのところになくても伏せる形(js、py、java、txt、sql、md の 6 種)
 for (const [ext, left, right, role] of [
   ['js', `if (req.user.password === '${S1}') ok();`, `if ('${S2}' !== req.user.password) ok();`, "if (user.role === 'admin') ok();"],
   ['py', `if user.password == "${S1}":`, `if "${S2}" != user.password:`, 'if user.role == "admin":'],

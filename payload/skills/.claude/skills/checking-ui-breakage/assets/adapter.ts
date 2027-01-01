@@ -10,7 +10,7 @@ export async function afterOpen(ctx: Ctx): Promise<void> {}
 // 目印の行に絞り込む所で呼ぶ。真偽を返すと、共通の部品の絞り込みの代わりになる。
 export async function narrow(ctx: Ctx): Promise<boolean | undefined> { return undefined; }
 
-// 行が出るのを待つ所で呼ぶ。真偽を返すと、共通の部品の待ちの代わりになる。
+// 行が出るのを待つところで呼ぶ。真偽を返すと、共通の部品の待ちの代わりになる。
 export async function waitShown(ctx: Ctx & { limit: number }): Promise<boolean | undefined> { return undefined; }
 
 // DB に入れる前の 1 行ごとに呼ぶ。直した行を返すと、その行を入れる。項目でない列だけを直せる。

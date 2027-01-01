@@ -425,7 +425,7 @@ CREATE VIEW 出力 AS SELECT json_object(
      'items',json((SELECT json_group_array(json_object('r0',r0,'R1',当て('rich',r1),'r2',r2,'fl',(SELECT h FROM リンク指摘 l WHERE l.o=足.o)) ORDER BY o) FROM 足))) END,
  'moveN', (SELECT count(*) FROM 移),
  'moves', CASE WHEN EXISTS (SELECT 1 FROM 移) THEN json_object('len',(SELECT count(*) FROM 移),'over',(SELECT count(*) FROM 移)>40,
-     'sub', '業務の流れ '||(SELECT count(*) FROM 流れ)||' 本の中で、テストケースの単位(段か連携) '||(SELECT count(*) FROM 移)||' か所。テストケースで確かめたのは '||(SELECT count(*) FROM 移 WHERE r3='○')||' か所。確かめていない所は、移る先か移る先へつなぐ機能が書かれていない所で、理由と指摘を書く。'
+     'sub', '業務の流れ '||(SELECT count(*) FROM 流れ)||' 本の中で、テストケースの単位(段か連携) '||(SELECT count(*) FROM 移)||' か所。テストケースで確かめたのは '||(SELECT count(*) FROM 移 WHERE r3='○')||' か所。確かめていないところは、移る先か移る先へつなぐ機能が書かれていないところで、理由と指摘を書く。'
        ||CASE WHEN EXISTS (SELECT 1 FROM 通し) THEN '流れを通すシナリオは '||(SELECT count(*) FROM 通し)||' 本で、テストケースで確かめたのは '||(SELECT count(*) FROM 通し WHERE r3='○')||' 本。' ELSE '流れを通すシナリオはない。' END,
      'items', json((SELECT json_group_array(json_object('first', j=1, 'span', n, 'flow', flow, 'move', move, 'cls', CASE WHEN r3='○' THEN 'covered' ELSE 'nospec' END, 'h', (SELECT h FROM テストの欄 t WHERE t.o=x.o)) ORDER BY fo, o)
          FROM (SELECT 移.*, 流れ.fo, 流れ.n, row_number() OVER (PARTITION BY 移.flow ORDER BY 移.o) AS j FROM 移 JOIN 流れ USING (flow)) x)),

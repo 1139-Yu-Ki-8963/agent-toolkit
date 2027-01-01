@@ -116,7 +116,7 @@
 {{/coverTable}}
 
 {{+cover}}
-  <section class="view" id="cover" hidden>{{>head}}<h1>網羅の表</h1><p class="lead">確かめるべきもの {{ncover}} 件のうち、シナリオで確かめている {{ok}} 件、確かめていない {{ng}} 件。確かめていない所は、足りない箇所と指摘を持つ。業務の塊で並べ、複数の業務のシナリオが覆う行は、それぞれの塊に出る。</p>
+  <section class="view" id="cover" hidden>{{>head}}<h1>網羅の表</h1><p class="lead">確かめるべきもの {{ncover}} 件のうち、シナリオで確かめている {{ok}} 件、確かめていない {{ng}} 件。確かめていないところは、足りない箇所と指摘を持つ。業務の塊で並べ、複数の業務のシナリオが覆う行は、それぞれの塊に出る。</p>
   {{#hasFilter}}<div class="filters" data-so-keep>{{>filters}}</div>{{/hasFilter}}
   <div class="groups">{{#ctiers}}
     {{#hasDom}}{{>domOpen}}<span class="gcount">業務 {{nbiz}}</span></summary>{{/hasDom}}
@@ -141,7 +141,7 @@
 {{/tmp}}
 
 {{+gaps}}
-  <section class="view" id="gaps" hidden>{{>head}}<h1>足りない箇所</h1><p class="lead">業務の資料に決まりがなく、シナリオで覆えなかった所(観点表のマス、移るところ、見つからなかった工程の単位)。</p>
+  <section class="view" id="gaps" hidden>{{>head}}<h1>足りない箇所</h1><p class="lead">業務の資料に決まりがなく、シナリオで覆えなかったところ(観点表のマス、移るところ、見つからなかった工程の単位)。</p>
   {{#gapTable}}
     {{>foldOpen}}<th>種類</th><th>名前</th><th>業務の資料のどこに書かれていなかったか</th><th>確かめる相手</th><th>指摘</th></tr></thead><tbody>
     {{#rows}}<tr><td class="nw">{{gkind}}</td><td>{{{what}}}</td><td>{{{unread}}}</td><td>{{ask}}</td><td class="nw">{{{finding}}}</td></tr>{{/rows}}
@@ -171,7 +171,7 @@
   </tbody></table></div>{{/hasFiles}}{{^hasFiles}}<p class="sub">なし</p>{{/hasFiles}}
   <h3>読んだ候補</h3>
   {{#candTable}}
-    {{>foldOpen}}<th>候補</th><th>書かれている所</th><th>中身の濃さ</th><th>扱い</th></tr></thead><tbody>
+    {{>foldOpen}}<th>候補</th><th>書かれているところ</th><th>中身の濃さ</th><th>扱い</th></tr></thead><tbody>
     {{#rows}}<tr><td>{{{what}}}</td><td>{{#from}}<div>{{base}}({{heading}}、{{range}})</div>{{/from}}</td><td class="nw">{{depth}}</td><td>{{handle}}</td></tr>{{/rows}}
     {{>foldClose}}
   {{/candTable}}{{^candTable}}<p class="sub">なし</p>{{/candTable}}
@@ -203,6 +203,6 @@
 
 {{+guide}}
   <section class="view" id="guide" hidden>{{>head}}<h1>読み方</h1><p class="lead">確認する人の読み方と、画面の印と語の意味。</p>
-  <div class="box"><div class="b">確認する人(くり返しの間)</div><ol><li>「概要」で、シナリオの件数と、確認が要る点の件数を見る。</li><li>「シナリオ」で、1 件を押して、流れと、始まりの状態と、期待する業務の結果が、業務の資料のとおりかを見る。</li><li>「網羅の表」で、確かめていない所と、その指摘を見る。</li><li>業務の資料の誤りは、業務の資料を直す。</li><li>承認したシナリオから、テストケースを作る(テスト仕様書-{{S}}.html ができる)。</li></ol></div>
+  <div class="box"><div class="b">確認する人(くり返しの間)</div><ol><li>「概要」で、シナリオの件数と、確認が要る点の件数を見る。</li><li>「シナリオ」で、1 件を押して、流れと、始まりの状態と、期待する業務の結果が、業務の資料のとおりかを見る。</li><li>「網羅の表」で、確かめていないところと、その指摘を見る。</li><li>業務の資料の誤りは、業務の資料を直す。</li><li>承認したシナリオから、テストケースを作る(テスト仕様書-{{S}}.html ができる)。</li></ol></div>
   <dl class="rec"><div><dt><span class="tmp">仮-1</span></dt><dd>業務の資料に書かれていないので、仮に決めた点。中身と確かめる相手は、「仮に決めた点」にある。</dd></div><div><dt>欠落・矛盾・曖昧</dt><dd>欠落: 業務の資料に書かれていない。矛盾: 2 か所以上で値や決まりが食い違う。曖昧: 2 通り以上に読める。</dd></div><div><dt>画面、処理、外部</dt><dd>シナリオの流れの段の種類。画面は人が見る画面、処理は API とバッチと機能、外部はメールと通知と他のシステム。</dd></div></dl></div></section>
 {{/guide}}

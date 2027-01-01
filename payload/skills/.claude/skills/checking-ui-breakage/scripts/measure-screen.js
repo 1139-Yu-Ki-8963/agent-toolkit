@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 崩れの測定の phase の続いた決まった処理(作る範囲と点検の道の見分け、ブラウザ側の測る設定、ブラウザ側と API の道の測定、DB の道の測るテストと調べるテストと合わせ方、項目にしない見出しの確かめ、雛形と同じかの確かめ、測り直し、合わせたあとの確かめ、崩れの決定、合わせた所の下書き)を、1 本で順に行い、次に進む道を JSON で返す。 例外の理由(規約集 skill-template-rule の規則「スクリプト 1 本が受け持つ step」の、引数の違いで 2 つ以上の step から実行する例外): --from start、--from headings、--from adapted で、測る処理の入る所だけが違い、そのあとの確かめと崩れの決定は同じ処理を通るので、1 本で受け持つ。
+// 目的: 崩れの測定の phase の続いた決まった処理(作る範囲と点検の道の見分け、ブラウザ側の測る設定、ブラウザ側と API の道の測定、DB の道の測るテストと調べるテストと合わせ方、項目にしない見出しの確かめ、雛形と同じかの確かめ、測り直し、合わせたあとの確かめ、崩れの決定、合わせたところの下書き)を、1 本で順に行い、次に進む道を JSON で返す。 例外の理由(規約集 skill-template-rule の規則「スクリプト 1 本が受け持つ step」の、引数の違いで 2 つ以上の step から実行する例外): --from start、--from headings、--from adapted で、測る処理の入るところだけが違い、そのあとの確かめと崩れの決定は同じ処理を通るので、1 本で受け持つ。
 // 引数: --tmp <一時フォルダ> --from <start か headings か adapted>
 // 読むもの: <一時フォルダ> の confirmed-input.json、target.json、db-run.json、failure.json、probe.json、adjust-rounds.json。実行する measure-breaks.js、make-items.js、make-db-tests.js、決まり まとめ.sql/adjust-*.sql と、db-run.json の測るテストと調べるテストのコマンドの出力
 // 書くもの: 標準出力に 1 行の JSON({ "result": "測った" か "見出し" か "合わせる" か "作る範囲の外", "failure": <測るテストの失敗の 1 行目>, "headings": [<項目にない見出し>] })。<一時フォルダ> の adjust-rounds.json の pendingTell(合わせたあとの確かめで外れたとき)。実行したスクリプトとテストが書くファイル(measure.json、facts.json、draft.json、failure.json、probe.json、adjust.json、items.json)
@@ -75,7 +75,7 @@ function saveRounds(tmp, s) { fs.writeFileSync(path.join(tmp, 'adjust-rounds.jso
 const done = (o) => o;
 const adjustTo = (failure) => ({ result: '合わせる', failure });
 
-// 測るテストの結果から崩れを決め、DB の道では合わせた所を下書きに書く。
+// 測るテストの結果から崩れを決め、DB の道では合わせたところを下書きに書く。
 function decideBreaks(tmp, db) {
   const r = node('measure-breaks.js', ['--facts', path.join(tmp, 'measure.json')]);
   if (r.code === 2) {
@@ -87,7 +87,7 @@ function decideBreaks(tmp, db) {
   if (r.code !== 0) passStop(r, '崩れを決められない');
   if (db) {
     const s = node('../../共通/scripts/shared/書き出す.mjs', ['決まり/まとめ.sql/adjust-summary.sql', 'tmp:=' + tmp]);
-    if (s.code !== 0) passStop(s, '合わせた所を下書きに書けない');
+    if (s.code !== 0) passStop(s, '合わせたところを下書きに書けない');
   }
   return done({ result: '測った' });
 }

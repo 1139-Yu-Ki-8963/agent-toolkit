@@ -90,7 +90,7 @@ test('選択の確かめと、振り分けを変えた文', () => {
   const differ = run(result, tmp, '--sentences');
   assert.equal(differ.status, 1);
   rerun(differ);
-  assert.match(differ.stderr, /直す所: 文「背景です。」/);
+  assert.match(differ.stderr, /直すところ: 文「背景です。」/);
   extracted({ 入れなかった決まり: [{ 引用: '背景です。', 理由: '保留', 番号: [2] }] });
   assert.equal(run(result, tmp, '--sentences').status, 0);
 
@@ -127,7 +127,7 @@ test('選択の確かめと、振り分けを変えた文', () => {
   assert.equal(strong.status, 1);
   assert.match(strong.stderr, /強さの語/);
   back(strong);
-  assert.match(strong.stderr, /直す所: 文「必ず使う。」/);
+  assert.match(strong.stderr, /直すところ: 文「必ず使う。」/);
   sel['文']['1:1'] = '規則: Components';
   sel['部品'].find((e) => e['区分'] === '基本')['区分'] = '変種';
   assert.match(answer(sel).stderr, /基本の作りがない/);

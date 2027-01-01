@@ -276,7 +276,7 @@ test('直しが引用の行を書き換えたときは、直す前の件を残�
   }
 });
 
-test('引用が行の一部のときは、行のほかの所だけの変更では件を足さず、引用の変更では引用だけを書き換える', () => {
+test('引用が行の一部のときは、行のほかのところだけの変更では件を足さず、引用の変更では引用だけを書き換える', () => {
   const before = ['<div>', '<input class="qty small" name="qty"><em>個</em>', '</div>'];
   const quote = { quote: '<input class="qty small" name="qty">' };
   const c = changed({ before, after: ['<div>', '<input class="qty small" name="qty"><em>冊</em>', '</div>'], found: [[1, 2, quote]], rows: [[1]] });

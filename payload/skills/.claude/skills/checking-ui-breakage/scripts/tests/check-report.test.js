@@ -54,7 +54,7 @@ try {
     const r = go(d, x); assert.strictEqual(r.code, 0, r.out + r.err);
     assert.strictEqual(JSON.stringify(r.report), JSON.stringify(want));
   });
-  t('文の欄が空のときは、その欄を挙げる', () => { const a = filled(); a.fixes[1].frameLabel = ''; assert.deepStrictEqual(review(draft(), a), ['fixes[1].frameLabel: 赤い枠が囲んでいる所が空']); });
+  t('文の欄が空のときは、その欄を挙げる', () => { const a = filled(); a.fixes[1].frameLabel = ''; assert.deepStrictEqual(review(draft(), a), ['fixes[1].frameLabel: 赤い枠が囲んでいるところが空']); });
   t('「確かめていない」「未確認」を持つ文は、どの欄でも挙げる', () => {
     const a = filled(); a.fixes[0].where[0].text = '一覧.html の行は未確認'; a.decisions[0].recommend = 'まだ確かめていない。';
     assert.deepStrictEqual(review(draft(), a), ['fixes[0].where[0].text: text が「未確認」を持つ', 'decisions[0].recommend: 勧めと理由が「確かめていない」を持つ']);
@@ -70,7 +70,7 @@ try {
   });
   t('作りの言葉と専門の言葉は、直し方と直す場所のほかに書かず、かぎかっこで引いた画面の文字は除く', () => {
     const a = filled(); a.fixes[0].actual = '会社名の要素が切れる。'; a.fixes[1].frameLabel = '会社名の箱';
-    assert.deepStrictEqual(review(draft(), a), ['fixes[0].actual: 実際の表示が、直し方と直す場所のほかに書かない語「要素」を持つ', 'fixes[1].frameLabel: 赤い枠が囲んでいる所が、直し方と直す場所のほかに書かない語「箱」を持つ']);
+    assert.deepStrictEqual(review(draft(), a), ['fixes[0].actual: 実際の表示が、直し方と直す場所のほかに書かない語「要素」を持つ', 'fixes[1].frameLabel: 赤い枠が囲んでいるところが、直し方と直す場所のほかに書かない語「箱」を持つ']);
     const b = filled(); b.decisions[0].expected = 'サロゲートペアを分けない。';
     assert.deepStrictEqual(review(draft(), b), ['decisions[0].expected: 本来の表示が、直し方と直す場所のほかに書かない語「サロゲートペア」を持つ']);
   });
@@ -87,17 +87,17 @@ try {
     a.fixes[0].where[0].text = '見本の指定'; a.fixes[1].where[0].text = '最悪の値の指定';
     assert.deepStrictEqual(review(draft(), a), ['fixes[0].where[0].text: text が「見本」を持つ(「点検用のデータ」「ふだんのデータ」と書く)', 'fixes[1].where[0].text: text が「最悪」を持つ(「点検用のデータ」「ふだんのデータ」と書く)']);
   });
-  t('下書きの photo.frames が空の直すところは、赤い枠が囲んでいる所が空でもよい', () => {
+  t('下書きの photo.frames が空の直すところは、赤い枠が囲んでいるところが空でもよい', () => {
     const d = draft(); d.fixes[0].photo.frames = []; const a = filled(); a.fixes[0].frameLabel = ''; a.fixes[0].photo.frames = [];
     assert.deepStrictEqual(review(d, a), []);
-    a.fixes[1].frameLabel = ''; assert.deepStrictEqual(review(d, a), ['fixes[1].frameLabel: 赤い枠が囲んでいる所が空']);
+    a.fixes[1].frameLabel = ''; assert.deepStrictEqual(review(d, a), ['fixes[1].frameLabel: 赤い枠が囲んでいるところが空']);
   });
-  t('写真の一覧で枠が 0 の直すところは、photo.frames が空でなくても、赤い枠が囲んでいる所が空でもよい。写真の一覧がないか、枠が 1 以上のときは空を挙げる', () => {
+  t('写真の一覧で枠が 0 の直すところは、photo.frames が空でなくても、赤い枠が囲んでいるところが空でもよい。写真の一覧がないか、枠が 1 以上のときは空を挙げる', () => {
     const a = filled(); a.fixes[1].frameLabel = '';
-    const empty = ['fixes[1].frameLabel: 赤い枠が囲んでいる所が空'];
-    // 枠が 0 の直すところ 2 では、赤い枠が囲んでいる所が空でもよいことを見るため。
+    const empty = ['fixes[1].frameLabel: 赤い枠が囲んでいるところが空'];
+    // 枠が 0 の直すところ 2 では、赤い枠が囲んでいるところが空でもよいことを見るため。
     assert.deepStrictEqual(review(draft(), a, { fixes: { 2: { frames: 0 } } }), []);
-    // 枠が 1 以上の直すところ 2 では、赤い枠が囲んでいる所の空を挙げることを見るため。
+    // 枠が 1 以上の直すところ 2 では、赤い枠が囲んでいるところの空を挙げることを見るため。
     assert.deepStrictEqual(review(draft(), a, { fixes: { 2: { frames: 2 } } }), empty);
     assert.deepStrictEqual(review(draft(), a, { fixes: { 1: { frames: 0 } } }), empty);
     assert.deepStrictEqual(review(draft(), a), empty);

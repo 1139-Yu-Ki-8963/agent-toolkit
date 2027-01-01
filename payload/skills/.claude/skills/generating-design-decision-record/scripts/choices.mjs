@@ -97,9 +97,9 @@ export function applyPrevious(c, prev, version) {
 }
 export const HTML_NAME = '決定の選択.html';
 // HTML に戻る終了コードの「次にすること」の文。利用者は step の番号を知らないので、行き先は HTML のパスで示す。
-export const redoText = (result, targets = []) => `${path.join(result, HTML_NAME)} で選び直して、できた文をコピーしてチャットに貼る${targets.length ? `(直す所: ${[...new Set(targets)].slice(0, 10).join('、')})` : ''}。`;
+export const redoText = (result, targets = []) => `${path.join(result, HTML_NAME)} で選び直して、できた文をコピーしてチャットに貼る${targets.length ? `(直すところ: ${[...new Set(targets)].slice(0, 10).join('、')})` : ''}。`;
 // 中止したあとに、もう一度の依頼で、決定の選択の画面から選び直すときの「次にすること」の文。
-export const rerunText = (targets = []) => `決定の記録を作るスキルをもう一度依頼し、決定の選択の画面で選び直す${targets.length ? `(直す所: ${[...new Set(targets)].slice(0, 10).join('、')})` : ''}。前の選びは、今の候補にある分だけ、画面の初めの選択に入る。`;
+export const rerunText = (targets = []) => `決定の記録を作るスキルをもう一度依頼し、決定の選択の画面で選び直す${targets.length ? `(直すところ: ${[...new Set(targets)].slice(0, 10).join('、')})` : ''}。前の選びは、今の候補にある分だけ、画面の初めの選択に入る。`;
 // 中止する終了コードで、HTML の選び直しでは直らないときの「次にすること」の文。
 export const REMAKE = '決定の記録を作るスキルをもう一度依頼して、決定の選択の HTML を作り直す。';
 export const CANDIDATES_NAME = '決定の候補.json';

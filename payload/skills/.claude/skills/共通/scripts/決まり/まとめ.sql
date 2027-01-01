@@ -1298,7 +1298,7 @@ CREATE VIEW 出す物(名前, 中身) AS
 -- 入力「材料」: {道, コード(読めないときの e.code)} か {道, 誤り(JSON.parse の誤りの文)} か {道, 形, 外れ(runShape の {code, lines})} か {想定外(誤りの文)}
 CREATE TABLE 要る入力(名前 TEXT);
 CREATE TABLE 材 AS SELECT 中身 ->> '$."道"' AS 道, 中身 ->> '$."コード"' AS コード, 中身 ->> '$."誤り"' AS 誤り, 中身 ->> '$."形"' AS 形, 中身 ->> '$."外れ".code' AS 結果, 中身 -> '$."外れ".lines' AS 全行, 中身 ->> '$."想定外"' AS 想定外, CASE 中身 ->> '$."記録"'
-    WHEN '直しの案' THEN '直しの案を作り直す所から、もう一度依頼する。'
+    WHEN '直しの案' THEN '直しの案を作り直すところから、もう一度依頼する。'
     WHEN '写真の判定' THEN '写真の判定から、もう一度実行する。'
     WHEN '元のファイルの一覧' THEN '書いた画面のファイル(' || ifnull((SELECT group_concat(value, '、' ORDER BY key) FROM json_each(中身, '$."ファイル"')), '') || ')を、手で元に戻す。'
     WHEN '直した行' THEN (中身 ->> '$."道"') || ' の外れの行の欄を直してから、もう一度実行する。'

@@ -88,7 +88,7 @@ async function loadTools() {
   return { PNG, pixelmatch: mod.default || mod };
 }
 
-// 2 枚の PNG を画素で比べる。文字の縁のぼかしの違いは数えない。高さが違うときは、片方にしかない画素を違う所とする。
+// 2 枚の PNG を画素で比べる。文字の縁のぼかしの違いは数えない。高さが違うときは、片方にしかない画素を違うところとする。
 // overlay は、後の写真と同じ大きさで、違う画素だけに色を持つ透明な PNG。色を付ける画素がなければ null。
 async function compareShots(beforeBuf, afterBuf) {
   const { PNG, pixelmatch } = await loadTools();

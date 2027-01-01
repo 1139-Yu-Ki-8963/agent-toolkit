@@ -178,7 +178,7 @@ test('作業の前と後の撮影からレポートまで', { skip: E2E_SKIP, ti
       assert.equal(await page.locator('main li').count(), 5);
       await page.getByRole('button', { name: '残り 7 件を開く' }).click();
       assert.equal(await page.locator('main li').count(), 12);
-      await page.getByRole('button', { name: '違う所に色を付ける' }).click();
+      await page.getByRole('button', { name: '違うところに色を付ける' }).click();
       assert.equal(await page.locator('main .shot img.over').count(), 1);
       assert.deepEqual(await layout(), { wide: 0, overlap: [] }, `幅 ${width}(開いたあと)`);
       if (process.env.RSC_TEST_KEEP) await page.screenshot({ path: path.join(tmp, `report-${width}.png`), fullPage: true });
@@ -220,7 +220,7 @@ test('作業の前と後の撮影からレポートまで', { skip: E2E_SKIP, ti
       await page.getByRole('button', { name: '閉じる' }).click();
       await page.getByRole('button', { name: /変わらない画面 .* 件を開く/ }).click();
       await page.locator('nav button', { hasText: '/same' }).click();
-      assert.equal(await page.getByRole('button', { name: '違う所に色を付ける' }).count(), 0);
+      assert.equal(await page.getByRole('button', { name: '違うところに色を付ける' }).count(), 0);
       await page.locator('nav button', { hasText: '/nothing' }).click();
       assert.match(await page.locator('main').textContent(), /開けなかった/);
       assert.deepEqual({ requests, errors }, { requests: [], errors: [] });

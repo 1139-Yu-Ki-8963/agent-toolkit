@@ -50,7 +50,7 @@ test('--tmp を渡すと、新規のルールの文書の強さの語を持つ�
   assert.equal(r.status, 1);
   assert.deepEqual(JSON.parse(r.stdout).uncovered, ['docs/button.md:9 「必ず確認ダイアログを出す。」']);
   assert.match(r.stderr, back);
-  assert.match(r.stderr, /直す所: 文「必ず確認ダイアログを出す。」/);
+  assert.match(r.stderr, /直すところ: 文「必ず確認ダイアログを出す。」/);
   assert.doesNotMatch(r.stderr, /step\s*\d/);
   assert.match(r.stderr, /^理由: .*記録にない行 .*\nユーザーが次にすること: .+/);
 });

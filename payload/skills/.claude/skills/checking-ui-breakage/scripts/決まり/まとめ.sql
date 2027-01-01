@@ -213,15 +213,15 @@ CREATE VIEW 出す物(名前, 中身) AS
   UNION ALL SELECT '終了', 7 WHERE EXISTS (SELECT 1 FROM 無);
 -- ■ adjust-summary.sql
 -- 先に: まとめ.sql/adjust-common.sql
--- adjust.json、items.json の others、adapter-notes.json、kit-rows.json、kit-db.json、values.json から、合わせた所の 1 行ずつを draft.json の adjusted に書く
--- kit-db.json の一意の列のうち項目の列は、共通の部品が、重なる値の末尾を行ごとの番号に置き換えて入れるので、合わせた所に載せる。目印の列がなく、主キーの控えで点検用の行を見分けたときも、合わせた所に載せる
+-- adjust.json、items.json の others、adapter-notes.json、kit-rows.json、kit-db.json、values.json から、合わせたところの 1 行ずつを draft.json の adjusted に書く
+-- kit-db.json の一意の列のうち項目の列は、共通の部品が、重なる値の末尾を行ごとの番号に置き換えて入れるので、合わせたところに載せる。目印の列がなく、主キーの控えで点検用の行を見分けたときも、合わせたところに載せる
 -- 使い方: node ../共通/scripts/shared/書き出す.mjs 決まり/まとめ.sql/adjust-summary.sql tmp:=<一時フォルダ>
 -- 終了: 0 は書いた。2 は読めないファイルか引数の誤り
-INSERT INTO 中止の語 VALUES ('合わせた所を書く');
+INSERT INTO 中止の語 VALUES ('合わせたところを書く');
 INSERT INTO 読むもの VALUES (1, 'draft.json', 1), (2, 'adjust.json', 0), (3, 'items.json', 0), (4, 'adapter-notes.json', 0), (5, 'kit-rows.json', 0), (6, 'kit-db.json', 0), (7, 'values.json', 0);
 CREATE VIEW J AS SELECT (SELECT j FROM 本 WHERE 名 = 'draft.json') AS d, (SELECT j FROM 本 WHERE 名 = 'adjust.json') AS a, (SELECT j FROM 本 WHERE 名 = 'items.json') AS it, (SELECT j FROM 本 WHERE 名 = 'adapter-notes.json') AS n,
   (SELECT j FROM 本 WHERE 名 = 'kit-rows.json') AS k, (SELECT j FROM 本 WHERE 名 = 'kit-db.json') AS db, (SELECT j FROM 本 WHERE 名 = 'values.json') AS v;
-CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT '合わせた所', '合わせた所を下書きに書けない(' || 理由 || ')', '標準エラーの理由を確かめてから、もう一度実行する。', 2
+CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT '合わせたところ', '合わせたところを下書きに書けない(' || 理由 || ')', '標準エラーの理由を確かめてから、もう一度実行する。', 2
   FROM (SELECT * FROM 呼び UNION ALL SELECT * FROM 読めない UNION ALL SELECT 10, 'draft.json がオブジェクトでない' FROM J WHERE d IS NOT NULL AND json_type(d) <> 'object') ORDER BY 順;
 CREATE VIEW 名(n) AS SELECT e.value ->> '$.name' FROM J, json_each(J.it, '$.items') e WHERE json_type(J.it, '$.items') = 'array' AND e.type = 'object';
 CREATE VIEW 値の名(n) AS SELECT c.key FROM J, json_each(J.v, '$.sets') s, json_each(CASE WHEN s.type = 'array' THEN s.value ELSE '[]' END) r, json_each(CASE WHEN r.type = 'object' THEN r.value ELSE '{}' END) c WHERE json_type(J.v, '$.sets') = 'object';
@@ -249,13 +249,13 @@ CREATE VIEW 行(組, i, t) AS
   UNION ALL SELECT 5, o * 1000000 + i, '一意の項目の列の値: ' || COALESCE(J.db ->> ('$.' || side || '.table'), 'undefined') || '.' || c || ' は、同じ値の行を入れられないので、DB か同じ状態の前の行と重なる点検用の値だけ、末尾 4 文字を行ごとの番号に置き換えた' FROM 一意, J
     WHERE CASE WHEN side = 'parent' AND c IN (SELECT n FROM 子列) THEN (SELECT COALESCE(s, 'undefined') FROM 親の短い名) || '__' || c ELSE c END IN (SELECT n FROM 名 WHERE n IS NOT NULL)
   UNION ALL SELECT 6, e.key, '項目にしない見出し: 「' || COALESCE(e.value ->> '$.text', iif(json_type(e.value, '$.text') = 'null', 'null', 'undefined')) || '」(' || COALESCE(e.value ->> '$.reason', iif(json_type(e.value, '$.reason') = 'null', 'null', 'undefined')) || ')' FROM J, json_each(J.it, '$.others') e WHERE json_type(J.it, '$.others') = 'array' AND e.type = 'object'
-  UNION ALL SELECT 7, e.key, '記入で合わせた所: ' || COALESCE(e.value ->> '$.file', iif(json_type(e.value, '$.file') = 'null', 'null', 'undefined')) || ' の ' || COALESCE(e.value ->> '$.path', iif(json_type(e.value, '$.path') = 'null', 'null', 'undefined')) || '(' || (SELECT CASE WHEN w = '' OR substr(w, -1) = '。' THEN w ELSE w || '。' END FROM (SELECT 刈る(COALESCE(e.value ->> '$.what', iif(json_type(e.value, '$.what') = 'null', 'null', 'undefined'))) AS w)) || COALESCE(e.value ->> '$.why', iif(json_type(e.value, '$.why') = 'null', 'null', 'undefined')) || ')' FROM J, json_each(J.n, '$.fills') e WHERE json_type(J.n, '$.fills') = 'array' AND e.type = 'object'
-  UNION ALL SELECT 8, e.key, 'アダプタで合わせた所: ' || COALESCE(e.value ->> '$.name', iif(json_type(e.value, '$.name') = 'null', 'null', 'undefined')) || '(' || (SELECT CASE WHEN w = '' OR substr(w, -1) = '。' THEN w ELSE w || '。' END FROM (SELECT 刈る(COALESCE(e.value ->> '$.what', iif(json_type(e.value, '$.what') = 'null', 'null', 'undefined'))) AS w)) || COALESCE(e.value ->> '$.why', iif(json_type(e.value, '$.why') = 'null', 'null', 'undefined')) || ')' FROM J, json_each(J.n, '$.hooks') e WHERE json_type(J.n, '$.hooks') = 'array' AND e.type = 'object'
+  UNION ALL SELECT 7, e.key, '記入で合わせたところ: ' || COALESCE(e.value ->> '$.file', iif(json_type(e.value, '$.file') = 'null', 'null', 'undefined')) || ' の ' || COALESCE(e.value ->> '$.path', iif(json_type(e.value, '$.path') = 'null', 'null', 'undefined')) || '(' || (SELECT CASE WHEN w = '' OR substr(w, -1) = '。' THEN w ELSE w || '。' END FROM (SELECT 刈る(COALESCE(e.value ->> '$.what', iif(json_type(e.value, '$.what') = 'null', 'null', 'undefined'))) AS w)) || COALESCE(e.value ->> '$.why', iif(json_type(e.value, '$.why') = 'null', 'null', 'undefined')) || ')' FROM J, json_each(J.n, '$.fills') e WHERE json_type(J.n, '$.fills') = 'array' AND e.type = 'object'
+  UNION ALL SELECT 8, e.key, 'アダプタで合わせたところ: ' || COALESCE(e.value ->> '$.name', iif(json_type(e.value, '$.name') = 'null', 'null', 'undefined')) || '(' || (SELECT CASE WHEN w = '' OR substr(w, -1) = '。' THEN w ELSE w || '。' END FROM (SELECT 刈る(COALESCE(e.value ->> '$.what', iif(json_type(e.value, '$.what') = 'null', 'null', 'undefined'))) AS w)) || COALESCE(e.value ->> '$.why', iif(json_type(e.value, '$.why') = 'null', 'null', 'undefined')) || ')' FROM J, json_each(J.n, '$.hooks') e WHERE json_type(J.n, '$.hooks') = 'array' AND e.type = 'object'
   UNION ALL SELECT 9, e.key, 'アダプタの前に調べたこと: ' || COALESCE(e.value ->> '$.found', iif(json_type(e.value, '$.found') = 'null', 'null', 'undefined')) FROM J, json_each(J.n, '$.checks') e WHERE json_type(J.n, '$.checks') = 'array' AND e.type = 'object';
 CREATE VIEW 出す物(名前, 中身) AS
   SELECT '書く', json_array(json_object('先', (SELECT rtrim(d, '/') FROM 一時) || '/draft.json', 'json', json(json_set(J.d, '$.adjusted', json((SELECT json_group_array(t ORDER BY 組, i) FROM 行)))))) FROM J
-  UNION ALL SELECT '書けない', json_object('理由', '合わせた所を下書きに書けない({先} を書けない)', '次', '標準エラーの理由を確かめてから、もう一度実行する。')
-  UNION ALL SELECT '表示', json_array('書いた: ' || (SELECT rtrim(d, '/') FROM 一時) || '/draft.json(合わせた所 ' || (SELECT COUNT(*) FROM 行) || ' 件)');
+  UNION ALL SELECT '書けない', json_object('理由', '合わせたところを下書きに書けない({先} を書けない)', '次', '標準エラーの理由を確かめてから、もう一度実行する。')
+  UNION ALL SELECT '表示', json_array('書いた: ' || (SELECT rtrim(d, '/') FROM 一時) || '/draft.json(合わせたところ ' || (SELECT COUNT(*) FROM 行) || ' 件)');
 -- ■ check-adapter-version.sql
 -- project-parts.mjs の compare が、プロジェクトの adapter.ts と雛形の、頭の 1 行「// 雛形: <名前> <版>」の版を比べる決まり
 -- NUL の字は SQL の関数に渡すと字がそこで切れるので、x に替えてから 1 行目を読む(部品の雛形の名前は出さないので、出す行は変わらない)
@@ -697,7 +697,7 @@ CREATE VIEW 出す物(名前, 中身) AS
 -- 後に: まとめ.sql/facts-common.sql
 -- 文の欄だけの記入 texts.json を、形と直す場所(決まり/まとめ.sql/facts-common.sql)で確かめ、レポートの下書き draft.json の番号と、文の決まりと照らし合わせ、合うときは 2 つからレポートの中身 report.json を書く。数で決まる欄は、下書きのままにする
 -- 使い方: node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" "<SKILL.md があるフォルダ>/scripts/決まり/まとめ.sql/check-report.sql" tmp:=<一時フォルダ> [base:=<直す場所のファイルの基準にする作業フォルダ。既定は今のフォルダ>]
--- 読む: <一時フォルダ> の draft.json、texts.json、photos.json(ないときは、photo.frames が空の直すところだけが、赤い枠が囲んでいる所を空にできる)
+-- 読む: <一時フォルダ> の draft.json、texts.json、photos.json(ないときは、photo.frames が空の直すところだけが、赤い枠が囲んでいるところを空にできる)
 -- 終了: 0 は合格(「合っている:」の 1 行)、1 は直せる外れ(「外れ:」の行。2 回直しても外れたときは「進展なし:」の行も)、6 は決まらない、2 は読めないファイルか引数の誤り
 -- 消してよい: {"フォルダ": "{tmp}/attempts", "名前": "texts"}
 CREATE TABLE 要る入力(名前 TEXT);
@@ -713,7 +713,7 @@ CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT '文の欄', '�
 CREATE TABLE 区分(p INTEGER, part TEXT, label TEXT);
 INSERT INTO 区分 VALUES (1, 'fixes', '直すところ'), (2, 'decisions', '決めてほしいこと');
 CREATE TABLE 欄(p INTEGER, k INTEGER, 名 TEXT, 呼び名 TEXT);
-INSERT INTO 欄 VALUES (1, 1, 'title', '題'), (1, 2, 'expected', '本来の表示'), (1, 3, 'actual', '実際の表示'), (1, 4, 'frameLabel', '赤い枠が囲んでいる所'), (1, 5, 'fix', '直し方'),
+INSERT INTO 欄 VALUES (1, 1, 'title', '題'), (1, 2, 'expected', '本来の表示'), (1, 3, 'actual', '実際の表示'), (1, 4, 'frameLabel', '赤い枠が囲んでいるところ'), (1, 5, 'fix', '直し方'),
   (2, 1, 'title', '題'), (2, 2, 'expected', '本来の表示'), (2, 3, 'actual', '実際の表示'), (2, 4, 'candidates', '候補'), (2, 5, 'recommend', '勧めと理由');
 CREATE TABLE 語(種 INTEGER, w TEXT);
 INSERT INTO 語 VALUES (1, '確かめていない'), (1, '未確認'), (2, '最悪'), (2, '見本'), (3, '入れ物'), (3, '箱'), (3, '帯'), (3, '要素'), (3, 'サロゲートペア'), (3, '禁則'), (3, 'null'),
@@ -805,8 +805,8 @@ CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT 'target-fix.json
   UNION ALL SELECT 'target-fix.json', (SELECT 値 FROM 値 WHERE 名前 = '対象') || ' と同じ名前か、画面が呼ぶ API のパスを持つサーバー側のスクリプトが 0 件で、画面に値を渡すサーバーのコードを見つけられない。', '記入を書く', 0 FROM ファイル WHERE 名前 = '記入' AND json_array_length(中身) = 0;
 CREATE VIEW 出す物(名前, 中身) AS SELECT '道', json_group_array(p ORDER BY i) FROM 読む根拠;
 -- ■ check-switch-build.sql
--- make-switch.js が、切り替えを組み立てる前と途中で、止まるかと、引用の行の外れを決める決まり。中止の順を保つために、確かめる所ごとに呼ぶ
--- 入力: 値 段(確かめる所)と、事実(段ごとの欄を持つ 1 つの物)。NUL と片方だけのサロゲートは、呼ぶ側が別の字に替えて渡す
+-- make-switch.js が、切り替えを組み立てる前と途中で、止まるかと、引用の行の外れを決める決まり。中止の順を保つために、確かめるところごとに呼ぶ
+-- 入力: 値 段(確かめるところ)と、事実(段ごとの欄を持つ 1 つの物)。NUL と片方だけのサロゲートは、呼ぶ側が別の字に替えて渡す
 -- 問題の場所: 中止(呼び出しの誤りで中止)、置く場所(切り替えを置く場所を決められない。理由の欄は原因)、外れ(記入の外れ。理由の欄は外れの文)
 CREATE TABLE 要る入力(名前 TEXT);
 CREATE VIEW 事(段, j) AS SELECT (SELECT 値 FROM 値 WHERE 名前 = '段'), 中身 FROM ファイル WHERE 名前 = '事実';

@@ -31,7 +31,7 @@ export function writeTemp(name, file, data) {
 
 // JSON のファイルを、形のファイル references/<名前>.schema.json で確かめた外れの行(場所と直し方)。BOM を持つ JSON の扱いと行は、決まり 決まり/まとめ.sql/形の行.sql が決める
 export const shapeLines = (name, file) => judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/形の行.sql'), inputs: { 形: { 値: reference(`${name}.schema.json`) }, 道: { 値: file } } }).出す物.行;
-// 決定の選択の中身の外れの行で止まるか、終了コードと理由と直す所は、決まり 決まり/まとめ.sql/選択の止まり方.sql が決める。外れがないときは null
+// 決定の選択の中身の外れの行で止まるか、終了コードと理由と直すところは、決まり 決まり/まとめ.sql/選択の止まり方.sql が決める。外れがないときは null
 export const selectionStop = (場面, 問題, extra = {}) => judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/選択の止まり方.sql'), inputs: { 止まり: { 中身: { 場面, 問題, ...extra } } } }).出す物.止まり;
 // 決まりが返した問題を「場所: 理由。直し方」の行にする。行は、決まり 決まり/まとめ.sql/問題の行.sql が組む
 const problemLines = (問題) => judgeSync({ rules: path.join(HERE, '決まり/まとめ.sql/問題の行.sql'), inputs: { 問題: { 中身: { 問題 } } } }).出す物.行;
