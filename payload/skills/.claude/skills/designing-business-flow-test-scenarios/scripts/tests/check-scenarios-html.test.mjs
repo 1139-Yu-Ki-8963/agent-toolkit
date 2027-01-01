@@ -77,12 +77,20 @@ test('check-scenarios-html.js は、業務の絞り込みが効かない HTML �
 });
 
 test('check-scenarios-html.js は、行を押しても流れが開かない HTML を、終了コード 1 にする', { skip }, () => {
-  const html = fs.readFileSync(make('結合', 'noclick'), 'utf8').replace("if (el && !(e.target.closest('a') && el !== e.target.closest('a'))) toggle(el);", '');
-  const f = path.join(tmp, 'noclick-bad.html');
-  fs.writeFileSync(f, html);
-  const r = check('結合', f);
-  assert.equal(r.status, 1);
-  assert.ok(r.stdout.includes('開閉'), r.stdout);
+  const html = fs.readFileSync(make('結合', 'noclick'), 'utf8');
+  const broken = [
+    ["if(r&&!e.target.closest('a,button'))SO.disclosure.toggle(r.querySelector('.scn-open'));", '', 'の行を押しても、流れが開かない'],
+    ["if (el && !(e.target.closest('a') && el !== e.target.closest('a'))) toggle(el);", '', 'Enter を押しても、流れが開かない'],
+    ["r.querySelector('.scn-open').getAttribute('aria-expanded')!=='true'", "r.getAttribute('aria-expanded')!=='true'", 'aria-expanded と食い違う'],
+  ];
+  broken.forEach(([from, to, expected], i) => {
+    assert.ok(html.includes(from), from);
+    const f = path.join(tmp, 'noclick-bad' + i + '.html');
+    fs.writeFileSync(f, html.replace(from, to));
+    const r = check('結合', f);
+    assert.equal(r.status, 1, r.stdout);
+    assert.ok(r.stdout.includes(expected), r.stdout);
+  });
 });
 
 test('check-scenarios-html.js は、引数の誤りで終了コード 2、読めない JSON で終了コード 4 を返す(ブラウザは使わない)', () => {

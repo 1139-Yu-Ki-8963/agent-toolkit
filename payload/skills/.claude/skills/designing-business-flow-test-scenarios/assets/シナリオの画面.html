@@ -54,8 +54,8 @@
 {{+field}}<dl><dt>{{label}}</dt><dd>{{{v}}}</dd></dl>{{/field}}
 
 {{+row}}
-  <tr class="scn-row" data-so-disclosure data-sc="{{id}}"{{#kubun}} data-k="{{.}}"{{/kubun}}{{#srcName}} data-src="{{.}}"{{/srcName}} id="{{low}}" tabindex="0" role="button" aria-expanded="false" aria-controls="flow-{{id}}">
-  <td class="nw mono">{{id}}</td><td>{{{sentence}}}</td>
+  <tr class="scn-row" data-sc="{{id}}"{{#kubun}} data-k="{{.}}"{{/kubun}}{{#srcName}} data-src="{{.}}"{{/srcName}} id="{{low}}">
+  <td class="nw mono"><button type="button" class="scn-open" data-so-disclosure aria-expanded="false" aria-controls="flow-{{id}}">{{id}}</button></td><td>{{{sentence}}}</td>
   {{#join}}
     {{#hasK}}<td class="nw c-opt">{{#kp}}<span class="kpill"><span class="ticon ti-{{cls}}">{{mark}}</span> {{label}}</span>{{/kp}}{{^kp}}{{>dash}}{{/kp}}</td>{{/hasK}}
     {{#hasSrc}}<td class="nw c-opt">{{>srcPill}}</td>{{/hasSrc}}

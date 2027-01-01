@@ -43,7 +43,7 @@ dialog form{text-align:right;margin-top:var(--so-space-md)}
 <p class="so-sub" id="meta"><!--META--></p>
 <div class="bar"><input type="search" id="q" placeholder="探す" aria-label="探す"></div>
 <div class="wrap"><table id="main" class="so-table"><!--TABLE--></table></div>
-<dialog id="dlg" data-so-dialog><h2 id="dlg-title"></h2><div class="wrap" id="dlg-body"></div><form method="dialog"><button class="so-btn" aria-label="閉じる">×</button></form></dialog>
+<dialog id="dlg" data-so-dialog aria-labelledby="dlg-title"><h2 id="dlg-title"></h2><div class="wrap" id="dlg-body"></div><form method="dialog"><button class="so-btn" aria-label="閉じる">×</button></form></dialog>
 <script id="ledger-data" type="application/json"><!--DATA--></script>
 <script>
 const DATA = JSON.parse(document.getElementById('ledger-data').textContent);

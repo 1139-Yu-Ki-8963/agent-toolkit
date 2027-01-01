@@ -155,22 +155,32 @@ function loadPlaywright() {
     const ctx = await browser.newContext({ viewport: { width: w, height: 900 } });
     const page = await ctx.newPage();
     await page.goto(url);
-    const firstOpen = await page.evaluate(() => { const r = document.querySelector('.scn-row'); return !!r && r.getAttribute('aria-expanded') === 'true'; });
+    const firstOpen = await page.evaluate(() => { const r = document.querySelector('.scn-open'); return !!r && r.getAttribute('aria-expanded') === 'true'; });
     if (firstOpen) problems.push('開閉(' + w + 'px): ページを開いたときに、1 行目が開いている');
     const few = await page.evaluate(() => Array.from(document.querySelectorAll('.fsel')).filter((e) => Array.from(e.options).filter((o) => o.value).length < 2).map((e) => e.getAttribute('aria-label')).concat(Array.from(document.querySelectorAll('.kpills')).filter((e) => e.querySelectorAll('.kbtn:not([data-k=""])').length < 2).map(() => '区分で絞り込む')));
     if (few.length) problems.push('絞り込み(' + w + 'px): 選べる値が 1 つ以下の絞り込みがある(' + [...new Set(few)].join('、') + ')');
     // 4. 1 行を押すと流れが開き、もう一度押すと閉じる(最初に開いた行は、押して閉じてから確かめる)
     const target = scs[scs.length - 1].ID;
-    await page.evaluate(() => { document.querySelectorAll('.scn-row').forEach((r) => { if (r.getAttribute('aria-expanded') === 'true') r.click(); }); });
-    const state = () => page.evaluate((id) => { const r = document.querySelector('.scn-row[data-sc="' + id + '"]'), f = document.getElementById('flow-' + id); return { exp: r.getAttribute('aria-expanded'), hidden: f.hidden, shown: f.getClientRects().length > 0 }; }, target);
+    await page.evaluate(() => { document.querySelectorAll('.scn-open').forEach((r) => { if (r.getAttribute('aria-expanded') === 'true') r.click(); }); });
+    const state = () => page.evaluate((id) => { const r = document.querySelector('.scn-row[data-sc="' + id + '"] .scn-open'), f = document.getElementById('flow-' + id); return { exp: r.getAttribute('aria-expanded'), hidden: f.hidden, shown: f.getClientRects().length > 0 }; }, target);
     const before = await state();
     if (before.exp !== 'false' || !before.hidden) problems.push('開閉(' + w + 'px): ' + target + ' の流れが、押す前に閉じていない');
     await page.click('.scn-row[data-sc="' + target + '"] td:nth-child(2)');
     const opened = await state();
     if (opened.exp !== 'true' || opened.hidden || !opened.shown) problems.push('開閉(' + w + 'px): ' + target + ' の行を押しても、流れが開かない');
+    // 絞り込みを当て直しても、開いた行の流れは開いたまま(ボタンの aria-expanded と、流れの表示がそろう)
+    await page.evaluate(() => { const f = document.querySelector('.fsel'), k = document.querySelector('.kbtn[data-k=""]'); if (f) f.dispatchEvent(new Event('change', { bubbles: true })); if (k) k.click(); });
+    const kept = await state();
+    if (kept.hidden !== (kept.exp !== 'true')) problems.push('開閉(' + w + 'px): 絞り込みを当て直すと、' + target + ' の流れの表示が、ボタンの aria-expanded と食い違う');
     await page.click('.scn-row[data-sc="' + target + '"] td:nth-child(2)');
     const closed = await state();
     if (closed.exp !== 'false' || !closed.hidden) problems.push('開閉(' + w + 'px): ' + target + ' の行をもう一度押しても、流れが閉じない');
+    // キーボード: ID のボタンを選んで Enter を押すと開き、もう一度押すと閉じる
+    for (const want of ['true', 'false']) {
+      await page.press('.scn-row[data-sc="' + target + '"] .scn-open', 'Enter');
+      const key = await state();
+      if (key.exp !== want || key.hidden !== (want !== 'true')) problems.push('開閉(' + w + 'px): ' + target + ' の ID のボタンで Enter を押しても、流れが' + (want === 'true' ? '開かない' : '閉じない'));
+    }
     // 塊と絞り込み: 各シナリオの行が、自分の業務(とドメイン)の塊の中にあり、業務を選ぶとその業務の行だけが見え、ドメインを選ぶと業務の選択が、そのドメインの業務だけになる
     await page.evaluate(() => { location.hash = 'scn'; });
     await page.waitForTimeout(30);

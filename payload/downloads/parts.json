@@ -9,24 +9,24 @@
    "0831479b"
   ],
   "skill-checking-design-document-for-ai-input": [
-   51940,
-   "9484083f"
+   51948,
+   "0295ca90"
   ],
   "skill-checking-detailed-design-against-basic-design": [
-   94936,
-   "c855ccb3"
+   95023,
+   "7032ac95"
   ],
   "common": [
-   618138,
-   "3f72e775"
+   618250,
+   "78001d15"
   ],
   "skill-generating-specification-ledger": [
-   87830,
-   "f23f42d8"
+   87840,
+   "f8884460"
   ],
   "skill-reconciling-specification-layers": [
-   78560,
-   "8644cfc8"
+   78579,
+   "5ddbc173"
   ],
   "skill-reporting-repository-design-inventory": [
    88999,
@@ -37,8 +37,8 @@
    "1520030c"
   ],
   "skill-setting-up-e2e-test-harness": [
-   255723,
-   "f983e3db"
+   255742,
+   "1b70da8a"
   ],
   "skill-reporting-measured-screen-appearance": [
    67263,
@@ -49,8 +49,8 @@
    "e20abb27"
   ],
   "skill-generating-design-md-and-system-html": [
-   174947,
-   "6f476e3f"
+   174960,
+   "5162b664"
   ],
   "skill-setting-up-design-md-lint-hook": [
    57926,
@@ -109,16 +109,16 @@
    "c189dd77"
   ],
   "skill-designing-business-flow-test-scenarios": [
-   195480,
-   "62dc1620"
+   195986,
+   "9a91eb7d"
   ],
   "skill-designing-black-box-test-cases": [
-   210340,
-   "3ddb6739"
+   210489,
+   "8a8eb278"
   ],
   "skill-setting-up-test-case-provisional-values": [
-   72610,
-   "89b75d2f"
+   72696,
+   "da017110"
   ],
   "skill-setting-up-e2e-test-data": [
    231744,
