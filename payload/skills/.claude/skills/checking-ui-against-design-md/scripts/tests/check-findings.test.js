@@ -32,7 +32,7 @@ t("形の合うファイルと空の配列は終了コード 0", ok.status === 0
 const missing = { ...code }; delete missing.quote;
 const bad = run([rv("ok2.json", [code]), rv("bad.json", [missing])]);
 t("項目が欠けると終了コード 1", bad.status === 1);
-t("崩れたファイルのパスと理由を 1 行に出す", bad.stdout.includes("bad.json: /指摘/0/quote: 必須の欄がない。直し方: 欄を足す") && !bad.stdout.includes("ok2.json"));
+t("崩れたファイルのパスと理由を 1 行に出す", bad.stdout.includes("bad.json: /指摘/0/quote: 必須の欄がない。直し方: 欄を追加する") && !bad.stdout.includes("ok2.json"));
 t("JSON として読めないと終了コード 1", run([w("broken.json", "[{")]).status === 1);
 t("配列でないと終了コード 1", run([w("obj.json", { unreadable: ["a"] })]).status === 1);
 t("ないファイルは終了コード 1", run([path.join(D, "none.json")]).stdout.includes("ファイルがない"));

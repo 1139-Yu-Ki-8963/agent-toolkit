@@ -109,11 +109,11 @@ CREATE VIEW 見つけた(g, a, b, 文) AS
     WHERE c <> '工程成果物|基本設計の仕様|一致|不一致|確かめられない'
   UNION ALL SELECT 6, 0, 0, '合わない: 合計の行が「' || replace(total, ',', '、') || '」で、工程成果物の行を加えた値は「' || replace(sums, ',', '、') || '」' FROM (SELECT coalesce((SELECT group_concat(w, ',' ORDER BY c) FROM 合計), '') AS total, (SELECT group_concat(和, ',' ORDER BY c) FROM 和) AS sums) WHERE total <> sums
   -- 詳細設計にだけある仕様ごとに、4 つの順
-  UNION ALL SELECT 7, w.i, 1, '合わない: 詳細設計にだけある仕様 ' || w.id || ' は、すべての観点に読めない基本設計の資料 ' || coalesce((SELECT group_concat(coalesce(file, ''), '、' ORDER BY o) FROM 全体の妨げ t WHERE t.i = w.i), '') || ' が当たるので確かめられなかった仕様に入るはずが、入っていない'
+  UNION ALL SELECT 7, w.i, 1, '合わない: 詳細設計にだけある仕様 ' || w.id || ' は、すべての観点に読めない基本設計の資料 ' || coalesce((SELECT group_concat(coalesce(file, ''), '、' ORDER BY o) FROM 全体の妨げ t WHERE t.i = w.i), '') || ' が当たるので確かめられなかった仕様に入るはずなのに、ない'
     FROM 全体 w WHERE w.whole AND (w.id NOT IN (SELECT id FROM 不明 WHERE id IS NOT NULL) OR w.id IN (SELECT id FROM 無い差分 WHERE id IS NOT NULL))
   UNION ALL SELECT 7, w.i, 2, '合わない: 確かめられなかった仕様 ' || w.id || ' の理由に、読めなかった資料 ' || group_concat(t.file, '、' ORDER BY t.o) || ' の名前がない'
     FROM 全体 w JOIN 全体の妨げ t ON t.i = w.i, (SELECT id, reason FROM 不明 a WHERE n = (SELECT max(n) FROM 不明 b WHERE b.id = a.id)) u WHERE u.id = w.id AND w.whole AND instr(u.reason, t.file) = 0 GROUP BY w.i
-  UNION ALL SELECT 7, w.i, 3, '合わない: 詳細設計にだけある仕様 ' || w.id || ' は、すべての観点には読めない基本設計の資料が当たらないので基本設計に無い差分に入るはずが、入っていない'
+  UNION ALL SELECT 7, w.i, 3, '合わない: 詳細設計にだけある仕様 ' || w.id || ' は、すべての観点には読めない基本設計の資料が当たらないので基本設計に無い差分に入るはずなのに、ない'
     FROM 全体 w WHERE NOT w.whole AND (w.id NOT IN (SELECT id FROM 無い差分 WHERE id IS NOT NULL) OR w.id IN (SELECT id FROM 不明 WHERE id IS NOT NULL))
   UNION ALL SELECT 7, w.i, 4, '合わない: 基本設計に無い差分 ' || w.id || ' の理由に、観点 ' || group_concat(n.札, '、' ORDER BY p.k) || ' の読めなかった資料の添え書きがない'
     FROM 全体 w JOIN (SELECT id, reason FROM 無い差分 a WHERE n = (SELECT max(n) FROM 無い差分 b WHERE b.id = a.id)) u ON u.id = w.id JOIN 余分の観点 p ON p.i = w.i JOIN 名札 n ON n.vp = p.vp
@@ -452,8 +452,8 @@ CREATE VIEW 合わない(o, k, t) AS
   UNION ALL SELECT 2e9, 0, '合わない: 引用の場所.json の詳細設計と決定の記録の場所が、返り値の場所と違う' WHERE (SELECT json_group_array(k ORDER BY k) FROM 鍵) <> (SELECT json_group_array(k ORDER BY k) FROM 場所の字);
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
   SELECT 場所, 理由, 直し方, 終了 FROM (
-  SELECT 0 AS o, 0 AS p, 0 AS r, '引数' AS 場所, '使い方: すること:=確かめる|書く|照らす、作業:=、根:= が要る。' AS 理由, '引数を足して、もう一度実行する。' AS 直し方, 2 AS 終了 WHERE NOT EXISTS (SELECT 1 FROM 引数)
-  UNION ALL SELECT 0, 1, 0, '引数', '確かめるには、指示:= と 組:= が要る。', '引数を足して、もう一度実行する。', 2 FROM 引数 WHERE 事 = '確かめる' AND (NOT EXISTS (SELECT 1 FROM 指示) OR NOT EXISTS (SELECT 1 FROM 番号))
+  SELECT 0 AS o, 0 AS p, 0 AS r, '引数' AS 場所, '使い方: すること:=確かめる|書く|照らす、作業:=、根:= が要る。' AS 理由, '引数を追加して、もう一度実行する。' AS 直し方, 2 AS 終了 WHERE NOT EXISTS (SELECT 1 FROM 引数)
+  UNION ALL SELECT 0, 1, 0, '引数', '確かめるには、指示:= と 組:= が要る。', '引数を追加して、もう一度実行する。', 2 FROM 引数 WHERE 事 = '確かめる' AND (NOT EXISTS (SELECT 1 FROM 指示) OR NOT EXISTS (SELECT 1 FROM 番号))
   UNION ALL SELECT 1, o, 0, 道, 'ファイルを読めない: ' || 道, '一時フォルダのファイルを確かめる。', 2 FROM 入力 WHERE 字 IS NULL
   UNION ALL SELECT 1, o, 1, 道, 'JSON を読めない: ' || 道, '一時フォルダの JSON を確かめる。', 2 FROM 入力 WHERE 字 IS NOT NULL AND j IS NULL
   UNION ALL SELECT 1, o, 2, 道, 'JSON が配列でない: ' || 道, '一時フォルダの JSON を確かめる。', 2 FROM 入力 WHERE j IS NOT NULL AND json_type(j) <> 'array'
@@ -779,7 +779,7 @@ CREATE TABLE 記載 AS WITH t(no, file, a, b, ids, 語) AS (   -- 記載の最�
   FROM k r JOIN l ON l.file = r.file AND l.i = r.a) SELECT * FROM t;
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
   SELECT 場所, 理由, 直し方, 終了 FROM (
-  SELECT 0 AS o, 0 AS p, 0 AS r, '引数' AS 場所, '使い方: 一覧=、観点=、除外=、形:=、根:=、作業:= が要る。' AS 理由, '引数を足して、もう一度実行する。' AS 直し方, 2 AS 終了
+  SELECT 0 AS o, 0 AS p, 0 AS r, '引数' AS 場所, '使い方: 一覧=、観点=、除外=、形:=、根:=、作業:= が要る。' AS 理由, '引数を追加して、もう一度実行する。' AS 直し方, 2 AS 終了
     WHERE NOT EXISTS (SELECT 1 FROM 引数) OR (SELECT COUNT(*) FROM 値 WHERE 名前 IN ('一覧のパス', '観点のパス', '除外のパス')) < 3
   UNION ALL SELECT 1, 0, 0, 形, '形のファイルを読めない: ' || 形, '形のファイルのパスを確かめる。', 1 FROM 引数 WHERE 全文(形) IS NULL
   UNION ALL SELECT 2, 0, 0, 形, '形のファイルの置き場の決め方が「依頼で指定した資料」でも「リポジトリから探した」でもない: ' || 形, '形のファイルを直す。', 2 FROM 引数 WHERE NOT EXISTS (SELECT 1 FROM 決め方)

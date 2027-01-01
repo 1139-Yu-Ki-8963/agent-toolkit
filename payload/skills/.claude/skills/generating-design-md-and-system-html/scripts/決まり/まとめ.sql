@@ -97,7 +97,7 @@ CREATE VIEW 出す物(名前, 中身) AS
       'latestSpecDiffers', json(iif(違うと知った OR (書く IS NOT NULL AND NOT 入らない AND NOT 同じ), 'true', 'false')), 'latestCheckNeeded', json(iif(確かめる, 'true', 'false'))) || '') FROM 結果
   UNION ALL SELECT '書く', json_array(json_object('先', 書く, '形', '../references/checked-spec.schema.json', 'json', json_object('version', latest, 'sha256', 仕様))) FROM 結果 WHERE 書く IS NOT NULL AND NOT 入らない
   UNION ALL SELECT '書けない', json_object('理由', '{先} を書けないか、書いた中身が形に合わない({コード})。', '次', 'ツールのフォルダに書けるかを確かめてから、もう一度実行する。', '終了', 1)
-  UNION ALL SELECT '後で中止', json_object('理由', '@google/design.md の最新版 ' || latest || ' を一時フォルダに入れられなかった(入っている版: ' || ifnull(道具の版, 'なし') || ')。', '次', 'npm がネットワークにつながることを確かめてから、もう一度実行する。', '終了', 1) FROM 結果 WHERE 入らない
+  UNION ALL SELECT '後で中止', json_object('理由', '@google/design.md の最新版 ' || latest || ' を一時フォルダに入れられなかった(今ある版: ' || ifnull(道具の版, 'なし') || ')。', '次', 'npm がネットワークにつながることを確かめてから、もう一度実行する。', '終了', 1) FROM 結果 WHERE 入らない
   UNION ALL SELECT '後で中止', json_object('理由', 'ツールのフォルダの @google/design.md ' || ifnull(道具の版, 'なし') || ' の仕様の sha256 ' || ifnull(仕様, 'なし') || ' が、DESIGN.md の形の元にした仕様(@google/design.md ' || 版 || ')の sha256 ' || sha || ' と違う。',
       '次', '前提ツールを入れてよいかを 1 回だけ聞き、入れて、同じコマンドを実行し直して続ける(SKILL.md の全体の決まりの「終了コード 8」)。入れ直しても違うときは、スキルのフォルダの references/DESIGN.mdの形.md を、design.md spec が出す仕様に合わせて直し、章「元にした Google の仕様の版」の値を書き換える。', '終了', 8) FROM 結果 WHERE 書く IS NULL AND NOT 同じ
   UNION ALL SELECT '終了', CASE WHEN 書く IS NOT NULL THEN iif(同じ, 0, 6) ELSE iif(確かめる, 5, 0) END FROM 結果;
@@ -221,7 +221,7 @@ CREATE TABLE 点 AS
   UNION ALL SELECT 3, i, n.名 || n.回 || ' 回ある(1 回であるべき)' FROM (SELECT i, v ->> '名' 名, (length(t) - length(replace(t, v ->> '字', ''))) / length(v ->> '字') 回 FROM 期, 元 WHERE 種 = '1 回ずつ') n WHERE 回 <> 1
   UNION ALL SELECT 4, 0, '1 枚目の章が見本の画面(ch-screen)でない(' || ifnull(id, 'なし') || ')' FROM (SELECT 全部の語('<section id="([^"]+)"', t) ->> 0 id FROM 元) WHERE id IS NOT 'ch-screen'
   UNION ALL SELECT 5, 0, '見本の画面の iframe がない' FROM 画面 WHERE t IS NULL
-  UNION ALL SELECT 6, 0, '画面に出た見た目の決定の見た目が、見本の画面の CSS に決定の値のまま入っていない' FROM 期, 画面 WHERE 種 = '見た目のCSS' AND instr(t, v) = 0
+  UNION ALL SELECT 6, 0, '画面に出た見た目の決定の見た目が、見本の画面の CSS に決定の値のまま書かれていない' FROM 期, 画面 WHERE 種 = '見た目のCSS' AND instr(t, v) = 0
   UNION ALL SELECT 7, i, '決めた値 ' || (v ->> '名') || '(' || (v ->> '値') || ')が見本の画面にない' FROM 期, 画面 WHERE 種 = '値' AND instr(t, v ->> '変数') = 0
   UNION ALL SELECT 8, i, '決めた値 ' || (v ->> '名') || ' を、見本の画面の CSS が使っていない' FROM 期, 画面 WHERE 種 = '値' AND instr(t, v ->> '使う') = 0
   UNION ALL SELECT 9, 役.rowid, '見本の画面に部品の使いみち ' || 役 || ' がない' FROM 役, 画面 WHERE t IS NOT NULL AND 役 NOT IN (SELECT 役 FROM 要素)

@@ -76,9 +76,9 @@ description: 画面のコードを直す作業の前と後に画面の写真を�
 | pngjs | スキルごとのツール | 7.0.0 | `lib/png.js` | 3-1 |
 
 `<アプリのリポジトリのパス>/e2e/node_modules` は、前提ツールの表に挙げず、step 3-1 のコマンドを初めて実行する前に見る。
-`node -p "const f=require('fs'),p=require('path');f.existsSync(p.join(process.argv[1],'package.json'))&&!f.existsSync(p.join(process.argv[1],'node_modules/e2e/package.json'))" "<アプリのリポジトリのパス>/e2e"` を実行し、出力が `true` のときは、中止せずに、次の質問を 1 回だけ出す。質問: <アプリのリポジトリのパス>/e2e に e2e のパッケージが入っていません。インストールしますか。`npm ci --cache ./.npm-cache`(package-lock.json がないときは `npm install --cache ./.npm-cache`)を <アプリのリポジトリのパス>/e2e で実行し、その下の node_modules/ に入ります。(1 つだけ選ぶ。選択肢にない回答: 同じ質問をもう一度表示する)
+`node -p "const f=require('fs'),p=require('path');f.existsSync(p.join(process.argv[1],'package.json'))&&!f.existsSync(p.join(process.argv[1],'node_modules/e2e/package.json'))" "<アプリのリポジトリのパス>/e2e"` を実行し、出力が `true` のときは、中止せずに、次の質問を 1 回だけ出す。質問: <アプリのリポジトリのパス>/e2e に e2e のパッケージがインストールされていません。インストールしますか。`npm ci --cache ./.npm-cache`(package-lock.json がないときは `npm install --cache ./.npm-cache`)を <アプリのリポジトリのパス>/e2e で実行し、その下の node_modules/ に入ります。(1 つだけ選ぶ。選択肢にない回答: 同じ質問をもう一度表示する)
 - インストールする(推奨)→ AI が、このコマンドを <アプリのリポジトリのパス>/e2e で実行し(サンドボックスが止めたときは、同じコマンドを、コマンドを実行するツールの許可の確認でユーザーの承認を受けてから、サンドボックスの外で 1 回だけ実行し)、上の `node -p` をもう一度実行する。出力が `false` のときは、step 3-1 のコマンドを実行して続ける。`true` のままのときは、中止する。理由: e2e のパッケージをインストールできなかった(<コマンドの出力の最後の行>)。ユーザーが次にすること: 出力が示す原因を除いてから、もう一度実行する。この選択肢を勧める理由: 画面を撮るテストの実行に、このパッケージが要るため。
-- やめる → 中止。理由: e2e のパッケージが入っていない。ユーザーが次にすること: インストールしてよいときに、もう一度実行する。
+- やめる → 中止。理由: e2e のパッケージがインストールされていない。ユーザーが次にすること: インストールしてよいときに、もう一度実行する。
 
 ## phase 1 全スキル共通の決まりの読み込みと前提ツールの準備
 

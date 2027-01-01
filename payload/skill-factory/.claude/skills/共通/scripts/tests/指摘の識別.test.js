@@ -55,7 +55,7 @@ test("identityLinks と fixedLinks は、一覧の同じ 1 件を指す件で 0�
   const ids = identitiesOf(JSON.parse(fs.readFileSync(listPath, "utf8")));
   const link = (x) => V.identityLinks({ fixed_numbers: x }, listPath);
   assert.deepEqual(link(ids), { code: 0, lines: [] });
-  assert.deepEqual(link([{ ...ids[0], number: 2 }]), { code: 1, lines: ["/fixed_numbers/0: 番号 2 の指紋と規則が、一覧の指摘 2 と合わない(同じ指紋と規則の指摘: 1)。直し方: 番号を選び直す"] });
+  assert.deepEqual(link([{ ...ids[0], number: 2 }]), { code: 1, lines: ["/fixed_numbers/0: 番号 2 の識別コードと規則が、一覧の指摘 2 と合わない(識別コードと規則が同じ指摘: 1)。直し方: 番号を選び直す"] });
   assert.ok(link([{ ...ids[0], number: 9 }]).lines[0].startsWith("/fixed_numbers/0/number: "));
   assert.ok(link([{ ...ids[0], ruleId: "Motion-01" }]).lines.some((l) => l.startsWith("/fixed_numbers/0/ruleId: ")));
   const rec = (target, x) => ({ target, fixed_numbers: x, files: [] });

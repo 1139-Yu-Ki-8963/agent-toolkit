@@ -122,7 +122,7 @@ test('前の HTML が保存した形の承認(欄「選んだもの」がない)
   const old = approvalOf(c);
   delete old.選んだもの;
   for (const [a, why] of [[old, '欄「選んだもの」がない'], [approvalOf(c, { 一覧の版: '0'.repeat(64) }), '一覧の名前か一覧の版が、今の一覧'], [approvalOf(c, { 一覧: '調べ直しの結果.json' }), '一覧の名前か一覧の版が、今の一覧'],
-    [approvalOf(c, { fix: [{ number: 1 }] }), '指紋と規則の番号を持たない'], [approvalOf(c, { fix: [{ ...point(c.r.listFile, 1), number: 2 }] }), '同じ指摘を指さない'], [approvalOf(c, { fix: [{ ...point(c.r.listFile, 1), number: 99 }] }), '同じ指摘を指さない']]) {
+    [approvalOf(c, { fix: [{ number: 1 }] }), '識別コードと規則の番号を持たない'], [approvalOf(c, { fix: [{ ...point(c.r.listFile, 1), number: 2 }] }), '同じ指摘を指さない'], [approvalOf(c, { fix: [{ ...point(c.r.listFile, 1), number: 99 }] }), '同じ指摘を指さない']]) {
     put(c, a);
     const x = req(c);
     assert.equal(x.status, 7, x.stderr);

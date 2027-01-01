@@ -189,9 +189,9 @@ INSERT INTO 外れ SELECT 1, id, ptr, 'PC のパスがある', 'パスを、一�
 CREATE VIEW 名(組, i, ptr, v) AS SELECT CASE WHEN ptr GLOB '/見本/種類/*/名前' THEN '種類' WHEN ptr GLOB '/見本/列/*' THEN '列' ELSE '値' END, id, ptr, v FROM 節 WHERE type = 'text' AND (ptr GLOB '/見本/種類/*/名前' OR ptr GLOB '/見本/列/*' OR ptr GLOB '/入力する値/*/名前');
 INSERT INTO 外れ SELECT CASE 組 WHEN '値' THEN 7 ELSE 2 END, i, ptr, '名前「' || v || '」が重なる', '名前を 1 つにする' FROM 名 a WHERE EXISTS(SELECT 1 FROM 名 b WHERE b.組 = a.組 AND b.v = a.v AND b.i < a.i);
 CREATE VIEW 見本 AS SELECT s.id, s.ptr, (SELECT v FROM 節 WHERE ptr = s.ptr || '/種類') AS 種類, (SELECT v FROM 節 WHERE ptr = s.ptr || '/列') AS 列 FROM 節 s WHERE 親 = '/見本/項目';
-INSERT INTO 外れ SELECT 3, id, ptr || '/種類', '見本の種類にない種類「' || 種類 || '」', '見本の種類に同じ名前を足すか、種類を直す' FROM 見本 WHERE 種類 IS NOT NULL AND 種類 NOT IN (SELECT v FROM 名 WHERE 組 = '種類')
+INSERT INTO 外れ SELECT 3, id, ptr || '/種類', '見本の種類にない種類「' || 種類 || '」', '見本の種類に同じ名前を追加するか、種類を直す' FROM 見本 WHERE 種類 IS NOT NULL AND 種類 NOT IN (SELECT v FROM 名 WHERE 組 = '種類')
   UNION ALL SELECT 3, id, ptr || '/列', '見本に列があるのに欄がない', '列の並びにある列を書く' FROM 見本 WHERE 列 IS NULL AND EXISTS(SELECT 1 FROM 名 WHERE 組 = '列')
-  UNION ALL SELECT 3, id, ptr || '/列', '列の並びにない列「' || 列 || '」', '列の並びに同じ名前を足すか、列を直す' FROM 見本 WHERE 列 IS NOT NULL AND 列 NOT IN (SELECT v FROM 名 WHERE 組 = '列');
+  UNION ALL SELECT 3, id, ptr || '/列', '列の並びにない列「' || 列 || '」', '列の並びに同じ名前を追加するか、列を直す' FROM 見本 WHERE 列 IS NOT NULL AND 列 NOT IN (SELECT v FROM 名 WHERE 組 = '列');
 INSERT INTO 外れ SELECT 4, id, ptr, '章の中身が ' || n || ' つある', 'ツール、箇条書き、お願い のうち、ちょうど 1 つを書く' FROM (SELECT id, ptr, (SELECT count(*) FROM 節 b WHERE b.親 = a.ptr AND b.k IN ('ツール', '箇条書き', 'お願い')) AS n FROM 節 a WHERE 親 = '/注意事項') WHERE n <> 1;
 -- 一式の中のパス。載せないものは、一式の中になくてもよいので、書き方だけを確かめる。Windows の区切りは、リンクの先がずれるので受け付けない
 CREATE TABLE 道筋 AS SELECT id, ptr, rel, 誤り, 組 = 1 AND 誤り IS NULL AS 見る, 実体(根 || '/' || rel) AS 先 FROM (SELECT id, ptr, v AS rel, ptr NOT GLOB '/載せないもの/*' AS 組, CASE WHEN regexp('^[/\\]|^[A-Za-z]:[\\/]', v) THEN '絶対パス(' || CASE WHEN v IN (SELECT s FROM PCのパスがある) THEN '値は出さない' ELSE v END || ')' WHEN instr(v, '\') THEN '区切りに \ がある(' || v || ')' END AS 誤り
@@ -208,12 +208,12 @@ CREATE TABLE 中 AS WITH RECURSIVE 歩(rel, 名, 通る, フォルダ, リンク
     FROM 歩, 場, json_each(CASE WHEN 通る AND フォルダ AND NOT リンク AND 名 <> 'secrets' AND NFC(rel) NOT IN (SELECT n FROM 載る) THEN 一覧(根 || '/' || rel, 0) ELSE '[]' END) e) SELECT * FROM 歩 WHERE rel <> '';
 -- 読めないフォルダ: {"終了":1,"理由":"一式の設定に外れが 1 件ある({道}: フォルダを読めない({コード}))","次":"そのフォルダを読めるようにしてから、もう一度頼む。"}
 INSERT INTO 外れ SELECT 6, rel, '/' || rel || '/', 'パスワードを持つファイルの置き場の、中のファイルだけが載っている', 'フォルダ ' || rel || '/ ごと載せる' FROM 中 WHERE 通る AND フォルダ AND NOT リンク AND 名 = 'secrets' AND NFC(rel) NOT IN (SELECT n FROM 載る)
-  UNION ALL SELECT 6, rel, '/' || rel || iif(フォルダ AND NOT リンク, '/', ''), '一式のフォルダにあるのに、設定のどこにも載っていない', '渡すもの、見本、補足資料のパスに足すか、載せないものに書く' FROM 中 WHERE NOT (通る AND (フォルダ OR リンク)) AND NFC(rel) NOT IN (SELECT n FROM 載る UNION SELECT NFC('これだけお読みください.html'));
+  UNION ALL SELECT 6, rel, '/' || rel || iif(フォルダ AND NOT リンク, '/', ''), '一式のフォルダにあるのに、設定のどこにも載っていない', '渡すもの、見本、補足資料のパスに追加するか、載せないものに書く' FROM 中 WHERE NOT (通る AND (フォルダ OR リンク)) AND NFC(rel) NOT IN (SELECT n FROM 載る UNION SELECT NFC('これだけお読みください.html'));
 CREATE VIEW 値の数 AS SELECT (SELECT count(*) FROM 節 WHERE 親 = '/入力する値') AS 値, (SELECT count(*) FROM 節 WHERE ptr GLOB '/使い始め方/手順/*/値を入れる' AND type = 'true') AS 手順;
 INSERT INTO 外れ SELECT 8, 0, '/使い始め方/手順', '値を入れる手順が ' || 手順 || ' つある', iif(値, '値を入れる手順を、ちょうど 1 つにする', '入力する値がないので、値を入れる手順をなくす') FROM 値の数 WHERE 手順 <> (値 > 0);
 CREATE VIEW 頼む文 AS SELECT id, ptr, v FROM 節 WHERE type = 'text' AND ptr GLOB '/使い始め方/手順/*/プロンプト';
 CREATE TABLE 差し込み AS SELECT p.id, p.ptr, e.value AS 名 FROM 頼む文 p, json_each(全部の語('\{\{([^{}]*)\}\}', v)) e;
-INSERT INTO 外れ SELECT 9, id, ptr, '宣言のない差し込み {{' || 名 || '}}', '入力する値に同じ名前を足すか、差し込みを直す' FROM 差し込み WHERE 名 NOT IN (SELECT v FROM 名 WHERE 組 = '値')
+INSERT INTO 外れ SELECT 9, id, ptr, '宣言のない差し込み {{' || 名 || '}}', '入力する値に同じ名前を追加するか、差し込みを直す' FROM 差し込み WHERE 名 NOT IN (SELECT v FROM 名 WHERE 組 = '値')
   -- 対になった差し込みを除いても {{ か }} が残れば、閉じていない差し込みがある
   UNION ALL SELECT 9, id, ptr, '閉じていない差し込みがある', '{{値の名前}} の形にする' FROM 頼む文 WHERE regexp('\{\{|\}\}', (SELECT group_concat(value, '' ORDER BY key) FROM json_each(分ける(v, '\{\{[^{}]*\}\}'))))
   -- < と > で囲んだ、日本語を含む書き方は、受け取る AI に値が伝わらない

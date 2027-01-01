@@ -249,7 +249,7 @@ textlint の返り値は、ファイルごとに 1 要素の配列である。�
 | arabic-kanji-numbers | 算用数字と漢数字の使い分け |
 | max-kanji-continuous-len | 漢字の連続 |
 | ja-no-successive-word | 同じ語の連続 |
-| ja-no-redundant-expression | 冗長表現（〜することができる 等） |
+| ja-no-redundant-expression | 冗長表現（`〜することができる` 等） |
 | ja-no-abusage | 誤用 |
 | ja-no-weak-phrase | 弱い表現（かもしれない 等） |
 | ja-unnatural-alphabet | 不自然な英字 |

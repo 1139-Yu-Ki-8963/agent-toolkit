@@ -55,7 +55,7 @@ test('一覧の版が合う承認があると、選択のファイルの絶対�
 });
 
 test('一覧の版が今の一覧と違う承認と、前の HTML が保存した形の承認(欄「選んだもの」がない)と、指紋と規則を持たない前の形の承認だけのときは、使わずに 5 になり、標準出力に理由の 1 行を出し、記録を変えない', () => {
-  for (const [over, why] of [[{ 一覧の版: 'a'.repeat(64) }, '一覧の名前か一覧の版が、今の一覧'], [{ 選んだもの: undefined }, '欄「選んだもの」がない'], [{ fix: [{ number: 1 }] }, '指紋と規則の番号を持たない'], [{ skip: [{ number: 2, reason: '理由' }] }, '指紋と規則の番号を持たない']]) {
+  for (const [over, why] of [[{ 一覧の版: 'a'.repeat(64) }, '一覧の名前か一覧の版が、今の一覧'], [{ 選んだもの: undefined }, '欄「選んだもの」がない'], [{ fix: [{ number: 1 }] }, '識別コードと規則の番号を持たない'], [{ skip: [{ number: 2, reason: '理由' }] }, '識別コードと規則の番号を持たない']]) {
     const d = make('報告まで');
     select(d, over);
     const before = fs.readFileSync(path.join(d, '直す指摘の選択.json'), 'utf8');
@@ -115,7 +115,7 @@ test('承認の番号が一覧にないか、番号が指紋か規則と食い�
   select(d, { fix: [point(d, 1, { ruleId: 'Layout-01' })] });
   const r3 = run(d);
   assert.equal(r3.status, 5);
-  assert.ok(r3.stderr.includes('/fix/0: 番号 1 の指紋と規則が、一覧の指摘 1 と合わない(同じ指紋と規則の指摘: 2)'), r3.stderr);
+  assert.ok(r3.stderr.includes('/fix/0: 番号 1 の識別コードと規則が、一覧の指摘 1 と合わない(識別コードと規則が同じ指摘: 2)'), r3.stderr);
 });
 
 test('承認の番号が一覧にあってもなくても、終わったあとに一時フォルダが残らない', () => {

@@ -316,7 +316,7 @@ t("kind が insert の画面の指摘をまとめ、kind、file、insert_after �
   t("残す広い側の案が、同じ囲みを 2 か所に足す 2 件は、並びの順によらず 1 件になり、広い側の案を残す", (() => { const two = outer({ fix_after: '<div class="box">\n<h1>注文</h1>\n</div>\n<div class="box">' }); return [wrap([two], [inner()]), wrap([inner()], [two])].every((x) => x.length === 1 && x[0].line === 2 && x[0].single === false && boxes(page, x[0]).join() === "2"); })());
   stays("残さない狭い側の案が、同じ囲みを 2 か所に足す直し", outer(), fix(3, '<form id="f">', '<div class="box">\n<form id="f">', [change('<input name="q">', '<div class="box">\n<input name="q">\n</div>'), change("</form>", "</form>\n</div>")]));
   stays("閉じるタグのない囲みを足す直し", outer({ other_changes: [[]] }), inner());
-  stays("中身のない要素を足す直し", outer(), inner({ fix_after: '<div class="box"></div>\n<form id="f">', other_changes: [[]] }));
+  stays("中身のない要素を追加する直し", outer(), inner({ fix_after: '<div class="box"></div>\n<form id="f">', other_changes: [[]] }));
   const nestedDiv = '<div>\n<p>上</p>\n<div>\n<p>下</p>\n</div>\n</div>\n';
   t("同じ文の、外側と内側の今ある囲みに同じ class を足す 2 件は、1 件になり、外側の直しを残す", (() => { const x = wrap([fix(3, "<div>", '<div class="box">', [], { occurrence: 2 })], [fix(1, "<div>", '<div class="box">')], nestedDiv); return x.length === 1 && x[0].line === 1; })());
   stays("違う規則の、同じ囲みを足す直し", outer(), inner({ rule_id: "Colors-02" }));

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: SARIF 2.1.0 の指摘の一覧(指摘の一覧.json か調べ直しの結果.json)から、直す対象の一覧を決め(指摘 1 件ごとの旧欄は 決まり/まとめ.sql/指摘の旧欄.sql が作る)、番号と指紋と規則を持つ件が一覧の同じ 1 件の指摘を指すかを確かめる部品(ほかのスクリプトが読む)。指紋は、作り方ごとの名前(fileQuote/v1、screenPlace/v1、fileLine/v1)のどれか 1 つを持つ。同じ指紋と規則の指摘が一覧に 2 件以上あるときは、番号がその中の 1 件と同じときだけ、その指摘とする
+// 目的: SARIF 2.1.0 の指摘の一覧(指摘の一覧.json か調べ直しの結果.json)から、直す対象の一覧を決め(指摘 1 件ごとの旧欄は 決まり/まとめ.sql/指摘の旧欄.sql が作る)、番号と指摘の識別コードと規則を持つ件が一覧の同じ 1 件の指摘を指すかを確かめる部品(ほかのスクリプトが読む)。指摘の識別コードは、作り方ごとの名前(fileQuote/v1、screenPlace/v1、fileLine/v1)のどれか 1 つを持つ。識別コードと規則が同じ指摘が一覧に 2 件以上あるときは、番号がその中の 1 件と同じときだけ、その指摘とする
 // 引数: なし(require で読む。findTarget(folder)、listVersion(buf)、readSarif(path)、fingerprintIn(結果 1 件)、fingerprintHash(指紋)、identitiesOf(sarif)、identityLinks({欄: 件の配列}, 一覧のパス)、fixedLinks(直した行の記録)、linkLines(つながりの一覧の名前, 値, {先のファイルの名前: パス}, 基準フォルダ)、designPath(sarif, project)、quoteLines(値, 基準フォルダ, 定数)、sarifQuotes(sarif, project)、today() を出す)。事実 は、決まり/まとめ.sql/写真の記録.sql の事実
 // 読むもの: 引数の指摘の一覧(readSarif)と、指摘の一覧のフォルダの直下のフォルダの名前(findTarget)
 // 書くもの: なし

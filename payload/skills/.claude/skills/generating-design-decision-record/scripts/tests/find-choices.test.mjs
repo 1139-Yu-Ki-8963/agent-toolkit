@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: find-choices.mjs が、答えの文から決定の選択を書くこと(欠けた文、書き換わった文、前の画面の文では書かないこと)、選択のファイルの有無、版と確かめの印、強さの語を持つ文と基本の作りの決まり、振り分けを変えた文、--sentences の突き合わせを確かめることと、選ぶ画面の確かめの印の計算が同じ値になることを確かめる
+// 目的: find-choices.mjs が、答えの文から決定の選択を書くこと(欠けた文、書き換わった文、前の画面の文では書かないこと)、選択のファイルの有無、版と「確かめの印」、強さの語を持つ文と基本の作りの決まり、振り分けを変えた文、--sentences の突き合わせを確かめることと、選ぶ画面の「確かめの印」の計算が同じ値になることを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の find-choices.mjs、build-choices.mjs、choices.mjs、make-sample.mjs、step-json.mjs、../共通/assets/skill-output-theme.js(build-choices.mjs 経由)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)

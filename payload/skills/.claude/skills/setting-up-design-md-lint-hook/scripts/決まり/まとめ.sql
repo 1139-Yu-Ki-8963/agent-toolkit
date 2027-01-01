@@ -25,7 +25,7 @@ CREATE VIEW 出す物(名前, 中身)
     '変更なし', json((SELECT json_group_array(rel) FROM (SELECT rel FROM 行 WHERE 同じ ORDER BY rel)))))
   UNION ALL SELECT '終了', CASE WHEN EXISTS(SELECT 1 FROM 行 WHERE 有 AND NOT 同じ) THEN '4' WHEN EXISTS(SELECT 1 FROM 行 WHERE NOT 同じ) THEN '0' ELSE '3' END;
 -- ■ detect-project-kinds.sql
--- 対象プロジェクトの拡張子と package.json から、画面のファイルの種類(css、scss、html、jsx-tsx)の件数と、Tailwind の版と entry の CSS と、すでに入っているパッケージの版を決め、検出結果の JSON を書く
+-- 対象プロジェクトの拡張子と package.json から、画面のファイルの種類(css、scss、html、jsx-tsx)の件数と、Tailwind の版と entry の CSS と、すでにインストールしてあるパッケージの版を決め、検出結果の JSON を書く
 -- 除くフォルダ(node_modules、.git、dist、build、.next、out、coverage、.design-md-lint、.claude)の下とリンクは数えない
 -- 使い方: node ../共通/scripts/shared/書き出す.mjs 決まり/まとめ.sql/detect-project-kinds.sql プロジェクト:=<プロジェクトのフォルダ> 出力:=<検出結果の JSON を書くパス>
 -- 終了: 0 は決めた。1 はプロジェクトのフォルダがないか、DESIGN.md がないか、package.json かファイルを読めないか、結果の JSON が形に合わないか書けない。2 は引数の誤り

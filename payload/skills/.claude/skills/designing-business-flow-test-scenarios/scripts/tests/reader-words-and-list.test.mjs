@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: check-scenarios-html.js が流す人向けの言葉を決まった文の所だけで探すことと、記録の画面の業務の資料の一覧がファイル名だけであることと、幅 375px の総合の一覧の「シナリオ文」の列がつぶれた HTML を外れにすることを確かめる。
+// 目的: check-scenarios-html.js が流す人向けの言葉を決まった文の中だけで探すことと、記録の画面の業務の資料の一覧がファイル名だけであることと、幅 375px の総合の一覧の「シナリオ文」の列がつぶれた HTML を外れにすることを確かめる。
 // 引数: なし(node --test で実行する)
 // 読むもの: 受注の見本/シナリオ-総合.json、../render-scenarios-html.js、./check-scenarios-html.js、./visual-check.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わるときに消す)

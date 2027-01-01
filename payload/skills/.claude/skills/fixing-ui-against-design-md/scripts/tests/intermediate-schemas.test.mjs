@@ -96,7 +96,7 @@ for (const [schema, { ok, ng }] of Object.entries(CASES)) {
 test('直しの組の外れは、欄を指す行だけを 1 回ずつ持つ', () => {
   fs.writeFileSync(file, JSON.stringify([{ ...INSERT, ほか: 1, insert_after: undefined }, { ...REPLACE, before: undefined }]));
   const lines = misfits(file, '直しの組');
-  assert.ok(lines.includes('/1/before: 必須の欄がない。直し方: 欄を足す'), lines.join('\n'));
+  assert.ok(lines.includes('/1/before: 必須の欄がない。直し方: 欄を追加する'), lines.join('\n'));
   assert.equal(new Set(lines).size, lines.length);
   assert.ok(!lines.some((l) => l.includes('schema"')), lines.join('\n'));
 });

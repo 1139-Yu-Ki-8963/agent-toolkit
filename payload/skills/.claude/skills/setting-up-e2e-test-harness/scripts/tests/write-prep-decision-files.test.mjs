@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 決まり/まとめ.sql/write-prep-decision-files.sql が、決定の中身のファイルと lib/data.ts を書き、前からあり中身が違うファイルで終了コード 4、前の版の印の lib/data.ts で 6 を返し、--yes と --migration の動きと、プロジェクトが持つ lib/data.ts を残すことを確かめる
+// 目的: 決まり/まとめ.sql/write-prep-decision-files.sql が、決定の中身のファイルと lib/data.ts を書き、前からあり中身が違うファイルで終了コード 4、前の版のコメントを持つ lib/data.ts で 6 を返し、--yes と --migration の動きと、プロジェクトが持つ lib/data.ts を残すことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の 決まり/まとめ.sql/write-prep-decision-files.sql、決まり/まとめ.sql/lib-data.sql、shared/書き出す.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)

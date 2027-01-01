@@ -357,8 +357,8 @@ INSERT INTO ファイル SELECT '事実', '(事実)', json_object('工程の欄'
 -- ■ シナリオの外れの行.sql
 -- ../shared/まとめ.sql/シナリオ.sql のあとに並べる。シナリオの外れの行(形の外れがあるときは形の外れだけ)を、ビュー「シの文」(順, 行)にする
 CREATE VIEW シの文(順, 行) AS SELECT row_number() OVER (ORDER BY g, a, i, b, c), 行 FROM (
-  SELECT 0 AS g, e.key AS a, 0 AS i, 0 AS b, 0 AS c, substr(e.value, length('中身 の ') + 1) || '。直し方: ' || CASE WHEN e.value GLOB '*: 必須の欄がない' THEN '欄を足す' WHEN e.value GLOB '*: 形にない欄がある' THEN '欄を消す(欄の名前が形と合うかも確かめる)'
-      WHEN e.value GLOB '*: 値が空' OR e.value GLOB '*: 文字列が * 文字未満' THEN '値を直す(空にしない)' WHEN e.value GLOB '*: 配列の要素が * 件未満' THEN '要素を足す' ELSE '値を直す' END AS 行
+  SELECT 0 AS g, e.key AS a, 0 AS i, 0 AS b, 0 AS c, substr(e.value, length('中身 の ') + 1) || '。直し方: ' || CASE WHEN e.value GLOB '*: 必須の欄がない' THEN '欄を追加する' WHEN e.value GLOB '*: 形にない欄がある' THEN '欄を消す(欄の名前が形と合うかも確かめる)'
+      WHEN e.value GLOB '*: 値が空' OR e.value GLOB '*: 文字列が * 文字未満' THEN '値を直す(空にしない)' WHEN e.value GLOB '*: 配列の要素が * 件未満' THEN '要素を追加する' ELSE '値を直す' END AS 行
     FROM 呼び名 n, ファイル f, json_each(f.中身) e WHERE f.名前 = n.名 || 'の外れ'
   UNION ALL SELECT 1, a, i, b, c, 文 FROM 外れ WHERE NOT EXISTS (SELECT 1 FROM 呼び名 n, ファイル f WHERE f.名前 = n.名 || 'の外れ' AND json_array_length(f.中身) > 0));
 -- ■ シナリオの確かめ.sql
@@ -1566,7 +1566,7 @@ CREATE VIEW 出す物(名前, 中身) AS
   UNION ALL
   SELECT '答え', CASE WHEN EXISTS(SELECT 1 FROM (SELECT '同じ' AS x UNION ALL SELECT '違う' UNION ALL SELECT 'ない') WHERE j ->> '$."字"' = x OR substr(j ->> '$."字"', 1, length(x) + 1) = x || '(') THEN 'true' ELSE 'false' END FROM 材, 入 WHERE 動作 = '状態';
 -- ■ 承認を選ぶ.sql
--- 目的: 直す指摘の選択のファイルの中身(sel)から、使う承認 1 件(スクリプトが書き、すべての件が指紋と規則を持ち、一覧の版と名前が今の一覧と合う最後の 1 件)と、ないときの使わない理由を決める。results を渡すと、承認から読んだ番号(got)と、一覧にある件(known)も作る
+-- 目的: 直す指摘の選択のファイルの中身(sel)から、使う承認 1 件(スクリプトが書き、すべての件が指摘の識別コードと規則を持ち、一覧の版と名前が今の一覧と合う最後の 1 件)と、ないときの使わない理由を決める。results を渡すと、承認から読んだ番号(got)と、一覧にある件(known)も作る
 -- 使い方: 表の手順 {"SQL": "../../共通/scripts/決まり/まとめ.sql/承認を選ぶ.sql", "渡す": {"sel": <選択のファイルの中身>, "version": "<一覧の版>", "name": "<一覧のファイルの名前>", "results": <結果の並び。任意>}}
 -- 出力: chosen は {approval, why}。results を渡したときの ap は、{why} か {why: null, shaped: false} か {why: null, shaped: true, known, got}
 -- 前の HTML が保存した形(欄「選んだもの」がない)と、番号だけの前の形の承認は、使わない
@@ -1577,14 +1577,14 @@ CREATE TABLE 承認 AS SELECT CAST(a.key AS INTEGER) AS i, a.value AS a,
   FROM 入, json_each(入.sel, '$.承認') a
   WHERE json_type(入.sel) = 'object' AND json_type(入.sel, '$.承認') = 'array' AND a.type = 'object'
     AND json_type(入.version) = 'text' AND json_type(入.name) = 'text' AND a.value -> '$.一覧の版' IS 入.version AND a.value -> '$.一覧' IS 入.name;
--- 指紋と規則を持たない件が 1 つでもある承認は、前の形
+-- 指摘の識別コードと規則を持たない件が 1 つでもある承認は、前の形
 CREATE VIEW 前の形 AS SELECT i FROM 承認 WHERE json_type(a, '$.fix') IS NOT 'array' OR json_type(a, '$.skip') IS NOT 'array'
   UNION SELECT 承認.i FROM 承認, json_each(json_array('$.fix', '$.skip')) l, json_each(承認.a, l.value) x
     WHERE x.type <> 'object' OR NOT ifnull(json_type(x.value, '$.fingerprint') NOT IN ('null', 'false') AND x.value ->> '$.fingerprint' IS NOT 0 AND x.value ->> '$.fingerprint' IS NOT '', 0)
       OR NOT ifnull(json_type(x.value, '$.ruleId') NOT IN ('null', 'false') AND x.value ->> '$.ruleId' IS NOT 0 AND x.value ->> '$.ruleId' IS NOT '', 0);
 CREATE TABLE 使う AS SELECT a FROM 承認 WHERE 書いた AND i NOT IN (SELECT i FROM 前の形) ORDER BY i DESC LIMIT 1;
 CREATE TABLE 理由 AS SELECT CASE WHEN EXISTS(SELECT 1 FROM 使う) THEN NULL
-    WHEN EXISTS(SELECT 1 FROM 承認 WHERE 書いた) THEN '前の形で、直す指摘と直さない指摘の、指紋と規則の番号を持たない'
+    WHEN EXISTS(SELECT 1 FROM 承認 WHERE 書いた) THEN '前の形で、直す指摘と直さない指摘の、識別コードと規則の番号を持たない'
     WHEN EXISTS(SELECT 1 FROM 承認) THEN '前の HTML が保存した形で、欄「選んだもの」がない'
     ELSE '一覧の名前か一覧の版が、今の一覧 ' || 表示(name) || '(版 ' || substr(version ->> '$', 1, 12) || ')と合わない' END AS why FROM 入;
 -- 承認の件(種は fix か skip、o は並びの順)
@@ -1627,7 +1627,7 @@ CREATE VIEW 出す物(名前, 中身) AS SELECT '扱い', json_object(
     WHEN 文書 THEN CASE e WHEN '' THEN '拡張子がない' ELSE e END || ' は読めない'
     WHEN e IN (SELECT value FROM json_each(別)) THEN e || ' は読めない' END) FROM 元;
 -- ■ 指摘の引用.sql
--- 指摘の行ごとに、ファイルの行の文から引用(空白の連続を 1 つの空白にして、前後を除いた字)を作り、行を読めない指摘を外れにする。designing-black-box-test-cases の write-test-cases-json.js と、designing-business-flow-test-scenarios の write-scenarios-json.js が、指摘に引用と指紋を足す前に呼ぶ
+-- 指摘の行ごとに、ファイルの行の文から引用(空白の連続を 1 つの空白にして、前後を除いた字)を作り、行を読めない指摘を外れにする。designing-black-box-test-cases の write-test-cases-json.js と、designing-business-flow-test-scenarios の write-scenarios-json.js が、指摘に引用と識別コードを追加する前に呼ぶ
 -- 入力(すべて中身): 指摘=[{番号, ファイル, 行}] の配列、探す=ファイルの相対パスを解くフォルダの配列(並びの先にあるフォルダの、読めるファイルを使う)、文={前, 後}(外れの文の、番号の前と、文の終わりに置く字)
 -- 問題 は、行を読めない指摘ごとに 1 行(終了 1。指摘の並びの順)。出す物「引用」は、指摘と同じ並びの配列(行を読めない指摘は null)
 CREATE TABLE 要る入力 AS SELECT column1 AS 名前 FROM (VALUES ('指摘'), ('探す'), ('文'));
@@ -1690,7 +1690,7 @@ CREATE VIEW 関連の欄(i, ri, o, k, v) AS
   UNION ALL SELECT a.i, a.ri, 4, 'rule_quote', iif(r.k IS NULL, '""', r.text) FROM 関連の元 a LEFT JOIN 規則 r ON r.k = a.k
   UNION ALL SELECT a.i, a.ri, 5, 'weight', iif(r.k IS NULL, '""', r.weight) FROM 関連の元 a LEFT JOIN 規則 r ON r.k = a.k;
 CREATE VIEW 関連 AS SELECT i, json_group_array(json(x) ORDER BY ri) AS x FROM (SELECT i, ri, json_group_object(k, json(v) ORDER BY o) AS x FROM 関連の欄 WHERE v IS NOT NULL GROUP BY i, ri) GROUP BY i;
--- 指紋は、作り方ごとの 3 つの名前のうち、欄がある最初の 1 つ
+-- 指摘の識別コードは、作り方ごとの 3 つの名前のうち、欄がある最初の 1 つ
 CREATE VIEW 指紋の値 AS SELECT i, CASE WHEN json_type(res, '$.partialFingerprints') IS NOT 'object' THEN NULL
     WHEN json_type(res, '$.partialFingerprints."fileQuote/v1"') IS NOT NULL THEN '$.partialFingerprints."fileQuote/v1"'
     WHEN json_type(res, '$.partialFingerprints."screenPlace/v1"') IS NOT NULL THEN '$.partialFingerprints."screenPlace/v1"'
@@ -1750,7 +1750,7 @@ CREATE TABLE 出力(名前 TEXT, 値 TEXT);
 INSERT INTO 出力 SELECT 'linked', json_group_array(replace((p.value ->> '$."場所"') || ': ' || (p.value ->> '$."理由"') || '。直し方: ' || (p.value ->> '$."直し方"'), design, 'DESIGN.md') ORDER BY p.key)
   FROM 入, json_each((SELECT r FROM 結果), '$."問題"') p;
 -- ■ 指摘の識別.sql
--- 番号と指紋と規則を持つ件(承認の件か、直した行の件)が、3 つの値で、指摘の一覧の同じ 1 件を指すかの合否。sarif-findings.js の identityLinks が、確かめる.mjs の judgeSync で動かす
+-- 番号と指摘の識別コードと規則を持つ件(承認の件か、直した行の件)が、3 つの値で、指摘の一覧の同じ 1 件を指すかの合否。sarif-findings.js の identityLinks が、確かめる.mjs の judgeSync で動かす
 -- 入力は 識別(一覧の指摘ごとの number、fingerprint、ruleId)と 件({欄の名前: 件の配列})。外れの 1 行は列「場所」の文
 CREATE TABLE 要る入力(名前 TEXT);
 INSERT INTO 要る入力 VALUES('識別'), ('件');
@@ -1758,7 +1758,7 @@ CREATE TABLE 識 AS SELECT value ->> 'number' n, value ->> 'fingerprint' p, valu
 CREATE TABLE 外 AS SELECT a.id a, x.key i, '/' || a.key || '/' || x.key 所, x.value ->> 'number' n, x.value ->> 'fingerprint' p, x.value ->> 'ruleId' r FROM ファイル, json_each(中身) a, json_each(a.value) x WHERE 名前 = '件'
   AND NOT EXISTS(SELECT 1 FROM 識 WHERE (識.n, 識.p, 識.r) = (x.value ->> 'number', x.value ->> 'fingerprint', x.value ->> 'ruleId'));
 -- 値そのものが一覧にない欄を先に、そのあとに、3 つが同じ 1 件を指さないことを出す
--- 任意の入力 読めない は、一覧を読めないか SARIF の形でなかったとき。全件(fixed_numbers の全部)があるときは、確かめる件の位置を出す。番号だけの前の形の件は、指紋と規則を持たないので除く
+-- 任意の入力 読めない は、一覧を読めないか SARIF の形でなかったとき。全件(fixed_numbers の全部)があるときは、確かめる件の位置を出す。番号だけの前の形の件は、指摘の識別コードと規則を持たないので除く
 CREATE VIEW 出す物(名前, 中身) AS SELECT '確かめる位置', json_group_array(e.key ORDER BY e.key) FROM ファイル, json_each(中身) e WHERE 名前 = '全件' AND e.type IN ('object', 'array', 'null');
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
   SELECT '/: 一覧 {0} を読めないか、SARIF の形でない。直し方: checking-ui-against-design-md で突き合わせ直す', '', '', 2 FROM ファイル WHERE 名前 = '読めない'
@@ -1766,7 +1766,7 @@ CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
   SELECT a, i, 1 k, 所 || '/number: 値 ' || ifnull(n, 'なし') || ' が一覧の指摘にない。直し方: 番号を選び直す' 文 FROM 外 WHERE n IS NULL OR n NOT IN (SELECT n FROM 識)
   UNION ALL SELECT a, i, 2, 所 || '/fingerprint: 値 ' || ifnull(p, 'なし') || ' が一覧の指摘にない。直し方: 番号を選び直す' FROM 外 WHERE NOT EXISTS(SELECT 1 FROM 識 WHERE 識.p = 外.p)
   UNION ALL SELECT a, i, 3, 所 || '/ruleId: 値 ' || ifnull(r, 'なし') || ' が一覧の指摘にない。直し方: 番号を選び直す' FROM 外 WHERE NOT EXISTS(SELECT 1 FROM 識 WHERE 識.r = 外.r)
-  UNION ALL SELECT a, i, 4, 所 || ': 番号 ' || ifnull(n, 'なし') || ' の指紋と規則が、一覧の指摘 ' || ifnull(n, 'なし') || ' と合わない(同じ指紋と規則の指摘: ' || ifnull((SELECT group_concat(n, '、') FROM 識 WHERE 識.p = 外.p AND 識.r = 外.r), 'なし') || ')。直し方: 番号を選び直す' FROM 外) ORDER BY a, i, k);
+  UNION ALL SELECT a, i, 4, 所 || ': 番号 ' || ifnull(n, 'なし') || ' の識別コードと規則が、一覧の指摘 ' || ifnull(n, 'なし') || ' と合わない(識別コードと規則が同じ指摘: ' || ifnull((SELECT group_concat(n, '、') FROM 識 WHERE 識.p = 外.p AND 識.r = 外.r), 'なし') || ')。直し方: 番号を選び直す' FROM 外) ORDER BY a, i, k);
 -- ■ 指紋の入力の確かめ.sql
 -- 目的: fingerprint.mjs の compare が読む前の回と今の回の SARIF、直さない記録の入力で止まるときの、止める文と終了コードを決める。ファイルごとに流し、問題は 順 の小さい物から並べる(呼ぶ側は 1 件目で止める)
 -- 入力「材料」: {段: 読む, 名, 道, 誤り(読むときに投げられた文)} か {段: sarif, 名(前の回 か 今の回), 道, 中身} か {段: 記録, 道, 中身}
@@ -1781,10 +1781,10 @@ CREATE VIEW 記録の行 AS SELECT e.key AS i, f.順 AS f, f.欄, CASE WHEN e.ty
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT '', 文, '', 終了 FROM (
   SELECT 0 AS 順, 0 AS a, 0 AS b, 名 || ' ' || 道 || ' を読めない(' || 誤り || ')。直し方: パスと JSON の書き方を確かめる' AS 文, 2 AS 終了 FROM 材 WHERE 段 = '読む'
   UNION ALL SELECT 1, 0, 0, '/version: ' || 名 || 'の SARIF ' || 道 || ' の version が "2.1.0" でない。直し方: SARIF 2.1.0 の形で出す', 2 FROM 材 WHERE 段 = 'sarif' AND NOT (json_type(j, '$.version') IS 'text' AND j ->> '$.version' IS '2.1.0')
-  UNION ALL SELECT 2, 0, 0, '/runs: ' || 名 || 'の SARIF ' || 道 || ' に runs の配列がない。直し方: runs を足す', 1 FROM 材 WHERE 段 = 'sarif' AND json_type(j, '$.runs') IS NOT 'array'
-  UNION ALL SELECT 3, ri, i, '/runs/' || ri || '/results/' || i || '/partialFingerprints/fileQuote~1v1: ' || 名 || 'の SARIF ' || 道 || ' の指摘に指紋がない。直し方: 指紋を fingerprint.mjs make で作って足す', 1 FROM 指摘の行, 材 WHERE NOT 指紋あり
+  UNION ALL SELECT 2, 0, 0, '/runs: ' || 名 || 'の SARIF ' || 道 || ' に runs の配列がない。直し方: runs を追加する', 1 FROM 材 WHERE 段 = 'sarif' AND json_type(j, '$.runs') IS NOT 'array'
+  UNION ALL SELECT 3, ri, i, '/runs/' || ri || '/results/' || i || '/partialFingerprints/fileQuote~1v1: ' || 名 || 'の SARIF ' || 道 || ' の指摘に識別コードがない。直し方: 識別コードを fingerprint.mjs make で作って追加する', 1 FROM 指摘の行, 材 WHERE NOT 指紋あり
   UNION ALL SELECT 4, 0, 0, '/記録: 直さない記録 ' || 道 || ' に記録の配列がない。直し方: { "記録": [] } の形にする', 1 FROM 材 WHERE 段 = '記録' AND json_type(j, '$."記録"') IS NOT 'array'
-  UNION ALL SELECT 5, i, f, '/記録/' || i || '/' || 欄 || ': 直さない記録の欄がないか、空。直し方: 欄を足す', 1 FROM 記録の行 WHERE NOT (json_type(行, '$."' || 欄 || '"') IS 'text' AND 行 ->> ('$."' || 欄 || '"') <> '')
+  UNION ALL SELECT 5, i, f, '/記録/' || i || '/' || 欄 || ': 直さない記録の欄がないか、空。直し方: 欄を追加する', 1 FROM 記録の行 WHERE NOT (json_type(行, '$."' || 欄 || '"') IS 'text' AND 行 ->> ('$."' || 欄 || '"') <> '')
   -- 記録の日付の書き方が 1 つにそろうように、YYYY-MM-DD の形だけを受ける
   UNION ALL SELECT 5, i, 3, '/記録/' || i || '/決めた日: 日付が YYYY-MM-DD の形でない。直し方: 値を直す', 1 FROM 記録の行 WHERE f = 2 AND NOT (行 ->> '$."決めた日"' GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')
 ) ORDER BY 順, a, b;

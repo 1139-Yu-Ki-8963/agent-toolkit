@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: build-candidates.mjs のテスト。同じずれのまとめ方、上限、指紋を確かめる
+// 目的: build-candidates.mjs のテスト。同じずれのまとめ方、上限、指摘の識別コードを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: ../build-candidates.mjs、sample/ のテストの見本
 // 書くもの: 環境変数 TMPDIR(なければ /tmp)の下の一時フォルダ(終わりに消す)

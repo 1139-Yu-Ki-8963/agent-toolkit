@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: build-choices.mjs が、決まりの取り出しの結果の文と初めの選択を持つ決定の候補と、script の構文が通り外を読まない選ぶ画面を書くことと、値の候補を値の使いみちと段ごとに出すことと、見出しの印と理由の出し方、部品の初めの区分と前の決定の引き継ぎ(choices.mjs の組み立て)を確かめる
+// 目的: build-choices.mjs が、決まりの取り出しの結果の文と初めの選択を持つ決定の候補と、script の構文が通り外を読まない選ぶ画面を書くことと、値の候補を値の使いみちと段ごとに出すことと、見出しのラベルと理由の出し方、部品の初めの区分と前の決定の引き継ぎ(choices.mjs の組み立て)を確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の build-choices.mjs、choices.mjs、write-decisions.mjs、make-sample.mjs、step-json.mjs、../共通/assets/skill-output-theme.js(build-choices.mjs 経由)
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)

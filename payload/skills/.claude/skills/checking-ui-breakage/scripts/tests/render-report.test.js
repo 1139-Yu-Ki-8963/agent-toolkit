@@ -127,7 +127,7 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
       const h = fs.readFileSync(path.join(tmp, 'st.html'), 'utf8');
       assert.ok(h.includes('<span class="tag so-tag d-worst">0 件</span>ふだんの幅</figcaption>') && h.includes('<span class="tag so-tag d-worst">点検用のデータ</span>ふだんの幅</figcaption>') && !h.includes('ふだんの幅、点検用のデータ'));
     });
-    await t('赤い枠がないときは、frameLabel が空でも、画面の全体のときは「赤い枠なし(画面の全体)」、描けなかったときは「赤い枠なし(隠れて写らない所)」と出し、描いた枠の数が 1 以上なら frameLabel を出す', () => {
+    await t('赤い枠がないときは、frameLabel が空でも、画面の全体のときは「赤い枠なし(画面の全体)」、描けなかったときは「赤い枠なし(隠れて写らない部分)」と出し、描いた枠の数が 1 以上なら frameLabel を出す', () => {
       const a = report(); a.fixes[0].photo.frames = []; a.fixes[0].frameLabel = ''; a.fixes[1].frameLabel = ''; a.fixes[2].frameLabel = '一覧の下';
       // 描けなかった場合と、描いた場合を作るため。
       const p = photos(); p.fixes[2].frames = 0; p.fixes[3].frames = 1;
@@ -135,7 +135,7 @@ const order = (s, parts) => { const at = parts.map(p => s.indexOf(p)); assert.ok
       assert.strictEqual(run(['f.json', 'fp.json', 'f.html']).status, 0);
       const h = fs.readFileSync(path.join(tmp, 'f.html'), 'utf8');
       assert.ok(h.includes('<dt>赤い枠が囲んでいるところ</dt><dd>赤い枠なし(画面の全体)</dd>'));
-      assert.ok(h.includes('<dt>赤い枠が囲んでいるところ</dt><dd>赤い枠なし(隠れて写らない所)</dd>'));
+      assert.ok(h.includes('<dt>赤い枠が囲んでいるところ</dt><dd>赤い枠なし(隠れて写らない部分)</dd>'));
       assert.ok(h.includes('<dt>赤い枠が囲んでいるところ</dt><dd>一覧の下</dd>'));
       const b = report(); b.fixes[1].frameLabel = ''; assert.throws(() => render(b, photos()), /直すところ 2 の文の欄/);
     });

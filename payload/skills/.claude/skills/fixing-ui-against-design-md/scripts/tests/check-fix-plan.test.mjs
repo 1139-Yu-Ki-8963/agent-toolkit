@@ -93,7 +93,7 @@ test('変更の組を書けない指摘は、どのファイルの直しの組�
   const r = run(half);
   assert.equal(r.status, 1);
   // 書けないとした番号が直しの組に残ることを、番号つきで出すことを見る
-  assert.match(r.stderr, /番号 7 は unresolved に入っているのに、直しの組の json .* に書いてある/);
+  assert.match(r.stderr, /番号 7 は unresolved にあるのに、直しの組の json .* に書いてある/);
   // 番号が入った回数を、fixes と unresolved で分けて出すことを見る
   assert.match(r.stderr, /files の fixes\(1 回\)と unresolved\(1 回\)/);
 });
@@ -142,7 +142,7 @@ test('直しの組の形の外れは 1 で、組の何件目のどの欄かと�
   // 外れの行が、直しの組のパス、組の何件目、欄、直し方をこの順に持つことを見る
   assert.match(r.stderr, /^files\[0\]\.edits: 直しの組の json .+直しの組-1\.json の \[0\]\.occurrence: .+直し方: /m);
   // 追加する組の欠けた欄が、2 件目の欄として出ることを見る
-  assert.match(r.stderr, /^files\[0\]\.edits: 直しの組の json .+ の \[1\]\.insert_after: 必須の欄がない。直し方: 欄を足す$/m);
+  assert.match(r.stderr, /^files\[0\]\.edits: 直しの組の json .+ の \[1\]\.insert_after: 必須の欄がない。直し方: 欄を追加する$/m);
   twoLines(r);
 });
 

@@ -235,7 +235,7 @@ CREATE VIEW 比べる AS SELECT 1 FROM 値 WHERE 名前 = 'すること' AND 値
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT '引数', '引数の誤り: ' || 値, '[シナリオ:=<フォルダ>] [すること:=比べる] の形で実行する', 2 FROM 値 WHERE 名前 NOT IN ('スキルのフォルダ', 'シナリオ', 'すること') OR 名前 = 'すること' AND 値 <> '比べる'
   UNION ALL SELECT シ, '「シナリオに要る情報の項目.json」が、' || 名前(シ) || ' の assets/ にも references/ にも無い', 'シナリオのスキル designing-business-flow-test-scenarios を入れ直して、もう一度実行する', 2 FROM 所 WHERE NOT EXISTS(SELECT 1 FROM 元 WHERE 名 = 'シナリオに要る情報の項目')
   UNION ALL SELECT * FROM (SELECT 道, 名 || '.json が形に合わない: ' || (SELECT group_concat(value, ' / ' ORDER BY key) FROM json_each(形, '$.lines')), iif(名 = '表示の名前', 'assets/表示の名前.json を、外れのとおりに直す', 'シナリオのスキルのフォルダを確かめて、もう一度実行する'), iif(名 = '表示の名前' AND 形 ->> 'code' = 1, 1, 2) AS e FROM 元 WHERE 形 ->> 'code' <> 0 ORDER BY e DESC)
-  UNION ALL SELECT '表示の名前', '表示の名前が無い項目があるので、一覧を作らない: ' || group_concat(名, '、' ORDER BY 番), 'assets/表示の名前.json に、この名前を足す', 1 FROM 項目, 表示 WHERE 名 NOT IN (SELECT key FROM json_each(j, '$.求める情報')) HAVING count(*) > 0
+  UNION ALL SELECT '表示の名前', '表示の名前が無い項目があるので、一覧を作らない: ' || group_concat(名, '、' ORDER BY 番), 'assets/表示の名前.json に、この名前を追加する', 1 FROM 項目, 表示 WHERE 名 NOT IN (SELECT key FROM json_each(j, '$.求める情報')) HAVING count(*) > 0
   UNION ALL SELECT '使いみちの文', '使いみちの文が、元のファイルの 1 行に見つからない: ' || 文, 'シナリオのスキルの、情報の項目の JSON を確かめる', 1 FROM 使いみち WHERE 行 IS NULL
   UNION ALL SELECT '形のファイル', group_concat(名前(道), '、' ORDER BY n) || ' がないか、JSON として読めない', 'スキルを入れ直してから、もう一度実行する', 1 FROM 先 WHERE n > 1 AND ifnull(json_type(前), '') <> 'object' HAVING count(*) > 0
   UNION ALL SELECT '食い違い', group_concat(名前(道), '、' ORDER BY n) || ' が、シナリオのスキルと食い違う', 'すること:=比べる を付けずに実行して作り直す', 1 FROM 作る WHERE EXISTS(SELECT 1 FROM 比べる) AND 読み解く(全文(道)) IS NOT json(j) HAVING count(*) > 0;

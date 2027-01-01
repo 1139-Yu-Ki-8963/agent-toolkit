@@ -511,7 +511,7 @@ function fixes(s) {
   if (!s.修正.length) return el('section', { className: 'fixes' }, el('h3', { textContent: '修正 0 件' }));
   const shown = state.fixes ? s.修正 : s.修正.slice(0, 5);
   const rest = s.修正.length - shown.length;
-  return el('section', { className: 'fixes' }, el('h3', { textContent: `このページで行った修正 ${s.修正.length} 件` }),
+  return el('section', { className: 'fixes' }, el('h3', { textContent: `この画面で行った修正 ${s.修正.length} 件` }),
     el('ol', { className: shown.every((f) => typeof f === 'string') ? '' : 'numbered' }, ...shown.map(fixLine)),
     rest > 0 ? el('button', { type: 'button', textContent: `残り ${rest} 件を開く`, onclick: () => { state.fixes = true; draw(); } }) : null);
 }

@@ -22,7 +22,7 @@ CREATE TABLE 事 AS SELECT 中身 AS d FROM ファイル WHERE 名前 = '事実'
 CREATE TABLE 外 AS SELECT '"' || x.value || '"' AS 列 FROM 事, json_each(事.d, '$."対象外"') x;
 CREATE TABLE 中 AS SELECT 事.d -> x.fullkey AS 番 FROM 事, json_each(事.d, '$."問い中"') x;
 CREATE TABLE 仕 AS SELECT e.key AS k, e.value -> '$."番"' AS 番, e.value -> '$."状態"' IS NOT '"有効"' AS 無効, e.value AS v FROM 事, json_each(事.d, '$."仕様"') e;
--- 指紋がないつながりは、違うと数えない
+-- 両端のハッシュ値がないつながりは、違うと数えない
 CREATE TABLE 端 AS SELECT p.key AS g, r.key AS k, r.value AS v,
     r.value ->> '$."相手"' = 0 AS 消,
     ifnull(nullif(r.value -> '$."元指紋"', 'null') <> nullif(r.value -> '$."元今"', 'null'), 0) AS 元違,

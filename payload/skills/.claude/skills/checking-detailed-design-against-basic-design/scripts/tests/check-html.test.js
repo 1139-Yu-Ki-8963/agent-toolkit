@@ -140,7 +140,7 @@ try {
   fs.writeFileSync(path.join(blocked.work, '観点と資料の場所.json'), JSON.stringify(viewpointsBase));
   fs.writeFileSync(path.join(blocked.work, '引用の場所.json'), JSON.stringify(quotesBase.concat([{ id: 'docs/画面.png' + '/読めない資料', owner: 'docs/画面.png', kind: '読めない資料', file: 'docs/画面.png', side: '詳細設計', specified: true }])));
   const unblocked = blocked.run();
-  check(unblocked.status === 1 && unblocked.stdout.includes('詳細設計にだけある仕様 e1 は、すべての観点には読めない基本設計の資料が当たらないので基本設計に無い差分に入るはずが、入っていない'), '読めない基本設計の資料がないのに確かめられないに入れた HTML で指摘にならない(' + unblocked.stdout + unblocked.stderr + ')');
+  check(unblocked.status === 1 && unblocked.stdout.includes('詳細設計にだけある仕様 e1 は、すべての観点には読めない基本設計の資料が当たらないので基本設計に無い差分に入るはずなのに、ない'), '読めない基本設計の資料がないのに確かめられないに入れた HTML で指摘にならない(' + unblocked.stdout + unblocked.stderr + ')');
   fs.writeFileSync(path.join(blocked.work, '引用の場所.json'), JSON.stringify(quotesBase.concat([{ id: 'docs/画面.png' + '/読めない資料', owner: 'docs/画面.png', kind: '読めない資料', file: 'docs/画面.png' }])));
   const noSide = blocked.run();
   check(noSide.status === 1 && noSide.stdout.includes('の side が「undefined」で、基本設計、詳細設計、共通のどれでもない'), '読めない資料の行が side を持たないときに指摘にならない(' + noSide.stdout + noSide.stderr + ')');
@@ -152,7 +152,7 @@ try {
   check(byNameOk.status === 0, 'NFD の名前で機能の名前を持つ読めない資料を並べ、詳細設計にだけある仕様を確かめられないにした HTML で指摘が出る(' + byNameOk.stdout + byNameOk.stderr + ')');
   fs.writeFileSync(byName.page, byName.text.replace(/<article class="unknown" data-id="e1"[\s\S]*?<\/article>/, ''));
   const byNameMissing = byName.run();
-  check(byNameMissing.status === 1 && byNameMissing.stdout.includes('詳細設計にだけある仕様 e1 は、すべての観点に読めない基本設計の資料 ' + nfdSheet + ' が当たるので確かめられなかった仕様に入るはずが、入っていない'), '確かめられないはずの詳細設計にだけある仕様を消した HTML で指摘にならない(' + byNameMissing.stdout + ')');
+  check(byNameMissing.status === 1 && byNameMissing.stdout.includes('詳細設計にだけある仕様 e1 は、すべての観点に読めない基本設計の資料 ' + nfdSheet + ' が当たるので確かめられなかった仕様に入るはずなのに、ない'), '確かめられないはずの詳細設計にだけある仕様を消した HTML で指摘にならない(' + byNameMissing.stdout + ')');
 
   const bySpecified = fixture('specified', viewpointsBase, quotesBase.concat([{ id: 'docs/指定/図.png' + '/読めない資料', owner: 'docs/指定/図.png', kind: '読めない資料', file: 'docs/指定/図.png', side: '詳細設計', specified: true }]), ['--specified-detailed', 'docs/指定']);
   const bySpecifiedOk = bySpecified.run();
@@ -181,7 +181,7 @@ try {
   check(assignedSpecified.made.status === 0 && assignedSpecified.text.includes('<article class="diff" data-id="e1"') && assignedOk.status === 0, '別の観点に振り分けた指定の読めない資料があるとき、詳細設計にだけある仕様が基本設計に無い差分にならないか、指摘が出る(' + assignedSpecified.made.stderr + assignedOk.stdout + ')');
   fs.writeFileSync(path.join(assignedSpecified.work, '観点と資料の場所.json'), JSON.stringify(viewpointsBase));
   const unassigned = assignedSpecified.run();
-  check(unassigned.status === 1 && unassigned.stdout.includes('詳細設計にだけある仕様 e1 は、すべての観点に読めない基本設計の資料 docs/基本設計/入力項目定義.xlsx が当たるので確かめられなかった仕様に入るはずが'), 'どの観点にも振り分けなかった指定の読めない資料があるのに、基本設計に無い差分に入れた HTML で指摘にならない(' + unassigned.stdout + ')');
+  check(unassigned.status === 1 && unassigned.stdout.includes('詳細設計にだけある仕様 e1 は、すべての観点に読めない基本設計の資料 docs/基本設計/入力項目定義.xlsx が当たるので確かめられなかった仕様に入るはずなのに、ない'), 'どの観点にも振り分けなかった指定の読めない資料があるのに、基本設計に無い差分に入れた HTML で指摘にならない(' + unassigned.stdout + ')');
 
   const sheetRow ={ id: 'docs/画面.png/読めない資料', owner: 'docs/画面.png', kind: '読めない資料', file: 'docs/画面.png', side: '基本設計' };
   const v2Blocked = viewpointsBase.map((viewpoint) => viewpoint.id === 'v2' ? Object.assign({}, viewpoint, { basic: viewpoint.basic.concat([{ file: 'docs/画面.png', heading: '', readable: false }]) }) : viewpoint);
@@ -199,7 +199,7 @@ try {
   check(noNote.status === 1 && noNote.stdout.includes('基本設計に無い差分 e1 の理由に、観点 画面 / 画面入出力項目一覧 / 入力桁数 の読めなかった資料の添え書きがない'), '一部の観点の読めない資料の添え書きを消した HTML で指摘にならない(' + noNote.stdout + ')');
   fs.writeFileSync(extrasPath, JSON.stringify([{ id: 'e1', viewpoint: 'v2', viewpoints: ['v2'], searched: '基本設計の入力項目の見出しを探し、なかった。' }]));
   const allBlocked = multi.run();
-  check(allBlocked.status === 1 && allBlocked.stdout.includes('詳細設計にだけある仕様 e1 は、すべての観点に読めない基本設計の資料 docs/画面.png が当たるので確かめられなかった仕様に入るはずが'), 'すべての観点に読めない資料が当たる JSON で、基本設計に無い差分に入れた HTML が指摘にならない(' + allBlocked.stdout + ')');
+  check(allBlocked.status === 1 && allBlocked.stdout.includes('詳細設計にだけある仕様 e1 は、すべての観点に読めない基本設計の資料 docs/画面.png が当たるので確かめられなかった仕様に入るはずなのに、ない'), 'すべての観点に読めない資料が当たる JSON で、基本設計に無い差分に入れた HTML が指摘にならない(' + allBlocked.stdout + ')');
   fs.writeFileSync(path.join(multi.work, '引用の場所.json'), JSON.stringify(quotesBase.concat([sheetRow, sheetRow])));
   const repeatedId = multi.run();
   check(repeatedId.status === 1 && repeatedId.stdout.includes('引用の場所.json の id docs/画面.png/読めない資料 が 2 つ以上の行で重なる'), '引用の場所.json の id が重なるときに指摘にならない(' + repeatedId.stdout + ')');

@@ -59,7 +59,7 @@ test('ない、読めない、JSON でない、形に合わない、を別の理
   fs.writeFileSync(at('外れ.json'), '[{"path":"/a"}]');
   const bad = stopped(read(at('外れ.json'), SCHEMA, { 終了: 1 }));
   assert.equal(bad.終了, 1);
-  assert.deepEqual(bad.行, ['/0/backup: 必須の欄がない。直し方: 欄を足す']);
+  assert.deepEqual(bad.行, ['/0/backup: 必須の欄がない。直し方: 欄を追加する']);
   // 理由が、合わない形のファイルの名前を持つことを見る
   assert.match(bad.理由, /形のファイル 元のファイルの一覧\.schema\.json に合わない/);
 });
@@ -128,7 +128,7 @@ test('直しを書く.mjs は、直しの案.json がない、読めない、JSO
   assert.match(run('壊れ', (f) => fs.writeFileSync(f, '{')).stderr, /直しの案\.json を JSON として読めない/);
   const bad = run('外れ', (f) => fs.writeFileSync(f, '{}'));
   assert.equal(bad.status, 2);
-  assert.match(bad.stderr, /^\/folder: 必須の欄がない。直し方: 欄を足す\n/);
+  assert.match(bad.stderr, /^\/folder: 必須の欄がない。直し方: 欄を追加する\n/);
   assert.match(bad.stderr, /形のファイル 直しの案\.schema\.json に合わない/);
 });
 

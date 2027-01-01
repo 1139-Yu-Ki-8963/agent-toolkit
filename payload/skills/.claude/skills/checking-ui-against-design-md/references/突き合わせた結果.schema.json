@@ -136,7 +136,7 @@
             },
             "minProperties": 1,
             "maxProperties": 1,
-            "description": "指紋。名前は作り方で分ける。fileQuote/v1 は、ファイルと引用から作る。screenPlace/v1 は、URL と写真の中の場所(なければセレクタ)から作る。fileLine/v1 は、ファイルと行の番号から作る。1 件が持つ名前は 1 つだけ。前の版の一覧は、どの作り方でも名前が fileQuote/v1 なので、前の回と比べるときは、名前のあとの 32 桁だけを比べる。"
+            "description": "指摘の識別コード。名前は作り方で分ける。fileQuote/v1 は、ファイルと引用から作る。screenPlace/v1 は、URL と写真の中の場所(なければセレクタ)から作る。fileLine/v1 は、ファイルと行の番号から作る。1 件が持つ名前は 1 つだけ。前の版の一覧は、どの作り方でも名前が fileQuote/v1 なので、前の回と比べるときは、名前のあとの 32 桁だけを比べる。"
           },
           "properties": {
             "type": "object",

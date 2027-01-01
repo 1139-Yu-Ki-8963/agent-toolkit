@@ -227,7 +227,7 @@ test('同じ一覧の前の記録の番号と指紋が、一覧の同じ指摘�
   fs.writeFileSync(path.join(tmp, '直した行.json'), before);
   const r = run(tmp);
   assert.equal(r.status, 1, r.stderr);
-  assert.ok(r.stderr.includes('/fixed_numbers/0: 番号 2 の指紋と規則が、一覧の指摘 2 と合わない'), r.stderr);
+  assert.ok(r.stderr.includes('/fixed_numbers/0: 番号 2 の識別コードと規則が、一覧の指摘 2 と合わない'), r.stderr);
   twoLines(r);
   assert.equal(fs.readFileSync(path.join(tmp, '直した行.json'), 'utf8'), before);
   assert.ok(fs.readFileSync(f, 'utf8').includes('#999'));

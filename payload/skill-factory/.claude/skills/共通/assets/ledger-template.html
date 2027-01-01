@@ -98,7 +98,7 @@ document.addEventListener('click', (e) => {
     const ok = f.filter((x) => x[1] === '解析した').length;
     const bad = f.length - ok;
     title.textContent = `${a}のファイル(解析 ${ok} 件、読めなかった ${bad} 件)`;
-    // 仕様管理票に入っていないファイルにすぐ気づけるように、解析できなかったファイルを先に並べる
+    // 仕様管理票に載っていないファイルにすぐ気づけるように、解析できなかったファイルを先に並べる
     let html = table(['ファイル', '状態', '理由'], [...f.filter((x) => x[1] !== '解析した'), ...f.filter((x) => x[1] === '解析した')]);
     const u = DATA.unlinked[a];
     if (u && a === 'コード') {

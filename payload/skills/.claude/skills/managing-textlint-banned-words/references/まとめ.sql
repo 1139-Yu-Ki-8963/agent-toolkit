@@ -50,6 +50,6 @@ INSERT INTO 外れ SELECT 3, 見.k, 300000000 + x.key, '変更の番号 ' || 見
 CREATE TABLE 決まらず AS SELECT group_concat((e.value ->> '$."語"') || ': ' || (e.value ->> '$."理由"'), ' / ' ORDER BY e.key) s FROM d, json_each(d.j, '$."決まらない"') e;
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT 場所, 理由, 直し方, 終了 FROM (
   SELECT '辞書' 場所, p || ' が、項目の配列 entries を持つ JSON でない' 理由, '辞書のファイルを、entries の配列を持つ形に直してから、もう一度実行する' 直し方, 5 終了, 0 a, 0 b, 0 c FROM 辞誤
-  UNION ALL SELECT '決まらない', '語の項目が決まらない(' || s || ')', '挙がった語の使い方と例文を書き足してから、もう一度依頼する', 6, 0, 0, 0 FROM 決まらず WHERE s IS NOT NULL AND NOT EXISTS (SELECT 1 FROM 辞誤)
+  UNION ALL SELECT '決まらない', '語の項目が決まらない(' || s || ')', '挙がった語の使い方と例文を書き加えてから、もう一度依頼する', 6, 0, 0, 0 FROM 決まらず WHERE s IS NOT NULL AND NOT EXISTS (SELECT 1 FROM 辞誤)
   UNION ALL SELECT '語の項目', 理由, 直し方, 1, a, b, c FROM 外れ WHERE NOT EXISTS (SELECT 1 FROM 辞誤) AND (SELECT s FROM 決まらず) IS NULL
 ) ORDER BY a, b, c;

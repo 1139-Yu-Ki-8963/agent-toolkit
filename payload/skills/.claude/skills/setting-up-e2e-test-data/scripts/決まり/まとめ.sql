@@ -1,6 +1,6 @@
 -- このフォルダの決まりを 1 本にまとめた物。行「-- ■ 名前.sql」から次の「-- ■」の前までが、道「まとめ.sql/名前.sql」の指す決まりになる
 -- ■ check-generated-users.sql
--- 決まり/まとめ.sql/check-users-env.sql(見る:=追加)の出力に、追加する利用者の名前(names)のうち generated にない物の欄 missing を足して出す
+-- 決まり/まとめ.sql/check-users-env.sql(見る:=追加)の出力に、追加する利用者の名前(names)のうち generated にない物の欄 missing を追加して出す
 -- 使い方: node ../共通/scripts/shared/書き出す.mjs 決まり/まとめ.sql/check-generated-users.sql status:=<check-users-env の終了コード> found:=<その標準出力> first:=<出力の最初の行> dir:=<e2e のフォルダ> names:=<名前の JSON の配列>
 -- 終了: 0 は追加する利用者がすべてあり generated.env の問題がない。5 は足りないか問題がある。2 は確かめられない
 CREATE TABLE 要る入力(名前 TEXT);
@@ -27,7 +27,7 @@ CREATE VIEW 出力(名前, 値) AS
   UNION ALL SELECT 'noBody', json_quote(coalesce((SELECT group_concat(coalesce(id, ''), '、') FROM (SELECT id FROM 行 WHERE kind IS NOT 'text' OR body = '' ORDER BY n)), ''))
   UNION ALL SELECT 'rows', (SELECT json_group_array(json_object('ID', id, 'body', body)) FROM (SELECT id, body FROM 行 ORDER BY n));
 -- ■ hold-rows.sql
--- 目的: 準備の確かめが直しても通らない行を、テストデータの計画.json の欄「保留にした行」に、ID と理由の組で足す(同じ ID があれば理由を置き換え、ほかの欄は変えない)
+-- 目的: 準備の確かめが直しても通らない行を、テストデータの計画.json の欄「保留にした行」に、ID と理由の組で追加する(同じ ID があれば理由を置き換え、ほかの欄は変えない)
 -- 引数: node ../共通/scripts/shared/書き出す.mjs 決まり/まとめ.sql/hold-rows.sql 保留="<保留にする行の JSON のパス>" フォルダ:="<e2e のフォルダ>" 工程:=<工程>
 -- 書くもの: cases/<工程>/テストデータの計画.json。標準出力に「保留にした: <ID>(<理由>)」の行
 -- 終了コード: 0 は書いた。2 は呼び出しの誤りか、読めないか書けないか、計画にない ID か空の理由

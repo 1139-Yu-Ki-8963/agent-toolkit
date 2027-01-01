@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 決まり/まとめ.sql/前提の確かめ.sql の、e2e/ がないとき、必要なファイルがないとき、準備の検査に合格していないとき、調べるスキルの結果がないときの終了コード 1 と案内(setting-up-e2e-test-harness、reporting-repository-design-inventory)、補った版でないいちばん新しい結果を選ぶこと、元の結果の指紋の書き出しを確かめる
+// 目的: 決まり/まとめ.sql/前提の確かめ.sql の、e2e/ がないとき、必要なファイルがないとき、準備の検査に合格していないとき、調べるスキルの結果がないときの終了コード 1 と案内(setting-up-e2e-test-harness、reporting-repository-design-inventory)、補った版でないいちばん新しい結果を選ぶこと、元の結果のハッシュ値の書き出しを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: ../決まり/まとめ.sql/前提の確かめ.sql
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)

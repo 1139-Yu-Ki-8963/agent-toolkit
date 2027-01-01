@@ -207,14 +207,14 @@ CREATE VIEW 出す物(名前, 中身) AS
 CREATE TABLE 要る入力(名前 TEXT);
 INSERT INTO 要る入力 VALUES('変更');
 CREATE TABLE 開き AS SELECT group_concat(j.value ->> '語', '、') 語 FROM ファイル f, json_each(f.中身, '$.追加と変更') j WHERE f.名前 = '変更' AND j.value ->> '種別' = '決まらない';
-CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT '', '追加か変更かが決まらない語がある(' || 語 || ')', '挙がった語を新しく追加するのか、今の登録を変えるのかを書き足してから、もう一度依頼する', 6 FROM 開き WHERE 語 IS NOT NULL;
+CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT '', '追加か変更かが決まらない語がある(' || 語 || ')', '挙がった語を新しく追加するのか、今の登録を変えるのかを書き加えてから、もう一度依頼する', 6 FROM 開き WHERE 語 IS NOT NULL;
 -- ■ 書いたあと.sql
 -- 書いた辞書と設定と settings.json が案と同じ中身かと、登録した hook のスクリプトが動くかを確かめる
 -- 使い方: node "<SKILL.md があるフォルダ>/../共通/scripts/shared/書き出す.mjs" 決まり/まとめ.sql/書いたあと.sql --事実 道具を動かす.mjs 動作:=書いたあと 一時:=<一時フォルダのパス> ツール:=<ツールのフォルダのパス>。作業フォルダで実行する
 -- 終了コード: 0 は同じで動く。1 は JSON が形に合わない。2 は引数の不足。5 は読めない。6 は中身が案と違う。7 は hook が動かない。8 は前提ツールがないか、壊れている
 -- 先に: まとめ.sql/登録の状態.sql
 CREATE VIEW 違う AS SELECT group_concat(道, '、' ORDER BY i) AS s FROM 今 WHERE 案 IS NOT NULL AND 案 <> 'null' AND 鍵(json_object('x', json(案)), 'x', '') <> 鍵(json_object('x', json(j)), 'x', '');
-CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT '一時フォルダ', 理由, iif(終了 = 7, (SELECT 設定 FROM 登録) || ' が使う規則が、ツールのフォルダに入っているかを確かめてから、もう一度実行する', 次), 終了 FROM (
+CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT '一時フォルダ', 理由, iif(終了 = 7, (SELECT 設定 FROM 登録) || ' が使う規則が、ツールのフォルダにあるかを確かめてから、もう一度実行する', 次), 終了 FROM (
   SELECT * FROM 共通の止まり
   UNION ALL SELECT 45, 案道 || ' を読めないか、JSON として解析できない' || coalesce('(' || JSONの誤り(案道) || ')', ''), 'ファイルのパスと、権限と、JSON の形を確かめてから、もう一度実行する', 5 FROM 今 WHERE 案 IS NULL AND 在るか(案道)
   UNION ALL SELECT 50, '書いた中身が案と違う(' || s || ')', 'ファイルの権限と、同じファイルを書くほかの道具がないかを確かめてから、もう一度実行する', 6 FROM 違う WHERE s IS NOT NULL

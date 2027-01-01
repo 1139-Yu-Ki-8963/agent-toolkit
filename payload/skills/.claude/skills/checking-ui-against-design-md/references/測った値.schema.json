@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "測った値の形",
-  "description": "photograph-screens.mjs の照合が一時フォルダの 測った値.json に書く、画面と幅ごとの、写真のパスと、文字と背景の色の比と、要素の見た目。要素は、最初の幅(1440)の行だけが持つ。",
+  "description": "photograph-screens.mjs が、写真を撮って測るときに、一時フォルダの 測った値.json に書く、画面と幅ごとの、写真のパスと、文字と背景の色の比と、要素の見た目。要素は、最初の幅(1440)の行だけが持つ。",
   "type": "array",
   "items": {
     "type": "object",

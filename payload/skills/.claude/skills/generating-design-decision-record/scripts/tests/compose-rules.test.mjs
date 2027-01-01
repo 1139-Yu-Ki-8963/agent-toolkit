@@ -70,7 +70,7 @@ test('食い違う組は画面の先頭に出て、選ばないと文を作れ�
   fs.writeFileSync(path.join(s.tmp, 'values-1.json'), JSON.stringify({ 規則: [{ 番号: 2, 規則の文: '本文の色は赤とする' }], トークンの定義: [], 'Overview の文': [] }));
   const lacking = compose();
   assert.equal(lacking.status, 1);
-  assert.match(lacking.stderr, /values-1\.json の \/規則\/0\/確かめる場所: 必須の欄がない。直し方: 欄を足す/);
+  assert.match(lacking.stderr, /values-1\.json の \/規則\/0\/確かめる場所: 必須の欄がない。直し方: 欄を追加する/);
   assert.match(lacking.stderr, /ユーザーが次にすること: values-<番号>\.json を、標準エラーの直し方のとおりに直して/);
   values('決まらない');
   const bad = compose();

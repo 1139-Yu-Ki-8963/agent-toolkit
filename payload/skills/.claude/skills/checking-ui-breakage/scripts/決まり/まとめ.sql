@@ -374,7 +374,7 @@ CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
   UNION ALL SELECT 段, 'ログインの値の根拠の行が、前の点検から変わった(' || (j ->> '$."ファイル"') || ')', '', 2 FROM 事, 当たる行 WHERE 段 = '根拠の行' AND k IS NULL;
 CREATE VIEW 出す物(名前, 中身) AS SELECT '行', k FROM 当たる行 WHERE k IS NOT NULL;
 -- ■ check-items.sql
--- 項目の事実の記入 items-facts.json を、ふだんの 1 行、列の定義、失敗の種類、画面で調べた列と照らす確かめ。決まり/まとめ.sql/check-facts.sql が、形が合ったときに 項目の事実の外れ を外れに加える
+-- 項目の事実の記入 items-facts.json を、ふだんの 1 行、列の定義、失敗の種類、画面で調べた列と比べる確かめ。決まり/まとめ.sql/check-facts.sql が、形が合ったときに 項目の事実の外れ を外れに加える
 -- 2 つ以上の step が使う理由: AI の結果の確かめ
 -- 読む: 値 行(ふだんの 1 行の JSON。名前と型だけを使う)と 道(点検の道。DB のときだけ列の定義を読む)、<一時フォルダ> の kit-rows.json(built と columns)、failure.json(tag)、probe.json(columns)
 -- 画面の名前に書かない物: 英字だけの括弧(項目の名前)と、「3 列目」「第2列」のような列の番号
@@ -677,7 +677,7 @@ CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
   -- 画面を測った結果(JSON の字。欄がないときは undefined)
   UNION ALL SELECT '測定', '前の点検と同じ方法で画面を測れない({0})', '前の点検の組み込みを元に戻してから、調べ直しでなく、はじめからの点検を頼む。', 2 FROM 値 WHERE 名前 = '測定の結果' AND 値 <> '"測った"'
   UNION ALL SELECT '依頼の文', '直しの依頼の文を読み返すと、番号が変わる(' || (中身 ->> '$."番号"') || ')', '', 2 FROM ファイル WHERE 名前 = '読み返し' AND (中身 ->> '$."古い版"' OR 中身 ->> '$."読めない数"' OR 中身 ->> '$."読めた"' <> 中身 ->> '$."渡した"');
--- 組(前の崩れと結び付けた今回の崩れの組の配列)の 1 つは、[前の指紋, 今の指紋, 前の重さ, 今の重さ, 前の条件, 今の条件, 前の状態, 今の状態] の字。条件と状態は、並べ替えた配列の JSON の字で、作れないときは null。
+-- 組(前の崩れと結び付けた今回の崩れの組の配列)の 1 つは、[前の指摘の識別コード, 今の識別コード, 前の重さ, 今の重さ, 前の条件, 今の条件, 前の状態, 今の状態] の字。条件と状態は、並べ替えた配列の JSON の字で、作れないときは null。
 -- still は、組ごとに 1(変わらない)、0(変わった)、null(比べる条件か状態を作れない)
 CREATE VIEW still(k, s) AS SELECT p.key, CASE
     WHEN p.value ->> 0 IS NOT p.value ->> 1 OR p.value ->> 2 IS NOT p.value ->> 3 THEN 0
@@ -1420,7 +1420,7 @@ CREATE VIEW 直す札(i, 観点, j) AS SELECT i, v ->> '$.viewpoint', json_objec
     'sampleAlt', '直すところ ' || no || ' のふだんのデータの画面写真', 'sampleCrop', (SELECT u FROM 絵 WHERE f = s ->> '$.sample.crop'), 'sampleFull', (SELECT u FROM 絵 WHERE f = s ->> '$.sample.full'),
     'worstTag', COALESCE(NULLIF(v ->> '$.photo.stateLabel', ''), '点検用のデータ'), 'worstAlt', '直すところ ' || no || ' の点検用のデータの画面写真',
     'worstCrop', (SELECT u FROM 絵 WHERE f = s ->> '$.worst.crop'), 'worstFull', (SELECT u FROM 絵 WHERE f = s ->> '$.worst.full'),
-    'frameText', CASE WHEN NOT 枠 THEN '赤い枠なし(画面の全体)' WHEN json_type(s, '$.frames') IN ('integer', 'real') AND s ->> '$.frames' = 0 THEN '赤い枠なし(隠れて写らない所)' ELSE v ->> '$.frameLabel' END,
+    'frameText', CASE WHEN NOT 枠 THEN '赤い枠なし(画面の全体)' WHEN json_type(s, '$.frames') IN ('integer', 'real') AND s ->> '$.frames' = 0 THEN '赤い枠なし(隠れて写らない部分)' ELSE v ->> '$.frameLabel' END,
     'fix', json((SELECT a FROM 参照 WHERE s = COALESCE(v ->> '$.fix', ''))),
     'whereText', (SELECT group_concat((w.value ->> '$.file') || ':' || CAST(w.value ->> '$.line' AS INTEGER) || iif(w.value ->> '$.text' <> '', '(' || (w.value ->> '$.text') || ')', ''), '、' ORDER BY w.key) FROM json_each(FP.v, '$.where') w)) FROM FP;
 CREATE VIEW 決める札(i, 観点, j) AS SELECT i, v ->> '$.viewpoint', json_object('no', v -> '$.no', 'title', v ->> '$.title',

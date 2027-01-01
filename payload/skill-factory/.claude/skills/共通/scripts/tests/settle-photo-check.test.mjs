@@ -64,7 +64,7 @@ test('崩れている指摘を持つファイルと、その番号を持つほ�
   assert.deepEqual(r.numbers, [1, 2, 3]);
 });
 
-test('番号と指紋と規則の形の 直した行.json からも、戻した番号の件を除く。件が一覧の指摘とつながらないときは、何も戻さずに 2 で止まる', () => {
+test('番号と識別コードと規則の形の 直した行.json からも、戻した番号の件を除く。件が一覧の指摘とつながらないときは、何も戻さずに 2 で止まる', () => {
   // a.css だけが 1 を持つように、直しの案の番号を分ける
   const split = (t) => { const f = path.join(t, '直しの案.json'); const draft = JSON.parse(read(f)); draft.files[0].fixes = draft.files[0].fixes.filter((x) => x.number === 1); w(f, JSON.stringify(draft)); };
   const ok = make({ judged: [j('崩れている', [1])] });
@@ -74,7 +74,7 @@ test('番号と指紋と規則の形の 直した行.json からも、戻した�
   const ng = make({ judged: [j('崩れている', [1])] });
   split(ng.t); named(ng.folder, (x) => ({ ...x, number: x.number === 1 ? 2 : x.number === 2 ? 1 : 3 }));
   const before = read(ng.a);
-  assert.throws(() => settle(ng.t), (e) => e.code === 2 && e.lines.some((l) => l.startsWith('/fixed_numbers/0: 番号 2 の指紋と規則が')));
+  assert.throws(() => settle(ng.t), (e) => e.code === 2 && e.lines.some((l) => l.startsWith('/fixed_numbers/0: 番号 2 の識別コードと規則が')));
   assert.equal(read(ng.a), before);
 });
 

@@ -91,7 +91,7 @@ CREATE VIEW 読めない(名, 道, ない, 理由, 次) AS
     CASE WHEN e.名前 GLOB '*の一覧の誤り' THEN '外れた箇所のファイルを作った step を、もう一度実行する' WHEN e.値 GLOB 'E[A-Z]*:*' THEN 'パスを確かめて、もう一度実行する' ELSE 'ファイルの中身を確かめる' END
   FROM 値 e JOIN 値 p ON p.名前 = substr(e.名前, 1, length(e.名前) - 3) || 'のパス' WHERE e.名前 GLOB '*の誤り';
 -- 「--確かめ」の形の外れ(入力の名前は、形のファイルの名前)
-CREATE VIEW 外れ(名, 道, 文) AS SELECT substr(f.名前, 1, length(f.名前) - 3), p.値, (SELECT group_concat(replace(x.value, '中身 の ', '') || '。直し方: ' || CASE WHEN x.value GLOB '*: 必須の欄がない' THEN '欄を足す' WHEN x.value GLOB '*: 形にない欄がある' THEN '欄を消す(欄の名前が形と合うかも確かめる)' WHEN x.value GLOB '*: 値が空' OR x.value GLOB '*: 文字列が * 文字未満' THEN '値を直す(空にしない)' WHEN x.value GLOB '*: 配列の要素が * 件未満' THEN '要素を足す' ELSE '値を直す' END, ' / ' ORDER BY x.key) FROM json_each(f.中身) x)
+CREATE VIEW 外れ(名, 道, 文) AS SELECT substr(f.名前, 1, length(f.名前) - 3), p.値, (SELECT group_concat(replace(x.value, '中身 の ', '') || '。直し方: ' || CASE WHEN x.value GLOB '*: 必須の欄がない' THEN '欄を追加する' WHEN x.value GLOB '*: 形にない欄がある' THEN '欄を消す(欄の名前が形と合うかも確かめる)' WHEN x.value GLOB '*: 値が空' OR x.value GLOB '*: 文字列が * 文字未満' THEN '値を直す(空にしない)' WHEN x.value GLOB '*: 配列の要素が * 件未満' THEN '要素を追加する' ELSE '値を直す' END, ' / ' ORDER BY x.key) FROM json_each(f.中身) x)
   FROM ファイル f JOIN 値 p ON p.名前 = substr(f.名前, 1, length(f.名前) - 3) || 'のパス' WHERE f.名前 GLOB '*の外れ' AND json_array_length(f.中身) > 0;
 CREATE VIEW 外れの問題(名, 理由, 次) AS SELECT 名, 道 || ' が形のファイル ' || 名 || '.schema.json に外れる(' || 文 || ')', '外れた箇所のファイルを作った step を、もう一度実行する' FROM 外れ;
 -- ■ 仮を決めた表示.sql
@@ -356,8 +356,8 @@ CREATE VIEW 札 AS SELECT q.i, q.i / 10 AS g, concat_ws(char(10),
     '- 値が入る文: ' || (q.m ->> '$."値が入る文"'),
     CASE WHEN json_type(q.m, '$."前の決定"') IS NOT NULL THEN '- 前の回に決めた値: ' || (q.m ->> '$."前の決定"."決めた値"') || char(10)
       || '- 今回の新しい値: ' || ifnull((SELECT x FROM 新しい値 f WHERE f.n = q.n ORDER BY f.順 DESC LIMIT 1), 'まだない') END) AS s FROM 聞く q;
-CREATE VIEW 説明 AS SELECT concat_ws(char(10), '答えの書き方:', '- 1 行に 1 つ、「仮-<番号>: <決めた値>」の形で書く。', '- 値は、文の「仮-<番号>」の所にそのまま入る語句で書く。',
-  '- 今は決めない仮は、「仮-<番号>: 今は決めない」と書く。すべて今は決めないときは、「すべて今は決めない」の 1 行でよい。', '- 決めた人の名前を残すときは、「決めた人: <名前>」の 1 行を足す。', '- 書かなかった仮は、今は決めない仮になる。',
+CREATE VIEW 説明 AS SELECT concat_ws(char(10), '答えの書き方:', '- 1 行に 1 つ、「仮-<番号>: <決めた値>」の形で書く。', '- 値は、文の「仮-<番号>」の位置にそのまま入る語句で書く。',
+  '- 今は決めない仮は、「仮-<番号>: 今は決めない」と書く。すべて今は決めないときは、「すべて今は決めない」の 1 行でよい。', '- 決めた人の名前を残すときは、「決めた人: <名前>」の 1 行を追加する。', '- 書かなかった仮は、今は決めない仮になる。',
   CASE WHEN EXISTS (SELECT 1 FROM 聞く WHERE json_type(m, '$."前の決定"') IS NOT NULL) THEN '- 「前の回に決めた値」がある仮は、「今は決めない」と書くか、書かなかったときは、前の回に決めた値のままになる。' END) AS s;
 CREATE VIEW 組 AS SELECT g, json_group_array(json(m -> '$."仮の番号"') ORDER BY i) AS 番号, (SELECT group_concat(s, char(10) || char(10) ORDER BY i) FROM 札 WHERE 札.g = q.g) AS 札の文
   FROM (SELECT i, i / 10 AS g, m FROM 聞く) q GROUP BY g;

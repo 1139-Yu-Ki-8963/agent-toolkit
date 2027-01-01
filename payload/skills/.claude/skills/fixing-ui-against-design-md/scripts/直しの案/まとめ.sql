@@ -33,7 +33,7 @@ INSERT INTO 行
   UNION ALL SELECT DISTINCT '番号 ' || n || ': 選んだ指摘の直す番号にない番号が、files の fixes か unresolved にある(直し方: 選んだ指摘の直す番号だけを入れる)' FROM 置き WHERE n NOT IN (SELECT n FROM 直す)
   UNION ALL SELECT 名 || ': ' || 名 || '(' || ifnull(案の, 'なし') || ')が、選んだ指摘の' || iif(名 = 'skip', '直さない番号', ' no_recommended') || '(' || ifnull(選の, 'なし') || ')と違う(直し方: ' || 名 || ' を、選んだ指摘の' || iif(名 = 'skip', '直さない番号', ' no_recommended ') || 'にする)' FROM 並べた WHERE 案の IS NOT 選の
   UNION ALL SELECT 'skip_rows: 直さない番号 ' || (s.value ->> 'number') || ' の行がない(直し方: 直さない指摘ごとに、番号、規則、理由の行を入れる)' FROM 選, 案, json_each(選.j, '$.skip') s WHERE s.value ->> 'number' NOT IN (SELECT r.value ->> 'number' FROM json_each(案.j, '$.skip_rows') r)
-  UNION ALL SELECT iif(n IN (SELECT n FROM 未決), 'files[' || fi || '].edits: 番号 ' || n || ' は unresolved に入っているのに、直しの組の json ' || 先 || ' に書いてある(直し方: 変更の組を書けない指摘は、どのファイルの直しの組にも入れない(unresolved の指摘は、直しの組から除く))',
+  UNION ALL SELECT iif(n IN (SELECT n FROM 未決), 'files[' || fi || '].edits: 番号 ' || n || ' は unresolved にあるのに、直しの組の json ' || 先 || ' に書いてある(直し方: 変更の組を書けない指摘は、どのファイルの直しの組にも入れない(unresolved の指摘は、直しの組から除く))',
       'files[' || fi || '].fixes: 直しの組の json ' || 先 || ' の番号 ' || n || ' が、そのファイルの fixes にない(直し方: そのファイルで直した番号ごとに、fixes に {number, line, change} を 1 件入れる)') FROM 組の番号 JOIN 頁 USING (fi) WHERE n IN (SELECT n FROM 未決) OR (fi, n) NOT IN (SELECT fi, n FROM 直)
   UNION ALL SELECT '番号 ' || n || ': 変更の組の ' || file || ' の変更(直す前「' || substr(before, 1, 40) || '」)が、files の直しの組に書かれていない(直し方: ' || file || ' の直しの組に、numbers に ' || n || ' を持ち、quote と before が変更の before、occurrence が変更の occurrence、after が変更の after の置き換えの組を追加する。書けない変更があるときは、この指摘を unresolved に入れ、どのファイルの直しの組にも入れない。同じ箇所をほかの指摘も直すときは、numbers に番号をまとめた組の before に変更の before を含め、after に変更が追加する指定をすべて持たせ、変更が消す指定を残さない。)'
     FROM 足りない JOIN 変更 USING (n, c) WHERE (n, c) NOT IN (SELECT n, c FROM 後始末でよい)
@@ -171,7 +171,7 @@ CREATE VIEW 出す物(名前, 中身) AS SELECT 名, j FROM 読んだ
   UNION ALL SELECT '止め', (SELECT json_object('終了', 終了, '理由', 理由, '次', 次) FROM 止 ORDER BY 順 LIMIT 1) WHERE EXISTS (SELECT 1 FROM 止)
   UNION ALL SELECT '組', json_group_array(json_object('path', path, 'file', p, 'edits', json(j)) ORDER BY fi) FROM 案の組;
 -- ■ 後始末.sql
--- 同じ規則の別の指摘の案が、同じ前の文に後始末(catch か finally)を違う作りで足すので、書かなくてよい変更を、表 後始末でよい(n, c)にする。まとめ.sql/まとめた組.sql のあとに流す。表 足りない(n, c)の変更だけを見る
+-- 同じ規則の別の指摘の案が、同じ前の文に後始末(catch か finally)を違う作りで追加するので、書かなくてよい変更を、表 後始末でよい(n, c)にする。まとめ.sql/まとめた組.sql のあとに流す。表 足りない(n, c)の変更だけを見る
 -- 使う案は、重さが「直す」の指摘、同じ重さなら番号の小さい指摘
 CREATE TABLE 後候補 AS SELECT v.n, v.c, v.before AS cb, v.after AS ca, d.before AS db, d.after AS da, e.before AS eb, e.after AS ea FROM 足りない JOIN 変更 v USING (n, c) JOIN 指摘 mine ON mine.n = v.n
   JOIN 指摘 o ON o.n <> v.n AND o.規則 = mine.規則 AND o.n IN (SELECT n FROM 直す) AND o.n NOT IN (SELECT n FROM 未決) AND (o.重さ, o.n) < (mine.重さ, mine.n)
@@ -262,7 +262,7 @@ CREATE TABLE 組の上限 AS SELECT p ->> 1 AS fi, p ->> 2 AS k, name AS 名, va
 CREATE TABLE 案の上限 AS SELECT n, x, name AS 名, value AS 値 FROM 増えた上限 JOIN 案の文 ON m = p ->> 1 WHERE p ->> 0 = '案';
 INSERT OR IGNORE INTO 根拠の確かめ(e, v, project) SELECT e.value, 値, (SELECT j ->> 'project' FROM 案) FROM 案の上限, json_each(ifnull(x -> 'limit_basis', '[]')) e;
 CREATE TABLE 根拠 AS SELECT DISTINCT n, 名, 値 FROM 案の上限 WHERE 値 = CAST(x ->> 'user_value' AS TEXT) OR EXISTS (SELECT 1 FROM json_each(ifnull(x -> 'limit_basis', '[]')) e JOIN 根拠の確かめ c ON c.e = e.value AND c.v = 値 AND c.理由 IS NULL);
-INSERT INTO 行 SELECT '書き直す: ' || 所 || ')が、根拠のある値でも指定された値でもない ' || 名 || ' ' || 値 || ' を書く(直し方: 選んだ指摘の案にある値だけを書き、ほかの上限は直しの組から除く。上限を足すことが目的で値がない番号は、unresolved に理由「入力の上限の値は人が決める」で入れる)'
+INSERT INTO 行 SELECT '書き直す: ' || 所 || ')が、根拠のある値でも指定された値でもない ' || 名 || ' ' || 値 || ' を書く(直し方: 選んだ指摘の案にある値だけを書き、ほかの上限は直しの組から除く。上限を追加することが目的で値がない番号は、unresolved に理由「入力の上限の値は人が決める」で入れる)'
   FROM 書く JOIN 組の上限 USING (fi, k) WHERE NOT 穴 AND NOT EXISTS (SELECT 1 FROM 組の番号 b JOIN 根拠 r USING (n) WHERE b.fi = 書く.fi AND b.k = 書く.k AND r.名 = 組の上限.名 AND r.値 = 組の上限.値);
 -- まとめた組の前の文が、組の行の範囲にある指摘の直す前の文を含むかと、後の文が同じイベントの処理を 2 か所以上に増やさないか
 CREATE TABLE まとめ AS SELECT 書く.*, iif(a.value ->> 'status' = '書く', a.value ->> 'line', 0) AS 始, (a.value ->> 'line') + length(before) - length(replace(before, char(10), '')) AS 終 FROM 書く LEFT JOIN 当て USING (fi) LEFT JOIN json_each(出, '$.edits') a ON a.key = 書く.k WHERE json_array_length(numbers) > 1;
@@ -275,7 +275,7 @@ CREATE VIEW 当てると(fi, 頭) AS SELECT fi, '書き直す: ' || 先 || ' の
 INSERT INTO 行 SELECT 頭 || ' を JavaScript の構文として読めなくなる(直し方: 直しの組の前の文と後の文を、当てたあとの文がつながる形に書き直す)' FROM 当てると JOIN 中 USING (fi) WHERE 拡 IN ('.js', '.cjs', '.mjs') AND fi IN (SELECT fi FROM 壊れた)
   UNION ALL SELECT 頭 || ' で、' || 名 || ' の宣言が、' || 名 || ' を使う行に届かなくなる(直し方: ' || 名 || ' を try などのブロックの前で宣言し、ブロックの中では代入だけをする。使う行のすべてを、宣言と同じブロックに入れてもよい)' FROM 当てると JOIN 届かない USING (fi)
   UNION ALL SELECT 頭 || ' で、同じ呼び出し ' || substr(そろえ(文), 1, 60) || ' が try か catch の中と finally の両方にあり、2 回実行される(直し方: finally の 1 か所だけに残し、try と catch の中の同じ呼び出しを消す)' FROM 当てると JOIN 重なる呼び出し USING (fi)
-  UNION ALL SELECT 頭 || ' で、2 件以上の指摘の直しにより、同じ class の囲み ' || (x.value ->> '名') || ' が入れ子になる(直し方: 重さが「直す」の指摘、同じ重さなら番号の小さい指摘の囲みだけを書き、ほかの番号をその直しの組の numbers に足して、ほかの指摘の囲みを足す変更は書かない)'
+  UNION ALL SELECT 頭 || ' で、2 件以上の指摘の直しにより、同じ class の囲み ' || (x.value ->> '名') || ' が入れ子になる(直し方: 重さが「直す」の指摘、同じ重さなら番号の小さい指摘の囲みだけを書き、ほかの番号をその直しの組の numbers に追加して、ほかの指摘の囲みを追加する変更は書かない)'
     FROM 当てると, ファイル, json_each(中身) x WHERE 名前 = '入れ子の数' AND x.value ->> 'fi' = fi AND x.value ->> '名' IN (SELECT value FROM json_each(x.value, '$.入れ子'));
 -- 開きと閉じの数の差。タグは、コメントと、script と style の中を除いて、名前ごとに数える(中身のない要素と自分で閉じる要素は数えない)。括弧は、コメントと文字列の中を除いて数える
 CREATE TABLE 側 AS SELECT fi, タグ, 0 AS 後か, ifnull((SELECT t FROM 空にした WHERE s = 前 AND 型), 前) AS s, 拡 FROM 中 JOIN 見る種類 USING (fi) UNION ALL SELECT fi, タグ, 1, ifnull((SELECT t FROM 空にした WHERE s = 後 AND 型), 後), 拡 FROM 中 JOIN 見る種類 USING (fi);

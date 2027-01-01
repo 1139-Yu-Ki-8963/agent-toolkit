@@ -81,7 +81,7 @@ CREATE VIEW 書く字 AS SELECT k, '<section class="so-card">' || char(10)
   || '<p class="so-sub">書く先: ' || esc(v ->> 'to') || '、' || (v ->> 'imageWidth') || 'x' || (v ->> 'imageHeight') || CASE WHEN v ->> 'truncated' THEN '(ページが上限の高さを超えるので、先頭だけ)' ELSE '' END || '</p>' || char(10)
   || '<div class="shots"><figure><img alt="書く写真" src="' || 画像(道(場所, 'result', v ->> 'from')) || '"><figcaption>書く写真</figcaption></figure>' || coalesce((SELECT group_concat(s, '' ORDER BY o) FROM 足す図 g WHERE g.k = 書く.k), '') || '</div>' || char(10) || '</section>' AS s FROM 書く, 元;
 CREATE VIEW 確認の本体 AS SELECT '<h1>基準の画像の確認</h1>' || char(10) || '<p>動作: 基準の画像を' || esc(j ->> '$.action') || '。写真の集まりの識別: <span class="so-code">' || esc(j ->> '$.setId') || '</span></p>' || char(10)
-  || '<p class="so-sub">このページは見るだけで、承認はチャットで答える。</p>' || char(10) || '<div class="cards">' || char(10) || coalesce((SELECT group_concat(s, char(10) ORDER BY k) FROM 書く字), '') || char(10) || '</div>' AS body FROM 元 WHERE 確認;
+  || '<p class="so-sub">この確認のページは見るだけで、承認はチャットで答える。</p>' || char(10) || '<div class="cards">' || char(10) || coalesce((SELECT group_concat(s, char(10) ORDER BY k) FROM 書く字), '') || char(10) || '</div>' AS body FROM 元 WHERE 確認;
 
 CREATE VIEW 出力 AS SELECT json_object('題', CASE WHEN 確認 THEN '基準の画像の確認' ELSE '見た目の差のレポート' END,
   'body', CASE WHEN 確認 THEN (SELECT body FROM 確認の本体) ELSE (SELECT body FROM 結果の本体) END) AS json FROM 元;
@@ -100,7 +100,7 @@ CREATE VIEW 行(a, k, s) AS
   UNION ALL SELECT 2, k, '- ' || 番号 || ' ' || url || '(幅 ' || 幅 || 'px、' || 配色 || '): ' || 状態 || '。' || ifnull(備考, 'null') FROM 画面 WHERE 状態 NOT IN ('同じ', '差あり', '大きさが違う');
 CREATE VIEW 出す物(名前, 中身) AS SELECT '表示', json_array((SELECT group_concat(s, char(10) ORDER BY a, k) FROM 行));
 -- ■ 写真の状態.sql
--- 写真 1 件の状態と、その説明を決める。見た目の差.mjs の judge が、事実を足しながら judgeSync で動かす。事実(中身)の欄は、失敗(文の並び)、枚数、安定(全部の写真が安定したら 1)、切れた、二枚目、基準、記録、比べ
+-- 写真 1 件の状態と、その説明を決める。見た目の差.mjs の judge が、事実を追加しながら judgeSync で動かす。事実(中身)の欄は、失敗(文の並び)、枚数、安定(全部の写真が安定したら 1)、切れた、二枚目、基準、記録、比べ
 -- compare の 2 枚の画素を比べるときは、欄 画素(baseWidth、baseHeight、curWidth、curHeight、数えたあとは diffPixels と maxDiffPixels)だけを渡す。決定 は {状態}(大きさが違う、同じ、差あり)か {要る: diffPixels}
 -- 出す物の 決定 は、{要る: 次に調べる欄} か、{状態, 説明, 違い: 写真の違い(二枚目か比べ)を結果に書くときの欄の名前}。画素を比べる、ファイルを読む仕事は呼ぶ側がする
 CREATE TABLE 要る入力(名前 TEXT);
@@ -325,7 +325,7 @@ CREATE VIEW 出す物(名前, 中身) AS
   UNION ALL SELECT '形の外れ', json_object('理由', '{先} が形に合わない({最初})', '次', 'スクリプトの不具合なので、作者に伝える')
   UNION ALL SELECT '表示', json_array(json(j)) FROM 計画;
 -- ■ 比べの件数.sql
--- 比べた写真の状態の並びから、同じ、差あり、そのほかの件数と、compare-shots の終了コード(すべての写真が「同じ」なら 0、ほかは 1)を決める。見た目の差.mjs の compareAll が judgeSync で動かす。入力: 状態(写真ごとの状態の字の並び)。次の手順の名前も決めるときは、動作({字: 動作の JSON の字の書き方})を足す。動作が「比べる」なら報告、ほかは、安定しない写真があれば隠す箇所の決め、ないなら書く一覧の決め(nextStep が使う)
+-- 比べた写真の状態の並びから、同じ、差あり、そのほかの件数と、compare-shots の終了コード(すべての写真が「同じ」なら 0、ほかは 1)を決める。見た目の差.mjs の compareAll が judgeSync で動かす。入力: 状態(写真ごとの状態の字の並び)。次の手順の名前も決めるときは、動作({字: 動作の JSON の字の書き方})を追加する。動作が「比べる」なら報告、ほかは、安定しない写真があれば隠す箇所の決め、ないなら書く一覧の決め(nextStep が使う)
 CREATE TABLE 要る入力 AS SELECT '状態' AS 名前;
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT '', '', '', 0 WHERE 0;
 CREATE TABLE 数 AS SELECT count(*) AS total, count(*) FILTER (WHERE value = '同じ') AS same, count(*) FILTER (WHERE value IN ('差あり', '大きさが違う')) AS diff FROM ファイル, json_each(中身) WHERE 名前 = '状態';
@@ -382,7 +382,7 @@ CREATE TABLE 隠す AS SELECT m.key k, m.value ->> 'url' url, m.value ->> 'selec
 CREATE TABLE 外れ(a INTEGER, b INTEGER, c INTEGER, 場所 TEXT, 理由 TEXT, 直し方 TEXT);
 INSERT INTO 外れ SELECT 1, k, 0, 'answers', '安定しない画面 ' || url || ' への答えが ' || (SELECT count(*) FROM 答え a WHERE a.url = u.url) || ' 件', '1 件にする' FROM 不安定 u WHERE (SELECT count(*) FROM 答え a WHERE a.url = u.url) <> 1;
 INSERT INTO 外れ SELECT 2, k, 0, 'answers', url || ' は安定しない画面でない', '答えを消す' FROM 答え WHERE url NOT IN (SELECT url FROM 不安定);
-INSERT INTO 外れ SELECT 3, k, 0, 'masks', url || ' の答えが「はい」なのに、隠す箇所がない', '隠す要素のセレクタと根拠を足す' FROM 答え a WHERE answer = 'はい' AND NOT EXISTS(SELECT 1 FROM 隠す m WHERE m.url = a.url);
+INSERT INTO 外れ SELECT 3, k, 0, 'masks', url || ' の答えが「はい」なのに、隠す箇所がない', '隠す要素のセレクタと根拠を追加する' FROM 答え a WHERE answer = 'はい' AND NOT EXISTS(SELECT 1 FROM 隠す m WHERE m.url = a.url);
 INSERT INTO 外れ SELECT 3, k, 0, 'masks', url || ' の答えが「' || answer || '」なのに、隠す箇所がある', '隠す箇所を消す' FROM 答え a WHERE answer <> 'はい' AND EXISTS(SELECT 1 FROM 隠す m WHERE m.url = a.url);
 -- CSS の規則を壊す字を持つセレクタ。一時のテストが CSS に差し込むため
 INSERT INTO 外れ SELECT 4, k, 0, 'masks', 'セレクタ ' || s || ' が、CSS の規則を壊す文字を持つ', '要素を指す CSS のセレクタだけにする' FROM 隠す WHERE s REGEXP '[{};@\\]|/\*' OR s REGEXP '^\s|\s$';

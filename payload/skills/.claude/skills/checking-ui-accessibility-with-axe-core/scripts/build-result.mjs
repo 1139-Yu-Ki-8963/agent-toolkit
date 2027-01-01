@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: raw.json(axe-core の生の結果)を、SARIF 形の検査結果 JSON に整形し、違反と要確認の 1 件ごとに、番号(V001、R001)と識別(axeItem/v1)と指紋(fileQuote/v1)と達成基準を付けて result.json に書く
+// 目的: raw.json(axe-core の生の結果)を、SARIF 形の検査結果 JSON に整形し、違反と要確認の 1 件ごとに、番号(V001、R001)と識別(axeItem/v1)と指摘の識別コード(fileQuote/v1)と達成基準を付けて result.json に書く
 // 引数: --tmp "<一時フォルダ>"
 // 読むもの: <一時フォルダ>/inputs.json、<一時フォルダ>/raw.json、references/検査の入力.schema.json、references/axe-core の生の結果.schema.json、references/アクセシビリティの検査結果.schema.json
 // 書くもの: <一時フォルダ>/result.json

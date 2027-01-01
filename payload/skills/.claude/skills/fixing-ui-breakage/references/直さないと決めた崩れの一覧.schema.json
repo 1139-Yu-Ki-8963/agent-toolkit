@@ -56,7 +56,7 @@
           "指紋": {
             "type": "string",
             "pattern": "^[0-9a-f]{32}$",
-            "description": "一覧の指紋 uiBreakage/v1"
+            "description": "一覧の指摘の識別コード uiBreakage/v1"
           },
           "決めた日": {
             "type": "string",

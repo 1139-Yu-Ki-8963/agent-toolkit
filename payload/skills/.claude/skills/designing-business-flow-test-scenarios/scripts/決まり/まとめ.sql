@@ -112,7 +112,7 @@ CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
 CREATE TABLE 要る入力(名前 TEXT);
 INSERT INTO 要る入力 VALUES ('ファイル');
 -- ■ check-rows.sql
--- AI が分類を付けた行の表が、下書きの行を 1 つも消さず、原文を変えず、どの行も分類を持ち、分類ごとの欄を埋めていること、下書きにない行が無いことを確かめる。実行のたびに、結果を記録のファイルへ足す
+-- AI が分類を付けた行の表が、下書きの行を 1 つも消さず、原文を変えず、どの行も分類を持ち、分類ごとの欄を埋めていること、下書きにない行が無いことを確かめる。実行のたびに、結果を記録のファイルへ追加する
 -- 使い方: node ../共通/scripts/shared/書き出す.mjs 決まり/まとめ.sql/check-rows.sql --事実 places-to-headings.mjs 一時:=<一時フォルダのパス> 部分:=<部分の番号> [作業:=<作業フォルダ>]
 -- 記録のファイルは、環境変数 SKILL_ROW_CHECK_LOG のパス。ないときは <スキルのフォルダ>/.tools/行の表の確かめの記録.jsonl
 -- 行の表、下書き、資料は、決まり/まとめ.sql/行の表の材料.sql が読む。資料の行は、パスワードの字を伏せてから DB に入れる
@@ -880,7 +880,7 @@ CREATE TABLE 材 AS SELECT 中身 AS j FROM ファイル WHERE 名前 = '材料'
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
   SELECT 'スキルのファイル', 'スキルのファイル ' || (j ->> '$.スキルのファイル.道') || ' を使えない' || char(10) || ifnull((SELECT group_concat(value, char(10) ORDER BY key) FROM json_each(j, '$.スキルのファイル.lines')), ''), 'スキルを入れ直してから、もう一度実行する', 2 FROM 材
     WHERE j ->> '$.スキルのファイル.code' <> 0
-  UNION ALL SELECT '引数', '業務の名前「' || (j ->> '$.業務の名前') || '」に、フォルダの区切りが入っている', '業務の名前を 1 つだけ書いて、もう一度頼む', 2 FROM 材
+  UNION ALL SELECT '引数', '業務の名前「' || (j ->> '$.業務の名前') || '」に、フォルダの区切りがある', '業務の名前を 1 つだけ書いて、もう一度頼む', 2 FROM 材
     WHERE instr(j ->> '$.業務の名前', '/') OR instr(j ->> '$.業務の名前', '\') OR j ->> '$.業務の名前' IN ('.', '..')
   UNION ALL SELECT '入力の定義', '入力の定義 ' || (j ->> '$.定義を読めない.道') || ' を JSON として読めない(' || coalesce(nullif(j ->> '$.定義を読めない.符号', ''), j ->> '$.定義を読めない.文') || ')', 'この定義のファイルと中身を確かめてから、もう一度頼む', 2 FROM 材
     WHERE json_type(j, '$.定義を読めない') = 'object'
@@ -1070,10 +1070,10 @@ CREATE TABLE 行 AS SELECT i, v ->> '$.ファイル' AS ファイル, つなぐ(
 CREATE INDEX 行の場所 ON 行(道, n);
 CREATE TABLE 除く AS SELECT e.key AS i, e.value ->> '$.ファイル' AS ファイル, つなぐ(作業, e.value ->> '$.ファイル') AS 道, e.value ->> '$.行' AS n FROM 引, json_each(引.j, '$.流れにしない行') e WHERE 工程 = '結合';
 INSERT INTO 外れ SELECT 6, i, 0, 0, '流れにしない行 ' || ファイル || ':' || n || ': 行の表に無い行である。直し方: 行の表の行のファイルと行番号を書く' FROM 除く x WHERE NOT EXISTS (SELECT 1 FROM 行 WHERE 行.道 = x.道 AND 行.n = x.n);
-INSERT INTO 外れ SELECT 7, i, 0, 0, ファイル || ':' || n || '「' || substr(刈る(原文), 1, 30) || '」: 分類「' || 分類 || '」の行が、どの流れの出典にも、「流れにしない行」にも無い。直し方: この行が書く流れを足すか、流れにする行でなければ「流れにしない行」に理由を書く'
+INSERT INTO 外れ SELECT 7, i, 0, 0, ファイル || ':' || n || '「' || substr(刈る(原文), 1, 30) || '」: 分類「' || 分類 || '」の行が、どの流れの出典にも、「流れにしない行」にも無い。直し方: この行が書く流れを追加するか、流れにする行でなければ「流れにしない行」に理由を書く'
   FROM 行 WHERE 分類 IS NOT NULL AND NOT EXISTS (SELECT 1 FROM 出 WHERE 出.i >= 0 AND 出.道 = 行.道 AND 行.n BETWEEN 出.始 AND 出.終) AND NOT EXISTS (SELECT 1 FROM 除く x WHERE x.道 = 行.道 AND x.n = 行.n);
 -- 8 承認のノードの表で「許可」の操作は、同じ種類の流れとして流れの表にある
-INSERT INTO 外れ SELECT 8, o.key, 0, 0, '承認のノードの表で「許可」の' || o.value || '(ノード: ' || group_concat(d.v ->> '$.ノード', '、' ORDER BY d.i) || ')の流れが、流れの表に無い。直し方: この操作の流れを流れの表に足す'
+INSERT INTO 外れ SELECT 8, o.key, 0, 0, '承認のノードの表で「許可」の' || o.value || '(ノード: ' || group_concat(d.v ->> '$.ノード', '、' ORDER BY d.i) || ')の流れが、流れの表に無い。直し方: この操作の流れを流れの表に追加する'
   FROM 引, json_each('["引戻し","取止め","否認","保留","代理"]') o JOIN 配 d ON d.名 = 'ノード' AND d.v ->> ('$.' || o.value) = '許可' WHERE 工程 = '結合' AND o.value NOT IN (SELECT 種 FROM 流) GROUP BY o.key, o.value;
 -- 9 食い違いの指摘。欄 指摘 がないときは、相手の流れがこの流れを食い違いの相手に挙げるときだけ、相手の欄を使う
 INSERT INTO 外れ SELECT 9, i, 0, 0, CASE WHEN ifnull(指摘, '') <> '' AND 指摘 NOT IN (SELECT v ->> '$.key' FROM 配 WHERE 名 = '矛盾' AND v ->> '$.key' IS NOT NULL) THEN '流れ ' || n || ': 食い違いの指摘 ' || 指摘 || ' が、指摘.json の矛盾の指摘に無い'
@@ -1206,9 +1206,9 @@ CREATE TABLE 項目 AS SELECT e.key AS k, e.value ->> '$.項目' AS 名, e.value
 CREATE TABLE どれか AS SELECT e.key AS k, e.value AS 名, EXISTS (SELECT 1 FROM ファイル a, json_each(a.中身) x WHERE a.名前 = 'ある情報' AND x.value = e.value) AS ある FROM ファイル f, json_each(f.中身, '$.どれも無いとき止める項目') e WHERE f.名前 = '項目';
 INSERT INTO 外れ SELECT 4, 0, 0, 5, 'シナリオに要る情報の資料が無い(' || group_concat(文, ' / ' ORDER BY k) || ')' FROM (SELECT k, '「' || 名 || '」の資料が無い' AS 文 FROM 項目 WHERE 扱い = '止める' AND NOT ある
   UNION ALL SELECT 1e9, group_concat('「' || 名 || '」', 'と' ORDER BY k) || 'の資料が、どちらも無い' FROM どれか HAVING count(*) AND NOT max(ある)) HAVING count(*);
-CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT '入力の定義', 文, CASE 終了 WHEN 5 THEN '資料を足すか、入力の定義の「資料との対応」に指してから、もう一度頼む' ELSE '入力の定義を直してから、もう一度頼む(定義の書き方は references/入力の定義の書き方.md)' END, 終了 FROM 外れ ORDER BY 段, a, b;
+CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT '入力の定義', 文, CASE 終了 WHEN 5 THEN '資料を追加するか、入力の定義の「資料との対応」に指してから、もう一度頼む' ELSE '入力の定義を直してから、もう一度頼む(定義の書き方は references/入力の定義の書き方.md)' END, 終了 FROM 外れ ORDER BY 段, a, b;
 CREATE VIEW 出す物(名前, 中身) AS SELECT '指摘', (SELECT json_group_array(json_object('項目', 名, '場所', '入力の定義の「資料との対応」の「' || 名 || '」', 'ファイル', (SELECT 値 FROM 値 WHERE 名前 = 'ページの道'), '行', (SELECT CAST(値 AS INTEGER) FROM 値 WHERE 名前 = 'ページの行'),
-      '問題', '「' || 名 || '」を書いた資料が、業務「' || 業務 || '」に無い。', '直し方の案', '「' || 名 || '」を書いた資料を足し、入力の定義の「資料との対応」に指す。', '確かめる相手', '業務の資料を書いた人', '影響', '「' || 名 || '」を使うシナリオを作れない。') ORDER BY k) FROM 項目, 引 WHERE 扱い = '足りない箇所' AND NOT ある)
+      '問題', '「' || 名 || '」を書いた資料が、業務「' || 業務 || '」に無い。', '直し方の案', '「' || 名 || '」を書いた資料を追加し、入力の定義の「資料との対応」に指す。', '確かめる相手', '業務の資料を書いた人', '影響', '「' || 名 || '」を使うシナリオを作れない。') ORDER BY k) FROM 項目, 引 WHERE 扱い = '足りない箇所' AND NOT ある)
   UNION ALL SELECT '仮', (SELECT json_group_array(名 ORDER BY k) FROM 項目 WHERE 扱い = '仮に決めた点' AND NOT ある)
   UNION ALL SELECT '無い資料', (SELECT json_group_array(json_object('情報', v ->> '$.情報', '種類', v ->> '$.種類', 'パス', v ->> '$.パス', '値', 値) ORDER BY k, 順, g) FROM 無い値 JOIN 探 USING (k));
 -- ■ 足りない項目.sql

@@ -211,7 +211,7 @@
       },
       "limit_basis": {
         "type": "array",
-        "description": "入力の上限の値の根拠。上限を足さない指摘は 0 件",
+        "description": "入力の上限の値の根拠。上限を追加しない指摘は 0 件",
         "items": {
           "type": "object",
           "additionalProperties": false,

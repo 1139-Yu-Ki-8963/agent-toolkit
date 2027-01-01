@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: selection.mjs が、承認の記録を形の確かめ付きで読み書きし(ないときは承認 0 件、形に合わないときは Error)、欄「選んだもの」と指紋と規則を持ち、一覧の版と名前が合う最後の承認を選び、使える承認がない理由を返し、今使う承認と同じ中身の承認を重ねて追記しないことを確かめる
+// 目的: selection.mjs が、承認の記録を形の確かめ付きで読み書きし(ないときは承認 0 件、形に合わないときは Error)、欄「選んだもの」と指摘の識別コードと規則を持ち、一覧の版と名前が合う最後の承認を選び、使える承認がない理由を返し、今使う承認と同じ中身の承認を重ねて追記しないことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の selection.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -66,7 +66,7 @@ test('指紋と規則を持たない件がある承認は、形に合うが選�
     fs.writeFileSync(f, JSON.stringify({ 承認: [old] }));
     const sel = readSelection(f);
     assert.equal(pickApproval(sel, V1, '指摘の一覧.json'), null);
-    assert.ok(unusedReason(sel, V1, '指摘の一覧.json', f).includes('指紋と規則の番号を持たない'));
+    assert.ok(unusedReason(sel, V1, '指摘の一覧.json', f).includes('識別コードと規則の番号を持たない'));
   }
 });
 

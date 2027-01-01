@@ -1181,7 +1181,7 @@ CREATE TABLE 計 AS SELECT max(c) AS c, (SELECT group_concat(名, '、' ORDER BY
 INSERT INTO 出 SELECT 0, 0, 0, 0, '呼び出しの誤りか読むファイルがない: ' || 訳 FROM 計 WHERE c = 2;
 INSERT INTO 出 SELECT 12, 0, x.key, 0, x.value FROM a, json_each(j, '$."知らせ"') x;
 INSERT INTO 出 SELECT 12, 1, min(i), k, '呼び名の役割: ' || 呼 || ': ' || ifnull((SELECT group_concat(value ->> '$[0]', '、' ORDER BY key) FROM json_each(役)), '') FROM 呼役 WHERE json_array_length(役) >= 2 OR 役 ->> '$[0][0]' IS NOT 呼 GROUP BY 呼;
-INSERT INTO 出 SELECT 12, 2 + d.value, i, k * 100 + n, CASE d.value WHEN 0 THEN '当たる利用者のいない呼び名の行: ' || 件 || ': ' || 役 ELSE '保留にする理由: ' || 件 || ': 呼び名の対応が無い。info/利用者の呼び名.json の欄「対応」に足す行: { "呼び名": ' || json_quote(役) || ', "役割": "<利用者のファイルの役割の名前>" }' END FROM 欠役, json_each('[0,1]') d;
+INSERT INTO 出 SELECT 12, 2 + d.value, i, k * 100 + n, CASE d.value WHEN 0 THEN '当たる利用者のいない呼び名の行: ' || 件 || ': ' || 役 ELSE '保留にする理由: ' || 件 || ': 呼び名の対応が無い。info/利用者の呼び名.json の欄「対応」に追加する行: { "呼び名": ' || json_quote(役) || ', "役割": "<利用者のファイルの役割の名前>" }' END FROM 欠役, json_each('[0,1]') d;
 INSERT INTO 出 SELECT 12, 4, x.key, 0, '利用者の呼び名.json の形の外れ: ' || x.value FROM a, json_each(j, '$."呼び名の誤り"') x;
 -- 工程がないときは、準備の検査を 1 つも出さずに、呼び出しの誤りだけを出す
 CREATE TABLE 工程なし AS SELECT '呼び出しの誤り: 決まり/まとめ.sql/準備の検査.sql 準備の工程:=<工程>' AS 文 FROM a WHERE s IS NULL;

@@ -1,5 +1,5 @@
 {
-  "title": "元の結果の指紋の形",
+  "title": "元の結果のハッシュ値の形",
   "description": "決まり/まとめ.sql/前提の確かめ.sql が一時フォルダに書く、元の結果の JSON と HTML の sha256",
   "type": "object",
   "additionalProperties": false,

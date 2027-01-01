@@ -15,7 +15,7 @@ description: DESIGN.md の色、角の丸み、余白、文字の大きさの値
   - lint の設定は、プロジェクトの `.design-md-lint/` の下に専用で書き、プロジェクトにある lint の設定と package.json の scripts は、そのまま残す。
   - npm のコマンドの終了コードが 0 でなく、出力に `E403`、`ECONNREFUSED`、`ENOTFOUND`、`ETIMEDOUT`、`EAI_AGAIN` のどれかがあるときの「ユーザーが次にすること」は、「ユーザーが、registry.npmjs.org につながるかを確かめ、サンドボックスの通信の許可に registry.npmjs.org を追加してから、もう一度実行する」とする。
   - npm のコマンドの出力に `EPERM` があるときの「ユーザーが次にすること」は、「ユーザーが、npm のキャッシュのフォルダの所有者を自分のユーザーに直してから、もう一度実行する」とする。
-  - 指摘の指紋が要るときは、`../共通/scripts/fingerprint.mjs` で作る。
+  - 指摘の識別コードが要るときは、`../共通/scripts/fingerprint.mjs` で作る。
   - `<hook の登録のファイル>` は、step 2-2 で決まる `<プロジェクトのフォルダ>/.claude/settings.json` を指す。
   - `<検出結果>` は、step 2-3 で決まる `<一時フォルダのパス>/検出結果.json` を指す。
   - `<lint の計画>` は、step 2-3 で決まる `<一時フォルダのパス>/lintの計画.json` を指す。

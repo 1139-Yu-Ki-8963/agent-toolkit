@@ -86,7 +86,7 @@ two([J, selection(J, { extra: { fix: [{ number: 2 }] } })], 1);
   // 番号 2 と、番号 3 の指紋の組は、どちらの値も一覧にあるが、別の指摘を指す
   const id = identitiesOf(JSON.parse(fs.readFileSync(J, "utf8"))).find((x) => x.number === 3);
   const r = call([J, selection(J, { extra: { fix: [{ ...id, number: 2 }] } })]);
-  if (r.status === 1 && r.stderr.includes("/fix/0: 番号 2 の指紋と規則が、一覧の指摘 2 と合わない(同じ指紋と規則の指摘: 3)")) { pass++; console.log("成功: 番号と指紋が食い違う承認は、使わずに終了コード 1"); } else { fail++; console.log(`失敗: 番号と指紋が食い違う承認(終了コード ${r.status}、${r.stderr})`); }
+  if (r.status === 1 && r.stderr.includes("/fix/0: 番号 2 の識別コードと規則が、一覧の指摘 2 と合わない(識別コードと規則が同じ指摘: 3)")) { pass++; console.log("成功: 番号と指紋が食い違う承認は、使わずに終了コード 1"); } else { fail++; console.log(`失敗: 番号と指紋が食い違う承認(終了コード ${r.status}、${r.stderr})`); }
   // 選んだ指摘が 0 件の返事は、3 つのファイルを書く前に、理由と次にすることの 2 行だけを出して止まる
   const FILES = ["選んだ指摘.json", "直す前の文.json", "選んだ指摘の中身.json"].map((x) => path.join(D, x));
   FILES.forEach((f) => fs.rmSync(f, { force: true }));

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: choice-answer.mjs が、画面に埋めた関数で作った答えの文から、画面が集めた選択と同じ選択を作ることを、前の選択がないときと、前の選択を引き継いで初めの選択が初めの案と違うときで確かめ、変えた項目がない答えの文が、版と確かめの印だけを持つことと、読めない文で AnswerError になることを確かめる
+// 目的: choice-answer.mjs が、画面に埋めた関数で作った答えの文から、画面が集めた選択と同じ選択を作ることを、前の選択がないときと、前の選択を引き継いで初めの選択が初めの案と違うときで確かめ、変えた項目がない答えの文が、版と「確かめの印」だけを持つことと、読めない文で AnswerError になることを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の choice-answer.mjs、build-choices.mjs、choices.mjs、../共通/assets/skill-output-theme.js(build-choices.mjs 経由)
 // 書くもの: なし

@@ -281,7 +281,7 @@ body{background:var(--so-bg);color:var(--so-fg);overflow-wrap:anywhere}
 .mark.off>button{color:var(--so-sub)}
 .mark svg{width:76px;height:76px;fill:none;stroke:var(--so-surface);stroke-width:1.5}
 .mark svg circle:first-child{fill:var(--so-accent);stroke:var(--so-accent);stroke-width:2}
-.mark svg text{fill:var(--so-surface);stroke:none;font-family:var(--so-mono);font-size:var(--so-text-caption);font-weight:var(--so-weight-h2);letter-spacing:1px}
+.mark svg text{fill:var(--so-surface);stroke-width:0;font-family:var(--so-mono);font-size:var(--so-text-caption);font-weight:var(--so-weight-h2);letter-spacing:1px}
 .mark.off svg{stroke:var(--so-sub)}
 .mark.off svg circle{stroke:var(--so-line);stroke-dasharray:4 4}
 .mark.off svg circle:first-child{fill:var(--so-surface);stroke:var(--so-line);stroke-dasharray:5 5}
@@ -345,6 +345,70 @@ body{background:var(--so-bg);color:var(--so-fg);overflow-wrap:anywhere}
 .scripts td:first-child{white-space:nowrap}
 .scripts th:last-child{white-space:nowrap}
 }
+</style><style>/* 色、書体、文字の大きさ、余白、角の丸みは、共通の CSS(skill-output.css)の変数で書く。
+   共通の CSS を持たないページ(スキルと規約の一覧)でも崩れないよう、var() の 2 つ目の値に、明るい表示の値を書く。 */
+.sv-root { background: var(--so-bg, #eef0f3); color: var(--so-fg, #1f2328); font-family: var(--so-font, "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif); font-size: var(--so-text-menu, 14px); line-height: var(--so-leading-body, 1.7); border: 1px solid var(--so-line, #9aa1ab); border-radius: var(--so-radius-md, 10px); overflow: hidden; }
+.sv-root *, .sv-root *::before, .sv-root *::after { box-sizing: border-box; }
+.sv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--so-space-sm, 8px) var(--so-space-md, 12px); padding: var(--so-space-sm, 8px) var(--so-space-lg, 16px); background: var(--so-surface, #ffffff); border-bottom: 1px solid var(--so-line, #9aa1ab); color: var(--so-sub, #5b6470); font-size: var(--so-text-caption, 13px); line-height: var(--so-leading-code, 1.5); }
+.sv-kicon { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 var(--so-space-xs, 4px); border-radius: var(--so-radius-sm, 6px); background: var(--so-th, #f0f2f5); color: var(--so-accent, #1f4e8c); font-family: var(--so-mono, ui-monospace, Menlo, monospace); font-size: var(--so-text-caption, 13px); font-weight: var(--so-weight-h2, 700); }
+.sv-fname { font-family: var(--so-mono, ui-monospace, Menlo, monospace); color: var(--so-fg, #1f2328); word-break: break-all; }
+.sv-tag { padding: 0 var(--so-space-sm, 8px); border: 1px solid var(--so-line, #9aa1ab); border-radius: var(--so-radius-full, 999px); background: var(--so-surface, #ffffff); font-size: var(--so-text-caption, 13px); }
+.sv-extra, .sv-note { color: var(--so-sub, #5b6470); font-size: var(--so-text-caption, 13px); }
+.sv-note { margin-left: auto; }
+.sv-toggle { display: inline-flex; margin-left: auto; gap: 0; }
+.sv-note + .sv-toggle { margin-left: var(--so-space-sm, 8px); }
+.sv-toggle button { min-height: 36px; padding: 0 var(--so-space-lg, 16px); border: 1px solid var(--so-line, #9aa1ab); background: var(--so-surface, #ffffff); color: var(--so-fg, #1f2328); font: inherit; font-size: var(--so-text-caption, 13px); cursor: pointer; }
+.sv-toggle button:first-child { border-radius: var(--so-radius-sm, 6px) 0 0 var(--so-radius-sm, 6px); }
+.sv-toggle button:last-child { border-radius: 0 var(--so-radius-sm, 6px) var(--so-radius-sm, 6px) 0; border-left: 0; }
+.sv-toggle button[aria-pressed="true"] { background: var(--so-accent, #1f4e8c); border-color: var(--so-accent, #1f4e8c); color: var(--so-on-accent, #ffffff); }
+.sv-toggle button:focus-visible { outline: 2px solid var(--so-accent, #1f4e8c); outline-offset: 2px; }
+.sv-body { width: 100%; max-width: 860px; margin: 0 auto; padding: var(--so-space-lg, 16px); }
+.sv-pane[hidden] { display: none; }
+.sv-doc { background: var(--so-surface, #ffffff); border: 1px solid var(--so-line, #9aa1ab); border-radius: var(--so-radius-md, 10px); padding: var(--so-space-xl, 20px) var(--so-space-2xl, 24px); font-size: var(--so-text-menu, 14px); line-height: var(--so-leading-body, 1.7); }
+.sv-doc h1 { font-size: var(--so-text-h1, 24px); line-height: var(--so-leading-h1, 1.4); margin: 0 0 var(--so-space-md, 12px); }
+.sv-doc h2 { font-size: var(--so-text-h2, 19px); line-height: var(--so-leading-h2, 1.4); margin: var(--so-space-2xl, 24px) 0 var(--so-space-md, 12px); padding-bottom: var(--so-space-sm, 8px); border-bottom: 1px solid var(--so-line, #9aa1ab); }
+.sv-doc h3 { font-size: var(--so-text-h3, 16px); line-height: var(--so-leading-h3, 1.5); margin: var(--so-space-xl, 20px) 0 var(--so-space-sm, 8px); }
+.sv-doc h4 { font-size: var(--so-text-menu, 14px); margin: var(--so-space-lg, 16px) 0 var(--so-space-sm, 8px); }
+.sv-doc p { margin: var(--so-space-sm, 8px) 0; }
+.sv-doc ul, .sv-doc ol { margin: var(--so-space-sm, 8px) 0; padding-left: var(--so-space-2xl, 24px); }
+.sv-doc hr { border: 0; border-top: 1px solid var(--so-line, #9aa1ab); margin: var(--so-space-lg, 16px) 0; }
+.sv-doc code, .sv-jcard code { font-family: var(--so-mono, ui-monospace, Menlo, monospace); font-size: var(--so-text-code, 13px); background: var(--so-th, #f0f2f5); padding: var(--so-space-2xs, 2px) var(--so-space-xs, 4px); border-radius: var(--so-radius-sm, 6px); }
+.sv-code { margin: var(--so-space-md, 12px) 0; padding: var(--so-space-md, 12px) var(--so-space-lg, 16px); background: var(--so-th, #f0f2f5); border: 1px solid var(--so-line, #9aa1ab); border-radius: var(--so-radius-sm, 6px); overflow-x: auto; font-family: var(--so-mono, ui-monospace, Menlo, monospace); font-size: var(--so-text-code, 13px); line-height: var(--so-leading-caption, 1.6); white-space: pre; }
+.sv-code code { background: none; padding: 0; }
+.sv-tablewrap { overflow-x: auto; margin: var(--so-space-md, 12px) 0; }
+.sv-doc table, .sv-jtable table { border-collapse: collapse; width: 100%; font-size: var(--so-text-caption, 13px); line-height: var(--so-leading-caption, 1.6); }
+.sv-doc th, .sv-doc td, .sv-jtable th, .sv-jtable td { border: 1px solid var(--so-line, #9aa1ab); padding: var(--so-space-xs, 4px) var(--so-space-sm, 8px); text-align: left; vertical-align: top; }
+.sv-doc th, .sv-jtable th { background: var(--so-th, #f0f2f5); font-weight: var(--so-weight-h2, 700); }
+.sv-jtable th, .sv-jtable td { min-width: 6em; }
+.sv-front { margin: 0 0 var(--so-space-lg, 16px); }
+.sv-front th { width: 140px; }
+.sv-raw { margin: 0; padding: var(--so-space-lg, 16px); background: var(--so-surface, #ffffff); border: 1px solid var(--so-line, #9aa1ab); border-radius: var(--so-radius-md, 10px); overflow-x: auto; font-family: var(--so-mono, ui-monospace, Menlo, monospace); font-size: var(--so-text-code, 13px); line-height: var(--so-leading-caption, 1.6); white-space: pre; }
+.sv-jcard { background: var(--so-surface, #ffffff); border: 1px solid var(--so-line, #9aa1ab); border-radius: var(--so-radius-md, 10px); padding: var(--so-space-md, 12px) var(--so-space-lg, 16px); margin-bottom: var(--so-space-md, 12px); }
+.sv-jcard .sv-jcard { margin: var(--so-space-md, 12px) 0 0; background: var(--so-surface, #ffffff); }
+.sv-jhead { display: flex; align-items: baseline; gap: var(--so-space-md, 12px); margin-bottom: var(--so-space-sm, 8px); }
+.sv-k { color: var(--so-accent, #1f4e8c); font-family: var(--so-mono, ui-monospace, Menlo, monospace); font-size: var(--so-text-code, 13px); font-weight: var(--so-weight-h2, 700); }
+.sv-count { color: var(--so-sub, #5b6470); font-size: var(--so-text-caption, 13px); }
+.sv-kv { display: flex; gap: var(--so-space-lg, 16px); padding: var(--so-space-2xs, 2px) 0; }
+.sv-kv .sv-k { min-width: 120px; flex: none; }
+.sv-v { word-break: break-word; }
+.sv-none { color: var(--so-sub, #5b6470); }
+.sv-chips { display: flex; flex-wrap: wrap; gap: var(--so-space-sm, 8px); }
+.sv-chip { padding: 0 var(--so-space-md, 12px); border: 1px solid var(--so-line, #9aa1ab); border-radius: var(--so-radius-full, 999px); background: var(--so-th, #f0f2f5); font-size: var(--so-text-caption, 13px); }
+.sv-tree { list-style: none; margin: 0; padding: var(--so-space-lg, 16px); background: var(--so-surface, #ffffff); border: 1px solid var(--so-line, #9aa1ab); border-radius: var(--so-radius-md, 10px); font-family: var(--so-mono, ui-monospace, Menlo, monospace); font-size: var(--so-text-code, 13px); line-height: var(--so-leading-body, 1.7); }
+.sv-node { display: flex; align-items: center; gap: var(--so-space-sm, 8px); }
+.sv-ico { display: inline-flex; width: 16px; justify-content: center; color: var(--so-sub, #5b6470); }
+.sv-dir { color: var(--so-accent, #1f4e8c); font-weight: var(--so-weight-h2, 700); }
+.sv-secret { padding: 0 var(--so-space-sm, 8px); border-radius: var(--so-radius-full, 999px); background: var(--so-warn-bg, #fff4e0); color: var(--so-warn, #8a5300); font-family: var(--so-font, "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif); font-size: var(--so-text-caption, 13px); line-height: var(--so-leading-caption, 1.6); }
+.sv-lines { background: var(--so-surface, #ffffff); border: 1px solid var(--so-line, #9aa1ab); border-radius: var(--so-radius-md, 10px); padding: var(--so-space-md, 12px) 0; overflow-x: auto; font-family: var(--so-mono, ui-monospace, Menlo, monospace); font-size: var(--so-text-code, 13px); line-height: var(--so-leading-body, 1.7); }
+.sv-line { display: flex; white-space: pre; }
+.sv-ln { flex: none; width: 48px; padding-right: var(--so-space-md, 12px); text-align: right; color: var(--so-sub, #5b6470); user-select: none; }
+.sv-lt { padding-right: var(--so-space-lg, 16px); }
+.sv-k-chat { background: var(--so-bg, #eef0f3); }
+.sv-chat { max-width: 860px; margin: 0 auto; padding: var(--so-space-xl, 20px) var(--so-space-lg, 16px); }
+.sv-msg { display: flex; gap: var(--so-space-md, 12px); align-items: flex-start; }
+.sv-ai { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: var(--so-radius-full, 999px); background: var(--so-accent, #1f4e8c); color: var(--so-on-accent, #ffffff); font-size: var(--so-text-caption, 13px); font-weight: var(--so-weight-h2, 700); }
+.sv-bubble { min-width: 0; flex: 1; background: var(--so-surface, #ffffff); color: var(--so-fg, #1f2328); border: 1px solid var(--so-line, #9aa1ab); border-radius: var(--so-radius-md, 10px); padding: var(--so-space-lg, 16px) var(--so-space-xl, 20px); }
+.sv-frame { display: block; width: 100%; height: 520px; border: 0; background: var(--so-surface, #ffffff); }
 </style><script>/* 明るい表示と暗い表示の切り替えのボタン。skill-output.css の写しと一緒に、出力の HTML の <head> の中に写す。手で直さない */
 (() => {
   const root = document.documentElement;
@@ -375,7 +439,7 @@ body{background:var(--so-bg);color:var(--so-fg);overflow-wrap:anywhere}
 <p>なし</p>
 </section>
 <section class="chapter"><h2>2. 出力の例</h2>
-<p>なし</p>
+<div class="cards"><div class="so-card" data-so-keep><span class="so-tag kind">チャット</span><span class="fname">指摘の一覧.txt</span><p>指摘の一覧</p><button type="button" class="so-btn" data-sample="0">見本を見る</button></div></div>
 </section>
 <section class="chapter"><h2>3. 事前に必要なもの</h2>
 <p>なし</p>
@@ -393,6 +457,259 @@ body{background:var(--so-bg);color:var(--so-fg);overflow-wrap:anywhere}
 <p>なし</p>
 </section>
 </div></main>
+<div id="modal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="mhead"><span class="fname" id="mt"></span><button type="button" class="so-btn" id="mx">閉じる</button></div><div id="mb"></div></div></div>
+<script type="application/json" id="smpdata">[{"rel":"指摘の一覧.txt","kind":"chat","text":"## 指摘の一覧\n| ファイル:行 | 根拠 | 引用 | 違反の内容 | 直し方の案 |\n|---|---|---|---|---|\n| docs/申請の手順.md:5 | text-writing-rule.md 文には主語を書く | 保存の前に内容を確かめる。 | 誰が確かめるのかが分からない | 担当者は、保存の前に内容を確かめる。 |\n| docs/申請の手順.md:12 | text-writing-rule.md 抽象的な言葉の代わりに、何をどうするかを書く | 適切に確かめる | 何を、どう確かめるのかが分からない | 名前の欄が空でないことを確かめる |\n指摘の一覧は、直すスキルに渡してください。\n"}]</script>
+<script>(function (g) {
+  'use strict';
+  var KIND_LABEL = { md: 'ファイル md', json: 'ファイル JSON', folder: 'フォルダ', chat: 'チャット', text: 'ファイル', html: 'ファイル' };
+  var KIND_ICON = { md: 'M', json: '{}', folder: '▸', chat: '●', text: '≡', html: '<>' };
+  var TOGGLE = { md: 1, json: 1, folder: 1 };
+
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function detect(text) {
+    var t = String(text == null ? '' : text);
+    var s = t.trim();
+    if (s.charAt(0) === '{' || s.charAt(0) === '[') {
+      try { JSON.parse(s); return 'json'; } catch (e) { /* JSON ではない */ }
+    }
+    if (/^.*(├──|└──)/m.test(t)) return 'folder';
+    if (/^#{1,6}\s/m.test(t) || /^\s*\|?\s*:?-{3,}:?\s*\|/m.test(t)) return 'md';
+    return 'text';
+  }
+
+  // ---- md ----
+  function inline(raw) {
+    var s = esc(raw);
+    var codes = [];
+    s = s.replace(/`([^`]+)`/g, function (m, c) { codes.push(c); return '\u0000' + (codes.length - 1) + '\u0000'; });
+    s = s.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/\u0000(\d+)\u0000/g, function (m, i) { return '<code>' + codes[+i] + '</code>'; });
+    return s;
+  }
+
+  function splitRow(line) {
+    var t = line.trim();
+    if (t.charAt(0) === '|') t = t.slice(1);
+    if (t.charAt(t.length - 1) === '|' && t.charAt(t.length - 2) !== '\\') t = t.slice(0, -1);
+    return t.split(/(?<!\\)\|/).map(function (c) { return c.trim().replace(/\\\|/g, '|'); });
+  }
+  function isSep(line) { return /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/.test(line) && line.indexOf('-') >= 0; }
+
+  function mdToHtml(text) {
+    var lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+    var out = [];
+    var i = 0;
+    if (lines[0] && lines[0].trim() === '---') {
+      var j = 1;
+      while (j < lines.length && lines[j].trim() !== '---') j++;
+      if (j < lines.length) {
+        var rows = [];
+        for (var k = 1; k < j; k++) {
+          var m = /^([^:\s][^:]*):\s*(.*)$/.exec(lines[k]);
+          if (m) rows.push('<tr><th>' + inline(m[1]) + '</th><td>' + inline(m[2]) + '</td></tr>');
+        }
+        out.push('<table class="sv-front"><tbody>' + rows.join('') + '</tbody></table>');
+        i = j + 1;
+      }
+    }
+    var para = [];
+    function flush() {
+      if (para.length) { out.push('<p>' + para.map(inline).join('<br>') + '</p>'); para = []; }
+    }
+    var stack = [];
+    function closeLists(to) {
+      while (stack.length > to) out.push('</li></' + stack.pop().tag + '>');
+    }
+    for (; i < lines.length; i++) {
+      var line = lines[i];
+      var fence = /^\s*```/.exec(line);
+      if (fence) {
+        flush(); closeLists(0);
+        var buf = [];
+        i++;
+        while (i < lines.length && !/^\s*```/.test(lines[i])) { buf.push(lines[i]); i++; }
+        out.push('<pre class="sv-code"><code>' + esc(buf.join('\n')) + '</code></pre>');
+        continue;
+      }
+      if (/^\s*$/.test(line)) { flush(); closeLists(0); continue; }
+      var h = /^(#{1,4})\s+(.*)$/.exec(line);
+      if (h) { flush(); closeLists(0); out.push('<h' + h[1].length + '>' + inline(h[2]) + '</h' + h[1].length + '>'); continue; }
+      if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { flush(); closeLists(0); out.push('<hr>'); continue; }
+      if (line.trim().charAt(0) === '|' && i + 1 < lines.length && isSep(lines[i + 1])) {
+        flush(); closeLists(0);
+        var head = splitRow(line);
+        var body = [];
+        i += 2;
+        while (i < lines.length && lines[i].trim().charAt(0) === '|') { body.push(splitRow(lines[i])); i++; }
+        i--;
+        out.push('<div class="sv-tablewrap"><table><thead><tr>' + head.map(function (c) { return '<th>' + inline(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+          body.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + inline(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>');
+        continue;
+      }
+      var li = /^(\s*)([-*]|\d+\.)\s+(.*)$/.exec(line);
+      if (li) {
+        flush();
+        var indent = li[1].replace(/\t/g, '    ').length;
+        var tag = /\d/.test(li[2]) ? 'ol' : 'ul';
+        while (stack.length && stack[stack.length - 1].indent > indent) out.push('</li></' + stack.pop().tag + '>');
+        if (stack.length && stack[stack.length - 1].indent === indent && stack[stack.length - 1].tag !== tag) {
+          out.push('</li></' + stack.pop().tag + '>');
+        }
+        if (stack.length && stack[stack.length - 1].indent === indent) {
+          out.push('</li><li>');
+        } else {
+          stack.push({ indent: indent, tag: tag });
+          out.push('<' + tag + '><li>');
+        }
+        out.push(inline(li[3]));
+        continue;
+      }
+      closeLists(0);
+      para.push(line.trim());
+    }
+    flush(); closeLists(0);
+    return out.join('');
+  }
+
+  // ---- json ----
+  function isScalar(v) { return v === null || typeof v !== 'object'; }
+  function cell(v) {
+    if (v === null || v === undefined) return '<span class="sv-none">なし</span>';
+    if (typeof v === 'object') return '<code>' + esc(JSON.stringify(v)) + '</code>';
+    return esc(v);
+  }
+  function jsonValue(v, level) {
+    if (isScalar(v)) return '<div class="sv-kv"><span class="sv-v">' + cell(v) + '</span></div>';
+    if (Array.isArray(v)) {
+      if (v.length && v.every(function (x) { return x && typeof x === 'object' && !Array.isArray(x); })) {
+        var cols = [];
+        v.forEach(function (o) { Object.keys(o).forEach(function (k) { if (cols.indexOf(k) < 0) cols.push(k); }); });
+        return '<div class="sv-tablewrap sv-jtable"><table><thead><tr>' + cols.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+          v.map(function (o) { return '<tr>' + cols.map(function (c) { return '<td>' + (Object.prototype.hasOwnProperty.call(o, c) ? cell(o[c]) : '<span class="sv-none">なし</span>') + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+      }
+      if (v.every(isScalar)) {
+        return '<div class="sv-chips">' + v.map(function (x) { return '<span class="sv-chip">' + cell(x) + '</span>'; }).join('') + '</div>';
+      }
+      return '<pre class="sv-code"><code>' + esc(JSON.stringify(v, null, 2)) + '</code></pre>';
+    }
+    if (level >= 4) return '<pre class="sv-code"><code>' + esc(JSON.stringify(v, null, 2)) + '</code></pre>';
+    return jsonObject(v, level);
+  }
+  function headCount(v) {
+    return Array.isArray(v) ? '<span class="sv-count">' + v.length + ' 件</span>' : '';
+  }
+  function jsonObject(o, level) {
+    var keys = Object.keys(o);
+    var scalars = keys.filter(function (k) { return isScalar(o[k]); });
+    var html = '';
+    if (scalars.length) {
+      html += '<div class="sv-jcard sv-l' + level + '"><div class="sv-kvs">' + scalars.map(function (k) {
+        return '<div class="sv-kv"><span class="sv-k">' + esc(k) + '</span><span class="sv-v">' + cell(o[k]) + '</span></div>';
+      }).join('') + '</div></div>';
+    }
+    keys.forEach(function (k) {
+      if (isScalar(o[k])) return;
+      var nextLevel = Array.isArray(o[k]) ? level : level + 1;
+      html += '<div class="sv-jcard sv-l' + level + '"><div class="sv-jhead"><span class="sv-k">' + esc(k) + '</span>' + headCount(o[k]) + '</div>' + jsonValue(o[k], nextLevel) + '</div>';
+    });
+    return html;
+  }
+  function jsonToHtml(text) {
+    var v;
+    try { v = JSON.parse(text); } catch (e) { return '<pre class="sv-code"><code>' + esc(text) + '</code></pre>'; }
+    if (isScalar(v)) return '<div class="sv-jcard sv-l1">' + jsonValue(v, 1) + '</div>';
+    if (Array.isArray(v)) return '<div class="sv-jcard sv-l1"><div class="sv-jhead"><span class="sv-k">(最上位)</span>' + headCount(v) + '</div>' + jsonValue(v, 1) + '</div>';
+    return jsonObject(v, 1);
+  }
+
+  // ---- folder ----
+  function folderParse(text) {
+    var items = [];
+    String(text).replace(/\r\n?/g, '\n').split('\n').forEach(function (line) {
+      if (!line.trim()) return;
+      var prefix = /^[│├└─\s ]*/.exec(line)[0];
+      var name = line.slice(prefix.length).trim();
+      if (!name) return;
+      items.push({ depth: Math.floor(prefix.length / 4), name: name, dir: /\/$/.test(name), secret: /\.env$/.test(name) });
+    });
+    return items;
+  }
+  function folderToHtml(text) {
+    var items = folderParse(text);
+    return '<ul class="sv-tree">' + items.map(function (it) {
+      return '<li class="sv-node" style="padding-left:calc(var(--so-space-xl, 20px) * ' + it.depth + ')"><span class="sv-ico ' + (it.dir ? 'sv-dir' : 'sv-file') + '">' + (it.dir ? '▸' : '·') + '</span><span class="sv-name">' + esc(it.name) + '</span>' +
+        (it.secret ? '<span class="sv-secret">秘密の値</span>' : '') + '</li>';
+    }).join('') + '</ul>';
+  }
+  function folderCounts(text) {
+    var items = folderParse(text);
+    var d = items.filter(function (x) { return x.dir; }).length;
+    return { dirs: d, files: items.length - d };
+  }
+
+  // ---- text ----
+  function textToHtml(text) {
+    var lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+    return '<div class="sv-lines">' + lines.map(function (l, i) {
+      return '<div class="sv-line"><span class="sv-ln">' + (i + 1) + '</span><span class="sv-lt">' + esc(l) + '</span></div>';
+    }).join('') + '</div>';
+  }
+
+  function bar(kind, name, note, extra, toggle) {
+    return '<div class="sv-bar"><span class="sv-kicon">' + esc(KIND_ICON[kind]) + '</span>' +
+      '<span class="sv-fname">' + esc(name || '') + '</span>' +
+      '<span class="sv-tag">' + esc(KIND_LABEL[kind]) + '</span>' +
+      (extra ? '<span class="sv-extra">' + esc(extra) + '</span>' : '') +
+      (note ? '<span class="sv-note">' + esc(note) + '</span>' : '') +
+      (toggle ? '<span class="sv-toggle"><button type="button" data-sv="view" aria-pressed="true">整えた表示</button><button type="button" data-sv="raw" aria-pressed="false">元の文字</button></span>' : '') +
+      '</div>';
+  }
+
+  function toHtml(data) {
+    data = data || {};
+    var text = data.text == null ? '' : String(data.text);
+    var kind = data.kind || detect(text);
+    if (!KIND_LABEL[kind]) kind = detect(text);
+    var extra = '';
+    var body;
+    if (kind === 'html') {
+      body = '<iframe class="sv-frame" sandbox="allow-scripts" srcdoc="' + esc(text) + '"></iframe>';
+    } else if (kind === 'chat') {
+      body = '<div class="sv-chat"><div class="sv-msg"><span class="sv-ai">AI</span><div class="sv-bubble sv-doc">' + mdToHtml(text) + '</div></div></div>';
+    } else if (kind === 'text') {
+      extra = 'md、JSON、フォルダの木のどれでもないので、文字のまま出します';
+      body = '<div class="sv-body">' + textToHtml(text) + '</div>';
+    } else {
+      var view = kind === 'md' ? '<div class="sv-doc">' + mdToHtml(text) + '</div>' : kind === 'json' ? jsonToHtml(text) : folderToHtml(text);
+      if (kind === 'folder') { var c = folderCounts(text); extra = 'フォルダ ' + c.dirs + '、ファイル ' + c.files; }
+      body = '<div class="sv-body"><div class="sv-pane" data-pane="view">' + view + '</div><div class="sv-pane" data-pane="raw" hidden><pre class="sv-raw">' + esc(text) + '</pre></div></div>';
+    }
+    return '<div class="sv-root sv-k-' + kind + '">' + bar(kind, data.name, data.note, extra, !!TOGGLE[kind]) + body + '</div>';
+  }
+
+  function render(el, data) {
+    el.innerHTML = toHtml(data);
+    var root = el.querySelector('.sv-root');
+    if (!root) return;
+    var buttons = root.querySelectorAll('.sv-toggle button');
+    Array.prototype.forEach.call(buttons, function (b) {
+      b.addEventListener('click', function () {
+        var want = b.getAttribute('data-sv');
+        Array.prototype.forEach.call(buttons, function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
+        Array.prototype.forEach.call(root.querySelectorAll('.sv-pane'), function (p) {
+          if (p.getAttribute('data-pane') === want) p.removeAttribute('hidden'); else p.setAttribute('hidden', '');
+        });
+      });
+    });
+  }
+
+  g.SampleViewer = { detect: detect, toHtml: toHtml, render: render };
+})(typeof window !== 'undefined' ? window : this);
+</script>
 <script>(function () {
   'use strict';
   var marks = document.querySelectorAll('.mark>button');

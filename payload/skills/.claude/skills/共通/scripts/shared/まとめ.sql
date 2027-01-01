@@ -17,7 +17,7 @@ CREATE TABLE 引用の件 AS SELECT 件.*, (SELECT e.value FROM json_each(件.o)
   (SELECT e.value FROM json_each(件.o) e WHERE CAST(e.key AS TEXT) = 件.n欄 AND e.type IN ('integer', 'real') AND 整数か(e.value)) AS n,
   (SELECT e.value FROM json_each(件.o) e WHERE CAST(e.key AS TEXT) = 件.q欄 AND e.type = 'text') AS q FROM 件 WHERE 種類 = '引用';
 CREATE TABLE 外れ(li INTEGER, i INTEGER, 場所 TEXT, 理由 TEXT, 直し方 TEXT);
-INSERT INTO 外れ SELECT li, -1, 配列, 'つながりの一覧 /つながり/' || li || ' が指す配列がない', '配列の場所を直すか、JSON に配列を足す' FROM つ WHERE json_type(配列の中身) IS NOT 'array';
+INSERT INTO 外れ SELECT li, -1, 配列, 'つながりの一覧 /つながり/' || li || ' が指す配列がない', '配列の場所を直すか、JSON に配列を追加する' FROM つ WHERE json_type(配列の中身) IS NOT 'array';
 -- 番号。1 件につき、初めに当たる 1 つだけを出す
 INSERT INTO 外れ SELECT li, i, 配列 || '/' || i || '/' || 欄の道(欄), 理由, 直し方 FROM (
   SELECT b.*, CASE
@@ -28,10 +28,10 @@ INSERT INTO 外れ SELECT li, i, 配列 || '/' || i || '/' || 欄の道(欄), �
     WHEN (SELECT 中身 IS NULL OR 中身 = 'null' FROM 先の中身 p WHERE p.li = b.li) THEN '先のファイル ' || 先 || ' がないか、JSON として読めない'
     WHEN NOT EXISTS (SELECT 1 FROM 先の値 v WHERE v.li = b.li AND v.値 = b.値) THEN '値 ' || 値 || ' が ' || 先 || ' の ' || 先の欄 || ' にない' END AS 理由,
   CASE
-    WHEN 値 IS NULL THEN '欄を足すか値を直す'
+    WHEN 値 IS NULL THEN '欄を追加するか値を直す'
     WHEN 形式 = 'text' AND 全文(基準内(先)) IS NULL THEN '基準フォルダにファイルを置くか、つながりの一覧のパスを直す'
     WHEN 形式 = 'text' THEN '値を ' || 先 || ' にある番号に直す'
-    WHEN ifnull(先の欄, '') = '' THEN '先の欄を足す'
+    WHEN ifnull(先の欄, '') = '' THEN '先の欄を追加する'
     WHEN (SELECT 中身 IS NULL OR 中身 = 'null' FROM 先の中身 p WHERE p.li = b.li) THEN 'ファイルを置くか、JSON の書き方を直す'
     ELSE '値を先の値に直す' END AS 直し方
   FROM 番号の件 b) WHERE 理由 IS NOT NULL;
@@ -577,14 +577,14 @@ SELECT 順, iif(場所 = '', '/', 場所), 中,
   EXISTS(SELECT 1 FROM json_each(中) k, json_each(iif(k.type = 'array', k.value, json_array(k.value))) t WHERE k.key = 'type' AND k.type IN ('text', 'array') AND t.type = 'text' AND t.value = 'string')
 FROM 節;
 CREATE VIEW 不備(順, 番, 行) AS
-SELECT 順, 1, 場所 || ': 形のファイルの ' || 場所 || ' が閉じていない。直し方: additionalProperties: false を足す' FROM 見る
+SELECT 順, 1, 場所 || ': 形のファイルの ' || 場所 || ' が閉じていない。直し方: additionalProperties: false を追加する' FROM 見る
   WHERE 型が物 AND NOT EXISTS(SELECT 1 FROM json_each(中) k WHERE k.key = 'additionalProperties' AND k.type = 'false')
 UNION ALL
 SELECT 順, 2, 場所 || ': 形のファイルの ' || 場所 || ' に必須がない。直し方: required に必須の欄の名前を並べる' FROM 見る
   WHERE 型が物 AND EXISTS(SELECT 1 FROM json_each(中) k WHERE k.key = 'properties' AND (k.type IN ('object', 'array', 'true') OR (k.type = 'text' AND k.value <> '') OR (k.type IN ('integer', 'real') AND k.value <> 0)))
     AND NOT EXISTS(SELECT 1 FROM json_each(中) k WHERE k.key = 'required' AND k.type = 'array')
 UNION ALL
-SELECT 順, 3, 場所 || ': 形のファイルの ' || 場所 || ' が空の文字列を許す。直し方: minLength: 1 か enum か pattern か const を足す' FROM 見る
+SELECT 順, 3, 場所 || ': 形のファイルの ' || 場所 || ' が空の文字列を許す。直し方: minLength: 1 か enum か pattern か const を追加する' FROM 見る
   WHERE 型が字 AND NOT EXISTS(SELECT 1 FROM json_each(中) k WHERE (k.key = 'minLength' AND k.type IN ('integer', 'real') AND k.value >= 1)
     OR (k.key = 'enum' AND k.type = 'array') OR (k.key = 'pattern' AND k.type = 'text') OR k.key = 'const');
 -- 材料が {読めない: 形を組むときの誤りの文} のときは、runShape の行(文)と終了コードも出す
@@ -617,14 +617,14 @@ SELECT x.key, x.value ->> '$."語"', x.value ->> '$."道"', iif(x.value ->> '$."
   x.value ->> '$."欠け"', x.value ->> '$."余分"', x.value -> '$."型"', x.value ->> '$."値"', x.value ->> '$."限"', x.value ->> '$."正規"', x.value ->> '$."文"'
 FROM 材料, json_each(j, '$."原"') x;
 CREATE VIEW 原の行(順, 行) AS SELECT 順, CASE 語
-  WHEN 'required' THEN 道 || '/' || 欠け || ': 必須の欄がない。直し方: 欄を足す'
+  WHEN 'required' THEN 道 || '/' || 欠け || ': 必須の欄がない。直し方: 欄を追加する'
   WHEN 'additionalProperties' THEN 道 || '/' || 余分 || ': 形にない欄がある。直し方: 欄を消す(欄の名前が形と合うかも確かめる)'
   WHEN 'type' THEN 場所 || ': 値の型が ' || (SELECT group_concat(ifnull(t.value, ''), ' か ' ORDER BY t.key) FROM json_each(型) t) || ' でない。直し方: 値を直す'
   WHEN 'enum' THEN 場所 || ': 値が ' || 値 || ' のどれでもない。直し方: 値を直す'
   WHEN 'const' THEN 場所 || ': 値が ' || 値 || ' でない。直し方: 値を直す'
   WHEN 'minLength' THEN 場所 || ': 文字列が ' || 限 || ' 文字未満。直し方: 値を直す(空にしない)'
   WHEN 'pattern' THEN 場所 || iif(正規 = '\S', ': 値が空。直し方: 値を直す(空にしない)', ': 値が正規表現 ' || 正規 || ' に合わない。直し方: 値を直す')
-  WHEN 'minItems' THEN 場所 || ': 配列の要素が ' || 限 || ' 件未満。直し方: 要素を足す'
+  WHEN 'minItems' THEN 場所 || ': 配列の要素が ' || 限 || ' 件未満。直し方: 要素を追加する'
   ELSE 場所 || ': ' || 文 || '。直し方: 値を直す' END
 FROM 原;
 -- 材料が {読めない: {道, 誤り, 種, 案内, 終了}} のときは、読めない入力の文も出す。種(何のファイルか)があれば runShape と runLinks の行(文)と終了コード、なければ judgeSync の問題の行(入力)

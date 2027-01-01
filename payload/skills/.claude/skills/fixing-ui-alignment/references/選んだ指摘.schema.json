@@ -79,7 +79,7 @@
           "fingerprint": {
             "type": "string",
             "pattern": "^[0-9a-f]{64}$",
-            "description": "一覧の指紋 uiAlignment/v1"
+            "description": "一覧の指摘の識別コード uiAlignment/v1"
           },
           "name": {
             "type": "string",

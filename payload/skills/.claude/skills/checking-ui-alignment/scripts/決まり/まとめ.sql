@@ -78,7 +78,7 @@ CREATE VIEW 出す物 AS
   UNION ALL SELECT '表示', (SELECT json_group_array(番号 ORDER BY 番号) FROM 見つけた) WHERE NOT EXISTS(SELECT 1 FROM やめる)
   UNION ALL SELECT '書けない', json_object('理由', '{先} を書けない。', '次', '理由の行が指すファイルかフォルダを読み書きできるかを確かめてから、もう一度依頼する');
 -- ■ render-report.sql
--- 整列のレポート。入力は {list: 整列の指摘の一覧, version, listPlace, photos: 番号→[{幅, data}], skipped: 指紋→直さない理由, stale}
+-- 整列のレポート。入力は {list: 整列の指摘の一覧, version, listPlace, photos: 番号→[{幅, data}], skipped: 指摘の識別コード→直さない理由, stale}
 CREATE TABLE r AS SELECT e.key AS i, e.value AS v, json_extract(e.value,'$.properties') AS p, json_extract(e.value,'$.locations[0].physicalLocation') AS at FROM 入力, json_each(j,'$.list.runs[0].results') e;
 CREATE TABLE P AS SELECT json_extract(j,'$.list.runs[0].properties') AS p, json_extract(j,'$.list.runs[0].properties.回')>0 AS again FROM 入力;
 CREATE VIEW 状態名(o, s) AS VALUES (1,'なくなった'),(2,'変わらない'),(3,'変わった'),(4,'新しく出た');
@@ -319,7 +319,7 @@ CREATE VIEW 出す物(名前, 中身) AS SELECT '止める',
   json_object('終了', 4, '番号', json((SELECT json_group_array(番号 ORDER BY 番号) FROM 違い)));
 -- ■ 当たらなくなった記録.sql
 -- 今回の計測で見つからなくなった「直さない」の記録を決める。write-outputs.mjs の staleRecords が画面ごとに流す
--- 入力(中身): 材料={開けない: 開けなかった部品の数, 画面: 画面のパス, 記録: 直さないと決めたずれの一覧の記録の配列, 今回: 今回の候補の指紋の配列}
+-- 入力(中身): 材料={開けない: 開けなかった部品の数, 画面: 画面のパス, 記録: 直さないと決めたずれの一覧の記録の配列, 今回: 今回の候補の指摘の識別コードの配列}
 -- 出す物: 位置=見つからなくなった記録の位置の配列。開けなかった部品がある画面では、見つからない理由が決まらないので 0 件
 -- 2 つ以上の step が使う理由: 引数の違い
 CREATE TABLE 要る入力 AS SELECT '材料' AS 名前;

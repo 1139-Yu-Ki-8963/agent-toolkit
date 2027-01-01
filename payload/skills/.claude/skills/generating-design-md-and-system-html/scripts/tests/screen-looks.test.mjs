@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 決定の記録が項目「画面に出た部品の見た目」を持つとき、見本の画面の部品の使いみちが、決めた見た目の 10 の欄で描かれ、印が「決めた(画面で測った): <部品の使いみち>」になり、独自のタグの部品も使いみちの見本の部品に当てはめて描かれ、DESIGN.md の Components の規則に見た目の値が入り、確かめが取り違えを見つけることと、項目を持たない決定の記録は今までのとおり動くことを確かめる
+// 目的: 決定の記録が項目「画面に出た部品の見た目」を持つとき、見本の画面の部品の使いみちが、決めた見た目の 10 の欄で描かれ、ラベルが「決めた(画面で測った): <部品の使いみち>」になり、独自のタグの部品も使いみちの見本の部品に当てはめて描かれ、DESIGN.md の Components の規則に見た目の値が入り、確かめが取り違えを見つけることと、項目を持たない決定の記録は今までのとおり動くことを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の build-html.mjs、決まり/まとめ.sql/check-html.sql、find-inputs.mjs、build-html.mjs、decision-record.mjs、make-sample.mjs、sample/決定の記録.json
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -93,7 +93,7 @@ test('DESIGN.md の Components の規則に見た目の値が入り、デザイ�
   assert.deepEqual(checkHtml(html, dir), []);
   assert.match(html, /data-screen-measured/);
   const bad = html.replace('#0b6e4f;color:#ffffff', '#0b6e50;color:#ffffff');
-  assert.match(checkHtml(bad, dir).join('\n'), /画面に出た見た目の決定の見た目が、見本の画面の CSS に決定の値のまま入っていない/);
+  assert.match(checkHtml(bad, dir).join('\n'), /画面に出た見た目の決定の見た目が、見本の画面の CSS に決定の値のまま書かれていない/);
   const wrongMark = html.replace('決めた(画面で測った): ボタン&lt;', '決めた(画面で測った): ボタンX&lt;');
   assert.notEqual(wrongMark, html);
   assert.match(checkHtml(wrongMark, dir).join('\n'), /「決めた\(画面で測った\)」のラベル「決めた\(画面で測った\): ボタンX」が、画面に出た見た目の決定と合わない/);

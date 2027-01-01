@@ -421,7 +421,7 @@ CREATE VIEW 外れ(順, 理由, 直し方) AS
 -- 順 8 からは、呼び出しの誤りでなく中止なので、終了コードは 1
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT NULL, 理由, ifnull(直し方, 'step 2-2 で作った一時フォルダのパスを --temp に渡して、もう一度実行する。'), iif(順 < 8, 2, 1) FROM 外れ ORDER BY 順;
 -- ■ 当たらなくなった記録.sql
--- 直さないと決めた記録のうち、今の回で当たらず、場所がなくなった物を決める。入力「記録」は [{指, 本, 引, 見}](指は指紋、本はファイルの全文で読めないときは null、引は引用、見は今回突き合わせたファイルなら真)、入力「候補」は今の回の指紋に当たらなかった指紋の配列。指、本、引は、NUL と片方だけのサロゲートを変えずに比べるため、UTF-16 の 1 単位ごとに「,」と 16 進 4 桁にした字(本と引は、空白をそろえたあと)。出す物は、当たらなくなった記録の位置の配列。list-sarif.mjs の goneRecords が渡して流す
+-- 直さないと決めた記録のうち、今の回で当たらず、場所がなくなった物を決める。入力「記録」は [{指, 本, 引, 見}](指は指摘の識別コード、本はファイルの全文で読めないときは null、引は引用、見は今回突き合わせたファイルなら真)、入力「候補」は今の回の識別コードに当たらなかった識別コードの配列。指、本、引は、NUL と片方だけのサロゲートを変えずに比べるため、UTF-16 の 1 単位ごとに「,」と 16 進 4 桁にした字(本と引は、空白をそろえたあと)。出す物は、当たらなくなった記録の位置の配列。list-sarif.mjs の goneRecords が渡して流す
 CREATE TABLE 要る入力(名前 TEXT);
 INSERT INTO 要る入力 VALUES('記録'), ('候補');
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT '', '', '', 0 WHERE 0;
@@ -465,13 +465,13 @@ CREATE VIEW 出す物(名前, 中身) AS
     WHERE NOT (u.種 = 'anyOf' AND EXISTS (SELECT 1 FROM 残 AS x WHERE x.種 <> 'anyOf' AND substr(x.形, 1, length(u.形) + 1) = u.形 || '/' AND substr(x.場, 1, length(u.場)) = u.場)));
 -- ■ 承認を選ぶ.sql
 -- 直す指摘の選択.json の承認のうち、今の一覧に使える承認と、使える承認がないときの理由の 1 行を決める。入力「記録」は 直す指摘の選択.json の中身 {承認: […]}、入力「今」は {版: 今の一覧の版, 名前: 今の一覧の名前, 道: 記録のパス}。list-sarif.mjs の pickApproval と unusedReason が渡して流す
--- 出す物「承認」は、スクリプトが書き(欄「選んだもの」を持ち)、すべての件が指紋と規則を持ち、一覧の版と名前が今の一覧と合う承認のうち、最後の 1 件(ないときは null)。出す物「理由」は、承認が 0 件のときは null
+-- 出す物「承認」は、スクリプトが書き(欄「選んだもの」を持ち)、すべての件が指摘の識別コードと規則を持ち、一覧の版と名前が今の一覧と合う承認のうち、最後の 1 件(ないときは null)。出す物「理由」は、承認が 0 件のときは null
 -- 入力「外れ」(任意)は、選んだ承認か、書く前の承認を まとめ.sql/指摘の識別の確かめ.sql で確かめた行 [{理由, 終了}]。出す物「分け」は {使う: 選んだ承認を使う, 止め: 外れがあるときの止める文, 理由: 承認を使わないときに出す 1 行}。終了 1 の外れがある承認は、別の指摘を指すので使わない。make-fix-request.mjs が list-sarif.mjs の judgeApproval で流す
 -- 2 つ以上の step が使う理由: 引数の違い
 CREATE TABLE 要る入力(名前 TEXT);
 INSERT INTO 要る入力 VALUES('記録'), ('今');
 CREATE TABLE 今 AS SELECT 中身 ->> '$.版' AS 版, 中身 ->> '$.名前' AS 名前, 中身 ->> '$.道' AS 道 FROM ファイル WHERE 名前 = '今';
--- 指紋と規則を持たない件がある承認は、前の形とする
+-- 指摘の識別コードと規則を持たない件がある承認は、前の形とする
 CREATE TABLE 承認 AS SELECT e.key AS 順, e.value AS j, json_type(e.value, '$.選んだもの') IS NOT NULL AS 書いた,
   NOT EXISTS (SELECT 1 FROM json_each(e.value) a, json_each(a.value) x WHERE a.key IN ('fix', 'skip') AND (json_type(x.value, '$.fingerprint') IS NULL OR json_type(x.value, '$.ruleId') IS NULL)) AS 識別,
   ifnull(e.value ->> '$.一覧の版' = 今.版 AND e.value ->> '$.一覧' = 今.名前, 0) AS 同じ FROM ファイル f, json_each(f.中身, '$.承認') e, 今 WHERE f.名前 = '記録';
@@ -479,11 +479,11 @@ CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT NULL, NULL, NULL
 CREATE TABLE 外れ AS SELECT e.key AS 順, e.value ->> '$.理由' AS 理由, e.value ->> '$.終了' AS 終了 FROM ファイル f, json_each(f.中身) e WHERE f.名前 = '外れ';
 -- 今の一覧への承認のうち、最も新しいものの理由を出す
 CREATE VIEW 使わない理由(文) AS SELECT iif(NOT EXISTS (SELECT 1 FROM 承認), NULL, '前の承認は使わない: ' || 道 || ' の承認は、' || CASE (SELECT 書いた FROM 承認 WHERE 同じ ORDER BY 順 DESC LIMIT 1)
-    WHEN 0 THEN '前の HTML が保存した形で、欄「選んだもの」がない' WHEN 1 THEN '前の形で、直す指摘と直さない指摘の、指紋と規則の番号を持たない' ELSE '一覧の名前か一覧の版が、今の一覧 ' || 名前 || '(版 ' || substr(版, 1, 12) || ')と合わない' END || '。') FROM 今;
+    WHEN 0 THEN '前の HTML が保存した形で、欄「選んだもの」がない' WHEN 1 THEN '前の形で、直す指摘と直さない指摘の、識別コードと規則の番号を持たない' ELSE '一覧の名前か一覧の版が、今の一覧 ' || 名前 || '(版 ' || substr(版, 1, 12) || ')と合わない' END || '。') FROM 今;
 CREATE VIEW 出す物(名前, 中身) AS
   SELECT '分け', json_object('使う', json(iif(EXISTS (SELECT 1 FROM 承認 WHERE 書いた AND 識別 AND 同じ) AND NOT EXISTS (SELECT 1 FROM 外れ WHERE 終了 = 1), 'true', 'false')),
     '止め', iif(EXISTS (SELECT 1 FROM 外れ), '承認 ' || 道 || ' が一覧の確かめに合わない(' || (SELECT group_concat(理由, ' / ' ORDER BY 順) FROM 外れ WHERE 順 < 3) || ')。', NULL),
-    '理由', iif(EXISTS (SELECT 1 FROM 外れ WHERE 終了 = 1), '前の承認は使わない: ' || 道 || ' の承認は、番号と、指紋か規則が、今の一覧 ' || 名前 || ' の同じ指摘を指さない。',
+    '理由', iif(EXISTS (SELECT 1 FROM 外れ WHERE 終了 = 1), '前の承認は使わない: ' || 道 || ' の承認は、番号と、指摘の識別コードか規則が、今の一覧 ' || 名前 || ' の同じ指摘を指さない。',
       (SELECT 文 FROM 使わない理由))) FROM 今
   UNION ALL SELECT '承認', ifnull((SELECT j FROM 承認 WHERE 書いた AND 識別 AND 同じ ORDER BY 順 DESC LIMIT 1), 'null')
   UNION ALL SELECT '理由', iif(文 IS NULL, 'null', json_quote(文)) FROM 使わない理由;
@@ -493,7 +493,7 @@ CREATE VIEW 出す物(名前, 中身) AS
 CREATE TABLE 要る入力(名前 TEXT);
 INSERT INTO 要る入力 VALUES('件'), ('一覧');
 CREATE TABLE 先 AS SELECT e.key AS 順, e.value ->> '$.number' AS number, e.value ->> '$.fingerprint' AS fingerprint, e.value ->> '$.ruleId' AS ruleId, e.value ->> '$.need' AS need, ifnull(e.value ->> '$.options', 0) AS options FROM ファイル, json_each(中身) e WHERE 名前 = '一覧';
--- 直した行(配列 fixed_numbers)の、番号だけの前の形の件は、指紋と規則を持たないので確かめずに通す。外れの文の位置 i は、残った件を 0 から数える
+-- 直した行(配列 fixed_numbers)の、番号だけの前の形の件は、指摘の識別コードと規則を持たないので確かめずに通す。外れの文の位置 i は、残った件を 0 から数える
 CREATE TABLE 件 AS SELECT a.id AS 組, a.key AS 配列, iif(a.key = 'fixed_numbers', row_number() OVER (PARTITION BY a.id ORDER BY e.key) - 1, e.key) AS i, e.value AS j, e.value ->> '$.number' AS number, e.value ->> '$.fingerprint' AS fingerprint, e.value ->> '$.ruleId' AS ruleId FROM ファイル f, json_each(f.中身) a, json_each(a.value) e WHERE f.名前 = '件' AND (a.key <> 'fixed_numbers' OR e.type = 'object');
 CREATE TABLE 同じ指摘 AS SELECT 組, i, group_concat(先.number, '、' ORDER BY 先.順) AS 番号, max(先.number = 件.number) AS 合う FROM 件 LEFT JOIN 先 USING (fingerprint, ruleId) GROUP BY 組, i;
 -- 欄ごとの値が先にあるかは、NUL より前の字で調べて、その字を出す(SQL の字は NUL の後ろを理由の文につなげないので、切らないと文が途中で終わる)。指す指摘が同じかは、上の表で全部の字を比べる
@@ -505,9 +505,9 @@ CREATE VIEW 欄 AS SELECT 組, 配列, i, 順, 名, 値, CASE 名 WHEN 'number' 
 -- 同じ番号の指摘が 2 件以上あるときは、後ろの 1 件を見る
 CREATE VIEW 直す AS SELECT 件.組, 件.i, 件.number, json_type(j, '$.value') IS NOT NULL AS 値あり, j ->> '$.plan' AS plan, 先.need, 先.options FROM 件 JOIN 先 ON 先.順 = (SELECT max(順) FROM 先 WHERE number = 件.number) WHERE 配列 = 'fix';
 CREATE VIEW 外れ(段, 組, 順, i, 文, 終了) AS
-  SELECT 1, 組, 順, i, '/' || 配列 || '/' || i || '/' || 名 || ': ' || iif(値 IS NULL, '欄がないか、文字列でも数でもない。直し方: 欄を足すか値を直す', '値 ' || 値 || ' が 指摘の識別.json の /指摘/*/' || 名 || ' にない。直し方: 値を先の値に直す'), 1 FROM 欄 WHERE ある IS NOT 1
+  SELECT 1, 組, 順, i, '/' || 配列 || '/' || i || '/' || 名 || ': ' || iif(値 IS NULL, '欄がないか、文字列でも数でもない。直し方: 欄を追加するか値を直す', '値 ' || 値 || ' が 指摘の識別.json の /指摘/*/' || 名 || ' にない。直し方: 値を先の値に直す'), 1 FROM 欄 WHERE ある IS NOT 1
   -- 同じ指紋と規則の指摘が 2 件以上あるときも、その中に番号が同じ指摘がなければ、別の指摘を指さないように、外れとする
-  UNION ALL SELECT 2, 組, 0, i, '/' || 配列 || '/' || i || ': 番号 ' || number || ' の指紋と規則が、一覧の指摘 ' || number || ' と合わない(同じ指紋と規則の指摘: ' || ifnull(番号, 'なし') || ')。直し方: 番号を選び直す', 1 FROM 件 JOIN 同じ指摘 USING (組, i) WHERE 合う IS NOT 1
+  UNION ALL SELECT 2, 組, 0, i, '/' || 配列 || '/' || i || ': 番号 ' || number || ' の識別コードと規則が、一覧の指摘 ' || number || ' と合わない(識別コードと規則が同じ指摘: ' || ifnull(番号, 'なし') || ')。直し方: 番号を選び直す', 1 FROM 件 JOIN 同じ指摘 USING (組, i) WHERE 合う IS NOT 1
   UNION ALL SELECT 3, 0, i, 1, iif(need = '手', '/fix/' || i || ': 指摘 ' || number || ' は、値の決まらない箇所を手で直す指摘なので、直す指摘にできない。直し方: fix から除く',
       '/fix/' || i || '/value: 指摘 ' || number || iif(need = '値', ' は値が要るのに value がない。直し方: 値を指定する', ' は値が要らないのに value がある。直し方: value を除く')), 2
     FROM 直す WHERE need = '手' OR (need = '値' AND NOT 値あり) OR (need IS NULL AND 値あり)
@@ -582,7 +582,7 @@ CREATE VIEW 判定 AS SELECT 順, CASE
     ELSE '残す' END AS 値 FROM 指摘 f;
 CREATE VIEW 出す物(名前, 中身) AS SELECT '結果', (SELECT json_group_array(値 ORDER BY 順) FROM 判定);
 -- ■ 指示文を作る.sql
--- step 6-2: 照合の束ごとにレビュアー 2 人分の指示文を、references/照合の委任.md の空欄を埋めて作る。使い方は SKILL.md の step 6-2
+-- step 6-2: 突き合わせの束ごとにレビュアー 2 人分の指示文を、references/照合の委任.md の空欄を埋めて作る。使い方は SKILL.md の step 6-2
 -- 途中の値は、同じ計算をくり返さないように表にする(入力を入れたあとに、この決まりが流れる)
 CREATE TABLE 要る入力(名前 TEXT);
 CREATE TABLE 値v AS SELECT (SELECT 値 FROM 値 WHERE 名前 = '一時') AS 一時, (SELECT 値 FROM 値 WHERE 名前 = '手引') AS 手引;
@@ -921,7 +921,7 @@ CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
     FROM 事 WHERE 問い = '確定した入力' AND j ->> '$.外れの数' > 0;
 CREATE VIEW 出す物(名前, 中身) AS SELECT '使う', json_object('画面', json(iif(j ->> '$.画面の型' = 'array', 'true', 'false')), '照合した画面のファイル', json(iif(j ->> '$.照合した画面のファイルの型' = 'array', 'true', 'false'))) FROM 事;
 -- ■ 突き合わせの分類.sql
--- compare-findings.mjs の、直さない記録との照合と、なくなった指摘の理由。止めない。入力「材料」は {今: [{規則, 記録の規則}], 消えた: [{規則, 記録の規則, 規則の並び, 番号, 画面, url, ファイル}], 規則の一覧, 突き合わせたURL, 突き合わせたファイル, 直した番号}。記録の規則は指紋が同じ記録の規則の一覧(ないときは null)、ファイルは場所がないときに null。出す物の「今」は照合の並び、「消えた」は {照合, 規則が消えた, 範囲の外, 直した記録にある} の並びで、入力と同じ順。NUL と片方だけのサロゲートは、呼ぶ側が別の字に替えて渡す
+-- compare-findings.mjs の、直さない記録との照合と、なくなった指摘の理由。止めない。入力「材料」は {今: [{規則, 記録の規則}], 消えた: [{規則, 記録の規則, 規則の並び, 番号, 画面, url, ファイル}], 規則の一覧, 突き合わせたURL, 突き合わせたファイル, 直した番号}。記録の規則は指摘の識別コードが同じ記録の規則の一覧(ないときは null)、ファイルは場所がないときに null。出す物の「今」は照合の並び、「消えた」は {照合, 規則が消えた, 範囲の外, 直した記録にある} の並びで、入力と同じ順。NUL と片方だけのサロゲートは、呼ぶ側が別の字に替えて渡す
 CREATE TABLE 要る入力(名前 TEXT);
 INSERT INTO 要る入力 VALUES('材料');
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT '', '', '', 0 WHERE 0;
@@ -942,7 +942,7 @@ CREATE VIEW 出す物(名前, 中身) AS
   SELECT '今', (SELECT json_group_array(値 ORDER BY 順) FROM 照合 WHERE 組 = '今')
   UNION ALL SELECT '消えた', (SELECT json_group_array(json_object('照合', 照合.値, '規則が消えた', 規則が消えた, '範囲の外', 範囲の外, '直した記録にある', 直した記録にある) ORDER BY 印.順) FROM 印 JOIN 照合 ON 照合.組 = '消えた' AND 照合.順 = 印.順);
 -- ■ 突き合わせの止め.sql
--- compare-findings.mjs の止まる条件と、理由と次にすることの文。入力「材料」は {種, …}。種ごとの欄は、引数 {一時, 余り(2 つ目からの引数の数)}、直した行の読み取り {道, 誤り}、直した行の形 {道, 外れ}、直した行のつながり {道, 前, 外れ}、前の回の形 {道, code, 行}、記録 {誤り}、指紋 {誤り}、前の回の番号 {回: [{道, 読めた, 誤り, 最大}]}。前の回の番号は止めず、出す物「数える」に、番号を数える回の位置を返す(読めない一覧は数えない)。問題の 理由 は「理由: 」、直し方 は「ユーザーが次にすること: 」のあとの文で、終了 は終了コード。NUL と片方だけのサロゲートは、呼ぶ側が別の字に替えて渡し、戻す
+-- compare-findings.mjs の止まる条件と、理由と次にすることの文。入力「材料」は {種, …}。種ごとの欄は、引数 {一時, 余り(2 つ目からの引数の数)}、直した行の読み取り {道, 誤り}、直した行の形 {道, 外れ}、直した行のつながり {道, 前, 外れ}、前の回の形 {道, code, 行}、記録 {誤り}、指摘の識別コード {誤り}、前の回の番号 {回: [{道, 読めた, 誤り, 最大}]}。前の回の番号は止めず、出す物「数える」に、番号を数える回の位置を返す(読めない一覧は数えない)。問題の 理由 は「理由: 」、直し方 は「ユーザーが次にすること: 」のあとの文で、終了 は終了コード。NUL と片方だけのサロゲートは、呼ぶ側が別の字に替えて渡し、戻す
 CREATE TABLE 要る入力(名前 TEXT);
 INSERT INTO 要る入力 VALUES('材料');
 CREATE TABLE 材 AS SELECT 中身 ->> '$.種' AS 種, 中身 ->> '$.道' AS 道, 中身 ->> '$.前' AS 前, 中身 ->> '$.誤り' AS 誤り, 中身 ->> '$.一時' AS 一時, 中身 ->> '$.余り' AS 余り, 中身 ->> '$.code' AS code FROM ファイル WHERE 名前 = '材料';
@@ -959,7 +959,7 @@ CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
   UNION ALL SELECT 種, '前の回の一覧 ' || 道 || ' が指摘の一覧の形に合わない(' || ifnull((SELECT group_concat(文, ' / ' ORDER BY 順) FROM 行 WHERE 順 < 3), '') || ')。', '前の回の一覧のファイルを確かめ、このスキルの前の版が書いた一覧なら、最初の突き合わせからやり直す。', iif(code = 2, 2, 1)
     FROM 材 WHERE 種 = '前の回の形' AND code <> 0
   UNION ALL SELECT 種, 誤り || '。', '直さないと決めた箇所の一覧.json が前の版の形(配列)なら、消してから、もう一度実行する。', 1 FROM 材 WHERE 種 = '記録'
-  UNION ALL SELECT 種, '指紋の突き合わせが止まった(' || 誤り || ')。', '前の回の一覧と直さないと決めた箇所の一覧を確かめてから、もう一度実行する。', 1 FROM 材 WHERE 種 = '指紋';
+  UNION ALL SELECT 種, '指摘の識別コードの突き合わせが止まった(' || 誤り || ')。', '前の回の一覧と直さないと決めた箇所の一覧を確かめてから、もう一度実行する。', 1 FROM 材 WHERE 種 = '指紋';
 CREATE VIEW 出す物(名前, 中身) AS
   SELECT '数える', (SELECT json_group_array(e.key) FROM ファイル f, json_each(f.中身, '$.回') e WHERE f.名前 = '材料' AND e.value ->> '$.読めた') FROM 材 WHERE 種 = '前の回の番号';
 -- ■ 節の組の確かめ.sql

@@ -308,7 +308,7 @@ CREATE VIEW 結果 AS SELECT x.key AS k, x.value ->> '$.status' AS status, x.val
 INSERT INTO 外れ SELECT CASE WHEN t.status IS NULL THEN w.u || ': 群「[準備] 画面のパス」に、テスト「' || w.u || ' を開ける」がない' ELSE w.u || ': テスト「' || w.u || ' を開ける」が ' || t.status || '(アプリがこのパスで開けない)' END
   FROM 欲しい w LEFT JOIN (SELECT 末, status, min(k) FROM 結果 GROUP BY 末) t ON t.末 = w.u || ' を開ける' WHERE t.status IS NOT 'passed' ORDER BY w.o;
 -- ■ pins.sql
--- pins: 版が固定の形で、lockfile と同じで、.npmrc が 2 つの設定を持つ。node_modules が、環境に既に入っている node_modules へのリンクのときは、
+-- pins: 版が固定の形で、lockfile と同じで、.npmrc が 2 つの設定を持つ。node_modules が、環境に既にある node_modules へのリンクのときは、
 -- package-lock.json がなくてもよく、リンク先の node_modules/<名前>/package.json の版が、package.json の版と同じかを見る(package-lock.json があるときは、それとも比べる)
 -- 先に: まとめ.sql/前.sql
 -- 後に: まとめ.sql/後.sql

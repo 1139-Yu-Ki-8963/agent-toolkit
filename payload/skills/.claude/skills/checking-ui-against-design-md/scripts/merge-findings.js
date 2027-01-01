@@ -623,7 +623,7 @@ function wrapperPlan(c, root, cache) {
     const more = (key) => (counts.get(key) ?? 0) - (base.get(key) ?? 0);
     // 開くタグと閉じるタグの数が合わない案は、囲む直しにならない。
     if (["div", "section", "article"].some((tag) => more("開く " + tag) !== more("閉じる " + tag))) return null;
-    // 中身のない要素を足す案は、囲む直しではないので、まとめるとその要素が消える。
+    // 中身のない要素を追加する案は、囲む直しではないので、まとめるとその要素が消える。
     if (more("空の囲み") > 0) return null;
     // クラスを書いた順によらず同じ鍵にするため、並べ替える。
     const spacing = [...counts.keys()].filter((key) => key.startsWith("class ") && !classes.has(key.slice(6)) && more(key) > 0).map((key) => key + " " + more(key)).sort().join(",");

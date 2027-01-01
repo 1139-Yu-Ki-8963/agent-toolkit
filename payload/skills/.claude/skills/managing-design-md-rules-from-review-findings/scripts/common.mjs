@@ -284,7 +284,7 @@ function screenFiles(projectDir) {
 
 function fromLint(projectDir) {
   const checker = path.join(projectDir, '.design-md-lint', 'check-file.mjs');
-  if (!fs.existsSync(checker)) throw new StopError(2, `${checker} がない。lint の仕組みが入っていない`, 'スキル setting-up-design-md-lint-hook を流してから、もう一度実行する');
+  if (!fs.existsSync(checker)) throw new StopError(2, `${checker} がない。lint の仕組みがない`, 'スキル setting-up-design-md-lint-hook を流してから、もう一度実行する');
   const findings = [];
   const raw = [];
   for (const rel of screenFiles(projectDir)) {

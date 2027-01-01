@@ -1,6 +1,6 @@
 {
   "title": "検査の記録の一覧の形",
-  "description": "要素の 1 つが、検査が spec.db に書いた回 1 つの記録。step 3-1 が「読んだ件数」を、step 3-3 が「検査の結果」を、表 run の列 reading_config(JSON)に書き、step 3-3 が「指摘の記録」を、表 finding_record に 1 件 1 行で書く。どちらの step も、書いたあとの spec.db の中身の指紋を、列 reading_config の「書いた中身の指紋」に書く。読むスクリプトは、2 つの表から読んだ値をこの形にそろえて確かめる。次の回が、前の回の指摘と比べるために読む。",
+  "description": "要素の 1 つが、検査が spec.db に書いた回 1 つの記録。step 3-1 が「読んだ件数」を、step 3-3 が「検査の結果」を、表 run の列 reading_config(JSON)に書き、step 3-3 が「指摘の記録」を、表 finding_record に 1 件 1 行で書く。どちらの step も、書いたあとの spec.db の中身のハッシュ値を、列 reading_config の「書いた中身の指紋」に書く。読むスクリプトは、2 つの表から読んだ値をこの形にそろえて確かめる。次の回が、前の回の指摘と比べるために読む。",
   "type": "array",
   "items": {
     "type": "object",
