@@ -34,7 +34,7 @@ module.exports = function makeParts(tokens, h) {
   const roleSize = (role) => V(`文字の大きさ.${role}`);
   const roleW = (role, text) => textW(text, roleSize(role));
 
-  // 文字の要素の属性。class は、文字の種類(CSS の見た目)、data-role は、原則「文字の大きさを、種類ごとの下限以上にする」の文字の種類(測る道具が下限を引く)。
+  // 文字の要素の属性。class は、文字の種類(CSS の見た目)、data-role は、原則「文字の大きさを、種類ごとの下限以上にする」の文字の種類(測るスクリプトが下限を引く)。
   const T = (fine, extraClass = '') => `class="t-${fine}${extraClass ? ' ' + extraClass : ''}" data-role="${V('文字の種類.' + fine)}"`;
   const span = (fine, text, attr = '') => `<span ${T(fine)}${attr ? ' ' + attr : ''}>${e(text)}</span>`;
   // 付録の番号は、間を空けずに、半角の括弧に入れて末尾に付ける(部品「付録の番号」)。

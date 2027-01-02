@@ -50,7 +50,7 @@ module.exports = function makeParts(tokens, h) {
   // 行の左端。left に置くと右端が本文領域の右端を超えるときだけ、右端を本文領域の右端にそろえる左端を返す。width は roleWMax の見積もり。
   const fitLeft = (left, width) => Math.min(left, W - width);
 
-  // 文字の要素の属性。class は、文字の種類(CSS の見た目)、data-role は、原則「文字の大きさを、種類ごとの下限以上にする」の文字の種類(測る道具が下限を引く)。
+  // 文字の要素の属性。class は、文字の種類(CSS の見た目)、data-role は、原則「文字の大きさを、種類ごとの下限以上にする」の文字の種類(測るスクリプトが下限を引く)。
   const T = (fine, extraClass = '') => `class="t-${fine}${extraClass ? ' ' + extraClass : ''}" data-role="${V('文字の種類.' + fine)}"`;
   const span = (fine, text, attr = '') => `<span ${T(fine)}${attr ? ' ' + attr : ''}>${e(text)}</span>`;
   // 付録の番号。前の字と同じ文字の種類のまま、半角の括弧に入れて、前の語の末尾に間を空けずに付ける(部品「付録の番号」)。

@@ -10,7 +10,7 @@
 | `.claude/rules/slide-writing/` | 規約。`design-principles.md`(見た目の原則)、`content-principles.md`(話の組み立て、結論の一文、言葉、数字の原則)、`value-names.json`(値の名前の一覧) |
 | `design-systems/<名前>/` | デザインシステム。値(`tokens.json`)、部品と意図(`parts.json`)、型ごとのテンプレート(`templates/`)、見本のデータ(`examples/`)、そのデザインシステムだけの NG 例(`ng-examples/`)。今は、`blue-and-gray`(青と灰)と `ink-and-red`(墨と赤)と `navy-and-blue`(紺と青。デジタル庁のイラストを置く型を持つ)の 3 つ |
 | `design-systems/ng-examples/` | どのデザインシステムにも共通の NG 例(画像と一覧) |
-| `tools/` | 描く、測る、検査する道具。コマンドは `tools/README.md` |
+| `tools/` | 描く、測る、検査するスクリプト。コマンドは `tools/README.md` |
 | `.claude/skills/creating-claude-design-slides/` | スライドを作るスキル |
 | `.claude/skills/exporting-slides-to-html/` | 全ページを 1 つの HTML にまとめるスキル |
 | `output-slides/<作る日>_<資料の名前>/` | 作ったスライド。元の資料、データ、`.dc.html`、`canvas.json`、確認用の画像 |
@@ -49,7 +49,7 @@ Claude Code に、次の形で依頼する。
 - 動くスキル: exporting-slides-to-html
 - 結果: 資料のフォルダの `<資料の名前>スライド.html`。ブラウザで 1 ページずつ切り替えて見られる
 
-道具のコマンド(描く、測る、検査する、型の一覧を出す)は、`tools/README.md` にある。
+スクリプトのコマンド(描く、測る、検査する、型の一覧を出す)は、`tools/README.md` にある。
 
 ## デザインシステムを追加するとき
 

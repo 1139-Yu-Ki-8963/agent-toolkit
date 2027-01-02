@@ -16,7 +16,7 @@ description: スライドの数枚を、デザインシステムのテンプレ�
 
 ## 手順
 
-### 手順 1 道具を確かめる
+### 手順 1 AI のツールを確かめる
 
 1. 出す依頼のとき、AI は、名前が `Artifact` のツールがあるかを、ツールの一覧と ToolSearch で確かめる。どちらにもないときは、AI は、何も作らずに止まり、ツール `Artifact` が使える条件(Claude Code の CLI か、デスクトップのアプリで始めた会話)と、出典の URL(https://code.claude.com/docs/en/artifacts)をユーザーに伝える。
 2. AI は、名前が `browser_run_code_unsafe` の Playwright の MCP のツールがあるかを、同じやり方で確かめる(ToolSearch は `select:mcp__playwright__browser_run_code_unsafe`)。ないときは、AI は、入れると描いた結果を測って画像にできることと、入れるコマンド `claude mcp add playwright npx @playwright/mcp@latest` をユーザーに伝えて止まり、入れてよいかの答えを待つ。許可されたら、AI は、そのコマンドを実行して、もう一度確かめる。見つからないときは、`/mcp` でつなぎ直すか、会話を始め直してから同じ依頼をすればよいことを伝える。使えないままのときは、AI は、手順 6 の「測る」と手順 7 を飛ばし、測っていないことを報告に書く。

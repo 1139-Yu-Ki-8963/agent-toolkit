@@ -1,6 +1,6 @@
 # tools
 
-スライドを描く道具と、機械のチェックツール。Node.js だけで動き、外のパッケージを使わない。
+スライドを描くスクリプトと、機械のチェックツール。Node.js だけで動き、外のパッケージを使わない。
 `--root <置き場>` を付けると、`design-systems/` と `.claude/rules/slide-writing/value-names.json` を探す置き場を替える(省くと、`tools/` の 1 つ上)。
 
 ## 数枚作るときの呼び方の順
