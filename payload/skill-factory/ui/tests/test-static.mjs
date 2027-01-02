@@ -306,7 +306,7 @@ const stageSamples = {
   '不合格の仕分けの結果': [['triage', {stage: 8, triage: [{id: 'TC-1', kind: 'スキルの誤り', cause: '手順の抜け', target: 'SKILL.md'}]}]],
   '規約か雛形が原因': [['triage と fixResult', {stage: 8, triage: [{id: 'TC-1', kind: '規約か雛形が原因', cause: '雛形の欄', target: '雛形'}], fixResult: {source: '判定の記録', counts: [], fixed: [], reverted: [], rows: [], next: '規約を直す'}}]],
   'テスト計画書の直しの承認': [['planFix', {stage: 8, decision: objChoices, planFix: {cases: [{id: 'TC-1', name: '正常系', kind: 'テストの期待の誤り', before: '前', after: '後', source: '判定の記録'}], files: [], unfixable: []}}]],
-  '文書の照合の結果': [['docCheck', {stage: 8, docCheck: {files: 3, findings: 2, wording: 2, changed: 1, changes: [{file: '要件定義書.md', line: 5, before: '前', after: '後', rule: '規則 1', meaningChanges: false}], next: '完了'}}]],
+  '文書の突き合わせの結果': [['docCheck', {stage: 8, docCheck: {files: 3, findings: 2, wording: 2, changed: 1, changes: [{file: '要件定義書.md', line: 5, before: '前', after: '後', rule: '規則 1', meaningChanges: false}], next: '完了'}}]],
   'スキルができた': [['install と done', {stage: 8, currentSkill: {name: 'foo', order: 1, total: 1, done: 1}, install: {folder: 'output/x/skills/foo', contents: 'SKILL.md と references/', tests: '3 件合格', run: '1 回', left: null, commands: [{when: '1 つのプロジェクトで使うとき', command: 'ln -s a b'}], next: 'なし'}}]],
 };
 // 2026-11-09 のレビュー後の改訂: skills の output と handoffMatch、currentSkill.done の null

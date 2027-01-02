@@ -51,7 +51,7 @@ export const STAGE_TABLE = new Map([
   ['不合格の仕分けの結果', stageRow('null', 'null', ['triage'])],
   ['規約か雛形が原因', stageRow('null', 'null', ['triage', 'fixResult'])],
   ['テスト計画書の直しの承認', stageRow('null', 'choice', ['planFix'])],
-  ['文書の照合の結果', stageRow('null', 'null', ['docCheck'])],
+  ['文書の突き合わせの結果', stageRow('null', 'null', ['docCheck'])],
   ['スキルができた', stageRow('null', 'null', ['install', 'currentSkill.done'])],
 ]);
 
