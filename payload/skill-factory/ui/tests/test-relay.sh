@@ -53,7 +53,7 @@ mkdir -p "$factory/${workDir}/ui"
 if [ ! -f "$factory/${workDir}/ui/state.json" ]; then
   cat > "$factory/${workDir}/ui/state.json" <<'JSON'
 {"workName":"テストの作業","currentSkill":null,"stage":1,
- "artifacts":[{"stage":1,"name":"要件定義書","status":"下書き"},{"stage":2,"name":"分割設計書","status":"未着手"},{"stage":3,"name":"構成の案","status":"未着手"},{"stage":4,"name":"SKILL.md","status":"未着手"},{"stage":5,"name":"照合の指摘の一覧","status":"未着手"},{"stage":6,"name":"テスト計画書","status":"未着手"},{"stage":7,"name":"シナリオテストの表","status":"未着手"},{"stage":8,"name":"判定の記録","status":"未着手"}],
+ "artifacts":[{"stage":1,"name":"要件定義書","status":"下書き"},{"stage":2,"name":"分割設計書","status":"未着手"},{"stage":3,"name":"構成の案","status":"未着手"},{"stage":4,"name":"SKILL.md","status":"未着手"},{"stage":5,"name":"突き合わせの指摘の一覧","status":"未着手"},{"stage":6,"name":"テスト計画書","status":"未着手"},{"stage":7,"name":"シナリオテストの表","status":"未着手"},{"stage":8,"name":"判定の記録","status":"未着手"}],
  "figures":[],"documentPath":"要件定義書.md","decision":null,"questions":null,"downloads":[]}
 JSON
 fi

@@ -30,7 +30,7 @@
     },
     {
       "stage": 5,
-      "name": "照合の指摘の一覧",
+      "name": "突き合わせの指摘の一覧",
       "status": "下書き"
     },
     {
@@ -52,13 +52,13 @@
   "figures": [],
   "documentPath": "",
   "decision": {
-    "question": "1 回目の照合の指摘が 6 件あります。直しますか？",
+    "question": "1 回目の突き合わせの指摘が 6 件あります。直しますか？",
     "choices": [
       {
         "label": "直す(推奨)",
-        "result": "AI は、fixing-skill に「会話の中の指摘の一覧」を渡して直し、もう一度照合します。",
+        "result": "AI は、fixing-skill に「会話の中の指摘の一覧」を渡して直し、もう一度突き合わせます。",
         "recommend": true,
-        "recommendReason": "規約 skill-making-flow の規則 1 で、ユーザーが直すと答えてから照合と修正の組に入るため。",
+        "recommendReason": "規約 skill-making-flow の規則 1 で、ユーザーが直すと答えてから突き合わせと修正の組に入るため。",
         "confirm": false
       },
       {
@@ -73,11 +73,11 @@
     "detail": [
       {
         "name": "依頼の文",
-        "value": "「skills/squashing-commits を照合して」"
+        "value": "「skills/squashing-commits を突き合わせて」"
       },
       {
-        "name": "1 回目の照合の指摘",
-        "value": "比べたファイル 5 · 雛形の違反 1 · 規約の違反 5。依頼が「照合して」なので、AI は 1 回目の指摘の一覧を見せて止まっています。"
+        "name": "1 回目の突き合わせの指摘",
+        "value": "比べたファイル 5 · 雛形の違反 1 · 規約の違反 5。依頼が「突き合わせて」なので、AI は 1 回目の指摘の一覧を見せて止まっています。"
       }
     ],
     "replies": []
@@ -101,7 +101,7 @@
   "panels": [
     {
       "kind": "文書",
-      "name": "照合の指摘の一覧(1 回目)",
+      "name": "突き合わせの指摘の一覧(1 回目)",
       "path": null,
       "key": "findings",
       "open": false,

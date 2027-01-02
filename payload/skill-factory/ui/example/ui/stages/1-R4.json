@@ -25,7 +25,7 @@
     },
     {
       "stage": 5,
-      "name": "照合の指摘の一覧",
+      "name": "突き合わせの指摘の一覧",
       "status": "未着手"
     },
     {
@@ -51,7 +51,7 @@
     "choices": [],
     "replies": [
       "output/2026-11-07-1658/分割設計書.md ができたから続きをやって",
-      "skills/squashing-commits を照合して"
+      "skills/squashing-commits を突き合わせて"
     ]
   },
   "questions": null,
@@ -88,7 +88,7 @@
       "skill": "drafting-skill-with-template"
     },
     {
-      "form": "スキルのフォルダのパスだけ、または「<スキルの名前> を照合して」",
+      "form": "スキルのフォルダのパスだけ、または「<スキルの名前> を突き合わせて」",
       "stage": 5,
       "skill": "checking-skill-with-template"
     },

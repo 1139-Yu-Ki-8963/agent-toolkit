@@ -57,7 +57,7 @@ export function freePort() {
   });
 }
 
-export const artifacts = stage => ['要件定義書', '分割設計書', '構成の案', 'SKILL.md', '照合の指摘の一覧', 'テスト計画書', 'シナリオテストの表', '判定の記録']
+export const artifacts = stage => ['要件定義書', '分割設計書', '構成の案', 'SKILL.md', '突き合わせの指摘の一覧', 'テスト計画書', 'シナリオテストの表', '判定の記録']
   .map((name, i) => ({stage: i + 1, name, status: i + 1 < stage ? '済み' : i + 1 === stage ? '下書き' : '未着手'}));
 
 // 画面の状態のファイルの形(スキル updating-skill-factory-ui-state のリファレンス)の 16 のキーを持つ state.json の中身。回の一覧 rounds は、問いの回がまだないときの null とする

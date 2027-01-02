@@ -10,7 +10,7 @@ import vm from 'node:vm';
 import {check, finish, makeState, setCase, threeQuestions} from './lib/report.mjs';
 import {ADDED_KEYS, CONTRACT_TABLE, ROUND_KINDS, STAGE_TABLE, roundsGaps, roundsQuestionsGaps, stateContractGaps} from './lib/state-contract.mjs';
 
-const caseNames = ['プログラムの構文', 'index.html のスクリプトと外部のライブラリ', '段階の表', 'state.json のキー', '画面の状態の組の照合: 画面 4 で前へを押したあとの state.json', '画面の状態の組の照合: 章 2 の表の行ごとの見本', '画面の状態の組の照合: 回の一覧', '画面の状態の組の照合: 最後の回の問いと問いの一覧の選択肢', '画面の状態の組の照合: 段階 2 から 8 の画面', '計画書とプログラムの同期', 'README の手順', 'モックの層が本物の claude を呼ばない'];
+const caseNames = ['プログラムの構文', 'index.html のスクリプトと外部のライブラリ', '段階の表', 'state.json のキー', '画面の状態の組の突き合わせ: 画面 4 で前へを押したあとの state.json', '画面の状態の組の突き合わせ: 章 2 の表の行ごとの見本', '画面の状態の組の突き合わせ: 回の一覧', '画面の状態の組の突き合わせ: 最後の回の問いと問いの一覧の選択肢', '画面の状態の組の突き合わせ: 段階 2 から 8 の画面', '計画書とプログラムの同期', 'README の手順', 'モックの層が本物の claude を呼ばない'];
 if (process.argv.includes('--list')) { for (const n of caseNames) console.log(n); process.exit(0); }
 
 const testsDir = path.dirname(fileURLToPath(import.meta.url));
@@ -115,11 +115,11 @@ check('リファレンスの表は 16 のキーを持つ', refKeys.length === 16
 // 段階 2 から 8 で追加するキーは、章「段階 2 から 8 で追加するキー」の表にある。画面は欠けたキーを null として扱うので、段階 1 の見本はこのキーを持たない
 const addedTable = read(refPath).split(/^## /m).find(s => s.startsWith('段階 2 から 8 で追加するキー')) || '';
 const addedKeys = [...addedTable.matchAll(/^\| [^|]+ \| `(\w+)` \|/gm)].map(m => m[1]);
-check('リファレンスの段階 2 から 8 で追加するキーの表は、照合の関数と同じキーを同じ順に持つ', addedKeys.join() === ADDED_KEYS.join(), `表: ${addedKeys.join('、')} / 関数: ${ADDED_KEYS.join('、')}`);
+check('リファレンスの段階 2 から 8 で追加するキーの表は、突き合わせの関数と同じキーを同じ順に持つ', addedKeys.join() === ADDED_KEYS.join(), `表: ${addedKeys.join('、')} / 関数: ${ADDED_KEYS.join('、')}`);
 const allKeys = [...refKeys, ...addedKeys];
 const refScreenRow = (read(refPath).match(/^\| いまの聞き取りの画面 .*$/m) || [''])[0];
 const refStageScreens = [...(refScreenRow.split('段階 2 から 8')[1] || '').matchAll(/「([^」]+)」/g)].map(m => m[1]);
-check('リファレンスの screen の段階 2 から 8 の値は、照合の関数の表と同じ', refStageScreens.join() === [...STAGE_TABLE.keys()].join(), `表: ${refStageScreens.join('、')} / 関数: ${[...STAGE_TABLE.keys()].join('、')}`);
+check('リファレンスの screen の段階 2 から 8 の値は、突き合わせの関数の表と同じ', refStageScreens.join() === [...STAGE_TABLE.keys()].join(), `表: ${refStageScreens.join('、')} / 関数: ${[...STAGE_TABLE.keys()].join('、')}`);
 check('テストの state.json はリファレンスと同じキーを持つ', Object.keys(makeState()).sort().join() === [...refKeys].sort().join(), Object.keys(makeState()).join('、'));
 const example = JSON.parse(read(path.join(uiDir, 'example', 'ui', 'state.json')));
 check('ui/example の state.json はリファレンスと同じキーを持つ', Object.keys(example).sort().join() === [...refKeys].sort().join(), Object.keys(example).join('、'));
@@ -183,20 +183,20 @@ check('中継サーバーの指示は、スキル updating-skill-factory-ui-stat
 check('中継サーバーの指示は、1 回の返事の中で聞き取りの記録.md を 1 回の Write で書かせる(要件定義書の章 3.2)', promptText.includes('次の 7 つを追加する') && promptText.includes('7. AI は、1 回の返事の中で、聞き取りの記録.md を 1 回の Write で書く。'));
 
 // インターフェース設計書の章 2 の表と章 3 の聞き返しの形(ui/tests/lib/state-contract.mjs)
-setCase('画面の状態の組の照合: 画面 4 で前へを押したあとの state.json');
+setCase('画面の状態の組の突き合わせ: 画面 4 で前へを押したあとの state.json');
 // 2026-11-06 に画面 4 で「前へ」を押したあと、AI が書いた state.json(output/2026-11-06-0839/ui/state.json の写し。output/ のその作業は git の管理の外なので、写しを ui/tests/fixtures/ に置く)
 const backFixture = JSON.parse(read(path.join(testsDir, 'fixtures', '画面 4 で前へを押したあとの state.json')));
 const backGaps = stateContractGaps(backFixture);
 check('不具合の実物は screen が「画面 4」', backFixture.screen === '画面 4', backFixture.screen);
-check('照合の関数は、不具合の実物を不合格にする', backGaps.length > 0);
+check('突き合わせの関数は、不具合の実物を不合格にする', backGaps.length > 0);
 check('questions が null であることを、必須(items は 1 件以上)に合わない点として出す', backGaps.some(g => g.includes('questions は必須')), backGaps.join(' / '));
 check('decision が聞き返しでない自由に答える問いであることを、聞き返しに合わない点として出す', backGaps.some(g => g.includes('decision は null か聞き返し')), backGaps.join(' / '));
 const emptyItems = stateContractGaps({...backFixture, decision: null, questions: {...threeQuestions(), items: []}});
 check('questions.items が 0 件の組も不合格にする', emptyItems.some(g => g.includes('items が 0 件')), emptyItems.join(' / '));
 
-setCase('画面の状態の組の照合: 章 2 の表の行ごとの見本');
+setCase('画面の状態の組の突き合わせ: 章 2 の表の行ごとの見本');
 // 章 2 の表は 9 行である
-check('照合の関数は章 2 の表の 9 行を持つ', CONTRACT_TABLE.size === 9, CONTRACT_TABLE.size);
+check('突き合わせの関数は章 2 の表の 9 行を持つ', CONTRACT_TABLE.size === 9, CONTRACT_TABLE.size);
 // 必須のキーの値は ui/example の見本から取る。聞き返しの decision は章 3 の形とする
 const screenSample = name => JSON.parse(read(path.join(screensDir, name + '.json')));
 const filled = {summary: screenSample('画面 2').summary, research: screenSample('調査').research, factCheck: screenSample('画面 3').factCheck, draftReview: screenSample('画面 5').draftReview};
@@ -222,8 +222,8 @@ for (const [screen, samples] of Object.entries(rowSamples)) {
 }
 
 // インターフェース設計書の章 2 の回の一覧(rounds)
-setCase('画面の状態の組の照合: 回の一覧');
-check('照合の関数は回の種類の 6 つの値を持つ', ROUND_KINDS.join('、') === '調べるための問い、既にあるものとの関係の問い、1 段目、2 段目、追加の回、聞き直しの回', ROUND_KINDS.join('、'));
+setCase('画面の状態の組の突き合わせ: 回の一覧');
+check('突き合わせの関数は回の種類の 6 つの値を持つ', ROUND_KINDS.join('、') === '調べるための問い、既にあるものとの関係の問い、1 段目、2 段目、追加の回、聞き直しの回', ROUND_KINDS.join('、'));
 // 回の問いは、questions.items の同じ番号の問いと同じ欄を持つ(questions.items にない番号の問いは、問い 1 の欄を使う)
 const roundItem = (number, answer = null, replaced = false) => ({...(threeQuestions().items.find(i => i.number === number) || threeQuestions().items[0]), number, answer, replaced});
 const goodRounds = [{kind: '調べるための問い', items: [roundItem(1, '必須')]}, {kind: '2 段目', items: [roundItem(2, '任意', true), roundItem(3)]}];
@@ -243,16 +243,16 @@ for (const [label, rounds, word] of [
   const gaps = stateContractGaps(makeState({screen: '画面 4', questions: threeQuestions(), rounds}));
   check(`回の一覧の形が違う組(${label})を不合格にする`, gaps.some(g => g.includes(word)), gaps.join(' / '));
 }
-check('回の一覧の照合は、rounds がないときと null のときに空の一覧を返す', roundsGaps(undefined).length === 0 && roundsGaps(null).length === 0);
+check('回の一覧の突き合わせは、rounds がないときと null のときに空の一覧を返す', roundsGaps(undefined).length === 0 && roundsGaps(null).length === 0);
 
 // 画面は rounds の問いで描くので、rounds の最後の回のまだ答えていない問いは、questions.items の同じ番号の問いと同じ choices と results を持つ(リファレンス「画面の状態のファイルの形」の行 rounds)
-setCase('画面の状態の組の照合: 最後の回の問いと問いの一覧の選択肢');
+setCase('画面の状態の組の突き合わせ: 最後の回の問いと問いの一覧の選択肢');
 // 2026-11-21 の本物の AI のテストで AI が書いた state.json(ui/tests/2026-11-21-093443-通し/state/11.json の写し。テストの記録のフォルダは git の管理の外なので、写しを ui/tests/fixtures/ に置く)
 const splitFixture = JSON.parse(read(path.join(testsDir, 'fixtures', '最後の回の問いが問いの一覧と違う選択肢を持つ state.json')));
 const splitGaps = stateContractGaps(splitFixture);
 check('不具合の実物は screen が「画面 4」で、最後の回の問い 2 から 5 が選択肢を持たない', splitFixture.screen === '画面 4' && [1, 2, 3, 4].every(j => splitFixture.rounds.at(-1).items[j].choices.length === 0), splitFixture.screen);
-check('照合の関数は、不具合の実物の、最後の回の問い 2 から 5 の choices の食い違いを出す', [2, 3, 4, 5].every(n => splitGaps.some(g => g.includes(`番号 ${n} の問いの choices と違う`))), splitGaps.join(' / '));
-check('照合の関数は、不具合の実物の、最後の回の問い 1 の results の食い違いを出す', splitGaps.some(g => g.includes('番号 1 の問いの results と違う')), splitGaps.join(' / '));
+check('突き合わせの関数は、不具合の実物の、最後の回の問い 2 から 5 の choices の食い違いを出す', [2, 3, 4, 5].every(n => splitGaps.some(g => g.includes(`番号 ${n} の問いの choices と違う`))), splitGaps.join(' / '));
+check('突き合わせの関数は、不具合の実物の、最後の回の問い 1 の results の食い違いを出す', splitGaps.some(g => g.includes('番号 1 の問いの results と違う')), splitGaps.join(' / '));
 const nowRound = (over = {}) => threeQuestions().items.map(i => ({...i, replaced: false, ...(over[i.number] || {})}));
 for (const [label, rounds] of [
   ['最後の回が questions.items と同じ問いを持つ', [{kind: '1 段目', items: nowRound()}]],
@@ -271,11 +271,11 @@ for (const [label, over, word] of [
   const gaps = stateContractGaps(makeState({screen: '画面 4', questions: threeQuestions(), rounds: [{kind: '1 段目', items: nowRound(over)}]}));
   check(`最後の回と問いの一覧の組(${label})を不合格にする`, gaps.some(g => g.includes(word)), gaps.join(' / '));
 }
-check('最後の回と問いの一覧の照合は、questions か rounds が null のときと、回が 0 件のときに空の一覧を返す', roundsQuestionsGaps(null, [{kind: '1 段目', items: nowRound({1: {choices: []}})}]).length === 0 && roundsQuestionsGaps(threeQuestions(), null).length === 0 && roundsQuestionsGaps(threeQuestions(), []).length === 0);
+check('最後の回と問いの一覧の突き合わせは、questions か rounds が null のときと、回が 0 件のときに空の一覧を返す', roundsQuestionsGaps(null, [{kind: '1 段目', items: nowRound({1: {choices: []}})}]).length === 0 && roundsQuestionsGaps(threeQuestions(), null).length === 0 && roundsQuestionsGaps(threeQuestions(), []).length === 0);
 
 // インターフェース設計書の章 2 の段階 2 から 8 の画面の表と、段階 2 から 8 で追加するキーの型(ui/tests/lib/state-contract.mjs)
-setCase('画面の状態の組の照合: 段階 2 から 8 の画面');
-check('照合の関数は章 2 の段階 2 から 8 の画面の表の 23 行を持つ', STAGE_TABLE.size === 23, STAGE_TABLE.size);
+setCase('画面の状態の組の突き合わせ: 段階 2 から 8 の画面');
+check('突き合わせの関数は章 2 の段階 2 から 8 の画面の表の 23 行を持つ', STAGE_TABLE.size === 23, STAGE_TABLE.size);
 // 見本の値。decision.choices の要素は、文字列(今の形)とオブジェクト(新しい形)の両方を置く
 const objChoices = {question: '承認しますか', choices: [{label: '承認する(推奨)', result: '次の段階へ進む', recommend: true, recommendReason: '指摘がない', confirm: false}, {label: 'やめる', result: 'スキルを中止する', recommend: false, recommendReason: null, confirm: true}], replies: []};
 const strChoices = {question: '承認しますか', choices: ['承認する(推奨)', '却下する'], replies: []};
@@ -293,13 +293,13 @@ const stageSamples = {
   '進展がないときの確認': [['detail', {stage: 5, decision: {...objChoices, detail: [{name: '残っている問題', value: '指摘 3 件'}]}}]],
   '開始時の入力の質問': [['questions だけ', {stage: 3, questions: threeQuestions()}], ['questions と replies', {stage: 3, questions: threeQuestions(), decision: free(['候補 1'])}]],
   '中止': [['abort', {stage: 2, abort: {skill: 'designing-skill-structure', step: '9-8', reason: '要件定義書の値が変わる', next: '要件定義書を直す', artifacts: ['output/x/分割設計書.md']}}]],
-  'AI から決めてもらうこと': [['detail と panels', {stage: 8, decision: {...objChoices, detail: [{name: 'どちらを選ぶ場合も知っておくこと', value: '規約の変更は別の作業'}]}, panels}], ['prompt と freeText(2026-11-09)', {stage: 5, decision: {...objChoices, prompt: '指摘 6 件の扱いを選んでください。', freeText: 'AI は、選択肢にない回答として受け、同じ質問をもう一度出します。', detail: [{name: '1 回目の照合', value: '指摘 6 件'}]}}]],
+  'AI から決めてもらうこと': [['detail と panels', {stage: 8, decision: {...objChoices, detail: [{name: 'どちらを選ぶ場合も知っておくこと', value: '規約の変更は別の作業'}]}, panels}], ['prompt と freeText(2026-11-09)', {stage: 5, decision: {...objChoices, prompt: '指摘 6 件の扱いを選んでください。', freeText: 'AI は、選択肢にない回答として受け、同じ質問をもう一度出します。', detail: [{name: '1 回目の突き合わせ', value: '指摘 6 件'}]}}]],
   '分割で生まれた値の質問': [['questions', {stage: 2, questions: threeQuestions()}]],
   '成果物の承認': [['段階 2 の skills', {stage: 2, decision: objChoices, summaryCard: [{name: '本数', value: '1 本'}], skills: [{order: 1, name: 'foo', role: '作る', works: '作業 1', handoff: null}], panels}], ['段階 3 の aiValues', {stage: 3, decision: strChoices, summaryCard: [{name: 'phase の数', value: '5'}], aiValues: [{name: '上限', value: '3 回', source: 'AI の案'}]}], ['段階 7 の ranges と scenarios', {stage: 7, decision: objChoices, summaryCard: [{name: '範囲', value: '1 回の実行で終わるすべて'}], ranges: [{name: '1 回の実行で終わるすべて', count: 3, runs: 3, recommend: true, reason: '全件', skipped: []}], scenarios: [{number: 'S1', cases: ['TC-1'], request: 'foo を作って', answers: 'なし', end: '完了の報告', runs: 1, included: true}]}], ['段階 6 の panels の section(2026-11-10)', {stage: 6, decision: objChoices, summaryCard: [{name: '1. テスト観点', value: '3 件'}], panels: [{kind: '文書', name: '1. テスト観点', path: 'tests/テスト計画書.md', section: ['テスト観点の一覧', '使わなかった技法と理由'], key: null, open: true, isNew: true}, {kind: '文書', name: '2. テストケース(3 件)', path: 'tests/テスト計画書.md', section: 'テストケースの一覧', key: null, open: false, isNew: false}, {kind: '文書', name: 'テスト計画書', path: 'tests/テスト計画書.md', section: null, key: null, open: false, isNew: false}]}], ['段階 7 の ranges[].cases と scenarios の 4 欄(2026-11-10)', {stage: 7, decision: objChoices, summaryCard: [{name: '流さないケース', value: 'なし'}], ranges: [{name: '全件', count: 1, cases: 1, runs: 1, recommend: true, reason: null, skipped: []}], scenarios: [{number: 'S1', order: 1, included: true, reason: null, cases: ['TC-01'], phases: '1、2', end: '最終出力まで', setup: 'git のリポジトリ', request: 'foo を作って', answers: 'なし', runs: 1}]}]],
   '却下の理由': [['choices 0 件', {stage: 2, decision: free(), summaryCard: [{name: '本数', value: '1 本'}]}]],
   '指摘の一覧': [['findings と checkRound', {stage: 5, findings: {total: 1, byKind: [{name: '雛形の違反', count: 1}], items: [{file: 'SKILL.md', line: 3, rule: '規則 1', text: '違反', fix: '直し方', held: false}], ending: null}, checkRound: {round: 1, limit: 3}}], ['byKind[].files(2026-11-09)', {stage: 5, findings: {total: 1, byKind: [{name: '雛形の違反', count: 1, files: ['SKILL.md']}], items: [], ending: null}, checkRound: {round: 1, limit: 3}}]],
-  '直しの承認': [['fixRecord', {stage: 5, decision: objChoices, fixRecord: {fixes: [{file: 'SKILL.md', line: 3, before: '前', after: '後', reason: '規則 1', behaviorChanges: true}], held: [], afterApproval: ['照合し直す']}, checkRound: {round: 1, limit: 3}}], ['rows と fixes の 3 欄(2026-11-09)', {stage: 5, decision: objChoices, fixRecord: {rows: [{name: '止まっていること', value: '直す指摘 5 件の承認'}], fixes: [{file: 'SKILL.md', line: 3, before: '前', after: '後', reason: '規則 1', behaviorChanges: true, happened: '行き先が 2 文', behavior: '書き場所が移る', stepChange: '6-3 と 5-1'}], held: [], afterApproval: ['照合し直す']}, checkRound: {round: 1, limit: 3}}]],
-  '修正の結果': [['段階 5', {stage: 5, fixResult: {source: '照合の指摘の一覧', counts: [{name: '直した', count: 1}], fixed: [{file: 'SKILL.md', before: '前', after: '後'}], reverted: [], rows: [], next: '照合し直す'}, checkRound: {round: 2, limit: 3}}], ['段階 8', {stage: 8, fixResult: {source: '判定の記録', counts: [], fixed: [], reverted: [{file: 'SKILL.md', before: '前', after: '後', reason: '意味が変わる'}], rows: [{name: '残り', value: '0'}], next: 'テストを流し直す'}}]],
+  '直しの承認': [['fixRecord', {stage: 5, decision: objChoices, fixRecord: {fixes: [{file: 'SKILL.md', line: 3, before: '前', after: '後', reason: '規則 1', behaviorChanges: true}], held: [], afterApproval: ['突き合わせ直す']}, checkRound: {round: 1, limit: 3}}], ['rows と fixes の 3 欄(2026-11-09)', {stage: 5, decision: objChoices, fixRecord: {rows: [{name: '止まっていること', value: '直す指摘 5 件の承認'}], fixes: [{file: 'SKILL.md', line: 3, before: '前', after: '後', reason: '規則 1', behaviorChanges: true, happened: '行き先が 2 文', behavior: '書き場所が移る', stepChange: '6-3 と 5-1'}], held: [], afterApproval: ['突き合わせ直す']}, checkRound: {round: 1, limit: 3}}]],
+  '修正の結果': [['段階 5', {stage: 5, fixResult: {source: '突き合わせの指摘の一覧', counts: [{name: '直した', count: 1}], fixed: [{file: 'SKILL.md', before: '前', after: '後'}], reverted: [], rows: [], next: '突き合わせ直す'}, checkRound: {round: 2, limit: 3}}], ['段階 8', {stage: 8, fixResult: {source: '判定の記録', counts: [], fixed: [], reverted: [{file: 'SKILL.md', before: '前', after: '後', reason: '意味が変わる'}], rows: [{name: '残り', value: '0'}], next: 'テストを流し直す'}}]],
   'テストの実行': [['report なし', {stage: 8}], ['report', {stage: 8, report: {...report, start: {...report.start, stage: 8}}}]],
   // 2026-11-10 に確定した 8 章の仕様: 8-2 は panels(図 1 つと、section を持つ文書 3 つと、全文 1 つ)を必須に持つ
   'テストの結果': [['result と panels', {stage: 8, result: {total: 3, pass: 2, fail: 1, undecidable: 0, skipped: 0, cases: [{id: 'TC-1', status: '不合格', run: 'S1 の 1 回目', reason: '期待と違う'}], staticFail: [], interrupted: null, next: '仕分ける'}, panels: recordPanels}], ['staticPass と stopped(2026-11-09)', {stage: 8, result: {total: 3, pass: 2, fail: 1, undecidable: 0, skipped: 0, staticPass: 6, stopped: '不合格 1 件の仕分け', cases: [], staticFail: [], interrupted: null, next: '仕分ける'}, panels: recordPanels}]],

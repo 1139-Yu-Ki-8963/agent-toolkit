@@ -17,7 +17,7 @@ const testsDir = path.dirname(fileURLToPath(import.meta.url));
 const uiDir = path.dirname(testsDir);
 const factory = path.dirname(uiDir);
 const scenario = process.argv[2];
-const scenarioNames = {'hearing-screens': '依頼から画面 3 までの聞き取りの通し', 'hearing-to-written': '依頼から画面 6 までの聞き取りの通し', 'until-stage-3': '依頼から段階 3 まで', 'until-stage-8': '依頼から段階 8 の判定の記録まで', 'check-skill': '「<スキルの名前> を照合して」の流れ', 'session-lost': 'session.json を消して続きから始める流れ'};
+const scenarioNames = {'hearing-screens': '依頼から画面 3 までの聞き取りの通し', 'hearing-to-written': '依頼から画面 6 までの聞き取りの通し', 'until-stage-3': '依頼から段階 3 まで', 'until-stage-8': '依頼から段階 8 の判定の記録まで', 'check-skill': '「<スキルの名前> を突き合わせて」の流れ', 'session-lost': 'session.json を消して続きから始める流れ'};
 const contractNames = ["claude --version","--session-id の呼び出しの形","--resume が同じ会話を続ける","ない会話の --resume の形","Skill のツールの呼び出しの形","サブエージェントの呼び出しと結果の形","acceptEdits でファイルを書ける"];
 if (scenario === '--list') { for (const n of [...contractNames, ...Object.values(scenarioNames)]) console.log(n); process.exit(0); }
 const limits = {
@@ -26,7 +26,7 @@ const limits = {
   'hearing-to-written': {minutes: 180, usd: 5, totalUsd: 12, note: '依頼「コミットをまとめるskillを作る」から、全カテゴリーの問い、画面 5 の修正と承認、画面 6 まで。モデル sonnet。1 回の通しの費用の上限は 12 ドル'},
   'until-stage-3': {minutes: 60, usd: 5, note: '依頼から段階 3 に入るまで。モデル sonnet'},
   'until-stage-8': {minutes: 360, usd: 30, note: '依頼から段階 8 の判定の記録まで。モデル sonnet。最も時間と利用料がかかる'},
-  'check-skill': {minutes: 30, usd: 3, note: '「<スキルの名前> を照合して」の流れ。モデル sonnet'},
+  'check-skill': {minutes: 30, usd: 3, note: '「<スキルの名前> を突き合わせて」の流れ。モデル sonnet'},
   'session-lost': {minutes: 30, usd: 3, note: 'session.json を消して続きから始める流れ。モデル sonnet'},
 };
 if (!limits[scenario]) { console.log(`流すものを ${Object.keys(limits).join('、')} から選んでください`); process.exit(2); }
@@ -63,7 +63,7 @@ async function contract() {
   setCase('claude --version');
   check('claude --version は終了コード 0', version.status === 0, version.stderr);
   const id = randomUUID();
-  // 語の意味を持つ部分を外す。「目印abc123」では、AI が語の部分だけを答えることがあった(2026-11-02 の実行で「abc123」を返した)
+  // 語の意味を持つ部分を外す。「識別用abc123」では、AI が語の部分だけを答えることがあった(2026-11-02 の実行で「abc123」を返した)
   const marker = `zq-${id.slice(0, 6)}`;
   const first = callClaude(['--session-id', id, '--model', 'haiku'], `${marker} を覚えて、はいとだけ答えて`, cwd);
   const init = first.lines.find(l => l.type === 'system' && l.subtype === 'init');
@@ -74,7 +74,7 @@ async function contract() {
   check('終了コードは 0', first.code === 0, first.stderr);
   const second = callClaude(['--resume', id, '--model', 'haiku'], '覚えた語をそのまま答えて', cwd);
   setCase('--resume が同じ会話を続ける');
-  check('--resume は同じ会話を続ける(テストが決めた目印の語を答える)', contents(second.lines).some(c => c.type === 'text' && c.text.includes(marker)));
+  check('--resume は同じ会話を続ける(テストが決めた識別用の語を答える)', contents(second.lines).some(c => c.type === 'text' && c.text.includes(marker)));
   const missing = callClaude(['--resume', randomUUID(), '--model', 'haiku'], 'x', cwd);
   const errors = missing.lines.find(l => l.type === 'result');
   setCase('ない会話の --resume の形');
@@ -340,7 +340,7 @@ async function stageFlow(stopStage) {
   const final = stateOf(rel);
   check(`段階 ${stopStage} まで進む`, final.stage >= stopStage, `段階 ${final.stage}`);
   check('承認のボタンで段階が進む', seen.choice.size > 0);
-  // 2026-11-20: 答えの正本は聞き取りの記録の章「答え」。要件定義書の章 5「質問への答えの一覧」は、質問の番号と反映した章だけを持つ
+  // 2026-11-20: 答えの元データは聞き取りの記録の章「答え」。要件定義書の章 5「質問への答えの一覧」は、質問の番号と反映した章だけを持つ
   const recordPath = path.join(sf, rel, '聞き取りの記録.md');
   const record = fs.existsSync(recordPath) ? fs.readFileSync(recordPath, 'utf8') : '';
   sent.push(...hearingAnswers(conversationOf(rel)));
@@ -371,20 +371,20 @@ async function stageFlow(stopStage) {
   console.log(`作業のフォルダ: ${path.join(sf, rel)}`);
 }
 
-// 「<スキルの名前> を照合して」の流れ
+// 「<スキルの名前> を突き合わせて」の流れ
 async function checkFlow() {
   const skillName = 'updating-skill-factory-ui-state';
   fs.cpSync(path.join(factory, 'output', skillName), path.join(sf, 'output', skillName), {recursive: true, dereference: true, filter: p => !p.includes(`${path.sep}tests${path.sep}`)});
   await startServer();
   const page = await openPage();
-  await page.fill('#input', `${skillName} を照合して`);
+  await page.fill('#input', `${skillName} を突き合わせて`);
   await page.press('#input', 'Enter');
   await until(() => busyOf(page), 10000);
   await until(async () => !(await busyOf(page)), 25 * 60 * 1000);
   const rel = await page.evaluate(() => seenWorkDir);
   check('段階 5 で止まる', !!rel && stateOf(rel).stage === 5, rel && stateOf(rel).stage);
   const conv = rel ? conversationOf(rel) : '';
-  check('照合のスクリプトが権限で止まらない(終了コードの行がない)', !conv.includes('(終了コード 1'));
+  check('突き合わせのスクリプトが権限で止まらない(終了コードの行がない)', !conv.includes('(終了コード 1'));
 }
 
 // session.json を消して続きから始め、成果物のパスの送信で段階が決まる

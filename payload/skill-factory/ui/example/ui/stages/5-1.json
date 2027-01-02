@@ -30,7 +30,7 @@
     },
     {
       "stage": 5,
-      "name": "照合の指摘の一覧",
+      "name": "突き合わせの指摘の一覧",
       "status": "下書き"
     },
     {
@@ -71,7 +71,7 @@
   "panels": [
     {
       "kind": "文書",
-      "name": "照合の指摘の一覧",
+      "name": "突き合わせの指摘の一覧",
       "path": null,
       "key": "findings",
       "open": false,

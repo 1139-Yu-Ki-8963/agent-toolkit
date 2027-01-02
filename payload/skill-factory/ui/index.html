@@ -482,7 +482,7 @@ body.later .pfoot .pleave{margin-right:0}
 </main>
 <script>
 /* agent-home の design-systems/skill-output/primitives/copy.js の写し ここから。手で直さない */
-/* 文をコピーする。印: ボタンに data-so-copy(コピーする文)か data-so-copy-from(文を持つ要素の id)。結果はボタンの文字で 2 秒伝える */
+/* 文をコピーする。使う属性: ボタンに data-so-copy(コピーする文)か data-so-copy-from(文を持つ要素の id)。結果はボタンの文字で 2 秒伝える */
 (function (SO) {
   function fallback(text) {
     var t = document.createElement('textarea');
@@ -518,7 +518,7 @@ const $ = id => document.getElementById(id);
 // state は、1 回目の読み込みで必ず描くように、読んだ値(なしは null)と違う undefined で始める
 const last = {state: undefined, conv: undefined, svg: null, doc: null, figs: null};
 let state = null;
-// 読んだままの state.json の値。インターフェース設計書の章 2 の表との照合は、補う前の値で行う
+// 読んだままの state.json の値。インターフェース設計書の章 2 の表との突き合わせは、補う前の値で行う
 let rawState = null;
 let items = [];
 let busy = false;
@@ -681,7 +681,7 @@ function renderRunning() {
   if (later) { renderRunningLater(later); return; }
   const {main, helper} = runningSkills();
   const hearing = !!hearNow();
-  // 画面 6 で AI が待っている間は、スキルの呼び出しがなくても、書き終えたことを回る印なしで出す
+  // 画面 6 で AI が待っている間は、スキルの呼び出しがなくても、書き終えたことを回転するアイコンなしで出す
   const written = hearNow() === '画面 6' && !busy;
   $('runwrap').hidden = !main && !(hearing && (busy || sending)) && !written;
   if ($('runwrap').hidden) { stackOpen = false; $('stack').hidden = true; return; }
@@ -1150,7 +1150,7 @@ $('form').onsubmit = e => {
 
 // ここから聞き取りの画面(docs/要件定義の聞き取り/画面遷移設計書.md)。state.json のキー screen が次の 8 つのどれかのときと、最初の依頼を AI が読んでいる間だけ出す
 const HEAR_LABEL = {'AI が読む': '文章を読んでいる', '画面 2': 'まとめの確認', '調べるための問い': '調べるための問い', '調査': '調査中', '画面 3': '調べたことの確認', '画面 4': '質問中', '画面 5': '承認待ち', '画面 6': '書き終わり'};
-const FRAME_STAGES = ['要件定義書', '分割設計書', 'スキルの構成の案', 'スキルの本文の下書き', 'スキルの照合と修正', 'テスト計画書', 'テストのシナリオ', 'テストの実行'];
+const FRAME_STAGES = ['要件定義書', '分割設計書', 'スキルの構成の案', 'スキルの本文の下書き', 'スキルの突き合わせと修正', 'テスト計画書', 'テストのシナリオ', 'テストの実行'];
 const CHAT_PLACEHOLDER = '足りないことを、ここに書いてください。AI がもう一度整理します。';
 // cat は、2 段目の問い(2 つ以上のカテゴリー)のうち、いま出しているカテゴリーの番号(0 から)
 const freshHear = () => ({editing: false, view: null, drafts: {}, answers: {}, notes: {}, fields: {}, picked: {}, sent: null, failed: null, edited: null, gate: false, sig: null, cat: 0});
@@ -1799,7 +1799,7 @@ function screenResearch() {
     return h('div', 'zli zrs', h('span', 'zrsi', done ? okIcon() : skip ? h('span', 'zskip') : busy ? h('span', 'zspin') : h('span', 'zskip')),
       h('div', 'zlb', h('dd', null, done || skip ? r.name : 'AI が調べています: ' + r.name), r.result ? h('dt', null, r.result) : null));
   };
-  return {body: [zhead('AI が調べています', 'あなたの文章を、実際のファイルと環境に照らしています。終わると、自動で次へ進みます。'),
+  return {body: [zhead('AI が調べています', 'あなたの文章が、実際のファイルと環境に合うかを確かめています。終わると、自動で次へ進みます。'),
     rows.length ? h('div', 'zl', ...rows.map(line)) : null, !busy && stopped()], foot: [leftFoot()]};
 }
 
@@ -2063,7 +2063,7 @@ function screenDraft() {
   const headNode = hear.editing ? zhead('違うところを、その場で直してください。', '直した内容だけを AI が読み直します。ほかの内容は、そのまま残ります。')
     : zhead('この内容で要件定義書を書いてよいですか？', nums ? nums + 'です。' : null);
   const checkNode = hasChecks ? h('section', 'zsec', h('h3', 'zsh', '確かめる点'), h('div', 'zl zql', ...checkBlocks.map(c => {
-    const found = h('p', 'zfound', 'AI とは別の照合者が、読む人によって 2 通りに読めると指摘しました。');
+    const found = h('p', 'zfound', 'AI とは別のレビュアーが、読む人によって 2 通りに読めると指摘しました。');
     if (c.candidates !== undefined) {
       const t = h('textarea');
       t.rows = 2;
@@ -2346,9 +2346,9 @@ const INNER_TYPE = {[K1]: '待つ', [FREE_ANSWER]: '答える'};
 const typeOf = sc => LATER_TYPE[sc] || INNER_TYPE[sc];
 const LOCK_TEXT = 'AI が返事を書いている間は送れません。書いた文は残ります。';
 // 画面の言葉の章 3: いまの段階の名前の下に出す画面の状態の語
-const LATER_SUB = {'始める段階の知らせ': 'ここから始める', '直す内容の一覧': 'ここから始める', '中止': '中止', '指摘の一覧': '照合中', '修正の結果': '直した', 'テストの結果': '結果', '不合格の仕分けの結果': '仕分け', '規約か雛形が原因': '仕分け', '文書の突き合わせの結果': '仕上げ', 'スキルができた': '', '依頼のファイルがない': '質問に答える', '依頼の形を聞く': '質問に答える', '開始時の入力の質問': '質問に答える', '分割で生まれた値の質問': '質問に答える', [FREE_ANSWER]: '質問に答える', '却下の理由': '質問に答える', 'AI から決めてもらうこと': '決めてもらう', '上書きの確認': '確認待ち', 'インストールの確認': '確認待ち', '進展がないときの確認': '確認待ち', '成果物の承認': '承認待ち', '直しの承認': '承認待ち', 'テスト計画書の直しの承認': '承認待ち', 'テストの実行': 'テスト中', [K1]: '作っています'};
+const LATER_SUB = {'始める段階の知らせ': 'ここから始める', '直す内容の一覧': 'ここから始める', '中止': '中止', '指摘の一覧': '突き合わせ中', '修正の結果': '直した', 'テストの結果': '結果', '不合格の仕分けの結果': '仕分け', '規約か雛形が原因': '仕分け', '文書の突き合わせの結果': '仕上げ', 'スキルができた': '', '依頼のファイルがない': '質問に答える', '依頼の形を聞く': '質問に答える', '開始時の入力の質問': '質問に答える', '分割で生まれた値の質問': '質問に答える', [FREE_ANSWER]: '質問に答える', '却下の理由': '質問に答える', 'AI から決めてもらうこと': '決めてもらう', '上書きの確認': '確認待ち', 'インストールの確認': '確認待ち', '進展がないときの確認': '確認待ち', '成果物の承認': '承認待ち', '直しの承認': '承認待ち', 'テスト計画書の直しの承認': '承認待ち', 'テストの実行': 'テスト中', [K1]: '作っています'};
 // 画面の言葉の章 3: K1 の見出しの文
-const K1_TITLE = {2: 'AI は、分割設計書を作っています', 3: 'AI は、スキルの構成の案を作っています', 4: 'AI は、スキルの本文を書いています', 5: 'AI は、スキルを照合し、直しています', 6: 'AI は、テスト計画書を作っています', 7: 'AI は、テストのシナリオを決めています'};
+const K1_TITLE = {2: 'AI は、分割設計書を作っています', 3: 'AI は、スキルの構成の案を作っています', 4: 'AI は、スキルの本文を書いています', 5: 'AI は、スキルを突き合わせ、直しています', 6: 'AI は、テスト計画書を作っています', 7: 'AI は、テストのシナリオを決めています'};
 // 却下の理由を送るときの、主なボタンの横の 1 文(デザインの 2-2、3-1、7-1 の状態「却下の理由を書く」)
 const REASON_SAY = {2: 'AI は、この理由で切り方を決め直します。', 3: 'AI は、この理由で phase と step を切り直します。', 6: 'AI は、この理由でテストケースを作り直します。', 7: 'AI は、この理由で範囲を決め直します。'};
 const WAIT_SAY = 'AI の作業が終わると、次の画面に自動で切り替わります。';
@@ -2433,7 +2433,7 @@ function laterPanels() {
   }
   // 修正の結果のほかの行は、文書の欄に畳む(章 4.2 の 5-3)
   if (state.fixResult && Array.isArray(state.fixResult.rows) && state.fixResult.rows.length && !list.some(p => p.key === 'fixResult')) list = [...list, {kind: '文書', name: '修正の結果のほかの行', key: 'fixResult'}];
-  // 段階 2 のすべての画面は、図のタブを出さない(デザインの 2-2b、2-2c。本数と切る所の表で判断でき、図は同じ情報を箱に置き換えるだけ。2026-11-12 に、段階 2 では図を描かないと決めた)
+  // 段階 2 のすべての画面は、図のタブを出さない(デザインの 2-2b、2-2c。本数と切るところの表で判断でき、図は同じ情報を箱に置き換えるだけ。2026-11-12 に、段階 2 では図を描かないと決めた)
   if (state.stage === 2) list = list.filter(p => p.kind !== '図');
   // section(md の「## 」の章の見出しの文。文字列か、その並び)があるときは、その章だけを出す。ないときは全文
   const sections = v => (typeof v === 'string' && v ? [v] : Array.isArray(v) ? v.filter(x => typeof x === 'string' && x) : []);
@@ -2634,7 +2634,7 @@ function tabsBlock(sc) {
 }
 document.addEventListener('click', e => { if (lt.menu && !e.target.closest('.ltabs')) { lt.menu = false; lt.sig = null; if (laterNow()) renderHear(); } });
 
-// 見出しの上の 1 行: 段階の番号、段階の成果物の名前、スキルの名前。段階 3 から 8 はスキルの名前と作る順、段階 5 は照合と修正の組の回を追加する
+// 見出しの上の 1 行: 段階の番号、段階の成果物の名前、スキルの名前。段階 3 から 8 はスキルの名前と作る順、段階 5 は突き合わせと修正の組の回を追加する
 function laterSkillName() {
   const r = state.report && state.report.start;
   return (r && r.skill) || runningSkills().main || '';
@@ -2647,7 +2647,7 @@ function overLine(sc) {
     const cs = state.currentSkill;
     if (cs && cs.total) parts.push(`全 ${cs.total} 本のスキルの段階 8 が合格`);
   } else if (sc === '文書の突き合わせの結果') {
-    parts.push(h('b', null, '段階 8 のあと'), '文書の照合', laterSkillName());
+    parts.push(h('b', null, '段階 8 のあと'), '文書の突き合わせ', laterSkillName());
   } else if (sc === '依頼の形を聞く') {
     parts.push(h('b', null, '開始前'), '始める段階を決める');
   } else {
@@ -2810,7 +2810,7 @@ function laterK1(sc, afterSend) {
   const rewriting = !afterSend && rewritingNow() && art;
   const start = (state.report && state.report.start) || null;
   const title = rewriting ? `AI は、${art.name}を書き直しています`
-    : K1_TITLE[n] || (n === 8 ? ((main || '').includes('markdown') ? 'AI は、書いた文書を規約に照らし合わせています' : 'AI は、作ったスキルを通して動かしています') : `AI は、${FRAME_STAGES[n - 1] || ''}を作っています`);
+    : K1_TITLE[n] || (n === 8 ? ((main || '').includes('markdown') ? 'AI は、書いた文書を規約と突き合わせています' : 'AI は、作ったスキルを通して動かしています') : `AI は、${FRAME_STAGES[n - 1] || ''}を作っています`);
   const idle = !busy && !sending && !hear.sent;
   const body = [overLine(sc), h('h2', 'lh', title),
     afterSend && hear.sent ? waitNote('AI があなたの答えを読んでいます') : null,
@@ -3029,8 +3029,8 @@ function laterResult(sc) {
     const kinds = Array.isArray(f.byKind) ? f.byKind : [];
     const cnt = name => { const k = kinds.find(x => x.name === name); return k ? Number(k.count) || 0 : 0; };
     const ends = !!(f.ending && /終え/.test(f.ending));
-    body.push(h('h2', 'lh', total > 0 ? `AI は、スキルの本文を雛形と規約に照らし合わせました。雛形の違反 ${cnt('雛形の違反')} 件、規約の違反 ${cnt('規約の違反')} 件です。` : 'AI は、スキルの本文を雛形と規約に照らし合わせました。違反は 0 件です。照合と修正を終えました。'));
-    if (kinds.length) body.push(sec('照合の指摘の一覧の 3 行'), tiles(kinds.map(k => ({v: k.count, l: k.name, cls: /違反|指摘/.test(String(k.name)) ? (k.count > 0 ? 'lng' : 'lok') : ''}))));
+    body.push(h('h2', 'lh', total > 0 ? `AI は、スキルの本文を雛形、規約と突き合わせました。雛形の違反 ${cnt('雛形の違反')} 件、規約の違反 ${cnt('規約の違反')} 件です。` : 'AI は、スキルの本文を雛形、規約と突き合わせました。違反は 0 件です。突き合わせと修正を終えました。'));
+    if (kinds.length) body.push(sec('突き合わせの指摘の一覧の 3 行'), tiles(kinds.map(k => ({v: k.count, l: k.name, cls: /違反|指摘/.test(String(k.name)) ? (k.count > 0 ? 'lng' : 'lok') : ''}))));
     for (const k of kinds.filter(x => Array.isArray(x.files) && x.files.length)) body.push(h('div', 'lbox', h('div', 'lt', `${k.name} ${k.count} 件`), h('div', 'lm', k.files.join('、'))));
     body.push(tabsBlock(sc), total > 0 ? note('知らせ', 'AI は、続けて fixing-skill で直しの案を作り、承認の画面(5-2)を出します。') : note('完了', f.ending, 'ok'));
     foot.push(say(total > 0 ? 'AI は、続けて直しの案を作ります。' : ends ? END_SAY : 'AI は、続けてテスト計画書を作ります。'));
@@ -3053,7 +3053,7 @@ function laterResult(sc) {
     for (const x of reverted) body.push(h('div', 'lbox', h('div', 'lt', h('span', 'lfile', x.file), h('span', 'ltag lhold', '戻した')), kvOf([{name: '前の文', value: x.before}, {name: '後の文', value: x.after}, {name: '理由', value: x.reason}], true)));
     body.push(tabsBlock(sc), note('知らせ', fr.next));
     const round = (state.checkRound && Number(state.checkRound.round)) || 1;
-    foot.push(say(sc === '規約か雛形が原因' ? 'AI は、続けて扱いを聞きます(K7)。' : plan ? 'AI は、続けてシナリオの表を作り直し、テストを流し直します。' : `AI は、続けて ${round + 1} 回目の照合をします。`));
+    foot.push(say(sc === '規約か雛形が原因' ? 'AI は、続けて扱いを聞きます(K7)。' : plan ? 'AI は、続けてシナリオの表を作り直し、テストを流し直します。' : `AI は、続けて ${round + 1} 回目の突き合わせをします。`));
   } else if (sc === 'テストの結果') {
     const r = state.result || {};
     const sf = Array.isArray(r.staticFail) ? r.staticFail : [];
@@ -3089,8 +3089,8 @@ function laterResult(sc) {
     const meaning = changes.filter(c => c.meaningChanges === true);
     // 数は docCheck の値から。中身が変わる直しの数は、docCheck.findings と wording の差
     const meaningCount = Math.max(0, (Number(dc.findings) || 0) - (Number(dc.wording) || 0));
-    body.push(h('h2', 'lh', `AI は、書いた文書を規約に照らし合わせ、${dc.changed ?? 0} か所を直しました。${meaningCount ? `中身が変わる直しが ${meaningCount} 件あります。` : ''}`),
-      sec('照合した文書と結果'), tiles([{v: dc.files ?? 0, l: '照合した .md'}, {v: dc.findings ?? 0, l: `指摘(言い回し ${dc.wording ?? 0})`, cls: (dc.findings || 0) > 0 ? 'lng' : 'lok'}, {v: meaningCount, l: '中身が変わる直し', cls: meaningCount ? 'lat' : ''}]),
+    body.push(h('h2', 'lh', `AI は、書いた文書を規約と突き合わせ、${dc.changed ?? 0} か所を直しました。${meaningCount ? `中身が変わる直しが ${meaningCount} 件あります。` : ''}`),
+      sec('突き合わせた文書と結果'), tiles([{v: dc.files ?? 0, l: '突き合わせた .md'}, {v: dc.findings ?? 0, l: `指摘(言い回し ${dc.wording ?? 0})`, cls: (dc.findings || 0) > 0 ? 'lng' : 'lok'}, {v: meaningCount, l: '中身が変わる直し', cls: meaningCount ? 'lat' : ''}]),
       ...meaning.map(c => h('div', 'lbox', h('div', 'lt', h('span', 'lfile', `${c.file}:${c.line}`), h('span', 'ltag lchg', '中身が変わる')), h('div', 'lm', `規則「${c.rule}」。前: ${c.before} 後: ${c.after}`))),
       h('div', 'lcnt', 'この直しにはユーザーの承認を求めず、中身が変わる直しだけを本文に出します。'),
       tabsBlock(sc), note('知らせ', dc.next));

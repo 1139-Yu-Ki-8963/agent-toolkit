@@ -30,7 +30,7 @@
     },
     {
       "stage": 5,
-      "name": "照合の指摘の一覧",
+      "name": "突き合わせの指摘の一覧",
       "status": "未着手"
     },
     {
@@ -71,7 +71,7 @@
       "request": null,
       "form": null,
       "folder": null,
-      "next": "AI は、SKILL.md とリファレンスができたら、続けて段階 5 の照合(checking-skill-with-template)を始めます。承認はありません。",
+      "next": "AI は、SKILL.md とリファレンスができたら、続けて段階 5 の突き合わせ(checking-skill-with-template)を始めます。承認はありません。",
       "rewrite": false,
       "stage": 4,
       "skill": "drafting-skill-with-template",

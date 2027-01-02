@@ -586,7 +586,7 @@ testCase('段階 3 の成果物の承認の画面', async page => {
   await tabs.nth(0).click();
   check('畳んだあとに図のタブを押すと、また 988px に広がる', await until(async () => (await page.locator('#hearbody .lpane.fig').count()) === 1 && (await cardWidth()) === '988px'));
   const main = page.locator('#hearfoot button.pri');
-  check('下の段の主なボタンは「承認する」で、ラベル「推奨」を持ち、横の 1 文を出す', (await main.innerText()).includes('承認する') && (await main.locator('.lrec').innerText()) === '推奨' && (await text(page, '#hearfoot .lsay')) === 'AI は、構成の案を確定し、SKILL.md とリファレンス 3 本の下書きを書きます(段階 4 は承認がなく、続けて段階 5 の照合に進みます)。', await text(page, '#hearfoot .lsay'));
+  check('下の段の主なボタンは「承認する」で、ラベル「推奨」を持ち、横の 1 文を出す', (await main.innerText()).includes('承認する') && (await main.locator('.lrec').innerText()) === '推奨' && (await text(page, '#hearfoot .lsay')) === 'AI は、構成の案を確定し、SKILL.md とリファレンス 3 本の下書きを書きます(段階 4 は承認がなく、続けて段階 5 の突き合わせに進みます)。', await text(page, '#hearfoot .lsay'));
   await hearButton(page, 'やめる').click();
   check('「やめる」で「スキルを中止しますか？」と、中止の文を出す', await waitHear(page, 'スキルを中止しますか？') && (await hearBody(page)).includes('もう一度始めるときは、分割設計書のパスを送ります。'));
   await page.locator('#hearbody .ldlg button', {hasText: '続ける'}).click();
@@ -620,7 +620,7 @@ testCase('段階 6 の成果物の承認の画面', async page => {
   const cardWidth = () => page.locator('#hearbody').evaluate(e => getComputedStyle(e).maxWidth);
   check('「1. テスト観点」のタブは初めに開き、ラベル「新しい」を持ち、章「テスト観点の一覧」と章「使わなかった技法と理由」の 2 つを md のまま出す', await until(async () => (await tabs.nth(0).getAttribute('class')).includes('on') && (await tabs.nth(0).locator('.ltag.lnew').innerText()) === '新しい' && (await page.locator('#hearbody .lpane.doc h2').allInnerTexts()).join(',') === 'テスト観点の一覧,使わなかった技法と理由' && (await page.locator('#hearbody .lpane.doc table').count()) === 2), (await page.locator('#hearbody .lpane.doc h2').allInnerTexts()).join(','));
   check('テスト観点の表は md の 7 列(観点の番号から当てない理由まで)で、V-20 の行を持つ', (await page.locator('#hearbody .lpane.doc table').nth(0).locator('th').allInnerTexts()).join(',') === '観点の番号,分類,何を疑うか,見る対象,使う技法,作ったケースの番号,この観点を当てない理由' && (await page.locator('#hearbody .lpane.doc table').nth(0).locator('tr').count()) === 21, (await page.locator('#hearbody .lpane.doc table').nth(0).locator('th').allInnerTexts()).join(','));
-  check('ほかの章(対象と環境、テストケースの一覧)は、このタブに出さない', !(await text(page, '#hearbody .lpane.doc')).includes('照合のスクリプトの置き場') && !(await text(page, '#hearbody .lpane.doc')).includes('期待の根拠'));
+  check('ほかの章(対象と環境、テストケースの一覧)は、このタブに出さない', !(await text(page, '#hearbody .lpane.doc')).includes('突き合わせのスクリプトの置き場') && !(await text(page, '#hearbody .lpane.doc')).includes('期待の根拠'));
   check('どのタブを開いている間もカードは 988px(表の列が多いため)', (await cardWidth()) === '988px', await cardWidth());
   check('文書の欄は高さの上限を持たない', (await page.locator('#hearbody .lpane.doc').evaluate(e => getComputedStyle(e).maxHeight)) === 'none');
   await tabs.nth(1).click();
@@ -680,7 +680,7 @@ testCase('段階 7 の成果物の承認の画面', async page => {
   const ths = await page.locator('#hearbody .lpane .ltbl th').allInnerTexts();
   check('表の列は、テスト計画書の章「シナリオテストの表」の 11 列(シナリオの番号から実行の回数まで)', ths.join(',') === 'シナリオの番号,流す順,流すか,流さない理由,含むケース,通す phase,終わり方,前提の状況,依頼の文,回答,実行の回数', ths.join(','));
   const s12 = page.locator('#hearbody .lpane .ltbl tr').nth(12).locator('td');
-  check('S12 の行は、流さない、流さない理由、含むケース 27、実行の回数 2 を出す', (await s12.nth(0).innerText()) === 'S12' && (await s12.nth(2).innerText()) === '流さない' && (await s12.nth(3).innerText()).includes('入っていない') && (await s12.nth(4).innerText()) === '27' && (await s12.nth(10).innerText()) === '2', await s12.allInnerTexts().then(a => a.join('|')));
+  check('S12 の行は、流さない、流さない理由、含むケース 27、実行の回数 2 を出す', (await s12.nth(0).innerText()) === 'S12' && (await s12.nth(2).innerText()) === '流さない' && (await s12.nth(3).innerText()).includes('含まれていない') && (await s12.nth(4).innerText()) === '27' && (await s12.nth(10).innerText()) === '2', await s12.allInnerTexts().then(a => a.join('|')));
   check('表の上の 1 文は、本数を持つ', (await text(page, '#hearbody .lpane .cap')) === 'テスト計画書の章「シナリオテストの表」(この承認で追加する章)の全 12 行。', await text(page, '#hearbody .lpane .cap'));
   check('文書: シナリオの一覧でもカードは 988px のまま(表の列が多いため)', (await cardWidth()) === '988px', await cardWidth());
   await tabs.nth(2).click();
@@ -799,11 +799,11 @@ testCase('実行中のスキルの表示', async page => {
   await page.press('#input', 'Enter');
   check('サブエージェントの数を添える', await until(async () => (await visible(page, '#running')) && (await text(page, '#running')).includes('サブエージェント 1 体')));
   check('段階のスキルの名前を出す', (await text(page, '#running')).includes('defining-skill-requirements'));
-  check('書いている間は回る印を出す', (await page.locator('#running .spin').count()) === 1);
+  check('書いている間は回転するアイコンを出す', (await page.locator('#running .spin').count()) === 1);
   fs.rmSync(hold + '-after');
   await waitIdle(page);
   check('あとに呼んだ補助のスキルを添える', await until(async () => (await text(page, '#running')).includes('+ updating-skill-factory-ui-state')));
-  check('書き終えると回る印を消す', (await page.locator('#running .spin').count()) === 0);
+  check('書き終えると回転するアイコンを消す', (await page.locator('#running .spin').count()) === 0);
   check('AI が待っている間は「実行中」と出さない', !(await text(page, '#running')).includes('実行中'), await text(page, '#running'));
   await page.click('#running');
   const stack = await text(page, '#stack');
@@ -1179,7 +1179,7 @@ testCase('AI が読む画面', async page => {
 testCase('最初の依頼が段階 2 から 8 のスキルを呼ぶとき', async page => {
   fs.writeFileSync(hold + '-after', '');
   planNext(null, {holdAfter: true, reply: '返事', lines: [{type: 'system', subtype: 'init', session_id: 'x'}, {type: 'assistant', message: {content: [{type: 'tool_use', name: 'Skill', id: 't1', input: {skill: 'checking-skill-with-template'}}]}}]});
-  await page.fill('#input', 'あるスキルを照合して');
+  await page.fill('#input', 'あるスキルを突き合わせて');
   await page.press('#input', 'Enter');
   check('聞き取りの欄を消す', await waitHidden(page, '#hear'));
   check('会話の欄に戻る', await waitVisible(page, '#chat #messages .typing'));
@@ -1307,7 +1307,7 @@ testCase('調査の画面', async page => {
   planNext(sample('調査'), {holdAfter: true, reply: '返事', lines: [{type: 'system', subtype: 'init', session_id: 'x'}]});
   await page.fill('#input', '依頼');
   await page.press('#input', 'Enter');
-  check('見出しと役目の文を出す', await waitHear(page, 'AI が調べています') && (await hearBody(page)).includes('あなたの文章を、実際のファイルと環境に照らしています。終わると、自動で次へ進みます。'));
+  check('見出しと役目の文を出す', await waitHear(page, 'AI が調べています') && (await hearBody(page)).includes('あなたの文章が、実際のファイルと環境に合うかを確かめています。終わると、自動で次へ進みます。'));
   const body = await hearBody(page);
   check('調べた行は名前と結果の文を出す', body.includes('議事録のファイル 3 件') && body.includes('読みました'), body);
   check('語の行を出す', body.includes('「要約」が指すもの') && body.includes('「要約」が指すものが決まりました'), body);
@@ -1617,7 +1617,7 @@ testCase('画面 6 の全文とダウンロード', async page => {
   check('作業が決まる', await startWork(page, sample('画面 6'), {skill: 'defining-skill-requirements', files: {[`${work}/要件定義書.md`]: '# 議事録の要約の要件定義書\n\n| 列 |\n|---|\n| 値 |\n', [`${work}/聞き取りの記録.md`]: '# 聞き取りの記録\n'}}));
   check('見出しを出す', await waitHear(page, '要件定義書を書きました。'));
   check('スキルを呼んだあとでも、AI が待っている間のヘッダーは「要件定義書を書き終えました」', await until(async () => (await visible(page, '#running')) && (await text(page, '#running')) === '要件定義書を書き終えました'), await text(page, '#running').catch(() => ''));
-  check('書き終えたヘッダーに回る印を出さない', (await page.locator('#running .spin').count()) === 0);
+  check('書き終えたヘッダーに回転するアイコンを出さない', (await page.locator('#running .spin').count()) === 0);
   const body = await hearBody(page);
   check('役目の文と書き終えた知らせを出す', body.includes('次の作業へ進む前に、全文を読めます。') && body.includes('書き終えました。'), body);
   check('要件定義書の全文を md の形で出す', (await page.locator('#hearbody .zdoc h1').innerText()) === '議事録の要約の要件定義書' && (await page.locator('#hearbody .zdoc table').count()) === 1);
@@ -1631,7 +1631,7 @@ testCase('画面 6 の全文とダウンロード', async page => {
   planNext(makeState({stage: 2, documentPath: '分割設計書.md'}));
   await hearButton(page, '次の作業へ進む(分割設計書)').click();
   check('次の作業へ進む文を送る', await nextCall(2) && lastCall().stdin === `画面: ${work}\n次の作業へ進む(分割設計書)`, lastCall().stdin);
-  check('AI が返事を書いている間のヘッダーは、回る印と「要件定義書を作っています」', await until(async () => (await text(page, '#running')) === '要件定義書を作っています' && (await page.locator('#running .spin').count()) === 1), await text(page, '#running'));
+  check('AI が返事を書いている間のヘッダーは、回転するアイコンと「要件定義書を作っています」', await until(async () => (await text(page, '#running')) === '要件定義書を作っています' && (await page.locator('#running .spin').count()) === 1), await text(page, '#running'));
   fs.rmSync(hold);
   // 段階 2 で decision がない state.json は、中央のカードの待つの画面(K1)。画面 1 と同じ形で、会話は下の 1 行(画面遷移設計書の章 4.1)
   check('段階 2 の state.json で K1(中央のカードの待つの画面)になる', await until(async () => (await visible(page, '#hear')) && !(await visible(page, '#preview')) && (await hearBody(page)).includes('AI は、分割設計書を作っています')));

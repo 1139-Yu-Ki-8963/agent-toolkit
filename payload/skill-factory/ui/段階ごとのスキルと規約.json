@@ -6,7 +6,7 @@
       {
         "name": "defining-skill-requirements",
         "kind": "段階",
-        "purpose": "要求と要件を分けた要件定義書を書く。サブエージェント: 照合者 2 体(step 8-3)"
+        "purpose": "要求と要件を分けた要件定義書を書く。サブエージェント: レビュアー 2 体(step 8-3)"
       },
       {
         "name": "updating-skill-factory-ui-state",
@@ -21,12 +21,12 @@
       {
         "name": "checking-text-with-rules",
         "kind": "補助",
-        "purpose": "書いた md を規約に照らす。md のファイルを書いたとき(hook が頼む)"
+        "purpose": "書いた md を規約と突き合わせる。md のファイルを書いたとき(hook が頼む)"
       },
       {
         "name": "fixing-text-with-rules",
         "kind": "補助",
-        "purpose": "照らした指摘を直す。照らして指摘が出たとき"
+        "purpose": "突き合わせで出た指摘を直す。突き合わせて指摘が出たとき"
       }
     ],
     "rules": [
@@ -55,7 +55,7 @@
       {
         "name": "designing-skill-structure",
         "kind": "段階",
-        "purpose": "分割設計書を書く。サブエージェント: 照合者 2 体(step 9-2)"
+        "purpose": "分割設計書を書く。サブエージェント: レビュアー 2 体(step 9-2)"
       },
       {
         "name": "updating-skill-factory-ui-state",
@@ -70,12 +70,12 @@
       {
         "name": "checking-text-with-rules",
         "kind": "補助",
-        "purpose": "書いた md を規約に照らす。md のファイルを書いたとき(hook が頼む)"
+        "purpose": "書いた md を規約と突き合わせる。md のファイルを書いたとき(hook が頼む)"
       },
       {
         "name": "fixing-text-with-rules",
         "kind": "補助",
-        "purpose": "照らした指摘を直す。照らして指摘が出たとき"
+        "purpose": "突き合わせで出た指摘を直す。突き合わせて指摘が出たとき"
       }
     ],
     "rules": [
@@ -104,7 +104,7 @@
       {
         "name": "designing-skill-phases",
         "kind": "段階",
-        "purpose": "構成の案を書く。サブエージェント: 照合者 2 体(step 9-2)"
+        "purpose": "構成の案を書く。サブエージェント: レビュアー 2 体(step 9-2)"
       },
       {
         "name": "updating-skill-factory-ui-state",
@@ -119,12 +119,12 @@
       {
         "name": "checking-text-with-rules",
         "kind": "補助",
-        "purpose": "書いた md を規約に照らす。md のファイルを書いたとき(hook が頼む)"
+        "purpose": "書いた md を規約と突き合わせる。md のファイルを書いたとき(hook が頼む)"
       },
       {
         "name": "fixing-text-with-rules",
         "kind": "補助",
-        "purpose": "照らした指摘を直す。照らして指摘が出たとき"
+        "purpose": "突き合わせで出た指摘を直す。突き合わせて指摘が出たとき"
       }
     ],
     "rules": [
@@ -167,12 +167,12 @@
       {
         "name": "checking-text-with-rules",
         "kind": "補助",
-        "purpose": "書いた md を規約に照らす。md のファイルを書いたとき(hook が頼む)"
+        "purpose": "書いた md を規約と突き合わせる。md のファイルを書いたとき(hook が頼む)"
       },
       {
         "name": "fixing-text-with-rules",
         "kind": "補助",
-        "purpose": "照らした指摘を直す。照らして指摘が出たとき"
+        "purpose": "突き合わせで出た指摘を直す。突き合わせて指摘が出たとき"
       }
     ],
     "rules": [
@@ -200,12 +200,12 @@
   },
   {
     "stage": 5,
-    "name": "照合と修正",
+    "name": "突き合わせと修正",
     "skills": [
       {
         "name": "checking-skill-with-template",
         "kind": "段階",
-        "purpose": "SKILL.md を規約と雛形に照らす。サブエージェント: 検証者 3 体(step 3-7)"
+        "purpose": "SKILL.md を規約、雛形と突き合わせる。サブエージェント: 検証者 3 体(step 3-7)"
       },
       {
         "name": "fixing-skill",
@@ -220,12 +220,12 @@
       {
         "name": "checking-text-with-rules",
         "kind": "補助",
-        "purpose": "書いた md を規約に照らす。md のファイルを書いたとき(hook が頼む)"
+        "purpose": "書いた md を規約と突き合わせる。md のファイルを書いたとき(hook が頼む)"
       },
       {
         "name": "fixing-text-with-rules",
         "kind": "補助",
-        "purpose": "照らした指摘を直す。照らして指摘が出たとき"
+        "purpose": "突き合わせで出た指摘を直す。突き合わせて指摘が出たとき"
       }
     ],
     "rules": [
@@ -268,12 +268,12 @@
       {
         "name": "checking-text-with-rules",
         "kind": "補助",
-        "purpose": "書いた md を規約に照らす。md のファイルを書いたとき(hook が頼む)"
+        "purpose": "書いた md を規約と突き合わせる。md のファイルを書いたとき(hook が頼む)"
       },
       {
         "name": "fixing-text-with-rules",
         "kind": "補助",
-        "purpose": "照らした指摘を直す。照らして指摘が出たとき"
+        "purpose": "突き合わせで出た指摘を直す。突き合わせて指摘が出たとき"
       }
     ],
     "rules": [
@@ -321,12 +321,12 @@
       {
         "name": "checking-text-with-rules",
         "kind": "補助",
-        "purpose": "書いた md を規約に照らす。md のファイルを書いたとき(hook が頼む)"
+        "purpose": "書いた md を規約と突き合わせる。md のファイルを書いたとき(hook が頼む)"
       },
       {
         "name": "fixing-text-with-rules",
         "kind": "補助",
-        "purpose": "照らした指摘を直す。照らして指摘が出たとき"
+        "purpose": "突き合わせで出た指摘を直す。突き合わせて指摘が出たとき"
       }
     ],
     "rules": [
@@ -379,12 +379,12 @@
       {
         "name": "checking-text-with-rules",
         "kind": "補助",
-        "purpose": "書いた md を規約に照らす。md のファイルを書いたとき(hook が頼む)"
+        "purpose": "書いた md を規約と突き合わせる。md のファイルを書いたとき(hook が頼む)"
       },
       {
         "name": "fixing-text-with-rules",
         "kind": "補助",
-        "purpose": "照らした指摘を直す。照らして指摘が出たとき"
+        "purpose": "突き合わせで出た指摘を直す。突き合わせて指摘が出たとき"
       }
     ],
     "rules": [

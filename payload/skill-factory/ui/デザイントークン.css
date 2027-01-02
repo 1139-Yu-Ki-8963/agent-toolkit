@@ -20,7 +20,7 @@
   --color-border-control: #c7ced6; /* ボタンと入力欄の枠線 */
   --color-border-field: #d5dae1; /* 入力欄の中の小さい欄の枠線 */
   --color-disabled: #d0d7de; /* 押せないボタンの背景 */
-  --color-success: #1a7f37; /* 接続中、完了の印の色 */
+  --color-success: #1a7f37; /* 接続中、完了のアイコンの色 */
   --color-success-surface: #e3f4e6; /* 完了のタグの背景 */
   --color-success-text: #14632b; /* 完了のタグの文字の色 */
   --color-danger: #cf222e; /* 失敗と接続できない状態の色 */
@@ -94,7 +94,7 @@
 
   /* 角の丸み */
   --radius-bar: 2px; /* 細い棒と点の角 */
-  --radius-mark: 3px; /* 小さい印の角 */
+  --radius-mark: 3px; /* 小さいラベルの角 */
   --radius-tiny: 4px; /* 吹き出しの尻尾の角と、飾りの線の角 */
   --radius-small: 6px; /* 小さいボタンと小さい欄の角 */
   --radius-control: 8px; /* ボタンと入力欄の角 */
@@ -102,7 +102,7 @@
   --radius-card: 12px; /* カードの角 */
   --radius-bubble: 14px; /* 会話の吹き出しの角 */
   --radius-pill: 999px; /* タグと段階の名前の、完全に丸い角 */
-  --radius-circle: 50%; /* 円形の印の角 */
+  --radius-circle: 50%; /* 円形のアイコンの角 */
 
   /* 高さ */
   --height-option: 22px; /* 選択肢の 1 行の最低の高さ */
