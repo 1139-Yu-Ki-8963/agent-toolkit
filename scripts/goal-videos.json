@@ -53,6 +53,12 @@
       "poster": "videos/mutator.png",
       "seconds": 63,
       "note": "使い方の流れを、実行結果をもとにした図と、本物の出力の抜粋で見せます。画面の録画ではありません。音はありません。"
+    },
+    "画面の部品の並びのずれを測って直す": {
+      "video": "videos/checking-ui-alignment.mp4",
+      "poster": "videos/checking-ui-alignment.png",
+      "seconds": 34,
+      "auto": true
     }
   }
 }
