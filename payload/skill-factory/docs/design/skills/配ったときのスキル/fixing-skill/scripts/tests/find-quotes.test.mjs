@@ -36,13 +36,13 @@ test('ユーザーの依頼の一覧の前の文を探し、古い指摘と同�
 });
 
 test('checking-skill-with-template の指摘は、ファイル:行の行の文を引用された文にし、読めないファイルで中止する', () => {
-  const { r, out } = run({ 出どころの種類: '照合の指摘の一覧', 指摘: [{ 表: '規約の照合', 値: { 規則: 'a', 'ファイル:行': `${path.join(skill, 'SKILL.md')}:1`, 違反の内容: 'b', 直し方の案: 'c' } }] });
+  const { r, out } = run({ 出どころの種類: '突き合わせの指摘の一覧', 指摘: [{ 表: '規約の突き合わせ', 値: { 規則: 'a', 'ファイル:行': `${path.join(skill, 'SKILL.md')}:1`, 違反の内容: 'b', 直し方の案: 'c' } }] });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(out.指摘[0].引用された文, '# メモ');
   assert.equal(out.指摘[0].古い指摘, false);
-  const same = run({ 出どころの種類: '照合の指摘の一覧', 指摘: [5, 7].map((n) => ({ 表: '規約の照合', 値: { 規則: 'a', 'ファイル:行': `${path.join(skill, 'SKILL.md')}:${n}`, 違反の内容: 'b', 直し方の案: 'c' } })) });
+  const same = run({ 出どころの種類: '突き合わせの指摘の一覧', 指摘: [5, 7].map((n) => ({ 表: '規約の突き合わせ', 値: { 規則: 'a', 'ファイル:行': `${path.join(skill, 'SKILL.md')}:${n}`, 違反の内容: 'b', 直し方の案: 'c' } })) });
   assert.deepEqual(same.out.指摘.map((f) => [f.番号, f.見つかった箇所[0].行]), [[1, 5], [2, 7]], '同じ文の別の行を指す 2 件は、まとめない');
-  const bad = run({ 出どころの種類: '照合の指摘の一覧', 指摘: [{ 表: '雛形の照合', 値: { 対象の箇所: `${path.join(skill, 'scripts')}:3` } }] });
+  const bad = run({ 出どころの種類: '突き合わせの指摘の一覧', 指摘: [{ 表: '雛形の突き合わせ', 値: { 対象の箇所: `${path.join(skill, 'scripts')}:3` } }] });
   assert.equal(bad.r.status, 1);
   assert.match(bad.r.stderr, /^理由: 指摘の行が指す .* を読めない。\nユーザーが次にすること: /);
 });

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: checking-skill-with-template の章「## 使用するスクリプト」の表の列「パス」の値のうち、名前が check- で始まる物を、表の上から順に並べて、照合のスクリプトの一覧として出す
+// 目的: checking-skill-with-template の章「## 使用するスクリプト」の表の列「パス」の値のうち、名前が check- で始まる物を、表の上から順に並べて、突き合わせのスクリプトの一覧として出す
 // 引数: "<checking-skill-with-template の SKILL.md のパス>"
 // 読むもの: <checking-skill-with-template の SKILL.md のパス>。その章がないときは、同じフォルダの assets/guide/構成.md
 // 書くもの: なし(標準出力に JSON の配列。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行)

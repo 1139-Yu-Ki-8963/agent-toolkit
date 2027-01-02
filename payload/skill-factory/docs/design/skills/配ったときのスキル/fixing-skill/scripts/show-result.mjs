@@ -38,7 +38,7 @@ function checkingResult(target, sorted, found, fixes, refused, back) {
     const f = found.find((x) => String(x.番号) === String(no));
     if (!f) return String(no);
     const v = f.値;
-    const place = f.表 === '雛形の照合' ? v['対象の箇所'] : f.表 === 'ユーザーの依頼の一覧' ? v['ファイルのパス'] : v['ファイル:行'];
+    const place = f.表 === '雛形の突き合わせ' ? v['対象の箇所'] : f.表 === 'ユーザーの依頼の一覧' ? v['ファイルのパス'] : v['ファイル:行'];
     const what = v['違い'] ?? v['違反の内容'] ?? v['直す理由'] ?? '';
     return `${no}(${flat(place)}: ${flat(what)})`;
   };

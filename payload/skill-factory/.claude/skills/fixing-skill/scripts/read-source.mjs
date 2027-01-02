@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// 目的: 出どころの文書を、リファレンスの章「出どころの文書の種類の見分け方」で「判定の記録」「ユーザーの依頼の一覧」「照合の指摘の一覧」のどれかに見分け、章「判定の記録とテスト計画書から読む章と列」のとおりに、指摘の行か、判定の記録とテスト計画書の値と直す対象のケースの材料(実行の記録のパスと、前の判定の記録の同じケースの値)を取り出して、出どころの内容.json に書く
+// 目的: 出どころの文書を、リファレンスの章「出どころの文書の種類の見分け方」で「判定の記録」「ユーザーの依頼の一覧」「突き合わせの指摘の一覧」のどれかに見分け、章「判定の記録とテスト計画書から読む章と列」のとおりに、指摘の行か、判定の記録とテスト計画書の値と直す対象のケースの材料(実行の記録のパスと、前の判定の記録の同じケースの値)を取り出して、出どころの内容.json に書く
 // 引数: "<出どころの文書のパス>" "<対象のスキルのフォルダ>" "<一時フォルダのパス>" ["<中止の文で出どころの文書を呼ぶ名前>"](パスの先頭の「~」はホームのフォルダにし、相対パスは作業フォルダを起点にする)
 // 読むもの: 出どころの文書。判定の記録のときは、テスト計画書、判定の記録があるフォルダの <シナリオの番号>-*-実行の記録.md、1 つ上のフォルダの下の前の判定の記録
 // 書くもの: <一時フォルダのパス>/出どころの内容.json。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
-// 終了コード: 0 は照合の指摘の一覧かユーザーの依頼の一覧。3 は判定の記録。1 は中止(読めない、どの種類でもない、決まった章や行や表がない、スキルのフォルダが違う、実行の記録がない)。2 は引数の誤り
+// 終了コード: 0 は突き合わせの指摘の一覧かユーザーの依頼の一覧。3 は判定の記録。1 は中止(読めない、どの種類でもない、決まった章や行や表がない、スキルのフォルダが違う、実行の記録がない)。2 は引数の誤り
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -35,21 +35,21 @@ export function classify(text) {
     if (t && t.rows.length > 0) return { kind: 'ユーザーの依頼の一覧', findings: t.rows.map((v) => ({ 表: 'ユーザーの依頼の一覧', 値: v })) };
   }
   for (const lines of afterHeadings(text, '指摘の一覧')) {
-    const tpl = afterHeadings(lines.join('\n'), '雛形の照合');
-    const rule = afterHeadings(lines.join('\n'), '規約の照合');
+    const tpl = afterHeadings(lines.join('\n'), '雛形の突き合わせ');
+    const rule = afterHeadings(lines.join('\n'), '規約の突き合わせ');
     if (tpl.length > 0 && rule.length > 0) {
       const rows = [];
       // それぞれの表は、その見出しから次の見出しの前までにあるときだけ使う(行が 0 の表でも、見出しは持つ)
       const before = (ls) => { const k = ls.findIndex((l) => /^#{1,6} /.test(l.trim())); return k === -1 ? ls : ls.slice(0, k); };
       const tt1 = firstTable(before(tpl[0]));
-      if (tt1 && has(tt1.head, ['項目', '雛形の該当行', '対象の箇所', '違い'])) for (const v of tt1.rows) rows.push({ 表: '雛形の照合', 値: v });
+      if (tt1 && has(tt1.head, ['項目', '雛形の該当行', '対象の箇所', '違い'])) for (const v of tt1.rows) rows.push({ 表: '雛形の突き合わせ', 値: v });
       const tt2 = firstTable(before(rule[0]));
-      if (tt2 && has(tt2.head, ['規則', 'ファイル:行', '違反の内容', '直し方の案'])) for (const v of tt2.rows) rows.push({ 表: '規約の照合', 値: v });
-      return { kind: '照合の指摘の一覧', form: 'checking-skill-with-template', findings: rows };
+      if (tt2 && has(tt2.head, ['規則', 'ファイル:行', '違反の内容', '直し方の案'])) for (const v of tt2.rows) rows.push({ 表: '規約の突き合わせ', 値: v });
+      return { kind: '突き合わせの指摘の一覧', form: 'checking-skill-with-template', findings: rows };
     }
     const t = tableWith(lines, ['ファイル:行', '根拠', '引用', '違反の内容', '直し方の案']);
-    if (t) return { kind: '照合の指摘の一覧', form: 'checking-text-with-rules', findings: t.rows.map((v) => ({ 表: '文書の照合', 値: v })) };
-    if (lines.some((l) => l.trim() === '指摘なし')) return { kind: '照合の指摘の一覧', form: 'checking-text-with-rules', findings: [] };
+    if (t) return { kind: '突き合わせの指摘の一覧', form: 'checking-text-with-rules', findings: t.rows.map((v) => ({ 表: '文書の突き合わせ', 値: v })) };
+    if (lines.some((l) => l.trim() === '指摘なし')) return { kind: '突き合わせの指摘の一覧', form: 'checking-text-with-rules', findings: [] };
   }
   return null;
 }
@@ -160,7 +160,7 @@ function main(argv) {
   let text;
   try { text = fs.readFileSync(sourcePath, 'utf8'); } catch { stop(1, `${name} を読めない。`, '出どころの文書のパスを確かめてから、もう一度実行する。'); }
   const c = classify(text);
-  if (!c) stop(1, `${name} が、判定の記録でも照合の指摘の一覧でもユーザーの依頼の一覧でもない。`, 'testing-skill-with-template が書いた判定の記録か、checking-skill-with-template か checking-text-with-rules が出した指摘の一覧か、ユーザーの依頼の一覧を指定して、もう一度実行する。');
+  if (!c) stop(1, `${name} が、判定の記録でも突き合わせの指摘の一覧でもユーザーの依頼の一覧でもない。`, 'testing-skill-with-template が書いた判定の記録か、checking-skill-with-template か checking-text-with-rules が出した指摘の一覧か、ユーザーの依頼の一覧を指定して、もう一度実行する。');
   const out = c.kind === '判定の記録'
     ? readRecord(name, sourcePath, text, c.chapters, target)
     : { 出どころの種類: c.kind, 出どころの文書: name, 形: c.form ?? 'ユーザーの依頼の一覧', 指摘: c.findings };

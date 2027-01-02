@@ -33,9 +33,9 @@ test('read-plan.mjs の終了コードと書く中身', () => {
     assert.equal(lost.status, 1);
     // 文の全体でなく、決め手の語があるかだけを見る
     assert.match(lost.stderr, /章 5 の「- 戻し方: 」、章 10 の「- 止める条件: 」、章 6 の表の列「責務」/, '抜けた欄の全件の名前を出す');
-    // 前の名前の欄を持つ検証計画書を作る
-    put(p.plan, text.replace('- 流す役のモデル: なし', '- 流す担当のモデル: haiku'));
-    assert.equal(JSON.parse(p.ok('read-plan', p.subject, p.plan, p.tmp)).流す担当のモデル, 'haiku', '前の名前の欄も読む');
+    // モデルの名前を書いた検証計画書を作る
+    put(p.plan, text.replace('- 流す担当のモデル: なし', '- 流す担当のモデル: haiku'));
+    assert.equal(JSON.parse(p.ok('read-plan', p.subject, p.plan, p.tmp)).流す担当のモデル, 'haiku', 'モデルの名前を読む');
     put(p.plan, text);
     put(path.join(p.subject, 'extra.txt'), 'x');
     // 文の全体でなく、決め手の語があるかだけを見る

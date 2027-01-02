@@ -51,7 +51,7 @@ CREATE VIEW 出す物(名前, 中身) AS
 -- 終了: 0 は次に進む道を 1 行の JSON で出した。2 は中止(返り値の形、記録の 2 回続いた外れ、読めないファイル、引数の誤り)
 DROP VIEW 問題; DROP VIEW 出す物;
 INSERT INTO 読むもの VALUES (2, 'adjust-rounds.json', 0);
--- 測る前の段と、合格のあとに進む道。SKILL.md の step の番号を振り直したときは、ここも同じ番号に直す
+-- 測る前の step と、合格のあとに進む道。SKILL.md の step の番号を振り直したときは、ここも同じ番号に直す
 CREATE TABLE 段(step TEXT, 道 TEXT);
 INSERT INTO 段 VALUES ('3-2', '点検の道を決め直す'), ('4-2', '点検のテストを書き直す'), ('4-4', '点検のテストを書き直す'), ('4-9', '点検のテストを書き直す');
 -- 「step 」を付けて渡されても、番号だけで比べる
@@ -297,7 +297,7 @@ CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
     OR 名前 GLOB '*[^A-Za-z0-9_$.]*' OR 名前 GLOB '[0-9.]*' OR 名前 GLOB '*.[0-9.]*' OR 名前 GLOB '*.');
 -- ■ check-db-tests.sql
 -- make-db-tests.js が、記入の JSON の読み、雛形の空欄の入れ残し、values.json の形を確かめる決まり
--- 入力: 値 段と、事実(段ごとの欄を持つ 1 つの物)。NUL と片方だけのサロゲートは、呼ぶ側が別の字に替えて渡す
+-- 入力: 値 段と、事実(「段」の値ごとの欄を持つ 1 つの物)。NUL と片方だけのサロゲートは、呼ぶ側が別の字に替えて渡す
 --   読み: 何(読む物の呼び名)、ファイル。JSON として読めなかったときだけ呼ぶ
 --   読みの止まり: 読み の欄と、呼び方(--verify、--plan-only、ふつう)。理由は、標準エラーに出す文の全部
 --   雛形の空欄: 値「印」([雛形の中の { 字: 空欄の全体, 名 }])、値の名([入れる値の名前])
@@ -362,7 +362,7 @@ CREATE VIEW 出す物(名前, 中身) AS
       ELSE json_object('終了', 6, '理由', '記入の答えが決まらない(' || s || ')', '次', 'その行が挙げた問いの答えを、依頼の文か会話で決めてから、もう一度実行する。') END FROM 判定, 並び WHERE 頭 IN ('外れ', '決まらない');
 -- ■ check-findings-login.sql
 -- findings-list.js が、ログインの値の根拠の行を確かめる決まり
--- 入力: 値 段と、事実(段ごとの欄を持つ 1 つの物)。NUL と片方だけのサロゲートは、呼ぶ側が別の字に替えて渡す
+-- 入力: 値 段と、事実(「段」の値ごとの欄を持つ 1 つの物)。NUL と片方だけのサロゲートは、呼ぶ側が別の字に替えて渡す
 --   値の位置: 位置([根拠の行の中の、ログインの値の位置。行にない値は null])
 --   材料なし: 欄なし。一覧に点検の材料を残せないときの理由を返す
 --   根拠の行: ファイル(根拠のファイル)、根拠(前の点検の行の sha256)、行([今のファイルの行の sha256])。出す物「行」は、根拠と同じ最初の行の番号(0 から)
@@ -567,7 +567,7 @@ CREATE VIEW 出す物(名前, 中身) AS SELECT '項目', (SELECT iif(ifnull(F -
   UNION ALL SELECT 'パッケージ', (SELECT iif(ifnull(json_type(F, '$."欲"') = 'text' AND F -> '$."版"' = F -> '$."欲"' AND F ->> '$."有"', 0), 'true', 'false') FROM 材);
 -- ■ check-normal-row.sql
 -- make-items.js が、ふだんの 1 行を取る途中で止まる条件と、入れ子の項目の名前を決める決まり。問題は判定の順に並び、make-items.js は先頭の 1 件の理由で止まる
--- 入力: 値 段(次のどれか)と、段ごとの材料(値を 1 つ入れた配列)
+-- 入力: 値 段(次のどれか)と、「段」の値ごとの材料(値を 1 つ入れた配列)
 --   対象: 道([target.json の route]。読めないときは空の配列)
 --   データの道: 道([target.json の dataFile])
 --   並び: 並び([ふだんのデータの JSON の中身])、値 道(ふだんのデータのファイル)
@@ -575,7 +575,7 @@ CREATE VIEW 出す物(名前, 中身) AS SELECT '項目', (SELECT iif(ifnull(F -
 --   名前: 名(vm で読んだファイルの、行の配列の名前の配列)、変数([target.json の dataVar])、値 道(ふだんのデータのファイル)
 --   一式の行: 一式([kit-rows.json の中身])、欄の誤り([中身の欄を読めないときの誤りの文。読めるときは null])。欄を読めないときは、場所を「失敗」にして返す
 --   入れ子: 記入([items-facts.json の中身。読めないときは null])、読めた([items-facts.json を読めたか。読めないときは、入れ子を数えずに先へ進む])、行([ふだんの 1 行])。出す物「入れ子」に、名前に . がある項目と、ふだんの 1 行の値がオブジェクトか配列の項目の名前を、記入の順に返す
---   次の段は、値 段と、事実(段ごとの欄を持つ 1 つの物)。NUL と片方だけのサロゲートは、呼ぶ側が別の字に替えて渡す
+--   「段」が次の値のときは、値 段と、事実(「段」の値ごとの欄を持つ 1 つの物)。NUL と片方だけのサロゲートは、呼ぶ側が別の字に替えて渡す
 --     中止(中止の表示を決める): 種(対象、行、入れ子、決まらない)、keys(--keys か)、見出しの数(記入の otherHeadings の件数)、理由、想定外(決まりの外の誤りか)、名(入れ子の項目の名前)、終了(決まりが決めた終了コード。ないときは 2)。出す物「中止」に {出力, 誤り, 終了}(標準出力と標準エラーに書く字と、終了コード)を返す
 --     読めない: 名(ファイル)、何(JSON、型、vm、読み)、誤り(読めないときの文の 1 行目)
 --     行の配列: 変数([vm で読んだ値の { 長さ, 要素 }。配列でない値は {}])。出す物「行の配列」に、1 件以上のオブジェクトだけの配列の番号を返す
@@ -806,7 +806,7 @@ CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT 'target-fix.json
 CREATE VIEW 出す物(名前, 中身) AS SELECT '道', json_group_array(p ORDER BY i) FROM 読む根拠;
 -- ■ check-switch-build.sql
 -- make-switch.js が、切り替えを組み立てる前と途中で、止まるかと、引用の行の外れを決める決まり。中止の順を保つために、確かめるところごとに呼ぶ
--- 入力: 値 段(確かめるところ)と、事実(段ごとの欄を持つ 1 つの物)。NUL と片方だけのサロゲートは、呼ぶ側が別の字に替えて渡す
+-- 入力: 値 段(確かめるところ)と、事実(「段」の値ごとの欄を持つ 1 つの物)。NUL と片方だけのサロゲートは、呼ぶ側が別の字に替えて渡す
 -- 問題の場所: 中止(呼び出しの誤りで中止)、置く場所(切り替えを置く場所を決められない。理由の欄は原因)、外れ(記入の外れ。理由の欄は外れの文)
 CREATE TABLE 要る入力(名前 TEXT);
 CREATE VIEW 事(段, j) AS SELECT (SELECT 値 FROM 値 WHERE 名前 = '段'), 中身 FROM ファイル WHERE 名前 = '事実';
@@ -879,7 +879,7 @@ CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT '全文', COALES
   WHERE EXISTS (SELECT 1 FROM あるべき行 a FULL JOIN 後の行 b USING (n) WHERE a.s IS NOT b.s);
 -- ■ check-target-files.sql
 -- read-target.js --collect が、対象のファイルを集める前と後に、中止にする入力の外れを挙げる決まり。read-target.js は先頭の 1 件の理由と直し方で中止する
--- 入力: 材(JSON。段ごとに分かる欄だけを持つ。対象の型と対象の字(依頼の対象の値の typeof の字と、String にした字。null の型は null)、対象(対象のパスの字)、件数、上限、読めない(読めなかったファイルのパスの配列))。JSONを読めない(記入や途中のファイルを JSON として読めなかったとき。理由の {0}、{1}、{2} は、read-target.js が名前、パス、訳の字に替える)。importmapの誤り(HTML の importmap を読めなかったときの誤りの文。ファイルと行を添える)は、止めずに無視する(出す物の 無視)
+-- 入力: 材(JSON。「段」の値ごとに分かる欄だけを持つ。対象の型と対象の字(依頼の対象の値の typeof の字と、String にした字。null の型は null)、対象(対象のパスの字)、件数、上限、読めない(読めなかったファイルのパスの配列))。JSONを読めない(記入や途中のファイルを JSON として読めなかったとき。理由の {0}、{1}、{2} は、read-target.js が名前、パス、訳の字に替える)。importmapの誤り(HTML の importmap を読めなかったときの誤りの文。ファイルと行を添える)は、止めずに無視する(出す物の 無視)
 CREATE TABLE 要る入力(名前 TEXT);
 INSERT INTO 要る入力 VALUES ('材');
 CREATE VIEW 元 AS SELECT 中身 AS j FROM ファイル WHERE 名前 = '材';
@@ -1190,7 +1190,7 @@ CREATE VIEW 出す物(名前, 中身) AS SELECT '表示', (SELECT json_group_arr
 -- ■ make-adjust-prompt.sql
 -- 調べて合わせるサブエージェントに渡す委任の指示文を、references/調べて合わせる.md の章のコードブロックの空欄に値を書き込んで作り、表示する。
 -- 入力: tmp:=<一時フォルダ> skill:=<SKILL.md があるフォルダ> scan=<tmp>/target-scan.json target=<tmp>/target.json run=<tmp>/db-run.json 失敗=<tmp>/failure.json 記録=<tmp>/adjust-rounds.json
---       測る前の段からは called:=<呼んだ step> stopped:=<止まった理由>、測る段からは failure:=<失敗の 1 行目>。ユーザーが続け方を決めたときだけ user-way:=<続け方>
+--       測る前の step からは called:=<呼んだ step> stopped:=<止まった理由>、測る step からは failure:=<失敗の 1 行目>。ユーザーが続け方を決めたときだけ user-way:=<続け方>
 -- 書くもの: <一時フォルダ>/adjust-rounds.json(使った pendingTell を消す)
 CREATE TABLE 要る入力(名前 TEXT);
 CREATE VIEW 引数 AS SELECT
@@ -1266,7 +1266,7 @@ CREATE VIEW 中止 AS
   SELECT 1 AS 順, 'make-adjust-prompt の呼び出しの形が違う(' || 名前 || ')' AS 理由, 'SKILL.md の step のコマンドの形で実行し直す。' AS 次 FROM 値 WHERE (名前 = '余り' OR 名前 NOT GLOB '*[^-A-Za-z0-9_]*') AND 名前 NOT IN ('tmp','skill','called','stopped','failure','user-way','scanのパス','targetのパス','runのパス','失敗のパス','記録のパス','scanの誤り','targetの誤り','runの誤り','失敗の誤り','記録の誤り')
   UNION ALL SELECT 2, 'make-adjust-prompt に tmp がない', 'SKILL.md の step のコマンドの形で実行し直す。' FROM 引数 WHERE COALESCE(tmp, '')='' OR COALESCE(skill, '')=''
   UNION ALL SELECT 3, 'called には stopped が要る', 'SKILL.md の step のコマンドの形で実行し直す。' FROM 引数, 呼び WHERE called IS NOT NULL AND stopped IS NULL
-  UNION ALL SELECT 4, '測る段から呼ぶときは failure が要る', 'SKILL.md の step のコマンドの形で実行し直す。' FROM 引数, 呼び WHERE called IS NULL AND failure IS NULL
+  UNION ALL SELECT 4, '測る step から呼ぶときは failure が要る', 'SKILL.md の step のコマンドの形で実行し直す。' FROM 引数, 呼び WHERE called IS NULL AND failure IS NULL
   UNION ALL SELECT 5, '調べて合わせる委任の指示文を作れない(references/調べて合わせる.md を読めない)', '標準エラーの理由を確かめてから、もう一度実行する。' FROM 指示の文書 WHERE md IS NULL
   -- 読むファイルが読めないときは、そのファイルの名前と読み取りの失敗を理由にする
   UNION ALL SELECT 6, f.file || ' を読めない(' || COALESCE((SELECT 値 FROM 値 WHERE 名前=f.名 || 'の誤り'), '引数がない') || ')', 'OS の一時フォルダを読めるかを確かめてから、もう一度実行する。'
@@ -1804,7 +1804,7 @@ INSERT INTO 外 SELECT 1, '描けない文字: ' || (f ->> '$."字"') FROM 事 W
 -- decideScope: 点検用の行の値の文字を持つ要素が 1 つもなければ、描かれないとして止める
 INSERT INTO 外 SELECT 1, '点検用のデータの画面が描かれない(' || iif(f ->> '$."誤りの数"' > 0, f ->> '$."誤り"', '点検用の行の値の文字が、ふだんの幅の画面に 1 つも出ていない') || ')' FROM 事 WHERE 段 = '点検用の描画' AND f ->> '$."数"' = 0;
 
--- 応答の形の外れは終了コード 2。ほかの段の終了コードは、呼ぶ側の使い方のまま
+-- 応答の形の外れは終了コード 2。「段」がほかの値のときの終了コードは、呼ぶ側の使い方のまま
 CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS SELECT '', 文, '', iif((SELECT 段 FROM 事) = '応答の形', 2, 1) FROM 外 ORDER BY n;
 CREATE VIEW 出す物(名前, 中身) AS SELECT '道', iif(ifnull((SELECT 良 FROM 道の良否), 0), 'true', 'false')
   UNION ALL SELECT '引数', iif(ifnull((SELECT 良 FROM 引数の良否), 0), 'true', 'false')

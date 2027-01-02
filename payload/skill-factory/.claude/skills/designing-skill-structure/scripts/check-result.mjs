@@ -81,10 +81,10 @@ const draftProblems = (n, text) => {
   const p = [];
   // 後のスキルが題名から作業の名前を取り出すので、題名の前後の決まった語を求める
   if (!/^# .+のスキルの分割設計書$/.test(lines[0])) p.push(`/${n}: 1 行目が「# <作業の名前>のスキルの分割設計書」でない。直し方: 1 行目を直す`);
-  if (!lines.some((l) => l.startsWith('要件定義書: '))) p.push(`/${n}: 「要件定義書: 」の行がない。直し方: 行を足す`);
+  if (!lines.some((l) => l.startsWith('要件定義書: '))) p.push(`/${n}: 「要件定義書: 」の行がない。直し方: 行を補う`);
   const found = lines.filter((l) => l.startsWith('## '));
   const missing = CHAPTERS.filter((c) => !found.includes(c));
-  if (missing.length > 0) p.push(`/${n}: 章「${missing.join('」「')}」がない。直し方: 章を足す`);
+  if (missing.length > 0) p.push(`/${n}: 章「${missing.join('」「')}」がない。直し方: 章を補う`);
   else if (found.join('\n') !== CHAPTERS.join('\n')) p.push(`/${n}: 章の見出しが「${CHAPTERS.join('」「')}」の 7 つをこの順に持たない。直し方: 見出しを直す`);
   return p;
 };

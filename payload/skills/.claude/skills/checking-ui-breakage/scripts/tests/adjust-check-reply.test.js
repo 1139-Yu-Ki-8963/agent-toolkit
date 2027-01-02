@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 決まり 決まり/まとめ.sql/adjust-check-reply.sql が、返り値の形の外れと、記録の 2 回続いた外れで中止し、記録の 1 回目の外れで「記録の外れ」と次に伝えることを残し、合格の返り値を止まった段ごとの道にし、不合格の返り値を同じ失敗が続いた回数で「続け方を聞く」か「やり直す」にし、判断の材料を作るかを確かめる。
+// 目的: 決まり 決まり/まとめ.sql/adjust-check-reply.sql が、返り値の形の外れと、記録の 2 回続いた外れで中止し、記録の 1 回目の外れで「記録の外れ」と次に伝えることを残し、合格の返り値を止まった step ごとの道にし、不合格の返り値を同じ失敗が続いた回数で「続け方を聞く」か「やり直す」にし、判断の材料を作るかを確かめる。
 // 引数: なし(node --test で実行する)
 // 読むもの: ../決まり/まとめ.sql/adjust-check-reply.sql、../決まり/まとめ.sql/adjust-check-notes.sql
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -30,7 +30,7 @@ const json = r => { assert.equal(r.status, 0, r.stderr); return JSON.parse(r.std
 const PASS = '結果: 合格\n変えた差し込み口: afterOpen\n調べたこと: 開いて 1 秒後に戻る\n';
 const PRE_PASS = '結果: 合格\n書き直した記入: kit-db.json の login\n調べたこと: ログインの列が違った\n';
 
-test('合格の返り値は、測る段では「合格」、測る前の段では止まった段ごとの道になり、呼んだ回を記録する', () => {
+test('合格の返り値は、測る step では「合格」、測る前の step では止まった step ごとの道になり、呼んだ回を記録する', () => {
   const d = tmp(PASS);
   assert.deepEqual(json(run(d)), { result: '合格', count: 1 });
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(d, 'adjust-rounds.json'), 'utf8')).rounds, [{ called: null, result: '合格' }]);
@@ -60,7 +60,7 @@ test('返り値が決めた形でないときと、呼び出しの誤りは、�
   const r = run(tmp('うまくいきました\n'));
   assert.equal(r.status, 2); assert.match(r.stderr, /^理由: 調べて合わせるサブエージェントの返り値が決めた形と違う\(うまくいきました\)\n/);
   const pre = run(tmp(PASS), '4-2');
-  assert.equal(pre.status, 2, '測る前の段の返り値は「書き直した記入:」の行を持つ');
+  assert.equal(pre.status, 2, '測る前の step の返り値は「書き直した記入:」の行を持つ');
   const bad = spawnSync(process.execPath, [...RUN, '--bad', 'x'], { encoding: 'utf8' });
   assert.equal(bad.status, 2); assert.match(bad.stderr, /^理由: .+\nユーザーが次にすること: .+\n$/);
 });

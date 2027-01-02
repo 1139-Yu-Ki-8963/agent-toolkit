@@ -87,7 +87,7 @@ test('3-3: 求める件数とケースの数が違うときと、観点の番号
   const d = copy({ 'ケースと求める件数の一覧.json': (j) => { j['求める件数'][0]['数'] = 2; j['ケース'][1]['観点の番号'] = 'V-9'; return j; } });
   const r = check('3-3', d);
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /表の行「照合のスクリプト 1 本」のケースが 1 件で、求める件数 2 と違う/);
+  assert.match(r.stderr, /表の行「突き合わせのスクリプト 1 本」のケースが 1 件で、求める件数 2 と違う/);
   assert.match(r.stderr, /V-2 と違う/);
 });
 

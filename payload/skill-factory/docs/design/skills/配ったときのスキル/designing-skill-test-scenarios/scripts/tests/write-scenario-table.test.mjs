@@ -48,7 +48,7 @@ test('章がないときは、中身のない行 1 行のあとに追加した�
   const out = JSON.parse(r.stdout);
   assert.deepEqual(out, { 書く一覧: [{ 書く先: plan, 中身のパス: content(d), 既にある: true }], 変更なし: [], 書き換えの有無: '書いた' });
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(d, '書く一覧.json'), 'utf8')), out);
-  assert.equal(fs.readFileSync(content(d), 'utf8'), `${original}\n${TABLE('流さない | 実施する範囲 正常系だけ に入っていない')}\n`);
+  assert.equal(fs.readFileSync(content(d), 'utf8'), `${original}\n${TABLE('流さない | 実施する範囲 正常系だけ に含まれていない')}\n`);
   // 最終出力の置き場(テスト計画書)は、スクリプトが書かないので、元の中身のまま
   assert.equal(fs.readFileSync(plan, 'utf8'), original);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(d, 'シナリオの流すか.json'), 'utf8'))['案の実施する範囲'], '正常系だけ');

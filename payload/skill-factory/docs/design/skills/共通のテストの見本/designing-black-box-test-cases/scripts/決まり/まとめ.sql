@@ -71,7 +71,7 @@ CREATE TABLE 単_割り AS SELECT r.value ->> '$.ID' AS id, r.value -> '$."テ�
 CREATE TABLE 単_内 AS SELECT d.*, (SELECT a.対象 FROM 単_割り a WHERE a.id IS d.s ->> '$.ID') AS 要 FROM 単_段 d WHERE d.工程 IS NOT '総合' AND d.s ->> '$."区分"' = '内部結合';
 INSERT INTO 外れた行 SELECT 70, d.si, 0, w.key, 'テストケース ' || d.ids || ': シナリオ ' || d.sid || ' の「' || w.value || '」を対象にするテストケースが ' || (SELECT count(*) FROM 単_持ち m WHERE m.si = d.si AND json_type(m.o, '$."対象"') = 'text' AND m.対字 = w.value) || ' 件。欄「対象」をこの字にして 1 件にする'
   FROM 単_内 d, json_each(d.要) w WHERE (SELECT count(*) FROM 単_持ち m WHERE m.si = d.si AND json_type(m.o, '$."対象"') = 'text' AND m.対字 = w.value) <> 1;
-INSERT INTO 外れた行 SELECT 70, d.si, 1, m.ti, 'テストケース ' || ifnull(m.ID, 'undefined') || ': 対象「' || m.対字 || '」は、シナリオ ' || d.sid || ' でテストケースにする段でない。このテストケースを消し、済んでいる段は事前のデータに書く(テストケースにする対象: ' || ifnull((SELECT group_concat(value, '、' ORDER BY key) FROM json_each(d.要)), '') || ')'
+INSERT INTO 外れた行 SELECT 70, d.si, 1, m.ti, 'テストケース ' || ifnull(m.ID, 'undefined') || ': 対象「' || m.対字 || '」は、シナリオ ' || d.sid || ' でテストケースにする業務の手順でない。このテストケースを消し、済んでいる業務の手順は事前のデータに書く(テストケースにする対象: ' || ifnull((SELECT group_concat(value, '、' ORDER BY key) FROM json_each(d.要)), '') || ')'
   FROM 単_内 d JOIN 単_持ち m ON m.si = d.si WHERE NOT (json_type(m.o, '$."対象"') IS 'text' AND EXISTS (SELECT 1 FROM json_each(d.要) w WHERE w.value = m.対字));
 CREATE VIEW 単_外 AS SELECT * FROM 単_段 WHERE 工程 IS NOT '総合' AND s ->> '$."区分"' = '外部結合';
 CREATE VIEW 単_正常 AS SELECT * FROM 単_持ち WHERE substr(対字, 1, 6) <> '失敗の扱い：';
@@ -354,7 +354,7 @@ CREATE VIEW 出す物(名前, 中身) AS SELECT '表示', json_array(CASE
 -- ■ 基本の経路.sql
 -- 先に: まとめ.sql/経路元は元.sql
 -- 先に: まとめ.sql/基本の経路の共通.sql
--- シナリオの JSON から、基本の経路と、シナリオごとのテストケースにする段を決めて、結果の JSON を書く
+-- シナリオの JSON から、基本の経路と、シナリオごとのテストケースにする業務の手順を決めて、結果の JSON を書く
 -- 呼び方: 書き出す.mjs 決まり/まとめ.sql/基本の経路.sql 元=<シナリオの JSON> 出力:=<結果の JSON を書くパス>
 -- 終了は 0(書けた)、1(JSON を読めないか、書けない)、2(引数の誤り)
 CREATE TABLE 要る入力(名前 TEXT);
@@ -369,7 +369,7 @@ CREATE VIEW 出す物(名前, 中身)
   UNION ALL SELECT '書けない', json_object('理由', (SELECT 値 FROM 値 WHERE 名前 = '元のパス') || ' から {先} を書けない({コード})', '次', 'パスと JSON の中身を確かめてから、もう一度実行する', '終了', 1)
   UNION ALL SELECT '表示', json_array('書いた: ' || (SELECT 値 FROM 値 WHERE 名前 = '出力'));
 -- ■ 基本の経路の共通.sql
--- 内部結合のシナリオについて、業務ごとの基本の経路のシナリオと、シナリオごとのテストケースにする段を決める(references/シナリオからのテストケースの作り方.md の章「テストケースの単位」)
+-- 内部結合のシナリオについて、業務ごとの基本の経路のシナリオと、シナリオごとのテストケースにする業務の手順を決める(references/シナリオからのテストケースの作り方.md の章「テストケースの単位」)
 -- 先の決まりが、表「経路元」(j: シナリオの JSON)を作る。結果は、ビュー「経路の結果」(j) に {業務: [{業務, 基本の経路}], シナリオ: [{ID, 業務, 基本の経路か, テストする対象, 済んでいる段}]} で出る
 CREATE TABLE 経の決め AS SELECT EXISTS (SELECT 1 FROM json_each(CASE WHEN json_type(m.j, '$."テストの決めごと"') = 'array' THEN m.j -> '$."テストの決めごと"' ELSE '[]' END) r
   WHERE r.type = 'object' AND r.value ->> '$."決めごと"' = 'テストの種類' AND r.value ->> '$."値"' = 'シナリオテストだけ') AS 全 FROM 経路元 m;
@@ -378,13 +378,13 @@ CREATE TABLE 経の内 AS SELECT si, o, num, 業, row_number() OVER (PARTITION B
     SELECT s.key AS si, s.value AS o, CAST(ifnull(全部の語('\d+', ifnull(字(s.value ->> '$.ID'), 'undefined')) ->> 0, 0) AS INTEGER) AS num, ifnull(s.value -> '$."業務"', 'u') AS 業
     FROM 経路元 m, json_each(CASE WHEN json_type(m.j, '$."シナリオ"') = 'array' THEN m.j -> '$."シナリオ"' ELSE '[]' END) s
     WHERE s.type = 'object' AND s.value ->> '$."区分"' = '内部結合'));
--- 段。名前が同じ段は、流れの初めの 1 つだけを数える(初 = 1)
+-- 業務の手順。名前が同じ業務の手順は、流れの初めの 1 つだけを数える(初 = 1)
 CREATE TABLE 経の段 AS SELECT si, 業, 順位, pos, 名, 対, row_number() OVER (PARTITION BY si, 名 ORDER BY pos) = 1 AS 初, 空 FROM (
   SELECT n.si, n.業, n.順位, f.key AS pos, ifnull(CASE WHEN f.type = 'object' THEN f.value -> '$."名前"' END, 'null') AS 名,
     ifnull(CASE WHEN f.type = 'object' THEN f.value ->> '$."種類"' END, 'undefined') || '：' || ifnull(CASE WHEN f.type = 'object' THEN f.value ->> '$."名前"' END, 'undefined') AS 対, f.type = 'null' AS 空
   FROM 経の内 n, json_each(CASE WHEN json_type(n.o, '$."流れ"') = 'array' THEN n.o -> '$."流れ"' ELSE '[]' END) f);
 CREATE INDEX 経の段の索引 ON 経の段(si, pos);
--- 段の持ち主は、その名前の段を持つシナリオのうち、順位がいちばん小さい物(基本の経路は 0)
+-- 業務の手順の持ち主は、その名前の業務の手順を持つシナリオのうち、順位がいちばん小さい物(基本の経路は 0)
 CREATE TABLE 経の持ち AS SELECT d.si, d.pos, d.対 FROM 経の段 d JOIN (SELECT 業, 名, min(順位) AS 最 FROM 経の段 WHERE 初 GROUP BY 業, 名) m ON m.業 = d.業 AND m.名 = d.名 AND m.最 = d.順位, 経の決め k WHERE d.初 AND NOT k.全;
 CREATE TABLE 経の対象 AS SELECT n.si, CASE WHEN k.全 THEN json_array(ifnull((SELECT group_concat(対, '→' ORDER BY pos) FROM 経の段 d WHERE d.si = n.si), ''))
     WHEN NOT EXISTS (SELECT 1 FROM 経の持ち h WHERE h.si = n.si) THEN json_array('終わりの状態：' || ifnull(n.o ->> '$."名前"', 'undefined'))
@@ -442,7 +442,7 @@ CREATE TABLE 違反(g INTEGER, a INTEGER, b INTEGER, s TEXT);
 
 INSERT INTO 違反 SELECT 1, 0, 0, 工程 || ' の 工程: 欄「工程」が「' || coalesce(本.j ->> '$.工程', CASE json_type(j, '$.工程') WHEN 'null' THEN 'null' ELSE 'undefined' END) || '」で、名前の工程「' || 工程 || '」と違う' FROM 本 WHERE (j ->> '$.工程') IS NOT 工程 OR json_type(j, '$.工程') <> 'text';
 INSERT INTO 違反 SELECT 2, i, 0, 工程 || ' の ' || id || ': 単体のテストケースの対象「' || 対象 || '」が「→」を持つ(移るところの受け渡しは結合で確かめる)' FROM 事例, 本 WHERE 工程 = '単体' AND instr(対象, '→');
-INSERT INTO 違反 SELECT 2, i, 0, 工程 || ' の ' || id || ': 結合のテストケースの対象「' || 対象 || '」が、段(<種類>：<段の名前>)、流れ、終わりの状態、失敗の扱いのどの形でもない(1 つの機能の中のことは単体で確かめる)' FROM 事例, 本 WHERE 工程 = '結合' AND NOT regexp('^(画面|処理|外部|終わりの状態|失敗の扱い)：', 対象);
+INSERT INTO 違反 SELECT 2, i, 0, 工程 || ' の ' || id || ': 結合のテストケースの対象「' || 対象 || '」が、業務の手順(<種類>：<業務の手順の名前>)、流れ、終わりの状態、失敗の扱いのどの形でもない(1 つの機能の中のことは単体で確かめる)' FROM 事例, 本 WHERE 工程 = '結合' AND NOT regexp('^(画面|処理|外部|終わりの状態|失敗の扱い)：', 対象);
 
 CREATE TABLE 技 AS SELECT i, CASE WHEN json_type(r, '$.テスト条件') = 'text' THEN r ->> '$.テスト条件' ELSE '' END AS 条件,
   (r ->> '$.技法.シナリオテスト.判定') IS '使った' AS シ, (r ->> '$.技法.境界値分析.判定') IS '使った' AS 境, (r ->> '$.技法.同値分割法.判定') IS '使った' AS 同 FROM 行 WHERE 名 = '技法';
@@ -856,7 +856,7 @@ CREATE TABLE 節 AS SELECT p, 欄.名, row_number() OVER (PARTITION BY p ORDER B
 CREATE TABLE 節の中 AS SELECT p, 節.名, 節.o, 節.k AS 節, row_number() OVER (PARTITION BY p, 節.k ORDER BY e.id) AS o2, e.key AS k, e.type AS 型, 節.v -> e.fullkey AS v FROM 節, json_each(CASE 節.型 WHEN 'object' THEN 節.v ELSE '{}' END) e WHERE 節.k IN ('今回の状態', '読んだ範囲');
 
 CREATE TABLE 外れ(段, a, b, c, d, 文);
--- 段 0 は、オブジェクトでない部分。読めない部分(中身が null)は、呼ぶ側が先に文を出す
+-- 「段」の 0 は、オブジェクトでない部分。読めない部分(中身が null)は、呼ぶ側が先に文を出す
 INSERT INTO 外れ SELECT 0, p, 0, 0, 0, '部分の JSON ' || 道 || ' がオブジェクトでない' FROM 渡 WHERE json_type(j) NOT IN ('object', 'null');
 INSERT INTO 外れ SELECT 1, p, 1, o, 0, 名 || ': 決まった欄の外の欄: ' || k FROM 欄 WHERE k NOT IN (SELECT 名 FROM 名前の列 WHERE 種 = '欄');
 -- 1 つの値だけを持つ欄。先の部分の値と違うときは、先の値と同じ値を最後に書いた部分の名前を出す

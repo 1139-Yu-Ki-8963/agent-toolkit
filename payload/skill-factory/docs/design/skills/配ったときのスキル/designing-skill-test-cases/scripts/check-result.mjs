@@ -93,7 +93,7 @@ function check33(r) {
     for (const row of rows) closed(`${w}の表の行`, row, ROWS);
     if (!/^V-\d+$/.test(String(c['観点の番号']))) add(`${w}の観点の番号が「V-<番号>」の形でない`);
     if (!str(c['何を疑うか'])) add(`${w}の何を疑うかが空`);
-    // 表の行が「照合のスクリプト 1 本」か「スクリプト 1 本」を持つケースは、スクリプトで確かめる(エラー推測の行にも数えるスクリプトのケースを含む)
+    // 表の行が「突き合わせのスクリプト 1 本」か「スクリプト 1 本」を持つケースは、スクリプトで確かめる(エラー推測の行にも数えるスクリプトのケースを含む)
     const want = rows.some((row) => SCRIPT_ROWS.includes(row)) ? 'スクリプトで確かめる' : 'スキルを流して確かめる';
     if (rows.every((row) => ROWS.includes(row)) && c['確かめ方'] !== want) add(`${w}の確かめ方が、表の行「${rows.join('、')}」の確かめ方「${want}」と違う`);
     for (const n of arr(`${w}の対象の番号`, c['対象の番号'])) if (!targets.has(n)) add(`${w}の対象の番号 ${n} が、テストの対象の一覧にない`);
@@ -212,7 +212,7 @@ function check36(r) {
   const cannotNums = new Set((tb['実行環境で作れない状況'] || []).map((x) => x['ケースの番号']));
   const env = r['対象と環境'] || {};
   if (env['範囲'] !== 'シナリオテスト') add('対象と環境の範囲が「シナリオテスト」でない');
-  for (const k of ['OS', 'node', 'git', '作業フォルダ', '照合のスクリプトの置き場']) if (!str(env[k])) add(`対象と環境の ${k} が空`);
+  for (const k of ['OS', 'node', 'git', '作業フォルダ', '突き合わせのスクリプトの置き場']) if (!str(env[k])) add(`対象と環境の ${k} が空`);
   const views = arr('欄「テスト観点の一覧」', r['テスト観点の一覧']);
   const vs = new Set();
   const usedTechs = new Set();

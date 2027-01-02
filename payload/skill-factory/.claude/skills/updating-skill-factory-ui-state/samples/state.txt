@@ -7,7 +7,7 @@
     {"stage": 2, "name": "分割設計書", "status": "済み"},
     {"stage": 3, "name": "構成の案", "status": "済み"},
     {"stage": 4, "name": "SKILL.md", "status": "下書き"},
-    {"stage": 5, "name": "照合の指摘の一覧", "status": "未着手"},
+    {"stage": 5, "name": "突き合わせの指摘の一覧", "status": "未着手"},
     {"stage": 6, "name": "テスト計画書", "status": "未着手"},
     {"stage": 7, "name": "シナリオテストの表", "status": "未着手"},
     {"stage": 8, "name": "判定の記録", "status": "未着手"}

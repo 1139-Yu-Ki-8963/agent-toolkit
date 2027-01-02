@@ -52,7 +52,7 @@ export const PLAN = (p) => `# 検証計画: sample-listing
 - 控えの一覧のパス: ${p.verification}/baseline.txt
 - 外の状態を調べるコマンド: ["node","-e","console.log(0)"]
 - 写さないパス: ["secret"]
-- 流す役のモデル: なし
+- 流す担当のモデル: なし
 
 ## 6. 前提条件と責務
 

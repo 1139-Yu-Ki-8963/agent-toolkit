@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 決まり/まとめ.sql/adjust-decide.sql、決まり/まとめ.sql/adjust-check-notes.sql、決まり/まとめ.sql/adjust-check-result.sql、決まり/まとめ.sql/adjust-summary.sql のテスト。見本の画面 1(1 回目の絞り込みのあとに一覧が初めの表示に戻る)、見本の画面 2(採番なしの文字の主キー)、見本の画面 3(アイコンだけの列)の合わせ方、前の adjust.json の項目が残ること、記録の確かめ(測る前の段で書き直した記入 fills を含む)、--check-result、--summary(kit-db.json の一意の項目の列と、主キーの控えで点検用の行を見分けたことを含む)、同じ入力から同じ adjust.json を書くことを確かめる。
+// 目的: 決まり/まとめ.sql/adjust-decide.sql、決まり/まとめ.sql/adjust-check-notes.sql、決まり/まとめ.sql/adjust-check-result.sql、決まり/まとめ.sql/adjust-summary.sql のテスト。見本の画面 1(1 回目の絞り込みのあとに一覧が初めの表示に戻る)、見本の画面 2(採番なしの文字の主キー)、見本の画面 3(アイコンだけの列)の合わせ方、前の adjust.json の項目が残ること、記録の確かめ(測る前の step で書き直した記入 fills を含む)、--check-result、--summary(kit-db.json の一意の項目の列と、主キーの控えで点検用の行を見分けたことを含む)、同じ入力から同じ adjust.json を書くことを確かめる。
 // 引数: なし(node で直接実行する)
 // 読むもの: scripts/ の対象のスクリプトと、scripts/tests/.fixtures/ の架空の見本
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -154,9 +154,9 @@ t('--check-notes: 外れは「外れ: <道>: <理由>」を 1 行ずつで終了
   put(d, 'adapter-notes.json', Object.assign(goodNotes(d), { hooks: [] }));
   assert.strictEqual(run(d, '--check-notes').code, 1);
 });
-// 測る前の段で呼ばれたときの記録。調べるテストを流さず、記入だけを書き直すので、checks と hooks が空で、fills を持つ。
+// 測る前の step で呼ばれたときの記録。調べるテストを流さず、記入だけを書き直すので、checks と hooks が空で、fills を持つ。
 const preNotes = () => ({ failure: 'kit-app/public/members.html と同じ名前か、画面が呼ぶ API のパスを持つサーバー側のスクリプトが 0 件で、画面に値を渡すサーバーのコードを見つけられない。', probe: 'なし', checks: [], hooks: [], fills: [{ file: 'target-fix.json', path: 'serverScripts', what: 'server/routes.py をサーバー側のスクリプトに書いた', why: '経路を辞書 ROUTES で決めていて、名前でも経路の道筋でも見つからない' }], attempts: ['A'] });
-t('--check-notes: 測る前の段の記録(hooks が空で、fills が 1 つ以上)は合格。fills の file が kit.json、kit-db.json、target-fix.json のどれでもないか、欄がないときと、hooks と fills がどちらも空のときは外れ', () => {
+t('--check-notes: 測る前の step の記録(hooks が空で、fills が 1 つ以上)は合格。fills の file が kit.json、kit-db.json、target-fix.json のどれでもないか、欄がないときと、hooks と fills がどちらも空のときは外れ', () => {
   const d = dir(); put(d, 'adapter-notes.json', preNotes());
   const r = run(d, '--check-notes'); assert.strictEqual(r.code, 0, r.out + r.err);
   assert.ok(r.out.endsWith('同じ失敗が続いた回数: 1\n'), r.out);
@@ -168,7 +168,7 @@ t('--check-notes: 測る前の段の記録(hooks が空で、fills が 1 つ以�
   put(d, 'adapter-notes.json', Object.assign(preNotes(), { fills: 'x' }));
   assert.ok(run(d, '--check-notes').out.includes('外れ: fills: 配列でない'));
 });
-t('--summary: 測る前の段で書き直した記入 fills を、「記入で合わせたところ:」の行で、アダプタで合わせたところの前に書く', () => {
+t('--summary: 測る前の step で書き直した記入 fills を、「記入で合わせたところ:」の行で、アダプタで合わせたところの前に書く', () => {
   assert.deepStrictEqual(summaryLines(undefined, undefined, Object.assign(preNotes(), { hooks: [{ name: 'afterOpen', what: 'a', why: 'b' }] })), [
     '記入で合わせたところ: target-fix.json の serverScripts(server/routes.py をサーバー側のスクリプトに書いた。経路を辞書 ROUTES で決めていて、名前でも経路の道筋でも見つからない)',
     'アダプタで合わせたところ: afterOpen(a。b)',

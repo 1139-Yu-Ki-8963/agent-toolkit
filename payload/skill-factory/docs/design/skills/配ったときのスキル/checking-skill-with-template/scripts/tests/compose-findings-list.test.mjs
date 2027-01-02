@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'compose-findings-list.mjs');
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'test-compose-findings-list-'));
 const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
-const RULE = '## 規約の照合\n| 規則 | ファイル:行 | 違反の内容 | 直し方の案 |\n|---|---|---|---|\n';
+const RULE = '## 規約の突き合わせ\n| 規則 | ファイル:行 | 違反の内容 | 直し方の案 |\n|---|---|---|---|\n';
 try {
   const skill = path.join(tmp, 'trying-fixture');
   fs.mkdirSync(path.join(skill, 'references'), { recursive: true });
@@ -22,7 +22,7 @@ try {
   const work = path.join(tmp, 'work');
   fs.mkdirSync(work);
   const w = (name, body) => fs.writeFileSync(path.join(work, name), body);
-  w('対象のスキル.json', JSON.stringify({ 対象のスキルのフォルダ: skill, 対象のファイルの一覧: [path.join(skill, 'SKILL.md'), path.join(skill, 'a.md')], 照合を始めた日時: '2026-12-09-1030', スキルの中身のハッシュ値: '0123456789ab' }));
+  w('対象のスキル.json', JSON.stringify({ 対象のスキルのフォルダ: skill, 対象のファイルの一覧: [path.join(skill, 'SKILL.md'), path.join(skill, 'a.md')], 突き合わせを始めた日時: '2026-12-09-1030', スキルの中身のハッシュ値: '0123456789ab' }));
   w('DB の指摘.md', '| スキル管理 DB | 決まり | skills/x/SKILL.md | 中身 |\n');
   w('検証者の返り値-1.md', `${RULE}| 規則「結果の形」 | skills/x/SKILL.md:20-22 | 形を持たない | 追加する |\n| 規則「1 体だけ」 | SKILL.md:20 | x | y |\n`);
   w('検証者の返り値-2.md', `${RULE}| 規則「別の観点」 | SKILL.md:20 | x | y |\n`);
@@ -30,7 +30,7 @@ try {
   const r = run(work, 'なし');
   assert.equal(r.status, 0, r.stderr);
   assert.ok(r.stdout.startsWith('# 指摘の一覧\n'));
-  assert.ok(r.stdout.includes('| スキル管理 DB | 決まり |'), 'DB の指摘を雛形の照合の表に入れる');
+  assert.ok(r.stdout.includes('| スキル管理 DB | 決まり |'), 'DB の指摘を雛形の突き合わせの表に入れる');
   assert.ok(r.stdout.includes('| 規則「結果の形」 | skills/x/SKILL.md:20-22 |'), '範囲と 3 行差の箇所を、同じ観点で同じ箇所とみなす');
   assert.ok(!r.stdout.includes('1 体だけ') && !r.stdout.includes('別の観点'), '1 体だけが指した行は残らない');
   assert.ok(r.stdout.includes('比べたファイル: 2 件\n雛形の違反: 1 件\n規約の違反: 1 件'), r.stdout);

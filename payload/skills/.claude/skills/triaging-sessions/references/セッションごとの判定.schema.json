@@ -30,7 +30,7 @@
           },
           "今の名前": {
             "type": "string",
-            "minLength": 0
+            "minLength": 1
           },
           "状態": {
             "enum": [
@@ -50,11 +50,11 @@
           },
           "見る場所": {
             "type": "string",
-            "minLength": 0
+            "minLength": 1
           },
           "付ける名前": {
             "type": "string",
-            "minLength": 0
+            "minLength": 1
           },
           "lastActivityAt": {
             "type": "string",

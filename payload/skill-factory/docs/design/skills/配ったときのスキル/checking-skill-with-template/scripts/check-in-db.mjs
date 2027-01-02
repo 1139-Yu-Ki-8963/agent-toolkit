@@ -37,6 +37,6 @@ const now = new Date(); const two = (n) => String(n).padStart(2, '0');
 fs.writeFileSync(path.join(temp, 'DB の指摘.md'), rows.map((l) => `${l}\n`).join(''));
 fs.writeFileSync(path.join(temp, '対象のスキル.json'), `${JSON.stringify({
   対象のスキルのフォルダ: path.resolve(skill), 対象のファイルの一覧: listTargetFiles(path.resolve(skill)),
-  照合を始めた日時: `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}`, スキルの中身のハッシュ値: contentHash(real),
+  突き合わせを始めた日時: `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}`, スキルの中身のハッシュ値: contentHash(real),
 }, null, 1)}\n`);
 console.log(`DB が断った理由: ${rows.length} 件`);

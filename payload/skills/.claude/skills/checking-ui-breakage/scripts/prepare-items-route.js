@@ -52,7 +52,7 @@ function copyPrevious(tmp, kitDir, screen) {
     const d = path.join(tmp, n);
     if (!fs.existsSync(s) || fs.existsSync(d)) continue;
     if (n === 'adapter-notes.json') {
-      // 測る前の段で書き直した記入 fills は、その実行の一時フォルダにだけあり、次の実行に引き継がないため除く。
+      // 測る前の step で書き直した記入 fills は、その実行の一時フォルダにだけあり、次の実行に引き継がないため除く。
       const j = JSON.parse(fs.readFileSync(s, 'utf8'));
       delete j.fills;
       fs.writeFileSync(d, JSON.stringify(j, null, 2) + '\n');

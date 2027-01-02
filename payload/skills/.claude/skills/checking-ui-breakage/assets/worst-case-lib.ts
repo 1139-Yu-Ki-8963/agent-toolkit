@@ -122,7 +122,7 @@ function itemNames(): Set<string> {
 // 列の、項目の名前の形。親の表の列で、子の表に同じ名前の列があるときは parentColumnName の名前、ほかは列の名前。
 const nameOn = (side: Side, c: string, childNames: Set<string>) => (side === 'parent' && childNames.has(c) ? parentColumnName(c) : c);
 
-// 識別用の文字を入れる列の候補。文字の型の列(型の名前が char、text、clob、string のどれかを含む列)を、次の 4 段の順に並べる(同じ段の中は表の定義の順)。1 段目は子の表の、主キーでも一意の列でも親に結ぶ列でもログインした人に結ぶ列でもない列、2 段目は子の表の、一意の列のうち主キーでも親に結ぶ列でもログインした人に結ぶ列でもない列、3 段目は親の表の、主キーでも一意の列でもない列、4 段目は親の表の、一意の列のうち主キーでない列。どの段にもないときは、空の並びを返す(点検用の行は、主キーの控えで見分ける)。項目の列かは、ここでは見ない(markColumnOf が見る)。
+// 識別用の文字を入れる列の候補。文字の型の列(型の名前が char、text、clob、string のどれかを含む列)を、次の 4 つの組の順に並べる(同じ組の中は表の定義の順)。1 つ目の組は子の表の、主キーでも一意の列でも親に結ぶ列でもログインした人に結ぶ列でもない列、2 つ目の組は子の表の、一意の列のうち主キーでも親に結ぶ列でもログインした人に結ぶ列でもない列、3 つ目の組は親の表の、主キーでも一意の列でもない列、4 つ目の組は親の表の、一意の列のうち主キーでない列。どの組にもないときは、空の並びを返す(点検用の行は、主キーの控えで見分ける)。項目の列かは、ここでは見ない(markColumnOf が見る)。
 const TEXT_TYPE = /char|text|clob|string/i;
 export async function markCandidates(svc: any): Promise<MarkCol[]> {
   const all = await allColumns(svc);
@@ -137,7 +137,7 @@ export async function markCandidates(svc: any): Promise<MarkCol[]> {
   return out;
 }
 
-// 識別用の文字を入れる列は、候補のうち、項目の列(itemNames)でない最初の列とする。項目の列は、画面に出す点検用の値を識別用の文字で潰すので、どの段でも使わない。項目でない候補がないとき(候補がすべて項目の列か、候補がないとき)は null を返し、点検用の行を主キーの控えで見分ける。AI は選ばない。
+// 識別用の文字を入れる列は、候補のうち、項目の列(itemNames)でない最初の列とする。項目の列は、画面に出す点検用の値を識別用の文字で潰すので、使わない。項目でない候補がないとき(候補がすべて項目の列か、候補がないとき)は null を返し、点検用の行を主キーの控えで見分ける。AI は選ばない。
 // 絞り込みの欄が探す列が項目の列でないか(filterHoldsMark)も、ここで決める。主キーの控えで見分けるときは、この列に「識別用の文字-行の番号」を入れられるときだけ、識別用の文字で絞り込める。
 let markColumnCache: MarkCol | null = null;
 let markColumnDone = false;

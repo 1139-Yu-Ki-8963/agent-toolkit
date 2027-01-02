@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 段と事実を決まりの .sql に渡して、合否と止まる文を受け取る。findings-list.js、make-db-tests.js、make-items.js、make-switch.js が読む
+// 目的: 値「段」と事実を決まりの .sql に渡して、合否と止まる文を受け取る。findings-list.js、make-db-tests.js、make-items.js、make-switch.js が読む
 // 引数: なし(ほかのスクリプトが読む)
 // 読むもの: 呼ぶ側が指定する決まりの .sql
 // 書くもの: なし

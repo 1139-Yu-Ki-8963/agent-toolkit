@@ -747,7 +747,7 @@
     },
     {
       "id": "R-061",
-      "output": "全スキルとの照合の案内",
+      "output": "全スキルとの突き合わせの案内",
       "input": null,
       "path": null,
       "evidence": "revising-skill-writing-rule/SKILL.md:206 「書き換え後の規約の一式と全スキルと完成例との照合は、ユーザーがスキル checking-skill-with-template を呼んで行う。」",
@@ -1182,7 +1182,7 @@
       "output": "準備のファイル(package.json)",
       "input": "E2E テストの準備の一式",
       "path": "e2e/package.json",
-      "evidence": "checking-ui-breakage/references/記入の書き方.md:28 「テストの道具 | 一式の `package.json` の `devDependencies` が `e2e` と `@e2e-dev/web` を持ち」",
+      "evidence": "checking-ui-breakage/references/記入の書き方.md:28 「テストで使うパッケージ | 一式の `package.json` の `devDependencies` が `e2e` と `@e2e-dev/web` を持ち」",
       "from": "setting-up-e2e-test-harness",
       "to": "checking-ui-breakage",
       "kind": "受け渡し",

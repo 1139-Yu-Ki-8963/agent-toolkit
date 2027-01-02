@@ -14,7 +14,7 @@ const [out] = process.argv.slice(2);
 if (!out) {
   console.error('理由: 見本のフォルダを渡していない。\nユーザーが次にすること: node scripts/make-sample.mjs "<見本のフォルダ>" の形で、もう一度実行する。'); process.exit(2);
 }
-const RULE = '## 規約の照合\n| 規則 | ファイル:行 | 違反の内容 | 直し方の案 |\n|---|---|---|---|\n| 規則「中止の文の形」 | SKILL.md:42 | 中止の文が、ユーザーが次にすることを持たない | 「ユーザーが次にすること: 」の行を追加する |\n';
+const RULE = '## 規約の突き合わせ\n| 規則 | ファイル:行 | 違反の内容 | 直し方の案 |\n|---|---|---|---|\n| 規則「中止の文の形」 | SKILL.md:42 | 中止の文が、ユーザーが次にすることを持たない | 「ユーザーが次にすること: 」の行を追加する |\n';
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'checking-skill-sample-'));
 try {
   const skill = path.join(tmp, 'summarizing-logs');
@@ -25,7 +25,7 @@ try {
   const put = (name, text) => fs.writeFileSync(path.join(work, name), text);
   for (const n of [1, 2, 3]) put(`検証者の返り値-${n}.md`, RULE);
   put('DB の指摘.md', '| スキル管理 DB | 作る step のない最終出力 | skills/summarizing-logs/SKILL.md | ログの要約のファイル |\n');
-  put('対象のスキル.json', JSON.stringify({ 対象のスキルのフォルダ: skill, 対象のファイルの一覧: [path.join(skill, 'SKILL.md')], 照合を始めた日時: '2026-12-09-1030', スキルの中身のハッシュ値: '0123456789ab' }));
+  put('対象のスキル.json', JSON.stringify({ 対象のスキルのフォルダ: skill, 対象のファイルの一覧: [path.join(skill, 'SKILL.md')], 突き合わせを始めた日時: '2026-12-09-1030', スキルの中身のハッシュ値: '0123456789ab' }));
   const file = path.join(out, '結果の JSON.txt');
   fs.rmSync(file, { force: true });
   const r = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), 'compose-findings-list.mjs'), work, file], { encoding: 'utf8' });

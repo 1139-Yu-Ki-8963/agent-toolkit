@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 対象のスキルのフォルダの下の、照合の対象のファイルのパスを、1 行に 1 つ、文字の順に並べて出す。名前が . で始まるファイルとフォルダ、直下の作業のフォルダの成果物(tests/、構成の案.md、依頼の一覧.md)、scripts/tests/ の下のテストの見本のフォルダを外す。
+// 目的: 対象のスキルのフォルダの下の、突き合わせの対象のファイルのパスを、1 行に 1 つ、文字の順に並べて出す。名前が . で始まるファイルとフォルダ、直下の作業のフォルダの成果物(tests/、構成の案.md、依頼の一覧.md)、scripts/tests/ の下のテストの見本のフォルダを外す。
 // 引数: "<対象のスキルのフォルダ>"
 // 読むもの: <対象のスキルのフォルダ> の下のファイルとフォルダの一覧
 // 書くもの: なし(ファイルのパスを標準出力に出す)
@@ -14,7 +14,7 @@ export const WORK_ARTIFACTS = ['tests', '構成の案.md', '依頼の一覧.md']
 
 const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
-// 照合の対象のファイルの絶対パスを、文字の順に並べた配列で返す。
+// 突き合わせの対象のファイルの絶対パスを、文字の順に並べた配列で返す。
 export function listTargetFiles(dir) {
   const out = [];
   const walk = (d, rel) => {
@@ -24,7 +24,7 @@ export function listTargetFiles(dir) {
       const full = path.join(d, name);
       const isDir = fs.statSync(full).isDirectory();
       if (!rel && WORK_ARTIFACTS.includes(name)) continue;
-      // scripts/tests/ の下のフォルダは、テストが入力に使う見本で、照合の対象の外とする。
+      // scripts/tests/ の下のフォルダは、テストが入力に使う見本で、突き合わせの対象の外とする。
       if (isDir && rel === 'scripts/tests') continue;
       if (isDir) walk(full, r);
       else out.push(full);

@@ -18,7 +18,7 @@ export function fixPlanText(target, sorted, pairs) {
   const out = [
     `**${numbers.join('、')} の不合格を直すために、${name} を直す承認を求めます**`,
     '- 止まっていること: この直しの承認待ち',
-    '- 段階: スキル開発の流れの 8 番目(テスト実行)。照合の指摘の一覧から直すときは 6 番目(静的検証)',
+    '- 段階: スキル開発の流れの 8 番目(テスト実行)。突き合わせの指摘の一覧から直すときは 6 番目(静的検証)',
   ];
   for (const p of pairs) {
     const s = sorted.find((x) => String(x.番号) === String(p.指摘の番号)) ?? {};

@@ -7,7 +7,7 @@
     {"stage": 2, "name": "分割設計書", "status": "<状態>"},
     {"stage": 3, "name": "構成の案", "status": "<状態>"},
     {"stage": 4, "name": "SKILL.md", "status": "<状態>"},
-    {"stage": 5, "name": "照合の指摘の一覧", "status": "<状態>"},
+    {"stage": 5, "name": "突き合わせの指摘の一覧", "status": "<状態>"},
     {"stage": 6, "name": "テスト計画書", "status": "<状態>"},
     {"stage": 7, "name": "シナリオテストの表", "status": "<状態>"},
     {"stage": 8, "name": "判定の記録", "status": "<状態>"}
@@ -40,6 +40,6 @@
   "result": {"total": <実施した件数>, "pass": <合格の数>, "fail": <不合格の数>, "undecidable": <判定できないの数>, "skipped": <未実施の数>, "staticPass": <スクリプトで確かめるテストの合格の数>, "stopped": "<止まっていることの文>", "cases": [{"id": "<テストケースの番号>", "status": "<合否>", "run": "<シナリオの番号と何回目か>", "reason": "<理由>"}], "staticFail": [{"name": "<スクリプトで確かめるテストの名前>", "reason": "<理由>"}], "interrupted": "<中断の基準に当たった文>", "next": "<次に起こること>"},
   "triage": [{"id": "<テストケースの番号>", "kind": "<仕分けの種類>", "cause": "<原因>", "target": "<直す対象>"}],
   "planFix": {"cases": [{"id": "<テストケースの番号>", "name": "<ケースの名前>", "kind": "<種類>", "before": "<前の期待する結果>", "after": "<後の期待する結果>", "source": "<期待の根拠>"}], "files": [{"path": "<パス>", "text": "<中身>"}], "unfixable": [{"id": "<テストケースの番号>", "kind": "<種類>", "reason": "<直せない理由>"}]},
-  "docCheck": {"files": <照合したファイルの数>, "findings": <指摘の数>, "wording": <言い回しの指摘の数>, "changed": <変えた箇所の数>, "changes": [{"file": "<ファイル>", "line": <行>, "before": "<前の文>", "after": "<後の文>", "rule": "<規則>", "meaningChanges": <意味が変わるか>}], "next": "<次に起こること>"},
+  "docCheck": {"files": <突き合わせたファイルの数>, "findings": <指摘の数>, "wording": <言い回しの指摘の数>, "changed": <変えた箇所の数>, "changes": [{"file": "<ファイル>", "line": <行>, "before": "<前の文>", "after": "<後の文>", "rule": "<規則>", "meaningChanges": <意味が変わるか>}], "next": "<次に起こること>"},
   "install": {"folder": "<スキルのフォルダ>", "contents": "<フォルダの中身>", "tests": "<テストの結果>", "run": "<通しの実行の結果>", "left": "<残っていること>", "commands": [{"when": "<使う場面>", "command": "<コマンド>"}], "next": "<次に起こること>"}
 }

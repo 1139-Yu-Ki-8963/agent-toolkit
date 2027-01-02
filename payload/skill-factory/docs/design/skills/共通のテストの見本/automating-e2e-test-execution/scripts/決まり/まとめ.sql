@@ -1510,7 +1510,7 @@ INSERT INTO 違 SELECT 7, 7, k, 3, 仕道 || ': ' || id || ': 分類がアプリ
   WHERE 分 = 'アプリの不具合' AND NOT (四 = '操作する人 通った、事前データと場面 通った、手順のとおり 通った、確かめる文 通った' AND 形 AND 2 * y > n);
 INSERT INTO 違 SELECT 7, 7, k, 4, 仕道 || ': ' || id || ': 判定が「' || 票 || '」で同数のまま、分類が「' || 分 || '」か、' || 突道 || ' の表「テストケースの修正の提案」に、根拠が「判定が割れたまま」で始まるこの ID の行がない'
   FROM 点, m WHERE 同 AND (NOT 保 OR NOT 割);
--- 変える前と後の確かめる文。段 1 は外れたのに「なし」、2 は両方「なし」、3 は形が違う、0 は確かめる
+-- 変える前と後の確かめる文。「段」の 1 は外れたのに「なし」、2 は両方「なし」、3 は形が違う、0 は確かめる
 CREATE TABLE 文組 AS SELECT k, x.key AS i, '前' AS 側, x.value ->> '$[0]' AS num, x.value ->> '$[1]' AS 文, x.type = 'null' AS 無, v ->> ('$."前にある"[' || x.key || ']') AS ある FROM 点, json_each(v, '$."前"') x
   UNION ALL SELECT k, x.key, '後', x.value ->> '$[0]', x.value ->> '$[1]', x.type = 'null', v ->> ('$."後にある"[' || x.key || ']') FROM 点, json_each(v, '$."後"') x;
 CREATE TABLE 変 AS SELECT k, CASE WHEN 外 AND (前 = 'なし' OR 後 = 'なし') THEN 1 WHEN 前 = 'なし' AND 後 = 'なし' THEN 2
@@ -1748,7 +1748,7 @@ INSERT INTO 違 SELECT 1, 0, n, id || ': ' || 突 || ' の欄「テストケー�
 INSERT INTO 違 SELECT 1, 1, x.key, x.value FROM a, json_each(a.j, '$."保留の行の違反"') x;
 INSERT INTO 違 SELECT 2, i, 0, 誤 FROM 決 WHERE 果 IS NULL AND 誤 IS NOT NULL;
 INSERT INTO 違 SELECT 2, i, 0, id || ': ' || 落道 || ' で落ちたが、同じ回の仕分けの行の分類が「' || coalesce(nullif(分全, ''), 'なし') || '」で、アプリの不具合か保留に分かれていない' FROM 決 WHERE 果 IS NULL AND 誤 IS NULL;
--- 前の段に違反があるときは、後の段を見ない
+-- 「段」の小さい違反があるときは、大きい違反を出さない
 CREATE TABLE 出違 AS SELECT * FROM 違 WHERE 段 = (SELECT min(段) FROM 違);
 -- 実施した環境
 CREATE TABLE ブ AS SELECT b.value AS 名, min(v.順 * 1000000 + v.n * 100 + b.key) AS 初 FROM 実行 v, m, json_each(v.br) b WHERE substr(v.file, 1, length('cases/' || m.s || '/')) = 'cases/' || m.s || '/' GROUP BY b.value;

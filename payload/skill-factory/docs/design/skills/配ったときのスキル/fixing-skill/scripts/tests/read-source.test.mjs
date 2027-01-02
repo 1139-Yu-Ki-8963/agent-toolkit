@@ -51,15 +51,15 @@ test('判定の記録のスキルのフォルダが依頼と違うときは、�
   assert.match(r.stderr, /^理由: 判定の記録のテスト対象のスキルのフォルダ skills\/memo が、依頼の skills\/other と違う。\nユーザーが次にすること: /);
 });
 
-test('ユーザーの依頼の一覧と、2 つの形の照合の指摘の一覧は終了コード 0', () => {
+test('ユーザーの依頼の一覧と、2 つの形の突き合わせの指摘の一覧は終了コード 0', () => {
   const d1 = work('w3');
   write('依頼の一覧.md', '# ユーザーの依頼の一覧\n\n| ファイルのパス | 前の文 | 後の文 | 直す理由 |\n|---|---|---|---|\n| SKILL.md | `# メモ` | `# メモの要約` | 題名 |\n');
   assert.equal(run('依頼の一覧.md', 'skills/memo', d1).status, 0);
   assert.equal(json(d1).指摘[0].値['前の文'], '`# メモ`');
   const d2 = work('w4');
-  write('指摘1.md', '# 指摘の一覧\n\n## 雛形の照合\n| 項目 | 雛形の該当行 | 対象の箇所 | 違い |\n|---|---|---|---|\n| a | b | skills/memo/SKILL.md:1 | c |\n\n## 規約の照合\n| 規則 | ファイル:行 | 違反の内容 | 直し方の案 |\n|---|---|---|---|\n\n比べたファイル: 1 件\n');
+  write('指摘1.md', '# 指摘の一覧\n\n## 雛形の突き合わせ\n| 項目 | 雛形の該当行 | 対象の箇所 | 違い |\n|---|---|---|---|\n| a | b | skills/memo/SKILL.md:1 | c |\n\n## 規約の突き合わせ\n| 規則 | ファイル:行 | 違反の内容 | 直し方の案 |\n|---|---|---|---|\n\n比べたファイル: 1 件\n');
   assert.equal(run('指摘1.md', 'skills/memo', d2).status, 0);
-  assert.deepEqual(json(d2).指摘.map((f) => f.表), ['雛形の照合']);
+  assert.deepEqual(json(d2).指摘.map((f) => f.表), ['雛形の突き合わせ']);
   const d3 = work('w5');
   write('指摘2.md', '### 指摘の一覧\n\n指摘なし\n');
   assert.equal(run('指摘2.md', 'skills/memo', d3).status, 0);
@@ -70,7 +70,7 @@ test('どの種類でもない文書と、読めない文書は中止する', ()
   write('ただの文書.md', '# 何か\n');
   const r = run('ただの文書.md', 'skills/memo', work('w6'), '会話の中の指摘の一覧');
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /^理由: 会話の中の指摘の一覧 が、判定の記録でも照合の指摘の一覧でもユーザーの依頼の一覧でもない。/);
+  assert.match(r.stderr, /^理由: 会話の中の指摘の一覧 が、判定の記録でも突き合わせの指摘の一覧でもユーザーの依頼の一覧でもない。/);
   assert.equal(run('ない.md', 'skills/memo', work('w7')).status, 1);
   assert.equal(run('ない.md').status, 2);
 });

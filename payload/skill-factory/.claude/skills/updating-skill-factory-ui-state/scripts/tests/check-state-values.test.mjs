@@ -22,7 +22,7 @@ const run = (values) => {
   return spawnSync(process.execPath, [script, file], { encoding: 'utf8' });
 };
 
-const stages = ['要件定義書', '分割設計書', '構成の案', 'SKILL.md', '照合の指摘の一覧', 'テスト計画書', 'シナリオテストの表', '判定の記録'];
+const stages = ['要件定義書', '分割設計書', '構成の案', 'SKILL.md', '突き合わせの指摘の一覧', 'テスト計画書', 'シナリオテストの表', '判定の記録'];
 // 段階 1 の承認待ちの値。雛形のキーをすべて持ち、使わないキーは null
 const base = () => ({
   ...Object.fromEntries(templateLayout(fs.readFileSync(TEMPLATE_PATH, 'utf8')).keys.map((k) => [k, null])),

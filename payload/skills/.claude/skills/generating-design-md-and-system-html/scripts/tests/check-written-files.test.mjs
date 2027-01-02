@@ -64,6 +64,30 @@ test('textlint と辞書があるときは、textlint の終了コードで禁�
   assert.match(ng.stderr, /検査「checkBannedWords」/);
 });
 
+test('禁止語の辞書が banned-words.sql のときだけ、そのフォルダを --rulesdir で渡し、textlint が結果を出さずに終わったときは合格にしない', () => {
+  const dir = path.join(D, 'sql');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, '.textlintrc.json'), '{}\n');
+  fs.writeFileSync(path.join(dir, 'banned-words.sql'), '');
+  // 偽の textlint: --rulesdir でこのフォルダを受け取ったときだけ、標準出力に指摘を出して終了コード 1 で終わる。
+  const fake = path.join(dir, 'fake-textlint.cjs');
+  fs.writeFileSync(fake, `const i = process.argv.indexOf('--rulesdir'); if (i > 0 && process.argv[i + 1] === ${JSON.stringify(dir)}) { console.log('規則を読んだ'); process.exit(1); }\n`);
+  const env = { TEXTLINT_JS: fake, TEXTLINT_DIR: dir };
+  const f = path.join(D, 'sql.md');
+  fs.writeFileSync(f, '本文\n');
+  const sql = run([f], env);
+  assert.equal(sql.status, 1);
+  assert.match(sql.stderr, /検査「checkBannedWords」に合わない\(規則を読んだ\)/);
+  fs.renameSync(path.join(dir, 'banned-words.sql'), path.join(dir, 'ai-words-dict.json'));
+  const json = run([f], env);
+  assert.equal(json.status, 0, json.stderr);
+  assert.match(json.stdout, /禁止語の確かめ: 通った/);
+  fs.writeFileSync(fake, 'process.exit(2);\n');
+  const silent = run([f], env);
+  assert.equal(silent.status, 1);
+  assert.match(silent.stderr, /textlint が結果を出さずに終わった/);
+});
+
 test('.md でないファイルは、ファイルの有無だけを確かめる。引数がないときは終了コード 2 で終わる', () => {
   fs.writeFileSync(path.join(D, 'd.html'), '<a href="ない.md">x</a>[x](ない.md)\n');
   const html = run([path.join(D, 'd.html')]);

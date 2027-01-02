@@ -386,9 +386,9 @@ CREATE VIEW 問題(場所, 理由, 直し方, 終了) AS
 CREATE TABLE 要る入力(名前 TEXT);
 INSERT INTO 要る入力 VALUES ('ファイル');
 -- ■ 下書き.sql
--- 準備情報の下書きの確かめ。決まり/順に動かす.json の行 check-preparation-draft が、組み立ての前(段 1)と後(段 2)の 2 回、書き出す.mjs で読む
--- 段 1: 下書き=<JSON> と e2e:=<e2e のフォルダ>(secrets/users.env の役割の一覧を読む)。アカウント.roles を書き直す。環境.shape.shape が「許す文がない」のときは、JSON を出して 3 で終わる(呼ぶ側が 0 にする)
--- 段 2: 下書き=<書き直した JSON> 控え=<警告を控える JSON> と、build-preparation-info.mjs の終了コードと出力。比べた結果と警告の JSON を出す
+-- 準備情報の下書きの確かめ。決まり/順に動かす.json の行 check-preparation-draft が、組み立ての前(1 回目)と後(2 回目)の 2 回、書き出す.mjs で読む
+-- 1 回目: 下書き=<JSON> と e2e:=<e2e のフォルダ>(secrets/users.env の役割の一覧を読む)。アカウント.roles を書き直す。環境.shape.shape が「許す文がない」のときは、JSON を出して 3 で終わる(呼ぶ側が 0 にする)
+-- 2 回目: 下書き=<書き直した JSON> 控え=<警告を控える JSON> と、build-preparation-info.mjs の終了コードと出力。比べた結果と警告の JSON を出す
 -- 先に: ../決まり/まとめ.sql/秘密.sql
 CREATE TABLE 要る入力(名前 TEXT);
 -- secrets/users.env の役割の一覧。ファイルがないか読めないときは NULL(読めないことは、ほかの確かめが知らせる)
@@ -414,7 +414,7 @@ CREATE VIEW 書き直す AS SELECT json_set(d.j, '$.categories.アカウント.r
   WHERE (SELECT 段 FROM v) = '1' AND EXISTS (SELECT 1 FROM 対象) AND NOT EXISTS (SELECT 1 FROM 足りない)
     AND (SELECT j FROM 並べた) IS NOT CASE WHEN json_type(d.j, '$.categories.アカウント.roles') = 'array' THEN json(d.j -> '$.categories.アカウント.roles') ELSE '[]' END;
 
--- 段 2。できる仕事が「リポジトリに書かれていない」役割の名前を、アプリのリポジトリ(e2e の 1 つ上)のファイルから探す
+-- 2 回目。できる仕事が「リポジトリに書かれていない」役割の名前を、アプリのリポジトリ(e2e の 1 つ上)のファイルから探す
 CREATE VIEW 未記入 AS SELECT r.n, r.名 FROM 役割 r WHERE 刈る(ifnull((SELECT 仕事 FROM 行 WHERE 行.名 = r.名 ORDER BY i LIMIT 1), '')) = 'リポジトリに書かれていない';
 CREATE TABLE 探した AS SELECT CASE WHEN (SELECT 段 FROM v) = '2' AND EXISTS (SELECT 1 FROM 未記入) THEN
     探す(親(解く((SELECT e2e FROM v))), (SELECT json_group_array(名 ORDER BY n) FROM 未記入),

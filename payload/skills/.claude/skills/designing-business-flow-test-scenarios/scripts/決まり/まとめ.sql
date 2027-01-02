@@ -552,7 +552,7 @@ CREATE TABLE 出 AS
   UNION ALL SELECT s.i, 1, CAST(e.key AS INTEGER), e.value -> '$.出典' FROM 場 s, json_each(CASE WHEN json_type(s.sc, '$.流れ') = 'array' THEN s.sc -> '$.流れ' ELSE '[]' END) e
     WHERE json_type(CASE WHEN e.type = 'object' THEN e.value ELSE '{}' END, '$.出典') = 'object';
 CREATE TABLE 有出 AS SELECT DISTINCT i FROM 出 WHERE 順 = 0;
--- 欄を取る出典は、流れの最初の段の出典(ないときはシナリオの出典の最初)
+-- 欄を取る出典は、流れの最初の業務の手順の出典(ないときはシナリオの出典の最初)
 CREATE TABLE 元 AS SELECT i, src ->> '$.ファイル' AS f, src ->> '$.行の範囲' AS 範 FROM (SELECT s.i, coalesce((SELECT src FROM 出 WHERE 出.i = s.i AND 順 = 1 AND j = 0), (SELECT src FROM 出 WHERE 出.i = s.i AND 順 = 0 AND j = 0)) AS src FROM 場 s) WHERE src IS NOT NULL;
 
 -- 読む資料。道 は、根から解いた道
@@ -998,7 +998,7 @@ WITH RECURSIVE r(s, 済) AS (
           THEN '決めごと「詳細設計にだけある申請の種類」が「' || 引.申請の決め || '」: 申請の種類「' || 流.申請 || '」'
         WHEN 引.申請の決め = '段の並びか承認する人が違うときだけ数える' AND (EXISTS (SELECT 1 FROM 業の並び b WHERE b.並び = 流.並び)
             OR EXISTS (SELECT 1 FROM json_each(r.済) e WHERE e.value ->> 1 = '' AND e.value ->> 2 = 流.並び))
-          THEN '決めごと「詳細設計にだけある申請の種類」が「' || 引.申請の決め || '」: 申請の種類「' || 流.申請 || '」は、段の並びも承認する人もほかの流れと同じ'
+          THEN '決めごと「詳細設計にだけある申請の種類」が「' || 引.申請の決め || '」: 申請の種類「' || 流.申請 || '」は、業務の手順の並びも承認する人もほかの流れと同じ'
         ELSE '' END
       ELSE '' END, 流.並び))
     FROM r JOIN 順 ON 順.s = r.s + 1 JOIN 流 ON 流.i = 順.i JOIN 単 ON 単.i = 順.i, 引
@@ -1058,7 +1058,7 @@ INSERT INTO 外れ SELECT 4, i, 1, 欄.key, 名 || ': 総合の流れに、欄 '
 INSERT INTO 外れ SELECT 4, i, 2, 0, 名 || ': 経路の種類が外部連携なのに、外部との連携が false である' FROM 引, 流 WHERE 工程 <> '結合' AND 種 = '外部連携' AND json_type(f, '$.外部との連携') = 'false';
 INSERT INTO 外れ SELECT 4, i, 3, 欄.key, 名 || ': ' || CASE 種 WHEN '画面の流れ' THEN 種 ELSE 種 || 'の流れ' END || 'に、欄 ' || (欄.value ->> 1) || ' が無い' FROM 引, 流, json_each('[["処理と連携","きっかけ"],["処理と連携","相手"],["画面の流れ","始まる画面"],["画面の流れ","操作"],["画面の流れ","行き先"]]') 欄
   WHERE 工程 = '結合' AND 種 = 欄.value ->> 0 AND CASE WHEN 欄.value ->> 1 = '相手' THEN ifnull(json_array_length(f, '$.相手'), 0) = 0 ELSE json_type(f, '$.' || (欄.value ->> 1)) IS NULL END;
-INSERT INTO 外れ SELECT 4, i, 4, e.key, 名 || ': 承認の順の段「' || (e.value ->> '$.名前') || '」が、承認する段でない(段の種類「' || (e.value ->> '$.種類') || '」)。申請と確認は段に入れず、承認で動く処理は処理と連携の流れにする'
+INSERT INTO 外れ SELECT 4, i, 4, e.key, 名 || ': 承認の順の業務の手順「' || (e.value ->> '$.名前') || '」が、承認する手順でない(業務の手順の種類「' || (e.value ->> '$.種類') || '」)。申請と確認は業務の手順に入れず、承認で動く処理は処理と連携の流れにする'
   FROM 引, 流, json_each(流.f, '$.段') e WHERE 工程 = '結合' AND 種 = '承認の順' AND e.value ->> '$.種類' <> '承認';
 INSERT INTO 外れ SELECT 4, i, 5, 0, 名 || ': 承認の順の流れに、承認する人が無い' FROM 引, 流 WHERE 工程 = '結合' AND 種 = '承認の順' AND 人数 = 0;
 INSERT INTO 外れ SELECT 4, i, 6, 0, 名 || ': 差戻しの流れの承認する人が ' || 人数 || ' 人である。差し戻す人 1 人につき 1 件にする' FROM 引, 流 WHERE 工程 = '結合' AND 種 = '差戻し' AND 人数 <> 1;
@@ -1160,7 +1160,7 @@ INSERT INTO ファイル SELECT '資料', '(事実)', json('{' || ifnull(group_c
   FROM 資料の名前 WHERE f IS NOT NULL AND EXISTS (SELECT 1 FROM 読む物);
 -- ■ 読むファイルの確かめ.sql
 -- 入力の定義の形の外れを、止める物と知らせて進む物に分け、業務のページ、条件の表、シナリオに要る情報の資料がそろうかを決める。read-definition.mjs が、調べた事実がそろった順に、入力の一部だけを渡して 3 回呼ぶ。見つからない資料と、読まずに進む知らせも決める
--- 入力(中身。1 回に渡すのは 1 つの段の分だけ): 形の外れ=形の制約が返す外れの配列 {種, 道, 余分, 文}、前の外れ=決まり/まとめ.sql/入力の定義の確かめ.sql の問題の文の配列、ページ={フォルダ=業務の資料のフォルダがあるか, 件=見つけたページの道の配列}
+-- 入力(中身。1 回に渡すのは「段」の値 1 つの分だけ): 形の外れ=形の制約が返す外れの配列 {種, 道, 余分, 文}、前の外れ=決まり/まとめ.sql/入力の定義の確かめ.sql の問題の文の配列、ページ={フォルダ=業務の資料のフォルダがあるか, 件=見つけたページの道の配列}
 --   | 資料=読む資料の配列 {パス, 組=業務のページから決めた値ごとに当たった条件の表の道の配列, 外れ=見出しの外れの配列}、残る表=読まないまま残った条件の表の配列 {道, 名=最初の見出しの名前}
 --   | 探し=(資料、残る表と同じ回)読む資料の配列 {情報, 種類, パス, 名=パスの {名前}, 無い=値の選びでファイルが無いとした [{名前}, 値] の配列, 組=[{c: 当てた値, n: 当たったファイルの件数}]}
 --   | 項目=工程の情報の項目(シナリオに要る情報の項目.json の 1 工程)、ある情報=読む置き場がある情報の配列。値: 業務、ページの道、ページの行
@@ -1187,21 +1187,21 @@ CREATE VIEW 無い値(k, 順, g, 値) AS
     WHERE EXISTS (SELECT 1 FROM json_each(探.v, '$.名') WHERE value <> '{業務}') AND NOT EXISTS (SELECT 1 FROM 探の組 y WHERE y.k = x.k AND y.他 = x.他 AND y.n > 0)
     GROUP BY x.k, x.他;
 
--- 段 1: 形とページ。形の外れは、前の外れが同じ外れを出しているので、前の外れが無いときだけ出す
+-- 「段」の 1: 形とページ。形の外れは、前の外れが同じ外れを出しているので、前の外れが無いときだけ出す
 CREATE TABLE 外れ(段, a, b, 終了, 文);
 INSERT INTO 外れ SELECT 1, 0, k, 1, '入力の定義の ' || 文 FROM 形, 引 WHERE 扱い = '止める' AND 前 = '[]';
 INSERT INTO 外れ SELECT 1, 1, 0, 1, '資料のフォルダ に「業務の資料」のフォルダが無い' FROM 引 WHERE NOT 頁 ->> '$.フォルダ' AND NOT EXISTS (SELECT 1 FROM json_each(前) WHERE instr(value, '業務の資料')) AND NOT EXISTS (SELECT 1 FROM 外れ WHERE instr(文, '業務の資料'))
   UNION ALL SELECT 1, 1, 0, 1, CASE json_array_length(頁, '$.件') WHEN 0 THEN '業務「' || 業務 || '」のページが、業務の資料のフォルダに無い(ファイルの最初の見出しが「' || 業務 || '」か「' || 業務 || 'の業務フロー」のファイルを置く)'
     ELSE '業務「' || 業務 || '」のページが ' || json_array_length(頁, '$.件') || ' 件ある(' || (SELECT group_concat(value, '、' ORDER BY key) FROM json_each(頁, '$.件')) || ')。1 件にする' END FROM 引 WHERE 頁 ->> '$.フォルダ' AND json_array_length(頁, '$.件') <> 1;
 
--- 段 2: 条件の表。値が 2 つ以上あり、別々の表に当たるときは、どれか 1 つに決まらない。同じファイルの組は、見つけた順が違っても同じ組とする
+-- 「段」の 2: 条件の表。値が 2 つ以上あり、別々の表に当たるときは、どれか 1 つに決まらない。同じファイルの組は、見つけた順が違っても同じ組とする
 CREATE TABLE 組 AS SELECT 要素.k, g.key AS g, f.key AS f, f.value AS 道 FROM 要素, json_each(v, '$.組') g, json_each(g.value) f WHERE 入力 = '資料';
 INSERT INTO 外れ SELECT 2, k, -1, 1, '条件の表が 1 つに決まらない(' || (SELECT group_concat(道, '、' ORDER BY g, f) FROM (SELECT 道, g, f FROM 組 x WHERE x.k = 要素.k AND NOT EXISTS (SELECT 1 FROM 組 y WHERE y.k = x.k AND y.道 = x.道 AND (y.g < x.g OR y.g = x.g AND y.f < x.f)))) || ')。パス「' || (v ->> '$.パス') || '」に当たる表を 1 つにする' FROM 要素
     WHERE 入力 = '資料' AND (SELECT count(DISTINCT 列) FROM (SELECT json_group_array(道 ORDER BY 道) AS 列 FROM 組 WHERE 組.k = 要素.k GROUP BY g)) > 1
   UNION ALL SELECT 2, k, e.key, 1, e.value FROM 要素, json_each(v, '$.外れ') e WHERE 入力 = '資料'
   UNION ALL SELECT 3, 0, 0, 1, '条件の表 ' || group_concat(v ->> '$.道', '、' ORDER BY k) || ' を、定義のパスの形から決められない。パスの形を、業務のページのファイルの名前で表が決まる形にする' FROM 要素, 引 WHERE 入力 = '残る表' AND NFC(v ->> '$.名') = NFC(業務) HAVING count(*);
 
--- 段 3: シナリオに要る情報の資料
+-- 「段」の 3: シナリオに要る情報の資料
 CREATE TABLE 項目 AS SELECT e.key AS k, e.value ->> '$.項目' AS 名, e.value ->> '$.無いときの扱い' AS 扱い, EXISTS (SELECT 1 FROM ファイル a, json_each(a.中身) x WHERE a.名前 = 'ある情報' AND x.value = e.value ->> '$.項目') AS ある FROM ファイル f, json_each(f.中身, '$.項目') e WHERE f.名前 = '項目';
 CREATE TABLE どれか AS SELECT e.key AS k, e.value AS 名, EXISTS (SELECT 1 FROM ファイル a, json_each(a.中身) x WHERE a.名前 = 'ある情報' AND x.value = e.value) AS ある FROM ファイル f, json_each(f.中身, '$.どれも無いとき止める項目') e WHERE f.名前 = '項目';
 INSERT INTO 外れ SELECT 4, 0, 0, 5, 'シナリオに要る情報の資料が無い(' || group_concat(文, ' / ' ORDER BY k) || ')' FROM (SELECT k, '「' || 名 || '」の資料が無い' AS 文 FROM 項目 WHERE 扱い = '止める' AND NOT ある

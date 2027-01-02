@@ -75,7 +75,7 @@ export const STEPS = {
   '3-2': {
     script: 'list-check-scripts.mjs',
     args: () => [path.join(skillDir(), '..', 'checking-skill-with-template', 'SKILL.md')],
-    read: (c, r) => c.set('照合のスクリプトの一覧', JSON.parse(r.stdout)),
+    read: (c, r) => c.set('突き合わせのスクリプトの一覧', JSON.parse(r.stdout)),
     next: { 0: '3-3' },
   },
   '3-5': {

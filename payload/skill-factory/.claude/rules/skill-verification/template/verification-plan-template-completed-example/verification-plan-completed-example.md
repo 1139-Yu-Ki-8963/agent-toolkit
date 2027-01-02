@@ -56,7 +56,7 @@ paths:
 - 控えの一覧のパス: ~/sample/verification/library-app/baseline/hashes.txt
 - 外の状態を調べるコマンド: なし
 - 写さないパス: [".env"]
-- 流す役のモデル: なし
+- 流す担当のモデル: なし
 
 ## 6. 前提条件と責務
 

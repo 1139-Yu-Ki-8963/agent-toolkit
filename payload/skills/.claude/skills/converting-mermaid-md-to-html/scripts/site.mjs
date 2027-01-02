@@ -349,7 +349,7 @@ const placeMain = {
 
 // ---- check: 目的: 出力先のフォルダが、変換の下書きと 1 字も違わない一式、md と 1 字も違わない md のコピー、除くファイルを持たない Relearn のテーマ、空でない HTML を持つかを確かめ、md のコピーのリンク先と禁止語の外れを数える
 // 引数: "<md ファイルのパス>" "<変換の下書きのフォルダ>" "<出力先のフォルダ>"
-// 読むもの: <md ファイルのパス> の md、<変換の下書きのフォルダ> と <出力先のフォルダ> の下のすべてのファイル、環境変数 TEXTLINT_JS の textlint と、環境変数 TEXTLINT_DIR の .textlintrc.json と ai-words-dict.json(あるときだけ)
+// 読むもの: <md ファイルのパス> の md、<変換の下書きのフォルダ> と <出力先のフォルダ> の下のすべてのファイル、環境変数 TEXTLINT_JS の textlint と、環境変数 TEXTLINT_DIR の .textlintrc.json と、禁止語の辞書の ai-words-dict.json か banned-words.sql(あるときだけ)
 // 書くもの: なし(欄「確かめたファイル」「ファイルがないリンク先」「禁止語」を持つ JSON を標準出力に、外れと、飛ばした検査を標準エラーに出す)
 // 終了コード: 0 は外れなし(md のコピーのリンク先と禁止語の外れは、終了コードを変えない)。1 は外れあり。2 は引数の誤り。5 は変換の下書きか出力先のフォルダを読めない
 
@@ -383,8 +383,10 @@ export function brokenLinks(file) {
 // 禁止語の辞書の語の件数を返す。確かめられないときは、件数の代わりに、理由(why)と、次に確かめられるようにする方法(next)を返す。
 export function countBannedWords(file) {
   const { TEXTLINT_JS: bin, TEXTLINT_DIR: dir } = process.env;
-  if (!bin || !dir || ![bin, path.join(dir, '.textlintrc.json'), path.join(dir, 'ai-words-dict.json')].every((f) => fs.existsSync(f))) return { why: '辞書か textlint がない', next: '環境変数 TEXTLINT_JS に textlint の JS のパスを、TEXTLINT_DIR に .textlintrc.json と ai-words-dict.json があるフォルダを入れる。' };
-  const r = spawnSync(process.execPath, [bin, '--config', path.join(dir, '.textlintrc.json'), '--format', 'json', file], { cwd: dir, encoding: 'utf8' });
+  if (!bin || !dir || ![bin, path.join(dir, '.textlintrc.json')].every((f) => fs.existsSync(f)) || !['banned-words.sql', 'ai-words-dict.json'].some((f) => fs.existsSync(path.join(dir, f)))) return { why: '辞書か textlint がない', next: '環境変数 TEXTLINT_JS に textlint の JS のパスを、TEXTLINT_DIR に .textlintrc.json と、ai-words-dict.json か banned-words.sql があるフォルダを入れる。' };
+  // 辞書が banned-words.sql のフォルダでは、検査の規則も同じフォルダの .js にあり、--rulesdir で渡さないと、1 件も調べずに終わる。
+  const rules = fs.readdirSync(dir).includes('banned-words.sql') ? ['--rulesdir', dir] : [];
+  const r = spawnSync(process.execPath, [bin, '--config', path.join(dir, '.textlintrc.json'), ...rules, '--format', 'json', file], { cwd: dir, encoding: 'utf8' });
   try {
     return { count: JSON.parse(r.stdout).reduce((n, f) => n + f.messages.length, 0) };
   } catch {

@@ -480,7 +480,7 @@ CREATE TABLE 要る入力(名前 TEXT);
 INSERT INTO 要る入力 VALUES ('件');
 CREATE VIEW 問題 AS SELECT NULL AS 場所, NULL AS 理由, NULL AS 直し方, 0 AS 終了 WHERE 0;
 CREATE TABLE 件 AS SELECT x.key AS g, ifnull(x.value ->> '$.before', '') AS b, ifnull(x.value ->> '$.limit', 0) AS 限 FROM ファイル, json_each(中身) x WHERE 名前 = '件';
--- 段 0 は書かれたままの案、段 1 は根拠のない値を {値} にした案
+-- 「段」の 0 は書かれたままの案、1 は根拠のない値を {値} にした案
 CREATE TABLE 案(段, g, o, x TEXT, PRIMARY KEY (段, g, o));
 CREATE VIEW 案の対 AS SELECT 段, g, o, 0 AS q, b, ifnull(x ->> '$.after', '') AS a FROM 案 JOIN 件 USING (g)
   UNION ALL SELECT 段, g, o, y.key + 1, ifnull(y.value ->> '$.before', ''), ifnull(y.value ->> '$.after', '') FROM 案, json_each(x, '$.others') y;
@@ -1483,7 +1483,7 @@ INSERT INTO 文章 WITH t AS (SELECT o.i, o.種, o.理由, e.key AS k, e.value A
   h AS (SELECT i, 種, 理由, n, group_concat(c, '' ORDER BY k) AS s FROM g WHERE NOT 切る GROUP BY i, n)
   SELECT 1, row_number() OVER (ORDER BY i, n), 刈る(s), iif(種 = '理' AND n = max(n) OVER (PARTITION BY i), 理由, NULL) FROM h;
 
--- 番号の言い換えと候補の取り出しを、この順に、丸括弧の外だけに当てる。段 1 と 2 は番号を文に残し、ほかは取り出した所を文から除く
+-- 番号の言い換えと候補の取り出しを、この順に、丸括弧の外だけに当てる。「段」の 1 と 2 は番号を文に残し、ほかは取り出した所を文から除く
 CREATE TABLE 規則(段, 幅, re);
 INSERT INTO 規則 VALUES (1, 2, '決めてほしいこと\s*(\d+)'), (2, 2, '直すところ\s*(\d+)'), (3, 3, '(\d+)\s*は?\s*候補\s*(\d+|「[^」]*」)\s*で?'), (4, 2, '(\d+)\s*は?\s*勧める候補\s*で?'), (5, 1, '(?:決めてほしいこと|決める件)?\s*は?[、,]?\s*勧める候補\s*で');
 CREATE VIEW 塊(段, id, g, 中, s) AS WITH t AS (SELECT m.段, m.id, e.key AS k, e.value AS c, sum(CASE e.value WHEN '(' THEN 1 WHEN ')' THEN -1 ELSE 0 END) OVER (PARTITION BY m.段, m.id ORDER BY e.key) AS w
@@ -2340,7 +2340,7 @@ CREATE VIEW 出す物(名前, 中身) AS SELECT '採る', (SELECT json_group_arr
   '書く', json(iif(指定 AND NOT 重 AND NOT 無 AND 有, 'true', 'false')),
   '終了', iif(重 OR 無, 1, 0)) FROM 全体;
 -- ■ 直しを書くの確かめ.sql
--- 画面の直しの、記入の外れ(段 記入)と、直しを写しに当てた結果(段 決まらない、当てた、当てられない)と、書く前の承認との突き合わせ(段 承認)と、指摘の直しの査読と番号のつながり(段 査読、組と案、組と一覧、記録とつながり)と、報告のあとの結果のフォルダの直下の名前(段 直下)と、書いたあとの中身(段 確かめる)と、書き換える物がないか(段 書き換えなし)と、報告の --checks の値の形(段 checks、checks の要素)を確かめる。直しを書く.mjs が、値「段」とファイル「事実」を渡す。段 記入、当てた、組と案、組と一覧は出す物「外れ」(文の配列)、ほかの段は問題(1 件目で止める)を返す
+-- 画面の直しの、記入の外れ(段 記入)と、直しを写しに当てた結果(段 決まらない、当てた、当てられない)と、書く前の承認との突き合わせ(段 承認)と、指摘の直しの査読と番号のつながり(段 査読、組と案、組と一覧、記録とつながり)と、報告のあとの結果のフォルダの直下の名前(段 直下)と、書いたあとの中身(段 確かめる)と、書き換える物がないか(段 書き換えなし)と、報告の --checks の値の形(段 checks、checks の要素)を確かめる。直しを書く.mjs が、値「段」とファイル「事実」を渡す。段 記入、当てた、組と案、組と一覧は出す物「外れ」(文の配列)、「段」がほかの値のときは問題(1 件目で止める)を返す
 CREATE TABLE 要る入力(名前 TEXT);
 CREATE VIEW 段(名) AS SELECT 値 FROM 値 WHERE 名前 = '段';
 CREATE TABLE 事 AS SELECT n.key AS 名, e.key AS i, e.value AS v FROM ファイル, json_each(中身) n, json_each(CASE WHEN n.type IN ('array', 'object') THEN n.value ELSE '[]' END) e WHERE 名前 = '事実';

@@ -96,7 +96,7 @@ function decideBreaks(tmp, db) {
 function verifyAndMeasure(tmp, target, run) {
   const kit = path.resolve(String(target.kitDir));
   const tell = line => {
-    // この実行で、測る段から調べて合わせるサブエージェントを 1 回以上呼んだあとに外れたときだけ、親の確かめで外れたことを、次の指示文で伝える。測る前の段から呼んだ回(called がある回)は数えない。
+    // この実行で、測る step から調べて合わせるサブエージェントを 1 回以上呼んだあとに外れたときだけ、親の確かめで外れたことを、次の指示文で伝える。測る前の step から呼んだ回(called がある回)は数えない。
     const s = rounds(tmp);
     if (s.rounds.some(r => !r.called)) { s.pendingTell = '親の確かめで外れた: ' + line; saveRounds(tmp, s); }
     return adjustTo(line);

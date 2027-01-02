@@ -1,6 +1,7 @@
 // 目的: 今あるスキルを DB の行として読み込み、直しの行を当てて、設計担当の関所を通った版だけを登録する。1 回ごとに、時刻、断られた件数、理由を 記録.jsonl に残す
 // 引数: "<作業フォルダ>" "<スキルのフォルダ>"。スキルのフォルダと、隣の「共通/」は、読むだけで、書かない
-// 読むもの: 作業フォルダの 直し.json(なければ、空の形を作る)。形は { "行": { "<表>": [ { "<列>": 値 } ] }, "変える": [ { "表", "条件", "値" } か { "表", "条件", "消す": true } か { "表", "足す": { "<列>": 値 } } か { "ファイル", "前", "後" } ] }
+// 読むもの: 作業フォルダの 直し.json(なければ、空の形を作る)。形は { "行": { "<表>": [ { "<列>": 値 } ] }, "変える": [ { "表", "条件", "値" } か { "表", "条件", "消す": true } か { "表", "足す": { "<列>": 値 } } か { "ファイル", "前", "後" } ], "言葉の選び": [ { "前", "指す物", "後" } か { "前", "消した": true } ] }
+//   「言葉の選び」は、指している物で言葉を選ぶ禁止語(textlint/banned-words.sql の列 choices)を直したときの記録。この欄があるときは、なくなった語の全部の記録がそろわないと、断る
 //   「行」は、設計担当の行のファイル(確かめ/行/)と同じ道で入れるので、決まりが 1 行ごとに当たる。「変える」は、読み込んだ直後の行と、ファイルの中身の行を変える。最後の関所は、どちらにも、全部の決まりを掛ける
 //   環境変数 SKILL_BEFORE(なくてもよい)は、直す前のスキルのフォルダ。隣に 共通/ を置く。渡すと、直す前からある禁止語の指摘は断らず、新しく増えた分だけを断る。渡さないと、禁止語の指摘の全部を断る
 // 書くもの: <作業フォルダ>/置き場/(登録できたときだけ、skills.db、保存用、書き出し)、断った理由.txt、記録.jsonl、新しい定型文.json(当たる定型文がない文があるとき)
@@ -70,7 +71,7 @@ async function run(work, from, skill, fix) {
   // スクリプトが動かしてから名前を決めて読む共通のファイルは、上のビューに出ない。案内の見本を作る間だけ、元の共通のフォルダの全部を隣に置く
   process.env.SKILL_COMMON_SOURCE = path.join(root, '共通');
   const next = `${home}.作りかけ`; fs.rmSync(next, { recursive: true, force: true });
-  const beforeKnown = (db) => { const old = types.readLines(db); change(db, skill, fix.変える); missing = newForms(db, skill, old, work); if (missing.length) throw Object.assign(new Error('定型文'), { rows: missing.map((m) => `定型文がない | ${skill} | 当たる定型文がない文 | ${m.文}`) }); if (fs.existsSync(path.join(shared, 'tests'))) store.recordSharedTests(db, shared); };
+  let had = []; const beforeKnown = (db) => { if (fix.言葉の選び) had = textRows(db, { bodies: true }).filter((r) => r.skill === skill); const old = types.readLines(db); change(db, skill, fix.変える); missing = newForms(db, skill, old, work); if (missing.length) throw Object.assign(new Error('定型文'), { rows: missing.map((m) => `定型文がない | ${skill} | 当たる定型文がない文 | ${m.文}`) }); if (fs.existsSync(path.join(shared, 'tests'))) store.recordSharedTests(db, shared); };
   // ないファイルを指す文は、直すコマンドと同じ検査で断る。読み込みだけの道は、この検査を通らない
   const { pathFindings, textRows } = await import(designUrl('試し/文を調べる.mjs'));
   // 直す前の中身は、今の中身に禁止語の指摘があるときだけ読む
@@ -82,6 +83,7 @@ async function run(work, from, skill, fix) {
     const cut = [...pathFindings(db, rows).filter((f) => f.rule === '切れたリンク' && !have.has(/^ファイル (\S+) が/.exec(f.message)?.[1])), ...full];
     if (cut.length) throw Object.assign(new Error(`ないファイルを指す文が ${cut.length} 件ある。`), { rows: cut.map((f) => `違反が残っている | ${skill} | 切れたリンク | ${f.message}: ${f.text.replaceAll('\n', ' ')}`) });
     store.beforeStamp(db, list, kept);
+    if (fix.言葉の選び) store.writeWordFixes(db, skill, list.find((s) => s.skill === skill).hash, had, fix.言葉の選び);
   };
   try { store.start(next, (db) => loadAll([one], db, { common, beforeKnown, gate: store.gateTools, beforeStamp, part: true })); } catch (e) {
     fs.rmSync(next, { recursive: true, force: true }); if (missing.length) refuse(e.rows, `当たる定型文がない文が ${missing.length} 件ある。${REASONS} の「理由」を埋めてから、もう一度実行する。`);

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: show-result.mjs が、照合の指摘から直したときと、判定の記録から直したときの修正の結果を決めた並び(判定の記録のときは、5 つの種類の塊がどれも 12 行を持つ)で出し、回帰で流すテストケースの番号を 4 つの集まりと名指しの番号の和集合にし、直しが 0 件なら「なし」と回帰を流さない行を出すかを確かめる
+// 目的: show-result.mjs が、突き合わせの指摘から直したときと、判定の記録から直したときの修正の結果を決めた並び(判定の記録のときは、5 つの種類の塊がどれも 12 行を持つ)で出し、回帰で流すテストケースの番号を 4 つの集まりと名指しの番号の和集合にし、直しが 0 件なら「なし」と回帰を流さない行を出すかを確かめる
 // 引数: なし(node --test で実行する)
 // 読むもの: 1 つ上の show-result.mjs
 // 書くもの: 環境変数 TMPDIR の下の一時フォルダ(終わる前に消す)
@@ -19,7 +19,7 @@ after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const dir = (files) => { const d = fs.mkdtempSync(path.join(tmp, 'w-')); for (const [k, v] of Object.entries(files)) fs.writeFileSync(path.join(d, k), JSON.stringify(v)); return d; };
 const run = (d) => spawnSync(process.execPath, [script, d, 'skills/memo'], { encoding: 'utf8' });
 
-test('照合の指摘から直したときの並び', () => {
+test('突き合わせの指摘から直したときの並び', () => {
   const d = dir({
     '出どころの内容.json': { 出どころの種類: 'ユーザーの依頼の一覧' },
     '探した指摘の一覧.json': { 指摘: [{ 番号: 1, 表: 'ユーザーの依頼の一覧', 値: { ファイルのパス: 'SKILL.md', 直す理由: '題名' } }, { 番号: 2, 表: 'ユーザーの依頼の一覧', 値: { ファイルのパス: 'SKILL.md', 直す理由: 'もうない' } }] },

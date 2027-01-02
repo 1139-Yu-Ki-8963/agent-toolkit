@@ -24,7 +24,7 @@ test('【1】シナリオに要る情報の項目の md と json は、工程ご
     // ほかの章の表を読まないように、次の章の見出しの前で切る
     const body = md.slice(start + 1).split(/\n## /)[0];
     // 表の列の名前の行と区切りの行は、項目ではないので除く
-    const rows = body.split('\n').filter((l) => l.startsWith('| ') && !/^\| (項目|---)/.test(l)).map((l) => l.split('|').slice(1, -1).map((c) => c.trim()));
+    const rows = body.split('\n').filter((l) => l.startsWith('| ') && !/^\| (項目|---)/.test(l)).map((l) => l.split('|').slice(1, -1).map((c) => c.trim().replace(/^`(.+)`$/, '$1')));
     assert.deepEqual(rows.map((r) => [r[0], r[3], r[4]]), defs[stage]['項目'].map((d) => [d['項目'], d['無いときの扱い'], d['出どころの区分']]), `${stage} の項目名、無いときの扱い、区分が、md と json で合わない`);
     for (const d of defs[stage]['項目']) assert.ok(['止める', '仮に決めた点', '足りない箇所'].includes(d['無いときの扱い']) && ['業務の資料', '詳細設計'].includes(d['出どころの区分']));
   }

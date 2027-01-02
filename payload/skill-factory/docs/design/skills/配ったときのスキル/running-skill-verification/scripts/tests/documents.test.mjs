@@ -29,3 +29,31 @@ test('documents.mjs の外れの一覧', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('辞書が ai-words-dict.json でも banned-words.sql でも禁止語を調べ、textlint が結果を返さないときは飛ばしたと言う', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'documents-words-'));
+  const saved = { TEXTLINT_JS: process.env.TEXTLINT_JS, TEXTLINT_DIR: process.env.TEXTLINT_DIR };
+  const file = path.join(dir, 'a.md');
+  const [fake, json, sql] = ['textlint.cjs', 'ai-words-dict.json', 'banned-words.sql'].map((n) => path.join(dir, n));
+  const check = () => { const r = checkCopies([{ 写し: file, 調べる場所: file }]); return [r.禁止語の確かめ, r.外れ.map((x) => x.確かめ)]; };
+  // 偽の textlint: 受け取った --rulesdir の次の値が期待と同じときだけ、指摘を 1 件返す
+  const expect = (rules) => fs.writeFileSync(fake, `const i = process.argv.indexOf('--rulesdir'); console.log(JSON.stringify([{ messages: (i < 0 ? null : process.argv[i + 1]) === ${JSON.stringify(rules)} ? [1] : [] }]));`);
+  Object.assign(process.env, { TEXTLINT_JS: fake, TEXTLINT_DIR: dir });
+  try {
+    for (const f of [file, json, path.join(dir, '.textlintrc.json')]) fs.writeFileSync(f, '{}');
+    expect(null);
+    assert.deepEqual(check(), ['した', ['禁止語がある']]);
+    fs.renameSync(json, sql);
+    assert.deepEqual(check(), ['した', []]);
+    expect(dir);
+    assert.deepEqual(check(), ['した', ['禁止語がある']]);
+    fs.writeFileSync(fake, 'console.error("設定を読めない")');
+    assert.deepEqual(check(), ['飛ばした', []]);
+    expect(dir);
+    fs.rmSync(sql);
+    assert.deepEqual(check(), ['飛ばした', []]);
+  } finally {
+    for (const [name, v] of Object.entries(saved)) if (v === undefined) delete process.env[name]; else process.env[name] = v;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

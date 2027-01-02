@@ -30,7 +30,7 @@ import { fillRuleColumns, scriptPath, stepCommands } from '../確かめ/規約�
 import { hit, keep, load, memo, save } from '../確かめ/控え.mjs';
 import { LIST_DIR, LIST_PAGE, LIST_WHY, hasList, importToolkit, toolkit, writeListPage } from '../ページ/置き場から作る.mjs';
 import { writeNeedRuns } from './ない状態で動かす.mjs';
-import { WORD_COLS, checkChanged, findingAt, lintKey, rowKey, snapshot, storeFindings, textRows, textlintTool, wordKeys } from './文を調べる.mjs';
+import { WORD_COLS, checkChanged, findingAt, lintKey, lintRows, rowKey, snapshot, storeFindings, textRows, textlintTool, wordKeys } from './文を調べる.mjs';
 import { TOKENIZER, actions, looseWords, sentences } from './文を調べる.mjs';
 import { collect, readSkillTree, safetyFindings } from './調べる.mjs';
 import { branchesOf } from '../確かめ/枝.mjs'; import { copySource } from './元と比べる.mjs';
@@ -841,6 +841,24 @@ export const beforeStamp = (db, list, kept = () => null) => {
   const rows = list.flatMap((s) => freshWords(s).map(({ hit }) => { const { tbl, col, text, message, at } = findingAt(db, hit); return `違反が残っている | ${s.skill} | 新しく増えた禁止語 | ${tbl} の ${at?.pk ?? '?'}(${col}): ${text} → ${message}`; }));
   if (rows.length) throw Object.assign(new Error(`禁止語がある文が ${rows.length} 件あるので、登録できない。`), { rows });
 };
+// 直しでなくなった、言葉を選ぶ語の指摘を、表 word_gone に書く。何を指していたかとどう直したかの記録を、表 word_fix に書く。候補にない物、候補と違う言葉、足りない記録は、全部そろえて止める
+// before は、直しを当てる前の、このスキルの文の行(textRows の戻り値)。entries は、直しの JSON の「言葉の選び」。1 件は { 前, 指す物, 後 } か、文ごと消したときの { 前, 消した: true }
+export function writeWordFixes(db, skill, hash, before, entries) {
+  const rowsNow = textRows(db, { bodies: true }).filter((r) => r.skill === skill); const same = new Set(rowsNow.map((r) => `${r.tbl}\t${r.col}\t${noRef(r.text)}`)); const changed = before.filter((r) => !same.has(`${r.tbl}\t${r.col}\t${noRef(r.text)}`));
+  const messages = q(db, 'SELECT DISTINCT message FROM word_choice').map((r) => r.message); const now = new Set(q(db, "SELECT hit FROM scan_hit WHERE skill = ? AND content_hash = ? AND tool = 'textlint'", skill, hash).map((r) => noRef(r.hit))); const rows = []; const used = new Set();
+  const gone = [...new Set(lintRows(changed)?.map(lintKey) ?? [])].filter((h) => !now.has(noRef(h))).flatMap((hit) => { const [, , text, rest] = hit.split('\t'); const message = messages.find((m) => rest === m || (rest.startsWith(`${m}(`) && / か所目\)$/.test(rest))); return message ? [{ hit, text, message }] : []; });
+  const shown = rowsNow.map((r) => noRef(r.text)); const no = (why) => rows.push(`違反が残っている | ${skill} | 言葉の選び | ${why}`);
+  for (const e of entries) { const extra = Object.keys(e).filter((k) => !['前', '指す物', '後', '消した'].includes(k)); if (extra.length || !e.前 || (e.消した === true) === Boolean(e.指す物 || e.後)) no(`1 件は { 前, 指す物, 後 } か { 前, 消した: true } の形で書く: ${JSON.stringify(e)}`); else if (e.後 && !shown.some((t) => t.includes(noRef(e.後)))) no(`直した後の文が、スキルの中にない: ${e.後}`); }
+  const put = db.prepare('INSERT INTO word_gone(skill, content_hash, hit, message) VALUES(?,?,?,?)'); const fix = db.prepare('INSERT INTO word_fix(skill, content_hash, hit, message, before, thing, after) VALUES(?,?,?,?,?,?,?)');
+  if (!rows.length) for (const g of gone) {
+    put.run(skill, hash, g.hit, g.message); const list = q(db, 'SELECT thing, use_word FROM word_choice WHERE message = ?', g.message); const near = entries.filter((e) => g.text.includes(e.前)); near.forEach((e) => used.add(e));
+    const e = near.find((x) => list.some((c) => c.thing === x.指す物)) ?? near[0]; const which = `候補: ${list.map((c) => `${c.thing}=「${c.use_word}」`).join('、')}`;
+    if (!e) { no(`なくなった語の、指している物の記録がない: ${g.text} → ${which}`); continue; }
+    try { fix.run(skill, hash, g.hit, g.message, e.前, e.指す物 ?? null, e.後 ?? null); } catch (x) { no(`${/FOREIGN KEY/.test(x.message) ? `候補にない物を書いた(${e.指す物})` : x.message}: ${e.前} → ${e.後}。${which}`); }
+  }
+  if (!rows.length) for (const e of entries) if (!used.has(e)) no(`直しでなくなった語のない文を書いた: ${e.前}`);
+  if (rows.length) throw Object.assign(new Error(`指している物で言葉を選ぶ語の記録が ${rows.length} 件合わないので、登録できない。`), { rows });
+}
 // source は、取り込みの元(旧として残すフォルダ)。取り込みなしで始めるときは、渡さない
 export function start(home, fill, source = null) {
   fs.mkdirSync(home, { recursive: true });

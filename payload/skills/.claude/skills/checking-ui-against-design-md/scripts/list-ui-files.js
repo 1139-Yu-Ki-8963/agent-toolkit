@@ -67,7 +67,7 @@ function changedFiles(root) {
     // git は、空白や日本語を持つパスを二重引用符で囲むので、引用符を外す。
     p = p.replace(/^"(.*)"$/, "$1");
     const full = path.join(root, p);
-    // pkg/dist/out.css のように、2 段目より下の飛ばすフォルダの下のファイルも、範囲全体のときと同じに外すため、パスのすべての段を見る。
+    // pkg/dist/out.css のように、2 階層目より下の飛ばすフォルダの下のファイルも、範囲全体のときと同じに外すため、パスのすべての階層を見る。
     if (p.split("/").some((s) => skipDirs().has(s))) continue;
     if (fs.existsSync(full) && fs.statSync(full).isFile()) files.push(full);
   }

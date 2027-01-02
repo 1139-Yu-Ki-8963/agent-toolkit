@@ -73,12 +73,12 @@ test('2-5 と 2-6 を続けて実行し、版とファイルの一覧と過去�
   assert.equal(values(c)['過去の判定の記録の不合格と判定できないの行'], 'なし');
 });
 
-test('3-2 は、スキルのフォルダの 1 つ上の checking-skill-with-template の SKILL.md を渡し、照合のスクリプトの一覧を値にして 3-3 で止まる', () => {
+test('3-2 は、スキルのフォルダの 1 つ上の checking-skill-with-template の SKILL.md を渡し、突き合わせのスクリプトの一覧を値にして 3-3 で止まる', () => {
   const c = setup({ 'list-check-scripts.mjs': [{ code: 0, stdout: '["scripts/a.mjs"]\n' }] });
   const r = run(c, '3-2');
   assert.equal(outOf(r)['次の step'], '3-3');
   assert.deepEqual(calls(c)[0].args, [path.join(c.dir, '..', 'checking-skill-with-template', 'SKILL.md')]);
-  assert.deepEqual(values(c)['照合のスクリプトの一覧'], ['scripts/a.mjs']);
+  assert.deepEqual(values(c)['突き合わせのスクリプトの一覧'], ['scripts/a.mjs']);
 });
 
 test('3-5 は一時フォルダを渡して 3-6 で止まる', () => {

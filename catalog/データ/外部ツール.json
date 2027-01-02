@@ -432,7 +432,7 @@
         "languages": "公式の README。Go、Rust、Python、PHP、Java は実験的なアダプター",
         "testViews": "製品コードに故障を入れる(手法からの判断)",
         "methods": "公式の README",
-        "tools": "公式の README の対応するテストの道具",
+        "tools": "公式の README の対応するテストのツール",
         "adoption": "ユーザーの 2027-01-01 の指示"
       },
       "pinnedVersion": "0.5.15",

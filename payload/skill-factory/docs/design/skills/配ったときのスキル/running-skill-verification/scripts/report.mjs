@@ -45,7 +45,7 @@ export function renderReport(plan, state, css, records) {
   const list = (items) => (items.length ? '<ul>' + items.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>' : '<p>なし</p>');
   // 写しは中身を変えない証拠なので、外れは、止めずに件数とパスを出す
   const checks = [...state.回.map((r) => ['回 ' + r.番号 + ' の出力', records[r.番号]?.写しの確かめ]), ['直したコピー', state.直したコピーの確かめ]].filter(([, c]) => c);
-  const copies = checks.map(([name, c]) => '<p>' + esc(name) + ': 外れ ' + c.外れ.length + ' 件' + (c.禁止語の確かめ === '飛ばした' ? '。禁止語は、辞書か textlint がないため調べていない' : '') + '</p>' + (c.外れ.length ? list(c.外れ.map((x) => x.パス + '(' + x.確かめ + ')')) : '')).join('') || '<p>なし</p>';
+  const copies = checks.map(([name, c]) => '<p>' + esc(name) + ': 外れ ' + c.外れ.length + ' 件' + (c.禁止語の確かめ === '飛ばした' ? '。禁止語は、辞書か textlint がないか、textlint が結果を返さなかったため調べていない' : '') + '</p>' + (c.外れ.length ? list(c.外れ.map((x) => x.パス + '(' + x.確かめ + ')')) : '')).join('') || '<p>なし</p>';
   return fillTemplate('検証の報告の型.html', {
     共通のCSS: css,
     切り替えのJS: readThemeJs(),

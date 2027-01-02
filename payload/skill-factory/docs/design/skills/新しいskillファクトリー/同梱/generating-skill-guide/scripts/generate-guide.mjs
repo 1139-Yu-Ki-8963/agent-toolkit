@@ -16,7 +16,7 @@ const SAMPLE_HOLE = '<見本のフォルダ>';
 // スキルの scripts/tests/見本/手順.json の順に見本を作る、共通のスクリプト
 const SAMPLE_COMMON = '../共通/scripts/見本を作る.mjs';
 const MARKS = [
-  { name: '安全性', top: 'SAFETY', icon: '<path d="M38 49l8 8 16-17" stroke-width="4"/>', mean: '危ないものが入っていません。書く前、上書きの前、消す前に聞き、想定の外では止まります。' },
+  { name: '安全性', top: 'SAFETY', icon: '<path d="M38 49l8 8 16-17" stroke-width="4"/>', mean: '危ないものが含まれていません。書く前、上書きの前、消す前に聞き、想定の外では止まります。' },
   { name: '品質', top: 'QUALITY', icon: '<path d="M50 36l4 9 10 1-8 7 2 10-8-5-8 5 2-10-8-7 10-1z" stroke-width="2.5"/>', mean: '頼んだ人が承認した条件を満たす結果が出ます。' },
   { name: '動作確認', top: 'TESTED', icon: '<path d="M43 38v24l20-12z" stroke-width="3"/>', mean: '初めて読む AI が、最後まで動かせました。' },
 ];

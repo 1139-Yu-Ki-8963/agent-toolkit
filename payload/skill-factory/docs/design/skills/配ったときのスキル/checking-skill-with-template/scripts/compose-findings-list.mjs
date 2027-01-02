@@ -18,13 +18,13 @@ const read = (name) => {
 const cellsOf = (line) => line.split(/(?<!\\)\|/).slice(1, -1).map((c) => c.trim());
 const isRow = (l) => l.startsWith('|') && !/^\|\s*-/.test(l);
 
-// 返り値 1 つを、規約の照合の表の行にする。「違反なし」は 0 行とする。
+// 返り値 1 つを、規約の突き合わせの表の行にする。「違反なし」は 0 行とする。
 const parse = (name) => {
   const text = read(name).trim();
   if (text === '違反なし') return { rule: [] };
   const lines = text.split('\n');
-  const b = lines.findIndex((l) => l.trim() === '## 規約の照合');
-  if (b < 0) fail(`${path.join(T, name)} が、「違反なし」か、見出し「## 規約の照合」を持つ形でない。`, '検証者の返り値の形を確かめてから、もう一度実行する。');
+  const b = lines.findIndex((l) => l.trim() === '## 規約の突き合わせ');
+  if (b < 0) fail(`${path.join(T, name)} が、「違反なし」か、見出し「## 規約の突き合わせ」を持つ形でない。`, '検証者の返り値の形を確かめてから、もう一度実行する。');
   // 表の 1 行目は列の名前の行なので、行として数えない。
   return { rule: lines.slice(b + 1).filter(isRow).slice(1) };
 };
@@ -77,18 +77,18 @@ const rule = merge('rule', 1, keyRule);
 const count = values.対象のファイルの一覧.length;
 
 console.log([
-  '# 指摘の一覧', '', '## 雛形の照合', '| 項目 | 雛形の該当行 | 対象の箇所 | 違い |', '|---|---|---|---|', ...tpl, '',
-  '## 規約の照合', '| 規則 | ファイル:行 | 違反の内容 | 直し方の案 |', '|---|---|---|---|', ...rule, '',
+  '# 指摘の一覧', '', '## 雛形の突き合わせ', '| 項目 | 雛形の該当行 | 対象の箇所 | 違い |', '|---|---|---|---|', ...tpl, '',
+  '## 規約の突き合わせ', '| 規則 | ファイル:行 | 違反の内容 | 直し方の案 |', '|---|---|---|---|', ...rule, '',
   `比べたファイル: ${count} 件`, `雛形の違反: ${tpl.length} 件`, `規約の違反: ${rule.length} 件`,
 ].join('\n'));
 
-// 結果の JSON は、照合の履歴を記録するスクリプトが読む。書き先が対象のスキルの中だと照合の対象が変わるので、外だけに書く
+// 結果の JSON は、突き合わせの履歴を記録するスクリプトが読む。書き先が対象のスキルの中だと突き合わせの対象が変わるので、外だけに書く
 if (resultFile) {
   const real = fs.realpathSync(D);
   const target = path.resolve(resultFile);
   const parent = fs.existsSync(path.dirname(target)) ? fs.realpathSync(path.dirname(target)) : '';
   if (!parent || parent === real || parent.startsWith(real + path.sep) || fs.existsSync(target)) fail(`結果の JSON を書けない(${target} が、対象のスキルのフォルダの外の、あるフォルダの下の、まだないファイルでない)。`, '結果の JSON の書き先を決め直してから、もう一度実行する。');
   const found = [...tpl.map((l) => cellsOf(l)).map((c) => `${c[2]}: ${c[1]}: ${c[3]}`), ...rule.map((l) => cellsOf(l)).map((c) => `${c[1]}: ${c[0]}: ${c[2]}`)];
-  const result = { 種類: '突き合わせ', スキル: path.basename(real), 日時: values['照合を始めた日時'], スキルの中身のハッシュ値: values['スキルの中身のハッシュ値'], 合否: found.length === 0 ? '合格' : '不合格', 件数: { 合格: 0, 不合格: found.length, 判定できない: 0, 未実施: 0 }, 指摘: found.map((理由) => ({ 結果: '指摘', 理由 })) };
+  const result = { 種類: '突き合わせ', スキル: path.basename(real), 日時: values['突き合わせを始めた日時'], スキルの中身のハッシュ値: values['スキルの中身のハッシュ値'], 合否: found.length === 0 ? '合格' : '不合格', 件数: { 合格: 0, 不合格: found.length, 判定できない: 0, 未実施: 0 }, 指摘: found.map((理由) => ({ 結果: '指摘', 理由 })) };
   try { fs.writeFileSync(target, `${JSON.stringify(result, null, 2)}\n`); } catch (e) { fail(`結果の JSON を書けない(${target}(${e.code}))。`, '書き先のフォルダの権限を確かめてから、もう一度実行する。'); }
 }

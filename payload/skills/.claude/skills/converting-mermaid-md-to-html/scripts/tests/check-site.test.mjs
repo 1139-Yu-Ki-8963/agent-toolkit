@@ -82,6 +82,13 @@ try {
   assert.equal(broken.status, 0);
   assert.equal(JSON.parse(broken.stdout).禁止語, '確かめていない(textlint が結果を返さなかった)');
   assert.ok(broken.stderr.includes('検査を飛ばした: 禁止語(textlint が結果を返さなかった)。') && broken.stderr.includes('設定を読めない'), broken.stderr);
+  // 偽の textlint が、受け取った --rulesdir の次の値を指摘の数で返す。辞書が banned-words.sql のときだけ、そのフォルダを渡す。
+  const echo = `const i = process.argv.indexOf('--rulesdir'); console.log(JSON.stringify([{ messages: i < 0 ? [] : process.argv[i + 1] === ${JSON.stringify(lint)} ? [1, 2, 3] : [1] }]))`;
+  assert.equal(JSON.parse(words(echo).stdout).禁止語, '0 件', 'ai-words-dict.json の辞書では --rulesdir を渡さない');
+  fs.renameSync(path.join(lint, 'ai-words-dict.json'), path.join(lint, 'banned-words.sql'));
+  assert.equal(JSON.parse(words(echo).stdout).禁止語, '3 件', 'banned-words.sql の辞書では --rulesdir を渡す');
+  fs.rmSync(path.join(lint, 'banned-words.sql'));
+  assert.equal(JSON.parse(words(echo).stdout).禁止語, '確かめていない(辞書か textlint がない)');
   const gone = run([md, path.join(tmp, 'none'), out]);
   assert.equal(gone.status, 5);
   assert.ok(gone.stderr.includes('理由: 変換の下書きか出力先のフォルダを読めない。') && gone.stderr.includes('ユーザーが次にすること: '), gone.stderr);

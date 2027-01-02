@@ -1,60 +1,60 @@
 {
  "parts": {
   "skill-factory": [
-   7139308,
-   "be4d342b"
+   7155252,
+   "2fb78f5c"
   ],
   "kit": [
    1205,
    "0831479b"
   ],
   "skill-checking-design-document-for-ai-input": [
-   52499,
-   "fb84963f"
+   52497,
+   "d098d3cc"
   ],
   "skill-checking-detailed-design-against-basic-design": [
-   96029,
-   "65f4a741"
+   96025,
+   "44f36527"
   ],
   "common": [
-   626964,
-   "c9347ba6"
+   626983,
+   "edc8bdbb"
   ],
   "skill-generating-specification-ledger": [
-   88942,
-   "4463b965"
+   88944,
+   "ababa37c"
   ],
   "skill-reconciling-specification-layers": [
-   79595,
-   "3af43ba7"
+   79604,
+   "fef7546d"
   ],
   "skill-reporting-repository-design-inventory": [
    90076,
-   "ce945d71"
+   "c094a7a3"
   ],
   "skill-generating-e2e-users-template": [
-   64110,
-   "f23edeee"
+   64106,
+   "ffe7d767"
   ],
   "skill-setting-up-e2e-test-harness": [
-   258296,
-   "427587d6"
+   258302,
+   "6d1e5116"
   ],
   "skill-reporting-measured-screen-appearance": [
    68064,
-   "c6e99928"
+   "712e830d"
   ],
   "skill-generating-design-decision-record": [
-   183570,
-   "832a33f9"
+   183582,
+   "7032ae60"
   ],
   "skill-generating-design-md-and-system-html": [
-   176986,
-   "1319a87f"
+   177225,
+   "d345e992"
   ],
   "skill-setting-up-design-md-lint-hook": [
-   58678,
-   "6cf5a88a"
+   58676,
+   "18bb3938"
   ],
   "tool-eta": [
    6743,
@@ -65,16 +65,16 @@
    "1a67032e"
   ],
   "skill-checking-ui-against-design-md": [
-   250019,
-   "30675c1b"
+   250021,
+   "bacd0482"
   ],
   "skill-fixing-ui-against-design-md": [
-   131332,
-   "18d364a6"
+   131331,
+   "7924aa2f"
   ],
   "skill-recording-screen-changes": [
-   85324,
-   "a6fc39e1"
+   85322,
+   "001d2c67"
   ],
   "tool-acorn": [
    59537,
@@ -93,128 +93,128 @@
    "e932922d"
   ],
   "skill-checking-ui-accessibility-with-axe-core": [
-   65823,
-   "5ad176b8"
+   65816,
+   "2056615f"
   ],
   "skill-reconciling-ui-screenshots": [
-   71519,
-   "d821e73d"
+   71516,
+   "77999d07"
   ],
   "skill-managing-design-md-rules-from-review-findings": [
    69709,
-   "0213a667"
+   "63df2cec"
   ],
   "skill-managing-test-input-definition": [
-   60714,
-   "56cd5b08"
+   60731,
+   "796a76d5"
   ],
   "skill-designing-business-flow-test-scenarios": [
-   198188,
-   "cf25b9f2"
+   198250,
+   "e1ff5d99"
   ],
   "skill-designing-black-box-test-cases": [
-   212216,
-   "e2ea3579"
+   212253,
+   "85b103d1"
   ],
   "skill-setting-up-test-case-provisional-values": [
-   73536,
-   "ce815aaf"
+   73543,
+   "27c477ae"
   ],
   "skill-setting-up-e2e-test-data": [
-   233831,
-   "ba2442c3"
+   233829,
+   "b48e64da"
   ],
   "skill-automating-e2e-test-execution": [
-   233092,
-   "2e8971a6"
+   233105,
+   "b73ac0b2"
   ],
   "skill-checking-ui-breakage": [
-   357645,
-   "66e44417"
+   357691,
+   "a513034b"
   ],
   "skill-fixing-ui-breakage": [
-   42719,
-   "d48bb699"
+   42718,
+   "ae32b309"
   ],
   "skill-checking-ui-alignment": [
-   189774,
-   "d7a20d43"
+   189773,
+   "e8004792"
   ],
   "skill-fixing-ui-alignment": [
-   43431,
-   "184759b4"
+   43428,
+   "8248599a"
   ],
   "skill-managing-textlint-banned-words": [
-   56825,
-   "b01ca6ad"
+   56827,
+   "b90fc859"
   ],
   "skill-reporting-textlint-findings": [
    35979,
-   "3f2dfcf8"
+   "8b3b9553"
   ],
   "skill-checking-text-with-rules": [
-   27525,
-   "88a67904"
+   27526,
+   "c2c35920"
   ],
   "skill-fixing-text-with-rules": [
-   47164,
-   "30337b04"
+   47160,
+   "a23ffedf"
   ],
   "skill-generating-skill-guide": [
-   49727,
-   "8f12b296"
+   49799,
+   "f3e80f98"
   ],
   "skill-scoring-skill-structure-and-danger": [
-   68095,
-   "82ecfac6"
+   68161,
+   "5fa2ccf0"
   ],
   "skill-checking-skill-duplication": [
    47019,
-   "562d37de"
+   "1b0f4cb9"
   ],
   "skill-running-skill-verification": [
-   116893,
-   "a367cb11"
+   117187,
+   "16b697cf"
   ],
   "skill-triaging-sessions": [
-   32464,
-   "264d749a"
+   32482,
+   "46da2e4a"
   ],
   "skill-reporting-daily-results": [
    32773,
-   "487527b1"
+   "672913df"
   ],
   "skill-converting-mermaid-md-to-html": [
-   44377,
-   "0393b8bd"
+   44551,
+   "dc5d5411"
   ],
   "skill-generating-handover-page": [
-   55134,
-   "5494c66a"
+   55133,
+   "c4a8aaf6"
   ],
   "rules-commit-and-pr-writing": [
    2108,
    "cf7c8d31"
   ],
   "rules-skill-writing": [
-   66792,
-   "e83f3317"
+   66840,
+   "c296b7ed"
   ],
   "rules-text-writing": [
-   10749,
-   "ea549a48"
+   10776,
+   "6a585b28"
   ],
   "rules-agent": [
-   15108,
-   "67bfd3f1"
+   15103,
+   "13ee3d52"
   ],
   "rules-hook-writing": [
    11596,
    "281a13f5"
   ],
   "rules-skill-verification": [
-   12763,
-   "73f71d06"
+   12889,
+   "d7bbe062"
   ],
   "rules-slide-writing": [
    22678,

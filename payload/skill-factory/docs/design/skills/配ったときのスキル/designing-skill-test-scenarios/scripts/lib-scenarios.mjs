@@ -104,5 +104,5 @@ export function decide(scn, scnRange, range, selected, firstCase) {
     run = scn['含むケース'].some((c) => selected.includes(c)) || scn['含むケース'].includes(firstCase);
   }
   if (run) return { 流すか: '流す', 流さない理由: 'なし' };
-  return { 流すか: '流さない', 流さない理由: selected === 'すべて' ? `実施する範囲 ${range} に入っていない` : '実施するケースの番号に入っていない' };
+  return { 流すか: '流さない', 流さない理由: selected === 'すべて' ? `実施する範囲 ${range} に含まれていない` : '実施するケースの番号に含まれていない' };
 }

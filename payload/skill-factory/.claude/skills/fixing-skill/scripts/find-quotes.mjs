@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 目的: 照合の指摘の一覧かユーザーの依頼の一覧の行に、上から 1 から指摘の番号を付け、指摘に引用された文を対象のスキルのフォルダの中から探し、見つからない指摘の欄「古い指摘」を true にし、見つかった箇所が同じ指摘を番号の最も小さい 1 件にまとめて、探した指摘の一覧.json に書く
+// 目的: 突き合わせの指摘の一覧かユーザーの依頼の一覧の行に、上から 1 から指摘の番号を付け、指摘に引用された文を対象のスキルのフォルダの中から探し、見つからない指摘の欄「古い指摘」を true にし、見つかった箇所が同じ指摘を番号の最も小さい 1 件にまとめて、探した指摘の一覧.json に書く
 // 引数: "<一時フォルダのパス>" "<対象のスキルのフォルダ>"
 // 読むもの: <一時フォルダのパス>/出どころの内容.json、指摘の行の「対象の箇所」か「ファイル:行」が指すファイル、対象のスキルのフォルダの下の全階層のファイル(名前が . で始まるファイルとフォルダと、直下の tests/、ui/、要件定義書.md、分割設計書.md、構成の案.md、依頼の一覧.md を除く)
 // 書くもの: <一時フォルダのパス>/探した指摘の一覧.json。中止のときは、標準エラーに「理由: 」と「ユーザーが次にすること: 」で始まる 2 行
@@ -54,14 +54,14 @@ function main(argv) {
     let quote = null;
     let pointed = null;
     let pointedLine = null;
-    if (f.表 === '雛形の照合' || f.表 === '規約の照合') {
-      const { file, line } = parsePlace(f.表 === '雛形の照合' ? v['対象の箇所'] : v['ファイル:行']);
+    if (f.表 === '雛形の突き合わせ' || f.表 === '規約の突き合わせ') {
+      const { file, line } = parsePlace(f.表 === '雛形の突き合わせ' ? v['対象の箇所'] : v['ファイル:行']);
       pointed = locate(file, target);
       pointedLine = line;
       if (line !== null) {
         try { quote = (fs.readFileSync(pointed, 'utf8').split(/\r?\n/)[line - 1] ?? '').trim(); } catch { unread.push(pointed); }
       }
-    } else if (f.表 === '文書の照合') {
+    } else if (f.表 === '文書の突き合わせ') {
       quote = unwrapCode(v['引用']);
       const at = parsePlace(v['ファイル:行']);
       pointed = locate(at.file, target);

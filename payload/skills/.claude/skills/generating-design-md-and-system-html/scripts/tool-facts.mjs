@@ -44,8 +44,11 @@ export default async function facts(v) {
   // 書いたファイルの確かめ: パッケージと辞書がそろっているときだけ、textlint を動かす
   if (v.書いた) {
     const [js, dir] = [process.env.TEXTLINT_JS ?? '', process.env.TEXTLINT_DIR ?? ''];
-    const ready = js && dir && v.書いた.endsWith('.md') && [js, path.join(dir, '.textlintrc.json'), path.join(dir, 'ai-words-dict.json'), v.書いた].every((f) => fs.existsSync(f));
-    const r = ready ? spawnSync(process.execPath, [js, '--config', path.join(dir, '.textlintrc.json'), path.resolve(v.書いた)], { encoding: 'utf8', cwd: dir }) : null;
+    const has = (name) => fs.existsSync(path.join(dir, name));
+    const ready = js && dir && v.書いた.endsWith('.md') && [js, v.書いた].every((f) => fs.existsSync(f)) && has('.textlintrc.json') && (has('banned-words.sql') || has('ai-words-dict.json'));
+    // 辞書が banned-words.sql のフォルダでは、検査の規則も同じフォルダの .js にあり、--rulesdir で渡さないと、1 件も調べずに終わる
+    const rules = has('banned-words.sql') ? ['--rulesdir', dir] : [];
+    const r = ready ? spawnSync(process.execPath, [js, '--config', path.join(dir, '.textlintrc.json'), ...rules, path.resolve(v.書いた)], { encoding: 'utf8', cwd: dir }) : null;
     return { textlintの場所: { js, dir }, 禁止語: r && { 終了: r.status, 出力: `${r.stdout}${r.stderr}`.trim() } };
   }
   // 仕様の版の確かめ: パッケージの版と、パッケージの spec の出力のバイトの sha256

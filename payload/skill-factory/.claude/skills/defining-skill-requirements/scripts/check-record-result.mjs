@@ -37,7 +37,7 @@ if (lines[0] !== '# 聞き取りの記録') problems.push('/聞き取りの内�
 const CHAPTERS = ['進んだ段階', '依頼の文', 'まとめた文', '項目の振り分け', '調査の対象', '調査の結果', '調べた範囲', '語の定義', '判定', '答え', 'テストの見本'];
 const found = lines.filter((l) => l.startsWith('## ')).map((l) => l.slice(3));
 const missing = CHAPTERS.filter((c) => !found.includes(c));
-if (missing.length > 0) problems.push(`/聞き取りの内容: 章「${missing.join('」「')}」がない。直し方: 章を足す`);
+if (missing.length > 0) problems.push(`/聞き取りの内容: 章「${missing.join('」「')}」がない。直し方: 章を補う`);
 else if (found.filter((c) => CHAPTERS.includes(c)).join('\n') !== CHAPTERS.join('\n')) problems.push(`/聞き取りの内容: 章の並びが、聞き取りの記録の形と違う。直し方: 章を「${CHAPTERS.join('」「')}」の順に並べる`);
 const at = lines.indexOf('## 進んだ段階');
 const stage = at < 0 ? undefined : lines.slice(at + 1).find((l) => l.trim() !== '')?.trim();
